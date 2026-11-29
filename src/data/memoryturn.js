@@ -8,6 +8,7 @@
 //  빠른 모드: 모델 호출 없이 키워드로 인물을 고르고 정리 노트를 건너뛴다(응답 뒤 호출 1회). 정확하게: 고르기+정리 노트 사용.
 import { stripWikiPlaceholder } from "../engine/pot/wiki-retrieval.js";
 import { autoFill } from "./featurefill.js";
+import { droppedInfo, noteCandidates } from "../engine/memcare.js";
 import { settleTarget } from "./settlescope.js";
 import { cycleOnlyInScene, scenePeople } from "../engine/cyclescene.js";
 import { readChar } from "./apiread.js";
@@ -325,7 +326,11 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       if (/^writer/i.test(label) && typeof text === "string") {
         try {
           const cast = await castNow((await store.getIndex()).settings ?? {});
-          if (cast) { const { env, dropped } = dropCreates(JSON.parse(text), (t, al) => cast(t, al)); if (dropped.length) { text = JSON.stringify(env); lastSkipped = { at: Date.now(), names: dropped }; log("로어북에 없는 새 인물 빼고 기록", dropped.join(", ")); } }
+          if (cast) { const env0 = JSON.parse(text), { env, dropped } = dropCreates(env0, (t, al) => cast(t, al)); if (dropped.length) { text = JSON.stringify(env); lastSkipped = { at: Date.now(), names: dropped }; log("로어북에 없는 새 인물 빼고 기록", dropped.join(", "));
+            // 0.3.75 후보함: 버리지 않고 이 채팅 후보로 모은다(자주 나오면 문서로 만들자고 제안)
+            const info = droppedInfo(env0, dropped);
+            userSpot().then(async (sp) => { if (!sp) return; let ripe = []; await store.updateFolder(sp.chaId, sp.ck, (f) => { const docs = Object.values(f?.wiki?.documents ?? {}); ripe = noteCandidates(f, info, { turn: f?.cursor?.at ?? 0, hasDoc: (t) => docs.some((d) => [d.title, ...(d.aliases ?? [])].some((n) => String(n).replace(/\s+/g, "") === String(t).replace(/\s+/g, ""))) }); });
+              if (ripe.length) logEvent({ area: "인물 후보", title: `자주 나와요 · ${ripe.join(", ")} — 기억 돌보기에서 문서로 만들 수 있어요` }); }).catch((e) => log("인물 후보 저장 실패", e?.message ?? e)); } }
         } catch { /* JSON이 아니면(리수폿이 고쳐 읽음) 그대로 */ }
       }
       return text;
@@ -460,7 +465,26 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       // 출력마다 정리 노트 캐시를 비우면 끊긴 응답(검열·오류) 뒤 다시 요청할 때 정리 노트를 또 불렀다. 캐시 열쇠가 입력·개정 번호를 포함하므로 비우지 않는다.
       store.getIndex().then(async (idx) => { if (potConfirm(idx.settings) === "now" && !(await botPotOff())) auto.onOutput(arg); }).catch(() => auto.onOutput(arg));
     };
-    return { settings, wiki, auto, main, hooks, trace, keys, stageCall };
+    // 0.3.75 기록 실패 자동 복구: 실패한 응답을 1분·5분·20분 뒤 차례로 다시 기록한다(응답마다 3번까지). 화면이 숨겨지면 쉰다.
+    const RETRY_GAPS = [60e3, 5 * 60e3, 20 * 60e3], tries = new Map();
+    const failedRecords = () => Object.values(wiki.snapshot()?.automation?.records ?? {}).filter((r) => r && !r.hidden && r.status === "failed");
+    const retryTick = async () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      if (["running", "waiting-hook"].includes(auto.phase) || auto.retrying) return;
+      const now = Date.now();
+      const due = failedRecords().find((r) => { const n = tries.get(r.identity) ?? 0; const at = Date.parse(r.at ?? "") || 0; return n < RETRY_GAPS.length && now - at >= RETRY_GAPS[n]; });
+      if (!due) return;
+      tries.set(due.identity, (tries.get(due.identity) ?? 0) + 1);
+      logEvent({ area: "기록 복구", title: `실패한 기록 다시 하는 중 (${tries.get(due.identity)}/${RETRY_GAPS.length})` });
+      await auto.retry().catch((e) => log("자동 복구 실패", e?.message ?? e));
+    };
+    const retryTimer = setInterval(() => { retryTick().catch(() => {}); }, 60e3);
+    const care = {
+      pending: () => failedRecords().length,
+      retryNow: async () => { let n = 0; for (const r of failedRecords().slice(0, 10)) { tries.delete(r.identity); if (await auto.retry().catch(() => false)) n++; await auto.waitForScope?.(r.characterIndex, r.chatIndex, { timeoutMs: 600e3 }).catch(() => {}); } return n; },
+      stop: () => clearInterval(retryTimer),
+    };
+    return { settings, wiki, auto, main, hooks, trace, keys, stageCall, care };
   }
 
   async function start() {
@@ -512,6 +536,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
   async function stop() {
     if (!rt) return false;
     const r = rt; rt = null; try { r.tools?.dispose(); } catch {} delete link.settle; delete link.take; delete link.takeCycle; delete link.backfillPot; delete link.backfillPotWait; delete link.backfillPotReady; stash.clear(); cycleEvents.length = 0; cycleSync.length = 0; cyclePending = null;
+    try { r.care?.stop(); } catch {}
     await r.hooks.dispose().catch(() => {});
     if (!pure) await injector.start();
     return true;

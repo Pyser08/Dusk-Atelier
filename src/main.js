@@ -328,9 +328,9 @@ async function start() {
     toast.show({ title, text, action: "눌러서 허용 (그냥 두면 거절)", icon: "🔌", ms: 25e3, compact: true, onClick: () => end(true) }).catch(() => end(false));
     setTimeout(() => end(false), 25e3);
   });
-  const bridge = createDuskBridge(api, { version: VERSION, memory: mem, runAI, loadLore: loadLoreSettings, saveLore: saveLoreSettings,
+  const bridge = createDuskBridge(api, { version: VERSION, memory: mem, runAI, addons: async () => Object.entries((await addons?.getIndex?.()) ?? {}).map(([id, a]) => ({ id, version: String(a?.version ?? ""), on: a?.on !== false })), loadLore: loadLoreSettings, saveLore: saveLoreSettings,
     open: (tab) => app.open(tab ? { tab } : undefined), toast: (t) => app.ctx.toast?.(t, { seconds: 6 }), ask: askToast });
-  app.ctx.bridge = bridge;
+  app.ctx.bridge = bridge; globalThis.__duskBridge = bridge;   // 2.2.72 애드온이 addMethod로 연동 메서드를 붙인다
   bridge.start().catch((e) => console.log(`[${TITLE}] 플러그인 연동 시작 실패: ${e?.message ?? e}`));
   refreshPersonaHandlers().catch(() => {
   });
