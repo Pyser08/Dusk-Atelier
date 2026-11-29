@@ -40,7 +40,7 @@ export const SAVER_INJECT = Object.freeze({ eventTokens: 900, recentEventTokens:
 // 기억 토큰 절약·옛 대화 빼고 보내기는 기본 켜짐(끈 사람만 false)
 export const effectiveInject = (s) => (s?.saver !== false ? { ...(s ?? {}), ...SAVER_INJECT } : (s ?? {}));
 export var TRIM_KEEP = 10;   // 최근 남길 턴(2.2.11: 20 → 10). 경계는 이만큼씩 묶어 옮겨 10~19턴이 남는다
-export function createMemoryInjector(api, { store, prep = null, storyNow = null, onRequest = null, embedder = null, rerank = null, followup = null, log = (...a) => console.log("[Dusk 기억]", ...a) } = {}) {
+export function createMemoryInjector(api, { store, prep = null, storyNow = null, onRequest = null, embedder = null, rerank = null, log = (...a) => console.log("[Dusk 기억]", ...a) } = {}) {
   let last = null, mode = "none";
 
   async function current() {
@@ -84,13 +84,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (built.manifest && sem) built.manifest.sem = sem.size;
     // 2.2.2 원문 회상: 임베딩이 켜져 있으면 지난 대화 원문에서 지금 글과 관련 있는 조각을 날짜와 함께 덧붙인다(요약 기억이 놓친 사실을 받친다).
     if (built.text && embedder && idx.settings.inject.raw !== false && idx.settings.inject.plus !== false) {
-      try { const q0 = semQuery(msgs, idx.settings.inject.rawQueryMin ?? 0);
-        // 충분성 검사(선택, 기본 꺼짐): 보조 모델이 지금 블록을 보고 빠진 고리를 찾을 질의를 낸다 → 원문 회상 순위에만 더한다(넣는 토큰 예산은 그대로)
-        let extra = [];
-        if (followup && inj.followup === true && q0.trim()) { try { const r0 = await followup({ query: q0, block: built.text, recent: msgs.slice(-3).map((m) => cleanForMemory(extractMessageText(m))).join("\n").slice(-1500) });
-          extra = (Array.isArray(r0) ? r0 : []).map((x) => String(x ?? "").trim()).filter((x) => x && x !== q0).slice(0, Math.max(0, Number(inj.followupMax ?? 3))); } catch (e) { log("충분성 검사 건너뜀", e?.message ?? e); extra = []; } }
-        if (built.manifest && extra.length) built.manifest.followup = extra;
-        const r = await rawRecall(folder, msgs, character, chat, q0, inj, extra); if (r) { built.text += "\n" + r.text; if (built.manifest) { built.manifest.included.push({ kind: "raw", tokens: r.tokens, count: r.count }); built.manifest.tokens = (built.manifest.tokens ?? 0) + r.tokens; } } } catch (e) { log("원문 회상 건너뜀", e?.message ?? e); logFailure({ area: "원문 회상", title: "지난 대화 원문 조각을 넣지 못했어요", error: e, fallback: "원문 조각 없이 기억만 넣었어요", ctx: { 메시지: msgs.length } }); }
+      try { const r = await rawRecall(folder, msgs, character, chat, semQuery(msgs, idx.settings.inject.rawQueryMin ?? 0), inj); if (r) { built.text += "\n" + r.text; if (built.manifest) { built.manifest.included.push({ kind: "raw", tokens: r.tokens, count: r.count }); built.manifest.tokens = (built.manifest.tokens ?? 0) + r.tokens; } } } catch (e) { log("원문 회상 건너뜀", e?.message ?? e); logFailure({ area: "원문 회상", title: "지난 대화 원문 조각을 넣지 못했어요", error: e, fallback: "원문 조각 없이 기억만 넣었어요", ctx: { 메시지: msgs.length } }); }
     }
     // addon-rebuild: 이 채팅 성인 프로필(folder.nsfw) — 최근 글에 나온 인물만 짧게(Erosync 대신)
     // 기억 블록이 비어 있어도(새 채팅·기록 전) 성인 프로필·사람다움·몸 상태·장면 계획은 넣는다(예전엔 블록이 비면 다 빠졌다)
@@ -133,7 +127,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (mark && text && idx.settings.inject.plus !== false && manifest?.recordIds?.length) markUsed(character, chat, manifest.recordIds, msgs.length);
     return { text, raw, manifest, position: idx.settings.inject.position, reason: text ? "" : "empty", coveredAt: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : -1, trim: idx.settings.inject.trimOld !== false ? Math.max(4, Number(idx.settings.inject.trimKeep) || TRIM_KEEP) : 0 };
   }
-  async function rawRecall(folder, msgs, character, chat, query, s, extra = []) {
+  async function rawRecall(folder, msgs, character, chat, query, s) {
     if (!String(query ?? "").trim()) return null;
     const skip = Math.max(0, Number(s.rawSkip ?? 20)), lastUser = (() => { for (let i = msgs.length - 1; i >= 0; i--) if (isUserMessage(msgs[i])) return i; return -1; })();
     const upto = Math.max(0, Math.min(lastUser >= 0 ? lastUser : msgs.length, msgs.length - skip));   // 요청에 그대로 실리는 최근 대화·지금 말은 뺀다
@@ -147,9 +141,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const fid = folderIdOf(character.chaId, chatKeyOf(chat));
     // 응답을 오래 붙잡지 않는다: 원문 벡터가 아직 없으면 1.5초만 기다리고(그 사이 만든 만큼만 쓴다) 나머지는 뒤에서 계속 만든다
     const sem = await embedder.rawScores(fid, chunks, query, { budgetMs: Number(s.rawBudgetMs ?? 1500) }).catch(() => null);
-    // 추가 질의(충분성 검사)는 같은 조각들에 대한 순위 목록을 더할 뿐이다. 원래 질의는 두 번 세서 주인 자리를 지킨다
-    const more = extra.length ? await Promise.all(extra.map((q) => embedder.rawScores(fid, chunks, q, { budgetMs: Number(s.rawBudgetMs ?? 1500) }).catch(() => null))) : [];
-    const fused = rrf([sem, lexScores(chunks, query), ...(extra.length ? [sem, lexScores(chunks, query)] : []), ...more, ...extra.map((q) => lexScores(chunks, q))]);
+    const fused = rrf([sem, lexScores(chunks, query)]);
     let ranked = [...fused].sort((a, b) => b[1] - a[1]).map(([id]) => id);
     // 2.2.4 재정렬(선택): 상위 후보를 고르기 모델(Jev 등)이 0~3점으로 매기고, 기준 넘는 것만 점수 순으로 넣는다 — 같은 정확도를 더 적은 토큰으로
     if (rerank && s.rawRerank !== false && ranked.length) {
