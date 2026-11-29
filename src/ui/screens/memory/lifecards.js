@@ -28,7 +28,12 @@ const saveLife = (env, doc, fn) => Promise.resolve().then(() => memStore(env.ctx
 export function openLifeEditor(env, doc) {
   const L = env.folder?.life?.p?.[doc.id] ?? emptyLife();
   const num = (k, label, v) => h("label", { class: "rb-mem-edrow", style: "justify-content:space-between;gap:10px" }, h("span", null, label), h("input", { class: "rb-input", type: "number", min: 0, max: 100, "data-k": k, value: String(Math.round(v ?? 0)), style: "width:90px" }));
-  const partners = Object.entries(L.sex?.by ?? {}), habits = Object.entries(L.habits ?? {});
+  // 신고 #44: 성인 프로필의 '이야기 전 경험'(past)도 여기서 고치고 지울 수 있게 함께 보여 준다
+  const nkk = (x) => String(x ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+  const byAll = { ...(L.sex?.by ?? {}) };
+  for (const p of env.folder?.nsfw?.[doc.id]?.past ?? []) { const k = nkk(p.name); if (k && !byAll[k] && !(L.pastIgnore ?? []).includes(k)) byAll[k] = { name: p.name, n: 0, prior: p.count, est: !!p.est }; else if (k && byAll[k] && byAll[k].prior == null && !byAll[k].userSet) byAll[k] = { ...byAll[k], prior: p.count, est: !!p.est }; }
+  const partners = Object.entries(byAll).filter(([k]) => !(L.pastIgnore ?? []).includes(k)), habits = Object.entries(L.habits ?? {});
+  const gone = new Set();
   return modal(env.ctx.win, (done) => {
     const box = h("div", { class: "rb-mem-ed", style: "display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto" },
       h("b", null, "몸"), num("lust", "성욕(달아오름)", L.lust), num("fat", "피로", L.fat),
@@ -36,7 +41,8 @@ export function openLifeEditor(env, doc) {
       partners.length ? h("b", null, "상대별 경험(이야기 속 · 이야기 전)") : null,
       ...partners.map(([k, b]) => h("div", { class: "rb-mem-edrow", style: "gap:8px;align-items:center" }, h("span", { style: "flex:1" }, b.name === "{{user}}" ? "나" : b.name),
         h("input", { class: "rb-input", type: "number", min: 0, "data-k": `n.${k}`, value: String(b.n ?? 0), style: "width:70px", title: "이야기 속" }),
-        h("input", { class: "rb-input", type: "number", min: 0, "data-k": `prior.${k}`, value: b.prior == null ? "" : String(b.prior), style: "width:70px", placeholder: "이전", title: "이야기 전(비우면 없음)" }))),
+        h("input", { class: "rb-input", type: "number", min: 0, "data-k": `prior.${k}`, value: b.prior == null ? "" : String(b.prior), style: "width:70px", placeholder: "이전", title: "이야기 전(비우면 없음)" }),
+        btn("지우기", { size: "sm", title: "이 상대 경험을 지우고 AI가 다시 쓰지 않게 해요", onClick: (e) => { gone.add(k); e.currentTarget.closest(".rb-mem-edrow").style.opacity = ".35"; } }))),
       habits.length ? h("b", null, "둘만의 버릇(쉼표로, 비우면 지움)") : null,
       ...habits.map(([k, x]) => h("label", { class: "rb-mem-edrow", style: "flex-direction:column;align-items:stretch;gap:4px" }, h("span", null, x.name === "{{user}}" ? "나" : x.name), h("textarea", { class: "rb-input", rows: 1, "data-k": `hab.${k}` }, x.list.join(", ")))));
     const val = (k) => box.querySelector(`[data-k="${k}"]`)?.value ?? "";
@@ -45,7 +51,9 @@ export function openLifeEditor(env, doc) {
       h("div", { class: "rb-dialog-actions" }, btn("취소", { onClick: () => done(false) }), btn("저장", { kind: "primary", onClick: async () => {
         await saveLife(env, doc, (cur) => {
           const next = { ...cur, lust: n100(val("lust")), fat: n100(val("fat")), mood: Object.fromEntries(MOOD_KEYS.map((k) => [k, n100(val(`mood.${k}`))]).filter(([, v]) => v > 0)), sex: { ...cur.sex, by: { ...(cur.sex?.by ?? {}) } }, habits: { ...(cur.habits ?? {}) } };
-          for (const [k] of partners) { const b = { ...next.sex.by[k] }; b.n = Math.max(0, Math.round(Number(val(`n.${k}`)) || 0)); const pv = val(`prior.${k}`).trim(); if (pv === "") { delete b.prior; delete b.est; } else { b.prior = Math.max(0, Math.round(Number(pv) || 0)); b.est = false; } next.sex.by[k] = b; }
+          next.pastIgnore = [...new Set([...(cur.pastIgnore ?? []), ...gone])];
+          for (const k of gone) delete next.sex.by[k];
+          for (const [k] of partners.filter(([x]) => !gone.has(x))) { const b = { ...(next.sex.by[k] ?? byAll[k]) }; b.userSet = true; b.n = Math.max(0, Math.round(Number(val(`n.${k}`)) || 0)); const pv = val(`prior.${k}`).trim(); if (pv === "") { delete b.prior; delete b.est; } else { b.prior = Math.max(0, Math.round(Number(pv) || 0)); b.est = false; } next.sex.by[k] = b; }
           next.sex.n = Object.values(next.sex.by).reduce((a, b) => a + (b.n ?? 0), 0);
           for (const [k] of habits) { const list = val(`hab.${k}`).split(/[,，\n]/).map((x) => x.trim()).filter(Boolean).slice(0, 4); if (list.length) next.habits[k] = { ...next.habits[k], list }; else delete next.habits[k]; }
           next.trace = [...(cur.trace ?? []), { turn: env.folder?.cursor?.at ?? 0, text: "직접 고침" }].slice(-14);

@@ -1,3 +1,7 @@
+## 2026-11-30 · 0.4.0 (미배포, 버전 안 올림)
+- 신고 #44: 기록기 past 줄을 '본문·입력·로어북에 명시됐을 때만'으로(성격·나이로 짐작 금지). nsfwlife: L.pastIgnore·b.userSet이면 past 보고 무시, lifeView도 숨김, 횟수 0인 상대는 목록에서 뺌. lifecards 몸·마음 고치기: 성인 프로필 past 상대도 보이고 '지우기'(pastIgnore).
+- 신고 #45: memlog explain — 'API 키가 비어 있음'(리스 보조 모델이면 보조 모델 설정 안내).
+
 ## 2026-11-29 · feat/rune-overlay (v2.2.73 + memory 0.3.76)
 - app.js ctx.dialogAnywhere(fn(host)): Dusk 창 숨긴 채 root만 보이고 showContainer — 루네 창을 리스 화면 위에 바로(예전 본체면 Dusk 창 열고 띄움). mainDom 직접 그리기는 입력칸 값을 읽을 길이 없어 안 씀.
 - askui: 묻는 모델 dusk.rune.model = submodel(기본)|model|dusk(정리 노트). runeask RUNE_LORE 성격·말버릇·금지어·예시 대화 4개, [표정:…] → splitMood로 얼굴.

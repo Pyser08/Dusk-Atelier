@@ -17,6 +17,8 @@ export function explain(raw) {
   const m = String(raw ?? "");
   const rules = [
     [/^\s*검열[:：]/, "모델(또는 제공자)이 성인 내용을 거절했어요(검열).", "이 기능에 쓰는 모델을 성인 내용을 받는 모델로 바꾸거나, 제공자의 안전 설정을 낮춰 주세요."],
+    // 신고 #45: 리스 보조 모델에 키를 안 넣은 경우(거절이 아니라 비어 있음)
+    [/didn'?t provide an api key|no api key|missing (?:an )?api key|api key (?:is )?(?:required|missing)|키가 (?:없|비어)/i, "모델에 API 키가 비어 있어요.", /보조\s*모델|submodel/i.test(m) ? "리스 설정 → 보조 모델에 API 키를 넣어 주세요. 보조 모델을 따로 안 쓴다면 장기 기억 → 모델 설정에서 이 단계를 ‘내 API’나 Dusk 프로바이더로 바꿀 수 있어요." : "장기 기억 → 모델 설정에서 이 단계에 쓰는 모델의 API 키를 넣어 주세요."],
     [/401|403|거절|unauthori[sz]ed|forbidden|invalid.*key|키가/i, "API 키가 거절됐어요.", "모델 설정에서 키가 맞는지, 주소와 같은 서비스의 키인지 확인해 주세요."],
     [/429|rate.?limit|too many|한도|quota|insufficient/i, "모델 서비스의 요청 한도에 걸렸거나 잔액이 모자라요.", "잠시 뒤 다시 시도하거나, 제공자 계정의 잔액·한도를 확인해 주세요."],
     [/입력 예산|input budget|context.?length|maximum context|too long|토큰 한도|exceed/i, "보낼 글이 모델이나 설정의 한도를 넘었어요.", "장기 기억 → 설정의 ‘자동 기록 입력 예산’을 올리거나, 더 긴 글을 받는 모델을 써 보세요."],

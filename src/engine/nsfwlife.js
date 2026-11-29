@@ -184,7 +184,7 @@ export function tickLife(f, { turn, present = [], events = [], date = "", gauge 
     for (const e of evBy.get(d.id) ?? []) {
       if (e.kind === "gauge") { const k = e.key === "fat" ? "fat" : "lust", dd = Math.max(-30, Math.min(30, Math.round(Number(e.delta) || 0))); if (!dd) continue;
         const before = L[k]; L[k] = r1(clamp(L[k] + dd * (dd > 0 ? g.up * (k === "lust" ? clamp(lustK, 0.2, 2.5) * (hit ? 1.3 : 1) : 1) : g.down))); if (L[k] !== before) { changed.push(`${d.title} ${k === "fat" ? "피로" : "달아오름"} ${Math.round(before)}→${Math.round(L[k])}`); tr(`${k === "fat" ? "피로" : "대화"} ${dd > 0 ? "+" : ""}${r1(L[k] - before)}${e.quote ? ` “${String(e.quote).slice(0, 30)}”` : ""}`); } continue; }
-      if (e.kind === "past") { const pk2 = nk(e.partner); if (!pk2) continue; const b = L.sex.by[pk2] ?? { name: e.partner, n: 0, first: null }; if (e.est && b.prior != null) continue; b.prior = Math.max(0, Math.min(999, Math.round(Number(e.count) || 0))); b.est = !!e.est; L.sex.by[pk2] = b; changed.push(`${d.title}·${e.partner} 이야기 전 경험 ${b.est ? "약 " : ""}${b.prior}번`); continue; }
+      if (e.kind === "past") { const pk2 = nk(e.partner); if (!pk2) continue; if ((L.pastIgnore ?? []).includes(pk2)) continue; const b = L.sex.by[pk2] ?? { name: e.partner, n: 0, first: null }; if (b.userSet || (e.est && b.prior != null)) continue;   /* 신고 #44: 사용자가 고치거나 지운 이야기 전 경험은 다시 쓰지 않는다 */ b.prior = Math.max(0, Math.min(999, Math.round(Number(e.count) || 0))); b.est = !!e.est; L.sex.by[pk2] = b; changed.push(`${d.title}·${e.partner} 이야기 전 경험 ${b.est ? "약 " : ""}${b.prior}번`); continue; }
       if (e.kind === "sleep") { if (L.fat) { changed.push(`${d.title} 잠 · 피로 풀림`); tr("잠 · 피로 0"); } L.fat = 0; continue; }
       if (e.kind === "mood") { const k = MOOD_KEYS.includes(e.mood) ? e.mood : null, dd = Math.max(-40, Math.min(40, Math.round(Number(e.delta) || 0))); if (!k || !dd) continue;
         L.mood = { ...(L.mood ?? {}) }; L.mood[k] = r1(clamp((L.mood[k] ?? 0) + dd)); if (!L.mood[k]) delete L.mood[k]; changed.push(`${d.title} ${MOOD_LABEL[k]} ${dd > 0 ? "+" : ""}${dd}`); continue; }
@@ -291,8 +291,8 @@ export function lifeView(f, doc, turn) {
   const names = namesOf(doc), fe = feelOf(f, names, turn);
   // 이야기 전 경험(prior): 기록기 줄이나 성인 프로필의 past. 합친 횟수로 익숙함을 정한다
   const byMap = new Map(Object.entries(L.sex?.by ?? {}).map(([k, b]) => [k, { ...b }]));
-  for (const p of f?.nsfw?.[doc.id]?.past ?? []) { const k = nk(p.name); if (!k) continue; const b = byMap.get(k) ?? { name: p.name, n: 0 }; if (b.prior == null) { b.prior = p.count; b.est = !!p.est; } byMap.set(k, b); }
-  const by = [...byMap.values()].map((b) => ({ ...b, total: (b.n ?? 0) + (b.prior ?? 0) })).sort((a, b) => b.total - a.total);
+  for (const p of f?.nsfw?.[doc.id]?.past ?? []) { const k = nk(p.name); if (!k || (L.pastIgnore ?? []).includes(k)) continue; const b = byMap.get(k) ?? { name: p.name, n: 0 }; if (b.prior == null && !b.userSet) { b.prior = p.count; b.est = !!p.est; } byMap.set(k, b); }
+  const by = [...byMap.values()].filter((b) => (b.n ?? 0) > 0 || (b.prior ?? 0) > 0).map((b) => ({ ...b, total: (b.n ?? 0) + (b.prior ?? 0) })).sort((a, b) => b.total - a.total);
   const uses = Object.entries(L.uses ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
   const mood = MOOD_KEYS.filter((k) => (L.mood?.[k] ?? 0) > 0).map((k) => ({ key: k, label: MOOD_LABEL[k], v: Math.round(L.mood[k]) })).sort((a, b) => b.v - a.v);
   const cyc = doc.id === "actor:user" ? userCycleState(f) : cycleOf(doc), phase = cyclePaused(f, doc, cyc) ? null : phaseOf(cyc), ann = anniversaries(L, turn);

@@ -179,7 +179,7 @@ export const NSFW_LITE_STAGE1 = [
   "gauge|Name|lust or fatigue|+n or -n (max 30)|exact quote      arousal never rises on its own — write lust only when newest moves this character's arousal; fatigue for real exertion or rest",
   "sleep|Name",
   // 11-22 버그리포트: 과거 경험·체내 정액량이 하나도 안 쌓였다 — 둘 다 성적인 낱말이 있는 응답에서만 물었다(2.2.30). 과거 경험은 평범한 대화에서 나온다
-  "past|Name|partner|count|stated or estimated      they had sex before the story (newest, user message or lorebook); estimate the count when none is given",
+  "past|Name|partner|count|stated or estimated      ONLY when newest, the user message or the lorebook explicitly says they had sex with that partner before the story; never infer it from personality, age, relationship or vibe. count = the number written; if no number is written use estimated with a small cautious count",
   // 11-24 버그리포트: 성적인 낱말이 없는(완곡한) 응답이면 act 줄을 아예 묻지 않아 관계 횟수가 하나도 안 쌓였다
   "act|Name|partner|sex or climax|Korean positions/plays used, comma separated or none|times      ONLY when newest or the user message shows they actually had sex / climaxed (also when clearly implied); times = how many times in this reply (use the number written, e.g. 3번 → 3; default 1)",
 ].join("\n") + CUM_STAGE1;
@@ -192,7 +192,7 @@ export const NSFW_STAGE1 = [
   "act|Name|partner|sex, climax, kiss or touch|Korean positions/plays used, comma separated or none|times      one per character and partner; times = how many times in this reply (use the number written in newest or the user message, e.g. 세 번·3회 → 3; default 1)",
   "sleep|Name",
   "gauge|Name|lust or fatigue|+n or -n (max 30)|exact quote      arousal never rises on its own — YOU decide it: write lust when newest actually moves this character's arousal (flirting, sexual tension, touch, their own desire or kink being touched, aphrodisiac → up; awkwardness, upset, fear, interruption, cold shower → down). Size it to what happened (small hint +2..5, clear tease +6..12, strong +13..30). Nothing sexual happened → no lust line. fatigue: exhaustion or rest",
-  "past|Name|partner|count|stated or estimated      they had sex before the story (newest, user message or lorebook); estimate the count when none is given",
+  "past|Name|partner|count|stated or estimated      ONLY when newest, the user message or the lorebook explicitly says they had sex with that partner before the story; never infer it from personality, age, relationship or vibe. count = the number written; if no number is written use estimated with a small cautious count",
   "zone|Name|Korean body part|0-3 (0 = numb, feels nothing there; 3 = weak spot — only when touching it clearly breaks their composure)|one-line Korean trait: how it reacts|exact spot, Korean (e.g. 왼쪽 귓불 뒤) — for 3 only      a sexually sensitive spot shows",
   "trait|Name|first, fantasy, voice, after, yes, no or contra|short Korean phrase      first time, fantasy, bed voice, aftercare, signs of liking/refusing, contraception attitude",
   "touch|Name|Korean body parts stimulated, comma separated      sexual stimulation of this character's body",
