@@ -27,6 +27,7 @@ import { guidesRow } from "./guidesui.js";
 import { aiTag, aiLegend } from "./aicost.js";
 import { ensureMemAddonCss } from "./memaddoncss.js";
 import { adultSeedRow } from "./adultseedmodal.js";
+import { genreLoreRow } from "./genremodal.js";
 
 const hhmm = (ms) => new Date(ms).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
 
@@ -88,6 +89,7 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
       selS("동시 처리", Number(S.backfillParallel) || 1, [[1, "하나씩(기본)"], [2, "2개 동시"], [3, "3개 동시"]], (st, v) => { st.backfillParallel = v; }))));
   // addon-rebuild: ‘지난 대화 분석에 Erosync도’는 뺐다 — 성인 프로필은 장기기억이 기본 성격과 함께 만든다
   memOptions.append(adultSeedRow(ctx));   // 2.2.6 처음 등장 때 성인 항목 무작위로(누르면 설정 창, 기본 꺼짐)
+  memOptions.append(genreLoreRow(ctx));   // 0.4.0 성적 취향 장르 로어
   // 숫자 칸(기억 넣기 토큰·남길 최근 턴)은 맨 아래(2.1.5). 리수폿 일괄 사용은 리수폿 화면에 있어 여기선 뺐다.
   memOptions.append(h("div", { class: "rb-srow rb-mem-tokens", id: "rb-mem-tokens" }, h("span", { class: "t" }, "기억 넣기 토큰", h("small", null, "응답마다 넣는 기억의 양이에요. 목표만큼 채우고, 중요한 게 많으면 상한까지 늘어나요.")),
     h("div", { class: "rb-mem-tokpair", style: "display:flex;gap:8px;flex-wrap:wrap" },

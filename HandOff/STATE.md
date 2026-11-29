@@ -3,6 +3,8 @@
   - 파일: src/engine/memanchor.js(애드온 전용: contentHash = cleanForMemory 후 공백 뺀 해시, rescueAnchors(folder, messages, index) = c 있는 앵커로 옛 h→새 h 짝을 찾아 h·hash·완료 목록을 바꿈) · memoryrunner anchor에 c, reconcile 앞 rescue(206·320) · memoryload(이어받기·loadReconciled) · people.js 고아 정리. 코어 memoryreconcile·chattext는 그대로(본체 번들 변화 없음 → 장기기억 배포만 필요).
   - 한계: c는 0.4.0 이후 기록부터(옛 기록은 예전처럼). id 없는 옛 메시지는 같은 자리일 때만. 기록 없이 완료 목록만 있는 응답은 꾸밈 수정 시 다시 분석됨. 정규식 전처리(regexui)로 지운 부분은 c에 포함됨(사용자 정규식은 해시에 안 넣음).
   - 테스트 tests/memoryanchor-content.test.js. 실기기 미확인.
+- **성적 취향 장르 로어**: src/engine/genrelore.js(BUILTIN_GENRES = adultseed 분류 11개와 1:1, matchGenres(항목 문장 ×3 + 키워드 2자 이상), desireTexts(프로필 sexualDesire·paraphilia + 뺀/되돌린 것 말고 후보), genreSection(장면 인물·maxPer 2·토큰 400), genrePrompt/parseGenre) · src/data/genrelore.js(pluginStorage dusk.genreLore 3초 캐시, writeGenreWithAI runAITask mode model|submodel) · memoryinject humanSection 뒤에 넣음 · src/ui/screens/memory/genremodal.js(기억 옵션 줄 #rb-genre-row) · featurefind 항목(본체 파일 — 다음 본체 릴리스 때 검색에 보임). 테스트 tests/genrelore, e2e run-genrelore(14). 기본 켜짐(맞는 장르 있을 때만 들어감). 실제 모델로 AI로 쓰기·장면 효과 미확인.
+- 참고: e2e run-adultseed는 이번 작업 전부터 6개 실패(이상성향 끄기·저장·Jev 줄).
 - 함께 들어감: memory-followup 브랜치의 충분성 검사(memoryinject followup, 기본 꺼짐) 커밋 안 된 작업.
 - 남은 아이디어(Librarian 참고): 재생성 갈래별 리비전 태그, 예산 부족 시 덜어 내는 순서.
 

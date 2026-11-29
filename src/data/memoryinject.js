@@ -5,6 +5,8 @@ import { extractMessageText, isUserMessage } from "../engine/chattext.js";
 import { buildBlock, insertBlock, injectVerdict, upsertLoreEntry } from "../engine/memoryinject.js";
 import { scaleBlock, wikiAware } from "../engine/memoryscale.js";
 import { nsfwSection } from "../engine/nsfwprofile.js";
+import { genreSection } from "../engine/genrelore.js";
+import { readGenreOpt } from "./genrelore.js";
 import { driveSection, seeded } from "../engine/scenedrive.js";
 import { nsfwByName } from "./nsfwturn.js";
 import { lifeSection, humanSection, lustOfName, hotActors, lifeView, docByName } from "../engine/nsfwlife.js";
@@ -102,6 +104,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       { const low = recent.normalize("NFKC").toLowerCase();
         const here = [...present, ...Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character" && [d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").length >= 2 && low.includes(String(n).normalize("NFKC").toLowerCase()))).map((d) => d.title)];
         add(humanSection(folder, here));
+        // 0.4.0 성적 취향 장르 로어: 장면 인물의 성적 욕망·이상성향에 맞는 장르 방향(맞는 게 없으면 안 넣음)
+        try { add(genreSection(folder, here, await readGenreOpt(api))); } catch (e) { log("장르 로어 건너뜀", e?.message ?? e); }
         if (Number.isInteger(folder?.cursor?.at)) add(lifeSection(folder, here, folder.cursor.at));
         { const t = Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, g = idx.settings.guides ?? {};
           const people = [...new Set(here)].map((n) => { const d = docByName(folder, n); return d ? { name: d.title, v: lifeView(folder, d, t) } : null; }).filter(Boolean);

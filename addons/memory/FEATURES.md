@@ -29,6 +29,7 @@
 - 수동 Writer(`writerui`): 본문 붙여넣기 → 분석 → 변경안 검토 → 반영
 
 ## 2. 주입 (기억 → 응답)
+- 성적 취향 장르 로어(0.4.0, `engine/genrelore`·`data/genrelore`·`genremodal`): 장면 인물의 성적 욕망·이상성향에 맞는 장르 방향, 기본 11개·고치기·끄기·새 장르 직접/AI(메인·보조)
 - `[Dusk Memory]` 블록 고정 예산 조립(`memoryinject`, 척도 정리 `memoryscale`), 목표·상한 토큰, 남길 최근 턴
 - 관련 기억 고르기: 최근 흐름 + 지금 말과 가까운 옛 장면, ‘관련 있는 지난 순간’ 칸
 - 임베딩 의미 검색(`embed`, 설정 창·연결 테스트), 원문 회상 12조각(`rawrecall`, RRF), Jev 재정렬(오픈라우터/Vercel/직접 주소)
