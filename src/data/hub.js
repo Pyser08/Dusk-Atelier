@@ -226,9 +226,11 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
     });
     emit();
   }
+  const sentKeys = new Map();
   async function sendReport(report) {
     const r = await post("/api/report", report);
     const no = r.data?.no ?? null, key = typeof r.data?.key === "string" ? r.data.key : "";
+    if (no && key) sentKeys.set(no, key);   // 2.2.71 사진을 붙일 때 쓴다
     if (no && key) {
       const changedAt = Number(r.data.changedAt) || 0;   // 서버 시각
       await mineSerial(async () => {
@@ -245,6 +247,13 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
     }
     return no;
   }
+  // 2.2.71 신고 사진: 방금 보낸 신고의 확인 키로 한 장씩
+  async function sendShot(no, shot) {
+    const key = sentKeys.get(no) ?? (await jget(MINE_KEY, [])).find((x) => x.no === no)?.key;
+    if (!key) throw new Error("방금 보낸 신고를 찾지 못했어요.");
+    const r = await post("/api/report-shot", { no, key, data: shot.data, w: shot.w, h: shot.h });
+    return r.data?.i ?? null;
+  }
   const onReports = (f) => { subs.add(f); return () => subs.delete(f); };
-  return { url, installId, statsOn, setStats, pingSoon, buildReport, sendReport, myReports, checkReports, markSeen, onReports, configured: async () => !!(await url()) || !!(await url(true)) };
+  return { url, installId, statsOn, setStats, pingSoon, buildReport, sendReport, sendShot, myReports, checkReports, markSeen, onReports, configured: async () => !!(await url()) || !!(await url(true)) };
 }

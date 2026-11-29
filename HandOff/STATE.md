@@ -1,3 +1,6 @@
+## 2026-11-29 · feat/report-shots (v2.2.71 + 허브 0.6.0)
+- 신고 사진: ui/shotpack.js packShot(긴 변 1600, 세로 2.5배↑는 폭 1080, WebP 0.8→0.7→0.6 / JPEG, 1MB 넘으면 0.75배씩), bugreport.js 첨부·붙여넣기·썸네일, hub.js sendShot(신고 키). 허브 POST /api/report-shot(키 확인·1시간 안·1MB·3장·매직 바이트), GET /api/admin/shots/:no/:i(로그인), 상세 화면 사진, done 30일 뒤 삭제(6시간마다), 신고 삭제 시 파일도, 디스코드엔 장수만.
+
 ## 2026-11-29 · fix/v2.2.70 (v2.2.70 + memory 0.3.74)
 - GitHub #21: jevmodal 기다리는 시간 칸(timeoutMs). wiki-retrieval WIKI_PLACEHOLDER [Dusk.wiki]·stripWikiPlaceholder, replaceWikiMarker(…, role), inject.wikiRole(설정 화면), memoryturn에서 위키 안 넣은 턴에도 자리표시자 지움.
 - featurefill: autoFill(confirmPrevious에서, 채팅당 20분 1회, inject.autoFill=false면 끔), botContext(설명+인물 이름 나오는 로어북), race는 모든 인물(인간 포함), filled.raceNames로 새 인물만 다시. 예전 filled.race만 있는 채팅은 그대로.
