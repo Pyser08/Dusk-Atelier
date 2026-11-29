@@ -1,3 +1,7 @@
+## 2026-11-29 · feat/rune-overlay (v2.2.73 + memory 0.3.76)
+- app.js ctx.dialogAnywhere(fn(host)): Dusk 창 숨긴 채 root만 보이고 showContainer — 루네 창을 리스 화면 위에 바로(예전 본체면 Dusk 창 열고 띄움). mainDom 직접 그리기는 입력칸 값을 읽을 길이 없어 안 씀.
+- askui: 묻는 모델 dusk.rune.model = submodel(기본)|model|dusk(정리 노트). runeask RUNE_LORE 성격·말버릇·금지어·예시 대화 4개, [표정:…] → splitMood로 얼굴.
+
 ## 2026-11-29 · feat/memory-0.3.75 (v2.2.72 + memory 0.3.75)
 - engine/memcare.js: NPC 후보함(folder.extra.npc, droppedInfo·noteCandidates, 5번째 제안), findSplits/mergeSplits(emo·talk·faces·extra.ties, {{user}}/유저 이름), healthOf. memoryturn: dropCreates 지점에서 후보 저장, care(실패 기록 1·5·20분 자동 다시, retryNow, pending).
 - ui/screens/memory/careui.js(기억 돌보기, 기억 홈 바로가기), askui.js(루네에게 묻기, 막대 'ask' 칸 order 25·기억 홈), engine/runeask.js(RUNE_LORE·searchMemory·askMessages).

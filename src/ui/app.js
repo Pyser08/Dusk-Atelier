@@ -664,10 +664,18 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     catch { return false; }
     finally { root.hidden = true; win.style.visibility = prev; try { await api.hideContainer(); } catch { /* 이미 닫힘 */ } }
   }
+  // 2.2.73 Dusk 창을 열지 않고 리스 화면 위에 창 하나만(루네에게 묻기 등). Dusk 창이 열려 있으면 그 위에. fn(host) → 결과
+  async function dialogAnywhere(fn) {
+    if (!root.hidden) return fn(win);
+    const prev = win.style.visibility; win.style.visibility = "hidden"; root.hidden = false;
+    try { await api.showContainer("fullscreen"); return await fn(root); }
+    finally { root.hidden = true; win.style.visibility = prev; try { await api.hideContainer(); } catch { /* 이미 닫힘 */ } }
+  }
   const ctx = {
     api,
     reportBell: bell,
     confirmAnywhere,
+    dialogAnywhere,
     // 홈이 검색 칸(기능 찾기)을 자기 자리에 붙인다
     mountSearch: (slot) => placeSearch(slot),
     prefs,

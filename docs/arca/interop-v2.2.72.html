@@ -1,0 +1,67 @@
+<div style="border-radius:18px;background:#151326;border:1px solid #3b3659;padding:0 0 26px;">
+<div style="height:6px;border-radius:18px 18px 0 0;background:linear-gradient(90deg,#4f7cf7,#7c5cf0);"></div>
+<div style="margin:26px 26px 0;">
+<span style="display:inline-block;padding:4px 10px;border-radius:999px;background:#221f3a;border:1px solid #3b3659;color:#c4b1ff;font-size:12px;font-weight:700;letter-spacing:.06em;">DEV · v2.2.72 · 장기기억 0.3.75</span>
+<div style="margin-top:12px;font-size:26px;font-weight:800;color:#ecebf6;word-break:keep-all;">🔌 다른 플러그인에서 Dusk 정보 쓰기</div>
+<div style="margin-top:8px;font-size:15px;color:#c9c6e3;line-height:1.7;word-break:keep-all;">플러그인 만드시는 분들을 위한 짧은 안내예요. 이제 다른 리스 플러그인이 Dusk와 장기기억 정보(인물·위키·장면·감정·관계·성인 기록·기억 찾기·루네에게 묻기 등)를 읽을 수 있어요.</div>
+<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;">
+<div style="flex:1 1 140px;padding:12px 14px;border-radius:12px;background:#1b1930;border:1px solid #3b3659;"><div style="font-size:20px;">📖</div><div style="margin-top:4px;font-size:14px;font-weight:700;color:#ecebf6;">메서드 23종</div><div style="font-size:12.5px;color:#9d99c1;">읽기 19 · 쓰기 3 · AI 1</div></div>
+<div style="flex:1 1 140px;padding:12px 14px;border-radius:12px;background:#1b1930;border:1px solid #3b3659;"><div style="font-size:20px;">💬</div><div style="margin-top:4px;font-size:14px;font-weight:700;color:#ecebf6;">루네에게 묻기</div><div style="font-size:12.5px;color:#9d99c1;">기억에서 찾아 대답</div></div>
+<div style="flex:1 1 140px;padding:12px 14px;border-radius:12px;background:#1b1930;border:1px solid #3b3659;"><div style="font-size:20px;">🛡️</div><div style="margin-top:4px;font-size:14px;font-weight:700;color:#ecebf6;">허용제</div><div style="font-size:12.5px;color:#9d99c1;">쓰기는 매번 물어요</div></div>
+</div>
+</div>
+
+<div style="margin:34px 26px 0;">
+<div style="display:flex;align-items:center;gap:10px;"><span style="flex:none;display:inline-block;width:28px;height:28px;line-height:28px;border-radius:50%;background:linear-gradient(135deg,#4f7cf7,#7c5cf0);color:#fff;font-size:14px;font-weight:800;text-align:center;">1</span><span style="font-size:19px;font-weight:800;color:#ecebf6;">어떤 길로 붙나요?</span></div>
+<div style="margin-top:12px;font-size:15px;color:#c9c6e3;line-height:1.7;word-break:keep-all;">만드는 것에 따라 길이 달라요. 대부분은 첫 번째면 충분해요.</div>
+<div style="margin-top:10px;font-size:14px;color:#c9c6e3;line-height:1.9;word-break:keep-all;">
+· <b style="color:#ecebf6;">다른 리스 플러그인</b> → DA Interop <b style="color:#c4b1ff;">createDuskClient</b>로 Dusk 메서드 부르기<br>
+· <b style="color:#ecebf6;">Dusk 화면에 내 플러그인 설정·버튼 두기</b> → DA Interop <b style="color:#c4b1ff;">registerInterop</b><br>
+· <b style="color:#ecebf6;">Dusk 모델 설정으로 AI만 부르기</b> → 모델 우편함(프로바이더 애드온)<br>
+· <b style="color:#ecebf6;">Dusk 애드온</b> → <b style="color:#c4b1ff;">ctx.ext.get('svc','memoryApi')</b>, 연동 메서드 더하기(addMethod)
+</div>
+</div>
+
+<div style="margin:34px 26px 0;">
+<div style="display:flex;align-items:center;gap:10px;"><span style="flex:none;display:inline-block;width:28px;height:28px;line-height:28px;border-radius:50%;background:linear-gradient(135deg,#4f7cf7,#7c5cf0);color:#fff;font-size:14px;font-weight:800;text-align:center;">2</span><span style="font-size:19px;font-weight:800;color:#ecebf6;">이렇게 써요</span></div>
+<div style="margin-top:12px;font-size:15px;color:#c9c6e3;line-height:1.7;word-break:keep-all;">DA Interop 스니펫을 플러그인 맨 위에 붙이고, 아래처럼 불러요. Dusk ‘플러그인 만들기’ 템플릿에도 이미 들어 있어요.</div>
+<div style="margin-top:12px;padding:14px 16px;border-radius:12px;background:#1b1930;border:1px solid #3b3659;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;line-height:1.7;color:#ecebf6;white-space:pre-wrap;word-break:break-all;">const dusk = createDuskClient('my-plugin');
+if (await dusk.available()) {
+  const people = await dusk.call('memory.people');
+  const hits = await dusk.call('memory.search', { query: '리나와 처음 싸운 날' });
+  const { answer } = await dusk.call('memory.ask',
+    { question: '리나가 요즘 나를 어떻게 생각해?' }, { timeoutMs: 180000 });
+}</div>
+<div style="margin-top:10px;font-size:14px;color:#c9c6e3;line-height:1.9;word-break:keep-all;">
+· <b style="color:#ecebf6;">{ chaId, chatId }</b>를 주면 그 채팅, 안 주면 지금 열린 채팅이에요.<br>
+· 쓸 수 있는 메서드 목록은 <b style="color:#c4b1ff;">await dusk.methods()</b>로 볼 수 있어요.<br>
+· AI를 쓰는 메서드(ai.run, memory.ask)는 제한시간을 넉넉히(3분) 주세요.
+</div>
+<details style="margin-top:12px;padding:12px 14px;border-radius:12px;background:#1b1930;border:1px solid #3b3659;"><summary style="cursor:pointer;font-size:14px;font-weight:700;color:#ecebf6;">장기기억 메서드 한눈에 보기</summary>
+<div style="margin-top:10px;font-size:13.5px;color:#c9c6e3;line-height:1.9;word-break:keep-all;">
+· <b style="color:#ecebf6;">찾기·묻기</b> — memory.search, memory.ask, memory.block(다음에 들어갈 기억 블록)<br>
+· <b style="color:#ecebf6;">인물</b> — memory.people, memory.person, memory.wiki, memory.personas<br>
+· <b style="color:#ecebf6;">이야기</b> — memory.scenes, memory.world(종족·옷차림·기후·날씨), memory.gauges<br>
+· <b style="color:#ecebf6;">관계·감정</b> — memory.relations, memory.feelings(감정·호칭·태도·추억·오해·갈등), memory.adult<br>
+· <b style="color:#ecebf6;">상태</b> — memory.health, memory.candidates, memory.status, memory.fails, memory.events, memory.settings, memory.chats<br>
+· <b style="color:#ecebf6;">쓰기(매번 허용)</b> — memory.candidate, memory.mergeSplits, memory.retry, memory.patch
+</div></details>
+</div>
+
+<div style="margin:34px 26px 0;">
+<div style="display:flex;align-items:center;gap:10px;"><span style="flex:none;display:inline-block;width:28px;height:28px;line-height:28px;border-radius:50%;background:linear-gradient(135deg,#4f7cf7,#7c5cf0);color:#fff;font-size:14px;font-weight:800;text-align:center;">3</span><span style="font-size:19px;font-weight:800;color:#ecebf6;">지키는 것</span></div>
+<div style="margin-top:10px;font-size:14px;color:#c9c6e3;line-height:1.9;word-break:keep-all;">
+· 처음 부를 때 리스 화면 오른쪽 위에 허용 알림이 떠요. 사용자가 눌러야 쓸 수 있어요.<br>
+· 기억을 바꾸는 메서드는 부를 때마다 다시 물어요.<br>
+· API 키와 대화 원문은 결과에 넣지 않아요. 기억은 기록기가 정리한 요약이에요.<br>
+· 리스 공식 플러그인 API(pluginStorage)만 써요. 샌드박스를 우회하지 않아요.
+</div>
+<div style="margin-top:14px;padding:12px 14px;border-radius:12px;background:#2a2238;border:1px solid #5a4470;font-size:13.5px;color:#e8c9a6;line-height:1.7;word-break:keep-all;">장기기억 메서드는 본체 v2.2.72 + 장기기억 애드온 0.3.75 이상에서, 장기기억이 켜져 있을 때만 보여요.</div>
+</div>
+
+<div style="margin:34px 26px 0;text-align:center;">
+<div style="font-size:15px;color:#c9c6e3;margin-bottom:12px;">메서드별 인자·결과, 저장 키, 애드온 창구까지 전부 문서에 있어요.</div>
+<div style="display:inline-block;padding:12px 22px;border-radius:12px;background:linear-gradient(90deg,#4f7cf7,#7c5cf0);"><a href="https://github.com/Pyser08/Dusk-Atelier/blob/main/docs/interop/dusk-api.md" target="_blank" rel="noopener noreferrer"><span style="color:#ffffff;font-size:15px;font-weight:800;">📄 연동 문서 전체 보기</span></a></div>
+<div style="margin-top:10px;"><a href="https://github.com/Pyser08/dusk-atelier-interop/blob/main/interop-snippet.js" target="_blank" rel="noopener noreferrer"><span style="color:#a891ff;font-size:13.5px;">DA Interop 스니펫 받기</span></a></div>
+</div>
+</div>

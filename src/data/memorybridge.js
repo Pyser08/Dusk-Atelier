@@ -3,7 +3,7 @@
 // 문서: docs/interop/dusk-api.md — 이름·모양을 바꾸면 문서와 memoryApi.version도 함께 올린다.
 import { memoryViews } from "./memoryapi.js";
 import { healthOf, findSplits, mergeSplits, candidateList, resolveCandidate } from "../engine/memcare.js";
-import { searchMemory, askMessages } from "../engine/runeask.js";
+import { searchMemory, askMessages, splitMood } from "../engine/runeask.js";
 import { featureGaps } from "./featurefill.js";
 import { createBlankPerson } from "../engine/wikiedit.js";
 import { folderIdOf } from "./memorystore.js";
@@ -48,7 +48,7 @@ export function registerMemoryMethods(bridge, memory, { api, log = () => {} } = 
       const mode = p?.mode === "free" ? "free" : "memory"; let hits = [], people = [];
       if (mode === "memory") { const { w, f } = await folderOf(p); let sem = null; try { sem = await memory.embedder?.scores?.(folderIdOf(w.chaId, w.chatId), f, q, { budgetMs: 4000 }); } catch { sem = null; } hits = searchMemory(f, q, { sem }); people = charDocs(f).map((d) => d.title); }
       const raw = await runAITask("기억 묻기 (플러그인)", api, askMessages({ question: q, mode, hits, people }), await pickForStage(api, "director"));
-      return { answer: String(raw ?? "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim(), sources: hits };
+      const sm = splitMood(String(raw ?? "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim()); return { answer: sm.text, mood: sm.mood, sources: hits };
     } },
     "memory.block": { kind: "read", desc: "다음 요청에 들어갈 기억 블록 미리 보기 { text, manifest }", run: async () => (await memory.injector?.preview?.()) ?? null },
     "memory.health": { kind: "read", desc: "기억 건강 검진(기록 못 한 응답·갈라진 기록·인물 후보·빈칸·실패)", params: "{ chaId?, chatId? }", run: async (p) => {

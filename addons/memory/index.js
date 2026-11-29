@@ -116,7 +116,11 @@ export async function activate(api, ctx) {
     catch (e) { log(`회귀 창 열기 실패: ${e?.message ?? e}`); }
   };
   // 0.3.75 기억 묻기: Dusk 창을 연 뒤 루네 창을 띄운다
-  const openAskNow = async () => { await openTab("memory"); await new Promise((r) => setTimeout(r, 180)); await openAsk(ctx.app ?? ctx).catch((e) => log(`기억 묻기 열기 실패: ${e?.message ?? e}`)); };
+  const openAskNow = async () => {
+    const A = ctx.app ?? ctx, fail = (e) => log(`기억 묻기 열기 실패: ${e?.message ?? e}`);
+    if (typeof A.dialogAnywhere === "function") return A.dialogAnywhere((host) => openAsk(A, { host })).catch(fail);   // 2.2.73: Dusk 창 없이 리스 화면 위에 바로
+    await openTab("memory"); await new Promise((r) => setTimeout(r, 180)); await openAsk(A).catch(fail);   // 예전 본체
+  };
   const memBtn = createMemoryButton(api, { name: "인물 관계도", icon: iconMarkup("network", 22), open: () => openTab("relmap"), log, ensureDoc: () => names.ensureDoc(), more: [{ key: "ask", title: "기억 묻기 (루네)", open: openAskNow, order: 25 }] });   // 2.2.25 동그란 반투명 버튼(끌어서 옮김)
   const off = [
     () => { try { seedOff?.(); } catch { /* 이미 떨어짐 */ } },
