@@ -211,3 +211,24 @@ test("insertBlock end: 기억 블록이 유저의 최신 입력 뒤에 오면, �
   const before = insertBlock(msgs, "[Dusk Memory]\n기억", "beforeLastUser");
   assert.doesNotMatch(before.find((m) => m.content.startsWith("[Dusk Memory")).content, /latest message/);
 });
+test("followup (sufficiency check): extra queries reach raw recall only when switched on", async () => {
+  const msgs = [];
+  for (let i = 0; i < 40; i++) msgs.push({ role: i % 2 ? "char" : "user", data: i === 3 ? "우리 고양이 이름은 나비야, 작년에 데려왔어" : `오늘 날씨 이야기 ${i}번째, 별일 없었어` });
+  msgs.push({ role: "user", data: "그때 산 장난감은 누구 주려던 거였지?" });
+  const m = new Map(), chat = { id: "t", message: msgs };
+  const api = { pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
+    getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c", name: "봇" }), getChatFromIndex: async () => chat };
+  const embedder = { cfg: () => ({}), scores: async () => null, rawScores: async () => null };
+  const store = createMemoryStore(api);
+  await store.updateFolder("c", "t", (f) => { f.cursor = { at: 39 }; f.scenes.push({ id: "s", at: 10, sum: "장면", facts: [], who: [], when: "2023-05-01" }); });
+  let seen = null; const followup = async (x) => { seen = x; return ["고양이 이름"]; };
+  const inj = createMemoryInjector(api, { store, embedder, followup });
+  const off = await inj.compose({ character: { chaId: "c", name: "봇" }, chat }, { mark: false });
+  assert.equal(seen, null, "기본 꺼짐: 부르지 않는다"); assert.doesNotMatch(off.text, /나비/);
+  await store.updateIndex((i) => { i.settings.inject.followup = true; });
+  const on = await inj.compose({ character: { chaId: "c", name: "봇" }, chat }, { mark: false });
+  assert.match(seen.query, /장난감/); assert.match(seen.block, /장면/);
+  assert.match(on.text, /나비/); assert.deepEqual(on.manifest.followup, ["고양이 이름"]);
+  const bad = createMemoryInjector(api, { store, embedder, followup: async () => { throw new Error("x"); } });
+  assert.ok((await bad.compose({ character: { chaId: "c", name: "봇" }, chat }, { mark: false })).text, "검사가 실패해도 블록은 나온다");
+});

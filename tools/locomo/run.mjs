@@ -106,11 +106,11 @@ const api = {
   getLocalPluginStorage: async () => api.pluginStorage, nativeFetch: (u, o) => fetch(u, o)
 };
 const store = createMemoryStore(api);
-await store.updateIndex((i) => { i.settings.minChars = MIN_CHARS; i.settings.confirm = "now"; if (args.inject) Object.assign(i.settings.inject, JSON.parse(args.inject)); });   // --inject '{"recallTokens":1500}' 로 주입 설정 시험
+await store.updateIndex((i) => { i.settings.minChars = MIN_CHARS; i.settings.confirm = "now"; if (args.followup === "1") i.settings.inject.followup = true; if (args.inject) Object.assign(i.settings.inject, JSON.parse(args.inject)); });   // --inject '{"recallTokens":1500}' 로 주입 설정 시험
 const quiet = (...a) => { if (process.env.DEBUG) console.log("[dusk]", ...a); };
 const runner = createMemoryRunner(api, { store, log: quiet, notify: () => {}, call: (msgs) => chat("aux", AUX, msgs, { maxTokens: 32000 }) });
 const embedder = EMBED ? createEmbedder(api, { log: quiet }) : null;
-if (embedder) await embedder.save({ on: true, key: "proxy-injected", timeoutMs: 20000 });
+if (embedder) await embedder.save({ on: true, key: process.env.VOYAGE_API_KEY || "proxy-injected", timeoutMs: 20000 });
 // --jev: 원문 회상 후보를 Jev(고르기 모델, OpenRouter /systemone)로 재정렬 — Jev 2.0 judgeMem과 같은 질문·기준
 const RANK = ["unrelated", "background", "useful", "answers it"];
 const jevStat = { calls: 0, cost: 0, ms: 0, fail: 0, tokens: 0 };
@@ -137,7 +137,15 @@ async function jevRerank({ query, recent, items }) {
   }
   return out;
 }
-const injector = createMemoryInjector(api, { store, log: quiet, embedder, rerank: args.jev === "1" ? jevRerank : null });
+// --followup 1: 충분성 검사 — 보조 모델이 기억 블록을 보고 답에 빠진 정보를 찾을 검색어(최대 3개)를 낸다(EverMemOS식). 원문 회상 순위에만 더해서 토큰 예산은 같다
+const fuStat = { calls: 0, queries: 0, fail: 0 };
+async function followup({ query, block, recent }) {
+  const prompt = [{ role: "user", content: `You help a memory system. Below is a memory block and the latest message.\nDecide whether the block already holds everything needed to reply to the latest message accurately (names, dates, every item, links between separate events).\nIf it does, reply []. If not, reply with a JSON array of up to 3 short search queries (same language as the message) that would find the MISSING facts in older raw conversation. Target the gaps: the other half of a multi-step link, the date of an event, other items of a list. No explanation, JSON only.\n\n[RECENT]\n${recent}\n\n[LATEST MESSAGE]\n${query}\n\n[MEMORY BLOCK]\n${String(block ?? "").slice(0, 12000)}` }];
+  fuStat.calls++;
+  try { const out = await chat("aux", AUX, prompt, { maxTokens: 4000 }); const m = String(out).match(/\[[\s\S]*\]/); const arr = m ? JSON.parse(m[0]) : []; fuStat.queries += arr.length; return arr; }
+  catch (e) { fuStat.fail++; return []; }
+}
+const injector = createMemoryInjector(api, { store, log: quiet, embedder, rerank: args.jev === "1" ? jevRerank : null, followup: args.followup === "1" ? followup : null });
 
 const progressFile = path.join(OUT, `progress-${CONV}.json`);
 const progress = fs.existsSync(progressFile) ? JSON.parse(fs.readFileSync(progressFile, "utf8")) : { recordedUpTo: -1, cost: { aux: 0 }, usage: { aux: [0, 0, 0] } };
@@ -217,7 +225,7 @@ async function qa() {
     const [j0, j1] = await Promise.all([SKIP_BASE ? Promise.resolve("WRONG") : chat("judge", JUDGE, judgePrompt(q.question, q.answer, a0, { a: A, b: B }), { maxTokens: 1000, tier: jt }), ONLY_BASE ? Promise.resolve("WRONG") : chat("judge", JUDGE, judgePrompt(q.question, q.answer, a1, { a: A, b: B }), { maxTokens: 1000, tier: jt })]);
     const ok = (s) => /CORRECT/i.test(s) && !/WRONG/i.test(s);
     if ((k + 1) % 20 === 0) console.log(`  질문 ${k + 1}/${qs.length}`);
-    return { q: q.question, gold: String(q.answer), category: q.category, evidence: q.evidence, noPlugin: a0, plugin: a1, okNo: ok(j0), okMem: ok(j1), memTokens: c?.manifest?.tokens ?? 0, memReason: c?.reason ?? "", memText: c?.text ?? "" };
+    return { q: q.question, gold: String(q.answer), category: q.category, evidence: q.evidence, noPlugin: a0, plugin: a1, okNo: ok(j0), okMem: ok(j1), memTokens: c?.manifest?.tokens ?? 0, memReason: c?.reason ?? "", memText: c?.text ?? "", followup: c?.manifest?.followup ?? [] };
   });
   const CAT = { 1: "multi-hop", 2: "temporal", 3: "open-domain", 4: "single-hop" };
   const summary = { conv: CONV, lang: LANG, memOnly: MEM_ONLY, embed: EMBED, main: `${MAIN} (${MAIN_TIER})`, aux: AUX, judge: JUDGE, recentTokens: RECENT_TOKENS, n: rows.length, byCategory: {}, cost: { aux: progress.cost.aux, main: cost.main, judge: cost.judge }, usage: { aux: progress.usage.aux, main: usage.main, judge: usage.judge } };
@@ -225,6 +233,7 @@ async function qa() {
   summary.overall = { noPlugin: acc(rows, (r) => r.okNo), plugin: acc(rows, (r) => r.okMem), avgMemTokens: Math.round(rows.reduce((s, r) => s + r.memTokens, 0) / rows.length) };
   for (const [k, name] of Object.entries(CAT)) { const rs = rows.filter((r) => String(r.category) === k); summary.byCategory[name] = { n: rs.length, noPlugin: acc(rs, (r) => r.okNo), plugin: acc(rs, (r) => r.okMem) }; }
   fs.writeFileSync(path.join(OUT, `qa-${CONV}.json`), JSON.stringify(rows, null, 1));
+  if (args.followup === "1") summary.followup = { ...fuStat };
   if (args.jev === "1") summary.jev = { ...jevStat, avgMs: jevStat.calls ? Math.round(jevStat.ms / jevStat.calls) : 0 };
   fs.writeFileSync(path.join(OUT, `summary-${CONV}.json`), JSON.stringify(summary, null, 1));
   console.log(JSON.stringify(summary, null, 1));

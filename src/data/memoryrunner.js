@@ -1,6 +1,7 @@
 // 장기기억 러너: output 훅 → 디바운스 → 마지막 AI 응답 분석 → 폴더 반영. 훅 안에서는 await 하지 않는다.
 import { effectiveTags, talkForPrompt, beliefsForPrompt, riftsForPrompt } from "../engine/memoryhuman.js";
 import { cleanForMemory, splitParts, mergeParts } from "../engine/cleantext.js";
+import { contentHash, rescueAnchors } from "../engine/memanchor.js";
 import { logFailure, logEvent } from "./memlog.js";
 import { extractMessageText, isUserMessage, messageIdentity, messageIdOf, confirmedAiIndex, isChatGenerating as isGenerating, isChatStreaming } from "../engine/chattext.js";
 import { skillBlock } from "../engine/skillhook.js";
@@ -102,7 +103,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     const last = group.at(-1), m = messages[last];
     const rx = prep ? await prep.entriesFor(character, chat) : [];
     const text = group.map((i) => group.length > 1 ? line(messages[i], i, 3000, rx) : clean(messages[i], rx).trim()).join("\n\n");
-    const h = messageIdentity(m), anchor = { at: last, mid: messageIdOf(m), h };
+    const h = messageIdentity(m), anchor = { at: last, mid: messageIdOf(m), h, c: contentHash(m) };
     const idx = await store.getIndex(), bot = idx.bots[chaId] ?? { on: true, ignore: [] };
     return { character, chat, chaId, chatId, messages, last, text, h, anchor, idx, bot, rx, group };
   }
@@ -203,7 +204,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     let gaugeOut = null;
     const out = await store.updateFolder(chaId, chatId, (folder) => {
       Object.assign(folder, names, { chatIndex });
-      reconcile(folder, messages, shared?.index ?? null);
+      const ix = shared?.index ?? indexMessages(messages); rescueAnchors(folder, messages, ix); reconcile(folder, messages, ix);   // 0.4.0 꾸밈만 고친 응답은 같은 근거로
       const res = applyAnalysis(folder, result, anchor, { storyDate: input.storyDate, ignore: bot.ignore ?? [], covered: group.map((i) => messageIdentity(messages[i])), cool: idx.settings?.inject?.cool !== false, smooth: idx.settings?.staged !== false, userNames: uNames, gauge: gaugeMult, userGuard, keepAhead });
       const ev = link?.takeCycle?.() ?? [];
       if (ev.length) res.cycle = addMilestones(folder, ev);
@@ -316,7 +317,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     const ai = aiIndexes(messages).filter((i) => i >= from && i <= to);
     // 예전 완료 목록·앵커를 새 식별자로 맞춘 복사본으로 계획한다(저장된 폴더 자체는 여기서 수정하지 않는다).
     const normalized = folder ? structuredClone(folder) : null;
-    if (normalized) reconcile(normalized, messages);
+    if (normalized) { const ix = indexMessages(messages); rescueAnchors(normalized, messages, ix); reconcile(normalized, messages, ix); }
     const done = doneHashes(normalized), failedSet = new Set(normalized?.failedBackfill ?? []);
     const hOf = (i) => messageIdentity(messages[i]);
     const todo = all ? ai : ai.filter((i) => !done.has(hOf(i)));

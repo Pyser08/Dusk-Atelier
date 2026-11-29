@@ -1,3 +1,11 @@
+## dev-0.4.0 (2026-11-29, memory-followup 7450a618에서 분기) — 장기기억 0.4.0 (미배포)
+- **원문 근거(Librarian System 참고, 우리 방식)**: 꾸밈(HTML 태그·생각 글·상태창·줄 배치)만 고친 응답은 같은 근거로 → 기억이 고아로 지워지지 않고 다시 분석하지 않음. 본문이 바뀌면(수정·리롤) 지금처럼 고아.
+  - 파일: src/engine/memanchor.js(애드온 전용: contentHash = cleanForMemory 후 공백 뺀 해시, rescueAnchors(folder, messages, index) = c 있는 앵커로 옛 h→새 h 짝을 찾아 h·hash·완료 목록을 바꿈) · memoryrunner anchor에 c, reconcile 앞 rescue(206·320) · memoryload(이어받기·loadReconciled) · people.js 고아 정리. 코어 memoryreconcile·chattext는 그대로(본체 번들 변화 없음 → 장기기억 배포만 필요).
+  - 한계: c는 0.4.0 이후 기록부터(옛 기록은 예전처럼). id 없는 옛 메시지는 같은 자리일 때만. 기록 없이 완료 목록만 있는 응답은 꾸밈 수정 시 다시 분석됨. 정규식 전처리(regexui)로 지운 부분은 c에 포함됨(사용자 정규식은 해시에 안 넣음).
+  - 테스트 tests/memoryanchor-content.test.js. 실기기 미확인.
+- 함께 들어감: memory-followup 브랜치의 충분성 검사(memoryinject followup, 기본 꺼짐) 커밋 안 된 작업.
+- 남은 아이디어(Librarian 참고): 재생성 갈래별 리비전 태그, 예산 부족 시 덜어 내는 순서.
+
 ## lore-lua (2026-11-23, regress-rename e1c7c040에서 분기) — 로어북 규칙 Lua 엔진 · **v2.2.44 릴리스**(아카 글 docs/arca/lorelua-2.2.44.html + img/lorelua-2.2.44/, e2e run-lorelua)
 - **목표**: Dusk 로어북 규칙(da_rule)을 봇·모듈 트리거(Lua)로 같이 넣어 플러그인 없이 동작 + Dusk로 열면 그대로 편집. 원본은 da_rule, Lua는 결과물.
 - **실행 시점(확인)**: Lua onInput·listenEdit('editInput')은 로어북 조립 전, onStart는 후. RisuBard 소스(index.svelte.ts loadLoreBookV3Prompt 2194 < start 2986, DefaultChatScreen 810 input) + PocketRisu 실기기 시험(LORE in=1 st=0). editInput은 이번 입력 글을 받고 setChatVar 권한 있음. RisuAI 원본은 미확인.

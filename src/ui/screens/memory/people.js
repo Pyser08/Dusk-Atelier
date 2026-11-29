@@ -9,6 +9,7 @@ import { guideBtn } from "./guide.js";
 import { mem, fail, gradeBadge, avatar, isMe, shownName, at, visibleRecords, topGrade, lastAt, potOn } from "./common.js";
 import { GRADES } from "../../../engine/memorygrade.js";
 import { cleanOrphans as cleanOrphansIn } from "../../../engine/memoryreconcile.js";
+import { rescueAnchors } from "../../../engine/memanchor.js";
 import { personKey } from "../../../data/memorystore.js";
 import { meVisible } from "../../../engine/medoc.js";
 import { createRewindChat, draftFirstMessage, sceneAt } from "../../../data/memoryrewind.js";
@@ -147,7 +148,7 @@ async function deleteWithCascade(env, key, r) {
 }
 async function cleanOrphans(env) {
   const ok = await confirmDialog(env.ctx.win, { title: "고아 기록 정리", body: "다시 생성되거나 삭제된 응답에 연결된 기록·장면·관계 변화·열린 항목을 지워요. 그 응답이 닫았던 열린 항목은 다시 열려요.", ok: "정리", danger: true }); if (!ok) return;
-  await editFolder(env, (f) => { cleanOrphansIn(f, env.chatItem.chat?.message ?? []); });
+  await editFolder(env, (f) => { const ms = env.chatItem.chat?.message ?? []; rescueAnchors(f, ms); cleanOrphansIn(f, ms); });
 }
 export function personDetail(env, host, key, embedded = false) {
   const m = mem(env.ctx), p = env.folder.people[key], { caps } = env, local = caps.analyze;
