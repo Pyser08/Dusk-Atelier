@@ -1,3 +1,11 @@
+## 2026-11-29 · fix/v2.2.70 (v2.2.70 + memory 0.3.74)
+- GitHub #21: jevmodal 기다리는 시간 칸(timeoutMs). wiki-retrieval WIKI_PLACEHOLDER [Dusk.wiki]·stripWikiPlaceholder, replaceWikiMarker(…, role), inject.wikiRole(설정 화면), memoryturn에서 위키 안 넣은 턴에도 자리표시자 지움.
+- featurefill: autoFill(confirmPrevious에서, 채팅당 20분 1회, inject.autoFill=false면 끔), botContext(설명+인물 이름 나오는 로어북), race는 모든 인물(인간 포함), filled.raceNames로 새 인물만 다시. 예전 filled.race만 있는 채팅은 그대로.
+- castfilter loreCast: 로어북 영문 이름 hangulReadings를 키로.
+- [ ] 로어북에 없는 지어낸 NPC는 loreOnly(기본 켜짐) 때문에 여전히 문서 안 생김 — 기본값 결정 필요
+- [ ] 매 턴 기록기의 race 줄은 여전히 최근 대화만 봄(덮어쓰기로 틀리는지 확인)
+- [ ] #40 파이어폭스 줄바꿈 재현 못 함 · #43 Writer 300초 초과(모델 속도)
+
 ## 2026-11-29 · fix/report-35-41 (v2.2.69 + memory 0.3.73 · cards 0.1.12 · innerthought 0.1.6)
 - #41: innerthought words() — 해시 조각(숫자 있는 hex)이 섞인 이름이면 숫자 없는 hex 조각(bfab)도 버림(cleanEmo·emotionWords·assetEmotions).
 - #38: gaugeIdea에 who, 이름·설명은 일반적으로. design()에 scope(all|이름들) → all이면 특정 인물 언급 금지. 상세 정보 탭 제안 카드에 '이 인물만'.

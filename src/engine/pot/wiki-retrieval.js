@@ -54,4 +54,10 @@ export function wikiInsertIndex(list,position='afterSystem'){
   if(position==='end'){let end=list.length;while(end>0&&list[end-1].role==='assistant')end--;if(end===0)return index;while(end>0&&isMemoryBlock(list[end-1]))end--;return end;}
   return index;
 }
-export function replaceWikiMarker(messages,reference,position='afterSystem'){const cleaned=messages.map(m=>({...m,content:cleanContent(m.content)}));if(!reference)return cleaned;const index=wikiInsertIndex(cleaned,position);if(position==='end'&&cleaned.slice(0,index).some(m=>m.role==='user'))reference+='\n\n'+WIKI_USER_FIRST;return[...cleaned.slice(0,index),{role:'system',content:reference},...cleaned.slice(index)];}
+// 이슈 #21: [Dusk.wiki]를 프롬프트에 적어 두면 위키 참조가 그 자리에 들어간다(첫 곳만, 나머지·빈 경우는 글자만 지움). role: 위치로 넣을 때 system|user
+export const WIKI_PLACEHOLDER='[Dusk.wiki]';
+function fillWikiPlaceholder(list,text){let found=false,filled=false;const sub=s=>{if(typeof s!=='string'||!s.includes(WIKI_PLACEHOLDER))return s;found=true;return s.split(WIKI_PLACEHOLDER).map((part,i)=>{if(i===0)return part;const put=!filled&&text?text:'';if(put)filled=true;return put+part;}).join('');};
+  const out=list.map(m=>{if(!m)return m;if(typeof m.content==='string'){const c=sub(m.content);return c===m.content?m:{...m,content:c};}if(Array.isArray(m.content)){let ch=false;const parts=m.content.map(p=>{if(typeof p==='string'){const c=sub(p);ch||=c!==p;return c;}if(p&&typeof p.text==='string'){const c=sub(p.text);if(c!==p.text){ch=true;return{...p,text:c};}}return p;});return ch?{...m,content:parts}:m;}return m;});
+  return{out,found};}
+export const stripWikiPlaceholder=messages=>Array.isArray(messages)?fillWikiPlaceholder(messages,'').out:messages;
+export function replaceWikiMarker(messages,reference,position='afterSystem',role='system'){const cleaned=messages.map(m=>({...m,content:cleanContent(m.content)}));if(!reference)return stripWikiPlaceholder(cleaned);const ph=fillWikiPlaceholder(cleaned,reference);if(ph.found)return ph.out;const index=wikiInsertIndex(cleaned,position);if(position==='end'&&cleaned.slice(0,index).some(m=>m.role==='user'))reference+='\n\n'+WIKI_USER_FIRST;return[...cleaned.slice(0,index),{role:role==='user'?'user':'system',content:reference},...cleaned.slice(index)];}

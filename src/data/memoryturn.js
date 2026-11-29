@@ -6,6 +6,8 @@
 //  [응답 뒤] 기록하기(Writer): 리수폿 Writer 호출에 Dusk 기록 구획(dusk)을 같이 실어 한 번에 받는다.
 //    - 두 구획은 따로 검증한다. dusk 구획이 없거나 틀리면 기존 방식(따로 한 번 더 호출)으로 대신한다.
 //  빠른 모드: 모델 호출 없이 키워드로 인물을 고르고 정리 노트를 건너뛴다(응답 뒤 호출 1회). 정확하게: 고르기+정리 노트 사용.
+import { stripWikiPlaceholder } from "../engine/pot/wiki-retrieval.js";
+import { autoFill } from "./featurefill.js";
 import { settleTarget } from "./settlescope.js";
 import { cycleOnlyInScene, scenePeople } from "../engine/cyclescene.js";
 import { readChar } from "./apiread.js";
@@ -354,6 +356,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     });
     const main = new MainWikiHook(api, settings, wiki, keys, libFor("fast"), auto, null, trace);
     main.position = async () => (await store.getIndex())?.settings?.inject?.wikiPosition;   // 신고 #21
+    main.role = async () => (await store.getIndex())?.settings?.inject?.wikiRole;   // 이슈 #21
     // 2.0.0 Dusk 정리 노트: 리수폿 정리 노트 지침(8만 자 안팎)을 보내지 않고, 저장된 위키 값으로 인물 정리표를 프로그램이 만든다(늘 같은 값).
     // 연출 모드면 짧은 질문 1번으로 '이번 응답 방향'만 덧붙인다. 해석이 안 되면 예전 길로.
     const routerSeen = new Map(), dirSeen = new Map(); let lastCast = null;   // 다시 요청 때 재사용(retrycache.js)
@@ -427,6 +430,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       let out = messages;
       const potOff = await botPotOff();  // 리수폿이 꺼진 봇은 위키 주입을 건너뛴다(기억은 그대로)
       if (!potOff) { try { out = await main.before(messages, type); } catch (e) { log("위키 주입 실패", e?.message ?? e); } }
+      out = stripWikiPlaceholder(out);   // 이슈 #21: 위키를 안 넣은 턴에도 [Dusk.wiki] 글자가 새지 않게
       const focus = !potOff && main.last?.at !== before ? (main.last?.documents ?? []).map((d) => d.title) : [];
       lastTurn = { ...(lastTurn ?? {}), at: Date.now(), focus, mode: main.last?.actualMode ?? "", director: main.last?.director?.status ?? "idle" };
       const result = pure ? out : await injector.beforeRequest(out, type, { focus });
@@ -447,6 +451,9 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       if (confirmed.has(key)) return;
       confirmed.add(key); if (confirmed.size > 50) confirmed.delete(confirmed.keys().next().value);
       auto.schedule({ chat, char, characterIndex: ci, chatIndex: ti, messageIndex });
+      // 사용자 피드백 11-29: 새 기능 빈칸(종족·기후·옷차림·관계 종류)은 노란 버튼 없이 뒤에서 한 번 채운다(20분에 한 번까지)
+      store.getIndex().then((idx) => autoFill(api, store, { chaId: String(char?.chaId ?? ""), chatId: chatKeyOf(chat, ti), chat, char, inj: idx?.settings?.inject ?? {} }))
+        .then((ch) => { if (ch?.length) logEvent({ area: "새 기능", title: `자동으로 채웠어요 · ${ch.slice(0, 8).join(", ")}` }); }).catch((e) => log("새 기능 자동 채우기 실패", e?.message ?? e));
     }
     const hooks = new RuntimeHookManager(api, auto, main, { scheduler });
     hooks.chatListener = (arg) => {  // 출력 훅: now일 때만 바로 기록
