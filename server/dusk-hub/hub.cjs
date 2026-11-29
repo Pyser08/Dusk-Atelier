@@ -10,6 +10,7 @@
 // 받는 것:
 //   POST /api/ping     플러그인이 하루 한 번: {id, v, risu, addons:[{id,v,on}], mobile, host}
 //   POST /api/report   버그 신고: {id, v, text, contact, addons, env, logs}  → {no, key, changedAt}
+//   POST /api/report-shot    {no, key, data(base64), w, h} → {i}  신고 사진(합쳐 1MB·3장, 신고 뒤 1시간 안)
 //   POST /api/report-status  {keys:[확인 키…]} → [{key, no, status, reply, changedAt}]  (신고 내용은 돌려주지 않는다)
 //   POST /api/github   GitHub 웹후크(issues · issue_comment · pull_request). 서명(X-Hub-Signature-256) 확인
 //   그 밖에 GitHub API를 10분마다 읽어 웹후크를 놓쳐도 이슈가 들어온다.
@@ -22,7 +23,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const VERSION = "0.5.0";
+const VERSION = "0.6.0";
 const DIR = __dirname;
 
 // ── 설정 ───────────────────────────────────────────────
@@ -281,11 +282,39 @@ function createHub(cfg) {
     const logs = (Array.isArray(b.logs) ? b.logs : []).slice(-40).map((l) => ({ t: Number(l?.t) || 0, kind: str(l?.kind, 12), text: str(l?.text, 1500), n: Number(l?.n) || undefined }));
     const key = crypto.randomBytes(12).toString("base64url");   // 신고한 사람만 아는 확인 키: 상태·답장만 볼 수 있다
     const r = { no, key, at: Date.now(), changedAt: Date.now(), reply: "", status: "new", memo: "", install: str(b.id, 64), v: str(b.v, 30), risu: str(b.risu, 30), text, contact: str(b.contact, 200), addons: cleanAddons(b.addons), env, logs };
+    // 0.6.0 자세한 진단(실패·동작 기록·모델 요약·화면 상태): 80KB까지 그대로 보관
+    if (b.diag && typeof b.diag === "object") { try { const j = JSON.stringify(b.diag); if (j.length <= 80000) r.diag = JSON.parse(j); } catch { /* 버림 */ } }
     D.reports.push(r); store.touch("reports");
     const firstErr = logs.find((l) => l.kind !== "warn");
-    notify(`🐞 버그 신고 #${no} · v${r.v}${env.mobile ? " · 모바일" : ""}\n${text.slice(0, 600)}${firstErr ? `\n\`\`\`${firstErr.text.slice(0, 400)}\`\`\`` : ""}${cfg.publicUrl ? `\n${cfg.publicUrl}/#report-${no}` : ""}`);
+    const nShots = Math.max(0, Math.min(3, Number(b.shots) || 0));
+    notify(`🐞 버그 신고 #${no} · v${r.v}${env.mobile ? " · 모바일" : ""}${nShots ? ` · 사진 ${nShots}장` : ""}\n${text.slice(0, 600)}${firstErr ? `\n\`\`\`${firstErr.text.slice(0, 400)}\`\`\`` : ""}${cfg.publicUrl ? `\n${cfg.publicUrl}/#report-${no}` : ""}`);
     return { ok: true, no, key, changedAt: r.changedAt };
   }
+  // 0.6.0 신고 사진: 신고 뒤 확인 키로 한 장씩 올린다. 합쳐서 1MB · 3장까지 · WebP/JPEG/PNG만(앞 바이트로 확인). 처리 끝난 신고는 30일 뒤 사진을 지운다.
+  const SHOT_DIR = path.join(cfg.dataDir, "shots"), SHOT_MAX = 1 << 20, SHOT_TOTAL = 1 << 20, SHOT_N = 3, SHOT_KEEP = 30 * 864e5;
+  const shotType = (b) => b.length > 12 && b.slice(0, 4).toString("latin1") === "RIFF" && b.slice(8, 12).toString("latin1") === "WEBP" ? "webp" : b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? "jpg" : b.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? "png" : "";
+  const shotPath = (no, i, ext) => path.join(SHOT_DIR, `${no}-${i}.${ext}`);
+  function onShot(b) {
+    const r = D.reports.find((x) => x.no === Number(b?.no) && x.key && safeEq(x.key, str(b?.key, 40)));
+    if (!r) return { error: "신고를 찾지 못했어요" };
+    if (Date.now() - r.at > 3600e3) return { error: "사진은 신고한 뒤 한 시간 안에만 붙일 수 있어요" };
+    r.shots ??= [];
+    if (r.shots.length >= SHOT_N) return { error: `사진은 ${SHOT_N}장까지예요` };
+    let buf; try { buf = Buffer.from(String(b?.data ?? ""), "base64"); } catch { return { error: "사진을 읽지 못했어요" }; }
+    if (!buf.length || buf.length > SHOT_MAX) return { error: "사진이 너무 커요(1MB까지)" };
+    if (r.shots.reduce((a, x) => a + (x.size || 0), 0) + buf.length > SHOT_TOTAL) return { error: "사진은 모두 합쳐 1MB까지예요" };
+    const ext = shotType(buf); if (!ext) return { error: "WebP·JPEG·PNG 사진만 붙일 수 있어요" };
+    fs.mkdirSync(SHOT_DIR, { recursive: true });
+    const i = r.shots.length; fs.writeFileSync(shotPath(r.no, i, ext), buf);
+    r.shots.push({ i, ext, size: buf.length, w: Number(b?.w) || 0, h: Number(b?.h) || 0 }); store.touch("reports");
+    return { ok: true, i };
+  }
+  function sweepShots() {
+    const now = Date.now(); let n = 0;
+    for (const r of D.reports) if (r.shots?.length && r.status === "done" && now - (r.changedAt || r.at) > SHOT_KEEP) { for (const x of r.shots) try { fs.unlinkSync(shotPath(r.no, x.i, x.ext)); } catch {} r.shots = []; r.shotsGone = true; n++; }
+    if (n) store.touch("reports");
+  }
+  const dropShots = (r) => { for (const x of r?.shots ?? []) try { fs.unlinkSync(shotPath(r.no, x.i, x.ext)); } catch {} };
   // 확인 키로 상태만 본다(내용·환경·연락처는 주지 않는다). 키가 없는 옛 신고는 볼 수 없다.
   function reportStatus(b) {
     const keys = (Array.isArray(b?.keys) ? b.keys : []).slice(0, 50).map((k) => str(k, 40)).filter((k) => k.length >= 12);
@@ -412,6 +441,11 @@ function createHub(cfg) {
         const b = JSON.parse((await readBody(req, 256e3)).toString("utf8") || "{}");
         const r = onReport(b); return json(res, r.error ? 400 : 200, r, CORS);
       }
+      if (m === "POST" && p === "/api/report-shot") {
+        if (!limit(`h:${ip}`, 12, 600e3)) return json(res, 429, { error: "잠시 뒤에 다시 보내 주세요" }, CORS);
+        const b = JSON.parse((await readBody(req, 1.5e6)).toString("utf8") || "{}");
+        const r = onShot(b); return json(res, r.error ? 400 : 200, r, CORS);
+      }
       // 0.5.0: 채팅 기능을 없앴다(옛 플러그인에는 끝났다고 알린다)
       if (m === "POST" && p === "/api/chat") return json(res, 410, { error: "채팅 기능은 종료됐어요", left: true }, CORS);
       if (m === "POST" && p === "/api/report-status") {
@@ -468,7 +502,12 @@ function createHub(cfg) {
           if (typeof b.issue === "number" || b.issue === null) r.issue = b.issue;
           store.touch("reports"); const { key, chat, ...out } = r; return json(res, 200, { ...out, hasKey: !!key });
         }
-        if (m === "DELETE" && rest[0] === "reports" && rest[1]) { D.reports = D.reports.filter((x) => x.no !== Number(rest[1])); store.touch("reports"); return json(res, 200, { ok: true }); }
+        if (m === "GET" && rest[0] === "shots" && rest[1] && rest[2] != null) {
+          const r = D.reports.find((x) => x.no === Number(rest[1])), x = r?.shots?.find((y) => y.i === Number(rest[2]));
+          if (!x) return json(res, 404, { error: "없음" });
+          try { const buf = fs.readFileSync(shotPath(r.no, x.i, x.ext)); res.writeHead(200, { "Content-Type": x.ext === "jpg" ? "image/jpeg" : `image/${x.ext}`, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" }); return res.end(buf); } catch { return json(res, 404, { error: "없음" }); }
+        }
+        if (m === "DELETE" && rest[0] === "reports" && rest[1]) { dropShots(D.reports.find((x) => x.no === Number(rest[1]))); D.reports = D.reports.filter((x) => x.no !== Number(rest[1])); store.touch("reports"); return json(res, 200, { ok: true }); }
         if (m === "GET" && rest[0] === "issues") return json(res, 200, Object.values(D.issues).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))).map((x) => ({ ...x, unseen: isUnseen(x) })));
         if (m === "POST" && rest[0] === "issues" && rest[2] === "seen") { const x = D.issues[rest[1]]; if (x) { x.seenAt = Date.now(); store.touch("issues"); } return json(res, 200, { ok: true }); }
         if (m === "POST" && rest[0] === "issues" && rest[1] === "seen-all") { for (const x of Object.values(D.issues)) x.seenAt = Date.now(); store.touch("issues"); return json(res, 200, { ok: true }); }
@@ -485,7 +524,7 @@ function createHub(cfg) {
     }
   }
   try { const n = dedupeLegacy(); if (n) console.log(`[hub] 겹친 옛 기록 ${n}건을 합쳤어요`); } catch (e) { console.error("[hub] 중복 정리 실패", e.message); }
-  return { handle, store, syncIssues, loadCatalog, dedupeLegacy, onPing, onReport, onGithubHook, summary };
+  return { handle, store, syncIssues, loadCatalog, dedupeLegacy, onPing, onReport, onShot, sweepShots, onGithubHook, summary };
 }
 
 // ── 웹앱(설치) ───────────────────────────────────────────
@@ -678,6 +717,13 @@ const rItem=(r)=>{const e=sigOf(r);return '<div class="it'+(rf.sel===r.no?" sel"
 function reportsView(){const list=rFiltered();const cnt=(k)=>R.filter(r=>k==="all"||(k==="open"?!["done","dup"].includes(r.status):r.status===k)).length;
 let items;if(rf.group){const g={};for(const r of list){const k=sigOf(r)||"(오류 기록 없음)";(g[k]??=[]).push(r)}items=Object.entries(g).sort((a,b)=>b[1].length-a[1].length).map(([k,rs])=>'<div class="grp"><span class="chip '+(rs.length>1?"hot":"")+'">'+rs.length+'건</span><code title="'+esc(k)+'">'+esc(k)+'</code></div>'+rs.map(rItem).join("")).join("")}else items=list.map(rItem).join("");
 return '<div class="split"><aside class="glass listcol"><div class="tools"><input class="grow" id="rq" placeholder="내용·오류·버전 찾기" value="'+esc(rf.q)+'"></div><div class="tools"><span class="seg" id="rst">'+[["open","처리 전"],["new","새 신고"],["doing","고치는 중"],["done","해결"],["all","전체"]].map(([k,l])=>'<button data-v="'+k+'" class="'+(rf.st===k?"on":"")+'">'+l+'<span class="c">'+cnt(k)+'</span></button>').join("")+'</span><label class="kbd" style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="rgrp"'+(rf.group?" checked":"")+'>같은 오류 묶기</label></div><div class="items">'+(items||'<div class="empty">신고가 없어요</div>')+'</div><div class="kbd" style="margin-top:8px"><kbd>J</kbd>/<kbd>K</kbd> 이동 · <kbd>1</kbd>~<kbd>5</kbd> 상태</div></aside><section class="glass detail" id="det">'+reportDetail()+'</section></div>'}
+function diagHtml(d){const t=(x)=>x?new Date(x).toLocaleString("ko-KR"):"";const pre=(v)=>'<pre class="box" style="white-space:pre-wrap;word-break:break-all;font-size:11px;max-height:320px;overflow:auto">'+esc(typeof v==="string"?v:JSON.stringify(v,null,2))+'</pre>';
+const F=(d.fails||[]).slice().reverse(),E=(d.events||[]).slice().reverse();
+return '<div class="sec"><b>진단</b>'+
+(F.length?'<details class="log" open><summary><span class="chip">실패 '+F.length+'</span><span class="s">'+esc(F[0].area+" · "+F[0].title)+'</span></summary>'+F.map(e=>'<div style="margin:6px 0"><b>'+esc(t(e.at))+' · '+esc(e.area)+' · '+esc(e.title)+(e.count>1?' ×'+e.count:'')+'</b>'+pre((e.raw||e.msg||"")+(e.ctx&&Object.keys(e.ctx).length?"\n"+JSON.stringify(e.ctx):""))+'</div>').join("")+'</details>':'')+
+(E.length?'<details class="log"><summary><span class="chip">동작 '+E.length+'</span><span class="s">최근 동작 기록</span></summary>'+pre(E.map(e=>t(e.at)+" ["+e.kind+"] "+e.area+" · "+e.title+(e.detail?"\n    "+e.detail:"")).join("\n"))+'</details>':'')+
+(d.models?'<details class="log"><summary><span class="chip">모델</span><span class="s">'+esc(Object.entries(d.models.stages||{}).map(([k,v])=>k+": "+(v==="shared"?"공용":(v?.model||"?"))).join(" · "))+'</span></summary>'+pre(d.models)+'</details>':'')+
+(d.page&&Object.keys(d.page).length?'<details class="log"><summary><span class="chip">화면</span><span class="s">'+esc((d.page.heapMB?d.page.heapMB+"MB / "+d.page.heapLimitMB+"MB · ":"")+(d.page.uptimeMin??"?")+"분 켜짐")+'</span></summary>'+pre(d.page)+'</details>':'')+'</div>'}
 function reportDetail(){const r=R.find(x=>x.no===rf.sel);if(!r)return'<div class="empty" style="padding-top:90px">왼쪽에서 신고를 고르세요</div>';
 const lc=S?.latestCore,cat={};for(const a of S?.addons||[])cat[a.id]=a.latest;
 const vChip=lc&&r.v?(r.v===lc?'<span class="chip latest">v'+esc(r.v)+' 최신</span>':'<span class="chip warn">v'+esc(r.v)+' · 최신 v'+esc(lc)+'</span>'):'<span class="chip">v'+esc(r.v||"?")+'</span>';
@@ -686,7 +732,9 @@ return '<button class="btn back" id="dback">← 목록</button><div class="dh"><
 '<span class="seg" id="rs">'+Object.entries(ST).map(([k,[l]],i)=>'<button data-v="'+k+'" class="'+(r.status===k?"on":"")+'" title="'+(i+1)+'">'+l+'</button>').join("")+'</span>'+
 '<div class="sec"><b>환경</b><div class="facts">'+vChip+'<span class="chip">'+(r.env.mobile?"모바일":"PC")+'</span>'+(r.env.host?'<span class="chip">'+esc(r.env.host)+'</span>':'')+(r.risu?'<span class="chip">RisuAI '+esc(r.risu)+'</span>':'')+(r.env.screen?'<span class="chip">'+esc(r.env.screen)+'</span>':'')+(r.contact?'<span class="chip hot">연락: '+esc(r.contact)+'</span>':'')+'</div>'+(r.env.ua?'<div class="kbd" style="margin-top:6px;overflow-wrap:anywhere">'+esc(r.env.ua)+'</div>':'')+'</div>'+
 '<div class="sec"><b>내용</b><div class="box">'+esc(r.text)+'</div></div>'+
+(r.shots&&r.shots.length?'<div class="sec"><b>사진 <span class="chip">'+r.shots.length+'</span></b><div class="facts">'+r.shots.map(x=>'<a href="/api/admin/shots/'+r.no+'/'+x.i+'" target="_blank" rel="noopener"><img src="/api/admin/shots/'+r.no+'/'+x.i+'" alt="사진 '+(x.i+1)+'" loading="lazy" style="max-width:220px;max-height:220px;border-radius:8px;border:1px solid rgba(127,127,127,.3)"></a>').join("")+'</div></div>':r.shotsGone?'<div class="sec"><b>사진</b><div class="box">처리 끝난 지 30일이 지나 지웠어요</div></div>':'')+
 '<div class="sec"><b>오류 기록 <span class="chip">'+r.logs.length+'</span></b>'+(r.logs.slice().reverse().map((l,i)=>'<details class="log" style="--k:'+logK(l.kind)+'"'+(i===0&&l.kind!=="warn"?" open":"")+'><summary><span class="chip">'+esc(l.kind)+'</span><span class="s">'+esc(firstLine(l.text))+'</span><span class="kbd">'+(l.n?l.n+"번 · ":"")+(l.t?new Date(l.t).toLocaleTimeString("ko-KR"):"")+'</span></summary><pre>'+esc(l.text)+'</pre></details>').join("")||'<div class="kbd">없음</div>')+'</div>'+
+(r.diag?diagHtml(r.diag):'')+
 '<div class="sec"><b>애드온 <span class="chip">'+r.addons.length+'</span></b><div class="facts">'+(r.addons.map(a=>{const L=cat[a.id];const st=!a.on?"old":L&&a.v!==L?"warn":"";return '<span class="chip '+st+'" title="'+(L?"최신 v"+esc(L):"")+'">'+esc(a.id)+' <b>'+esc(a.v)+'</b>'+(a.on?"":" 꺼짐")+(st==="warn"?" ↑":"")+'</span>'}).join("")||'<span class="kbd">없음</span>')+'</div></div>'+
 '<div class="sec"><b>답장 <span class="kbd" id="rok">'+(r.hasKey?"신고한 사람의 종 알림에 보여요":"옛 신고라 신고한 사람에게 보이지 않아요")+'</span></b><input id="reply" maxlength="300" style="width:100%" placeholder="한 줄 답장 (예: 2.2.53에서 고쳤어요) · Enter로 저장" value="'+esc(r.reply||"")+'"></div>'+
 '<div class="sec"><b>메모 <span class="kbd" id="mok"></span></b><textarea id="memo" rows="3" style="width:100%" placeholder="원인·고친 버전 등 (자동 저장)">'+esc(r.memo)+'</textarea></div>'+
@@ -810,6 +858,7 @@ if (require.main === module) {
   }
   const cat = () => hub.loadCatalog().catch(() => {});
   cat(); setInterval(cat, 3600e3).unref();
+  hub.sweepShots(); setInterval(() => hub.sweepShots(), 6 * 3600e3).unref();
   if (cfg.pollMinutes > 0) setInterval(poll, cfg.pollMinutes * 60e3).unref();
   const stop = () => { try { hub.store.flush(); } catch (e) { console.error(e); } process.exit(0); };
   process.on("SIGINT", stop); process.on("SIGTERM", stop);

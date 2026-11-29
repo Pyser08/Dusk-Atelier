@@ -282,23 +282,24 @@ import * as m279 from "./ui/screens/workhubcss.js";
 import * as m280 from "./ui/screens/workshoplink.js";
 import * as m281 from "./ui/screentours.js";
 import * as m282 from "./ui/scrollguard.js";
-import * as m283 from "./ui/sortable.js";
-import * as m284 from "./ui/staleguard.js";
-import * as m285 from "./ui/styles.js";
-import * as m286 from "./ui/tabs.js";
-import * as m287 from "./ui/theme.js";
-import * as m288 from "./ui/themekit.js";
-import * as m289 from "./ui/toast.js";
-import * as m290 from "./ui/tooltip.js";
-import * as m291 from "./ui/tour.js";
-import * as m292 from "./ui/undo.js";
-import * as m293 from "./ui/watch.js";
-import * as m294 from "./ui/whatsnew.js";
-import * as m295 from "./vendor/fflate-full.js";
-import * as m296 from "./vendor/fflate.js";
-import * as m297 from "./vendor/msgpackr.js";
-import * as m298 from "./vendor/noble.js";
-import * as m299 from "./vendor/re2js.js";
+import * as m283 from "./ui/shotpack.js";
+import * as m284 from "./ui/sortable.js";
+import * as m285 from "./ui/staleguard.js";
+import * as m286 from "./ui/styles.js";
+import * as m287 from "./ui/tabs.js";
+import * as m288 from "./ui/theme.js";
+import * as m289 from "./ui/themekit.js";
+import * as m290 from "./ui/toast.js";
+import * as m291 from "./ui/tooltip.js";
+import * as m292 from "./ui/tour.js";
+import * as m293 from "./ui/undo.js";
+import * as m294 from "./ui/watch.js";
+import * as m295 from "./ui/whatsnew.js";
+import * as m296 from "./vendor/fflate-full.js";
+import * as m297 from "./vendor/fflate.js";
+import * as m298 from "./vendor/msgpackr.js";
+import * as m299 from "./vendor/noble.js";
+import * as m300 from "./vendor/re2js.js";
 export const LIB = {
   "src/data/addcharacter.js": m0,
   "src/data/addons.js": m1,
@@ -583,21 +584,22 @@ export const LIB = {
   "src/ui/screens/workshoplink.js": m280,
   "src/ui/screentours.js": m281,
   "src/ui/scrollguard.js": m282,
-  "src/ui/sortable.js": m283,
-  "src/ui/staleguard.js": m284,
-  "src/ui/styles.js": m285,
-  "src/ui/tabs.js": m286,
-  "src/ui/theme.js": m287,
-  "src/ui/themekit.js": m288,
-  "src/ui/toast.js": m289,
-  "src/ui/tooltip.js": m290,
-  "src/ui/tour.js": m291,
-  "src/ui/undo.js": m292,
-  "src/ui/watch.js": m293,
-  "src/ui/whatsnew.js": m294,
-  "src/vendor/fflate-full.js": m295,
-  "src/vendor/fflate.js": m296,
-  "src/vendor/msgpackr.js": m297,
-  "src/vendor/noble.js": m298,
-  "src/vendor/re2js.js": m299
+  "src/ui/shotpack.js": m283,
+  "src/ui/sortable.js": m284,
+  "src/ui/staleguard.js": m285,
+  "src/ui/styles.js": m286,
+  "src/ui/tabs.js": m287,
+  "src/ui/theme.js": m288,
+  "src/ui/themekit.js": m289,
+  "src/ui/toast.js": m290,
+  "src/ui/tooltip.js": m291,
+  "src/ui/tour.js": m292,
+  "src/ui/undo.js": m293,
+  "src/ui/watch.js": m294,
+  "src/ui/whatsnew.js": m295,
+  "src/vendor/fflate-full.js": m296,
+  "src/vendor/fflate.js": m297,
+  "src/vendor/msgpackr.js": m298,
+  "src/vendor/noble.js": m299,
+  "src/vendor/re2js.js": m300
 };
