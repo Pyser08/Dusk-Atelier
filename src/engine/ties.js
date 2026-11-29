@@ -107,8 +107,10 @@ export function tieLines(ties, names, K = nk0, limit = 6) {
   return out;
 }
 // 직접 고치기: kinds 통째 교체(빈 배열이면 지움) + 잠금
-export function setTies(ties, a, b, list) {
-  const k = tieKey(a, b);
+// 신고 #35: 별칭으로 저장된 같은 두 사람 기록이 남아 있으면 화면이 그쪽을 먼저 읽어 고친 값이 안 보였다 → 같은 쌍은 지운다
+export function setTies(ties, a, b, list, K = nk0) {
+  const k = tieKey(a, b), ka = K(a), kb = K(b);
+  for (const [x, e] of Object.entries(ties)) if (x !== k && ((K(e?.a) === ka && K(e?.b) === kb) || (K(e?.a) === kb && K(e?.b) === ka))) delete ties[x];
   if (!list?.length) { ties[k] = { a, b, kinds: {}, lock: true }; return; }
   ties[k] = { a, b, lock: true, kinds: Object.fromEntries(list.filter((x) => TIE_BY_ID[x.id]).map((x) => [x.id, { up: x.up ?? "", at: x.at ?? 0 }])) };
 }

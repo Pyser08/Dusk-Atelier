@@ -1,3 +1,13 @@
+## 2026-11-29 · fix/report-35-41 (v2.2.69 + memory 0.3.73 · cards 0.1.12 · innerthought 0.1.6)
+- #41: innerthought words() — 해시 조각(숫자 있는 hex)이 섞인 이름이면 숫자 없는 hex 조각(bfab)도 버림(cleanEmo·emotionWords·assetEmotions).
+- #38: gaugeIdea에 who, 이름·설명은 일반적으로. design()에 scope(all|이름들) → all이면 특정 인물 언급 금지. 상세 정보 탭 제안 카드에 '이 인물만'.
+- #35: setTalk/setFace가 같은 쌍의 별칭 키 기록을 지움(dropAliases), setTies(…, K)도 같은 쌍 정리, tiesWith는 잠긴 me 기록 우선. writer-apply: manualEdited 섹션은 자동 기록이 덮어쓰지 않음(수정 창 문구도 바꿈).
+- #42: pairView feelOf — 같은 쌍 emo 기록이 여럿이면 log 최신순으로 고름. 저장 키가 {{user}}/유저 이름으로 갈라지는 근본 원인은 남음.
+- GitHub #20: embed.js — 버킷별 unpack 캐시(vecOf), 벡터 저장 1.5초 모아 폴더당 하나씩(persist).
+- [ ] #40 파이어폭스 속마음 켜면 3글자마다 줄바꿈 — 재현 못 함(details inline-flex 의심)
+- [ ] #42 근본: emo 저장 키 별칭 합치기 + 기존 데이터 정리
+- [ ] GitHub #20 나머지: inject.raw UI 토글, current()·main-wiki-hook 타임아웃
+
 ## 2026-11-27 · fix/report-29-31 (v2.2.68 + memory 0.3.72 · aibuild 0.1.12 · easylore 0.1.1, 미배포)
 - PocketRisu 1.18.0 dbWrite 임시 대응: `src/data/dbwrite.js`(main.js에서 모든 쓰기 감쌈) — 메뉴 등록 뒤·첫 쓰기 전 requestPluginPermission("dbWrite") 한 번(반환값 무시), 묻는 동안 읽기 대기, 같은 대상 쓰기 직렬화, 오류에 dbWrite 있으면 한 번 재시도(채팅은 메시지가 늘었으면 안 함), 최종 실패는 한국어 안내. 포켓리스가 규칙을 고치면 지워도 됨.
 - 호감도 HUD: 봇 쓰기 성공 뒤 설정 저장. 에셋 폴더 삭제/이동/삭제·모듈 '이 채팅에서 해제' 오류 처리.

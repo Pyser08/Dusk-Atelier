@@ -250,7 +250,7 @@ export async function editWikiText(env, st, t) {
   const text = await modal(env.ctx.win, (done) => {
     const ta = h("textarea", { class: "rb-input", style: "min-height:160px;height:auto;padding:10px", "aria-label": t.label, "data-autofocus": "1" }); ta.value = t.body;
     return h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", style: "width:min(560px,94vw)" },
-      h("h3", null, `${t.label} 고치기`), h("p", { class: "rb-muted" }, "AI가 쓴 글을 직접 고쳐요. 고친 글은 다음 응답부터 반영되고, 📌으로 고정하면 AI가 다시 덮어쓰지 않아요."), ta,
+      h("h3", null, `${t.label} 고치기`), h("p", { class: "rb-muted" }, "AI가 쓴 글을 직접 고쳐요. 고친 글은 다음 응답부터 반영되고, 자동 기록이 다시 덮어쓰지 않아요."), ta,
       h("div", { class: "rb-dialog-actions" }, btn("취소", { onClick: () => done(null) }), btn("저장", { kind: "primary", onClick: () => done(ta.value) })));
   });
   if (text == null || text.trim() === t.body) return;

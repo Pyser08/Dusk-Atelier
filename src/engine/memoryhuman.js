@@ -435,6 +435,9 @@ export function pairView(folder, selfNames, other, now = nowOf(folder)) {
   const feelOf = (fromSelf) => {
     const all = Object.entries(folder?.emo ?? {}).filter(([, x]) => fromSelf ? self.has(K(x.from)) && K(x.to) === ko : K(x.from) === ko && self.has(K(x.to)));
     if (!all.length) return null;
+    // 신고 #42: 같은 두 사람 기록이 이름별로 여럿이면({{user}}·유저 이름) 첫 것 대신 가장 최근에 바뀐 것을 보여 준다(마음 탭과 어긋나던 문제)
+    const last = (x) => Math.max(0, ...(x.log ?? []).map((l) => l?.at_ms ?? 0));
+    all.sort(([, x], [, y]) => last(y) - last(x));
     const [pk, pair] = all[0], eff = effectiveTags(pair, now);
     const cooled = Object.entries(eff).filter(([t, v]) => pair.tags[t] != null && v < pair.tags[t]).map(([tag, to]) => ({ tag, from: pair.tags[tag], to }));
     return { pk, keys: all.map(([k]) => k), from: pair.from, to: pair.to, tags: eff, stored: { ...pair.tags }, cooled, lock: pair.lock ?? null };
@@ -477,9 +480,15 @@ export function momentsOf(person, now, { limit = 6, forgetAfter = 150 } = {}) {
 }
 
 // ── 사용자 편집(위키 화면). 사용자가 고친 것은 잠기고, 리롤로 되돌려지지 않는다(src 없음). ──
+// 신고 #35: 같은 두 사람을 별칭으로 적은 기록은 하나로(화면·주입이 옛 기록을 먼저 읽지 않게)
+function dropAliases(map, k, a, b, fa, fb, K) {
+  const ka = K(a), kb = K(b); let old = map[k];
+  for (const [x, e] of Object.entries(map)) if (x !== k && K(e?.[fa]) === ka && K(e?.[fb]) === kb) { old ??= e; delete map[x]; }
+  return old;
+}
 export function setTalk(folder, from, to, { call, tone }, nowMs = Date.now()) {
   folder.talk ??= {};
-  const k = key(from) + ">" + key(to), cur = folder.talk[k];
+  const k = key(from) + ">" + key(to), cur = dropAliases(folder.talk, k, from, to, "from", "to", keyOf(folder));
   const c = cut(call, 120), t = TONES.has(tone) ? tone : "mixed";   // 2.2.68: 여러 호칭·상황별 호칭을 적을 수 있게 20 → 120자
   if (!nk(c)) throw new Error("부르는 말을 적어 주세요.");
   folder.talk[k] = { from, to, call: c, tone: t, ...(cur && (cur.call !== c || cur.tone !== t) ? { prev: { call: cur.call, tone: cur.tone } } : cur?.prev ? { prev: cur.prev } : {}), lock: true, user: true, at: cur?.at ?? null, at_ms: nowMs };
@@ -502,7 +511,7 @@ export function setFace(folder, who, to, { alone, public: pub }, nowMs = Date.no
   const a = cut(alone, 40), p = cut(pub, 40);
   if (!nk(a) || !nk(p)) throw new Error("두 칸을 모두 적어 주세요.");
   folder.faces ??= {};
-  const k = key(who) + ">" + key(to), cur = folder.faces[k];
+  const k = key(who) + ">" + key(to), cur = dropAliases(folder.faces, k, who, to, "who", "to", keyOf(folder));
   folder.faces[k] = { who, to, alone: a, public: p, lock: true, user: true, at: cur?.at ?? null, at_ms: nowMs };
   return folder.faces[k];
 }

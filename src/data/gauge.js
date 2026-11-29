@@ -9,7 +9,8 @@ import * as G from "../engine/gauge.js";
 const DESIGN_RULES = [
   "You design ONE trackable gauge for a roleplay memory system. Return ONE JSON object only:",
   '{"name":"","desc":"","min":0,"max":10,"init":0,"step":3,"measure":"what to look at in each response (<=300 chars)","rule":"how the value moves, with examples (<=300 chars)","update":"how to write the per-person change: integer delta, |delta|<=step, evidence required (<=300 chars)","look":{"hue":0-359,"shape":"orb|ring|bar|ticks","icon":"1 emoji","c1":"#hex gradient start","c2":"#hex gradient end","text":"#hex title color","card":"inline CSS for the card: background, border, border-radius, box-shadow...","fill":"inline CSS for the filled part: box-shadow, filter, border...","track":"inline CSS for the empty track"}}',
-  "Keep the user's name and description. Pick a range that fits (small integer scale 0-10 or 0-100). The gauge applies to individual people; no formulas that reference other gauges. Design the look yourself so it is original, vivid and fits the meaning (mood, element, season...). `card`/`fill`/`track` are semicolon-separated CSS declarations only (allowed: background, border, border-radius, box-shadow, text-shadow, filter, opacity, outline, clip-path polygon, padding); no url(), var(), or comments. Use dark translucent cards so text stays readable."
+  "Keep the user's name and description. Pick a range that fits (small integer scale 0-10 or 0-100). The gauge applies to individual people; no formulas that reference other gauges. Design the look yourself so it is original, vivid and fits the meaning (mood, element, season...). `card`/`fill`/`track` are semicolon-separated CSS declarations only (allowed: background, border, border-radius, box-shadow, text-shadow, filter, opacity, outline, clip-path polygon, padding); no url(), var(), or comments. Use dark translucent cards so text stays readable.",
+  "If `scope` is \"all\", the gauge is shared by every person: write desc/measure/rule/update generically (\"this person\"), never naming or describing one specific person. Otherwise write them for the listed people only."
 ].join("\n");
 
 export function createGaugeService(api, { store, log = () => {}, call = null, current = null } = {}) {
@@ -43,9 +44,9 @@ export function createGaugeService(api, { store, log = () => {}, call = null, cu
   }
 
   // AI가 이름+설명으로 설계 → 검증 → (저장 안 함) 초안 반환
-  async function design({ bot = "", name, desc }, model, signal) {
+  async function design({ bot = "", name, desc, scope = "all" }, model, signal) {
     const n = String(name ?? "").trim(); if (!n) throw new Error("게이지 이름을 적어 주세요.");
-    const msgs = [{ role: "system", content: DESIGN_RULES }, { role: "user", content: JSON.stringify({ bot: String(bot).slice(0, 120), name: n.slice(0, 24), desc: String(desc ?? "").slice(0, 200) }) }];
+    const msgs = [{ role: "system", content: DESIGN_RULES }, { role: "user", content: JSON.stringify({ bot: String(bot).slice(0, 120), name: n.slice(0, 24), desc: String(desc ?? "").slice(0, 200), scope: Array.isArray(scope) ? scope.slice(0, 12) : "all" }) }];
     let raw = await run(msgs, model, signal), obj;
     try { obj = parseJson(raw); } catch {
       raw = await run([...msgs, { role: "assistant", content: String(raw ?? "").slice(0, 2000) }, { role: "user", content: "Return only the JSON object." }], model, signal);
@@ -97,7 +98,8 @@ export function createGaugeService(api, { store, log = () => {}, call = null, cu
   // targets: "all" 또는 인물 이름 목록(2.2.9 요청: 특정 인물에게만)
   const acceptSuggestion = async (chaId, id, model, bot, targets = "all") => {
     const sug = await getSuggest(chaId), x = sug.list.find((s) => s.id === id); if (!x) throw new Error("제안을 찾을 수 없어요.");
-    const d = await design({ bot, name: x.name, desc: x.desc }, model);
+    // 신고 #38: 한 인물에게서 나온 제안을 모두에게 쓸 때 그 인물 이야기가 다른 인물 게이지에 들어가지 않게 scope를 준다
+    const d = await design({ bot, name: x.name, desc: x.desc, scope: targets }, model);
     await addDef(chaId, { ...d, on: true, src: "suggest", targets });
     await resolveSuggestion(chaId, id, "accept");
   };
