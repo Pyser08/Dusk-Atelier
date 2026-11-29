@@ -75,9 +75,19 @@ export function createDuskBridge(api, deps = {}) {
       return need(deps.runAI, "AI")(api, msgs, { mode, stage: `플러그인 ${ctx.id}` });
     } },
     "ui.open": { kind: "ui", desc: "Dusk 화면 열기 { tab? }", run: async (p) => { await need(deps.open, "화면")(typeof p?.tab === "string" ? p.tab : null); return true; } },
+    "dusk.addons": { kind: "read", desc: "설치된 Dusk 애드온 [{ id, version, on }]", run: async () => clone((await deps.addons?.()) ?? []) },
     "ui.toast": { kind: "ui", desc: "Dusk 알림 띄우기 { text }", run: (p) => { need(deps.toast, "알림")(String(p?.text ?? "").slice(0, 300)); return true; } }
   };
-  function methodList() { return Object.entries(M).map(([name, m]) => ({ name, kind: m.kind, desc: m.desc })); }
+  // 2.2.72 애드온이 메서드를 더 붙인다(장기기억 memory.* 등). 이름 규칙: 소문자.점.이름 · kind는 read|write|ai|ui · 반환: 떼기 함수
+  const NAME_RE = /^[a-z][a-z0-9]*(?:\.[a-zA-Z][a-zA-Z0-9]*)+$/, KINDS = new Set(["read", "write", "ai", "ui"]), extra = new Set();
+  let pubT = null; const republish = () => { clearTimeout(pubT); pubT = setTimeout(() => { publish().catch(() => {}); }, 300); };
+  function addMethod(name, def) {
+    if (!NAME_RE.test(String(name)) || !def || typeof def.run !== "function" || !KINDS.has(def.kind)) throw new Error("메서드 형식 오류: " + name);
+    if (M[name] && !extra.has(name)) throw new Error("이미 있는 메서드예요: " + name);
+    M[name] = { kind: def.kind, desc: String(def.desc ?? "").slice(0, 300), run: def.run, ...(def.params ? { params: def.params } : {}), ...(def.returns ? { returns: def.returns } : {}) }; extra.add(name); republish();
+    return () => { if (extra.has(name)) { delete M[name]; extra.delete(name); republish(); } };
+  }
+  function methodList() { return Object.entries(M).map(([name, m]) => ({ name, kind: m.kind, desc: m.desc, ...(m.params ? { params: m.params } : {}), ...(m.returns ? { returns: m.returns } : {}) })); }
 
   const ask = (o) => (deps.ask ? Promise.resolve(deps.ask(o)).catch(() => false) : Promise.resolve(false));
   let perms = null;
@@ -135,7 +145,7 @@ export function createDuskBridge(api, deps = {}) {
     if (on) timer = setTimeout(() => loop(base), gap);
   };
   return {
-    methods: methodList, tick, publish, handle,
+    methods: methodList, tick, publish, handle, addMethod,
     async start(ms = 1000) { await publish(); if (on) return; on = true; gap = ms; await loop(ms); },
     stop() { on = false; if (timer) clearTimeout(timer); timer = null; },
     async perms() { return { ...(await loadPerms()) }; },

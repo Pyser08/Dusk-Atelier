@@ -1,5 +1,7 @@
 # DA Interop: 다른 플러그인에서 Dusk 기능 부르기 (createDuskClient)
 
+> 전체 연동 안내(장기기억 메서드·애드온 창구·메서드 더하기 포함)는 [dusk-api.md](dusk-api.md)를 보세요.
+
 DA Interop 스니펫(2.2.11~) 맨 아래의 `createDuskClient`로 Dusk Atelier 기능을 부를 수 있어요.
 
 ```js

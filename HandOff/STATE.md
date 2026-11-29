@@ -1,3 +1,10 @@
+## 2026-11-29 · feat/memory-0.3.75 (v2.2.72 + memory 0.3.75)
+- engine/memcare.js: NPC 후보함(folder.extra.npc, droppedInfo·noteCandidates, 5번째 제안), findSplits/mergeSplits(emo·talk·faces·extra.ties, {{user}}/유저 이름), healthOf. memoryturn: dropCreates 지점에서 후보 저장, care(실패 기록 1·5·20분 자동 다시, retryNow, pending).
+- ui/screens/memory/careui.js(기억 돌보기, 기억 홈 바로가기), askui.js(루네에게 묻기, 막대 'ask' 칸 order 25·기억 홈), engine/runeask.js(RUNE_LORE·searchMemory·askMessages).
+- 응답 언어 inject.lang=en → 기억 블록 끝 LANG_NOTE_EN.
+- 연동: duskbridge addMethod(+globalThis.__duskBridge, dusk.addons), data/memorybridge.js memory.* 22개, docs/interop/dusk-api.md.
+- [ ] 실기기: 막대 세 번째 칸이 Dusk 창을 연 뒤 루네 창을 띄우는지, 외부 플러그인에서 memory.search·ask 호출
+
 ## 2026-11-29 · feat/report-shots (v2.2.71 + 허브 0.6.0)
 - 신고 사진: ui/shotpack.js packShot(긴 변 1600, 세로 2.5배↑는 폭 1080, WebP 0.8→0.7→0.6 / JPEG, 1MB 넘으면 0.75배씩), bugreport.js 첨부·붙여넣기·썸네일, hub.js sendShot(신고 키). 허브 POST /api/report-shot(키 확인·1시간 안·1MB·3장·매직 바이트), GET /api/admin/shots/:no/:i(로그인), 상세 화면 사진, done 30일 뒤 삭제(6시간마다), 신고 삭제 시 파일도, 디스코드엔 장수만.
 

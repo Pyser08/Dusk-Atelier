@@ -7,6 +7,7 @@ import { applyNsfwTurn } from "../../src/data/nsfwturn.js";
 import { createMemory } from "../../src/data/memory.js";
 import { createAffHud } from "../../src/data/affhud.js";
 import { createMemoryButton } from "../../src/data/memorybutton.js";
+import { openAsk } from "../../src/ui/screens/memory/askui.js";
 import POT_PROMPTS from "../../src/data/pot/prompts.json";
 import { setUserPromptProvider } from "../../src/engine/runai.js";
 import { iconMarkup } from "../../src/ui/icons.js";
@@ -24,6 +25,7 @@ import { duplicateGroups, mergeExactDuplicates } from "../../src/engine/peopledu
 import { logEvent } from "../../src/data/memlog.js";
 import { notePersona, personaNames, personaNeedsNote } from "../../src/engine/personas.js";
 import { createMemoryApi } from "../../src/data/memoryapi.js";
+import { registerMemoryMethods } from "../../src/data/memorybridge.js";
 import { personaLoreEntry } from "../../src/engine/personalore.js";
 import { upsertWikiLore } from "../../src/engine/wikilore.js";
 import { isGenerating } from "../../src/engine/safety.js";
@@ -113,11 +115,14 @@ export async function activate(api, ctx) {
     try { await openTab("memory"); const { openRegressHere } = await import("../../src/ui/screens/regress.js"); await openRegressHere(app); }
     catch (e) { log(`회귀 창 열기 실패: ${e?.message ?? e}`); }
   };
-  const memBtn = createMemoryButton(api, { name: "인물 관계도", icon: iconMarkup("network", 22), open: () => openTab("relmap"), log, ensureDoc: () => names.ensureDoc() });   // 2.2.25 동그란 반투명 버튼(끌어서 옮김)
+  // 0.3.75 기억 묻기: Dusk 창을 연 뒤 루네 창을 띄운다
+  const openAskNow = async () => { await openTab("memory"); await new Promise((r) => setTimeout(r, 180)); await openAsk(ctx.app ?? ctx).catch((e) => log(`기억 묻기 열기 실패: ${e?.message ?? e}`)); };
+  const memBtn = createMemoryButton(api, { name: "인물 관계도", icon: iconMarkup("network", 22), open: () => openTab("relmap"), log, ensureDoc: () => names.ensureDoc(), more: [{ key: "ask", title: "기억 묻기 (루네)", open: openAskNow, order: 25 }] });   // 2.2.25 동그란 반투명 버튼(끌어서 옮김)
   const off = [
     () => { try { seedOff?.(); } catch { /* 이미 떨어짐 */ } },
     ext.add("svc", "memory", memory),
     ext.add("svc", "memoryApi", createMemoryApi(memory)),   // 11-23 다른 애드온용 연동 창구(src/data/memoryapi.js)
+    registerMemoryMethods(globalThis.__duskBridge, memory, { api, log }),   // 0.3.75 외부 플러그인용 memory.* (DA Interop, 코어 2.2.72+)
     ext.add("svc", "affhud", affhud),
     ext.add("svc", "memoryButton", memBtn),
     ext.add("svc", "memoryui", { tracked, STAGE_NAMES, cardSettings }),

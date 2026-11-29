@@ -3,12 +3,15 @@ import { MEMORY_BUTTON_KEY, loadMemoryButtonOn } from "./memorybuttonkey.js";
 export { MEMORY_BUTTON_KEY, loadMemoryButtonOn };   // 재수출만 하면 이 파일 안에 이름이 없어 start()/set()이 ReferenceError(2.2.44 버그)
 import { createFloatButton } from "./floatbtn.js";
 // 2.2.25: ensureDoc(리스 화면 문서, 권한 있을 때)가 있으면 Dusk가 직접 그린 동그란 반투명 버튼(끌어서 옮김)을 쓰고, 없으면 리스 버튼
-export function createMemoryButton(api, { name, icon, open, log, ensureDoc = null }) {
+export function createMemoryButton(api, { name, icon, open, log, ensureDoc = null, more = [] }) {
   let part = null, on = false, hubOff = null;
   const fab = ensureDoc ? createFloatButton(api, { ensureDoc, icon, title: name, open, log }) : null;
   // 2.2.66: 코어 막대(fabhub)가 있으면 동그란 버튼 대신 막대에 '인물 관계도'·'채팅 옮기기' 칸을 붙인다(Dusk Saga 칸과 한 막대)
   const hub = () => globalThis.__duskFab;
-  const hubShow = async () => { const H = hub(); if (!H) return false; const a = await H.add({ key: "relmap", title: name, open, order: 10 }); if (!a) return false; const b = await H.add({ key: "regress", title: "회귀 / 채팅 옮기기", order: 20, open: () => globalThis.__duskChatLinks?.regress?.() }); hubOff = async () => { await a(); await b?.(); }; return true; };
+  const hubShow = async () => { const H = hub(); if (!H) return false; const a = await H.add({ key: "relmap", title: name, open, order: 10 }); if (!a) return false; const b = await H.add({ key: "regress", title: "회귀 / 채팅 옮기기", order: 20, open: () => globalThis.__duskChatLinks?.regress?.() });
+    // 0.3.75: 기억 묻기 등 애드온이 더 붙이는 칸(order 25~)
+    const extra = []; for (const it of more) { const off = await H.add({ order: 25, ...it }).catch(() => null); if (off) extra.push(off); }
+    hubOff = async () => { await a(); await b?.(); for (const f of extra) await f(); }; return true; };
   async function show() {
     if (on) return true;
     try { if (await hubShow()) { on = true; return true; } } catch (e) { log?.(`막대 칸 붙이기 실패 ${e?.message ?? e}`); }

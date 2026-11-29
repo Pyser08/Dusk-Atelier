@@ -64,10 +64,10 @@ export function botContext(char, chars = []) {
   return [char?.name, String(char?.desc ?? "").slice(0, 2500), lore.length ? `[로어북]\n${lore.join("\n").slice(0, 3500)}` : ""].filter(Boolean).join("\n");
 }
 const autoTried = new Map();   // 채팅 → 마지막 시도 시각(같은 빈칸으로 매 턴 부르지 않게)
-export async function autoFill(api, store, { chaId, chatId, chat, char, inj = {} }) {
-  if (inj.autoFill === false) return [];
+export async function autoFill(api, store, { chaId, chatId, chat, char, inj = {}, force = false }) {
+  if (inj.autoFill === false && !force) return [];
   const k = `${chaId}|${chatId}`, last = autoTried.get(k) ?? 0;
-  if (Date.now() - last < 20 * 60e3) return [];
+  if (!force && Date.now() - last < 20 * 60e3) return [];
   const folder = await (store.peekFolder ?? store.getFolder)(chaId, chatId).catch(() => null); if (!folder) return [];
   const gaps = featureGaps(folder, inj); if (!gaps.length) return [];
   autoTried.set(k, Date.now());
