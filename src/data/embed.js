@@ -51,6 +51,15 @@ export function createEmbedder(api, { log = (...a) => console.log("[Dusk 임베�
     const t0 = Date.now(); const [v] = await embed(["연결 테스트"], { timeoutMs: 10000 });
     return { dim: v.length, ms: Date.now() - t0 };
   }
+  // 이슈 #20: 풀어 둔 벡터를 기억하고(매 턴 수천 개 atob 반복 방지), 저장은 한 폴더에 하나씩만 모아서(8MB JSON을 턴마다 두 번 쓰던 문제)
+  const unpacked = new WeakMap(), saving = new Map();
+  const vecOf = (b, h) => { const s = b.v[h]; if (!s) return null; let m = unpacked.get(b); if (!m) unpacked.set(b, m = new Map()); let e = m.get(h); if (!e || e.s !== s) m.set(h, e = { s, a: unpack(s) }); return e.a; };
+  function persist(fid, b) {
+    const cur = saving.get(fid); if (cur) { cur.again = true; return cur.p; }
+    const job = { again: false };
+    job.p = (async () => { await new Promise((r) => setTimeout(r, 1500)); do { job.again = false; await wr(VEC_PREFIX + fid, b); } while (job.again); })().finally(() => saving.delete(fid));
+    saving.set(fid, job); return job.p;
+  }
   async function bucket(fid) {
     let b = vecs.get(fid); if (b && b.model === cfg.model) return b;
     const r = await rd(VEC_PREFIX + fid); b = r && r.model === cfg.model && r.v ? r : { model: cfg.model, v: {} }; vecs.set(fid, b); return b;
@@ -74,13 +83,13 @@ export function createEmbedder(api, { log = (...a) => console.log("[Dusk 임베�
         const [qs, ds] = await Promise.all([qv ? [] : embed([q], { type: "query" }), order.length ? embed(order.map((x) => x.t), { groups: gs.map((g) => g.map((x) => x.t)), type: "document" }) : []]);
         if (!qv) { qcache.set(qh, unpack(pack(qs[0]))); if (qcache.size > 20) qcache.delete(qcache.keys().next().value); }
         order.forEach((x, i) => { b.v[x.h] = pack(ds[i]); });
-        if (need.length) await wr(VEC_PREFIX + fid, b);
+        if (need.length) persist(fid, b);
       })().catch((e) => log("임베딩 건너뜀:", e?.message ?? e)).finally(() => pending.delete(jobKey));
       pending.set(jobKey, work);
     }
     if (work) { const ms = budgetMs ?? cfg.timeoutMs; await Promise.race([work, new Promise((r) => setTimeout(r, ms))]); }
     const qvec = qcache.get(qh); if (!qvec) return null;
-    const m = new Map(); for (const x of items) { const v = b.v[x.h] && unpack(b.v[x.h]); if (v) m.set(x.id, cosine(qvec, v)); }
+    const m = new Map(); for (const x of items) { const v = vecOf(b, x.h); if (v) m.set(x.id, cosine(qvec, v)); }
     return m.size ? m : null;
   }
   // 2.2.2 원문 조각 의미 점수: items [{id, h, t}]. 없는 벡터는 한 번에 최대 256개까지 만들고(나머지는 다음 요청에), 있는 것만 점수를 돌려준다.
@@ -95,13 +104,13 @@ export function createEmbedder(api, { log = (...a) => console.log("[Dusk 임베�
         const [qs, ds] = await Promise.all([qv ? [] : embed([q], { type: "query" }), need.length ? embed(need.map((x) => x.t), { type: "document" }) : []]);
         if (!qv) { qcache.set(qh, unpack(pack(qs[0]))); if (qcache.size > 20) qcache.delete(qcache.keys().next().value); }
         need.forEach((x, i) => { b.v[x.h] = pack(ds[i]); });
-        if (need.length) await wr(VEC_PREFIX + fid, b);
+        if (need.length) persist(fid, b);
       })().catch((e) => log("원문 임베딩 건너뜀:", e?.message ?? e)).finally(() => pending.delete(jobKey));
       pending.set(jobKey, work);
     }
     if (work) { const ms = budgetMs ?? cfg.timeoutMs; await Promise.race([work, new Promise((r) => setTimeout(r, ms))]); }
     const qvec = qcache.get(qh); if (!qvec) return null;
-    const m = new Map(); for (const x of items) { const v = b.v[x.h] && unpack(b.v[x.h]); if (v) m.set(x.id, cosine(qvec, v)); }
+    const m = new Map(); for (const x of items) { const v = vecOf(b, x.h); if (v) m.set(x.id, cosine(qvec, v)); }
     return m.size ? m : null;
   }
   async function clear() { vecs.clear(); qcache.clear(); const s = await store(); try { for (const k of await (s.keys?.() ?? [])) if (String(k).startsWith(VEC_PREFIX)) await s.removeItem(k); } catch { /* 일부만 지워져도 모델이 바뀌면 자동 무시 */ } }

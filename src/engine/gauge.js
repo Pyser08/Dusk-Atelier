@@ -159,13 +159,13 @@ export function gaugesForPrompt(folder, defs, known = [], limit = 12) {
 }
 export const GAUGE_RULES = [
   "`gauge` (optional): the input has `gauges`. For each gauge judge ONLY the people in its `who`, using its `measure` (what to look at), `rule` and `update` (how it moves). Output at most 12 entries {\"g\":\"<gauge id>\",\"who\":\"<name from who>\",\"d\":<integer, |d| <= step>,\"why\":\"<=40 chars evidence from this response\"}. Output deltas only, never final values. Omit people or gauges that did not clearly change.",
-  "`gaugeIdea` (only if the input has `suggestGauge`): at most one {\"name\":\"<=24 chars\",\"desc\":\"<=100 chars\"} for a trackable state (not already in `gauges`) that this story keeps changing. Omit if nothing fits."
+  "`gaugeIdea` (only if the input has `suggestGauge`): at most one {\"name\":\"<=24 chars\",\"desc\":\"<=100 chars\",\"who\":\"the person it was noticed on\"} for a trackable state (not already in `gauges`) that this story keeps changing. Write name and desc generically so they fit ANY person (no names, no one person's details); put the person only in `who`. Omit if nothing fits."
 ].join("\n");
 
 export function validateGaugeOut(obj) {
   const g = Array.isArray(obj?.gauge) ? obj.gauge.slice(0, 40).map((x) => ({ g: cut(x?.g, 40), who: cut(x?.who, 120), d: Math.round(Number(x?.d)), why: cut(x?.why, 60) })) : [];
   const i = obj?.gaugeIdea;
-  const idea = i && typeof i === "object" && cut(i.name, 24) ? { name: cut(i.name, 24), desc: cut(i.desc, 100) } : null;
+  const idea = i && typeof i === "object" && cut(i.name, 24) ? { name: cut(i.name, 24), desc: cut(i.desc, 100), ...(cut(i.who, 60) ? { who: cut(i.who, 60) } : {}) } : null;
   return { ...(g.length ? { gauge: g } : {}), ...(idea ? { gaugeIdea: idea } : {}) };
 }
 
@@ -185,7 +185,7 @@ export function addSuggestion(sug, idea, defs, now = Date.now()) {
   if (!canSuggest(sug, now)) return null;
   const dup = isDuplicateName(defs, idea.name) || (sug.list ?? []).some((x) => gkey(x.name) === gkey(idea.name));  // 이미 있거나 무시한 이름은 다시 제안하지 않는다
   if (dup) return null;
-  const x = { id: rid("s"), name: idea.name, desc: idea.desc, status: "pending", at: now };
+  const x = { id: rid("s"), name: idea.name, desc: idea.desc, ...(idea.who ? { who: idea.who } : {}), status: "pending", at: now };
   sug.list = [...(sug.list ?? []), x].slice(-30); sug.sent = [...(sug.sent ?? []).filter((t) => now - t < SUGGEST.windowMs), now];
   return x;
 }

@@ -22,7 +22,7 @@ import { isLover, loverPairs, setLover, pairKey } from "../../../engine/lover.js
 import { timeline, eventText, isSecret, setSecret, unrequited } from "../../../engine/romance.js";
 import { ensureMemAddonCss, wkLayoutOf } from "./memaddoncss.js";
 import { parseCycleBody } from "../../../engine/pot/cycle-tracking.js";
-import { TIE_KINDS, TIE_GROUPS, tiesBetween, setTies } from "../../../engine/ties.js";
+import { TIE_KINDS, TIE_GROUPS, tiesBetween, setTies, tieKey } from "../../../engine/ties.js";
 import { extraOf } from "../../../engine/memextra.js";
 import { editForm } from "./editrows.js";
 import { ignoreKeyOf, addIgnore, dropIgnore } from "../../../engine/memedit.js";
@@ -104,7 +104,7 @@ export function personTabs(env, parts) {
   const card = (title, kids, extra, cls) => h("section", { class: ["rb-wk2-card", cls] }, h("div", { class: "rb-wk2-ch" }, h("b", null, title), h("span", { style: "flex:1" }), extra ?? null), kids);
   const profileText = (env.folder.wiki?.people?.profiles?.[doc?.id]?.summary) || p?.digest || "";
   // 2.2.30: 관계 진도(처음 봄→아주 가까움) 대신 관계 종류(가족·동료·주종·사제 …). 진도는 짐작이라 가족도 ‘처음 봄’으로 나와 몰입을 깼다
-  const tiesWith = (other) => { const T = extraOf(f).ties, K = keyOf(f); for (const n of selfNames) { const t = tiesBetween(T, n, other, K); if (t.length) return t; } return []; };
+  const tiesWith = (other) => { const T = extraOf(f).ties, K = keyOf(f); if (T?.[tieKey(me, other)]?.lock) return tiesBetween(T, me, other, K); for (const n of selfNames) { const t = tiesBetween(T, n, other, K); if (t.length) return t; } return []; };
   const tieText = (other) => tiesWith(other).map((t) => t.label).join(" · ");
   // 관계 종류 직접 고치기(저장하면 잠겨서 AI가 바꾸지 않음)
   const editTies = (other, cur) => run(modal(ctx.win, (done) => {
@@ -118,7 +118,7 @@ export function personTabs(env, parts) {
       h("label", { class: "rb-mem-field", style: "display:flex;align-items:center;gap:8px" }, h("span", null, `친밀도 (0~${INTIM_MAX}, 비우면 자동)`), intim),
       h("div", { class: "rb-tie-groups", style: "max-height:46vh;overflow:auto" }, TIE_GROUPS.map(([g, gl]) => h("fieldset", { class: "rb-tie-g" }, h("legend", null, gl), rows.filter((x) => x.k.g === g).map((x) => x.el)))),
       h("div", { class: "rb-dialog-actions" }, btn("취소", { onClick: () => done(null) }), btn("저장", { kind: "primary", onClick: () => done({ list: rows.filter((x) => x.cb.checked).map((x) => ({ id: x.k.id, up: x.sel?.value ?? "" })), intim: intim.value.trim() }) })));
-  }).then((r) => r && save((fo) => { const e = extraOf(fo); setTies(e.ties, me, other, r.list); fo.extra = e; setIntimacy(fo, me, other, r.intim === "" ? null : r.intim); }, "관계를 저장했어요.")));
+  }).then((r) => r && save((fo) => { const e = extraOf(fo); setTies(e.ties, me, other, r.list, keyOf(fo)); fo.extra = e; setIntimacy(fo, me, other, r.intim === "" ? null : r.intim); }, "관계를 저장했어요.")));
   const goPair = (name) => { withSel[pk] = name; tabs[pk] = "rel"; paint(); };
   // 수치(리수폿 호감도·첫인상·음란도·의심도 등)와 직접 만든 게이지
   const metrics = parts.metrics ?? [];
