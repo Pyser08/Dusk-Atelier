@@ -60,7 +60,7 @@ export async function openBugReport(ctx) {
       h("p", { class: "rb-muted", style: "margin:0" }, "개발자 서버로 바로 보내요. 대화 내용·봇·API 키는 보내지 않고, 키처럼 보이는 글은 가려요."),
       h("p", { class: "rb-muted", style: "margin:0" }, "보낸 뒤 아카에 다른 내용 없이 #(번호)만 적어 리폿했다고 남겨 주시면, 해결한 뒤 연락받을 수 있어요. 번호는 보내면 알려 드려요."),
       kindSeg, text, shotRow, contact,
-      h("label", { style: "display:flex;gap:8px;align-items:center" }, withLogs, h("span", null, "버전·애드온·환경과 최근 오류 기록을 함께 보내기 (원인 찾기에 큰 도움이 돼요)")),
+      h("label", { style: "display:flex;gap:8px;align-items:center" }, withLogs, h("span", null, "버전·애드온·환경과 최근 오류·실패 기록, 동작 기록, 모델 설정 요약(키·주소 제외)을 함께 보내기 (원인 찾기에 큰 도움이 돼요)")),
       preview, status,
       h("div", { class: "btns" }, showBtn, btn("닫기", { onClick: () => done(null) }), sendBtn));
   });

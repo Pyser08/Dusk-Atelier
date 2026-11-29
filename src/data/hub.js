@@ -3,6 +3,8 @@
 // - 버그 신고: 사용자가 미리보기를 보고 '보내기'를 눌렀을 때만. 최근 오류 기록은 키처럼 보이는 글을 가린 뒤 붙인다.
 // 서버 주소: pluginStorage 'dusk.hub.url'(시험용) → HUB_URL → 저장소 main의 hub.json {"url": "..."}(하루 한 번 읽어 둠).
 // 주소를 바꿀 때 본체를 다시 내지 않아도 되게 hub.json에서 읽는다. 어디에도 없으면 아무것도 보내지 않는다.
+import { getCfg } from "./modelhub.js";
+
 export const HUB_URL = "";
 export const HUB_CONFIG_URL = "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/main/hub.json";
 const CFG_KEY = "dusk.hub.remote", ID_KEY = "dusk.hub.id", STATS_KEY = "dusk.hub.stats", LAST_KEY = "dusk.hub.lastPing", URL_KEY = "dusk.hub.url";
@@ -169,6 +171,23 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
     return true;
   }
   // 보낼 신고를 만든다(미리보기에 그대로 보여 준다)
+  // 2.2.71 자세한 진단(사용자 지시 11-29): 이 기기에 남은 실패 기록·동작 기록(새로 고쳐도 남음)·모델 설정 요약(키·주소 없음)·화면 상태.
+  // 전부 키 가리기를 거치고 합쳐 60KB까지. 대화 본문·봇 내용은 넣지 않는다(각 기록은 원래 짧은 요약만 남긴다).
+  async function diagnostics() {
+    const cut = (v, n) => String(v ?? "").slice(0, n);
+    const fails = (globalThis.__duskMemLog?.items ?? []).slice(-15).map((e) => ({ at: e.at, area: e.area, title: e.title, msg: cut(e.msg, 600), raw: cut(e.raw, 900), ctx: e.ctx, count: e.count, ver: e.ver }));
+    const events = (globalThis.__duskMemLogAll?.items ?? []).slice(-50).map((e) => ({ at: e.at, kind: e.kind, area: e.area, title: cut(e.title, 160), detail: cut(e.detail, 300) }));
+    let models = null;
+    try { const c = await getCfg(api), byId = new Map(c.presets.map((p) => [p.id, p.preset]));
+      const brief = (p) => p ? { provider: p.provider, model: cut(p.model, 80), timeoutSeconds: p.timeoutSeconds, maxTokens: p.maxTokens, reasoning: p.reasoningQuickSetting, custom: !!p.baseUrl } : null;
+      models = { easy: c.easy.kind, easyPreset: brief(byId.get(c.easy.presetId)), stages: Object.fromEntries(Object.entries(c.stages).map(([k, v]) => [k, v.mode === "dedicated" ? brief(byId.get(v.presetId)) : "shared"])) }; } catch { /* 모델 설정 없음 */ }
+    let page = {};
+    try { const d = globalThis.document, pm = globalThis.performance?.memory; page = { visible: d?.visibilityState, uptimeMin: Math.round((globalThis.performance?.now?.() ?? 0) / 6e4), ...(pm ? { heapMB: Math.round(pm.usedJSHeapSize / 1048576), heapLimitMB: Math.round(pm.jsHeapSizeLimit / 1048576) } : {}) }; } catch { /* 없음 */ }
+    let out = { fails, events, models, page };
+    let json = redactSecrets(JSON.stringify(out));
+    while (json.length > 60000 && (out.events.length || out.fails.length > 3)) { out = { ...out, events: out.events.slice(10), fails: out.events.length ? out.fails : out.fails.slice(1) }; json = redactSecrets(JSON.stringify(out)); }
+    try { return JSON.parse(json); } catch { return {}; }
+  }
   async function buildReport({ text, contact, withLogs = true } = {}) {
     return {
       id: await installId(),
@@ -179,7 +198,8 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
       contact: String(contact ?? "").slice(0, 200),
       addons: await addonList(),
       env: envInfo(),
-      logs: withLogs ? recentLogs().slice(-40) : []
+      logs: withLogs ? recentLogs().slice(-60) : [],
+      ...(withLogs ? { diag: await diagnostics() } : {})
     };
   }
   // 내 신고(이 기기에만): [{no, key, at, title}]
