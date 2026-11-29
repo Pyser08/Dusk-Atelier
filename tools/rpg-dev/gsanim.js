@@ -87,13 +87,15 @@ Object.assign(CLIPS, {
   release3: { keys: [[0, "charge3"], [.12, "strike2", "in", { move: 3 }], [.18, "impact2", "snap", { move: 6 }], [.42, "impact2", "lin"], [.78, "charge3", "io", { move: 6 }], [.9, "charge3", "lin", { shake: .5 }], [1.02, "strike", "in", { move: 10 }], [1.09, "impact3", "snap", { move: 13 }], [1.85, "impact3", "lin", { drop: 9.4 }], [2.7, "drawn", "io"]], next: "drawnIdle", n: "참모아베기", hits: [[.17, 2, true], [1.08, 4, true]] },
   release3s: { keys: [[0, "charge3"], [.12, "strike2", "in", { move: 3 }], [.18, "impact2", "snap", { move: 6 }], [.36, "impact2", "lin"], [.62, "charge3", "io", { move: 6 }], [.72, "charge3", "lin", { shake: .7 }], [.82, "strike", "in", { move: 10 }], [.88, "impact3", "snap", { move: 13 }], [1.75, "impact3", "lin", { drop: 9.6 }], [2.6, "drawn", "io"]], next: "drawnIdle", n: "참모아베기(강격)", hits: [[.17, 2, true], [.87, 4, true]] },
   // 태클: 모으는 중 → 어깨로 들이받고 다시 모으기로 돌아간다(단계 유지)
-  tackleC: { keys: [[0, "charge"], [.12, "tackle", "out", { move: 10 }], [.42, "tackle", "lin", { move: 16 }], [.62, "charge2", "io", { move: 16 }]], next: "charge2Hold", n: "태클", hits: [[.16, 1, false]] },
+  tackleC: { keys: [[0, "charge"], [.12, "tackle", "out", { move: 10 }], [.42, "tackle", "lin", { move: 16 }], [.9, "drawn", "io", { move: 16 }]], next: "drawnIdle", n: "태클", hits: [[.16, 1, false]] },
   // 베어넘기기 계열
   wide: { keys: [[0, "drawn"], [.3, "sweepR", "out"], [.38, "sweepR", "lin"], [.5, "sweepM", "in", { move: 4 }], [.6, "sweepL", "out", { move: 6 }], [1.25, "drawn", "io", { move: 6 }]], next: "drawnIdle", n: "베어넘기기", hits: [[.5, 2, false]] },
   leapWide: { keys: [[0, "tackle"], [.2, "sweepR", "out", { move: 10 }], [.36, "sweepM", "in", { move: 22 }], [.46, "sweepL", "out", { move: 26 }], [1.15, "drawn", "io", { move: 26 }]], next: "drawnIdle", n: "뛰어들어 베어넘기기", hits: [[.37, 2, false]] },
   strongWide: { keys: [[0, "impact2"], [.38, "sweepR2", "out"], [.48, "sweepR2", "lin", { shake: .4 }], [.6, "sweepM", "in", { move: 5 }], [.72, "sweepL2", "snap", { move: 8 }], [1.5, "drawn", "io", { move: 8 }]], next: "drawnIdle", n: "강 베어넘기기", hits: [[.61, 3, false]] },
+  sweep: { keys: [[0, "impact2"], [.3, "sweepR2", "out"], [.38, "sweepR2", "lin", { shake: .3 }], [.5, "sweepM", "in", { move: 5 }], [.62, "sweepL2", "snap", { move: 8 }], [1.4, "drawn", "io", { move: 8 }]], next: "drawnIdle", n: "가로베기", hits: [[.51, 3, false]] },
+  sideBlow: { keys: [[0, "impact"], [.18, "sweepR", "out"], [.28, "sweepM", "in", { move: 3 }], [.36, "sweepL", "snap", { move: 4 }], [.9, "drawn", "io", { move: 4 }]], next: "drawnIdle", n: "옆날치기", hits: [[.29, 1, false]] },
   // 베어올리기
-  upswing: { keys: [[0, "drawn"], [.28, "upLow", "out"], [.36, "upMid", "in", { move: 2 }], [.46, "upHigh", "out", { move: 3 }], [1.1, "drawn", "io", { move: 3 }]], next: "drawnIdle", n: "베어올리기", hits: [[.38, 2, false]] },
+  upswing: { keys: [[0, "drawn"], [.28, "upLow", "out"], [.36, "upMid", "in", { move: 2 }], [.46, "upHigh", "out", { move: 3 }], [1.1, "drawn", "io", { move: 3 }]], next: "drawnIdle", n: "올려베기", hits: [[.38, 2, false]] },
   offsetIn: { keys: [[0, "drawn"], [.3, "offsetLow", "out"]], next: "offsetHold", n: "상쇄 모으기" },
   offsetHold: { keys: [[0, "offsetLow"], [1, "offsetLow"]], loop: true, n: "상쇄 모으는 중", shake: true },
   offsetUp: { keys: [[0, "offsetLow"], [.1, "upMid", "in", { move: 3 }], [.2, "upHigh", "snap", { move: 5 }], [.85, "drawn", "io", { move: 5 }]], next: "drawnIdle", n: "상쇄 베어올리기", hits: [[.13, 3, false]] },
