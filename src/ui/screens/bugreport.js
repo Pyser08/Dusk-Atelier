@@ -30,7 +30,7 @@ export async function openBugReport(ctx) {
       for (const f of [...files].filter((x) => /^image\//.test(x.type))) {
         if (shots.length >= SHOT_LIMIT) { status.replaceChildren(note("warn", `사진은 ${SHOT_LIMIT}장까지 붙일 수 있어요.`)); break; }
         status.replaceChildren(note("info", "사진을 줄이는 중이에요…"));
-        try { shots.push(await packShot(ctx.win, f)); status.replaceChildren(); } catch (e) { status.replaceChildren(note("err", e?.message ?? String(e))); }
+        try { const sh = await packShot(ctx.win, f); shots.push(sh); status.replaceChildren(sh.h / sh.w > 3 && sh.w < 500 ? note("warn", "아주 긴 캡처라 글씨가 작아졌어요. 읽기 어려우면 짧게 나눠 찍어 주세요.") : ""); } catch (e) { status.replaceChildren(note("err", e?.message ?? String(e))); }
       }
       paint();
     };
