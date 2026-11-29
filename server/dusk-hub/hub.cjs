@@ -10,7 +10,7 @@
 // 받는 것:
 //   POST /api/ping     플러그인이 하루 한 번: {id, v, risu, addons:[{id,v,on}], mobile, host}
 //   POST /api/report   버그 신고: {id, v, text, contact, addons, env, logs}  → {no, key, changedAt}
-//   POST /api/report-shot    {no, key, data(base64), w, h} → {i}  신고 사진(1MB·3장, 신고 뒤 1시간 안)
+//   POST /api/report-shot    {no, key, data(base64), w, h} → {i}  신고 사진(합쳐 1MB·3장, 신고 뒤 1시간 안)
 //   POST /api/report-status  {keys:[확인 키…]} → [{key, no, status, reply, changedAt}]  (신고 내용은 돌려주지 않는다)
 //   POST /api/github   GitHub 웹후크(issues · issue_comment · pull_request). 서명(X-Hub-Signature-256) 확인
 //   그 밖에 GitHub API를 10분마다 읽어 웹후크를 놓쳐도 이슈가 들어온다.
@@ -290,8 +290,8 @@ function createHub(cfg) {
     notify(`🐞 버그 신고 #${no} · v${r.v}${env.mobile ? " · 모바일" : ""}${nShots ? ` · 사진 ${nShots}장` : ""}\n${text.slice(0, 600)}${firstErr ? `\n\`\`\`${firstErr.text.slice(0, 400)}\`\`\`` : ""}${cfg.publicUrl ? `\n${cfg.publicUrl}/#report-${no}` : ""}`);
     return { ok: true, no, key, changedAt: r.changedAt };
   }
-  // 0.6.0 신고 사진: 신고 뒤 확인 키로 한 장씩 올린다. 1장 1MB · 3장까지 · WebP/JPEG/PNG만(앞 바이트로 확인). 처리 끝난 신고는 30일 뒤 사진을 지운다.
-  const SHOT_DIR = path.join(cfg.dataDir, "shots"), SHOT_MAX = 1 << 20, SHOT_N = 3, SHOT_KEEP = 30 * 864e5;
+  // 0.6.0 신고 사진: 신고 뒤 확인 키로 한 장씩 올린다. 합쳐서 1MB · 3장까지 · WebP/JPEG/PNG만(앞 바이트로 확인). 처리 끝난 신고는 30일 뒤 사진을 지운다.
+  const SHOT_DIR = path.join(cfg.dataDir, "shots"), SHOT_MAX = 1 << 20, SHOT_TOTAL = 1 << 20, SHOT_N = 3, SHOT_KEEP = 30 * 864e5;
   const shotType = (b) => b.length > 12 && b.slice(0, 4).toString("latin1") === "RIFF" && b.slice(8, 12).toString("latin1") === "WEBP" ? "webp" : b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? "jpg" : b.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? "png" : "";
   const shotPath = (no, i, ext) => path.join(SHOT_DIR, `${no}-${i}.${ext}`);
   function onShot(b) {
@@ -302,6 +302,7 @@ function createHub(cfg) {
     if (r.shots.length >= SHOT_N) return { error: `사진은 ${SHOT_N}장까지예요` };
     let buf; try { buf = Buffer.from(String(b?.data ?? ""), "base64"); } catch { return { error: "사진을 읽지 못했어요" }; }
     if (!buf.length || buf.length > SHOT_MAX) return { error: "사진이 너무 커요(1MB까지)" };
+    if (r.shots.reduce((a, x) => a + (x.size || 0), 0) + buf.length > SHOT_TOTAL) return { error: "사진은 모두 합쳐 1MB까지예요" };
     const ext = shotType(buf); if (!ext) return { error: "WebP·JPEG·PNG 사진만 붙일 수 있어요" };
     fs.mkdirSync(SHOT_DIR, { recursive: true });
     const i = r.shots.length; fs.writeFileSync(shotPath(r.no, i, ext), buf);

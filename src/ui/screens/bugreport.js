@@ -37,7 +37,7 @@ export async function openBugReport(ctx) {
     const pick = h("input", { type: "file", accept: "image/*", multiple: true, style: "display:none", onChange: (e) => { addFiles(e.target.files ?? []); e.target.value = ""; } });
     const shotRow = h("div", { style: "display:flex;flex-direction:column;gap:6px" },
       h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, btn("사진 붙이기", { size: "sm", onClick: () => pick.click() }), pick,
-        h("small", { class: "rb-muted" }, `화면 사진 ${SHOT_LIMIT}장까지 · 붙여넣기도 돼요 · 자동으로 줄여 보내요. 보이면 안 되는 내용은 가리고 올려 주세요.`)), thumbs);
+        h("small", { class: "rb-muted" }, `화면 사진 ${SHOT_LIMIT}장까지(합쳐 1MB) · 붙여넣기도 돼요 · 자동으로 줄여 보내요. 보이면 안 되는 내용은 가리고 올려 주세요.`)), thumbs);
     text.addEventListener("paste", (e) => { const fs = [...(e.clipboardData?.files ?? [])]; if (fs.length) { e.preventDefault(); addFiles(fs); } });
     let report = null;
     const build = async () => { report = await hub.buildReport({ text: tagReport(kind, text.value), contact: contact.value, withLogs: withLogs.checked }); preview.textContent = JSON.stringify(report, null, 2); return report; };
