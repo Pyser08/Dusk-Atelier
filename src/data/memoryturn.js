@@ -478,7 +478,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       logEvent({ area: "기록 복구", title: `실패한 기록 다시 하는 중 (${tries.get(due.identity)}/${RETRY_GAPS.length})` });
       await auto.retry().catch((e) => log("자동 복구 실패", e?.message ?? e));
     };
-    const retryTimer = setInterval(() => { retryTick().catch(() => {}); }, 60e3);
+    const retryTimer = setInterval(() => { retryTick().catch(() => {}); }, 60e3); retryTimer?.unref?.();   // 시험·종료를 붙잡지 않게
     const care = {
       pending: () => failedRecords().length,
       retryNow: async () => { let n = 0; for (const r of failedRecords().slice(0, 10)) { tries.delete(r.identity); if (await auto.retry().catch(() => false)) n++; await auto.waitForScope?.(r.characterIndex, r.chatIndex, { timeoutMs: 600e3 }).catch(() => {}); } return n; },
