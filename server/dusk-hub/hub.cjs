@@ -15,6 +15,7 @@
 //   POST /api/github   GitHub 웹후크(issues · issue_comment · pull_request). 서명(X-Hub-Signature-256) 확인
 //   그 밖에 GitHub API를 10분마다 읽어 웹후크를 놓쳐도 이슈가 들어온다.
 // 관리 화면: GET /  (ADMIN_TOKEN으로 로그인)
+// 읽기 전용: READ_TOKEN(24자 이상)을 정하면 GET /api/admin/reports · issues · summary 등을 Authorization: Bearer <READ_TOKEN>으로 읽을 수 있다
 //
 // Node 기본 기능만 쓴다(npm install 불필요). IP는 저장하지 않는다(요청 수 제한에만 메모리에서 잠깐 쓴다).
 "use strict";
@@ -23,7 +24,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const VERSION = "0.6.0";
+const VERSION = "0.6.1";
 const DIR = __dirname;
 
 // ── 설정 ───────────────────────────────────────────────
@@ -37,6 +38,7 @@ function loadConfig() {
     port: Number(pick("PORT", 6100)),
     host: pick("HOST", "127.0.0.1"),
     adminToken: String(pick("ADMIN_TOKEN", "")),
+    readToken: String(pick("READ_TOKEN", "")),   // 0.6.1 읽기 전용 토큰(Authorization: Bearer) — GET /api/admin/* 만
     dataDir: path.resolve(DIR, pick("DATA_DIR", "hub-data")),
     repo: String(pick("GITHUB_REPO", "Pyser08/Dusk-Atelier")),
     githubToken: String(pick("GITHUB_TOKEN", "")),
@@ -473,7 +475,10 @@ function createHub(cfg) {
         return res.end(authed(req) ? ADMIN_HTML : LOGIN_HTML);
       }
       if (p.startsWith("/api/admin/")) {
-        if (!authed(req)) return json(res, 401, { error: "login" });
+        // 0.6.1 읽기 전용 토큰: 다른 기기의 도구(Claude Code 등)가 신고·이슈를 읽을 수 있게. 바꾸기·지우기는 로그인한 브라우저만
+        const bearer = String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
+        const readOk = m === "GET" && cfg.readToken.length >= 24 && bearer && safeEq(bearer, cfg.readToken);
+        if (!readOk && !authed(req)) return json(res, 401, { error: "login" });
         if (m !== "GET" && req.headers["x-hub"] !== "1") return json(res, 403, { error: "csrf" });
         const rest = p.slice("/api/admin/".length).split("/");
         if (m === "GET" && rest[0] === "sessions") { const me = sidOf(req); return json(res, 200, Object.entries(D.sessions).map(([k, v]) => ({ id: k.slice(0, 12), me: k === me, ...v })).sort((a, b) => b.last - a.last)); }
@@ -844,7 +849,7 @@ if (require.main === module) {
   if (PLACEHOLDER.test(cfg.adminToken) || PLACEHOLDER.test(cfg.webhookSecret)) { console.error("[hub] hub.config.json에 예시 자리글이 그대로 있어요. ADMIN_TOKEN·GITHUB_WEBHOOK_SECRET을 openssl rand -hex 24 로 만든 값으로 바꾸고 저장해 주세요."); process.exit(1); }
   if (PLACEHOLDER.test(cfg.publicUrl)) console.error("[hub] PUBLIC_URL이 예시 그대로예요(https://hub.내도메인.com). 실제 주소로 바꿔 주세요.");
   if (!cfg.adminToken || cfg.adminToken.length < 16) { console.error("[hub] ADMIN_TOKEN을 16자 이상으로 정해 주세요 (환경 변수 또는 hub.config.json)."); process.exit(1); }
-  if (process.argv.includes("--check")) { console.log("[hub] 설정 확인", { ...cfg, adminToken: "***", githubToken: cfg.githubToken ? "***" : "", webhookSecret: cfg.webhookSecret ? "***" : "", discordWebhook: cfg.discordWebhook ? "***" : "" }); process.exit(0); }
+  if (process.argv.includes("--check")) { console.log("[hub] 설정 확인", { ...cfg, adminToken: "***", readToken: cfg.readToken ? "***" : "", githubToken: cfg.githubToken ? "***" : "", webhookSecret: cfg.webhookSecret ? "***" : "", discordWebhook: cfg.discordWebhook ? "***" : "" }); process.exit(0); }
   const hub = createHub(cfg);
   const server = http.createServer((req, res) => { hub.handle(req, res); });
   server.listen(cfg.port, cfg.host, () => console.log(`[hub] v${VERSION} http://${cfg.host}:${cfg.port} · 저장 ${cfg.dataDir} · 저장소 ${cfg.repo}`));
