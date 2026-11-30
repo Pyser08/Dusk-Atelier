@@ -1,5 +1,5 @@
 // 장기기억 주입 훅: 요청 사본에만 [Dusk Memory] 블록을 넣는다(저장 데이터 불변).
-import { cleanForMemory } from "../engine/cleantext.js";
+import { cleanForMemory, cleanForRecall } from "../engine/cleantext.js";
 import { logFailure, logEvent } from "./memlog.js";
 import { extractMessageText, isUserMessage } from "../engine/chattext.js";
 import { buildBlock, insertBlock, injectVerdict, upsertLoreEntry } from "../engine/memoryinject.js";
@@ -144,7 +144,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (upto < 4) return null;
     const scenes = (folder?.scenes ?? []).filter((x) => !x.orphan && Number.isInteger(x.at)).sort((a, b) => a.at - b.at);
     const from = Math.max(0, upto - Math.max(200, Number(s.rawMaxMessages ?? 3000)));   // 아주 긴 채팅은 최근 3000개 메시지까지만 조각낸다(모바일 계산량)
-    const list = []; for (let i = from; i < upto; i++) { const t = cleanForMemory(extractMessageText(msgs[i]));   // 2.2.4 태그·생각 글을 빼고 조각낸다(넣는 토큰도 줄어듦)
+    const rx = prep ? await prep.entriesFor(character, chat).catch(() => []) : [];   // 기록과 같은 사용자 정규식
+    const list = []; for (let i = from; i < upto; i++) { const raw = extractMessageText(msgs[i]), t = cleanForRecall(rx.length ? prep.apply(raw, rx) : raw, { user: isUserMessage(msgs[i]) });   // 2.2.4 태그·생각 글을 빼고 조각낸다(넣는 토큰도 줄어듦)
       if (t.trim()) list.push({ text: t, who: isUserMessage(msgs[i]) ? "{{user}}" : String(character?.name ?? "{{char}}"), mi: i }); }
     // 11-30: 다음 장면 → 앞 장면 + 글에 적힌 날짜(날짜가 며칠 뒤로 잘못 붙던 문제)
     const dates = sceneDates(scenes, list, { isoOf: isoDay, textDate: storyDateFromText });

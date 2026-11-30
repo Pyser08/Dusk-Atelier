@@ -3,6 +3,7 @@
 - 들어온 것: 원문 조각·요약 기록 날짜 고침(rawrecall `sceneDates`, memoryinject `toldOf`), 새 순위(글자 무게 0.3·k20·이웃 상위 2·최대 60·2,200토큰), 이름 통일(`rawUserName`, 조각 `find`·`h0`), **토큰 절약 모드 제거**, 실제 날짜 붙이기(`absDates`, 기본 꺼짐), Jev 섞기 옵션(`rawRerankMix`, 기본 꺼짐), LoCoMo 시험 도구(동시 질문 버그 고침).
 - 라이선스: 분석·AI에 넣기·학습도 허락 필요(LICENSE·README·start.html·build.mjs).
 - 뺀 것: 충분성 검사(followup). 남은 것: 속성 칸 버그(MEMORY-DECISIONS), 임베딩 안내, 실제 날짜 붙이기 재측정 결과, 실제 리스 화면 확인.
+- 원문 회상 전용 정리(`cleanForRecall`: 안 고른 선택지·HTML 주석·팁 + 사용자 정규식). 테스트 tests/recall-clean.test.js. 다음 후보: 조각 크기 360→180(실제 로그 +4~5/24, LoCoMo 확인 전).
 
 ## dev-0.4.0 (2026-11-29, memory-followup 7450a618에서 분기) — 장기기억 0.4.0 (미배포)
 - **원문 근거(Librarian System 참고, 우리 방식)**: 꾸밈(HTML 태그·생각 글·상태창·줄 배치)만 고친 응답은 같은 근거로 → 기억이 고아로 지워지지 않고 다시 분석하지 않음. 본문이 바뀌면(수정·리롤) 지금처럼 고아.
