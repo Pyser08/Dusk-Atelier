@@ -60,7 +60,7 @@ export function createEmbedder(api, { log = (...a) => console.log("[Dusk 임베�
   async function scores(fid, folder, queryText, { budgetMs = null } = {}) {
     await load(); if (!isReady(cfg, !!key) || !String(queryText ?? "").trim()) return null;
     const q = String(queryText).slice(-1200), qh = hashText(q), b = await bucket(fid);
-    const items = []; for (const p of Object.values(folder?.people ?? {})) for (const r of p.records ?? []) if (!r.orphan && r.valid !== false) { const t = recordText(p, r); items.push({ id: r.id, h: hashText(t), t, pk: p.name }); }
+    const items = []; for (const p of Object.values(folder?.people ?? {})) for (const r of p.records ?? []) if (!r.orphan && r.valid !== false && !r.side) { const t = recordText(p, r); items.push({ id: r.id, h: hashText(t), t, pk: p.name }); }
     for (const sc of folder?.scenes ?? []) if (!sc.orphan && sc.id && sc.sum) { const t = sceneText(sc); items.push({ id: sc.id, h: hashText(t), t, pk: "\u0000scenes" }); }   // 2.2.2: 장면도 의미로 고른다
     const need = [...new Map(items.filter((x) => !b.v[x.h]).map((x) => [x.h, x])).values()].slice(0, MAX_NEW);
     const qv = qcache.get(qh);

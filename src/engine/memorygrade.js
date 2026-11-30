@@ -56,7 +56,11 @@ export function findDuplicate(records, act, g, recent = 10, threshold = 0.8) {
 }
 
 // 인물당 상한 초과 시 오래된 D부터 삭제. A·B·핀·사용자 수정은 보존.
-export function pruneRecords(records, cap = 300) {
+export const SIDE_CAP = 60;   // 속성 기록(side)은 행동 기록의 자리를 빼앗지 않고 따로 센다
+export function pruneRecords(all, cap = 300) {
+  const sides = all.filter((r) => r.side), dropSide = new Set(sides.filter((r) => !r.pin && !r.user).slice(0, Math.max(0, sides.length - SIDE_CAP)));
+  if (sides.length) { const keep = new Set(pruneRecords(all.filter((r) => !r.side), cap)); return all.filter((r) => (r.side ? !dropSide.has(r) : keep.has(r))); }
+  const records = all;
   let excess = records.length - cap;
   if (excess <= 0) return records;
   const drop = new Set();

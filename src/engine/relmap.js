@@ -59,7 +59,7 @@ export function buildRelMap(folder, { max = RM.MAX_NODES, mode = "affinity" } = 
   for (const p of folder?.personas ?? []) add(p.name);
   // 2) 값싼 중요도로 먼저 상위 max명만 고른다. 비싼 계산(pairView)은 이 사람들에게만 한다.
   const cand = [...names].map(([k, name]) => {
-    const recs = (peopleByKey[k]?.records ?? []).filter(live);
+    const recs = (peopleByKey[k]?.records ?? []).filter((r) => live(r) && !r.side);
     return { k, name, recs, imp: importanceOf(recs, nowAt) };
   }).sort((a, b) => (pastP.has(b.k) ? 1 : 0) - (pastP.has(a.k) ? 1 : 0) || b.imp - a.imp || a.name.localeCompare(b.name, "ko")).slice(0, max);
   const sceneNow = new Set();

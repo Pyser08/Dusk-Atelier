@@ -4,7 +4,7 @@ import { parseJson, looksLikeAnalysis } from "./jsonparse.js";
 export { parseJson } from "./jsonparse.js";
 import { clampAxis } from "./memorygrade.js";
 import { validateKnow, validatePlus } from "./memoryplus.js";
-import { validateTrust } from "./memorytrust.js";
+import { validateTrust, sideEntries } from "./memorytrust.js";
 import { validateEmo } from "./memoryemo.js";
 import { validateGaugeOut, GAUGE_RULES } from "./gauge.js";
 import { validateKeys } from "./memorykeys.js";
@@ -57,7 +57,7 @@ export function buildMessages({ bot, known = [], ignore = [], previousScene = nu
 export function validate(obj, { ignore = [], beliefs = false } = {}) {
   const ign = new Set(ignore.map((n) => String(n).toLowerCase().replace(/\s+/g, "")));
   const people = (Array.isArray(obj?.people) ? obj.people : []).map((e) => ({
-    name: cut(e?.name, 120), act: cut(e?.act, 80), p: clampAxis(e?.p), s: clampAxis(e?.s), r: clampAxis(e?.r), know: validateKnow(e?.know), ...(cut(e?.when, 40) ? { when: cut(e.when, 40) } : {}), ...validateTrust(e), ...(validateSelf(e?.self) ? { self: validateSelf(e.self) } : {}), ...(validateKeys(e?.keys).length ? { keys: validateKeys(e.keys) } : {})
+    name: cut(e?.name, 120), act: cut(e?.act, 80), p: clampAxis(e?.p), s: clampAxis(e?.s), r: clampAxis(e?.r), know: validateKnow(e?.know), ...(e?.side === true ? { side: true } : {}), ...(cut(e?.when, 40) ? { when: cut(e.when, 40) } : {}), ...validateTrust(e), ...(validateSelf(e?.self) ? { self: validateSelf(e.self) } : {}), ...(validateKeys(e?.keys).length ? { keys: validateKeys(e.keys) } : {})
   })).filter((e) => e.name && e.act && !ign.has(e.name.toLowerCase().replace(/\s+/g, "")));
   const sc = obj?.scene;
   const scene = sc && typeof sc === "object" && cut(sc.sum, 400) ? {
@@ -173,7 +173,7 @@ async function analyzeLines(call, input, { onWarn = () => {}, light = false, max
   const targets = merged.people.filter((e) => e.name && !e.extra && Math.max(Number(e.p) || 0, Number(e.s) || 0, Number(e.r) || 0) >= 1).slice(0, cap);
   let lite = light;
   const EMPTY = () => ({ entry: {}, emo: [], talk: [], rift: [], bond: [], belief: [], start: [] });
-  const put = (name, got) => { const slot = merged.people.find((e) => e.name === name); if (slot) Object.assign(slot, got.entry); for (const k of ["emo", "talk", "rift", "bond", "belief", "start"]) merged[k].push(...(got[k] ?? [])); };
+  const put = (name, got) => { const slot = merged.people.find((e) => e.name === name); if (slot) { Object.assign(slot, got.entry); merged.people.push(...sideEntries(name, got.attrs)); } for (const k of ["emo", "talk", "rift", "bond", "belief", "start"]) merged[k].push(...(got[k] ?? [])); };
   // 2.2.4 미처리 항목 일괄 처리: 인물마다 따로 묻던 것을 3명씩 묶어 한 번에 묻는다(메시지 8개에 요청 37건 → 약 3분의 1).
   //   묶음 요청이 끝내 실패하면 그 묶음만 예전처럼 한 명씩 묻는다. 실시간 기록(응답마다)은 정확도를 잰 그대로 한 명씩.
   let rest = targets;

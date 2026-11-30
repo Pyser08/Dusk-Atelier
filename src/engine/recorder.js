@@ -7,6 +7,7 @@
 //         ③ 줄을 리수폿이 원래 받던 응답(JSON envelope)으로 바꿔 돌려준다 → 리수폿 검증·저장·화면은 그대로.
 //         같은 결과로 Dusk 기록(장면·인물·관계·떡밥·감정)도 만든다.
 // 저장 형식은 바뀌지 않는다(리수폿 위키·Dusk 폴더 둘 다 예전 그대로).
+import { sideEntries } from "./memorytrust.js";
 import { sameKoreanPerson } from "./namekr.js";
 import { scaleDelta } from "./gaugemult.js";
 import { seedFirst, seedLewd } from "./adultseed.js";
@@ -579,7 +580,7 @@ export function buildDusk(rec, { ignore = [], light = false, beliefs = false } =
     const got = fromStage2(p.lines, p.name, { known, source, light });
     if (!light && !got.start?.length && rec.context) got.start = startFromContext(p.lines, p.name, known, rec.context);   // 유저 입력이 밝힌 ‘이미 아는 사이’
     const slot = merged.people.find((e) => nk(e.name) === nk(p.name) && !e.attr);
-    if (slot) Object.assign(slot, got.entry);
+    if (slot) { Object.assign(slot, got.entry); merged.people.push(...sideEntries(p.name, got.attrs)); }
     for (const k of ["emo", "talk", "rift", "bond", "belief", "start"]) merged[k].push(...(got[k] ?? []));
   }
   return validate(merged, { ignore, beliefs });

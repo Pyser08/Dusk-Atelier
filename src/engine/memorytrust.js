@@ -122,6 +122,20 @@ function chain(old, nw) {  // 새 기록에 이전 → 현재 이력을 이어 �
   nw.prev = { id: old.id, act: old.act, v: old.attr?.v ?? "" };
 }
 
+// 2단계가 적은 속성 → 행동 기록과 별개의 속성 기록. 행동 기록에 붙이면 속성이 바뀔 때 행동까지 무효가 되어 사라진다.
+export const sideEntries = (name, attrs) => (attrs ?? []).map((a) => ({ name, act: `${a.k}: ${a.v}`, p: 1, s: 0, r: 0, kd: "f", attr: a, side: true }));
+// 여러 값이 함께 참일 수 있는 속성(취미·좋아하는 음식·가족…)은 쌓고, 나머지(직업·거주·이름이 또렷한 취향)는 새 값으로 바꾼다
+const MANY = /^(?:(?:좋아하는|싫어하는|즐기는|자주 하는|요즘|favou?rite)\s*)?(?:취미|여가|활동|관심사?|좋아하는 것|싫어하는 것|음식|음악|노래|책|영화|게임|운동|물건|소지품|반려동물|가족|친구|형제|자매|자녀|습관|특기|추억|hobb(?:y|ies)|activit(?:y|ies)|interests?|likes?|dislikes?|foods?|music|books?|movies?|games?|sports?|items?|pets?|family|friends?|siblings?|children|habits?|skills?)$/i;   // 이름 전체가 갈래 이름일 때만(‘매운 음식’처럼 또렷한 건 하나의 값)
+export const isMulti = (a) => !["job", "home"].includes(a?.c) && MANY.test(String(a?.k ?? "").trim());
+export const sideKey = (a) => `${a.c}|${nk(a.k)}${isMulti(a) ? `|${nk(a.v)}` : ""}`;
+export const isSideOnly = (e) => e?.side === true && !!e?.attr;
+export function addSide(records, nr, { now = Date.now() } = {}) {   // 반환: 넣었으면 true
+  const k = sideKey(nr.attr), same = (records ?? []).filter((r) => r.side && !r.orphan && isValid(r) && r.attr && sideKey(r.attr) === k);
+  if (same.some((r) => nk(r.attr.v) === nk(nr.attr.v))) return false;
+  for (const old of same) { if (isLocked(old, "attr") || isLocked(old, "valid")) return false; endRecord(old, nr, "newer", now); chain(old, nr); }
+  records.push(nr); return true;
+}
+
 // person.records에 nw를 넣기 *전에* 부른다. nw.valid·이력을 정하고 옛 기록을 종료한다. 반환: {verdicts:[...], alerts:[...]}
 // verdict: {kind:'change'|'conditional'|'contradiction-adopt'|'contradiction-lost'|'hold'|'history', old:id}
 export function resolveConflicts(records, nw, { now = Date.now() } = {}) {
@@ -167,7 +181,7 @@ export function setLock(rec, field, on = true) {
 
 // ── 프롬프트·화면용 짧은 표기 ──
 // 주입 대상: 현재 적용되는 기록만(종료된 것은 과거 사실로 보존만 한다).
-export const injectable = (r) => !r.orphan && isValid(r);
+export const injectable = (r) => !r.orphan && isValid(r) && !r.side;   // side = 2단계 속성 기록: 저장·화면·다음 분석 입력에만 쓰고 블록에는 아직 넣지 않는다
 // 2.0.0 최신 상태(사망·실종·떠남·부상…): 아직 유효한 status 속성 중 가장 나중 것. 이 값이 예전 장면·기록보다 우선한다.
 export function currentState(person) {
   const recs = (person?.records ?? []).filter((r) => injectable(r) && r.attr && String(r.attr.c).toLowerCase() === "status");
@@ -192,5 +206,5 @@ export function changeNote(r, max = 40) {
 }
 // 다음 분석 입력에 넣을 인물별 속성 키(모델이 같은 키를 다시 쓰게 한다). 현재 적용되는 것만 최대 n개.
 export function attrsForPrompt(person, n = 4) {
-  return (person.records ?? []).filter((r) => injectable(r) && r.attr).slice(-n).map((r) => ({ c: r.attr.c, k: r.attr.k, v: r.attr.v, ...(r.attr.cond ? { cond: r.attr.cond } : {}) }));
+  return (person.records ?? []).filter((r) => !r.orphan && isValid(r) && r.attr).slice(-n).map((r) => ({ c: r.attr.c, k: r.attr.k, v: r.attr.v, ...(r.attr.cond ? { cond: r.attr.cond } : {}) }));
 }

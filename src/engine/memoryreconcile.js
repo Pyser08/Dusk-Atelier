@@ -95,6 +95,11 @@ export function reconcile(folder, messages, index = null) {
     if (it.orphan) orphans++;
     if (it.at_ms != null) { const g = byMs.get(it.at_ms) ?? { n: 0, o: 0 }; g.n++; if (it.orphan) g.o++; byMs.set(it.at_ms, g); }
   }
+  // 속성 기록(side): 이 값을 끝낸 응답이 사라졌으면(다시 생성·삭제) 되살리고, 돌아오면 다시 끝낸다. 사용자가 정한 것(lock)은 그대로
+  for (const p of Object.values(folder.people ?? {})) for (const r of p.records ?? []) if (r.side && r.inv?.by && !r.lock?.valid) {
+    const by = p.records.find((x) => x.id === r.inv.by);
+    if (by && !by.orphan) r.valid = false; else delete r.valid;
+  }
   // v1.7.1: 반복 횟수(m)는 지금 채팅에 살아 있는 출처 응답 수로 다시 센다(리롤·삭제로 사라진 응답은 뺀다).
   for (const it of items) if (Array.isArray(it.hs) && it.hs.length) {
     it.hs = it.hs.filter((s) => srcAlive(s, idx));

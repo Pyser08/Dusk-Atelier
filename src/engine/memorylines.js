@@ -420,8 +420,8 @@ export function fromStage2(lines, name, { known = [], source = "", light = false
       if (thinks && truth) belief.push({ who: name, thinks, truth, ...(by ? { by } : {}) });
     }
   }
-  if (attrs.length) entry.attr = attrs;
-  return { entry, emo, talk, rift, bond, belief, start };
+  // 속성은 entry(행동 기록)에 붙이지 않고 따로 낸다. 처지(status)는 근거 인용이 있는 1단계 state 줄만 믿는다
+  return { entry, attrs: attrs.filter((a) => a.c !== "status"), emo, talk, rift, bond, belief, start };
 }
 
 // JSON으로 와도 쓸 수 있게: 흔한 다른 필드 이름을 정해진 이름으로 맞춘다(약한 모델 보정).
