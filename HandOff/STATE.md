@@ -1,8 +1,8 @@
 ## 장기기억 개선 이식 (2026-11-30, memory-followup → dev-0.4.0)
 - **결정·근거·측정법은 `HandOff/MEMORY-DECISIONS.md`.** LoCoMo 네 대화 547문항 다수결: 옛 기준 84.8 → 87.2%(풀컨텍스트 86.8, 입력 약 1/4).
-- 들어온 것: 원문 조각·요약 기록 날짜 고침(rawrecall `sceneDates`, memoryinject `toldOf`), 새 순위(글자 무게 0.3·k20·이웃 상위 2·최대 60·2,200토큰), 이름 통일(`rawUserName`, 조각 `find`·`h0`), **토큰 절약 모드 제거**, 실제 날짜 붙이기(`absDates`, 기본 꺼짐), Jev 섞기 옵션(`rawRerankMix`, 기본 꺼짐), LoCoMo 시험 도구(동시 질문 버그 고침).
+- 들어온 것: 원문 조각·요약 기록 날짜 고침(rawrecall `sceneDates`, memoryinject `toldOf`), 새 순위(글자 무게 0.3·k20·이웃 상위 2·최대 60·2,200토큰), 이름 통일(`rawUserName`, 조각 `find`·`h0`), **토큰 절약 모드 제거**, 실제 날짜 붙이기(`absDates`, 때를 물을 때만·기본 켜짐), Jev 섞기 옵션(`rawRerankMix`, 기본 꺼짐), LoCoMo 시험 도구(동시 질문 버그 고침).
 - 라이선스: 분석·AI에 넣기·학습도 허락 필요(LICENSE·README·start.html·build.mjs).
-- 뺀 것: 충분성 검사(followup). 남은 것: 속성 칸 버그(MEMORY-DECISIONS), 임베딩 안내, 실제 날짜 붙이기 재측정 결과, 실제 리스 화면 확인.
+- 뺀 것: 충분성 검사(followup). 끝난 것: 속성 칸 버그, 다시 생성 때 앞 상태 복귀, 임베딩 알림 띠, 날짜 붙이기. **남은 것: 실제 리스(RisuAI·RisuBard·PocketRisu) 화면 확인, 푸시·main 머지·릴리스(유저 지시 대기), 속성을 블록에 넣을지(기록 프롬프트부터), 최종판 9번 정답률 재측정(약 $0.31).**
 - 원문 회상 전용 정리(`cleanForRecall`: 안 고른 선택지·HTML 주석·팁 + 사용자 정규식). 테스트 tests/recall-clean.test.js. 조각 크기 360→작게는 LoCoMo 재확인에서 기준 미달이라 안 넣음(MEMORY-DECISIONS).
 
 ## dev-0.4.0 (2026-11-29, memory-followup 7450a618에서 분기) — 장기기억 0.4.0 (미배포)
