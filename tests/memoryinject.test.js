@@ -212,9 +212,9 @@ test("insertBlock end: 기억 블록이 유저의 최신 입력 뒤에 오면, �
   assert.doesNotMatch(before.find((m) => m.content.startsWith("[Dusk Memory")).content, /latest message/);
 });
 // 11-30: 원문 조각의 날짜를 '다음 장면'에서 가져와, 새 장면이 안 생긴 같은 날 대화에 며칠 뒤 날짜가 붙던 문제
-async function rawDates({ scenes, texts = {}, opt = {} }) {
+async function rawDates({ scenes, texts = {}, opt = {}, ask = "고양이 이름이 뭐였지?" }) {
   const msgs = []; for (let i = 0; i < 40; i++) msgs.push({ role: i % 2 ? "char" : "user", data: texts[i] ?? `별일 없는 이야기 ${i}번째` });
-  msgs.push({ role: "user", data: "고양이 이름이 뭐였지?" });
+  msgs.push({ role: "user", data: ask });
   const m = new Map(), chat = { id: "t", message: msgs };
   const api = { getDatabase: async () => ({ username: "유리아", personas: [{ name: "유리아" }] }), pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
     getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c", name: "봇" }), getChatFromIndex: async () => chat };
@@ -235,10 +235,25 @@ test("원문 조각 날짜: 글에 이야기 날짜가 나오면 그 뒤는 그 
   const b = await rawDates({ scenes: [[2, "2023-05-01"], [15, "2023-05-03"]], texts: { 6: "(2023년 8월 20일) 이날 만나자", 8: "우리 고양이 이름은 나비야" } });
   assert.match(b, /\[2023-05-01\][^\n]*나비/);
 });
-test("실제 날짜 붙이기: 기본은 꺼짐, 켜면 원문 조각의 어제 뒤에 날짜를 붙인다", async () => {
+test("실제 날짜 붙이기: 때를 묻는 말일 때만(기본), false면 끔, always면 늘", async () => {
   const a = { scenes: [[2, "2023-05-25"]], texts: { 8: "어제 고양이 이름을 나비로 지었어" } };
-  assert.doesNotMatch(await rawDates(a), /2023-05-24/);
-  assert.match(await rawDates({ ...a, opt: { absDates: true } }), /어제\(2023-05-24\) 고양이/);
+  assert.doesNotMatch(await rawDates(a), /2023-05-24/, "때를 묻지 않으면 그대로");
+  assert.match(await rawDates({ ...a, ask: "고양이 이름을 언제 지었어?" }), /어제\(2023-05-24\) 고양이/);
+  assert.doesNotMatch(await rawDates({ ...a, ask: "고양이 이름을 언제 지었어?", opt: { absDates: false } }), /2023-05-24/);
+  assert.match(await rawDates({ ...a, opt: { absDates: "always" } }), /어제\(2023-05-24\) 고양이/);
+  assert.match(await rawDates({ ...a, texts: { 8: "며칠 전 고양이 이름을 나비로 지었어" }, ask: "고양이 이름을 언제 지었어?" }), /2023-05-25 기준 며칠 전 고양이/);
+});
+test("실제 날짜 붙이기: 요약 칸에도, 때를 묻는 건 내 마지막 말로만 판단한다(앞 응답의 ‘언제’는 보지 않는다)", async () => {
+  const run = async (ask, prevReply) => {
+    const msgs = []; for (let i = 0; i < 40; i++) msgs.push({ role: i % 2 ? "char" : "user", data: i === 39 ? prevReply : `별일 없는 이야기 ${i}번째` }); msgs.push({ role: "user", data: ask });
+    const m = new Map(), chat = { id: "t", message: msgs };
+    const api = { pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } }, getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c", name: "봇" }), getChatFromIndex: async () => chat };
+    const store = createMemoryStore(api);
+    await store.updateFolder("c", "t", (f) => { f.cursor = { at: 39 }; f.scenes.push({ id: "a", at: 4, sum: "어제 산에 다녀왔다고 말했다", facts: [], who: [], when: "2023-05-25" }, { id: "b", at: 20, sum: "장면", facts: [], who: [], when: "2023-06-01" }); });
+    return (await createMemoryInjector(api, { store }).compose({ character: { chaId: "c", name: "봇" }, chat }, { mark: false })).text;
+  };
+  assert.match(await run("산에 언제 다녀왔어?", "응"), /어제\(2023-05-24\) 산에/);
+  assert.doesNotMatch(await run("산은 어땠어?", "언제 갔더라?"), /2023-05-24/);
 });
 test("이름 통일: 기본 켜짐 — 임베딩 글만 실제 이름으로, 끄면 {{user}}로(블록에 보이는 글은 그대로)", async () => {
   const msgs = []; for (let i = 0; i < 40; i++) msgs.push({ role: i % 2 ? "char" : "user", data: `별일 없는 이야기 ${i}번째` });

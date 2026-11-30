@@ -39,21 +39,24 @@ const RULES = [
   [`(${CNT}) ?년 ?전`, (t, m) => String(t.getUTCFullYear() - num(m[1]))],
   [`그저께|그제|엊그제`, (t) => iso(plus(t, -2))], [`어제(?!오늘)`, (t) => iso(plus(t, -1))],
   [`내일(?!모레)`, (t) => iso(plus(t, 1))], [`모레`, (t) => iso(plus(t, 2))]
-  , [`(?:요즘|요새|최근)(?=$|[^가-힣]|에|의|들어|까지)`, (t) => `${iso(t).slice(0, 7)} 무렵`],
-  [`며칠 ?전`, (t) => `${iso(t)} 기준`], [`몇 ?주 ?전`, (t) => `${iso(t)} 기준`], [`몇 ?(?:달|개월) ?전`, (t) => `${iso(t).slice(0, 7)} 기준`], [`몇 ?년 ?전`, (t) => `${t.getUTCFullYear()} 기준`],
+  // 애매한 말은 기준을 앞에 적는다(세 번째 값 true): ‘며칠 전(2023-05-24 기준)’은 그날 일어난 일로 읽혔다
+  , [`(?:요즘|요새|최근)(?=$|[^가-힣]|에|의|들어|까지)`, (t) => `${iso(t).slice(0, 7)} 무렵의 `, true],
+  [`며칠 ?전`, (t) => `${iso(t)} 기준 `, true], [`몇 ?주 ?전`, (t) => `${iso(t)} 기준 `, true], [`몇 ?(?:달|개월) ?전`, (t) => `${iso(t).slice(0, 7)} 기준 `, true], [`몇 ?년 ?전`, (t) => `${t.getUTCFullYear()} 기준 `, true],
   [`(?:지난|저번) ?(봄|여름|가을|겨울)(?=$|[^가-힣]|에|의|방학|동안|내내)`, (t, m) => lastSeason(t, m[1])]
-].map(([s, f]) => [new RegExp(`(?<![가-힣\\d])(?:${s})`, "u"), f]);
+].map(([s, f, before]) => [new RegExp(`(?<![가-힣\\d])(?:${s})`, "u"), f, before === true]);
 const CUT = RULES.map(([r]) => r);
 export function annotateDates(text, when) {
   const t = parseDay(when), src = String(text ?? ""); if (!t) return src;
   let out = "", rest = src, prev = "";
   for (;;) {
     let best = null;
-    for (let i = 0; i < RULES.length; i++) { const m = CUT[i].exec(rest); if (m && (!best || m.index < best.m.index || (m.index === best.m.index && m[0].length > best.m[0].length))) best = { m, f: RULES[i][1] }; }
+    for (let i = 0; i < RULES.length; i++) { const m = CUT[i].exec(rest); if (m && (!best || m.index < best.m.index || (m.index === best.m.index && m[0].length > best.m[0].length))) best = { m, f: RULES[i][1], before: RULES[i][2] }; }
     if (!best) return out + rest;
     const end = best.m.index + best.m[0].length;
     const v = best.f(t, best.m), word = best.m[0];
-    out += rest.slice(0, end) + (!v || rest[end] === "(" || /NaN|Invalid/.test(v) ? "" : `(${v})`);
+    const head = rest.slice(0, best.m.index), bad = !v || /NaN|Invalid/.test(v);
+    if (best.before) out += head + (bad || /(?:기준|무렵의) $/.test(out + head) ? "" : v) + word;
+    else out += rest.slice(0, end) + (bad || rest[end] === "(" ? "" : `(${v})`);
     prev = word; rest = rest.slice(end);
   }
 }

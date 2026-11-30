@@ -46,3 +46,8 @@ test("mixRank: scored items first by score, blended with the original order; uns
   const mix = mixRank(ranked, sc, 0.5); assert.equal(mix[0], 11);
   assert.deepEqual([...mix].sort((a, b) => a - b), ranked);
 });
+
+test("asksTime: 때를 묻는 말만 — 언제나·언제든·when I… 같은 말은 아니다", () => {
+  for (const q of ["우리 언제 만났지?", "그게 언제였더라", "언제부터 좋아했어?", "며칠이었지?", "몇 년 전이었어?", "무슨 요일이었어?", "얼마나 됐지?", "When did we meet?", "what day was it", "How long ago was that?"]) assert.ok(asksTime(q), q);
+  for (const q of ["언제나 고마워", "언제든 불러", "언제까지나 함께야", "언젠가 가자", "언제라도 좋아", "When I walked in, she smiled", "좋아해", "몇 개 먹었어?", "얼마 안 남았네"]) assert.ok(!asksTime(q), q);
+});

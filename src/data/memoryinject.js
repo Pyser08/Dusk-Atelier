@@ -27,7 +27,7 @@ import { trimCovered, trimUntil, gateProcess, trimSaved } from "../engine/histor
 import { loadPrimaryUserName } from "./usernames.js";
 import { parseDay, annotateDates, annotateBlock } from "../engine/reldate.js";
 import { storyDateFromText } from "../engine/pot/cycle-tracking.js";
-import { buildChunks, lexScores, rrf, mixRank, timeBoost, sceneDates, assemble, RAW_TITLE } from "../engine/rawrecall.js";
+import { buildChunks, lexScores, rrf, mixRank, timeBoost, asksTime, sceneDates, assemble, RAW_TITLE } from "../engine/rawrecall.js";
 
 // onRequest: 메인 모델 요청 직전에 부른다(기다리지 않음). 러너가 '다음 입력 때 직전 응답 확정'을 시작하는 데 쓴다.
 // 2.2.2 의미 검색 질의: 사용자의 마지막 말이 중심이다(직전 응답까지 섞으면 질문의 뜻이 흐려진다). 말이 아주 짧으면 직전 응답 끝부분을 조금 붙인다.
@@ -87,12 +87,14 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       const d = sceneDates(sc, list, { isoOf: isoDay, textDate: storyDateFromText }); return (at) => d.get(at) ?? ""; })();
     const built = buildBlock(folder, { dateAt, messageCount: msgs.length, recentText: tail, settings: inj, messages: msgs, focus: focus2, storyNow: now, sem, semMin: embedder?.cfg().minSim });
     if (built.text) built.text = scaleBlock(built.text, { coveredAt: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : -1, messageCount: msgs.length });
-    if (built.text && inj.absDates === true) built.text = annotateBlock(built.text);   // 어제·지난주 뒤에 실제 날짜(기본 꺼짐)
+    // 어제·지난달 같은 말에 실제 날짜를 붙인다 — 내가 때를 물을 때만(늘 붙이면 목록을 묻는 질문의 답이 한 가지로 좁아졌다). absDates: false 끔 · "always" 늘
+    const dateOn = inj.absDates === "always" || (inj.absDates !== false && asksTime(semQuery(msgs, 0)));
+    if (built.text && dateOn) built.text = annotateBlock(built.text);
     if (built.manifest && sem) built.manifest.sem = sem.size;
     // 2.2.2 원문 회상: 임베딩이 켜져 있으면 지난 대화 원문에서 지금 글과 관련 있는 조각을 날짜와 함께 덧붙인다(요약 기억이 놓친 사실을 받친다).
     if (built.text && embedder && idx.settings.inject.raw !== false && idx.settings.inject.plus !== false) {
       try { const q0 = semQuery(msgs, idx.settings.inject.rawQueryMin ?? 0);
-        const r = await rawRecall(folder, msgs, character, chat, q0, inj); if (r) { built.text += "\n" + r.text; if (built.manifest) { built.manifest.included.push({ kind: "raw", tokens: r.tokens, count: r.count }); built.manifest.tokens = (built.manifest.tokens ?? 0) + r.tokens; } } } catch (e) { log("원문 회상 건너뜀", e?.message ?? e); logFailure({ area: "원문 회상", title: "지난 대화 원문 조각을 넣지 못했어요", error: e, fallback: "원문 조각 없이 기억만 넣었어요", ctx: { 메시지: msgs.length } }); }
+        const r = await rawRecall(folder, msgs, character, chat, q0, { ...inj, dateOn }); if (r) { built.text += "\n" + r.text; if (built.manifest) { built.manifest.included.push({ kind: "raw", tokens: r.tokens, count: r.count }); built.manifest.tokens = (built.manifest.tokens ?? 0) + r.tokens; } } } catch (e) { log("원문 회상 건너뜀", e?.message ?? e); logFailure({ area: "원문 회상", title: "지난 대화 원문 조각을 넣지 못했어요", error: e, fallback: "원문 조각 없이 기억만 넣었어요", ctx: { 메시지: msgs.length } }); }
     }
     // addon-rebuild: 이 채팅 성인 프로필(folder.nsfw) — 최근 글에 나온 인물만 짧게(Erosync 대신)
     // 기억 블록이 비어 있어도(새 채팅·기록 전) 성인 프로필·사람다움·몸 상태·장면 계획은 넣는다(예전엔 블록이 비면 다 빠졌다)
@@ -163,7 +165,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         else if (sc?.size) { const min = Number(s.rawRerankMin ?? 1.5), order = new Map(ranked.map((id, i) => [id, i])); ranked = [...sc].filter(([, v]) => v >= min).sort((a, b) => b[1] - a[1] || order.get(a[0]) - order.get(b[0])).map(([id]) => id); }
       } catch (e) { log("원문 재정렬 건너뜀", e?.message ?? e); logFailure({ area: "Jev 재정렬", title: "원문 회상 후보를 Jev로 고르지 못했어요", error: e, fallback: "원래 순서로 넣었어요", ctx: { 후보: pool.length } }); }
     }
-    const out = assemble(chunks, ranked, { tokens: Number(s.rawTokens ?? 2200), neighbor: Number(s.rawNeighbor ?? 1), maxPicks: Number(s.rawPicks ?? 60), neighborTop: Number(s.rawNeighborTop ?? 2), ...(s.absDates === true ? { show: (c) => annotateDates(c.t, c.date) } : {}) });   // 11-30 LoCoMo(네 대화 547문항, 세 채점 다수결): 옛 순위 2,200 84.8% → 글자 무게 0.3·k20·앞 2개만 이웃·최대 60개+이름 통일 87.2%(풀컨텍스트 86.8%), 입력 토큰 같음
+    const out = assemble(chunks, ranked, { tokens: Number(s.rawTokens ?? 2200), neighbor: Number(s.rawNeighbor ?? 1), maxPicks: Number(s.rawPicks ?? 60), neighborTop: Number(s.rawNeighborTop ?? 2), ...(s.dateOn ? { show: (c) => annotateDates(c.t, c.date) } : {}) });   // 11-30 LoCoMo(네 대화 547문항, 세 채점 다수결): 옛 순위 2,200 84.8% → 글자 무게 0.3·k20·앞 2개만 이웃·최대 60개+이름 통일 87.2%(풀컨텍스트 86.8%), 입력 토큰 같음
     return out.lines.length ? { text: [RAW_TITLE, ...out.lines].join("\n"), tokens: out.tokens, count: out.lines.length } : null;
   }
   async function beforeRequest(messages, type, { focus = null } = {}) {

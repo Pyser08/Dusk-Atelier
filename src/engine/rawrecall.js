@@ -63,7 +63,7 @@ export function rrf(lists, { k = 60, top = 80, weights = null } = {}) {   // wei
   return acc;
 }
 // 때를 묻는 글이면 시간 표현(어제·지난주·3년 전…)이 든 조각의 점수를 올린다(w 0 = 끔). 순위 목록은 새로 만들지 않고 합친 점수에 곱한다
-const ASKS_TIME = /언제|며칠|몇 ?(?:년|월|일|달|개월|주|시)|날짜|무슨 요일|얼마 ?전|얼마나 (?:오래|됐|되)|\bwhen\b|\bwhat (?:date|day|month|year)\b|\bhow long\b/i;
+const ASKS_TIME = /언제(?!나|든|라도|까지나)|며칠|몇 ?(?:년|월|일|달|개월|주|시)|날짜|무슨 요일|얼마 ?전|얼마나 (?:오래|됐|되)|\bwhen (?:did|was|were|is|are|do|does|will|have|has)\b|\bwhat (?:date|day|month|year)\b|\bhow long\b/i;
 const HAS_TIME = /어제|그저께|엊그제|오늘|내일|모레|지난|저번|이번 ?(?:주|달|해|주말)|다음 ?(?:주|달|해)|작년|올해|내년|재작년|주말|요일|며칠|[\d한두세네몇]+ ?(?:년|월|주|달|개월|일) ?(?:전|뒤|후|만에|동안)?|\byesterday\b|\btoday\b|\btomorrow\b|\b(?:last|next) (?:week|month|year|night|weekend|\w+day)\b|\bago\b/i;
 export const asksTime = (q) => ASKS_TIME.test(String(q ?? "")), hasTime = (t) => HAS_TIME.test(String(t ?? ""));
 export function timeBoost(scores, chunks, query, w = 0) {
