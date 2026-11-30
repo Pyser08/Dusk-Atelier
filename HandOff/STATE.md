@@ -3,6 +3,7 @@
 - 들어온 것: 원문 조각·요약 기록 날짜 고침(rawrecall `sceneDates`, memoryinject `toldOf`), 새 순위(글자 무게 0.3·k20·이웃 상위 2·최대 60·2,200토큰), 이름 통일(`rawUserName`, 조각 `find`·`h0`), **토큰 절약 모드 제거**, 실제 날짜 붙이기(`absDates`, 때를 물을 때만·기본 켜짐), Jev 섞기 옵션(`rawRerankMix`, 기본 꺼짐), LoCoMo 시험 도구(동시 질문 버그 고침).
 - 라이선스: 분석·AI에 넣기·학습도 허락 필요(LICENSE·README·start.html·build.mjs).
 - 뺀 것: 충분성 검사(followup). 끝난 것: 속성 칸 버그, 다시 생성 때 앞 상태 복귀, 임베딩 알림 띠, 날짜 붙이기. **남은 것: 실제 리스(RisuAI·RisuBard·PocketRisu) 화면 확인, 푸시·main 머지·릴리스(유저 지시 대기), 속성을 블록에 넣을지(기록 프롬프트부터), 최종판 9번 정답률 재측정(약 $0.31), 긴 롤플레이 대 풀컨텍스트 측정(미측정, MEMORY-DECISIONS 끝). 브랜치는 푸시 안 됨(이 맥에만). npm test가 한 번 2,121로 적게 나옴(실패 0, 이후 6번 2,124, 원인 모름).**
+- **캐싱 작업을 시작하면 먼저 `HandOff/MEMORY-DECISIONS.md`의 ‘캐싱 작업 전에 읽을 것’(건드리면 안 되는 부분)을 읽는다.**
 - 원문 회상 전용 정리(`cleanForRecall`: 안 고른 선택지·HTML 주석·팁 + 사용자 정규식). 테스트 tests/recall-clean.test.js. 조각 크기 360→작게는 LoCoMo 재확인에서 기준 미달이라 안 넣음(MEMORY-DECISIONS).
 
 ## dev-0.4.0 (2026-11-29, memory-followup 7450a618에서 분기) — 장기기억 0.4.0 (미배포)
