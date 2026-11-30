@@ -1,27 +1,32 @@
 Dusk Atelier 라이선스 (소스 공개 · 허락제)
 Copyright (c) Dusk Atelier 저작권자 (https://github.com/Pyser08/Dusk-Atelier). All rights reserved.
 
-이 라이선스는 v2.2.4 이후 배포본과 이 저장소의 현재 코드에 적용됩니다.
-v2.2.3까지 GNU AGPL-3.0으로 이미 배포된 사본은 그 배포 당시의 라이선스를 따릅니다.
+이 라이선스는 이 문구가 들어간 판의 배포본과 그 이후의 저장소 코드에 적용됩니다.
+v2.2.3까지 GNU AGPL-3.0으로, v2.2.4부터 이 문구 이전까지 "소스 공개 · 허락제(열람·분석 자유)"로
+이미 배포된 사본은 각각 배포 당시의 라이선스를 따릅니다.
 
 1. 허용하는 것 (따로 허락받지 않아도 돼요)
    - 개인 사용: 공식 배포본(GitHub 릴리스·Dusk 애드온 목록)을 RisuAI 등에 설치해 쓰기
-   - 열람·분석: 소스 코드를 읽고 분석하기. 사람이 직접 읽는 것과 AI 도구(코딩 도우미·챗봇 등)에
-     코드를 넣어 분석하게 하는 것 모두 포함해요.
-   - 버그 제보·개선 제안: 문제를 설명하거나 고칠 방법을 제안하기 위해 필요한 만큼 코드 일부를
-     인용하기 (이 저장소의 이슈·풀 리퀘스트, 저작권자에게 보내는 글, 공개 게시판의 버그 제보 글)
+   - 버그 제보·개선 제안: 실행해서 겪은 문제를 알리거나, 그 문제를 설명하는 데 필요한 만큼 코드
+     일부를 인용하기 (이 저장소의 이슈·풀 리퀘스트, 저작권자에게 보내는 글, 공개 게시판의 버그 제보 글)
    - 저작권자에게 기여: 이 저장소에 풀 리퀘스트를 보내기 (보낸 기여물은 이 라이선스로 배포되는 데
      동의한 것으로 봐요)
 
 2. 저작권자의 서면 허락이 있어야 하는 것
+   - 분석: 코드의 구조·동작·설계를 알아내려고 소스나 배포본을 읽고 분석하기, 리버스 엔지니어링·
+     디컴파일·난독화 해제, 자동 수집(크롤링·스크래핑)
+   - AI에 넣기: 코드·문서·데이터의 전부 또는 일부를 AI 도구(코딩 도우미·챗봇 등)에 넣어 분석·요약·
+     변환하게 하거나, AI 학습·미세조정·평가·데이터셋에 쓰기
    - 재배포: 원본이든 일부든 배포본·소스를 다른 곳에 올리거나 나눠 주기 (파일 공유, 미러, 재업로드,
      다른 플러그인·모듈·봇에 넣어 배포하기 포함)
    - 개조본 배포·공개: 고친 코드나 고친 배포본을 남에게 주거나 공개하기
    - 다른 프로젝트에 포함: 코드의 전부 또는 의미 있는 일부를 다른 소프트웨어에 옮겨 쓰기
    - 판매·유료 제공: 배포본이나 개조본을 돈을 받고 팔거나 유료 서비스에 넣기
    - 저작권·라이선스 표시를 지우거나 바꾸기
-   개인이 자기 기기에서만 쓰려고 고치는 것은 막지 않지만, 고친 것을 남에게 주거나 공개하려면
-   허락이 필요해요.
+   개인이 자기 기기에서만 쓰려고 설정을 바꾸거나 고치는 것은 막지 않지만, 고친 것을 남에게 주거나
+   공개하려면 허락이 필요해요.
+   관련 법률이 허락 없이 할 수 있게 정해 놓은 행위(예: 호환에 필요한 범위의 분석)와 깃허브 이용약관이
+   공개 저장소에 정해 놓은 열람·포크는 이 라이선스가 막지 않아요.
 
 3. 허락받는 방법
    이 저장소의 이슈(https://github.com/Pyser08/Dusk-Atelier/issues) 또는 저작권자가 안내한 연락처로
@@ -38,13 +43,17 @@ v2.2.3까지 GNU AGPL-3.0으로 이미 배포된 사본은 그 배포 당시의 
 
 ---------------------------------------------------------------------------------------------------
 Dusk Atelier License (source-available, permission required) — English summary
-- Allowed without permission: personal use of official releases; reading and analyzing the source,
-  including feeding the code to AI tools for analysis; quoting code as needed for bug reports and
-  improvement suggestions; contributing pull requests to this repository.
-- Requires written permission from the copyright holder: redistribution (whole or part), distributing
+- Allowed without permission: personal use of official releases; quoting code as needed for bug
+  reports and improvement suggestions; contributing pull requests to this repository.
+- Requires written permission from the copyright holder: reading the source or releases in order to
+  analyze their structure, behavior or design; reverse engineering, decompiling or automated
+  collection; feeding code, documents or data to AI tools, or using them to train, fine-tune,
+  evaluate or build datasets for AI; redistribution (whole or part), distributing
   or publishing modified versions, incorporating the code into other projects, selling or offering it
   as a paid service, removing or altering copyright/license notices.
-- Copies released up to v2.2.3 under AGPL-3.0 remain under that license.
+- Acts permitted by applicable law, and viewing/forking under the GitHub Terms of Service, are not restricted.
+- Copies released up to v2.2.3 under AGPL-3.0, and later copies released under the earlier
+  "reading and analysis allowed" terms, remain under the terms they were released with.
 - Third-party components listed in NOTICE.md keep their own licenses; the ProtLink+ add-on is
   distributed under GPL-3.0-or-later.
 - Provided "AS IS", without warranty of any kind.
