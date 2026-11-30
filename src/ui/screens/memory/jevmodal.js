@@ -29,7 +29,7 @@ export async function openJevModal(ctx) {
   return modal(ctx.win, (done) => h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", "aria-label": "Jev 재정렬", style: "max-width:520px;display:flex;flex-direction:column;gap:10px" },
     h("h3", { class: "rb-h3" }, "Jev 재정렬 (선택)"),
     h("p", { class: "rb-muted" }, "원문 회상 후보 40개를 Jev가 0~3점으로 매겨, 지금 말에 쓸모 있는 것만 넣어요. 임베딩이 켜져 있어야 쓰여요. 켜면 후보 조각(대화 원문 일부)과 최근 대화를 고른 공급자(오픈라우터 또는 Vercel)로 보내요."),
-    note("info", "비싼 메인 모델(입력 100만 토큰당 약 1.6달러 이상)을 쓸 때 ‘기억 토큰 절약’과 함께 켜면 이득이에요. 응답마다 약 0.5초 늦어지고, 응답 1,000번에 약 0.25달러가 들어요. 싼 모델이면 토큰 절약만 켜는 게 더 아껴요."),
+    note("info", "응답마다 약 0.5초 늦어지고, 응답 1,000번에 약 0.25~1달러가 들어요. 공개 장기기억 시험에서는 켜도 정확도가 오르지 않았어요."),
     h("div", { class: "rb-mem-field", style: "justify-content:space-between" }, h("span", null, "사용"), switchEl(f.on, { label: "Jev 재정렬 사용", onChange: (v, el) => { f.on = v; setSwitch(el, v); } })),
     field("공급자", provSel, "오픈라우터·Vercel AI Gateway 중 키가 있는 쪽을 고르거나, ‘직접 입력’으로 다른 주소를 적어요(고급에서)."),
     h("label", { class: "rb-mem-field", style: "flex-direction:column;align-items:stretch;gap:4px" }, keyLabel, key, h("small", { class: "rb-muted" }, "이 기기에만 저장돼요. 공급자마다 키를 따로 기억해요.")),

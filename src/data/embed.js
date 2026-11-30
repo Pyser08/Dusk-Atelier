@@ -92,7 +92,7 @@ export function createEmbedder(api, { log = (...a) => console.log("[Dusk 임베�
     let work = pending.get(jobKey);
     if (!work && (need.length || !qv)) {
       work = (async () => {
-        const [qs, ds] = await Promise.all([qv ? [] : embed([q], { type: "query" }), need.length ? embed(need.map((x) => x.t), { type: "document" }) : []]);
+        const [qs, ds] = await Promise.all([qv ? [] : embed([q], { type: "query" }), need.length ? embed(need.map((x) => x.find ?? x.t), { type: "document" }) : []]);
         if (!qv) { qcache.set(qh, unpack(pack(qs[0]))); if (qcache.size > 20) qcache.delete(qcache.keys().next().value); }
         need.forEach((x, i) => { b.v[x.h] = pack(ds[i]); });
         if (need.length) await wr(VEC_PREFIX + fid, b);
@@ -101,7 +101,8 @@ export function createEmbedder(api, { log = (...a) => console.log("[Dusk 임베�
     }
     if (work) { const ms = budgetMs ?? cfg.timeoutMs; await Promise.race([work, new Promise((r) => setTimeout(r, ms))]); }
     const qvec = qcache.get(qh); if (!qvec) return null;
-    const m = new Map(); for (const x of items) { const v = b.v[x.h] && unpack(b.v[x.h]); if (v) m.set(x.id, cosine(qvec, v)); }
+    const m = new Map(); for (const x of items) { const raw = b.v[x.h] ?? (x.h0 ? b.v[x.h0] : null), v = raw && unpack(raw);   // 이름 통일로 글이 바뀐 조각은 새 벡터가 생길 때까지 예전 벡터
+      if (v) m.set(x.id, cosine(qvec, v)); }
     return m.size ? m : null;
   }
   async function clear() { vecs.clear(); qcache.clear(); const s = await store(); try { for (const k of await (s.keys?.() ?? [])) if (String(k).startsWith(VEC_PREFIX)) await s.removeItem(k); } catch { /* 일부만 지워져도 모델이 바뀌면 자동 무시 */ } }

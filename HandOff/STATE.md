@@ -1,3 +1,9 @@
+## 장기기억 개선 이식 (2026-11-30, memory-followup → dev-0.4.0)
+- **결정·근거·측정법은 `HandOff/MEMORY-DECISIONS.md`.** LoCoMo 네 대화 547문항 다수결: 옛 기준 84.8 → 87.2%(풀컨텍스트 86.8, 입력 약 1/4).
+- 들어온 것: 원문 조각·요약 기록 날짜 고침(rawrecall `sceneDates`, memoryinject `toldOf`), 새 순위(글자 무게 0.3·k20·이웃 상위 2·최대 60·2,200토큰), 이름 통일(`rawUserName`, 조각 `find`·`h0`), **토큰 절약 모드 제거**, 실제 날짜 붙이기(`absDates`, 기본 꺼짐), Jev 섞기 옵션(`rawRerankMix`, 기본 꺼짐), LoCoMo 시험 도구(동시 질문 버그 고침).
+- 라이선스: 분석·AI에 넣기·학습도 허락 필요(LICENSE·README·start.html·build.mjs).
+- 뺀 것: 충분성 검사(followup). 남은 것: 속성 칸 버그(MEMORY-DECISIONS), 임베딩 안내, 실제 날짜 붙이기 재측정 결과, 실제 리스 화면 확인.
+
 ## dev-0.4.0 (2026-11-29, memory-followup 7450a618에서 분기) — 장기기억 0.4.0 (미배포)
 - **원문 근거(Librarian System 참고, 우리 방식)**: 꾸밈(HTML 태그·생각 글·상태창·줄 배치)만 고친 응답은 같은 근거로 → 기억이 고아로 지워지지 않고 다시 분석하지 않음. 본문이 바뀌면(수정·리롤) 지금처럼 고아.
   - 파일: src/engine/memanchor.js(애드온 전용: contentHash = cleanForMemory 후 공백 뺀 해시, rescueAnchors(folder, messages, index) = c 있는 앵커로 옛 h→새 h 짝을 찾아 h·hash·완료 목록을 바꿈) · memoryrunner anchor에 c, reconcile 앞 rescue(206·320) · memoryload(이어받기·loadReconciled) · people.js 고아 정리. 코어 memoryreconcile·chattext는 그대로(본체 번들 변화 없음 → 장기기억 배포만 필요).

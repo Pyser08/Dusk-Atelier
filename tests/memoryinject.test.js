@@ -87,7 +87,7 @@ test("digest conditions: >20 records and 10 runs, user digest protected, failure
 test("injector hook: modifies only the request copy and ignores non-model types", async () => {
   const m = new Map();
   const chat = { id: "t", message: [{ role: "user", data: "a" }, { role: "char", data: "b" }, { role: "user", data: "c" }] };
-  const api = { pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
+  const api = { getDatabase: async () => ({ username: "유리아", personas: [{ name: "유리아" }] }), pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
     getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c", name: "봇" }), getChatFromIndex: async () => chat,
     addRisuReplacer: async (n, f) => { api.rep = f; } };
   const store = createMemoryStore(api); const inj = createMemoryInjector(api, { store });
@@ -107,7 +107,7 @@ test("injector hook: modifies only the request copy and ignores non-model types"
 test("injector falls back to lore mode without the hook; syncLore is idempotent", async () => {
   const m = new Map(); let saved = null;
   const chat = { id: "t", localLore: [], message: [{ role: "user", data: "a" }, { role: "char", data: "b" }, { role: "user", data: "c" }] };
-  const api = { pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
+  const api = { getDatabase: async () => ({ username: "유리아", personas: [{ name: "유리아" }] }), pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
     getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c" }), getChatFromIndex: async () => chat,
     setChatToIndex: async (_c, _t, v) => { saved = v; chat.localLore = v.localLore; } };
   const store = createMemoryStore(api); const inj = createMemoryInjector(api, { store });
@@ -157,7 +157,7 @@ test("요약된 옛 대화 빼고 보내기: 켜면 분석된 옛 대화만 요�
   const m = new Map(), msgs = [];
   for (let i = 0; i < 24; i++) msgs.push({ role: i % 2 ? "char" : "user", data: `${i % 2 ? "봇" : "나"}의 말 ${i}번째 — 충분히 긴 본문이에요.` });
   const chat = { id: "t", message: msgs };
-  const api = { pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
+  const api = { getDatabase: async () => ({ username: "유리아", personas: [{ name: "유리아" }] }), pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
     getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c", name: "봇" }), getChatFromIndex: async () => chat,
     addRisuReplacer: async (n, f) => { api.rep = f; } };
   const store = createMemoryStore(api); const inj = createMemoryInjector(api, { store }); await inj.start();
@@ -187,7 +187,7 @@ test("예산이 넉넉하면 trimmedIds는 비어 있다", () => {
 // 2.2.11 HypaPlus 방식: process 훅에서 메시지 번호(chat_index)로 뺀다 — 요청 글 모양이 달라도 빠지고, beforeRequest는 다시 빼지 않는다
 test("2.2.29: 요약된 옛 대화 빼기는 process 단계(번호 조건)를 쓰지 않는다 — 최근 메시지까지 빠지던 위험(A3→B1 제보)", async () => {
   const m = new Map();
-  const api = { pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
+  const api = { getDatabase: async () => ({ username: "유리아", personas: [{ name: "유리아" }] }), pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
     getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c", name: "봇" }), getChatFromIndex: async () => ({ id: "t", message: [] }),
     addRisuReplacer: async (n, f) => { api.rep = f; }, addRisuScriptHandler: async (n, f) => { api[n] = f; } };
   const store = createMemoryStore(api); const inj = createMemoryInjector(api, { store }); await inj.start();
@@ -210,4 +210,91 @@ test("insertBlock end: 기억 블록이 유저의 최신 입력 뒤에 오면, �
   assert.match(out.at(-1).content, /latest message/);
   const before = insertBlock(msgs, "[Dusk Memory]\n기억", "beforeLastUser");
   assert.doesNotMatch(before.find((m) => m.content.startsWith("[Dusk Memory")).content, /latest message/);
+});
+// 11-30: 원문 조각의 날짜를 '다음 장면'에서 가져와, 새 장면이 안 생긴 같은 날 대화에 며칠 뒤 날짜가 붙던 문제
+async function rawDates({ scenes, texts = {}, opt = {} }) {
+  const msgs = []; for (let i = 0; i < 40; i++) msgs.push({ role: i % 2 ? "char" : "user", data: texts[i] ?? `별일 없는 이야기 ${i}번째` });
+  msgs.push({ role: "user", data: "고양이 이름이 뭐였지?" });
+  const m = new Map(), chat = { id: "t", message: msgs };
+  const api = { getDatabase: async () => ({ username: "유리아", personas: [{ name: "유리아" }] }), pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
+    getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c", name: "봇" }), getChatFromIndex: async () => chat };
+  const store = createMemoryStore(api);
+  await store.updateFolder("c", "t", (f) => { f.cursor = { at: 39 }; for (const [at, when] of scenes) f.scenes.push({ id: `s${at}`, at, sum: `장면 ${at}`, facts: [], who: [], when }); });
+  await store.updateIndex((i) => { i.settings.inject.saver = false; Object.assign(i.settings.inject, { rawNeighbor: 0, rawPicks: 1, ...opt }); });
+  const inj = createMemoryInjector(api, { store, embedder: { cfg: () => ({}), scores: async () => null, rawScores: async () => null } });
+  const c = await inj.compose({ character: { chaId: "c", name: "봇" }, chat }, { mark: false });
+  return c.text.slice(c.text.indexOf("Original excerpts"));
+}
+test("원문 조각 날짜: 장면 사이의 말은 앞 장면의 날짜를 쓴다(다음 장면 날짜가 아니라)", async () => {
+  const t = await rawDates({ scenes: [[2, "2023-05-01"], [15, "2023-05-20"]], texts: { 8: "우리 고양이 이름은 나비야" } });
+  assert.match(t, /\[2023-05-01\][^\n]*나비/);
+});
+test("원문 조각 날짜: 글에 이야기 날짜가 나오면 그 뒤는 그 날짜, 다음 장면보다 늦은 날짜(약속·미래)는 무시", async () => {
+  const a = await rawDates({ scenes: [[2, "2023-05-01"], [15, "2023-05-20"]], texts: { 6: "(2023년 5월 20일 오후 1:14) 오랜만이야", 8: "우리 고양이 이름은 나비야" } });
+  assert.match(a, /\[2023-05-20\][^\n]*나비/);
+  const b = await rawDates({ scenes: [[2, "2023-05-01"], [15, "2023-05-03"]], texts: { 6: "(2023년 8월 20일) 이날 만나자", 8: "우리 고양이 이름은 나비야" } });
+  assert.match(b, /\[2023-05-01\][^\n]*나비/);
+});
+test("실제 날짜 붙이기: 기본은 꺼짐, 켜면 원문 조각의 어제 뒤에 날짜를 붙인다", async () => {
+  const a = { scenes: [[2, "2023-05-25"]], texts: { 8: "어제 고양이 이름을 나비로 지었어" } };
+  assert.doesNotMatch(await rawDates(a), /2023-05-24/);
+  assert.match(await rawDates({ ...a, opt: { absDates: true } }), /어제\(2023-05-24\) 고양이/);
+});
+test("이름 통일: 기본 켜짐 — 임베딩 글만 실제 이름으로, 끄면 {{user}}로(블록에 보이는 글은 그대로)", async () => {
+  const msgs = []; for (let i = 0; i < 40; i++) msgs.push({ role: i % 2 ? "char" : "user", data: `별일 없는 이야기 ${i}번째` });
+  msgs.push({ role: "user", data: "이야기 4번째 뭐였지?" });
+  for (const on of [false, true]) {   // 기본 켜짐, false면 끔
+    const m = new Map(), chat = { id: "t", message: msgs }; let seen = [];
+    const api = { getDatabase: async () => ({ username: "유리아", personas: [{ name: "유리아" }] }), pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
+      getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c", name: "봇" }), getChatFromIndex: async () => chat };
+    const store = createMemoryStore(api);
+    await store.updateFolder("c", "t", (f) => { f.cursor = { at: 39 }; f.scenes.push({ id: "s", at: 2, sum: "장면", facts: [], who: [], when: "2023-05-01" }); });
+    await store.updateIndex((i) => { i.settings.inject.saver = false; if (!on) i.settings.inject.rawUserName = false; });
+    const inj = createMemoryInjector(api, { store, embedder: { cfg: () => ({}), scores: async () => null, rawScores: async (_f, items) => { seen = items; return null; } } });
+    const c = await inj.compose({ character: { chaId: "c", name: "봇" }, chat }, { mark: false });
+    assert.equal(seen.some((x) => (x.find ?? x.t).startsWith("유리아:")), on);
+    assert.match(c.text, /\{\{user\}\}: 별일/); assert.doesNotMatch(c.text, /유리아:/);
+  }
+});
+test("Jev 섞기: 기준 미달을 버리지 않고 점수 순으로 앞에 세우며, 후보 글에는 실제 이름이 들어간다", async () => {
+  const msgs = []; for (let i = 0; i < 40; i++) msgs.push({ role: i % 2 ? "char" : "user", data: `별일 없는 이야기 ${i}번째` });
+  msgs.push({ role: "user", data: "이야기 4번째 뭐였지?" });
+  const m = new Map(), chat = { id: "t", message: msgs }; let items = null;
+  const api = { getDatabase: async () => ({ username: "유리아", personas: [{ name: "유리아" }] }), pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
+    getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c", name: "봇" }), getChatFromIndex: async () => chat };
+  const store = createMemoryStore(api);
+  await store.updateFolder("c", "t", (f) => { f.cursor = { at: 39 }; f.scenes.push({ id: "s", at: 2, sum: "장면", facts: [], who: [], when: "2023-05-01" }); });
+  await store.updateIndex((i) => { Object.assign(i.settings.inject, { saver: false, rawUserName: true, rawRerankMix: 0.5, rawRerankPool: 60, rawNeighbor: 0, rawPicks: 1 }); });
+  const inj = createMemoryInjector(api, { store, embedder: { cfg: () => ({}), scores: async () => null, rawScores: async () => null }, rerank: async (x) => { items = x.items; return new Map(x.items.map((it) => [it.id, /14번째/.test(it.text) ? 3 : 0])); } });
+  const c = await inj.compose({ character: { chaId: "c", name: "봇" }, chat }, { mark: false });
+  assert.ok(items.some((x) => x.text.startsWith("[2023-05-01] 유리아:") || x.text.includes("유리아:")));
+  assert.match(c.text, /14번째/);
+});
+test("기본 설정에서 새 순위가 쓰인다: 앞 2개만 이웃, 글자보다 의미 순위를 먼저", async () => {
+  const msgs = []; for (let i = 0; i < 60; i++) msgs.push({ role: i % 2 ? "char" : "user", data: `별일 없는 이야기 ${i}번째` });
+  msgs.push({ role: "user", data: "이야기 4번째 뭐였지?" });
+  const m = new Map(), chat = { id: "t", message: msgs };
+  const api = { getDatabase: async () => ({ username: "유리아", personas: [{ name: "유리아" }] }), pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
+    getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c", name: "봇" }), getChatFromIndex: async () => chat };
+  const store = createMemoryStore(api);
+  await store.updateFolder("c", "t", (f) => { f.cursor = { at: 59 }; f.scenes.push({ id: "s", at: 2, sum: "장면", facts: [], who: [], when: "2023-05-01" }); });
+  const sem = (items) => new Map(items.map((x) => [x.id, x.id === 25 ? 1 : 0.001 * (60 - x.id) / 60]));
+  const inj = createMemoryInjector(api, { store, embedder: { cfg: () => ({}), scores: async () => null, rawScores: async (_f, items) => sem(items) } });
+  const c = await inj.compose({ character: { chaId: "c", name: "봇" }, chat }, { mark: false });
+  assert.match(c.text, /25번째/); assert.match(c.text, /24번째/); assert.match(c.text, /26번째/);
+});
+test("요약 기록의 날짜: 새 장면이 안 생긴 다음 날 말에 앞 장면 날짜를 붙이지 않는다(글에 적힌 날짜가 더 늦으면 그 날짜)", async () => {
+  const msgs = []; for (let i = 0; i < 40; i++) msgs.push({ role: i % 2 ? "char" : "user", data: i === 6 ? "(2023년 6월 9일 오후 7:55) 안녕" : `별일 없는 이야기 ${i}번째` });
+  msgs.push({ role: "user", data: "나비가 학교 연설을 했던가?" });
+  const m = new Map(), chat = { id: "t", message: msgs };
+  const api = { getDatabase: async () => ({ username: "유리아", personas: [{ name: "유리아" }] }), pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
+    getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c", name: "봇" }), getChatFromIndex: async () => chat };
+  const store = createMemoryStore(api);
+  const rec = (id, at, act) => ({ id, at, act, g: "A", p: 3, s: 3, r: 2, sit: "s1", kd: "f", fc: "H" });
+  await store.updateFolder("c", "t", (f) => { f.cursor = { at: 39 };
+    for (const [id, at, when] of [["s1", 2, "2023-05-25"], ["s2", 20, "2023-06-27"]]) f.scenes.push({ id, at, sum: `장면 ${id}`, facts: [], who: ["나비"], when });
+    f.people["나비"] = { name: "나비", aliases: [], records: [rec("r1", 3, "5월에 산책을 했다"), rec("r2", 8, "학교에서 연설을 했다")] }; });
+  const inj = createMemoryInjector(api, { store });
+  const c = await inj.compose({ character: { chaId: "c", name: "봇" }, chat }, { mark: false, focus: ["나비"] });
+  assert.match(c.text, /\[2023-05-25\][^\n]*산책/); assert.match(c.text, /\[2023-06-09\][^\n]*연설/);
 });

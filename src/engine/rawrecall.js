@@ -25,43 +25,73 @@ export const stripStatus = (t) => String(t ?? "").replace(/\[Status:[^\]]*\]/gi,
 export function buildChunks(messages, dateOf = () => "", opts = {}) {
   const out = [];
   for (const m of messages) {
-    const pieces = splitText(stripStatus(m.text), opts);
-    pieces.forEach((p, k) => { const t = `${m.who}: ${p}`; out.push({ id: out.length, mi: m.mi, k, t, h: hashText(t, 400), date: dateOf(m.mi) || "" }); });
+    const pieces = splitText(stripStatus(m.text), opts), name = m.who === "{{user}}" ? String(opts.userName ?? "").trim() : "";
+    // find: 찾기(임베딩·글자)용 글. 유저 이름을 알면 {{user}} 대신 이름 — 글에서 이름으로 부르는 사람의 말을 찾을 수 있다. 보여 주는 글(t)은 그대로
+    pieces.forEach((p, k) => { const t = `${m.who}: ${p}`, find = name ? `${name}: ${p}` : ""; out.push({ id: out.length, mi: m.mi, k, t, ...(find ? { find, h0: hashText(t, 400) } : {}), h: hashText(find || t, 400), date: dateOf(m.mi) || "" }); });
   }
   return out;
 }
 
+// 메시지의 이야기 날짜: 그 메시지까지의 마지막 장면 날짜(앞 장면이 없으면 첫 장면). 다음 장면 날짜를 쓰면 새 장면이 안 생긴 대화에 며칠 뒤 날짜가 붙는다.
+// texts: [{mi, text}] 시간순. 글에 적힌 날짜가 앞 장면보다 늦고 다음 장면보다 늦지 않으면 그 뒤로는 그 날짜(다음 장면보다 늦은 건 약속 같은 미래라 안 쓴다)
+export function sceneDates(scenes, texts = [], { isoOf = () => "", textDate = () => "" } = {}) {
+  const sc = scenes.filter((x) => Number.isInteger(x.at)).sort((a, b) => a.at - b.at), out = new Map();
+  let i = -1, cur = "";
+  for (const { mi, text } of texts) {
+    while (i + 1 < sc.length && sc[i + 1].at <= mi) i++;
+    const prev = sc[Math.max(0, i)], next = sc[i + 1], pIso = prev ? isoOf(prev.when) : "", nIso = next ? isoOf(next.when) : "";
+    const d = pIso && nIso ? textDate(text, pIso) : "";
+    if (d && d <= nIso) cur = d;
+    out.set(mi, cur && pIso && cur > pIso && nIso && cur <= nIso ? cur : String(prev?.when ?? "").replace(/\s+/g, " ").slice(0, 40));
+  }
+  return out;
+}
 // 글자 조각(2글자) 색인으로 BM25 비슷한 점수. 한국어처럼 띄어쓰기가 흔들리는 글에서도 이름·물건·장소를 잘 잡는다.
 const grams = (s) => { const t = String(s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " "); const g = new Set(); for (const w of t.split(" ")) { if (w.length === 1) continue; if (w.length === 2) g.add(w); for (let i = 0; i + 2 <= w.length; i++) g.add(w.slice(i, i + 2)); } return g; };
 export function lexScores(chunks, query) {
   const q = grams(query); if (!q.size) return new Map();
-  const df = new Map(), cg = chunks.map((c) => grams(c.t));
+  const df = new Map(), cg = chunks.map((c) => grams(c.find ?? c.t));
   for (const g of cg) for (const x of g) if (q.has(x)) df.set(x, (df.get(x) ?? 0) + 1);
   const N = chunks.length || 1, out = new Map();
   cg.forEach((g, i) => { let s = 0; for (const x of q) if (g.has(x)) s += Math.log(1 + N / (df.get(x) ?? 1)); if (s > 0) out.set(chunks[i].id, s / Math.sqrt(1 + g.size / 40)); });
   return out;
 }
 // 순위 합치기(Reciprocal Rank Fusion)
-export function rrf(lists, { k = 60, top = 80 } = {}) {
+export function rrf(lists, { k = 60, top = 80, weights = null } = {}) {   // weights[i]: 목록별 무게(없으면 1)
   const acc = new Map();
-  for (const m of lists) { if (!m) continue; [...m].sort((a, b) => b[1] - a[1]).slice(0, top).forEach(([id], r) => acc.set(id, (acc.get(id) ?? 0) + 1 / (k + r))); }
+  lists.forEach((m, i) => { if (!m) return; const w = weights?.[i] ?? 1; [...m].sort((a, b) => b[1] - a[1]).slice(0, top).forEach(([id], r) => acc.set(id, (acc.get(id) ?? 0) + w / (k + r))); });
   return acc;
 }
+// 때를 묻는 글이면 시간 표현(어제·지난주·3년 전…)이 든 조각의 점수를 올린다(w 0 = 끔). 순위 목록은 새로 만들지 않고 합친 점수에 곱한다
+const ASKS_TIME = /언제|며칠|몇 ?(?:년|월|일|달|개월|주|시)|날짜|무슨 요일|얼마 ?전|얼마나 (?:오래|됐|되)|\bwhen\b|\bwhat (?:date|day|month|year)\b|\bhow long\b/i;
+const HAS_TIME = /어제|그저께|엊그제|오늘|내일|모레|지난|저번|이번 ?(?:주|달|해|주말)|다음 ?(?:주|달|해)|작년|올해|내년|재작년|주말|요일|며칠|[\d한두세네몇]+ ?(?:년|월|주|달|개월|일) ?(?:전|뒤|후|만에|동안)?|\byesterday\b|\btoday\b|\btomorrow\b|\b(?:last|next) (?:week|month|year|night|weekend|\w+day)\b|\bago\b/i;
+export const asksTime = (q) => ASKS_TIME.test(String(q ?? "")), hasTime = (t) => HAS_TIME.test(String(t ?? ""));
+export function timeBoost(scores, chunks, query, w = 0) {
+  if (!(w > 0) || !asksTime(query)) return scores;
+  const byId = new Map(chunks.map((c) => [c.id, c]));
+  return new Map([...scores].map(([id, v]) => [id, hasTime(byId.get(id)?.t) ? v * (1 + w) : v]));
+}
+// 고르기 모델(Jev) 점수와 원래 순위를 섞는다. 점수 낮은 것도 버리지 않고 뒤로 — 기준 미달을 버리면 필요한 조각까지 빠진다(시뮬레이션 84.4 → 79.9%)
+export function mixRank(ranked, scores, mix = 0.5, k = 20) {
+  const pos = new Map(ranked.map((id, i) => [id, i])), byScore = ranked.filter((id) => scores.has(id)).sort((a, b) => scores.get(b) - scores.get(a) || pos.get(a) - pos.get(b));
+  const acc = new Map(byScore.map((id, i) => [id, 1 / (k + i)]));
+  ranked.forEach((id, i) => acc.set(id, (acc.get(id) ?? 0) + mix / (k + i)));
+  return [...ranked].sort((a, b) => acc.get(b) - acc.get(a) || pos.get(a) - pos.get(b));
+}
 // 고른 조각(순위순) + 앞뒤 이웃을 예산 안에서 모아 시간순 줄로. 같은 날짜가 이어지면 날짜는 한 번만 쓴다.
-export function assemble(chunks, rankedIds, { tokens = 1000, neighbor = 1, maxPicks = 8, perDate = 0 } = {}) {
-  const byId = new Map(chunks.map((c) => [c.id, c])), take = new Set(), perD = new Map(); let used = 0, picks = 0;   // perDate>0: 같은 날짜에서 고르는 조각 수 제한(여러 세션에서 골고루)
-  const cost = (id) => estimateTokens(byId.get(id)?.t ?? "") + 4;
+export function assemble(chunks, rankedIds, { tokens = 1000, neighbor = 1, maxPicks = 8, neighborTop = Infinity, show = (c) => c.t } = {}) {   // neighborTop: 앞의 몇 개만 이웃까지(나머지는 조각만 — 여러 세션에 흩어진 사실을 더 넓게)
+  const byId = new Map(chunks.map((c) => [c.id, c])), take = new Set(); let used = 0, picks = 0;
+  const cost = (id) => (byId.has(id) ? estimateTokens(show(byId.get(id))) : 0) + 4;
   for (const id of rankedIds) {
     if (picks >= maxPicks) break;
-    const dk = byId.get(id)?.date ?? ""; if (perDate > 0 && dk && (perD.get(dk) ?? 0) >= perDate) continue;
-    const group = [id]; for (let d = 1; d <= neighbor; d++) group.push(id - d, id + d);
+    const group = [id]; for (let d = 1; d <= (picks < neighborTop ? neighbor : 0); d++) group.push(id - d, id + d);
     const add = group.filter((x) => byId.has(x) && !take.has(x)), need = add.reduce((s, x) => s + cost(x), 0);
     if (!add.includes(id) && take.has(id)) continue;
     if (used + need > tokens) { if (!take.has(id) && used + cost(id) <= tokens) { take.add(id); used += cost(id); picks++; } continue; }
-    for (const x of add) take.add(x); used += need; picks++; if (dk) perD.set(dk, (perD.get(dk) ?? 0) + 1);
+    for (const x of add) take.add(x); used += need; picks++;
   }
   const ids = [...take].sort((a, b) => a - b), lines = []; let lastDate = null, lastId = -9;
-  for (const id of ids) { const c = byId.get(id); const head = c.date && c.date !== lastDate ? `[${c.date}] ` : (id !== lastId + 1 ? "… " : ""); lines.push(`- ${head}${c.t}`); lastDate = c.date || lastDate; lastId = id; }
+  for (const id of ids) { const c = byId.get(id); const head = c.date && c.date !== lastDate ? `[${c.date}] ` : (id !== lastId + 1 ? "… " : ""); lines.push(`- ${head}${show(c)}`); lastDate = c.date || lastDate; lastId = id; }
   return { lines, tokens: used, ids };
 }
 export const RAW_TITLE = "Original excerpts (verbatim, oldest first; later lines may update earlier ones):";

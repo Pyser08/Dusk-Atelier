@@ -87,7 +87,7 @@ export function pastScenes(older, recentText, capTokens, { max = 2 } = {}) {
 }
 
 // ctx: {messageCount, recentText, settings:{targetTokens,capTokens,sceneTokens,recentSkip}}
-export function buildBlock(folder, { messageCount = 0, recentText = "", settings = {}, messages = null, focus = null, storyNow = "", sem = null, semMin = 0.32 } = {}) {
+export function buildBlock(folder, { messageCount = 0, recentText = "", settings = {}, messages = null, focus = null, storyNow = "", sem = null, semMin = 0.32, dateAt = null } = {}) {
   const target = settings.targetTokens ?? 2000, cap = settings.capTokens ?? 8000, sceneCap = settings.sceneTokens ?? 300, skip = settings.recentSkip ?? 8;
   const manifest = { included: [], excluded: [], tokens: 0, recordIds: [], trimmedIds: [] }, plus = settings.plus !== false;
   const human = plus && settings.human !== false, cool = settings.cool !== false;   // v1.8.3 사람다운 기억(관계 진도·재등장·이전·흐려짐·호칭·추억) · 감정 식기
@@ -127,7 +127,9 @@ export function buildBlock(folder, { messageCount = 0, recentText = "", settings
   let used = estimateTokens(lines.join("\n")); manifest.included.push(...(cur ? [{ kind: "scene", id: cur.id, tokens: used }] : []));
 
   const whenById = new Map(scenes.map((s) => [s.id, s.when]));
-  const dateOf = (r) => { const w = r.sit && whenById.get(r.sit); if (r.when) return `[${oneLine(r.when)}${w ? `; told ${oneLine(w)}` : ""}] `; return w ? `[${oneLine(w)}] ` : ""; };   // 2.2.2: 일어난 때가 따로 있으면 그것과 말한 날을 함께   // 2.2.2: 기록이 속한 장면의 날짜
+  const isoIn = (t) => String(t ?? "").match(/(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)/)?.[0] ?? "";
+  const toldOf = (r) => { const w = r.sit && whenById.get(r.sit), d = dateAt && Number.isInteger(r.at) ? dateAt(r.at) : ""; return isoIn(w) && isoIn(d) && isoIn(d) > isoIn(w) ? d : w; };
+  const dateOf = (r) => { const w = toldOf(r); if (r.when) return `[${oneLine(r.when)}${w ? `; told ${oneLine(w)}` : ""}] `; return w ? `[${oneLine(w)}] ` : ""; };   // 2.2.2: 일어난 때가 따로 있으면 그것과 말한 날을 함께   // 2.2.2: 기록이 속한 장면의 날짜
   const recent = norm(recentText), inScene = new Set((cur?.who ?? []).map(norm));
   const focused = new Set((focus ?? []).map(norm));  // v1.6.4: 리수폿이 이번 턴에 고른 인물은 장면에 있는 것처럼 다룬다
   const cands = [];

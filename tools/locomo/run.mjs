@@ -110,7 +110,7 @@ await store.updateIndex((i) => { i.settings.minChars = MIN_CHARS; i.settings.con
 const quiet = (...a) => { if (process.env.DEBUG) console.log("[dusk]", ...a); };
 const runner = createMemoryRunner(api, { store, log: quiet, notify: () => {}, call: (msgs) => chat("aux", AUX, msgs, { maxTokens: 32000 }) });
 const embedder = EMBED ? createEmbedder(api, { log: quiet }) : null;
-if (embedder) await embedder.save({ on: true, key: "proxy-injected", timeoutMs: 20000 });
+if (embedder) await embedder.save({ on: true, key: process.env.VOYAGE_API_KEY || "proxy-injected", timeoutMs: 20000 });
 // --jev: 원문 회상 후보를 Jev(고르기 모델, OpenRouter /systemone)로 재정렬 — Jev 2.0 judgeMem과 같은 질문·기준
 const RANK = ["unrelated", "background", "useful", "answers it"];
 const jevStat = { calls: 0, cost: 0, ms: 0, fail: 0, tokens: 0 };
@@ -207,8 +207,8 @@ async function qa() {
   const rows = await pool(qs, async (q, k) => {
     const question = { role: "user", data: q.question, speaker: A };
     const base = MEM_ONLY ? [{ role: "system", content: sysMem }, { role: "user", content: `${A}: ${q.question}` }] : [{ role: "system", content: sysPrompt }, ...toApi(recent), { role: "user", content: `${A}: ${q.question}` }];
-    chatObj.message = [...messages, question];
-    const c = await injector.compose({ character, chat: chatObj }, { mark: false });
+    // 질문마다 대화 사본을 쓴다: 여러 질문을 동시에 돌리므로 chatObj를 같이 쓰면 다른 질문의 기억 블록을 받는다(11-30 발견 — 처음 6문항이 모두 6번째 질문의 블록이었다)
+    const c = await injector.compose({ character, chat: { ...chatObj, message: [...messages, question] } }, { mark: false });
     const withMem = c?.text ? insertBlock(base, c.text, c.position ?? "end") : base;
     const ONLY_BASE = args.baseOnly === "1";   // --baseOnly: 플러그인 없는 쪽만(천장 측정: --recent 1000000 과 함께)
     const SKIP_BASE = args.skipBase === "1";   // --skipBase: 플러그인 없는 쪽 답을 건너뛴다(비용 절약)
