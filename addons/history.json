@@ -5,9 +5,9 @@
   "manage.81605a11bd54.mjs"
  ],
  "provider": [
+  "provider.503c8efb7147.mjs",
   "provider.84df23d204d5.mjs",
-  "provider.bcddc313fd80.mjs",
-  "provider.ab915cf0ec3d.mjs"
+  "provider.bcddc313fd80.mjs"
  ],
  "chattheme": [
   "chattheme.083f1674910f.mjs",
@@ -20,9 +20,9 @@
   "aibuild.4e0127cf6dfb.mjs"
  ],
  "memory": [
+  "memory.e02cde66f379.mjs",
   "memory.fa0f60626103.mjs",
-  "memory.e4b46404f525.mjs",
-  "memory.b511be0f5f37.mjs"
+  "memory.e4b46404f525.mjs"
  ],
  "cards": [
   "cards.7a0f061566b7.mjs",
