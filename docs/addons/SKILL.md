@@ -20,7 +20,7 @@ export const meta = {
   version: "1.0.0",        // x.y.z
   desc: "AI 응답 끝에 글자 수를 붙여요",
   author: "닉네임",
-  minCore: "2.1.0"         // 필요한 Dusk 최소 버전
+  minCore: "2.1.0"         // 필요한 Dusk 최소 버전 — 자리 넣기(SDK 2)를 쓰면 "2.2.5"
   // requires: ["memory"]  // 먼저 켜져 있어야 하는 애드온 id(선택)
 };
 
@@ -63,11 +63,11 @@ const { ui, storage, ai, toast } = ctx.dusk;
 - `ui.menu(anchorEl, [{ icon, label, onClick, danger }, "sep"])`
 - `ui.download(name, textOrBlob, type)`, `ui.copyText(text)`, `ui.pickFiles({ accept, multiple })` → `Promise<File[]>`
 
-**자리 넣기** (SDK 2, 2.2.4 다음 Dusk부터 — 코어를 고치지 않고 Dusk 화면에 부품을 넣어요. 화면이 다시 그려지면 알아서 다시 넣고, 끄면 떼요)
+**자리 넣기** (SDK 2, Dusk 2.2.5부터 — 쓰면 `meta.minCore`를 `"2.2.5"`로.  코어를 고치지 않고 Dusk 화면에 부품을 넣어요. 화면이 다시 그려지면 알아서 다시 넣고, 끄면 떼요)
 - `addQuickSetting({ title, desc, on: () => bool, onChange(v) })` — 홈 ‘빠른 설정’ 맨 아래에 스위치 줄.
 - `addQuickSetting({ title, desc, value: () => "켜짐 · 보통", settings(el, close) })` — ‘유저 편향 없애기’ 줄처럼 오른쪽에 상태 글자 + ›, 줄을 누르면 상세 창이 열려요(켜고 끄기도 창 안에 둬요). 창을 닫으면 상태 글자를 다시 읽어요.
 - `addSettingsCard({ title, render(el) })` — 설정 탭에 카드 하나.
-- `place(자리, render(target) → Node, { position })` — 아무 자리에나. 자리는 이름(`places`: `home.quickset`·`home.top`·`home.foot`·`settings.top`·`settings.end`)이나 CSS 선택자, position은 `"end"`(안 맨 아래, 기본)·`"start"`·`"before"`·`"after"`. 이름으로 쓰면 코어 화면이 바뀌어도 코어가 자리를 맞춰 줘요.
+- `place(자리, render(target, dusk) → Node, { position })` — 아무 자리에나. 자리는 이름(`places`: `home.quickset`·`home.top`·`home.foot`·`settings.top`·`settings.end`)이나 CSS 선택자, position은 `"end"`(안 맨 아래, 기본)·`"start"`·`"before"`·`"after"`. 이름으로 쓰면 코어 화면이 바뀌어도 코어가 자리를 맞춰 줘요.
 - `ui.modal((done) => Node)` → `Promise`(닫힐 때 `done(값)`의 값, 바깥·Esc는 null), `ui.dialog({ title, body })` — 기본 창.
 - 예전 Dusk(SDK 1)에선 이 함수들이 없어요. `typeof ctx.dusk.addQuickSetting === "function"`으로 확인하고, 없으면 건너뛰거나 다른 길(`addPage`)을 써요.
 
@@ -156,14 +156,40 @@ export async function activate(api, ctx) {
 }
 ```
 
-## 6. 넣기·공유·제안
+## 6. 흔한 실수
+
+- `import`를 씀 → 불러오기에서 실패해요. 파일 하나로, 필요한 건 `ctx.dusk`·`api`로만.
+- 모듈 최상단에서 훅·타이머·DOM을 시작함 → 검사 때도 돌아요. 모두 `activate` 안으로.
+- `deactivate`에서 직접 단 타이머·리스너·`registerButton`을 안 뗌 → 끄고 켤 때마다 두 개씩 쌓여요.
+- `addRisuReplacer`·`addRisuScriptHandler` 콜백이 값을 안 돌려줌 → 요청·응답이 비어요. 바꿀 게 없어도 받은 값을 그대로 돌려줘요.
+- `api.nativeFetch`에 `method`를 안 적음 → POST로 가요.
+- SDK 2 함수(`addQuickSetting` 등)를 쓰면서 `minCore: "2.1.0"` → 옛 Dusk에서 켜지다 오류가 나요. `"2.2.5"`로.
+- 모델을 직접 fetch로 부름 → ‘생성 중지’에 안 잡히고 키가 필요해요. `ai.run`으로.
+- `await` 빠뜨림 → `api` 함수 대부분이 Promise라 `undefined.name` 같은 오류가 나요.
+
+## 7. 하네스(Claude Code 등)로 만들기
+
+이 파일은 그대로 **스킬**이에요. 넣어 두면 “리스 애드온 만들어 줘”라고만 해도 이 약속대로 만들어요.
+
+- Claude Code: 이 파일을 `~/.claude/skills/dusk-addon/SKILL.md`로 저장(모든 프로젝트) — 한 프로젝트에서만 쓰려면 그 폴더의 `.claude/skills/dusk-addon/SKILL.md`.
+- 다른 도구: 이 파일 내용을 시스템 지침·규칙 파일에 붙여 넣어요.
+- 받기: [SKILL.md 원문](https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/main/docs/addons/SKILL.md)
+
+**시험 순서** (하네스는 리스를 직접 못 돌리니 사람이 한 바퀴씩 확인해요)
+1. 하네스가 `<id>-<버전>.dka` 파일 하나를 만들어요.
+2. 홈 → 애드온 → **불러오기**. 검사에서 막히면 그 문구를 그대로 하네스에 붙여요.
+3. 켜고 쓰다가 오류 토스트가 뜨면 그 문구를, 화면이 이상하면 스크린숏을 하네스에 줘요.
+4. 고친 파일을 **같은 id**로 다시 불러와요(`version`을 올리면 구분이 쉬워요).
+5. 마지막으로 끄고 켜기를 두세 번 — 버튼·화면·응답 꼬리가 겹쳐 생기지 않으면 정리가 잘 된 거예요.
+
+## 8. 넣기·공유·제안
 
 - 홈 → 애드온 → **불러오기**로 파일을 넣어요. 같은 id면 새 버전으로 바뀌고 켜짐 상태는 그대로예요.
 - 커스텀 애드온 줄의 **···** → **내보내기**로 파일을 받아 자유롭게 공유할 수 있어요. **AI로 고치기**는 지금 코드를 붙여 ‘만들기’ 창을 열어요.
 - 괜찮은 기능은 Dusk 개발자가 애드온 제작자에게 공식 기능으로 넣고 싶다고 요청할 수 있어요.
 - 애드온은 Dusk와 같은 권한으로 돌아요. 남이 만든 파일은 내용을 확인하고 넣어요.
 
-## 7. 개발자 메모 (코어 쪽)
+## 9. 개발자 메모 (코어 쪽)
 
 - SDK: `src/data/addonsdk.js`(`createAddonSdk`), 자리 넣기: `src/ui/placer.js`(`PLACES` 이름 → 선택자 — 코어 화면이 바뀌면 여기만 고침), 불러오기·실행·내보내기: `src/data/addons.js`(`inspectCustom`·`importCustom`·`setCustomOn`·`removeCustom`·`exportCustom`, 저장 키 `dusk.addon.custom.index`·`dusk.addon.custom.code.<id>`), 검사: `src/engine/addons.js`(`parseCustomMeta`·`extractAddonCode`), 화면: `src/ui/screens/addonsui.js`(홈 상자)·`addonmaker.js`(만들기 창).
 - SDK는 **더하기만** 해요. 이름을 바꾸거나 빼면 사람들이 만든 애드온이 깨져요. 바꾸면 이 문서와 `addonguide.js`를 같이 고치고 `sdkVersion`을 올려요.
