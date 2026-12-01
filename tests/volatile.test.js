@@ -40,7 +40,8 @@ test("판정: OpenRouter는 모은 기준으로, 제공자 변경·더 전 요�
   const x = (o = {}) => ({ diff: { tokRatio: 0.5, cfgSame: true, where: "대화 25번째", msgs: [1, 2], ratio: 0.5, sysLen: 0 }, hoist: { tokRatio: 0.2, where: "대화 50번째(system)", kind: "모은 system 20번째", at: 16, sysN: [30, 30], sysRatio: 0.2 }, info: { host: "openrouter.ai", provider: "Google", sid: "있음(정상)", order: '{"only":["google-vertex"]}', keys: [] }, prevProvider: "Google", ...o }), R = (o) => ({ n: 5, gap: 9e4, input: 80000, cached: 0, gemini: true, model: "google/gemini-3.8-flash", ...o }), v = (r, o) => verdict(R(r), x(o));
   assert.equal(v({})[0], "hoist"); assert.equal(v({ newVol: 1 })[0], "hoist"); assert.match(v({ newVol: 1 })[1], /이번부터 뒤로/); assert.equal(v({}, { prevProvider: "Google AI Studio" })[0], "provider"); assert.equal(v({ cached: 60000 })[0], "older");
   assert.equal(v({ cached: 60000 }, { hoist: { ...x().hoist, tokRatio: 0.8, kind: "모은 뒤 대화 9번째" } })[0], "ok"); assert.equal(v({}, { hoist: { ...x().hoist, tokRatio: 0.8, kind: "모은 뒤 대화 9번째" } })[0], "model");
-  assert.ok(!diffLines(R(), x()).join().includes("설정 안내")); assert.match(diffLines(R(), x({ info: { ...x().info, order: "null" } })).join(), /설정 안내.*session_id=/);
+  assert.ok(!diffLines(R(), x()).join().includes("설정 안내")); assert.ok(!diffLines(R(), x({ info: { ...x().info, order: "null" } })).join().includes("설정 안내"), "제공자 고정은 선택");
+  assert.match(diffLines(R(), x({ info: { ...x().info, sid: "없음" } })).join(), /설정 안내.*session_id=dusk/);
 });
 test("인물 로어가 한꺼번에 꺼지고 몇 개 켜져도(장면 바뀜) 비교를 새로 시작하지 않고 옮긴다", () => {
   const L = Array.from({ length: 20 }, (_, i) => `Char ${String.fromCharCode(65 + i)}`), N = ["New V", "New W", "New X", "New Y", "New Z"], vol = createVolatile();   // 숫자는 지문에서 지워지므로 글자로

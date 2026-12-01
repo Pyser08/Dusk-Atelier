@@ -1,3 +1,9 @@
+## [다음 세션 시작점] 12-01 OpenRouter 안내
+- OpenRouter 문서: sticky routing 자동(세션 없으면 첫 system·첫 대화 해시, 옛 대화 빼기로 바뀜), session_id 있으면 첫 요청부터, provider.order는 sticky 끔. 계정 단위라 같은 값 공유 가능.
+- 호스트: Pocket·Bard 모델 프리셋 additionalParamsText·커스텀 모델 params에 붙음, 내장 OpenRouter 모델엔 안 붙음(RisuAI만 applyAdditionalParamsToAll). 플러그인은 allowedDbKeys에 없어 대신 못 씀 → 사용자 안내만(cacheview.js 설정 안내, sid 없을 때만).
+- 남은 선택지: Dusk 프로바이더(OpenRouter)면 session_id 자동 붙이기(build.js) — 사용자 결정 전.
+- 원본 RisuAI 소스: ~/dev/RisuAI(얕은 복제).
+
 ## [다음 세션 시작점] 12-01 신고 #46~#50 처리(커밋)
 - B1 historytrim: fold 한 번 + 지울 줄 표시 후 한 번에(keepOf), budgetMs 1500·timedOut → memoryinject 기록. 캐시: 시간 제한에 걸리면 checked(확인 개수)를 채팅별 trimMemo에 {until, limit}로 기억 → 같은 경계 동안 limit로 고정(매 턴 같은 결과), 경계 옮기면 다시 잼. tests/historytrim-speed.test.js
 - B2 embed: onBatch 묶음별 반영, 256조각(<fid>.xx)+목록(<fid>.m), 예전 키는 옮겨 쓴 뒤 삭제, persist는 진행 중 임베딩 끝난 뒤, jobKey에서 need.length 제거, 묶음마다 abort 경쟁, bytes(). careui 크기 조각 합산. tests/embed-shards.test.js
