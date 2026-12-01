@@ -1,4 +1,4 @@
-# Dusk Atelier 소스 구조 지도 (v2.2.73 기준, tools/source-map.mjs로 자동 생성)
+# Dusk Atelier 소스 구조 지도 (v2.3.0 기준, tools/source-map.mjs로 자동 생성)
 
 > **다른 AI/새 세션 인계:** 먼저 `HandOff/README.md` → `HandOff/STATE.md` → `HandOff/TASK-MAP.md` 순서로 읽는다.
 
@@ -217,7 +217,7 @@
 - `bardwikiadapt.js` (98줄) 리스바드 BardWiki 문서 → 장기기억 폴더(§2.2 모양) 변환. 순수 함수. 필드가 없으면 건… — VIRTUAL_MARK, parseSections, bullets, SUMMARY_TITLES, eventBullets
 - `branchtree.js` (83줄) 갈래 보기(장기기억 애드온 전용, 순수): 같은 봇의 채팅 기억 폴더들을 분기 관계로 이어 나무로 만… — parentIdOf, forkPointOf, buildBranchTree, flattenTree, compareBranches
 - `cachelayout.js` (57줄) 캐시용 프롬프트 배치 (순수, 2.2.6): 매 턴 바뀌는 글을 캐시 앞부분 밖(마지막 사용자 말 근… — PES, HYPA_MARK, dynamicHypa, splitHypa, appendLayout
-- `cacheview.js` (83줄) 응답 아래 캐시 상자 (순수, 11-30): 모델이 알려 준 실제 토큰(요청 기록)만 보여 준다. 어… — cachePct, cacheText, cacheNote, isMiss, minTokens
+- `cacheview.js` (114줄) 응답 아래 캐시 상자 (순수, 11-30): 모델이 알려 준 실제 토큰(요청 기록)만 보여 준다. 어… — cachePct, cacheText, cacheNote, isMiss, minTokens
 - `castfilter.js` (68줄) 로어북에 있는 인물만 위키에 새로 만들기 (장기기억 애드온 전용 — 코어가 import하지 않는다: … — loreCast, inCast, dropCreates, strangers
 - `character.js` (221줄) — characterAssetKeys, characterView, planCharacter, buildMergedCharacter, newCharacterBase
 - `chatkey.js` (11줄) 채팅 기억 폴더 키 규칙 — 화면·러너·리수폿 런타임이 모두 이 규칙 하나로 폴더를 연다(2.0.0 … — SCOPE_FIELD, chatKeyOf, legacyChatKeyOf, scopeMismatch

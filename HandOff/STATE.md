@@ -1,3 +1,7 @@
+## [릴리스] 12-01 v2.3.0 + 장기기억 1.0.0 · 프로바이더 0.2.12 · 기억카드 0.1.13
+- 사용자 지시로 배포. CHANGELOG 맨 위 v2.3.0 / 장기기억 1.0.0 / 프로바이더 0.2.12(Gemini 캐시) / 기억카드 0.1.13(공용 코드만). 아카 글 docs/arca/memory-1.0.0.html(+img/memory-1.0.0).
+- 실기기 확인은 못 함(시험판 test-25·비용 상자·provider-manager 실사용). 남은 일은 아래 각 절 그대로.
+
 ## [다음 세션 시작점] 12-01 응답 비용·아낀 값
 - engine/costcalc.js: usageExtra(출력·생각·캐시 쓰기·OpenRouter usage.cost, outHasThink), compactPrices(OpenRouter /api/v1/models → id:[prompt,completion,cacheRead,cacheWrite]), priceFor(이름 맞추기: models/·제공자/·날짜·점/줄표), costOf(입력·출력·합계·아낌, reported면 OR 값), money.
 - data/prices.js: createPrices(nativeFetch GET, pluginStorage dusk.prices.v1, 24시간, 실패 시 옛것). gemtail.readLogs가 usageExtra를 함께 돌려줌. data/cacheview: rec에 out·think·cacheWrite·cost·price, wire()로 data-dusk-copy 클릭(그려질 때마다 다시, 옛 연결 뗌), say·copy·prices 옵션(addons/memory/index.js에서 넘김).
