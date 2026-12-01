@@ -1,3 +1,7 @@
+## [다음 세션 시작점] 12-01 버릇 교정 1단계 완료
+- src/engine/quirks.js(순수 감지기: 낱말 사전·메아리·순서 고정·밈+현대 배경 예외, REST_TURNS·최대 3줄) + tests/quirks.test.js 6개. 아직 어디에도 연결 안 됨.
+- 다음: 2단계 [Dusk · style check] 주입(§3 뒤쪽, heartinject 방식 참고, rested 상태 저장), 3단계 고정 장면 시험 도구.
+
 ## [다음 세션 시작점] 12-01 버릇 교정 시작 전
 - 커밋 7f0b4ddb까지. 시험판 test-addons/memory-test-25.dka + dusk_atelier-test-25.js(순서 보강·일반 연결·위키 제자리·효과 없으면 원래 순서) — 실기기 확인 대기.
 - 다음: 장기기억 '버릇 교정'(설계 addons/memory/FEATURES.md 끝). 1단계 engine/quirks.js 감지기+시험, 2단계 [Dusk · style check] 주입, 3단계 고정 장면 시험 도구. 코어 안 고침, 코코아 탭 그대로.
