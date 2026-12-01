@@ -49,6 +49,7 @@ function semQuery(msgs, minLen = 40) {
 // 11-30: 토큰 절약 모드(2.2.4)를 없앴다 — 예전에 저장된 saver 값은 보지 않는다. 옛 대화 빼고 보내기는 기본 켜짐(끈 사람만 false)
 const isoDay = (w) => { const d = parseDay(w); return d ? d.toISOString().slice(0, 10) : ""; };
 export const effectiveInject = (s) => s ?? {};
+const trimMemo = new Map();   // 신고 #50 B1: 채팅 → { until, limit } (시간 제한에 걸린 경계의 확인 개수)
 export var TRIM_KEEP = 10;   // 최근 남길 턴(2.2.11: 20 → 10). 경계는 이만큼씩 묶어 옮겨 10~19턴이 남는다
 export function createMemoryInjector(api, { store, prep = null, storyNow = null, onRequest = null, embedder = null, rerank = null, log = (...a) => console.log("[Dusk 기억]", ...a) } = {}) {
   let last = null, mode = "none";
@@ -206,8 +207,10 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       let send = messages, dropped = 0;
       // 2.2.11: process 훅이 달려 있으면 리스가 이미 번호로 뺐다(아래는 훅이 없는 환경의 예비 — 요청 글 앞부분 맞추기)
       if (c.trim && procOn) dropped = Math.max(0, trimState.from);
-      else if (c.trim) { try { const r = trimCovered(messages, cur.chat.message ?? [], { keepTurns: c.trim, step: c.trim, coveredAt: c.coveredAt }); send = r.messages; dropped = r.dropped;
-        if (r.timedOut) logEvent({ area: "기억 넣기", title: "옛 대화 빼기 시간 제한에 닿아 나머지는 그대로 보냈어요" });   // 신고 #50 B1
+      else if (c.trim) { try { // 신고 #50 B1 캐시: 시간 제한에 걸리면 확인한 개수를 채팅별로 기억해, 경계가 같은 동안 매 턴 같은 결과로(캐시 유지). 경계가 옮겨지면 다시 잰다
+        const tk = `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`, tu = trimUntil(cur.chat.message ?? [], { keepTurns: c.trim, step: c.trim, coveredAt: c.coveredAt }), memo = trimMemo.get(tk), lim = memo && memo.until === tu ? memo.limit : null;
+        const r = trimCovered(messages, cur.chat.message ?? [], { keepTurns: c.trim, step: c.trim, coveredAt: c.coveredAt, limit: lim }); send = r.messages; dropped = r.dropped;
+        if (lim == null) { if (r.timedOut) { trimMemo.set(tk, { until: tu, limit: r.checked }); if (trimMemo.size > 30) trimMemo.delete(trimMemo.keys().next().value); logEvent({ area: "기억 넣기", title: "옛 대화 빼기 시간 제한에 닿아 나머지는 그대로 보냈어요(다음 묶음 경계까지 같은 양만 빼서 캐시를 지켜요)" }); } else trimMemo.delete(tk); }
         // 11-22: 뺄 옛 대화가 있는데 하나도 못 뺐으면(요청 글 모양이 달라 못 찾음) 기록에 알린다
         if (!dropped && trimUntil(cur.chat.message ?? [], { keepTurns: c.trim, step: c.trim, coveredAt: c.coveredAt }) >= 0) logEvent({ area: "기억 넣기", title: "이 프리셋에서는 옛 대화를 찾지 못해 빼지 못했어요(‘남길 최근 턴’이 동작하지 않음)" });
         } catch (e) { send = messages; dropped = 0; log("옛 대화 빼기 실패", e?.message ?? e); logFailure({ area: "기억 넣기", title: "요약된 옛 대화를 빼지 못했어요", error: e, fallback: "옛 대화는 그대로 두고 기억 블록만 넣었어요", ctx: { 메시지: (cur.chat.message ?? []).length } }); } }

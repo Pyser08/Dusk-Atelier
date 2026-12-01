@@ -1,5 +1,5 @@
 ## [다음 세션 시작점] 12-01 신고 #46~#50 처리(커밋)
-- B1 historytrim: fold 한 번 + 지울 줄 표시 후 한 번에(keepOf), budgetMs 1500·timedOut → memoryinject 기록. tests/historytrim-speed.test.js
+- B1 historytrim: fold 한 번 + 지울 줄 표시 후 한 번에(keepOf), budgetMs 1500·timedOut → memoryinject 기록. 캐시: 시간 제한에 걸리면 checked(확인 개수)를 채팅별 trimMemo에 {until, limit}로 기억 → 같은 경계 동안 limit로 고정(매 턴 같은 결과), 경계 옮기면 다시 잼. tests/historytrim-speed.test.js
 - B2 embed: onBatch 묶음별 반영, 256조각(<fid>.xx)+목록(<fid>.m), 예전 키는 옮겨 쓴 뒤 삭제, persist는 진행 중 임베딩 끝난 뒤, jobKey에서 need.length 제거, 묶음마다 abort 경쟁, bytes(). careui 크기 조각 합산. tests/embed-shards.test.js
 - B4 memlog explain 검열 규칙: 글 어디든 + 거절 문장. B3 main.js onUnload: fabHub.hide + body 직속 x-dusk·fab·stealth 요소 지움(주기 작업 정지는 안 함).
 - 채팅별 기억: memoryState(idx,chaId,chatId) chat-off, setMemoryForChat, switches.state/setMemory(chatId), mhome·runner gate·memoryinject compose. 인물 위키(potState)는 채팅별 끔 미반영.

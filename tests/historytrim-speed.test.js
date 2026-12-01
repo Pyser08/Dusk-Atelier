@@ -29,3 +29,14 @@ test("#50 B1: 시간 제한에 닿으면 거기까지만 빼고 알린다", () =
   assert.equal(r.timedOut, true);
   assert.ok(r.dropped > 0);
 });
+
+test("#50 B1 캐시: 시간 제한에 걸린 뒤 같은 경계면 확인 개수를 고정해 매 턴 같은 결과", () => {
+  const chat = mk(400), req = [{ role: "system", content: body(chat, 0, 380) }, ...chat.slice(-8).map((m) => ({ role: "user", content: m.data }))];
+  let t = 0; const a = trimCovered(req, chat, { keepTurns: 20, coveredAt: 370, budgetMs: 1, now: () => (t += 1) });
+  assert.equal(a.timedOut, true); assert.ok(a.checked > 0);
+  // 다음 턴: 기기가 더 빨라도·느려도 limit만큼만 확인 → 같은 글
+  const b = trimCovered(req, chat, { keepTurns: 20, coveredAt: 370, limit: a.checked, now: () => 0 });
+  let u = 0; const c = trimCovered(req, chat, { keepTurns: 20, coveredAt: 370, limit: a.checked, now: () => (u += 1000) });
+  assert.equal(b.messages[0].content, a.messages[0].content);
+  assert.equal(c.messages[0].content, a.messages[0].content);
+});

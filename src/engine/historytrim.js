@@ -52,7 +52,9 @@ function cutEmbedded(f, t, cut) {
 }
 const keepOf = (c, cut) => { let o = "", st = -1; for (let i = 0; i <= c.length; i++) { if (i < c.length && !cut[i]) { if (st < 0) st = i; } else if (st >= 0) { o += c.slice(st, i); st = -1; } } return o; };
 
-export function trimCovered(reqMsgs, chatMsgs, { keepTurns = 20, step = 1, coveredAt = -1, textOf = extractMessageText, budgetMs = 1500, now = () => Date.now() } = {}) {
+// 신고 #50 B1: budgetMs — 본문 글 속 옛 대화 찾기가 이 시간을 넘기면 거기까지 뺀 것만 보낸다(timedOut, checked = 확인한 옛 대화 수).
+// limit — 확인 개수를 시간 대신 고정. 시간 제한에 걸린 뒤 같은 경계 동안 매 턴 같은 결과가 나와 프롬프트 캐시가 이어진다.
+export function trimCovered(reqMsgs, chatMsgs, { keepTurns = 20, step = 1, coveredAt = -1, textOf = extractMessageText, budgetMs = 1500, now = () => Date.now(), limit = null } = {}) {
   const same = { messages: reqMsgs, dropped: 0 };
   if (!Array.isArray(reqMsgs) || !Array.isArray(chatMsgs)) return same;
   const until = trimUntil(chatMsgs, { keepTurns, step, coveredAt });
@@ -100,12 +102,13 @@ export function trimCovered(reqMsgs, chatMsgs, { keepTurns = 20, step = 1, cover
   });
   // 11-22: 대화를 본문 글로 넣는 프리셋(역할 system, "user: …"·"assistant: …")은 글 안에서 옛 대화 덩어리를 찾아 뺀다
   const olds = []; for (let i = 0; i <= until; i++) { if (used.has(i)) continue; const t = norm(textOf(chatMsgs[i])); const k = keyOf(t); if (t.length >= 20 && k && !keep.has(k)) olds.push(t); }
-  let embedded = 0, timedOut = false; const t0 = now();
+  let embedded = 0, timedOut = false, k = 0; const t0 = now(), fixed = Number.isInteger(limit) && limit >= 0;
   const out2 = olds.length ? out.map((m, idx) => {
     if (timedOut || idx >= tailFrom || !m || typeof m.content !== "string" || m.content.length < 200) return m;
-    const f = fold(m.content), cut = new Uint8Array(m.content.length); let n = 0, k = 0;
+    const f = fold(m.content), cut = new Uint8Array(m.content.length); let n = 0;
     for (const t of olds) {   // 2.2.42: 정규식(글 전체) 대신 공백을 접은 글에서 indexOf — 긴 글에서 스택 넘침·느림 방지
-      if ((++k & 63) === 0 && now() - t0 > budgetMs) { timedOut = true; break; }
+      if (fixed ? k >= limit : ((k & 63) === 63 && now() - t0 > budgetMs)) { timedOut = true; break; }
+      k++;
       if (!f.n.includes(t)) continue;
       if (cutEmbedded(f, t, cut)) n++;
     }
@@ -113,7 +116,7 @@ export function trimCovered(reqMsgs, chatMsgs, { keepTurns = 20, step = 1, cover
     embedded += n; return { ...m, content: keepOf(f.c, cut).replace(/\n{3,}/g, "\n\n") };
   }) : out;
   dropped += embedded;
-  return dropped ? { messages: out2, dropped, timedOut } : timedOut ? { ...same, timedOut } : same;
+  return dropped ? { messages: out2, dropped, timedOut, checked: k } : timedOut ? { ...same, timedOut, checked: k } : same;
 }
 
 // 11-22: 빼기 전·뒤 요청 글의 토큰 차이(대략). 기록에 '약 N토큰 줄였어요'로 알린다
