@@ -1,5 +1,6 @@
 // 장기기억 분석 프롬프트·응답 파싱·검증.
 import { COLLECTIVE_RULE } from "./collective.js";
+import { RECORD_KO } from "./recordlang.js";
 import { parseJson, looksLikeAnalysis } from "./jsonparse.js";
 export { parseJson } from "./jsonparse.js";
 import { clampAxis } from "./memorygrade.js";
@@ -161,6 +162,7 @@ async function analyzeLines(call, input, { onWarn = () => {}, light = false, max
   for (const k of ["emoState", "lovers", "talkState", "rifts", "beliefs", "selfHint", "gauges", "suggestGauge"]) delete p1[k];   // 떡밥 목록은 남긴다(close 줄로 닫게)
   const openIds = new Set((input.openItems ?? []).map((x) => String(x.id)));
   const sys1 = withCustom(input.custom, LINES_STAGE1);
+  const lang2 = (t) => (input.recordKo ? `${t}\n\n${RECORD_KO}` : t);   // 12-01 기록 언어: 2단계도 한국어로
   const m1 = [{ role: "system", content: sys1 }, { role: "user", content: JSON.stringify(p1) }];
   const overview = await askLines(call, m1, (raw) => {
     const lines = parseLines(raw), got = lines.length ? fromStage1(lines, { known, source, openIds }) : null;
@@ -185,7 +187,7 @@ async function analyzeLines(call, input, { onWarn = () => {}, light = false, max
       const payload = { bot: input.bot, known, ignore: input.ignore ?? [], overview: { scene: overview.scene?.sum ?? "" }, people: chunk.map((t) => ({ name: t.name, act: t.act ?? "" })), newest: { index: input.newest?.index, text: newest.slice(0, 6000) },
         ...(theirs(input.emoState).length ? { emoState: theirs(input.emoState) } : {}), ...(theirs(input.talkState).length ? { talkState: theirs(input.talkState) } : {}), ...(input.beliefsOn && theirs(input.beliefs).length ? { beliefs: theirs(input.beliefs) } : {}) };
       try {
-        const got = await askLines(call, [{ role: "system", content: linesStage2Group({ light: lite, beliefs: !!input.beliefsOn }) }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
+        const got = await askLines(call, [{ role: "system", content: lang2(linesStage2Group({ light: lite, beliefs: !!input.beliefsOn })) }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
           const m = splitGroupReply(raw, names);
           if (!m || !m.size) return isNoneReply(raw) ? new Map() : null;   // 블록 없이 none 하나면 모두 '새로 확인된 것 없음'
           return new Map(names.map((n) => { const block = m.get(n) ?? ""; return [n, !block.trim() || isNoneReply(block) ? EMPTY() : fromStage2(parseLines(block), n, { known, source, light: lite })]; }));
@@ -197,7 +199,7 @@ async function analyzeLines(call, input, { onWarn = () => {}, light = false, max
   if (newest.length >= SHORT) for (const t of rest) {
     const mine = (arr) => (arr ?? []).filter((x) => JSON.stringify(x).includes(t.name));
     const payload = { bot: input.bot, known, ignore: input.ignore ?? [], focus: t.name, overview: { scene: overview.scene?.sum ?? "", act: t.act ?? "" }, newest: { index: input.newest?.index, text: focusText(newest, t.name) }, ...(mine(input.emoState).length ? { emoState: mine(input.emoState) } : {}), ...(mine(input.talkState).length ? { talkState: mine(input.talkState) } : {}), ...(input.beliefsOn && mine(input.beliefs).length ? { beliefs: mine(input.beliefs) } : {}) };
-    const m2of = (lt) => [{ role: "system", content: linesStage2(t.name, { light: lt, beliefs: !!input.beliefsOn }) }, { role: "user", content: JSON.stringify(payload) }];
+    const m2of = (lt) => [{ role: "system", content: lang2(linesStage2(t.name, { light: lt, beliefs: !!input.beliefsOn })) }, { role: "user", content: JSON.stringify(payload) }];
     try {
       // 3.0.8: 전체 지침으로 형식 오류가 나면 가벼운 지침으로 한 번 더 묻고, 이 응답의 남은 인물도 가볍게 묻는다(recorder.js와 같은 규칙)
       const askP = (lt) => askLines(call, m2of(lt), (raw) => {

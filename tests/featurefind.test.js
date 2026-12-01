@@ -75,5 +75,6 @@ test("인간다움: ‘묘사 지침’·‘캘린더’로 찾는다", () => {
   assert.ok(findFeatures("복합 감정").some((f) => /섞인 마음/.test(f.t)));
   assert.ok(findFeatures("클리셰").some((f) => /버릇 교정/.test(f.t)));
   assert.ok(findFeatures("BL").some((f) => /연애 범위/.test(f.t)));
+  assert.ok(findFeatures("영어").some((f) => /기록은 한국어로/.test(f.t)));
   assert.ok(findFeatures("제미나이 4 캐시").some((f) => /이어붙이기/.test(f.t)));
 });

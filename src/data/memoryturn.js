@@ -7,6 +7,7 @@
 //    - 두 구획은 따로 검증한다. dusk 구획이 없거나 틀리면 기존 방식(따로 한 번 더 호출)으로 대신한다.
 //  빠른 모드: 모델 호출 없이 키워드로 인물을 고르고 정리 노트를 건너뛴다(응답 뒤 호출 1회). 정확하게: 고르기+정리 노트 사용.
 import { stripWikiPlaceholder } from "../engine/pot/wiki-retrieval.js";
+import { withRecordLang, recordKoOn } from "../engine/recordlang.js";
 import { autoFill } from "./featurefill.js";
 import { droppedInfo, noteCandidates } from "../engine/memcare.js";
 import { settleTarget } from "./settlescope.js";
@@ -144,7 +145,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     settings.setActiveBotResolver?.(() => wiki.scope?.characterId || "");
 
     const stageCall = async (a, k, preset, prompt, opts = {}) => {
-      const stage = stageOf(String(opts.stageLabel ?? "")), withSkills = appendToPrompt(prompt, await skillBlock(stage));   // 스킬 주입(꺼짐이면 원문)
+      const stage = stageOf(String(opts.stageLabel ?? "")), withSkills = withRecordLang(appendToPrompt(prompt, await skillBlock(stage)), stage, recordKoOn((await store.getIndex()).settings));   // 스킬 주입(꺼짐이면 원문) · 12-01 기록 언어: Writer는 본문이 영어여도 한국어로(맨 끝 고정 문장)
       // 보조 호출 장부(2.1.4): 내 API(직접 연결)는 공급자가 알려 준 실제 토큰을 적는다. 리스 보조 모델 길은 api.runLLMModel 래퍼가 어림해 적는다.
       // 장부는 globalThis로만 부른다(예전 코어에서도 애드온이 깨지지 않게).
       const auxName = describeAi(stage) ? `장기기억 · ${describeAi(stage)}` : "장기기억 기록";

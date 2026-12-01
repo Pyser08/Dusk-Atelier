@@ -60,6 +60,7 @@ export const FEATURES = [
   { t: "바꾼 페르소나를 로어북에", k: "페르소나 바꾸기 변경 옛 페르소나 로어북 등록 유저 두 명 persona lorebook", path: `${M} › 설정 › 기억 옵션 › 바꾼 페르소나를 로어북에`, tab: "memory", mem: MSET, find: "바꾼 페르소나를 로어북에", addon: "memory" },
   { t: "묘사 지침 (심리학·해부학)", k: "묘사 지침 심리학 해부학 생리학 사실적 현실적 감정 묘사 몸 묘사 조각 guide", path: `${M} › 설정 › 기억 옵션 › 묘사 지침`, tab: "memory", mem: MSET, find: "묘사 지침 (심리학·해부학)", addon: "memory" },
   { t: "섞인 마음 (겉과 속)", k: "섞인 마음 겉과 속 복합 감정 양가 감정 츤데레 속마음 반응 인간적 마음 충돌 heart", path: `${M} › 설정 › 기억 옵션 › 섞인 마음`, tab: "memory", mem: MSET, find: "섞인 마음 (겉과 속)", addon: "memory" },
+  { t: "기록은 한국어로", k: "기록 언어 한국어 영어 번역 English 영어 롤플레이 위키 언어 korean", path: `${M} › 설정 › 기억 옵션 › 기록은 한국어로`, tab: "memory", mem: MSET, find: "기록은 한국어로", addon: "memory" },
   { t: "연애 범위 (이성애·GL·BL)", k: "연애 범위 이성애 GL BL 동성 남남 여여 호감 끌림 썸 질투 남캐 동물 반함 로맨스 romance", path: `${M} › 설정 › 기억 옵션 › 연애 범위`, tab: "memory", mem: MSET, find: "연애 범위", addon: "memory" },
   { t: "버릇 교정", k: "버릇 교정 클리셰 반복 말버릇 메아리 되풀이 순서 고정 밈 패턴 style check quirks", path: `${M} › 설정 › 기억 옵션 › 버릇 교정`, tab: "memory", mem: MSET, find: "버릇 교정", addon: "memory" },
   { t: "Gemini 4 캐시 이어붙이기", k: "gemini 4 제미나이 4 캐시 이어붙이기 이어 붙이기 캐싱 토큰 절약 비용 hydrogen argon append", path: `${M} › 설정 › 기억 옵션 › Gemini 4 캐시 이어붙이기`, tab: "memory", mem: MSET, find: "Gemini 4 캐시 이어붙이기", addon: "memory" },

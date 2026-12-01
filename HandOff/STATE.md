@@ -1,3 +1,7 @@
+## [배포] 12-01 장기기억 1.0.2 (애드온만) — 기록은 한국어로
+- engine/recordlang.js: RECORD_KO(한국어로, 이름·인용은 원문), recordKoOn(inject.recordKo 기본 켬), withRecordLang(Writer 단계만), customWithLang. memoryturn stageCall에서 Writer(기억 기록기·위키 Writer)만 끝에 붙임(Director 영어 메모 규칙 유지), 예전 경로 memoryrunner input.custom·recordKo → memoryprompt 1·2단계. 설정 guidesui recordKoRow, featurefind, 안내서 #record-ko.
+- 1.0.1(긴 창 스크롤)은 사용자가 끊기 직전 이미 addons 브랜치에 올라감.
+
 ## [배포] 12-01 장기기억 1.0.1 (애드온만)
 - 신고: 임베딩 켜기 창이 낮은 화면에서 잘려 갇힘. 원인: .rb-dialog에 높이 제한·스크롤 없고 .rb-modal은 가운데 정렬만. 고침: memaddoncss `.rb-modal>.rb-dialog{max-height:100%;overflow-y:auto}`(코어 안 고침), embedmodal·renderMemory에서 ensureMemAddonCss. e2e run-embed-banner에 '낮은 화면'(390×560)·창이 화면 안 확인 추가(고치기 전 모바일에서 실패 재현).
 - 코어 다른 화면의 긴 창도 같은 문제일 수 있음 — 장기기억 화면을 한 번 열면 이 스타일이 붙어 함께 나아짐. 코어 styles.js 근본 수정은 다음 본체 릴리스 때 검토.
