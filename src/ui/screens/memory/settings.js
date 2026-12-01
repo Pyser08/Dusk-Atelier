@@ -174,18 +174,18 @@ export function renderBotAnalysis(env) {
   };
   from.addEventListener("input", paintEst); to.addEventListener("input", paintEst); if (caps.analyze) paintEst();
   let ctrl = null, failed = [];
-  const run = async (only) => {
+  const run = async (only, manualStep = false) => {
     const pl = M.runner.planBackfill(msgs, { ...range(), size: idx.settings?.backfillBatch }, env.folder);
     const redo = !pl.todo && pl.total > 0;   // 미분석이 없으면 전체를 다시 분석한다
     if (!pl.total) return ctx.toast("분석할 AI 응답이 없어요.");
     if (redo) ctx.toast("미분석 응답이 없어요. 전체를 다시 분석해요.");
     ctrl = new AbortController();
     try {
-      const r = await bfRun(bfKey(bot.index, chatItem.index), ctrl, prog, (onProgress) => M.runner.backfill(bot.index, chatItem.index, range(), { signal: ctrl.signal, redo, onProgress }));
-      failed = r.failed; ctx.toast(`지난 대화 분석이 끝났어요${r.server ? " (서버)" : ""} (${r.total - r.failed.length}/${r.total}).${r.reasons?.length ? ` 실패 이유: ${r.reasons[0]}` : ""}`, r.failed.length ? { error: true } : undefined); env.redraw();
+      const r = await bfRun(bfKey(bot.index, chatItem.index), ctrl, prog, (onProgress, control) => M.runner.backfill(bot.index, chatItem.index, range(), { signal: ctrl.signal, redo, onProgress, control }), { step: manualStep });
+      failed = r.failed; ctx.toast(`지난 대화 분석이 끝났어요${r.server ? " (서버)" : ""} (${r.total - r.failed.length}/${r.total}).${r.reasons?.length ? ` 실패 이유: ${r.reasons[0]}` : ""}${r.failed.length ? " 다시 분석하면 실패한 것만 이어서 해요." : ""}`, r.failed.length ? { error: true } : undefined); env.redraw();
     } catch (e) { fail(ctx)(e); env.redraw(); }
   };
-  return section(["지난 대화 분석 (이 채팅 전체)", "chat"], h("div", { class: "rb-mem-range" }, from, "~", to), est, h("div", { class: "rb-mem-sact" }, btn("지난 대화 분석", { kind: "primary", onClick: () => run() }), failed.length ? btn(`실패만 다시 (${failed.length})`, { onClick: () => run(true) }) : null), prog);
+  return section(["지난 대화 분석 (이 채팅 전체)", "chat"], h("div", { class: "rb-mem-range" }, from, "~", to), est, h("div", { class: "rb-mem-sact" }, btn("지난 대화 분석", { kind: "primary", onClick: () => run() }), btn("한 단계씩", { onClick: () => run(false, true), title: "묶음 하나씩 직접 눌러 진행해요. 중간에 계속을 누르면 자동으로 이어 가요" }), failed.length ? btn(`실패만 다시 (${failed.length})`, { onClick: () => run(true) }) : null), prog);
 }
 
 // ---- 카드 설정: 태그·스탯 정의, 기본 언어, 연결 추가 지시. 카드 만들기와 새 봇 만들기에서 쓴다.

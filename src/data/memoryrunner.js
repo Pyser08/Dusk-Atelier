@@ -64,6 +64,8 @@ function anySignal(...list) {
   for (const x of xs) { if (x.aborted) { c.abort(); break; } x.addEventListener?.("abort", () => c.abort(), { once: true }); }
   return c.signal;
 }
+// 신고 #62: 요청 한도·검열은 연달아 나기 쉬워 두 번 이어지면 멈춘다(남은 묶음은 미처리로 남아 다음에 이어서)
+export const HARD_FAIL = /429|rate.?limit|too many|quota|resource.?exhausted|safety|blocked|prohibited|content.?filter|refus|검열|거부|차단/i;
 const TRANSIENT = /429|rate.?limit|too many|timeout|timed out|overload|busy|unavailable|\b5\d\d\b|ECONN|network|fetch failed|failed to fetch/i;
 export function createMemoryRunner(api, { store, prep = null, prompts = null, afterAnalyze = null, log = (...a) => console.log("[Dusk 기억]", ...a), notify = () => {}, retryMs = 2000, call = null, link = null, server = null, gauge = null } = {}) {
   let timer = null, dirty = false, running = false, started = false;
@@ -370,7 +372,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
   async function backfill(charIndex, chatIndex, range, opts = {}) {
     return aiTask("지난 대화 분석", (taskSignal) => backfillRun(charIndex, chatIndex, range, { ...opts, signal: anySignal(opts.signal, taskSignal) }));
   }
-  async function backfillRun(charIndex, chatIndex, range, { signal, onProgress, redo = false } = {}) {
+  async function backfillRun(charIndex, chatIndex, range, { signal, onProgress, redo = false, control = null } = {}) {
     // 캐릭터·채팅·폴더는 처음에 한 번만 읽는다(묶음마다 읽으면 수백 번 통째 복사 → 모바일 메모리 부족).
     const chat = await api.getChatFromIndex(charIndex, chatIndex), character = await api.getCharacterFromIndex(charIndex);
     const folder = await store.getFolder(String(character.chaId), chatKeyOf(chat, chatIndex));
@@ -399,7 +401,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     const msgs0 = chat.message ?? [];
     // 2.2.11 기기 처리 비용: 채팅 전체 해시 색인·AI 응답 위치는 한 번만 만들어 묶음마다 다시 쓴다(대조 reconcile 두 번 × 묶음 수 → 한 번)
     const shared = { character, chat, index: groups.length ? indexMessages(msgs0) : null, ais: groups.length ? aiIndexes(msgs0) : null };
-    const failed = [], reasons = []; let n = 0;
+    const failed = [], reasons = []; let n = 0, hardRun = 0, paused = "";
     if (groups.length && typeof link?.beforeBackfill === "function") { try { await link.beforeBackfill(); } catch (e) { log("지난 대화 분석 준비 실패", e?.message ?? e); } }   // 2.2.6 성적 지향 옮기기 등
     const extras = await backfillExtras(charIndex, chatIndex, shared, groups.length);
     let limit = parallelOf(s0.backfillParallel), busy = 0, next = 0, streamErr = null;
@@ -407,27 +409,30 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     const one = async (g) => {   // 2.2.4 batch: 일괄 처리는 인물을 묶어 묻는다(memoryprompt analyzeLines group)
       // 요청 한도·시간 초과·서버 오류 같은 일시적 오류는 간격을 늘려 가며 2번까지 다시 시도한다(실패 원인은 reasons로 돌려준다).
       for (let attempt = 0; ; attempt++) {
-        try { await analyzeAt(charIndex, chatIndex, g, { signal, manual: true, redo, shared, batch: true, keepAhead }); if (extras) extras.pot(g.at(-1)); return true; }
+        try { await analyzeAt(charIndex, chatIndex, g, { signal, manual: true, redo, shared, batch: true, keepAhead }); if (extras) extras.pot(g.at(-1)); hardRun = 0; return true; }
         catch (e) {
           const msg = String(e?.message ?? e).slice(0, 160);
           if (signal?.aborted || isStopError(e)) return false;   // 중지로 끊긴 묶음은 실패가 아니다(다음에 다시 분석 대상)
           if (/429|rate.?limit|too many/i.test(msg) && limit > 1) { limit--; log(`요청 한도 — 동시 처리를 ${limit}개로 줄여요`); }
           if (attempt < 2 && TRANSIENT.test(msg)) { await new Promise((r) => setTimeout(r, retryMs * (attempt + 1))); continue; }
           failed.push(g); if (!reasons.includes(msg) && reasons.length < 5) reasons.push(msg);
+          if (HARD_FAIL.test(msg) && ++hardRun >= 2) { const why = /429|rate|too many|quota|exhausted/i.test(msg) ? "요청 한도(429)" : "검열·차단"; hardRun = 0; if (control?.pause) control.pause(`${why} 실패가 이어져 멈췄어요. 잠시 뒤 ‘계속’을 눌러 주세요`); else paused = why; }
+          else if (!HARD_FAIL.test(msg)) hardRun = 0;
           return false;
         }
       }
     };
     await new Promise((done) => {
       const pump = () => {
-        if (signal?.aborted || streamErr) { if (!busy) done(); return; }
+        if (signal?.aborted || streamErr || paused) { if (!busy) done(); return; }
         if (next >= groups.length) { if (!busy) done(); return; }
-        while (busy < limit && next < groups.length && !signal?.aborted && !streamErr) {
+        while (busy < limit && next < groups.length && !signal?.aborted && !streamErr && !paused) {
           const k = next++;
           busy++;
           (async () => {
             // 생성 중인지는 현재 채팅 하나만 5묶음마다 확인한다(캐릭터 전체 복사 금지).
             if (k > 0 && k % 5 === 0) { try { if (isChatStreaming(await api.getChatFromIndex(charIndex, chatIndex))) throw new Error("응답을 생성하는 중이에요. 끝난 뒤 다시 시도해 주세요."); } catch (e) { streamErr = e; return; } }
+            if (control?.wait) { await control.wait(signal); if (signal?.aborted) return; }   // 신고 #62: 일시정지·한 단계씩
             await one(groups[k]);
             if (!signal?.aborted) onProgress?.(++n, groups.length, failed.length);
           })().catch((e) => { streamErr ??= e; }).finally(() => { busy--; pump(); });
@@ -442,7 +447,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
       await store.updateFolder(String(character.chaId), chatKeyOf(chat, chatIndex), (f) => { f.failedBackfill = [...new Set([...(f.failedBackfill ?? []), ...hs])].slice(-500); }).catch(() => {});
     }
     if (extras && !signal?.aborted) await extras.finish({ signal });
-    return { total: groups.length, failed, reasons, ...(signal?.aborted ? { stopped: true } : {}) };
+    return { total: groups.length, failed, reasons, done: n, ...(paused ? { paused } : {}), ...(signal?.aborted ? { stopped: true } : {}) };
   }
   // 지난 대화 분석에 리수폿 위키 기록·Erosync도 함께(설정 '지난 대화 분석에 함께 기록', 기본 켜짐).
   // 리수폿: 묶음마다 마지막 응답을 리수폿 Writer에 맡긴다(묶음당 호출 1번 더). Erosync: 끝나고 한 번, 인물 성향이 비어 있으면 전체 분석.
