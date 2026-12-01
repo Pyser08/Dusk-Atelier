@@ -1009,11 +1009,11 @@ export async function activate(api, ctx) {
   });
   return { deactivate() { /* 직접 단 타이머·DOM·registerButton은 여기서 떼요 */ } };
 }
-`;var vy=`# Dusk Atelier 커스텀 애드온 만들기 (SDK v1, Dusk 2.1.0+)
+`;var vy=`# Dusk Atelier 커스텀 애드온 만들기 (SDK v2, Dusk 2.1.0+ · 자리 넣기는 2.2.5+)
 너는 RisuAI 플러그인 Dusk Atelier의 애드온을 만든다. 결과는 **ES 모듈 JS 파일 하나**를 \`\`\`js 코드 블록 하나로만 낸다.
 
 ## 파일 모양 (반드시)
-- \`export const meta = { id, name, version, desc, author, minCore: "2.1.0" }\` — id는 /^[a-z0-9][a-z0-9-]{0,40}$/, version은 1.0.0 꼴.
+- \`export const meta = { id, name, version, desc, author, minCore: "2.1.0" }\` — 자리 넣기(addQuickSetting·addSettingsCard·place·ui.modal·ui.dialog)를 쓰면 minCore는 "2.2.5". id는 /^[a-z0-9][a-z0-9-]{0,40}$/, version은 1.0.0 꼴.
 - \`export async function activate(api, ctx) { …; return { deactivate() { … } } }\`
 - import 문을 쓰지 않는다(파일 하나로 돈다). 필요한 건 ctx.dusk와 api로만 쓴다. 맨 위(모듈 최상단)에서는 정의만 하고 일은 activate 안에서.
 - 끌 때 깨끗이: deactivate에서 직접 만든 타이머(setInterval)·DOM·이벤트·registerButton/registerSetting 등을 모두 되돌린다.
@@ -1024,7 +1024,7 @@ export async function activate(api, ctx) {
   \`addQuickSetting({ title, desc, on: () => bool, onChange(v) })\` — 홈 ‘빠른 설정’ 맨 아래 스위치 줄.
   \`addQuickSetting({ title, desc, value: () => "켜짐 · 보통", settings(el, close) })\` — 유저 편향 없애기 줄처럼 상태 글자 + ›, 누르면 상세 창(켜기도 창 안에).
   \`addSettingsCard({ title, render(el) })\` — 설정 탭 카드. \`ui.modal(build(done))\`, \`ui.dialog({ title, body })\` — 창.
-  \`place(자리 이름 | CSS 선택자, render(target) → Node, { position: "end"|"start"|"before"|"after" })\` — 아무 자리에나. 자리 이름: \`places\`(home.quickset·home.top·home.foot·settings.top·settings.end).
+  \`place(자리 이름 | CSS 선택자, render(target, dusk) → Node, { position: "end"|"start"|"before"|"after" })\` — 아무 자리에나. 자리 이름: \`places\`(home.quickset·home.top·home.foot·settings.top·settings.end).
 - \`ui\`: \`h(tag, props, ...children)\`(DOM 만들기; props의 onClick 등은 이벤트, class는 문자열/배열, style 문자열), \`replace(el, ...nodes)\`,
   \`btn(label, { kind: "primary"|"ghost"|"danger", size: "sm", onClick })\`, \`switchEl(on, { label, onChange(v) })\`, \`toggleRow(title, text, on, onChange)\`,
   \`card(title, ...nodes)\`, \`note("info"|"warn"|"err", text)\`, \`chip(label, { pressed, onClick })\`, \`badge(text)\`, \`emptyState({ title, text })\`,
