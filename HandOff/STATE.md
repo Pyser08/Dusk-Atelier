@@ -4,7 +4,12 @@
 - B4 memlog explain 검열 규칙: 글 어디든 + 거절 문장. B3 main.js onUnload: fabHub.hide + body 직속 x-dusk·fab·stealth 요소 지움(주기 작업 정지는 안 함).
 - 채팅별 기억: memoryState(idx,chaId,chatId) chat-off, setMemoryForChat, switches.state/setMemory(chatId), mhome·runner gate·memoryinject compose. 인물 위키(potState)는 채팅별 끔 미반영.
 - #49 mhome 최근 기록 '수정'(recentOf에 key·id).
-- 남은 것: 처리 단계 빼기(HypaPlus식) 실측 후 결정, #49 설정 통합(말투 3곳) 설계, #40 Firefox 재현. e2e run-memed 4개·run-mem-trim은 변경 전에도 실패(별도).
+- [다음에] 옛 대화 처리 단계 빼기(신고 #50 건의 2, 사용자 결정 12-01: 다음에): 지금 방식(요청 직전 trimCovered, B1 고침)을 기본으로 두고, 처리 단계 빼기는 기본 꺼짐 시험 옵션으로.
+  1) addRisuScriptHandler("process")에서 요약으로 덮인 메시지면 "" 반환(조건문 안 씀 → 응답 속 }} 문제 없음). 판정은 메시지 ID·해시 표(번호 안 씀 → 긴 채팅 자르기 문제 없음). 처리된 글(CBS·정규식 적용 뒤)과 해시가 안 맞을 수 있음 → 처리 글 기준 해시 따로 기억 등 확인.
+  2) 경계는 지금처럼 묶음(step=keepTurns) 단위로만 옮김(캐시 깨짐 횟수 같게). 켜져 있으면 요청 직전 빼기는 남은 것만.
+  3) 1만 턴 시험 채팅으로 비교 측정: 요청 나가기까지 시간·캐시 적중률(Gemini 4 이어붙이기 포함)·빠진 턴 수. 좋으면 신고자에게 커스텀 애드온 시험판.
+  예전 2.2.11~2.2.29 process 방식(gateProcess)을 뺀 이유는 memoryinject.js 223~231행 주석.
+- 남은 것: #49 설정 통합(말투 3곳) 설계, #40 Firefox 재현. e2e run-memed 4개·run-mem-trim은 변경 전에도 실패(별도).
 
 ## [다음 세션 시작점] 12-01 허브 신고 확인
 - #48 고침(aitools toolsFor: 위키 흐름 꺼져 있으면 setPotAll(true) 후 apply, 안내 문구 변경) + tests/aitools-flowoff.test.js.
