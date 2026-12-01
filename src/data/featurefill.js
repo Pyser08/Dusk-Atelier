@@ -12,7 +12,8 @@ import { cleanForMemory } from "../engine/cleantext.js";
 
 // 기능 목록: 새 기능이 생기면 여기에 한 줄 더한다(key·이름·켜짐 조건·비었는지·기록기 줄)
 export const FILL_FEATURES = Object.freeze([
-  { key: "race", label: "종족", on: (inj) => inj.race !== false, empty: (f, chars) => chars.some((d) => !Object.values(extraOf(f).race).some((r) => nk(r.name) === nk(d.title))), line: RACE_STAGE1 },
+  // 사용자 피드백 11-29: 매 턴 기록은 사람은 건너뛰어 종족 칸이 늘 비었다 → 한 번 물어본 인물(filled.raceNames)은 빈칸으로 안 센다
+  { key: "race", label: "종족", on: (inj) => inj.race !== false, empty: (f, chars) => { if (extraOf(f).filled?.race && !extraOf(f).filled?.raceNames) return false;   /* 예전에 채운 채팅(인물 목록 없음)은 그대로 */ const tried = new Set((extraOf(f).filled?.raceNames ?? []).map(nk)); return chars.some((d) => !tried.has(nk(d.title)) && !Object.values(extraOf(f).race).some((r) => nk(r.name) === nk(d.title))); }, line: RACE_STAGE1.replace("(skip plain humans unless the setting has other races)", "— write one race line for EVERY listed character, including plain humans (인간), judging from the bot setting and lore first") },
   { key: "climate", label: "기후·달력", on: (inj) => inj.scenePanel !== false, empty: (f) => !extraOf(f).climate, line: CLIMATE_STAGE1 },
   { key: "tie", label: "관계 종류", on: (inj) => inj.human !== false, empty: (f, chars) => chars.length > 0 && Object.keys(extraOf(f).ties).length === 0, line: TIE_STAGE1 },
   { key: "outfit", label: "옷차림", on: (inj) => inj.outfit !== false, empty: (f, chars) => chars.length > 0 && Object.keys(extraOf(f).outfit).length === 0, line: OUTFIT_STAGE1 },
@@ -22,7 +23,7 @@ const charsOf = (f) => Object.values(f?.wiki?.documents ?? {}).filter((d) => d?.
 export function featureGaps(f, inj = {}) {
   const chars = charsOf(f), filled = extraOf(f).filled ?? {};
   if (!chars.length) return [];
-  return FILL_FEATURES.filter((x) => x.on(inj) && !filled[x.key] && x.empty(f, chars)).map(({ key, label }) => ({ key, label }));
+  return FILL_FEATURES.filter((x) => x.on(inj) && (x.key === "race" || !filled[x.key]) && x.empty(f, chars)).map(({ key, label }) => ({ key, label }));
 }
 // 순수: 지시문
 export function fillPrompt(f, gaps, { recent = "", bot = "" } = {}) {
@@ -31,7 +32,7 @@ export function fillPrompt(f, gaps, { recent = "", bot = "" } = {}) {
   const sys = ["You fill in missing story facts for a memory system. Read the character list and the story so far, then write ONLY these lines (one fact per line, no other text):",
     ...want.map((x) => x.line.trim()),
     "Use only what the setting and story show or clearly imply. Skip a line when it is truly unknown. Names must be exactly as listed."].join("\n");
-  const user = [bot && `[봇 설정]\n${bot.slice(0, 1500)}`, `[인물]\n${chars.map((d) => `- ${d.title}${prof[d.id]?.summary ? `: ${String(prof[d.id].summary).slice(0, 160)}` : ""}`).join("\n")}`, `[지금까지의 이야기(최근)]\n${recent}`].filter(Boolean).join("\n\n");
+  const user = [bot && `[봇 설정]\n${bot.slice(0, 6000)}`, `[인물]\n${chars.map((d) => `- ${d.title}${prof[d.id]?.summary ? `: ${String(prof[d.id].summary).slice(0, 160)}` : ""}`).join("\n")}`, `[지금까지의 이야기(최근)]\n${recent}`].filter(Boolean).join("\n\n");
   return [{ role: "system", content: sys }, { role: "user", content: user }];
 }
 // AI 한 번으로 채우고 저장. 반환: 바뀐 글 목록
@@ -47,7 +48,28 @@ export async function fillFeatures(api, store, { chaId, chatId, chat, folder, ga
   let changed = [];
   await store.updateFolder(chaId, chatId, (f) => {
     changed = applyExtra(f, reports, { turn: Number.isInteger(f?.cursor?.at) ? f.cursor.at : 0 });
-    const e = extraOf(f); e.filled = { ...(e.filled ?? {}), ...Object.fromEntries([...keys].map((k) => [k, Date.now()])) }; f.extra = e;
+    const e = extraOf(f); e.filled = { ...(e.filled ?? {}), ...Object.fromEntries([...keys].map((k) => [k, Date.now()])) };
+    if (keys.has("race")) e.filled.raceNames = [...new Set([...(e.filled.raceNames ?? []), ...charsOf(folder).map((d) => d.title)])].slice(-200);
+    f.extra = e;
   });
   return changed;
+}
+
+// 사용자 피드백 11-29: 노란 버튼을 누르지 않아도 채운다. 봇 설명 + 인물 이름이 나오는 로어북을 함께 준다(종족을 최근 대화만 보고 짐작하던 문제)
+export function botContext(char, chars = []) {
+  const names = chars.flatMap((d) => [d.title, ...(d.aliases ?? [])]).map((n) => String(n ?? "").trim()).filter((n) => n.length >= 2);
+  const lore = [...(char?.globalLore ?? [])].filter((e) => e && typeof e.content === "string")
+    .filter((e) => names.some((n) => `${e.key ?? ""},${e.secondkey ?? ""},${e.comment ?? ""},${e.content.slice(0, 300)}`.includes(n)))
+    .map((e) => `- ${e.comment || e.key || ""}: ${e.content.slice(0, 700)}`);
+  return [char?.name, String(char?.desc ?? "").slice(0, 2500), lore.length ? `[로어북]\n${lore.join("\n").slice(0, 3500)}` : ""].filter(Boolean).join("\n");
+}
+const autoTried = new Map();   // 채팅 → 마지막 시도 시각(같은 빈칸으로 매 턴 부르지 않게)
+export async function autoFill(api, store, { chaId, chatId, chat, char, inj = {}, force = false }) {
+  if (inj.autoFill === false && !force) return [];
+  const k = `${chaId}|${chatId}`, last = autoTried.get(k) ?? 0;
+  if (!force && Date.now() - last < 20 * 60e3) return [];
+  const folder = await (store.peekFolder ?? store.getFolder)(chaId, chatId).catch(() => null); if (!folder) return [];
+  const gaps = featureGaps(folder, inj); if (!gaps.length) return [];
+  autoTried.set(k, Date.now());
+  return fillFeatures(api, store, { chaId, chatId, chat, folder, gaps, bot: botContext(char, charsOf(folder)) });
 }

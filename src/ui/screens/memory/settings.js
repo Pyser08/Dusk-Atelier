@@ -18,16 +18,16 @@ const Q = new WeakMap();   // store → 모아 둔 스위치 저장
 export function builders(ctx, idx, redraw, kind = "all") {
   const M = ctx.memory, S = idx.settings;
   const save = (fn) => M.store.updateIndex((i) => { const before = structuredClone(i.settings); fn(i.settings, i); i.settings.edited = noteEdits(before, i.settings, i.settings.edited, DUSK_FOLLOW); i.settingsHistory = pushHist(i.settingsHistory, "dusk", before, i.settings); }).then(() => redraw()).catch(fail(ctx));
-  const num = (label, get, set, { min = 0, max = 99999, step = 1, def } = {}) => h("label", { class: "rb-mem-field" }, h("span", null, label, defHint(def)), h("input", { class: "rb-input", type: "number", min, max, step, value: get(), onChange: (e) => { const v = Math.min(max, Math.max(min, Number(e.target.value) || 0)); save((s) => set(s, v)); } }));
+  const num = (label, get, set, { min = 0, max = 99999, step = 1, def } = {}) => h("label", { class: "rb-mem-field" }, h("span", null, label, defHint(def)), h("input", { class: "rb-input", type: "number", min, max, step, value: get(), onChange: (e) => { const v = Math.min(max, Math.max(min, Number(e.target.value) || 0)), el = e.target, was = el.dataset.was ?? String(get()); el.value = String(v); el.dataset.was = String(v); saveQuiet((s) => set(s, v), el, v, () => { el.value = was; el.dataset.was = was; }); } }));   // 신고 #11: 숫자도 누른 칸만(화면 전체를 다시 그리지 않음)
   // 2.2.22: 스위치는 누른 줄만 바꾸고 화면 전체를 다시 그리지 않는다(누를 때마다 설정 카드가 ‘불러오는 중’으로 깜빡였다). 실패하면 되돌리고 알린다
   // 2.2.23: 연달아 누른 스위치는 0.25초 동안 모아 index를 한 번만 읽고 쓴다(누른 순서대로 반영). 실패하면 모은 스위치를 모두 되돌린다
-  const saveQuiet = (fn, el, v) => {
+  const saveQuiet = (fn, el, v, undo = null) => {
     const b = (Q.get(M.store) ?? Q.set(M.store, { list: [], timer: null }).get(M.store));
-    b.list.push({ fn, el, v }); clearTimeout(b.timer);
+    b.list.push({ fn, el, v, undo }); clearTimeout(b.timer);
     b.timer = setTimeout(() => {
       const list = b.list.splice(0);
       M.store.updateIndex((i) => { const before = structuredClone(i.settings); for (const x of list) x.fn(i.settings, i); i.settings.edited = noteEdits(before, i.settings, i.settings.edited, DUSK_FOLLOW); i.settingsHistory = pushHist(i.settingsHistory, "dusk", before, i.settings); })
-        .catch((e) => { for (const x of list) if (x.el) setSwitch(x.el, !x.v); fail(ctx)(e); });
+        .catch((e) => { for (const x of list.reverse()) { if (x.undo) x.undo(); else if (x.el) setSwitch(x.el, !x.v); } fail(ctx)(e); });
     }, 250);
   };
   const sw = (label, on, set) => h("div", { class: "rb-mem-field row" }, h("span", null, label), switchEl(on, { label, onChange: (v, el) => { setSwitch(el, v); saveQuiet((s) => set(s, v), el, v); } }));
@@ -98,8 +98,12 @@ export async function renderGlobalSettings(ctx, host, { redraw, panel = false, b
       h("p", { class: "rb-muted" }, "목표·상한 토큰은 장기 기억 → 설정 칸의 ‘기억 옵션’에 있어요."),
       num("기억 넣기 시작 턴", () => S.inject.fromTurn, (s, v) => { s.inject.fromTurn = Math.max(1, v); }, { min: 1, max: 50, def: 1 }), num("이야기 요약 토큰", () => S.inject.eventTokens, (s, v) => { s.inject.eventTokens = v; }, { min: 0, max: 4000, def: 2000 }),
       num("최근 메시지 겹침 제외(개)", () => S.inject.recentSkip, (s, v) => { s.inject.recentSkip = v; }, { max: 40, def: 8 }),
+      h("label", { class: "rb-mem-field" }, h("span", null, "응답 언어"), h("select", { class: "rb-input", "aria-label": "응답 언어", onChange: (e) => save((s) => { s.inject.lang = e.target.value; }) }, [["ko", "한국어 (기본)"], ["en", "English — 기억은 한국어로 쌓고 응답은 영어로"]].map(([v, l]) => h("option", { value: v, selected: (S.inject.lang ?? "ko") === v }, l)))),
       h("label", { class: "rb-mem-field" }, h("span", null, "삽입 위치"), h("select", { class: "rb-input", onChange: (e) => save((s) => { s.inject.position = e.target.value; }) }, [["end", "맨 뒤 (권장)"], ["beforeLastUser", "마지막 사용자 메시지 앞"], ["afterSystem", "시스템 프롬프트 뒤"]].map(([v, l]) => h("option", { value: v, selected: S.inject.position === v }, l)))),
       S.inject.position === "afterSystem" ? h("p", { class: "rb-muted" }, "이 위치는 매 턴 바뀌는 기억이 대화보다 앞에 와서 프롬프트 캐시가 거의 깨져요(비용·시간이 늘어요). 캐시를 쓴다면 ‘맨 뒤’를 권해요.") : null,
+      h("label", { class: "rb-mem-field" }, h("span", null, "인물 위키·디렉터 노트 위치"), h("select", { class: "rb-input", "aria-label": "인물 위키·디렉터 노트 위치", onChange: (e) => save((s) => { s.inject.wikiPosition = e.target.value; }) }, [["afterSystem", "시스템 프롬프트 뒤 (기본)"], ["beforeLastUser", "마지막 사용자 메시지 앞"], ["end", "맨 뒤"]].map(([v, l]) => h("option", { value: v, selected: (S.inject.wikiPosition ?? "afterSystem") === v }, l)))),
+      h("label", { class: "rb-mem-field" }, h("span", null, "인물 위키·디렉터 노트 역할"), h("select", { class: "rb-input", "aria-label": "인물 위키·디렉터 노트 역할", onChange: (e) => save((s) => { s.inject.wikiRole = e.target.value; }) }, [["system", "system (기본)"], ["user", "user"]].map(([v, l]) => h("option", { value: v, selected: (S.inject.wikiRole ?? "system") === v }, l)))),
+      h("p", { class: "rb-muted" }, "프롬프트 캐시를 쓴다면 ‘마지막 사용자 메시지 앞’이나 ‘맨 뒤’로 두세요. 위키 내용이 바뀌어도 앞쪽 대화의 캐시가 덜 깨져요. 프롬프트에 [Dusk.wiki]를 적어 두면 위치·역할 설정 대신 그 자리에 들어가요([Dusk.memory]와 같은 방식)."),
       h("details", { class: "rb-mem-man" }, h("summary", null, "마지막 요청에 들어간 기억 보기"), man ? h("div", null, h("p", { class: "rb-muted" }, `${new Date(last.at).toLocaleTimeString()} · ${last.injected ? `넣음 (약 ${man.tokens} 토큰)` : "넣지 않음"}`),
         h("ul", null, [...man.included.map((x) => `포함 · ${x.kind === "scene" ? "현재 상황" : x.name ?? x.kind} (${x.tokens})`), ...man.excluded.map((x) => `제외 · ${x.name} (${x.tokens}, 예산 초과)`)].map((t) => h("li", null, t))), last.text ? h("pre", { class: "rb-mem-pre" }, last.text) : null) : h("p", { class: "rb-muted" }, "아직 요청이 없었어요.")), potOn(S) ? previewBox(ctx) : null) : null);
   // 흐름 설정·공유 칸은 읽는 데 오래 걸려서 화면을 먼저 보여 주고 뒤에서 채운다. 접힌 설정은 처음 열 때 채운다.

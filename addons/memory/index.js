@@ -10,6 +10,7 @@ import { applyNsfwTurn } from "../../src/data/nsfwturn.js";
 import { createMemory } from "../../src/data/memory.js";
 import { createAffHud } from "../../src/data/affhud.js";
 import { createMemoryButton } from "../../src/data/memorybutton.js";
+import { openAsk } from "../../src/ui/screens/memory/askui.js";
 import POT_PROMPTS from "../../src/data/pot/prompts.json";
 import { setUserPromptProvider } from "../../src/engine/runai.js";
 import { iconMarkup } from "../../src/ui/icons.js";
@@ -25,8 +26,9 @@ import { createNameLinks } from "../../src/data/namelinks.js";
 import { quickRows } from "../../src/ui/screens/memory/quickrows.js";
 import { duplicateGroups, mergeExactDuplicates } from "../../src/engine/peopledupe.js";
 import { logEvent } from "../../src/data/memlog.js";
-import { notePersona, personaNames } from "../../src/engine/personas.js";
+import { notePersona, personaNames, personaNeedsNote } from "../../src/engine/personas.js";
 import { createMemoryApi } from "../../src/data/memoryapi.js";
+import { registerMemoryMethods } from "../../src/data/memorybridge.js";
 import { personaLoreEntry } from "../../src/engine/personalore.js";
 import { upsertWikiLore } from "../../src/engine/wikilore.js";
 import { isGenerating } from "../../src/engine/safety.js";
@@ -63,7 +65,10 @@ export async function activate(api, ctx) {
     let chat = null; try { const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex(); chat = await api.getChatFromIndex(ci, ti); } catch { chat = null; }
     const name = await loadPrimaryUserName(api, { fresh: true, chat }); if (!name) return;
     let res = { changed: false }, past = [];
-    await memory.store.updateFolder(cur.chaId, cur.chatId, (f) => { res = notePersona(f, name, { turn: Number.isInteger(f?.cursor?.at) ? f.cursor.at : null }); past = personaNames(f); });
+    // 신고 #5: 바뀔 것이 있을 때만 저장(저장 큐 안에서 다시 확인). 폴더가 아직 없으면 예전처럼 만든다
+    const seen = await memory.store.peekFolder(cur.chaId, cur.chatId);
+    if (seen && !personaNeedsNote(seen, name)) past = personaNames(seen);
+    else await memory.store.updateFolder(cur.chaId, cur.chatId, (f) => { res = notePersona(f, name, { turn: Number.isInteger(f?.cursor?.at) ? f.cursor.at : null }); past = personaNames(f); });
     setPastPersonas(past);
     if (res.changed) await personaToLore(res.from).catch((e) => log(`옛 페르소나 로어북 등록 실패 ${e?.message ?? e}`));
     if (res.changed) { logEvent({ area: "페르소나", title: `페르소나가 ‘${res.from}’ → ‘${res.to}’로 바뀌었어요 · 지금까지의 기록은 ‘${res.from}’ 인물로 남겼어요` }); toast(`페르소나가 바뀌었어요. 지금까지의 기록은 ‘${res.from}’(으)로 남기고 관계도 가운데에 함께 보여 드려요.`); }
@@ -71,6 +76,8 @@ export async function activate(api, ctx) {
   const autoMergeSame = async () => {
     const cur = await memory.switches?.currentChat?.().catch?.(() => null); if (!cur) return;
     const slots = (() => { try { return JSON.parse(memory.lib.base.slots).slots; } catch { return []; } })();
+    const seen = await memory.store.peekFolder(cur.chaId, cur.chatId);
+    if (!seen || !duplicateGroups(seen, { exact: true }).length) return;   // 신고 #5: 합칠 것이 없으면 저장하지 않는다
     let res = { merged: 0, skipped: [] };
     await memory.store.updateFolder(cur.chaId, cur.chatId, (f) => { if (duplicateGroups(f, { exact: true }).length) res = mergeExactDuplicates(f, { slotDefinitions: slots }); });
     if (res.merged) logEvent({ area: "인물 합치기", title: `이름이 같은 인물 ${res.merged}명을 하나로 합쳤어요` });
@@ -116,11 +123,18 @@ export async function activate(api, ctx) {
     try { await openTab("memory"); const { openRegressHere } = await import("../../src/ui/screens/regress.js"); await openRegressHere(app); }
     catch (e) { log(`회귀 창 열기 실패: ${e?.message ?? e}`); }
   };
-  const memBtn = createMemoryButton(api, { name: "인물 관계도", icon: iconMarkup("network", 22), open: () => openTab("relmap"), log, ensureDoc: () => names.ensureDoc() });   // 2.2.25 동그란 반투명 버튼(끌어서 옮김)
+  // 0.3.75 기억 묻기: Dusk 창을 연 뒤 루네 창을 띄운다
+  const openAskNow = async () => {
+    const A = ctx.app ?? ctx, fail = (e) => log(`기억 묻기 열기 실패: ${e?.message ?? e}`);
+    if (typeof A.dialogAnywhere === "function") return A.dialogAnywhere((host) => openAsk(A, { host })).catch(fail);   // 2.2.73: Dusk 창 없이 리스 화면 위에 바로
+    await openTab("memory"); await new Promise((r) => setTimeout(r, 180)); await openAsk(A).catch(fail);   // 예전 본체
+  };
+  const memBtn = createMemoryButton(api, { name: "인물 관계도", icon: iconMarkup("network", 22), open: () => openTab("relmap"), log, ensureDoc: () => names.ensureDoc(), more: [{ key: "ask", title: "기억 묻기 (루네)", open: openAskNow, order: 25 }] });   // 2.2.25 동그란 반투명 버튼(끌어서 옮김)
   const off = [
     () => { try { seedOff?.(); } catch { /* 이미 떨어짐 */ } },
     ext.add("svc", "memory", memory),
     ext.add("svc", "memoryApi", createMemoryApi(memory)),   // 11-23 다른 애드온용 연동 창구(src/data/memoryapi.js)
+    registerMemoryMethods(globalThis.__duskBridge, memory, { api, log }),   // 0.3.75 외부 플러그인용 memory.* (DA Interop, 코어 2.2.72+)
     ext.add("svc", "affhud", affhud),
     ext.add("svc", "memoryButton", memBtn),
     ext.add("svc", "memoryui", { tracked, STAGE_NAMES, cardSettings }),

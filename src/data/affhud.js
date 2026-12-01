@@ -8,6 +8,7 @@ import { pickForStage } from "./modelhub.js";
 import { readDb, entriesOf, ops as moduleOps } from "./modules.js";
 import { AFF_DEFAULTS, buildAffMessages, clampAff, designMessages, designRetry, extractHud, hasHud, hudHtml, installHud, installHudModule, uninstallHudModule, parseDelta, readPotAffinity, uninstallHud, validateHud } from "../engine/affhud.js";
 import { chatKeyOf } from "../engine/chatkey.js";
+import { recentlyStreamed } from "./genstate.js";
 
 const sv = (n) => "$" + n;
 const num = (v) => { const n = Number(v); return v !== "" && v != null && Number.isFinite(n) ? n : null; };
@@ -22,11 +23,12 @@ export function createAffHud(api, { store, link = null, ask = null, log = (...a)
     await store.updateIndex((i) => { i.affhud ??= {}; i.affhud[chaId] = { ...(i.affhud[chaId] ?? {}), ...patch }; });
   }
 
+  // 2.2.68: 봇을 먼저 쓰고 성공한 뒤에 내부 설정을 저장한다(쓰기가 거절되면 설정만 켜져 둘이 어긋났다 — PocketRisu dbWrite)
   async function install(ci, patch = {}) {
     const ch = await api.getCharacterFromIndex(ci), chaId = String(ch.chaId);
-    await setCfg(chaId, { on: true, ...patch });
-    const c = await getCfg(chaId);
+    const c = { ...(await getCfg(chaId)), on: true, ...patch };
     await api.setCharacterToIndex(ci, installHud(ch, c));
+    await setCfg(chaId, { on: true, ...patch });
     return c;
   }
 
@@ -49,19 +51,15 @@ export function createAffHud(api, { store, link = null, ask = null, log = (...a)
   async function applyDesign(ci, html) {
     const v = validateHud(html);
     if (!v.ok) throw new Error(v.errors[0]);
-    const ch = await api.getCharacterFromIndex(ci);
-    await setCfg(String(ch.chaId), { html });
-    return install(ci);
+    return install(ci, { html });
   }
   async function resetDesign(ci) {
-    const ch = await api.getCharacterFromIndex(ci);
-    await setCfg(String(ch.chaId), { html: "" });
-    return install(ci);
+    return install(ci, { html: "" });
   }
   async function uninstall(ci) {
     const ch = await api.getCharacterFromIndex(ci);
-    await setCfg(String(ch.chaId), { on: false });
     await api.setCharacterToIndex(ci, uninstallHud(ch));
+    await setCfg(String(ch.chaId), { on: false });
   }
 
   // ── 모듈 판 (v1.6.9): 설정 키는 "m:<모듈 id>", HUD는 모듈 배경 HTML에 들어간다 ──
@@ -73,23 +71,22 @@ export function createAffHud(api, { store, link = null, ask = null, log = (...a)
     return m;
   }
   async function installMod(id, patch = {}) {
-    await setCfg(mkey(id), { on: true, ...patch });
-    const c = await getCfg(mkey(id)), m = await getModule(id);
+    const c = { ...(await getCfg(mkey(id))), on: true, ...patch }, m = await getModule(id);
     await moduleOps.update(api, id, { backgroundEmbedding: installHudModule(m, c).backgroundEmbedding });
+    await setCfg(mkey(id), { on: true, ...patch });
     return c;
   }
   const designMod = (id, request) => designFor(mkey(id), "캐릭터", request);
   async function applyDesignMod(id, html) {
     const v = validateHud(html);
     if (!v.ok) throw new Error(v.errors[0]);
-    await setCfg(mkey(id), { html });
-    return installMod(id);
+    return installMod(id, { html });
   }
-  async function resetDesignMod(id) { await setCfg(mkey(id), { html: "" }); return installMod(id); }
+  async function resetDesignMod(id) { return installMod(id, { html: "" }); }
   async function uninstallMod(id) {
-    await setCfg(mkey(id), { on: false });
     const m = await getModule(id);
     await moduleOps.update(api, id, { backgroundEmbedding: uninstallHudModule(m).backgroundEmbedding });
+    await setCfg(mkey(id), { on: false });
   }
   // 이 채팅에 쓰이는 HUD 주인: 봇 자신 → 켜진 모듈(전체·봇·채팅 모듈) 순
   async function ownerOf(character, chat) {
@@ -116,8 +113,8 @@ export function createAffHud(api, { store, link = null, ask = null, log = (...a)
   const lastAi = (msgs) => { for (let i = msgs.length - 1; i >= 0; i--) if (!isUserMessage(msgs[i]) && extractMessageText(msgs[i])) return i; return -1; };
 
   // 한 번 맞춘다. 반환: "off" | "same" | "pot" | "own" | "parse-fail" | "noai"
-  async function syncAt(ci, ti) {
-    const character = await api.getCharacterFromIndex(ci), chaId = String(character.chaId);
+  async function syncAt(ci, ti, known = null) {
+    const character = known ?? await api.getCharacterFromIndex(ci), chaId = String(character.chaId);
     const chat = await api.getChatFromIndex(ci, ti), msgs = chat?.message ?? [];
     const owner = await ownerOf(character, chat);
     if (!owner) return "off";
@@ -155,13 +152,16 @@ export function createAffHud(api, { store, link = null, ask = null, log = (...a)
     try {
       const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex();
       if (!(ci >= 0) || !(ti >= 0)) return;
-      const character = await api.getCharacterFromIndex(ci);
-      if (isGenerating(character)) {
+      // 신고 #5: 켜 둔 HUD가 하나도 없으면 캐릭터·채팅을 통째로 읽지 않는다. settle은 호감도·주기 동기화도 하므로 그대로 부른다
+      const anyOn = Object.values((await (store.peekIndex ?? store.getIndex)()).affhud ?? {}).some((c) => c?.on);
+      if (!anyOn && !link?.settle) return;
+      const seen = anyOn ? await api.getCharacterFromIndex(ci) : null, seenAt = Date.now();
+      if (anyOn ? isGenerating(seen) : recentlyStreamed()) {
         if (Date.now() - since < WAIT_MS) { running = false; timer = setTimeout(() => tick(since), retryMs); }
         return;
       }
       if (link?.settle) await link.settle(ci, ti).catch(() => {});  // 리스폿 Writer가 끝날 때까지 기다린다
-      await syncAt(ci, ti);
+      if (anyOn) await syncAt(ci, ti, Date.now() - seenAt < 3000 ? seen : null);   // 신고 #11: 방금 읽은 캐릭터를 다시 읽지 않는다(오래 기다렸으면 새로). 채팅은 늘 새로 읽는다
     } catch (e) { log("동기화 실패", e?.message ?? e); }
     finally { if (running) running = false; if (dirty) schedule(); }
   }

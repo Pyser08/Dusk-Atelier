@@ -9,10 +9,11 @@ import * as G from "../engine/gauge.js";
 const DESIGN_RULES = [
   "You design ONE trackable gauge for a roleplay memory system. Return ONE JSON object only:",
   '{"name":"","desc":"","min":0,"max":10,"init":0,"step":3,"measure":"what to look at in each response (<=300 chars)","rule":"how the value moves, with examples (<=300 chars)","update":"how to write the per-person change: integer delta, |delta|<=step, evidence required (<=300 chars)","look":{"hue":0-359,"shape":"orb|ring|bar|ticks","icon":"1 emoji","c1":"#hex gradient start","c2":"#hex gradient end","text":"#hex title color","card":"inline CSS for the card: background, border, border-radius, box-shadow...","fill":"inline CSS for the filled part: box-shadow, filter, border...","track":"inline CSS for the empty track"}}',
-  "Keep the user's name and description. Pick a range that fits (small integer scale 0-10 or 0-100). The gauge applies to individual people; no formulas that reference other gauges. Design the look yourself so it is original, vivid and fits the meaning (mood, element, season...). `card`/`fill`/`track` are semicolon-separated CSS declarations only (allowed: background, border, border-radius, box-shadow, text-shadow, filter, opacity, outline, clip-path polygon, padding); no url(), var(), or comments. Use dark translucent cards so text stays readable."
+  "Keep the user's name and description. Pick a range that fits (small integer scale 0-10 or 0-100). The gauge applies to individual people; no formulas that reference other gauges. Design the look yourself so it is original, vivid and fits the meaning (mood, element, season...). `card`/`fill`/`track` are semicolon-separated CSS declarations only (allowed: background, border, border-radius, box-shadow, text-shadow, filter, opacity, outline, clip-path polygon, padding); no url(), var(), or comments. Use dark translucent cards so text stays readable.",
+  "If `scope` is \"all\", the gauge is shared by every person: write desc/measure/rule/update generically (\"this person\"), never naming or describing one specific person. Otherwise write them for the listed people only."
 ].join("\n");
 
-export function createGaugeService(api, { store, log = () => {}, call = null } = {}) {
+export function createGaugeService(api, { store, log = () => {}, call = null, current = null } = {}) {
   const run = call ?? ((msgs, pick, signal) => runAITask("인물 게이지", api, msgs, pick, signal));
   const gx = (idx, chaId) => idx.gauges?.[chaId] ?? { defs: [], sug: G.newSuggestState(), chats: {} };
   const ensure = (idx, chaId) => { idx.gauges ??= {}; const g = (idx.gauges[chaId] ??= { defs: [], sug: G.newSuggestState(), chats: {} }); g.sug ??= G.newSuggestState(); g.chats ??= {}; return g; };
@@ -43,9 +44,9 @@ export function createGaugeService(api, { store, log = () => {}, call = null } =
   }
 
   // AI가 이름+설명으로 설계 → 검증 → (저장 안 함) 초안 반환
-  async function design({ bot = "", name, desc }, model, signal) {
+  async function design({ bot = "", name, desc, scope = "all" }, model, signal) {
     const n = String(name ?? "").trim(); if (!n) throw new Error("게이지 이름을 적어 주세요.");
-    const msgs = [{ role: "system", content: DESIGN_RULES }, { role: "user", content: JSON.stringify({ bot: String(bot).slice(0, 120), name: n.slice(0, 24), desc: String(desc ?? "").slice(0, 200) }) }];
+    const msgs = [{ role: "system", content: DESIGN_RULES }, { role: "user", content: JSON.stringify({ bot: String(bot).slice(0, 120), name: n.slice(0, 24), desc: String(desc ?? "").slice(0, 200), scope: Array.isArray(scope) ? scope.slice(0, 12) : "all" }) }];
     let raw = await run(msgs, model, signal), obj;
     try { obj = parseJson(raw); } catch {
       raw = await run([...msgs, { role: "assistant", content: String(raw ?? "").slice(0, 2000) }, { role: "user", content: "Return only the JSON object." }], model, signal);
@@ -97,29 +98,59 @@ export function createGaugeService(api, { store, log = () => {}, call = null } =
   // targets: "all" 또는 인물 이름 목록(2.2.9 요청: 특정 인물에게만)
   const acceptSuggestion = async (chaId, id, model, bot, targets = "all") => {
     const sug = await getSuggest(chaId), x = sug.list.find((s) => s.id === id); if (!x) throw new Error("제안을 찾을 수 없어요.");
-    const d = await design({ bot, name: x.name, desc: x.desc }, model);
+    // 신고 #38: 한 인물에게서 나온 제안을 모두에게 쓸 때 그 인물 이야기가 다른 인물 게이지에 들어가지 않게 scope를 준다
+    const d = await design({ bot, name: x.name, desc: x.desc, scope: targets }, model);
     await addDef(chaId, { ...d, on: true, src: "suggest", targets });
     await resolveSuggestion(chaId, id, "accept");
   };
 
   // ── 채팅 표시용 보기 ──────────────────────────
-  let view = null;   // {entries, defs}
-  async function ensureView() {
-    if (view) return view;
-    const idx = await store.getIndex(), entries = [], defs = [];
-    for (const [chaId, g] of Object.entries(idx.gauges ?? {})) {
-      defs.push(...g.defs);
-      for (const chatId of Object.keys(g.chats ?? {})) {
-        const f = await store.getFolder(chaId, chatId);
-        for (const b of f?.gauge?.log ?? []) if (b.head && b.snap?.length) entries.push({ head: b.head, tail: b.tail, snap: b.snap, items: b.items });
+  // 11-24 성능: 읽는 중인 promise를 같이 기다리고(메시지마다 불려도 한 번), 폴더는 읽기 전용 공유 파싱(peekFolder)으로
+  let view = null, viewP = null, viewGen = 0;   // {entries, defs}
+  function ensureView() {
+    if (view) return Promise.resolve(view);
+    if (viewP) return viewP;
+    const gen = viewGen;
+    const p = (async () => {
+      const idx = await (store.peekIndex ?? store.getIndex)(), entries = [], defs = [];
+      const read = (a, b) => (store.peekFolder ? store.peekFolder(a, b) : store.getFolder(a, b));
+      for (const [chaId, g] of Object.entries(idx.gauges ?? {})) {
+        if (!g.defs?.length) continue;   // 신고 #11: 게이지가 없는 봇의 폴더는 읽지 않는다
+        defs.push(...g.defs);
+        const fs = await Promise.all(Object.keys(g.chats ?? {}).map((chatId) => read(chaId, chatId).catch(() => null)));
+        for (const f of fs) for (const b of f?.gauge?.log ?? []) if (b.head && b.snap?.length) entries.push({ head: b.head, tail: b.tail, snap: b.snap, items: b.items });
       }
-    }
-    return view = { entries: entries.slice(-300), defs };
+      const v = { entries: entries.slice(-300), defs };
+      if (gen === viewGen) view = v;
+      return v;
+    })().finally(() => { if (viewP === p) viewP = null; });
+    return viewP = p;
   }
-  const invalidate = () => { view = null; };
+  // 신고 #11: 전체 보기가 준비되기 전에는 지금 채팅 폴더만 읽어 먼저 그린다(나머지는 뒤에서). 지금 채팅을 모르면 null → 전체를 기다린다
+  let firstP = null, firstKey = "";
+  async function firstView() {
+    const cur = await Promise.resolve(current()).catch(() => null); if (!cur?.chaId || !cur.chatId) return null;
+    const k = `${cur.chaId}|${cur.chatId}`;
+    if (k !== firstKey || !firstP) {
+      firstKey = k;
+      firstP = (async () => {
+        const idx = await (store.peekIndex ?? store.getIndex)(), g = idx.gauges?.[cur.chaId];
+        if (!g?.defs?.length || !g.chats?.[cur.chatId]) return { defs: [], entries: [] };
+        const f = await (store.peekFolder ? store.peekFolder(cur.chaId, cur.chatId) : store.getFolder(cur.chaId, cur.chatId));
+        return { defs: g.defs, entries: (f?.gauge?.log ?? []).filter((b) => b.head && b.snap?.length).map((b) => ({ head: b.head, tail: b.tail, snap: b.snap, items: b.items })) };
+      })().catch(() => { firstP = null; return null; });
+    }
+    return firstP;
+  }
+  const invalidate = () => { view = null; viewP = null; viewGen++; firstP = null; };
   async function onDisplay(text) {
     try {
       if (typeof text !== "string" || text.includes('x-dusk="gauge"')) return text;
+      if (!view && current) {
+        const full = ensureView(); full.catch(() => {});
+        const fv = await firstView();
+        if (fv && !view) { const hit = fv.entries.length ? matchRecord(fv.entries, text) : null; return hit ? text + gaugeBoxHtml(hit, fv.defs) : text; }
+      }
       const v = await ensureView();   // 메시지마다 불리므로 저장소는 처음 한 번만 읽는다(캐시). 게이지가 없으면 바로 돌려준다
       if (!v.defs.length) return text;
       const r = matchRecord(v.entries, text);

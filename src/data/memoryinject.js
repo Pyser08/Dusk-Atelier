@@ -1,9 +1,13 @@
 // 장기기억 주입 훅: 요청 사본에만 [Dusk Memory] 블록을 넣는다(저장 데이터 불변).
+// 0.3.75 영어 출력(#36): 기억 블록은 한국어로 쌓이지만, 응답은 영어로 쓰라고 못박는다(기억 낱말을 영어로 옮겨 쓰게)
+export const LANG_NOTE_EN = "[Language] The memory notes above may be written in Korean. Write your reply entirely in English; translate names of places, items and feelings from the notes naturally, and keep character names as they appear in the story.";
+const langNote = (text, lang) => (text && lang === "en" ? `${text}\n${LANG_NOTE_EN}` : text);
 import { cleanForMemory, cleanForRecall } from "../engine/cleantext.js";
 import { logFailure, logEvent } from "./memlog.js";
 import { extractMessageText, isUserMessage } from "../engine/chattext.js";
 import { buildBlock, insertBlock, injectVerdict, upsertLoreEntry } from "../engine/memoryinject.js";
 import { scaleBlock, wikiAware } from "../engine/memoryscale.js";
+import { userCycleSection } from "../engine/usercycle.js";
 import { nsfwSection } from "../engine/nsfwprofile.js";
 import { genreSection } from "../engine/genrelore.js";
 import { readGenreOpt } from "./genrelore.js";
@@ -109,6 +113,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       // 1:1 봇은 자기 이름을 잘 안 써서 이름 찾기만으론 빠졌다 → 기억 블록에 든 인물·봇 캐릭터도 장면 인물로
       const present = [...(built.manifest?.included ?? []).filter((x) => x.kind === "person").map((x) => x.name), character?.name].filter(Boolean);
       add(nsfwSection(folder, recent, 4, { present }));
+      add(userCycleSection(folder));
       // 사람다운 항목·몸과 마음 상태(엔진 계산) — 최근 글에 이름이 나온 인물 + 장면 인물
       { const low = recent.normalize("NFKC").toLowerCase();
         const here = [...present, ...Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character" && [d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").length >= 2 && low.includes(String(n).normalize("NFKC").toLowerCase()))).map((d) => d.title)];
@@ -141,7 +146,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const text = applyLore(raw, folder?.lore);  // 주입 로어 편집(줄 수정·숨김·내 로어)
     if (manifest && text !== raw) manifest.tokens = loreTokens(text);
     if (mark && text && idx.settings.inject.plus !== false && manifest?.recordIds?.length) markUsed(character, chat, manifest.recordIds, msgs.length);
-    return { text, raw, manifest, position: idx.settings.inject.position, reason: text ? "" : "empty", coveredAt: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : -1, trim: idx.settings.inject.trimOld !== false ? Math.max(4, Number(idx.settings.inject.trimKeep) || TRIM_KEEP) : 0 };
+    return { text: langNote(text, idx.settings.inject.lang), raw, manifest, position: idx.settings.inject.position, reason: text ? "" : "empty", coveredAt: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : -1, trim: idx.settings.inject.trimOld !== false ? Math.max(4, Number(idx.settings.inject.trimKeep) || TRIM_KEEP) : 0 };
   }
   async function rawRecall(folder, msgs, character, chat, query, s) {
     if (!String(query ?? "").trim()) return null;

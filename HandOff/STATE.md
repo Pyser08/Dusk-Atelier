@@ -80,7 +80,129 @@
 - 함께 들어감: memory-followup 브랜치의 충분성 검사(memoryinject followup, 기본 꺼짐) 커밋 안 된 작업.
 - 남은 아이디어(Librarian 참고): 재생성 갈래별 리비전 태그, 예산 부족 시 덜어 내는 순서.
 
+## 2026-11-30 · 0.4.0 (미배포, 버전 안 올림)
+- 신고 #44: 기록기 past 줄을 '본문·입력·로어북에 명시됐을 때만'으로(성격·나이로 짐작 금지). nsfwlife: L.pastIgnore·b.userSet이면 past 보고 무시, lifeView도 숨김, 횟수 0인 상대는 목록에서 뺌. lifecards 몸·마음 고치기: 성인 프로필 past 상대도 보이고 '지우기'(pastIgnore).
+- 신고 #45: memlog explain — 'API 키가 비어 있음'(리스 보조 모델이면 보조 모델 설정 안내).
+
+## 2026-11-29 · feat/rune-overlay (v2.2.73 + memory 0.3.76)
+- app.js ctx.dialogAnywhere(fn(host)): Dusk 창 숨긴 채 root만 보이고 showContainer — 루네 창을 리스 화면 위에 바로(예전 본체면 Dusk 창 열고 띄움). mainDom 직접 그리기는 입력칸 값을 읽을 길이 없어 안 씀.
+- askui: 묻는 모델 dusk.rune.model = submodel(기본)|model|dusk(정리 노트). runeask RUNE_LORE 성격·말버릇·금지어·예시 대화 4개, [표정:…] → splitMood로 얼굴.
+
+## 2026-11-29 · feat/memory-0.3.75 (v2.2.72 + memory 0.3.75)
+- engine/memcare.js: NPC 후보함(folder.extra.npc, droppedInfo·noteCandidates, 5번째 제안), findSplits/mergeSplits(emo·talk·faces·extra.ties, {{user}}/유저 이름), healthOf. memoryturn: dropCreates 지점에서 후보 저장, care(실패 기록 1·5·20분 자동 다시, retryNow, pending).
+- ui/screens/memory/careui.js(기억 돌보기, 기억 홈 바로가기), askui.js(루네에게 묻기, 막대 'ask' 칸 order 25·기억 홈), engine/runeask.js(RUNE_LORE·searchMemory·askMessages).
+- 응답 언어 inject.lang=en → 기억 블록 끝 LANG_NOTE_EN.
+- 연동: duskbridge addMethod(+globalThis.__duskBridge, dusk.addons), data/memorybridge.js memory.* 22개, docs/interop/dusk-api.md.
+- [ ] 실기기: 막대 세 번째 칸이 Dusk 창을 연 뒤 루네 창을 띄우는지, 외부 플러그인에서 memory.search·ask 호출
+
+## 2026-11-29 · feat/report-shots (v2.2.71 + 허브 0.6.0)
+- 신고 사진: ui/shotpack.js packShot(긴 변 1600, 세로 2.5배↑는 폭 1080, WebP 0.8→0.7→0.6 / JPEG, 1MB 넘으면 0.75배씩), bugreport.js 첨부·붙여넣기·썸네일, hub.js sendShot(신고 키). 허브 POST /api/report-shot(키 확인·1시간 안·1MB·3장·매직 바이트), GET /api/admin/shots/:no/:i(로그인), 상세 화면 사진, done 30일 뒤 삭제(6시간마다), 신고 삭제 시 파일도, 디스코드엔 장수만.
+
+## 2026-11-29 · fix/v2.2.70 (v2.2.70 + memory 0.3.74)
+- GitHub #21: jevmodal 기다리는 시간 칸(timeoutMs). wiki-retrieval WIKI_PLACEHOLDER [Dusk.wiki]·stripWikiPlaceholder, replaceWikiMarker(…, role), inject.wikiRole(설정 화면), memoryturn에서 위키 안 넣은 턴에도 자리표시자 지움.
+- featurefill: autoFill(confirmPrevious에서, 채팅당 20분 1회, inject.autoFill=false면 끔), botContext(설명+인물 이름 나오는 로어북), race는 모든 인물(인간 포함), filled.raceNames로 새 인물만 다시. 예전 filled.race만 있는 채팅은 그대로.
+- castfilter loreCast: 로어북 영문 이름 hangulReadings를 키로.
+- [ ] 로어북에 없는 지어낸 NPC는 loreOnly(기본 켜짐) 때문에 여전히 문서 안 생김 — 기본값 결정 필요
+- [ ] 매 턴 기록기의 race 줄은 여전히 최근 대화만 봄(덮어쓰기로 틀리는지 확인)
+- [ ] #40 파이어폭스 줄바꿈 재현 못 함 · #43 Writer 300초 초과(모델 속도)
+
+## 2026-11-29 · fix/report-35-41 (v2.2.69 + memory 0.3.73 · cards 0.1.12 · innerthought 0.1.6)
+- #41: innerthought words() — 해시 조각(숫자 있는 hex)이 섞인 이름이면 숫자 없는 hex 조각(bfab)도 버림(cleanEmo·emotionWords·assetEmotions).
+- #38: gaugeIdea에 who, 이름·설명은 일반적으로. design()에 scope(all|이름들) → all이면 특정 인물 언급 금지. 상세 정보 탭 제안 카드에 '이 인물만'.
+- #35: setTalk/setFace가 같은 쌍의 별칭 키 기록을 지움(dropAliases), setTies(…, K)도 같은 쌍 정리, tiesWith는 잠긴 me 기록 우선. writer-apply: manualEdited 섹션은 자동 기록이 덮어쓰지 않음(수정 창 문구도 바꿈).
+- #42: pairView feelOf — 같은 쌍 emo 기록이 여럿이면 log 최신순으로 고름. 저장 키가 {{user}}/유저 이름으로 갈라지는 근본 원인은 남음.
+- GitHub #20: embed.js — 버킷별 unpack 캐시(vecOf), 벡터 저장 1.5초 모아 폴더당 하나씩(persist).
+- [ ] #40 파이어폭스 속마음 켜면 3글자마다 줄바꿈 — 재현 못 함(details inline-flex 의심)
+- [ ] #42 근본: emo 저장 키 별칭 합치기 + 기존 데이터 정리
+- [ ] GitHub #20 나머지: inject.raw UI 토글, current()·main-wiki-hook 타임아웃
+
+## 2026-11-27 · fix/report-29-31 (v2.2.68 + memory 0.3.72 · aibuild 0.1.12 · easylore 0.1.1, 미배포)
+- PocketRisu 1.18.0 dbWrite 임시 대응: `src/data/dbwrite.js`(main.js에서 모든 쓰기 감쌈) — 메뉴 등록 뒤·첫 쓰기 전 requestPluginPermission("dbWrite") 한 번(반환값 무시), 묻는 동안 읽기 대기, 같은 대상 쓰기 직렬화, 오류에 dbWrite 있으면 한 번 재시도(채팅은 메시지가 늘었으면 안 함), 최종 실패는 한국어 안내. 포켓리스가 규칙을 고치면 지워도 됨.
+- 호감도 HUD: 봇 쓰기 성공 뒤 설정 저장. 에셋 폴더 삭제/이동/삭제·모듈 '이 채팅에서 해제' 오류 처리.
+- 신고 #29: memoryfile planRemap/listLocalChats — 다른 기기 파일을 봇·채팅 이름·채팅 ID로 맞춤, 여러 채팅 파일도 열린 채팅에 넣을 기억 고르기.
+- 신고 #30: 로어북 '여러 개 고르기' 버튼 노출, '규칙 한 번에 바꾸기'(ui/screens/lorebulk.js, engine bulkRule), 규칙 scanTag(태그 안만, JS·Lua 동일). enableRule/disableRule은 engine/lorerules.js로 옮기고 editor.js에서 다시 내보냄.
+- 버그 신고 → '버그 신고 · 기능 건의'(건의는 글 앞에 [기능 건의] 붙여 허브 형식 그대로).
+- 사용자 요청(업데이트 로어 합치기): engine/textmerge.js mergeKeepMine(줄, 줄이 3개 이하면 문장 단위 LCS; 내 글만 있는 덩어리=유지, 새 글만=넣기, 둘 다 바뀐 자리=내 것). tideplan canMerge/mergedLore/applyMerges, legacy 비교 화면 choice "merge"·미리보기·'고친 로어북 모두 합치기'. 기준은 지문뿐이라 진짜 3-way는 아님(기준 글 저장은 남은 일).
+- 신고 #32: castfilter inCast 키는 이름 앞(startsWith)만, 인물 삭제가 people 기록도 지움(기록만 있는 인물도), 호칭 여러 개·상황별(callForms/callPhrase, setTalk 120자).
+- 신고 #31(Proton 문서, ~/.cache/ms-playwright 헤드리스 크롬 + /tmp/r5s playwright-core로 읽음): data/domlisten.js listen/runOffs — 상태창(cardoverlay: 이름 span 고유 ID·sweep, 스트리밍 중 안 닮, 열기 seq, 닫을 때 card-ov 모두 지움), aistopbtn·retrytoast·hostupdate·floatbtn·watch(캐릭터 추가 창) 리스너 떼기. duskbridge·애드온 업데이트 확인은 숨김 중 쉼. charimg 썸네일 80개 LRU, turninfo Set 정리.
+- [ ] 실기기 확인: PocketRisu 1.18.0 권한 창, 순정 RisuAI 3일 재확인 타이머 갱신 여부
+
+## fix/report-20-21 · 11-25 신고 #20·#21 → v2.2.62 + 장기기억 0.3.69 + 인물 속마음 0.1.4
+- #20: innerthought assetEmotions(에셋 → 감정 낱말만)·cleanEmo(화면 이름표만, 저장 글은 그대로). #21: inject.wikiPosition → replaceWikiMarker 세 번째 인자(기본 afterSystem). 신고 창에 아카 #번호 안내. 테스트 tests/report20-21.test.js.
+
+## fix/report-19 · 11-25 신고 #19 → 장기기억 0.3.68
+- scenenow.js: 이어지는 장면(changed=false)의 sc.when을 버려 시간이 멈췄다 → scene.nowWhen(when은 시작 시각 그대로). sceneOf·previousScene.when이 nowWhen 먼저, 뒤로는 안 감(자정 넘김만). 손으로 고치면 nowWhen 지움. 리롤·삭제해도 nowWhen은 안 되돌림. 테스트 tests/report19.test.js.
+
+## fix/report-18 · 11-25 장면 상태창 이름 → 장기기억 0.3.67(미배포)
+- linkHtml chip/pid: 알약은 summary에만, 펼침 summary에도 data-pid·dusk-pid → cardoverlay가 화면 위 창으로 띄우고 펼침 칸(dusk-pcb-)은 감춤. namelinks checkSpans 5·10·20초, 이름을 찾으면 화면 위로 복귀, 내용 없음(null)은 실패로 안 봄. ::before 고정 막은 리스 메시지 층에 갇혀 쓰지 않음.
+
+## fix/report-18 · 11-25 신고 #18 → 인물 속마음 0.1.3(미배포)
+- innerthought.js fix(): 값 안의 <img="…">·'>'·굽은 따옴표·&lt;·dusk_thought·안 닫힌 태그를 바로잡아 읽음. 신고자의 실제 응답은 못 봄. 체내 정액량은 다시 보내 준다고 해서 안 고침(위키 문서 없는 인물은 기록 안 됨 — 확인 거리). 테스트 tests/report18.test.js.
+
+## fix/erosync-retire · 11-25 → v2.2.61
+- addons.js RETIRED: boot에서 erosync 코드·인덱스 삭제(저장 값 erosync_*·dusk.erosync.* 유지, 커스텀 애드온은 안 건드림). publish-addons: 버전이 그대로인 애드온은 직전 공개본 유지(heldAddons).
+
+## chore/addons-keep3 · 11-25 jsDelivr 50MB 초과
+- addons 브랜치가 220MB라 jsDelivr가 새 파일을 403으로 거부. tools/addons-prune.mjs: 애드온마다 .mjs 최근 3개(addons/history.json 순서), 45MB 넘으면 배포 중단. 손으로 addons 브랜치에 올릴 때도 pruneModules를 쓸 것.
+
+## fix/report-13 · 11-25 신고 #13·#14 → v2.2.60 + 장기기억 0.3.66
+- #13: chat-scope scopeIsCopy(분기 표식 → 목록 위쪽이 사본), 갈라진 범위 키 = chat.id(겹치면 새 id), memoryrunner splitCopy(위키 꺼진 봇도 기록 전에 가름), adoptFolder가 위키 scope.chatKey도 바꿈. 이미 섞이거나 빠진 기록은 자동으로 되돌리지 않음.
+- #14: turninfo 표시 훅이 배경 HTML에도 불려 claimDice가 주사위를 줌 → 지금 채팅의 글인지 확인(inChat). 저장된 잘못된 기록도 안 보임.
+- #15~17: 신고자가 안 고쳐도 된다고 함(페르소나 없는 장면의 AI 오판) — 안 고침. 테스트 tests/report13-14.test.js.
+
+## fix/report-22-24 · 11-26 신고 #22·#23·#24 → v2.2.63 + 장기기억 0.3.70
+- #22: 모든 페르소나 이름을 나로 묶던 것 → engine/pastpersona.js liveUserNames(username·고른 페르소나만), data/liveusernames.js. 코어 usernames.js userNameList는 그대로. 이미 합쳐진 기록은 안 되돌림.
+- #23: 코드 버그 아님 — 보조 모델이 미성년 관련 성적 내용 거절. recorder ask()가 거절 문장·안전 필터 오류를 `검열:`로 알리고 재시도 안 함. 나이 판정 코드(people-metric-ai)는 사용자 결정대로 그대로 둠.
+- #24: nsfwcard 편집창(flex column)에서 textarea가 0px로 줄던 것 → styles.js #rb-nsfw-editor>*{flex-shrink:0}.
+
+## fix/report-11-p2 · 11-24 신고 #11 남은 P2 → 장기기억 0.3.65(애드온만)
+- peekIndex(읽기 전용 — 고치면 안 됨) · scenes bySit · affhud 캐릭터 공유(3초) · cardoverlay 키 해제 · settings 숫자 조용히 저장 · personv2 acc 지연 부착 · relmap glow. 테스트 tests/report11-p2.test.js.
+- 보류: 요청 직전 위키 가드(다른 채팅 기록 위험, 호스트 범위 조회 API 확인 전), watch·위치 메타(호스트 API 필요), 훅 순서·Cellar·bridge(이득 미측정), mdetail 직렬, subtabs·icons 지연, 글꼴, scenes 점진 생성·레거시 해시. Android Firefox 두 번째 글자 재현 못 함.
+
+## fix/report-12 · 11-24 신고 #12 → 장기기억 0.3.64(애드온만)
+- useralias.js: 이름 표·로마자 읽기, foldUserNames(기록기 줄의 이름 칸 → {{user}}), 나 화면 ‘나의 다른 이름’(folder.userAliases). 이미 갈라진 위키 문서는 자동으로 합치지 않음(인물 합치기).
+
+## remove/report-chat · 11-24 채팅 기능 제거 → v2.2.59 + 허브 0.5.0
+- 커뮤니티 규정 때문에 사용자가 제거 결정. 다시 만들지 말 것. /api/chat은 410. 옛 대화(reports.json의 chat)는 지우지 않고 어디에도 보여 주지 않는다.
+
+## fix/report-11 · 11-24 신고 #11(성능 2차) → v2.2.58 + 장기기억 0.3.63
+- baseApi 등록표(addonscope) · 게이지 첫 표시(gauge firstView) · prefs.noteUi/flushUi · 기록·기능 찾기 입력 칸 유지 · 관계도 유휴 정지(canvas activity/wake) · 설정 병렬 읽기 · relmap 선표시 · 시작 상태 무변경 저장 생략 · hub 본문 제한 · 일기 시각. 테스트 tests/fix-report11.test.js.
+- 같은 릴리스: cyclegender.js(TS 월경), useradult.js(나의 욕망·이상성향 f.userAdult), DOM append null 3곳. 테스트 tests/adult-ts.test.js.
+- 남음(P2): affhud 캐릭터 공유, main-wiki-hook 가드, peekIndex, cardoverlay keydown·속성, mdetail 직렬, 훅 순서·테마 DOM·Cellar, watch 요약, personv2 지연 생성, scenes 묶기, settings redraw·글꼴·bridge, 메타 조회, 관계도 gradient. Android Firefox 2번째 글자 증상은 재현 못 함.
+
+## fix/report-10 · 11-24 신고 #10 → 장기기억 0.3.62
+- recorder.js plainLines: 1단계 답이 JSON {"lines":[…]}이면 nsfwFrom·humanFrom·extraFrom·driveFrom·women 선언이 0줄이던 것(parseLines·cycleFrom만 풀어 읽었음). nsfwturn applyLifeTurn: cursor가 없으면 life.turn·0으로 반영. 테스트 tests/fix-report10.test.js.
+
+## feat/report-chat · 11-24 신고별 채팅 → v2.2.57 + 허브 0.4.0
+- 롱폴링(/api/chat), reportchat.js, 나가기·다시 채팅. 모바일 종이 안 보이는 원인은 못 찾음.
+
+## fix/report-7 · 11-24 신고 #7 → v2.2.56
+- 상태 칩(turninfo.js): setInnerHTML이 x-dusk를 지워 빈 칩이 쌓이던 문제. 요소를 직접 만들고 차례로 그린다.
+
+## fix/report-6 · 11-24 신고 #6 → v2.2.55
+- 업데이트 비교 화면: safeDiff 상한, 표시 20만 자, 사본 업데이트 다시 그릴 때 봇 재사용. OOM은 재현 못 함(신고자 확인 대기).
+
+## fix/report-5-p3 · 11-24 신고 #5 2·3차 → v2.2.54 + 장기기억 0.3.61
+- settlescope.js: settle 뒤 주기·호감도 동기화는 위키 런타임 범위로 폴더 1번만 읽음(캐릭터·채팅 통째 읽기 4번 제거, 쓰기 전 same() 확인) · namelinks/charimg: 썸네일은 화면 위 방식이면 상태창 열 때(0.7초 상한), 펼침 방식은 그대로 · cardoverlay: 통합 사전 검색 + 2.5→5초 간격.
+- 테스트 tests/report5-phase3.test.js · memoryturn.test.js settle 4건(옛 코드는 채팅을 바꾸면 다른 채팅 감정이 섞였음). 위키 가드·인덱스 파싱은 안 바꿈.
+
+## fix/report-5 · 11-24 신고 #5 성능 2차(미배포 · 1차는 v2.2.53 + 장기기억 0.3.60)
+- lorerules prepareReroll: getCurrentLorebookEntries가 있으면 규칙부터 보고 없으면 채팅을 읽지 않음, 표시 때 위치 묻기는 합침 · apiread: baseApi로 원본·애드온 api가 읽기를 공유 · startgate.js + addons.boot({onIndex,onSettled}): 장기기억이 켜질 때까지 표시를 통틀어 최대 3초 기다림(넘기면 원문, 다시 그리기는 없음).
+- 테스트 tests/report5-phase2.test.js. 배포할 때 버전·CHANGELOG를 올릴 것.
+
+## fix/report-4 · 11-24 신고 #5 성능 1차(미배포)
+- memoryrunner recentCheck: next면 채팅 읽기 전 종료 · memorystore3 raw 캐시: TTL은 완료부터, 읽는 중 공유(60초 상한) · addons/memory watchPersona·autoMergeSame: peekFolder로 먼저 보고 바뀔 때만 updateFolder(personas.js personaNeedsNote) · affhud tick: 켠 HUD가 없으면 통째 읽기 생략(settle은 호감도·주기 동기화 때문에 유지) · floatbtn(코어): 이동 리스너는 누르는 동안만, hide에서 모두 해제.
+- 테스트 tests/report5-perf.test.js. 배포: 코어 2.2.53(floatbtn·종) + 장기기억. 운영 허브는 0.3.0으로 교체함(AUTO_UPDATE=0 — main에 0.3.0이 들어간 뒤 다시 켤 것, 안 그러면 0.2.0으로 되돌아감).
+
+## fix/report-4 · 11-24 허브 신고 상태 알림(미배포 · 허브 0.3.0)
+- 허브 server/dusk-hub/hub.cjs: onReport가 확인 키(r.key, 12바이트 base64url)·changedAt·reply 저장 → {no,key,changedAt}. `POST /api/report-status {keys}` → [{key,no,status,reply,changedAt}](내용 없음, safeEq 비교, IP당 30/시간). 관리 PATCH reply(한 줄 300자)·상태 바뀔 때 changedAt. 관리 목록·PATCH 응답에서 key 빼고 hasKey만. 관리 화면 신고 상세에 ‘답장’ 칸. VERSION 0.3.0(0.2.0부터만 자동 업데이트 — 운영 허브가 0.1.0이면 한 번 직접 교체).
+- 플러그인 src/data/hub.js: REPORT_STATUS·hasUnseen(순수), sendReport가 기기 저장소 dusk.hub.mine에 {no,key,at,title} 30개까지, checkReports({force})(하루 1회 dusk.hub.mineChecked, 신고 없으면 안 보냄)·myReports·markSeen·onReports. src/ui/screens/reportbell.js: 헤더 종(app.js rb-spacer 뒤) — 신고 없으면 숨김, 시작 30초 뒤 확인, 새 소식 점, 누르면 강제 확인 후 목록·답장 → markSeen. 아이콘 bell(icons.js), CSS styles.js .rb-bell*.
+- 검토 수정: 종은 reportBell(() => ctx)로 만들고 main.js가 ctx.reportBell.attach(hub)(ctx 선언 전 접근으로 앱이 안 켜지던 문제). markSeen(보여 준 목록)은 서버 changedAt으로 기록, 확인 실패는 하루를 쓰지 않고 1시간 뒤 재시도·화면 안내, 신고와 확인이 겹쳐도 덮지 않음.
+- 테스트 tests/hub.test.js 5건·reportbell.test.js 1건. 안내서 faq.html 질문 1개. CHANGELOG는 버전 섹션이 없어 안 씀(배포 때 함께).
+- 미확인: 실제 허브 서버·리스 화면에서 종 모양(e2e smoke 4건 실패는 이전부터). 옛 신고(키 없음)는 종에 안 나옴.
+
 ## lore-lua (2026-11-23, regress-rename e1c7c040에서 분기) — 로어북 규칙 Lua 엔진 · **v2.2.44 릴리스**(아카 글 docs/arca/lorelua-2.2.44.html + img/lorelua-2.2.44/, e2e run-lorelua)
+- **11-24 버그리포트 → v2.2.45 + 장기기억 0.3.56 배포(minCore 2.2.45)** · HOT_RE 2차 좁힘 뒤 허리를 흔들·하나가 되어·되었다+침대는 다시 잡음.: ① memorybutton.js 재수출만 하던 MEMORY_BUTTON_KEY·loadMemoryButtonOn을 import 후 export(부팅마다 ReferenceError) ② namelinks userish: fresh currentChat·getChatFromIndex 대신 캐시된 cur + readChat(공유), 첫 표시는 charOf에서 읽은 캐릭터의 열린 채팅으로 유저 글 목록 ③ apiread read(…fresh): fresh도 읽는 중인 같은 요청에 합류, memoryswitches fresh도 readChar 경유 ④ lorerules onDisplay: 출력 훅이 있으면 새 출력·입력·채팅 위치 변경 때만 리롤 준비 ⑤ gauge ensureView 진행 중 promise 공유 + memorystore3.peekFolder(같은 원문 파싱 재사용, 읽기 전용) ⑥ addons.adopt 기능별 표시 dusk.addon.adopted.v2.<id>(옛 전체 표시는 LEGACY_ADOPTED 6개만 끝난 것으로) ⑦ 성인 기록: memoryturn nsfw를 rawSnapshot도 보도록(봇별 공통 설정 commonByBot이 꺼져 있으면 화면에선 켜져도 기록 0) · act 줄 times(횟수, actTimes 1~20) → tickLife가 times만큼 셈 · NSFW_LITE_STAGE1에 act 줄 · HOT_RE 완곡 표현·“N번 했다” 추가. 테스트 tests/fix-1124.test.js·addons·nsfwlife. 애드온 dist는 다시 빌드 안 함(배포 때 build-addons + 장기기억 버전 올리기). 실기기 미확인.
 - **목표**: Dusk 로어북 규칙(da_rule)을 봇·모듈 트리거(Lua)로 같이 넣어 플러그인 없이 동작 + Dusk로 열면 그대로 편집. 원본은 da_rule, Lua는 결과물.
 - **실행 시점(확인)**: Lua onInput·listenEdit('editInput')은 로어북 조립 전, onStart는 후. RisuBard 소스(index.svelte.ts loadLoreBookV3Prompt 2194 < start 2986, DefaultChatScreen 810 input) + PocketRisu 실기기 시험(LORE in=1 st=0). editInput은 이번 입력 글을 받고 setChatVar 권한 있음. RisuAI 원본은 미확인.
 - 파일: src/engine/lorelua.js(loreLuaData·buildLoreLua·syncLoreTrigger·luaCoveredRids·unsupportedRules, LUA_ENGINE = lorerules evaluate·applySets·evalExpr + data/lorerules decide·prepare 이식) · editor.js(로어북 탭 ‘플러그인 없이 동작’ 버튼, commit 때 syncLoreLua) · data/lorerules.js(Lua가 맡은 rid는 JS가 건너뜀 luaCovered 15초 캐시, da_state f·t는 맡은 rid만 바꾸는 mergeHist) · tests/lorelua.test.js(wasmoon으로 JS와 상태 비교: 5 시드·리롤·이름 경계 3종, ../RisuBard/node_modules/wasmoon·public/lua/json.lua 필요, 없으면 skip)

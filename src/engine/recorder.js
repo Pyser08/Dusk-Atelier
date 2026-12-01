@@ -1,3 +1,4 @@
+import { refusalText, blockedError, isCensored, censorMessage } from "./refusal.js";
 // Dusk 기록기 (2.0.0) — 리수폿 '기록하기(Writer)'를 대신하는 짧은 단계별 기록. 순수 함수만 둔다.
 //
 // 왜: 리수폿 Writer 지침은 빈 위키에서도 11만 자가 넘고(규칙 묶음 20여 개가 같은 무게), 출력은 entry_ref·target_refs·evidence_refs를
@@ -10,6 +11,7 @@
 import { sideEntries } from "./memorytrust.js";
 import { sameKoreanPerson } from "./namekr.js";
 import { scaleDelta } from "./gaugemult.js";
+import { foldUserNames } from "./useralias.js";
 import { seedFirst, seedLewd } from "./adultseed.js";
 import { stripThoughts, JSON_FALLBACK, isNoneReply as coreNoneReply, parseLines, fromStage1, fromStage2, linesStage2, linesStage2Group, splitGroupReply, LINES_STAGE1, LINES_STAGE1_MIN, quoteOk, focusText, knownInText, failureKind, RETRY_NOTE, coerceInt } from "./memorylines.js";
 import { canonNameKo as canonName } from "./namekr.js";   // addon-rebuild: 한국 이름 성 한 글자(하연=지하연)까지 맞춤
@@ -83,11 +85,13 @@ export { stripThoughts } from "./memorylines.js";   // 2.2.4 공용으로 옮김
 // 3.0.8: 호출층(llm-client)은 빈 응답을 예외(code empty-model-response)로 던진다 — 추론만 하다 끝난 경우라 다시 묻는다(다른 오류는 그대로 던짐).
 // tries: 최대 호출 횟수(1단계 3, 인물 2 — 추론 모델이 실패할 때마다 수만 토큰을 쓰므로 인물 단계는 한 번만 다시 묻는다).
 async function ask(call, msgs, parse, { minimal = null, tries = 3 } = {}) {
-  const once = async (m) => { try { return stripThoughts(await call(m)); } catch (e) { if (e?.code === "empty-model-response") return ""; throw e; } };
+  const once = async (m) => { try { return stripThoughts(await call(m)); } catch (e) { if (e?.code === "empty-model-response") return ""; if (blockedError(e) && !isCensored(e)) throw Object.assign(new Error(censorMessage(`모델 제공사가 요청을 막았어요 — ${cut(e?.message ?? e, 160)}`)), { code: "recorder-refused", cause: e }); throw e; } };
   let raw = await once(msgs);
   for (let k = 0; k < tries; k++) {
     const got = parse(raw);
     if (got) return got;
+    const no = refusalText(raw);   // 신고 #23: 거절 문장은 형식 오류가 아니라 검열 — 다시 묻지 않는다
+    if (no) throw Object.assign(new Error(censorMessage(`모델이 기록을 거절했어요 — ${no}`)), { code: "recorder-refused" });
     if (k === tries - 1) break;
     const kind = failureKind(raw);
     const next = (k === 1 || kind === "truncated") && minimal ? [{ role: "system", content: minimal }, msgs[1]] : [...msgs, ...(kind === "empty" ? [] : [{ role: "assistant", content: String(raw ?? "").slice(0, 1500) }]), { role: "user", content: RETRY_NOTE[kind] }];
@@ -148,7 +152,7 @@ export function deepMenu(run) {
 export const CYCLE_STAGE1 = [
   "",
   "",
-  "Cycle tracking is on — ALSO write these lines, only for characters who are women and appear in newest:",
+  "Cycle tracking is on — ALSO write these lines, only for characters who are women now (incl. turned female) and appear in newest:",
   "women|Name, Name      REQUIRED in every reply, exactly one line: every woman (never {{user}}, the player — even when {{user}} is a woman) who appears in newest, or women|none when no other woman appears",
   "woman|Name      every woman who appears in newest (one line each)",
   "sex|Name|male partner|used, outside or none      vaginal intercourse with a man in newest, one line per man. Count it also when it is clearly implied (a time skip right after undressing in bed, waking up together after it, narration saying they did it, semen inside her). Not oral, anal or hands only. used = condom, pill, IUD or other contraception clearly shown; outside = he clearly pulled out or finished outside her; none = everything else, including when nothing is said",
@@ -163,7 +167,7 @@ import { EXTRA_STAGE1, MARK_STAGE1, CUM_STAGE1, STATUS_STAGE1, OUTFIT_STAGE1, WE
 import { RACE_STAGE1 } from "./races.js";   // 0.3.22 소문·목표·세계 문서·몸 흔적
 // addon-rebuild: 채팅별 성인 프로필(체위·장소·성적 수치) 변화 — 성인 항목이 켜졌을 때만 1단계에 줄 두 개를 더 받는다. 대부분의 턴엔 아무 줄도 없다.
 // 2.2.30: 성적인 장면인지(성인 줄을 다 물을지) — 글에 성적 행위·노출·애무 낱말이 있으면. 놓치면 그 턴 체위·약점 기록만 빠지고 욕구·피로는 늘 묻는다
-const HOT_RE = /섹스|성관계|관계를 (?:가졌|맺)|삽입|사정|절정|오르가즘|애무|신음|젖꼭지|유두|가슴을 (?:만|주무|움켜|핥|빨)|알몸|나체|벗(?:기|겼|었|은|어)|속옷|팬티|브라|허벅지 ?안|사타구니|성기|음경|자지|보지|클리|질 ?안|항문|엉덩이를 (?:만|주무|움켜)|핥|빨(?:았|아|고)|펠라|커닐|자위|발정|흥분(?:해|한|된)|야하|음란|키스|입맞|입을 맞|자국을 남|키스 ?마크|목덜미|혀를 (?:섞|넣)|쓰다듬|끌어안|껴안|\b(?:sex|fuck|cum|orgasm|moan|naked|nude|nipple|penis|cock|pussy|clit|blowjob|lick|kiss|aroused|horny)/i;
+const HOT_RE = /섹스|성관계|정사(?:를|가|를 나|에 빠)|교미|몸을 (?:섞|겹|허락)|살을 섞|하나가 (?:되었|됐|되어)(?=[^\n]{0,20}(?:몸|침대|이불))|허리를 (?:흔들|움직|쳐)|밤을 (?:보내|보냈|함께)(?=[^.\n]{0,30}(?:침대|이불|알몸|몸))|잠자리를 (?:가|같이|함께)|동침|질내|안에 (?:쌌|사정)|정액|애액|체위|정상위|후배위|기승위|\d+ ?(?:번|회|차례)(?:나|이나)? (?:했|하고 나|사정|관계|절정)|관계를 (?:가졌|맺)|삽입|사정|절정|오르가즘|애무|신음|젖꼭지|유두|가슴을 (?:만|주무|움켜|핥|빨)|알몸|나체|벗(?:기|겼|었|은|어)|속옷|팬티|브라|허벅지 ?안|사타구니|성기|음경|자지|보지|클리|질 ?안|항문|엉덩이를 (?:만|주무|움켜)|핥|빨(?:았|아|고)|펠라|커닐|자위|발정|흥분(?:해|한|된)|야하|음란|키스|입맞|입을 맞|자국을 남|키스 ?마크|목덜미|혀를 (?:섞|넣)|쓰다듬|끌어안|껴안|\b(?:sex|fuck|cum|orgasm|moan|naked|nude|nipple|penis|cock|pussy|clit|blowjob|lick|kiss|aroused|horny)/i;
 export const isHotText = (t) => HOT_RE.test(String(t ?? ""));
 // 원문에서 성적인 낱말이 든 첫 문장(그대로 인용, 120자까지) — 없으면 ""
 export function hotQuote(t) { const s = String(t ?? "").split(/(?<=[.!?。…\n])/).map((x) => x.trim()).find((x) => HOT_RE.test(x)); return s ? s.slice(0, 120) : ""; }
@@ -176,7 +180,9 @@ export const NSFW_LITE_STAGE1 = [
   "gauge|Name|lust or fatigue|+n or -n (max 30)|exact quote      arousal never rises on its own — write lust only when newest moves this character's arousal; fatigue for real exertion or rest",
   "sleep|Name",
   // 11-22 버그리포트: 과거 경험·체내 정액량이 하나도 안 쌓였다 — 둘 다 성적인 낱말이 있는 응답에서만 물었다(2.2.30). 과거 경험은 평범한 대화에서 나온다
-  "past|Name|partner|count|stated or estimated      they had sex before the story (newest, user message or lorebook); estimate the count when none is given",
+  "past|Name|partner|count|stated or estimated      ONLY when newest, the user message or the lorebook explicitly says they had sex with that partner before the story; never infer it from personality, age, relationship or vibe. count = the number written; if no number is written use estimated with a small cautious count",
+  // 11-24 버그리포트: 성적인 낱말이 없는(완곡한) 응답이면 act 줄을 아예 묻지 않아 관계 횟수가 하나도 안 쌓였다
+  "act|Name|partner|sex or climax|Korean positions/plays used, comma separated or none|times      ONLY when newest or the user message shows they actually had sex / climaxed (also when clearly implied); times = how many times in this reply (use the number written, e.g. 3번 → 3; default 1)",
 ].join("\n") + CUM_STAGE1;
 export const NSFW_STAGE1 = [
   "",
@@ -184,10 +190,10 @@ export const NSFW_STAGE1 = [
   "Sexual profile tracking is on — ALSO write these lines only when newest clearly shows it (most replies have none):",
   "taste|Name|like or dislike|position, place or play|its plain Korean name|exact quote      a character newly shows liking or disliking a specific sex position, place to have sex or kind of play",
   "sexval|Name|eroticInterest, sexualSpontaneity, sexualOpenness or sexualMomentum|+1..+10 or -1..-10|exact quote      a clear change in that sexual trait shown in newest",
-  "act|Name|partner|sex, climax, kiss or touch|Korean positions/plays used, comma separated      one per character and partner",
+  "act|Name|partner|sex, climax, kiss or touch|Korean positions/plays used, comma separated or none|times      one per character and partner; times = how many times in this reply (use the number written in newest or the user message, e.g. 세 번·3회 → 3; default 1)",
   "sleep|Name",
   "gauge|Name|lust or fatigue|+n or -n (max 30)|exact quote      arousal never rises on its own — YOU decide it: write lust when newest actually moves this character's arousal (flirting, sexual tension, touch, their own desire or kink being touched, aphrodisiac → up; awkwardness, upset, fear, interruption, cold shower → down). Size it to what happened (small hint +2..5, clear tease +6..12, strong +13..30). Nothing sexual happened → no lust line. fatigue: exhaustion or rest",
-  "past|Name|partner|count|stated or estimated      they had sex before the story (newest, user message or lorebook); estimate the count when none is given",
+  "past|Name|partner|count|stated or estimated      ONLY when newest, the user message or the lorebook explicitly says they had sex with that partner before the story; never infer it from personality, age, relationship or vibe. count = the number written; if no number is written use estimated with a small cautious count",
   "zone|Name|Korean body part|0-3 (0 = numb, feels nothing there; 3 = weak spot — only when touching it clearly breaks their composure)|one-line Korean trait: how it reacts|exact spot, Korean (e.g. 왼쪽 귓불 뒤) — for 3 only      a sexually sensitive spot shows",
   "trait|Name|first, fantasy, voice, after, yes, no or contra|short Korean phrase      first time, fantasy, bed voice, aftercare, signs of liking/refusing, contraception attitude",
   "touch|Name|Korean body parts stimulated, comma separated      sexual stimulation of this character's body",
@@ -219,6 +225,24 @@ export function humanFrom(raw, known = [], allow = null) {
 }
 const EXT_TRAITS = new Set(["first", "fantasy", "voice", "after", "yes", "no", "contra"]);
 const HUMAN_TRAITS = new Set(["speech", "habit", "trigger", "dream", "secret", "love", "anger", "sad"]);
+// 11-24: act 줄 횟수(없거나 이상하면 1, 1~20). "3", "3번", "세 번", "x3" 모두 읽는다
+const KO_NUM = { 한: 1, 하나: 1, 두: 2, 둘: 2, 세: 3, 셋: 3, 네: 4, 넷: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10 };
+export function actTimes(v) {
+  const t = String(v ?? "").trim(); if (!t) return 1;
+  const d = t.match(/\d+/); if (d) return Math.max(1, Math.min(20, Number(d[0]) || 1));
+  const k = t.match(/^(한|하나|두|둘|세|셋|네|넷|다섯|여섯|일곱|여덟|아홉|열)/); return k ? KO_NUM[k[1]] : 1;
+}
+// 기록기 답을 줄 글로: JSON(코드펜스 포함)이면 안의 문자열을 줄로 편다. JSON이 아니거나 깨졌으면 원문 그대로
+export function plainLines(raw) {
+  const t = String(raw ?? "").replace(/```[a-z]*/gi, "").trim();
+  if (!/^[[{]/.test(t)) return String(raw ?? "");
+  try {
+    const acc = [], walk = (v) => { if (typeof v === "string") acc.push(...v.split(/\r?\n/)); else if (v && typeof v === "object") Object.values(v).forEach(walk); };
+    walk(JSON.parse(t)); return acc.join("\n");
+  } catch { return String(raw ?? ""); }
+}
+// sex 줄은 두 가지: 성별 변화(sex|이름|m·f|인용) / 월경 추적의 관계(sex|여성|상대|used·outside·none)
+const isSexChange = (f) => /^(m|f|male|female|남|여|남자|여자|남성|여성)$/i.test(f[2] ?? "") && !/^(used|outside|none|pull)/i.test(f[3] ?? "");
 export function nsfwFrom(raw, known = []) {
   const out = [];
   for (const line0 of String(raw ?? "").split(/\r?\n/)) {
@@ -228,9 +252,9 @@ export function nsfwFrom(raw, known = []) {
       out.push({ kind: "taste", posKind: k, name, preference: /dislike|싫/i.test(f[2] ?? "") ? "disliked" : "preferred", label: lab.slice(0, 60), quote: (q ?? "").slice(0, 160) }); }
     else if (tag === "sexval" && f[2] && f[3]) out.push({ kind: "sexval", name, key: f[2], delta: Number(String(f[3]).replace(/[^\d+-]/g, "")), quote: (f[4] ?? "").slice(0, 160) });
     else if (tag === "act" && f[3]) { const a = String(f[3]).toLowerCase(), act = /sex|관계|섹스/.test(a) ? "sex" : /climax|절정|사정|오르가/.test(a) ? "climax" : /kiss|키스/.test(a) ? "kiss" : "touch";
-      out.push({ kind: "act", name, partner: canonName(String(f[2] ?? "").trim(), known) || String(f[2] ?? "").trim(), act, labels: String(f[4] ?? "").split(/[,，、·]/).map((x) => x.trim()).filter((x) => x && !/^(none|없음|-)$/i.test(x)).slice(0, 4) }); }
+      out.push({ kind: "act", name, partner: canonName(String(f[2] ?? "").trim(), known) || String(f[2] ?? "").trim(), act, labels: String(f[4] ?? "").split(/[,，、·]/).map((x) => x.trim()).filter((x) => x && !/^(none|없음|-)$/i.test(x) && !/^\d+\s*(?:번|회|times?)?$/i.test(x)).slice(0, 4), times: actTimes(f[5] || (/^\s*\d+\s*(?:번|회|times?)?\s*$/i.test(f[4] ?? "") ? f[4] : "")) }); }   // 체위 칸을 비우고 횟수를 앞당겨 적어도 횟수로
     else if (tag === "sleep") out.push({ kind: "sleep", name });
-    else if (tag === "sex" && f[2] && /^(m|f|male|female|남|여|남자|여자|남성|여성)$/i.test(f[2])) out.push({ kind: "sex", name, g: /^(m|male|남)/i.test(f[2]) ? "m" : "f", quote: (f[3] ?? "").slice(0, 160) });   // 이야기에서 몸의 성별이 바뀜
+    else if (tag === "sex" && isSexChange(f)) out.push({ kind: "sex", name, g: /^(m|male|남)/i.test(f[2]) ? "m" : "f", quote: (f[3] ?? "").slice(0, 160) });   // 이야기에서 몸의 성별이 바뀜
     else if (tag === "touch" && f[2]) out.push({ kind: "touch", name, parts: String(f[2]).split(/[,，、·]/).map((x) => x.trim()).filter(Boolean).slice(0, 4) });
     else if (tag === "sat" && f[3]) out.push({ kind: "sat", name, partner: canonName(String(f[2] ?? "").trim(), known) || String(f[2] ?? "").trim(), level: /good|좋|만족/i.test(f[3]) ? "good" : /bad|아쉬|불만/i.test(f[3]) ? "bad" : "ok" });
     else if (tag === "gauge" && f[2] && f[3]) out.push({ kind: "gauge", name, key: /fat|피로/i.test(f[2]) ? "fat" : "lust", delta: Number(String(f[3]).replace(/[^\d+-]/g, "")), quote: (f[4] ?? "").slice(0, 160) });
@@ -244,9 +268,9 @@ export function nsfwFrom(raw, known = []) {
 
 // 원문 → cycle_report 목록 [{name, adult, sex:[{partner, contraception}], known, birth}]
 // outside(질외 사정)는 실패율을 생각해 다섯 번에 한 번만 피임 안 함으로 넘긴다(주기 계산 모듈은 used/none만 안다)
-export function cycleFrom(raw, known = [], random = Math.random) {
+export function cycleFrom(raw, known = [], random = Math.random, { user = false } = {}) {
   const m = new Map();
-  const get = (n) => { const name = canonName(String(n ?? "").trim(), known); if (!name || name === "{{user}}") return null; if (!m.has(nk(name))) m.set(nk(name), { name, adult: true, sex: [], known: false, birth: false, period: false, loss: false }); return m.get(nk(name)); };
+  const get = (n) => { const name = canonName(String(n ?? "").trim(), known); if (!name || (name === "{{user}}" && !user)) return null; if (!m.has(nk(name))) m.set(nk(name), { name, adult: true, sex: [], known: false, birth: false, period: false, loss: false }); return m.get(nk(name)); };
   let text = String(raw ?? "");
   try { const t = text.replace(/```[a-z]*/gi, "").trim(); if (/^[[{]/.test(t)) { const o = JSON.parse(t); const acc = []; const walk = (v) => { if (typeof v === "string") acc.push(...v.split(/\r?\n/)); else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") Object.values(v).forEach(walk); }; walk(o); text = acc.join("\n"); } } catch { /* 줄로 읽기 */ }
   for (const line0 of text.split(/\r?\n/)) {
@@ -254,6 +278,7 @@ export function cycleFrom(raw, known = [], random = Math.random) {
     const tag = (f[0] ?? "").toLowerCase();
     if (tag === "woman") get(f[1]);
     else if (tag === "women") { for (const n of String(f[1] ?? "").split(/[,，、·]/).map((x) => x.trim())) if (n && !/^(none|없음|no one|nobody)$/i.test(n)) get(n); }
+    else if (tag === "sex" && isSexChange(f)) continue;   // 11-24: 성별 변화 줄(sex|이름|f)을 ‘f라는 상대와 관계’로 읽었다
     else if (tag === "sex" && f[2]) { const w = get(f[1]); if (w && w.sex.length < 4) { const c = String(f[3] ?? "").toLowerCase(); w.sex.push({ partner: f[2].slice(0, 60), contraception: /^used/.test(c) ? "used" : /^outside|pull/.test(c) ? (random() < 0.2 ? "none" : "used") : "none" }); } }
     else if (tag === "pregnant") { const w = get(f[1]); if (w) w.known = true; }
     else if (tag === "birth") { const w = get(f[1]); if (w) w.birth = true; }
@@ -275,24 +300,29 @@ export const GROUP_MAX = 3;   // 2.1.4: 한 번에 묻는 인물 수
 const names = (chunk) => chunk.map((t) => t.name).join("·");
 // dusk: runner.prepareLatest().input (없으면 null). 반환 { stage1, people:[{name, ref, isNew, lines}] }
 // cast(name, aliases) → bool: 로어북에 있는 인물만 새로 만들기(설정 '로어북에 있는 인물만 새로 기록'). 없으면 막지 않는다. 이미 위키에 있는 인물은 묻지 않고 통과.
-export async function recordTurn(call, run, { dusk = null, light = false, beliefs = false, cache = null, auto = null, cast = null, group = false, cycle = false, nsfw = false, world = false, status = false, outfit = false, weather = false, race = false, onWarn = () => {} } = {}) {
+export async function recordTurn(call, run, { dusk = null, light = false, beliefs = false, cache = null, auto = null, cast = null, group = false, cycle = false, userWoman = false, nsfw = false, world = false, status = false, outfit = false, weather = false, race = false, onWarn = () => {} } = {}) {
   const source = run.rp, known0 = knownOf(run, dusk?.known ?? []);
   const known = knownInText(known0, [run.recent, source].join("\n"));
+  const meDoc = (d) => [d.title, ...(d.aliases ?? [])].some((n) => /^\{\{user\}\}$/i.test(String(n ?? "").trim()));
+  const taken = run.docs.filter((d) => !meDoc(d) && nk(d.title) !== nk(run.userNames[0])).map((d) => d.title);
+  const fold = (raw) => foldUserNames(plainLines(raw), run.userNames, { taken, explicit: run.userExplicit ?? [] });
   const openItems = dusk?.openItems ?? [], openIds = new Set(openItems.map((x) => String(x.id)));
   const key = nk(source).slice(0, 4000);
-  const ckey = key + (cycle ? "|cycle" : "") + (nsfw ? "|nsfw" : "") + "|human|tie" + (world ? "|world" : "") + (status ? "|status" : "") + (outfit ? "|outfit" : "") + (weather ? "|weather" : "") + (race ? "|race" : "") + (nsfw && isHotText([run.user, source].join("\n")) ? "|hot" : "");
+  const ckey = key + (cycle ? "|cycle" + (userWoman ? "-u" : "") : "") + (nsfw ? "|nsfw" : "") + "|human|tie" + (world ? "|world" : "") + (status ? "|status" : "") + (outfit ? "|outfit" : "") + (weather ? "|weather" : "") + (race ? "|race" : "") + (nsfw && isHotText([run.user, source].join("\n")) ? "|hot" : "");
   // 2.2.30 보조 토큰 절약: 성적인 장면이 아니면 성인 줄은 욕구·피로·잠(매 턴 필요)만 묻고 나머지(체위·약점·흔적 등 10여 줄)는 뺀다.
   // 바뀌는 부분(성인 줄)은 맨 뒤에 둬서 앞부분 지침이 매번 같게 — 모델 제공사의 프롬프트 캐시가 먹는다.
   const hot = nsfw && isHotText([run.user, source].join("\n"));
-  const extra = (cycle ? CYCLE_STAGE1 + COHABIT_STAGE1 : "") + HUMAN_STAGE1 + TIE_STAGE1 + (world ? EXTRA_STAGE1 : "") + (status ? STATUS_STAGE1 : "") + (outfit ? OUTFIT_STAGE1 : "") + (weather ? WEATHER_STAGE1 : "") + (race ? RACE_STAGE1 : "") + (nsfw ? (hot ? NSFW_STAGE1 + MARK_STAGE1 + DRIVE_STAGE1 : NSFW_LITE_STAGE1 + DRIVE_STAGE1) : "");   // 0.3.22 소문·목표·세계 문서는 설정 ‘세계 탭’(기본 꺼짐)   // 성인 항목이면 장면 판단 줄도(Erosync 장면 판단 대신, 추가 호출 없음)
+  const extra = (cycle ? (userWoman ? CYCLE_STAGE1.replace("(never {{user}}, the player — even when {{user}} is a woman)", "(including {{user}}, who is a woman — write her as {{user}})").replace("no other woman", "no woman") : CYCLE_STAGE1) + COHABIT_STAGE1 : "") + HUMAN_STAGE1 + TIE_STAGE1 + (world ? EXTRA_STAGE1 : "") + (status ? STATUS_STAGE1 : "") + (outfit ? OUTFIT_STAGE1 : "") + (weather ? WEATHER_STAGE1 : "") + (race ? RACE_STAGE1 : "") + (nsfw ? (hot ? NSFW_STAGE1 + MARK_STAGE1 + DRIVE_STAGE1 : NSFW_LITE_STAGE1 + DRIVE_STAGE1) : "");   // 0.3.22 소문·목표·세계 문서는 설정 ‘세계 탭’(기본 꺼짐)   // 성인 항목이면 장면 판단 줄도(Erosync 장면 판단 대신, 추가 호출 없음)
   let stage1 = cache?.get(ckey) ?? null;
   if (!stage1) {
     const payload = { bot: dusk?.bot ?? "", known: known.map((p) => ({ name: p.name, ...(p.aliases?.length ? { aliases: p.aliases.slice(0, 6) } : {}), ...(p.state ? { state: p.state } : {}), ...(p.last ? { last: cut(p.last, 60) } : {}) })), previousScene: dusk?.previousScene ?? null, ...(openItems.length ? { openItems } : {}), ...(dusk?.storyDate ? { storyDate: dusk.storyDate } : {}), recent: tail(run.recent || (dusk?.recent ?? []).join("\n"), RECENT_MAX), ...(run.user ? { userInput: cut(run.user, 2000) } : {}), newest: source.slice(0, 8000) };
     stage1 = await ask(call, [{ role: "system", content: LINES_STAGE1 + extra }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
-      const lines = parseLines(raw); if (!lines.length) return null;
+      let lines = parseLines(raw); if (!lines.length) return null;
+      raw = fold(raw);   // 신고 #12 나의 이름(영문·한글 읽기)을 {{user}}로 모은다
+      lines = parseLines(raw);   // 신고 #10: JSON {"lines":[…]} 답이면 성인·사람다움·세계·장면 판단 줄이 전부 버려졌다(parseLines·월경만 JSON을 풀어 읽었다)
       const got = fromStage1(lines, { known, source, openIds });
       // addon-rebuild: women| 줄이 있었는지 — 없으면 '모델이 월경 줄을 빠뜨림', 있으면 '여성이 없다고 보고'로 구분한다
-      if (cycle) { got.cycle = cycleFrom(raw, known); got.cycleDeclared = /(^|\n)\s*(?:[-*•>]+\s*)?women\s*[|｜¦]/i.test(String(raw ?? "")) || got.cycle.length > 0; }
+      if (cycle) { got.cycle = cycleFrom(raw, known, Math.random, { user: userWoman }); got.cycleDeclared = /(^|\n)\s*(?:[-*•>]+\s*)?women\s*[|｜¦]/i.test(String(raw ?? "")) || got.cycle.length > 0; }
       got.human = humanFrom(raw, known, HUMAN_TRAITS);
       got.extra = extraFrom(raw, (n) => canonName(String(n ?? "").trim(), known) || String(n ?? "").trim(), { marks: nsfw, world, status, outfit, weather, cohabit: cycle, race });
       if (nsfw) { got.nsfw = nsfwFrom(raw, known); got.drive = driveFrom(raw, (n) => { const c = canonName(String(n ?? "").trim(), known); return c && c !== "{{user}}" ? c : (/\{\{user\}\}/i.test(String(n)) ? "{{user}}" : ""); }); }
@@ -330,7 +360,7 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   const profileLine = (who) => `profile|one-line personality|trait1,trait2|what they value      for ${who}: write it (its personality is not in the card yet)`;
   const askPerson = (t, payload, isNew, useLight, tries = 2) => ask(call, [{ role: "system", content: linesStage2(t.name, { light: useLight, beliefs, wiki: true, isNew, extraLines: [...deepMenu(run), ...startLine(run), ...(noFirst(t) ? [firstLine("the focus character")] : []), ...(noProfile(t) ? [profileLine("the focus character")] : [])] }) }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
     if (isNoneReply(raw)) return { lines: [] };
-    const lines = parseLines(raw); return lines.length ? { lines } : null;
+    const lines = parseLines(fold(raw)); return lines.length ? { lines } : null;
   }, { tries });
   const payloadOf = (t) => {
     const mine = (arr) => (arr ?? []).filter((x) => JSON.stringify(x).includes(t.name));
@@ -355,6 +385,7 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
     const names = chunk.map((t) => t.name), anyNew = chunk.some((t) => !t.doc);
     const payload = { known: known.map((p) => p.name), overview: { scene: stage1.scene?.sum ?? "" }, people: chunk.map((t) => { const p = payloadOf(t); delete p.focus; delete p.known; delete p.newest; return { name: t.name, ...(t.doc ? {} : { new: true }), ...p, overview: undefined, act: t.act ?? "" }; }), newest: source.slice(0, 8000) };
     return ask(call, [{ role: "system", content: linesStage2Group({ light: lite, beliefs, wiki: true, anyNew, extraLines: [...deepMenu(run), ...startLine(run), ...(chunk.some(noFirst) ? [firstLine("each character whose card has no first impression")] : []), ...(chunk.some(noProfile) ? [profileLine(`each of ${chunk.filter(noProfile).map((t) => t.name).join(", ")}`)] : [])] }) }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
+      raw = fold(raw);
       const m = splitGroupReply(raw, names); if (!m || !m.size) return null;
       return new Map([...m].map(([n, block]) => [n, isNoneReply(block) ? [] : parseLines(block)]));
     }, { tries: 2 });

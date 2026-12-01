@@ -33,7 +33,7 @@ export async function openJevModal(ctx) {
     h("div", { class: "rb-mem-field", style: "justify-content:space-between" }, h("span", null, "사용"), switchEl(f.on, { label: "Jev 재정렬 사용", onChange: (v, el) => { f.on = v; setSwitch(el, v); } })),
     field("공급자", provSel, "오픈라우터·Vercel AI Gateway 중 키가 있는 쪽을 고르거나, ‘직접 입력’으로 다른 주소를 적어요(고급에서)."),
     h("label", { class: "rb-mem-field", style: "flex-direction:column;align-items:stretch;gap:4px" }, keyLabel, key, h("small", { class: "rb-muted" }, "이 기기에만 저장돼요. 공급자마다 키를 따로 기억해요.")),
-    h("details", { class: "rb-mem-man" }, h("summary", null, "고급"), field("모델", model, "기본값이면 공급자에 맞게 바뀌어요."), field("주소", urlIn, "‘직접 입력’이면 쓰는 곳의 주소를 적어요. 비우면 공급자 기본 주소예요.")),
+    h("details", { class: "rb-mem-man" }, h("summary", null, "고급"), field("모델", model, "기본값이면 공급자에 맞게 바뀌어요."), field("주소", urlIn, "‘직접 입력’이면 쓰는 곳의 주소를 적어요. 비우면 공급자 기본 주소예요."), field("기다리는 시간 (초)", h("input", { class: "rb-input", id: "rb-jev-timeout", type: "number", min: 1, max: 20, step: 0.5, value: String((f.timeoutMs ?? 3000) / 1000), "aria-label": "Jev 기다리는 시간(초)", onInput: (e) => { const n = Number(e.target.value); if (Number.isFinite(n) && n > 0) f.timeoutMs = Math.round(n * 1000); } }), "이 시간 안에 답이 없으면 재정렬 없이 넘어가요. 1~20초, 기본 3초. 느린 모델이면 늘려요.")),
     msg,
     h("div", { class: "rb-mem-edrow", style: "justify-content:flex-end;flex-wrap:wrap" },
       btn("연결 테스트", { size: "sm", onClick: async () => { show("info", "확인 중…"); try { const s = await persist(); const r = await J.test(); show(r.ok ? "info" : "warn", `연결됐어요 · ${r.ms}ms${r.ok ? "" : " · 점수가 이상해요(모델 이름 확인)"}${s.persisted ? " · 키 저장됨" : " · 하지만 키가 저장되지 않았어요"}`); } catch (e) { show("err", e?.message ?? String(e)); } } }),

@@ -33,6 +33,26 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
   // RisuBard: 주사위 결과 표시만 쓴다(요청 순서 바꾸기·캐시 알림·호출 표시는 안 씀). 출력 훅이 안 불리는 호스트면 화면에 처음 뜨는 새 응답에 마지막 주사위를 붙인다
   const bard = () => isBardHost(api), supported = () => true;
   let outputSeen = false; const claimed = new Set();
+  // 신고 #14: 표시 훅은 메시지가 아닌 글(배경 HTML 등)에도 불린다. 지금 채팅에 있는 글인지 확인하고 붙인다. 못 읽는 호스트면 null(모름).
+  const trusted = new Set(); let seenChat = null;
+  async function chatTexts(fresh) {
+    try {
+      if (typeof api.getChatFromIndex !== "function") return null;
+      const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex();
+      const k = `${ci}:${ti}`;   // apiread.js를 쓰지 않는다(본체에 들어가면 애드온 minCore가 올라간다)
+      if (fresh || !seenChat || seenChat.k !== k || now() - seenChat.t > 2000) { const p = api.getChatFromIndex(ci, ti); seenChat = { k, t: now(), p }; p.catch?.(() => { seenChat = null; }); }
+      const list = (await seenChat.p)?.message;
+      return Array.isArray(list) ? list.filter((m) => m && m.role !== "user").map((m) => String(m.data ?? "")) : null;
+    } catch { return null; }
+  }
+  async function inChat(rec) {
+    if (trusted.has(rec)) return true;
+    for (const fresh of [false, true]) {   // 막 온 응답이 아직 안 들어 있을 수 있어 한 번 더 새로 읽는다
+      const list = await chatTexts(fresh); if (!list) return true;
+      if (list.some((t) => matchRecord([rec], t))) { trusted.add(rec); return true; }
+    }
+    return false;
+  }
 
   const ensure = async () => {
     if (recs) return recs;
@@ -51,22 +71,39 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
   // ── 화면 구석 상태 칩 (리스 화면 문서에 직접. 실패해도 응답 아래 블록은 그대로 동작) ──
   const ui = { doc: null, tick: null, hide: null, started: false };
   async function doc() { if (!chip) return null; try { return ui.doc ??= await api.getRootDocument?.(); } catch { return null; } }
-  async function chipSet(text, bodyHtml) {
-    try {
-      const d = await doc(); if (!d) return;
-      let t = await d.querySelector('[x-dusk="callchip-t"]');
-      if (!t) {
-        const css = await d.createElement("style"); await css.setAttribute("x-dusk", "turn-css"); await css.setInnerText(KEYFRAMES);
-        const head = await d.querySelector("head") ?? await d.querySelector("body"); if (head && !(await d.querySelector('[x-dusk="turn-css"]'))) await head.appendChild(css);
-        const box = await d.createElement("div"); await box.setAttribute("x-dusk", "callchip"); await box.setAttribute("style", CHIP_CSS);
-        await box.setInnerHTML('<details><summary style="cursor:pointer;list-style:none"><span x-dusk="callchip-t"></span></summary><div x-dusk="callchip-b" style="padding:2px 0 4px;max-height:40vh;overflow:auto"></div></details>');
-        await (await d.querySelector("body")).appendChild(box); t = await d.querySelector('[x-dusk="callchip-t"]');
-      }
-      await t?.setInnerText(text);
-      if (bodyHtml != null) { const b = await d.querySelector('[x-dusk="callchip-b"]'); await b?.setInnerHTML(bodyHtml); }
-    } catch (e) { log("상태 칩 실패", e?.message ?? e); }
+  // 신고 #7: 리스의 setInnerHTML은 x-* 속성을 지운다 → 글자 칸을 다시 찾지 못해 빈 칩이 계속 쌓였다.
+  // 그래서 요소를 하나씩 만들어 손잡이를 들고 쓴다. 만들기·고치기·치우기는 차례로(겹쳐서 두 개 생기지 않게).
+  let chipUi = null, chipQ = Promise.resolve();
+  const chipJob = (fn) => (chipQ = chipQ.then(fn).catch((e) => log("상태 칩 실패", e?.message ?? e)));
+  async function chipClear(d) {
+    const old = chipUi; chipUi = null;
+    if (old) try { await old.box.remove(); } catch { /* 이미 없음 */ }
+    for (let n = 0; n < 50; n++) { const el = await d.querySelector('[x-dusk="callchip"]'); if (!el) break; try { await el.remove(); } catch { break; } }
   }
-  async function chipRemove() { try { const d = await doc(); const el = d && await d.querySelector('[x-dusk="callchip"]'); if (el) await el.remove(); } catch { /* 없으면 그대로 */ } }
+  async function chipBuild(d) {
+    await chipClear(d);
+    if (!(await d.querySelector('[x-dusk="turn-css"]'))) {
+      const css = await d.createElement("style"); await css.setAttribute("x-dusk", "turn-css"); await css.setInnerText(KEYFRAMES);
+      const head = await d.querySelector("head") ?? await d.querySelector("body"); if (head) await head.appendChild(css);
+    }
+    const [box, det, sum, t, b] = await Promise.all(["div", "details", "summary", "span", "div"].map((x) => d.createElement(x)));
+    await sum.setStyleAttribute("cursor:pointer;list-style:none"); await b.setStyleAttribute("padding:2px 0 4px;max-height:40vh;overflow:auto");
+    await sum.appendChild(t); await det.appendChild(sum); await det.appendChild(b); await box.appendChild(det);
+    await box.setAttribute("x-dusk", "callchip"); await box.setStyleAttribute(CHIP_CSS);
+    return { box, t, b };
+  }
+  function chipSet(text, bodyHtml) {
+    return chipJob(async () => {
+      const d = await doc(); if (!d) return;
+      let u = chipUi; const fresh = !u || !(await d.querySelector('[x-dusk="callchip"]'));
+      if (fresh) u = await chipBuild(d);
+      // 글을 먼저 채우고 붙인다(빈 칩이 보이지 않게)
+      await u.t.setInnerText(text);
+      if (bodyHtml != null) await u.b.setInnerHTML(bodyHtml);
+      if (fresh) { await (await d.querySelector("body")).appendChild(u.box); chipUi = u; }
+    });
+  }
+  function chipRemove() { return chipJob(async () => { const d = await doc(); if (d) await chipClear(d); }); }
   const stopTick = () => { clearInterval(ui.tick); ui.tick = null; };
   function chipRun(rec) {
     if (!chip || !callShow) return;
@@ -74,7 +111,8 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
     const label = () => { const el = now() - rec.startAt; return `${rec.aux ? "보조" : "메인"} · ${rec.model || "모델"} · ${rec.firstAt ? "출력 중" : "추론 중"} ${fmtSec(el)}`; };
     chipSet(label(), "");
     // 응답이 안 오면(실패·중단) 5분 뒤 멈추고 칩을 치운다. 끄면 바로 멈춘다.
-    ui.tick = setInterval(() => { if (rec.done || !callShow) return stopTick(); if (now() - rec.startAt > TICK_MAX) { stopTick(); chipRemove(); return; } chipSet(label()); }, 700);
+    let drawing = false;
+    ui.tick = setInterval(() => { if (rec.done || !callShow) return stopTick(); if (now() - rec.startAt > TICK_MAX) { stopTick(); chipRemove(); return; } if (drawing) return; drawing = true; chipSet(label()).finally(() => { drawing = false; }); }, 700);
   }
   function chipDone(rec) {
     if (!chip || !callShow) return;
@@ -126,7 +164,9 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
     rec.id = `${rec.at.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     rec.head = head; rec.tail = tailKey(text); rec.mid = midKey(text);
     const d = diceSource?.(); if (d && d.at >= rec.at - 2000) rec.dice = { rolls: d.rolls, cuts: d.cuts, mode: d.mode };
-    recs.push(rec); if (recs.length > MAX_RECS) recs.splice(0, recs.length - MAX_RECS);
+    recs.push(rec);
+    if (recs.length > MAX_RECS) { for (const old of recs.splice(0, recs.length - MAX_RECS)) trusted.delete(old); }   // 신고 #31: 잘려 나간 턴은 Set에서도 지운다
+    if (claimed.size > MAX_RECS * 2) { const keep = [...claimed].slice(-MAX_RECS); claimed.clear(); for (const k of keep) claimed.add(k); }
   }
   async function onOutput(text) {
     try {
@@ -137,7 +177,7 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
       const t = now(), rec = pending;
       if (!rec.firstAt) rec.firstAt = t;
       rec.lastAt = t; rec.outTok = estimateTokens(text);
-      if (!rec.id) commit(rec, head, text);
+      if (!rec.id) { commit(rec, head, text); trusted.add(rec); }
       else if (head.startsWith(rec.head) || rec.head.startsWith(head)) { rec.head = head; rec.tail = tailKey(text); rec.mid = midKey(text); }
       else return text;
       clearTimeout(quiet); quiet = setTimeout(settle, quietMs); save();
@@ -154,8 +194,8 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
       if (!supported() || typeof text !== "string" || text.includes('x-dusk="turn"') || text.includes('x-dusk="dice"')) return text;
       if (!diceShow && !callShow) return text;
       await ensure(); let rec = matchRecord(recs, text);
-      if (!rec && diceShow && !outputSeen) rec = claimDice(text);
-      if (!rec) return text;
+      if (!rec && diceShow && !outputSeen) rec = await claimDice(text);
+      if (!rec || !(await inChat(rec))) return text;
       let out = text;
       if (diceShow && rec.dice) out += diceHtml(rec, parseRollMarks(text));
       if (callShow && !bard()) out += callHtml(rec, await loreFor?.(text));
@@ -164,9 +204,10 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
   }
 
   // 출력 훅이 안 불리는 호스트(RisuBard 등): 아직 어느 응답에도 안 붙은 최근 주사위(10분 안)를 처음 뜨는 새 응답에 붙인다
-  function claimDice(text) {
+  async function claimDice(text) {
     const d = diceSource?.(); if (!d || claimed.has(d.at) || now() - d.at > 600e3) return null;
     const head = headKey(text); if (head.length < 4 || (recs ?? []).some((r) => r.dice && r.at >= d.at - 2000)) return null;
+    if (!(await inChat({ head, tail: tailKey(text), mid: midKey(text) })) || claimed.has(d.at)) return null;   // 배경 HTML 같은 글이 주사위를 가져가지 않게
     claimed.add(d.at);
     const rec = pending && pending.at <= d.at + 2000 ? pending : { at: d.at, startAt: d.at, aux: false, model: "", inTok: 0, firstAt: 0, lastAt: 0 };
     pending = null; commit(rec, head, text); rec.done = true; save();

@@ -1,3 +1,4 @@
+import { createFabHub } from "./data/fabhub.js";
 import { parseStatus as parseStoryStatus } from "./engine/storytime.js";
 import { createAddons } from "./data/addons.js";
 import { LIB as ADDON_LIB } from "./addonlib.gen.js";
@@ -5,6 +6,7 @@ import { startHostUpdateToast, clearStaleUpdateToast } from './ui/hostupdate.js'
 import { createDbCache, WRITE_RE } from './data/dbcache.js';
 import { createHookBus } from './data/hookbus.js';
 import { createHostGate } from './data/hostgate.js';
+import { createDbWriteGuard, DBREAD_FNS, DBWRITE_FNS, dbWriteMessage, isDbWriteError } from './data/dbwrite.js';
 import * as engine_exports from './engine/index.js';
 import { hostBlockedMessage, isHostBlocked } from './data/modules.js';
 import { createLegacy } from './ui/legacy.js';
@@ -35,6 +37,8 @@ import { r64Opts } from './data/risu64link.js';
 import { createDuskBridge } from './data/duskbridge.js';
 import { createAiStopButton } from './ui/aistopbtn.js';
 import { restoreActiveTheme } from './data/themes.js';
+import { createStartGate } from './data/startgate.js';
+import { createHub, startLogCapture } from './data/hub.js';
 import { hasPersonaLinks, loadPersonaMap, resetPersonaSyncCache, syncPersonaModules } from './data/persona.js';
 
 var VERSION = typeof __VERSION__ !== "undefined" ? __VERSION__ : "dev";
@@ -44,12 +48,20 @@ globalThis.__duskFrameMark = "dusk-atelier-plugin-frame";
 async function start() {
   const host = globalThis.risuai ?? globalThis.Risuai;
   if (!host) return;
+  startLogCapture();   // 버그 신고에 붙일 최근 오류 기록(메모리에만, 2.2.46)
   // 무거운 호스트 호출(데이터베이스·봇·채팅 읽기/쓰기)은 동시에 3개까지만 — 여러 기능이 몰려도 리스 화면이 멈추지 않게(2.0.1)
   const raw = createHostGate(host);
   const friendly = (fn) => async (...args) => {
     try {
       return await fn(...args);
     } catch (e) {
+      // PocketRisu 1.18.0: 다시 써도 거절되면 영어 원문 대신 알아볼 수 있는 안내로(2.2.68)
+      if (isDbWriteError(e) && !e?.dbWriteBlocked) {
+        const err = new Error(dbWriteMessage);
+        err.dbWriteBlocked = true;
+        err.cause = e;
+        throw err;
+      }
       if (isHostBlocked(e) && !e?.hostBlocked) {
         const err = new Error(hostBlockedMessage);
         err.hostBlocked = true;
@@ -59,7 +71,11 @@ async function start() {
       throw e;
     }
   };
-  const wrapped = { setCharacterToIndex: friendly((...a) => raw.setCharacterToIndex(...a)), setDatabaseLite: friendly((...a) => raw.setDatabaseLite(...a)) };
+  // dbWrite 권한(2.2.68, PocketRisu 1.18.0 임시 대응): 첫 쓰기 전에 한 번 묻고, 같은 대상은 차례대로, 거절되면 한 번 다시 쓴다(data/dbwrite.js)
+  const dbw = createDbWriteGuard(raw);
+  const wrapped = {};
+  for (const name of DBWRITE_FNS) if (typeof raw[name] === "function") wrapped[name] = friendly(dbw.wrapWrite(name, (...a) => raw[name](...a)));
+  for (const name of DBREAD_FNS) if (typeof raw[name] === "function") wrapped[name] = dbw.wrapRead((...a) => raw[name](...a));
   // 생성 중지(2.1.0): 플러그인·애드온이 직접 부르는 모델 호출도 세어 '생성 중지' 버튼으로 끊을 수 있게
   // Risu64 연동(2.2.11): Risu64가 DA Interop 'obfuscate' 동작을 등록해 두면 보내기 전에 메시지를 난독화(data/risu64link.js)
   if (typeof raw.runLLMModel === "function") wrapped.runLLMModel = trackedRunLLM(async (opts, ...a) => raw.runLLMModel(await r64Opts(raw, opts), ...a));
@@ -79,8 +95,9 @@ async function start() {
   wrapped.hasDbCache = (keys) => dbc.has(keys);
   wrapped.storeDbCache = (keys, value) => dbc.store(keys, value);
   wrapped.invalidateDbCache = (opts) => (opts?.soft ? dbc.soften(opts.maxAge) : dbc.invalidate());
-  for (const name of ["setCharacterToIndex", "setDatabaseLite"]) {
+  for (const name of DBWRITE_FNS) {
     const f = wrapped[name];
+    if (!f) continue;
     wrapped[name] = async (...a) => { dbc.invalidate(); try { return await f(...a); } finally { dbc.invalidate(); } };
   }
   const api = new Proxy(raw, {
@@ -116,6 +133,7 @@ async function start() {
     const legacy2 = await createLegacy(api);
     await api.registerButton({ name: TITLE, icon: ICON, iconType: "html", location: "hamburger" }, () => legacy2.open());
     await api.registerSetting(TITLE, () => legacy2.open(), ICON, "html");
+    dbw.ensure();   // 메뉴 등록 뒤 dbWrite를 미리 묻는다(PocketRisu 1.18.0, 2.2.68)
     return;
   }
   let app = null;
@@ -176,7 +194,8 @@ async function start() {
   const loreRuntime = createLoreRuntime(api);
   loreRuntime.start().catch((e) => console.log(`[${TITLE}] 로어북 규칙 시작 실패: ${e?.message ?? e}`));
   // 로어북 로그: 응답마다 들어간 로어북을 남기고, 응답 아래에 버튼을 붙인다
-  const loreLog = createLoreLog(api, { loreRuntime, above: (t) => mem()?.gauge?.onDisplay?.(t) ?? t });
+  const memGate = createStartGate(3000);   // 신고 #5: 새로고침 직후 장기기억 애드온이 켜지기 전에 그려진 줄은 기억 표시가 빠졌다 → 최대 3초 기다린다
+  const loreLog = createLoreLog(api, { loreRuntime, above: async (t) => { const w = memGate.wait(); if (w) await w; return mem()?.gauge?.onDisplay?.(t) ?? t; } });
   loreLog.start().catch((e) => console.log(`[${TITLE}] 로어북 로그 시작 실패: ${e?.message ?? e}`));
   const turnInfo = createTurnInfo(api, { layout: () => app?.ctx?.ext?.get?.("svc", "cachelayout") ?? null,   // 하이파 분리·이어붙이기는 프로바이더 애드온이 단다
  watchReplacers: replacerWatch?.onAdded ?? null, diceSource: () => fairPlay.lastDice(), loreFor: (t) => loreLog.recordFor(t), loreLast: () => loreLog.last() });   // 주사위 결과·모델 호출 표시 (1.8.3)
@@ -269,8 +288,17 @@ async function start() {
     noticeOn().then((on) => { if (!on) return;
       toast.show({ title: "새 애드온이 나왔어요", text, action: "눌러서 보기", icon: "🧩", onClick: go, ms: 30e3, compact: true }).then((ok) => { if (!ok) app?.ctx?.toast?.(text, { seconds: 10 }); }).catch(() => app?.ctx?.toast?.(text, { seconds: 10 })); });
   };
+  // 2.2.66 떠 있는 버튼 막대: 애드온(장기기억·Dusk Saga)이 칸을 붙인다
+  const fabHub = createFabHub(api, { log: (...m) => console.log(`[${TITLE}]`, ...m) }); globalThis.__duskFab = fabHub; app.ctx.fab = fabHub;
   const addons = createAddons(api, { core: VERSION, onPendingRestart: askRefresh, onNewAddons: newAddons, ctx: { ext: app.ctx.ext, app: app.ctx, toast: (t, o) => { app.ctx.toast?.(t, o); }, openDusk: async (tab) => { await app.open(tab ? { tab } : undefined).catch(() => {}); } } });   // 반환값 없음: 애드온 콜백이 그대로 돌려주면 호스트로 복제가 안 돼요
   app.ctx.addons = addons;
+  // Dusk 허브(2.2.46): 익명 사용 통계(하루 한 번, 끌 수 있음)와 버그 신고. 서버 주소는 data/hub.js의 HUB_URL
+  const hub = createHub(api, { version: VERSION, addons });
+  app.ctx.hub = hub;
+  app.ctx.reportBell?.attach(hub);
+  setTimeout(() => { hub.pingSoon().catch(() => {}); }, 20e3);
+  // 애드온을 설치·업데이트·끄면 30초 뒤 한 번 확인(버전이 실제로 바뀐 경우에만 보냄)
+  { let t = null; try { addons.subscribe?.(() => { clearTimeout(t); t = setTimeout(() => { hub.pingSoon().catch(() => {}); }, 30e3); }); } catch { /* 구독 없음 */ } }
   // 2.0.0으로 올라온 기존 사용자: 쓰던 기능(장기기억·기억카드·위젯)의 애드온을 자동으로 받아 그대로 쓰게 한다.
   const rawOf = async (k) => { try { const v = await api.pluginStorage.getItem(k); return v == null || v === "" ? null : v; } catch { return null; } };
   const on = (v) => v === true || v === "on" || v === "true";
@@ -285,7 +313,7 @@ async function start() {
     // ProtLink+: 연결해 둔 링크가 있으면
     ["protlink", async () => { const v = await rawOf("dusk.protlink.links.v1"); try { const d = typeof v === "string" ? JSON.parse(v) : v; return (Array.isArray(d) ? d : d?.links ?? []).length > 0; } catch { return false; } }]
   ];
-  addons.boot().then(() => addons.adopt(ADOPT)).then((r) => { if (r?.got?.length) console.log(`[${TITLE}] 쓰던 기능 애드온을 받았어요: ${r.got.join(", ")}`); })
+  addons.boot({ onIndex: (ids) => { if (!ids.includes("memory")) memGate.open(); }, onSettled: (id) => { if (id === "memory") memGate.open(); } }).finally(() => memGate.open()).then(() => addons.adopt(ADOPT)).then((r) => { if (r?.got?.length) console.log(`[${TITLE}] 쓰던 기능 애드온을 받았어요: ${r.got.join(", ")}`); })
     .catch((e) => console.log(`[${TITLE}] 애드온 시작 실패 ${e?.message ?? e}`));
   // Cellar 연결: 장기기억 애드온이 있으면 그쪽에서 찾은 것을, 없으면 화면이 직접 만든다(plugins·settingstab의 createCellar)
   Object.defineProperty(app.ctx, "cellar", { configurable: true, get: () => app.ctx._cellar ?? mem()?.cellar ?? null, set: (v) => { app.ctx._cellar = v; } });
@@ -301,9 +329,9 @@ async function start() {
     toast.show({ title, text, action: "눌러서 허용 (그냥 두면 거절)", icon: "🔌", ms: 25e3, compact: true, onClick: () => end(true) }).catch(() => end(false));
     setTimeout(() => end(false), 25e3);
   });
-  const bridge = createDuskBridge(api, { version: VERSION, memory: mem, runAI, loadLore: loadLoreSettings, saveLore: saveLoreSettings,
+  const bridge = createDuskBridge(api, { version: VERSION, memory: mem, runAI, addons: async () => Object.entries((await addons?.getIndex?.()) ?? {}).map(([id, a]) => ({ id, version: String(a?.version ?? ""), on: a?.on !== false })), loadLore: loadLoreSettings, saveLore: saveLoreSettings,
     open: (tab) => app.open(tab ? { tab } : undefined), toast: (t) => app.ctx.toast?.(t, { seconds: 6 }), ask: askToast });
-  app.ctx.bridge = bridge;
+  app.ctx.bridge = bridge; globalThis.__duskBridge = bridge;   // 2.2.72 애드온이 addMethod로 연동 메서드를 붙인다
   bridge.start().catch((e) => console.log(`[${TITLE}] 플러그인 연동 시작 실패: ${e?.message ?? e}`));
   refreshPersonaHandlers().catch(() => {
   });
@@ -325,6 +353,7 @@ async function start() {
   const open = () => app.open().catch((e) => console.log(`[${TITLE}] 열기 실패: ${e?.message ?? e}`));
   await api.registerButton({ name: TITLE, icon: ICON, iconType: "html", location: "hamburger", id: "dusk-atelier-open" }, open);
   await api.registerSetting(TITLE, open, ICON, "html");
+  dbw.ensure();   // 메뉴 등록 뒤 dbWrite를 미리 묻는다(PocketRisu 1.18.0, 2.2.68). 결과는 보지 않는다 — 구버전 호스트는 false
 }
 if (typeof globalThis.__RBU_TEST__ !== "undefined") globalThis.__RBU_TEST__.RBU = { ...engine_exports };
 else start().catch((e) => console.log(`[${TITLE}] 초기화 실패: ${e?.message ?? e}`));

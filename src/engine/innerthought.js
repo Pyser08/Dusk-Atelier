@@ -40,24 +40,58 @@ export function hintText(s, { emos = [], user = "", assets = "" } = {}) {
     + `이 태그 밖 본문은 평소대로 쓰고, 태그 안 글을 본문에 다시 쓰지 않아요.`;
 }
 
-const RE = new RegExp(`<${TAG}\\b([^>]*)>([\\s\\S]*?)<\\/${TAG}\\s*>`, "gi");
-const attrOf = (attrs, k) => (new RegExp(`\\b${k}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(attrs) ?? []).slice(1).find((x) => x != null) ?? "";
+// 신고 #18: 모델이 태그를 조금 다르게 써도 읽는다 — 값 안의 <img="…">·'>', 굽은 따옴표, &lt; &gt;, dusk_thought, 빠진 닫는 태그.
+// fix: 여는 태그를 다듬고, 안 닫힌 태그는 그 줄 끝(또는 다음 속마음 앞)에서 닫는다. 멀쩡한 글은 그대로.
+const ATTRS = `(?:"[^"]*"|'[^']*'|[^>"'])*`;
+const RE = new RegExp(`<${TAG}\\b(${ATTRS})>([\\s\\S]*?)<\\/${TAG}\\s*>`, "gi");
+const LOOSE = /dusk[-_]thought/i;
+function fix(text) {
+  let s = String(text ?? "");
+  if (!LOOSE.test(s)) return s;
+  s = s.replace(/&lt;(\/?\s*dusk[-_]thought\b)([\s\S]{0,400}?)&gt;/gi, (_, a, b) => `<${a}${b.replace(/&quot;/gi, '"').replace(/&#39;/g, "'")}>`)
+    .replace(/<\s*(\/?)\s*dusk[-_]thought\b/gi, `<$1${TAG}`);
+  // 여는 태그 안의 이미지 태그: img="<img="x">" · <img="x"> → img="x"
+  s = s.replace(new RegExp(`(<${TAG}\\b[^<>\\n]*?)(?:\\bimg\\s*=\\s*["'“”]?\\s*)?<img\\s*(?:src\\s*)?=\\s*["'“”]?([^"'“”<>\\n]+)["'“”]?\\s*\\/?>["'“”]?`, "gi"), '$1 img="$2"');
+  s = s.replace(new RegExp(`<${TAG}\\b[^<>\\n]*>`, "gi"), (t) => t.replace(/[“”]/g, '"').replace(/[‘’]/g, "'"));
+  // 따옴표를 안 닫은 값(img="x>): 그 태그만 따옴표를 지운다
+  s = s.replace(new RegExp(`<${TAG}\\b([^<>\\n]*)>`, "gi"), (t, a, at, all) => ((a.match(/"/g) ?? []).length % 2 && !new RegExp(`^<${TAG}\\b(?:"[^"\\n]*"|'[^'\\n]*'|[^>"'\\n])*>`, "i").test(all.slice(at, at + 400).split(`</${TAG}`)[0]) ? `<${TAG}${a.replace(/=\s*"([^"]*)$/, '="$1"')}>` : t));
+  const open = new RegExp(`<${TAG}\\b${ATTRS}>`, "gi"), close = new RegExp(`<\\/${TAG}\\s*>`, "i");
+  let out = "", i = 0, m;
+  while ((m = open.exec(s))) {
+    const end = open.lastIndex, rest = s.slice(end), c = close.exec(rest), n = new RegExp(`<${TAG}\\b`, "i").exec(rest);
+    out += s.slice(i, end); i = end;
+    if (c && (!n || c.index < n.index)) continue;
+    const nl = rest.search(/\n|$/), cut = Math.min(nl < 0 ? rest.length : nl, n ? n.index : rest.length);
+    if (!n && cut === rest.length) break;   // 글 끝까지 안 닫힘(스트리밍 중) → 화면에서 숨긴다
+    out += `${rest.slice(0, cut)}</${TAG}>`; i = end + cut; open.lastIndex = i;
+  }
+  return out + s.slice(i);
+}
+const attrOf = (attrs, k) => (new RegExp(`(?:^|\\s)${k}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(attrs) ?? []).slice(1).find((x) => x != null) ?? "";
 export function parseThoughts(text) {
   const out = [];
-  for (const m of String(text ?? "").matchAll(RE)) {
+  for (const m of fix(text).matchAll(RE)) {
     const name = attrOf(m[1], "name").trim(), body = m[2].replace(/<[^>]+>/g, "").trim();
     if (name && body) { const t = { name: name.slice(0, 40), emo: attrOf(m[1], "emo").trim().slice(0, 30), text: body.slice(0, 400) }; const img = attrOf(m[1], "img").trim(); if (img) t.img = img.slice(0, 120); out.push(t); }
   }
   return out;
 }
 // 요청 사본: 지난 응답의 속마음 태그는 빼서 보낸다(토큰 절약·횟수 흉내 방지)
-export const stripThoughts = (text) => String(text ?? "").replace(RE, "").replace(/[ \t]+\n/g, "\n");
+export const stripThoughts = (text) => fix(text).replace(RE, "").replace(/[ \t]+\n/g, "\n");
+export const hasThought = (text) => typeof text === "string" && LOOSE.test(text);
 
 // 감정 이미지 고르기. emotions = 봇 감정 이미지 이름, assets = 추가 에셋 이름
 const nz = (s) => String(s ?? "").normalize("NFKC").toLowerCase().replace(/[\s_\-.()\[\]]+/g, "");
 const SYN = [["기쁨", "happy", "joy", "smile", "웃음", "행복"], ["슬픔", "sad", "cry", "울음"], ["화남", "angry", "anger", "mad", "분노"], ["놀람", "surprise", "surprised", "shock"],
   ["부끄러움", "shy", "blush", "embarrassed", "수줍"], ["불안", "anxious", "worry", "nervous", "걱정"], ["평온", "calm", "neutral", "normal", "default", "기본"], ["설렘", "excited", "love", "heart", "두근"],
   ["당황", "confused", "panic", "flustered"], ["질투", "jealous", "pout", "삐짐"]];
+const isEmo = (w) => { const k = nz(w); return !!k && SYN.some((g) => g.some((x) => nz(x) === k)); };
+const TOK = /[\s_\-.]+/;
+// 신고 #25: 해시·UUID 조각(764ac8fb, f2b6)·번호는 감정 낱말이 아니다
+const junk = (t) => /^\d+$/.test(t) || (/^[0-9a-f]{4,}$/i.test(t) && /\d/.test(t));
+// 신고 #41: UUID처럼 해시 조각이 섞인 이름이면 숫자 없는 조각(bfab, bada)도 해시다
+const hexy = (t) => /^[0-9a-f]{4,}$/i.test(t);
+const words = (s) => { const t = String(s ?? "").split(TOK).filter(Boolean), hashy = t.some((x) => hexy(x) && /\d/.test(x)); return t.filter((x) => !junk(x) && !(hashy && hexy(x))); };
 const synOf = (e) => { const k = nz(e); return SYN.find((g) => g.some((w) => nz(w) === k)) ?? [e]; };
 export function pickImage({ emotions = [], assets = [] } = {}, name, emo, { botName = "" } = {}) {
   const words = synOf(emo).map(nz).filter(Boolean), who = nz(name), bot = nz(botName);
@@ -93,6 +127,20 @@ export function imageTag(pick, style = "img") {
 const BUBBLE = "display:flex;gap:12px;align-items:center;margin:10px 0 18px;padding:12px 16px;border-radius:24px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22);box-shadow:0 8px 24px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.18);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);position:relative;max-width:min(560px,100%);box-sizing:border-box";
 const DOT = (l, b, s) => `<span style="position:absolute;left:${l}px;bottom:${b}px;width:${s}px;height:${s}px;border-radius:50%;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22)"></span>`;
 // side=true: 본문 옆(같은 줄)에 붙는 풍선 — 꼬리가 왼쪽(본문 쪽)
+// 신고 #20: 화면 이름표의 감정에서 에셋·인물 이름을 떼어 낸다(저장된 글은 그대로). 감정이 안 남으면 빈 글.
+export function cleanEmo(emo, name = "", { idx = null, emos = [] } = {}) {
+  const raw = String(emo ?? "").trim(); if (!raw) return "";
+  const all = words(raw), dirty = all.length !== raw.split(TOK).filter(Boolean).length;
+  if (emos.some((e) => nz(e) === nz(raw)) && !dirty) return raw;
+  if (!all.length) return "";
+  const people = new Set([nz(name)].filter(Boolean));
+  for (const c of idx?.chars?.values?.() ?? []) if (nz(c.name)) people.add(nz(c.name));
+  const known = all.find(isEmo);
+  if (known && all.length > 1 && (people.has(nz(all[0])) || people.has(nz(all.at(-1))))) return known;
+  const rest = all.filter((t) => !people.has(nz(t)) || isEmo(t));
+  if (rest.length === all.length && !people.has(nz(raw))) return dirty ? rest.join(" ") : raw;
+  return rest.every((t) => /^\d+$/.test(t)) || (people.has(nz(raw)) && !isEmo(raw)) ? "" : rest.join(" ");
+}
 export function bubbleHtml(t, img = "", side = false) {
   return `<span x-dusk="thought" data-dusk="thought" style="${side ? BUBBLE.replace("display:flex", "display:inline-flex").replace("margin:10px 0 18px", "margin:4px 0;text-align:left") : BUBBLE}">`
     + (img ? `<span style="flex:none;width:72px;max-height:96px;overflow:hidden;border-radius:16px;line-height:0;opacity:.95">${img}</span>` : "")
@@ -106,18 +154,20 @@ const ICON = "list-style:none;display:inline-block;position:relative;cursor:poin
 // 생각풍선 꼬리(본문 쪽 왼쪽 아래로 작은 동그라미 둘)
 const TAILDOT = (l, b, s) => `<span style="position:absolute;left:${l}px;bottom:${b}px;width:${s}px;height:${s}px;border-radius:50%;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28)"></span>`;
 // 태그가 있던 자리(그 인물의 행동·대사 끝)에 💭 아이콘 하나. 누르면 그 속마음 풍선이 펼쳐진다
-export function renderThoughts(text, imgFor = () => "") {
-  if (typeof text !== "string" || !text.toLowerCase().includes(`<${TAG}`)) return text;
-  let out = text.replace(new RegExp(`[ \\t]*\\n?[ \\t]*<${TAG}\\b([^>]*)>([\\s\\S]*?)<\\/${TAG}\\s*>`, "gi"), (all, attrs, body) => {
+export function renderThoughts(text, imgFor = () => "", emoFor = (t) => t.emo) {
+  if (!hasThought(text)) return text;
+  let out = fix(text).replace(new RegExp(`[ \\t]*\\n?[ \\t]*<${TAG}\\b(${ATTRS})>([\\s\\S]*?)<\\/${TAG}\\s*>`, "gi"), (all, attrs, body) => {
     const t = { name: attrOf(attrs, "name").trim(), emo: attrOf(attrs, "emo").trim(), img: attrOf(attrs, "img").trim(), text: body.replace(/<[^>]+>/g, "").trim() };
-    if (!t.name || !t.text) return "";
-    return " " + thoughtIcon(t, imgFor);
+    if (!t.text) return "";
+    t.name ||= "속마음";   // 이름을 빠뜨려도 보여 준다
+    return " " + thoughtIcon(t, imgFor, emoFor);
   });
   out = out.replace(new RegExp(`\\s*<${TAG}\\b[^>]*>?[\\s\\S]*$`, "i"), "");
   return out;
 }
-export function thoughtIcon(t, imgFor = () => "") {
+export function thoughtIcon(t, imgFor = () => "", emoFor = (x) => x.emo) {
   let img = ""; try { img = imgFor(t) || ""; } catch { img = ""; }
+  try { t = { ...t, emo: emoFor(t) ?? "" }; } catch { /* 그대로 */ }
   return `<details x-dusk="thoughts" data-dusk="thoughts" style="display:inline-flex;align-items:center;flex-wrap:wrap;vertical-align:middle;max-width:100%;margin:0"><summary aria-label="${esc(t.name)} 속마음 보기" title="${esc(t.name)} 속마음" style="${ICON}">💭${TAILDOT(-6, 1, 6)}${TAILDOT(-11, -2, 3)}</summary>`
     + `<span style="display:inline-block;vertical-align:middle;margin-left:10px">${bubbleHtml(t, img, true)}</span></details>`;
 }
@@ -145,8 +195,18 @@ export function emotionWords(emotions = [], names = []) {
   const strip = names.map(nz).filter(Boolean), seen = new Set(), out = [];
   for (const e of emotions) {
     let k = String(e ?? "").trim(); for (const n of strip) k = k.replace(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig"), "");
-    k = k.replace(/^[\s_\-.]+|[\s_\-.]+$/g, "").replace(/[\s_\-.]+/g, " ").trim();
+    k = words(k).join(" ").trim();
     if (k && !seen.has(k.toLowerCase())) { seen.add(k.toLowerCase()); out.push(k); }
+  }
+  return out;
+}
+// 신고 #20: 추가 에셋(NPC 이름_감정)에서 감정 낱말만. 아는 감정이면 그 낱말, 아니면 인물 이름을 뗀 키워드. 이름뿐인 그림·번호는 뺀다
+export function assetEmotions(idx, names = []) {
+  const people = new Set([...(idx?.chars?.values?.() ?? [])].map((c) => nz(c.name)).concat(names.map(nz)).filter(Boolean)), out = [], seen = new Set();
+  for (const e of idx?.entries ?? []) {
+    const known = String(e.bare ?? e.name).replace(/\.(?:png|apng|jpe?g|webp|gif|avif)$/i, "").split(TOK).find(isEmo);
+    const kw = known ?? words(e.kw).filter((t) => !people.has(nz(t))).join(" ");
+    const k = kw.toLowerCase(); if (kw && !seen.has(k)) { seen.add(k); out.push(kw); }
   }
   return out;
 }

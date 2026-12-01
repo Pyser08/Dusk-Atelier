@@ -13,8 +13,14 @@ import { createAddonSdk } from "./addonsdk.js";
 export const ADDON_MANIFEST_URL = "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/addons.json";
 export const ADDON_URL_KEY = "dusk.addon.manifestUrl";
 export const ADOPT_KEY = "dusk.addon.adopted.v2";
+// 11-24: 기능마다 따로 이전 표시(나중에 애드온으로 옮기는 기능은 기존 사용자에게도 자동 설치 검사가 돈다).
+// 옛 전체 표시(ADOPT_KEY)가 있으면 그때 목록에 있던 기능만 끝난 것으로 본다.
+export const ADOPT_ID_PREFIX = "dusk.addon.adopted.v2.";
+export const LEGACY_ADOPTED = ["manage", "memory", "cards", "widgets", "provider", "protlink"];
 export const NOTES_KEY = "dusk.addon.notes.v1";   // 2.2.10 업데이트된 애드온의 아직 안 보여 준 패치노트
 export const SEEN_KEY = "dusk.addon.seen.v1";   // 목록에서 본 적 있는 애드온 id(새로 생긴 애드온 알림용)
+// 지원을 끝낸 공식 애드온: 시작할 때 코드만 지운다(저장 값은 남김). 직접 불러온 커스텀 애드온은 따로라 건드리지 않는다
+const RETIRED = ["erosync"];
 const INDEX_KEY = "dusk.addon.index", CODE = (id) => `dusk.addon.code.${id}`, PREV = (id) => `dusk.addon.prev.${id}`;
 // 커스텀 애드온(2.1.0): 사용자가 파일로 불러온 것. 공식 목록과 따로 저장하고, 실행 표에서는 "custom:<id>"로 구분한다.
 export const CUSTOM_INDEX_KEY = "dusk.addon.custom.index";
@@ -165,13 +171,19 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
     return code;
   }
   // 시작: 저장해 둔 코드로 바로 켠다(네트워크 기다리지 않음). 실패하면 전 버전으로.
-  async function boot() {
+  // onSettled(id, ok): 켜 둔 애드온이 켜졌거나 실패했을 때, onIndex(ids): 켤 목록을 알았을 때
+  async function boot({ onIndex, onSettled } = {}) {
     const idx = await getIndex();
+    for (const id of RETIRED.filter((x) => idx[x])) {
+      try { const gone = { ...idx }; delete gone[id]; delete idx[id]; await setIndex(gone, [id]); await store.removeItem(CODE(id)); await store.removeItem(PREV(id)); log(`${id}: 지원이 끝난 애드온이라 지웠어요(저장 값은 남아요)`); }
+      catch (e) { log(`${id} 정리 실패(다음 시작에 다시) ${e?.message ?? e}`); }
+    }
     // 다시 시작했으니 저장된(새) 버전으로 켜진다 → '새로고침하면 적용' 표시를 지운다
     if (Object.values(idx).some((v) => v?.pendingRestart)) { for (const v of Object.values(idx)) if (v) delete v.pendingRestart; await setIndex(idx); }
     // 동시에 켠다: 저장된 코드는 한꺼번에 읽고, 각 애드온은 자기 필요 애드온(requires)이 켜지기만 기다린다.
     // (예전: 전부 차례로 → 애드온이 늘수록 늦게 켜져서 장기기억 훅이 첫 요청을 놓칠 수 있었다)
     const ids = Object.entries(idx).filter(([, v]) => v.on !== false).map(([id]) => id);
+    onIndex?.(ids);
     const codes = new Map(await Promise.all(ids.map(async (id) => [id, await store.getItem(CODE(id)).catch(() => null)])));
     const started = new Map();
     const launch = (id, stack = new Set()) => {
@@ -190,13 +202,15 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
         }
       })();
       started.set(id, p);
+      if (onSettled) p.then((ok) => onSettled(id, ok), () => onSettled(id, false));
       return p;
     };
     await Promise.all(ids.map((id) => launch(id)));
     await bootCustom();
     emit();
     timers.setTimeout(() => { check().catch(() => {}); }, 3000);
-    if (!autoTimer) { autoTimer = timers.setInterval(() => check().catch(() => {}), CHECK_EVERY); autoTimer?.unref?.(); }
+    // 신고 #31(2.2.68): 화면이 숨겨진 동안에는 건너뛴다(다음 주기·창을 열 때 확인)
+    if (!autoTimer) { autoTimer = timers.setInterval(() => { if (typeof document !== "undefined" && document.hidden) return; return check().catch(() => {}); }, CHECK_EVERY); autoTimer?.unref?.(); }
   }
   let autoTimer = null;
   // Dusk 창을 열 때 부른다: 마지막 확인이 10분 넘었으면 확인
@@ -401,15 +415,19 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
   // 2.0.0 첫 실행: 코어에서 빠진 기능 중 쓰던 것(켜 두었거나 데이터가 있는 것)의 애드온을 자동으로 받는다.
   // probes: [[id, async () => bool], …]. 다 받으면 표시를 남겨 다시 하지 않고, 하나라도 실패하면 다음 시작에 다시 시도한다.
   async function adopt(probes) {
-    try { if (await store.getItem(ADOPT_KEY)) return { done: true, got: [] }; } catch { /* 처음 */ }
+    let legacy = false; try { legacy = !!(await store.getItem(ADOPT_KEY)); } catch { /* 처음 */ }
     const idx = await getIndex(), got = [], failed = [];
+    const done = async (id) => { try { return !!(await store.getItem(ADOPT_ID_PREFIX + id)); } catch { return false; } };
+    const mark = async (id) => { try { await store.setItem(ADOPT_ID_PREFIX + id, "1"); } catch { /* 다음 시작에 다시 검사 */ } };
     for (const [id, probe] of probes) {
-      if (idx[id]) continue;
+      if (legacy && LEGACY_ADOPTED.includes(id)) continue;
+      if (await done(id)) continue;
+      if (idx[id]) { await mark(id); continue; }
       let used = false; try { used = !!(await probe()); } catch { used = false; }
-      if (!used) continue;
-      try { await install(id); got.push(id); } catch (e) { failed.push(id); log(`${id} 자동 받기 실패 ${e?.message ?? e}`); }
+      if (!used) { await mark(id); continue; }
+      try { await install(id); got.push(id); await mark(id); } catch (e) { failed.push(id); log(`${id} 자동 받기 실패 ${e?.message ?? e}`); }
     }
-    if (!failed.length) await store.setItem(ADOPT_KEY, "1");
+    if (!failed.length && !legacy) { try { await store.setItem(ADOPT_KEY, "1"); } catch { /* 무시 */ } }
     return { done: !failed.length, got, failed };
   }
 

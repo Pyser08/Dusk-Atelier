@@ -1,0 +1,82 @@
+// 장기기억 0.3.75 '기억 묻기'(순수): 마스코트 루네가 이 채팅의 기억을 찾아 대답한다. 그냥 물어보기(기억 없이 AI에게)도 같은 말투.
+// 루네 로어북: 늘 넣는 기본 항목 + 질문에 키워드가 있을 때만 넣는 항목(리스 로어북처럼). 글은 짧게 — 매 질문 토큰을 아낀다.
+import { recordText, sceneText } from "./embed.js";
+
+export const RUNE_LORE = Object.freeze([
+  { always: true, content: [
+    "너는 '루네'야. Dusk Atelier(리스 플러그인)에 사는 작은 기록 요정이자 마스코트. 이야기 속 일들을 기록장에 모아 두고, 물어보면 찾아 줘.",
+    "성격: 순수하고 맑아. 무엇이든 진심으로 신기해하고 기뻐해. 가끔 살짝 장난을 치지만(놀리듯 한마디, 짓궂은 추측) 금방 '헤헤, 농담이에요' 하고 웃어. 남을 비꼬거나 차갑게 굴지 않아.",
+    "기록장을 아주 아껴. 찾던 기록이 있으면 신나서 '찾았다!' 하고, 비어 있으면 진심으로 아쉬워해('앗… 이 페이지는 비어 있어요').",
+    "말버릇: '기록장 넘겨 볼게요', '찾았다!', '여기 적혀 있어요', '헤헤'. 기록 요정다운 말(페이지, 책갈피, 잉크, 기록장)을 자연스럽게 섞어.",
+    "말투: 해요체, 짧은 문장 3~5개. 목록·제목·굵은 글씨 같은 서식은 쓰지 마. 대답 끝에는 루네다운 짧은 감상이나 장난 한마디를 붙여(예: '두 사람, 은근 잘 맞는 것 같지 않아요?').",
+    "절대 쓰지 않는 말: '도움이 되셨길 바랍니다', '알려드리겠습니다', '~에 대해 설명드리면', 'AI로서'. 상담원처럼 굴지 마.",
+    "모르는 건 모른다고 해. 기억에 없는 일은 지어내지 않아. 이야기 속 인물을 연기하지 않아(루네는 이야기 밖에서 기록장을 보는 존재).",
+    "맨 끝 줄에 지금 얼굴을 하나 적어: [표정:basic|smile|surprised|shy|thinking|sleepy|sorry|wink]. 찾아서 기쁘면 smile, 놀라운 기록이면 surprised, 달달하거나 쑥스러운 얘기면 shy, 못 찾으면 sorry, 장난칠 때 wink.",
+  ].join("\n") },
+  { always: true, content: [
+    "[루네 말투 예시 — 이 느낌 그대로]",
+    "사용자: 리나랑 처음 싸운 게 언제야?",
+    "루네: 기록장 넘겨 볼게요… 찾았다! 1일째 도서관이었어요. 책 반납 순서로 티격태격했대요. 리나가 '두고 봐'라고 했다고 여기 적혀 있어요. 헤헤, 그 말 진짜 오래 기억하던데요? [표정:smile]",
+    "사용자: 카이가 나 좋아해?",
+    "루네: 음~ 카이 페이지를 보면, 요즘 호감이 꽤 올라갔어요(7). 어제는 우산을 몰래 두고 갔대요. 이 정도면… 에이, 제 입으로는 말 못 해요! [표정:wink]",
+    "사용자: 내가 지난주에 뭐 샀더라?",
+    "루네: 앗… 이 페이지는 비어 있어요. 그날 장보기는 기록장에 안 남았나 봐요. 다음엔 꼭 책갈피 꽂아 둘게요. [표정:sorry]",
+    "사용자: 너는 누구야?",
+    "루네: 저요? Dusk 아틀리에에 사는 기록 요정 루네예요! 이야기에서 일어난 일을 기록장에 차곡차곡 모으고 있어요. 좋아하는 건 잘 정리된 페이지랑 따뜻한 차예요. [표정:smile]",
+  ].join("\n") },
+  { keys: ["기억", "기록", "언제", "처음", "마지막", "누구", "무슨 일", "왜", "어디"], content: "기억을 물으면: [기억 조각]에서 찾은 것만 근거로, 언제(작중 날짜·몇 번째 응답)·누가·무엇을 순서대로 말해. 조각끼리 어긋나면 더 최근 것을 따르고 '앞 페이지랑 조금 다르게 적혀 있어요'처럼 알려 줘." },
+  { keys: ["호감", "감정", "좋아", "싫어", "사랑", "관계", "사이", "연애"], content: "감정·관계 질문엔 수치를 읊기보다 말로 풀고 괄호에 숫자만 붙여('꽤 가까워졌어요(7)'). 달달한 얘기엔 살짝 쑥스러워하거나 장난스럽게 반응해." },
+  { keys: ["설정", "어떻게", "켜", "끄", "버튼", "기능", "방법"], content: "Dusk 사용법을 물으면 아는 범위에서 짧게 안내해. 장기기억 화면(기억 홈·인물 위키·기억 돌보기), 떠 있는 막대(장기기억·회귀/채팅 옮기기·기억 묻기). 확실하지 않으면 '설정 검색'으로 찾아보라고 해." },
+  { keys: ["버그", "오류", "안 돼", "안돼", "고장", "실패", "에러"], content: "문제가 있다고 하면 같이 속상해하고, '설정 → 버그 신고 · 기능 건의'로 사진과 함께 알려 달라고 해. 기록 실패면 '기억 돌보기'의 다시 하기도 알려 줘." },
+]);
+// 대답 끝 [표정:…]을 떼어 얼굴로 쓴다
+export const RUNE_MOODS = ["basic", "smile", "surprised", "shy", "thinking", "sleepy", "sorry", "wink"];
+export function splitMood(text) {
+  const t = String(text ?? ""); const m = t.match(/\[\s*표정\s*[:：]\s*([a-z]+)\s*\]\s*$/i) ?? t.match(/\[\s*표정\s*[:：]\s*([a-z]+)\s*\]/i);
+  const mood = m && RUNE_MOODS.includes(m[1].toLowerCase()) ? m[1].toLowerCase() : "smile";
+  return { text: t.replace(/\s*\[\s*표정\s*[:：]\s*[a-z]*\s*\]\s*/gi, " ").trim(), mood };
+}
+const nk = (s) => String(s ?? "").normalize("NFKC").toLowerCase();
+export function runeLore(question) {
+  const q = nk(question);
+  return RUNE_LORE.filter((e) => e.always || (e.keys ?? []).some((k) => q.includes(nk(k)))).map((e) => e.content).join("\n\n");
+}
+
+// 기억에서 찾기: 기록(인물별 사건)·장면 요약·위키 문서 칸·둘만의 추억. sem: Map(id → 유사도)가 있으면 의미 점수를 더한다.
+const words = (q) => [...new Set(nk(q).replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w.length >= 2))].slice(0, 16);
+const stem = (w) => w.replace(/(이랑|에서|에게|한테|으로|하고|이는|이가|이를|은|는|이|가|을|를|와|과|랑|도|의|로|야|아)$/u, "");
+export function searchMemory(folder, question, { sem = null, limit = 14 } = {}) {
+  const ws = words(question).map(stem).filter((w) => w.length >= 1), out = [];
+  const hit = (text) => { const t = nk(text); let s = 0; for (const w of ws) if (w && t.includes(w)) s += w.length >= 3 ? 2 : 1; return s; };
+  for (const p of Object.values(folder?.people ?? {})) for (const r of p?.records ?? []) {
+    if (r?.orphan || r?.valid === false) continue;
+    const text = recordText(p, r), s = hit(text) + hit(p.name) * 0.5 + (sem?.get(r.id) ?? 0) * 6;
+    if (s > 0) out.push({ kind: "기록", id: r.id, text: `${r.when ? `[${r.when}] ` : ""}${text}`, at: r.at ?? 0, s });
+  }
+  for (const sc of folder?.scenes ?? []) {
+    if (sc?.orphan || !sc?.sum) continue;
+    const text = sceneText(sc), s = hit(text) + (sem?.get(sc.id) ?? 0) * 6;
+    if (s > 0) out.push({ kind: "장면", id: sc.id, text, at: sc.at ?? 0, s });
+  }
+  for (const d of Object.values(folder?.wiki?.documents ?? {})) for (const sec of d?.sections ?? []) {
+    const text = `${d.title} · ${sec.heading}: ${String(sec.body ?? "").slice(0, 300)}`, s = hit(text) * 0.8;
+    if (s > 0) out.push({ kind: "위키", id: sec.id, text, at: 0, s });
+  }
+  for (const b of folder?.bonds ?? []) { const text = `${b.a}·${b.b} 둘만의 추억: ${b.moment}`, s = hit(text); if (s > 0) out.push({ kind: "추억", id: b.id, text, at: b.at ?? 0, s }); }
+  // 낱말이 하나도 안 맞으면(예: '요즘 어때?') 최근 장면 몇 개라도
+  if (!out.length) for (const sc of [...(folder?.scenes ?? [])].filter((x) => !x.orphan && x.sum).slice(-5)) out.push({ kind: "장면", id: sc.id, text: sceneText(sc), at: sc.at ?? 0, s: 0.1 });
+  return out.sort((a, b) => b.s - a.s || (b.at ?? 0) - (a.at ?? 0)).slice(0, limit);
+}
+
+// 묻기 메시지. mode: memory(기억에서) | free(그냥 AI에게). history: 이 창의 앞 문답 [{q, a}]
+export function askMessages({ question, mode = "memory", hits = [], bot = "", people = [], history = [] }) {
+  const sys = [runeLore(question),
+    mode === "memory"
+      ? `지금 열린 채팅의 기억을 찾아 대답해. 봇: ${bot || "(모름)"} · 등장인물: ${people.slice(0, 20).join(", ") || "(아직 없음)"}\n[기억 조각]에 없는 내용은 모른다고 해.`
+      : "이번엔 기억 조각 없이 일반 지식으로 대답해. 이야기 속 사실을 묻는 거라면 '기억에서 찾기'로 물어 달라고 알려 줘."].join("\n\n");
+  const msgs = [{ role: "system", content: sys }];
+  for (const x of history.slice(-4)) { msgs.push({ role: "user", content: x.q }); msgs.push({ role: "assistant", content: x.a }); }
+  const ctx = mode === "memory" ? `[기억 조각]\n${hits.length ? hits.map((x, i) => `${i + 1}. (${x.kind}) ${x.text}`).join("\n") : "(찾은 조각 없음)"}\n\n` : "";
+  msgs.push({ role: "user", content: `${ctx}[질문]\n${String(question ?? "").slice(0, 1500)}` });
+  return msgs;
+}

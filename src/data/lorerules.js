@@ -235,6 +235,7 @@ export function createLoreRuntime(api, { log = (...a) => console.log("[Dusk 규�
   }
 
   async function onInput(text) {
+    newOut = true;
     clearTimeout(prepTimer);
     try {
       busy = true;
@@ -278,8 +279,16 @@ export function createLoreRuntime(api, { log = (...a) => console.log("[Dusk 규�
       const charIdx = await api.getCurrentCharacterIndex();
       const chatIdx = await api.getCurrentChatIndex();
       if (!(charIdx >= 0) || !(chatIdx >= 0)) return;
+      // 신고 #5: 관리 규칙이 없으면 채팅을 통째로 읽지 않는다. 로어북만 주는 api가 있을 때만(없으면 캐릭터를 통째로 읽어야 해 더 느리다)
+      if (typeof api.getCurrentLorebookEntries === "function") {
+        const was = newOut; newOut = false;
+        let all = null; try { all = await api.getCurrentLorebookEntries(); } catch { /* 예전 길로 */ }
+        if (Array.isArray(all) && !collectManaged(all).length) { lastPos = `${charIdx}:${chatIdx}`; return; }
+        newOut = newOut || was;
+      }
       const first = await api.getChatFromIndex(charIdx, chatIdx);
       if (!first || streaming(first)) return;
+      lastPos = `${charIdx}:${chatIdx}`; newOut = false;   // 읽었으니 다음 새 출력·채팅 변경까지 다시 읽지 않음
       const key = `${charIdx}:${chatIdx}:${sig(first)}`;
       if (key === prepKey) return;
       // 화면이 2.5초 넘게 잠잠했으므로 응답 뒤 처리도 끝난 것으로 보고 같은 사본을 쓴다(채팅 통째 복사 1회로 줄임)
@@ -301,7 +310,22 @@ export function createLoreRuntime(api, { log = (...a) => console.log("[Dusk 규�
       log("다시 생성 대비 실패", e?.message ?? e);
     }
   }
+  // 11-24 성능: 표시 훅은 스크롤·다시 그리기에도 불린다 → 새 출력이 나왔거나(출력 훅) 열린 채팅이 바뀌었을 때만 채팅을 읽는다
+  let outHook = false, newOut = true, lastPos = "";
+  // 신고 #5: 줄마다 위치를 묻지 않고 한 번으로 모은다. 묻는 사이 또 불리면 끝난 뒤 한 번 더(채팅을 막 바꾼 때를 놓치지 않게)
+  let posBusy = false, posAgain = false;
+  const checkPos = () => {
+    if (posBusy) { posAgain = true; return; }
+    posBusy = true;
+    Promise.all([api.getCurrentCharacterIndex(), api.getCurrentChatIndex()]).then(([a, b]) => {
+      if (`${a}:${b}` !== lastPos) { newOut = true; posAgain = false; onDisplay(""); }
+    }).catch(() => {}).then(() => { posBusy = false; if (posAgain) { posAgain = false; checkPos(); } });
+  };
   const onDisplay = (text) => {
+    if (outHook && !newOut) {
+      checkPos();
+      return text;
+    }
     clearTimeout(prepTimer);
     prepTimer = setTimeout(() => prepareReroll(), 2500);
     return text;
@@ -310,7 +334,7 @@ export function createLoreRuntime(api, { log = (...a) => console.log("[Dusk 규�
   async function start() {
     await api.addRisuScriptHandler("input", onInput);
     await api.addRisuScriptHandler("display", onDisplay);
-    try { await api.addRisuScriptHandler("output", (text) => { noteStreamChunk(); return text; }); } catch { /* 출력 훅이 없는 환경: 예전처럼 채팅의 스트리밍 표시로 판단 */ }
+    try { await api.addRisuScriptHandler("output", (text) => { noteStreamChunk(); newOut = true; return text; }); outHook = true; } catch { /* 출력 훅이 없는 환경: 예전처럼 채팅의 스트리밍 표시로 판단 */ }
   }
 
   return { setSettings(v) {

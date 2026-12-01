@@ -3,7 +3,8 @@
 // 빨리 뜨게: 같은 채팅이면 만든 화면을 그대로 다시 붙이고(ctx.state.relmap), 뒤에서 데이터만 새로 읽어 바뀐 때만 다시 그린다.
 // 탭이 안 보이면 그리기 루프는 알아서 멈춘다(canvas.js).
 import { loadUserName, watchUserName, userLabel } from "./memory/username.js";
-import { loadUserNames } from "../../data/usernames.js";
+import { loadLiveUserNames } from "../../data/liveusernames.js";
+import { userAliasesFor } from "../../engine/useralias.js";
 import { setPastPersonas, withoutPast } from "../../engine/pastpersona.js";
 import { personaNames } from "../../engine/personas.js";
 import { autoMergeUser } from "../../data/usermerge.js";
@@ -27,21 +28,26 @@ export async function renderRelMap(ctx) {
   const cur = await (M.switches.peekCurrent ? M.switches.peekCurrent({ onChange: () => { if (ctx.state.tab === "relmap") { st.view = null; redraw(); } } }) : M.switches.currentChat());
   if (!cur) return replace(ctx.main, h("div", { class: "rb-rm" }, pageHead("인물 관계도"), emptyState({ icon: "users", title: "열린 채팅이 없어요", text: "채팅을 열면 그 채팅의 인물 관계를 보여 줘요." })));
   // 가운데 이름(페르소나)도 화면 키에 넣는다 — 페르소나가 바뀌면 만든 화면을 버리고 다시 그린다(버그 3).
+  // 신고 #11: 같은 채팅이면 전체 채팅을 읽기 전에 만든 화면부터 붙인다(페르소나가 바뀌었으면 아래에서 새로 만든다)
+  const early = !!st.view?.key?.startsWith(`${cur.chaId}:${cur.chatId}:${ctx.prefs.advanced ? 1 : 0}:`);
+  if (early) { replace(ctx.main, st.view.root); st.view.ctrl.start(); st.view.ctrl.resize(); }
   let liveChat = null; try { liveChat = await ctx.api.getChatFromIndex(cur.ci, cur.ti); } catch { liveChat = null; }
   const uname = await loadUserName(ctx, { fresh: true, chat: liveChat });
   const key = `${cur.chaId}:${cur.chatId}:${ctx.prefs.advanced ? 1 : 0}:${uname}`;
 
+  if (early && ctx.state.tab !== "relmap") return;
   // 같은 채팅이면 만든 화면을 그대로 붙이고, 뒤에서 새 데이터만 확인
   if (st.view?.key === key) {
-    replace(ctx.main, st.view.root); st.view.ctrl.start(); st.view.ctrl.resize();
+    if (!early || !st.view.root.isConnected) { replace(ctx.main, st.view.root); st.view.ctrl.start(); st.view.ctrl.resize(); }
     M.store.getFolder(cur.chaId, cur.chatId).catch(() => null).then((f) => { const v = st.view; if (v?.key === key && ctx.state.tab === "relmap") v.update(buildRelMap(f), f); });
     return;
   }
   replace(ctx.main, h("div", { class: "rb-rm" }, loading("관계도를 불러오는 중")));
+  const botNamed = (n) => String(n).replace(/\s+/g, "").toLowerCase() === String(cur.botName ?? "").replace(/\s+/g, "").toLowerCase();
   let folder = await M.store.getFolder(cur.chaId, cur.chatId).catch(() => null);
   // 페르소나 이름으로 따로 쌓인 옛 기록은 {{user}}로 자동으로 합친다. 가운데에는 그 채팅의 페르소나 이름을 보여 준다.
   setPastPersonas(personaNames(folder));   // 11-23 옛 페르소나는 나로 합치지 않는다
-  const unames = withoutPast(await loadUserNames(ctx.api));
+  const unames = withoutPast([...await loadLiveUserNames(ctx.api), ...userAliasesFor(uname ? [uname] : [], folder).filter((n) => !botNamed(n))]);
   try {
     const merged = await autoMergeUser(M.store, cur.chaId, cur.chatId, folder, unames);
     if (merged) { folder = await M.store.getFolder(cur.chaId, cur.chatId).catch(() => folder); ctx.toast?.(`'${merged.names.join("', '") || "다른 이름"}' 기록을 {{user}}(${uname})로 합쳤어요.`); }

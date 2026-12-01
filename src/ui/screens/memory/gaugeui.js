@@ -40,9 +40,10 @@ export function gaugeSuggestBox(env, after = () => {}) {
     const defs = await S.getDefs(chaOf(env)), sug = await S.getSuggest(chaOf(env)), shown = G.shownSuggestion(sug);
     if (!shown) return root.replaceChildren();
     const done = async () => { await paint(); after(); };
-    root.replaceChildren(h("div", { class: "rb-wk3-sugcard" }, h("b", null, `새 게이지 제안: ${shown.name}`), h("p", { class: "rb-muted" }, shown.desc || "(설명 없음)"), G.isDuplicateName(defs, shown.name) ? h("p", { class: "rb-muted" }, "비슷한 게이지가 이미 있어요.") : null,
+    root.replaceChildren(h("div", { class: "rb-wk3-sugcard" }, h("b", null, `새 게이지 제안: ${shown.name}`), h("p", { class: "rb-muted" }, shown.desc || "(설명 없음)"), shown.who ? h("p", { class: "rb-muted", style: "font-size:12px" }, `${shown.who}에게서 발견한 제안이에요.`) : null, G.isDuplicateName(defs, shown.name) ? h("p", { class: "rb-muted" }, "비슷한 게이지가 이미 있어요.") : null,
       h("div", { class: "rb-mem-rowact" },
         btn("수락 (모든 인물에게)", { kind: "primary", size: "sm", onClick: () => run((async () => { env.ctx.toast("AI가 게이지를 설계하는 중…"); await S.acceptSuggestion(chaOf(env), shown.id, modelOf(env), env.bot?.character?.name); env.ctx.toast("게이지를 만들었어요."); await done(); })()) }),
+        shown.who ? btn(`이 인물만 (${shown.who})`, { size: "sm", onClick: () => run((async () => { env.ctx.toast("AI가 게이지를 설계하는 중…"); await S.acceptSuggestion(chaOf(env), shown.id, modelOf(env), env.bot?.character?.name, [shown.who]); env.ctx.toast(`${shown.who}에게만 게이지를 만들었어요.`); await done(); })()) }) : null,
         btn("나중에", { size: "sm", onClick: () => run(S.resolveSuggestion(chaOf(env), shown.id, "later").then(done)) }),
         btn("거절", { size: "sm", onClick: () => run(S.resolveSuggestion(chaOf(env), shown.id, "dismiss").then(done)) }))));
   };

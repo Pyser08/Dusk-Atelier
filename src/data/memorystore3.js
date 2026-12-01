@@ -29,21 +29,30 @@ export function createMemoryStoreV3(api, { storage } = {}) {
   // 원문(문자열) 짧은 캐시(v1.8.3, 홈·기억 탭 속도): 인덱스와 채팅 기억 폴더를 같은 화면에서 여러 번 읽던 것을 한 번으로.
   // 문자열만 캐시하고 읽을 때마다 새로 파싱하므로 받은 쪽이 고쳐도 새지 않는다. 이 저장소만 쓰는 키이고,
   // 쓰기·삭제 때 비우며 실패하면 캐시하지 않는다. 시간 제한(5초)은 다른 기기에서 바뀐 값을 늦게라도 보게 하는 안전장치.
-  const RAW_TTL = 5000, RAW_MAX = 6;
+  const RAW_TTL = 5000, RAW_MAX = 6, RAW_HANG = 60000;   // 신고 #5: 5초는 다 읽은 때부터 센다. 읽는 중이면 같이 기다린다(응답 없는 읽기는 60초 뒤 새로)
   const raws = new Map();   // key → { t, p: Promise<raw> }
   const rawGet = (k) => {
     const hit = raws.get(k);
-    if (hit && Date.now() - hit.t < RAW_TTL) return hit.p;
-    const ent = { t: Date.now(), p: null };
-    ent.p = readRetry(k).then((r) => { if (typeof r !== "string" && raws.get(k) === ent) raws.delete(k); return r; }, (e) => { if (raws.get(k) === ent) raws.delete(k); throw e; });
+    if (hit && Date.now() - hit.t < (hit.done ? RAW_TTL : RAW_HANG)) return hit.p;
+    const ent = { t: Date.now(), done: false, p: null };
+    ent.p = readRetry(k).then((r) => { ent.done = true; ent.t = Date.now(); if (typeof r !== "string" && raws.get(k) === ent) raws.delete(k); return r; }, (e) => { if (raws.get(k) === ent) raws.delete(k); throw e; });
     raws.delete(k); raws.set(k, ent);
     while (raws.size > RAW_MAX) raws.delete(raws.keys().next().value);
     return ent.p;
   };
   const get = async (k) => parse(await rawGet(k));
+  // 11-24 성능: 읽기 전용 공유 파싱(같은 원문이면 다시 파싱하지 않음). 받은 값은 여럿이 같이 쓰므로 고치면 안 된다
+  const parsed = new Map();   // key → { raw, v }
+  const peek = async (k) => {
+    const raw = await rawGet(k), hit = parsed.get(k);
+    if (hit && hit.raw === raw) return hit.v;
+    const v = parse(raw); parsed.delete(k); if (typeof raw === "string") parsed.set(k, { raw, v });
+    while (parsed.size > RAW_MAX) parsed.delete(parsed.keys().next().value);
+    return v;
+  };
   const sizeMB = (str) => (str.length * 2 / 1048576).toFixed(2);  // 브라우저 저장소 기준(UTF-16) 대략값
   const set = async (k, v) => {
-    raws.delete(k);
+    raws.delete(k); parsed.delete(k);
     // 일부 호스트는 실패를 throw 대신 false로 알린다 → 저장 실패로 처리(버그 1: 실패를 성공으로 보고 계속 진행하던 문제)
     // 실패하면 어떤 키가 얼마나 컸는지 같이 알린다(장편에서 용량 한도 제보를 바로 판단하려고).
     const body = JSON.stringify(v);
@@ -54,12 +63,13 @@ export function createMemoryStoreV3(api, { storage } = {}) {
       return r;
     } finally { raws.delete(k); }
   };
-  const rm = (k) => { raws.delete(k); return ps.removeItem(k); };
+  const rm = (k) => { raws.delete(k); parsed.delete(k); return ps.removeItem(k); };
 
   // 직접 바꾸지 않은 기억 넣기 토큰은 기본값을 따라간다(settings.edited = 직접 바꾼 키)
   const withFollow = (idx) => { idx.settings.edited = followDefaults(idx.settings, DEFAULT_SETTINGS, idx.settings.edited, DUSK_FOLLOW); return idx; };
-  const readIndex = async () => {
-    const raw = await get(INDEX_KEY);
+  let idxPeek = null;
+  const readIndex = async () => indexOf(await get(INDEX_KEY));
+  const indexOf = (raw) => {
     if (!raw || raw.v !== V3) return withFollow(migrateIndex(newIndex()));
     const base = newIndex();
     // v3.1(rev 1): 리수폿 설정·봇별/인물별 끄기 칸을 채운다. 켜져 있던 것은 그대로다(memoryswitch.js)
@@ -82,10 +92,13 @@ export function createMemoryStoreV3(api, { storage } = {}) {
   return {
     serial,
     // 원문 캐시 비우기(저장 위치가 바뀌었을 때)
-    dropCache: () => raws.clear(),
+    dropCache: () => { raws.clear(); parsed.clear(); idxPeek = null; },
     getIndex: () => readIndex(),
+    // 신고 #11: 읽기 전용 인덱스(같은 원문이면 해석·변환을 다시 하지 않음). 받은 값을 고치면 안 된다
+    peekIndex: async () => { const raw = await rawGet(INDEX_KEY); if (typeof raw !== "string") return readIndex(); if (idxPeek?.raw !== raw) idxPeek = { raw, v: indexOf(parse(raw)) }; return idxPeek.v; },
     updateIndex: (fn) => serial(async () => { const idx = await readIndex(); const r = await fn(idx); await set(INDEX_KEY, idx); return r; }),
     getFolder: readFolder,
+    peekFolder: async (chaId, chatId) => { const f = await peek(FOLDER_PREFIX + folderIdOf(chaId, chatId)); return f?.v === V3 ? f : null; },   // 읽기 전용(고치지 말 것)
     onWikiWritten: (fn) => { wikiListeners.add(fn); return () => wikiListeners.delete(fn); },
     // 임계구역 안에서 읽고-수정-쓰기. LLM 호출은 이 밖에서 할 것. opts.fromRuntime: 런타임이 자기 사본을 저장하는 쓰기(알리지 않음)
     updateFolder: (chaId, chatId, fn, init = {}, opts = {}) => serial(async () => {
@@ -113,7 +126,7 @@ export function createMemoryStoreV3(api, { storage } = {}) {
       for (const [k, ov] of Object.entries(old)) {
         if (["v", "chaId", "chatId", "adoptedFrom"].includes(k) || empty(ov)) continue;
         const cv = cur[k];
-        if (empty(cv)) { cur[k] = ov; moved = true; continue; }
+        if (empty(cv)) { cur[k] = k === "wiki" && ov.scope ? { ...ov, scope: { ...ov.scope, chatKey: String(toChatId) } } : ov; moved = true; continue; }   // 위키 범위 정보도 새 키로(안 맞으면 쓰기가 잠긴다)
         if (k === "wiki") continue;
         if (plain(cv) && plain(ov)) for (const [sk, sv] of Object.entries(ov)) if (!(sk in cv)) { cv[sk] = sv; moved = true; }
       }

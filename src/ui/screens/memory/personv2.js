@@ -9,7 +9,9 @@ import { btn, modal, confirmDialog } from "../../kit.js";
 import { mem, avatar, fail } from "./common.js";
 import { editFolder } from "./people.js";
 import { nsfwCard, nsfwStatusCard, nsfwTempCard, nsfwTagsCard } from "./nsfwcard.js";
-import { adultCandCard } from "./adultcands.js";
+import { adultCandCard, userAdultCard } from "./adultcands.js";
+import { userCycleState, userCycleText, userFemale } from "../../../engine/usercycle.js";
+import { cyclePaused } from "../../../engine/cyclegender.js";
 import { marksCard, compatCard, statusCard, fertilityCard, outfitCard, raceCard, diaryCard } from "./extracards.js";   // 0.3.22 몸 흔적·궁합
 import { subTabs } from "./subtabs.js";
 import { lustCard, moodCard, bodyCard, humanCard, heatOf, heatFx, compareCard } from "./lifecards.js";
@@ -20,7 +22,7 @@ import { isLover, loverPairs, setLover, pairKey } from "../../../engine/lover.js
 import { timeline, eventText, isSecret, setSecret, unrequited } from "../../../engine/romance.js";
 import { ensureMemAddonCss, wkLayoutOf } from "./memaddoncss.js";
 import { parseCycleBody } from "../../../engine/pot/cycle-tracking.js";
-import { TIE_KINDS, TIE_GROUPS, tiesBetween, setTies } from "../../../engine/ties.js";
+import { TIE_KINDS, TIE_GROUPS, tiesBetween, setTies, tieKey } from "../../../engine/ties.js";
 import { extraOf } from "../../../engine/memextra.js";
 import { editForm } from "./editrows.js";
 import { ignoreKeyOf, addIgnore, dropIgnore } from "../../../engine/memedit.js";
@@ -102,7 +104,7 @@ export function personTabs(env, parts) {
   const card = (title, kids, extra, cls) => h("section", { class: ["rb-wk2-card", cls] }, h("div", { class: "rb-wk2-ch" }, h("b", null, title), h("span", { style: "flex:1" }), extra ?? null), kids);
   const profileText = (env.folder.wiki?.people?.profiles?.[doc?.id]?.summary) || p?.digest || "";
   // 2.2.30: 관계 진도(처음 봄→아주 가까움) 대신 관계 종류(가족·동료·주종·사제 …). 진도는 짐작이라 가족도 ‘처음 봄’으로 나와 몰입을 깼다
-  const tiesWith = (other) => { const T = extraOf(f).ties, K = keyOf(f); for (const n of selfNames) { const t = tiesBetween(T, n, other, K); if (t.length) return t; } return []; };
+  const tiesWith = (other) => { const T = extraOf(f).ties, K = keyOf(f); if (T?.[tieKey(me, other)]?.lock) return tiesBetween(T, me, other, K); for (const n of selfNames) { const t = tiesBetween(T, n, other, K); if (t.length) return t; } return []; };
   const tieText = (other) => tiesWith(other).map((t) => t.label).join(" · ");
   // 관계 종류 직접 고치기(저장하면 잠겨서 AI가 바꾸지 않음)
   const editTies = (other, cur) => run(modal(ctx.win, (done) => {
@@ -116,7 +118,7 @@ export function personTabs(env, parts) {
       h("label", { class: "rb-mem-field", style: "display:flex;align-items:center;gap:8px" }, h("span", null, `친밀도 (0~${INTIM_MAX}, 비우면 자동)`), intim),
       h("div", { class: "rb-tie-groups", style: "max-height:46vh;overflow:auto" }, TIE_GROUPS.map(([g, gl]) => h("fieldset", { class: "rb-tie-g" }, h("legend", null, gl), rows.filter((x) => x.k.g === g).map((x) => x.el)))),
       h("div", { class: "rb-dialog-actions" }, btn("취소", { onClick: () => done(null) }), btn("저장", { kind: "primary", onClick: () => done({ list: rows.filter((x) => x.cb.checked).map((x) => ({ id: x.k.id, up: x.sel?.value ?? "" })), intim: intim.value.trim() }) })));
-  }).then((r) => r && save((fo) => { const e = extraOf(fo); setTies(e.ties, me, other, r.list); fo.extra = e; setIntimacy(fo, me, other, r.intim === "" ? null : r.intim); }, "관계를 저장했어요.")));
+  }).then((r) => r && save((fo) => { const e = extraOf(fo); setTies(e.ties, me, other, r.list, keyOf(fo)); fo.extra = e; setIntimacy(fo, me, other, r.intim === "" ? null : r.intim); }, "관계를 저장했어요.")));
   const goPair = (name) => { withSel[pk] = name; tabs[pk] = "rel"; paint(); };
   // 수치(리수폿 호감도·첫인상·음란도·의심도 등)와 직접 만든 게이지
   const metrics = parts.metrics ?? [];
@@ -176,11 +178,11 @@ export function personTabs(env, parts) {
     const TAGS = tagsFor(loverWith(other));   // 2.2.6 소유욕·독점욕은 애인일 때만
     const fixed = dir != null, back = fixed ? dir : !!rev[pk + "|" + other], fv = back ? v.feel.ba : v.feel.ab, a = back ? shown(other) : me, b = back ? me : shown(other);
     const edit = () => run(modal(ctx.win, (done) => {
-      const ins = Object.fromEntries(TAGS.map((t) => [t, h("input", { class: "rb-input", type: "number", min: 0, max: GAUGE_MAX, placeholder: "비움", value: fv?.stored?.[t] ?? "", "aria-label": EMO_LABEL[t] })]));
+      const ins = Object.fromEntries(TAGS.map((t) => [t, h("input", { class: "rb-input", type: "number", min: 0, max: GAUGE_MAX, placeholder: "비움", value: fv?.tags?.[t] ?? "", "aria-label": EMO_LABEL[t] })]));
       return h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", style: "width:min(420px,94vw)" }, h("h3", null, `${subj(a)} ${b}에게 느끼는 감정`), h("p", { class: "rb-muted" }, "0~10. 고친 값은 출발점이 되고, 이후엔 대화에 따라 AI가 이어서 바꿔요. 비우면 ‘모름’으로 돌아가요. 소유욕·독점욕은 애인 사이에서만 보여요."),
         h("div", { class: "rb-wk2-form" }, TAGS.map((t) => h("label", { class: "rb-mem-field" }, h("span", null, EMO_LABEL[t]), ins[t]))),
         h("div", { class: "rb-dialog-actions" }, btn("취소", { onClick: () => done(null) }), btn("저장", { kind: "primary", onClick: () => done(ins) })));
-    }).then((ins) => ins && save((fo) => { for (const t of TAGS) { const raw = ins[t].value.trim(), cur = fv?.stored?.[t]; const val = raw === "" ? null : Math.max(0, Math.min(GAUGE_MAX, Math.round(Number(raw)))); if ((cur ?? null) !== val) setTag(fo, back ? other : me, back ? me : other, t, val); } }, "감정을 고쳤어요.")));
+    }).then((ins) => ins && save((fo) => { for (const t of TAGS) { const raw = ins[t].value.trim(), cur = fv?.tags?.[t]; const val = raw === "" ? null : Math.max(0, Math.min(GAUGE_MAX, Math.round(Number(raw)))); if ((cur ?? null) !== val) setTag(fo, back ? other : me, back ? me : other, t, val, Date.now(), fv?.keys); } }, "감정을 고쳤어요.")));
     const rows = fv ? TAGS.filter((t) => fv.stored[t] != null).map((t) => {
       const val = fv.tags[t], was = fv.stored[t];
       return h("div", { class: "rb-wk2-bar" }, h("i", { class: `dot e-${t}`, "aria-hidden": "true" }), h("span", null, EMO_LABEL[t]),
@@ -217,9 +219,9 @@ export function personTabs(env, parts) {
   };
   const talkRow = (t, from, to) => {
     const write = () => run(modal(ctx.win, (done) => {
-      const call = h("input", { class: "rb-input", value: t?.call ?? "", placeholder: "예) 선배, 유나야", "aria-label": "부르는 말" });
+      const call = h("input", { class: "rb-input", value: t?.call ?? "", placeholder: "예) 유나야, 선배, 화날 때: 한유나", "aria-label": "부르는 말" });
       const tone = h("select", { class: "rb-input", "aria-label": "말투" }, Object.entries(TONE).map(([k, l]) => h("option", { value: k, selected: (t?.tone ?? "formal") === k }, l)));
-      return h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", style: "width:min(420px,94vw)" }, h("h3", null, `${subj(shown(from))} ${obj(shown(to))} 부르는 말`), h("p", { class: "rb-muted" }, "저장하면 잠겨서 AI가 바꾸지 않아요."),
+      return h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", style: "width:min(420px,94vw)" }, h("h3", null, `${subj(shown(from))} ${obj(shown(to))} 부르는 말`), h("p", { class: "rb-muted" }, "저장하면 잠겨서 AI가 바꾸지 않아요. 여러 개는 쉼표로 나누고, ‘화날 때: 한유나’처럼 상황을 붙이면 그때만 그렇게 불러요."),
         h("label", { class: "rb-mem-field" }, h("span", null, "부르는 말"), call), h("label", { class: "rb-mem-field" }, h("span", null, "말투"), tone),
         h("div", { class: "rb-dialog-actions" }, btn("취소", { onClick: () => done(null) }), btn("저장", { kind: "primary", onClick: () => done({ call: call.value, tone: tone.value }) })));
     }).then((v) => v && save((fo) => { setTalk(fo, from, to, v); }, "호칭을 저장했어요.")));
@@ -355,9 +357,10 @@ export function personTabs(env, parts) {
     const list = kids.filter(Boolean);
     if (!list.length) return null;
     if (sub === "2") return h("section", { class: "rb-wk2-acc panel", "data-acc": id }, h("div", { class: "rb-wk2-acch" }, h("b", null, title), ...chips.filter(Boolean).map((c) => h("small", { class: "rb-wk2-chip" }, c))), h("div", { class: "rb-wk2-accb" }, list));
-    return h("details", { class: "rb-wk2-acc", open: !!accOpen[id], "data-acc": id, onToggle: (e) => { accOpen[id] = e.target.open; } },
+    const body = h("div", { class: "rb-wk2-accb" }, accOpen[id] ? list : null);   // 신고 #11: 닫힌 묶음은 열 때 붙인다
+    return h("details", { class: "rb-wk2-acc", open: !!accOpen[id], "data-acc": id, onToggle: (e) => { accOpen[id] = e.target.open; if (e.target.open && !body.firstChild) replace(body, list); } },
       h("summary", null, h("b", null, title), ...chips.filter(Boolean).map((c) => h("small", { class: "rb-wk2-chip" }, c)), h("span", { style: "flex:1" }), h("i", { class: "arr", "aria-hidden": "true" })),
-      h("div", { class: "rb-wk2-accb" }, list));
+      body);
   };
   const miniBars = (other) => { const v = pairView(f, selfNames, other, now); return h("span", { class: "rb-wk2-mini", "aria-hidden": "true" }, h("i", { class: "e-attraction", style: { width: feelOf(v, false, "attraction") * 6 + "px" } }), h("i", { class: "e-affection", style: { width: feelOf(v, false, "affection") * 6 + "px" } }), h("i", { class: "e-intim", style: { width: intimacyOf(f, me, other, now).v * 6 + "px" } })); };
   const layoutB = () => {
@@ -438,9 +441,8 @@ export function personTabs(env, parts) {
   // NSFW 탭: Dusk 성인 항목(월경·임신, 성적 욕망·이상성향 후보) + Erosync 성적 항목(켜져 있을 때만). 항상 보인다.
   // 월경·임신 한눈에: 주기 띠(생리·가임기·오늘) + 다음 월경·배란까지 남은 날 / 임신이면 주차·출산 예정까지
   const dayN = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ""); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 : NaN; };
-  const cycleViz = () => {
-    const sec = (doc?.sections ?? []).find((x) => x?.provenance?.slotId === "cycle.state" || x?.heading === "월경·임신");
-    const st = sec ? parseCycleBody(sec.body) : null;
+  const cycleState = () => { const sec = (doc?.sections ?? []).find((x) => x?.provenance?.slotId === "cycle.state" || x?.heading === "월경·임신"); return sec ? parseCycleBody(sec.body) : null; };
+  const cycleViz = (st = cycleState()) => {
     if (!st) return null;
     const stat = (big, small, cls) => h("div", { class: ["rb-cyc-stat", cls] }, h("b", null, big), h("small", null, small));
     if (st.conception) {
@@ -463,10 +465,11 @@ export function personTabs(env, parts) {
   const nsfw = () => {
     // addon-rebuild: 성인 프로필은 이 채팅 장기기억(folder.nsfw) 값만 쓴다(Erosync 프로필·요약·임시값·태그 카드는 뺌)
     const a = parts.adult ?? {};
-    const cyc = a.cyc ? h("div", { class: "rb-mem-cycle", role: "note" }, h("b", null, "월경·임신 "), a.cyc.lines.join(" · "), a.cyc.date ? h("small", { class: "rb-muted" }, ` (${a.cyc.date} 기준)`) : null) : null;
+    const cyc = doc && cyclePaused(env.folder, doc, cycleState()) ? (a.cyc ? h("p", { class: "rb-muted", style: "margin:0;white-space:normal" }, "지금은 몸이 남성이라 월경 주기를 멈춰 두었어요. 여성으로 바뀌면 다시 보여요.") : null) : a.cyc ? h("div", { class: "rb-mem-cycle", role: "note" }, h("b", null, "월경·임신 "), a.cyc.lines.join(" · "), a.cyc.date ? h("small", { class: "rb-muted" }, ` (${a.cyc.date} 기준)`) : null) : null;
     const note = (t) => h("p", { class: "rb-muted", style: "margin:0;white-space:normal" }, t);
     // 값이 없어도 기본 칸은 보인다: 월경·임신 / 성적 욕망·이상성향 후보 / 성인 프로필
-    const cv = lay && a.cyc ? cycleViz() : null;
+    const paused = doc && cyclePaused(env.folder, doc, cycleState());
+    const cv = !paused && lay && a.cyc ? cycleViz() : null;
     const cycCard = card("월경·임신", [cv ?? cyc ?? note("아직 기록이 없어요. 장기 기억 설정에서 ‘월경·임신 기록’(성인 항목)을 켜면 이야기 속 날짜로 따라가요.")], null, "rb-nsfw-base");
     // 세부 탭: 상태(성욕·몸) / 몸(성감대·월경) / 취향(프로필·잠자리·후보·태그) / 장면(장면 판단)
     const pane = (...k) => h("div", { class: "rb-wk2-pane", id: "rb-wk2-nsfw" }, k.filter(Boolean));
@@ -474,10 +477,11 @@ export function personTabs(env, parts) {
     const uNames = [userLabel(), ctx.memory?.flow?.runtime?.()?.wiki?.userIdentity?.title, ...(ctx.memory?.flow?.runtime?.()?.wiki?.userIdentity?.aliases ?? [])].filter(Boolean);
     if (selfNames.some((n) => n === "{{user}}" || userKeySet(uNames).has(String(n).toLowerCase().replace(/\s+/g, "")))) {   // 11-22: 나의 위키 문서가 있어도 같은 유저 칸
       setUserNsfwNames(uNames);
-      const ud = userNsfwDoc();
+      const ud = userNsfwDoc(), us = env.cycleOn ? userCycleState(env.folder) : null;
+      const myCyc = us ? (lay ? cycleViz(us) : null) ?? h("div", { class: "rb-mem-cycle", role: "note" }, h("b", null, "월경·임신 "), userCycleText(env.folder).replace(/\n/g, " · ")) : env.cycleOn && userFemale(env.folder) ? note("다음 응답부터 나의 월경 주기를 따라가요.") : null;
       return sub2("nsfw", [
-        { id: "state", label: "상태", icon: "🌡️", hint: "성욕 게이지·피로·경험·월경·임신", render: () => pane(lustCard(env, card, ud, { after: fertilityCard(env, card, ud), cycle: cv ?? cyc ?? null })) },
-        { id: "taste", label: "취향", icon: "🫦", hint: "프로필·잠자리·태그", render: () => pane(nsfwCard(env, card, ud), humanCard(env, card, ud, "ext"), nsfwTagsCard(env, card, ud)) },
+        { id: "state", label: "상태", icon: "🌡️", hint: "성욕 게이지·피로·경험·월경·임신", render: () => pane(lustCard(env, card, ud, { after: fertilityCard(env, card, ud), cycle: myCyc })) },
+        { id: "taste", label: "취향", icon: "🫦", hint: "프로필·잠자리·후보·태그", render: () => pane(nsfwCard(env, card, ud), humanCard(env, card, ud, "ext"), userAdultCard(env, card, ud), nsfwTagsCard(env, card, ud)) },
         { id: "body", label: "몸", icon: "💋", hint: "성감대·몸 흔적", n: (env.folder?.nsfw?.[ud.id]?.zones ?? []).length, render: () => pane(bodyCard(env, card, ud), marksCard(env, card, ud)) },
         { id: "compat", label: "궁합", icon: "💞", hint: "상대와 취향이 얼마나 맞는지", render: () => pane(compatCard(env, card, ud)) }]);
     }

@@ -1,6 +1,8 @@
 // 기억 화면 (1.8.3 목업 3): 상태 카드 하나(스위치·숫자 3·막대·범례) → 지난 대화 분석(큰 버튼) → 바로가기 4칸 → 기억 옵션 → 최근 기록.
 import { readChat, readChar } from "../../../data/apiread.js";
-import { featureGaps, fillFeatures } from "../../../data/featurefill.js";
+import { featureGaps, fillFeatures, botContext } from "../../../data/featurefill.js";
+import { openCare } from "./careui.js";
+import { openAsk } from "./askui.js";
 import { maybePromptIntro } from '../promptstab.js';
 // 오른쪽(PC)·아래(모바일): (PC 고급) 기억 방식 바로 보임 → 설정 한 줄 목록 → 고급 묶음(한 줄씩 접음).
 import { h, replace } from "../../dom.js";
@@ -269,7 +271,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     try {
       ctx.toast(`새 기능 채우는 중 · ${gaps.map((g) => g.label).join("·")}`);
       const chat = await readChat(ctx.api, cur.ci, cur.ti).catch(() => null), ch = await readChar(ctx.api, cur.ci, cur.ti).catch(() => null);
-      const changed = await fillFeatures(ctx.api, M.store, { chaId: cur.chaId, chatId: cur.chatId, chat, folder, gaps, bot: [ch?.name, String(ch?.desc ?? "")].filter(Boolean).join("\n") });
+      const changed = await fillFeatures(ctx.api, M.store, { chaId: cur.chaId, chatId: cur.chatId, chat, folder, gaps, bot: botContext(ch, Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character")) });
       ctx.toast(changed.length ? `채웠어요 · ${changed.slice(0, 6).join(", ")}${changed.length > 6 ? " …" : ""}` : "이야기에서 찾을 만한 게 없었어요. 다음 응답부터 기록돼요.");
       M.nameLinks?.invalidate?.();
       if (plan?.todo > 0) return analyze(); redraw();
@@ -286,7 +288,9 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     tile("character", "인물 위키", () => openDetail("people"), "rb-mem-go-wiki"),
     tile("list", "기록 보기", () => openDetail("scenes"), "rb-mem-go-detail"),
     tile("image", "카드로 만들기", () => ctx.go("cards"), "rb-mem-go-cards"),
-    tile("message", "다른 채팅", () => { m.page = "bots"; redraw(); }, "rb-mem-go-bots")));
+    tile("message", "다른 채팅", () => { m.page = "bots"; redraw(); }, "rb-mem-go-bots"),
+    tile("sparkle", "기억 돌보기", () => openCare(ctx, M, cur).then(redraw).catch(fail(ctx)), "rb-mem-go-care"),
+    tile("help", "루네에게 묻기", () => openAsk(ctx).catch(fail(ctx)), "rb-mem-go-ask")));
 
   // '나' 한 줄 카드 (1.8.3): 다른 인물들이 나를 어떻게 기억하는지
   const meRow = h("button", { type: "button", class: "rb-card bordered rb-srow rb-me-entry", id: "rb-mem-go-me", onClick: () => { m.page = "me"; redraw(); } },

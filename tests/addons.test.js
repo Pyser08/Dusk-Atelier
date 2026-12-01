@@ -123,6 +123,19 @@ test("첫 실행 자동 받기(adopt): 쓰던 기능만 받고, 다 받으면 �
   assert.deepEqual((await A.adopt([["widgets", async () => true]])).got, []);
 });
 
+test("adopt 11-24: 옛 전체 표시가 있어도 나중에 옮긴 기능은 따로 검사해 받는다", async () => {
+  const { createAddons, ADOPT_KEY } = await import("../src/data/addons.js");
+  const files = new Map([[ADOPT_KEY, "1"]]), store = { getItem: async (k) => files.get(k) ?? null, setItem: async (k, v) => { files.set(k, v); }, removeItem: async (k) => { files.delete(k); } };
+  const code = "export async function activate(){ return { deactivate(){} }; }";
+  const { sha256 } = await import("../src/engine/hash.js");
+  const h = await sha256(new TextEncoder().encode(code));
+  const manifest = JSON.stringify({ format: 1, addons: [{ id: "cards", version: "1.0.0", sha256: h, url: "https://x/c.js" }, { id: "newfeat", version: "1.0.0", sha256: h, url: "https://x/n.js" }] });
+  const A = createAddons({ pluginStorage: store }, { core: "2.0.0", storage: store, fetcher: async (_a, url) => (url.split("?")[0].endsWith(".json") ? manifest : code), importer: async () => ({ activate: async () => ({ deactivate() {} }) }) });
+  const r = await A.adopt([["cards", async () => true], ["newfeat", async () => true]]);
+  assert.deepEqual(r.got, ["newfeat"]);
+  assert.deepEqual((await A.adopt([["newfeat", async () => true]])).got, []);
+});
+
 test("애드온이 단 훅은 끌 때 모두 떼고, 프로바이더는 같은 이름으로 다시 달면 처리기만 바뀐다", async () => {
   const { createAddons } = await import("../src/data/addons.js");
   const { sha256 } = await import("../src/engine/hash.js");
@@ -378,4 +391,15 @@ test("애드온 패치노트: CHANGELOG에서 그 애드온 절만 뽑고, 목�
   assert.deepEqual(notesBetween(n, "0.3.6", "0.3.8").map((x) => x.v), ["0.3.8", "0.3.7"]);
   const m = parseManifest({ format: 1, addons: [{ id: "memory", name: "m", version: "0.3.8", sha256: "a".repeat(64), url: "https://x/y.js", notes: n }] });
   assert.equal(m.addons[0].notes.length, 3);
+});
+
+test("지원이 끝난 Erosync는 시작할 때 코드만 지운다(저장 값·다른 애드온은 그대로)", async () => {
+  const { A, kv, log } = await setup();
+  kv.set("dusk.addon.index", JSON.stringify({ erosync: { version: "0.1.4", on: true, prev: { version: "0.1.3" } }, a: { version: "1.0.0", on: true } }));
+  kv.set("dusk.addon.code.erosync", "ok:ero"); kv.set("dusk.addon.prev.erosync", "ok:old"); kv.set("dusk.addon.code.a", "ok:1"); kv.set("erosync_data", "값"); kv.set("dusk.erosync.on", "on");
+  await A.boot();
+  assert.deepEqual(log.map((x) => x[1]), ["ok:1"]);
+  assert.deepEqual(Object.keys(JSON.parse(kv.get("dusk.addon.index"))), ["a"]);
+  assert.ok(!kv.has("dusk.addon.code.erosync") && !kv.has("dusk.addon.prev.erosync"));
+  assert.equal(kv.get("erosync_data"), "값"); assert.equal(kv.get("dusk.erosync.on"), "on");
 });

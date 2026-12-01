@@ -3,6 +3,8 @@
 // 출처: 봇 이름 + 캐릭터 설명 + 로어북(캐릭터·채팅·봇/채팅/전역 모듈)의 키워드·보조 키워드·이름(comment)·내용.
 // 로어북 항목이 하나도 없는 봇은 막지 않는다(막으면 위키가 영영 비어 버림).
 
+import { hangulReadings } from "./useralias.js";
+
 const norm = (s) => String(s ?? "").replace(/\{\{[^}]*\}\}/g, " ").toLowerCase().replace(/\s+/g, "");
 
 // entries: 리스 로어북 항목 배열({ key, secondkey, comment, content, mode })
@@ -12,6 +14,11 @@ export function loreCast({ botName = "", description = "", entries = [] } = {}) 
   for (const e of list) for (const raw of [e.key, e.secondkey]) for (const k of String(raw ?? "").split(",")) { const n = norm(k); if (n.length >= 2) keys.add(n); }
   const bot = norm(botName);
   if (bot.length >= 2) keys.add(bot);
+  // 사용자 피드백 11-29: 로어북은 영문(Iris), 이야기는 한글(아이리스)이면 로어북 인물로 못 알아봐 문서가 안 생겼다 → 영문 이름의 한글 읽기도 키로
+  const latin = new Set();
+  for (const raw of [botName, ...list.flatMap((e) => [e.key, e.secondkey, e.comment, String(e.content ?? "").slice(0, 3000)])])
+    for (const w of String(raw ?? "").match(/\b[A-Z][a-z']{2,20}\b/g) ?? []) latin.add(w);
+  for (const w of [...latin].slice(0, 400)) for (const r of hangulReadings(w)) { const n = norm(r); if (n.length >= 2) keys.add(n); }
   const text = [botName, description, ...list.flatMap((e) => [e.key, e.secondkey, e.comment, e.content])].map(norm).join("\n");
   return { keys: [...keys], text, empty: list.length === 0 };
 }
@@ -22,7 +29,8 @@ export function inCast(cast, name, aliases = []) {
   for (const n of [name, ...(aliases ?? [])]) {
     const k = norm(n); if (k.length < 2) continue;
     if (cast.text.includes(k)) return true;                     // 로어북 글에 이름이 있음 ("민지", "민지의 오빠 민준")
-    if (cast.keys.some((key) => k.includes(key))) return true;  // 키워드가 이름 안에 있음 (키 "세라" → "세라 선배")
+    // 키워드로 시작하는 이름 (키 "세라" → "세라 선배"). 신고 #32: 예전엔 이름 어디에든 있으면 통과해 "박"+"하늘"로 지어낸 "박하늘"이 키 "하늘" 때문에 남았다
+    if (cast.keys.some((key) => k.startsWith(key))) return true;
   }
   return false;
 }

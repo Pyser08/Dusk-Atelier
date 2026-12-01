@@ -1,5 +1,6 @@
 // addon-rebuild: 인물 위키 NSFW 탭의 성인 프로필 카드 — 이 채팅 장기기억(folder.nsfw[문서 id]) 값. Erosync 프로필을 쓰지 않는다.
 // 게이지·칩 모양은 예전 Erosync 카드와 같다(bar·eroDetailRows를 같이 씀).
+import { userAdultProfile } from "../../../engine/useradult.js";
 import { memStore } from "./memstore.js";
 import { h } from "../../dom.js";
 import { btn, confirmDialog, modal, promptDialog } from "../../kit.js";
@@ -35,7 +36,7 @@ export async function regenerate(env, doc, { keep = null, quiet = false } = {}) 
   const mine = isUserNsfwDoc(doc) ? await userNsfwNeed(ctx.api ?? env.api, {}).catch(() => null) : null;   // 유저 칸: 페르소나 설명으로
   if (!prof && !mine) return ctx.toast("이 인물은 기본 성격이 아직 없어요. 다음 턴에 기본 성격과 함께 만들어져요.", { error: true });
   if (!quiet) ctx.toast("성인 프로필을 만드는 중이에요…");
-  const r = await imp.runNsfw([{ id: doc.id, name: doc.title || doc.id, profile: mine ? mine.profile : profileText(prof) }]).catch((e) => ({ byId: {}, failed: [{ id: doc.id, error: e?.message ?? String(e) }] }));
+  const r = await imp.runNsfw([{ id: doc.id, name: doc.title || doc.id, profile: mine ? [mine.profile, userAdultProfile(stored ?? env.folder)].filter(Boolean).join("\n") : profileText(prof) }]).catch((e) => ({ byId: {}, failed: [{ id: doc.id, error: e?.message ?? String(e) }] }));
   const n = normalizeNsfw(r.byId[doc.id]);
   if (!n) {
     const msg = r.failed[0]?.error || "문제: 답의 nsfw 값이 비었거나 형식이 맞지 않아요", cen = /^\s*검열[:：]/.test(msg);
@@ -103,7 +104,7 @@ export function openNsfwEditor(env, doc, n0) {
   const numIn = (k, v) => h("input", { type: "number", min: 0, max: 100, step: 1, value: Number.isFinite(v) ? v : "", "data-k": k, class: "rb-input", style: "width:72px" });
   const row = (label, el) => h("label", { style: "display:flex;align-items:center;justify-content:space-between;gap:8px" }, h("span", null, label), el);
   const kindOf = (p) => p.kind || posKind("", p.label), join = (pref, g) => n.positions.filter((p) => p.preference === pref && posGroup(kindOf(p)) === g).map((p) => cleanPosLabel(p.label)).join(", ");
-  const ta = (k, v, ph) => h("textarea", { class: "rb-input", rows: 2, "data-k": k, placeholder: ph, style: "width:100%" }, v);
+  const ta = (k, v, ph) => h("textarea", { class: "rb-input", rows: 2, "data-k": k, placeholder: ph, style: "width:100%;min-height:3.2em;flex-shrink:0;resize:vertical" }, v);
   return modal(env.ctx.win, (done) => {
     const box = h("div", { class: "rb-dialog", id: "rb-nsfw-editor", role: "dialog", "aria-modal": "true", "aria-label": "성인 프로필 고치기", style: "width:min(560px,94vw);max-height:86vh;overflow:auto;display:flex;flex-direction:column;gap:10px" },
       h("h3", { class: "rb-h3" }, `${doc.title} · 성인 프로필 고치기`),
