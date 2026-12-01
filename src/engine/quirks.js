@@ -5,6 +5,8 @@ export const WINDOW = 6;        // 최근 응답 몇 개를 볼지
 export const MIN_HITS = 3;      // 낱말 버릇: 창 안 총 횟수
 export const MIN_SPREAD = 2;    // 낱말 버릇: 서로 다른 응답 수
 export const ECHO_LEN = 18;     // 메아리: 공백 뺀 연속 겹침 글자 수
+export const ECHO_COVER = 0.3;  // 메아리(말 바꿔 되풀이): 내 입력 4글자 조각 중 응답에 있는 비율
+export const ECHO_MIN_INPUT = 15;
 export const ORDER_RUN = 3;     // 순서 고정: 같은 모양이 연속 몇 응답
 export const REST_TURNS = 4;    // 한 번 지시한 버릇은 몇 턴 쉼
 export const MAX_LINES = 3;
@@ -12,7 +14,7 @@ export const MAX_LINES = 3;
 export const DEFAULT_QUIRKS = [
   { id: "glasses", name: "안경 올리기", pattern: "안경을?\\s*(치켜|밀어|고쳐|추켜)", hint: "Show intelligence through what the character says or notices, not glasses or gadgets." },
   { id: "tablet", name: "태블릿·데이터 분석", pattern: "태블릿|데이터를?\\s*분석|분석\\s*결과", hint: "Skip tablets and data analysis; let the character reason in plain speech." },
-  { id: "tail", name: "꼬리 과장", pattern: "꼬리[가를이]?\\s*(프로펠러|붕붕|살랑|흔들)|꼬리가\\s*있었다면", hint: "Express excitement with a different, concrete action instead of tail motions." },
+  { id: "tail", name: "꼬리 과장", pattern: "꼬리.{0,12}?(프로펠러|붕붕|살랑|흔들)|꼬리가\\s*있었다면", hint: "Express excitement with a different, concrete action instead of tail motions." },
   { id: "sofa", name: "옆자리 팡팡", pattern: "(소파|옆자리|침대)[를을]?\\s*(팡팡|톡톡|두드)", hint: "Invite closeness some other way than patting the seat." },
   { id: "dizzy", name: "현기증 밈", pattern: "현기증\\s*(난다|나요|이)", meme: true, hint: "Avoid modern internet memes; keep the voice inside the setting." }
 ];
@@ -49,9 +51,19 @@ export function longestOverlap(a, b) {
   return x.slice(end - best, end);
 }
 
+// 내 입력의 4글자 조각 중 응답에도 있는 비율(공백·따옴표 무시)
+export function echoCover(response, input) {
+  const clean = (t) => squash(t).replace(/["“”'‘’「」『』.,!?…~]/g, "");
+  const x = clean(input), y = clean(response);
+  if (x.length < ECHO_MIN_INPUT || !y) return 0;
+  const grams = new Set(); for (let i = 0; i + 4 <= x.length; i++) grams.add(x.slice(i, i + 4));
+  let hit = 0; for (const g of grams) if (y.includes(g)) hit++;
+  return grams.size ? hit / grams.size : 0;
+}
+
 export function echoHit(response, input) {
   const s = longestOverlap(response, input);
-  return s.length >= ECHO_LEN ? { id: "echo", kind: "echo", name: "입력 메아리", count: s.length, hint: "Do not restate the user's lines or narration; respond to them with new content." } : null;
+  return s.length >= ECHO_LEN || echoCover(response, input) >= ECHO_COVER ? { id: "echo", kind: "echo", name: "입력 메아리", count: s.length, hint: "Do not restate the user's lines or narration; respond to them with new content." } : null;
 }
 
 // 응답 모양: 문단마다 대사(D)/지문(N). 같은 모양이 ORDER_RUN번 연속이면 순서 고정.

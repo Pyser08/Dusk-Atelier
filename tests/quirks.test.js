@@ -56,3 +56,14 @@ test("주입: 이번 내 입력은 빼고 직전 응답·그 앞 입력으로 �
   const echo = [u("나는 조용히 창문을 열고 밤하늘을 올려다보았다"), a("당신은 조용히 창문을 열고 밤하늘을 올려다보았다."), u("다음")];
   assert.match(quirkInject(echo, { turn: 1 }), /restate/);
 });
+
+import { echoCover } from "../src/engine/quirks.js";
+test("메아리: 말을 조금 바꿔 되풀이해도 걸림, 짧은 입력·다른 내용은 아님", () => {
+  const input = "나는 창밖의 달을 올려다보며 \"고향 생각 안 나?\"라고 물었다.";
+  assert.ok(echoHit("당신은 창밖의 달을 올려다보며 고향 생각이 안 나냐고 물었다.\n\n\"…가끔은.\"", input));
+  assert.equal(echoHit("서진은 잔을 내려놓고 오래 말이 없었다. \"…가끔은.\"", input), null);
+  assert.equal(echoCover("안녕 안녕", "안녕"), 0);
+});
+test("꼬리 버릇: 사이에 말이 끼어도 걸림", () => {
+  assert.equal(lexicalHits(["꼬리가 미친 듯이 흔들렸다", "꼬리가 프로펠러처럼", "꼬리가 살랑살랑"])[0].id, "tail");
+});

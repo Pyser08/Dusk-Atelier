@@ -1,3 +1,8 @@
+## [다음 세션 시작점] 12-01 버릇 교정 3단계 도구 완료(실측 전)
+- tools/quirk-probe.mjs: 버릇 박힌 장면 3개(scholar 안경·데이터 / pup 꼬리·팡팡·밈 / echo 메아리) × 이어 쓰기 4턴, 끔/켬, 코드 판정(버릇 수·메아리·순서 같음). --dry(지시 블럭만) · --mock(가짜 응답, 흐름 시험) 확인함. 실측은 OPENROUTER_API_KEY 필요 → 아직 안 함.
+- 감지 보강: 꼬리 패턴 사이 말 허용, 메아리에 4글자 조각 비율(ECHO_COVER 0.3, 입력 15자 이상) 추가 — 말 바꿔 되풀이도 걸림.
+- 다음: 실측(node tools/quirk-probe.mjs --n 3) 결과 보고 지시 문구·기준 조정. 그 뒤 사용자 사전 UI·입력 전처리.
+
 ## [다음 세션 시작점] 12-01 버릇 교정 2단계 완료
 - quirks.js quirkInject(채팅 key별 메모리 쉬는 턴, 리롤은 다시 넣음) → data/memoryinject.js 마음 줄 다음(기억 블록 안 = §3). 이번 내 입력 빼고 직전 응답·그 앞 입력 비교, 로어 20000자로 현대 배경 판단.
 - 설정 inject.quirks(기본 켬) guidesui quirkRow·mhome, featurefind '버릇 교정', CHANGELOG·안내서 memory-guides#quirks.
