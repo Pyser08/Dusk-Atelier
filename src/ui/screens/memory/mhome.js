@@ -247,10 +247,10 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
       const ok = await confirmDialog(ctx.win, { title: "지난 대화 분석", body: `미분석 AI 응답 ${activePlan.todo}개만 분석해요. 호출 ${activePlan.calls}회 · 대략 ${activePlan.tokens.toLocaleString()} 토큰이 들어요.`, ok: "분석하기" });
       if (!ok) return;
     }
-    const ctrl = new AbortController();
+    const ctrl = new AbortController(), manualStep = false;
     try {
-      const r = await bfRun(bfKey(cur.ci, cur.ti), ctrl, prog, (onProgress) => M.runner.backfill(cur.ci, cur.ti, { from: 0, to: Math.max(0, activeMsgs.length - 1) }, { signal: ctrl.signal, redo, onProgress }));
-      ctx.toast(`지난 대화 분석이 끝났어요${r.server ? " (서버)" : ""} (${r.total - r.failed.length}/${r.total}).${r.reasons?.length ? ` 실패 이유: ${r.reasons[0]}` : ""}`, r.failed.length ? { error: true } : undefined);
+      const r = await bfRun(bfKey(cur.ci, cur.ti), ctrl, prog, (onProgress, control) => M.runner.backfill(cur.ci, cur.ti, { from: 0, to: Math.max(0, activeMsgs.length - 1) }, { signal: ctrl.signal, redo, onProgress, control }), { step: manualStep });
+      ctx.toast(`지난 대화 분석이 끝났어요${r.server ? " (서버)" : ""} (${r.total - r.failed.length}/${r.total}).${r.reasons?.length ? ` 실패 이유: ${r.reasons[0]}` : ""}${r.failed.length ? " 다시 분석하면 실패한 것만 이어서 해요." : ""}`, r.failed.length ? { error: true } : undefined);
     } catch (e) { fail(ctx)(e); }
     redraw();
   };

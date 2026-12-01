@@ -1,3 +1,7 @@
+## [배포] 12-01 장기기억 1.0.6 (애드온만) — 신고 #54 재확인
+- Gemini 판정이 요청 안의 '[Dusk Memory' 표식에 기대서, 기억 블록 없는 요청(기억 끔·새 채팅·채팅 끔)은 판정 못 함 → 캐시 맞춤 안 켜짐(위키 afterSystem이면 매 턴 깨짐). 앞서 '기억 스위치 꺼도 캐시 맞춤 됨'이라 안내했던 것은 이 고침 전엔 틀렸음.
+- 고침: engine/gemtail readLogs(needUsage 인자: 판정만 할 땐 응답 토큰 불필요, 가장 이른 요청), data/gemtail check()는 표식 없으면 st.needle(직전 요청의 내 말)로, track도 sentAt·needle 남기고 판정 호출(기다리지 않음). tests/gemtail 2개.
+
 ## [릴리스] 12-01 v2.3.1 + 장기기억 1.0.5 — 신고 #54
 - 끌 때 정리: 2.3.0 main.js onUnload 코드가 legacy 분기에만 들어가 있었음(일반 경로 미등록) → 되돌리고 일반 경로에 data/unloadclean.js(미리 받은 문서·querySelectorAll 한 번·동시 remove, RisuAI 1초 제한) + fabhub.docNow. tests/unloadclean.
 - 모델 호출 표시: 모델 이름 getDatabase(aiModel) 못 읽음 → settle 때 getFetchLogs로 engine/turndone modelFromLogs(표시만; Gemini 전용 프롬프트 처리 142·145행은 캐시 원칙상 그대로 둠). 완료: quietMs 기본 null → quietWait(최대 청크 간격×3, 4~15초), 완료 뒤 출력 오면 재개, afterRequest(비스트림)면 300ms. tests/turndone·turninfo.

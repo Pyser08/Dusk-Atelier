@@ -68,7 +68,7 @@ export function extraFrom(raw, canon = (n) => n, { marks = false, world = true, 
     if (tag === "weather" && f[1] && weather) { const w = weatherOf(f[1]) || (WEATHER_KINDS.includes(String(f[1]).trim()) ? String(f[1]).trim() : ""); if (w) out.push({ kind: "weather", w }); continue; }
     if (!EXTRA_KINDS.has(tag) || !f[1] || !f[2] || (!world && WORLD_KINDS.has(tag)) || (!status && (tag === "status" || tag === "cure"))) continue;
     if (tag === "weather") { if (!weather) continue; const w = weatherOf(f[1]) || (WEATHER_KINDS.includes(String(f[1]).trim()) ? String(f[1]).trim() : ""); if (w) out.push({ kind: "weather", w }); continue; }
-    if (tag === "wear" || tag === "strip") { if (!outfit) continue; const name = who(f[1]), part = partKey(f[2]); if (!name || !part) continue;
+    if (tag === "wear" || tag === "strip") { if (!outfit) continue; const name = who(f[1]), part = underOnly(partKey(f[2]), f[3]); if (!name || !part) continue;
       out.push(tag === "strip" ? { kind: "strip", name, part } : { kind: "wear", name, part, s: text(f[3], 40), d: text(f[4] || f[3], 200) }); if (out.length >= 16) break; continue; }
     if (tag === "status" || tag === "cure") { const name = who(f[1]); if (!name) continue;
       out.push(tag === "cure" ? { kind: "cure", name, effect: text(f[2], 20) } : { kind: "status", name, effect: text(f[2], 20), lv: clamp(f[3], 1, 3) ?? 1, days: clamp(f[4], 0, 14) ?? 1 }); if (out.length >= 12) break; continue; }
@@ -86,9 +86,18 @@ export function extraFrom(raw, canon = (n) => n, { marks = false, world = true, 
   }
   return out;
 }
+// 신고 #61: 상의·하의 칸에 속옷만 적어 오면(겉옷 없이 속옷 차림) 속옷 칸으로 옮긴다 — 같은 속옷이 상의에도 겹쳐 보이지 않게
+const UNDER_RE = /^(?:[^,·/]*\s)?(?:속옷|브라(?:자|저)?|브래지어|팬티|언더웨어|란제리|underwear|lingerie|bra|panties)(?:\s?(?:만|차림|뿐))?$/i;
+export function underOnly(part, s) {
+  const v = String(s ?? "").trim(); if (!UNDER_RE.test(v)) return part;
+  if (part !== "top" && part !== "bottom") return part;
+  return /팬티|panties/i.test(v) ? "panties" : /브라|bra/i.test(v) ? "bra" : part === "top" ? "bra" : "panties";
+}
 export function partKey(s) {
   const t = String(s ?? "").trim().toLowerCase();
   if (OUTFIT_LABEL[t]) return t;
+  // 신고 #61: '속옷 상의'·'underwear top'이 상의로, 그냥 '속옷'이 아무 데도 안 가던 문제 — 속옷 낱말은 위·아래 속옷 칸으로만
+  if (/속옷|언더웨어|란제리|underwear|lingerie/.test(t)) return /위|상|top|bra|브라/.test(t) ? "bra" : "panties";
   const map = [["head", /머리|모자|헤어|hat|hair/], ["face", /얼굴|안경|마스크|화장|glasses|mask|make/], ["outer", /겉옷|코트|재킷|자켓|가디건|망토|coat|jacket|cardigan/], ["bra", /브라|속옷 ?\(?위|브래지어|bra/], ["panties", /팬티|속옷 ?\(?아래|속바지|panties|underwear/],
     ["top", /상의|셔츠|블라우스|티셔츠|니트|스웨터|원피스|드레스|top|shirt|blouse|dress/], ["bottom", /하의|치마|스커트|바지|반바지|skirt|pants|shorts/], ["legs", /스타킹|양말|타이츠|레깅스|다리|stocking|sock|tights/], ["feet", /신발|구두|운동화|부츠|힐|샌들|shoe|boot|heel/], ["acc", /액세서리|목걸이|귀걸이|반지|팔찌|시계|리본|초커|accessor|necklace|ring|earring/]];
   return map.find(([, re]) => re.test(t))?.[0] ?? "";
