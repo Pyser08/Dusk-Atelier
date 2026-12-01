@@ -195,3 +195,27 @@ test("효과 없으면 원래 순서: 옮긴 턴 캐시가 3번 연속 5% 미만
   const ok = createGemTail({ bardWiki: { getDocuments() {} }, requestPluginPermission: async () => true, getFetchLogs: async () => [{ url: G, body: `{"contents":"[Dusk Memory] x"}`, response: '{"promptTokenCount":10000,"cachedContentTokenCount":8000}', timestamp: t }] }, { now: () => t });
   ok.setOnSent((x) => { got = x; }); for (let i = 0; i < 6; i++) { t += 10; const o = await ok.apply(req(), {}, "d"); await new Promise((r) => setTimeout(r, 2)); await ok.read("d", got.sentAt); if (i >= 1) assert.notDeepEqual(o, req(), "캐시가 걸리면 계속 맞춤"); }
 });
+
+import { readLogs as readLogs54, needleOf as needleOf54 } from "../src/engine/gemtail.js";
+test("신고 #54: 기억 블록이 없어도(기억 끔·새 채팅) 내 말로 메인 요청을 찾아 Gemini 판정(순정 리스 스트리밍 응답 없이도)", () => {
+  const url = "https://aiplatform.googleapis.com/v1/projects/p/locations/global/publishers/google/models/gemini-3.7-flash:streamGenerateContent";
+  const needle = needleOf54([{ role: "user", content: "안녕 오늘 날씨 좋다" }]);
+  const main = { timestamp: 1000, url, body: JSON.stringify({ contents: [{ parts: [{ text: "위키" }] }, { parts: [{ text: "안녕 오늘 날씨 좋다" }] }] }), response: "Streamed Fetch", status: 200 };
+  const aux = { timestamp: 1500, url: "https://openrouter.ai/api/v1/chat/completions", body: JSON.stringify({ model: "deepseek/x", messages: [{ role: "user", content: "안녕 오늘 날씨 좋다 기록" }] }), response: "{}", status: 200 };
+  const r = readLogs54([main, aux], 0, Infinity, needle, true, false);
+  assert.equal(r?.gemini, true); assert.equal(r.model, "gemini-3.7-flash");
+});
+
+test("신고 #54: 기억 블록 없이(track) 보내도, 순정 리스 스트리밍(응답 없음)이어도 Gemini로 알아보고 다음 턴부터 맞춘다", async () => {
+  let t = 1e6; const logs = [], sent = [];
+  const api = { requestPluginPermission: async () => true, getFetchLogs: async () => logs };
+  const g = createGemTail(api, { now: () => t, onSent: (x) => sent.push(x) });
+  const WIKI = "<!-- RISUPOT_WIKI_REFERENCE_START -->\n인물 위키 " ;
+  const reqNoMem = (i) => [S("본문"), S(WIKI + i), U("U0"), A("A0"), U(`오늘은 날씨가 좋네요 ${i}`)];
+  for (let i = 0; i < 4; i++) {
+    const out = g.track(reqNoMem(i), {}, "c");
+    logs.unshift({ url: G, body: JSON.stringify(out), response: "Streamed Fetch", status: 200, timestamp: t + 5 });
+    t += 60e3; await new Promise((r) => setTimeout(r, 5));
+  }
+  assert.equal(sent.at(-1).moved, true, "기억 없이도 몇 턴 뒤 캐시 맞춤이 켜진다");
+});

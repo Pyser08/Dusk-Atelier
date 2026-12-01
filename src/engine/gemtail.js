@@ -89,9 +89,10 @@ function bodyOpts(body) {
 }
 // OpenAI 호환 주소(OpenRouter·프록시)는 주소에 모델이 없다 → 본문의 model
 function modelIn(body) { try { return String(JSON.parse(body)?.model ?? ""); } catch { return ""; } }
-export function readLogs(logs, since = 0, until = Infinity, needle = "", first = !!needle) {
+// needUsage: 토큰이 적힌 기록만(표시용). 판정만 할 땐 false — 순정 RisuAI는 스트리밍 응답을 기록하지 않는다(신고 #54)
+export function readLogs(logs, since = 0, until = Infinity, needle = "", first = !!needle, needUsage = first) {
   let best = null, seen = 0;
-  for (const l of Array.isArray(logs) ? logs : []) if (l && Number(l.timestamp) >= since && Number(l.timestamp) < until && String(l.body ?? "").includes(needle || MARKER) && !/\/cachedContents$/.test(String(l.url ?? "")) && ++seen && (!first || usageIn(l.response).input != null || Number(l.status) >= 400) && (!best || (first ? l.timestamp < best.timestamp || usageIn(best.response).input == null : l.timestamp > best.timestamp))) best = l;
+  for (const l of Array.isArray(logs) ? logs : []) if (l && Number(l.timestamp) >= since && Number(l.timestamp) < until && String(l.body ?? "").includes(needle || MARKER) && !/\/cachedContents$/.test(String(l.url ?? "")) && ++seen && (!needUsage || usageIn(l.response).input != null || Number(l.status) >= 400) && (!best || (first ? l.timestamp < best.timestamp || (needUsage && usageIn(best.response).input == null) : l.timestamp > best.timestamp))) best = l;
   if (!best) return null;
   const bodyModel = modelIn(best.body);
   return { model: bodyModel || (String(best.url ?? "").match(/\/models\/([^/:?]+)/)?.[1] ?? ""), gemini: GEM_CALL.test(String(best.url ?? "")) || /(^|\/)gemini/i.test(bodyModel), ...usageExtra(best.response), ...usageIn(best.response), body: best.body, info: { host: String(best.url ?? "").match(/^https?:\/\/([^/:?]+)/)?.[1] ?? "", provider: String(best.response ?? "").match(/"provider"\s*:\s*"([^"\\]{1,60})"/)?.[1] ?? "", ...bodyOpts(best.body), seen, at: Number(best.timestamp), status: best.status ?? null, model: String(best.url ?? "").match(/\/models\/([^/:?]+)/)?.[1] ?? bodyModel, think: lastNum(best.response, "thoughtsTokenCount"), out: lastNum(best.response, "candidatesTokenCount"), tier: String(best.response ?? "").match(/"(?:trafficType|serviceTier)"\s*:\s*"([^"]+)"/)?.[1] ?? "", hasCacheField: /"cachedContentTokenCount"|"cached_tokens"|"cache_read_input_tokens"/.test(String(best.response ?? "")) } };

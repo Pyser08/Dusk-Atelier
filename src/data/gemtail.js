@@ -64,7 +64,8 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     try {
       busy ??= Promise.resolve(api.getFetchLogs()).finally(() => { busy = null; });
       const logs = await busy; if (logs === null) { allowed = false; return; }
-      const r = readLogs(logs, since); if (!r) return;
+      // 신고 #54: 기억 블록이 없는 요청(기억 끔·새 채팅)도 판정 — 표식이 없으면 내 마지막 말이 든 가장 이른 요청(메인)으로, 응답 내용 없이
+      const r = readLogs(logs, since) ?? (st.needle ? readLogs(logs, since, Infinity, st.needle, true, false) : null); if (!r) return;
       st.gemini = r.gemini; st.model = r.model || st.model; st.checkedAt = now();
     } catch (e) { log("요청 기록 읽기 실패", e?.message ?? e); }
   }
@@ -82,7 +83,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
         else if (st.gemini !== null && now() - st.checkedAt > FRESH) check(st, st.sentAt);
       }
       await ready(); await restore(st, key); const fitted = shape(st, messages, key, lore, append);
-      st.sentAt = st.lastAt = now(); st.n = (st.n ?? 0) + 1;
+      st.sentAt = st.lastAt = now(); st.n = (st.n ?? 0) + 1; st.needle = needleOf(messages);   // 신고 #54: 다음 턴 판정용
       const on = fitNow(st), sendOut = on ? fitted() : messages; st.moved = !!on; recordSent(sendOut, st.sentMap); persist(st, key);
       try { onSent?.({ key, sentAt: st.sentAt, n: st.n, dropped, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, append: on ? st.appendInfo : null }); } catch { /* 표시만 실패 */ }
       return sendOut;
@@ -94,10 +95,11 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       if (!usable(chat)) return messages;
       const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st);
       if (allowed === null) ask();
+      else if (allowed && st.sentAt && st.gemini === null && misses < 3) check(st, st.sentAt).then(() => { misses = st.gemini === null ? misses + 1 : 0; }).catch(() => {});   // 신고 #54: 기억 없는 요청도 판정(기다리지 않음, 다음 턴부터 적용)
       ready(); const fitted = shape(st, messages, key, lore, append);
       const needle = needleOf(messages); if (!needle) return messages;
       const on = fitNow(st), sendOut = on ? fitted() : messages; st.moved = !!on; recordSent(sendOut, st.sentMap); if (st.restored) persist(st, key); else restore(st, key).catch(() => {});
-      st.lastAt = now(); st.n = (st.n ?? 0) + 1; onSent?.({ key, sentAt: st.lastAt, n: st.n, dropped: 0, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, needle, append: on ? st.appendInfo : null });
+      st.sentAt = st.lastAt = now(); st.needle = needle; st.n = (st.n ?? 0) + 1; onSent?.({ key, sentAt: st.lastAt, n: st.n, dropped: 0, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, needle, append: on ? st.appendInfo : null });
       return sendOut;
     } catch (e) { log("캐시 표시 건너뜀", e?.message ?? e); return messages; }
   }
