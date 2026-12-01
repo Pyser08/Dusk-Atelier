@@ -114,6 +114,13 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
   })().catch(() => {});
   memOptions.append(h("div", { class: "rb-srow rb-mem-trimkeep", id: "rb-mem-trimkeep" }, h("span", { class: "t" }, "남길 최근 턴", h("small", null, "‘요약된 옛 대화 빼고 보내기’를 켰을 때 이만큼의 최근 대화(내 말 기준)는 늘 그대로 보내요. 두 배가 쌓이면 이만큼으로 한 번에 줄여요. 리스 정보창의 ‘입력 토큰’은 빼기 전 숫자예요. 실제로 줄인 양은 기록에 보여요.")),
     num("턴", () => inj.trimKeep ?? 10, (s, v) => { s.inject ??= {}; s.inject.trimKeep = v; }, { min: 4, max: 200, step: 1 })));
+  // 12-02 캐시 지키며 빼기·줄거리 블록
+  memOptions.append(orow("캐시가 식었을 때만 빼기", "계속 주고받는 동안엔 옛 대화를 그대로 두고, 잠깐 쉬어 캐시가 이미 사라진 턴에 한꺼번에 빼요. 캐시 손해가 거의 없어요.", inj.trimCold !== false, (i, v) => { i.trimCold = v; }),
+    h("div", { class: "rb-srow rb-mem-trimcold", id: "rb-mem-trimcold" }, h("span", { class: "t" }, "캐시가 식는 시간 · 상한", h("small", null, "앞 요청과 이만큼(분) 떨어지면 식었다고 봐요(Gemini·Claude 기본 5분, Claude 1시간 캐시면 60). 쉬지 않고 계속해도 남길 턴의 이 배수만큼 쌓이면 한 번 빼요.")),
+      h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
+        num("분", () => inj.trimColdMin ?? 5, (s, v) => { s.inject ??= {}; s.inject.trimColdMin = v; }, { min: 1, max: 120, step: 1, def: 5 }),
+        num("배", () => inj.trimCap ?? 3, (s, v) => { s.inject ??= {}; s.inject.trimCap = v; }, { min: 2, max: 10, step: 1, def: 3 }))),
+    orow("뺀 자리에 줄거리 남기기", "뺀 옛 대화 대신 장면 요약을 시간순으로 한 덩어리 넣어요(하이파처럼). 빼는 순간에만 바뀌어 캐시를 깨지 않아요. AI 호출은 없어요.", inj.trimStory !== false, (i, v) => { i.trimStory = v; }));
 
   return { memorySettings, memOptions };
 }

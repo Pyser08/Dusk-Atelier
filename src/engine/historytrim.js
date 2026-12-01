@@ -20,6 +20,31 @@ export function trimUntil(chatMsgs, { keepTurns = 20, step = 1, coveredAt = -1 }
   while (b > 0 && users[b] - 1 > coveredAt) b -= st;
   return b > 0 ? users[b] - 1 : -1;
 }
+// 12-02 캐시 지키며 빼기(사용자 결정): 경계(held)는 캐시가 이미 식었을 때만 새 경계(ideal)로 옮긴다 — 그 턴은 어차피 처음부터 다시 계산하므로 손해가 없다.
+//   식었다 = 앞 요청과 coldMs 넘게 떨어짐. 쉬지 않고 계속 달려도 남은 내 말이 keep×capMul턴을 넘으면 한 번 옮긴다(상한). 대화를 지우거나 리롤로 ideal이 줄면 따라 줄인다.
+// 반환 { until, moved, why: "first"|"cold"|"cap"|"shrink"|"hold"|"same" }
+export function stickyUntil(chatMsgs, { ideal = -1, held = null, gapMs = Infinity, keep = 10, coldMs = 5 * 60e3, capMul = 3 } = {}) {
+  if (held == null || !Number.isInteger(held)) return { until: ideal, moved: ideal >= 0, why: "first" };
+  if (ideal === held) return { until: held, moved: false, why: "same" };
+  if (ideal < held) return { until: ideal, moved: true, why: "shrink" };
+  if (gapMs >= coldMs) return { until: ideal, moved: true, why: "cold" };
+  let after = 0; (Array.isArray(chatMsgs) ? chatMsgs : []).forEach((m, i) => { if (i > held && isUserMessage(m)) after++; });
+  if (after > Math.max(1, keep) * Math.max(1.5, capMul)) return { until: ideal, moved: true, why: "cap" };
+  return { until: held, moved: false, why: "hold" };
+}
+// 12-02 줄거리 블록(하이파처럼): 뺀 구간(until까지)의 장면 요약을 시간순 한 줄씩. 같은 until이면 늘 같은 글(호출자가 until별로 얼려 둔다)
+export const STORY_MARK = "[Dusk Story So Far]";
+export function storyBlock(scenes, until, { maxChars = 20000 } = {}) {
+  if (!(until >= 0)) return "";
+  const list = (Array.isArray(scenes) ? scenes : []).filter((s) => s && !s.orphan && Number.isInteger(s.at) && s.at <= until && String(s.sum ?? "").trim()).sort((a, b) => a.at - b.at);
+  if (!list.length) return "";
+  const line = (s) => { const tag = [s.iso || s.when, s.place].map((x) => String(x ?? "").trim()).filter(Boolean).join(" · "); return `- ${tag ? `[${tag}] ` : ""}${String(s.sum).replace(/\s+/g, " ").trim()}`; };
+  let lines = list.map(line);
+  // 너무 길면 오래된 줄부터 하나로 접는다(이 경우만 블록 앞부분이 바뀐다)
+  let folded = 0; while (lines.join("\n").length > maxChars && lines.length > 1) { lines.shift(); folded++; }
+  const head = `${STORY_MARK}\nEarlier events of this chat, in order (the messages themselves were removed to save space):`;
+  return [head, folded ? `- (${folded} earlier scenes omitted)` : "", ...lines].filter(Boolean).join("\n");
+}
 // 2.2.11 리스 처리 단계(process 스크립트 훅)용: 메시지 번호(chat_index)가 from보다 작으면 빈 글이 되어 요청에서 빠진다.
 // 첫 메시지(chat_index -1)는 남긴다. 요청 글 모양(정규식·이름표·템플릿)과 상관없이 빠진다.
 export function gateProcess(text, from) {
@@ -54,10 +79,10 @@ const keepOf = (c, cut) => { let o = "", st = -1; for (let i = 0; i <= c.length;
 
 // 신고 #50 B1: budgetMs — 본문 글 속 옛 대화 찾기가 이 시간을 넘기면 거기까지 뺀 것만 보낸다(timedOut, checked = 확인한 옛 대화 수).
 // limit — 확인 개수를 시간 대신 고정. 시간 제한에 걸린 뒤 같은 경계 동안 매 턴 같은 결과가 나와 프롬프트 캐시가 이어진다.
-export function trimCovered(reqMsgs, chatMsgs, { keepTurns = 20, step = 1, coveredAt = -1, textOf = extractMessageText, budgetMs = 1500, now = () => Date.now(), limit = null } = {}) {
+export function trimCovered(reqMsgs, chatMsgs, { keepTurns = 20, step = 1, coveredAt = -1, textOf = extractMessageText, budgetMs = 1500, now = () => Date.now(), limit = null, until: fixedUntil = null } = {}) {
   const same = { messages: reqMsgs, dropped: 0 };
   if (!Array.isArray(reqMsgs) || !Array.isArray(chatMsgs)) return same;
-  const until = trimUntil(chatMsgs, { keepTurns, step, coveredAt });
+  const until = Number.isInteger(fixedUntil) ? fixedUntil : trimUntil(chatMsgs, { keepTurns, step, coveredAt });
   if (until < 0) return same;
   const users = []; chatMsgs.forEach((m, i) => { if (isUserMessage(m)) users.push(i); });
   const cut = users[users.length - keepTurns];          // 이 위치부터는 남긴다
