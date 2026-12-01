@@ -28,6 +28,9 @@ export function verdict(r, x) {
   if (pv && x.prevProvider && pv !== x.prevProvider && r.cached < same * 0.6) return ["provider", `처리한 제공자가 바뀌었어요(${x.prevProvider} → ${pv}). 캐시는 제공자끼리 안 이어져요 → 프리셋에서 제공자를 하나로 고정해 주세요`];
   if (r.cached > same * 1.15 + 1000) return ["older", `앞 요청과는 약 ${n(same)}토큰만 같은데 ${n(r.cached)}토큰이 캐시됐어요 → 더 전에 보낸 비슷한 요청의 캐시를 쓴 것 같아요`];
   const hs = !H && x.hoist ? Math.round(x.hoist.tokRatio * r.input) : null;
+  // 신고 #56·#59: 대화 칸 수가 크게 달라지면(13→6, 80→14) 다른 종류 요청과 비교했거나 옛 대화가 잘린 턴이라 맨 앞부터 다르게 나온다
+  const [m0, m1] = x.diff.msgs ?? [0, 0];
+  if (!r.trim && same < min && Math.max(m0, m1) >= 2 * Math.max(1, Math.min(m0, m1)) && Math.abs(m0 - m1) >= 5) return ["shape", `앞 요청과 대화 칸 수가 크게 달라요(${m0}→${m1}). 리스가 옛 대화를 잘랐거나(최대 컨텍스트·요약) 요약·보조 모델 같은 다른 요청과 비교된 턴이라, 이번 한 번 앞부분이 다르게 나온 거예요. 다음 턴도 그러면 최대 컨텍스트를 늘려 주세요`];
   if (!x.diff.cfgSame) return ["config", "글 말고 요청 설정(온도·생각 등)이 앞 요청과 달라요"];
   if (same < min) return ["text", `같은 앞부분이 약 ${n(same)}토큰이라 최소 ${n(min)}토큰에 못 미쳐요 → 글이 일찍 바뀐 탓(${where})`];
   if (r.cached >= same * 0.6) return ["ok", `이어질 수 있는 약 ${n(same)}토큰 중 ${n(r.cached)}토큰이 캐시됐어요. 정상이에요${where ? `(그 뒤는 ${where}부터 새 글)` : ""}`];

@@ -2,7 +2,7 @@
 // 요청을 막지 않는다: 확인은 최대 1.5초만 기다리고, 권한 창은 요청 길에서 기다리지 않는다. 거절·실패면 요청 그대로.
 import { parseRequest, diffParsed, diffHoisted, layoutOf } from "../engine/reqdiff.js";
 import { createVolatile, shiftVolatile, keyedLoreKeys } from "../engine/volatile.js";
-import { fitGemini, readLogs, needleOf, wikiStay } from "../engine/gemtail.js";
+import { fitGemini, readLogs, needleOf, wikiStay, withDuskSent } from "../engine/gemtail.js";
 import { keepSent, recordSent, sentToJSON, sentFromJSON } from "../engine/keepsent.js";   // 12-01 태그 무관한 보낸 글 유지(태그 목록식 선택지 옮기기는 없앰)
 import { appendLedger, createLedger, isGen4, ledgerToJSON, ledgerFromJSON } from "../engine/appendledger.js";
 const WAIT = 1500, FRESH = 3 * 60e3, SLACK = 1000;
@@ -63,7 +63,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     const since = sent - SLACK;
     try {
       busy ??= Promise.resolve(api.getFetchLogs()).finally(() => { busy = null; });
-      const logs = await busy; if (logs === null) { allowed = false; return; }
+      const logs = withDuskSent(await busy); if (logs === null) { allowed = false; return; }
       // 신고 #54: 기억 블록이 없는 요청(기억 끔·새 채팅)도 판정 — 표식이 없으면 내 마지막 말이 든 가장 이른 요청(메인)으로, 응답 내용 없이
       const r = readLogs(logs, since) ?? (st.needle ? readLogs(logs, since, Infinity, st.needle, true, false) : null); if (!r) return;
       st.gemini = r.gemini; st.model = r.model || st.model; st.checkedAt = now();
@@ -107,7 +107,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   async function read(key, sentAt, needle = "") {
     const st = chats.get(key); if (!allowed || !st) return null;
     try {
-      const logs = await api.getFetchLogs(); if (logs === null) { allowed = false; return null; }
+      const logs = withDuskSent(await api.getFetchLogs()); if (logs === null) { allowed = false; return null; }
       const r = readLogs(logs, needle ? sentAt : sentAt - SLACK, st.lastAt > sentAt ? st.lastAt - SLACK : Infinity, needle, true); if (!r) return null;
       if (st.lastAt === sentAt) { st.gemini = r.gemini; st.model = r.model || st.model; st.checkedAt = now();
         // 옮겨 보낸 턴의 실제 캐시로 효과 판정(첫 두 요청·캐시 값을 안 주는 곳은 세지 않음)

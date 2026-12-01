@@ -88,6 +88,18 @@ function bodyOpts(body) {
   } catch { return { keys: [], sid: "모름", order: "null" }; }
 }
 // OpenAI 호환 주소(OpenRouter·프록시)는 주소에 모델이 없다 → 본문의 model
+// 신고 #58·#59: 개인 프록시 주소엔 /models/gemini…가 없을 수 있다 → 본문이 Gemini 모양(contents + generationConfig/systemInstruction)이면 Gemini로 본다(gemma 이름은 뺌)
+export function geminiBody(body, model = "") {
+  if (/gemma/i.test(model)) return false;
+  try { const b = typeof body === "string" ? JSON.parse(body) : body; return !!b && Array.isArray(b.contents) && (typeof b.generationConfig === "object" || typeof b.systemInstruction === "object"); } catch { return false; }
+}
+// 신고 #60: Dusk 프로바이더가 직접 보낸 요청은 호스트 요청 기록에 없을 수 있어, 프로바이더가 남긴 기록(globalThis, 애드온끼리 공유)을 함께 본다
+export function noteDuskSent(url, body, status = null) {
+  const g = globalThis, list = (g.__duskSentLog ??= []);
+  list.push({ timestamp: Date.now(), url: String(url ?? "").split("?")[0], body: typeof body === "string" ? body : JSON.stringify(body ?? ""), status, response: "" });
+  if (list.length > 4) list.splice(0, list.length - 4);
+}
+export const withDuskSent = (logs) => (logs == null ? logs : [...(Array.isArray(logs) ? logs : []), ...(globalThis.__duskSentLog ?? [])]);
 function modelIn(body) { try { return String(JSON.parse(body)?.model ?? ""); } catch { return ""; } }
 // needUsage: 토큰이 적힌 기록만(표시용). 판정만 할 땐 false — 순정 RisuAI는 스트리밍 응답을 기록하지 않는다(신고 #54)
 export function readLogs(logs, since = 0, until = Infinity, needle = "", first = !!needle, needUsage = first) {
@@ -95,5 +107,5 @@ export function readLogs(logs, since = 0, until = Infinity, needle = "", first =
   for (const l of Array.isArray(logs) ? logs : []) if (l && Number(l.timestamp) >= since && Number(l.timestamp) < until && String(l.body ?? "").includes(needle || MARKER) && !/\/cachedContents$/.test(String(l.url ?? "")) && ++seen && (!needUsage || usageIn(l.response).input != null || Number(l.status) >= 400) && (!best || (first ? l.timestamp < best.timestamp || (needUsage && usageIn(best.response).input == null) : l.timestamp > best.timestamp))) best = l;
   if (!best) return null;
   const bodyModel = modelIn(best.body);
-  return { model: bodyModel || (String(best.url ?? "").match(/\/models\/([^/:?]+)/)?.[1] ?? ""), gemini: GEM_CALL.test(String(best.url ?? "")) || /(^|\/)gemini/i.test(bodyModel), ...usageExtra(best.response), ...usageIn(best.response), body: best.body, info: { host: String(best.url ?? "").match(/^https?:\/\/([^/:?]+)/)?.[1] ?? "", provider: String(best.response ?? "").match(/"provider"\s*:\s*"([^"\\]{1,60})"/)?.[1] ?? "", ...bodyOpts(best.body), seen, at: Number(best.timestamp), status: best.status ?? null, model: String(best.url ?? "").match(/\/models\/([^/:?]+)/)?.[1] ?? bodyModel, think: lastNum(best.response, "thoughtsTokenCount"), out: lastNum(best.response, "candidatesTokenCount"), tier: String(best.response ?? "").match(/"(?:trafficType|serviceTier)"\s*:\s*"([^"]+)"/)?.[1] ?? "", hasCacheField: /"cachedContentTokenCount"|"cached_tokens"|"cache_read_input_tokens"/.test(String(best.response ?? "")) } };
+  return { model: bodyModel || (String(best.url ?? "").match(/\/models\/([^/:?]+)/)?.[1] ?? ""), gemini: GEM_CALL.test(String(best.url ?? "")) || /(^|\/)gemini/i.test(bodyModel) || geminiBody(best.body, String(best.url ?? "").match(/\/models\/([^/:?]+)/)?.[1] ?? bodyModel), ...usageExtra(best.response), ...usageIn(best.response), body: best.body, info: { host: String(best.url ?? "").match(/^https?:\/\/([^/:?]+)/)?.[1] ?? "", provider: String(best.response ?? "").match(/"provider"\s*:\s*"([^"\\]{1,60})"/)?.[1] ?? "", ...bodyOpts(best.body), seen, at: Number(best.timestamp), status: best.status ?? null, model: String(best.url ?? "").match(/\/models\/([^/:?]+)/)?.[1] ?? bodyModel, think: lastNum(best.response, "thoughtsTokenCount"), out: lastNum(best.response, "candidatesTokenCount"), tier: String(best.response ?? "").match(/"(?:trafficType|serviceTier)"\s*:\s*"([^"]+)"/)?.[1] ?? "", hasCacheField: /"cachedContentTokenCount"|"cached_tokens"|"cache_read_input_tokens"/.test(String(best.response ?? "")) } };
 }

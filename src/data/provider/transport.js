@@ -1,4 +1,5 @@
 // 전송 (v1.9.3): nativeFetch 우선 → 안 되면 risuFetch(통째로 받기). 사용자 프록시 주소 지원. 재시도는 호출자가 한다.
+import { noteDuskSent } from "../../engine/gemtail.js";
 export class HttpError extends Error { constructor(message, status = 0, extra = {}) { super(message); this.name = "HttpError"; this.status = status; Object.assign(this, extra); } }
 export const redact = (text, secrets) => { let t = String(text ?? ""); for (const s of secrets ?? []) if (s && String(s).length > 6) t = t.split(String(s)).join("***"); return t; };
 export function proxied(url, proxyUrl) { if (!proxyUrl) return url; return proxyUrl.includes("{url}") ? proxyUrl.replace("{url}", encodeURIComponent(url)) : `${proxyUrl}${proxyUrl.includes("?") ? "&" : "?"}url=${encodeURIComponent(url)}`; }
@@ -17,6 +18,7 @@ export function createTransport(api, { compat = () => false } = {}) {
       const text = typeof r?.data === "string" ? r.data : JSON.stringify(r?.data ?? "");
       res = { ok: !!r?.ok, status: Number(r?.status) || (r?.ok ? 200 : 0), body: null, text: async () => text, json: async () => JSON.parse(text), headers: new Map() };
     }
+    try { if (init.method === "POST" && init.body) noteDuskSent(req.url, init.body, res.status ?? null); } catch { /* 기록만 실패 */ }
     return res;
   }
   return { send };

@@ -24,7 +24,7 @@
       "id": "provider",
       "name": "프로바이더 (실험)",
       "category": "lab",
-      "version": "0.2.12",
+      "version": "0.2.13",
       "minCore": "2.2.3",
       "hooks": true,
       "desc": "리스 모델 목록에 ‘Dusk 자동’과 내 프로필을 등록하고, API 키 보관·모델 고르기·리스 도구 확인을 해요. 설정 → 실험 기능을 켜야 써요.",
@@ -51,8 +51,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/provider.js",
-      "sha256": "84df23d204d5288edf8f849dbf79af4abc872aef28f1d6eb5b8c377cc9d4441f",
-      "size": 163721
+      "sha256": "503c8efb7147bfdcd4817a51d7550f5f3c2d2c80514ac4730ee33d2a10123baa",
+      "size": 179361
     },
     {
       "id": "chattheme",
@@ -111,7 +111,7 @@
       "id": "memory",
       "name": "장기기억·관계도",
       "category": "memory",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "minCore": "2.2.45",
       "hooks": true,
       "desc": "응답마다 인물별 기억을 쌓아 다음 응답에 넣고, 리수폿 인물 위키·인물 관계도·회귀·호감도 HUD를 써요. 기억 데이터는 애드온을 지워도 남아요.",
@@ -138,8 +138,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "fa0f6062610373b078a2f00239f01bde36631dc600ac2d544e26b482727479c7",
-      "size": 2594945
+      "sha256": "dd99de1ac109661127f4cbcff7f30ba4adc488f007622e99ed5d6e4202cc3681",
+      "size": 2596205
     },
     {
       "id": "cards",
