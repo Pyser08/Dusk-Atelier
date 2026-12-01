@@ -37,7 +37,7 @@ export const FEATURES = [
   { t: "기억 설정 내보내기·가져오기", k: "설정 파일 백업 옮기기 export import", path: `${PA} › 설정 내보내기·가져오기`, tab: "memory", mem: POTA, find: "설정 내보내기·가져오기", addon: "memory" },
   // 장기 기억 홈
   { t: "지난 대화 분석", k: "백필 backfill 이전 대화 한꺼번에 분석 범위", path: `${M} › 지난 대화 분석`, tab: "memory", mem: { page: "home" }, find: "지난 대화", addon: "memory" },
-  { t: "처음 등장 때 성인 항목 무작위로", k: "랜덤 무작위 성적 욕망 이상성향 이상성욕 후보 성적 관심 성적 항목 월경 처음 등장 random 취향 맛 커스텀 항목 분류", path: `${M} › 설정 › 기억 옵션`, tab: "memory", mem: MSET, find: "처음 등장 때 성인 항목 무작위로", addon: "memory" },
+  { t: "처음 등장 때 성인 항목 무작위로", k: "랜덤 무작위 성적 욕망 이상성향 이상성욕 성욕 확률 남자 여자 성별 남녀 후보 성적 관심 성적 항목 월경 처음 등장 random 취향 맛 커스텀 항목 분류", path: `${M} › 설정 › 기억 옵션`, tab: "memory", mem: MSET, find: "처음 등장 때 성인 항목 무작위로", addon: "memory" },
   { t: "성적 취향 장르 로어", k: "장르 로어 성적 욕망 이상성향 페티시 페티쉬 취향 kink fetish genre 장르 방향 AI로 쓰기 메인 보조", path: `${M} › 설정 › 기억 옵션`, tab: "memory", mem: MSET, find: "성적 취향 장르 로어", addon: "memory" },
   { t: "게이지 배수 (오를 때 · 내릴 때)", k: "호감도 배수 감정 게이지 속도 올라가는 내려가는 배율 multiplier 성격 막대 소유욕 독점욕 달아오름 성욕 게이지 달아오르는 속도", path: `${M} › 설정 › 게이지 배수`, tab: "memory", mem: MSET, find: "게이지 배수", addon: "memory" },
   { t: "기억 넣기 토큰 · 남길 최근 턴", k: "주입 토큰 예산 inject 요약된 옛 대화 빼기 trim", path: `${M} › 설정 › 기억 옵션`, tab: "memory", mem: MSET, find: "기억 넣기", addon: "memory" },

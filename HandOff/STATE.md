@@ -1,3 +1,9 @@
+## [다음 세션 시작점] 12-01 성인 무작위: 남·여 창
+- engine/adultseed: normalizeSeedOpt.by = {m,f}: {on, desire%, kink%, off[]} (기본 켬·100·예전 off 복사), sideOf(opt,g)(모름=둘 다 켜짐·낮은 확률·off 합침), poolOf/pickable(g), rollAdult(name,r,opt,gender) — 확률은 별도 난수 dusk-adult-rate:이름(100%면 예전과 같은 항목). seedWikiCandidates genderOf, reroll gender. data/adultseed·adultreroll이 genderOf(f,doc) 넘김.
+- 설정 창 adultseedmodal: 여자·남자 segmented, 창마다 사용·확률 칸·항목 칩. 창 폭: .rb-dialog max-width 440px가 막고 있었음 → .rb-seed-dlg max-width:none, 860px·flex-shrink:0(줄 겹침).
+- e2e run-adultseed: 남·여 창 확인으로 고침. Jev 공급자 항목 2개 실패는 변경 전부터(별도).
+- 캐시 영향 없음(기록 내용만, 새 인물 등장 때).
+
 ## [다음 세션 시작점] 12-01 연애 범위(신고: 남캐인데 모든 남캐·동물이 호감)
 - engine/romancescope.js: normScope(기본 hetero·gl 켬, bl 끔), genderByName(위키 Character 문서 genderOf·actor:user·orient), pairAllowed(성별 모르면 허용), scopeRule(꺼진 조합만 고정 문장 + 동물 반함 금지).
 - 기록: memoryapply attrAllow → applyEmo에서 막힌 쌍 attraction 증가 버림(runner가 inject.romance 전달). 넣기: buildBlock scopeAllow → emoLines(끌림 값 제거)·romanceLines(끌림·짝사랑·어색함·질투·연적·전 애인·비밀 연애 줄 거름). data/memoryinject에 scopeRule 한 줄(heart 다음).

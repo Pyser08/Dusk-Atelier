@@ -2,7 +2,7 @@
 // 켜기 · 무작위로 정할 것(월경 · 성적 관심/성적 항목 · 성적 욕망 · 이상성향) · 성향 분류별 항목 켜고 끄기 · 직접 항목 넣기.
 import { h } from "../../dom.js";
 import { icon } from "../../icons.js";
-import { btn, modal, switchEl, setSwitch, note } from "../../kit.js";
+import { btn, modal, switchEl, setSwitch, note, segmented } from "../../kit.js";
 import { readSeedOpt, saveSeedOpt } from "../../../data/adultseed.js";
 import { poolOf, normalizeSeedOpt, DESIRE_CATS, KINK_CATS, CUSTOM_CAT } from "../../../engine/adultseed.js";
 import { ensureMemAddonCss } from "./memaddoncss.js";
@@ -25,18 +25,20 @@ export async function openAdultSeedModal(ctx, { onSaved = null } = {}) {
   const sw = (label, key, hint, id) => h("div", { class: "rb-srow rb-seed-sw" }, h("span", { class: "t" }, label, hint ? h("small", null, hint) : null),
     switchEl(o[key], { label, onChange: (v, el) => { setSwitch(el, v); o[key] = v; if (key === "desires") o.kinks = v; paintPools(); } }));
   const poolsEl = h("div", { class: "rb-seed-pools" });
+  let g = "f";   // 남·여 창: 켜기 · 나올 확률 · 쓸 항목을 성별마다 따로(직접 넣은 항목은 함께)
+  const side = () => o.by[g];
   const kindBox = (kind, title) => {
     const box = h("section", { class: "rb-seed-kind", id: `rb-seed-${kind}` });
-    const groups = poolOf(o, kind);
-    const head = h("div", { class: "rb-seed-kh" }, h("b", null, title), h("small", { class: "rb-muted" }, `${groups.reduce((n, g) => n + g.on.length, 0)} / ${groups.reduce((n, g) => n + g.items.length, 0)}개 켜짐`));
-    const chips = groups.map((g) => h("div", { class: "rb-seed-cat" },
-      h("div", { class: "rb-seed-ch" }, h("span", null, g.label),
-        h("button", { type: "button", class: "rb-wk2-link", onClick: () => { const allOn = g.on.length === g.items.length; o.off = allOn ? [...new Set([...o.off, ...g.items])] : o.off.filter((t) => !g.items.includes(t)); paintPools(); } }, g.on.length === g.items.length ? "모두 끄기" : "모두 켜기")),
-      h("div", { class: "rb-seed-chips" }, g.items.map((t) => {
-        const on = !o.off.includes(t), mine = o.custom.some((c) => c.kind === kind && c.text === t);
+    const groups = poolOf(o, kind, g);
+    const head = h("div", { class: "rb-seed-kh" }, h("b", null, title), h("small", { class: "rb-muted" }, `${groups.reduce((n, x) => n + x.on.length, 0)} / ${groups.reduce((n, x) => n + x.items.length, 0)}개 켜짐`));
+    const chips = groups.map((gr) => h("div", { class: "rb-seed-cat" },
+      h("div", { class: "rb-seed-ch" }, h("span", null, gr.label),
+        h("button", { type: "button", class: "rb-wk2-link", onClick: () => { const allOn = gr.on.length === gr.items.length; side().off = allOn ? [...new Set([...side().off, ...gr.items])] : side().off.filter((t) => !gr.items.includes(t)); paintPools(); } }, gr.on.length === gr.items.length ? "모두 끄기" : "모두 켜기")),
+      h("div", { class: "rb-seed-chips" }, gr.items.map((t) => {
+        const on = !side().off.includes(t), mine = o.custom.some((c) => c.kind === kind && c.text === t);
         return h("span", { class: ["rb-seed-chip", on && "on", mine && "mine"] },
-          h("button", { type: "button", "aria-pressed": String(on), onClick: () => { o.off = on ? [...o.off, t] : o.off.filter((x) => x !== t); paintPools(); } }, t),
-          mine ? h("button", { type: "button", class: "x", "aria-label": `${t} 지우기`, onClick: () => { o.custom = o.custom.filter((c) => !(c.kind === kind && c.text === t)); o.off = o.off.filter((x) => x !== t); paintPools(); } }, "×") : null);
+          h("button", { type: "button", "aria-pressed": String(on), onClick: () => { side().off = on ? [...side().off, t] : side().off.filter((x) => x !== t); paintPools(); } }, t),
+          mine ? h("button", { type: "button", class: "x", "aria-label": `${t} 지우기`, onClick: () => { o.custom = o.custom.filter((c) => !(c.kind === kind && c.text === t)); for (const k of ["m", "f"]) o.by[k].off = o.by[k].off.filter((x) => x !== t); paintPools(); } }, "×") : null);
       }))));
     // 직접 넣기: 분류 고르고 글 적기
     const cats = (kind === "kink" ? KINK_CATS : DESIRE_CATS).map(([id, label]) => [id, label]).concat([[CUSTOM_CAT, "직접 넣은 항목"]]);
@@ -47,12 +49,16 @@ export async function openAdultSeedModal(ctx, { onSaved = null } = {}) {
     box.append(head, ...chips, h("div", { class: "rb-seed-add" }, sel, inp, btn("추가", { size: "sm", onClick: addIt })));
     return box;
   };
+  const pctBox = (key, label) => { const inp = h("input", { class: "rb-input", type: "number", min: 0, max: 100, step: 5, value: String(side()[key]), "aria-label": `${label} 나올 확률(%)`, "data-seed-pct": key,
+      onChange: (e) => { const n = Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0))); side()[key] = n; e.target.value = String(n); } });
+    return h("label", { class: "rb-seed-pct" }, h("span", null, label), inp, h("span", { class: "rb-muted" }, "%")); };
   function paintPools() {
-    const kids = [];
-    if (o.desires) kids.push(kindBox("desire", "성적 욕망 항목"));
-    if (o.kinks) kids.push(kindBox("kink", "이상성향 항목"));
-    if (!kids.length) kids.push(h("p", { class: "rb-muted" }, "성적 욕망·이상성향을 켜면 어떤 항목에서 고를지 정할 수 있어요."));
-    poolsEl.replaceChildren(...kids);
+    if (!o.desires) { poolsEl.replaceChildren(h("p", { class: "rb-muted" }, "성적 욕망·이상성향을 켜면 여자·남자 인물마다 따로 정할 수 있어요.")); return; }
+    const tabs = segmented([["f", "여자"], ["m", "남자"]], g, (v) => { g = v; paintPools(); }, "성별 창");
+    const s = side(), body = [h("div", { class: "rb-srow rb-seed-sw" }, h("span", { class: "t" }, `${g === "f" ? "여자" : "남자"} 인물에게 정하기`, h("small", null, "끄면 이 성별 인물은 성적 욕망·이상성향을 정하지 않아요. 성별을 모르는 인물은 여자·남자 창이 둘 다 켜져 있을 때만, 확률은 낮은 쪽, 항목은 둘 다 켜진 것만 써요.")),
+      switchEl(s.on, { label: `${g === "f" ? "여자" : "남자"} 인물에게 정하기`, onChange: (v, el) => { setSwitch(el, v); s.on = v; paintPools(); } }))];
+    if (s.on) body.push(h("div", { class: "rb-seed-pcts" }, pctBox("desire", "성적 욕망"), pctBox("kink", "이상성향")), kindBox("desire", "성적 욕망 항목"), kindBox("kink", "이상성향 항목"));
+    poolsEl.replaceChildren(tabs, ...body);
   }
   paintPools();
   return modal(ctx.win, (done) => h("div", { class: "rb-dialog rb-seed-dlg", role: "dialog", "aria-modal": "true", "aria-label": "처음 등장 때 성인 항목 무작위로" },
@@ -62,7 +68,7 @@ export async function openAdultSeedModal(ctx, { onSaved = null } = {}) {
     h("h4", { class: "rb-seed-h4" }, "무작위로 정할 것"),
     sw("월경", "cycle", "Erosync를 켜 둔 경우에만 여성 인물의 Erosync 월경 추적을 켜요(Dusk 월경·임신 기록과는 따로)."),
     sw("성적 수치", "sexual", "성인 프로필의 성적 관심·즉흥성·개방성·추진력을 무작위로 정해요."),
-    sw("성적 욕망 · 이상성향", "desires", "성적 욕망 1~2개와 이상성향 1개를 늘 함께 정해 인물 위키에 바로 반영해요(거부·삭제·다시 뽑기는 나중에)."),
+    sw("성적 욕망 · 이상성향", "desires", "성적 욕망 1~2개와 이상성향 1개를 정해 인물 위키에 바로 반영해요(거부·삭제·다시 뽑기는 나중에). 아래 여자·남자 창에서 성별마다 켜고 끄기·나올 확률·쓸 항목을 따로 정해요."),
     sw("음란도", "lewd", "끄면 0에서 시작해요. 켜면 인물마다 무작위로 정해요(인물 위키 수치)."),
     sw("첫인상", "first", "끄면 0(특별한 끌림·거부감 없음)에서 시작해요. 켜면 {{user}}에 대한 첫 끌림/거부감(-3~+3)을 무작위로 정해요."),
     poolsEl, msg,

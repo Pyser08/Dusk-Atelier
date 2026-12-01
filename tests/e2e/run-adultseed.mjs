@@ -24,12 +24,17 @@ for (const [tag, vp] of [["PC", { width: 1280, height: 900 }], ["모바일", { w
   ok(`[${tag}] 항목을 누르면 꺼진다`, (await page.locator("#rb-seed-desire .rb-seed-chip:not(.on)").count()) === 1);
   await page.locator("#rb-seed-desire .rb-seed-add input").fill("비 오는 날 분위기에 약하다"); await page.locator("#rb-seed-desire .rb-seed-add input").press("Enter");
   ok(`[${tag}] 직접 넣은 항목이 칩으로`, (await page.locator("#rb-seed-desire .rb-seed-chip.mine").count()) === 1);
-  await dlg.locator(".rb-seed-sw").nth(4).locator(".rb-switch").click();   // 이상성향 끄기
-  ok(`[${tag}] 이상성향을 끄면 그 칸이 사라진다`, (await page.locator("#rb-seed-kink").count()) === 0);
-  if (tag === "모바일") await page.screenshot({ path: `/tmp/seed-${tag}.png` });
+  // 남·여 창: 여자 창 확률을 30%로, 남자 창은 끄기 → 항목 칸이 사라진다
+  await page.locator('.rb-seed-pools [data-seed-pct="kink"]').fill("30"); await page.locator('.rb-seed-pools [data-seed-pct="kink"]').dispatchEvent("change");
+  await page.locator(".rb-seed-pools").getByRole("button", { name: "남자" }).or(page.locator(".rb-seed-pools").getByRole("radio", { name: "남자" })).first().click(); await page.waitForTimeout(150);
+  ok(`[${tag}] 남자 창은 항목을 따로(끈 항목 없음)`, (await page.locator("#rb-seed-desire .rb-seed-chip:not(.on)").count()) === 0);
+  await page.locator(".rb-seed-pools .rb-seed-sw .rb-switch").first().click(); await page.waitForTimeout(150);
+  ok(`[${tag}] 남자 창을 끄면 항목 칸이 사라진다`, (await page.locator("#rb-seed-kink").count()) === 0);
+  ok(`[${tag}] 창이 넓어졌다(PC 860px까지)`, (await dlg.evaluate((el) => el.getBoundingClientRect().width)) > (tag === "모바일" ? 300 : 700));
+  await page.screenshot({ path: `/tmp/seed-${tag}.png` });
   await page.locator("#rb-seed-save").click(); await page.waitForTimeout(300);
   const saved = await page.evaluate(async () => JSON.parse(await __app.ctx.api.pluginStorage.getItem("dusk.adultSeed")));
-  ok(`[${tag}] 저장됨`, saved.on === true && saved.kinks === false && saved.off.length === 1 && saved.custom[0]?.text === "비 오는 날 분위기에 약하다", JSON.stringify(saved));
+  ok(`[${tag}] 저장됨(남·여 창 따로)`, saved.on === true && saved.by?.f?.off?.length === 1 && saved.by?.f?.kink === 30 && saved.by?.m?.on === false && saved.by?.m?.off?.length === 0 && saved.custom[0]?.text === "비 오는 날 분위기에 약하다", JSON.stringify(saved));
   ok(`[${tag}] 줄 글자가 켜짐으로`, /켜짐/.test(await row.textContent()));
   // Jev 공급자
   const jrow = page.locator("#rb-mem-jev-row");
