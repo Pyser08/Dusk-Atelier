@@ -11,7 +11,8 @@ import { driveSection, seeded } from "../engine/scenedrive.js";
 import { nsfwByName } from "./nsfwturn.js";
 import { lifeSection, humanSection, lustOfName, hotActors, lifeView, docByName } from "../engine/nsfwlife.js";
 import { guideInject } from "../engine/guides.js";   // 묘사 정확도 지침(심리학·해부학) — 필요할 때만
-import { GUIDES } from "./guidelib.js";   // addon-rebuild: 척도 표기·기록 시점·정리 노트 기준(애드온 전용)
+import { GUIDES } from "./guidelib.js";
+import { heartInject } from "../engine/heartinject.js";   // 0.4.0 마음 충돌(섞인 감정·겉과 속) — 기억 블록 안, 충돌 있을 때만   // addon-rebuild: 척도 표기·기록 시점·정리 노트 기준(애드온 전용)
 import { stateText } from "../engine/storytime.js";
 import { extraSection, mentionsOf } from "../engine/memextra.js";
 import { fertilitySection } from "../engine/fertility.js";
@@ -65,6 +66,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   async function compose({ character, chat }, { focus = null, mark = true } = {}) {
     const none = (reason) => ({ text: "", manifest: null, position: null, reason });
     const idx = await store.getIndex();
+    appendOn = idx.settings?.inject?.appendCache !== false;   // 12-01 Gemini 4 이어붙이기(기본 켬)
     if (idx.settings.backend === "off") return none("backend-off");
     if (idx.settings.inject.on === false) return none("inject-off");
     if (idx.bots[String(character.chaId)]?.on === false) return none("bot-off");
@@ -111,6 +113,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       { const low = recent.normalize("NFKC").toLowerCase();
         const here = [...present, ...Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character" && [d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").length >= 2 && low.includes(String(n).normalize("NFKC").toLowerCase()))).map((d) => d.title)];
         add(humanSection(folder, here));
+        try { add(heartInject(folder, { present: here, text: recent, turn: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, key: `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, on: idx.settings.inject?.heart !== false, user: idx.settings.inject?.meDoc === true })); } catch (e) { log("마음 줄 건너뜀", e?.message ?? e); }
         // 0.4.0 성적 취향 장르 로어: 장면 인물의 성적 욕망·이상성향에 맞는 장르 방향(맞는 게 없으면 안 넣음)
         try { add(genreSection(folder, here, await readGenreOpt(api))); } catch (e) { log("장르 로어 건너뜀", e?.message ?? e); }
         if (Number.isInteger(folder?.cursor?.at)) add(lifeSection(folder, here, folder.cursor.at));
@@ -173,8 +176,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     return out.lines.length ? { text: [RAW_TITLE, ...out.lines].join("\n"), tokens: out.tokens, count: out.lines.length } : null;
   }
   // 캐시 맞춤은 다른 훅(나중에 켠 이야기 시간·주사위·이미지 태그 등)이 글을 다 넣은 뒤에 한다: 맨 뒤 훅(finalRequest)이 달려 있으면 그때, 없으면 여기서
-  let fitJob = null, finalOn = false;
-  const runFit = async (j, list) => { await gemTail.ready(); return gemTail[j.kind](list, j.cur.chat, `${j.cur.character.chaId}|${chatKeyOf(j.cur.chat, j.cur.ti ?? 0)}`, { ...j.opts, lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? [])] }); };
+  let fitJob = null, finalOn = false, appendOn = true;
+  const runFit = async (j, list) => { await gemTail.ready(); return gemTail[j.kind](list, j.cur.chat, `${j.cur.character.chaId}|${chatKeyOf(j.cur.chat, j.cur.ti ?? 0)}`, { ...j.opts, append: appendOn, lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? [])] }); };
   const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts }; if (finalOn) { fitJob = j; return list; } return runFit(j, list); };
   async function finalRequest(messages, type) {
     const j = fitJob; if (!j || (type && type !== "model")) return messages;

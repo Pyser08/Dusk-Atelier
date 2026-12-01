@@ -59,6 +59,8 @@ export const FEATURES = [
   { t: "나 위키 문서 자동 만들기", k: "나 위키 페르소나 문서 유저 플레이어 내 문서 자동 만들기 user persona", path: `${M} › 설정 › 기억 옵션 › 나 위키 문서 자동 만들기`, tab: "memory", mem: MSET, find: "나 위키 문서 자동 만들기", addon: "memory" },
   { t: "바꾼 페르소나를 로어북에", k: "페르소나 바꾸기 변경 옛 페르소나 로어북 등록 유저 두 명 persona lorebook", path: `${M} › 설정 › 기억 옵션 › 바꾼 페르소나를 로어북에`, tab: "memory", mem: MSET, find: "바꾼 페르소나를 로어북에", addon: "memory" },
   { t: "묘사 지침 (심리학·해부학)", k: "묘사 지침 심리학 해부학 생리학 사실적 현실적 감정 묘사 몸 묘사 조각 guide", path: `${M} › 설정 › 기억 옵션 › 묘사 지침`, tab: "memory", mem: MSET, find: "묘사 지침 (심리학·해부학)", addon: "memory" },
+  { t: "섞인 마음 (겉과 속)", k: "섞인 마음 겉과 속 복합 감정 양가 감정 츤데레 속마음 반응 인간적 마음 충돌 heart", path: `${M} › 설정 › 기억 옵션 › 섞인 마음`, tab: "memory", mem: MSET, find: "섞인 마음 (겉과 속)", addon: "memory" },
+  { t: "Gemini 4 캐시 이어붙이기", k: "gemini 4 제미나이 4 캐시 이어붙이기 이어 붙이기 캐싱 토큰 절약 비용 hydrogen argon append", path: `${M} › 설정 › 기억 옵션 › Gemini 4 캐시 이어붙이기`, tab: "memory", mem: MSET, find: "Gemini 4 캐시 이어붙이기", addon: "memory" },
   { t: "상태이상 (취함·부상·감기·최음제)", k: "상태이상 상태 이상 취함 술 부상 다침 감기 아픔 최음제 수면 부족 저주 컨디션 디버프", path: `${M} › 설정 › 기억 옵션 › 상태이상`, tab: "memory", mem: MSET, find: "상태이상", addon: "memory" },
   { t: "캐릭터 상태창 (본문 이름 링크)", k: "캐릭터 상태창 이름 링크 상태창 스탯창 이름 누르면 프로필 팝업 사진 요약 스탯 옷차림 nsfw 본문", path: `${M} › 설정 › 기억 옵션 (홈 빠른 설정에도)`, tab: "memory", mem: MSET, find: "캐릭터 상태창 (본문 이름 링크)", addon: "memory" },
   { t: "장면 상태창 (날짜·시간·장소·날씨·등장인물)", k: "장면 상태창 날씨 배경 날짜 시간 장소 등장인물 응답 아래 상태바", path: `${M} › 설정 › 기억 옵션 (홈 빠른 설정에도)`, tab: "memory", mem: MSET, find: "장면 상태창 (응답 아래)", addon: "memory" },

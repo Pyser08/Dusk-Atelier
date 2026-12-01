@@ -168,3 +168,12 @@ test("위키를 두 번 넣거나 뺀 뒤에 남는 빈 system 칸이 앞부분�
   for (const m of [twice, gone]) { const a = flat(fitGemini(base(5))), b = flat(fitGemini(m)); let k = 0; while (a[k] === b[k]) k++; assert.ok(b.slice(0, k).includes("A4"), b.slice(k, k + 40)); assert.ok(!fitGemini(m).some((x) => x.role === "system" && !x.content)); }
   assert.equal(JSON.stringify(twice), before); assert.ok(fitGemini([...base(2), img]).includes(img), "그림이 든 칸은 그대로"); const same = base(3); assert.equal(fitGemini(same), same);
 });
+test("새로고침 대비: Gemini 판정·이어붙이기 기록을 채팅별로 저장해 새 인스턴스 첫 요청부터 맞춘다", async () => {
+  const kv = new Map(), G4 = G.replace("gemini-3.8-flash", "gemini-4-hydrogen"); let t = 1e6;
+  const mk = () => createGemTail({ bardWiki: { getDocuments() {} }, requestPluginPermission: async () => true, getFetchLogs: async () => [{ url: G4, body: `{"contents":"[Dusk Memory] x"}`, response: "", timestamp: t }], pluginStorage: { getItem: async (k) => kv.get(k) ?? null, setItem: async (k, v) => { kv.set(k, v); } } }, { now: () => t });
+  const a = mk(); await a.apply(req(), {}, "c"); await new Promise((r) => setTimeout(r, 5)); t += 10; const fitted = await a.apply(req(), {}, "c");
+  assert.notDeepEqual(fitted, req(), "첫 인스턴스는 맞춤"); await new Promise((r) => setTimeout(r, 900));
+  const e = JSON.parse(kv.get("dusk-cache-ledger")).chats.c; assert.equal(e.gemini, true); assert.match(e.model, /gemini-4/); assert.ok(e.ledger && Array.isArray(e.ledger.order));
+  const b = mk(); assert.notDeepEqual(await b.apply(req(), {}, "c"), req(), "새로고침 뒤 첫 요청부터 맞춤");
+  assert.deepEqual(await mk().apply(req(), {}, "다른 채팅"), req(), "다른 채팅은 그대로");
+});

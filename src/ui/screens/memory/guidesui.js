@@ -18,6 +18,22 @@ export function guidesRow(ctx, idx, save) {
   switchEl(on, { label: "묘사 지침", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.guides = v; }); } }));
 }
 
+// 0.4.0 마음 충돌: 섞인 감정·겉과 속을 행동 한 줄로(기본 켬)
+export function heartRow(idx, save) {
+  const on = idx.settings?.inject?.heart !== false;
+  return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "섞인 마음 (겉과 속)"),
+    h("small", null, "반가움과 서운함처럼 반대 마음이 함께 클 때, 성격·장면에 맞춰 겉으로 드러나는 행동을 한 줄 넣어요. 충돌이 있을 때만, 인물 2명까지. 성인 장면 포함, ‘나 위키 문서’를 켜면 내 쪽 마음도. AI 호출은 늘지 않아요.")),
+  switchEl(on, { label: "섞인 마음", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.heart = v; }); } }));
+}
+
+// 12-01 Gemini 4 이어붙이기(기본 켬)
+export function appendRow(idx, save) {
+  const on = idx.settings?.inject?.appendCache !== false;
+  return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "Gemini 4 캐시 이어붙이기"),
+    h("small", null, "Gemini 4는 지난 요청 전체가 이어질 때만 캐시돼요. 켜면 기억·위키 같은 Dusk 글을 그 턴 자리에 남겨 다음 요청이 앞 요청에 덧붙기만 하게 해요. 새로 생기거나 바뀐 줄만 더해요. 매 턴 똑같은 큰 프리셋 지침은 대화 앞으로 한 번만 옮겨요. Gemini 4 요청에만 적용되고, 프롬프트 순서가 바뀌어 답이 조금 달라질 수 있어요.")),
+  switchEl(on, { label: "Gemini 4 캐시 이어붙이기", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.appendCache = v; }); } }));
+}
+
 async function openGuides(ctx, idx, save) {
   const { GUIDES } = await import("../../../data/guidelib.js");
   const g = idx.settings?.guides ?? {}, off = new Set(g.off ?? []);

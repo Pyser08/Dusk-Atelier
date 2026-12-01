@@ -1,0 +1,117 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { appendLedger, createLedger, isGen4, LEDGER_HEAD } from "../src/engine/appendledger.js";
+import { TAIL_MARK } from "../src/engine/gemtail.js";
+const S = (c) => ({ role: "system", content: c }), T = (c) => ({ role: "user", content: TAIL_MARK + c });
+const U = (id, c) => ({ role: "user", content: c, memo: id }), A = (id, c) => ({ role: "assistant", content: c, memo: id });
+// 프리셋 모양: system · <Past> · 대화 · </Past> · 프리셋 조각 · Dusk 글 · 마지막 내 말
+const req = (turns, dusk) => {
+  const hist = []; for (let i = 1; i < turns; i++) hist.push(U(`u${i}`, `말${i}`), A(`a${i}`, `응답${i}`));
+  return [S("메인"), S("<Past conversations>"), ...hist, S("</Past conversations>"), { role: "user", content: "프리셋 조각" }, ...dusk.map(T), U(`u${turns}`, `말${turns}`)];
+};
+const flat = (l) => l.map((m) => `${m.role}:${m.content}`);
+const prefixOf = (a, b) => { let k = 0; while (k < a.length && k < b.length && a[k] === b[k]) k++; return k; };
+
+test("Gemini 4 모델 판정", () => {
+  for (const m of ["google/gemini-4-hydrogen", "gemini-4-argon", "gemini-4-neon-preview"]) assert.ok(isGen4(m), m);
+  for (const m of ["google/gemini-3.8-flash", "gemini-2.5-pro", "gpt-5", ""]) assert.ok(!isGen4(m), m);
+});
+
+test("이번 턴 Dusk 글은 대화 끝(</Past> 앞)으로, 마지막 내 말은 프리셋 자리 그대로", () => {
+  const out = appendLedger(req(3, ["[Dusk Memory]\n- 기억A"]), createLedger()).messages, f = flat(out);
+  const at = f.findIndex((x) => x.includes(LEDGER_HEAD.trim().slice(0, 12))), past = f.indexOf("system:</Past conversations>");
+  assert.equal(at, past - 1); assert.equal(f.at(-1), "user:말3"); assert.ok(f[at].includes("기억A"));
+  assert.ok(!f.some((x, i) => i > past && x.includes("기억A")), "원래 자리엔 없음");
+});
+
+test("다음 턴: 직전 요청에서 갈라진 뒤에는 </Past>·프리셋 조각·내 말만 남는다(이어붙기)", () => {
+  const L = createLedger();
+  const o1 = flat(appendLedger(req(3, ["[Dusk Memory]\n- 기억A\n- 기억B"]), L).messages);
+  const o2 = flat(appendLedger(req(4, ["[Dusk Memory]\n- 기억A\n- 기억C"]), L).messages);
+  const k = prefixOf(o1, o2); assert.deepEqual(o1.slice(k), ["system:</Past conversations>", "user:프리셋 조각", "user:말3"]);
+});
+
+test("이미 앞 블럭에 있는 줄은 빼고 새 줄만, 모든 줄이 같으면 블럭 없음", () => {
+  const L = createLedger(); appendLedger(req(3, ["[Dusk Memory]\n- 기억A\n- 기억B"]), L);
+  const f2 = flat(appendLedger(req(4, ["[Dusk Memory]\n- 기억A\n- 기억C"]), L).messages), last = f2[f2.indexOf("system:</Past conversations>") - 1];
+  assert.ok(last.includes("기억C") && !last.includes("기억A")); assert.ok(last.includes("[Dusk Memory]"));
+  const f3 = flat(appendLedger(req(5, ["[Dusk Memory]\n- 기억A\n- 기억C"]), L).messages);
+  assert.equal(f3[f3.indexOf("system:</Past conversations>") - 1], "assistant:응답4");
+});
+
+test("리롤(같은 마지막 말)은 이번 블럭만 바꾸고 기록이 꼬이지 않는다", () => {
+  const L = createLedger(); appendLedger(req(3, ["[M]\n- 가"]), L); appendLedger(req(4, ["[M]\n- 나"]), L);
+  const f = flat(appendLedger(req(4, ["[M]\n- 다"]), L).messages), last = f[f.indexOf("system:</Past conversations>") - 1];
+  assert.ok(last.includes("다") && !last.includes("- 나"));
+  assert.ok(f.some((x) => x.includes("- 가")), "지난 턴 블럭은 남음");
+});
+
+test("앞쪽 대화가 빠지거나 바뀌면 기록을 새로 시작한다", () => {
+  const L = createLedger(); appendLedger(req(3, ["[M]\n- 가"]), L); appendLedger(req(4, ["[M]\n- 나"]), L);
+  const cut = req(5, ["[M]\n- 가"]).filter((m) => m.memo !== "u1" && m.memo !== "a1");
+  const r = appendLedger(cut, L); assert.equal(r.reset, true);
+  const f = flat(r.messages); assert.ok(f[f.indexOf("system:</Past conversations>") - 1].includes("- 가"), "새로 시작하면 전부 다시");
+});
+
+test("Dusk 글이 없으면 그대로, 원본은 바꾸지 않는다", () => {
+  const m = req(3, []); assert.equal(appendLedger(m, createLedger()).messages, m);
+  const m2 = req(3, ["[M]\n- 가"]), before = JSON.stringify(m2); appendLedger(m2, createLedger()); assert.equal(JSON.stringify(m2), before);
+});
+
+test("쌓인 블럭이 한도를 넘으면 새로 시작", () => {
+  const L = createLedger({ maxChars: 60 }); appendLedger(req(3, ["[M]\n- " + "가".repeat(40)]), L);
+  assert.equal(appendLedger(req(4, ["[M]\n- " + "나".repeat(40)]), L).reset, true);
+});
+
+// 실기기 프리셋 모양: 대화 뒤에 감싸개·내 말·큰 고정 지침(Feedback 등)이 붙는다
+const FEED = "--- # Feedback - Proactive " + "지침 문장. ".repeat(80), TAGS = "--- # Tags Guide " + "태그 규칙. ".repeat(60);
+const req2 = (turns, dusk) => {
+  const hist = []; for (let i = 1; i < turns; i++) hist.push(U(`u${i}`, `말${i}`), A(`a${i}`, `응답${i}`));
+  return [S("메인"), { role: "user", content: "<Past conversations>" }, ...hist, { role: "user", content: "</Past conversations>" }, { role: "user", content: "<Current Input>" }, ...dusk.map(T), U(`u${turns}`, `말${turns}`), { role: "user", content: "</Current Input> Warning 짧은 경고" }, { role: "user", content: FEED }, { role: "user", content: TAGS }];
+};
+test("매 턴 똑같은 큰 고정 지침은 두 번째로 볼 때부터 대화 앞으로 한 번만 — 갈라진 뒤엔 작은 감싸개·내 말만", () => {
+  const L = createLedger();
+  appendLedger(req2(3, ["[M]\n- 가"]), L);
+  const o2 = flat(appendLedger(req2(4, ["[M]\n- 나"]), L).messages);
+  const past = o2.indexOf("user:<Past conversations>"); assert.ok(o2.indexOf(`user:${FEED}`) < past && o2.indexOf(`user:${TAGS}`) < past, "앞으로");
+  assert.equal(o2.filter((x) => x === `user:${FEED}`).length, 1, "글은 한 번만, 빠지지 않음");
+  const o3 = flat(appendLedger(req2(5, ["[M]\n- 다"]), L).messages), k = prefixOf(o2, o3), rest = o2.slice(k).join("");
+  assert.ok(!rest.includes("Feedback") && !rest.includes("Tags Guide"), `남은 글에 고정 지침 없음: ${o2.slice(k)}`);
+  assert.equal(o3.at(-1), "user:</Current Input> Warning 짧은 경고", "작은 칸은 제자리");
+});
+test("고정 지침이 바뀐 턴은 옮기지 않는다(다음 턴부터 다시)", () => {
+  const L = createLedger(); appendLedger(req2(3, []), L); appendLedger(req2(3, ["[M]\n- 가"]), L);
+  const changed = req2(4, ["[M]\n- 나"]).map((m) => m.content === FEED ? { ...m, content: FEED + " 고침" } : m);
+  const o = flat(appendLedger(changed, L).messages); assert.ok(o.indexOf(`user:${FEED} 고침`) > o.indexOf("user:</Past conversations>"));
+});
+test("감싸개 태그가 붙은 칸(</Others Info> Note…)은 태그를 제자리에 두고 지침 글만 옮긴다", () => {
+  const NOTE = "</Others Info> **Note:** " + "정보는 천천히. ".repeat(60), L = createLedger();
+  const mk = (n, d) => req2(n, d).flatMap((m) => m.content === "</Past conversations>" ? [m, { role: "user", content: "<Others Info>" }, { role: "user", content: NOTE }] : [m]);
+  appendLedger(mk(3, ["[M]\n- 가"]), L); const o = flat(appendLedger(mk(4, ["[M]\n- 나"]), L).messages);
+  assert.ok(o.indexOf("user:</Others Info>") > o.indexOf("user:<Others Info>"), "닫는 태그는 제자리(구조 유지)"); assert.ok(o.findIndex((x) => x.includes("**Note:**")) < o.indexOf("user:<Past conversations>"), "지침 글은 앞으로"); assert.ok(o.indexOf(`user:${FEED}`) < o.indexOf("user:<Past conversations>"), "순수 지침은 옮김");
+});
+test("감싸개 태그로 시작하는 큰 칸은 태그만 제자리에 두고 지침 글만 앞으로(매 턴 같을 때)", () => {
+  const WARN = "</Current Input> Warning: " + "규칙을 지킬 것. ".repeat(40), L = createLedger();
+  const mk = (n, d) => req2(n, d).map((m) => m.content === "</Current Input> Warning 짧은 경고" ? { ...m, content: WARN } : m);
+  appendLedger(mk(3, ["[M]\n- 가"]), L); const o = flat(appendLedger(mk(4, ["[M]\n- 나"]), L).messages);
+  assert.ok(o.includes("user:</Current Input>"), "태그는 제자리"); const body = o.find((x) => x.includes("Warning: 규칙"));
+  assert.ok(o.indexOf(body) < o.indexOf("user:<Past conversations>"), "지침 글은 앞으로"); assert.equal(o.join("").split("Warning:").length - 1, 1, "한 번만");
+});
+
+test("반복 안내는 처음 한 번: 앞 블럭에 있던 머리줄·블럭 머리말은 짧은 이름만", () => {
+  const H = "[Dusk Memory — story so far. Newer facts win; recent messages take priority.]";
+  const L = createLedger(); appendLedger(req(3, [`${H}\n- 기억A`]), L);
+  const f = flat(appendLedger(req(4, [`${H}\n- 기억A\n- 기억C`]), L).messages), b = f[f.indexOf("system:</Past conversations>") - 1];
+  assert.ok(b.includes("기억C") && !b.includes("Newer facts win") && b.includes("[Dusk Memory]"), b);
+  assert.ok(!b.includes("earlier Dusk notes above"), "블럭 머리말도 짧게");
+  const first = f.find((x) => x.includes("기억A")); assert.ok(first.includes("Newer facts win") && first.includes("earlier Dusk notes above"), "첫 블럭은 그대로");
+});
+
+test("새로고침 대비: 기록을 글로 저장했다 되살리면 다음 턴도 이어붙는다", async () => {
+  const { ledgerToJSON, ledgerFromJSON } = await import("../src/engine/appendledger.js");
+  const L = createLedger(); const o1 = flat(appendLedger(req(3, ["[Dusk Memory]\n- 기억A"]), L).messages);
+  const R = ledgerFromJSON(JSON.parse(JSON.stringify(ledgerToJSON(L))));
+  const o2 = flat(appendLedger(req(4, ["[Dusk Memory]\n- 기억A\n- 기억C"]), R).messages), k = prefixOf(o1, o2);
+  assert.deepEqual(o1.slice(k), ["system:</Past conversations>", "user:프리셋 조각", "user:말3"]);
+  assert.equal(ledgerFromJSON(null), null); assert.equal(ledgerFromJSON({ order: 3 }), null);
+});

@@ -41,7 +41,10 @@ export function hoisted(p) {
 }
 export function diffHoisted(a, b) {
   const A = hoisted(a), B = hoisted(b); if (!A || !B) return null; const d = diffParsed(A, B);
-  return { tokRatio: d.tokRatio, where: B.segs.find((s) => s.k === d.where)?.from ?? "", kind: d.where, at: d.at, prev: d.prev, cur: d.cur, sysN: [A.sysN, B.sysN], sysRatio: B.total ? B.sysTok / B.total : 0 };
+  // 12-01: 직전 요청에서 갈라진 뒤 남아 있던 글(Gemini 4는 직전 요청 전체가 이어져야 캐시) — 칸·크기·첫머리
+  const at = d.where ? A.segs.findIndex((s) => s.k === d.where) : -1, rest = at >= 0 ? A.segs.slice(at) : [];
+  const tail = rest.map((s, j) => ({ from: s.from ?? s.k, tok: B.total ? est(j === 0 ? s.t.slice(d.at) : s.t) / B.total : 0, head: String(j === 0 ? s.t.slice(d.at) : s.t).slice(0, 24).replace(/\s+/g, " ") }));
+  return { tokRatio: d.tokRatio, where: B.segs.find((s) => s.k === d.where)?.from ?? "", kind: d.where, at: d.at, prev: d.prev, cur: d.cur, sysN: [A.sysN, B.sysN], sysRatio: B.total ? B.sysTok / B.total : 0, tail };
 }
 export const diffRequests = (a, b) => diffParsed(parseRequest(a), parseRequest(b));
 // 요청 모양 요약(글 없음): 칸 수·길이·지문, 표식이 있는 글의 자리

@@ -38,7 +38,7 @@ export function verdict(r, x) {
 const sec = (ms) => (ms >= 60e3 ? `${Math.floor(ms / 60e3)}분 ${Math.round((ms % 60e3) / 1000)}초` : `${Math.round(ms / 1000)}초`);
 export function diffLines(r, x, { withText = true } = {}) {
   const d = x?.diff, L = x?.layout, i = x?.info;
-  const out = [`판정: ${verdict(r, x)[1]}`, `캐시 맞춤: ${r.off ? "시험용으로 끔" : r.moved ? "적용함" : "적용 안 함(Gemini로 확인되지 않음)"} · ${r.n}번째 요청${r.gap > 0 ? ` · 앞 요청과 ${sec(r.gap)} 간격` : ""}${r.trim ? " · 옛 대화를 뺀 턴" : ""}`, `뒤로 보내는 글: ${r.volN ?? 0}개 기억함${r.newVol ? ` · 이번에 새로 ${r.newVol}개` : ""}`];
+  const out = [`판정: ${verdict(r, x)[1]}`, `캐시 맞춤: ${r.off ? "시험용으로 끔" : r.moved ? "적용함" : "적용 안 함(Gemini로 확인되지 않음)"} · ${r.n}번째 요청${r.gap > 0 ? ` · 앞 요청과 ${sec(r.gap)} 간격` : ""}${r.trim ? " · 옛 대화를 뺀 턴" : ""}${r.append?.on ? ` · 이어붙이기(Gemini 4) 블럭 ${r.append.blocks}개${r.append.reset ? " · 이번에 새로 시작" : ""}` : ""}${r.append?.lift ? ` · ${r.append.lift}` : ""}`, `뒤로 보내는 글: ${r.volN ?? 0}개 기억함${r.newVol ? ` · 이번에 새로 ${r.newVol}개` : ""}`];
   if (/openrouter\.ai$/i.test(i?.host ?? "") && r.gemini !== false && (!/^있음\(정상\)/.test(i.sid ?? "") || !i.order || i.order === "null")) out.push("설정 안내: OpenRouter는 제공자가 바뀌면 캐시가 안 이어져요. 리스바드 모델 프리셋의 Provider Preferences 칸에 &quot;only&quot; 제공자를, 추가 파라미터 칸에 session_id=아무이름 한 줄을 넣어 주세요".replace(/&quot;/g, "\""));
   if (d) {
     out.push(`앞 요청과 같은 앞부분: ${Math.round(d.ratio * 100)}%(약 ${n(d.tokRatio * r.input)}토큰) · 시스템 글 ${d.sysSame ? "같음" : "다름"} · 설정 ${d.cfgSame ? "같음" : "다름"} · 칸 ${d.msgs[0]}→${d.msgs[1]}`);
@@ -47,10 +47,11 @@ export function diffLines(r, x, { withText = true } = {}) {
   }
   const H = x?.hoist;
   if (H) { out.push(`업체가 system을 앞으로 모은다면: 같은 앞부분 약 ${n(H.tokRatio * r.input)}토큰 · system ${H.sysN[0]}→${H.sysN[1]}칸(약 ${n(H.sysRatio * r.input)}토큰)${H.kind ? ` · 처음 달라진 글: 원래 ${H.where} ${n(H.at)}자째` : ""}`); if (H.kind && withText) out.push(`모았을 때 이전: ${H.prev}`, `모았을 때 이번: ${H.cur}`); }
+  if (H?.tail?.length) { const t = H.tail, sum = t.reduce((m, y) => m + y.tok, 0) * r.input; out.push(`직전 요청에서 갈라진 뒤 남은 글: ${t.length}칸 약 ${n(sum)}토큰${sum > 0 ? " (Gemini 4는 이게 약 2,050토큰 이하여야 캐시돼요)" : ""}`, ...t.slice(0, 8).map((y) => `  · ${y.from} 약 ${n(y.tok * r.input)}토큰${withText ? ` “${y.head}”` : ""}`)); }
   for (const o of x?.older ?? []) out.push(`${sec(o.ago)} 전 요청과는 ${Math.round(o.ratio * 100)}% 같음(약 ${n(o.tokRatio * r.input)}토큰)`);
   if (L) out.push(`요청 모양: 시스템 글 ${n(L.sysLen)}자(지문 ${L.sysHash}, 앞 4천 자 ${L.sysHead}) · 대화 ${L.chat}칸(첫 칸 ${L.first}) · 설정 ${L.cfg}${L.explicit ? " · 명시적 캐시" : ""}`, `들어간 글: ${L.marks.length ? L.marks.join(" / ") : "표식 있는 글 없음"}`);
   if (i) out.push(`주소 ${i.host || "?"} · 처리한 제공자 ${i.provider || "안 적힘"} · 세션 고정 ${i.sid || "모름"} · 제공자 설정 ${i.order && i.order !== "null" ? i.order : "본문에 없음"}`, `본문 설정 칸: ${i.keys?.length ? i.keys.join(", ") : "모름"}`, `모델 ${i.model || "알 수 없음"} · 응답 ${i.status ?? "?"} · 생각 ${i.think ?? "-"} · 출력 ${i.out ?? "-"}${i.tier ? ` · ${i.tier}` : ""} · 캐시 항목 ${i.hasCacheField ? "있음" : "없음(0으로 봄)"} · 후보 기록 ${i.seen}개`);
-  return out;
+  return out.map((l) => String(l).replace(/</g, "‹").replace(/>/g, "›"));   // 12-01: 원문 태그(<AOS> 등)가 봇 화면 정규식·HTML로 바뀌어 패널이 깨지던 문제
 }
 export function reportText(list, { withText = false, fit = true } = {}) {
   return [`Dusk 캐시 진단 · 캐시 맞춤 ${fit ? "켬" : "끔"} · ${withText ? "글 조각 포함" : "글 없음"}`, ...list.map(([r, x]) => [`── ${new Date(r.at).toLocaleTimeString()} · ${cacheText(r)}`, ...(x ? diffLines(r, x, { withText }) : ["(새로고침 전 기록이라 자세한 내용이 없어요)"])].join("\n"))].join("\n\n");

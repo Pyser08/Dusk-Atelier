@@ -9,17 +9,17 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
   let recs = [], pending = null, timer = null, saving = null, on = false; const prev = new Map(), waits = new Set();
   const save = () => { clearTimeout(saving); saving = setTimeout(() => { Promise.resolve(api.pluginStorage.setItem(CACHE_LOG_KEY, JSON.stringify({ v: 1, recs }))).catch((e) => log("캐시 기록 저장 실패", e?.message ?? e)); }, 600); };
   const sleep = (ms) => new Promise((r) => { const t = setTimeout(() => { waits.delete(t); r(); }, ms); waits.add(t); });
-  function sent({ key, sentAt, n, dropped = 0, moved = false, forcedOff = false, newVol = 0, volN = 0, needle = "" }) {
+  function sent({ key, sentAt, n, dropped = 0, moved = false, forcedOff = false, newVol = 0, volN = 0, needle = "", append = null }) {
     const p = prev.get(key); prev.set(key, { sentAt, dropped });
     clearTimeout(timer);
-    pending = { id: `${sentAt.toString(36)}${Math.random().toString(36).slice(2, 6)}`, key, at: sentAt, n, moved, forcedOff, newVol, volN, needle, gap: p ? sentAt - p.sentAt : 0, trim: !!p && dropped > p.dropped, head: "", started: false };
+    pending = { id: `${sentAt.toString(36)}${Math.random().toString(36).slice(2, 6)}`, key, at: sentAt, n, moved, forcedOff, newVol, volN, needle, append, gap: p ? sentAt - p.sentAt : 0, trim: !!p && dropped > p.dropped, head: "", started: false };
   }
   async function finish(p) {
     for (const ms of retry) {
       if (ms) await sleep(ms); if (!on) return;
       const r = await tail.read(p.key, p.at, p.needle); if (tail.denied?.()) return;
       if (!(r?.input > 0)) continue;
-      const rec = { id: p.id, key: p.key, at: p.at, n: p.n, gap: p.gap, trim: p.trim, gemini: !!r.gemini, input: r.input, cached: r.cached, moved: p.moved, off: p.forcedOff, newVol: p.newVol, volN: p.volN, sameTok: r.diff ? Math.round(r.diff.tokRatio * r.input) : null, canTok: r.diff ? Math.round((/openrouter\.ai$/i.test(r.info?.host ?? "") && r.hoist ? r.hoist.tokRatio : r.diff.tokRatio) * r.input) : null, model: r.info?.model ?? "", same: r.diff ? Math.round(r.diff.ratio * 100) : null, head: p.head, tail: p.tail, mid: p.mid };
+      const rec = { id: p.id, append: p.append ?? null, key: p.key, at: p.at, n: p.n, gap: p.gap, trim: p.trim, gemini: !!r.gemini, input: r.input, cached: r.cached, moved: p.moved, off: p.forcedOff, newVol: p.newVol, volN: p.volN, sameTok: r.diff ? Math.round(r.diff.tokRatio * r.input) : null, canTok: r.diff ? Math.round((/openrouter\.ai$/i.test(r.info?.host ?? "") && r.hoist ? r.hoist.tokRatio : r.diff.tokRatio) * r.input) : null, model: r.info?.model ?? "", same: r.diff ? Math.round(r.diff.ratio * 100) : null, head: p.head, tail: p.tail, mid: p.mid };
       diffs.set(rec.id, { prevProvider: r.prevProvider ?? "", diff: r.diff ?? null, hoist: r.hoist ?? null, layout: r.layout ?? null, older: r.older ?? [], info: r.info ?? null }); if (diffs.size > 20) diffs.delete(diffs.keys().next().value);
       recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save();
       try { onRecord?.(rec, cacheText(rec)); } catch { /* 기록만 실패 */ }

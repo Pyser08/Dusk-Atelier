@@ -1,3 +1,40 @@
+## [버전 계획] 12-01 사용자 결정
+- 0.4.0 작업은 **본체 v2.3.0 + 장기기억 1.0.0**으로 낸다(지금 package.json 2.2.44·memory 0.4.0은 임시).
+- 시험에 쓴 코어가 v2.2.44 기준이라 최신 릴리스 v2.2.73(origin/main·origin/0.4.0)보다 174커밋 뒤처짐(src 118파일). 이 브랜치(dev-0.4.0)는 미커밋 변경 다수 + 커밋 20개. 최신 코어를 합친 뒤 시험판을 다시 만들어 실측할 것. 겹치는 미커밋 파일: data/memoryinject.js·engine/featurefind.js·ui/screens/memory/mhome.js.
+- 지원 범위 메모: 캐시 맞춤은 getFetchLogs + (RisuBard 또는 chat.useModelPreset)일 때만. PocketRisu(소스 ../PocketRisu, 12-01 분석): getFetchLogs 있음(권한 fetchLogs, 서버 요청 기록 최근 20개·본문 포함, 설정 requestLogEnabled 끄면 빈 기록), URL은 origin+경로만 남겨 /models/gemini… 판정 가능, chat.useModelPreset 있음, beforeRequest 리플레이서가 모델 프리셋 분기 전에 돌아 Dusk 훅 적용, Gemini 어댑터가 system을 systemInstruction으로 모음(RisuBard와 같은 문제→맞춤 필요). 자체 명시적 캐시(cachedContents, TTL 600초, 앞부분 3번 연속 바뀌면 그 채팅 끔)도 있어 앞부분 고정이 그쪽에도 도움. 응답 본문의 사용량 기록 여부는 미확인 → 실기기 확인. Copilot은 모델명 gemini…면 맞춤은 들어가나 캐시 이어짐·캐시 토큰 보고 미확인.
+
+## [다음 세션 시작점] 12-01 Gemini 4 캐시 — 시험판 24로 5·6턴 연속 84% 확인(gemini-4-hydrogen, OpenRouter vertex 고정)
+- 동작 구조(모두 장기기억 애드온, Gemini 확인 요청 사본만): keepsent(보낸 글 유지) → volatile 이동 → fitGemini → appendledger(Gen4만: Dusk 블럭 그 턴 자리 고정 + 고정 지침·감싸개 태그 뒤 지침 글 앞으로).
+- ① 토큰 줄이기 일부 끝(12-01): 줄 중복은 원래 빠짐 + 앞 블럭에서 본 머리줄은 짧은 이름만([Dusk Memory — …] → [Dusk Memory]), 두 번째 블럭부터 머리말 LEDGER_SHORT(tests/appendledger 13번째). 블럭 합계 한도는 기존 90K자 유지(낮추면 새로 시작이 잦아 캐시 손해) — 실측 후 판단. 시험판 미제작.
+- ② 새로고침 대비 끝(12-01): data/gemtail restore/persist — pluginStorage 'dusk-cache-ledger' {v:1,chats:{key:{at,gemini,model,ledger,sent,kept}}}, 최근 5채팅·60만 자 넘으면 오래된 채팅부터 버림, 0.8초 모아 저장. sent는 되살린 메시지+최근 8개만(engine/keepsent sentToJSON, keepSent가 keys 반환), ledger는 ledgerToJSON/FromJSON. 저장된 gemini·model로 새로고침 뒤 첫 요청부터 맞춤(모델을 바꾼 직후 한 번은 옛 판정으로 맞출 수 있음, 다음 확인에서 바로잡힘). 실기기 미확인.
+- ③ 끝(12-01, 사용자 지시): choicelift.js·tests/choicelift.test.js 삭제, engine/gemtail untail의 선택지 복원(CHOICE_TAG) 제거.
+- 다음 할 일: ④ 응답 아래 버튼(캐시·로어북)이 가끔 안 생김 — 드물면 보류.
+
+## [실사용 시험 중] 12-01 (시험판 test-addons/memory-test-13.dka + dusk_atelier-test-13.js, 체크리스트 HandOff/REAL-TEST-0.4.0.md)
+- Gemini 4: 코드 지원(gemplan geminiCacheKind implicit·min 4096, 판정 버전 무관). 문서: Gemini 4는 implicit만(명시적 X), 95% 할인, 새 턴 2,050토큰 미만이면 직전 끝 2,050토큰 정가.
+- 실측 1건(OpenRouter·vertex 고정·gemini-4-hydrogen·3번째 요청): 캐시 0%. 보낸 순서 첫 차이 18번째는 정상(</Past conversations>는 프리셋 추가 지침, 대화가 붙은 자리). 원인: 모은 기준 system 33→19칸(인물 로어 대거 꺼짐) → volatile '절반 넘게 바뀌면 초기화'에 걸림 → 고침: 사라진 글은 세지 않고 지금 글 중 새것이 절반 넘을 때만 초기화(tests/volatile 8번). 재측정 필요.
+- 실측 2(시험판 12, gemini-4-hydrogen, 5·6번째 요청): 캐시 12%/11%, 같은 앞부분 26.8K/39.6K인데 캐시는 둘 다 7,980(≈system). 첫 차이 = 직전 응답 끝 <AOS> 선택지(봇 정규식이 최근 응답에만 남김). 고침: engine/choicelift.js(liftChoices: 최근 응답 선택지 → 마지막 내 말 앞 [Dusk · choices…] user, 예전 응답에 선택지 남아 있으면 안 함 / restoreSent: 다음 턴 봇이 지운 글이 공백·태그만 다르면 지난번 보낸 글로) + untail이 그 응답 끝으로 되돌림, data/gemtail shape에서 Gemini 확인된 요청만. tests/choicelift 5개. 시험판 14.
+- 실측 3(시험판 14, 3번째 요청): 첫 차이가 새 대화 붙은 자리로 이동(선택지 수정 효과), 같은 앞부분 27K인데 캐시 0 → Gemini 4는 직전 요청 전체 단위(끝 2,050만 허용)로 확정적 정황.
+- 12-01 이어붙이기(Gemini 4 전용, 기본 켬 inject.appendCache): engine/appendledger.js(TAIL 글을 대화 끝 = 마지막 대화 메시지 뒤·감싸개 앞에 블럭으로, 지난 턴 블럭은 그 턴 유저 메시지 앞에 글자 그대로, 앞 블럭에 있는 줄은 뺌, 첫 대화 키가 바뀌거나 지난 키가 없어지거나 90K자 넘으면 새로 시작, 리롤은 이번 블럭만 교체). 모델은 readLogs.model → st.model, isGen4. 기록은 기기 메모리(새로고침하면 한 번 새로 시작). 패널에 '이어붙이기 블럭 N개'. tests/appendledger 8개. 시험판 15. 실측·답변 영향 미확인. 남은 것: 기록 저장(새로고침 대비)·옛 대화 빼기와 함께 쓸 때 매번 새로 시작되는지.
+- 실측 4(시험판 16, 3번째 요청): 갈라진 뒤 남은 글 11칸 약 3,365토큰 = 프리셋 고정 지침(Feedback 1,294·Warning 299·Note 114·Tags 100·미표시 3칸 ~1.5K)+감싸개+내 말, Dusk 글 0. 캐시 7,980 고정. 가설: 끝 2,050 허용(TokenSaver도 대화 뒤 글을 끝에 둠) → 고정 지침 옮기기(appendledger statics: 대화 뒤 user 칸 중 400자↑이고 직전 요청에도 글자까지 같던 것만 대화 감싸개 여는 칸 앞으로, 둘째로 볼 때부터). 시험판 17. 이걸로도 7,980이면 '엄격 일치' 쪽 → 1/12 명시적 캐시까지 이어붙이기 끄기 권장.
+- 실측 5(시험판 17, 4번째): 고정 지침은 옮겨짐(남은 글 목록에 없음). 그런데 첫 차이가 다시 직전 응답 <AOS> → choicelift가 "예전 응답 하나라도 선택지 있으면 건너뜀"에 첫 인사말이 걸림 → 바로 앞 응답 기준으로 좁힘(첫 응답은 인사말로 보고 무시). 감싸개 태그 붙은 칸은 안 옮김(18). 시험판 19.
+- 실측 6(시험판 20): 45%는 gemini-3.8-flash(블록 캐시, 예상대로) — Gemini 4 미확인. 선택지 옮기기 이유 "최근 응답에 선택지 없음" → 프리셋 대화 뒤 assistant 칸을 최근 응답으로 잡음(추정) → 채팅 표식(memo) 있는 응답만 보게 고침. 시험판 21.
+- **실측 7(시험판 21, gemini-4-hydrogen, 5번째): 캐시 39,046/39,122 성공. 남은 글 1,988토큰 → "끝 2,050 허용" 확정.** 6번째는 직전 응답 <tip>(봇이 최근만 남김) 때문에 놓침 → choicelift BLOCK에 tips 추가. 여유 확보: 감싸개 태그로 시작하는 큰 칸(</Current Input> Warning·</Others Info> Note)은 태그만 제자리, 지침 글만 앞으로(appendledger parts). 남은 글 고정분: 프리셋 끝 assistant 칸 <termination…>(1,442)+No harms(71)은 미리 채우기라 안 옮김. 시험판 22.
+- 12-01 유저 결정: 태그 목록식 선택지 옮기기(choicelift, <tip> 추가 뒤에도 21의 5턴이 <tip>으로 깨짐) → 태그 무관 "보낸 글 유지"(engine/keepsent.js: 최근 6개 채팅 메시지, 지난번 보낸 글에서 최대 8군데·30% 이하 지워지기만 했으면 보낸 글 그대로, recordSent는 apply·track이 실제 보낸 요청으로 12개). gemtail에서 liftChoices·restoreSent 연결 해제(choicelift.js 파일·untail의 choices 복원은 남김 — 파일 삭제는 사용자 지시 필요). 패널 "보낸 글 유지 N개". 시험판 23.
+- 실측 8(시험판 23, gemini-4-hydrogen): 4번째 83%(44,058/44,554, 보낸 글 유지 1개, 남은 글 1,599). 5번째 13% = 4번째에 되살린 응답(대화 23)이 keepSent 최근 6개 범위 밖으로 밀려 봇이 지운 모양으로 돌아감 → 범위 제한 없앰(기록 있는 메시지는 계속), recordSent는 지금 대화에 없는 기록을 지우고 400개까지. 패널이 원문 조각(<AOS>)을 그대로 출력해 봇 화면 정규식이 선택지 상자로 바꿔 깨짐 → diffLines 출력 < > → ‹ ›. 시험판 24.
+- 추정(미확인): Gemini 4는 직전 요청 전체 단위로 캐시하고 끝 2,050토큰만 봐줌 → Dusk가 마지막 내 말 앞에 넣는 글(기억 ~5K)이 2,050을 넘으면 선택지를 고쳐도 system만 걸릴 수 있음. 확인 실험: 장기기억 끄고 3턴. 맞으면 Gemini 4용 뒤쪽 글 배치 설계 필요(뒤로 보내면 입력 건너뛰던 부작용 있었음).
+
+## [이어서] 마음 충돌 엔진 4단계까지 (2026-12-01, dev-0.4.0, 미배포·주입 없음)
+- 설계: addons/memory/FEATURES.md '마음 충돌 엔진 설계'. 1단계 끝: src/engine/mixedheart.js(findClash 5종·maskOf 5종·heartOf 관성·pickHeartLine 시드/쉼·heartLine) + tests/mixedheart.test.js 15개. 아직 어디서도 import 안 함.
+- 2단계 끝: src/data/heartlines.js HEART_LINES(5×5, 칸당 3, 영어 행동 문장) + 시험 1개.
+- 3단계 스크립트: tools/heart-probe.mjs(고정 장면 4개, 줄 없음/있음 N번, 판정 mixed·named·over, [Affection: N] 태그 유지, 입력·출력 토큰 비교, 저장소 안 건드림, --dry). 
+- 3단계 결과(12-01, gemini-3-flash flex, 중립 카드+같은 기억, 4장면×5): 없음→있음 mixed 3.4→3.95 · natural 4.05→4.85 · follow 2/20→18/20 · 감정 이름 6→0 · 과장 0 · 태그 40/40 · 입력 +39.5·출력 +10.6토큰 · $0.053. 약점 party(follow 3/5): '둘만 있을 때·나중에' 문장은 그 장면에서 못 보임 → 그런 문장 5개 교체(재실험 안 함). 키: ~/.config/dusk-locomo.env를 set -a로 읽어 실행.
+- 4단계 끝(기본 켬, 사용자 결정 12-01): src/engine/heartinject.js(heartSignals: pairView 감정·intimacyOf·rifts·beliefs·exp, wiki.people.profiles[id].axes 표현 직접성−(경계−50)/2, nsfw[id].human.trigger 낱말이 최근 글에 있으면 회피, life.p.fat≥70 피곤, 장면 3명↑ 남 앞 / heartInject: 인물별 가장 센 충돌, 상위 2명, 관성·쉼은 채팅 key 메모리 — 폴더에 쓰지 않음). memoryinject humanSection 바로 뒤(기억 블록 글 안 → 캐시 경로 같음), 설정 inject.heart(guidesui heartRow, mhome 기억 옵션), featurefind '섞인 마음 (겉과 속)'. 시험 tests/heartinject 8개. e2e featurefind·memextra 통과. 실제 리스·실제 캐시 표시로는 미확인.
+- 사용자 결정(12-01): 성인 장면에도 넣음(막는 조건 없음, 시험으로 고정) · 유저→인물은 inject.meDoc 켜졌을 때만(heartInject user 옵션, 유저는 성격 축·민감 주제 없이 감정·관계만).
+- 남은 것: 5 마음 탭 '지금 마음' 카드 · 바꾼 문장 5개 재실험 · 유저 줄이 유저 행동을 대신 쓰게 만드는지 실제 확인.
+- (옛 계획) 4 folder→입력 어댑터(pairView·rifts·beliefs·humanitems trigger·lifeView)+memoryinject humanSection 뒤 주입(inject.heart 기본 꺼짐) → 5 마음 탭 카드·featurefind.
+- 캐싱 답변 영향 측정은 사용자 판단으로 보류. tools/locomo/run.mjs에 --fit 옵션만 남김.
+
 ## [먼저 읽기] 캐싱 작업 요약 (2026-12-01, dev-0.4.0, 커밋·미배포·푸시 안 함)
 - **결정·실측·한계는 `HandOff/MEMORY-DECISIONS.md` 끝 ‘캐싱 작업 결과’.** 아래 ‘Gemini 캐시’ 절은 시간순 작업 기록이라 앞쪽 항목의 추측은 뒤에서 뒤집힌 것이 있다.
 - 구조: memoryinject.beforeRequest → data/lasthook.js(맨 뒤 훅) → data/gemtail.js(apply 기억 있음 / track 없음) → engine/gemtail.js fitGemini(빈 칸 빼기 → 위키·모듈 안내를 마지막 내 말 앞 → [Dusk…] user로) + engine/volatile.js(바뀌는 system). 표시는 data·engine/cacheview.js, 비교는 engine/reqdiff.js, A/B 스위치 dusk-cache-fit.

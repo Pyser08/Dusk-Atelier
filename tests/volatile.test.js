@@ -42,3 +42,14 @@ test("판정: OpenRouter는 모은 기준으로, 제공자 변경·더 전 요�
   assert.equal(v({ cached: 60000 }, { hoist: { ...x().hoist, tokRatio: 0.8, kind: "모은 뒤 대화 9번째" } })[0], "ok"); assert.equal(v({}, { hoist: { ...x().hoist, tokRatio: 0.8, kind: "모은 뒤 대화 9번째" } })[0], "model");
   assert.ok(!diffLines(R(), x()).join().includes("설정 안내")); assert.match(diffLines(R(), x({ info: { ...x().info, order: "null" } })).join(), /설정 안내.*session_id=/);
 });
+test("인물 로어가 한꺼번에 꺼지고 몇 개 켜져도(장면 바뀜) 비교를 새로 시작하지 않고 옮긴다", () => {
+  const L = Array.from({ length: 20 }, (_, i) => `Char ${String.fromCharCode(65 + i)}`), N = ["New V", "New W", "New X", "New Y", "New Z"], vol = createVolatile();   // 숫자는 지문에서 지워지므로 글자로
+  vol.step(turn(3, { who: L })); const added = vol.step(turn(4, { who: [...L.slice(0, 4), ...N] }));
+  assert.ok(added.includes(headKey(lore("New V").content)), "새로 켜진 로어"); assert.ok(added.includes(headKey(lore("Char K").content)), "꺼진 로어도 다음에 옮기게");
+  const out = shiftVolatile(turn(4, { who: [...L.slice(0, 4), ...N] }), vol); assert.equal(out.find((x) => x.content.includes("Character - New V")).role, "user");
+});
+test("캐시 패널 글에 원문 태그가 그대로 나오지 않는다(봇 화면 정규식·HTML이 바꾸지 않게)", () => {
+  const r = { input: 1000, cached: 0, n: 3, gap: 0, moved: true, model: "gemini-4-hydrogen" };
+  const x = { diff: { where: "대화 3번째(assistant)", at: 5, prev: "끝 <AOS> 1. 고른다</AOS>", cur: "끝 [☀️]", tokRatio: 0.5, ratio: 0.5, msgs: [3, 4], sysSame: true, cfgSame: true }, hoist: null, layout: null, info: null, older: [] };
+  const text = diffLines(r, x, { withText: true }).join("\n"); assert.ok(!/<\/?AOS>/.test(text), text); assert.ok(text.includes("AOS"));
+});

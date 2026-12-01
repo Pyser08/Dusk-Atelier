@@ -12,6 +12,7 @@ import { createMemoryRunner } from "../../src/data/memoryrunner.js";
 import { createMemoryInjector } from "../../src/data/memoryinject.js";
 import { insertBlock } from "../../src/engine/memoryinject.js";
 import { createEmbedder } from "../../src/data/embed.js";
+import { fitGemini } from "../../src/engine/gemtail.js";
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, all) => (v.startsWith("--") ? [...a, [v.slice(2), all[i + 1]?.startsWith("--") || all[i + 1] == null ? "1" : all[i + 1]]] : a), []));
 const CONV = Number(args.conv ?? 0), OUT = args.out ?? "locomo-out", PHASE = args.phase ?? "all", LIMIT = Number(args.limit ?? Infinity);
@@ -209,7 +210,8 @@ async function qa() {
     const base = MEM_ONLY ? [{ role: "system", content: sysMem }, { role: "user", content: `${A}: ${q.question}` }] : [{ role: "system", content: sysPrompt }, ...toApi(recent), { role: "user", content: `${A}: ${q.question}` }];
     // 질문마다 대화 사본을 쓴다: 여러 질문을 동시에 돌리므로 chatObj를 같이 쓰면 다른 질문의 기억 블록을 받는다(11-30 발견 — 처음 6문항이 모두 6번째 질문의 블록이었다)
     const c = await injector.compose({ character, chat: { ...chatObj, message: [...messages, question] } }, { mark: false });
-    const withMem = c?.text ? insertBlock(base, c.text, c.position ?? "end") : base;
+    const withMem0 = c?.text ? insertBlock(base, c.text, c.position ?? "end") : base;
+    const withMem = args.fit === "1" ? fitGemini(withMem0) : withMem0;   // --fit: 캐시 변환(fitGemini)을 거친 요청으로 답한다(답변 영향 켬/끔 비교)
     const ONLY_BASE = args.baseOnly === "1";   // --baseOnly: 플러그인 없는 쪽만(천장 측정: --recent 1000000 과 함께)
     const SKIP_BASE = args.skipBase === "1";   // --skipBase: 플러그인 없는 쪽 답을 건너뛴다(비용 절약)
     const [a0, a1] = await Promise.all([SKIP_BASE ? Promise.resolve("") : chat("main", MAIN, base, { maxTokens: 2000, tier: MAIN_TIER }), ONLY_BASE ? Promise.resolve("") : chat("main", MAIN, withMem, { maxTokens: 2000, tier: MAIN_TIER })]);

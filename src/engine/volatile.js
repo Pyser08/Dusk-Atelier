@@ -23,9 +23,9 @@ export function createVolatile(seed = []) {
     for (const k of extra) if (cur.has(k)) add(k);
     if (prev) {
       const moved = [...new Set([...prev.keys(), ...cur.keys()])].filter((k) => prev.get(k) !== cur.get(k));
-      // 프리셋·봇을 바꿔 절반 넘게 달라졌으면 비교를 새로 시작한다
-      const fresh = moved.filter((k) => !keys.has(k)), base = Math.max(prev.size, cur.size);
-      if (!(base >= 6 && fresh.length > base / 2)) fresh.forEach(add);
+      // 프리셋·봇을 바꿔 지금 글의 절반 넘게가 새것이면 비교를 새로 시작한다. 사라진 글은 세지 않는다(12-01 실기기: 장면이 바뀌어 인물 로어가 33→19칸으로 한꺼번에 꺼지자 비교가 초기화돼 아무것도 못 옮기고 캐시 0%)
+      const fresh = moved.filter((k) => !keys.has(k)), born = fresh.filter((k) => cur.has(k));
+      if (!(cur.size >= 6 && born.length > cur.size / 2)) fresh.forEach(add);
     }
     prev = cur; return added;
   }
