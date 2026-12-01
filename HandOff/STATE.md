@@ -1,3 +1,7 @@
+## [배포] 12-01 장기기억 1.0.1 (애드온만)
+- 신고: 임베딩 켜기 창이 낮은 화면에서 잘려 갇힘. 원인: .rb-dialog에 높이 제한·스크롤 없고 .rb-modal은 가운데 정렬만. 고침: memaddoncss `.rb-modal>.rb-dialog{max-height:100%;overflow-y:auto}`(코어 안 고침), embedmodal·renderMemory에서 ensureMemAddonCss. e2e run-embed-banner에 '낮은 화면'(390×560)·창이 화면 안 확인 추가(고치기 전 모바일에서 실패 재현).
+- 코어 다른 화면의 긴 창도 같은 문제일 수 있음 — 장기기억 화면을 한 번 열면 이 스타일이 붙어 함께 나아짐. 코어 styles.js 근본 수정은 다음 본체 릴리스 때 검토.
+
 ## [릴리스] 12-01 v2.3.0 + 장기기억 1.0.0 · 프로바이더 0.2.12 · 기억카드 0.1.13
 - 사용자 지시로 배포. CHANGELOG 맨 위 v2.3.0 / 장기기억 1.0.0 / 프로바이더 0.2.12(Gemini 캐시) / 기억카드 0.1.13(공용 코드만). 아카 글 docs/arca/memory-1.0.0.html(+img/memory-1.0.0).
 - 실기기 확인은 못 함(시험판 test-25·비용 상자·provider-manager 실사용). 남은 일은 아래 각 절 그대로.

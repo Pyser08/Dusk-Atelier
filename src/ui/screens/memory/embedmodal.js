@@ -3,8 +3,10 @@ import { h } from "../../dom.js";
 import { btn, modal, switchEl, setSwitch, note } from "../../kit.js";
 import { fail } from "./common.js";
 import { DEFAULT_EMBED } from "../../../engine/embed.js";
+import { ensureMemAddonCss } from "./memaddoncss.js";
 
 export async function openEmbedModal(ctx) {
+  ensureMemAddonCss(ctx);   // 긴 창 스크롤(낮은 화면)
   const E = ctx.memory.embedder; await E.load();
   const st = E.status();
   const f = { on: st.on, url: st.url, model: st.model, minSim: st.minSim, timeoutMs: st.timeoutMs };
