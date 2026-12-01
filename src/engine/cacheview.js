@@ -90,11 +90,12 @@ const inner = (r, d = null) => {
     + `<span style="width:${w(cached)}%;background:${GREEN}"></span><span style="width:${w(cw)}%;background:${AMBER}"></span><span style="width:${w(fresh)}%;background:rgba(160,160,176,.55)"></span></div>`
     + `<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:5px;font-size:11.5px;${MUTE}">`
     + `<span><b style="color:${GREEN}">●</b> 캐시 읽기 ${n(cached)}</span>${cw ? `<span><b style="color:${AMBER}">●</b> 캐시 쓰기 ${n(cw)}</span>` : ""}<span><b style="opacity:.7">●</b> 새로 ${n(fresh)}</span></div></div>`;
-  const card = (label, big, sub) => `<div style="flex:1 1 120px;min-width:0;padding:9px 11px;border-radius:12px;border:1px solid ${LINE};background:rgba(157,153,193,.07)"><div style="font-size:11px;font-weight:700;${MUTE}">${label}</div><div style="font-size:17px;font-weight:800;margin:1px 0;letter-spacing:-.01em">${big}</div><div style="font-size:11px;${MUTE};word-break:break-word">${sub}</div></div>`;
+  // 카드마다 다른 색(입력 파랑 · 출력 보라 · 이번 응답 주황)
+  const card = (label, big, sub, [hex, rgbC]) => `<div style="flex:1 1 120px;min-width:0;padding:9px 11px;border-radius:12px;border:1px solid rgba(${rgbC},.35);background:linear-gradient(180deg,rgba(${rgbC},.14),rgba(${rgbC},.05))"><div style="font-size:11px;font-weight:800;color:${hex}">${label}</div><div style="font-size:17px;font-weight:800;margin:1px 0;letter-spacing:-.01em">${big}</div><div style="font-size:11px;${MUTE};word-break:break-word">${sub}</div></div>`;
   const cards = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">`
-    + card("입력", `${n(input)}<span style="font-size:11px;font-weight:600;${MUTE}"> 토큰</span>`, `캐시 ${pc}%`)
-    + card("출력", r?.out != null ? `${n(r.out)}<span style="font-size:11px;font-weight:600;${MUTE}"> 토큰</span>` : "-", r?.think ? `생각 ${n(r.think)}${r.outHasThink ? " 포함" : " 따로"}` : "&nbsp;")
-    + card("이번 응답", pr ? esc(money(pr.total)) : "-", pr ? (pr.input != null ? `입력 ${esc(money(pr.input))} · 출력 ${esc(money(pr.output))}` : "OpenRouter 실제 값") : "가격 모름")
+    + card("입력", `${n(input)}<span style="font-size:11px;font-weight:600;${MUTE}"> 토큰</span>`, `캐시 ${pc}%`, ["#5b9cf0", "91,156,240"])
+    + card("출력", r?.out != null ? `${n(r.out)}<span style="font-size:11px;font-weight:600;${MUTE}"> 토큰</span>` : "-", r?.think ? `생각 ${n(r.think)}${r.outHasThink ? " 포함" : " 따로"}` : "&nbsp;", ["#a78bfa", "167,139,250"])
+    + card("이번 응답", pr ? esc(money(pr.total)) : "-", pr ? (pr.input != null ? `입력 ${esc(money(pr.input))} · 출력 ${esc(money(pr.output))}` : "OpenRouter 실제 값") : "가격 모름", ["#f0a35b", "240,163,91"])
     + `</div>`;
   const save = pr && pr.saved > 0 ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 11px;border-radius:12px;background:rgba(72,187,120,.12);border:1px solid rgba(72,187,120,.3);font-size:12.5px"><b style="color:${GREEN}">캐시로 ${esc(money(pr.saved))} 아꼈어요</b><span style="${MUTE}">캐시가 없었다면 ${esc(money(pr.total + pr.saved))}</span></div>`
     : pr && pr.saved == null ? `<div style="font-size:12px;${MUTE};padding:2px 0">이 모델의 캐시 가격을 몰라 아낀 값은 계산하지 않았어요</div>` : "";
