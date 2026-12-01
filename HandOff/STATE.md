@@ -1,3 +1,8 @@
+## [릴리스] 12-01 v2.3.1 + 장기기억 1.0.5 — 신고 #54
+- 끌 때 정리: 2.3.0 main.js onUnload 코드가 legacy 분기에만 들어가 있었음(일반 경로 미등록) → 되돌리고 일반 경로에 data/unloadclean.js(미리 받은 문서·querySelectorAll 한 번·동시 remove, RisuAI 1초 제한) + fabhub.docNow. tests/unloadclean.
+- 모델 호출 표시: 모델 이름 getDatabase(aiModel) 못 읽음 → settle 때 getFetchLogs로 engine/turndone modelFromLogs(표시만; Gemini 전용 프롬프트 처리 142·145행은 캐시 원칙상 그대로 둠). 완료: quietMs 기본 null → quietWait(최대 청크 간격×3, 4~15초), 완료 뒤 출력 오면 재개, afterRequest(비스트림)면 300ms. tests/turndone·turninfo.
+- 위키 위치: settings.js에 'afterSystem'일 때 캐시 안내(기본값 그대로).
+
 ## [배포] 12-01 장기기억 1.0.4 (애드온만) — 신고 #52·#53
 - #52: 상태창 '20XX년' → cycle-tracking 기본 연도 2000(연도 모름) → scenepanel dateLabel이 2000년이면 월·일만(요일도 뺌). tests/memextra.
 - #53: 간단 설정 '내 API'는 주소 빈 값 저장 → potModels가 기본 주소 안 채움 → People metric 등 'Endpoint와 Model' 오류. engine/potmodelsfill.js(potModels + withDefaultBaseUrl, 본체 v2.3.0 export) → memoryturn syncPot. tests/potmodelsfill.

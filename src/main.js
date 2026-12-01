@@ -1,4 +1,5 @@
 import { createFabHub } from "./data/fabhub.js";
+import { createUnloadCleaner } from './data/unloadclean.js';
 import { parseStatus as parseStoryStatus } from "./engine/storytime.js";
 import { createAddons } from "./data/addons.js";
 import { LIB as ADDON_LIB } from "./addonlib.gen.js";
@@ -133,17 +134,7 @@ async function start() {
     const legacy2 = await createLegacy(api);
     await api.registerButton({ name: TITLE, icon: ICON, iconType: "html", location: "hamburger" }, () => legacy2.open());
     await api.registerSetting(TITLE, () => legacy2.open(), ICON, "html");
-    // 신고 #50 B3: Dusk를 끄면 메인 화면에 붙인 것(떠 있는 버튼·독·알림·상단 바)을 지운다. 호스트는 대신 지워 주지 않는다.
-  if (typeof api.onUnload === "function") {
-    try { await api.onUnload(async () => {
-      try { await fabHub?.hide?.(); } catch { /* 아래에서 직접 지움 */ }
-      try {
-        const d = typeof api.getRootDocument === "function" ? await api.getRootDocument() : null; if (!d) return;
-        for (let i = 0; i < 80; i++) { const el = await d.querySelector('body > [x-dusk], body > [data-dusk], [x-dusk="fab"], [x-dusk="tab"], [x-dusk^="stealth-"]'); if (!el) break; await el.remove(); }
-      } catch { /* 화면 권한이 없으면 붙인 것도 없다 */ }
-    }); } catch { /* 예전 호스트 */ }
-  }
-  dbw.ensure();   // 메뉴 등록 뒤 dbWrite를 미리 묻는다(PocketRisu 1.18.0, 2.2.68)
+    dbw.ensure();   // 메뉴 등록 뒤 dbWrite를 미리 묻는다(PocketRisu 1.18.0, 2.2.68)
     return;
   }
   let app = null;
@@ -300,6 +291,10 @@ async function start() {
   };
   // 2.2.66 떠 있는 버튼 막대: 애드온(장기기억·Dusk Saga)이 칸을 붙인다
   const fabHub = createFabHub(api, { log: (...m) => console.log(`[${TITLE}]`, ...m) }); globalThis.__duskFab = fabHub; app.ctx.fab = fabHub;
+  // 신고 #50·#54: Dusk를 끄면 메인 화면에 붙인 것(떠 있는 막대·탭·알림·상단 바)을 지운다. 리스는 정리 함수를 1초만 기다리므로
+  // 리스 화면 문서를 미리 받아 두고(권한이 이미 있을 때만, 묻지 않음) 끌 때 한 번에 찾아 동시에 지운다. (2.3.0은 이 코드가 legacy 경로에만 있었다)
+  const unloadCleaner = createUnloadCleaner(api, { docOf: () => fabHub.docNow?.() });
+  if (typeof api.onUnload === "function") { try { await api.onUnload(() => unloadCleaner.clean()); } catch { /* 예전 호스트 */ } }
   const addons = createAddons(api, { core: VERSION, onPendingRestart: askRefresh, onNewAddons: newAddons, ctx: { ext: app.ctx.ext, app: app.ctx, toast: (t, o) => { app.ctx.toast?.(t, o); }, openDusk: async (tab) => { await app.open(tab ? { tab } : undefined).catch(() => {}); } } });   // 반환값 없음: 애드온 콜백이 그대로 돌려주면 호스트로 복제가 안 돼요
   app.ctx.addons = addons;
   // Dusk 허브(2.2.46): 익명 사용 통계(하루 한 번, 끌 수 있음)와 버그 신고. 서버 주소는 data/hub.js의 HUB_URL

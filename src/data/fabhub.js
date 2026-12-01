@@ -20,6 +20,8 @@ export function createFabHub(api, { log = () => {} } = {}) {
   return {
     /** 칸 붙이기 → 떼기 함수(붙일 수 없으면 null: 권한 없음 등) */
     async add(item) { if (!item?.key || typeof item.open !== "function") return null; const id = ++seq; items.set(id, { ...item, n: id }); const ok = await sync(); if (!ok) { items.delete(id); return null; } return async () => { if (items.delete(id)) await sync(); }; },
+    // 신고 #54: 이미 받아 둔 리스 화면 문서(권한을 새로 묻지 않음) — 끌 때 정리용
+    docNow: async () => doc,
     has: (key) => [...items.values()].some((x) => x.key === key),
     ready: async () => !!(await ensureDoc()),
     setLook: (look) => serial(async () => (dock ? dock.setLook(look) : false)),
