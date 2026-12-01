@@ -34,6 +34,14 @@ export function quirkRow(idx, save) {
   switchEl(on, { label: "버릇 교정", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.quirks = v; }); } }));
 }
 
+// 12-01 기록 언어: 본문이 영어여도 기억·위키는 한국어로(기본 켬)
+export function recordKoRow(idx, save) {
+  const on = idx.settings?.inject?.recordKo !== false;
+  return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "기록은 한국어로"),
+    h("small", null, "영어로 롤플레이해도 보조 모델이 쓰는 기억·인물 위키를 한국어로 써요. 인물 이름과 원문 인용은 그대로 둬요. 끄면 본문 언어를 따라가요. AI 호출은 늘지 않아요.")),
+  switchEl(on, { label: "기록은 한국어로", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.recordKo = v; }); } }));
+}
+
 // 연애 범위: 어떤 성별 조합에 이성적 호감·썸·질투를 허용할지(기본 이성애·GL 켬, BL 끔)
 export function romanceRow(idx, save) {
   const s = idx.settings?.inject?.romance ?? {}, cur = { hetero: s.hetero !== false, gl: s.gl !== false, bl: s.bl === true };

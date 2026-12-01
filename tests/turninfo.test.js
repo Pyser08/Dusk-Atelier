@@ -99,3 +99,17 @@ test("신고 #7: setInnerHTML이 x- 속성을 지워도 칩은 하나뿐이고 �
   await t.setCallShow(false); await new Promise((r) => setTimeout(r, 30));
   assert.equal(chips().length, 0);
 });
+
+test("신고 #54: 모델 이름은 요청 기록에서, 완료 뒤 글이 더 오면 다시 출력 중", async () => {
+  const logs = [{ timestamp: 900, url: "https://x/v1/projects/p/locations/global/publishers/google/models/gemini-3.7-flash:streamGenerateContent", body: "{}" }];
+  const { api } = mem({ getDatabase: async () => ({}), getFetchLogs: async () => logs }); let now = 1000;
+  const t = createTurnInfo(api, { chip: false, now: () => now });
+  await t.start(); await t.setCallShow(true);
+  await t.beforeRequest([{ role: "user", content: "안녕" }], "model");
+  const resp = "그녀는 창밖을 바라보며 천천히 입을 열었다. 오늘은 비가 오네요.";
+  now = 2000; await t.onOutput(resp); await t.settle();
+  const shown = await t.onDisplay(resp);
+  assert.match(shown, /gemini-3\.7-flash/, "리스 설정을 못 읽어도 기록의 모델 이름");
+  now = 3000; await t.onOutput(resp + " 우산 챙기셨어요?");
+  assert.equal(t.current().done, false, "완료 뒤 글이 더 오면 다시 출력 중");
+});

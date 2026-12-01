@@ -61,6 +61,7 @@ export const MEM_ADDON_CSS = `.rb-wk-auto{flex-wrap:wrap;min-width:0}.rb-wk-auto
 @keyframes rbRmSwap{0%{transform:scale(1)}30%{transform:scale(.94) rotate(-1.2deg);filter:saturate(1.6) brightness(1.08)}65%{transform:scale(1.025) rotate(.4deg)}100%{transform:none;filter:none}}
 .rb-rm-romance .rb-rm-stage{box-shadow:inset 0 0 80px rgba(255,79,154,.12)}
 @media (prefers-reduced-motion:reduce){.rb-rm-stage.rb-rm-swap canvas{animation:none}.rb-rm-mode{transition:none}}
+.rb-modal{overflow-y:auto;align-items:safe center;padding-bottom:max(20px,env(safe-area-inset-bottom))}.rb-modal>.rb-dialog{max-height:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}   /* 신고: 긴 창이 낮은 화면에서 위아래가 잘려 갇히던 문제 */
 .rb-seed-dlg{width:min(860px,96vw);max-width:none;max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
 .rb-seed-dlg>*{flex-shrink:0}.rb-seed-h4{margin:6px 0 0;font-size:13px;color:var(--rb-sub)}.rb-seed-sw{padding:8px 2px}
 .rb-seed-pools{display:flex;flex-direction:column;gap:12px}.rb-seed-kind{border:1px solid var(--rb-line2);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}

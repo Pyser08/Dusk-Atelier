@@ -1,3 +1,26 @@
+## [릴리스] 12-01 v2.3.1 + 장기기억 1.0.5 — 신고 #54
+- 끌 때 정리: 2.3.0 main.js onUnload 코드가 legacy 분기에만 들어가 있었음(일반 경로 미등록) → 되돌리고 일반 경로에 data/unloadclean.js(미리 받은 문서·querySelectorAll 한 번·동시 remove, RisuAI 1초 제한) + fabhub.docNow. tests/unloadclean.
+- 모델 호출 표시: 모델 이름 getDatabase(aiModel) 못 읽음 → settle 때 getFetchLogs로 engine/turndone modelFromLogs(표시만; Gemini 전용 프롬프트 처리 142·145행은 캐시 원칙상 그대로 둠). 완료: quietMs 기본 null → quietWait(최대 청크 간격×3, 4~15초), 완료 뒤 출력 오면 재개, afterRequest(비스트림)면 300ms. tests/turndone·turninfo.
+- 위키 위치: settings.js에 'afterSystem'일 때 캐시 안내(기본값 그대로).
+
+## [배포] 12-01 장기기억 1.0.4 (애드온만) — 신고 #52·#53
+- #52: 상태창 '20XX년' → cycle-tracking 기본 연도 2000(연도 모름) → scenepanel dateLabel이 2000년이면 월·일만(요일도 뺌). tests/memextra.
+- #53: 간단 설정 '내 API'는 주소 빈 값 저장 → potModels가 기본 주소 안 채움 → People metric 등 'Endpoint와 Model' 오류. engine/potmodelsfill.js(potModels + withDefaultBaseUrl, 본체 v2.3.0 export) → memoryturn syncPot. tests/potmodelsfill.
+- #54(본체 쪽, 미처리): ①인물 위키 위치 기본값 '시스템 프롬프트 뒤' 캐시 ②모델 호출 표시 모델 이름 '알 수 없음' ③응답 중 '완료' 먼저(조용한 시간 판정) ④플러그인 끄면 떠 있는 버튼 남음 — RisuAI unloadV3Plugin은 콜백을 1초만 기다림, main.js onUnload가 fabHub.hide 대기 + 여러 번 왕복. 사용자 결정 대기.
+
+## [배포] 12-01 장기기억 1.0.3 (애드온만) — 긴 창 스크롤 보강
+- 사용자 재제보(임베딩 창 '고급'까지만 보이고 안 움직임). 받는 기기가 1.0.0이었을 가능성 큼(6시간 주기 → 홈 → 애드온 → 업데이트 확인으로 바로 받음).
+- 보강: memaddoncss `.rb-modal{overflow-y:auto;align-items:safe center;padding-bottom:max(20px,env(safe-area-inset-bottom))}` + 창 `touch-action:pan-y`. e2e run-embed-banner에 '아주 낮은 화면'(360×420)·창 끝까지 굴려 닫기 버튼 닿는지 추가.
+- 못 막는 경우: 호스트가 플러그인 창(iframe)을 보이는 화면보다 크게 잡으면(모바일 100vh) iframe 안에선 알 수 없음 — 실기기 확인 필요.
+
+## [배포] 12-01 장기기억 1.0.2 (애드온만) — 기록은 한국어로
+- engine/recordlang.js: RECORD_KO(한국어로, 이름·인용은 원문), recordKoOn(inject.recordKo 기본 켬), withRecordLang(Writer 단계만), customWithLang. memoryturn stageCall에서 Writer(기억 기록기·위키 Writer)만 끝에 붙임(Director 영어 메모 규칙 유지), 예전 경로 memoryrunner input.custom·recordKo → memoryprompt 1·2단계. 설정 guidesui recordKoRow, featurefind, 안내서 #record-ko.
+- 1.0.1(긴 창 스크롤)은 사용자가 끊기 직전 이미 addons 브랜치에 올라감.
+
+## [배포] 12-01 장기기억 1.0.1 (애드온만)
+- 신고: 임베딩 켜기 창이 낮은 화면에서 잘려 갇힘. 원인: .rb-dialog에 높이 제한·스크롤 없고 .rb-modal은 가운데 정렬만. 고침: memaddoncss `.rb-modal>.rb-dialog{max-height:100%;overflow-y:auto}`(코어 안 고침), embedmodal·renderMemory에서 ensureMemAddonCss. e2e run-embed-banner에 '낮은 화면'(390×560)·창이 화면 안 확인 추가(고치기 전 모바일에서 실패 재현).
+- 코어 다른 화면의 긴 창도 같은 문제일 수 있음 — 장기기억 화면을 한 번 열면 이 스타일이 붙어 함께 나아짐. 코어 styles.js 근본 수정은 다음 본체 릴리스 때 검토.
+
 ## [릴리스] 12-01 v2.3.0 + 장기기억 1.0.0 · 프로바이더 0.2.12 · 기억카드 0.1.13
 - 사용자 지시로 배포. CHANGELOG 맨 위 v2.3.0 / 장기기억 1.0.0 / 프로바이더 0.2.12(Gemini 캐시) / 기억카드 0.1.13(공용 코드만). 아카 글 docs/arca/memory-1.0.0.html(+img/memory-1.0.0).
 - 실기기 확인은 못 함(시험판 test-25·비용 상자·provider-manager 실사용). 남은 일은 아래 각 절 그대로.

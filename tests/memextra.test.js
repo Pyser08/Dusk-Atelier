@@ -194,3 +194,8 @@ test("캐릭터 사진: 봇 본인은 대표 이미지, 다른 인물은 이름�
   assert.equal(imagePathFor(ch, ["유나"]), "a/1.png");
   assert.equal(imagePathFor(ch, ["카엘"]), "");
 });
+
+test("신고 #52: 상태창 연도가 20XX처럼 숫자가 아니면 장면 상태창에 2000년 대신 월·일만", () => {
+  assert.equal(dateLabel("2000-04-07"), "4월 7일");
+  assert.equal(dateLabel("2026-03-02"), "2026년 3월 2일 (월)");
+});

@@ -4,6 +4,7 @@
 // · 화면(display): 열쇠가 맞는 응답 아래에 접는 블록을 붙인다 (저장된 채팅은 건드리지 않음)
 // RisuBard(bardWiki 있음)에서는 쓰지 않는다. 훅 안에서는 오래 기다리지 않는다(HOST-COMPAT 3-3).
 import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
+import { quietWait, modelFromLogs } from "../engine/turndone.js";
 import { onAux, mergeSide } from "../engine/auxlog.js";
 import { parseRollMarks } from "../engine/fairplay.js";
 import { moveVolatileAfterUser } from "../engine/provider/gemplan.js";
@@ -28,7 +29,7 @@ const KEYFRAMES = "@keyframes dusk-dice-roll{0%{transform:rotate(-220deg) scale(
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const textOf = (c) => typeof c === "string" ? c : Array.isArray(c) ? c.map((p) => typeof p === "string" ? p : p?.text ?? "").join("\n") : String(c ?? "");
 
-export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSource = () => null, loreFor = () => null, loreLast = () => null, now = Date.now, chip = true, quietMs = 1500, watchReplacers = null, relastMs = 300, log = (...a) => console.log("[Dusk 호출표시]", ...a) } = {}) {
+export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSource = () => null, loreFor = () => null, loreLast = () => null, now = Date.now, chip = true, quietMs = null, watchReplacers = null, relastMs = 300, log = (...a) => console.log("[Dusk 호출표시]", ...a) } = {}) {
   let cacheAlert = true, prevMsgs = null, cacheLog = [], diceShow = false, callShow = false, recs = null, pending = null, saveTimer = null, hooked = false, quiet = null, names = { at: -Infinity, main: "", sub: "" };
   // RisuBard: 주사위 결과 표시만 쓴다(요청 순서 바꾸기·캐시 알림·호출 표시는 안 씀). 출력 훅이 안 불리는 호스트면 화면에 처음 뜨는 새 응답에 마지막 주사위를 붙인다
   const bard = () => isBardHost(api), supported = () => true;
@@ -176,19 +177,29 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
       await ensure();
       const t = now(), rec = pending;
       if (!rec.firstAt) rec.firstAt = t;
+      if (rec.lastAt) rec.maxGap = Math.max(rec.maxGap ?? 0, t - rec.lastAt);   // 신고 #54: 청크 사이 가장 긴 간격
+      if (rec.done && rec.id) { rec.done = false; chipRun(rec); }   // 완료로 본 뒤 글이 더 오면 다시 '출력 중'
       rec.lastAt = t; rec.outTok = estimateTokens(text);
       if (!rec.id) { commit(rec, head, text); trusted.add(rec); }
       else if (head.startsWith(rec.head) || rec.head.startsWith(head)) { rec.head = head; rec.tail = tailKey(text); rec.mid = midKey(text); }
       else return text;
-      clearTimeout(quiet); quiet = setTimeout(settle, quietMs); save();
+      clearTimeout(quiet); quiet = setTimeout(settle, rec.final ? 300 : quietMs ?? quietWait(rec.maxGap)); save();   // 스트림이 아니면(afterRequest) 바로
     } catch (e) { log("응답 기록 실패", e?.message ?? e); }
     return text;
   }
   // 출력이 잠잠해지면 한 번: 완료 처리
   async function settle() {
     clearTimeout(quiet); const rec = pending; if (!rec || rec.done) return;
-    rec.done = true; chipDone(rec); save();
+    rec.done = true;
+    // 신고 #54: 리스 설정의 모델 이름은 플러그인이 못 읽는다 → 표시를 켰을 때만 요청 기록의 실제 모델 이름으로(권한이 없으면 그대로)
+    if (!rec.model && callShow && typeof api.getFetchLogs === "function" && logsOk !== false) {
+      try { const logs = await api.getFetchLogs(); if (logs === null) logsOk = false; else { const m = modelFromLogs(logs, (rec.startAt ?? 0) - 2000); if (m) rec.model = m; } } catch { /* 이름 없이 */ }
+    }
+    chipDone(rec); save();
   }
+  // 스트림이 아닌 응답: 리스가 응답을 다 받으면 afterRequest를 부른다 → 곧바로 완료(스트림은 부르지 않음)
+  let logsOk = null;
+  const onAfter = async (content) => { try { const rec = pending; if (rec && !rec.done && !rec.aux) { rec.final = true; if (rec.firstAt) { clearTimeout(quiet); quiet = setTimeout(settle, 300); } } } catch { /* 표시만 */ } return content; };
   async function onDisplay(text) {
     try {
       if (!supported() || typeof text !== "string" || text.includes('x-dusk="turn"') || text.includes('x-dusk="dice"')) return text;
@@ -232,7 +243,7 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
   async function hook() {
     if (hooked || !supported()) return hooked;
     try {
-      if (typeof api.addRisuReplacer === "function") await api.addRisuReplacer("beforeRequest", beforeRequest);
+      if (typeof api.addRisuReplacer === "function") { await api.addRisuReplacer("beforeRequest", beforeRequest); try { await api.addRisuReplacer("afterRequest", onAfter); } catch { /* 예전 호스트 */ } }
       if (typeof api.addRisuScriptHandler === "function") { await api.addRisuScriptHandler("output", onOutput); await api.addRisuScriptHandler("display", onDisplay); }
       hooked = true;
       unAux ??= onAux(noteSide);
@@ -247,5 +258,5 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
   async function setCacheAlert(v) { cacheAlert = !!v; await api.pluginStorage.setItem(CACHE_ALERT_KEY, cacheAlert ? "on" : "off"); if (cacheAlert) await hook(); return cacheAlert; }
   async function setDiceShow(v) { diceShow = !!v; await api.pluginStorage.setItem(DICE_SHOW_KEY, diceShow ? "on" : "off"); if (diceShow) await hook(); return diceShow; }
   async function setCallShow(v) { callShow = !!v; await api.pluginStorage.setItem(CALL_SHOW_KEY, callShow ? "on" : "off"); if (callShow) await hook(); else { stopTick(); chipRemove(); } return callShow; }
-  return { start, cacheLog: () => cacheLog.slice(), setCacheAlert, isCacheAlert: () => cacheAlert, setDiceShow, setCallShow, isDiceShow: () => diceShow, isCallShow: () => callShow, supported, beforeRequest, onOutput, onDisplay, settle };
+  return { start, cacheLog: () => cacheLog.slice(), setCacheAlert, isCacheAlert: () => cacheAlert, setDiceShow, setCallShow, isDiceShow: () => diceShow, isCallShow: () => callShow, supported, beforeRequest, onOutput, onDisplay, settle, current: () => pending };
 }

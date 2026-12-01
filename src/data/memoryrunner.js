@@ -1,5 +1,6 @@
 // 장기기억 러너: output 훅 → 디바운스 → 마지막 AI 응답 분석 → 폴더 반영. 훅 안에서는 await 하지 않는다.
 import { effectiveTags, talkForPrompt, beliefsForPrompt, riftsForPrompt } from "../engine/memoryhuman.js";
+import { customWithLang, recordKoOn } from "../engine/recordlang.js";
 import { cleanForMemory, splitParts, mergeParts } from "../engine/cleantext.js";
 import { contentHash, rescueAnchors } from "../engine/memanchor.js";
 import { logFailure, logEvent } from "./memlog.js";
@@ -185,7 +186,8 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     lastTried.set(tryKey, h);
     const firstTime = !existing && !bot.notified;
     const input = inputOf(g, existing, group);
-    input.custom = await customOf(g.chaId, g.chatId);
+    input.recordKo = recordKoOn(g.idx?.settings);
+    input.custom = customWithLang(await customOf(g.chaId, g.chatId), input.recordKo);   // 12-01 기록 언어: 본문이 영어여도 한국어로
     const ais = shared?.ais ?? aiIndexes(messages);
     const ordinalNow = ais.filter((i) => i <= last).length;
     let result = manual ? null : link?.take?.(h) ?? null;
