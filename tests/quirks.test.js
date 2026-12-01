@@ -42,3 +42,17 @@ test("사용자 사전: 잘못된 정규식은 무시", () => {
   const dict = [{ id: "bad", name: "x", pattern: "(" }, { id: "u", name: "흠", pattern: "흠+", hint: "h" }];
   assert.deepEqual(detectQuirks({ responses: ["흠", "흠흠", "흐음 흠"], dict }).map((h) => h.id), ["u"]);
 });
+
+import { quirkInject, QUIRK_TITLE } from "../src/engine/quirks.js";
+test("주입: 이번 내 입력은 빼고 직전 응답·그 앞 입력으로 판단, 같은 턴 리롤은 다시 넣음", () => {
+  const u = (t) => ({ user: true, text: t }), a = (t) => ({ user: false, text: t });
+  const msgs = [u("x"), a("안경을 치켜"), u("y"), a("안경을 고쳐"), u("z"), a("안경을 밀어"), u("새 입력 안경을 치켜 안경을 치켜")];
+  const t1 = quirkInject(msgs, { key: "k", turn: 7 });
+  assert.ok(t1.startsWith(QUIRK_TITLE) && /glasses|gadgets/.test(t1));
+  assert.equal(quirkInject(msgs, { key: "k", turn: 7 }), t1);       // 리롤
+  assert.equal(quirkInject(msgs, { key: "k", turn: 8 }), "");       // 쉬는 턴
+  assert.equal(quirkInject(msgs, { key: "k", turn: 11 }), t1);
+  assert.equal(quirkInject(msgs, { on: false }), "");
+  const echo = [u("나는 조용히 창문을 열고 밤하늘을 올려다보았다"), a("당신은 조용히 창문을 열고 밤하늘을 올려다보았다."), u("다음")];
+  assert.match(quirkInject(echo, { turn: 1 }), /restate/);
+});

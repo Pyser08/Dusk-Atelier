@@ -79,3 +79,22 @@ export function detectQuirks({ responses = [], lastInput = "", lore = "", dict =
   ].filter(Boolean);
   return all.filter((h) => !(h.id in rested) || turn - rested[h.id] >= REST_TURNS).slice(0, MAX_LINES);
 }
+
+// 2단계: 다음 턴 지시 블럭. 쉬는 턴 상태는 채팅 key별 메모리에만(heartinject와 같은 방식, 저장소 영향 없음).
+export const QUIRK_TITLE = "[Dusk · style check] Recent replies repeated these habits. For this reply only:";
+const rest = new Map();   // key → { [id]: 턴 }
+// msgs: [{ user: bool, text }] 오래된 것 먼저. 마지막 내 입력(이번 턴)은 빼고, 직전 응답과 그 앞 내 입력을 비교한다.
+export function quirkInject(msgs, { key = "", turn = 0, lore = "", dict = DEFAULT_QUIRKS, on = true } = {}) {
+  if (!on || !Array.isArray(msgs)) return "";
+  let end = msgs.length; while (end > 0 && msgs[end - 1].user) end--;
+  const past = msgs.slice(0, end), responses = past.filter((m) => !m.user).map((m) => m.text);
+  if (!responses.length) return "";
+  let lastInput = ""; for (let i = past.length - 1; i >= 0; i--) if (past[i].user) { lastInput = past[i].text; break; }
+  const st = (key && rest.get(key)) || {};
+  const rested = Object.fromEntries(Object.entries(st).filter(([, t]) => t !== turn));   // 같은 턴(리롤)은 쉬게 하지 않음
+  const hits = detectQuirks({ responses, lastInput, lore, dict, turn, rested });
+  if (!hits.length) return "";
+  for (const h of hits) st[h.id] = turn;
+  if (key) { rest.set(key, st); if (rest.size > 50) rest.delete(rest.keys().next().value); }
+  return [QUIRK_TITLE, ...hits.map((h) => `- ${h.hint}`)].join("\n");
+}

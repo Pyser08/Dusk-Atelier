@@ -26,6 +26,14 @@ export function heartRow(idx, save) {
   switchEl(on, { label: "섞인 마음", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.heart = v; }); } }));
 }
 
+// 0.4.0 버릇 교정: 최근 응답에서 실제로 반복된 버릇만 다음 턴에 짧게 바로잡기(기본 켬)
+export function quirkRow(idx, save) {
+  const on = idx.settings?.inject?.quirks !== false;
+  return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "버릇 교정"),
+    h("small", null, "최근 응답에서 같은 클리셰·내 입력 되풀이·늘 같은 문단 순서가 반복되면, 다음 응답에 고쳐 쓰라는 짧은 지시를 3줄까지 넣어요. 반복된 것만, 한 번 지시하면 몇 턴 쉬어요. AI 호출은 늘지 않아요.")),
+  switchEl(on, { label: "버릇 교정", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.quirks = v; }); } }));
+}
+
 // 12-01 Gemini 4 이어붙이기(기본 켬)
 export function appendRow(idx, save) {
   const on = idx.settings?.inject?.appendCache !== false;

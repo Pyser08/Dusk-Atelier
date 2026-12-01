@@ -1,3 +1,8 @@
+## [다음 세션 시작점] 12-01 버릇 교정 2단계 완료
+- quirks.js quirkInject(채팅 key별 메모리 쉬는 턴, 리롤은 다시 넣음) → data/memoryinject.js 마음 줄 다음(기억 블록 안 = §3). 이번 내 입력 빼고 직전 응답·그 앞 입력 비교, 로어 20000자로 현대 배경 판단.
+- 설정 inject.quirks(기본 켬) guidesui quirkRow·mhome, featurefind '버릇 교정', CHANGELOG·안내서 memory-guides#quirks.
+- 다음: 3단계 고정 장면 시험 도구(heart-probe 방식, 켬/끔 비교). 그 뒤 사용자 사전 편집 UI·입력 전처리(설계 3·4).
+
 ## [다음 세션 시작점] 12-01 버릇 교정 1단계 완료
 - src/engine/quirks.js(순수 감지기: 낱말 사전·메아리·순서 고정·밈+현대 배경 예외, REST_TURNS·최대 3줄) + tests/quirks.test.js 6개. 아직 어디에도 연결 안 됨.
 - 다음: 2단계 [Dusk · style check] 주입(§3 뒤쪽, heartinject 방식 참고, rested 상태 저장), 3단계 고정 장면 시험 도구.
