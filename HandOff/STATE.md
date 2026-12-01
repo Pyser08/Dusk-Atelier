@@ -1,3 +1,9 @@
+## [다음 세션 시작점] 12-01 연애 범위(신고: 남캐인데 모든 남캐·동물이 호감)
+- engine/romancescope.js: normScope(기본 hetero·gl 켬, bl 끔), genderByName(위키 Character 문서 genderOf·actor:user·orient), pairAllowed(성별 모르면 허용), scopeRule(꺼진 조합만 고정 문장 + 동물 반함 금지).
+- 기록: memoryapply attrAllow → applyEmo에서 막힌 쌍 attraction 증가 버림(runner가 inject.romance 전달). 넣기: buildBlock scopeAllow → emoLines(끌림 값 제거)·romanceLines(끌림·짝사랑·어색함·질투·연적·전 애인·비밀 연애 줄 거름). data/memoryinject에 scopeRule 한 줄(heart 다음).
+- 설정 inject.romance {hetero,gl,bl} — guidesui romanceRow·mhome, featurefind '연애 범위', tests/romancescope.test.js.
+- 한계: 성별 모르는 인물(예: 까마귀)은 끌림 제한 없음 — 규칙 줄의 '동물은 반하지 않게'로만 막음. 이미 쌓인 끌림 값은 안 지움(보내지만 않음). 섞인 마음(heartInject)은 손대지 않음.
+
 ## [다음 세션 시작점] 12-01 OpenRouter 안내
 - OpenRouter 문서: sticky routing 자동(세션 없으면 첫 system·첫 대화 해시, 옛 대화 빼기로 바뀜), session_id 있으면 첫 요청부터, provider.order는 sticky 끔. 계정 단위라 같은 값 공유 가능.
 - 호스트: Pocket·Bard 모델 프리셋 additionalParamsText·커스텀 모델 params에 붙음, 내장 OpenRouter 모델엔 안 붙음(RisuAI만 applyAdditionalParamsToAll). 플러그인은 allowedDbKeys에 없어 대신 못 씀 → 사용자 안내만(cacheview.js 설정 안내, sid 없을 때만).

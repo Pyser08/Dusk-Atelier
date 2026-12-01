@@ -44,20 +44,22 @@ function axesByName(folder) {
 }
 
 // relevant: 지금 장면 인물 이름 키 집합(없으면 전부). eff(pair, now): 식은 값을 계산하는 함수(없으면 저장값).
-export function romanceLines(folder, { relevant = null, now = null, eff = null, limit = 5 } = {}) {
+// allow(a, b): 연애 범위(romancescope.pairAllowed) — false인 쌍은 끌림·연애 사건 줄을 넣지 않는다
+export function romanceLines(folder, { relevant = null, now = null, eff = null, limit = 5, allow = null } = {}) {
+  const ok = (a, b) => !allow || allow(a, b);
   const ax = axesByName(folder), rows = [];
   for (const p of Object.values(folder?.emo ?? {})) {
     if (relevant && !relevant.has(key(p.from)) && !relevant.has(key(p.to))) continue;
     const t = eff && now != null ? eff(p, now) : p.tags ?? {};
     const v = Math.round(t?.attraction ?? 0);
-    if (v < 1) continue;
+    if (v < 1 || !ok(p.from, p.to)) continue;
     rows.push({ p, v, lover: isLover(folder, p.from, p.to) });
   }
   // 2.2.6 애인에게 끌림이 식은 쌍(0도 포함)은 바람 가능성 줄로 따로
   const strayed = new Map();
   for (const n of new Set(Object.values(folder?.emo ?? {}).map((p) => p.from))) {
     if (relevant && !relevant.has(key(n))) continue;
-    const sr = strayRisk(folder, n); if (sr) strayed.set(key(n), { name: n, ...sr });
+    const sr = strayRisk(folder, n); if (sr && ok(n, sr.partner)) strayed.set(key(n), { name: n, ...sr });
   }
   rows.sort((a, b) => b.v - a.v);
   const lines = rows.filter(({ p, lover }) => !(lover && strayed.has(key(p.from)))).slice(0, limit).map(({ p, v, lover }) => {
@@ -73,18 +75,18 @@ export function romanceLines(folder, { relevant = null, now = null, eff = null, 
   });
   // 2.2.6 연애 흐름 줄: 짝사랑 · 고백 거절 뒤 어색함 · 질투 · 연적 · 헤어진 뒤 미련 · 비밀 연애
   const at = folder?.cursor?.at ?? 0, rel = (n) => !relevant || relevant.has(key(n)), R = folder?.romance ?? {};
-  for (const u of unrequited(folder)) if (rel(u.from) || rel(u.to)) {
+  for (const u of unrequited(folder)) if ((rel(u.from) || rel(u.to)) && ok(u.from, u.to)) {
     const i = lines.findIndex((l) => l.startsWith(`- ${u.from} → ${u.to}:`));
     const note = ` [one-sided: ${u.to} does not return it (attraction ${u.back}) — ${u.to} may not notice, or notices and keeps a polite distance]`;
     if (i >= 0) lines[i] += note; else if (lines.length < limit + 2) lines.push(`- ${u.from} → ${u.to}: unrequited (attraction ${u.v})${note}`);
   }
-  for (const e of (R.events ?? []).filter((x) => x.kind === "reject")) { const left = awkwardLeft(folder, e.a, e.b, at); if (left > 0 && (rel(e.a) || rel(e.b))) lines.push(`- ${e.a} & ${e.b}: awkward after ${e.by} turned down ${e.a}'s confession (${left} more turns): avoid eye contact, overly polite, short talks; feelings have not simply vanished`); }
-  for (const j of Object.values(R.jealous ?? {})) if (at - (j.at ?? -99) <= 6 && (rel(j.a) || rel(j.b))) lines.push(`- ${j.a}: jealous that ${j.b} grew close to ${j.c} — shows it in their own way (sulking, teasing, clinging or pretending not to care)`);
-  for (const t of triangles(folder).slice(0, 2)) if (rel(t.a) || rel(t.c)) lines.push(`- ${t.a} vs ${t.c}: rivals in love over ${t.over} — wary of each other, competing for attention, may clash`);
-  for (const x of exPairs(folder).slice(-2)) {
+  for (const e of (R.events ?? []).filter((x) => x.kind === "reject")) { const left = awkwardLeft(folder, e.a, e.b, at); if (left > 0 && (rel(e.a) || rel(e.b)) && ok(e.a, e.b)) lines.push(`- ${e.a} & ${e.b}: awkward after ${e.by} turned down ${e.a}'s confession (${left} more turns): avoid eye contact, overly polite, short talks; feelings have not simply vanished`); }
+  for (const j of Object.values(R.jealous ?? {})) if (at - (j.at ?? -99) <= 6 && (rel(j.a) || rel(j.b)) && ok(j.a, j.b)) lines.push(`- ${j.a}: jealous that ${j.b} grew close to ${j.c} — shows it in their own way (sulking, teasing, clinging or pretending not to care)`);
+  for (const t of triangles(folder).filter((t) => ok(t.a, t.over) && ok(t.c, t.over)).slice(0, 2)) if (rel(t.a) || rel(t.c)) lines.push(`- ${t.a} vs ${t.c}: rivals in love over ${t.over} — wary of each other, competing for attention, may clash`);
+  for (const x of exPairs(folder).filter((x) => ok(x.a, x.b)).slice(-2)) {
     for (const [p, q] of [[x.a, x.b], [x.b, x.a]]) { const t = folder?.emo?.[key(p) + ">" + key(q)]?.tags ?? {}; if ((t.possess ?? 0) + (t.exclusive ?? 0) > 0 && rel(p)) lines.push(`- ${p} → ${q}: ex — lingering attachment (possessive ${t.possess ?? 0}, exclusive ${t.exclusive ?? 0}) mixed with hurt; it fades slowly`); }
   }
-  for (const lp of loverPairs(folder)) if (isSecret(folder, lp.a, lp.b) && (rel(lp.a) || rel(lp.b))) lines.push(`- ${lp.a} & ${lp.b}: secret relationship — act like ordinary acquaintances in front of others; affection only when alone; fear of being found out`);
+  for (const lp of loverPairs(folder)) if (isSecret(folder, lp.a, lp.b) && (rel(lp.a) || rel(lp.b)) && ok(lp.a, lp.b)) lines.push(`- ${lp.a} & ${lp.b}: secret relationship — act like ordinary acquaintances in front of others; affection only when alone; fear of being found out`);
   for (const sr of strayed.values()) lines.push(`- ${sr.name} → ${sr.partner}: lovers, but the spark has ${sr.why === "faded" ? "faded" : "soured into resentment"}${sr.attraction != null ? ` (attraction ${sr.attraction})` : ""}: may be drawn to someone else — wandering eyes, comparing, excuses to be away; strays only if a real chance comes and it fits their personality, never suddenly`);
   return lines.length ? [ROMANCE_RULE, NO_SUDDEN_LUST, ...lines] : [];
 }

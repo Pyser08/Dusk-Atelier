@@ -9,6 +9,7 @@ import { isTombed } from "./memorydelete.js";
 import { applyEmo, emoForPrompt, convertAffinity } from "./memoryemo.js";
 import { isLover, strayRisk } from "./lover.js";
 import { attractionCap } from "./memoryhuman.js";
+import { pairAllowed } from "./romancescope.js";
 import { filterHuman } from "./memedit.js";
 import { userAliasesFor } from "./useralias.js";
 import { othersAct } from "./actowner.js";
@@ -61,7 +62,7 @@ export function findPersonKey(folder, name) {
 export const latestScene = (folder) => [...(folder.scenes ?? [])].reverse().find((s) => !s.orphan) ?? null;
 
 // anchor: {at, mid, h}. 반환: {records, upgraded, scene:'new'|'updated'|null}
-export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore = [], covered = null, storyDate = "", cool = true, userNames = [], smooth = false, gauge = null, userGuard = false, keepAhead = false } = {}) {
+export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore = [], covered = null, storyDate = "", cool = true, userNames = [], smooth = false, gauge = null, userGuard = false, keepAhead = false, romance = null } = {}) {
   result = normalizeUserNames(result, userAliasesFor(userNames, folder));   // 11-22: 영문 페르소나 이름의 한글 읽기·합칠 때 배운 이름도 {{user}}로   // 플레이어를 가리키는 이름은 모두 {{user}} 한 사람으로
   const named = normalizeKnownNames(result, folder); result = named.result;
   for (const [from, to] of named.moved) {   // 부른 이름을 별칭으로 남겨 다음부터 바로 찾고, 위키·Erosync·관계도도 같은 사람으로 본다
@@ -113,7 +114,8 @@ export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore
   out.tieSeed = seedFromTies(folder, anchor, now);   // 2.2.6 관계가 밝혀졌는데 감정이 비어 있으면 관계에 맞는 처음 값으로
   const tBefore = tensionKeys(folder);
   if (cool && anchor?.at != null) out.cooled = coolEmo(folder, anchor.at, now);   // v1.8.3: 시간이 지나 식은 감정을 먼저 반영(변화량이 식은 값에 더해지게)
-  out.emo = applyEmo(folder, result?.emo, anchor, now, { smooth, ceilingOf: smooth || userGuard ? (a, b) => stageCeiling(folder, a, b, anchor?.at ?? 0) : null, userGuard, isLover: (a, b) => isLover(folder, a, b), gauge, attrCap: (a, b, o) => { const sr = strayRisk(folder, a); o = { ...o, orient: orientCap(folder, a, b) }; return attractionCap(folder, a, b, anchor?.at ?? 0, sr && sr.partner && String(sr.partner).toLowerCase().replace(/\s+/g, "") !== String(b).toLowerCase().replace(/\s+/g, "") ? { ...o, big: true } : o); } });   // 2.2.6 바람 가능성이면 다른 사람에게 끌림이 한 단계 쉽게
+  const attrAllow = (a, b) => pairAllowed(folder, a, b, romance);   // 연애 범위(기본 BL 끔)
+  out.emo = applyEmo(folder, result?.emo, anchor, now, { attrAllow, smooth, ceilingOf: smooth || userGuard ? (a, b) => stageCeiling(folder, a, b, anchor?.at ?? 0) : null, userGuard, isLover: (a, b) => isLover(folder, a, b), gauge, attrCap: (a, b, o) => { const sr = strayRisk(folder, a); o = { ...o, orient: orientCap(folder, a, b) }; return attractionCap(folder, a, b, anchor?.at ?? 0, sr && sr.partner && String(sr.partner).toLowerCase().replace(/\s+/g, "") !== String(b).toLowerCase().replace(/\s+/g, "") ? { ...o, big: true } : o); } });   // 2.2.6 바람 가능성이면 다른 사람에게 끌림이 한 단계 쉽게
   out.sour = sourAttraction(folder, anchor, now, { gauge });   // 2.2.6 호감이 바닥이면 끌림이 천천히 식음
   out.romance = applyRomance(folder, result?.emo, loversBefore, anchor, now, { gauge }).events;   // 2.2.6 고백·사귐·이별·재회·질투·연적·연표   // 2.2.6 소유욕·독점욕은 애인만, 게이지 배수   // 2.2.4 게이지 조화(단계별 분석 켠 기본 경로)
   if (important) { out.pov = applyPov(latestScene(folder), result?.pov, now); out.exp = applyExp(folder, result?.exp, anchor, now); }

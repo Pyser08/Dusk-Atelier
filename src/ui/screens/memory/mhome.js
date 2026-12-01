@@ -26,7 +26,7 @@ import { openEmbedModal } from "./embedmodal.js";
 import { embedBanner } from "./embedbanner.js";
 import { maybeAskBardWiki } from "./modebar.js";
 import { gaugeMultCard } from "./gaugemultui.js";
-import { guidesRow, heartRow, quirkRow, appendRow } from "./guidesui.js";
+import { guidesRow, heartRow, quirkRow, romanceRow, appendRow } from "./guidesui.js";
 import { aiTag, aiLegend } from "./aicost.js";
 import { ensureMemAddonCss } from "./memaddoncss.js";
 import { adultSeedRow } from "./adultseedmodal.js";
@@ -75,6 +75,7 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
   memOptions.append(guidesRow(ctx, idx, save));
   memOptions.append(heartRow(idx, save));
   memOptions.append(quirkRow(idx, save));
+  memOptions.append(romanceRow(idx, save));
   memOptions.append(appendRow(idx, save));
   memOptions.append(orow("상태이상", "취함·부상·감기·최음제·수면 부족처럼 인물에게 생긴 상태를 기록하고, 나을 때까지(또는 정한 날만큼) 행동에 반영해요. 인물 위키와 이름 상태창에 보여요.", inj.status !== false, (o, v) => { o.status = v; }, "status"));
   memOptions.append(orow("옷차림·액세서리", "인물이 부위별로 입은 옷과 액세서리를 기록해요(간단히 + 삽화용 상세). 장면에 넣고 캐릭터 상태창·인물 위키에서 봐요.", inj.outfit !== false, (o, v) => { o.outfit = v; }, "outfit"));

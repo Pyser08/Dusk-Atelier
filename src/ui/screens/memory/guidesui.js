@@ -34,6 +34,15 @@ export function quirkRow(idx, save) {
   switchEl(on, { label: "버릇 교정", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.quirks = v; }); } }));
 }
 
+// 연애 범위: 어떤 성별 조합에 이성적 호감·썸·질투를 허용할지(기본 이성애·GL 켬, BL 끔)
+export function romanceRow(idx, save) {
+  const s = idx.settings?.inject?.romance ?? {}, cur = { hetero: s.hetero !== false, gl: s.gl !== false, bl: s.bl === true };
+  const sw = (k, label) => switchEl(cur[k], { label, onChange: (v, el) => { setSwitch(el, v); cur[k] = v; save((st) => { st.inject ??= {}; st.inject.romance = { ...cur }; }); } });
+  return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "연애 범위"),
+    h("small", null, "어떤 조합에 이성적 호감·썸·질투를 쌓고 넣을지 정해요. 꺼진 조합은 끌림이 오르지 않고, 모델에도 그 조합은 우정·존중으로만 그리라고 한 줄 알려요. 동물이 나에게 반하는 것도 막아요. 성별을 모르는 인물은 그대로예요. AI 호출은 늘지 않아요."),
+    h("span", { style: "display:flex;gap:14px;flex-wrap:wrap;margin-top:8px" }, ...[["hetero", "이성애"], ["gl", "GL (여-여)"], ["bl", "BL (남-남)"]].map(([k, l]) => h("label", { style: "display:inline-flex;align-items:center;gap:6px", "data-romance": k }, sw(k, l), h("span", null, l))))));
+}
+
 // 12-01 Gemini 4 이어붙이기(기본 켬)
 export function appendRow(idx, save) {
   const on = idx.settings?.inject?.appendCache !== false;

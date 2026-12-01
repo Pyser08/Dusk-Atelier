@@ -16,7 +16,8 @@ import { nsfwByName } from "./nsfwturn.js";
 import { lifeSection, humanSection, lustOfName, hotActors, lifeView, docByName } from "../engine/nsfwlife.js";
 import { guideInject } from "../engine/guides.js";   // 묘사 정확도 지침(심리학·해부학) — 필요할 때만
 import { GUIDES } from "./guidelib.js";
-import { quirkInject } from "../engine/quirks.js";   // 0.4.0 버릇 교정: 실제 반복된 버릇만 다음 턴 지시
+import { quirkInject } from "../engine/quirks.js";
+import { scopeRule } from "../engine/romancescope.js";   // 0.4.0 버릇 교정: 실제 반복된 버릇만 다음 턴 지시
 import { heartInject } from "../engine/heartinject.js";   // 0.4.0 마음 충돌(섞인 감정·겉과 속) — 기억 블록 안, 충돌 있을 때만   // addon-rebuild: 척도 표기·기록 시점·정리 노트 기준(애드온 전용)
 import { stateText } from "../engine/storytime.js";
 import { extraSection, mentionsOf } from "../engine/memextra.js";
@@ -122,6 +123,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         const here = [...present, ...Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character" && [d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").length >= 2 && low.includes(String(n).normalize("NFKC").toLowerCase()))).map((d) => d.title)];
         add(humanSection(folder, here));
         try { add(heartInject(folder, { present: here, text: recent, turn: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, key: `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, on: idx.settings.inject?.heart !== false, user: idx.settings.inject?.meDoc === true })); } catch (e) { log("마음 줄 건너뜀", e?.message ?? e); }
+        add(scopeRule(idx.settings.inject?.romance));   // 연애 범위: 꺼진 조합을 고정 문장 한 줄로(설정이 같으면 매 턴 같은 글)
         try { add(quirkInject(msgs.slice(-14).map((m) => ({ user: isUserMessage(m), text: extractMessageText(m) })), { key: `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, turn: msgs.length, lore: [...(character.globalLore ?? []), ...(chat.localLore ?? [])].map((l) => l?.content ?? "").join("\n").slice(0, 20000), on: idx.settings.inject?.quirks !== false })); } catch (e) { log("버릇 교정 건너뜀", e?.message ?? e); }
         // 0.4.0 성적 취향 장르 로어: 장면 인물의 성적 욕망·이상성향에 맞는 장르 방향(맞는 게 없으면 안 넣음)
         try { add(genreSection(folder, here, await readGenreOpt(api))); } catch (e) { log("장르 로어 건너뜀", e?.message ?? e); }
