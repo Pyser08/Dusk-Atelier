@@ -4,7 +4,7 @@
 // 이미 앞 블럭에 있는 줄은 빼고 새·바뀐 줄만 넣는다(TokenSaver 방식). 앞쪽 대화가 빠지거나 한도를 넘으면 새로 시작. 원본은 바꾸지 않는다.
 import { TAIL_MARK } from "./gemtail.js";
 export const LEDGER_HEAD = "[Dusk · notes for this turn — earlier Dusk notes above still apply unless changed here]\n";
-export const LEDGER_SHORT = "[Dusk · notes for this turn]\n";   // 두 번째 블럭부터(같은 안내 반복 안 함)
+export const LEDGER_SHORT = "[Dusk · notes for this turn — background, not the user's words]\n";   // 두 번째 블럭부터(같은 안내 반복 안 함)
 // 머리줄 짧은 이름: "[Dusk Memory — 안내…]" → "[Dusk Memory]"
 const shortHead = (h) => { const m = h.trim().match(/^\[([^\]]*?)(?:\s+[—–-]\s+|[.:]\s)/); return m ? `[${m[1].trim()}]` : h.trim(); };
 export const isGen4 = (model) => /(^|\/)gemini-4|hydrogen|argon|carbon|neon/i.test(String(model ?? ""));
@@ -27,10 +27,12 @@ function freshText(tails, seen) {
   const parts = [];
   for (const t of tails) {
     const lines = t.content.slice(TAIL_MARK.trim().length).replace(/^\n/, "").split("\n");
+    const lab = /^\(§\d · /.test(lines[0] ?? "") ? lines.shift() : null;   // §표시(gemtail LABEL): 앞 블럭에 있으면 뺀다
     const head = /^\s*\[/.test(lines[0] ?? "") ? lines.shift() : null;
     const kept = lines.filter((l) => !l.trim() || !seen.has(l.trim()));
     const h = head != null && seen.has(head.trim()) ? shortHead(head) : head;   // 앞에서 본 안내 머리줄은 이름만
-    if (kept.some((l) => l.trim())) parts.push([h, ...kept].filter((x) => x != null).join("\n").trim());
+    const l2 = lab != null && !seen.has(lab.trim()) ? lab : null;
+    if (kept.some((l) => l.trim())) parts.push([l2, h, ...kept].filter((x) => x != null).join("\n").trim());
     else if (head && !lines.length && !seen.has(head.trim())) parts.push(head.trim());
   }
   return parts.join("\n\n");

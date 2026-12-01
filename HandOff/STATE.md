@@ -1,3 +1,10 @@
+## [다음 세션 시작점] 12-01 순서 보강·일반 연결 (커밋 전)
+- 일반 연결도 캐시 맞춤(data/gemtail usable = getFetchLogs만). 사용자 결정.
+- 순서 보강: engine/gemtail LABEL(§1 ref 위키·모듈 / §2 sys 앞에서 옮긴 volatile / §3 note Dusk 글), tagged(), LAYOUT 목차 system(맨 앞 system 묶음 뒤, 매 턴 넣음 — 생겼다 없어지면 캐시 깨짐), untail이 둘 다 되돌림. appendledger는 §줄을 첫 블럭에만, LEDGER_SHORT에 'not the user's words'.
+- ① 안 바뀌는 위키 제자리: wikiStay(STABLE_RUN 5턴 같으면 keepWiki). 자리 바꾸는 턴마다 캐시 1번 깨짐 — 실측으로 득실 확인 필요.
+- ③ 효과 없으면 원래 순서: data/gemtail MISS_RATIO 0.05·MISS_RUN 3·FALLBACK_TURNS 15, read()에서 옮긴 턴 판정, 캐시 진단 '효과가 없어 원래 순서로 보냄'.
+- 비교 시험 결과(12-01, LoCoMo 대화0 152문항, gemini-3-flash flex, 임베딩, 최근 8K, 각 1회): 원래 90.8 · 보강 없는 변환 90.1 · 보강 변환 88.8%. 서로 한쪽만 맞힌 문항이 양방향 5~8개씩이라 차이는 잡음 범위(1회 측정). 변환이 답을 나쁘게 한다는 증거 없음, 보강(§3+목차)이 낫다는 증거도 없음. 메인 비용 0.77 / 0.34 / 0.28달러(원인 미확인). runs/c0-cmp-*. LoCoMo는 위키·로어북이 없어 ①③·§1·§2는 못 잼.
+
 ## [버전 계획] 12-01 사용자 결정
 - 0.4.0 작업은 **본체 v2.3.0 + 장기기억 1.0.0**으로 낸다(지금 package.json 2.2.44·memory 0.4.0은 임시).
 - 시험에 쓴 코어가 v2.2.44 기준이라 최신 릴리스 v2.2.73(origin/main·origin/0.4.0)보다 174커밋 뒤처짐(src 118파일). 이 브랜치(dev-0.4.0)는 미커밋 변경 다수 + 커밋 20개. 최신 코어를 합친 뒤 시험판을 다시 만들어 실측할 것. 겹치는 미커밋 파일: data/memoryinject.js·engine/featurefind.js·ui/screens/memory/mhome.js.

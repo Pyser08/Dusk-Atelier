@@ -38,7 +38,7 @@ export function verdict(r, x) {
 const sec = (ms) => (ms >= 60e3 ? `${Math.floor(ms / 60e3)}분 ${Math.round((ms % 60e3) / 1000)}초` : `${Math.round(ms / 1000)}초`);
 export function diffLines(r, x, { withText = true } = {}) {
   const d = x?.diff, L = x?.layout, i = x?.info;
-  const out = [`판정: ${verdict(r, x)[1]}`, `캐시 맞춤: ${r.off ? "시험용으로 끔" : r.moved ? "적용함" : "적용 안 함(Gemini로 확인되지 않음)"} · ${r.n}번째 요청${r.gap > 0 ? ` · 앞 요청과 ${sec(r.gap)} 간격` : ""}${r.trim ? " · 옛 대화를 뺀 턴" : ""}${r.append?.on ? ` · 이어붙이기(Gemini 4) 블럭 ${r.append.blocks}개${r.append.reset ? " · 이번에 새로 시작" : ""}` : ""}${r.append?.lift ? ` · ${r.append.lift}` : ""}`, `뒤로 보내는 글: ${r.volN ?? 0}개 기억함${r.newVol ? ` · 이번에 새로 ${r.newVol}개` : ""}`];
+  const out = [`판정: ${verdict(r, x)[1]}`, `캐시 맞춤: ${r.off ? "시험용으로 끔" : r.fb ? `효과가 없어 원래 순서로 보냄(${r.fb}턴 뒤 다시 시도)` : r.moved ? `적용함${r.wk ? " · 안 바뀌는 위키는 원래 자리" : ""}` : "적용 안 함(Gemini로 확인되지 않음)"} · ${r.n}번째 요청${r.gap > 0 ? ` · 앞 요청과 ${sec(r.gap)} 간격` : ""}${r.trim ? " · 옛 대화를 뺀 턴" : ""}${r.append?.on ? ` · 이어붙이기(Gemini 4) 블럭 ${r.append.blocks}개${r.append.reset ? " · 이번에 새로 시작" : ""}` : ""}${r.append?.lift ? ` · ${r.append.lift}` : ""}`, `뒤로 보내는 글: ${r.volN ?? 0}개 기억함${r.newVol ? ` · 이번에 새로 ${r.newVol}개` : ""}`];
   if (/openrouter\.ai$/i.test(i?.host ?? "") && r.gemini !== false && (!/^있음\(정상\)/.test(i.sid ?? "") || !i.order || i.order === "null")) out.push("설정 안내: OpenRouter는 제공자가 바뀌면 캐시가 안 이어져요. 리스바드 모델 프리셋의 Provider Preferences 칸에 &quot;only&quot; 제공자를, 추가 파라미터 칸에 session_id=아무이름 한 줄을 넣어 주세요".replace(/&quot;/g, "\""));
   if (d) {
     out.push(`앞 요청과 같은 앞부분: ${Math.round(d.ratio * 100)}%(약 ${n(d.tokRatio * r.input)}토큰) · 시스템 글 ${d.sysSame ? "같음" : "다름"} · 설정 ${d.cfgSame ? "같음" : "다름"} · 칸 ${d.msgs[0]}→${d.msgs[1]}`);

@@ -19,7 +19,7 @@ test("새로고침해도(저장한 지문) 처음부터 이어진다", () => {
 });
 test("글은 하나도 빠지지 않고, 자리는 대화 뒤면 그대로·앞이면 마지막 내 말 앞, 고정 지침·첫 칸·Dusk 글·대화는 그대로", () => {
   const vol = createVolatile(); vol.step(turn(3, { front: [S("앞 로어 가 1")] })); const m = turn(3, { v: 5, who: ["Sohee"], front: [S("앞 로어 가 2")] }), before = JSON.stringify(m); vol.step(m); const out = shiftVolatile(m, vol); assert.equal(JSON.stringify(m), before);
-  const strip = (l) => l.map((x) => x.content.replace(TAIL_MARK, "")).sort(); assert.deepEqual(strip(out), strip(m));
+  const strip = (l) => l.map((x) => x.content.replace(TAIL_MARK, "").replace(/^\(§\d · [^\n]*\)\n/, "")).sort(); assert.deepEqual(strip(out), strip(m));
   const at = (t) => out.findIndex((x) => x.content.includes(t)); assert.equal(at("앞 로어"), at("U3 끝말") - 1); assert.equal(at("Character - Sohee"), at("U3 끝말") + 1); assert.equal(out[at("Affection")].role, "user"); assert.ok(at("Affection") > at("고정 지침 l"));
   assert.ok(out.filter((x) => x.content.startsWith("고정 지침")).every((x) => x.role === "system")); assert.equal(out[0].role, "system"); assert.equal(untail(out).length, m.length); assert.ok(!vol.has(headKey("[Dusk Memory]\n기억 3")));
 });

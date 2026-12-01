@@ -115,3 +115,12 @@ test("새로고침 대비: 기록을 글로 저장했다 되살리면 다음 턴
   assert.deepEqual(o1.slice(k), ["system:</Past conversations>", "user:프리셋 조각", "user:말3"]);
   assert.equal(ledgerFromJSON(null), null); assert.equal(ledgerFromJSON({ order: 3 }), null);
 });
+
+test("§표시는 첫 블럭에만, 머리줄 짧게 하기도 그대로", async () => {
+  const { tagged } = await import("../src/engine/gemtail.js");
+  const H = "[Dusk Memory — story so far. Newer facts win.]", Tn = (c) => ({ role: "user", content: tagged("note", c) });
+  const mk = (n, c) => { const r = req(n, []); r.splice(-1, 0, Tn(c)); return r; };
+  const L = createLedger(); const f1 = flat(appendLedger(mk(3, `${H}\n- 기억A`), L).messages);
+  const f2 = flat(appendLedger(mk(4, `${H}\n- 기억A\n- 기억C`), L).messages), b = f2[f2.indexOf("system:</Past conversations>") - 1];
+  assert.ok(f1.some((x) => x.includes("§3")), "첫 블럭엔 §"); assert.ok(!b.includes("§3") && b.includes("[Dusk Memory]") && b.includes("기억C") && b.includes("not the user's words"), b);
+});

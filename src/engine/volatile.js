@@ -1,6 +1,6 @@
 // 매 턴 바뀌는 system 글 찾기·옮기기 (순수, 12-01, 유저 지시): 지난 요청과 비교해 새로 생기거나 바뀌거나 사라진 system 글을 기억했다가 그 뒤로 계속 user 글로 보낸다.
 // OpenRouter는 Gemini로 보낼 때 system을 모두 앞으로 모으는 것으로 보여, 하나만 바뀌어도 지난 대화 전체의 캐시가 깨진다. 글은 절대 빼지 않는다.
-import { TAIL_MARK } from "./gemtail.js";
+import { TAIL_MARK, tagged } from "./gemtail.js";
 const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 // 값만 바뀐 글을 같은 글로 본다: 숫자를 지운 첫머리 120자의 지문
 export const headKey = (t) => hash(String(t ?? "").replace(/\d+/g, "#").replace(/\s+/g, " ").trim().slice(0, 120));
@@ -35,8 +35,8 @@ export function createVolatile(seed = []) {
 export function shiftVolatile(messages, vol) {
   const list = Array.isArray(messages) ? messages : [], [a, b] = chatRange(list); if (b < 0) return list;
   const hit = (m, i) => candidate(m, i) && vol.has(headKey(m.content)); if (!list.some(hit)) return list;
-  const back = [], out = [], as = (m) => ({ ...m, role: "user", content: TAIL_MARK + m.content }); let at = -1;
-  list.forEach((m, i) => { if (hit(m, i)) { if (i < b) back.push(as(m)); else out.push(as(m)); return; } if (i === b) at = out.length; out.push(m); });
+  const back = [], out = [], as = (m, k) => ({ ...m, role: "user", content: tagged(k, m.content) }); let at = -1;   // 앞에서 옮긴 것은 §2, 제자리는 표시 없이
+  list.forEach((m, i) => { if (hit(m, i)) { if (i < b) back.push(as(m, "sys")); else out.push(as(m, "")); return; } if (i === b) at = out.length; out.push(m); });
   if (back.length) out.splice(at, 0, ...back); void a; return out;
 }
 // 키로 켜지는 로어북 항목이 든 system 글(그 항목이 글의 절반 이상일 때만). 항상 켜짐·토글은 제외

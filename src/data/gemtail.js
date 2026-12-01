@@ -2,14 +2,16 @@
 // 요청을 막지 않는다: 확인은 최대 1.5초만 기다리고, 권한 창은 요청 길에서 기다리지 않는다. 거절·실패면 요청 그대로.
 import { parseRequest, diffParsed, diffHoisted, layoutOf } from "../engine/reqdiff.js";
 import { createVolatile, shiftVolatile, keyedLoreKeys } from "../engine/volatile.js";
-import { fitGemini, readLogs, needleOf } from "../engine/gemtail.js";
+import { fitGemini, readLogs, needleOf, wikiStay } from "../engine/gemtail.js";
 import { keepSent, recordSent, sentToJSON, sentFromJSON } from "../engine/keepsent.js";   // 12-01 태그 무관한 보낸 글 유지(태그 목록식 선택지 옮기기는 없앰)
 import { appendLedger, createLedger, isGen4, ledgerToJSON, ledgerFromJSON } from "../engine/appendledger.js";
 const WAIT = 1500, FRESH = 3 * 60e3, SLACK = 1000;
+// 효과 없으면 원래 순서(12-01, 사용자 결정): 옮겨 보낸 턴에서 캐시가 MISS_RATIO 미만인 턴이 MISS_RUN번 이어지면 FALLBACK_TURNS턴 동안 원래 순서로 보내고 다시 시도
+export const MISS_RATIO = 0.05, MISS_RUN = 3, FALLBACK_TURNS = 15;
 export function createGemTail(api, { now = () => Date.now(), onSent = null, log = () => {} } = {}) {
   const chats = new Map(); let allowed = null, asking = null, busy = null, misses = 0, fit = true;   // fit: 비교 시험용 스위치(끄면 글을 전혀 바꾸지 않고 재기만 한다)
-  // 모델 프리셋이 있는 호스트에서만(리스 기존 연결은 system을 앞으로 모으지 않아 필요 없다)
-  const usable = (chat) => typeof api?.getFetchLogs === "function" && (typeof api.bardWiki?.getDocuments === "function" || chat?.useModelPreset === true);
+  // 12-01 사용자 결정: 일반 연결도 켠다(OpenRouter가 system을 앞으로 모으는 정황·토글 로어북·Gemini 4 이어붙이기·캐시 상자). 요청 기록 API만 있으면
+  const usable = () => typeof api?.getFetchLogs === "function";
   // 권한은 켜진 동안 한 번만 묻는다. 리스가 답을 기억한다.
   function ask() {
     return asking ??= (async () => { try { allowed = typeof api.requestPluginPermission === "function" ? (await api.requestPluginPermission("fetchLogs")) === true : true; } catch (e) { allowed = false; log("요청 기록 권한 확인 실패", e?.message ?? e); } return allowed; })();
@@ -48,11 +50,14 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     st.newVol = added.length;
     // 보낸 글 유지(12-01): 봇 정규식이 지난 응답에서 블록을 지우기만 했으면 지난번 보낸 글 그대로. 기록은 apply·track이 보낸 요청으로 남긴다
     return () => { const k = keepSent(list, st.sentMap); st.kept ??= new Set(); for (const m of k.keys ?? []) st.kept.add(m); st.liftWhy = k.kept ? `보낸 글 유지 ${k.kept}개` : "";
-      const r = { messages: fitGemini(shiftVolatile(k.messages, st.vol)) };
+      st.wiki ??= { sig: "", run: 0 }; st.wikiKept = wikiStay(k.messages, st.wiki);
+      const r = { messages: fitGemini(shiftVolatile(k.messages, st.vol), { keepWiki: st.wikiKept }) };
       // Gemini 4: Dusk 글을 그 턴 자리에 얼려 이어붙이기(engine/appendledger.js). 기록은 채팅별 pluginStorage(dusk-cache-ledger)에 저장해 새로고침 뒤에도 이어짐
       if (append && isGen4(st.model)) { st.ledger ??= createLedger(); const a = appendLedger(r.messages, st.ledger); st.appendInfo = { on: true, reset: a.reset, blocks: st.ledger.order.length, lift: st.liftWhy }; return a.messages; }
       st.appendInfo = { on: false, lift: st.liftWhy }; return r.messages; };
   }
+  const fellBack = (st) => (st.fbUntil ?? 0) > (st.n ?? 0);
+  const fitNow = (st) => fit && st.gemini && !fellBack(st);
   async function check(st, sent) {
     if (!allowed) return;
     const since = sent - SLACK;
@@ -78,8 +83,8 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       }
       await ready(); await restore(st, key); const fitted = shape(st, messages, key, lore, append);
       st.sentAt = st.lastAt = now(); st.n = (st.n ?? 0) + 1;
-      const sendOut = fit && st.gemini ? fitted() : messages; recordSent(sendOut, st.sentMap); persist(st, key);
-      try { onSent?.({ key, sentAt: st.sentAt, n: st.n, dropped, moved: fit && !!st.gemini, forcedOff: !fit, newVol: st.newVol, volN: st.vol.keys().length, append: fit && st.gemini ? st.appendInfo : null }); } catch { /* 표시만 실패 */ }
+      const on = fitNow(st), sendOut = on ? fitted() : messages; st.moved = !!on; recordSent(sendOut, st.sentMap); persist(st, key);
+      try { onSent?.({ key, sentAt: st.sentAt, n: st.n, dropped, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, append: on ? st.appendInfo : null }); } catch { /* 표시만 실패 */ }
       return sendOut;
     } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); return messages; }
   }
@@ -91,8 +96,8 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       if (allowed === null) ask();
       ready(); const fitted = shape(st, messages, key, lore, append);
       const needle = needleOf(messages); if (!needle) return messages;
-      const sendOut = fit && st.gemini ? fitted() : messages; recordSent(sendOut, st.sentMap); if (st.restored) persist(st, key); else restore(st, key).catch(() => {});
-      st.lastAt = now(); st.n = (st.n ?? 0) + 1; onSent?.({ key, sentAt: st.lastAt, n: st.n, dropped: 0, moved: fit && !!st.gemini, forcedOff: !fit, newVol: st.newVol, volN: st.vol.keys().length, needle, append: fit && st.gemini ? st.appendInfo : null });
+      const on = fitNow(st), sendOut = on ? fitted() : messages; st.moved = !!on; recordSent(sendOut, st.sentMap); if (st.restored) persist(st, key); else restore(st, key).catch(() => {});
+      st.lastAt = now(); st.n = (st.n ?? 0) + 1; onSent?.({ key, sentAt: st.lastAt, n: st.n, dropped: 0, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, needle, append: on ? st.appendInfo : null });
       return sendOut;
     } catch (e) { log("캐시 표시 건너뜀", e?.message ?? e); return messages; }
   }
@@ -102,7 +107,11 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     try {
       const logs = await api.getFetchLogs(); if (logs === null) { allowed = false; return null; }
       const r = readLogs(logs, needle ? sentAt : sentAt - SLACK, st.lastAt > sentAt ? st.lastAt - SLACK : Infinity, needle, true); if (!r) return null;
-      if (st.lastAt === sentAt) { st.gemini = r.gemini; st.model = r.model || st.model; st.checkedAt = now(); }
+      if (st.lastAt === sentAt) { st.gemini = r.gemini; st.model = r.model || st.model; st.checkedAt = now();
+        // 옮겨 보낸 턴의 실제 캐시로 효과 판정(첫 두 요청·캐시 값을 안 주는 곳은 세지 않음)
+        if (st.moved && st.n >= 3 && r.input > 0 && Number.isFinite(r.cached) && sentAt !== st.judged) { st.judged = sentAt;
+          st.miss = r.cached / r.input < MISS_RATIO ? (st.miss ?? 0) + 1 : 0;
+          if (st.miss >= MISS_RUN) { st.miss = 0; st.fbUntil = st.n + FALLBACK_TURNS; log("캐시 맞춤 효과 없음 → 원래 순서로", key); } } }
       // 지난 요청들과 비교(글은 이 기기 메모리에만, 채팅마다 최근 4개). 어디서 달라졌는지 캐시 상자에 보여 준다
       const { body, ...out } = r;
       if (r.input > 0) {

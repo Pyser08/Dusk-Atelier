@@ -4,6 +4,23 @@
 import { MARKER } from "./memoryinject.js";
 export const TAIL_MARK = "[System · Dusk]\n";
 const isTail = (m) => m?.role === "user" && typeof m.content === "string" && m.content.startsWith(TAIL_MARK.trim());
+// 순서 보강(12-01, 사용자 결정): 캐시 때문에 옮긴 글에 원래 자리(§번호)·성격을 붙이고, 맨 앞에 매 턴 같은 목차를 둔다(캐시에 그대로 걸림).
+// §1 원래 시스템 프롬프트 바로 뒤(위키·정리 노트·모듈 안내) · §2 앞쪽에서 옮긴 프롬프트·로어북 system · §3 Dusk 이야기 기록(제자리, 역할만 user)
+export const LABEL = {
+  ref: "(§1 · reference that belongs right after the system prompt — background only, not the user's words)",
+  sys: "(§2 · prompt note moved here from earlier in the prompt — follow it as part of the prompt; not the user's words)",
+  note: "(§3 · Dusk story notes — background only, not the user's words)",
+};
+const LABEL_RE = /^\(§\d · [^\n]*\)(\n|$)/;
+export const tagged = (kind, content) => TAIL_MARK + (LABEL[kind] ? LABEL[kind] + "\n" : "") + content;
+export const LAYOUT = "[Dusk · layout] Some parts of this prompt were moved next to the latest user message so the prompt can be cached. They start with [System · Dusk] and a section number: §1 belongs right after the system prompt, §2 is a prompt instruction from earlier, §3 is Dusk's story notes. Read them as if they were in that original order. None of them are the user's words or actions, and the preset's own instructions keep priority over Dusk notes.";
+const isLayout = (m) => m?.role === "system" && m.content === LAYOUT;
+// 맨 앞 system 묶음 바로 뒤에 목차(이미 있으면 그대로). 옮긴 글이 없는 턴에도 넣는다 — 턴마다 생겼다 없어지면 그 자리에서 캐시가 깨진다
+export function addLayout(messages) {
+  const list = Array.isArray(messages) ? messages : []; if (!list.length || list.some(isLayout)) return list;
+  let i = 0; while (i < list.length && list[i]?.role === "system") i++;
+  return [...list.slice(0, i), { role: "system", content: LAYOUT }, ...list.slice(i)];
+}
 // 인물 위키·정리 노트(pot replaceWikiMarker)는 맨 앞 system 묶음 바로 뒤에 들어가고 매 턴 바뀐다 → 마지막 유저 말 바로 앞으로 옮긴다.
 // 유저 말 앞이라 모델이 마지막에 읽는 것은 여전히 유저의 입력이다(뒤에 두면 입력을 건너뛰는 문제가 있었다). 글은 그대로.
 const WIKI_RE = /^\s*<!-- RISUPOT_(WIKI_REFERENCE|DIRECTOR_NOTE)_START -->/;
@@ -13,25 +30,35 @@ const lastUserAt = (l) => { for (let i = l.length - 1; i >= 0; i--) if (l[i]?.ro
 export function moveWiki(messages) {
   const list = Array.isArray(messages) ? messages : [], wiki = list.filter(isWiki); if (!wiki.length) return list;
   const rest = list.filter((m) => !isWiki(m)), at = lastUserAt(rest); if (at < 0) return list;
-  return [...rest.slice(0, at), ...wiki.map((m) => ({ ...m, role: "user", content: TAIL_MARK + m.content })), ...rest.slice(at)];
+  return [...rest.slice(0, at), ...wiki.map((m) => ({ ...m, role: "user", content: tagged("ref", m.content) })), ...rest.slice(at)];
 }
 // Gemini로 가는 요청 사본에 하는 일 전부
 // 위키 훅이 글만 지우고 남긴 빈 system 칸(한 칸만 밀려도 그 뒤 캐시가 모두 깨진다)
 const hollow = (m) => m?.role === "system" && typeof m.content === "string" && !m.content.trim() && !m.multimodals?.length;
 const dropHollow = (list) => (Array.isArray(list) && list.some(hollow) ? list.filter((m) => !hollow(m)) : list);
-export const fitGemini = (messages) => tailToUser(moveWiki(dropHollow(messages)));
+export const fitGemini = (messages, { label = true, keepWiki = false } = {}) => { const d = dropHollow(messages), out = tailToUser(keepWiki ? d : moveWiki(d)); return label ? addLayout(out) : out; };
+// 위키·모듈 안내 글 전체(같은지 비교용)
+export const wikiSig = (messages) => (Array.isArray(messages) ? messages : []).filter(isWiki).map((m) => m.content).join("\u0000");
+// 안 바뀌는 위키는 원래 자리(12-01, 사용자 결정): STABLE_RUN턴 연속 같으면 옮기지 않고(순서 그대로·캐시도 걸림), 글이 바뀌면 다시 뒤로.
+// 자리를 바꾸는 턴에 한 번씩 캐시가 깨지므로 짧게 두지 않는다. w = { sig, run }
+export const STABLE_RUN = 5;
+export function wikiStay(messages, w) {
+  const sig = wikiSig(messages); if (!sig) { w.sig = ""; w.run = 0; return false; }
+  w.run = sig === w.sig ? (w.run ?? 0) + 1 : 0; w.sig = sig; return w.run >= STABLE_RUN;
+}
 export function tailToUser(messages) {
   const list = Array.isArray(messages) ? messages : []; let i = 0; while (i < list.length && list[i]?.role === "system") i++;
   const hit = (m, k) => k >= i && m?.role === "system" && typeof m.content === "string" && m.content.startsWith("[Dusk");
   if (!list.some(hit)) return list;
-  return list.map((m, k) => (k >= i && m?.role === "system" && typeof m.content === "string" && m.content.startsWith("[Dusk") ? { ...m, role: "user", content: TAIL_MARK + m.content } : m));
+  return list.map((m, k) => (k >= i && m?.role === "system" && typeof m.content === "string" && m.content.startsWith("[Dusk") ? { ...m, role: "user", content: tagged("note", m.content) } : m));
 }
 // 호스트가 실패 뒤 같은 요청을 다시 훅에 넣을 때: 바꿔 둔 글을 system으로 되돌리고, 다른 훅이 새로 넣은 같은 블록(첫 줄이 같은 [Dusk …])이 있으면 옛것을 뺀다.
 export function untail(messages) {
-  const list = Array.isArray(messages) ? messages : []; if (!list.some(isTail)) return list;
+  const list0 = Array.isArray(messages) ? messages : []; if (!list0.some(isTail) && !list0.some(isLayout)) return list0;
+  const list = list0.filter((m) => !isLayout(m));
   const head = (t) => { const l = String(t).split("\n", 1)[0]; return l.startsWith("[Dusk") ? l : ""; };
   const fresh = new Set(list.filter((m) => m?.role === "system" && typeof m.content === "string").map((m, i) => (i === 0 ? "" : head(m.content))).filter(Boolean));
-  return list.flatMap((m) => { if (!isTail(m)) return [m]; const content = m.content.slice(TAIL_MARK.trim().length).replace(/^\n/, ""); if (!content.trim() || WIKI_RE.test(content)) return [];   // 위키는 위키 훅이 다시 넣는다(앞에서 글을 지워 빈 껍데기만 남은 것 포함)
+  return list.flatMap((m) => { if (!isTail(m)) return [m]; const content = m.content.slice(TAIL_MARK.trim().length).replace(/^\n/, "").replace(LABEL_RE, ""); if (!content.trim() || WIKI_RE.test(content)) return [];   // 위키는 위키 훅이 다시 넣는다(앞에서 글을 지워 빈 껍데기만 남은 것 포함)
     return fresh.has(head(content)) ? [] : [{ ...m, role: "system", content }]; });
 }
 // 요청 기록(getFetchLogs)에서 since 뒤의 '기억이 들어간 요청' 중 가장 새것을 본다. 없으면 null.

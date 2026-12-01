@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { tailToUser, untail, readLogs, TAIL_MARK } from "../src/engine/gemtail.js";
+import { tailToUser, untail, readLogs, TAIL_MARK, tagged, LAYOUT } from "../src/engine/gemtail.js";
 import { createGemTail } from "../src/data/gemtail.js";
 import { insertBlock } from "../src/engine/memoryinject.js";
 import { insertTime } from "../src/engine/storytime.js";
@@ -11,7 +11,7 @@ const req = (n = 3) => insertBlock([S("본문"), ...Array.from({ length: n }, (_
 test("대화 뒤 Dusk 글만 같은 자리의 user로, 형식 지시 같은 남의 system은 그대로, 맨 앞 묶음·원본·다른 칸은 그대로", () => {
   const m = [S("a"), S("b"), U("1"), { ...A("2"), cachePoint: true }, S("[Affection Tag Line] 형식 지시"), U("3"), S(MEM)], before = JSON.stringify(m), out = tailToUser(m);
   assert.equal(JSON.stringify(m), before); assert.deepEqual(out.map((x) => x.role), ["system", "system", "user", "assistant", "system", "user", "user"]);
-  assert.equal(out[4].content, "[Affection Tag Line] 형식 지시"); assert.equal(out[6].content, TAIL_MARK + MEM); assert.equal(out[3].cachePoint, true); assert.deepEqual(untail(out), m);
+  assert.equal(out[4].content, "[Affection Tag Line] 형식 지시"); assert.equal(out[6].content, tagged("note", MEM)); assert.equal(out[3].cachePoint, true); assert.deepEqual(untail(out), m);
 });
 test("다음 턴과 앞부분이 이어진다(호스트가 system을 앞으로 모아도)", () => {
   const host = (m) => m.filter((x) => x.role === "system").map((x) => x.content).join("\n\n") + m.filter((x) => x.role !== "system").map((x) => x.role + x.content).join("");
@@ -51,7 +51,7 @@ test("Claude·OpenAI면 그대로, 채팅마다 따로, 모델을 바꾸면 따�
 test("거절·기능 없음·리스 기존 연결·오류면 요청 그대로", async () => {
   const no = host({ grant: false }); for (let i = 0; i < 3; i++) assert.equal(await no.turn(), "system"); assert.equal(no.asks, 1); assert.equal(no.reads, 0);
   const none = host({ logs: false }); await none.turn(); assert.equal(await none.turn(), "system"); assert.equal(none.asks, 0);
-  const classic = host({ bard: false }); await classic.turn(); assert.equal(await classic.turn(), "system"); assert.equal(classic.asks, 0, "필요 없는 곳에서는 묻지 않는다");
+  const classic = host({ bard: false }); await classic.turn(); assert.equal(await classic.turn(), "user", "일반 연결도 맞춘다(12-01)"); assert.equal(classic.asks, 1);
   const preset = host({ bard: false }); await preset.turn({ useModelPreset: true }); assert.equal(await preset.turn({ useModelPreset: true }), "user");
   const bad = host(); bad.api.getFetchLogs = async () => { throw new Error("x"); }; await bad.turn(); assert.equal(await bad.turn(), "system");
 });
@@ -70,7 +70,7 @@ test("주입기: 두 번째 요청부터 기억이 맨 뒤 user 글로, 저장 �
   const inj = createMemoryInjector(api, { store, log: () => {} }), base = [S("본문"), ...msgs.map((x) => (x.role === "user" ? U(x.data) : A(x.data)))];
   const one = await inj.beforeRequest(base, "model"); assert.equal(one.at(-1).role, "system"); assert.ok(one.at(-1).content.startsWith("[Dusk Memory"));
   sent = [{ url: G, body: JSON.stringify(one), response: "", timestamp: Date.now() }]; await new Promise((r) => setTimeout(r, 5));
-  const two = await inj.beforeRequest(base, "model"); assert.equal(two.at(-1).role, "user"); assert.equal(two.at(-1).content, TAIL_MARK + one.at(-1).content);
+  const two = await inj.beforeRequest(base, "model"); assert.equal(two.at(-1).role, "user"); assert.equal(two.at(-1).content, tagged("note", one.at(-1).content));
   const again = await inj.beforeRequest(two, "model"); assert.equal(again.filter((x) => x.content.includes("[Dusk Memory")).length, 1); assert.equal(again.length, two.length);
   assert.equal(JSON.stringify(chat), before); assert.equal((await inj.beforeRequest(base, "submodel")), base);
 });
@@ -82,7 +82,7 @@ test("기억이 아직 없는 새 채팅: 요청은 그대로, 권한을 묻고 
   assert.equal(await inj.beforeRequest(req, "model"), req, "요청 사본을 바꾸지 않는다"); await new Promise((r) => setTimeout(r, 5)); assert.equal(asks, 1);
   const body = JSON.stringify({ contents: req }); logs = [{ url: G, body, response: '{"promptTokenCount":9,"cachedContentTokenCount":1}', timestamp: got.sentAt + 9000 }, { url: G, body, response: '{"promptTokenCount":5000,"cachedContentTokenCount":4100}', timestamp: got.sentAt + 1 }];
   { const r = await inj.gemTail.read(got.key, got.sentAt, got.needle); assert.deepEqual([r.gemini, r.input, r.cached, r.diff], [true, 5000, 4100, null]); assert.equal(r.info.model, "gemini-3.8-flash"); assert.equal(r.info.seen, 2); }
-  assert.equal(await inj.beforeRequest(req, "model"), req); assert.equal(got.n, 2);
+  const third = await inj.beforeRequest(req, "model"); assert.deepEqual(third.filter((x) => x.content !== LAYOUT), req, "Gemini로 확인된 뒤엔 목차만 더한다(턴마다 모양 같게)"); assert.equal(got.n, 2);
 });
 import { moveWiki, fitGemini } from "../src/engine/gemtail.js";
 import { replaceWikiMarker } from "../src/engine/pot/wiki-retrieval.js";
@@ -91,7 +91,7 @@ const hist = (n) => [S("본문"), S("고정 로어"), ...Array.from({ length: n 
 const hoist = (m) => m.filter((x) => x.role === "system").map((x) => x.content).join("\n\n") + m.filter((x) => x.role !== "system").map((x) => `<${x.role}>${x.content}`).join("");
 test("인물 위키는 마지막 유저 말 바로 앞으로, 글·나머지 순서·원본은 그대로", () => {
   const m = replaceWikiMarker(hist(3), W(1)), before = JSON.stringify(m), out = moveWiki(m);
-  assert.equal(JSON.stringify(m), before); assert.equal(out.length, m.length); assert.equal(out.at(-1).content, "U3"); assert.equal(out.at(-2).content, TAIL_MARK + W(1)); assert.equal(out.at(-2).role, "user");
+  assert.equal(JSON.stringify(m), before); assert.equal(out.length, m.length); assert.equal(out.at(-1).content, "U3"); assert.equal(out.at(-2).content, tagged("ref", W(1))); assert.equal(out.at(-2).role, "user");
   assert.deepEqual(out.filter((x) => !x.content.includes("RISUPOT")), hist(3)); const none = hist(3); assert.equal(moveWiki(none), none);
 });
 for (const [name, host] of [["모델 프리셋", hoist], ["기존 연결", (m) => m.map((x) => `<${x.role === "system" ? "user" : x.role}>${x.content}`).join("")]]) test(`위키가 매 턴 바뀌어도 지난 대화까지 앞부분이 같다: ${name}`, () => {
@@ -149,7 +149,7 @@ test("실기기 모양(OpenAI 호환, 12-01): 본문의 모델 이름으로 Gemi
   // 앞쪽에 user 역할 프롬프트가 있는 프리셋: 위키가 5번째 칸에 들어가던 모양
   const turn = (n) => { let m = [S("[Dusk Time]\nRule"), S("p1"), S("p2"), U("--- <Write Principles> 고정"), S("고정 로어 ".repeat(50)), ...hist(n).slice(2)]; m = replaceWikiMarker(m, W(n)); const at = m.findIndex((x) => x.content === "U1"); m.splice(at, 0, S(`[Dusk · module images]\n장면 ${n}`)); return insertBlock(m, `[Dusk Memory]\n기억 ${n}`, "end"); };
   const flat = (m) => m.map((x) => `<${x.role}>${x.content}`).join(""), common = (f) => { const a = flat(f(turn(5))), b = flat(f(turn(6))); let k = 0; while (a[k] === b[k]) k++; return b.slice(0, k); };
-  assert.ok(!common((m) => m).includes("Write Principles")); assert.ok(common(fitGemini).includes("A4")); const out = fitGemini(turn(5)); assert.equal(out.length, turn(5).length); assert.equal(out.at(-2).content, "U5");
+  assert.ok(!common((m) => m).includes("Write Principles")); assert.ok(common(fitGemini).includes("A4")); const out = fitGemini(turn(5)); assert.equal(out.length, turn(5).length + 1, "목차 한 칸"); assert.equal(out.at(-2).content, "U5");
   for (const t of ["module images", "RISUPOT_WIKI", "[Dusk Memory"]) assert.equal(out.filter((x) => x.content.includes(t)).length, 1, t);
   const again = untail(out); assert.ok(!again.some((x) => x.content.includes("RISUPOT"))); assert.equal(again.filter((x) => x.content.includes("module images")).length, 1);
   const h = host({ url }); h.api.getFetchLogs = async () => [{ ...L("google/gemini-3.8-flash"), timestamp: h.t }]; await h.g.apply(req(), {}, "c"); await new Promise((r) => setTimeout(r, 2)); assert.equal((await h.g.apply(req(), {}, "c")).at(-1).role, "user");
@@ -166,7 +166,7 @@ test("위키를 두 번 넣거나 뺀 뒤에 남는 빈 system 칸이 앞부분�
   const twice = replaceWikiMarker(replaceWikiMarker(base(6), W(1)), W(2)), gone = replaceWikiMarker(replaceWikiMarker(base(6), W(1)), "");
   assert.ok(twice.some((x) => x.role === "system" && !x.content), "재현: 빈 칸이 남는다"); const before = JSON.stringify(twice);
   for (const m of [twice, gone]) { const a = flat(fitGemini(base(5))), b = flat(fitGemini(m)); let k = 0; while (a[k] === b[k]) k++; assert.ok(b.slice(0, k).includes("A4"), b.slice(k, k + 40)); assert.ok(!fitGemini(m).some((x) => x.role === "system" && !x.content)); }
-  assert.equal(JSON.stringify(twice), before); assert.ok(fitGemini([...base(2), img]).includes(img), "그림이 든 칸은 그대로"); const same = base(3); assert.equal(fitGemini(same), same);
+  assert.equal(JSON.stringify(twice), before); assert.ok(fitGemini([...base(2), img]).includes(img), "그림이 든 칸은 그대로"); const same = base(3); assert.deepEqual(fitGemini(same, { label: false }), same); assert.equal(fitGemini(same).filter((x) => x.content === LAYOUT).length, 1);
 });
 test("새로고침 대비: Gemini 판정·이어붙이기 기록을 채팅별로 저장해 새 인스턴스 첫 요청부터 맞춘다", async () => {
   const kv = new Map(), G4 = G.replace("gemini-3.8-flash", "gemini-4-hydrogen"); let t = 1e6;
@@ -176,4 +176,22 @@ test("새로고침 대비: Gemini 판정·이어붙이기 기록을 채팅별로
   const e = JSON.parse(kv.get("dusk-cache-ledger")).chats.c; assert.equal(e.gemini, true); assert.match(e.model, /gemini-4/); assert.ok(e.ledger && Array.isArray(e.ledger.order));
   const b = mk(); assert.notDeepEqual(await b.apply(req(), {}, "c"), req(), "새로고침 뒤 첫 요청부터 맞춤");
   assert.deepEqual(await mk().apply(req(), {}, "다른 채팅"), req(), "다른 채팅은 그대로");
+});
+test("안 바뀌는 위키는 5턴째부터 원래 자리, 바뀌면 다시 뒤로", async () => {
+  const { wikiStay, STABLE_RUN } = await import("../src/engine/gemtail.js");
+  const w = { sig: "", run: 0 }, m = replaceWikiMarker(hist(3), W(1)), res = [];
+  for (let i = 0; i <= STABLE_RUN; i++) res.push(wikiStay(m, w));
+  assert.deepEqual(res, [...Array(STABLE_RUN).fill(false), true]); assert.equal(wikiStay(replaceWikiMarker(hist(3), W(2)), w), false); assert.equal(wikiStay(hist(3), w), false);
+  const kept = fitGemini(m, { keepWiki: true }); assert.ok(kept.findIndex((x) => x.content.includes("RISUPOT")) < kept.findIndex((x) => x.content === "U1"), "제자리");
+});
+test("효과 없으면 원래 순서: 옮긴 턴 캐시가 3번 연속 5% 미만이면 15턴 동안 그대로 보낸다", async () => {
+  const { FALLBACK_TURNS } = await import("../src/data/gemtail.js"); let t = 1e6, cached = 0, got = null;
+  const g = createGemTail({ bardWiki: { getDocuments() {} }, requestPluginPermission: async () => true, getFetchLogs: async () => [{ url: G, body: `{"contents":"[Dusk Memory] x"}`, response: `{"promptTokenCount":10000,"cachedContentTokenCount":${cached}}`, timestamp: t }] }, { now: () => t });
+  g.setOnSent((x) => { got = x; });
+  const turn = async () => { t += 10; const out = await g.apply(req(), {}, "c"); await new Promise((r) => setTimeout(r, 2)); await g.read("c", got.sentAt); return out; };
+  await turn(); await turn();                                            // 1번째: 확인 전, 2번째부터 맞춤
+  for (let i = 0; i < 3; i++) assert.notDeepEqual(await turn(), req());   // 3·4·5번째 캐시 0
+  assert.deepEqual(await turn(), req(), "원래 순서로"); assert.ok(got.fallback > 0 && got.fallback <= FALLBACK_TURNS);
+  const ok = createGemTail({ bardWiki: { getDocuments() {} }, requestPluginPermission: async () => true, getFetchLogs: async () => [{ url: G, body: `{"contents":"[Dusk Memory] x"}`, response: '{"promptTokenCount":10000,"cachedContentTokenCount":8000}', timestamp: t }] }, { now: () => t });
+  ok.setOnSent((x) => { got = x; }); for (let i = 0; i < 6; i++) { t += 10; const o = await ok.apply(req(), {}, "d"); await new Promise((r) => setTimeout(r, 2)); await ok.read("d", got.sentAt); if (i >= 1) assert.notDeepEqual(o, req(), "캐시가 걸리면 계속 맞춤"); }
 });
