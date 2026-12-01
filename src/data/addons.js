@@ -420,7 +420,6 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
   // 코드를 불러와 meta를 읽어 본다(activate는 부르지 않는다). 결과: { meta, mod, code, exists? }
   async function inspectCustom(code) {
     if (typeof code !== "string" || !code.trim()) throw new Error("빈 파일이에요");
-    if (code.length > 2e6) throw new Error("파일이 너무 커요(2MB까지)");
     let mod;
     try { mod = await importer(code, "custom-inspect"); } catch (e) { throw new Error(`코드를 읽지 못했어요: ${e?.message ?? e}`); }
     const { meta, error } = parseCustomMeta(mod?.meta);

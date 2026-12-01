@@ -3,6 +3,7 @@
 // 2) 못 보면 키·항상 켜짐·Dusk 규칙 결과로 추정한다
 import { bodyOf, cbsLite, collectManaged, ruleOf } from './lorerules.js';
 
+export const TOGGLE = "토글";
 const ws = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
 // 비교용: 공백·기호를 빼고 소문자로
 export const squash = (s) => String(s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
@@ -41,7 +42,24 @@ const isConstant = (e) => !!e.alwaysActive || e.mode === "constant";
 // 리스 규칙상 스스로 켜질 수 있는 항목인가: 항상 켜짐 · 키 있음 · @@activate · Dusk 규칙. 아니면 내용이 프롬프트에 비슷하게 있어도 이 항목 때문이 아니다.
 export const canFire = (e) => isConstant(e) || !!ruleOf(e) || !!String(e.key ?? "").trim() || /^\s*@@activate/m.test(e.content ?? "");
 
+// 토글 로어북인가: 본문이 통째로 토글 조건({{#when::toggle::…}}, {{#if … getglobalvar::toggle_… }} 등) 안에 있다. 항상 켜짐·키·Dusk 규칙보다 먼저 본다.
+// 제목(#)·태그 같은 껍데기만 조건 밖에 있는 것은 토글로 치고, 본문 일부만 토글이면 보통 로어북으로 친다.
+export function isToggleLore(e) {
+  const t = String(e?.content ?? "").replace(/^\s*@@.*$/gm, "").replace(/\{\{\/\/[\s\S]*?\}\}/g, "");
+  if (!/toggle/i.test(t)) return false;
+  const stack = []; let out = "", inside = "";
+  for (let i = 0; i < t.length;) {
+    if (!t.startsWith("{{", i)) { (stack.some(Boolean) ? (inside += t[i]) : (out += t[i])); i++; continue; }
+    let d = 0, j = i; while (j < t.length) { if (t.startsWith("{{", j)) { d++; j += 2; } else if (t.startsWith("}}", j)) { d--; j += 2; if (!d) break; } else j++; }
+    const tag = t.slice(i + 2, d ? t.length : j - 2).trim(); i = j;
+    if (tag.startsWith("#")) stack.push(/toggle_|(^|::|\s)toggle(::|$)/i.test(tag));
+    else if (tag.startsWith("/") && !tag.startsWith("//")) stack.pop();
+  }
+  const bare = (s) => squash(s.replace(/<[^>]*>/g, "").replace(/^\s*#{1,6}\s.*$/gm, ""));
+  return bare(inside).length > 0 && bare(out).length < 8;
+}
 const reasonOf = (e, duskWhy) => {
+  if (isToggleLore(e)) return TOGGLE;
   if (duskWhy) return `Dusk 규칙 · ${duskWhy}`;
   if (ruleOf(e)) return "Dusk 규칙";
   if (isConstant(e)) return "항상 켜짐";
@@ -140,11 +158,12 @@ export function matchRecord(recs, text) {
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 // 응답 아래에 붙일 접는 버튼 (리스 메시지 안이라 인라인 style만 쓴다)
+export const isToggleEntry = (x) => x?.w === TOGGLE;
+// 로어북과 토글 로어북을 따로 센다. 토글은 청록색으로 아래에 모으고, 항상 켜짐 같은 분류를 붙이지 않는다.
 export function loreButtonHtml(rec) {
-  const list = rec.entries ?? [];
-  const rows = list.length
-    ? list.map((x) => `<div style="display:flex;gap:8px;align-items:baseline;padding:4px 0;border-top:1px solid rgba(157,153,193,.18)"><b style="flex:1;min-width:0;word-break:keep-all;color:inherit">${esc(x.n)}</b><span style="flex:none;font-size:11px;opacity:.7">${esc(x.s)}</span><span style="flex:none;font-size:11px;padding:1px 7px;border-radius:999px;background:rgba(124,92,240,.18);color:#c4b1ff">${esc(x.w)}</span></div>`).join("")
-    : `<div style="padding:4px 0;opacity:.7">들어간 로어북이 없어요</div>`;
+  const list = rec.entries ?? [], tog = list.filter(isToggleEntry), normal = list.filter((x) => !isToggleEntry(x));
+  const row = (x, t) => `<div style="display:flex;gap:8px;align-items:baseline;padding:4px 0;border-top:1px solid rgba(157,153,193,.18)"><b style="flex:1;min-width:0;word-break:keep-all;color:${t ? "#4fd1c5" : "inherit"}">${esc(x.n)}</b><span style="flex:none;font-size:11px;opacity:.7">${esc(x.s)}</span><span style="flex:none;font-size:11px;padding:1px 7px;border-radius:999px;background:${t ? "rgba(56,178,172,.18);color:#4fd1c5" : "rgba(124,92,240,.18);color:#c4b1ff"}">${esc(x.w)}</span></div>`;
+  const rows = list.length ? normal.map((x) => row(x, false)).join("") + (tog.length ? `<div style="padding:6px 0 2px;font-size:11px;font-weight:700;color:#4fd1c5">토글 로어북 ${tog.length}개</div>${tog.map((x) => row(x, true)).join("")}` : "") : `<div style="padding:4px 0;opacity:.7">들어간 로어북이 없어요</div>`;
   const how = rec.method === "prompt" ? "보낸 프롬프트 기준" : "추정 (키·규칙 기준)";
-  return `\n\n<details x-dusk="lore" style="margin-top:8px;font-size:13px;line-height:1.5;border:1px solid rgba(124,92,240,.35);border-radius:10px;padding:2px 10px;background:rgba(124,92,240,.06)"><summary style="cursor:pointer;padding:5px 0;font-weight:700;color:#b8acff;list-style:none">📖 로어북 ${list.length}개</summary>${rows}<div style="padding:6px 0 4px;font-size:11px;opacity:.6">${how} · 더 보기: Dusk → 도구 → 로어북 로그</div></details>`;
+  return `\n\n<details x-dusk="lore" style="margin-top:8px;font-size:13px;line-height:1.5;border:1px solid rgba(124,92,240,.35);border-radius:10px;padding:2px 10px;background:rgba(124,92,240,.06)"><summary style="cursor:pointer;padding:5px 0;font-weight:700;color:#b8acff;list-style:none">📖 로어북 ${normal.length}개${tog.length ? ` <span style="color:#4fd1c5">· 토글 ${tog.length}개</span>` : ""}</summary>${rows}<div style="padding:6px 0 4px;font-size:11px;opacity:.6">${how} · 더 보기: Dusk → 도구 → 로어북 로그</div></details>`;
 }

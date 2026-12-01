@@ -1,0 +1,87 @@
+// Gemini 캐시 맞춤 런타임 (11-30): 플러그인은 모델 이름을 볼 수 없어, 호스트 요청 기록의 주소로 이 채팅이 Gemini로 가는지 안다(fetchLogs 권한, 사용자 결정).
+// 요청을 막지 않는다: 확인은 최대 1.5초만 기다리고, 권한 창은 요청 길에서 기다리지 않는다. 거절·실패면 요청 그대로.
+import { parseRequest, diffParsed, diffHoisted, layoutOf } from "../engine/reqdiff.js";
+import { createVolatile, shiftVolatile, keyedLoreKeys } from "../engine/volatile.js";
+import { fitGemini, readLogs, needleOf } from "../engine/gemtail.js";
+const WAIT = 1500, FRESH = 3 * 60e3, SLACK = 1000;
+export function createGemTail(api, { now = () => Date.now(), onSent = null, log = () => {} } = {}) {
+  const chats = new Map(); let allowed = null, asking = null, busy = null, misses = 0, fit = true;   // fit: 비교 시험용 스위치(끄면 글을 전혀 바꾸지 않고 재기만 한다)
+  // 모델 프리셋이 있는 호스트에서만(리스 기존 연결은 system을 앞으로 모으지 않아 필요 없다)
+  const usable = (chat) => typeof api?.getFetchLogs === "function" && (typeof api.bardWiki?.getDocuments === "function" || chat?.useModelPreset === true);
+  // 권한은 켜진 동안 한 번만 묻는다. 리스가 답을 기억한다.
+  function ask() {
+    return asking ??= (async () => { try { allowed = typeof api.requestPluginPermission === "function" ? (await api.requestPluginPermission("fetchLogs")) === true : true; } catch (e) { allowed = false; log("요청 기록 권한 확인 실패", e?.message ?? e); } return allowed; })();
+  }
+  // 매 턴 바뀌는 글의 지문(글 없음)을 봇별로 저장해 새로고침·새 채팅에서도 처음부터 옮긴다
+  const VOL = "dusk-cache-volatile", VMAX = 300; let vol = null, loading = null, saving = null;
+  const ready = () => loading ??= (async () => { try { const raw = await api.pluginStorage?.getItem?.(VOL), v = typeof raw === "string" ? JSON.parse(raw) : raw; vol = v && typeof v === "object" ? v : {}; } catch { vol = {}; } })();
+  function shape(st, list, key, lore) {
+    const bot = String(key).split("|")[0];
+    st.vol ??= createVolatile(); st.vol.seed(vol?.[bot]);
+    const added = st.vol.step(list, keyedLoreKeys(list, lore));
+    if (added.length) { vol ??= {}; vol[bot] = [...new Set([...(vol[bot] ?? []), ...st.vol.keys()])].slice(-VMAX); clearTimeout(saving); saving = setTimeout(() => { Promise.resolve(api.pluginStorage?.setItem?.(VOL, JSON.stringify(vol))).catch((e) => log("바뀌는 글 저장 실패", e?.message ?? e)); }, 500); }
+    st.newVol = added.length;
+    return () => fitGemini(shiftVolatile(list, st.vol));
+  }
+  async function check(st, sent) {
+    if (!allowed) return;
+    const since = sent - SLACK;
+    try {
+      busy ??= Promise.resolve(api.getFetchLogs()).finally(() => { busy = null; });
+      const logs = await busy; if (logs === null) { allowed = false; return; }
+      const r = readLogs(logs, since); if (!r) return;
+      st.gemini = r.gemini; st.checkedAt = now();
+    } catch (e) { log("요청 기록 읽기 실패", e?.message ?? e); }
+  }
+  // 기억이 들어간 최종 요청 → 필요하면 바꾼 사본
+  async function apply(messages, chat, key, { dropped = 0, lore = [] } = {}) {
+    try {
+      if (!usable(chat)) return messages;
+      const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st);
+      if (allowed === null) ask();
+      else if (allowed && st.sentAt) {
+        if (st.gemini === null && misses < 3) {
+          let t; const late = await Promise.race([check(st, st.sentAt).then(() => false), new Promise((r) => { t = setTimeout(() => r(true), WAIT); })]); clearTimeout(t);
+          misses = st.gemini === null ? (late ? 3 : misses + 1) : 0;   // 기록이 늦거나 계속 없으면 더 기다리지 않는다(이번에 켜 둔 동안)
+        }
+        else if (st.gemini !== null && now() - st.checkedAt > FRESH) check(st, st.sentAt);
+      }
+      await ready(); const fitted = shape(st, messages, key, lore);
+      st.sentAt = st.lastAt = now(); st.n = (st.n ?? 0) + 1;
+      try { onSent?.({ key, sentAt: st.sentAt, n: st.n, dropped, moved: fit && !!st.gemini, forcedOff: !fit, newVol: st.newVol, volN: st.vol.keys().length }); } catch { /* 표시만 실패 */ }
+      return fit && st.gemini ? fitted() : messages;
+    } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); return messages; }
+  }
+  // 기억이 아직 없는 요청: 캐시 상자가 보이게 표시해 두고, Gemini로 확인됐으면 기억이 있는 턴과 똑같이 맞춘다(턴마다 모양이 달라지지 않게)
+  function track(messages, chat, key, { lore = [] } = {}) {
+    try {
+      if (!usable(chat)) return messages;
+      const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st);
+      if (allowed === null) ask();
+      ready(); const fitted = shape(st, messages, key, lore);
+      const needle = needleOf(messages); if (!needle) return messages;
+      st.lastAt = now(); st.n = (st.n ?? 0) + 1; onSent?.({ key, sentAt: st.lastAt, n: st.n, dropped: 0, moved: fit && !!st.gemini, forcedOff: !fit, newVol: st.newVol, volN: st.vol.keys().length, needle });
+      return fit && st.gemini ? fitted() : messages;
+    } catch (e) { log("캐시 표시 건너뜀", e?.message ?? e); return messages; }
+  }
+  // 응답이 끝난 뒤 그 턴의 실제 토큰을 읽는다(표시용, 요청과 무관). 아직 기록에 없으면 null
+  async function read(key, sentAt, needle = "") {
+    const st = chats.get(key); if (!allowed || !st) return null;
+    try {
+      const logs = await api.getFetchLogs(); if (logs === null) { allowed = false; return null; }
+      const r = readLogs(logs, needle ? sentAt : sentAt - SLACK, st.lastAt > sentAt ? st.lastAt - SLACK : Infinity, needle, true); if (!r) return null;
+      if (st.lastAt === sentAt) { st.gemini = r.gemini; st.checkedAt = now(); }
+      // 지난 요청들과 비교(글은 이 기기 메모리에만, 채팅마다 최근 4개). 어디서 달라졌는지 캐시 상자에 보여 준다
+      const { body, ...out } = r;
+      if (r.input > 0) {
+        const p = parseRequest(body), hist = (st.hist ??= []);
+        out.diff = diffParsed(hist.at(-1)?.p, p); out.hoist = diffHoisted(hist.at(-1)?.p, p); out.layout = layoutOf(p);
+        out.prevProvider = hist.at(-1)?.provider ?? "";
+        out.older = hist.slice(0, -1).map((h) => ({ ago: sentAt - h.at, d: diffParsed(h.p, p) })).filter((x) => x.d).map((x) => ({ ago: x.ago, ratio: x.d.ratio, tokRatio: x.d.tokRatio }));
+        if (p && hist.at(-1)?.at !== sentAt) { hist.push({ at: sentAt, p, provider: r.info?.provider ?? "" }); if (hist.length > 4) hist.shift(); }
+      }
+      return out;
+    } catch (e) { log("캐시 토큰 읽기 실패", e?.message ?? e); return null; }
+  }
+  return { setFit(v) { fit = v !== false; }, fitOn: () => fit, ready, apply, track, read, setOnSent(f) { onSent = f; }, denied: () => allowed === false };
+}

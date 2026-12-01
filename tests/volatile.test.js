@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createVolatile, shiftVolatile, keyedLoreKeys, headKey, chatRange } from "../src/engine/volatile.js";
+import { fitGemini, untail, TAIL_MARK } from "../src/engine/gemtail.js";
+import { verdict, diffLines } from "../src/engine/cacheview.js";
+const S = (c) => ({ role: "system", content: c }), C = (role, c) => ({ role, content: c, memo: `id-${c.slice(0, 8)}` });
+const big = (t, n) => `${t} ` + "문장이 이어진다 ".repeat(n), STAT = Array.from({ length: 12 }, (_, i) => S(big(`고정 지침 ${String.fromCharCode(97 + i)}`, 90)));
+const aff = (v) => S(`## Affection\n(Baek Yewon) - Affection: ${v}/500 ` + "Guideline ".repeat(80)), lore = (x) => S(big(`## Character - ${x}`, 60));
+const turn = (n, { v = 0, who = [], front = [] } = {}) => [S(big("메인 프롬프트", 100)), ...front, ...STAT.slice(0, 5), ...Array.from({ length: n - 1 }, (_, i) => [C("user", `U${i + 1} ` + "말 ".repeat(20)), C("assistant", `A${i + 1} ` + "응답 ".repeat(1200))]).flat(), C("user", `U${n} 끝말`), ...who.map(lore), ...STAT.slice(5), aff(v), S(`[Dusk Memory]\n기억 ${n}`)];
+const host = (m) => m.filter((x) => x.role === "system").map((x) => x.content).join("\n") + m.filter((x) => x.role !== "system").map((x) => `<${x.role}>${x.content}`).join("");
+const run = (turns, vol = createVolatile()) => { let prev = ""; return turns.map(([n, o]) => { const m = turn(n, o); vol.step(m); const cur = host(fitGemini(shiftVolatile(m, vol))); let k = 0; while (k < prev.length && prev[k] === cur[k]) k++; prev = cur; return Math.round((k / cur.length) * 100); }); };
+test("실기기 모양: 호감도·인물 로어북이 바뀌어도 글마다 처음 한 번만 깨지고 그 뒤로는 매 턴 이어진다", () => {
+  const T = [[6, {}], [7, { v: 5 }], [8, { v: 10 }], [9, { v: 10, who: ["Sohee"] }], [10, { v: 15, who: ["Seoyeon"] }], [11, { v: 15, who: ["Sohee"] }], [12, { v: 20, who: ["Sohee", "Subin"] }], [13, { v: 20 }]], r = run(T);
+  assert.ok(r[1] < 60, `호감도가 처음 바뀐 턴은 낮다 ${r}`); for (const i of [2, 3, 4, 5, 6, 7]) assert.ok(r[i] >= 70, `${i}번째 ${r}`);
+  let prev = ""; const off = T.map(([n, o]) => { const cur = host(fitGemini(turn(n, o))); let k = 0; while (k < prev.length && prev[k] === cur[k]) k++; prev = cur; return Math.round((k / cur.length) * 100); }); assert.ok(off.slice(1, 7).filter((x) => x < 60).length >= 5, `예전 ${off}`);
+});
+test("새로고침해도(저장한 지문) 처음부터 이어진다", () => {
+  const a = createVolatile(); run([[6, {}], [7, { v: 5 }], [8, { v: 5, who: ["Sohee"] }]], a); const r = run([[9, { v: 5 }], [10, { v: 10, who: ["Sohee"] }], [11, { v: 15 }]], createVolatile(a.keys())); assert.ok(r.slice(1).every((x) => x >= 70), String(r));
+});
+test("글은 하나도 빠지지 않고, 자리는 대화 뒤면 그대로·앞이면 마지막 내 말 앞, 고정 지침·첫 칸·Dusk 글·대화는 그대로", () => {
+  const vol = createVolatile(); vol.step(turn(3, { front: [S("앞 로어 가 1")] })); const m = turn(3, { v: 5, who: ["Sohee"], front: [S("앞 로어 가 2")] }), before = JSON.stringify(m); vol.step(m); const out = shiftVolatile(m, vol); assert.equal(JSON.stringify(m), before);
+  const strip = (l) => l.map((x) => x.content.replace(TAIL_MARK, "")).sort(); assert.deepEqual(strip(out), strip(m));
+  const at = (t) => out.findIndex((x) => x.content.includes(t)); assert.equal(at("앞 로어"), at("U3 끝말") - 1); assert.equal(at("Character - Sohee"), at("U3 끝말") + 1); assert.equal(out[at("Affection")].role, "user"); assert.ok(at("Affection") > at("고정 지침 l"));
+  assert.ok(out.filter((x) => x.content.startsWith("고정 지침")).every((x) => x.role === "system")); assert.equal(out[0].role, "system"); assert.equal(untail(out).length, m.length); assert.ok(!vol.has(headKey("[Dusk Memory]\n기억 3")));
+});
+test("프리셋·봇을 바꿔 절반 넘게 달라지면 옮기지 않고, 같은 요청이면 그대로 돌려준다", () => {
+  const vol = createVolatile(), other = [S("다른 메인"), ...Array.from({ length: 14 }, (_, i) => S(big(`완전히 다른 지침 ${String.fromCharCode(97 + i)}`, 9))), C("user", "U1"), C("assistant", "A1"), C("user", "U2")];
+  vol.step(turn(3)); assert.deepEqual(vol.step(other), []); assert.equal(shiftVolatile(other, vol), other); vol.step(other); assert.equal(vol.keys().length, 0);
+});
+test("키로 켜지는 로어북은 첫 요청부터, 항상 켜짐·토글·일부만 든 글은 그대로", () => {
+  const body = (x) => lore(x).content, E = [{ key: "소희", content: body("Sohee") }, { key: "", alwaysActive: true, content: body("World") }, { key: "서연", content: `{{#when::toggle::a}}${body("Seoyeon")}{{/when}}` }, { key: "수빈", content: "수빈은 반장이고 조용하며 책을 좋아하는 학생이다." }], m = [...turn(2, { who: ["Sohee", "World", "Seoyeon"] }), S(`${big("여러 글이 섞인 칸", 60)} 수빈은 반장이고 조용하며 책을 좋아하는 학생이다.`)];
+  assert.deepEqual(keyedLoreKeys(m, E), [headKey(body("Sohee"))]); assert.deepEqual(keyedLoreKeys(m, null), []); const vol = createVolatile(); assert.equal(vol.step(m, keyedLoreKeys(m, E)).length, 1);
+});
+test("표식(memo)이 없는 호스트·대화가 system인 프리셋·그림이 든 칸도 안전하다", () => {
+  const plain = turn(3, { v: 5 }).map(({ memo, ...x }) => x), [a, b] = chatRange(plain); assert.equal(plain[a].role, "assistant"); assert.ok(plain[b].content.startsWith("U3"));
+  const sysChat = [S("메인"), { role: "system", content: "User: 안녕", memo: "c1" }, { role: "system", content: "Char: 응", memo: "c2" }, S("지침 1")], v = createVolatile(); v.step(sysChat); v.step([...sysChat.slice(0, 3), { role: "system", content: "User: 또", memo: "c3" }, S("지침 2")]); const out = shiftVolatile(sysChat, v); assert.ok(out.filter((x) => x.memo).every((x) => x.role === "system"));
+  const img = { role: "system", content: "그림 1", multimodals: [{ type: "image" }] }; v.seed([headKey("그림 1")]); assert.ok(shiftVolatile([S("x"), img, C("user", "U")], v).includes(img)); assert.deepEqual(shiftVolatile([], v), []); assert.deepEqual(shiftVolatile(null, v), []);
+});
+test("판정: OpenRouter는 모은 기준으로, 제공자 변경·더 전 요청·바뀐 system을 가르고 설정을 안내한다", () => {
+  const x = (o = {}) => ({ diff: { tokRatio: 0.5, cfgSame: true, where: "대화 25번째", msgs: [1, 2], ratio: 0.5, sysLen: 0 }, hoist: { tokRatio: 0.2, where: "대화 50번째(system)", kind: "모은 system 20번째", at: 16, sysN: [30, 30], sysRatio: 0.2 }, info: { host: "openrouter.ai", provider: "Google", sid: "있음(정상)", order: '{"only":["google-vertex"]}', keys: [] }, prevProvider: "Google", ...o }), R = (o) => ({ n: 5, gap: 9e4, input: 80000, cached: 0, gemini: true, model: "google/gemini-3.8-flash", ...o }), v = (r, o) => verdict(R(r), x(o));
+  assert.equal(v({})[0], "hoist"); assert.equal(v({ newVol: 1 })[0], "hoist"); assert.match(v({ newVol: 1 })[1], /이번부터 뒤로/); assert.equal(v({}, { prevProvider: "Google AI Studio" })[0], "provider"); assert.equal(v({ cached: 60000 })[0], "older");
+  assert.equal(v({ cached: 60000 }, { hoist: { ...x().hoist, tokRatio: 0.8, kind: "모은 뒤 대화 9번째" } })[0], "ok"); assert.equal(v({}, { hoist: { ...x().hoist, tokRatio: 0.8, kind: "모은 뒤 대화 9번째" } })[0], "model");
+  assert.ok(!diffLines(R(), x()).join().includes("설정 안내")); assert.match(diffLines(R(), x({ info: { ...x().info, order: "null" } })).join(), /설정 안내.*session_id=/);
+});

@@ -23,6 +23,8 @@ import { applyLore, loreTokens } from "../engine/memorylore.js";
 import { loadReconciled } from "./memoryload.js";
 import { folderIdOf } from "./memorystore.js";
 import { chatKeyOf } from "../engine/chatkey.js";
+import { untail } from "../engine/gemtail.js";
+import { createGemTail } from "./gemtail.js";
 import { trimCovered, trimUntil, gateProcess, trimSaved } from "../engine/historytrim.js";
 import { loadPrimaryUserName } from "./usernames.js";
 import { parseDay, annotateDates, annotateBlock } from "../engine/reldate.js";
@@ -44,6 +46,7 @@ export const effectiveInject = (s) => s ?? {};
 export var TRIM_KEEP = 10;   // 최근 남길 턴(2.2.11: 20 → 10). 경계는 이만큼씩 묶어 옮겨 10~19턴이 남는다
 export function createMemoryInjector(api, { store, prep = null, storyNow = null, onRequest = null, embedder = null, rerank = null, log = (...a) => console.log("[Dusk 기억]", ...a) } = {}) {
   let last = null, mode = "none";
+  const gemTail = createGemTail(api, { log });   // 11-30 RisuBard 모델 프리셋 Gemini 캐시 맞춤
 
   async function current() {
     const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex();
@@ -169,15 +172,25 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const out = assemble(chunks, ranked, { tokens: Number(s.rawTokens ?? 2200), neighbor: Number(s.rawNeighbor ?? 1), maxPicks: Number(s.rawPicks ?? 60), neighborTop: Number(s.rawNeighborTop ?? 2), ...(s.dateOn ? { show: (c) => annotateDates(c.t, c.date) } : {}) });   // 11-30 LoCoMo(네 대화 547문항, 세 채점 다수결): 옛 순위 2,200 84.8% → 글자 무게 0.3·k20·앞 2개만 이웃·최대 60개+이름 통일 87.2%(풀컨텍스트 86.8%), 입력 토큰 같음
     return out.lines.length ? { text: [RAW_TITLE, ...out.lines].join("\n"), tokens: out.tokens, count: out.lines.length } : null;
   }
+  // 캐시 맞춤은 다른 훅(나중에 켠 이야기 시간·주사위·이미지 태그 등)이 글을 다 넣은 뒤에 한다: 맨 뒤 훅(finalRequest)이 달려 있으면 그때, 없으면 여기서
+  let fitJob = null, finalOn = false;
+  const runFit = async (j, list) => { await gemTail.ready(); return gemTail[j.kind](list, j.cur.chat, `${j.cur.character.chaId}|${chatKeyOf(j.cur.chat, j.cur.ti ?? 0)}`, { ...j.opts, lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? [])] }); };
+  const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts }; if (finalOn) { fitJob = j; return list; } return runFit(j, list); };
+  async function finalRequest(messages, type) {
+    const j = fitJob; if (!j || (type && type !== "model")) return messages;
+    fitJob = null; try { return await runFit(j, messages); } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); return messages; }
+  }
   async function beforeRequest(messages, type, { focus = null } = {}) {
     try {
       if (type && type !== "model") return messages;
+      fitJob = null;
+      messages = untail(messages);   // 실패 뒤 다시 불린 요청이면 바꿔 둔 글을 되돌린다
       const cur = await current(); if (!cur) return messages;
       // 2.2.29: 기억 블록 만들기가 오래 걸리면(저장소가 바쁨 등) 기다리지 않고 원래 요청을 보낸다 — 메인 요청이 안 나가 멈춘 듯 보이던 문제
       const c = await Promise.race([compose(cur, { focus }), new Promise((r) => setTimeout(() => r({ reason: "timeout" }), 12000))]);
       if (c?.reason === "timeout") log("기억 블록 만들기가 늦어 이번 요청은 기억 없이 보냈어요");
       try { Promise.resolve(onRequest?.()).catch(() => {}); } catch { /* 요청을 막지 않는다 */ }
-      if (!c?.text) { last = { at: Date.now(), injected: false, manifest: c?.manifest ?? null, reason: c?.reason ?? "" }; return messages; }
+      if (!c?.text) { last = { at: Date.now(), injected: false, manifest: c?.manifest ?? null, reason: c?.reason ?? "" }; return fitLast("track", messages, cur); }
       // 요약된 옛 대화 빼고 보내기(설정, 기본 꺼짐): 기억이 실제로 들어갈 때만, 분석이 끝난 옛 대화만 뺀다
       let send = messages, dropped = 0;
       // 2.2.11: process 훅이 달려 있으면 리스가 이미 번호로 뺐다(아래는 훅이 없는 환경의 예비 — 요청 글 앞부분 맞추기)
@@ -191,7 +204,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       if (saved) logEvent({ area: "기억 넣기", title: `이번 요청에서 옛 대화 ${dropped}개를 빼서 약 ${saved.toLocaleString()}토큰을 줄였어요`, detail: { 안내: "리스 정보창의 '입력 토큰'은 빼기 전 숫자예요. 실제로 보낸 양은 이만큼 적어요." } });
       last = { at: Date.now(), injected: true, manifest: c.manifest, text: c.text, dropped, saved };
       logEvent({ area: "기억 넣기", title: "요청에 기억 블록을 넣었어요", detail: { 글자: c.text?.length ?? 0, 위치: c.position } });
-      return insertBlock(send, wikiAware(c.text, send), c.position);
+      return await fitLast("apply", insertBlock(send, wikiAware(c.text, send), c.position), cur, { dropped });
     } catch (e) { log("주입 실패", e?.message ?? e); last = { at: Date.now(), injected: false, manifest: null, reason: `실패: ${e?.message ?? e}` }; logFailure({ area: "기억 넣기", title: "이번 요청에 기억 블록을 넣지 못했어요", error: e, fallback: "원래 요청을 그대로 보냈어요" }); return messages; }
   }
   // 지금 열린 채팅에 다음 요청 때 들어갈 블록을 미리 만들어 본다. 저장 데이터·사용 횟수는 건드리지 않는다.
@@ -258,5 +271,5 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (mode !== "hook") return false;
     try { await api.removeRisuReplacer?.("beforeRequest", beforeRequest); mode = "none"; return true; } catch (e) { log("beforeRequest 훅 해제 실패", e?.message ?? e); return false; }
   }
-  return { start, stop, startTrim, stopTrim, trimFrom, onProcess, beforeRequest, compose, preview, syncLore, current, lastRequest: () => last, mode: () => mode };
+  return { start, stop, startTrim, stopTrim, trimFrom, onProcess, beforeRequest, compose, preview, syncLore, current, lastRequest: () => last, mode: () => mode, gemTail, finalRequest, setFinal(v) { finalOn = !!v; if (!v) fitJob = null; } };
 }

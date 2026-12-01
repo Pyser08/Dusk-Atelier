@@ -1,9 +1,10 @@
 // 기억 탭 고급 모드: 리수폿에서 온 세부 기능(추가 프롬프트·관찰자·페르소나 이름·흐름 세부·Hypa 참고·실행 기록·내보내기)을 한곳에 모았다.
 // 고급 모드를 켜야만 보인다(index.settings.flow.advanced). 값은 리수폿 설정 저장소(`M.flow.settings()`)에 바로 저장한다.
+import { cacheText, diffLines, verdict } from "../../../engine/cacheview.js";
 import { openRecovery } from "./recovery.js";
 import { openWikiLog } from "./wikilog.js";
 import { scopeChip, tracked } from "./settingstools.js";
-import { h, replace, pickFiles } from "../../dom.js";
+import { h, replace, pickFiles, copyText } from "../../dom.js";
 import { defHint } from "../../defhint.js";
 import { btn, switchEl, setSwitch, segmented, toggleRow, note, confirmDialog } from "../../kit.js";
 import { fail } from "./common.js";
@@ -52,7 +53,16 @@ export async function advancedGlobal(ctx, host, { redraw, st, apply }) {
 // 캐시 진단: 최근 메인 요청이 직전 요청과 앞부분이 얼마나 같았는지, 깨졌다면 어디서·왜인지(코어 turnInfo.cacheLog).
 function cacheDiag(ctx) {
   const box = h("div", { class: "rb-mem-cachediag" });
+  const V = () => ctx.memory?.cacheView;
+  const copy = async (withText) => { const ok = await copyText(V()?.report?.(withText) ?? "").then(() => true, () => false); ctx.toast(ok ? "캐시 진단을 복사했어요" : "복사하지 못했어요.", ok ? undefined : { error: true }); };
+  // 비교 시험: 끄면 Dusk가 글 자리를 전혀 바꾸지 않고 재기만 한다(다음 요청부터)
+  const tools = h("div", { hidden: true }, h("div", { class: "rb-mem-field" }, h("span", null, "Gemini 캐시 맞춤(비교 시험용)"), segmented([["on", "켬"], ["off", "끔"]], V()?.fitOn?.() === false ? "off" : "on", (v) => { V()?.setFit?.(v === "on").then(() => ctx.toast(v === "on" ? "다음 요청부터 캐시에 맞춰 보내요" : "다음 요청부터 글 자리를 바꾸지 않고 재기만 해요")).catch(fail(ctx)); }, "Gemini 캐시 맞춤")),
+    h("div", { class: "rb-mem-sact" }, btn("진단 복사(글 빼고)", { onClick: () => copy(false) }), btn("글 조각까지 복사", { onClick: () => copy(true) })));
   const paint = () => {
+    const view = ctx.memory?.cacheView, real = view?.list?.() ?? [];
+    if (view?.needed?.() || real.length) tools.hidden = false;
+    if (real.length) return replace(box, [...real].reverse().slice(0, 20).map((r) => { const x = view.detail?.(r.id); return h("details", { class: "rb-card rb-mem-cacherow" }, h("summary", null, h("b", null, `${new Date(r.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${cacheText(r)}`), h("span", { class: "rb-muted" }, ` · ${x ? verdict(r, x)[1] : "새로고침 전 기록"}`)), ...(x ? diffLines(r, x).map((t) => h("div", { class: "rb-muted", style: "word-break:break-word" }, t)) : [])); }));
+    if (view?.needed?.()) return replace(box, note(view.denied() ? "요청 기록 권한을 거절해서 볼 수 없어요. 리스의 플러그인 설정에서 Dusk의 권한 응답을 초기화하면 다시 물어요." : "아직 읽은 값이 없어요. 장기기억을 켜고 요청 기록 권한을 허용한 뒤 채팅을 보내면, 모델이 알려 준 실제 캐시 토큰이 턴마다 보여요."));
     const log = typeof ctx.turnInfo?.cacheLog === "function" ? ctx.turnInfo.cacheLog() : null;
     if (!log) return replace(box, note("이 버전의 Dusk 본체에서는 볼 수 없어요. 본체를 업데이트해 주세요."));
     if (!log.length) return replace(box, note("아직 비교한 요청이 없어요. 채팅을 두 번 이상 보내면 보여요. (모델 호출 표시의 ‘캐시 깨짐 알림’이 꺼져 있으면 기록되지 않아요)"));
@@ -64,7 +74,7 @@ function cacheDiag(ctx) {
   };
   paint();
   return sec(["캐시 진단", null], "최근 요청마다 직전 요청과 앞부분이 얼마나 같았는지 보여 줘요. 앞부분이 같을수록 프롬프트 캐시로 싸고 빨라져요. 낮게 나오면 어디서 달라졌는지 보고 그 부분을 프롬프트 뒤쪽으로 옮기세요.",
-    box, h("div", { class: "rb-mem-sact" }, btn("새로 보기", { icon: "refresh", onClick: paint })));
+    tools, box, h("div", { class: "rb-mem-sact" }, btn("새로 보기", { icon: "refresh", onClick: paint })));
 }
 
 // 설정 내보내기·가져오기(키 제외). 파일은 JSON.

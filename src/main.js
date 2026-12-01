@@ -223,6 +223,7 @@ async function start() {
   app.ctx.loreRuntime = loreRuntime;
   app.ctx.loreLog = loreLog;
   app.ctx.turnInfo = turnInfo;
+  app.ctx.watchReplacers = replacerWatch ? (f) => replacerWatch.onAdded(f) : null;   // 애드온의 맨 뒤 훅이 다른 훅 등록을 안다
   Object.defineProperty(app.ctx, "cacheLayout", { configurable: true, get: () => app.ctx.ext.get("svc", "cachelayout") ?? null });
   app.ctx.chatMenu = chatMenu;
   for (const [k, id] of [["memory", "memory"], ["affhud", "affhud"], ["memoryButton", "memoryButton"]]) Object.defineProperty(app.ctx, k, { configurable: true, get: () => app.ctx.ext.get("svc", id) ?? null });

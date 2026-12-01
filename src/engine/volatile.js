@@ -1,0 +1,48 @@
+// 매 턴 바뀌는 system 글 찾기·옮기기 (순수, 12-01, 유저 지시): 지난 요청과 비교해 새로 생기거나 바뀌거나 사라진 system 글을 기억했다가 그 뒤로 계속 user 글로 보낸다.
+// OpenRouter는 Gemini로 보낼 때 system을 모두 앞으로 모으는 것으로 보여, 하나만 바뀌어도 지난 대화 전체의 캐시가 깨진다. 글은 절대 빼지 않는다.
+import { TAIL_MARK } from "./gemtail.js";
+const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+// 값만 바뀐 글을 같은 글로 본다: 숫자를 지운 첫머리 120자의 지문
+export const headKey = (t) => hash(String(t ?? "").replace(/\d+/g, "#").replace(/\s+/g, " ").trim().slice(0, 120));
+const chatMsg = (m) => typeof m?.memo === "string" && m.memo !== "" && m.memo !== "dusk-lore" && (m.role === "user" || m.role === "assistant" || m.role === "system");
+const candidate = (m, i) => i > 0 && m?.role === "system" && typeof m.content === "string" && m.content.trim() && !m.content.startsWith("[Dusk") && !/^\s*<!-- RISUPOT_/.test(m.content) && !m.multimodals?.length && !(chatMsg(m));
+// 대화가 놓인 범위. 표식(memo)이 없으면 첫 응답부터 마지막 유저 말까지
+export function chatRange(list) {
+  let a = list.findIndex(chatMsg), b = list.findLastIndex(chatMsg);
+  if (a < 0) { a = list.findIndex((m) => m?.role === "assistant"); b = list.findLastIndex((m) => m?.role === "user" && !(typeof m.content === "string" && m.content.startsWith(TAIL_MARK.trim()))); if (a < 0 || b < a) { a = b; } }
+  return [a, b];
+}
+export function createVolatile(seed = []) {
+  const keys = new Set(seed); let prev = null;
+  // 지금 요청을 보고 옮길 글을 정한다. 반환 새로 알게 된 열쇠들
+  function step(messages, extra = []) {
+    const cur = new Map(), added = [];
+    (Array.isArray(messages) ? messages : []).forEach((m, i) => { if (candidate(m, i)) { const k = headKey(m.content); cur.set(k, [...(cur.get(k) ?? []), hash(m.content)]); } });
+    for (const [k, v] of cur) cur.set(k, v.sort().join("."));
+    const add = (k) => { if (!keys.has(k)) { keys.add(k); added.push(k); } };
+    for (const k of extra) if (cur.has(k)) add(k);
+    if (prev) {
+      const moved = [...new Set([...prev.keys(), ...cur.keys()])].filter((k) => prev.get(k) !== cur.get(k));
+      // 프리셋·봇을 바꿔 절반 넘게 달라졌으면 비교를 새로 시작한다
+      const fresh = moved.filter((k) => !keys.has(k)), base = Math.max(prev.size, cur.size);
+      if (!(base >= 6 && fresh.length > base / 2)) fresh.forEach(add);
+    }
+    prev = cur; return added;
+  }
+  return { step, has: (k) => keys.has(k), keys: () => [...keys], seed: (l) => { for (const k of l ?? []) keys.add(k); } };
+}
+// 대화보다 뒤: 제자리에서 user로. 대화 앞이나 대화 사이: 마지막 대화 말 바로 앞의 user 글로
+export function shiftVolatile(messages, vol) {
+  const list = Array.isArray(messages) ? messages : [], [a, b] = chatRange(list); if (b < 0) return list;
+  const hit = (m, i) => candidate(m, i) && vol.has(headKey(m.content)); if (!list.some(hit)) return list;
+  const back = [], out = [], as = (m) => ({ ...m, role: "user", content: TAIL_MARK + m.content }); let at = -1;
+  list.forEach((m, i) => { if (hit(m, i)) { if (i < b) back.push(as(m)); else out.push(as(m)); return; } if (i === b) at = out.length; out.push(m); });
+  if (back.length) out.splice(at, 0, ...back); void a; return out;
+}
+// 키로 켜지는 로어북 항목이 든 system 글(그 항목이 글의 절반 이상일 때만). 항상 켜짐·토글은 제외
+export function keyedLoreKeys(messages, entries) {
+  const sq = (t) => String(t ?? "").toLowerCase().replace(/\{\{[^{}]*\}\}/g, "").replace(/^\s*@@.*$/gm, "").replace(/[^\p{L}\p{N}]+/gu, "");
+  const bodies = (entries ?? []).filter((e) => e && e.mode !== "folder" && e.mode !== "constant" && !e.alwaysActive && String(e.key ?? "").trim() && !/toggle/i.test(e.content ?? "")).map((e) => sq(e.content)).filter((t) => t.length >= 20), out = [];
+  if (bodies.length) (messages ?? []).forEach((m, i) => { if (!candidate(m, i)) return; const t = sq(m.content); if (bodies.some((b) => t.includes(b.slice(0, 60)) && b.length >= t.length / 2)) out.push(headKey(m.content)); });
+  return out;
+}

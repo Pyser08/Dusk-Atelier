@@ -1,3 +1,30 @@
+## [먼저 읽기] 캐싱 작업 요약 (2026-12-01, dev-0.4.0, 커밋·미배포·푸시 안 함)
+- **결정·실측·한계는 `HandOff/MEMORY-DECISIONS.md` 끝 ‘캐싱 작업 결과’.** 아래 ‘Gemini 캐시’ 절은 시간순 작업 기록이라 앞쪽 항목의 추측은 뒤에서 뒤집힌 것이 있다.
+- 구조: memoryinject.beforeRequest → data/lasthook.js(맨 뒤 훅) → data/gemtail.js(apply 기억 있음 / track 없음) → engine/gemtail.js fitGemini(빈 칸 빼기 → 위키·모듈 안내를 마지막 내 말 앞 → [Dusk…] user로) + engine/volatile.js(바뀌는 system). 표시는 data·engine/cacheview.js, 비교는 engine/reqdiff.js, A/B 스위치 dusk-cache-fit.
+- 배포하려면 **본체와 장기기억 애드온을 함께**(lorelog·turninfo·main·addons·gemplan이 코어), 프로바이더 애드온은 gemcache 글 빠짐 때문에 함께.
+- **배포 전 필수**: 답변 영향 측정(켬/끔 비교, LoCoMo) · 호감도가 다시 바뀌는 턴·토글을 끄는 턴·10턴 넘는 지점 실측 · 공식 장기기억과 시험판이 같이 켜졌는지(위키가 두 번 들어간 흔적, 원인 미확인).
+- 다음 후보: Dusk 프로바이더 OpenRouter에 채팅별 session_id·Claude cache_control(build.js, 승인 필요) · Claude 표시 위치(이야기 시간 켜면 입력비 113.8→21.1% 시뮬레이션) · OpenAI 5.6 prompt_cache_options · e2e run-mem-trim·sdstudio·addons-top·addons-ui는 이 작업 전부터 실패 · cellarupdate 시험 3개는 간헐 취소(전부터).
+
+## Gemini 캐시 (2026-11-30, dev-0.4.0, 미배포)
+- 고침: gemcache `tailOf`(캐시 밖 앞쪽 system → user, 예전엔 build.js가 systemInstruction으로 올린 뒤 지워 글이 빠짐: 이야기 시간·주사위·하이파·beforeLastUser 기억·수동 마커) · `GEMINI_DEFAULTS.grow` 14000(저장된 4500은 옛 기본값으로 보고 올림) · 최근 3턴 간격 가운뎃값(`gap`)으로 slow면 안 만들고 연장은 max(180초, 간격×1.5) · 설정의 afterSystem 안내. 테스트 tests/gemcache-tail.
+- gemplan.js는 코어 공유 모듈 → grow·slow·연장은 **코어 릴리스가 있어야** 적용, tailOf는 프로바이더 애드온만으로 적용.
+- 시뮬레이션 입력비(생성·보관 포함, Flash 3.8/Pro 3.1): 2분 68/74→47/51, 5분 71/83→49/60, 8분 74/93→52/68, 15·40분 120/145→100/101%. 실제 API 미측정.
+- **RisuBard 모델 프리셋 Gemini 맞춤(유저 결정: 전원에게 fetchLogs 권한 물음)**: engine/gemtail.js(tailToUser·untail·readLogs)·data/gemtail.js(애드온 전용) → memoryinject.beforeRequest 끝. 프리셋 어댑터가 모든 system을 앞으로 모아 앞부분 12.4% → 대화 뒤 system을 user로 보내 80.4%(시뮬레이션, 답변 영향 미측정). 플러그인은 모델을 못 봄(allowedDbKeys에 aiModel 없음, 본문 훅은 프리셋 경로에 안 불림) → 기억이 든 요청의 기록 주소로 판정. 채팅별·메모리에만, 첫 요청은 그대로, 3분마다 다시 확인, 최대 1.5초(늦으면 그 뒤 안 기다림). 켜는 조건: bardWiki 또는 chat.useModelPreset. 장기기억 애드온만 배포하면 됨. 한계: 메모리 훅보다 뒤에 붙은 훅의 system은 안 바뀜, 기억이 안 들어간 요청은 안 바꿈, 전역 lock으로 프리셋인 PocketRisu는 못 알아봄. 테스트 tests/gemtail. 실기기 미확인.
+- **응답 아래 캐시 상자**: engine/cacheview.js·data/cacheview.js(장기기억 애드온 전용, dusk-cache-log 200개). gemTail.setOnSent → output 조용해진 2초 뒤 gemTail.read(0·3·8·20초 재시도) → 실제 토큰(Gemini·Anthropic·OpenAI 호환) → 로어북 상자 아래 holder div를 채움(리스바드는 x-dusk 속성을 지우고 클래스에 x-risu-를 붙임). 캐시 진단도 실제 값. 코어 turninfo는 RisuBard에서 여전히 어림을 안 함.
+- 11-30 시험 피드백: 변환(tailToUser)은 **Dusk 글([Dusk …])만**(남의 형식 지시까지 user로 옮기면 상태창 태그가 깨질 수 있음 — 유저가 새 채팅에서 [Affection Tag Line]·[Status Tag Line] 깨짐 제보, 그 채팅은 기억이 없어 변환 전이었을 것으로 추정, 원인 미확인). 기억이 없는 요청도 gemTail.track + needle(유저 말)로 캐시 상자를 보임.
+- **[진행 중] 실기기 12-01: 시험판 5에서 세 턴 캐시 94·0·0%** — 첫 턴(변환 전)만 높고 변환 뒤 0. 변환이 원인인지 미확인. engine/reqdiff.js로 실제 보낸 두 본문을 비교해 캐시 상자에 ‘처음 달라진 곳’을 보임(시험판 6). 결과 보기 전에는 변환 효과를 실측으로 말하지 말 것.
+- **94·0·0 원인 확정(시험판 6 진단)**: 유저 프리셋은 OpenAI 호환 형식(URL에 모델 없음) → Gemini로 못 알아봐 변환이 한 번도 적용 안 됨. 프리셋 앞쪽에 user 칸이 있어 인물 위키가 60칸 중 5번째에 들어가 같은 앞부분 1,681토큰(<4,096). 고침(시험판 7): 본문 model로 판정, 모듈 호환 안내([Dusk · module images])도 위키처럼 마지막 유저 말 앞으로. 실측 대기.
+- **시험판 7 실측(12-01, google/gemini-3.8-flash, OpenAI 호환)**: 같은 앞부분 1,681 → 16,848(2턴) → 19,574(3턴), 처음 달라진 곳은 대화 끝인데 2·3·4턴 캐시 0(4턴 비교값은 못 받음). 프리셋이 대화 뒤에 약 40칸·2.3만 토큰을 둬 상한 약 46%. 남은 의심: OpenRouter 제공자 바뀜(추측) → 시험판 8이 주소·제공자·session_id를 보임. 기억 없는 턴도 fitGemini(모양 통일).
+- **실측(12-01)**: OpenRouter 크레딧·Vertex 고정·flex. 첫 턴(같은 요청을 여러 번 다시 보낸 것)에서 32,714토큰 캐시 확인 → 경로는 동작. 이어지는 턴은 0. 의심: OpenRouter가 system을 앞으로 모음 → 시험판 10 diffHoisted로 확인. Vertex 3.8 Flash 자동 캐시 최소 6,144.
+- **실측 정리(12-01, 시험판 10, OpenRouter→Vertex 고정·session_id·flex, 같은 설정)**: 새 턴 6번째 60%+(바뀐 system 없음), 7번째 0(호감도 system 0→5), 8번째 12%=8,179(인물 로어북 교체), 9번째 0(로어북 교체). 실제 캐시가 ‘system을 모은 기준’(44,585/15,989/12,200/12,250)을 넘은 적 없음 → OpenRouter가 system을 앞으로 모은다는 강한 정황. 5번째는 최대 출력을 바꿔 제외. 리스바드 OpenRouter 프리셋: Provider Preferences 칸 = provider 안쪽 JSON, 추가 파라미터 칸 = 한 줄에 key=value(형식이 틀리면 조용히 무시).
+- **시험판 11(유저 승인)**: engine/volatile.js — 지난 요청과 비교해 바뀐·새로 생긴·사라진 system 글을 지문(숫자 뺀 첫머리 120자)으로 기억(봇별 dusk-cache-volatile)하고, 대화 뒤면 제자리 user, 앞·사이면 마지막 내 말 앞 user. 키로 켜지는 로어북은 첫 요청부터. 첫 system 칸·[Dusk…]·절반 넘게 바뀐 요청은 제외. 남은 것: 실측, 답변 영향 측정, 커밋(미커밋).
+- **시험판 9(12-01)**: 8b 실측에서 5번째 칸이 0자 system → replaceWikiMarker를 두 번 거치면 앞서 넣은 위키가 빈 칸으로 남는 것을 재현 → fitGemini가 빈 system 칸을 뺌. OpenRouter·제공자 Google·세션 고정 없음 확인. 누가 두 번 부르는지는 미확인.
+- **시험판 6(12-01)**: engine/reqdiff.js(지난 4개 요청과 비교·요청 모양)·cacheview verdict(글/모델/시간/설정/명시적 판정)·캐시 진단 칸의 A/B 스위치(dusk-cache-fit)·진단 복사(글 빼고/조각까지). 실제 토큰은 가장 이른 기록에서(뒤의 보조 호출과 안 섞이게). **순서 버그 고침**: data/lasthook.js 맨 뒤 훅에서 변환(Symbol dusk.lastHook, 코어 ctx.watchReplacers). 남은 것: 모듈 호환 안내(대화 앞, 매 턴 바뀜)·[Dusk.memory] 자리표시자 앞쪽·리스바드 12개 자르기/옛 원문(호스트 설정, 플러그인이 못 바꿈).
+- **인물 위키(유저 지시: 켜도 캐시가 돼야 함)**: gemtail.moveWiki가 RISUPOT 위키·정리 노트 system을 요청 사본에서 마지막 유저 말 바로 앞 user로 옮김(Gemini로 확인된 요청만, pot 파일은 안 고침, 기억이 없는 요청도 track에서). 시뮬레이션 11.8 → 76.5%. 답변 영향 미측정. 실기기 첫 값(11-30): 2턴째 입력 40,121·캐시 0(위키를 켠 것으로 보임, 옮기기 전 판).
+- **토글 로어북**: engine/lorelog.js isToggleLore(본문이 통째로 토글 조건 안) → w "토글", 로어북 상자·로그 화면에서 따로 세고 청록색. 코어라 본체 릴리스 필요. 예전 기록은 그대로.
+- 커스텀 애드온 2MB 제한 없앰(data/addons.js).
+- Claude 표시 위치(이야기 시간 켜면 입력비 113.8→21.1%)·OpenRouter Claude cache_control 안 들어감·OpenAI 5.6은 안 고침(Gemini 먼저, 유저 지시).
+
 ## 장기기억 개선 이식 (2026-11-30, memory-followup → dev-0.4.0)
 - **결정·근거·측정법은 `HandOff/MEMORY-DECISIONS.md`.** LoCoMo 네 대화 547문항 다수결: 옛 기준 84.8 → 87.2%(풀컨텍스트 86.8, 입력 약 1/4).
 - 들어온 것: 원문 조각·요약 기록 날짜 고침(rawrecall `sceneDates`, memoryinject `toldOf`), 새 순위(글자 무게 0.3·k20·이웃 상위 2·최대 60·2,200토큰), 이름 통일(`rawUserName`, 조각 `find`·`h0`), **토큰 절약 모드 제거**, 실제 날짜 붙이기(`absDates`, 때를 물을 때만·기본 켜짐), Jev 섞기 옵션(`rawRerankMix`, 기본 꺼짐), LoCoMo 시험 도구(동시 질문 버그 고침).
