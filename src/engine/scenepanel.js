@@ -63,6 +63,7 @@ export function peopleIn(text, folder, botName = "") {
 }
 export function dateLabel(date, cal = null) {
   const p = parseIso(date); if (!p) return String(date ?? "");
+  if (p.y === 2000) return `${p.m}월 ${p.d}일`;   // 신고 #52: 2000년 = 연도 모름(상태창이 20XX년처럼 적음, cycle-tracking 기본 연도) → 연도·요일 빼기
   const wd = weekday(p, cal);
   return `${p.y}년 ${p.m}월 ${p.d}일${wd ? ` (${wd})` : ""}`;
 }

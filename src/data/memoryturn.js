@@ -7,6 +7,7 @@
 //    - 두 구획은 따로 검증한다. dusk 구획이 없거나 틀리면 기존 방식(따로 한 번 더 호출)으로 대신한다.
 //  빠른 모드: 모델 호출 없이 키워드로 인물을 고르고 정리 노트를 건너뛴다(응답 뒤 호출 1회). 정확하게: 고르기+정리 노트 사용.
 import { stripWikiPlaceholder } from "../engine/pot/wiki-retrieval.js";
+import { potModelsFilled } from "../engine/potmodelsfill.js";
 import { withRecordLang, recordKoOn } from "../engine/recordlang.js";
 import { autoFill } from "./featurefill.js";
 import { droppedInfo, noteCandidates } from "../engine/memcare.js";
@@ -36,7 +37,6 @@ import { webWrap } from "../engine/webhook.js";
 import { appendToPrompt } from "../engine/skillcfg.js";
 import { createPotStorage } from "./potstorage.js";
 import { keyStore as hubKeys, getCfg, recordUsage } from "./modelhub.js";
-import { potModels } from "../engine/modelcfg.js";
 import { recallFor, mergeMemory } from "../engine/recall.js";
 import { createRetryToast, judgeAutoResult } from "./retrytoast.js";
 import { loadReconciled } from "./memoryload.js";
@@ -93,7 +93,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
   const flowOf = async () => { const f = (await store.getIndex()).settings.flow ?? {}; return { on: f.on === true, advanced: f.advanced === true, mode: f.mode === "fast" ? "fast" : "accurate", recallTokens: f.recallTokens }; };
 
   async function syncPot(settings, f) {
-    const cfg = await getCfg(api), m = potModels(cfg);
+    const cfg = await getCfg(api), m = potModelsFilled(cfg);   // 신고 #53: 주소 빈 '내 API'는 공급자 기본 주소로
     settings.update((s) => {
       s.enabled = true; s.autoWriterEnabled = true; s.retrievalMode = f.mode === "accurate" ? "router" : "keyword";
       if (!f.advanced) { s.hypaReferenceEnabled = false; s.hypaPlusReferenceEnabled = false; }  // 리스 기본 메모리(Hypa)는 Dusk 장기기억이 대신한다: 고급 모드를 켰을 때만 설정값을 따른다

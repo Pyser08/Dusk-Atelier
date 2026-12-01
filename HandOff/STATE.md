@@ -1,3 +1,8 @@
+## [배포] 12-01 장기기억 1.0.4 (애드온만) — 신고 #52·#53
+- #52: 상태창 '20XX년' → cycle-tracking 기본 연도 2000(연도 모름) → scenepanel dateLabel이 2000년이면 월·일만(요일도 뺌). tests/memextra.
+- #53: 간단 설정 '내 API'는 주소 빈 값 저장 → potModels가 기본 주소 안 채움 → People metric 등 'Endpoint와 Model' 오류. engine/potmodelsfill.js(potModels + withDefaultBaseUrl, 본체 v2.3.0 export) → memoryturn syncPot. tests/potmodelsfill.
+- #54(본체 쪽, 미처리): ①인물 위키 위치 기본값 '시스템 프롬프트 뒤' 캐시 ②모델 호출 표시 모델 이름 '알 수 없음' ③응답 중 '완료' 먼저(조용한 시간 판정) ④플러그인 끄면 떠 있는 버튼 남음 — RisuAI unloadV3Plugin은 콜백을 1초만 기다림, main.js onUnload가 fabHub.hide 대기 + 여러 번 왕복. 사용자 결정 대기.
+
 ## [배포] 12-01 장기기억 1.0.3 (애드온만) — 긴 창 스크롤 보강
 - 사용자 재제보(임베딩 창 '고급'까지만 보이고 안 움직임). 받는 기기가 1.0.0이었을 가능성 큼(6시간 주기 → 홈 → 애드온 → 업데이트 확인으로 바로 받음).
 - 보강: memaddoncss `.rb-modal{overflow-y:auto;align-items:safe center;padding-bottom:max(20px,env(safe-area-inset-bottom))}` + 창 `touch-action:pan-y`. e2e run-embed-banner에 '아주 낮은 화면'(360×420)·창 끝까지 굴려 닫기 버튼 닿는지 추가.
