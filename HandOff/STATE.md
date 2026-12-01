@@ -1,3 +1,8 @@
+## [배포] 12-01 장기기억 1.0.3 (애드온만) — 긴 창 스크롤 보강
+- 사용자 재제보(임베딩 창 '고급'까지만 보이고 안 움직임). 받는 기기가 1.0.0이었을 가능성 큼(6시간 주기 → 홈 → 애드온 → 업데이트 확인으로 바로 받음).
+- 보강: memaddoncss `.rb-modal{overflow-y:auto;align-items:safe center;padding-bottom:max(20px,env(safe-area-inset-bottom))}` + 창 `touch-action:pan-y`. e2e run-embed-banner에 '아주 낮은 화면'(360×420)·창 끝까지 굴려 닫기 버튼 닿는지 추가.
+- 못 막는 경우: 호스트가 플러그인 창(iframe)을 보이는 화면보다 크게 잡으면(모바일 100vh) iframe 안에선 알 수 없음 — 실기기 확인 필요.
+
 ## [배포] 12-01 장기기억 1.0.2 (애드온만) — 기록은 한국어로
 - engine/recordlang.js: RECORD_KO(한국어로, 이름·인용은 원문), recordKoOn(inject.recordKo 기본 켬), withRecordLang(Writer 단계만), customWithLang. memoryturn stageCall에서 Writer(기억 기록기·위키 Writer)만 끝에 붙임(Director 영어 메모 규칙 유지), 예전 경로 memoryrunner input.custom·recordKo → memoryprompt 1·2단계. 설정 guidesui recordKoRow, featurefind, 안내서 #record-ko.
 - 1.0.1(긴 창 스크롤)은 사용자가 끊기 직전 이미 addons 브랜치에 올라감.

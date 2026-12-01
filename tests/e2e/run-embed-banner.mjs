@@ -5,7 +5,7 @@ const { chromium } = createRequire("/opt/npm-tools/node_modules/")("playwright")
 const r = await build({ entryPoints: ["tests/e2e/app.entry.js"], bundle: true, write: false, format: "iife", platform: "browser", logLevel: "error", define: { __VERSION__: '"test"', __CHANGELOG__: '""' }, alias: { fflate: process.cwd() + "/src/vendor/fflate.js" }, loader: { ".json": "json" } });
 const out = [], ok = (n, c, x = "") => { out.push(!!c); console.log((c ? "✔ " : "✘ ") + n + (c ? "" : "  → " + x)); };
 const browser = await chromium.launch();
-for (const [name, width, height] of [["PC", 1280, 800], ["모바일", 390, 800], ["낮은 화면", 390, 560]]) {
+for (const [name, width, height] of [["PC", 1280, 800], ["모바일", 390, 800], ["낮은 화면", 390, 560], ["아주 낮은 화면", 360, 420]]) {
   const page = await (await browser.newContext({ viewport: { width, height } })).newPage(); page.setDefaultTimeout(5000);
   const errs = []; page.on("pageerror", (e) => errs.push(e.message));
   await page.setContent("<!doctype html><body style='margin:0'></body>"); await page.addScriptTag({ content: r.outputFiles[0].text });
@@ -24,6 +24,9 @@ for (const [name, width, height] of [["PC", 1280, 800], ["모바일", 390, 800],
     // 신고: 창이 화면보다 길면 위아래가 잘려 스크롤도 안 되고 갇혔다 → 창이 화면 안에 들어오고, 넘치면 창 안에서 스크롤
     const fit = await page.evaluate(() => { const d = document.querySelector('[role=dialog][aria-label="임베딩 설정"]'), r = d.getBoundingClientRect(), cs = getComputedStyle(d); return { top: r.top, bottom: r.bottom, vh: innerHeight, scroll: d.scrollHeight > d.clientHeight + 1, oy: cs.overflowY }; });
     ok(`[${name}] 창이 화면 안에 들어온다(잘리면 창 안에서 스크롤)`, fit.top >= 0 && fit.bottom <= fit.vh + 1 && (!fit.scroll || /auto|scroll/.test(fit.oy)), JSON.stringify(fit));
+    // 창 안을 실제로 굴려 맨 아래 버튼(닫기)이 보이는지
+    const reach = await page.evaluate(() => { const d = document.querySelector('[role=dialog][aria-label="임베딩 설정"]'); d.scrollTop = d.scrollHeight; const b = [...d.querySelectorAll("button")].find((x) => /닫기/.test(x.textContent)); const r = b.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, vh: innerHeight }; });
+    ok(`[${name}] 굴리면 맨 아래 닫기 버튼에 닿는다`, reach.top >= 0 && reach.bottom <= reach.vh + 1, JSON.stringify(reach));
     await page.evaluate(async () => { await __app.ctx.memory.embedder.save({ on: true, key: "k" }); });
     await page.locator('[role=dialog][aria-label="임베딩 설정"] button', { hasText: "닫기" }).click(); await page.waitForTimeout(800);
     ok(`[${name}] 켜서 동작하면 띠가 사라진다`, await b.count() === 0);
