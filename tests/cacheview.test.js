@@ -110,7 +110,8 @@ test("12-01 비용: 가격표로 이번 값·아낀 값을 붙이고, 누르면 
     prices: async () => ({ "google/gemini-2.5-flash": [0.3e-6, 2.5e-6, 0.075e-6, null] }), ensureDoc: async () => ({ querySelector: async () => el }) });
   await v.start(); tail.sent({ key: "c", sentAt: 1e6, n: 3 }); await hooks.output(T); await wait(30);
   const r = v.list()[0]; assert.ok(Math.abs(r.price.total - 0.00245) < 1e-9); assert.ok(r.price.saved > 0);
-  assert.match(html, /<summary[^>]*>⚡ 캐시 80% \(입력 10,000 중 8,000토큰\) · 이번 \$0\.0025 · 아낌 \$0\.0018<\/summary>/);
+  assert.match(html, /<summary aria-label="⚡ 캐시 80% \(입력 10,000 중 8,000토큰\) · 이번 \$0\.0025 · 아낌 \$0\.0018"/);
+  assert.match(html.slice(0, html.indexOf("</summary>")), /⚡ 80%.*\$0\.0025.*−\$0\.0018 아낌/s, "닫힌 칩에 배지·값·아낌");
   const top = html.slice(0, html.indexOf("상세 정보"));
   assert.match(top, /출력 400토큰/); assert.ok(!top.includes("판정"), "진단은 상세 안에만");
   assert.match(html, /data-dusk-copy=/);

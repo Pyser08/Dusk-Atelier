@@ -72,11 +72,41 @@ export function costLines(r) {
 }
 // 복사용 글: 요약 + 상세
 export const recReport = (r, d = null) => [`Dusk 응답 비용·캐시 · ${new Date(r.at).toLocaleString()} · 모델 ${r.model || "알 수 없음"}`, cacheText(r), ...costLines(r), cacheNote(r), ...(d ? ["── 상세", ...diffLines(r, d)] : [])].join("\n");
-const summaryOf = (r) => `⚡ ${cacheText(r)}${r?.price ? ` · 이번 ${money(r.price.total)}${r.price.saved > 0 ? ` · 아낌 ${money(r.price.saved)}` : ""}` : ""}`;
-const inner = (r, d = null) => { const p = cachePct(r), [c, rgb] = color(p), row = (t) => `<div style="padding:4px 0;border-top:1px solid rgba(157,153,193,.18);word-break:break-word">${esc(t)}</div>`;
-  const copyBtn = `<span role="button" tabindex="0" data-dusk-copy="${esc(r.id)}" style="display:inline-block;margin:6px 0 2px;padding:3px 12px;border-radius:999px;border:1px solid rgba(${rgb},.5);cursor:pointer;font-size:12px;font-weight:700;color:${c};user-select:none">복사</span>`;
-  const detail = `<details style="margin:4px 0 6px;border-top:1px solid rgba(157,153,193,.18)"><summary style="cursor:pointer;padding:6px 0 2px;font-size:12px;font-weight:700;opacity:.8">상세 정보</summary>${row(cacheNote(r))}${diffLines(r, d).map(row).join("")}<div style="padding:4px 0;font-size:11px;opacity:.6">모델이 알려 준 실제 값 · 더 보기: 인물 위키 설정 → 고급 → 캐시 진단</div><pre style="margin:6px 0 0;padding:6px 8px;max-height:140px;overflow:auto;white-space:pre-wrap;user-select:all;-webkit-user-select:all;font-size:11px;opacity:.75;border-radius:8px;background:rgba(0,0,0,.12)">${esc(recReport(r, d))}</pre></details>`;
-  return `<details style="margin-top:8px;font-size:13px;line-height:1.5;border:1px solid rgba(${rgb},.4);border-radius:10px;padding:2px 10px;background:rgba(${rgb},.07)"><summary style="cursor:pointer;padding:5px 0;font-weight:700;color:${c};list-style:none">${esc(summaryOf(r))}</summary>${costLines(r).map(row).join("")}${copyBtn}${detail}</details>`; };
+const summaryOf = (r) => `⚡ ${cacheText(r)}${r?.price ? ` · 이번 ${money(r.price.total)}${r.price.saved > 0 ? ` · 아낌 ${money(r.price.saved)}` : ""}` : ""}`;   // 글(접근성 이름·복사용)
+// 12-01 디자인: 닫힘 = 한 줄 칩(캐시 배지 · 입력 · 이번 값 · 아낀 값) / 열림 = 구성 막대 · 카드 3칸 · 아낀 값 · 복사·상세 버튼. 인라인 스타일만(메시지 HTML)
+const inner = (r, d = null) => {
+  const pc = cachePct(r), [c, rgb] = color(pc), pr = r?.price;
+  const MUTE = "opacity:.62", LINE = "rgba(157,153,193,.22)", GREEN = "#48bb78", AMBER = "#e0b050";
+  const row = (t) => `<div style="padding:5px 0;border-top:1px solid ${LINE};word-break:break-word">${esc(t)}</div>`;
+  const input = Number(r?.input) || 0, cached = Number(r?.cached) || 0, cw = Number(r?.cacheWrite) || 0, fresh = Math.max(0, input - cached - cw);
+  const w = (x) => (input > 0 ? Math.max(0, Math.min(100, (x / input) * 100)) : 0).toFixed(1);
+  const pill = (txt, bg, fg, extra = "") => `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:800;line-height:1.6;background:${bg};color:${fg};white-space:nowrap${extra}">${txt}</span>`;
+  const head = `<summary aria-label="${esc(summaryOf(r))}" style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 2px">`
+    + pill(`⚡ ${pc}%`, `rgba(${rgb},.18)`, c)
+    + `<span style="font-size:12.5px;${MUTE};flex:1 1 auto;min-width:120px">캐시 ${n(cached)} / 입력 ${n(input)}토큰</span>`
+    + (pr ? `<span style="font-size:13px;font-weight:800;white-space:nowrap">${esc(money(pr.total))}</span>${pr.saved > 0 ? pill(`−${esc(money(pr.saved))} 아낌`, "rgba(72,187,120,.16)", GREEN) : ""}` : "")
+    + `</summary>`;
+  const bar = `<div style="margin:2px 0 4px"><div style="display:flex;height:8px;border-radius:999px;overflow:hidden;background:${LINE}">`
+    + `<span style="width:${w(cached)}%;background:${GREEN}"></span><span style="width:${w(cw)}%;background:${AMBER}"></span><span style="width:${w(fresh)}%;background:rgba(160,160,176,.55)"></span></div>`
+    + `<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:5px;font-size:11.5px;${MUTE}">`
+    + `<span><b style="color:${GREEN}">●</b> 캐시 읽기 ${n(cached)}</span>${cw ? `<span><b style="color:${AMBER}">●</b> 캐시 쓰기 ${n(cw)}</span>` : ""}<span><b style="opacity:.7">●</b> 새로 ${n(fresh)}</span></div></div>`;
+  const card = (label, big, sub) => `<div style="flex:1 1 120px;min-width:0;padding:9px 11px;border-radius:12px;border:1px solid ${LINE};background:rgba(157,153,193,.07)"><div style="font-size:11px;font-weight:700;${MUTE}">${label}</div><div style="font-size:17px;font-weight:800;margin:1px 0;letter-spacing:-.01em">${big}</div><div style="font-size:11px;${MUTE};word-break:break-word">${sub}</div></div>`;
+  const cards = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">`
+    + card("입력", `${n(input)}<span style="font-size:11px;font-weight:600;${MUTE}"> 토큰</span>`, `캐시 ${pc}%`)
+    + card("출력", r?.out != null ? `${n(r.out)}<span style="font-size:11px;font-weight:600;${MUTE}"> 토큰</span>` : "-", r?.think ? `생각 ${n(r.think)}${r.outHasThink ? " 포함" : " 따로"}` : "&nbsp;")
+    + card("이번 응답", pr ? esc(money(pr.total)) : "-", pr ? (pr.input != null ? `입력 ${esc(money(pr.input))} · 출력 ${esc(money(pr.output))}` : "OpenRouter 실제 값") : "가격 모름")
+    + `</div>`;
+  const save = pr && pr.saved > 0 ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 11px;border-radius:12px;background:rgba(72,187,120,.12);border:1px solid rgba(72,187,120,.3);font-size:12.5px"><b style="color:${GREEN}">캐시로 ${esc(money(pr.saved))} 아꼈어요</b><span style="${MUTE}">캐시가 없었다면 ${esc(money(pr.total + pr.saved))}</span></div>`
+    : pr && pr.saved == null ? `<div style="font-size:12px;${MUTE};padding:2px 0">이 모델의 캐시 가격을 몰라 아낀 값은 계산하지 않았어요</div>` : "";
+  const src = `<div style="font-size:11px;${MUTE};margin-top:7px">${pr ? `${pr.reported ? "OpenRouter가 알려 준 실제 값" : "OpenRouter 가격표로 계산"}${pr.model ? ` · ${esc(pr.model)}` : ""} · 달러` : "이 모델의 가격을 찾지 못해 토큰만 보여 드려요"}</div>`;
+  const btnCss = `display:inline-flex;align-items:center;gap:5px;padding:4px 13px;border-radius:999px;border:1px solid rgba(${rgb},.45);font-size:12px;font-weight:800;color:${c};cursor:pointer;user-select:none;list-style:none`;
+  const copyBtn = `<span role="button" tabindex="0" data-dusk-copy="${esc(r.id)}" style="${btnCss}">⧉ 복사</span>`;
+  const detail = `<details style="margin:0"><summary style="${btnCss};margin-top:0">상세 정보</summary><div style="margin-top:8px">${row(cacheNote(r))}${diffLines(r, d).map(row).join("")}<div style="padding:5px 0;font-size:11px;${MUTE}">모델이 알려 준 실제 값 · 더 보기: 인물 위키 설정 → 고급 → 캐시 진단</div><pre style="margin:6px 0 2px;padding:7px 9px;max-height:150px;overflow:auto;white-space:pre-wrap;user-select:all;-webkit-user-select:all;font-size:11px;${MUTE};border-radius:10px;background:rgba(0,0,0,.14)">${esc(recReport(r, d))}</pre></div></details>`;
+  const body = `<div style="padding:2px 2px 8px;border-top:1px solid ${LINE}"><div style="height:8px"></div>${bar}${cards}${save}${src}<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-top:9px">${copyBtn}${detail}</div></div>`;
+  // 글로 된 요약(시험·검색용): 화면에는 안 보이게
+  const sr = `<span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">${esc(costLines(r).join(" / "))}</span>`;
+  return `<details style="position:relative;margin-top:10px;font-size:13px;line-height:1.5;border:1px solid rgba(${rgb},.35);border-radius:14px;padding:0 10px;background:linear-gradient(180deg,rgba(${rgb},.09),rgba(${rgb},.03))">${head}${sr}${body}</details>`;
+};
 export const holderClass = (id) => `dusk-cache-${String(id).replace(/[^a-z0-9]/gi, "")}`;
 export const holderHtml = (id, rec = null, diff = null) => `\n\n<div class="${holderClass(id)}" x-dusk="cache">${rec ? inner(rec, diff) : ""}</div>`;
 export { inner as cacheInner };
