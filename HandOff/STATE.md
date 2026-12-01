@@ -1,3 +1,7 @@
+## [다음 세션 시작점] 12-01 버릇 교정 시작 전
+- 커밋 7f0b4ddb까지. 시험판 test-addons/memory-test-25.dka + dusk_atelier-test-25.js(순서 보강·일반 연결·위키 제자리·효과 없으면 원래 순서) — 실기기 확인 대기.
+- 다음: 장기기억 '버릇 교정'(설계 addons/memory/FEATURES.md 끝). 1단계 engine/quirks.js 감지기+시험, 2단계 [Dusk · style check] 주입, 3단계 고정 장면 시험 도구. 코어 안 고침, 코코아 탭 그대로.
+
 ## [다음 세션 시작점] 12-01 순서 보강·일반 연결 (커밋 전)
 - 일반 연결도 캐시 맞춤(data/gemtail usable = getFetchLogs만). 사용자 결정.
 - 순서 보강: engine/gemtail LABEL(§1 ref 위키·모듈 / §2 sys 앞에서 옮긴 volatile / §3 note Dusk 글), tagged(), LAYOUT 목차 system(맨 앞 system 묶음 뒤, 매 턴 넣음 — 생겼다 없어지면 캐시 깨짐), untail이 둘 다 되돌림. appendledger는 §줄을 첫 블럭에만, LEDGER_SHORT에 'not the user's words'.
