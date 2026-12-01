@@ -10,6 +10,10 @@ import { vertexBase, vertexRoute } from "../../engine/provider/build.js";
 import { geminiCacheKind, cacheBoundary, planGemini, prefixKey, moveVolatileAfterUser, GEMINI_DEFAULTS } from "../../engine/provider/gemplan.js";
 const textOf = (c) => typeof c === "string" ? c : Array.isArray(c) ? c.map((p) => typeof p === "string" ? p : p?.text ?? "").join("") : String(c ?? "");
 const TAG = "Dusk|";
+// 캐시 밖(뒤쪽) 글: 맨 앞 system을 user로 바꾼다. 그대로 두면 요청 만들기가 systemInstruction으로 올리고, 캐시를 쓸 때는 그걸 못 보내 글이 사라진다(이야기 시간·주사위·기억 등).
+const tailOf = (list) => { let i = 0; while (i < list.length && list[i]?.role === "system") i++; return i ? list.map((m, k) => (k < i ? { ...m, role: "user", content: `[System]\n${textOf(m.content)}` } : m)) : list; };
+const GAPS = 3;   // 최근 턴 간격 몇 개의 가운뎃값을 볼지(한 번 쉬었다 온 것으로는 안 바뀐다)
+const median = (a) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor((a.length - 1) / 2)] : 0);
 export function createGeminiCache({ now = () => Date.now() } = {}) {
   const scopes = new Map(), pendingStore = [], stats = { created: 0, reused: 0, implicit: 0, bypass: 0, failed: 0, deleted: 0, extended: 0, restored: 0 };
   const restoredConn = new Set();
@@ -51,9 +55,9 @@ export function createGeminiCache({ now = () => Date.now() } = {}) {
     if (mode === "manual") {
       const s = splitAtMarker(messages, profile.cache.geminiMarker); if (!s) return { messages };
       const key = hashText(`${conn.id}|${profile.model}|${JSON.stringify(s.prefix)}`), st = scopes.get(key) ?? {};
-      if (st.cache && st.cache.expires > now() + 15000) { stats.reused++; return { messages: s.tail, cachedContent: st.cache.name }; }
+      if (st.cache && st.cache.expires > now() + 15000) { stats.reused++; return { messages: tailOf(s.tail), cachedContent: st.cache.name }; }
       if (s.prefix.reduce((a, m) => a + estimateTokens(textOf(m.content)), 0) < 1024) return { messages };
-      try { const j = await createCache({ conn, profile, prefix: s.prefix, cred, transport, signal, name: `Dusk manual ${key}` }); scopes.set(key, { cache: { name: j.name, expires: now() + ttlOf(profile) * 1000 } }); stats.created++; return { messages: s.tail, cachedContent: j.name }; }
+      try { const j = await createCache({ conn, profile, prefix: s.prefix, cred, transport, signal, name: `Dusk manual ${key}` }); scopes.set(key, { cache: { name: j.name, expires: now() + ttlOf(profile) * 1000 } }); stats.created++; return { messages: tailOf(s.tail), cachedContent: j.name }; }
       catch { stats.failed++; return { messages }; }
     }
     // 자동
@@ -65,12 +69,13 @@ export function createGeminiCache({ now = () => Date.now() } = {}) {
     const all = prefixKey(hashes, hashes.length), reroll = st2.last === all, t = now();
     const have = st2.cache ? { ...st2.cache, prefix: st2.cache.prefix ?? (st2.cache.ph != null ? (hashText(prefixKey(hashes, st2.cache.n)) === st2.cache.ph ? prefixKey(hashes, st2.cache.n) : "~") : "~") } : null;
     const boundary = cacheBoundary(messages), userTurns = messages.filter((m) => m?.role === "user").length;
-    const plan = planGemini({ model: profile.model, hashes, tokens, boundary, userTurns, have, now: t, lastAt: st2.lastAt ?? 0, reroll, tools, cfg: { ttl: ttlOf(profile), grow: Number(profile.cache?.geminiGrow) || GEMINI_DEFAULTS.grow } });
-    scopes.set(key, { ...st2, last: all, lastAt: t });
+    const gaps = reroll || !st2.lastAt ? st2.gaps ?? [] : [...(st2.gaps ?? []), t - st2.lastAt].slice(-GAPS);
+    const plan = planGemini({ model: profile.model, hashes, tokens, boundary, userTurns, have, now: t, lastAt: st2.lastAt ?? 0, gap: median(gaps), reroll, tools, cfg: { ttl: ttlOf(profile), grow: Number(profile.cache?.geminiGrow) || GEMINI_DEFAULTS.grow } });
+    scopes.set(key, { ...st2, last: all, lastAt: t, gaps });
     if (plan.action === "use") {
       stats.reused++; const ent = scopes.get(key).cache;
       if (plan.extend) extend(transport, conn, cred, ent, profile);
-      return { messages: messages.slice(plan.n), cachedContent: ent.name };
+      return { messages: tailOf(messages.slice(plan.n)), cachedContent: ent.name };
     }
     if (plan.action !== "create") { if (plan.reason === "bypass") stats.bypass++; return { messages }; }
     try {
@@ -81,7 +86,7 @@ export function createGeminiCache({ now = () => Date.now() } = {}) {
       if (oldEnt?.tokens && oldEnt.expires > t) pendingStore.push({ tokens: oldEnt.tokens, seconds: -(oldEnt.expires - t) / 1000 });   // 일찍 지운 옛 캐시는 남은 시간만큼 빼서 어림
       scopes.set(key, { ...scopes.get(key), cache: { name: j.name, n: plan.n, prefix: pk, tokens: tok, expires: Date.parse(j.expireTime ?? "") || t + ttlOf(profile) * 1000 } }); stats.created++;
       if (old && old !== j.name) drop(transport, conn, cred, old);
-      return { messages: messages.slice(plan.n), cachedContent: j.name };
+      return { messages: tailOf(messages.slice(plan.n)), cachedContent: j.name };
     } catch { stats.failed++; return { messages }; }
   }
   // 보관 비용 기록할 것(만들기·연장·일찍 지움): 꺼내면 비운다

@@ -105,5 +105,5 @@ test("월경 지침: {{user}}는 세지 않고, 다른 여성이 없으면 women
 
 test("기억 흐름이 없을 때 이유별 안내(포켓리스 위키 안 됨 버그리포트)", async () => {
   const { hookWhy } = await import("../src/ui/screens/memory/aitools.js");
-  assert.match(hookWhy("denied"), /권한/); assert.match(hookWhy("unsupported"), /업데이트/); assert.match(hookWhy("failed"), /새로 고친/); assert.match(hookWhy(""), /켜져 있어야/);
+  assert.match(hookWhy("denied"), /권한/); assert.match(hookWhy("unsupported"), /업데이트/); assert.match(hookWhy("failed"), /새로 고친/); assert.match(hookWhy(""), /인물 위키 기록을 켜지 못했어요/);
 });

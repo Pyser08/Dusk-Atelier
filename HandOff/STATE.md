@@ -1,3 +1,162 @@
+## [릴리스] 12-01 v2.3.0 + 장기기억 1.0.0 · 프로바이더 0.2.12 · 기억카드 0.1.13
+- 사용자 지시로 배포. CHANGELOG 맨 위 v2.3.0 / 장기기억 1.0.0 / 프로바이더 0.2.12(Gemini 캐시) / 기억카드 0.1.13(공용 코드만). 아카 글 docs/arca/memory-1.0.0.html(+img/memory-1.0.0).
+- 실기기 확인은 못 함(시험판 test-25·비용 상자·provider-manager 실사용). 남은 일은 아래 각 절 그대로.
+
+## [다음 세션 시작점] 12-01 응답 비용·아낀 값
+- engine/costcalc.js: usageExtra(출력·생각·캐시 쓰기·OpenRouter usage.cost, outHasThink), compactPrices(OpenRouter /api/v1/models → id:[prompt,completion,cacheRead,cacheWrite]), priceFor(이름 맞추기: models/·제공자/·날짜·점/줄표), costOf(입력·출력·합계·아낌, reported면 OR 값), money.
+- data/prices.js: createPrices(nativeFetch GET, pluginStorage dusk.prices.v1, 24시간, 실패 시 옛것). gemtail.readLogs가 usageExtra를 함께 돌려줌. data/cacheview: rec에 out·think·cacheWrite·cost·price, wire()로 data-dusk-copy 클릭(그려질 때마다 다시, 옛 연결 뗌), say·copy·prices 옵션(addons/memory/index.js에서 넘김).
+- 상자: summary=캐시%·이번·아낌 / 열면 costLines + 복사 버튼 / 안쪽 details '상세 정보'에 진단 + 전체 선택 pre(복사 막힐 때).
+- provider-manager(Yumi 1.21.0): addProvider + nativeFetch. Risu beforeRequest 리플레이서는 형식 분기 전(request.ts:239)이라 캐시 맞춤 적용, 세 호스트 모두 플러그인 nativeFetch도 요청 기록에 남음. 원본 RisuAI는 스트리밍 응답을 'Streamed Fetch'로만 기록 → 토큰 못 읽음(Pocket·Bard는 됨).
+- 캐시 영향 없음(표시·가격표 GET만).
+
+## [다음 세션 시작점] 12-01 성인 무작위: 남·여 창
+- engine/adultseed: normalizeSeedOpt.by = {m,f}: {on, desire%, kink%, off[]} (기본 켬·100·예전 off 복사), sideOf(opt,g)(모름=둘 다 켜짐·낮은 확률·off 합침), poolOf/pickable(g), rollAdult(name,r,opt,gender) — 확률은 별도 난수 dusk-adult-rate:이름(100%면 예전과 같은 항목). seedWikiCandidates genderOf, reroll gender. data/adultseed·adultreroll이 genderOf(f,doc) 넘김.
+- 설정 창 adultseedmodal: 여자·남자 segmented, 창마다 사용·확률 칸·항목 칩. 창 폭: .rb-dialog max-width 440px가 막고 있었음 → .rb-seed-dlg max-width:none, 860px·flex-shrink:0(줄 겹침).
+- e2e run-adultseed: 남·여 창 확인으로 고침. Jev 공급자 항목 2개 실패는 변경 전부터(별도).
+- 캐시 영향 없음(기록 내용만, 새 인물 등장 때).
+
+## [다음 세션 시작점] 12-01 연애 범위(신고: 남캐인데 모든 남캐·동물이 호감)
+- engine/romancescope.js: normScope(기본 hetero·gl 켬, bl 끔), genderByName(위키 Character 문서 genderOf·actor:user·orient), pairAllowed(성별 모르면 허용), scopeRule(꺼진 조합만 고정 문장 + 동물 반함 금지).
+- 기록: memoryapply attrAllow → applyEmo에서 막힌 쌍 attraction 증가 버림(runner가 inject.romance 전달). 넣기: buildBlock scopeAllow → emoLines(끌림 값 제거)·romanceLines(끌림·짝사랑·어색함·질투·연적·전 애인·비밀 연애 줄 거름). data/memoryinject에 scopeRule 한 줄(heart 다음).
+- 설정 inject.romance {hetero,gl,bl} — guidesui romanceRow·mhome, featurefind '연애 범위', tests/romancescope.test.js.
+- 한계: 성별 모르는 인물(예: 까마귀)은 끌림 제한 없음 — 규칙 줄의 '동물은 반하지 않게'로만 막음. 이미 쌓인 끌림 값은 안 지움(보내지만 않음). 섞인 마음(heartInject)은 손대지 않음.
+
+## [다음 세션 시작점] 12-01 OpenRouter 안내
+- OpenRouter 문서: sticky routing 자동(세션 없으면 첫 system·첫 대화 해시, 옛 대화 빼기로 바뀜), session_id 있으면 첫 요청부터, provider.order는 sticky 끔. 계정 단위라 같은 값 공유 가능.
+- 호스트: Pocket·Bard 모델 프리셋 additionalParamsText·커스텀 모델 params에 붙음, 내장 OpenRouter 모델엔 안 붙음(RisuAI만 applyAdditionalParamsToAll). 플러그인은 allowedDbKeys에 없어 대신 못 씀 → 사용자 안내만(cacheview.js 설정 안내, sid 없을 때만).
+- 남은 선택지: Dusk 프로바이더(OpenRouter)면 session_id 자동 붙이기(build.js) — 사용자 결정 전.
+- 원본 RisuAI 소스: ~/dev/RisuAI(얕은 복제).
+
+## [다음 세션 시작점] 12-01 신고 #46~#50 처리(커밋)
+- B1 historytrim: fold 한 번 + 지울 줄 표시 후 한 번에(keepOf), budgetMs 1500·timedOut → memoryinject 기록. 캐시: 시간 제한에 걸리면 checked(확인 개수)를 채팅별 trimMemo에 {until, limit}로 기억 → 같은 경계 동안 limit로 고정(매 턴 같은 결과), 경계 옮기면 다시 잼. tests/historytrim-speed.test.js
+- B2 embed: onBatch 묶음별 반영, 256조각(<fid>.xx)+목록(<fid>.m), 예전 키는 옮겨 쓴 뒤 삭제, persist는 진행 중 임베딩 끝난 뒤, jobKey에서 need.length 제거, 묶음마다 abort 경쟁, bytes(). careui 크기 조각 합산. tests/embed-shards.test.js
+- B4 memlog explain 검열 규칙: 글 어디든 + 거절 문장. B3 main.js onUnload: fabHub.hide + body 직속 x-dusk·fab·stealth 요소 지움(주기 작업 정지는 안 함).
+- 채팅별 기억: memoryState(idx,chaId,chatId) chat-off, setMemoryForChat, switches.state/setMemory(chatId), mhome·runner gate·memoryinject compose. 인물 위키(potState)는 채팅별 끔 미반영.
+- #49 mhome 최근 기록 '수정'(recentOf에 key·id).
+- [다음에] 옛 대화 처리 단계 빼기(신고 #50 건의 2, 사용자 결정 12-01: 다음에): 지금 방식(요청 직전 trimCovered, B1 고침)을 기본으로 두고, 처리 단계 빼기는 기본 꺼짐 시험 옵션으로.
+  1) addRisuScriptHandler("process")에서 요약으로 덮인 메시지면 "" 반환(조건문 안 씀 → 응답 속 }} 문제 없음). 판정은 메시지 ID·해시 표(번호 안 씀 → 긴 채팅 자르기 문제 없음). 처리된 글(CBS·정규식 적용 뒤)과 해시가 안 맞을 수 있음 → 처리 글 기준 해시 따로 기억 등 확인.
+  2) 경계는 지금처럼 묶음(step=keepTurns) 단위로만 옮김(캐시 깨짐 횟수 같게). 켜져 있으면 요청 직전 빼기는 남은 것만.
+  3) 1만 턴 시험 채팅으로 비교 측정: 요청 나가기까지 시간·캐시 적중률(Gemini 4 이어붙이기 포함)·빠진 턴 수. 좋으면 신고자에게 커스텀 애드온 시험판.
+  예전 2.2.11~2.2.29 process 방식(gateProcess)을 뺀 이유는 memoryinject.js 223~231행 주석.
+- 남은 것: #49 설정 통합(말투 3곳) 설계, #40 Firefox 재현. e2e run-memed 4개·run-mem-trim은 변경 전에도 실패(별도).
+
+## [다음 세션 시작점] 12-01 허브 신고 확인
+- #48 고침(aitools toolsFor: 위키 흐름 꺼져 있으면 setPotAll(true) 후 apply, 안내 문구 변경) + tests/aitools-flowoff.test.js.
+- #43(Writer 300초 제한 초과)·#39(v2.2.66, 애드온 업데이트 실패) = 안내 대상. 성인 항목은 1단계 기록 호출에 함께 실려 그 호출이 실패하면 같이 멈춤.
+- #40(속마음 켜면 3글자마다 줄바꿈, Firefox 161) 미재현: Chromium에선 정상. Playwright Firefox 설치 필요(사용자 허락 대기). 의심: thoughtIcon의 <details style="display:inline-flex">.
+- #46·#47·#50은 Proton Drive 링크뿐이라 안 열어 봄.
+
+## [다음 세션 시작점] 12-01 버릇 교정 3단계 도구 완료(실측 전)
+- tools/quirk-probe.mjs: 버릇 박힌 장면 3개(scholar 안경·데이터 / pup 꼬리·팡팡·밈 / echo 메아리) × 이어 쓰기 4턴, 끔/켬, 코드 판정(버릇 수·메아리·순서 같음). --dry(지시 블럭만) · --mock(가짜 응답, 흐름 시험) 확인함. 실측은 OPENROUTER_API_KEY 필요 → 아직 안 함.
+- 감지 보강: 꼬리 패턴 사이 말 허용, 메아리에 4글자 조각 비율(ECHO_COVER 0.3, 입력 15자 이상) 추가 — 말 바꿔 되풀이도 걸림.
+- 다음: 실측(node tools/quirk-probe.mjs --n 3) 결과 보고 지시 문구·기준 조정. 그 뒤 사용자 사전 UI·입력 전처리.
+
+## [다음 세션 시작점] 12-01 버릇 교정 2단계 완료
+- quirks.js quirkInject(채팅 key별 메모리 쉬는 턴, 리롤은 다시 넣음) → data/memoryinject.js 마음 줄 다음(기억 블록 안 = §3). 이번 내 입력 빼고 직전 응답·그 앞 입력 비교, 로어 20000자로 현대 배경 판단.
+- 설정 inject.quirks(기본 켬) guidesui quirkRow·mhome, featurefind '버릇 교정', CHANGELOG·안내서 memory-guides#quirks.
+- 다음: 3단계 고정 장면 시험 도구(heart-probe 방식, 켬/끔 비교). 그 뒤 사용자 사전 편집 UI·입력 전처리(설계 3·4).
+
+## [다음 세션 시작점] 12-01 버릇 교정 1단계 완료
+- src/engine/quirks.js(순수 감지기: 낱말 사전·메아리·순서 고정·밈+현대 배경 예외, REST_TURNS·최대 3줄) + tests/quirks.test.js 6개. 아직 어디에도 연결 안 됨.
+- 다음: 2단계 [Dusk · style check] 주입(§3 뒤쪽, heartinject 방식 참고, rested 상태 저장), 3단계 고정 장면 시험 도구.
+
+## [다음 세션 시작점] 12-01 버릇 교정 시작 전
+- 커밋 7f0b4ddb까지. 시험판 test-addons/memory-test-25.dka + dusk_atelier-test-25.js(순서 보강·일반 연결·위키 제자리·효과 없으면 원래 순서) — 실기기 확인 대기.
+- 다음: 장기기억 '버릇 교정'(설계 addons/memory/FEATURES.md 끝). 1단계 engine/quirks.js 감지기+시험, 2단계 [Dusk · style check] 주입, 3단계 고정 장면 시험 도구. 코어 안 고침, 코코아 탭 그대로.
+
+## [다음 세션 시작점] 12-01 순서 보강·일반 연결 (커밋 전)
+- 일반 연결도 캐시 맞춤(data/gemtail usable = getFetchLogs만). 사용자 결정.
+- 순서 보강: engine/gemtail LABEL(§1 ref 위키·모듈 / §2 sys 앞에서 옮긴 volatile / §3 note Dusk 글), tagged(), LAYOUT 목차 system(맨 앞 system 묶음 뒤, 매 턴 넣음 — 생겼다 없어지면 캐시 깨짐), untail이 둘 다 되돌림. appendledger는 §줄을 첫 블럭에만, LEDGER_SHORT에 'not the user's words'.
+- ① 안 바뀌는 위키 제자리: wikiStay(STABLE_RUN 5턴 같으면 keepWiki). 자리 바꾸는 턴마다 캐시 1번 깨짐 — 실측으로 득실 확인 필요.
+- ③ 효과 없으면 원래 순서: data/gemtail MISS_RATIO 0.05·MISS_RUN 3·FALLBACK_TURNS 15, read()에서 옮긴 턴 판정, 캐시 진단 '효과가 없어 원래 순서로 보냄'.
+- 비교 시험 결과(12-01, LoCoMo 대화0 152문항, gemini-3-flash flex, 임베딩, 최근 8K, 각 1회): 원래 90.8 · 보강 없는 변환 90.1 · 보강 변환 88.8%. 서로 한쪽만 맞힌 문항이 양방향 5~8개씩이라 차이는 잡음 범위(1회 측정). 변환이 답을 나쁘게 한다는 증거 없음, 보강(§3+목차)이 낫다는 증거도 없음. 메인 비용 0.77 / 0.34 / 0.28달러(원인 미확인). runs/c0-cmp-*. LoCoMo는 위키·로어북이 없어 ①③·§1·§2는 못 잼.
+
+## [버전 계획] 12-01 사용자 결정
+- 0.4.0 작업은 **본체 v2.3.0 + 장기기억 1.0.0**으로 낸다(지금 package.json 2.2.44·memory 0.4.0은 임시).
+- 시험에 쓴 코어가 v2.2.44 기준이라 최신 릴리스 v2.2.73(origin/main·origin/0.4.0)보다 174커밋 뒤처짐(src 118파일). 이 브랜치(dev-0.4.0)는 미커밋 변경 다수 + 커밋 20개. 최신 코어를 합친 뒤 시험판을 다시 만들어 실측할 것. 겹치는 미커밋 파일: data/memoryinject.js·engine/featurefind.js·ui/screens/memory/mhome.js.
+- 지원 범위 메모: 캐시 맞춤은 getFetchLogs + (RisuBard 또는 chat.useModelPreset)일 때만. PocketRisu(소스 ../PocketRisu, 12-01 분석): getFetchLogs 있음(권한 fetchLogs, 서버 요청 기록 최근 20개·본문 포함, 설정 requestLogEnabled 끄면 빈 기록), URL은 origin+경로만 남겨 /models/gemini… 판정 가능, chat.useModelPreset 있음, beforeRequest 리플레이서가 모델 프리셋 분기 전에 돌아 Dusk 훅 적용, Gemini 어댑터가 system을 systemInstruction으로 모음(RisuBard와 같은 문제→맞춤 필요). 자체 명시적 캐시(cachedContents, TTL 600초, 앞부분 3번 연속 바뀌면 그 채팅 끔)도 있어 앞부분 고정이 그쪽에도 도움. 응답 본문의 사용량 기록 여부는 미확인 → 실기기 확인. Copilot은 모델명 gemini…면 맞춤은 들어가나 캐시 이어짐·캐시 토큰 보고 미확인.
+
+## [다음 세션 시작점] 12-01 Gemini 4 캐시 — 시험판 24로 5·6턴 연속 84% 확인(gemini-4-hydrogen, OpenRouter vertex 고정)
+- 동작 구조(모두 장기기억 애드온, Gemini 확인 요청 사본만): keepsent(보낸 글 유지) → volatile 이동 → fitGemini → appendledger(Gen4만: Dusk 블럭 그 턴 자리 고정 + 고정 지침·감싸개 태그 뒤 지침 글 앞으로).
+- ① 토큰 줄이기 일부 끝(12-01): 줄 중복은 원래 빠짐 + 앞 블럭에서 본 머리줄은 짧은 이름만([Dusk Memory — …] → [Dusk Memory]), 두 번째 블럭부터 머리말 LEDGER_SHORT(tests/appendledger 13번째). 블럭 합계 한도는 기존 90K자 유지(낮추면 새로 시작이 잦아 캐시 손해) — 실측 후 판단. 시험판 미제작.
+- ② 새로고침 대비 끝(12-01): data/gemtail restore/persist — pluginStorage 'dusk-cache-ledger' {v:1,chats:{key:{at,gemini,model,ledger,sent,kept}}}, 최근 5채팅·60만 자 넘으면 오래된 채팅부터 버림, 0.8초 모아 저장. sent는 되살린 메시지+최근 8개만(engine/keepsent sentToJSON, keepSent가 keys 반환), ledger는 ledgerToJSON/FromJSON. 저장된 gemini·model로 새로고침 뒤 첫 요청부터 맞춤(모델을 바꾼 직후 한 번은 옛 판정으로 맞출 수 있음, 다음 확인에서 바로잡힘). 실기기 미확인.
+- ③ 끝(12-01, 사용자 지시): choicelift.js·tests/choicelift.test.js 삭제, engine/gemtail untail의 선택지 복원(CHOICE_TAG) 제거.
+- 다음 할 일: ④ 응답 아래 버튼(캐시·로어북)이 가끔 안 생김 — 드물면 보류.
+
+## [실사용 시험 중] 12-01 (시험판 test-addons/memory-test-13.dka + dusk_atelier-test-13.js, 체크리스트 HandOff/REAL-TEST-0.4.0.md)
+- Gemini 4: 코드 지원(gemplan geminiCacheKind implicit·min 4096, 판정 버전 무관). 문서: Gemini 4는 implicit만(명시적 X), 95% 할인, 새 턴 2,050토큰 미만이면 직전 끝 2,050토큰 정가.
+- 실측 1건(OpenRouter·vertex 고정·gemini-4-hydrogen·3번째 요청): 캐시 0%. 보낸 순서 첫 차이 18번째는 정상(</Past conversations>는 프리셋 추가 지침, 대화가 붙은 자리). 원인: 모은 기준 system 33→19칸(인물 로어 대거 꺼짐) → volatile '절반 넘게 바뀌면 초기화'에 걸림 → 고침: 사라진 글은 세지 않고 지금 글 중 새것이 절반 넘을 때만 초기화(tests/volatile 8번). 재측정 필요.
+- 실측 2(시험판 12, gemini-4-hydrogen, 5·6번째 요청): 캐시 12%/11%, 같은 앞부분 26.8K/39.6K인데 캐시는 둘 다 7,980(≈system). 첫 차이 = 직전 응답 끝 <AOS> 선택지(봇 정규식이 최근 응답에만 남김). 고침: engine/choicelift.js(liftChoices: 최근 응답 선택지 → 마지막 내 말 앞 [Dusk · choices…] user, 예전 응답에 선택지 남아 있으면 안 함 / restoreSent: 다음 턴 봇이 지운 글이 공백·태그만 다르면 지난번 보낸 글로) + untail이 그 응답 끝으로 되돌림, data/gemtail shape에서 Gemini 확인된 요청만. tests/choicelift 5개. 시험판 14.
+- 실측 3(시험판 14, 3번째 요청): 첫 차이가 새 대화 붙은 자리로 이동(선택지 수정 효과), 같은 앞부분 27K인데 캐시 0 → Gemini 4는 직전 요청 전체 단위(끝 2,050만 허용)로 확정적 정황.
+- 12-01 이어붙이기(Gemini 4 전용, 기본 켬 inject.appendCache): engine/appendledger.js(TAIL 글을 대화 끝 = 마지막 대화 메시지 뒤·감싸개 앞에 블럭으로, 지난 턴 블럭은 그 턴 유저 메시지 앞에 글자 그대로, 앞 블럭에 있는 줄은 뺌, 첫 대화 키가 바뀌거나 지난 키가 없어지거나 90K자 넘으면 새로 시작, 리롤은 이번 블럭만 교체). 모델은 readLogs.model → st.model, isGen4. 기록은 기기 메모리(새로고침하면 한 번 새로 시작). 패널에 '이어붙이기 블럭 N개'. tests/appendledger 8개. 시험판 15. 실측·답변 영향 미확인. 남은 것: 기록 저장(새로고침 대비)·옛 대화 빼기와 함께 쓸 때 매번 새로 시작되는지.
+- 실측 4(시험판 16, 3번째 요청): 갈라진 뒤 남은 글 11칸 약 3,365토큰 = 프리셋 고정 지침(Feedback 1,294·Warning 299·Note 114·Tags 100·미표시 3칸 ~1.5K)+감싸개+내 말, Dusk 글 0. 캐시 7,980 고정. 가설: 끝 2,050 허용(TokenSaver도 대화 뒤 글을 끝에 둠) → 고정 지침 옮기기(appendledger statics: 대화 뒤 user 칸 중 400자↑이고 직전 요청에도 글자까지 같던 것만 대화 감싸개 여는 칸 앞으로, 둘째로 볼 때부터). 시험판 17. 이걸로도 7,980이면 '엄격 일치' 쪽 → 1/12 명시적 캐시까지 이어붙이기 끄기 권장.
+- 실측 5(시험판 17, 4번째): 고정 지침은 옮겨짐(남은 글 목록에 없음). 그런데 첫 차이가 다시 직전 응답 <AOS> → choicelift가 "예전 응답 하나라도 선택지 있으면 건너뜀"에 첫 인사말이 걸림 → 바로 앞 응답 기준으로 좁힘(첫 응답은 인사말로 보고 무시). 감싸개 태그 붙은 칸은 안 옮김(18). 시험판 19.
+- 실측 6(시험판 20): 45%는 gemini-3.8-flash(블록 캐시, 예상대로) — Gemini 4 미확인. 선택지 옮기기 이유 "최근 응답에 선택지 없음" → 프리셋 대화 뒤 assistant 칸을 최근 응답으로 잡음(추정) → 채팅 표식(memo) 있는 응답만 보게 고침. 시험판 21.
+- **실측 7(시험판 21, gemini-4-hydrogen, 5번째): 캐시 39,046/39,122 성공. 남은 글 1,988토큰 → "끝 2,050 허용" 확정.** 6번째는 직전 응답 <tip>(봇이 최근만 남김) 때문에 놓침 → choicelift BLOCK에 tips 추가. 여유 확보: 감싸개 태그로 시작하는 큰 칸(</Current Input> Warning·</Others Info> Note)은 태그만 제자리, 지침 글만 앞으로(appendledger parts). 남은 글 고정분: 프리셋 끝 assistant 칸 <termination…>(1,442)+No harms(71)은 미리 채우기라 안 옮김. 시험판 22.
+- 12-01 유저 결정: 태그 목록식 선택지 옮기기(choicelift, <tip> 추가 뒤에도 21의 5턴이 <tip>으로 깨짐) → 태그 무관 "보낸 글 유지"(engine/keepsent.js: 최근 6개 채팅 메시지, 지난번 보낸 글에서 최대 8군데·30% 이하 지워지기만 했으면 보낸 글 그대로, recordSent는 apply·track이 실제 보낸 요청으로 12개). gemtail에서 liftChoices·restoreSent 연결 해제(choicelift.js 파일·untail의 choices 복원은 남김 — 파일 삭제는 사용자 지시 필요). 패널 "보낸 글 유지 N개". 시험판 23.
+- 실측 8(시험판 23, gemini-4-hydrogen): 4번째 83%(44,058/44,554, 보낸 글 유지 1개, 남은 글 1,599). 5번째 13% = 4번째에 되살린 응답(대화 23)이 keepSent 최근 6개 범위 밖으로 밀려 봇이 지운 모양으로 돌아감 → 범위 제한 없앰(기록 있는 메시지는 계속), recordSent는 지금 대화에 없는 기록을 지우고 400개까지. 패널이 원문 조각(<AOS>)을 그대로 출력해 봇 화면 정규식이 선택지 상자로 바꿔 깨짐 → diffLines 출력 < > → ‹ ›. 시험판 24.
+- 추정(미확인): Gemini 4는 직전 요청 전체 단위로 캐시하고 끝 2,050토큰만 봐줌 → Dusk가 마지막 내 말 앞에 넣는 글(기억 ~5K)이 2,050을 넘으면 선택지를 고쳐도 system만 걸릴 수 있음. 확인 실험: 장기기억 끄고 3턴. 맞으면 Gemini 4용 뒤쪽 글 배치 설계 필요(뒤로 보내면 입력 건너뛰던 부작용 있었음).
+
+## [이어서] 마음 충돌 엔진 4단계까지 (2026-12-01, dev-0.4.0, 미배포·주입 없음)
+- 설계: addons/memory/FEATURES.md '마음 충돌 엔진 설계'. 1단계 끝: src/engine/mixedheart.js(findClash 5종·maskOf 5종·heartOf 관성·pickHeartLine 시드/쉼·heartLine) + tests/mixedheart.test.js 15개. 아직 어디서도 import 안 함.
+- 2단계 끝: src/data/heartlines.js HEART_LINES(5×5, 칸당 3, 영어 행동 문장) + 시험 1개.
+- 3단계 스크립트: tools/heart-probe.mjs(고정 장면 4개, 줄 없음/있음 N번, 판정 mixed·named·over, [Affection: N] 태그 유지, 입력·출력 토큰 비교, 저장소 안 건드림, --dry). 
+- 3단계 결과(12-01, gemini-3-flash flex, 중립 카드+같은 기억, 4장면×5): 없음→있음 mixed 3.4→3.95 · natural 4.05→4.85 · follow 2/20→18/20 · 감정 이름 6→0 · 과장 0 · 태그 40/40 · 입력 +39.5·출력 +10.6토큰 · $0.053. 약점 party(follow 3/5): '둘만 있을 때·나중에' 문장은 그 장면에서 못 보임 → 그런 문장 5개 교체(재실험 안 함). 키: ~/.config/dusk-locomo.env를 set -a로 읽어 실행.
+- 4단계 끝(기본 켬, 사용자 결정 12-01): src/engine/heartinject.js(heartSignals: pairView 감정·intimacyOf·rifts·beliefs·exp, wiki.people.profiles[id].axes 표현 직접성−(경계−50)/2, nsfw[id].human.trigger 낱말이 최근 글에 있으면 회피, life.p.fat≥70 피곤, 장면 3명↑ 남 앞 / heartInject: 인물별 가장 센 충돌, 상위 2명, 관성·쉼은 채팅 key 메모리 — 폴더에 쓰지 않음). memoryinject humanSection 바로 뒤(기억 블록 글 안 → 캐시 경로 같음), 설정 inject.heart(guidesui heartRow, mhome 기억 옵션), featurefind '섞인 마음 (겉과 속)'. 시험 tests/heartinject 8개. e2e featurefind·memextra 통과. 실제 리스·실제 캐시 표시로는 미확인.
+- 사용자 결정(12-01): 성인 장면에도 넣음(막는 조건 없음, 시험으로 고정) · 유저→인물은 inject.meDoc 켜졌을 때만(heartInject user 옵션, 유저는 성격 축·민감 주제 없이 감정·관계만).
+- 남은 것: 5 마음 탭 '지금 마음' 카드 · 바꾼 문장 5개 재실험 · 유저 줄이 유저 행동을 대신 쓰게 만드는지 실제 확인.
+- (옛 계획) 4 folder→입력 어댑터(pairView·rifts·beliefs·humanitems trigger·lifeView)+memoryinject humanSection 뒤 주입(inject.heart 기본 꺼짐) → 5 마음 탭 카드·featurefind.
+- 캐싱 답변 영향 측정은 사용자 판단으로 보류. tools/locomo/run.mjs에 --fit 옵션만 남김.
+
+## [먼저 읽기] 캐싱 작업 요약 (2026-12-01, dev-0.4.0, 커밋·미배포·푸시 안 함)
+- **결정·실측·한계는 `HandOff/MEMORY-DECISIONS.md` 끝 ‘캐싱 작업 결과’.** 아래 ‘Gemini 캐시’ 절은 시간순 작업 기록이라 앞쪽 항목의 추측은 뒤에서 뒤집힌 것이 있다.
+- 구조: memoryinject.beforeRequest → data/lasthook.js(맨 뒤 훅) → data/gemtail.js(apply 기억 있음 / track 없음) → engine/gemtail.js fitGemini(빈 칸 빼기 → 위키·모듈 안내를 마지막 내 말 앞 → [Dusk…] user로) + engine/volatile.js(바뀌는 system). 표시는 data·engine/cacheview.js, 비교는 engine/reqdiff.js, A/B 스위치 dusk-cache-fit.
+- 배포하려면 **본체와 장기기억 애드온을 함께**(lorelog·turninfo·main·addons·gemplan이 코어), 프로바이더 애드온은 gemcache 글 빠짐 때문에 함께.
+- **배포 전 필수**: 답변 영향 측정(켬/끔 비교, LoCoMo) · 호감도가 다시 바뀌는 턴·토글을 끄는 턴·10턴 넘는 지점 실측 · 공식 장기기억과 시험판이 같이 켜졌는지(위키가 두 번 들어간 흔적, 원인 미확인).
+- 다음 후보: Dusk 프로바이더 OpenRouter에 채팅별 session_id·Claude cache_control(build.js, 승인 필요) · Claude 표시 위치(이야기 시간 켜면 입력비 113.8→21.1% 시뮬레이션) · OpenAI 5.6 prompt_cache_options · e2e run-mem-trim·sdstudio·addons-top·addons-ui는 이 작업 전부터 실패 · cellarupdate 시험 3개는 간헐 취소(전부터).
+
+## Gemini 캐시 (2026-11-30, dev-0.4.0, 미배포)
+- 고침: gemcache `tailOf`(캐시 밖 앞쪽 system → user, 예전엔 build.js가 systemInstruction으로 올린 뒤 지워 글이 빠짐: 이야기 시간·주사위·하이파·beforeLastUser 기억·수동 마커) · `GEMINI_DEFAULTS.grow` 14000(저장된 4500은 옛 기본값으로 보고 올림) · 최근 3턴 간격 가운뎃값(`gap`)으로 slow면 안 만들고 연장은 max(180초, 간격×1.5) · 설정의 afterSystem 안내. 테스트 tests/gemcache-tail.
+- gemplan.js는 코어 공유 모듈 → grow·slow·연장은 **코어 릴리스가 있어야** 적용, tailOf는 프로바이더 애드온만으로 적용.
+- 시뮬레이션 입력비(생성·보관 포함, Flash 3.8/Pro 3.1): 2분 68/74→47/51, 5분 71/83→49/60, 8분 74/93→52/68, 15·40분 120/145→100/101%. 실제 API 미측정.
+- **RisuBard 모델 프리셋 Gemini 맞춤(유저 결정: 전원에게 fetchLogs 권한 물음)**: engine/gemtail.js(tailToUser·untail·readLogs)·data/gemtail.js(애드온 전용) → memoryinject.beforeRequest 끝. 프리셋 어댑터가 모든 system을 앞으로 모아 앞부분 12.4% → 대화 뒤 system을 user로 보내 80.4%(시뮬레이션, 답변 영향 미측정). 플러그인은 모델을 못 봄(allowedDbKeys에 aiModel 없음, 본문 훅은 프리셋 경로에 안 불림) → 기억이 든 요청의 기록 주소로 판정. 채팅별·메모리에만, 첫 요청은 그대로, 3분마다 다시 확인, 최대 1.5초(늦으면 그 뒤 안 기다림). 켜는 조건: bardWiki 또는 chat.useModelPreset. 장기기억 애드온만 배포하면 됨. 한계: 메모리 훅보다 뒤에 붙은 훅의 system은 안 바뀜, 기억이 안 들어간 요청은 안 바꿈, 전역 lock으로 프리셋인 PocketRisu는 못 알아봄. 테스트 tests/gemtail. 실기기 미확인.
+- **응답 아래 캐시 상자**: engine/cacheview.js·data/cacheview.js(장기기억 애드온 전용, dusk-cache-log 200개). gemTail.setOnSent → output 조용해진 2초 뒤 gemTail.read(0·3·8·20초 재시도) → 실제 토큰(Gemini·Anthropic·OpenAI 호환) → 로어북 상자 아래 holder div를 채움(리스바드는 x-dusk 속성을 지우고 클래스에 x-risu-를 붙임). 캐시 진단도 실제 값. 코어 turninfo는 RisuBard에서 여전히 어림을 안 함.
+- 11-30 시험 피드백: 변환(tailToUser)은 **Dusk 글([Dusk …])만**(남의 형식 지시까지 user로 옮기면 상태창 태그가 깨질 수 있음 — 유저가 새 채팅에서 [Affection Tag Line]·[Status Tag Line] 깨짐 제보, 그 채팅은 기억이 없어 변환 전이었을 것으로 추정, 원인 미확인). 기억이 없는 요청도 gemTail.track + needle(유저 말)로 캐시 상자를 보임.
+- **[진행 중] 실기기 12-01: 시험판 5에서 세 턴 캐시 94·0·0%** — 첫 턴(변환 전)만 높고 변환 뒤 0. 변환이 원인인지 미확인. engine/reqdiff.js로 실제 보낸 두 본문을 비교해 캐시 상자에 ‘처음 달라진 곳’을 보임(시험판 6). 결과 보기 전에는 변환 효과를 실측으로 말하지 말 것.
+- **94·0·0 원인 확정(시험판 6 진단)**: 유저 프리셋은 OpenAI 호환 형식(URL에 모델 없음) → Gemini로 못 알아봐 변환이 한 번도 적용 안 됨. 프리셋 앞쪽에 user 칸이 있어 인물 위키가 60칸 중 5번째에 들어가 같은 앞부분 1,681토큰(<4,096). 고침(시험판 7): 본문 model로 판정, 모듈 호환 안내([Dusk · module images])도 위키처럼 마지막 유저 말 앞으로. 실측 대기.
+- **시험판 7 실측(12-01, google/gemini-3.8-flash, OpenAI 호환)**: 같은 앞부분 1,681 → 16,848(2턴) → 19,574(3턴), 처음 달라진 곳은 대화 끝인데 2·3·4턴 캐시 0(4턴 비교값은 못 받음). 프리셋이 대화 뒤에 약 40칸·2.3만 토큰을 둬 상한 약 46%. 남은 의심: OpenRouter 제공자 바뀜(추측) → 시험판 8이 주소·제공자·session_id를 보임. 기억 없는 턴도 fitGemini(모양 통일).
+- **실측(12-01)**: OpenRouter 크레딧·Vertex 고정·flex. 첫 턴(같은 요청을 여러 번 다시 보낸 것)에서 32,714토큰 캐시 확인 → 경로는 동작. 이어지는 턴은 0. 의심: OpenRouter가 system을 앞으로 모음 → 시험판 10 diffHoisted로 확인. Vertex 3.8 Flash 자동 캐시 최소 6,144.
+- **실측 정리(12-01, 시험판 10, OpenRouter→Vertex 고정·session_id·flex, 같은 설정)**: 새 턴 6번째 60%+(바뀐 system 없음), 7번째 0(호감도 system 0→5), 8번째 12%=8,179(인물 로어북 교체), 9번째 0(로어북 교체). 실제 캐시가 ‘system을 모은 기준’(44,585/15,989/12,200/12,250)을 넘은 적 없음 → OpenRouter가 system을 앞으로 모은다는 강한 정황. 5번째는 최대 출력을 바꿔 제외. 리스바드 OpenRouter 프리셋: Provider Preferences 칸 = provider 안쪽 JSON, 추가 파라미터 칸 = 한 줄에 key=value(형식이 틀리면 조용히 무시).
+- **시험판 11(유저 승인)**: engine/volatile.js — 지난 요청과 비교해 바뀐·새로 생긴·사라진 system 글을 지문(숫자 뺀 첫머리 120자)으로 기억(봇별 dusk-cache-volatile)하고, 대화 뒤면 제자리 user, 앞·사이면 마지막 내 말 앞 user. 키로 켜지는 로어북은 첫 요청부터. 첫 system 칸·[Dusk…]·절반 넘게 바뀐 요청은 제외. 남은 것: 실측, 답변 영향 측정, 커밋(미커밋).
+- **시험판 9(12-01)**: 8b 실측에서 5번째 칸이 0자 system → replaceWikiMarker를 두 번 거치면 앞서 넣은 위키가 빈 칸으로 남는 것을 재현 → fitGemini가 빈 system 칸을 뺌. OpenRouter·제공자 Google·세션 고정 없음 확인. 누가 두 번 부르는지는 미확인.
+- **시험판 6(12-01)**: engine/reqdiff.js(지난 4개 요청과 비교·요청 모양)·cacheview verdict(글/모델/시간/설정/명시적 판정)·캐시 진단 칸의 A/B 스위치(dusk-cache-fit)·진단 복사(글 빼고/조각까지). 실제 토큰은 가장 이른 기록에서(뒤의 보조 호출과 안 섞이게). **순서 버그 고침**: data/lasthook.js 맨 뒤 훅에서 변환(Symbol dusk.lastHook, 코어 ctx.watchReplacers). 남은 것: 모듈 호환 안내(대화 앞, 매 턴 바뀜)·[Dusk.memory] 자리표시자 앞쪽·리스바드 12개 자르기/옛 원문(호스트 설정, 플러그인이 못 바꿈).
+- **인물 위키(유저 지시: 켜도 캐시가 돼야 함)**: gemtail.moveWiki가 RISUPOT 위키·정리 노트 system을 요청 사본에서 마지막 유저 말 바로 앞 user로 옮김(Gemini로 확인된 요청만, pot 파일은 안 고침, 기억이 없는 요청도 track에서). 시뮬레이션 11.8 → 76.5%. 답변 영향 미측정. 실기기 첫 값(11-30): 2턴째 입력 40,121·캐시 0(위키를 켠 것으로 보임, 옮기기 전 판).
+- **토글 로어북**: engine/lorelog.js isToggleLore(본문이 통째로 토글 조건 안) → w "토글", 로어북 상자·로그 화면에서 따로 세고 청록색. 코어라 본체 릴리스 필요. 예전 기록은 그대로.
+- 커스텀 애드온 2MB 제한 없앰(data/addons.js).
+- Claude 표시 위치(이야기 시간 켜면 입력비 113.8→21.1%)·OpenRouter Claude cache_control 안 들어감·OpenAI 5.6은 안 고침(Gemini 먼저, 유저 지시).
+
+## 장기기억 개선 이식 (2026-11-30, memory-followup → dev-0.4.0)
+- **결정·근거·측정법은 `HandOff/MEMORY-DECISIONS.md`.** LoCoMo 네 대화 547문항 다수결: 옛 기준 84.8 → 87.2%(풀컨텍스트 86.8, 입력 약 1/4).
+- 들어온 것: 원문 조각·요약 기록 날짜 고침(rawrecall `sceneDates`, memoryinject `toldOf`), 새 순위(글자 무게 0.3·k20·이웃 상위 2·최대 60·2,200토큰), 이름 통일(`rawUserName`, 조각 `find`·`h0`), **토큰 절약 모드 제거**, 실제 날짜 붙이기(`absDates`, 때를 물을 때만·기본 켜짐), Jev 섞기 옵션(`rawRerankMix`, 기본 꺼짐), LoCoMo 시험 도구(동시 질문 버그 고침).
+- 라이선스: 분석·AI에 넣기·학습도 허락 필요(LICENSE·README·start.html·build.mjs).
+- 뺀 것: 충분성 검사(followup). 끝난 것: 속성 칸 버그, 다시 생성 때 앞 상태 복귀, 임베딩 알림 띠, 날짜 붙이기. **남은 것: 실제 리스(RisuAI·RisuBard·PocketRisu) 화면 확인, 푸시·main 머지·릴리스(유저 지시 대기), 속성을 블록에 넣을지(기록 프롬프트부터), 최종판 9번 정답률 재측정(약 $0.31), 긴 롤플레이 대 풀컨텍스트 측정(미측정, MEMORY-DECISIONS 끝). 브랜치는 푸시 안 됨(이 맥에만). npm test가 한 번 2,121로 적게 나옴(실패 0, 이후 6번 2,124, 원인 모름).**
+- **캐싱 작업을 시작하면 먼저 `HandOff/MEMORY-DECISIONS.md`의 ‘캐싱 작업 전에 읽을 것’(건드리면 안 되는 부분)을 읽는다.**
+- 원문 회상 전용 정리(`cleanForRecall`: 안 고른 선택지·HTML 주석·팁 + 사용자 정규식). 테스트 tests/recall-clean.test.js. 조각 크기 360→작게는 LoCoMo 재확인에서 기준 미달이라 안 넣음(MEMORY-DECISIONS).
+
+## dev-0.4.0 (2026-11-29, memory-followup 7450a618에서 분기) — 장기기억 0.4.0 (미배포)
+- **원문 근거(Librarian System 참고, 우리 방식)**: 꾸밈(HTML 태그·생각 글·상태창·줄 배치)만 고친 응답은 같은 근거로 → 기억이 고아로 지워지지 않고 다시 분석하지 않음. 본문이 바뀌면(수정·리롤) 지금처럼 고아.
+  - 파일: src/engine/memanchor.js(애드온 전용: contentHash = cleanForMemory 후 공백 뺀 해시, rescueAnchors(folder, messages, index) = c 있는 앵커로 옛 h→새 h 짝을 찾아 h·hash·완료 목록을 바꿈) · memoryrunner anchor에 c, reconcile 앞 rescue(206·320) · memoryload(이어받기·loadReconciled) · people.js 고아 정리. 코어 memoryreconcile·chattext는 그대로(본체 번들 변화 없음 → 장기기억 배포만 필요).
+  - 한계: c는 0.4.0 이후 기록부터(옛 기록은 예전처럼). id 없는 옛 메시지는 같은 자리일 때만. 기록 없이 완료 목록만 있는 응답은 꾸밈 수정 시 다시 분석됨. 정규식 전처리(regexui)로 지운 부분은 c에 포함됨(사용자 정규식은 해시에 안 넣음).
+  - 테스트 tests/memoryanchor-content.test.js. 실기기 미확인.
+- **성적 취향 장르 로어**: src/engine/genrelore.js(BUILTIN_GENRES = adultseed 분류 11개와 1:1, matchGenres(항목 문장 ×3 + 키워드 2자 이상), desireTexts(프로필 sexualDesire·paraphilia + 뺀/되돌린 것 말고 후보), genreSection(장면 인물·maxPer 2·토큰 400), genrePrompt/parseGenre) · src/data/genrelore.js(pluginStorage dusk.genreLore 3초 캐시, writeGenreWithAI runAITask mode model|submodel) · memoryinject humanSection 뒤에 넣음 · src/ui/screens/memory/genremodal.js(기억 옵션 줄 #rb-genre-row) · featurefind 항목(본체 파일 — 다음 본체 릴리스 때 검색에 보임). 테스트 tests/genrelore, e2e run-genrelore(14). 기본 켜짐(맞는 장르 있을 때만 들어감). 실제 모델로 AI로 쓰기·장면 효과 미확인.
+- 참고: e2e run-adultseed는 이번 작업 전부터 6개 실패(이상성향 끄기·저장·Jev 줄).
+- 함께 들어감: memory-followup 브랜치의 충분성 검사(memoryinject followup, 기본 꺼짐) 커밋 안 된 작업.
+- 남은 아이디어(Librarian 참고): 재생성 갈래별 리비전 태그, 예산 부족 시 덜어 내는 순서.
+
+## 2026-11-30 · 0.4.0 (미배포, 버전 안 올림)
+- 신고 #44: 기록기 past 줄을 '본문·입력·로어북에 명시됐을 때만'으로(성격·나이로 짐작 금지). nsfwlife: L.pastIgnore·b.userSet이면 past 보고 무시, lifeView도 숨김, 횟수 0인 상대는 목록에서 뺌. lifecards 몸·마음 고치기: 성인 프로필 past 상대도 보이고 '지우기'(pastIgnore).
+- 신고 #45: memlog explain — 'API 키가 비어 있음'(리스 보조 모델이면 보조 모델 설정 안내).
+
 ## 2026-11-29 · feat/rune-overlay (v2.2.73 + memory 0.3.76)
 - app.js ctx.dialogAnywhere(fn(host)): Dusk 창 숨긴 채 root만 보이고 showContainer — 루네 창을 리스 화면 위에 바로(예전 본체면 Dusk 창 열고 띄움). mainDom 직접 그리기는 입력칸 값을 읽을 길이 없어 안 씀.
 - askui: 묻는 모델 dusk.rune.model = submodel(기본)|model|dusk(정리 노트). runeask RUNE_LORE 성격·말버릇·금지어·예시 대화 4개, [표정:…] → splitMood로 얼굴.

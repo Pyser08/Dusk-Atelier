@@ -228,6 +228,7 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
     relasting = true;
     try { await api.removeRisuReplacer("beforeRequest", beforeRequest); await api.addRisuReplacer("beforeRequest", beforeRequest); } catch { /* 순서만 못 바꿈 */ } finally { relasting = false; }
   }
+  beforeRequest[Symbol.for("dusk.lastHook")] = true;   // 장기기억의 맨 뒤 훅(data/lasthook.js)과 서로 밀어내지 않게
   async function hook() {
     if (hooked || !supported()) return hooked;
     try {
@@ -238,7 +239,7 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
       // 요청 훅은 등록 순서대로 불린다. Dusk의 다른 훅(장기 기억 등)이 나중에 붙어도 최종 프롬프트를 보도록 잠시 뒤 맨 뒤로 다시 단다.
       setTimeout(() => relast(), 5000);
       // 2.1.4: 애드온(장기 기억 등)은 5초보다 늦게 붙을 수 있다 → 다른 beforeRequest 훅이 붙을 때마다 다시 맨 뒤로(입력 내역이 최종 프롬프트를 세게)
-      if (typeof watchReplacers === "function" && !unwatch) unwatch = watchReplacers((type, fn) => { if (type === "beforeRequest" && fn !== beforeRequest) { clearTimeout(relastTimer); relastTimer = setTimeout(() => relast(), relastMs); } });
+      if (typeof watchReplacers === "function" && !unwatch) unwatch = watchReplacers((type, fn) => { if (type === "beforeRequest" && fn !== beforeRequest && !fn?.[Symbol.for("dusk.lastHook")]) { clearTimeout(relastTimer); relastTimer = setTimeout(() => relast(), relastMs); } });
     } catch (e) { log("훅 등록 실패", e?.message ?? e); }
     return hooked;
   }

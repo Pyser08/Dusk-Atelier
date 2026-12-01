@@ -48,6 +48,7 @@ test("2.2.6 게이지 배수·관계도 이전 턴을 찾는다", () => {
   assert.equal(findFeatures("게이지 배수")[0].t, "게이지 배수 (오를 때 · 내릴 때)");
   assert.ok(findFeatures("이전 턴").some((f) => f.t === "인물 관계도"));
   assert.equal(findFeatures("성인 항목 무작위")[0].t, "처음 등장 때 성인 항목 무작위로");
+  assert.equal(findFeatures("장르 로어")[0].t, "성적 취향 장르 로어");
   assert.equal(findFeatures("버셀")[0].t, "Jev 재정렬 (선택)");
 });
 test("‘동시 처리’로 찾으면 지난 대화 분석 속도 설정이 나온다 (2.2.11)", () => {
@@ -70,4 +71,9 @@ test("장기기억 0.3.20 갈래 보기를 찾는다", () => {
 test("인간다움: ‘묘사 지침’·‘캘린더’로 찾는다", () => {
   assert.ok(findFeatures("묘사 지침").some((f) => /묘사 지침/.test(f.t)));
   assert.ok(findFeatures("생일 약속").some((f) => /캘린더/.test(f.t)));
+  assert.ok(findFeatures("겉과 속").some((f) => /섞인 마음/.test(f.t)));
+  assert.ok(findFeatures("복합 감정").some((f) => /섞인 마음/.test(f.t)));
+  assert.ok(findFeatures("클리셰").some((f) => /버릇 교정/.test(f.t)));
+  assert.ok(findFeatures("BL").some((f) => /연애 범위/.test(f.t)));
+  assert.ok(findFeatures("제미나이 4 캐시").some((f) => /이어붙이기/.test(f.t)));
 });

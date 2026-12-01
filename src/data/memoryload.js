@@ -3,7 +3,8 @@
 // getFolder는 저장소 문자열을 매번 새로 파싱해 돌려주므로 사본을 따로 만들지 않는다.
 // 2.2.4 분기 채팅 기억 이어받기: 기억이 없는 채팅이 같은 봇의 다른 채팅에서 갈라져 나온 것이면(메시지가 그 채팅의 기록과 맞으면)
 //   그 채팅의 기억을 이어받는다. 갈라진 뒤의 기록은 이 채팅 메시지와 맞지 않아 대조(reconcile)에서 빠진다. 위키는 리수폿이 따로 복사한다.
-import { reconcile } from "../engine/memoryreconcile.js";
+import { reconcile, indexMessages } from "../engine/memoryreconcile.js";
+import { rescueAnchors } from "../engine/memanchor.js";
 import { logFailure } from "./memlog.js";
 
 const checked = new Map();   // 봇|채팅 → 확인한 메시지 수(같은 상태로는 다시 찾지 않는다)
@@ -15,7 +16,7 @@ export async function findForkParent(candidates, readFolder, messages, { min = 5
   let best = null;
   for (const c of candidates) {
     const parent = await readFolder(c.chatId); if (!hasMemory(parent)) continue;
-    const copy = structuredClone(parent); reconcile(copy, messages);
+    const copy = structuredClone(parent); rescueAnchors(copy, messages); reconcile(copy, messages);
     const live = alive(copy), far = live.some((x) => x.at >= 4);
     if (live.length >= min && far && (!best || live.length > best.n)) best = { chatId: String(c.chatId), n: live.length };
   }
@@ -42,6 +43,6 @@ export async function loadReconciled(store, chaId, chatId, messages, index = nul
     try { if (await inheritFromParent(store, String(chaId), String(chatId), messages, folder)) folder = await store.getFolder(String(chaId), String(chatId)); }
     catch (e) { logFailure({ area: "분기 기억 이어받기", title: "분기한 채팅이 원래 채팅의 기억을 이어받지 못했어요", error: e, fallback: "기억 없이 시작해요", ctx: { 채팅: String(chatId), 메시지: messages.length } }); }
   }
-  if (folder && Array.isArray(messages) && messages.length) reconcile(folder, messages, index);
+  if (folder && Array.isArray(messages) && messages.length) { const ix = index ?? indexMessages(messages); rescueAnchors(folder, messages, ix); reconcile(folder, messages, ix); }
   return folder;
 }

@@ -114,3 +114,9 @@ test("빈 틀은 그대로 넣어 켤 수 있고, 안내서는 SDK의 주요 이
   assert.match(addonRequestPrompt("글자 수 세기"), /글자 수 세기/);
   assert.match(addonRequestPrompt("고쳐", { existing: "CODE123" }), /CODE123/);
 });
+
+test("큰 커스텀 애드온(2MB 넘음)도 불러오고 그대로 내보낸다", async () => {
+  const { A } = setup(), code = `${addon("big", "1.0.0")}\n// ${"가".repeat(3e6)}`;
+  assert.equal((await A.importCustom(code)).id, "big"); assert.ok(A.runningCustom("big"));
+  assert.equal((await A.exportCustom("big")).code.length, code.length);
+});

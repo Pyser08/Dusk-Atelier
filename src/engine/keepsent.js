@@ -1,0 +1,45 @@
+// 보낸 글 그대로 유지 (12-01, 유저 결정): 봇 정규식이 '최근 응답에만 남기는' 블록(선택지·팁·상태창 등, 태그 종류 무관)을
+// 한 턴 뒤 지우면 그 응답 글이 바뀌어 지난 대화 캐시가 깨진다. 지난번 보낸 글에서 '지워지기만 한' 모양이면 보낸 글 그대로 쓴다.
+// 다시 생성·직접 고친 글(글이 더해지거나 바뀜)이나 30% 넘게 지운 글은 새 글. 최근 몇 개 채팅 메시지에만. 원본은 바꾸지 않는다.
+const isChat = (m) => (m?.role === "user" || m?.role === "assistant") && typeof m.memo === "string" && m.memo !== "" && m.memo !== "dusk-lore" && typeof m.content === "string";
+export const DROP_MAX = 0.3, DROP_RUNS = 8;
+
+// h가 s에서 몇 군데(최대 DROP_RUNS)를 지우기만 한 글인가
+export function dropOnly(s, h, { max = DROP_MAX, runs = DROP_RUNS } = {}) {
+  s = String(s ?? ""); h = String(h ?? "");
+  if (s === h || !s || h.length < s.length * (1 - max)) return false;
+  let i = 0, gaps = 0, inGap = false;
+  for (let j = 0; j < h.length; j++) {
+    while (i < s.length && s[i] !== h[j]) { i++; if (!inGap) { inGap = true; gaps++; if (gaps > runs) return false; } }
+    if (i >= s.length) return false;
+    i++; inGap = false;
+  }
+  return true;
+}
+
+// sent: Map(memo → 보낸 글)
+export function keepSent(messages, sent, { recent = Infinity } = {}) {   // 12-01: 한 번 되살린 응답은 계속(최근 6개로 묶었더니 밀려난 턴에 다시 깨짐)
+  const list = Array.isArray(messages) ? messages : [];
+  if (!sent?.size) return { messages: list, kept: 0 };
+  const idx = list.map((m, i) => (isChat(m) ? i : -1)).filter((i) => i >= 0).slice(-recent), pick = new Set(idx);
+  let kept = 0; const keys = [];
+  const out = list.map((m, i) => {
+    if (!pick.has(i)) return m;
+    const s = sent.get(m.memo); if (s == null || s === m.content || !dropOnly(s, m.content)) return m;
+    kept++; keys.push(m.memo); return { ...m, content: s };
+  });
+  return { messages: kept ? out : list, kept, keys };
+}
+
+// 실제로 보낸 요청에서 채팅 메시지 글을 기억한다(최근 keep개)
+export function recordSent(messages, sent, { keep = 400, prune = true } = {}) {
+  const chats = (Array.isArray(messages) ? messages : []).filter(isChat);
+  if (prune && chats.length) { const now = new Set(chats.map((m) => m.memo)); for (const k of [...sent.keys()]) if (!now.has(k)) sent.delete(k); }   // 지금 대화에 없는 메시지(지움·옛 대화 빼기)
+  for (const m of chats) { sent.delete(m.memo); sent.set(m.memo, m.content); }
+  while (sent.size > keep) sent.delete(sent.keys().next().value);
+  return sent;
+}
+
+// 새로고침 대비(12-01): 전부 저장하면 크다 → 한 번 되살린 메시지 + 최근 recent개(봇이 다음 턴에 지울 수 있는 것)만
+export const sentToJSON = (sent, kept = new Set(), recent = 8) => { const all = [...sent], tail = new Set(all.slice(-recent).map(([k]) => k)); return all.filter(([k]) => kept.has(k) || tail.has(k)); };
+export const sentFromJSON = (j) => new Map(Array.isArray(j) ? j.filter((e) => Array.isArray(e) && typeof e[0] === "string" && typeof e[1] === "string") : []);

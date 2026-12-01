@@ -133,7 +133,17 @@ async function start() {
     const legacy2 = await createLegacy(api);
     await api.registerButton({ name: TITLE, icon: ICON, iconType: "html", location: "hamburger" }, () => legacy2.open());
     await api.registerSetting(TITLE, () => legacy2.open(), ICON, "html");
-    dbw.ensure();   // 메뉴 등록 뒤 dbWrite를 미리 묻는다(PocketRisu 1.18.0, 2.2.68)
+    // 신고 #50 B3: Dusk를 끄면 메인 화면에 붙인 것(떠 있는 버튼·독·알림·상단 바)을 지운다. 호스트는 대신 지워 주지 않는다.
+  if (typeof api.onUnload === "function") {
+    try { await api.onUnload(async () => {
+      try { await fabHub?.hide?.(); } catch { /* 아래에서 직접 지움 */ }
+      try {
+        const d = typeof api.getRootDocument === "function" ? await api.getRootDocument() : null; if (!d) return;
+        for (let i = 0; i < 80; i++) { const el = await d.querySelector('body > [x-dusk], body > [data-dusk], [x-dusk="fab"], [x-dusk="tab"], [x-dusk^="stealth-"]'); if (!el) break; await el.remove(); }
+      } catch { /* 화면 권한이 없으면 붙인 것도 없다 */ }
+    }); } catch { /* 예전 호스트 */ }
+  }
+  dbw.ensure();   // 메뉴 등록 뒤 dbWrite를 미리 묻는다(PocketRisu 1.18.0, 2.2.68)
     return;
   }
   let app = null;
@@ -242,6 +252,7 @@ async function start() {
   app.ctx.loreRuntime = loreRuntime;
   app.ctx.loreLog = loreLog;
   app.ctx.turnInfo = turnInfo;
+  app.ctx.watchReplacers = replacerWatch ? (f) => replacerWatch.onAdded(f) : null;   // 애드온의 맨 뒤 훅이 다른 훅 등록을 안다
   Object.defineProperty(app.ctx, "cacheLayout", { configurable: true, get: () => app.ctx.ext.get("svc", "cachelayout") ?? null });
   app.ctx.chatMenu = chatMenu;
   for (const [k, id] of [["memory", "memory"], ["affhud", "affhud"], ["memoryButton", "memoryButton"]]) Object.defineProperty(app.ctx, k, { configurable: true, get: () => app.ctx.ext.get("svc", id) ?? null });

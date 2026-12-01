@@ -8,8 +8,14 @@ import { folderIdOf } from "../../../data/memorystore.js";
 import { readChat, readChar } from "../../../data/apiread.js";
 
 const LV = { ok: "rgba(110,200,140,.9)", info: "rgba(120,170,255,.9)", warn: "rgba(255,190,90,.95)" };
-async function vecBytes(api, chaId, chatId) {
-  try { const s = typeof api.getLocalPluginStorage === "function" ? await api.getLocalPluginStorage() : api.safeLocalStorage; const v = await s?.getItem?.("dusk.embed.vec.v1." + folderIdOf(chaId, chatId)); return typeof v === "string" ? v.length : 0; } catch { return 0; }
+async function vecBytes(api, chaId, chatId) {   // 신고 #50 B2: 조각 저장(<키>.m 목록 + <키>.xx) + 예전 한 덩어리 키
+  try {
+    const s = typeof api.getLocalPluginStorage === "function" ? await api.getLocalPluginStorage() : api.safeLocalStorage, k = "dusk.embed.vec.v1." + folderIdOf(chaId, chatId);
+    const len = async (x) => { const v = await s?.getItem?.(x); return typeof v === "string" ? v.length : 0; };
+    let n = await len(k); const m = await s?.getItem?.(k + ".m"); let shards = []; try { shards = JSON.parse(m)?.shards ?? []; } catch { shards = []; }
+    for (const x of shards) n += await len(k + "." + x);
+    return n;
+  } catch { return 0; }
 }
 export function userNamesOf(f) { return [f?.persona?.name, ...(f?.persona?.aliases ?? []), ...(f?.userAliases ?? [])].filter(Boolean).map(String); }
 

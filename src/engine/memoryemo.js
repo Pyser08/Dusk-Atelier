@@ -42,7 +42,7 @@ export function validateEmo(obj) {
 // gauge: 게이지 배수 {up, down}(gaugemult.js) — 변화량에 곱한다.
 // userGuard: 유저 편향 없애기(공정한 전개 + 코드 주사위)가 켜졌을 때 — {{user}}를 향한 이성적 호감이 오를 때는 반만, 약한 신호는 두 번 쌓여야, 관계 진도 상한 안에서만.
 // attrCap(from, to, {big, tags, lover}) → 이성적 호감 상한(2.2.6, memoryhuman.attractionCap). 사용자가 정한 값은 낮추지 않는다.
-export function applyEmo(folder, emos, anchor, now = Date.now(), { smooth = false, ceilingOf = null, isLover = null, gauge = null, userGuard = false, attrCap = null } = {}) {
+export function applyEmo(folder, emos, anchor, now = Date.now(), { smooth = false, ceilingOf = null, isLover = null, gauge = null, userGuard = false, attrCap = null, attrAllow = null } = {}) {
   folder.emo ??= {};
   const src = srcOf(anchor);
   let changed = 0;
@@ -52,6 +52,7 @@ export function applyEmo(folder, emos, anchor, now = Date.now(), { smooth = fals
     const lover = !!isLover?.(e.from, e.to);
     for (let [tag, d] of Object.entries(e.t)) {
       if (LOVER_TAGS.includes(tag) && !lover) continue;
+      if (tag === "attraction" && d > 0 && attrAllow && !attrAllow(e.from, e.to)) continue;   // 연애 범위 밖(예: BL 끔인데 남-남)이면 끌림이 오르지 않음
       if (gauge) { d = scaleDelta(d, gauge, { max: STEP_MAX, tag }); if (!d) continue; }
       const guarded = userGuard && tag === "attraction" && d > 0 && key(e.to) === "{{user}}";
       if (guarded) d = Math.max(1, Math.floor(d / 2));
@@ -123,10 +124,10 @@ export function summaryOf(tags) {
 export const hasEmo = (folder) => Object.values(folder?.emo ?? {}).some((p) => Object.keys(p?.tags ?? {}).length);
 
 // 주입 문장: 관련 있는 쌍 우선, 최근에 움직인 쌍 순.
-export function emoLines(folder, { limit = 5, relevant = null, now = null, eff = null } = {}) {
+export function emoLines(folder, { limit = 5, relevant = null, now = null, eff = null, allow = null } = {}) {
   const pairs = Object.values(folder?.emo ?? {}).filter((p) => Object.keys(p.tags ?? {}).length && (!relevant || relevant.has(key(p.from)) || relevant.has(key(p.to))));
   pairs.sort((a, b) => (b.log?.at(-1)?.at_ms ?? 0) - (a.log?.at(-1)?.at_ms ?? 0));
-  return pairs.slice(0, limit).map((p) => `- ${p.from} → ${p.to}: ${summaryOf(eff && now != null ? eff(p, now) : p.tags)}`);
+  return pairs.slice(0, limit).map((p) => { let t = eff && now != null ? eff(p, now) : p.tags; if (allow && !allow(p.from, p.to) && t?.attraction != null) { t = { ...t }; delete t.attraction; } return `- ${p.from} → ${p.to}: ${summaryOf(t)}`; }).filter((l) => !/:\s*$/.test(l));   // 연애 범위 밖 쌍은 끌림 값을 빼고 보낸다
 }
 // 다음 분석 입력에 넣을 현재 게이지(있을 때만, 최근에 움직인 쌍 n개).
 export function emoForPrompt(folder, n = 6, { now = null, eff = null } = {}) {

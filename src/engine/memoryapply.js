@@ -9,6 +9,7 @@ import { isTombed } from "./memorydelete.js";
 import { applyEmo, emoForPrompt, convertAffinity } from "./memoryemo.js";
 import { isLover, strayRisk } from "./lover.js";
 import { attractionCap } from "./memoryhuman.js";
+import { pairAllowed } from "./romancescope.js";
 import { filterHuman } from "./memedit.js";
 import { userAliasesFor } from "./useralias.js";
 import { othersAct } from "./actowner.js";
@@ -16,7 +17,7 @@ import { seedFromStart, seedFromTies, sourAttraction } from "./emoseed.js";
 import { applyRomance, orientCap } from "./romance.js";
 import { loverPairs, pairKey } from "./lover.js";
 import { applyPov, applyExp, takeSelf, isImportant, tensionKeys, noteTension, clearHints } from "./memoryinner.js";
-import { trustFields, mergeTrust, resolveConflicts, attrsForPrompt, currentState } from "./memorytrust.js";
+import { trustFields, mergeTrust, resolveConflicts, attrsForPrompt, currentState, addSide, isSideOnly } from "./memorytrust.js";
 import { coolEmo, applyHuman, stageCeiling } from "./memoryhuman.js";
 import { normalizeUserNames } from "./memoryuser.js";
 import { canonNameKo as canonName } from "./namekr.js";   // addon-rebuild: 한국 이름 성 한 글자(하연=지하연)까지 맞춤
@@ -61,7 +62,7 @@ export function findPersonKey(folder, name) {
 export const latestScene = (folder) => [...(folder.scenes ?? [])].reverse().find((s) => !s.orphan) ?? null;
 
 // anchor: {at, mid, h}. 반환: {records, upgraded, scene:'new'|'updated'|null}
-export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore = [], covered = null, storyDate = "", cool = true, userNames = [], smooth = false, gauge = null, userGuard = false, keepAhead = false } = {}) {
+export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore = [], covered = null, storyDate = "", cool = true, userNames = [], smooth = false, gauge = null, userGuard = false, keepAhead = false, romance = null } = {}) {
   result = normalizeUserNames(result, userAliasesFor(userNames, folder));   // 11-22: 영문 페르소나 이름의 한글 읽기·합칠 때 배운 이름도 {{user}}로   // 플레이어를 가리키는 이름은 모두 {{user}} 한 사람으로
   const named = normalizeKnownNames(result, folder); result = named.result;
   for (const [from, to] of named.moved) {   // 부른 이름을 별칭으로 남겨 다음부터 바로 찾고, 위키·Erosync·관계도도 같은 사람으로 본다
@@ -82,7 +83,7 @@ export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore
     prev.updated_ms = now; out.scene = "updated";
   }
   const sit = latestScene(folder)?.id ?? null;
-  const graded = gradeResponse((result?.people ?? []).filter((p) => !ign.has(key(p.name)) && !isCollectiveName(p.name)));   // 반·학년·동급생 같은 집단 이름은 인물로 만들지 않는다
+  const graded = gradeResponse((result?.people ?? []).filter((p) => !isSideOnly(p) && !ign.has(key(p.name)) && !isCollectiveName(p.name)));   // 반·학년·동급생 같은 집단 이름은 인물로 만들지 않는다
   const important = isImportant(graded, out.scene === "new");  // 3단계(관점·내면)는 중요한 응답에서만 받는다
   // 11-22: 남의 행동(다른 인물이 주어이고 이 인물이 안 나옴)은 이 인물 기억에 쌓지 않는다(engine/actowner.js)
   const allNames = [...new Set([...graded.map((p) => p.name), ...Object.values(folder?.people ?? {}).flatMap((p) => [p.name, ...(p.aliases ?? [])])])], uAliases = userAliasesFor(userNames, folder);
@@ -92,15 +93,20 @@ export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore
     if (!pk) { pk = key(e.name); folder.people[pk] = { name: e.name, aliases: [], pinned: false, records: [] }; }
     const person = folder.people[pk];
     if (isTombed(folder, pk, e.act)) continue;  // 사용자가 지운 기록은 다시 만들지 않음
-    const dup = findDuplicate(person.records, e.act, e.g);
+    const dup = findDuplicate(person.records.filter((r) => !r.side), e.act, e.g);
     if (dup) { reinforce(dup.dup, anchor); mergeTrust(dup.dup, e); if (important && takeSelf(dup.dup, e.self, dup.dup.g)) { out.self++; clearHints(folder, person.name); } if (e.keys?.length) dup.dup.keys = [...new Set([...(dup.dup.keys ?? []), ...e.keys])].slice(0, 4); if (e.know?.length && !dup.dup.know) dup.dup.know = e.know; if (dup.upgrade && !dup.dup.user) { dup.dup.g = e.g; dup.dup.score = Math.max(dup.dup.score ?? 0, e.score); out.upgraded++; } continue; }
     const nr = { id: rid("r"), ...anchor, act: e.act, g: e.g, score: e.score, p: e.p, s: e.s, r: e.r, sit, user: false, pin: false, at_ms: now, orphan: false, ...(e.when ? { when: e.when } : {}), ...(e.know?.length ? { know: e.know } : {}), ...(e.keys?.length ? { keys: e.keys } : {}), ...trustFields(e, anchor) };
-    const cr = resolveConflicts(person.records, nr, { now });  // 같은 속성의 옛 기록과 비교(변화·조건부·모순·보류)
+    const cr = resolveConflicts(person.records.filter((r) => !r.side), nr, { now });  // 같은 속성의 옛 기록과 비교(변화·조건부·모순·보류)
     out.conflicts.push(...cr.verdicts.map((v) => ({ ...v, person: person.name, id: nr.id })));
     if (cr.alerts.length) { out.alerts.push(...cr.alerts.map((a) => ({ ...a, person: person.name }))); folder.alerts = [...(folder.alerts ?? []), ...cr.alerts.map((a) => ({ ...a, person: person.name, at_ms: now }))].slice(-20); }
     if (important && takeSelf(nr, e.self, e.g)) { out.self++; clearHints(folder, person.name); }
     person.records.push(nr);
     out.records++;
+  }
+  // 2단계 속성: 등급·응답당 개수 제한과 상관없이, 이미 있는 인물에만 행동 기록과 따로 남긴다
+  for (const e of (result?.people ?? []).filter((p) => isSideOnly(p) && !ign.has(key(p.name)))) {
+    const pk = findPersonKey(folder, e.name); if (!pk || isTombed(folder, pk, e.act)) continue;
+    addSide(folder.people[pk].records, { id: rid("r"), ...anchor, act: e.act, g: "D", score: 0, p: 1, s: 0, r: 0, sit, user: false, pin: false, at_ms: now, orphan: false, side: true, ...trustFields(e, anchor) }, { now });
   }
   out.rel = applyRel(folder, result?.rel, anchor, now);
   const loversBefore = new Set(loverPairs(folder).map((p) => pairKey(p.a, p.b)));   // 2.2.6 사귀기 시작·헤어짐을 알려고
@@ -108,7 +114,8 @@ export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore
   out.tieSeed = seedFromTies(folder, anchor, now);   // 2.2.6 관계가 밝혀졌는데 감정이 비어 있으면 관계에 맞는 처음 값으로
   const tBefore = tensionKeys(folder);
   if (cool && anchor?.at != null) out.cooled = coolEmo(folder, anchor.at, now);   // v1.8.3: 시간이 지나 식은 감정을 먼저 반영(변화량이 식은 값에 더해지게)
-  out.emo = applyEmo(folder, result?.emo, anchor, now, { smooth, ceilingOf: smooth || userGuard ? (a, b) => stageCeiling(folder, a, b, anchor?.at ?? 0) : null, userGuard, isLover: (a, b) => isLover(folder, a, b), gauge, attrCap: (a, b, o) => { const sr = strayRisk(folder, a); o = { ...o, orient: orientCap(folder, a, b) }; return attractionCap(folder, a, b, anchor?.at ?? 0, sr && sr.partner && String(sr.partner).toLowerCase().replace(/\s+/g, "") !== String(b).toLowerCase().replace(/\s+/g, "") ? { ...o, big: true } : o); } });   // 2.2.6 바람 가능성이면 다른 사람에게 끌림이 한 단계 쉽게
+  const attrAllow = (a, b) => pairAllowed(folder, a, b, romance);   // 연애 범위(기본 BL 끔)
+  out.emo = applyEmo(folder, result?.emo, anchor, now, { attrAllow, smooth, ceilingOf: smooth || userGuard ? (a, b) => stageCeiling(folder, a, b, anchor?.at ?? 0) : null, userGuard, isLover: (a, b) => isLover(folder, a, b), gauge, attrCap: (a, b, o) => { const sr = strayRisk(folder, a); o = { ...o, orient: orientCap(folder, a, b) }; return attractionCap(folder, a, b, anchor?.at ?? 0, sr && sr.partner && String(sr.partner).toLowerCase().replace(/\s+/g, "") !== String(b).toLowerCase().replace(/\s+/g, "") ? { ...o, big: true } : o); } });   // 2.2.6 바람 가능성이면 다른 사람에게 끌림이 한 단계 쉽게
   out.sour = sourAttraction(folder, anchor, now, { gauge });   // 2.2.6 호감이 바닥이면 끌림이 천천히 식음
   out.romance = applyRomance(folder, result?.emo, loversBefore, anchor, now, { gauge }).events;   // 2.2.6 고백·사귐·이별·재회·질투·연적·연표   // 2.2.6 소유욕·독점욕은 애인만, 게이지 배수   // 2.2.4 게이지 조화(단계별 분석 켠 기본 경로)
   if (important) { out.pov = applyPov(latestScene(folder), result?.pov, now); out.exp = applyExp(folder, result?.exp, anchor, now); }
@@ -142,7 +149,7 @@ export function knownPeople(folder, limit = 30, text = "") {
   const named = (p) => !!t && [p.name, ...(p.aliases ?? []), ...String(p.name ?? "").split(/\s+/).filter((x) => x.length >= 2)].some((n) => n && t.includes(String(n).toLowerCase().replace(/\s+/g, "")));
   return Object.values(folder.people).filter((p) => (p.records ?? []).some((r) => !r.orphan))
     .map((p) => ({ p, s: (named(p) ? 1e9 : 0) + lastAt(p) })).sort((a, b) => b.s - a.s).slice(0, limit).map((x) => x.p)
-    .map((p) => { const st = currentState(p); return { name: p.name, aliases: p.aliases ?? [], last: [...p.records].reverse().find((r) => !r.orphan)?.act ?? "", ...(st ? { state: st.v } : {}), ...(attrsForPrompt(p).length ? { attrs: attrsForPrompt(p) } : {}) }; });
+    .map((p) => { const st = currentState(p); return { name: p.name, aliases: p.aliases ?? [], last: [...p.records].reverse().find((r) => !r.orphan && !r.side)?.act ?? "", ...(st ? { state: st.v } : {}), ...(attrsForPrompt(p).length ? { attrs: attrsForPrompt(p) } : {}) }; });
 }
 export const emoStateFor = emoForPrompt;
 export { gradeRank };

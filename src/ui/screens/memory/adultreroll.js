@@ -7,6 +7,7 @@ import { editMetricValue } from "../../../engine/personedit.js";
 import { withRolledSexual } from "../../../engine/nsfwprofile.js";
 import { regenerate } from "./nsfwcard.js";
 import { editFolder, policyOf } from "./people.js";
+import { genderOf } from "../../../engine/gender.js";
 
 // addon-rebuild: 다시 뽑기 동작만 따로(성적 욕망·이상성향 카드 우상단 단추가 부른다)
 export async function rerollAdult(env, doc, redraw) {
@@ -20,7 +21,7 @@ export async function rerollAdult(env, doc, redraw) {
       let n = 1, msg = [];
       await editFolder(env, (f) => {
         f.adultSeedRoll ??= {}; n = f.adultSeedRoll[doc.id] = (f.adultSeedRoll[doc.id] ?? 0) + 1;
-        if (opt.desires || opt.kinks) msg.push(`후보 ${rerollWikiCandidates(f.wiki, doc.id, opt, n, undefined, f.adultLocks)}개`);
+        if (opt.desires || opt.kinks) msg.push(`후보 ${rerollWikiCandidates(f.wiki, doc.id, opt, n, undefined, f.adultLocks, genderOf(f, f.wiki?.documents?.[doc.id] ?? doc) ?? null)}개`);
         const name = doc.title || doc.id, salt = `#${n}`, d = f.wiki?.documents?.[doc.id];
         for (const [slot, val, label] of [["openness.score", opt.lewd ? seedLewd(opt, name, policyOf(env, "openness.score"), salt) : null, "음란도"], ["affinity.taste_band", opt.first ? seedFirst(opt, name, salt) : null, "첫인상"]]) {
           if (val == null) continue;

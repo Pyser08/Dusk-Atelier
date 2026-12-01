@@ -1,6 +1,11 @@
 // 장기기억·관계도 애드온(2.0.0): 장기 기억(기록·주입·턴 흐름·리수폿 위키), 인물 관계도, 회귀, 호감도 HUD.
 // 저장 데이터·설정 키(dusk.mem.v3.*, risupot.*, dusk.ui.memoryButton 등)는 그대로라 애드온을 다시 받으면 이어서 써요.
 // 요청 훅(beforeRequest 주입)이 있어요(hooks:true). 코어 2.0.0 로더가 끌 때 훅을 떼 주므로 업데이트도 바로 적용돼요.
+import { createLastHook } from "../../src/data/lasthook.js";
+import { createHostToast } from "../../src/ui/toast.js";
+import { createCacheView } from "../../src/data/cacheview.js";
+import { createPrices } from "../../src/data/prices.js";
+import { copyText } from "../../src/ui/dom.js";
 import { seedWikiNow, syncOrientNow } from "../../src/data/adultseed.js";
 import { ensureProfiles } from "../../src/data/profileseed.js";
 import { applyNsfwTurn } from "../../src/data/nsfwturn.js";
@@ -107,6 +112,13 @@ export async function activate(api, ctx) {
     if (typeof t !== "string" || typeof d !== "string" || !d.startsWith(t)) return d;
     return (await names.link(t)) + d.slice(t.length) + (await names.scene(t));
   };
+  // 11-30 응답 아래 캐시 상자(로어북 상자 아래)·캐시 진단 실제 값
+  let hostToast = null;   // 채팅 중에도 보이게 리스 화면에 띄운다(권한이 없으면 Dusk 창 알림)
+  const cacheView = memory.injector?.gemTail ? createCacheView(api, { tail: memory.injector.gemTail, ensureDoc: () => names.ensureDoc(), notify: async (t) => { const d = await names.ensureDoc().catch(() => null); if (!d || !(await (hostToast ??= createHostToast(() => d)).show({ title: "캐시가 이어지지 않았어요", text: t, action: "눌러서 닫기", icon: "⚡", ms: 9e3, compact: true }))) toast(t); }, log, onRecord: (r, t) => logEvent({ area: r.gemini ? "Gemini 캐시" : "프롬프트 캐시", title: t }),
+    prices: (() => { const pr = createPrices(api, { log }); return () => pr.get(); })(), copy: (t) => copyText(t),   // 12-01 응답 비용·아낀 값, 복사
+    say: async (t) => { const d = await names.ensureDoc().catch(() => null); if (!d || !(await (hostToast ??= createHostToast(() => d)).show({ title: "Dusk", text: t, action: "눌러서 닫기", icon: "⚡", ms: 4e3, compact: true }))) toast(t); } }) : null;
+  memory.cacheView = cacheView;
+  const lastHook = memory.injector?.finalRequest ? createLastHook(api, (m, t) => memory.injector.finalRequest(m, t), { watch: app.watchReplacers, log }) : null;
   const affhud = createAffHud(api, { store: memory.store, link: memory.link });
   setUserPromptProvider(() => memory.userPrompts());
   // Erosync가 있으면 지난 대화 분석 끝에 성향 분석을 한 번(이미 있으면 그대로)
@@ -149,6 +161,8 @@ export async function activate(api, ctx) {
       { id: "dusk-qt-diary", key: "diary", title: "인물 일기", open: () => openTab("memory").then(() => import("../../src/ui/screens/memory/extracards.js")).then((x) => x.openDiaryHere(app)).catch((e) => log(`일기 창 열기 실패: ${e?.message ?? e}`)) }
     ]));
   })().catch((e) => log(`채팅 메뉴 바로가기 실패 ${e?.message ?? e}`));
+  lastHook?.start().then((ok) => { if (ok) memory.injector.setFinal(true); }).catch((e) => log(`맨 뒤 요청 훅 실패: ${e?.message ?? e}`));
+  cacheView?.start().catch((e) => log(`캐시 표시 시작 실패: ${e?.message ?? e}`));
   affhud.start().catch((e) => log(`호감도 HUD 시작 실패: ${e?.message ?? e}`));
   if (!app.memoryForTest) memory.start().catch((e) => log(`장기기억 시작 실패: ${e?.message ?? e}`));   // 시험에서 끼운 기억은 이미 준비된 것으로 본다
   memBtn.start().catch((e) => log(`관계도 버튼 시작 실패: ${e?.message ?? e}`));
@@ -159,6 +173,8 @@ export async function activate(api, ctx) {
       for (const f of menuOff) await f?.().catch?.(() => {});
       setUserPromptProvider(() => null);
       await memBtn.hide?.().catch?.(() => {});
+      memory.injector?.setFinal?.(false); await lastHook?.stop().catch(() => {});
+      await cacheView?.stop().catch(() => {});
       await affhud.stop?.().catch(() => {});
       await memory.stop?.().catch(() => {});
     }

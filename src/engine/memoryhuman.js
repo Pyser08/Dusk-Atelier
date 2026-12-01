@@ -405,7 +405,7 @@ export function humanRules({ beliefs = false } = {}) {
 }
 
 // ── 인물 위키 화면용 (v1.8.3 개편) ──
-import { ATTR_CATS } from "./memorytrust.js";
+import { ATTR_CATS, sideKey } from "./memorytrust.js";
 const GRADE_RANK = { A: 0, B: 1, C: 2, D: 3 };
 const live = (r) => r && !r.orphan && r.valid !== false;
 // 화면에서 쓰는 '지금' 위치: 마지막으로 분석한 응답(없으면 가장 늦은 기록·장면).
@@ -470,12 +470,12 @@ export function changesOf(person, limit = 6) {
 }
 export function currentAttrs(person, limit = 8) {
   const last = new Map();
-  for (const r of [...(person?.records ?? [])].sort((a, b) => (a.at ?? 0) - (b.at ?? 0))) if (live(r) && r.attr && r.attr.tm !== "past") last.set(`${r.attr.c}|${r.attr.k}`, r);
+  for (const r of [...(person?.records ?? [])].sort((a, b) => (a.at ?? 0) - (b.at ?? 0))) if (live(r) && r.attr && r.attr.tm !== "past") last.set(r.side ? sideKey(r.attr) : `${r.attr.c}|${r.attr.k}`, r);
   return [...last.values()].slice(-limit).map((r) => ({ id: r.id, c: r.attr.c, label: ATTR_CATS[r.attr.c] ?? r.attr.c, k: r.attr.k, v: r.attr.v }));
 }
 export function momentsOf(person, now, { limit = 6, forgetAfter = 150 } = {}) {
   const earlier = earlierIds(person);
-  return (person?.records ?? []).filter(live).sort((a, b) => (GRADE_RANK[a.g] ?? 4) - (GRADE_RANK[b.g] ?? 4) || (b.at ?? 0) - (a.at ?? 0)).slice(0, limit)
+  return (person?.records ?? []).filter((r) => live(r) && !r.side).sort((a, b) => (GRADE_RANK[a.g] ?? 4) - (GRADE_RANK[b.g] ?? 4) || (b.at ?? 0) - (a.at ?? 0)).slice(0, limit)
     .map((r) => ({ r, earlier: earlier.has(r.id), vague: fading(r, now, forgetAfter) }));
 }
 

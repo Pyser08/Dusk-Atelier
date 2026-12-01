@@ -44,7 +44,7 @@ test("2단계: 호칭·속성·확신·키워드·속마음, 가벼운 모드는
   const full = fromStage2(parseLines(txt), "민지", {});
   assert.equal(full.entry.kd, "f"); assert.equal(full.entry.fc, "H"); assert.deepEqual(full.entry.keys, ["열쇠", "옥상", "비밀"]);
   assert.deepEqual(full.talk, [{ from: "민지", to: "{{user}}", call: "선배", tone: "formal" }]);
-  assert.equal(full.entry.self.feel, "불안"); assert.equal(full.rift.length, 1); assert.equal(full.entry.attr[0].k, "직업");
+  assert.equal(full.entry.self.feel, "불안"); assert.equal(full.rift.length, 1); assert.equal(full.attrs[0].k, "직업"); assert.equal(full.entry.attr, undefined);
   const light = fromStage2(parseLines(txt), "민지", { light: true });
   assert.equal(light.entry.self, undefined); assert.equal(light.rift.length, 0);
 });

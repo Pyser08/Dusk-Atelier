@@ -2,7 +2,7 @@
 import { parseJson } from "./memoryprompt.js";
 export const DIGEST_MIN_RECORDS = 20, DIGEST_MIN_RUNS = 10, KEEP_RECENT = 5;
 
-export const undigested = (p) => (p.records ?? []).filter((r) => !r.orphan && !r.digested && (r.g === "D" || r.g === "C") && !r.pin);
+export const undigested = (p) => (p.records ?? []).filter((r) => !r.orphan && !r.side && !r.digested && (r.g === "D" || r.g === "C") && !r.pin);
 export function needsDigest(person, runs) {
   if (person.digestUser) return false;  // 사용자가 편집한 digest는 덮어쓰지 않음
   if (person.digestStale) return true;  // 기록 삭제 뒤 재요약(v1.6.5)

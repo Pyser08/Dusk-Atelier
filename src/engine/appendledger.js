@@ -1,0 +1,88 @@
+// 이어붙이기 기록 (12-01, Gemini 4 전용, 유저 지시): Gemini 4 자동 캐시는 '직전 요청 전체'(끝 2,050토큰은 봐줌)가 새 요청 앞부분일 때만 걸린다.
+// 매 턴 마지막 내 말 앞으로 옮기던 Dusk 글(기억·위키·이야기 시간·마음 줄 등 TAIL_MARK 글)을 이번 턴엔 대화 끝(대화 감싸개 앞)에 넣고,
+// 다음 턴부터는 그 턴의 내 말 바로 앞에 보냈던 글자 그대로 다시 넣는다 → 새 요청 = 직전 요청 + 덧붙인 것.
+// 이미 앞 블럭에 있는 줄은 빼고 새·바뀐 줄만 넣는다(TokenSaver 방식). 앞쪽 대화가 빠지거나 한도를 넘으면 새로 시작. 원본은 바꾸지 않는다.
+import { TAIL_MARK } from "./gemtail.js";
+export const LEDGER_HEAD = "[Dusk · notes for this turn — earlier Dusk notes above still apply unless changed here]\n";
+export const LEDGER_SHORT = "[Dusk · notes for this turn — background, not the user's words]\n";   // 두 번째 블럭부터(같은 안내 반복 안 함)
+// 머리줄 짧은 이름: "[Dusk Memory — 안내…]" → "[Dusk Memory]"
+const shortHead = (h) => { const m = h.trim().match(/^\[([^\]]*?)(?:\s+[—–-]\s+|[.:]\s)/); return m ? `[${m[1].trim()}]` : h.trim(); };
+export const isGen4 = (model) => /(^|\/)gemini-4|hydrogen|argon|carbon|neon/i.test(String(model ?? ""));
+const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+const isTail = (m) => m?.role === "user" && typeof m.content === "string" && m.content.startsWith(TAIL_MARK.trim());
+const isBlock = (m) => m?.role === "user" && typeof m.content === "string" && m.content.startsWith(LEDGER_SHORT.trim().slice(0, -1));
+const isChat = (m) => (m?.role === "user" || m?.role === "assistant") && typeof m.memo === "string" && m.memo !== "" && m.memo !== "dusk-lore" && !isTail(m) && !isBlock(m);
+const keyOf = (m) => `${m.role[0]}:${m.memo || hash(String(m.content ?? ""))}`;
+
+export function createLedger({ maxChars = 90000 } = {}) { return { first: null, order: [], blocks: new Map(), maxChars, statics: new Set() }; }
+// 대화 뒤의 큰 고정 지침(프리셋 Feedback·Tags 등): 직전 요청에도 글자까지 같게 있던 것만 대화 앞(대화 감싸개 여는 칸 앞)으로 한 번만 옮긴다.
+// 갈라진 뒤에 남는 글을 감싸개·내 말 정도로 줄이려는 것(12-01 실측: 남은 글 3,365토큰 대부분이 고정 지침). 글은 빼지 않는다.
+export const STATIC_MIN = 400;
+const WRAP = /^\s*<\/?[^<>\n]{1,40}>|<\/?[^<>\n]{1,40}>\s*$/;   // 감싸개를 여닫는 태그가 붙은 칸은 옮기면 구조가 깨진다(12-01 실측: </Others Info> Note)
+const tagCell = (m) => m?.role === "user" && typeof m.content === "string" && /^\s*<[^<>]{1,40}>\s*$/.test(m.content);
+const clear = (L, first) => { L.first = first; L.order = []; L.blocks = new Map(); };
+
+// 이번 Dusk 글에서 앞 블럭에 이미 있는 줄을 뺀다. 머리줄([…])은 아래 줄이 하나라도 남을 때만
+function freshText(tails, seen) {
+  const parts = [];
+  for (const t of tails) {
+    const lines = t.content.slice(TAIL_MARK.trim().length).replace(/^\n/, "").split("\n");
+    const lab = /^\(§\d · /.test(lines[0] ?? "") ? lines.shift() : null;   // §표시(gemtail LABEL): 앞 블럭에 있으면 뺀다
+    const head = /^\s*\[/.test(lines[0] ?? "") ? lines.shift() : null;
+    const kept = lines.filter((l) => !l.trim() || !seen.has(l.trim()));
+    const h = head != null && seen.has(head.trim()) ? shortHead(head) : head;   // 앞에서 본 안내 머리줄은 이름만
+    const l2 = lab != null && !seen.has(lab.trim()) ? lab : null;
+    if (kept.some((l) => l.trim())) parts.push([l2, h, ...kept].filter((x) => x != null).join("\n").trim());
+    else if (head && !lines.length && !seen.has(head.trim())) parts.push(head.trim());
+  }
+  return parts.join("\n\n");
+}
+
+export function appendLedger(messages, L) {
+  const src = Array.isArray(messages) ? messages : [];
+  const tails = src.filter(isTail); if (!tails.length || !L) return { messages: src, reset: false };
+  const list = src.filter((m) => !isTail(m) && !isBlock(m));
+  const lu = list.findLastIndex((m) => m?.role === "user" && isChat(m)); if (lu < 0) return { messages: src, reset: false };
+  const end = list.findLastIndex((m, i) => i < lu && isChat(m)); if (end < 0) return { messages: src, reset: false };
+  const chats = list.filter((m, i) => i < lu && isChat(m)).map(keyOf), cur = keyOf(list[lu]), have = new Set(chats);
+  let reset = false;
+  const past = L.order.filter((k) => k !== cur);
+  if (L.first !== chats[0] || past.some((k) => !have.has(k))) { reset = L.order.length > 0; clear(L, chats[0]); }
+  const size = () => [...L.blocks].reduce((n, [k, v]) => n + (k === cur ? 0 : v.length), 0);
+  const seen = () => new Set([...L.blocks].filter(([k]) => k !== cur).flatMap(([, v]) => v.split("\n").map((l) => l.trim()).filter(Boolean)));
+  let text = freshText(tails, seen());
+  if (size() + text.length > L.maxChars && L.order.length) { reset = true; clear(L, chats[0]); text = freshText(tails, seen()); }
+  const block = text ? ([...L.blocks].some(([k, v]) => k !== cur && v) ? LEDGER_SHORT : LEDGER_HEAD) + text : "";
+  if (!L.blocks.has(cur)) L.order.push(cur);
+  L.blocks.set(cur, block);
+  // 칸 → [제자리에 남길 글, 옮길 지침 글]. 감싸개 태그로 시작하는 칸은 태그만 남기고 뒤 글을 옮긴다(12-01: </Current Input> Warning·</Others Info> Note)
+  const parts = (m, i) => {
+    if (!(i > end && i !== lu && m?.role === "user" && typeof m.content === "string" && !isChat(m))) return null;
+    const w = m.content.match(/^(\s*<\/?[^<>\n]{1,40}>)([\s\S]*)$/);
+    if (w) { const body = w[2].replace(/^\s+/, ""); return body.length >= STATIC_MIN / 2 && !/<\/?[^<>\n]{1,40}>\s*$/.test(body) ? [w[1].trim(), body] : null; }
+    return m.content.length >= STATIC_MIN && !WRAP.test(m.content) ? ["", m.content] : null;
+  };
+  const prevStatics = L.statics ?? new Set(), split = new Map();
+  list.forEach((m, i) => { const p = parts(m, i); if (p) split.set(i, p); });
+  const moving = new Set([...split].filter(([, p]) => prevStatics.has(p[1])).map(([i]) => i));
+  L.statics = new Set([...split.values()].map((p) => p[1]));
+  let front = list.findIndex(isChat); while (front > 0 && tagCell(list[front - 1])) front--;
+  const out = [];
+  list.forEach((m, i) => {
+    if (i === front) for (const j of moving) out.push({ role: "user", content: split.get(j)[1] });
+    if (moving.has(i)) { const keep = split.get(i)[0]; if (keep) out.push({ ...m, content: keep }); return; }
+    if (i < lu && isChat(m) && m.role === "user") { const b = L.blocks.get(keyOf(m)); if (b) out.push({ role: "user", content: b }); }
+    out.push(m);
+    if (i === end && block) out.push({ role: "user", content: block });
+  });
+  return { messages: out, reset };
+}
+
+// 새로고침 대비(12-01): 채팅별로 저장했다 되살린다. 모양이 이상하면 null(→ 새로 시작)
+export const ledgerToJSON = (L) => ({ v: 1, first: L.first, order: [...L.order], blocks: [...L.blocks], maxChars: L.maxChars, statics: [...(L.statics ?? [])] });
+export function ledgerFromJSON(j) {
+  if (!j || j.v !== 1 || !Array.isArray(j.order) || !Array.isArray(j.blocks)) return null;
+  const ok = (a) => Array.isArray(a) && a.length === 2 && typeof a[0] === "string" && typeof a[1] === "string";
+  if (!j.blocks.every(ok) || !j.order.every((k) => typeof k === "string")) return null;
+  return { first: typeof j.first === "string" ? j.first : null, order: j.order, blocks: new Map(j.blocks), maxChars: Number(j.maxChars) > 0 ? Number(j.maxChars) : 90000, statics: new Set((j.statics ?? []).filter((s) => typeof s === "string")) };
+}

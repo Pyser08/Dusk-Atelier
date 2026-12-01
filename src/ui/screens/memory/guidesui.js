@@ -18,6 +18,39 @@ export function guidesRow(ctx, idx, save) {
   switchEl(on, { label: "묘사 지침", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.guides = v; }); } }));
 }
 
+// 0.4.0 마음 충돌: 섞인 감정·겉과 속을 행동 한 줄로(기본 켬)
+export function heartRow(idx, save) {
+  const on = idx.settings?.inject?.heart !== false;
+  return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "섞인 마음 (겉과 속)"),
+    h("small", null, "반가움과 서운함처럼 반대 마음이 함께 클 때, 성격·장면에 맞춰 겉으로 드러나는 행동을 한 줄 넣어요. 충돌이 있을 때만, 인물 2명까지. 성인 장면 포함, ‘나 위키 문서’를 켜면 내 쪽 마음도. AI 호출은 늘지 않아요.")),
+  switchEl(on, { label: "섞인 마음", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.heart = v; }); } }));
+}
+
+// 0.4.0 버릇 교정: 최근 응답에서 실제로 반복된 버릇만 다음 턴에 짧게 바로잡기(기본 켬)
+export function quirkRow(idx, save) {
+  const on = idx.settings?.inject?.quirks !== false;
+  return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "버릇 교정"),
+    h("small", null, "최근 응답에서 같은 클리셰·내 입력 되풀이·늘 같은 문단 순서가 반복되면, 다음 응답에 고쳐 쓰라는 짧은 지시를 3줄까지 넣어요. 반복된 것만, 한 번 지시하면 몇 턴 쉬어요. AI 호출은 늘지 않아요.")),
+  switchEl(on, { label: "버릇 교정", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.quirks = v; }); } }));
+}
+
+// 연애 범위: 어떤 성별 조합에 이성적 호감·썸·질투를 허용할지(기본 이성애·GL 켬, BL 끔)
+export function romanceRow(idx, save) {
+  const s = idx.settings?.inject?.romance ?? {}, cur = { hetero: s.hetero !== false, gl: s.gl !== false, bl: s.bl === true };
+  const sw = (k, label) => switchEl(cur[k], { label, onChange: (v, el) => { setSwitch(el, v); cur[k] = v; save((st) => { st.inject ??= {}; st.inject.romance = { ...cur }; }); } });
+  return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "연애 범위"),
+    h("small", null, "어떤 조합에 이성적 호감·썸·질투를 쌓고 넣을지 정해요. 꺼진 조합은 끌림이 오르지 않고, 모델에도 그 조합은 우정·존중으로만 그리라고 한 줄 알려요. 동물이 나에게 반하는 것도 막아요. 성별을 모르는 인물은 그대로예요. AI 호출은 늘지 않아요."),
+    h("span", { style: "display:flex;gap:14px;flex-wrap:wrap;margin-top:8px" }, ...[["hetero", "이성애"], ["gl", "GL (여-여)"], ["bl", "BL (남-남)"]].map(([k, l]) => h("label", { style: "display:inline-flex;align-items:center;gap:6px", "data-romance": k }, sw(k, l), h("span", null, l))))));
+}
+
+// 12-01 Gemini 4 이어붙이기(기본 켬)
+export function appendRow(idx, save) {
+  const on = idx.settings?.inject?.appendCache !== false;
+  return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "Gemini 4 캐시 이어붙이기"),
+    h("small", null, "Gemini 4는 지난 요청 전체가 이어질 때만 캐시돼요. 켜면 기억·위키 같은 Dusk 글을 그 턴 자리에 남겨 다음 요청이 앞 요청에 덧붙기만 하게 해요. 새로 생기거나 바뀐 줄만 더해요. 매 턴 똑같은 큰 프리셋 지침은 대화 앞으로 한 번만 옮겨요. Gemini 4 요청에만 적용되고, 프롬프트 순서가 바뀌어 답이 조금 달라질 수 있어요.")),
+  switchEl(on, { label: "Gemini 4 캐시 이어붙이기", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.appendCache = v; }); } }));
+}
+
 async function openGuides(ctx, idx, save) {
   const { GUIDES } = await import("../../../data/guidelib.js");
   const g = idx.settings?.guides ?? {}, off = new Set(g.off ?? []);

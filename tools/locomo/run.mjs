@@ -12,6 +12,7 @@ import { createMemoryRunner } from "../../src/data/memoryrunner.js";
 import { createMemoryInjector } from "../../src/data/memoryinject.js";
 import { insertBlock } from "../../src/engine/memoryinject.js";
 import { createEmbedder } from "../../src/data/embed.js";
+import { fitGemini } from "../../src/engine/gemtail.js";
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, all) => (v.startsWith("--") ? [...a, [v.slice(2), all[i + 1]?.startsWith("--") || all[i + 1] == null ? "1" : all[i + 1]]] : a), []));
 const CONV = Number(args.conv ?? 0), OUT = args.out ?? "locomo-out", PHASE = args.phase ?? "all", LIMIT = Number(args.limit ?? Infinity);
@@ -110,7 +111,7 @@ await store.updateIndex((i) => { i.settings.minChars = MIN_CHARS; i.settings.con
 const quiet = (...a) => { if (process.env.DEBUG) console.log("[dusk]", ...a); };
 const runner = createMemoryRunner(api, { store, log: quiet, notify: () => {}, call: (msgs) => chat("aux", AUX, msgs, { maxTokens: 32000 }) });
 const embedder = EMBED ? createEmbedder(api, { log: quiet }) : null;
-if (embedder) await embedder.save({ on: true, key: "proxy-injected", timeoutMs: 20000 });
+if (embedder) await embedder.save({ on: true, key: process.env.VOYAGE_API_KEY || "proxy-injected", timeoutMs: 20000 });
 // --jev: 원문 회상 후보를 Jev(고르기 모델, OpenRouter /systemone)로 재정렬 — Jev 2.0 judgeMem과 같은 질문·기준
 const RANK = ["unrelated", "background", "useful", "answers it"];
 const jevStat = { calls: 0, cost: 0, ms: 0, fail: 0, tokens: 0 };
@@ -207,9 +208,10 @@ async function qa() {
   const rows = await pool(qs, async (q, k) => {
     const question = { role: "user", data: q.question, speaker: A };
     const base = MEM_ONLY ? [{ role: "system", content: sysMem }, { role: "user", content: `${A}: ${q.question}` }] : [{ role: "system", content: sysPrompt }, ...toApi(recent), { role: "user", content: `${A}: ${q.question}` }];
-    chatObj.message = [...messages, question];
-    const c = await injector.compose({ character, chat: chatObj }, { mark: false });
-    const withMem = c?.text ? insertBlock(base, c.text, c.position ?? "end") : base;
+    // 질문마다 대화 사본을 쓴다: 여러 질문을 동시에 돌리므로 chatObj를 같이 쓰면 다른 질문의 기억 블록을 받는다(11-30 발견 — 처음 6문항이 모두 6번째 질문의 블록이었다)
+    const c = await injector.compose({ character, chat: { ...chatObj, message: [...messages, question] } }, { mark: false });
+    const withMem0 = c?.text ? insertBlock(base, c.text, c.position ?? "end") : base;
+    const withMem = args.fit === "1" ? fitGemini(withMem0) : args.fit === "raw" ? fitGemini(withMem0, { label: false }) : withMem0;   // --fit 1: 캐시 변환+순서 보강(§·목차), --fit raw: 보강 없는 변환(12-01 비교)
     const ONLY_BASE = args.baseOnly === "1";   // --baseOnly: 플러그인 없는 쪽만(천장 측정: --recent 1000000 과 함께)
     const SKIP_BASE = args.skipBase === "1";   // --skipBase: 플러그인 없는 쪽 답을 건너뛴다(비용 절약)
     const [a0, a1] = await Promise.all([SKIP_BASE ? Promise.resolve("") : chat("main", MAIN, base, { maxTokens: 2000, tier: MAIN_TIER }), ONLY_BASE ? Promise.resolve("") : chat("main", MAIN, withMem, { maxTokens: 2000, tier: MAIN_TIER })]);

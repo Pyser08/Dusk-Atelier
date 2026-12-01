@@ -32,21 +32,33 @@ export function normalizeSeedOpt(v) {
   const bool = (x, d) => (x === undefined ? d : x === true);
   const custom = (Array.isArray(s.custom) ? s.custom : []).map((c) => ({ kind: c?.kind === "kink" ? "kink" : "desire", cat: String(c?.cat || CUSTOM_CAT).slice(0, 20), text: String(c?.text ?? "").trim().slice(0, 120) }))
     .filter((c, i, a) => c.text && a.findIndex((x) => x.kind === c.kind && x.text === c.text) === i).slice(0, 60);
-  return { on: s.on === true, since: Number.isFinite(s.since) ? s.since : 0,
+  const out = { on: s.on === true, since: Number.isFinite(s.since) ? s.since : 0,
     // addon-rebuild: 성적 욕망·이상성향은 늘 함께(한 스위치). 예전 저장값은 둘 중 하나라도 켜져 있으면 둘 다 켬
     cycle: bool(s.cycle, true), sexual: bool(s.sexual, true), desires: bool(s.desires, true) || bool(s.kinks, true), kinks: bool(s.desires, true) || bool(s.kinks, true),
     lewd: bool(s.lewd, false), first: bool(s.first, false),   // 2.2.6 음란도·첫인상: 기본은 0에서 시작, 켜면 무작위
-    off: [...new Set((Array.isArray(s.off) ? s.off : []).map(String))].slice(0, 200), custom };
+    off: [...new Set((Array.isArray(s.off) ? s.off : []).map(String))].slice(0, 200), custom, by: null };
+  // 남·여 창(따로 켜고 끄기 · 나올 확률 · 쓸 항목). 기본은 켬·100%·지금 꺼 둔 항목(예전 결과 그대로)
+  const pct = (x) => { const n = Math.round(Number(x)); return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 100; };
+  const offs = (x, d) => Array.isArray(x) ? [...new Set(x.map(String))].slice(0, 200) : [...d];
+  const side = (g) => { const b = s.by?.[g] ?? {}; return { on: b.on !== false, desire: b.desire === undefined ? 100 : pct(b.desire), kink: b.kink === undefined ? 100 : pct(b.kink), off: offs(b.off, out.off) }; };
+  out.by = { m: side("m"), f: side("f") };
+  return out;
+}
+// 성별 g("m"|"f"|null)에 쓸 창. 모름은 둘 다 켜졌을 때만, 확률은 낮은 값, 항목은 둘 다 켜진 것만(끈 것은 합침)
+export function sideOf(opt, g) {
+  const o = normalizeSeedOpt(opt), m = o.by.m, f = o.by.f;
+  if (g === "m" || g === "f") return o.by[g];
+  return { on: m.on && f.on, desire: Math.min(m.desire, f.desire), kink: Math.min(m.kink, f.kink), off: [...new Set([...m.off, ...f.off])] };
 }
 // 고를 수 있는 항목(끈 것 빼고 + 직접 넣은 것). 분류별로 묶어 화면에도 쓴다.
-export function poolOf(opt, kind) {
-  const o = normalizeSeedOpt(opt), base = kind === "kink" ? KINK_CATS : DESIRE_CATS;
+export function poolOf(opt, kind, g = undefined) {   // g를 주면 그 성별 창의 끈 항목으로
+  const o0 = normalizeSeedOpt(opt), o = g === undefined ? o0 : { ...o0, off: sideOf(o0, g).off }, base = kind === "kink" ? KINK_CATS : DESIRE_CATS;
   const groups = base.map(([id, label, xs]) => ({ id, label, items: [...xs, ...o.custom.filter((c) => c.kind === kind && c.cat === id).map((c) => c.text)] }));
   const mine = o.custom.filter((c) => c.kind === kind && !base.some(([id]) => id === c.cat)).map((c) => c.text);
   if (mine.length) groups.push({ id: CUSTOM_CAT, label: "직접 넣은 항목", items: mine });
   return groups.map((g) => ({ ...g, on: g.items.filter((t) => !o.off.includes(t)) }));
 }
-export const pickable = (opt, kind) => poolOf(opt, kind).flatMap((g) => g.on);
+export const pickable = (opt, kind, g = undefined) => poolOf(opt, kind, g).flatMap((x) => x.on);
 export const SEX_KEYS = Object.freeze(["eroticInterest", "sexualSpontaneity", "sexualOpenness", "sexualMomentum"]);
 
 // 이름 → 0~1 난수열(같은 이름이면 같은 결과)
@@ -57,14 +69,17 @@ export function seededRandom(seed) {
 }
 const pick = (arr, r, n) => { const a = arr.slice(), out = []; while (out.length < n && a.length) out.push(a.splice(Math.floor(r() * a.length), 1)[0]); return out; };
 // 성향 한 명: 욕망 1~2개, 이상성향 0~1개(약 45%는 없음), 성적 수치 4개(가운데가 두껍고 양 끝도 가끔 나오는 분포)
-export function rollAdult(name, random = null, opt = null) {   // name 뒤에 #숫자를 붙이면(위키 ‘다시 뽑기’) 다른 결과
+export function rollAdult(name, random = null, opt = null, gender = undefined) {   // gender: 남·여 창(켜기·확률·항목). 안 주면 예전처럼   // name 뒤에 #숫자를 붙이면(위키 ‘다시 뽑기’) 다른 결과
   const r = random ?? seededRandom(`dusk-adult:${name}`);
-  const o = normalizeSeedOpt(opt ?? {}), D = pickable(o, "desire"), K = pickable(o, "kink");
+  const o = normalizeSeedOpt(opt ?? {}), side = gender === undefined ? null : sideOf(o, gender), D = pickable(o, "desire", side ? gender : undefined), K = pickable(o, "kink", side ? gender : undefined);
   const bell = () => Math.round(Math.max(3, Math.min(97, ((r() + r() + r()) / 3) * 100 + (r() - 0.5) * 30)));
   const nD = r() < 0.5 ? 1 : 2; r();   // addon-rebuild: 이상성향은 늘 1개(예전엔 약 45% 없음). 난수 순서는 그대로 두어 다른 결과가 흔들리지 않게
   const hasK = K.length > 0;
   const d0 = pick(D, r, nD), k0 = hasK ? pick(K, r, 1) : [];
-  const desires = o.desires ? d0 : [], kinks = o.kinks ? k0 : [];
+  // 나올 확률은 따로 뽑는 난수로(위 결과의 난수 순서가 그대로라 100%면 예전과 같은 항목)
+  const rr = seededRandom(`dusk-adult-rate:${name}`), pD = rr() * 100, pK = rr() * 100;
+  const sideOn = !side || side.on, okD = !side || pD < side.desire, okK = !side || pK < side.kink;
+  const desires = o.desires && sideOn && okD ? d0 : [], kinks = o.kinks && sideOn && okK ? k0 : [];
   const sexual = Object.fromEntries(SEX_KEYS.map((k) => [k, bell()]));
   return { desires, kinks, sexual: o.sexual ? sexual : null };
 }
@@ -108,7 +123,7 @@ export function deleteAdultCandidate(wiki, id, now = new Date().toISOString()) {
   return wiki;
 }
 
-export function seedWikiCandidates(wiki, seeded, { since = 0, now = new Date().toISOString(), random = null, opt = null } = {}) {
+export function seedWikiCandidates(wiki, seeded, { since = 0, now = new Date().toISOString(), random = null, opt = null, genderOf = null } = {}) {   // genderOf(doc) → "m"|"f"|null
   const out = [];
   const people = wiki?.people;
   if (!people?.profiles || !wiki?.documents) return out;
@@ -124,7 +139,7 @@ export function seedWikiCandidates(wiki, seeded, { since = 0, now = new Date().t
       // 예전 기록은 건너뛴 인물도 docId로 남겼으므로 옵션 전 인물(before)은 여기서도 건너뛴다.
       if (before || Object.keys(people.candidates).some((k) => k.startsWith(`candidate_seed_${docId}_`))) continue;
     } else if (before) { seeded.push(`skip:${docId}`); continue; }
-    const roll = rollAdult(doc.title || prof.name || docId, random, opt);
+    const roll = rollAdult(doc.title || prof.name || docId, random, opt, genderOf ? genderOf(doc) ?? null : undefined);
     const add = (axis, pattern, i) => {
       const id = `candidate_seed_${docId}_${axis}_${i}`;
       people.candidates[id] = { id, documentId: docId, axis, direction: "replace", pattern, origin: "manual", status: "review",
@@ -158,7 +173,7 @@ export function seedLewd(opt, name, policy = null, salt = "") {
 
 // 2.2.6 위키 ‘무작위 다시 뽑기’: 이 인물에게 넣었던 무작위 후보(아직 검토 대기인 것)를 지우고 새로 뽑는다. 반영·거부한 후보는 그대로.
 // 같은 인물을 n번째로 다시 뽑으면 이름 뒤에 #n을 붙여 다른 결과가 나온다. 반환: 새로 넣은 후보 수
-export function rerollWikiCandidates(wiki, docId, opt, n, now = new Date().toISOString(), locks = null) {
+export function rerollWikiCandidates(wiki, docId, opt, n, now = new Date().toISOString(), locks = null, gender = undefined) {
   const locked = (id) => !!locks?.[id];   // addon-rebuild: 잠근 후보는 다시 뽑기에도 그대로
   const people = wiki?.people, doc = wiki?.documents?.[docId];
   if (!people?.profiles?.[docId] || !doc) return 0;
@@ -169,7 +184,7 @@ export function rerollWikiCandidates(wiki, docId, opt, n, now = new Date().toISO
     else if (c?.status === "approved" && unapplySeedCandidate(wiki, c, now)) delete people.candidates[id];   // 무작위로 반영된 줄은 빼고 새로 뽑는다
   }
   const o = normalizeSeedOpt({ ...opt, on: true });
-  const roll = rollAdult(`${doc.title || docId}#${n}`, null, o);
+  const roll = rollAdult(`${doc.title || docId}#${n}`, null, o, gender);
   let k = 0;
   const add = (axis, pattern, i) => { const id = `candidate_seed_${docId}_${axis}_${n}_${i}`; people.candidates[id] = { id, documentId: docId, axis, direction: "replace", pattern, origin: "manual", status: "review",
     evidence: [{ id: `${id}:0`, ref: "source:manual_input", sceneKey: "", summary: "무작위로 다시 뽑은 취향", confidence: 0, strength: 0, at: now }], sceneKeys: [], confidence: 0, averageStrength: 0, proposedDelta: 0, createdAt: now, updatedAt: now, appliedChange: null }; k++; };

@@ -19,6 +19,18 @@
       ],
       "port": 5179,
       "url": "http://localhost:5179"
+    },
+    {
+      "name": "site",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5181",
+        "--directory",
+        "docs"
+      ],
+      "port": 5181
     }
   ]
 }

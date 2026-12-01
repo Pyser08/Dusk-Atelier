@@ -15,6 +15,15 @@ export function cleanForMemory(text) {
   s = s.replace(/&(nbsp|amp|lt|gt|quot|apos|#39);/g, (_, k) => ENT[k]).replace(/&#(\d{1,6});/g, (m, n) => { const c = Number(n); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : m; });
   return s.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
+// 11-30 원문 회상 전용 정리: 이야기가 아닌 글(모델이 붙인 HTML 주석, 고르지 않은 선택지, 팁)을 조각에서 뺀다.
+//   고르지 않은 선택지가 들어가면 안 일어난 일을 겪은 일로 읽는다. cleanForMemory는 기억의 원문 대조값(memanchor)에 쓰여 바꾸면 쌓인 기억이 끊기므로 따로 둔다.
+//   닫힌 짝만 지운다. 유저 글은 주석만 뺀다(직접 쓴 태그일 수 있다).
+const COMMENT = /<!--[\s\S]*?-->/g;
+const OFFSTORY = /<(aos|choices?|options?|suggestions?|tips?)\s*>[\s\S]*?<\/\1\s*>/gi;
+export function cleanForRecall(text, { user = false } = {}) {
+  const s = String(text ?? "").replace(COMMENT, "\n");
+  return cleanForMemory(user ? s : s.replace(OFFSTORY, "\n"));
+}
 // 긴 응답 나누기: max자를 넘으면 문단(빈 줄) → 줄 → 문장 경계에서 나눈다. 반환: 조각 배열(짧으면 [text])
 export function splitParts(text, max = 6000) {
   const s = String(text ?? "");
