@@ -1,3 +1,10 @@
+## [다음 세션 시작점] 12-01 응답 비용·아낀 값
+- engine/costcalc.js: usageExtra(출력·생각·캐시 쓰기·OpenRouter usage.cost, outHasThink), compactPrices(OpenRouter /api/v1/models → id:[prompt,completion,cacheRead,cacheWrite]), priceFor(이름 맞추기: models/·제공자/·날짜·점/줄표), costOf(입력·출력·합계·아낌, reported면 OR 값), money.
+- data/prices.js: createPrices(nativeFetch GET, pluginStorage dusk.prices.v1, 24시간, 실패 시 옛것). gemtail.readLogs가 usageExtra를 함께 돌려줌. data/cacheview: rec에 out·think·cacheWrite·cost·price, wire()로 data-dusk-copy 클릭(그려질 때마다 다시, 옛 연결 뗌), say·copy·prices 옵션(addons/memory/index.js에서 넘김).
+- 상자: summary=캐시%·이번·아낌 / 열면 costLines + 복사 버튼 / 안쪽 details '상세 정보'에 진단 + 전체 선택 pre(복사 막힐 때).
+- provider-manager(Yumi 1.21.0): addProvider + nativeFetch. Risu beforeRequest 리플레이서는 형식 분기 전(request.ts:239)이라 캐시 맞춤 적용, 세 호스트 모두 플러그인 nativeFetch도 요청 기록에 남음. 원본 RisuAI는 스트리밍 응답을 'Streamed Fetch'로만 기록 → 토큰 못 읽음(Pocket·Bard는 됨).
+- 캐시 영향 없음(표시·가격표 GET만).
+
 ## [다음 세션 시작점] 12-01 성인 무작위: 남·여 창
 - engine/adultseed: normalizeSeedOpt.by = {m,f}: {on, desire%, kink%, off[]} (기본 켬·100·예전 off 복사), sideOf(opt,g)(모름=둘 다 켜짐·낮은 확률·off 합침), poolOf/pickable(g), rollAdult(name,r,opt,gender) — 확률은 별도 난수 dusk-adult-rate:이름(100%면 예전과 같은 항목). seedWikiCandidates genderOf, reroll gender. data/adultseed·adultreroll이 genderOf(f,doc) 넘김.
 - 설정 창 adultseedmodal: 여자·남자 segmented, 창마다 사용·확률 칸·항목 칩. 창 폭: .rb-dialog max-width 440px가 막고 있었음 → .rb-seed-dlg max-width:none, 860px·flex-shrink:0(줄 겹침).

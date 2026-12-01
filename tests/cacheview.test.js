@@ -100,3 +100,20 @@ test("업체가 system을 앞으로 모으는 경우를 따로 비교해, 뒤쪽
   assert.equal(verdict(r, x)[0], "hoist"); assert.equal(verdict({ ...r, cached: 39000 }, x)[0], "ok"); assert.match(diffLines(r, x).join(), /업체가 system을 앞으로 모은다면/); assert.ok(!diffLines(r, x, { withText: false }).join().includes("로어 B"));
   assert.equal(diffHoisted(parseRequest(G("s", ["user", "1"])), parseRequest(G("s", ["user", "2"]))), null); const same = diffHoisted(P[0], P[0]); assert.equal(same.kind, ""); assert.equal(same.tokRatio, 1);
 });
+
+test("12-01 비용: 가격표로 이번 값·아낀 값을 붙이고, 누르면 요약 → 상세는 안쪽, 복사 버튼에 클릭을 건다", async () => {
+  const kv = new Map(), hooks = {}, said = [], copied = []; let html = null, clickFn = null;
+  const api = { pluginStorage: { getItem: async (k) => kv.get(k) ?? null, setItem: async (k, v) => { kv.set(k, v); } }, addRisuScriptHandler: async (k, f) => { hooks[k] = f; }, removeRisuScriptHandler: async () => {} };
+  const tail = { setOnSent: (f) => { tail.sent = f; }, read: async () => ({ gemini: true, input: 10000, cached: 8000, out: 400, think: 100, cacheWrite: 0, outHasThink: false, model: "gemini-2.5-flash" }), denied: () => false };
+  const el = { setInnerHTML: async (x) => { html = x; }, addEventListener: async (t, f) => { clickFn = f; return "L1"; }, removeEventListener: async () => {} };
+  const v = createCacheView(api, { tail, quietMs: 3, retry: [0], notify: () => {}, say: (t) => said.push(t), copy: async (t) => { copied.push(t); return true; },
+    prices: async () => ({ "google/gemini-2.5-flash": [0.3e-6, 2.5e-6, 0.075e-6, null] }), ensureDoc: async () => ({ querySelector: async () => el }) });
+  await v.start(); tail.sent({ key: "c", sentAt: 1e6, n: 3 }); await hooks.output(T); await wait(30);
+  const r = v.list()[0]; assert.ok(Math.abs(r.price.total - 0.00245) < 1e-9); assert.ok(r.price.saved > 0);
+  assert.match(html, /<summary[^>]*>⚡ 캐시 80% \(입력 10,000 중 8,000토큰\) · 이번 \$0\.0025 · 아낌 \$0\.0018<\/summary>/);
+  const top = html.slice(0, html.indexOf("상세 정보"));
+  assert.match(top, /출력 400토큰/); assert.ok(!top.includes("판정"), "진단은 상세 안에만");
+  assert.match(html, /data-dusk-copy=/);
+  assert.ok(clickFn, "복사 버튼에 클릭 연결"); await clickFn(); assert.match(copied[0], /이번 응답 \$0\.0025/); assert.match(said[0], /복사했어요/);
+  await v.stop();
+});

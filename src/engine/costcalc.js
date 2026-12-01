@@ -1,0 +1,60 @@
+// 응답 비용(순수, 12-01): 요청 기록의 응답에서 토큰·OpenRouter 비용을 읽고, OpenRouter 모델 목록 가격으로 이번 응답 값과 캐시로 아낀 값을 낸다.
+// 요청 글은 건드리지 않는다(표시만). 가격은 1토큰당 달러.
+const nums = (s, k) => [...String(s ?? "").matchAll(new RegExp(`"${k}"\\s*:\\s*(-?\\d+(?:\\.\\d+)?(?:[eE]-?\\d+)?)`, "g"))].map((m) => Number(m[1]));
+const last = (s, k) => { const a = nums(s, k); return a.length ? a.at(-1) : null; };
+
+// 응답 → { out, think, cacheWrite, cost, outHasThink }. outHasThink: 출력 토큰에 생각이 이미 들어 있나(OpenAI·OpenRouter·Anthropic) — Gemini는 따로
+export function usageExtra(res) {
+  const s = String(res ?? "");
+  if (/"candidatesTokenCount"|"promptTokenCount"/.test(s)) return { out: last(s, "candidatesTokenCount"), think: last(s, "thoughtsTokenCount"), cacheWrite: 0, cost: null, outHasThink: false };
+  const out = last(s, "completion_tokens") ?? last(s, "output_tokens");
+  const think = last(s, "reasoning_tokens");
+  const cacheWrite = last(s, "cache_creation_input_tokens") ?? last(s, "cache_write_tokens") ?? 0;
+  const c = /"usage"\s*:/.test(s) ? last(s, "cost") : null;   // OpenRouter usage.cost(달러)
+  return { out, think, cacheWrite, cost: Number.isFinite(c) && c >= 0 ? c : null, outHasThink: true };
+}
+
+// OpenRouter /api/v1/models 응답 → { id: [prompt, completion, cacheRead|null, cacheWrite|null] }
+export function compactPrices(json) {
+  const out = {};
+  for (const m of json?.data ?? []) {
+    const p = m?.pricing, f = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : null; };
+    if (!m?.id || !p) continue;
+    const pr = f(p.prompt), co = f(p.completion); if (pr == null || co == null) continue;
+    const cr = f(p.input_cache_read), cw = f(p.input_cache_write);
+    out[m.id] = [pr, co, cr ? cr : null, cw ? cw : null];
+  }
+  return out;
+}
+// 모델 이름 맞추기: 앞의 'models/'·'제공자/' 떼고, 날짜(-20250929)·'-latest' 빼고, 점과 줄표를 같게
+const norm = (s) => String(s ?? "").toLowerCase().replace(/^models\//, "").replace(/:.*$/, "").replace(/-(?:\d{8}|latest)$/, "").replace(/[._]/g, "-");
+const tail = (id) => norm(String(id).split("/").pop());
+export function priceFor(prices, model) {
+  if (!prices || !model) return null;
+  const pick = (id) => { const v = prices[id]; return v ? { id, prompt: v[0], completion: v[1], cacheRead: v[2], cacheWrite: v[3] } : null; };
+  if (prices[model]) return pick(model);
+  const want = tail(model);
+  const hits = Object.keys(prices).filter((id) => tail(id) === want);
+  return hits.length ? pick(hits.sort((a, b) => a.length - b.length)[0]) : null;
+}
+
+// r: { input, cached, cacheWrite, out, think, outHasThink, cost }. 가격을 모르면 null.
+// reported: OpenRouter가 알려 준 실제 값이면 true(합계는 그 값). saved: 캐시 읽기 가격을 모르면 null.
+export function costOf(r, price) {
+  if (!price && !Number.isFinite(r?.cost)) return null;
+  const P = price ?? { prompt: null, completion: null, cacheRead: null, cacheWrite: null };
+  const input = Number(r?.input) || 0, cached = Number(r?.cached) || 0, cw = Number(r?.cacheWrite) || 0;
+  const plain = Math.max(0, input - cached - cw), outTok = (Number(r?.out) || 0) + (r?.outHasThink ? 0 : Number(r?.think) || 0);
+  const est = P.prompt != null ? {
+    input: plain * P.prompt + cached * (P.cacheRead ?? P.prompt) + cw * (P.cacheWrite ?? P.prompt),
+    output: outTok * P.completion,
+  } : { input: null, output: null };
+  const sum = est.input != null ? est.input + est.output : null;
+  const saved = P.prompt != null && P.cacheRead != null ? cached * (P.prompt - P.cacheRead) : null;
+  const reported = Number.isFinite(r?.cost);
+  return { input: est.input, output: est.output, total: reported ? r.cost : sum, estimate: sum, saved, reported, model: P.id ?? null, outTok };
+}
+export function money(v) {
+  if (!Number.isFinite(v)) return "-";
+  return v >= 0.1 ? `$${v.toFixed(2)}` : v >= 0.001 ? `$${(v + 1e-12).toFixed(4)}` : `$${v.toPrecision(2)}`;
+}

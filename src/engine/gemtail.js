@@ -2,6 +2,7 @@
 // → 요청 사본에서 대화가 시작된 뒤의 Dusk 글([Dusk …])만 같은 자리의 user 글로 보낸다(글·순서는 그대로).
 // 프리셋·봇·모듈·로어북의 system(출력 형식 지시 등)은 건드리지 않는다 — 지시가 약해져 상태창 태그 등이 깨질 수 있다.
 import { MARKER } from "./memoryinject.js";
+import { usageExtra } from "./costcalc.js";
 export const TAIL_MARK = "[System · Dusk]\n";
 const isTail = (m) => m?.role === "user" && typeof m.content === "string" && m.content.startsWith(TAIL_MARK.trim());
 // 순서 보강(12-01, 사용자 결정): 캐시 때문에 옮긴 글에 원래 자리(§번호)·성격을 붙이고, 맨 앞에 매 턴 같은 목차를 둔다(캐시에 그대로 걸림).
@@ -93,5 +94,5 @@ export function readLogs(logs, since = 0, until = Infinity, needle = "", first =
   for (const l of Array.isArray(logs) ? logs : []) if (l && Number(l.timestamp) >= since && Number(l.timestamp) < until && String(l.body ?? "").includes(needle || MARKER) && !/\/cachedContents$/.test(String(l.url ?? "")) && ++seen && (!first || usageIn(l.response).input != null || Number(l.status) >= 400) && (!best || (first ? l.timestamp < best.timestamp || usageIn(best.response).input == null : l.timestamp > best.timestamp))) best = l;
   if (!best) return null;
   const bodyModel = modelIn(best.body);
-  return { model: bodyModel || (String(best.url ?? "").match(/\/models\/([^/:?]+)/)?.[1] ?? ""), gemini: GEM_CALL.test(String(best.url ?? "")) || /(^|\/)gemini/i.test(bodyModel), ...usageIn(best.response), body: best.body, info: { host: String(best.url ?? "").match(/^https?:\/\/([^/:?]+)/)?.[1] ?? "", provider: String(best.response ?? "").match(/"provider"\s*:\s*"([^"\\]{1,60})"/)?.[1] ?? "", ...bodyOpts(best.body), seen, at: Number(best.timestamp), status: best.status ?? null, model: String(best.url ?? "").match(/\/models\/([^/:?]+)/)?.[1] ?? bodyModel, think: lastNum(best.response, "thoughtsTokenCount"), out: lastNum(best.response, "candidatesTokenCount"), tier: String(best.response ?? "").match(/"(?:trafficType|serviceTier)"\s*:\s*"([^"]+)"/)?.[1] ?? "", hasCacheField: /"cachedContentTokenCount"|"cached_tokens"|"cache_read_input_tokens"/.test(String(best.response ?? "")) } };
+  return { model: bodyModel || (String(best.url ?? "").match(/\/models\/([^/:?]+)/)?.[1] ?? ""), gemini: GEM_CALL.test(String(best.url ?? "")) || /(^|\/)gemini/i.test(bodyModel), ...usageExtra(best.response), ...usageIn(best.response), body: best.body, info: { host: String(best.url ?? "").match(/^https?:\/\/([^/:?]+)/)?.[1] ?? "", provider: String(best.response ?? "").match(/"provider"\s*:\s*"([^"\\]{1,60})"/)?.[1] ?? "", ...bodyOpts(best.body), seen, at: Number(best.timestamp), status: best.status ?? null, model: String(best.url ?? "").match(/\/models\/([^/:?]+)/)?.[1] ?? bodyModel, think: lastNum(best.response, "thoughtsTokenCount"), out: lastNum(best.response, "candidatesTokenCount"), tier: String(best.response ?? "").match(/"(?:trafficType|serviceTier)"\s*:\s*"([^"]+)"/)?.[1] ?? "", hasCacheField: /"cachedContentTokenCount"|"cached_tokens"|"cache_read_input_tokens"/.test(String(best.response ?? "")) } };
 }

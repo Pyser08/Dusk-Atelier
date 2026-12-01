@@ -1,10 +1,11 @@
 // 응답 아래 캐시 상자 런타임 (11-30, 장기기억 애드온): 기억이 들어간 요청마다 응답이 끝난 뒤 요청 기록에서 실제 캐시 토큰을 읽어
 // 로어북·주사위 상자 아래에 붙인다(저장된 채팅은 그대로). 요청을 기다리게 하지 않고, 못 읽으면 아무것도 안 붙인다.
 import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
-import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cachePct } from "../engine/cacheview.js";
+import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cachePct, recReport } from "../engine/cacheview.js";
+import { priceFor, costOf } from "../engine/costcalc.js";
 export const CACHE_LOG_KEY = "dusk-cache-log", ALERT_KEY = "dusk.ui.cacheAlert", FIT_KEY = "dusk-cache-fit";
 const MAX = 200, RETRY = [0, 3000, 8000, 20000];
-export function createCacheView(api, { tail, ensureDoc = async () => null, notify = () => {}, onRecord = null, quietMs = 2000, retry = RETRY, log = () => {} } = {}) {
+export function createCacheView(api, { tail, ensureDoc = async () => null, notify = () => {}, onRecord = null, quietMs = 2000, retry = RETRY, log = () => {}, prices = null, copy = null, say = null } = {}) {   // prices(): 가격표(12-01 비용 표시), copy(text): 복사
   const diffs = new Map();   // 달라진 글 조각은 저장하지 않고 켜 둔 동안만
   let recs = [], pending = null, timer = null, saving = null, on = false; const prev = new Map(), waits = new Set();
   const save = () => { clearTimeout(saving); saving = setTimeout(() => { Promise.resolve(api.pluginStorage.setItem(CACHE_LOG_KEY, JSON.stringify({ v: 1, recs }))).catch((e) => log("캐시 기록 저장 실패", e?.message ?? e)); }, 600); };
@@ -19,7 +20,8 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
       if (ms) await sleep(ms); if (!on) return;
       const r = await tail.read(p.key, p.at, p.needle); if (tail.denied?.()) return;
       if (!(r?.input > 0)) continue;
-      const rec = { id: p.id, append: p.append ?? null, key: p.key, at: p.at, n: p.n, gap: p.gap, trim: p.trim, gemini: !!r.gemini, input: r.input, cached: r.cached, moved: p.moved, off: p.forcedOff, fb: p.fallback || 0, wk: !!p.wikiKept, newVol: p.newVol, volN: p.volN, sameTok: r.diff ? Math.round(r.diff.tokRatio * r.input) : null, canTok: r.diff ? Math.round((/openrouter\.ai$/i.test(r.info?.host ?? "") && r.hoist ? r.hoist.tokRatio : r.diff.tokRatio) * r.input) : null, model: r.info?.model ?? "", same: r.diff ? Math.round(r.diff.ratio * 100) : null, head: p.head, tail: p.tail, mid: p.mid };
+      const rec = { id: p.id, append: p.append ?? null, key: p.key, at: p.at, n: p.n, gap: p.gap, trim: p.trim, gemini: !!r.gemini, input: r.input, cached: r.cached, out: r.out ?? null, think: r.think ?? null, cacheWrite: r.cacheWrite ?? 0, cost: r.cost ?? null, outHasThink: !!r.outHasThink, moved: p.moved, off: p.forcedOff, fb: p.fallback || 0, wk: !!p.wikiKept, newVol: p.newVol, volN: p.volN, sameTok: r.diff ? Math.round(r.diff.tokRatio * r.input) : null, canTok: r.diff ? Math.round((/openrouter\.ai$/i.test(r.info?.host ?? "") && r.hoist ? r.hoist.tokRatio : r.diff.tokRatio) * r.input) : null, model: r.info?.model ?? "", same: r.diff ? Math.round(r.diff.ratio * 100) : null, head: p.head, tail: p.tail, mid: p.mid };
+      try { const P = prices ? await prices() : null, c = costOf(rec, priceFor(P, rec.model || r.model)); if (c) rec.price = c; } catch (e) { log("가격 계산 건너뜀", e?.message ?? e); }   // 12-01: 이번 응답 값·캐시로 아낀 값(표시만)
       diffs.set(rec.id, { prevProvider: r.prevProvider ?? "", diff: r.diff ?? null, hoist: r.hoist ?? null, layout: r.layout ?? null, older: r.older ?? [], info: r.info ?? null }); if (diffs.size > 20) diffs.delete(diffs.keys().next().value);
       recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save();
       try { onRecord?.(rec, cacheText(rec)); } catch { /* 기록만 실패 */ }
@@ -31,8 +33,22 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
   const alertOn = async () => { try { const v = await api.pluginStorage.getItem(ALERT_KEY); return !(v === "off" || v === false || v === "false"); } catch { return true; } };
   // 이미 그려진 응답의 빈 자리를 채운다(메인 화면 권한이 없으면 다음에 그릴 때 보인다). 리스바드는 클래스에 x-risu-를 붙인다
   async function fill(rec) {
-    try { const d = await ensureDoc(); if (!d) return; const c = holderClass(rec.id); const el = await d.querySelector(`.${c}, .x-risu-${c}`); if (el) await el.setInnerHTML(cacheInner(rec, diffs.get(rec.id))); }
+    try { const d = await ensureDoc(); if (!d) return; const c = holderClass(rec.id); const el = await d.querySelector(`.${c}, .x-risu-${c}`); if (el) { await el.setInnerHTML(cacheInner(rec, diffs.get(rec.id))); await wire(rec); } }
     catch (e) { log("캐시 상자 채우기 실패", e?.message ?? e); }
+  }
+  // 12-01 복사 버튼: 메시지 HTML엔 스크립트가 없어 그려질 때마다 그 응답의 버튼에 클릭을 다시 건다(옛 연결은 뗀다)
+  const wired = new Map();
+  async function wire(rec) {
+    try {
+      const d = await ensureDoc(); if (!d) return;
+      const el = await d.querySelector(`[data-dusk-copy="${rec.id}"]`); if (!el) return;
+      const old = wired.get(rec.id); if (old) { try { await old.el.removeEventListener("click", old.lid); } catch { /* 이미 사라진 요소 */ } }
+      const lid = await el.addEventListener("click", async () => {
+        const ok = copy ? await Promise.resolve(copy(recReport(rec, diffs.get(rec.id)))).catch(() => false) : false;
+        Promise.resolve((say ?? notify)(ok ? "응답 비용·캐시 내용을 복사했어요." : "복사가 막혔어요. 상세 정보를 펼쳐 맨 아래 글을 길게 눌러 복사해 주세요.")).catch(() => {});
+      });
+      wired.set(rec.id, { el, lid }); if (wired.size > 20) { const [k, v] = wired.entries().next().value; wired.delete(k); try { await v.el.removeEventListener("click", v.lid); } catch { /* 무시 */ } }
+    } catch (e) { log("복사 버튼 연결 실패", e?.message ?? e); }
   }
   async function onOutput(text) {
     try {
@@ -45,7 +61,7 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
   async function onDisplay(text) {
     try {
       if (typeof text !== "string" || text.includes('x-dusk="cache"')) return text;
-      const rec = matchRecord(recs, text); if (rec) return text + holderHtml(rec.id, rec, diffs.get(rec.id));
+      const rec = matchRecord(recs, text); if (rec) { setTimeout(() => { if (on) wire(rec); }, 400); return text + holderHtml(rec.id, rec, diffs.get(rec.id)); }
       return pending?.head && matchRecord([pending], text) ? text + holderHtml(pending.id) : text;
     } catch { return text; }
   }

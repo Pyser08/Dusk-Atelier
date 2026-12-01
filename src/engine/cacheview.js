@@ -1,4 +1,5 @@
 // 응답 아래 캐시 상자 (순수, 11-30): 모델이 알려 준 실제 토큰(요청 기록)만 보여 준다. 어림하지 않는다.
+import { money } from "./costcalc.js";
 const n = (v) => Math.round(Number(v) || 0).toLocaleString();
 export const cachePct = (r) => (r?.input > 0 ? Math.min(100, Math.round((r.cached / r.input) * 100)) : 0);
 export const cacheText = (r) => `캐시 ${cachePct(r)}% (입력 ${n(r.input)} 중 ${n(r.cached)}토큰)`;
@@ -56,7 +57,26 @@ export function diffLines(r, x, { withText = true } = {}) {
 export function reportText(list, { withText = false, fit = true } = {}) {
   return [`Dusk 캐시 진단 · 캐시 맞춤 ${fit ? "켬" : "끔"} · ${withText ? "글 조각 포함" : "글 없음"}`, ...list.map(([r, x]) => [`── ${new Date(r.at).toLocaleTimeString()} · ${cacheText(r)}`, ...(x ? diffLines(r, x, { withText }) : ["(새로고침 전 기록이라 자세한 내용이 없어요)"])].join("\n"))].join("\n\n");
 }
-const inner = (r, d = null) => { const p = cachePct(r), [c, rgb] = color(p), row = (t) => `<div style="padding:4px 0;border-top:1px solid rgba(157,153,193,.18);word-break:break-word">${esc(t)}</div>`; return `<details style="margin-top:8px;font-size:13px;line-height:1.5;border:1px solid rgba(${rgb},.4);border-radius:10px;padding:2px 10px;background:rgba(${rgb},.07)"><summary style="cursor:pointer;padding:5px 0;font-weight:700;color:${c};list-style:none">⚡ ${cacheText(r)}</summary>${row(cacheNote(r))}${diffLines(r, d).map(row).join("")}<div style="padding:4px 0;font-size:11px;opacity:.6">모델이 알려 준 실제 값 · 더 보기: 인물 위키 설정 → 고급 → 캐시 진단</div></details>`; };
+// 12-01 비용 줄: 토큰(입력·캐시·출력)과 이번 응답 값·캐시로 아낀 값. 값이 없는 칸은 '-'
+export function costLines(r) {
+  const p = r?.price, out = [];
+  const inParts = [r?.cached ? `캐시 읽기 ${n(r.cached)}` : "", r?.cacheWrite ? `캐시 쓰기 ${n(r.cacheWrite)}` : "", `새로 ${n(Math.max(0, (r?.input ?? 0) - (r?.cached ?? 0) - (r?.cacheWrite ?? 0)))}`].filter(Boolean);
+  out.push(`입력 ${n(r?.input)}토큰 (${inParts.join(" · ")})`);
+  out.push(`출력 ${r?.out != null ? `${n(r.out)}토큰` : "-"}${r?.think ? ` (생각 ${n(r.think)}${r.outHasThink ? " 포함" : " 따로"})` : ""}`);
+  if (p) {
+    out.push(`이번 응답 ${money(p.total)}${p.reported ? " (OpenRouter가 알려 준 실제 값)" : " (가격표로 계산)"}${p.input != null ? ` · 입력 ${money(p.input)} · 출력 ${money(p.output)}` : ""}`);
+    out.push(`캐시로 아낀 값 ${p.saved != null ? money(p.saved) : "- (이 모델의 캐시 가격을 몰라요)"}${p.saved > 0 && p.total > 0 ? ` · 캐시가 없었다면 ${money(p.total + p.saved)}` : ""}`);
+    if (p.model) out.push(`가격 기준 ${p.model} (OpenRouter 가격표, 달러)`);
+  } else out.push("가격: 이 모델의 가격을 찾지 못했어요(토큰만 보여 드려요)");
+  return out;
+}
+// 복사용 글: 요약 + 상세
+export const recReport = (r, d = null) => [`Dusk 응답 비용·캐시 · ${new Date(r.at).toLocaleString()} · 모델 ${r.model || "알 수 없음"}`, cacheText(r), ...costLines(r), cacheNote(r), ...(d ? ["── 상세", ...diffLines(r, d)] : [])].join("\n");
+const summaryOf = (r) => `⚡ ${cacheText(r)}${r?.price ? ` · 이번 ${money(r.price.total)}${r.price.saved > 0 ? ` · 아낌 ${money(r.price.saved)}` : ""}` : ""}`;
+const inner = (r, d = null) => { const p = cachePct(r), [c, rgb] = color(p), row = (t) => `<div style="padding:4px 0;border-top:1px solid rgba(157,153,193,.18);word-break:break-word">${esc(t)}</div>`;
+  const copyBtn = `<span role="button" tabindex="0" data-dusk-copy="${esc(r.id)}" style="display:inline-block;margin:6px 0 2px;padding:3px 12px;border-radius:999px;border:1px solid rgba(${rgb},.5);cursor:pointer;font-size:12px;font-weight:700;color:${c};user-select:none">복사</span>`;
+  const detail = `<details style="margin:4px 0 6px;border-top:1px solid rgba(157,153,193,.18)"><summary style="cursor:pointer;padding:6px 0 2px;font-size:12px;font-weight:700;opacity:.8">상세 정보</summary>${row(cacheNote(r))}${diffLines(r, d).map(row).join("")}<div style="padding:4px 0;font-size:11px;opacity:.6">모델이 알려 준 실제 값 · 더 보기: 인물 위키 설정 → 고급 → 캐시 진단</div><pre style="margin:6px 0 0;padding:6px 8px;max-height:140px;overflow:auto;white-space:pre-wrap;user-select:all;-webkit-user-select:all;font-size:11px;opacity:.75;border-radius:8px;background:rgba(0,0,0,.12)">${esc(recReport(r, d))}</pre></details>`;
+  return `<details style="margin-top:8px;font-size:13px;line-height:1.5;border:1px solid rgba(${rgb},.4);border-radius:10px;padding:2px 10px;background:rgba(${rgb},.07)"><summary style="cursor:pointer;padding:5px 0;font-weight:700;color:${c};list-style:none">${esc(summaryOf(r))}</summary>${costLines(r).map(row).join("")}${copyBtn}${detail}</details>`; };
 export const holderClass = (id) => `dusk-cache-${String(id).replace(/[^a-z0-9]/gi, "")}`;
 export const holderHtml = (id, rec = null, diff = null) => `\n\n<div class="${holderClass(id)}" x-dusk="cache">${rec ? inner(rec, diff) : ""}</div>`;
 export { inner as cacheInner };
