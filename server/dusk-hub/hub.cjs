@@ -477,7 +477,7 @@ function createHub(cfg) {
       if (p.startsWith("/api/admin/")) {
         // 0.6.1 읽기 전용 토큰: 다른 기기의 도구(Claude Code 등)가 신고·이슈를 읽을 수 있게. 바꾸기·지우기는 로그인한 브라우저만
         const bearer = String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
-        const readOk = m === "GET" && cfg.readToken.length >= 24 && bearer && safeEq(bearer, cfg.readToken);
+        const rt = String(cfg.readToken ?? ""), readOk = m === "GET" && rt.length >= 24 && bearer && safeEq(bearer, rt);   // 설정에 없으면(시험·예전 설정) 빈 값
         if (!readOk && !authed(req)) return json(res, 401, { error: "login" });
         if (m !== "GET" && req.headers["x-hub"] !== "1") return json(res, 403, { error: "csrf" });
         const rest = p.slice("/api/admin/".length).split("/");
