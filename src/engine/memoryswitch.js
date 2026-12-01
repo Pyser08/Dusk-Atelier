@@ -29,11 +29,13 @@ export function migrateIndex(idx) {
 
 // ── 읽기 ────────────────────────────────────────────────────────────────
 // 기억 켜짐? reason: global-off(저장소 끔·주입 끔) | bot-off(이 봇에서 끔) | on
-export function memoryState(idx, chaId) {
+export function memoryState(idx, chaId, chatId = null) {
   const s = obj(idx?.settings);
   if (s.backend === "off") return { on: false, reason: "global-off" };
   if (obj(s.inject).on === false) return { on: false, reason: "global-off" };
   if (obj(idx?.bots)[String(chaId)]?.on === false) return { on: false, reason: "bot-off" };
+  // 신고 #50 건의: 채팅별 끄기(chats[봇::채팅].on === false). 기본은 켜짐
+  if (chatId != null && obj(idx?.chats)[`${chaId}::${chatId}`]?.on === false) return { on: false, reason: "chat-off" };
   return { on: true, reason: "on" };
 }
 // 전체 기본이 켜져 있는가(저장소 '끔'·기억 넣기 '끔'이 아니면 켜짐). 홈의 '모든 채팅' 토글이 쓴다.
@@ -65,6 +67,13 @@ export var scopeKeyOf = (chaId, chatId) => `${chaId}::${chatId}`;
 export function setMemoryForBot(idx, chaId, on) {
   const b = idx.bots[String(chaId)] ??= { on: true, ignore: [], fails: 0 };
   b.on = !!on;
+  return idx;
+}
+// 신고 #50 건의: '이 채팅에서 사용' — 끄면 이 채팅만, 켜면 이 채팅 끔을 지우고 예전에 봇 전체를 껐다면 봇도 켠다(같은 봇의 다른 채팅 끔은 그대로)
+export function setMemoryForChat(idx, chaId, chatId, on) {
+  const k = scopeKeyOf(chaId, chatId); idx.chats = obj(idx.chats);
+  if (on) { delete idx.chats[k]; const b = obj(idx.bots)[String(chaId)]; if (b && b.on === false) b.on = true; }
+  else idx.chats[k] = { on: false };
   return idx;
 }
 // 봇별 리수폿: 켜면 덮어쓰기를 지워 '전체 기본을 따름'으로 돌린다(꺼진 봇만 기록으로 남긴다)

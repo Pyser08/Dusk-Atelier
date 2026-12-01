@@ -16,7 +16,8 @@ export function redact(s) {
 export function explain(raw) {
   const m = String(raw ?? "");
   const rules = [
-    [/^\s*검열[:：]/, "모델(또는 제공자)이 성인 내용을 거절했어요(검열).", "이 기능에 쓰는 모델을 성인 내용을 받는 모델로 바꾸거나, 제공자의 안전 설정을 낮춰 주세요."],
+    // 신고 #50 B4: 자동 기록 실패 글은 앞에 다른 말이 붙어 오고, 거절 원문만 오기도 한다 → 글 어디든 + 거절 문장도
+    [/(?:^|[\s(\[·|:：,])검열[:：]|I can(?:'|’|no)t fulfil|unable to generate (?:sexually|explicit|nsfw)|sexually explicit content|blockReason|PROHIBITED_CONTENT/i, "모델(또는 제공자)이 성인 내용을 거절했어요(검열).", "이 기능에 쓰는 모델을 성인 내용을 받는 모델로 바꾸거나, 제공자의 안전 설정을 낮춰 주세요."],
     // 신고 #45: 리스 보조 모델에 키를 안 넣은 경우(거절이 아니라 비어 있음)
     [/didn'?t provide an api key|no api key|missing (?:an )?api key|api key (?:is )?(?:required|missing)|키가 (?:없|비어)/i, "모델에 API 키가 비어 있어요.", /보조\s*모델|submodel/i.test(m) ? "리스 설정 → 보조 모델에 API 키를 넣어 주세요. 보조 모델을 따로 안 쓴다면 장기 기억 → 모델 설정에서 이 단계를 ‘내 API’나 Dusk 프로바이더로 바꿀 수 있어요." : "장기 기억 → 모델 설정에서 이 단계에 쓰는 모델의 API 키를 넣어 주세요."],
     [/401|403|거절|unauthori[sz]ed|forbidden|invalid.*key|키가/i, "API 키가 거절됐어요.", "모델 설정에서 키가 맞는지, 주소와 같은 서비스의 키인지 확인해 주세요."],

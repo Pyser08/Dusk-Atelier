@@ -27,3 +27,10 @@ test("남기기 · 같은 실패는 횟수로 묶기 · 최근 순 목록 · 지
   setPendingReason(list[0].id); assert.equal(takePendingReason(), list[0].id); assert.equal(takePendingReason(), null);
   await L.clear(); assert.equal((await L.list()).length, 0);
 });
+
+import { explain as explain50 } from "../src/data/memlog.js";
+test("신고 #50 B4: 검열 문구가 글 중간에 있거나 거절 원문만 있어도 검열로 안내", () => {
+  assert.match(explain50("인물 위키 자동 기록 실패 · 시로코: 검열: 모델이 거절함").why, /검열/);
+  assert.match(explain50("I cannot fulfill this request. I am unable to generate sexually explicit content or detailed NSFW character profiles").why, /검열/);
+  assert.doesNotMatch(explain50("HTTP 500 server error").why, /검열/);
+});

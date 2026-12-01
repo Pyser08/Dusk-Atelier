@@ -27,7 +27,7 @@ export function createEmbedder(api, { log = (...a) => console.log("[Dusk 임베�
     return { ...status(), persisted: !!back && back.key === key };
   }
   // texts: 글 배열. opts.groups: 같은 문서(인물)의 글 묶음들(컨텍스트 모드가 묶음 단위로 맥락을 반영). opts.type: document | query.
-  async function embed(texts, { timeoutMs, groups = null, type = "document" } = {}) {
+  async function embed(texts, { timeoutMs, groups = null, type = "document", onBatch = null } = {}) {
     await load(); if (!isReady(cfg, !!key)) throw new Error("임베딩 설정이 비어 있어요.");
     const out = [], ctxMode = isContextual(cfg), isCtxModel = /^voyage-context/i.test(cfg.model);
     if (ctxMode !== isCtxModel && /voyageai\.com/i.test(cfg.url)) throw new Error(ctxMode ? "컨텍스트 주소(/contextualizedembeddings)에는 voyage-context-* 모델만 쓸 수 있어요. 주소를 …/v1/embeddings로 바꾸거나 모델을 voyage-context-4로 바꾸세요." : "voyage-context-* 모델은 주소를 …/v1/contextualizedembeddings로 바꿔야 해요.");
@@ -38,11 +38,13 @@ export function createEmbedder(api, { log = (...a) => console.log("[Dusk 임베�
       const req = buildRequest(cfg, key, ctxMode ? { groups: part, type } : { texts: part, type }), ac = new AbortController(), t0 = Date.now();
       const timer = setTimeout(() => ac.abort(), timeoutMs ?? cfg.timeoutMs);
       try {
-        const res = await api.nativeFetch(req.url, { method: "POST", headers: req.headers, body: req.body, signal: ac.signal });
+        // 신고 #50 B2: 호스트가 AbortSignal을 무시해도 묶음마다 끝나게
+        const res = await Promise.race([api.nativeFetch(req.url, { method: "POST", headers: req.headers, body: req.body, signal: ac.signal }), new Promise((_, rej) => ac.signal.addEventListener("abort", () => rej(new Error("시간 초과")), { once: true }))]);
         if (!res?.ok) { let d = ""; try { const j = await res.json(); d = String(j?.detail ?? j?.error?.message ?? j?.message ?? "").slice(0, 160); } catch { /* 본문이 없으면 코드만 */ } if (d) throw new Error(`HTTP ${res?.status}: ${d}`); }
         if (!res?.ok) throw new Error(res?.status === 401 || res?.status === 403 ? `키가 거절됐어요 (HTTP ${res.status}) — 키·주소가 같은 서비스 것인지 확인하세요` : `HTTP ${res?.status ?? "?"}`);
         const rows = parseResponse(await res.json(), count, ctxMode); if (!rows) throw new Error("응답 모양이 달라요");
-        out.push(...rows); lastMs = Date.now() - t0; lastError = "";
+        const at = out.length; out.push(...rows); lastMs = Date.now() - t0; lastError = "";
+        try { onBatch?.(rows, at); } catch { /* 반영 실패는 다음에 다시 */ }   // 신고 #50 B2: 뒤 묶음이 실패해도 앞 묶음 결과는 남긴다
       } catch (e) { lastError = ac.signal.aborted ? "시간 초과" : String(e?.message ?? e).slice(0, 120); throw new Error(lastError); } finally { clearTimeout(timer); }
     }
     return out;
@@ -54,15 +56,50 @@ export function createEmbedder(api, { log = (...a) => console.log("[Dusk 임베�
   // 이슈 #20: 풀어 둔 벡터를 기억하고(매 턴 수천 개 atob 반복 방지), 저장은 한 폴더에 하나씩만 모아서(8MB JSON을 턴마다 두 번 쓰던 문제)
   const unpacked = new WeakMap(), saving = new Map();
   const vecOf = (b, h) => { const s = b.v[h]; if (!s) return null; let m = unpacked.get(b); if (!m) unpacked.set(b, m = new Map()); let e = m.get(h); if (!e || e.s !== s) m.set(h, e = { s, a: unpack(s) }); return e.a; };
+  // 신고 #50 B2: 한 덩어리(10MB) 대신 해시 앞 두 글자로 256조각. 바뀐 조각만, 진행 중인 임베딩이 끝난 뒤 하나씩 쓴다.
+  // 목록 키(<폴더>.m)에 모델·쓰인 조각을 적어 두고, 읽을 때는 그 조각만 한꺼번에 읽는다. 예전 한 덩어리 키는 다 옮겨 쓴 뒤 지운다.
+  const shardOf = (h) => String(h).slice(0, 2), META = (fid) => VEC_PREFIX + fid + ".m", SHARD = (fid, x) => VEC_PREFIX + fid + "." + x;
+  const busy = (fid) => [...pending.entries()].filter(([k]) => k.startsWith(fid + ":")).map(([, p]) => p);
+  const del = async (k) => { const st = await store(); if (typeof st.removeItem === "function") await st.removeItem(k); else await st.setItem(k, ""); };
   function persist(fid, b) {
     const cur = saving.get(fid); if (cur) { cur.again = true; return cur.p; }
     const job = { again: false };
-    job.p = (async () => { await new Promise((r) => setTimeout(r, 1500)); do { job.again = false; await wr(VEC_PREFIX + fid, b); } while (job.again); })().finally(() => saving.delete(fid));
+    job.p = (async () => {
+      await new Promise((r) => setTimeout(r, 1500));
+      do {
+        job.again = false;
+        let w; while ((w = busy(fid)).length) await Promise.allSettled(w);   // 임베딩 묶음 사이에 끼어들지 않게
+        const dirty = [...(b.dirty ?? [])]; b.dirty = new Set();
+        let ok = true;
+        for (const x of dirty) {
+          const part = {}; for (const [h, v] of Object.entries(b.v)) if (shardOf(h) === x) part[h] = v;
+          if (!(await wr(SHARD(fid, x), part))) { ok = false; b.dirty.add(x); }
+        }
+        const shards = [...new Set(Object.keys(b.v).map(shardOf))].sort();
+        if (ok && (await wr(META(fid), { model: b.model, shards }))) { if (b.legacy) { try { await del(VEC_PREFIX + fid); b.legacy = false; } catch (e) { log("예전 캐시 지우기 실패", e?.message ?? e); } } }
+        else { log("벡터 저장 실패 — 다음에 다시 써요"); job.again = false; }
+      } while (job.again);
+    })().finally(() => saving.delete(fid));
     saving.set(fid, job); return job.p;
   }
+  const mark = (b, hs) => { b.dirty ??= new Set(); for (const h of hs) b.dirty.add(shardOf(h)); };
+  const loadingB = new Map();
   async function bucket(fid) {
     let b = vecs.get(fid); if (b && b.model === cfg.model) return b;
-    const r = await rd(VEC_PREFIX + fid); b = r && r.model === cfg.model && r.v ? r : { model: cfg.model, v: {} }; vecs.set(fid, b); return b;
+    if (loadingB.has(fid)) return loadingB.get(fid);   // 처음 읽기를 두 번 만들지 않게
+    const p = (async () => {
+      const meta = await rd(META(fid));
+      if (meta && meta.model === cfg.model && Array.isArray(meta.shards)) {
+        const v = {}; const parts = await Promise.all(meta.shards.map((x) => rd(SHARD(fid, x))));
+        for (const part of parts) if (part && typeof part === "object") Object.assign(v, part);
+        return { model: cfg.model, v };
+      }
+      const r = await rd(VEC_PREFIX + fid);   // 예전 한 덩어리
+      if (r && r.model === cfg.model && r.v) { const nb = { model: cfg.model, v: r.v, legacy: true }; mark(nb, Object.keys(r.v)); persist(fid, nb); return nb; }
+      return { model: cfg.model, v: {} };
+    })();
+    loadingB.set(fid, p);
+    try { b = await p; vecs.set(fid, b); return b; } finally { loadingB.delete(fid); }
   }
   // 현재 장면 글과 기록들의 유사도: Map(기록 id → 0~1). 설정이 꺼져 있거나 실패하면 null.
   // 새로 필요한 벡터는 한 번에 모아 요청하고, 시간이 모자라면 뒤에서 계속해 저장한다(다음 요청부터 반영).
@@ -73,17 +110,16 @@ export function createEmbedder(api, { log = (...a) => console.log("[Dusk 임베�
     for (const sc of folder?.scenes ?? []) if (!sc.orphan && sc.id && sc.sum) { const t = sceneText(sc); items.push({ id: sc.id, h: hashText(t), t, pk: "\u0000scenes" }); }   // 2.2.2: 장면도 의미로 고른다
     const need = [...new Map(items.filter((x) => !b.v[x.h]).map((x) => [x.h, x])).values()].slice(0, MAX_NEW);
     const qv = qcache.get(qh);
-    const jobKey = fid + ":" + qh + ":" + need.length;
+    const jobKey = fid + ":" + qh;
     let work = pending.get(jobKey);
     if (!work && (need.length || !qv)) {
       work = (async () => {
         // 기록은 인물별 묶음(같은 문서의 조각)으로, 장면 글은 따로 query로 보낸다. 두 요청은 동시에 보낸다.
         const byP = new Map(); for (const x of need) { if (!byP.has(x.pk)) byP.set(x.pk, []); byP.get(x.pk).push(x); }
         const gs = [...byP.values()].flatMap((g) => Array.from({ length: Math.ceil(g.length / BATCH) }, (_, i) => g.slice(i * BATCH, (i + 1) * BATCH))), order = gs.flat();
-        const [qs, ds] = await Promise.all([qv ? [] : embed([q], { type: "query" }), order.length ? embed(order.map((x) => x.t), { groups: gs.map((g) => g.map((x) => x.t)), type: "document" }) : []]);
-        if (!qv) { qcache.set(qh, unpack(pack(qs[0]))); if (qcache.size > 20) qcache.delete(qcache.keys().next().value); }
-        order.forEach((x, i) => { b.v[x.h] = pack(ds[i]); });
-        if (need.length) persist(fid, b);
+        const put = (rows, at) => { rows.forEach((v, i) => { const x = order[at + i]; if (x && v) b.v[x.h] = pack(v); }); mark(b, order.slice(at, at + rows.length).map((x) => x.h)); persist(fid, b); };
+        const qp = qv ? Promise.resolve() : embed([q], { type: "query" }).then((qs) => { qcache.set(qh, unpack(pack(qs[0]))); if (qcache.size > 20) qcache.delete(qcache.keys().next().value); });
+        await Promise.all([qp, order.length ? embed(order.map((x) => x.t), { groups: gs.map((g) => g.map((x) => x.t)), type: "document", onBatch: put }) : null]);
       })().catch((e) => log("임베딩 건너뜀:", e?.message ?? e)).finally(() => pending.delete(jobKey));
       pending.set(jobKey, work);
     }
@@ -97,14 +133,13 @@ export function createEmbedder(api, { log = (...a) => console.log("[Dusk 임베�
     await load(); if (!isReady(cfg, !!key) || !items?.length || !String(queryText ?? "").trim()) return null;
     const q = String(queryText).slice(-1200), qh = hashText(q), b = await bucket(fid);
     const need = [...new Map(items.filter((x) => !b.v[x.h]).map((x) => [x.h, x])).values()].slice(0, 256), qv = qcache.get(qh);
-    const jobKey = fid + ":raw:" + qh + ":" + need.length;
+    const jobKey = fid + ":raw:" + qh;
     let work = pending.get(jobKey);
     if (!work && (need.length || !qv)) {
       work = (async () => {
-        const [qs, ds] = await Promise.all([qv ? [] : embed([q], { type: "query" }), need.length ? embed(need.map((x) => x.find ?? x.t), { type: "document" }) : []]);
-        if (!qv) { qcache.set(qh, unpack(pack(qs[0]))); if (qcache.size > 20) qcache.delete(qcache.keys().next().value); }
-        need.forEach((x, i) => { b.v[x.h] = pack(ds[i]); });
-        if (need.length) persist(fid, b);
+        const put = (rows, at) => { rows.forEach((v, i) => { const x = need[at + i]; if (x && v) b.v[x.h] = pack(v); }); mark(b, need.slice(at, at + rows.length).map((x) => x.h)); persist(fid, b); };
+        const qp = qv ? Promise.resolve() : embed([q], { type: "query" }).then((qs) => { qcache.set(qh, unpack(pack(qs[0]))); if (qcache.size > 20) qcache.delete(qcache.keys().next().value); });   // 질문 벡터는 받는 즉시(문서 묶음을 기다리지 않음)
+        await Promise.all([qp, need.length ? embed(need.map((x) => x.find ?? x.t), { type: "document", onBatch: put }) : null]);
       })().catch((e) => log("원문 임베딩 건너뜀:", e?.message ?? e)).finally(() => pending.delete(jobKey));
       pending.set(jobKey, work);
     }
@@ -113,6 +148,10 @@ export function createEmbedder(api, { log = (...a) => console.log("[Dusk 임베�
     const m = new Map(); for (const x of items) { const v = vecOf(b, x.h) ?? (x.h0 ? vecOf(b, x.h0) : null); if (v) m.set(x.id, cosine(qvec, v)); }   // 이름 통일로 글이 바뀐 조각은 새 벡터가 생길 때까지 예전 벡터
     return m.size ? m : null;
   }
-  async function clear() { vecs.clear(); qcache.clear(); const s = await store(); try { for (const k of await (s.keys?.() ?? [])) if (String(k).startsWith(VEC_PREFIX)) await s.removeItem(k); } catch { /* 일부만 지워져도 모델이 바뀌면 자동 무시 */ } }
-  return { load, status, keyValue: () => key, save, test, embed, scores, rawScores, clear, cfg: () => cfg };
+  // 조각·예전 키를 먼저, 목록 키(.m)는 마지막에 지운다
+  async function clear() { vecs.clear(); qcache.clear(); const s = await store(); try { const ks = (await (s.keys?.() ?? [])).map(String).filter((k) => k.startsWith(VEC_PREFIX)); for (const k of ks.filter((k) => !k.endsWith(".m"))) await del(k); for (const k of ks.filter((k) => k.endsWith(".m"))) await del(k); } catch { /* 일부만 지워져도 모델이 바뀌면 자동 무시 */ } }
+  // 화면 표시용: 이 폴더 캐시 크기(조각 + 예전 키)
+  async function bytes(fid) { let n = 0; const len = async (k) => { try { const v = await (await store()).getItem(k); return typeof v === "string" ? v.length : 0; } catch { return 0; } };
+    n += await len(VEC_PREFIX + fid); const meta = await rd(META(fid)); for (const x of meta?.shards ?? []) n += await len(SHARD(fid, x)); return n; }
+  return { load, status, keyValue: () => key, save, test, embed, scores, rawScores, clear, bytes, cfg: () => cfg };
 }

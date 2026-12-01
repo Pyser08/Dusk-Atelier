@@ -1,3 +1,11 @@
+## [다음 세션 시작점] 12-01 신고 #46~#50 처리(커밋)
+- B1 historytrim: fold 한 번 + 지울 줄 표시 후 한 번에(keepOf), budgetMs 1500·timedOut → memoryinject 기록. tests/historytrim-speed.test.js
+- B2 embed: onBatch 묶음별 반영, 256조각(<fid>.xx)+목록(<fid>.m), 예전 키는 옮겨 쓴 뒤 삭제, persist는 진행 중 임베딩 끝난 뒤, jobKey에서 need.length 제거, 묶음마다 abort 경쟁, bytes(). careui 크기 조각 합산. tests/embed-shards.test.js
+- B4 memlog explain 검열 규칙: 글 어디든 + 거절 문장. B3 main.js onUnload: fabHub.hide + body 직속 x-dusk·fab·stealth 요소 지움(주기 작업 정지는 안 함).
+- 채팅별 기억: memoryState(idx,chaId,chatId) chat-off, setMemoryForChat, switches.state/setMemory(chatId), mhome·runner gate·memoryinject compose. 인물 위키(potState)는 채팅별 끔 미반영.
+- #49 mhome 최근 기록 '수정'(recentOf에 key·id).
+- 남은 것: 처리 단계 빼기(HypaPlus식) 실측 후 결정, #49 설정 통합(말투 3곳) 설계, #40 Firefox 재현. e2e run-memed 4개·run-mem-trim은 변경 전에도 실패(별도).
+
 ## [다음 세션 시작점] 12-01 허브 신고 확인
 - #48 고침(aitools toolsFor: 위키 흐름 꺼져 있으면 setPotAll(true) 후 apply, 안내 문구 변경) + tests/aitools-flowoff.test.js.
 - #43(Writer 300초 제한 초과)·#39(v2.2.66, 애드온 업데이트 실패) = 안내 대상. 성인 항목은 1단계 기록 호출에 함께 실려 그 호출이 실패하면 같이 멈춤.

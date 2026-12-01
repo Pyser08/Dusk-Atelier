@@ -2,7 +2,7 @@
 // 화면은 지금 열린 채팅을 기본으로 쓴다(currentChat). 다른 봇은 chaId를 직접 넘기면 된다.
 import { readChar } from "./apiread.js";
 import { cacheGen } from "./dbcache.js";
-import { comboOf, memoryState, potCharOn, potState, scopeKeyOf, setMemoryForBot, setMemoryGlobal, setPotChar, setPotForBot, setPotGlobal } from "../engine/memoryswitch.js";
+import { comboOf, memoryState, potCharOn, potState, scopeKeyOf, setMemoryForBot, setMemoryForChat, setMemoryGlobal, setPotChar, setPotForBot, setPotGlobal } from "../engine/memoryswitch.js";
 import { chatKeyOf, legacyChatKeyOf } from "../engine/chatkey.js";
 
 // 지금 리스에서 열린 봇·채팅. 열린 채팅이 없으면 null.
@@ -56,13 +56,14 @@ export function createSwitches({ api, store, flow = null, now = () => Date.now()
       return last;
     },
     // 한 봇의 스위치 상태: 기억 · 리수폿 · 조합(both|memory|pot|none)
-    async state(chaId) {
+    async state(chaId, chatId = null) {
       const idx = await store.getIndex();
-      return { memory: memoryState(idx, chaId), pot: potState(idx, chaId), combo: comboOf(idx, chaId) };
+      return { memory: memoryState(idx, chaId, chatId), pot: potState(idx, chaId), combo: comboOf(idx, chaId) };
     },
     // 켜면 전체 기본도 함께 켜서 '이 채팅에서 바로 쓰이게' 한다. 끄면 이 봇만 끈다.
-    async setMemory(chaId, on) {
-      await store.updateIndex((idx) => { setMemoryForBot(idx, chaId, on); if (on) setMemoryGlobal(idx, true); });
+    // 신고 #50 건의: chatId를 주면 이 채팅만 끄고 켠다('이 채팅에서 사용')
+    async setMemory(chaId, on, chatId = null) {
+      await store.updateIndex((idx) => { if (chatId != null) setMemoryForChat(idx, chaId, chatId, on); else setMemoryForBot(idx, chaId, on); if (on) setMemoryGlobal(idx, true); });
     },
     // 리수폿 켜기·끄기는 언제나 모든 채팅 일괄(2.0.0 버그 4). chaId는 예전 호출과 맞추려고 받기만 한다.
     async setPot(_chaId, on) { return this.setPotAll(on); },

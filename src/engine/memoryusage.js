@@ -33,6 +33,6 @@ export function injectLine(last, hhmm, reasonText) {
 // 최근 기록 n건(인물 이름·행동·턴·등급), 시각 역순. 기억 화면·기억 개요가 같이 쓴다.
 export function recentOf(folder, n = 3) {
   const rows = [];
-  for (const p of Object.values(folder?.people ?? {})) for (const r of p.records ?? []) if (!r.orphan) rows.push({ who: p.name, ms: r.at_ms ?? 0, at: r.at, act: r.act, g: r.g });
+  for (const p of Object.values(folder?.people ?? {})) for (const r of p.records ?? []) if (!r.orphan) rows.push({ who: p.name, key: p.key ?? p.name, id: r.id, ms: r.at_ms ?? 0, at: r.at, act: r.act, g: r.g });   // 신고 #49: key·id로 최근 기록에서 바로 고친다
   return rows.sort((a, b) => b.ms - a.ms).slice(0, n);
 }

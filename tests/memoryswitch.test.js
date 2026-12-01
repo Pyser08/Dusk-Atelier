@@ -167,3 +167,18 @@ test("리수폿 켜기·끄기는 모든 봇·채팅 일괄이다(봇 하나에�
   assert.equal((await sw.state("other")).pot.on, false);
   assert.equal(await sw.potAllOn(), false);
 });
+
+import { setMemoryForChat } from "../src/engine/memoryswitch.js";
+test("신고 #50 건의: '이 채팅에서 사용'은 이 채팅만 끈다(같은 봇 다른 채팅은 그대로)", () => {
+  const idx = { settings: { inject: { on: true } }, bots: {} };
+  setMemoryForChat(idx, "b", "c1", false);
+  assert.deepEqual(memoryState(idx, "b", "c1"), { on: false, reason: "chat-off" });
+  assert.equal(memoryState(idx, "b", "c2").on, true);
+  assert.equal(memoryState(idx, "b").on, true);
+  setMemoryForChat(idx, "b", "c1", true);
+  assert.equal(memoryState(idx, "b", "c1").on, true);
+  // 예전에 봇 전체를 끈 경우: 이 채팅을 켜면 봇도 켜지고 끈 채팅만 꺼진다
+  const old = { settings: { inject: { on: true } }, bots: { b: { on: false } } };
+  setMemoryForChat(old, "b", "c1", true);
+  assert.equal(memoryState(old, "b", "c1").on, true);
+});

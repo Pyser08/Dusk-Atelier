@@ -127,7 +127,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
   function gate(g, manual) {
     if (manual) return null;
     // 켜짐 여부는 memoryState 한 곳에서(홈 '모든 채팅' 끔·저장 위치 '끔'·봇별 끔). 따로 읽으면 끈 뒤에도 보조 호출이 나갔다(PROMISES M-2).
-    if (!memoryState(g.idx, g.chaId).on || g.bot.paused || g.idx.settings.autoRecord === false) return "off";
+    if (!memoryState(g.idx, g.chaId, g.chatId).on || g.bot.paused || g.idx.settings.autoRecord === false) return "off";
     const ordinal = aiIndexes(g.messages).filter((i) => i <= g.last).length;
     if (ordinal < (g.idx.settings.startTurn ?? 1)) return "early";
     if (g.text.length < g.idx.settings.minChars) return "short";

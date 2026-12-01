@@ -29,19 +29,30 @@ export function gateProcess(text, from) {
 
 // 글 c 안에서 (공백을 접은) 옛 글 t가 한 줄(들)을 통째로 차지하면(앞에 "이름:" 허용) 그 줄들을 지운다. 없으면 c 그대로.
 const PRE = /^[ \t]*(?:[^\n:：]{1,40}[:：][ \t]*)?$/;
-function cutEmbedded(c, t) {
-  if (!t) return c;
-  let n = "", pos = [], ws = false;
-  for (let i = 0; i < c.length; i++) { const ch = c[i]; if (/\s/.test(ch)) { if (!ws) { n += " "; pos.push(i); ws = true; } } else { n += ch; pos.push(i); ws = false; } }
+const WS = /\s/;
+// 신고 #50 B1: 접은 글·위치표를 글마다 한 번만 만든다(예전엔 옛 대화마다 다시 접어 글자 수 × 옛 대화 수)
+function fold(c) {
+  let n = "", ws = false; const pos = [];
+  for (let i = 0; i < c.length; i++) { const ch = c[i]; if (WS.test(ch)) { if (!ws) { n += " "; pos.push(i); ws = true; } } else { n += ch; pos.push(i); ws = false; } }
+  return { c, n, pos };
+}
+// 지울 줄을 표시만 한다(cut: 지운 글자 표). 이미 지운 곳과 겹치는 자리는 건너뛴다. 지웠으면 true
+function cutEmbedded(f, t, cut) {
+  if (!t) return false;
+  const { c, n, pos } = f;
   for (let k = n.indexOf(t); k >= 0; k = n.indexOf(t, k + 1)) {
     const s = pos[k], e = pos[k + t.length - 1] + 1;
+    if (cut[s] || cut[e - 1]) continue;
     const ls = c.lastIndexOf("\n", s - 1) + 1; let le = c.indexOf("\n", e); if (le < 0) le = c.length;
-    if (PRE.test(c.slice(ls, s)) && /^[ \t]*$/.test(c.slice(e, le))) return c.slice(0, ls) + c.slice(le);
+    let hit = false; for (let i = ls; i < le; i++) if (cut[i]) { hit = true; break; }
+    if (hit) continue;
+    if (PRE.test(c.slice(ls, s)) && /^[ \t]*$/.test(c.slice(e, le))) { cut.fill(1, ls, le); return true; }
   }
-  return c;
+  return false;
 }
+const keepOf = (c, cut) => { let o = "", st = -1; for (let i = 0; i <= c.length; i++) { if (i < c.length && !cut[i]) { if (st < 0) st = i; } else if (st >= 0) { o += c.slice(st, i); st = -1; } } return o; };
 
-export function trimCovered(reqMsgs, chatMsgs, { keepTurns = 20, step = 1, coveredAt = -1, textOf = extractMessageText } = {}) {
+export function trimCovered(reqMsgs, chatMsgs, { keepTurns = 20, step = 1, coveredAt = -1, textOf = extractMessageText, budgetMs = 1500, now = () => Date.now() } = {}) {
   const same = { messages: reqMsgs, dropped: 0 };
   if (!Array.isArray(reqMsgs) || !Array.isArray(chatMsgs)) return same;
   const until = trimUntil(chatMsgs, { keepTurns, step, coveredAt });
@@ -89,18 +100,20 @@ export function trimCovered(reqMsgs, chatMsgs, { keepTurns = 20, step = 1, cover
   });
   // 11-22: 대화를 본문 글로 넣는 프리셋(역할 system, "user: …"·"assistant: …")은 글 안에서 옛 대화 덩어리를 찾아 뺀다
   const olds = []; for (let i = 0; i <= until; i++) { if (used.has(i)) continue; const t = norm(textOf(chatMsgs[i])); const k = keyOf(t); if (t.length >= 20 && k && !keep.has(k)) olds.push(t); }
-  let embedded = 0;
+  let embedded = 0, timedOut = false; const t0 = now();
   const out2 = olds.length ? out.map((m, idx) => {
-    if (idx >= tailFrom || !m || typeof m.content !== "string" || m.content.length < 200) return m;
-    let c = m.content, n = 0;
+    if (timedOut || idx >= tailFrom || !m || typeof m.content !== "string" || m.content.length < 200) return m;
+    const f = fold(m.content), cut = new Uint8Array(m.content.length); let n = 0, k = 0;
     for (const t of olds) {   // 2.2.42: 정규식(글 전체) 대신 공백을 접은 글에서 indexOf — 긴 글에서 스택 넘침·느림 방지
-      const c2 = cutEmbedded(c, t); if (c2 !== c) { c = c2; n++; }
+      if ((++k & 63) === 0 && now() - t0 > budgetMs) { timedOut = true; break; }
+      if (!f.n.includes(t)) continue;
+      if (cutEmbedded(f, t, cut)) n++;
     }
     if (!n) return m;
-    embedded += n; return { ...m, content: c.replace(/\n{3,}/g, "\n\n") };
+    embedded += n; return { ...m, content: keepOf(f.c, cut).replace(/\n{3,}/g, "\n\n") };
   }) : out;
   dropped += embedded;
-  return dropped ? { messages: out2, dropped } : same;
+  return dropped ? { messages: out2, dropped, timedOut } : timedOut ? { ...same, timedOut } : same;
 }
 
 // 11-22: 빼기 전·뒤 요청 글의 토큰 차이(대략). 기록에 '약 N토큰 줄였어요'로 알린다
