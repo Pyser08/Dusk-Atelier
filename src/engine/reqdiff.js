@@ -3,7 +3,7 @@ const txt = (p) => (Array.isArray(p) ? p.map((x) => (typeof x === "string" ? x :
 const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const est = (s) => { let n = 0; for (const c of s) n += c.charCodeAt(0) > 0x2e80 ? 1 : 0.28; return n; };   // 비율만 쓴다(실제 입력 토큰에 맞춰 나눔)
 // 어느 글이 어디에 들어갔나. 로어북·프리셋은 표식이 없어 못 가린다
-export const MARKS = [["기억", "[Dusk Memory"], ["이야기 시간", "[Dusk Time]"], ["주사위", "[Dusk Dice]\nDice (1-100)"], ["공정한 전개", "[Dusk Fairness]"], ["이미지 태그 알림", "[Dusk · image tag"], ["모듈 호환 안내", "[Dusk · module images]"], ["봇 기본 페르소나", "[Dusk · bot default persona"], ["인물 위키", "<!-- RISUPOT_WIKI_REFERENCE_START"], ["정리 노트", "<!-- RISUPOT_DIRECTOR_NOTE_START"], ["리스바드 BardWiki", "Narrative continuity:"], ["하이파 요약", "<Past Events Summary>"]];
+export const MARKS = [["기억", "[Dusk Memory"], ["이야기 시간", "[Dusk Time]"], ["주사위", "[Dusk Dice]\nDice (1-100)"], ["공정한 전개", "[Dusk Fairness]"], ["이미지 태그 알림", "[Dusk · image tag"], ["모듈 호환 안내", "[Dusk · module images]"], ["봇 기본 페르소나", "[Dusk · bot default persona"], ["인물 위키", "<!-- RISUPOT_WIKI_REFERENCE_START"], ["정리 노트", "<!-- RISUPOT_DIRECTOR_NOTE_START"], ["리스바드 BardWiki", "Narrative continuity:"], ["하이파 요약", "<Past Events Summary>"], ["줄거리", "[Dusk Story So Far]"]];
 export function segmentsOf(body) {
   let b; try { b = typeof body === "string" ? JSON.parse(body) : body; } catch { return null; }
   if (!b || typeof b !== "object") return null;

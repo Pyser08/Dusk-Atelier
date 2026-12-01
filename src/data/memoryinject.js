@@ -32,7 +32,7 @@ import { folderIdOf } from "./memorystore.js";
 import { chatKeyOf } from "../engine/chatkey.js";
 import { untail } from "../engine/gemtail.js";
 import { createGemTail } from "./gemtail.js";
-import { trimCovered, trimUntil, gateProcess, trimSaved } from "../engine/historytrim.js";
+import { trimCovered, trimUntil, gateProcess, trimSaved, stickyUntil, storyBlock } from "../engine/historytrim.js";
 import { loadPrimaryUserName } from "./usernames.js";
 import { parseDay, annotateDates, annotateBlock } from "../engine/reldate.js";
 import { storyDateFromText } from "../engine/pot/cycle-tracking.js";
@@ -50,6 +50,8 @@ function semQuery(msgs, minLen = 40) {
 // 11-30: 토큰 절약 모드(2.2.4)를 없앴다 — 예전에 저장된 saver 값은 보지 않는다. 옛 대화 빼고 보내기는 기본 켜짐(끈 사람만 false)
 const isoDay = (w) => { const d = parseDay(w); return d ? d.toISOString().slice(0, 10) : ""; };
 export const effectiveInject = (s) => s ?? {};
+// 12-02 캐시 지키며 빼기: 채팅별 지금 경계(held)·앞 요청 시각(lastAt)·경계별로 얼린 줄거리 블록(storyMemo)
+const cap30 = (m) => { while (m.size > 30) m.delete(m.keys().next().value); };
 const trimMemo = new Map();   // 신고 #50 B1: 채팅 → { until, limit } (시간 제한에 걸린 경계의 확인 개수)
 export var TRIM_KEEP = 10;   // 최근 남길 턴(2.2.11: 20 → 10). 경계는 이만큼씩 묶어 옮겨 10~19턴이 남는다
 export function createMemoryInjector(api, { store, prep = null, storyNow = null, onRequest = null, embedder = null, rerank = null, log = (...a) => console.log("[Dusk 기억]", ...a) } = {}) {
@@ -152,7 +154,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const text = applyLore(raw, folder?.lore);  // 주입 로어 편집(줄 수정·숨김·내 로어)
     if (manifest && text !== raw) manifest.tokens = loreTokens(text);
     if (mark && text && idx.settings.inject.plus !== false && manifest?.recordIds?.length) markUsed(character, chat, manifest.recordIds, msgs.length);
-    return { text: langNote(text, idx.settings.inject.lang), raw, manifest, position: idx.settings.inject.position, reason: text ? "" : "empty", coveredAt: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : -1, trim: idx.settings.inject.trimOld !== false ? Math.max(4, Number(idx.settings.inject.trimKeep) || TRIM_KEEP) : 0 };
+    return { text: langNote(text, idx.settings.inject.lang), raw, manifest, position: idx.settings.inject.position, reason: text ? "" : "empty", coveredAt: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : -1, trim: idx.settings.inject.trimOld !== false ? Math.max(4, Number(idx.settings.inject.trimKeep) || TRIM_KEEP) : 0, inj: idx.settings.inject };
   }
   async function rawRecall(folder, msgs, character, chat, query, s) {
     if (!String(query ?? "").trim()) return null;
@@ -210,13 +212,19 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       // 2.2.11: process 훅이 달려 있으면 리스가 이미 번호로 뺐다(아래는 훅이 없는 환경의 예비 — 요청 글 앞부분 맞추기)
       if (c.trim && procOn) dropped = Math.max(0, trimState.from);
       else if (c.trim) { try { // 신고 #50 B1 캐시: 시간 제한에 걸리면 확인한 개수를 채팅별로 기억해, 경계가 같은 동안 매 턴 같은 결과로(캐시 유지). 경계가 옮겨지면 다시 잰다
-        const tk = `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`, tu = trimUntil(cur.chat.message ?? [], { keepTurns: c.trim, step: c.trim, coveredAt: c.coveredAt }), memo = trimMemo.get(tk), lim = memo && memo.until === tu ? memo.limit : null;
-        const r = trimCovered(messages, cur.chat.message ?? [], { keepTurns: c.trim, step: c.trim, coveredAt: c.coveredAt, limit: lim }); send = r.messages; dropped = r.dropped;
+        const tk = `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`, tu = boundary(cur.chat.message ?? [], tk, c.trim, c.coveredAt, c.inj ?? {}), memo = trimMemo.get(tk), lim = memo && memo.until === tu ? memo.limit : null;
+        const r = trimCovered(messages, cur.chat.message ?? [], { keepTurns: c.trim, step: c.trim, coveredAt: c.coveredAt, limit: lim, until: tu }); send = r.messages; dropped = r.dropped;
         if (lim == null) { if (r.timedOut) { trimMemo.set(tk, { until: tu, limit: r.checked }); if (trimMemo.size > 30) trimMemo.delete(trimMemo.keys().next().value); logEvent({ area: "기억 넣기", title: "옛 대화 빼기 시간 제한에 닿아 나머지는 그대로 보냈어요(다음 묶음 경계까지 같은 양만 빼서 캐시를 지켜요)" }); } else trimMemo.delete(tk); }
         // 11-22: 뺄 옛 대화가 있는데 하나도 못 뺐으면(요청 글 모양이 달라 못 찾음) 기록에 알린다
         if (!dropped && trimUntil(cur.chat.message ?? [], { keepTurns: c.trim, step: c.trim, coveredAt: c.coveredAt }) >= 0) logEvent({ area: "기억 넣기", title: "이 프리셋에서는 옛 대화를 찾지 못해 빼지 못했어요(‘남길 최근 턴’이 동작하지 않음)" });
         } catch (e) { send = messages; dropped = 0; log("옛 대화 빼기 실패", e?.message ?? e); logFailure({ area: "기억 넣기", title: "요약된 옛 대화를 빼지 못했어요", error: e, fallback: "옛 대화는 그대로 두고 기억 블록만 넣었어요", ctx: { 메시지: (cur.chat.message ?? []).length } }); } }
       // 11-22: 빼기는 리스가 토큰을 센 뒤(요청 직전)라 리스 정보창 '입력 토큰'은 빼기 전 숫자 → 기록에 줄인 양을 알린다
+      const tkey = `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`;
+      if (c.trim && dropped) { try {   // 12-02 줄거리 블록: 뺀 구간의 장면 요약을 앞 system 글들 바로 뒤에(경계가 옮겨질 때만 바뀜)
+        const until = procOn ? trimState.from - 1 : heldUntil.get(tkey)?.until ?? -1, story = await storyFor(cur, tkey, until, c.inj ?? {});
+        if (story) { let at = 0; while (at < send.length && send[at]?.role === "system") at++; send = [...send.slice(0, at), { role: "system", content: story }, ...send.slice(at)]; }
+      } catch (e) { log("줄거리 블록 실패", e?.message ?? e); } }
+      lastAt.set(tkey, Date.now()); cap30(lastAt);
       const saved = send !== messages && dropped ? trimSaved(messages, send) : 0;
       if (saved) logEvent({ area: "기억 넣기", title: `이번 요청에서 옛 대화 ${dropped}개를 빼서 약 ${saved.toLocaleString()}토큰을 줄였어요`, detail: { 안내: "리스 정보창의 '입력 토큰'은 빼기 전 숫자예요. 실제로 보낸 양은 이만큼 적어요." } });
       last = { at: Date.now(), injected: true, manifest: c.manifest, text: c.text, dropped, saved };
@@ -244,6 +252,23 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   // 요약된 옛 대화 빼고 보내기(2.2.11, HypaPlus 방식): 리스 처리 단계(process)에서 분석이 끝난 옛 메시지를 번호(chat_index)로 뺀다.
   // 요청 글 모양과 상관없이 빠진다. 메시지마다 불리므로 경계는 한 번 구해 2초 동안 같이 쓴다.
   let procOn = false, trimState = { at: 0, from: -1, p: null };
+  const heldUntil = new Map(), lastAt = new Map(), storyMemo = new Map();   // 주입기마다(채팅별)
+  function boundary(msgs, key, keep, coveredAt, inj) {
+    const ideal = trimUntil(msgs, { keepTurns: keep, step: keep, coveredAt });
+    if (inj.trimCold === false) return ideal;
+    const r = stickyUntil(msgs, { ideal, held: heldUntil.get(key)?.keep === keep ? heldUntil.get(key).until : null, gapMs: lastAt.has(key) ? Date.now() - lastAt.get(key) : Infinity, keep, coldMs: Math.max(1, Number(inj.trimColdMin) || 5) * 60e3, capMul: Number(inj.trimCap) || 3 });
+    heldUntil.set(key, { until: r.until, keep }); cap30(heldUntil);   // 남길 턴 설정을 바꾸면 바로 새로 잡는다
+    if (r.moved && (r.why === "cold" || r.why === "cap")) logEvent({ area: "기억 넣기", title: r.why === "cold" ? "캐시가 이미 식은 턴이라 옛 대화를 이번에 한꺼번에 뺐어요(캐시 손해 없음)" : "옛 대화가 상한만큼 쌓여 이번에 뺐어요(이번 턴만 캐시가 다시 시작돼요)" });
+    return r.until;
+  }
+  async function storyFor(cur, key, until, inj) {
+    if (inj.trimStory === false || !(until >= 0)) return "";
+    const m = storyMemo.get(key); if (m && m.until === until) return m.text;
+    const msgs = cur.chat.message ?? [];
+    const folder = await loadReconciled(store, cur.character.chaId, chatKeyOf(cur.chat), msgs).catch(() => null);
+    const text = storyBlock(folder?.scenes ?? [], until, { maxChars: Number(inj.trimStoryMax) || 20000 });
+    storyMemo.set(key, { until, text }); cap30(storyMemo); return text;
+  }
   async function computeTrimFrom() {
     const cur = await current(); if (!cur) return -1;
     const idx = await store.getIndex(), inj = idx.settings.inject ?? {};
@@ -252,7 +277,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const folder = await loadReconciled(store, cur.character.chaId, chatKeyOf(cur.chat), msgs);
     if (!injectVerdict(folder, inj, msgs.filter(isUserMessage).length).ok) return -1;   // 기억이 들어가지 않을 채팅이면 빼지 않는다
     const keep = Math.max(4, Number(inj.trimKeep) || TRIM_KEEP);
-    const until = trimUntil(msgs, { keepTurns: keep, step: keep, coveredAt: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : -1 });
+    const until = boundary(msgs, `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`, keep, Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : -1, inj);
     return until >= 0 ? until + 1 : -1;
   }
   function trimFrom() {
