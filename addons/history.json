@@ -20,14 +20,14 @@
   "aibuild.4e0127cf6dfb.mjs"
  ],
  "memory": [
+  "memory.e4b46404f525.mjs",
   "memory.b511be0f5f37.mjs",
-  "memory.61b07060cee0.mjs",
-  "memory.e9ac7537736c.mjs"
+  "memory.61b07060cee0.mjs"
  ],
  "cards": [
+  "cards.7a0f061566b7.mjs",
   "cards.9b172868d8e8.mjs",
-  "cards.b95fad69655a.mjs",
-  "cards.0596067c3bcf.mjs"
+  "cards.b95fad69655a.mjs"
  ],
  "protlink": [
   "protlink.5dd4165db963.mjs",
