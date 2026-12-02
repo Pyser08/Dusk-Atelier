@@ -7,9 +7,7 @@ const key = (n) => String(n ?? "").toLowerCase().replace(/\s+/g, "");
 const TAG = /^(.*?)\s*\[(T\d{1,4})\]\s*$/;
 
 // 기록기에 주는 규칙(영어 — 다른 지침과 같게)
-// 알려진 인물 중 가칭([T#])이 있을 때만 규칙을 붙인다(없으면 지침 글자 그대로 — 보조 모델 캐시·길이 영향 없음)
-export const hasTempName = (known) => (known ?? []).some((k) => /\[T\d{1,4}\]/.test(typeof k === "string" ? k : `${k?.name ?? ""} ${(k?.aliases ?? []).join(" ")}`));
-export const TEMP_RULE = "A known name ending in a code like `[T1]` is a placeholder (real name unknown): keep using it as is; once the real name is revealed, write `RealName [T1]` once. Never invent codes.";
+export { TEMP_RULE, hasTempName } from "./temprule.js";
 
 // '20대 여자', '30대 남성', '점원', '수상한 남자', 'young woman', '???' 같은 이름이면 가칭
 const AGE = "(?:\\d{1,2}\\s*대(?:\\s*(?:초반|중반|후반))?|\\d{1,2}\\s*살|젊은|어린|늙은|나이\\s*든|중년(?:의)?|노년(?:의)?|10대|20대|30대|40대|50대|60대)";

@@ -8,7 +8,7 @@ import { refusalText, blockedError, isCensored, censorMessage } from "./refusal.
 //         ③ 줄을 리수폿이 원래 받던 응답(JSON envelope)으로 바꿔 돌려준다 → 리수폿 검증·저장·화면은 그대로.
 //         같은 결과로 Dusk 기록(장면·인물·관계·떡밥·감정)도 만든다.
 // 저장 형식은 바뀌지 않는다(리수폿 위키·Dusk 폴더 둘 다 예전 그대로).
-import { TEMP_RULE, hasTempName } from "./tempname.js";
+import { TEMP_RULE, hasTempName } from "./temprule.js";
 import { sideEntries } from "./memorytrust.js";
 import { sameKoreanPerson } from "./namekr.js";
 import { scaleDelta } from "./gaugemult.js";

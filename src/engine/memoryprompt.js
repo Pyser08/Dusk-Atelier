@@ -1,5 +1,5 @@
 // 장기기억 분석 프롬프트·응답 파싱·검증.
-import { TEMP_RULE, hasTempName } from "./tempname.js";
+import { TEMP_RULE, hasTempName } from "./temprule.js";
 import { COLLECTIVE_RULE } from "./collective.js";
 import { RECORD_KO } from "./recordlang.js";
 import { parseJson, looksLikeAnalysis } from "./jsonparse.js";

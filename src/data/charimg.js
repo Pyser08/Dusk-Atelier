@@ -24,13 +24,14 @@ export function imagePathFor(character, names = []) {
 }
 
 // 바이트 → 정사각 썸네일 JPEG 데이터 URL(가운데 위쪽을 잘라 얼굴이 보이게). 브라우저 기능이 없으면 null
-export async function thumbOf(bytes, size = 72) {
+export async function thumbOf(bytes, size = 72, hgt = size) {
   try {
     if (!bytes || typeof createImageBitmap !== "function" || typeof OffscreenCanvas !== "function") return null;
     const bmp = await createImageBitmap(new Blob([bytes]));
-    const s = Math.min(bmp.width, bmp.height), sx = (bmp.width - s) / 2, sy = Math.max(0, (bmp.height - s) * 0.18);
-    const cv = new OffscreenCanvas(size, size), g = cv.getContext("2d");
-    g.drawImage(bmp, sx, sy, s, s, 0, 0, size, size); bmp.close?.();
+    // 2.4.0: 세로 초상(hgt > size)도 — 가로세로 비율에 맞게 가운데 위쪽을 자른다
+    const ratio = hgt / size, sw = Math.min(bmp.width, bmp.height / ratio), sh = sw * ratio, sx = (bmp.width - sw) / 2, sy = Math.max(0, (bmp.height - sh) * 0.18);
+    const cv = new OffscreenCanvas(size, hgt), g = cv.getContext("2d");
+    g.drawImage(bmp, sx, sy, sw, sh, 0, 0, size, hgt); bmp.close?.();
     const blob = await cv.convertToBlob({ type: "image/jpeg", quality: 0.72 });
     const buf = new Uint8Array(await blob.arrayBuffer());
     let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
@@ -49,4 +50,15 @@ export async function charThumb(api, character, names) {
   cache.set(p, job);
   while (cache.size > THUMB_MAX) cache.delete(cache.keys().next().value);   // 신고 #31: 끝없이 쌓이지 않게 최근 THUMB_MAX개만
   return job;
+}
+
+// 2.4.0 인물 위키 초상(세로 3:4, 240×320). 봇 대표 이미지·캐릭터 에셋에서 이름에 맞는 기본 이미지. 없으면 null(이니셜)
+const pcache = new Map();
+export async function charPortrait(api, character, names) {
+  const p = imagePathFor(character, names); if (!p) return null;
+  if (!pcache.has(p)) {
+    pcache.set(p, (async () => { try { const raw = await api.readImage?.(p); const u8 = raw ? (raw instanceof Uint8Array ? raw : new Uint8Array(raw)) : null; return u8 ? await thumbOf(u8, 240, 320) : null; } catch { return null; } })());
+    while (pcache.size > 40) pcache.delete(pcache.keys().next().value);
+  }
+  return pcache.get(p);
 }

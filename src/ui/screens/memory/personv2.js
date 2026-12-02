@@ -14,6 +14,8 @@ import { userCycleState, userCycleText, userFemale } from "../../../engine/userc
 import { cyclePaused } from "../../../engine/cyclegender.js";
 import { marksCard, compatCard, statusCard, fertilityCard, outfitCard, raceCard, diaryCard } from "./extracards.js";   // 0.3.22 몸 흔적·궁합
 import { subTabs } from "./subtabs.js";
+import { charPortrait } from "../../../data/charimg.js";
+import { linkBox, goLink } from "./wikilinkui.js";
 import { lustCard, moodCard, bodyCard, humanCard, heatOf, heatFx, compareCard } from "./lifecards.js";
 import { eroLoad, eroInfoCard, eroSumCard, eroPairCard, eroPartnerCards, eroSummaryCard } from "./erosyncwiki.js";
 import { eroPerson, eroPersonByName } from "../../../engine/erosyncview.js";
@@ -30,7 +32,7 @@ import { keyOf, intimacyOf, setIntimacy, INTIM_MAX, INTIM_WORDS, setUserNames, n
 
 const TONE = { formal: "존댓말", casual: "반말", mixed: "섞어 씀" };
 // 인간다움 탭 재편(11-21 확정안): 요약 / 기본(성격·수치·상태이상·옷차림·종족) / 마음(감정·사람다움) / 관계(관계·마음 흐름) / 기억(기록 묶음·일기·이야기 기록) / 성인(따로)
-const TABS = [["sum", "요약"], ["base", "기본"], ["mind", "마음"], ["rel", "관계"], ["mem", "기억"], ["nsfw", "성인"]];
+const TABS = [["sum", "요약"], ["base", "기본"], ["mind", "마음"], ["rel", "관계"], ["goal", "🎯 목표"], ["mem", "기억"], ["nsfw", "성인"]];
 const OLD_TAB = { info: "base", log: "mem" };   // 예전에 열어 둔 탭 이름
 const GRADE_TIP = { A: "가장 중요한 순간", B: "중요한 순간", C: "보통", D: "사소한 일" };
 const batchim = (w) => { const c = String(w ?? "").trim().slice(-1).charCodeAt(0); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 > 0; };
@@ -437,7 +439,19 @@ export function personTabs(env, parts) {
       h("small", { class: "rb-muted" }, "리스 페르소나에서 고치면 다음 응답 때 따라 바뀌어요. 요청에는 넣지 않아요(기록 AI가 나를 대신 쓰지 않게).")], null, "rb-me-doc"); };
   const mind = () => doc ? sub2("mind", [{ id: "emo", label: "감정", icon: "💗", hint: "상대별 감정", render: () => infoPart("emo") },
     { id: "human", label: "사람다움", icon: "🧩", hint: "말버릇·습관·꿈·비밀", render: () => h("div", { class: "rb-wk2-pane" }, humanCard(env, card, doc, "human")) }]) : h("div", { class: "rb-wk2-pane" }, h("p", { class: "rb-muted" }, "인물 문서가 생기면 감정·사람다움이 여기에 보여요."));
-  const tabBody = (k) => (k === "base" ? base() : k === "mind" ? mind() : k === "nsfw" ? nsfw() : k === "mem" ? log() : relation());   // Erosync 8가지 성향은 성인 탭의 Erosync 카드
+  // 2.4.0 🎯 목표 탭: 이 인물의 목표(세계 › 목표 기록) + 남의 목표에 이 인물이 나온 것
+  const goals = () => {
+    const e = extraOf(f), mine = Object.values(e.goals ?? {}).filter((g) => selfNames.some((n) => nk(n) === nk(g.name))).flatMap((g) => g.list ?? []);
+    const ST = { active: ["진행 중", "#6f9dff"], done: ["이룸", "#3fcfa6"], dropped: ["접음", "#9a9aa8"] };
+    const row = (x) => h("li", { class: "rb-pb-goal" }, h("div", { class: "t" }, h("b", null, x.goal), h("small", { class: "rb-muted" }, `${ST[x.status]?.[0] ?? "진행 중"}${x.first != null ? ` · #${x.first + 1}부터` : ""}`)),
+      h("span", { class: "rb-pb-gbar", style: `--c:${ST[x.status]?.[1] ?? "#6f9dff"}` }, h("i", { style: `width:${Math.max(4, Math.min(100, x.prog ?? 0))}%` })), h("em", null, `${x.prog ?? 0}%`));
+    const worldOn = env.idx?.settings?.inject?.world === true;
+    return h("div", { class: "rb-wk2-pane" },
+      card("🎯 이 인물이 노리는 것", mine.length ? h("ul", { class: "rb-pb-goals" }, mine.map(row)) : h("p", { class: "rb-muted" }, worldOn ? "아직 드러난 목표가 없어요. 이야기에서 인물이 이루려는 일이 나오면 기록돼요." : "목표 기록이 꺼져 있어요. 장기기억 › 설정 › 목표·전개 › ‘세계 탭’을 켜면 응답마다 모아요."),
+        btn("세계 › 목표에서 고치기", { size: "sm", onClick: () => { m.tab = "world"; m.worldSec = "goals"; env.redraw(); } })),
+      linkBox(f, "person", me, (x) => goLink(ctx, x, { redraw: env.redraw }), { title: "🔗 목표·소문으로 엮인 것" }));
+  };
+  const tabBody = (k) => (k === "base" ? base() : k === "mind" ? mind() : k === "nsfw" ? nsfw() : k === "mem" ? log() : k === "goal" ? goals() : relation());   // Erosync 8가지 성향은 성인 탭의 Erosync 카드
   // NSFW 탭: Dusk 성인 항목(월경·임신, 성적 욕망·이상성향 후보) + Erosync 성적 항목(켜져 있을 때만). 항상 보인다.
   // 월경·임신 한눈에: 주기 띠(생리·가임기·오늘) + 다음 월경·배란까지 남은 날 / 임신이면 주차·출산 예정까지
   const dayN = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ""); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 : NaN; };
@@ -516,7 +530,29 @@ export function personTabs(env, parts) {
       h("div", { class: "rb-wk2-one" }, secs.map(([k, l, el]) => h("div", { class: "rb-wk2-sec", "data-sec": k }, h("h4", null, l.replace(/ \d+$/, "")), el)))];
   };
   // 개편 시안 머리: 큰 얼굴 + 이름 + 한 줄 요약 + 핵심 칩 + 핵심 수치, 인물 관리 버튼은 ‘⋯’ 안으로
+  // 2.4.0 B안 '캐릭터 카드': 왼쪽 큰 초상(봇 대표 이미지·캐릭터 에셋, 없으면 이니셜) + 소속·이름·소개·태그 + 수치 4개
+  const heroB = () => {
+    const lv = people.filter((x) => loverWith(x.name)).map((x) => shown(x.name));
+    let hue = 0; for (const c of String(me)) hue = (hue * 31 + c.codePointAt(0)) % 360;
+    const por = h("div", { class: "rb-pb-por", style: `--h:${hue}` }, h("span", { class: "ini", "aria-hidden": "true" }, [...String(shown(me) || "?")][0]));
+    const ch = env.bot?.character;
+    if (ch) charPortrait(ctx.api, ch, selfNames).then((u) => { if (u && por.isConnected !== false) { por.classList.add("has-img"); por.prepend(h("img", { src: u, alt: `${shown(me)} 초상` })); } }).catch(() => {});
+    const faction = String(person.faction ?? "").trim();
+    const tags = [...(doc?.tags ?? []), ...attrs.slice(0, 3).map((a) => a.v)].filter(Boolean).slice(0, 6);
+    const kpi = metrics.slice(0, 4).map((x) => h("div", { class: "rb-pb-k" }, h("small", null, x.label), h("b", null, String(x.value)),
+      h("span", { class: "bar" }, h("i", { style: `width:${Math.max(0, Math.min(100, ((x.value - (x.min ?? 0)) / Math.max(1, (x.max ?? 100) - (x.min ?? 0))) * 100))}%` })), x.stage ? h("small", { class: "st" }, x.stage) : null));
+    return h("section", { class: ["rb-pb-hero", gcls(me)], style: `--h:${hue}` }, por,
+      h("div", { class: "rb-pb-info" },
+        faction ? h("small", { class: "rb-pb-fac" }, faction) : null,
+        h("h3", { class: "rb-pb-name" }, shown(me), ...lv.map((n) => h("small", { class: "rb-wk2-chip lover" }, `💗 ${n}`))),
+        (doc?.aliases ?? []).length ? h("small", { class: "rb-muted" }, (doc.aliases ?? []).slice(0, 3).join(" · ")) : null,
+        h("p", { class: "rb-pb-bio" }, (profileText || subline || "아직 소개가 없어요.").slice(0, 160)),
+        h("div", { class: "rb-pb-tags" }, tags.map((t) => h("span", { class: "rb-wk2-chip" }, t)), h("span", { class: "rb-wk2-chip" }, `관계 ${people.length}명`), h("span", { class: "rb-wk2-chip" }, `기억 ${(person.records ?? []).length}개`), gap ? h("span", { class: "rb-wk2-chip" }, `응답 ${gap}개 만에 다시 나옴`) : null),
+        parts.header ? h("details", { class: "rb-wk4-more" }, h("summary", { class: "rb-btn sm" }, "⋯ 인물 관리"), h("div", { class: "rb-wk4-morebox" }, parts.header)) : null),
+      kpi.length ? h("div", { class: "rb-pb-kpi" }, kpi) : null);
+  };
   const hero = () => {
+    if (lay === "B4") return heroB();
     const lv = people.filter((x) => loverWith(x.name)).map((x) => shown(x.name));
     const recs = (person.records ?? []).length;
     const kpi = metrics.slice(0, 3).map((x) => h("div", { class: "k" }, h("small", { class: "rb-muted" }, x.label), h("b", null, String(x.value)), x.stage ? h("small", { class: "rb-muted" }, x.stage) : null));
@@ -539,8 +575,9 @@ export function personTabs(env, parts) {
     const t = tab === "sum" || tab === "sum2" ? "rel" : OLD_TAB[tab] ?? tab;   // 2.2.6 요약 탭은 없앰(내용은 왼쪽 열·기록·NSFW로) — 처음 열면 관계
     // 좁은 화면은 왼쪽 열이 위로 쌓이므로 머리만 두고 요약은 ‘요약’ 탭에 전부, 넓은 화면은 수치·관계 한눈에를 왼쪽 열에
     const narrow = !!ctx.win?.ownerDocument?.defaultView?.matchMedia?.("(max-width: 760px)")?.matches;
-    return h("div", { class: "rb-wk2-ibox" },
-      h("aside", { class: "rb-wk2-iside" }, hero(), narrow ? null : summary("side")),
+    // 2.4.0 B안: 캐릭터 카드는 위 전체 폭, 아래는 왼쪽 요약 열 + 오른쪽 탭
+    return h("div", { class: "rb-wk2-ibox rb-pb" }, hero(),
+      narrow ? null : h("aside", { class: "rb-wk2-iside" }, summary("side")),
       h("div", { class: "rb-wk2-imain" },
         h("div", { class: "rb-wk2-tabs", role: "tablist", "aria-label": "인물 정보" }, TABS.filter(([k]) => k !== "sum").map(([k, l]) => h("button", { type: "button", role: "tab", class: ["rb-wk2-tab", k === t && "pane-sel", false], "data-t": k, "aria-selected": k === t ? "true" : "false", onClick: () => { tabs[pk] = k; paint(); } }, l))),
         tabBody(t)));

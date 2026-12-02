@@ -6,6 +6,13 @@
 - [x] 작업 1 단색 배경(12-02): 설정 › 플러그인 꾸미기 › 모양 › 글래스 배경(차콜 기본·잉크·그래파이트·포레스트·에스프레소·빛 번짐), 어두운 모드 글래스에서만, 창 투명도 따름. 다음: 작업 2 장기기억 머리 카드.
 - [x] 작업 2 완료(12-02): mhome.js 머리 카드(.rb-mh: 제목·사용 스위치·숫자 4·막대·할 일 줄[꺼짐/멈춤/빈칸/미처리/다 됨]+분석 버튼·임베딩 안내 띠 안으로)·칸 한눈에/인물/설정·도구 6개(기록 로그=실패+전체 메뉴)·인물 카드(buildRelMap)·빠른 설정 3개, CSS mhomecss.js. 빠른 설정 '불투명도'. e2e 원래부터 실패: run-smoke 4(감정 카드·게이지), run-memextra 4, run-username 1, run-erosync-ui — 이번 변경과 무관(옛 화면에서도 같음). 🎯·🎭는 작업 7. 다음: 작업 3 설정 칸 묶음.
 - [x] 작업 3 + 위키 연결(12-02): 설정 칸 9묶음(mhomeset.js: 제목·id로 줄을 상자에 옮김, 바로가기 줄, .rb-mem-options 감싸기 유지) · 메인 '인물' 칸 → '위키'(큰 인물 위키 단추 + 세계·상황·시간선·관계도·나) · 위키 연결 engine/wikilinks.js(인물·장소·물건·세력·목표·소문·장면·관계 색인, tests/wikilinks) + ui wikilinkui.js(🔗 연결 칩, 누르면 그 항목으로) → 인물 위키 맨 위, 세계 문서마다 '🔗 연결'(다른 곳에서 오면 펼침·강조), 목표 머리·소문 이름 → 인물 위키, 관계도 인물 패널. 화면 전용(요청·캐시 영향 없음). 기능 찾기 경로 '기억 옵션' → 새 묶음 이름. e2e run-mem-trim·run-potpage·run-memextra 위치 확인을 새 배치로 고침.
+- [x] 12-02 신고·버그·작업 4:
+  - 신고 #64(Gemini 400 마지막 칸 assistant): engine/appendledger 고정 지침 옮긴 뒤 끝이 assistant면 옮기지 않음. tests/appendledger.
+  - 신고 #63(건의, 약점이 한 장면에 생김): humanitems 성감대 단계 한 번에 +1, 새 부위 최대 2 + 기록기 규칙 문구. tests 3곳 기대값 갱신.
+  - 가칭 인물: engine/tempname.js(가칭 판별·[T#] 코드·이름 밝혀지면 옮기기/합치기·분석 결과 맨 가칭 → 코드 이름) + temprule.js(기록기 규칙, 가칭 있을 때만). memoryapply·recorder·memoryprompt, 애드온 턴 뒤 autoMergeSame에서 settle→assign. tests/tempname.
+  - '관련 없음' 과다: memoryusage 속성 기록(side) 제외, 요청 전엔 나누지 않음, 이름 '이번 장면엔 안 씀'.
+  - 작업 4 인물 위키 B안: personv2 heroB(위 전체 폭 캐릭터 카드·charimg.charPortrait 240×320 초상·소속·소개·태그·수치 4) · 🎯 목표 탭 · 이동 막대 아이콘+이름(personbcss.js). 퍼스널 컬러는 작업 6.
+  - 열린 이슈(미처리): #21 Jev 타임아웃 UI·[Dusk.wiki] 자리표시자(건의), #20 긴 채팅 임베딩 모바일 멈춤.
   - 남은 것: 안내서 docs/site/guide의 '기억 옵션' 28곳(릴리스 때 같이), 요청에 연결 정보 넣기(캐시 영향 검토 필요)는 안 함.
 
 ## [배포] 12-01 장기기억 1.0.6 (애드온만) — 신고 #54 재확인
