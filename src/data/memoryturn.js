@@ -6,6 +6,7 @@
 //  [응답 뒤] 기록하기(Writer): 리수폿 Writer 호출에 Dusk 기록 구획(dusk)을 같이 실어 한 번에 받는다.
 //    - 두 구획은 따로 검증한다. dusk 구획이 없거나 틀리면 기존 방식(따로 한 번 더 호출)으로 대신한다.
 //  빠른 모드: 모델 호출 없이 키워드로 인물을 고르고 정리 노트를 건너뛴다(응답 뒤 호출 1회). 정확하게: 고르기+정리 노트 사용.
+import { fixReasoning } from "../engine/reasonfix.js";
 import { withOutputRule, WRITER_MAX_OUT, WRITER_MAX_OUT_BOOST, WRITER_LONG_OUT } from "../engine/outputrule.js";
 import { estimateTokens } from "../engine/tokens.js";
 import { plusOpts } from "../engine/storyplus.js";
@@ -147,7 +148,11 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     const wiki = new WikiController(api, storage, { isEnabled: () => settings.snapshot().enabled });
     settings.setActiveBotResolver?.(() => wiki.scope?.characterId || "");
 
-    const stageCall = async (a, k, preset, prompt, opts = {}) => {
+    const reasonHinted = new Set();
+    const stageCall = async (a, k, preset0, prompt, opts = {}) => {
+      // 2.4.0 딥시크 '추론 끔'이 실제로 꺼지게(OpenRouter·공식 API 이름별로 맞는 값). 끌 수 없는 모델은 기록 로그에 한 번 알림
+      const fx = fixReasoning(preset0), preset = fx.preset;
+      if (fx.hint && !reasonHinted.has(preset0?.model)) { reasonHinted.add(preset0?.model); logEvent({ kind: "info", area: "기록", title: fx.hint }); }
       const stage = stageOf(String(opts.stageLabel ?? "")), withSkills = withRecordLang(appendToPrompt(prompt, await skillBlock(stage)), stage, recordKoOn((await store.getIndex()).settings));   // 스킬 주입(꺼짐이면 원문) · 12-01 기록 언어: Writer는 본문이 영어여도 한국어로(맨 끝 고정 문장)
       // 보조 호출 장부(2.1.4): 내 API(직접 연결)는 공급자가 알려 준 실제 토큰을 적는다. 리스 보조 모델 길은 api.runLLMModel 래퍼가 어림해 적는다.
       // 장부는 globalThis로만 부른다(예전 코어에서도 애드온이 깨지지 않게).
