@@ -2,6 +2,7 @@
 // 0.3.75 영어 출력(#36): 기억 블록은 한국어로 쌓이지만, 응답은 영어로 쓰라고 못박는다(기억 낱말을 영어로 옮겨 쓰게)
 export const LANG_NOTE_EN = "[Language] The memory notes above may be written in Korean. Write your reply entirely in English; translate names of places, items and feelings from the notes naturally, and keep character names as they appear in the story.";
 const langNote = (text, lang) => (text && lang === "en" ? `${text}\n${LANG_NOTE_EN}` : text);
+import { plusOpts, storySection, contradictionsOf, plusOf } from "../engine/storyplus.js";
 import { cleanForMemory, cleanForRecall } from "../engine/cleantext.js";
 import { logFailure, logEvent } from "./memlog.js";
 import { extractMessageText, isUserMessage } from "../engine/chattext.js";
@@ -136,6 +137,12 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         const when = [...(folder?.scenes ?? [])].filter((x) => !x.orphan && x.when).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.when ?? "";
         add(fertilitySection(folder, here, Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, when));
         add(extraSection(folder, { present: here, recent, turn: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, when, pinned, docs: chars, world: idx.settings.inject?.world === true, status: idx.settings.inject?.status !== false, outfit: idx.settings.inject?.outfit !== false }));
+        // 2.4.0 새 기능(뒷이야기 복선·다음 행동·주사위·모순 풀기·사람다움). 주사위만 매 턴 바뀌고, 같은 턴을 다시 보내면 같은 값(턴 고정 난수)
+        try { const turnNo = Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, po = plusOpts(idx.settings.inject ?? {});
+          const sp = storySection(folder, po, { present: here, turn: turnNo, rng: seeded(`plus|${character?.chaId ?? ""}|${chatKeyOf(chat)}|${msgs.length}`), conflicts: contradictionsOf(folder, { turn: turnNo }) });
+          if (sp.text) add(sp.text);
+          if (sp.dice.length) store.updateFolder(String(character.chaId), chatKeyOf(chat), (f) => { f.extra ??= {}; const pl = plusOf(f.extra); for (const d of sp.dice) if (!pl.dice.some((x) => x.turn === d.turn && (x.name ?? x.a) === (d.name ?? d.a))) { pl.dice.push(d); while (pl.dice.length > 30) pl.dice.shift(); } }).catch(() => {});
+        } catch (e) { log("새 기능 블록 건너뜀", e?.message ?? e); }
         // 11-21: 엔진 예보가 먼저, 유저가 입력으로 날씨를 바꾸면 그날은 그걸 따른다(저장해서 상태창·다음 요청도 같은 값)
         { const lastUser = [...msgs].reverse().find((m) => isUserMessage(m));
           const iw = lastUser ? inputWeather(extractMessageText(lastUser), when) : null;

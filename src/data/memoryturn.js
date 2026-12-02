@@ -6,6 +6,7 @@
 //  [응답 뒤] 기록하기(Writer): 리수폿 Writer 호출에 Dusk 기록 구획(dusk)을 같이 실어 한 번에 받는다.
 //    - 두 구획은 따로 검증한다. dusk 구획이 없거나 틀리면 기존 방식(따로 한 번 더 호출)으로 대신한다.
 //  빠른 모드: 모델 호출 없이 키워드로 인물을 고르고 정리 노트를 건너뛴다(응답 뒤 호출 1회). 정확하게: 고르기+정리 노트 사용.
+import { plusOpts } from "../engine/storyplus.js";
 import { stripWikiPlaceholder } from "../engine/pot/wiki-retrieval.js";
 import { potModelsFilled } from "../engine/potmodelsfill.js";
 import { withRecordLang, recordKoOn } from "../engine/recordlang.js";
@@ -211,7 +212,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
         const cast = await castNow(s0);
         // 2.4.0 퍼스널 컬러: 이미 색이 있는 인물 키(없는 인물만 기록기가 정한다)
         const colored = await userSpot().then((sp) => Object.keys(sp?.folder?.extra?.pcolor ?? {})).catch(() => null);
-        rec = await recordTurn(call, run, { dusk: prep?.input ?? null, light, beliefs, cache: recCache, auto: autoLight, cast, colored, group: s0.groupPeople !== false, world: s0.inject?.world === true, status: s0.inject?.status !== false, outfit: s0.inject?.outfit !== false, weather: s0.inject?.scenePanel !== false, race: s0.inject?.race !== false, cycle: cyc, userWoman: cyc && await userWomanNow(), nsfw: (() => { try { return settings.snapshot()?.sexualDesireEnabled === true || settings.rawSnapshot?.()?.sexualDesireEnabled === true; } catch { return false; } })()   /* 11-24: 화면은 전체 설정(rawSnapshot)만 보여 주고 바꾼다 — 봇별 공통 설정(commonByBot, 화면 없음·리수폿에서 가져온 값)이 꺼져 있으면 켜 둬도 성인 기록이 하나도 안 됐다 */, onWarn: (n, e) => log(`기록기: ${n} 세부 실패(개요만)`, String(e?.message ?? e).slice(0, 120)) });
+        rec = await recordTurn(call, run, { dusk: prep?.input ?? null, light, beliefs, cache: recCache, auto: autoLight, cast, colored, plus: plusOpts(s0.inject ?? {}), group: s0.groupPeople !== false, world: s0.inject?.world === true, status: s0.inject?.status !== false, outfit: s0.inject?.outfit !== false, weather: s0.inject?.scenePanel !== false, race: s0.inject?.race !== false, cycle: cyc, userWoman: cyc && await userWomanNow(), nsfw: (() => { try { return settings.snapshot()?.sexualDesireEnabled === true || settings.rawSnapshot?.()?.sexualDesireEnabled === true; } catch { return false; } })()   /* 11-24: 화면은 전체 설정(rawSnapshot)만 보여 주고 바꾼다 — 봇별 공통 설정(commonByBot, 화면 없음·리수폿에서 가져온 값)이 꺼져 있으면 켜 둬도 성인 기록이 하나도 안 됐다 */, onWarn: (n, e) => log(`기록기: ${n} 세부 실패(개요만)`, String(e?.message ?? e).slice(0, 120)) });
         if (!rec.people.some((p) => p.failed)) boundedSet(recDone, fullKey, rec, 4);
       }
       run.gauge = await readGauge(api);   // 2.2.6 게이지 배수(위키 호감도·성격 막대)
