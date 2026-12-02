@@ -95,7 +95,7 @@ for (const [tag, vp] of [["PC", { width: 1280, height: 900 }], ["모바일", { w
   await page.locator(".rb-wk2-tab", { hasText: "기본" }).click(); await page.waitForTimeout(400);
   ok(`[${tag}] 기본 탭에는 성적 항목이 없다`, !/성적 관심/.test(await body()));
   await page.locator(".rb-wk2-tab", { hasText: "성인" }).click(); await page.waitForTimeout(300);
-  ok(`[${tag}] 성인 탭이 따로 맨 끝에 있다`, (await page.locator(".rb-wk2-tab").allTextContents()).join("|").replace(/\s+/g, "").endsWith("기억|성인"));
+  ok(`[${tag}] 성인 탭이 따로 맨 끝에 있다`, (await page.locator(".rb-wk2-tab b").count() ? await page.locator(".rb-wk2-tab b").allTextContents() : await page.locator(".rb-wk2-tab").allTextContents()).join("|").replace(/\s+/g, "").endsWith("기억|성인"));
   const gtxt = (await page.locator("#rb-nsfw-gauges").textContent().catch(() => "")) ?? "";
   ok(`[${tag}] 성인 프로필 게이지(성적 관심·주도성), 겹친 이름은 긴 쪽만`, /성적 관심/.test(gtxt) && /주도성/.test(gtxt) && /성적 개방성/.test(gtxt) && !/(^|[^적 ])개방성/.test(gtxt.replace(/성적 개방성/g, "")) && !/즉흥성/.test(gtxt.replace(/성적 즉흥성/g, "")), gtxt);
   ok(`[${tag}] 좋아하는·싫어하는 체위·장소 칩`, /기승위/.test(await body()) && /샤워실/.test(await body()) && /공공장소/.test(await body()));

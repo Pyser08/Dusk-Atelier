@@ -1,14 +1,17 @@
 // 2.4.0 인물 위키 B안 '캐릭터 카드'(HandOff/NEWUI-2.4.0.md 4): 위 전체 폭 프로필 카드 · 🎯 목표 탭 · 오른쪽 이동 막대(아이콘+이름).
 export const PERSONB_CSS = `
 .rb-pb>.rb-pb-hero{grid-column:1/-1}
-.rb-pb-hero{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;padding:16px;border-radius:calc(var(--rb-r3) + 4px);border:1px solid var(--rb-line2);
+.rb-wk2-ibox.rb-pb.one{display:flex;flex-direction:column;gap:14px;align-items:stretch}
+.rb-pb-hero{display:grid;grid-template-columns:minmax(150px,210px) minmax(0,1fr);gap:20px;padding:0;overflow:hidden;align-items:stretch;border-radius:calc(var(--rb-r3) + 4px);border:1px solid var(--rb-line2);
   background:radial-gradient(80% 120% at 0% 0%,hsl(var(--h) 70% 60% / .16),transparent 60%),var(--rb-glass-bg,var(--rb-surf));animation:rb-pb-pop .45s cubic-bezier(.34,1.56,.64,1) both}
-.rb-pb-por{position:relative;aspect-ratio:3/4;border-radius:16px;overflow:hidden;display:grid;place-items:center;border:2px solid hsl(var(--h) 70% 70% / .55);
+.rb-pb-por{position:relative;min-height:240px;height:100%;border-radius:0;overflow:hidden;display:grid;place-items:center;border:2px solid hsl(var(--h) 70% 70% / .55);
   background:linear-gradient(160deg,hsl(var(--h) 75% 72%),hsl(var(--h) 55% 40%));box-shadow:0 10px 26px hsl(var(--h) 60% 30% / .35)}
 .rb-pb-por img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .rb-pb-por .ini{font-size:56px;font-weight:800;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.25)}
 .rb-pb-por.has-img .ini{display:none}
-.rb-pb-info{min-width:0;display:flex;flex-direction:column;gap:6px}
+.rb-pb-info{min-width:0;display:flex;flex-direction:column;gap:7px;padding:16px 18px 16px 0}
+.rb-pb-name small{font-size:13px;font-weight:500;color:var(--rb-mute)}
+.rb-pb-acts{display:flex;flex-wrap:wrap;gap:6px}.rb-pb-acts .rb-mem-rowact{display:flex;flex-wrap:wrap;gap:6px}
 .rb-pb-fac{font-size:12px;font-weight:700;color:hsl(var(--h) 80% 75%)}
 .rb-pb-name{margin:0;font-size:24px;letter-spacing:-.02em;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .rb-pb-bio{margin:2px 0;font-size:14px;line-height:1.55;color:var(--rb-sub)}
@@ -17,8 +20,9 @@ export const PERSONB_CSS = `
 .rb-pb-pc b{font-size:13px}.rb-pb-pc small{font-size:12px}
 .rb-pb-tags{display:flex;flex-wrap:wrap;gap:6px}
 .rb-pb-info .rb-wk4-more{margin-top:4px}
-.rb-pb-kpi{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
-.rb-pb-k{padding:10px 12px;border-radius:13px;background:color-mix(in srgb,var(--rb-surf) 55%,transparent);border:1px solid var(--rb-line)}
+.rb-pb-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:4px}
+.rb-pb-k{padding:0}
+.rb-pb-k .h{display:flex;flex-direction:column}.rb-pb-k .h>b{display:flex;align-items:baseline;gap:2px}.rb-pb-k .h>b small{font-size:12px;color:var(--rb-mute);font-weight:500}
 .rb-pb-k small{display:block;font-size:12px;color:var(--rb-sub)}.rb-pb-k small.st{color:var(--rb-mute);margin-top:3px}
 .rb-pb-k b{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
 .rb-pb-k .bar{display:block;height:5px;border-radius:9px;background:var(--rb-line);overflow:hidden;margin-top:4px}
@@ -77,6 +81,26 @@ export const PERSONB_CSS = `
 .rb-pb-rt .n b{font-size:15px;font-variant-numeric:tabular-nums;color:var(--c)}.rb-pb-rt .n small{font-size:11px;color:var(--rb-mute)}
 .rb-pb-face{margin-bottom:12px}
 .rb-pb-dir{margin-bottom:12px}
+/* 큰 탭: 아이콘·이름·설명 */
+.rb-pb-tabs{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:5px;border-radius:16px;background:var(--rb-glass-bg,var(--rb-surf));border:1px solid var(--rb-line2)}
+.rb-pb-tabs .rb-wk2-tab{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 4px;border-radius:12px;min-width:0;height:auto}
+.rb-pb-tabs .rb-wk2-tab .i{font-size:16px;line-height:1}.rb-pb-tabs .rb-wk2-tab b{font-size:14px}.rb-pb-tabs .rb-wk2-tab small{font-size:11px;color:var(--rb-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.rb-pb-tabs .rb-wk2-tab.pane-sel small{color:inherit;opacity:.85}
+/* 상자마다 칸: 상자 사이 넉넉히 */
+.rb-pb .rb-sub-sec.box+.rb-sub-sec.box{margin-top:18px}
+.rb-pb .rb-wk2-ch>b{flex-wrap:wrap;row-gap:2px}
+.rb-pb .rb-wk2-ch small.sub{flex-basis:100%;padding-left:36px;font-size:12px;font-weight:400;color:var(--rb-mute)}
+@media (max-width:760px){.rb-pb-hero{grid-template-columns:110px minmax(0,1fr);gap:12px}.rb-pb-por{min-height:160px}.rb-pb-info{padding:12px 12px 12px 0}.rb-pb-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.rb-pb-ikv{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.rb-pb-ikv li{display:flex;gap:10px;align-items:center;padding:9px 11px;border-radius:12px;background:var(--rb-surf2);border:1px solid var(--rb-line)}
+.rb-pb-ikv .i{font-size:16px}.rb-pb-ikv small{display:block;font-size:11.5px;color:var(--rb-mute)}.rb-pb-ikv b{font-size:13.5px;font-weight:600}
+.rb-pb-axes{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 18px}
+.rb-pb-axes .l.ends{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:baseline}.rb-pb-axes .l.ends span{text-align:center;font-weight:700;font-size:13px}.rb-pb-axes .l.ends small{font-size:11.5px;color:var(--rb-mute)}
+.rb-pb-boxsub{margin:0 0 8px;font-size:12px}
+.rb-pb .rb-wk3-nums{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.rb-pb .rb-wk3-num{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:12px 14px;background:var(--rb-surf2);border:1px solid var(--rb-line);text-align:left}
+.rb-pb .rb-wk3-num .track{grid-column:1/-1}.rb-pb .rb-wk3-num .v{font-size:20px}
+@media (max-width:760px){.rb-pb-axes{grid-template-columns:1fr}}
 @keyframes rb-pb-pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
 @keyframes rb-pb-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media (prefers-reduced-motion:reduce){.rb-pb-hero,.rb-pb-k .bar i{animation:none}}

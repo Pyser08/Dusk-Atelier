@@ -27,13 +27,38 @@ export function progressOf(tops, y) {
 export const isNarrow = (win) => !!win?.ownerDocument?.defaultView?.matchMedia?.("(max-width: 760px)")?.matches;
 const scrollerOf = (el) => { for (let e = el?.parentElement; e; e = e.parentElement) { const o = e.ownerDocument.defaultView.getComputedStyle(e).overflowY; if (/(auto|scroll)/.test(o) && e.scrollHeight > e.clientHeight) return e; } return null; };
 
-export function subTabs(ctx, state, key, items, { label = "세부 탭" } = {}) {
+// 2.4.0 B안: 묶음 안의 상자(.rb-wk2-card)를 하나씩 이동 막대 칸으로 나눈다. 상자 밖 글(고르기 줄·안내)은 다음 상자 칸에 붙인다
+const boxTitle = (c) => (c.querySelector(":scope > .rb-wk2-ch > b")?.textContent ?? "").replace(/\s+/g, " ").trim();
+const EMO = /^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*/u;
+const isBox = (c) => c?.classList?.contains("rb-wk2-card") && !!boxTitle(c);
+// 상자를 찾을 때까지 감싸개(칸·격자)를 벗긴다. 상자 안은 건드리지 않는다
+const flatten = (nd) => (isBox(nd) || !nd?.querySelector?.(".rb-wk2-card") ? [nd] : [...nd.childNodes].flatMap(flatten));
+export function splitItems(items, iconOf = () => null) {
+  const out = [];
+  for (const x of items.filter(Boolean)) {
+    const nodes = [].concat(x.render?.() ?? []).filter(Boolean);
+    const flat = nodes.flatMap(flatten), boxes = flat.filter(isBox);
+    if (!boxes.length) { out.push({ ...x, render: () => nodes }); continue; }
+    let pend = [];
+    flat.forEach((c) => {
+      if (!boxes.includes(c)) { if (c.nodeType === 1 || String(c.textContent ?? "").trim()) pend.push(c); return; }
+      const t = boxTitle(c), m = t.match(EMO), pre = pend;   // pre: 이 상자 앞에 있던 글(고르기 줄 등) — pend는 다음 상자를 위해 새로 만든다
+      out.push({ id: `${x.id}-${out.length}`, label: (m ? t.slice(m[0].length) : t).replace(/\s+\d+(개|명)?$/, "").slice(0, 14) || x.label, icon: m?.[1] ?? iconOf(t) ?? x.icon, hint: x.hint, render: () => [...pre, c], box: true });
+      pend = [];
+    });
+    if (pend.length && out.length) { const last = out[out.length - 1], r0 = last.render, tail = pend; last.render = () => [...r0(), ...tail]; }
+  }
+  return out;
+}
+
+export function subTabs(ctx, state, key, items0, { label = "세부 탭", split = false, iconOf } = {}) {
+  const items = split ? splitItems(items0, iconOf) : items0;
   const list = items.filter(Boolean), n = list.length;
   if (n <= 1) return h("div", { class: "rb-sub one" }, ...[].concat(list[0]?.render?.() ?? []));
   const narrow = isNarrow(ctx.win), win = ctx.win?.ownerDocument?.defaultView ?? globalThis;
   const raf = (f) => (win.requestAnimationFrame ?? ((g) => setTimeout(() => g(Date.now()), 16)))(f);
-  const secs = list.map((x) => h("section", { class: "rb-sub-sec", "data-sid": x.id, "aria-label": x.label },
-    h("h4", { class: "rb-sub-h" }, x.label, x.n ? h("small", null, ` ${x.n}`) : null), ...[].concat(x.render() ?? []).filter(Boolean)));
+  const secs = list.map((x) => h("section", { class: ["rb-sub-sec", x.box && "box"], "data-sid": x.id, "aria-label": x.label },
+    x.box ? null : h("h4", { class: "rb-sub-h" }, x.label, x.n ? h("small", null, ` ${x.n}`) : null), ...[].concat(x.render() ?? []).filter(Boolean)));
   let cur = Math.max(0, list.findIndex((x) => x.id === state[key])), sc = null, lock = 0;
   const anchorY = () => (sc ? sc.getBoundingClientRect().top + Math.min(120, sc.clientHeight * 0.25) : 0);
   const scrollTo = (i, smooth = true) => {

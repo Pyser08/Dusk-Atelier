@@ -12,6 +12,8 @@
   - 가칭 인물: engine/tempname.js(가칭 판별·[T#] 코드·이름 밝혀지면 옮기기/합치기·분석 결과 맨 가칭 → 코드 이름) + temprule.js(기록기 규칙, 가칭 있을 때만). memoryapply·recorder·memoryprompt, 애드온 턴 뒤 autoMergeSame에서 settle→assign. tests/tempname.
   - '관련 없음' 과다: memoryusage 속성 기록(side) 제외, 요청 전엔 나누지 않음, 이름 '이번 장면엔 안 씀'.
   - 작업 4 인물 위키 B안: personv2 heroB(위 전체 폭 캐릭터 카드·charimg.charPortrait 240×320 초상·소속·소개·태그·수치 4) · 🎯 목표 탭 · 이동 막대 아이콘+이름(personbcss.js). 퍼스널 컬러는 작업 6.
+- [x] 12-02 인물 위키 목업 구조로 다시(B4): 왼쪽 열 없앰(관계 한눈에 → 관계 탭 '모든 관계' 카드 줄, 수치 한눈에 → 기본 탭 '수치' 상자) · 캐릭터 카드(큰 초상·머리줄·태그·버튼 밖으로·수치 막대 4) · 큰 탭(아이콘·이름·설명) · subtabs splitItems(상자 하나 = 이동 막대 칸, 상자 밖 글은 다음 상자에) · 신상 상자 · 성향 상자(양끝 이름·3열) · 수치 카드 격자 · 상자 설명 · 관계 탭 접는 묶음 → 상자 나열 · 연결 상자는 목표 탭으로.
+  바꾸기 전/후 화면 목록 비교: 빠진 상자 없음(예전 왼쪽 열 2개만 탭 안으로). e2e 기대값 갱신: run-memextra 탭 이름, run-erosync-ui 탭 이름.
 - [x] 12-02 작업 4 나머지 ~ 7 (설계 문서 작업 순서 끝):
   - 4: 위키 상자 맞춤 모양(personv2 decorateBoxes·infotab 성격 카드·믿음≠실제·갈등 단계, personbcss.js).
   - 5: 관계 칸 B4 — 모든 관계 카드 줄·relMeter 마주 보기·방향별 feelCard 2개(personv2 layoutB).

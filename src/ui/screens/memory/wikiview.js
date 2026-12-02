@@ -337,7 +337,8 @@ function personPage(env, r, docs, commit) {
     else again();
   };
   // 2.4.0 위키 연결: 이 인물과 엮인 인물·장소·물건·세력·목표·소문
-  const links = linkBox(env.folder, "person", doc?.title ?? r.name, (x) => goLink(ctx, x, { redraw: env.redraw }));
+  // 2.4.0 목업: 연결 상자는 캐릭터 카드 위가 아니라 인물 위키 › 목표 탭 '🔗 연결된 항목'(같은 내용). 예전 배치(B4 아님)에서만 위에 둔다
+  const links = wkLayoutOf(mem(ctx)) === "B4" ? null : linkBox(env.folder, "person", doc?.title ?? r.name, (x) => goLink(ctx, x, { redraw: env.redraw }));
   return h("div", { class: "rb-wk-page" }, links, personTabs(env, { r, doc, p, removeRelation, header: h("span", { class: "rb-mem-rowact" }, ed ? btn("이름·별칭 고치기", { size: "sm", id: "rb-wk-rename", title: "대표 이름을 풀네임으로 바꾸거나 별칭을 고쳐요", onClick: () => renameDialog().catch(fail(ctx)) }) : null, p && env.backend?.id === "local" ? btn("⏳ 회귀", { size: "sm", title: "이 인물만 기억을 안고 처음으로 돌아간 새 채팅을 만들어요", onClick: () => regressFrom(env, r.pk).catch(fail(ctx)) }) : null,
       doc && env.backend?.id === "local" ? btn("📔 일기", { size: "sm", title: "이 인물의 시점으로 최근 일을 한 단락 써서 마지막 응답 맨 아래에 붙여요(AI 1번)", onClick: () => import("./extracards.js").then((x) => x.diaryFromWiki(env, doc)).catch(fail(ctx)) }) : null,
       doc && env.backend?.id === "local" ? btn("↗ 다른 봇으로", { size: "sm", title: "이 인물을 다른 봇의 채팅 기억으로 복사해요", onClick: () => import("./extracards.js").then((x) => x.openMovePerson(env, doc)).catch(fail(ctx)) }) : null, actions), metrics, gauges: () => gaugeRows(env, doc, p),

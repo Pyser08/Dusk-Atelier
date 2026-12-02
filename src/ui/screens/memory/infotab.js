@@ -53,8 +53,10 @@ export function infoTab(env, B) {
     if (!profile) return card("prof", "기본 성격", [h("p", { class: "rb-muted" }, "아직 기본 성격이 없어요. 만든 뒤 직접 쓰거나 AI로 채워요."),
       ed ? h("div", { class: "rb-wk2-acts" }, btn("기본 성격 만들기", { size: "sm", kind: "primary", onClick: B.makeProfile })) : null], null, "rb-wk3-prof");
     const open = !!openMore[doc.id];
-    const axes = h("div", { class: "rb-wk3-axes" }, K.AXES.map((a) => { const v = profile.axes?.[a] ?? 50; return h("div", { class: "rb-wk3-ax" },
-      h("div", { class: "l" }, h("span", null, K.AXIS_LABEL[a]), pinMark(`axis:${a}`), h("b", null, String(v))),
+    // 2.4.0 목업: 성향은 따로 상자 · 양끝 이름(따라감 ↔ 이끎) · 3열
+    const ENDS = { relationalInitiative: ["따라감", "이끎"], expressionDirectness: ["돌려 말함", "직설"], emotionalExpressiveness: ["감춤", "드러냄"], guardedness: ["쉽게 믿음", "경계"], impulsivity: ["숙고", "즉흥"], relationshipPersistence: ["가볍게", "끝까지"] };
+    const axes = h("div", { class: "rb-wk3-axes rb-pb-axes" }, K.AXES.map((a) => { const v = profile.axes?.[a] ?? 50; return h("div", { class: "rb-wk3-ax" },
+      h("div", { class: "l ends" }, h("small", null, ENDS[a]?.[0] ?? ""), h("span", null, K.AXIS_LABEL[a], pinMark(`axis:${a}`)), h("small", null, ENDS[a]?.[1] ?? "")),
       // 2.4.0 B안: 가운데(50)가 보통, 끝으로 갈수록 뚜렷 — 가운데에서 양쪽으로 차는 막대
       h("span", { class: "track mid", role: "progressbar", "aria-label": K.AXIS_LABEL[a], "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": v, style: { "--v": `${v}%` } }, h("u"), h("i", { style: { left: `${Math.min(v, 50)}%`, width: `${Math.abs(v - 50)}%` } }), h("b", { class: "dot", style: { left: `${v}%` } })),
       h("small", { class: "band" }, K.band(a, v))); }));
@@ -66,12 +68,12 @@ export function infoTab(env, B) {
     // 2.4.0 B안: 요약은 인용 상자, 기질·가치·표현 방식은 아이콘 카드로 바로 보이게(예전엔 '더 보기' 안)
     const ICON = { emotionExpression: "🤲", defenseResponse: "🛡️", intimacyStyle: "💞", conflictStyle: "⚡", speechStyle: "💬", stressResponse: "🌧️" };
     const facts = [(profile.values ?? []).length ? ["⭐", "중요 가치", profile.values.join(" · ")] : null, ...K.TEXT_FIELDS.filter(([k]) => profile[k]).map(([k, l]) => [ICON[k] ?? "✦", l, profile[k]])].filter(Boolean);
+    axesEl = axes;
     return card("prof", "기본 성격", [
       h("blockquote", { class: "rb-pb-quote" }, profile.summary || "미작성", pinMark("summary")),
       (profile.coreTraits ?? []).length ? h("div", { class: "rb-wk2-chips" }, profile.coreTraits.map((t) => h("span", { class: "rb-wk2-chip" }, t))) : null,
       facts.length ? h("div", { class: "rb-pb-facts" }, facts.map(([i, l, t]) => h("div", { class: "rb-pb-fact" }, h("span", { class: "i", "aria-hidden": "true" }, i), h("small", null, l), h("p", null, t)))) : null,
-      h("h5", { class: "rb-pb-sub" }, "성향 ", h("small", null, "가운데가 보통 · 끝으로 갈수록 뚜렷")),
-      axes,
+      // 성향은 아래 '성향' 상자로(axesCard)
       h("details", { class: "rb-wk3-more", open, onToggle: (e) => { openMore[doc.id] = e.target.open; e.target.closest(".rb-wk3-prof")?.classList.toggle("more", e.target.open); } },
         h("summary", null, "고정 · 갱신 정보"),
         h("div", { class: "rb-wk3-morebody" },
@@ -81,6 +83,9 @@ export function infoTab(env, B) {
       ["rb-wk3-prof", open && "more"]);
   };
 
+  // 2.4.0 목업: 성향 상자(기본 성격 바로 아래). 고정은 '기본 성격 › 고정 · 갱신 정보'에서 그대로
+  let axesEl = null;
+  const axesCard = () => axesEl ? card("axes", "성향", [h("p", { class: "rb-muted rb-pb-boxsub" }, "가운데가 보통 · 끝으로 갈수록 뚜렷해요 · 값은 ‘고치기’에서"), axesEl], null, "rb-wk3-axescard") : null;
   // ── 수치 ──
   const numCard = () => {
     const known = new Set(K.METER_SLOTS.map(([s]) => s));
@@ -186,6 +191,7 @@ export function infoTab(env, B) {
     [["prof", "기본 성격", null], ["num", "수치", nums || null], ["emo", "감정", pairs.length || null], ["rec", "기록", filled.length || null], ["empty", "비어 있음", empty.length || null]]
       .filter(([sec]) => sec !== "rec" || filled.length).filter(([sec]) => sec !== "empty" || empty.length || (ed && B.plan?.total))
       .map(([sec, label, n]) => h("button", { type: "button", class: "rb-wk3-tocb", onClick: () => jump(sec) }, h("span", null, label), n ? h("small", null, String(n)) : null)));
-  root.append(toc, h("div", { class: "rb-wk3-grid" }, profileCard(), numCard(), emoCard(), ...recCards, emptyCard(), B.panel ? h("div", { class: "rb-wk3-panel" }, B.panel) : null));
+  const pc0 = profileCard();
+  root.append(toc, h("div", { class: "rb-wk3-grid" }, pc0, axesCard(), numCard(), emoCard(), ...recCards, emptyCard(), B.panel ? h("div", { class: "rb-wk3-panel" }, B.panel) : null));
   return root;
 }

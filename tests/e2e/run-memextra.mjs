@@ -153,7 +153,7 @@ for (const [tag, vp] of [["PC", { width: 1280, height: 900 }], ["모바일", { w
   await page.evaluate(() => { Object.assign(__app.ctx.state.mem, { personKey: "시로코" }); __app.ctx.go("memory"); });
   await page.waitForTimeout(1200);
   { const rt = page.locator(".rb-wk2-tab[data-t=base]").first(); if (await rt.count()) { await rt.click(); await page.waitForTimeout(600); } }
-  ok(`[${tag}] 탭 재편: 기본·마음·관계·🎯 목표·기억·성인(2.4.0)`, (await page.locator(".rb-wk2-tab").allTextContents()).map((x) => x.trim()).join("|").endsWith("기본|마음|관계|🎯 목표|기억|성인"));
+  ok(`[${tag}] 탭 재편: 기본·마음·관계·🎯 목표·기억·성인(2.4.0)`, (await page.locator(".rb-wk2-tab b").allTextContents()).map((x) => x.trim()).join("|").endsWith("기본|마음|관계|목표|기억|성인"));
   ok(`[${tag}] 상태이상 카드: 감기(기본 탭)`, (await page.locator(".rb-marks li", { hasText: "감기" }).count()) === 1);
   // 관계 탭: 빈 칸에서 + 둘만의 추억 → 카드가 생기고 고치기·지우기
   await page.evaluate(async () => { await __app.ctx.memory.store.updateFolder("c1", "t1", (f) => { f.talk = { ...(f.talk ?? {}), "시로코>카엘": { from: "시로코", to: "카엘", call: "카엘", tone: "casual", at: 0 } }; }); __app.ctx.go("memory"); });
