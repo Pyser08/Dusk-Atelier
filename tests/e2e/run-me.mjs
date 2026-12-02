@@ -23,7 +23,7 @@ for (const [tag, vp] of [["PC", { width: 1280, height: 900 }], ["모바일", { w
   });
   await page.evaluate(() => __app.ctx.go("memory")); await page.waitForTimeout(600);
   ok(`[${tag}] 기억 홈에 '나에 대한 기억' 줄`, (await page.locator("#rb-mem-go-me").count()) === 1);
-  await page.locator("#rb-mem-go-me").click(); await page.waitForTimeout(500);
+  await page.locator("#rb-mem-tab-people").click(); await page.waitForTimeout(200); await page.locator("#rb-mem-go-me").click(); await page.waitForTimeout(500);
   // 1.9.3: '나' 화면을 열면 페르소나 이름(Sensei)으로 갈라진 기록을 자동으로 합친다
   const f = await page.evaluate(async () => { const x = await __app.ctx.memory.store.getFolder("c1", "t1"); return { keys: Object.keys(x.people), emo: Object.keys(x.emo ?? {}) }; });
   ok(`[${tag}] 자동으로 합쳐져 Sensei 인물이 사라지고 {{user}}로`, !f.keys.includes("sensei") && f.keys.includes("{{user}}") && f.emo.includes("시로코>{{user}}"), JSON.stringify(f));

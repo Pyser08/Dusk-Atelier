@@ -101,7 +101,7 @@ export async function quickSettingsCard(ctx) {
     let look = await loadFabLook(ctx.api);
     const apply = async (next) => { look = await saveFabLook(ctx.api, { ...look, ...next }); await ctx.memoryButton?.setLook?.(look)?.catch?.(() => {}); draw(); };
     const prev = h("span", { "aria-hidden": "true", style: "display:grid;place-items:center;border-radius:50%;color:#fff;border:1px solid rgba(255,255,255,.3);background:radial-gradient(circle at 32% 24%,rgba(255,255,255,.42),rgba(255,255,255,0) 58%),color-mix(in srgb,var(--rb-acc,#7c5cf0) 60%,transparent);box-shadow:0 4px 12px rgba(0,0,0,.25);transition:all .15s" }, "◎");
-    const opIn = h("input", { type: "range", min: "20", max: "100", step: "5", style: "flex:1", "aria-label": "투명도" });
+    const opIn = h("input", { type: "range", min: "20", max: "100", step: "5", style: "flex:1", "aria-label": "불투명도" });
     const opVal = h("b", { style: "min-width:44px;text-align:right" });
     const sizeHost = h("div");
     const sw = switchEl(fabCur, { label: "플로팅 버튼 보이기", onChange: async (v, el) => { el.setAttribute("aria-checked", v ? "true" : "false"); fabCur = v; fabVal.textContent = v ? "켜짐" : "꺼짐"; await setNoFab(!v); } });
@@ -120,11 +120,11 @@ export async function quickSettingsCard(ctx) {
       h("div", { style: "display:grid;place-items:center;height:92px;margin:6px 0 4px;border-radius:14px;background:rgba(127,127,127,.12)" }, prev),
       row("보이기", "끄면 채팅 위 버튼이 사라져요. 관계도는 채팅 메뉴에서도 열 수 있어요.", sw),
       h("div", { style: "padding:12px 0;border-top:1px solid var(--rb-line,rgba(127,127,127,.15))" }, h("b", null, "크기"), h("div", { style: "margin-top:8px" }, sizeHost)),
-      h("div", { style: "padding:12px 0;border-top:1px solid var(--rb-line,rgba(127,127,127,.15))" }, h("b", null, "투명도"), h("div", { class: "rb-muted", style: "font-size:12px" }, "평소 보이는 정도예요. 누르거나 마우스를 올리면 또렷해져요."), h("div", { style: "display:flex;gap:10px;align-items:center;margin-top:8px" }, opIn, opVal)),
+      h("div", { style: "padding:12px 0;border-top:1px solid var(--rb-line,rgba(127,127,127,.15))" }, h("b", null, "불투명도"), h("div", { class: "rb-muted", style: "font-size:12px" }, "평소 보이는 정도예요. 누르거나 마우스를 올리면 또렷해져요."), h("div", { style: "display:flex;gap:10px;align-items:center;margin-top:8px" }, opIn, opVal)),
       h("div", { class: "btns" }, btn("기본값으로", { onClick: () => apply({ ...FAB_LOOK_DEFAULT }) }), btn("닫기", { kind: "primary", onClick: () => done(null) }))));
   };
   const fabRow = h("button", { type: "button", class: "rb-srow", id: "rb-qs-fab", onClick: () => openFab().catch(failStory) },
-    h("span", { class: "t" }, "플로팅 버튼 설정", h("small", null, "채팅 위 동그란 관계도 버튼 · 켜기·크기·투명도")), fabVal, h("span", { class: "go", "aria-hidden": "true" }, "›"));
+    h("span", { class: "t" }, "플로팅 버튼 설정", h("small", null, "채팅 위 동그란 관계도 버튼 · 켜기·크기·불투명도")), fabVal, h("span", { class: "go", "aria-hidden": "true" }, "›"));
 
   return fade(h("section", { class: "rb-card bordered rb-story-helper rb-qs-scroll" },
     fabRow,
