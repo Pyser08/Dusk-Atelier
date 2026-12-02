@@ -1,13 +1,14 @@
 // 2.4.0 장기기억 첫 화면: 머리 카드(.rb-mh)·한눈에(인물 카드·도구·빠른 설정). 앱 테마 변수만 쓴다(HandOff/NEWUI-2.4.0.md 2·3).
 export const MHOME_CSS = `
-.rb-mh{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:end;padding:20px 22px;border-radius:calc(var(--rb-r3) + 6px);
+.rb-mh{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:center;padding:20px 22px;border-radius:calc(var(--rb-r3) + 6px);
   background:radial-gradient(90% 120% at 100% 0%,color-mix(in srgb,var(--rb-acc) 26%,transparent),transparent 60%),var(--rb-glass-bg,var(--rb-surf))}
 .rb-mh-k{font-size:12px;font-weight:700;color:var(--rb-sub)}
 .rb-mh-title{margin:2px 0 12px;font-size:24px;line-height:1.25;letter-spacing:-.02em;overflow-wrap:anywhere}
 .rb-mh-title span{font-weight:600;color:var(--rb-sub);font-size:.72em}
 .rb-mh-stat{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--rb-surf) 55%,transparent);border:1px solid var(--rb-line)}
 .rb-mh-stat>:first-child{flex:1;min-width:0;margin:0;background:none;border:0;padding:0;box-shadow:none}
-.rb-mh-nums{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.rb-mh .rb-hnums.rb-mh-nums{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px}
+.rb-mh.rb-mem-statuscard::before{display:none}
 .rb-mh-nums .rb-hnum{padding:10px 12px;border-radius:13px;background:color-mix(in srgb,var(--rb-surf) 50%,transparent);border:1px solid var(--rb-line);text-align:left}
 .rb-mh-nums small{display:block;font-size:12px;color:var(--rb-sub);white-space:nowrap}
 .rb-mh-nums b{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}
@@ -17,6 +18,7 @@ export const MHOME_CSS = `
 .rb-mh-todo .t{flex:1;min-width:150px}
 .rb-mh-dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--tc);box-shadow:0 0 8px var(--tc)}
 .rb-mh-todo .rb-mh-act{min-height:32px;padding:4px 12px;font-size:12.5px;max-width:100%;white-space:normal}
+.rb-mh .rb-mh-embed{margin:10px 0 0;padding:8px 10px;font-size:13px;border-radius:13px}
 .rb-mh-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start}
 .rb-mh-h{display:flex;justify-content:space-between;align-items:center;margin:2px 4px -4px;font-size:13px;font-weight:700;color:var(--rb-sub)}
 .rb-mh-ppl{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px}
@@ -46,5 +48,5 @@ export const MHOME_CSS = `
 @media (prefers-reduced-motion:reduce){.rb-mh,.rb-mh-grid *,.rb-mh-gb i{animation:none!important;transition:none!important}}
 .rb-calm .rb-mh,.rb-calm .rb-mh-grid *,.rb-calm .rb-mh-gb i{animation:none!important}
 @media (max-width:820px){.rb-mh{grid-template-columns:1fr;padding:16px}.rb-mh-grid{grid-template-columns:1fr}}
-@media (max-width:480px){.rb-mh-nums{grid-template-columns:repeat(2,minmax(0,1fr))}.rb-mh-tools{grid-template-columns:1fr}}
+@media (max-width:480px){.rb-mh .rb-hnums.rb-mh-nums{grid-template-columns:repeat(2,minmax(0,1fr))!important}.rb-mh-x{grid-template-columns:repeat(2,minmax(0,1fr))}.rb-mh-tools{grid-template-columns:1fr}}
 `;

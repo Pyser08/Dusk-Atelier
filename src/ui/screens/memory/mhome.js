@@ -210,7 +210,10 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     if (!(ctx.state.tab === "memory" && mem(ctx) === m)) return;
     // 2.2.23 성능: 개수가 나오면 그 숫자·버튼 글자만 바꾼다(예전엔 화면 전체를 한 번 더 그렸다). 자리를 못 찾으면 예전처럼 다시 그린다
     const nb = ctx.win?.querySelector?.('[data-num="todo"] b'), ab = ctx.win?.querySelector?.("#rb-mem-analyze > span");
-    if (nb && ab && nextPlan) { nb.textContent = String(nextPlan.todo); if (!ab.closest(".rb-mem-fill")) ab.textContent = `지난 대화 분석 · 미처리 ${nextPlan.todo}개`; } else redraw();
+    // 2.4.0: 할 일 줄이 '다 됨'인데 미처리가 나오면(또는 그 반대) 줄 전체가 바뀌어야 해서 다시 그린다
+    const okLine = ctx.win?.querySelector?.(".rb-mh-todo.is-ok, .rb-mh-todo.is-info");
+    if (okLine && okLine.classList.contains("is-ok") === !!nextPlan?.todo) return redraw();
+    if (nb && ab && nextPlan) { nb.textContent = String(nextPlan.todo); if (!ab.closest(".rb-mem-fill")) ab.textContent = nextPlan.todo ? `분석하기 · ${nextPlan.todo}개` : "다시 분석"; } else redraw();
   }).catch(() => {});
   const botCfg = idx.bots[cur.chaId] ?? {}, last = M.injector?.lastRequest?.() ?? null;
   const on = sw.memory.on;
@@ -226,7 +229,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
   else if (botCfg.paused) status = statusCard("err", "연속으로 실패해서 자동 기록이 멈췄어요.", { label: "다시 켜기", kind: "primary", onClick: () => setOn(true) });
   else {
     const line = injectLine(last, last ? hhmm(last.at) : "", injectReasonText(last?.reason));
-    status = statusCard(last?.injected ? "on" : "prep", `${chatLabel} · ${line}`);
+    status = statusCard(last?.injected ? "on" : "prep", line);   // 2.4.0: 채팅 이름은 머리 카드 제목에
   }
 
   // 지난 대화 분석 (미처리만)
@@ -285,9 +288,9 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     } catch (e) { fail(ctx)(e); }
   };
   const bigAct = caps.analyze && M.runner && gaps.length
-    ? (() => { const b = btn(`지난 대화 분석 · 새 기능 ${gaps.map((g) => g.label).join("·")}${plan?.todo ? ` + 미처리 ${plan.todo}개` : ""}`, { kind: "primary", icon: "sparkle", onClick: fillGaps, id: "rb-mem-analyze", title: "이 채팅을 기록한 뒤에 생긴 기능의 빈칸을 지금까지의 이야기로 채워요(AI 1번)" }); b.classList.add("rb-mem-fill"); return b; })()
+    ? (() => { const b = btn(plan?.todo ? `빈칸 채우고 분석 · ${plan.todo}개` : "빈칸 채우기", { kind: "primary", icon: "sparkle", onClick: fillGaps, id: "rb-mem-analyze", title: "이 채팅을 기록한 뒤에 생긴 기능의 빈칸을 지금까지의 이야기로 채워요(AI 1번)" }); b.classList.add("rb-mem-fill"); return b; })()
     : caps.analyze && M.runner
-    ? btn(plan ? `지난 대화 분석 · 미처리 ${plan.todo}개` : "지난 대화 분석", { kind: "primary", icon: "sparkle", onClick: analyze, id: "rb-mem-analyze" })
+    ? btn(plan?.todo ? `분석하기 · ${plan.todo}개` : "다시 분석", { kind: "primary", icon: "sparkle", onClick: analyze, id: "rb-mem-analyze" })
     : btn("기록 보기", { kind: "primary", icon: "brain", onClick: () => openDetail(), id: "rb-mem-analyze" });
   bigAct.classList.add("rb-mh-act");
   // 할 일 줄: 꺼짐 > 멈춤 > 새 기능 빈칸 > 미처리 > 다 됨
@@ -302,7 +305,8 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     h("div", { class: "rb-mh-r" },
       h("div", { class: "rb-hnums rb-mem-nums rb-mh-nums" }, num(rel.length, "인물", "people"), num(u.total, "저장된 기록"), num(last?.injected ? u.used : 0, "이번에 넣음"), num(plan ? plan.todo : "–", "미처리", "todo")),
       bar,
-      h("div", { class: `rb-mh-todo is-${todoKind}` }, h("i", { class: "rb-mh-dot", "aria-hidden": "true" }), h("span", { class: "t" }, todoText), todoAct)));
+      h("div", { class: `rb-mh-todo is-${todoKind}` }, h("i", { class: "rb-mh-dot", "aria-hidden": "true" }), h("span", { class: "t" }, todoText), todoAct),
+      embedBar ? (embedBar.classList.add("rb-mh-embed"), embedBar) : null));
 
   ensureFailLogStyle();
   let failCount = 0, failLast = "";
@@ -412,7 +416,6 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
   const { tabs: tabRow, panels: panelEls } = memTabs(m, TABS4, panels);
   const main = h("div", { class: "rb-mem2-main rb-mem4" },
     memHead(ctx, redraw),
-    embedBar,
     statusBox, prog,
     !caps.analyze ? note("warn", "이 저장소에서는 분석을 BardWiki가 해요. 기록 보기만 쓸 수 있어요.") : null,
     tabRow, ...panelEls);
