@@ -16,6 +16,7 @@ import { marksCard, compatCard, statusCard, fertilityCard, outfitCard, raceCard,
 import { subTabs } from "./subtabs.js";
 import { charPortrait, autoPortrait } from "../../../data/charimg.js";
 import { openPortraitPicker } from "./portraitpick.js";
+import { hiddenNames, loreAndLabels } from "../../../engine/altnames.js";
 import { colorOf, tonesOf, setColor } from "../../../engine/pcolor.js";
 import { linkBox, goLink } from "./wikilinkui.js";
 import { goalBoxes, mindBoxes } from "./plusui.js";
@@ -582,11 +583,13 @@ export function personTabs(env, parts) {
       local ? btn("바꾸기", { size: "sm", onClick: pickColor }) : null);
     // 2.4.0 초상: 누르면 봇 이미지 중에서 고르기(캐릭터별·복장별). 고른 것은 folder.extra.portrait에, 없으면 자동(default 들어간 가장 짧은 이름)
     const ch = env.bot?.character, chosen = Object.entries(extraOf(f).portrait ?? {}).find(([k]) => selfNames.some((n) => nk(n) === k))?.[1] ?? null;
-    const auto = ch ? autoPortrait(ch, selfNames) : null, srcLabel = chosen ? `직접 고름 · ${chosen.n ?? ""}` : auto ? (auto.by === "bot" ? "🖼️ 봇 대표 이미지" : `자동 · ${auto.n}`) : "";
-    const pick = () => ch && run(openPortraitPicker(ctx, ch, [shown(me), ...selfNames], chosen).then((v) => v && save((fo) => { fo.extra ??= {}; fo.extra.portrait ??= {}; for (const n of selfNames) delete fo.extra.portrait[nk(n)]; if (v !== "auto") fo.extra.portrait[nk(me)] = { p: v.p, n: v.n, at: Date.now() }; }, v === "auto" ? "자동으로 되돌렸어요." : "초상을 바꿨어요.")));
+    // 숨은 영어 이름(로어북 키·에셋 이름에서): 위키 이름이 한글이어도 영어 에셋을 찾게. 화면·요청에는 안 씀
+    const picNames = ch ? [...selfNames, ...hiddenNames(selfNames, loreAndLabels(ch, env.chatItem?.chat))] : selfNames;
+    const auto = ch ? autoPortrait(ch, picNames) : null, srcLabel = chosen ? `직접 고름 · ${chosen.n ?? ""}` : auto ? (auto.by === "bot" ? "🖼️ 봇 대표 이미지" : `자동 · ${auto.n}`) : "";
+    const pick = () => ch && run(openPortraitPicker(ctx, ch, [shown(me), ...picNames], chosen).then((v) => v && save((fo) => { fo.extra ??= {}; fo.extra.portrait ??= {}; for (const n of selfNames) delete fo.extra.portrait[nk(n)]; if (v !== "auto") fo.extra.portrait[nk(me)] = { p: v.p, n: v.n, at: Date.now() }; }, v === "auto" ? "자동으로 되돌렸어요." : "초상을 바꿨어요.")));
     const por = h(ch && local ? "button" : "div", { ...(ch && local ? { type: "button", onClick: pick, title: "눌러서 봇 이미지 중에서 고르기", "aria-label": `${shown(me)} 초상 바꾸기` } : {}), class: "rb-pb-por", style: `--h:${hue}` },
       h("span", { class: "ini", "aria-hidden": "true" }, [...String(shown(me) || "?")][0]), srcLabel ? h("span", { class: "src" }, srcLabel) : null, ch && local ? h("span", { class: "chg", "aria-hidden": "true" }, "이미지 바꾸기") : null);
-    if (ch) charPortrait(ctx.api, ch, selfNames, chosen).then((u) => { if (u && por.isConnected !== false) { por.classList.add("has-img"); por.prepend(h("img", { src: u, alt: `${shown(me)} 초상` })); } }).catch(() => {});
+    if (ch) charPortrait(ctx.api, ch, picNames, chosen).then((u) => { if (u && por.isConnected !== false) { por.classList.add("has-img"); por.prepend(h("img", { src: u, alt: `${shown(me)} 초상` })); } }).catch(() => {});
     const faction = String(person.faction ?? "").trim();
     // 2.4.0 목업: 머리줄(소속·종족) · 이름+별칭 · 소개 · 태그(애인·나를 부르는 말·말투·성별·관계·기억·일기) · 퍼스널 컬러 · 버튼(밖에 보임) · 수치 막대 4개
     const ex = extraOf(f), race = Object.entries(ex.race ?? {}).find(([k]) => selfNames.some((n) => nk(n) === k))?.[1];

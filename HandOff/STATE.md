@@ -12,6 +12,7 @@
   - 가칭 인물: engine/tempname.js(가칭 판별·[T#] 코드·이름 밝혀지면 옮기기/합치기·분석 결과 맨 가칭 → 코드 이름) + temprule.js(기록기 규칙, 가칭 있을 때만). memoryapply·recorder·memoryprompt, 애드온 턴 뒤 autoMergeSame에서 settle→assign. tests/tempname.
   - '관련 없음' 과다: memoryusage 속성 기록(side) 제외, 요청 전엔 나누지 않음, 이름 '이번 장면엔 안 씀'.
   - 작업 4 인물 위키 B안: personv2 heroB(위 전체 폭 캐릭터 카드·charimg.charPortrait 240×320 초상·소속·소개·태그·수치 4) · 🎯 목표 탭 · 이동 막대 아이콘+이름(personbcss.js). 퍼스널 컬러는 작업 6.
+- [x] 12-02 숨은 영어 이름 engine/altnames.js: 로어북에서 그 인물 이름이 든 항목의 영어 키 + 에셋·로어북 영어 단어 중 한글 읽기(hangulReadings)가 같은 것. 저장하지 않고 그때마다 계산(화면·요청에 안 씀). 초상 자동 선택·고르기 창 '이 인물'·상태창 사진(namelinks)에 씀. tests/altnames.
 - [x] 12-02 초상 고르기: 초상을 누르면 portraitpick.js(에셋 관리 groupAssetsByChar 그대로 — 캐릭터별 → 복장별, 그 인물 묶음 먼저 펼침, 이름이 안 맞으면 전부 펼침) → folder.extra.portrait[이름]={p,n}. 자동 규칙 charimg.autoPortrait: 그 인물 이름이 든 에셋 중 'default' 포함·이름 가장 짧은 것 → 봇 대표 이미지(봇 본인) → 예전 규칙. tests/portrait. 한계: 한글 위키 이름 ↔ 영어 에셋 이름이면 자동이 못 찾음(별칭에 영어 이름이 있으면 찾음).
 - [x] 12-02 인물 위키 목업 구조로 다시(B4): 왼쪽 열 없앰(관계 한눈에 → 관계 탭 '모든 관계' 카드 줄, 수치 한눈에 → 기본 탭 '수치' 상자) · 캐릭터 카드(큰 초상·머리줄·태그·버튼 밖으로·수치 막대 4) · 큰 탭(아이콘·이름·설명) · subtabs splitItems(상자 하나 = 이동 막대 칸, 상자 밖 글은 다음 상자에) · 신상 상자 · 성향 상자(양끝 이름·3열) · 수치 카드 격자 · 상자 설명 · 관계 탭 접는 묶음 → 상자 나열 · 연결 상자는 목표 탭으로.
   바꾸기 전/후 화면 목록 비교: 빠진 상자 없음(예전 왼쪽 열 2개만 탭 안으로). e2e 기대값 갱신: run-memextra 탭 이름, run-erosync-ui 탭 이름.
