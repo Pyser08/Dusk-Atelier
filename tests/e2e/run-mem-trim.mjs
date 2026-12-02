@@ -12,12 +12,14 @@ for (const [tag, vp] of [["PC", { width: 1280, height: 800 }], ["모바일", { w
   await page.evaluate(() => window.bootApp({ "rbm:seenVersion:v1": "9.9.9", "rbm:ui:v1": JSON.stringify({ promptIntroDone: true, tourDone: true, tourVer: 99 }) }, { memory: true, host: true }));
   await page.waitForTimeout(400);
   await page.evaluate(() => __app.ctx.go("memory")); await page.waitForTimeout(700);
-  const order = await page.evaluate(() => { const t = document.querySelector("#rb-mem-tokens"), row = [...document.querySelectorAll(".rb-mem-options .rb-srow")].find((e) => e.textContent.includes("요약된 옛 대화 빼고 보내기")), k = document.querySelector("#rb-mem-trimkeep"); const rows = [...document.querySelectorAll(".rb-mem-options .rb-srow")]; return !!t && !!row && !!k && !!(row.compareDocumentPosition(t) & 4) && !!(t.compareDocumentPosition(k) & 4) && rows[rows.length - 1] === k && !rows.some((e) => e.textContent.includes("리수폿 일괄 사용")); });
-  ok(`[${tag}] '빼고 보내기' 아래 맨 끝에 토큰·남길 최근 턴, 리수폿 일괄 없음`, order);
+  await page.locator("#rb-mem-tab-opt").click(); await page.waitForTimeout(200);
+  // 2.4.0 설정 묶음: '비용·속도' 상자 안에서 빼고 보내기 → 토큰 → 남길 턴 순서
+  const order = await page.evaluate(() => { const box = document.querySelector("#rb-sg-cost"); if (!box) return false; const t = box.querySelector("#rb-mem-tokens"), row = [...box.querySelectorAll(".rb-srow")].find((e) => e.textContent.includes("요약된 옛 대화 빼고 보내기")), k = box.querySelector("#rb-mem-trimkeep"); return !!t && !!row && !!k && !!(row.compareDocumentPosition(t) & 4) && !!(t.compareDocumentPosition(k) & 4) && ![...document.querySelectorAll(".rb-mem-options .rb-srow")].some((e) => e.textContent.includes("리수폿 일괄 사용")); });
+  ok(`[${tag}] 비용·속도 상자: 빼고 보내기 → 토큰 → 남길 최근 턴, 리수폿 일괄 없음`, order);
   const row = page.locator(".rb-mem-options .rb-srow", { hasText: "요약된 옛 대화 빼고 보내기" });
-  ok(`[${tag}] 기본 꺼짐`, (await row.locator("[role=switch]").getAttribute("aria-checked")) === "false");
+  ok(`[${tag}] 기본 켜짐`, (await row.locator("[role=switch]").getAttribute("aria-checked")) === "true");
   await row.locator("[role=switch]").click(); await page.waitForTimeout(500);
-  ok(`[${tag}] 켜면 저장`, await page.evaluate(async () => (await __app.ctx.memory.store.getIndex()).settings.inject.trimOld === true));
+  ok(`[${tag}] 끄면 저장`, await page.evaluate(async () => (await __app.ctx.memory.store.getIndex()).settings.inject.trimOld === false));
   await page.locator("#rb-mem-trimkeep input").fill("12"); await page.locator("#rb-mem-trimkeep input").dispatchEvent("change"); await page.waitForTimeout(500);
   ok(`[${tag}] 남길 턴 저장`, await page.evaluate(async () => (await __app.ctx.memory.store.getIndex()).settings.inject.trimKeep === 12));
   ok(`[${tag}] 가로 넘침 없음`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

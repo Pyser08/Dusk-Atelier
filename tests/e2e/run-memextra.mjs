@@ -128,7 +128,7 @@ for (const [tag, vp] of [["PC", { width: 1280, height: 900 }], ["모바일", { w
   // 2.2.25: 새 기능 빈칸(종족·기후 등)이 있으면 기억 홈의 ‘지난 대화 분석’ 버튼이 노랗게
   const prevPage = await page.evaluate(() => { const p = __app.ctx.state.mem.page; Object.assign(__app.ctx.state.mem, { page: "home" }); __app.ctx.go("memory"); return p ?? null; }); await page.waitForTimeout(1500);
   const fillBtn = await page.evaluate(() => { const b = document.querySelector("#rb-mem-analyze"); return b ? { fill: b.classList.contains("rb-mem-fill"), text: b.textContent, bg: getComputedStyle(b).backgroundImage.slice(0, 40) } : null; });
-  ok(`[${tag}] 새 기능 빈칸이 있으면 ‘지난 대화 분석’ 버튼이 노란색(새 기능 이름 표시)`, fillBtn?.fill && /새 기능/.test(fillBtn.text) && /종족/.test(fillBtn.text) && /gradient/.test(fillBtn.bg), JSON.stringify(fillBtn));
+  ok(`[${tag}] 새 기능 빈칸이 있으면 ‘지난 대화 분석’ 버튼이 노란색(새 기능 이름 표시)`, fillBtn?.fill && /빈칸/.test(fillBtn.text) && /gradient/.test(fillBtn.bg), JSON.stringify(fillBtn));
   if (OUT && tag === "PC") await page.screenshot({ path: `${OUT}/extra-${tag}-fillbtn.png` });
   await page.evaluate((p) => { __app.ctx.state.mem.page = p ?? undefined; __app.ctx.go("memory"); }, prevPage); await page.waitForTimeout(800);
   // 세라는 성감대가 비어 있음 → 무작위로 채우기

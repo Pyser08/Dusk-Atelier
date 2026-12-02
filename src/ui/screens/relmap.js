@@ -12,6 +12,7 @@ import { h, replace } from "../dom.js";
 import { chip, emptyState, loading, pageHead } from "../kit.js";
 import { buildRelMap, STATUS_LABEL, relmapTurns, folderAt } from "../../engine/relmap.js";
 import { ensureMemAddonCss } from "./memory/memaddoncss.js";
+import { linkBox, goLink } from "./memory/wikilinkui.js";
 import { mem } from "./memory/common.js";
 import { createRelMapCanvas } from "./relmap/canvas.js";
 
@@ -200,6 +201,8 @@ function buildView(ctx, win, cur, key, data, uname, folder0 = null) {
       h("h3", null, "NPC 간 관계"),
       h("ul", { class: "rb-rm-list" }, ...(rel.length ? rel.map((e) => { const o = e.a.id === n.id ? e.b : e.a; return li(rowBtn(h("span", null, dot(ctrl.warmth(e.w)), dn(o)), `${e.label}${e.rc ? " · 최근" : ""}`, () => goEdge(e.id))); }) : [h("li", { style: "color:var(--rb-muted)" }, "기록된 관계가 없어요.")])),
       n.rec.length ? h("h3", null, "최근 기록") : null, ...recs(n.rec),
+      // 2.4.0 위키 연결: 이 인물과 엮인 장소·물건·세력·목표·소문 — 누르면 위키 그 항목으로
+      linkBox(fullFolder, "person", n.name, (x) => goLink(ctx, x, { cur }), { title: "🔗 엮인 장소·물건·목표" }),
       h("div", { class: "rb-rm-act" },
         adv ? h("button", { type: "button", class: "rb-btn", onClick: () => { pathFrom = n.id; if (pathNote) pathNote.textContent = "경로를 볼 다른 인물을 관계도나 검색에서 눌러 주세요."; } }, h("span", null, "이 인물에서 경로 찾기")) : null,
         h("button", { type: "button", class: "rb-btn primary", onClick: () => openWiki(n.id) }, h("span", null, `${n.name} 위키 문서 열기`)),

@@ -19,6 +19,16 @@ export const MHOME_CSS = `
 .rb-mh-dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--tc);box-shadow:0 0 8px var(--tc)}
 .rb-mh-todo .rb-mh-act{min-height:32px;padding:4px 12px;font-size:12.5px;max-width:100%;white-space:normal}
 .rb-mh .rb-mh-embed{margin:10px 0 0;padding:8px 10px;font-size:13px;border-radius:13px}
+.rb-sg{display:flex;flex-direction:column;gap:12px}
+.rb-sg-jump{position:sticky;top:0;z-index:3;display:flex;gap:6px;overflow-x:auto;padding:6px 2px;scrollbar-width:none;background:color-mix(in srgb,var(--rb-gbg,var(--rb-win)) 80%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:12px}
+.rb-sg-jump::-webkit-scrollbar{display:none}.rb-sg-jump .rb-chip{flex:none;white-space:nowrap}
+.rb-sg-grid{columns:2 380px;column-gap:14px}
+.rb-sg-box{break-inside:avoid;display:block;margin:0 0 14px;padding:14px 16px;scroll-margin-top:56px}
+.rb-sg-head{display:flex;align-items:center;gap:10px;margin:0 0 6px;padding-bottom:8px;border-bottom:1px solid var(--rb-line)}
+.rb-sg-head .i{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:17px;background:var(--rb-surf2);border:1px solid var(--rb-line2);flex:none}
+.rb-sg-head h4{margin:0;font-size:15px}.rb-sg-head p{margin:0;font-size:12px;color:var(--rb-mute)}
+.rb-sg-box>.rb-card{margin:6px 0;box-shadow:none}
+.rb-sg-box>.rb-srow{padding-left:0;padding-right:0}
 .rb-mh-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start}
 .rb-mh-h{display:flex;justify-content:space-between;align-items:center;margin:2px 4px -4px;font-size:13px;font-weight:700;color:var(--rb-sub)}
 .rb-mh-ppl{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px}
@@ -37,7 +47,21 @@ export const MHOME_CSS = `
 .rb-mh-tool small{display:block;color:var(--rb-mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rb-mh-card{padding:14px 16px}.rb-mh-card h3{margin:0 0 4px;font-size:15px}
 .rb-mh-q{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--rb-line);font-size:13.5px}.rb-mh-q:last-child{border:0}.rb-mh-q .t{flex:1}
-.rb-mh-pentry{margin-bottom:4px}
+.rb-mh-wgo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.rb-mh-wiki{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:18px 20px;border-radius:calc(var(--rb-r3) + 4px);border:1px solid color-mix(in srgb,var(--rb-acc) 60%,transparent);cursor:pointer;color:var(--rb-on-acc,#fff);font:inherit;text-align:left;
+  background:var(--rb-acc-grad,var(--rb-acc));box-shadow:0 10px 30px color-mix(in srgb,var(--rb-acc) 35%,transparent),inset 0 1px 0 rgba(255,255,255,.3);transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .25s}
+.rb-mh-wiki:hover{transform:translateY(-2px);box-shadow:0 14px 36px color-mix(in srgb,var(--rb-acc) 45%,transparent),inset 0 1px 0 rgba(255,255,255,.3)}.rb-mh-wiki:active{transform:scale(.98)}
+.rb-mh-wiki .ico{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;flex:none;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.35)}
+.rb-mh-wiki .t{flex:1;min-width:0}.rb-mh-wiki b{display:block;font-size:18px;font-weight:800}.rb-mh-wiki small{display:block;font-size:13px;opacity:.88}
+.rb-mh-wbtn{display:flex;align-items:center;gap:12px;padding:14px;text-align:left;cursor:pointer;color:inherit;font:inherit;min-width:0;transition:transform .25s cubic-bezier(.34,1.56,.64,1),border-color .2s}
+.rb-mh-wbtn:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--k) 60%,transparent)}.rb-mh-wbtn:active{transform:scale(.97)}
+.rb-mh-wbtn .ico{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;flex:none;color:#fff;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--k) 70%,transparent),color-mix(in srgb,var(--k) 35%,transparent));border:1px solid color-mix(in srgb,var(--k) 65%,transparent);box-shadow:0 0 12px color-mix(in srgb,var(--k) 35%,transparent)}
+.rb-mh-wbtn .t{flex:1;min-width:0}.rb-mh-wbtn b{display:block;font-size:14.5px}.rb-mh-wbtn small{display:block;color:var(--rb-mute);font-size:12px}
+.rb-mh-wbtn .go,.rb-mh-wiki .go{flex:none;opacity:.7}
+.rb-mh-wbtn.is-off{opacity:.6}
+@media (max-width:820px){.rb-mh-wgo{grid-template-columns:1fr 1fr}}
+@media (max-width:480px){.rb-mh-wgo{grid-template-columns:1fr}}
 .rb-mh-empty{margin:4px}
 .rb-mh,.rb-mh-grid>.rb-mem4-col>*{animation:rb-mh-in .45s cubic-bezier(.34,1.56,.64,1) both}
 .rb-mh-grid>.rb-mem4-col>:nth-child(2){animation-delay:.04s}.rb-mh-grid>.rb-mem4-col>:nth-child(3){animation-delay:.08s}.rb-mh-grid>.rb-mem4-col>:nth-child(4){animation-delay:.12s}

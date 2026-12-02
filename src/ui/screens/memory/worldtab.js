@@ -1,5 +1,6 @@
 // 장기기억 애드온(0.3.22): 기록 보기 '세계' 구역 — 장소·물건·세력 문서, 인물 목표, 소문(누가 누구에게 들었나).
 // 기록기가 응답마다 채우고(추가 호출 없음), 로컬 저장소일 때 직접 추가·고치기·지우기를 한다.
+import { linkBox, goLink } from "./wikilinkui.js";
 import { h, replace } from "../../dom.js";
 import { icon } from "../../icons.js";
 import { btn, badge, iconBtn, note, openMenu, promptDialog, confirmDialog, segmented } from "../../kit.js";
@@ -28,11 +29,26 @@ export async function renderWorld(env, host) {
   m.worldSec ??= "docs";
   const draw = () => replace(host,
     h("p", { class: "rb-muted" }, "응답에 나온 장소·물건·세력, 인물이 이루려는 목표, 누가 누구에게 무엇을 들었는지 모아요. 지금 장면에 나온 것만 요청에 넣어요(AI 호출은 늘지 않아요)."),
-    env.idx?.settings?.inject?.world === true ? null : h("p", { class: "rb-muted rb-world-off" }, "장소·물건·세력·목표·소문 기록이 꺼져 있어요. 장기기억 설정 › 기억 옵션 › ‘세계 탭’을 켜면 응답마다 모아요. 캘린더는 꺼져 있어도 보여요."),
+    env.idx?.settings?.inject?.world === true ? null : h("p", { class: "rb-muted rb-world-off" }, "장소·물건·세력·목표·소문 기록이 꺼져 있어요. 장기기억 › 설정 › 목표·전개 › ‘세계 탭’을 켜면 응답마다 모아요. 캘린더는 꺼져 있어도 보여요."),
     segmented(WORLD_SECS, m.worldSec, (v) => { m.worldSec = v; draw(); }, "세계 구역"),
     m.worldSec === "goals" ? goals() : m.worldSec === "rumors" ? rumors() : m.worldSec === "cal" ? cal() : docs());
 
   const del = (title, fn) => async () => { if (!(await confirmDialog(env.ctx.win, { title, ok: "지우기", danger: true }))) return; editFolder(env, (f) => { f.extra = extraOf(f); fn(f.extra, f); }); };
+  // 2.4.0 위키 연결: 문서마다 '🔗 연결' — 누르면 엮인 인물·장소·목표·소문 상자를 펼친다. 다른 화면에서 이 문서로 오면(worldFocus) 펼쳐서 보여 준다
+  const lkGo = (x) => goLink(env.ctx, x, { redraw: env.redraw });
+  const lkBtn = (k, w) => {
+    const b = btn("🔗 연결", { size: "sm", onClick: () => toggle() }); b.classList.add("rb-world-lk");
+    const toggle = (force) => {
+      const li = b.closest("li"); if (!li) return;
+      const open = li.querySelector(":scope > .rb-lk");
+      if (open && force !== true) { open.remove(); return; }
+      if (open) return;
+      const box = linkBox(folder, k, w.name, lkGo, { title: `🔗 ${w.name} · 엮인 것` }) ?? h("p", { class: "rb-muted rb-lk" }, "아직 엮인 항목이 없어요.");
+      li.append(box);
+    };
+    if (m.worldFocus === `${k}:${nk(w.name)}`) setTimeout(() => { toggle(true); b.closest("li")?.scrollIntoView({ block: "center", behavior: "smooth" }); m.worldFocus = ""; }, 60);
+    return b;
+  };
   function docs() {
     const add = local ? btn("문서 추가", { size: "sm", icon: "plus", onClick: (ev) => openMenu(env.ctx.win, ev.currentTarget, Object.entries(WORLD_LABEL).map(([k, l]) => ({ label: l, onClick: async () => {
       const name = await promptDialog(env.ctx.win, { title: `${l} 추가`, label: "이름", ok: "다음" }); if (!name?.trim()) return;
@@ -43,10 +59,10 @@ export async function renderWorld(env, host) {
       const list = Object.entries(e.world[k]).sort((a, b) => (b[1].at ?? 0) - (a[1].at ?? 0));
       if (!list.length) return null;
       return h("section", { class: "rb-card rb-mem-sec rb-world-g" }, h("div", { class: "rb-mem-shead" }, icon(WORLD_ICON[k], 16), h("b", null, l), h("span", { class: "rb-muted" }, `${list.length}`)),
-        h("ul", { class: "rb-mem-reclist" }, list.map(([key, w]) => h("li", { class: "rb-mem-rec" },
+        h("ul", { class: "rb-mem-reclist" }, list.map(([key, w]) => h("li", { class: ["rb-mem-rec", m.worldFocus === `${k}:${nk(w.name)}` && "is-focus"], "data-wk": `${k}:${nk(w.name)}` },
           h("div", { class: "txt" }, h("div", null, h("b", null, w.name), w.desc ? ` — ${w.desc}` : ""),
             h("div", { class: "rb-muted" }, [w.owner ? `주인 ${shownName(w.owner)}` : "", w.members?.length ? `구성원 ${w.members.map(shownName).join(", ")}` : "", `${at(w.first)} 처음 · ${w.n ?? 1}번 나옴`].filter(Boolean).join(" · "))),
-          local ? iconBtn("more", "더 보기", { onClick: (ev) => openMenu(env.ctx.win, ev.currentTarget, [
+          lkBtn(k, w), local ? iconBtn("more", "더 보기", { onClick: (ev) => openMenu(env.ctx.win, ev.currentTarget, [
             { label: "이름 고치기", icon: "edit", onClick: async () => { const v = await promptDialog(env.ctx.win, { title: w.name, label: "이름", value: w.name, ok: "저장" }); if (!v?.trim() || v.trim() === w.name) return; editFolder(env, (f) => { f.extra = extraOf(f); const box = f.extra.world[k], o = box[key]; if (!o) return; delete box[key]; box[nk(v)] = { ...o, name: v.trim().slice(0, 30), user: true }; }); } },
             { label: "설명 고치기", icon: "edit", onClick: async () => { const v = await promptDialog(env.ctx.win, { title: w.name, label: "한 줄 설명", value: w.desc ?? "", ok: "저장" }); if (v == null) return; editFolder(env, (f) => { f.extra = extraOf(f); const o = f.extra.world[k][key]; if (o) o.desc = v.trim().slice(0, 100); }); } },
             { label: "지우기", icon: "trash", danger: true, onClick: del(`${w.name}을(를) 지울까요?`, (x, f) => { delete x.world[k][key]; addIgnore(f, ignoreKeyOf({ kind: k, name: w.name }), { turn: f.cursor?.at ?? 0 }); }) }]) }) : null))));
@@ -66,7 +82,7 @@ export async function renderWorld(env, host) {
         make: (v, f) => ({ ...v, at: f?.cursor?.at ?? 0, first: f?.cursor?.at ?? 0 }),
         row: (x) => [badge(ST[x.status]?.[0] ?? "진행 중", ST[x.status]?.[1] ?? "acc"),
           h("div", { class: "txt" }, h("div", null, x.goal), h("i", { class: "rb-goal-bar", "aria-label": `진척 ${x.prog ?? 0}%` }, h("i", { style: { width: `${x.prog ?? 0}%` } })))] });
-      return h("section", { class: "rb-card rb-mem-sec" }, h("div", { class: "rb-mem-shead" }, h("b", null, shownName(g.name))), h("ul", { class: "rb-mem-reclist" }, rows), foot);
+      return h("section", { class: "rb-card rb-mem-sec" }, h("div", { class: "rb-mem-shead" }, h("b", null, shownName(g.name)), h("span", { style: "flex:1" }), btn("👤 인물 위키", { size: "sm", onClick: () => lkGo({ kind: "person", name: g.name }) })), h("ul", { class: "rb-mem-reclist" }, rows), foot);
     }));
   }
   // 이야기 캘린더(기록기가 채우는 생일·연인·약속·특별한 날). 장면 상태창의 ‘다가오는 날’이 이 값을 써요
@@ -115,7 +131,7 @@ export async function renderWorld(env, host) {
       get: (f) => extraOf(f).rumors, set: (f, arr) => { f.extra = extraOf(f); f.extra.rumors = arr; },
       fields: [{ k: "from", label: "말한 사람", len: 30 }, { k: "to", label: "들은 사람", len: 30 }, { k: "info", label: "들은 내용", len: 80 }],
       make: (v, f) => ({ ...v, at: f?.cursor?.at ?? 0, when: "" }),
-      row: (r) => [badge("소문", "acc2"), h("div", { class: "txt" }, h("div", null, h("b", null, `${shownName(r.from)} → ${shownName(r.to)}`), ` ${r.info}`), h("div", { class: "rb-muted" }, [at(r.at), r.when].filter(Boolean).join(" · ")))] });
+      row: (r) => [badge("소문", "acc2"), h("div", { class: "txt" }, h("div", null, h("b", null, h("button", { type: "button", class: "rb-textlink", onClick: () => lkGo({ kind: "person", name: r.from }) }, shownName(r.from)), " → ", h("button", { type: "button", class: "rb-textlink", onClick: () => lkGo({ kind: "person", name: r.to }) }, shownName(r.to))), ` ${r.info}`), h("div", { class: "rb-muted" }, [at(r.at), r.when].filter(Boolean).join(" · ")))] });
     return h("div", { class: "rb-world" },
       e.rumors.length ? note("info", "들은 사람만 그 사실을 알아요. 장면에 그 사람이 나오면 ‘누가 무엇을 들었는지’를 요청에 넣어, 모르는 인물이 아는 척하지 않게 해요.") : empty("message", "아직 오간 말이 없어요. 누군가 다른 사람에게 정보를 전하면 기록기가 채워요."),
       rows.length ? h("ul", { class: "rb-mem-reclist" }, rows) : null, foot);

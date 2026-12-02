@@ -36,7 +36,7 @@ for (const [tag, vp] of [["PC", { width: 1280, height: 900 }], ["모바일", { w
   await page.locator("#rb-mem-pot .rb-seg button", { hasText: "설정" }).click(); await page.waitForTimeout(1200);
   ok(`[${tag}] 열린 채팅 없음: 설정 탭`, /무엇을 기억할까요/.test(await page.locator(".rb-pot-pane").textContent()), (await page.locator(".rb-pot-pane").textContent()).slice(0, 100));
   await page.evaluate(() => { const m = __app.ctx.state.mem; m.page = "home"; __app.ctx.go("memory"); }); await page.waitForTimeout(1500);
-  ok(`[${tag}] 장기 기억 설정: 임베딩 아래 ‘자동 기록 세부’ 줄`, await page.evaluate(() => { const r = document.querySelector("#rb-mem-writer-row"); return !!r && /임베딩/.test(r.previousElementSibling?.textContent ?? ""); }));
+  ok(`[${tag}] 장기 기억 설정: ‘기록’ 묶음에 ‘자동 기록 세부’ 줄`, await page.evaluate(() => !!document.querySelector("#rb-sg-rec #rb-mem-writer-row")));
   ok(`[${tag}] 기억 옵션: ‘기억 넣기 토큰’ 바로 밑 ‘자동 기록 입력 예산’`, await page.evaluate(() => { const r = document.querySelector("#rb-mem-wbudget"); return !!r && !r.hidden && r.previousElementSibling?.id === "rb-mem-tokens"; }));
   await page.evaluate(() => { let e = document.querySelector("#rb-mem-writer-row"); while (e) { if (e.tagName === "DETAILS") e.open = true; e = e.parentElement; } });
   await page.locator("#rb-mem-writer-row").click(); await page.waitForTimeout(500);

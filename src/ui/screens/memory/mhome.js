@@ -32,6 +32,7 @@ import { ensureMemAddonCss } from "./memaddoncss.js";
 import { adultSeedRow } from "./adultseedmodal.js";
 import { genreLoreRow } from "./genremodal.js";
 import { buildRelMap } from "../../../engine/relmap.js";
+import { settingsGroups } from "./mhomeset.js";
 
 const hhmm = (ms) => new Date(ms).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
 
@@ -41,6 +42,15 @@ export function usageCard(u) {
     USAGE_KINDS.filter(([k]) => u[k]).map(([k]) => h("i", { class: `u-${k}`, style: `flex:${u[k]}` })));
   const legend = h("ul", { class: "rb-mbar-legend" }, USAGE_KINDS.map(([k, l]) => h("li", null, h("i", { class: `u-${k}` }), `${l} ${u[k]}`)));
   return h("section", { class: "rb-card rb-mem-usage" }, h("b", null, `저장된 기록 ${u.total}건`), bar, legend);
+}
+
+// 2.4.0 설정 칸: 줄들을 9개 묶음 상자로
+function setPanel(memOptions, memorySettings, extra, adv) {
+  const pick = (sec) => [...(sec?.children ?? [])].filter((el) => !el.classList.contains("h") && !el.classList.contains("rb-ailegend"));
+  const legend = memOptions.querySelector(".rb-ailegend");
+  const el = settingsGroups([...pick(memOptions), ...pick(memorySettings), ...extra], { legend, adv });
+  el.classList.add("rb-mem-integrated-settings");
+  return h("div", { class: "rb-mem4-col rb-mem4-set" }, el);
 }
 
 // 설정 카드(한 줄 요약 목록 + 기억 옵션 3개). 열린 채팅이 없어도 쓸 수 있게 따로 뺐다(전체 설정이라 채팅과 무관).
@@ -183,7 +193,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
       actions: [{ label: "다른 채팅 보기", icon: "list", onClick: () => { m.page = "bots"; redraw(); } }] });
     const { tabs: tabRow, panels: panelEls } = memTabs(m, [["glance", "한눈에"], ["opt", "설정"]], {
       glance: h("div", { class: "rb-mem4-col" }, empty),
-      opt: h("div", { class: "rb-mem4-col rb-mem4-set" }, h("div", { class: "rb-mem4-two rb-mem4-optrow" }, h("div", { class: "rb-mem4-col" }, memOptions), h("div", { class: "rb-mem4-col rb-mem4-side" }, potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx), memorySettings)), ctx.prefs.advanced ? gHost : advFold(ctx, "memory", true)),
+      opt: setPanel(memOptions, memorySettings, [potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx)], ctx.prefs.advanced ? gHost : advFold(ctx, "memory", true)),
     });
     return replace(host, h("div", { class: "rb-mem3 rb-mem4-wrap" }, h("div", { class: "rb-mem2-main rb-mem4" }, memHead(ctx, redraw), embedBar, tabRow, ...panelEls)));
   }
@@ -347,24 +357,21 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     qrow("캐릭터 상태창 (이름 누르기)", qi.nameLinks !== false, (o, v) => { o.nameLinks = v; }),
     qrow("세계 탭", qi.world === true, (o, v) => { o.world = v; }, true));
 
+  // 2.4.0: 위키 칸 입구 — 인물 위키는 크게(강조색), 나머지는 아이콘 단추
+  const wgo = (ic, k, name, sub, onClick, id, off = false) => h("button", { type: "button", class: ["rb-card", "bordered", "rb-mh-wbtn", off && "is-off"], style: `--k:${k}`, onClick, id },
+    h("span", { class: "ico", "aria-hidden": "true" }, icon(ic, 20)), h("span", { class: "t" }, h("b", null, name), h("small", null, off ? "설정에서 ‘세계 탭’을 켜면 모여요" : sub)), h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 16)));
   // '나' 한 줄 카드 (1.8.3): 다른 인물들이 나를 어떻게 기억하는지
-  const meRow = h("button", { type: "button", class: "rb-card bordered rb-srow rb-me-entry", id: "rb-mem-go-me", onClick: () => { m.page = "me"; redraw(); } },
-    h("span", { class: "rb-mem-av rb-me-av sm", "aria-hidden": "true" }, "나"),
-    h("span", { class: "t" }, "나에 대한 기억", h("small", null, "다른 인물들이 나를 어떻게 보고 부르는지 모아 봐요.")),
-    h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 16)));
+  const meRow = wgo("character", "#ff8a5c", "나에 대한 기억", "다른 인물이 나를 보고 부르는 법", () => { m.page = "me"; redraw(); }, "rb-mem-go-me");
 
   // 인물 위키 들어가기(인물 칸 맨 앞)
-  const wikiRow = h("button", { type: "button", class: "rb-card bordered rb-srow rb-me-entry", id: "rb-mem-go-wiki", onClick: () => openDetail("people") },
-    h("span", { class: "rb-mem-av rb-me-av sm", "aria-hidden": "true" }, icon("character", 18)),
-    h("span", { class: "t" }, "인물 위키", h("small", null, "인물마다 성격·마음·관계·기억을 문서로 봐요.")),
-    h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 16)));
+  const wikiRow = h("button", { type: "button", class: "rb-mh-wiki", id: "rb-mem-go-wiki", onClick: () => openDetail("people") },
+    h("span", { class: "ico", "aria-hidden": "true" }, icon("character", 26)),
+    h("span", { class: "t" }, h("b", null, "인물 위키 열기"), h("small", null, `인물 ${rel.length}명 · 성격·마음·관계·목표·기억을 문서로 봐요`)),
+    h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 20)));
 
   // 인물 관계도 한 줄 카드 (1.9.3): '나에 대한 기억' 바로 아래. 누르면 관계도 탭으로 바로
   const npcN = Object.values(folder?.people ?? {}).filter((p) => p && String(p.name).toLowerCase().replace(/\s+/g, "") !== "{{user}}" && (p.records ?? []).some((r) => !r.orphan)).length;
-  const mapRow = h("button", { type: "button", class: "rb-card bordered rb-srow rb-me-entry", id: "rb-mem-go-relmap-row", onClick: () => ctx.go("relmap") },
-    h("span", { class: "rb-mem-av rb-me-av sm", "aria-hidden": "true" }, icon("network", 18)),
-    h("span", { class: "t" }, "인물 관계도", h("small", null, npcN ? `인물 ${npcN}명의 거리와 관계를 한눈에 봐요.` : "인물이 쌓이면 거리와 관계를 한눈에 볼 수 있어요.")),
-    h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 16)));
+  const mapRow = wgo("network", "#e98bd6", "인물 관계도", npcN ? `${npcN}명의 거리와 관계` : "인물이 쌓이면 보여요", () => ctx.go("relmap"), "rb-mem-go-relmap-row");
 
   const { memorySettings, memOptions } = await settingsCards(ctx, M, idx, redraw, cur, sw);
 
@@ -397,7 +404,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
             try { await M.store.updateFolder(cur.chaId, cur.chatId, (f) => { const p = Object.values(f.people ?? {}).find((x) => (x.key ?? x.name) === r.key); const x = p?.records?.find((y) => y.id === r.id); if (x) { x.act = String(v).slice(0, 80); x.user = true; } }); ctx.toast("고쳤어요."); } catch (e) { fail(ctx)(e); }
             redraw(); } }, "수정") : null))
       : h("li", { class: "rb-muted" }, "아직 쌓인 기록이 없어요.")));
-  const TABS4 = [["glance", "한눈에"], ["people", "인물"], ["opt", "설정"]];
+  const TABS4 = [["glance", "한눈에"], ["people", "위키"], ["opt", "설정"]];
   const panels = {
     // 기록 칸은 없앰: 한눈에 위쪽 = 바로가기 | 나·관계도, 아래 = 최근 기록(12건) 전체 폭
     // 나·관계도는 바로가기와 같은 칸 모양(조금 더 넓게, 설명 읽기)
@@ -408,10 +415,15 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
         peopleCards(rel.slice(0, 5)), recFull),
       h("div", { class: "rb-mem4-col" }, h("div", { class: "rb-mh-h" }, h("span", null, "도구")), shortcuts, quick)),
     // 인물: 인물 위키 B안(작업 4) 전까지는 모든 인물 카드 + 나·관계도·위키 들어가기
+    // 2.4.0 위키 칸: 큰 입구 단추(인물 위키·세계·상황·시간선·관계도·나) + 인물 카드
     people: h("div", { class: "rb-mem4-col" },
-      h("div", { class: "rb-mem4-widegrid rb-mh-pentry" }, wikiRow, meRow, mapRow),
+      h("div", { class: "rb-mh-wgo" }, wikiRow,
+        wgo("globe", "#3fcfa6", "세계", "장소·물건·세력·목표·소문", () => openDetail(idx.settings?.inject?.world === true ? "world" : "people"), "rb-mem-go-world", idx.settings?.inject?.world !== true),
+        wgo("list", "#6f9dff", "상황", "장면마다 누가·어디서", () => openDetail("scenes"), "rb-mem-go-scenes"),
+        wgo("clock", "#f5c451", "시간선", "이야기 속 날짜 순서", () => openDetail("timeline"), "rb-mem-go-timeline"),
+        mapRow, meRow),
       h("div", { class: "rb-mh-h" }, h("span", null, `인물 ${rel.length}명`)), peopleCards(rel)),
-    opt: h("div", { class: "rb-mem4-col rb-mem4-set" }, h("div", { class: "rb-mem4-two rb-mem4-optrow" }, h("div", { class: "rb-mem4-col" }, memOptions), h("div", { class: "rb-mem4-col rb-mem4-side" }, potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx), memorySettings)), advEl),
+    opt: setPanel(memOptions, memorySettings, [potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx)], advEl),
   };
   const { tabs: tabRow, panels: panelEls } = memTabs(m, TABS4, panels);
   const main = h("div", { class: "rb-mem2-main rb-mem4" },
