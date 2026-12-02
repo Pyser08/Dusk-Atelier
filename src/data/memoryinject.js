@@ -141,7 +141,9 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         try { const turnNo = Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, po = plusOpts(idx.settings.inject ?? {});
           const sp = storySection(folder, po, { present: here, turn: turnNo, rng: seeded(`plus|${character?.chaId ?? ""}|${chatKeyOf(chat)}|${msgs.length}`), conflicts: contradictionsOf(folder, { turn: turnNo }) });
           if (sp.text) add(sp.text);
-          if (sp.dice.length) store.updateFolder(String(character.chaId), chatKeyOf(chat), (f) => { f.extra ??= {}; const pl = plusOf(f.extra); for (const d of sp.dice) if (!pl.dice.some((x) => x.turn === d.turn && (x.name ?? x.a) === (d.name ?? d.a))) { pl.dice.push(d); while (pl.dice.length > 30) pl.dice.shift(); } }).catch(() => {});
+          // 같은 턴 주사위가 이미 저장돼 있으면(다시 보내기·재생성) 폴더를 다시 쓰지 않는다 — 큰 채팅에서 요청마다 저장하면 느려짐
+          const newDice = sp.dice.filter((d) => !(folder?.extra?.plus?.dice ?? []).some((x) => x.turn === d.turn && (x.name ?? x.a) === (d.name ?? d.a)));
+          if (newDice.length) store.updateFolder(String(character.chaId), chatKeyOf(chat), (f) => { f.extra ??= {}; const pl = plusOf(f.extra); for (const d of sp.dice) if (!pl.dice.some((x) => x.turn === d.turn && (x.name ?? x.a) === (d.name ?? d.a))) { pl.dice.push(d); while (pl.dice.length > 30) pl.dice.shift(); } }).catch(() => {});
         } catch (e) { log("새 기능 블록 건너뜀", e?.message ?? e); }
         // 11-21: 엔진 예보가 먼저, 유저가 입력으로 날씨를 바꾸면 그날은 그걸 따른다(저장해서 상태창·다음 요청도 같은 값)
         { const lastUser = [...msgs].reverse().find((m) => isUserMessage(m));
