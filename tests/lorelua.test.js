@@ -296,3 +296,17 @@ test("withFreshLoreLua: 내보낼 때 Lua를 넣고, 끈 봇은 그대로 둔다
   const mod = { id: "m1", lorebook: [E("유키", {})], trigger: [] };
   assert.ok(findLoreTrigger((await withFreshLoreLua(api2, mod, "module")).trigger));
 });
+
+test("Lua 엔진 = JS 런타임: 하위 소속 고르기·연쇄 고르기 (2.4.0)", { skip }, async () => {
+  for (const seed of [1, 5, 9, 13]) {
+    rc = 0;
+    const book = [
+      folder("게헨나", undefined, { def: 100, max: "", prob: { f_선도부: 30, f_만마전: 50 }, pick: { n: 1 } }),
+      folder("선도부", "게헨나", { def: 100, max: "", prob: {} }), E("히나", {}, { folder: "선도부" }),
+      folder("만마전", "게헨나", { def: 100, max: "", prob: {} }), E("마코토", {}, { folder: "만마전" }),
+      E("이로하", {}, { folder: "게헨나" }),
+      E("프라나", { chain: [{ rid: "ra", prob: 30 }, { rid: "ry", prob: 50 }, { rid: "rh", prob: 20 }], chainPick: { n: 2 } }), E("아로나", {}, { rid: "ra", key: "아로나x" }), E("유우카", {}, { rid: "ry", key: "유우카x" }), E("하나코", {}, { rid: "rh", key: "하나코x" })
+    ];
+    await runParity(book, { seed, script: ["게헨나", "프라나", "게헨나 프라나", "아무 말", "게헨나에서 프라나랑", "선도부"] });
+  }
+});

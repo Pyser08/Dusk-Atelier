@@ -83,10 +83,25 @@ export function affOf(entry) {
   return {
     prob: a.prob && typeof a.prob === "object" ? a.prob : {},
     def: a.def === void 0 || a.def === "" || a.def === null ? 100 : Number(a.def),
-    max: a.max === void 0 || a.max === "" || a.max === null ? "" : Number(a.max)
+    max: a.max === void 0 || a.max === "" || a.max === null ? "" : Number(a.max),
+    // 하위 소속 고르기 (2.4.0): 이 소속이 켜지면 바로 아래 하위 소속 중 n개만 확률 비율로 고른다. 없으면 예전처럼 하위 소속은 고르지 않는다
+    pick: pickOf(a.pick)
   };
 }
 export const isAff = (e) => !!affOf(e);
+// 고르기 설정 { n } (n개만). 잘못된 값이면 null = 고르기 안 함
+export const pickOf = (p) => { const n = Math.floor(Number(p?.n)); return p && n >= 1 ? { n } : null; };
+// 가중치 비율로 n개 뽑기 (뽑힌 것은 빼고 다시 계산). 30·50 → 37.5%·62.5%. 가중치 0 이하는 후보에서 뺀다. Lua 엔진의 pickN과 같은 순서로 난수를 쓴다
+export function pickWeighted(pool, n, rng = Math.random) {
+  const out = [], rest = pool.filter((x) => x.w > 0);
+  while (out.length < n && rest.length) {
+    let total = 0; for (const x of rest) total += x.w;
+    let r = rng() * total, i = 0;
+    for (; i < rest.length - 1; i++) { r -= rest[i].w; if (r < 0) break; }
+    out.push(rest[i].it); rest.splice(i, 1);
+  }
+  return out;
+}
 export const isPlace = (e) => !!e?.extentions?.da_place;
 export const placeLinks = (e) => Array.isArray(e?.extentions?.da_place?.links) ? e.extentions.da_place.links.filter(Boolean) : [];
 export const affName = (e) => String(e?.comment ?? "").replace(/^\[(소속|장소)\]\s*/, "");
@@ -564,7 +579,8 @@ export function evaluate({ items, messages = [], turn = 0, state = {}, vars = {}
       const gname = affName(g.entry) || g.rid;
       let pass2 = [];
       for (const tgt of items) {
-        if (tgt.place || tgt.aff || !inAff(tgt, g.fid) || active.has(tgt.rid) || blocked(tgt)) continue;
+        // 하위 소속 고르기가 켜진 소속은 바로 들어 있는 구성원만 굴린다 (하위 소속 구성원은 뽑힌 하위 소속이 데려온다)
+        if (tgt.place || tgt.aff || !(a.pick ? tgt.affs?.[0] === g.fid : inAff(tgt, g.fid)) || active.has(tgt.rid) || blocked(tgt)) continue;
         const p = a.prob[tgt.rid] === void 0 || a.prob[tgt.rid] === "" ? a.def : Number(a.prob[tgt.rid]);
         if (roll(p)) pass2.push(tgt);
         else affMiss.set(tgt.rid, `소속 '${gname}'에서 확률 ${p}%에 안 뽑혔어요`);
@@ -579,11 +595,31 @@ export function evaluate({ items, messages = [], turn = 0, state = {}, vars = {}
         pass2 = pass2.slice(0, max);
       }
       for (const tgt of pass2) changed = add(tgt, `소속: ${gname}`) || changed;
+      // 하위 소속 고르기: 바로 아래 하위 소속 중 n개를 확률 비율로 → 뽑힌 하위 소속은 다음 차례에 자기 구성원을 펼친다
+      if (a.pick) {
+        const subs = affItems.filter((x) => x.affs?.[0] === g.fid && !active.has(x.rid) && !blocked(x));
+        const pool = subs.map((x) => ({ it: x, w: a.prob[x.rid] === void 0 || a.prob[x.rid] === "" ? a.def : Number(a.prob[x.rid]) || 0 }));
+        const got = ignoreProb ? subs : pickWeighted(pool, a.pick.n, rng);
+        for (const x of subs) if (!got.includes(x)) affMiss.set(x.rid, `소속 '${gname}'의 하위 소속 중 ${a.pick.n}개만 골라서 안 뽑혔어요`);
+        for (const x of got) changed = add(x, `소속 켜짐: 상위 소속 '${gname}'에서 뽑힘`) || changed;
+      }
     }
     // 같이 켜기(연쇄): 켜진 항목이 지정한 항목을 확률로 같이 켠다 (항목 쌍마다 한 번만 굴린다)
     for (const a of [...active.values()]) {
       // 구성원 때문에 따라 켜진 소속(몇 단계 중첩이든)은 정보만 들어오고 연쇄도 내보내지 않는다
       if (String(a.why).startsWith("소속 켜짐: 구성원")) continue;
+      // 연쇄 고르기 (2.4.0): 대상 중 n개만 확률 비율로 고른다 (켜진 항목마다 한 번만)
+      const cp = pickOf(a.rule.chainPick);
+      if (cp) {
+        const key = `${a.rid}>*`;
+        if (rolled.has(key)) continue;
+        rolled.set(key, true);
+        const seen = new Set(), pool = [];
+        for (const c of a.rule.chain ?? []) { const tgt = byRid.get(c.rid); if (!tgt || seen.has(tgt.rid) || active.has(tgt.rid) || blocked(tgt)) continue; seen.add(tgt.rid); pool.push({ it: tgt, w: c.prob === void 0 || c.prob === "" ? 100 : Number(c.prob) || 0 }); }
+        const got = ignoreProb ? pool.map((x) => x.it) : pickWeighted(pool, cp.n, rng);
+        for (const tgt of got) changed = add(tgt, `연쇄: ${a.entry.comment || a.rid}`) || changed;
+        continue;
+      }
       for (const c of a.rule.chain ?? []) {
         const tgt = byRid.get(c.rid);
         if (!tgt || active.has(tgt.rid) || blocked(tgt)) continue;

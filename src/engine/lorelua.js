@@ -5,7 +5,7 @@
 //   - onOutput: 응답이 끝난 뒤 다시 생성 대비(prepare()와 같은 계산). 설정이 '이전 결과 유지'면 하지 않는다.
 //   - 발동 기록은 Dusk와 같은 채팅 변수 da_state 모양이라, Dusk가 있는 환경과 없는 환경을 오가도 이어진다.
 // Lua로 못 하는 것: 정규식 키(useRegex)·정규식 조건 — 내보낼 때 unsupportedRules()로 알려 준다(그 조건은 안 맞는 것으로 본다).
-import { collectManaged, setTargets, affOf, bodyOf, gateVar, ruleOf } from "./lorerules.js";
+import { collectManaged, setTargets, affOf, bodyOf, gateVar, ruleOf, pickOf } from "./lorerules.js";
 import { keyOnlyPlan, applyPlan } from "./loredusk.js";
 
 export const LUA_MARK = "-- DUSK-LORE";
@@ -21,13 +21,14 @@ function fnv(s) {
   return h.toString(16).padStart(8, "0");
 }
 
-const RULE_KEYS = ["mode", "cond", "prob", "once", "cool", "group", "scan", "scanTag", "hold", "set", "chain", "whole", "common", "commonKeys", "commonWords"];
+const RULE_KEYS = ["mode", "cond", "prob", "once", "cool", "group", "scan", "scanTag", "hold", "set", "chain", "chainPick", "whole", "common", "commonKeys", "commonWords"];
 
 function hasRandom(items) {
   return items.some((it) => {
     if (Number(it.rule.prob ?? 100) < 100 || (it.rule.chain ?? []).some((c) => Number(c.prob ?? 100) < 100)) return true;
+    if (pickOf(it.rule.chainPick) && (it.rule.chain ?? []).length > 1) return true; // 연쇄 고르기는 대상이 둘 이상이면 매번 다를 수 있다
     const a = affOf(it.entry);
-    return !!a && (a.max !== "" || a.def < 100 || Object.values(a.prob).some((p) => p !== "" && Number(p) < 100));
+    return !!a && (!!a.pick || a.max !== "" || a.def < 100 || Object.values(a.prob).some((p) => p !== "" && Number(p) < 100));
   });
 }
 
@@ -51,7 +52,7 @@ export function loreLuaData(entries, { boundary = "short", reroll = "new" } = {}
         rule, affs: it.affs ?? []
       };
       if (it.fid) o.fid = it.fid;
-      if (it.aff) o.aff = { def: it.aff.def, max: it.aff.max, prob: it.aff.prob };
+      if (it.aff) o.aff = { def: it.aff.def, max: it.aff.max, prob: it.aff.prob, ...(it.aff.pick ? { pick: it.aff.pick } : {}) };
       if (it.place) o.place = it.place;
       return o;
     })
@@ -628,6 +629,21 @@ local function evaluate(messages, turn, state, getv)
   local affItems = {}
   for _, it in ipairs(ITEMS) do if it.aff then affItems[#affItems + 1] = it end end
   local function inAff(x, fid) return contains(x.affs, fid) end
+  -- 가중치 비율로 n개 뽑기 (lorerules.js pickWeighted와 같은 순서로 난수를 쓴다)
+  local function pickN(pool, n)
+    local out, rest = {}, {}
+    for _, x in ipairs(pool) do if x.w > 0 then rest[#rest + 1] = x end end
+    while #out < n and #rest > 0 do
+      local total = 0
+      for _, x in ipairs(rest) do total = total + x.w end
+      local r, i = rng() * total, 1
+      while i < #rest do r = r - rest[i].w if r < 0 then break end i = i + 1 end
+      out[#out + 1] = rest[i].it
+      table.remove(rest, i)
+    end
+    return out
+  end
+  local function pickCount(p) local n = p and jsnum(p.n) if n and n >= 1 then return math.floor(n) end return nil end
   local function affTrig(it)
     if not it.aff then return nil end
     for _, kv in ipairs(active:entries()) do
@@ -669,7 +685,9 @@ local function evaluate(messages, turn, state, getv)
           local a = g.aff
           local pass2 = {}
           for _, tgt in ipairs(ITEMS) do
-            if not (tgt.place or tgt.aff or not inAff(tgt, g.fid) or active:has(tgt.rid) or blocked(tgt)) then
+            local mine
+            if pickCount(a.pick) then mine = (tgt.affs or {})[1] == g.fid else mine = inAff(tgt, g.fid) end
+            if not (tgt.place or tgt.aff or not mine or active:has(tgt.rid) or blocked(tgt)) then
               local pr = a.prob and a.prob[tgt.rid]
               local p
               if empty(pr) then p = a.def else p = jsnum(pr) or (0/0) end
@@ -687,11 +705,43 @@ local function evaluate(messages, turn, state, getv)
             pass2 = keep
           end
           for _, tgt in ipairs(pass2) do add(tgt, "소속: " .. jsstr(g.name)) changed = true end
+          local pn = pickCount(a.pick)
+          if pn then
+            local pool = {}
+            for _, x in ipairs(affItems) do
+              if (x.affs or {})[1] == g.fid and not active:has(x.rid) and not blocked(x) then
+                local pr = a.prob and a.prob[x.rid]
+                local w
+                if empty(pr) then w = a.def else w = jsnum(pr) or 0 end
+                if w ~= w then w = 0 end
+                pool[#pool + 1] = { it = x, w = w }
+              end
+            end
+            for _, x in ipairs(pickN(pool, pn)) do add(x, "소속 켜짐: 상위") changed = true end
+          end
         end
       end
     end
     for _, a in ipairs(active:values()) do
-      if not startsWith(a.why, "소속 켜짐: 구성원") then
+      local cn = pickCount(a.it.rule.chainPick)
+      if cn and not startsWith(a.why, "소속 켜짐: 구성원") then
+        local key = a.rid .. ">*"
+        if rolled[key] == nil then
+          rolled[key] = true
+          local seen, pool = {}, {}
+          for _, c in ipairs(a.it.rule.chain or {}) do
+            local tgt = byRid[c.rid]
+            if tgt and not seen[tgt.rid] and not active:has(tgt.rid) and not blocked(tgt) then
+              seen[tgt.rid] = true
+              local w
+              if empty(c.prob) then w = 100 else w = jsnum(c.prob) or 0 end
+              if w ~= w then w = 0 end
+              pool[#pool + 1] = { it = tgt, w = w }
+            end
+          end
+          for _, tgt in ipairs(pickN(pool, cn)) do add(tgt, "연쇄") changed = true end
+        end
+      elseif not startsWith(a.why, "소속 켜짐: 구성원") then
         for _, c in ipairs(a.it.rule.chain or {}) do
           local tgt = byRid[c.rid]
           if tgt and not active:has(tgt.rid) and not blocked(tgt) then
