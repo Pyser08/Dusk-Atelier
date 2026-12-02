@@ -97,8 +97,12 @@ export function applyHumanReports(nsfw, reports) {
         const z = { part: p.id, level: 0, numb: true, note: text(r.note, 80) || o?.note || "" }; if (i >= 0) next.zones[i] = z; else next.zones.push(z);
         changed.push(`불감 ${p.label}`); continue;
       }
-      const level = Math.max(1, Math.min(3, Math.round(Number(r.level) || 2)));
-      const o = i >= 0 ? next.zones[i] : null, note = text(r.note, 80), spot = level >= 3 ? text(r.spot, 40) : "";
+      // 신고 #63: 한 번 크게 반응했다고 약점(3)이 바로 생기지 않게 — 있던 부위는 한 번에 한 단계만, 새 부위는 2까지,
+      // (약점은 타고난 것·오래 길들인 것. 처음 만들 때 무작위·직접 지정한 약점은 그대로)
+      const asked = Math.max(1, Math.min(3, Math.round(Number(r.level) || 2)));
+      const o0 = i >= 0 ? next.zones[i] : null;
+      const level = o0 && !o0.numb ? Math.min(asked, (o0.level ?? 0) + 1) : Math.min(asked, 2);
+      const o = o0, note = text(r.note, 80), spot = level >= 3 ? text(r.spot, 40) : "";
       if (o && o.level >= level && !(note && !o.note) && !(spot && spot !== o.spot)) continue;
       const z = { ...(o ?? {}), part: p.id, level: Math.max(level, o?.level ?? 0), note: note || o?.note || "", ...(spot || o?.spot ? { spot: spot || o.spot } : {}) };
       delete z.src;
@@ -132,4 +136,4 @@ export const HUMAN_SHAPE = Object.freeze({
   ext: { first: "", fantasy: [], voice: "", after: "", yes: [], no: [], contra: "" },
   zones: [{ part: "한국어 부위", level: 2, note: "한 줄 특징(어떻게 반응하는지)", spot: "약점(3)일 때만 정확한 자리" }],
 });
-export const HUMAN_RULES = "human (everyday): speech=verbal tics, habit, trigger=sensitive topics, dream=goals, secret, love/anger/sad=how they show love, anger, sadness. ext (bed): first=first time, fantasy, voice=moans and bed talk, after=aftercare, yes/no=signs of liking/refusing, contra=contraception attitude. zones: 3-6 erogenous spots, level 1-3 (3=weak spot). Short Korean phrases, at most 3 per list; omit fields with nothing to say.";
+export const HUMAN_RULES = "human (everyday): speech=verbal tics, habit, trigger=sensitive topics, dream=goals, secret, love/anger/sad=how they show love, anger, sadness. ext (bed): first=first time, fantasy, voice=moans and bed talk, after=aftercare, yes/no=signs of liking/refusing, contra=contraception attitude. zones: 3-6 erogenous spots, level 1-3 (3=weak spot). Levels are lasting traits, not one-scene reactions: report a zone only when the story shows it repeatedly or states it; never jump a level because of one intense moment. Short Korean phrases, at most 3 per list; omit fields with nothing to say.";

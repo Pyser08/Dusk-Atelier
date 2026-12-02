@@ -124,3 +124,25 @@ test("§표시는 첫 블럭에만, 머리줄 짧게 하기도 그대로", async
   const f2 = flat(appendLedger(mk(4, `${H}\n- 기억A\n- 기억C`), L).messages), b = f2[f2.indexOf("system:</Past conversations>") - 1];
   assert.ok(f1.some((x) => x.includes("§3")), "첫 블럭엔 §"); assert.ok(!b.includes("§3") && b.includes("[Dusk Memory]") && b.includes("기억C") && b.includes("not the user's words"), b);
 });
+
+// 신고 #64: 지침을 앞으로 옮긴 뒤 마지막 칸이 assistant가 되면 Gemini가 400을 낸다 → 옮기지 않는다
+test("신고 #64: 옮긴 뒤 끝이 assistant면 옮기지 않는다", async () => {
+  const { appendLedger, createLedger } = await import("../src/engine/appendledger.js");
+  const { TAIL_MARK } = await import("../src/engine/gemtail.js");
+  const big = "고정 지침 ".repeat(120);
+  const mk = (myMsg) => [
+    { role: "system", content: "sys" },
+    { role: "user", content: "안녕", memo: "u1" },
+    { role: "assistant", content: "반가워", memo: "a1" },
+    { role: "user", content: myMsg, memo: "u2" },
+    { role: "user", content: TAIL_MARK.trim() + "\n[Dusk Memory]\n- 기억" },
+    { role: "assistant", content: "알겠어요. 이어서 쓸게요." },   // 프리셋의 assistant 칸
+    { role: "user", content: big },                              // 대화 뒤 큰 고정 지침
+  ];
+  const L = createLedger();
+  appendLedger(mk("첫 말"), L);                // 첫 턴: 고정 지침을 기억
+  const r = appendLedger(mk("둘째 말"), L);    // 둘째 턴: 옮길 후보
+  const last = r.messages.filter((m) => m.role !== "system").at(-1);
+  assert.equal(last.role, "user");
+  assert.equal(last.content, big);
+});

@@ -282,7 +282,8 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
   const onSw = switchEl(on, { label: "이 채팅에서 사용", onChange: (v, el) => { setSwitch(el, v); setOn(v); } });
   const rel = (() => { try { return buildRelMap(folder ?? {}, { max: 12 }).nodes.filter((n) => !n.persona); } catch { return []; } })();
   const num = (n, lab, key) => h("div", { class: "rb-hnum", "data-num": key }, h("small", null, lab), h("b", null, String(n)));
-  const bar = u.total ? h("div", { class: "rb-mbar", role: "img", "aria-label": USAGE_KINDS.map(([k, l]) => `${l} ${u[k]}건`).join(", ") }, USAGE_KINDS.filter(([k]) => u[k]).map(([k]) => h("i", { class: `u-${k}`, style: `flex:${u[k]}` }))) : null;
+  const uSum = USAGE_KINDS.reduce((n, [k]) => n + u[k], 0);
+  const bar = uSum ? h("div", { class: "rb-mbar", role: "img", title: USAGE_KINDS.filter(([k]) => u[k]).map(([k, l]) => `${l} ${u[k]}`).join(" · "), "aria-label": USAGE_KINDS.map(([k, l]) => `${l} ${u[k]}건`).join(", ") }, USAGE_KINDS.filter(([k]) => u[k]).map(([k]) => h("i", { class: `u-${k}`, style: `flex:${u[k]}` }))) : null;
 
   // ── 큰 버튼 하나 + 바로가기 4칸 ──
   // 2.2.25: 새 기능(종족·기후·옷차림 등)이 생기기 전에 기록한 채팅이면 버튼을 노랗게 — 누르면 AI 한 번으로 빈칸을 채우고, 미처리 기록이 있으면 이어서 분석

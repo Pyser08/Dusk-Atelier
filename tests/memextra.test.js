@@ -199,3 +199,11 @@ test("신고 #52: 상태창 연도가 20XX처럼 숫자가 아니면 장면 상�
   assert.equal(dateLabel("2000-04-07"), "4월 7일");
   assert.equal(dateLabel("2026-03-02"), "2026년 3월 2일 (월)");
 });
+
+// 신고 #63: 한 장면 반응으로 약점이 바로 생기거나 두 단계씩 뛰지 않는다
+test("신고 #63: 성감대 단계는 한 번에 한 단계, 새 부위는 2까지", () => {
+  const n1 = applyHumanReports({ zones: [] }, [{ kind: "zone", part: "목", level: 3, note: "자지러짐" }]).nsfw;
+  assert.equal(n1.zones[0].level, 2);
+  const n2 = applyHumanReports({ zones: [{ part: n1.zones[0].part, level: 1 }] }, [{ kind: "zone", part: "목", level: 3 }]).nsfw;
+  assert.equal(n2.zones[0].level, 2);
+});

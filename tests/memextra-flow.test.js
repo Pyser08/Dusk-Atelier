@@ -70,7 +70,7 @@ test("턴 반영 → 폴더 저장 → 다음 요청 주입(세계 켬/끔, @인
   assert.equal(e.world.place["은빛여관"].desc, "항구 옆 2층 여관"); assert.equal(e.world.item["은반지"].owner, "세라");
   assert.equal(e.marks[0].when, "2026-03-02 밤");
   const ear = f.nsfw[sid].zones.find((z) => z.part === "ears");
-  assert.ok(ear && ear.level === 3 && ear.spot === "왼쪽 귓불" && ear.note, "약점 자리·특징 저장");
+  assert.ok(ear && ear.level === 2 && ear.note, "새 부위는 2까지(신고 #63) · 특징 저장");
   assert.ok(f.nsfw[sid].zones.length >= 1);
   // 시로코가 오래 안 나왔다가 돌아온 것처럼
   await store.updateFolder("c1", "t1", (g) => { g.life ??= { p: {} }; g.life.p ??= {}; const kid = Object.values(g.wiki.documents).find((d) => d.title === "시로코").id; g.life.p[kid] = { ...(g.life.p[kid] ?? {}), seen: 5 }; });
@@ -85,7 +85,7 @@ test("턴 반영 → 폴더 저장 → 다음 요청 주입(세계 켬/끔, @인
   await store.updateIndex((i) => { i.settings.inject ??= {}; i.settings.inject.world = true; });
   b = await blockOf();
   assert.match(b, /시로코 heard from 세라 that 유나가 왕녀라는 것/); assert.match(b, /세라's aims: 기사단장 되기 \(20%\)/); assert.match(b, /은빛 여관\(장소\): 항구 옆 2층 여관/);
-  assert.match(b, /귀\(약점: 왼쪽 귓불 — 숨결만/, "성인 프로필 줄에 약점 자리");
+  assert.match(b, /성감대: [^\n]*귀/, "성인 프로필 줄에 성감대(새 부위는 2단계라 약점 자리는 아직 없음 · 신고 #63)");
 });
 
 import { personPack, insertPack } from "../src/engine/memextra.js";

@@ -20,6 +20,7 @@ import { applyPov, applyExp, takeSelf, isImportant, tensionKeys, noteTension, cl
 import { trustFields, mergeTrust, resolveConflicts, attrsForPrompt, currentState, addSide, isSideOnly } from "./memorytrust.js";
 import { coolEmo, applyHuman, stageCeiling } from "./memoryhuman.js";
 import { normalizeUserNames } from "./memoryuser.js";
+import { tagKnownTemps } from "./tempname.js";
 import { canonNameKo as canonName } from "./namekr.js";   // addon-rebuild: 한국 이름 성 한 글자(하연=지하연)까지 맞춤
 
 // 2.2.4 이름 맞추기: 분석 결과의 이름(인물·감정·관계·관계 기록·장면 참가자)을 이 채팅의 모든 인물(30명 제한 없이)에 맞춘다.
@@ -64,6 +65,7 @@ export const latestScene = (folder) => [...(folder.scenes ?? [])].reverse().find
 // anchor: {at, mid, h}. 반환: {records, upgraded, scene:'new'|'updated'|null}
 export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore = [], covered = null, storyDate = "", cool = true, userNames = [], smooth = false, gauge = null, userGuard = false, keepAhead = false, romance = null } = {}) {
   result = normalizeUserNames(result, userAliasesFor(userNames, folder));   // 11-22: 영문 페르소나 이름의 한글 읽기·합칠 때 배운 이름도 {{user}}로   // 플레이어를 가리키는 이름은 모두 {{user}} 한 사람으로
+  result = tagKnownTemps(result, folder);   // 2.4.0 가칭: 코드 없이 쓴 가칭은 [T#] 인물로(새 인물로 갈라지지 않게)
   const named = normalizeKnownNames(result, folder); result = named.result;
   for (const [from, to] of named.moved) {   // 부른 이름을 별칭으로 남겨 다음부터 바로 찾고, 위키·Erosync·관계도도 같은 사람으로 본다
     const pk = findPersonKey(folder, to), p = pk && folder.people[pk];

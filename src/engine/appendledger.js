@@ -75,6 +75,19 @@ export function appendLedger(messages, L) {
     out.push(m);
     if (i === end && block) out.push({ role: "user", content: block });
   });
+  // 신고 #64: Gemini는 마지막 칸이 assistant면 400(invalid_message_role)을 낸다. 원래 요청은 user로 끝났는데
+  // 지침을 앞으로 옮겨서 끝이 assistant가 되면, 옮기기를 하지 않은 모양으로 다시 만든다.
+  const lastRole = (arr) => arr.filter((m) => m?.role !== "system").at(-1)?.role;
+  if (moving.size && lastRole(out) === "assistant" && lastRole(src) !== "assistant") {
+    const safe = [];
+    list.forEach((m, i) => {
+      if (i < lu && isChat(m) && m.role === "user") { const b = L.blocks.get(keyOf(m)); if (b) safe.push({ role: "user", content: b }); }
+      safe.push(m);
+      if (i === end && block) safe.push({ role: "user", content: block });
+    });
+    L.statics = prevStatics;
+    return { messages: safe, reset };
+  }
   return { messages: out, reset };
 }
 

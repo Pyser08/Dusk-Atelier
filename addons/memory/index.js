@@ -27,6 +27,9 @@ import { syncMeDoc } from "../../src/data/medoc.js";
 import { createNameLinks } from "../../src/data/namelinks.js";
 import { quickRows } from "../../src/ui/screens/memory/quickrows.js";
 import { duplicateGroups, mergeExactDuplicates } from "../../src/engine/peopledupe.js";
+import { assignTemps, settleTemps, isPlaceholderName, parseTag } from "../../src/engine/tempname.js";
+// 2.4.0 가칭: 코드 없는 가칭이나 진짜 이름이 붙은 [T#]이 있으면 정리가 필요
+const needsTemp = (f) => [...Object.values(f?.people ?? {}).map((p) => p?.name), ...Object.values(f?.wiki?.documents ?? {}).filter((d) => d?.type === "Character").map((d) => d.title)].some((n) => isPlaceholderName(n) || (parseTag(n) && !isPlaceholderName(parseTag(n).base)));
 import { logEvent } from "../../src/data/memlog.js";
 import { notePersona, personaNames, personaNeedsNote } from "../../src/engine/personas.js";
 import { createMemoryApi } from "../../src/data/memoryapi.js";
@@ -79,9 +82,15 @@ export async function activate(api, ctx) {
     const cur = await memory.switches?.currentChat?.().catch?.(() => null); if (!cur) return;
     const slots = (() => { try { return JSON.parse(memory.lib.base.slots).slots; } catch { return []; } })();
     const seen = await memory.store.peekFolder(cur.chaId, cur.chatId);
-    if (!seen || !duplicateGroups(seen, { exact: true }).length) return;   // 신고 #5: 합칠 것이 없으면 저장하지 않는다
-    let res = { merged: 0, skipped: [] };
-    await memory.store.updateFolder(cur.chaId, cur.chatId, (f) => { if (duplicateGroups(f, { exact: true }).length) res = mergeExactDuplicates(f, { slotDefinitions: slots }); });
+    if (!seen || !(duplicateGroups(seen, { exact: true }).length || needsTemp(seen))) return;   // 신고 #5: 합칠 것이 없으면 저장하지 않는다
+    let res = { merged: 0, skipped: [] }, tmp = { coded: 0, settled: [] };
+    await memory.store.updateFolder(cur.chaId, cur.chatId, (f) => {
+      // 2.4.0 가칭 인물: 진짜 이름이 나온 [T#]부터 정리하고, 새 가칭에 코드를 붙인 뒤, 같은 이름 합치기
+      tmp.settled = settleTemps(f, { slotDefinitions: slots }); tmp.coded = assignTemps(f, { slotDefinitions: slots });
+      if (duplicateGroups(f, { exact: true }).length) res = mergeExactDuplicates(f, { slotDefinitions: slots });
+    });
+    for (const s of tmp.settled) logEvent({ area: "인물 합치기", title: `가칭 ‘${s.from}’ [${s.code}]의 진짜 이름이 ‘${s.to}’로 밝혀져 ${s.merged ? "이미 있던 인물과 합쳤어요" : "이름을 바꿨어요"}` });
+    if (tmp.coded) logEvent({ area: "인물 합치기", title: `이름 없는 인물 ${tmp.coded}명에게 임시 코드를 붙였어요(이름이 나오면 그 이름으로 옮겨요)` });
     if (res.merged) logEvent({ area: "인물 합치기", title: `이름이 같은 인물 ${res.merged}명을 하나로 합쳤어요` });
   };
   // 2.2.6 기억 옵션 ‘처음 등장 때 성인 항목 무작위로’: 턴 기록 뒤 위키가 저장될 틈을 두고 새 인물에게 후보를 넣는다

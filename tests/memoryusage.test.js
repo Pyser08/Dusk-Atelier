@@ -14,10 +14,17 @@ test("기록을 넣음·요약·예산 제한·관련 없음으로 센다(고아
   assert.deepEqual(u, { total: 5, used: 1, digested: 1, unrelated: 1, budget: 2 });
 });
 
-test("요청이 없으면 전부 관련 없음", () => {
+test("요청이 없으면 나누지 않는다(전부 '안 씀'으로 세지 않음)", () => {
   const u = usageOf(folder, null);
-  assert.equal(u.unrelated, 4);
-  assert.equal(u.used, 0);
+  assert.equal(u.total, 5);
+  assert.equal(u.unrelated + u.used + u.digested + u.budget, 0);
+});
+
+test("속성 기록(side)은 세지 않는다", () => {
+  const f = { people: { a: { name: "A", records: [{ id: "1" }, { id: "2", side: true }, { id: "3", side: true }] } } };
+  const u = usageOf(f, { recordIds: [] });
+  assert.equal(u.total, 1);
+  assert.equal(u.unrelated, 1);
 });
 
 test("상태 줄 문구", () => {

@@ -80,7 +80,7 @@ test("기념일·경험·주입 줄(성인 프로필 없는 인물은 성욕 줄
 test("사람다운 항목·성감대 반영과 정규화", () => {
   const r = applyHumanReports({ sexual: {} }, [{ kind: "trait", field: "speech", text: "~거든요" }, { kind: "trait", field: "voice", text: "참다가 새는 소리" }, { kind: "zone", part: "목덜미", level: 3, note: "숨만 닿아도" }, { kind: "zone", part: "목", level: 1 }]);
   assert.deepEqual(r.nsfw.human.speech, ["~거든요"]); assert.equal(r.nsfw.ext.voice, "참다가 새는 소리");
-  assert.equal(r.nsfw.zones.length, 1); assert.equal(r.nsfw.zones[0].level, 3);
+  assert.equal(r.nsfw.zones.length, 1); assert.equal(r.nsfw.zones[0].level, 2);   // 신고 #63: 새 부위는 2까지
   assert.equal(partOf("허벅지 안쪽").id, "thighs"); assert.equal(normZones([{ part: "xx" }]).length, 0);
   const n = normalizeNsfw({ human: { love: "챙겨 주기" }, zones: [{ part: "ears", level: 2 }] });
   assert.equal(n.human.love, "챙겨 주기"); assert.equal(n.zones[0].part, "ears");
