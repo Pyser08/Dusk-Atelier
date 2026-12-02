@@ -86,7 +86,7 @@
 13. **피로·컨디션 누적**: 잠 부족·과로·부상이 쌓이고 쉬면 회복. 기분 흐름(2)과 별개인 몸 상태. **상태이상과 연결**: 피로가 기준을 넘으면 상태이상(탈진·몸살 등, 남은 기간 막대)으로 올라가고, 상태이상이 있으면 회복이 느려짐. 기존 몸 상태·상태이상 카드에 같이 표시.
 
 ## 작업 순서 제안 (다음 세션)
-1. 단색 배경 옵션(테마 설정, 기본 차콜) — `src/ui/glasscss.js`·테마 설정. 배경만.
+1. [x] 단색 배경 옵션(테마 설정, 기본 차콜) — 12-02 완료: 테마 키 `gback`(themekit GLASS_BACKS), app.js data-gback·--rb-gsolid, glasscss 배경만, 설정 '글래스 배경', 기능 찾기 — `src/ui/glasscss.js`·테마 설정. 배경만.
 2. 장기기억 첫 화면 머리 카드·칸 3개·한눈에 — `src/ui/screens/memory/mhome.js` (+ e2e 갱신).
 3. 설정 칸 묶음 재배치 — `mhome.js` 설정 패널·`settings.js`·`advanced.js` (기능 찾기 `featurefind.js` + run-featurefind 같이).
 4. 인물 위키 B안 — `wikiview.js`·`personv2.js`·`lifecards.js`·`extracards.js`·`nsfwcard.js`. 항목 누락 체크리스트를 먼저 만들 것.

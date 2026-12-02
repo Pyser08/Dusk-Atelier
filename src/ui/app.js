@@ -11,6 +11,7 @@ import { maybeShowWhatsNew, maybeShowAddonNotes, openChangelog, CHANGELOG } from
 import { btn, iconBtn, moreNav, openMenu, toast, emptyState, confirmDialog } from './kit.js';
 import { CSS2, FONT_LINK } from './styles.js';
 import { normalizeTheme, resolveMode, themeVars } from './theme.js';
+import { GLASS_BACKS } from './themekit.js';
 import { glassThemeInput, glassExtraVars } from './glassthemes.js';
 import { createPrefs } from './prefs.js';
 import { renderSettings } from './screens/settings.js';
@@ -414,6 +415,11 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     win.classList.toggle("rb-skin-glass", glassOn);
     win.classList.toggle("rb-glass-light", glassOn && scheme === "light");
     win.dataset.gtheme = glassOn ? th.gtheme : "";
+    // 2.4.0 단색 배경: 배경만 바꾸고 글래스 변수는 그대로. 창 투명도도 따른다
+    { const solid = glassOn && scheme !== "light" ? (GLASS_BACKS.find((g) => g[0] === th.gback)?.[2] ?? "") : "";
+      win.dataset.gback = solid ? th.gback : "";
+      const a = th.winAlpha ?? 0;
+      if (solid) win.style.setProperty("--rb-gsolid", a > 0 ? `color-mix(in srgb, ${solid} ${100 - a}%, transparent)` : solid); else win.style.removeProperty("--rb-gsolid"); }
     win.classList.toggle("rb-lite", th.lite === true || /pocket|bard/i.test(globalThis.navigator?.userAgent ?? ""));
     paintLay();
   }

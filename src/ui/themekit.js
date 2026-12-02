@@ -76,4 +76,6 @@ export var ICONW_V = { thin: "1.6", normal: "2", bold: "2.4" };
 export var EDGE_V = { none: "0px", normal: "1px", bold: "2px" };
 
 // 테마 코드: 내 테마를 문자열로 주고받는다 (앞에 DA1: 이 붙음)
-export var VISUAL_KEYS = ["preset", "a", "b", "set", "grad", "dir", "round", "shadowLv", "edge", "font", "weight", "lineH", "iconW", "pattern", "bgGrad", "glass", "cBg", "cCard", "cText", "cSide", "accUse"];
+// 2.4.0 글래스 배경: 빛 번짐 또는 단색(글래스 카드·버튼은 그대로, 배경만). 어두운 모드에서만 쓴다
+export var GLASS_BACKS = [["charcoal", "차콜", "#121214"], ["ink", "잉크", "#0e131c"], ["graphite", "그래파이트", "#16181b"], ["forest", "포레스트", "#0f1613"], ["espresso", "에스프레소", "#17130f"], ["glow", "빛 번짐", ""]];
+export var VISUAL_KEYS = ["gback", "preset", "a", "b", "set", "grad", "dir", "round", "shadowLv", "edge", "font", "weight", "lineH", "iconW", "pattern", "bgGrad", "glass", "cBg", "cCard", "cText", "cSide", "accUse"];

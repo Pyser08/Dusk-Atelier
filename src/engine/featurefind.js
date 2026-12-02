@@ -82,6 +82,7 @@ export const FEATURES = [
   // 설정·도구
   { t: "캐시 배치 (하이파 분리·이어붙이기)", k: "cache 캐시 하이파 hypa 연관 랜덤 이어붙이기 로어북 제미나이 gemini", path: "작업실 › 프로바이더 › 캐시 배치", tab: "provider" },
   { t: "기억·인물 위키 프롬프트", k: "기본 프롬프트 지침 수정", path: "설정 › 기억·인물 위키 프롬프트", tab: "settings", sub: "prompts" },
+  { t: "글래스 배경", k: "배경 단색 빛 번짐 차콜 잉크 그래파이트 포레스트 에스프레소 바탕색 배경색 글래스", path: "설정 › 플러그인 꾸미기 › 모양 › 글래스 배경", tab: "settings", sub: "theme", find: "글래스 배경" },
   { t: "창 투명도", k: "투명도 투명 반투명 비침 창 바탕 opacity 뒤가 보이게", path: "설정 › 플러그인 꾸미기 › 모양 › 창 투명도", tab: "settings", sub: "theme", find: "창 투명도" },
   { t: "플러그인 꾸미기 (색·테마)", k: "색 테마 다크 라이트 모양 글꼴", path: "설정 › 플러그인 꾸미기", tab: "settings", sub: "theme" },
   { t: "업데이트 설정", k: "자동 업데이트 버전 알림", path: "설정 › 업데이트 설정", tab: "settings", sub: "updset" },

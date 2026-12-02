@@ -2,7 +2,7 @@
 // get()은 지금 테마(정규화됨), set(patch)는 바꾼 값을 적용·저장한다. paint()로 눌림 표시를 맞춘다.
 import { h } from './dom.js';
 import { segmented, toggleRow } from './kit.js';
-import { ACCENT_GROUPS, DIRECTIONS, EDGES, FONTS, GRADIENTS, ICONWS, LINEHS, MODES, PATTERNS, ROUNDS, SHADOWS, THEME_SETS, WEIGHTS } from './themekit.js';
+import { ACCENT_GROUPS, DIRECTIONS, EDGES, FONTS, GRADIENTS, ICONWS, LINEHS, MODES, PATTERNS, ROUNDS, SHADOWS, THEME_SETS, WEIGHTS, GLASS_BACKS } from './themekit.js';
 import { PRESETS, applySet, randomSet } from './theme.js';
 import { GLASS_THEMES, glassSwatch } from './glassthemes.js';
 
@@ -101,6 +101,7 @@ export function lookParts({ get, set: rawSet }) {
   shapeMore.push(motion);
   // 2.2.0 글래스 화면: 어두운 모드에서 빛 번짐 배경 + 유리 카드. 가벼운 화면 = 블러·발광 끔(저사양 기기)
   shapeMore.push(toggleRow("글래스 화면", "어두운 모드에서 빛 번짐 배경과 유리 카드로 보여요.", get().skin !== "classic", (on) => set({ skin: on ? "glass" : "classic" })));
+  shapeMore.push(field("글래스 배경", seg("gback", GLASS_BACKS.map((g) => [g[0], g[1]]), "글래스 배경"), h("small", { class: "rb-muted" }, "단색은 빛 번짐 없이 차분해요. 유리 카드·버튼은 그대로예요. 어두운 모드에서만 보여요.")));
   // 창 투명도(0~70%). fields.js를 쓰면 애드온 공유 모듈 목록이 바뀌어(옛 본체에서 애드온이 깨짐) 여기서 직접 만든다
   { const v0 = get().winAlpha ?? 0;
     const val = h("b", { class: "rb-alpha-v" }, `${v0}%`);
