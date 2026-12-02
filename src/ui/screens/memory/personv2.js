@@ -375,6 +375,25 @@ export function personTabs(env, parts) {
     const chips = h("div", { class: "rb-wk2-bchips", role: "group", "aria-label": "누구와의 관계를 볼까요?" }, people.slice(0, 20).map((x) => h("button", { type: "button", class: ["rb-wk2-sidewho", loverWith(x.name) && "lover", gcls(x.name)], "aria-pressed": x.name === other ? "true" : "false", onClick: () => { withSel[pk] = x.name; paint(); } },
       avatar(shown(x.name), ""), h("span", { class: "t" }, h("b", null, shown(x.name), loverWith(x.name) ? " 💗" : ""), h("small", { class: "rb-muted" }, [tieText(x.name), u2(x.name) ? "짝사랑" : ""].filter(Boolean).join(" · ")), miniBars(x.name)))));
     const talkTxt = [v.talk.ab?.call, v.talk.ba?.call].filter(Boolean).map((c) => `“${c}”`).join(" · ");
+    // 2.4.0 B안 관계 칸: 맨 위 '모든 관계' 카드 줄(고르면 아래 전체가 그 사람과의 관계) → 두 사람 마주 보기(친밀도 고리·호감 마주 보는 막대) → 방향별 감정 상자 2개
+    if (lay === "B4") {
+      const num = (n, l, c) => h("span", { class: "n", style: `--c:${c}` }, h("b", null, n == null ? "—" : String(n)), h("small", null, l));
+      const relCards = h("div", { class: "rb-pb-relbar" },
+        h("div", { class: "lead" }, h("b", null, `${me}의 모든 관계`), h("small", { class: "rb-muted" }, "카드를 누르면 아래가 그 사람과의 관계로 바뀌어요")),
+        h("div", { class: "opts", role: "group", "aria-label": "누구와의 관계를 볼까요?" }, people.slice(0, 30).map((x) => { const vx = pairView(f, selfNames, x.name, now);
+          return h("button", { type: "button", class: ["rb-pb-rt", loverWith(x.name) && "lover", gcls(x.name)], "aria-pressed": x.name === other ? "true" : "false", onClick: () => { withSel[pk] = x.name; paint(); } },
+            avatar(shown(x.name), ""), h("span", { class: "nm" }, h("b", null, shown(x.name), loverWith(x.name) ? " 💗" : ""), h("small", null, tieText(x.name) || (u2(x.name) ? "짝사랑" : "관계 미정"))),
+            h("span", { class: "nums" }, num(vx.feel.ba?.stored?.affection != null ? vx.feel.ba.tags.affection : null, "인간적", "#ff9ac9"), num(vx.feel.ba?.stored?.attraction != null ? vx.feel.ba.tags.attraction : null, "이성적", "#e08bff"), num(intimacyOf(f, me, x.name, now).v, "친밀", "#7fb8ff"))); })));
+      const rest = [
+        acc("state", "관계 상태", [loverWith(other) ? "💗 애인" : null, tieText(other) || null, P.unreq ? "짝사랑" : null, P.tl ? `연표 ${P.tl.querySelectorAll("li").length}` : null], [P.stage, P.lover, P.tl, P.unreq]),
+        acc("talk", "말과 태도", [talkTxt || null], [P.talk, P.faceEmpty ? null : P.face]),
+        acc("story", "추억 · 갈등 · 오해", [v.bonds.length ? `추억 ${v.bonds.length}` : null, v.rifts?.length ? `갈등 ${v.rifts.length}` : null, v.beliefs.length ? `오해 ${v.beliefs.length}` : null], [P.nums, P.bonds, P.rifts, P.exp, P.beliefs]),
+        acc("ero", "Erosync", [], [P.ero])];
+      return h("div", { class: ["rb-wk2-pane", "lay-b", "rb-pb-rel"] }, relCards,
+        h("section", { class: "rb-wk2-card rb-pb-face", style: "--k:#ff8cc0" }, relMeter(v, other)),
+        h("div", { class: "rb-wk2-grid2 rb-pb-dir" }, feelCard(v, other, false), feelCard(v, other, true)),
+        h("div", { class: "rb-wk2-bmain" }, rest, emptyRow(P)), relDel(other), hint());
+    }
     const groups = [
       acc("feel", "감정", [`${me} ↔ ${shown(other)}`], [h("div", { class: "rb-wk2-grid2" }, feelCard(v, other, false), feelCard(v, other, true))]),
       acc("state", "관계 상태", [loverWith(other) ? "💗 애인" : null, tieText(other) || null, P.unreq ? "짝사랑" : null, P.tl ? `연표 ${P.tl.querySelectorAll("li").length}` : null], [P.stage, P.lover, P.tl, P.unreq]),

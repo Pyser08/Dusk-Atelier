@@ -60,6 +60,20 @@ export const PERSONB_CSS = `
 .rb-pb .rb-sum-chgrow b{padding:8px 10px;border-radius:10px;background:color-mix(in srgb,#3fcfa6 12%,transparent);border:1px solid color-mix(in srgb,#3fcfa6 40%,transparent)}
 .rb-pb .rb-wk3-num{border-radius:12px}
 .rb-pb .rb-wk3-num .d.up{color:#7fe0b0}.rb-pb .rb-wk3-num .d.down{color:#ff8c9a}
+/* 관계 칸: 모든 관계 카드 줄 */
+.rb-pb-relbar{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.rb-pb-relbar .lead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.rb-pb-relbar .opts{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}
+.rb-pb-rt{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;gap:4px 10px;align-items:center;min-width:190px;padding:10px 12px;border-radius:14px;border:1px solid var(--rb-line2);background:var(--rb-glass-bg,var(--rb-surf));color:inherit;font:inherit;text-align:left;cursor:pointer;transition:transform .25s cubic-bezier(.34,1.56,.64,1),border-color .2s}
+.rb-pb-rt:hover{transform:translateY(-2px)}.rb-pb-rt:active{transform:scale(.97)}
+.rb-pb-rt[aria-pressed=true]{border-color:var(--rb-acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--rb-acc) 25%,transparent)}
+.rb-pb-rt.lover{border-color:color-mix(in srgb,#ff8cc0 55%,transparent)}
+.rb-pb-rt .nm{min-width:0}.rb-pb-rt .nm b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rb-pb-rt .nm small{display:block;font-size:12px;color:var(--rb-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rb-pb-rt .nums{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.rb-pb-rt .n{display:flex;flex-direction:column;align-items:center;padding:4px 0;border-radius:9px;background:color-mix(in srgb,var(--c) 12%,transparent)}
+.rb-pb-rt .n b{font-size:15px;font-variant-numeric:tabular-nums;color:var(--c)}.rb-pb-rt .n small{font-size:11px;color:var(--rb-mute)}
+.rb-pb-face{margin-bottom:12px}
+.rb-pb-dir{margin-bottom:12px}
 @keyframes rb-pb-pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
 @keyframes rb-pb-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media (prefers-reduced-motion:reduce){.rb-pb-hero,.rb-pb-k .bar i{animation:none}}
