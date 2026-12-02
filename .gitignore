@@ -6,3 +6,6 @@ test-addons/
 .preview/
 server/dusk-hub/hub.config.json
 server/dusk-hub/hub-data/
+
+# 목업용 시험 앱 빌드물(node tools/mockup-app.mjs로 다시 만듦, 11MB)
+docs/mockups/_app/app.js

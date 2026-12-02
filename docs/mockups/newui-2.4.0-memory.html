@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dusk 2.4.0 — 장기기억 화면 목업</title><style>
+*{box-sizing:border-box}
+body{margin:0;background:#050409;color:#f2f0fa;font-family:Pretendard,-apple-system,system-ui,sans-serif;font-size:14px;line-height:1.45}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0;text-align:left}
+.top{padding:18px 24px 4px;color:#9a96a8;font-size:13px}.top b{color:#fff;font-size:15px;margin-right:10px}
+.lab{font-weight:700;font-size:15px;margin:22px 0 10px;text-align:center}.lab span{display:block;font-weight:400;font-size:12px;color:#9a96a8}
+.stage{display:flex;flex-direction:column;align-items:center;padding:0 20px 70px}
+
+/* ── 지금 글래스 테마 변수 그대로 ── */
+.win{--acc-a:#b583ff;--acc-b:#ff7ac6;--gbg:#14101f;
+  --tint:color-mix(in srgb,var(--acc-a) 30%,#fff);
+  --glass-bg:color-mix(in srgb,color-mix(in srgb,var(--gbg) 88%,white) 62%,transparent);
+  --glass-line:rgba(255,255,255,.22);--glass-hi:inset 0 1px 0 rgba(255,255,255,.25);--glass-shadow:0 8px 30px rgba(0,0,0,.25);
+  --sub:rgba(255,255,255,.88);--mute:rgba(255,255,255,.66);--line:rgba(255,255,255,.14);--r3:18px;
+  background:
+    radial-gradient(40% 50% at 12% 18%,color-mix(in srgb,var(--acc-a) 55%,transparent),transparent 70%),
+    radial-gradient(45% 55% at 88% 78%,color-mix(in srgb,var(--acc-b) 50%,rgba(100,120,255,.35)),transparent 70%),
+    radial-gradient(35% 40% at 70% 8%,rgba(255,180,100,.32),transparent 70%),
+    radial-gradient(40% 45% at 30% 95%,rgba(150,90,255,.4),transparent 70%),var(--gbg);
+  border:1px solid #ffffff22;box-shadow:0 30px 80px #000a;overflow:hidden;position:relative}
+.glass{background:var(--glass-bg);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow),var(--glass-hi);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%);border-radius:var(--r3)}
+.phone{width:390px;height:844px;border-radius:40px}
+.pc{width:min(1180px,100%);height:800px;border-radius:16px;display:flex;flex-direction:column}
+.scroll{position:absolute;inset:0;overflow-y:auto;padding:50px 16px 30px;scrollbar-width:none}
+.pc .scroll{position:static;flex:1;padding:24px 28px 30px}
+.chrome{height:42px;flex:none;display:flex;align-items:center;gap:6px;padding:0 16px;border-bottom:1px solid var(--line);background:#0000002a}
+.chrome .tab{padding:6px 12px;border-radius:9px;font-size:13px;color:var(--mute)}.chrome .tab.on{background:#ffffff1c;color:#fff;font-weight:600}
+.chrome .logo{font-weight:800;margin-right:12px}.chrome .sp{flex:1}
+.status{position:absolute;top:14px;left:28px;right:28px;display:flex;justify-content:space-between;font-size:12px;font-weight:600;z-index:3}
+.home{display:flex;flex-direction:column;gap:14px}
+
+/* 머리 카드 (A안) */
+.hero{position:relative;overflow:hidden;padding:20px;border-radius:24px;display:grid;gap:14px;
+  background:radial-gradient(90% 120% at 100% 0%,color-mix(in srgb,var(--acc-a) 42%,transparent),transparent 60%),radial-gradient(70% 110% at 0% 100%,color-mix(in srgb,var(--acc-b) 26%,transparent),transparent 65%),var(--glass-bg)}
+.pc .hero{grid-template-columns:1.2fr 1fr;align-items:end;padding:26px 28px;gap:24px}
+.hero .ed{position:absolute;top:16px;right:16px;padding:4px 11px;border-radius:999px;border:1px dashed rgba(255,255,255,.3);font-size:12px;color:var(--sub)}
+.hero small.k{font-size:12px;font-weight:700;color:var(--sub)}
+.hero h1{margin:2px 0 0;font-size:24px;letter-spacing:-.02em;background:linear-gradient(90deg,#fff,var(--tint));-webkit-background-clip:text;background-clip:text;color:transparent}
+.pc .hero h1{font-size:32px}
+.stat{position:relative;display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px 10px 16px;border-radius:14px;background:#ffffff12;border:1px solid var(--line)}
+.stat::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:#5fe0a8;box-shadow:0 0 8px #5fe0a8b0}
+.stat .t{flex:1;font-size:13px}.stat .t b{display:block;font-size:13.5px}.stat .t span{color:var(--mute);font-size:12px}
+.sw{width:40px;height:23px;border-radius:999px;background:linear-gradient(90deg,var(--acc-a),var(--acc-b));position:relative;flex:none;box-shadow:0 0 10px color-mix(in srgb,var(--acc-a) 60%,transparent)}
+.sw::after{content:"";position:absolute;right:3px;top:3px;width:17px;height:17px;border-radius:50%;background:#fff}
+.meter{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.meter div{padding:9px 10px;border-radius:13px;background:#ffffff12;border:1px solid var(--line)}
+.meter small{display:block;font-size:10.5px;color:var(--sub);white-space:nowrap}
+.meter b{font-size:19px;font-weight:800;background:linear-gradient(180deg,#fff,var(--tint));-webkit-background-clip:text;background-clip:text;color:transparent}
+.pc .meter b{font-size:24px}
+.todo{display:flex;align-items:center;gap:10px;margin-top:8px;padding:9px 10px 9px 13px;border-radius:13px;border:1px solid color-mix(in srgb,#f5c451 45%,transparent);background:color-mix(in srgb,#f5c451 13%,transparent);font-size:13px}
+.todo .dot{width:8px;height:8px;border-radius:50%;background:#f5c451;box-shadow:0 0 8px #f5c451;flex:none}
+.todo .t{flex:1}
+.btn{padding:6px 12px;border-radius:10px;font-size:12.5px;font-weight:600;background:linear-gradient(90deg,var(--acc-a),var(--acc-b));color:#1b0f2c}
+
+.find{display:flex;align-items:center;gap:10px;padding:12px 18px;border-radius:999px;color:var(--mute)}
+.find kbd{margin-left:auto;font-size:11px;padding:1px 7px;border-radius:6px;background:#ffffff18}
+
+/* 바로가기: 지금 네온 아이콘 */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pc .tiles{grid-template-columns:repeat(4,1fr);gap:16px}
+.tile{display:flex;flex-direction:column;justify-content:flex-end;gap:10px;padding:14px;height:112px}
+.pc .tile{height:132px;padding:16px}
+.tile .ico{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:20px;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--k) 60%,transparent),color-mix(in srgb,var(--k) 30%,transparent));border:1px solid color-mix(in srgb,var(--k) 60%,transparent);box-shadow:0 0 12px color-mix(in srgb,var(--k) 40%,transparent)}
+.tile b{font-size:15px}.tile small{display:block;color:var(--mute);font-size:11.5px}
+.t1{--k:#ff8a5c}.t2{--k:#e98bd6}.t3{--k:#6f9dff}.t4{--k:#3fcfa6}.t5{--k:#ff6b81}
+
+/* 내용 카드 + 왼쪽 빛 막대 (지금 그대로) */
+.card{position:relative;padding:14px 16px}
+.card::before{content:"";position:absolute;left:0;top:16px;bottom:16px;width:3px;border-radius:0 3px 3px 0;background:var(--lbg);box-shadow:0 0 8px color-mix(in srgb,var(--lb) 70%,transparent)}
+.rec{--lb:#3fcfa6;--lbg:linear-gradient(180deg,#6ff0c4,#38b6a0)}.qs{--lb:#6f9dff;--lbg:linear-gradient(180deg,#7fd4ff,#5b8cff)}.cont{--lb:#ff8a5c;--lbg:linear-gradient(180deg,#ffb36b,#ff7a59)}
+.card h2{margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between}.card h2 a{font-size:12px;font-weight:500;color:var(--tint)}
+.ri{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}.ri:last-child{border:0}
+.ri i{width:8px;height:8px;border-radius:50%;background:var(--acc-a);box-shadow:0 0 8px var(--acc-a);flex:none}
+.ri span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ri span em{font-style:normal;color:var(--mute)}.ri small{color:var(--mute)}
+.qi{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}.qi:last-child{border:0}.qi span{flex:1}
+.sw.no{background:#ffffff26;box-shadow:none}.sw.no::after{right:auto;left:3px;background:#ffffffaa}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{padding:6px 12px;border-radius:999px;background:#ffffff14;border:1px solid var(--line);font-size:12.5px}
+.bug{display:flex;align-items:center;gap:12px;padding:12px 14px}.bug .ico{width:36px;height:36px;font-size:16px}
+.bug small{display:block;color:var(--mute);font-size:11.5px}
+.foot{display:flex;gap:8px;justify-content:center}.foot span{padding:6px 12px;border-radius:10px;border:1px dashed rgba(255,255,255,.3);font-size:12px;color:var(--sub)}
+.pcgrid{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:16px;align-items:start}
+.pcgrid .colx{display:flex;flex-direction:column;gap:16px}
+.ann{position:absolute;font-size:11px;color:#1b0f2c;background:#ffe08a;padding:2px 7px;border-radius:6px;font-weight:700;z-index:4}
+
+.tabs{display:flex;gap:4px;padding:4px;border-radius:14px;background:#00000030;border:1px solid var(--line)}
+.tabs span{flex:1;text-align:center;padding:8px 0;border-radius:10px;font-size:13px;color:var(--mute)}
+.tabs span.on{background:#ffffff22;color:#fff;font-weight:700;box-shadow:var(--glass-hi)}
+.h3{font-size:12px;font-weight:700;color:var(--sub);margin:2px 4px -4px;display:flex;justify-content:space-between}.h3 a{color:var(--tint);font-weight:500}
+.ppl{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none}
+.pp{flex:none;width:118px;padding:12px}
+.pc .ppl{display:grid;grid-template-columns:repeat(4,1fr);overflow:visible}.pc .pp{width:auto}
+.pp .a{width:40px;height:40px;border-radius:50%;margin-bottom:8px;border:2px solid #ffffff40}
+.pp b{display:block;font-size:14px}.pp small{color:var(--mute);font-size:11.5px}
+.gb{height:5px;border-radius:9px;background:#ffffff1c;margin-top:6px;overflow:hidden}.gb i{display:block;height:100%;background:linear-gradient(90deg,#ff9ac9,#ff6b9d);box-shadow:0 0 6px #ff6b9d}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.mini{display:flex;flex-direction:column;gap:8px;padding:12px}.mini .ico{width:34px;height:34px;border-radius:11px;font-size:16px}
+.mini b{font-size:13px}.mini small{display:block;color:var(--mute);font-size:11px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.toolb{display:flex;align-items:center;gap:10px;padding:12px}.toolb .ico{width:34px;height:34px;border-radius:11px;font-size:15px;flex:none}
+.toolb b{font-size:13px}.toolb small{display:block;color:var(--mute);font-size:11px}
+.badge{margin-left:auto;min-width:20px;height:20px;border-radius:10px;background:#ff6b81;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 6px;box-shadow:0 0 8px #ff6b81}
+.grade{font-size:10.5px;padding:1px 6px;border-radius:6px;background:#ffffff1a;color:var(--sub)}
+.q{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}.q:last-child{border:0}
+.q .t{flex:1;font-size:13.5px}.q .t small{display:block;color:var(--mute);font-size:11.5px}.q .t em{font-style:normal;color:rgba(255,255,255,.45);font-size:11px}
+.sel{padding:6px 10px;border-radius:10px;background:#ffffff16;border:1px solid var(--line);font-size:12.5px}
+.seg2{display:inline-flex;padding:3px;border-radius:10px;background:#00000030;border:1px solid var(--line)}.seg2 span{padding:4px 10px;border-radius:7px;font-size:12px;color:var(--mute)}.seg2 span.on{background:#ffffff26;color:#fff;font-weight:600}
+.fold{display:flex;align-items:center;gap:12px;padding:14px 16px}.fold .ico{width:36px;height:36px;border-radius:12px;font-size:16px;flex:none}
+.fold .t{flex:1}.fold b{font-size:14px}.fold small{display:block;color:var(--mute);font-size:11.5px}.fold .go{color:var(--mute)}
+.pc2{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;align-items:start}.pc2>div{display:flex;flex-direction:column;gap:14px}
+.ico{display:grid;place-items:center;background:linear-gradient(135deg,color-mix(in srgb,var(--k) 60%,transparent),color-mix(in srgb,var(--k) 30%,transparent));border:1px solid color-mix(in srgb,var(--k) 60%,transparent);box-shadow:0 0 10px color-mix(in srgb,var(--k) 40%,transparent)}
+.phones{display:flex;gap:28px;flex-wrap:wrap;justify-content:center}
+.phones .cap{text-align:center;font-size:12.5px;color:#9a96a8;margin-bottom:8px}
+</style></head><body>
+<div class="top"><b>장기기억 화면 · 지금 디자인 유지</b>글래스·네온 아이콘·빛 막대는 그대로, 배치와 말만 바꿔요. 기능은 하나도 안 빠져요. (노란 딱지 = 바뀐 곳)</div>
+<div class="stage">
+<div class="lab">모바일</div>
+<div class="phones">
+ <div><div class="cap">한눈에</div><div class="win phone"><div class="status"><span>9:41</span><span>Dusk</span></div><div class="scroll"><div class="home">
+  <section class="hero glass"><span class="ann" style="left:16px;top:-1px">① 상태 상자 + 분석 버튼 → 카드 하나</span>
+  <div><small class="k">장기 기억 · 지금 채팅</small><h1>미오 · 첫 만남</h1>
+    <div class="stat"><span class="t"><b>이 채팅에서 사용</b><span>방금 기록 · 다음 응답에 12줄 넣음</span></span><span class="sw"></span></div></div>
+  <div><div class="meter"><div><small>인물</small><b>6</b></div><div><small>저장된 기록</small><b>148</b></div><div><small>이번에 넣음</small><b>12</b></div><div><small>미분석</small><b>12</b></div></div>
+    <div class="todo"><span class="dot"></span><span class="t">분석 안 된 응답 <b>12개</b> · 약 3회 호출</span><span class="btn">분석하기</span></div></div>
+</section><div class="tabs" style="position:relative"><span class="ann" style="right:6px;top:-12px">② 칸 3개</span><span class="on">한눈에</span><span>인물</span><span>설정</span></div><div class="h3">인물 <a>관계도 보기</a></div>
+<div class="ppl"><span class="ann" style="position:relative;left:0;top:0;display:none"></span>
+  <div class="pp glass"><div class="a" style="background:linear-gradient(135deg,#ffb3d9,#e06aa8)"></div><b>미오</b><small>친구 · 호감 72</small><div class="gb"><i style="width:72%"></i></div></div>
+  <div class="pp glass"><div class="a" style="background:linear-gradient(135deg,#9cc1ff,#4f7fe0)"></div><b>하진</b><small>경계 · 호감 31</small><div class="gb"><i style="width:31%"></i></div></div>
+  <div class="pp glass"><div class="a" style="background:linear-gradient(135deg,#ffe08a,#d9a63a)"></div><b>서점 주인</b><small>지인 · 호감 50</small><div class="gb"><i style="width:50%"></i></div></div>
+  <div class="pp glass"><div class="a" style="background:linear-gradient(135deg,#ffd0a8,#f08a4b)"></div><b>나</b><small>다들 ‘책 도둑’이라 불러요</small><div class="gb"><i style="width:0"></i></div></div>
+</div><section class="card glass rec"><h2>최근 기록 <a>전체 보기</a></h2>
+  <div class="ri"><i></i><span><b>미오</b> <em>당신을 ‘책 도둑’이라 부르기 시작</em></span><span class="grade">중요</span><small>21:04</small></div>
+  <div class="ri"><i></i><span><b>하진</b> <em>미오에게 당신 이야기를 캐물음</em></span><span class="grade">보통</span><small>20:58</small></div>
+  <div class="ri"><i></i><span><b>서점 주인</b> <em>두 사람을 흥미롭게 지켜봄</em></span><span class="grade">보통</span><small>20:51</small></div>
+</section><div class="h3" style="position:relative">도구<span class="ann" style="right:0;left:auto;top:-4px">③ 흩어진 버튼 모음</span></div>
+<div class="tools">
+  <button class="toolb glass"><span class="ico" style="--k:#3fcfa6">🌿</span><span><b>갈래 보기</b><small>분기마다 호감 비교</small></span></button>
+  <button class="toolb glass"><span class="ico" style="--k:#6f9dff">🩺</span><span><b>기억 돌보기</b><small>중복·오류 정리</small></span></button>
+  <button class="toolb glass"><span class="ico" style="--k:#e98bd6">💬</span><span><b>루네에게 묻기</b><small>기억에 대해 질문</small></span></button>
+  <button class="toolb glass"><span class="ico" style="--k:#ff6b81">📜</span><span><b>기록 로그</b><small>실패 · 전체(디버깅)</small></span><span class="badge">2</span></button>
+</div>
+ </div></div></div></div>
+ <div><div class="cap">설정</div><div class="win phone"><div class="status"><span>9:41</span><span>Dusk</span></div><div class="scroll"><div class="home">
+  <div class="tabs"><span>한눈에</span><span>인물</span><span class="on">설정</span></div><section class="card glass qs" style="position:relative"><span class="ann" style="right:12px;left:auto;top:-9px">④ 쉬운 말 질문 먼저</span><h2>기본</h2>
+  <div class="q"><span class="t">얼마나 자세히 기억할까요?<small>자세할수록 비용이 조금 늘어요 <em>(추적 수준)</em></small></span><span class="seg2"><span>가볍게</span><span class="on">보통</span><span>자세히</span></span></div>
+  <div class="q"><span class="t">기록에 쓸 AI<small>싸고 빠른 모델이면 충분해요 <em>(보조 모델)</em></small></span><span class="sel">Gemini Flash ▾</span></div>
+  <div class="q"><span class="t">기록은 한국어로<small>이름·인용은 원문 그대로</small></span><span class="sw"></span></div>
+  <div class="q"><span class="t">모든 채팅에서 사용</span><span class="sw"></span></div>
+</section>
+<div class="h3" style="position:relative">더 보기<span class="ann" style="right:0;left:auto;top:-4px">⑤ 목적별로 접기</span></div>
+<button class="fold glass"><span class="ico" style="--k:#e98bd6">🎭</span><span class="t"><b>이야기·인물</b><small>인물 위키 · 연애 범위 · 상태창 · 날씨·달력 · 감정 배수 · NSFW</small></span><span class="go">›</span></button>
+<button class="fold glass"><span class="ico" style="--k:#6f9dff">💸</span><span class="t"><b>비용·속도</b><small>옛 대화 빼기 · 앞부분 재사용(캐시) · 위키 위치 · 넣는 양</small></span><span class="go">›</span></button>
+<button class="fold glass"><span class="ico" style="--k:#94a3b8">⚙</span><span class="t"><b>고급</b><small>저장소 · 임베딩 · 프롬프트 · 가져오기 · 되돌리기 · 진단</small></span><span class="go">›</span></button>
+ </div></div></div></div>
+</div>
+<div class="lab" style="margin-top:40px">PC · 한눈에</div>
+<div class="win pc">
+ <div class="chrome"><span class="logo">Dusk</span><span class="tab">홈</span><span class="tab on">기억</span><span class="tab">관리</span><span class="tab">작업실</span><span class="sp"></span><span class="tab">⚙</span></div>
+ <div class="scroll"><div class="home" style="gap:16px">
+  <section class="hero glass"><span class="ann" style="left:16px;top:-1px">① 상태 상자 + 분석 버튼 → 카드 하나</span>
+  <div><small class="k">장기 기억 · 지금 채팅</small><h1>미오 · 첫 만남</h1>
+    <div class="stat" style="max-width:460px"><span class="t"><b>이 채팅에서 사용</b><span>방금 기록 · 다음 응답에 12줄 넣음</span></span><span class="sw"></span></div></div>
+  <div><div class="meter"><div><small>인물</small><b>6</b></div><div><small>저장된 기록</small><b>148</b></div><div><small>이번에 넣음</small><b>12</b></div><div><small>미분석</small><b>12</b></div></div>
+    <div class="todo"><span class="dot"></span><span class="t">분석 안 된 응답 <b>12개</b> · 약 3회 호출</span><span class="btn">분석하기</span></div></div>
+</section><div style="max-width:420px"><div class="tabs" style="position:relative"><span class="ann" style="right:6px;top:-12px">② 칸 3개</span><span class="on">한눈에</span><span>인물</span><span>설정</span></div></div>
+  <div class="pc2"><div><div class="h3">인물 <a>관계도 보기</a></div>
+<div class="ppl"><span class="ann" style="position:relative;left:0;top:0;display:none"></span>
+  <div class="pp glass"><div class="a" style="background:linear-gradient(135deg,#ffb3d9,#e06aa8)"></div><b>미오</b><small>친구 · 호감 72</small><div class="gb"><i style="width:72%"></i></div></div>
+  <div class="pp glass"><div class="a" style="background:linear-gradient(135deg,#9cc1ff,#4f7fe0)"></div><b>하진</b><small>경계 · 호감 31</small><div class="gb"><i style="width:31%"></i></div></div>
+  <div class="pp glass"><div class="a" style="background:linear-gradient(135deg,#ffe08a,#d9a63a)"></div><b>서점 주인</b><small>지인 · 호감 50</small><div class="gb"><i style="width:50%"></i></div></div>
+  <div class="pp glass"><div class="a" style="background:linear-gradient(135deg,#ffd0a8,#f08a4b)"></div><b>나</b><small>다들 ‘책 도둑’이라 불러요</small><div class="gb"><i style="width:0"></i></div></div>
+</div><section class="card glass rec"><h2>최근 기록 <a>전체 보기</a></h2>
+  <div class="ri"><i></i><span><b>미오</b> <em>당신을 ‘책 도둑’이라 부르기 시작</em></span><span class="grade">중요</span><small>21:04</small></div>
+  <div class="ri"><i></i><span><b>하진</b> <em>미오에게 당신 이야기를 캐물음</em></span><span class="grade">보통</span><small>20:58</small></div>
+  <div class="ri"><i></i><span><b>서점 주인</b> <em>두 사람을 흥미롭게 지켜봄</em></span><span class="grade">보통</span><small>20:51</small></div>
+</section></div><div><div class="h3" style="position:relative">도구<span class="ann" style="right:0;left:auto;top:-4px">③ 흩어진 버튼 모음</span></div>
+<div class="tools">
+  <button class="toolb glass"><span class="ico" style="--k:#3fcfa6">🌿</span><span><b>갈래 보기</b><small>분기마다 호감 비교</small></span></button>
+  <button class="toolb glass"><span class="ico" style="--k:#6f9dff">🩺</span><span><b>기억 돌보기</b><small>중복·오류 정리</small></span></button>
+  <button class="toolb glass"><span class="ico" style="--k:#e98bd6">💬</span><span><b>루네에게 묻기</b><small>기억에 대해 질문</small></span></button>
+  <button class="toolb glass"><span class="ico" style="--k:#ff6b81">📜</span><span><b>기록 로그</b><small>실패 · 전체(디버깅)</small></span><span class="badge">2</span></button>
+</div></div></div>
+ </div></div>
+</div>
+</div></body></html>
