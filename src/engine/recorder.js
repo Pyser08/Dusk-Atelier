@@ -164,7 +164,7 @@ export const CYCLE_STAGE1 = [
 ].join("\n");
 import { DRIVE_STAGE1, driveFrom } from "./scenedrive.js";
 import { TIE_STAGE1 } from "./ties.js";
-import { EXTRA_STAGE1, MARK_STAGE1, CUM_STAGE1, STATUS_STAGE1, OUTFIT_STAGE1, WEATHER_STAGE1, COHABIT_STAGE1, extraFrom } from "./memextra.js";
+import { COLOR_STAGE1, EXTRA_STAGE1, MARK_STAGE1, CUM_STAGE1, STATUS_STAGE1, OUTFIT_STAGE1, WEATHER_STAGE1, COHABIT_STAGE1, extraFrom } from "./memextra.js";
 import { RACE_STAGE1 } from "./races.js";   // 0.3.22 소문·목표·세계 문서·몸 흔적
 // addon-rebuild: 채팅별 성인 프로필(체위·장소·성적 수치) 변화 — 성인 항목이 켜졌을 때만 1단계에 줄 두 개를 더 받는다. 대부분의 턴엔 아무 줄도 없다.
 // 2.2.30: 성적인 장면인지(성인 줄을 다 물을지) — 글에 성적 행위·노출·애무 낱말이 있으면. 놓치면 그 턴 체위·약점 기록만 빠지고 욕구·피로는 늘 묻는다
@@ -301,7 +301,7 @@ export const GROUP_MAX = 3;   // 2.1.4: 한 번에 묻는 인물 수
 const names = (chunk) => chunk.map((t) => t.name).join("·");
 // dusk: runner.prepareLatest().input (없으면 null). 반환 { stage1, people:[{name, ref, isNew, lines}] }
 // cast(name, aliases) → bool: 로어북에 있는 인물만 새로 만들기(설정 '로어북에 있는 인물만 새로 기록'). 없으면 막지 않는다. 이미 위키에 있는 인물은 묻지 않고 통과.
-export async function recordTurn(call, run, { dusk = null, light = false, beliefs = false, cache = null, auto = null, cast = null, group = false, cycle = false, userWoman = false, nsfw = false, world = false, status = false, outfit = false, weather = false, race = false, onWarn = () => {} } = {}) {
+export async function recordTurn(call, run, { dusk = null, light = false, beliefs = false, cache = null, auto = null, cast = null, colored = null, group = false, cycle = false, userWoman = false, nsfw = false, world = false, status = false, outfit = false, weather = false, race = false, onWarn = () => {} } = {}) {
   const source = run.rp, known0 = knownOf(run, dusk?.known ?? []);
   const known = knownInText(known0, [run.recent, source].join("\n"));
   const meDoc = (d) => [d.title, ...(d.aliases ?? [])].some((n) => /^\{\{user\}\}$/i.test(String(n ?? "").trim()));
@@ -313,11 +313,13 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   // 2.2.30 보조 토큰 절약: 성적인 장면이 아니면 성인 줄은 욕구·피로·잠(매 턴 필요)만 묻고 나머지(체위·약점·흔적 등 10여 줄)는 뺀다.
   // 바뀌는 부분(성인 줄)은 맨 뒤에 둬서 앞부분 지침이 매번 같게 — 모델 제공사의 프롬프트 캐시가 먹는다.
   const hot = nsfw && isHotText([run.user, source].join("\n"));
-  const extra = (cycle ? (userWoman ? CYCLE_STAGE1.replace("(never {{user}}, the player — even when {{user}} is a woman)", "(including {{user}}, who is a woman — write her as {{user}})").replace("no other woman", "no woman") : CYCLE_STAGE1) + COHABIT_STAGE1 : "") + HUMAN_STAGE1 + TIE_STAGE1 + (world ? EXTRA_STAGE1 : "") + (status ? STATUS_STAGE1 : "") + (outfit ? OUTFIT_STAGE1 : "") + (weather ? WEATHER_STAGE1 : "") + (race ? RACE_STAGE1 : "") + (nsfw ? (hot ? NSFW_STAGE1 + MARK_STAGE1 + DRIVE_STAGE1 : NSFW_LITE_STAGE1 + DRIVE_STAGE1) : "");   // 0.3.22 소문·목표·세계 문서는 설정 ‘세계 탭’(기본 꺼짐)   // 성인 항목이면 장면 판단 줄도(Erosync 장면 판단 대신, 추가 호출 없음)
+  const extra = (cycle ? (userWoman ? CYCLE_STAGE1.replace("(never {{user}}, the player — even when {{user}} is a woman)", "(including {{user}}, who is a woman — write her as {{user}})").replace("no other woman", "no woman") : CYCLE_STAGE1) + COHABIT_STAGE1 : "") + HUMAN_STAGE1 + TIE_STAGE1 + (world ? EXTRA_STAGE1 : "") + (status ? STATUS_STAGE1 : "") + (outfit ? OUTFIT_STAGE1 : "") + (weather ? WEATHER_STAGE1 : "") + (race ? RACE_STAGE1 : "") + (nsfw ? (hot ? NSFW_STAGE1 + MARK_STAGE1 + DRIVE_STAGE1 : NSFW_LITE_STAGE1 + DRIVE_STAGE1) : "");
+  // 2.4.0 퍼스널 컬러: 색이 아직 없는 인물(이번 글에 나온 사람만) — 처음 보는 인물도 같이 정한다. colored(색 있는 이름 키 목록)를 넘겼을 때만
+  const noColor = Array.isArray(colored) ? known.filter((k) => !/^\{\{user\}\}$/i.test(k.name) && !colored.includes(nk(k.name))).map((k) => k.name).slice(0, 6) : null;   // 0.3.22 소문·목표·세계 문서는 설정 ‘세계 탭’(기본 꺼짐)   // 성인 항목이면 장면 판단 줄도(Erosync 장면 판단 대신, 추가 호출 없음)
   let stage1 = cache?.get(ckey) ?? null;
   if (!stage1) {
-    const payload = { bot: dusk?.bot ?? "", known: known.map((p) => ({ name: p.name, ...(p.aliases?.length ? { aliases: p.aliases.slice(0, 6) } : {}), ...(p.state ? { state: p.state } : {}), ...(p.last ? { last: cut(p.last, 60) } : {}) })), previousScene: dusk?.previousScene ?? null, ...(openItems.length ? { openItems } : {}), ...(dusk?.storyDate ? { storyDate: dusk.storyDate } : {}), recent: tail(run.recent || (dusk?.recent ?? []).join("\n"), RECENT_MAX), ...(run.user ? { userInput: cut(run.user, 2000) } : {}), newest: source.slice(0, 8000) };
-    stage1 = await ask(call, [{ role: "system", content: LINES_STAGE1 + (hasTempName(known) ? "\n" + TEMP_RULE : "") + extra }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
+    const payload = { ...(noColor?.length ? { noColor } : {}), bot: dusk?.bot ?? "", known: known.map((p) => ({ name: p.name, ...(p.aliases?.length ? { aliases: p.aliases.slice(0, 6) } : {}), ...(p.state ? { state: p.state } : {}), ...(p.last ? { last: cut(p.last, 60) } : {}) })), previousScene: dusk?.previousScene ?? null, ...(openItems.length ? { openItems } : {}), ...(dusk?.storyDate ? { storyDate: dusk.storyDate } : {}), recent: tail(run.recent || (dusk?.recent ?? []).join("\n"), RECENT_MAX), ...(run.user ? { userInput: cut(run.user, 2000) } : {}), newest: source.slice(0, 8000) };
+    stage1 = await ask(call, [{ role: "system", content: LINES_STAGE1 + (hasTempName(known) ? "\n" + TEMP_RULE : "") + extra + (noColor ? COLOR_STAGE1 : "") }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
       let lines = parseLines(raw); if (!lines.length) return null;
       raw = fold(raw);   // 신고 #12 나의 이름(영문·한글 읽기)을 {{user}}로 모은다
       lines = parseLines(raw);   // 신고 #10: JSON {"lines":[…]} 답이면 성인·사람다움·세계·장면 판단 줄이 전부 버려졌다(parseLines·월경만 JSON을 풀어 읽었다)

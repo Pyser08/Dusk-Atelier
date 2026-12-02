@@ -14,6 +14,8 @@ const text = (v, n = 120) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0
 export const nk = (v) => String(v ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const isUser = (s) => /\{\{user\}\}|^user$|^유저$/i.test(String(s ?? "").trim());
 
+// 2.4.0 퍼스널 컬러(이름 목록이 있을 때만 붙임)
+export const COLOR_STAGE1 = "\ncolor|Name|#RRGGBB|Korean color name|short Korean reason      one personal color for each name in `noColor` and for any character appearing for the first time (fits looks and personality; never {{user}})";
 export const EXTRA_STAGE1 = [
   "",
   "Also only when newest clearly shows it (usually none):",
@@ -49,7 +51,7 @@ export function weatherOf(s) {
   if (/실내|indoor/i.test(t)) return "실내";
   return "";
 }
-export const EXTRA_KINDS = new Set(["told", "goal", "place", "item", "faction", "mark", "status", "cure", "cum", "hist", "wear", "strip", "weather", "climate", "cohabit", "race", "tie", "bday", "couple", "plan", "day", "country", "hol"]);
+export const EXTRA_KINDS = new Set(["color", "told", "goal", "place", "item", "faction", "mark", "status", "cure", "cum", "hist", "wear", "strip", "weather", "climate", "cohabit", "race", "tie", "bday", "couple", "plan", "day", "country", "hol"]);
 // 동거(월경 주기 동기화용): 같은 집에 사는 두 사람
 export const COHABIT_STAGE1 = "\ncohabit|Name|Name      two characters shown or stated to live together (same home or room)";
 // 기록기 답 → 보고 목록. canon(name) → 알려진 이름(없으면 "")
@@ -72,6 +74,8 @@ export function extraFrom(raw, canon = (n) => n, { marks = false, world = true, 
       out.push(tag === "strip" ? { kind: "strip", name, part } : { kind: "wear", name, part, s: text(f[3], 40), d: text(f[4] || f[3], 200) }); if (out.length >= 16) break; continue; }
     if (tag === "status" || tag === "cure") { const name = who(f[1]); if (!name) continue;
       out.push(tag === "cure" ? { kind: "cure", name, effect: text(f[2], 20) } : { kind: "status", name, effect: text(f[2], 20), lv: clamp(f[3], 1, 3) ?? 1, days: clamp(f[4], 0, 14) ?? 1 }); if (out.length >= 12) break; continue; }
+    // 2.4.0 퍼스널 컬러: color|이름|#RRGGBB|색 이름|이유
+    if (tag === "color") { const name = who(f[1]), c = /^#?[0-9a-f]{6}$/i.test(f[2] ?? "") ? "#" + f[2].replace("#", "").toLowerCase() : ""; if (name && name !== "{{user}}" && c) out.push({ kind: "color", name, c, label: text(f[3], 20), why: text(f[4], 60) }); continue; }
     if (tag === "told") { const from = who(f[1]), to = who(f[2]); if (from && to && from !== to && f[3]) out.push({ kind: "told", from, to, info: text(f[3], 100) }); }
     else if (tag === "goal") { const name = who(f[1]); if (name && name !== "{{user}}") out.push({ kind: "goal", name, goal: text(f[2], 60), prog: clamp(f[3], 0, 100), status: statusOf(f[4]) }); }
     else if (tag === "cum") { if (!marks) continue; const name = who(f[1]); if (!name) continue; const where = /inside|질|안에|vagin/i.test(f[3] ?? "") ? "inside" : /anal|항문|뒤/i.test(f[3] ?? "") ? "anal" : /mouth|입/i.test(f[3] ?? "") ? "mouth" : "outside";
@@ -110,7 +114,7 @@ export function extraOf(f) {
   const e = f?.extra && typeof f.extra === "object" ? f.extra : {};
   return { rumors: Array.isArray(e.rumors) ? e.rumors : [], goals: e.goals && typeof e.goals === "object" ? e.goals : {},
     world: { place: e.world?.place ?? {}, item: e.world?.item ?? {}, faction: e.world?.faction ?? {} }, marks: Array.isArray(e.marks) ? e.marks : [], diary: Array.isArray(e.diary) ? e.diary : [], status: Array.isArray(e.status) ? e.status : [], outfit: e.outfit && typeof e.outfit === "object" ? e.outfit : {}, weather: e.weather ?? null,
-    climate: e.climate?.zone ? e.climate : null, cohabit: Array.isArray(e.cohabit) ? e.cohabit : [], cycleSync: e.cycleSync && typeof e.cycleSync === "object" ? e.cycleSync : {}, race: e.race && typeof e.race === "object" ? e.race : {}, ties: e.ties && typeof e.ties === "object" ? e.ties : {}, filled: e.filled && typeof e.filled === "object" ? e.filled : {}, cal: e.cal && typeof e.cal === "object" ? e.cal : null };
+    climate: e.climate?.zone ? e.climate : null, cohabit: Array.isArray(e.cohabit) ? e.cohabit : [], cycleSync: e.cycleSync && typeof e.cycleSync === "object" ? e.cycleSync : {}, race: e.race && typeof e.race === "object" ? e.race : {}, ties: e.ties && typeof e.ties === "object" ? e.ties : {}, filled: e.filled && typeof e.filled === "object" ? e.filled : {}, cal: e.cal && typeof e.cal === "object" ? e.cal : null, pcolor: e.pcolor && typeof e.pcolor === "object" ? e.pcolor : {} };
 }
 export const RUMOR_MAX = 60, MARK_MAX = 30, GOAL_MAX = 4;
 
@@ -128,6 +132,10 @@ export function applyExtra(f, reports, { turn = 0, when = "" } = {}) {
       if (i >= 0) { const o = g.list[i]; g.list[i] = { ...o, prog: r.prog ?? o.prog, status: r.status, at: turn }; }
       else { g.list.push({ goal: r.goal, prog: r.prog ?? 0, status: r.status, at: turn, first: turn }); while (g.list.length > GOAL_MAX) { const j = g.list.findIndex((x) => x.status !== "active"); g.list.splice(j >= 0 ? j : 0, 1); } }
       changed.push(`목표 ${r.name}: ${r.goal}`);
+    } else if (r.kind === "color") {   // 2.4.0 퍼스널 컬러: 사용자가 고른 색(by:"user")은 덮지 않는다
+      const k = nk(r.name), o = e.pcolor[k];
+      if (o && (o.by === "user" || o.c)) continue;
+      e.pcolor[k] = { c: r.c, name: r.label, why: r.why, by: "ai", at: turn }; changed.push(`색 ${r.name}: ${r.label || r.c}`);
     } else if (r.kind === "status") {
       const i = e.status.findIndex((x) => nk(x.name) === nk(r.name) && sameEffect(x.effect, r.effect));
       if (i >= 0) e.status[i] = { ...e.status[i], lv: Math.max(e.status[i].lv ?? 1, r.lv), days: r.days, at: turn, when: text(when, 40) };

@@ -12,6 +12,9 @@ export const PERSONB_CSS = `
 .rb-pb-fac{font-size:12px;font-weight:700;color:hsl(var(--h) 80% 75%)}
 .rb-pb-name{margin:0;font-size:24px;letter-spacing:-.02em;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .rb-pb-bio{margin:2px 0;font-size:14px;line-height:1.55;color:var(--rb-sub)}
+.rb-pb-pc{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 10px;border-radius:12px;background:var(--rb-surf2);border:1px solid var(--rb-line);width:fit-content;max-width:100%}
+.rb-pb-pc i{width:18px;height:18px;border-radius:50%;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+.rb-pb-pc b{font-size:13px}.rb-pb-pc small{font-size:12px}
 .rb-pb-tags{display:flex;flex-wrap:wrap;gap:6px}
 .rb-pb-info .rb-wk4-more{margin-top:4px}
 .rb-pb-kpi{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}

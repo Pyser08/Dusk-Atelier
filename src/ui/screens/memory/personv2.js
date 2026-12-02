@@ -15,6 +15,7 @@ import { cyclePaused } from "../../../engine/cyclegender.js";
 import { marksCard, compatCard, statusCard, fertilityCard, outfitCard, raceCard, diaryCard } from "./extracards.js";   // 0.3.22 몸 흔적·궁합
 import { subTabs } from "./subtabs.js";
 import { charPortrait } from "../../../data/charimg.js";
+import { colorOf, tonesOf, setColor } from "../../../engine/pcolor.js";
 import { linkBox, goLink } from "./wikilinkui.js";
 import { lustCard, moodCard, bodyCard, humanCard, heatOf, heatFx, compareCard } from "./lifecards.js";
 import { eroLoad, eroInfoCard, eroSumCard, eroPairCard, eroPartnerCards, eroSummaryCard } from "./erosyncwiki.js";
@@ -555,7 +556,17 @@ export function personTabs(env, parts) {
   // 2.4.0 B안 '캐릭터 카드': 왼쪽 큰 초상(봇 대표 이미지·캐릭터 에셋, 없으면 이니셜) + 소속·이름·소개·태그 + 수치 4개
   const heroB = () => {
     const lv = people.filter((x) => loverWith(x.name)).map((x) => shown(x.name));
-    let hue = 0; for (const c of String(me)) hue = (hue * 31 + c.codePointAt(0)) % 360;
+    // 2.4.0 퍼스널 컬러: 있으면 그 색(밝기·채도는 범위 안으로 보정), 없으면 이름으로 정한 임시 색
+    const pc = colorOf(f, selfNames), tones = pc ? tonesOf(pc.c) : null;
+    let hue = tones?.hue ?? 0; if (!tones) for (const c of String(me)) hue = (hue * 31 + c.codePointAt(0)) % 360;
+    const pickColor = () => run(modal(ctx.win, (done) => {
+      const inp = h("input", { type: "color", value: pc?.c ?? "#8a7cff", "aria-label": "퍼스널 컬러", style: "width:64px;height:40px;border:0;background:none" }), nm = h("input", { class: "rb-input", placeholder: "색 이름(예: 스틸 블루)", value: pc?.name ?? "", "aria-label": "색 이름" });
+      return h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", style: "width:min(380px,94vw)" }, h("h3", null, `${shown(me)}의 퍼스널 컬러`), h("p", { class: "rb-muted" }, "인물 화면의 강조색·관계도·인물 카드에 써요. 직접 고르면 AI가 바꾸지 않아요."),
+        h("div", { style: "display:flex;gap:10px;align-items:center" }, inp, nm), h("div", { class: "rb-dialog-actions" }, btn("취소", { onClick: () => done(null) }), btn("저장", { kind: "primary", onClick: () => done({ c: inp.value, label: nm.value.trim() }) })));
+    }).then((v) => v && save((fo) => { setColor(fo, me, { c: v.c, label: v.label, by: "user" }); }, "색을 바꿨어요.")));
+    const pcRow = h("div", { class: "rb-pb-pc" }, h("i", { style: `background:linear-gradient(135deg,${tones?.light ?? `hsl(${hue} 70% 70%)`},${tones?.dark ?? `hsl(${hue} 60% 48%)`})`, "aria-hidden": "true" }),
+      h("b", null, pc?.name || (pc ? pc.c : "임시 색")), h("small", { class: "rb-muted" }, pc ? (pc.by === "user" ? "직접 고름" : `AI가 정함${pc.why ? ` · ${pc.why}` : ""}`) : "인물이 처음 기록될 때 AI가 정해요"),
+      local ? btn("바꾸기", { size: "sm", onClick: pickColor }) : null);
     const por = h("div", { class: "rb-pb-por", style: `--h:${hue}` }, h("span", { class: "ini", "aria-hidden": "true" }, [...String(shown(me) || "?")][0]));
     const ch = env.bot?.character;
     if (ch) charPortrait(ctx.api, ch, selfNames).then((u) => { if (u && por.isConnected !== false) { por.classList.add("has-img"); por.prepend(h("img", { src: u, alt: `${shown(me)} 초상` })); } }).catch(() => {});
@@ -569,6 +580,7 @@ export function personTabs(env, parts) {
         h("h3", { class: "rb-pb-name" }, shown(me), ...lv.map((n) => h("small", { class: "rb-wk2-chip lover" }, `💗 ${n}`))),
         (doc?.aliases ?? []).length ? h("small", { class: "rb-muted" }, (doc.aliases ?? []).slice(0, 3).join(" · ")) : null,
         h("p", { class: "rb-pb-bio" }, (profileText || subline || "아직 소개가 없어요.").slice(0, 160)),
+        pcRow,
         h("div", { class: "rb-pb-tags" }, tags.map((t) => h("span", { class: "rb-wk2-chip" }, t)), h("span", { class: "rb-wk2-chip" }, `관계 ${people.length}명`), h("span", { class: "rb-wk2-chip" }, `기억 ${(person.records ?? []).length}개`), gap ? h("span", { class: "rb-wk2-chip" }, `응답 ${gap}개 만에 다시 나옴`) : null),
         parts.header ? h("details", { class: "rb-wk4-more" }, h("summary", { class: "rb-btn sm" }, "⋯ 인물 관리"), h("div", { class: "rb-wk4-morebox" }, parts.header)) : null),
       kpi.length ? h("div", { class: "rb-pb-kpi" }, kpi) : null);
@@ -608,6 +620,8 @@ export function personTabs(env, parts) {
     const tab = OLD_TAB[tabs[pk]] ?? tabs[pk] ?? "sum", paneTab = tab === "sum" ? "rel" : tab;
     root.setAttribute("data-tab", lay === "C" || lay === "B3" || lay === "B4" ? "one" : tab);
     root.setAttribute("data-lay", lay || "now");
+    { const t = lay === "B4" ? tonesOf(colorOf(f, selfNames)?.c) : null;   // 2.4.0 인물 화면 강조색 = 퍼스널 컬러(칸·이동 막대·점)
+      for (const [k, v] of [["--rb-acc", t?.light], ["--rb-acc-grad", t ? `linear-gradient(135deg,${t.light},${t.dark})` : null], ["--rb-on-acc", t ? "#14121a" : null], ["--rb-acc-soft", t ? t.light + "33" : null]]) v ? root.style.setProperty(k, v) : root.style.removeProperty(k); }
     replace(root,
       lay === "B4" ? null : lay ? hero() : h("div", { class: "rb-wk2-head" }, avatar(me, ""), h("div", { class: "rb-wk2-name" }, h("h3", null, me), subline ? h("small", { class: "rb-muted" }, subline) : null), h("span", { style: "flex:1" }), parts.header ?? null),
       gap && !lay ? h("div", { class: "rb-wk2-gap", role: "note" }, `오랜만에 다시 나왔어요 · 응답 ${gap}개 만`) : null,

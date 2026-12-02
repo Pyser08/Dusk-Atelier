@@ -33,6 +33,7 @@ import { adultSeedRow } from "./adultseedmodal.js";
 import { genreLoreRow } from "./genremodal.js";
 import { buildRelMap } from "../../../engine/relmap.js";
 import { settingsGroups } from "./mhomeset.js";
+import { colorOf, tonesOf } from "../../../engine/pcolor.js";
 
 const hhmm = (ms) => new Date(ms).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
 
@@ -342,7 +343,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
 
   // 인물 카드(호감 막대). 누르면 그 인물 위키로
   const openPerson = (name) => { m.botId = cur.chaId; m.chatIndex = cur.ti; m.tab = "people"; m.personKey = String(name).toLowerCase().replace(/\s+/g, ""); m.page = "detail"; redraw(); };
-  const hue = (t) => { let x = 0; for (const c of String(t)) x = (x * 31 + c.codePointAt(0)) % 360; return x; };
+  const hue = (t) => { const pc = tonesOf(colorOf(folder, t)?.c); if (pc) return pc.hue; let x = 0; for (const c of String(t)) x = (x * 31 + c.codePointAt(0)) % 360; return x; };   // 2.4.0 퍼스널 컬러가 있으면 그 색
   const pcard = (n) => h("button", { type: "button", class: "rb-card bordered rb-mh-pp", onClick: () => openPerson(n.name), title: n.sum || n.name },
     h("span", { class: "a", "aria-hidden": "true", style: `--h:${hue(n.name)}` }, [...String(n.name)][0] ?? "?"),
     h("b", null, n.name), h("small", null, `${String(n.uLabel || "").split(" · ")[0]} · ${n.aff}`),
