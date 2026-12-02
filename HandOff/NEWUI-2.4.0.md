@@ -89,7 +89,7 @@
 1. [x] 단색 배경 옵션(테마 설정, 기본 차콜) — 12-02 완료: 테마 키 `gback`(themekit GLASS_BACKS), app.js data-gback·--rb-gsolid, glasscss 배경만, 설정 '글래스 배경', 기능 찾기 — `src/ui/glasscss.js`·테마 설정. 배경만.
 2. [x] 장기기억 첫 화면 머리 카드·칸 3개·한눈에 — `src/ui/screens/memory/mhome.js` (+ e2e 갱신).
 3. [x] 설정 칸 묶음 재배치 — `mhome.js` 설정 패널·`settings.js`·`advanced.js` (기능 찾기 `featurefind.js` + run-featurefind 같이).
-4. [x] 인물 위키 B안 — `wikiview.js`·`personv2.js`·`lifecards.js`·`extracards.js`·`nsfwcard.js`. 항목 누락 체크리스트를 먼저 만들 것.
+4. [x] 인물 위키 B안 (12-02: 캐릭터 카드·목표 탭·이동 막대 + 상자 맞춤 모양: 성격 인용·아이콘 카드·가운데 성향 막대·믿음≠실제·갈등 단계·달라진 점·상자 색) — `wikiview.js`·`personv2.js`·`lifecards.js`·`extracards.js`·`nsfwcard.js`. 항목 누락 체크리스트를 먼저 만들 것.
 5. 관계 칸(모든 관계 줄·마주 보기·방향별 감정) — `personv2.js` relMeter/feelCard 재배치.
 6. 캐릭터 기본 이미지 · 퍼스널 컬러(저장 필드 추가 시 **예전 데이터 마이그레이션 + 테스트**).
 7. 새 기능 A → B → C → D → E → F (engine 순수 로직 + tests 먼저, 캐시 영향 보고).

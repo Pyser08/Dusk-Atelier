@@ -55,22 +55,26 @@ export function infoTab(env, B) {
     const open = !!openMore[doc.id];
     const axes = h("div", { class: "rb-wk3-axes" }, K.AXES.map((a) => { const v = profile.axes?.[a] ?? 50; return h("div", { class: "rb-wk3-ax" },
       h("div", { class: "l" }, h("span", null, K.AXIS_LABEL[a]), pinMark(`axis:${a}`), h("b", null, String(v))),
-      h("span", { class: "track", role: "progressbar", "aria-label": K.AXIS_LABEL[a], "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": v, style: { "--v": `${v}%` } }, h("i", { style: { width: `${v}%` } })),
+      // 2.4.0 B안: 가운데(50)가 보통, 끝으로 갈수록 뚜렷 — 가운데에서 양쪽으로 차는 막대
+      h("span", { class: "track mid", role: "progressbar", "aria-label": K.AXIS_LABEL[a], "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": v, style: { "--v": `${v}%` } }, h("u"), h("i", { style: { left: `${Math.min(v, 50)}%`, width: `${Math.abs(v - 50)}%` } }), h("b", { class: "dot", style: { left: `${v}%` } })),
       h("small", { class: "band" }, K.band(a, v))); }));
     const pins = ed ? h("div", { class: "rb-wk3-pins" }, h("small", { class: "rb-muted" }, "고정하면 AI가 그 칸을 고치지 않아요."),
       h("div", { class: "rb-wk2-chips" }, [["summary", "성격 요약"], ["coreTraits", "핵심 기질"], ...K.AXES.map((a) => [`axis:${a}`, K.AXIS_LABEL[a]]), ["values", "중요 가치"], ...K.TEXT_FIELDS.map(([k, l]) => [k, l])].map(([key, label]) => {
         const on = isPinned(env.folder.wiki, doc.id, key);
         return h("button", { type: "button", class: ["rb-wk3-chip", on && "on"], "aria-pressed": on ? "true" : "false", onClick: () => commit((w) => setPin(w, doc.id, key, !on)) }, (on ? "고정됨 · " : "") + label);
       }))) : null;
+    // 2.4.0 B안: 요약은 인용 상자, 기질·가치·표현 방식은 아이콘 카드로 바로 보이게(예전엔 '더 보기' 안)
+    const ICON = { emotionExpression: "🤲", defenseResponse: "🛡️", intimacyStyle: "💞", conflictStyle: "⚡", speechStyle: "💬", stressResponse: "🌧️" };
+    const facts = [(profile.values ?? []).length ? ["⭐", "중요 가치", profile.values.join(" · ")] : null, ...K.TEXT_FIELDS.filter(([k]) => profile[k]).map(([k, l]) => [ICON[k] ?? "✦", l, profile[k]])].filter(Boolean);
     return card("prof", "기본 성격", [
-      h("p", { class: "rb-wk2-p" }, profile.summary || "미작성", pinMark("summary")),
+      h("blockquote", { class: "rb-pb-quote" }, profile.summary || "미작성", pinMark("summary")),
       (profile.coreTraits ?? []).length ? h("div", { class: "rb-wk2-chips" }, profile.coreTraits.map((t) => h("span", { class: "rb-wk2-chip" }, t))) : null,
+      facts.length ? h("div", { class: "rb-pb-facts" }, facts.map(([i, l, t]) => h("div", { class: "rb-pb-fact" }, h("span", { class: "i", "aria-hidden": "true" }, i), h("small", null, l), h("p", null, t)))) : null,
+      h("h5", { class: "rb-pb-sub" }, "성향 ", h("small", null, "가운데가 보통 · 끝으로 갈수록 뚜렷")),
       axes,
       h("details", { class: "rb-wk3-more", open, onToggle: (e) => { openMore[doc.id] = e.target.open; e.target.closest(".rb-wk3-prof")?.classList.toggle("more", e.target.open); } },
-        h("summary", null, "성향 설명 · 더 보기"),
+        h("summary", null, "고정 · 갱신 정보"),
         h("div", { class: "rb-wk3-morebody" },
-          (profile.values ?? []).length ? h("div", null, h("small", { class: "rb-muted" }, "중요 가치"), h("p", null, profile.values.join(" · "))) : null,
-          K.TEXT_FIELDS.filter(([k]) => profile[k]).map(([k, l]) => h("div", null, h("small", { class: "rb-muted" }, l), h("p", null, profile[k]))),
           pins,
           profile.updatedAt ? h("small", { class: "rb-muted" }, `마지막 갱신 ${new Date(Date.parse(profile.updatedAt)).toLocaleString()}`) : null))],
       ed ? h("span", { class: "rb-mem-rowact" }, btn("고치기", { size: "sm", onClick: () => run(B.editProfileAll()) }), btn("AI 작성", { size: "sm", onClick: () => run(openFieldAI(env, doc, "profile:personality", "기본 성격 AI 작성")) })) : null,

@@ -243,8 +243,9 @@ export function personTabs(env, parts) {
     }).then((v) => v && save((fo) => { editBond(fo, b.id, v); }, "고쳤어요."))) }),
       btn("지우기", { size: "sm", onClick: async () => { if (await confirmDialog(ctx.win, { title: "이 추억을 지울까요?", body: b.moment, ok: "지우기", danger: true })) save((fo) => { ignoreHuman(fo, "bond", b); deleteBond(fo, b.id); }, "지웠어요."); } })));
   const beliefItem = (b) => h("div", { class: ["rb-wk2-belief", !b.open && "done"] },
-    h("small", null, b.open ? `${topic(shown(b.who))} 이렇게 알고 있어요` : `${subj(shown(b.who))} 잘못 알던 것 · 풀림`), h("b", null, `“${b.thinks}”`),
-    h("small", null, "실제로는"), h("span", null, b.truth), b.by ? h("small", { class: "rb-muted" }, `${subj(shown(b.by))} 그렇게 말했어요`) : null,
+    // 2.4.0 B안: 믿는 것 ≠ 실제
+    h("div", { class: "rb-pb-vs" }, h("div", null, h("small", null, b.open ? `${subj(shown(b.who))} 믿는 것` : `${subj(shown(b.who))} 잘못 알던 것 · 풀림`), h("b", null, `“${b.thinks}”`)),
+      h("span", { class: "op", "aria-hidden": "true" }, b.open ? "≠" : "✓"), h("div", { class: "t" }, h("small", null, "실제로는"), h("b", null, b.truth))), b.by ? h("small", { class: "rb-muted" }, `${subj(shown(b.by))} 그렇게 말했어요`) : null,
     h("div", { class: "rb-wk2-acts" }, btn("고치기", { size: "sm", onClick: () => editHuman("belief", b) }), b.open ? btn("진실을 알았어요", { size: "sm", onClick: () => save((fo) => { resolveBelief(fo, b.id); }, "풀린 것으로 표시했어요.") }) : null,
       btn("지우기", { size: "sm", onClick: async () => { if (await confirmDialog(ctx.win, { title: "이 오해 기록을 지울까요?", body: b.thinks, ok: "지우기", danger: true })) save((fo) => { ignoreHuman(fo, "belief", b); deleteBelief(fo, b.id); }, "지웠어요."); } })));
   // ⑦ 갈등·사과·앙금
@@ -255,6 +256,8 @@ export function personTabs(env, parts) {
     return h("div", { class: ["rb-wk2-rift", closed && "done", `s-${rf.state}`] },
       h("div", { class: "rb-wk2-tline" }, h("small", { class: "rb-wk2-badge st" }, RIFT_STATE[rf.state] ?? rf.state), grudge ? h("small", { class: "rb-wk2-badge gr" }, grudge + (rf.who ? ` · ${shown(rf.who)}` : "")) : null),
       h("span", { class: "t" }, rf.about),
+      // 2.4.0 B안: 안 풀림 → 사과함 → 화해함 단계
+      h("ol", { class: "rb-pb-steps" }, ["open", "apologized", "resolved"].map((k, i, a) => h("li", { class: [a.indexOf(rf.state) > i && "d", rf.state === k && "on"] }, RIFT_STATE[k]))),
       h("div", { class: "rb-wk2-acts" }, btn("고치기", { size: "sm", onClick: () => editHuman("rift", rf) }), closed ? null : btn("풀렸어요", { size: "sm", onClick: () => save((fo) => { resolveRift(fo, rf.id); }, "화해한 것으로 표시했어요.") }),
         btn("지우기", { size: "sm", onClick: async () => { if (await confirmDialog(ctx.win, { title: "이 갈등 기록을 지울까요?", body: rf.about, ok: "지우기", danger: true })) save((fo) => { ignoreHuman(fo, "rift", rf); deleteRift(fo, rf.id); }, "지웠어요."); } })));
   };
@@ -592,7 +595,21 @@ export function personTabs(env, parts) {
       lay === "C" ? onePage() : lay === "B3" ? allFold() : lay === "B4" ? infoBox(tab) : [
       h("div", { class: "rb-wk2-tabs", role: "tablist", "aria-label": "인물 정보" }, TABS.map(([k, l]) => h("button", { type: "button", role: "tab", class: ["rb-wk2-tab", k === paneTab && "pane-sel"], "data-t": k, "aria-selected": tab === k ? "true" : "false", onClick: () => { tabs[pk] = k; paint(); } }, l))),
       h("div", { class: "rb-wk2-body" }, summary(), tabBody(paneTab))]);
+    decorateBoxes(root);
+    // 탭 안 상자는 나중에(구역 탭 첫 열기 등) 생기기도 해서 한 번 더
+    queueMicrotask?.(() => decorateBoxes(root));
   }
   paint();
   return root;
+}
+// 2.4.0 B안: 이모지 없는 상자 제목에 아이콘과 상자 색을 붙인다(상자마다 다른 색 강조선)
+const BOX_ICON = { "기본 성격": ["🧭", "#9a7cff"], "수치": ["📊", "#ff8cc0"], "수치 한눈에": ["📊", "#ff8cc0"], "관계 한눈에": ["👥", "#9a7cff"], "갈등": ["⚡", "#ffb36b"], "관계 연표": ["📈", "#9a7cff"], "관계": ["💞", "#ff8cc0"],
+  "기대 차이": ["↔️", "#7fb8ff"], "기억에 남은 순간": ["⭐", "#f5c451"], "둘만의 추억": ["🎞️", "#e08bff"], "사람 앞 태도": ["👀", "#7fb8ff"], "선호·금기 태그": ["🏷️", "#e08bff"], "성적 욕망 · 이상성향": ["🔥", "#ff6b9d"],
+  "애인": ["💗", "#ff8cc0"], "오해": ["🎭", "#7fb8ff"], "월경·임신": ["🌸", "#ff9ac4"], "이전과 달라진 점": ["🔁", "#3fcfa6"], "지금 상태": ["🌤️", "#7fe0b0"], "짝사랑": ["💔", "#ff8c9a"], "호칭 · 말투": ["🗣️", "#7fb8ff"], "감정": ["💗", "#ff8cc0"] };
+export function decorateBoxes(root) {
+  for (const b of root.querySelectorAll?.(".rb-wk2-card > .rb-wk2-ch > b") ?? []) {
+    const t = b.textContent.trim(), hit = BOX_ICON[t] ?? Object.entries(BOX_ICON).find(([k]) => t.startsWith(k + " "))?.[1];
+    const card = b.closest(".rb-wk2-card");
+    if (hit) { if (!/^\p{Extended_Pictographic}/u.test(t)) b.prepend(h("span", { class: "rb-pb-ic", "aria-hidden": "true" }, hit[0])); card.style.setProperty("--k", hit[1]); }
+  }
 }
