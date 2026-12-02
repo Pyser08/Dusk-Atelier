@@ -6,6 +6,8 @@
 //  [응답 뒤] 기록하기(Writer): 리수폿 Writer 호출에 Dusk 기록 구획(dusk)을 같이 실어 한 번에 받는다.
 //    - 두 구획은 따로 검증한다. dusk 구획이 없거나 틀리면 기존 방식(따로 한 번 더 호출)으로 대신한다.
 //  빠른 모드: 모델 호출 없이 키워드로 인물을 고르고 정리 노트를 건너뛴다(응답 뒤 호출 1회). 정확하게: 고르기+정리 노트 사용.
+import { withOutputRule, WRITER_MAX_OUT, WRITER_MAX_OUT_BOOST, WRITER_LONG_OUT } from "../engine/outputrule.js";
+import { estimateTokens } from "../engine/tokens.js";
 import { plusOpts } from "../engine/storyplus.js";
 import { stripWikiPlaceholder } from "../engine/pot/wiki-retrieval.js";
 import { potModelsFilled } from "../engine/potmodelsfill.js";
@@ -194,8 +196,20 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       const front = customPromptPlain(snap, "writer", sc, "front"), back = customPromptPlain(snap, "writer", sc, "back");
       // 2.1.4: 빈 응답이 '출력 한도에 걸려 끊긴 것'일 때만(finish_reason length·MAX_TOKENS) 남은 호출의 출력 한도를 1.5배(최대 16384)로 넓힌다.
       // 다른 이유의 빈 응답·형식 오류에는 한도를 올리지 않는다(추론 토큰만 더 쓰고 결과는 같았다).
-      let boost = false; const roomy = preset && Number(preset.maxTokens) > 0 ? { ...preset, maxTokens: Math.min(16384, Math.max(Number(preset.maxTokens), Math.round(Number(preset.maxTokens) * 1.5))) } : preset;
-      const call = async (msgs) => { try { return await stageCall(a, k, boost ? roomy : preset, recorderText(msgs, { front, back }), { ...opts, stageLabel: "Writer Dusk" }); } catch (e) { if (e?.code === "empty-model-response" && cutByLimit(e)) boost = true; throw e; } };
+      // 2.4.0 과출력 방지: 기록 줄은 1단계 40줄·인물당 15줄이면 충분하다 — 설명·분석·생각 글이 붙어 출력이 5천 토큰을 넘던 일(추론 끈 모델도)
+      //   ① 지침 끝에 '줄만 쓰기' 규칙 ② 기록 호출만 출력 한도 4096(늘려도 6144) ③ 길게 나오면 기록 로그에 앞부분을 남겨 원인을 볼 수 있게
+      const capTok = (p, n) => (p ? { ...p, maxTokens: Math.min(Number(p.maxTokens) > 0 ? Number(p.maxTokens) : n, n) } : p);
+      let boost = false; const roomy0 = preset && Number(preset.maxTokens) > 0 ? { ...preset, maxTokens: Math.min(16384, Math.max(Number(preset.maxTokens), Math.round(Number(preset.maxTokens) * 1.5))) } : preset;
+      const base = capTok(preset, WRITER_MAX_OUT), roomy = capTok(roomy0, WRITER_MAX_OUT_BOOST);
+      const call = async (msgs) => {
+        const m2 = withOutputRule(msgs);
+        try {
+          const out = await stageCall(a, k, boost ? roomy : base, recorderText(m2, { front, back }), { ...opts, stageLabel: "Writer Dusk" });
+          const n = estimateTokens(typeof out === "string" ? out : JSON.stringify(out ?? ""));
+          if (n > WRITER_LONG_OUT) logEvent({ kind: "info", area: "기록", title: `기록 AI 출력이 길어요(약 ${n.toLocaleString()}토큰) — 줄 말고 다른 글을 쓰고 있을 수 있어요`, detail: { 앞부분: String(out).slice(0, 400), 끝부분: String(out).slice(-200) } });
+          return out;
+        } catch (e) { if (e?.code === "empty-model-response" && cutByLimit(e)) boost = true; throw e; }
+      };
       // 묶음 결과가 리수폿 검증에서 떨어진 응답은 받아 둔 결과를 버리고 가벼운 지침으로 새로 기록한다(예전: 리수폿 Writer 전체 지침으로 다시 기록 — 약 3만 토큰)
       const fresh = potNext.has(fullKeyOf(run, s0));
       const light = s0.light === true || fresh, beliefs = s0.inject?.beliefs === true;
