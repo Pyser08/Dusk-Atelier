@@ -17,6 +17,7 @@ import { subTabs } from "./subtabs.js";
 import { charPortrait } from "../../../data/charimg.js";
 import { colorOf, tonesOf, setColor } from "../../../engine/pcolor.js";
 import { linkBox, goLink } from "./wikilinkui.js";
+import { goalBoxes, mindBoxes } from "./plusui.js";
 import { lustCard, moodCard, bodyCard, humanCard, heatOf, heatFx, compareCard } from "./lifecards.js";
 import { eroLoad, eroInfoCard, eroSumCard, eroPairCard, eroPartnerCards, eroSummaryCard } from "./erosyncwiki.js";
 import { eroPerson, eroPersonByName } from "../../../engine/erosyncview.js";
@@ -461,7 +462,9 @@ export function personTabs(env, parts) {
     return card("🪪 나 (페르소나)", [h("b", { class: "rb-wk2-p" }, md.name || "이름 없음"), md.desc ? h("p", { class: "rb-wk2-p", style: "white-space:pre-wrap" }, md.desc) : h("p", { class: "rb-muted" }, "페르소나 설명이 비어 있어요."),
       h("small", { class: "rb-muted" }, "리스 페르소나에서 고치면 다음 응답 때 따라 바뀌어요. 요청에는 넣지 않아요(기록 AI가 나를 대신 쓰지 않게).")], null, "rb-me-doc"); };
   const mind = () => doc ? sub2("mind", [{ id: "emo", label: "감정", icon: "💗", hint: "상대별 감정", render: () => infoPart("emo") },
-    { id: "human", label: "사람다움", icon: "🧩", hint: "말버릇·습관·꿈·비밀", render: () => h("div", { class: "rb-wk2-pane" }, humanCard(env, card, doc, "human")) }]) : h("div", { class: "rb-wk2-pane" }, h("p", { class: "rb-muted" }, "인물 문서가 생기면 감정·사람다움이 여기에 보여요."));
+    { id: "human", label: "사람다움", icon: "🧩", hint: "말버릇·습관·꿈·비밀", render: () => h("div", { class: "rb-wk2-pane" }, humanCard(env, card, doc, "human")) },
+    // 2.4.0 F 사람다움 더하기: 기분·피로·말과 속·약속·곱씹기·취향·선(기록된 것이 있을 때만)
+    ...(() => { const bx = mindBoxes(env, card, selfNames); return bx.length ? [{ id: "plus", label: "오늘의 마음", icon: "🌤️", hint: "기분·피로·약속·곱씹기·취향·선", render: () => h("div", { class: "rb-wk2-pane rb-wk2-cards" }, bx) }] : []; })()]) : h("div", { class: "rb-wk2-pane" }, h("p", { class: "rb-muted" }, "인물 문서가 생기면 감정·사람다움이 여기에 보여요."));
   // 2.4.0 🎯 목표 탭: 이 인물의 목표(세계 › 목표 기록) + 남의 목표에 이 인물이 나온 것
   const goals = () => {
     const e = extraOf(f), mine = Object.values(e.goals ?? {}).filter((g) => selfNames.some((n) => nk(n) === nk(g.name))).flatMap((g) => g.list ?? []);
@@ -470,8 +473,9 @@ export function personTabs(env, parts) {
       h("span", { class: "rb-pb-gbar", style: `--c:${ST[x.status]?.[1] ?? "#6f9dff"}` }, h("i", { style: `width:${Math.max(4, Math.min(100, x.prog ?? 0))}%` })), h("em", null, `${x.prog ?? 0}%`));
     const worldOn = env.idx?.settings?.inject?.world === true;
     return h("div", { class: "rb-wk2-pane" },
-      card("🎯 이 인물이 노리는 것", mine.length ? h("ul", { class: "rb-pb-goals" }, mine.map(row)) : h("p", { class: "rb-muted" }, worldOn ? "아직 드러난 목표가 없어요. 이야기에서 인물이 이루려는 일이 나오면 기록돼요." : "목표 기록이 꺼져 있어요. 장기기억 › 설정 › 목표·전개 › ‘세계 탭’을 켜면 응답마다 모아요."),
+      card("🎯 이 인물이 노리는 것", mine.length ? h("ul", { class: "rb-pb-goals" }, mine.map(row)) : h("p", { class: "rb-muted" }, worldOn || (env.idx?.settings?.inject?.goalAct ?? "normal") !== "off" ? "아직 드러난 목표가 없어요. 이야기에서 인물이 이루려는 일이 나오면 기록돼요." : "목표 기록이 꺼져 있어요. 장기기억 › 설정 › 목표·전개 › ‘목표대로 행동하기’나 ‘세계 탭’을 켜면 응답마다 모아요."),
         btn("세계 › 목표에서 고치기", { size: "sm", onClick: () => { m.tab = "world"; m.worldSec = "goals"; env.redraw(); } })),
+      ...goalBoxes(env, card, selfNames, { local }),
       linkBox(f, "person", me, (x) => goLink(ctx, x, { redraw: env.redraw }), { title: "🔗 목표·소문으로 엮인 것" }));
   };
   const tabBody = (k) => (k === "base" ? base() : k === "mind" ? mind() : k === "nsfw" ? nsfw() : k === "mem" ? log() : k === "goal" ? goals() : relation());   // Erosync 8가지 성향은 성인 탭의 Erosync 카드

@@ -34,6 +34,7 @@ import { genreLoreRow } from "./genremodal.js";
 import { buildRelMap } from "../../../engine/relmap.js";
 import { settingsGroups } from "./mhomeset.js";
 import { colorOf, tonesOf } from "../../../engine/pcolor.js";
+import { glanceStory } from "./plusui.js";
 
 const hhmm = (ms) => new Date(ms).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
 
@@ -84,6 +85,18 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
   memOptions.append(orow("나 위키 문서 자동 만들기", "모든 채팅의 인물 위키에 ‘나’(페르소나) 문서를 자동으로 만들어요. 켜면 기록 AI가 다른 인물처럼 나의 기본 성격·수치·감정·개요도 채워요(대화에서 드러난 것만, 내 행동·말은 지어내지 않아요). 페르소나 이름·설명은 ‘나’ 칸에 보이고 바뀌면 따라 고쳐요.", inj.meDoc === true, (o, v) => { o.meDoc = v; if (v) setTimeout(() => ctx.memory?.meDoc?.sync?.({ force: true }).catch?.(() => {}), 300); }, "meDoc"));
   memOptions.append(orow("바꾼 페르소나를 로어북에", "채팅 도중 페르소나를 바꾸면 옛 페르소나 설명을 이 봇의 로어북에 그 이름의 인물 항목으로 넣어요(이름이 나올 때 켜짐). 설명 안의 {{user}}는 옛 페르소나 이름으로 바꿔요. 같은 페르소나는 다시 바꿔도 그 항목만 고쳐요.", inj.personaLore === true, (o, v) => { o.personaLore = v; }, "personaLore"));
   memOptions.append(orow("세계 탭 (장소·물건·세력·목표·소문)", "응답에 나온 장소·물건·세력, 인물 목표, 누가 누구에게 무엇을 들었는지 기록해 ‘세계’ 탭에 모으고 장면에 맞는 것만 넣어요.", inj.world === true, (o, v) => { o.world = v; }, "world", true));
+  // 2.4.0 새 기능(목표·전개 묶음): 이야기 뒤에서 · 목표대로 행동 · 주사위 · 모순 풀기 · 사람다움 더하기
+  { const segRow = (title, text, v0, opts, set, cost) => h("div", { class: "rb-srow rb-sg-seg" }, h("span", { class: "t" }, h("span", null, title, cost ? aiTag(cost) : null), h("small", null, text)),
+      h("select", { class: "rb-input", "aria-label": title, style: "width:auto", onChange: (e) => saveQuiet((st) => { st.inject ??= {}; set(st.inject, e.target.value); }, e.target, e.target.value) }, opts.map(([v, l]) => h("option", { value: v, selected: v === v0 }, l))));
+    memOptions.append(
+      segRow("이야기 뒤에서 (뒷이야기)", "유저가 없는 자리에서 인물이 한 일·속마음을 기록해요(기록할 때 같이, 호출 추가 없음). 유저가 모를 일은 흐리게 보여요.", inj.behind ?? "some", [["off", "끔"], ["some", "가끔"], ["often", "자주"]], (o, v) => { o.behind = v; }, "behind"),
+      orow("뒷이야기를 복선으로 넣기", "켜면 장면 인물의 뒷이야기를 요청에 넣어 은근히 복선으로 써요. 끄면 화면에서 ‘복선으로’ 켠 것만 넣어요.", inj.behindHint === true, (o, v) => { o.behindHint = v; }, "behind"),
+      segRow("목표대로 행동하기", "인물이 품은 목표와 다음 행동을 요청에 넣어 스스로 움직이게 해요. 유저가 상대인 행동은 주사위 없이 관계·페르소나로 정해요.", inj.goalAct ?? "normal", [["off", "끔"], ["weak", "약하게"], ["normal", "보통"], ["strong", "강하게"]], (o, v) => { o.goalAct = v; }, "plusgoal"),
+      orow("목표 주사위", "유저와 상관없는 인물 행동(인물끼리·상황 속)의 성패를 코드 주사위로 정해요. 주사위 줄은 요청 맨 끝이라 캐시에 영향이 거의 없어요.", inj.dice !== false, (o, v) => { o.dice = v; }),
+      segRow("주사위 난이도", "후하게일수록 잘 성공해요.", inj.diceLevel ?? "normal", [["weak", "후하게"], ["normal", "보통"], ["strong", "엄격하게"]], (o, v) => { o.diceLevel = v; }),
+      segRow("이야기 모순 풀기", "앞뒤가 안 맞는 기록이 생기면 어떻게 할지 골라요. 기본은 기록을 몰래 고치지 않고 인물 성격에 맞는 이유로 이야기 안에서 풀어요.", inj.conflict ?? "character", [["character", "성격대로 풀기"], ["fix", "기록 고치기(확신 높은 쪽)"], ["keep", "그냥 두기"], ["ask", "물어보기"]], (o, v) => { o.conflict = v; }, "conflict"),
+      orow("사람다움 더하기", "기분·피로, 말과 속마음, 약속, 곱씹기, 취향 변화, 넘지 않는 선을 기록해 장면 인물에게 반영해요. 피로가 쌓이면 ‘탈진’ 상태이상이 생겨요.", inj.human2 !== false, (o, v) => { o.human2 = v; }, "human2"));
+  }
   memOptions.append(guidesRow(ctx, idx, save));
   memOptions.append(heartRow(idx, save));
   memOptions.append(quirkRow(idx, save));
@@ -414,7 +427,10 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     glance: h("div", { class: "rb-mh-grid" },
       h("div", { class: "rb-mem4-col" },
         h("div", { class: "rb-mh-h" }, h("span", null, "인물"), h("button", { type: "button", class: "rb-textlink", id: "rb-mem-go-relmap", onClick: () => ctx.go("relmap") }, "인물 관계도 →")),
-        peopleCards(rel.slice(0, 5)), recFull),
+        peopleCards(rel.slice(0, 5)),
+        // 2.4.0 🎯 인물들이 노리는 것 · 🎭 그동안 뒤에서는(이 세션에서 마지막으로 연 뒤 쌓인 것)
+        ...glanceStory(folder ?? {}, { seenAt: m.plusSeen?.[cacheKey] ?? null, onAll: (k) => { if (k === "goal") { m.worldSec = "goals"; openDetail("world"); } else openDetail("behind"); } }),
+        recFull),
       h("div", { class: "rb-mem4-col" }, h("div", { class: "rb-mh-h" }, h("span", null, "도구")), shortcuts, quick)),
     // 인물: 인물 위키 B안(작업 4) 전까지는 모든 인물 카드 + 나·관계도·위키 들어가기
     // 2.4.0 위키 칸: 큰 입구 단추(인물 위키·세계·상황·시간선·관계도·나) + 인물 카드
@@ -434,6 +450,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     !caps.analyze ? note("warn", "이 저장소에서는 분석을 BardWiki가 해요. 기록 보기만 쓸 수 있어요.") : null,
     tabRow, ...panelEls);
   replace(host, h("div", { class: "rb-mem3 rb-mem4-wrap" }, main));
+  (m.plusSeen ??= {})[cacheKey] = Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : null;   // 다음에 열 때 '새로 n개' 기준
   // 1.8.3: 임베딩 안내 창은 자동으로 띄우지 않는다(시작 안내 3단계에서 설정, 필요하면 설정 줄의 '임베딩'에서)
 }
 

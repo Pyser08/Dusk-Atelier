@@ -1,19 +1,21 @@
 // 기록 보기 (1.8.3 목업 3): 인물 위키 · 상황 · 시간선 · 열린 항목 · 관계 중 한 번에 한 구역만 보여 준다.
 // 구역 칩에 개수를 붙이고(모바일 한 줄 가로 스크롤), PC는 왼쪽 구역 목록 + 오른쪽 내용. 채팅 고르기는 머리의 ▾ 하나.
+import { renderBehind, behindCount } from "./plusui.js";
 import { wkLayoutOf, ensureMemAddonCss } from "./memaddoncss.js";
 import { h, replace } from "../../dom.js";
 import { btn, loading, note } from "../../kit.js";
 import { mem, loadBots, loadChats, countOf, loadFolder, fail, potOn } from "./common.js";
 import { renderPeopleTab } from "./wikiview.js";
 import { renderScenes } from "./scenes.js";
-import { renderOpen, renderRels, renderTimeline } from "./ledger.js";
+import { renderOpen, renderTimeline } from "./ledger.js";
 import { openItems, timelineOf } from "../../../engine/memoryplus.js";
 import { renderBotSettings } from "./settings.js";
 import { loadUserName, watchUserName } from "./username.js";
 import { renderWorld, worldCount } from "./worldtab.js";
 
-export const DETAIL_TABS = [["people", "인물 위키"], ["world", "세계"], ["scenes", "상황"], ["timeline", "시간선"], ["open", "열린 항목"], ["rels", "관계"]];
-const DRAW = { people: renderPeopleTab, world: renderWorld, scenes: renderScenes, timeline: renderTimeline, open: renderOpen, rels: renderRels };
+// 2.4.0: 👤 인물 위키 · 🌍 세계 · 🎬 상황 · 🕰️ 시간선 · 🎭 뒤에서 · 📌 열린 항목 (관계 칸은 인물 위키 › 관계로 옮겨 뺌)
+export const DETAIL_TABS = [["people", "👤 인물 위키"], ["world", "🌍 세계"], ["scenes", "🎬 상황"], ["timeline", "🕰️ 시간선"], ["behind", "🎭 뒤에서"], ["open", "📌 열린 항목"]];
+const DRAW = { people: renderPeopleTab, world: renderWorld, scenes: renderScenes, timeline: renderTimeline, behind: renderBehind, open: renderOpen };
 
 export async function renderMemoryDetail(ctx, host, { redraw }) {
   const m = mem(ctx), M = ctx.memory;
@@ -44,7 +46,7 @@ export async function renderMemoryDetail(ctx, host, { redraw }) {
     scenes: (folder.scenes ?? []).filter((x) => !x.orphan).length,
     timeline: (() => { try { return timelineOf(folder).length; } catch { return 0; } })(),
     open: (() => { try { return openItems(folder).length; } catch { return 0; } })(),
-    rels: Object.values(folder.rels ?? {}).filter((p) => (p.items ?? []).some((i) => !i.orphan)).length
+    behind: behindCount(folder),
   };
   if (!DRAW[m.tab]) m.tab = "people";
   const body = h("div", { class: "rb-mem-secbody", role: "tabpanel" });

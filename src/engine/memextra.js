@@ -20,7 +20,7 @@ export const COLOR_STAGE1 = "\ncolor|Name|#RRGGBB|Korean color name|short Korean
 export const EXTRA_STAGE1 = [
   "",
   "Also only when newest clearly shows it (usually none):",
-  "told|Speaker|Listener|info passed on (short Korean)",
+  "told|Speaker|Listener|info passed on (short Korean; as heard — it may be a little distorted as it spreads)",
   "goal|Name|own ongoing aim (short Korean)|progress 0-100|active, done or dropped",
   "place|name|one Korean line      recurring location",
   "item|name|one Korean line|owner or none      notable object or gift",
@@ -235,7 +235,7 @@ export function extraSection(f, { present = [], recent = "", turn = 0, when = ""
     const L = lifeOf ? lifeOf(d) : f?.life?.p?.[d.id]; const seen = L?.seen;
     if (!Number.isInteger(seen) || turn - seen < AWAY_AT) continue;
     const g = !world ? "" : (e.goals[nk(d.title)]?.list ?? []).filter((x) => x.status === "active").map((x) => x.goal).join(", ");
-    lines.push(`- ${d.title} is back after ${turn - seen} messages away. Let them carry a brief, consistent sense of what they were doing meanwhile${g ? ` (their aims: ${g})` : ""}; don't contradict memory.`);
+    lines.push(`- ${d.title} is back after ${turn - seen} messages away. Let them carry a brief, consistent sense of what they were doing meanwhile${g ? ` (their aims: ${g})` : ""}; if they are close to {{user}}, let it show that they missed {{user}}; don't contradict memory.`);
     if (lines.length > 3) break;
   }
   // 목표·소문·세계 문서는 설정 ‘세계 탭’이 켜졌을 때만

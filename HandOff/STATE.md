@@ -12,6 +12,17 @@
   - 가칭 인물: engine/tempname.js(가칭 판별·[T#] 코드·이름 밝혀지면 옮기기/합치기·분석 결과 맨 가칭 → 코드 이름) + temprule.js(기록기 규칙, 가칭 있을 때만). memoryapply·recorder·memoryprompt, 애드온 턴 뒤 autoMergeSame에서 settle→assign. tests/tempname.
   - '관련 없음' 과다: memoryusage 속성 기록(side) 제외, 요청 전엔 나누지 않음, 이름 '이번 장면엔 안 씀'.
   - 작업 4 인물 위키 B안: personv2 heroB(위 전체 폭 캐릭터 카드·charimg.charPortrait 240×320 초상·소속·소개·태그·수치 4) · 🎯 목표 탭 · 이동 막대 아이콘+이름(personbcss.js). 퍼스널 컬러는 작업 6.
+- [x] 12-02 작업 4 나머지 ~ 7 (설계 문서 작업 순서 끝):
+  - 4: 위키 상자 맞춤 모양(personv2 decorateBoxes·infotab 성격 카드·믿음≠실제·갈등 단계, personbcss.js).
+  - 5: 관계 칸 B4 — 모든 관계 카드 줄·relMeter 마주 보기·방향별 feelCard 2개(personv2 layoutB).
+  - 6: 퍼스널 컬러 engine/pcolor.js(보정 tonesOf·setColor) · 기록기 color 줄(memextra COLOR_STAGE1, 색 없는 인물만 noColor) · 위키 색 줄·바꾸기·페이지 강조색 · 메인 인물 카드.
+  - 7: engine/storyplus.js — 1단계 줄 behind·nextstep·vs·revealed·daymood·inner·promise·brood·likes·value(+목표 줄 kind·why) → folder.extra.plus · storySection(요청: 다음 행동·복선·비밀 무게·모순·사람다움·주사위 맨 끝, 턴 고정 난수) · contradictionsOf/setConflict.
+    화면 plusui.js: 기록 보기 🎭 뒤에서 칸(흐림·엿보기·복선·들킴·지우기) · 목표 탭(다음 행동·주사위 기록·이력·잠금·모순 카드 방식 고르기) · 마음 탭 '오늘의 마음' · 메인 한눈에 🎯·🎭(세션 기준 새로 n개).
+    설정(목표·전개 묶음): 이야기 뒤에서(끔/가끔/자주, 기본 가끔) · 복선으로 넣기 · 목표대로 행동하기(기본 보통) · 목표 주사위 · 난이도 · 모순 풀기(기본 성격대로) · 사람다움 더하기(기본 켬).
+    D: fairplay '유저 행동·말을 쓰지 말 것' 줄 삭제(전용 스위치 없음).
+    상세 칸 '관계'는 뺌(인물 위키 › 관계로), DETAIL_TABS 이모지.
+  - 일부만/안 함: E-4 상한은 기본값만(화면 없음, settings.inject.plusCaps), E-6 관계 타임라인은 기존 '관계 온도' 카드로 대신, F-1 잊음은 기존 '흐릿한 기억' 표시, F-9 둘만의 것은 기존 추억, F-10 그리움은 '다시 나옴' 줄에 한 마디, F-11 소문 왜곡은 told 줄 안내만. 관계도 노드 색은 성별 색 유지(퍼스널 컬러 미적용).
+  - 캐시 영향: 기록기(보조 모델) 1단계 지침이 켠 기능만큼 길어짐(약 200~400토큰). 본 요청 기억 블록에 [Dusk Story] 단락 추가 — 장면 인물·새 항목이 바뀔 때만 바뀌고 주사위 줄만 매 턴 바뀜(단락 맨 끝).
   - 열린 이슈(미처리): #21 Jev 타임아웃 UI·[Dusk.wiki] 자리표시자(건의), #20 긴 채팅 임베딩 모바일 멈춤.
   - 남은 것: 안내서 docs/site/guide의 '기억 옵션' 28곳(릴리스 때 같이), 요청에 연결 정보 넣기(캐시 영향 검토 필요)는 안 함.
 
