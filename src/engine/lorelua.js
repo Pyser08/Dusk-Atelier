@@ -5,7 +5,7 @@
 //   - onOutput: 응답이 끝난 뒤 다시 생성 대비(prepare()와 같은 계산). 설정이 '이전 결과 유지'면 하지 않는다.
 //   - 발동 기록은 Dusk와 같은 채팅 변수 da_state 모양이라, Dusk가 있는 환경과 없는 환경을 오가도 이어진다.
 // Lua로 못 하는 것: 정규식 키(useRegex)·정규식 조건 — 내보낼 때 unsupportedRules()로 알려 준다(그 조건은 안 맞는 것으로 본다).
-import { collectManaged, setTargets, affOf, bodyOf, gateVar, ruleOf, pickOf } from "./lorerules.js";
+import { collectManaged, setTargets, affOf, bodyOf, gateVar, ruleOf, pickOf, hasRandom } from "./lorerules.js";
 import { WARM_WORDS, COLD_WORDS } from "./affwords.js";
 import { keyOnlyPlan, applyPlan } from "./loredusk.js";
 
@@ -24,14 +24,6 @@ function fnv(s) {
 
 const RULE_KEYS = ["mode", "cond", "prob", "once", "cool", "group", "scan", "scanTag", "hold", "set", "chain", "chainPick", "whole", "common", "commonKeys", "commonWords"];
 
-function hasRandom(items) {
-  return items.some((it) => {
-    if (Number(it.rule.prob ?? 100) < 100 || (it.rule.chain ?? []).some((c) => Number(c.prob ?? 100) < 100)) return true;
-    if (pickOf(it.rule.chainPick) && (it.rule.chain ?? []).length > 1) return true; // 연쇄 고르기는 대상이 둘 이상이면 매번 다를 수 있다
-    const a = affOf(it.entry);
-    return !!a && (!!a.pick || a.max !== "" || a.def < 100 || Object.values(a.prob).some((p) => p !== "" && Number(p) < 100));
-  });
-}
 
 // Lua에 넣을 데이터 (평가에 필요한 것만)
 export function loreLuaData(entries, { boundary = "short", reroll = "new" } = {}) {
@@ -57,6 +49,7 @@ export function loreLuaData(entries, { boundary = "short", reroll = "new" } = {}
       if (it.aff) o.aff = { def: it.aff.def, max: it.aff.max, prob: it.aff.prob, ...(it.aff.pick ? { pick: it.aff.pick } : {}) };
       if (it.place) o.place = it.place;
       if (it.affv) o.affv = it.affv;
+      if (it.deck) o.deck = it.deck;
       return o;
     })
   };
@@ -474,7 +467,9 @@ local function applySets(fired, get0, turn)
     if a.why ~= "지속" then
       for _, x in ipairs(a.it.rule.set or {}) do
         local n = trim(jsstr(x.name))
-        if n ~= "" then
+        local ev = math.floor(jsnum(x.every) or 0)
+        if ev ~= ev then ev = 0 end
+        if n ~= "" and not (ev > 1 and turn % ev ~= 0) then
           pcall(function()
             local cur, d = asNum(get(n)), asNum(x.val)
             if x.op == "+" then put(n, fmtNum(cur + d))
@@ -483,6 +478,15 @@ local function applySets(fired, get0, turn)
             elseif x.op == "/" then if d ~= 0 then put(n, fmtNum(cur / d)) end
             elseif x.op == "expr" then put(n, fmtNum(evalExpr(x.val, { get = get, turn = turn })))
             else put(n, jsstr(x.val)) end
+            local lo, hi = nil, nil
+            if not empty(x.min) then lo = jsnum(x.min) end
+            if not empty(x.max) then hi = jsnum(x.max) end
+            local cv = jsnum(out[n])
+            if out[n] ~= nil and out[n] ~= "" and cv ~= nil and cv == cv and (lo ~= nil or hi ~= nil) then
+              if lo ~= nil and lo == lo and cv < lo then cv = lo end
+              if hi ~= nil and hi == hi and cv > hi then cv = hi end
+              out[n] = fmtNum(cv)
+            end
           end)
         end
       end
@@ -591,9 +595,17 @@ local function evaluate(messages, turn, state, getv)
     end
     return false
   end
+  -- 확률: 숫자 또는 수식 (lorerules.js probVal과 같다)
+  local function probVal(p)
+    if empty(p) then return 100 end
+    local n = jsnum(p)
+    if n ~= nil then return n end
+    local ok, v = pcall(evalExpr, jsstr(p), { get = getv, turn = turn })
+    if ok and type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge then return v end
+    return 0
+  end
   local function roll(p)
-    local pv = 100
-    if not empty(p) then pv = jsnum(p) or (0/0) end
+    local pv = probVal(p)
     return rng() * 100 < pv
   end
   local active, rolled = omap(), {}
@@ -709,6 +721,36 @@ local function evaluate(messages, turn, state, getv)
         end
       end
     end
+    if pass == 1 then
+      local order, decks = {}, {}
+      for _, it in ipairs(ITEMS) do
+        if it.deck then
+          local fid = it.deck.fid
+          if not decks[fid] then decks[fid] = {} order[#order + 1] = fid end
+          local m = decks[fid]
+          m[#m + 1] = it
+        end
+      end
+      for _, fid in ipairs(order) do
+        local mem = decks[fid]
+        local dk = mem[1].deck
+        if turn >= dk.every and turn % dk.every == 0 then
+          local per = math.max(1, math.ceil(#mem / dk.n))
+          local draw = turn / dk.every
+          local start = (math.floor((draw - 1) / per) * per + 1) * dk.every
+          local function used(it)
+            for _, t in ipairs(hist[it.rid] or {}) do if t >= start and t < turn and t % dk.every == 0 then return true end end
+            return false
+          end
+          local cands = {}
+          for _, it in ipairs(mem) do if not active:has(it.rid) and not blocked(it) and not used(it) then cands[#cands + 1] = it end end
+          if #cands == 0 then for _, it in ipairs(mem) do if not active:has(it.rid) and not blocked(it) then cands[#cands + 1] = it end end end
+          local pool = {}
+          for _, it in ipairs(cands) do pool[#pool + 1] = { it = it, w = it.deck.w } end
+          for _, it in ipairs(pickN(pool, dk.n)) do add(it, "덱") changed = true end
+        end
+      end
+    end
     for _, g in ipairs(affItems) do
       local ga = active:get(g.rid)
       if ga and not expanded[g.rid] then
@@ -765,8 +807,7 @@ local function evaluate(messages, turn, state, getv)
             local tgt = byRid[c.rid]
             if tgt and not seen[tgt.rid] and not active:has(tgt.rid) and not blocked(tgt) then
               seen[tgt.rid] = true
-              local w
-              if empty(c.prob) then w = 100 else w = jsnum(c.prob) or 0 end
+              local w = probVal(c.prob)
               if w ~= w then w = 0 end
               pool[#pool + 1] = { it = tgt, w = w }
             end
