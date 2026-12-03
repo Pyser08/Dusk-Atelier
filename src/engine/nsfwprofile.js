@@ -159,7 +159,7 @@ export function nsfwSection(folder, recentText, max = 4, { present = [] } = {}) 
   const docs = folder?.wiki?.documents ?? {}, profiles = folder?.wiki?.people?.profiles ?? {}, map = folder?.nsfw ?? {};
   const norm = (x) => String(x ?? "").normalize("NFKC").toLowerCase().trim();
   const t = norm(recentText), here = new Set(present.map(norm).filter(Boolean)), lines = [];
-  const short = (x) => String(x ?? "").replace(/<추정>|미확인/g, "").replace(/\s+/g, " ").trim().slice(0, 140);
+  const short = (x) => String(x ?? "").replace(/<추정>|미확인/g, "").replace(/\s+/g, " ").trim().slice(0, 260);   // 2.4.0: 성적 욕망·이상성향 글이 140자에서 잘리던 것
   for (const id of new Set([...Object.keys(map), ...Object.keys(profiles)])) {
     const d = docs[id]; if (!d || d.type && d.type !== "Character") continue;
     const names = [d.title, ...(d.aliases ?? [])].map(norm).filter((x) => x.length >= 2);

@@ -192,7 +192,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       try { const fo = (await userSpot())?.folder; run.userExplicit = fo?.userAliases ?? []; run.userNames = [...new Set([...run.userNames, ...run.userExplicit])]; } catch { run.userExplicit = []; }   // 신고 #12 직접 적은·합칠 때 배운 나의 이름
       run.cycleOn = cyc;
       // addon-rebuild: 월경·임신이 왜 안 잡히는지 전체 기록에(꺼짐 사유는 바뀔 때만 한 번)
-      if (!cyc) { let why = "월경·임신 기록이 꺼져 있어요"; try { const ps = settings.snapshot(); why = ps?.sexualDesireEnabled !== true ? "꺼짐 — 기억 설정의 ‘욕구 기록’이 꺼져 있어요(월경·임신 기록의 바탕)" : ps?.features?.openness?.cycle !== true ? "꺼짐 — 기억 설정의 ‘월경·임신 기록’이 꺼져 있어요" : "꺼짐 — 이번 기록 요청에 월경 지침이 없어요"; } catch { /* 설정 없음 */ }
+      if (!cyc) { let why = "월경·임신 기록이 꺼져 있어요"; try { const ps = settings.snapshot(); why = ps?.sexualDesireEnabled !== true ? "꺼짐 — ‘욕구 기록’이 꺼져 있어요(월경·임신 기록의 바탕) · 장기기억 › 설정 › 성인의 ‘월경·임신 기록’을 켜면 같이 켜져요" : ps?.features?.openness?.cycle !== true ? "꺼짐 — ‘월경·임신 기록’이 꺼져 있어 월경 주기를 따라가지 않고 임신도 굴리지 않아요 · 장기기억 › 설정 › 성인에서 켜요" : "꺼짐 — 이번 기록 요청에 월경 지침이 없어요"; } catch { /* 설정 없음 */ }
         if (why !== cycleNote) { cycleNote = why; logEvent({ kind: "skip", area: "월경·임신", title: why }); } }
       else cycleNote = "";
       let prep = null;

@@ -95,6 +95,17 @@ export function extraFrom(raw, canon = (n) => n, { marks = false, world = true, 
 }
 // 신고 #61: 상의·하의 칸에 속옷만 적어 오면(겉옷 없이 속옷 차림) 속옷 칸으로 옮긴다 — 같은 속옷이 상의에도 겹쳐 보이지 않게
 const UNDER_RE = /^(?:[^,·/]*\s)?(?:속옷|브라(?:자|저)?|브래지어|팬티|언더웨어|란제리|underwear|lingerie|bra|panties)(?:\s?(?:만|차림|뿐))?$/i;
+// 신고 #61 다시: 고치기 전에 상의·하의 칸에 '속옷'만 적혀 저장된 값이 남아 계속 겹쳐 보였다 → 읽을 때 속옷 칸으로 옮긴다(비어 있으면) · 아니면 지운다
+export function cleanOutfit(o) {
+  if (!o?.parts) return o;
+  for (const [from, to] of [["top", "bra"], ["bottom", "panties"]]) {
+    const x = o.parts[from]; if (!x || !UNDER_RE.test(String(x.s ?? "").trim())) continue;
+    const dest = /팬티|panties/i.test(x.s) ? "panties" : /브라|bra/i.test(x.s) ? "bra" : to;
+    if (!o.parts[dest]) o.parts[dest] = x;
+    delete o.parts[from];
+  }
+  return o;
+}
 export function underOnly(part, s) {
   const v = String(s ?? "").trim(); if (!UNDER_RE.test(v)) return part;
   if (part !== "top" && part !== "bottom") return part;
@@ -116,7 +127,7 @@ export const emptyExtra = () => ({ rumors: [], goals: {}, world: { place: {}, it
 export function extraOf(f) {
   const e = f?.extra && typeof f.extra === "object" ? f.extra : {};
   return { rumors: Array.isArray(e.rumors) ? e.rumors : [], goals: e.goals && typeof e.goals === "object" ? e.goals : {},
-    world: { place: e.world?.place ?? {}, item: e.world?.item ?? {}, faction: e.world?.faction ?? {} }, marks: Array.isArray(e.marks) ? e.marks : [], diary: Array.isArray(e.diary) ? e.diary : [], status: Array.isArray(e.status) ? e.status : [], outfit: e.outfit && typeof e.outfit === "object" ? e.outfit : {}, weather: e.weather ?? null,
+    world: { place: e.world?.place ?? {}, item: e.world?.item ?? {}, faction: e.world?.faction ?? {} }, marks: Array.isArray(e.marks) ? e.marks : [], diary: Array.isArray(e.diary) ? e.diary : [], status: Array.isArray(e.status) ? e.status : [], outfit: e.outfit && typeof e.outfit === "object" ? (Object.values(e.outfit).forEach(cleanOutfit), e.outfit) : {}, weather: e.weather ?? null,
     climate: e.climate?.zone ? e.climate : null, cohabit: Array.isArray(e.cohabit) ? e.cohabit : [], cycleSync: e.cycleSync && typeof e.cycleSync === "object" ? e.cycleSync : {}, race: e.race && typeof e.race === "object" ? e.race : {}, ties: e.ties && typeof e.ties === "object" ? e.ties : {}, filled: e.filled && typeof e.filled === "object" ? e.filled : {}, cal: e.cal && typeof e.cal === "object" ? e.cal : null, pcolor: e.pcolor && typeof e.pcolor === "object" ? e.pcolor : {}, plus: e.plus && typeof e.plus === "object" ? e.plus : {}, portrait: e.portrait && typeof e.portrait === "object" ? e.portrait : {} };
 }
 export const RUMOR_MAX = 60, MARK_MAX = 30, GOAL_MAX = 4;

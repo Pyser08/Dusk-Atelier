@@ -518,6 +518,8 @@ export function personTabs(env, parts) {
     const a = parts.adult ?? {};
     const cyc = doc && cyclePaused(env.folder, doc, cycleState()) ? (a.cyc ? h("p", { class: "rb-muted", style: "margin:0;white-space:normal" }, "지금은 몸이 남성이라 월경 주기를 멈춰 두었어요. 여성으로 바뀌면 다시 보여요.") : null) : a.cyc ? h("div", { class: "rb-mem-cycle", role: "note" }, h("b", null, "월경·임신 "), a.cyc.lines.join(" · "), a.cyc.date ? h("small", { class: "rb-muted" }, ` (${a.cyc.date} 기준)`) : null) : null;
     const note = (t) => h("p", { class: "rb-muted", style: "margin:0;white-space:normal" }, t);
+    // 신고 #71: 월경·임신 기록이 꺼져 있으면 그 자리에서 켜기
+    const cycOn = () => env.cycleOn ? null : btn("월경·임신 기록 켜기", { size: "sm", kind: "primary", onClick: () => run(ctx.memory?.flow?.settings?.().then((st) => { st.update((x) => { x.features ??= {}; x.features.openness ??= {}; x.features.openness.cycle = true; x.sexualDesireEnabled = true; }); env.cycleOn = true; ctx.toast("월경·임신 기록을 켰어요. 다음 응답부터 따라가요."); paint(); })) });
     // 값이 없어도 기본 칸은 보인다: 월경·임신 / 성적 욕망·이상성향 후보 / 성인 프로필
     const paused = doc && cyclePaused(env.folder, doc, cycleState());
     const cv = !paused && lay && a.cyc ? cycleViz() : null;
@@ -539,7 +541,7 @@ export function personTabs(env, parts) {
     if (!doc) return pane(nsfwStatusCard(env, card, doc), cycCard, adultCandCard(env, card, doc), nsfwCard(env, card, doc), nsfwTempCard(env, card, doc), nsfwTagsCard(env, card, doc));
     const zn = (env.folder?.nsfw?.[doc.id]?.zones ?? []).length;
     const el = sub2("nsfw", [
-      { id: "state", label: "상태", icon: "🌡️", hint: "성욕 게이지·피로·경험·월경·임신", render: () => pane(nsfwStatusCard(env, card, doc), lustCard(env, card, doc, { after: fertilityCard(env, card, doc), cycle: cv ?? cyc ?? note("아직 월경·임신 기록이 없어요. 장기 기억 설정에서 ‘월경·임신 기록’(성인 항목)을 켜면 이야기 속 날짜로 따라가요.") }), compareCard(env, card, doc)) },
+      { id: "state", label: "상태", icon: "🌡️", hint: "성욕 게이지·피로·경험·월경·임신", render: () => pane(nsfwStatusCard(env, card, doc), lustCard(env, card, doc, { after: fertilityCard(env, card, doc), cycle: cv ?? cyc ?? h("div", null, note(env.cycleOn ? "아직 월경·임신 기록이 없어요. 다음 응답부터 이야기 속 날짜로 따라가요." : "‘월경·임신 기록’이 꺼져 있어 월경 주기를 따라가지 않고 임신도 굴리지 않아요."), cycOn()) }), compareCard(env, card, doc)) },
       { id: "taste", label: "취향", icon: "🫦", hint: "프로필·잠자리·후보·태그", render: () => pane(nsfwCard(env, card, doc), humanCard(env, card, doc, "ext"), adultCandCard(env, card, doc), nsfwTagsCard(env, card, doc)) },
       { id: "body", label: "몸", icon: "💋", hint: "성감대·몸 흔적", n: zn, render: () => pane(bodyCard(env, card, doc), marksCard(env, card, doc)) },
       { id: "compat", label: "궁합", icon: "💞", hint: "상대와 취향이 얼마나 맞는지", render: () => pane(compatCard(env, card, doc)) },

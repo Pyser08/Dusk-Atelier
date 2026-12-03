@@ -12,6 +12,10 @@
   - 가칭 인물: engine/tempname.js(가칭 판별·[T#] 코드·이름 밝혀지면 옮기기/합치기·분석 결과 맨 가칭 → 코드 이름) + temprule.js(기록기 규칙, 가칭 있을 때만). memoryapply·recorder·memoryprompt, 애드온 턴 뒤 autoMergeSame에서 settle→assign. tests/tempname.
   - '관련 없음' 과다: memoryusage 속성 기록(side) 제외, 요청 전엔 나누지 않음, 이름 '이번 장면엔 안 씀'.
   - 작업 4 인물 위키 B안: personv2 heroB(위 전체 폭 캐릭터 카드·charimg.charPortrait 240×320 초상·소속·소개·태그·수치 4) · 🎯 목표 탭 · 이동 막대 아이콘+이름(personbcss.js). 퍼스널 컬러는 작업 6.
+- [x] 12-03 신고 #71·#61 + 메인 전달 점검:
+  - #71: 신고자 '월경·임신 기록' 꺼짐(전체 기록에 남아 있었음). 찾기 어려워서 장기기억 › 설정 › 성인에 스위치(인물 위키 설정 features.openness.cycle + sexualDesireEnabled를 그대로 바꿈), 성인 탭 월경 상자에 '켜기', 꺼짐 안내 문구에 '임신도 안 굴림·켜는 곳'.
+  - #61 다시: 고치기 전에 상의·하의에 '속옷'만 저장된 값이 남아 겹침 → memextra.cleanOutfit(읽을 때 속옷 칸으로 옮김/지움).
+  - 메인 전달: 기본 성격(요약·기질·가치·성향 6축)이 정리 노트(Director)에만 넘어가 빠지는 턴이 있었음 → engine/coresection.js [Character core] 장면 인물만(뚜렷한 성향만 영어 낱말로). 성인 프로필의 성적 욕망·이상성향 글 140→260자.
 - [x] 12-03 신고 #65·#67·#68·#69·#70 (커밋만, 배포 안 함):
   - #70 ② 신고 사진: shotpack이 창 요소(div)를 window로 써 createObjectURL 오류 → winOf + FileReader 대체. tests/shotpack.
   - #70 ①·#67: Gemini 4 내부 이름(carbon·argon·neon·hydrogen) 요청도 Gemini로 판정(engine/gemtail readLogs) → 캐시 맞춤이 켜짐. tests/cacheview.

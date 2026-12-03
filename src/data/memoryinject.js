@@ -2,6 +2,7 @@
 // 0.3.75 영어 출력(#36): 기억 블록은 한국어로 쌓이지만, 응답은 영어로 쓰라고 못박는다(기억 낱말을 영어로 옮겨 쓰게)
 export const LANG_NOTE_EN = "[Language] The memory notes above may be written in Korean. Write your reply entirely in English; translate names of places, items and feelings from the notes naturally, and keep character names as they appear in the story.";
 const langNote = (text, lang) => (text && lang === "en" ? `${text}\n${LANG_NOTE_EN}` : text);
+import { coreSection } from "../engine/coresection.js";
 import { plusOpts, storySection, contradictionsOf, plusOf } from "../engine/storyplus.js";
 import { cleanForMemory, cleanForRecall } from "../engine/cleantext.js";
 import { logFailure, logEvent } from "./memlog.js";
@@ -124,6 +125,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       // 사람다운 항목·몸과 마음 상태(엔진 계산) — 최근 글에 이름이 나온 인물 + 장면 인물
       { const low = recent.normalize("NFKC").toLowerCase();
         const here = [...present, ...Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character" && [d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").length >= 2 && low.includes(String(n).normalize("NFKC").toLowerCase()))).map((d) => d.title)];
+        add(coreSection(folder, here));   // 2.4.0 기본 성격(요약·기질·가치·성향) — 정리 노트가 빼도 메인 모델이 보게
         add(humanSection(folder, here));
         try { add(heartInject(folder, { present: here, text: recent, turn: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, key: `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, on: idx.settings.inject?.heart !== false, user: idx.settings.inject?.meDoc === true })); } catch (e) { log("마음 줄 건너뜀", e?.message ?? e); }
         add(scopeRule(idx.settings.inject?.romance));   // 연애 범위: 꺼진 조합을 고정 문장 한 줄로(설정이 같으면 매 턴 같은 글)

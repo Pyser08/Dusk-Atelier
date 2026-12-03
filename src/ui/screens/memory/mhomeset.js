@@ -17,7 +17,7 @@ export const SET_GROUPS = [
 
 // 줄 → 묶음. id가 있으면 id로, 없으면 제목 앞부분으로 고른다. 못 찾으면 '기록'.
 const BY_ID = {
-  "rb-mem-go-pot": "rec", "rb-mem-writer-row": "rec", "rb-mem-bfspeed": "rec", "rb-mem-wbudget": "cost",
+  "rb-mem-go-pot": "rec", "rb-mem-writer-row": "rec", "rb-mem-bfspeed": "rec", "rb-mem-wbudget": "cost", "rb-mem-cycle-row": "adult",
   "rb-mem-tokens": "cost", "rb-mem-trimkeep": "cost", "rb-mem-trimcold": "cost",
   "rb-mem-jev-row": "find", "rb-mem-go-erosync": "adult",
 };
@@ -27,7 +27,7 @@ const BY_TITLE = [
   ["사람다운 기억", "mem"], ["거짓말·오해", "mem"], ["섞인 마음", "mem"], ["나 위키 문서", "mem"], ["바꾼 페르소나", "mem"], ["상태이상", "mem"], ["옷차림", "mem"], ["종족", "mem"],
   ["캐릭터 상태창", "view"], ["장면 상태창", "view"],
   ["감정이 시간이", "rel"], ["연애 범위", "rel"], ["게이지 배수", "rel"],
-  ["처음 등장 때 성인", "adult"], ["성적 취향", "adult"], ["NSFW", "adult"],
+  ["처음 등장 때 성인", "adult"], ["월경·임신", "adult"], ["성적 취향", "adult"], ["NSFW", "adult"],
   ["기억 넣기 토큰", "cost"], ["요약된 옛 대화", "cost"], ["남길 최근 턴", "cost"], ["캐시가", "cost"], ["뺀 자리에", "cost"], ["Gemini", "cost"],
   ["임베딩", "find"], ["Jev", "find"],
 ];

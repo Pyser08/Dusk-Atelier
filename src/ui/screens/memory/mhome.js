@@ -119,6 +119,15 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
       selS("묶음 크기", Number(S.backfillBatch) || 3, [[1, "1개씩"], [2, "2개씩"], [3, "3개씩(기본)"], [5, "5개씩"], [8, "8개씩"]], (st, v) => { st.backfillBatch = v; }),
       selS("동시 처리", Number(S.backfillParallel) || 1, [[1, "하나씩(기본)"], [2, "2개 동시"], [3, "3개 동시"]], (st, v) => { st.backfillParallel = v; }))));
   // addon-rebuild: ‘지난 대화 분석에 Erosync도’는 뺐다 — 성인 프로필은 장기기억이 기본 성격과 함께 만든다
+  // 신고 #71: '월경·임신 기록'이 인물 위키 설정 깊숙이 있어 꺼진 줄 몰랐다 → 성인 묶음에 바로(인물 위키 설정 값을 그대로 바꿈)
+  { const cycRow = h("div", { class: "rb-srow", id: "rb-mem-cycle-row", hidden: true }); memOptions.append(cycRow);
+    if (M.flow) (async () => {
+      const st = tracked(ctx, await M.flow.settings()); if (st.status().blocked) return;
+      const raw = st.rawSnapshot(), on0 = raw?.sexualDesireEnabled === true && raw?.features?.openness?.cycle === true;
+      replace(cycRow, h("span", { class: "t" }, h("span", null, "월경·임신 기록", aiTag("cycle")), h("small", null, "여성 인물의 월경 주기를 이야기 날짜로 따라가고, 피임 없이 관계하면 배란일 확률로 임신을 굴려요. 결과는 인물 위키 › 성인 탭에(본인이 아는지까지). 끄면 체내 정액만 기록하고 임신은 굴리지 않아요.")),
+        switchEl(on0, { label: "월경·임신 기록", onChange: (v, el) => { setSwitch(el, v); try { st.update((x) => { x.features ??= {}; x.features.openness ??= {}; x.features.openness.cycle = v; if (v) x.sexualDesireEnabled = true; }); ctx.toast(v ? "월경·임신 기록을 켰어요. 다음 응답부터 따라가요." : "월경·임신 기록을 껐어요."); } catch (e) { fail(ctx)(e); } } }));
+      cycRow.hidden = false;
+    })().catch(() => {}); }
   memOptions.append(adultSeedRow(ctx));   // 2.2.6 처음 등장 때 성인 항목 무작위로(누르면 설정 창, 기본 꺼짐)
   memOptions.append(genreLoreRow(ctx));   // 0.4.0 성적 취향 장르 로어
   // 숫자 칸(기억 넣기 토큰·남길 최근 턴)은 맨 아래(2.1.5). 리수폿 일괄 사용은 리수폿 화면에 있어 여기선 뺐다.
