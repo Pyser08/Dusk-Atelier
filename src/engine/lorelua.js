@@ -6,6 +6,7 @@
 //   - 발동 기록은 Dusk와 같은 채팅 변수 da_state 모양이라, Dusk가 있는 환경과 없는 환경을 오가도 이어진다.
 // Lua로 못 하는 것: 정규식 키(useRegex)·정규식 조건 — 내보낼 때 unsupportedRules()로 알려 준다(그 조건은 안 맞는 것으로 본다).
 import { collectManaged, setTargets, affOf, bodyOf, gateVar, ruleOf, pickOf } from "./lorerules.js";
+import { WARM_WORDS, COLD_WORDS } from "./affwords.js";
 import { keyOnlyPlan, applyPlan } from "./loredusk.js";
 
 export const LUA_MARK = "-- DUSK-LORE";
@@ -41,6 +42,7 @@ export function loreLuaData(entries, { boundary = "short", reroll = "new" } = {}
     reroll: reroll === "keep" ? "keep" : "new",
     random: hasRandom(items),
     targets: setTargets(items),
+    ...(items.some((it) => it.affv) ? { words: { w: WARM_WORDS, c: COLD_WORDS } } : {}),
     items: items.map((it) => {
       const e = it.entry;
       const rule = {};
@@ -54,6 +56,7 @@ export function loreLuaData(entries, { boundary = "short", reroll = "new" } = {}
       if (it.fid) o.fid = it.fid;
       if (it.aff) o.aff = { def: it.aff.def, max: it.aff.max, prob: it.aff.prob, ...(it.aff.pick ? { pick: it.aff.pick } : {}) };
       if (it.place) o.place = it.place;
+      if (it.affv) o.affv = it.affv;
       return o;
     })
   };
@@ -488,6 +491,35 @@ local function applySets(fired, get0, turn)
   return out
 end
 
+-- 인물별 호감도 기본 동작 (lorerules.js applyAffinity와 같은 계산)
+local function applyAffinity(msgs, getv, out)
+  local function get(n) if out[n] ~= nil then return out[n] end return getv(n) end
+  local text = ""
+  for i = #msgs, 1, -1 do if msgs[i].role == "user" then text = jsstr(msgs[i].data) break end end
+  local low = string.lower(text)
+  local words = DATA.words or { w = {}, c = {} }
+  local warm, cold = false, false
+  for _, w in ipairs(words.w or {}) do if string.find(low, w, 1, true) then warm = true break end end
+  for _, w in ipairs(words.c or {}) do if string.find(low, w, 1, true) then cold = true break end end
+  for _, it in ipairs(ITEMS) do
+    local a = it.affv
+    if a and jsstr(getv(a.var .. "_w")) ~= "1" then
+      local raw = get(a.var)
+      local cur = nil
+      if raw ~= nil and jsstr(raw) ~= "" then cur = jsnum(raw) end
+      if cur ~= nil and cur ~= cur then cur = nil end
+      local said = text ~= "" and not it.rx and keyHit(splitKeys(it.key), { text }, { whole = not not it.rule.whole })
+      local d = 0
+      if said then if warm and not cold then d = a.step elseif cold and not warm then d = -a.step end end
+      local function clamp(v) if v < a.min then return a.min end if v > a.max then return a.max end return v end
+      if cur == nil then out[a.var] = fmtNum(clamp(a.start + d))
+      elseif d ~= 0 then out[a.var] = fmtNum(clamp(cur + d)) end
+      if said then out[a.var .. "_d"] = fmtNum(d) end
+    end
+  end
+  return out
+end
+
 -- evaluate: messages = {{role, data}}, state = {f, t}, getv(이름) → 값
 local function evaluate(messages, turn, state, getv)
   local function pick(src)
@@ -863,7 +895,7 @@ local function decide(id, input)
     end
   end
   local fired, ns = evaluate(msgs, turn, { f = f, t = t }, getv)
-  local out = applySets(fired, getv, turn)
+  local out = applyAffinity(msgs, getv, applySets(fired, getv, turn))
   local patch = {}
   gatePatch(patch, fired)
   local base, outv = {}, {}
@@ -908,7 +940,7 @@ local function prepare(id)
     end
   end
   local fired, _ = evaluate(msgs, turn, { f = st.f or {}, t = st.t or {} }, getv)
-  local out = applySets(fired, getv, turn)
+  local out = applyAffinity(msgs, getv, applySets(fired, getv, turn))
   local pv = {}
   for _, n in ipairs(DATA.targets or {}) do
     local after = out[n]

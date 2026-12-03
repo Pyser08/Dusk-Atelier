@@ -310,3 +310,12 @@ test("Lua 엔진 = JS 런타임: 하위 소속 고르기·연쇄 고르기 (2.4.
     await runParity(book, { seed, script: ["게헨나", "프라나", "게헨나 프라나", "아무 말", "게헨나에서 프라나랑", "선도부"] });
   }
 });
+
+test("Lua 엔진 = JS 런타임: 인물별 호감도 낱말 감지 (2.4.0)", { skip }, async () => {
+  for (const seed of [1, 4]) {
+    rc = 0;
+    const P = (n, ext = {}) => E(n, { whole: true }, { ext: { da_kind: "person", ...ext } });
+    const book = [P("히나"), P("아코"), P("이오리", { da_aff: { var: "aff", start: 50, step: 10 } }), E("학교", { set: [{ name: "aff_히나", op: "+", val: "3" }] })];
+    await runParity(book, { seed, script: ["안녕", "히나 고마워", "아코 짜증나", "히나랑 학교 가서 좋아", "히마리 좋아", "이오리 믿을게 고마워", "히나 싫고 좋아", "Hina kind"] });
+  }
+});

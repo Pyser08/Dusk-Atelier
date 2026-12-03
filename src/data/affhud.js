@@ -8,6 +8,8 @@ import { pickForStage } from "./modelhub.js";
 import { readDb, entriesOf, ops as moduleOps } from "./modules.js";
 import { AFF_DEFAULTS, buildAffMessages, clampAff, designMessages, designRetry, extractHud, hasHud, hudHtml, installHud, installHudModule, uninstallHudModule, parseDelta, readPotAffinity, uninstallHud, validateHud } from "../engine/affhud.js";
 import { chatKeyOf } from "../engine/chatkey.js";
+import { collectManaged } from "../engine/lorerules.js";
+import { readPotAffinityFor } from "../engine/affhud.js";
 import { recentlyStreamed } from "./genstate.js";
 
 const sv = (n) => "$" + n;
@@ -146,6 +148,26 @@ export function createAffHud(api, { store, link = null, ask = null, log = (...a)
     return "own";
   }
 
+  // 인물별 호감도(2.4.0): 장기기억(리스폿 흐름)이 켜져 있으면 인물 위키의 호감도를 그 인물의 채팅 변수($aff_이름)로 옮긴다.
+  // 옮긴 인물은 $aff_이름_w = 1 — 봇 Lua·Dusk 규칙의 낱말 감지가 그 인물은 건드리지 않는다(위키 값이 우선). HUD 설치와 상관없이 돈다.
+  async function syncPeople(ci, ti) {
+    if ((await store.getIndex()).settings?.flow?.on !== true) return "off";
+    const character = await api.getCharacterFromIndex(ci), chat = await api.getChatFromIndex(ci, ti);
+    if (!character || !chat) return "none";
+    const people = collectManaged([...(character.globalLore ?? []), ...(chat.localLore ?? [])]).filter((it) => it.affv);
+    if (!people.length) return "none";
+    const wiki = await store.getWiki(String(character.chaId), chatKeyOf(chat, ti)), ss = chat.scriptstate ?? {}, vars = {};
+    for (const it of people) {
+      const e = it.entry, names = [String(e.comment ?? "").replace(/^\[(소속|장소)\]\s*/, ""), ...String(e.key ?? "").split(",")].map((x) => x.trim()).filter(Boolean);
+      const r = readPotAffinityFor(wiki, names); if (!r) continue;
+      const a = it.affv, cur = num(ss[sv(a.var)]);
+      if (cur === r.value && String(ss[sv(a.var + "_w")]) === "1") continue;
+      Object.assign(vars, { [a.var]: r.value, [a.var + "_d"]: cur === null ? r.delta : r.value - cur, [a.var + "_w"]: 1 });
+    }
+    if (!Object.keys(vars).length) return "same";
+    await writeVars(ci, ti, vars); return "pot";
+  }
+
   async function tick(since = Date.now()) {
     if (running) { dirty = true; return; }
     running = true; dirty = false;
@@ -161,6 +183,7 @@ export function createAffHud(api, { store, link = null, ask = null, log = (...a)
         return;
       }
       if (link?.settle) await link.settle(ci, ti).catch(() => {});  // 리스폿 Writer가 끝날 때까지 기다린다
+      if (link?.settle) await syncPeople(ci, ti).catch((e) => log("인물 호감도 동기화 실패", e?.message ?? e));
       if (anyOn) await syncAt(ci, ti, Date.now() - seenAt < 3000 ? seen : null);   // 신고 #11: 방금 읽은 캐릭터를 다시 읽지 않는다(오래 기다렸으면 새로). 채팅은 늘 새로 읽는다
     } catch (e) { log("동기화 실패", e?.message ?? e); }
     finally { if (running) running = false; if (dirty) schedule(); }
@@ -173,5 +196,5 @@ export function createAffHud(api, { store, link = null, ask = null, log = (...a)
     try { await api.addRisuScriptHandler("output", onOutput); return true; } catch (e) { log("출력 훅 등록 실패", e?.message ?? e); return false; }
   }
 
-  return { start, syncAt, tick, install, uninstall, design, applyDesign, resetDesign, getCfg, setCfg, onOutput, getModule, installMod, uninstallMod, designMod, applyDesignMod, resetDesignMod };
+  return { start, syncAt, syncPeople, tick, install, uninstall, design, applyDesign, resetDesign, getCfg, setCfg, onOutput, getModule, installMod, uninstallMod, designMod, applyDesignMod, resetDesignMod };
 }

@@ -15,6 +15,7 @@
 
 import { newId } from "./util.js";
 
+import { WARM_WORDS, COLD_WORDS } from "./affwords.js";
 export const RULE_VERSION = 1;
 export const DONT_ACTIVATE = "@@dont_activate";
 export const STATE_VAR = "da_state";
@@ -89,6 +90,21 @@ export function affOf(entry) {
   };
 }
 export const isAff = (e) => !!affOf(e);
+// ---------- 인물별 호감도 (2.4.0) ----------
+// 인물 항목(da_kind 'person' 또는 da_aff가 있는 항목)은 기본으로 채팅 변수 $aff_이름을 갖는다. 범위·기본값은 호감도 HUD와 같다(-100~300, 시작 0, 5씩).
+// 변수 이름은 만들 때 da_aff.var에 고정해 두면 이름을 바꿔도 그대로다. 봇 캐릭터 본인은 da_aff.var = "aff"(HUD와 같은 변수).
+// Dusk 장기기억이 이 인물의 위키 호감도를 맞춰 주면 $<변수>_w = 1을 써 두고, 그동안 낱말 감지는 쉰다(위키 값이 우선).
+export const AFF_RANGE = { min: -100, max: 300, start: 0, step: 5 };
+export const affVarName = (name) => "aff_" + String(name ?? "").replace(/^\[(소속|장소)\]\s*/, "").trim().replace(/[\s:{}|]+/g, "_").slice(0, 40);
+export function personAff(entry) {
+  const x = entry?.extentions, a = x?.da_aff;
+  if (a && typeof a === "object" && a.off) return null;
+  if (!(a && typeof a === "object") && x?.da_kind !== "person") return null;
+  const n = (v, d) => (v === void 0 || v === null || v === "" || !Number.isFinite(Number(v)) ? d : Number(v));
+  const v = String(a?.var ?? "").trim() || affVarName(entry.comment || entry.key);
+  if (v === "aff_") return null;
+  return { var: v, min: n(a?.min, AFF_RANGE.min), max: n(a?.max, AFF_RANGE.max), start: n(a?.start, AFF_RANGE.start), step: n(a?.step, AFF_RANGE.step) };
+}
 // 고르기 설정 { n } (n개만). 잘못된 값이면 null = 고르기 안 함
 export const pickOf = (p) => { const n = Math.floor(Number(p?.n)); return p && n >= 1 ? { n } : null; };
 // 가중치 비율로 n개 뽑기 (뽑힌 것은 빼고 다시 계산). 30·50 → 37.5%·62.5%. 가중치 0 이하는 후보에서 뺀다. Lua 엔진의 pickN과 같은 순서로 난수를 쓴다
@@ -305,6 +321,7 @@ export function collectManaged(entries) {
     it.fid = isAff(it.entry) ? folderIdOf(it.entry) : null;
     it.aff = it.fid ? affOf(it.entry) : null;
     it.place = isPlace(it.entry) ? placeLinks(it.entry) : null;
+    it.affv = personAff(it.entry);
   }
   return out;
 }
@@ -414,7 +431,26 @@ export function checkExpr(src) {
   }
 }
 const fmtNum = (v) => String(Math.round(v * 1e6) / 1e6);
-export const setTargets = (items) => [...new Set(items.flatMap((it) => (it.rule.set ?? []).map((x) => String(x.name ?? "").trim()).filter(Boolean)))];
+export const setTargets = (items) => [...new Set(items.flatMap((it) => [...(it.rule.set ?? []).map((x) => String(x.name ?? "").trim()).filter(Boolean), ...(it.affv ? [it.affv.var, it.affv.var + "_d"] : [])]))];
+// 인물별 호감도 기본 동작(낱말 감지): 방금 내 말에 그 인물이 나오고 따뜻한 말만 있으면 +step, 차가운 말만 있으면 -step(둘 다면 그대로).
+// 처음엔 시작값을 써 둔다. 규칙(set)이 같은 턴에 바꾼 값 위에 더한다. out에 바로 쓴다(applySets 결과와 같은 모양). Lua의 applyAffinity와 같은 계산.
+export function applyAffinity(items, messages, vars, out) {
+  const get = (n) => (n in out ? out[n] : vars?.["$" + n]);
+  const last = [...(messages ?? [])].reverse().find((m) => m.role === "user");
+  const text = String(last?.data ?? ""), low = text.replace(/[A-Z]/g, (c) => c.toLowerCase()); // Lua string.lower와 같게 영문만 소문자로
+  const warm = WARM_WORDS.some((w) => low.includes(w)), cold = COLD_WORDS.some((w) => low.includes(w));
+  for (const it of items) {
+    const a = it.affv; if (!a) continue;
+    if (String(vars?.["$" + a.var + "_w"] ?? "") === "1") continue;
+    const raw = get(a.var), cur = raw === void 0 || raw === null || raw === "" || isNaN(Number(raw)) ? null : Number(raw);
+    const said = !!text && !it.entry.useRegex && keyHit(splitKeys(it.entry.key), [text], { whole: !!it.rule.whole });
+    const d = said ? (warm && !cold ? a.step : cold && !warm ? -a.step : 0) : 0;
+    if (cur === null) out[a.var] = fmtNum(Math.max(a.min, Math.min(a.max, a.start + d)));
+    else if (d) out[a.var] = fmtNum(Math.max(a.min, Math.min(a.max, cur + d)));
+    if (said) out[a.var + "_d"] = fmtNum(d);
+  }
+  return out;
+}
 // vars: scriptstate 모양({ '$이름': 값 }). 반환: { 이름: 새 값(문자열) } (바뀐 것만). 계산할 수 없는 항목(0으로 나누기·수식 오류)은 건너뛴다.
 export function applySets(fired, vars, { turn = 0, rng = Math.random } = {}) {
   const out = {};

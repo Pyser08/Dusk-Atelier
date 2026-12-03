@@ -8,7 +8,7 @@
 //   → 리롤하면 확률이 새로 굴려진 결정이 쓰이고, 그냥 다음 입력을 하면 입력 때 다시 계산한다.
 //   리롤이 실제로 일어났는지는 다음 입력 때 마지막 응답 시각으로 판단해 기록(한 번만·쿨다운)에 반영한다.
 // 발동 기록은 채팅 변수 da_state에 둔다 (채팅 복사·분기에 따라감, 현재 턴 이상 기록은 무시하므로 되돌리기에도 맞다).
-import { STATE_VAR, MAX_HIST, affOf, applySets, collectManaged, evaluate, gateValues, setTargets, setBoundaryMode } from '../engine/lorerules.js';
+import { STATE_VAR, MAX_HIST, affOf, applySets, applyAffinity, collectManaged, evaluate, gateValues, setTargets, setBoundaryMode } from '../engine/lorerules.js';
 import { noteStreamChunk, recentlyStreamed } from './genstate.js';
 import { luaCoveredRids, syncLoreTrigger, fixRegexKeys } from '../engine/lorelua.js';
 
@@ -177,7 +177,7 @@ export function createLoreRuntime(api, { log = (...a) => console.log("[Dusk 규�
       }
     }
     const res = evaluate({ items, messages: msgs, turn, state: { f, t }, vars });
-    const out = applySets(res.fired, vars, { turn });
+    const out = applyAffinity(items, msgs, vars, applySets(res.fired, vars, { turn }));
     const after = finalVars(vars, targets, out);
     const patch = { [sv(STATE_VAR)]: "" };
     for (const [k, v] of Object.entries(gateValues(items, res.fired))) patch[sv(k)] = v;
@@ -214,7 +214,7 @@ export function createLoreRuntime(api, { log = (...a) => console.log("[Dusk 규�
       }
     }
     const res = evaluate({ items, messages: msgs, turn, state: { f: st.f ?? {}, t: st.t ?? {} }, vars });
-    const out = applySets(res.fired, vars, { turn });
+    const out = applyAffinity(items, msgs, vars, applySets(res.fired, vars, { turn }));
     const after = finalVars(vars, targets, out);
     const pv = Object.fromEntries(targets.map((n) => [n, String(after[sv(n)] ?? "")]));
     const p = { turn, fired: res.fired.map((a) => a.rid), trig: res.fired.filter((a) => a.why !== "지속").map((a) => a.rid), at: now };
