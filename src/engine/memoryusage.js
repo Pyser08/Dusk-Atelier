@@ -1,6 +1,8 @@
 // v1.7.0 3단계: 기억 화면 '저장된 기록 막대'(순수). 기록 N건이 마지막 요청에서 어떻게 쓰였는지 4가지로 센다.
 //  넣음(요청에 들어감) · 요약에 반영됨(digest로 압축) · 예산 제한(예산이 모자라 통째로 빠진 인물) · 관련 없음(나머지)
-export var USAGE_KINDS = [["used", "넣음"], ["digested", "요약에 반영됨"], ["unrelated", "관련 없음"], ["budget", "예산 제한"]];
+// 2.4.0: '관련 없음'이 너무 많아 보이던 문제 — 속성 기록(side: 행동이 아니라 성격·상태 같은 2단계 속성, 인물 카드로 들어가 하나씩 넣지 않음)까지 세고,
+//   아직 요청이 없을 때도 전부 '관련 없음'으로 셌다. 속성 기록은 빼고, 요청 전이면 나누지 않는다. 이름도 '이번 장면엔 안 씀'으로.
+export var USAGE_KINDS = [["used", "넣음"], ["digested", "요약에 반영됨"], ["unrelated", "이번 장면엔 안 씀"], ["budget", "예산 제한"]];
 
 export function usageOf(folder, manifest) {
   const out = { total: 0, used: 0, digested: 0, unrelated: 0, budget: 0 };
@@ -11,8 +13,9 @@ export function usageOf(folder, manifest) {
   const trimmed = new Set(manifest?.trimmedIds ?? []);
   for (const p of Object.values(folder?.people ?? {})) {
     for (const r of p.records ?? []) {
-      if (r.orphan) continue;
+      if (r.orphan || r.side) continue;
       out.total++;
+      if (!manifest) continue;   // 요청 전: 쓰임을 나누지 않는다(막대·범례 없이 개수만)
       if (ids.has(r.id)) out.used++;
       else if (r.digested) out.digested++;
       else if (trimmed.has(r.id) || cut.has(p.name)) out.budget++;

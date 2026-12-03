@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dusk 2.4.0 — 홈·장기기억 시안</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Pretendard,-apple-system,system-ui,sans-serif;background:#0b0a10;color:#eceaf2;font-size:14px;line-height:1.5}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+.bar{position:sticky;top:0;z-index:9;display:flex;gap:8px;align-items:center;padding:10px 18px;background:#0b0a10ee;border-bottom:1px solid #ffffff14}
+.bar b{margin-right:8px}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:#ffffff0d}
+.seg button{padding:5px 12px;border-radius:7px;color:#a3a1ad;font-size:13px}
+.seg button.on{background:#fff;color:#111;font-weight:600}
+.wrap{max-width:760px;margin:0 auto;padding:22px 18px 80px}
+.screen{display:none}.screen.on{display:block}
+.note{font-size:12px;color:#8d8a99;margin:-6px 0 18px}
+/* 공통 */
+.search{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff14;color:#8d8a99;margin-bottom:18px}
+.search kbd{margin-left:auto;font-size:11px;padding:1px 6px;border-radius:5px;background:#ffffff12}
+.card{background:#16141d;border:1px solid #ffffff12;border-radius:16px;padding:16px}
+.h{font-size:12px;font-weight:600;color:#8d8a99;letter-spacing:.02em;margin:22px 2px 8px}
+.row{display:flex;align-items:center;gap:12px}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.ok{background:#4ade80}.warn{background:#fbbf24}.err{background:#f87171}.off{background:#6b6878}
+.muted{color:#8d8a99;font-size:12.5px}
+.btn{padding:8px 14px;border-radius:10px;background:#ffffff10;font-size:13px;font-weight:500}
+.btn.pri{background:#c4b5fd;color:#1a1530;font-weight:600}
+.term{color:#6b6878;font-size:11.5px;margin-left:4px}
+/* 홈 */
+.hero{display:flex;gap:14px;align-items:center}
+.av{width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,#7c6bd6,#d68bb5);flex:none}
+.hero h1{font-size:19px;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:#ffffff0b;font-size:12.5px}
+.alert{display:flex;align-items:center;gap:12px;margin-top:12px;padding:11px 13px;border-radius:12px;background:#fbbf2414;border:1px solid #fbbf2440}
+.alert .t{flex:1}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:14px;border-radius:14px;background:#16141d;border:1px solid #ffffff12;text-align:left}
+.tile i{font-style:normal;font-size:20px}
+.tile small{color:#8d8a99;font-size:11.5px}
+.list .it{display:flex;gap:10px;padding:10px 2px;border-top:1px solid #ffffff0d}
+.list .it:first-child{border-top:0}
+.list .who{font-weight:600;min-width:46px}
+.sw{width:38px;height:22px;border-radius:999px;background:#c4b5fd;position:relative;flex:none}
+.sw::after{content:"";position:absolute;right:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#1a1530}
+.sw.no{background:#3a3746}.sw.no::after{right:auto;left:3px;background:#8d8a99}
+.more{display:block;width:100%;text-align:center;padding:10px;margin-top:8px;border-radius:10px;color:#a3a1ad;font-size:13px;background:#ffffff06}
+/* 장기기억 */
+.tabs{display:flex;gap:4px;border-bottom:1px solid #ffffff14;margin:18px 0 14px}
+.tabs button{padding:9px 14px;color:#8d8a99;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:#fff;border-color:#c4b5fd;font-weight:600}
+.tp{display:none}.tp.on{display:block}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.stat div{padding:12px;border-radius:12px;background:#ffffff07}
+.stat b{display:block;font-size:20px}
+.ppl{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+.pp{flex:none;width:120px;padding:12px;border-radius:14px;background:#16141d;border:1px solid #ffffff12}
+.pp .a{width:36px;height:36px;border-radius:50%;margin-bottom:8px}
+.bar2{height:5px;border-radius:9px;background:#ffffff12;margin-top:6px;overflow:hidden}.bar2 span{display:block;height:100%;background:#f9a8d4}
+.set .it{display:flex;align-items:center;gap:12px;padding:13px 2px;border-top:1px solid #ffffff0d}
+.set .it:first-child{border-top:0}
+.set .t{flex:1}
+.set select{background:#ffffff0d;color:inherit;border:1px solid #ffffff1a;border-radius:8px;padding:5px 8px;font:inherit;font-size:13px}
+details.fold{margin-top:10px}
+details.fold summary{list-style:none;cursor:pointer;padding:12px 16px;border-radius:14px;background:#16141d;border:1px solid #ffffff12;display:flex;justify-content:space-between}
+details.fold summary::after{content:"펼치기 ▾";color:#8d8a99;font-size:12px}
+details.fold[open] summary::after{content:"접기 ▴"}
+details.fold .in{padding:4px 16px}
+@media (max-width:560px){.grid{grid-template-columns:repeat(2,1fr)}.stat b{font-size:17px}}
+</style>
+</head>
+<body>
+<div class="bar"><b>2.4.0 시안</b>
+  <div class="seg"><button class="on" data-s="home">홈</button><button data-s="mem">장기기억</button></div>
+</div>
+<div class="wrap">
+
+<!-- ───────── 홈 ───────── -->
+<section class="screen on" id="home">
+  <p class="note">원칙: 위에서부터 ① 지금 상태 → ② 할 일 → ③ 자주 쓰는 곳. 기능은 아무것도 빼지 않고, 전부 검색과 ‘전체 기능’에서 닿아요.</p>
+  <div class="search">🔍 기능 찾기 — “캐시”, “연애 범위”, “임베딩”… <kbd>/</kbd></div>
+
+  <div class="card">
+    <div class="hero">
+      <div class="av"></div>
+      <div style="flex:1"><div class="muted">지금 열린 채팅</div><h1>미오 · 첫 만남</h1></div>
+      <button class="btn">채팅 바꾸기</button>
+    </div>
+    <div class="chips">
+      <span class="chip"><span class="dot ok"></span>장기기억 켜짐 · 방금 저장</span>
+      <span class="chip"><span class="dot ok"></span>앞부분 재사용 87%<span class="term">(캐시)</span></span>
+      <span class="chip"><span class="dot off"></span>이번 응답 ₩14 · 아낌 ₩38</span>
+      <span class="chip"><span class="dot ok"></span>Gemini 3 Pro</span>
+    </div>
+    <div class="alert"><span class="dot warn"></span><span class="t">분석 안 된 응답이 <b>12개</b> 있어요. 지금 정리하면 인물 기억이 더 정확해져요.</span><button class="btn pri">정리하기</button></div>
+  </div>
+
+  <div class="h">자주 쓰는 곳</div>
+  <div class="grid">
+    <button class="tile"><i>🧠</i><b>장기기억</b><small>인물·관계·기록</small></button>
+    <button class="tile"><i>📦</i><b>모듈·봇</b><small>가져오기·관리</small></button>
+    <button class="tile"><i>📖</i><b>로어북</b><small>쉬운 로어북</small></button>
+    <button class="tile"><i>🧩</i><b>애드온</b><small>3개 업데이트</small></button>
+  </div>
+
+  <div class="h">빠른 설정 <span class="muted">· 이 채팅에만</span></div>
+  <div class="card set">
+    <div class="it"><span class="t">장기기억 사용<div class="muted">끄면 이 채팅은 기록도, 넣기도 안 해요</div></span><span class="sw"></span></div>
+    <div class="it"><span class="t">상태창 보이기</span><span class="sw"></span></div>
+    <div class="it"><span class="t">성인 장면 기록<span class="term">(NSFW)</span></span><span class="sw no"></span></div>
+    <button class="more">애드온 빠른 설정 더 보기 (4)</button>
+  </div>
+
+  <div class="h">최근 기억</div>
+  <div class="card list">
+    <div class="it"><span class="who">미오</span><span>처음 만난 서점에서 같은 책을 집었다. 당신을 ‘책 도둑’이라 부르기 시작.</span></div>
+    <div class="it"><span class="who">하진</span><span>미오의 오랜 친구. 당신을 경계하는 눈치.</span></div>
+    <button class="more">장기기억에서 전체 보기 →</button>
+  </div>
+
+  <div class="h">모든 기능</div>
+  <div class="card muted">모듈 · 봇 · 로어북 · 테마 · 장기기억 · 애드온 · 프로바이더 · 백업 · 개발 도구 · 버그 신고 — 지금 홈 격자에 있는 모든 타일은 여기와 검색으로 그대로 남아요.</div>
+</section>
+
+<!-- ───────── 장기기억 ───────── -->
+<section class="screen" id="mem">
+  <p class="note">원칙: 첫 화면은 ‘이 채팅에서 뭘 기억하고 있나’만. 세부 설정은 쉬운 말로 3~4개 먼저, 나머지는 접어 두고 펼침 상태를 기억해요.</p>
+  <div class="card">
+    <div class="row"><div class="av" style="width:42px;height:42px"></div>
+      <div style="flex:1"><b>미오 · 첫 만남</b><div class="muted"><span class="dot ok" style="display:inline-block"></span> 기억 켜짐 · 마지막 기록 2분 전</div></div>
+      <span class="sw"></span></div>
+    <div class="stat">
+      <div><span class="muted">기억하는 인물</span><b>6명</b></div>
+      <div><span class="muted">쌓인 기록</span><b>148줄</b></div>
+      <div><span class="muted">이번 응답에 넣음</span><b>2.1K</b><span class="muted">토큰</span></div>
+    </div>
+    <div class="alert"><span class="dot warn"></span><span class="t">분석 안 된 응답 <b>12개</b></span><button class="btn">하나씩</button><button class="btn pri">모두 정리</button></div>
+  </div>
+
+  <div class="tabs"><button class="on" data-t="t1">한눈에</button><button data-t="t2">인물</button><button data-t="t3">기록</button><button data-t="t4">설정</button></div>
+
+  <div class="tp on" id="t1">
+    <div class="h" style="margin-top:0">인물</div>
+    <div class="ppl">
+      <div class="pp"><div class="a" style="background:#d68bb5"></div><b>미오</b><div class="muted">호감 72</div><div class="bar2"><span style="width:72%"></span></div></div>
+      <div class="pp"><div class="a" style="background:#7c9bd6"></div><b>하진</b><div class="muted">호감 31</div><div class="bar2"><span style="width:31%"></span></div></div>
+      <div class="pp"><div class="a" style="background:#c9b26b"></div><b>서점 주인</b><div class="muted">호감 50</div><div class="bar2"><span style="width:50%"></span></div></div>
+      <div class="pp" style="display:grid;place-items:center;color:#8d8a99">관계도 보기 →</div>
+    </div>
+    <div class="h">최근 기록</div>
+    <div class="card list">
+      <div class="it"><span class="who">미오</span><span>당신을 ‘책 도둑’이라 부르기 시작.</span></div>
+      <div class="it"><span class="who">하진</span><span>미오에게 당신 이야기를 캐물었다.</span></div>
+    </div>
+    <div class="h">도구</div>
+    <div class="grid">
+      <button class="tile"><b>지난 대화 분석</b><small>예전 응답 채우기</small></button>
+      <button class="tile"><b>갈래 보기</b><small>분기 비교</small></button>
+      <button class="tile"><b>기억 돌보기</b><small>중복·오류 정리</small></button>
+      <button class="tile"><b>루네에게 묻기</b><small>기억에 대해 질문</small></button>
+    </div>
+  </div>
+
+  <div class="tp" id="t2"><div class="card muted">지금의 인물 위키(왼쪽 프로필 + 탭)를 그대로 써요. 목록 위에 검색, 카드에 호감 막대만 더해요.</div></div>
+  <div class="tp" id="t3"><div class="card muted">저장된 기록 / 실패한 기록 / 전체 기록(디버깅용)을 하나의 목록에 걸러 보기 칩으로 모아요.</div></div>
+
+  <div class="tp" id="t4">
+    <div class="card set">
+      <div class="it"><span class="t">얼마나 자세히 기억할까요?<div class="muted">자세할수록 비용이 조금 늘어요 <span class="term">(추적 수준)</span></div></span><select><option>보통</option><option>가볍게</option><option>자세히</option></select></div>
+      <div class="it"><span class="t">기록에 쓸 AI<div class="muted">싸고 빠른 모델이면 충분해요 <span class="term">(보조 모델)</span></div></span><select><option>Gemini Flash</option></select></div>
+      <div class="it"><span class="t">기록은 한국어로</span><span class="sw"></span></div>
+      <div class="it"><span class="t">연애 범위<div class="muted">남녀 · 여여 켜짐, 남남 꺼짐</div></span><button class="btn">바꾸기</button></div>
+    </div>
+    <details class="fold"><summary>이야기·인물 <span class="muted">· 상태창, 날씨·달력, 감정 배수, 성인 설정</span></summary><div class="in muted">지금 ‘설정’ 칸의 기능 카드들</div></details>
+    <details class="fold"><summary>비용·속도 <span class="muted">· 옛 대화 빼기, 앞부분 재사용(캐시), 위키 위치</span></summary><div class="in muted">캐시 관련 설정 모음 + 캐시에 미치는 영향 표시</div></details>
+    <details class="fold"><summary>고급 <span class="muted">· 저장소, 임베딩, 프롬프트, 가져오기, 되돌리기</span></summary><div class="in muted">지금의 ‘고급: 기록·기억 넣기 세부 설정’ 그대로</div></details>
+  </div>
+</section>
+</div>
+<script>
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-s]').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===b.dataset.s));});
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.tp').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));});
+</script>
+</body>
+</html>

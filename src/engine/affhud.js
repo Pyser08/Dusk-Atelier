@@ -61,6 +61,16 @@ export function uninstallHud(ch) {
 
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : null; };
 
+// 인물별 호감도(2.4.0): 이름(또는 별명)이 정확히 맞는 위키 문서의 사용자에 대한 affinity.score만. 없으면 null(다른 인물 값을 가져오지 않는다)
+export function readPotAffinityFor(wiki, names = []) {
+  const want = new Set(names.map((x) => String(x ?? "").trim().toLowerCase()).filter(Boolean)); if (!want.size) return null;
+  const docs = Array.isArray(wiki?.documents) ? wiki.documents : Object.values(wiki?.documents ?? wiki?.scope?.documents ?? {});
+  let best = null;
+  for (const d of docs) { if (![d?.title, ...(d?.aliases ?? [])].some((x) => want.has(String(x ?? "").trim().toLowerCase()))) continue;
+    for (const m of d?.metrics ?? []) { if (m?.slotId !== "affinity.score" || !(!m.targetRefs?.length || m.targetRefs.includes("actor:user"))) continue; const value = num(m.value); if (value === null) continue;
+      const at = String(m.updatedAt ?? d.updatedAt ?? ""); if (!best || at > best.at) best = { value, delta: num(m.lastDelta) ?? 0, at }; } }
+  return best;
+}
 // 리스폿 위키에서 호감도 수치를 찾는다. 대상은 사용자에 대한 affinity.score. 캐릭터 이름과 맞는 문서를 먼저 고른다.
 export function readPotAffinity(wiki, charName = "") {
   const docs = Array.isArray(wiki?.documents) ? wiki.documents : Object.values(wiki?.documents ?? wiki?.scope?.documents ?? {});

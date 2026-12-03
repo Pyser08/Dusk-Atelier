@@ -1,3 +1,46 @@
+## [설계 보관] 12-02 2.4.0 장기기억 화면 개편 + 새 기능 (목업만, 코드 미착수) — 브랜치 feat/2.4.0-newUI
+- 사용자와 목업으로 확정 → **`HandOff/NEWUI-2.4.0.md`** 가 기준(결정·항목 매핑·새 기능·작업 순서). 목업: `docs/mockups/_app/memory-new.html`(실제 앱 위에 장기기억 본문만 교체, `node tools/mockup-app.mjs`로 app.js 생성 후 site 서버 5181).
+- 확정: 배경만 단색(차콜, 글래스 유지) · 장기기억 머리 카드+한눈에/인물/설정 · 인물 B안(기본 이미지·퍼스널 컬러·오른쪽 이동 막대·원본 항목 전부) · 관계 칸(모든 관계 줄·친밀도 고리·인간적/이성적 마주 보기·방향별 감정) · 설정 묶음 9개 · 탄성 애니메이션.
+- 새 기능 설계: 이야기 뒤에서(엿보기·복선) · 인물 목표(유저 상대 행동은 주사위·다음 입력 위임 둘 다 금지 → 관계·페르소나로 판단) · 모순 성격대로 풀기(memorytrust 재사용).
+- 홈 개편은 보류. 버전·배포 없음.
+- [x] 작업 1 단색 배경(12-02): 설정 › 플러그인 꾸미기 › 모양 › 글래스 배경(차콜 기본·잉크·그래파이트·포레스트·에스프레소·빛 번짐), 어두운 모드 글래스에서만, 창 투명도 따름. 다음: 작업 2 장기기억 머리 카드.
+- [x] 작업 2 완료(12-02): mhome.js 머리 카드(.rb-mh: 제목·사용 스위치·숫자 4·막대·할 일 줄[꺼짐/멈춤/빈칸/미처리/다 됨]+분석 버튼·임베딩 안내 띠 안으로)·칸 한눈에/인물/설정·도구 6개(기록 로그=실패+전체 메뉴)·인물 카드(buildRelMap)·빠른 설정 3개, CSS mhomecss.js. 빠른 설정 '불투명도'. e2e 원래부터 실패: run-smoke 4(감정 카드·게이지), run-memextra 4, run-username 1, run-erosync-ui — 이번 변경과 무관(옛 화면에서도 같음). 🎯·🎭는 작업 7. 다음: 작업 3 설정 칸 묶음.
+- [x] 작업 3 + 위키 연결(12-02): 설정 칸 9묶음(mhomeset.js: 제목·id로 줄을 상자에 옮김, 바로가기 줄, .rb-mem-options 감싸기 유지) · 메인 '인물' 칸 → '위키'(큰 인물 위키 단추 + 세계·상황·시간선·관계도·나) · 위키 연결 engine/wikilinks.js(인물·장소·물건·세력·목표·소문·장면·관계 색인, tests/wikilinks) + ui wikilinkui.js(🔗 연결 칩, 누르면 그 항목으로) → 인물 위키 맨 위, 세계 문서마다 '🔗 연결'(다른 곳에서 오면 펼침·강조), 목표 머리·소문 이름 → 인물 위키, 관계도 인물 패널. 화면 전용(요청·캐시 영향 없음). 기능 찾기 경로 '기억 옵션' → 새 묶음 이름. e2e run-mem-trim·run-potpage·run-memextra 위치 확인을 새 배치로 고침.
+- [x] 12-02 신고·버그·작업 4:
+  - 신고 #64(Gemini 400 마지막 칸 assistant): engine/appendledger 고정 지침 옮긴 뒤 끝이 assistant면 옮기지 않음. tests/appendledger.
+  - 신고 #63(건의, 약점이 한 장면에 생김): humanitems 성감대 단계 한 번에 +1, 새 부위 최대 2 + 기록기 규칙 문구. tests 3곳 기대값 갱신.
+  - 가칭 인물: engine/tempname.js(가칭 판별·[T#] 코드·이름 밝혀지면 옮기기/합치기·분석 결과 맨 가칭 → 코드 이름) + temprule.js(기록기 규칙, 가칭 있을 때만). memoryapply·recorder·memoryprompt, 애드온 턴 뒤 autoMergeSame에서 settle→assign. tests/tempname.
+  - '관련 없음' 과다: memoryusage 속성 기록(side) 제외, 요청 전엔 나누지 않음, 이름 '이번 장면엔 안 씀'.
+  - 작업 4 인물 위키 B안: personv2 heroB(위 전체 폭 캐릭터 카드·charimg.charPortrait 240×320 초상·소속·소개·태그·수치 4) · 🎯 목표 탭 · 이동 막대 아이콘+이름(personbcss.js). 퍼스널 컬러는 작업 6.
+- [x] 12-03 신고 #73(#72는 기능 건의 — 수치 파일 내보내기, 사용자 판단으로 보류): Gemini 4 이어붙이기가 매 요청 '새로 시작' → 지난 턴 Dusk 메모 자리가 사라져 캐시 53%에서 끊김. 지난 턴 말을 memo로 못 찾으면 리셋하던 것 → 글 내용 키(textKey)로도 찾고 memo만 바뀐 경우 기록을 새 키로 옮김(engine/appendledger, 저장 형식에 firstT·byText 추가 — 옛 저장은 그대로 읽힘). 리셋 이유(첫 대화가 바뀜/지난 턴 말을 못 찾음)를 진단에 표시. 원인 확정은 못 함(신고자 진단에 이유가 보이면 확인).
+- [x] 12-03 신고 #71·#61 + 메인 전달 점검:
+  - #71: 신고자 '월경·임신 기록' 꺼짐(전체 기록에 남아 있었음). 찾기 어려워서 장기기억 › 설정 › 성인에 스위치(인물 위키 설정 features.openness.cycle + sexualDesireEnabled를 그대로 바꿈), 성인 탭 월경 상자에 '켜기', 꺼짐 안내 문구에 '임신도 안 굴림·켜는 곳'.
+  - #61 다시: 고치기 전에 상의·하의에 '속옷'만 저장된 값이 남아 겹침 → memextra.cleanOutfit(읽을 때 속옷 칸으로 옮김/지움).
+  - 메인 전달: 기본 성격(요약·기질·가치·성향 6축)이 정리 노트(Director)에만 넘어가 빠지는 턴이 있었음 → engine/coresection.js [Character core] 장면 인물만(뚜렷한 성향만 영어 낱말로). 성인 프로필의 성적 욕망·이상성향 글 140→260자.
+- [x] 12-03 신고 #65·#67·#68·#69·#70 (커밋만, 배포 안 함):
+  - #70 ② 신고 사진: shotpack이 창 요소(div)를 window로 써 createObjectURL 오류 → winOf + FileReader 대체. tests/shotpack.
+  - #70 ①·#67: Gemini 4 내부 이름(carbon·argon·neon·hydrogen) 요청도 Gemini로 판정(engine/gemtail readLogs) → 캐시 맞춤이 켜짐. tests/cacheview.
+  - #67·#68: 응답 사이 5분 넘게 떨어지면(앱이 다시 켜져 비교 기록 없음 포함) 판정 'cold' — 0%가 정상이라고 안내. 저장된 마지막 기록 시각으로 간격 계산(data/cacheview).
+  - #69: 요청 기록에서 응답을 3번 연속 못 찾거나 권한이 꺼져 있으면 ⚡ 상자가 안 뜨는 이유를 화면 알림으로 한 번.
+  - #65: lines 없는 JSON 답({"status":…})은 failureKind 'json' → {"lines":[…]} 형식으로 다시 묻기. 어제 넣은 OUTPUT_RULE이 JSON 출력 지시와 부딪혀(NONE·코드 블록) 길이 규칙만 남김. 신고자는 v2.3.1 — 업데이트 안내.
+- [x] 12-02 숨은 영어 이름 engine/altnames.js: 로어북에서 그 인물 이름이 든 항목의 영어 키 + 에셋·로어북 영어 단어 중 한글 읽기(hangulReadings)가 같은 것. 저장하지 않고 그때마다 계산(화면·요청에 안 씀). 초상 자동 선택·고르기 창 '이 인물'·상태창 사진(namelinks)에 씀. tests/altnames.
+- [x] 12-02 초상 고르기: 초상을 누르면 portraitpick.js(에셋 관리 groupAssetsByChar 그대로 — 캐릭터별 → 복장별, 그 인물 묶음 먼저 펼침, 이름이 안 맞으면 전부 펼침) → folder.extra.portrait[이름]={p,n}. 자동 규칙 charimg.autoPortrait: 그 인물 이름이 든 에셋 중 'default' 포함·이름 가장 짧은 것 → 봇 대표 이미지(봇 본인) → 예전 규칙. tests/portrait. 한계: 한글 위키 이름 ↔ 영어 에셋 이름이면 자동이 못 찾음(별칭에 영어 이름이 있으면 찾음).
+- [x] 12-02 인물 위키 목업 구조로 다시(B4): 왼쪽 열 없앰(관계 한눈에 → 관계 탭 '모든 관계' 카드 줄, 수치 한눈에 → 기본 탭 '수치' 상자) · 캐릭터 카드(큰 초상·머리줄·태그·버튼 밖으로·수치 막대 4) · 큰 탭(아이콘·이름·설명) · subtabs splitItems(상자 하나 = 이동 막대 칸, 상자 밖 글은 다음 상자에) · 신상 상자 · 성향 상자(양끝 이름·3열) · 수치 카드 격자 · 상자 설명 · 관계 탭 접는 묶음 → 상자 나열 · 연결 상자는 목표 탭으로.
+  바꾸기 전/후 화면 목록 비교: 빠진 상자 없음(예전 왼쪽 열 2개만 탭 안으로). e2e 기대값 갱신: run-memextra 탭 이름, run-erosync-ui 탭 이름.
+- [x] 12-02 작업 4 나머지 ~ 7 (설계 문서 작업 순서 끝):
+  - 4: 위키 상자 맞춤 모양(personv2 decorateBoxes·infotab 성격 카드·믿음≠실제·갈등 단계, personbcss.js).
+  - 5: 관계 칸 B4 — 모든 관계 카드 줄·relMeter 마주 보기·방향별 feelCard 2개(personv2 layoutB).
+  - 6: 퍼스널 컬러 engine/pcolor.js(보정 tonesOf·setColor) · 기록기 color 줄(memextra COLOR_STAGE1, 색 없는 인물만 noColor) · 위키 색 줄·바꾸기·페이지 강조색 · 메인 인물 카드.
+  - 7: engine/storyplus.js — 1단계 줄 behind·nextstep·vs·revealed·daymood·inner·promise·brood·likes·value(+목표 줄 kind·why) → folder.extra.plus · storySection(요청: 다음 행동·복선·비밀 무게·모순·사람다움·주사위 맨 끝, 턴 고정 난수) · contradictionsOf/setConflict.
+    화면 plusui.js: 기록 보기 🎭 뒤에서 칸(흐림·엿보기·복선·들킴·지우기) · 목표 탭(다음 행동·주사위 기록·이력·잠금·모순 카드 방식 고르기) · 마음 탭 '오늘의 마음' · 메인 한눈에 🎯·🎭(세션 기준 새로 n개).
+    설정(목표·전개 묶음): 이야기 뒤에서(끔/가끔/자주, 기본 가끔) · 복선으로 넣기 · 목표대로 행동하기(기본 보통) · 목표 주사위 · 난이도 · 모순 풀기(기본 성격대로) · 사람다움 더하기(기본 켬).
+    D: fairplay '유저 행동·말을 쓰지 말 것' 줄 삭제(전용 스위치 없음).
+    상세 칸 '관계'는 뺌(인물 위키 › 관계로), DETAIL_TABS 이모지.
+  - 일부만/안 함: E-4 상한은 기본값만(화면 없음, settings.inject.plusCaps), E-6 관계 타임라인은 기존 '관계 온도' 카드로 대신, F-1 잊음은 기존 '흐릿한 기억' 표시, F-9 둘만의 것은 기존 추억, F-10 그리움은 '다시 나옴' 줄에 한 마디, F-11 소문 왜곡은 told 줄 안내만. 관계도 노드 색은 성별 색 유지(퍼스널 컬러 미적용).
+  - 캐시 영향: 기록기(보조 모델) 1단계 지침이 켠 기능만큼 길어짐(약 200~400토큰). 본 요청 기억 블록에 [Dusk Story] 단락 추가 — 장면 인물·새 항목이 바뀔 때만 바뀌고 주사위 줄만 매 턴 바뀜(단락 맨 끝).
+  - 열린 이슈(미처리): #21 Jev 타임아웃 UI·[Dusk.wiki] 자리표시자(건의), #20 긴 채팅 임베딩 모바일 멈춤.
+  - 남은 것: 안내서 docs/site/guide의 '기억 옵션' 28곳(릴리스 때 같이), 요청에 연결 정보 넣기(캐시 영향 검토 필요)는 안 함.
+
 ## [배포] 12-01 장기기억 1.0.6 (애드온만) — 신고 #54 재확인
 - Gemini 판정이 요청 안의 '[Dusk Memory' 표식에 기대서, 기억 블록 없는 요청(기억 끔·새 채팅·채팅 끔)은 판정 못 함 → 캐시 맞춤 안 켜짐(위키 afterSystem이면 매 턴 깨짐). 앞서 '기억 스위치 꺼도 캐시 맞춤 됨'이라 안내했던 것은 이 고침 전엔 틀렸음.
 - 고침: engine/gemtail readLogs(needUsage 인자: 판정만 할 땐 응답 토큰 불필요, 가장 이른 요청), data/gemtail check()는 표식 없으면 st.needle(직전 요청의 내 말)로, track도 sentAt·needle 남기고 판정 호출(기다리지 않음). tests/gemtail 2개.

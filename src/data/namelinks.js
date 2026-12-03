@@ -2,6 +2,7 @@
 //  · 캐릭터 상태창: 본문 인물 이름에 링크(설정 inject.nameLinks, 기본 켜짐) — 얼굴 사진은 봇 이미지·에셋에서
 //  · 장면 상태창: 응답 아래(로어북 버튼 위)에 날짜·시간·장소·날씨·등장인물(설정 inject.scenePanel, 기본 켜짐)
 // 메시지마다 불리므로 지금 채팅 폴더·설정은 3초 동안 재사용하고, 상태창 HTML은 인물별로 한 번만 만든다.
+import { hiddenNames, loreAndLabels } from "../engine/altnames.js";
 import { readChar, readChat } from "./apiread.js";
 import { userTexts, isUserText } from "../engine/msgrole.js";
 import { statusCardHtml, linkNames, NAMECARD_CSS } from "../engine/namecard.js";
@@ -89,7 +90,7 @@ export function createNameLinks(memory, api = null, { thoughts = null } = {}) { 
     const imgs = new Map();
     // 신고 #5: 사진은 첫 표시 때 모두 기다리지 않는다 — 화면 위 방식은 그 인물 상태창을 열 때, 펼침 방식은 붙이기 전에
     const thumbs = new Map();
-    const thumb = (d) => { if (!api || !character) return Promise.resolve(); if (!thumbs.has(d.id)) thumbs.set(d.id, charThumb(api, character, [d.title, ...(d.aliases ?? [])]).catch(() => null).then((u) => { if (u) { imgs.set(d.id, u); htmls.delete(d.id); } })); return thumbs.get(d.id); };
+    const thumb = (d) => { if (!api || !character) return Promise.resolve(); if (!thumbs.has(d.id)) thumbs.set(d.id, charThumb(api, character, (() => { const ns = [d.title, ...(d.aliases ?? [])]; try { return [...ns, ...hiddenNames(ns, loreAndLabels(character))]; } catch { return ns; } })())   /* 2.4.0 숨은 영어 이름으로도 사진 찾기 */.catch(() => null).then((u) => { if (u) { imgs.set(d.id, u); htmls.delete(d.id); } })); return thumbs.get(d.id); };
     const thumbAll = () => Promise.all(docs.map(thumb));
     const htmls = new Map(), cardOf = (d) => { if (!htmls.has(d.id)) htmls.set(d.id, statusCardHtml(f, d, { when, status: inj.status !== false, img: imgs.get(d.id) ?? null, thoughts: (() => { try { return thoughts?.()?.tabFor?.([d.title, ...(d.aliases ?? [])]) ?? ""; } catch { return ""; } })() })); return htmls.get(d.id); };
     byId = new Map(docs.map((d) => [d.id, d]));

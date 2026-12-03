@@ -14,6 +14,12 @@ import { userCycleState, userCycleText, userFemale } from "../../../engine/userc
 import { cyclePaused } from "../../../engine/cyclegender.js";
 import { marksCard, compatCard, statusCard, fertilityCard, outfitCard, raceCard, diaryCard } from "./extracards.js";   // 0.3.22 몸 흔적·궁합
 import { subTabs } from "./subtabs.js";
+import { charPortrait, autoPortrait } from "../../../data/charimg.js";
+import { openPortraitPicker } from "./portraitpick.js";
+import { hiddenNames, loreAndLabels } from "../../../engine/altnames.js";
+import { colorOf, tonesOf, setColor } from "../../../engine/pcolor.js";
+import { linkBox, goLink } from "./wikilinkui.js";
+import { goalBoxes, mindBoxes } from "./plusui.js";
 import { lustCard, moodCard, bodyCard, humanCard, heatOf, heatFx, compareCard } from "./lifecards.js";
 import { eroLoad, eroInfoCard, eroSumCard, eroPairCard, eroPartnerCards, eroSummaryCard } from "./erosyncwiki.js";
 import { eroPerson, eroPersonByName } from "../../../engine/erosyncview.js";
@@ -30,7 +36,7 @@ import { keyOf, intimacyOf, setIntimacy, INTIM_MAX, INTIM_WORDS, setUserNames, n
 
 const TONE = { formal: "존댓말", casual: "반말", mixed: "섞어 씀" };
 // 인간다움 탭 재편(11-21 확정안): 요약 / 기본(성격·수치·상태이상·옷차림·종족) / 마음(감정·사람다움) / 관계(관계·마음 흐름) / 기억(기록 묶음·일기·이야기 기록) / 성인(따로)
-const TABS = [["sum", "요약"], ["base", "기본"], ["mind", "마음"], ["rel", "관계"], ["mem", "기억"], ["nsfw", "성인"]];
+const TABS = [["sum", "요약"], ["base", "기본"], ["mind", "마음"], ["rel", "관계"], ["goal", "🎯 목표"], ["mem", "기억"], ["nsfw", "성인"]];
 const OLD_TAB = { info: "base", log: "mem" };   // 예전에 열어 둔 탭 이름
 const GRADE_TIP = { A: "가장 중요한 순간", B: "중요한 순간", C: "보통", D: "사소한 일" };
 const batchim = (w) => { const c = String(w ?? "").trim().slice(-1).charCodeAt(0); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 > 0; };
@@ -241,8 +247,9 @@ export function personTabs(env, parts) {
     }).then((v) => v && save((fo) => { editBond(fo, b.id, v); }, "고쳤어요."))) }),
       btn("지우기", { size: "sm", onClick: async () => { if (await confirmDialog(ctx.win, { title: "이 추억을 지울까요?", body: b.moment, ok: "지우기", danger: true })) save((fo) => { ignoreHuman(fo, "bond", b); deleteBond(fo, b.id); }, "지웠어요."); } })));
   const beliefItem = (b) => h("div", { class: ["rb-wk2-belief", !b.open && "done"] },
-    h("small", null, b.open ? `${topic(shown(b.who))} 이렇게 알고 있어요` : `${subj(shown(b.who))} 잘못 알던 것 · 풀림`), h("b", null, `“${b.thinks}”`),
-    h("small", null, "실제로는"), h("span", null, b.truth), b.by ? h("small", { class: "rb-muted" }, `${subj(shown(b.by))} 그렇게 말했어요`) : null,
+    // 2.4.0 B안: 믿는 것 ≠ 실제
+    h("div", { class: "rb-pb-vs" }, h("div", null, h("small", null, b.open ? `${subj(shown(b.who))} 믿는 것` : `${subj(shown(b.who))} 잘못 알던 것 · 풀림`), h("b", null, `“${b.thinks}”`)),
+      h("span", { class: "op", "aria-hidden": "true" }, b.open ? "≠" : "✓"), h("div", { class: "t" }, h("small", null, "실제로는"), h("b", null, b.truth))), b.by ? h("small", { class: "rb-muted" }, `${subj(shown(b.by))} 그렇게 말했어요`) : null,
     h("div", { class: "rb-wk2-acts" }, btn("고치기", { size: "sm", onClick: () => editHuman("belief", b) }), b.open ? btn("진실을 알았어요", { size: "sm", onClick: () => save((fo) => { resolveBelief(fo, b.id); }, "풀린 것으로 표시했어요.") }) : null,
       btn("지우기", { size: "sm", onClick: async () => { if (await confirmDialog(ctx.win, { title: "이 오해 기록을 지울까요?", body: b.thinks, ok: "지우기", danger: true })) save((fo) => { ignoreHuman(fo, "belief", b); deleteBelief(fo, b.id); }, "지웠어요."); } })));
   // ⑦ 갈등·사과·앙금
@@ -253,6 +260,8 @@ export function personTabs(env, parts) {
     return h("div", { class: ["rb-wk2-rift", closed && "done", `s-${rf.state}`] },
       h("div", { class: "rb-wk2-tline" }, h("small", { class: "rb-wk2-badge st" }, RIFT_STATE[rf.state] ?? rf.state), grudge ? h("small", { class: "rb-wk2-badge gr" }, grudge + (rf.who ? ` · ${shown(rf.who)}` : "")) : null),
       h("span", { class: "t" }, rf.about),
+      // 2.4.0 B안: 안 풀림 → 사과함 → 화해함 단계
+      h("ol", { class: "rb-pb-steps" }, ["open", "apologized", "resolved"].map((k, i, a) => h("li", { class: [a.indexOf(rf.state) > i && "d", rf.state === k && "on"] }, RIFT_STATE[k]))),
       h("div", { class: "rb-wk2-acts" }, btn("고치기", { size: "sm", onClick: () => editHuman("rift", rf) }), closed ? null : btn("풀렸어요", { size: "sm", onClick: () => save((fo) => { resolveRift(fo, rf.id); }, "화해한 것으로 표시했어요.") }),
         btn("지우기", { size: "sm", onClick: async () => { if (await confirmDialog(ctx.win, { title: "이 갈등 기록을 지울까요?", body: rf.about, ok: "지우기", danger: true })) save((fo) => { ignoreHuman(fo, "rift", rf); deleteRift(fo, rf.id); }, "지웠어요."); } })));
   };
@@ -370,6 +379,23 @@ export function personTabs(env, parts) {
     const chips = h("div", { class: "rb-wk2-bchips", role: "group", "aria-label": "누구와의 관계를 볼까요?" }, people.slice(0, 20).map((x) => h("button", { type: "button", class: ["rb-wk2-sidewho", loverWith(x.name) && "lover", gcls(x.name)], "aria-pressed": x.name === other ? "true" : "false", onClick: () => { withSel[pk] = x.name; paint(); } },
       avatar(shown(x.name), ""), h("span", { class: "t" }, h("b", null, shown(x.name), loverWith(x.name) ? " 💗" : ""), h("small", { class: "rb-muted" }, [tieText(x.name), u2(x.name) ? "짝사랑" : ""].filter(Boolean).join(" · ")), miniBars(x.name)))));
     const talkTxt = [v.talk.ab?.call, v.talk.ba?.call].filter(Boolean).map((c) => `“${c}”`).join(" · ");
+    // 2.4.0 B안 관계 칸: 맨 위 '모든 관계' 카드 줄(고르면 아래 전체가 그 사람과의 관계) → 두 사람 마주 보기(친밀도 고리·호감 마주 보는 막대) → 방향별 감정 상자 2개
+    if (lay === "B4") {
+      const num = (n, l, c) => h("span", { class: "n", style: `--c:${c}` }, h("b", null, n == null ? "—" : String(n)), h("small", null, l));
+      const relCards = h("div", { class: "rb-pb-relbar" },
+        h("div", { class: "lead" }, h("b", null, `${me}의 모든 관계`), h("small", { class: "rb-muted" }, "카드를 누르면 아래가 그 사람과의 관계로 바뀌어요")),
+        h("div", { class: "opts", role: "group", "aria-label": "누구와의 관계를 볼까요?" }, people.slice(0, 30).map((x) => { const vx = pairView(f, selfNames, x.name, now);
+          return h("button", { type: "button", class: ["rb-pb-rt", loverWith(x.name) && "lover", gcls(x.name)], "aria-pressed": x.name === other ? "true" : "false", onClick: () => { withSel[pk] = x.name; paint(); } },
+            avatar(shown(x.name), ""), h("span", { class: "nm" }, h("b", null, shown(x.name), loverWith(x.name) ? " 💗" : ""), h("small", null, tieText(x.name) || (u2(x.name) ? "짝사랑" : "관계 미정"))),
+            h("span", { class: "nums" }, num(vx.feel.ba?.stored?.affection != null ? vx.feel.ba.tags.affection : null, "인간적", "#ff9ac9"), num(vx.feel.ba?.stored?.attraction != null ? vx.feel.ba.tags.attraction : null, "이성적", "#e08bff"), num(intimacyOf(f, me, x.name, now).v, "친밀", "#7fb8ff"))); })));
+      // 2.4.0: 접는 묶음 대신 상자를 하나씩(이동 막대에 상자마다 칸) — 관계 상태·연표·짝사랑·호칭·사람 앞·수치·추억·갈등·기대·오해·Erosync 전부 그대로
+      void talkTxt;
+      return h("div", { class: ["rb-wk2-pane", "lay-b", "rb-pb-rel"] }, relCards,
+        h("section", { class: "rb-wk2-card rb-pb-face", style: "--k:#ff8cc0" }, h("div", { class: "rb-wk2-ch" }, h("b", null, `👥 ${me} ↔ ${shown(other)}`)), relMeter(v, other)),
+        feelCard(v, other, false), feelCard(v, other, true),
+        P.stage, P.lover, P.tl, P.unreq, P.talk, P.faceEmpty ? null : P.face, P.nums, P.bonds ?? card("둘만의 추억", h("p", { class: "rb-muted" }, "아직 없어요. 둘에게 의미 있는 순간이 생기면 쌓여요."), btn("+ 추가", { size: "sm", onClick: () => addHuman("bond", other) })), P.rifts, P.exp, P.beliefs, P.ero,
+        emptyRow(P), relDel(other), hint());
+    }
     const groups = [
       acc("feel", "감정", [`${me} ↔ ${shown(other)}`], [h("div", { class: "rb-wk2-grid2" }, feelCard(v, other, false), feelCard(v, other, true))]),
       acc("state", "관계 상태", [loverWith(other) ? "💗 애인" : null, tieText(other) || null, P.unreq ? "짝사랑" : null, P.tl ? `연표 ${P.tl.querySelectorAll("li").length}` : null], [P.stage, P.lover, P.tl, P.unreq]),
@@ -396,7 +422,7 @@ export function personTabs(env, parts) {
   };
   // 세부 탭(PC 왼쪽 레일 · 모바일 아래 반원 다이얼). 고른 세부 탭은 인물·탭마다 기억
   const subSel = (m.wkSub ??= {});
-  const sub2 = (tab, items) => subTabs(ctx, subSel, `${pk}|${tab}`, items, { label: "세부 탭" });
+  const sub2 = (tab, items) => subTabs(ctx, subSel, `${pk}|${tab}`, items, { label: "세부 탭", split: lay === "B4", iconOf: (t) => (BOX_ICON[t] ?? Object.entries(BOX_ICON).find(([k]) => t.startsWith(k + " "))?.[1])?.[0] });   // 2.4.0 B안: 상자마다 이동 막대 칸
   const relation = () => sub2("rel", [{ id: "rel", label: "관계", icon: "💞", hint: "관계·감정·호칭·추억", n: people.length, render: relation0 }, doc && { id: "mood", label: "마음 흐름", icon: "🌊", hint: "온도 추세·보고 싶음·질투·기념일", render: () => moodCard(env, card, doc) }]);
   const relation0 = () => {
     if (lay === "A") return layoutA();
@@ -413,7 +439,7 @@ export function personTabs(env, parts) {
   const go = (tab, w) => { if (w) withSel[pk] = w; tabs[pk] = tab; paint(); root.scrollIntoView?.({ block: "start" }); };
   const info0 = () => h("div", { class: "rb-wk2-pane" }, typeof parts.info === "function" ? parts.info(go) : (parts.infoBlocks ?? []).filter(Boolean), null);
   // 상세 정보를 세부 탭으로: 성격(기본 성격·수치) / 감정 / 사람다움 / 기록(기록 묶음·비어 있는 항목·위키 패널). 카드의 data-sec로 나눈다
-  const INFO_SUB = (sec) => (sec === "prof" || sec === "num" ? "prof" : sec === "emo" ? "emo" : "rec");
+  const INFO_SUB = (sec) => (sec === "prof" || sec === "num" || sec === "axes" || sec === "id" ? "prof" : sec === "emo" ? "emo" : "rec");
   // 상세 정보는 한 번만 그려서 카드를 구역별로 나눈다(예전엔 구역마다 다시 그려 같은 계산이 3번 돌았다)
   let infoCache = null;
   const infoPart = (which) => {
@@ -427,7 +453,17 @@ export function personTabs(env, parts) {
     if (!grid) return which === "prof" ? el : null;
     return h("div", { class: "rb-wk2-pane" }, h("div", { class: "rb-wk3 rb-wk3-solo" }, h("div", { class: "rb-wk3-grid" }, parts[which])));
   };
-  const base = () => doc ? sub2("base", [meCard() && { id: "me", label: "나", icon: "🪪", hint: "페르소나 이름·설명", render: () => h("div", { class: "rb-wk2-pane" }, meCard()) }, { id: "prof", label: "성격·수치", icon: "🧭", hint: "기본 성격과 수치", render: () => infoPart("prof") },
+  // 2.4.0 목업 '신상': 기록된 것만(이름·별칭·성별·소속·종족·생일·나를 부르는 말·나와의 관계)
+  const idCard = () => {
+    const ex = extraOf(f), race = Object.entries(ex.race ?? {}).find(([k]) => selfNames.some((n) => nk(n) === k))?.[1];
+    const bday = Object.entries(ex.cal?.bday ?? {}).find(([k]) => selfNames.some((n) => nk(n) === nk(k)))?.[1];
+    const g = f.gender?.[doc?.id]?.g ?? f.orient?.[nk(me)]?.g;
+    const vu = (() => { try { return pairView(f, selfNames, "{{user}}", now); } catch { return null; } })();
+    const rows = [["👤", "이름", [shown(me), ...(doc?.aliases ?? []).slice(0, 3)].join(" · ")], ["⚧", "성별", g === "f" ? "여" : g === "m" ? "남" : ""], ["🏫", "소속", String(person.faction ?? "").trim()],
+      ["🧬", "종족", race?.custom || race?.label || ""], ["🎂", "생일", bday?.md ?? (typeof bday === "string" ? bday : "")], ["💬", "나를 부르는 말", vu?.talk?.ab?.call ?? ""], ["🤝", "나와의 관계", tieText("{{user}}")]].filter(([, , v]) => v);
+    return card("신상", h("ul", { class: "rb-pb-ikv" }, rows.map(([i, l, v]) => h("li", null, h("span", { class: "i", "aria-hidden": "true" }, i), h("div", null, h("small", null, l), h("b", null, v))))));
+  };
+  const base = () => doc ? sub2("base", [{ id: "id", label: "신상", icon: "🪪", render: () => h("div", { class: "rb-wk2-pane" }, idCard()) }, meCard() && { id: "me", label: "나", icon: "🪪", hint: "페르소나 이름·설명", render: () => h("div", { class: "rb-wk2-pane" }, meCard()) }, { id: "prof", label: "성격·수치", icon: "🧭", hint: "기본 성격과 수치", render: () => infoPart("prof") },
     { id: "cond", label: "상태이상", icon: "🤒", hint: "컨디션·취함·부상·감기 등 지금 상태", render: () => statusCard(env, card, doc) },
     { id: "outfit", label: "옷차림", icon: "👗", hint: "부위별 옷·액세서리(삽화용 상세)", render: () => outfitCard(env, card, doc) },
     { id: "race", label: "종족", icon: "🧬", hint: "종족 체질·발정기·몸 모형", render: () => raceCard(env, card, doc) }].filter(Boolean)) : h("div", { class: "rb-wk2-pane" }, meCard(), info0());
@@ -436,8 +472,23 @@ export function personTabs(env, parts) {
     return card("🪪 나 (페르소나)", [h("b", { class: "rb-wk2-p" }, md.name || "이름 없음"), md.desc ? h("p", { class: "rb-wk2-p", style: "white-space:pre-wrap" }, md.desc) : h("p", { class: "rb-muted" }, "페르소나 설명이 비어 있어요."),
       h("small", { class: "rb-muted" }, "리스 페르소나에서 고치면 다음 응답 때 따라 바뀌어요. 요청에는 넣지 않아요(기록 AI가 나를 대신 쓰지 않게).")], null, "rb-me-doc"); };
   const mind = () => doc ? sub2("mind", [{ id: "emo", label: "감정", icon: "💗", hint: "상대별 감정", render: () => infoPart("emo") },
-    { id: "human", label: "사람다움", icon: "🧩", hint: "말버릇·습관·꿈·비밀", render: () => h("div", { class: "rb-wk2-pane" }, humanCard(env, card, doc, "human")) }]) : h("div", { class: "rb-wk2-pane" }, h("p", { class: "rb-muted" }, "인물 문서가 생기면 감정·사람다움이 여기에 보여요."));
-  const tabBody = (k) => (k === "base" ? base() : k === "mind" ? mind() : k === "nsfw" ? nsfw() : k === "mem" ? log() : relation());   // Erosync 8가지 성향은 성인 탭의 Erosync 카드
+    { id: "human", label: "사람다움", icon: "🧩", hint: "말버릇·습관·꿈·비밀", render: () => h("div", { class: "rb-wk2-pane" }, humanCard(env, card, doc, "human")) },
+    // 2.4.0 F 사람다움 더하기: 기분·피로·말과 속·약속·곱씹기·취향·선(기록된 것이 있을 때만)
+    ...(() => { const bx = mindBoxes(env, card, selfNames); return bx.length ? [{ id: "plus", label: "오늘의 마음", icon: "🌤️", hint: "기분·피로·약속·곱씹기·취향·선", render: () => h("div", { class: "rb-wk2-pane rb-wk2-cards" }, bx) }] : []; })()]) : h("div", { class: "rb-wk2-pane" }, h("p", { class: "rb-muted" }, "인물 문서가 생기면 감정·사람다움이 여기에 보여요."));
+  // 2.4.0 🎯 목표 탭: 이 인물의 목표(세계 › 목표 기록) + 남의 목표에 이 인물이 나온 것
+  const goals = () => {
+    const e = extraOf(f), mine = Object.values(e.goals ?? {}).filter((g) => selfNames.some((n) => nk(n) === nk(g.name))).flatMap((g) => g.list ?? []);
+    const ST = { active: ["진행 중", "#6f9dff"], done: ["이룸", "#3fcfa6"], dropped: ["접음", "#9a9aa8"] };
+    const row = (x) => h("li", { class: "rb-pb-goal" }, h("div", { class: "t" }, h("b", null, x.goal), h("small", { class: "rb-muted" }, `${ST[x.status]?.[0] ?? "진행 중"}${x.first != null ? ` · #${x.first + 1}부터` : ""}`)),
+      h("span", { class: "rb-pb-gbar", style: `--c:${ST[x.status]?.[1] ?? "#6f9dff"}` }, h("i", { style: `width:${Math.max(4, Math.min(100, x.prog ?? 0))}%` })), h("em", null, `${x.prog ?? 0}%`));
+    const worldOn = env.idx?.settings?.inject?.world === true;
+    return h("div", { class: "rb-wk2-pane" },
+      card("🎯 이 인물이 노리는 것", mine.length ? h("ul", { class: "rb-pb-goals" }, mine.map(row)) : h("p", { class: "rb-muted" }, worldOn || (env.idx?.settings?.inject?.goalAct ?? "normal") !== "off" ? "아직 드러난 목표가 없어요. 이야기에서 인물이 이루려는 일이 나오면 기록돼요." : "목표 기록이 꺼져 있어요. 장기기억 › 설정 › 목표·전개 › ‘목표대로 행동하기’나 ‘세계 탭’을 켜면 응답마다 모아요."),
+        btn("세계 › 목표에서 고치기", { size: "sm", onClick: () => { m.tab = "world"; m.worldSec = "goals"; env.redraw(); } })),
+      ...goalBoxes(env, card, selfNames, { local }),
+      linkBox(f, "person", me, (x) => goLink(ctx, x, { redraw: env.redraw }), { title: "🔗 연결된 항목 · 인물·장소·물건·목표·소문" }));
+  };
+  const tabBody = (k) => (k === "base" ? base() : k === "mind" ? mind() : k === "nsfw" ? nsfw() : k === "mem" ? log() : k === "goal" ? goals() : relation());   // Erosync 8가지 성향은 성인 탭의 Erosync 카드
   // NSFW 탭: Dusk 성인 항목(월경·임신, 성적 욕망·이상성향 후보) + Erosync 성적 항목(켜져 있을 때만). 항상 보인다.
   // 월경·임신 한눈에: 주기 띠(생리·가임기·오늘) + 다음 월경·배란까지 남은 날 / 임신이면 주차·출산 예정까지
   const dayN = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ""); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 : NaN; };
@@ -467,6 +518,8 @@ export function personTabs(env, parts) {
     const a = parts.adult ?? {};
     const cyc = doc && cyclePaused(env.folder, doc, cycleState()) ? (a.cyc ? h("p", { class: "rb-muted", style: "margin:0;white-space:normal" }, "지금은 몸이 남성이라 월경 주기를 멈춰 두었어요. 여성으로 바뀌면 다시 보여요.") : null) : a.cyc ? h("div", { class: "rb-mem-cycle", role: "note" }, h("b", null, "월경·임신 "), a.cyc.lines.join(" · "), a.cyc.date ? h("small", { class: "rb-muted" }, ` (${a.cyc.date} 기준)`) : null) : null;
     const note = (t) => h("p", { class: "rb-muted", style: "margin:0;white-space:normal" }, t);
+    // 신고 #71: 월경·임신 기록이 꺼져 있으면 그 자리에서 켜기
+    const cycOn = () => env.cycleOn ? null : btn("월경·임신 기록 켜기", { size: "sm", kind: "primary", onClick: () => run(ctx.memory?.flow?.settings?.().then((st) => { st.update((x) => { x.features ??= {}; x.features.openness ??= {}; x.features.openness.cycle = true; x.sexualDesireEnabled = true; }); env.cycleOn = true; ctx.toast("월경·임신 기록을 켰어요. 다음 응답부터 따라가요."); paint(); })) });
     // 값이 없어도 기본 칸은 보인다: 월경·임신 / 성적 욕망·이상성향 후보 / 성인 프로필
     const paused = doc && cyclePaused(env.folder, doc, cycleState());
     const cv = !paused && lay && a.cyc ? cycleViz() : null;
@@ -488,7 +541,7 @@ export function personTabs(env, parts) {
     if (!doc) return pane(nsfwStatusCard(env, card, doc), cycCard, adultCandCard(env, card, doc), nsfwCard(env, card, doc), nsfwTempCard(env, card, doc), nsfwTagsCard(env, card, doc));
     const zn = (env.folder?.nsfw?.[doc.id]?.zones ?? []).length;
     const el = sub2("nsfw", [
-      { id: "state", label: "상태", icon: "🌡️", hint: "성욕 게이지·피로·경험·월경·임신", render: () => pane(nsfwStatusCard(env, card, doc), lustCard(env, card, doc, { after: fertilityCard(env, card, doc), cycle: cv ?? cyc ?? note("아직 월경·임신 기록이 없어요. 장기 기억 설정에서 ‘월경·임신 기록’(성인 항목)을 켜면 이야기 속 날짜로 따라가요.") }), compareCard(env, card, doc)) },
+      { id: "state", label: "상태", icon: "🌡️", hint: "성욕 게이지·피로·경험·월경·임신", render: () => pane(nsfwStatusCard(env, card, doc), lustCard(env, card, doc, { after: fertilityCard(env, card, doc), cycle: cv ?? cyc ?? h("div", null, note(env.cycleOn ? "아직 월경·임신 기록이 없어요. 다음 응답부터 이야기 속 날짜로 따라가요." : "‘월경·임신 기록’이 꺼져 있어 월경 주기를 따라가지 않고 임신도 굴리지 않아요."), cycOn()) }), compareCard(env, card, doc)) },
       { id: "taste", label: "취향", icon: "🫦", hint: "프로필·잠자리·후보·태그", render: () => pane(nsfwCard(env, card, doc), humanCard(env, card, doc, "ext"), adultCandCard(env, card, doc), nsfwTagsCard(env, card, doc)) },
       { id: "body", label: "몸", icon: "💋", hint: "성감대·몸 흔적", n: zn, render: () => pane(bodyCard(env, card, doc), marksCard(env, card, doc)) },
       { id: "compat", label: "궁합", icon: "💞", hint: "상대와 취향이 얼마나 맞는지", render: () => pane(compatCard(env, card, doc)) },
@@ -516,7 +569,54 @@ export function personTabs(env, parts) {
       h("div", { class: "rb-wk2-one" }, secs.map(([k, l, el]) => h("div", { class: "rb-wk2-sec", "data-sec": k }, h("h4", null, l.replace(/ \d+$/, "")), el)))];
   };
   // 개편 시안 머리: 큰 얼굴 + 이름 + 한 줄 요약 + 핵심 칩 + 핵심 수치, 인물 관리 버튼은 ‘⋯’ 안으로
+  // 2.4.0 B안 '캐릭터 카드': 왼쪽 큰 초상(봇 대표 이미지·캐릭터 에셋, 없으면 이니셜) + 소속·이름·소개·태그 + 수치 4개
+  const heroB = () => {
+    const lv = people.filter((x) => loverWith(x.name)).map((x) => shown(x.name));
+    // 2.4.0 퍼스널 컬러: 있으면 그 색(밝기·채도는 범위 안으로 보정), 없으면 이름으로 정한 임시 색
+    const pc = colorOf(f, selfNames), tones = pc ? tonesOf(pc.c) : null;
+    let hue = tones?.hue ?? 0; if (!tones) for (const c of String(me)) hue = (hue * 31 + c.codePointAt(0)) % 360;
+    const pickColor = () => run(modal(ctx.win, (done) => {
+      const inp = h("input", { type: "color", value: pc?.c ?? "#8a7cff", "aria-label": "퍼스널 컬러", style: "width:64px;height:40px;border:0;background:none" }), nm = h("input", { class: "rb-input", placeholder: "색 이름(예: 스틸 블루)", value: pc?.name ?? "", "aria-label": "색 이름" });
+      return h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", style: "width:min(380px,94vw)" }, h("h3", null, `${shown(me)}의 퍼스널 컬러`), h("p", { class: "rb-muted" }, "인물 화면의 강조색·관계도·인물 카드에 써요. 직접 고르면 AI가 바꾸지 않아요."),
+        h("div", { style: "display:flex;gap:10px;align-items:center" }, inp, nm), h("div", { class: "rb-dialog-actions" }, btn("취소", { onClick: () => done(null) }), btn("저장", { kind: "primary", onClick: () => done({ c: inp.value, label: nm.value.trim() }) })));
+    }).then((v) => v && save((fo) => { setColor(fo, me, { c: v.c, label: v.label, by: "user" }); }, "색을 바꿨어요.")));
+    const pcRow = h("div", { class: "rb-pb-pc" }, h("i", { style: `background:linear-gradient(135deg,${tones?.light ?? `hsl(${hue} 70% 70%)`},${tones?.dark ?? `hsl(${hue} 60% 48%)`})`, "aria-hidden": "true" }),
+      h("b", null, pc?.name || (pc ? pc.c : "임시 색")), h("small", { class: "rb-muted" }, pc ? (pc.by === "user" ? "직접 고름" : `AI가 정함${pc.why ? ` · ${pc.why}` : ""}`) : "인물이 처음 기록될 때 AI가 정해요"),
+      local ? btn("바꾸기", { size: "sm", onClick: pickColor }) : null);
+    // 2.4.0 초상: 누르면 봇 이미지 중에서 고르기(캐릭터별·복장별). 고른 것은 folder.extra.portrait에, 없으면 자동(default 들어간 가장 짧은 이름)
+    const ch = env.bot?.character, chosen = Object.entries(extraOf(f).portrait ?? {}).find(([k]) => selfNames.some((n) => nk(n) === k))?.[1] ?? null;
+    // 숨은 영어 이름(로어북 키·에셋 이름에서): 위키 이름이 한글이어도 영어 에셋을 찾게. 화면·요청에는 안 씀
+    const picNames = ch ? [...selfNames, ...hiddenNames(selfNames, loreAndLabels(ch, env.chatItem?.chat))] : selfNames;
+    const auto = ch ? autoPortrait(ch, picNames) : null, srcLabel = chosen ? `직접 고름 · ${chosen.n ?? ""}` : auto ? (auto.by === "bot" ? "🖼️ 봇 대표 이미지" : `자동 · ${auto.n}`) : "";
+    const pick = () => ch && run(openPortraitPicker(ctx, ch, [shown(me), ...picNames], chosen).then((v) => v && save((fo) => { fo.extra ??= {}; fo.extra.portrait ??= {}; for (const n of selfNames) delete fo.extra.portrait[nk(n)]; if (v !== "auto") fo.extra.portrait[nk(me)] = { p: v.p, n: v.n, at: Date.now() }; }, v === "auto" ? "자동으로 되돌렸어요." : "초상을 바꿨어요.")));
+    const por = h(ch && local ? "button" : "div", { ...(ch && local ? { type: "button", onClick: pick, title: "눌러서 봇 이미지 중에서 고르기", "aria-label": `${shown(me)} 초상 바꾸기` } : {}), class: "rb-pb-por", style: `--h:${hue}` },
+      h("span", { class: "ini", "aria-hidden": "true" }, [...String(shown(me) || "?")][0]), srcLabel ? h("span", { class: "src" }, srcLabel) : null, ch && local ? h("span", { class: "chg", "aria-hidden": "true" }, "이미지 바꾸기") : null);
+    if (ch) charPortrait(ctx.api, ch, picNames, chosen).then((u) => { if (u && por.isConnected !== false) { por.classList.add("has-img"); por.prepend(h("img", { src: u, alt: `${shown(me)} 초상` })); } }).catch(() => {});
+    const faction = String(person.faction ?? "").trim();
+    // 2.4.0 목업: 머리줄(소속·종족) · 이름+별칭 · 소개 · 태그(애인·나를 부르는 말·말투·성별·관계·기억·일기) · 퍼스널 컬러 · 버튼(밖에 보임) · 수치 막대 4개
+    const ex = extraOf(f), race = Object.entries(ex.race ?? {}).find(([k]) => selfNames.some((n) => nk(n) === k))?.[1];
+    const vu = (() => { try { return pairView(f, selfNames, "{{user}}", now); } catch { return null; } })();
+    const g = f.gender?.[doc?.id]?.g ?? f.orient?.[nk(me)]?.g;
+    const diaryN = (ex.diary ?? []).filter((d) => selfNames.some((n) => nk(n) === nk(d.name ?? d.who))).length;
+    const kicker = [faction, race?.label || race?.custom, ...(doc?.tags ?? []).slice(0, 2)].filter(Boolean).join(" · ");
+    const tags = [lv.length ? `💗 애인 · ${lv.join(", ")}` : null, vu?.talk?.ab?.call ? `“${vu.talk.ab.call}”` : null, vu?.talk?.ab?.tone ? TONE[vu.talk.ab.tone] ?? null : null, g === "f" ? "여" : g === "m" ? "남" : null,
+      ...attrs.slice(0, 2).map((a) => a.v), `관계 ${people.length}명`, `📚 기억 ${(person.records ?? []).length}`, diaryN ? `📔 일기 ${diaryN}` : null, gap ? `응답 ${gap}개 만에 다시 나옴` : null].filter(Boolean);
+    const bar = (x) => h("div", { class: "rb-pb-k" }, h("div", { class: "h" }, h("small", null, x.label, x.targets?.length ? ` · ${x.targets.map(shown).join(", ")}` : ""), h("b", null, String(x.value), h("small", null, `/${x.max ?? 100}`))),
+      h("span", { class: "bar" }, h("i", { style: `width:${Math.max(0, Math.min(100, ((x.value - (x.min ?? 0)) / Math.max(1, (x.max ?? 100) - (x.min ?? 0))) * 100))}%` })), x.stage ? h("small", { class: "st" }, x.stage) : null);
+    const kpi = h("div", { class: "rb-pb-kpi" }, metrics.slice(0, 4).map(bar));
+    if (metrics.length < 4) Promise.resolve().then(() => parts.gauges?.()).then((gs) => { for (const g2 of (gs ?? []).slice(0, 4 - metrics.length)) kpi.append(bar({ label: g2.name, value: g2.v, min: g2.min, max: g2.max })); }).catch(() => {});
+    return h("section", { class: ["rb-pb-hero", gcls(me)], style: `--h:${hue}` }, por,
+      h("div", { class: "rb-pb-info" },
+        kicker ? h("small", { class: "rb-pb-fac" }, kicker) : null,
+        h("h3", { class: "rb-pb-name" }, shown(me), (doc?.aliases ?? []).length ? h("small", null, (doc.aliases ?? []).slice(0, 2).join(" · ")) : null),
+        h("p", { class: "rb-pb-bio" }, (profileText || subline || "아직 소개가 없어요.").slice(0, 160)),
+        h("div", { class: "rb-pb-tags" }, tags.map((t) => h("span", { class: "rb-wk2-chip" }, t))),
+        pcRow,
+        parts.header ? h("div", { class: "rb-pb-acts" }, parts.header) : null,
+        kpi));
+  };
   const hero = () => {
+    if (lay === "B4") return heroB();
     const lv = people.filter((x) => loverWith(x.name)).map((x) => shown(x.name));
     const recs = (person.records ?? []).length;
     const kpi = metrics.slice(0, 3).map((x) => h("div", { class: "k" }, h("small", { class: "rb-muted" }, x.label), h("b", null, String(x.value)), x.stage ? h("small", { class: "rb-muted" }, x.stage) : null));
@@ -535,27 +635,48 @@ export function personTabs(env, parts) {
       h("summary", null, h("b", null, l), h("span", { style: "flex:1" }), h("i", { class: "arr", "aria-hidden": "true" })), open[k] ? h("div", { class: "rb-wk2-accb" }, fn()) : null)));
   };
   // B4: 왼쪽 프로필 열(머리 + 요약) 고정, 오른쪽에 탭(관계·상세·NSFW·기록)
+  // 2.4.0 B안(목업): 위 전체 폭 캐릭터 카드 → 큰 탭(아이콘·이름·설명) → 넓은 한 줄 본문 + 오른쪽 이동 막대. 예전 왼쪽 열(관계 한눈에·수치 한눈에)은
+  //   관계 탭 맨 위 '모든 관계' 카드 줄과 기본 탭 '수치' 상자로 옮겼다(같은 내용·같은 고치기).
+  const TAB_SUB = { base: ["🧭", "기본", "성격 · 수치 · 몸"], mind: ["💭", "마음", "감정 · 사람다움"], rel: ["🔗", "관계", "호칭 · 연표 · 갈등"], goal: ["🎯", "목표", "목표 · 주사위 · 모순"], mem: ["📚", "기억", "순간 · 기록 · 문서"], nsfw: ["🔥", "성인", "상태 · 취향 · 몸"] };
   const infoBox = (tab) => {
-    const t = tab === "sum" || tab === "sum2" ? "rel" : OLD_TAB[tab] ?? tab;   // 2.2.6 요약 탭은 없앰(내용은 왼쪽 열·기록·NSFW로) — 처음 열면 관계
-    // 좁은 화면은 왼쪽 열이 위로 쌓이므로 머리만 두고 요약은 ‘요약’ 탭에 전부, 넓은 화면은 수치·관계 한눈에를 왼쪽 열에
-    const narrow = !!ctx.win?.ownerDocument?.defaultView?.matchMedia?.("(max-width: 760px)")?.matches;
-    return h("div", { class: "rb-wk2-ibox" },
-      h("aside", { class: "rb-wk2-iside" }, hero(), narrow ? null : summary("side")),
+    const t = tab === "sum" || tab === "sum2" ? "base" : OLD_TAB[tab] ?? tab;
+    return h("div", { class: "rb-wk2-ibox rb-pb one" }, hero(),
       h("div", { class: "rb-wk2-imain" },
-        h("div", { class: "rb-wk2-tabs", role: "tablist", "aria-label": "인물 정보" }, TABS.filter(([k]) => k !== "sum").map(([k, l]) => h("button", { type: "button", role: "tab", class: ["rb-wk2-tab", k === t && "pane-sel", false], "data-t": k, "aria-selected": k === t ? "true" : "false", onClick: () => { tabs[pk] = k; paint(); } }, l))),
+        h("div", { class: "rb-wk2-tabs rb-pb-tabs", role: "tablist", "aria-label": "인물 정보" }, TABS.filter(([k]) => k !== "sum").map(([k, l]) => { const [ic, nm, sub0] = TAB_SUB[k] ?? ["", l, ""];
+          return h("button", { type: "button", role: "tab", class: ["rb-wk2-tab", k === t && "pane-sel"], "data-t": k, "aria-selected": k === t ? "true" : "false", onClick: () => { tabs[pk] = k; paint(); } },
+            h("span", { class: "i", "aria-hidden": "true" }, ic), h("b", null, nm), h("small", null, sub0)); })),
         tabBody(t)));
   };
   function paint() {
     const tab = OLD_TAB[tabs[pk]] ?? tabs[pk] ?? "sum", paneTab = tab === "sum" ? "rel" : tab;
     root.setAttribute("data-tab", lay === "C" || lay === "B3" || lay === "B4" ? "one" : tab);
     root.setAttribute("data-lay", lay || "now");
+    { const t = lay === "B4" ? tonesOf(colorOf(f, selfNames)?.c) : null;   // 2.4.0 인물 화면 강조색 = 퍼스널 컬러(칸·이동 막대·점)
+      for (const [k, v] of [["--rb-acc", t?.light], ["--rb-acc-grad", t ? `linear-gradient(135deg,${t.light},${t.dark})` : null], ["--rb-on-acc", t ? "#14121a" : null], ["--rb-acc-soft", t ? t.light + "33" : null]]) v ? root.style.setProperty(k, v) : root.style.removeProperty(k); }
     replace(root,
       lay === "B4" ? null : lay ? hero() : h("div", { class: "rb-wk2-head" }, avatar(me, ""), h("div", { class: "rb-wk2-name" }, h("h3", null, me), subline ? h("small", { class: "rb-muted" }, subline) : null), h("span", { style: "flex:1" }), parts.header ?? null),
       gap && !lay ? h("div", { class: "rb-wk2-gap", role: "note" }, `오랜만에 다시 나왔어요 · 응답 ${gap}개 만`) : null,
       lay === "C" ? onePage() : lay === "B3" ? allFold() : lay === "B4" ? infoBox(tab) : [
       h("div", { class: "rb-wk2-tabs", role: "tablist", "aria-label": "인물 정보" }, TABS.map(([k, l]) => h("button", { type: "button", role: "tab", class: ["rb-wk2-tab", k === paneTab && "pane-sel"], "data-t": k, "aria-selected": tab === k ? "true" : "false", onClick: () => { tabs[pk] = k; paint(); } }, l))),
       h("div", { class: "rb-wk2-body" }, summary(), tabBody(paneTab))]);
+    decorateBoxes(root);
+    // 탭 안 상자는 나중에(구역 탭 첫 열기 등) 생기기도 해서 한 번 더
+    queueMicrotask?.(() => decorateBoxes(root));
   }
   paint();
   return root;
+}
+// 2.4.0 B안: 이모지 없는 상자 제목에 아이콘과 상자 색을 붙인다(상자마다 다른 색 강조선)
+const BOX_ICON = { "신상": ["🪪", "#3fcfa6"], "성향": ["🎚️", "#7fb8ff"], "기본 성격": ["🧭", "#9a7cff"], "수치": ["📊", "#ff8cc0"], "수치 한눈에": ["📊", "#ff8cc0"], "관계 한눈에": ["👥", "#9a7cff"], "갈등": ["⚡", "#ffb36b"], "관계 연표": ["📈", "#9a7cff"], "관계": ["💞", "#ff8cc0"],
+  "기대 차이": ["↔️", "#7fb8ff"], "기억에 남은 순간": ["⭐", "#f5c451"], "둘만의 추억": ["🎞️", "#e08bff"], "사람 앞 태도": ["👀", "#7fb8ff"], "선호·금기 태그": ["🏷️", "#e08bff"], "성적 욕망 · 이상성향": ["🔥", "#ff6b9d"],
+  "애인": ["💗", "#ff8cc0"], "오해": ["🎭", "#7fb8ff"], "월경·임신": ["🌸", "#ff9ac4"], "이전과 달라진 점": ["🔁", "#3fcfa6"], "지금 상태": ["🌤️", "#7fe0b0"], "짝사랑": ["💔", "#ff8c9a"], "호칭 · 말투": ["🗣️", "#7fb8ff"], "감정": ["💗", "#ff8cc0"] };
+// 상자 설명(목업): 제목 아래 한 줄
+const BOX_SUB = { "기본 성격": "AI가 대화를 보고 정리했어요 · 고치면 그 값이 우선이에요", "수치": "줄을 누르면 고치기 · 고정 · 지우기 · 🔒는 직접 정한 값", "신상": "기록된 것만 보여요", "관계 연표": "중요한 전환점만 모았어요", "갈등": "무슨 일 · 무엇 때문에 · 앙금", "오해": "누가 잘못 알고 있나요", "이전과 달라진 점": "예전 모습과 지금", "기억에 남은 순간": "등급이 높을수록 자주 떠올려요", "호칭 · 말투": "부르는 말 · 말투", "사람 앞 태도": "다른 사람이 있을 때와 둘만 있을 때" };
+export function decorateBoxes(root) {
+  for (const b of root.querySelectorAll?.(".rb-wk2-card > .rb-wk2-ch > b") ?? []) {
+    const t = b.textContent.trim(), hit = BOX_ICON[t] ?? Object.entries(BOX_ICON).find(([k]) => t.startsWith(k + " "))?.[1];
+    const card = b.closest(".rb-wk2-card");
+    if (hit) { if (!/^\p{Extended_Pictographic}/u.test(t)) b.prepend(h("span", { class: "rb-pb-ic", "aria-hidden": "true" }, hit[0])); card.style.setProperty("--k", hit[1]); }
+    const sub = BOX_SUB[t]; if (sub && !b.parentElement.querySelector(":scope > small.sub, :scope > b > small.sub")) b.append(h("small", { class: "sub" }, sub));
+  }
 }

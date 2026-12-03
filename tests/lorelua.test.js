@@ -296,3 +296,40 @@ test("withFreshLoreLua: 내보낼 때 Lua를 넣고, 끈 봇은 그대로 둔다
   const mod = { id: "m1", lorebook: [E("유키", {})], trigger: [] };
   assert.ok(findLoreTrigger((await withFreshLoreLua(api2, mod, "module")).trigger));
 });
+
+test("Lua 엔진 = JS 런타임: 하위 소속 고르기·연쇄 고르기 (2.4.0)", { skip }, async () => {
+  for (const seed of [1, 5, 9, 13]) {
+    rc = 0;
+    const book = [
+      folder("게헨나", undefined, { def: 100, max: "", prob: { f_선도부: 30, f_만마전: 50 }, pick: { n: 1 } }),
+      folder("선도부", "게헨나", { def: 100, max: "", prob: {} }), E("히나", {}, { folder: "선도부" }),
+      folder("만마전", "게헨나", { def: 100, max: "", prob: {} }), E("마코토", {}, { folder: "만마전" }),
+      E("이로하", {}, { folder: "게헨나" }),
+      E("프라나", { chain: [{ rid: "ra", prob: 30 }, { rid: "ry", prob: 50 }, { rid: "rh", prob: 20 }], chainPick: { n: 2 } }), E("아로나", {}, { rid: "ra", key: "아로나x" }), E("유우카", {}, { rid: "ry", key: "유우카x" }), E("하나코", {}, { rid: "rh", key: "하나코x" })
+    ];
+    await runParity(book, { seed, script: ["게헨나", "프라나", "게헨나 프라나", "아무 말", "게헨나에서 프라나랑", "선도부"] });
+  }
+});
+
+test("Lua 엔진 = JS 런타임: 인물별 호감도 낱말 감지 (2.4.0)", { skip }, async () => {
+  for (const seed of [1, 4]) {
+    rc = 0;
+    const P = (n, ext = {}) => E(n, { whole: true }, { ext: { da_kind: "person", ...ext } });
+    const book = [P("히나"), P("아코"), P("이오리", { da_aff: { var: "aff", start: 50, step: 10 } }), E("학교", { set: [{ name: "aff_히나", op: "+", val: "3" }] })];
+    await runParity(book, { seed, script: ["안녕", "히나 고마워", "아코 짜증나", "히나랑 학교 가서 좋아", "히마리 좋아", "이오리 믿을게 고마워", "히나 싫고 좋아", "Hina kind"] });
+  }
+});
+
+test("Lua 엔진 = JS 런타임: 수식 확률·게이지·이벤트 덱 (2.4.0)", { skip }, async () => {
+  for (const seed of [1, 2, 6, 11]) {
+    rc = 0;
+    const deckF = { mode: "normal", key: "", comment: "날씨", content: "", extentions: { da_folder: { id: "날씨", deck: { every: 2, n: 1, prob: { rw1: 30, rw2: 50 } } } } };
+    const never = { cond: [{ t: "text", keys: "@@없음@@" }] };
+    const book = [
+      E("시계", { cond: [], set: [{ name: "배고픔", op: "+", val: "15", max: "100" }, { name: "날", op: "+", val: "1", every: "3" }, { name: "체력", op: "expr", val: "체력 - rand(0,9)", min: "0" }] }),
+      E("고백", { prob: "배고픔 + turn * 5" }), E("비상", { prob: "rand(0, 100)", chain: [{ rid: "rw3", prob: "배고픔 / 2" }] }),
+      deckF, E("맑음", never, { folder: "날씨", rid: "rw1" }), E("비", never, { folder: "날씨", rid: "rw2" }), E("눈", never, { folder: "날씨", rid: "rw3" })
+    ];
+    await runParity(book, { seed, script: ["안녕", "고백할래", "비상이다", "아무 말", "고백 비상", "또", "눈 와", "고백", "끝"], rerollAt: [3, 6] });
+  }
+});

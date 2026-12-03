@@ -6,6 +6,10 @@
 //  [응답 뒤] 기록하기(Writer): 리수폿 Writer 호출에 Dusk 기록 구획(dusk)을 같이 실어 한 번에 받는다.
 //    - 두 구획은 따로 검증한다. dusk 구획이 없거나 틀리면 기존 방식(따로 한 번 더 호출)으로 대신한다.
 //  빠른 모드: 모델 호출 없이 키워드로 인물을 고르고 정리 노트를 건너뛴다(응답 뒤 호출 1회). 정확하게: 고르기+정리 노트 사용.
+import { fixReasoning } from "../engine/reasonfix.js";
+import { withOutputRule, WRITER_MAX_OUT, WRITER_MAX_OUT_BOOST, WRITER_LONG_OUT } from "../engine/outputrule.js";
+import { estimateTokens } from "../engine/tokens.js";
+import { plusOpts } from "../engine/storyplus.js";
 import { stripWikiPlaceholder } from "../engine/pot/wiki-retrieval.js";
 import { potModelsFilled } from "../engine/potmodelsfill.js";
 import { withRecordLang, recordKoOn } from "../engine/recordlang.js";
@@ -144,7 +148,11 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     const wiki = new WikiController(api, storage, { isEnabled: () => settings.snapshot().enabled });
     settings.setActiveBotResolver?.(() => wiki.scope?.characterId || "");
 
-    const stageCall = async (a, k, preset, prompt, opts = {}) => {
+    const reasonHinted = new Set();
+    const stageCall = async (a, k, preset0, prompt, opts = {}) => {
+      // 2.4.0 딥시크 '추론 끔'이 실제로 꺼지게(OpenRouter·공식 API 이름별로 맞는 값). 끌 수 없는 모델은 기록 로그에 한 번 알림
+      const fx = fixReasoning(preset0), preset = fx.preset;
+      if (fx.hint && !reasonHinted.has(preset0?.model)) { reasonHinted.add(preset0?.model); logEvent({ kind: "info", area: "기록", title: fx.hint }); }
       const stage = stageOf(String(opts.stageLabel ?? "")), withSkills = withRecordLang(appendToPrompt(prompt, await skillBlock(stage)), stage, recordKoOn((await store.getIndex()).settings));   // 스킬 주입(꺼짐이면 원문) · 12-01 기록 언어: Writer는 본문이 영어여도 한국어로(맨 끝 고정 문장)
       // 보조 호출 장부(2.1.4): 내 API(직접 연결)는 공급자가 알려 준 실제 토큰을 적는다. 리스 보조 모델 길은 api.runLLMModel 래퍼가 어림해 적는다.
       // 장부는 globalThis로만 부른다(예전 코어에서도 애드온이 깨지지 않게).
@@ -184,7 +192,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       try { const fo = (await userSpot())?.folder; run.userExplicit = fo?.userAliases ?? []; run.userNames = [...new Set([...run.userNames, ...run.userExplicit])]; } catch { run.userExplicit = []; }   // 신고 #12 직접 적은·합칠 때 배운 나의 이름
       run.cycleOn = cyc;
       // addon-rebuild: 월경·임신이 왜 안 잡히는지 전체 기록에(꺼짐 사유는 바뀔 때만 한 번)
-      if (!cyc) { let why = "월경·임신 기록이 꺼져 있어요"; try { const ps = settings.snapshot(); why = ps?.sexualDesireEnabled !== true ? "꺼짐 — 기억 설정의 ‘욕구 기록’이 꺼져 있어요(월경·임신 기록의 바탕)" : ps?.features?.openness?.cycle !== true ? "꺼짐 — 기억 설정의 ‘월경·임신 기록’이 꺼져 있어요" : "꺼짐 — 이번 기록 요청에 월경 지침이 없어요"; } catch { /* 설정 없음 */ }
+      if (!cyc) { let why = "월경·임신 기록이 꺼져 있어요"; try { const ps = settings.snapshot(); why = ps?.sexualDesireEnabled !== true ? "꺼짐 — ‘욕구 기록’이 꺼져 있어요(월경·임신 기록의 바탕) · 장기기억 › 설정 › 성인의 ‘월경·임신 기록’을 켜면 같이 켜져요" : ps?.features?.openness?.cycle !== true ? "꺼짐 — ‘월경·임신 기록’이 꺼져 있어 월경 주기를 따라가지 않고 임신도 굴리지 않아요 · 장기기억 › 설정 › 성인에서 켜요" : "꺼짐 — 이번 기록 요청에 월경 지침이 없어요"; } catch { /* 설정 없음 */ }
         if (why !== cycleNote) { cycleNote = why; logEvent({ kind: "skip", area: "월경·임신", title: why }); } }
       else cycleNote = "";
       let prep = null;
@@ -193,8 +201,20 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       const front = customPromptPlain(snap, "writer", sc, "front"), back = customPromptPlain(snap, "writer", sc, "back");
       // 2.1.4: 빈 응답이 '출력 한도에 걸려 끊긴 것'일 때만(finish_reason length·MAX_TOKENS) 남은 호출의 출력 한도를 1.5배(최대 16384)로 넓힌다.
       // 다른 이유의 빈 응답·형식 오류에는 한도를 올리지 않는다(추론 토큰만 더 쓰고 결과는 같았다).
-      let boost = false; const roomy = preset && Number(preset.maxTokens) > 0 ? { ...preset, maxTokens: Math.min(16384, Math.max(Number(preset.maxTokens), Math.round(Number(preset.maxTokens) * 1.5))) } : preset;
-      const call = async (msgs) => { try { return await stageCall(a, k, boost ? roomy : preset, recorderText(msgs, { front, back }), { ...opts, stageLabel: "Writer Dusk" }); } catch (e) { if (e?.code === "empty-model-response" && cutByLimit(e)) boost = true; throw e; } };
+      // 2.4.0 과출력 방지: 기록 줄은 1단계 40줄·인물당 15줄이면 충분하다 — 설명·분석·생각 글이 붙어 출력이 5천 토큰을 넘던 일(추론 끈 모델도)
+      //   ① 지침 끝에 '줄만 쓰기' 규칙 ② 기록 호출만 출력 한도 4096(늘려도 6144) ③ 길게 나오면 기록 로그에 앞부분을 남겨 원인을 볼 수 있게
+      const capTok = (p, n) => (p ? { ...p, maxTokens: Math.min(Number(p.maxTokens) > 0 ? Number(p.maxTokens) : n, n) } : p);
+      let boost = false; const roomy0 = preset && Number(preset.maxTokens) > 0 ? { ...preset, maxTokens: Math.min(16384, Math.max(Number(preset.maxTokens), Math.round(Number(preset.maxTokens) * 1.5))) } : preset;
+      const base = capTok(preset, WRITER_MAX_OUT), roomy = capTok(roomy0, WRITER_MAX_OUT_BOOST);
+      const call = async (msgs) => {
+        const m2 = withOutputRule(msgs);
+        try {
+          const out = await stageCall(a, k, boost ? roomy : base, recorderText(m2, { front, back }), { ...opts, stageLabel: "Writer Dusk" });
+          const n = estimateTokens(typeof out === "string" ? out : JSON.stringify(out ?? ""));
+          if (n > WRITER_LONG_OUT) logEvent({ kind: "info", area: "기록", title: `기록 AI 출력이 길어요(약 ${n.toLocaleString()}토큰) — 줄 말고 다른 글을 쓰고 있을 수 있어요`, detail: { 앞부분: String(out).slice(0, 400), 끝부분: String(out).slice(-200) } });
+          return out;
+        } catch (e) { if (e?.code === "empty-model-response" && cutByLimit(e)) boost = true; throw e; }
+      };
       // 묶음 결과가 리수폿 검증에서 떨어진 응답은 받아 둔 결과를 버리고 가벼운 지침으로 새로 기록한다(예전: 리수폿 Writer 전체 지침으로 다시 기록 — 약 3만 토큰)
       const fresh = potNext.has(fullKeyOf(run, s0));
       const light = s0.light === true || fresh, beliefs = s0.inject?.beliefs === true;
@@ -209,7 +229,9 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       if (rec) retryHits++;
       else {
         const cast = await castNow(s0);
-        rec = await recordTurn(call, run, { dusk: prep?.input ?? null, light, beliefs, cache: recCache, auto: autoLight, cast, group: s0.groupPeople !== false, world: s0.inject?.world === true, status: s0.inject?.status !== false, outfit: s0.inject?.outfit !== false, weather: s0.inject?.scenePanel !== false, race: s0.inject?.race !== false, cycle: cyc, userWoman: cyc && await userWomanNow(), nsfw: (() => { try { return settings.snapshot()?.sexualDesireEnabled === true || settings.rawSnapshot?.()?.sexualDesireEnabled === true; } catch { return false; } })()   /* 11-24: 화면은 전체 설정(rawSnapshot)만 보여 주고 바꾼다 — 봇별 공통 설정(commonByBot, 화면 없음·리수폿에서 가져온 값)이 꺼져 있으면 켜 둬도 성인 기록이 하나도 안 됐다 */, onWarn: (n, e) => log(`기록기: ${n} 세부 실패(개요만)`, String(e?.message ?? e).slice(0, 120)) });
+        // 2.4.0 퍼스널 컬러: 이미 색이 있는 인물 키(없는 인물만 기록기가 정한다)
+        const colored = await userSpot().then((sp) => Object.keys(sp?.folder?.extra?.pcolor ?? {})).catch(() => null);
+        rec = await recordTurn(call, run, { dusk: prep?.input ?? null, light, beliefs, cache: recCache, auto: autoLight, cast, colored, plus: plusOpts(s0.inject ?? {}), group: s0.groupPeople !== false, world: s0.inject?.world === true, status: s0.inject?.status !== false, outfit: s0.inject?.outfit !== false, weather: s0.inject?.scenePanel !== false, race: s0.inject?.race !== false, cycle: cyc, userWoman: cyc && await userWomanNow(), nsfw: (() => { try { return settings.snapshot()?.sexualDesireEnabled === true || settings.rawSnapshot?.()?.sexualDesireEnabled === true; } catch { return false; } })()   /* 11-24: 화면은 전체 설정(rawSnapshot)만 보여 주고 바꾼다 — 봇별 공통 설정(commonByBot, 화면 없음·리수폿에서 가져온 값)이 꺼져 있으면 켜 둬도 성인 기록이 하나도 안 됐다 */, onWarn: (n, e) => log(`기록기: ${n} 세부 실패(개요만)`, String(e?.message ?? e).slice(0, 120)) });
         if (!rec.people.some((p) => p.failed)) boundedSet(recDone, fullKey, rec, 4);
       }
       run.gauge = await readGauge(api);   // 2.2.6 게이지 배수(위키 호감도·성격 막대)

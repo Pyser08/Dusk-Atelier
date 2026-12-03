@@ -3,7 +3,7 @@
 import { h } from "../../dom.js";
 import { btn, modal, segmented } from "../../kit.js";
 import { runeFace } from "../../mascot.js";
-import { searchMemory, askMessages, splitMood } from "../../../engine/runeask.js";
+import { searchMemory, askMessages, splitMood, mentionedDocs, wikiDigest, parseEdits, stripEdits } from "../../../engine/runeask.js";
 import { runAITask } from "../../../engine/runai.js";
 import { isStopError } from "../../../engine/aistop.js";
 import { pickForStage } from "../../../data/modelhub.js";
@@ -16,6 +16,7 @@ const ASK_CSS = `.rb-ask{display:flex;flex-direction:column;gap:10px;width:min(5
 .rb-ask-row.rune .rb-ask-b{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.2);border-top-left-radius:6px}
 .rb-ask-row.me .rb-ask-b{background:color-mix(in srgb,var(--rb-accent,#7c5cf0) 55%,transparent);color:#fff;border-top-right-radius:6px}
 .rb-ask-src{font-size:11.5px;opacity:.75;margin-top:4px}.rb-ask-src summary{cursor:pointer}
+.rb-ask-edit{margin-top:8px;padding:8px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.18);display:flex;flex-direction:column;gap:6px;white-space:normal}.rb-ask-edit ul{margin:0;padding-left:18px}
 .rb-ask-in{display:flex;gap:8px}.rb-ask-in textarea{flex:1;resize:none}`;
 
 export async function openAsk(ctx, { question = "", host = null } = {}) {
@@ -43,26 +44,49 @@ export async function openAsk(ctx, { question = "", host = null } = {}) {
     busy = true; sendBtn.disabled = true; input.value = ""; add("me", q);
     const wait = add("rune", "기록장 넘겨 보는 중이에요… 팔랑팔랑", { mood: "thinking" });
     try {
-      let hits = [], bot = "", people = [];
+      let hits = [], bot = "", people = [], wiki = "", cur = null, f = null;
       if (mode === "memory") {
-        const cur = await M.switches.currentChat().catch(() => null);
+        cur = await M.switches.currentChat().catch(() => null);
         if (!cur) throw Object.assign(new Error("열린 채팅이 없어서 기록을 찾을 수 없어요. 리스에서 채팅을 연 뒤 다시 물어봐 주세요."), { rune: "sorry" });
-        const f = await M.store.getFolder(cur.chaId, cur.chatId).catch(() => null);
+        f = await M.store.getFolder(cur.chaId, cur.chatId).catch(() => null);
         if (!f) throw Object.assign(new Error("이 채팅에는 아직 모아 둔 기억이 없어요. 대화가 조금 쌓이면 찾아 드릴게요!"), { rune: "sorry" });
         let sem = null; try { sem = await M.embedder?.scores?.(folderIdOf(cur.chaId, cur.chatId), f, q, { budgetMs: 4000 }); } catch { sem = null; }
         hits = searchMemory(f, q, { sem });
         bot = cur.name ?? cur.botName ?? ""; people = Object.values(f.wiki?.documents ?? {}).filter((d) => d?.type === "Character").map((d) => d.title);
+        wiki = wikiDigest(f, mentionedDocs(f, q + " " + (history.at(-1)?.q ?? "")));   // 2.4.0 질문(과 직전 질문)에 나온 인물의 위키 전체
       }
       ac = new AbortController();
-      const raw = await runAITask("기억 묻기", api, askMessages({ question: q, mode, hits, bot, people, history }), await pickOf(), ac.signal);
+      const raw = await runAITask("기억 묻기", api, askMessages({ question: q, mode, hits, bot, people, history, wiki }), await pickOf(), ac.signal);
       const a = String(raw ?? "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim() || "앗, 대답을 만들지 못했어요. 한 번만 더 물어봐 주세요.";
-      const sm = splitMood(a);
-      wait.row.remove(); add("rune", sm.text, { mood: sm.mood, src: mode === "memory" ? hits : null });
+      const edits = mode === "memory" ? parseEdits(a) : [], sm = splitMood(stripEdits(a));
+      wait.row.remove(); const said = add("rune", sm.text, { mood: sm.mood, src: mode === "memory" ? hits : null });
       history.push({ q, a: sm.text });
+      for (const e of edits) said.b.appendChild(editCard(e, cur, f));
     } catch (e) {
       wait.row.remove();
       add("rune", isStopError(e) ? "알겠어요, 찾던 걸 멈췄어요." : e?.rune ? e.message : `앗, 대답하다가 문제가 생겼어요. (${String(e?.message ?? e).slice(0, 140)})`, { mood: "sorry" });
     } finally { busy = false; sendBtn.disabled = false; ac = null; input.focus(); }
+  }
+  // 2.4.0 루네가 [수정:이름|지시]를 붙이면 → 인물 화면 '직접 지시하기'와 같은 컨트롤러로 변경안을 만들고, 사용자가 '반영'을 눌러야 저장
+  function editCard(e, cur, f) {
+    const box = h("div", { class: "rb-ask-edit" }), doc0 = Object.values(f?.wiki?.documents ?? {}).find((d) => d?.type === "Character" && [d.title, ...(d.aliases ?? [])].some((n) => String(n).replace(/\s+/g, "") === e.name.replace(/\s+/g, "")));
+    const say = (t) => box.replaceChildren(h("b", null, `✎ ${e.name}`), h("div", null, t));
+    if (!doc0) { say(`위키에 ‘${e.name}’ 문서가 없어서 고칠 수 없어요.`); return box; }
+    const go = async () => {
+      say("변경안 만드는 중…");
+      const { toolsFor } = await import("./aitools.js");
+      const chk = await toolsFor({ ctx, folder: f, bot: { id: cur.chaId, index: cur.ci }, chatItem: { index: cur.ti, id: cur.chatId } });
+      if (!chk.tools) return say(chk.why);
+      const st = await chk.tools.command.generate(doc0.id, e.instruction), ch = st.proposal?.changes ?? [];
+      if (st.phase === "failed" || !ch.length) return say(st.error || "바꿀 내용이 없대요.");
+      box.replaceChildren(h("b", null, `✎ ${e.name} 변경안 ${ch.length}개`),
+        h("ul", null, ch.slice(0, 12).map((c) => h("li", null, `${c.label ?? c.heading ?? c.key ?? "항목"}: ${String(c.after ?? c.value ?? c.text ?? "").slice(0, 160)}`))),
+        h("div", { style: "display:flex;gap:6px" },
+          btn("반영", { kind: "primary", size: "sm", onClick: async () => { const r = await chk.tools.command.apply(); say(r.phase === "failed" ? r.error : "반영했어요! 위키에 저장됐어요."); } }),
+          btn("취소", { size: "sm", onClick: () => { chk.tools.command.cancel(); say("취소했어요."); } })));
+    };
+    box.append(h("b", null, `✎ ${e.name}`), h("div", null, e.instruction), btn("변경안 만들기", { kind: "primary", size: "sm", onClick: () => go().catch((x) => say(String(x?.message ?? x))) }));
+    return box;
   }
   input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(); } });
   const sendBtn = btn("묻기", { kind: "primary", onClick: ask });
@@ -72,5 +96,5 @@ export async function openAsk(ctx, { question = "", host = null } = {}) {
     modeSeg, log, h("div", { class: "rb-ask-in" }, input, sendBtn),
     h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, h("small", { class: "rb-muted" }, "묻는 모델"),
       segmented([["submodel", "보조 모델"], ["model", "메인 모델"], ["dusk", "Dusk 설정"]], model, (v) => { model = v; try { api.pluginStorage?.setItem?.(MODEL_KEY, v); } catch { /* 이번만 */ } }, "묻는 모델"),
-      h("small", { class: "rb-muted" }, "질문마다 1번 호출 · ‘기억에서 찾기’는 이 채팅의 기록만 봐요."))));
+      h("small", { class: "rb-muted" }, "질문마다 1번 호출 · ‘기억에서 찾기’는 이 채팅의 기록·위키를 보고, 부탁하면 위키도 고쳐요."))));
 }

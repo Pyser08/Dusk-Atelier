@@ -31,6 +31,10 @@ import { aiTag, aiLegend } from "./aicost.js";
 import { ensureMemAddonCss } from "./memaddoncss.js";
 import { adultSeedRow } from "./adultseedmodal.js";
 import { genreLoreRow } from "./genremodal.js";
+import { buildRelMap } from "../../../engine/relmap.js";
+import { settingsGroups } from "./mhomeset.js";
+import { colorOf, tonesOf } from "../../../engine/pcolor.js";
+import { glanceStory } from "./plusui.js";
 
 const hhmm = (ms) => new Date(ms).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
 
@@ -40,6 +44,15 @@ export function usageCard(u) {
     USAGE_KINDS.filter(([k]) => u[k]).map(([k]) => h("i", { class: `u-${k}`, style: `flex:${u[k]}` })));
   const legend = h("ul", { class: "rb-mbar-legend" }, USAGE_KINDS.map(([k, l]) => h("li", null, h("i", { class: `u-${k}` }), `${l} ${u[k]}`)));
   return h("section", { class: "rb-card rb-mem-usage" }, h("b", null, `저장된 기록 ${u.total}건`), bar, legend);
+}
+
+// 2.4.0 설정 칸: 줄들을 9개 묶음 상자로
+function setPanel(memOptions, memorySettings, extra, adv) {
+  const pick = (sec) => [...(sec?.children ?? [])].filter((el) => !el.classList.contains("h") && !el.classList.contains("rb-ailegend"));
+  const legend = memOptions.querySelector(".rb-ailegend");
+  const el = settingsGroups([...pick(memOptions), ...pick(memorySettings), ...extra], { legend, adv });
+  el.classList.add("rb-mem-integrated-settings");
+  return h("div", { class: "rb-mem4-col rb-mem4-set" }, el);
 }
 
 // 설정 카드(한 줄 요약 목록 + 기억 옵션 3개). 열린 채팅이 없어도 쓸 수 있게 따로 뺐다(전체 설정이라 채팅과 무관).
@@ -72,6 +85,18 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
   memOptions.append(orow("나 위키 문서 자동 만들기", "모든 채팅의 인물 위키에 ‘나’(페르소나) 문서를 자동으로 만들어요. 켜면 기록 AI가 다른 인물처럼 나의 기본 성격·수치·감정·개요도 채워요(대화에서 드러난 것만, 내 행동·말은 지어내지 않아요). 페르소나 이름·설명은 ‘나’ 칸에 보이고 바뀌면 따라 고쳐요.", inj.meDoc === true, (o, v) => { o.meDoc = v; if (v) setTimeout(() => ctx.memory?.meDoc?.sync?.({ force: true }).catch?.(() => {}), 300); }, "meDoc"));
   memOptions.append(orow("바꾼 페르소나를 로어북에", "채팅 도중 페르소나를 바꾸면 옛 페르소나 설명을 이 봇의 로어북에 그 이름의 인물 항목으로 넣어요(이름이 나올 때 켜짐). 설명 안의 {{user}}는 옛 페르소나 이름으로 바꿔요. 같은 페르소나는 다시 바꿔도 그 항목만 고쳐요.", inj.personaLore === true, (o, v) => { o.personaLore = v; }, "personaLore"));
   memOptions.append(orow("세계 탭 (장소·물건·세력·목표·소문)", "응답에 나온 장소·물건·세력, 인물 목표, 누가 누구에게 무엇을 들었는지 기록해 ‘세계’ 탭에 모으고 장면에 맞는 것만 넣어요.", inj.world === true, (o, v) => { o.world = v; }, "world", true));
+  // 2.4.0 새 기능(목표·전개 묶음): 이야기 뒤에서 · 목표대로 행동 · 주사위 · 모순 풀기 · 사람다움 더하기
+  { const segRow = (title, text, v0, opts, set, cost) => h("div", { class: "rb-srow rb-sg-seg" }, h("span", { class: "t" }, h("span", null, title, cost ? aiTag(cost) : null), h("small", null, text)),
+      h("select", { class: "rb-input", "aria-label": title, style: "width:auto", onChange: (e) => saveQuiet((st) => { st.inject ??= {}; set(st.inject, e.target.value); }, e.target, e.target.value) }, opts.map(([v, l]) => h("option", { value: v, selected: v === v0 }, l))));
+    memOptions.append(
+      segRow("이야기 뒤에서 (뒷이야기)", "유저가 없는 자리에서 인물이 한 일·속마음을 기록해요(기록할 때 같이, 호출 추가 없음). 유저가 모를 일은 흐리게 보여요.", inj.behind ?? "some", [["off", "끔"], ["some", "가끔"], ["often", "자주"]], (o, v) => { o.behind = v; }, "behind"),
+      orow("뒷이야기를 복선으로 넣기", "켜면 장면 인물의 뒷이야기를 요청에 넣어 은근히 복선으로 써요. 끄면 화면에서 ‘복선으로’ 켠 것만 넣어요.", inj.behindHint === true, (o, v) => { o.behindHint = v; }, "behind"),
+      segRow("목표대로 행동하기", "인물이 품은 목표와 다음 행동을 요청에 넣어 스스로 움직이게 해요. 유저가 상대인 행동은 주사위 없이 관계·페르소나로 정해요.", inj.goalAct ?? "normal", [["off", "끔"], ["weak", "약하게"], ["normal", "보통"], ["strong", "강하게"]], (o, v) => { o.goalAct = v; }, "plusgoal"),
+      orow("목표 주사위", "유저와 상관없는 인물 행동(인물끼리·상황 속)의 성패를 코드 주사위로 정해요. 주사위 줄은 요청 맨 끝이라 캐시에 영향이 거의 없어요.", inj.dice !== false, (o, v) => { o.dice = v; }),
+      segRow("주사위 난이도", "후하게일수록 잘 성공해요.", inj.diceLevel ?? "normal", [["weak", "후하게"], ["normal", "보통"], ["strong", "엄격하게"]], (o, v) => { o.diceLevel = v; }),
+      segRow("이야기 모순 풀기", "앞뒤가 안 맞는 기록이 생기면 어떻게 할지 골라요. 기본은 기록을 몰래 고치지 않고 인물 성격에 맞는 이유로 이야기 안에서 풀어요.", inj.conflict ?? "character", [["character", "성격대로 풀기"], ["fix", "기록 고치기(확신 높은 쪽)"], ["keep", "그냥 두기"], ["ask", "물어보기"]], (o, v) => { o.conflict = v; }, "conflict"),
+      orow("사람다움 더하기", "기분·피로, 말과 속마음, 약속, 곱씹기, 취향 변화, 넘지 않는 선을 기록해 장면 인물에게 반영해요. 피로가 쌓이면 ‘탈진’ 상태이상이 생겨요.", inj.human2 !== false, (o, v) => { o.human2 = v; }, "human2"));
+  }
   memOptions.append(guidesRow(ctx, idx, save));
   memOptions.append(heartRow(idx, save));
   memOptions.append(quirkRow(idx, save));
@@ -94,6 +119,15 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
       selS("묶음 크기", Number(S.backfillBatch) || 3, [[1, "1개씩"], [2, "2개씩"], [3, "3개씩(기본)"], [5, "5개씩"], [8, "8개씩"]], (st, v) => { st.backfillBatch = v; }),
       selS("동시 처리", Number(S.backfillParallel) || 1, [[1, "하나씩(기본)"], [2, "2개 동시"], [3, "3개 동시"]], (st, v) => { st.backfillParallel = v; }))));
   // addon-rebuild: ‘지난 대화 분석에 Erosync도’는 뺐다 — 성인 프로필은 장기기억이 기본 성격과 함께 만든다
+  // 신고 #71: '월경·임신 기록'이 인물 위키 설정 깊숙이 있어 꺼진 줄 몰랐다 → 성인 묶음에 바로(인물 위키 설정 값을 그대로 바꿈)
+  { const cycRow = h("div", { class: "rb-srow", id: "rb-mem-cycle-row", hidden: true }); memOptions.append(cycRow);
+    if (M.flow) (async () => {
+      const st = tracked(ctx, await M.flow.settings()); if (st.status().blocked) return;
+      const raw = st.rawSnapshot(), on0 = raw?.sexualDesireEnabled === true && raw?.features?.openness?.cycle === true;
+      replace(cycRow, h("span", { class: "t" }, h("span", null, "월경·임신 기록", aiTag("cycle")), h("small", null, "여성 인물의 월경 주기를 이야기 날짜로 따라가고, 피임 없이 관계하면 배란일 확률로 임신을 굴려요. 결과는 인물 위키 › 성인 탭에(본인이 아는지까지). 끄면 체내 정액만 기록하고 임신은 굴리지 않아요.")),
+        switchEl(on0, { label: "월경·임신 기록", onChange: (v, el) => { setSwitch(el, v); try { st.update((x) => { x.features ??= {}; x.features.openness ??= {}; x.features.openness.cycle = v; if (v) x.sexualDesireEnabled = true; }); ctx.toast(v ? "월경·임신 기록을 켰어요. 다음 응답부터 따라가요." : "월경·임신 기록을 껐어요."); } catch (e) { fail(ctx)(e); } } }));
+      cycRow.hidden = false;
+    })().catch(() => {}); }
   memOptions.append(adultSeedRow(ctx));   // 2.2.6 처음 등장 때 성인 항목 무작위로(누르면 설정 창, 기본 꺼짐)
   memOptions.append(genreLoreRow(ctx));   // 0.4.0 성적 취향 장르 로어
   // 숫자 칸(기억 넣기 토큰·남길 최근 턴)은 맨 아래(2.1.5). 리수폿 일괄 사용은 리수폿 화면에 있어 여기선 뺐다.
@@ -182,7 +216,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
       actions: [{ label: "다른 채팅 보기", icon: "list", onClick: () => { m.page = "bots"; redraw(); } }] });
     const { tabs: tabRow, panels: panelEls } = memTabs(m, [["glance", "한눈에"], ["opt", "설정"]], {
       glance: h("div", { class: "rb-mem4-col" }, empty),
-      opt: h("div", { class: "rb-mem4-col rb-mem4-set" }, h("div", { class: "rb-mem4-two rb-mem4-optrow" }, h("div", { class: "rb-mem4-col" }, memOptions), h("div", { class: "rb-mem4-col rb-mem4-side" }, potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx), memorySettings)), ctx.prefs.advanced ? gHost : advFold(ctx, "memory", true)),
+      opt: setPanel(memOptions, memorySettings, [potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx)], ctx.prefs.advanced ? gHost : advFold(ctx, "memory", true)),
     });
     return replace(host, h("div", { class: "rb-mem3 rb-mem4-wrap" }, h("div", { class: "rb-mem2-main rb-mem4" }, memHead(ctx, redraw), embedBar, tabRow, ...panelEls)));
   }
@@ -209,7 +243,10 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     if (!(ctx.state.tab === "memory" && mem(ctx) === m)) return;
     // 2.2.23 성능: 개수가 나오면 그 숫자·버튼 글자만 바꾼다(예전엔 화면 전체를 한 번 더 그렸다). 자리를 못 찾으면 예전처럼 다시 그린다
     const nb = ctx.win?.querySelector?.('[data-num="todo"] b'), ab = ctx.win?.querySelector?.("#rb-mem-analyze > span");
-    if (nb && ab && nextPlan) { nb.textContent = String(nextPlan.todo); if (!ab.closest(".rb-mem-fill")) ab.textContent = `지난 대화 분석 · 미처리 ${nextPlan.todo}개`; } else redraw();
+    // 2.4.0: 할 일 줄이 '다 됨'인데 미처리가 나오면(또는 그 반대) 줄 전체가 바뀌어야 해서 다시 그린다
+    const okLine = ctx.win?.querySelector?.(".rb-mh-todo.is-ok, .rb-mh-todo.is-info");
+    if (okLine && okLine.classList.contains("is-ok") === !!nextPlan?.todo) return redraw();
+    if (nb && ab && nextPlan) { nb.textContent = String(nextPlan.todo); if (!ab.closest(".rb-mem-fill")) ab.textContent = nextPlan.todo ? `분석하기 · ${nextPlan.todo}개` : "다시 분석"; } else redraw();
   }).catch(() => {});
   const botCfg = idx.bots[cur.chaId] ?? {}, last = M.injector?.lastRequest?.() ?? null;
   const on = sw.memory.on;
@@ -225,7 +262,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
   else if (botCfg.paused) status = statusCard("err", "연속으로 실패해서 자동 기록이 멈췄어요.", { label: "다시 켜기", kind: "primary", onClick: () => setOn(true) });
   else {
     const line = injectLine(last, last ? hhmm(last.at) : "", injectReasonText(last?.reason));
-    status = statusCard(last?.injected ? "on" : "prep", `${chatLabel} · ${line}`);
+    status = statusCard(last?.injected ? "on" : "prep", line);   // 2.4.0: 채팅 이름은 머리 카드 제목에
   }
 
   // 지난 대화 분석 (미처리만)
@@ -264,15 +301,12 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
   const openDetail = (tab = "people") => { m.botId = cur.chaId; m.chatIndex = cur.ti; m.tab = tab; m.personKey = ""; m.page = "detail"; redraw(); };
   const u = usageOf(folder, last?.manifest);
 
-  // ── 상태 카드: 상태·스위치·숫자 3·막대·범례 (머리 스위치와 합침) ──
+  // ── 2.4.0 머리 카드: 채팅 이름·사용 스위치·숫자 4개(인물·저장된 기록·이번에 넣음·미처리)·할 일 줄 ──
   const onSw = switchEl(on, { label: "이 채팅에서 사용", onChange: (v, el) => { setSwitch(el, v); setOn(v); } });
-  const num = (n, lab, key) => h("div", { class: "rb-hnum", "data-num": key }, h("b", null, String(n)), h("small", null, lab));
-  const bar = u.total ? h("div", { class: "rb-mbar", role: "img", "aria-label": USAGE_KINDS.map(([k, l]) => `${l} ${u[k]}건`).join(", ") }, USAGE_KINDS.filter(([k]) => u[k]).map(([k]) => h("i", { class: `u-${k}`, style: `flex:${u[k]}` }))) : null;
-  const legend = u.total ? h("ul", { class: "rb-mbar-legend" }, USAGE_KINDS.map(([k, l]) => h("li", null, h("i", { class: `u-${k}` }), `${l} ${u[k]}`))) : null;
-  const statusBox = h("section", { class: "rb-card bordered rb-mem-statuscard" },
-    h("div", { class: "rb-mem-statushead" }, status, onSw),
-    h("div", { class: "rb-hnums rb-mem-nums" }, num(u.total, "저장된 기록"), num(last?.injected ? u.used : 0, "이번에 넣음"), num(plan ? plan.todo : "–", "미처리", "todo")),
-    bar, legend);
+  const rel = (() => { try { return buildRelMap(folder ?? {}, { max: 12 }).nodes.filter((n) => !n.persona); } catch { return []; } })();
+  const num = (n, lab, key) => h("div", { class: "rb-hnum", "data-num": key }, h("small", null, lab), h("b", null, String(n)));
+  const uSum = USAGE_KINDS.reduce((n, [k]) => n + u[k], 0);
+  const bar = uSum ? h("div", { class: "rb-mbar", role: "img", title: USAGE_KINDS.filter(([k]) => u[k]).map(([k, l]) => `${l} ${u[k]}`).join(" · "), "aria-label": USAGE_KINDS.map(([k, l]) => `${l} ${u[k]}건`).join(", ") }, USAGE_KINDS.filter(([k]) => u[k]).map(([k]) => h("i", { class: `u-${k}`, style: `flex:${u[k]}` }))) : null;
 
   // ── 큰 버튼 하나 + 바로가기 4칸 ──
   // 2.2.25: 새 기능(종족·기후·옷차림 등)이 생기기 전에 기록한 채팅이면 버튼을 노랗게 — 누르면 AI 한 번으로 빈칸을 채우고, 미처리 기록이 있으면 이어서 분석
@@ -288,38 +322,80 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     } catch (e) { fail(ctx)(e); }
   };
   const bigAct = caps.analyze && M.runner && gaps.length
-    ? (() => { const b = btn(`지난 대화 분석 · 새 기능 ${gaps.map((g) => g.label).join("·")}${plan?.todo ? ` + 미처리 ${plan.todo}개` : ""}`, { kind: "primary", icon: "sparkle", onClick: fillGaps, id: "rb-mem-analyze", title: "이 채팅을 기록한 뒤에 생긴 기능의 빈칸을 지금까지의 이야기로 채워요(AI 1번)" }); b.classList.add("rb-mem-fill"); return b; })()
+    ? (() => { const b = btn(plan?.todo ? `빈칸 채우고 분석 · ${plan.todo}개` : "빈칸 채우기", { kind: "primary", icon: "sparkle", onClick: fillGaps, id: "rb-mem-analyze", title: "이 채팅을 기록한 뒤에 생긴 기능의 빈칸을 지금까지의 이야기로 채워요(AI 1번)" }); b.classList.add("rb-mem-fill"); return b; })()
     : caps.analyze && M.runner
-    ? btn(plan ? `지난 대화 분석 · 미처리 ${plan.todo}개` : "지난 대화 분석", { kind: "primary", icon: "sparkle", onClick: analyze, id: "rb-mem-analyze" })
+    ? btn(plan?.todo ? `분석하기 · ${plan.todo}개` : "다시 분석", { kind: "primary", icon: "sparkle", onClick: analyze, id: "rb-mem-analyze" })
     : btn("기록 보기", { kind: "primary", icon: "brain", onClick: () => openDetail(), id: "rb-mem-analyze" });
-  bigAct.classList.add("rb-bigbtn");
-  const tile = (ic, name, onClick, id) => h("button", { type: "button", class: "rb-htile", onClick, id }, h("span", { class: "ico" }, icon(ic, 20)), h("span", { class: "t" }, h("b", null, name)));
-  const shortcuts = h("section", { class: "rb-hdo rb-hdo-sm rb-mem-short", "aria-label": "바로가기" }, h("h2", null, "바로가기"), h("div", { class: "rb-hgrid" },
-    tile("character", "인물 위키", () => openDetail("people"), "rb-mem-go-wiki"),
-    tile("list", "기록 보기", () => openDetail("scenes"), "rb-mem-go-detail"),
-    tile("image", "카드로 만들기", () => ctx.go("cards"), "rb-mem-go-cards"),
-    tile("message", "다른 채팅", () => { m.page = "bots"; redraw(); }, "rb-mem-go-bots"),
-    tile("sparkle", "기억 돌보기", () => openCare(ctx, M, cur).then(redraw).catch(fail(ctx)), "rb-mem-go-care"),
-    tile("help", "루네에게 묻기", () => openAsk(ctx).catch(fail(ctx)), "rb-mem-go-ask")));
+  bigAct.classList.add("rb-mh-act");
+  // 할 일 줄: 꺼짐 > 멈춤 > 새 기능 빈칸 > 미처리 > 다 됨
+  const todoKind = !on ? "off" : botCfg.paused ? "err" : gaps.length ? "warn" : plan?.todo ? "info" : "ok";
+  const todoText = { off: "기억이 꺼져 있어요. 켜면 다음 응답부터 기록해요.", err: "연속으로 실패해서 자동 기록이 멈췄어요.", warn: `이 채팅을 기록한 뒤에 생긴 기능(${gaps.map((g) => g.label).join("·")})이 비어 있어요.`, info: `아직 분석 안 한 응답이 ${plan?.todo ?? 0}개 있어요.`, ok: plan ? "모든 응답이 분석됐어요." : "응답마다 자동으로 기록해요." }[todoKind];
+  const todoAct = todoKind === "err" ? btn("다시 켜기", { kind: "primary", onClick: () => setOn(true) }) : todoKind === "off" ? null : bigAct;
+  const statusBox = h("section", { class: "rb-card bordered rb-mem-statuscard rb-mh" },
+    h("div", { class: "rb-mh-l" },
+      h("small", { class: "rb-mh-k" }, "지금 채팅"),
+      h("h2", { class: "rb-mh-title" }, cur.botName || "이름 없는 캐릭터", h("span", null, ` · ${cur.chatName || "이 채팅"}`)),
+      h("div", { class: "rb-mem-statushead rb-mh-stat" }, status, onSw)),
+    h("div", { class: "rb-mh-r" },
+      h("div", { class: "rb-hnums rb-mem-nums rb-mh-nums" }, num(rel.length, "인물", "people"), num(u.total, "저장된 기록"), num(last?.injected ? u.used : 0, "이번에 넣음"), num(plan ? plan.todo : "–", "미처리", "todo")),
+      bar,
+      h("div", { class: `rb-mh-todo is-${todoKind}` }, h("i", { class: "rb-mh-dot", "aria-hidden": "true" }), h("span", { class: "t" }, todoText), todoAct),
+      embedBar ? (embedBar.classList.add("rb-mh-embed"), embedBar) : null));
 
+  ensureFailLogStyle();
+  let failCount = 0, failLast = "";
+  try { const fl = M.failLog ? await M.failLog.list() : []; failCount = fl.length; failLast = fl[0] ? `${fl[0].area} · ${fl[0].title}` : ""; } catch { /* 목록 없이 */ }
+  // 도구 6개(2.4.0): 흩어진 버튼을 한곳에. 실패·전체 기록은 '기록 로그' 하나로(메뉴에서 고름)
+  const tool = (ic, k, name, sub, onClick, id, badge) => h("button", { type: "button", class: "rb-card bordered rb-mh-tool", style: `--k:${k}`, onClick, id }, h("span", { class: "ico", "aria-hidden": "true" }, icon(ic, 18)), h("span", { class: "t" }, h("b", null, name), h("small", null, sub)), badge ? h("span", { class: "rb-mem-failn" }, String(badge)) : null);
+  let logsBtn = null;
+  const openLogs = () => {
+    if (!M.eventLog) return openFailLog(ctx).then(() => redraw()).catch(fail(ctx));
+    openMenu(ctx.win, logsBtn, [
+      { label: `실패 기록${failCount ? ` · ${failCount}건` : ""}`, icon: "alert", onClick: () => openFailLog(ctx).then(() => redraw()).catch(fail(ctx)) },
+      { label: "전체 기록 (디버깅)", icon: "list", onClick: () => openEventLog(ctx).catch(fail(ctx)) }]);
+  };
+  logsBtn = M.failLog ? tool("alert", "#ff6b81", "기록 로그", failCount ? `실패 ${failCount}건 · ${failLast}` : "실패 · 전체(디버깅)", openLogs, "rb-mem-failbtn", failCount) : null;
+  const shortcuts = h("section", { class: "rb-mem-short rb-mh-tools", "aria-label": "도구" },
+    tool("list", "#6f9dff", "기록 보기", "인물별 전체 기록", () => openDetail("scenes"), "rb-mem-go-detail"),
+    tool("split", "#3fcfa6", "갈래 보기", "분기마다 호감 비교", () => ctx.go("branches"), "rb-mem-go-branches"),
+    tool("image", "#e98bd6", "카드로 만들기", "기억 카드로 내보내기", () => ctx.go("cards"), "rb-mem-go-cards"),
+    tool("message", "#ff8a5c", "다른 채팅", "봇·채팅 골라 보기", () => { m.page = "bots"; redraw(); }, "rb-mem-go-bots"),
+    tool("sparkle", "#f5c451", "기억 돌보기", "중복·오류 정리", () => openCare(ctx, M, cur).then(redraw).catch(fail(ctx)), "rb-mem-go-care"),
+    logsBtn ?? tool("help", "#9b8cff", "루네에게 묻기", "기억에 대해 묻기", () => openAsk(ctx).catch(fail(ctx)), "rb-mem-go-ask"));
+
+  // 인물 카드(호감 막대). 누르면 그 인물 위키로
+  const openPerson = (name) => { m.botId = cur.chaId; m.chatIndex = cur.ti; m.tab = "people"; m.personKey = String(name).toLowerCase().replace(/\s+/g, ""); m.page = "detail"; redraw(); };
+  const hue = (t) => { const pc = tonesOf(colorOf(folder, t)?.c); if (pc) return pc.hue; let x = 0; for (const c of String(t)) x = (x * 31 + c.codePointAt(0)) % 360; return x; };   // 2.4.0 퍼스널 컬러가 있으면 그 색
+  const pcard = (n) => h("button", { type: "button", class: "rb-card bordered rb-mh-pp", onClick: () => openPerson(n.name), title: n.sum || n.name },
+    h("span", { class: "a", "aria-hidden": "true", style: `--h:${hue(n.name)}` }, [...String(n.name)][0] ?? "?"),
+    h("b", null, n.name), h("small", null, `${String(n.uLabel || "").split(" · ")[0]} · ${n.aff}`),
+    h("span", { class: "rb-mh-gb", role: "img", "aria-label": `호감 ${n.aff}` }, h("i", { style: `width:${Math.max(0, Math.min(100, n.aff))}%` })));
+  const peopleCards = (list) => list.length ? h("div", { class: "rb-mh-ppl" }, list.map(pcard)) : h("p", { class: "rb-muted rb-mh-empty" }, "인물이 쌓이면 여기에 보여요.");
+  // 이 채팅 빠른 설정(전체 설정 값) — 자주 바꾸는 세 개
+  const { S: QS, save: qSave, saveQuiet: qQuiet } = builders(ctx, idx, redraw, "");
+  const qi = QS.inject ?? {};
+  const qrow = (title, v0, set, full = false) => h("div", { class: "rb-mh-q" }, h("span", { class: "t" }, title),
+    switchEl(v0, { label: title, onChange: (v, el) => { setSwitch(el, v); const fn = (st) => { st.inject ??= {}; set(st.inject, v); }; full ? qSave(fn) : qQuiet(fn, el, v); } }));
+  const quick = h("section", { class: "rb-card bordered rb-mh-card rb-mh-qs" }, h("h3", null, "빠른 설정"),
+    qrow("장면 상태창 (응답 아래)", qi.scenePanel !== false, (o, v) => { o.scenePanel = v; }),
+    qrow("캐릭터 상태창 (이름 누르기)", qi.nameLinks !== false, (o, v) => { o.nameLinks = v; }),
+    qrow("세계 탭", qi.world === true, (o, v) => { o.world = v; }, true));
+
+  // 2.4.0: 위키 칸 입구 — 인물 위키는 크게(강조색), 나머지는 아이콘 단추
+  const wgo = (ic, k, name, sub, onClick, id, off = false) => h("button", { type: "button", class: ["rb-card", "bordered", "rb-mh-wbtn", off && "is-off"], style: `--k:${k}`, onClick, id },
+    h("span", { class: "ico", "aria-hidden": "true" }, icon(ic, 20)), h("span", { class: "t" }, h("b", null, name), h("small", null, off ? "설정에서 ‘세계 탭’을 켜면 모여요" : sub)), h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 16)));
   // '나' 한 줄 카드 (1.8.3): 다른 인물들이 나를 어떻게 기억하는지
-  const meRow = h("button", { type: "button", class: "rb-card bordered rb-srow rb-me-entry", id: "rb-mem-go-me", onClick: () => { m.page = "me"; redraw(); } },
-    h("span", { class: "rb-mem-av rb-me-av sm", "aria-hidden": "true" }, "나"),
-    h("span", { class: "t" }, "나에 대한 기억", h("small", null, "다른 인물들이 나를 어떻게 보고 부르는지 모아 봐요.")),
-    h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 16)));
+  const meRow = wgo("character", "#ff8a5c", "나에 대한 기억", "다른 인물이 나를 보고 부르는 법", () => { m.page = "me"; redraw(); }, "rb-mem-go-me");
+
+  // 인물 위키 들어가기(인물 칸 맨 앞)
+  const wikiRow = h("button", { type: "button", class: "rb-mh-wiki", id: "rb-mem-go-wiki", onClick: () => openDetail("people") },
+    h("span", { class: "ico", "aria-hidden": "true" }, icon("character", 26)),
+    h("span", { class: "t" }, h("b", null, "인물 위키 열기"), h("small", null, `인물 ${rel.length}명 · 성격·마음·관계·목표·기억을 문서로 봐요`)),
+    h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 20)));
 
   // 인물 관계도 한 줄 카드 (1.9.3): '나에 대한 기억' 바로 아래. 누르면 관계도 탭으로 바로
   const npcN = Object.values(folder?.people ?? {}).filter((p) => p && String(p.name).toLowerCase().replace(/\s+/g, "") !== "{{user}}" && (p.records ?? []).some((r) => !r.orphan)).length;
-  const mapRow = h("button", { type: "button", class: "rb-card bordered rb-srow rb-me-entry", id: "rb-mem-go-relmap", onClick: () => ctx.go("relmap") },
-    h("span", { class: "rb-mem-av rb-me-av sm", "aria-hidden": "true" }, icon("network", 18)),
-    h("span", { class: "t" }, "인물 관계도", h("small", null, npcN ? `인물 ${npcN}명의 거리와 관계를 한눈에 봐요.` : "인물이 쌓이면 거리와 관계를 한눈에 볼 수 있어요.")),
-    h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 16)));
-
-  // 갈래 보기 한 줄 카드(장기기억 0.3.20): 분기한 채팅들을 나무로, 갈래별 호감 비교
-  const branchRow = h("button", { type: "button", class: "rb-card bordered rb-srow rb-me-entry", id: "rb-mem-go-branches", onClick: () => ctx.go("branches") },
-    h("span", { class: "rb-mem-av rb-me-av sm", "aria-hidden": "true" }, icon("split", 18)),
-    h("span", { class: "t" }, "갈래 보기", h("small", null, "분기한 채팅들을 나무로 보고 갈래마다 호감을 비교해요.")),
-    h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 16)));
+  const mapRow = wgo("network", "#e98bd6", "인물 관계도", npcN ? `${npcN}명의 거리와 관계` : "인물이 쌓이면 보여요", () => ctx.go("relmap"), "rb-mem-go-relmap-row");
 
   const { memorySettings, memOptions } = await settingsCards(ctx, M, idx, redraw, cur, sw);
 
@@ -340,9 +416,6 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
 
   // 2.2.0 B안: 상태·분석은 늘 위, 아래는 [한눈에 · 기록 · 옵션 · 설정] 칸. 리수폿·Erosync는 옵션 칸.
   const recAll = recentOf(folder, 12);
-  ensureFailLogStyle();
-  let failCount = 0, failLast = "";
-  try { const fl = M.failLog ? await M.failLog.list() : []; failCount = fl.length; failLast = fl[0] ? `${fl[0].area} · ${fl[0].title}` : ""; } catch { /* 목록 없이 */ }
   // 오른쪽 아래 알림의 '이유 보기'로 열렸으면 그 항목을 바로 띄운다
   const pendingReason = takePendingReason();
   if (pendingReason) setTimeout(() => openFailLog(ctx, { focus: pendingReason }).catch(() => {}), 80);
@@ -355,28 +428,38 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
             try { await M.store.updateFolder(cur.chaId, cur.chatId, (f) => { const p = Object.values(f.people ?? {}).find((x) => (x.key ?? x.name) === r.key); const x = p?.records?.find((y) => y.id === r.id); if (x) { x.act = String(v).slice(0, 80); x.user = true; } }); ctx.toast("고쳤어요."); } catch (e) { fail(ctx)(e); }
             redraw(); } }, "수정") : null))
       : h("li", { class: "rb-muted" }, "아직 쌓인 기록이 없어요.")));
-  // 2.2.4 실패 기록 보기(한눈에: 바로가기·인물과 최근 기록 사이, 전체 폭). 실패가 있으면 개수와 마지막 실패를 보여 준다
-  const failBtn = M.failLog ? h("button", { type: "button", class: "rb-card bordered rb-mem-failbtn", id: "rb-mem-failbtn", onClick: () => openFailLog(ctx).then(() => redraw()).catch(fail(ctx)) },
-    h("span", { class: "t" }, h("b", null, "실패 기록 보기"), h("small", { class: "rb-muted" }, failCount ? `최근 실패 ${failCount}건 · 마지막: ${failLast}` : "실패한 기록이 없어요")),
-    failCount ? h("span", { class: "rb-mem-failn" }, String(failCount)) : null, h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 16))) : null;
-  // addon-rebuild 전체 기록 보기(실패 기록 보기 바로 아래, 디버깅용)
-  const allBtn = M.eventLog ? h("button", { type: "button", class: "rb-card bordered rb-mem-failbtn", id: "rb-mem-allbtn", onClick: () => openEventLog(ctx).catch(fail(ctx)) },
-    h("span", { class: "t" }, h("b", null, "전체 기록 보기"), h("small", { class: "rb-muted" }, "성공·실패·건너뜀을 모두 시간순으로 (디버깅용)")), h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 16))) : null;
-  const TABS4 = [["glance", "한눈에"], ["opt", "설정"]];
+  const TABS4 = [["glance", "한눈에"], ["people", "위키"], ["opt", "설정"]];
   const panels = {
     // 기록 칸은 없앰: 한눈에 위쪽 = 바로가기 | 나·관계도, 아래 = 최근 기록(12건) 전체 폭
     // 나·관계도는 바로가기와 같은 칸 모양(조금 더 넓게, 설명 읽기)
-    glance: h("div", { class: "rb-mem4-col" }, h("div", { class: "rb-mem4-top" }, shortcuts, h("section", { class: "rb-mem4-wide", "aria-label": "인물" }, h("h2", null, "인물"), h("div", { class: "rb-mem4-widegrid" }, meRow, mapRow, branchRow))), failBtn, allBtn, recFull),
-    opt: h("div", { class: "rb-mem4-col rb-mem4-set" }, h("div", { class: "rb-mem4-two rb-mem4-optrow" }, h("div", { class: "rb-mem4-col" }, memOptions), h("div", { class: "rb-mem4-col rb-mem4-side" }, potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx), memorySettings)), advEl),
+    // 2.4.0 한눈에: 왼쪽 = 인물 카드·최근 기록, 오른쪽 = 도구 6개·빠른 설정
+    glance: h("div", { class: "rb-mh-grid" },
+      h("div", { class: "rb-mem4-col" },
+        h("div", { class: "rb-mh-h" }, h("span", null, "인물"), h("button", { type: "button", class: "rb-textlink", id: "rb-mem-go-relmap", onClick: () => ctx.go("relmap") }, "인물 관계도 →")),
+        peopleCards(rel.slice(0, 5)),
+        // 2.4.0 🎯 인물들이 노리는 것 · 🎭 그동안 뒤에서는(이 세션에서 마지막으로 연 뒤 쌓인 것)
+        ...glanceStory(folder ?? {}, { seenAt: m.plusSeen?.[cacheKey] ?? null, onAll: (k) => { if (k === "goal") { m.worldSec = "goals"; openDetail("world"); } else openDetail("behind"); } }),
+        recFull),
+      h("div", { class: "rb-mem4-col" }, h("div", { class: "rb-mh-h" }, h("span", null, "도구")), shortcuts, quick)),
+    // 인물: 인물 위키 B안(작업 4) 전까지는 모든 인물 카드 + 나·관계도·위키 들어가기
+    // 2.4.0 위키 칸: 큰 입구 단추(인물 위키·세계·상황·시간선·관계도·나) + 인물 카드
+    people: h("div", { class: "rb-mem4-col" },
+      h("div", { class: "rb-mh-wgo" }, wikiRow,
+        wgo("globe", "#3fcfa6", "세계", "장소·물건·세력·목표·소문", () => openDetail(idx.settings?.inject?.world === true ? "world" : "people"), "rb-mem-go-world", idx.settings?.inject?.world !== true),
+        wgo("list", "#6f9dff", "상황", "장면마다 누가·어디서", () => openDetail("scenes"), "rb-mem-go-scenes"),
+        wgo("clock", "#f5c451", "시간선", "이야기 속 날짜 순서", () => openDetail("timeline"), "rb-mem-go-timeline"),
+        mapRow, meRow),
+      h("div", { class: "rb-mh-h" }, h("span", null, `인물 ${rel.length}명`)), peopleCards(rel)),
+    opt: setPanel(memOptions, memorySettings, [potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx)], advEl),
   };
   const { tabs: tabRow, panels: panelEls } = memTabs(m, TABS4, panels);
   const main = h("div", { class: "rb-mem2-main rb-mem4" },
     memHead(ctx, redraw),
-    embedBar,
-    statusBox, bigAct, prog,
+    statusBox, prog,
     !caps.analyze ? note("warn", "이 저장소에서는 분석을 BardWiki가 해요. 기록 보기만 쓸 수 있어요.") : null,
     tabRow, ...panelEls);
   replace(host, h("div", { class: "rb-mem3 rb-mem4-wrap" }, main));
+  (m.plusSeen ??= {})[cacheKey] = Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : null;   // 다음에 열 때 '새로 n개' 기준
   // 1.8.3: 임베딩 안내 창은 자동으로 띄우지 않는다(시작 안내 3단계에서 설정, 필요하면 설정 줄의 '임베딩'에서)
 }
 

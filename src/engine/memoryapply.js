@@ -1,4 +1,5 @@
 // 분석 결과를 폴더에 반영하는 순수 함수.
+import { clearHostility } from "./gaugemult.js";
 import { isCollectiveName } from "./collective.js";
 import { alignDocTitles } from "./peoplemerge.js";
 import { gradeResponse, findDuplicate, gradeRank } from "./memorygrade.js";
@@ -20,6 +21,7 @@ import { applyPov, applyExp, takeSelf, isImportant, tensionKeys, noteTension, cl
 import { trustFields, mergeTrust, resolveConflicts, attrsForPrompt, currentState, addSide, isSideOnly } from "./memorytrust.js";
 import { coolEmo, applyHuman, stageCeiling } from "./memoryhuman.js";
 import { normalizeUserNames } from "./memoryuser.js";
+import { tagKnownTemps } from "./tempname.js";
 import { canonNameKo as canonName } from "./namekr.js";   // addon-rebuild: 한국 이름 성 한 글자(하연=지하연)까지 맞춤
 
 // 2.2.4 이름 맞추기: 분석 결과의 이름(인물·감정·관계·관계 기록·장면 참가자)을 이 채팅의 모든 인물(30명 제한 없이)에 맞춘다.
@@ -64,6 +66,7 @@ export const latestScene = (folder) => [...(folder.scenes ?? [])].reverse().find
 // anchor: {at, mid, h}. 반환: {records, upgraded, scene:'new'|'updated'|null}
 export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore = [], covered = null, storyDate = "", cool = true, userNames = [], smooth = false, gauge = null, userGuard = false, keepAhead = false, romance = null } = {}) {
   result = normalizeUserNames(result, userAliasesFor(userNames, folder));   // 11-22: 영문 페르소나 이름의 한글 읽기·합칠 때 배운 이름도 {{user}}로   // 플레이어를 가리키는 이름은 모두 {{user}} 한 사람으로
+  result = tagKnownTemps(result, folder);   // 2.4.0 가칭: 코드 없이 쓴 가칭은 [T#] 인물로(새 인물로 갈라지지 않게)
   const named = normalizeKnownNames(result, folder); result = named.result;
   for (const [from, to] of named.moved) {   // 부른 이름을 별칭으로 남겨 다음부터 바로 찾고, 위키·Erosync·관계도도 같은 사람으로 본다
     const pk = findPersonKey(folder, to), p = pk && folder.people[pk];
@@ -116,6 +119,7 @@ export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore
   if (cool && anchor?.at != null) out.cooled = coolEmo(folder, anchor.at, now);   // v1.8.3: 시간이 지나 식은 감정을 먼저 반영(변화량이 식은 값에 더해지게)
   const attrAllow = (a, b) => pairAllowed(folder, a, b, romance);   // 연애 범위(기본 BL 끔)
   out.emo = applyEmo(folder, result?.emo, anchor, now, { attrAllow, smooth, ceilingOf: smooth || userGuard ? (a, b) => stageCeiling(folder, a, b, anchor?.at ?? 0) : null, userGuard, isLover: (a, b) => isLover(folder, a, b), gauge, attrCap: (a, b, o) => { const sr = strayRisk(folder, a); o = { ...o, orient: orientCap(folder, a, b) }; return attractionCap(folder, a, b, anchor?.at ?? 0, sr && sr.partner && String(sr.partner).toLowerCase().replace(/\s+/g, "") !== String(b).toLowerCase().replace(/\s+/g, "") ? { ...o, big: true } : o); } });   // 2.2.6 바람 가능성이면 다른 사람에게 끌림이 한 단계 쉽게
+  if (gauge?.hostOff) clearHostility(folder);   // 2.4.0 신고 #76
   out.sour = sourAttraction(folder, anchor, now, { gauge });   // 2.2.6 호감이 바닥이면 끌림이 천천히 식음
   out.romance = applyRomance(folder, result?.emo, loversBefore, anchor, now, { gauge }).events;   // 2.2.6 고백·사귐·이별·재회·질투·연적·연표   // 2.2.6 소유욕·독점욕은 애인만, 게이지 배수   // 2.2.4 게이지 조화(단계별 분석 켠 기본 경로)
   if (important) { out.pov = applyPov(latestScene(folder), result?.pov, now); out.exp = applyExp(folder, result?.exp, anchor, now); }

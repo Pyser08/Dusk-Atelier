@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dusk 2.4.0 — 홈 세 가지 방향</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Pretendard,-apple-system,system-ui,sans-serif;background:#050409;color:#f2eff8;font-size:14px;line-height:1.45}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0;text-align:left}
+.top{padding:18px 24px 6px;color:#9a96a8;font-size:13px}
+.top b{color:#fff;font-size:15px;margin-right:10px}
+.row3{display:flex;gap:28px;justify-content:center;flex-wrap:wrap;padding:14px 20px 60px}
+.col{display:flex;flex-direction:column;align-items:center;gap:10px}
+.lab{font-weight:700;font-size:15px}.lab span{display:block;font-weight:400;font-size:12px;color:#9a96a8;text-align:center;max-width:360px}
+.phone{width:375px;height:780px;border-radius:38px;overflow:hidden;position:relative;border:1px solid #ffffff1c;box-shadow:0 30px 80px #0009}
+.scr{position:absolute;inset:0;overflow:hidden;padding:52px 18px 18px;display:flex;flex-direction:column}
+.status{position:absolute;top:14px;left:26px;right:26px;display:flex;justify-content:space-between;font-size:12px;font-weight:600;opacity:.85}
+.mute{color:#ffffff99;font-size:12px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:12px;background:#ffffff14;backdrop-filter:blur(10px)}
+.d{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px #4ade80}
+.d.w{background:#fbbf24;box-shadow:0 0 8px #fbbf24}
+
+/* ── A: 한 화면 대시보드 ── */
+.A{background:radial-gradient(120% 70% at 80% 0%,#5b3fa8 0%,transparent 55%),radial-gradient(90% 60% at 0% 30%,#a8406f 0%,transparent 60%),#0d0a16}
+.A .hero{position:relative;border-radius:26px;padding:20px;height:250px;display:flex;flex-direction:column;justify-content:flex-end;
+  background:linear-gradient(180deg,transparent 30%,#0d0a16ee),url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 250'><defs><radialGradient id='g' cx='60%' cy='35%' r='60%'><stop offset='0' stop-color='%23ffd1e8'/><stop offset='.5' stop-color='%23b07cd6'/><stop offset='1' stop-color='%23302050'/></radialGradient></defs><rect width='300' height='250' fill='url(%23g)'/><circle cx='190' cy='95' r='42' fill='%23fff3' /><path d='M120 250c10-70 130-70 140 0' fill='%23fff2'/></svg>") center/cover;border:1px solid #ffffff22}
+.A .hero .tag{position:absolute;top:16px;left:16px}
+.A .hero h1{margin:0;font-size:26px;letter-spacing:-.02em}
+.A .meter{display:flex;gap:8px;margin-top:12px}
+.A .meter div{flex:1;padding:9px 10px;border-radius:14px;background:#ffffff12;backdrop-filter:blur(12px)}
+.A .meter b{display:block;font-size:16px}
+.A .todo{margin-top:12px;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:18px;background:linear-gradient(90deg,#fbbf2426,#fbbf240a);border:1px solid #fbbf2455}
+.A .todo .go{margin-left:auto;padding:7px 12px;border-radius:12px;background:#fbbf24;color:#2a1d00;font-weight:700;font-size:12.5px}
+.A .big{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;flex:1}
+.A .big button{border-radius:22px;padding:16px;display:flex;flex-direction:column;justify-content:space-between;background:#ffffff0d;border:1px solid #ffffff17}
+.A .big b{font-size:16px}.A .big i{font-style:normal;font-size:26px}
+.A .big .p1{background:linear-gradient(140deg,#8b5cf6,#5b3fa8)}
+.A .find{margin-top:10px;padding:13px 16px;border-radius:18px;background:#ffffff10;color:#ffffffaa;display:flex;justify-content:space-between}
+
+/* ── B: 런처 ── */
+.B{background:linear-gradient(170deg,#1a1a2e 0%,#16213e 45%,#0f0f1a 100%)}
+.B .greet{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.B .greet .av{width:40px;height:40px;border-radius:13px;background:linear-gradient(135deg,#f9a8d4,#8b5cf6)}
+.B .greet b{display:block;font-size:15px}
+.B .search{padding:12px 14px;border-radius:14px;background:#ffffff12;color:#ffffff88;margin-bottom:18px}
+.B h4{margin:14px 4px 10px;font-size:12px;color:#ffffff88;font-weight:600;letter-spacing:.04em}
+.B .apps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 8px}
+.B .app{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11.5px;text-align:center;position:relative}
+.B .ic{width:58px;height:58px;border-radius:17px;display:grid;place-items:center;font-size:26px;box-shadow:0 6px 18px #0006,inset 0 1px 0 #ffffff40}
+.B .badge{position:absolute;top:-4px;right:6px;min-width:18px;height:18px;border-radius:9px;background:#f43f5e;font-size:10.5px;font-weight:700;display:grid;place-items:center;padding:0 5px}
+.B .dock{margin-top:auto;display:flex;justify-content:space-around;padding:12px;border-radius:26px;background:#ffffff14;backdrop-filter:blur(16px)}
+.B .dock .ic{width:50px;height:50px;font-size:22px}
+.g1{background:linear-gradient(135deg,#a78bfa,#6d28d9)}.g2{background:linear-gradient(135deg,#f472b6,#be185d)}.g3{background:linear-gradient(135deg,#60a5fa,#1d4ed8)}.g4{background:linear-gradient(135deg,#34d399,#047857)}
+.g5{background:linear-gradient(135deg,#fbbf24,#b45309)}.g6{background:linear-gradient(135deg,#94a3b8,#334155)}.g7{background:linear-gradient(135deg,#fb7185,#9f1239)}.g8{background:linear-gradient(135deg,#22d3ee,#0e7490)}
+
+/* ── C: 대화형 안내 ── */
+.C{background:radial-gradient(100% 50% at 50% 0%,#2a1f4a,#0b0912 70%)}
+.C .orb{width:74px;height:74px;border-radius:50%;margin:14px auto 12px;background:radial-gradient(circle at 35% 30%,#fff,#c4b5fd 30%,#7c3aed 70%,#3b1a7a);box-shadow:0 0 50px #8b5cf6aa}
+.C h2{text-align:center;margin:0;font-size:22px;letter-spacing:-.02em}
+.C .sub{text-align:center;color:#ffffff99;font-size:13px;margin:6px 0 18px}
+.C .sug{display:flex;flex-direction:column;gap:9px}
+.C .sug button{display:flex;gap:12px;align-items:center;padding:13px 14px;border-radius:18px;background:#ffffff0c;border:1px solid #ffffff16}
+.C .sug .e{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:18px;flex:none}
+.C .sug small{display:block;color:#ffffff88;font-size:11.5px}
+.C .sug .hot{border-color:#fbbf2466;background:#fbbf2412}
+.C .chipz{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}
+.C .chipz span{padding:6px 11px;border-radius:999px;background:#ffffff10;font-size:12px}
+.C .ask{margin-top:auto;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:22px;background:#ffffff12;border:1px solid #ffffff1f;color:#ffffff88}
+.C .ask .s{margin-left:auto;width:36px;height:36px;border-radius:50%;background:#8b5cf6;display:grid;place-items:center;color:#fff}
+</style>
+</head>
+<body>
+<div class="top"><b>홈 세 가지 방향</b>폰 크기(375px) 기준. 가상 데이터. 어느 쪽이든 지금 기능은 전부 검색·메뉴로 닿아요.</div>
+<div class="row3">
+
+<!-- A -->
+<div class="col">
+  <div class="lab">A · 한 화면 대시보드<span>지금 채팅이 주인공. 스크롤 없이 상태 + 할 일 1개 + 큰 버튼 4개.</span></div>
+  <div class="phone"><div class="scr A">
+    <div class="status"><span>9:41</span><span>Dusk</span></div>
+    <div class="hero">
+      <span class="pill tag"><span class="d"></span>기억 켜짐 · 방금 저장</span>
+      <div class="mute">지금 이야기</div>
+      <h1>미오 · 첫 만남</h1>
+      <div class="meter">
+        <div><span class="mute">인물</span><b>6명</b></div>
+        <div><span class="mute">재사용</span><b>87%</b></div>
+        <div><span class="mute">이번 응답</span><b>₩14</b></div>
+      </div>
+    </div>
+    <div class="todo"><span class="d w"></span><span>분석 안 된 응답 <b>12개</b></span><span class="go">정리</span></div>
+    <div class="big">
+      <button class="p1"><i>🧠</i><span><b>기억</b><br><span class="mute">인물·관계·기록</span></span></button>
+      <button><i>📦</i><span><b>관리</b><br><span class="mute">봇·모듈·로어북</span></span></button>
+      <button><i>🛠️</i><span><b>작업실</b><br><span class="mute">프로바이더·AI 제작</span></span></button>
+      <button><i>🧩</i><span><b>애드온</b><br><span class="mute">업데이트 3개</span></span></button>
+    </div>
+    <div class="find"><span>🔍 기능 찾기</span><span>⋯ 모든 기능</span></div>
+  </div></div>
+</div>
+
+<!-- B -->
+<div class="col">
+  <div class="lab">B · 런처<span>폰 홈 화면처럼 아이콘 격자. 상태는 맨 위에 얇게, 알림은 아이콘 배지로.</span></div>
+  <div class="phone"><div class="scr B">
+    <div class="status"><span>9:41</span><span>Dusk</span></div>
+    <div class="greet"><div class="av"></div><div><b>미오 · 첫 만남</b><span class="pill"><span class="d"></span>기억 켜짐 · 재사용 87%</span></div></div>
+    <div class="search">🔍 기능 찾기</div>
+    <h4>기억</h4>
+    <div class="apps">
+      <div class="app"><div class="ic g1">🧠</div>장기 기억<span class="badge">12</span></div>
+      <div class="app"><div class="ic g2">🕸️</div>관계도</div>
+      <div class="app"><div class="ic g3">🌿</div>갈래 보기</div>
+      <div class="app"><div class="ic g5">✨</div>기억 카드</div>
+    </div>
+    <h4>관리</h4>
+    <div class="apps">
+      <div class="app"><div class="ic g7">🎭</div>캐릭터</div>
+      <div class="app"><div class="ic g8">📦</div>모듈</div>
+      <div class="app"><div class="ic g4">📖</div>로어북</div>
+      <div class="app"><div class="ic g6">🔌</div>플러그인</div>
+    </div>
+    <h4>작업실</h4>
+    <div class="apps">
+      <div class="app"><div class="ic g3">🌐</div>프로바이더</div>
+      <div class="app"><div class="ic g2">🤖</div>AI 봇 만들기</div>
+      <div class="app"><div class="ic g5">🎨</div>꾸미기</div>
+      <div class="app"><div class="ic g6">🧰</div>도구</div>
+    </div>
+    <div class="dock">
+      <div class="app"><div class="ic g1">🏠</div></div>
+      <div class="app"><div class="ic g4">🧩</div><span class="badge">3</span></div>
+      <div class="app"><div class="ic g6">⚙️</div></div>
+      <div class="app"><div class="ic g7">🐞</div></div>
+    </div>
+  </div></div>
+</div>
+
+<!-- C -->
+<div class="col">
+  <div class="lab">C · 대화형 안내<span>“뭘 하고 싶으세요?” 지금 상황에 맞는 추천 3~4개. 모르면 물어보면 돼요.</span></div>
+  <div class="phone"><div class="scr C">
+    <div class="status"><span>9:41</span><span>Dusk</span></div>
+    <div class="orb"></div>
+    <h2>무엇을 할까요?</h2>
+    <div class="sub">미오 · 첫 만남 · <span class="d" style="display:inline-block"></span> 기억 잘 쌓이는 중</div>
+    <div class="sug">
+      <button class="hot"><span class="e" style="background:#fbbf2433">🧹</span><span><b>밀린 기억 정리하기</b><small>분석 안 된 응답 12개</small></span></button>
+      <button><span class="e" style="background:#8b5cf633">🕸️</span><span><b>미오와 나 사이 보기</b><small>호감 72 · 지난주보다 +8</small></span></button>
+      <button><span class="e" style="background:#22d3ee33">💸</span><span><b>비용 줄이기</b><small>앞부분 재사용 87% — 잘 되고 있어요</small></span></button>
+      <button><span class="e" style="background:#34d39933">🧩</span><span><b>애드온 업데이트 3개</b><small>장기기억 1.0.9 외</small></span></button>
+    </div>
+    <div class="chipz"><span>봇 가져오기</span><span>로어북</span><span>새 봇 만들기</span><span>테마</span><span>모든 기능 ⋯</span></div>
+    <div class="ask">“상태창 끄는 법”처럼 물어보세요<span class="s">↑</span></div>
+  </div></div>
+</div>
+
+</div>
+
+<style>
+.pcwrap{display:flex;flex-direction:column;align-items:center;gap:34px;padding:10px 20px 80px}
+.pc{width:min(1120px,100%);aspect-ratio:16/10;border-radius:16px;overflow:hidden;border:1px solid #ffffff1c;box-shadow:0 30px 80px #0009;display:flex;flex-direction:column}
+.pc .chrome{height:34px;flex:none;display:flex;align-items:center;gap:7px;padding:0 14px;background:#ffffff0a;border-bottom:1px solid #ffffff12;font-size:12px;color:#ffffff88}
+.pc .chrome i{width:11px;height:11px;border-radius:50%;background:#ffffff26}
+.pc .chrome span{margin:0 auto}
+.pc .body{flex:1;min-height:0;display:flex}
+.side{width:200px;flex:none;padding:18px 12px;border-right:1px solid #ffffff12;display:flex;flex-direction:column;gap:2px;background:#ffffff05}
+.side .logo{font-weight:800;font-size:16px;padding:0 10px 14px}
+.side .s{font-size:11px;color:#ffffff66;padding:12px 10px 4px}
+.side a{display:flex;gap:9px;align-items:center;padding:7px 10px;border-radius:9px;font-size:13px;color:#ffffffcc}
+.side a.on{background:#ffffff14;color:#fff;font-weight:600}
+.main{flex:1;min-width:0;padding:22px 26px;overflow:hidden;display:flex;flex-direction:column}
+.topline{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.topline .q{flex:1;max-width:420px;padding:9px 14px;border-radius:12px;background:#ffffff10;color:#ffffff88;font-size:13px}
+/* PC A */
+.pA{background:radial-gradient(70% 70% at 85% 0%,#5b3fa8,transparent 60%),radial-gradient(50% 60% at 0% 40%,#a8406f88,transparent 60%),#0d0a16}
+.pA .grid2{flex:1;min-height:0;display:grid;grid-template-columns:1.25fr 1fr;gap:16px}
+.pA .hero{height:auto;min-height:0}
+.pA .rightc{display:flex;flex-direction:column;gap:12px;min-height:0}
+.pA .big{margin-top:0}
+.pA .recent{border-radius:20px;padding:14px 16px;background:#ffffff0b;border:1px solid #ffffff15}
+.pA .recent div{padding:6px 0;border-top:1px solid #ffffff0f;font-size:13px}.pA .recent div:first-of-type{border-top:0}
+/* PC B */
+.pB{background:linear-gradient(160deg,#1a1a2e,#16213e 50%,#0f0f1a)}
+.pB .apps{grid-template-columns:repeat(8,1fr)}
+.pB .secs{display:grid;grid-template-columns:1fr 1fr;gap:18px 28px}
+.pB .secs > div{padding:14px 16px 18px;border-radius:20px;background:#ffffff08;border:1px solid #ffffff12}
+.pB .secs .apps{grid-template-columns:repeat(4,1fr)}
+/* PC C */
+.pC{background:radial-gradient(60% 55% at 50% 0%,#2a1f4a,#0b0912 75%)}
+.pC .center{max-width:760px;width:100%;margin:0 auto;display:flex;flex-direction:column;flex:1}
+.pC .sug{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+</style>
+
+<div class="top"><b>PC 화면</b>RisuAI 플러그인 창을 넓게 띄웠을 때(약 1100px). 왼쪽 메뉴는 지금 탭 묶음(기억·관리·작업실) 그대로.</div>
+<div class="pcwrap">
+
+<!-- PC A -->
+<div class="lab">A · 한 화면 대시보드 (PC)<span>왼쪽은 지금 이야기, 오른쪽은 할 일·큰 버튼·최근 기억. 한 화면에 다 들어와요.</span></div>
+<div class="pc"><div class="chrome"><i></i><i></i><i></i><span>Dusk Atelier</span></div><div class="body A pA">
+  <nav class="side"><div class="logo">Dusk</div><a class="on">🏠 홈</a><div class="s">기억</div><a>🧠 장기 기억</a><a>🕸️ 관계도</a><div class="s">관리</div><a>🎭 캐릭터</a><a>📦 모듈</a><a>📖 로어북</a><div class="s">작업실</div><a>🌐 프로바이더</a><a>🤖 AI 만들기</a><a style="margin-top:auto">🧩 애드온 <span class="pill" style="margin-left:auto;padding:1px 7px">3</span></a><a>⚙️ 설정</a></nav>
+  <div class="main">
+    <div class="topline"><div class="q">🔍 기능 찾기 — “캐시”, “상태창”…</div><span class="pill" style="margin-left:auto"><span class="d"></span>Gemini 3 Pro</span></div>
+    <div class="grid2">
+      <div class="hero"><span class="pill tag"><span class="d"></span>기억 켜짐 · 방금 저장</span><div class="mute">지금 이야기</div><h1>미오 · 첫 만남</h1>
+        <div class="meter"><div><span class="mute">인물</span><b>6명</b></div><div><span class="mute">쌓인 기록</span><b>148줄</b></div><div><span class="mute">재사용</span><b>87%</b></div><div><span class="mute">이번 응답</span><b>₩14</b></div></div></div>
+      <div class="rightc">
+        <div class="todo" style="margin-top:0"><span class="d w"></span><span>분석 안 된 응답 <b>12개</b></span><span class="go">정리</span></div>
+        <div class="big" style="flex:none;grid-auto-rows:110px">
+          <button class="p1"><i>🧠</i><b>기억</b></button><button><i>📦</i><b>관리</b></button><button><i>🛠️</i><b>작업실</b></button><button><i>🧩</i><b>애드온</b></button>
+        </div>
+        <div class="recent"><span class="mute">최근 기억</span><div><b>미오</b> 당신을 ‘책 도둑’이라 부르기 시작.</div><div><b>하진</b> 미오에게 당신 이야기를 캐물었다.</div></div>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<!-- PC B -->
+<div class="lab">B · 런처 (PC)<span>세 묶음을 카드로 나눠 아이콘을 한눈에. 왼쪽 메뉴 없이 넓게.</span></div>
+<div class="pc"><div class="chrome"><i></i><i></i><i></i><span>Dusk Atelier</span></div><div class="body B pB">
+  <div class="main">
+    <div class="topline"><div class="greet" style="margin:0"><div class="av"></div><div><b>미오 · 첫 만남</b><span class="pill"><span class="d"></span>기억 켜짐 · 재사용 87% · ₩14</span></div></div><div class="q" style="margin-left:auto">🔍 기능 찾기</div></div>
+    <div class="secs">
+      <div><h4 style="margin-top:0">기억</h4><div class="apps"><div class="app"><div class="ic g1">🧠</div>장기 기억<span class="badge">12</span></div><div class="app"><div class="ic g2">🕸️</div>관계도</div><div class="app"><div class="ic g3">🌿</div>갈래 보기</div><div class="app"><div class="ic g5">✨</div>기억 카드</div></div></div>
+      <div><h4 style="margin-top:0">관리</h4><div class="apps"><div class="app"><div class="ic g7">🎭</div>캐릭터</div><div class="app"><div class="ic g8">📦</div>모듈</div><div class="app"><div class="ic g4">📖</div>로어북</div><div class="app"><div class="ic g6">🔌</div>플러그인</div></div></div>
+      <div><h4 style="margin-top:0">작업실</h4><div class="apps"><div class="app"><div class="ic g3">🌐</div>프로바이더</div><div class="app"><div class="ic g2">🤖</div>AI 봇 만들기</div><div class="app"><div class="ic g5">🎨</div>꾸미기</div><div class="app"><div class="ic g6">🧰</div>도구</div></div></div>
+      <div><h4 style="margin-top:0">기타</h4><div class="apps"><div class="app"><div class="ic g4">🧩</div>애드온<span class="badge">3</span></div><div class="app"><div class="ic g6">⚙️</div>설정</div><div class="app"><div class="ic g7">🐞</div>버그 신고</div><div class="app"><div class="ic g8">📰</div>새 소식</div></div></div>
+    </div>
+  </div>
+</div></div>
+
+<!-- PC C -->
+<div class="lab">C · 대화형 안내 (PC)<span>가운데 정렬, 추천 카드 2×2. 아래 질문 칸 = 기능 찾기.</span></div>
+<div class="pc"><div class="chrome"><i></i><i></i><i></i><span>Dusk Atelier</span></div><div class="body C pC">
+  <div class="main"><div class="center">
+    <div class="orb" style="margin-top:6px"></div>
+    <h2>무엇을 할까요?</h2>
+    <div class="sub">미오 · 첫 만남 · 기억 잘 쌓이는 중</div>
+    <div class="sug">
+      <button class="hot"><span class="e" style="background:#fbbf2433">🧹</span><span><b>밀린 기억 정리하기</b><small>분석 안 된 응답 12개</small></span></button>
+      <button><span class="e" style="background:#8b5cf633">🕸️</span><span><b>미오와 나 사이 보기</b><small>호감 72 · 지난주보다 +8</small></span></button>
+      <button><span class="e" style="background:#22d3ee33">💸</span><span><b>비용 줄이기</b><small>앞부분 재사용 87%</small></span></button>
+      <button><span class="e" style="background:#34d39933">🧩</span><span><b>애드온 업데이트 3개</b><small>장기기억 1.0.9 외</small></span></button>
+    </div>
+    <div class="chipz" style="justify-content:center"><span>봇 가져오기</span><span>로어북</span><span>새 봇 만들기</span><span>테마</span><span>모든 기능 ⋯</span></div>
+    <div class="ask">“상태창 끄는 법”처럼 물어보세요<span class="s">↑</span></div>
+  </div></div>
+</div></div>
+
+</div>
+</body>
+</html>

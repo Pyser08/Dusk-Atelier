@@ -19,8 +19,11 @@ const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 export const minTokens = (model, provider = "") => (/^google$/i.test(provider) && /gemini-3\.(7|8)-flash|gemini-3\.1-pro|gemini-3-flash/i.test(String(model ?? "")) ? 6144 : minBase(model));   // OpenRouter의 Google = Vertex로 봄(자동 캐시 6,144)
 const minBase = (model) => (/gemini-2(\.|-)/i.test(String(model ?? "")) ? 2048 : 4096);
 // 판정: 같은 앞부분이 얼마나 되는지(글)와 실제 적중(모델)을 견줘 어느 쪽 문제인지 가른다
+export const COLD_MS = 5 * 60e3;
 export function verdict(r, x) {
   if (x?.layout?.explicit) return ["explicit", "리스의 명시적 캐시가 쓰였어요. 자동 캐시 시험을 하려면 프리셋의 프롬프트 캐싱을 꺼 주세요"];
+  // 신고 #67·#68: 앞 요청과 몇 분 넘게 떨어지면 자동 캐시는 이미 사라진다(Gemini·Claude 기본 약 5분) — 0%가 정상
+  if (!x?.diff && r?.gap >= COLD_MS && !(r.cached > (r.input ?? 0) * 0.1)) return ["cold", `앞 요청이 ${Math.round(r.gap / 60000)}분 전이에요. 자동 캐시는 보통 몇 분(Gemini·Claude 기본 약 5분)만 남아서 이미 식었을 시간이에요 — 응답 사이가 길면 캐시가 안 맞는 게 정상이에요 (앱이 다시 켜져서 앞 요청과 글을 비교할 기록은 없어요)`];
   if (!x?.diff) return ["first", "비교할 앞 요청이 없어 아직 판단할 수 없어요"];
   const pv = x.info?.provider, viaOR = /openrouter\.ai$/i.test(x.info?.host ?? "");
   // OpenRouter는 system을 앞으로 모으는 것으로 보이므로 모은 기준으로 판정한다
@@ -42,7 +45,7 @@ export function verdict(r, x) {
 const sec = (ms) => (ms >= 60e3 ? `${Math.floor(ms / 60e3)}분 ${Math.round((ms % 60e3) / 1000)}초` : `${Math.round(ms / 1000)}초`);
 export function diffLines(r, x, { withText = true } = {}) {
   const d = x?.diff, L = x?.layout, i = x?.info;
-  const out = [`판정: ${verdict(r, x)[1]}`, `캐시 맞춤: ${r.off ? "시험용으로 끔" : r.fb ? `효과가 없어 원래 순서로 보냄(${r.fb}턴 뒤 다시 시도)` : r.moved ? `적용함${r.wk ? " · 안 바뀌는 위키는 원래 자리" : ""}` : "적용 안 함(Gemini로 확인되지 않음)"} · ${r.n}번째 요청${r.gap > 0 ? ` · 앞 요청과 ${sec(r.gap)} 간격` : ""}${r.trim ? " · 옛 대화를 뺀 턴" : ""}${r.append?.on ? ` · 이어붙이기(Gemini 4) 블럭 ${r.append.blocks}개${r.append.reset ? " · 이번에 새로 시작" : ""}` : ""}${r.append?.lift ? ` · ${r.append.lift}` : ""}`, `뒤로 보내는 글: ${r.volN ?? 0}개 기억함${r.newVol ? ` · 이번에 새로 ${r.newVol}개` : ""}`];
+  const out = [`판정: ${verdict(r, x)[1]}`, `캐시 맞춤: ${r.off ? "시험용으로 끔" : r.fb ? `효과가 없어 원래 순서로 보냄(${r.fb}턴 뒤 다시 시도)` : r.moved ? `적용함${r.wk ? " · 안 바뀌는 위키는 원래 자리" : ""}` : "적용 안 함(Gemini로 확인되지 않음)"} · ${r.n}번째 요청${r.gap > 0 ? ` · 앞 요청과 ${sec(r.gap)} 간격` : ""}${r.trim ? " · 옛 대화를 뺀 턴" : ""}${r.append?.on ? ` · 이어붙이기(Gemini 4) 블럭 ${r.append.blocks}개${r.append.reset ? ` · 이번에 새로 시작${r.append.why ? `(${r.append.why})` : ""}` : ""}` : ""}${r.append?.lift ? ` · ${r.append.lift}` : ""}`, `뒤로 보내는 글: ${r.volN ?? 0}개 기억함${r.newVol ? ` · 이번에 새로 ${r.newVol}개` : ""}`];
   if (/openrouter\.ai$/i.test(i?.host ?? "") && r.gemini !== false && !/^있음\(정상\)/.test(i.sid ?? "")) out.push("설정 안내: OpenRouter는 session_id가 없어도 캐시가 되지만, 넣으면 첫 요청부터 같은 제공자로 보내 효과가 확실해요. 모델 프리셋(또는 커스텀 모델)의 추가 파라미터 칸에 session_id=dusk 한 줄을 넣어 주세요. 여러 채팅에 같은 값을 써도 돼요. 제공자 고정은 선택이에요");   // 12-01 OpenRouter 문서: sticky routing은 자동, provider.order는 오히려 끔
   if (d) {
     out.push(`앞 요청과 같은 앞부분: ${Math.round(d.ratio * 100)}%(약 ${n(d.tokRatio * r.input)}토큰) · 시스템 글 ${d.sysSame ? "같음" : "다름"} · 설정 ${d.cfgSame ? "같음" : "다름"} · 칸 ${d.msgs[0]}→${d.msgs[1]}`);

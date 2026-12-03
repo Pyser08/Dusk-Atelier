@@ -2,6 +2,7 @@
 //   소문(told) · 인물 목표(goal) · 세계 문서(place·item·faction) · 몸 흔적(mark) · 화면 밖 근황 · @인물 고정 회상 · 궁합
 // 저장: folder.extra = { rumors:[{from,to,info,at,when}], goals:{key:{name,list:[{goal,prog,status,at,first}]}},
 //                       world:{place:{key:{name,desc,at,first,n}}, item:{…,owner}, faction:{…,members:[]}}, marks:[{name,part,desc,days,at,when}], diary:[…] }
+import { PLUS_KINDS, plusFrom, applyPlus } from "./storyplus.js";
 import { filterIgnored } from "./memedit.js";
 import { detach } from "./regress.js";
 import { contraOf, addCum } from "./fertility.js";
@@ -14,10 +15,12 @@ const text = (v, n = 120) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0
 export const nk = (v) => String(v ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const isUser = (s) => /\{\{user\}\}|^user$|^유저$/i.test(String(s ?? "").trim());
 
+// 2.4.0 퍼스널 컬러(이름 목록이 있을 때만 붙임)
+export const COLOR_STAGE1 = "\ncolor|Name|#RRGGBB|Korean color name|short Korean reason      one personal color for each name in `noColor` and for any character appearing for the first time (fits looks and personality; never {{user}})";
 export const EXTRA_STAGE1 = [
   "",
   "Also only when newest clearly shows it (usually none):",
-  "told|Speaker|Listener|info passed on (short Korean)",
+  "told|Speaker|Listener|info passed on (short Korean; as heard — it may be a little distorted as it spreads)",
   "goal|Name|own ongoing aim (short Korean)|progress 0-100|active, done or dropped",
   "place|name|one Korean line      recurring location",
   "item|name|one Korean line|owner or none      notable object or gift",
@@ -49,13 +52,13 @@ export function weatherOf(s) {
   if (/실내|indoor/i.test(t)) return "실내";
   return "";
 }
-export const EXTRA_KINDS = new Set(["told", "goal", "place", "item", "faction", "mark", "status", "cure", "cum", "hist", "wear", "strip", "weather", "climate", "cohabit", "race", "tie", "bday", "couple", "plan", "day", "country", "hol"]);
+export const EXTRA_KINDS = new Set([...PLUS_KINDS, "color", "told", "goal", "place", "item", "faction", "mark", "status", "cure", "cum", "hist", "wear", "strip", "weather", "climate", "cohabit", "race", "tie", "bday", "couple", "plan", "day", "country", "hol"]);
 // 동거(월경 주기 동기화용): 같은 집에 사는 두 사람
 export const COHABIT_STAGE1 = "\ncohabit|Name|Name      two characters shown or stated to live together (same home or room)";
 // 기록기 답 → 보고 목록. canon(name) → 알려진 이름(없으면 "")
 export const WORLD_KINDS = new Set(["told", "goal", "place", "item", "faction"]);
 // world=false(설정 ‘세계 탭’ 꺼짐)면 소문·목표·세계 문서 줄은 버린다
-export function extraFrom(raw, canon = (n) => n, { marks = false, world = true, status = true, outfit = true, weather = true, cohabit = false, race = false, tie = true } = {}) {
+export function extraFrom(raw, canon = (n) => n, { marks = false, world = true, goals = false, status = true, outfit = true, weather = true, cohabit = false, race = false, tie = true } = {}) {
   const out = [];
   const who = (s) => (isUser(s) ? "{{user}}" : canon(String(s ?? "").trim()) || "");
   for (const line0 of String(raw ?? "").split(/\r?\n/)) {
@@ -66,14 +69,18 @@ export function extraFrom(raw, canon = (n) => n, { marks = false, world = true, 
     if (tag === "tie") { if (!tie) continue; const r = tieReport(f, who); if (r) out.push(r); if (out.length >= 16) break; continue; }
     if (tag === "cohabit") { if (!cohabit) continue; const a = who(f[1]), b = who(f[2]); if (a && b && a !== b && a !== "{{user}}" && b !== "{{user}}") out.push({ kind: "cohabit", a, b }); continue; }
     if (tag === "weather" && f[1] && weather) { const w = weatherOf(f[1]) || (WEATHER_KINDS.includes(String(f[1]).trim()) ? String(f[1]).trim() : ""); if (w) out.push({ kind: "weather", w }); continue; }
-    if (!EXTRA_KINDS.has(tag) || !f[1] || !f[2] || (!world && WORLD_KINDS.has(tag)) || (!status && (tag === "status" || tag === "cure"))) continue;
+    if (!EXTRA_KINDS.has(tag) || !f[1] || !f[2] || (!world && WORLD_KINDS.has(tag) && !(goals && tag === "goal")) || (!status && (tag === "status" || tag === "cure"))) continue;
     if (tag === "weather") { if (!weather) continue; const w = weatherOf(f[1]) || (WEATHER_KINDS.includes(String(f[1]).trim()) ? String(f[1]).trim() : ""); if (w) out.push({ kind: "weather", w }); continue; }
     if (tag === "wear" || tag === "strip") { if (!outfit) continue; const name = who(f[1]), part = underOnly(partKey(f[2]), f[3]); if (!name || !part) continue;
       out.push(tag === "strip" ? { kind: "strip", name, part } : { kind: "wear", name, part, s: text(f[3], 40), d: text(f[4] || f[3], 200) }); if (out.length >= 16) break; continue; }
     if (tag === "status" || tag === "cure") { const name = who(f[1]); if (!name) continue;
       out.push(tag === "cure" ? { kind: "cure", name, effect: text(f[2], 20) } : { kind: "status", name, effect: text(f[2], 20), lv: clamp(f[3], 1, 3) ?? 1, days: clamp(f[4], 0, 14) ?? 1 }); if (out.length >= 12) break; continue; }
+    // 2.4.0 새 기능 줄(뒷이야기·다음 행동·맞섬·들킴·기분·말과 속·약속·곱씹기·취향·선)
+    if (PLUS_KINDS.has(tag)) { const r = plusFrom(f, who); if (r) out.push(r); if (out.length >= 24) break; continue; }
+    // 2.4.0 퍼스널 컬러: color|이름|#RRGGBB|색 이름|이유
+    if (tag === "color") { const name = who(f[1]), c = /^#?[0-9a-f]{6}$/i.test(f[2] ?? "") ? "#" + f[2].replace("#", "").toLowerCase() : ""; if (name && name !== "{{user}}" && c) out.push({ kind: "color", name, c, label: text(f[3], 20), why: text(f[4], 60) }); continue; }
     if (tag === "told") { const from = who(f[1]), to = who(f[2]); if (from && to && from !== to && f[3]) out.push({ kind: "told", from, to, info: text(f[3], 100) }); }
-    else if (tag === "goal") { const name = who(f[1]); if (name && name !== "{{user}}") out.push({ kind: "goal", name, goal: text(f[2], 60), prog: clamp(f[3], 0, 100), status: statusOf(f[4]) }); }
+    else if (tag === "goal") { const name = who(f[1]); if (name && name !== "{{user}}") out.push({ kind: "goal", name, goal: text(f[2], 60), prog: clamp(f[3], 0, 100), status: statusOf(f[4]), ...(/user|now|long/i.test(f[5] ?? "") ? { gk: /user/i.test(f[5]) ? "user" : /long/i.test(f[5]) ? "long" : "now" } : {}), ...(f[6] ? { why: text(f[6], 60) } : {}) }); }
     else if (tag === "cum") { if (!marks) continue; const name = who(f[1]); if (!name) continue; const where = /inside|질|안에|vagin/i.test(f[3] ?? "") ? "inside" : /anal|항문|뒤/i.test(f[3] ?? "") ? "anal" : /mouth|입/i.test(f[3] ?? "") ? "mouth" : "outside";
       out.push({ kind: "cum", name, partner: who(f[2]) || text(f[2], 30), where, ml: Math.max(0.5, Math.min(300, Number(String(f[4] ?? "").replace(/[^\d.]/g, "")) || 4)), contra: contraOf(f[5]) }); }
     else if (tag === "mark") { if (!marks) continue; const name = who(f[1]); if (name && f[3]) out.push({ kind: "mark", name, part: text(f[2], 20), desc: text(f[3], 60), days: clamp(f[4], 1, 14) ?? 3 }); }
@@ -88,6 +95,17 @@ export function extraFrom(raw, canon = (n) => n, { marks = false, world = true, 
 }
 // 신고 #61: 상의·하의 칸에 속옷만 적어 오면(겉옷 없이 속옷 차림) 속옷 칸으로 옮긴다 — 같은 속옷이 상의에도 겹쳐 보이지 않게
 const UNDER_RE = /^(?:[^,·/]*\s)?(?:속옷|브라(?:자|저)?|브래지어|팬티|언더웨어|란제리|underwear|lingerie|bra|panties)(?:\s?(?:만|차림|뿐))?$/i;
+// 신고 #61 다시: 고치기 전에 상의·하의 칸에 '속옷'만 적혀 저장된 값이 남아 계속 겹쳐 보였다 → 읽을 때 속옷 칸으로 옮긴다(비어 있으면) · 아니면 지운다
+export function cleanOutfit(o) {
+  if (!o?.parts) return o;
+  for (const [from, to] of [["top", "bra"], ["bottom", "panties"]]) {
+    const x = o.parts[from]; if (!x || !UNDER_RE.test(String(x.s ?? "").trim())) continue;
+    const dest = /팬티|panties/i.test(x.s) ? "panties" : /브라|bra/i.test(x.s) ? "bra" : to;
+    if (!o.parts[dest]) o.parts[dest] = x;
+    delete o.parts[from];
+  }
+  return o;
+}
 export function underOnly(part, s) {
   const v = String(s ?? "").trim(); if (!UNDER_RE.test(v)) return part;
   if (part !== "top" && part !== "bottom") return part;
@@ -109,8 +127,8 @@ export const emptyExtra = () => ({ rumors: [], goals: {}, world: { place: {}, it
 export function extraOf(f) {
   const e = f?.extra && typeof f.extra === "object" ? f.extra : {};
   return { rumors: Array.isArray(e.rumors) ? e.rumors : [], goals: e.goals && typeof e.goals === "object" ? e.goals : {},
-    world: { place: e.world?.place ?? {}, item: e.world?.item ?? {}, faction: e.world?.faction ?? {} }, marks: Array.isArray(e.marks) ? e.marks : [], diary: Array.isArray(e.diary) ? e.diary : [], status: Array.isArray(e.status) ? e.status : [], outfit: e.outfit && typeof e.outfit === "object" ? e.outfit : {}, weather: e.weather ?? null,
-    climate: e.climate?.zone ? e.climate : null, cohabit: Array.isArray(e.cohabit) ? e.cohabit : [], cycleSync: e.cycleSync && typeof e.cycleSync === "object" ? e.cycleSync : {}, race: e.race && typeof e.race === "object" ? e.race : {}, ties: e.ties && typeof e.ties === "object" ? e.ties : {}, filled: e.filled && typeof e.filled === "object" ? e.filled : {}, cal: e.cal && typeof e.cal === "object" ? e.cal : null };
+    world: { place: e.world?.place ?? {}, item: e.world?.item ?? {}, faction: e.world?.faction ?? {} }, marks: Array.isArray(e.marks) ? e.marks : [], diary: Array.isArray(e.diary) ? e.diary : [], status: Array.isArray(e.status) ? e.status : [], outfit: e.outfit && typeof e.outfit === "object" ? (Object.values(e.outfit).forEach(cleanOutfit), e.outfit) : {}, weather: e.weather ?? null,
+    climate: e.climate?.zone ? e.climate : null, cohabit: Array.isArray(e.cohabit) ? e.cohabit : [], cycleSync: e.cycleSync && typeof e.cycleSync === "object" ? e.cycleSync : {}, race: e.race && typeof e.race === "object" ? e.race : {}, ties: e.ties && typeof e.ties === "object" ? e.ties : {}, filled: e.filled && typeof e.filled === "object" ? e.filled : {}, cal: e.cal && typeof e.cal === "object" ? e.cal : null, pcolor: e.pcolor && typeof e.pcolor === "object" ? e.pcolor : {}, plus: e.plus && typeof e.plus === "object" ? e.plus : {}, portrait: e.portrait && typeof e.portrait === "object" ? e.portrait : {} };
 }
 export const RUMOR_MAX = 60, MARK_MAX = 30, GOAL_MAX = 4;
 
@@ -118,16 +136,24 @@ export const RUMOR_MAX = 60, MARK_MAX = 30, GOAL_MAX = 4;
 export function applyExtra(f, reports, { turn = 0, when = "" } = {}) {
   const e = extraOf(f), changed = [];
   reports = filterIgnored(f, reports, turn);   // 사용자가 지운 항목은 다시 만들지 않음(engine/memedit.js)
+  // 2.4.0 새 기능 보고는 storyplus가 받는다
+  const plusR = reports.filter((r) => PLUS_KINDS.has(r.kind)); if (plusR.length) changed.push(...applyPlus(e, plusR, { turn, when }));
+  reports = reports.filter((r) => !PLUS_KINDS.has(r.kind));
   for (const r of reports) {
     if (r.kind === "told") {
       if (e.rumors.some((x) => nk(x.from) === nk(r.from) && nk(x.to) === nk(r.to) && nk(x.info) === nk(r.info))) continue;
       e.rumors.push({ from: r.from, to: r.to, info: r.info, at: turn, when: text(when, 40) }); changed.push(`소문 ${r.from}→${r.to}`);
     } else if (r.kind === "goal") {
       const k = nk(r.name), g = e.goals[k] ??= { name: r.name, list: [] };
+      if (g.lock) continue;   // 2.4.0 E-5: 사용자가 잠근 인물 목표는 AI가 바꾸지 않는다
       const i = g.list.findIndex((x) => nk(x.goal) === nk(r.goal) || nk(x.goal).includes(nk(r.goal)) || nk(r.goal).includes(nk(x.goal)));
-      if (i >= 0) { const o = g.list[i]; g.list[i] = { ...o, prog: r.prog ?? o.prog, status: r.status, at: turn }; }
-      else { g.list.push({ goal: r.goal, prog: r.prog ?? 0, status: r.status, at: turn, first: turn }); while (g.list.length > GOAL_MAX) { const j = g.list.findIndex((x) => x.status !== "active"); g.list.splice(j >= 0 ? j : 0, 1); } }
+      if (i >= 0) { const o = g.list[i]; if (o.lock) continue; g.list[i] = { ...o, prog: r.prog ?? o.prog, status: r.status, at: turn, ...(r.gk ? { gk: r.gk } : {}), ...(r.why ? { why: r.why } : {}), ...(r.status !== "active" && o.status === "active" ? { ended: turn } : {}) }; }
+      else { g.list.push({ goal: r.goal, prog: r.prog ?? 0, status: r.status, at: turn, first: turn, ...(r.gk ? { gk: r.gk } : {}), ...(r.why ? { why: r.why } : {}) }); while (g.list.length > GOAL_MAX) { const j = g.list.findIndex((x) => x.status !== "active"); g.list.splice(j >= 0 ? j : 0, 1); } }
       changed.push(`목표 ${r.name}: ${r.goal}`);
+    } else if (r.kind === "color") {   // 2.4.0 퍼스널 컬러: 사용자가 고른 색(by:"user")은 덮지 않는다
+      const k = nk(r.name), o = e.pcolor[k];
+      if (o && (o.by === "user" || o.c)) continue;
+      e.pcolor[k] = { c: r.c, name: r.label, why: r.why, by: "ai", at: turn }; changed.push(`색 ${r.name}: ${r.label || r.c}`);
     } else if (r.kind === "status") {
       const i = e.status.findIndex((x) => nk(x.name) === nk(r.name) && sameEffect(x.effect, r.effect));
       if (i >= 0) e.status[i] = { ...e.status[i], lv: Math.max(e.status[i].lv ?? 1, r.lv), days: r.days, at: turn, when: text(when, 40) };
@@ -220,7 +246,7 @@ export function extraSection(f, { present = [], recent = "", turn = 0, when = ""
     const L = lifeOf ? lifeOf(d) : f?.life?.p?.[d.id]; const seen = L?.seen;
     if (!Number.isInteger(seen) || turn - seen < AWAY_AT) continue;
     const g = !world ? "" : (e.goals[nk(d.title)]?.list ?? []).filter((x) => x.status === "active").map((x) => x.goal).join(", ");
-    lines.push(`- ${d.title} is back after ${turn - seen} messages away. Let them carry a brief, consistent sense of what they were doing meanwhile${g ? ` (their aims: ${g})` : ""}; don't contradict memory.`);
+    lines.push(`- ${d.title} is back after ${turn - seen} messages away. Let them carry a brief, consistent sense of what they were doing meanwhile${g ? ` (their aims: ${g})` : ""}; if they are close to {{user}}, let it show that they missed {{user}}; don't contradict memory.`);
     if (lines.length > 3) break;
   }
   // 목표·소문·세계 문서는 설정 ‘세계 탭’이 켜졌을 때만

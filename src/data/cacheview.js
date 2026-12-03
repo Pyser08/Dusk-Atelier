@@ -7,18 +7,19 @@ export const CACHE_LOG_KEY = "dusk-cache-log", ALERT_KEY = "dusk.ui.cacheAlert",
 const MAX = 200, RETRY = [0, 3000, 8000, 20000];
 export function createCacheView(api, { tail, ensureDoc = async () => null, notify = () => {}, onRecord = null, quietMs = 2000, retry = RETRY, log = () => {}, prices = null, copy = null, say = null } = {}) {   // prices(): 가격표(12-01 비용 표시), copy(text): 복사
   const diffs = new Map();   // 달라진 글 조각은 저장하지 않고 켜 둔 동안만
-  let recs = [], pending = null, timer = null, saving = null, on = false; const prev = new Map(), waits = new Set();
+  let recs = [], pending = null, timer = null, saving = null, on = false, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set();
   const save = () => { clearTimeout(saving); saving = setTimeout(() => { Promise.resolve(api.pluginStorage.setItem(CACHE_LOG_KEY, JSON.stringify({ v: 1, recs }))).catch((e) => log("캐시 기록 저장 실패", e?.message ?? e)); }, 600); };
   const sleep = (ms) => new Promise((r) => { const t = setTimeout(() => { waits.delete(t); r(); }, ms); waits.add(t); });
   function sent({ key, sentAt, n, dropped = 0, moved = false, forcedOff = false, fallback = 0, wikiKept = false, newVol = 0, volN = 0, needle = "", append = null }) {
-    const p = prev.get(key); prev.set(key, { sentAt, dropped });
+    // 신고 #67·#68: 앱이 다시 켜진 뒤(모바일에서 탭이 다시 로드됨)엔 메모리 기록이 없어 간격을 몰랐다 → 저장된 마지막 기록의 시각으로
+    const p = prev.get(key) ?? (() => { const l = recs.filter((x) => x.key === key).at(-1); return l ? { sentAt: l.at, dropped, saved: true } : null; })(); prev.set(key, { sentAt, dropped });
     clearTimeout(timer);
     pending = { id: `${sentAt.toString(36)}${Math.random().toString(36).slice(2, 6)}`, key, at: sentAt, n, moved, forcedOff, fallback, wikiKept, newVol, volN, needle, append, gap: p ? sentAt - p.sentAt : 0, trim: !!p && dropped > p.dropped, head: "", started: false };
   }
   async function finish(p) {
     for (const ms of retry) {
       if (ms) await sleep(ms); if (!on) return;
-      const r = await tail.read(p.key, p.at, p.needle); if (tail.denied?.()) return;
+      const r = await tail.read(p.key, p.at, p.needle); if (tail.denied?.()) break;
       if (!(r?.input > 0)) continue;
       const rec = { id: p.id, append: p.append ?? null, key: p.key, at: p.at, n: p.n, gap: p.gap, trim: p.trim, gemini: !!r.gemini, input: r.input, cached: r.cached, out: r.out ?? null, think: r.think ?? null, cacheWrite: r.cacheWrite ?? 0, cost: r.cost ?? null, outHasThink: !!r.outHasThink, moved: p.moved, off: p.forcedOff, fb: p.fallback || 0, wk: !!p.wikiKept, newVol: p.newVol, volN: p.volN, sameTok: r.diff ? Math.round(r.diff.tokRatio * r.input) : null, canTok: r.diff ? Math.round((/openrouter\.ai$/i.test(r.info?.host ?? "") && r.hoist ? r.hoist.tokRatio : r.diff.tokRatio) * r.input) : null, model: r.info?.model ?? "", same: r.diff ? Math.round(r.diff.ratio * 100) : null, head: p.head, tail: p.tail, mid: p.mid };
       try { const P = prices ? await prices() : null, c = costOf(rec, priceFor(P, rec.model || r.model)); if (c) rec.price = c; } catch (e) { log("가격 계산 건너뜀", e?.message ?? e); }   // 12-01: 이번 응답 값·캐시로 아낀 값(표시만)
@@ -27,8 +28,12 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
       try { onRecord?.(rec, cacheText(rec)); } catch { /* 기록만 실패 */ }
       await fill(rec);
       if (isMiss(rec) && (await alertOn())) Promise.resolve(notify(`이번 응답은 ${cachePct(rec)}%만 캐시에서 왔어요. 장기 기억 → 전체 기록에서 볼 수 있어요.`)).catch((e) => log("캐시 알림 실패", e?.message ?? e));
+      noRead = 0;
       return;
     }
+    // 신고 #69: 요청 기록에서 이 응답을 못 찾으면 ⚡ 상자가 조용히 안 떴다 → 3번 연속이면 이유를 전체 기록에 한 번 남긴다
+    if (++noRead === 3 && !noReadSaid) { noReadSaid = true; try { (say ?? notify)?.(tail.denied?.() ? "⚡ 상자: ‘요청 기록 보기’ 권한이 꺼져 있어 캐시·비용을 못 읽어요. 플러그인 권한에서 켜 주세요." : "⚡ 상자: 요청 기록에서 응답을 못 찾았어요. 원본 RisuAI는 스트리밍 응답을 기록에 안 남겨요 — 스트리밍을 끄거나 포켓리스·리스바드에서 보여요. 다른 플러그인이 요청을 대신 보내도(프로바이더 등) 안 보일 수 있어요."); } catch { /* 안내만 */ } }
+    if (tail.denied?.() && !noReadSaid) { noReadSaid = true; try { (say ?? notify)?.("⚡ 상자: ‘요청 기록 보기’ 권한이 꺼져 있어 캐시·비용을 못 읽어요. 플러그인 권한에서 켜 주세요."); } catch { /* 안내만 */ } }
   }
   const alertOn = async () => { try { const v = await api.pluginStorage.getItem(ALERT_KEY); return !(v === "off" || v === false || v === "false"); } catch { return true; } };
   // 이미 그려진 응답의 빈 자리를 채운다(메인 화면 권한이 없으면 다음에 그릴 때 보인다). 리스바드는 클래스에 x-risu-를 붙인다

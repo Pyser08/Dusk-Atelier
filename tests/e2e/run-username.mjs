@@ -16,7 +16,7 @@ await page.evaluate(async () => {
   await __app.ctx.memory.store.updateFolder("c1", "t1", (f) => { f.people.sirokko.records.push({ id: "ux", act: "{{user}}와 함께 순찰을 돌았다", g: "A", at: 9, orphan: false }); });
 });
 await page.evaluate(() => __app.ctx.go("memory")); await page.waitForTimeout(500);
-await page.locator("#rb-mem-go-wiki").click(); await page.waitForTimeout(800);
+await page.locator("#rb-mem-tab-people").click(); await page.waitForTimeout(200); await page.locator("#rb-mem-go-wiki").click(); await page.waitForTimeout(800);
 const txt = await page.locator(".rb-mem2").textContent();
 ok("위키에 {{user}} 글자가 남지 않음", !txt.includes("{{user}}"), txt.match(/.{0,20}\{\{user\}\}.{0,20}/)?.[0]);
 ok("'선생님과 함께 순찰' (조사 맞춤)", txt.includes("선생님과 함께 순찰을 돌았다"));

@@ -5,7 +5,8 @@
 //   - onOutput: 응답이 끝난 뒤 다시 생성 대비(prepare()와 같은 계산). 설정이 '이전 결과 유지'면 하지 않는다.
 //   - 발동 기록은 Dusk와 같은 채팅 변수 da_state 모양이라, Dusk가 있는 환경과 없는 환경을 오가도 이어진다.
 // Lua로 못 하는 것: 정규식 키(useRegex)·정규식 조건 — 내보낼 때 unsupportedRules()로 알려 준다(그 조건은 안 맞는 것으로 본다).
-import { collectManaged, setTargets, affOf, bodyOf, gateVar, ruleOf } from "./lorerules.js";
+import { collectManaged, setTargets, affOf, bodyOf, gateVar, ruleOf, pickOf, hasRandom } from "./lorerules.js";
+import { WARM_WORDS, COLD_WORDS } from "./affwords.js";
 import { keyOnlyPlan, applyPlan } from "./loredusk.js";
 
 export const LUA_MARK = "-- DUSK-LORE";
@@ -21,15 +22,8 @@ function fnv(s) {
   return h.toString(16).padStart(8, "0");
 }
 
-const RULE_KEYS = ["mode", "cond", "prob", "once", "cool", "group", "scan", "scanTag", "hold", "set", "chain", "whole", "common", "commonKeys", "commonWords"];
+const RULE_KEYS = ["mode", "cond", "prob", "once", "cool", "group", "scan", "scanTag", "hold", "set", "chain", "chainPick", "whole", "common", "commonKeys", "commonWords"];
 
-function hasRandom(items) {
-  return items.some((it) => {
-    if (Number(it.rule.prob ?? 100) < 100 || (it.rule.chain ?? []).some((c) => Number(c.prob ?? 100) < 100)) return true;
-    const a = affOf(it.entry);
-    return !!a && (a.max !== "" || a.def < 100 || Object.values(a.prob).some((p) => p !== "" && Number(p) < 100));
-  });
-}
 
 // Lua에 넣을 데이터 (평가에 필요한 것만)
 export function loreLuaData(entries, { boundary = "short", reroll = "new" } = {}) {
@@ -40,6 +34,7 @@ export function loreLuaData(entries, { boundary = "short", reroll = "new" } = {}
     reroll: reroll === "keep" ? "keep" : "new",
     random: hasRandom(items),
     targets: setTargets(items),
+    ...(items.some((it) => it.affv) ? { words: { w: WARM_WORDS, c: COLD_WORDS } } : {}),
     items: items.map((it) => {
       const e = it.entry;
       const rule = {};
@@ -51,8 +46,10 @@ export function loreLuaData(entries, { boundary = "short", reroll = "new" } = {}
         rule, affs: it.affs ?? []
       };
       if (it.fid) o.fid = it.fid;
-      if (it.aff) o.aff = { def: it.aff.def, max: it.aff.max, prob: it.aff.prob };
+      if (it.aff) o.aff = { def: it.aff.def, max: it.aff.max, prob: it.aff.prob, ...(it.aff.pick ? { pick: it.aff.pick } : {}) };
       if (it.place) o.place = it.place;
+      if (it.affv) o.affv = it.affv;
+      if (it.deck) o.deck = it.deck;
       return o;
     })
   };
@@ -470,7 +467,9 @@ local function applySets(fired, get0, turn)
     if a.why ~= "지속" then
       for _, x in ipairs(a.it.rule.set or {}) do
         local n = trim(jsstr(x.name))
-        if n ~= "" then
+        local ev = math.floor(jsnum(x.every) or 0)
+        if ev ~= ev then ev = 0 end
+        if n ~= "" and not (ev > 1 and turn % ev ~= 0) then
           pcall(function()
             local cur, d = asNum(get(n)), asNum(x.val)
             if x.op == "+" then put(n, fmtNum(cur + d))
@@ -479,9 +478,47 @@ local function applySets(fired, get0, turn)
             elseif x.op == "/" then if d ~= 0 then put(n, fmtNum(cur / d)) end
             elseif x.op == "expr" then put(n, fmtNum(evalExpr(x.val, { get = get, turn = turn })))
             else put(n, jsstr(x.val)) end
+            local lo, hi = nil, nil
+            if not empty(x.min) then lo = jsnum(x.min) end
+            if not empty(x.max) then hi = jsnum(x.max) end
+            local cv = jsnum(out[n])
+            if out[n] ~= nil and out[n] ~= "" and cv ~= nil and cv == cv and (lo ~= nil or hi ~= nil) then
+              if lo ~= nil and lo == lo and cv < lo then cv = lo end
+              if hi ~= nil and hi == hi and cv > hi then cv = hi end
+              out[n] = fmtNum(cv)
+            end
           end)
         end
       end
+    end
+  end
+  return out
+end
+
+-- 인물별 호감도 기본 동작 (lorerules.js applyAffinity와 같은 계산)
+local function applyAffinity(msgs, getv, out)
+  local function get(n) if out[n] ~= nil then return out[n] end return getv(n) end
+  local text = ""
+  for i = #msgs, 1, -1 do if msgs[i].role == "user" then text = jsstr(msgs[i].data) break end end
+  local low = string.lower(text)
+  local words = DATA.words or { w = {}, c = {} }
+  local warm, cold = false, false
+  for _, w in ipairs(words.w or {}) do if string.find(low, w, 1, true) then warm = true break end end
+  for _, w in ipairs(words.c or {}) do if string.find(low, w, 1, true) then cold = true break end end
+  for _, it in ipairs(ITEMS) do
+    local a = it.affv
+    if a and jsstr(getv(a.var .. "_w")) ~= "1" then
+      local raw = get(a.var)
+      local cur = nil
+      if raw ~= nil and jsstr(raw) ~= "" then cur = jsnum(raw) end
+      if cur ~= nil and cur ~= cur then cur = nil end
+      local said = text ~= "" and not it.rx and keyHit(splitKeys(it.key), { text }, { whole = not not it.rule.whole })
+      local d = 0
+      if said then if warm and not cold then d = a.step elseif cold and not warm then d = -a.step end end
+      local function clamp(v) if v < a.min then return a.min end if v > a.max then return a.max end return v end
+      if cur == nil then out[a.var] = fmtNum(clamp(a.start + d))
+      elseif d ~= 0 then out[a.var] = fmtNum(clamp(cur + d)) end
+      if said then out[a.var .. "_d"] = fmtNum(d) end
     end
   end
   return out
@@ -558,9 +595,17 @@ local function evaluate(messages, turn, state, getv)
     end
     return false
   end
+  -- 확률: 숫자 또는 수식 (lorerules.js probVal과 같다)
+  local function probVal(p)
+    if empty(p) then return 100 end
+    local n = jsnum(p)
+    if n ~= nil then return n end
+    local ok, v = pcall(evalExpr, jsstr(p), { get = getv, turn = turn })
+    if ok and type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge then return v end
+    return 0
+  end
   local function roll(p)
-    local pv = 100
-    if not empty(p) then pv = jsnum(p) or (0/0) end
+    local pv = probVal(p)
     return rng() * 100 < pv
   end
   local active, rolled = omap(), {}
@@ -628,6 +673,21 @@ local function evaluate(messages, turn, state, getv)
   local affItems = {}
   for _, it in ipairs(ITEMS) do if it.aff then affItems[#affItems + 1] = it end end
   local function inAff(x, fid) return contains(x.affs, fid) end
+  -- 가중치 비율로 n개 뽑기 (lorerules.js pickWeighted와 같은 순서로 난수를 쓴다)
+  local function pickN(pool, n)
+    local out, rest = {}, {}
+    for _, x in ipairs(pool) do if x.w > 0 then rest[#rest + 1] = x end end
+    while #out < n and #rest > 0 do
+      local total = 0
+      for _, x in ipairs(rest) do total = total + x.w end
+      local r, i = rng() * total, 1
+      while i < #rest do r = r - rest[i].w if r < 0 then break end i = i + 1 end
+      out[#out + 1] = rest[i].it
+      table.remove(rest, i)
+    end
+    return out
+  end
+  local function pickCount(p) local n = p and jsnum(p.n) if n and n >= 1 then return math.floor(n) end return nil end
   local function affTrig(it)
     if not it.aff then return nil end
     for _, kv in ipairs(active:entries()) do
@@ -661,6 +721,36 @@ local function evaluate(messages, turn, state, getv)
         end
       end
     end
+    if pass == 1 then
+      local order, decks = {}, {}
+      for _, it in ipairs(ITEMS) do
+        if it.deck then
+          local fid = it.deck.fid
+          if not decks[fid] then decks[fid] = {} order[#order + 1] = fid end
+          local m = decks[fid]
+          m[#m + 1] = it
+        end
+      end
+      for _, fid in ipairs(order) do
+        local mem = decks[fid]
+        local dk = mem[1].deck
+        if turn >= dk.every and turn % dk.every == 0 then
+          local per = math.max(1, math.ceil(#mem / dk.n))
+          local draw = turn / dk.every
+          local start = (math.floor((draw - 1) / per) * per + 1) * dk.every
+          local function used(it)
+            for _, t in ipairs(hist[it.rid] or {}) do if t >= start and t < turn and t % dk.every == 0 then return true end end
+            return false
+          end
+          local cands = {}
+          for _, it in ipairs(mem) do if not active:has(it.rid) and not blocked(it) and not used(it) then cands[#cands + 1] = it end end
+          if #cands == 0 then for _, it in ipairs(mem) do if not active:has(it.rid) and not blocked(it) then cands[#cands + 1] = it end end end
+          local pool = {}
+          for _, it in ipairs(cands) do pool[#pool + 1] = { it = it, w = it.deck.w } end
+          for _, it in ipairs(pickN(pool, dk.n)) do add(it, "덱") changed = true end
+        end
+      end
+    end
     for _, g in ipairs(affItems) do
       local ga = active:get(g.rid)
       if ga and not expanded[g.rid] then
@@ -669,7 +759,9 @@ local function evaluate(messages, turn, state, getv)
           local a = g.aff
           local pass2 = {}
           for _, tgt in ipairs(ITEMS) do
-            if not (tgt.place or tgt.aff or not inAff(tgt, g.fid) or active:has(tgt.rid) or blocked(tgt)) then
+            local mine
+            if pickCount(a.pick) then mine = (tgt.affs or {})[1] == g.fid else mine = inAff(tgt, g.fid) end
+            if not (tgt.place or tgt.aff or not mine or active:has(tgt.rid) or blocked(tgt)) then
               local pr = a.prob and a.prob[tgt.rid]
               local p
               if empty(pr) then p = a.def else p = jsnum(pr) or (0/0) end
@@ -687,11 +779,42 @@ local function evaluate(messages, turn, state, getv)
             pass2 = keep
           end
           for _, tgt in ipairs(pass2) do add(tgt, "소속: " .. jsstr(g.name)) changed = true end
+          local pn = pickCount(a.pick)
+          if pn then
+            local pool = {}
+            for _, x in ipairs(affItems) do
+              if (x.affs or {})[1] == g.fid and not active:has(x.rid) and not blocked(x) then
+                local pr = a.prob and a.prob[x.rid]
+                local w
+                if empty(pr) then w = a.def else w = jsnum(pr) or 0 end
+                if w ~= w then w = 0 end
+                pool[#pool + 1] = { it = x, w = w }
+              end
+            end
+            for _, x in ipairs(pickN(pool, pn)) do add(x, "소속 켜짐: 상위") changed = true end
+          end
         end
       end
     end
     for _, a in ipairs(active:values()) do
-      if not startsWith(a.why, "소속 켜짐: 구성원") then
+      local cn = pickCount(a.it.rule.chainPick)
+      if cn and not startsWith(a.why, "소속 켜짐: 구성원") then
+        local key = a.rid .. ">*"
+        if rolled[key] == nil then
+          rolled[key] = true
+          local seen, pool = {}, {}
+          for _, c in ipairs(a.it.rule.chain or {}) do
+            local tgt = byRid[c.rid]
+            if tgt and not seen[tgt.rid] and not active:has(tgt.rid) and not blocked(tgt) then
+              seen[tgt.rid] = true
+              local w = probVal(c.prob)
+              if w ~= w then w = 0 end
+              pool[#pool + 1] = { it = tgt, w = w }
+            end
+          end
+          for _, tgt in ipairs(pickN(pool, cn)) do add(tgt, "연쇄") changed = true end
+        end
+      elseif not startsWith(a.why, "소속 켜짐: 구성원") then
         for _, c in ipairs(a.it.rule.chain or {}) do
           local tgt = byRid[c.rid]
           if tgt and not active:has(tgt.rid) and not blocked(tgt) then
@@ -813,7 +936,7 @@ local function decide(id, input)
     end
   end
   local fired, ns = evaluate(msgs, turn, { f = f, t = t }, getv)
-  local out = applySets(fired, getv, turn)
+  local out = applyAffinity(msgs, getv, applySets(fired, getv, turn))
   local patch = {}
   gatePatch(patch, fired)
   local base, outv = {}, {}
@@ -858,7 +981,7 @@ local function prepare(id)
     end
   end
   local fired, _ = evaluate(msgs, turn, { f = st.f or {}, t = st.t or {} }, getv)
-  local out = applySets(fired, getv, turn)
+  local out = applyAffinity(msgs, getv, applySets(fired, getv, turn))
   local pv = {}
   for _, n in ipairs(DATA.targets or {}) do
     local after = out[n]

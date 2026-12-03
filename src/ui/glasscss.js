@@ -29,6 +29,8 @@ export var GLASS_CSS = `
     radial-gradient(35% 40% at 70% 8%,var(--rb-blob3),transparent 70%),
     radial-gradient(40% 45% at 30% 95%,var(--rb-blob4),transparent 70%),var(--rb-gbg);
   border-color:var(--rb-glass-line)}
+/* 2.4.0 단색 배경 — 배경만 바꾼다(글래스 변수는 건드리지 않음: 버튼이 평평해짐). app.js가 data-gback·--rb-gsolid를 준다 */
+.rb-win.rb-skin-glass[data-gback]:not([data-gback=""]){background:var(--rb-gsolid,#121214)}
 .rb-skin-glass .rb-head,.rb-skin-glass .rb-topnav,.rb-skin-glass .rb-pagehead{background:transparent;border-color:transparent}
 .rb-skin-glass .rb-navwrap{--nav-pl:16px;--nav-pb:16px;padding:0 0 16px 16px}
 .rb-skin-glass .rb-nav{background:var(--rb-glass-bg);border:1px solid var(--rb-glass-line);border-radius:var(--rb-r3);box-shadow:var(--rb-glass-shadow),var(--rb-glass-hi);

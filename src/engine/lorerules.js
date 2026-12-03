@@ -15,6 +15,7 @@
 
 import { newId } from "./util.js";
 
+import { WARM_WORDS, COLD_WORDS } from "./affwords.js";
 export const RULE_VERSION = 1;
 export const DONT_ACTIVATE = "@@dont_activate";
 export const STATE_VAR = "da_state";
@@ -83,10 +84,46 @@ export function affOf(entry) {
   return {
     prob: a.prob && typeof a.prob === "object" ? a.prob : {},
     def: a.def === void 0 || a.def === "" || a.def === null ? 100 : Number(a.def),
-    max: a.max === void 0 || a.max === "" || a.max === null ? "" : Number(a.max)
+    max: a.max === void 0 || a.max === "" || a.max === null ? "" : Number(a.max),
+    // 하위 소속 고르기 (2.4.0): 이 소속이 켜지면 바로 아래 하위 소속 중 n개만 확률 비율로 고른다. 없으면 예전처럼 하위 소속은 고르지 않는다
+    pick: pickOf(a.pick)
   };
 }
 export const isAff = (e) => !!affOf(e);
+// ---------- 인물별 호감도 (2.4.0) ----------
+// 인물 항목(da_kind 'person' 또는 da_aff가 있는 항목)은 기본으로 채팅 변수 $aff_이름을 갖는다. 범위·기본값은 호감도 HUD와 같다(-100~300, 시작 0, 5씩).
+// 변수 이름은 만들 때 da_aff.var에 고정해 두면 이름을 바꿔도 그대로다. 봇 캐릭터 본인은 da_aff.var = "aff"(HUD와 같은 변수).
+// Dusk 장기기억이 이 인물의 위키 호감도를 맞춰 주면 $<변수>_w = 1을 써 두고, 그동안 낱말 감지는 쉰다(위키 값이 우선).
+export const AFF_RANGE = { min: -100, max: 300, start: 0, step: 5 };
+export const affVarName = (name) => "aff_" + String(name ?? "").replace(/^\[(소속|장소)\]\s*/, "").trim().replace(/[\s:{}|]+/g, "_").slice(0, 40);
+export function personAff(entry) {
+  const x = entry?.extentions, a = x?.da_aff;
+  if (a && typeof a === "object" && a.off) return null;
+  if (!(a && typeof a === "object") && x?.da_kind !== "person") return null;
+  const n = (v, d) => (v === void 0 || v === null || v === "" || !Number.isFinite(Number(v)) ? d : Number(v));
+  const v = String(a?.var ?? "").trim() || affVarName(entry.comment || entry.key);
+  if (v === "aff_") return null;
+  return { var: v, min: n(a?.min, AFF_RANGE.min), max: n(a?.max, AFF_RANGE.max), start: n(a?.start, AFF_RANGE.start), step: n(a?.step, AFF_RANGE.step) };
+}
+// 고르기 설정 { n } (n개만). 잘못된 값이면 null = 고르기 안 함
+// 이벤트 덱 (2.4.0): 폴더 da_folder.deck = { every, n, prob }. every턴마다 바로 안의 항목 중 n개를 비율로 뽑고, 이번 바퀴에 나온 것은 다시 안 뽑는다
+export function deckOf(folder) {
+  const d = folder?.extentions?.da_folder?.deck; if (!d || typeof d !== "object" || d.off) return null;
+  const int = (v, def) => { const n = Math.floor(Number(v)); return n >= 1 ? n : def; };
+  return { every: int(d.every, 1), n: int(d.n, 1), prob: d.prob && typeof d.prob === "object" ? d.prob : {} };
+}
+export const pickOf = (p) => { const n = Math.floor(Number(p?.n)); return p && n >= 1 ? { n } : null; };
+// 가중치 비율로 n개 뽑기 (뽑힌 것은 빼고 다시 계산). 30·50 → 37.5%·62.5%. 가중치 0 이하는 후보에서 뺀다. Lua 엔진의 pickN과 같은 순서로 난수를 쓴다
+export function pickWeighted(pool, n, rng = Math.random) {
+  const out = [], rest = pool.filter((x) => x.w > 0);
+  while (out.length < n && rest.length) {
+    let total = 0; for (const x of rest) total += x.w;
+    let r = rng() * total, i = 0;
+    for (; i < rest.length - 1; i++) { r -= rest[i].w; if (r < 0) break; }
+    out.push(rest[i].it); rest.splice(i, 1);
+  }
+  return out;
+}
 export const isPlace = (e) => !!e?.extentions?.da_place;
 export const placeLinks = (e) => Array.isArray(e?.extentions?.da_place?.links) ? e.extentions.da_place.links.filter(Boolean) : [];
 export const affName = (e) => String(e?.comment ?? "").replace(/^\[(소속|장소)\]\s*/, "");
@@ -290,6 +327,9 @@ export function collectManaged(entries) {
     it.fid = isAff(it.entry) ? folderIdOf(it.entry) : null;
     it.aff = it.fid ? affOf(it.entry) : null;
     it.place = isPlace(it.entry) ? placeLinks(it.entry) : null;
+    it.affv = personAff(it.entry);
+    const pf = fmap.get(parentOf(it.entry)), dk = pf ? deckOf(pf) : null;
+    if (dk) { const w = dk.prob[it.rid]; it.deck = { fid: folderIdOf(pf), name: affName(pf) || pf.comment || "", every: dk.every, n: dk.n, w: w === void 0 || w === "" || isNaN(Number(w)) ? 100 : Number(w) }; }
   }
   return out;
 }
@@ -399,7 +439,40 @@ export function checkExpr(src) {
   }
 }
 const fmtNum = (v) => String(Math.round(v * 1e6) / 1e6);
-export const setTargets = (items) => [...new Set(items.flatMap((it) => (it.rule.set ?? []).map((x) => String(x.name ?? "").trim()).filter(Boolean)))];
+// 이 규칙들이 매번 다른 결과를 낼 수 있나(확률·고르기·덱·수식 확률·소속 확률/최대 인원). 리롤 대비 계산을 다시 쓸지 정한다.
+// 플러그인 런타임(data/lorerules.js)과 봇 Lua 데이터(lorelua.js)가 같은 판단을 쓰도록 한 곳에 둔다.
+export function hasRandom(items) {
+  return items.some((it) => {
+    if (Number(it.rule.prob ?? 100) < 100 || (it.rule.chain ?? []).some((c) => Number(c.prob ?? 100) < 100)) return true;
+    if (pickOf(it.rule.chainPick) && (it.rule.chain ?? []).length > 1) return true;
+    if (it.deck) return true;
+    const isExpr = (p) => p !== void 0 && p !== null && p !== "" && typeof p !== "number" && isNaN(Number(p));
+    if (isExpr(it.rule.prob) || (it.rule.chain ?? []).some((c) => isExpr(c.prob))) return true; // 연쇄 고르기는 대상이 둘 이상이면 매번 다를 수 있다
+    const a = affOf(it.entry);
+    return !!a && (!!a.pick || a.max !== "" || a.def < 100 || Object.values(a.prob).some((p) => p !== "" && Number(p) < 100));
+  });
+}
+
+export const setTargets = (items) => [...new Set(items.flatMap((it) => [...(it.rule.set ?? []).map((x) => String(x.name ?? "").trim()).filter(Boolean), ...(it.affv ? [it.affv.var, it.affv.var + "_d"] : [])]))];
+// 인물별 호감도 기본 동작(낱말 감지): 방금 내 말에 그 인물이 나오고 따뜻한 말만 있으면 +step, 차가운 말만 있으면 -step(둘 다면 그대로).
+// 처음엔 시작값을 써 둔다. 규칙(set)이 같은 턴에 바꾼 값 위에 더한다. out에 바로 쓴다(applySets 결과와 같은 모양). Lua의 applyAffinity와 같은 계산.
+export function applyAffinity(items, messages, vars, out) {
+  const get = (n) => (n in out ? out[n] : vars?.["$" + n]);
+  const last = [...(messages ?? [])].reverse().find((m) => m.role === "user");
+  const text = String(last?.data ?? ""), low = text.replace(/[A-Z]/g, (c) => c.toLowerCase()); // Lua string.lower와 같게 영문만 소문자로
+  const warm = WARM_WORDS.some((w) => low.includes(w)), cold = COLD_WORDS.some((w) => low.includes(w));
+  for (const it of items) {
+    const a = it.affv; if (!a) continue;
+    if (String(vars?.["$" + a.var + "_w"] ?? "") === "1") continue;
+    const raw = get(a.var), cur = raw === void 0 || raw === null || raw === "" || isNaN(Number(raw)) ? null : Number(raw);
+    const said = !!text && !it.entry.useRegex && keyHit(splitKeys(it.entry.key), [text], { whole: !!it.rule.whole });
+    const d = said ? (warm && !cold ? a.step : cold && !warm ? -a.step : 0) : 0;
+    if (cur === null) out[a.var] = fmtNum(Math.max(a.min, Math.min(a.max, a.start + d)));
+    else if (d) out[a.var] = fmtNum(Math.max(a.min, Math.min(a.max, cur + d)));
+    if (said) out[a.var + "_d"] = fmtNum(d);
+  }
+  return out;
+}
 // vars: scriptstate 모양({ '$이름': 값 }). 반환: { 이름: 새 값(문자열) } (바뀐 것만). 계산할 수 없는 항목(0으로 나누기·수식 오류)은 건너뛴다.
 export function applySets(fired, vars, { turn = 0, rng = Math.random } = {}) {
   const out = {};
@@ -413,6 +486,8 @@ export function applySets(fired, vars, { turn = 0, rng = Math.random } = {}) {
     for (const x of a.rule.set ?? []) {
       const n = String(x.name ?? "").trim();
       if (!n) continue;
+      // 게이지(2.4.0): every턴마다만, 결과는 min~max 안으로
+      const ev = Math.floor(Number(x.every)); if (ev > 1 && turn % ev !== 0) continue;
       try {
         const cur = asNum(get(n)), d = asNum(x.val);
         switch (x.op) {
@@ -426,6 +501,8 @@ export function applySets(fired, vars, { turn = 0, rng = Math.random } = {}) {
           case "expr": out[n] = fmtNum(evalExpr(x.val, { get, turn, rng })); break;
           default: out[n] = String(x.val ?? "");
         }
+        const lo = x.min === void 0 || x.min === "" ? NaN : Number(x.min), hi = x.max === void 0 || x.max === "" ? NaN : Number(x.max), cv = Number(out[n]);
+        if (out[n] !== "" && !isNaN(cv) && (!isNaN(lo) || !isNaN(hi))) out[n] = fmtNum(Math.min(isNaN(hi) ? Infinity : hi, Math.max(isNaN(lo) ? -Infinity : lo, cv)));
       } catch {
       }
     }
@@ -470,7 +547,14 @@ export function evaluate({ items, messages = [], turn = 0, state = {}, vars = {}
     if (it.rule.once === "cooldown") return turn - Math.max(...h) <= Math.max(1, Number(it.rule.cool) || 1);
     return false;
   };
-  const roll = (p) => ignoreProb || rng() * 100 < (p === void 0 || p === "" ? 100 : Number(p));
+  // 확률: 숫자 또는 수식(2.4.0, 예: aff_히나 / 3 · 변수·turn·rand 사용). 수식이 틀리면 0. 확률 값을 먼저 정한 뒤 굴린다(Lua와 같은 순서)
+  const probVal = (p) => {
+    if (p === void 0 || p === null || p === "") return 100;
+    const n = Number(p);
+    if (typeof p === "number" || (!isNaN(n) && String(p).trim() !== "")) return n;
+    try { const v = evalExpr(String(p), { get: (k) => vars?.["$" + k], turn, rng }); return Number.isFinite(v) ? v : 0; } catch { return 0; }
+  };
+  const roll = (p) => { if (ignoreProb) return true; const pv = probVal(p); return rng() * 100 < pv; };
   const active = new Map();
   const rolled = new Map();
   // 지속: 새로 켜진 뒤 N턴 동안(켜진 턴 포함) 조건·확률 없이 계속 켜 둔다
@@ -552,6 +636,20 @@ export function evaluate({ items, messages = [], turn = 0, state = {}, vars = {}
       if (!rolled.has(it.rid)) rolled.set(it.rid, roll(it.rule.prob));
       if (rolled.get(it.rid)) changed = add(it, why === "조건" ? "조건" : `소속 켜짐: ${why}`) || changed;
     }
+    // 이벤트 덱: 덱마다 한 번(첫 차례). every턴마다 n개를 비율로, 이번 바퀴(멤버 수 ÷ n 차례)의 뽑기 턴에 이미 켜진 항목은 빼고. 다 나왔으면 새 바퀴
+    if (pass === 0) {
+      const decks = new Map();
+      for (const it of items) if (it.deck) { if (!decks.has(it.deck.fid)) decks.set(it.deck.fid, []); decks.get(it.deck.fid).push(it); }
+      for (const [, mem] of decks) {
+        const dk = mem[0].deck; if (turn < dk.every || turn % dk.every !== 0) continue;
+        const per = Math.max(1, Math.ceil(mem.length / dk.n)), draw = turn / dk.every, start = (Math.floor((draw - 1) / per) * per + 1) * dk.every;
+        const used = (it) => (hist[it.rid] ?? []).some((t) => t >= start && t < turn && t % dk.every === 0);
+        let cands = mem.filter((it) => !active.has(it.rid) && !blocked(it) && !used(it));
+        if (!cands.length) cands = mem.filter((it) => !active.has(it.rid) && !blocked(it));
+        const got = ignoreProb ? cands : pickWeighted(cands.map((it) => ({ it, w: it.deck.w })), dk.n, rng);
+        for (const it of got) changed = add(it, `덱: ${dk.name}`) || changed;
+      }
+    }
     // 켜진 소속 → 구성원 (소속마다 한 번만 굴린다. 장소·하위 소속 폴더는 굴리지 않는다)
     for (const g of affItems) {
       const ga = active.get(g.rid);
@@ -564,7 +662,8 @@ export function evaluate({ items, messages = [], turn = 0, state = {}, vars = {}
       const gname = affName(g.entry) || g.rid;
       let pass2 = [];
       for (const tgt of items) {
-        if (tgt.place || tgt.aff || !inAff(tgt, g.fid) || active.has(tgt.rid) || blocked(tgt)) continue;
+        // 하위 소속 고르기가 켜진 소속은 바로 들어 있는 구성원만 굴린다 (하위 소속 구성원은 뽑힌 하위 소속이 데려온다)
+        if (tgt.place || tgt.aff || !(a.pick ? tgt.affs?.[0] === g.fid : inAff(tgt, g.fid)) || active.has(tgt.rid) || blocked(tgt)) continue;
         const p = a.prob[tgt.rid] === void 0 || a.prob[tgt.rid] === "" ? a.def : Number(a.prob[tgt.rid]);
         if (roll(p)) pass2.push(tgt);
         else affMiss.set(tgt.rid, `소속 '${gname}'에서 확률 ${p}%에 안 뽑혔어요`);
@@ -579,11 +678,31 @@ export function evaluate({ items, messages = [], turn = 0, state = {}, vars = {}
         pass2 = pass2.slice(0, max);
       }
       for (const tgt of pass2) changed = add(tgt, `소속: ${gname}`) || changed;
+      // 하위 소속 고르기: 바로 아래 하위 소속 중 n개를 확률 비율로 → 뽑힌 하위 소속은 다음 차례에 자기 구성원을 펼친다
+      if (a.pick) {
+        const subs = affItems.filter((x) => x.affs?.[0] === g.fid && !active.has(x.rid) && !blocked(x));
+        const pool = subs.map((x) => ({ it: x, w: a.prob[x.rid] === void 0 || a.prob[x.rid] === "" ? a.def : Number(a.prob[x.rid]) || 0 }));
+        const got = ignoreProb ? subs : pickWeighted(pool, a.pick.n, rng);
+        for (const x of subs) if (!got.includes(x)) affMiss.set(x.rid, `소속 '${gname}'의 하위 소속 중 ${a.pick.n}개만 골라서 안 뽑혔어요`);
+        for (const x of got) changed = add(x, `소속 켜짐: 상위 소속 '${gname}'에서 뽑힘`) || changed;
+      }
     }
     // 같이 켜기(연쇄): 켜진 항목이 지정한 항목을 확률로 같이 켠다 (항목 쌍마다 한 번만 굴린다)
     for (const a of [...active.values()]) {
       // 구성원 때문에 따라 켜진 소속(몇 단계 중첩이든)은 정보만 들어오고 연쇄도 내보내지 않는다
       if (String(a.why).startsWith("소속 켜짐: 구성원")) continue;
+      // 연쇄 고르기 (2.4.0): 대상 중 n개만 확률 비율로 고른다 (켜진 항목마다 한 번만)
+      const cp = pickOf(a.rule.chainPick);
+      if (cp) {
+        const key = `${a.rid}>*`;
+        if (rolled.has(key)) continue;
+        rolled.set(key, true);
+        const seen = new Set(), pool = [];
+        for (const c of a.rule.chain ?? []) { const tgt = byRid.get(c.rid); if (!tgt || seen.has(tgt.rid) || active.has(tgt.rid) || blocked(tgt)) continue; seen.add(tgt.rid); pool.push({ it: tgt, w: probVal(c.prob) || 0 }); }
+        const got = ignoreProb ? pool.map((x) => x.it) : pickWeighted(pool, cp.n, rng);
+        for (const tgt of got) changed = add(tgt, `연쇄: ${a.entry.comment || a.rid}`) || changed;
+        continue;
+      }
       for (const c of a.rule.chain ?? []) {
         const tgt = byRid.get(c.rid);
         if (!tgt || active.has(tgt.rid) || blocked(tgt)) continue;

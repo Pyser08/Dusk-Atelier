@@ -1,0 +1,763 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Dusk Atelier v2.4.0 — UI Redesign Concepts</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    background: #07060b; color: #f4f4f6;
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+  input { font: inherit; color: inherit; }
+
+  /* ── 비교 컨트롤 바 ── */
+  .bar {
+    position: sticky; top: 0; z-index: 100;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 20px;
+    background: rgba(10, 9, 15, 0.88); backdrop-filter: blur(16px);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .bar-title { font-size: 13px; font-weight: 700; letter-spacing: -0.01em; color: #fff; margin-right: 4px; }
+  .seg {
+    display: inline-flex; padding: 3px; border-radius: 10px;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); gap: 2px;
+  }
+  .seg button {
+    color: #9ca3af; font-size: 12px; font-weight: 500;
+    padding: 5px 11px; border-radius: 7px; transition: all .15s;
+  }
+  .seg button:hover { color: #fff; }
+  .seg button.on { background: #fff; color: #09090b; font-weight: 600; }
+  .bar-desc { width: 100%; font-size: 12px; color: #9ca3af; line-height: 1.5; }
+  .bar-desc b { color: #f3f4f6; font-weight: 600; }
+
+  .stage {
+    min-height: calc(100vh - 78px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+    background: radial-gradient(60% 50% at 50% 0%, #161126 0%, #07060b 75%);
+  }
+
+  /* ── 앱 프레임 & Dusk 토큰 ── */
+  .app {
+    width: 100%; max-width: 1280px; height: min(850px, calc(100vh - 116px));
+    display: flex; flex-direction: column; overflow: hidden;
+    position: relative; transition: max-width .24s cubic-bezier(.2,.8,.2,1);
+    --bg: #130e22;
+    --surf: rgba(255, 255, 255, 0.055);
+    --surf-2: rgba(255, 255, 255, 0.085);
+    --surf-solid: #15141e;
+    --surf-solid-2: #1c1b28;
+    --line: rgba(255, 255, 255, 0.10);
+    --line-2: rgba(255, 255, 255, 0.06);
+    --hi: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    --tx1: #f5f4f8;
+    --tx2: rgba(245, 244, 248, 0.68);
+    --tx3: rgba(245, 244, 248, 0.42);
+    --acc: #ff9a76;
+    --acc2: #b07cff;
+    --acc-grad: linear-gradient(135deg, #ff9a76, #e06d9c);
+    --acc-soft: rgba(255, 154, 118, 0.14);
+    --acc-tx: #ffb69b;
+    --on-acc: #180c08;
+    --ok: #34d399;
+    --shadow: 0 30px 90px rgba(0, 0, 0, 0.65);
+    border-radius: 20px; background: var(--bg); color: var(--tx1);
+    border: 1px solid var(--line); box-shadow: var(--shadow);
+  }
+  .app[data-mode="light"] {
+    --bg: #f6f3f6;
+    --surf: rgba(255, 255, 255, 0.72);
+    --surf-2: rgba(255, 255, 255, 0.92);
+    --surf-solid: #ffffff;
+    --surf-solid-2: #f4f2f6;
+    --line: rgba(22, 18, 36, 0.09);
+    --line-2: rgba(22, 18, 36, 0.05);
+    --hi: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    --tx1: #16141c;
+    --tx2: #5b5768;
+    --tx3: #8e899b;
+    --acc: #de5d3a;
+    --acc2: #7548e8;
+    --acc-grad: linear-gradient(135deg, #e56a46, #c94e7c);
+    --acc-soft: rgba(222, 93, 58, 0.10);
+    --acc-tx: #c24626;
+    --on-acc: #ffffff;
+    --ok: #059669;
+    --shadow: 0 24px 64px rgba(20, 16, 36, 0.14);
+  }
+  .app.mobile { max-width: 390px; height: 780px; border-radius: 34px; border-width: 4px; border-color: #27272a; }
+
+  /* ── 공통 부품 ── */
+  .ico { width: 16px; height: 16px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
+  .ico svg { width: 100%; height: 100%; display: block; }
+
+  .sw {
+    width: 36px; height: 20px; border-radius: 99px; background: rgba(128,128,140,0.32);
+    position: relative; transition: background .18s; flex: none; cursor: pointer;
+  }
+  .sw::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+    border-radius: 50%; background: #fff; transition: transform .18s cubic-bezier(.2,.8,.2,1);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.28);
+  }
+  .sw.on { background: var(--acc-grad); }
+  .sw.on::after { transform: translateX(16px); }
+
+  .toast {
+    position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+    padding: 8px 15px; border-radius: 999px; background: var(--tx1); color: var(--surf-solid);
+    font-size: 12px; font-weight: 600; box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+    opacity: 0; pointer-events: none; transition: opacity .18s; z-index: 60; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+  .app.mobile .toast { bottom: 74px; }
+
+  .mob-tabbar { display: none; }
+  .app.mobile .mob-tabbar {
+    display: grid; grid-template-columns: repeat(4, 1fr); height: 60px; flex: none;
+    border-top: 1px solid var(--line); background: var(--surf-solid); z-index: 20;
+  }
+  .app.mobile .mob-tabbar button {
+    color: var(--tx3); font-size: 11px; font-weight: 600;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  }
+  .app.mobile .mob-tabbar button.on { color: var(--acc-tx); }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px;
+    border-radius: 10px; border: 1px solid var(--line); background: var(--surf);
+    font-size: 12.5px; font-weight: 600; color: var(--tx1); transition: all .14s;
+  }
+  .btn:hover { background: var(--surf-2); border-color: rgba(255,255,255,0.2); }
+  .btn.pri { background: var(--acc-grad); color: var(--on-acc); border-color: transparent; }
+  .btn.pri:hover { filter: brightness(1.06); }
+  .ib {
+    width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--surf); color: var(--tx2); display: grid; place-items: center; transition: all .14s;
+  }
+  .ib:hover { color: var(--tx1); background: var(--surf-2); }
+
+  .live-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--ok);
+    box-shadow: 0 0 8px rgba(52, 211, 153, 0.7); flex: none;
+  }
+
+  /* ══════════════════════════════════════════════════════════
+     A. 글래스 캔버스 (Dusk Nebula + Frosted Bento)
+     ══════════════════════════════════════════════════════════ */
+  .ga-stage {
+    flex: 1; min-height: 0; display: flex; flex-direction: column;
+    background:
+      radial-gradient(45% 55% at 10% 10%, rgba(255, 140, 90, 0.26), transparent 68%),
+      radial-gradient(50% 60% at 90% 85%, rgba(120, 90, 255, 0.28), transparent 68%),
+      radial-gradient(38% 42% at 75% 8%, rgba(255, 190, 110, 0.16), transparent 65%),
+      var(--bg);
+  }
+  .app[data-mode="light"] .ga-stage {
+    background:
+      radial-gradient(45% 55% at 10% 10%, rgba(255, 160, 110, 0.24), transparent 68%),
+      radial-gradient(50% 60% at 90% 85%, rgba(150, 120, 255, 0.20), transparent 68%),
+      var(--bg);
+  }
+  .ga-top {
+    display: flex; align-items: center; gap: 14px; padding: 14px 24px; flex: none;
+  }
+  .ga-logo {
+    display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14.5px; letter-spacing: -0.02em;
+  }
+  .ga-mark {
+    width: 24px; height: 24px; border-radius: 7px; background: var(--acc-grad);
+    display: grid; place-items: center; color: var(--on-acc);
+  }
+  .ga-pills {
+    display: flex; gap: 2px; padding: 3px; border-radius: 999px;
+    background: var(--surf); border: 1px solid var(--line); backdrop-filter: blur(20px);
+    box-shadow: var(--hi);
+  }
+  .ga-pills button {
+    padding: 5px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 500; color: var(--tx2);
+    transition: all .15s;
+  }
+  .ga-pills button:hover { color: var(--tx1); }
+  .ga-pills button.on { background: var(--acc-grad); color: var(--on-acc); font-weight: 600; }
+
+  .ga-search {
+    margin-left: auto; width: 230px; height: 32px; display: flex; align-items: center; gap: 8px;
+    padding: 0 11px; border-radius: 999px; background: var(--surf); border: 1px solid var(--line);
+    color: var(--tx3); font-size: 12px;
+  }
+  .ga-search input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; color: var(--tx1); }
+  .ga-search kbd { font-size: 10.5px; padding: 1px 5px; border-radius: 4px; background: var(--surf-2); color: var(--tx3); }
+
+  .ga-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 24px 26px; }
+  .ga-grid {
+    max-width: 1120px; margin: 0 auto;
+    display: grid; grid-template-columns: 1.38fr 1fr; gap: 16px; align-items: start;
+  }
+  .ga-col { display: flex; flex-direction: column; gap: 16px; }
+
+  .glass {
+    background: var(--surf); backdrop-filter: blur(24px) saturate(140%);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--hi);
+    padding: 18px 20px;
+  }
+  .card-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .card-hd h3 { margin: 0; font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--tx1); }
+  .card-hd button { font-size: 12px; color: var(--tx2); font-weight: 500; }
+  .card-hd button:hover { color: var(--acc-tx); }
+
+  .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .hero-title { display: flex; align-items: center; gap: 12px; }
+  .avatar {
+    width: 42px; height: 42px; border-radius: 12px; background: var(--acc-grad); color: var(--on-acc);
+    display: grid; place-items: center; font-weight: 700; font-size: 16px; flex: none;
+  }
+  .hero-title h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+  .hero-sub { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tx2); margin-top: 3px; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+  .stat-box {
+    padding: 12px 14px; border-radius: 13px; background: var(--surf-2); border: 1px solid var(--line-2);
+  }
+  .stat-box b { display: block; font-size: 22px; font-weight: 700; letter-spacing: -0.03em; }
+  .stat-box small { display: block; font-size: 11.5px; color: var(--tx2); margin-top: 2px; }
+
+  .tiles-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .tile {
+    padding: 14px 12px; border-radius: 14px; background: var(--surf-2); border: 1px solid var(--line-2);
+    display: flex; flex-direction: column; gap: 10px; text-align: left; transition: all .15s;
+  }
+  .tile:hover { border-color: var(--acc); transform: translateY(-1px); }
+  .tile-ico {
+    width: 32px; height: 32px; border-radius: 9px; background: var(--acc-soft); color: var(--acc-tx);
+    display: grid; place-items: center;
+  }
+  .tile b { display: block; font-size: 13px; font-weight: 600; }
+  .tile small { display: block; font-size: 11px; color: var(--tx3); margin-top: 2px; }
+
+  .row-list { display: flex; flex-direction: column; }
+  .row-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 0; border-bottom: 1px solid var(--line-2); font-size: 12.5px;
+  }
+  .row-item:last-child { border-bottom: 0; padding-bottom: 0; }
+  .row-item:first-child { padding-top: 0; }
+  .row-main { min-width: 0; flex: 1; }
+  .row-main b { font-weight: 600; color: var(--tx1); display: block; }
+  .row-main small { display: block; font-size: 11.5px; color: var(--tx3); margin-top: 1px; }
+  .mem-line { display: flex; align-items: baseline; gap: 8px; }
+  .mem-line b { font-weight: 600; color: var(--acc-tx); flex: none; }
+  .mem-line span { color: var(--tx2); flex: 1; }
+  .mem-line time { font-size: 11px; color: var(--tx3); flex: none; }
+
+  .app.mobile .ga-pills, .app.mobile .ga-search { display: none; }
+  .app.mobile .ga-top { padding: 12px 16px; }
+  .app.mobile .ga-scroll { padding: 4px 14px 20px; }
+  .app.mobile .ga-grid { grid-template-columns: 1fr; }
+  .app.mobile .tiles-4 { grid-template-columns: repeat(2, 1fr); }
+
+  /* ══════════════════════════════════════════════════════════
+     B. 스튜디오 스플릿 (Linear/Craft 스타일 3단 워크스페이스)
+     ══════════════════════════════════════════════════════════ */
+  .sb-wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: 216px minmax(0, 1fr) 280px; background: var(--surf-solid); }
+  .sb-left {
+    border-right: 1px solid var(--line); padding: 14px 10px;
+    display: flex; flex-direction: column; gap: 4px; overflow-y: auto;
+  }
+  .sb-brand { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 10px; font-weight: 700; font-size: 13.5px; }
+  .sb-grp { font-size: 10.5px; font-weight: 600; color: var(--tx3); padding: 12px 10px 4px; letter-spacing: 0.03em; }
+  .sb-nav {
+    display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 10px; border-radius: 8px;
+    color: var(--tx2); font-size: 12.5px; font-weight: 500; text-align: left; width: 100%; transition: all .12s;
+  }
+  .sb-nav:hover { background: var(--surf-solid-2); color: var(--tx1); }
+  .sb-nav.on { background: var(--acc-soft); color: var(--acc-tx); font-weight: 600; }
+
+  .sb-mid {
+    padding: 22px 26px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px;
+    background: var(--bg);
+  }
+  .sb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .sb-head h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+  .sb-panel {
+    padding: 18px 20px; border-radius: 14px; background: var(--surf-solid); border: 1px solid var(--line);
+  }
+  .sb-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sb-act {
+    display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px;
+    background: var(--surf-solid); border: 1px solid var(--line); text-align: left; transition: all .14s;
+  }
+  .sb-act:hover { border-color: var(--acc); }
+  .sb-act.pri { background: var(--acc-soft); border-color: rgba(255, 154, 118, 0.28); }
+  .sb-act b { display: block; font-size: 13px; font-weight: 600; }
+  .sb-act small { display: block; font-size: 11.5px; color: var(--tx2); margin-top: 2px; }
+
+  .sb-right {
+    border-left: 1px solid var(--line); padding: 16px;
+    display: flex; flex-direction: column; gap: 16px; overflow-y: auto;
+  }
+  .insp-label { font-size: 11px; font-weight: 600; color: var(--tx3); letter-spacing: 0.03em; }
+  .insp-card {
+    padding: 12px 14px; border-radius: 12px; background: var(--surf-solid-2); border: 1px solid var(--line-2);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .insp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+  .insp-row small { display: block; font-size: 11px; color: var(--tx3); }
+
+  .app.mobile .sb-wrap { grid-template-columns: 1fr; }
+  .app.mobile .sb-left, .app.mobile .sb-right { display: none; }
+  .app.mobile .sb-mid { padding: 16px; }
+  .app.mobile .sb-actions { grid-template-columns: 1fr; }
+
+  /* ══════════════════════════════════════════════════════════
+     C. 포커스 덱 (Raycast/Arc 스타일 중앙 집중 1단)
+     ══════════════════════════════════════════════════════════ */
+  .fc-wrap {
+    flex: 1; min-height: 0; display: flex; flex-direction: column;
+    background:
+      radial-gradient(50% 40% at 50% 0%, rgba(176, 124, 255, 0.14), transparent 70%),
+      var(--surf-solid);
+  }
+  .fc-top { display: flex; align-items: center; justify-content: space-between; padding: 14px 22px; flex: none; }
+  .fc-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 20px 32px; }
+  .fc-col { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+
+  .fc-status {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 12px 16px; border-radius: 14px; background: var(--surf-solid-2); border: 1px solid var(--line);
+  }
+  .fc-cmd {
+    height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 16px;
+    border-radius: 14px; background: var(--surf-solid-2); border: 1px solid var(--line);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.18);
+  }
+  .fc-cmd input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-size: 13.5px; }
+  .fc-cmd kbd { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: var(--surf); color: var(--tx3); }
+
+  .fc-list {
+    border-radius: 14px; background: var(--surf-solid-2); border: 1px solid var(--line);
+    padding: 6px 16px;
+  }
+  .app.mobile .fc-top { padding: 12px 16px; }
+  .app.mobile .fc-scroll { padding: 6px 14px 22px; }
+  .app.mobile .fc-cmd kbd { display: none; }
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <span class="bar-title">Dusk Atelier v2.4.0 — Refined Concepts</span>
+  <div class="seg" id="concept-seg">
+    <button type="button" class="on" data-v="A">A. 글래스 캔버스</button>
+    <button type="button" data-v="B">B. 스튜디오 스플릿</button>
+    <button type="button" data-v="C">C. 포커스 덱</button>
+  </div>
+  <div class="seg" id="mode-seg">
+    <button type="button" class="on" data-v="dark">다크</button>
+    <button type="button" data-v="light">라이트</button>
+  </div>
+  <div class="seg" id="view-seg">
+    <button type="button" class="on" data-v="pc">PC (1280)</button>
+    <button type="button" data-v="mobile">모바일 (390)</button>
+  </div>
+  <div class="seg" id="level-seg">
+    <button type="button" class="on" data-v="simple">초보 모드</button>
+    <button type="button" data-v="adv">고급 모드</button>
+  </div>
+  <div class="bar-desc" id="desc"></div>
+</div>
+
+<div class="stage">
+  <div class="app" id="app" data-mode="dark">
+    <div id="mount" style="flex:1;min-height:0;display:flex;flex-direction:column;"></div>
+
+    <nav class="mob-tabbar">
+      <button class="on" onclick="say('홈')">
+        <span class="ico" data-ico="home"></span>홈
+      </button>
+      <button onclick="say('기억')">
+        <span class="ico" data-ico="brain"></span>기억
+      </button>
+      <button onclick="say('관리')">
+        <span class="ico" data-ico="layers"></span>관리
+      </button>
+      <button onclick="say('작업실')">
+        <span class="ico" data-ico="sliders"></span>작업실
+      </button>
+    </nav>
+    <div class="toast" id="toast"></div>
+  </div>
+</div>
+
+<script>
+  const SVG = {
+    home: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>`,
+    brain: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.54Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.54Z"/></svg>`,
+    layers: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`,
+    sliders: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/></svg>`,
+    search: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>`,
+    upload: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>`,
+    sparkles: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2Z"/></svg>`,
+    network: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M10.5 7 6.5 15.5M13.5 7l4 8.5M7.5 18h9"/></svg>`,
+    book: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>`,
+    bot: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 2v6M8 14h.01M16 14h.01"/></svg>`,
+    palette: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="10.5" r="1"/><circle cx="8" cy="10.5" r="1"/><circle cx="9.5" cy="15.5" r="1"/></svg>`,
+    settings: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>`,
+    x: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>`,
+    msg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
+    globe: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>`
+  };
+  const ico = (name) => `<span class="ico">${SVG[name] || ""}</span>`;
+
+  const state = {
+    concept: "A",
+    mode: "dark",
+    view: "pc",
+    adv: false,
+    search: "",
+    sw: { allMem: true, charHud: true, sceneHud: true, innerThought: true, storyTime: false, fairRoll: false }
+  };
+
+  const ADDONS = [
+    { ico: "brain", name: "장기기억 · 관계도", desc: "인물별 기억 42건 · 리수폿 위키 · 호감도 HUD" },
+    { ico: "msg", name: "인물 속마음 보기", desc: "대사 옆 생각풍선 · 감정 표정 연동" },
+    { ico: "book", name: "폴더 관리 / 쉬운 로어북", desc: "이름 겹침 방지 · 장르/단일봇 자동 폴더" },
+    { ico: "bot", name: "AI로 봇 · 페르소나 만들기", desc: "말로 요청해 봇·모듈·페르소나 제작" },
+    { ico: "layers", name: "모듈 호환", desc: "모듈 이미지 깨짐·정규식 충돌 보호", adv: true },
+    { ico: "globe", name: "프로바이더 (실험)", desc: "Dusk 자동 모델 · API 키 · 도구 확인", adv: true }
+  ];
+
+  const MEMORIES = [
+    { who: "미오", text: "비 오는 날 카페 앞에서 우산을 건네주었다", time: "08:31" },
+    { who: "유나", text: "내일 오후 동아리실에서 보자고 약속함", time: "08:28" },
+    { who: "미오", text: "유저에게 따뜻한 아메리카노를 추천함", time: "08:19" }
+  ];
+
+  const DESCS = {
+    A: "<b>A. 글래스 캔버스</b> — Dusk 고유의 황혼 네뷸라 글래스 위에 상단 필 내비게이션, 수치 중심 히어로 카드, 4개 빠른 실행 타일, 최근 기억 & 빠른 제어를 2단으로 정돈했습니다.",
+    B: "<b>B. 스튜디오 스플릿</b> — Linear/Craft 스타일의 3단 워크스페이스(좌측 탐색 · 중앙 피드 · 우측 고정 인스펙터)로, 탭 전환 없이 우측에서 스위치를 바로 제어합니다.",
+    C: "<b>C. 포커스 덱</b> — Raycast/Arc 스타일의 중앙 집중 1단(720px) 레이아웃으로, 실시간 기능 검색창과 핵심 액션·스위치만 남겨 밀도를 깔끔하게 통제했습니다."
+  };
+
+  const app = document.getElementById("app");
+  const mount = document.getElementById("mount");
+  const desc = document.getElementById("desc");
+  const toastEl = document.getElementById("toast");
+  let toastT = null;
+
+  function swRow(key, title, sub) {
+    return `
+      <div class="row-item">
+        <div class="row-main"><b>${title}</b><small>${sub}</small></div>
+        <span class="sw ${state.sw[key] ? "on" : ""}" onclick="toggleSw('${key}','${title}')"></span>
+      </div>`;
+  }
+
+  function render() {
+    app.dataset.mode = state.mode;
+    app.classList.toggle("mobile", state.view === "mobile");
+    desc.innerHTML = DESCS[state.concept];
+    const adv = state.adv;
+    const addons = ADDONS.filter((a) => adv || !a.adv);
+
+    document.querySelectorAll(".mob-tabbar .ico[data-ico]").forEach((el) => {
+      el.innerHTML = SVG[el.dataset.ico] || "";
+    });
+
+    if (state.concept === "A") {
+      mount.innerHTML = `
+        <div class="ga-stage">
+          <header class="ga-top">
+            <div class="ga-logo"><span class="ga-mark">${ico("sparkles")}</span><span>Dusk Atelier</span></div>
+            <nav class="ga-pills">
+              <button class="on" onclick="say('홈')">홈</button>
+              <button onclick="say('기억')">기억</button>
+              <button onclick="say('관리')">관리</button>
+              <button onclick="say('작업실')">작업실</button>
+            </nav>
+            <label class="ga-search">
+              ${ico("search")}
+              <input type="text" placeholder="기능 찾기…" />
+              <kbd>/</kbd>
+            </label>
+            <div style="display:flex;gap:6px">
+              <button class="ib" title="꾸미기" onclick="say('꾸미기')">${ico("palette")}</button>
+              <button class="ib" title="설정" onclick="say('설정')">${ico("settings")}</button>
+              <button class="ib" title="닫기" onclick="say('닫기')">${ico("x")}</button>
+            </div>
+          </header>
+
+          <div class="ga-scroll">
+            <div class="ga-grid">
+              <div class="ga-col">
+                <section class="glass">
+                  <div class="hero-top">
+                    <div class="hero-title">
+                      <div class="avatar">미</div>
+                      <div>
+                        <h2>미오 · 첫 만남</h2>
+                        <div class="hero-sub"><span class="live-dot"></span><span>장기 기억 작동 중 · 마지막 주입 08:31</span></div>
+                      </div>
+                    </div>
+                    <span class="sw ${state.sw.allMem ? "on" : ""}" onclick="toggleSw('allMem','모든 채팅 기억')" title="모든 채팅 장기 기억"></span>
+                  </div>
+                  <div class="stats">
+                    <div class="stat-box"><b>42</b><small>저장된 기억</small></div>
+                    <div class="stat-box"><b>12</b><small>이번에 넣음</small></div>
+                    <div class="stat-box"><b>6</b><small>등장 인물</small></div>
+                  </div>
+                </section>
+
+                <section class="glass">
+                  <div class="card-hd"><h3>바로가기</h3></div>
+                  <div class="tiles-4">
+                    <button class="tile" onclick="say('봇·모듈 가져오기')"><span class="tile-ico">${ico("upload")}</span><div><b>가져오기</b><small>봇 · 모듈</small></div></button>
+                    <button class="tile" onclick="say('인물 관계도')"><span class="tile-ico">${ico("network")}</span><div><b>관계도</b><small>인물 · 호감도</small></div></button>
+                    <button class="tile" onclick="say('쉬운 로어북')"><span class="tile-ico">${ico("book")}</span><div><b>로어북</b><small>겹침 방지</small></div></button>
+                    <button class="tile" onclick="say('AI 봇 제작')"><span class="tile-ico">${ico("bot")}</span><div><b>AI 제작</b><small>봇 · 페르소나</small></div></button>
+                  </div>
+                </section>
+
+                <section class="glass">
+                  <div class="card-hd"><h3>최근 기억</h3><button onclick="say('인물 위키 전체 보기')">전체 보기</button></div>
+                  <div class="row-list">
+                    ${MEMORIES.map((m) => `
+                      <div class="row-item mem-line">
+                        <b>${m.who}</b><span>${m.text}</span><time>${m.time}</time>
+                      </div>
+                    `).join("")}
+                  </div>
+                </section>
+              </div>
+
+              <div class="ga-col">
+                <section class="glass">
+                  <div class="card-hd"><h3>빠른 제어</h3></div>
+                  <div class="row-list">
+                    ${swRow("charHud", "캐릭터 상태창", "대화 속 이름 클릭 시 팝업")}
+                    ${swRow("sceneHud", "장면 상태창", "날짜·장소·날씨 띠 표시")}
+                    ${swRow("innerThought", "인물 속마음", "대사 옆 생각풍선 아이콘")}
+                    ${swRow("storyTime", "이야기 시간", "장면 시각 자동 추적")}
+                    ${swRow("fairRoll", "공정한 전개", "유저 편향 방지 판정 주사위")}
+                  </div>
+                </section>
+
+                <section class="glass">
+                  <div class="card-hd"><h3>애드온</h3><button onclick="say('애드온 13개 관리')">관리 (${addons.length})</button></div>
+                  <div class="row-list">
+                    ${addons.slice(0, adv ? 5 : 3).map((a) => `
+                      <button class="row-item" style="text-align:left;width:100%" onclick="say('${a.name}')">
+                        <span class="tile-ico" style="width:28px;height:28px;border-radius:8px">${ico(a.ico)}</span>
+                        <div class="row-main"><b>${a.name}</b><small>${a.desc}</small></div>
+                      </button>
+                    `).join("")}
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (state.concept === "B") {
+      mount.innerHTML = `
+        <div class="sb-wrap">
+          <aside class="sb-left">
+            <div class="sb-brand"><span>Dusk Atelier</span><button class="ib" style="width:26px;height:26px" onclick="say('닫기')">${ico("x")}</button></div>
+            <button class="sb-nav on" onclick="say('홈')">${ico("home")}<span>홈</span></button>
+            <div class="sb-grp">기억</div>
+            <button class="sb-nav" onclick="say('장기 기억')">${ico("brain")}<span>장기 기억</span></button>
+            <button class="sb-nav" onclick="say('인물 관계도')">${ico("network")}<span>인물 관계도</span></button>
+            <button class="sb-nav" onclick="say('인물 속마음')">${ico("msg")}<span>속마음 보기</span></button>
+            <div class="sb-grp">관리</div>
+            <button class="sb-nav" onclick="say('캐릭터 · 모듈')">${ico("layers")}<span>캐릭터 · 모듈</span></button>
+            <button class="sb-nav" onclick="say('쉬운 로어북')">${ico("book")}<span>쉬운 로어북</span></button>
+            <div class="sb-grp">작업실</div>
+            <button class="sb-nav" onclick="say('AI 봇 만들기')">${ico("bot")}<span>AI 봇 제작</span></button>
+            <button class="sb-nav" onclick="say('꾸미기')">${ico("palette")}<span>꾸미기</span></button>
+            ${adv ? `<button class="sb-nav" onclick="say('프로바이더')">${ico("globe")}<span>프로바이더</span></button>` : ""}
+            <button class="sb-nav" style="margin-top:auto" onclick="say('설정')">${ico("settings")}<span>전체 설정</span></button>
+          </aside>
+
+          <main class="sb-mid">
+            <div class="sb-head">
+              <div>
+                <div class="hero-sub" style="margin-top:0;margin-bottom:4px"><span class="live-dot"></span><span>지금 열린 채팅</span></div>
+                <h1>미오 · 첫 만남</h1>
+              </div>
+              <div style="display:flex;gap:8px">
+                <button class="btn" onclick="say('기능 검색')">${ico("search")}<span>검색</span></button>
+                <button class="btn pri" onclick="say('지난 대화 분석')">${ico("sparkles")}<span>대화 분석</span></button>
+              </div>
+            </div>
+
+            <div class="sb-actions">
+              <button class="sb-act pri" onclick="say('봇·모듈 가져오기')">
+                <span class="tile-ico">${ico("upload")}</span>
+                <div><b>봇 · 모듈 가져오기</b><small>파일을 바로 불러옵니다</small></div>
+              </button>
+              <button class="sb-act" onclick="say('인물 관계도')">
+                <span class="tile-ico">${ico("network")}</span>
+                <div><b>인물 관계도 열기</b><small>저장된 기억 42건 · 인물 6명</small></div>
+              </button>
+            </div>
+
+            <section class="sb-panel">
+              <div class="card-hd"><h3>최근 기억 피드</h3><button onclick="say('위키 열기')">인물 위키</button></div>
+              <div class="row-list">
+                ${MEMORIES.map((m) => `
+                  <div class="row-item mem-line">
+                    <b>${m.who}</b><span>${m.text}</span><time>${m.time}</time>
+                  </div>
+                `).join("")}
+              </div>
+            </section>
+
+            <section class="sb-panel">
+              <div class="card-hd"><h3>사용 중인 애드온</h3><button onclick="say('전체 13개')">전체 보기</button></div>
+              <div class="row-list">
+                ${addons.slice(0, adv ? 5 : 3).map((a) => `
+                  <button class="row-item" style="text-align:left;width:100%" onclick="say('${a.name}')">
+                    <span class="tile-ico" style="width:28px;height:28px;border-radius:8px">${ico(a.ico)}</span>
+                    <div class="row-main"><b>${a.name}</b><small>${a.desc}</small></div>
+                  </button>
+                `).join("")}
+              </div>
+            </section>
+          </main>
+
+          <aside class="sb-right">
+            <div class="insp-label">INSPECTOR · 빠른 제어</div>
+            <div class="insp-card">
+              <div class="insp-row"><div><b>모든 채팅 기억</b><small>자동 누적 저장</small></div><span class="sw ${state.sw.allMem ? "on" : ""}" onclick="toggleSw('allMem','모든 채팅 기억')"></span></div>
+              <div class="insp-row"><div><b>캐릭터 상태창</b><small>이름 클릭 팝업</small></div><span class="sw ${state.sw.charHud ? "on" : ""}" onclick="toggleSw('charHud','캐릭터 상태창')"></span></div>
+              <div class="insp-row"><div><b>장면 상태창</b><small>장소·날씨 띠</small></div><span class="sw ${state.sw.sceneHud ? "on" : ""}" onclick="toggleSw('sceneHud','장면 상태창')"></span></div>
+              <div class="insp-row"><div><b>인물 속마음</b><small>생각풍선 표시</small></div><span class="sw ${state.sw.innerThought ? "on" : ""}" onclick="toggleSw('innerThought','인물 속마음')"></span></div>
+              <div class="insp-row"><div><b>이야기 시간</b><small>시각 자동 추적</small></div><span class="sw ${state.sw.storyTime ? "on" : ""}" onclick="toggleSw('storyTime','이야기 시간')"></span></div>
+              <div class="insp-row"><div><b>공정한 전개</b><small>주사위 판정</small></div><span class="sw ${state.sw.fairRoll ? "on" : ""}" onclick="toggleSw('fairRoll','공정한 전개')"></span></div>
+            </div>
+            <div class="insp-label">요약</div>
+            <div class="insp-card">
+              <div class="insp-row"><span style="color:var(--tx2)">저장된 기억</span><b>42건</b></div>
+              <div class="insp-row"><span style="color:var(--tx2)">이번 주입</span><b>12건</b></div>
+              <div class="insp-row"><span style="color:var(--tx2)">활성 애드온</span><b>${addons.length}개</b></div>
+            </div>
+          </aside>
+        </div>
+      `;
+    } else {
+      const q = state.search.trim().toLowerCase();
+      const filtered = q ? addons.filter((a) => a.name.toLowerCase().includes(q) || a.desc.toLowerCase().includes(q)) : addons.slice(0, 4);
+
+      mount.innerHTML = `
+        <div class="fc-wrap">
+          <header class="fc-top">
+            <div class="ga-logo"><span class="ga-mark">${ico("sparkles")}</span><span>Dusk Atelier</span></div>
+            <div style="display:flex;gap:6px">
+              <button class="ib" onclick="say('꾸미기')">${ico("palette")}</button>
+              <button class="ib" onclick="say('설정')">${ico("settings")}</button>
+              <button class="ib" onclick="say('닫기')">${ico("x")}</button>
+            </div>
+          </header>
+
+          <div class="fc-scroll">
+            <div class="fc-col">
+              <div class="fc-status">
+                <div class="hero-title">
+                  <div class="avatar" style="width:36px;height:36px;font-size:14px">미</div>
+                  <div>
+                    <b style="font-size:14px;display:block">미오 · 첫 만남</b>
+                    <div class="hero-sub" style="margin-top:1px"><span class="live-dot"></span><span>기억 42건 · 인물 6명</span></div>
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px">
+                  <span style="font-size:12px;color:var(--tx2)">모든 채팅 기억</span>
+                  <span class="sw ${state.sw.allMem ? "on" : ""}" onclick="toggleSw('allMem','모든 채팅 기억')"></span>
+                </div>
+              </div>
+
+              <label class="fc-cmd">
+                ${ico("search")}
+                <input id="fc-q" type="text" value="${state.search}" placeholder="기능, 인물, 로어북, 설정 바로 찾기…" />
+                <kbd>⌘K</kbd>
+              </label>
+
+              <div class="tiles-4">
+                <button class="tile" onclick="say('봇·모듈 가져오기')"><span class="tile-ico">${ico("upload")}</span><div><b>가져오기</b><small>봇 · 모듈</small></div></button>
+                <button class="tile" onclick="say('지난 대화 분석')"><span class="tile-ico">${ico("sparkles")}</span><div><b>대화 분석</b><small>기억 정리</small></div></button>
+                <button class="tile" onclick="say('인물 관계도')"><span class="tile-ico">${ico("network")}</span><div><b>관계도</b><small>인물 · 호감도</small></div></button>
+                <button class="tile" onclick="say('AI 봇 제작')"><span class="tile-ico">${ico("bot")}</span><div><b>AI 제작</b><small>봇 · 페르소나</small></div></button>
+              </div>
+
+              <div class="fc-list">
+                ${filtered.map((a) => `
+                  <button class="row-item" style="text-align:left;width:100%" onclick="say('${a.name}')">
+                    <span class="tile-ico" style="width:28px;height:28px;border-radius:8px">${ico(a.ico)}</span>
+                    <div class="row-main"><b>${a.name}</b><small>${a.desc}</small></div>
+                  </button>
+                `).join("")}
+              </div>
+
+              <div class="fc-list">
+                ${swRow("charHud", "캐릭터 & 장면 상태창", "인물 팝업 및 날짜·장소 띠 표시")}
+                ${swRow("innerThought", "인물 속마음", "대사 옆 반투명 생각풍선")}
+                ${swRow("fairRoll", "공정한 전개", "유저 편향 방지 판정 주사위")}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      const qEl = document.getElementById("fc-q");
+      if (qEl) {
+        qEl.addEventListener("input", (e) => {
+          state.search = e.target.value;
+          render();
+          const next = document.getElementById("fc-q");
+          if (next) { next.focus(); next.setSelectionRange(state.search.length, state.search.length); }
+        });
+      }
+    }
+  }
+
+  function wireSeg(id, fn) {
+    const el = document.getElementById(id);
+    el.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      el.querySelectorAll("button").forEach((x) => x.classList.remove("on"));
+      b.classList.add("on");
+      fn(b.dataset.v);
+    });
+  }
+
+  wireSeg("concept-seg", (v) => { state.concept = v; render(); });
+  wireSeg("mode-seg", (v) => { state.mode = v; render(); });
+  wireSeg("view-seg", (v) => { state.view = v; render(); });
+  wireSeg("level-seg", (v) => { state.adv = (v === "adv"); render(); });
+
+  function toggleSw(key, label) {
+    state.sw[key] = !state.sw[key];
+    render();
+    say(`${label}: ${state.sw[key] ? "켜짐" : "꺼짐"}`);
+  }
+
+  function say(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastT);
+    toastT = setTimeout(() => toastEl.classList.remove("show"), 1500);
+  }
+
+  render();
+</script>
+</body>
+</html>

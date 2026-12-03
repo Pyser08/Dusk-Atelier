@@ -8,8 +8,8 @@ const OUTCOME = `- Unless the user's input explicitly states an outcome (e.g. "I
 const TAIL = `- Other characters act on their own goals, knowledge, personality, and interests. They do not flatter, defer to, rescue, or side with the user's character by default; they may refuse, disagree, lie, resist, or act against them when that fits who they are.
 - No plot armor, no convenient coincidences, no sudden mercy or affection without an in-story cause. Consequences of earlier actions persist.
 - Keep difficulty consistent with the established setting: do not inflate the user's character's success or weaken opposition to make things easier.
-- Do not write the user's character's actions, words, or thoughts beyond what the input gives.
 Do not mention these guidelines.`;
+// 2.4.0 D: 유저 대신 쓰기(사칭)는 사용자 프롬프트가 정한다 — Dusk는 막는 문장을 넣지 않는다(예전 '유저 행동·말을 쓰지 말 것' 줄을 뺌)
 export const FAIR_TEXT = `${HEAD}\n${OUTCOME}\n${TAIL}`;
 
 // ── 코드 주사위 ──

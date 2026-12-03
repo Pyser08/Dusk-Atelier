@@ -1,4 +1,5 @@
 // 장기기억 분석 프롬프트·응답 파싱·검증.
+import { TEMP_RULE, hasTempName } from "./temprule.js";
 import { COLLECTIVE_RULE } from "./collective.js";
 import { RECORD_KO } from "./recordlang.js";
 import { parseJson, looksLikeAnalysis } from "./jsonparse.js";
@@ -51,7 +52,7 @@ export function buildMessages({ bot, known = [], ignore = [], previousScene = nu
   const kept = []; let total = 0;
   for (let i = recent.length - 1; i >= 0; i--) { total += recent[i].length; if (total > 4000 && kept.length) break; kept.unshift(recent[i].slice(0, 4000)); }
   const payload = { bot: cut(bot, 120), known, ignore, previousScene, ...(openItems.length ? { openItems } : {}), ...(emoState.length ? { emoState } : {}), ...(lovers.length ? { lovers } : {}), ...(selfHint.length ? { selfHint } : {}), ...(talkState.length ? { talkState } : {}), ...(rifts.length ? { rifts } : {}), ...(beliefsOn && beliefs.length ? { beliefs } : {}), ...(gauges.length ? { gauges } : {}), ...(suggestGauge ? { suggestGauge: true } : {}), ...(storyDate ? { storyDate } : {}), recent: kept, newest: { index: newest.index, text: cut(newest.text, 6000) } };
-  return [{ role: "system", content: withCustom(custom, SYSTEM_PROMPT + "\n" + humanRules({ beliefs: beliefsOn }) + (gauges.length || suggestGauge ? "\n" + GAUGE_RULES : "")) }, { role: "user", content: JSON.stringify(payload) }];
+  return [{ role: "system", content: withCustom(custom, SYSTEM_PROMPT + "\n" + (hasTempName(known) ? TEMP_RULE + "\n" : "") + humanRules({ beliefs: beliefsOn }) + (gauges.length || suggestGauge ? "\n" + GAUGE_RULES : "")) }, { role: "user", content: JSON.stringify(payload) }];
 }
 
 // 서버 검증: 길이 자르기, p/s/r clamp, 알 수 없는 필드 무시, ignore 필터.

@@ -124,3 +124,45 @@ test("§표시는 첫 블럭에만, 머리줄 짧게 하기도 그대로", async
   const f2 = flat(appendLedger(mk(4, `${H}\n- 기억A\n- 기억C`), L).messages), b = f2[f2.indexOf("system:</Past conversations>") - 1];
   assert.ok(f1.some((x) => x.includes("§3")), "첫 블럭엔 §"); assert.ok(!b.includes("§3") && b.includes("[Dusk Memory]") && b.includes("기억C") && b.includes("not the user's words"), b);
 });
+
+// 신고 #64: 지침을 앞으로 옮긴 뒤 마지막 칸이 assistant가 되면 Gemini가 400을 낸다 → 옮기지 않는다
+test("신고 #64: 옮긴 뒤 끝이 assistant면 옮기지 않는다", async () => {
+  const { appendLedger, createLedger } = await import("../src/engine/appendledger.js");
+  const { TAIL_MARK } = await import("../src/engine/gemtail.js");
+  const big = "고정 지침 ".repeat(120);
+  const mk = (myMsg) => [
+    { role: "system", content: "sys" },
+    { role: "user", content: "안녕", memo: "u1" },
+    { role: "assistant", content: "반가워", memo: "a1" },
+    { role: "user", content: myMsg, memo: "u2" },
+    { role: "user", content: TAIL_MARK.trim() + "\n[Dusk Memory]\n- 기억" },
+    { role: "assistant", content: "알겠어요. 이어서 쓸게요." },   // 프리셋의 assistant 칸
+    { role: "user", content: big },                              // 대화 뒤 큰 고정 지침
+  ];
+  const L = createLedger();
+  appendLedger(mk("첫 말"), L);                // 첫 턴: 고정 지침을 기억
+  const r = appendLedger(mk("둘째 말"), L);    // 둘째 턴: 옮길 후보
+  const last = r.messages.filter((m) => m.role !== "system").at(-1);
+  assert.equal(last.role, "user");
+  assert.equal(last.content, big);
+});
+
+// 신고 #73: 마지막 내 말의 memo가 보낼 때(임시 id)와 다음 턴(진짜 id)에 달라지는 환경 — 글 내용으로 찾아 매 턴 새로 시작하지 않는다
+test("신고 #73: memo가 바뀌어도 글이 같으면 이어붙기를 유지한다", () => {
+  const reqM = (turns, dusk) => req(turns, dusk).map((m) => (m.memo === `u${turns}` ? { ...m, memo: "pending" } : m));   // 지금 보내는 말만 임시 memo
+  const L = createLedger();
+  const r1 = appendLedger(reqM(3, ["[Dusk Memory]\n- 기억A"]), L);
+  const r2 = appendLedger(reqM(4, ["[Dusk Memory]\n- 기억A\n- 기억B"]), L);
+  const r3 = appendLedger(reqM(5, ["[Dusk Memory]\n- 기억A\n- 기억B\n- 기억C"]), L);
+  assert.equal(r2.reset, false); assert.equal(r3.reset, false);
+  assert.equal(L.order.length, 3, "블럭이 턴마다 쌓인다");
+  const o2 = flat(r2.messages), o3 = flat(r3.messages);
+  assert.ok(prefixOf(o2, o3) >= o2.length - 3, "앞 요청이 거의 그대로 이어진다");
+});
+test("새로 시작하면 이유를 알려 준다", () => {
+  const L = createLedger();
+  appendLedger(req(3, ["[Dusk Memory]\n- A"]), L); appendLedger(req(4, ["[Dusk Memory]\n- B"]), L);
+  const changed = req(5, ["[Dusk Memory]\n- C"]).map((m) => (m.memo === "u1" ? { ...m, memo: "x1", content: "다른 첫 말" } : m));
+  const r = appendLedger(changed, L);
+  assert.equal(r.reset, true); assert.match(r.why, /첫 대화/);
+});

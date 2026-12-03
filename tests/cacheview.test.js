@@ -118,3 +118,17 @@ test("12-01 비용: 가격표로 이번 값·아낀 값을 붙이고, 누르면 
   assert.ok(clickFn, "복사 버튼에 클릭 연결"); await clickFn(); assert.match(copied[0], /이번 응답 \$0\.0025/); assert.match(said[0], /복사했어요/);
   await v.stop();
 });
+// 신고 #70·#67: Gemini 4 내부 이름(carbon 등)으로 OpenAI 호환 주소에 보내도 Gemini로 본다(캐시 맞춤이 켜지게)
+test("Gemini 4 내부 이름은 Gemini로 판정", () => {
+  const L = (model) => [{ url: "https://proxy.example/v1/chat/completions", body: JSON.stringify({ model, messages: [{ role: "user", content: "[Dusk Memory] x" }] }), response: '{"usage":{"prompt_tokens":10}}', timestamp: 100 }];
+  assert.equal(readLogs(L("carbon")).gemini, true);
+  assert.equal(readLogs(L("copilot/carbon-preview")).gemini, true);
+  assert.equal(readLogs(L("gpt-5")).gemini, false);
+});
+// 신고 #67·#68: 몇 분 넘게 떨어진 요청은 '식음'으로 판정(앱이 다시 켜져 비교 기록이 없어도)
+test("앞 요청과 5분 넘게 떨어지면 식은 캐시로 판정", () => {
+  assert.equal(verdict({ n: 1, gap: 20 * 60e3, input: 80000, cached: 0 }, null)[0], "cold");
+  assert.match(verdict({ n: 1, gap: 20 * 60e3, input: 80000, cached: 0 }, null)[1], /20분 전/);
+  assert.equal(verdict({ n: 1, gap: 0, input: 80000, cached: 0 }, null)[0], "first");
+  assert.notEqual(verdict({ n: 3, gap: 20 * 60e3, input: 80000, cached: 60000 }, null)[0], "cold");
+});

@@ -128,7 +128,7 @@ for (const [tag, vp] of [["PC", { width: 1280, height: 900 }], ["모바일", { w
   // 2.2.25: 새 기능 빈칸(종족·기후 등)이 있으면 기억 홈의 ‘지난 대화 분석’ 버튼이 노랗게
   const prevPage = await page.evaluate(() => { const p = __app.ctx.state.mem.page; Object.assign(__app.ctx.state.mem, { page: "home" }); __app.ctx.go("memory"); return p ?? null; }); await page.waitForTimeout(1500);
   const fillBtn = await page.evaluate(() => { const b = document.querySelector("#rb-mem-analyze"); return b ? { fill: b.classList.contains("rb-mem-fill"), text: b.textContent, bg: getComputedStyle(b).backgroundImage.slice(0, 40) } : null; });
-  ok(`[${tag}] 새 기능 빈칸이 있으면 ‘지난 대화 분석’ 버튼이 노란색(새 기능 이름 표시)`, fillBtn?.fill && /새 기능/.test(fillBtn.text) && /종족/.test(fillBtn.text) && /gradient/.test(fillBtn.bg), JSON.stringify(fillBtn));
+  ok(`[${tag}] 새 기능 빈칸이 있으면 ‘지난 대화 분석’ 버튼이 노란색(새 기능 이름 표시)`, fillBtn?.fill && /빈칸/.test(fillBtn.text) && /gradient/.test(fillBtn.bg), JSON.stringify(fillBtn));
   if (OUT && tag === "PC") await page.screenshot({ path: `${OUT}/extra-${tag}-fillbtn.png` });
   await page.evaluate((p) => { __app.ctx.state.mem.page = p ?? undefined; __app.ctx.go("memory"); }, prevPage); await page.waitForTimeout(800);
   // 세라는 성감대가 비어 있음 → 무작위로 채우기
@@ -153,7 +153,7 @@ for (const [tag, vp] of [["PC", { width: 1280, height: 900 }], ["모바일", { w
   await page.evaluate(() => { Object.assign(__app.ctx.state.mem, { personKey: "시로코" }); __app.ctx.go("memory"); });
   await page.waitForTimeout(1200);
   { const rt = page.locator(".rb-wk2-tab[data-t=base]").first(); if (await rt.count()) { await rt.click(); await page.waitForTimeout(600); } }
-  ok(`[${tag}] 탭 재편: 요약 뒤 기본·마음·관계·기억·성인`, (await page.locator(".rb-wk2-tab").allTextContents()).map((x) => x.trim()).join("|").endsWith("기본|마음|관계|기억|성인"));
+  ok(`[${tag}] 탭 재편: 기본·마음·관계·🎯 목표·기억·성인(2.4.0)`, (await page.locator(".rb-wk2-tab b").allTextContents()).map((x) => x.trim()).join("|").endsWith("기본|마음|관계|목표|기억|성인"));
   ok(`[${tag}] 상태이상 카드: 감기(기본 탭)`, (await page.locator(".rb-marks li", { hasText: "감기" }).count()) === 1);
   // 관계 탭: 빈 칸에서 + 둘만의 추억 → 카드가 생기고 고치기·지우기
   await page.evaluate(async () => { await __app.ctx.memory.store.updateFolder("c1", "t1", (f) => { f.talk = { ...(f.talk ?? {}), "시로코>카엘": { from: "시로코", to: "카엘", call: "카엘", tone: "casual", at: 0 } }; }); __app.ctx.go("memory"); });
