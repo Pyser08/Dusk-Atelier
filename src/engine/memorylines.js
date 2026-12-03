@@ -449,12 +449,15 @@ export function failureKind(raw) {
   const open = (t.match(/[{[]/g) ?? []).length, close = (t.match(/[}\]]/g) ?? []).length;
   if (open > close && /[{[]/.test(t)) return "truncated";             // JSON이 닫히지 않음
   if (t.length >= 1500 && !/[\n.!?)\]}"'다요]$/.test(t)) return "truncated";  // 길고 문장 중간에서 끝남
+  // 신고 #65: {"status":"completed"}처럼 lines 없는 JSON — JSON만 내도록 묶인 호출에서 형식을 다시 정확히 알려 준다
+  try { const o = JSON.parse(t.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "")); if (o && typeof o === "object" && !Array.isArray(o) && !Array.isArray(o.lines)) return "json"; } catch { /* JSON 아님 */ }
   return "format";
 }
 export const RETRY_NOTE = {
   empty: "Your previous reply was empty. Give the final answer now, in the exact line format. No commentary.",
   truncated: "Your previous reply was cut off. Answer again much shorter: only the most important lines, each line brief, and finish every line.",
-  format: "Reply with lines only, in the exact format above (one record per line, fields separated by |)."
+  format: "Reply with lines only, in the exact format above (one record per line, fields separated by |).",
+  json: "Your previous reply was not the record format. Return exactly {\"lines\":[\"<line>\",\"<line>\"]} — the only key is \"lines\", each string is one record line in the format above (fields separated by |). If nothing changed, return {\"lines\":[]}."
 };
 
 // "none"/"없음" 한 줄만 온 응답 = 새로 확인된 게 없다는 정상 답(재시도하지 않고 저장도 하지 않는다).

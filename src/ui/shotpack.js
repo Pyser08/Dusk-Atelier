@@ -7,12 +7,16 @@ export function fitSize(w, h, { side = 1600, tallWidth = 1080, maxH = 8000 } = {
   if (h * k > maxH) k = maxH / h;
   return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
 }
-const loadImg = (win, file) => new Promise((ok, no) => {
-  const url = win.URL.createObjectURL(file), img = new win.Image();
-  img.onload = () => { win.URL.revokeObjectURL(url); ok(img); };
-  img.onerror = () => { win.URL.revokeObjectURL(url); no(new Error("이미지를 열지 못했어요.")); };
-  img.src = url;
-});
+// 신고 #70: 넘겨받는 win이 Dusk 창 요소(div)라 win.URL이 없어 'createObjectURL' 오류가 났다(PocketRisu 등) → 진짜 window를 찾는다.
+// URL.createObjectURL이 막힌 환경이면 FileReader로 data URL을 만들어 쓴다.
+export const winOf = (win) => (win?.URL?.createObjectURL ? win : win?.ownerDocument?.defaultView ?? win?.defaultView ?? globalThis);
+const readDataUrl = (W, file) => new Promise((ok, no) => { const R = W.FileReader ?? globalThis.FileReader; if (!R) return no(new Error("이미지를 열지 못했어요.")); const r = new R(); r.onload = () => ok(r.result); r.onerror = () => no(new Error("이미지를 열지 못했어요.")); r.readAsDataURL(file); });
+const loadImg = async (win, file) => {
+  const W = winOf(win), U = W.URL ?? globalThis.URL, canUrl = typeof U?.createObjectURL === "function";
+  const url = canUrl ? U.createObjectURL(file) : await readDataUrl(W, file);
+  const done = () => { if (canUrl) try { U.revokeObjectURL(url); } catch { /* 무시 */ } };
+  return new Promise((ok, no) => { const img = new (W.Image ?? globalThis.Image)(); img.onload = () => { done(); ok(img); }; img.onerror = () => { done(); no(new Error("이미지를 열지 못했어요.")); }; img.src = url; });
+};
 const toBlob = (c, type, q) => new Promise((ok) => c.toBlob((b) => ok(b), type, q));
 const b64 = (blob) => blob.arrayBuffer().then((buf) => { const a = new Uint8Array(buf); let s = ""; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); });
 // file(Blob) → { data(base64), type, size, w, h }
@@ -21,7 +25,7 @@ export async function packShot(win, file) {
   const img = await loadImg(win, file);
   let { w, h } = fitSize(img.naturalWidth || img.width, img.naturalHeight || img.height);
   for (let round = 0; round < 7; round++) {
-    const c = win.document.createElement("canvas"); c.width = w; c.height = h;
+    const c = (winOf(win).document ?? win.ownerDocument ?? document).createElement("canvas"); c.width = w; c.height = h;
     const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
     let type = "image/webp", blob = await toBlob(c, type, 0.7);
     if (!blob || blob.type !== "image/webp") { type = "image/jpeg"; blob = await toBlob(c, type, 0.75); }

@@ -104,8 +104,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/aibuild.js",
-      "sha256": "d1aaadbcde2d4d5cbf8587d04c44293dedf68309449f5e5cfd13eea600106082",
-      "size": 230077
+      "sha256": "866d30b1ac234b3a71f14acca902948da82bbee3f70addc280404fddab42749d",
+      "size": 230127
     },
     {
       "id": "memory",
@@ -138,8 +138,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "7e09bd5fa32b0583e33cb610478988e70baedeeb95b05b6ecade53e751695110",
-      "size": 2696752
+      "sha256": "28653a7014865a8af78386b93eb99ea5f8233cad5b405d9e26e4328864787a54",
+      "size": 2698336
     },
     {
       "id": "cards",
@@ -293,8 +293,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/easylore.js",
-      "sha256": "5d322c138b1b9e98e61430ef410ef8600d02db9f8162eab8014962c0237ea31d",
-      "size": 64917
+      "sha256": "e51e60328851414cf5c4fa699420dda703bf6766b2a6a8e2ad67cc6ae9e312c2",
+      "size": 64967
     },
     {
       "id": "innerthought",

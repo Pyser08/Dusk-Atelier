@@ -12,6 +12,12 @@
   - 가칭 인물: engine/tempname.js(가칭 판별·[T#] 코드·이름 밝혀지면 옮기기/합치기·분석 결과 맨 가칭 → 코드 이름) + temprule.js(기록기 규칙, 가칭 있을 때만). memoryapply·recorder·memoryprompt, 애드온 턴 뒤 autoMergeSame에서 settle→assign. tests/tempname.
   - '관련 없음' 과다: memoryusage 속성 기록(side) 제외, 요청 전엔 나누지 않음, 이름 '이번 장면엔 안 씀'.
   - 작업 4 인물 위키 B안: personv2 heroB(위 전체 폭 캐릭터 카드·charimg.charPortrait 240×320 초상·소속·소개·태그·수치 4) · 🎯 목표 탭 · 이동 막대 아이콘+이름(personbcss.js). 퍼스널 컬러는 작업 6.
+- [x] 12-03 신고 #65·#67·#68·#69·#70 (커밋만, 배포 안 함):
+  - #70 ② 신고 사진: shotpack이 창 요소(div)를 window로 써 createObjectURL 오류 → winOf + FileReader 대체. tests/shotpack.
+  - #70 ①·#67: Gemini 4 내부 이름(carbon·argon·neon·hydrogen) 요청도 Gemini로 판정(engine/gemtail readLogs) → 캐시 맞춤이 켜짐. tests/cacheview.
+  - #67·#68: 응답 사이 5분 넘게 떨어지면(앱이 다시 켜져 비교 기록 없음 포함) 판정 'cold' — 0%가 정상이라고 안내. 저장된 마지막 기록 시각으로 간격 계산(data/cacheview).
+  - #69: 요청 기록에서 응답을 3번 연속 못 찾거나 권한이 꺼져 있으면 ⚡ 상자가 안 뜨는 이유를 화면 알림으로 한 번.
+  - #65: lines 없는 JSON 답({"status":…})은 failureKind 'json' → {"lines":[…]} 형식으로 다시 묻기. 어제 넣은 OUTPUT_RULE이 JSON 출력 지시와 부딪혀(NONE·코드 블록) 길이 규칙만 남김. 신고자는 v2.3.1 — 업데이트 안내.
 - [x] 12-02 숨은 영어 이름 engine/altnames.js: 로어북에서 그 인물 이름이 든 항목의 영어 키 + 에셋·로어북 영어 단어 중 한글 읽기(hangulReadings)가 같은 것. 저장하지 않고 그때마다 계산(화면·요청에 안 씀). 초상 자동 선택·고르기 창 '이 인물'·상태창 사진(namelinks)에 씀. tests/altnames.
 - [x] 12-02 초상 고르기: 초상을 누르면 portraitpick.js(에셋 관리 groupAssetsByChar 그대로 — 캐릭터별 → 복장별, 그 인물 묶음 먼저 펼침, 이름이 안 맞으면 전부 펼침) → folder.extra.portrait[이름]={p,n}. 자동 규칙 charimg.autoPortrait: 그 인물 이름이 든 에셋 중 'default' 포함·이름 가장 짧은 것 → 봇 대표 이미지(봇 본인) → 예전 규칙. tests/portrait. 한계: 한글 위키 이름 ↔ 영어 에셋 이름이면 자동이 못 찾음(별칭에 영어 이름이 있으면 찾음).
 - [x] 12-02 인물 위키 목업 구조로 다시(B4): 왼쪽 열 없앰(관계 한눈에 → 관계 탭 '모든 관계' 카드 줄, 수치 한눈에 → 기본 탭 '수치' 상자) · 캐릭터 카드(큰 초상·머리줄·태그·버튼 밖으로·수치 막대 4) · 큰 탭(아이콘·이름·설명) · subtabs splitItems(상자 하나 = 이동 막대 칸, 상자 밖 글은 다음 상자에) · 신상 상자 · 성향 상자(양끝 이름·3열) · 수치 카드 격자 · 상자 설명 · 관계 탭 접는 묶음 → 상자 나열 · 연결 상자는 목표 탭으로.
