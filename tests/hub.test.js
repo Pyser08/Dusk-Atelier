@@ -1,4 +1,5 @@
 import { test } from "node:test";
+{ const real = globalThis.fetch; globalThis.fetch = (u, o) => /^https?:\/\/(127\.0\.0\.1|localhost)/.test(String(u)) ? real(u, o) : Promise.reject(new TypeError("테스트: 바깥 네트워크 안 씀")); }
 import assert from "node:assert/strict";
 import http from "node:http";
 import crypto from "node:crypto";
@@ -28,7 +29,7 @@ test("같은 오류가 이어지면 한 줄로 묶어 센다", () => {
 
 test("서버 주소가 어디에도 없으면(hub.json도 비면) 통계를 보내지 않는다", async () => {
   let calls = 0;
-  const api = { pluginStorage: { getItem: async () => null, setItem: async () => {} }, nativeFetch: async (u, o) => { if (o?.method === "POST") calls++; return { ok: true, json: async () => ({ url: "" }), text: async () => JSON.stringify({ url: "" }) }; } };
+  const api = { pluginStorage: { getItem: async () => null, setItem: async () => {} }, nativeFetch: async (u, o) => { if (o?.method === "POST" && !String(u).endsWith("/api/get")) calls++; return { ok: true, json: async () => ({ url: "" }), text: async () => JSON.stringify({ url: "" }) }; } };
   const c = createClient(api, { version: "t" });
   assert.equal(await c.pingSoon(), false);
   assert.equal(calls, 0);
@@ -82,7 +83,7 @@ test("GitHub 웹후크는 서명이 맞을 때만 이슈를 넣는다", () => wi
 
 test("hub.json에 주소가 있으면 그 주소로 보낸다", async () => {
   const sent = [];
-  const api = { pluginStorage: { getItem: async () => null, setItem: async () => {} }, nativeFetch: async (u, o) => { if (o?.method === "POST") { sent.push(u); return { ok: true, json: async () => ({}) }; } return { ok: true, text: async () => JSON.stringify({ url: "https://hub.duckdns.org/" }) }; } };
+  const api = { pluginStorage: { getItem: async () => null, setItem: async () => {} }, nativeFetch: async (u, o) => { if (o?.method === "POST" && !String(u).endsWith("/api/get")) { sent.push(u); return { ok: true, json: async () => ({}) }; } return { ok: true, text: async () => JSON.stringify({ url: "https://hub.duckdns.org/" }) }; } };
   assert.equal(await createClient(api, { version: "t" }).pingSoon(), true);
   assert.deepEqual(sent, ["https://hub.duckdns.org/api/ping"]);
 });
@@ -167,7 +168,7 @@ test("지문 없는 옛 기록도 끊긴 직후 더 높은 버전으로 이어�
 
 test("하루가 안 지나도 본체나 애드온 버전이 바뀌면 바로 다시 알리고, 그대로면 보내지 않는다", async () => {
   const mem = new Map([["dusk.hub.url", "https://hub.test"]]); let sent = 0; let idx = { memory: { version: "0.3.1" } };
-  const api = { pluginStorage: { getItem: async (k) => mem.get(k) ?? null, setItem: async (k, v) => mem.set(k, v) }, nativeFetch: async (u, o) => { if (o?.method === "POST") sent++; return { ok: true, json: async () => ({}), text: async () => "{}" }; } };
+  const api = { pluginStorage: { getItem: async (k) => mem.get(k) ?? null, setItem: async (k, v) => mem.set(k, v) }, nativeFetch: async (u, o) => { if (o?.method === "POST" && !String(u).endsWith("/api/get")) sent++; return { ok: true, json: async () => ({}), text: async () => "{}" }; } };
   const mk = (v) => createClient(api, { version: v, addons: { getIndex: async () => idx } });
   assert.equal(await mk("2.2.49").pingSoon(), true);
   assert.equal(await mk("2.2.49").pingSoon(), false);

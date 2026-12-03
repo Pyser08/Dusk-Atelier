@@ -87,7 +87,10 @@ async function callRisuSubmodel(api,preset,prompt,{signal,label,scheduler}){
 }
 
 /** The only module allowed to make model network requests. */
-async function r64Prompt(api, prompt) { try { const out = await r64Messages(api, [{ role: 'user', content: prompt }]); const c = out?.[0]?.content; return typeof c === 'string' && c ? c : prompt; } catch { return prompt; } }
+// 신고 #84: Risu64는 난독화 안내문을 맨 앞에 새 메시지로 넣고 원문을 그 뒤에 돌려준다 → out[0]만 쓰면 안내문만 갔다. 글이 있는 메시지를 모두 잇는다.
+const r64Text = (c) => typeof c === 'string' ? c : Array.isArray(c) ? c.map((p) => typeof p === 'string' ? p : typeof p?.text === 'string' ? p.text : '').join('') : '';
+export function joinR64(out, prompt) { const t = Array.isArray(out) ? out.map((m) => r64Text(m?.content)).filter(Boolean).join('\n\n') : ''; return t || prompt; }
+async function r64Prompt(api, prompt) { try { return joinR64(await r64Messages(api, [{ role: 'user', content: prompt }]), prompt); } catch { return prompt; } }
 export async function callWriterModel(api, keyStore, preset, prompt, { signal, stageLabel = 'Writer', scheduler = globalThis, onUsage } = {}) {
   const label=String(stageLabel||'Model').replace(/[^A-Za-z가-힣 ]/g,'').slice(0,30)||'Model';
   if (preset?.provider === 'risuai' && typeof prompt === 'string' && prompt) return await callRisuSubmodel(api, preset, prompt, { signal, label, scheduler });

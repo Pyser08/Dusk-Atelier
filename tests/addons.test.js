@@ -313,36 +313,28 @@ test("파일 대신 목록이 오면 주소를 바꿔 다시 받아 설치", asy
   await A.loadManifest(); await A.install("a");
   assert.ok(A.running("a"));
 });
-test("nativeFetch는 한 번에 하나씩 부른다", async () => {
+test("fetchText: nativeFetch로 GET을 보내지 않고 허브에 POST로 받는다(웹리스 /proxy2 캐시 독점 방지)", async () => {
   const { fetchText } = await import("../src/data/addons.js");
-  let live = 0, max = 0;
-  const api = { nativeFetch: async (u) => { live++; max = Math.max(max, live); await new Promise((r) => setTimeout(r, 5)); live--; return u; } };
-  await Promise.all(["a", "b", "c"].map((u) => fetchText(api, u)));
-  assert.equal(max, 1);
-});
-
-test("nativeFetch가 계속 목록만 주면 risuFetch로 받아 설치", async () => {
-  const { fetchText } = await import("../src/data/addons.js");
-  const kv = new Map();
-  const store = { getItem: async (k) => kv.get(k) ?? null, setItem: async (k, v) => { kv.set(k, v); }, removeItem: async (k) => { kv.delete(k); } };
-  const body = "ok:한글risu";
-  const man = JSON.stringify({ format: 1, addons: [{ id: "a", name: "A", version: "1.0.0", minCore: "2.0.0", url: "https://x/a.js", sha256: await H(body) }] });
-  const api = { getLocalPluginStorage: () => store, pluginStorage: store, nativeFetch: async () => man, risuFetch: async () => ({ ok: true, data: new TextEncoder().encode(body) }) };
-  const A = createAddons(api, { core: "2.0.0", fetcher: fetchText, timers: { setTimeout: (f) => f(), setInterval: () => 0 }, importer: async () => ({ activate: async () => ({}) }), log: () => {} });
-  await A.loadManifest(); await A.install("a");
-  assert.ok(A.running("a"));
+  const real = globalThis.fetch; globalThis.fetch = async () => { throw new TypeError("CSP"); };
+  try {
+    const seen = [];
+    const api = { nativeFetch: async (u, o) => { seen.push(o.method); return new Response(JSON.parse(o.body).url); }, risuFetch: async () => { throw new Error("GET 금지"); } };
+    assert.equal(await fetchText(api, "https://raw.githubusercontent.com/x/addons.json"), "https://raw.githubusercontent.com/x/addons.json");
+    assert.deepEqual(seen, ["POST"]);
+  } finally { globalThis.fetch = real; }
 });
 
 test("응답이 안 오는 nativeFetch 하나가 뒤 요청을 막지 않는다", async () => {
   const { fetchText } = await import("../src/data/addons.js");
-  const real = globalThis.setTimeout;
+  const real = globalThis.setTimeout, rf = globalThis.fetch;
   globalThis.setTimeout = (f, ms, ...a) => real(f, ms > 1000 ? 20 : ms, ...a);
+  globalThis.fetch = async () => { throw new TypeError("CSP"); };
   try {
     let n = 0;
-    const api = { nativeFetch: (u) => (++n === 1 ? new Promise(() => {}) : Promise.resolve(u)) };
+    const api = { nativeFetch: (u, o) => (++n === 1 ? new Promise(() => {}) : Promise.resolve(new Response(JSON.parse(o.body).url))) };
     const [a, b] = await Promise.all([fetchText(api, "x"), fetchText(api, "y")]);
-    assert.equal(b, "y"); assert.ok(a === null || a === "x" || typeof a === "string" || a == null);
-  } finally { globalThis.setTimeout = real; }
+    assert.equal(b, "y"); assert.equal(a, null);
+  } finally { globalThis.setTimeout = real; globalThis.fetch = rf; }
 });
 
 test("호스트가 어떤 주소에도 같은 응답을 줘도 모듈(export default)로 받아 설치·확인값 확인", async () => {

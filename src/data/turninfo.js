@@ -87,9 +87,16 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
       const css = await d.createElement("style"); await css.setAttribute("x-dusk", "turn-css"); await css.setInnerText(KEYFRAMES);
       const head = await d.querySelector("head") ?? await d.querySelector("body"); if (head) await head.appendChild(css);
     }
-    const [box, det, sum, t, b] = await Promise.all(["div", "details", "summary", "span", "div"].map((x) => d.createElement(x)));
+    const [box, det, sum, t, b, x] = await Promise.all(["div", "details", "summary", "span", "div", "button"].map((x) => d.createElement(x)));
     await sum.setStyleAttribute("cursor:pointer;list-style:none"); await b.setStyleAttribute("padding:2px 0 4px;max-height:40vh;overflow:auto");
     await sum.appendChild(t); await det.appendChild(sum); await det.appendChild(b); await box.appendChild(det);
+    // 신고 #79: 중단한 요청은 응답이 안 와서 '추론 중'이 5분 동안 세지고, 칩이 입력창 위를 가렸다 → × 로 이번 칩을 닫는다(끄기는 홈 › 빠른 설정 › 모델 호출 표시)
+    try {
+      await x.setInnerText("×");   // title 같은 x- 아닌 속성은 호스트가 거절한다(신고 #3)
+      await x.setStyleAttribute("position:absolute;top:1px;right:3px;border:0;background:none;color:inherit;opacity:.7;font:15px/1 system-ui;cursor:pointer;padding:2px 4px");
+      await box.appendChild(x); await t.setStyleAttribute("padding-right:16px");
+      await x.addEventListener("click", () => { stopTick(); chipRemove(); });
+    } catch { /* 닫기 버튼 없이 */ }
     await box.setAttribute("x-dusk", "callchip"); await box.setStyleAttribute(CHIP_CSS);
     return { box, t, b };
   }
@@ -119,8 +126,8 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
     if (!chip || !callShow) return;
     stopTick();
     const lore = loreLast?.(); const names = (lore?.entries ?? []).map((e) => esc(e.n)).filter(Boolean);
-    const cpct = rec.cache ? ` · 캐시 약 ${Math.round(rec.cache.ratio * 100)}%` : "";
-    chipSet(`${rec.aux ? "보조" : "메인"} · ${rec.model || "모델"} · 완료 ${fmtSec(rec.lastAt - rec.startAt)} · 입력 약 ${fmtTokens(rec.inTok ?? 0)} · 출력 약 ${fmtTokens(rec.outTok ?? 0)}${cpct}`, `${rec.cache ? `<div style="margin-top:2px">캐시(어림) · ${esc(cacheLine(rec.cache))}</div>` : ""}<div style="font-weight:700;margin-top:2px">들어간 로어북 ${names.length}개</div>${names.length ? names.map((n) => `<div>· ${n}</div>`).join("") : "<div style='opacity:.7'>없어요</div>"}`);
+    const cpct = rec.cache ? ` · 앞부분 같음 ${Math.round(rec.cache.ratio * 100)}%` : "";   // 2.4.1: 실제 캐시율이 아니다(공급자가 캐시를 안 쓰면 값이 그대로)
+    chipSet(`${rec.aux ? "보조" : "메인"} · ${rec.model || "모델"} · 완료 ${fmtSec(rec.lastAt - rec.startAt)} · 입력 약 ${fmtTokens(rec.inTok ?? 0)} · 출력 약 ${fmtTokens(rec.outTok ?? 0)}${cpct}`, `${rec.cache ? `<div style="margin-top:2px">앞부분 비교(실제 캐시 아님) · ${esc(cacheLine(rec.cache))}<br><span style='opacity:.7'>실제로 캐시에서 읽은 토큰·값은 응답 아래 ⚡ 상자(요청 기록)에 나와요. 앞부분이 같아도 공급자·모델이 캐시를 안 쓰면 값은 그대로예요.</span></div>` : ""}<div style="font-weight:700;margin-top:2px">들어간 로어북 ${names.length}개</div>${names.length ? names.map((n) => `<div>· ${n}</div>`).join("") : "<div style='opacity:.7'>없어요</div>"}`);
     clearTimeout(ui.hide); ui.hide = setTimeout(chipRemove, 15e3);
   }
 

@@ -24,7 +24,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const VERSION = "0.6.1";
+const VERSION = "0.6.2";
 const DIR = __dirname;
 
 // ── 설정 ───────────────────────────────────────────────
@@ -368,6 +368,33 @@ function createHub(cfg) {
     if (!res.ok) throw new Error(`GitHub ${res.status}: ${(await res.text()).slice(0, 200)}`);
     return res.json();
   }
+  // 0.6.2 GET 대신 받기: 리스 웹의 nativeFetch GET은 진짜 주소를 헤더에만 싣고 늘 같은 주소(/proxy2)로 보내서,
+  // GitHub 응답(max-age=300)이 브라우저에 /proxy2로 캐시돼 5분 동안 다른 플러그인의 GET까지 같은 응답을 받는다.
+  // Dusk는 GET 대신 여기로 POST(캐시 안 됨)해서 받는다. 정해 둔 공개 주소만, 짧게 캐시해 GitHub 요청을 줄인다.
+  const RELAY_OK = [
+    /^https:\/\/raw\.githubusercontent\.com\//, /^https:\/\/gist\.githubusercontent\.com\//, /^https:\/\/cdn\.jsdelivr\.net\/(gh|npm)\//,
+    /^https:\/\/api\.github\.com\/repos\/[\w.-]+\/[\w.-]+\/(releases\/latest|commits\/[\w./-]+|contents\/)/, /^https:\/\/openrouter\.ai\/api\/v1\/models(\?|$)/
+  ];
+  const RELAY_MAX = 4e6, relayCache = new Map(); let relayBytes = 0;
+  async function relayGet(url, range) {
+    if (typeof url !== "string" || url.length > 2000 || !RELAY_OK.some((r) => r.test(url))) return { status: 400, body: Buffer.from("not allowed"), type: "text/plain" };
+    const rg = /^bytes=\d{1,7}-\d{0,7}$/.test(String(range ?? "")) ? String(range) : "";
+    const key = `${rg}|${url}`, hit = relayCache.get(key), ttl = url.startsWith("https://api.github.com/") ? 300e3 : 60e3;
+    if (hit && Date.now() - hit.at < ttl) return hit;
+    const headers = { "User-Agent": "dusk-hub", ...(rg ? { Range: rg } : {}) };
+    if (url.startsWith("https://api.github.com/")) { headers.Accept = "application/vnd.github+json"; if (cfg.githubToken) headers.Authorization = `Bearer ${cfg.githubToken}`; }
+    const r = await fetch(url, { headers, redirect: "manual", signal: AbortSignal.timeout(20e3) });
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (buf.length > RELAY_MAX) return { status: 413, body: Buffer.from("too large"), type: "text/plain" };
+    const out = { at: Date.now(), status: r.status, body: buf, type: r.headers.get("content-type") || "application/octet-stream" };
+    if (r.status === 200 || r.status === 206) {
+      if (hit) relayBytes -= hit.body.length;
+      relayCache.set(key, out); relayBytes += buf.length;
+      for (const [k, v] of relayCache) { if (relayBytes <= 40e6) break; relayCache.delete(k); relayBytes -= v.body.length; }
+    }
+    return out;
+  }
+
   let syncing = null;
   function syncIssues() {
     if (syncing) return syncing;
@@ -437,6 +464,14 @@ function createHub(cfg) {
         if (!limit(`p:${ip}`, 20, 3600e3)) return json(res, 429, { error: "too many" }, CORS);
         const b = JSON.parse((await readBody(req, 32e3)).toString("utf8") || "{}");
         const r = onPing(b); return json(res, r.error ? 400 : 200, r, CORS);
+      }
+      if (m === "POST" && p === "/api/get") {
+        // 웹리스는 여러 사람이 리스 프록시 하나로 들어와 IP가 같다 → 넉넉하게
+        if (!limit(`g:${ip}`, 3000, 3600e3)) return json(res, 429, { error: "too many" }, CORS);
+        const b = JSON.parse((await readBody(req, 8e3)).toString("utf8") || "{}");
+        const r = await relayGet(b.url, b.range).catch((e) => ({ status: 502, body: Buffer.from(String(e?.message ?? e)), type: "text/plain" }));
+        res.writeHead(r.status, { "Content-Type": r.type, "Cache-Control": "no-store", ...CORS });
+        return res.end(r.body);
       }
       if (m === "POST" && p === "/api/report") {
         if (!limit(`r:${ip}`, 6, 600e3)) return json(res, 429, { error: "잠시 뒤에 다시 보내 주세요" }, CORS);

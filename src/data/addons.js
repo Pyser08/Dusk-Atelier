@@ -5,6 +5,7 @@
 // - 새 버전이 켜지다 실패하면 바로 전 버전으로 되돌린다. 확인 실패는 조용히 넘어간다(지금 버전 그대로).
 // - 저장: getLocalPluginStorage(RisuAI=콜드스토리지·동기화, Bard/Pocket=서버 KV) → 없으면 pluginStorage.
 import { sha256 } from "../engine/hash.js";
+import { safeGet } from "./safeget.js";
 import { parseManifest, pickUpdates, fitsCore, installOrder, parseCustomMeta, customFileName, cmpVer, notesBetween } from "../engine/addons.js";
 import { scopeApi, createProviderRelay } from "./addonscope.js";
 import { createAddonSdk } from "./addonsdk.js";
@@ -68,22 +69,10 @@ export function latin1ToUtf8(t) {
   if (typeof t !== "string" || !/[\u0080-\u00ff]/.test(t) || /[^\u0000-\u00ff]/.test(t)) return null;
   try { return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(t, (c) => c.charCodeAt(0))); } catch { return null; }
 }
-// 리스 웹·포켓리스의 nativeFetch는 동시에 여러 개를 부르면 다른 요청의 응답(예: 목록)을 돌려줄 때가 있다 → 한 번에 하나씩
-let nativeQ = Promise.resolve();
-// 응답이 영영 안 오는 요청이 줄 전체를 막지 않게(포켓리스 등 서버형 호스트)
-const withTimeout = (p, ms) => new Promise((res, rej) => {
-  const t = setTimeout(() => rej(new Error("응답이 없어요")), ms);
-  Promise.resolve(p).then((v) => { clearTimeout(t); res(v); }, (e) => { clearTimeout(t); rej(e); });
-});
+// 2.4.1: nativeFetch GET을 쓰지 않는다. 리스 웹은 GET을 늘 같은 주소(/proxy2)로 보내 브라우저가 GitHub 응답을 5분 캐시하고,
+// 그동안 다른 플러그인의 GET도 이 목록을 받았다(예전에 '다른 요청의 응답을 돌려준다'고 본 증상의 진짜 원인). → safeget.js
 export async function fetchText(api, url) {
-  if (typeof api.nativeFetch === "function") {
-    const run = nativeQ.then(() => withTimeout(api.nativeFetch(url, { method: "GET" }), 30e3)).then(readText).catch(() => null);   // method 없으면 POST
-    nativeQ = run.then(() => {}, () => {});
-    const t = await run;
-    if (t != null) return t;
-  }
-  if (typeof fetch === "function") return readText(await fetch(url, { cache: "no-store" }).catch(() => null));
-  return null;
+  return readText(await safeGet(api, url));
 }
 
 // 같은 iframe에서 ESM 코드 불러오기. 플러그인 iframe의 CSP는 eval을 막지만 nonce 붙은 스크립트의 동적 import는 허용한다(표준).
@@ -277,15 +266,6 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
     if (fetcher === fetchText && typeof fetch === "function") {
       const t = await readText(await fetch(url, { cache: "no-store" }).catch(() => null));
       if (await ok(t)) return t;
-    }
-    // nativeFetch가 계속 다른 응답(목록)을 주는 호스트 → risuFetch로 통째로 받아 본다
-    if (fetcher === fetchText && typeof api.risuFetch === "function") {
-      try {
-        const r = await api.risuFetch(a.url, { method: "GET", rawResponse: true });
-        const d = r?.data;
-        const t = typeof d === "string" ? d : d instanceof Uint8Array || d instanceof ArrayBuffer ? new TextDecoder().decode(d) : Array.isArray(d) ? new TextDecoder().decode(Uint8Array.from(d)) : null;
-        if (await ok(t)) return t;
-      } catch { /* 아래로 */ }
     }
     // 리스 웹·포켓리스는 공용 프록시로 받아 raw.githubusercontent가 IP 제한(429) 안내를 줄 수 있다 → jsDelivr 사본으로
     const mirror = toJsdelivr(pin && a.url.startsWith(pin.from) ? pinned(a.url) : a.url);

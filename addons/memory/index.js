@@ -123,7 +123,7 @@ export async function activate(api, ctx) {
   };
   // 11-30 응답 아래 캐시 상자(로어북 상자 아래)·캐시 진단 실제 값
   let hostToast = null;   // 채팅 중에도 보이게 리스 화면에 띄운다(권한이 없으면 Dusk 창 알림)
-  const cacheView = memory.injector?.gemTail ? createCacheView(api, { tail: memory.injector.gemTail, ensureDoc: () => names.ensureDoc(), notify: async (t) => { const d = await names.ensureDoc().catch(() => null); if (!d || !(await (hostToast ??= createHostToast(() => d)).show({ title: "캐시가 이어지지 않았어요", text: t, action: "눌러서 닫기", icon: "⚡", ms: 9e3, compact: true }))) toast(t); }, log, onRecord: (r, t) => logEvent({ area: r.gemini ? "Gemini 캐시" : "프롬프트 캐시", title: t }),
+  const cacheView = memory.injector?.gemTail ? createCacheView(api, { tail: memory.injector.gemTail, ensureDoc: () => names.ensureDoc(), notify: async (t) => { const d = await names.ensureDoc().catch(() => null); if (!d || !(await (hostToast ??= createHostToast(() => d)).show({ title: "캐시가 이어지지 않았어요", text: t, action: "눌러서 닫기", icon: "⚡", ms: 20e3, compact: true }))) toast(t); }, log, onRecord: (r, t) => logEvent({ area: r.gemini ? "Gemini 캐시" : "프롬프트 캐시", title: t }),
     prices: (() => { const pr = createPrices(api, { log }); return () => pr.get(); })(), copy: (t) => copyText(t),   // 12-01 응답 비용·아낀 값, 복사
     say: async (t) => { const d = await names.ensureDoc().catch(() => null); if (!d || !(await (hostToast ??= createHostToast(() => d)).show({ title: "Dusk", text: t, action: "눌러서 닫기", icon: "⚡", ms: 4e3, compact: true }))) toast(t); } }) : null;
   memory.cacheView = cacheView;

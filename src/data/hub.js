@@ -4,6 +4,7 @@
 // 서버 주소: pluginStorage 'dusk.hub.url'(시험용) → HUB_URL → 저장소 main의 hub.json {"url": "..."}(하루 한 번 읽어 둠).
 // 주소를 바꿀 때 본체를 다시 내지 않아도 되게 hub.json에서 읽는다. 어디에도 없으면 아무것도 보내지 않는다.
 import { getCfg } from "./modelhub.js";
+import { safeGetText } from "./safeget.js";
 
 export const HUB_URL = "";
 export const HUB_CONFIG_URL = "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/main/hub.json";
@@ -120,8 +121,9 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
     if (!force && fresh(c)) return (remote = c).url;
     let u = c?.url ?? "";
     try {
-      const res = typeof api.nativeFetch === "function" ? await withTimeout(api.nativeFetch(`${HUB_CONFIG_URL}?t=${Math.floor(Date.now() / 6e4)}`, { method: "GET" }), 5000, "timeout") : null;
-      if (res?.ok) { const t = await withTimeout(res.text(), 5000, "timeout"); u = okUrl(JSON.parse(t)?.url); }
+      // 2.4.1: nativeFetch GET은 다른 플러그인 응답까지 5분 막는다 → safeGet(허브 POST)
+      const t = await safeGetText(api, `${HUB_CONFIG_URL}?t=${Math.floor(Date.now() / 6e4)}`, { ms: 5000 });
+      if (t) u = okUrl(JSON.parse(t)?.url);
     } catch { /* 못 읽으면 지난 값 */ }
     remote = { at: Date.now(), url: u };
     await set(CFG_KEY, JSON.stringify(remote));

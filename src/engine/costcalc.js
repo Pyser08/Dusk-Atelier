@@ -50,7 +50,8 @@ export function costOf(r, price) {
     output: outTok * P.completion,
   } : { input: null, output: null };
   const sum = est.input != null ? est.input + est.output : null;
-  const saved = P.prompt != null && P.cacheRead != null ? cached * (P.prompt - P.cacheRead) : null;
+  // 2.4.1: 캐시 쓰기(앤트로픽 등은 입력값의 1.25배)로 더 낸 값을 빼야 진짜 아낀 값이다. 읽기가 적고 쓰기가 많으면 음수(더 냄).
+  const saved = P.prompt != null && P.cacheRead != null ? cached * (P.prompt - P.cacheRead) - cw * ((P.cacheWrite ?? P.prompt) - P.prompt) : null;
   const reported = Number.isFinite(r?.cost);
   return { input: est.input, output: est.output, total: reported ? r.cost : sum, estimate: sum, saved, reported, model: P.id ?? null, outTok };
 }
