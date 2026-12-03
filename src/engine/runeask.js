@@ -69,14 +69,55 @@ export function searchMemory(folder, question, { sem = null, limit = 14 } = {}) 
 }
 
 // 묻기 메시지. mode: memory(기억에서) | free(그냥 AI에게). history: 이 창의 앞 문답 [{q, a}]
-export function askMessages({ question, mode = "memory", hits = [], bot = "", people = [], history = [] }) {
+export function askMessages({ question, mode = "memory", hits = [], bot = "", people = [], history = [], wiki = "" }) {
   const sys = [runeLore(question),
     mode === "memory"
-      ? `지금 열린 채팅의 기억을 찾아 대답해. 봇: ${bot || "(모름)"} · 등장인물: ${people.slice(0, 20).join(", ") || "(아직 없음)"}\n[기억 조각]에 없는 내용은 모른다고 해.`
+      ? `지금 열린 채팅의 기억을 찾아 대답해. 봇: ${bot || "(모름)"} · 등장인물: ${people.slice(0, 20).join(", ") || "(아직 없음)"}\n[기억 조각]·[인물 위키]에 없는 내용은 모른다고 해.\n\n${RUNE_EDIT_RULE}`
       : "이번엔 기억 조각 없이 일반 지식으로 대답해. 이야기 속 사실을 묻는 거라면 '기억에서 찾기'로 물어 달라고 알려 줘."].join("\n\n");
   const msgs = [{ role: "system", content: sys }];
   for (const x of history.slice(-4)) { msgs.push({ role: "user", content: x.q }); msgs.push({ role: "assistant", content: x.a }); }
-  const ctx = mode === "memory" ? `[기억 조각]\n${hits.length ? hits.map((x, i) => `${i + 1}. (${x.kind}) ${x.text}`).join("\n") : "(찾은 조각 없음)"}\n\n` : "";
+  const ctx = mode === "memory" ? `${wiki ? `[인물 위키 — 질문에 나온 인물의 전체 문서]\n${wiki}\n\n` : ""}[기억 조각]\n${hits.length ? hits.map((x, i) => `${i + 1}. (${x.kind}) ${x.text}`).join("\n") : "(찾은 조각 없음)"}\n\n` : "";
   msgs.push({ role: "user", content: `${ctx}[질문]\n${String(question ?? "").slice(0, 1500)}` });
   return msgs;
+}
+
+// 2.4.0 루네가 위키 전체를 보고 고칠 수도 있게(사용자 제보: '인물 위키는 제가 직접 고칠 수 없어요'라고만 했다).
+// ① 읽기: 질문에 나온 인물(또는 '모두·전체'면 전부)의 위키 문서 전체 + 기본 성격 + 수치 + 성인 프로필 요약 + 목표·뒷이야기·기분
+// ② 고치기: 루네가 대답 끝에 [수정:이름|무엇을 어떻게]를 붙이면, 화면이 인물 화면 '직접 지시하기'와 같은 변경안을 만들고 사용자가 '반영'을 눌러야 저장
+export const RUNE_EDIT_RULE = [
+  "[위키 고치기] 너는 감독님(사용자)이 부탁하면 인물 위키를 고칠 수 있어. '못 고친다'고 하지 마.",
+  "고쳐 달라는 말이면 무엇을 어떻게 바꿀지 한두 문장으로 확인하고, 대답 맨 끝(표정 줄 앞)에 인물마다 한 줄씩: [수정:인물 이름|고칠 내용을 한국어 한 줄 지시로]",
+  "예: [수정:시로코|말투를 반말로, 선생님을 부를 때 '선생님'으로 고치기]. 실제 저장은 감독님이 변경안을 보고 '반영'을 눌러야 돼. 그냥 묻는 질문엔 이 줄을 쓰지 마.",
+].join("\n");
+const EDIT_RE = /\[\s*수정\s*[:：]\s*([^|\]\n]{1,40})\|([^\]\n]{2,300})\]/g;
+export function parseEdits(text) {
+  const out = []; for (const m of String(text ?? "").matchAll(EDIT_RE)) out.push({ name: m[1].trim(), instruction: m[2].trim() });
+  return out.slice(0, 4);
+}
+export const stripEdits = (text) => String(text ?? "").replace(EDIT_RE, "").replace(/\n{3,}/g, "\n\n").trim();
+const cutS = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+// 질문에 이름이 나온 인물 문서(없으면 []). all: '모두·전체·다들' 같은 말이면 전부
+export function mentionedDocs(folder, question) {
+  const docs = Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character"), q = nk(question).replace(/\s+/g, "");
+  if (/모두|전부|전체|다들|모든 인물|everyone|all/.test(nk(question))) return docs;
+  return docs.filter((d) => [d.title, ...(d.aliases ?? [])].some((n) => { const k = nk(n).replace(/\s+/g, ""); return k.length >= 2 && q.includes(k); }));
+}
+export function wikiDigest(folder, docs, { maxChars = 14000 } = {}) {
+  const profiles = folder?.wiki?.people?.profiles ?? {}, extra = folder?.extra ?? {}, plus = extra.plus ?? {}, out = [];
+  let used = 0;
+  for (const d of docs) {
+    const names = new Set([d.title, ...(d.aliases ?? [])].map((x) => nk(x).replace(/\s+/g, ""))), mine = (n) => names.has(nk(n).replace(/\s+/g, ""));
+    const p = profiles[d.id], lines = [`## ${d.title}${(d.aliases ?? []).length ? ` (별칭: ${d.aliases.slice(0, 4).join(", ")})` : ""}`];
+    if (p) lines.push(`기본 성격: ${cutS(p.summary, 240)}${(p.coreTraits ?? []).length ? ` / 기질: ${p.coreTraits.join(", ")}` : ""}${(p.values ?? []).length ? ` / 가치: ${p.values.join(", ")}` : ""}${p.axes ? ` / 성향(0~100): ${Object.entries(p.axes).map(([k, v]) => `${k} ${v}`).join(", ")}` : ""}${p.sexualDesire?.text ? ` / 성적 욕망: ${cutS(p.sexualDesire.text, 200)}` : ""}${p.paraphilia?.text ? ` / 이상성향: ${cutS(p.paraphilia.text, 200)}` : ""}`);
+    for (const s of d.sections ?? []) if (String(s?.body ?? "").trim()) lines.push(`- ${s.heading || "항목"}: ${cutS(s.body, 400)}`);
+    for (const m of d.metrics ?? []) lines.push(`- 수치 ${m.slotId}${(m.targetRefs ?? []).length ? `(${m.targetRefs.join(",")})` : ""}: ${m.value}${m.stageLabel ? ` · ${m.stageLabel}` : ""}`);
+    const g = Object.values(extra.goals ?? {}).find((x) => mine(x.name)); if (g?.list?.length) lines.push(`- 목표: ${g.list.map((x) => `${x.goal}(${x.status ?? "active"} ${x.prog ?? 0}%)`).join("; ")}`);
+    const md = Object.values(plus.mood ?? {}).find((x) => mine(x.name)); if (md) lines.push(`- 오늘 기분: ${md.mood} ${md.cause ?? ""} (피로 ${md.tired ?? 0}/10)`);
+    const bh = (plus.behind ?? []).filter((x) => mine(x.name)).slice(-3); if (bh.length) lines.push(`- 뒷이야기: ${bh.map((x) => x.what).join("; ")}`);
+    const n = folder?.nsfw?.[d.id]; if (n?.tags?.limits?.length || n?.tags?.likes?.length) lines.push(`- 성인 태그: 좋아함 ${(n.tags.likes ?? []).join(", ") || "-"} / 금기 ${(n.tags.limits ?? []).join(", ") || "-"}`);
+    const block = lines.join("\n");
+    if (used + block.length > maxChars) { out.push(`(${docs.length - out.length}명은 길어서 뺐어요 — 이름을 콕 집어 물어봐 주세요)`); break; }
+    out.push(block); used += block.length;
+  }
+  return out.join("\n\n");
 }
