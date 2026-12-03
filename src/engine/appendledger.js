@@ -13,14 +13,16 @@ const isTail = (m) => m?.role === "user" && typeof m.content === "string" && m.c
 const isBlock = (m) => m?.role === "user" && typeof m.content === "string" && m.content.startsWith(LEDGER_SHORT.trim().slice(0, -1));
 const isChat = (m) => (m?.role === "user" || m?.role === "assistant") && typeof m.memo === "string" && m.memo !== "" && m.memo !== "dusk-lore" && !isTail(m) && !isBlock(m);
 const keyOf = (m) => `${m.role[0]}:${m.memo || hash(String(m.content ?? ""))}`;
+// 신고 #73: memo가 보낼 때와 다음 턴에 달라지는 환경이 있어(모바일) 매 턴 '새로 시작'했다 → 글 내용 키로도 찾는다
+const textKey = (m) => `${m.role[0]}#${hash(String(m.content ?? ""))}`;
 
-export function createLedger({ maxChars = 90000 } = {}) { return { first: null, order: [], blocks: new Map(), maxChars, statics: new Set() }; }
+export function createLedger({ maxChars = 90000 } = {}) { return { first: null, firstT: null, order: [], blocks: new Map(), maxChars, statics: new Set(), byText: new Map() }; }
 // 대화 뒤의 큰 고정 지침(프리셋 Feedback·Tags 등): 직전 요청에도 글자까지 같게 있던 것만 대화 앞(대화 감싸개 여는 칸 앞)으로 한 번만 옮긴다.
 // 갈라진 뒤에 남는 글을 감싸개·내 말 정도로 줄이려는 것(12-01 실측: 남은 글 3,365토큰 대부분이 고정 지침). 글은 빼지 않는다.
 export const STATIC_MIN = 400;
 const WRAP = /^\s*<\/?[^<>\n]{1,40}>|<\/?[^<>\n]{1,40}>\s*$/;   // 감싸개를 여닫는 태그가 붙은 칸은 옮기면 구조가 깨진다(12-01 실측: </Others Info> Note)
 const tagCell = (m) => m?.role === "user" && typeof m.content === "string" && /^\s*<[^<>]{1,40}>\s*$/.test(m.content);
-const clear = (L, first) => { L.first = first; L.order = []; L.blocks = new Map(); };
+const clear = (L, first, firstT = null) => { L.first = first; L.firstT = firstT; L.order = []; L.blocks = new Map(); L.byText = new Map(); };
 
 // 이번 Dusk 글에서 앞 블럭에 이미 있는 줄을 뺀다. 머리줄([…])은 아래 줄이 하나라도 남을 때만
 function freshText(tails, seen) {
@@ -44,10 +46,24 @@ export function appendLedger(messages, L) {
   const list = src.filter((m) => !isTail(m) && !isBlock(m));
   const lu = list.findLastIndex((m) => m?.role === "user" && isChat(m)); if (lu < 0) return { messages: src, reset: false };
   const end = list.findLastIndex((m, i) => i < lu && isChat(m)); if (end < 0) return { messages: src, reset: false };
-  const chats = list.filter((m, i) => i < lu && isChat(m)).map(keyOf), cur = keyOf(list[lu]), have = new Set(chats);
-  let reset = false;
+  const chatMsgs = list.filter((m, i) => i < lu && isChat(m)), chats = chatMsgs.map(keyOf), cur = keyOf(list[lu]), have = new Set(chats), haveT = new Set(chatMsgs.map(textKey));
+  L.byText ??= new Map();
+  // 지난 턴 키(memo)를 못 찾으면 그 말의 글 내용 키로 찾는다. 찾으면 이번 memo 키로 옮겨 적는다
+  const alias = new Map();   // 옛 키 → 이번 키
+  for (const m of chatMsgs) { const t = textKey(m), old = [...L.byText].find(([, v]) => v === t)?.[0]; if (old && old !== keyOf(m)) alias.set(old, keyOf(m)); }
+  const found = (k) => have.has(k) || alias.has(k);
+  let reset = false, why = "";
   const past = L.order.filter((k) => k !== cur);
-  if (L.first !== chats[0] || past.some((k) => !have.has(k))) { reset = L.order.length > 0; clear(L, chats[0]); }
+  const firstSame = L.first === chats[0] || (L.firstT && L.firstT === (chatMsgs[0] ? textKey(chatMsgs[0]) : null));
+  const lost = past.find((k) => !found(k));
+  if (!firstSame || lost) { reset = L.order.length > 0; why = reset ? (!firstSame ? "첫 대화가 바뀜" : "지난 턴 말을 못 찾음") : ""; clear(L, chats[0], chatMsgs[0] ? textKey(chatMsgs[0]) : null); }
+  else if (alias.size) {   // memo만 바뀐 경우: 기록을 새 키로
+    L.order = L.order.map((k) => alias.get(k) ?? k);
+    L.blocks = new Map([...L.blocks].map(([k, v]) => [alias.get(k) ?? k, v]));
+    L.byText = new Map([...L.byText].map(([k, v]) => [alias.get(k) ?? k, v]));
+    if (L.first !== chats[0]) L.first = chats[0];
+  }
+  L.byText.set(cur, textKey(list[lu]));
   const size = () => [...L.blocks].reduce((n, [k, v]) => n + (k === cur ? 0 : v.length), 0);
   const seen = () => new Set([...L.blocks].filter(([k]) => k !== cur).flatMap(([, v]) => v.split("\n").map((l) => l.trim()).filter(Boolean)));
   let text = freshText(tails, seen());
@@ -86,16 +102,16 @@ export function appendLedger(messages, L) {
       if (i === end && block) safe.push({ role: "user", content: block });
     });
     L.statics = prevStatics;
-    return { messages: safe, reset };
+    return { messages: safe, reset, why };
   }
-  return { messages: out, reset };
+  return { messages: out, reset, why };
 }
 
 // 새로고침 대비(12-01): 채팅별로 저장했다 되살린다. 모양이 이상하면 null(→ 새로 시작)
-export const ledgerToJSON = (L) => ({ v: 1, first: L.first, order: [...L.order], blocks: [...L.blocks], maxChars: L.maxChars, statics: [...(L.statics ?? [])] });
+export const ledgerToJSON = (L) => ({ v: 1, first: L.first, firstT: L.firstT ?? null, order: [...L.order], blocks: [...L.blocks], maxChars: L.maxChars, statics: [...(L.statics ?? [])], byText: [...(L.byText ?? [])] });
 export function ledgerFromJSON(j) {
   if (!j || j.v !== 1 || !Array.isArray(j.order) || !Array.isArray(j.blocks)) return null;
   const ok = (a) => Array.isArray(a) && a.length === 2 && typeof a[0] === "string" && typeof a[1] === "string";
   if (!j.blocks.every(ok) || !j.order.every((k) => typeof k === "string")) return null;
-  return { first: typeof j.first === "string" ? j.first : null, order: j.order, blocks: new Map(j.blocks), maxChars: Number(j.maxChars) > 0 ? Number(j.maxChars) : 90000, statics: new Set((j.statics ?? []).filter((s) => typeof s === "string")) };
+  return { first: typeof j.first === "string" ? j.first : null, firstT: typeof j.firstT === "string" ? j.firstT : null, byText: new Map((Array.isArray(j.byText) ? j.byText : []).filter(ok)), order: j.order, blocks: new Map(j.blocks), maxChars: Number(j.maxChars) > 0 ? Number(j.maxChars) : 90000, statics: new Set((j.statics ?? []).filter((s) => typeof s === "string")) };
 }

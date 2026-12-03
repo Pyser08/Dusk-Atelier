@@ -53,7 +53,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       st.wiki ??= { sig: "", run: 0 }; st.wikiKept = wikiStay(k.messages, st.wiki);
       const r = { messages: fitGemini(shiftVolatile(k.messages, st.vol), { keepWiki: st.wikiKept }) };
       // Gemini 4: Dusk 글을 그 턴 자리에 얼려 이어붙이기(engine/appendledger.js). 기록은 채팅별 pluginStorage(dusk-cache-ledger)에 저장해 새로고침 뒤에도 이어짐
-      if (append && isGen4(st.model)) { st.ledger ??= createLedger(); const a = appendLedger(r.messages, st.ledger); st.appendInfo = { on: true, reset: a.reset, blocks: st.ledger.order.length, lift: st.liftWhy }; return a.messages; }
+      if (append && isGen4(st.model)) { st.ledger ??= createLedger(); const a = appendLedger(r.messages, st.ledger); st.appendInfo = { on: true, reset: a.reset, why: a.why ?? "", blocks: st.ledger.order.length, lift: st.liftWhy }; return a.messages; }
       st.appendInfo = { on: false, lift: st.liftWhy }; return r.messages; };
   }
   const fellBack = (st) => (st.fbUntil ?? 0) > (st.n ?? 0);
