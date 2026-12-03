@@ -1,4 +1,5 @@
 // 분석 결과를 폴더에 반영하는 순수 함수.
+import { clearHostility } from "./gaugemult.js";
 import { isCollectiveName } from "./collective.js";
 import { alignDocTitles } from "./peoplemerge.js";
 import { gradeResponse, findDuplicate, gradeRank } from "./memorygrade.js";
@@ -118,6 +119,7 @@ export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore
   if (cool && anchor?.at != null) out.cooled = coolEmo(folder, anchor.at, now);   // v1.8.3: 시간이 지나 식은 감정을 먼저 반영(변화량이 식은 값에 더해지게)
   const attrAllow = (a, b) => pairAllowed(folder, a, b, romance);   // 연애 범위(기본 BL 끔)
   out.emo = applyEmo(folder, result?.emo, anchor, now, { attrAllow, smooth, ceilingOf: smooth || userGuard ? (a, b) => stageCeiling(folder, a, b, anchor?.at ?? 0) : null, userGuard, isLover: (a, b) => isLover(folder, a, b), gauge, attrCap: (a, b, o) => { const sr = strayRisk(folder, a); o = { ...o, orient: orientCap(folder, a, b) }; return attractionCap(folder, a, b, anchor?.at ?? 0, sr && sr.partner && String(sr.partner).toLowerCase().replace(/\s+/g, "") !== String(b).toLowerCase().replace(/\s+/g, "") ? { ...o, big: true } : o); } });   // 2.2.6 바람 가능성이면 다른 사람에게 끌림이 한 단계 쉽게
+  if (gauge?.hostOff) clearHostility(folder);   // 2.4.0 신고 #76
   out.sour = sourAttraction(folder, anchor, now, { gauge });   // 2.2.6 호감이 바닥이면 끌림이 천천히 식음
   out.romance = applyRomance(folder, result?.emo, loversBefore, anchor, now, { gauge }).events;   // 2.2.6 고백·사귐·이별·재회·질투·연적·연표   // 2.2.6 소유욕·독점욕은 애인만, 게이지 배수   // 2.2.4 게이지 조화(단계별 분석 켠 기본 경로)
   if (important) { out.pov = applyPov(latestScene(folder), result?.pov, now); out.exp = applyExp(folder, result?.exp, anchor, now); }
