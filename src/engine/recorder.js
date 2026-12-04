@@ -388,24 +388,27 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   let lite = light || (auto?.hold ?? 0) > 0, switched = false;
   // 2.2.6 첫인상이 아직 없는 기존 인물에게도 첫인상 줄을 묻는다(처음 등장 때 놓친 경우)
   const noFirst = (t) => !!t.doc && !entryText(t.doc, "affinity.appraisal", "actor:user");
-  const firstLine = (who) => `first|${who}'s first impression of {{user}}, one sentence      only if it is not in the card yet`;
   // 2.2.30 기본 성격: 예전엔 처음 등장한 응답에서만 profile 줄을 물어, 그때 모델이 빠뜨리면 그 인물은 기본 성격이 영영 안 생겼다
   // (자동으로 메우는 ensureProfiles는 부르는 곳이 없었다) → 위키 문서는 있는데 기본 성격이 없는 인물에게도 계속 묻는다
   const noProfile = (t) => !!t.doc && run.peopleOn !== false && !!run.missingProfiles?.has?.(t.doc.ref);
-  const profileLine = (who) => `profile|one-line personality|trait1,trait2|what they value|${AXES_FIELD}      for ${who}: write it (its personality is not in the card yet)`;
-  // 12-04 성향 6축이 아직 50 그대로인 인물: 출발값을 한 번 묻는다(가벼운 지침에서도)
-  const flatAxes = (t) => !!t.doc && run.peopleOn !== false && !run.missingProfiles?.has?.(t.doc.ref) && !!run.flatAxes?.has?.(t.doc.ref);
-  const axesLine = (who) => `axes|${AXES_FIELD}      for ${who}: its personality numbers are not set yet — judge them from everything known about it`;
-  const fillOf = (ts, one) => [...(ts.some(noFirst) ? [firstLine(one ? "the focus character" : "each character whose card has no first impression")] : []),
-    ...(ts.some(noProfile) ? [profileLine(one ? "the focus character" : `each of ${ts.filter(noProfile).map((t) => t.name).join(", ")}`)] : []),
-    ...(ts.some(flatAxes) ? [axesLine(one ? "the focus character" : `each of ${ts.filter(flatAxes).map((t) => t.name).join(", ")}`)] : [])];
-  const askPerson = (t, payload, isNew, useLight, tries = 2) => ask(call, [{ role: "system", content: linesStage2(t.name, { light: useLight, beliefs, wiki: true, isNew, extraLines: [...deepMenu(run), ...startLine(run)], fillLines: fillOf([t], true) }) }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
+  // 12-04 성향 6축이 아직 50 그대로인 인물: 출발값을 묻는다(가벼운 지침에서도). 모델이 안 주면 이 세션에서 3번까지만
+  const flatAxes = (t) => !!t.doc && run.peopleOn !== false && !run.missingProfiles?.has?.(t.doc.ref) && !!run.flatAxes?.has?.(t.doc.ref) && (AXES_ASKED.get(nk(t.name)) ?? 0) < 3;
+  // 12-04 캐시: 빈 칸 줄(첫인상·기본 성격·6축)은 지침에 늘 같은 글로 두고, 누구에게 무엇이 비었는지는 사용자 데이터의 missing으로 준다
+  // (예전엔 빈 칸이 있는 인물만 지침에 줄이 붙고 묶음이면 이름까지 들어가 인물·턴마다 지침 글이 달라졌다 — 보조 모델 캐시가 깨짐)
+  const missingOf = (t) => [noFirst(t) && "first", noProfile(t) && "profile", flatAxes(t) && "axes"].filter(Boolean);
+  const FILL = [`first|the character's first impression of {{user}}, one sentence      only if \`missing\` lists "first"`,
+    `profile|one-line personality|trait1,trait2|what they value|${AXES_FIELD}      only if \`missing\` lists "profile"`,
+    `axes|${AXES_FIELD}      only if \`missing\` lists "axes"`];
+  const fillOf = () => FILL;
+  const askPerson = (t, payload, isNew, useLight, tries = 2) => ask(call, [{ role: "system", content: linesStage2(t.name, { light: useLight, beliefs, wiki: true, isNew, extraLines: [...deepMenu(run), ...startLine(run)], fillLines: fillOf() }) }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
     if (isNoneReply(raw)) return { lines: [] };
     const lines = parseLines(fold(raw)); return lines.length ? { lines } : null;
   }, { tries });
   const payloadOf = (t) => {
     const mine = (arr) => (arr ?? []).filter((x) => JSON.stringify(x).includes(t.name));
-    return { focus: t.name, known: known.map((p) => p.name), card: cardOf(t.doc), ...(run.user ? { userInput: cut(run.user, 2000) } : {}), overview: { scene: stage1.scene?.sum ?? "", act: t.act ?? "" }, ...(mine(dusk?.emoState).length ? { emoState: mine(dusk.emoState) } : {}), ...(mine(dusk?.talkState).length ? { talkState: mine(dusk.talkState) } : {}), newest: focusText(source, t.name, 3000) };
+    const miss = missingOf(t); if (miss.includes("axes")) AXES_ASKED.set(nk(t.name), (AXES_ASKED.get(nk(t.name)) ?? 0) + 1);
+    while (AXES_ASKED.size > 500) AXES_ASKED.delete(AXES_ASKED.keys().next().value);
+    return { focus: t.name, known: known.map((p) => p.name), card: cardOf(t.doc), ...(miss.length ? { missing: miss } : {}), ...(run.user ? { userInput: cut(run.user, 2000) } : {}), overview: { scene: stage1.scene?.sum ?? "", act: t.act ?? "" }, ...(mine(dusk?.emoState).length ? { emoState: mine(dusk.emoState) } : {}), ...(mine(dusk?.talkState).length ? { talkState: mine(dusk.talkState) } : {}), newest: focusText(source, t.name, 3000) };
   };
   const runOne = async (t) => {
     const isNew = !t.doc, payload = payloadOf(t);
@@ -425,7 +428,7 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   const askGroup = async (chunk) => {
     const names = chunk.map((t) => t.name), anyNew = chunk.some((t) => !t.doc);
     const payload = { known: known.map((p) => p.name), overview: { scene: stage1.scene?.sum ?? "" }, people: chunk.map((t) => { const p = payloadOf(t); delete p.focus; delete p.known; delete p.newest; return { name: t.name, ...(t.doc ? {} : { new: true }), ...p, overview: undefined, act: t.act ?? "" }; }), newest: source.slice(0, 8000) };
-    return ask(call, [{ role: "system", content: linesStage2Group({ light: lite, beliefs, wiki: true, anyNew, extraLines: [...deepMenu(run), ...startLine(run)], fillLines: fillOf(chunk, false) }) }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
+    return ask(call, [{ role: "system", content: linesStage2Group({ light: lite, beliefs, wiki: true, anyNew, extraLines: [...deepMenu(run), ...startLine(run)], fillLines: fillOf() }) }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
       raw = fold(raw);
       const m = splitGroupReply(raw, names); if (!m || !m.size) return null;
       return new Map([...m].map(([n, block]) => [n, isNoneReply(block) ? [] : parseLines(block)]));
@@ -475,6 +478,7 @@ export function exactQuote(q, source) {
 }
 // 기본정보 안의 예전 '현재 상태:' 부분을 뗀다(줄바꿈이 공백으로 바뀌어 저장돼도)
 export const stripState = (t) => String(t ?? "").replace(/\s*(?:·\s*)?현재 상태\s*:[^·\n]*/g, "").trim();
+const AXES_ASKED = new Map();   // 이름 → 6축 출발값을 물은 횟수(이 세션)
 const AXES_FIELD = "six numbers 0-100 joined by commas, in this order: takes the lead, speaks plainly, shows feelings, keeps a guard up, acts on impulse, holds on to relationships (50 = average)";
 const TRAIT_AXES = { initiative: "relationalInitiative", direct: "expressionDirectness", expressive: "emotionalExpressiveness", guarded: "guardedness", impulsive: "impulsivity", persistent: "relationshipPersistence" };
 const TRAIT_LABEL = { relationalInitiative: "관계 주도성", expressionDirectness: "표현 직접성", emotionalExpressiveness: "감정 표현", guardedness: "경계심", impulsivity: "충동성", relationshipPersistence: "관계 지속성" };

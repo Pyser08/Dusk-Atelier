@@ -75,7 +75,8 @@ function stage2Rules(N, { light, beliefs, wiki, extraLines, fillLines = [] }) {
   r.push("keys|word1,word2,word3      concrete objects, places or topics a later scene would mention");
   if (wiki && !light) r.push(`view|how ${N} now judges {{user}}, one sentence`, `secret|what ${N} hides|from whom`, `habit|a lasting behaviour pattern of ${N} (seen more than once)`, `npc|Other character (not {{user}})|emotion1, emotion2|short reason`);
   // 12-04 카드에 빈 칸(첫인상·기본 성격·성향 6축)은 가벼운 지침에서도 묻는다 — 예전엔 가벼운 지침이면 빠져서 영영 안 채워졌다
-  if (wiki && fillLines.length) r.push("", "Missing from the card — write these even if newest shows little (judge from everything known):", ...fillLines);
+  // 지침 글은 늘 같고(캐시), 누구에게 무엇이 비었는지는 사용자 데이터의 `missing`으로 준다
+  if (wiki && fillLines.length) r.push("", "Empty card fields — write a line ONLY for what `missing` lists; for those, judge from everything known even if newest shows little:", ...fillLines);
   if (wiki && !light && extraLines.length) r.push("", `Deeper record about ${N} — only when newest clearly shows it; each line replaces the stored one:`, ...extraLines);
   if (!light) {
     r.push(`feel|what ${N} really feels|probable reason|H or M or L      only if it differs from what they show`);

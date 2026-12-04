@@ -135,10 +135,10 @@ test("다시 요청: 고르기 열쇠는 위키 내용이 바뀌어도 같은 �
 });
 
 test("2.2.30 기본 성격: 처음 등장 때 profile 줄이 빠지면 다음 응답에서 다시 묻고, 받으면 생긴다", async () => {
-  const settings = await potSettings(); let scope = createEmptyWikiScope({ characterId: "c9", chatKey: "k9" }); const sys = [];
+  const settings = await potSettings(); let scope = createEmptyWikiScope({ characterId: "c9", chatKey: "k9" }); const sys = [], asked = [];
   let withProfile = false;
   const model = async (msgs) => {
-    const s = msgs[0].content, u = JSON.parse(msgs[1].content); sys.push(s);
+    const s = msgs[0].content, u = JSON.parse(msgs[1].content); sys.push(s); asked.push(u);
     if (s.startsWith("You are the memory recorder")) return "scene|민지가 {{user}}에게 고마워했다|카페|오후|yes\nwho|민지|{{user}}의 손을 잡고 고마워했다|2";
     if (u.focus === "민지" || (u.people ?? []).some((p) => p.name === "민지")) return withProfile ? "profile|다정함|다정함,조심성|가족" : "id|대학생";
     return "none";
@@ -154,7 +154,7 @@ test("2.2.30 기본 성격: 처음 등장 때 profile 줄이 빠지면 다음 �
   assert.ok(minji() && !scope.people.profiles[minji().id], "첫 응답에서 모델이 빠뜨림");
   sys.length = 0; withProfile = true;
   await turn("민지는 {{user}}의 손을 다시 잡았다. \"오늘도 와 줘서 고마워.\" 민지는 수줍게 웃으며 창밖을 바라보았다.", "r2", [minji().id]);
-  assert.ok(sys.some((s) => /personality is not in the card yet/.test(s)), "기존 인물에게도 기본 성격을 물음");
+  assert.ok(asked.some((u) => (u.missing ?? []).includes("profile") || (u.people ?? []).some((p) => (p.missing ?? []).includes("profile"))), "기존 인물에게도 기본 성격을 물음(12-04: 지침은 늘 같고 missing으로)");
   assert.ok(scope.people.profiles[minji().id], "다음 응답에서 기본 성격이 생김");
 });
 

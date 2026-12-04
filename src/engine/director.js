@@ -55,9 +55,13 @@ export const MAX_DOCS = 8;
 // 위키 참고가 잘렸거나(1만6천 자 넘음) 표식을 모르는 길이면 표식만 지우고 전부 남는다. 같은 입력이면 늘 같은 글(캐시 안전).
 export const DUP_START = "[[dusk-dup]]", DUP_END = "[[/dusk-dup]]";
 export function trimSheetDup(note, complete) {
-  const t = String(note ?? "");
-  if (!t.includes(DUP_START)) return t;
-  return complete ? t.replace(/\n?\[\[dusk-dup\]\][\s\S]*?\[\[\/dusk-dup\]\]/g, "") : t.replace(/\n?\[\[\/?dusk-dup\]\]/g, "");
+  let t = String(note ?? "");
+  if (!t.includes("[[")) return t;
+  // 정리 노트는 11,900자에서 잘린다(directorEnvelope) — 맨 끝에 표식이 반쯤 걸렸으면 지우고, 끝 표식이 없으면 시작 표식부터 끝까지가 겹치는 칸
+  const tail = t.lastIndexOf("[[");
+  if (tail >= 0 && !t.slice(tail).includes("]]") && [DUP_START, DUP_END].some((m) => m.startsWith(t.slice(tail)))) t = t.slice(0, tail).replace(/\n$/, "");
+  if (complete) t = t.replace(/\n?\[\[dusk-dup\]\](?:[\s\S]*?\[\[\/dusk-dup\]\]|[\s\S]*$)/g, "");
+  return t.replace(/\n?\[\[\/?dusk-dup\]\]/g, "");
 }
 // 기본 성격은 [Character core](coresection.js)가 장면 인물(요청·최근 글에 이름이 나온 사람, 최대 4명)에게 넣는다 → 그 사람들은 정리표에서 뺀다
 const CORE_MAX = 4;

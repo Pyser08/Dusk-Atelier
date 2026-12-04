@@ -25,6 +25,11 @@ test("메인용 정리표: 인물 칸은 표식 안, 지금 상태·장기 기�
 test("표식 없는 정리 노트(보조 모델이 직접 쓴 것)는 그대로", () => {
   assert.equal(trimSheetDup("노트 그대로", true), "노트 그대로");
   assert.equal(trimSheetDup(`a\n${DUP_START}\nb\n${DUP_END}\nc`, true), "a\nc");
+  // 11,900자에서 잘려 끝 표식이 없거나 표식 중간에서 잘린 경우에도 표식 글자가 메인에 남지 않는다
+  assert.equal(trimSheetDup(`a\n${DUP_START}\nb`, true), "a");
+  assert.equal(trimSheetDup(`a\n${DUP_START}\nb`, false), "a\nb");
+  assert.equal(trimSheetDup(`a\n${DUP_START}\nb\n[[/dusk`, false), "a\nb");
+  assert.equal(trimSheetDup(`a\n${DUP_START}\nb\n[[/dusk`, true), "a");
 });
 
 test("renderWikiReference info.complete: 다 그렸을 때만 true", () => {

@@ -356,11 +356,15 @@ test("다시 요청(메인 모델이 끊겨 같은 말을 다시 보냄): 고르
   h.chat.message.push({ role: "user", data: "유우카, 장부 말이야.", chatId: "u-retry" });
   const req = () => [{ role: "system", content: "샬레 세계관" }, ...h.chat.message.slice(-7).map((x) => ({ role: x.role === "char" ? "assistant" : "user", content: x.data }))];
   const first = h.calls.length;
-  await h.hooks["r:beforeRequest"](req(), "model"); await wait(300);
+  const out1 = await h.hooks["r:beforeRequest"](req(), "model"); await wait(300);
   const before = h.calls.length;
   assert.ok(h.calls.slice(first).some((c) => c.kind === "router" || /You help direct/.test(c.prompt)), "첫 요청엔 보조 호출이 있었다(시험이 실제로 무언가를 봄)");
   // 그사이 직전 응답 기록이 끝나 위키 개정 번호가 올라가도(리수폿 캐시는 여기서 놓쳤다) 같은 요청이면 다시 부르지 않는다
-  await h.hooks["r:beforeRequest"](req(), "model"); await wait(300);
+  const out2 = await h.hooks["r:beforeRequest"](req(), "model"); await wait(300);
+  // 12-04 캐시: 다시 보낸 같은 요청은 메인 요청 글도 한 글자까지 같아야 한다(정리 노트 겹침 빼기 포함)
+  const txt = (o) => (Array.isArray(o) ? o : o?.messages ?? []).map((m) => m.role + ":" + String(m.content)).join("\n");
+  assert.ok(txt(out1).includes("Dusk 정리 노트"), "정리 노트가 들어간 요청을 비교한다");
+  assert.equal(txt(out2), txt(out1), "같은 요청이면 메인 요청 글이 같다");
   const again = h.calls.slice(before).filter((c) => c.kind === "router" || /You help direct|You are the memory recorder|You update the memory/.test(c.prompt));
   assert.equal(again.length, 0, "다시 요청 때 보조 호출: " + again.map((c) => c.kind).join(","));
 });

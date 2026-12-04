@@ -39,7 +39,7 @@ export async function openAdultSeedModal(ctx, { onSaved = null } = {}) {
         return h("span", { class: ["rb-seed-chip", on && "on", mine && "mine"] },
           h("button", { type: "button", "aria-pressed": String(on), onClick: () => { side().off = on ? [...side().off, t] : side().off.filter((x) => x !== t); paintPools(); } }, t),
           on ? rateIn(t) : null,
-          mine ? h("button", { type: "button", class: "x", "aria-label": `${t} 지우기`, onClick: () => { o.custom = o.custom.filter((c) => !(c.kind === kind && c.text === t)); for (const k of ["m", "f"]) o.by[k].off = o.by[k].off.filter((x) => x !== t); paintPools(); } }, "×") : null);
+          mine ? h("button", { type: "button", class: "x", "aria-label": `${t} 지우기`, onClick: () => { o.custom = o.custom.filter((c) => !(c.kind === kind && c.text === t)); for (const k of ["m", "f"]) { o.by[k].off = o.by[k].off.filter((x) => x !== t); if (o.by[k].rate) { const r = { ...o.by[k].rate }; delete r[t]; o.by[k].rate = r; } } paintPools(); } }, "×") : null);
       }))));
     // 직접 넣기: 분류 고르고 글 적기
     const cats = (kind === "kink" ? KINK_CATS : DESIRE_CATS).map(([id, label]) => [id, label]).concat([[CUSTOM_CAT, "직접 넣은 항목"]]);

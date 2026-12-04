@@ -19,12 +19,12 @@ async function settingsWith(sex) {
   return s.snapshot();
 }
 async function turn(settings, scope, stage2, ref) {
-  const sys = [];
-  const fake = async (msgs) => { sys.push(msgs[0].content); return /memory recorder/.test(msgs[0].content) ? "scene|민지가 다가왔다|방|밤|yes\nwho|민지|다가왔다|2\nnew|민지|대학원생" : stage2; };
+  const sys = [], usr = [];
+  const fake = async (msgs) => { sys.push(msgs[0].content); usr.push(msgs[1]?.content ?? ""); return /memory recorder/.test(msgs[0].content) ? "scene|민지가 다가왔다|방|밤|yes\nwho|민지|다가왔다|2\nnew|민지|대학원생" : stage2; };
   const llmCall = async (_a, _k, _p, prompt) => { const run = parseWriterRun(prompt); return JSON.stringify(buildEnvelope(run, await recordTurn(fake, run, {}))); };
   const input = { settings, sourceLibrary: LIB, wikiScope: scope, rpText: RP, userText: "", recentContext: "", userIdentity: { title: "현우", aliases: [], known: true }, requestRef: ref, seedSources: {}, candidateDocumentIds: Object.keys(scope.documents ?? {}), newCharacterCandidates: [] };
   const out = await executeWriterBatches({ input, preset: {}, api: {}, keyStore: {}, llmCall, batchRef: "b" + ref, contributionRef: "c" + ref });
-  return { out, sys };
+  return { out, sys, usr };
 }
 
 for (const sex of [false, true]) test(`처음 등장: 기본 성격과 6축 출발값이 저장된다 (성적 욕망 ${sex ? "켬" : "끔"})`, async () => {
@@ -42,14 +42,16 @@ test("이미 있는 프로필의 6축이 50 그대로면 axes 줄을 묻고 한 
   const scope1 = first.out.scope, [p1] = Object.values(scope1.people.profiles);
   assert.ok(Object.values(p1.axes).every((v) => v === 50), "숫자를 안 주면 50");
   const second = await turn(settings, scope1, "axes|30,60,70,85,20,55", "r2");
-  assert.ok(second.sys.some((t) => /^axes\|/m.test(t)), "2단계 지침에 axes 줄");
+  assert.ok(second.usr.some((t) => /"missing":\[[^\]]*"axes"/.test(t)), "사용자 데이터에 missing: axes");
+  assert.equal(new Set(second.sys.filter((t) => /update the memory of ONE/.test(t))).size, 1, "2단계 지침 글은 하나(캐시)");
   assert.equal(second.out.validationSummary.rejected, 0, JSON.stringify(second.out.validationSummary.details));
   const [p2] = Object.values(second.out.scope.people.profiles);
   assert.equal(p2.axes.guardedness, 85);
   assert.equal(p2.axes.relationalInitiative, 30);
   // 이미 움직인 축이 있으면 다시 묻지 않는다
   const third = await turn(settings, second.out.scope, "axes|90,90,90,90,90,90", "r3");
-  assert.ok(!third.sys.some((t) => /^axes\|/m.test(t)), "출발값이 있으면 axes 줄 없음");
+  assert.ok(!third.usr.some((t) => /"missing":\[[^\]]*"axes"/.test(t)), "출발값이 있으면 다시 묻지 않음");
+  assert.equal(new Set([...second.sys, ...third.sys].filter((t) => /update the memory of ONE/.test(t))).size, 1, "빈 칸이 있든 없든 지침 글이 같다");
   assert.equal(Object.values(third.out.scope.people.profiles)[0].axes.guardedness, 85);
 });
 
