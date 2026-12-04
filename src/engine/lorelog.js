@@ -38,6 +38,23 @@ export function bodyLines(content, names = {}) {
   return [...new Set(t.split("\n").map(ws).filter((l) => l.length >= 8 && !/^@@/.test(l)))].sort((a, b) => b.length - a.length);
 }
 
+// 신고(12-04): CBS 조건문({{#if}}·{{#when}}…{{:else}}…{{/}})이 있는 본문은 어느 분기가 켜졌는지 Dusk가 모른다(채팅 변수에 달림).
+// 예전엔 분기를 다 섞은 줄 중 가장 긴 3줄만 봐서, 그 줄이 이번에 꺼진 분기에 있으면 실제로 들어갔어도 '안 들어감'으로 나왔다
+// (기존 채팅과 새 채팅의 결과가 다른 이유 — 변수가 달라 켜진 분기가 다름). → 조건 밖(늘 나오는) 줄과 조건 안 줄을 나눈다.
+export function branchLines(content, names = {}) {
+  const t = cbsLite(bodyOf(content), names);
+  let base = "", cond = "", depth = 0;
+  for (let i = 0; i < t.length;) {
+    if (!t.startsWith("{{", i)) { if (depth) cond += t[i]; else base += t[i]; i++; continue; }
+    let d = 0, j = i; while (j < t.length) { if (t.startsWith("{{", j)) { d++; j += 2; } else if (t.startsWith("}}", j)) { d--; j += 2; if (!d) break; } else j++; }
+    const tag = t.slice(i + 2, d ? t.length : j - 2).trim(); i = d ? t.length : j;
+    if (tag.startsWith("#")) depth++;
+    else if (tag.startsWith("/") && !tag.startsWith("//")) depth = Math.max(0, depth - 1);
+    if (depth) cond += "\n"; else base += "\n";   // 태그 자리는 줄바꿈(값이 들어가는 {{getvar}} 등도 그 자리를 모르니 줄을 끊는다)
+  }
+  const lines = (x) => [...new Set(x.split("\n").map(ws).filter((l) => l.length >= 8 && !/^@@/.test(l)))].sort((a, b) => b.length - a.length);
+  return { base: lines(base), cond: lines(cond) };
+}
 const isConstant = (e) => !!e.alwaysActive || e.mode === "constant";
 // 리스 규칙상 스스로 켜질 수 있는 항목인가: 항상 켜짐 · 키 있음 · @@activate · Dusk 규칙. 아니면 내용이 프롬프트에 비슷하게 있어도 이 항목 때문이 아니다.
 export const canFire = (e) => isConstant(e) || !!ruleOf(e) || !!String(e.key ?? "").trim() || /^\s*@@activate/m.test(e.content ?? "");
@@ -68,7 +85,9 @@ const reasonOf = (e, duskWhy) => {
 
 // tagged: [{ entry, src }]  promptText: 보낼 메시지 내용을 이은 글
 export function detectInPrompt(tagged, promptText, { names, duskFired = {} } = {}) {
-  const hay = ws(promptText);
+  const hay = ws(promptText), haySq = squash(promptText);
+  // 글자 그대로 있거나, 공백·기호를 뺀 모양이 같으면(리스·정규식이 띄어쓰기·따옴표를 조금 바꿔도) 있는 것으로 본다. 너무 짧은 줄은 그대로만
+  const has = (l) => hay.includes(l) || (squash(l).length >= 10 && haySq.includes(squash(l)));
   const out = [];
   const seen = new Set();
   // 줄이 몇 개 항목에 들어 있는지: 겹치는 줄(예: SFW/NSFW 두 로어북의 공통 줄)만으로는 어느 항목이 들어갔는지 알 수 없다
@@ -76,23 +95,25 @@ export function detectInPrompt(tagged, promptText, { names, duskFired = {} } = {
   const linesOf = new Map();
   for (const { entry: e } of tagged) {
     if (!e || e.mode === "folder" || e.enabled === false) continue;
-    const ls = bodyLines(e.content, names);
-    linesOf.set(e, ls);
-    for (const l of ls) lineCount.set(l, (lineCount.get(l) ?? 0) + 1);
+    const b = branchLines(e.content, names), all = [...new Set([...b.base, ...b.cond])];
+    linesOf.set(e, { ...b, all });
+    for (const l of all) lineCount.set(l, (lineCount.get(l) ?? 0) + 1);
   }
   for (const { entry: e, src } of tagged) {
     if (!e || e.mode === "folder" || e.enabled === false) continue;
     if (!canFire(e)) continue;
-    const ls = linesOf.get(e) ?? [];
-    const own = ls.filter((l) => lineCount.get(l) === 1);
+    const L = linesOf.get(e) ?? { base: [], cond: [], all: [] }, risky = riskyLines(e.content, names);
+    const solidOf = (ls) => { const s = ls.filter((l) => !risky.has(l)); return s.length ? s : ls; };   // 이름 모르는 {{user}} 줄은 믿을 줄이 없을 때만
+    const ownBase = solidOf(L.base.filter((l) => lineCount.get(l) === 1)), ownCond = solidOf(L.cond.filter((l) => lineCount.get(l) === 1));
     let hit;
-    if (own.length) {
-      const risky = riskyLines(e.content, names), solid = own.filter((l) => !risky.has(l));
-      hit = (solid.length ? solid : own).slice(0, 3).some((p) => hay.includes(p)); // 이 항목만의 줄이 있으면 그 줄로만 판단(믿을 줄이 먼저)
-    }
-    else {
-      const probes = probeLines(e.content, names);
-      hit = probes.length > 0 && probes.every((p) => hay.includes(p)); // 전부 겹치는 줄뿐이면 모두 들어 있어야
+    if (ownBase.length || ownCond.length) {
+      // 이 항목만의 줄: 조건 밖 줄(긴 순 6개) 중 하나, 또는 조건 안 줄(켜진 분기는 하나뿐이라 아무거나 하나) 중 하나가 있으면 들어간 것
+      hit = ownBase.slice(0, 6).some(has) || ownCond.slice(0, 20).some(has);
+    } else {
+      // 전부 다른 항목과 겹치는 줄뿐: 조건 밖 줄이 있으면 그것이 모두 있어야(SFW/NSFW 구분), 조건 안 줄뿐이면 하나라도
+      const probes = solidOf(L.base).slice(0, 3);
+      hit = probes.length ? probes.every(has) : solidOf(L.cond).slice(0, 20).some(has);
+      if (!probes.length && !L.cond.length) { const p = probeLines(e.content, names); hit = p.length > 0 && p.every(has); }
     }
     if (!hit) continue;
     const name = e.comment || ws(e.key).slice(0, 30) || "(이름 없음)";
