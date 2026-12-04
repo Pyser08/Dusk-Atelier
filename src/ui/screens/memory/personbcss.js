@@ -105,4 +105,19 @@ export const PERSONB_CSS = `
 @keyframes rb-pb-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media (prefers-reduced-motion:reduce){.rb-pb-hero,.rb-pb-k .bar i{animation:none}}
 @media (max-width:760px){.rb-pb-hero{grid-template-columns:96px minmax(0,1fr);gap:12px;padding:12px}.rb-pb-name{font-size:20px}.rb-pb-goal{grid-template-columns:minmax(0,1fr) 70px 36px}}
+/* 12-04 좁은 화면(폰): 초상이 오른쪽 정보 높이만큼 세로로 늘어나 칸을 다 먹던 것 → 작은 초상(88×118)을 이름·소개 옆에 두고, 색·버튼·수치는 아래 전체 폭 */
+@media (max-width:600px){.rb-pb-hero{grid-template-columns:88px minmax(0,1fr);grid-auto-rows:auto;column-gap:12px;row-gap:6px;padding:12px;align-items:start}
+.rb-pb-hero>.rb-pb-info{display:contents}
+.rb-pb-hero>.rb-pb-por{grid-column:1;grid-row:1/span 4;align-self:start;width:88px;height:118px;min-height:0;border-radius:12px}
+.rb-pb-hero>.rb-pb-por .ini{font-size:34px}.rb-pb-hero>.rb-pb-por .src{display:none}
+.rb-pb-info>.rb-pb-fac,.rb-pb-info>.rb-pb-name,.rb-pb-info>.rb-pb-bio,.rb-pb-info>.rb-pb-tags{grid-column:2;min-width:0}
+.rb-pb-info>.rb-pb-pc,.rb-pb-info>.rb-pb-acts,.rb-pb-info>.rb-pb-kpi{grid-column:1/-1;min-width:0}
+.rb-pb-name{font-size:19px}.rb-pb-bio{font-size:13px}}
+@container wk2 (max-width:560px){.rb-pb-hero{grid-template-columns:88px minmax(0,1fr);grid-auto-rows:auto;column-gap:12px;row-gap:6px;padding:12px;align-items:start}
+.rb-pb-hero>.rb-pb-info{display:contents}
+.rb-pb-hero>.rb-pb-por{grid-column:1;grid-row:1/span 4;align-self:start;width:88px;height:118px;min-height:0;border-radius:12px}
+.rb-pb-hero>.rb-pb-por .ini{font-size:34px}.rb-pb-hero>.rb-pb-por .src{display:none}
+.rb-pb-info>.rb-pb-fac,.rb-pb-info>.rb-pb-name,.rb-pb-info>.rb-pb-bio,.rb-pb-info>.rb-pb-tags{grid-column:2;min-width:0}
+.rb-pb-info>.rb-pb-pc,.rb-pb-info>.rb-pb-acts,.rb-pb-info>.rb-pb-kpi{grid-column:1/-1;min-width:0}
+.rb-pb-name{font-size:19px}.rb-pb-bio{font-size:13px}}
 `;
