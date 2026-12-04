@@ -153,8 +153,8 @@ export function createCardOverlay({ ensureDoc, cardOf, pids = () => [], log = ()
     if (hooking) return 0; hooking = true; let n = 0;
     try {
       const d = await ensureDoc(); if (!d) return 0;
-      if (hooked.size) await sweep(d);
-      if (busy()) return 0;   // 신고 #31: 답장이 나오는 동안에는 리스가 청크마다 다시 그리므로 달지 않는다(끝난 뒤 soon()이 단다)
+      if (busy()) return 0;   // 점검 보고(#83) 2-6: 답장 중엔 sweep(이름마다 querySelector)도 하지 않는다. 신고 #31: 답장 중엔 리스가 청크마다 다시 그리므로 달지 않는다(끝난 뒤 soon()이 단다)
+      if (hooked.size) await sweep(d);   // 화면에서 사라진 이름의 리스너를 뗀다
       // 신고 #5: 아직 클릭을 안 단 이름이 하나도 없으면 인물마다 찾지 않는다(34명이면 68번 → 2번)
       const any = await d.querySelectorAll(ANY_NAME), anyN = typeof any?.length === "function" ? await any.length() : any?.length ?? 0;
       if (!anyN) return 0;

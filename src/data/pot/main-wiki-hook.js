@@ -19,6 +19,9 @@ import { recentStageMessages, stageContextCount } from '../../engine/pot/stage-c
 import { chatTraceInputTurn } from './trace-turn.js';
 import { loadUserActor } from '../../engine/pot/user-identity.js';
 import { includeMentionedCharacters, renderWikiReference, replaceWikiMarker } from '../../engine/pot/wiki-retrieval.js';
+import { readChat } from '../apiread.js';   // 점검 보고(#83) 2-2: 요청 하나에 채팅 통째 읽기 4번 → 3초 공유 캐시로
+// 점검 보고(#83) 3-1: 직전 기록(Writer)이 재시도·429에 걸리면 메인 요청이 상한 없이 기다렸다 → 20초 넘으면 지금 위키로 보내고 기록은 뒤에서 마저
+const WRITER_WAIT_MAX=20000;
 
 // Writer's automatic-run switch does not invalidate an in-flight Router/Director request.
 const AUX = new Set(['memory', 'emotion', 'translate', 'otherax', 'submodel', 'sub-model']);
@@ -64,11 +67,11 @@ export class MainWikiHook {
   skip(mode,message,reason='') { this.result(mode,mode,[],message,reason||message); this.emit(); }
   async targetValid(characterIndex,chatIndex,userIndex,actualId,actualText,expectedChatKey='') {
     try {
-      const currentCharacter=await this.api.getCurrentCharacterIndex(),currentChat=await this.api.getCurrentChatIndex(),chat=await this.api.getChatFromIndex(currentCharacter,currentChat),item=chat?.message?.[userIndex],id=String(item?.chatId||item?.id||`index:${userIndex}`);
+      const currentCharacter=await this.api.getCurrentCharacterIndex(),currentChat=await this.api.getCurrentChatIndex(),chat=await readChat(this.api,currentCharacter,currentChat),item=chat?.message?.[userIndex],id=String(item?.chatId||item?.id||`index:${userIndex}`);
       return currentCharacter===characterIndex&&currentChat===chatIndex&&(!expectedChatKey||String(chat?.risupotWikiScopeId||chat?.id||'')===expectedChatKey)&&id===actualId&&compact(messageText(item))===actualText;
     } catch { return false; }
   }
-  async scopeValid(characterIndex,chatIndex,expectedChatKey=''){try{if(await this.api.getCurrentCharacterIndex()!==characterIndex||await this.api.getCurrentChatIndex()!==chatIndex)return false;if(!expectedChatKey)return true;const chat=await this.api.getChatFromIndex(characterIndex,chatIndex);return String(chat?.risupotWikiScopeId||chat?.id||'')===expectedChatKey}catch{return false}}
+  async scopeValid(characterIndex,chatIndex,expectedChatKey=''){try{if(await this.api.getCurrentCharacterIndex()!==characterIndex||await this.api.getCurrentChatIndex()!==chatIndex)return false;if(!expectedChatKey)return true;const chat=await readChat(this.api,characterIndex,chatIndex);return String(chat?.risupotWikiScopeId||chat?.id||'')===expectedChatKey}catch{return false}}
   setHook(state) { this.state=state; this.emit(); }
   validateTraced(stage,scope,callback) { try{return callback();}catch(error){this.traceStore?.markLatestFailed(scope,stage,error);throw error;} }
   async before(messages,type) {
@@ -79,15 +82,15 @@ export class MainWikiHook {
       if(this.disposed||!settings.enabled||AUX.has(String(type||'').toLocaleLowerCase())||!Array.isArray(messages)||messages.some(message=>containsLbProcess(message.content)))return messages;
       const formatted=[...messages].reverse().find(message=>['user','human'].includes(String(message.role).toLowerCase())),formattedUser=formattedText(formatted?.content);
       if(!formattedUser)return messages;
-      const characterIndex=await this.api.getCurrentCharacterIndex(),chatIndex=await this.api.getCurrentChatIndex(),chat=await this.api.getChatFromIndex(characterIndex,chatIndex),list=chat?.message||[],evidence=mainChatRequestEvidence(messages,list),userIndex=list.findLastIndex(message=>['user','human'].includes(String(message?.role).toLowerCase())),initialChatKey=String(chat?.risupotWikiScopeId||chat?.id||''),actualMessage=list[userIndex],actualUser=messageText(actualMessage),actualId=String(actualMessage?.chatId||actualMessage?.id||`index:${userIndex}`),actualCompact=compact(actualUser),formattedCompact=compact(formattedUser),databaseMatched=Boolean(actualCompact&&(actualCompact===formattedCompact||(actualCompact.length>=2&&formattedCompact.includes(actualCompact))||evidence.matched===true)),currentUser=databaseMatched?actualUser:formattedUser,currentCompact=compact(currentUser),expectedKey={value:initialChatKey},guard=()=>databaseMatched?this.targetValid(characterIndex,chatIndex,userIndex,actualId,currentCompact,expectedKey.value):this.scopeValid(characterIndex,chatIndex,expectedKey.value);
+      const characterIndex=await this.api.getCurrentCharacterIndex(),chatIndex=await this.api.getCurrentChatIndex(),chat=await readChat(this.api,characterIndex,chatIndex),list=chat?.message||[],evidence=mainChatRequestEvidence(messages,list),userIndex=list.findLastIndex(message=>['user','human'].includes(String(message?.role).toLowerCase())),initialChatKey=String(chat?.risupotWikiScopeId||chat?.id||''),actualMessage=list[userIndex],actualUser=messageText(actualMessage),actualId=String(actualMessage?.chatId||actualMessage?.id||`index:${userIndex}`),actualCompact=compact(actualUser),formattedCompact=compact(formattedUser),databaseMatched=Boolean(actualCompact&&(actualCompact===formattedCompact||(actualCompact.length>=2&&formattedCompact.includes(actualCompact))||evidence.matched===true)),currentUser=databaseMatched?actualUser:formattedUser,currentCompact=compact(currentUser),expectedKey={value:initialChatKey},guard=()=>databaseMatched?this.targetValid(characterIndex,chatIndex,userIndex,actualId,currentCompact,expectedKey.value):this.scopeValid(characterIndex,chatIndex,expectedKey.value);
       if(!evidence.main)return messages;
       progressToken=this.progressPanel?.searchStart(mode)??null;
       if(this.auto?.scopeBusy?.(`${characterIndex}:${chatIndex}`))this.progressPanel?.waitingForWriter(progressToken);
-      if(this.auto&&!await this.auto.waitForScope(characterIndex,chatIndex)){this.skip(mode,'리수폿 중지로 Writer 대기 해제 · 원본 Main 요청 진행');this.progressPanel?.mainReady(progressToken,0,[],'리수폿이 중지되어 Wiki 대기를 해제했습니다.');return messages;}
+      if(this.auto&&!await Promise.race([this.auto.waitForScope(characterIndex,chatIndex),new Promise(r=>{const t=setTimeout(()=>r(true),WRITER_WAIT_MAX);t?.unref?.()})])){this.skip(mode,'리수폿 중지로 Writer 대기 해제 · 원본 Main 요청 진행');this.progressPanel?.mainReady(progressToken,0,[],'리수폿이 중지되어 Wiki 대기를 해제했습니다.');return messages;}
       if(this.disposed||epoch!==this.epoch||!await guard())return messages;
       await this.wiki.refresh();
       // V (2.0.2): a copied chat gets its own Wiki scope inside refresh(); follow the new scope id instead of cancelling this turn.
-      if(expectedKey.value){let movedKey='';try{movedKey=String((await this.api.getChatFromIndex(characterIndex,chatIndex))?.risupotWikiScopeId||'');}catch{}if(movedKey&&movedKey!==expectedKey.value&&this.wiki.snapshot()?.scope?.chatKey===movedKey)expectedKey.value=movedKey;}
+      if(expectedKey.value){let movedKey='';try{movedKey=String((await readChat(this.api,characterIndex,chatIndex))?.risupotWikiScopeId||'');}catch{}if(movedKey&&movedKey!==expectedKey.value&&this.wiki.snapshot()?.scope?.chatKey===movedKey)expectedKey.value=movedKey;}
       if(this.disposed||epoch!==this.epoch||!await guard()){this.skip(mode,'채팅 변경 감지 · 검색 전 취소');return messages;}
       const scope=this.wiki.snapshot(),scopeRevision=scope?.revision;this.traceStore?.beginPipeline?.({...scope?.scope,turnNumber:chatTraceInputTurn(chat,userIndex,{matched:databaseMatched})});
       settings=routerFixedSettings(this.settingsForBot(scope?.scope?.characterId),scope);

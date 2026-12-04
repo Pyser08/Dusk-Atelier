@@ -52,6 +52,8 @@ export const LINES_STAGE1 = [
   "open|민준을 죽인 범인은 아직 모른다",
 ].join("\n");
 
+// 점검 보고(#83) 1-2: 기록기(recorder)는 ties.js의 TIE_STAGE1(종류 한 단어 + 윗사람 칸)을 따로 붙인다 → 같은 tie| 줄을 다른 형식으로 두 번 시키지 않게 이 두 줄을 뺀 판
+export const LINES_STAGE1_NO_TIE = LINES_STAGE1.split("\n").filter((l) => !/^\s*tie\|A\|B\||Write a tie for any lasting relationship/.test(l)).join("\n");
 export const LINES_STAGE1_MIN = "Reply with lines only. First: scene|1-2 sentence summary|place|time|yes\nThen one line per character who acted: who|Name|what they did|1\nIf someone died or left: state|Name|state|quote";
 
 // 2단계: 인물 한 명. wiki=true면 리수폿 인물 카드(관계·평가·호감도·말투·지식·비밀…) 줄도 받는다(Dusk 기록기).

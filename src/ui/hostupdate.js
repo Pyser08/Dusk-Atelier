@@ -1,4 +1,5 @@
 import { listen, removeWith } from "../data/domlisten.js";
+import { safeGet } from "../data/safeget.js";
 // 리스를 켤 때 새 버전이 있으면 메인 화면 오른쪽 위에 작은 알림을 잠깐 띄운다(설정 → 업데이트 설정 → 업데이트 알림으로 끔) (닫기 버튼 · 자동으로 내려감)
 const UPDATE_URL = "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/main/dusk_atelier.js";
 const SHOW_MS = 20000;
@@ -24,10 +25,8 @@ async function headText(res) {
   return out;
 }
 export async function latestVersion(api) {
-  const url = `${UPDATE_URL}?t=${Math.floor(Date.now() / 60e3)}`, headers = { Range: "bytes=0-512" };
-  let res = null;
-  if (typeof api.nativeFetch === "function") res = await Promise.resolve().then(() => api.nativeFetch(url, { method: "GET", headers })).catch(() => null);
-  if (!res || !(res.status >= 200 && res.status < 300)) res = await fetch(url, { headers, cache: "no-store" }).catch(() => null);
+  const url = `${UPDATE_URL}?t=${Math.floor(Date.now() / 60e3)}`;
+  const res = await safeGet(api, url, { range: "bytes=0-512" });   // 2.4.1: nativeFetch GET은 다른 플러그인 응답까지 5분 막는다
   if (!res || !(res.status >= 200 && res.status < 300)) return null;
   return /\/\/@version\s+(\S+)/.exec(await headText(res))?.[1] ?? null;
 }

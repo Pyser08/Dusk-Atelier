@@ -388,7 +388,8 @@ export function createShell(api, opts = {}) {
     await inflight.catch(() => {});   // 그리던 중이면 끝난 뒤에 지운다(지운 뒤 다시 붙는 것 방지)
     try { const d = await ensureDoc(); const b = await d?.querySelector("body"); if (b) { await b.removeAttribute?.("x-dusk-st"); await b.removeAttribute?.("x-dusk-chat"); } for (const id of [ROOT, NOTE, TOP, POP, STY]) { const el = await d?.querySelector(`[x-dusk="${id}"]`); if (el) await el.remove(); } } catch { /* 화면이 이미 없음 */ }
   }
-  timer = setInterval(() => render(false), opts.poll ?? 6000);   // 0.3.43: 4초→6초(채팅 중 브리지 호출 줄이기). 화면을 누르면 바로 다시 본다
+  // 점검 보고(#83) 2-6: 탭이 숨겨져 있으면 6초마다 캐릭터·채팅을 읽지 않는다
+  timer = setInterval(() => { if (globalThis.document?.visibilityState === "hidden") return; render(false); }, opts.poll ?? 6000);   // 0.3.43: 4초→6초(채팅 중 브리지 호출 줄이기). 화면을 누르면 바로 다시 본다
   render(true);
   duskOpen.fn = async () => { try { const d = await ensureDoc(); if (d) await setVis(d); } catch { /* 다음 그리기에서 */ } };
   return { refresh: () => render(true), close: closePop, destroy, _render: render };

@@ -1,6 +1,7 @@
 import { reportBell } from './screens/reportbell.js';
 import { checkCellarUpdate } from '../data/cellarlatest.js';
 import { dbRead } from '../data/dbcache.js';
+import { safeGet } from '../data/safeget.js';
 import { runeLogo } from './mascot.js';
 import { applyDroppedPatch } from './screens/patchui.js';
 import { maybeShowTour } from './tour.js';
@@ -137,12 +138,8 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     if (version === "dev" || Date.now() - updAt < 10 * 60e3) return;
     updAt = Date.now();
     const url = `${UPDATE_URL}?t=${Math.floor(Date.now() / 60e3)}`;
-    const headers = { Range: "bytes=0-512" };
-    // 플러그인 창은 보안 설정(CSP) 때문에 직접 fetch가 막혀 있어 RisuAI의 nativeFetch를 먼저 쓴다.
-    // nativeFetch는 method를 안 주면 POST로 보내서 실패하므로 GET을 꼭 적는다
-    let res = null;
-    if (typeof api.nativeFetch === "function") res = await Promise.resolve().then(() => api.nativeFetch(url, { method: "GET", headers })).catch(() => null);
-    if (!res || !(res.status >= 200 && res.status < 300)) res = await fetch(url, { headers, cache: "no-store" }).catch(() => null);
+    // 2.4.1: nativeFetch GET은 리스 웹에서 /proxy2 캐시로 다른 플러그인 응답까지 5분 막는다 → safeGet(브라우저 fetch → 허브 POST)
+    const res = await safeGet(api, url, { range: "bytes=0-512" });
     if (!res || !(res.status >= 200 && res.status < 300)) return;
     const v = /\/\/@version\s+(\S+)/.exec(await headText(res))?.[1];
     if (!v || !newer(v, version)) return;

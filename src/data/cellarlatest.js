@@ -1,5 +1,6 @@
 // Dusk Cellar 새 버전 알림 (1.9.0). Cellar가 연결돼 있을 때만, GitHub 최신 릴리스 번호를 읽어 지금 버전과 비교한다.
 // 서버가 git으로 설치됐든 아니든 알 수 있다(적용은 '업데이트 확인' 버튼 또는 설치 파일 다시 실행).
+import { safeGet } from "./safeget.js";
 const API = "https://api.github.com/repos/Pyser08/Dusk-Cellar/releases/latest";
 export const CELLAR_NOTIFIED_KEY = "dusk.cellar.notified";
 
@@ -11,10 +12,7 @@ export const semverNewer = (a, b) => {
 };
 
 export async function latestCellarVersion(api) {
-  const headers = { Accept: "application/vnd.github+json" };
-  let res = null;
-  if (typeof api.nativeFetch === "function") res = await Promise.resolve().then(() => api.nativeFetch(API, { method: "GET", headers })).catch(() => null);
-  if (!res || !(res.status >= 200 && res.status < 300)) res = await fetch(API, { headers, cache: "no-store" }).catch(() => null);
+  const res = await safeGet(api, API);   // 2.4.1: nativeFetch GET은 다른 플러그인 응답까지 5분 막는다
   if (!res || !(res.status >= 200 && res.status < 300)) return null;
   const j = await res.json().catch(() => null);
   const tag = typeof j?.tag_name === "string" ? j.tag_name.replace(/^v/i, "") : null;

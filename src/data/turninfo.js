@@ -4,7 +4,7 @@
 // · 화면(display): 열쇠가 맞는 응답 아래에 접는 블록을 붙인다 (저장된 채팅은 건드리지 않음)
 // RisuBard(bardWiki 있음)에서는 쓰지 않는다. 훅 안에서는 오래 기다리지 않는다(HOST-COMPAT 3-3).
 import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
-import { quietWait, modelFromLogs } from "../engine/turndone.js";
+import { quietWait, modelFromLogs, callFromLogs } from "../engine/turndone.js";
 import { onAux, mergeSide } from "../engine/auxlog.js";
 import { parseRollMarks } from "../engine/fairplay.js";
 import { moveVolatileAfterUser } from "../engine/provider/gemplan.js";
@@ -87,9 +87,16 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
       const css = await d.createElement("style"); await css.setAttribute("x-dusk", "turn-css"); await css.setInnerText(KEYFRAMES);
       const head = await d.querySelector("head") ?? await d.querySelector("body"); if (head) await head.appendChild(css);
     }
-    const [box, det, sum, t, b] = await Promise.all(["div", "details", "summary", "span", "div"].map((x) => d.createElement(x)));
+    const [box, det, sum, t, b, x] = await Promise.all(["div", "details", "summary", "span", "div", "button"].map((x) => d.createElement(x)));
     await sum.setStyleAttribute("cursor:pointer;list-style:none"); await b.setStyleAttribute("padding:2px 0 4px;max-height:40vh;overflow:auto");
     await sum.appendChild(t); await det.appendChild(sum); await det.appendChild(b); await box.appendChild(det);
+    // 신고 #79: 중단한 요청은 응답이 안 와서 '추론 중'이 5분 동안 세지고, 칩이 입력창 위를 가렸다 → × 로 이번 칩을 닫는다(끄기는 홈 › 빠른 설정 › 모델 호출 표시)
+    try {
+      await x.setInnerText("×");   // title 같은 x- 아닌 속성은 호스트가 거절한다(신고 #3)
+      await x.setStyleAttribute("position:absolute;top:1px;right:3px;border:0;background:none;color:inherit;opacity:.7;font:15px/1 system-ui;cursor:pointer;padding:2px 4px");
+      await box.appendChild(x); await t.setStyleAttribute("padding-right:16px");
+      await x.addEventListener("click", () => { stopTick(); chipRemove(); });
+    } catch { /* 닫기 버튼 없이 */ }
     await box.setAttribute("x-dusk", "callchip"); await box.setStyleAttribute(CHIP_CSS);
     return { box, t, b };
   }
@@ -119,8 +126,8 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
     if (!chip || !callShow) return;
     stopTick();
     const lore = loreLast?.(); const names = (lore?.entries ?? []).map((e) => esc(e.n)).filter(Boolean);
-    const cpct = rec.cache ? ` · 캐시 약 ${Math.round(rec.cache.ratio * 100)}%` : "";
-    chipSet(`${rec.aux ? "보조" : "메인"} · ${rec.model || "모델"} · 완료 ${fmtSec(rec.lastAt - rec.startAt)} · 입력 약 ${fmtTokens(rec.inTok ?? 0)} · 출력 약 ${fmtTokens(rec.outTok ?? 0)}${cpct}`, `${rec.cache ? `<div style="margin-top:2px">캐시(어림) · ${esc(cacheLine(rec.cache))}</div>` : ""}<div style="font-weight:700;margin-top:2px">들어간 로어북 ${names.length}개</div>${names.length ? names.map((n) => `<div>· ${n}</div>`).join("") : "<div style='opacity:.7'>없어요</div>"}`);
+    const cpct = rec.cache ? ` · 앞부분 같음 ${Math.round(rec.cache.ratio * 100)}%` : "";   // 2.4.1: 실제 캐시율이 아니다(공급자가 캐시를 안 쓰면 값이 그대로)
+    chipSet(`${rec.aux ? "보조" : "메인"} · ${rec.model || "모델"} · 완료 ${fmtSec(rec.lastAt - rec.startAt)} · 입력 약 ${fmtTokens(rec.inTok ?? 0)} · 출력 약 ${fmtTokens(rec.outTok ?? 0)}${cpct}`, `${rec.cache ? `<div style="margin-top:2px">앞부분 비교(실제 캐시 아님) · ${esc(cacheLine(rec.cache))}<br><span style='opacity:.7'>실제로 캐시에서 읽은 토큰·값은 응답 아래 ⚡ 상자(요청 기록)에 나와요. 앞부분이 같아도 공급자·모델이 캐시를 안 쓰면 값은 그대로예요.</span></div>` : ""}<div style="font-weight:700;margin-top:2px">들어간 로어북 ${names.length}개</div>${names.length ? names.map((n) => `<div>· ${n}</div>`).join("") : "<div style='opacity:.7'>없어요</div>"}`);
     clearTimeout(ui.hide); ui.hide = setTimeout(chipRemove, 15e3);
   }
 
@@ -192,7 +199,10 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
     clearTimeout(quiet); const rec = pending; if (!rec || rec.done) return;
     rec.done = true;
     // 신고 #54: 리스 설정의 모델 이름은 플러그인이 못 읽는다 → 표시를 켰을 때만 요청 기록의 실제 모델 이름으로(권한이 없으면 그대로)
-    if (!rec.model && callShow && typeof api.getFetchLogs === "function" && logsOk !== false) {
+    // 2.4.1: 응답 아래 상자에 실제 캐시 %도 — 같은 요청 기록에서 공급자가 알려 준 입력·캐시 토큰을 읽는다(권한이 없으면 앞부분 비교만)
+    if (callShow && !rec.aux && typeof api.getFetchLogs === "function" && logsOk !== false) {
+      try { const logs = await api.getFetchLogs(); if (logs === null) logsOk = false; else { const c = callFromLogs(logs, (rec.startAt ?? 0) - 2000); if (c) { if (!rec.model && c.model) rec.model = c.model; if (c.input > 0) rec.real = { input: c.input, cached: c.cached }; } } } catch { /* 이름 없이 */ }
+    } else if (!rec.model && callShow && typeof api.getFetchLogs === "function" && logsOk !== false) {
       try { const logs = await api.getFetchLogs(); if (logs === null) logsOk = false; else { const m = modelFromLogs(logs, (rec.startAt ?? 0) - 2000); if (m) rec.model = m; } } catch { /* 이름 없이 */ }
     }
     chipDone(rec); save();

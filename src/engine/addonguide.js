@@ -60,7 +60,7 @@ export const ADDON_GUIDE = `# Dusk Atelier 커스텀 애드온 만들기 (SDK v2
   모양: script 핸들러 \`(text) => 바뀐 text\`, beforeRequest \`(messages, type) => messages\`(type "model"이 본 응답 요청, 배열 [{ role, content }]). 꼭 값을 돌려준다.
   예: 응답 글 바꾸기 → \`await api.addRisuScriptHandler("output", (text) => text.replace(...))\`.
 - 리스 화면에 버튼: \`registerButton({ name, icon, iconType: "html", location: "hamburger"|"chat" }, onClick)\` → id. deactivate에서 \`unregisterUIPart(id)\`.
-- 그 밖: \`nativeFetch(url, { method: "GET" })\`(외부 요청), \`pluginStorage\`(직접 쓰지 말고 ctx.dusk.storage), \`alert\`류는 쓰지 말고 toast.
+- 그 밖: \`nativeFetch\`(외부 요청 — **GET은 쓰지 않는다**: 리스 웹은 GET을 같은 주소로 보내 응답이 5분 캐시되고, 그동안 다른 플러그인의 GET이 모두 그 응답을 받는다. POST API만 쓰거나 \`fetch\`를 쓴다), \`pluginStorage\`(직접 쓰지 말고 ctx.dusk.storage), \`alert\`류는 쓰지 말고 toast.
 - RisuAI·RisuBard·PocketRisu 모두에서 돌게: 없는 함수일 수 있으니 \`api.x?.()\`와 try/catch로 감싼다.
 
 ## 규칙

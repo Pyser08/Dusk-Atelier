@@ -33,8 +33,8 @@ test("모델 호출 표시: 두 번째 요청부터 응답 아래에 캐시(어�
   const t = createTurnInfo(api, { chip: false, now: () => now }); await t.start(); await t.setCallShow(true);
   const hist = [{ role: "system", content: "긴 시스템 ".repeat(50) }, { role: "user", content: "첫 입력" }];
   await t.beforeRequest(hist, "model"); now = 10; await t.onOutput("첫 번째 응답이에요 길게 길게"); await t.settle();
-  assert.ok(!(await t.onDisplay("첫 번째 응답이에요 길게 길게")).includes("캐시(어림)"));
+  assert.ok(!(await t.onDisplay("첫 번째 응답이에요 길게 길게")).includes("앞부분 비교"));
   now = 100; await t.beforeRequest([...hist, { role: "assistant", content: "첫 번째 응답이에요 길게 길게" }, { role: "user", content: "둘째" }], "model");
   now = 110; await t.onOutput("두 번째 응답은 이렇게 나와요"); await t.settle();
-  assert.ok((await t.onDisplay("두 번째 응답은 이렇게 나와요")).includes("캐시(어림)"));
+  assert.ok((await t.onDisplay("두 번째 응답은 이렇게 나와요")).includes("앞부분 비교"));
 });

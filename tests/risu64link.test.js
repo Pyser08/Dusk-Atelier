@@ -76,3 +76,16 @@ test("직접 API 보조 모델(callWriterModel)도 Risu64 난독화를 거쳐 �
     assert.ok(sent.includes("OBF(비밀 원문)"), sent.slice(0, 300));
   } finally { stop(); }
 });
+
+test("신고 #84: 단일 프롬프트 경로는 Risu64가 앞에 넣은 안내문과 원문을 모두 보낸다", async () => {
+  const { joinR64 } = await import("../src/data/pot/llm-client.js");
+  assert.equal(joinR64([{ role: "system", content: "[Inline Token Resolution] 안내" }, { role: "user", content: "본문 x" }], "원문"), "[Inline Token Resolution] 안내\n\n본문 x");
+  assert.equal(joinR64([{ role: "user", content: "바뀐 본문" }], "원문"), "바뀐 본문");
+  assert.equal(joinR64(null, "원문"), "원문");
+});
+
+test("점검 보고 #83: 기록기용 1단계 지침에는 tie| 정의가 한 번만(ties.js 형식)", async () => {
+  const { LINES_STAGE1, LINES_STAGE1_NO_TIE } = await import("../src/engine/memorylines.js");
+  assert.ok(/tie\|A\|B\|/.test(LINES_STAGE1));
+  assert.ok(!/tie\|/.test(LINES_STAGE1_NO_TIE));
+});

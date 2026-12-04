@@ -15,7 +15,7 @@ const wikiDocs = (w) => Object.keys(w?.documents ?? {}).length;
 
 // opts.storage: getItem/setItem/removeItem을 가진 저장소(기본 api.pluginStorage). Dusk Cellar가 있으면 memoryremote.js가
 // 채팅 기억 폴더(dusk.mem.v3.f.*)만 서버로 보낸다(1.8.3).
-export function createMemoryStoreV3(api, { storage } = {}) {
+export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = globalThis } = {}) {
   const ps = storage ?? api.pluginStorage;
   // 웹 리스는 막 켰을 때 'Failed to load plugin storage index'로 읽기가 잠깐 실패할 수 있다. 잠깐 쉬고 두 번 더 읽어 본다.
   const readRetry = async (k) => {
@@ -40,18 +40,47 @@ export function createMemoryStoreV3(api, { storage } = {}) {
     while (raws.size > RAW_MAX) raws.delete(raws.keys().next().value);
     return ent.p;
   };
-  const get = async (k) => parse(await rawGet(k));
+  const get = async (k) => (pend.has(k) ? own(pend.get(k)) : parse(await rawGet(k)));
   // 11-24 성능: 읽기 전용 공유 파싱(같은 원문이면 다시 파싱하지 않음). 받은 값은 여럿이 같이 쓰므로 고치면 안 된다
   const parsed = new Map();   // key → { raw, v }
   const peek = async (k) => {
+    if (pend.has(k)) return pend.get(k);   // 읽기 전용 약속(고치지 말 것)
     const raw = await rawGet(k), hit = parsed.get(k);
     if (hit && hit.raw === raw) return hit.v;
     const v = parse(raw); parsed.delete(k); if (typeof raw === "string") parsed.set(k, { raw, v });
     while (parsed.size > RAW_MAX) parsed.delete(parsed.keys().next().value);
     return v;
   };
+  // 점검 보고(#83) 2-1: 한 턴에 여러 기능이 각자 updateFolder를 불러 폴더(수 MB)와 인덱스를 통째로 8번씩 썼다.
+  // deferMs > 0이면 폴더·인덱스 쓰기를 메모리에 모았다가 잠시 뒤 키마다 한 번만 쓴다. 모이는 동안 읽기는 모인 값을 본다.
+  // 쓰기 실패는 다음 updateFolder/updateIndex에서 한 번 알린다(예전처럼 용량 부족을 사용자에게 보이게).
+  const pend = new Map();   // key → 저장할 값(저장소가 가진 객체)
+  let flushT = null, flushing = null, lastErr = null;
+  const own = (v) => (v && typeof v === "object" ? structuredClone(v) : v);
+  async function flush() {
+    if (flushT) { (timers.clearTimeout ?? clearTimeout)(flushT); flushT = null; }
+    if (flushing) await flushing;
+    if (!pend.size) return;
+    flushing = (async () => {
+      const keys = [...pend.keys()].sort((a, b) => (a === INDEX_KEY) - (b === INDEX_KEY));   // 인덱스는 마지막에(중간에 끊겨도 폴더가 먼저)
+      for (const k of keys) {
+        if (!pend.has(k)) continue;
+        const v = pend.get(k); pend.delete(k);
+        try { await setNow(k, v); } catch (e) { lastErr = e; if (!pend.has(k)) pend.set(k, v); }
+      }
+    })().finally(() => { flushing = null; });
+    await flushing;
+  }
+  const schedule = () => { if (flushT || !deferMs) return; flushT = (timers.setTimeout ?? setTimeout)(() => { flushT = null; flush().catch(() => {}); }, deferMs); flushT?.unref?.(); };
+  try { globalThis.document?.addEventListener?.("visibilitychange", () => { if (globalThis.document.visibilityState === "hidden") flush().catch(() => {}); }); } catch { /* 문서 없음 */ }
+  const takeErr = () => { const e = lastErr; lastErr = null; if (e) throw e; };
   const sizeMB = (str) => (str.length * 2 / 1048576).toFixed(2);  // 브라우저 저장소 기준(UTF-16) 대략값
-  const set = async (k, v) => {
+  const set = async (k, v, { defer = false } = {}) => {
+    if (defer && deferMs > 0) { raws.delete(k); parsed.delete(k); pend.set(k, v); schedule(); return true; }
+    pend.delete(k);
+    return setNow(k, v);
+  };
+  const setNow = async (k, v) => {
     raws.delete(k); parsed.delete(k);
     // 일부 호스트는 실패를 throw 대신 false로 알린다 → 저장 실패로 처리(버그 1: 실패를 성공으로 보고 계속 진행하던 문제)
     // 실패하면 어떤 키가 얼마나 컸는지 같이 알린다(장편에서 용량 한도 제보를 바로 판단하려고).
@@ -63,24 +92,25 @@ export function createMemoryStoreV3(api, { storage } = {}) {
       return r;
     } finally { raws.delete(k); }
   };
-  const rm = (k) => { raws.delete(k); parsed.delete(k); return ps.removeItem(k); };
+  const rm = (k) => { pend.delete(k); raws.delete(k); parsed.delete(k); return ps.removeItem(k); };
 
   // 직접 바꾸지 않은 기억 넣기 토큰은 기본값을 따라간다(settings.edited = 직접 바꾼 키)
   const withFollow = (idx) => { idx.settings.edited = followDefaults(idx.settings, DEFAULT_SETTINGS, idx.settings.edited, DUSK_FOLLOW); return idx; };
   let idxPeek = null;
   const readIndex = async () => indexOf(await get(INDEX_KEY));
+  const readIndexOwn = async () => (pend.has(INDEX_KEY) ? own(pend.get(INDEX_KEY)) : readIndex());   // 모인 값의 사본(fn이 중간에 실패해도 모인 값은 그대로)
   const indexOf = (raw) => {
     if (!raw || raw.v !== V3) return withFollow(migrateIndex(newIndex()));
     const base = newIndex();
     // v3.1(rev 1): 리수폿 설정·봇별/인물별 끄기 칸을 채운다. 켜져 있던 것은 그대로다(memoryswitch.js)
     return withFollow(migrateIndex({ ...base, ...raw, settings: { ...base.settings, ...raw.settings, inject: { ...base.settings.inject, ...raw.settings?.inject }, loreRef: { ...base.settings.loreRef, ...raw.settings?.loreRef }, model: { ...base.settings.model, ...raw.settings?.model }, flow: { ...base.settings.flow, ...raw.settings?.flow } }, bots: raw.bots ?? {}, folders: raw.folders ?? {}, status: { ...base.status, ...raw.status }, pot: { ...base.pot, ...raw.pot } }));
   };
-  const writeFolder = async (idx, folder) => {
+  const writeFolder = async (idx, folder, defer = false) => {
     for (const p of Object.values(folder.people)) p.records = pruneRecords(p.records ?? [], idx.settings.personCap);
     const id = folderIdOf(folder.chaId, folder.chatId);
-    await set(FOLDER_PREFIX + id, folder);
+    await set(FOLDER_PREFIX + id, folder, { defer });
     idx.folders[id] = { chaId: folder.chaId, chatId: folder.chatId, updatedAt: Date.now(), counts: { ...countsOf(folder), wiki: wikiDocs(folder.wiki) } };
-    await set(INDEX_KEY, idx);
+    await set(INDEX_KEY, idx, { defer });
     return id;
   };
   const readFolder = async (chaId, chatId) => { const f = await get(FOLDER_PREFIX + folderIdOf(chaId, chatId)); return f?.v === V3 ? f : null; };
@@ -90,23 +120,25 @@ export function createMemoryStoreV3(api, { storage } = {}) {
   // 기억 흐름 런타임의 사본이 모르면 방금 만든 문서를 AI 도구가 못 찾는다(v1.7.0).
   const wikiListeners = new Set();
   return {
-    serial,
+    serial: (fn) => serial(async () => { await flush(); return fn(); }),   // 밖(memoryremote 등)에서 저장소를 직접 만지기 전에 모인 쓰기부터
     // 원문 캐시 비우기(저장 위치가 바뀌었을 때)
     dropCache: () => { raws.clear(); parsed.clear(); idxPeek = null; },
     getIndex: () => readIndex(),
     // 신고 #11: 읽기 전용 인덱스(같은 원문이면 해석·변환을 다시 하지 않음). 받은 값을 고치면 안 된다
-    peekIndex: async () => { const raw = await rawGet(INDEX_KEY); if (typeof raw !== "string") return readIndex(); if (idxPeek?.raw !== raw) idxPeek = { raw, v: indexOf(parse(raw)) }; return idxPeek.v; },
-    updateIndex: (fn) => serial(async () => { const idx = await readIndex(); const r = await fn(idx); await set(INDEX_KEY, idx); return r; }),
+    flush: () => serial(flush),
+    peekIndex: async () => { if (pend.has(INDEX_KEY)) return pend.get(INDEX_KEY); const raw = await rawGet(INDEX_KEY); if (typeof raw !== "string") return readIndex(); if (idxPeek?.raw !== raw) idxPeek = { raw, v: indexOf(parse(raw)) }; return idxPeek.v; },
+    updateIndex: (fn) => serial(async () => { takeErr(); const idx = await readIndexOwn(); const r = await fn(idx); await set(INDEX_KEY, idx, { defer: true }); return r; }),
     getFolder: readFolder,
     peekFolder: async (chaId, chatId) => { const f = await peek(FOLDER_PREFIX + folderIdOf(chaId, chatId)); return f?.v === V3 ? f : null; },   // 읽기 전용(고치지 말 것)
     onWikiWritten: (fn) => { wikiListeners.add(fn); return () => wikiListeners.delete(fn); },
     // 임계구역 안에서 읽고-수정-쓰기. LLM 호출은 이 밖에서 할 것. opts.fromRuntime: 런타임이 자기 사본을 저장하는 쓰기(알리지 않음)
     updateFolder: (chaId, chatId, fn, init = {}, opts = {}) => serial(async () => {
-      const idx = await readIndex();
-      const folder = (await readFolder(chaId, chatId)) ?? blank(chaId, chatId, init);
+      takeErr();
+      const idx = await readIndexOwn(), fk = FOLDER_PREFIX + folderIdOf(chaId, chatId);
+      const folder = (pend.has(fk) ? own(pend.get(fk)) : await readFolder(chaId, chatId)) ?? blank(chaId, chatId, init);
       const wiki0 = folder.wiki, rev0 = wiki0?.revision;
       const r = await fn(folder, idx);
-      await writeFolder(idx, folder);
+      await writeFolder(idx, folder, true);
       if (!opts.fromRuntime && folder.wiki && (folder.wiki !== wiki0 || folder.wiki.revision !== rev0)) for (const l of wikiListeners) { try { l(String(chaId), String(chatId)); } catch { /* 알림 실패는 저장에 영향 없음 */ } }
       return r;
     }),

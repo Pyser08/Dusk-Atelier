@@ -163,15 +163,17 @@ export function createRelMapCanvas({ stage, canvas, ctrlsEl, legendEl, tipEl, wi
     const now = performance.now(), off = (a, b, e = 0.05) => Math.abs(a - b) > e;
     if (now < wakeUntil || st.springUntil || wave || st.drag || pinch) return "move";
     if (st.flat !== st.flatT) return "move";
-    if (!st.flat && (st.vyaw || st.vp || (st.sel ? !reduce : st.spin))) return "move";
-    if (!reduce && nodes.some((n) => n.persona)) return "move";
+    // 점검 보고(#83) 2-4: 자동 회전·고른 인물 돌기·옛 페르소나 돌기·반짝임은 마지막으로 만진 뒤 8초까지만(예전엔 열어 두면 초당 60번 쉬지 않고 그렸다)
+    const lively = now < calmAt;
+    if (!st.flat && (st.vyaw || st.vp || (lively && (st.sel ? !reduce : st.spin)))) return "move";
+    if (lively && !reduce && nodes.some((n) => n.persona)) return "move";
     if (nodes.some((n) => off(n.x, n.tx) || off(n.y, n.ty) || off(n.z, n.tz) || (n.pop ?? 1) < 1)) return "move";
     if (off(cam.x, tgt.x) || off(cam.y, tgt.y) || off(cam.z, tgt.z) || off(cam.zm, tgt.zm, 0.002)) return "move";
-    return !reduce && (edges.some((e) => e.rc && e._al > 0.01) || (st.hl && Object.keys(curTS).length)) ? "pulse" : "idle";
+    return lively && !reduce && (edges.some((e) => e.rc && e._al > 0.01) || (st.hl && Object.keys(curTS).length)) ? "pulse" : "idle";
   }
-  let tgt = { x: 0, y: 0, z: 0, zm: 1 }, wakeUntil = 0, sleepT = null;
+  let tgt = { x: 0, y: 0, z: 0, zm: 1 }, wakeUntil = 0, sleepT = null, calmAt = performance.now() + 8000;
   const wait = (fn, ms) => (win.setTimeout ?? setTimeout)(fn, ms), unwait = (x) => (win.clearTimeout ?? clearTimeout)(x);
-  function wake(ms = 300) { wakeUntil = Math.max(wakeUntil, performance.now() + ms); if (sleepT !== null && running && !destroyed) { unwait(sleepT); sleepT = null; win.requestAnimationFrame(loop); } }
+  function wake(ms = 300) { calmAt = Math.max(calmAt, performance.now() + 8000); wakeUntil = Math.max(wakeUntil, performance.now() + ms); if (sleepT !== null && running && !destroyed) { unwait(sleepT); sleepT = null; win.requestAnimationFrame(loop); } }
   function draw(t) {
     if ((frameN++ % 30) === 0) readTH();
     const r0 = stage.getBoundingClientRect();

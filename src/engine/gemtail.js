@@ -69,7 +69,7 @@ const GEM_CALL = /\/models\/gemini[^/:?]*:(streamGenerateContent|generateContent
 const GEN4_NAME = /(^|\/)gemini-4|hydrogen|argon|carbon|neon/i;   // 개인 프록시도 알아보게 경로로 판정. gemma는 캐시 이득을 확인하지 못해 뺌
 const lastNum = (s, k) => { const all = [...String(s ?? "").matchAll(new RegExp(`"${k}"\\s*:\\s*(\\d+)`, "g"))]; return all.length ? Number(all.at(-1)[1]) : null; };
 // 응답에 적힌 실제 토큰: Gemini · Anthropic(읽기·쓰기가 따로) · OpenAI 호환
-function usageIn(res) {
+export function usageIn(res) {
   const g = lastNum(res, "promptTokenCount"); if (g != null) return { input: g, cached: lastNum(res, "cachedContentTokenCount") ?? 0 };
   const rd = lastNum(res, "cache_read_input_tokens"), wr = lastNum(res, "cache_creation_input_tokens"), i = lastNum(res, "input_tokens");
   if (i != null && (rd != null || wr != null)) return { input: i + (rd ?? 0) + (wr ?? 0), cached: rd ?? 0 };

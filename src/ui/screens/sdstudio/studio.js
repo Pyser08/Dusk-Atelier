@@ -1304,11 +1304,19 @@ export async function openAssetStudio(ctx, target, sd) {
       chars: s.chars.filter((x) => x.on), vibes: await vibesFor(s.sampling.model), refs: await refsFor(s.sampling.model) });
     return { body, meta: { cid: c.id, sid: sc.id, seed: body.parameters.seed, prompt, w: width, h: height } };
   }
+  // 점검 보고(#83) 1-3: 그림은 받았는데 저장만 실패하면 재시도가 생성부터 다시 해 Anlas가 또 나갔다 → 받은 그림을 들고 있다가 저장만 다시
+  const gotImage = new WeakMap();
   async function generateJob(job, k, token) {
-    const b = await bodyFor(job, k);
-    if (!b) return;
-    const data = await sd.image(b.body, { signal: q.ctl?.signal, token });
+    let hold = gotImage.get(job);
+    if (!hold) {
+      const b = await bodyFor(job, k);
+      if (!b) return;
+      hold = { b, data: await sd.image(b.body, { signal: q.ctl?.signal, token }) };
+      gotImage.set(job, hold);
+    }
+    const { b, data } = hold;
     const path = await sd.saveAsset(data);
+    gotImage.delete(job);
     S.remember(path, data);
     const m = b.meta;
     S.set(P.addImage(proj, m.cid, m.sid, { path, seed: m.seed, prompt: m.prompt, w: m.w, h: m.h }), { undo: false });

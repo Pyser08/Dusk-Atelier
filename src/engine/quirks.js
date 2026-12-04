@@ -61,8 +61,23 @@ export function echoCover(response, input) {
   return grams.size ? hit / grams.size : 0;
 }
 
+// 점검 보고(#83) 2-5: 표 계산(응답×입력 글자 수, 6천×2천이면 1,200만 번)은 요청 전에 돌기엔 무겁다.
+// 알고 싶은 건 'ECHO_LEN자 이상 겹치는가'뿐 → 입력의 ECHO_LEN자 조각 집합으로 찾고, 찾았을 때만 늘려 본다.
+export function overlapAtLeast(a, b, L) {
+  const x = squash(a), y = squash(b);
+  if (!x || !y || y.length < L || x.length < L) return "";
+  const grams = new Set(); for (let j = 0; j + L <= y.length; j++) grams.add(y.slice(j, j + L));
+  let best = "";
+  for (let i = 0; i + L <= x.length; i++) {
+    if (!grams.has(x.slice(i, i + L))) continue;
+    let n = L; while (i + n < x.length && y.includes(x.slice(i, i + n + 1))) n++;
+    if (n > best.length) best = x.slice(i, i + n);
+    i += n - 1;
+  }
+  return best;
+}
 export function echoHit(response, input) {
-  const s = longestOverlap(response, input);
+  const s = overlapAtLeast(response, input, ECHO_LEN);
   return s.length >= ECHO_LEN || echoCover(response, input) >= ECHO_COVER ? { id: "echo", kind: "echo", name: "입력 메아리", count: s.length, hint: "Do not restate the user's lines or narration; respond to them with new content." } : null;
 }
 

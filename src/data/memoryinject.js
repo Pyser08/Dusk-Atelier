@@ -39,6 +39,7 @@ import { loadPrimaryUserName } from "./usernames.js";
 import { parseDay, annotateDates, annotateBlock } from "../engine/reldate.js";
 import { storyDateFromText } from "../engine/pot/cycle-tracking.js";
 import { buildChunks, lexScores, rrf, mixRank, timeBoost, asksTime, sceneDates, assemble, RAW_TITLE } from "../engine/rawrecall.js";
+import { readChar, readChat } from "./apiread.js";
 
 // onRequest: 메인 모델 요청 직전에 부른다(기다리지 않음). 러너가 '다음 입력 때 직전 응답 확정'을 시작하는 데 쓴다.
 // 2.2.2 의미 검색 질의: 사용자의 마지막 말이 중심이다(직전 응답까지 섞으면 질문의 뜻이 흐려진다). 말이 아주 짧으면 직전 응답 끝부분을 조금 붙인다.
@@ -63,7 +64,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   async function current() {
     const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex();
     if (!(ci >= 0) || !(ti >= 0)) return null;
-    const character = await api.getCharacterFromIndex(ci), chat = await api.getChatFromIndex(ci, ti);
+    const character = await readChar(api, ci), chat = await readChat(api, ci, ti);   // 점검 보고(#83) 2-2: 읽기 전용 → 공유 캐시(3초)
     return character && chat ? { ci, ti, character, chat } : null;
   }
   // 기억 강화: 이번 요청에 실제로 들어간 기록의 사용 횟수(u)와 마지막 사용 위치(lu)를 올린다. 요청을 막지 않게 기다리지 않는다.

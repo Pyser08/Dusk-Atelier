@@ -36,3 +36,11 @@ test("비용: 캐시 아낀 값·생각 토큰·캐시 쓰기", () => {
   assert.equal(costOf({ input: 1, cached: 0, out: 1 }, null), null);
 });
 test("돈 표시", () => { assert.equal(money(0.00245), "$0.0025"); assert.equal(money(1.234), "$1.23"); assert.equal(money(null), "-"); });
+
+test("캐시 쓰기 값(1.25배)을 빼고 아낀 값을 낸다 — 쓰기만 많으면 음수", async () => {
+  const { costOf } = await import("../src/engine/costcalc.js");
+  const P = { id: "anthropic/claude", prompt: 3e-6, completion: 15e-6, cacheRead: 0.3e-6, cacheWrite: 3.75e-6 };
+  const c = costOf({ input: 10000, cached: 0, cacheWrite: 9000, out: 0 }, P);
+  assert.ok(c.saved < 0);
+  assert.ok(Math.abs(c.saved + 9000 * 0.75e-6) < 1e-12);
+});

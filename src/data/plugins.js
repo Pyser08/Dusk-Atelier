@@ -1,4 +1,5 @@
 import { dbRead } from './dbcache.js';
+import { safeGet } from './safeget.js';
 // 플러그인 탭 데이터 계층 — DA Interop v1 호스트 + 플러그인 관리
 // 규격: https://github.com/Pyser08/dusk-atelier-interop
 // 공식 API(getDatabase / setDatabaseLite / pluginStorage / nativeFetch)만 쓴다.
@@ -187,10 +188,8 @@ export async function checkUpdates(api, plugins) {
   const out = {};
   await Promise.all(plugins.filter((p) => /^https:\/\//.test(p.updateURL)).map(async (p) => {
     const url = `${p.updateURL}${p.updateURL.includes("?") ? "&" : "?"}t=${Math.floor(Date.now() / 6e4)}`;
-    const headers = { Range: "bytes=0-1024" };
-    let res = null;
-    if (typeof api.nativeFetch === "function") res = await Promise.resolve().then(() => api.nativeFetch(url, { method: "GET", headers })).catch(() => null);
-    if (!res || !(res.status >= 200 && res.status < 300)) res = await fetch(url, { headers, cache: "no-store" }).catch(() => null);
+    // 2.4.1: nativeFetch GET은 다른 플러그인 응답까지 5분 막는다 → safeGet(허브는 GitHub·jsDelivr 주소만 대신 받는다)
+    const res = await safeGet(api, url, { range: "bytes=0-1024" });
     if (!res || !(res.status >= 200 && res.status < 300)) {
       out[p.name] = { error: true };
       return;
