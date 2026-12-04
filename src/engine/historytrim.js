@@ -45,6 +45,30 @@ export function storyBlock(scenes, until, { maxChars = 20000 } = {}) {
   const head = `${STORY_MARK}\nEarlier events of this chat, in order (the messages themselves were removed to save space):`;
   return [head, folded ? `- (${folded} earlier scenes omitted)` : "", ...lines].filter(Boolean).join("\n");
 }
+// 신고 #95 캐시: 리스가 최대 컨텍스트에 맞추려고 옛 대화를 이미 잘라 냈으면(Dusk 경계 until보다 뒤까지), 리스는 매 턴 한 칸씩 더 잘라
+// 요청 앞부분이 매번 바뀌고 Dusk는 뺄 게 없어 '찾지 못해'가 떴다 → 리스가 자른 자리보다 뒤의 묶음(step턴) 경계까지 Dusk가 뺀다.
+// 그러면 리스 자리가 그 경계를 넘을 때까지(step턴 동안) 첫 대화가 그대로라 캐시가 이어진다. 요약(coveredAt)·남길 턴(keepTurns)은 지킨다.
+// → 새 until(안 올리면 그대로)
+export function riseUntil(reqMsgs, chatMsgs, until, { keepTurns = 20, step = 1, coveredAt = -1, textOf = extractMessageText } = {}) {
+  if (!Array.isArray(reqMsgs) || !Array.isArray(chatMsgs) || !(until >= -1)) return until;
+  const hay = norm(reqMsgs.map((m) => contentText(m)).join("\n"));
+  const users = []; chatMsgs.forEach((m, i) => { if (isUserMessage(m)) users.push(i); });
+  if (users.length <= keepTurns) return until;
+  const cut = users[users.length - keepTurns];
+  // 요청에 남은 가장 오래된 채팅 글(리스는 앞에서부터 자르므로 있음/없음이 한 번만 바뀐다 → 긴 글만 골라 이분 탐색)
+  const probe = []; for (let i = Math.max(0, until + 1); i < cut; i++) { const t = norm(textOf(chatMsgs[i])); if (t.length >= 30) probe.push([i, t.slice(0, 80)]); }
+  if (!probe.length || hay.includes(probe[0][1])) return until;   // Dusk 경계 바로 뒤 글이 요청에 있음 = 리스가 더 자르지 않음
+  let lo = 0, hi = probe.length;   // 처음으로 요청에 있는 probe 자리
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (hay.includes(probe[mid][1])) hi = mid; else lo = mid + 1; }
+  const first = lo < probe.length ? probe[lo][0] : cut;
+  const st = Math.max(1, Math.floor(step) || 1);
+  for (let b = st; b < users.length; b += st) {
+    if (users[b] < first) continue;
+    if (users.length - b < keepTurns || users[b] - 1 > coveredAt) return until;   // 남길 턴·요약 안 된 글은 빼지 않는다
+    return Math.max(until, users[b] - 1);
+  }
+  return until;
+}
 // 신고 #95: 줄거리 블록 자리. 예전엔 '맨 앞 system 글들 바로 뒤'였는데, 지침을 user 칸으로 보내는 프리셋에선 지침(수만 토큰) 앞에 들어가
 // 블록이 바뀌거나 빠질 때마다 그 뒤 전부가 캐시를 잃었다 → 뺀 자리, 즉 남긴 첫 대화가 들어 있는 칸 바로 앞에 둔다.
 // 그 칸을 못 찾으면 마지막 user 칸 앞(캐시 앞부분을 건드리지 않는 쪽). → 넣을 위치(index)

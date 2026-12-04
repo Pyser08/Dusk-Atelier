@@ -34,7 +34,7 @@ import { folderIdOf } from "./memorystore.js";
 import { chatKeyOf } from "../engine/chatkey.js";
 import { untail } from "../engine/gemtail.js";
 import { createGemTail } from "./gemtail.js";
-import { trimCovered, trimUntil, gateProcess, trimSaved, stickyUntil, storyBlock, storyIndex } from "../engine/historytrim.js";
+import { trimCovered, trimUntil, gateProcess, trimSaved, stickyUntil, storyBlock, storyIndex, riseUntil } from "../engine/historytrim.js";
 import { loadPrimaryUserName } from "./usernames.js";
 import { parseDay, annotateDates, annotateBlock } from "../engine/reldate.js";
 import { storyDateFromText } from "../engine/pot/cycle-tracking.js";
@@ -224,7 +224,10 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       // 2.2.11: process 훅이 달려 있으면 리스가 이미 번호로 뺐다(아래는 훅이 없는 환경의 예비 — 요청 글 앞부분 맞추기)
       if (c.trim && procOn) dropped = Math.max(0, trimState.from);
       else if (c.trim) { try { // 신고 #50 B1 캐시: 시간 제한에 걸리면 확인한 개수를 채팅별로 기억해, 경계가 같은 동안 매 턴 같은 결과로(캐시 유지). 경계가 옮겨지면 다시 잰다
-        const tk = `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`, tu = boundary(cur.chat.message ?? [], tk, c.trim, c.coveredAt, c.inj ?? {}), memo = trimMemo.get(tk), lim = memo && memo.until === tu ? memo.limit : null;
+        const tk = `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`, tu0 = boundary(cur.chat.message ?? [], tk, c.trim, c.coveredAt, c.inj ?? {}),
+          tu = riseUntil(messages, cur.chat.message ?? [], tu0, { keepTurns: c.trim, step: c.trim, coveredAt: c.coveredAt });   // 신고 #95: 리스가 이미 더 잘랐으면 묶음 경계까지
+        if (tu !== tu0) { heldUntil.set(tk, { until: tu, keep: c.trim }); const said = `${tk}|${tu}`; if (!riseSaid.has(said)) { riseSaid.add(said); if (riseSaid.size > 60) riseSaid.clear(); logEvent({ area: "기억 넣기", title: "리스가 최대 컨텍스트로 옛 대화를 자르고 있어서, 묶음 경계까지 빼 캐시를 지켜요" }); } }
+        const memo = trimMemo.get(tk), lim = memo && memo.until === tu ? memo.limit : null;
         const r = trimCovered(messages, cur.chat.message ?? [], { keepTurns: c.trim, step: c.trim, coveredAt: c.coveredAt, limit: lim, until: tu }); send = r.messages; dropped = r.dropped;
         if (lim == null) { if (r.timedOut) { trimMemo.set(tk, { until: tu, limit: r.checked }); if (trimMemo.size > 30) trimMemo.delete(trimMemo.keys().next().value); logEvent({ area: "기억 넣기", title: "옛 대화 빼기 시간 제한에 닿아 나머지는 그대로 보냈어요(다음 묶음 경계까지 같은 양만 빼서 캐시를 지켜요)" }); } else trimMemo.delete(tk); }
         // 11-22: 뺄 옛 대화가 있는데 하나도 못 뺐으면(요청 글 모양이 달라 못 찾음) 기록에 알린다
@@ -263,6 +266,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   }
   // 요약된 옛 대화 빼고 보내기(2.2.11, HypaPlus 방식): 리스 처리 단계(process)에서 분석이 끝난 옛 메시지를 번호(chat_index)로 뺀다.
   // 요청 글 모양과 상관없이 빠진다. 메시지마다 불리므로 경계는 한 번 구해 2초 동안 같이 쓴다.
+  const riseSaid = new Set();   // 신고 #95: 묶음 경계로 올린 기록(같은 경계는 한 번만 알림)
   let procOn = false, trimState = { at: 0, from: -1, p: null };
   const heldUntil = new Map(), lastAt = new Map(), storyMemo = new Map();   // 주입기마다(채팅별)
   function boundary(msgs, key, keep, coveredAt, inj) {
