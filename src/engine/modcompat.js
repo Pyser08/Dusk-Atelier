@@ -20,16 +20,18 @@ export const assetNames = (list) => (Array.isArray(list) ? list : []).map(nameOf
 
 // 봇 에셋과 켜진 모듈 에셋으로 이름 등록부를 만든다. 봇이 이미 가진 이름은 모듈 쪽에서 뺀다(봇 것은 원래대로 그려짐).
 export function buildRegistry({ botAssets = [], modules = [] } = {}) {
-  const bot = new Map(), mod = new Map();
-  for (const n of assetNames(botAssets)) { const k = keyOf(n); if (k && !bot.has(k)) bot.set(k, n); }
+  const bot = new Map(), mod = new Map(), botLit = new Set(), lit = new Map();
+  for (const n of assetNames(botAssets)) { const k = keyOf(n); botLit.add(n.trim().toLowerCase()); if (k && !bot.has(k)) bot.set(k, n); }
   for (const m of modules ?? []) {
     for (const n of assetNames(m?.assets)) {
-      const k = keyOf(n);
+      const k = keyOf(n), l = n.trim().toLowerCase(), v = { name: n, moduleId: m?.id ?? "", moduleName: m?.name ?? "" };
+      // 리스는 이름 그대로(소문자) 찾는다 → 확장자·형식만 다른 같은 이름이 여러 모듈에 있어도 각자의 실제 이름을 기억한다(신고 #92)
+      if (l && !botLit.has(l) && !lit.has(l)) lit.set(l, v);
       if (!k || bot.has(k) || mod.has(k)) continue;
-      mod.set(k, { name: n, moduleId: m?.id ?? "", moduleName: m?.name ?? "" });
+      mod.set(k, v);
     }
   }
-  return { bot, mod, subjects: groupSubjects([...mod.values()].map((v) => v.name)) };
+  return { bot, mod, botLit, lit, subjects: groupSubjects([...mod.values()].map((v) => v.name)) };
 }
 
 // ---------- 정규식 스크립트 ----------
@@ -136,10 +138,12 @@ export function findTags(text, shapes) {
 
 // 이름 → 모듈 에셋. 정확히 맞지 않으면 같은 인물(주제)의 가장 가까운 변형으로(오타·없는 표정 대비).
 export function resolveName(raw, reg) {
-  const k = keyOf(raw);
-  if (!k || reg.bot.has(k)) return null;
+  const k = keyOf(raw), l = String(raw ?? "").trim().toLowerCase();
+  if (reg.lit?.has(l)) return { ...reg.lit.get(l), exact: true };   // 실제 모듈 에셋 이름과 글자 그대로 같을 때만 '정확'
+  if (!k || reg.bot.has(k) || reg.botLit?.has(l)) return null;
   const hit = reg.mod.get(k);
-  if (hit) return { ...hit, exact: true };
+  // 확장자·공백/밑줄만 다르면 리스가 못 찾으므로 실제 이름으로 고친다(예전엔 정확으로 보고 그대로 둬서 이미지가 안 떴다)
+  if (hit) return { ...hit, exact: String(hit.name).trim().toLowerCase() === l };
   let best = null;
   for (const sub of reg.subjects ?? []) {
     const sk = keyOf(sub.name);
@@ -270,9 +274,10 @@ function renameIn(h, name) {
   const cap = h.m[+g[1]];
   if (!cap) return h.text;
   const at = h.text.indexOf(cap);
-  const base = String(name).replace(MEDIA_EXT, "");
-  const keepExt = MEDIA_EXT.test(cap) ? cap.match(MEDIA_EXT)[0] : "";
-  return at < 0 ? h.text : h.text.slice(0, at) + base + keepExt + h.text.slice(at + cap.length);
+  // 태그에 확장자가 있었으면 실제 에셋 이름 전체(그 에셋의 확장자)로 — 태그의 .png를 남기면 .webp 에셋을 못 찾는다(신고 #92).
+  // 확장자가 없었으면 봇 정규식이 붙이는 꼴일 수 있어 이름만 바꾼다.
+  const next = MEDIA_EXT.test(cap) ? String(name) : String(name).replace(MEDIA_EXT, "");
+  return at < 0 ? h.text : h.text.slice(0, at) + next + h.text.slice(at + cap.length);
 }
 // 감쌀 필요가 있나: 봇의 응답 수정 정규식이 태그를 바꾸거나 지우면 감싼다. 살짝 감싼 것도 건드리면 단단히 감싼다.
 export function guardFor(tag, scripts, shapes = null, raw = "") {

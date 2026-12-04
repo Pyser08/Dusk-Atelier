@@ -431,3 +431,24 @@ test("감지 변수: 설정 변수(lang 등)·봇이 읽는 변수는 인물처�
   const bot = { customscript: [{ in: "x", out: "{{getvar::Panel Mode}}", type: "editdisplay" }], defaultVariables: "lang=1" };
   assert.deepEqual(managedNames({ modules: [mod], bot }).map((m) => m.name), ["Hero Kim"]);
 });
+
+test("신고 #92: 확장자·형식이 다른 모듈이 섞여도 실제 에셋 이름으로 고친다", async () => {
+  const { buildContext, protectOutput, prepareDisplay, resolveName } = await import("../src/engine/modcompat.js");
+  const ctx = buildContext({ botAssets: [], modules: [
+    { id: "a", assets: [["해나_smile.webp", ""]] },
+    { id: "b", assets: [["Hana-cry.png", ""], ["해나_smile.png", ""]] },
+  ] });
+  // 글자 그대로 같은 이름은 그 모듈 것을 정확히
+  assert.equal(resolveName("해나_smile.png", ctx.reg).name, "해나_smile.png");
+  assert.equal(resolveName("해나_smile.png", ctx.reg).exact, true);
+  // 확장자만 다르면 정확이 아니다 → 실제 이름으로
+  const r = resolveName("해나 smile.jpg", ctx.reg);
+  assert.equal(r.exact, false);
+  const disp = prepareDisplay('<img src="해나 smile.jpg">', ctx);
+  assert.ok(/해나_smile\.(webp|png)/.test(disp), disp);
+  assert.ok(!disp.includes("smile.jpg"), disp);
+  // 리스 기본 꼴도 확장자가 틀리면 고친다
+  const d2 = prepareDisplay("{{img::해나 smile}}", ctx);
+  assert.ok(/\{\{img::해나_smile\.(webp|png)\}\}/.test(d2), d2);
+  assert.equal(protectOutput("x", ctx).text, "x");
+});
