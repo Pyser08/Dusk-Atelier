@@ -67,3 +67,11 @@ test("메아리: 말을 조금 바꿔 되풀이해도 걸림, 짧은 입력·다
 test("꼬리 버릇: 사이에 말이 끼어도 걸림", () => {
   assert.equal(lexicalHits(["꼬리가 미친 듯이 흔들렸다", "꼬리가 프로펠러처럼", "꼬리가 살랑살랑"])[0].id, "tail");
 });
+
+test("점검 보고 #83: overlapAtLeast는 표 계산과 같은 답(기준 길이 이상일 때)", async () => {
+  const { overlapAtLeast } = await import("../src/engine/quirks.js");
+  const inp = "그녀는 천천히 문을 열고 방 안으로 걸어 들어갔다 그리고 창밖을 보았다";
+  const res = "답: 그녀는 천천히 문을 열고 방 안으로 걸어 들어갔다. 다른 이야기";
+  assert.equal(overlapAtLeast(res, inp, 18), longestOverlap(res, inp));
+  assert.equal(overlapAtLeast("짧은 글", inp, 18), "");
+});

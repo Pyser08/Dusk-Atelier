@@ -84,8 +84,9 @@ export async function flowSections(ctx, host, { redraw, part = "all" }) {
         : h("p", { class: "rb-muted rb-mem-formula" }, "정성 판단만 적용해요. 보관된 점수는 쓰지 않아요."));
     if (c.detail === "register") return h("div", null,
       h("div", { class: "rb-mem-field" }, h("span", null, "말투가 바뀌면"), segmented([["ask", "확인 후 적용"], ["auto", "자동 적용"]], f.change ?? "ask", (v) => set("change", v), "말투 변경")),
-      h("div", { class: "rb-mem-field" }, h("span", null, "말투 다변화"), segmented([["off", "끔"], ["on", "켬"]], f.variety === "off" || !f.variety ? "off" : "on", (v) => set("variety", v === "off" ? "off" : "on"), "말투 다변화")),
-      numRow("조짐 횟수", f.signLimit ?? 3, (n) => set("signLimit", n), { min: 1, max: 10, def: 3 }));
+      h("div", { class: "rb-mem-field" }, h("span", null, "말투 다변화"), segmented([["off", "끔"], ["one", "켬"], ["two", "켬 + 조짐"]], ["one", "two"].includes(f.variety) ? f.variety : "off", (v) => set("variety", v), "말투 다변화")),
+      // 점검 보고(#83) 1-4: 예전엔 'on'·최대 10을 써서 검사(off|one|two, 1~9)에 걸려 저장되지 않았다
+      numRow("조짐 횟수", f.signLimit ?? 3, (n) => set("signLimit", n), { min: 1, max: 9, def: 3 }));
     if (c.detail === "perception") return h("div", { class: "rb-mem-field" }, h("span", null, "정체·비밀 인식"), segmented([["off", "끔"], ["light", "라이트"], ["on", "켬"]], f.mode ?? "on", (v) => set("mode", v), "인식"));
     return null;
   };

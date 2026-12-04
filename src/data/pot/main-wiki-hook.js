@@ -19,6 +19,8 @@ import { recentStageMessages, stageContextCount } from '../../engine/pot/stage-c
 import { chatTraceInputTurn } from './trace-turn.js';
 import { loadUserActor } from '../../engine/pot/user-identity.js';
 import { includeMentionedCharacters, renderWikiReference, replaceWikiMarker } from '../../engine/pot/wiki-retrieval.js';
+// 점검 보고(#83) 3-1: 직전 기록(Writer)이 재시도·429에 걸리면 메인 요청이 상한 없이 기다렸다 → 20초 넘으면 지금 위키로 보내고 기록은 뒤에서 마저
+const WRITER_WAIT_MAX=20000;
 
 // Writer's automatic-run switch does not invalidate an in-flight Router/Director request.
 const AUX = new Set(['memory', 'emotion', 'translate', 'otherax', 'submodel', 'sub-model']);
@@ -83,7 +85,7 @@ export class MainWikiHook {
       if(!evidence.main)return messages;
       progressToken=this.progressPanel?.searchStart(mode)??null;
       if(this.auto?.scopeBusy?.(`${characterIndex}:${chatIndex}`))this.progressPanel?.waitingForWriter(progressToken);
-      if(this.auto&&!await this.auto.waitForScope(characterIndex,chatIndex)){this.skip(mode,'리수폿 중지로 Writer 대기 해제 · 원본 Main 요청 진행');this.progressPanel?.mainReady(progressToken,0,[],'리수폿이 중지되어 Wiki 대기를 해제했습니다.');return messages;}
+      if(this.auto&&!await Promise.race([this.auto.waitForScope(characterIndex,chatIndex),new Promise(r=>{const t=setTimeout(()=>r(true),WRITER_WAIT_MAX);t?.unref?.()})])){this.skip(mode,'리수폿 중지로 Writer 대기 해제 · 원본 Main 요청 진행');this.progressPanel?.mainReady(progressToken,0,[],'리수폿이 중지되어 Wiki 대기를 해제했습니다.');return messages;}
       if(this.disposed||epoch!==this.epoch||!await guard())return messages;
       await this.wiki.refresh();
       // V (2.0.2): a copied chat gets its own Wiki scope inside refresh(); follow the new scope id instead of cancelling this turn.

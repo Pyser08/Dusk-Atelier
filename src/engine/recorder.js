@@ -15,6 +15,7 @@ import { sameKoreanPerson } from "./namekr.js";
 import { scaleDelta } from "./gaugemult.js";
 import { foldUserNames } from "./useralias.js";
 import { seedFirst, seedLewd } from "./adultseed.js";
+import { LINES_STAGE1_NO_TIE } from "./memorylines.js";
 import { stripThoughts, JSON_FALLBACK, isNoneReply as coreNoneReply, parseLines, fromStage1, fromStage2, linesStage2, linesStage2Group, splitGroupReply, LINES_STAGE1, LINES_STAGE1_MIN, quoteOk, focusText, knownInText, failureKind, RETRY_NOTE, coerceInt } from "./memorylines.js";
 import { canonNameKo as canonName } from "./namekr.js";   // addon-rebuild: 한국 이름 성 한 글자(하연=지하연)까지 맞춤
 import { validate } from "./memoryprompt.js";
@@ -322,7 +323,7 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   let stage1 = cache?.get(ckey) ?? null;
   if (!stage1) {
     const payload = { ...(noColor?.length ? { noColor } : {}), bot: dusk?.bot ?? "", known: known.map((p) => ({ name: p.name, ...(p.aliases?.length ? { aliases: p.aliases.slice(0, 6) } : {}), ...(p.state ? { state: p.state } : {}), ...(p.last ? { last: cut(p.last, 60) } : {}) })), previousScene: dusk?.previousScene ?? null, ...(openItems.length ? { openItems } : {}), ...(dusk?.storyDate ? { storyDate: dusk.storyDate } : {}), recent: tail(run.recent || (dusk?.recent ?? []).join("\n"), RECENT_MAX), ...(run.user ? { userInput: cut(run.user, 2000) } : {}), newest: source.slice(0, 8000) };
-    stage1 = await ask(call, [{ role: "system", content: LINES_STAGE1 + (hasTempName(known) ? "\n" + TEMP_RULE : "") + extra + plusLines + (noColor ? COLOR_STAGE1 : "") }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
+    stage1 = await ask(call, [{ role: "system", content: LINES_STAGE1_NO_TIE + (hasTempName(known) ? "\n" + TEMP_RULE : "") + extra + plusLines + (noColor ? COLOR_STAGE1 : "") }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
       let lines = parseLines(raw); if (!lines.length) return null;
       raw = fold(raw);   // 신고 #12 나의 이름(영문·한글 읽기)을 {{user}}로 모은다
       lines = parseLines(raw);   // 신고 #10: JSON {"lines":[…]} 답이면 성인·사람다움·세계·장면 판단 줄이 전부 버려졌다(parseLines·월경만 JSON을 풀어 읽었다)

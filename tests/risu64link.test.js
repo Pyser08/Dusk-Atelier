@@ -83,3 +83,9 @@ test("신고 #84: 단일 프롬프트 경로는 Risu64가 앞에 넣은 안내�
   assert.equal(joinR64([{ role: "user", content: "바뀐 본문" }], "원문"), "바뀐 본문");
   assert.equal(joinR64(null, "원문"), "원문");
 });
+
+test("점검 보고 #83: 기록기용 1단계 지침에는 tie| 정의가 한 번만(ties.js 형식)", async () => {
+  const { LINES_STAGE1, LINES_STAGE1_NO_TIE } = await import("../src/engine/memorylines.js");
+  assert.ok(/tie\|A\|B\|/.test(LINES_STAGE1));
+  assert.ok(!/tie\|/.test(LINES_STAGE1_NO_TIE));
+});

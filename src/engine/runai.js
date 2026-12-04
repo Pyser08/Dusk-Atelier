@@ -101,7 +101,11 @@ async function runAIInner(api, messages, pick, signal) {
       if (signal?.aborted) throw e;
       last = e;
     }
-    if (attempt < 3) await new Promise((r) => setTimeout(r, 1200));
+    // 점검 보고(#83) 1-5: 다시 해도 같은 오류(키·권한·설정·지원 안 함·거절)는 바로 멈춘다. 시간 초과는 앞 요청이 아직 돌 수 있어 겹쳐 보내지 않는다.
+    const msg = String(last?.message ?? "");
+    if (/\b(401|403|404)\b|api key|unauthori[sz]ed|forbidden|permission|invalid[_ ](request|argument|model)|not supported|unsupported|does not exist|no such model|safety|blocked|refus|content.?policy/i.test(msg)) break;
+    if (/시간|timeout|timed out/i.test(msg)) break;
+    if (attempt < 3) await new Promise((r) => setTimeout(r, /\b429\b|rate|quota|overload|\b5\d\d\b/i.test(msg) ? 4000 * attempt : 1200 * attempt));
   }
   // 제보(11-18): 기본 경로는 리스 ‘보조 모델’이라, 메인 프로바이더만 설정했으면 키 없음 오류가 난다 → 고칠 곳을 알려 준다
   if (last && opts.mode === "submodel" && /api key|authorization|unauthorized|401/i.test(String(last.message ?? ""))) last = new Error(`${last.message} · 이 작업은 리스의 ‘보조 모델’로 보내요. 리스 설정에서 보조 모델의 키를 넣거나, Dusk 모델 고르기에서 메인 모델·내 API를 골라 주세요.`);

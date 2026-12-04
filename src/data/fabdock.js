@@ -40,18 +40,22 @@ export function createDock(api, { ensureDoc, items, log = () => {}, posKey = POS
     let t0 = 0, drag = null, moved = false, handled = false, longT = null, lastStart = 0, hit = -1, last = -1;
     const fire = (i) => { const it = list[i]; if (it) Promise.resolve().then(it.open).catch((e) => log("열기 실패", e?.message ?? e)); };
     const cycle = () => { const s = spots(), i = s.findIndex(([x, y]) => Math.abs(x - pos[0]) < 8 && Math.abs(y - pos[1]) < 8); pos = s[(i + 1) % s.length]; place().catch(() => {}); save(); };
-    const start = (ev, i) => { const now = Date.now(); if (now - lastStart < 350) return; lastStart = now; t0 = now; moved = false; handled = false; const p = xy(ev); hit = i ?? which(p); last = hit; drag = p ? { sx: p[0], sy: p[1], ox: pos[0], oy: pos[1] } : null; clearTimeout(longT); longT = setTimeout(() => { if (t0 && !moved) { handled = true; t0 = 0; drag = null; cycle(); } }, LONG); };
+    const start = (ev, i) => { const now = Date.now(); if (now - lastStart < 350) return; lastStart = now; arm(); t0 = now; moved = false; handled = false; const p = xy(ev); hit = i ?? which(p); last = hit; drag = p ? { sx: p[0], sy: p[1], ox: pos[0], oy: pos[1] } : null; clearTimeout(longT); longT = setTimeout(() => { if (t0 && !moved) { handled = true; t0 = 0; drag = null; cycle(); } }, LONG); };
     const move = (ev) => { if (!t0 || !drag) return; const p = xy(ev); if (!p) return; const dx = p[0] - drag.sx, dy = p[1] - drag.sy; if (!moved && Math.hypot(dx, dy) < MOVE) return; moved = true; clearTimeout(longT); pos = fit(drag.ox + dx, drag.oy + dy); place().catch(() => {}); };
-    const end = () => { if (!t0) return; const held = Date.now() - t0; t0 = 0; clearTimeout(longT); if (moved) { handled = true; drag = null; save(); return; } drag = null; if (held >= LONG) { handled = true; cycle(); return; } handled = true; fire(hit); };
+    const end = () => { disarm(); if (!t0) return; const held = Date.now() - t0; t0 = 0; clearTimeout(longT); if (moved) { handled = true; drag = null; save(); return; } drag = null; if (held >= LONG) { handled = true; cycle(); return; } handled = true; fire(hit); };
     const offs = [];
     const on = async (target, t, fn) => { try { const id = await target.addEventListener(t, fn); if (id != null) offs.push([target, t, id]); } catch { /* 그 이벤트가 없는 판 */ } };
     // 칸마다 누르기를 받아 어느 칸인지 안다(좌표가 없는 판 대비)
     const kids = []; for (let i = 0; i < list.length; i++) { const k = await el.querySelector(`[x-dusk-i="${i}"]`); kids.push(k); if (k) for (const t of ["pointerdown", "touchstart", "mousedown"]) await on(k, t, (ev) => start(ev, i)); }
     if (!kids.some(Boolean)) for (const t of ["pointerdown", "touchstart", "mousedown"]) await on(el, t, (ev) => start(ev));
-    for (const t of ["pointermove", "touchmove", "mousemove"]) await on(d, t, move);
+    // 점검 보고(#83) 2-3: 이동 이벤트는 누르는 동안에만 단다(떠 있는 내내 달면 스크롤·마우스 이동마다 플러그인으로 넘어온다) — floatbtn.js 신고 #5와 같은 방식
+    let armed = null;
+    const arm = () => { if (armed || typeof d.removeEventListener !== "function") return; const mine = armed = []; for (const t of ["pointermove", "touchmove", "mousemove"]) Promise.resolve(d.addEventListener(t, move)).then((id) => { if (id == null) return; if (armed === mine) mine.push([t, id]); else Promise.resolve(d.removeEventListener(t, id)).catch(() => {}); }).catch(() => {}); };
+    const disarm = () => { const list = armed; armed = null; for (const [t, id] of list ?? []) Promise.resolve(d.removeEventListener(t, id)).catch(() => {}); };
+    if (typeof d.removeEventListener !== "function") for (const t of ["pointermove", "touchmove", "mousemove"]) await on(d, t, move);   // 뗄 수 없는 판은 예전처럼
     for (const t of ["pointerup", "touchend", "mouseup", "pointercancel", "touchcancel"]) await on(d, t, end);
     for (let i = 0; i < kids.length; i++) if (kids[i]) await on(kids[i], "click", () => { setTimeout(() => { if (!handled && !t0) fire(i); handled = false; }, 60); });
-    release = async () => { t0 = 0; clearTimeout(longT); for (const [tg, t, id] of offs.splice(0)) { try { await tg.removeEventListener?.(t, id); } catch { /* 없음 */ } } };
+    release = async () => { t0 = 0; clearTimeout(longT); disarm(); for (const [tg, t, id] of offs.splice(0)) { try { await tg.removeEventListener?.(t, id); } catch { /* 없음 */ } } };
     await (await d.querySelector("body")).appendChild(el); return true;
   }
   async function hide() { const e = el, off = release; el = null; release = null; if (off) await off().catch(() => {}); if (e) { try { await e.remove(); } catch { /* 이미 없음 */ } } }
