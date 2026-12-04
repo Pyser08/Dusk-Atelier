@@ -54,21 +54,30 @@ export function riseUntil(reqMsgs, chatMsgs, until, { keepTurns = 20, step = 1, 
   const hay = norm(reqMsgs.map((m) => contentText(m)).join("\n"));
   const users = []; chatMsgs.forEach((m, i) => { if (isUserMessage(m)) users.push(i); });
   if (users.length <= keepTurns) return until;
-  const cut = users[users.length - keepTurns];
   // 요청에 남은 가장 오래된 채팅 글(리스는 앞에서부터 자르므로 있음/없음이 한 번만 바뀐다 → 긴 글만 골라 이분 탐색)
-  const probe = []; for (let i = Math.max(0, until + 1); i < cut; i++) { const t = norm(textOf(chatMsgs[i])); if (t.length >= 30) probe.push([i, t.slice(0, 80)]); }
+  const probe = []; for (let i = Math.max(0, until + 1); i < chatMsgs.length; i++) { const t = norm(textOf(chatMsgs[i])); if (t.length >= 30) probe.push([i, t.slice(0, 80)]); }
   if (!probe.length || hay.includes(probe[0][1])) return until;   // Dusk 경계 바로 뒤 글이 요청에 있음 = 리스가 더 자르지 않음
   let lo = 0, hi = probe.length;   // 처음으로 요청에 있는 probe 자리
   while (lo < hi) { const mid = (lo + hi) >> 1; if (hay.includes(probe[mid][1])) hi = mid; else lo = mid + 1; }
-  const first = lo < probe.length ? probe[lo][0] : cut;
+  const first = lo < probe.length ? probe[lo][0] : chatMsgs.length;
   const st = Math.max(1, Math.floor(step) || 1);
   for (let b = st; b < users.length; b += st) {
     if (users[b] < first) continue;
-    if (users.length - b < keepTurns || users[b] - 1 > coveredAt) return until;   // 남길 턴·요약 안 된 글은 빼지 않는다
+    if (users[b] - 1 <= coveredAt && users.length - b >= keepTurns) return Math.max(until, users[b] - 1);   // 요약된 글만, 남길 턴은 지킨다
+    break;   // 남길 턴을 지키는 경계가 없음 = 리스가 이미 남길 턴 안쪽까지 자르는 중(최대 컨텍스트가 작음)
+  }
+  // 리스가 남길 턴 안쪽까지 자르면 위 경계를 못 써 매 턴 캐시가 깨졌다 → 작은 묶음(SMALL_STEP턴)으로 맞춘다.
+  // 리스가 남긴 것보다 최대 SMALL_STEP턴을 더 빼지만(요약된 것만), 캐시는 SMALL_STEP턴마다 한 번만 깨진다. 최근 MIN_TURNS턴은 늘 남긴다.
+  for (let b = SMALL_STEP; b < users.length; b += SMALL_STEP) {
+    if (users[b] < first) continue;
+    if (users[b] - 1 > coveredAt || users.length - b < MIN_TURNS) return until;
     return Math.max(until, users[b] - 1);
   }
   return until;
 }
+export const SMALL_STEP = 4, MIN_TURNS = 2;
+// until 뒤에 남는 내 말 수(trimCovered의 keepTurns로 넘긴다 — 작은 묶음으로 올렸으면 남길 턴보다 적다)
+export function turnsAfter(chatMsgs, until) { let n = 0; (Array.isArray(chatMsgs) ? chatMsgs : []).forEach((m, i) => { if (i > until && isUserMessage(m)) n++; }); return n; }
 // 신고 #95: 줄거리 블록 자리. 예전엔 '맨 앞 system 글들 바로 뒤'였는데, 지침을 user 칸으로 보내는 프리셋에선 지침(수만 토큰) 앞에 들어가
 // 블록이 바뀌거나 빠질 때마다 그 뒤 전부가 캐시를 잃었다 → 뺀 자리, 즉 남긴 첫 대화가 들어 있는 칸 바로 앞에 둔다.
 // 그 칸을 못 찾으면 마지막 user 칸 앞(캐시 앞부분을 건드리지 않는 쪽). → 넣을 위치(index)

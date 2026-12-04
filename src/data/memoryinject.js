@@ -34,7 +34,7 @@ import { folderIdOf } from "./memorystore.js";
 import { chatKeyOf } from "../engine/chatkey.js";
 import { untail } from "../engine/gemtail.js";
 import { createGemTail } from "./gemtail.js";
-import { trimCovered, trimUntil, gateProcess, trimSaved, stickyUntil, storyBlock, storyIndex, riseUntil } from "../engine/historytrim.js";
+import { trimCovered, trimUntil, gateProcess, trimSaved, stickyUntil, storyBlock, storyIndex, riseUntil, turnsAfter, MIN_TURNS } from "../engine/historytrim.js";
 import { loadPrimaryUserName } from "./usernames.js";
 import { parseDay, annotateDates, annotateBlock } from "../engine/reldate.js";
 import { storyDateFromText } from "../engine/pot/cycle-tracking.js";
@@ -228,7 +228,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
           tu = riseUntil(messages, cur.chat.message ?? [], tu0, { keepTurns: c.trim, step: c.trim, coveredAt: c.coveredAt });   // 신고 #95: 리스가 이미 더 잘랐으면 묶음 경계까지
         if (tu !== tu0) { heldUntil.set(tk, { until: tu, keep: c.trim }); const said = `${tk}|${tu}`; if (!riseSaid.has(said)) { riseSaid.add(said); if (riseSaid.size > 60) riseSaid.clear(); logEvent({ area: "기억 넣기", title: "리스가 최대 컨텍스트로 옛 대화를 자르고 있어서, 묶음 경계까지 빼 캐시를 지켜요" }); } }
         const memo = trimMemo.get(tk), lim = memo && memo.until === tu ? memo.limit : null;
-        const r = trimCovered(messages, cur.chat.message ?? [], { keepTurns: c.trim, step: c.trim, coveredAt: c.coveredAt, limit: lim, until: tu }); send = r.messages; dropped = r.dropped;
+        const r = trimCovered(messages, cur.chat.message ?? [], { keepTurns: tu !== tu0 ? Math.max(MIN_TURNS, Math.min(c.trim, turnsAfter(cur.chat.message ?? [], tu))) : c.trim, step: c.trim, coveredAt: c.coveredAt, limit: lim, until: tu }); send = r.messages; dropped = r.dropped;
         if (lim == null) { if (r.timedOut) { trimMemo.set(tk, { until: tu, limit: r.checked }); if (trimMemo.size > 30) trimMemo.delete(trimMemo.keys().next().value); logEvent({ area: "기억 넣기", title: "옛 대화 빼기 시간 제한에 닿아 나머지는 그대로 보냈어요(다음 묶음 경계까지 같은 양만 빼서 캐시를 지켜요)" }); } else trimMemo.delete(tk); }
         // 11-22: 뺄 옛 대화가 있는데 하나도 못 뺐으면(요청 글 모양이 달라 못 찾음) 기록에 알린다
         if (!dropped && trimUntil(cur.chat.message ?? [], { keepTurns: c.trim, step: c.trim, coveredAt: c.coveredAt }) >= 0) logEvent({ area: "기억 넣기", title: "이 프리셋에서는 옛 대화를 찾지 못해 빼지 못했어요(‘남길 최근 턴’이 동작하지 않음)" });
