@@ -24,7 +24,8 @@ export async function findForkParent(candidates, readFolder, messages, { min = 5
 }
 export async function inheritFromParent(store, chaId, chatId, messages, folder = null) {
   if (folder?.adoptedFrom || typeof store.botFolders !== "function" || typeof store.adoptFolder !== "function") return false;
-  const k = `${chaId}|${chatId}`; if (checked.get(k) === messages.length) return false; checked.set(k, messages.length);
+  // 점검 보고(#83) 2-5: 개수가 같을 때만 건너뛰어, 기억이 없는 채팅에선 보낼 때마다 폴더 12개를 다시 읽고 대조했다 → 메시지가 20개 늘 때만 다시 본다
+  const k = `${chaId}|${chatId}`, seen = checked.get(k); if (seen != null && messages.length - seen < 20 && messages.length >= seen) return false; checked.set(k, messages.length);
   if (checked.size > 300) checked.delete(checked.keys().next().value);
   const idx = await store.getIndex();
   if (idx.settings?.inject?.forkInherit === false || idx.noInherit?.[k]) return false;

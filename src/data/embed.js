@@ -90,7 +90,8 @@ export function createEmbedder(api, { log = (...a) => console.log("[Dusk 임베�
     const p = (async () => {
       const meta = await rd(META(fid));
       if (meta && meta.model === cfg.model && Array.isArray(meta.shards)) {
-        const v = {}; const parts = await Promise.all(meta.shards.map((x) => rd(SHARD(fid, x))));
+        const v = {}; const parts = [];   // 점검 보고(#83) 2-5: 조각 최대 256개를 한꺼번에 읽지 않고 16개씩
+        for (let i = 0; i < meta.shards.length; i += 16) parts.push(...await Promise.all(meta.shards.slice(i, i + 16).map((x) => rd(SHARD(fid, x)))));
         for (const part of parts) if (part && typeof part === "object") Object.assign(v, part);
         return { model: cfg.model, v };
       }
@@ -99,7 +100,8 @@ export function createEmbedder(api, { log = (...a) => console.log("[Dusk 임베�
       return { model: cfg.model, v: {} };
     })();
     loadingB.set(fid, p);
-    try { b = await p; vecs.set(fid, b); return b; } finally { loadingB.delete(fid); }
+    // 점검 보고(#83) 2-5: 채팅을 바꿔도 벡터를 계속 들고 있었다 → 최근 3개 채팅만 메모리에
+    try { b = await p; vecs.delete(fid); vecs.set(fid, b); while (vecs.size > 3) vecs.delete(vecs.keys().next().value); return b; } finally { loadingB.delete(fid); }
   }
   // 현재 장면 글과 기록들의 유사도: Map(기록 id → 0~1). 설정이 꺼져 있거나 실패하면 null.
   // 새로 필요한 벡터는 한 번에 모아 요청하고, 시간이 모자라면 뒤에서 계속해 저장한다(다음 요청부터 반영).

@@ -2,6 +2,7 @@
 // 관계도에서 직접 고치지 않는다. 인물·선을 누르면 오른쪽에 위키 요약, 두 번 누르면 인물 위키로 이동.
 // 빨리 뜨게: 같은 채팅이면 만든 화면을 그대로 다시 붙이고(ctx.state.relmap), 뒤에서 데이터만 새로 읽어 바뀐 때만 다시 그린다.
 // 탭이 안 보이면 그리기 루프는 알아서 멈춘다(canvas.js).
+import { readChat } from "../../data/apiread.js";
 import { loadUserName, watchUserName, userLabel } from "./memory/username.js";
 import { loadLiveUserNames } from "../../data/liveusernames.js";
 import { userAliasesFor } from "../../engine/useralias.js";
@@ -32,7 +33,8 @@ export async function renderRelMap(ctx) {
   // 신고 #11: 같은 채팅이면 전체 채팅을 읽기 전에 만든 화면부터 붙인다(페르소나가 바뀌었으면 아래에서 새로 만든다)
   const early = !!st.view?.key?.startsWith(`${cur.chaId}:${cur.chatId}:${ctx.prefs.advanced ? 1 : 0}:`);
   if (early) { replace(ctx.main, st.view.root); st.view.ctrl.start(); st.view.ctrl.resize(); }
-  let liveChat = null; try { liveChat = await ctx.api.getChatFromIndex(cur.ci, cur.ti); } catch { liveChat = null; }
+  // 점검 보고(#83) 2-4: 사용자 이름 하나를 알려고 채팅을 통째로 새로 읽었다 → 3초 공유 캐시(다른 화면이 방금 읽은 것을 같이 씀)
+  let liveChat = null; try { liveChat = await readChat(ctx.api, cur.ci, cur.ti); } catch { liveChat = null; }
   const uname = await loadUserName(ctx, { fresh: true, chat: liveChat });
   const key = `${cur.chaId}:${cur.chatId}:${ctx.prefs.advanced ? 1 : 0}:${uname}`;
 
@@ -40,7 +42,7 @@ export async function renderRelMap(ctx) {
   // 같은 채팅이면 만든 화면을 그대로 붙이고, 뒤에서 새 데이터만 확인
   if (st.view?.key === key) {
     if (!early || !st.view.root.isConnected) { replace(ctx.main, st.view.root); st.view.ctrl.start(); st.view.ctrl.resize(); }
-    M.store.getFolder(cur.chaId, cur.chatId).catch(() => null).then((f) => { const v = st.view; if (v?.key === key && ctx.state.tab === "relmap") v.update(buildRelMap(f), f); });
+    (M.store.peekFolder ?? M.store.getFolder)(cur.chaId, cur.chatId).catch(() => null).then((f) => { const v = st.view; if (v?.key === key && ctx.state.tab === "relmap") v.update(buildRelMap(f), f); });
     return;
   }
   replace(ctx.main, h("div", { class: "rb-rm" }, loading("관계도를 불러오는 중")));

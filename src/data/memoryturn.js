@@ -17,7 +17,7 @@ import { autoFill } from "./featurefill.js";
 import { droppedInfo, noteCandidates } from "../engine/memcare.js";
 import { settleTarget } from "./settlescope.js";
 import { cycleOnlyInScene, scenePeople } from "../engine/cyclescene.js";
-import { readChar } from "./apiread.js";
+import { readChar, readChat } from "./apiread.js";
 import { stepUserCycle, userFemale } from "../engine/usercycle.js";
 import { isUserNameLike } from "../engine/recorder.js";
 import { USER_NSFW_ID } from "../engine/usernsfw.js";
@@ -425,7 +425,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     main.mergeRecall = async (memory, ctx) => {
       if (pure) return memory;
       try {
-        const idx = await store.getIndex(), character = await api.getCharacterFromIndex(ctx.characterIndex);
+        const idx = await store.getIndex(), character = await readChar(api, ctx.characterIndex);   // 점검 보고(#83) 2-2: 읽기 전용 → 공유 캐시
         const msgs = ctx.chat?.message ?? [];
         const folder = await loadReconciled(store, character?.chaId ?? ctx.characterIndex, chatKeyOf(ctx.chat, ctx.chatIndex), msgs);  // 읽기 시점 대조(저장 안 함)
         if (!folder) return memory;
@@ -448,7 +448,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
         const idx = await store.getIndex();
         if (!potState(idx, "").on) return true;   // 전체 끔(모든 채팅 장기 기억 끔·리수폿 끔)이면 봇 정보 없이 바로
         if (!Object.keys(idx.potBots ?? {}).length) return false;
-        const c = await api.getCharacterFromIndex(await api.getCurrentCharacterIndex());
+        const c = await readChar(api, await api.getCurrentCharacterIndex());
         return !potState(idx, c?.chaId).on;   // 봇별 끔만이 아니라 전체 판단(모든 채팅 끔·리수폿 끔 포함)을 한 곳에서
       } catch { return false; }
     };
@@ -473,7 +473,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       if (await botPotOff()) return;
       const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex();
       if (!(ci >= 0) || !(ti >= 0)) return;
-      const char = await api.getCharacterFromIndex(ci), chat = await api.getChatFromIndex(ci, ti);
+      const char = await readChar(api, ci), chat = await readChat(api, ci, ti);
       const messageIndex = confirmedAiIndex(chat?.message ?? []); if (messageIndex < 0) return;
       const m = chat.message[messageIndex], key = `${ci}:${ti}:${messageIndex}:${messageIdentity(m)}`;
       if (confirmed.has(key)) return;
