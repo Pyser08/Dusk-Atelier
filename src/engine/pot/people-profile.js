@@ -2,11 +2,10 @@
 import { INFORMATION_CONTINUITY_NOTE, shouldPreserveInformation } from './information-continuity.js';
 import { normalizePeoplePins, peopleItemPinned, peoplePatternKey, peopleProfilePinKey, preservePinnedProfile } from './people-pins.js';
 
-// 12-04 성향 10축: 리수폿 6축 + 자신감·눈치·장난기·다정함. 옛 6개짜리 제안·저장도 받는다(빠진 축은 axesEmpty에 남겨 나중에 채움)
-export const LEGACY_AXES=Object.freeze(['relationalInitiative','expressionDirectness','emotionalExpressiveness','guardedness','impulsivity','relationshipPersistence']);
-export const NEW_AXES=Object.freeze(['selfAssurance','perceptiveness','playfulness','warmth']);
-export const PERSONALITY_AXES=Object.freeze([...LEGACY_AXES,...NEW_AXES]);
-// 성향 값 묶음 검사: 0~100 정수, 아는 축만. full이면 옛 6축은 반드시(새 4축은 있어도 없어도 됨), 아니면 1개 이상
+// 12-04 성향 10축: 정의는 ../axesdef.js(잎 모듈). 옛 6개짜리 제안·저장도 받는다(빠진 축은 axesEmpty에 남겨 나중에 채움)
+import { LEGACY_AXES, NEW_AXES, PERSONALITY_AXES, PERSONALITY_AXIS_LABELS, PERSONALITY_AXIS_BANDS, peopleAxisBandDescription } from '../axesdef.js';
+export { LEGACY_AXES, NEW_AXES, PERSONALITY_AXES, peopleAxisBandDescription };
+void PERSONALITY_AXIS_LABELS; void PERSONALITY_AXIS_BANDS;
 export function validAxesInput(value,{full=true}={}){if(!peopleRecord(value))return false;const keys=Object.keys(value);if(!keys.every(k=>PERSONALITY_AXES.includes(k)))return false;if(full?!LEGACY_AXES.every(k=>keys.includes(k)):!keys.length)return false;return keys.every(k=>Number.isInteger(value[k])&&value[k]>=0&&value[k]<=100);}
 // 아직 한 번도 정해지지 않은 축(값은 50으로 보이지만 '빈 칸'): 저장된 목록이 있으면 그것, 없으면 저장된 axes에 없는 축
 const peopleAxesEmpty=(raw)=>Array.isArray(raw?.axesEmpty)?PERSONALITY_AXES.filter(k=>raw.axesEmpty.includes(k)):PERSONALITY_AXES.filter(k=>!peopleRecord(raw?.axes)||!Object.hasOwn(raw.axes,k));
@@ -20,20 +19,6 @@ export function estimatePersonAxes(scope,documentId,values,{now=new Date().toISO
 const peopleTypeLine=(v)=>{if(!peopleRecord(v))return null;const name=peopleText(v.name,40),parts=(Array.isArray(v.parts)?v.parts:[]).filter(x=>Array.isArray(x)&&typeof x[0]==='string').slice(0,16).map(([t,k])=>[String(t).normalize('NFC').slice(0,200),PERSONALITY_AXES.includes(k)?k:null]).filter(([t])=>t);return name&&parts.length?{name,parts}:null;};
 export function setPersonTypeLine(scope,documentId,line,{now=new Date().toISOString()}={}){const next=peopleClone(scope),people=normalizePeopleState(next.people),profile=people.profiles[documentId];if(!profile)throw new Error('수정할 인물 프로필이 없습니다.');profile.typeLine=line==null?null:peopleTypeLine(line);profile.updatedAt=now;next.people=people;next.revision=(next.revision||0)+1;return next;}
 export const peopleSetAxes=(profile)=>Object.fromEntries(PERSONALITY_AXES.filter(k=>!(profile?.axesEmpty||[]).includes(k)&&!(profile?.axesEst||[]).includes(k)).map(k=>[k,profile?.axes?.[k]??50]));
-const PERSONALITY_AXIS_LABELS=Object.freeze({relationalInitiative:'관계 주도성',expressionDirectness:'표현 직접성',emotionalExpressiveness:'감정 표출성',guardedness:'경계 성향',impulsivity:'충동성',relationshipPersistence:'관계 지속성',selfAssurance:'자신감',perceptiveness:'눈치',playfulness:'장난기',warmth:'다정함'});
-const PERSONALITY_AXIS_BANDS=Object.freeze({
-  relationalInitiative:['관계를 거의 먼저 시작하지 않음','상대가 이끌 때 주로 반응함','상황에 따라 주도와 반응을 오감','필요하면 먼저 다가가 관계를 이끔','지속적으로 관계의 방향을 주도함'],
-  expressionDirectness:['뜻을 거의 직접 말하지 않음','돌려 말하거나 암시를 선호함','상황에 따라 직접성과 완곡함을 조절함','의도와 요구를 비교적 분명히 말함','생각과 의도를 매우 직접적으로 표현함'],
-  emotionalExpressiveness:['감정을 거의 겉으로 드러내지 않음','감정 단서가 작고 제한적임','상황에 따라 감정을 보이거나 감춤','감정이 말과 행동에 자주 드러남','감정을 매우 선명하고 즉각적으로 표출함'],
-  guardedness:['타인을 쉽게 믿고 경계를 거의 세우지 않음','초기 경계가 낮고 비교적 빨리 마음을 엶','신뢰와 경계를 상황에 맞춰 조절함','쉽게 속내를 보이지 않고 경계를 유지함','강한 경계로 접근과 자기 공개를 엄격히 제한함'],
-  impulsivity:['충동을 강하게 억제하고 숙고함','대체로 생각한 뒤 행동함','상황에 따라 숙고와 즉흥 행동이 섞임','감정과 욕구에 따라 빠르게 행동함','결과를 따지기 전에 매우 충동적으로 행동함'],
-  relationshipPersistence:['관계를 쉽게 놓고 오래 유지하려 하지 않음','갈등이나 거리가 생기면 물러나기 쉬움','관계 가치에 따라 유지 여부를 판단함','어려움이 있어도 관계를 오래 지키려 함','관계를 매우 끈질기게 유지하고 회복하려 함'],
-  selfAssurance:['호의를 받아도 자기를 싫어한다고 여김','호의를 ‘그냥 친절’로 낮춰 읽음','상대 마음을 있는 그대로 받아들이려 함','호의를 자기 매력 덕으로 여기기 쉬움','상대가 자기를 좋아한다고 쉽게 확신함'],
-  perceptiveness:['상대 마음을 끝까지 알아채지 못함','남의 신호를 늦게 알아챔','분명한 신호는 알아챔','작은 변화도 금방 눈치챔','말하지 않은 마음까지 빠르게 읽음'],
-  playfulness:['농담 없이 늘 진지함','농담은 드물고 할 때도 담백함','분위기에 따라 장난을 침','장난과 놀림을 자주 섞음','상대를 놀리고 장난치는 걸 즐김'],
-  warmth:['남의 일에 거의 무심함','챙기는 일이 드묾','필요할 때는 챙김','사소한 걸 기억해 행동으로 챙김','늘 먼저 살피고 아낌없이 챙김'],
-});
-export function peopleAxisBandDescription(axis,value){const bands=PERSONALITY_AXIS_BANDS[axis];if(!bands)return'';const score=Math.max(0,Math.min(100,Math.round(Number(value)||0))),index=score<=20?0:score<=40?1:score<=60?2:score<=80?3:4;return bands[index];}
 const peopleClone=value=>JSON.parse(JSON.stringify(value));
 const peopleRecord=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const peopleText=(value,max=800)=>String(value??'').normalize('NFC').trim().slice(0,max);

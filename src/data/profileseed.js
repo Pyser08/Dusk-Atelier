@@ -11,7 +11,6 @@ import { dbRead } from "./dbcache.js";
 import { primaryUserName } from "./usernames.js";
 import { liveUserNames } from "../engine/pastpersona.js";
 import { guessAxes } from "../engine/axisguess.js";
-import { estimatePersonAxes } from "../engine/pot/people-profile.js";
 
 // 지금 페르소나 이름·설명(유저 칸 성인 프로필·성별 짐작에 씀)
 // 채팅에 묶인 페르소나(chat.bindedPersona)가 있으면 그쪽이 먼저(기본 페르소나를 가져오던 문제)
@@ -56,10 +55,9 @@ export async function fillAxes(rt, imp, { max = 4, force = false, log = () => {}
     for (const f of r.failed) fail("성향 채우기", scope.documents?.[f.id]?.title ?? f.id, "성향 숫자", { ...f, error: f.error }, axTries);
   } else if (ask.length) for (const n of ask) axTries.set(n.doc.id, 2);   // AI를 못 쓰면 바로 추정으로
   if (guess.length) {
-    const store = rt.wiki.requireStore?.();
-    if (store) {
-      store.replace((sc) => guess.reduce((acc, n) => estimatePersonAxes(acc, n.doc.id, guessAxes(n.profile, n.missing)), sc));
-      await store.flush?.();
+    // 저장은 importer(위키 엔진 쪽)가 한다 — 이 파일은 코어 번들이라 위키 엔진을 직접 import하지 않는다
+    const ok = typeof imp?.estimateAxes === "function" ? await imp.estimateAxes(guess.map((n) => ({ id: n.doc.id, axes: guessAxes(n.profile, n.missing) }))).catch(() => false) : false;
+    if (ok) {
       guessed = guess.length;
       logEvent({ area: "성향 채우기", title: `${guessed}명은 기질 낱말로 추정했어요 · ${guess.map((n) => n.doc.title).join(", ")}` });
     }

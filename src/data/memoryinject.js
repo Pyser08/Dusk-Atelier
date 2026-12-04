@@ -94,7 +94,9 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const tail = msgs.slice(-2).map((m) => rx.length ? prep.apply(extractMessageText(m), rx) : extractMessageText(m)).join("\n");
     let sem = null;  // 임베딩이 켜져 있으면 의미 유사도로 기억 고르기를 돕는다(실패하면 기존 방식 그대로)
     try { if (embedder && idx.settings.inject.plus !== false) sem = await embedder.scores(folderIdOf(character.chaId, chatKeyOf(chat)), folder, semQuery(msgs, idx.settings.inject.semQueryMin ?? 40)); } catch { sem = null; }
-    const inj = effectiveInject(idx.settings.inject);
+    const inj0 = effectiveInject(idx.settings.inject);
+    // 12-04 연애·모순: 성인 장면 줄은 '성인 장면에도 적용'이 켜져 있고 이 채팅에 성인 프로필이 있을 때만(성인 기능을 안 쓰는 채팅엔 안 넣는다)
+    const inj = { ...inj0, contra: { ...(inj0.contra ?? {}), adultOn: inj0.contra?.adult !== false && Object.keys(folder?.nsfw ?? {}).length > 0 } };
     // 0.3.22 @인물 고정 회상: 내 마지막 말의 @이름은 장면에 있는 인물처럼 기억을 넣는다
     const chars = Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character");
     const pinned = (() => { for (let i = msgs.length - 1; i >= 0; i--) if (isUserMessage(msgs[i])) return mentionsOf(extractMessageText(msgs[i]), chars); return []; })();

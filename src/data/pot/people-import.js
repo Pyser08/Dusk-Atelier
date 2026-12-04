@@ -7,7 +7,7 @@ import { overviewSections } from '../../engine/pot/overview-owner.js';
 import { PEOPLE_IMPORT_METADATA_LIMITS, mergePeopleImportMetadata, peopleImportAliasInSources, peopleImportIdentityMatch, peopleImportMetadataForCandidate, peopleImportMetadataKey, peopleImportMetadataList, peopleImportSourceAliases } from '../../engine/pot/people-import-metadata.js';
 import { PeopleLoreSelector } from '../../engine/pot/people-lore-selector.js';
 import { peopleItemPinned } from '../../engine/pot/people-pins.js';
-import { PERSONALITY_AXES, LEGACY_AXES, applyPeopleOperations, peopleExplicitStyleEnabled, peopleSexualFieldEnabled, updatePeopleSexualField } from '../../engine/pot/people-profile.js';
+import { PERSONALITY_AXES, LEGACY_AXES, estimatePersonAxes, applyPeopleOperations, peopleExplicitStyleEnabled, peopleSexualFieldEnabled, updatePeopleSexualField } from '../../engine/pot/people-profile.js';
 import { peopleSourceKeys, peopleSourceKeywordMatches } from '../../engine/pot/people-source-match.js';
 import { traceModelCall } from './runtime-trace.js';
 import { refusalText, blockedError, censorMessage, problemMessage } from '../../engine/refusal.js';
@@ -366,6 +366,8 @@ PeopleImportController.prototype.runAxes=async function(people){
   if(ops.length){const store=this.wikiController.requireStore();store.replace((scope)=>applyPeopleOperations(scope,ops.map((o)=>({document_ref:o.id,operation:'baseline',axes:o.axes})),{refToId:Object.fromEntries(ops.map((o)=>[o.id,o.id]))}).scope);await store.flush();made.push(...ops.map((o)=>o.id));}
   return{made,failed};
 };
+// 12-04 성향 빈 축 추정값 저장(profileseed.fillAxes 마지막 단계): list [{id, axes}] → 빈 축에만 넣고 '추정' 표시
+PeopleImportController.prototype.estimateAxes=async function(list){if(!list?.length)return false;const store=this.wikiController.requireStore();store.replace((scope)=>list.reduce((acc,x)=>estimatePersonAxes(acc,x.id,x.axes),scope));await store.flush();return true;};
 // addon-rebuild: 이미 기본 성격이 있는데 채팅별 nsfw가 없는 인물 — 위키 성격·성적 욕망·이상성향·기록 줄로 nsfw만 묶어서 만든다(최대 4명 한 호출).
 // people: [{id, name, profile(위키 성격 요약 글)}]. 반환 {byId:{id:raw}, failed:[{id,error}]}
 PeopleImportController.prototype.runNsfw=async function(people){

@@ -73,7 +73,8 @@ test("빈 축 채우기: 3턴 기다린 뒤 묶음 생성, 2번 실패하면 기
   scope.people = normalizePeopleState(scope.people);
   const store = { replace: (fn) => { scope = fn(scope); }, flush: async () => {} };
   const rt = { wiki: { snapshot: () => scope, requireStore: () => store } };
-  let calls = 0; const imp = { runAxes: async (people) => { calls++; return { made: [], failed: people.map((p) => ({ id: p.id, error: "x" })) }; } };
+  const { estimatePersonAxes } = await import("../src/engine/pot/people-profile.js");
+  let calls = 0; const imp = { runAxes: async (people) => { calls++; return { made: [], failed: people.map((p) => ({ id: p.id, error: "x" })) }; }, estimateAxes: async (list) => { store.replace((sc) => list.reduce((a, x) => estimatePersonAxes(a, x.id, x.axes), sc)); return true; } };
   for (let i = 0; i < 2; i++) await fillAxes(rt, imp);
   assert.equal(calls, 0, "처음 두 턴은 기록기에 맡김");
   await fillAxes(rt, imp); await fillAxes(rt, imp);

@@ -4,7 +4,7 @@ import { DIRECTOR_FACTS_PROMPT, DIRECTOR_HANDOFF_LANGUAGE_CONTROL, directorMainC
 import { npcEmotionReference } from '../../engine/pot/npc-emotion.js';
 import { npcRelationshipAllowed } from '../../engine/pot/npc-relationship.js';
 import { wrapPdfReference } from '../../engine/pot/pdf-reference.js';
-import { peopleSexualFieldEnabled } from '../../engine/pot/people-profile.js';
+import { peopleSexualFieldEnabled, peopleSetAxes } from '../../engine/pot/people-profile.js';
 import { EXPRESSION_BASELINE_CONTROL, perceptionModeFor, relationshipDocumentType, relationshipVisibleMetric, relationshipVisibleSection } from '../../engine/pot/relationship-mode.js';
 import { USER_ACTOR_CONTROL, normalizeUserActor } from '../../engine/pot/user-identity.js';
 import { USER_DOC_CONTROL } from '../../engine/pot/user-doc.js';
@@ -19,7 +19,7 @@ const normalizedQuery = value => String(value || '').normalize('NFC').toLocaleLo
 
 function directorPeopleProfile(profile,settings={}){
   if(!profile)return null;
-  return{summary:profile.summary||'',core_traits:profile.coreTraits||[],values:profile.values||[],emotion_expression:profile.emotionExpression||'',defense_response:profile.defenseResponse||'',intimacy_style:profile.intimacyStyle||'',axes:profile.axes||{},long_term_patterns:profile.longTermPatterns||[],...(settings.sexualDesireEnabled&&peopleSexualFieldEnabled(profile,'sexualDesire')&&profile.sexualDesire?.text?{sexual_desire:{text:profile.sexualDesire.text,policy:'sexual_context_only'}}:{}),...(settings.paraphiliaEnabled&&peopleSexualFieldEnabled(profile,'paraphilia')&&profile.paraphilia?.text?{paraphilia:{text:profile.paraphilia.text,policy:'sexual_context_only'}}:{})};
+  return{summary:profile.summary||'',core_traits:profile.coreTraits||[],values:profile.values||[],emotion_expression:profile.emotionExpression||'',defense_response:profile.defenseResponse||'',intimacy_style:profile.intimacyStyle||'',axes:peopleSetAxes(profile),long_term_patterns:profile.longTermPatterns||[],...(settings.sexualDesireEnabled&&peopleSexualFieldEnabled(profile,'sexualDesire')&&profile.sexualDesire?.text?{sexual_desire:{text:profile.sexualDesire.text,policy:'sexual_context_only'}}:{}),...(settings.paraphiliaEnabled&&peopleSexualFieldEnabled(profile,'paraphilia')&&profile.paraphilia?.text?{paraphilia:{text:profile.paraphilia.text,policy:'sexual_context_only'}}:{})};
 }
 function directorWithoutPeopleProfiles(catalog){return Object.fromEntries(Object.entries(catalog||{}).map(([ref,document])=>{const{people_profile:_omitted,...rest}=document;return[ref,rest];}));}
 

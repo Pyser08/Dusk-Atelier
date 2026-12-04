@@ -662,7 +662,7 @@ export function startFromContext(lines, name, known, context) {
 }
 export function buildDusk(rec, { ignore = [], light = false, beliefs = false } = {}) {
   const { stage1, people, known } = rec;
-  const merged = { people: stage1.people.map((e) => ({ ...e })), scene: stage1.scene, rel: stage1.rel, open: stage1.open, emo: [], talk: [], rift: [], bond: [], belief: [], start: [] };
+  const merged = { people: stage1.people.map((e) => ({ ...e })), scene: stage1.scene, rel: stage1.rel, open: stage1.open, emo: [], talk: [], rift: [], bond: [], belief: [], start: [], rom: [] };
   const source = rec.source ?? "";
   for (const p of people) {
     if (!p.lines.length) continue;
@@ -670,7 +670,7 @@ export function buildDusk(rec, { ignore = [], light = false, beliefs = false } =
     if (!light && !got.start?.length && rec.context) got.start = startFromContext(p.lines, p.name, known, rec.context);   // 유저 입력이 밝힌 ‘이미 아는 사이’
     const slot = merged.people.find((e) => nk(e.name) === nk(p.name) && !e.attr);
     if (slot) { Object.assign(slot, got.entry); merged.people.push(...sideEntries(p.name, got.attrs)); }
-    for (const k of ["emo", "talk", "rift", "bond", "belief", "start"]) merged[k].push(...(got[k] ?? []));
+    for (const k of ["emo", "talk", "rift", "bond", "belief", "start", "rom"]) merged[k].push(...(got[k] ?? []));
   }
   return validate(merged, { ignore, beliefs });
 }

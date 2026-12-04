@@ -10,6 +10,7 @@ import { validateTrust, sideEntries } from "./memorytrust.js";
 import { validateEmo } from "./memoryemo.js";
 import { validateGaugeOut, GAUGE_RULES } from "./gauge.js";
 import { validateKeys } from "./memorykeys.js";
+import { validateRom } from "./romancerec.js";
 import { validateSelf, validateInner } from "./memoryinner.js";
 import { validateHuman, humanRules } from "./memoryhuman.js";
 import { LINES_STAGE1, LINES_STAGE1_MIN, linesStage2, linesStage2Group, splitGroupReply, stripThoughts, parseLines, fromStage1, fromStage2, knownInText, focusText, normalizeJsonKeys, failureKind, RETRY_NOTE, isNoneReply } from "./memorylines.js";
@@ -66,7 +67,7 @@ export function validate(obj, { ignore = [], beliefs = false } = {}) {
     sum: cut(sc.sum, 400), facts: (Array.isArray(sc.facts) ? sc.facts : []).map((f) => cut(f, 120)).filter(Boolean).slice(0, 3),
     place: cut(sc.place, 80), when: cut(sc.when, 80), who: (Array.isArray(sc.who) ? sc.who : []).map((w) => cut(w, 120)).filter(Boolean).slice(0, 12), changed: sc.changed === true
   } : null;
-  return { people, scene, ...validatePlus(obj), emo: validateEmo(obj), ...validateInner(obj), ...validateGaugeOut(obj), human: validateHuman(obj, { beliefs }) };
+  return { people, scene, ...validatePlus(obj), emo: validateEmo(obj), ...validateInner(obj), ...validateGaugeOut(obj), human: validateHuman(obj, { beliefs }), rom: validateRom(obj) };
 }
 
 // 모델이 {"result":{…}}나 [ {…} ]로 감싸 보낸 경우 안쪽을 꺼낸다.

@@ -10,7 +10,8 @@ const SVG = (tag, attrs, ...kids) => h(tag, { ...attrs, svg: true }, ...kids);
 
 // profile: 인물 프로필(axes·axesEmpty·axesEst·typeLine) · pinned(key) · bars: 예전 막대 요소
 // onEditLine/onPinLine: 성격 한 줄 고치기·고정(없으면 버튼 숨김) · onFill: 빈 축 지금 채우기(없으면 숨김)
-export function axesBox({ profile, pinned = () => false, bars = null, state = {}, onEditLine = null, onPinLine = null, onFill = null }) {
+// toward: [{label, axes}] — 상대별 '이 사람 앞에서의 성격'(관계 보정). 칩을 누르면 레이더에 점선으로 겹친다
+export function axesBox({ profile, pinned = () => false, bars = null, state = {}, onEditLine = null, onPinLine = null, onFill = null, toward = [] }) {
   const root = h("div", { class: "rb-axb" });
   const empty = new Set(profile?.axesEmpty ?? []), est = new Set(profile?.axesEst ?? []);
   const axes = Object.fromEntries(AXIS_META.map((a) => [a.key, Number(profile?.axes?.[a.key] ?? 50)]));
@@ -39,11 +40,13 @@ export function axesBox({ profile, pinned = () => false, bars = null, state = {}
         ring(100, "rg"), ring(75, "rg"), ring(50, "rg mid"), ring(25, "rg"),
         ...AXIS_META.map((_, i) => { const [x, y] = pt(i, 100); return SVG("line", { class: "sp", x1: cx, y1: cy, x2: x.toFixed(1), y2: y.toFixed(1) }); }),
         poly(AXIS_META.map((a) => axes[a.key]), "me"),
+        ...(() => { const t = toward.find((x) => x.label === state.toward); return t ? [poly(AXIS_META.map((a) => Number(t.axes?.[a.key] ?? axes[a.key])), "rel")] : []; })(),
         ...AXIS_META.map((a, i) => { const [x, y] = pt(i, axes[a.key]); return SVG("circle", { class: ["dt", strong(a.key) && "st", est.has(a.key) && "est", empty.has(a.key) && "emp"], cx: x.toFixed(1), cy: y.toFixed(1), r: strong(a.key) ? 6 : 4.5, "data-ax": a.key, onClick: () => pick(a.key) }, SVG("title", {}, `${a.label} ${empty.has(a.key) ? "빈 칸" : axes[a.key]}`)); }),
         ...AXIS_META.map((a, i) => { const [x, y] = pt(i, 136), anc = Math.abs(x - cx) < 10 ? "middle" : x > cx ? "start" : "end";
           return SVG("text", { class: ["lb", `g${a.group}`, strong(a.key) && "st", state.sel === a.key && "sel", empty.has(a.key) && "emp"], x: x.toFixed(1), y: y.toFixed(1), "text-anchor": anc, onClick: () => pick(a.key) },
             SVG("tspan", { x: x.toFixed(1), dy: "-3" }, a.label), SVG("tspan", { class: "pw", x: x.toFixed(1), dy: "16" }, `${poleOf(a.key)}${empty.has(a.key) ? "" : ` ${axes[a.key]}`}`)); })),
-      h("div", { class: "rb-axb-leg" }, AXIS_GROUPS.map((g, i) => h("span", { class: `g${i}` }, `● ${g}`)), h("small", null, "가운데 = 낮은 쪽 · 바깥 = 높은 쪽 · 점선 = 보통 · 이름을 누르면 설명")));
+      h("div", { class: "rb-axb-leg" }, AXIS_GROUPS.map((g, i) => h("span", { class: `g${i}` }, `● ${g}`)), h("small", null, "가운데 = 낮은 쪽 · 바깥 = 높은 쪽 · 점선 = 보통 · 이름을 누르면 설명")),
+      toward.length ? h("div", { class: "rb-axb-tw" }, h("small", null, "이 사람 앞에서:"), toward.map((t) => h("button", { type: "button", class: ["rb-axb-twb", state.toward === t.label && "on"], "aria-pressed": state.toward === t.label ? "true" : "false", onClick: () => { state.toward = state.toward === t.label ? null : t.label; paint(); } }, `${t.label} 앞 겹쳐 보기`))) : null);
   };
 
   const detail = () => {
@@ -108,6 +111,12 @@ export const AXESBOX_CSS = `
 .rb-axb-radar .lb.st .pw{fill:var(--rb-acc);font-weight:700}
 .rb-axb-radar .lb.emp{opacity:.6}
 .rb-axb-radar .lb.sel tspan:first-child{text-decoration:underline;text-underline-offset:3px}
+
+.rb-axb-radar .rel{fill:color-mix(in srgb,#ffb07a 16%,transparent);stroke:#ffb07a;stroke-width:1.8;stroke-dasharray:5 3}
+.rb-axb-tw{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px}
+.rb-axb-tw small{color:var(--rb-mute);font-size:11.5px}
+.rb-axb-twb{padding:4px 11px;border-radius:999px;border:1px solid var(--rb-line2);background:none;color:inherit;font:inherit;font-size:12px;cursor:pointer;min-height:32px}
+.rb-axb-twb.on{border-color:#ffb07a;background:color-mix(in srgb,#ffb07a 16%,transparent)}
 .rb-axb-leg{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;font-size:12px}
 .rb-axb-leg .g0,.rb-axb-leg .g1{color:var(--tc)}
 .rb-axb-leg small{color:var(--rb-mute);font-size:11.5px}

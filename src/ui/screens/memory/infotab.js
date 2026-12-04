@@ -18,6 +18,7 @@ import { pruneWiki, PRUNE_LIMITS } from "../../../engine/wikiprune.js";
 import { axesBox } from "./axesbox.js";
 import { AXIS_META } from "../../../engine/axismeta.js";
 import { setPersonTypeLine } from "../../../engine/pot/people-profile.js";
+import { towardMods, towardAxes } from "../../../engine/romancestyle.js";
 import { fillAxes } from "../../../data/profileseed.js";
 import { promptDialog } from "../../kit.js";
 
@@ -111,7 +112,19 @@ export function infoTab(env, B) {
   const axesCard = () => axesEl ? card("axes", "성향", [h("p", { class: "rb-muted rb-pb-boxsub" }, "끝으로 갈수록 뚜렷해요 · 축이나 칩을 누르면 설명 · 값은 ‘고치기’에서"),
     axesBox({ profile, pinned: (key) => isPinned(env.folder.wiki, doc.id, key), bars: axesEl, state: axState,
       onEditLine: ed ? editLine : null, onPinLine: ed ? (line) => commit((w) => setPersonTypeLine(w, doc.id, line), line ? "성격 한 줄을 고정했어요." : "고정을 풀었어요. 수치대로 다시 만들어요.") : null,
-      onFill: ed ? fillNow : null })], null, "rb-wk3-axescard") : null;
+      onFill: ed ? fillNow : null, toward: towardList() })], null, "rb-wk3-axescard") : null;
+  // 12-04 레이더에 겹쳐 볼 상대: 이 인물이 끌림·너한테만이 있는 상대 중 보정이 생긴 사람(최대 3)
+  function towardList() {
+    try {
+      const f = env.folder, names = [doc.title, ...(doc.aliases ?? [])].map(nm), out = [];
+      for (const p of Object.values(f?.emo ?? {})) {
+        if (!names.includes(nm(p.from)) || out.some((x) => nm(x.who) === nm(p.to))) continue;
+        if (!towardMods(f, profile, p.from, p.to).length) continue;
+        out.push({ who: p.to, label: shown(p.to), axes: towardAxes(f, profile, p.from, p.to), v: p.tags?.attraction ?? 0 });
+      }
+      return out.sort((a, b) => b.v - a.v).slice(0, 3);
+    } catch { return []; }
+  }
   // ── 수치 ──
   const numCard = () => {
     const known = new Set(K.METER_SLOTS.map(([s]) => s));

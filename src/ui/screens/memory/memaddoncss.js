@@ -11,6 +11,7 @@ import { MHOME_CSS } from "./mhomecss.js";
 import { LINK_CSS } from "./wikilinkui.js";
 import { PERSONB_CSS } from "./personbcss.js";
 import { AXESBOX_CSS } from "./axesbox.js";
+import { ROMANCEUI_CSS } from "./romanceui.js";
 import { PLUS_CSS } from "./plusui.js";
 import { PORTRAIT_CSS } from "./portraitpick.js";
 export const MEM_ADDON_CSS = `.rb-wk-auto{flex-wrap:wrap;min-width:0}.rb-wk-auto>*{min-width:0}.rb-wk-auto .rb-mem-rowact,.rb-wk-page .rb-mem-rowact,.rb-wk4-morebox .rb-mem-rowact{display:flex;flex-wrap:wrap;gap:6px;min-width:0;max-width:100%}
@@ -430,7 +431,7 @@ export const MEM_ADDON_CSS = `.rb-wk-auto{flex-wrap:wrap;min-width:0}.rb-wk-auto
 export function ensureMemAddonCss(ctx) {
   try {
     const docs = new Set([ctx?.win?.ownerDocument, typeof document !== "undefined" ? document : null].filter(Boolean));
-    for (const d of docs) if (!d.getElementById("rb-memaddon-css")) d.head.appendChild(h("style", { id: "rb-memaddon-css" }, MEM_ADDON_CSS + SUBTABS_CSS + LIFE_CSS + EXTRA_CSS + WORLD_CSS + RELMAP_CSS + MHOME_CSS + LINK_CSS + PERSONB_CSS + AXESBOX_CSS + PLUS_CSS + PORTRAIT_CSS));
+    for (const d of docs) if (!d.getElementById("rb-memaddon-css")) d.head.appendChild(h("style", { id: "rb-memaddon-css" }, MEM_ADDON_CSS + SUBTABS_CSS + LIFE_CSS + EXTRA_CSS + WORLD_CSS + RELMAP_CSS + MHOME_CSS + LINK_CSS + PERSONB_CSS + AXESBOX_CSS + ROMANCEUI_CSS + PLUS_CSS + PORTRAIT_CSS));
   } catch { /* 문서 없음 */ }
 }
 

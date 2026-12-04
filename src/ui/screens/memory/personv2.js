@@ -30,6 +30,7 @@ import { ensureMemAddonCss, wkLayoutOf } from "./memaddoncss.js";
 import { parseCycleBody } from "../../../engine/pot/cycle-tracking.js";
 import { TIE_KINDS, TIE_GROUPS, tiesBetween, setTies, tieKey } from "../../../engine/ties.js";
 import { extraOf } from "../../../engine/memextra.js";
+import { romanceCards } from "./romanceui.js";
 import { editForm } from "./editrows.js";
 import { ignoreKeyOf, addIgnore, dropIgnore } from "../../../engine/memedit.js";
 import { keyOf, intimacyOf, setIntimacy, INTIM_MAX, INTIM_WORDS, setUserNames, nowOf, counterparts, pairView, changesOf, currentAttrs, momentsOf, returnGap, setTalk, toggleTalkLock, deleteTalk, editBond, deleteBond, resolveBelief, deleteBelief, resolveRift, deleteRift, setFace, deleteFace } from "../../../engine/memoryhuman.js";
@@ -393,6 +394,8 @@ export function personTabs(env, parts) {
       return h("div", { class: ["rb-wk2-pane", "lay-b", "rb-pb-rel"] }, relCards,
         h("section", { class: "rb-wk2-card rb-pb-face", style: "--k:#ff8cc0" }, h("div", { class: "rb-wk2-ch" }, h("b", null, `👥 ${me} ↔ ${shown(other)}`)), relMeter(v, other)),
         feelCard(v, other, false), feelCard(v, other, true),
+        // 12-04 연애·모순 묶음(상대 고른 뒤): 호감 사다리·이 사람 앞에서의 성격·착각·모순·너한테만·상황·처음들·삼킨 말·몸의 신호
+        ...romanceCards({ f, names: selfNames, other, profile: doc ? f?.wiki?.people?.profiles?.[doc.id] ?? null : null, shown, now, contra: env.idx?.settings?.inject?.contra ?? null, mutate: (fn, ok) => save(fn, ok) }),
         P.stage, P.lover, P.tl, P.unreq, P.talk, P.faceEmpty ? null : P.face, P.nums, P.bonds ?? card("둘만의 추억", h("p", { class: "rb-muted" }, "아직 없어요. 둘에게 의미 있는 순간이 생기면 쌓여요."), btn("+ 추가", { size: "sm", onClick: () => addHuman("bond", other) })), P.rifts, P.exp, P.beliefs, P.ero,
         emptyRow(P), relDel(other), hint());
     }
@@ -669,7 +672,7 @@ export function personTabs(env, parts) {
 // 2.4.0 B안: 이모지 없는 상자 제목에 아이콘과 상자 색을 붙인다(상자마다 다른 색 강조선)
 const BOX_ICON = { "신상": ["🪪", "#3fcfa6"], "성향": ["🎚️", "#7fb8ff"], "기본 성격": ["🧭", "#9a7cff"], "수치": ["📊", "#ff8cc0"], "수치 한눈에": ["📊", "#ff8cc0"], "관계 한눈에": ["👥", "#9a7cff"], "갈등": ["⚡", "#ffb36b"], "관계 연표": ["📈", "#9a7cff"], "관계": ["💞", "#ff8cc0"],
   "기대 차이": ["↔️", "#7fb8ff"], "기억에 남은 순간": ["⭐", "#f5c451"], "둘만의 추억": ["🎞️", "#e08bff"], "사람 앞 태도": ["👀", "#7fb8ff"], "선호·금기 태그": ["🏷️", "#e08bff"], "성적 욕망 · 이상성향": ["🔥", "#ff6b9d"],
-  "애인": ["💗", "#ff8cc0"], "오해": ["🎭", "#7fb8ff"], "월경·임신": ["🌸", "#ff9ac4"], "이전과 달라진 점": ["🔁", "#3fcfa6"], "지금 상태": ["🌤️", "#7fe0b0"], "짝사랑": ["💔", "#ff8c9a"], "호칭 · 말투": ["🗣️", "#7fb8ff"], "감정": ["💗", "#ff8cc0"] };
+  "애인": ["💗", "#ff8cc0"], "💗 호감 사다리": ["💗", "#ff8cc0"], "🧩 모순": ["🧩", "#9a7cff"], "🎭 착각": ["🎭", "#7fb8ff"], "🌱 처음들": ["🌱", "#3fcfa6"], "👂 몸의 신호": ["👂", "#ff9ac4"], "🌧️ 상황과의 모순": ["🌧️", "#ffb36b"], "오해": ["🎭", "#7fb8ff"], "월경·임신": ["🌸", "#ff9ac4"], "이전과 달라진 점": ["🔁", "#3fcfa6"], "지금 상태": ["🌤️", "#7fe0b0"], "짝사랑": ["💔", "#ff8c9a"], "호칭 · 말투": ["🗣️", "#7fb8ff"], "감정": ["💗", "#ff8cc0"] };
 // 상자 설명(목업): 제목 아래 한 줄
 const BOX_SUB = { "기본 성격": "AI가 대화를 보고 정리했어요 · 고치면 그 값이 우선이에요", "수치": "줄을 누르면 고치기 · 고정 · 지우기 · 🔒는 직접 정한 값", "신상": "기록된 것만 보여요", "관계 연표": "중요한 전환점만 모았어요", "갈등": "무슨 일 · 무엇 때문에 · 앙금", "오해": "누가 잘못 알고 있나요", "이전과 달라진 점": "예전 모습과 지금", "기억에 남은 순간": "등급이 높을수록 자주 떠올려요", "호칭 · 말투": "부르는 말 · 말투", "사람 앞 태도": "다른 사람이 있을 때와 둘만 있을 때" };
 export function decorateBoxes(root) {

@@ -149,8 +149,12 @@ test("썸 행동 지침: 단계·성격에 따라 다르게, 애인은 따로", 
   };
   const L = romanceLines(f);
   assert.match(L[0], /Slow burn/);
-  assert.match(L.find((x) => x.includes("민지")), /charged ambiguity.*denial.*waits/);
-  assert.match(L.find((x) => x.includes("유나")), /curious/);
+  // 12-04 겹쳐 만들기: 단계 10칸 × 둘 사이 상태 × 성격 유형(경계심↑·주도성↓ = 벽 높은 외톨이)
+  assert.match(L.find((x) => x.includes("민지 →")), /stage 7\/10 "knows it".*Between them:.*벽 높은 외톨이.*wall is cracking/);
+  assert.match(L.find((x) => x.includes("유나 →")), /stage 3\/10 "curious"/);
+  // 연애·모순을 끄면 예전 지침 그대로
+  const old = romanceLines(f, { contra: { on: false } });
+  assert.match(old.find((x) => x.includes("민지")), /charged ambiguity.*denial.*waits/);
   assert.equal(L.some((x) => x.includes("철수 →")), false);
   f.ties = { t: { a: "민지", b: "{{user}}", kind: "여자친구", at: 1 } };
   assert.match(romanceLines(f).find((x) => x.includes("민지")), /lovers/);

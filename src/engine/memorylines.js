@@ -71,8 +71,11 @@ function stage2Rules(N, { light, beliefs, wiki, extraLines, fillLines = [] }) {
   if (wiki) r.push(`know|a fact ${N} learned in newest`, `call|Other|how ${N} addresses Other|formal or casual`);
   else r.push(`call|Other|how ${N} addresses Other|formal or casual      (only when first seen or changed)`);
   r.push("attr|category|key|value|condition      lasting fact only; category: pref rel job home belief look trait status; max 3");
-  if (wiki) r.push(`trait|initiative or direct or expressive or guarded or impulsive or persistent or confident or perceptive or playful or caring|up or down|1-3|exact quote      a personality tendency of ${N} that newest clearly shows (takes the lead · speaks plainly · shows feelings · keeps a guard up · acts on impulse · holds on to relationships · assumes others like them · notices others' feelings · teases and jokes · looks after others); max 2`);
+  if (wiki) r.push(`trait|initiative, direct, expressive, guarded, impulsive, persistent, confident (thinks others like them), perceptive, playful or caring|up or down|1-3|exact quote      a tendency of ${N} newest clearly shows; max 2`);
   r.push("keys|word1,word2,word3      concrete objects, places or topics a later scene would mention");
+  // 12-04 모순 엔진: 처음들·몸의 신호는 가벼운 지침에서도(단계를 건너뛰지 않게), 나머지는 깊은 칸
+  r.push("firstact|Other|a first between them (name, casual speech, touch, kiss…)|exact quote      first time only", "tell|a body signal they show when flustered");
+  if (!light) r.push("except|Other|their usual tendency|what they did for Other against it|exact quote", "contra|what they show|what they hide or want|trigger|look or want", "guess|Other|what they think Other thinks of them", "unsaid|Other|words they swallowed", "noted|Other|a small detail they remember about Other", "joke|Other|their inside joke");
   if (wiki && !light) r.push(`view|how ${N} now judges {{user}}, one sentence`, `secret|what ${N} hides|from whom`, `habit|a lasting behaviour pattern of ${N} (seen more than once)`, `npc|Other character (not {{user}})|emotion1, emotion2|short reason`);
   // 12-04 카드에 빈 칸(첫인상·기본 성격·성향 6축)은 가벼운 지침에서도 묻는다 — 예전엔 가벼운 지침이면 빠져서 영영 안 채워졌다
   // 지침 글은 늘 같고(캐시), 누구에게 무엇이 비었는지는 사용자 데이터의 `missing`으로 준다
@@ -88,8 +91,8 @@ function stage2Rules(N, { light, beliefs, wiki, extraLines, fillLines = [] }) {
   return r;
 }
 const NEW_LINES = (N) => ["id|basic profile: role, looks, affiliation, age (stated facts only; unknown = 미확인)", `first|${N}'s first impression of {{user}}, one sentence`, `profile|one-line personality|trait1,trait2|what they value|${AXES_NEW}`];
-// 12-04 성향 6축 출발값(예전엔 늘 50으로 넣어 막대가 안 움직였다) — recorder.js AXES_FIELD와 같은 순서
-const AXES_NEW = "six numbers 0-100 joined by commas: takes the lead, speaks plainly, shows feelings, keeps a guard up, acts on impulse, holds on to relationships (50 = average)";
+// 12-04 성향 10축 출발값 — recorder.js AXES_FIELD와 같은 글·같은 순서
+const AXES_NEW = "10 numbers 0-100, comma-joined, order: leads, speaks plainly, shows feelings, guarded, impulsive, holds on, thinks others like them, reads feelings fast, teasing, caring (50=avg)";
 const EXAMPLE = (wiki) => `${wiki ? "now|{{user}}를 믿을 수 있는 동료로 여기기 시작했다\n" : ""}to|{{user}}|warm|help|함께 가자고 손을 잡았다\ncall|{{user}}|선배|casual\nkeys|열쇠,옥상`;
 export function linesStage2(_name, { light = false, beliefs = false, wiki = false, isNew = false, extraLines = [], fillLines = [] } = {}) {
   const N = SUBJ;
@@ -168,7 +171,7 @@ function targetName(raw, known, source) {
 
 // ── 줄 해석 ──
 const SEP = /[|｜¦]/;
-const TAGS = new Set(["scene", "who", "rel", "open", "trust", "attr", "keys", "to", "call", "feel", "rift", "bond", "belief", "start", "state", "close", "new", "like", "now", "know", "view", "secret", "habit", "npc", "id", "first", "profile", "deep", "suspect", "clue", "react", "lewd", "taste", "tie", "trait", "fact", "axes"])   // 2.2.4: tie(오래가는 관계)·trait(성격 관찰) — 목록에 없으면 줄이 버려진다;
+const TAGS = new Set(["scene", "who", "rel", "open", "trust", "attr", "keys", "to", "call", "feel", "rift", "bond", "belief", "start", "state", "close", "new", "like", "now", "know", "view", "secret", "habit", "npc", "id", "first", "profile", "deep", "suspect", "clue", "react", "lewd", "taste", "tie", "trait", "fact", "axes", "except", "contra", "guess", "unsaid", "firstact", "noted", "joke", "tell"])   // 2.2.4: tie(오래가는 관계)·trait(성격 관찰) — 목록에 없으면 줄이 버려진다;
 const ALIAS = { 장면: "scene", 인물: "who", 사람: "who", 관계변화: "rel", 관계: "rel", 떡밥: "open", 확신: "trust", 속성: "attr", 키워드: "keys", 태도: "to", 호칭: "call", 속마음: "feel", 갈등: "rift", 추억: "bond", 오해: "belief", 사전관계: "start", person: "who", scene_summary: "scene", 상태: "state", 해결: "close", 새인물: "new", 호감: "like", 지금관계: "now", 알게됨: "know", 평가: "view", 비밀: "secret", 습관: "habit", 첫인상: "first" };
 // 원문 → [{tag, f:[필드…]}]. 코드펜스·번호·글머리표·"tag:" 꼴을 너그럽게 받는다.
 // JSON만 내도록 묶인 모델(예: DeepSeek 생각 끔 = json_object 강제)이 {"lines":["scene|…"]}처럼 보내도 줄로 풀어 쓴다.
@@ -384,9 +387,22 @@ const ATTR_CATS = new Set(["pref", "rel", "job", "home", "belief", "look", "trai
 
 // 반환: { entry: 인물 항목에 덧붙일 필드, emo, talk, rift, bond, belief }
 export function fromStage2(lines, name, { known = [], source = "", light = false } = {}) {
-  const entry = {}, emo = [], talk = [], rift = [], bond = [], belief = [], start = [];
+  const entry = {}, emo = [], talk = [], rift = [], bond = [], belief = [], start = [], rom = [];
   const attrs = [];
   for (const { tag, f } of lines) {
+    // 12-04 모순 엔진 줄(romancerec.validateRom이 다시 검사). 인용 칸은 본문에 있어야만
+    if (["except", "contra", "guess", "unsaid", "firstact", "noted", "joke", "tell"].includes(tag)) {
+      if (rom.length >= 8 || (light && !["firstact", "tell"].includes(tag))) continue;
+      const other = ["contra", "tell"].includes(tag) ? "" : targetName(f[0], known, source);
+      if (!["contra", "tell"].includes(tag) && (!other || nk(other) === nk(name))) continue;
+      const q = (i) => { const v = (f[i] ?? "").trim(); return v && (!source || quoteOk(v, source)) ? v : ""; };
+      if (tag === "except" && q(3)) rom.push({ kind: tag, a: name, b: other, usual: f[1], did: f[2], q: q(3) });
+      else if (tag === "firstact" && q(2)) rom.push({ kind: tag, a: name, b: other, what: f[1], q: q(2) });
+      else if (tag === "contra") rom.push({ kind: tag, a: name, surf: f[0], deep: f[1], when: f[2], type: /want|욕망|신념/i.test(f[3] ?? "") ? "want" : "look" });
+      else if (tag === "tell") rom.push({ kind: tag, a: name, text: f[0] });
+      else if (["guess", "unsaid", "noted", "joke"].includes(tag)) rom.push({ kind: tag, a: name, b: other, text: f[1] });
+      continue;
+    }
     if (tag === "trust") {
       const kd = YN3(f[0], ["f", "i"], ""), fc = (f[1] ?? "").trim().toUpperCase();
       if (kd) entry.kd = kd;
@@ -428,7 +444,7 @@ export function fromStage2(lines, name, { known = [], source = "", light = false
     }
   }
   // 속성은 entry(행동 기록)에 붙이지 않고 따로 낸다. 처지(status)는 근거 인용이 있는 1단계 state 줄만 믿는다
-  return { entry, attrs: attrs.filter((a) => a.c !== "status"), emo, talk, rift, bond, belief, start };
+  return { entry, attrs: attrs.filter((a) => a.c !== "status"), emo, talk, rift, bond, belief, start, rom };
 }
 
 // JSON으로 와도 쓸 수 있게: 흔한 다른 필드 이름을 정해진 이름으로 맞춘다(약한 모델 보정).

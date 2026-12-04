@@ -1,7 +1,7 @@
 // 12-04 성향 10축 — 화면·한 줄 요약이 같이 쓰는 표(순수 함수).
 // 축 이름·양끝 낱말·묶음(관계·표현 / 마음·태도), 뚜렷함 판정, 성격 한 줄 조합표(AI 호출 없음, 같은 수치면 같은 글).
 // 설계: HandOff/ROMANCE-CONTRA.md 1장 · 목업 docs/mockups/_app/romance-contra.html
-import { PERSONALITY_AXES, peopleAxisBandDescription } from "./pot/people-profile.js";
+import { PERSONALITY_AXES, peopleAxisBandDescription } from "./axesdef.js";   // 잎 모듈만(코어 번들 크기)
 
 // 레이더·칩 순서 = 이 순서(묶음 0 다섯 개 → 묶음 1 다섯 개)
 export const AXIS_META = Object.freeze([

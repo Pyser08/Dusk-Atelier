@@ -1,3 +1,15 @@
+## 2026-12-04 모순 엔진 작업 2~6: 호감 10단계·모순 기록·단계 판정·화면·설정 (커밋만, 버전·배포 없음)
+- **메인 지침**(`romancecue` + 새 `romancestyle`): 쌍마다 `stage n/10` × 둘 사이 상태(짝사랑·상대가 더·엇갈림·서로·연인 설렘/익숙/안정/권태) × 성격(유형 문구 18×3, 없으면 뚜렷한 축 문구 10×2×3). 관계 보정 `towardAxes`(너한테만·친밀도·농담 → 경계심↓·감정 표현↑·장난기↑·다정함↑). 쌍 바로 아래 세부 줄(모순+단계 방향 · 너한테만 n · 눈치챈 사람 · 착각 · 몸의 신호 · 삼킨 말 · 처음들 · 기억해 둔 것 · 농담 · 다음 날 어색함 · 장면의 긴장 · 하필 그때). 연애·모순 켜짐이면 `{{user}} →` 줄은 안 넣음(유저 마음·행동을 정하지 않음). 끄면(`inject.contra.on=false`) 예전 글 그대로. 예산 romanceTokens 기본 200 → 520(켜짐).
+- **캐시**: 모든 글은 고정 표에서 골라 같은 상태 = 같은 글. 거절 뒤 어색함 줄의 '남은 턴 수'를 뺐다(예전엔 턴마다 글이 바뀌었음). '하필 그때'만 (첫 장면 id, 메시지 수) 시드로 그 턴에만 붙음. 모두 [Dusk Memory] 블록(요청 끝) 안.
+- **기록기 줄**(memorylines, 2단계 지침 글은 늘 같음): firstact·tell(가벼운 지침에도) / except·contra·guess·unsaid·noted·joke(깊은 칸). except·firstact는 본문 인용 필수. 지침 +60토큰 정도(4000자 검사 안).
+- **저장**(`romancerec`): `folder.romance.pairs["a>b"]`(except[]·exceptN·unsaid[]·firsts[]·noted[]·jokes[]·guess·cs·awk·big) · `folder.romance.people[k]`(contra.look/want · tells[]). 목록 8개, 되돌리기 이전 값 1단계만. 리롤·삭제는 `revertRom`(memoryreconcile), 인물 합치기·{{user}} 합치기는 `relinkRom`(memoryuser.relinkWith), 관계 지우기는 relremove가 쌍 기록도 지움.
+- **판정**(`stepRom`, memoryapply에서 저장 뒤): 모순 단계 숨김→새어 나옴(너한테만 2·끌림 6·몸의 신호)→남이 눈치챔(장면에 눈치 65↑ 인물, 또는 너한테만 4)→들킴(고백·너한테만 5·상대 눈치↑)→받아들임/무너짐(연인/거절). 단계 사이 최소 응답 수: 느리게 6·보통 3·빠르게 1. 다음 날 어색함: 처음 한 일 뒤 장면이 바뀌면 시드 50%로 그 장면 동안. '하필 그때' 자동 확률 6~25%(무르익었을 때만).
+- **화면**: 관계 탭(B4) 상대 고른 뒤 `romanceui.romanceCards`(호감 사다리+이번 응답 지침 · 그 사람 앞 성격 · 착각 · 모순 단계 · 너한테만 · 상황과의 모순 · 처음들 · 삼킨 말/기억/농담 · 몸의 신호, ✕로 지우기, 빈 칸은 한 줄). 기본 탭 레이더에 '○○ 앞 겹쳐 보기'(towardAxes). 설정 › 관계·감정 › 💘 연애·모순(켜기·속도·하필 그때·성인 장면·세부 장치 7개 = `inject.contra.off`). 기능 찾기 항목 추가.
+- **번들**: `engine/axesdef.js`(의존성 없는 축 정의)로 분리 — axismeta가 people-profile을 import하면 information-continuity → people-field → people-import(67KB)까지 코어 번들에 딸려 왔다(+200KB). 성향 추정 저장은 `importer.estimateAxes`로(profileseed는 코어라 위키 엔진을 직접 import하지 않음).
+- 그 밖에 점검 중 고침: 새 인물 profile 줄이 아직 6개 숫자를 묻던 것(AXES_NEW 10개) · Director 카탈로그도 빈 칸 축은 빼고(peopleSetAxes) · Writer 가이드 observe 'six-axis' 문구.
+- tests: romancerec(새 9개), gauge-lover(새 지침 + 꺼짐이면 예전 글). e2e run-smoke·run-memextra·run-memed·run-mem-trim·run-wiki-recorder·run-potpage 통과. 시험 앱에 시로코 연애·모순 예시 데이터.
+- 남은 일: [ ] 관계 탭 B4 말고 다른 시안(A·B1~3·C)에는 연애·모순 상자 없음(지금 기본은 B4) [ ] 애드온 dist는 배포 때 빌드 [ ] 실제 모델로 새 기록기 줄이 얼마나 나오는지 확인(가짜 모델 시험만 함).
+
 ## 2026-12-04 모순 엔진 작업 1: 성향 10축 (커밋만, 버전·배포 없음) — 설계 `HandOff/ROMANCE-CONTRA.md`
 - 축: 리수폿 6축 + selfAssurance(자신감)·perceptiveness(눈치)·playfulness(장난기)·warmth(다정함). `people-profile` LEGACY_AXES/NEW_AXES/PERSONALITY_AXES·밴드 문구·`validAxesInput`(옛 6축 필수·새 4축 선택 / 부분은 1개 이상).
 - **빈 축 = `profile.axesEmpty`**(값은 50으로 보여도 '아직 모름'). 옛 저장은 axes에 없는 축을 빈 칸으로 계산해 저장. 정해지면(baseline·후보 승인·직접 고침에서 바뀐 축) 빠짐. **추정 = `axesEst`**(기질 낱말 어림). 카탈로그(기록기·Writer)엔 `peopleSetAxes` = 빈 칸·추정 뺀 축만 → 기록기가 빠진 축이 있으면 axes 줄을 계속 묻는다(세션당 3번).

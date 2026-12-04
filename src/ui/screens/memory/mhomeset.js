@@ -19,7 +19,7 @@ export const SET_GROUPS = [
 const BY_ID = {
   "rb-mem-go-pot": "rec", "rb-mem-writer-row": "rec", "rb-mem-bfspeed": "rec", "rb-mem-wbudget": "cost", "rb-mem-cycle-row": "adult",
   "rb-mem-tokens": "cost", "rb-mem-trimkeep": "cost", "rb-mem-trimcold": "cost",
-  "rb-mem-jev-row": "find", "rb-mem-go-erosync": "adult",
+  "rb-mem-jev-row": "find", "rb-mem-go-erosync": "adult", "rb-mem-contra": "rel",
 };
 const BY_TITLE = [
   ["기록은 한국어로", "rec"], ["지난 대화 분석", "rec"], ["분기한 채팅", "rec"], ["자동 기록", "rec"],
