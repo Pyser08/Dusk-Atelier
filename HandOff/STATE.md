@@ -1,3 +1,9 @@
+## 2026-12-04 v2.4.1 · 장기기억 1.1.1 · 허브 0.6.2
+- GET 금지: 리스 웹 nativeFetch/risuFetch GET은 /proxy2 한 주소로 캐시돼 다른 플러그인을 5분 막는다 → `src/data/safeget.js`(브라우저 fetch → 허브 POST `/api/get`, 허용 주소만). 새 GET 코드는 safeGet만 쓸 것. 남은 GET: Cellar(로컬)·프로바이더 웹 읽기 도구.
+- 실제 캐시 %: turninfo가 요청 기록에서 usage를 읽어 rec.real. ‘앞부분 같음’은 어림.
+- 저장 모으기: memorystore3 `deferMs`(memory.js 400). 밖에서 저장소를 직접 만지면 `store.serial`(flush 먼저) 안에서.
+- 남은 일: `HandOff/TODO-83.md`(AI 호출 줄이기 전부 보류 중).
+
 ## [설계 보관] 12-02 2.4.0 장기기억 화면 개편 + 새 기능 (목업만, 코드 미착수) — 브랜치 feat/2.4.0-newUI
 - 사용자와 목업으로 확정 → **`HandOff/NEWUI-2.4.0.md`** 가 기준(결정·항목 매핑·새 기능·작업 순서). 목업: `docs/mockups/_app/memory-new.html`(실제 앱 위에 장기기억 본문만 교체, `node tools/mockup-app.mjs`로 app.js 생성 후 site 서버 5181).
 - 확정: 배경만 단색(차콜, 글래스 유지) · 장기기억 머리 카드+한눈에/인물/설정 · 인물 B안(기본 이미지·퍼스널 컬러·오른쪽 이동 막대·원본 항목 전부) · 관계 칸(모든 관계 줄·친밀도 고리·인간적/이성적 마주 보기·방향별 감정) · 설정 묶음 9개 · 탄성 애니메이션.
