@@ -86,9 +86,9 @@ export function factSheet(run, { max = MAX_DOCS } = {}) {
       if (!inCore.has(d.ref)) keepTraits.push(`- ${d.title}: ${line.replace(/^\s*성격: /, "")}`);
     }
   }
-  // 메인용: 인물 묶음은 표식 안(위키 참고와 겹침), 장면 밖 인물의 성격만 표식 밖(위키 참고·Character core 어디에도 없음)
+  // 메인용: 인물 묶음은 표식 안(위키 참고와 겹침), Character core에 안 들어가는 인물의 성격만 표식 밖(위키 참고에는 성격이 없음)
   if (out.length > startPeople) main.push(DUP_START, ...out.slice(startPeople), DUP_END);
-  if (keepTraits.length) main.push("■ 성격 (장면 밖 인물)", ...keepTraits);
+  if (keepTraits.length) main.push("■ 성격", ...keepTraits);
   const tail = out.length;
   if (run.memory.length) out.push("■ 관련 장기 기억 (참고만, 새 사건 아님)", ...run.memory.slice(0, 6).map((m) => `- ${cut(m, 180)}`));
   out.push("■ 지킬 것", "- 위 값(관계·호감도 단계·말투·아는 것/모르는 것)과 어긋나게 쓰지 않아요. 바뀌려면 이번 장면에서 이유가 보여야 해요.", "- 비밀은 들키는 장면이 아니면 드러내지 않아요. 인물은 자기가 보고 들은 것만 알아요.");

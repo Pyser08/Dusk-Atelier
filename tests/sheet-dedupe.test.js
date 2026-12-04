@@ -14,7 +14,7 @@ test("메인용 정리표: 인물 칸은 표식 안, 지금 상태·장기 기�
   const s = factSheet(run);
   assert.ok(!s.text.includes(DUP_START), "보조 모델 입력(text)은 표식 없이 예전 그대로");
   const full = trimSheetDup(s.main, false), slim = trimSheetDup(s.main, true);
-  assert.equal(full, s.text.replace("■ 관련 장기 기억", "■ 성격 (장면 밖 인물)\n- 도윤: 도윤의 성격 요약 — 다정함\n■ 관련 장기 기억"), "잘렸을 때는 예전 글 + 장면 밖 성격 줄만 더");
+  assert.equal(full, s.text.replace("■ 관련 장기 기억", "■ 성격\n- 도윤: 도윤의 성격 요약 — 다정함\n■ 관련 장기 기억"), "잘렸을 때는 예전 글 + 장면 밖 성격 줄만 더");
   for (const t of ["■ 지금 상태", "민지: 부상", "■ 관련 장기 기억", "■ 지킬 것", "도윤: 도윤의 성격 요약"]) assert.ok(slim.includes(t), t);
   for (const t of ["■ 인물", "말투: 존댓말", "인간관계:", "민지의 성격 요약"]) assert.ok(!slim.includes(t), "빠짐: " + t);
   assert.ok(!slim.includes("[[") && !full.includes("[["), "표식은 메인에 남지 않는다");

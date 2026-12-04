@@ -7,7 +7,7 @@
 - 2-1 폴더·인덱스 쓰기 모으기(memorystore3 deferMs 400) · 2-2 요청 전 읽기를 apiread 공유 캐시로
 - 2-3 떠 있는 버튼 이동 이벤트 · 2-4 관계도 8초 뒤 멈춤, 열 때 채팅 읽기 캐시 · 2-5 분기 이어받기 20개마다, 메아리 검사, 해시 캐시 5천, 임베딩 16개씩·최근 3채팅 · 2-6 cardoverlay 순서, 스텔스 숨김 탭 쉼
 - 3-1 Writer 기다림 상한 20초(main-wiki-hook)
-- 3-4 (브랜치 fix/report-91-age, 12-04) 정리표 인물 칸을 `[[dusk-dup]]` 표식으로 감싸고, 메인에 넣을 때 위키 참고가 문서를 다 그렸으면(renderWikiReference info.complete) 표식 안을 뺀다(director.js trimSheetDup). 잘렸으면 표식만 지움. 성격은 Character core에 들어가는 장면 인물(이름이 나온 사람 최대 4명)만 빼고, 장면 밖 인물은 '■ 성격 (장면 밖 인물)'로 남김. 보조 모델(방향) 입력은 예전 그대로. 위치·순서 안 바뀜.
+- 3-4 (브랜치 fix/report-91-age, 12-04) 정리표 인물 칸을 `[[dusk-dup]]` 표식으로 감싸고, 메인에 넣을 때 위키 참고가 문서를 다 그렸으면(renderWikiReference info.complete) 표식 안을 뺀다(director.js trimSheetDup). 잘렸으면 표식만 지움. 성격은 Character core에 들어가는 장면 인물(이름이 나온 사람 최대 4명)만 빼고, 장면 밖 인물은 '■ 성격'으로 남김. 보조 모델(방향) 입력은 예전 그대로. 위치·순서 안 바뀜.
 
 ## 나중에 한꺼번에: AI 호출 (3-2) — 사용자 지시로 보류
 하나씩 넣고 형식 실패율을 보며 진행(원문 권고).
