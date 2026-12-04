@@ -5,6 +5,22 @@
 export const QUIET_MIN = 4000, QUIET_MAX = 15000;
 export const quietWait = (maxGap = 0) => Math.min(QUIET_MAX, Math.max(QUIET_MIN, Math.round((Number(maxGap) || 0) * 3)));
 
+// 요청 기록 → since 뒤 가장 늦은 모델 요청의 { model, input, cached }(응답에 적힌 실제 토큰). 캐시 토큰을 안 알려 주는 공급자는 cached 0.
+import { usageIn } from "./gemtail.js";
+export function callFromLogs(logs, since = 0) {
+  let best = null;
+  for (const l of Array.isArray(logs) ? logs : []) {
+    if (!l || Number(l.timestamp) < since) continue;
+    let m = "";
+    try { m = String(JSON.parse(String(l.body ?? ""))?.model ?? ""); } catch { m = ""; }
+    if (!m) m = String(l.url ?? "").match(/\/models\/([^/:?]+)/)?.[1] ?? "";
+    if (!m || /embed|rerank/i.test(m + String(l.url ?? ""))) continue;
+    if (!best || Number(l.timestamp) >= best.t) best = { t: Number(l.timestamp), m, l };
+  }
+  if (!best) return null;
+  const u = usageIn(best.l.response);
+  return { model: best.m, input: Number(u?.input) || 0, cached: Number(u?.cached) || 0 };
+}
 // 요청 기록 → since 뒤 가장 늦은 모델 요청의 모델 이름(본문 model 또는 주소 /models/<이름>). 없으면 "".
 export function modelFromLogs(logs, since = 0) {
   let best = null;

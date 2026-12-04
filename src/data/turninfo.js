@@ -4,7 +4,7 @@
 // · 화면(display): 열쇠가 맞는 응답 아래에 접는 블록을 붙인다 (저장된 채팅은 건드리지 않음)
 // RisuBard(bardWiki 있음)에서는 쓰지 않는다. 훅 안에서는 오래 기다리지 않는다(HOST-COMPAT 3-3).
 import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
-import { quietWait, modelFromLogs } from "../engine/turndone.js";
+import { quietWait, modelFromLogs, callFromLogs } from "../engine/turndone.js";
 import { onAux, mergeSide } from "../engine/auxlog.js";
 import { parseRollMarks } from "../engine/fairplay.js";
 import { moveVolatileAfterUser } from "../engine/provider/gemplan.js";
@@ -199,7 +199,10 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
     clearTimeout(quiet); const rec = pending; if (!rec || rec.done) return;
     rec.done = true;
     // 신고 #54: 리스 설정의 모델 이름은 플러그인이 못 읽는다 → 표시를 켰을 때만 요청 기록의 실제 모델 이름으로(권한이 없으면 그대로)
-    if (!rec.model && callShow && typeof api.getFetchLogs === "function" && logsOk !== false) {
+    // 2.4.1: 응답 아래 상자에 실제 캐시 %도 — 같은 요청 기록에서 공급자가 알려 준 입력·캐시 토큰을 읽는다(권한이 없으면 앞부분 비교만)
+    if (callShow && !rec.aux && typeof api.getFetchLogs === "function" && logsOk !== false) {
+      try { const logs = await api.getFetchLogs(); if (logs === null) logsOk = false; else { const c = callFromLogs(logs, (rec.startAt ?? 0) - 2000); if (c) { if (!rec.model && c.model) rec.model = c.model; if (c.input > 0) rec.real = { input: c.input, cached: c.cached }; } } } catch { /* 이름 없이 */ }
+    } else if (!rec.model && callShow && typeof api.getFetchLogs === "function" && logsOk !== false) {
       try { const logs = await api.getFetchLogs(); if (logs === null) logsOk = false; else { const m = modelFromLogs(logs, (rec.startAt ?? 0) - 2000); if (m) rec.model = m; } } catch { /* 이름 없이 */ }
     }
     chipDone(rec); save();
