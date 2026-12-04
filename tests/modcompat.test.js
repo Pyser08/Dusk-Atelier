@@ -135,7 +135,7 @@ test("모델 안내: 봇 글의 실제 예시 모양을 쓰고, 공통 표정·�
   assert.ok(block.includes(`<img="{name}">`));
   assert.ok(/Variants for every character: .*angry/.test(block));
   assert.ok(block.includes("Ryu Hae-yeon") && block.includes("Park In-joon"));
-  assert.ok(/e\.g\. <img="Park In-joon /.test(block), "최근에 나온 인물을 먼저");
+  assert.equal(buildBlock(ctx, { template: tpl, recent: "류해연이 웃었다 Ryu Hae-yeon" }), block, "최근 대화가 바뀌어도 블록은 같다(캐시)");
   assert.ok(!block.includes("Kang Min-hyuk"), "봇 인물은 넣지 않는다");
 });
 
