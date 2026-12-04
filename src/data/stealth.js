@@ -371,7 +371,8 @@ export function normalizeStealthState(raw) {
   return {
     v: 1, active: PRESETS[raw.active] ? raw.active : null,
     scheme: ["auto", "light", "dark"].includes(raw.scheme) ? raw.scheme : "auto",
-    hideImages: raw.hideImages !== false, blurAvatars: raw.blurAvatars !== false, hideSidebar: !!raw.hideSidebar, minimal: !!raw.minimal, changeHome: !!raw.changeHome, appliedVer: typeof raw.appliedVer === "string" ? raw.appliedVer : "", labels, icons
+    hideImages: raw.hideImages !== false, blurAvatars: raw.blurAvatars !== false, hideSidebar: !!raw.hideSidebar, minimal: !!raw.minimal, changeHome: !!raw.changeHome, appliedVer: typeof raw.appliedVer === "string" ? raw.appliedVer : "", labels, icons,
+    ...(PRESETS[raw.resume] && !PRESETS[raw.active] ? { resume: raw.resume } : {})   // 신고 #94: 애드온·Dusk를 꺼서 잠시 되돌린 모양(다시 켜면 이걸로)
   };
 }
 export var optsOf = (state, id) => ({ scheme: state.scheme, hideImages: state.hideImages, blurAvatars: state.blurAvatars, hideSidebar: state.hideSidebar, minimal: state.minimal, changeHome: !!state.changeHome, labels: state.labels?.[id] ?? {} });
