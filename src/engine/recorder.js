@@ -304,7 +304,7 @@ export const GROUP_MAX = 3;   // 2.1.4: 한 번에 묻는 인물 수
 const names = (chunk) => chunk.map((t) => t.name).join("·");
 // dusk: runner.prepareLatest().input (없으면 null). 반환 { stage1, people:[{name, ref, isNew, lines}] }
 // cast(name, aliases) → bool: 로어북에 있는 인물만 새로 만들기(설정 '로어북에 있는 인물만 새로 기록'). 없으면 막지 않는다. 이미 위키에 있는 인물은 묻지 않고 통과.
-export async function recordTurn(call, run, { dusk = null, light = false, beliefs = false, cache = null, auto = null, cast = null, colored = null, plus = null, group = false, cycle = false, userWoman = false, nsfw = false, world = false, status = false, outfit = false, weather = false, race = false, onWarn = () => {} } = {}) {
+export async function recordTurn(call, run, { dusk = null, light = false, beliefs = false, cache = null, auto = null, cast = null, important = null, colored = null, plus = null, group = false, cycle = false, userWoman = false, nsfw = false, world = false, status = false, outfit = false, weather = false, race = false, onWarn = () => {} } = {}) {
   const source = run.rp, known0 = knownOf(run, dusk?.known ?? []);
   const known = knownInText(known0, [run.recent, source].join("\n"));
   const meDoc = (d) => [d.title, ...(d.aliases ?? [])].some((n) => /^\{\{user\}\}$/i.test(String(n ?? "").trim()));
@@ -354,6 +354,18 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
     if (!doc && cast && !cast(e.name, [])) { skipped.push(e.name); continue; }   // 로어북에 없는 새 인물(지나가는 점원 등)
     targets.push({ name: doc?.title ?? e.name, doc, act: e.act });
   }
+  // 신고 #81 중요 인물(인물 위키의 ‘⭐ 중요 인물’): 로어북 인물처럼 강조한다 — 이번 글에 이름이 나오면 1단계가 빠뜨려도 묻고,
+  // 인원 상한보다 먼저 자리를 잡고, 묶지 않고 혼자 자세히 묻는다.
+  const impKeys = new Set((Array.isArray(important) ? important : []).map(nk).filter(Boolean));
+  const isImp = (t) => !!t.doc && impKeys.has(nk(t.doc.title));
+  if (impKeys.size) {
+    for (const d of run.docs) {
+      if (!d.writable || !impKeys.has(nk(d.title)) || seen.has(nk(d.title))) continue;
+      if (![d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").trim().length >= 2 && source.includes(String(n).trim()))) continue;
+      seen.add(nk(d.title)); targets.push({ name: d.title, doc: d, act: "" });
+    }
+    targets.sort((a, b) => Number(isImp(b)) - Number(isImp(a)));
+  }
   // 3.0.8 가벼운 지침 자동 전환: 전체 지침(줄 종류 20여 개)으로 형식 오류가 나면 그 인물을 가벼운 지침으로 한 번 더 묻고,
   // 이 응답의 남은 인물도 가벼운 지침으로 묻는다. auto(호출한 쪽이 들고 있는 상태)가 있으면 두 응답 연속 전환 시 다음 10번은 처음부터 가볍게.
   // 가벼운 지침은 속마음·갈등·추억·비밀·평가 등 깊은 칸을 묻지 않는다 — 저장된 값은 그대로 남는다. 사용자가 '가벼운 모델'을 켰으면 그대로 따른다.
@@ -402,7 +414,9 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   const capped = source.trim().length >= 40 ? targets.slice(cap).map((t) => t.name) : [];   // 2.1.5: 인원 상한으로 이번엔 묻지 않은 인물(envelope에서 '변화 없음'으로 채운다)
   const canGroup = group && typeof linesStage2Group === "function" && typeof splitGroupReply === "function";
   for (let i = 0; i < list.length;) {
-    const chunk = canGroup ? list.slice(i, i + GROUP_MAX) : [list[i]];
+    if (isImp(list[i])) { await runOne(list[i++]); continue; }   // 중요 인물은 혼자 자세히
+    const rest = list.slice(i).filter((t) => !isImp(t));
+    const chunk = canGroup ? rest.slice(0, GROUP_MAX) : [list[i]];
     i += chunk.length;
     if (chunk.length < 2) { await runOne(chunk[0]); continue; }
     let got = null;

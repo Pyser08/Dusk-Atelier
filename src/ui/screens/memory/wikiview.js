@@ -108,7 +108,7 @@ export async function renderPeopleTab(env, host) {
     const chat = ch.chats?.[env.chatItem.index] ?? env.chatItem.chat ?? null;
     const cast = castOfCard(ch, chat, await modulesOf(ctx.api, ch, chat));
     if (cast.empty) { ctx.toast("이 봇은 로어북이 비어 있어서 판단할 수 없어요."); return; }
-    const list = strangers(docs, cast, isUser);
+    const list = strangers(docs, cast, isUser).filter((d) => !env.folder?.important?.[d.id]);   // 중요 인물은 지우기 후보에서 뺀다
     if (!list.length) { ctx.toast("로어북에 없는 인물이 없어요."); return; }
     const picked = new Set(list.map((d) => d.id));
     const ids = await modal(ctx.win, (done) => h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", style: "width:min(520px,94vw)" },
@@ -328,6 +328,14 @@ function personPage(env, r, docs, commit) {
     await commit((w) => editDocMeta(w, doc.id, { title: res.title, aliases: res.aliases }), "이름·별칭을 고쳤어요.");
     if (p) await editFolder(env, (f) => { const q = f.people?.[r.pk]; if (q) q.aliases = [...new Set([...(q.aliases ?? []), res.title, ...res.aliases].filter((x) => x && nkey(x) !== nkey(q.name)))]; });
   };
+  // 신고 #81 중요 인물: 로어북에 없어도 로어북 인물처럼 강조해 기록한다(이름이 나오면 꼭 묻고, 먼저, 혼자 자세히). ‘로어북에 없는 인물 지우기’에서도 빠진다.
+  const importantBtn = () => {
+    const on = !!env.folder?.important?.[doc.id];
+    return btn(on ? "⭐ 중요 인물" : "☆ 중요 인물로", { size: "sm", kind: on ? "primary" : "",
+      title: on ? "중요 인물이에요 — 로어북 인물처럼 자세히 기록해요. 누르면 풀어요" : "로어북에 없어도 로어북 인물처럼 자세히 기록해요",
+      onClick: () => editFolder(env, (f) => { f.important ??= {}; if (f.important[doc.id]) delete f.important[doc.id]; else f.important[doc.id] = true; })
+        .then(() => ctx.toast(on ? `${r.name}을(를) 중요 인물에서 뺐어요.` : `${r.name}을(를) 중요 인물로 정했어요. 다음 기록부터 자세히 남겨요.`)).catch(fail(ctx)) });
+  };
   const removeRelation = async (other) => {
     if (!(await confirmDialog(ctx.win, { title: `${r.name} ↔ ${other} 관계를 지울까요?`, body: "두 사람 사이의 감정·관계 종류·관계 변화 기록과, 위키에서 서로를 대상으로 적힌 항목을 지워요. 두 인물과 다른 관계는 그대로예요. 대화에서 다시 엮이면 새로 기록될 수 있어요.", ok: "지우기", danger: true }))) return;
     const odoc = Object.values(wiki?.documents ?? {}).find((d) => d?.type === "Character" && [d.title, ...(d.aliases ?? [])].some((n) => nkey(n) === nkey(other)));
@@ -339,7 +347,7 @@ function personPage(env, r, docs, commit) {
   // 2.4.0 위키 연결: 이 인물과 엮인 인물·장소·물건·세력·목표·소문
   // 2.4.0 목업: 연결 상자는 캐릭터 카드 위가 아니라 인물 위키 › 목표 탭 '🔗 연결된 항목'(같은 내용). 예전 배치(B4 아님)에서만 위에 둔다
   const links = wkLayoutOf(mem(ctx)) === "B4" ? null : linkBox(env.folder, "person", doc?.title ?? r.name, (x) => goLink(ctx, x, { redraw: env.redraw }));
-  return h("div", { class: "rb-wk-page" }, links, personTabs(env, { r, doc, p, removeRelation, header: h("span", { class: "rb-mem-rowact" }, ed ? btn("이름·별칭 고치기", { size: "sm", id: "rb-wk-rename", title: "대표 이름을 풀네임으로 바꾸거나 별칭을 고쳐요", onClick: () => renameDialog().catch(fail(ctx)) }) : null, p && env.backend?.id === "local" ? btn("⏳ 회귀", { size: "sm", title: "이 인물만 기억을 안고 처음으로 돌아간 새 채팅을 만들어요", onClick: () => regressFrom(env, r.pk).catch(fail(ctx)) }) : null,
+  return h("div", { class: "rb-wk-page" }, links, personTabs(env, { r, doc, p, removeRelation, header: h("span", { class: "rb-mem-rowact" }, doc && ed ? importantBtn() : null, ed ? btn("이름·별칭 고치기", { size: "sm", id: "rb-wk-rename", title: "대표 이름을 풀네임으로 바꾸거나 별칭을 고쳐요", onClick: () => renameDialog().catch(fail(ctx)) }) : null, p && env.backend?.id === "local" ? btn("⏳ 회귀", { size: "sm", title: "이 인물만 기억을 안고 처음으로 돌아간 새 채팅을 만들어요", onClick: () => regressFrom(env, r.pk).catch(fail(ctx)) }) : null,
       doc && env.backend?.id === "local" ? btn("📔 일기", { size: "sm", title: "이 인물의 시점으로 최근 일을 한 단락 써서 마지막 응답 맨 아래에 붙여요(AI 1번)", onClick: () => import("./extracards.js").then((x) => x.diaryFromWiki(env, doc)).catch(fail(ctx)) }) : null,
       doc && env.backend?.id === "local" ? btn("↗ 다른 봇으로", { size: "sm", title: "이 인물을 다른 봇의 채팅 기억으로 복사해요", onClick: () => import("./extracards.js").then((x) => x.openMovePerson(env, doc)).catch(fail(ctx)) }) : null, actions), metrics, gauges: () => gaugeRows(env, doc, p),
     info: (go) => infoTab(env, { doc, p, r, ed, profile, groups, commit, nameOf, aiNew, addMetricFlow, editProfileAll, go,
