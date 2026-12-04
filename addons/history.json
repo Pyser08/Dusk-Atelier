@@ -5,9 +5,9 @@
   "manage.81605a11bd54.mjs"
  ],
  "provider": [
+  "provider.978132716a07.mjs",
   "provider.f2e18451fca8.mjs",
-  "provider.503c8efb7147.mjs",
-  "provider.84df23d204d5.mjs"
+  "provider.503c8efb7147.mjs"
  ],
  "chattheme": [
   "chattheme.083f1674910f.mjs",
@@ -20,14 +20,14 @@
   "aibuild.098eeac23abb.mjs"
  ],
  "memory": [
+  "memory.d97529ff8460.mjs",
   "memory.15f7d5641331.mjs",
-  "memory.7f472e385a0f.mjs",
-  "memory.e02cde66f379.mjs"
+  "memory.7f472e385a0f.mjs"
  ],
  "cards": [
+  "cards.dbe8b7891e70.mjs",
   "cards.b93086ef85ac.mjs",
-  "cards.7a0f061566b7.mjs",
-  "cards.9b172868d8e8.mjs"
+  "cards.7a0f061566b7.mjs"
  ],
  "protlink": [
   "protlink.5dd4165db963.mjs",
@@ -45,9 +45,9 @@
   "modcompat.201117c2d61c.mjs"
  ],
  "stealth": [
+  "stealth.852602cb0f08.mjs",
   "stealth.8680d9e20ca5.mjs",
-  "stealth.b2070730d6ac.mjs",
-  "stealth.f36d0dd1b428.mjs"
+  "stealth.b2070730d6ac.mjs"
  ],
  "autoscroll": [
   "autoscroll.849e00b6c36b.mjs"
