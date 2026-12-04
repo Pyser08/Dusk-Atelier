@@ -34,7 +34,7 @@ import { folderIdOf } from "./memorystore.js";
 import { chatKeyOf } from "../engine/chatkey.js";
 import { untail } from "../engine/gemtail.js";
 import { createGemTail } from "./gemtail.js";
-import { trimCovered, trimUntil, gateProcess, trimSaved, stickyUntil, storyBlock } from "../engine/historytrim.js";
+import { trimCovered, trimUntil, gateProcess, trimSaved, stickyUntil, storyBlock, storyIndex } from "../engine/historytrim.js";
 import { loadPrimaryUserName } from "./usernames.js";
 import { parseDay, annotateDates, annotateBlock } from "../engine/reldate.js";
 import { storyDateFromText } from "../engine/pot/cycle-tracking.js";
@@ -234,7 +234,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       const tkey = `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`;
       if (c.trim && dropped) { try {   // 12-02 줄거리 블록: 뺀 구간의 장면 요약을 앞 system 글들 바로 뒤에(경계가 옮겨질 때만 바뀜)
         const until = procOn ? trimState.from - 1 : heldUntil.get(tkey)?.until ?? -1, story = await storyFor(cur, tkey, until, c.inj ?? {});
-        if (story) { let at = 0; while (at < send.length && send[at]?.role === "system") at++; send = [...send.slice(0, at), { role: "system", content: story }, ...send.slice(at)]; }
+        if (story) { const at = storyIndex(send, cur.chat.message ?? [], until); send = [...send.slice(0, at), { role: "system", content: story }, ...send.slice(at)]; }   // 신고 #95: 남긴 첫 대화 바로 앞
       } catch (e) { log("줄거리 블록 실패", e?.message ?? e); } }
       lastAt.set(tkey, Date.now()); cap30(lastAt);
       const saved = send !== messages && dropped ? trimSaved(messages, send) : 0;

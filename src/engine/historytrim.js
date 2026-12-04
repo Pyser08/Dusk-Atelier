@@ -45,6 +45,24 @@ export function storyBlock(scenes, until, { maxChars = 20000 } = {}) {
   const head = `${STORY_MARK}\nEarlier events of this chat, in order (the messages themselves were removed to save space):`;
   return [head, folded ? `- (${folded} earlier scenes omitted)` : "", ...lines].filter(Boolean).join("\n");
 }
+// 신고 #95: 줄거리 블록 자리. 예전엔 '맨 앞 system 글들 바로 뒤'였는데, 지침을 user 칸으로 보내는 프리셋에선 지침(수만 토큰) 앞에 들어가
+// 블록이 바뀌거나 빠질 때마다 그 뒤 전부가 캐시를 잃었다 → 뺀 자리, 즉 남긴 첫 대화가 들어 있는 칸 바로 앞에 둔다.
+// 그 칸을 못 찾으면 마지막 user 칸 앞(캐시 앞부분을 건드리지 않는 쪽). → 넣을 위치(index)
+const squash = (v) => String(v ?? "").replace(/\s+/g, " ").trim();
+const contentText = (m) => typeof m?.content === "string" ? m.content : Array.isArray(m?.content) ? m.content.map((p) => typeof p === "string" ? p : p?.text ?? "").join("") : "";
+export function storyIndex(send, chatMsgs, until, { textOf = extractMessageText } = {}) {
+  const list = Array.isArray(send) ? send : [];
+  const chat = Array.isArray(chatMsgs) ? chatMsgs : [];
+  for (let i = Math.max(0, until + 1); i < chat.length; i++) {
+    const t = squash(textOf(chat[i])); if (t.length < 8) continue;
+    const key = t.slice(0, 60);
+    for (let j = 0; j < list.length; j++) if (squash(contentText(list[j])).includes(key)) return j;
+    break;   // 첫 남긴 대화만 본다(뒤 것으로 찾으면 줄거리가 대화 중간에 끼어든다)
+  }
+  for (let j = list.length - 1; j >= 0; j--) if (String(list[j]?.role) === "user") return j;
+  return list.length;
+}
+
 // 2.2.11 리스 처리 단계(process 스크립트 훅)용: 메시지 번호(chat_index)가 from보다 작으면 빈 글이 되어 요청에서 빠진다.
 // 첫 메시지(chat_index -1)는 남긴다. 요청 글 모양(정규식·이름표·템플릿)과 상관없이 빠진다.
 export function gateProcess(text, from) {
