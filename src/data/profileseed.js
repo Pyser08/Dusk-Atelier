@@ -10,6 +10,8 @@ import { USER_NSFW_ID, userNsfwDoc, setUserNsfwNames } from "../engine/usernsfw.
 import { dbRead } from "./dbcache.js";
 import { primaryUserName } from "./usernames.js";
 import { liveUserNames } from "../engine/pastpersona.js";
+import { guessAxes } from "../engine/axisguess.js";
+import { estimatePersonAxes } from "../engine/pot/people-profile.js";
 
 // 지금 페르소나 이름·설명(유저 칸 성인 프로필·성별 짐작에 씀)
 // 채팅에 묶인 페르소나(chat.bindedPersona)가 있으면 그쪽이 먼저(기본 페르소나를 가져오던 문제)
@@ -29,6 +31,42 @@ export async function userNsfwNeed(api, have) {
 }
 
 const tries = new Map(), nsfwTries = new Map();   // docId → 실패 횟수(세션)
+// 12-04 성향 빈 축: emptySeen = 빈 축인 채로 지나간 턴 수(세션), axTries = 묶음 생성 실패 횟수(세션)
+const emptySeen = new Map(), axTries = new Map();
+// 성향 축이 비어 있는 인물(기본 성격은 있음) — 화면의 '성향 빈 인물 n명'과 채우기 버튼이 쓴다
+export function missingAxes(scope) {
+  const profiles = scope?.people?.profiles ?? {};
+  return Object.values(scope?.documents ?? {}).filter((d) => d?.type === "Character" && (profiles[d.id]?.axesEmpty ?? []).length).map((d) => ({ doc: d, profile: profiles[d.id], missing: profiles[d.id].axesEmpty }));
+}
+// 빈 축 채우기: 묶음 생성(최대 4명 한 호출) → 2번 실패한 인물은 기질 낱말로 추정(‘추정’ 표시). force면 턴 수를 기다리지 않는다(화면 버튼)
+export async function fillAxes(rt, imp, { max = 4, force = false, log = () => {} } = {}) {
+  const scope = rt?.wiki?.snapshot?.(); if (!scope) return { made: 0, guessed: 0 };
+  const need = missingAxes(scope);
+  for (const id of [...emptySeen.keys()]) if (!need.some((n) => n.doc.id === id)) emptySeen.delete(id);
+  for (const n of need) emptySeen.set(n.doc.id, (emptySeen.get(n.doc.id) ?? 0) + 1);
+  // 기록기가 먼저 물을 기회(3턴)를 준다 — 그 뒤에도 비어 있으면 뒤에서 묶어서
+  const ripe = need.filter((n) => force || (emptySeen.get(n.doc.id) ?? 0) >= 3);
+  const ask = ripe.filter((n) => (axTries.get(n.doc.id) ?? 0) < 2).slice(0, max), guess = ripe.filter((n) => (axTries.get(n.doc.id) ?? 0) >= 2);
+  let made = 0, guessed = 0;
+  if (ask.length && typeof imp?.runAxes === "function") {
+    const r = await imp.runAxes(ask.map((n) => ({ id: n.doc.id, name: n.doc.title || n.doc.id, profile: profileText(n.profile), missing: n.missing })))
+      .catch((e) => ({ made: [], failed: ask.map((n) => ({ id: n.doc.id, error: e?.message ?? String(e) })) }));
+    made = r.made.length;
+    if (made) logEvent({ area: "성향 채우기", title: `${made}명 · ${r.made.map((id) => scope.documents?.[id]?.title ?? id).join(", ")}` });
+    for (const f of r.failed) fail("성향 채우기", scope.documents?.[f.id]?.title ?? f.id, "성향 숫자", { ...f, error: f.error }, axTries);
+  } else if (ask.length) for (const n of ask) axTries.set(n.doc.id, 2);   // AI를 못 쓰면 바로 추정으로
+  if (guess.length) {
+    const store = rt.wiki.requireStore?.();
+    if (store) {
+      store.replace((sc) => guess.reduce((acc, n) => estimatePersonAxes(acc, n.doc.id, guessAxes(n.profile, n.missing)), sc));
+      await store.flush?.();
+      guessed = guess.length;
+      logEvent({ area: "성향 채우기", title: `${guessed}명은 기질 낱말로 추정했어요 · ${guess.map((n) => n.doc.title).join(", ")}` });
+    }
+  }
+  if (made || guessed) log(`성향 빈 칸을 채웠어요 · AI ${made}명 · 추정 ${guessed}명`);
+  return { made, guessed };
+}
 let running = null;
 
 export function missingProfiles(scope) {
@@ -84,6 +122,9 @@ export function ensureProfiles(memory, { max = 4, log = () => {}, api = null, wa
       Object.assign(nsfwOut, r.nsfw ?? {});
       if (r.deferred) return made;
     }
+
+    // 1-2) 12-04 기본 성격은 있는데 성향 축이 빈 인물(새 4축이 생기기 전 인물 포함)
+    if (!tools.busy?.() && !autoBusy()) await fillAxes(rt, imp, { max, log }).catch((e) => log(`성향 채우기 실패 ${e?.message ?? e}`));
 
     // 2) 성격은 있는데 이 채팅 nsfw가 없는 인물
     if (adult && cur && typeof imp.runNsfw === "function" && !tools.busy?.() && !autoBusy()) {

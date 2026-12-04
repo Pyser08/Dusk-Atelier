@@ -1,13 +1,13 @@
 // 인물 위키 화면이 쓰는 순수 함수: 빈 인물 만들기 · 문서 관리(이름·별칭·태그·연결 문서) · 인물 삭제 · 기본 성격 직접 고치기 · 새 수치 지정.
 // 검증은 리수폿 엔진(wiki-schema · people-profile · people-records)이 그대로 한다. 여기서는 입력을 묶어 넘기기만 한다.
 import { createWikiDocument, updateWikiDocument, deleteWikiDocument, normalizeWikiScope, makeWikiId } from "./pot/wiki-schema.js";
-import { normalizePeopleState, updatePersonProfile, deletePersonProfile } from "./pot/people-profile.js";
+import { normalizePeopleState, updatePersonProfile, deletePersonProfile, PERSONALITY_AXES } from "./pot/people-profile.js";
 import { updatePersonMetric } from "./pot/people-records.js";
 import { scopeKeyOf } from "./personedit.js";
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 export const PROFILE_FIELDS = ["summary", "coreTraits", "values", "emotionExpression", "defenseResponse", "intimacyStyle"];
-export const PROFILE_AXES = ["relationalInitiative", "expressionDirectness", "emotionalExpressiveness", "guardedness", "impulsivity", "relationshipPersistence"];
+export const PROFILE_AXES = PERSONALITY_AXES;   // 12-04 10축
 export const listOf = (text) => [...new Set(String(text ?? "").split(/[,\n#]/).map((s) => s.trim()).filter(Boolean))];
 
 // 빈 인물 문서 하나. 이름이 겹치면 거절한다.

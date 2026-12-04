@@ -28,19 +28,13 @@ import { liveScope } from "./advanced.js";
 import { castOfCard, modulesOf } from "../../../data/castlore.js";
 import { strangers } from "../../../engine/castfilter.js";
 import { personTabs } from "./personv2.js";
+import { AXIS_META, axisBand } from "../../../engine/axismeta.js";
 import { removePairMemory, removePairWiki, promoteAlias } from "../../../engine/relremove.js";
 
 const USER = "{{user}}";
-const AXIS_LABEL = { relationalInitiative: "관계 주도성", expressionDirectness: "표현 직접성", emotionalExpressiveness: "감정 표출성", guardedness: "경계 성향", impulsivity: "충동성", relationshipPersistence: "관계 지속성" };
-const BANDS = {
-  relationalInitiative: ["관계를 거의 먼저 시작하지 않음", "상대가 이끌 때 주로 반응함", "상황에 따라 주도와 반응을 오감", "필요하면 먼저 다가가 관계를 이끔", "지속적으로 관계의 방향을 주도함"],
-  expressionDirectness: ["뜻을 거의 직접 말하지 않음", "돌려 말하거나 암시를 선호함", "상황에 따라 직접성과 완곡함을 조절함", "의도와 요구를 비교적 분명히 말함", "생각과 의도를 매우 직접적으로 표현함"],
-  emotionalExpressiveness: ["감정을 거의 겉으로 드러내지 않음", "감정 단서가 작고 제한적임", "상황에 따라 감정을 보이거나 감춤", "감정이 말과 행동에 자주 드러남", "감정을 매우 선명하고 즉각적으로 표출함"],
-  guardedness: ["타인을 쉽게 믿고 경계를 거의 세우지 않음", "초기 경계가 낮고 비교적 빨리 마음을 엶", "신뢰와 경계를 상황에 맞춰 조절함", "쉽게 속내를 보이지 않고 경계를 유지함", "강한 경계로 접근과 자기 공개를 엄격히 제한함"],
-  impulsivity: ["충동을 강하게 억제하고 숙고함", "대체로 생각한 뒤 행동함", "상황에 따라 숙고와 즉흥 행동이 섞임", "감정과 욕구에 따라 빠르게 행동함", "결과를 따지기 전에 매우 충동적으로 행동함"],
-  relationshipPersistence: ["관계를 쉽게 놓고 오래 유지하려 하지 않음", "갈등이나 거리가 생기면 물러나기 쉬움", "관계 가치에 따라 유지 여부를 판단함", "어려움이 있어도 관계를 오래 지키려 함", "관계를 매우 끈질기게 유지하고 회복하려 함"],
-};
-const band = (axis, v) => BANDS[axis][v <= 20 ? 0 : v <= 40 ? 1 : v <= 60 ? 2 : v <= 80 ? 3 : 4];
+// 12-04 성향 10축: 이름·설명은 axismeta 한 곳에서
+const AXIS_LABEL = Object.fromEntries(AXIS_META.map((a) => [a.key, a.label]));
+const band = (axis, v) => axisBand(axis, v);
 // [슬롯, 카드 제목, 설명으로 보여 줄 글의 슬롯]
 const METER_SLOTS = [["affinity.score", "호감도 상태", "affinity.current_appraisal"], ["affinity.taste_band", `상대별 첫인상 · ${USER}에 대해`, "affinity.appraisal"], ["openness.score", "음란도 상태", null], ["suspicion.score", "의심도 상태", null]];
 const TEXT_FIELDS = [["emotionExpression", "감정 표현 방식"], ["defenseResponse", "방어 반응"], ["intimacyStyle", "친밀 표현 방식"]];

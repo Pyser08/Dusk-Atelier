@@ -71,7 +71,7 @@ function stage2Rules(N, { light, beliefs, wiki, extraLines, fillLines = [] }) {
   if (wiki) r.push(`know|a fact ${N} learned in newest`, `call|Other|how ${N} addresses Other|formal or casual`);
   else r.push(`call|Other|how ${N} addresses Other|formal or casual      (only when first seen or changed)`);
   r.push("attr|category|key|value|condition      lasting fact only; category: pref rel job home belief look trait status; max 3");
-  if (wiki) r.push(`trait|initiative or direct or expressive or guarded or impulsive or persistent|up or down|1-3|exact quote      a personality tendency of ${N} that newest clearly shows (takes the lead · speaks plainly · shows feelings · keeps a guard up · acts on impulse · holds on to relationships); max 2`);
+  if (wiki) r.push(`trait|initiative or direct or expressive or guarded or impulsive or persistent or confident or perceptive or playful or caring|up or down|1-3|exact quote      a personality tendency of ${N} that newest clearly shows (takes the lead · speaks plainly · shows feelings · keeps a guard up · acts on impulse · holds on to relationships · assumes others like them · notices others' feelings · teases and jokes · looks after others); max 2`);
   r.push("keys|word1,word2,word3      concrete objects, places or topics a later scene would mention");
   if (wiki && !light) r.push(`view|how ${N} now judges {{user}}, one sentence`, `secret|what ${N} hides|from whom`, `habit|a lasting behaviour pattern of ${N} (seen more than once)`, `npc|Other character (not {{user}})|emotion1, emotion2|short reason`);
   // 12-04 카드에 빈 칸(첫인상·기본 성격·성향 6축)은 가벼운 지침에서도 묻는다 — 예전엔 가벼운 지침이면 빠져서 영영 안 채워졌다

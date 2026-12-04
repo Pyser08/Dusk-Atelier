@@ -13,6 +13,7 @@ import { TEMP_RULE, hasTempName } from "./temprule.js";
 import { sideEntries } from "./memorytrust.js";
 import { sameKoreanPerson } from "./namekr.js";
 import { scaleDelta } from "./gaugemult.js";
+import { PERSONALITY_AXES, LEGACY_AXES } from "./pot/people-profile.js";
 import { foldUserNames } from "./useralias.js";
 import { seedFirst, seedLewd } from "./adultseed.js";
 import { LINES_STAGE1_NO_TIE } from "./memorylines.js";
@@ -37,15 +38,16 @@ export const RECENT_MAX = 2000;
 const tail = (v, n) => { const t = String(v ?? "").replace(/\s+/g, " ").trim(); return t.length > n ? "…" + t.slice(-n) : t; };
 const cut = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
-// 성향 6축(리수폿 이름) — 기록기 줄의 순서도 이 순서
-export const AXIS_ORDER = Object.freeze(["relationalInitiative", "expressionDirectness", "emotionalExpressiveness", "guardedness", "impulsivity", "relationshipPersistence"]);
+// 성향 축(리수폿 6축 + 12-04 새 4축) — 기록기 줄의 순서도 이 순서
+export const AXIS_ORDER = PERSONALITY_AXES;
+// 성향을 물을 인물: 카탈로그 axes엔 정해진 축만 온다(빈 축은 빠짐 — writer-prompt peopleSetAxes) → 빠진 축이 있거나, 옛 6축이 다 50 그대로
 const flatAxesRefs = (catalog, writable) => new Set(Object.entries(catalog && typeof catalog === "object" ? catalog : {})
-  .filter(([ref, p]) => writable.has(ref) && p?.axes && AXIS_ORDER.every((k) => Number(p.axes[k]) === 50)).map(([ref]) => ref));
-// "70,40,55,80,30,60" → 6축 정수(0~100). 6개가 다 숫자가 아니면 null
+  .filter(([ref, p]) => writable.has(ref) && p?.axes && (AXIS_ORDER.some((k) => !Object.hasOwn(p.axes, k)) || LEGACY_AXES.every((k) => Number(p.axes[k]) === 50))).map(([ref]) => ref));
+// "70,40,55,80,30,60,45,30,20,75" → 10축 정수(0~100). 옛 형식 6개면 옛 6축만. 개수가 다르거나 숫자가 아니면 null
 export function parseAxes(v) {
   const n = String(v ?? "").split(/[,，\s/]+/).map((x) => x.trim()).filter(Boolean).map(Number);
-  if (n.length !== 6 || !n.every(Number.isFinite)) return null;
-  return Object.fromEntries(AXIS_ORDER.map((k, i) => [k, Math.max(0, Math.min(100, Math.round(n[i])))]));
+  if (![6, AXIS_ORDER.length].includes(n.length) || !n.every(Number.isFinite)) return null;
+  return Object.fromEntries((n.length === 6 ? LEGACY_AXES : AXIS_ORDER).map((k, i) => [k, Math.max(0, Math.min(100, Math.round(n[i])))]));
 }
 
 // ── ① 리수폿 Writer 프롬프트에서 데이터 꺼내기 ──
@@ -397,7 +399,7 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   // (예전엔 빈 칸이 있는 인물만 지침에 줄이 붙고 묶음이면 이름까지 들어가 인물·턴마다 지침 글이 달라졌다 — 보조 모델 캐시가 깨짐)
   const missingOf = (t) => [noFirst(t) && "first", noProfile(t) && "profile", flatAxes(t) && "axes"].filter(Boolean);
   const FILL = [`first|the character's first impression of {{user}}, one sentence      only if \`missing\` lists "first"`,
-    `profile|one-line personality|trait1,trait2|what they value|${AXES_FIELD}      only if \`missing\` lists "profile"`,
+    `profile|one-line personality|trait1,trait2|what they value|the 10 axes numbers as in the axes line      only if \`missing\` lists "profile"`,
     `axes|${AXES_FIELD}      only if \`missing\` lists "axes"`];
   const fillOf = () => FILL;
   const askPerson = (t, payload, isNew, useLight, tries = 2) => ask(call, [{ role: "system", content: linesStage2(t.name, { light: useLight, beliefs, wiki: true, isNew, extraLines: [...deepMenu(run), ...startLine(run)], fillLines: fillOf() }) }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
@@ -478,10 +480,10 @@ export function exactQuote(q, source) {
 }
 // 기본정보 안의 예전 '현재 상태:' 부분을 뗀다(줄바꿈이 공백으로 바뀌어 저장돼도)
 export const stripState = (t) => String(t ?? "").replace(/\s*(?:·\s*)?현재 상태\s*:[^·\n]*/g, "").trim();
-const AXES_ASKED = new Map();   // 이름 → 6축 출발값을 물은 횟수(이 세션)
-const AXES_FIELD = "six numbers 0-100 joined by commas, in this order: takes the lead, speaks plainly, shows feelings, keeps a guard up, acts on impulse, holds on to relationships (50 = average)";
-const TRAIT_AXES = { initiative: "relationalInitiative", direct: "expressionDirectness", expressive: "emotionalExpressiveness", guarded: "guardedness", impulsive: "impulsivity", persistent: "relationshipPersistence" };
-const TRAIT_LABEL = { relationalInitiative: "관계 주도성", expressionDirectness: "표현 직접성", emotionalExpressiveness: "감정 표현", guardedness: "경계심", impulsivity: "충동성", relationshipPersistence: "관계 지속성" };
+const AXES_ASKED = new Map();   // 이름 → 성향 출발값을 물은 횟수(이 세션)
+const AXES_FIELD = "10 numbers 0-100, comma-joined, order: leads, speaks plainly, shows feelings, guarded, impulsive, holds on, thinks others like them, reads feelings fast, teasing, caring (50=avg)";
+const TRAIT_AXES = { initiative: "relationalInitiative", direct: "expressionDirectness", expressive: "emotionalExpressiveness", guarded: "guardedness", impulsive: "impulsivity", persistent: "relationshipPersistence", confident: "selfAssurance", perceptive: "perceptiveness", playful: "playfulness", caring: "warmth" };
+const TRAIT_LABEL = { relationalInitiative: "관계 주도성", expressionDirectness: "표현 직접성", emotionalExpressiveness: "감정 표현", guardedness: "경계심", impulsivity: "충동성", relationshipPersistence: "관계 지속성", selfAssurance: "자신감", perceptiveness: "눈치", playfulness: "장난기", warmth: "다정함" };
 const LIKE_STEP = { 1: 1, 2: 3, 3: 5, "-1": -2, "-2": -4, "-3": -10 };
 // 정책에 있는 값 중 원하는 값과 부호가 같고 가장 가까운 것
 function nearest(values, want) {
@@ -601,14 +603,14 @@ export function buildEnvelope(run, rec) {
     const prof = one("profile");
     if (prof && run.peopleOn && (p.isNew || run.missingProfiles.has(p.ref)) && String(prof[0] ?? "").trim()) {
       const list = (v) => String(v ?? "").split(/[,，、/]/).map((x) => x.trim()).filter(Boolean).slice(0, 5);
-      const axes = parseAxes(prof[3]) ?? parseAxes(one("axes")?.[0]) ?? Object.fromEntries(AXIS_ORDER.map((k) => [k, 50]));
+      const axes = parseAxes(prof[3]) ?? parseAxes(one("axes")?.[0]) ?? Object.fromEntries(LEGACY_AXES.map((k) => [k, 50]));   // 못 받으면 옛 6축 50, 새 4축은 빈 칸으로 남아 다음에 묻는다
       peopleOps.push({ document_ref: p.ref, operation: "init", summary: cut(prof[0], 200), core_traits: list(prof[1]), values: list(prof[2]), emotion_expression: "미확인", defense_response: "미확인", intimacy_style: "미확인",
         axes, evidence_refs: ["source:rp"], reason: "Dusk 기록기: 처음 등장한 인물의 기본 성격",
         ...(run.sexualOn ? { sexual_desire: { text: "미확인", evidence_refs: [] } } : {}), ...(run.kinkOn ? { paraphilia: { text: "미확인", evidence_refs: [] } } : {}) });
     } else if (run.peopleOn && !p.isNew && run.flatAxes?.has?.(p.ref)) {
-      // 12-04 이미 있는 프로필의 6축이 50 그대로면 출발값만 한 번 넣는다(baseline — 적용할 때도 아직 50 그대로·고정핀 없을 때만)
+      // 12-04 이미 있는 프로필의 빈 축(또는 옛 6축이 다 50)만 출발값을 넣는다(baseline — 적용할 때도 빈 칸·추정값·고정핀 없음일 때만)
       const axes = parseAxes(one("axes")?.[0]) ?? (prof ? parseAxes(prof[3]) : null);
-      if (axes && AXIS_ORDER.some((k) => axes[k] !== 50)) peopleOps.push({ document_ref: p.ref, operation: "baseline", axes, evidence_refs: ["source:rp"], reason: "Dusk 기록기: 성향 6축 출발값" });
+      if (axes) peopleOps.push({ document_ref: p.ref, operation: "baseline", axes, evidence_refs: ["source:rp"], reason: "Dusk 기록기: 성향 출발값" });
     }
     // 2.2.4 기본 성격 6축: 예전엔 처음 만들 때 50으로 넣고 끝이라 막대가 움직이지 않았다
     const hasProfile = (!p.isNew && !run.missingProfiles?.has?.(p.ref)) || peopleOps.some((o) => o.operation === "init" && o.document_ref === p.ref);

@@ -2,7 +2,8 @@
 // 들어가서, 보조 모델이 빼면 메인 모델이 성격을 못 봤다(사용자 제보: 성향이 전달 안 되는 것 같다). 장면 인물만, 짧게, 바뀔 때만 글이 바뀐다.
 const nk = (v) => String(v ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const clean = (v, n) => String(v ?? "").replace(/<추정>|미확인/g, "").replace(/\s+/g, " ").trim().slice(0, n);
-export const AXIS_ENDS = Object.freeze({ relationalInitiative: ["follows", "leads"], expressionDirectness: ["indirect", "blunt"], emotionalExpressiveness: ["hides feelings", "shows feelings"], guardedness: ["trusting", "guarded"], impulsivity: ["deliberate", "impulsive"], relationshipPersistence: ["casual", "devoted"] });
+export const AXIS_ENDS = Object.freeze({ relationalInitiative: ["follows", "leads"], expressionDirectness: ["indirect", "blunt"], emotionalExpressiveness: ["hides feelings", "shows feelings"], guardedness: ["trusting", "guarded"], impulsivity: ["deliberate", "impulsive"], relationshipPersistence: ["casual", "devoted"],
+  selfAssurance: ["assumes being disliked", "assumes being liked"], perceptiveness: ["slow to read feelings", "reads feelings fast"], playfulness: ["earnest", "teasing"], warmth: ["aloof", "caring"] });   // 12-04 10축
 // 50에서 많이 떨어진 축만(뚜렷한 성향만) — 보통(35~65)은 안 적는다
 function axisWords(axes) {
   const out = [];

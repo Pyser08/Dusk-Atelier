@@ -15,6 +15,11 @@ import { deletePersonItem } from "../../../engine/pot/people-records.js";
 import { EMO_TAGS, EMO_LABEL } from "../../../engine/memoryemo.js";
 import { effectiveTags, nowOf } from "../../../engine/memoryhuman.js";
 import { pruneWiki, PRUNE_LIMITS } from "../../../engine/wikiprune.js";
+import { axesBox } from "./axesbox.js";
+import { AXIS_META } from "../../../engine/axismeta.js";
+import { setPersonTypeLine } from "../../../engine/pot/people-profile.js";
+import { fillAxes } from "../../../data/profileseed.js";
+import { promptDialog } from "../../kit.js";
 
 const SHORT = { "affinity.score": "호감도", "affinity.taste_band": "첫인상", "openness.score": "음란도", "suspicion.score": "의심도" };
 const CHIP = { relationship: "관계 태도·인지 차이" };
@@ -54,7 +59,7 @@ export function infoTab(env, B) {
       ed ? h("div", { class: "rb-wk2-acts" }, btn("기본 성격 만들기", { size: "sm", kind: "primary", onClick: B.makeProfile })) : null], null, "rb-wk3-prof");
     const open = !!openMore[doc.id];
     // 2.4.0 목업: 성향은 따로 상자 · 양끝 이름(따라감 ↔ 이끎) · 3열
-    const ENDS = { relationalInitiative: ["따라감", "이끎"], expressionDirectness: ["돌려 말함", "직설"], emotionalExpressiveness: ["감춤", "드러냄"], guardedness: ["쉽게 믿음", "경계"], impulsivity: ["숙고", "즉흥"], relationshipPersistence: ["가볍게", "끝까지"] };
+    const ENDS = Object.fromEntries(AXIS_META.map((a) => [a.key, [a.lo, a.hi]]));   // 12-04 10축 양끝 낱말
     const axes = h("div", { class: "rb-wk3-axes rb-pb-axes" }, K.AXES.map((a) => { const v = profile.axes?.[a] ?? 50; return h("div", { class: "rb-wk3-ax" },
       h("div", { class: "l ends" }, h("small", null, ENDS[a]?.[0] ?? ""), h("span", null, K.AXIS_LABEL[a], pinMark(`axis:${a}`)), h("small", null, ENDS[a]?.[1] ?? "")),
       // 2.4.0 B안: 가운데(50)가 보통, 끝으로 갈수록 뚜렷 — 가운데에서 양쪽으로 차는 막대
@@ -85,7 +90,28 @@ export function infoTab(env, B) {
 
   // 2.4.0 목업: 성향 상자(기본 성격 바로 아래). 고정은 '기본 성격 › 고정 · 갱신 정보'에서 그대로
   let axesEl = null;
-  const axesCard = () => axesEl ? card("axes", "성향", [h("p", { class: "rb-muted rb-pb-boxsub" }, "가운데가 보통 · 끝으로 갈수록 뚜렷해요 · 값은 ‘고치기’에서"), axesEl], null, "rb-wk3-axescard") : null;
+  // 12-04 성향 10축: 성격 한 줄 + 레이더 + 칩(axesbox.js). 예전 막대는 '막대로 보기'로
+  const axState = ((m.wkAx ??= {})[doc?.id] ??= {});
+  const editLine = async (line) => {
+    const name = await promptDialog(ctx.win, { title: "성격 유형 이름", label: "짧게 (예: 숨기는 순정파)", value: line.name, ok: "다음" });
+    if (name == null || !name.trim()) return;
+    const text = await promptDialog(ctx.win, { title: "성격 한 줄", label: "문장으로 (고치면 낱말 형광펜은 빠져요)", value: line.parts.map((x) => x[0]).join(""), ok: "저장" });
+    if (text == null || !text.trim()) return;
+    const same = text.trim() === line.parts.map((x) => x[0]).join("").trim();
+    commit((w) => setPersonTypeLine(w, doc.id, { name: name.trim(), parts: same ? line.parts : [[text.trim(), null]] }), "성격 한 줄을 고쳤어요. 수치가 바뀌어도 그대로예요.");
+  };
+  const fillNow = () => run((async () => {
+    const flow = ctx.memory?.flow, rt = flow?.runtime?.(), imp = flow?.tools?.()?.importer;
+    if (!rt?.wiki) return ctx.toast("장기 기억 위키가 켜져 있어야 채울 수 있어요.", { error: true });
+    ctx.toast("성향 빈 칸을 채우는 중이에요…");
+    const r = await fillAxes(rt, imp, { force: true });
+    ctx.toast(r.made || r.guessed ? `채웠어요 · AI ${r.made}명${r.guessed ? ` · 추정 ${r.guessed}명` : ""}` : "이번엔 못 채웠어요. 한 번 더 누르면 기질 낱말로 어림해요.");
+    redraw();
+  })());
+  const axesCard = () => axesEl ? card("axes", "성향", [h("p", { class: "rb-muted rb-pb-boxsub" }, "끝으로 갈수록 뚜렷해요 · 축이나 칩을 누르면 설명 · 값은 ‘고치기’에서"),
+    axesBox({ profile, pinned: (key) => isPinned(env.folder.wiki, doc.id, key), bars: axesEl, state: axState,
+      onEditLine: ed ? editLine : null, onPinLine: ed ? (line) => commit((w) => setPersonTypeLine(w, doc.id, line), line ? "성격 한 줄을 고정했어요." : "고정을 풀었어요. 수치대로 다시 만들어요.") : null,
+      onFill: ed ? fillNow : null })], null, "rb-wk3-axescard") : null;
   // ── 수치 ──
   const numCard = () => {
     const known = new Set(K.METER_SLOTS.map(([s]) => s));

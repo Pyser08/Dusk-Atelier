@@ -164,7 +164,7 @@ window.bootApp = async (seed, opts = {}) => {
         const pol = JSON.parse(memory.lib.base.policies).policies["affinity.score"];
         let w = createBlankPerson(createEmptyWikiScope({ characterId: "c1", chatKey: "t1" }), "시로코");
         const sid = Object.keys(w.documents)[0];
-        w = ensureProfile(w, sid); w = editProfile(w, sid, { summary: "차분하고 성실한 학생. 선생님을 믿고 따른다.", coreTraits: ["성실함", "조심스러움", "다정함"] });
+        w = ensureProfile(w, sid); w = editProfile(w, sid, { summary: "차분하고 성실한 학생. 선생님을 믿고 따른다.", coreTraits: ["성실함", "조심스러움", "다정함"], axes: { relationalInitiative: 62, expressionDirectness: 78, emotionalExpressiveness: 22, playfulness: 30, warmth: 74, guardedness: 52, impulsivity: 66, relationshipPersistence: 86, selfAssurance: 38 } });   // 12-04 성향 10축(눈치는 빈 칸)
         w = addMetric(w, sid, { slotId: "affinity.score", targetRefs: ["actor:user"], value: 40, reason: "AI 기록" }, pol);
         const aiHist = w.history[w.history.length - 1].id, mid = w.documents[sid].metrics[0].id;
         w = editMetricValue(w, sid, mid, 62, "직접 수정", pol);

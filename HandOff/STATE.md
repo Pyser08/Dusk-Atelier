@@ -1,3 +1,14 @@
+## 2026-12-04 모순 엔진 작업 1: 성향 10축 (커밋만, 버전·배포 없음) — 설계 `HandOff/ROMANCE-CONTRA.md`
+- 축: 리수폿 6축 + selfAssurance(자신감)·perceptiveness(눈치)·playfulness(장난기)·warmth(다정함). `people-profile` LEGACY_AXES/NEW_AXES/PERSONALITY_AXES·밴드 문구·`validAxesInput`(옛 6축 필수·새 4축 선택 / 부분은 1개 이상).
+- **빈 축 = `profile.axesEmpty`**(값은 50으로 보여도 '아직 모름'). 옛 저장은 axes에 없는 축을 빈 칸으로 계산해 저장. 정해지면(baseline·후보 승인·직접 고침에서 바뀐 축) 빠짐. **추정 = `axesEst`**(기질 낱말 어림). 카탈로그(기록기·Writer)엔 `peopleSetAxes` = 빈 칸·추정 뺀 축만 → 기록기가 빠진 축이 있으면 axes 줄을 계속 묻는다(세션당 3번).
+- baseline: 빈 칸·추정 축·(옛 6축이 다 50이면 그 6축)만 채움, 고정핀 제외. init·import·refresh·Writer 제안은 6개짜리도 받음(빠진 4축은 빈 칸).
+- 기록기: axes 줄·profile 넷째 칸 10개(옛 6개도 받음), trait 줄 confident/perceptive/playful/caring. 2단계 지침 글은 늘 같음(캐시).
+- 채우기 3단계: ① 기록기 axes 줄 ② `profileseed.fillAxes` — ensureProfiles 안에서, 빈 축인 채 3턴 지나면 `importer.runAxes` 묶음(4명/호출, baseline으로 빈 칸만) ③ 2번 실패하면 `axisguess.guessAxes`(낱말 표, AI 없음) → `estimatePersonAxes`(추정 표시).
+- 성격 한 줄: `engine/axismeta.js` personaLine — 손으로 쓴 유형 18개(뚜렷한 축 2개 조합) + 남는 뚜렷한 축 한 문장, 맞는 게 없으면 축 낱말로 조립. 사용자가 고치거나 고정하면 `profile.typeLine`(setPersonTypeLine). 메인 지침에도 같은 표를 쓸 것(작업 2 romancecue).
+- 화면: `ui/screens/memory/axesbox.js`(성격 유형 이름+낱말 형광펜 · 레이더(폭 전체, 범례 아래) · 설명 한 줄 · 칩 두 줄 · '막대로 보기' · 빈 칸이면 '지금 채우기'), infotab 성향 상자에서 씀. 편집 창은 10축. coresection 10축 낱말.
+- tests: axes10(새), people-axes-seed(10축으로), pot-port(writerOutputGuide 차이 목록). e2e run-smoke·run-memextra·run-memed 통과. 시험 앱 시로코에 10축 값(눈치 빈 칸).
+- 남은 일: [ ] 작업 2 호감 10단계·둘 사이 상태·성격 문구 표(romancecue) [ ] 작업 3 기록기 줄(except·contra·guess·unsaid·firstact·noted·joke·tell)+저장 [ ] 작업 4 모순 단계·세계 확률 [ ] 작업 5 관계 칸 연애·모순 묶음·설정 화면(목업 ②③) [ ] 관계 보정 겹쳐 보기(작업 2 값이 생기면 레이더에) [ ] 애드온 dist는 배포 때 빌드.
+
 ## 2026-12-04 v2.4.1 · 장기기억 1.1.1 · 허브 0.6.2
 - GET 금지: 리스 웹 nativeFetch/risuFetch GET은 /proxy2 한 주소로 캐시돼 다른 플러그인을 5분 막는다 → `src/data/safeget.js`(브라우저 fetch → 허브 POST `/api/get`, 허용 주소만). 새 GET 코드는 safeGet만 쓸 것. 남은 GET: Cellar(로컬)·프로바이더 웹 읽기 도구.
 - 실제 캐시 %: turninfo가 요청 기록에서 usage를 읽어 rec.real. ‘앞부분 같음’은 어림.

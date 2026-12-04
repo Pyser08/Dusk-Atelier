@@ -5,7 +5,7 @@ const previewEqual=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
 const previewValue=value=>Array.isArray(value)?value.join(' · '):value===undefined||value===null?'':typeof value==='object'?JSON.stringify(value):String(value);
 const previewProfileFields={summary:'성격 요약',coreTraits:'핵심 기질',values:'가치관',emotionExpression:'감정 표현',defenseResponse:'방어 반응',intimacyStyle:'친밀감 방식',longTermPatterns:'장기 변화',sexualDesire:'성적 욕망',paraphilia:'이상성욕'};
 const previewMetricNames={'affinity.score':'호감도','affinity.taste_band':'첫인상','suspicion.score':'의심도','openness.score':'음란도','perception.acuity':'지각 보정'};
-const previewAxisNames={relationalInitiative:'관계 주도성',expressionDirectness:'표현 직접성',emotionalExpressiveness:'감정 표현성',guardedness:'경계 성향',impulsivity:'충동성',relationshipPersistence:'관계 지속성'};
+const previewAxisNames={relationalInitiative:'관계 주도성',expressionDirectness:'표현 직접성',emotionalExpressiveness:'감정 표현성',guardedness:'경계 성향',impulsivity:'충동성',relationshipPersistence:'관계 지속성',selfAssurance:'자신감',perceptiveness:'눈치',playfulness:'장난기',warmth:'다정함'};
 export function buildWriterPreview(before,after,userName='사용자'){
   const people=[];
   for(const [id,document]of Object.entries(after.documents||{})){
