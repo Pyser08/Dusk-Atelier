@@ -420,7 +420,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
           }
           const dir = renderDirection(rows);
           lastNote = { at: Date.now(), people: sheet.used.length, direction: rows.length, chars: sheet.text.length + dir.length };
-          return JSON.stringify(directorEnvelope(run, [sheet.text, dir].filter(Boolean).join("\n"), sheet.used));
+          return JSON.stringify(directorEnvelope(run, [sheet.main, dir].filter(Boolean).join("\n"), sheet.used));   // 신고 #83 3-4: 메인용(겹치는 인물 칸 표식)
         }
       }
       return stageCall(a, k, preset, prompt, opts);

@@ -343,7 +343,7 @@ test("Dusk 정리 노트(기본, 정확하게 모드): 8만 자 지침 없이 �
   assert.equal(dirCalls.length, 1, "방향 호출 1번");
   assert.ok(dirCalls[0].prompt.length < 12000, "짧은 지침: " + dirCalls[0].prompt.length);
   const sent = out.map((m) => String(m.content)).join("\n");
-  assert.match(sent, /Dusk 정리 노트/); assert.match(sent, /◆ 하야세 유우카/); assert.match(sent, /장부 이야기를 꺼낼지 망설인다/);
+  assert.match(sent, /Dusk 정리 노트/); assert.doesNotMatch(sent, /◆ 하야세 유우카|\[\[\/?dusk-dup\]\]/, '신고 #83 3-4: 위키 참고와 겹치는 인물 칸은 빼고 표식도 안 남김'); assert.match(sent, /"title":"하야세 유우카"/); assert.match(sent, /■ 지킬 것/); assert.match(sent, /장부 이야기를 꺼낼지 망설인다/);
   assert.ok(h.mem.flow.lastNote()?.people >= 1);
 });
 

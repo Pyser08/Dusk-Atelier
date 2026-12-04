@@ -37,6 +37,17 @@ export const RECENT_MAX = 2000;
 const tail = (v, n) => { const t = String(v ?? "").replace(/\s+/g, " ").trim(); return t.length > n ? "…" + t.slice(-n) : t; };
 const cut = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
+// 성향 6축(리수폿 이름) — 기록기 줄의 순서도 이 순서
+export const AXIS_ORDER = Object.freeze(["relationalInitiative", "expressionDirectness", "emotionalExpressiveness", "guardedness", "impulsivity", "relationshipPersistence"]);
+const flatAxesRefs = (catalog, writable) => new Set(Object.entries(catalog && typeof catalog === "object" ? catalog : {})
+  .filter(([ref, p]) => writable.has(ref) && p?.axes && AXIS_ORDER.every((k) => Number(p.axes[k]) === 50)).map(([ref]) => ref));
+// "70,40,55,80,30,60" → 6축 정수(0~100). 6개가 다 숫자가 아니면 null
+export function parseAxes(v) {
+  const n = String(v ?? "").split(/[,，\s/]+/).map((x) => x.trim()).filter(Boolean).map(Number);
+  if (n.length !== 6 || !n.every(Number.isFinite)) return null;
+  return Object.fromEntries(AXIS_ORDER.map((k, i) => [k, Math.max(0, Math.min(100, Math.round(n[i])))]));
+}
+
 // ── ① 리수폿 Writer 프롬프트에서 데이터 꺼내기 ──
 // 반환 null = 해석 못 함(PDF 첨부 방식 등) → 호출한 쪽이 원래 리수폿 프롬프트를 그대로 보낸다.
 export function parseWriterRun(prompt) {
@@ -62,6 +73,10 @@ export function parseWriterRun(prompt) {
     batch: { index: man.batch_contract?.index ?? 1, total: man.batch_contract?.total ?? 1 },
     peopleOn: man.people_profile_enabled !== false, npcOn: man.npc_relationship_enabled !== false,
     missingProfiles: new Set(man.missing_people_profile_contract?.refs ?? []),
+    // 12-04 기본 성격이 안 생기던 버그: 성인 칸(성적 욕망·이상성향)이 꺼져 있으면 init에 그 칸이 있으면 안 된다(검증이 통째로 거절)
+    sexualOn: (man.sexual_desire_enabled ?? ref.sexual_desire_enabled) === true, kinkOn: (man.paraphilia_enabled ?? ref.paraphilia_enabled) === true,
+    // 12-04 성향 6축이 50 그대로인 기존 인물(처음 만들 때 50으로 넣고, 움직이려면 근거 4개·장면 3곳이 필요해 거의 안 움직였다) → 출발값을 한 번 묻는다
+    flatAxes: flatAxesRefs(ref.people_catalog ?? man.people_catalog, writable),   // 매니페스트 쪽은 {reference} 자리표시
     // 2.1.5: 리수폿 검증은 retrieval 후보·고른 인물(tracking) 각각에 변경이나 대상별 no_canonical_change를 요구한다 → 다 채우려고 읽어 둔다
     reviewRefs: [...new Set([...(man.retrieval_candidate_review?.refs ?? []), ...(man.tracking_review?.refs ?? [])])].filter((r) => typeof r === "string" && writable.has(r)),
   };
@@ -377,8 +392,14 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   // 2.2.30 기본 성격: 예전엔 처음 등장한 응답에서만 profile 줄을 물어, 그때 모델이 빠뜨리면 그 인물은 기본 성격이 영영 안 생겼다
   // (자동으로 메우는 ensureProfiles는 부르는 곳이 없었다) → 위키 문서는 있는데 기본 성격이 없는 인물에게도 계속 묻는다
   const noProfile = (t) => !!t.doc && run.peopleOn !== false && !!run.missingProfiles?.has?.(t.doc.ref);
-  const profileLine = (who) => `profile|one-line personality|trait1,trait2|what they value      for ${who}: write it (its personality is not in the card yet)`;
-  const askPerson = (t, payload, isNew, useLight, tries = 2) => ask(call, [{ role: "system", content: linesStage2(t.name, { light: useLight, beliefs, wiki: true, isNew, extraLines: [...deepMenu(run), ...startLine(run), ...(noFirst(t) ? [firstLine("the focus character")] : []), ...(noProfile(t) ? [profileLine("the focus character")] : [])] }) }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
+  const profileLine = (who) => `profile|one-line personality|trait1,trait2|what they value|${AXES_FIELD}      for ${who}: write it (its personality is not in the card yet)`;
+  // 12-04 성향 6축이 아직 50 그대로인 인물: 출발값을 한 번 묻는다(가벼운 지침에서도)
+  const flatAxes = (t) => !!t.doc && run.peopleOn !== false && !run.missingProfiles?.has?.(t.doc.ref) && !!run.flatAxes?.has?.(t.doc.ref);
+  const axesLine = (who) => `axes|${AXES_FIELD}      for ${who}: its personality numbers are not set yet — judge them from everything known about it`;
+  const fillOf = (ts, one) => [...(ts.some(noFirst) ? [firstLine(one ? "the focus character" : "each character whose card has no first impression")] : []),
+    ...(ts.some(noProfile) ? [profileLine(one ? "the focus character" : `each of ${ts.filter(noProfile).map((t) => t.name).join(", ")}`)] : []),
+    ...(ts.some(flatAxes) ? [axesLine(one ? "the focus character" : `each of ${ts.filter(flatAxes).map((t) => t.name).join(", ")}`)] : [])];
+  const askPerson = (t, payload, isNew, useLight, tries = 2) => ask(call, [{ role: "system", content: linesStage2(t.name, { light: useLight, beliefs, wiki: true, isNew, extraLines: [...deepMenu(run), ...startLine(run)], fillLines: fillOf([t], true) }) }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
     if (isNoneReply(raw)) return { lines: [] };
     const lines = parseLines(fold(raw)); return lines.length ? { lines } : null;
   }, { tries });
@@ -404,7 +425,7 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   const askGroup = async (chunk) => {
     const names = chunk.map((t) => t.name), anyNew = chunk.some((t) => !t.doc);
     const payload = { known: known.map((p) => p.name), overview: { scene: stage1.scene?.sum ?? "" }, people: chunk.map((t) => { const p = payloadOf(t); delete p.focus; delete p.known; delete p.newest; return { name: t.name, ...(t.doc ? {} : { new: true }), ...p, overview: undefined, act: t.act ?? "" }; }), newest: source.slice(0, 8000) };
-    return ask(call, [{ role: "system", content: linesStage2Group({ light: lite, beliefs, wiki: true, anyNew, extraLines: [...deepMenu(run), ...startLine(run), ...(chunk.some(noFirst) ? [firstLine("each character whose card has no first impression")] : []), ...(chunk.some(noProfile) ? [profileLine(`each of ${chunk.filter(noProfile).map((t) => t.name).join(", ")}`)] : [])] }) }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
+    return ask(call, [{ role: "system", content: linesStage2Group({ light: lite, beliefs, wiki: true, anyNew, extraLines: [...deepMenu(run), ...startLine(run)], fillLines: fillOf(chunk, false) }) }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
       raw = fold(raw);
       const m = splitGroupReply(raw, names); if (!m || !m.size) return null;
       return new Map([...m].map(([n, block]) => [n, isNoneReply(block) ? [] : parseLines(block)]));
@@ -454,6 +475,7 @@ export function exactQuote(q, source) {
 }
 // 기본정보 안의 예전 '현재 상태:' 부분을 뗀다(줄바꿈이 공백으로 바뀌어 저장돼도)
 export const stripState = (t) => String(t ?? "").replace(/\s*(?:·\s*)?현재 상태\s*:[^·\n]*/g, "").trim();
+const AXES_FIELD = "six numbers 0-100 joined by commas, in this order: takes the lead, speaks plainly, shows feelings, keeps a guard up, acts on impulse, holds on to relationships (50 = average)";
 const TRAIT_AXES = { initiative: "relationalInitiative", direct: "expressionDirectness", expressive: "emotionalExpressiveness", guarded: "guardedness", impulsive: "impulsivity", persistent: "relationshipPersistence" };
 const TRAIT_LABEL = { relationalInitiative: "관계 주도성", expressionDirectness: "표현 직접성", emotionalExpressiveness: "감정 표현", guardedness: "경계심", impulsivity: "충동성", relationshipPersistence: "관계 지속성" };
 const LIKE_STEP = { 1: 1, 2: 3, 3: 5, "-1": -2, "-2": -4, "-3": -10 };
@@ -570,11 +592,19 @@ export function buildEnvelope(run, rec) {
       if (amount != null && q && (pol.operations ?? []).includes("delta")) metricOps.push({ document_ref: p.ref, slot_id: "affinity.score", target_refs: ["actor:user"], operation: "delta", context_key: null, events: [{ amount, evidence_refs: ["source:rp"], evidence_quote: q, reason: cut(`${p.name}의 {{user}}에 대한 감정 ${step > 0 ? "상승" : "하락"}`, 80) }] });
     }
     // 성격 프로필: 새 인물(또는 프로필이 빠진 기존 인물)만, 모델이 profile 줄을 줬을 때만
+    // 12-04: ① 성인 칸이 꺼져 있으면 sexual_desire·paraphilia를 넣지 않는다(넣으면 검증이 init을 거절해 기본 성격이 영영 안 생겼다)
+    //        ② 6축을 50으로 고정하지 않고 profile 줄 넷째 칸(또는 axes 줄)의 출발값으로
     const prof = one("profile");
-    if (prof && run.peopleOn && (p.isNew || run.missingProfiles.has(p.ref))) {
+    if (prof && run.peopleOn && (p.isNew || run.missingProfiles.has(p.ref)) && String(prof[0] ?? "").trim()) {
       const list = (v) => String(v ?? "").split(/[,，、/]/).map((x) => x.trim()).filter(Boolean).slice(0, 5);
+      const axes = parseAxes(prof[3]) ?? parseAxes(one("axes")?.[0]) ?? Object.fromEntries(AXIS_ORDER.map((k) => [k, 50]));
       peopleOps.push({ document_ref: p.ref, operation: "init", summary: cut(prof[0], 200), core_traits: list(prof[1]), values: list(prof[2]), emotion_expression: "미확인", defense_response: "미확인", intimacy_style: "미확인",
-        axes: { relationalInitiative: 50, expressionDirectness: 50, emotionalExpressiveness: 50, guardedness: 50, impulsivity: 50, relationshipPersistence: 50 }, evidence_refs: ["source:rp"], reason: "Dusk 기록기: 처음 등장한 인물의 기본 성격", sexual_desire: { text: "미확인", evidence_refs: [] }, paraphilia: { text: "미확인", evidence_refs: [] } });
+        axes, evidence_refs: ["source:rp"], reason: "Dusk 기록기: 처음 등장한 인물의 기본 성격",
+        ...(run.sexualOn ? { sexual_desire: { text: "미확인", evidence_refs: [] } } : {}), ...(run.kinkOn ? { paraphilia: { text: "미확인", evidence_refs: [] } } : {}) });
+    } else if (run.peopleOn && !p.isNew && run.flatAxes?.has?.(p.ref)) {
+      // 12-04 이미 있는 프로필의 6축이 50 그대로면 출발값만 한 번 넣는다(baseline — 적용할 때도 아직 50 그대로·고정핀 없을 때만)
+      const axes = parseAxes(one("axes")?.[0]) ?? (prof ? parseAxes(prof[3]) : null);
+      if (axes && AXIS_ORDER.some((k) => axes[k] !== 50)) peopleOps.push({ document_ref: p.ref, operation: "baseline", axes, evidence_refs: ["source:rp"], reason: "Dusk 기록기: 성향 6축 출발값" });
     }
     // 2.2.4 기본 성격 6축: 예전엔 처음 만들 때 50으로 넣고 끝이라 막대가 움직이지 않았다
     const hasProfile = (!p.isNew && !run.missingProfiles?.has?.(p.ref)) || peopleOps.some((o) => o.operation === "init" && o.document_ref === p.ref);

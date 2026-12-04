@@ -40,7 +40,9 @@ export function normalizeSeedOpt(v) {
   // 남·여 창(따로 켜고 끄기 · 나올 확률 · 쓸 항목). 기본은 켬·100%·지금 꺼 둔 항목(예전 결과 그대로)
   const pct = (x) => { const n = Math.round(Number(x)); return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 100; };
   const offs = (x, d) => Array.isArray(x) ? [...new Set(x.map(String))].slice(0, 200) : [...d];
-  const side = (g) => { const b = s.by?.[g] ?? {}; return { on: b.on !== false, desire: b.desire === undefined ? 100 : pct(b.desire), kink: b.kink === undefined ? 100 : pct(b.kink), off: offs(b.off, out.off) }; };
+  // 12-04 항목마다 나올 확률(rate: {항목 글: 0~99}, 100은 적지 않음) — 예전엔 '성적 욕망이 붙을 확률' 하나뿐이었다
+  const rates = (x) => Object.fromEntries(Object.entries(x && typeof x === "object" && !Array.isArray(x) ? x : {}).map(([k, v]) => [String(k).slice(0, 120), pct(v)]).filter(([k, v]) => k && v < 100).slice(0, 300));
+  const side = (g) => { const b = s.by?.[g] ?? {}; return { on: b.on !== false, desire: b.desire === undefined ? 100 : pct(b.desire), kink: b.kink === undefined ? 100 : pct(b.kink), off: offs(b.off, out.off), rate: rates(b.rate) }; };
   out.by = { m: side("m"), f: side("f") };
   return out;
 }
@@ -48,8 +50,11 @@ export function normalizeSeedOpt(v) {
 export function sideOf(opt, g) {
   const o = normalizeSeedOpt(opt), m = o.by.m, f = o.by.f;
   if (g === "m" || g === "f") return o.by[g];
-  return { on: m.on && f.on, desire: Math.min(m.desire, f.desire), kink: Math.min(m.kink, f.kink), off: [...new Set([...m.off, ...f.off])] };
+  const rate = {}; for (const k of new Set([...Object.keys(m.rate), ...Object.keys(f.rate)])) rate[k] = Math.min(m.rate[k] ?? 100, f.rate[k] ?? 100);
+  return { on: m.on && f.on, desire: Math.min(m.desire, f.desire), kink: Math.min(m.kink, f.kink), off: [...new Set([...m.off, ...f.off])], rate };
 }
+// 항목 하나의 나올 확률(%) — 성별 창 기준. 모름은 둘 중 낮은 쪽
+export const itemRate = (opt, g, text) => sideOf(opt, g).rate[text] ?? 100;
 // 고를 수 있는 항목(끈 것 빼고 + 직접 넣은 것). 분류별로 묶어 화면에도 쓴다.
 export function poolOf(opt, kind, g = undefined) {   // g를 주면 그 성별 창의 끈 항목으로
   const o0 = normalizeSeedOpt(opt), o = g === undefined ? o0 : { ...o0, off: sideOf(o0, g).off }, base = kind === "kink" ? KINK_CATS : DESIRE_CATS;
@@ -74,8 +79,13 @@ export function rollAdult(name, random = null, opt = null, gender = undefined) {
   const o = normalizeSeedOpt(opt ?? {}), side = gender === undefined ? null : sideOf(o, gender), D = pickable(o, "desire", side ? gender : undefined), K = pickable(o, "kink", side ? gender : undefined);
   const bell = () => Math.round(Math.max(3, Math.min(97, ((r() + r() + r()) / 3) * 100 + (r() - 0.5) * 30)));
   const nD = r() < 0.5 ? 1 : 2; r();   // addon-rebuild: 이상성향은 늘 1개(예전엔 약 45% 없음). 난수 순서는 그대로 두어 다른 결과가 흔들리지 않게
-  const hasK = K.length > 0;
-  const d0 = pick(D, r, nD), k0 = hasK ? pick(K, r, 1) : [];
+  // 12-04 항목별 확률: 항목마다 따로 굴려(이름+항목으로 고정 — 다른 항목을 넣고 빼도 결과가 안 흔들림) 통과한 것 중에서 고른다.
+  // 모두 100%면 목록이 그대로라 예전과 같은 결과. 다 떨어지면 그 칸은 비어 있다.
+  const rate = side?.rate ?? {}, pass = (t) => (rate[t] ?? 100) >= 100 || seededRandom(`dusk-adult-item:${name}:${t}`)() * 100 < rate[t];
+  const Dp = D.filter(pass), Kp = K.filter(pass);
+  const hasK = Kp.length > 0;
+  const d0 = pick(Dp, r, nD), k0 = hasK ? pick(Kp, r, 1) : [];
+  for (let i = Math.min(nD, Dp.length) + Math.min(1, Kp.length); i < Math.min(nD, D.length) + Math.min(1, K.length); i++) r();   // 떨어진 항목 때문에 덜 쓴 난수를 채워 성적 수치가 안 흔들리게
   // 나올 확률은 따로 뽑는 난수로(위 결과의 난수 순서가 그대로라 100%면 예전과 같은 항목)
   const rr = seededRandom(`dusk-adult-rate:${name}`), pD = rr() * 100, pK = rr() * 100;
   const sideOn = !side || side.on, okD = !side || pD < side.desire, okK = !side || pK < side.kink;

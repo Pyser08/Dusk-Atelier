@@ -50,11 +50,27 @@ function ranked(run) {
 }
 
 export const MAX_DOCS = 8;
+// 12-04 신고 #83 3-4: 메인 요청엔 위키 참고(같은 문서의 칸·수치)가 함께 들어가 정리표의 인물 칸이 두 번 들어갔다(약 610토큰).
+// 정리표의 '인물' 묶음을 표식으로 감싸 두고, 메인에 넣을 때 위키 참고가 잘리지 않고 다 들어갔으면 표식 안을 뺀다(trimSheetDup).
+// 위키 참고가 잘렸거나(1만6천 자 넘음) 표식을 모르는 길이면 표식만 지우고 전부 남는다. 같은 입력이면 늘 같은 글(캐시 안전).
+export const DUP_START = "[[dusk-dup]]", DUP_END = "[[/dusk-dup]]";
+export function trimSheetDup(note, complete) {
+  const t = String(note ?? "");
+  if (!t.includes(DUP_START)) return t;
+  return complete ? t.replace(/\n?\[\[dusk-dup\]\][\s\S]*?\[\[\/dusk-dup\]\]/g, "") : t.replace(/\n?\[\[\/?dusk-dup\]\]/g, "");
+}
+// 기본 성격은 [Character core](coresection.js)가 장면 인물(요청·최근 글에 이름이 나온 사람, 최대 4명)에게 넣는다 → 그 사람들은 정리표에서 뺀다
+const CORE_MAX = 4;
 export function factSheet(run, { max = MAX_DOCS } = {}) {
   const docs = ranked(run).slice(0, max), used = docs.map((d) => d.ref);
+  const text = nk([run.currentUser, ...run.recent.slice(-3).map((m) => m.text)].join(" "));
+  const inCore = new Set(docs.filter((d) => [d.title, ...(d.aliases ?? [])].some((n) => nk(n).length >= 2 && text.includes(nk(n)))).slice(0, CORE_MAX).map((d) => d.ref));
+  const main = [];   // 메인 요청용(표식 포함) — out은 보조 모델 입력용(표식 없음, 예전 그대로)
   const out = ["[Dusk 정리 노트 — 저장된 인물 기록 그대로. 최신 상태가 예전 기록보다 우선해요.]"];
   const states = docs.map((d) => ({ d, v: stateOf(d) })).filter((x) => x.v);
   if (states.length) out.push("■ 지금 상태 (가장 우선)", ...states.map(({ d, v }) => `- ${d.title}: ${v}${isGoneState(v) ? " — 이 장면에 나오거나 말할 수 없음(이야기가 분명히 되돌리지 않는 한)" : ""}`));
+  main.push(...out);
+  const startPeople = out.length, keepTraits = [];
   if (docs.length) out.push("■ 인물");
   for (const d of docs) {
     const head = [metricLine(d, "affinity.score", "호감도"), metricLine(d, "suspicion.score", "의심"), metricLine(d, "openness.score", "개방")].filter(Boolean).join(" · ");
@@ -64,11 +80,20 @@ export function factSheet(run, { max = MAX_DOCS } = {}) {
     for (const s of d.sections) { const h = String(s?.heading ?? "").trim(), body = String(s?.body ?? "").replace(STATE_RX, "").replace(/\s*·\s*$/, "").trim(); if (!h || !body) continue; if (!by.has(h)) by.set(h, []); if (!by.get(h).some((x) => nk(x) === nk(body))) by.get(h).push(body); }
     const heads = [...by.keys()].sort((x, y) => (ORDER.indexOf(x) < 0 ? 99 : ORDER.indexOf(x)) - (ORDER.indexOf(y) < 0 ? 99 : ORDER.indexOf(y)));
     for (const h of heads) out.push(`  ${h}: ${cut(by.get(h).join(" / "), h === "알고있는정보" || h === "인간관계" ? 360 : 240)}`);
-    if (d.profile?.summary || d.profile?.core_traits?.length) out.push(`  성격: ${cut([d.profile.summary, (d.profile.core_traits ?? []).join(", ")].filter(Boolean).join(" — "), 200)}`);
+    if (d.profile?.summary || d.profile?.core_traits?.length) {
+      const line = `  성격: ${cut([d.profile.summary, (d.profile.core_traits ?? []).join(", ")].filter(Boolean).join(" — "), 200)}`;
+      out.push(line);
+      if (!inCore.has(d.ref)) keepTraits.push(`- ${d.title}: ${line.replace(/^\s*성격: /, "")}`);
+    }
   }
+  // 메인용: 인물 묶음은 표식 안(위키 참고와 겹침), 장면 밖 인물의 성격만 표식 밖(위키 참고·Character core 어디에도 없음)
+  if (out.length > startPeople) main.push(DUP_START, ...out.slice(startPeople), DUP_END);
+  if (keepTraits.length) main.push("■ 성격 (장면 밖 인물)", ...keepTraits);
+  const tail = out.length;
   if (run.memory.length) out.push("■ 관련 장기 기억 (참고만, 새 사건 아님)", ...run.memory.slice(0, 6).map((m) => `- ${cut(m, 180)}`));
   out.push("■ 지킬 것", "- 위 값(관계·호감도 단계·말투·아는 것/모르는 것)과 어긋나게 쓰지 않아요. 바뀌려면 이번 장면에서 이유가 보여야 해요.", "- 비밀은 들키는 장면이 아니면 드러내지 않아요. 인물은 자기가 보고 들은 것만 알아요.");
-  return { text: out.join("\n"), used };
+  main.push(...out.slice(tail));
+  return { text: out.join("\n"), main: main.join("\n"), used };
 }
 
 export function directionMessages(run, sheet) {

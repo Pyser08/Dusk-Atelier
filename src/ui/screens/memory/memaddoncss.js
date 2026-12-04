@@ -78,6 +78,8 @@ export const MEM_ADDON_CSS = `.rb-wk-auto{flex-wrap:wrap;min-width:0}.rb-wk-auto
 .rb-seed-chip.mine{border-style:dashed}
 .rb-seed-chip button{border:0;background:none;color:inherit;font:12.5px/1.3 inherit;padding:5px 10px;cursor:pointer;text-align:left}
 .rb-seed-chip button.x{padding:5px 9px 5px 0;color:var(--rb-mute)}
+.rb-seed-rate{width:3.4em;margin:0 6px 0 -4px;padding:2px 4px;border:1px solid var(--rb-line3);border-radius:8px;background:var(--rb-surf);color:inherit;font:12px/1.2 inherit;text-align:right}
+.rb-seed-ratehint{margin:8px 0 0;font-size:12px}
 .rb-seed-pcts{display:flex;gap:16px;flex-wrap:wrap;padding:2px}.rb-seed-pct{display:inline-flex;align-items:center;gap:6px;font-size:13px}.rb-seed-pct .rb-input{width:76px}
 .rb-seed-add{display:grid;grid-template-columns:minmax(110px,auto) 1fr auto;gap:6px}
 @media (max-width:560px){.rb-seed-add{grid-template-columns:1fr auto}.rb-seed-add select{grid-column:1/-1}}

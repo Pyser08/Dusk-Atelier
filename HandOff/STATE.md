@@ -3,6 +3,8 @@
 - 실제 캐시 %: turninfo가 요청 기록에서 usage를 읽어 rec.real. ‘앞부분 같음’은 어림.
 - 저장 모으기: memorystore3 `deferMs`(memory.js 400). 밖에서 저장소를 직접 만지면 `store.serial`(flush 먼저) 안에서.
 - 남은 일: `HandOff/TODO-83.md`(AI 호출 줄이기 전부 보류 중).
+- 12-04 기록 누락: ① 성적 욕망·이상성향이 꺼진 기본 설정이면 기록기 profile init에 꺼진 칸이 들어가 검증이 통째로 거절 → 기본 성격·6축이 안 생겼음(recorder sexualOn/kinkOn). ② 6축은 늘 50 시작·근거 4개·장면 3곳이라 사실상 안 움직임 → profile 줄 넷째 칸·`axes|` 줄로 출발값, 이미 있는 프로필이 6축 다 50이면 people_ops `baseline`(writer-proposal·people-profile, 적용 때도 다 50·고정핀 없을 때만). ③ 첫인상·기본 성격·6축 빈 칸 줄은 가벼운 지침에서도 묻는다(memorylines fillLines). tests/people-axes-seed.
+- 12-04 성인 항목 무작위: 항목(칩)마다 나올 확률(by.m/f.rate, 100은 저장 안 함, 이름+항목 시드). 모두 100이면 예전과 같은 결과. tests/adultseed-rate.
 
 ## [설계 보관] 12-02 2.4.0 장기기억 화면 개편 + 새 기능 (목업만, 코드 미착수) — 브랜치 feat/2.4.0-newUI
 - 사용자와 목업으로 확정 → **`HandOff/NEWUI-2.4.0.md`** 가 기준(결정·항목 매핑·새 기능·작업 순서). 목업: `docs/mockups/_app/memory-new.html`(실제 앱 위에 장기기억 본문만 교체, `node tools/mockup-app.mjs`로 app.js 생성 후 site 서버 5181).
