@@ -35,8 +35,8 @@ test("신고 창 아카 안내", () => assert.match(fs.readFileSync(new URL("../
 test("#21 설정 연결: 훅이 저장된 위치를 읽고, 실패하면 기본", async () => {
   const { MainWikiHook } = await import("../src/data/pot/main-wiki-hook.js");
   const p = (position) => MainWikiHook.prototype.wikiPosition.call({ position });
-  assert.equal(await p(async () => "end"), "end"); assert.equal(await p(undefined), "afterSystem");
-  assert.equal(await p(async () => { throw new Error("x"); }), "afterSystem");
+  assert.equal(await p(async () => "afterSystem"), "afterSystem"); assert.equal(await p(undefined), "end", "기본은 끝(캐시)");
+  assert.equal(await p(async () => { throw new Error("x"); }), "end");
   const src = fs.readFileSync(new URL("../src/data/memoryturn.js", import.meta.url), "utf8");
   assert.match(src, /main\.position = async \(\) => \(await store\.getIndex\(\)\)\?\.settings\?\.inject\?\.wikiPosition/);
 });

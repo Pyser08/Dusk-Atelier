@@ -58,7 +58,7 @@ export class MainWikiHook {
   clearDirectorCache() { this.directorCache.clear(); }
   // 신고 #21: 위키·정리 노트를 넣을 위치(장기 기억 설정). 못 읽으면 예전 위치.
   async wikiRole() { try { return await this.role?.() === 'user' ? 'user' : 'system'; } catch { return 'system'; } }
-  async wikiPosition() { try { return await this.position?.() || 'afterSystem'; } catch { return 'afterSystem'; } }
+  async wikiPosition() { try { return await this.position?.() || 'end'; } catch { return 'end'; } }   // 캐시: 기본을 맨 앞(afterSystem) → 끝(end)으로. 매 턴 바뀌는 위키가 앞에 있으면 뒤 전체가 캐시를 잃었다
   settingsForBot(characterId) { return effectiveRelationshipSettings(featureSettingsFor(this.store.rawSnapshot?.() ?? this.store.snapshot(), characterId)); }
   reset(mode) { this.cache.clear(); this.directorCache.clear(); this.result(mode,mode,[]); this.emit(); }
   result(requested,actual,docs,message='',skippedReason='') {
