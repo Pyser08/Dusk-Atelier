@@ -164,7 +164,7 @@ window.bootApp = async (seed, opts = {}) => {
         const pol = JSON.parse(memory.lib.base.policies).policies["affinity.score"];
         let w = createBlankPerson(createEmptyWikiScope({ characterId: "c1", chatKey: "t1" }), "시로코");
         const sid = Object.keys(w.documents)[0];
-        w = ensureProfile(w, sid); w = editProfile(w, sid, { summary: "차분하고 성실한 학생. 선생님을 믿고 따른다.", coreTraits: ["성실함", "조심스러움", "다정함"] });
+        w = ensureProfile(w, sid); w = editProfile(w, sid, { summary: "차분하고 성실한 학생. 선생님을 믿고 따른다.", coreTraits: ["성실함", "조심스러움", "다정함"], axes: { relationalInitiative: 62, expressionDirectness: 78, emotionalExpressiveness: 22, playfulness: 30, warmth: 74, guardedness: 52, impulsivity: 66, relationshipPersistence: 86, selfAssurance: 38 } });   // 12-04 성향 10축(눈치는 빈 칸)
         w = addMetric(w, sid, { slotId: "affinity.score", targetRefs: ["actor:user"], value: 40, reason: "AI 기록" }, pol);
         const aiHist = w.history[w.history.length - 1].id, mid = w.documents[sid].metrics[0].id;
         w = editMetricValue(w, sid, mid, 62, "직접 수정", pol);
@@ -173,6 +173,15 @@ window.bootApp = async (seed, opts = {}) => {
         w.automation.records.done1 = { ...base, historyIds: [aiHist], status: "completed" };
         w.automation.records.conf1 = { ...base, historyIds: [], status: "manual", errorCode: "rollback-conflict", documentCount: 0 };
         f.wiki = w;
+        // 12-04 연애·모순 화면 사진용: 시로코 ↔ 나(엇갈림) · 호시노가 같은 장면(눈치 빠름은 위키에 없음)
+        f.scenes = [{ id: "sc1", at: 6, who: ["시로코", "{{user}}", "호시노"], sum: "교실에서 순찰 준비", orphan: false }];
+        f.emo = { "시로코>{{user}}": { from: "시로코", to: "{{user}}", tags: { attraction: 7, affection: 6 }, log: [] }, "{{user}}>시로코": { from: "{{user}}", to: "시로코", tags: { attraction: 6 }, log: [] } };
+        const src = (at) => ({ at });
+        f.romance = { events: [], pairs: { "시로코>{{user}}": { a: "시로코", b: "{{user}}", exceptN: 3,
+          except: [{ usual: "남의 물건 안 챙김", did: "커피에 시럽 두 번을 미리 넣어 둠", ...src(2) }, { usual: "말수 적음", did: "오늘 있었던 일을 길게 말함", q: "그리고 또… 아, 미안.", ...src(4) }, { usual: "먼저 손 안 내밂", did: "순찰 중 손을 먼저 잡음", q: "…길 미끄러워.", ...src(5) }],
+          guess: { text: "그냥 성실한 학생", ...src(5) }, unsaid: [{ text: "같이 있어서 좋았어", ...src(5) }], noted: [{ text: "커피에 시럽 두 번", ...src(2) }, { text: "비 오는 날 두통", ...src(3) }],
+          jokes: [{ text: "자전거 뒷자리 요금 = 컵라면", ...src(4) }], firsts: [{ what: "처음 이름으로 부름", q: "선생님… 아니, 저기.", ...src(1) }, { what: "손잡기 (먼저)", ...src(5) }], cs: { s: 1, at: 5 } } },
+          people: { "시로코": { name: "시로코", contra: { look: { surf: "무덤덤 · 할 말만 함", deep: "선생님 옆자리를 늘 비워 둠", when: "선생님이 다른 학생을 칭찬할 때", ...src(3) }, want: { surf: "임무가 먼저", deep: "순찰을 핑계로 둘이 있고 싶음", ...src(4) } }, tells: [{ text: "귀 끝이 빨개짐", n: 4, ...src(2) }, { text: "시선을 창밖으로", n: 2, ...src(4) }] } } };
       }, { chaId: "c1", chatId: "t1" });
       memory.injector.lastRequest = () => ({ at: Date.now(), injected: true, manifest: { tokens: 420, recordIds: ["r1", "r2", "r3"], included: [{ kind: "person", name: "시로코", tokens: 300 }], excluded: [] } });
     }

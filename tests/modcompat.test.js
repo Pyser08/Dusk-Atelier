@@ -135,7 +135,7 @@ test("모델 안내: 봇 글의 실제 예시 모양을 쓰고, 공통 표정·�
   assert.ok(block.includes(`<img="{name}">`));
   assert.ok(/Variants for every character: .*angry/.test(block));
   assert.ok(block.includes("Ryu Hae-yeon") && block.includes("Park In-joon"));
-  assert.ok(/e\.g\. <img="Park In-joon /.test(block), "최근에 나온 인물을 먼저");
+  assert.equal(buildBlock(ctx, { template: tpl, recent: "류해연이 웃었다 Ryu Hae-yeon" }), block, "최근 대화가 바뀌어도 블록은 같다(캐시)");
   assert.ok(!block.includes("Kang Min-hyuk"), "봇 인물은 넣지 않는다");
 });
 
@@ -430,4 +430,25 @@ test("감지 변수: 설정 변수(lang 등)·봇이 읽는 변수는 인물처�
     { key: "Hero Kim", comment: "Hero Kim", content: "" }, { key: "Panel Mode", comment: "Panel Mode", content: "" }] };
   const bot = { customscript: [{ in: "x", out: "{{getvar::Panel Mode}}", type: "editdisplay" }], defaultVariables: "lang=1" };
   assert.deepEqual(managedNames({ modules: [mod], bot }).map((m) => m.name), ["Hero Kim"]);
+});
+
+test("신고 #92: 확장자·형식이 다른 모듈이 섞여도 실제 에셋 이름으로 고친다", async () => {
+  const { buildContext, protectOutput, prepareDisplay, resolveName } = await import("../src/engine/modcompat.js");
+  const ctx = buildContext({ botAssets: [], modules: [
+    { id: "a", assets: [["해나_smile.webp", ""]] },
+    { id: "b", assets: [["Hana-cry.png", ""], ["해나_smile.png", ""]] },
+  ] });
+  // 글자 그대로 같은 이름은 그 모듈 것을 정확히
+  assert.equal(resolveName("해나_smile.png", ctx.reg).name, "해나_smile.png");
+  assert.equal(resolveName("해나_smile.png", ctx.reg).exact, true);
+  // 확장자만 다르면 정확이 아니다 → 실제 이름으로
+  const r = resolveName("해나 smile.jpg", ctx.reg);
+  assert.equal(r.exact, false);
+  const disp = prepareDisplay('<img src="해나 smile.jpg">', ctx);
+  assert.ok(/해나_smile\.(webp|png)/.test(disp), disp);
+  assert.ok(!disp.includes("smile.jpg"), disp);
+  // 리스 기본 꼴도 확장자가 틀리면 고친다
+  const d2 = prepareDisplay("{{img::해나 smile}}", ctx);
+  assert.ok(/\{\{img::해나_smile\.(webp|png)\}\}/.test(d2), d2);
+  assert.equal(protectOutput("x", ctx).text, "x");
 });

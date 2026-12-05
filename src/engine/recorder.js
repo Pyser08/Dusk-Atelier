@@ -13,6 +13,7 @@ import { TEMP_RULE, hasTempName } from "./temprule.js";
 import { sideEntries } from "./memorytrust.js";
 import { sameKoreanPerson } from "./namekr.js";
 import { scaleDelta } from "./gaugemult.js";
+import { PERSONALITY_AXES, LEGACY_AXES } from "./pot/people-profile.js";
 import { foldUserNames } from "./useralias.js";
 import { seedFirst, seedLewd } from "./adultseed.js";
 import { LINES_STAGE1_NO_TIE } from "./memorylines.js";
@@ -36,6 +37,18 @@ const nk = (n) => String(n ?? "").toLowerCase().replace(/[\s'"“”‘’「」
 export const RECENT_MAX = 2000;
 const tail = (v, n) => { const t = String(v ?? "").replace(/\s+/g, " ").trim(); return t.length > n ? "…" + t.slice(-n) : t; };
 const cut = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+
+// 성향 축(리수폿 6축 + 12-04 새 4축) — 기록기 줄의 순서도 이 순서
+export const AXIS_ORDER = PERSONALITY_AXES;
+// 성향을 물을 인물: 카탈로그 axes엔 정해진 축만 온다(빈 축은 빠짐 — writer-prompt peopleSetAxes) → 빠진 축이 있거나, 옛 6축이 다 50 그대로
+const flatAxesRefs = (catalog, writable) => new Set(Object.entries(catalog && typeof catalog === "object" ? catalog : {})
+  .filter(([ref, p]) => writable.has(ref) && p?.axes && (AXIS_ORDER.some((k) => !Object.hasOwn(p.axes, k)) || LEGACY_AXES.every((k) => Number(p.axes[k]) === 50))).map(([ref]) => ref));
+// "70,40,55,80,30,60,45,30,20,75" → 10축 정수(0~100). 옛 형식 6개면 옛 6축만. 개수가 다르거나 숫자가 아니면 null
+export function parseAxes(v) {
+  const n = String(v ?? "").split(/[,，\s/]+/).map((x) => x.trim()).filter(Boolean).map(Number);
+  if (![6, AXIS_ORDER.length].includes(n.length) || !n.every(Number.isFinite)) return null;
+  return Object.fromEntries((n.length === 6 ? LEGACY_AXES : AXIS_ORDER).map((k, i) => [k, Math.max(0, Math.min(100, Math.round(n[i])))]));
+}
 
 // ── ① 리수폿 Writer 프롬프트에서 데이터 꺼내기 ──
 // 반환 null = 해석 못 함(PDF 첨부 방식 등) → 호출한 쪽이 원래 리수폿 프롬프트를 그대로 보낸다.
@@ -62,6 +75,10 @@ export function parseWriterRun(prompt) {
     batch: { index: man.batch_contract?.index ?? 1, total: man.batch_contract?.total ?? 1 },
     peopleOn: man.people_profile_enabled !== false, npcOn: man.npc_relationship_enabled !== false,
     missingProfiles: new Set(man.missing_people_profile_contract?.refs ?? []),
+    // 12-04 기본 성격이 안 생기던 버그: 성인 칸(성적 욕망·이상성향)이 꺼져 있으면 init에 그 칸이 있으면 안 된다(검증이 통째로 거절)
+    sexualOn: (man.sexual_desire_enabled ?? ref.sexual_desire_enabled) === true, kinkOn: (man.paraphilia_enabled ?? ref.paraphilia_enabled) === true,
+    // 12-04 성향 6축이 50 그대로인 기존 인물(처음 만들 때 50으로 넣고, 움직이려면 근거 4개·장면 3곳이 필요해 거의 안 움직였다) → 출발값을 한 번 묻는다
+    flatAxes: flatAxesRefs(ref.people_catalog ?? man.people_catalog, writable),   // 매니페스트 쪽은 {reference} 자리표시
     // 2.1.5: 리수폿 검증은 retrieval 후보·고른 인물(tracking) 각각에 변경이나 대상별 no_canonical_change를 요구한다 → 다 채우려고 읽어 둔다
     reviewRefs: [...new Set([...(man.retrieval_candidate_review?.refs ?? []), ...(man.tracking_review?.refs ?? [])])].filter((r) => typeof r === "string" && writable.has(r)),
   };
@@ -88,7 +105,9 @@ export { stripThoughts } from "./memorylines.js";   // 2.2.4 공용으로 옮김
 // 3.0.8: 호출층(llm-client)은 빈 응답을 예외(code empty-model-response)로 던진다 — 추론만 하다 끝난 경우라 다시 묻는다(다른 오류는 그대로 던짐).
 // tries: 최대 호출 횟수(1단계 3, 인물 2 — 추론 모델이 실패할 때마다 수만 토큰을 쓰므로 인물 단계는 한 번만 다시 묻는다).
 async function ask(call, msgs, parse, { minimal = null, tries = 3 } = {}) {
-  const once = async (m) => { try { return stripThoughts(await call(m)); } catch (e) { if (e?.code === "empty-model-response") return ""; if (blockedError(e) && !isCensored(e)) throw Object.assign(new Error(censorMessage(`모델 제공사가 요청을 막았어요 — ${cut(e?.message ?? e, 160)}`)), { code: "recorder-refused", cause: e }); throw e; } };
+  // 신고 #98: 안전 필터로 막혀 빈 답이 온 오류(메시지에 SAFETY·content_filter 등)는 '빈 응답'보다 먼저 검열로 가른다 — 예전엔 빈 답으로 다시 묻다 '형식 오류'로 끝났다
+  let lastEmpty = "";
+  const once = async (m) => { try { return stripThoughts(await call(m)); } catch (e) { if (blockedError(e) && !isCensored(e)) throw Object.assign(new Error(censorMessage(`모델 제공사가 요청을 막았어요 — ${cut(e?.message ?? e, 160)}`)), { code: "recorder-refused", cause: e }); if (e?.code === "empty-model-response") { lastEmpty = cut(String(e?.message ?? "").replace(/^.*?빈 응답을 반환했습니다\.?\s*·?\s*/, ""), 120); return ""; } throw e; } };
   let raw = await once(msgs);
   for (let k = 0; k < tries; k++) {
     const got = parse(raw);
@@ -100,7 +119,7 @@ async function ask(call, msgs, parse, { minimal = null, tries = 3 } = {}) {
     const next = (k === 1 || kind === "truncated") && minimal ? [{ role: "system", content: minimal }, msgs[1]] : [...msgs, ...(kind === "empty" ? [] : [{ role: "assistant", content: String(raw ?? "").slice(0, 1500) }]), { role: "user", content: RETRY_NOTE[kind] }];
     raw = await once(next);
   }
-  throw Object.assign(new Error(`기록기 응답 형식 오류 — 응답 앞부분: ${cut(raw, 160) || "(빈 응답)"}`), { code: "recorder-format" });
+  throw Object.assign(new Error(`기록기 응답 형식 오류 — 응답 앞부분: ${cut(raw, 160) || `(빈 응답${lastEmpty ? ` · ${lastEmpty}` : ""})`}`), { code: "recorder-format", empty: !String(raw ?? "").trim() });
 }
 
 // 3.0.8: 호출층은 모든 요청에 "Return one JSON object only" 시스템 지시를 붙인다(리수폿 단계용). 기록기 지침의 'LINES ONLY'와 부딪혀
@@ -156,6 +175,7 @@ export const CYCLE_STAGE1 = [
   "",
   "",
   "Cycle tracking is on — ALSO write these lines, only for characters who are women now (incl. turned female) and appear in newest:",
+  "Never list a girl aged 11 or younger (by stated age or clear depiction as a young child) on any of these lines, women| included.",
   "women|Name, Name      REQUIRED in every reply, exactly one line: every woman (never {{user}}, the player — even when {{user}} is a woman) who appears in newest, or women|none when no other woman appears",
   "woman|Name      every woman who appears in newest (one line each)",
   "sex|Name|male partner|used, outside or none      vaginal intercourse with a man in newest, one line per man. Count it also when it is clearly implied (a time skip right after undressing in bed, waking up together after it, narration saying they did it, semen inside her). Not oral, anal or hands only. used = condom, pill, IUD or other contraception clearly shown; outside = he clearly pulled out or finished outside her; none = everything else, including when nothing is said",
@@ -303,7 +323,7 @@ export const GROUP_MAX = 3;   // 2.1.4: 한 번에 묻는 인물 수
 const names = (chunk) => chunk.map((t) => t.name).join("·");
 // dusk: runner.prepareLatest().input (없으면 null). 반환 { stage1, people:[{name, ref, isNew, lines}] }
 // cast(name, aliases) → bool: 로어북에 있는 인물만 새로 만들기(설정 '로어북에 있는 인물만 새로 기록'). 없으면 막지 않는다. 이미 위키에 있는 인물은 묻지 않고 통과.
-export async function recordTurn(call, run, { dusk = null, light = false, beliefs = false, cache = null, auto = null, cast = null, colored = null, plus = null, group = false, cycle = false, userWoman = false, nsfw = false, world = false, status = false, outfit = false, weather = false, race = false, onWarn = () => {} } = {}) {
+export async function recordTurn(call, run, { dusk = null, light = false, beliefs = false, cache = null, auto = null, cast = null, important = null, colored = null, plus = null, group = false, cycle = false, userWoman = false, nsfw = false, world = false, status = false, outfit = false, weather = false, race = false, onWarn = () => {} } = {}) {
   const source = run.rp, known0 = knownOf(run, dusk?.known ?? []);
   const known = knownInText(known0, [run.recent, source].join("\n"));
   const meDoc = (d) => [d.title, ...(d.aliases ?? [])].some((n) => /^\{\{user\}\}$/i.test(String(n ?? "").trim()));
@@ -323,7 +343,10 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   let stage1 = cache?.get(ckey) ?? null;
   if (!stage1) {
     const payload = { ...(noColor?.length ? { noColor } : {}), bot: dusk?.bot ?? "", known: known.map((p) => ({ name: p.name, ...(p.aliases?.length ? { aliases: p.aliases.slice(0, 6) } : {}), ...(p.state ? { state: p.state } : {}), ...(p.last ? { last: cut(p.last, 60) } : {}) })), previousScene: dusk?.previousScene ?? null, ...(openItems.length ? { openItems } : {}), ...(dusk?.storyDate ? { storyDate: dusk.storyDate } : {}), recent: tail(run.recent || (dusk?.recent ?? []).join("\n"), RECENT_MAX), ...(run.user ? { userInput: cut(run.user, 2000) } : {}), newest: source.slice(0, 8000) };
-    stage1 = await ask(call, [{ role: "system", content: LINES_STAGE1_NO_TIE + (hasTempName(known) ? "\n" + TEMP_RULE : "") + extra + plusLines + (noColor ? COLOR_STAGE1 : "") }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
+    // 신고 #98: {{user}}가 낀 성인 장면에서 1단계가 빈 답으로만 실패했다(내 입력까지 데이터에 들어가 제공자 필터에 걸린 것으로 보임) → 빈 답으로 끝나면 내 입력을 빼고 한 번 더
+    const sys1 = LINES_STAGE1_NO_TIE + (hasTempName(known) ? "\n" + TEMP_RULE : "") + extra + plusLines + (noColor ? COLOR_STAGE1 : "");
+    const ask1 = (pl, tries) => ask(call, [{ role: "system", content: sys1 }, { role: "user", content: JSON.stringify(pl) }], parse1, { minimal: LINES_STAGE1_MIN + extra, ...(tries ? { tries } : {}) });
+    const parse1 = (raw) => {
       let lines = parseLines(raw); if (!lines.length) return null;
       raw = fold(raw);   // 신고 #12 나의 이름(영문·한글 읽기)을 {{user}}로 모은다
       lines = parseLines(raw);   // 신고 #10: JSON {"lines":[…]} 답이면 성인·사람다움·세계·장면 판단 줄이 전부 버려졌다(parseLines·월경만 JSON을 풀어 읽었다)
@@ -334,7 +357,9 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
       got.extra = extraFrom(raw, (n) => canonName(String(n ?? "").trim(), known) || String(n ?? "").trim(), { marks: nsfw, world, goals: !!plus && plus.goalAct !== "off", status, outfit, weather, cohabit: cycle, race });
       if (nsfw) { got.nsfw = nsfwFrom(raw, known); got.drive = driveFrom(raw, (n) => { const c = canonName(String(n ?? "").trim(), known); return c && c !== "{{user}}" ? c : (/\{\{user\}\}/i.test(String(n)) ? "{{user}}" : ""); }); }
       return got.scene || got.people.length ? got : null;
-    }, { minimal: LINES_STAGE1_MIN + extra });   // 2.2.8: 짧은 지침 재시도에도 월경 줄(빠지면 그 턴만 월경 보고가 비었다)
+    };   // 2.2.8: 짧은 지침 재시도에도 월경 줄(빠지면 그 턴만 월경 보고가 비었다)
+    try { stage1 = await ask1(payload); }
+    catch (e) { if (!(e?.code === "recorder-format" && e.empty && payload.userInput)) throw e; const { userInput: _drop, ...rest } = payload; void _drop; stage1 = await ask1(rest, 2); }
     stage1.states ??= []; stage1.fresh ??= []; stage1.open ??= { add: [], close: [] };   // 예전 코어(fromStage1)와 섞여도 깨지지 않게
     cache?.set(ckey, stage1);
   }
@@ -353,6 +378,18 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
     if (!doc && cast && !cast(e.name, [])) { skipped.push(e.name); continue; }   // 로어북에 없는 새 인물(지나가는 점원 등)
     targets.push({ name: doc?.title ?? e.name, doc, act: e.act });
   }
+  // 신고 #81 중요 인물(인물 위키의 ‘⭐ 중요 인물’): 로어북 인물처럼 강조한다 — 이번 글에 이름이 나오면 1단계가 빠뜨려도 묻고,
+  // 인원 상한보다 먼저 자리를 잡고, 묶지 않고 혼자 자세히 묻는다.
+  const impKeys = new Set((Array.isArray(important) ? important : []).map(nk).filter(Boolean));
+  const isImp = (t) => !!t.doc && impKeys.has(nk(t.doc.title));
+  if (impKeys.size) {
+    for (const d of run.docs) {
+      if (!d.writable || !impKeys.has(nk(d.title)) || seen.has(nk(d.title))) continue;
+      if (![d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").trim().length >= 2 && source.includes(String(n).trim()))) continue;
+      seen.add(nk(d.title)); targets.push({ name: d.title, doc: d, act: "" });
+    }
+    targets.sort((a, b) => Number(isImp(b)) - Number(isImp(a)));
+  }
   // 3.0.8 가벼운 지침 자동 전환: 전체 지침(줄 종류 20여 개)으로 형식 오류가 나면 그 인물을 가벼운 지침으로 한 번 더 묻고,
   // 이 응답의 남은 인물도 가벼운 지침으로 묻는다. auto(호출한 쪽이 들고 있는 상태)가 있으면 두 응답 연속 전환 시 다음 10번은 처음부터 가볍게.
   // 가벼운 지침은 속마음·갈등·추억·비밀·평가 등 깊은 칸을 묻지 않는다 — 저장된 값은 그대로 남는다. 사용자가 '가벼운 모델'을 켰으면 그대로 따른다.
@@ -360,18 +397,27 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   let lite = light || (auto?.hold ?? 0) > 0, switched = false;
   // 2.2.6 첫인상이 아직 없는 기존 인물에게도 첫인상 줄을 묻는다(처음 등장 때 놓친 경우)
   const noFirst = (t) => !!t.doc && !entryText(t.doc, "affinity.appraisal", "actor:user");
-  const firstLine = (who) => `first|${who}'s first impression of {{user}}, one sentence      only if it is not in the card yet`;
   // 2.2.30 기본 성격: 예전엔 처음 등장한 응답에서만 profile 줄을 물어, 그때 모델이 빠뜨리면 그 인물은 기본 성격이 영영 안 생겼다
   // (자동으로 메우는 ensureProfiles는 부르는 곳이 없었다) → 위키 문서는 있는데 기본 성격이 없는 인물에게도 계속 묻는다
   const noProfile = (t) => !!t.doc && run.peopleOn !== false && !!run.missingProfiles?.has?.(t.doc.ref);
-  const profileLine = (who) => `profile|one-line personality|trait1,trait2|what they value      for ${who}: write it (its personality is not in the card yet)`;
-  const askPerson = (t, payload, isNew, useLight, tries = 2) => ask(call, [{ role: "system", content: linesStage2(t.name, { light: useLight, beliefs, wiki: true, isNew, extraLines: [...deepMenu(run), ...startLine(run), ...(noFirst(t) ? [firstLine("the focus character")] : []), ...(noProfile(t) ? [profileLine("the focus character")] : [])] }) }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
+  // 12-04 성향 6축이 아직 50 그대로인 인물: 출발값을 묻는다(가벼운 지침에서도). 모델이 안 주면 이 세션에서 3번까지만
+  const flatAxes = (t) => !!t.doc && run.peopleOn !== false && !run.missingProfiles?.has?.(t.doc.ref) && !!run.flatAxes?.has?.(t.doc.ref) && (AXES_ASKED.get(nk(t.name)) ?? 0) < 3;
+  // 12-04 캐시: 빈 칸 줄(첫인상·기본 성격·6축)은 지침에 늘 같은 글로 두고, 누구에게 무엇이 비었는지는 사용자 데이터의 missing으로 준다
+  // (예전엔 빈 칸이 있는 인물만 지침에 줄이 붙고 묶음이면 이름까지 들어가 인물·턴마다 지침 글이 달라졌다 — 보조 모델 캐시가 깨짐)
+  const missingOf = (t) => [noFirst(t) && "first", noProfile(t) && "profile", flatAxes(t) && "axes"].filter(Boolean);
+  const FILL = [`first|the character's first impression of {{user}}, one sentence      only if \`missing\` lists "first"`,
+    `profile|one-line personality|trait1,trait2|what they value|the 10 axes numbers as in the axes line      only if \`missing\` lists "profile"`,
+    `axes|${AXES_FIELD}      only if \`missing\` lists "axes"`];
+  const fillOf = () => FILL;
+  const askPerson = (t, payload, isNew, useLight, tries = 2) => ask(call, [{ role: "system", content: linesStage2(t.name, { light: useLight, beliefs, wiki: true, isNew, extraLines: [...deepMenu(run), ...startLine(run)], fillLines: fillOf() }) }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
     if (isNoneReply(raw)) return { lines: [] };
     const lines = parseLines(fold(raw)); return lines.length ? { lines } : null;
   }, { tries });
   const payloadOf = (t) => {
     const mine = (arr) => (arr ?? []).filter((x) => JSON.stringify(x).includes(t.name));
-    return { focus: t.name, known: known.map((p) => p.name), card: cardOf(t.doc), ...(run.user ? { userInput: cut(run.user, 2000) } : {}), overview: { scene: stage1.scene?.sum ?? "", act: t.act ?? "" }, ...(mine(dusk?.emoState).length ? { emoState: mine(dusk.emoState) } : {}), ...(mine(dusk?.talkState).length ? { talkState: mine(dusk.talkState) } : {}), newest: focusText(source, t.name, 3000) };
+    const miss = missingOf(t); if (miss.includes("axes")) AXES_ASKED.set(nk(t.name), (AXES_ASKED.get(nk(t.name)) ?? 0) + 1);
+    while (AXES_ASKED.size > 500) AXES_ASKED.delete(AXES_ASKED.keys().next().value);
+    return { focus: t.name, known: known.map((p) => p.name), card: cardOf(t.doc), ...(miss.length ? { missing: miss } : {}), ...(run.user ? { userInput: cut(run.user, 2000) } : {}), overview: { scene: stage1.scene?.sum ?? "", act: t.act ?? "" }, ...(mine(dusk?.emoState).length ? { emoState: mine(dusk.emoState) } : {}), ...(mine(dusk?.talkState).length ? { talkState: mine(dusk.talkState) } : {}), newest: focusText(source, t.name, 3000) };
   };
   const runOne = async (t) => {
     const isNew = !t.doc, payload = payloadOf(t);
@@ -391,7 +437,7 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   const askGroup = async (chunk) => {
     const names = chunk.map((t) => t.name), anyNew = chunk.some((t) => !t.doc);
     const payload = { known: known.map((p) => p.name), overview: { scene: stage1.scene?.sum ?? "" }, people: chunk.map((t) => { const p = payloadOf(t); delete p.focus; delete p.known; delete p.newest; return { name: t.name, ...(t.doc ? {} : { new: true }), ...p, overview: undefined, act: t.act ?? "" }; }), newest: source.slice(0, 8000) };
-    return ask(call, [{ role: "system", content: linesStage2Group({ light: lite, beliefs, wiki: true, anyNew, extraLines: [...deepMenu(run), ...startLine(run), ...(chunk.some(noFirst) ? [firstLine("each character whose card has no first impression")] : []), ...(chunk.some(noProfile) ? [profileLine(`each of ${chunk.filter(noProfile).map((t) => t.name).join(", ")}`)] : [])] }) }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
+    return ask(call, [{ role: "system", content: linesStage2Group({ light: lite, beliefs, wiki: true, anyNew, extraLines: [...deepMenu(run), ...startLine(run)], fillLines: fillOf() }) }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
       raw = fold(raw);
       const m = splitGroupReply(raw, names); if (!m || !m.size) return null;
       return new Map([...m].map(([n, block]) => [n, isNoneReply(block) ? [] : parseLines(block)]));
@@ -401,7 +447,9 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   const capped = source.trim().length >= 40 ? targets.slice(cap).map((t) => t.name) : [];   // 2.1.5: 인원 상한으로 이번엔 묻지 않은 인물(envelope에서 '변화 없음'으로 채운다)
   const canGroup = group && typeof linesStage2Group === "function" && typeof splitGroupReply === "function";
   for (let i = 0; i < list.length;) {
-    const chunk = canGroup ? list.slice(i, i + GROUP_MAX) : [list[i]];
+    if (isImp(list[i])) { await runOne(list[i++]); continue; }   // 중요 인물은 혼자 자세히
+    const rest = list.slice(i).filter((t) => !isImp(t));
+    const chunk = canGroup ? rest.slice(0, GROUP_MAX) : [list[i]];
     i += chunk.length;
     if (chunk.length < 2) { await runOne(chunk[0]); continue; }
     let got = null;
@@ -439,8 +487,10 @@ export function exactQuote(q, source) {
 }
 // 기본정보 안의 예전 '현재 상태:' 부분을 뗀다(줄바꿈이 공백으로 바뀌어 저장돼도)
 export const stripState = (t) => String(t ?? "").replace(/\s*(?:·\s*)?현재 상태\s*:[^·\n]*/g, "").trim();
-const TRAIT_AXES = { initiative: "relationalInitiative", direct: "expressionDirectness", expressive: "emotionalExpressiveness", guarded: "guardedness", impulsive: "impulsivity", persistent: "relationshipPersistence" };
-const TRAIT_LABEL = { relationalInitiative: "관계 주도성", expressionDirectness: "표현 직접성", emotionalExpressiveness: "감정 표현", guardedness: "경계심", impulsivity: "충동성", relationshipPersistence: "관계 지속성" };
+const AXES_ASKED = new Map();   // 이름 → 성향 출발값을 물은 횟수(이 세션)
+const AXES_FIELD = "10 numbers 0-100, comma-joined, order: leads, speaks plainly, shows feelings, guarded, impulsive, holds on, thinks others like them, reads feelings fast, teasing, caring (50=avg)";
+const TRAIT_AXES = { initiative: "relationalInitiative", direct: "expressionDirectness", expressive: "emotionalExpressiveness", guarded: "guardedness", impulsive: "impulsivity", persistent: "relationshipPersistence", confident: "selfAssurance", perceptive: "perceptiveness", playful: "playfulness", caring: "warmth" };
+const TRAIT_LABEL = { relationalInitiative: "관계 주도성", expressionDirectness: "표현 직접성", emotionalExpressiveness: "감정 표현", guardedness: "경계심", impulsivity: "충동성", relationshipPersistence: "관계 지속성", selfAssurance: "자신감", perceptiveness: "눈치", playfulness: "장난기", warmth: "다정함" };
 const LIKE_STEP = { 1: 1, 2: 3, 3: 5, "-1": -2, "-2": -4, "-3": -10 };
 // 정책에 있는 값 중 원하는 값과 부호가 같고 가장 가까운 것
 function nearest(values, want) {
@@ -555,11 +605,19 @@ export function buildEnvelope(run, rec) {
       if (amount != null && q && (pol.operations ?? []).includes("delta")) metricOps.push({ document_ref: p.ref, slot_id: "affinity.score", target_refs: ["actor:user"], operation: "delta", context_key: null, events: [{ amount, evidence_refs: ["source:rp"], evidence_quote: q, reason: cut(`${p.name}의 {{user}}에 대한 감정 ${step > 0 ? "상승" : "하락"}`, 80) }] });
     }
     // 성격 프로필: 새 인물(또는 프로필이 빠진 기존 인물)만, 모델이 profile 줄을 줬을 때만
+    // 12-04: ① 성인 칸이 꺼져 있으면 sexual_desire·paraphilia를 넣지 않는다(넣으면 검증이 init을 거절해 기본 성격이 영영 안 생겼다)
+    //        ② 6축을 50으로 고정하지 않고 profile 줄 넷째 칸(또는 axes 줄)의 출발값으로
     const prof = one("profile");
-    if (prof && run.peopleOn && (p.isNew || run.missingProfiles.has(p.ref))) {
+    if (prof && run.peopleOn && (p.isNew || run.missingProfiles.has(p.ref)) && String(prof[0] ?? "").trim()) {
       const list = (v) => String(v ?? "").split(/[,，、/]/).map((x) => x.trim()).filter(Boolean).slice(0, 5);
+      const axes = parseAxes(prof[3]) ?? parseAxes(one("axes")?.[0]) ?? Object.fromEntries(LEGACY_AXES.map((k) => [k, 50]));   // 못 받으면 옛 6축 50, 새 4축은 빈 칸으로 남아 다음에 묻는다
       peopleOps.push({ document_ref: p.ref, operation: "init", summary: cut(prof[0], 200), core_traits: list(prof[1]), values: list(prof[2]), emotion_expression: "미확인", defense_response: "미확인", intimacy_style: "미확인",
-        axes: { relationalInitiative: 50, expressionDirectness: 50, emotionalExpressiveness: 50, guardedness: 50, impulsivity: 50, relationshipPersistence: 50 }, evidence_refs: ["source:rp"], reason: "Dusk 기록기: 처음 등장한 인물의 기본 성격", sexual_desire: { text: "미확인", evidence_refs: [] }, paraphilia: { text: "미확인", evidence_refs: [] } });
+        axes, evidence_refs: ["source:rp"], reason: "Dusk 기록기: 처음 등장한 인물의 기본 성격",
+        ...(run.sexualOn ? { sexual_desire: { text: "미확인", evidence_refs: [] } } : {}), ...(run.kinkOn ? { paraphilia: { text: "미확인", evidence_refs: [] } } : {}) });
+    } else if (run.peopleOn && !p.isNew && run.flatAxes?.has?.(p.ref)) {
+      // 12-04 이미 있는 프로필의 빈 축(또는 옛 6축이 다 50)만 출발값을 넣는다(baseline — 적용할 때도 빈 칸·추정값·고정핀 없음일 때만)
+      const axes = parseAxes(one("axes")?.[0]) ?? (prof ? parseAxes(prof[3]) : null);
+      if (axes) peopleOps.push({ document_ref: p.ref, operation: "baseline", axes, evidence_refs: ["source:rp"], reason: "Dusk 기록기: 성향 출발값" });
     }
     // 2.2.4 기본 성격 6축: 예전엔 처음 만들 때 50으로 넣고 끝이라 막대가 움직이지 않았다
     const hasProfile = (!p.isNew && !run.missingProfiles?.has?.(p.ref)) || peopleOps.some((o) => o.operation === "init" && o.document_ref === p.ref);
@@ -611,7 +669,7 @@ export function startFromContext(lines, name, known, context) {
 }
 export function buildDusk(rec, { ignore = [], light = false, beliefs = false } = {}) {
   const { stage1, people, known } = rec;
-  const merged = { people: stage1.people.map((e) => ({ ...e })), scene: stage1.scene, rel: stage1.rel, open: stage1.open, emo: [], talk: [], rift: [], bond: [], belief: [], start: [] };
+  const merged = { people: stage1.people.map((e) => ({ ...e })), scene: stage1.scene, rel: stage1.rel, open: stage1.open, emo: [], talk: [], rift: [], bond: [], belief: [], start: [], rom: [] };
   const source = rec.source ?? "";
   for (const p of people) {
     if (!p.lines.length) continue;
@@ -619,7 +677,7 @@ export function buildDusk(rec, { ignore = [], light = false, beliefs = false } =
     if (!light && !got.start?.length && rec.context) got.start = startFromContext(p.lines, p.name, known, rec.context);   // 유저 입력이 밝힌 ‘이미 아는 사이’
     const slot = merged.people.find((e) => nk(e.name) === nk(p.name) && !e.attr);
     if (slot) { Object.assign(slot, got.entry); merged.people.push(...sideEntries(p.name, got.attrs)); }
-    for (const k of ["emo", "talk", "rift", "bond", "belief", "start"]) merged[k].push(...(got[k] ?? []));
+    for (const k of ["emo", "talk", "rift", "bond", "belief", "start", "rom"]) merged[k].push(...(got[k] ?? []));
   }
   return validate(merged, { ignore, beliefs });
 }

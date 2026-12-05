@@ -225,7 +225,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     const out = await store.updateFolder(chaId, chatId, (folder) => {
       Object.assign(folder, names, { chatIndex });
       const ix = shared?.index ?? indexMessages(messages); rescueAnchors(folder, messages, ix); reconcile(folder, messages, ix);   // 0.4.0 꾸밈만 고친 응답은 같은 근거로
-      const res = applyAnalysis(folder, result, anchor, { romance: idx.settings?.inject?.romance ?? null, storyDate: input.storyDate, ignore: bot.ignore ?? [], covered: group.map((i) => messageIdentity(messages[i])), cool: idx.settings?.inject?.cool !== false, smooth: idx.settings?.staged !== false, userNames: uNames, gauge: gaugeMult, userGuard, keepAhead });
+      const res = applyAnalysis(folder, result, anchor, { romance: idx.settings?.inject?.romance ?? null, contra: idx.settings?.inject?.contra ?? null, storyDate: input.storyDate, ignore: bot.ignore ?? [], covered: group.map((i) => messageIdentity(messages[i])), cool: idx.settings?.inject?.cool !== false, smooth: idx.settings?.staged !== false, userNames: uNames, gauge: gaugeMult, userGuard, keepAhead });
       const ev = link?.takeCycle?.() ?? [];
       if (ev.length) res.cycle = addMilestones(folder, ev);
       if (gx) { try { gaugeOut = gauge.apply(folder, idx, chaId, result, anchor, { ordinal: ordinalNow, text }); } catch (e) { log("게이지 반영 실패", e?.message ?? e); } }

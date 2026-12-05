@@ -63,8 +63,9 @@ export function buildBlock(ctx, { template = "<img src=\"{name}\">", recent = ""
   for (const c of chars) for (const v of new Set(c.variants.map((x) => x.variant))) count.set(v, (count.get(v) ?? 0) + 1);
   const common = [...count.entries()].filter(([, n]) => n >= Math.max(2, Math.ceil(chars.length * 0.6))).map(([v]) => v);
   const commonSet = new Set(common);
-  const rec = keyOf(recent);
-  const ordered = [...chars].sort((a, b) => (rec.includes(keyOf(b.name)) ? 1 : 0) - (rec.includes(keyOf(a.name)) ? 1 : 0));
+  // 캐시: 이 블록은 대화 앞쪽(첫 대화 칸 앞)에 들어간다 → 최근 대화에 나온 인물을 앞으로 올리면 매 턴 글이 바뀌어 그 뒤 대화 전체가 캐시를 잃었다.
+  // 순서는 모듈 순서 그대로 둔다(모듈·설정이 바뀔 때만 블록이 바뀐다).
+  const ordered = [...chars];
   const lines = [
     MARK,
     "More images are available from add-on modules. These names are allowed in addition to any image name list given elsewhere.",

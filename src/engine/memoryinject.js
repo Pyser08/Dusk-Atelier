@@ -208,7 +208,7 @@ export function buildBlock(folder, { messageCount = 0, recentText = "", settings
     add("open", "Open threads (unresolved; do not resolve them early):", openLines(folder), settings.openTokens ?? 160);
     add("settled", "Promises settled recently (kept / broken — characters remember this):", settledLines(folder, { now: messageCount }), settings.settledTokens ?? 90);   // 2.2.4
     add("emo", "Feelings (current gauges 0-10):", emoLines(folder, { allow: scopeAllow, relevant: rel.size ? rel : null, ...(cool ? { now: messageCount, eff: effectiveTags } : {}) }), settings.emoTokens ?? 160);
-    add("romance", "Romantic pull (how each shows it now):", romanceLines(folder, { allow: scopeAllow, relevant: rel.size ? rel : null, ...(cool ? { now: messageCount, eff: effectiveTags } : {}) }), settings.romanceTokens ?? 200);   // 2.2.6 썸 행동 지침
+    add("romance", "Romantic pull (how each shows it now):", romanceLines(folder, { allow: scopeAllow, relevant: rel.size ? rel : null, contra: settings.contra ?? null, messageCount, ...(cool ? { now: messageCount, eff: effectiveTags } : {}) }), settings.romanceTokens ?? (settings.contra?.on === false ? 200 : 520));   // 12-04 모순 엔진 줄이 붙어 기본 예산 200 → 520(규칙 3줄 ≈190 + 쌍 하나 세부 ≈300)   // 2.2.6 썸 행동 지침
     if (human) {
       add("stage", "Relationship stage (closeness should change gradually):", stageLines(folder, cur?.who ?? [], messageCount), settings.stageTokens ?? 120);
       if (rel.size) {   // 장면에 관련 인물이 있을 때만

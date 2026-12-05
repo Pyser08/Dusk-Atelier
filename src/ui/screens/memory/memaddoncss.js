@@ -10,6 +10,8 @@ import { RELMAP_CSS } from "../relmap/css.js";   // 11-23 관계도 CSS도 애�
 import { MHOME_CSS } from "./mhomecss.js";
 import { LINK_CSS } from "./wikilinkui.js";
 import { PERSONB_CSS } from "./personbcss.js";
+import { AXESBOX_CSS } from "./axesbox.js";
+import { ROMANCEUI_CSS } from "./romanceui.js";
 import { PLUS_CSS } from "./plusui.js";
 import { PORTRAIT_CSS } from "./portraitpick.js";
 export const MEM_ADDON_CSS = `.rb-wk-auto{flex-wrap:wrap;min-width:0}.rb-wk-auto>*{min-width:0}.rb-wk-auto .rb-mem-rowact,.rb-wk-page .rb-mem-rowact,.rb-wk4-morebox .rb-mem-rowact{display:flex;flex-wrap:wrap;gap:6px;min-width:0;max-width:100%}
@@ -78,6 +80,8 @@ export const MEM_ADDON_CSS = `.rb-wk-auto{flex-wrap:wrap;min-width:0}.rb-wk-auto
 .rb-seed-chip.mine{border-style:dashed}
 .rb-seed-chip button{border:0;background:none;color:inherit;font:12.5px/1.3 inherit;padding:5px 10px;cursor:pointer;text-align:left}
 .rb-seed-chip button.x{padding:5px 9px 5px 0;color:var(--rb-mute)}
+.rb-seed-rate{width:3.4em;margin:0 6px 0 -4px;padding:2px 4px;border:1px solid var(--rb-line3);border-radius:8px;background:var(--rb-surf);color:inherit;font:12px/1.2 inherit;text-align:right}
+.rb-seed-ratehint{margin:8px 0 0;font-size:12px}
 .rb-seed-pcts{display:flex;gap:16px;flex-wrap:wrap;padding:2px}.rb-seed-pct{display:inline-flex;align-items:center;gap:6px;font-size:13px}.rb-seed-pct .rb-input{width:76px}
 .rb-seed-add{display:grid;grid-template-columns:minmax(110px,auto) 1fr auto;gap:6px}
 @media (max-width:560px){.rb-seed-add{grid-template-columns:1fr auto}.rb-seed-add select{grid-column:1/-1}}
@@ -427,7 +431,7 @@ export const MEM_ADDON_CSS = `.rb-wk-auto{flex-wrap:wrap;min-width:0}.rb-wk-auto
 export function ensureMemAddonCss(ctx) {
   try {
     const docs = new Set([ctx?.win?.ownerDocument, typeof document !== "undefined" ? document : null].filter(Boolean));
-    for (const d of docs) if (!d.getElementById("rb-memaddon-css")) d.head.appendChild(h("style", { id: "rb-memaddon-css" }, MEM_ADDON_CSS + SUBTABS_CSS + LIFE_CSS + EXTRA_CSS + WORLD_CSS + RELMAP_CSS + MHOME_CSS + LINK_CSS + PERSONB_CSS + PLUS_CSS + PORTRAIT_CSS));
+    for (const d of docs) if (!d.getElementById("rb-memaddon-css")) d.head.appendChild(h("style", { id: "rb-memaddon-css" }, MEM_ADDON_CSS + SUBTABS_CSS + LIFE_CSS + EXTRA_CSS + WORLD_CSS + RELMAP_CSS + MHOME_CSS + LINK_CSS + PERSONB_CSS + AXESBOX_CSS + ROMANCEUI_CSS + PLUS_CSS + PORTRAIT_CSS));
   } catch { /* 문서 없음 */ }
 }
 

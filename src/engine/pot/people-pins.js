@@ -1,7 +1,7 @@
 // 출처: risupot 2.3.0 src/people-pins.mjs — 원작자 허락을 받아 이식 (addon-rebuild부터 Dusk 소스 — 직접 고침, 원본과 다른 곳은 주석)
 import { NPC_EMOTION_SLOT } from './npc-emotion.js';
 
-const PEOPLE_PIN_FIELDS=Object.freeze(['summary','coreTraits','values','emotionExpression','defenseResponse','intimacyStyle','longTermPatterns','sexualDesire','paraphilia',...['relationalInitiative','expressionDirectness','emotionalExpressiveness','guardedness','impulsivity','relationshipPersistence'].map(axis=>'axis:'+axis)]);
+const PEOPLE_PIN_FIELDS=Object.freeze(['summary','coreTraits','values','emotionExpression','defenseResponse','intimacyStyle','longTermPatterns','sexualDesire','paraphilia',...['relationalInitiative','expressionDirectness','emotionalExpressiveness','guardedness','impulsivity','relationshipPersistence','selfAssurance','perceptiveness','playfulness','warmth'].map(axis=>'axis:'+axis)]);   // 12-04 10축
 const pinClone=value=>JSON.parse(JSON.stringify(value));
 const pinRecord=value=>value&&typeof value==='object'&&!Array.isArray(value);
 export function peoplePatternKey(text){const value=String(text||'').normalize('NFC').trim();let a=2166136261,b=2246822507;for(let i=0;i<value.length;i++){a=Math.imul(a^value.charCodeAt(i),16777619);b=Math.imul(b^value.charCodeAt(i),3266489909);}return'pattern:'+(a>>>0).toString(16).padStart(8,'0')+(b>>>0).toString(16).padStart(8,'0');}

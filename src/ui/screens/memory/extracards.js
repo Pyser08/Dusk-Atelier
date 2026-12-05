@@ -5,6 +5,7 @@ import { btn, modal, promptDialog, confirmDialog } from "../../kit.js";
 import { memStore } from "./memstore.js";
 import { editRows, editForm, EDITROWS_CSS } from "./editrows.js";
 import { GUIDES_CSS } from "./guidesui.js";
+import { PREGEDIT_CSS } from "./pregeditui.js";
 import { cumNow, saturation, bodyOf, capacityOf, fertilityFactor, preventOf, chanceNow, BODY, CONTRA_LABEL, STANDING } from "../../../engine/fertility.js";
 import { lifeView } from "../../../engine/nsfwlife.js";
 import { mem, fail, loadBots, loadChats } from "./common.js";
@@ -113,6 +114,26 @@ export function outfitCard(env, card, doc) {
     return h("li", { class: ["rb-of-row", !p && "empty"] }, h("small", null, l), h("div", null, h("b", null, p?.s ?? "—"), detail && p?.d && p.d !== p.s ? h("p", null, p.d) : null),
       local ? h("button", { type: "button", class: "rb-bzb", title: `${l} 고치기`, "aria-label": `${l} 고치기`, onClick: edit(k) }, "✎") : null); });
   const acc = (o?.acc ?? []);
+  // 신고 #93 의상 프리셋: 지금 옷차림(부위·액세서리)을 이름 붙여 저장하고 눌러서 다시 입힌다(이 채팅·인물별, 최대 12벌).
+  // extraOf가 모르는 칸은 버리므로 폴더 맨 위(outfitPresets)에 둔다.
+  const presets = Array.isArray(f?.outfitPresets?.[doc.id]) ? f.outfitPresets[doc.id] : [];
+  const hasNow = !!(o && (Object.keys(o.parts ?? {}).length || (o.acc ?? []).length));
+  const savePreset = async () => {
+    const name = (await promptDialog(env.ctx.win, { title: "의상 프리셋 저장", label: "이름(예: 교복, 잠옷, 데이트룩)", value: "", ok: "저장" }))?.trim().slice(0, 20);
+    if (!name) return;
+    const snap = JSON.parse(JSON.stringify({ parts: o?.parts ?? {}, acc: o?.acc ?? [] }));
+    save(env, (g) => { g.outfitPresets ??= {}; const list = (g.outfitPresets[doc.id] ?? []).filter((x) => x.name !== name); g.outfitPresets[doc.id] = [...list, { name, ...snap }].slice(-12); });
+    env.ctx.toast?.(`‘${name}’ 프리셋을 저장했어요.`);
+  };
+  const wearPreset = (x) => save(env, (g) => { const e = extraOf(g), k = nk(doc.title), at = turnOf(g);
+    const stamp = (v) => ({ ...v, at, user: true });
+    e.outfit[k] = { ...(e.outfit[k] ?? {}), name: doc.title, parts: Object.fromEntries(Object.entries(x.parts ?? {}).map(([pk, v]) => [pk, stamp(v)])), acc: (x.acc ?? []).map(stamp) };
+    g.extra = e; });
+  const presetRow = local ? h("div", { class: "rb-of-acc rb-of-presets" }, h("small", null, "프리셋"),
+    presets.length ? presets.map((x) => h("span", { title: Object.values(x.parts ?? {}).map((v) => v.s).join(", ") },
+      h("button", { type: "button", class: "rb-wk2-chip", title: `‘${x.name}’ 입히기`, onClick: () => { wearPreset(x); env.ctx.toast?.(`${doc.title}에게 ‘${x.name}’을(를) 입혔어요.`); } }, x.name),
+      h("button", { type: "button", class: "rb-bzb", "aria-label": `${x.name} 프리셋 지우기`, title: "프리셋 지우기", onClick: async () => { if (await confirmDialog(env.ctx.win, { title: `‘${x.name}’ 프리셋을 지울까요?`, ok: "지우기", danger: true })) save(env, (g) => { const l = g.outfitPresets?.[doc.id]; if (l) g.outfitPresets[doc.id] = l.filter((y) => y.name !== x.name); }); } }, "✕"))) : h("span", { class: "rb-muted" }, "없음"),
+    hasNow ? btn("💾 지금 옷 저장", { size: "sm", onClick: () => savePreset().catch?.(() => {}) }) : null) : null;
   return card("👗 옷차림·액세서리", [
     h("div", { class: "rb-of-top" }, note("기록기가 응답에서 부위별로 적어요. 간단히는 사람들이 볼 모습, 상세는 삽화를 그릴 때 쓸 설명이에요."),
       h("button", { type: "button", class: ["rb-of-tg", detail && "on"], "aria-pressed": detail ? "true" : "false", onClick: () => { m.outfitDetail[doc.id] = !detail; env.redraw?.(); } }, detail ? "간단히 ‹" : "삽화용 상세 ›")),
@@ -120,6 +141,7 @@ export function outfitCard(env, card, doc) {
     h("div", { class: "rb-of-acc" }, h("small", null, "액세서리"), acc.length ? acc.map((x, i) => h("span", { title: x.d }, x.s, detail && x.d !== x.s ? h("i", null, ` — ${x.d}`) : null, local ? h("button", { type: "button", class: "rb-bzb", "aria-label": "액세서리 고치기", title: "고치기", onClick: async () => { const v = await editForm(env.ctx.win, "액세서리 고치기", [{ k: "s", label: "간단히", len: 40 }, { k: "d", label: "삽화용 상세", len: 200, need: false }], x); if (v) save(env, (g) => { const e = extraOf(g), xx = e.outfit[nk(doc.title)]; if (xx?.acc?.[i]) xx.acc[i] = { ...xx.acc[i], s: v.s, d: v.d || v.s, user: true }; g.extra = e; }); } }, "✎") : null,
       local ? h("button", { type: "button", class: "rb-bzb", "aria-label": "지우기", onClick: () => save(env, (g) => { const e = extraOf(g), xx = e.outfit[nk(doc.title)]; if (xx) xx.acc.splice(i, 1); g.extra = e; }) }, "✕") : null)) : h("span", { class: "rb-muted" }, "없음"),
       local ? btn("+ 추가", { size: "sm", onClick: edit("acc") }) : null),
+    presetRow,
   ], null, "rb-life");
 }
 
@@ -245,7 +267,7 @@ export async function openMovePerson(env, doc) {
   ctx.toast(`${bot.character.name} › ${chat.name ?? "채팅"}에 ‘${res?.title ?? doc.title}’을(를) 옮겼어요.`, { seconds: 8 });
 }
 
-export const EXTRA_CSS = `${EDITROWS_CSS}${GUIDES_CSS}.rb-btn.rb-mem-fill{background:linear-gradient(135deg,#f7d154,#eaa82a)!important;color:#2a1c00!important;border-color:transparent!important;box-shadow:0 6px 18px rgba(234,168,42,.35)!important;animation:rbFillPulse 2.4s ease-in-out infinite}.rb-btn.rb-mem-fill svg{color:#2a1c00}@keyframes rbFillPulse{0%,100%{box-shadow:0 6px 18px rgba(234,168,42,.3)}50%{box-shadow:0 6px 26px rgba(234,168,42,.6)}}
+export const EXTRA_CSS = `${EDITROWS_CSS}${GUIDES_CSS}${PREGEDIT_CSS}.rb-btn.rb-mem-fill{background:linear-gradient(135deg,#f7d154,#eaa82a)!important;color:#2a1c00!important;border-color:transparent!important;box-shadow:0 6px 18px rgba(234,168,42,.35)!important;animation:rbFillPulse 2.4s ease-in-out infinite}.rb-btn.rb-mem-fill svg{color:#2a1c00}@keyframes rbFillPulse{0%,100%{box-shadow:0 6px 18px rgba(234,168,42,.3)}50%{box-shadow:0 6px 26px rgba(234,168,42,.6)}}
 .rb-race-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.rb-race-head>b{font-size:16px}.rb-race-head>small{opacity:.7}
 .rb-race-tag{font-size:11px;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,#3aa597 14%,transparent);border:1px solid color-mix(in srgb,#3aa597 35%,transparent)}.rb-race-tag.mute{opacity:.65;background:transparent}
 .rb-race-tx{margin:8px 0 0;font-size:13px;line-height:1.6;white-space:normal}.rb-race-tx small{display:inline-block;margin-right:6px;font-size:10.5px;font-weight:700;letter-spacing:.06em;color:#3aa597}.rb-race-tx.nsfw small{color:#e8578e}

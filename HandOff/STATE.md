@@ -1,8 +1,55 @@
+## 2026-12-05 v2.4.2 · 장기기억 1.2.0 · 모듈 호환 0.1.9 · 스텔스 0.3.60 · 기억카드 0.1.17 배포
+- 배포 직전 추가: 🤰 임신 상태 직접 바꾸기(`engine/pregedit.js` 순수 · `data/cyclesync.editCycleDoc` · `ui/screens/memory/pregeditui.js`, 인물 위키 성인 탭 월경·임신 칸과 나의 주기 둘 다, 이야기 날짜 기준 주차) · 완료 칩(`data/turninfo.chipDone`)에 요청 기록의 실제 캐시 %·토큰(rec.real, 없으면 앞부분 같음만). tests/pregedit, turninfo 12-05.
+- 성격별 연애 지침 직접 고치기는 만들었다가 사용자 요청으로 뺌(코드 없음).
+- 코어 공유 모듈에 stealth-*·axesdef·axismeta·romancerec·romancestyle이 새로 들어가 장기기억·기억카드·스텔스 minCore 2.4.2. 기억카드는 빌드물이 바뀌어 0.1.16 → 0.1.17.
+- 아카 글 `docs/arca/memory-1.2.0.html` + 사진 `docs/arca/img/memory-1.2.0/01~04`(아카에 올려 주소로 바꿀 것).
+- e2e run-smoke 원래 실패 2개(감정 카드·감정 값) 그대로. 남은 일: [ ] 허브 신고 상태(done·메모) 바꾸기 [ ] 임신 바꾸기 {{user}} 쪽 화면 시험(코드는 같음).
+
+## 2026-12-05 채팅별 끄기 호출 · 신고 #96~#99 · #80 일부 (커밋만, 버전·배포 없음)
+- 제보: 장기기억 탭에서 '이 채팅에서 사용'을 꺼도 호출이 나감 → `potState(idx, chaId, chatId)`가 채팅별 끔을 안 봤다(인물 위키 고르기·정리 노트·자동 기록·실패 복구가 계속). chatId를 받게 하고 memoryturn `botPotOff`(현재 채팅 키로)·자동 복구(retryTick·retryNow)·memoryswitches.state에 넘김. 봇별 '기억 끔'은 일부러 위키를 막지 않음(위키만 켜기 조합 유지). tests/memoryswitch.
+- #99 ① 하단 바 모델: '기준 2초 전부터 가장 늦은 요청' → 보조 호출 이름·토큰이 찍힘. 이번 사용자 말(needleOf)이 든 가장 이른 요청만(gemtail.readLogs), 못 찾으면 추측 안 함. readLogs는 시각 없는 기록(원본 RisuAI)도 받음. ② ⚡ '못 찾았어요'는 화면 안내 대신 로그(권한 꺼짐 안내는 유지). ③ 끌 때 막대: fabHub.killNow(들고 있는 요소를 바로 지우고 closing으로 다시 그리기 막음)를 onUnload 맨 앞에, unloadclean 실패는 console.warn. Cellar 1.5초 폴링은 서버 분석 중에만이라 그대로.
+- #80: 리스 자체 Gemini 재배치(moveVolatileAfterUser)·레이아웃이 모델 이름(DB aiModel, 플러그인이 못 읽음)에 걸려 한 번도 안 켜졌다 → 요청 기록으로 알아낸 지난 메인 모델(mainModel/저장된 turn 기록)로 다음 턴부터. 첫 턴은 여전히 모름(#87 첫 턴 캐시 표시 없음과 같은 이유). 요청 기록 권한 필요.
+- #96: 휴대폰에서 검색 없는 탭의 기능 찾기 칸 입력 폭이 4px — 폭 0에 가까운 input은 글자가 앞에 끼어 '장기'→'기장'·'ㅇㅈㅏ'. styles.js: 누르거나 글이 있으면 머리줄 한 줄로 펼침(:has). placeSearch 커서 복원은 0으로 읽히면 끝에. e2e run-search-ime에 '설정 탭에서 천천히' 추가(원래 '안녕' 모바일도 실패하던 것까지 통과).
+- #97: 초상 고르기 lazy 기준을 실제 스크롤 상자로, 이름 안 맞으면 첫 묶음만 펼침, 어떤 방법으로 닫아도 io 끊고 이 창 썸네일 forget(고른 것·현재·자동 제외), 3:4 틀 고정(휴대폰 길쭉함). assets: 썸네일 개수 상한(400/1200, 오래된 것부터 revoke), 휴대폰 원본 보관 32MB·동시 4.
+- #98: 기록기 ask가 빈 답(empty-model-response)을 검열보다 먼저 봐서 안전 필터 빈 답이 '형식 오류'로 끝났다 → 검열 먼저, 빈 답 상세를 오류에. 1단계가 빈 답으로 끝나면 userInput을 빼고 한 번 더(내 입력이 필터에 걸리는 경우). tests/recorder-empty-user.
+- **주의(이번에 발견)**: e2e 실행기들은 실패를 `✘`로 찍는다(✖ 아님). 앞선 세션들의 'e2e fail 0' 보고는 ✘를 안 세서 틀렸을 수 있음 — 오늘 작업 전(5bec870f)과 비교: 새 실패 없음. 원래 있던 실패 — run-smoke 2(감정 카드·감정 값), run-memextra 2(유저 입력엔 장면 상태창 없음 PC·모바일), run-memed 4(편집기 감정 탭·두려움 게이지 PC·모바일). run-search-ime는 원래 '안녕' 모바일 실패 → 이번에 통과. run-mem-trim·run-wiki-recorder·run-potpage·run-featurefind는 0.
+- 남은 신고: #77(Lua 오류, 리스 쪽으로 보임 — 답장) · #78(커스텀 애드온은 기기별 저장 — 답장) · #86·#90(건의) · #89(보조 호출 6회+, 원인 미확인 — 채팅별 끔 수정과 관련 있을 수 있음, 진단 필요) · #87(첫 턴은 모델을 몰라 캐시 표시 없음 — 둘째 턴부터).
+
+## 2026-12-04 제보: 실제로 들어간 로어북이 Dusk 로어북 진단(📖 로어북 N개)에서 빠짐 (커밋만)
+- 원인: `engine/lorelog.detectInPrompt`가 CBS 조건문을 계산하지 않고(cbsLite는 태그만 지움) 모든 분기를 섞은 줄 중 가장 긴 3줄만 프롬프트에서 찾았다. 그 줄이 이번에 꺼진 분기에 있으면 '안 들어감'. 채팅 변수가 달라 켜진 분기가 달라지니 기존 채팅·새 채팅 결과가 달랐다. 글자 그대로만 비교해 정규식·띄어쓰기 차이에도 약했다.
+- 고침: `branchLines`로 조건 밖 줄(늘 나옴) / 조건 안 줄을 나눔. 이 항목만의 줄: 조건 밖 긴 줄 6개 중 하나 또는 조건 안 줄 20개 중 하나가 있으면 들어간 것. 겹치는 줄뿐이면 조건 밖 줄은 모두 있어야(SFW/NSFW 구분 유지), 조건 안 줄뿐이면 하나라도. 10자 이상 줄은 공백·기호를 뺀 모양으로도 대조. tests/lorelog-detect 2개 추가(옛 코드에서 실패 확인).
+- 실제 주입은 원래 정상(진단 표시만의 문제). 신고자는 v2.3.1 — 업데이트 안내.
+
+## 2026-12-04 모순 엔진 작업 2~6: 호감 10단계·모순 기록·단계 판정·화면·설정 (커밋만, 버전·배포 없음)
+- **메인 지침**(`romancecue` + 새 `romancestyle`): 쌍마다 `stage n/10` × 둘 사이 상태(짝사랑·상대가 더·엇갈림·서로·연인 설렘/익숙/안정/권태) × 성격(유형 문구 18×3, 없으면 뚜렷한 축 문구 10×2×3). 관계 보정 `towardAxes`(너한테만·친밀도·농담 → 경계심↓·감정 표현↑·장난기↑·다정함↑). 쌍 바로 아래 세부 줄(모순+단계 방향 · 너한테만 n · 눈치챈 사람 · 착각 · 몸의 신호 · 삼킨 말 · 처음들 · 기억해 둔 것 · 농담 · 다음 날 어색함 · 장면의 긴장 · 하필 그때). 연애·모순 켜짐이면 `{{user}} →` 줄은 안 넣음(유저 마음·행동을 정하지 않음). 끄면(`inject.contra.on=false`) 예전 글 그대로. 예산 romanceTokens 기본 200 → 520(켜짐).
+- **캐시**: 모든 글은 고정 표에서 골라 같은 상태 = 같은 글. 거절 뒤 어색함 줄의 '남은 턴 수'를 뺐다(예전엔 턴마다 글이 바뀌었음). '하필 그때'만 (첫 장면 id, 메시지 수) 시드로 그 턴에만 붙음. 모두 [Dusk Memory] 블록(요청 끝) 안.
+- **기록기 줄**(memorylines, 2단계 지침 글은 늘 같음): firstact·tell(가벼운 지침에도) / except·contra·guess·unsaid·noted·joke(깊은 칸). except·firstact는 본문 인용 필수. 지침 +60토큰 정도(4000자 검사 안).
+- **저장**(`romancerec`): `folder.romance.pairs["a>b"]`(except[]·exceptN·unsaid[]·firsts[]·noted[]·jokes[]·guess·cs·awk·big) · `folder.romance.people[k]`(contra.look/want · tells[]). 목록 8개, 되돌리기 이전 값 1단계만. 리롤·삭제는 `revertRom`(memoryreconcile), 인물 합치기·{{user}} 합치기는 `relinkRom`(memoryuser.relinkWith), 관계 지우기는 relremove가 쌍 기록도 지움.
+- **판정**(`stepRom`, memoryapply에서 저장 뒤): 모순 단계 숨김→새어 나옴(너한테만 2·끌림 6·몸의 신호)→남이 눈치챔(장면에 눈치 65↑ 인물, 또는 너한테만 4)→들킴(고백·너한테만 5·상대 눈치↑)→받아들임/무너짐(연인/거절). 단계 사이 최소 응답 수: 느리게 6·보통 3·빠르게 1. 다음 날 어색함: 처음 한 일 뒤 장면이 바뀌면 시드 50%로 그 장면 동안. '하필 그때' 자동 확률 6~25%(무르익었을 때만).
+- **화면**: 관계 탭(B4) 상대 고른 뒤 `romanceui.romanceCards`(호감 사다리+이번 응답 지침 · 그 사람 앞 성격 · 착각 · 모순 단계 · 너한테만 · 상황과의 모순 · 처음들 · 삼킨 말/기억/농담 · 몸의 신호, ✕로 지우기, 빈 칸은 한 줄). 기본 탭 레이더에 '○○ 앞 겹쳐 보기'(towardAxes). 설정 › 관계·감정 › 💘 연애·모순(켜기·속도·하필 그때·성인 장면·세부 장치 7개 = `inject.contra.off`). 기능 찾기 항목 추가.
+- **번들**: `engine/axesdef.js`(의존성 없는 축 정의)로 분리 — axismeta가 people-profile을 import하면 information-continuity → people-field → people-import(67KB)까지 코어 번들에 딸려 왔다(+200KB). 성향 추정 저장은 `importer.estimateAxes`로(profileseed는 코어라 위키 엔진을 직접 import하지 않음).
+- 그 밖에 점검 중 고침: 새 인물 profile 줄이 아직 6개 숫자를 묻던 것(AXES_NEW 10개) · Director 카탈로그도 빈 칸 축은 빼고(peopleSetAxes) · Writer 가이드 observe 'six-axis' 문구.
+- tests: romancerec(새 9개), gauge-lover(새 지침 + 꺼짐이면 예전 글). e2e run-smoke·run-memextra·run-memed·run-mem-trim·run-wiki-recorder·run-potpage 통과. 시험 앱에 시로코 연애·모순 예시 데이터.
+- 남은 일: [ ] 관계 탭 B4 말고 다른 시안(A·B1~3·C)에는 연애·모순 상자 없음(지금 기본은 B4) [ ] 애드온 dist는 배포 때 빌드 [ ] 실제 모델로 새 기록기 줄이 얼마나 나오는지 확인(가짜 모델 시험만 함).
+
+## 2026-12-04 모순 엔진 작업 1: 성향 10축 (커밋만, 버전·배포 없음) — 설계 `HandOff/ROMANCE-CONTRA.md`
+- 축: 리수폿 6축 + selfAssurance(자신감)·perceptiveness(눈치)·playfulness(장난기)·warmth(다정함). `people-profile` LEGACY_AXES/NEW_AXES/PERSONALITY_AXES·밴드 문구·`validAxesInput`(옛 6축 필수·새 4축 선택 / 부분은 1개 이상).
+- **빈 축 = `profile.axesEmpty`**(값은 50으로 보여도 '아직 모름'). 옛 저장은 axes에 없는 축을 빈 칸으로 계산해 저장. 정해지면(baseline·후보 승인·직접 고침에서 바뀐 축) 빠짐. **추정 = `axesEst`**(기질 낱말 어림). 카탈로그(기록기·Writer)엔 `peopleSetAxes` = 빈 칸·추정 뺀 축만 → 기록기가 빠진 축이 있으면 axes 줄을 계속 묻는다(세션당 3번).
+- baseline: 빈 칸·추정 축·(옛 6축이 다 50이면 그 6축)만 채움, 고정핀 제외. init·import·refresh·Writer 제안은 6개짜리도 받음(빠진 4축은 빈 칸).
+- 기록기: axes 줄·profile 넷째 칸 10개(옛 6개도 받음), trait 줄 confident/perceptive/playful/caring. 2단계 지침 글은 늘 같음(캐시).
+- 채우기 3단계: ① 기록기 axes 줄 ② `profileseed.fillAxes` — ensureProfiles 안에서, 빈 축인 채 3턴 지나면 `importer.runAxes` 묶음(4명/호출, baseline으로 빈 칸만) ③ 2번 실패하면 `axisguess.guessAxes`(낱말 표, AI 없음) → `estimatePersonAxes`(추정 표시).
+- 성격 한 줄: `engine/axismeta.js` personaLine — 손으로 쓴 유형 18개(뚜렷한 축 2개 조합) + 남는 뚜렷한 축 한 문장, 맞는 게 없으면 축 낱말로 조립. 사용자가 고치거나 고정하면 `profile.typeLine`(setPersonTypeLine). 메인 지침에도 같은 표를 쓸 것(작업 2 romancecue).
+- 화면: `ui/screens/memory/axesbox.js`(성격 유형 이름+낱말 형광펜 · 레이더(폭 전체, 범례 아래) · 설명 한 줄 · 칩 두 줄 · '막대로 보기' · 빈 칸이면 '지금 채우기'), infotab 성향 상자에서 씀. 편집 창은 10축. coresection 10축 낱말.
+- tests: axes10(새), people-axes-seed(10축으로), pot-port(writerOutputGuide 차이 목록). e2e run-smoke·run-memextra·run-memed 통과. 시험 앱 시로코에 10축 값(눈치 빈 칸).
+- 남은 일: [ ] 작업 2 호감 10단계·둘 사이 상태·성격 문구 표(romancecue) [ ] 작업 3 기록기 줄(except·contra·guess·unsaid·firstact·noted·joke·tell)+저장 [ ] 작업 4 모순 단계·세계 확률 [ ] 작업 5 관계 칸 연애·모순 묶음·설정 화면(목업 ②③) [ ] 관계 보정 겹쳐 보기(작업 2 값이 생기면 레이더에) [ ] 애드온 dist는 배포 때 빌드.
+
 ## 2026-12-04 v2.4.1 · 장기기억 1.1.1 · 허브 0.6.2
 - GET 금지: 리스 웹 nativeFetch/risuFetch GET은 /proxy2 한 주소로 캐시돼 다른 플러그인을 5분 막는다 → `src/data/safeget.js`(브라우저 fetch → 허브 POST `/api/get`, 허용 주소만). 새 GET 코드는 safeGet만 쓸 것. 남은 GET: Cellar(로컬)·프로바이더 웹 읽기 도구.
 - 실제 캐시 %: turninfo가 요청 기록에서 usage를 읽어 rec.real. ‘앞부분 같음’은 어림.
 - 저장 모으기: memorystore3 `deferMs`(memory.js 400). 밖에서 저장소를 직접 만지면 `store.serial`(flush 먼저) 안에서.
 - 남은 일: `HandOff/TODO-83.md`(AI 호출 줄이기 전부 보류 중).
+- 12-04 기록 누락: ① 성적 욕망·이상성향이 꺼진 기본 설정이면 기록기 profile init에 꺼진 칸이 들어가 검증이 통째로 거절 → 기본 성격·6축이 안 생겼음(recorder sexualOn/kinkOn). ② 6축은 늘 50 시작·근거 4개·장면 3곳이라 사실상 안 움직임 → profile 줄 넷째 칸·`axes|` 줄로 출발값, 이미 있는 프로필이 6축 다 50이면 people_ops `baseline`(writer-proposal·people-profile, 적용 때도 다 50·고정핀 없을 때만). ③ 첫인상·기본 성격·6축 빈 칸 줄은 가벼운 지침에서도 묻는다(memorylines fillLines). 이 줄들은 2단계 지침에 늘 같은 글로 두고 누구에게 무엇이 비었는지는 사용자 데이터 `missing`으로(지침 글이 인물·턴마다 달라지면 보조 모델 캐시가 깨짐 — 지침에 이름·조건부 줄 넣지 말 것). 6축은 모델이 안 주면 세션당 3번까지만. tests/people-axes-seed.
+- 12-04 성인 항목 무작위: 항목(칩)마다 나올 확률(by.m/f.rate, 100은 저장 안 함, 이름+항목 시드). 모두 100이면 예전과 같은 결과. tests/adultseed-rate.
 
 ## [설계 보관] 12-02 2.4.0 장기기억 화면 개편 + 새 기능 (목업만, 코드 미착수) — 브랜치 feat/2.4.0-newUI
 - 사용자와 목업으로 확정 → **`HandOff/NEWUI-2.4.0.md`** 가 기준(결정·항목 매핑·새 기능·작업 순서). 목업: `docs/mockups/_app/memory-new.html`(실제 앱 위에 장기기억 본문만 교체, `node tools/mockup-app.mjs`로 app.js 생성 후 site 서버 5181).

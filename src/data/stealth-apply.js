@@ -60,6 +60,24 @@ export async function disableStealth(api, state, { target = "risu" } = {}) {
   return { ...state, active: null };
 }
 
+// 신고 #94: 스텔스 애드온을 끄거나 Dusk 플러그인을 끄면, 리스 설정에 써 둔 모양(커스텀 CSS·채팅 HTML)을 켜기 전 값으로 되돌린다.
+// 무엇을 켜 뒀는지는 resume에 남겨, 다시 켜면(resumeStealth) 같은 모양으로 돌아온다. 화면에서 직접 끈 것과 달리 설정은 지우지 않는다.
+export async function suspendStealth(api) {
+  const st = await loadStealth(api);
+  if (!st.active) return false;
+  const next = await disableStealth(api, st);
+  await saveStealth(api, { ...next, resume: st.active, appliedVer: null });
+  return true;
+}
+export async function resumeStealth(api) {
+  const st = await loadStealth(api);
+  if (st.active || !st.resume || !PRESETS[st.resume]) return st;
+  const next = await enableStealth(api, st.resume, st);
+  const { resume: _r, ...rest } = next;
+  await saveStealth(api, rest);
+  return rest;
+}
+
 // ── 화면 진단: 어디서 안 보이는지 찾는다(리스 화면 문서에서 자리 수를 센다) ──
 import { probeSelectors, detectTarget, TARGETS } from "./themes.js";
 import { shellInfo, shellState, shellFlags } from "./stealth-shell.js";

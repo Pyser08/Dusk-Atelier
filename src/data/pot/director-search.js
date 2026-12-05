@@ -1,4 +1,5 @@
 // 출처: risupot 2.3.0 src/director-search.mjs — 원작자 허락을 받아 이식 (addon-rebuild부터 Dusk 소스 — 직접 고침, 원본과 다른 곳은 주석)
+import { peopleSetAxes } from '../../engine/pot/people-profile.js';
 import { projectCbsLoreEntries } from '../../engine/pot/cbs-source.js';
 import { messageText } from './chat-source.js';
 import { sortRelatedWikiDocuments } from '../../engine/pot/event-chronology.js';
@@ -19,7 +20,7 @@ const DIRECTOR_SEARCH_LIMITS = Object.freeze({
   loreCorpusChars: 1000000,
 });
 
-const directorSearchPeopleProfile=profile=>profile?{summary:profile.summary||'',core_traits:profile.coreTraits||[],values:profile.values||[],emotion_expression:profile.emotionExpression||'',defense_response:profile.defenseResponse||'',intimacy_style:profile.intimacyStyle||'',axes:profile.axes||{},long_term_patterns:profile.longTermPatterns||[]}:null;
+const directorSearchPeopleProfile=profile=>profile?{summary:profile.summary||'',core_traits:profile.coreTraits||[],values:profile.values||[],emotion_expression:profile.emotionExpression||'',defense_response:profile.defenseResponse||'',intimacy_style:profile.intimacyStyle||'',axes:peopleSetAxes(profile),long_term_patterns:profile.longTermPatterns||[]}:null;
 
 const directorSearchRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const directorSearchExact = (value, keys) => directorSearchRecord(value) && keys.every(key => Object.hasOwn(value, key)) && Object.keys(value).every(key => keys.includes(key));

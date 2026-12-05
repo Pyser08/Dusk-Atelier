@@ -41,17 +41,19 @@ export function memoryState(idx, chaId, chatId = null) {
 // 전체 기본이 켜져 있는가(저장소 '끔'·기억 넣기 '끔'이 아니면 켜짐). 홈의 '모든 채팅' 토글이 쓴다.
 export var memoryGlobalOn = (idx) => { const s = obj(idx?.settings); return s.backend !== "off" && obj(s.inject).on !== false; };
 // 리수폿 켜짐? reason: pot-mode-off(리수폿 기능 끔) | flow-off(전체 스위치 꺼짐) | bot-off(이 봇에서 끔) | on
-export function potState(idx, chaId) {
+// chatId(채팅 키)를 주면 '이 채팅에서 사용' 끔도 본다 — 장기기억 탭에서 이 채팅만 껐는데 인물 위키 호출(고르기·정리 노트·자동 기록·복구)이 계속 나가던 문제(12-04 제보)
+export function potState(idx, chaId, chatId = null) {
   const s = obj(idx?.settings);
   if (s.potMode === false) return { on: false, reason: "pot-mode-off" };
   // 홈 '장기 기억(모든 채팅)' 끔이면 인물 위키도 멈춘다 — 끄면 관련 보조 모델 호출이 하나도 없어야 한다(사용자 11-08, PROMISES M-2b)
   if (obj(s.inject).on === false) return { on: false, reason: "memory-all-off" };
   if (obj(s.flow).on !== true) return { on: false, reason: "flow-off" };
   if (obj(idx?.potBots)[String(chaId)] === false) return { on: false, reason: "bot-off" };
+  if (chatId != null && obj(idx?.chats)[`${chaId}::${chatId}`]?.on === false) return { on: false, reason: "chat-off" };
   return { on: true, reason: "on" };
 }
-export var comboOf = (idx, chaId) => {
-  const m = memoryState(idx, chaId).on, p = potState(idx, chaId).on;
+export var comboOf = (idx, chaId, chatId = null) => {
+  const m = memoryState(idx, chaId, chatId).on, p = potState(idx, chaId, chatId).on;
   return m && p ? "both" : m ? "memory" : p ? "pot" : "none";
 };
 // 이 봇에서 리수폿만 따로 껐는지(전체 스위치와 무관하게 '봇별 끔'만 본다). 엔진 훅이 쓴다.

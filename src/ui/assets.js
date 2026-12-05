@@ -112,7 +112,7 @@ export function createAssetLoader(api, { concurrency = 8, thumbSize = 240, maxBy
     if (thumbInflight.has(path)) return thumbInflight.get(path);
     const p = read(path, opts).then((d) => d ? makeThumb(d, ext) : null).then((url) => {
       thumbInflight.delete(path);
-      if (url) thumbs.set(path, url);
+      if (url) { thumbs.set(path, url); trimThumbs(); }
       return url;
     }, (e) => {
       thumbInflight.delete(path);
@@ -172,6 +172,9 @@ export function createAssetLoader(api, { concurrency = 8, thumbSize = 240, maxBy
       }
     };
   }
+  // 신고 #97: 썸네일 주소가 끝없이 쌓였다(창을 닫아도) → 개수 상한을 넘으면 오래된 것부터 풀어 준다
+  const THUMB_MAX = maxBytesCache <= 48 * 1024 * 1024 ? 400 : 1200;
+  const trimThumbs = () => { while (thumbs.size > THUMB_MAX) { const [k, u] = thumbs.entries().next().value; thumbs.delete(k); try { URL.revokeObjectURL(u); } catch { /* 이미 풀림 */ } } };
   function forget(path) {
     const u = thumbs.get(path);
     if (u) URL.revokeObjectURL(u);

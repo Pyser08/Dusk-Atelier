@@ -5,6 +5,7 @@ import { messageText } from './chat-source.js';
 import { identityCandidates, identityEvidence } from '../../engine/pot/contextual-identity.js';
 import { customPromptBlock } from '../../engine/pot/custom-prompts.js';
 import { directorMainControl } from '../../engine/pot/director-facts.js';
+import { trimSheetDup } from '../../engine/director.js';
 import { assembleDirectorPass1Prompt, assembleDirectorPass2Prompt, parseDirectorResponse, renderDirectorNote } from './director-runtime.js';
 import { createDirectorSearchSnapshot, directorSearchSnapshotMatches, executeDirectorSearchBatch } from './director-search.js';
 import { sortRelatedWikiDocuments } from '../../engine/pot/event-chronology.js';
@@ -58,7 +59,7 @@ export class MainWikiHook {
   clearDirectorCache() { this.directorCache.clear(); }
   // 신고 #21: 위키·정리 노트를 넣을 위치(장기 기억 설정). 못 읽으면 예전 위치.
   async wikiRole() { try { return await this.role?.() === 'user' ? 'user' : 'system'; } catch { return 'system'; } }
-  async wikiPosition() { try { return await this.position?.() || 'afterSystem'; } catch { return 'afterSystem'; } }
+  async wikiPosition() { try { return await this.position?.() || 'end'; } catch { return 'end'; } }   // 캐시: 기본을 맨 앞(afterSystem) → 끝(end)으로. 매 턴 바뀌는 위키가 앞에 있으면 뒤 전체가 캐시를 잃었다
   settingsForBot(characterId) { return effectiveRelationshipSettings(featureSettingsFor(this.store.rawSnapshot?.() ?? this.store.snapshot(), characterId)); }
   reset(mode) { this.cache.clear(); this.directorCache.clear(); this.result(mode,mode,[]); this.emit(); }
   result(requested,actual,docs,message='',skippedReason='') {
@@ -116,12 +117,13 @@ export class MainWikiHook {
       docs=routerFixedKeywords(settings).active?filterRouterFixedDocuments(latest||scope,docs,settings):includeMentionedCharacters(latest||scope,docs,currentUser,recent,{features:settings.features,npcRelationshipEnabled:settings.npcRelationshipEnabled!==false,relationshipOnly:settings.relationshipOnlyMode===true});docs=includeTrackedRouterDocuments(latest||scope,docs,settings);newCharacters=filterRouterFixedNewCharacters(newCharacters,settings);this.result(this.last.requestedMode,this.last.actualMode,docs,this.last.message);
       const directorScope=latest||scope,directorRevision=directorScope.revision,directorScopeKey=directorScope.scope.characterId+'\n'+directorScope.scope.chatKey;
       let directorNote='[CONTROL · RISUPOT KNOWLEDGE BOUNDARY] '+directorMainControl(settings.directorRole);
-      if(this.sourceLibrary.base?.director&&this.sourceLibrary.base?.director_schema){this.progressPanel?.directorStart(progressToken);try{const director=await this.direct(directorScope,docs,currentUser,directorRecent,settings,{characterIndex,chatIndex,chat,userIdentity});directorNote=renderDirectorNote(director,settings.directorRole);this.last.director={status:'completed',note:director.note,error:'',searches:director.search_count||0,memory:director.memory_counts||{hypa:0,hypaplus:0},memoryCharacters:director.memory_characters||0};}catch(error){this.progressPanel?.directorFailure?.(progressToken,String(error?.message||'Director 호출 실패'));this.last.director={status:'failed',note:'',error:String(error?.message||'Director 호출 실패').slice(0,600),searches:0,memory:{hypa:0,hypaplus:0},memoryCharacters:0};this.last.message=(this.last.message?this.last.message+' · ':'')+'Director 실패 · '+(settings.relationshipOnlyMode?'인물정보만':'Wiki만')+' Main에 전달';}}
+      if(this.sourceLibrary.base?.director&&this.sourceLibrary.base?.director_schema){this.progressPanel?.directorStart(progressToken);try{const director=await this.direct(directorScope,docs,currentUser,directorRecent,settings,{characterIndex,chatIndex,chat,userIdentity});directorNote=renderDirectorNote(director,settings.directorRole);this.last.director={status:'completed',note:trimSheetDup(director.note,false),error:'',searches:director.search_count||0,memory:director.memory_counts||{hypa:0,hypaplus:0},memoryCharacters:director.memory_characters||0};}catch(error){this.progressPanel?.directorFailure?.(progressToken,String(error?.message||'Director 호출 실패'));this.last.director={status:'failed',note:'',error:String(error?.message||'Director 호출 실패').slice(0,600),searches:0,memory:{hypa:0,hypaplus:0},memoryCharacters:0};this.last.message=(this.last.message?this.last.message+' · ':'')+'Director 실패 · '+(settings.relationshipOnlyMode?'인물정보만':'Wiki만')+' Main에 전달';}}
       if(this.disposed||epoch!==this.epoch||!await guard()||contentSettingsRevision(this.store)!==settingsRevision){this.skip(mode,'Director 실행 중 채팅·설정 변경 감지 · 주입 취소');if(progressToken!==null)this.progressPanel?.hide(progressToken);return messages;}
       const finalWiki=this.wiki.snapshot();if(finalWiki?.revision!==directorRevision||finalWiki?.scope?.characterId+'\n'+finalWiki?.scope?.chatKey!==directorScopeKey){this.skip(mode,'Director 실행 중 인물정보 변경 감지 · 이전 결과 주입 취소');return messages;}
       this.auto?.reviewHandoff?.commit(handoffTicket,docs,newCharacters);
       this.progressPanel?.mainReady(progressToken,docs.length,docs.map(document=>document.title),this.last.director.status==='completed'?'Director Note 준비 완료':this.last.message);this.emit();
-      const injectionSettings=this.settingsForBot(scope.scope.characterId);return replaceWikiMarker(messages,[renderWikiReference(docs,injectionSettings.features,undefined,injectionSettings.npcRelationshipEnabled!==false,injectionSettings.relationshipOnlyMode===true),directorNote].filter(Boolean).join('\n\n'),await this.wikiPosition(),await this.wikiRole());
+      // 신고 #83 3-4: 위키 참고가 문서를 다 그렸으면 정리 노트의 겹치는 인물 칸(표식)을 뺀다. 잘렸으면 표식만 지우고 남긴다
+      const injectionSettings=this.settingsForBot(scope.scope.characterId),refInfo={},reference=renderWikiReference(docs,injectionSettings.features,undefined,injectionSettings.npcRelationshipEnabled!==false,injectionSettings.relationshipOnlyMode===true,refInfo);return replaceWikiMarker(messages,[reference,trimSheetDup(directorNote,refInfo.complete===true)].filter(Boolean).join('\n\n'),await this.wikiPosition(),await this.wikiRole());
     } catch {
       this.skip(mode,'Wiki 검색 실패 · 원본 Main 요청 유지');
       if(progressToken!==null)this.progressPanel?.mainReady(progressToken,0,[],'Wiki 검색 실패 · Main 원본 요청을 진행합니다.');

@@ -4,11 +4,12 @@
 // · 화면(display): 열쇠가 맞는 응답 아래에 접는 블록을 붙인다 (저장된 채팅은 건드리지 않음)
 // RisuBard(bardWiki 있음)에서는 쓰지 않는다. 훅 안에서는 오래 기다리지 않는다(HOST-COMPAT 3-3).
 import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
-import { quietWait, modelFromLogs, callFromLogs } from "../engine/turndone.js";
+import { quietWait } from "../engine/turndone.js";
+import { readLogs, needleOf, withDuskSent } from "../engine/gemtail.js";
 import { onAux, mergeSide } from "../engine/auxlog.js";
 import { parseRollMarks } from "../engine/fairplay.js";
 import { moveVolatileAfterUser } from "../engine/provider/gemplan.js";
-import { estimateTokens, diceHtml, callHtml, fmtSec, fmtTokens, prefixInfo, cacheLine, promptParts, cacheCause } from "../engine/turninfo.js";
+import { estimateTokens, diceHtml, callHtml, fmtSec, fmtTokens, prefixInfo, cacheLine, promptParts, cacheCause, realPct } from "../engine/turninfo.js";
 
 export const DICE_SHOW_KEY = "dusk.ui.diceShow";   // 기본 꺼짐
 export const CALL_SHOW_KEY = "dusk.ui.callShow";   // 기본 꺼짐
@@ -62,6 +63,9 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
   };
   const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => api.pluginStorage.setItem(TURN_LOG_KEY, JSON.stringify({ v: 1, recs: (recs ?? []).slice(-MAX_RECS) })).catch((e) => log("저장 실패", e?.message ?? e)), 800); };
 
+  // 요청 기록으로 알아낸 메인 모델 이름(세션 동안). 처음엔 저장된 지난 기록에서
+  let mainModel = "";
+  const lastMain = () => mainModel || [...(recs ?? [])].reverse().find((r) => !r.aux && r.model)?.model || "";
   async function modelName(aux) {
     if (now() - names.at > 30e3) {
       try { const db = await api.getDatabase?.(["aiModel", "subModel"]); names = { at: now(), main: String(db?.aiModel ?? ""), sub: String(db?.subModel ?? "") }; } catch { names = { ...names, at: now() }; }
@@ -126,8 +130,11 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
     if (!chip || !callShow) return;
     stopTick();
     const lore = loreLast?.(); const names = (lore?.entries ?? []).map((e) => esc(e.n)).filter(Boolean);
-    const cpct = rec.cache ? ` · 앞부분 같음 ${Math.round(rec.cache.ratio * 100)}%` : "";   // 2.4.1: 실제 캐시율이 아니다(공급자가 캐시를 안 쓰면 값이 그대로)
-    chipSet(`${rec.aux ? "보조" : "메인"} · ${rec.model || "모델"} · 완료 ${fmtSec(rec.lastAt - rec.startAt)} · 입력 약 ${fmtTokens(rec.inTok ?? 0)} · 출력 약 ${fmtTokens(rec.outTok ?? 0)}${cpct}`, `${rec.cache ? `<div style="margin-top:2px">앞부분 비교(실제 캐시 아님) · ${esc(cacheLine(rec.cache))}<br><span style='opacity:.7'>실제로 캐시에서 읽은 토큰·값은 응답 아래 ⚡ 상자(요청 기록)에 나와요. 앞부분이 같아도 공급자·모델이 캐시를 안 쓰면 값은 그대로예요.</span></div>` : ""}<div style="font-weight:700;margin-top:2px">들어간 로어북 ${names.length}개</div>${names.length ? names.map((n) => `<div>· ${n}</div>`).join("") : "<div style='opacity:.7'>없어요</div>"}`);
+    // 12-05: 요청 기록에서 읽은 실제 캐시(공급자가 알려 준 입력·캐시 토큰)가 있으면 그걸 먼저 보여 준다. 앞부분 같음 %는 어림이라 뒤로
+    const R = rec.real?.input > 0 ? rec.real : null;
+    const cpct = `${R ? ` · 실제 캐시 ${realPct(R)}% (${fmtTokens(R.cached)}/${fmtTokens(R.input)})` : ""}${rec.cache ? ` · 앞부분 같음 ${Math.round(rec.cache.ratio * 100)}%` : ""}`;   // 2.4.1: 앞부분 같음은 실제 캐시율이 아니다
+    const realRow = R ? `<div style="margin-top:2px"><b>실제 캐시 ${realPct(R)}%</b> · 입력 ${R.input.toLocaleString()}토큰 중 ${R.cached.toLocaleString()}토큰을 캐시에서 읽었어요 <span style='opacity:.7'>(모델이 알려 준 값)</span></div>` : "";
+    chipSet(`${rec.aux ? "보조" : "메인"} · ${rec.model || "모델"} · 완료 ${fmtSec(rec.lastAt - rec.startAt)} · 입력 ${R ? fmtTokens(R.input) : `약 ${fmtTokens(rec.inTok ?? 0)}`} · 출력 약 ${fmtTokens(rec.outTok ?? 0)}${cpct}`, `${realRow}${rec.cache ? `<div style="margin-top:2px">앞부분 비교(실제 캐시 아님) · ${esc(cacheLine(rec.cache))}${R ? "" : "<br><span style='opacity:.7'>실제 캐시 값은 요청 기록을 읽을 수 있을 때 여기와 응답 아래 ⚡ 상자에 나와요. 앞부분이 같아도 공급자·모델이 캐시를 안 쓰면 값은 그대로예요.</span>"}</div>` : ""}<div style="font-weight:700;margin-top:2px">들어간 로어북 ${names.length}개</div>${names.length ? names.map((n) => `<div>· ${n}</div>`).join("") : "<div style='opacity:.7'>없어요</div>"}`);
     clearTimeout(ui.hide); ui.hide = setTimeout(chipRemove, 15e3);
   }
 
@@ -145,12 +152,14 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
       const aux = !!type && type !== "model";
       if (bard()) { if (diceShow && !aux) pending = { at: now(), startAt: now(), aux: false, model: "", inTok: 0, firstAt: 0, lastAt: 0 }; return messages; }
       const prompt = (Array.isArray(messages) ? messages : []).map((m) => textOf(m?.content)).join("\n");
-      const rec = { at: now(), startAt: now(), aux, model: await modelName(aux), inTok: estimateTokens(prompt), firstAt: 0, lastAt: 0 };
+      const rec = { at: now(), startAt: now(), aux, model: await modelName(aux), inTok: estimateTokens(prompt), firstAt: 0, lastAt: 0, needle: aux ? "" : needleOf(messages) };   // 신고 #99: 메인 요청을 요청 기록에서 '이번 사용자 말이 든 요청'으로 가려낸다
       // 2.2.6 리스 자체 Gemini 연결: 요청 본문은 못 바꾸지만 순서는 바꿀 수 있다 → 바뀌는 블록을 마지막 사용자 말 뒤로(자동 캐시 앞부분 지키기). 이 훅은 늘 맨 뒤라 다른 Dusk 블록이 다 들어온 뒤다.
-      if (/gemini/i.test(rec.model) && !/dusk/i.test(rec.model)) messages = moveVolatileAfterUser(messages);
+      // 신고 #80: 리스 설정의 모델 이름은 플러그인이 못 읽어 늘 빈 값이었다 → 재배치가 한 번도 안 켜짐. 요청 기록으로 알아낸 지난 메인 모델 이름도 쓴다
+      const mdl = rec.model || (aux ? "" : lastMain());
+      if (/gemini/i.test(mdl) && !/dusk/i.test(mdl)) messages = moveVolatileAfterUser(messages);
       // 하이파 연관·랜덤 분리 · 이어붙이기(설정): 리스 자체 Gemini와 Dusk 프로바이더 요청에만(메인 요청)
       const L = typeof layout === "function" ? layout() : layout;
-      if (!aux && L && /gemini|dusk/i.test(rec.model)) messages = (await L.apply(messages)).messages;
+      if (!aux && L && /gemini|dusk/i.test(mdl)) messages = (await L.apply(messages)).messages;   // 신고 #80: 기록으로 알아낸 모델 이름도
       if (aux) {   // 보조 호출은 끝을 알 수 없어(출력 훅이 안 불림) 잠깐 알려만 준다
         if (callShow && chip) { chipSet(`보조 · ${rec.model || "모델"} · 호출 중 · 입력 약 ${fmtTokens(rec.inTok)}`, ""); clearTimeout(ui.hide); ui.hide = setTimeout(chipRemove, 4e3); }
         return messages;
@@ -200,10 +209,15 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
     rec.done = true;
     // 신고 #54: 리스 설정의 모델 이름은 플러그인이 못 읽는다 → 표시를 켰을 때만 요청 기록의 실제 모델 이름으로(권한이 없으면 그대로)
     // 2.4.1: 응답 아래 상자에 실제 캐시 %도 — 같은 요청 기록에서 공급자가 알려 준 입력·캐시 토큰을 읽는다(권한이 없으면 앞부분 비교만)
-    if (callShow && !rec.aux && typeof api.getFetchLogs === "function" && logsOk !== false) {
-      try { const logs = await api.getFetchLogs(); if (logs === null) logsOk = false; else { const c = callFromLogs(logs, (rec.startAt ?? 0) - 2000); if (c) { if (!rec.model && c.model) rec.model = c.model; if (c.input > 0) rec.real = { input: c.input, cached: c.cached }; } } } catch { /* 이름 없이 */ }
-    } else if (!rec.model && callShow && typeof api.getFetchLogs === "function" && logsOk !== false) {
-      try { const logs = await api.getFetchLogs(); if (logs === null) logsOk = false; else { const m = modelFromLogs(logs, (rec.startAt ?? 0) - 2000); if (m) rec.model = m; } } catch { /* 이름 없이 */ }
+    // 신고 #99: 예전엔 기준 시각 2초 전부터 '가장 늦게 시작한 요청'을 골라, 메인 스트리밍 중·직후의 보조 호출(기록·위키·번역) 이름과 토큰이 찍혔다.
+    // → 이번 사용자 말(가장 긴 줄)이 본문에 든 요청 중 가장 이른 것만. 가려낼 수 없으면 이름·토큰을 추측하지 않고 '메인'만.
+    if (!rec.aux && rec.needle && typeof api.getFetchLogs === "function" && logsOk !== false) {
+      try { const logs = withDuskSent(await api.getFetchLogs()); if (logs === null) logsOk = false; else {
+        const hit = readLogs(logs, rec.startAt ?? 0, Infinity, rec.needle, true, false);
+        if (hit?.model) { rec.model = rec.model || hit.model; mainModel = hit.gemini && !/gemini/i.test(hit.model) ? `gemini ${hit.model}` : hit.model; }   // Gemini 4 내부 이름(argon 등)도 Gemini로
+        const withUse = callShow ? readLogs(logs, rec.startAt ?? 0, Infinity, rec.needle, true, true) : null;
+        if (withUse?.input > 0) rec.real = { input: withUse.input, cached: withUse.cached ?? 0 };
+      } } catch { /* 이름 없이 */ }
     }
     chipDone(rec); save();
   }

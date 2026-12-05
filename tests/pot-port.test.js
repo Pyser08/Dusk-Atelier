@@ -44,6 +44,8 @@ const PATCH_TO = JSON.parse(fs.readFileSync(path.join(root, 'tools/pot-patches.j
 const DUSK_CHANGED = new Set(Object.keys(ported).filter((n) => original && (!(n in orig) || new RegExp(`\\b${n}\\b`).test(PATCH_TO))));
 // 자동 기록 입력 예산 기본값을 48000 → 96000으로 올린 패치(2.2.0) — 기본값을 읽는 함수도 원본과 같을 수 없다
 for (const n of ['WRITER_INPUT_BUDGET_DEFAULT', 'writerInputBudgetTokens']) if (n in ported) DUSK_CHANGED.add(n);
+// 12-04 성향 10축(새 4축 예시·설명을 넣음) — 지침 글이 원본과 같을 수 없다
+for (const n of ['writerOutputGuide']) if (n in ported) DUSK_CHANGED.add(n);
 
 // 같은 난수·시각으로 두 쪽을 실행
 function seeded(fn) {

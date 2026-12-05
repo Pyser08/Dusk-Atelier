@@ -22,7 +22,8 @@ import { trustFields, mergeTrust, resolveConflicts, attrsForPrompt, currentState
 import { coolEmo, applyHuman, stageCeiling } from "./memoryhuman.js";
 import { normalizeUserNames } from "./memoryuser.js";
 import { tagKnownTemps } from "./tempname.js";
-import { canonNameKo as canonName } from "./namekr.js";   // addon-rebuild: 한국 이름 성 한 글자(하연=지하연)까지 맞춤
+import { canonNameKo as canonName } from "./namekr.js";
+import { applyRom, stepRom } from "./romancerec.js";   // addon-rebuild: 한국 이름 성 한 글자(하연=지하연)까지 맞춤
 
 // 2.2.4 이름 맞추기: 분석 결과의 이름(인물·감정·관계·관계 기록·장면 참가자)을 이 채팅의 모든 인물(30명 제한 없이)에 맞춘다.
 //   성만·이름만·호칭 붙여 부른 이름이 새 사람으로 따로 쌓이던 것(일본 캐릭터: 텐도 / 아리스 / 텐도 아리스). 바뀐 이름은 별칭으로 남긴다.
@@ -64,7 +65,7 @@ export function findPersonKey(folder, name) {
 export const latestScene = (folder) => [...(folder.scenes ?? [])].reverse().find((s) => !s.orphan) ?? null;
 
 // anchor: {at, mid, h}. 반환: {records, upgraded, scene:'new'|'updated'|null}
-export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore = [], covered = null, storyDate = "", cool = true, userNames = [], smooth = false, gauge = null, userGuard = false, keepAhead = false, romance = null } = {}) {
+export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore = [], covered = null, storyDate = "", cool = true, userNames = [], smooth = false, gauge = null, userGuard = false, keepAhead = false, romance = null, contra = null } = {}) {
   result = normalizeUserNames(result, userAliasesFor(userNames, folder));   // 11-22: 영문 페르소나 이름의 한글 읽기·합칠 때 배운 이름도 {{user}}로   // 플레이어를 가리키는 이름은 모두 {{user}} 한 사람으로
   result = tagKnownTemps(result, folder);   // 2.4.0 가칭: 코드 없이 쓴 가칭은 [T#] 인물로(새 인물로 갈라지지 않게)
   const named = normalizeKnownNames(result, folder); result = named.result;
@@ -125,6 +126,14 @@ export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore
   if (important) { out.pov = applyPov(latestScene(folder), result?.pov, now); out.exp = applyExp(folder, result?.exp, anchor, now); }
   { const o = applyOpen(folder, result?.open, anchor, now); out.open = o.added; out.closed = o.closed; }
   out.human = applyHuman(folder, filterHuman(folder, result?.human, anchor?.at ?? 0), anchor, { important, now });   // 지운 추억·갈등·오해는 다시 안 만듦   // v1.8.3: 호칭·말투, 둘만의 추억(중요할 때만), 잘못된 믿음
+  // 12-04 모순 엔진: 너한테만·모순·착각·삼킨 말·처음들·기억해 둔 것·농담·몸의 신호 저장 → 모순 단계·다음 날 어색함 판정(연애·모순이 꺼져 있으면 둘 다 안 함)
+  if (contra?.on !== false) {
+    const sc = latestScene(folder);
+    out.rom = applyRom(folder, (result?.rom ?? []).filter((x) => !ign.has(key(x.a))), anchor, now, { scene: sc?.id ?? null });
+    const prof = folder.wiki?.people?.profiles ?? {}, docs = folder.wiki?.documents ?? {};
+    const axesOf = (n) => { for (const [id, p] of Object.entries(prof)) { const d = docs[id]; if ([d?.title, p?.name, ...(d?.aliases ?? [])].some((x) => x && key(x) === key(n))) return p.axes ?? null; } return null; };
+    out.romSteps = stepRom(folder, anchor, { axesOf, pace: contra?.pace ?? "slow", scene: sc, off: contra?.off ?? [] });
+  }
   out.startSeed = seedFromStart(folder, anchor, now);   // addon-rebuild: 이미 아는 사이면 인간적 호감·신뢰를 바닥값까지(처음 만남처럼 2에서 시작하지 않게)
   folder.runs = (folder.runs ?? 0) + 1;
   if (!(keepAhead && folder.cursor && Number(folder.cursor.at) > Number(anchor?.at))) folder.cursor = { ...anchor };   // keepAhead: 지난 대화 동시 처리에서 늦게 끝난 앞 묶음이 커서를 되돌리지 않게(2.2.11)

@@ -97,6 +97,21 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
       segRow("이야기 모순 풀기", "앞뒤가 안 맞는 기록이 생기면 어떻게 할지 골라요. 기본은 기록을 몰래 고치지 않고 인물 성격에 맞는 이유로 이야기 안에서 풀어요.", inj.conflict ?? "character", [["character", "성격대로 풀기"], ["fix", "기록 고치기(확신 높은 쪽)"], ["keep", "그냥 두기"], ["ask", "물어보기"]], (o, v) => { o.conflict = v; }, "conflict"),
       orow("사람다움 더하기", "기분·피로, 말과 속마음, 약속, 곱씹기, 취향 변화, 넘지 않는 선을 기록해 장면 인물에게 반영해요. 피로가 쌓이면 ‘탈진’ 상태이상이 생겨요.", inj.human2 !== false, (o, v) => { o.human2 = v; }, "human2"));
   }
+  // 12-04 연애·모순(설계 HandOff/ROMANCE-CONTRA.md 6장): 켜기 · 속도 · '하필 그때' · 성인 장면 · 세부 장치 7개
+  { const C = inj.contra ?? {}, setC = (fn) => (o, v) => { o.contra = { ...(o.contra ?? {}) }; fn(o.contra, v); };
+    const sel = (title, text, v0, opts, set) => h("div", { class: "rb-srow rb-sg-seg" }, h("span", { class: "t" }, h("span", null, title), h("small", null, text)),
+      h("select", { class: "rb-input", "aria-label": title, style: "width:auto", onChange: (e) => saveQuiet((st) => { st.inject ??= {}; set(st.inject, e.target.value); }, e.target, e.target.value) }, opts.map(([v, l]) => h("option", { value: v, selected: v === v0 }, l))));
+    const intNow = C.interrupt?.mode === "off" ? "off" : C.interrupt?.mode === "manual" ? `m${C.interrupt.pct ?? 15}` : "auto";
+    const DEV = [["guess", "마음 온도차·착각"], ["tell", "몸의 신호"], ["unsaid", "하지 못한 말·다음 날 어색함"], ["firsts", "처음들·속도"], ["noted", "사소한 기억·우리끼리"], ["eyes", "주변의 눈"], ["world", "세계의 방해·장면의 긴장"]];
+    const off = new Set(C.off ?? []);
+    // 줄 묶음 하나(id rb-mem-contra)로 넣어 설정 칸 '관계·감정' 상자로 함께 옮겨지게(mhomeset BY_ID)
+    memOptions.append(h("div", { class: "rb-mem-contra", id: "rb-mem-contra" }, h("div", { class: "rb-srow rb-mem-contra-h" }, h("span", { class: "t" }, h("b", null, "💘 연애·모순"), h("small", null, "‘평소엔 안 그런데 너한테만’ — 성격·관계·상황이 어긋나는 곳을 장면에 살려요. 기록할 때 같이(호출 추가 없음), 요청엔 바뀔 때만 글이 바뀌어요."))),
+      orow("연애·모순 쓰기", "끄면 예전 호감 지침만 써요. 저장된 기록은 그대로 남아요.", C.on !== false, setC((c, v) => { c.on = v; })),
+      sel("속도", "단계를 건너뛰지는 않아요. 한 단계에 머무는 시간만 달라져요.", C.pace ?? "slow", [["slow", "느리게 (기본)"], ["normal", "보통"], ["fast", "빠르게"]], setC((c, v) => { c.pace = v; })),
+      sel("‘하필 그때’ 세계 방해", "무르익었을 때 누가 들어오거나 전화가 오는 일. 세계·다른 인물에게만 일어나요(내 행동은 정하지 않아요). 다시 요청해도 같은 결과.", intNow, [["auto", "자동 (긴장·단계로)"], ["m5", "드물게 5%"], ["m15", "가끔 15%"], ["m30", "자주 30%"], ["off", "끔"]], setC((c, v) => { c.interrupt = v === "auto" ? { mode: "auto" } : v === "off" ? { mode: "off" } : { mode: "manual", pct: Number(v.slice(1)) }; })),
+      orow("성인 장면에도 적용", "수줍은데 대담함 · 처음의 서투름 · 다음 날 아침. 이 채팅에 성인 프로필이 있을 때만 넣어요.", C.adult !== false, setC((c, v) => { c.adult = v; })),
+      h("details", { class: "rb-srow rb-mem-contra-dev" }, h("summary", null, "세부 장치 7개"), h("div", { class: "rb-mem-contra-devs" }, DEV.map(([k, l]) => orow(l, "", !off.has(k), setC((c, v) => { const o = new Set(c.off ?? []); if (v) o.delete(k); else o.add(k); c.off = [...o]; })))))));
+  }
   memOptions.append(guidesRow(ctx, idx, save));
   memOptions.append(heartRow(idx, save));
   memOptions.append(quirkRow(idx, save));

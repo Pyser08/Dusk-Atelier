@@ -9,6 +9,7 @@ export const CYCLE_FIELD_PROMPT = "\n\n# Cycle report (Dusk, separate field — 
   "Besides the report lines above, ALWAYS add one extra top-level key `cycle_report` to your single JSON object, even when you write no core.current_state entry. " +
   "List EVERY woman who appears in source:rp this turn: [{\"name\": \"<her wiki title>\", \"adult\": true, \"sex\": [{\"partner\": \"<man>\", \"contraception\": \"used\"|\"none\"}], \"known\": false, \"birth\": false}]. " +
   "`sex` lists only vaginal intercourse with a man shown in this turn (contraception \"used\" only when the RP clearly shows it). `known` = she learns this turn that she is pregnant; `birth` = she gives birth this turn. " +
+  "Never list a girl aged 11 or younger (by stated age or clear depiction as a young child). " +
   "Every other field stays exactly as specified.";
 
 const key = (v) => String(v ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");

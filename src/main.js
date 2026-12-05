@@ -293,8 +293,10 @@ async function start() {
   const fabHub = createFabHub(api, { log: (...m) => console.log(`[${TITLE}]`, ...m) }); globalThis.__duskFab = fabHub; app.ctx.fab = fabHub;
   // 신고 #50·#54: Dusk를 끄면 메인 화면에 붙인 것(떠 있는 막대·탭·알림·상단 바)을 지운다. 리스는 정리 함수를 1초만 기다리므로
   // 리스 화면 문서를 미리 받아 두고(권한이 이미 있을 때만, 묻지 않음) 끌 때 한 번에 찾아 동시에 지운다. (2.3.0은 이 코드가 legacy 경로에만 있었다)
+  // 신고 #94: 끌 때 스텔스 모양도 리스 원래 설정으로 되돌린다(다시 켜면 돌아옴)
   const unloadCleaner = createUnloadCleaner(api, { docOf: () => fabHub.docNow?.() });
-  if (typeof api.onUnload === "function") { try { await api.onUnload(() => unloadCleaner.clean()); } catch { /* 예전 호스트 */ } }
+  if (typeof api.onUnload === "function") { try { await api.onUnload(() => Promise.all([fabHub.killNow?.().catch?.(() => {}), unloadCleaner.clean(),   // 신고 #99: 막대는 들고 있는 요소로 먼저(문서 질의 없이)
+ import("./data/stealth-apply.js").then((m) => m.suspendStealth(api)).catch(() => false)])); } catch { /* 예전 호스트 */ } }
   const addons = createAddons(api, { core: VERSION, onPendingRestart: askRefresh, onNewAddons: newAddons, ctx: { ext: app.ctx.ext, app: app.ctx, toast: (t, o) => { app.ctx.toast?.(t, o); }, openDusk: async (tab) => { await app.open(tab ? { tab } : undefined).catch(() => {}); } } });   // 반환값 없음: 애드온 콜백이 그대로 돌려주면 호스트로 복제가 안 돼요
   app.ctx.addons = addons;
   // Dusk 허브(2.2.46): 익명 사용 통계(하루 한 번, 끌 수 있음)와 버그 신고. 서버 주소는 data/hub.js의 HUB_URL

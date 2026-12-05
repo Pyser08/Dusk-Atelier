@@ -230,8 +230,11 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       else {
         const cast = await castNow(s0);
         // 2.4.0 퍼스널 컬러: 이미 색이 있는 인물 키(없는 인물만 기록기가 정한다)
-        const colored = await userSpot().then((sp) => Object.keys(sp?.folder?.extra?.pcolor ?? {})).catch(() => null);
-        rec = await recordTurn(call, run, { dusk: prep?.input ?? null, light, beliefs, cache: recCache, auto: autoLight, cast, colored, plus: plusOpts(s0.inject ?? {}), group: s0.groupPeople !== false, world: s0.inject?.world === true, status: s0.inject?.status !== false, outfit: s0.inject?.outfit !== false, weather: s0.inject?.scenePanel !== false, race: s0.inject?.race !== false, cycle: cyc, userWoman: cyc && await userWomanNow(), nsfw: (() => { try { return settings.snapshot()?.sexualDesireEnabled === true || settings.rawSnapshot?.()?.sexualDesireEnabled === true; } catch { return false; } })()   /* 11-24: 화면은 전체 설정(rawSnapshot)만 보여 주고 바꾼다 — 봇별 공통 설정(commonByBot, 화면 없음·리수폿에서 가져온 값)이 꺼져 있으면 켜 둬도 성인 기록이 하나도 안 됐다 */, onWarn: (n, e) => log(`기록기: ${n} 세부 실패(개요만)`, String(e?.message ?? e).slice(0, 120)) });
+        const spot = await userSpot().catch(() => null);
+        const colored = spot ? Object.keys(spot.folder?.extra?.pcolor ?? {}) : null;
+        // 신고 #81: 인물 위키에서 ‘⭐ 중요 인물’로 고른 인물(문서 id → 지금 이름)
+        const important = Object.keys(spot?.folder?.important ?? {}).map((id) => spot.folder.wiki?.documents?.[id]?.title).filter(Boolean);
+        rec = await recordTurn(call, run, { dusk: prep?.input ?? null, light, beliefs, cache: recCache, auto: autoLight, cast, important, colored, plus: plusOpts(s0.inject ?? {}), group: s0.groupPeople !== false, world: s0.inject?.world === true, status: s0.inject?.status !== false, outfit: s0.inject?.outfit !== false, weather: s0.inject?.scenePanel !== false, race: s0.inject?.race !== false, cycle: cyc, userWoman: cyc && await userWomanNow(), nsfw: (() => { try { return settings.snapshot()?.sexualDesireEnabled === true || settings.rawSnapshot?.()?.sexualDesireEnabled === true; } catch { return false; } })()   /* 11-24: 화면은 전체 설정(rawSnapshot)만 보여 주고 바꾼다 — 봇별 공통 설정(commonByBot, 화면 없음·리수폿에서 가져온 값)이 꺼져 있으면 켜 둬도 성인 기록이 하나도 안 됐다 */, onWarn: (n, e) => log(`기록기: ${n} 세부 실패(개요만)`, String(e?.message ?? e).slice(0, 120)) });
         if (!rec.people.some((p) => p.failed)) boundedSet(recDone, fullKey, rec, 4);
       }
       run.gauge = await readGauge(api);   // 2.2.6 게이지 배수(위키 호감도·성격 막대)
@@ -417,7 +420,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
           }
           const dir = renderDirection(rows);
           lastNote = { at: Date.now(), people: sheet.used.length, direction: rows.length, chars: sheet.text.length + dir.length };
-          return JSON.stringify(directorEnvelope(run, [sheet.text, dir].filter(Boolean).join("\n"), sheet.used));
+          return JSON.stringify(directorEnvelope(run, [sheet.main, dir].filter(Boolean).join("\n"), sheet.used));   // 신고 #83 3-4: 메인용(겹치는 인물 칸 표식)
         }
       }
       return stageCall(a, k, preset, prompt, opts);
@@ -447,9 +450,10 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       try {
         const idx = await store.getIndex();
         if (!potState(idx, "").on) return true;   // 전체 끔(모든 채팅 장기 기억 끔·리수폿 끔)이면 봇 정보 없이 바로
-        if (!Object.keys(idx.potBots ?? {}).length) return false;
-        const c = await readChar(api, await api.getCurrentCharacterIndex());
-        return !potState(idx, c?.chaId).on;   // 봇별 끔만이 아니라 전체 판단(모든 채팅 끔·리수폿 끔 포함)을 한 곳에서
+        // 끈 봇·채팅이 하나도 없으면 봇 정보를 읽지 않는다(큰 캐릭터 읽기 비용)
+        if (!Object.keys(idx.potBots ?? {}).length && !Object.values(idx.chats ?? {}).some((x) => x?.on === false)) return false;
+        const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex(), c = await readChar(api, ci, ti), chat = c?.chats?.[ti] ?? (ti >= 0 ? await readChat(api, ci, ti).catch(() => null) : null);
+        return !potState(idx, c?.chaId, chat ? chatKeyOf(chat, ti) : null).on;   // 봇별·채팅별 끔까지(12-04: 채팅만 꺼도 위키 호출이 나가던 문제)
       } catch { return false; }
     };
     // 요청 직전 훅은 하나만: 위키(고르기·정리 노트) → Dusk 블록
@@ -493,6 +497,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     const failedRecords = () => Object.values(wiki.snapshot()?.automation?.records ?? {}).filter((r) => r && !r.hidden && r.status === "failed");
     const retryTick = async () => {
       if (typeof document !== "undefined" && document.hidden) return;
+      if (await botPotOff()) return;   // 12-04: 장기기억을 끈 채팅·봇에서는 실패 기록 복구 호출도 하지 않는다
       if (["running", "waiting-hook"].includes(auto.phase) || auto.retrying) return;
       const now = Date.now();
       const due = failedRecords().find((r) => { const n = tries.get(r.identity) ?? 0; const at = Date.parse(r.at ?? "") || 0; return n < RETRY_GAPS.length && now - at >= RETRY_GAPS[n]; });
@@ -504,7 +509,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     const retryTimer = setInterval(() => { retryTick().catch(() => {}); }, 60e3); retryTimer?.unref?.();   // 시험·종료를 붙잡지 않게
     const care = {
       pending: () => failedRecords().length,
-      retryNow: async () => { let n = 0; for (const r of failedRecords().slice(0, 10)) { tries.delete(r.identity); if (await auto.retry().catch(() => false)) n++; await auto.waitForScope?.(r.characterIndex, r.chatIndex, { timeoutMs: 600e3 }).catch(() => {}); } return n; },
+      retryNow: async () => { if (await botPotOff()) return 0; let n = 0; for (const r of failedRecords().slice(0, 10)) { tries.delete(r.identity); if (await auto.retry().catch(() => false)) n++; await auto.waitForScope?.(r.characterIndex, r.chatIndex, { timeoutMs: 600e3 }).catch(() => {}); } return n; },
       stop: () => clearInterval(retryTimer),
     };
     return { settings, wiki, auto, main, hooks, trace, keys, stageCall, care };

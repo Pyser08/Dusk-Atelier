@@ -132,3 +132,15 @@ test("로어북 필터: 로어북에 없는 새 인물은 묻지도 만들지도
   assert.deepEqual(env.documents.filter((d) => d.operation === "create").map((d) => d.title), ["민지"]);
   assert.deepEqual(summarize(rec, env).skipped, ["민준"]);
 });
+
+test("신고 #81: 중요 인물은 1단계가 빠뜨려도 글에 나오면 묻고, 맨 먼저 혼자 묻는다", async () => {
+  const run0 = await runOf();
+  const run = { ...run0, rp: run0.rp + "\n지훈은 멀리서 그 모습을 지켜보았다.", docs: [...run0.docs, { title: "지훈", ref: "doc:j", aliases: [], writable: true, entries: [], metrics: [] }, { title: "수아", ref: "doc:s", aliases: [], writable: true, entries: [], metrics: [] }] };
+  const calls = [];
+  const model = async (msgs) => { const u = JSON.parse(msgs[1].content); if (!u.focus && !u.people) return STAGE1; calls.push(u.focus ?? u.people.map((p) => p.name)); return '{"lines":["none"]}'; };
+  await recordTurn(model, run, { important: ["지훈", "수아"] });
+  assert.equal(calls[0], "지훈", "중요 인물이 먼저, 혼자");
+  assert.ok(!calls.flat().includes("수아"), "글에 안 나오면 묻지 않음");
+  const before = []; await recordTurn(async (msgs) => { const u = JSON.parse(msgs[1].content); if (!u.focus && !u.people) return STAGE1; before.push(u.focus ?? u.people.map((p) => p.name)); return '{"lines":["none"]}'; }, run, {});
+  assert.ok(!before.flat().includes("지훈"), "중요 인물이 아니면 예전처럼");
+});

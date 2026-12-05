@@ -1,0 +1,548 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>연애·모순 목업 (실제 앱 위)</title>
+<body style="margin:0;background:#111">
+<!-- 실제 Dusk 앱(시험용 가짜 RisuAI)을 띄워 인물 위키 › 시로코를 연 뒤, 기본 탭 '성향' 상자와 관계 탭에 새 안을 끼운다. 설계: HandOff/ROMANCE-CONTRA.md -->
+<!-- 실행: node tools/mockup-app.mjs → python3 -m http.server 5181 --directory docs → http://localhost:5181/mockups/_app/romance-contra.html (#rel · #settings) -->
+<script src="app.js"></script>
+<style>
+.rb-toasts,.rb-toast{display:none!important}
+#rc-bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99999;display:flex;gap:2px;padding:3px;border-radius:12px;background:#000c;border:1px solid #fff3;font:13px Pretendard,system-ui,sans-serif;white-space:nowrap;max-width:calc(100vw - 24px);overflow-x:auto}
+#rc-bar button{border:0;background:none;color:#aaa;padding:6px 12px;border-radius:9px;cursor:pointer;font:inherit;flex:none}
+#rc-bar button.on{background:#fff;color:#111;font-weight:700}
+@media (max-width:760px){#rc-bar{bottom:84px}}
+.rc-ann{display:inline-block;font:700 11px Pretendard,system-ui;color:#1b0f2c;background:#ffe08a;padding:2px 7px;border-radius:6px;margin-left:6px;vertical-align:middle;white-space:nowrap}
+body.rc-noann .rc-ann{display:none}
+
+/* ── 성향 10축 ── */
+.rc-axg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 22px}
+.rc-axg h5{grid-column:1/-1;margin:10px 0 0;font-size:12px;color:var(--rb-sub);display:flex;align-items:center;gap:8px}
+.rc-axg h5::after{content:"";flex:1;height:1px;background:var(--rb-line)}
+.rc-axg .rb-wk3-ax{position:relative}
+.rc-axg .l span{display:inline-flex;align-items:center;gap:4px}
+.rc-pin{font-size:11px;opacity:.85}
+.rc-est{font-size:10.5px;font-weight:700;padding:0 6px;border-radius:999px;color:var(--rb-warn,#f5c451);border:1px solid color-mix(in srgb,var(--rb-warn,#f5c451) 55%,transparent);background:color-mix(in srgb,var(--rb-warn,#f5c451) 12%,transparent)}
+.rc-new{font-size:10px;font-weight:800;padding:0 5px;border-radius:5px;background:var(--rb-acc-soft);color:var(--rb-acc)}
+.rc-est-track .dot{opacity:.65;outline:2px dashed color-mix(in srgb,var(--rb-warn,#f5c451) 70%,transparent);outline-offset:2px}
+.rc-one{margin-top:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:var(--rb-r2,12px);background:color-mix(in srgb,var(--rb-acc) 10%,var(--rb-surf2,transparent));border:1px solid color-mix(in srgb,var(--rb-acc) 35%,var(--rb-line))}
+.rc-one .t{flex:1;min-width:220px}
+.rc-one b{font-size:15px;display:block;letter-spacing:-.01em}
+.rc-one small{color:var(--rb-mute);font-size:11.5px}
+.rc-one .acts{display:flex;gap:6px}
+@media (max-width:640px){.rc-axg{grid-template-columns:minmax(0,1fr)}}
+
+/* 성향 보기 4안 */
+.rb-wk3-axescard .rb-wk2-ch{flex-wrap:wrap;gap:8px}
+.rc-tv button{padding:4px 10px;min-height:28px;font-size:12px}
+.rc-radar{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:16px;align-items:center;margin-top:6px}
+.rc-radar svg{width:100%;max-width:520px;height:auto;justify-self:center;overflow:visible}
+.rc-radar .rg{fill:none;stroke:var(--rb-line);stroke-width:1}
+.rc-radar .rg.mid{stroke:var(--rb-line3,#fff4);stroke-width:1.6;stroke-dasharray:3 3}
+.rc-radar .sp{stroke:var(--rb-line);stroke-width:1}
+.rc-radar .me{fill:color-mix(in srgb,var(--rb-acc) 26%,transparent);stroke:var(--rb-acc);stroke-width:2;stroke-linejoin:round}
+.rc-radar .rel{fill:color-mix(in srgb,#ffb07a 18%,transparent);stroke:#ffb07a;stroke-width:1.8;stroke-dasharray:5 3}
+.rc-radar .dt{fill:var(--rb-text)}.rc-radar .dt.st{fill:var(--rb-acc);stroke:var(--rb-text);stroke-width:1.5}
+.rc-radar .dt.est{fill:transparent;stroke:var(--rb-warn,#f5c451);stroke-width:1.6;stroke-dasharray:2 2}
+.rc-radar .lb{font-size:11px;fill:var(--rb-sub);font-weight:600}
+.rc-radar .lb .pw{font-size:10px;font-weight:400;fill:var(--rb-mute)}
+.rc-radar .lb.st{fill:var(--rb-text)}.rc-radar .lb.st .pw{fill:var(--rb-acc);font-weight:700}
+.rc-radar .lb.g0 tspan:first-child{fill:#9fc4ff}.rc-radar .lb.g1 tspan:first-child{fill:#d4b8ff}
+.rc-rleg{display:flex;flex-direction:column;gap:8px;font-size:12px}
+.rc-rleg .g0{color:#9fc4ff}.rc-rleg .g1{color:#d4b8ff}
+.rc-chipbtn{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:999px;border:1px solid var(--rb-line2);background:none;color:inherit;font:inherit;font-size:12px;cursor:pointer;align-self:flex-start;min-height:32px}
+.rc-chipbtn.on{border-color:#ffb07a;background:color-mix(in srgb,#ffb07a 16%,transparent)}
+.rc-chipbtn .rc-av{width:22px;height:22px;font-size:10px}
+.rc-th{margin:12px 0 6px;font-size:12px;color:var(--rb-sub)}
+.rc-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.rc-tile{position:relative;display:flex;flex-direction:column;gap:4px;text-align:left;padding:10px 11px 11px;border-radius:12px;border:1px solid var(--rb-line);background:var(--rb-surf2,#ffffff08);color:inherit;font:inherit;cursor:pointer;min-width:0}
+.rc-tile small{font-size:11px;color:var(--rb-mute);display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+.rc-tile b{font-size:15px;letter-spacing:-.01em;color:var(--rb-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-tile em{margin-left:auto;font-style:normal;font-size:11px;color:var(--rb-mute);font-variant-numeric:tabular-nums}
+.rc-tile.st{border-color:color-mix(in srgb,var(--tc) 55%,var(--rb-line));background:linear-gradient(160deg,color-mix(in srgb,var(--tc) 18%,transparent),transparent 70%)}
+.rc-tile.st b{color:var(--rb-text)}
+.rc-tile.g0,.rc-fx.g0{--tc:#7fb8ff}.rc-tile.g1,.rc-fx.g1{--tc:#b48cff}
+.rc-mbar{position:relative;display:block;width:100%;align-self:stretch;height:5px;border-radius:4px;background:var(--rb-line);margin-top:2px}
+.rc-mbar u{position:absolute;left:50%;top:-2px;width:1px;height:9px;background:var(--rb-line3,#fff4)}
+.rc-mbar s{position:absolute;top:0;height:5px;border-radius:4px;background:var(--tc,var(--rb-acc))}
+.rc-mbar i{position:absolute;top:-3px;width:11px;height:11px;border-radius:50%;transform:translateX(-50%);background:var(--rb-text);box-shadow:0 0 0 2px var(--tc,var(--rb-acc))}
+.rc-mbar.est i{background:transparent;box-shadow:0 0 0 2px var(--rb-warn,#f5c451)}
+.rc-focus{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}
+.rc-fx{padding:13px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--tc) 45%,var(--rb-line));background:linear-gradient(160deg,color-mix(in srgb,var(--tc) 16%,transparent),transparent 75%)}
+.rc-fx .h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.rc-fx .h small{flex-basis:100%;font-size:11.5px;color:var(--rb-mute)}
+.rc-fx .h b{font-size:20px;letter-spacing:-.02em}
+.rc-fx .h em{font-style:normal;color:var(--rb-mute);font-size:12px}
+.rc-fx p{margin:8px 0 0;font-size:12.5px;color:var(--rb-sub)}
+.rc-rest{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px}
+.rc-rchip{padding:5px 10px;border-radius:999px;font-size:12px;border:1px solid var(--rb-line);background:var(--rb-surf2,#ffffff08);color:var(--rb-sub)}
+.rc-rchip b{color:var(--rb-text);font-weight:600}.rc-rchip em{font-style:normal;color:var(--rb-mute);font-size:11px}
+@media (max-width:900px){.rc-focus{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.rc-focus{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.rc-radar{grid-template-columns:minmax(0,1fr)}.rc-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.rc-tv{order:9;width:100%;overflow-x:auto}}
+
+.rc-radar [data-ax]{cursor:pointer}
+.rc-radar .lb.sel tspan:first-child{text-decoration:underline;text-underline-offset:3px}
+.rc-axd{margin:6px 0 0;padding:10px 12px;border-radius:12px;font-size:12.5px;min-height:20px}
+.rc-axd.on{display:grid;grid-template-columns:auto auto minmax(80px,1fr) auto;gap:4px 12px;align-items:center;background:var(--rb-surf2,#ffffff0a);border:1px solid var(--rb-line)}
+.rc-axd.on > span{color:var(--rb-mute);font-size:11.5px}
+.rc-axd.on em{font-style:normal;font-weight:700;color:var(--rb-acc)}
+.rc-axd.on p{grid-column:1/-1;margin:0;color:var(--rb-sub)}
+.rc-xchips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
+.rc-xchips .lab{font-size:11.5px;color:var(--rb-mute);min-width:78px}
+.rc-xchip{display:inline-flex;align-items:baseline;gap:5px;padding:5px 11px;border-radius:999px;font:inherit;font-size:12.5px;cursor:pointer;color:inherit;min-height:32px;border:1px solid var(--rb-line);background:var(--rb-surf2,#ffffff08)}
+.rc-xchip small{font-size:11px;color:var(--rb-mute)}
+.rc-xchip em{font-style:normal;font-size:11px;color:var(--rb-mute);font-variant-numeric:tabular-nums}
+.rc-xchip.st{border-color:color-mix(in srgb,var(--tc) 55%,var(--rb-line));background:color-mix(in srgb,var(--tc) 15%,transparent)}
+.rc-xchip.st b{color:var(--rb-text)}
+.rc-xchip.mu b{color:var(--rb-sub);font-weight:600}
+.rc-xchip.g0{--tc:#7fb8ff}.rc-xchip.g1{--tc:#b48cff}
+.rc-xchip.sel{box-shadow:0 0 0 2px var(--rb-acc)}
+@media (max-width:760px){.rc-radar .lb .pw{display:none}.rc-radar .lb{font-size:13px}.rc-axd.on{grid-template-columns:minmax(0,1fr) auto}.rc-axd.on > span{display:none}.rc-axd.on .rc-mbar{grid-column:1/-1}.rc-xchips .lab{flex-basis:100%}}
+
+/* 성격 한 줄 3안 */
+.rc-ohead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 6px;flex-wrap:wrap}
+.rc-osw{display:inline-flex;padding:2px;border-radius:9px;border:1px solid var(--rb-line);background:var(--rb-surf2,#0003)}
+.rc-osw button{border:0;background:none;color:var(--rb-mute);font:inherit;font-size:11.5px;padding:4px 9px;border-radius:7px;cursor:pointer}
+.rc-osw button.on{background:var(--rb-text);color:var(--rb-win,#111);font-weight:700}
+.rc-oacts{display:flex;gap:4px;flex:none}
+.rc-ib{width:32px;height:32px;border-radius:50%;border:1px solid var(--rb-line2);background:color-mix(in srgb,var(--rb-surf) 60%,transparent);color:inherit;cursor:pointer;font-size:13px}
+.rc-ok{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--tc) 50%,transparent);color:var(--tc);background:color-mix(in srgb,var(--tc) 10%,transparent)}
+.rc-ok.g0,.rc-kw.g0{--tc:#9fc4ff}.rc-ok.g1,.rc-kw.g1{--tc:#c9a8ff}
+.rc-otype{position:relative;overflow:hidden;display:flex;align-items:center;gap:16px;padding:16px 18px;border-radius:16px;border:1px solid color-mix(in srgb,var(--rb-acc) 40%,var(--rb-line));
+  background:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--rb-acc) 26%,transparent),transparent 55%),radial-gradient(90% 120% at 100% 100%,color-mix(in srgb,#b48cff 18%,transparent),transparent 60%),var(--rb-surf2,#ffffff08)}
+.rc-otype .seal{flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(from 200deg,var(--rb-acc),#b48cff,#7fb8ff,var(--rb-acc));padding:3px}
+.rc-otype .seal i{width:100%;height:100%;border-radius:50%;display:grid;place-items:center;background:var(--rb-win,#1b1a20);font-style:normal;font-weight:800;font-size:17px;letter-spacing:-.04em}
+.rc-otype .t{flex:1;min-width:0}
+.rc-otype small{font-size:10.5px;letter-spacing:.08em;color:var(--rb-mute)}
+.rc-otype b{display:block;font-size:22px;letter-spacing:-.03em;margin:1px 0 3px;background:linear-gradient(90deg,var(--rb-text),var(--rb-acc));-webkit-background-clip:text;background-clip:text;color:transparent}
+.rc-otype p{margin:0;font-size:13px;color:var(--rb-sub)}
+.rc-otype .keys,.rc-oquote .keys{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.rc-otype .rc-oacts{position:absolute;top:12px;right:12px}
+.rc-otype b{padding-right:76px}
+.rc-oquote{position:relative;padding:16px 20px 12px 56px;border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--rb-acc) 9%,transparent),transparent);border:1px solid var(--rb-line)}
+.rc-oquote .qm{position:absolute;left:14px;top:-6px;font:800 64px/1 Georgia,serif;color:var(--rb-acc);opacity:.85}
+.rc-oquote p{margin:0;font-size:19px;line-height:1.45;letter-spacing:-.02em;font-weight:700;text-wrap:balance}
+.rc-oquote .foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.rc-owords{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:14px 16px;border-radius:16px;border:1px solid var(--rb-line);background:var(--rb-surf2,#ffffff08)}
+.rc-owords small{flex-basis:100%;font-size:11px;color:var(--rb-mute)}
+.rc-owords p{flex:1;min-width:0;margin:0;font-size:17px;line-height:1.6;font-weight:700;letter-spacing:-.02em;color:var(--rb-sub)}
+.rc-owords{position:relative}
+.rc-owords .nm{flex-basis:100%;display:flex;align-items:baseline;gap:8px;padding-right:76px}
+.rc-owords .nm small{flex-basis:auto;font-size:10.5px;letter-spacing:.08em}
+.rc-owords .nm b{font-size:21px;letter-spacing:-.03em;background:linear-gradient(90deg,var(--rb-text),var(--rb-acc));-webkit-background-clip:text;background-clip:text;color:transparent}
+.rc-owords .rc-oacts{position:absolute;top:12px;right:12px}
+.rc-kw{font:inherit;color:var(--rb-text);background:linear-gradient(transparent 62%,color-mix(in srgb,var(--tc) 38%,transparent) 62%);border:0;padding:0 2px;cursor:pointer;border-radius:2px}
+.rc-kw.sel{background:color-mix(in srgb,var(--tc) 40%,transparent);outline:1px solid var(--tc)}
+@media (max-width:560px){.rc-otype{align-items:flex-start;gap:12px;padding:14px}.rc-otype .seal{width:44px;height:44px}.rc-otype .seal i{font-size:14px}.rc-otype b{font-size:19px}.rc-oquote{padding-left:44px}.rc-oquote p,.rc-owords p{font-size:16px}}
+
+/* ── 연애·모순 묶음 ── */
+.rc{display:flex;flex-direction:column;gap:14px}
+.rc-pick{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rc-pick .lab{font-size:12px;color:var(--rb-sub);margin-right:4px}
+.rc-pick button{display:inline-flex;align-items:center;gap:7px;padding:5px 12px 5px 5px;border-radius:999px;border:1px solid var(--rb-line2);background:var(--rb-surf2,transparent);color:inherit;font:inherit;font-size:13px;cursor:pointer;min-height:36px}
+.rc-pick button.on{border-color:var(--rb-acc);background:var(--rb-acc-soft);font-weight:700}
+.rc-av{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff;flex:none;border:2px solid #ffffff38}
+.rc-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.rc-grid > .full{grid-column:1/-1}
+@media (max-width:900px){.rc-grid{grid-template-columns:minmax(0,1fr)}}
+.rc .rb-wk2-card{margin:0}
+.rc-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rc-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--rb-line2);color:var(--rb-mute)}
+.rc-badge.on{color:var(--rb-on-acc);background:var(--rb-acc-grad);border-color:transparent}
+.rc-badge.soft{color:var(--rb-text);background:var(--rb-surf2,#ffffff10)}
+
+/* 호감 사다리 */
+.rc-lad{position:relative;margin:30px 0 30px}
+.rc-cells{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+.rc-cells i{height:16px;border-radius:5px;background:var(--rb-line);position:relative}
+.rc-cells i.me{background:linear-gradient(90deg,#ff9ac9,#ff6b9d)}
+.rc-cells i.both{box-shadow:inset 0 -4px 0 #7fb8ff}
+.rc-cells i.now{outline:2px solid var(--rb-text);outline-offset:1px}
+.rc-nums{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:5px;font-size:10.5px;color:var(--rb-mute);text-align:center}
+.rc-nums span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-nums em{font-style:normal}
+@media (max-width:640px){.rc-nums em{display:none}}
+.rc-nums span.cur{color:var(--rb-text);font-weight:700}
+.rc-mk{position:absolute;transform:translateX(-50%);display:flex;align-items:center;gap:4px;font-size:11px;white-space:nowrap}
+.rc-mk.top{top:-28px}.rc-mk.bot{bottom:-30px}
+.rc-mk .rc-av{width:20px;height:20px;font-size:10px}
+.rc-gap{font-size:12px;color:var(--rb-sub)}
+.rc-guide{margin-top:4px;padding:10px 12px;border-radius:10px;background:var(--rb-surf2,#ffffff0a);border:1px solid var(--rb-line);font-size:12.5px;line-height:1.6}
+.rc-guide b{font-size:11px;color:var(--rb-sub);display:inline-block;min-width:62px}
+.rc-guide .src{font-size:10.5px;color:var(--rb-mute);margin-left:4px}
+
+/* 모순 단계 */
+.rc-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:10px 0 6px}
+.rc-steps span{position:relative;text-align:center;font-size:11.5px;padding:18px 2px 0;color:var(--rb-mute)}
+.rc-steps span::before{content:"";position:absolute;top:4px;left:0;right:0;height:6px;border-radius:4px;background:var(--rb-line)}
+.rc-steps span.done::before{background:linear-gradient(90deg,#c7b2ff,#9a7cff)}
+.rc-steps span.cur{color:var(--rb-text);font-weight:800}
+.rc-steps span.cur::before{background:linear-gradient(90deg,#9a7cff,#ff8cc0);box-shadow:0 0 10px #ff8cc080}
+.rc-pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:stretch;margin-top:8px}
+.rc-pair > div{padding:9px 11px;border-radius:10px;background:var(--rb-surf2,#ffffff0a);border:1px solid var(--rb-line);font-size:13px;min-width:0}
+.rc-pair small{display:block;font-size:10.5px;color:var(--rb-mute);margin-bottom:2px}
+.rc-pair > i{align-self:center;font-style:normal;color:var(--rb-mute)}
+.rc-type{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--rb-surf2,#ffffff12);border:1px solid var(--rb-line);color:var(--rb-sub)}
+.rc-hint{font-size:12px;color:var(--rb-sub);margin:6px 0 0;white-space:normal}
+.rc-hint em{font-style:normal;color:var(--rb-text);font-weight:700}
+
+/* 목록 */
+.rc-ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column}
+.rc-ul li{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--rb-line);font-size:13px}
+.rc-ul li:last-child{border:0}
+.rc-ul .t{flex:1;min-width:0}
+.rc-ul small{display:block;color:var(--rb-mute);font-size:11.5px;margin-top:2px}
+.rc-ul q{color:var(--rb-sub)}
+.rc-ul .n{flex:none;font-size:11px;color:var(--rb-mute)}
+.rc-cnt{flex:none;min-width:22px;height:22px;border-radius:11px;display:grid;place-items:center;font-size:11px;font-weight:800;background:var(--rb-surf2,#ffffff14);border:1px solid var(--rb-line2)}
+.rc-cnt.hot{background:var(--rb-acc-grad);color:var(--rb-on-acc);border-color:transparent}
+.rc-tl{list-style:none;margin:8px 0 0;padding:0 0 0 14px;border-left:2px solid var(--rb-line2)}
+.rc-tl li{position:relative;padding:4px 0 9px 6px;font-size:13px}
+.rc-tl li::before{content:"";position:absolute;left:-21px;top:8px;width:10px;height:10px;border-radius:50%;background:var(--rb-acc);box-shadow:0 0 8px var(--rb-acc)}
+.rc-tl li.todo::before{background:transparent;border:2px dashed var(--rb-line3,#fff5);box-shadow:none}
+.rc-tl li.todo{color:var(--rb-mute)}
+.rc-tl small{color:var(--rb-mute);font-size:11px;margin-left:4px}
+.rc-vs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
+.rc-vs > div{padding:10px 12px;border-radius:10px;border:1px solid var(--rb-line);background:var(--rb-surf2,#ffffff0a)}
+.rc-vs small{display:block;font-size:10.5px;color:var(--rb-mute)}
+.rc-vs b{font-size:13.5px}
+.rc-vs .real{border-color:color-mix(in srgb,#7fb8ff 50%,var(--rb-line))}
+.rc-mods{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.rc-mod{display:grid;grid-template-columns:76px minmax(0,1fr) 168px;gap:10px;align-items:center;font-size:12.5px}
+.rc-mod .tr{position:relative;height:6px;border-radius:4px;background:var(--rb-line)}
+.rc-mod .tr i{position:absolute;top:-3px;width:12px;height:12px;border-radius:50%;transform:translateX(-50%)}
+.rc-mod .tr i.base{background:var(--rb-line3,#fff6)}
+.rc-mod .tr i.adj{background:var(--rb-acc);box-shadow:0 0 8px var(--rb-acc)}
+.rc-mod .tr s{position:absolute;top:0;height:6px;background:var(--rb-acc-soft);border-radius:4px}
+.rc-mod em{font-style:normal;font-size:11.5px;color:var(--rb-sub);line-height:1.35}
+.rc-mod em span{display:block;font-size:10.5px}
+.rc-tells{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.rc-tells span{padding:5px 10px;border-radius:10px;font-size:12.5px;background:var(--rb-surf2,#ffffff10);border:1px solid var(--rb-line)}
+.rc-tells small{color:var(--rb-mute);font-size:10.5px;margin-left:4px}
+.rc-world{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px;padding:10px 12px;border-radius:10px;border:1px dashed var(--rb-line2)}
+.rc-world .t{flex:1;min-width:200px;font-size:13px}
+.rc-world small{display:block;color:var(--rb-mute);font-size:11.5px}
+.rc-pct{font-size:22px;font-weight:800}
+.rc-pct small{font-size:11px;color:var(--rb-mute);font-weight:400}
+.rc-fold{margin-top:4px}
+.rc-fold summary{cursor:pointer;font-size:12.5px;color:var(--rb-sub);list-style:none;display:flex;align-items:center;gap:6px;min-height:32px}
+.rc-fold summary::-webkit-details-marker{display:none}
+.rc-fold summary::before{content:"▸";transition:transform .15s}
+.rc-fold[open] summary::before{transform:rotate(90deg)}
+.rc-fold pre{margin:6px 0 0;padding:10px 12px;border-radius:10px;background:var(--rb-surf2,#0004);border:1px solid var(--rb-line);font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;color:var(--rb-sub)}
+.rc-ghost{font-size:12px;color:var(--rb-mute);padding:10px 12px;border-radius:10px;border:1px dashed var(--rb-line2)}
+
+/* 설정 패널 */
+#rc-set{position:fixed;inset:0;z-index:99990;display:none;place-items:center;background:#0008;padding:16px}
+#rc-set.open{display:grid}
+#rc-set .panel{width:min(620px,100%);max-height:calc(100vh - 120px);overflow:auto;border-radius:var(--rb-r3,16px);background:var(--rb-win,#1b1a20);border:1px solid var(--rb-line2);box-shadow:var(--rb-shadow,0 20px 60px #0008);padding:18px 20px;color:var(--rb-text);font-family:inherit}
+#rc-set h3{margin:0 0 2px;font-size:18px}
+#rc-set .path{font-size:12px;color:var(--rb-mute);margin-bottom:12px}
+.rc-srow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--rb-line);flex-wrap:wrap}
+.rc-srow .t{flex:1;min-width:200px}
+.rc-srow b{font-size:14px;display:block}
+.rc-srow small{color:var(--rb-mute);font-size:12px}
+.rc-seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--rb-surf2,#0003);border:1px solid var(--rb-line)}
+.rc-seg button{border:0;background:none;color:var(--rb-mute);padding:6px 12px;border-radius:7px;font:inherit;font-size:12.5px;cursor:pointer;min-height:32px}
+.rc-seg button.on{background:var(--rb-acc-grad);color:var(--rb-on-acc);font-weight:700}
+.rc-range{display:flex;align-items:center;gap:8px;width:100%;margin-top:6px}
+.rc-range input{flex:1;accent-color:var(--rb-acc)}
+.rc-dev{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 16px;margin-top:6px}
+.rc-dev label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;padding:6px 0}
+@media (max-width:560px){.rc-dev{grid-template-columns:minmax(0,1fr)}.rc-vs{grid-template-columns:minmax(0,1fr)}.rc-pair{grid-template-columns:minmax(0,1fr)}.rc-pair > i{display:none}}
+</style>
+
+<div id="rc-bar">
+  <button data-go="base" class="on">① 성향 10축</button>
+  <button data-go="rel">② 연애·모순</button>
+  <button data-go="set">③ 설정</button>
+  <button data-ann>설명표 끄기</button>
+</div>
+
+<div id="rc-set" role="dialog" aria-label="연애·모순 설정"><div class="panel">
+  <div class="rc-row" style="justify-content:space-between"><h3>💘 연애·모순</h3><button class="rb-btn sm" data-close>닫기</button></div>
+  <div class="path">장기 기억 › 설정 › 이야기 도우미 › 연애·모순 <span class="rc-ann">③ 새 묶음</span></div>
+  <div class="rc-srow"><span class="t"><b>연애·모순 쓰기</b><small>성격·관계·상황의 어긋남을 장면에 살려요. 끄면 예전 호감 지침만 써요.</small></span><button type="button" role="switch" aria-checked="true" class="rb-switch"><span></span></button></div>
+  <div class="rc-srow"><span class="t"><b>속도</b><small>단계를 건너뛰지는 않아요. 한 단계에 머무는 시간만 달라져요.</small></span>
+    <span class="rc-seg" data-seg><button class="on">느리게 (기본)</button><button>보통</button><button>빠르게</button></span></div>
+  <div class="rc-srow"><span class="t"><b>‘하필 그때’ 세계 방해</b><small>무르익었을 때 누가 들어오거나 전화가 오는 일. 세계·다른 인물에게만 일어나요(내 행동은 정하지 않아요).</small></span>
+    <span class="rc-seg" data-seg data-wseg><button class="on">자동</button><button>직접</button><button>끔</button></span>
+    <div class="rc-range" data-wrange hidden><small class="rb-muted">드물게</small><input type="range" min="0" max="50" value="15" /><b data-wv>15%</b></div>
+    <small class="rb-muted" data-wauto style="width:100%">자동 = 긴장·단계로 정해요 · 지금 시로코↔선생님 <b>18%</b></small></div>
+  <div class="rc-srow"><span class="t"><b>성인 장면에도 적용</b><small>수줍은데 대담함 · 처음의 서투름 · 다음 날 아침. 성인 설정이 꺼져 있으면 쓰지 않아요.</small></span><button type="button" role="switch" aria-checked="true" class="rb-switch"><span></span></button></div>
+  <details class="rc-fold" style="margin-top:8px"><summary>세부 장치 7개 <span class="rc-type">고급 모드</span></summary>
+    <div class="rc-dev">
+      ${""}
+    </div>
+  </details>
+  <p class="rc-hint" style="margin-top:12px">메인 요청에 넣는 글은 단계·값이 바뀔 때만 바뀌어요(캐시 유지). 보조 모델 호출은 늘지 않아요.</p>
+</div></div>
+
+<script>
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const $ = (q) => document.querySelector(q);
+const sw = (on = true) => `<button type="button" role="switch" aria-checked="${on}" class="rb-switch"><span></span></button>`;
+const ann = (t) => `<span class="rc-ann">${t}</span>`;
+const av = (k, c) => `<span class="rc-av" style="background:linear-gradient(135deg,${c[0]},${c[1]})">${k[0]}</span>`;
+const C = { 시로코: ["#b9c7ff", "#5b78e6"], 선생님: ["#ffd0a8", "#f08a4b"], 호시노: ["#ffc6e0", "#e06aa8"] };
+
+// 세부 장치 스위치
+document.querySelector("#rc-set .rc-dev").innerHTML = ["마음 온도차·착각", "몸의 신호", "하지 못한 말·다음 날 어색함", "처음들·속도", "사소한 기억·우리끼리", "주변의 눈", "세계의 방해"].map((n) => `<label>${n}${sw(true)}</label>`).join("");
+
+/* ── ① 성향 10축 ── */
+const AX = [
+  ["관계·표현", [
+    ["관계 주도성", "따라감", "이끎", 62, "필요하면 먼저 움직이지만 앞장서진 않음"],
+    ["표현 직접성", "돌려 말함", "직설", 78, "할 말은 짧고 곧게 함", { pin: 1 }],
+    ["감정 표현", "티 안 남", "다 보임", 22, "얼굴엔 거의 안 드러남 · 몸의 신호로 샘"],
+    ["장난기", "진지함", "놀리기 좋아함", 30, "농담은 드묾 · 할 땐 무표정으로", { nu: 1 }],
+    ["다정함", "무심함", "잘 챙김", 74, "말 대신 사소한 걸 기억해 챙김", { nu: 1 }],
+  ]],
+  ["마음·태도", [
+    ["경계심", "쉽게 믿음", "벽이 높음", 52, "처음엔 재 보지만 한번 믿으면 끝"],
+    ["충동성", "신중", "확 저지름", 66, "참다가 한 번에 움직임"],
+    ["관계 지속성", "쉽게 놓음", "끝까지 붙듦", 86, "한번 정한 사람은 안 놓음"],
+    ["자신감", "‘날 싫어하나’", "‘날 좋아하네’", 38, "호의를 받아도 ‘그냥 친절’로 읽음", { nu: 1 }],
+    ["눈치", "끝까지 모름", "금방 알아챔", 25, "상대 마음을 늦게 알아챔", { nu: 1, est: 1 }],
+  ]],
+];
+const axRow = ([name, lo, hi, v, band, o = {}]) => {
+  const l = Math.min(v, 50), w = Math.abs(v - 50);
+  return `<div class="rb-wk3-ax"><div class="l ends"><small>${lo}</small><span>${name}${o.nu ? ` <em class="rc-new">새</em>` : ""}${o.pin ? ` <i class="rc-pin" title="직접 고정">📌</i>` : ""}${o.est ? ` <em class="rc-est" title="기록이 없어 기질 낱말로 추정 · 관찰이 쌓이면 바로잡혀요">추정</em>` : ""}</span><small>${hi}</small></div>
+    <span class="track ${o.est ? "rc-est-track" : ""}" role="progressbar" aria-label="${name}" aria-valuenow="${v}" style="--v:${v}%"><u></u><i style="left:${l}%;width:${w}%"></i><b class="dot" style="left:${v}%"></b></span><small class="band">${band}</small></div>`;
+};
+const pole = (lo, hi, v) => v >= 70 ? hi : v <= 30 ? lo : v >= 60 ? "약간 " + hi : v <= 40 ? "약간 " + lo : "보통";
+const strong = (v) => v >= 70 || v <= 30;
+const FLAT = AX.flatMap(([g, rows], gi) => rows.map((r) => ({ g: gi, name: r[0], lo: r[1], hi: r[2], v: r[3], band: r[4], o: r[5] ?? {} })));
+const REL_ADJ = { 경계심: 30, "감정 표현": 38, 장난기: 44 };   // 선생님 앞 보정값(② 화면과 같은 값)
+const badge = (o) => `${o.nu ? ` <em class="rc-new">새</em>` : ""}${o.pin ? ` <i class="rc-pin" title="직접 고정">📌</i>` : ""}${o.est ? ` <em class="rc-est">추정</em>` : ""}`;
+const miniBar = (a) => { const l = Math.min(a.v, 50), w = Math.abs(a.v - 50); return `<span class="rc-mbar ${a.o.est ? "est" : ""}"><u></u><s style="left:${l}%;width:${w}%"></s><i style="left:${a.v}%"></i></span>`; };
+
+// A 레이더
+const radar = (rel) => {
+  const N = FLAT.length, cx = 170, cy = 150, R = 100;
+  const pt = (i, v) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / N, r = (v / 100) * R; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+  const ring = (v, cls) => `<polygon class="${cls}" points="${FLAT.map((_, i) => pt(i, v).join(",")).join(" ")}"/>`;
+  const spokes = FLAT.map((_, i) => { const [x, y] = pt(i, 100); return `<line class="sp" x1="${cx}" y1="${cy}" x2="${x}" y2="${y}"/>`; }).join("");
+  const poly = (vals, cls) => `<polygon class="${cls}" points="${vals.map((v, i) => pt(i, v).join(",")).join(" ")}"/>`;
+  const dots = FLAT.map((a, i) => { const [x, y] = pt(i, a.v); return `<circle data-ax="${i}" class="dt ${a.o.est ? "est" : ""} ${strong(a.v) ? "st" : ""}" cx="${x}" cy="${y}" r="${strong(a.v) ? 5 : 3.5}"><title>${a.name} ${a.v} · ${pole(a.lo, a.hi, a.v)}</title></circle>`; }).join("");
+  const labels = FLAT.map((a, i) => { const [x, y] = pt(i, 128), anc = Math.abs(x - cx) < 8 ? "middle" : x > cx ? "start" : "end";
+    return `<text data-ax="${i}" class="lb g${a.g} ${strong(a.v) ? "st" : ""} ${i === axSel ? "sel" : ""}" x="${x}" y="${y}" text-anchor="${anc}"><tspan x="${x}" dy="-2">${a.name}</tspan><tspan class="pw" x="${x}" dy="13">${pole(a.lo, a.hi, a.v)} ${a.v}</tspan></text>`; }).join("");
+  const relVals = FLAT.map((a) => REL_ADJ[a.name] ?? a.v);
+  return `<div class="rc-radar"><svg viewBox="-50 0 440 300" role="img" aria-label="성향 10축 레이더">
+      ${ring(100, "rg")}${ring(75, "rg")}${ring(50, "rg mid")}${ring(25, "rg")}${spokes}
+      ${poly(FLAT.map((a) => a.v), "me")}${rel ? poly(relVals, "rel") : ""}${dots}${labels}</svg>
+    <div class="rc-rleg"><span class="g0">● 관계·표현</span><span class="g1">● 마음·태도</span><span class="rb-muted">가운데 = 낮은 쪽 · 바깥 = 높은 쪽 · 굵은 링 = 보통</span>
+      <button class="rc-chipbtn ${rel ? "on" : ""}" data-relov>${av("선생님", C.선생님)} 선생님 앞 겹쳐 보기</button></div></div>`;
+};
+// B 타일
+const tiles = () => AX.map(([g, rows], gi) => `<h5 class="rc-th">${g}</h5><div class="rc-tiles">${FLAT.filter((a) => a.g === gi).map((a) => `
+  <button class="rc-tile ${strong(a.v) ? "st" : ""} g${a.g}" title="${a.band}"><small>${a.name}${badge(a.o)}<em>${a.v}</em></small><b>${pole(a.lo, a.hi, a.v)}</b>${miniBar(a)}</button>`).join("")}</div>`).join("");
+// C 뚜렷한 것만
+const focus = () => {
+  const st = FLAT.filter((a) => strong(a.v)).sort((x, y) => Math.abs(y.v - 50) - Math.abs(x.v - 50)), rest = FLAT.filter((a) => !strong(a.v));
+  return `<div class="rc-focus">${st.map((a) => `<div class="rc-fx g${a.g}"><div class="h"><small>${a.name}${badge(a.o)}</small><b>${pole(a.lo, a.hi, a.v)}</b><em>${a.v}</em></div>${miniBar(a)}<p>${a.band}</p></div>`).join("")}</div>
+    <div class="rc-rest"><small class="rb-muted">보통 근처 ${rest.length}개</small>${rest.map((a) => `<span class="rc-rchip" title="${a.band}">${a.name} <b>${pole(a.lo, a.hi, a.v)}</b> <em>${a.v}</em>${badge(a.o)}</span>`).join("")}</div>`;
+};
+// D 지금(막대)
+const bars = () => `<div class="rc-axg rb-wk3-axes">${AX.map(([g, rows]) => `<h5>${g}</h5>${rows.map(axRow).join("")}`).join("")}</div>`;
+
+let tview = "radar", relOv = false, axSel = -1;
+// 확정 조합(12-04): 레이더 + 아래 칩 줄(뚜렷한 축 먼저 · 보통 근처는 흐리게) · 축/칩을 누르면 설명 한 줄 · '막대로 보기'는 정확한 값이 필요할 때
+const axDetail = () => { const a = FLAT[axSel]; if (!a) return `<p class="rc-axd rb-muted">축이나 칩을 누르면 설명이 나와요.</p>`;
+  return `<div class="rc-axd on"><b>${a.name}${badge(a.o)}</b><span>${a.lo} ↔ ${a.hi}</span>${miniBar(a)}<em>${pole(a.lo, a.hi, a.v)} · ${a.v}</em><p>${a.band}</p></div>`; };
+const chips = () => { const idx = FLAT.map((a, i) => i), st = idx.filter((i) => strong(FLAT[i].v)).sort((x, y) => Math.abs(FLAT[y].v - 50) - Math.abs(FLAT[x].v - 50)), rest = idx.filter((i) => !strong(FLAT[i].v));
+  const c = (i, cls) => { const a = FLAT[i]; return `<button data-ax="${i}" class="rc-xchip ${cls} g${a.g} ${i === axSel ? "sel" : ""}"><small>${a.name}</small><b>${pole(a.lo, a.hi, a.v)}</b><em>${a.v}</em>${a.o.est ? `<em class="rc-est">추정</em>` : ""}</button>`; };
+  return `<div class="rc-xchips"><span class="lab">뚜렷한 축 ${st.length}</span>${st.map((i) => c(i, "st")).join("")}</div><div class="rc-xchips"><span class="lab">보통 근처 ${rest.length}</span>${rest.map((i) => c(i, "mu")).join("")}</div>`; };
+const traitBody = () => tview === "bars" ? bars() : radar(relOv) + axDetail() + chips();
+
+// 성격 한 줄 3안: quote(인용 카드) · type(유형 이름표) · words(낱말이 축과 이어짐). 같은 조합표에서 나온 글
+let oneV = "type";
+const ONE = { type: "숨기는 순정파", parts: [["티는 안 나는데", 2], [", 한번 마음 주면 ", -1], ["안 떠나는", 7], [" 타입. ", -1], ["말 대신 챙겨 줘요", 4], [".", -1]] };
+const oneWords = () => ONE.parts.map(([t, i]) => i < 0 ? t : `<button data-ax="${i}" class="rc-kw g${FLAT[i].g} ${i === axSel ? "sel" : ""}" title="${FLAT[i].name} ${FLAT[i].v}">${t}</button>`).join("");
+const oneActs = `<span class="rc-oacts"><button class="rc-ib" title="고치기" aria-label="고치기">✎</button><button class="rc-ib" title="고정" aria-label="고정">📌</button></span>`;
+const oneSw = () => `<span class="rc-osw">${[["type", "이름표"], ["quote", "인용"], ["words", "낱말 연결"]].map(([k, l]) => `<button data-onev="${k}" class="${k === oneV ? "on" : ""}">${l}</button>`).join("")}</span>`;
+// 확정(12-04): 낱말 연결 + 위에 성향 이름. 낱말을 누르면 그 축이 선택된다
+const oneLine = () => `<div class="rc-owords"><span class="nm"><small>성격 유형</small><b>${ONE.type}</b></span><p>${oneWords()}</p>${oneActs}</div>`;
+const traitBox = () => `
+  <div class="rb-wk2-ch"><b><span class="rb-pb-ic" aria-hidden="true">🎚️</span>성향 · 10</b>${ann("확정: 레이더 + 칩 줄")}<span style="flex:1"></span>
+    <button class="rb-btn sm" data-tv="${tview === "bars" ? "radar" : "bars"}">${tview === "bars" ? "레이더로 보기" : "막대로 보기"}</button><button class="rb-btn sm">고치기</button></div>
+  <p class="rb-muted rb-pb-boxsub">끝으로 갈수록 뚜렷해요 · 📌 직접 고정 · <span class="rc-est">추정</span> 관찰 전 임시값 · 축을 누르면 설명</p>
+  <div data-one>${oneLine()}</div>
+  <div data-tbody>${traitBody()}</div>
+  `;
+
+/* ── ② 연애·모순 ── */
+const STAGE = ["의식", "눈길", "궁금함", "호감", "설렘", "끌림", "좋아함", "빠져듦", "사랑", "깊은 사랑"];
+const STAGE_LINE = ["상대를 처음 의식함 · 아직 아무 감정 없음", "자꾸 눈이 감 · 본인은 모름", "상대가 뭘 하는지 궁금해짐", "같이 있으면 편함 · 먼저 말을 검", "작은 일에도 기분이 오르내림", "곁에 있고 싶어 핑계를 만듦", "좋아한다는 걸 본인이 앎 · 숨기려 함", "하루가 상대 중심으로 돎", "상대를 위해 자기 것을 내어 줌", "상대 없는 미래를 생각 못 함"];
+const STATES = ["짝사랑", "엇갈림", "서로", "연인 · 설렘", "연인 · 익숙", "연인 · 안정", "연인 · 권태"];
+const PAIRS = {
+  선생님: {
+    me: 7, you: 6, state: "엇갈림", stateWhy: "서로 6~7인데 시로코는 ‘그냥 학생으로 봐’라고 믿어요",
+    guide: [["단계 7", "좋아한다는 걸 본인이 앎 · 숨기려 함", "단계 표"], ["엇갈림", "상대 호의를 일부러 낮춰 읽음 · 확인하려 들지 않음", "상태 표"], ["감정 표현↓", "말로는 부정, 귀 끝·시선으로만 샘", "성격 문구 · 높은 단계"], ["다정함↑", "기억해 둔 걸 아무렇지 않은 척 챙김", "성격 문구 · 높은 단계"]],
+    mods: [["경계심", 52, 30, "−22 · 너한테만 3번"], ["감정 표현", 22, 38, "+16 · 친밀도 8"], ["장난기", 30, 44, "+14 · 우리끼리 농담 1"]],
+    contra: { surf: "무덤덤 · 할 말만 함", deep: "선생님 옆자리를 늘 비워 둠", when: "선생님이 다른 학생을 칭찬할 때", bel: "임무가 먼저", want: "순찰을 핑계로 둘이 있고 싶음", stage: 1 },
+    exc: [["먼저 손 안 내밂", "순찰 중 선생님 손을 먼저 잡음", "“…길 미끄러워.”", 38, 3], ["말수 적음", "선생님 앞에서만 오늘 있었던 일을 길게 말함", "“그리고 또… 아, 미안. 말 많았지.”", 31, 2], ["남의 물건 안 챙김", "선생님 커피에 시럽 두 번을 미리 넣어 둠", "", 27, 1]],
+    guess: ["‘그냥 성실한 학생’이라고 봐", "6 · 끌림 — 핑계를 만들어 곁에 있으려 함"], guessWhy: "자신감↓ · 눈치↓ → 비관 쪽으로 착각",
+    firsts: [["처음 이름으로 부름", 12, "“선생님… 아니, 저기.”"], ["먼저 연락함", 27, "새벽 순찰 사진 한 장"], ["손잡기 (시로코가 먼저)", 38, ""], ["반말", null, "아직 · 단계 8 전엔 건너뛰지 않아요"]],
+    unsaid: [["같이 있어서 좋았어", 38, "헤어질 때 삼킴"], ["다른 애 칭찬하지 마", 40, "입 밖에 낼 뻔함"]],
+    noted: ["커피에 시럽 두 번", "비 오는 날 두통이 있음", "펭귄 열쇠고리를 좋아함"],
+    jokes: ["자전거 뒷자리 요금 = 컵라면 하나"],
+    tells: [["귀 끝이 빨개짐", "관찰 4번"], ["대답 전 머리끈을 만짐", "성격에서 뽑음"], ["시선을 창밖으로 돌림", "관찰 2번"]],
+    world: { tension: "순찰 중(임무) ↔ 둘만 있고 싶음", who: "주변에 호시노 — 눈치 82, 먼저 알아챌 수 있어요", pct: 18, last: "#41 노노미가 교실 문을 열고 들어옴" },
+    awk: "#38 손잡기 뒤 다음 장면 어색함 — 지나감(#39)",
+  },
+  호시노: {
+    me: 2, you: 5, state: "짝사랑", stateWhy: "호시노가 3칸 더 높아요 (호시노 → 시로코)",
+    guide: [["단계 2", "자꾸 눈이 감 · 본인은 모름", "단계 표"], ["짝사랑(상대)", "상대 호의를 선배의 장난으로 받아넘김", "상태 표"], ["눈치↓", "호시노의 신호를 전혀 못 알아챔", "성격 문구 · 낮은 단계"]],
+    mods: [["경계심", 52, 46, "−6 · 친밀도 6"], ["장난기", 30, 36, "+6 · 선배라서 받아 줌"]],
+    contra: { surf: "선배를 귀찮아함", deep: "선배가 없으면 순찰 경로를 바꿈", when: "호시노가 결석한 날", bel: "", want: "", stage: 0 },
+    exc: [["남 걱정 안 함", "호시노 낮잠 자리에 담요를 덮어 줌", "", 22, 1]],
+    guess: ["‘놀리기 좋은 후배’라고 봐", "5 · 설렘 — 장난 속에 진심을 섞음"], guessWhy: "눈치↓ → 호의를 장난으로 읽음",
+    firsts: [["처음 같이 낮잠", 22, ""], ["먼저 연락함", null, "아직"]],
+    unsaid: [], noted: ["낮잠은 옥상 물탱크 그늘"], jokes: [],
+    tells: [["귀 끝이 빨개짐", "관찰 4번"]],
+    world: { tension: "아직 없어요 · 단계가 낮아요", who: "", pct: 0, last: "" },
+    awk: "",
+  },
+};
+const CSTEP = ["숨김", "새어 나옴", "남이 눈치챔", "들킴·맞닥뜨림", "받아들임 / 무너짐"];
+const CDIR = ["아직 겉으로 드러나지 않게", "살짝 새어 나와도 돼요 · 아직 들키면 안 돼요", "주변 인물이 먼저 알아챌 수 있어요", "맞닥뜨리면 피하거나 인정해요 · 한 턴에 풀지 않기", "받아들이거나 무너진 뒤의 모습"];
+const card = (ic, col, title, sub, body, act = "") => `<section class="rb-wk2-card" style="--k:${col}"><div class="rb-wk2-ch"><b><span class="rb-pb-ic" aria-hidden="true">${ic}</span>${title}</b><span style="flex:1"></span>${act}</div>${sub ? `<p class="rb-muted rb-pb-boxsub">${sub}</p>` : ""}${body}</section>`;
+const q = (t) => t ? `<q>${t.replace(/[“”]/g, "")}</q>` : "";
+
+const relView = (k) => {
+  const d = PAIRS[k], mx = d.me, yx = d.you;
+  const cells = STAGE.map((s, i) => `<i class="${i < mx ? "me" : ""} ${i < Math.min(mx, yx) ? "both" : ""} ${i === mx - 1 ? "now" : ""}" title="${i + 1} ${s} — ${STAGE_LINE[i]}"></i>`).join("");
+  const pos = (v) => `${(v - 0.5) * 10}%`;
+  const ladder = card("💗", "#ff8cc0", "호감 사다리", "0~10 · 양쪽 값을 같이 봐요 · 칸을 누르면 그 단계 지침", `
+    <div class="rc-row">${STATES.map((s) => `<span class="rc-badge ${s === d.state ? "on" : ""}">${s}</span>`).join("")}</div>
+    <p class="rc-hint">지금 <em>${d.state}</em> · ${d.stateWhy}</p>
+    <div class="rc-lad">
+      <span class="rc-mk top" style="left:${pos(mx)}">${av("시로코", C.시로코)} 시로코 → ${k} <b>${mx} ${STAGE[mx - 1]}</b></span>
+      <div class="rc-cells">${cells}</div>
+      <div class="rc-nums">${STAGE.map((s, i) => `<span class="${i === mx - 1 ? "cur" : ""}">${i + 1}<em> ${s}</em></span>`).join("")}</div>
+      <span class="rc-mk bot" style="left:${pos(yx)}">${av(k, C[k])} ${k} → 시로코 <b>${yx} ${STAGE[yx - 1]}</b></span>
+    </div>
+    <div class="rc-row" style="justify-content:space-between"><span class="rc-gap">온도차 <b>${Math.abs(mx - yx)}</b>칸 · ${mx > yx ? "시로코가 더 앞서요" : mx < yx ? `${k}가 더 앞서요` : "같아요"}</span><button class="rb-btn sm">값 고치기</button></div>
+    <details class="rc-fold" open><summary>이번 응답에 넣는 지침 (겹쳐 만듦) ${ann("④ 단계 × 상태 × 성격")}</summary>
+      <div class="rc-guide">${d.guide.map(([a, b, s]) => `<div><b>${a}</b> ${b}<span class="src">· ${s}</span></div>`).join("")}</div>
+      <p class="rc-hint">자주 나오는 조합은 손으로 쓴 전용 문구가 먼저 쓰이고, 없을 때만 이렇게 겹쳐요. 단계·상태가 바뀔 때만 글이 바뀌어요.</p>
+    </details>`);
+  const mods = card("🪞", "#7fb8ff", `${k} 앞에서의 성격`, "기본 수치 + 이 관계 보정 · 인물 자체 성격은 그대로예요", `
+    <div class="rc-mods">${d.mods.map(([n, b, a, why]) => { const lo = Math.min(a, b), hi = Math.max(a, b); return `<div class="rc-mod"><span>${n}</span><span class="tr"><s style="left:${lo}%;width:${hi - lo}%"></s><i class="base" style="left:${b}%" title="기본 ${b}"></i><i class="adj" style="left:${a}%" title="${k} 앞 ${a}"></i></span><em>${b} → <b>${a}</b> <span class="rb-muted">${why}</span></em></div>`; }).join("")}</div>`);
+  const c = d.contra;
+  const contra = card("🧩", "#9a7cff", "모순", `겉과 속이 어긋나는 곳 · 지금 ${CSTEP[c.stage]} 단계`, `
+    <div class="rc-row"><span class="rc-type">겉 ↔ 속</span></div>
+    <div class="rc-pair"><div><small>겉</small>${c.surf}</div><i>↔</i><div><small>속</small>${c.deep}</div></div>
+    <p class="rc-hint">드러나는 계기 · ${c.when}</p>
+    ${c.bel ? `<div class="rc-row" style="margin-top:10px"><span class="rc-type">신념 ↔ 욕망</span></div><div class="rc-pair"><div><small>신념</small>${c.bel}</div><i>↔</i><div><small>욕망</small>${c.want}</div></div>` : ""}
+    <div class="rc-steps">${CSTEP.map((s, i) => `<span class="${i < c.stage ? "done" : i === c.stage ? "cur" : ""}">${s}</span>`).join("")}</div>
+    <p class="rc-hint">장면 방향 · <em>${CDIR[c.stage]}</em> ${ann("⑤ 단계마다 방향만")}</p>
+    <details class="rc-fold"><summary>함께 묶인 기존 기록 2개</summary>
+      <ul class="rc-ul"><li><span class="rc-type">감정 ↔ 감정</span><span class="t">반가움과 서운함이 섞임 <small>섞인 마음(mixedheart) · #40</small></span></li><li><span class="rc-type">말 ↔ 속마음</span><span class="t">“괜찮아” ↔ 사실은 기다렸음 <small>feel| 줄 · #36</small></span></li></ul></details>`, `<button class="rb-btn sm">⋯</button>`);
+  const exc = card("✨", "#f5c451", `‘${k}한테만’`, "자기 성향과 반대로 한 일 · 쌓일수록 숨기기 어려워져요", `
+    <ul class="rc-ul">${d.exc.map(([usual, did, quote, n, cnt]) => `<li><span class="rc-cnt ${cnt >= 3 ? "hot" : ""}">${cnt}</span><span class="t"><b>${did}</b>${quote ? ` ${q(quote)}` : ""}<small>평소: ${usual}${cnt >= 3 ? " · <b>본인도 의식하기 시작</b>" : ""}</small></span><span class="n">#${n}</span></li>`).join("")}</ul>`);
+  const guess = card("🎭", "#7fb8ff", "착각", d.guessWhy, `
+    <div class="rc-vs"><div><small>시로코가 믿는 것 · ${k}는 나를</small><b>${d.guess[0]}</b></div><div class="real"><small>실제 · ${k} → 시로코</small><b>${d.guess[1]}</b></div></div>`);
+  const firsts = card("🌱", "#3fcfa6", "처음들", "인물이 기억해요 · 단계를 건너뛰지 않게 막아요", `
+    <ol class="rc-tl">${d.firsts.map(([t, n, note]) => `<li class="${n == null ? "todo" : ""}">${t}${n != null ? `<small>#${n}</small>` : ""}${note ? `<small>${note}</small>` : ""}</li>`).join("")}</ol>`);
+  const small = card("💬", "#e08bff", "하지 못한 말 · 기억해 둔 것", "", `
+    ${d.unsaid.length ? `<ul class="rc-ul">${d.unsaid.map(([t, n, note]) => `<li><span class="t">${q(t)}<small>${note}</small></span><span class="n">#${n}</span></li>`).join("")}</ul>` : `<p class="rc-ghost">아직 삼킨 말이 없어요.</p>`}
+    <div class="rc-row" style="margin-top:10px"><span class="rc-type">기억해 둔 것</span></div>
+    <div class="rc-tells">${d.noted.map((t) => `<span>${t}</span>`).join("")}</div>
+    ${d.jokes.length ? `<div class="rc-row" style="margin-top:10px"><span class="rc-type">우리끼리 농담</span></div><div class="rc-tells">${d.jokes.map((t) => `<span>${t}</span>`).join("")}</div>` : ""}`);
+  const tells = card("👂", "#ff9ac4", "몸의 신호", "새어 나옴 단계에서 장면에 써요", `<div class="rc-tells">${d.tells.map(([t, s]) => `<span>${t}<small>${s}</small></span>`).join("")}</div>`);
+  const w = d.world;
+  const world = card("🌧️", "#ffb36b", "상황과의 모순", "장면 조건과 마음이 부딪히는 곳", `
+    <p class="rc-hint" style="margin-top:0">이번 장면의 긴장 · <em>${w.tension}</em></p>
+    ${w.who ? `<p class="rc-hint">👀 주변의 눈 · ${w.who}</p>` : ""}
+    <div class="rc-world"><span class="t"><b>‘하필 그때’</b><small>${w.last ? `지난번: ${w.last}` : "무르익으면 켜져요"}</small><small>자동 · 긴장과 단계로 정해요 · 다시 요청해도 같은 결과</small></span><span class="rc-pct">${w.pct}%<small> 이번 장면</small></span><button class="rb-btn sm" data-goset>설정</button></div>
+    ${d.awk ? `<p class="rc-hint">😳 다음 날 어색함 · ${d.awk}</p>` : ""}`);
+  return `<div class="rc-grid">
+    <div class="full">${ladder}</div>
+    ${mods}${guess}
+    <div class="full">${contra}</div>
+    ${exc}${world}
+    ${firsts}${small}
+    <div class="full">${tells}</div>
+  </div>`;
+};
+
+const relSection = (k = "선생님") => `
+  <div class="rc">
+    <div class="rc-pick"><span class="lab">상대</span>${Object.keys(PAIRS).map((n) => `<button data-pk="${n}" class="${n === k ? "on" : ""}">${av(n, C[n])}${n}</button>`).join("")}${ann("상대 고르기 뒤에 붙는 묶음")}</div>
+    <p class="rc-ghost">↑ 여기엔 지금 있는 관계 카드(호칭·말투 · 관계 연표 · 갈등 · 오해…)가 그대로 있어요. 아래가 새로 붙는 <b>연애·모순</b> 묶음이에요.</p>
+    <h4 class="rb-sub-h" style="margin:4px 0 0">💘 연애·모순 · 시로코 ↔ <span data-pn>${k}</span></h4>
+    <div data-rv>${relView(k)}</div>
+  </div>`;
+
+/* ── 끼우기 ── */
+function patch() {
+  const ax = $(".rb-wk3-axescard");
+  if (ax && !ax.dataset.rc) { ax.dataset.rc = 1; ax.innerHTML = traitBox();
+    ax.addEventListener("click", (e) => {
+      const tv = e.target.closest("[data-tv]"), ov = e.target.closest("[data-relov]"), sel = e.target.closest("[data-ax]");
+      if (tv) { tview = tv.dataset.tv; tv.dataset.tv = tview === "bars" ? "radar" : "bars"; tv.textContent = tview === "bars" ? "레이더로 보기" : "막대로 보기"; }
+      if (ov) relOv = !relOv;
+      if (sel) axSel = +sel.dataset.ax === axSel ? -1 : +sel.dataset.ax;
+      const ov2 = e.target.closest("[data-onev]"); if (ov2) oneV = ov2.dataset.onev;
+      if (tv || ov || sel) ax.querySelector("[data-tbody]").innerHTML = traitBody();
+      if (ov2 || sel) ax.querySelector("[data-one]").innerHTML = oneLine();
+    }); }
+  const rel = $('.rb-sub-sec[data-sid="rel"]');
+  if (rel && !rel.dataset.rc) {
+    rel.dataset.rc = 1;
+    rel.querySelector(".rb-wk2-pane").innerHTML = relSection();
+    rel.querySelector(".rb-sub-h").textContent = "관계 · 연애·모순";
+    rel.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-pk]");
+      if (b) { rel.querySelectorAll("[data-pk]").forEach((x) => x.classList.toggle("on", x === b)); rel.querySelector("[data-pn]").textContent = b.dataset.pk; rel.querySelector("[data-rv]").innerHTML = relView(b.dataset.pk); }
+      if (e.target.closest("[data-goset]")) openSet();
+    });
+  }
+}
+// 설정 창은 앱 바깥에 있어서 앱 테마 변수(--rb-*)·글꼴을 복사해 온다
+const openSet = () => {
+  const src = $(".rb-wk2-card") ?? $(".rb-mem2-main"), el = $("#rc-set");
+  if (src) { const cs = getComputedStyle(src);
+    for (const n of ["text", "sub", "mute", "win", "surf", "surf2", "panel", "line", "line2", "line3", "acc", "acc-grad", "acc-soft", "on-acc", "warn", "r2", "r3", "shadow"]) { const v = cs.getPropertyValue("--rb-" + n); if (v) el.style.setProperty("--rb-" + n, v); }
+    el.style.fontFamily = cs.fontFamily; el.style.color = cs.getPropertyValue("--rb-text"); }
+  el.classList.add("open");
+};
+$("#rc-set").addEventListener("click", (e) => {
+  if (e.target.id === "rc-set" || e.target.closest("[data-close]")) $("#rc-set").classList.remove("open");
+  const sb = e.target.closest(".rb-switch"); if (sb) sb.setAttribute("aria-checked", String(sb.getAttribute("aria-checked") !== "true"));
+  const sg = e.target.closest("[data-seg] button");
+  if (sg) { sg.parentElement.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === sg));
+    if (sg.parentElement.hasAttribute("data-wseg")) { const i = [...sg.parentElement.children].indexOf(sg); $("[data-wrange]").hidden = i !== 1; $("[data-wauto]").hidden = i !== 0; } }
+});
+$("[data-wrange] input").addEventListener("input", (e) => { $("[data-wv]").textContent = e.target.value + "%"; });
+
+const goTab = async (t) => {
+  document.querySelector(`.rb-wk2-tab[data-t="${t}"]`)?.click(); await wait(250); patch();
+  const tgt = t === "base" ? $(".rb-wk3-axescard") : $('.rb-sub-sec[data-sid="rel"]');
+  tgt?.scrollIntoView({ behavior: "smooth", block: "start" });
+};
+document.querySelectorAll("#rc-bar [data-go]").forEach((b) => b.onclick = async () => {
+  document.querySelectorAll("#rc-bar [data-go]").forEach((x) => x.classList.toggle("on", x === b));
+  if (b.dataset.go === "set") { await goTab("rel"); openSet(); } else { $("#rc-set").classList.remove("open"); goTab(b.dataset.go); }
+});
+$("#rc-bar [data-ann]").onclick = (e) => { const off = document.body.classList.toggle("rc-noann"); e.target.textContent = off ? "설명표 켜기" : "설명표 끄기"; };
+
+(async () => {
+  await window.bootApp({ "rbm:seenVersion:v1": "9.9.9", "rbm:ui:v1": JSON.stringify({ promptIntroDone: true, tourDone: true, tourVer: 99, onboardDone: true, simpleNoticeDone: true, theme: { mode: "dark" } }) }, { memory: true, story: true, mods: true });
+  await wait(900);
+  $("#rb-home-memory")?.click(); await wait(500);
+  $(".rb-hubrow.k-memory")?.click(); await wait(900);
+  [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "위키")?.click(); await wait(700);
+  [...document.querySelectorAll("button")].find((b) => b.textContent.includes("인물 위키 열기"))?.click();
+  for (let i = 0; i < 40 && !$(".rb-wk3-axescard"); i++) await wait(150);
+  let t = 0; new MutationObserver(() => { clearTimeout(t); t = setTimeout(patch, 30); }).observe(document.body, { childList: true, subtree: true });
+  patch();
+  const h = location.hash.slice(1);
+  if (h) document.querySelector(`#rc-bar [data-go="${h === "settings" ? "set" : h}"]`)?.click();
+  else goTab("base");
+})();
+</script>

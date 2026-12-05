@@ -182,3 +182,16 @@ test("신고 #50 건의: '이 채팅에서 사용'은 이 채팅만 끈다(같�
   setMemoryForChat(old, "b", "c1", true);
   assert.equal(memoryState(old, "b", "c1").on, true);
 });
+
+// 12-04 제보: 장기기억 탭에서 '이 채팅에서 사용'을 꺼도 인물 위키 호출(고르기·정리 노트·자동 기록·복구)이 계속 나갔다
+test("이 채팅만 끄면 기억도 인물 위키도 꺼진다(다른 채팅·전체는 그대로)", () => {
+  const idx = migrateIndex({ settings: { flow: { on: true }, potMode: true, inject: { on: true } }, bots: {}, chats: {} });
+  setMemoryForChat(idx, "b1", "c1", false);
+  assert.deepEqual(potState(idx, "b1", "c1"), { on: false, reason: "chat-off" });
+  assert.equal(memoryState(idx, "b1", "c1").on, false);
+  assert.equal(potState(idx, "b1", "c2").on, true, "같은 봇 다른 채팅은 그대로");
+  assert.equal(potState(idx, "b1").on, true, "채팅을 모르면 봇 기준");
+  assert.equal(comboOf(idx, "b1", "c1"), "none");
+  setMemoryForChat(idx, "b1", "c1", true);
+  assert.equal(potState(idx, "b1", "c1").on, true);
+});

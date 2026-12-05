@@ -10,6 +10,7 @@ export function removePairMemory(folder, aNames, bNames) {
   for (const [k, v] of Object.entries(folder?.ties ?? {})) if (pair(v?.a, v?.b)) { delete folder.ties[k]; n++; }
   for (const [k, v] of Object.entries(folder?.lovers ?? {})) if (v && typeof v === "object" && pair(v.a, v.b)) { delete folder.lovers[k]; n++; }   // 직접 지정한 애인
   for (const key of ["bonds", "rifts"]) if (Array.isArray(folder?.[key])) { const keep = folder[key].filter((x) => !pair(x?.a, x?.b)); n += folder[key].length - keep.length; folder[key] = keep; }   // 둘만의 추억·갈등
+  for (const [k, v] of Object.entries(folder?.romance?.pairs ?? {})) if (pair(v?.a, v?.b)) { delete folder.romance.pairs[k]; n++; }   // 12-04 모순 엔진 쌍 기록(너한테만·착각·처음들…)
   return n;
 }
 // 위키: a 문서에서 b를 대상으로 한 절·수치, b 문서에서 a를 대상으로 한 절·수치를 뺀다. 문서가 없으면 그쪽은 건너뛴다.
