@@ -12,6 +12,7 @@ import { nsfwCard, nsfwStatusCard, nsfwTempCard, nsfwTagsCard } from "./nsfwcard
 import { adultCandCard, userAdultCard } from "./adultcands.js";
 import { userCycleState, userCycleText, userFemale } from "../../../engine/usercycle.js";
 import { cyclePaused } from "../../../engine/cyclegender.js";
+import { pregEditRow } from "./pregeditui.js";   // 12-05 임신 상태 직접 바꾸기
 import { marksCard, compatCard, statusCard, fertilityCard, outfitCard, raceCard, diaryCard } from "./extracards.js";   // 0.3.22 몸 흔적·궁합
 import { subTabs } from "./subtabs.js";
 import { charPortrait, autoPortrait } from "../../../data/charimg.js";
@@ -534,7 +535,8 @@ export function personTabs(env, parts) {
     if (selfNames.some((n) => n === "{{user}}" || userKeySet(uNames).has(String(n).toLowerCase().replace(/\s+/g, "")))) {   // 11-22: 나의 위키 문서가 있어도 같은 유저 칸
       setUserNsfwNames(uNames);
       const ud = userNsfwDoc(), us = env.cycleOn ? userCycleState(env.folder) : null;
-      const myCyc = us ? (lay ? cycleViz(us) : null) ?? h("div", { class: "rb-mem-cycle", role: "note" }, h("b", null, "월경·임신 "), userCycleText(env.folder).replace(/\n/g, " · ")) : env.cycleOn && userFemale(env.folder) ? note("다음 응답부터 나의 월경 주기를 따라가요.") : null;
+      const myCyc0 = us ? (lay ? cycleViz(us) : null) ?? h("div", { class: "rb-mem-cycle", role: "note" }, h("b", null, "월경·임신 "), userCycleText(env.folder).replace(/\n/g, " · ")) : env.cycleOn && userFemale(env.folder) ? note("다음 응답부터 나의 월경 주기를 따라가요.") : null;
+      const myCyc = myCyc0 && us ? h("div", null, myCyc0, pregEditRow(env, ud, us)) : myCyc0;
       return sub2("nsfw", [
         { id: "state", label: "상태", icon: "🌡️", hint: "성욕 게이지·피로·경험·월경·임신", render: () => pane(lustCard(env, card, ud, { after: fertilityCard(env, card, ud), cycle: myCyc })) },
         { id: "taste", label: "취향", icon: "🫦", hint: "프로필·잠자리·후보·태그", render: () => pane(nsfwCard(env, card, ud), humanCard(env, card, ud, "ext"), userAdultCard(env, card, ud), nsfwTagsCard(env, card, ud)) },
@@ -544,7 +546,7 @@ export function personTabs(env, parts) {
     if (!doc) return pane(nsfwStatusCard(env, card, doc), cycCard, adultCandCard(env, card, doc), nsfwCard(env, card, doc), nsfwTempCard(env, card, doc), nsfwTagsCard(env, card, doc));
     const zn = (env.folder?.nsfw?.[doc.id]?.zones ?? []).length;
     const el = sub2("nsfw", [
-      { id: "state", label: "상태", icon: "🌡️", hint: "성욕 게이지·피로·경험·월경·임신", render: () => pane(nsfwStatusCard(env, card, doc), lustCard(env, card, doc, { after: fertilityCard(env, card, doc), cycle: cv ?? cyc ?? h("div", null, note(env.cycleOn ? "아직 월경·임신 기록이 없어요. 다음 응답부터 이야기 속 날짜로 따라가요." : "‘월경·임신 기록’이 꺼져 있어 월경 주기를 따라가지 않고 임신도 굴리지 않아요."), cycOn()) }), compareCard(env, card, doc)) },
+      { id: "state", label: "상태", icon: "🌡️", hint: "성욕 게이지·피로·경험·월경·임신", render: () => pane(nsfwStatusCard(env, card, doc), lustCard(env, card, doc, { after: fertilityCard(env, card, doc), cycle: (cv ?? cyc) ? h("div", null, cv ?? cyc, paused ? null : pregEditRow(env, doc, cycleState())) : h("div", null, note(env.cycleOn ? "아직 월경·임신 기록이 없어요. 다음 응답부터 이야기 속 날짜로 따라가요." : "‘월경·임신 기록’이 꺼져 있어 월경 주기를 따라가지 않고 임신도 굴리지 않아요."), cycOn()) }), compareCard(env, card, doc)) },
       { id: "taste", label: "취향", icon: "🫦", hint: "프로필·잠자리·후보·태그", render: () => pane(nsfwCard(env, card, doc), humanCard(env, card, doc, "ext"), adultCandCard(env, card, doc), nsfwTagsCard(env, card, doc)) },
       { id: "body", label: "몸", icon: "💋", hint: "성감대·몸 흔적", n: zn, render: () => pane(bodyCard(env, card, doc), marksCard(env, card, doc)) },
       { id: "compat", label: "궁합", icon: "💞", hint: "상대와 취향이 얼마나 맞는지", render: () => pane(compatCard(env, card, doc)) },

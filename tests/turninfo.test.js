@@ -149,3 +149,22 @@ test("신고 #80: 지난 메인 요청이 Gemini였으면 다음 요청부터 �
   const out = await t.beforeRequest(msgs, "model");
   assert.notDeepEqual(out.map((m) => m.content), msgs.map((m) => m.content), "Gemini로 알아 재배치가 켜짐");
 });
+
+// 12-05: 응답 끝에 뜨는 칩이 어림(앞부분 같음)만 보이고 실제 캐시는 안 보였다 → 요청 기록의 실제 캐시 %·토큰을 먼저
+test("12-05: 완료 칩에 요청 기록의 실제 캐시 %와 토큰이 보인다", async () => {
+  const mk = (tag) => { const e = { tag, at: {}, kids: [], text: "", html: "", up: null,
+    setAttribute: async (n, v) => { e.at[n] = v; }, setStyleAttribute: async () => {}, setInnerText: async (v) => { e.text = v; }, addEventListener: async () => {},
+    setInnerHTML: async (v) => { e.html = v; }, appendChild: async (c) => { c.up = e; e.kids.push(c); }, remove: async () => { if (e.up) e.up.kids = e.up.kids.filter((x) => x !== e); e.up = null; } }; return e; };
+  const body = mk("body"), all = (e) => [e, ...e.kids.flatMap(all)];
+  const root = { createElement: async (t) => mk(t), querySelector: async (q) => q === "body" || q === "head" ? body : all(body).find((e) => q === `[x-dusk="${e.at["x-dusk"]}"]`) ?? null };
+  const logs = [{ timestamp: 1100, url: "https://openrouter.ai/api/v1/chat/completions", body: JSON.stringify({ model: "google/gemini-4-argon", messages: [{ role: "user", content: "오늘은 같이 순찰 가자" }] }), response: JSON.stringify({ usage: { prompt_tokens: 9000, prompt_tokens_details: { cached_tokens: 8000 } } }) }];
+  const { api } = mem({ getRootDocument: async () => root, getDatabase: async () => ({}), getFetchLogs: async () => logs }); let now = 1000;
+  const t = createTurnInfo(api, { log: () => {}, now: () => now }); await t.start(); await t.setCallShow(true);
+  await t.beforeRequest([{ role: "user", content: "오늘은 같이 순찰 가자" }], "model");
+  now = 2000; await t.onOutput("시로코는 고개를 끄덕였다. 가방을 챙기며 문 쪽으로 걸어갔다."); await t.settle();
+  await new Promise((r) => setTimeout(r, 50));
+  const texts = all(body).map((e) => e.text).join("\n"), htmls = all(body).map((e) => e.html).join("\n");
+  assert.match(texts, /실제 캐시 89% \(8k\/9k\)/); assert.match(texts, /입력 9k · /);
+  assert.match(htmls, /입력 9,000토큰 중 8,000토큰을 캐시에서 읽었어요/);
+  await t.setCallShow(false);
+});

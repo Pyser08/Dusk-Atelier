@@ -30,6 +30,15 @@ export function applyCycleEvents(scope, events) {
   }
   return finish(scope, docs, changed);
 }
+// 12-05 임신 상태 직접 바꾸기: 문서 하나의 '월경·임신' 칸을 fn(상태) → 새 상태로 바꾼다(fn이 null이면 그대로). 이력 after도 맞춘다.
+export function editCycleDoc(scope, docId, fn) {
+  const doc = scope?.documents?.[docId], idx = doc?.sections?.findIndex(isCycleSection) ?? -1;
+  if (idx < 0) return { scope, changed: [] };
+  const next = fn(parseCycleBody(doc.sections[idx].body));
+  if (!next) return { scope, changed: [] };
+  const docs = { ...scope.documents, [docId]: { ...doc, sections: doc.sections.map((s, i) => (i === idx ? { ...s, body: formatCycleBody(next) } : s)) } };
+  return finish(scope, docs, [doc.title]);
+}
 // 바뀐 문서를 scope에 넣는다(마지막 이력 after도 같이 맞춰 '직접 고친 문서와 겹침'으로 멈추지 않게)
 function finish(scope, docs, changed) {
   if (!changed.length) return { scope, changed };

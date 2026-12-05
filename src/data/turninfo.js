@@ -9,7 +9,7 @@ import { readLogs, needleOf, withDuskSent } from "../engine/gemtail.js";
 import { onAux, mergeSide } from "../engine/auxlog.js";
 import { parseRollMarks } from "../engine/fairplay.js";
 import { moveVolatileAfterUser } from "../engine/provider/gemplan.js";
-import { estimateTokens, diceHtml, callHtml, fmtSec, fmtTokens, prefixInfo, cacheLine, promptParts, cacheCause } from "../engine/turninfo.js";
+import { estimateTokens, diceHtml, callHtml, fmtSec, fmtTokens, prefixInfo, cacheLine, promptParts, cacheCause, realPct } from "../engine/turninfo.js";
 
 export const DICE_SHOW_KEY = "dusk.ui.diceShow";   // 기본 꺼짐
 export const CALL_SHOW_KEY = "dusk.ui.callShow";   // 기본 꺼짐
@@ -130,8 +130,11 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
     if (!chip || !callShow) return;
     stopTick();
     const lore = loreLast?.(); const names = (lore?.entries ?? []).map((e) => esc(e.n)).filter(Boolean);
-    const cpct = rec.cache ? ` · 앞부분 같음 ${Math.round(rec.cache.ratio * 100)}%` : "";   // 2.4.1: 실제 캐시율이 아니다(공급자가 캐시를 안 쓰면 값이 그대로)
-    chipSet(`${rec.aux ? "보조" : "메인"} · ${rec.model || "모델"} · 완료 ${fmtSec(rec.lastAt - rec.startAt)} · 입력 약 ${fmtTokens(rec.inTok ?? 0)} · 출력 약 ${fmtTokens(rec.outTok ?? 0)}${cpct}`, `${rec.cache ? `<div style="margin-top:2px">앞부분 비교(실제 캐시 아님) · ${esc(cacheLine(rec.cache))}<br><span style='opacity:.7'>실제로 캐시에서 읽은 토큰·값은 응답 아래 ⚡ 상자(요청 기록)에 나와요. 앞부분이 같아도 공급자·모델이 캐시를 안 쓰면 값은 그대로예요.</span></div>` : ""}<div style="font-weight:700;margin-top:2px">들어간 로어북 ${names.length}개</div>${names.length ? names.map((n) => `<div>· ${n}</div>`).join("") : "<div style='opacity:.7'>없어요</div>"}`);
+    // 12-05: 요청 기록에서 읽은 실제 캐시(공급자가 알려 준 입력·캐시 토큰)가 있으면 그걸 먼저 보여 준다. 앞부분 같음 %는 어림이라 뒤로
+    const R = rec.real?.input > 0 ? rec.real : null;
+    const cpct = `${R ? ` · 실제 캐시 ${realPct(R)}% (${fmtTokens(R.cached)}/${fmtTokens(R.input)})` : ""}${rec.cache ? ` · 앞부분 같음 ${Math.round(rec.cache.ratio * 100)}%` : ""}`;   // 2.4.1: 앞부분 같음은 실제 캐시율이 아니다
+    const realRow = R ? `<div style="margin-top:2px"><b>실제 캐시 ${realPct(R)}%</b> · 입력 ${R.input.toLocaleString()}토큰 중 ${R.cached.toLocaleString()}토큰을 캐시에서 읽었어요 <span style='opacity:.7'>(모델이 알려 준 값)</span></div>` : "";
+    chipSet(`${rec.aux ? "보조" : "메인"} · ${rec.model || "모델"} · 완료 ${fmtSec(rec.lastAt - rec.startAt)} · 입력 ${R ? fmtTokens(R.input) : `약 ${fmtTokens(rec.inTok ?? 0)}`} · 출력 약 ${fmtTokens(rec.outTok ?? 0)}${cpct}`, `${realRow}${rec.cache ? `<div style="margin-top:2px">앞부분 비교(실제 캐시 아님) · ${esc(cacheLine(rec.cache))}${R ? "" : "<br><span style='opacity:.7'>실제 캐시 값은 요청 기록을 읽을 수 있을 때 여기와 응답 아래 ⚡ 상자에 나와요. 앞부분이 같아도 공급자·모델이 캐시를 안 쓰면 값은 그대로예요.</span>"}</div>` : ""}<div style="font-weight:700;margin-top:2px">들어간 로어북 ${names.length}개</div>${names.length ? names.map((n) => `<div>· ${n}</div>`).join("") : "<div style='opacity:.7'>없어요</div>"}`);
     clearTimeout(ui.hide); ui.hide = setTimeout(chipRemove, 15e3);
   }
 
