@@ -1,3 +1,10 @@
+## 2026-12-05 장기기억 1.2.1 배포 — 무작위 성인 항목이 성인 프로필에 안 들어가던 문제
+- 원인: 애드온 onTurn이 ensureProfiles(성인 프로필) → seedWikiNow(무작위 욕망·이상성향) 순서였고, 새 인물은 runCharacters가 성격+nsfw를 한 번에 만들어 무작위 항목이 들어갈 틈이 없었다. 기록기가 넣는 자리 글 '미확인'도 무작위 줄과 같이 남았다.
+- 고침: index.js 순서 seedWikiNow → ensureProfiles. ensureProfiles는 무작위가 켜져 있으면 runCharacters(nsfw:false) → seedWikiNow → runNsfw(저장본 프로필을 먼저 읽음). afterBackfill은 진행한 채팅이면 seed:false. engine/adultseed lines()가 '미확인'을 줄로 안 셈. nsfwcard regenerate는 무작위 성적 수치를 켰으면 있던 값/무작위 값 유지.
+- 같은 종류: 내 칸 자동 nsfw에 userAdultProfile 추가 · adultcands 반영·지우기·내 칸 지우기·무작위 뽑기 뒤에도 askRegen(nsfw 있을 때만) · seedLewd가 무작위 설정(opt)으로 rollAdult. tests/profileseed 12-05 두 개(옛 코드에서 실패 확인).
+- 안 고친 것: 무작위 항목은 저장본에만 넣어 작동 중 위키 저장이 덮을 수 있음(다음 턴 다시 넣는 장치 있음) · 내 칸은 처음 등장 무작위 없음(설계) · 성적 수치 roll은 성별 창을 안 씀(한 성별 항목을 거의 다 끄면 조금 다름).
+- e2e run-erosync-ui 원래 실패 2개(관계 온도 그래프·더보기 메뉴 파일) — HEAD에서도 같음.
+
 ## 2026-12-05 v2.4.2 · 장기기억 1.2.0 · 모듈 호환 0.1.9 · 스텔스 0.3.60 · 기억카드 0.1.17 배포
 - 배포 직전 추가: 🤰 임신 상태 직접 바꾸기(`engine/pregedit.js` 순수 · `data/cyclesync.editCycleDoc` · `ui/screens/memory/pregeditui.js`, 인물 위키 성인 탭 월경·임신 칸과 나의 주기 둘 다, 이야기 날짜 기준 주차) · 완료 칩(`data/turninfo.chipDone`)에 요청 기록의 실제 캐시 %·토큰(rec.real, 없으면 앞부분 같음만). tests/pregedit, turninfo 12-05.
 - 성격별 연애 지침 직접 고치기는 만들었다가 사용자 요청으로 뺌(코드 없음).

@@ -20,6 +20,7 @@ const originOf = (c) => String(c.id).startsWith("candidate_seed_") ? "무작위"
 const edit = (env, fn, ok) => env.ctx.memory.store.updateFolder(env.bot.id, env.chatItem.id, fn).then(() => { if (ok) env.ctx.toast(ok); env.redraw?.(); }).catch((e) => env.ctx.toast(String(e?.message ?? e), { error: true }));
 
 async function askRegen(env, doc, what) {
+  if (!env.folder?.nsfw?.[doc.id] && /지운|반영|뽑은/.test(what)) return;   // 12-05 성인 프로필이 아직 없으면 자동으로 만들 때 새 글이 들어가요
   if (!(await confirmDialog(env.ctx.win, { title: "성인 프로필도 새로 만들까요?", body: `${what} 내용을 바탕으로 체위·장소·플레이·유혹 등을 다시 만들어요(호출 1번). 성적 수치와 태그는 그대로 둬요.`, ok: "새로 만들기" }))) return;
   const n = env.folder?.nsfw?.[doc.id];
   await regenerate(env, doc, { keep: n?.sexual ? { sexual: n.sexual } : null });
@@ -52,11 +53,11 @@ export function adultCandCard(env, card, doc) {
       h("p", { class: "txt" }, c.pattern || c.summary || ""),
       h("div", { class: "meta" }, h("span", { class: ["rb-ac-badge", stc] }, st), h("span", { class: "rb-ac-badge src" }, originOf(c)), lockedNow ? h("span", { class: "rb-ac-badge lock" }, "잠김") : null),
       h("div", { class: "acts" },
-        c.status === "review" ? btn("반영", { size: "sm", kind: "primary", onClick: () => edit(env, (f) => { f.wiki = reviewPersonCandidate(f.wiki, c.id, "approve"); }, "반영했어요.") }) : null,
+        c.status === "review" ? btn("반영", { size: "sm", kind: "primary", onClick: async () => { await edit(env, (f) => { f.wiki = reviewPersonCandidate(f.wiki, c.id, "approve"); }, "반영했어요."); await askRegen(env, doc, "반영한"); } }) : null,
         h("button", { type: "button", class: ["rb-ac-ic", lockedNow && "on"], "aria-pressed": String(lockedNow), title: lockedNow ? "잠금 풀기" : "잠그기(삭제·다시 뽑기에서 지켜요)", "aria-label": lockedNow ? "잠금 풀기" : "잠그기", "data-act": "lock",
           onClick: () => edit(env, (f) => { f.adultLocks ??= {}; if (f.adultLocks[c.id]) delete f.adultLocks[c.id]; else f.adultLocks[c.id] = true; }) }, lockedNow ? "🔒" : "🔓"),
         h("button", { type: "button", class: "rb-ac-ic del", title: lockedNow ? "잠긴 항목은 지울 수 없어요" : "지우기", "aria-label": "지우기", "data-act": "del", disabled: lockedNow,
-          onClick: async () => { if (!(await confirmDialog(env.ctx.win, { title: "이 항목을 지울까요?", body: c.pattern || "", ok: "지우기", danger: true }))) return; edit(env, (f) => { f.wiki = deleteAdultCandidate(f.wiki, c.id); if (f.adultLocks) delete f.adultLocks[c.id]; }, "지웠어요."); } }, "🗑")));
+          onClick: async () => { if (!(await confirmDialog(env.ctx.win, { title: "이 항목을 지울까요?", body: c.pattern || "", ok: "지우기", danger: true }))) return; const was = c.status; await edit(env, (f) => { f.wiki = deleteAdultCandidate(f.wiki, c.id); if (f.adultLocks) delete f.adultLocks[c.id]; }, "지웠어요."); if (was === "approved") await askRegen(env, doc, "지운 뒤 남은"); } }, "🗑")));
   };
   const group = ([k, label, cls]) => {
     const list = all.filter((c) => c.axis === k).sort((a, b) => (locks[b.id] ? 1 : 0) - (locks[a.id] ? 1 : 0));
@@ -77,12 +78,13 @@ export function userAdultCard(env, card, doc) {
     h("div", { class: "meta" }, h("span", { class: "rb-ac-badge src" }, c.src === "roll" ? "무작위" : "직접"), c.lock ? h("span", { class: "rb-ac-badge lock" }, "잠김") : null),
     h("div", { class: "acts" },
       h("button", { type: "button", class: ["rb-ac-ic", c.lock && "on"], "aria-pressed": String(!!c.lock), "aria-label": c.lock ? "잠금 풀기" : "잠그기", onClick: () => edit(env, (f) => { lockUserAdult(f, c.id); }) }, c.lock ? "🔒" : "🔓"),
-      h("button", { type: "button", class: "rb-ac-ic del", "aria-label": "지우기", disabled: c.lock, onClick: async () => { if (await confirmDialog(env.ctx.win, { title: "이 항목을 지울까요?", body: c.text, ok: "지우기", danger: true })) edit(env, (f) => { delUserAdult(f, c.id); }, "지웠어요."); } }, "🗑")));
+      h("button", { type: "button", class: "rb-ac-ic del", "aria-label": "지우기", disabled: c.lock, onClick: async () => { if (await confirmDialog(env.ctx.win, { title: "이 항목을 지울까요?", body: c.text, ok: "지우기", danger: true })) { await edit(env, (f) => { delUserAdult(f, c.id); }, "지웠어요."); await askRegen(env, doc, "지운 뒤 남은"); } } }, "🗑")));
   const group = ([k, label, cls]) => { const xs = list.filter((c) => c.axis === k); return h("div", { class: ["rb-ac-group", cls], "data-axis": k }, h("div", { class: "gh" }, h("b", null, label), h("small", { class: "rb-muted" }, `${xs.length}개`)), xs.length ? h("ul", { class: "rb-ac-list" }, xs.map(item)) : h("p", { class: "rb-muted rb-ac-empty" }, "아직 없어요.")); };
   const roll = async () => {
     if (!(await confirmDialog(env.ctx.win, { title: "무작위로 뽑을까요?", body: "전에 무작위로 넣은 내 항목만 빼고 새로 뽑아요. 직접 적은 것과 잠근 것은 그대로예요.", ok: "뽑기" }))) return;
     const opt = normalizeSeedOpt({ ...(await readSeedOpt(env.ctx.api)), on: true, desires: true, kinks: true });
     await edit(env, (f) => { rerollUserAdult(f, doc.title, opt); }, "뽑았어요.");
+    await askRegen(env, doc, "새로 뽑은");
   };
   const head = h("div", { class: "rb-ac-head" }, btn("무작위 뽑기", { size: "sm", onClick: roll }), btn("직접 추가", { size: "sm", kind: "primary", id: "rb-ac-user-add", onClick: () => addDialog(env, doc) }));
   return card("성적 욕망 · 이상성향", [h("div", { class: "rb-ac-wrap", id: "rb-nsfw-user-cands" }, ...AXES.map(group))], head, "rb-nsfw-base rb-ac-card");

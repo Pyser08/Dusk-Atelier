@@ -99,7 +99,7 @@ export function rollAdult(name, random = null, opt = null, gender = undefined) {
 // addon-rebuild: 무작위 성적 욕망·이상성향은 넣자마자 반영한다(검토 없이). 한 인물에 여러 개면 줄을 이어 붙이고,
 // 거부(되돌리기)·삭제·다시 뽑기 때는 그 줄만 뺀다. 인물에서 그 칸을 꺼 두었으면 검토 대기로 남긴다.
 const FIELD = (axis) => axis === "sexual_desire" ? "sexualDesire" : "paraphilia";
-const lines = (t) => String(t ?? "").split("\n").map((x) => x.trim()).filter(Boolean);
+const lines = (t) => String(t ?? "").split("\n").map((x) => x.trim()).filter((x) => x && x !== "미확인");   // 12-05 기록기가 처음 넣는 자리 글(미확인)은 줄로 치지 않는다
 export function applySeedCandidate(wiki, c, now = new Date().toISOString()) {
   const prof = wiki?.people?.profiles?.[c?.documentId], field = FIELD(c?.axis);
   if (!prof || c.status !== "review" || prof[`${field}Enabled`] === false) return false;
@@ -176,7 +176,7 @@ export function seedFirst(opt, name, salt = "") {
 export function seedLewd(opt, name, policy = null, salt = "") {
   if (!(opt?.on && opt?.lewd)) return null;
   const lo = Number.isFinite(policy?.minimum) ? policy.minimum : 0, hi = Number.isFinite(policy?.maximum) ? policy.maximum : 100;
-  const v = rollAdult(`${name}${salt}`).sexual.eroticInterest / 100;
+  const v = rollAdult(`${name}${salt}`, null, { ...opt, sexual: true }).sexual.eroticInterest / 100;   // 12-05 성인 프로필 성적 관심과 같은 설정(끈 항목)으로 뽑아 값이 어긋나지 않게
   const raw = lo + v * (hi - lo), vals = policy?.value_map ? Object.values(policy.value_map).filter(Number.isFinite) : null;
   return vals?.length ? vals.reduce((a, b) => (Math.abs(b - raw) < Math.abs(a - raw) ? b : a)) : Math.round(raw);
 }

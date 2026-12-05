@@ -12,6 +12,8 @@ import { bar, eroDetailRows } from "./erosyncwiki.js";
 import { SEX_LABEL, AXIS_LABEL, SEX_KEYS, AXIS_KEYS, normalizeNsfw, normTags, cleanPosLabel, posKind, POS_KIND_LABEL, POS_GROUPS, posGroup } from "../../../engine/nsfwprofile.js";
 import { profileText, userNsfwNeed } from "../../../data/profileseed.js";
 import { isUserNsfwDoc } from "../../../engine/usernsfw.js";
+import { readSeedOpt } from "../../../data/adultseed.js";
+import { rollAdult } from "../../../engine/adultseed.js";
 import { logEvent, logFailure } from "../../../data/memlog.js";
 import { infoBtn, smoothPath } from "./lifecards.js";
 // 성인 프로필 수치 설명(i 버튼)
@@ -43,8 +45,12 @@ export async function regenerate(env, doc, { keep = null, quiet = false } = {}) 
     logFailure({ area: "성인 프로필 만들기", title: `‘${doc.title}’ 성인 프로필 ${cen ? "— 검열" : "— 문제"}`, error: msg });
     return ctx.toast(cen ? "모델이 거절했어요(검열). 실패 기록에서 자세히 볼 수 있어요." : `만들지 못했어요 · ${msg.replace(/^문제[:：]\s*/, "")}`, { error: true });
   }
+  // 12-05 신고: 무작위 성적 수치를 켜 두었는데 다시 만들면 AI 값으로 덮였다 → 있던 값(없으면 이름으로 뽑은 무작위 값)을 남긴다
+  let opt = null; try { opt = mine ? null : await readSeedOpt(ctx.api ?? env.api); } catch { opt = null; }
+  const rollSex = !keep?.sexual && opt?.on && opt.sexual;
   await memStore(env.ctx).updateFolder(env.bot.id, env.chatItem.id, (f) => { f.nsfw ??= {}; const old = f.nsfw[doc.id];
-    f.nsfw[doc.id] = { ...n, human: n.human ?? old?.human, ext: n.ext ?? old?.ext, zones: n.zones ?? old?.zones, sexual: keep?.sexual ? { ...n.sexual, ...keep.sexual } : n.sexual, tags: normTags(old?.tags), log: [...(old?.log ?? []), { at: new Date().toISOString(), text: keep ? "다시 뽑기로 새로 만듦" : "다시 만듦" }].slice(-20) }; });
+    const keepSex = keep?.sexual ?? (rollSex ? (old?.sexual && Object.keys(old.sexual).length ? old.sexual : rollAdult(doc.title || doc.id, null, opt).sexual) : null);
+    f.nsfw[doc.id] = { ...n, human: n.human ?? old?.human, ext: n.ext ?? old?.ext, zones: n.zones ?? old?.zones, sexual: keepSex ? { ...n.sexual, ...keepSex } : n.sexual, tags: normTags(old?.tags), log: [...(old?.log ?? []), { at: new Date().toISOString(), text: keep ? "다시 뽑기로 새로 만듦" : "다시 만듦" }].slice(-20) }; });
   logEvent({ area: "성인 프로필 만들기", title: `${doc.title} ${keep ? "다시 뽑기 반영" : "다시 만들기"} · 체위·장소·플레이 ${n.positions.length}` });
   env.redraw?.();
   return true;

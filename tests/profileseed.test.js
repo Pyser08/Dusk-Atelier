@@ -57,3 +57,43 @@ test("2.2.30 기본 성격: 위키 기록이 돌고 있으면 끝날 때까지 �
   assert.equal(await ep(memory, { wait: 1000, step: 10 }), 1);
   assert.deepEqual(made, ["a"]);
 });
+
+// 12-05 신고: 무작위 성적 욕망·이상성향·성적 수치가 성인 프로필에 반영되지 않았다(성인 프로필을 먼저 만들고 무작위 항목은 그 뒤에 넣음)
+test("12-05: 무작위가 켜져 있으면 기본 성격 → 무작위 항목 → 그 글로 성인 프로필, 성적 수치도 무작위 값", async () => {
+  const { normalizeSeedOpt, rollAdult, SEED_KEY } = await import("../src/engine/adultseed.js");
+  const wiki = { documents: { a: { id: "a", type: "Character", title: "세라" } }, people: { profiles: {} } };
+  const folder = { wiki, nsfw: {} };
+  const kv = new Map([[SEED_KEY, JSON.stringify(normalizeSeedOpt({ on: true, since: 1 }))]]);
+  const api = { pluginStorage: { getItem: async (k) => kv.get(k) ?? null, setItem: async (k, v) => void kv.set(k, v) } };
+  const calls = [], sent = [];
+  const imp = {
+    runCharacters: async (ids, o) => { calls.push(o); for (const id of ids) wiki.people.profiles[id] = { summary: "다정함", sexualDesire: { text: "미확인" }, createdAt: new Date().toISOString() }; return { made: ids, failed: [], nsfw: {} }; },
+    runNsfw: async (need) => { sent.push(...need); return { byId: Object.fromEntries(need.map((p) => [p.id, { sexual: { eroticInterest: 1, sexualSpontaneity: 1, sexualOpenness: 1, sexualMomentum: 1 }, positions: [{ label: "x" }] }])), failed: [] }; },
+  };
+  const store = { getFolder: async () => folder, updateFolder: async (_c, _t, fn) => fn(folder) };
+  const memory = { store, switches: { currentChat: async () => ({ chaId: "c", chatId: "t" }) }, flow: { runtime: () => ({ wiki: { snapshot: () => structuredClone(wiki) }, settings: { snapshot: () => ({ sexualDesireEnabled: true, paraphiliaEnabled: true }) } }), tools: () => ({ importer: imp, busy: () => false }) } };
+  await ensureProfiles(memory, { api });
+  assert.equal(calls[0].nsfw, false, "기본 성격만 먼저(성인 프로필은 무작위 항목을 넣은 뒤)");
+  const roll = rollAdult("세라", null, normalizeSeedOpt({ on: true }), null);
+  const me = sent.find((p) => p.id === "a");
+  assert.ok(me, "성인 프로필을 만들었다");
+  for (const d of roll.desires) assert.ok(me.profile.includes(d), `성인 프로필 요청에 무작위 욕망: ${d}`);
+  for (const k of roll.kinks) assert.ok(me.profile.includes(k), `성인 프로필 요청에 무작위 이상성향: ${k}`);
+  assert.ok(!/미확인/.test(wiki.people.profiles.a.sexualDesire.text), "자리 글(미확인)은 지운다");
+  assert.deepEqual(folder.nsfw.a.sexual, roll.sexual === null ? folder.nsfw.a.sexual : { ...roll.sexual }, "성적 수치는 무작위 값");
+});
+
+test("12-05: 내 성인 프로필을 자동으로 만들 때 내 칸의 성적 욕망·이상성향도 보낸다", async () => {
+  const { ensureProfiles: ep } = await import("../src/data/profileseed.js?user");
+  const wiki = { documents: {}, people: { profiles: {} } };
+  const folder = { wiki, nsfw: {}, userAdult: [{ id: "ua1", axis: "sexual_desire", text: "위에서 이끄는 걸 좋아한다" }, { id: "ua2", axis: "paraphilia", text: "역할극을 좋아한다" }] };
+  const api = { pluginStorage: { getItem: async () => null, setItem: async () => {} }, getDatabase: async () => ({ username: "하루", personas: [{ name: "하루", personaPrompt: "대학생" }], selectedPersona: 0 }) };
+  const sent = [];
+  const imp = { runCharacters: async () => ({ made: [], failed: [] }), runNsfw: async (need) => { sent.push(...need); return { byId: {}, failed: [] }; } };
+  const store = { getFolder: async () => folder, updateFolder: async (_c, _t, fn) => fn(folder) };
+  const memory = { store, switches: { currentChat: async () => ({ chaId: "c", chatId: "t" }) }, flow: { runtime: () => ({ wiki: { snapshot: () => wiki }, settings: { snapshot: () => ({ sexualDesireEnabled: true, paraphiliaEnabled: true }) } }), tools: () => ({ importer: imp, busy: () => false }) } };
+  await ep(memory, { api });
+  const me = sent.find((p) => p.id === "actor:user");
+  assert.ok(me, "내 성인 프로필을 만들었다");
+  assert.match(me.profile, /대학생/); assert.match(me.profile, /성적 욕망: 위에서 이끄는 걸 좋아한다/); assert.match(me.profile, /이상성향: 역할극을 좋아한다/);
+});

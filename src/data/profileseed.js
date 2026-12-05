@@ -4,8 +4,9 @@
 // nsfw는 장기기억 폴더(folder.nsfw[문서 id])에 채팅별로 저장한다(Erosync 프로필은 쓰지 않음). 같은 인물이 3번 실패하면 이번 세션엔 더 안 한다.
 import { logEvent, logFailure } from "./memlog.js";
 import { normalizeNsfw, withRolledSexual } from "../engine/nsfwprofile.js";
-import { readSeedOpt } from "./adultseed.js";
+import { readSeedOpt, seedWikiNow } from "./adultseed.js";
 import { rollAdult } from "../engine/adultseed.js";
+import { userAdultProfile } from "../engine/useradult.js";
 import { USER_NSFW_ID, userNsfwDoc, setUserNsfwNames } from "../engine/usernsfw.js";
 import { dbRead } from "./dbcache.js";
 import { primaryUserName } from "./usernames.js";
@@ -89,7 +90,8 @@ function fail(area, name, what, f, list) {
   logFailure({ area, title: `‘${name}’ ${what} ${censored(msg) ? "— 검열" : "— 문제"}`, error: msg, fallback: "다음 턴에 다시 시도해요(3번까지)" });
 }
 
-export function ensureProfiles(memory, { max = 4, log = () => {}, api = null, wait = 0, step = 3000 } = {}) {
+// seed: 무작위 성인 항목(성적 욕망·이상성향)을 성인 프로필보다 먼저 넣는다(지난 대화 분석에서 이미 진행한 채팅이면 false)
+export function ensureProfiles(memory, { max = 4, log = () => {}, api = null, wait = 0, step = 3000, seed = true } = {}) {
   return running ??= (async () => {
     const flow = memory?.flow, rt = flow?.runtime?.(), tools = flow?.tools?.();
     const imp = tools?.importer;
@@ -109,11 +111,15 @@ export function ensureProfiles(memory, { max = 4, log = () => {}, api = null, wa
     const nameOf = (id) => scope?.documents?.[id]?.title || (id === USER_NSFW_ID ? userNsfwDoc().title : id);
     const nsfwOut = {};   // id → raw
     let made = 0;
+    // 12-05 신고: 무작위 성적 욕망·이상성향이 성인 프로필에 안 들어갔다 — 예전엔 성인 프로필을 먼저 만들고 무작위 항목은 그 뒤에 넣었다.
+    // 무작위가 켜져 있으면 ① 기본 성격만 만들고 ② 무작위 항목을 넣은 뒤 ③ 그 글로 성인 프로필을 만든다
+    let opt = null; try { opt = api ? await readSeedOpt(api) : null; } catch { opt = null; }
+    const seedOn = !!(seed && api && opt?.on && (opt.desires || opt.kinks));
 
     // 1) 기본 성격(+nsfw)
     const todo = missingProfiles(scope).slice(0, max);
     if (todo.length && typeof imp.runCharacters === "function") {
-      const r = await imp.runCharacters(todo.map((d) => d.id), { nsfw: adult }).catch((e) => ({ made: [], failed: todo.map((d) => ({ id: d.id, error: e?.message ?? String(e) })) }));
+      const r = await imp.runCharacters(todo.map((d) => d.id), { nsfw: adult && !seedOn }).catch((e) => ({ made: [], failed: todo.map((d) => ({ id: d.id, error: e?.message ?? String(e) })) }));
       made = r.made.length;
       if (made) logEvent({ area: "기본 성격 만들기", title: `${made}명 · ${r.made.map(nameOf).join(", ")}${adult ? ` · 성인 프로필 ${r.made.filter((id) => r.nsfw?.[id]).length}명 함께` : ""}` });
       for (const f of r.failed) fail("기본 성격 만들기", nameOf(f.id), "성격", f, tries);
@@ -124,13 +130,19 @@ export function ensureProfiles(memory, { max = 4, log = () => {}, api = null, wa
     // 1-2) 12-04 기본 성격은 있는데 성향 축이 빈 인물(새 4축이 생기기 전 인물 포함)
     if (!tools.busy?.() && !autoBusy()) await fillAxes(rt, imp, { max, log }).catch((e) => log(`성향 채우기 실패 ${e?.message ?? e}`));
 
+    // 1-3) 12-05 무작위 성인 항목을 성인 프로필보다 먼저
+    if (seedOn) await seedWikiNow(api, memory, log).catch((e) => log(`성인 항목 무작위 기록 실패 ${e?.message ?? e}`));
+
     // 2) 성격은 있는데 이 채팅 nsfw가 없는 인물
     if (adult && cur && typeof imp.runNsfw === "function" && !tools.busy?.() && !autoBusy()) {
       const folder = await memory.store.getFolder(cur.chaId, cur.chatId).catch(() => null);
       const have = { ...(folder?.nsfw ?? {}), ...nsfwOut };
-      const after = rt.wiki.snapshot?.(), prof = after?.people?.profiles ?? {};
+      // 방금 넣은 무작위 항목은 저장본에 먼저 들어가 있다(실행 중 위키 사본은 늦을 수 있음)
+      const after = rt.wiki.snapshot?.(), prof = { ...(after?.people?.profiles ?? {}), ...(folder?.wiki?.people?.profiles ?? {}) };
       const need = missingNsfw(after, have).slice(0, max).map((d) => ({ id: d.id, name: d.title || d.id, profile: profileText(prof[d.id]) }));
       const me = await userNsfwNeed(api, have).catch(() => null);
+      // 12-05: 내 칸에 적어 둔(또는 뽑은) 성적 욕망·이상성향도 함께 — 예전엔 페르소나 설명만 보내 '다시 만들기'와 결과가 달랐다
+      if (me) { const ua = userAdultProfile(folder); if (ua) me.profile = [me.profile, ua].join("\n"); }
       if (me && need.length < max) need.push(me);
       if (need.length) {
         const r = await imp.runNsfw(need).catch((e) => ({ byId: {}, failed: need.map((p) => ({ id: p.id, error: e?.message ?? String(e) })) }));
@@ -142,7 +154,6 @@ export function ensureProfiles(memory, { max = 4, log = () => {}, api = null, wa
     // 저장(채팅별). 무작위 성적 수치 옵션이 켜져 있으면 그 값으로 덮는다(기억 옵션 ‘처음 등장 때 성인 항목 무작위로’)
     const ids = Object.keys(nsfwOut);
     if (ids.length && cur) {
-      let opt = null; try { opt = api ? await readSeedOpt(api) : null; } catch { opt = null; }
       const saved = [], bad = [];
       await memory.store.updateFolder(cur.chaId, cur.chatId, (f) => {
         f.nsfw ??= {};
