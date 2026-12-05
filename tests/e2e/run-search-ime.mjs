@@ -26,6 +26,15 @@ for (const [w, hh, tag] of [[1280, 900, "PC"], [390, 844, "모바일"]]) {
   ok(`[${tag}] 기능 찾기 결과로 홈에 옴`, await page.evaluate(() => __app.ctx.state.tab) === "home");
   await inp().fill(""); await page.waitForTimeout(400);
   ok(`[${tag}] 지우면 원래 탭(도구)으로 돌아감`, await page.evaluate(() => __app.ctx.state.tab) === "tools", await page.evaluate(() => __app.ctx.state.tab));
+  // 신고 #96: 설정 탭에서 자모 사이를 오래 쉬며(천지인) 쓰면 칸이 홈으로 옮겨지면서 조합이 끊겨 'ㅇㅈㅏ'처럼 갈라졌다
+  await page.evaluate(() => __app.ctx.go("settings")); await page.waitForTimeout(400);
+  await inp().click();
+  const slow = async (sylls) => { for (const steps of sylls) { for (const st of steps) { await cdp.send("Input.imeSetComposition", { text: st, selectionStart: st.length, selectionEnd: st.length }); await page.waitForTimeout(600); } await cdp.send("Input.insertText", { text: steps.at(-1) }); await page.waitForTimeout(600); } };
+  await slow([["ㅈ", "자", "장"], ["ㄱ", "기"]]);
+  await page.waitForTimeout(1800);
+  const vs = await inp().inputValue();
+  ok(`[${tag}] 설정 탭에서 천천히 써도 ‘장기’ 그대로`, vs === "장기", vs);
+  await inp().fill(""); await page.waitForTimeout(600);
   // 목록 검색이 있는 탭: 조합 중 다시 그리기로 글자가 겹치지 않게
   await page.evaluate(() => __app.ctx.go("characters")); await page.waitForTimeout(500);
   await inp().click(); await inp().fill("");

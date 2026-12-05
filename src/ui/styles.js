@@ -1112,6 +1112,12 @@ button,a,[role=option],.rb-tile{touch-action:manipulation;-webkit-tap-highlight-
   .rb-ph-text{min-width:0}
   .rb-nosearch .rb-pagehead{flex-wrap:nowrap;align-items:flex-start}
   .rb-nosearch .rb-ph-tools{width:auto;flex:none}
+  /* 신고 #96: 이 줄에서 검색 칸이 작은 동그라미로 줄어 입력칸 폭이 4px였다 — 폭이 0에 가까운 칸은 글자가 앞에 끼어들어 '장기'가 '기장'·'ㅇㅈㅏ'로 갈라졌다.
+     누르거나 글이 있으면 머리줄 한 줄을 다 쓰게 펼친다 */
+  .rb-nosearch .rb-pagehead:has(.rb-ph-tools .rb-search:focus-within),.rb-nosearch .rb-pagehead:has(.rb-ph-tools .rb-search input:not(:placeholder-shown)){flex-wrap:wrap}
+  .rb-nosearch .rb-ph-tools:has(.rb-search:focus-within),.rb-nosearch .rb-ph-tools:has(.rb-search input:not(:placeholder-shown)){width:100%;flex:1 1 100%}
+  .rb-nosearch .rb-ph-tools .rb-search:focus-within,.rb-nosearch .rb-ph-tools .rb-search:has(input:not(:placeholder-shown)){flex:1 1 auto;min-width:0}
+  .rb-ph-tools .rb-search input:focus{min-width:96px}
   .rb-ph-desc{font-size:13.5px;line-height:1.45}
   .rb-btn,.rb-chip,.rb-traybtn{min-height:40px}
   .rb-btn.sm,.rb-btn.s{min-height:38px}

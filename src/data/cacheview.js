@@ -32,7 +32,8 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
       return;
     }
     // 신고 #69: 요청 기록에서 이 응답을 못 찾으면 ⚡ 상자가 조용히 안 떴다 → 3번 연속이면 이유를 전체 기록에 한 번 남긴다
-    if (++noRead === 3 && !noReadSaid) { noReadSaid = true; try { (say ?? notify)?.(tail.denied?.() ? "⚡ 상자: ‘요청 기록 보기’ 권한이 꺼져 있어 캐시·비용을 못 읽어요. 플러그인 권한에서 켜 주세요." : "⚡ 상자: 요청 기록에서 응답을 못 찾았어요. 원본 RisuAI는 스트리밍 응답을 기록에 안 남겨요 — 스트리밍을 끄거나 포켓리스·리스바드에서 보여요. 다른 플러그인이 요청을 대신 보내도(프로바이더 등) 안 보일 수 있어요."); } catch { /* 안내만 */ } }
+    // 신고 #99: 못 찾은 경우는 권한 문제가 아니면 사용자가 할 일이 없어(호스트 기록 20칸이 다른 요청으로 밀림·스트리밍 응답 미기록) 화면 안내 대신 기록에만 남긴다
+    if (++noRead === 3 && !noReadSaid && !tail.denied?.()) { noReadSaid = true; log("⚡ 상자: 요청 기록에서 이 응답을 3번 연속 못 찾았어요(호스트 기록이 다른 요청으로 밀렸거나 스트리밍 응답이 기록되지 않음). 상자만 숨겨요."); }
     if (tail.denied?.() && !noReadSaid) { noReadSaid = true; try { (say ?? notify)?.("⚡ 상자: ‘요청 기록 보기’ 권한이 꺼져 있어 캐시·비용을 못 읽어요. 플러그인 권한에서 켜 주세요."); } catch { /* 안내만 */ } }
   }
   const alertOn = async () => { try { const v = await api.pluginStorage.getItem(ALERT_KEY); return !(v === "off" || v === false || v === "false"); } catch { return true; } };

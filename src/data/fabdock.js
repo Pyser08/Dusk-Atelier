@@ -26,7 +26,11 @@ export function createDock(api, { ensureDoc, items, log = () => {}, posKey = POS
   const fit = (x, y) => { const p = clampPos(x, y, view.w, view.h - H() + look.size, look.size); return [Math.max(MARGIN, Math.min(view.w - W() - MARGIN, p[0])), Math.max(MARGIN, Math.min(view.h - H() - MARGIN, p[1]))]; };
   const place = async () => { if (el) await el.setStyleAttribute(style()); };
   const spots = () => { const r = view.w - W() - MARGIN, l = MARGIN, mid = Math.round((view.h - H()) / 2), b = view.h - H() - 96, t = 96; return [[r, b], [r, mid], [r, t], [l, t], [l, mid], [l, b]]; };
+  // 신고 #99: 플러그인을 끌 때(리스는 1초만 기다림) — 이벤트 해제를 기다리지 않고 들고 있는 요소부터 곧바로 지우고, 다시 그리지 않게 막는다
+  let closing = false;
+  function killNow() { closing = true; const e = el, off = release; el = null; release = null; const p = e ? Promise.resolve().then(() => e.remove()).catch(() => {}) : Promise.resolve(); if (off) off().catch(() => {}); return p; }
   async function show() {
+    if (closing) return false;
     const d = await ensureDoc(); if (!d) return false; if (el) return true;
     try { const b = await (await d.querySelector("body"))?.getBoundingClientRect?.(); if (b?.width > 100) view = { w: b.width, h: Math.max(b.height, 300) }; } catch { /* 기본 */ }
     try { const ih = await d.defaultView?.innerHeight; if (Number.isFinite(ih) && ih > 300) view.h = ih; } catch { /* 없음 */ }
@@ -62,5 +66,5 @@ export function createDock(api, { ensureDoc, items, log = () => {}, posKey = POS
   /** 칸 목록을 바꾼다(장기기억이 늦게 켜졌을 때 등) */
   async function setItems(next) { const same = next.map((x) => x.key).join() === list.map((x) => x.key).join(); list = next.slice(); if (!same && el) { await hide(); await show(); } }
   async function setLook(next) { look = cleanLook(next); if (el) { pos = fit(pos[0], pos[1]); await hide(); await show(); } return true; }
-  return { show, hide, setItems, setLook, isOn: () => !!el, items: () => list.slice() };
+  return { show, hide, killNow, setItems, setLook, isOn: () => !!el, items: () => list.slice() };
 }

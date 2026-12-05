@@ -105,7 +105,9 @@ export { stripThoughts } from "./memorylines.js";   // 2.2.4 공용으로 옮김
 // 3.0.8: 호출층(llm-client)은 빈 응답을 예외(code empty-model-response)로 던진다 — 추론만 하다 끝난 경우라 다시 묻는다(다른 오류는 그대로 던짐).
 // tries: 최대 호출 횟수(1단계 3, 인물 2 — 추론 모델이 실패할 때마다 수만 토큰을 쓰므로 인물 단계는 한 번만 다시 묻는다).
 async function ask(call, msgs, parse, { minimal = null, tries = 3 } = {}) {
-  const once = async (m) => { try { return stripThoughts(await call(m)); } catch (e) { if (e?.code === "empty-model-response") return ""; if (blockedError(e) && !isCensored(e)) throw Object.assign(new Error(censorMessage(`모델 제공사가 요청을 막았어요 — ${cut(e?.message ?? e, 160)}`)), { code: "recorder-refused", cause: e }); throw e; } };
+  // 신고 #98: 안전 필터로 막혀 빈 답이 온 오류(메시지에 SAFETY·content_filter 등)는 '빈 응답'보다 먼저 검열로 가른다 — 예전엔 빈 답으로 다시 묻다 '형식 오류'로 끝났다
+  let lastEmpty = "";
+  const once = async (m) => { try { return stripThoughts(await call(m)); } catch (e) { if (blockedError(e) && !isCensored(e)) throw Object.assign(new Error(censorMessage(`모델 제공사가 요청을 막았어요 — ${cut(e?.message ?? e, 160)}`)), { code: "recorder-refused", cause: e }); if (e?.code === "empty-model-response") { lastEmpty = cut(String(e?.message ?? "").replace(/^.*?빈 응답을 반환했습니다\.?\s*·?\s*/, ""), 120); return ""; } throw e; } };
   let raw = await once(msgs);
   for (let k = 0; k < tries; k++) {
     const got = parse(raw);
@@ -117,7 +119,7 @@ async function ask(call, msgs, parse, { minimal = null, tries = 3 } = {}) {
     const next = (k === 1 || kind === "truncated") && minimal ? [{ role: "system", content: minimal }, msgs[1]] : [...msgs, ...(kind === "empty" ? [] : [{ role: "assistant", content: String(raw ?? "").slice(0, 1500) }]), { role: "user", content: RETRY_NOTE[kind] }];
     raw = await once(next);
   }
-  throw Object.assign(new Error(`기록기 응답 형식 오류 — 응답 앞부분: ${cut(raw, 160) || "(빈 응답)"}`), { code: "recorder-format" });
+  throw Object.assign(new Error(`기록기 응답 형식 오류 — 응답 앞부분: ${cut(raw, 160) || `(빈 응답${lastEmpty ? ` · ${lastEmpty}` : ""})`}`), { code: "recorder-format", empty: !String(raw ?? "").trim() });
 }
 
 // 3.0.8: 호출층은 모든 요청에 "Return one JSON object only" 시스템 지시를 붙인다(리수폿 단계용). 기록기 지침의 'LINES ONLY'와 부딪혀
@@ -341,7 +343,10 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   let stage1 = cache?.get(ckey) ?? null;
   if (!stage1) {
     const payload = { ...(noColor?.length ? { noColor } : {}), bot: dusk?.bot ?? "", known: known.map((p) => ({ name: p.name, ...(p.aliases?.length ? { aliases: p.aliases.slice(0, 6) } : {}), ...(p.state ? { state: p.state } : {}), ...(p.last ? { last: cut(p.last, 60) } : {}) })), previousScene: dusk?.previousScene ?? null, ...(openItems.length ? { openItems } : {}), ...(dusk?.storyDate ? { storyDate: dusk.storyDate } : {}), recent: tail(run.recent || (dusk?.recent ?? []).join("\n"), RECENT_MAX), ...(run.user ? { userInput: cut(run.user, 2000) } : {}), newest: source.slice(0, 8000) };
-    stage1 = await ask(call, [{ role: "system", content: LINES_STAGE1_NO_TIE + (hasTempName(known) ? "\n" + TEMP_RULE : "") + extra + plusLines + (noColor ? COLOR_STAGE1 : "") }, { role: "user", content: JSON.stringify(payload) }], (raw) => {
+    // 신고 #98: {{user}}가 낀 성인 장면에서 1단계가 빈 답으로만 실패했다(내 입력까지 데이터에 들어가 제공자 필터에 걸린 것으로 보임) → 빈 답으로 끝나면 내 입력을 빼고 한 번 더
+    const sys1 = LINES_STAGE1_NO_TIE + (hasTempName(known) ? "\n" + TEMP_RULE : "") + extra + plusLines + (noColor ? COLOR_STAGE1 : "");
+    const ask1 = (pl, tries) => ask(call, [{ role: "system", content: sys1 }, { role: "user", content: JSON.stringify(pl) }], parse1, { minimal: LINES_STAGE1_MIN + extra, ...(tries ? { tries } : {}) });
+    const parse1 = (raw) => {
       let lines = parseLines(raw); if (!lines.length) return null;
       raw = fold(raw);   // 신고 #12 나의 이름(영문·한글 읽기)을 {{user}}로 모은다
       lines = parseLines(raw);   // 신고 #10: JSON {"lines":[…]} 답이면 성인·사람다움·세계·장면 판단 줄이 전부 버려졌다(parseLines·월경만 JSON을 풀어 읽었다)
@@ -352,7 +357,9 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
       got.extra = extraFrom(raw, (n) => canonName(String(n ?? "").trim(), known) || String(n ?? "").trim(), { marks: nsfw, world, goals: !!plus && plus.goalAct !== "off", status, outfit, weather, cohabit: cycle, race });
       if (nsfw) { got.nsfw = nsfwFrom(raw, known); got.drive = driveFrom(raw, (n) => { const c = canonName(String(n ?? "").trim(), known); return c && c !== "{{user}}" ? c : (/\{\{user\}\}/i.test(String(n)) ? "{{user}}" : ""); }); }
       return got.scene || got.people.length ? got : null;
-    }, { minimal: LINES_STAGE1_MIN + extra });   // 2.2.8: 짧은 지침 재시도에도 월경 줄(빠지면 그 턴만 월경 보고가 비었다)
+    };   // 2.2.8: 짧은 지침 재시도에도 월경 줄(빠지면 그 턴만 월경 보고가 비었다)
+    try { stage1 = await ask1(payload); }
+    catch (e) { if (!(e?.code === "recorder-format" && e.empty && payload.userInput)) throw e; const { userInput: _drop, ...rest } = payload; void _drop; stage1 = await ask1(rest, 2); }
     stage1.states ??= []; stage1.fresh ??= []; stage1.open ??= { add: [], close: [] };   // 예전 코어(fromStage1)와 섞여도 깨지지 않게
     cache?.set(ckey, stage1);
   }

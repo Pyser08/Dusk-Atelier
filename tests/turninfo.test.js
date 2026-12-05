@@ -101,7 +101,7 @@ test("신고 #7: setInnerHTML이 x- 속성을 지워도 칩은 하나뿐이고 �
 });
 
 test("신고 #54: 모델 이름은 요청 기록에서, 완료 뒤 글이 더 오면 다시 출력 중", async () => {
-  const logs = [{ timestamp: 900, url: "https://x/v1/projects/p/locations/global/publishers/google/models/gemini-3.7-flash:streamGenerateContent", body: "{}" }];
+  const logs = [{ timestamp: 1100, url: "https://x/v1/projects/p/locations/global/publishers/google/models/gemini-3.7-flash:streamGenerateContent", body: '{"contents":[{"parts":[{"text":"안녕"}]}]}' }];
   const { api } = mem({ getDatabase: async () => ({}), getFetchLogs: async () => logs }); let now = 1000;
   const t = createTurnInfo(api, { chip: false, now: () => now });
   await t.start(); await t.setCallShow(true);
@@ -112,4 +112,40 @@ test("신고 #54: 모델 이름은 요청 기록에서, 완료 뒤 글이 더 �
   assert.match(shown, /gemini-3\.7-flash/, "리스 설정을 못 읽어도 기록의 모델 이름");
   now = 3000; await t.onOutput(resp + " 우산 챙기셨어요?");
   assert.equal(t.current().done, false, "완료 뒤 글이 더 오면 다시 출력 중");
+});
+
+
+// 신고 #99: 메인 응답이 스트리밍되는 사이·직후의 보조 호출(기록·위키) 이름과 토큰이 메인으로 찍혔다 → 이번 사용자 말이 든 가장 이른 요청만
+test("신고 #99: 하단 바 모델은 이번 사용자 말이 든 요청에서 — 뒤의 보조 호출·시각 없는 기록·못 찾으면 추측 안 함", async () => {
+  const main = { timestamp: 1100, url: "https://openrouter.ai/api/v1/chat/completions", body: JSON.stringify({ model: "google/gemini-4-argon", messages: [{ role: "user", content: "오늘은 같이 순찰 가자" }] }), response: JSON.stringify({ usage: { prompt_tokens: 9000, prompt_tokens_details: { cached_tokens: 8000 } } }) };
+  const aux = { timestamp: 1900, url: "https://openrouter.ai/api/v1/chat/completions", body: JSON.stringify({ model: "google/gemini-3.8-flash", messages: [{ role: "user", content: "기록기 데이터" }] }), response: JSON.stringify({ usage: { prompt_tokens: 3000 } }) };
+  const run = async (logs) => {
+    const { api } = mem({ getDatabase: async () => ({}), getFetchLogs: async () => logs }); let now = 1000;
+    const t = createTurnInfo(api, { chip: false, now: () => now });
+    await t.start(); await t.setCallShow(true);
+    await t.beforeRequest([{ role: "user", content: "오늘은 같이 순찰 가자" }], "model");
+    now = 2000; await t.onOutput("시로코는 고개를 끄덕였다. 가방을 챙기며 문 쪽으로 걸어갔다."); await t.settle();
+    return t.current();
+  };
+  const r1 = await run([aux, main]);
+  assert.equal(r1.model, "google/gemini-4-argon"); assert.equal(r1.real.input, 9000);
+  const r2 = await run([{ ...aux, timestamp: undefined }, { ...main, timestamp: undefined }]);   // 원본 RisuAI: 시각 없음, 최신순
+  assert.equal(r2.model, "google/gemini-4-argon", "시각이 없어도 이번 말이 든 요청");
+  const r3 = await run([aux]);
+  assert.equal(r3.model, "", "못 찾으면 보조 모델 이름을 추측하지 않는다");
+});
+
+// 신고 #80: 리스 설정의 모델 이름은 못 읽어 재배치가 한 번도 안 켜졌다 → 요청 기록으로 알아낸 지난 메인 모델 이름으로 다음 턴부터
+test("신고 #80: 지난 메인 요청이 Gemini였으면 다음 요청부터 바뀌는 블록을 사용자 말 뒤로 옮긴다", async () => {
+  const main = (txt) => ({ timestamp: 1100, url: "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-argon:streamGenerateContent", body: JSON.stringify({ contents: [{ parts: [{ text: txt }] }] }) });
+  const logs = [main("첫 번째 질문입니다")];
+  const { api } = mem({ getDatabase: async () => ({}), getFetchLogs: async () => logs }); let now = 1000;
+  const t = createTurnInfo(api, { chip: false, now: () => now });
+  await t.start(); await t.setCallShow(true);
+  await t.beforeRequest([{ role: "user", content: "첫 번째 질문입니다" }], "model");
+  now = 2000; await t.onOutput("첫 응답 본문이 여기에 길게 이어집니다. 끝."); await t.settle();
+  assert.match(t.current().model, /gemini-4-argon/);
+  const msgs = [{ role: "system", content: "고정 지침" }, { role: "user", content: "첫 번째 질문입니다" }, { role: "assistant", content: "첫 응답" }, { role: "system", content: "[Dusk Memory — story so far] 바뀌는 기억" }, { role: "user", content: "두 번째 질문" }];
+  const out = await t.beforeRequest(msgs, "model");
+  assert.notDeepEqual(out.map((m) => m.content), msgs.map((m) => m.content), "Gemini로 알아 재배치가 켜짐");
 });

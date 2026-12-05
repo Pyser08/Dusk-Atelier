@@ -58,7 +58,7 @@ export function createSwitches({ api, store, flow = null, now = () => Date.now()
     // 한 봇의 스위치 상태: 기억 · 리수폿 · 조합(both|memory|pot|none)
     async state(chaId, chatId = null) {
       const idx = await store.getIndex();
-      return { memory: memoryState(idx, chaId, chatId), pot: potState(idx, chaId), combo: comboOf(idx, chaId) };
+      return { memory: memoryState(idx, chaId, chatId), pot: potState(idx, chaId, chatId), combo: comboOf(idx, chaId, chatId) };
     },
     // 켜면 전체 기본도 함께 켜서 '이 채팅에서 바로 쓰이게' 한다. 끄면 이 봇만 끈다.
     // 신고 #50 건의: chatId를 주면 이 채팅만 끄고 켠다('이 채팅에서 사용')

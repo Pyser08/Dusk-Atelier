@@ -49,7 +49,8 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
   }
   const prefs = createPrefs(api);
   const svc = createService(api, prefs);
-  const assets = createAssetLoader(api);
+  // 신고 #97: 휴대폰은 원본 보관 한도를 낮춘다(96MB → 32MB, 썸네일 400개) — 큰 봇의 이미지 창을 몇 번 열면 탭이 죽었다
+  const assets = createAssetLoader(api, (() => { try { const w = globalThis.matchMedia?.("(pointer:coarse)")?.matches || (globalThis.innerWidth ?? 1200) < 760; return w ? { maxBytesCache: 32 * 1024 * 1024, concurrency: 4 } : {}; } catch { return {}; } })());
   const state = { tab: "home", search: "", risuScheme: "dark", mode: "dark", sub: null, opened: false, layout: "left", lastMore: "tools" };
   const root = h("div", { class: "rb-root", hidden: true });
   installTooltips(root);
@@ -300,7 +301,9 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     const had = doc.activeElement === searchInput || Date.now() - lastTyped < 1500;
     const a = searchInput.selectionStart ?? searchInput.value.length, b = searchInput.selectionEnd ?? a;
     parent.insertBefore(searchLabel, before);
-    if (had) { searchInput.focus(); try { searchInput.setSelectionRange(a, b); } catch { /* type=search 일부 브라우저 */ } }
+    // 신고 #96: type=search 칸은 브라우저에 따라 selectionStart가 0으로 읽혀, 다시 포커스하면 커서가 맨 앞으로 가서 다음 글자가 앞에 붙었다('장기' → '기장', 'ㅇㅈㅏ').
+    //   검색어는 끝에 이어 쓰는 게 보통이라, 읽은 위치가 믿을 만하지 않으면(0인데 글이 있음) 끝에 둔다
+    if (had) { searchInput.focus(); const n = searchInput.value.length, ok = !(a === 0 && b === 0 && n > 0); try { searchInput.setSelectionRange(ok ? a : n, ok ? b : n); } catch { /* type=search 일부 브라우저 */ } }
   };
   const pagehead = h(
     "div",

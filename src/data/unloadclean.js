@@ -16,7 +16,7 @@ export function createUnloadCleaner(api, { waitMs = 400, docOf = null } = {}) { 
         if (!d) return;
         const els = await d.querySelectorAll(CLEAN_SEL);
         await Promise.all([...(els ?? [])].map((e) => Promise.resolve().then(() => e.remove()).catch(() => {})));
-      } catch { /* 화면 권한이 없으면 붙인 것도 없다 */ }
+      } catch (e) { try { console.warn("[Dusk] 끌 때 화면 정리 실패", e?.message ?? e); } catch { /* 콘솔 없음 */ } }   // 신고 #99: 어느 단계에서 끊기는지 보이게
     },
   };
 }

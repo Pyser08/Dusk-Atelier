@@ -4,7 +4,7 @@
 import { createDock } from "./fabdock.js";
 
 export function createFabHub(api, { log = () => {} } = {}) {
-  let doc = null, denied = false, job = null; const items = new Map(); let seq = 0, dock = null, q = Promise.resolve();
+  let doc = null, denied = false, job = null, closing = false; const items = new Map(); let seq = 0, dock = null, q = Promise.resolve();
   const serial = (fn) => { const p = q.then(fn, fn); q = p.catch(() => {}); return p; };
   const ensureDoc = async () => {
     if (doc) return doc; if (denied || typeof api.getRootDocument !== "function") return null;
@@ -12,6 +12,7 @@ export function createFabHub(api, { log = () => {} } = {}) {
   };
   const list = () => [...items.values()].sort((a, b) => (a.order ?? 50) - (b.order ?? 50) || a.n - b.n);
   const sync = () => serial(async () => {
+    if (closing) return false;
     const l = list(); if (!l.length) { if (dock) await dock.hide(); return true; }
     if (!(await ensureDoc())) return false;
     if (!dock) dock = createDock(api, { ensureDoc, items: l, log, posKey: "dusk.ui.fabPos", tag: "fab" });
@@ -26,5 +27,7 @@ export function createFabHub(api, { log = () => {} } = {}) {
     ready: async () => !!(await ensureDoc()),
     setLook: (look) => serial(async () => (dock ? dock.setLook(look) : false)),
     hide: () => serial(async () => { if (dock) await dock.hide(); }),
+    // 신고 #99: 끌 때 줄(serial)을 기다리지 않고 바로 지운다 — 뒤에 줄 선 그리기는 closing으로 막힌다
+    killNow: () => { closing = true; return dock ? dock.killNow() : Promise.resolve(); },
   };
 }

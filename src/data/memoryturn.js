@@ -450,9 +450,10 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       try {
         const idx = await store.getIndex();
         if (!potState(idx, "").on) return true;   // 전체 끔(모든 채팅 장기 기억 끔·리수폿 끔)이면 봇 정보 없이 바로
-        if (!Object.keys(idx.potBots ?? {}).length) return false;
-        const c = await readChar(api, await api.getCurrentCharacterIndex());
-        return !potState(idx, c?.chaId).on;   // 봇별 끔만이 아니라 전체 판단(모든 채팅 끔·리수폿 끔 포함)을 한 곳에서
+        // 끈 봇·채팅이 하나도 없으면 봇 정보를 읽지 않는다(큰 캐릭터 읽기 비용)
+        if (!Object.keys(idx.potBots ?? {}).length && !Object.values(idx.chats ?? {}).some((x) => x?.on === false)) return false;
+        const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex(), c = await readChar(api, ci, ti), chat = c?.chats?.[ti] ?? (ti >= 0 ? await readChat(api, ci, ti).catch(() => null) : null);
+        return !potState(idx, c?.chaId, chat ? chatKeyOf(chat, ti) : null).on;   // 봇별·채팅별 끔까지(12-04: 채팅만 꺼도 위키 호출이 나가던 문제)
       } catch { return false; }
     };
     // 요청 직전 훅은 하나만: 위키(고르기·정리 노트) → Dusk 블록
@@ -496,6 +497,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     const failedRecords = () => Object.values(wiki.snapshot()?.automation?.records ?? {}).filter((r) => r && !r.hidden && r.status === "failed");
     const retryTick = async () => {
       if (typeof document !== "undefined" && document.hidden) return;
+      if (await botPotOff()) return;   // 12-04: 장기기억을 끈 채팅·봇에서는 실패 기록 복구 호출도 하지 않는다
       if (["running", "waiting-hook"].includes(auto.phase) || auto.retrying) return;
       const now = Date.now();
       const due = failedRecords().find((r) => { const n = tries.get(r.identity) ?? 0; const at = Date.parse(r.at ?? "") || 0; return n < RETRY_GAPS.length && now - at >= RETRY_GAPS[n]; });
@@ -507,7 +509,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     const retryTimer = setInterval(() => { retryTick().catch(() => {}); }, 60e3); retryTimer?.unref?.();   // 시험·종료를 붙잡지 않게
     const care = {
       pending: () => failedRecords().length,
-      retryNow: async () => { let n = 0; for (const r of failedRecords().slice(0, 10)) { tries.delete(r.identity); if (await auto.retry().catch(() => false)) n++; await auto.waitForScope?.(r.characterIndex, r.chatIndex, { timeoutMs: 600e3 }).catch(() => {}); } return n; },
+      retryNow: async () => { if (await botPotOff()) return 0; let n = 0; for (const r of failedRecords().slice(0, 10)) { tries.delete(r.identity); if (await auto.retry().catch(() => false)) n++; await auto.waitForScope?.(r.characterIndex, r.chatIndex, { timeoutMs: 600e3 }).catch(() => {}); } return n; },
       stop: () => clearInterval(retryTimer),
     };
     return { settings, wiki, auto, main, hooks, trace, keys, stageCall, care };
