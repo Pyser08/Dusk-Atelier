@@ -32,13 +32,14 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     const m = sentFromJSON(e.sent); st.sentMap ??= new Map(); for (const [k, v] of m) if (!st.sentMap.has(k)) st.sentMap.set(k, v);   // track이 먼저 기록했으면 그쪽 우선
     st.kept = new Set([...(st.kept ?? []), ...(e.kept ?? [])]);
     if (e.ledger && !st.ledger) { st.ledger = ledgerFromJSON(e.ledger) ?? undefined; st.savedAt = Number(e.at) || 0; }
-    if (st.gemini === null && typeof e.gemini === "boolean") { st.gemini = e.gemini; st.model = e.model || st.model; if (typeof e.native === "boolean") st.native ??= e.native; }
+    if (st.gemini === null && typeof e.gemini === "boolean") { st.gemini = e.gemini; st.model = e.model || st.model; if (typeof e.native === "boolean") st.native ??= e.native; if (typeof e.router === "boolean") st.router ??= e.router; }
+    if (e.pdfBlocked && e.pdfModel === (st.model || e.model)) st.pdfBlocked = true;
   }
   function persist(st, key) {
     clearTimeout(sTimer); sTimer = setTimeout(async () => {
       try {
         const all = await loadSaved(); delete all[key];
-        all[key] = { at: now(), gemini: st.gemini, native: st.native ?? null, model: st.model ?? "", ledger: st.ledger ? ledgerToJSON(st.ledger) : null, sent: sentToJSON(st.sentMap ?? new Map(), st.kept), kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
+        all[key] = { at: now(), gemini: st.gemini, native: st.native ?? null, router: st.router ?? null, model: st.model ?? "", ...(st.pdfBlocked ? { pdfBlocked: 1, pdfModel: st.model ?? "" } : {}), ledger: st.ledger ? ledgerToJSON(st.ledger) : null, sent: sentToJSON(st.sentMap ?? new Map(), st.kept), kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
         let keys = Object.keys(all).sort((a, b) => (all[a].at ?? 0) - (all[b].at ?? 0)); while (keys.length > SMAX) delete all[keys.shift()];
         let text = JSON.stringify({ v: 1, chats: all });
         while (text.length > SCAP && keys.length > 1) { delete all[keys.shift()]; text = JSON.stringify({ v: 1, chats: all }); }
@@ -67,12 +68,22 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   // 틀렸으면(다른 모델로 바꿈) 그 응답 기록을 읽을 때 PDF가 안 실린 걸 보고 그 채팅은 끈다.
   const LAST = "dusk-cache-lastmodel", LAST_FRESH = 12 * 3600e3; let last = null, lastLoad = null;
   const loadLast = () => lastLoad ??= (async () => { try { const raw = await api.pluginStorage?.getItem?.(LAST), v = typeof raw === "string" ? JSON.parse(raw) : raw; if (v && typeof v.model === "string") last = v; } catch { /* 처음 */ } })();
-  function seen(r) { if (!r?.model) return; const v = { model: r.model, native: r.native === true, gemini: !!r.gemini, at: now() }; if (last && last.model === v.model && last.native === v.native && v.at - last.at < 600e3) return; last = v; Promise.resolve(api.pluginStorage?.setItem?.(LAST, JSON.stringify(v))).catch(() => {}); }
+  function seen(r) { if (!r?.model) return; const v = { model: r.model, native: r.native === true, router: r.router === true, gemini: !!r.gemini, at: now() }; if (last && last.model === v.model && last.native === v.native && last.router === v.router && v.at - last.at < 600e3) return; last = v; Promise.resolve(api.pluginStorage?.setItem?.(LAST, JSON.stringify(v))).catch(() => {}); }
   const guess = (st) => (st.gemini === null && last && now() - last.at < LAST_FRESH ? last : null);
   // 12-06 Gemini 3 글자 층 PDF(홈 빠른 설정, 기본 꺼짐): 캐시 맞춤이 다 만든 사본의 옛 대화를 고정 묶음 PDF로. 원래 Gemini 요청 모양(contents)으로 가는 Gemini 3만
   let pdfs = pdfMaker;
-  const pdfWanted = (st, pdf) => { if (!pdf || !fit || st.pdfBlocked) return false; if (fitNow(st)) return st.native === true && isGem3(st.model); const g = guess(st); return !!g && g.gemini && g.native && isGem3(g.model); };
+  // 경로별(12-06 사용자 결정): 리스 직결 Gemini·Vertex(contents → inlineData)와 리스 기본 OpenRouter(시험)만 Dusk가 PDF를 싣는다.
+  // 플러그인 프로바이더(유미 등)는 이미지가 아닌 첨부를 버리므로 싣지 않고 그 프로바이더의 PDF 변환에 맡긴다(withPdf에서 aiModel로 확인)
+  const pdfRoute = (x) => x.native === true || x.router === true;
+  const pdfWanted = (st, pdf) => { if (!pdf || !fit || st.pdfBlocked) return false; if (fitNow(st)) return pdfRoute(st) && isGem3(st.model); const g = guess(st); return !!g && g.gemini && pdfRoute(g) && isGem3(g.model); };
+  let route = { at: -Infinity, plugin: false };
+  async function viaPlugin() {
+    if (now() - route.at < 5e3) return route.plugin;
+    let m = ""; try { m = String((await api.getDatabase?.(["aiModel"]))?.aiModel ?? ""); } catch { /* 못 읽으면 기록으로 판단 */ }
+    route = { at: now(), plugin: m === "custom" || m.startsWith("pluginmodel:::") }; return route.plugin;
+  }
   async function withPdf(st, out) {
+    if (await viaPlugin()) { st.pdfInfo = { used: 0, off: "plugin" }; st.pdfInfoAt = st.sentAt; st.pdfAt = 0; return out; }
     pdfs ??= createGemPdf({ log });
     const c = await pdfs.convert(out); st.pdfInfo = c.info; st.pdfInfoAt = st.sentAt; st.pdfAt = c.info?.used ? st.sentAt : 0;
     if (c.info?.used || c.info?.off) log("Gemini 3 PDF", JSON.stringify(c.info));
@@ -86,7 +97,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       const logs = withDuskSent(await busy); if (logs === null) { allowed = false; return; }
       // 신고 #54: 기억 블록이 없는 요청(기억 끔·새 채팅)도 판정 — 표식이 없으면 내 마지막 말이 든 가장 이른 요청(메인)으로, 응답 내용 없이
       const r = readLogs(logs, since) ?? (st.needle ? readLogs(logs, since, Infinity, st.needle, true, false) : null); if (!r) return;
-      st.gemini = r.gemini; st.native = r.native; st.model = r.model || st.model; st.checkedAt = now(); seen(r);
+      st.gemini = r.gemini; st.native = r.native; st.router = r.router; st.model = r.model || st.model; st.checkedAt = now(); seen(r);
     } catch (e) { log("요청 기록 읽기 실패", e?.message ?? e); }
   }
   // 기억이 들어간 최종 요청 → 필요하면 바꾼 사본
@@ -138,8 +149,10 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       if (st.readSig?.sig === sig && st.readSig.at !== sentAt) return null;
       st.readSig = { sig, at: sentAt };
       // 12-06 PDF를 붙여 보냈는데 실제 본문에 없으면(모델에 이미지 입력 표시가 없어 리스가 첨부를 버림 등) 옛 대화가 빠진 것 → 이 채팅은 PDF를 끈다
-      if (st.pdfAt && st.pdfAt === sentAt && r.body && !String(r.body).includes("application/pdf")) { st.pdfBlocked = true; log("PDF가 요청에 실리지 않아 이 채팅은 글로 보내요", key); }
-      if (st.lastAt === sentAt) { st.gemini = r.gemini; st.native = r.native; st.model = r.model || st.model; st.checkedAt = now(); seen(r);
+      if (st.pdfAt && st.pdfAt === sentAt && r.body && !String(r.body).includes("application/pdf")) { st.pdfBlocked = true; persist(st, key); log("PDF가 요청에 실리지 않아 이 채팅은 글로 보내요", key); }
+      // 12-06 실려 갔는데 거절(오류)됐거나 입력이 줄지 않았으면(중계가 PDF를 못 받음 등) 이 채팅·모델은 글로 돌아간다
+      else if (st.pdfAt && st.pdfAt === sentAt && (Number(r.info?.status) >= 400 || (r.input > 0 && st.pdfInfo?.textTok > 0 && r.input >= st.pdfInfo.textTok * 0.8))) { st.pdfBlocked = true; persist(st, key); log(Number(r.info?.status) >= 400 ? "PDF 요청이 거절돼 이 채팅은 글로 보내요" : "PDF로 보내도 입력이 줄지 않아 이 채팅은 글로 보내요", key); }
+      if (st.lastAt === sentAt) { st.gemini = r.gemini; st.native = r.native; st.router = r.router; st.model = r.model || st.model; st.checkedAt = now(); seen(r);
         // 옮겨 보낸 턴의 실제 캐시로 효과 판정(첫 두 요청·캐시 값을 안 주는 곳은 세지 않음)
         if (st.moved && st.pdfAt !== sentAt && st.n >= 3 && r.input > 0 && Number.isFinite(r.cached) && sentAt !== st.judged && !(st.prevSentAt && sentAt - st.prevSentAt > 5 * 60e3)) {   // 12-06 5분 넘게 쉰 턴은 시간 탓이라 세지 않음
           st.judged = sentAt;

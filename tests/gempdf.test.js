@@ -48,11 +48,11 @@ test("serialize: 역할 표시", () => { assert.equal(serialize([S("s"), U("a"),
 
 // 캐시 맞춤 연결: 토글이 켜지고 기록이 Gemini 3(원래 Gemini 요청 모양)일 때만 바꾼다
 const MEM = "[Dusk Memory]\n기억", G3 = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent";
-function host(url) {
+function host(url, o = {}) {
   const h = { t: 1e6, sent: [], calls: 0 };
-  const pdfMaker = { convert: async (m) => { h.calls++; return { messages: [...m, U("PDF됨")], info: { used: 1 } }; } };
-  h.g = createGemTail({ requestPluginPermission: async () => true, getFetchLogs: async () => h.sent.slice() }, { now: () => h.t, pdfMaker });
-  h.turn = async (pdf) => { const req = insertBlock([S("본문"), ...chat(4, 10), U("끝")], MEM, "end"), out = await h.g.apply(req, {}, "c", { pdf }); h.sent.unshift({ url, body: JSON.stringify({ contents: out, generationConfig: {} }), response: '{"promptTokenCount":100,"cachedContentTokenCount":80}', timestamp: h.t + 10 }); h.t += 60e3; await new Promise((r) => setTimeout(r, 1)); return out; };
+  const pdfMaker = { convert: async (m) => { h.calls++; return { messages: [...m, U("PDF됨")], info: { used: 1, textTok: 5000 } }; } };
+  h.g = createGemTail({ requestPluginPermission: async () => true, getFetchLogs: async () => h.sent.slice(), ...(o.aiModel ? { getDatabase: async () => ({ aiModel: o.aiModel }) } : {}), ...(o.kv ? { pluginStorage: { getItem: async (k) => o.kv.get(k) ?? null, setItem: async (k, v) => { o.kv.set(k, v); } } } : {}) }, { now: () => h.t, pdfMaker });
+  h.turn = async (pdf) => { const req = insertBlock([S("본문"), ...chat(4, 10), U("끝")], MEM, "end"), out = await h.g.apply(req, {}, "c", { pdf }); h.sent.unshift({ url, body: o.body ? o.body(out) : JSON.stringify({ contents: out, generationConfig: {} }), response: o.response ?? '{"promptTokenCount":100,"cachedContentTokenCount":80}', status: o.status ?? 200, timestamp: h.t + 10 }); h.t += 60e3; await new Promise((r) => setTimeout(r, 1)); return out; };
   return h;
 }
 test("토글 켬 + Gemini 3 → PDF 사본, 토글 끔이면 그대로", async () => {
@@ -66,6 +66,27 @@ test("PDF를 붙였는데 실제 본문에 없으면 그 채팅은 끈다", asyn
   const h = host(G3); await h.turn(true); await h.turn(true); await h.turn(true); assert.ok(h.calls >= 1);
   // 마지막 기록 본문엔 application/pdf가 없다(가짜 변환은 글만 붙임) → 읽고 나면 꺼진다
   await h.g.read("c", h.t - 60e3); const n = h.calls; await h.turn(true); assert.equal(h.calls, n);
+});
+
+// 12-06 경로별: 리스 기본 OpenRouter(채팅 완성 모양)도 Gemini 3이면 싣고, 플러그인 프로바이더(유미 등)는 싣지 않는다
+const OR = "https://openrouter.ai/api/v1/chat/completions";
+const orBody = (model, pdf = true) => (out) => JSON.stringify({ model, route: "fallback", stream: true, messages: out.map((m) => ({ role: m.role, content: m.content })), ...(pdf ? { x: "data:application/pdf;base64,AAAA" } : {}) });
+const orRes = (input) => `data: {"usage":{"prompt_tokens":${input},"prompt_tokens_details":{"cached_tokens":0}},"provider":"Google AI Studio"}`;
+test("OpenRouter Gemini 3 → PDF, OpenRouter Gemini 2.5·GPT는 그대로", async () => {
+  const h = host(OR, { body: orBody("google/gemini-3.8-flash"), response: orRes(900) }); await h.turn(true); await h.turn(true); assert.equal((await h.turn(true)).at(-1).content, "PDF됨");
+  for (const m of ["google/gemini-2.5-pro", "openai/gpt-5"]) { const x = host(OR, { body: orBody(m), response: orRes(900) }); for (let i = 0; i < 3; i++) await x.turn(true); assert.equal(x.calls, 0, m); }
+});
+test("플러그인 프로바이더(유미 등)로 가면 Dusk PDF를 싣지 않는다(그 프로바이더가 첨부를 버림)", async () => {
+  for (const aiModel of ["custom", "pluginmodel:::Yumi"]) { const h = host(G3, { aiModel }); for (let i = 0; i < 3; i++) assert.notEqual((await h.turn(true)).at(-1).content, "PDF됨", aiModel); assert.equal(h.calls, 0); }
+  const d = host(G3, { aiModel: "gemini-3.8-flash" }); await d.turn(true); await d.turn(true); assert.equal((await d.turn(true)).at(-1).content, "PDF됨", "리스 직결은 그대로 PDF");
+});
+test("PDF 턴이 거절되거나 입력이 줄지 않으면 그 채팅은 글로 되돌리고, 새로고침 뒤에도 기억", async () => {
+  for (const o of [{ status: 400, response: '{"error":{"message":"bad"}}' }, { response: orRes(6000) }]) {
+    const kv = new Map(), h = host(OR, { ...o, kv, body: orBody("google/gemini-3.8-flash") }); await h.turn(true); await h.turn(true); await h.turn(true); assert.ok(h.calls >= 1);
+    await h.g.read("c", h.t - 60e3); const n = h.calls; await h.turn(true); assert.equal(h.calls, n, JSON.stringify(o));
+    await new Promise((r) => setTimeout(r, 900)); assert.match(String(kv.get("dusk-cache-ledger") ?? [...kv.values()].join("")), /pdfBlocked/);
+  }
+  const ok = host(OR, { body: orBody("google/gemini-3.8-flash"), response: orRes(900) }); await ok.turn(true); await ok.turn(true); await ok.turn(true); await ok.g.read("c", ok.t - 60e3); const n = ok.calls; await ok.turn(true); assert.equal(ok.calls, n + 1, "줄었으면 계속 PDF");
 });
 
 // 캐시 상자: PDF 모드 표시·실제 값
