@@ -25,7 +25,7 @@ import { cardSettings } from "../../src/ui/screens/memory/settings.js";
 import { createDiaryDisplay } from "../../src/data/diary.js";
 import { syncMeDoc } from "../../src/data/medoc.js";
 import { createNameLinks } from "../../src/data/namelinks.js";
-import { quickRows } from "../../src/ui/screens/memory/quickrows.js";
+import { quickRows, quickTopRows } from "../../src/ui/screens/memory/quickrows.js";
 import { duplicateGroups, mergeExactDuplicates } from "../../src/engine/peopledupe.js";
 import { assignTemps, settleTemps, isPlaceholderName, parseTag } from "../../src/engine/tempname.js";
 // 2.4.0 가칭: 코드 없는 가칭이나 진짜 이름이 붙은 [T#]이 있으면 정리가 필요
@@ -152,6 +152,7 @@ export async function activate(api, ctx) {
     ext.add("svc", "memoryButton", memBtn),
     ext.add("svc", "memoryui", { tracked, STAGE_NAMES, cardSettings }),
     ext.add("slot", "home.quick", (c) => quickRows(c, memory)),   // 0.3.22 홈 빠른 설정: 캐릭터 상태창·장면 상태창
+    ext.add("slot", "home.quick.top", (c) => quickTopRows(c, memory)),   // 12-06 Gemini 3 PDF 모드(맨 위)
     ext.add("tab", "memory", renderMemory),
     ext.add("tab", "relmap", renderRelMap),
     ext.add("tab", "branches", renderBranches),

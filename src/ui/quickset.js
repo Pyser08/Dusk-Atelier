@@ -130,6 +130,7 @@ export async function quickSettingsCard(ctx) {
     h("span", { class: "t" }, "플로팅 버튼 설정", h("small", null, "채팅 위 동그란 관계도 버튼 · 켜기·크기·불투명도")), fabVal, h("span", { class: "go", "aria-hidden": "true" }, "›"));
 
   return fade(h("section", { class: "rb-card bordered rb-story-helper rb-qs-scroll" },
+    ...(ctx.ext?.render?.("slot", "home.quick.top", ctx) ?? []),   // 12-06 애드온이 맨 위에 붙이는 줄(장기기억의 Gemini 3 PDF 모드)
     fabRow,
     (() => { const row = storyRow("공정한 전개", "내 뜻대로만 흐르지 않게 해요.", fairOn, setFair); fairSw = row.querySelector("[role=switch]"); return row; })(),
     diceRow(ctx, { on: diceOn, setOn: setDice, fail: failStory }),

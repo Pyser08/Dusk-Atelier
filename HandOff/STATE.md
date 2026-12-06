@@ -1,6 +1,6 @@
 ## [진행] 12-06 Gemini 3 PDF 모드 — 유미처럼 통째로 글자 층 PDF (feat/persona-fit, 커밋만 · 사용자 지시)
 - 목적: 가격. 구글 문서(document-processing): PDF native text 토큰은 청구 안 함 + 쪽마다 고정(Gemini 3 기본 560). 흐름: 이미지 PDF(95487c6) → 고정 묶음 글자 층(aca0f72, 캐시 유지) → **통째로**(사용자 결정: 10만 중 5만이 바뀌는 로어북이면 캐시 유지형 ≈ 8천~5만5천 정가 토큰 vs 통째로 ≈ 3천. 지시 약화는 감안). 유미 Provider Manager 1.21.0 '텍스트 변환' 방식, 코드는 새로 짬.
-- 홈 빠른 설정 'Gemini 3 PDF 모드'(장기기억 애드온 slot, `settings.inject.geminiPdf`, **기본 꺼짐**) → memoryinject `pdfOn` → gemtail apply/track `pdf`.
+- 홈 빠른 설정 **맨 위** 'Gemini 3 PDF 모드'(코어 새 slot `home.quick.top` ← 장기기억 `quickTopRows`, `settings.inject.geminiPdf`, **기본 꺼짐**) → memoryinject `pdfOn` → gemtail apply/track `pdf`. 맨 위 slot은 코어 변경이라 애드온과 함께 새 코어 필요.
 - 조건: 요청 기록 모델 Gemini 3(`isGem3`, 2.5·4 제외 — 사용자: Gemini 4는 PDF 너프) + 원래 Gemini 요청 모양(`readLogs().native`) + 캐시 맞춤 켜짐. 판정 전 채팅은 최근 12시간 안에 확인한 모델(`dusk-cache-lastmodel`)로 미리 봐 첫 요청부터(8900f82).
 - 방식(`engine/gempdf.js` 순수): 캐시 맞춤까지 끝난 사본에서 맨 앞부터 마지막 진짜 유저 말 앞까지(그림·도구 칸을 만나면 거기까지)를 `<system>/<user>/<char>`로 적어 A4 1pt 글자 층 PDF 한 장(글꼴 없음, ToUnicode). 보내는 모양 = [system: 읽는 법(GUIDE, 매 턴 같음) · user: PDF 첨부 · 마지막 유저 말과 그 뒤(프리필 등)]. 약 1,200토큰 미만이면 안 바꿈, base64 15MB 넘으면 안 바꿈. 첨부는 `multimodals:[{type:"image", base64:"data:application/pdf;base64,…"}]`(리스·RisuBard는 data URL mime을 그대로 inlineData로).
 - 보낸 글 기록(keepSent)은 PDF 전 글로. PDF 붙인 턴 실제 본문에 application/pdf가 없으면 그 채팅은 끔. PDF 턴은 캐시 '효과 없음' 판정·캐시 낮음 알림에서 뺌.
