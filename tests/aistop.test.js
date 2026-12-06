@@ -137,3 +137,20 @@ test("중지하면 그 작업 뒤에 줄 선 호출까지 바로 끊기고, 작�
   const ok = { runLLMModel: async () => ({ type: "success", result: "hi" }) };
   assert.equal(await runAI(ok, [{ role: "user", content: "x" }], { noUserPrompts: true }), "hi");
 });
+
+test("aistopbtn: 모바일에서 리스가 창 iframe을 숨기면(크기 0) 리스 화면 쪽에 띄운다", async () => {
+  const { createAiStopButton } = await import("../src/ui/aistopbtn.js");
+  const { trackAi, __resetAiStop } = await import("../src/engine/aistop.js");
+  __resetAiStop();
+  let made = 0;
+  const el = { setAttribute: async () => {}, setStyleAttribute: async () => {}, setTextContent: async () => {}, addEventListener: async () => {}, appendChild: async () => {}, remove: async () => {} };
+  const root = { querySelector: async (q) => q === "body" ? el : null, createElement: async () => { made++; return el; } };
+  const api = { getRootDocument: async () => root };
+  const doc = { body: { appendChild() {} }, createElement: () => { throw new Error("창 안에 그리면 안 됨"); }, defaultView: { innerWidth: 0, innerHeight: 0 } };
+  const b = createAiStopButton(api, { getCtx: () => ({ root: { hidden: false } }), doc, scheduler: { setTimeout: () => 1, clearTimeout() {}, setInterval: () => 1, clearInterval() {} } });
+  const t = trackAi("writer");
+  b.sync();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(made, 1);
+  t.end(); b.dispose(); __resetAiStop();
+});

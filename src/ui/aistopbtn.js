@@ -4,8 +4,10 @@
 import { listen, removeWith } from "../data/domlisten.js";
 import { onAiChange, activeCount, activeTasks, stopAll } from "../engine/aistop.js";
 
+// 크기를 모르는 곳(시험·옛 판)은 보이는 것으로 친다
+var frameShown = (w) => { const a = w?.innerWidth, b = w?.innerHeight; return typeof a !== "number" || typeof b !== "number" || (a > 0 && b > 0); };
 var ATTR = "x-dusk-ai-stop";
-var STYLE = "position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px));z-index:2147483000;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px 0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(28,28,34,.94);color:#fff;font:700 13px/1 Inter,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer;";
+var STYLE = "position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px));z-index:2147483600;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px 0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(28,28,34,.94);color:#fff;font:700 13px/1 Inter,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer;";
 var SQ = "display:inline-block;width:10px;height:10px;border-radius:2px;background:#ff6b6b;";
 var TXT = "max-width:min(56vw,280px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
 var SUB = "font-weight:500;opacity:.75;";
@@ -17,7 +19,8 @@ export function stopText(list = activeTasks()) {
 
 export function createAiStopButton(api, { getCtx = () => null, delayMs = 400, doc = globalThis.document, scheduler = globalThis } = {}) {
   let inWin = null, host = null, hostBusy = false, denied = false, timer = null, poll = null;
-  const windowOpen = () => { const r = getCtx()?.root; return !!r && !r.hidden; };
+  // 모바일: 리스가 창을 숨기면(뒤로 가기·바깥 누름) root.hidden은 그대로인데 iframe 크기가 0이 된다 → 창 안 버튼이 안 보였다. 크기도 본다
+  const windowOpen = () => { const r = getCtx()?.root; return !!r && !r.hidden && frameShown(doc?.defaultView ?? globalThis); };
   const onStop = () => {
     const n = stopAll();
     try { getCtx()?.toast?.(n ? "생성을 중지했어요" : "멈출 AI 작업이 없어요"); } catch { /* 알림 없이 */ }
