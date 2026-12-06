@@ -1,14 +1,13 @@
-## [진행] 12-06 Gemini 3 PDF 모드 — 글자 층 PDF (feat/persona-fit, 커밋만 · 사용자 지시)
-- 목적: 가격 줄이기. 구글 문서(document-processing): "PDF에서 뽑은 native text 토큰은 청구하지 않음" + 쪽마다 고정 토큰(Gemini 3 기본 560) → 지난 대화를 **글자 층 PDF**로. 처음 95487c6은 이미지 PDF(캔버스)였는데, 이 문서를 확인하고 사용자가 글자 층으로 바꿈(캔버스 코드 없앰). 유미 Provider Manager 1.21.0 '텍스트 변환'은 참고만(코드 복사 없음).
-- 홈 빠른 설정 'Gemini 3 PDF 모드'(장기기억 애드온 slot, `settings.inject.geminiPdf`, **기본 꺼짐**) → memoryinject `pdfOn` → gemtail apply/track `pdf` 옵션.
-- 조건: 캐시 맞춤이 켜진 채팅(fitNow) + 요청 기록 모델이 Gemini 3(`engine/gempdf.isGem3`, 2.5·4 제외 — 사용자: Gemini 4는 PDF 너프) + 원래 Gemini 요청 모양(`readLogs().native`). OpenAI 호환(OpenRouter)은 안 바꿈.
-- 방식(`engine/gempdf.js` 전부 순수 · `data/gempdf.js`는 묶음 PDF 기억만): 캐시 맞춤이 다 만든 사본의 대화 줄기(plainChat 연속)마다 앞에서부터 1만 2천 자마다 묶음을 닫고, 닫힌 묶음만 PDF 첨부 user 칸(`multimodals:[{type:"image", base64:"data:application/pdf;base64,…"}]` — 리스·RisuBard는 data URL mime을 그대로 inlineData로). 최근 6칸·마지막 내 말·덜 찬 끝은 글. PDF는 A4 2pt 고정 폭 격자, 글꼴 없이 Type0/Identity-H + ToUnicode(pot pdf-reference와 같은 방식), 압축 없음 → 같은 글이면 같은 바이트(캐시 앞부분 유지). 묶음 하나 ≈ 한 쪽(약 55KB). 합계 15MB 상한.
-- 보낸 글 기록(keepSent)은 PDF 전 글로. PDF 붙인 턴의 실제 본문에 application/pdf가 없으면 그 채팅은 끔(`st.pdfBlocked`).
-- ⚡ 캐시 상자: `📄 PDF N쪽` 배지 + 설명(쪽 토큰 = promptTokensDetails DOCUMENT 또는 IMAGE, 없으면 쪽×560 어림 · 글이었다면 약 N토큰 · 아낀 값 = (글 − 쪽) × 입력 단가, 추정). 응답 값은 원래대로 실제 입력 토큰.
-- 시험: tests/gempdf(14). pdftotext로 묶음 PDF 글자 추출이 원문과 같음 확인(공백·줄바꿈 빼고 일치). npm test 2,594 통과. e2e run-smoke는 이 환경에서 esbuild 경로(/opt/npm-tools) 없어 못 돌림.
-- 12-06 첫 요청부터(사용자 성공 기준: 첫 실행부터 입력 감소, 5턴 안에 캐시): 판정 전인 채팅은 최근 12시간 안에 확인한 모델(`dusk-cache-lastmodel`, pluginStorage)이 Gemini 3·원래 Gemini 모양이면 첫 요청부터 PDF(캐시 맞춤 순서는 원래대로 판정 뒤 — 기존 시험 '채팅마다 따로' 유지). 채팅별 저장에 native도 남겨 새로고침 뒤 첫 요청부터.
-- 시험판: test-addons/dusk_atelier-test-pdf1.js + memory-test-pdf1.dka(build-addons로 만든 뒤 addons/·addonlib.gen.js는 되돌림 — 배포 때 다시 빌드). 예상: 1턴 PDF로 입력 감소, 2턴은 캐시 맞춤 시작으로 앞부분이 바뀌어 낮음, 3턴부터 캐시.
-- 남은 일: [ ] **실기기 Gemini 3**(AI Studio·Vertex): 켜고 ⚡ 상자 promptTokenCount가 실제로 줄었는지(native text가 promptTokenCount에 들어가면 응답 값이 실제 청구보다 높게 보일 수 있음 — 확인), 캐시 %, 답 품질(옛 일 기억) [ ] 리스 커스텀/플러그인 프로바이더 경로(유미 등)는 기록에 안 남아 판정 안 됨 [ ] 애드온 빌드(build-addons)는 배포 때
+## [진행] 12-06 Gemini 3 PDF 모드 — 유미처럼 통째로 글자 층 PDF (feat/persona-fit, 커밋만 · 사용자 지시)
+- 목적: 가격. 구글 문서(document-processing): PDF native text 토큰은 청구 안 함 + 쪽마다 고정(Gemini 3 기본 560). 흐름: 이미지 PDF(95487c6) → 고정 묶음 글자 층(aca0f72, 캐시 유지) → **통째로**(사용자 결정: 10만 중 5만이 바뀌는 로어북이면 캐시 유지형 ≈ 8천~5만5천 정가 토큰 vs 통째로 ≈ 3천. 지시 약화는 감안). 유미 Provider Manager 1.21.0 '텍스트 변환' 방식, 코드는 새로 짬.
+- 홈 빠른 설정 'Gemini 3 PDF 모드'(장기기억 애드온 slot, `settings.inject.geminiPdf`, **기본 꺼짐**) → memoryinject `pdfOn` → gemtail apply/track `pdf`.
+- 조건: 요청 기록 모델 Gemini 3(`isGem3`, 2.5·4 제외 — 사용자: Gemini 4는 PDF 너프) + 원래 Gemini 요청 모양(`readLogs().native`) + 캐시 맞춤 켜짐. 판정 전 채팅은 최근 12시간 안에 확인한 모델(`dusk-cache-lastmodel`)로 미리 봐 첫 요청부터(8900f82).
+- 방식(`engine/gempdf.js` 순수): 캐시 맞춤까지 끝난 사본에서 맨 앞부터 마지막 진짜 유저 말 앞까지(그림·도구 칸을 만나면 거기까지)를 `<system>/<user>/<char>`로 적어 A4 1pt 글자 층 PDF 한 장(글꼴 없음, ToUnicode). 보내는 모양 = [system: 읽는 법(GUIDE, 매 턴 같음) · user: PDF 첨부 · 마지막 유저 말과 그 뒤(프리필 등)]. 약 1,200토큰 미만이면 안 바꿈, base64 15MB 넘으면 안 바꿈. 첨부는 `multimodals:[{type:"image", base64:"data:application/pdf;base64,…"}]`(리스·RisuBard는 data URL mime을 그대로 inlineData로).
+- 보낸 글 기록(keepSent)은 PDF 전 글로. PDF 붙인 턴 실제 본문에 application/pdf가 없으면 그 채팅은 끔. PDF 턴은 캐시 '효과 없음' 판정·캐시 낮음 알림에서 뺌.
+- ⚡ 상자: `📄 PDF N쪽` + 칸 수·쪽 토큰(DOCUMENT/IMAGE, 없으면 쪽×560)·글이었다면 약 N토큰·아낀 값(추정) · 메모 'PDF 모드는 캐시가 낮은 게 정상'.
+- 시험: tests/gempdf. pdftotext로 1pt PDF 글자 추출이 원문과 같음 확인. 줄바꿈이 많으면 줄 수(쪽당 약 820줄)가 쪽 수를 정한다(12만 자 · 짧은 줄 많음 → 4쪽).
+- 시험판: test-addons/dusk_atelier-test-pdf2.js + memory-test-pdf2.dka(build-addons 뒤 addons/·addonlib.gen.js는 되돌림 — 배포 때 다시 빌드).
+- 남은 일: [ ] **실기기 Gemini 3**: 첫 요청부터 입력 감소, promptTokenCount에 native text가 들어가는지(들어가면 상자 응답 값이 실제 청구보다 높게 보임), 답 품질·형식 지시 [ ] 줄이 많아 쪽이 늘면 줄바꿈 표시(\n 글자)로 줄을 채우는 옵션 검토 [ ] 플러그인 프로바이더(유미 등) 경로는 기록에 안 남아 판정 안 됨
 
 ## [진행] 12-06 신고 #107~#110 (feat/persona-fit, 커밋만)
 - #107 옛 대화 빼기가 안 됨: 소악마 모듈 '쉼표' editprocess 정규식 `(?<=,.*),(?=\s*[가-힣])`(줄마다 둘째 쉼표부터 지움)으로 요청 글이 채팅 글과 달라져 글 전체·줄 60% 대조 모두 실패 → 아무것도 안 빠짐. historytrim의 비교 글(norm)을 공백·쉼표(,，、) 빼고 둥근따옴표를 곧은 것으로 접은 꼴로(fold도 같은 규칙, 지울 자리는 원래 글). riseUntil·storyIndex도 같은 norm. tests/historytrim(옛 코드 실패 확인).

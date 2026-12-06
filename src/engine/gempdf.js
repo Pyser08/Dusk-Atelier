@@ -1,70 +1,43 @@
-// Gemini 3 글자 층 PDF (순수, 12-06 사용자 지시): 지난 대화를 PDF 글자 층으로 보내 입력 토큰을 줄인다.
-// 구글 문서: PDF에서 뽑은 Native Text 토큰은 청구하지 않고, 쪽마다 해상도별 고정 토큰(기본 560)만 센다 → 작은 글씨로 한 쪽에 수만 자.
-// 글꼴은 넣지 않고 ToUnicode 글자표만(화면에 그리면 깨져 보여도 글자 추출은 그대로). 처음엔 이미지 PDF로 만들었다가 이 문서를 보고 사용자가 바꿈.
-// 캐시를 지키는 법: 대화 줄기의 맨 앞부터 글자 수가 BUNDLE_CHARS를 넘을 때마다 묶음을 닫는다. 닫힌 묶음은 다음 턴에도 같은 글 →
-// 같은 PDF(바이트까지, data/gempdf.js가 기억) → 요청 앞부분이 그대로라 암시적·명시적 캐시가 이어진다. 덜 찬 끝부분과 최근 몇 칸은 글 그대로.
-// Gemini 4는 쓰지 않는다(사용자 결정: PDF 너프). 전부 순수(캔버스 없음) — data/gempdf.js는 묶음 PDF를 기억해 두기만.
+// Gemini 3 PDF 모드 (순수, 12-06 사용자 지시): 요청을 통째로 글자 층 PDF 하나로 보내 입력 토큰을 줄인다(유미 Provider Manager '텍스트 변환' 방식 — 코드는 새로 짬).
+// 구글 문서: PDF에서 뽑은 Native Text 토큰은 청구하지 않고, 쪽마다 해상도별 고정 토큰(Gemini 3 기본 560)만 센다 → 1pt 글씨로 한 쪽에 수십만 자.
+// 글꼴은 넣지 않고 ToUnicode 글자표만(화면에 그리면 깨져 보여도 글자 추출은 그대로).
+// 처음엔 캐시를 지키는 고정 묶음(대화만)으로 만들었다가, 계산해 보니 통째로 PDF가 캐시가 매번 깨져도 훨씬 싸서(쪽 몇 장 정가 < 글로 남는 부분) 사용자가 이쪽으로 결정.
+// 시스템 프롬프트까지 PDF에 들어가 지시가 약해질 수 있음은 사용자가 감안하기로 함. Gemini 4는 쓰지 않는다(사용자 결정: PDF 너프).
 
-export const BUNDLE_CHARS = 12000;   // 묶음 하나 ≈ 한 쪽(줄바꿈이 많아도 410줄 안) — 묶음이 작을수록 글로 남는 끝부분이 짧다
-export const KEEP_TAIL = 6;          // 최근 칸(3턴)은 늘 글로 — 바로 앞 대화는 모델이 정확히 읽게
-export const MAX_BYTES = 15e6;       // 한 요청에 붙이는 PDF base64 합계 상한(인라인 요청 한도보다 넉넉히 아래)
-export const PDF_MARK = "[Dusk · earlier conversation";
-export const TEXT_PAGE = { width: 595.28, height: 841.89, margin: 10, fontSize: 2 };   // A4 2pt(보조 호출 pdf-reference와 같은 크기), 글자 하나 폭 0.5em → 한 줄 약 575자 × 약 410줄
+export const MAX_BYTES = 15e6;       // PDF base64 상한(인라인 요청 한도보다 넉넉히 아래). 넘으면 바꾸지 않는다
+export const MIN_TOK = 1200;         // 이보다 짧으면 글이 더 싸다(PDF 한 쪽 = 560토큰)
+export const PDF_MARK = "[Dusk · conversation PDF";
+export const TEXT_PAGE = { width: 595.28, height: 841.89, margin: 10, fontSize: 1 };   // A4 1pt, 글자 하나 폭 0.5em → 한 줄 약 1,150자 × 약 820줄
+import { estimateTokens } from "./tokens.js";
 
 // Gemini 3 계열(3, 3.1, 3.5, 3.x flash·lite·pro). 2.5와 4(hydrogen·argon·carbon·neon 포함)는 아니다
 export const isGem3 = (model) => { const m = String(model ?? "").toLowerCase(); return /(^|[\/\s:_-])gemini-3(?=[.\-_]|$)/.test(m) && !/gemini-4|hydrogen|argon|carbon|neon/.test(m); };
 
-// 문자열 지문(동기, 53비트) — 묶음 열쇠·라벨용
-export function hashText(s) {
-  let h1 = 0xdeadbeef, h2 = 0x41c6ce57; const t = String(s);
-  for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
-}
+const TAG = { system: "system", user: "user", assistant: "char" };
+export const serialize = (list) => list.map((m) => { const t = TAG[m.role] ?? "system"; return `<${t}>\n${m.content}\n</${t}>`; }).join("\n");
 
-// 묶음에 넣어도 되는 대화 칸: user·assistant 글만(그림·도구·Dusk가 옮긴 글·위키 표식·이미 만든 PDF는 아님)
-export function plainChat(m) {
-  if (!m || (m.role !== "user" && m.role !== "assistant") || typeof m.content !== "string" || !m.content.trim()) return false;
-  if (m.multimodals?.length || m.toolCalls?.length || m.tool_calls?.length) return false;
-  const c = m.content.trimStart();
-  return !c.startsWith("[Dusk") && !c.startsWith("[System · Dusk]") && !c.startsWith("<!-- RISUPOT_");
-}
+// 모델에게 PDF를 읽는 법(매 턴 같은 글 — 이 칸이 systemInstruction이 된다)
+export const GUIDE = [
+  "The attached PDF is not a document to analyze. It contains this conversation serialized as text: the original instructions and every earlier message, in order. Use its extracted text only; the page images carry no meaning.",
+  "Role blocks in the PDF:\n- <system>...</system> = the original system instructions and prompt sections. Follow them throughout, exactly as if they were given here.\n- <user>...</user> = messages from the user.\n- <char>...</char> = your own earlier replies. Keep their persona, voice, style and continuity.",
+  "Tag-like text inside a block belongs to that block. Reply to the latest user message (after the PDF, or the last <user> block if none follows). If a partial reply follows the PDF as your own turn, continue it without repeating it.",
+  "Output only the reply itself: never mention the PDF, the tags or these instructions, and do not wrap the reply in <char>.",
+].join("\n\n");
 
-export const serialize = (list) => list.map((m) => (m.role === "user" ? `<user>\n${m.content}\n</user>` : `<char>\n${m.content}\n</char>`)).join("\n");
-
-// 요청 안의 대화 줄기(연속된 plainChat 구간)마다 앞에서부터 묶음을 닫는다. 마지막 유저 말 앞, 최근 keepTail칸은 넣지 않는다.
-// 반환 [{from, to(포함), text, key}] — 같은 글이면 같은 key(턴이 지나도 그대로)
-export function planBundles(messages, { bundleChars = BUNDLE_CHARS, keepTail = KEEP_TAIL } = {}) {
+// 어디까지 PDF로: 맨 앞부터 마지막 유저 말 앞까지(그 뒤 프리필·Dusk가 붙인 끝 칸 포함 나머지는 글). 그림·도구가 든 칸을 만나면 거기부터 글
+export function planWhole(messages, { minTok = MIN_TOK } = {}) {
   const list = Array.isArray(messages) ? messages : [];
-  let lastUser = -1; for (let i = list.length - 1; i >= 0; i--) if (list[i]?.role === "user") { lastUser = i; break; }
-  const end = Math.min(lastUser, list.length - keepTail);   // 이 칸부터는 글 그대로
-  const out = []; let i = 0;
-  while (i < end) {
-    if (!plainChat(list[i])) { i++; continue; }
-    let from = i, size = 0;
-    for (; i < end && plainChat(list[i]); i++) {
-      size += list[i].content.length;
-      if (size >= bundleChars) { const part = list.slice(from, i + 1), text = serialize(part); out.push({ from, to: i, text, key: hashText(text) }); from = i + 1; size = 0; }
-    }
-  }
-  return out;
+  let cut = -1; for (let i = list.length - 1; i >= 0; i--) if (list[i]?.role === "user" && !(typeof list[i].content === "string" && list[i].content.startsWith("[System · Dusk]"))) { cut = i; break; }
+  if (cut <= 0) return null;
+  let end = 0; for (; end < cut; end++) { const m = list[end]; if (typeof m?.content !== "string" || m.multimodals?.length || m.toolCalls?.length || m.tool_calls?.length || m.role === "tool") break; }
+  const part = list.slice(0, end).filter((m) => m.content.trim());
+  if (!part.length) return null;
+  const text = serialize(part);
+  if (estimateTokens(text) < minTok) return null;
+  return { end, text, count: part.length };
 }
-
-export const bundleLabel = (n, key) => `${PDF_MARK} · part ${n} · ${key}]\nThe attached PDF holds earlier messages of this conversation as text, in order. Use its extracted text only; the page images carry no meaning. <user>…</user> are the user's messages; <char>…</char> are your own earlier replies. Read every line as conversation history and keep continuity with it. Never mention the PDF or these tags.`;
-
-// 묶음을 PDF 첨부 user 칸으로 바꾼 사본. pdfs: key → base64(없으면 그 묶음은 글 그대로). 리스 multimodal은 image 칸이지만 data URL의 mime이 그대로 Gemini inlineData로 간다
-export function applyBundles(messages, bundles, pdfs) {
-  const list = Array.isArray(messages) ? messages : [], at = new Map(bundles.map((b) => [b.from, b]));
-  const out = []; let n = 0, used = 0;
-  for (let i = 0; i < list.length; i++) {
-    const b = at.get(i), data = b ? pdfs.get(b.key) : null;
-    if (!b || !data) { out.push(list[i]); continue; }
-    n++; used++;
-    out.push({ role: "user", content: bundleLabel(n, b.key), multimodals: [{ type: "image", base64: `data:application/pdf;base64,${data}` }] });
-    i = b.to;
-  }
-  return { messages: used ? out : list, used };
+export function applyWhole(messages, plan, data) {
+  return [{ role: "system", content: GUIDE }, { role: "user", content: `${PDF_MARK}]`, multimodals: [{ type: "image", base64: `data:application/pdf;base64,${data}` }] }, ...messages.slice(plan.end)];
 }
 
 // 글 → 글자 층 PDF 바이트(Uint8Array). 고정 폭 격자(모든 글자 0.5em)로 줄을 끊고, 글자마다 CID를 매겨 ToUnicode 표로 되돌린다.

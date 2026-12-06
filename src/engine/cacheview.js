@@ -10,10 +10,11 @@ export const pdfSavedTok = (pdf) => Math.max(0, (Number(pdf?.textTok) || 0) - pd
 export function pdfLine(r) {
   const f = r?.pdf; if (!f) return "";
   const money0 = Number.isFinite(f.saved) && f.saved > 0 ? ` · 약 ${money(f.saved)} 아낌(추정, 새로 읽는 값 기준)` : "";
-  return `PDF 모드: 지난 대화 ${f.bundles}묶음을 ${f.pages}쪽 PDF로 보냈어요 · 쪽 토큰 ${n(pdfPageTok(f))}${Number.isFinite(f.docTok) ? "" : "(어림)"} · 글이었다면 약 ${n(f.textTok)}토큰${money0}. 이번 응답 값은 모델이 알려 준 실제 입력 토큰으로 계산했어요`;
+  return `PDF 모드: 프롬프트·대화 ${n(f.cells)}칸을 ${f.pages}쪽 PDF로 보냈어요 · 쪽 토큰 ${n(pdfPageTok(f))}${Number.isFinite(f.docTok) ? "" : "(어림)"} · 글이었다면 약 ${n(f.textTok)}토큰${money0}. 이번 응답 값은 모델이 알려 준 실제 입력 토큰으로 계산했어요`;
 }
 // 낮아도 자연스러운 턴
 export function cacheNote(r) {
+  if (r.pdf) return "PDF 모드는 매 턴 통째로 PDF로 보내요. 캐시 대신 쪽 값으로 아껴서 캐시가 낮은 게 정상이에요";
   if (r.n <= 1) return "첫 요청은 앞 요청이 없어 낮을 수 있어요";
   if (r.n === 2) return "두 번째 요청부터 캐시에 맞춰 보내요. 이번까지는 낮을 수 있어요";
   if (r.trim) return "옛 대화를 묶어 뺀 턴이라 낮은 게 정상이에요";
@@ -22,7 +23,7 @@ export function cacheNote(r) {
   return (q != null && q >= 0.8 && r.cached > 0) || p >= 60 ? "이어질 수 있는 만큼 이어졌어요" : p >= 30 ? "일부만 이어졌어요" : "거의 이어지지 않았어요";
 }
 // 이어져야 할 턴인데 실제로 안 이어졌다(알림 기준): 4,096토큰보다 짧으면 원래 캐시되지 않는다
-export const isMiss = (r) => r.n > 2 && !r.trim && r.gap > 0 && r.gap <= 5 * 60e3 && r.input >= 5000 && cachePct(r) < 30;
+export const isMiss = (r) => !r.pdf && r.n > 2 && !r.trim && r.gap > 0 && r.gap <= 5 * 60e3 && r.input >= 5000 && cachePct(r) < 30;
 const color = (p) => (p >= 60 ? ["#48bb78", "72,187,120"] : p >= 30 ? ["#e0b050", "224,176,80"] : ["#a0a0b0", "160,160,176"]);
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]).replace(/\{/g, "&#123;").replace(/\[/g, "&#91;");
 export const minTokens = (model, provider = "") => (/^google$/i.test(provider) && /gemini-3\.(7|8)-flash|gemini-3\.1-pro|gemini-3-flash/i.test(String(model ?? "")) ? 6144 : minBase(model));   // OpenRouter의 Google = Vertex로 봄(자동 캐시 6,144)
@@ -116,7 +117,7 @@ const inner = (r, d = null) => {
     + `</div>`;
   const save = pr && pr.saved > 0 ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 11px;border-radius:12px;background:rgba(72,187,120,.12);border:1px solid rgba(72,187,120,.3);font-size:12.5px"><b style="color:${GREEN}">캐시로 ${esc(money(pr.saved))} 아꼈어요</b><span style="${MUTE}">캐시가 없었다면 ${esc(money(pr.total + pr.saved))}</span></div>`
     : pr && pr.saved == null ? `<div style="font-size:12px;${MUTE};padding:2px 0">이 모델의 캐시 가격을 몰라 아낀 값은 계산하지 않았어요</div>` : "";
-  const pdfBox = r?.pdf ? `<div style="margin-top:6px;padding:8px 11px;border-radius:12px;background:rgba(91,156,240,.12);border:1px solid rgba(91,156,240,.3);font-size:12.5px"><b style="color:#5b9cf0">📄 PDF 모드</b> <span style="${MUTE}">지난 대화 ${n(r.pdf.bundles)}묶음 → ${n(r.pdf.pages)}쪽 · 쪽 토큰 ${n(pdfPageTok(r.pdf))}${Number.isFinite(r.pdf.docTok) ? "" : "(어림)"} · 글이었다면 약 ${n(r.pdf.textTok)}토큰</span>${Number.isFinite(r.pdf.saved) && r.pdf.saved > 0 ? ` <b style="color:${GREEN}">약 ${esc(money(r.pdf.saved))} 아낌(추정)</b>` : ""}<div style="font-size:11px;${MUTE};margin-top:3px">이번 응답 값은 모델이 알려 준 실제 입력 토큰(쪽 토큰 포함)으로 계산했어요. PDF 글자 층 토큰은 구글이 청구하지 않아요</div></div>` : "";
+  const pdfBox = r?.pdf ? `<div style="margin-top:6px;padding:8px 11px;border-radius:12px;background:rgba(91,156,240,.12);border:1px solid rgba(91,156,240,.3);font-size:12.5px"><b style="color:#5b9cf0">📄 PDF 모드</b> <span style="${MUTE}">프롬프트·대화 ${n(r.pdf.cells)}칸 → ${n(r.pdf.pages)}쪽 · 쪽 토큰 ${n(pdfPageTok(r.pdf))}${Number.isFinite(r.pdf.docTok) ? "" : "(어림)"} · 글이었다면 약 ${n(r.pdf.textTok)}토큰</span>${Number.isFinite(r.pdf.saved) && r.pdf.saved > 0 ? ` <b style="color:${GREEN}">약 ${esc(money(r.pdf.saved))} 아낌(추정)</b>` : ""}<div style="font-size:11px;${MUTE};margin-top:3px">이번 응답 값은 모델이 알려 준 실제 입력 토큰(쪽 토큰 포함)으로 계산했어요. PDF 글자 층 토큰은 구글이 청구하지 않아요</div></div>` : "";
   const src = `<div style="font-size:11px;${MUTE};margin-top:7px">${pr ? `${pr.reported ? "OpenRouter가 알려 준 실제 값" : "OpenRouter 가격표로 계산"}${pr.model ? ` · ${esc(pr.model)}` : ""} · 달러` : "이 모델의 가격을 찾지 못해 토큰만 보여 드려요"}</div>`;
   const btnCss = `display:inline-flex;align-items:center;gap:5px;padding:4px 13px;border-radius:999px;border:1px solid rgba(${rgb},.45);font-size:12px;font-weight:800;color:${c};cursor:pointer;user-select:none;list-style:none`;
   const copyBtn = `<span role="button" tabindex="0" data-dusk-copy="${esc(r.id)}" style="${btnCss}">⧉ 복사</span>`;

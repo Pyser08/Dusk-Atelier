@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isGem3, planBundles, applyBundles, buildTextPdf, toBase64, serialize, PDF_MARK, plainChat } from "../src/engine/gempdf.js";
+import { isGem3, planWhole, applyWhole, buildTextPdf, toBase64, serialize, PDF_MARK, GUIDE } from "../src/engine/gempdf.js";
 import { createGemPdf } from "../src/data/gempdf.js";
 import { createGemTail } from "../src/data/gemtail.js";
 import { insertBlock } from "../src/engine/memoryinject.js";
@@ -13,39 +13,21 @@ test("Gemini 3 판정: 3.x만, 2.5·4(내부 이름 포함)·다른 모델은 �
   for (const m of ["gemini-2.5-pro", "gemini-4-hydrogen", "google/gemini-4-neon", "gemini-30", "gpt-5", "", "claude-opus-5", "gemma-3-27b"]) assert.ok(!isGem3(m), m);
 });
 
-test("묶음: 앞에서부터 닫히고, 최근 칸·마지막 내 말은 글 그대로", () => {
-  const msgs = [S("본문"), ...chat(20), U("끝")], b = planBundles(msgs, { bundleChars: 5000, keepTail: 6 });
-  assert.ok(b.length >= 3);
-  assert.equal(b[0].from, 1); for (let i = 1; i < b.length; i++) assert.equal(b[i].from, b[i - 1].to + 1, "이어진다");
-  assert.ok(b.at(-1).to < msgs.length - 6);
-  for (const x of b) assert.ok(x.text.length >= 5000 && x.text.includes("<user>") && x.text.includes("<char>"));
+test("통째로: 맨 앞부터 마지막 내 말 앞까지 PDF, 마지막 내 말·그 뒤는 글, 맨 앞은 읽는 법 system", () => {
+  const msgs = [S("봇 설정"), S("로어북 " + "가".repeat(3000)), ...chat(3, 500), U("끝"), A("프리필")], p = planWhole(msgs);
+  assert.equal(p.end, msgs.length - 2); assert.equal(p.count, msgs.length - 2); assert.ok(p.text.startsWith("<system>\n봇 설정\n</system>") && p.text.includes("<char>"));
+  const out = applyWhole(msgs, p, "QUJD");
+  assert.equal(out[0].role, "system"); assert.equal(out[0].content, GUIDE); assert.equal(out[1].role, "user"); assert.ok(out[1].content.startsWith(PDF_MARK));
+  assert.equal(out[1].multimodals[0].base64, "data:application/pdf;base64,QUJD"); assert.deepEqual(out.slice(2), [U("끝"), A("프리필")]);
 });
-
-test("턴이 늘어도 닫힌 묶음은 그대로(같은 열쇠·같은 자리) — 캐시 앞부분 유지", () => {
-  const one = planBundles([S("본문"), ...chat(12), U("끝")], { bundleChars: 5000 }), two = planBundles([S("본문"), ...chat(16), U("끝")], { bundleChars: 5000 });
-  assert.ok(two.length > one.length);
-  one.forEach((b, i) => { assert.equal(two[i].key, b.key); assert.equal(two[i].from, b.from); assert.equal(two[i].to, b.to); });
+test("통째로: 그림·도구 칸부터 글, 짧으면 안 바꿈, Dusk가 옮긴 끝 칸은 마지막 내 말로 안 봄", () => {
+  const img = { role: "user", content: "그림", multimodals: [{ type: "image", base64: "x" }] };
+  const p = planWhole([S("설정 " + "가".repeat(3000)), ...chat(2, 10), img, ...chat(2, 10), U("끝")]); assert.equal(p.end, 5);
+  assert.equal(planWhole([S("짧음"), U("끝")]), null); assert.equal(planWhole([U("끝")]), null);
+  const t = planWhole([S("설정 " + "가".repeat(3000)), U("말"), { role: "user", content: "[System · Dusk]\n기억" }]); assert.equal(t.end, 1, "마지막 진짜 유저 말 앞까지");
 });
-
-test("Dusk 글·그림·system이 끼면 그 자리에서 줄기가 끊기고, 줄기마다 따로 묶는다", () => {
-  const msgs = [S("본문"), ...chat(6), S("<중간 지시>"), U("[Dusk Memory] x"), ...chat(6), U("끝")], b = planBundles(msgs, { bundleChars: 3000, keepTail: 2 });
-  for (const x of b) for (let i = x.from; i <= x.to; i++) assert.ok(plainChat(msgs[i]), `칸 ${i}`);
-  assert.ok(b.some((x) => x.from > 13));
-  assert.ok(!plainChat({ role: "user", content: "그림", multimodals: [{ type: "image" }] }));
-});
-
-test("PDF로 바꾼 사본: 묶음 자리에 user 한 칸(라벨+PDF 첨부), 원본은 그대로, 없는 PDF는 글로", () => {
-  const msgs = [S("본문"), ...chat(10), U("끝")], before = JSON.stringify(msgs), b = planBundles(msgs, { bundleChars: 5000 });
-  const r = applyBundles(msgs, b, new Map([[b[0].key, "QUJD"]]));
-  assert.equal(JSON.stringify(msgs), before); assert.equal(r.used, 1);
-  const pdf = r.messages[1]; assert.equal(pdf.role, "user"); assert.ok(pdf.content.startsWith(PDF_MARK) && pdf.content.includes(b[0].key));
-  assert.equal(pdf.multimodals[0].base64, "data:application/pdf;base64,QUJD"); assert.equal(pdf.multimodals[0].type, "image");
-  assert.equal(r.messages.length, msgs.length - (b[0].to - b[0].from)); assert.equal(r.messages[2], msgs[b[0].to + 1]);
-  assert.equal(applyBundles(msgs, b, new Map()).messages, msgs);
-});
-
 test("글자 층 PDF: 같은 글이면 같은 바이트, xref 위치가 맞고, 글꼴 없이 글자표(ToUnicode)로 한글·이모지·줄바꿈을 되돌린다", () => {
-  const text = "<user>\n안녕 😀 abc\n\n</user>\n" + "가".repeat(700);
+  const text = "<user>\n안녕 😀 abc\n\n</user>\n" + "가".repeat(2000);
   const a = buildTextPdf(text), b = buildTextPdf(text), s = Buffer.from(a.bytes).toString("latin1");
   assert.deepEqual(a.bytes, b.bytes); assert.equal(toBase64(a.bytes), Buffer.from(a.bytes).toString("base64"));
   assert.ok(s.startsWith("%PDF-1.7")); assert.ok(s.endsWith("%%EOF\n")); assert.match(s, /\/ToUnicode 6 0 R/); assert.ok(!/FontFile|\/Image/.test(s), "글꼴·그림 없음");
@@ -53,17 +35,16 @@ test("글자 층 PDF: 같은 글이면 같은 바이트, xref 위치가 맞고, 
   [...s.slice(start).matchAll(/^(\d{10}) 00000 n $/gm)].forEach((m, i) => assert.ok(s.slice(Number(m[1])).startsWith(`${i + 1} 0 obj`), `obj ${i + 1}`));
   const map = new Map([...s.matchAll(/<([0-9A-F]{4})> <([0-9A-F]+)>/g)].map((m) => [m[1], String.fromCharCode(...m[2].match(/.{4}/g).map((h) => parseInt(h, 16)))]));
   const lines = [...s.matchAll(/<([0-9A-F]*)> Tj/g)].map((m) => (m[1].match(/.{4}/g) ?? []).map((h) => map.get(h)).join(""));
-  assert.deepEqual(lines.slice(0, 4), ["<user>", "안녕 😀 abc", "", "</user>"]); assert.equal(lines.slice(4).join(""), "가".repeat(700)); assert.ok(lines.length > 5, "긴 줄은 쪽 폭에서 끊김");
-  assert.equal(a.pages, 1); assert.ok(buildTextPdf("가".repeat(300000)).pages >= 2);
+  assert.deepEqual(lines.slice(0, 4), ["<user>", "안녕 😀 abc", "", "</user>"]); assert.equal(lines.slice(4).join(""), "가".repeat(2000)); assert.ok(lines.length > 5, "긴 줄은 쪽 폭에서 끊김");
+  assert.equal(a.pages, 1); assert.ok(buildTextPdf("가".repeat(1000000)).pages >= 2);
   for (const m of s.matchAll(/<< \/Length (\d+) >>\nstream\n/g)) { const st = m.index + m[0].length; assert.ok(s.slice(st + Number(m[1])).startsWith("\nendstream"), "Length"); }
 });
-test("묶음 하나(1만 2천 자)는 한 쪽", () => { const b = planBundles([S("본문"), ...chat(20), U("끝")]); assert.ok(b.length >= 2); assert.equal(buildTextPdf(b[0].text).pages, 1); });
-test("변환 런타임: 같은 묶음은 기억해 두고 같은 base64, 정보에 쪽·글 토큰", async () => {
+test("변환 런타임: 정보에 칸·쪽·글 토큰, 같은 글이면 같은 base64", async () => {
   const g = createGemPdf(), msgs = [S("본문"), ...chat(30), U("끝")], a = await g.convert(msgs), b = await g.convert(msgs);
-  assert.ok(a.info.used >= 2); assert.equal(a.info.pages, a.info.used); assert.ok(a.info.textTok > 10000);
-  assert.equal(JSON.stringify(a.messages), JSON.stringify(b.messages)); assert.equal(g.size(), a.info.bundles);
+  assert.equal(a.info.used, 1); assert.equal(a.info.cells, msgs.length - 1); assert.equal(a.info.pages, 1); assert.ok(a.info.textTok > 30000);
+  assert.equal(JSON.stringify(a.messages), JSON.stringify(b.messages)); assert.equal(a.messages.length, 3);
 });
-test("serialize: 역할 표시", () => { assert.equal(serialize([U("a"), A("b")]), "<user>\na\n</user>\n<char>\nb\n</char>"); });
+test("serialize: 역할 표시", () => { assert.equal(serialize([S("s"), U("a"), A("b")]), "<system>\ns\n</system>\n<user>\na\n</user>\n<char>\nb\n</char>"); });
 
 // 캐시 맞춤 연결: 토글이 켜지고 기록이 Gemini 3(원래 Gemini 요청 모양)일 때만 바꾼다
 const MEM = "[Dusk Memory]\n기억", G3 = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent";
@@ -97,11 +78,11 @@ test("DOCUMENT 토큰 읽기·기록에 실림", () => {
   const r = readLogs([{ url: G3, body: '{"contents":[],"generationConfig":{},"x":"[Dusk Memory]"}', response: res, timestamp: 5 }], 0); assert.equal(r.docTok, 6720); assert.equal(r.native, true);
 });
 test("캐시 상자에 PDF 모드 배지·설명, 아낀 토큰은 글 토큰 − 쪽 토큰", () => {
-  const pdf = { bundles: 3, pages: 12, textTok: 20000, docTok: 6720, saved: 0.0133 };
+  const pdf = { cells: 40, pages: 12, textTok: 20000, docTok: 6720, saved: 0.0133 };
   assert.equal(pdfPageTok(pdf), 6720); assert.equal(pdfSavedTok(pdf), 13280); assert.equal(pdfPageTok({ pages: 2 }), 1120);
   const r = { id: "x1", at: 1, n: 3, input: 9000, cached: 6000, out: 300, pdf, price: { total: 0.01, input: 0.008, output: 0.002, saved: 0.001, model: "google/gemini-3.8-flash" } };
   const html = cacheInner(r, null); assert.ok(html.includes("📄 PDF 12쪽") && html.includes("PDF 모드") && html.includes("실제 입력 토큰"));
-  assert.ok(costLines(r).some((l) => l.startsWith("PDF 모드") && l.includes("12쪽")));
+  assert.ok(costLines(r).some((l) => l.startsWith("PDF 모드") && l.includes("12쪽") && l.includes("40칸")));
   assert.ok(!cacheInner({ ...r, pdf: undefined }, null).includes("PDF 모드"));
 });
 test("첫 요청부터: 최근에 확인한 모델이 Gemini 3이면 새 채팅 첫 요청도 PDF(캐시 맞춤 순서는 판정 뒤)", async () => {
