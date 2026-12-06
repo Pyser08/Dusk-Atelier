@@ -228,3 +228,7 @@ test("신고 #104: 시각 없는 요청 기록이 앞 턴과 똑같으면(플러
   for (let i = 0; i < 8; i++) { const o = await g.apply(req(), {}, "y"); await new Promise((r) => setTimeout(r, 2)); reads.push(await g.read("y", got.sentAt)); if (i >= 2) assert.notDeepEqual(o, req(), `${i}: 멈춘 값으로 꺼지지 않음`); }
   assert.ok(reads.slice(1).every((r) => r === null), "같은 기록은 한 번만 읽음");
 });
+test("신고 #109: 본문에 model이 없는 Bedrock 주소(유미 프로바이더 등)에서도 모델 이름을 읽는다", () => {
+  const logs = [{ timestamp: 10, url: "https://bedrock-runtime.us-east-1.amazonaws.com/model/us.anthropic.claude-sonnet-4-5-20250929-v1%3A0/invoke-with-response-stream", body: JSON.stringify({ anthropic_version: "bedrock-2023-05-31", messages: [{ role: "user", content: "이번 내 말 바늘" }] }), response: "" }];
+  assert.equal(readLogs(logs, 0, Infinity, "이번 내 말 바늘", true, false)?.model, "us.anthropic.claude-sonnet-4-5-20250929-v1:0");
+});

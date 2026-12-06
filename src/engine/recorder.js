@@ -348,7 +348,10 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
     // 신고 #98: {{user}}가 낀 성인 장면에서 1단계가 빈 답으로만 실패했다(내 입력까지 데이터에 들어가 제공자 필터에 걸린 것으로 보임) → 빈 답으로 끝나면 내 입력을 빼고 한 번 더
     const sys1 = LINES_STAGE1_NO_TIE + (hasTempName(known) ? "\n" + TEMP_RULE : "") + extra + plusLines + (noColor ? COLOR_STAGE1 : "");
     const ask1 = (pl, tries) => ask(call, [{ role: "system", content: sys1 }, { role: "user", content: JSON.stringify(pl) }], parse1, { minimal: LINES_STAGE1_MIN + extra, ...(tries ? { tries } : {}) });
+    // 신고 #110: 1단계가 {"lines":[]}(지침상 '해당 없음')만 내면 형식 오류로 3번 묻고 기록 전체가 실패했다 → 한 번 더 물어도 비면 '이번 응답엔 기록할 것 없음'으로 받는다
+    let none1 = 0;
     const parse1 = (raw) => {
+      if (isNoneReply(raw) && ++none1 >= 2) { const got = fromStage1([], { known, source, openIds }); got.none = true; got.people ??= []; return got; }
       let lines = parseLines(raw); if (!lines.length) return null;
       raw = fold(raw);   // 신고 #12 나의 이름(영문·한글 읽기)을 {{user}}로 모은다
       lines = parseLines(raw);   // 신고 #10: JSON {"lines":[…]} 답이면 성인·사람다움·세계·장면 판단 줄이 전부 버려졌다(parseLines·월경만 JSON을 풀어 읽었다)

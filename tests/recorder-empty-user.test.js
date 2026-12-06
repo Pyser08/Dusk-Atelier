@@ -37,3 +37,11 @@ test("안전 필터로 막힌 빈 답은 형식 오류가 아니라 검열로 �
   const msg = JSON.stringify(out.err?.message ?? out.validationSummary ?? out);
   assert.ok(!/형식 오류/.test(msg) || /검열/.test(msg), msg.slice(0, 300));
 });
+
+test("신고 #110: 1단계가 {\"lines\":[]}만 내면 한 번 더 묻고, 또 비면 '기록할 것 없음'으로 끝낸다(형식 오류 아님)", async () => {
+  let n1 = 0;
+  const fake = async (msgs) => { if (/memory recorder|Reply with lines only/.test(msgs[0].content)) { n1++; return '{"lines":[]}'; } return "none"; };
+  const out = await turn(fake);
+  assert.equal(n1, 2);
+  assert.ok(out && !out.err);
+});

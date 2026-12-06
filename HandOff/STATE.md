@@ -1,3 +1,9 @@
+## [진행] 12-06 신고 #107~#110 (feat/persona-fit, 커밋만)
+- #107 옛 대화 빼기가 안 됨: 소악마 모듈 '쉼표' editprocess 정규식 `(?<=,.*),(?=\s*[가-힣])`(줄마다 둘째 쉼표부터 지움)으로 요청 글이 채팅 글과 달라져 글 전체·줄 60% 대조 모두 실패 → 아무것도 안 빠짐. historytrim의 비교 글(norm)을 공백·쉼표(,，、) 빼고 둥근따옴표를 곧은 것으로 접은 꼴로(fold도 같은 규칙, 지울 자리는 원래 글). riseUntil·storyIndex도 같은 norm. tests/historytrim(옛 코드 실패 확인).
+- #110 다가오는 날 HTML이 글자로 보임: `<span title="">`의 빈 속성 — 큰따옴표→둥근따옴표 표시 정규식(`"(.+?)"` 꼴)이 빈 짝을 건너뛰어 뒤 따옴표 짝이 어긋남. scenepanel·gaugeview는 값이 없으면 title을 안 씀. 기념일 끄기는 사용자 지시로 안 넣음. 같은 신고 로그 `{"lines":[]}` 형식 오류: 1단계가 '해당 없음'만 내면 3번 묻고 기록 실패 → 두 번째도 비면 '기록할 것 없음'(recorder parse1 none1). tests/recorder-empty-user.
+- #108 글자 크게(폰)·키보드 열림: 신고 창 세로 flex에서 textarea만 0으로 줄음 → 코어 `.rb-dialog>*{flex-shrink:0}` + `.rb-modal>.rb-dialog{max-height:100%;overflow-y:auto}`, 신고 칸 min-height 8em.
+- #109 유미 프로바이더 '모델 알 수 없음': 본문에 model이 없고 주소에 /models/가 없는 요청(추정: Bedrock `/model/<id>/invoke…`) → gemtail `urlModel`(Bedrock·Azure deployments도)·본문 modelId, costcalc 이름 맞추기에 Bedrock(us.anthropic.…-v1:0)·Vertex(@날짜) 모양. **추정 수정** — 유미 요청 기록 모양을 직접 못 봄, 신고자 확인 필요.
+
 ## [진행] 12-06 위키 기록 미해결 → 다음 턴에 함께 · 재시도 과호출 없앰 (feat/persona-fit, 커밋만)
 - 원인(신고 #83·#89 '보조 호출 6회+'): Writer 실패 하나에 재시도가 세 겹 — ① 형식/대상 오류면 2.5초 뒤 auto.retry 2번 ② memoryturn retryTick 1·5·20분 3번(manualRetry라 ①이 또 2번씩 붙음) ③ 기록기 ask 안의 1단계 3번·인물 2번. 최악 응답 하나에 Writer 실행 12번. retryNow는 auto.retry()를 10번 불러 가장 최근 실패 하나만 되풀이.
 - 고침: ①② 없앰. 실패한 응답은 미해결(record status failed)로 두고 다음 응답 확정 때(confirmPrevious, '응답 직후' 모드면 출력 훅) `catchUp`이 미해결을 오래된 것부터 schedule(catchUp:true) → 그다음 이번 응답. 채팅별 대기열이라 차례대로. 응답마다 다음 턴 재시도 `TURN_RETRY_MAX`=3(record.turnTry), 다 쓰면 그때 알림(그 전엔 조용히 · '미해결로 두고 다음 턴에 함께 다시 정리해요 (n/3)'). 검열·거절(record.refused)·리롤/삭제된 응답(messageId 다름)·이미 완료된 같은 내용은 건너뜀. 15분 넘은 pending(끊긴 저장)도 대상. retryNow(관리 '다시 하기')는 횟수 무시하고 미해결을 하나씩.

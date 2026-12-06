@@ -3,7 +3,11 @@
 import { extractMessageText, isUserMessage } from "./chattext.js";
 import { estimateTokens } from "./tokens.js";
 
-const norm = (t) => String(t ?? "").replace(/\s+/g, " ").trim();
+// 신고 #107: 처리 단계(editprocess) 정규식이 요청 글을 바꾸면(쉼표 빼기·둥근따옴표 바꾸기 등) 채팅 글과 글자 그대로는 안 맞아 옛 대화를 하나도 못 뺐다.
+// 맞춰 볼 때는 공백·쉼표를 모두 빼고 따옴표 모양을 하나로 접은 글로 비교한다(뺄 자리는 원래 글에서 찾음).
+const LOOSE_SKIP = /[\s,，、]/;
+const QUOTE = { "“": '"', "”": '"', "„": '"', "‘": "'", "’": "'" };
+const norm = (t) => String(t ?? "").replace(/[\s,，、]+/g, "").replace(/[“”„‘’]/g, (c) => QUOTE[c]);
 const keyOf = (t) => { const n = norm(t); return n.length >= 12 ? n : null; };   // 11-22: 앞 48자 → 글 전체(머리말 같은 카드)
 
 // 묶음 빼기(step): 경계를 step턴마다만 옮긴다 — 그 사이 요청 앞부분이 같아 프롬프트 캐시가 맞는다.
@@ -84,7 +88,7 @@ export function turnsAfter(chatMsgs, until) { let n = 0; (Array.isArray(chatMsgs
 // 신고 #95: 줄거리 블록 자리. 예전엔 '맨 앞 system 글들 바로 뒤'였는데, 지침을 user 칸으로 보내는 프리셋에선 지침(수만 토큰) 앞에 들어가
 // 블록이 바뀌거나 빠질 때마다 그 뒤 전부가 캐시를 잃었다 → 뺀 자리, 즉 남긴 첫 대화가 들어 있는 칸 바로 앞에 둔다.
 // 그 칸을 못 찾으면 마지막 user 칸 앞(캐시 앞부분을 건드리지 않는 쪽). → 넣을 위치(index)
-const squash = (v) => String(v ?? "").replace(/\s+/g, " ").trim();
+const squash = norm;
 const contentText = (m) => typeof m?.content === "string" ? m.content : Array.isArray(m?.content) ? m.content.map((p) => typeof p === "string" ? p : p?.text ?? "").join("") : "";
 export function storyIndex(send, chatMsgs, until, { textOf = extractMessageText } = {}) {
   const list = Array.isArray(send) ? send : [];
@@ -106,13 +110,13 @@ export function gateProcess(text, from) {
   return `{{#if {{greater_equal::{{chat_index}}::${from}}}}}\n${text}\n{{/if}}{{#if {{less::{{chat_index}}::0}}}}\n${text}\n{{/if}}`;
 }
 
-// 글 c 안에서 (공백을 접은) 옛 글 t가 한 줄(들)을 통째로 차지하면(앞에 "이름:" 허용) 그 줄들을 지운다. 없으면 c 그대로.
+// 글 c 안에서 (공백·쉼표를 빼고 따옴표를 접은) 옛 글 t가 한 줄(들)을 통째로 차지하면(앞에 "이름:" 허용) 그 줄들을 지운다. 없으면 c 그대로.
 const PRE = /^[ \t]*(?:[^\n:：]{1,40}[:：][ \t]*)?$/;
-const WS = /\s/;
+
 // 신고 #50 B1: 접은 글·위치표를 글마다 한 번만 만든다(예전엔 옛 대화마다 다시 접어 글자 수 × 옛 대화 수)
 function fold(c) {
-  let n = "", ws = false; const pos = [];
-  for (let i = 0; i < c.length; i++) { const ch = c[i]; if (WS.test(ch)) { if (!ws) { n += " "; pos.push(i); ws = true; } } else { n += ch; pos.push(i); ws = false; } }
+  let n = ""; const pos = [];
+  for (let i = 0; i < c.length; i++) { const ch = c[i]; if (LOOSE_SKIP.test(ch)) continue; n += QUOTE[ch] ?? ch; pos.push(i); }
   return { c, n, pos };
 }
 // 지울 줄을 표시만 한다(cut: 지운 글자 표). 이미 지운 곳과 겹치는 자리는 건너뛴다. 지웠으면 true

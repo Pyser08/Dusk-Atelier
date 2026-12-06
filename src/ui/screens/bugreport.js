@@ -13,9 +13,9 @@ export async function openBugReport(ctx) {
   return modal(ctx.win, (done) => {
     let kind = "bug";
     const PH = { bug: "무엇을 하다가 어떤 일이 있었나요? (예: 장기기억 탭을 열면 빈 화면이 떠요)", idea: "있으면 좋겠는 기능이나 바뀌면 좋겠는 점을 적어 주세요 (예: 로어북 여러 개에 확률을 한 번에 넣고 싶어요)" };
-    const text = h("textarea", { class: "rb-input", rows: 6, placeholder: PH.bug, style: "width:100%", "data-autofocus": true });
+    const text = h("textarea", { class: "rb-input", rows: 6, placeholder: PH.bug, style: "width:100%;flex:none;min-height:8em", "data-autofocus": true });   // 신고 #108: 글자 크게·키보드로 창이 낮아지면 세로 flex에서 입력칸만 0으로 줄었다
     const kindSeg = segmented([["bug", "버그 신고"], ["idea", "기능 건의"]], kind, (v) => { kind = v; text.placeholder = PH[v]; withLogs.checked = v === "bug"; }, "보낼 종류");
-    const contact = h("input", { class: "rb-input", placeholder: "연락받을 곳 (선택 · 아카 닉네임, 디스코드 등)", style: "width:100%" });
+    const contact = h("input", { class: "rb-input", placeholder: "연락받을 곳 (선택 · 아카 닉네임, 디스코드 등)", style: "width:100%;flex:none" });
     const withLogs = h("input", { type: "checkbox", checked: true });
     const preview = h("pre", { class: "rb-muted", style: "display:none;max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-all;font-size:11px;margin:0;padding:10px 12px;border-radius:8px;background:rgba(127,127,127,.12)" });
     const status = h("div");

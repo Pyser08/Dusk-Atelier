@@ -116,3 +116,15 @@ test("trimCovered: 아주 긴 옛 메시지가 본문에 들어 있어도 넘치
   assert.match(out, /번호 29 /);
   assert.match(out, /<\/Immediate>$/);
 });
+test("신고 #107: 처리 단계 정규식이 쉼표를 빼고 따옴표를 바꿔도 옛 대화를 찾아 뺀다", () => {
+  const c = []; for (let i = 0; i < 30; i++) c.push({ role: i % 2 ? "char" : "user", data: `${i % 2 ? "봇" : "나"} ${i}번, 그녀는 웃었다, 조용히, 천천히 "안녕" 하고 말했다.\n둘째 줄 ${i}, 바람이 불고, 해가 지고, 밤이 왔다.` });
+  // 소악마 모듈 '쉼표' 정규식: (?<=,.*),(?=\s*[가-힣]) — 줄마다 첫 쉼표 뒤의 쉼표를 지운다 + 둥근따옴표
+  const proc = (t) => t.replace(/(?<=,.*),(?=\s*[가-힣])/g, "").replace(/"([^"]*)"/g, "“$1”");
+  const q = c.map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: proc(m.data) }));
+  assert.notEqual(q[0].content, c[0].data);
+  assert.equal(trimCovered(q, c, { keepTurns: 5, coveredAt: 29 }).dropped, 20);
+  // 대화를 본문 글로 넣는 프리셋(system 한 덩어리)에서도
+  const body = [{ role: "system", content: c.map((m) => `${m.role}: ${proc(m.data)}`).join("\n") }, ...q.slice(-4)];
+  const r = trimCovered(body, c, { keepTurns: 5, coveredAt: 29 });
+  assert.ok(r.dropped >= 20); assert.doesNotMatch(r.messages[0].content, /나 0번/); assert.match(r.messages[0].content, /봇 29번/);
+});

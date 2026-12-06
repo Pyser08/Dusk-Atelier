@@ -11,6 +11,7 @@ import { extraOf } from "./memextra.js";
 import { upcoming, dLabel } from "./storycal.js";
 import { hangulReadings } from "./useralias.js";
 
+// 신고 #110: 빈 속성(title="")은 쓰지 않는다 — 큰따옴표를 둥근따옴표로 바꾸는 표시 정규식("(.+?)" 같은 꼴)이 빈 짝을 건너뛰어 그 뒤 따옴표 짝이 어긋나고 HTML이 글자로 보였다
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 // 응답 하나의 장면 정보: 상태 줄(날짜·시간·장소) → 없으면 저장된 마지막 장면, 날씨는 응답 글 → 저장된 날씨
 export function sceneOf(text, folder, { seed = "", hint = "" } = {}) {
@@ -244,7 +245,7 @@ export function scenePanelHtml({ date = "", time = "", place = "", weather = "",
     // 2.2.22: 등장인물 띠는 카드 밖 아래로(카드 안 흐림·스크롤 상자에 상태창이 갇혀 작은 띠 안에서 열리던 문제)
     + (chips ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px 0;margin:6px 4px 0;font-size:12px;${up(.38)}"><span style="font-size:10px;letter-spacing:.12em;opacity:.6;margin:0 7px 0 3px">등장</span>${chips}</div>` : "")
     // 다가오는 날(이야기 달력): 오늘·D-n 칩. 생일 🎂 · 연인 💞 · 약속 📌 · 특별한 날 ✨ · 휴일 🎌 · 기념일 행사 🎉
-    + (days.length ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:6px 4px 0;font-size:12px;${up(.44)}"><span style="font-size:10px;letter-spacing:.12em;opacity:.6;margin:0 2px 0 3px">다가오는 날</span>${days.slice(0, 5).map((x) => `<span title="${esc(x.note ?? "")}" style="display:inline-block;padding:2px 9px;border-radius:999px;background:${x.left === 0 || x.ongoing ? "rgba(232,87,142,.18);border:1px solid rgba(232,87,142,.4)" : "rgba(127,127,127,.12);border:1px solid rgba(127,127,127,.2)"}">${({ bday: "🎂", couple: "💞", plan: "📌", day: "✨", hol: "🎌", event: "🎉" })[x.kind] ?? "📅"} ${esc(String(x.label).replace("{{user}} 생일", "내 생일").replace(/^\{\{user\}\}/, "나"))} <b style="font-weight:700;opacity:.85">${dLabel(x)}</b></span>`).join("")}</div>` : "")
+    + (days.length ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:6px 4px 0;font-size:12px;${up(.44)}"><span style="font-size:10px;letter-spacing:.12em;opacity:.6;margin:0 2px 0 3px">다가오는 날</span>${days.slice(0, 5).map((x) => `<span${x.note ? ` title="${esc(x.note)}"` : ""} style="display:inline-block;padding:2px 9px;border-radius:999px;background:${x.left === 0 || x.ongoing ? "rgba(232,87,142,.18);border:1px solid rgba(232,87,142,.4)" : "rgba(127,127,127,.12);border:1px solid rgba(127,127,127,.2)"}">${({ bday: "🎂", couple: "💞", plan: "📌", day: "✨", hol: "🎌", event: "🎉" })[x.kind] ?? "📅"} ${esc(String(x.label).replace("{{user}} 생일", "내 생일").replace(/^\{\{user\}\}/, "나"))} <b style="font-weight:700;opacity:.85">${dLabel(x)}</b></span>`).join("")}</div>` : "")
     + `</div>`;
 }
 // 11-22 버그리포트: 스트리밍 중 글이 늘 때마다 display 훅이 다시 불려 상태창을 통째로 새로 만들어 깜빡이고(날씨 애니메이션도 처음부터) 폰에서 렉.
