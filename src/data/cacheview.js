@@ -1,11 +1,11 @@
 // 응답 아래 캐시 상자 런타임 (11-30, 장기기억 애드온): 기억이 들어간 요청마다 응답이 끝난 뒤 요청 기록에서 실제 캐시 토큰을 읽어
 // 로어북·주사위 상자 아래에 붙인다(저장된 채팅은 그대로). 요청을 기다리게 하지 않고, 못 읽으면 이유를 적은 작은 상자를 붙인다(12-06).
 import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
-import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cachePct, recReport, pdfSavedTok, UNREAD_WHY } from "../engine/cacheview.js";
+import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cachePct, recReport, pdfSavedTok, UNREAD_WHY, runeOutHtml } from "../engine/cacheview.js";
 import { priceFor, costOf } from "../engine/costcalc.js";
 export const CACHE_LOG_KEY = "dusk-cache-log", ALERT_KEY = "dusk.ui.cacheAlert", FIT_KEY = "dusk-cache-fit";
 const MAX = 200, RETRY = [0, 1500, 3500, 7000, 12000, 20000];   // 12-06 리스 기록은 최근 20개뿐 → 보조 호출에 밀리기 전에 일찍·자주
-export function createCacheView(api, { tail, ensureDoc = async () => null, notify = () => {}, onRecord = null, quietMs = 2000, retry = RETRY, log = () => {}, prices = null, copy = null, say = null } = {}) {   // prices(): 가격표(12-01 비용 표시), copy(text): 복사
+export function createCacheView(api, { tail, ensureDoc = async () => null, notify = () => {}, onRecord = null, quietMs = 2000, retry = RETRY, log = () => {}, prices = null, copy = null, say = null, diagnose = null } = {}) {   // diagnose(rec, diff): 12-07 루네 이유 정리 · prices(): 가격표(12-01 비용 표시), copy(text): 복사
   const diffs = new Map();   // 달라진 글 조각은 저장하지 않고 켜 둔 동안만
   let recs = [], pending = null, timer = null, saving = null, on = false, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set();
   const save = () => { clearTimeout(saving); saving = setTimeout(() => { Promise.resolve(api.pluginStorage.setItem(CACHE_LOG_KEY, JSON.stringify({ v: 1, recs }))).catch((e) => log("캐시 기록 저장 실패", e?.message ?? e)); }, 600); };
@@ -61,8 +61,25 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
         const ok = copy ? await Promise.resolve(copy(recReport(rec, diffs.get(rec.id)))).catch(() => false) : false;
         Promise.resolve((say ?? ((t) => notify(t, { title: ok ? "복사했어요" : "복사가 막혔어요" })))(ok ? "응답 비용·캐시 내용을 복사했어요." : "복사가 막혔어요. 상세 정보를 펼쳐 맨 아래 글을 길게 눌러 복사해 주세요.")).catch(() => {});
       });
+      await wireRune(d, rec);
       wired.set(rec.id, { el, lid }); if (wired.size > 20) { const [k, v] = wired.entries().next().value; wired.delete(k); try { await v.el.removeEventListener("click", v.lid); } catch { /* 무시 */ } }
     } catch (e) { log("복사 버튼 연결 실패", e?.message ?? e); }
+  }
+  // 12-07 '루네에게 이유 묻기': 답은 켜 둔 동안 기억해 다시 그려져도 보이게. 같은 응답은 한 번에 하나만
+  const runeRes = new Map(), runeBusy = new Set(), runeWired = new Map();
+  async function wireRune(d, rec) {
+    const out = await d.querySelector(`[data-dusk-rune-out="${rec.id}"]`).catch?.(() => null);
+    if (out && runeRes.has(rec.id)) await out.setInnerHTML(runeOutHtml(runeRes.get(rec.id))).catch?.(() => {});
+    const b = await d.querySelector(`[data-dusk-rune="${rec.id}"]`); if (!b || !diagnose) return;
+    const old = runeWired.get(rec.id); if (old) { try { await old.el.removeEventListener("click", old.lid); } catch { /* 사라짐 */ } }
+    const lid = await b.addEventListener("click", async () => {
+      if (runeBusy.has(rec.id)) return; runeBusy.add(rec.id);
+      const slot = async (html) => { try { const o = await (await ensureDoc())?.querySelector(`[data-dusk-rune-out="${rec.id}"]`); if (o) await o.setInnerHTML(html); } catch { /* 화면 없음 */ } };
+      try { await slot(runeOutHtml({ busy: true })); const res = await diagnose(rec, diffs.get(rec.id) ?? null); if (res) { runeRes.set(rec.id, res); if (runeRes.size > 20) runeRes.delete(runeRes.keys().next().value); await slot(runeOutHtml(res)); } else await slot(""); }
+      catch (e) { log("루네 캐시 진단 실패", e?.message ?? e); await slot(runeOutHtml({ verdict: "unknown", title: "루네가 대답하지 못했어요", text: String(e?.message ?? e).slice(0, 200) })); }
+      finally { runeBusy.delete(rec.id); }
+    });
+    runeWired.set(rec.id, { el: b, lid }); if (runeWired.size > 20) { const [k, v] = runeWired.entries().next().value; runeWired.delete(k); try { await v.el.removeEventListener("click", v.lid); } catch { /* 무시 */ } }
   }
   async function onOutput(text) {
     try {
