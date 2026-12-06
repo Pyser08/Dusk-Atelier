@@ -62,8 +62,9 @@ export function pickUpdates(index, addons, core) {
 }
 
 // 화면용 한 줄 상태
+// 12-06 개발 중단(retired: true): 목록엔 남기되 새로 받을 수 없다(이미 받은 사람은 그대로·지우기만)
 export function rowState(a, cur, core) {
-  if (!cur) return fitsCore(a, core) ? "available" : "needs-core";
+  if (!cur) return a?.retired ? "retired" : fitsCore(a, core) ? "available" : "needs-core";
   if (cmpVer(a.version, cur.version) > 0) return fitsCore(a, core) ? "update" : "needs-core";
   return cur.on === false ? "off" : "installed";
 }

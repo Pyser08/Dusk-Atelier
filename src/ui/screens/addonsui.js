@@ -7,7 +7,7 @@ import { rowState, groupByCategory, ADDON_ACCEPT } from "../../engine/addons.js"
 import { openAddonMaker, confirmCustomImport } from "./addonmaker.js";
 import { TABS } from "../tabs.js";
 
-const STATE = { available: "받을 수 있어요", update: "새 버전이 있어요", installed: "켜져 있어요", off: "꺼져 있어요", "needs-core": "Dusk를 먼저 업데이트해야 해요" };
+const STATE = { available: "받을 수 있어요", update: "새 버전이 있어요", installed: "켜져 있어요", off: "꺼져 있어요", "needs-core": "Dusk를 먼저 업데이트해야 해요", retired: "개발이 중단돼 새로 받을 수 없어요" };
 export const CUSTOM_NOTE = "직접 만들거나 받은 애드온이에요. 만든 애드온은 자유롭게 공유할 수 있어요. 괜찮은 기능은 Dusk 개발자가 제작자에게 공식 기능으로 넣고 싶다고 요청할 수도 있어요.";
 
 export function addonBox(ctx) {
@@ -49,8 +49,8 @@ export function addonBox(ctx) {
   }
 
   // 2.1.5 박스형: 애드온 하나 = 작은 카드(이름·상태 칩·스위치 / 설명 두 줄 / 버전·작동 / 버튼). 긴 목록 대신 격자로 한눈에.
-  const CHIP = { available: "new", update: "upd", installed: "on", off: "off", "needs-core": "warn" };
-  const SHORT = { available: "받기 전", update: "새 버전", installed: "켜짐", off: "꺼짐", "needs-core": "코어 업데이트 필요" };
+  const CHIP = { available: "new", update: "upd", installed: "on", off: "off", "needs-core": "warn", retired: "off" };
+  const SHORT = { available: "받기 전", update: "새 버전", installed: "켜짐", off: "꺼짐", "needs-core": "코어 업데이트 필요", retired: "개발 중단" };
   const tile = ({ id, custom, name, desc, chip, chipText, chipTitle, meta, sw, acts, on }) => h("div", { class: ["rb-addon-tile", on && "is-on"], dataset: { addon: id, ...(custom ? { custom: "1" } : {}) } },
     h("div", { class: "rb-addon-tt" }, h("b", { title: name }, name), h("span", { class: "sp" }), sw),
     h("div", { class: "rb-addon-sub" }, chipText ? h("span", { class: `rb-addon-chip c-${chip}`, title: chipTitle ?? chipText }, chipText) : null, meta ? h("small", { class: "rb-addon-meta" }, meta) : null),

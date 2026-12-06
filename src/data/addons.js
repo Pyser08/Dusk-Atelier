@@ -294,6 +294,7 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
     const list = manifest ?? await loadManifest();
     let a = list.find((x) => x.id === id);
     if (!a) throw new Error("목록에 없는 애드온이에요");
+    if (a.retired && !(await getIndex())[id]) throw new Error("개발이 중단된 애드온이라 새로 받을 수 없어요");   // 12-06 개발 중단
     // 필요 애드온을 먼저 받는다(이미 있으면 켜기만)
     if (withRequires && a.requires?.length) {
       const { order, missing } = installOrder(id, list);
