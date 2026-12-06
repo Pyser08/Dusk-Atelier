@@ -1,4 +1,6 @@
 import { createFabHub } from "./data/fabhub.js";
+import { createPersonaFit, loadFabPersonaOn, FAB_PERSONA_KEY } from "./data/personafit.js";
+import { openPersonaFit } from "./ui/screens/personafit.js";
 import { createUnloadCleaner } from './data/unloadclean.js';
 import { parseStatus as parseStoryStatus } from "./engine/storytime.js";
 import { createAddons } from "./data/addons.js";
@@ -291,6 +293,29 @@ async function start() {
   };
   // 2.2.66 떠 있는 버튼 막대: 애드온(장기기억·Dusk Saga)이 칸을 붙인다
   const fabHub = createFabHub(api, { log: (...m) => console.log(`[${TITLE}]`, ...m) }); globalThis.__duskFab = fabHub; app.ctx.fab = fabHub;
+  // 12-05 봇 맞춤 페르소나(코어): 봇마다 페르소나 할당 + 그 봇 세계에 맞춘 설명을 요청 사본에만 바꿔 넣는다. 막대 '페르소나' 칸에서 연다
+  const personaFit = createPersonaFit(api, { addonBotDef: () => app.ctx.ext?.get?.("svc", "aibuild")?.botDefaults ?? null });
+  globalThis.__duskPersonaFit = personaFit; app.ctx.personaFit = personaFit;
+  personaFit.start().catch((e) => console.log(`[${TITLE}] 봇 맞춤 페르소나 시작 실패: ${e?.message ?? e}`));
+  const openPersona = () => (typeof app.ctx.dialogAnywhere === "function" ? app.ctx.dialogAnywhere((host) => openPersonaFit(app.ctx, { fit: personaFit, host })) : app.open().then(() => openPersonaFit(app.ctx, { fit: personaFit })))
+    .catch((e) => console.log(`[${TITLE}] 페르소나 창 열기 실패: ${e?.message ?? e}`));
+  const personaFab = (() => {
+    let off = null, part = null;
+    const show = async () => {
+      if (off || part) return true;
+      off = await fabHub.add({ key: "persona", title: "페르소나 (봇 맞춤)", order: 5, open: openPersona }).catch(() => null);
+      if (off) return true;
+      try { part = await api.registerButton({ name: "페르소나 (봇 맞춤)", icon: "👤", iconType: "html", location: "action", id: "dusk-persona-fit" }, openPersona); return true; } catch { return false; }   // 리스 화면 권한이 없으면 채팅 메뉴 버튼
+    };
+    const hide = async () => {
+      if (off) { const f = off; off = null; await f(); }
+      if (part) { const id = part?.id ?? part; part = null; try { await api.unregisterUIPart(id); } catch { /* 이미 없음 */ } }
+      return true;
+    };
+    return { open: openPersona, isOn: () => !!(off || part), async set(on) { try { await api.pluginStorage.setItem(FAB_PERSONA_KEY, on ? "on" : "off"); } catch { /* 이번만 */ } return on ? show() : hide(); }, start: async () => ((await loadFabPersonaOn(api)) ? show() : false) };
+  })();
+  app.ctx.personaFab = personaFab;
+  setTimeout(() => { personaFab.start().catch((e) => console.log(`[${TITLE}] 페르소나 칸 붙이기 실패: ${e?.message ?? e}`)); }, 1500);
   // 신고 #50·#54: Dusk를 끄면 메인 화면에 붙인 것(떠 있는 막대·탭·알림·상단 바)을 지운다. 리스는 정리 함수를 1초만 기다리므로
   // 리스 화면 문서를 미리 받아 두고(권한이 이미 있을 때만, 묻지 않음) 끌 때 한 번에 찾아 동시에 지운다. (2.3.0은 이 코드가 legacy 경로에만 있었다)
   // 신고 #94: 끌 때 스텔스 모양도 리스 원래 설정으로 되돌린다(다시 켜면 돌아옴)

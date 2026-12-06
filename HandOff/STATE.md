@@ -1,3 +1,10 @@
+## [진행] 12-05 봇 맞춤 페르소나 (코어, 브랜치 feat/persona-fit — v2.4.2 main 위, 배포 안 함)
+- 떠 있는 막대 맨 위 '페르소나' 칸(order 5, 빠른 설정 › 플로팅 버튼 설정에서 켜고 끔·`dusk.ui.fabPersona`, 리스 화면 권한 없으면 채팅 메뉴 버튼) → `ui/screens/personafit.js` 창(리스 화면 위, dialogAnywhere).
+- 창: 지금 들어가는 페르소나(연결됨 > 이 봇 할당 > 리스에서 고른 것) · 페르소나 고르기 · 이 봇에 할당/해제 · 이 봇용 설명(AI에게 물어보기=견본 3개 중 고르기, AI에게 시키기=지시대로 하나, 직접 고치기, 켜기/끄기, 원래 설명 보기, 지우기, 원래 설명이 바뀌면 경고).
+- 할당은 페르소나 공방 '이 봇 기본 페르소나'와 같은 저장값(`dusk.personaBotDefaults`, 애드온 있으면 그쪽 set). 맞춤 설명은 `dusk.personaFit.v1` {bots:{봇id:{페르소나id:{text,on,base,how}}}}.
+- 넣는 법(`data/personafit.js` beforeRequest, 메인 모델 요청만): 리스가 넣은 페르소나 글(parseRisuChat 결과·{{user}}/{{char}} 푼 글)을 요청 사본에서 찾아 그 부분만 바꿈, 못 찾으면 채팅 앞 블록. 저장된 리스 페르소나는 안 바꿈 — 리스 플러그인은 db.personaPrompt·username을 쓸 수 없음(allowedDbKeys). 이 훅이 걸려 있으면 personabotdef 훅은 물러남(aibuild 애드온 재빌드 필요).
+- 시험: tests/personafit(10). 남은 일: 실제 리스에서 요청 확인(프롬프트 양식 '페르소나' 칸 innerFormat·다른 CBS 든 설명), aibuild 애드온 재빌드.
+
 ## 2026-12-05 v2.4.2 · 장기기억 1.2.0 · 모듈 호환 0.1.9 · 스텔스 0.3.60 · 기억카드 0.1.17 배포
 - 배포 직전 추가: 🤰 임신 상태 직접 바꾸기(`engine/pregedit.js` 순수 · `data/cyclesync.editCycleDoc` · `ui/screens/memory/pregeditui.js`, 인물 위키 성인 탭 월경·임신 칸과 나의 주기 둘 다, 이야기 날짜 기준 주차) · 완료 칩(`data/turninfo.chipDone`)에 요청 기록의 실제 캐시 %·토큰(rec.real, 없으면 앞부분 같음만). tests/pregedit, turninfo 12-05.
 - 성격별 연애 지침 직접 고치기는 만들었다가 사용자 요청으로 뺌(코드 없음).
