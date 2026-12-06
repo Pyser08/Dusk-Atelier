@@ -8,10 +8,10 @@ var SMALL = BOX.replace("top:16px;right:16px", "top:12px;right:12px").replace("w
 
 export function createHostToast(getDoc) {
   let el = null, timer = null;
-  async function close() {
-    clearTimeout(timer);
-    const e = el;
-    el = null;
+  // 12-06 신고 #104: 닫을 상자를 정해서 닫는다 — 예전엔 '지금 상자'만 닫아서, 빨리 두 번 뜨면 앞 상자가 영영 남았다
+  async function close(target = null) {
+    const e = target ?? el;
+    if (!target || target === el) { clearTimeout(timer); el = null; }
     if (!e) return;
     try {
       await e.setStyle("opacity", "0");
@@ -39,10 +39,10 @@ export function createHostToast(getDoc) {
           x.setInnerText("×"),
           main.setInnerHTML(compact ? `<span style="flex:none;display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:7px;background:linear-gradient(135deg,#4f7cf7,#7c5cf0);font-size:13px">${esc(icon)}</span><span style="flex:1;min-width:0"><b style="display:block;font-size:13px;line-height:1.3;color:#ffffff">${esc(title)}</b><span style="display:block;font-size:11.5px;line-height:1.4;color:#b1aecb;word-break:keep-all">${esc(text)}</span></span>` : `<span style="flex:none;display:inline-block;width:34px;height:34px;line-height:34px;text-align:center;border-radius:10px;background:linear-gradient(135deg,#4f7cf7,#7c5cf0);font-size:17px">${esc(icon)}</span><span style="flex:1;min-width:0"><b style="display:block;font-size:14px;color:#ffffff">${esc(title)}</b><span style="display:block;font-size:13px;color:#b1aecb;word-break:keep-all">${esc(text)}</span><span style="display:block;margin-top:4px;font-size:12px;font-weight:700;color:#c4b1ff">${esc(action)} →</span></span>`),
           main.addEventListener("click", () => {
-            close();
+            close(box);
             onClick?.();
           }),
-          x.addEventListener("click", () => close())
+          x.addEventListener("click", () => close(box))
         ]);
         await Promise.all([box.appendChild(main), box.appendChild(x)]);
         await body.appendChild(box);
@@ -51,7 +51,7 @@ export function createHostToast(getDoc) {
           box.setStyleAttribute((compact ? SMALL : BOX).replace("opacity:0;transform:translateY(-8px)", "opacity:1;transform:none")).catch(() => {
           });
         }, 30);
-        timer = setTimeout(close, ms);
+        timer = setTimeout(() => close(box), ms);
         return true;
       } catch {
         el = null;

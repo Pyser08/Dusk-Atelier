@@ -2,7 +2,7 @@
 // 요청을 막지 않는다: 확인은 최대 1.5초만 기다리고, 권한 창은 요청 길에서 기다리지 않는다. 거절·실패면 요청 그대로.
 import { parseRequest, diffParsed, diffHoisted, layoutOf } from "../engine/reqdiff.js";
 import { createVolatile, shiftVolatile, keyedLoreKeys } from "../engine/volatile.js";
-import { fitGemini, readLogs, needleOf, wikiStay, withDuskSent } from "../engine/gemtail.js";
+import { fitGemini, readLogs, needleOf, wikiStay, withDuskSent, addLayout } from "../engine/gemtail.js";
 import { keepSent, recordSent, sentToJSON, sentFromJSON } from "../engine/keepsent.js";   // 12-01 태그 무관한 보낸 글 유지(태그 목록식 선택지 옮기기는 없앰)
 import { appendLedger, createLedger, isGen4, ledgerToJSON, ledgerFromJSON } from "../engine/appendledger.js";
 const WAIT = 1500, FRESH = 3 * 60e3, SLACK = 1000;
@@ -84,7 +84,8 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       }
       await ready(); await restore(st, key); const fitted = shape(st, messages, key, lore, append);
       st.sentAt = st.lastAt = now(); st.n = (st.n ?? 0) + 1; st.needle = needleOf(messages);   // 신고 #54: 다음 턴 판정용
-      const on = fitNow(st), sendOut = on ? fitted() : messages; st.moved = !!on; recordSent(sendOut, st.sentMap); persist(st, key);
+      const on = fitNow(st), sendOut = on ? fitted() : fit && st.everMoved ? addLayout(messages) : messages; if (on) st.everMoved = true;   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
+      st.moved = !!on; recordSent(sendOut, st.sentMap); persist(st, key);
       try { onSent?.({ key, sentAt: st.sentAt, n: st.n, dropped, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, append: on ? st.appendInfo : null }); } catch { /* 표시만 실패 */ }
       return sendOut;
     } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); return messages; }
@@ -98,7 +99,8 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       else if (allowed && st.sentAt && st.gemini === null && misses < 3) check(st, st.sentAt).then(() => { misses = st.gemini === null ? misses + 1 : 0; }).catch(() => {});   // 신고 #54: 기억 없는 요청도 판정(기다리지 않음, 다음 턴부터 적용)
       ready(); const fitted = shape(st, messages, key, lore, append);
       const needle = needleOf(messages); if (!needle) return messages;
-      const on = fitNow(st), sendOut = on ? fitted() : messages; st.moved = !!on; recordSent(sendOut, st.sentMap); if (st.restored) persist(st, key); else restore(st, key).catch(() => {});
+      const on = fitNow(st), sendOut = on ? fitted() : fit && st.everMoved ? addLayout(messages) : messages; if (on) st.everMoved = true;   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
+      st.moved = !!on; recordSent(sendOut, st.sentMap); if (st.restored) persist(st, key); else restore(st, key).catch(() => {});
       st.sentAt = st.lastAt = now(); st.needle = needle; st.n = (st.n ?? 0) + 1; onSent?.({ key, sentAt: st.lastAt, n: st.n, dropped: 0, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, needle, append: on ? st.appendInfo : null });
       return sendOut;
     } catch (e) { log("캐시 표시 건너뜀", e?.message ?? e); return messages; }
@@ -109,13 +111,18 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     try {
       const logs = withDuskSent(await api.getFetchLogs()); if (logs === null) { allowed = false; return null; }
       const r = readLogs(logs, needle ? sentAt : sentAt - SLACK, st.lastAt > sentAt ? st.lastAt - SLACK : Infinity, needle, true); if (!r) return null;
+      // 12-06 신고 #104: 시각 없는 요청 기록(원본 리스)에 플러그인 프로바이더(유미 등)를 거친 요청은 안 남는다 → 예전 턴의 같은 기록을 매번 다시 읽어
+      // 상자가 옛 숫자에 멈추고, 그 숫자로 '효과 없음'을 판정해 캐시 맞춤이 3턴마다 꺼졌다. 앞 턴과 똑같은 기록이면 이번 턴 값은 모르는 것으로 본다
+      const sig = `${r.at ?? ""}|${String(r.body ?? "").length}|${r.input}|${r.cached}|${r.output ?? ""}|${String(r.body ?? "").slice(-200)}`;
+      if (st.readSig?.sig === sig && st.readSig.at !== sentAt) return null;
+      st.readSig = { sig, at: sentAt };
       if (st.lastAt === sentAt) { st.gemini = r.gemini; st.model = r.model || st.model; st.checkedAt = now();
         // 옮겨 보낸 턴의 실제 캐시로 효과 판정(첫 두 요청·캐시 값을 안 주는 곳은 세지 않음)
         if (st.moved && st.n >= 3 && r.input > 0 && Number.isFinite(r.cached) && sentAt !== st.judged) { st.judged = sentAt;
           st.miss = r.cached / r.input < MISS_RATIO ? (st.miss ?? 0) + 1 : 0;
           if (st.miss >= MISS_RUN) { st.miss = 0; st.fbUntil = st.n + FALLBACK_TURNS; log("캐시 맞춤 효과 없음 → 원래 순서로", key); } } }
       // 지난 요청들과 비교(글은 이 기기 메모리에만, 채팅마다 최근 4개). 어디서 달라졌는지 캐시 상자에 보여 준다
-      const { body, ...out } = r;
+      const { body, at: _at, ...out } = r;
       if (r.input > 0) {
         const p = parseRequest(body), hist = (st.hist ??= []);
         out.diff = diffParsed(hist.at(-1)?.p, p); out.hoist = diffHoisted(hist.at(-1)?.p, p); out.layout = layoutOf(p);

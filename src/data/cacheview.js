@@ -51,7 +51,7 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
       const old = wired.get(rec.id); if (old) { try { await old.el.removeEventListener("click", old.lid); } catch { /* 이미 사라진 요소 */ } }
       const lid = await el.addEventListener("click", async () => {
         const ok = copy ? await Promise.resolve(copy(recReport(rec, diffs.get(rec.id)))).catch(() => false) : false;
-        Promise.resolve((say ?? notify)(ok ? "응답 비용·캐시 내용을 복사했어요." : "복사가 막혔어요. 상세 정보를 펼쳐 맨 아래 글을 길게 눌러 복사해 주세요.")).catch(() => {});
+        Promise.resolve((say ?? ((t) => notify(t, { title: ok ? "복사했어요" : "복사가 막혔어요" })))(ok ? "응답 비용·캐시 내용을 복사했어요." : "복사가 막혔어요. 상세 정보를 펼쳐 맨 아래 글을 길게 눌러 복사해 주세요.")).catch(() => {});
       });
       wired.set(rec.id, { el, lid }); if (wired.size > 20) { const [k, v] = wired.entries().next().value; wired.delete(k); try { await v.el.removeEventListener("click", v.lid); } catch { /* 무시 */ } }
     } catch (e) { log("복사 버튼 연결 실패", e?.message ?? e); }

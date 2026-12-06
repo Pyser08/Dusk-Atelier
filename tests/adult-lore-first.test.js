@@ -65,3 +65,8 @@ test("신고 #101: 키 일치 로어북은 어떤 키로 켜졌는지 보여 준
   const r = detectInPrompt([{ entry: e, src: "캐릭터" }], "학교는 언덕 위에 있고 낡은 종탑이 하나 있다", { scan: "복도에서 마주쳤다" });
   assert.equal(r[0].w, "키 일치 · 복도");
 });
+import { isPlaceholderName } from "../src/engine/tempname.js";
+test("신고 #102: 장소·소속이 붙은 가칭도 코드로 추적", () => {
+  for (const n of ["사무실 여자", "사무실여자", "편의점 알바", "옆집 남자"]) assert.ok(isPlaceholderName(n), n);
+  for (const n of ["윤여자", "김하은", "마이트 가이", "휴우가 네지"]) assert.ok(!isPlaceholderName(n), n);
+});
