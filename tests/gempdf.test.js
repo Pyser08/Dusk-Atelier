@@ -120,3 +120,15 @@ test("첫 요청부터: 모르면 PDF, 최근 확인 모델이 Gemini 3이면 PD
   logs.length = 0; logs.unshift({ url: G3.replace("gemini-3.8-flash", "gemini-4-neon"), body: JSON.stringify({ contents: req(), generationConfig: {} }), response: "", timestamp: t.v + 5 }); const d = mk(); await d.apply(req(), {}, "c4", { pdf: true }); t.v += 60e3; await d.apply(req(), {}, "c4", { pdf: true }); await new Promise((r) => setTimeout(r, 5));
   assert.notEqual((await d.apply(req(), {}, "새 채팅4", { pdf: true })).at(-1).content, "PDF됨", "최근 기록이 Gemini 4면 새 채팅 첫 요청도 안 실음");
 });
+test("PDF 턴: 기억 블록이 PDF 안에 들어가도(앞쪽 위치) 내 마지막 말로 요청 기록을 찾아 ⚡ 상자가 뜬다", async () => {
+  let t = 1e6, sent = null; const logs = [];
+  const g = createGemTail({ requestPluginPermission: async () => true, getFetchLogs: async () => logs.slice() }, { now: () => t, onSent: (s) => { sent = s; } });
+  for (let turn = 0; turn < 3; turn++) {
+    const out = await g.apply(insertBlock([S("본문"), ...chat(6, 800), U(`마지막 말 ${turn} 오늘은 어디 갈까`)], MEM, "start"), {}, "c", { pdf: true });
+    assert.ok(out.some((m) => m.multimodals), "PDF로 감"); assert.ok(sent.needle, "PDF 턴은 찾을 글을 넘긴다");
+    const msgs = out.map((m) => (m.multimodals ? { role: m.role, content: [{ type: "image_url", image_url: { url: "data:application/pdf;base64,AAA" } }, { type: "text", text: m.content }] } : { role: m.role, content: m.content }));
+    assert.ok(!JSON.stringify(msgs).includes("[Dusk Memory]"), "표식은 PDF 안");
+    logs.unshift({ url: OR, body: JSON.stringify({ model: "google/gemini-3.8-flash", messages: msgs }), response: orRes(1800 + turn), status: 200, timestamp: t + 50 });
+    t += 30e3; assert.equal((await g.read("c", sent.sentAt, sent.needle))?.input, 1800 + turn); t += 30e3;
+  }
+});
