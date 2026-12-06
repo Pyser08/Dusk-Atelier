@@ -54,3 +54,10 @@ test("캐시 패널 글에 원문 태그가 그대로 나오지 않는다(봇 �
   const x = { diff: { where: "대화 3번째(assistant)", at: 5, prev: "끝 <AOS> 1. 고른다</AOS>", cur: "끝 [☀️]", tokRatio: 0.5, ratio: 0.5, msgs: [3, 4], sysSame: true, cfgSame: true }, hoist: null, layout: null, info: null, older: [] };
   const text = diffLines(r, x, { withText: true }).join("\n"); assert.ok(!/<\/?AOS>/.test(text), text); assert.ok(text.includes("AOS"));
 });
+test("신고 #111·#113: system을 user 칸(\"system: …\")으로 보내는 경로에서도 바뀌는 로어를 옮겨 대화 앞부분이 이어진다", () => {
+  const U = (c) => ({ role: "user", content: `system: ${c}` });
+  const mk = (n, who) => [S(big("메인 프롬프트", 100)), ...Array.from({ length: n - 1 }, (_, i) => [C("user", `U${i + 1} ` + "말 ".repeat(20)), C("assistant", `A${i + 1} ` + "응답 ".repeat(400))]).flat().flatMap((m, k) => k === 4 ? [m, ...who.map((x) => U(big(`## Detailed Context - ${x}`, 60)))] : [m]), C("user", `U${n} 끝말`)];
+  const vol = createVolatile(); let prev = ""; const r = [[6, ["A"]], [7, ["B"]], [8, ["A"]], [9, ["B", "C"]]].map(([n, w]) => { const m = mk(n, w); vol.step(m); const out = shiftVolatile(m, vol); assert.equal(out.length, m.length); const cur = host(out); let k = 0; while (k < prev.length && prev[k] === cur[k]) k++; prev = cur; return Math.round((k / cur.length) * 100); });
+  assert.ok(r[2] >= 70 && r[3] >= 70, String(r));
+  assert.deepEqual(keyedLoreKeys([S("x"), C("user", "일반 대화 말"), { role: "user", content: big("로어 본문 고양이 마을", 10) }], [{ key: "고양이", content: big("로어 본문 고양이 마을", 10) }]).length, 1);
+});
