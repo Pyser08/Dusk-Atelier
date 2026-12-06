@@ -79,7 +79,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const none = (reason) => ({ text: "", manifest: null, position: null, reason });
     const idx = await store.getIndex();
     appendOn = idx.settings?.inject?.appendCache !== false;   // 12-01 Gemini 4 이어붙이기(기본 켬)
-    pdfOn = idx.settings?.inject?.geminiPdf === true;   // 12-06 Gemini 3 이미지 PDF(기본 꺼짐, 홈 빠른 설정)
+    pdfOn = idx.settings?.inject?.geminiPdf === true;   // 12-06 Gemini 3 PDF 모드(글자 층, 기본 꺼짐, 홈 빠른 설정)
     if (idx.settings.backend === "off") return none("backend-off");
     if (idx.settings.inject.on === false) return none("inject-off");
     if (idx.bots[String(character.chaId)]?.on === false) return none("bot-off");

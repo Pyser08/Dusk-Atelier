@@ -108,10 +108,10 @@ export function urlModel(url) {
   const u = String(url ?? ""), m = u.match(/\/models\/([^/:?]+)/) ?? u.match(/\/model\/([^/?]+)\/(?:invoke|converse)/) ?? u.match(/\/deployments\/([^/?]+)\//);
   if (!m) return ""; try { return decodeURIComponent(m[1]); } catch { return m[1]; }
 }
-// 12-06 Gemini usageMetadata.promptTokensDetails의 DOCUMENT(PDF 쪽) 토큰 — 마지막 것(스트리밍 끝 조각)
+// 12-06 PDF 쪽 토큰: Gemini usageMetadata.promptTokensDetails의 DOCUMENT(없으면 IMAGE — 구글 문서상 PDF 쪽은 IMAGE로 적힘) 값, 마지막 것(스트리밍 끝 조각)
 export function docTokens(res) {
-  const all = [...String(res ?? "").matchAll(/\{[^{}]*"modality"\s*:\s*"DOCUMENT"[^{}]*\}/g)]; if (!all.length) return null;
-  const m = all.at(-1)[0].match(/"tokenCount"\s*:\s*(\d+)/); return m ? Number(m[1]) : null;
+  const s = String(res ?? ""), pick = (mod) => { const all = [...s.matchAll(new RegExp(`\\{[^{}]*"modality"\\s*:\\s*"${mod}"[^{}]*\\}`, "g"))]; if (!all.length) return null; const m = all.at(-1)[0].match(/"tokenCount"\s*:\s*(\d+)/); return m ? Number(m[1]) : null; };
+  return pick("DOCUMENT") ?? pick("IMAGE");
 }
 // needUsage: 토큰이 적힌 기록만(표시용). 판정만 할 땐 false — 순정 RisuAI는 스트리밍 응답을 기록하지 않는다(신고 #54)
 export function readLogs(logs, since = 0, until = Infinity, needle = "", first = !!needle, needUsage = first) {

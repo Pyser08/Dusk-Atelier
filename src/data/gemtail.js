@@ -63,13 +63,13 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   }
   const fellBack = (st) => (st.fbUntil ?? 0) > (st.n ?? 0);
   const fitNow = (st) => fit && st.gemini && !fellBack(st);
-  // 12-06 Gemini 3 이미지 PDF(홈 빠른 설정, 기본 꺼짐): 캐시 맞춤이 다 만든 사본의 옛 대화를 고정 묶음 PDF로. 원래 Gemini 요청 모양(contents)으로 가는 Gemini 3만
+  // 12-06 Gemini 3 글자 층 PDF(홈 빠른 설정, 기본 꺼짐): 캐시 맞춤이 다 만든 사본의 옛 대화를 고정 묶음 PDF로. 원래 Gemini 요청 모양(contents)으로 가는 Gemini 3만
   let pdfs = pdfMaker;
   const pdfWanted = (st, pdf) => !!pdf && fitNow(st) && st.native === true && isGem3(st.model) && !st.pdfBlocked;
   async function withPdf(st, out) {
     pdfs ??= createGemPdf({ log });
     const c = await pdfs.convert(out); st.pdfInfo = c.info; st.pdfInfoAt = st.sentAt; st.pdfAt = c.info?.used ? st.sentAt : 0;
-    if (c.info?.used || c.info?.late || c.info?.off) log("이미지 PDF", JSON.stringify(c.info));
+    if (c.info?.used || c.info?.off) log("Gemini 3 PDF", JSON.stringify(c.info));
     return c.messages;
   }
   async function check(st, sent) {
@@ -132,7 +132,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       if (st.readSig?.sig === sig && st.readSig.at !== sentAt) return null;
       st.readSig = { sig, at: sentAt };
       // 12-06 PDF를 붙여 보냈는데 실제 본문에 없으면(모델에 이미지 입력 표시가 없어 리스가 첨부를 버림 등) 옛 대화가 빠진 것 → 이 채팅은 PDF를 끈다
-      if (st.pdfAt && st.pdfAt === sentAt && r.body && !String(r.body).includes("application/pdf")) { st.pdfBlocked = true; log("이미지 PDF가 요청에 실리지 않아 이 채팅은 글로 보내요", key); }
+      if (st.pdfAt && st.pdfAt === sentAt && r.body && !String(r.body).includes("application/pdf")) { st.pdfBlocked = true; log("PDF가 요청에 실리지 않아 이 채팅은 글로 보내요", key); }
       if (st.lastAt === sentAt) { st.gemini = r.gemini; st.native = r.native; st.model = r.model || st.model; st.checkedAt = now();
         // 옮겨 보낸 턴의 실제 캐시로 효과 판정(첫 두 요청·캐시 값을 안 주는 곳은 세지 않음)
         if (st.moved && st.n >= 3 && r.input > 0 && Number.isFinite(r.cached) && sentAt !== st.judged && !(st.prevSentAt && sentAt - st.prevSentAt > 5 * 60e3)) {   // 12-06 5분 넘게 쉰 턴은 시간 탓이라 세지 않음

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { deflateSync, inflateSync } from "node:zlib";
-import { isGem3, packGray, planBundles, applyBundles, wrapLines, buildImagePdf, serialize, PDF_MARK, plainChat } from "../src/engine/gempdf.js";
+import { isGem3, planBundles, applyBundles, buildTextPdf, toBase64, serialize, PDF_MARK, plainChat } from "../src/engine/gempdf.js";
+import { createGemPdf } from "../src/data/gempdf.js";
 import { createGemTail } from "../src/data/gemtail.js";
 import { insertBlock } from "../src/engine/memoryinject.js";
 
@@ -44,27 +44,24 @@ test("PDF로 바꾼 사본: 묶음 자리에 user 한 칸(라벨+PDF 첨부), �
   assert.equal(applyBundles(msgs, b, new Map()).messages, msgs);
 });
 
-test("줄 나누기: 폭 안에서 띄어쓰기로, 긴 낱말은 글자로, 빈 줄 유지", () => {
-  const w = (t) => [...t].length * 10;
-  assert.deepEqual(wrapLines("가나 다라 마바", 50, w), ["가나 다라", "마바"]);
-  assert.deepEqual(wrapLines("가나다라마바사아", 30, w), ["가나다", "라마바", "사아"]);
-  assert.deepEqual(wrapLines("a\n\nb", 100, w), ["a", "", "b"]);
-});
-
-test("이미지 PDF 바이트: 머리·xref 위치가 맞고 쪽 수·그림이 들어간다(글자 층 없음)", () => {
-  const px = new Uint8Array(4 * 3).fill(255), pages = [{ width: 4, height: 3, data: deflateSync(px) }, { width: 4, height: 3, data: deflateSync(px) }];
-  const pdf = buildImagePdf(pages), s = Buffer.from(pdf).toString("latin1");
-  assert.ok(s.startsWith("%PDF-1.7")); assert.ok(s.endsWith("%%EOF\n")); assert.match(s, /\/Count 2/); assert.equal((s.match(/\/Subtype \/Image/g) ?? []).length, 2);
-  assert.ok(!/\/Font|Tj|BT/.test(s), "글자 층이 없다");
+test("글자 층 PDF: 같은 글이면 같은 바이트, xref 위치가 맞고, 글꼴 없이 글자표(ToUnicode)로 한글·이모지·줄바꿈을 되돌린다", () => {
+  const text = "<user>\n안녕 😀 abc\n\n</user>\n" + "가".repeat(700);
+  const a = buildTextPdf(text), b = buildTextPdf(text), s = Buffer.from(a.bytes).toString("latin1");
+  assert.deepEqual(a.bytes, b.bytes); assert.equal(toBase64(a.bytes), Buffer.from(a.bytes).toString("base64"));
+  assert.ok(s.startsWith("%PDF-1.7")); assert.ok(s.endsWith("%%EOF\n")); assert.match(s, /\/ToUnicode 6 0 R/); assert.ok(!/FontFile|\/Image/.test(s), "글꼴·그림 없음");
   const start = Number(s.match(/startxref\n(\d+)/)[1]); assert.ok(s.slice(start).startsWith("xref"));
-  const offs = [...s.slice(start).matchAll(/^(\d{10}) 00000 n $/gm)].map((m) => Number(m[1]));
-  offs.forEach((o, i) => assert.ok(s.slice(o).startsWith(`${i + 1} 0 obj`), `obj ${i + 1}`));
-  const st = s.indexOf("stream\n", s.indexOf("/Subtype /Image")) + 7; assert.deepEqual(new Uint8Array(inflateSync(Buffer.from(pdf.slice(st, st + pages[0].data.length)))), px);
+  [...s.slice(start).matchAll(/^(\d{10}) 00000 n $/gm)].forEach((m, i) => assert.ok(s.slice(Number(m[1])).startsWith(`${i + 1} 0 obj`), `obj ${i + 1}`));
+  const map = new Map([...s.matchAll(/<([0-9A-F]{4})> <([0-9A-F]+)>/g)].map((m) => [m[1], String.fromCharCode(...m[2].match(/.{4}/g).map((h) => parseInt(h, 16)))]));
+  const lines = [...s.matchAll(/<([0-9A-F]*)> Tj/g)].map((m) => (m[1].match(/.{4}/g) ?? []).map((h) => map.get(h)).join(""));
+  assert.deepEqual(lines.slice(0, 4), ["<user>", "안녕 😀 abc", "", "</user>"]); assert.equal(lines.slice(4).join(""), "가".repeat(700)); assert.ok(lines.length > 5, "긴 줄은 쪽 폭에서 끊김");
+  assert.equal(a.pages, 1); assert.ok(buildTextPdf("가".repeat(300000)).pages >= 2);
+  for (const m of s.matchAll(/<< \/Length (\d+) >>\nstream\n/g)) { const st = m.index + m[0].length; assert.ok(s.slice(st + Number(m[1])).startsWith("\nendstream"), "Length"); }
 });
-
-test("회색 줄이기: 2비트 4단계, 줄마다 바이트 맞춤", () => {
-  assert.deepEqual([...packGray(new Uint8Array([0, 85, 170, 255, 255]), 5, 1, 2)], [0b00011011, 0b11000000]);
-  assert.deepEqual([...packGray(new Uint8Array([255, 0, 0, 255]), 2, 2, 1)], [0b10000000, 0b01000000]);
+test("묶음 하나(1만 2천 자)는 한 쪽", () => { const b = planBundles([S("본문"), ...chat(20), U("끝")]); assert.ok(b.length >= 2); assert.equal(buildTextPdf(b[0].text).pages, 1); });
+test("변환 런타임: 같은 묶음은 기억해 두고 같은 base64, 정보에 쪽·글 토큰", async () => {
+  const g = createGemPdf(), msgs = [S("본문"), ...chat(30), U("끝")], a = await g.convert(msgs), b = await g.convert(msgs);
+  assert.ok(a.info.used >= 2); assert.equal(a.info.pages, a.info.used); assert.ok(a.info.textTok > 10000);
+  assert.equal(JSON.stringify(a.messages), JSON.stringify(b.messages)); assert.equal(g.size(), a.info.bundles);
 });
 test("serialize: 역할 표시", () => { assert.equal(serialize([U("a"), A("b")]), "<user>\na\n</user>\n<char>\nb\n</char>"); });
 
@@ -96,13 +93,14 @@ import { docTokens, readLogs } from "../src/engine/gemtail.js";
 test("DOCUMENT 토큰 읽기·기록에 실림", () => {
   const res = 'data: {"usageMetadata":{"promptTokenCount":9000,"promptTokensDetails":[{"modality":"TEXT","tokenCount":2280},{"modality":"DOCUMENT","tokenCount":6720}]}}';
   assert.equal(docTokens(res), 6720); assert.equal(docTokens("{}"), null);
+  assert.equal(docTokens('{"promptTokensDetails":[{"tokenCount":1120,"modality":"IMAGE"}]}'), 1120, "구글 문서상 PDF 쪽은 IMAGE로 적힘");
   const r = readLogs([{ url: G3, body: '{"contents":[],"generationConfig":{},"x":"[Dusk Memory]"}', response: res, timestamp: 5 }], 0); assert.equal(r.docTok, 6720); assert.equal(r.native, true);
 });
 test("캐시 상자에 PDF 모드 배지·설명, 아낀 토큰은 글 토큰 − 쪽 토큰", () => {
   const pdf = { bundles: 3, pages: 12, textTok: 20000, docTok: 6720, saved: 0.0133 };
   assert.equal(pdfPageTok(pdf), 6720); assert.equal(pdfSavedTok(pdf), 13280); assert.equal(pdfPageTok({ pages: 2 }), 1120);
   const r = { id: "x1", at: 1, n: 3, input: 9000, cached: 6000, out: 300, pdf, price: { total: 0.01, input: 0.008, output: 0.002, saved: 0.001, model: "google/gemini-3.8-flash" } };
-  const html = cacheInner(r, null); assert.ok(html.includes("📄 PDF 12쪽") && html.includes("이미지 PDF 모드") && html.includes("실제 입력 토큰"));
-  assert.ok(costLines(r).some((l) => l.startsWith("이미지 PDF 모드") && l.includes("12쪽")));
-  assert.ok(!cacheInner({ ...r, pdf: undefined }, null).includes("이미지 PDF"));
+  const html = cacheInner(r, null); assert.ok(html.includes("📄 PDF 12쪽") && html.includes("PDF 모드") && html.includes("실제 입력 토큰"));
+  assert.ok(costLines(r).some((l) => l.startsWith("PDF 모드") && l.includes("12쪽")));
+  assert.ok(!cacheInner({ ...r, pdf: undefined }, null).includes("PDF 모드"));
 });

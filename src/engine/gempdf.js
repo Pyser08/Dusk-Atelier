@@ -1,14 +1,15 @@
-// Gemini 3 이미지 PDF (순수, 12-06 사용자 지시): 지난 대화를 글자 그림 쪽으로 만든 PDF로 보내 입력 토큰을 줄인다.
-// Gemini 3은 PDF 한 쪽을 해상도별 고정 토큰(기본 560)으로 센다 — 글자 층이 없는 그림 PDF라 글자 수만큼 더 붙지 않는다.
+// Gemini 3 글자 층 PDF (순수, 12-06 사용자 지시): 지난 대화를 PDF 글자 층으로 보내 입력 토큰을 줄인다.
+// 구글 문서: PDF에서 뽑은 Native Text 토큰은 청구하지 않고, 쪽마다 해상도별 고정 토큰(기본 560)만 센다 → 작은 글씨로 한 쪽에 수만 자.
+// 글꼴은 넣지 않고 ToUnicode 글자표만(화면에 그리면 깨져 보여도 글자 추출은 그대로). 처음엔 이미지 PDF로 만들었다가 이 문서를 보고 사용자가 바꿈.
 // 캐시를 지키는 법: 대화 줄기의 맨 앞부터 글자 수가 BUNDLE_CHARS를 넘을 때마다 묶음을 닫는다. 닫힌 묶음은 다음 턴에도 같은 글 →
 // 같은 PDF(바이트까지, data/gempdf.js가 기억) → 요청 앞부분이 그대로라 암시적·명시적 캐시가 이어진다. 덜 찬 끝부분과 최근 몇 칸은 글 그대로.
-// Gemini 4는 쓰지 않는다(사용자 결정: PDF 너프). 그림 그리기·압축은 data/gempdf.js, 여기는 고르기·글 만들기·PDF 바이트 묶기만.
+// Gemini 4는 쓰지 않는다(사용자 결정: PDF 너프). 전부 순수(캔버스 없음) — data/gempdf.js는 묶음 PDF를 기억해 두기만.
 
-export const BUNDLE_CHARS = 12000;   // 묶음 하나 ≈ 쪽 3~5장(912×1344, 16px 한글 기준 한 쪽 약 3천 자)
+export const BUNDLE_CHARS = 12000;   // 묶음 하나 ≈ 한 쪽(줄바꿈이 많아도 410줄 안) — 묶음이 작을수록 글로 남는 끝부분이 짧다
 export const KEEP_TAIL = 6;          // 최근 칸(3턴)은 늘 글로 — 바로 앞 대화는 모델이 정확히 읽게
 export const MAX_BYTES = 15e6;       // 한 요청에 붙이는 PDF base64 합계 상한(인라인 요청 한도보다 넉넉히 아래)
 export const PDF_MARK = "[Dusk · earlier conversation";
-export const PAGE = { width: 912, height: 1344, margin: 16, fontSize: 16, lineHeight: 1.25, bits: 2 };   // Gemini MEDIUM(560토큰) 해상도에 맞춘 쪽
+export const TEXT_PAGE = { width: 595.28, height: 841.89, margin: 10, fontSize: 2 };   // A4 2pt(보조 호출 pdf-reference와 같은 크기), 글자 하나 폭 0.5em → 한 줄 약 575자 × 약 410줄
 
 // Gemini 3 계열(3, 3.1, 3.5, 3.x flash·lite·pro). 2.5와 4(hydrogen·argon·carbon·neon 포함)는 아니다
 export const isGem3 = (model) => { const m = String(model ?? "").toLowerCase(); return /(^|[\/\s:_-])gemini-3(?=[.\-_]|$)/.test(m) && !/gemini-4|hydrogen|argon|carbon|neon/.test(m); };
@@ -50,7 +51,7 @@ export function planBundles(messages, { bundleChars = BUNDLE_CHARS, keepTail = K
   return out;
 }
 
-export const bundleLabel = (n, key) => `${PDF_MARK} · part ${n} · ${key}]\nThe attached PDF pages are images of earlier messages of this conversation, in order. <user>…</user> are the user's messages; <char>…</char> are your own earlier replies. Read every line as conversation history and keep continuity with it. Never mention the PDF or these tags.`;
+export const bundleLabel = (n, key) => `${PDF_MARK} · part ${n} · ${key}]\nThe attached PDF holds earlier messages of this conversation as text, in order. Use its extracted text only; the page images carry no meaning. <user>…</user> are the user's messages; <char>…</char> are your own earlier replies. Read every line as conversation history and keep continuity with it. Never mention the PDF or these tags.`;
 
 // 묶음을 PDF 첨부 user 칸으로 바꾼 사본. pdfs: key → base64(없으면 그 묶음은 글 그대로). 리스 multimodal은 image 칸이지만 data URL의 mime이 그대로 Gemini inlineData로 간다
 export function applyBundles(messages, bundles, pdfs) {
@@ -66,58 +67,43 @@ export function applyBundles(messages, bundles, pdfs) {
   return { messages: used ? out : list, used };
 }
 
-// 글을 쪽 폭에 맞춰 줄로 나눈다. measure(글) → 픽셀 폭. word: 띄어쓰기에서 끊고, 한 낱말이 넘치면 글자 단위로
-export function wrapLines(text, width, measure) {
+// 글 → 글자 층 PDF 바이트(Uint8Array). 고정 폭 격자(모든 글자 0.5em)로 줄을 끊고, 글자마다 CID를 매겨 ToUnicode 표로 되돌린다.
+// 같은 글이면 늘 같은 바이트(압축·시각·난수 없음) → 다음 턴에도 앞부분이 그대로.
+export function buildTextPdf(text, page = TEXT_PAGE) {
+  const fs = page.fontSize, cols = Math.max(1, Math.floor((page.width - 2 * page.margin) / (0.5 * fs))), rows = Math.max(1, Math.floor((page.height - 2 * page.margin) / fs));
   const lines = [];
-  for (const raw of String(text).replace(/\r\n?/g, "\n").replace(/\t/g, "    ").split("\n")) {
-    if (!raw) { lines.push(""); continue; }
-    let line = "";
-    for (const word of raw.split(/(?<= )/)) {
-      if (measure((line + word).trimEnd()) <= width) { line += word; continue; }
-      if (line) { lines.push(line.trimEnd()); line = ""; }
-      if (measure(word.trimEnd()) <= width) { line = word; continue; }
-      for (const ch of Array.from(word)) { if (line && measure(line + ch) > width) { lines.push(line); line = ""; } line += ch; }
-    }
-    lines.push(line.trimEnd());
+  for (const raw of String(text).replace(/\r\n?/g, "\n").replace(/\t/g, "    ").split("\n")) { const ch = Array.from(raw); if (!ch.length) lines.push([]); for (let i = 0; i < ch.length; i += cols) lines.push(ch.slice(i, i + cols)); }
+  const cid = new Map(); for (const l of lines) for (const c of l) if (!cid.has(c)) { if (cid.size >= 65534) throw new RangeError("서로 다른 글자가 너무 많아요"); cid.set(c, cid.size + 1); }
+  const hex4 = (v) => v.toString(16).toUpperCase().padStart(4, "0"), uni = (c) => { const v = c.codePointAt(0); if (v <= 0xffff) return hex4(v); const w = v - 0x10000; return hex4(0xd800 + (w >> 10)) + hex4(0xdc00 + (w & 0x3ff)); };
+  const num = (v) => Number(v.toFixed(4)).toString();
+  const pages = []; for (let i = 0; i < Math.max(1, lines.length); i += rows) pages.push(lines.slice(i, i + rows));
+  const bf = [...cid].map(([c, n]) => `<${hex4(n)}> <${uni(c)}>`), cmapParts = [];
+  for (let i = 0; i < bf.length; i += 100) { const b = bf.slice(i, i + 100); cmapParts.push(`${b.length} beginbfchar\n${b.join("\n")}\nendbfchar`); }
+  const cmap = ["/CIDInit /ProcSet findresource begin", "12 dict begin", "begincmap", "/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def", "/CMapName /DuskUCS def", "/CMapType 2 def", "1 begincodespacerange", "<0000> <FFFF>", "endcodespacerange", ...cmapParts, "endcmap", "CMapName currentdict /CMap defineresource pop", "end", "end"].join("\n");
+  const stream = (body) => `<< /Length ${new TextEncoder().encode(body).length} >>\nstream\n${body}\nendstream`;
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${7 + 2 * i} 0 R`).join(" ")}] /MediaBox [0 0 ${num(page.width)} ${num(page.height)}] /Resources << /Font << /F0 3 0 R >> >> >>`,
+    "<< /Type /Font /Subtype /Type0 /BaseFont /DuskText /Encoding /Identity-H /DescendantFonts [4 0 R] /ToUnicode 6 0 R >>",
+    "<< /Type /Font /Subtype /CIDFontType2 /BaseFont /DuskText /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 5 0 R /DW 500 /CIDToGIDMap /Identity >>",
+    "<< /Type /FontDescriptor /FontName /DuskText /Flags 4 /FontBBox [0 -200 1000 800] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 /MissingWidth 500 >>",
+    stream(cmap),
+  ];
+  for (const pl of pages) {
+    const body = ["BT", `/F0 ${num(fs)} Tf`, `${num(fs)} TL`, `1 0 0 1 ${num(page.margin)} ${num(page.height - page.margin - fs)} Tm`];
+    pl.forEach((l, i) => { body.push(`<${l.map((c) => hex4(cid.get(c))).join("")}> Tj`); if (i < pl.length - 1) body.push("T*"); });
+    body.push("ET");
+    objs.push(`<< /Type /Page /Parent 2 0 R /Contents ${objs.length + 2} 0 R >>`, stream(body.join("\n")));
   }
-  return lines;
+  const enc = new TextEncoder(), parts = [enc.encode("%PDF-1.7\n"), new Uint8Array([37, 226, 227, 207, 211, 10])], offs = []; let len = parts[0].length + parts[1].length;
+  objs.forEach((o, i) => { offs.push(len); const u = enc.encode(`${i + 1} 0 obj\n${o}\nendobj\n`); parts.push(u); len += u.length; });
+  parts.push(enc.encode(`xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${len}\n%%EOF\n`));
+  const out = new Uint8Array(parts.reduce((n, u) => n + u.length, 0)); let o = 0; for (const u of parts) { out.set(u, o); o += u.length; }
+  return { bytes: out, pages: pages.length };
 }
 
-export function pageGeometry(p = PAGE) {
-  const lineH = p.fontSize * p.lineHeight, rows = Math.floor((p.height - 2 * p.margin) / lineH);
-  return { lineH, rows, textWidth: p.width - 2 * p.margin };
-}
-
-// 회색 픽셀(0~255, 한 칸 1바이트) → bits(1·2·4·8)비트 회색으로 줄을 맞춰 채운다. 글자 그림은 2비트(4단계)도 또렷하고 압축 후 크기가 8비트의 약 1/7
-export function packGray(gray, width, height, bits = 2) {
-  if (bits === 8) return gray;
-  const lv = (1 << bits) - 1, rowBytes = Math.ceil((width * bits) / 8), out = new Uint8Array(rowBytes * height);
-  for (let y = 0; y < height; y++) {
-    let o = y * rowBytes, acc = 0, n = 0;
-    for (let x = 0, i = y * width; x < width; x++, i++) { acc = (acc << bits) | ((gray[i] * lv + 127) / 255 | 0); n += bits; if (n === 8) { out[o++] = acc; acc = 0; n = 0; } }
-    if (n) out[o] = acc << (8 - n);
-  }
-  return out;
-}
-// 그림 쪽들 → PDF 바이트. pages: [{width, height, bits(기본 8), data: Uint8Array(zlib으로 압축한 회색 픽셀)}]
-export function buildImagePdf(pages) {
-  if (!pages.length) throw new RangeError("쪽이 없어요");
-  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
-  const put = (b) => { const u = typeof b === "string" ? enc.encode(b) : b; parts.push(u); len += u.length; };
-  const obj = (n, body) => { offs[n] = len; put(`${n} 0 obj\n${body}`); };
-  put(new Uint8Array([37, 80, 68, 70, 45, 49, 46, 55, 10, 37, 226, 227, 207, 211, 10]));   // %PDF-1.7 + 이진 표시
-  const kid = (i) => 3 + i * 3;
-  obj(1, "<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
-  obj(2, `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${kid(i)} 0 R`).join(" ")}] >>\nendobj\n`);
-  pages.forEach((p, i) => {
-    const n = kid(i), draw = `q ${p.width} 0 0 ${p.height} 0 0 cm /Im0 Do Q`;
-    obj(n, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${p.width} ${p.height}] /Resources << /XObject << /Im0 ${n + 1} 0 R >> >> /Contents ${n + 2} 0 R >>\nendobj\n`);
-    obj(n + 1, `<< /Type /XObject /Subtype /Image /Width ${p.width} /Height ${p.height} /ColorSpace /DeviceGray /BitsPerComponent ${p.bits ?? 8} /Filter /FlateDecode /Length ${p.data.length} >>\nstream\n`);
-    put(p.data); put("\nendstream\nendobj\n");
-    obj(n + 2, `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream\nendobj\n`);
-  });
-  const count = 2 + pages.length * 3, xref = len;
-  put(`xref\n0 ${count + 1}\n0000000000 65535 f \n${Array.from({ length: count }, (_, k) => `${String(offs[k + 1]).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${count + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
-  const out = new Uint8Array(len); let o = 0; for (const u of parts) { out.set(u, o); o += u.length; }
-  return out;
+export function toBase64(u8) {
+  if (typeof u8.toBase64 === "function") return u8.toBase64();
+  let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
 }
