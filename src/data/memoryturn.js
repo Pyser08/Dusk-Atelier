@@ -33,6 +33,8 @@ import { folderIdOf } from "./memorystore.js";
 import { SettingsStore } from "../engine/pot/settings.js";
 import { WikiController } from "./pot/wiki-controller.js";
 import { AutoWikiController } from "./pot/auto-wiki.js";
+import { messageText as potMessageText } from "./pot/chat-source.js";
+import { sourceIdentity, doneRecordFor } from "../engine/autoretry.js";
 import { MainWikiHook } from "./pot/main-wiki-hook.js";
 import { RuntimeTraceStore } from "./pot/runtime-trace.js";
 import { RuntimeHookManager } from "./pot/runtime-hooks.js";
@@ -487,11 +489,17 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       if (await botPotOff()) return;
       const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex();
       if (!(ci >= 0) || !(ti >= 0)) return;
-      const char = await readChar(api, ci), chat = await readChat(api, ci, ti);
+      // 12-06 신고(취소한 턴을 다시 돌리면 직전 응답 기록이 또 시작): 3초 묶음 읽기는 요청 직전 채팅을 놓칠 수 있어 새로 읽는다
+      const char = await readChar(api, ci), chat = await readChat(api, ci, ti, { fresh: true });
       const messageIndex = confirmedAiIndex(chat?.message ?? []); if (messageIndex < 0) return;
       const m = chat.message[messageIndex], key = `${ci}:${ti}:${messageIndex}:${messageIdentity(m)}`;
       if (confirmed.has(key)) return;
       confirmed.add(key); if (confirmed.size > 50) confirmed.delete(confirmed.keys().next().value);
+      // 기록 상태는 채팅 본문이 아니라 위키 기록부(automation.records, 응답 id+본문 해시)에 남는다. 이미 끝난 응답이면 다시 맡기지 않는다
+      // (메모리 목록은 다시 켜거나 새로 고치면 비어서, 같은 응답을 또 큐에 넣으면 '기록 중'이 잠깐 떴다)
+      let done = null;
+      try { done = doneRecordFor(wiki.snapshot(), await sourceIdentity(m, messageIndex, potMessageText(m))); } catch { done = null; }
+      if (done) { logEvent({ kind: "skip", area: "기록", title: `직전 응답 #${messageIndex}은 이미 기록돼 있어 다시 기록하지 않았어요` }); catchUp({ chat, char, characterIndex: ci, chatIndex: ti, except: messageIndex }); return; }
       catchUp({ chat, char, characterIndex: ci, chatIndex: ti, except: messageIndex });   // 12-06 미해결 기록 먼저(오래된 것부터), 그다음 이번 응답
       auto.schedule({ chat, char, characterIndex: ci, chatIndex: ti, messageIndex });
       // 사용자 피드백 11-29: 새 기능 빈칸(종족·기후·옷차림·관계 종류)은 노란 버튼 없이 뒤에서 한 번 채운다(20분에 한 번까지)

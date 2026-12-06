@@ -40,3 +40,12 @@ export function catchUpRecords(scope, { characterIndex = null, chatIndex = null,
   }
   return [...byMsg.values()].sort((a, b) => a.messageIndex - b.messageIndex);
 }
+
+// 12-06: 리수폿 자동 기록과 같은 열쇠(auto-wiki identity = source_ + SHA-256(응답 id \n 정리한 본문))
+export async function sourceIdentity(m, index, text) {
+  const id = String(m?.chatId || m?.id || `index:${index}`), raw = `${id}\n${text ?? ""}`;
+  try { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw)); return `source_${[...new Uint8Array(b)].map((v) => v.toString(16).padStart(2, "0")).join("")}`; }
+  catch { let h = 2166136261; for (const ch of raw) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return `source_${(h >>> 0).toString(16).padStart(8, "0")}`; }
+}
+// 이미 끝난(completed) 기록이 있으면 그 기록, 없으면 null
+export const doneRecordFor = (scope, identity) => Object.values(scope?.automation?.records ?? {}).find((r) => r?.identity === identity && r.status === "completed") ?? null;
