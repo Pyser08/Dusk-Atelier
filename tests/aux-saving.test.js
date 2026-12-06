@@ -129,3 +129,24 @@ test("12-06 종족: 아직 종족이 없는 인물은 1단계 데이터 noRace�
   assert.deepEqual(seen[0].u.noRace, ["민지"]); assert.equal(seen[1].u.noRace, undefined);
   assert.equal(seen[0].sys, seen[1].sys, "지침 글은 같다(캐시)"); assert.match(seen[0].sys, /noRace/);
 });
+test("12-06 한 번에(wide): 이름이 나온 기존 인물은 개요와 같은 호출로, 새 인물만 따로 · 못 읽으면 예전 길", async () => {
+  const docs = ["민지", "수아", "하루"].map((t, i) => ({ ref: `doc:${i}`, type: "character", title: t, aliases: [], writable: true, entries: [], metrics: [] }));
+  const r = () => ({ ...run(), docs });
+  const sys = [];
+  const call = async (msgs) => {
+    sys.push(msgs[0].content); const u = JSON.parse(msgs[1].content);
+    if (/PART 2/.test(msgs[0].content)) { assert.deepEqual(u.people.map((p) => p.name), ["민지", "수아", "하루"]); assert.ok(u.recent !== undefined || u.newest !== undefined || u.known); return '{"lines":["scene|카페에서 만남|카페|오후|yes","who|민지|손을 잡았다|2","who|민준|먼저 갔다|1","who|수아|지켜봤다|1","who|하루|기다렸다|1","@|민지","id|대학생","@|수아","none","@|하루","id|친구"]}'; }
+    if (/SEVERAL characters/.test(msgs[0].content)) return "@|민준\nid|직장인";
+    return /memory recorder/.test(msgs[0].content) ? STAGE1 : "id|직장인";
+  };
+  const rec = await recordTurn(call, r(), { group: true, wide: true });
+  assert.ok(sys.length <= 2, `개요+기존 인물 1번 + 새 인물(민준) 1번 이하 — ${sys.length}`); assert.match(sys[0], /PART 2/);
+  const by = Object.fromEntries(rec.people.map((p) => [p.name, p]));
+  assert.ok(by["민지"].lines.some((l) => l.tag === "id")); assert.deepEqual(by["수아"].lines, []); assert.ok(by["하루"].lines.some((l) => l.tag === "id"));
+  assert.ok(by["민준"]?.lines.some((l) => l.tag === "id"), "새 인물은 따로 물음");
+  assert.equal(rec.stage1.scene?.sum ? true : !!rec.stage1.people.length, true);
+  // 못 읽으면 예전처럼 개요 → 묶음
+  const sys2 = [];
+  await recordTurn(async (msgs) => { sys2.push(msgs[0].content); if (/PART 2/.test(msgs[0].content)) return "모르겠어요"; if (/SEVERAL/.test(msgs[0].content)) return "@|민지\nnone"; return /memory recorder/.test(msgs[0].content) ? STAGE1 : "none"; }, r(), { group: true, wide: true });
+  assert.ok(sys2.some((x) => /memory recorder/.test(x) && !/PART 2/.test(x)), "예전 개요 호출로 돌아감");
+});

@@ -210,7 +210,8 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       const call = async (msgs) => {
         const m2 = withOutputRule(msgs);
         try {
-          const out = await stageCall(a, k, boost ? roomy : base, recorderText(m2, { front, back }), { ...opts, stageLabel: "Writer Dusk" });
+          const one = String(m2?.[0]?.content ?? "").includes("PART 2 — continue in the SAME reply");   // 12-06 한 번에(개요+인물): 줄이 많아 출력 한도를 넓힌다(recorder ONESHOT_BRIDGE — 예전 코어에 없는 export라 글로 맞춤)
+          const out = await stageCall(a, k, boost || one ? roomy : base, recorderText(m2, { front, back }), { ...opts, stageLabel: "Writer Dusk" });
           const n = estimateTokens(typeof out === "string" ? out : JSON.stringify(out ?? ""));
           if (n > WRITER_LONG_OUT) logEvent({ kind: "info", area: "기록", title: `기록 AI 출력이 길어요(약 ${n.toLocaleString()}토큰) — 줄 말고 다른 글을 쓰고 있을 수 있어요`, detail: { 앞부분: String(out).slice(0, 400), 끝부분: String(out).slice(-200) } });
           return out;
