@@ -122,8 +122,9 @@ const inner = (r, d = null) => {
   const src = `<div style="font-size:11px;${MUTE};margin-top:7px">${pr ? `${pr.reported ? "OpenRouter가 알려 준 실제 값" : "OpenRouter 가격표로 계산"}${pr.model ? ` · ${esc(pr.model)}` : ""} · 달러` : "이 모델의 가격을 찾지 못해 토큰만 보여 드려요"}</div>`;
   const btnCss = `display:inline-flex;align-items:center;gap:5px;padding:4px 13px;border-radius:999px;border:1px solid rgba(${rgb},.45);font-size:12px;font-weight:800;color:${c};cursor:pointer;user-select:none;list-style:none`;
   const copyBtn = `<span role="button" tabindex="0" data-dusk-copy="${esc(r.id)}" style="${btnCss}">⧉ 복사</span>`;
+  const runeBtn = `<span role="button" tabindex="0" data-dusk-rune="${esc(r.id)}" style="${btnCss}">🔍 루네에게 이유 묻기</span>`;   // 12-07 보조 모델(루네)이 이유 정리
   const detail = `<details style="margin:0"><summary style="${btnCss};margin-top:0">상세 정보</summary><div style="margin-top:8px">${row(cacheNote(r))}${diffLines(r, d).map(row).join("")}<div style="padding:5px 0;font-size:11px;${MUTE}">모델이 알려 준 실제 값 · 더 보기: 인물 위키 설정 → 고급 → 캐시 진단</div><pre style="margin:6px 0 2px;padding:7px 9px;max-height:150px;overflow:auto;white-space:pre-wrap;user-select:all;-webkit-user-select:all;font-size:11px;${MUTE};border-radius:10px;background:rgba(0,0,0,.14)">${esc(recReport(r, d))}</pre></div></details>`;
-  const body = `<div style="padding:2px 2px 8px;border-top:1px solid ${LINE}"><div style="height:8px"></div>${bar}${cards}${save}${pdfBox}${src}<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-top:9px">${copyBtn}${detail}</div></div>`;
+  const body = `<div style="padding:2px 2px 8px;border-top:1px solid ${LINE}"><div style="height:8px"></div>${bar}${cards}${save}${pdfBox}${src}<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-top:9px">${copyBtn}${runeBtn}${detail}</div><div data-dusk-rune-out="${esc(r.id)}"></div></div>`;
   // 글로 된 요약(시험·검색용): 화면에는 안 보이게
   const sr = `<span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">${esc(costLines(r).join(" / "))}</span>`;
   return `<details style="position:relative;margin-top:10px;font-size:13px;line-height:1.5;border:1px solid rgba(${rgb},.35);border-radius:14px;padding:0 10px;background:linear-gradient(180deg,rgba(${rgb},.09),rgba(${rgb},.03))">${head}${sr}${body}</details>`;
@@ -138,3 +139,11 @@ export const UNREAD_WHY = { denied: "‘요청 기록 보기’ 권한이 꺼져
 export const holderClass = (id) => `dusk-cache-${String(id).replace(/[^a-z0-9]/gi, "")}`;
 export const holderHtml = (id, rec = null, diff = null) => `\n\n<div class="${holderClass(id)}" x-dusk="cache">${rec ? inner(rec, diff) : ""}</div>`;
 export { inner as cacheInner };
+
+// 12-07 루네 답 칸(판정별 색). verdict: normal·setting·unknown·bug, sent: 신고 번호
+export function runeOutHtml({ text = "", verdict = "", title = "", sent = null, note = "", busy = false } = {}) {
+  const C = { normal: ["#48bb78", "72,187,120", "정상이에요"], setting: ["#e0b050", "224,176,80", "설정으로 고칠 수 있어요"], unknown: ["#9d99c1", "157,153,193", "판단하기 어려워요"], bug: ["#e06c75", "224,108,117", "Dusk 쪽 문제 같아요"] }[verdict] ?? ["#9d99c1", "157,153,193", ""];
+  if (busy) return `<div style="margin-top:8px;padding:8px 11px;border-radius:12px;background:rgba(157,153,193,.1);font-size:12.5px;opacity:.8">루네가 기록장을 넘겨 보는 중이에요…</div>`;
+  const tail = sent ? `<div style="margin-top:5px;font-size:11.5px;opacity:.75">설정으로 못 고치는 문제라 버그 신고를 자동으로 보냈어요(#${esc(sent)}). 설정 → 버그 신고에서 답을 볼 수 있어요.</div>` : note ? `<div style="margin-top:5px;font-size:11.5px;opacity:.75">${esc(note)}</div>` : "";
+  return `<div style="margin-top:8px;padding:9px 11px;border-radius:12px;border:1px solid rgba(${C[1]},.35);background:rgba(${C[1]},.1);font-size:12.5px;line-height:1.55;word-break:keep-all"><div style="font-weight:800;color:${C[0]};margin-bottom:3px">🔍 루네 · ${esc(title || C[2])}</div><div style="white-space:pre-wrap">${esc(text)}</div>${tail}</div>`;
+}

@@ -1,0 +1,57 @@
+// 12-07 ⚡ 상자 '루네에게 물어보기'(순수): 이번 응답 캐시가 왜 그런지 보조 모델(루네)이 정리하고,
+// 사용자 설정으로 못 고치는 경우(Dusk 쪽 문제로 보임)만 버그 신고로 보낸다. 판정 근거는 코드가 먼저 뽑은 사실(facts) + 상자 보고서.
+import { cachePct, cacheText, diffLines, minTokens } from "./cacheview.js";
+// kind: normal(정상·시간 탓) · setting(사용자가 고칠 수 있음) · unknown(판단 못 함) · bug(Dusk 쪽 의심)
+export function cacheFacts(r, x = null) {
+  const out = [], i = x?.info ?? {}, d = x?.diff, add = (kind, text) => out.push({ kind, text });
+  if (!r || r.unread) { add("unknown", "이번 응답의 토큰 기록을 못 읽었어요"); return out; }
+  const pc = cachePct(r);
+  if (r.pdf) add("normal", "PDF 모드 턴은 통째로 PDF로 보내 캐시가 낮은 게 정상");
+  if (r.n <= 2) add("normal", `${r.n}번째 요청이라 앞 요청이 없거나 맞춤 시작 전`);
+  if (r.trim) add("normal", "옛 대화를 묶어 뺀 턴(앞부분이 바뀜)");
+  if (r.gap > 5 * 60e3) add("normal", `앞 요청과 ${Math.round(r.gap / 60e3)}분 간격 — 업체 캐시가 이미 사라졌을 수 있음`);
+  const min = minTokens(r.model, i.provider);
+  if (r.input > 0 && r.input < min) add("normal", `입력 ${r.input}토큰이 이 모델의 최소 캐시 크기(약 ${min})보다 작음`);
+  if (r.off) add("setting", "캐시 맞춤이 시험용 스위치로 꺼져 있음(인물 위키 설정 → 고급 → 캐시 진단에서 켜기)");
+  if (!i.hasCacheField && !i.geminiUsage) add("unknown", "응답에 캐시 항목이 없어 실제 캐시를 알 수 없음(중계·프록시가 안 알려 줌)");
+  if (r.gemini === false && /claude|anthropic/i.test(r.model ?? "")) add("setting", "Claude는 프리셋에서 캐시(cache_control)를 켜야 캐시됨");
+  if (/openrouter\.ai$/i.test(i.host ?? "") && !/^있음\(정상\)/.test(i.sid ?? "")) add("setting", "OpenRouter 요청에 session_id가 없음 — 프리셋 추가 파라미터에 session_id=dusk");
+  if (i.status >= 400) add("normal", `요청이 오류(HTTP ${i.status})로 끝남`);
+  if (r.fb) add("bug", `캐시 맞춤이 3턴 연속 효과가 없어 원래 순서로 돌아감(${r.fb}턴 남음)`);
+  if (d && !d.sysSame && r.moved) add("bug", "캐시 맞춤을 했는데도 시스템 글이 앞 요청과 달라짐");
+  if (d && d.where && r.moved && !r.trim && r.n > 2 && r.gap <= 5 * 60e3 && pc < 30 && !out.some((f) => f.kind !== "bug")) add("bug", `맞춤 뒤에도 앞부분이 일찍 갈라짐(${d.where})`);
+  return out;
+}
+// 신고에 넣는 글: 대화 글 조각은 빼고(withText false) 숫자·자리만
+export const reportBody = (r, x) => [cacheText(r), `모델 ${r.model || "알 수 없음"} · ${r.n}번째 · 간격 ${Math.round((r.gap || 0) / 1000)}초`, ...diffLines(r, x, { withText: false })].join("\n");
+export function runeCacheMessages(r, x, facts = cacheFacts(r, x)) {
+  const sys = [
+    "너는 '루네'야. Dusk Atelier(리스 플러그인)의 작은 기록 요정. 지금은 응답 아래 ⚡ 캐시 상자를 보고 이번 응답의 프롬프트 캐시가 왜 이렇게 나왔는지 사용자에게 알려 줘.",
+    "말투: 해요체, 짧은 문장 3~6개, 목록·제목·굵은 글씨 없이. 숫자는 꼭 필요한 것만. 모르는 건 모른다고 해.",
+    "판단 순서: [코드가 찾은 사실]을 먼저 믿어. normal은 정상(시간·첫 요청·PDF 등)이고, setting은 사용자가 설정으로 고칠 수 있는 것이니 어디서 무엇을 바꾸면 되는지 한 줄로 알려 줘. unknown은 판단할 수 없음. bug는 Dusk 쪽 문제로 의심되는 것.",
+    "캐시가 60% 이상이면 잘 이어진 거라고 짧게 말해.",
+    "맨 끝 세 줄을 꼭 이 모양으로 적어:",
+    "[판정:정상|설정|모름|버그]  ← 정상: 고칠 것 없음, 설정: 사용자가 설정으로 고칠 수 있음, 모름: 정보가 모자람, 버그: 설정으로 못 고치고 Dusk가 고쳐야 함",
+    "[제목:한 줄 요약(40자 안)]",
+    "[표정:basic|smile|surprised|shy|thinking|sleepy|sorry|wink]",
+  ].join("\n");
+  const user = [
+    "[코드가 찾은 사실]", ...(facts.length ? facts.map((f) => `- (${f.kind}) ${f.text}`) : ["- 특별한 사실 없음"]),
+    "", "[⚡ 상자 보고서]", reportBody(r, x),
+  ].join("\n");
+  return [{ role: "system", content: sys }, { role: "user", content: user }];
+}
+const VERDICT = { 정상: "normal", 설정: "setting", 모름: "unknown", 버그: "bug" };
+export function parseRuneCache(text, facts = []) {
+  const t = String(text ?? "");
+  const v = t.match(/\[\s*판정\s*[:：]\s*(정상|설정|모름|버그)\s*\]/), title = t.match(/\[\s*제목\s*[:：]\s*([^\]\n]{1,80})\]/)?.[1]?.trim() ?? "";
+  const mood = t.match(/\[\s*표정\s*[:：]\s*([a-z]+)\s*\]/i)?.[1]?.toLowerCase() ?? "thinking";
+  let verdict = v ? VERDICT[v[1]] : "unknown";
+  // 코드가 설정으로 고칠 수 있는 원인을 찾았으면 모델이 버그라 해도 신고하지 않는다(설정 안내가 먼저)
+  if (verdict === "bug" && facts.some((f) => f.kind === "setting" || f.kind === "normal")) verdict = facts.some((f) => f.kind === "setting") ? "setting" : "normal";
+  const body = t.replace(/\[\s*(판정|제목|표정)\s*[:：][^\]\n]*\]/g, "").replace(/\n{3,}/g, "\n\n").trim();
+  return { text: body, verdict, title, mood };
+}
+// 자동 신고 하루 한도·같은 응답 두 번 안 보냄
+export const AUTO_REPORT_GAP = 12 * 3600e3;
+export const canAutoReport = (last, id, now) => !!id && last?.id !== id && !(Number(last?.at) > 0 && now - Number(last.at) < AUTO_REPORT_GAP);
