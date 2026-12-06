@@ -43,6 +43,7 @@ import { createPotStorage } from "./potstorage.js";
 import { keyStore as hubKeys, getCfg, recordUsage } from "./modelhub.js";
 import { recallFor, mergeMemory } from "../engine/recall.js";
 import { createRetryToast, judgeAutoResult } from "./retrytoast.js";
+import { catchUpRecords, TURN_RETRY_MAX } from "../engine/autoretry.js";
 import { loadReconciled } from "./memoryload.js";
 import { confirmedAiIndex, messageIdentity } from "../engine/chattext.js";
 import { appendDuskSection, splitDusk, checkDusk, SECTION_MARK } from "../engine/duskwriter.js";
@@ -482,6 +483,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       const m = chat.message[messageIndex], key = `${ci}:${ti}:${messageIndex}:${messageIdentity(m)}`;
       if (confirmed.has(key)) return;
       confirmed.add(key); if (confirmed.size > 50) confirmed.delete(confirmed.keys().next().value);
+      catchUp({ chat, char, characterIndex: ci, chatIndex: ti, except: messageIndex });   // 12-06 미해결 기록 먼저(오래된 것부터), 그다음 이번 응답
       auto.schedule({ chat, char, characterIndex: ci, chatIndex: ti, messageIndex });
       // 사용자 피드백 11-29: 새 기능 빈칸(종족·기후·옷차림·관계 종류)은 노란 버튼 없이 뒤에서 한 번 채운다(20분에 한 번까지)
       store.getIndex().then((idx) => autoFill(api, store, { chaId: String(char?.chaId ?? ""), chatId: chatKeyOf(chat, ti), chat, char, inj: idx?.settings?.inject ?? {} }))
@@ -490,27 +492,34 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     const hooks = new RuntimeHookManager(api, auto, main, { scheduler });
     hooks.chatListener = (arg) => {  // 출력 훅: now일 때만 바로 기록
       // 출력마다 정리 노트 캐시를 비우면 끊긴 응답(검열·오류) 뒤 다시 요청할 때 정리 노트를 또 불렀다. 캐시 열쇠가 입력·개정 번호를 포함하므로 비우지 않는다.
-      store.getIndex().then(async (idx) => { if (potConfirm(idx.settings) === "now" && !(await botPotOff())) auto.onOutput(arg); }).catch(() => auto.onOutput(arg));
+      store.getIndex().then(async (idx) => { if (potConfirm(idx.settings) === "now" && !(await botPotOff())) { catchUp({ ...arg, except: arg?.messageIndex }); auto.onOutput(arg); } }).catch(() => auto.onOutput(arg));
     };
-    // 0.3.75 기록 실패 자동 복구: 실패한 응답을 1분·5분·20분 뒤 차례로 다시 기록한다(응답마다 3번까지). 화면이 숨겨지면 쉰다.
-    const RETRY_GAPS = [60e3, 5 * 60e3, 20 * 60e3], tries = new Map();
+    // 12-06 미해결 기록: 실패한 응답은 미해결로 두고, 다음 턴(다음 응답 확정)에 새 응답과 함께 오래된 것부터 차례로 다시 기록한다.
+    // 예전 0.3.75 자동 복구(1·5·20분 타이머)와 형식 오류 즉시 재시도(2번)는 없앴다 — 실패 하나에 Writer가 최대 12번 돌던 과호출(신고 #83·#89).
+    // 대기열은 채팅마다 하나라 schedule 순서대로 끝난다. 응답마다 다음 턴 재시도는 TURN_RETRY_MAX번까지(autoretry.js).
     const failedRecords = () => Object.values(wiki.snapshot()?.automation?.records ?? {}).filter((r) => r && !r.hidden && r.status === "failed");
-    const retryTick = async () => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      if (await botPotOff()) return;   // 12-04: 장기기억을 끈 채팅·봇에서는 실패 기록 복구 호출도 하지 않는다
-      if (["running", "waiting-hook"].includes(auto.phase) || auto.retrying) return;
-      const now = Date.now();
-      const due = failedRecords().find((r) => { const n = tries.get(r.identity) ?? 0; const at = Date.parse(r.at ?? "") || 0; return n < RETRY_GAPS.length && now - at >= RETRY_GAPS[n]; });
-      if (!due) return;
-      tries.set(due.identity, (tries.get(due.identity) ?? 0) + 1);
-      logEvent({ area: "기록 복구", title: `실패한 기록 다시 하는 중 (${tries.get(due.identity)}/${RETRY_GAPS.length})` });
-      await auto.retry().catch((e) => log("자동 복구 실패", e?.message ?? e));
-    };
-    const retryTimer = setInterval(() => { retryTick().catch(() => {}); }, 60e3); retryTimer?.unref?.();   // 시험·종료를 붙잡지 않게
+    function catchUp({ chat, char, characterIndex, chatIndex, except = -1 }, { manual = false } = {}) {
+      let list = [];
+      try { list = catchUpRecords(wiki.snapshot(), { characterIndex, chatIndex, messages: chat?.message ?? [], except, manual }); } catch { return 0; }
+      let n = 0;
+      for (const r of list) if (auto.schedule({ chat, char, characterIndex, chatIndex, messageIndex: r.messageIndex, ...(manual ? { manualRetry: true } : { catchUp: true }) })) n++;
+      if (n) logEvent({ area: "기록 복구", title: `미해결 기록 ${n}개를 ${manual ? "지금" : "이번 턴에 함께"} 차례로 다시 정리해요`, detail: list.map((r) => `#${r.messageIndex}${r.turnTry ? ` (${r.turnTry}/${TURN_RETRY_MAX})` : ""}`).join(", ") });
+      return n;
+    }
     const care = {
       pending: () => failedRecords().length,
-      retryNow: async () => { if (await botPotOff()) return 0; let n = 0; for (const r of failedRecords().slice(0, 10)) { tries.delete(r.identity); if (await auto.retry().catch(() => false)) n++; await auto.waitForScope?.(r.characterIndex, r.chatIndex, { timeoutMs: 600e3 }).catch(() => {}); } return n; },
-      stop: () => clearInterval(retryTimer),
+      // 예전엔 auto.retry()를 10번 불러 가장 최근 실패 하나만 되풀이했다 → 미해결 응답을 하나씩 차례로
+      retryNow: async () => {
+        if (await botPotOff()) return 0;
+        const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex();
+        if (!(ci >= 0) || !(ti >= 0)) return 0;
+        const chat = await api.getChatFromIndex(ci, ti), char = await api.getCharacterFromIndex(ci);
+        if (!chat || !char) return 0;
+        const n = catchUp({ chat, char, characterIndex: ci, chatIndex: ti }, { manual: true });
+        if (n) await auto.waitForScope?.(ci, ti, { timeoutMs: 600e3 }).catch(() => {});
+        return n;
+      },
+      stop: () => {},
     };
     return { settings, wiki, auto, main, hooks, trace, keys, stageCall, care };
   }

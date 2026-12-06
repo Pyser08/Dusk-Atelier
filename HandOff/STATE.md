@@ -1,3 +1,9 @@
+## [진행] 12-06 위키 기록 미해결 → 다음 턴에 함께 · 재시도 과호출 없앰 (feat/persona-fit, 커밋만)
+- 원인(신고 #83·#89 '보조 호출 6회+'): Writer 실패 하나에 재시도가 세 겹 — ① 형식/대상 오류면 2.5초 뒤 auto.retry 2번 ② memoryturn retryTick 1·5·20분 3번(manualRetry라 ①이 또 2번씩 붙음) ③ 기록기 ask 안의 1단계 3번·인물 2번. 최악 응답 하나에 Writer 실행 12번. retryNow는 auto.retry()를 10번 불러 가장 최근 실패 하나만 되풀이.
+- 고침: ①② 없앰. 실패한 응답은 미해결(record status failed)로 두고 다음 응답 확정 때(confirmPrevious, '응답 직후' 모드면 출력 훅) `catchUp`이 미해결을 오래된 것부터 schedule(catchUp:true) → 그다음 이번 응답. 채팅별 대기열이라 차례대로. 응답마다 다음 턴 재시도 `TURN_RETRY_MAX`=3(record.turnTry), 다 쓰면 그때 알림(그 전엔 조용히 · '미해결로 두고 다음 턴에 함께 다시 정리해요 (n/3)'). 검열·거절(record.refused)·리롤/삭제된 응답(messageId 다름)·이미 완료된 같은 내용은 건너뜀. 15분 넘은 pending(끊긴 저장)도 대상. retryNow(관리 '다시 하기')는 횟수 무시하고 미해결을 하나씩.
+- `engine/autoretry.js` catchUpRecords·refusedText(순수, tests/autoretry), `data/pot/auto-wiki.js` process 문지기·실패 처리, `data/memoryturn.js` catchUp, `data/retrytoast.js` 조용히.
+- 남은 일: [ ] 실기기에서 실패 → 다음 턴 복구 확인(가짜 모델 시험 없음 — auto-wiki 시험 파일이 없다) [ ] 3-2 ①~⑨(요청 전 호출 줄이기)는 그대로 보류.
+
 ## [진행] 12-05 봇 맞춤 페르소나 (코어, 브랜치 feat/persona-fit — v2.4.2 main 위, 배포 안 함)
 - 떠 있는 막대 맨 위 '페르소나' 칸(order 5, 빠른 설정 › 플로팅 버튼 설정에서 켜고 끔·`dusk.ui.fabPersona`, 리스 화면 권한 없으면 채팅 메뉴 버튼) → `ui/screens/personafit.js` 창(리스 화면 위, dialogAnywhere).
 - 창: 지금 들어가는 페르소나(연결됨 > 이 봇 할당 > 리스에서 고른 것) · 페르소나 고르기 · 이 봇에 할당/해제 · 이 봇용 설명(AI에게 물어보기=견본 3개 중 고르기, AI에게 시키기=지시대로 하나, 직접 고치기, 켜기/끄기, 원래 설명 보기, 지우기, 원래 설명이 바뀌면 경고).

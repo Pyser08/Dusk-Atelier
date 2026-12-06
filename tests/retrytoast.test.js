@@ -7,6 +7,7 @@ test("실패는 알리되 곧 자동 재시도하는 중이면 조용히", () =>
   assert.ok(judgeAutoResult({ phase: "failed", message: "형식 오류" }));
   assert.equal(judgeAutoResult({ phase: "failed", message: "형식 오류 · 자동 재시도 1/2" }), null);
   assert.equal(judgeAutoResult({ phase: "failed", message: "대상 답변이 리롤되거나 삭제되어" }), null);
+  assert.equal(judgeAutoResult({ phase: "failed", message: "형식 오류 · 미해결로 두고 다음 턴에 함께 다시 정리해요 (1/3)" }), null);
 });
 test("완료 후 문서가 없거나 수치 빈 인물이 둘 이상이면 알림", () => {
   assert.ok(judgeAutoResult({ phase: "completed", scope: { documents: {} } }));

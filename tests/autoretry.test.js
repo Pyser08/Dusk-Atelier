@@ -21,3 +21,25 @@ test("자동 재시도: 실패 뒤 일정 시간이 지나면 한 번만", () =>
   assert.equal(autoRetryDue(rec({ autoTry: 1 }), t0 + AUTO_RETRY_GAP * 10), false);   // 이미 자동으로 한 번 했음 → 조용히 기다림
   assert.equal(autoRetryDue(rec({ at: "이상한 값" }), t0), true);    // 시각을 모르면 다시 해 봄
 });
+
+// 12-06 미해결 기록: 다음 턴에 새 응답과 함께 오래된 것부터 차례로 다시 한다
+import { catchUpRecords, TURN_RETRY_MAX, refusedText } from "../src/engine/autoretry.js";
+test("미해결 기록 고르기: 실패만, 순서대로, 리롤·검열·횟수 초과는 빼고", () => {
+  const messages = [{ chatId: "u0" }, { chatId: "a1" }, { chatId: "u2" }, { chatId: "a3" }, { chatId: "u4" }, { chatId: "a5" }, { chatId: "u6" }, { chatId: "a7" }];
+  const r = (k, o) => [k, { identity: k, status: "failed", at: "2026-12-06T10:00:00.000Z", characterIndex: 0, chatIndex: 1, ...o }];
+  const scope = { automation: { records: Object.fromEntries([
+    r("x5", { messageIndex: 5, messageId: "a5" }),
+    r("x1", { messageIndex: 1, messageId: "a1" }),
+    r("x3", { messageIndex: 3, messageId: "old" }),                       // 리롤된 응답
+    r("x7", { messageIndex: 7, messageId: "a7" }),                        // 이번 응답(except)
+    r("ok", { messageIndex: 1, messageId: "a1", identity: "done", status: "completed" }),
+    r("x1b", { messageIndex: 1, messageId: "a1", identity: "done" }),     // 이미 완료된 같은 내용
+    r("ref", { messageIndex: 5, messageId: "a5", refused: true, at: "2026-12-06T11:00:00.000Z" }),
+  ]) } };
+  assert.deepEqual(catchUpRecords(scope, { characterIndex: 0, chatIndex: 1, messages, except: 7 }).map((x) => x.identity), ["x1", "x5"]);
+  scope.automation.records.x1.turnTry = TURN_RETRY_MAX;
+  assert.deepEqual(catchUpRecords(scope, { characterIndex: 0, chatIndex: 1, messages, except: 7 }).map((x) => x.identity), ["x5"]);
+  assert.deepEqual(catchUpRecords(scope, { characterIndex: 0, chatIndex: 1, messages, except: 7, manual: true }).map((x) => x.identity), ["x1", "x5"]);   // 직접 다시 하기는 횟수 무시
+  assert.deepEqual(catchUpRecords(scope, { characterIndex: 0, chatIndex: 2, messages }), []);   // 다른 채팅
+  assert.ok(refusedText("Dusk 기록기 실패 — 모델이 기록을 거절했어요")); assert.ok(!refusedText("기록기 응답 형식 오류"));
+});
