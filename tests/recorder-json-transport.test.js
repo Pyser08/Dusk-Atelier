@@ -57,8 +57,8 @@ test("인물 단계는 형식 오류가 계속돼도 최대 3번(전체 2 + 가�
 
 test("기록기 프롬프트는 호출층의 JSON 강제와 부딪히지 않게 출력 형식을 JSON {lines}로 못박는다", () => {
   const t = recorderText([{ role: "system", content: "Reply with LINES ONLY" }, { role: "user", content: "{}" }], { front: "F", back: "B" });
-  assert.ok(t.startsWith("F")); assert.ok(t.includes("# DATA\n{}"));
-  const tail = t.slice(t.lastIndexOf("B") - 400);
+  assert.ok(t.startsWith("F")); assert.ok(t.includes("# DATA\n<<<RISUPOT_REFERENCE_DATA_START>>>\n{}\n<<<RISUPOT_REFERENCE_DATA_END>>>"), "DATA는 참고자료 표시(장기기억 PDF)");
+  const tail = t.slice(Math.max(0, t.lastIndexOf("B") - 400));
   assert.match(tail, /\{"lines"/); assert.match(tail, /\{"lines":\[\]\}/);
 });
 

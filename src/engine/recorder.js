@@ -127,7 +127,8 @@ async function ask(call, msgs, parse, { minimal = null, tries = 3 } = {}) {
 // 코어(modelcfg.LINES_AS_JSON)와 같은 글이지만 애드온만 내보내도 쓰이게 여기에도 둔다(코어 공유 모듈의 새 export에 기대지 않음).
 export const RECORDER_OUTPUT = 'OUTPUT FORMAT (final, overrides any other format note): return exactly one JSON object {"lines":["<line>","<line>"]} — each string is one line in the line format above. If nothing applies, return {"lines":[]}. No other keys, no markdown, no commentary.';
 export function recorderText(msgs, { front = "", back = "" } = {}) {
-  const body = msgs.map((m) => m.role === "system" ? m.content : m.role === "assistant" ? `# Your previous reply\n${m.content}` : `# DATA\n${m.content}`);
+  // 12-06 장기기억 PDF(보조 모델): DATA는 참고자료 표시로 감싼다 — 켜면 이 부분만 PDF로(지침·출력 형식은 글), 끄면 llm-client가 표시만 떼고 그대로 글로 보낸다
+  const body = msgs.map((m) => m.role === "system" ? m.content : m.role === "assistant" ? `# Your previous reply\n${m.content}` : `# DATA\n${REF_START}\n${m.content}\n${REF_END}`);
   return [front, ...body, RECORDER_OUTPUT, back].filter(Boolean).join("\n\n");
 }
 
@@ -186,7 +187,7 @@ export const CYCLE_STAGE1 = [
 ].join("\n");
 import { DRIVE_STAGE1, driveFrom } from "./scenedrive.js";
 import { TIE_STAGE1 } from "./ties.js";
-import { COLOR_STAGE1, EXTRA_STAGE1, MARK_STAGE1, CUM_STAGE1, STATUS_STAGE1, OUTFIT_STAGE1, WEATHER_STAGE1, COHABIT_STAGE1, extraFrom } from "./memextra.js";
+import { nk as exNk, COLOR_STAGE1, EXTRA_STAGE1, MARK_STAGE1, CUM_STAGE1, STATUS_STAGE1, OUTFIT_STAGE1, WEATHER_STAGE1, COHABIT_STAGE1, extraFrom } from "./memextra.js";
 import { RACE_STAGE1 } from "./races.js";   // 0.3.22 소문·목표·세계 문서·몸 흔적
 // addon-rebuild: 채팅별 성인 프로필(체위·장소·성적 수치) 변화 — 성인 항목이 켜졌을 때만 1단계에 줄 두 개를 더 받는다. 대부분의 턴엔 아무 줄도 없다.
 // 2.2.30: 성적인 장면인지(성인 줄을 다 물을지) — 글에 성적 행위·노출·애무 낱말이 있으면. 놓치면 그 턴 체위·약점 기록만 빠지고 욕구·피로는 늘 묻는다
@@ -325,7 +326,7 @@ export const GROUP_MAX = 3;   // 2.1.4: 한 번에 묻는 인물 수
 const names = (chunk) => chunk.map((t) => t.name).join("·");
 // dusk: runner.prepareLatest().input (없으면 null). 반환 { stage1, people:[{name, ref, isNew, lines}] }
 // cast(name, aliases) → bool: 로어북에 있는 인물만 새로 만들기(설정 '로어북에 있는 인물만 새로 기록'). 없으면 막지 않는다. 이미 위키에 있는 인물은 묻지 않고 통과.
-export async function recordTurn(call, run, { dusk = null, light = false, beliefs = false, cache = null, auto = null, cast = null, important = null, colored = null, plus = null, group = false, cycle = false, userWoman = false, nsfw = false, world = false, status = false, outfit = false, weather = false, race = false, onWarn = () => {} } = {}) {
+export async function recordTurn(call, run, { dusk = null, light = false, beliefs = false, cache = null, auto = null, cast = null, important = null, colored = null, raced = null, plus = null, group = false, wide = false, cycle = false, userWoman = false, nsfw = false, world = false, status = false, outfit = false, weather = false, race = false, onWarn = () => {} } = {}) {
   const source = run.rp, known0 = knownOf(run, dusk?.known ?? []);
   const known = knownInText(known0, [run.recent, source].join("\n"));
   const meDoc = (d) => [d.title, ...(d.aliases ?? [])].some((n) => /^\{\{user\}\}$/i.test(String(n ?? "").trim()));
@@ -342,9 +343,10 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   // 2.4.0 새 기능 줄(뒷이야기·다음 행동·사람다움 …): 켠 것만. '세계 탭'이 꺼져 있으면 목표 줄도 여기서
   const plusLines = plus ? plusStage1(plus, { goalLine: !world }) : "";
   const noColor = Array.isArray(colored) ? known.filter((k) => !/^\{\{user\}\}$/i.test(k.name) && !colored.includes(nk(k.name))).map((k) => k.name).slice(0, 6) : null;   // 0.3.22 소문·목표·세계 문서는 설정 ‘세계 탭’(기본 꺼짐)   // 성인 항목이면 장면 판단 줄도(Erosync 장면 판단 대신, 추가 호출 없음)
+  const noRace = race && Array.isArray(raced) ? known.filter((k) => !/^\{\{user\}\}$/i.test(k.name) && !raced.includes(exNk(k.name))).map((k) => k.name).slice(0, 8) : null;   // 12-06 종족이 아직 없는 인물
   let stage1 = cache?.get(ckey) ?? null;
   if (!stage1) {
-    const payload = { ...(noColor?.length ? { noColor } : {}), bot: dusk?.bot ?? "", known: known.map((p) => ({ name: p.name, ...(p.aliases?.length ? { aliases: p.aliases.slice(0, 6) } : {}), ...(p.state ? { state: p.state } : {}), ...(p.last ? { last: cut(p.last, 60) } : {}) })), previousScene: dusk?.previousScene ?? null, ...(openItems.length ? { openItems } : {}), ...(dusk?.storyDate ? { storyDate: dusk.storyDate } : {}), recent: tail(run.recent || (dusk?.recent ?? []).join("\n"), RECENT_MAX), ...(run.user ? { userInput: cut(run.user, 2000) } : {}), newest: source.slice(0, 8000) };
+    const payload = { ...(noColor?.length ? { noColor } : {}), ...(noRace?.length ? { noRace } : {}), bot: dusk?.bot ?? "", known: known.map((p) => ({ name: p.name, ...(p.aliases?.length ? { aliases: p.aliases.slice(0, 6) } : {}), ...(p.state ? { state: p.state } : {}), ...(p.last ? { last: cut(p.last, 60) } : {}) })), previousScene: dusk?.previousScene ?? null, ...(openItems.length ? { openItems } : {}), ...(dusk?.storyDate ? { storyDate: dusk.storyDate } : {}), recent: tail(run.recent || (dusk?.recent ?? []).join("\n"), RECENT_MAX), ...(run.user ? { userInput: cut(run.user, 2000) } : {}), newest: source.slice(0, 8000) };
     // 신고 #98: {{user}}가 낀 성인 장면에서 1단계가 빈 답으로만 실패했다(내 입력까지 데이터에 들어가 제공자 필터에 걸린 것으로 보임) → 빈 답으로 끝나면 내 입력을 빼고 한 번 더
     const sys1 = LINES_STAGE1_NO_TIE + (hasTempName(known) ? "\n" + TEMP_RULE : "") + extra + plusLines + (noColor ? COLOR_STAGE1 : "");
     const ask1 = (pl, tries) => ask(call, [{ role: "system", content: sys1 }, { role: "user", content: JSON.stringify(pl) }], parse1, { minimal: LINES_STAGE1_MIN + extra, ...(tries ? { tries } : {}) });
@@ -452,9 +454,10 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   const capped = source.trim().length >= 40 ? targets.slice(cap).map((t) => t.name) : [];   // 2.1.5: 인원 상한으로 이번엔 묻지 않은 인물(envelope에서 '변화 없음'으로 채운다)
   const canGroup = group && typeof linesStage2Group === "function" && typeof splitGroupReply === "function";
   for (let i = 0; i < list.length;) {
-    if (isImp(list[i])) { await runOne(list[i++]); continue; }   // 중요 인물은 혼자 자세히
-    const rest = list.slice(i).filter((t) => !isImp(t));
-    const chunk = canGroup ? rest.slice(0, GROUP_MAX) : [list[i]];
+    // 12-06 wide(장기기억 PDF 켬 — 보조 모델이 Gemini 3, 사용자: 똑똑한 모델이니 호출 수를 줄이자): 인물 전원(최대 MAX_PEOPLE, 중요 인물 포함)을 한 번에
+    if (!wide && isImp(list[i])) { await runOne(list[i++]); continue; }   // 중요 인물은 혼자 자세히
+    const rest = wide ? list.slice(i) : list.slice(i).filter((t) => !isImp(t));
+    const chunk = canGroup ? rest.slice(0, wide ? MAX_PEOPLE : GROUP_MAX) : [list[i]];
     i += chunk.length;
     if (chunk.length < 2) { await runOne(chunk[0]); continue; }
     let got = null;

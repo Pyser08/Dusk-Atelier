@@ -11,6 +11,9 @@
 - 12-06 사용자 결정 2: 토글 켜면 모델 판정 전에도 기본 PDF(경로 무관), 모델을 알면 Gemini 3만 계속(4·2.5·타사 확인 시 안 실음). 실기기 확인(사용자): 리스 기본 OpenRouter google/gemini-3.8-flash에서 58칸→3쪽, 입력 43,115→1,810토큰(쪽 1,680 + 마지막 말), 답이 지시를 잘 따름 — image_url PDF를 OpenRouter가 받음.
 - 12-06 장기기억 PDF(보조 모델, `settings.inject.wikiPdf`, 빠른 설정 맨 위 둘째 줄, 기본 꺼짐): pot llm-client callRisuSubmodel 패치(tools/pot-patches.json 끝 2개) — `globalThis.__duskRisuSubPdf`(data/wikipdf.js)가 참이면 pdf-reference 'reference' 모드로 참고자료만 PDF 첨부(multimodals), 지침은 글. 모델 판정 없음(사용자: Gemini 3일 때만 켜라고 안내). 주의: `node tools/pot-split.mjs --check`가 지금 90개 다름으로 나옴(이번 변경 전부터) — 재생성하지 말고 원인 먼저 확인.
 - 12-06 ⚡ 상자 안 뜸(사용자: 1·3턴): read()가 권한 확인 중(allowed null)이면 바로 null이던 것 → 기다림. 기록을 응답 끝에 미리 한 번 + 0·1.5·3.5·7·12·20초. 끝내 못 찾으면 이유 적은 작은 상자(unread, list·보고서 제외). 빈 자리가 아직 없으면 0.6·1.5·3초 다시 찾고 못 찾으면 전체 기록에 한 줄.
+- 12-06 장기기억 PDF 2: recorderText DATA를 참고자료 표시로(기록기·연출도 PDF, 끄면 표시만 떼고 글) · wikiPdf 켬 + 묶어 묻기면 recordTurn `wide` — 인물 전원(최대 6, 중요 인물 포함) 한 번에. 실기기: 보조 호출 대부분 약 1천 토큰(사용자).
+- 12-06 ⚡ PDF 턴 기록 못 찾음(사용자 실기기 "⚡ ?"): 기억 블록이 앞쪽이면 PDF 안에 들어가 표식([Dusk Memory])이 본문에 없음 → PDF 턴은 onSent에 needle(마지막 내 말).
+- 12-06 종족 첫 생성 누락(사용자): RACE_STAGE1을 'noRace 이름·처음 나온 인물은 꼭(인간도), 그 뒤엔 바뀔 때만'으로, 1단계 데이터 noRace(folder.extra.race에 없는 known, memextra nk로 비교).
 - 남은 일: [ ] **실기기 Gemini 3**: 첫 요청부터 입력 감소, promptTokenCount에 native text가 들어가는지(들어가면 상자 응답 값이 실제 청구보다 높게 보임), 답 품질·형식 지시 [ ] 줄이 많아 쪽이 늘면 줄바꿈 표시(\n 글자)로 줄을 채우는 옵션 검토 [ ] 플러그인 프로바이더(유미 등) 경로는 기록에 안 남아 판정 안 됨
 
 ## [진행] 12-06 신고 #107~#110 (feat/persona-fit, 커밋만)

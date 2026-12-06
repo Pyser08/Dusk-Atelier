@@ -220,7 +220,7 @@ export function raceIdOf(text) {
   return best;
 }
 // 기록기 줄: race|이름|종족(한국어)|틀(표에 없을 때)
-export const RACE_STAGE1 = "\nrace|Name|race in Korean (e.g. 인간, 엘프, 고양이 수인, 서큐버스, 흡혈귀)|closest of human, elf, dwarf, small, giant, beast, bird, reptile, aquatic, insect, dragon, holy, demon, vampire, undead, orc, construct, spirit, plant, slime, ghost, yokai      a character's race when first clear or when it changes (skip plain humans unless the setting has other races)";
+export const RACE_STAGE1 = "\nrace|Name|race in Korean (e.g. 인간, 엘프, 고양이 수인, 서큐버스, 흡혈귀)|closest of human, elf, dwarf, small, giant, beast, bird, reptile, aquatic, insect, dragon, holy, demon, vampire, undead, orc, construct, spirit, plant, slime, ghost, yokai      one line for each name in `noRace` and for any character appearing for the first time (plain humans: 인간|human); afterwards only when it changes";   // 12-06 처음 생성 때 종족이 자주 빠졌다 → 아직 종족이 없는 인물(noRace)·처음 나온 인물은 꼭 쓰게(지침 글은 늘 같게, 이름은 데이터로)
 export function raceReport(f, canon = (n) => n) {
   const name = canon(String(f?.[1] ?? "").trim()), label = String(f?.[2] ?? "").trim().slice(0, 20);
   if (!name || !label || name === "{{user}}") return null;

@@ -18,3 +18,11 @@ test("끄면(기본) 첨부 없이 원래 글 그대로", async () => {
   const u = a.sent.messages.at(-1); assert.equal(u.multimodals, undefined); assert.match(u.content, /서류가 많아요/);
   delete globalThis.__duskRisuSubPdf; const b = api(); await callWriterModel(b, null, preset, prompt, { stageLabel: "Writer batch" }); assert.equal(b.sent.messages.at(-1).multimodals, undefined, "스위치가 없으면 원본 동작");
 });
+import { recorderText } from "../src/engine/recorder.js";
+test("Dusk 기록기·연출(recorderText)도 DATA만 PDF로, 끄면 표시 없이 원래 글", async () => {
+  const t = recorderText([{ role: "system", content: "Reply with LINES ONLY" }, { role: "user", content: "유우카가 웃었다. ".repeat(40) }]);
+  setRisuSubPdf(true); const a = api(); await callWriterModel(a, null, preset, t, { stageLabel: "Writer Dusk" });
+  const u = a.sent.messages.at(-1); assert.equal(u.multimodals?.length, 1); assert.match(u.content, /Reply with LINES ONLY/); assert.doesNotMatch(u.content, /유우카가 웃었다/);
+  setRisuSubPdf(false); const b = api(); await callWriterModel(b, null, preset, t, { stageLabel: "Writer Dusk" });
+  const v = b.sent.messages.at(-1).content; assert.match(v, /# DATA\n유우카가 웃었다/); assert.doesNotMatch(v, /RISUPOT_REFERENCE/);
+});

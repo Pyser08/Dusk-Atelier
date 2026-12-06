@@ -109,3 +109,23 @@ test("출력 한도는 '한도에 걸려 끊긴' 빈 응답일 때만 올린다"
   assert.equal(cutByLimit(new Error("… · finish_reason STOP")), false);
   assert.equal(cutByLimit(new Error("… 빈 응답을 반환했습니다. · RisuAI 보조모델")), false, "이유를 모르면 올리지 않는다");
 });
+test("12-06 장기기억 PDF(wide): 인물 4명을 한 번에 = 개요 1번 + 묶음 1번", async () => {
+  const sys = [];
+  const call = async (msgs) => {
+    sys.push(msgs[0].content.slice(0, 40)); const u = JSON.parse(msgs[1].content);
+    if (/memory recorder/.test(msgs[0].content)) return STAGE1;
+    if (/SEVERAL characters/.test(msgs[0].content)) { assert.equal(u.people.length, 4); return "@|민지\nid|대학생\n@|민준\nnone\n@|수아\nnone\n@|하루\nid|친구"; }
+    return "none";
+  };
+  const rec = await recordTurn(call, run(), { group: true, wide: true });
+  assert.equal(sys.length, 2); assert.ok(rec.people.find((p) => p.name === "하루").lines.some((l) => l.tag === "id"));
+});
+test("12-06 종족: 아직 종족이 없는 인물은 1단계 데이터 noRace로 묻고(지침 글은 같음), 이미 있으면 안 묻는다", async () => {
+  const seen = [];
+  const call = async (msgs) => { if (/memory recorder/.test(msgs[0].content)) { seen.push({ sys: msgs[0].content, u: JSON.parse(msgs[1].content) }); return STAGE1; } return "none"; };
+  const r = () => ({ ...run(), docs: [{ title: "민지", aliases: [], writable: false, ref: "d1", entries: [] }, { title: "수아", aliases: [], writable: false, ref: "d2", entries: [] }] });
+  await recordTurn(call, r(), { race: true, raced: ["수아"] });
+  await recordTurn(call, { ...r(), rp: RP + " 다른 턴" }, { race: true, raced: ["민지", "수아"] });
+  assert.deepEqual(seen[0].u.noRace, ["민지"]); assert.equal(seen[1].u.noRace, undefined);
+  assert.equal(seen[0].sys, seen[1].sys, "지침 글은 같다(캐시)"); assert.match(seen[0].sys, /noRace/);
+});
