@@ -6,6 +6,8 @@
 - 보낸 글 기록(keepSent)은 PDF 전 글로. PDF 붙인 턴의 실제 본문에 application/pdf가 없으면 그 채팅은 끔(`st.pdfBlocked`).
 - ⚡ 캐시 상자: `📄 PDF N쪽` 배지 + 설명(쪽 토큰 = promptTokensDetails DOCUMENT 또는 IMAGE, 없으면 쪽×560 어림 · 글이었다면 약 N토큰 · 아낀 값 = (글 − 쪽) × 입력 단가, 추정). 응답 값은 원래대로 실제 입력 토큰.
 - 시험: tests/gempdf(14). pdftotext로 묶음 PDF 글자 추출이 원문과 같음 확인(공백·줄바꿈 빼고 일치). npm test 2,594 통과. e2e run-smoke는 이 환경에서 esbuild 경로(/opt/npm-tools) 없어 못 돌림.
+- 12-06 첫 요청부터(사용자 성공 기준: 첫 실행부터 입력 감소, 5턴 안에 캐시): 판정 전인 채팅은 최근 12시간 안에 확인한 모델(`dusk-cache-lastmodel`, pluginStorage)이 Gemini 3·원래 Gemini 모양이면 첫 요청부터 PDF(캐시 맞춤 순서는 원래대로 판정 뒤 — 기존 시험 '채팅마다 따로' 유지). 채팅별 저장에 native도 남겨 새로고침 뒤 첫 요청부터.
+- 시험판: test-addons/dusk_atelier-test-pdf1.js + memory-test-pdf1.dka(build-addons로 만든 뒤 addons/·addonlib.gen.js는 되돌림 — 배포 때 다시 빌드). 예상: 1턴 PDF로 입력 감소, 2턴은 캐시 맞춤 시작으로 앞부분이 바뀌어 낮음, 3턴부터 캐시.
 - 남은 일: [ ] **실기기 Gemini 3**(AI Studio·Vertex): 켜고 ⚡ 상자 promptTokenCount가 실제로 줄었는지(native text가 promptTokenCount에 들어가면 응답 값이 실제 청구보다 높게 보일 수 있음 — 확인), 캐시 %, 답 품질(옛 일 기억) [ ] 리스 커스텀/플러그인 프로바이더 경로(유미 등)는 기록에 안 남아 판정 안 됨 [ ] 애드온 빌드(build-addons)는 배포 때
 
 ## [진행] 12-06 신고 #107~#110 (feat/persona-fit, 커밋만)

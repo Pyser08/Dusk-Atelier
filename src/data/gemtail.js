@@ -22,7 +22,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   }
   // 매 턴 바뀌는 글의 지문(글 없음)을 봇별로 저장해 새로고침·새 채팅에서도 처음부터 옮긴다
   const VOL = "dusk-cache-volatile", VMAX = 300; let vol = null, loading = null, saving = null;
-  const ready = () => loading ??= (async () => { try { const raw = await api.pluginStorage?.getItem?.(VOL), v = typeof raw === "string" ? JSON.parse(raw) : raw; vol = v && typeof v === "object" ? v : {}; } catch { vol = {}; } })();
+  const ready = () => loading ??= (async () => { await loadLast(); try { const raw = await api.pluginStorage?.getItem?.(VOL), v = typeof raw === "string" ? JSON.parse(raw) : raw; vol = v && typeof v === "object" ? v : {}; } catch { vol = {}; } })();
   // 새로고침 대비(12-01): 이어붙이기 기록·보낸 글(필요한 것만)·Gemini 판정을 채팅별로 저장. 최근 SMAX개 채팅, 글자 수 SCAP 넘으면 오래된 채팅부터 버린다
   const SAVED = "dusk-cache-ledger", SMAX = 5, SCAP = 600000; let saved = null, sTimer = null;
   const loadSaved = () => saved ??= (async () => { try { const raw = await api.pluginStorage?.getItem?.(SAVED), v = typeof raw === "string" ? JSON.parse(raw) : raw; return v && typeof v === "object" && v.v === 1 && v.chats && typeof v.chats === "object" ? v.chats : {}; } catch { return {}; } })();
@@ -32,13 +32,13 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     const m = sentFromJSON(e.sent); st.sentMap ??= new Map(); for (const [k, v] of m) if (!st.sentMap.has(k)) st.sentMap.set(k, v);   // track이 먼저 기록했으면 그쪽 우선
     st.kept = new Set([...(st.kept ?? []), ...(e.kept ?? [])]);
     if (e.ledger && !st.ledger) { st.ledger = ledgerFromJSON(e.ledger) ?? undefined; st.savedAt = Number(e.at) || 0; }
-    if (st.gemini === null && typeof e.gemini === "boolean") { st.gemini = e.gemini; st.model = e.model || st.model; }
+    if (st.gemini === null && typeof e.gemini === "boolean") { st.gemini = e.gemini; st.model = e.model || st.model; if (typeof e.native === "boolean") st.native ??= e.native; }
   }
   function persist(st, key) {
     clearTimeout(sTimer); sTimer = setTimeout(async () => {
       try {
         const all = await loadSaved(); delete all[key];
-        all[key] = { at: now(), gemini: st.gemini, model: st.model ?? "", ledger: st.ledger ? ledgerToJSON(st.ledger) : null, sent: sentToJSON(st.sentMap ?? new Map(), st.kept), kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
+        all[key] = { at: now(), gemini: st.gemini, native: st.native ?? null, model: st.model ?? "", ledger: st.ledger ? ledgerToJSON(st.ledger) : null, sent: sentToJSON(st.sentMap ?? new Map(), st.kept), kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
         let keys = Object.keys(all).sort((a, b) => (all[a].at ?? 0) - (all[b].at ?? 0)); while (keys.length > SMAX) delete all[keys.shift()];
         let text = JSON.stringify({ v: 1, chats: all });
         while (text.length > SCAP && keys.length > 1) { delete all[keys.shift()]; text = JSON.stringify({ v: 1, chats: all }); }
@@ -63,9 +63,15 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   }
   const fellBack = (st) => (st.fbUntil ?? 0) > (st.n ?? 0);
   const fitNow = (st) => fit && st.gemini && !fellBack(st);
+  // 12-06 첫 요청부터 PDF(사용자 기준: 첫 실행부터 입력이 줄어야 성공): 아직 판정 전인 채팅은 가장 최근에 확인한 모델(LAST_FRESH 안)로 미리 본다(PDF만 — 캐시 맞춤 순서는 원래대로 판정 뒤).
+  // 틀렸으면(다른 모델로 바꿈) 그 응답 기록을 읽을 때 PDF가 안 실린 걸 보고 그 채팅은 끈다.
+  const LAST = "dusk-cache-lastmodel", LAST_FRESH = 12 * 3600e3; let last = null, lastLoad = null;
+  const loadLast = () => lastLoad ??= (async () => { try { const raw = await api.pluginStorage?.getItem?.(LAST), v = typeof raw === "string" ? JSON.parse(raw) : raw; if (v && typeof v.model === "string") last = v; } catch { /* 처음 */ } })();
+  function seen(r) { if (!r?.model) return; const v = { model: r.model, native: r.native === true, gemini: !!r.gemini, at: now() }; if (last && last.model === v.model && last.native === v.native && v.at - last.at < 600e3) return; last = v; Promise.resolve(api.pluginStorage?.setItem?.(LAST, JSON.stringify(v))).catch(() => {}); }
+  const guess = (st) => (st.gemini === null && last && now() - last.at < LAST_FRESH ? last : null);
   // 12-06 Gemini 3 글자 층 PDF(홈 빠른 설정, 기본 꺼짐): 캐시 맞춤이 다 만든 사본의 옛 대화를 고정 묶음 PDF로. 원래 Gemini 요청 모양(contents)으로 가는 Gemini 3만
   let pdfs = pdfMaker;
-  const pdfWanted = (st, pdf) => !!pdf && fitNow(st) && st.native === true && isGem3(st.model) && !st.pdfBlocked;
+  const pdfWanted = (st, pdf) => { if (!pdf || !fit || st.pdfBlocked) return false; if (fitNow(st)) return st.native === true && isGem3(st.model); const g = guess(st); return !!g && g.gemini && g.native && isGem3(g.model); };
   async function withPdf(st, out) {
     pdfs ??= createGemPdf({ log });
     const c = await pdfs.convert(out); st.pdfInfo = c.info; st.pdfInfoAt = st.sentAt; st.pdfAt = c.info?.used ? st.sentAt : 0;
@@ -80,7 +86,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       const logs = withDuskSent(await busy); if (logs === null) { allowed = false; return; }
       // 신고 #54: 기억 블록이 없는 요청(기억 끔·새 채팅)도 판정 — 표식이 없으면 내 마지막 말이 든 가장 이른 요청(메인)으로, 응답 내용 없이
       const r = readLogs(logs, since) ?? (st.needle ? readLogs(logs, since, Infinity, st.needle, true, false) : null); if (!r) return;
-      st.gemini = r.gemini; st.native = r.native; st.model = r.model || st.model; st.checkedAt = now();
+      st.gemini = r.gemini; st.native = r.native; st.model = r.model || st.model; st.checkedAt = now(); seen(r);
     } catch (e) { log("요청 기록 읽기 실패", e?.message ?? e); }
   }
   // 기억이 들어간 최종 요청 → 필요하면 바꾼 사본
@@ -133,7 +139,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       st.readSig = { sig, at: sentAt };
       // 12-06 PDF를 붙여 보냈는데 실제 본문에 없으면(모델에 이미지 입력 표시가 없어 리스가 첨부를 버림 등) 옛 대화가 빠진 것 → 이 채팅은 PDF를 끈다
       if (st.pdfAt && st.pdfAt === sentAt && r.body && !String(r.body).includes("application/pdf")) { st.pdfBlocked = true; log("PDF가 요청에 실리지 않아 이 채팅은 글로 보내요", key); }
-      if (st.lastAt === sentAt) { st.gemini = r.gemini; st.native = r.native; st.model = r.model || st.model; st.checkedAt = now();
+      if (st.lastAt === sentAt) { st.gemini = r.gemini; st.native = r.native; st.model = r.model || st.model; st.checkedAt = now(); seen(r);
         // 옮겨 보낸 턴의 실제 캐시로 효과 판정(첫 두 요청·캐시 값을 안 주는 곳은 세지 않음)
         if (st.moved && st.n >= 3 && r.input > 0 && Number.isFinite(r.cached) && sentAt !== st.judged && !(st.prevSentAt && sentAt - st.prevSentAt > 5 * 60e3)) {   // 12-06 5분 넘게 쉰 턴은 시간 탓이라 세지 않음
           st.judged = sentAt;

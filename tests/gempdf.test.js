@@ -104,3 +104,15 @@ test("캐시 상자에 PDF 모드 배지·설명, 아낀 토큰은 글 토큰 �
   assert.ok(costLines(r).some((l) => l.startsWith("PDF 모드") && l.includes("12쪽")));
   assert.ok(!cacheInner({ ...r, pdf: undefined }, null).includes("PDF 모드"));
 });
+test("첫 요청부터: 최근에 확인한 모델이 Gemini 3이면 새 채팅 첫 요청도 PDF(캐시 맞춤 순서는 판정 뒤)", async () => {
+  const kv = new Map(), t = { v: 1e6 }, logs = [];
+  const pdfMaker = { convert: async (m) => ({ messages: [...m, U("PDF됨")], info: { used: 1 } }) };
+  const mk = () => createGemTail({ requestPluginPermission: async () => true, getFetchLogs: async () => logs.slice(), pluginStorage: { getItem: async (k) => kv.get(k) ?? null, setItem: async (k, v) => { kv.set(k, v); } } }, { now: () => t.v, pdfMaker });
+  const req = () => insertBlock([S("본문"), ...chat(4, 10), U("끝")], MEM, "end");
+  const a = mk(); assert.notEqual((await a.apply(req(), {}, "c", { pdf: true })).at(-1).content, "PDF됨", "아무것도 모를 땐 그대로");
+  logs.unshift({ url: G3, body: JSON.stringify({ contents: req(), generationConfig: {} }), response: "", timestamp: t.v + 5 }); t.v += 60e3;
+  await a.apply(req(), {}, "c", { pdf: true }); await new Promise((r) => setTimeout(r, 5));
+  assert.equal((await a.apply(req(), {}, "새 채팅", { pdf: true })).at(-1).content, "PDF됨", "같은 인스턴스 새 채팅");
+  const b = mk(); assert.equal((await b.apply(req(), {}, "또 새 채팅", { pdf: true })).at(-1).content, "PDF됨", "새로고침 뒤 새 채팅 첫 요청");
+  t.v += 13 * 3600e3; assert.notEqual((await mk().apply(req(), {}, "오래 뒤", { pdf: true })).at(-1).content, "PDF됨", "12시간 넘으면 미리 보지 않음");
+});
