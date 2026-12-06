@@ -13,7 +13,7 @@ export const COLD_RESET_MS = 10 * 60e3;
 // 효과 없으면 원래 순서(12-01, 사용자 결정): 옮겨 보낸 턴에서 캐시가 MISS_RATIO 미만인 턴이 MISS_RUN번 이어지면 FALLBACK_TURNS턴 동안 원래 순서로 보내고 다시 시도
 export const MISS_RATIO = 0.05, MISS_RUN = 3, FALLBACK_TURNS = 15;
 export function createGemTail(api, { now = () => Date.now(), onSent = null, log = () => {}, pdfMaker = null } = {}) {
-  const chats = new Map(); let allowed = null, asking = null, busy = null, misses = 0, fit = true;   // fit: 비교 시험용 스위치(끄면 글을 전혀 바꾸지 않고 재기만 한다)
+  const chats = new Map(); let allowed = null, asking = null, busy = null, fit = true;   // fit: 비교 시험용 스위치(끄면 글을 전혀 바꾸지 않고 재기만 한다)
   // 12-01 사용자 결정: 일반 연결도 켠다(OpenRouter가 system을 앞으로 모으는 정황·토글 로어북·Gemini 4 이어붙이기·캐시 상자). 요청 기록 API만 있으면
   const usable = () => typeof api?.getFetchLogs === "function";
   // 권한은 켜진 동안 한 번만 묻는다. 리스가 답을 기억한다.
@@ -24,7 +24,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   const VOL = "dusk-cache-volatile", VMAX = 300; let vol = null, loading = null, saving = null;
   const ready = () => loading ??= (async () => { await loadLast(); try { const raw = await api.pluginStorage?.getItem?.(VOL), v = typeof raw === "string" ? JSON.parse(raw) : raw; vol = v && typeof v === "object" ? v : {}; } catch { vol = {}; } })();
   // 새로고침 대비(12-01): 이어붙이기 기록·보낸 글(필요한 것만)·Gemini 판정을 채팅별로 저장. 최근 SMAX개 채팅, 글자 수 SCAP 넘으면 오래된 채팅부터 버린다
-  const SAVED = "dusk-cache-ledger", SMAX = 5, SCAP = 600000; let saved = null, sTimer = null;
+  const SAVED = "dusk-cache-ledger", SMAX = 5, SCAP = 600000; let saved = null, sChain = Promise.resolve(); const sTimers = new Map();
   const loadSaved = () => saved ??= (async () => { try { const raw = await api.pluginStorage?.getItem?.(SAVED), v = typeof raw === "string" ? JSON.parse(raw) : raw; return v && typeof v === "object" && v.v === 1 && v.chats && typeof v.chats === "object" ? v.chats : {}; } catch { return {}; } })();
   async function restore(st, key) {
     if (st.restored) return; st.restored = true;
@@ -36,7 +36,8 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     if (e.pdfBlocked && e.pdfModel === (st.model || e.model)) st.pdfBlocked = true;
   }
   function persist(st, key) {
-    clearTimeout(sTimer); sTimer = setTimeout(async () => {
+    // 12-07 채팅마다 따로 예약(예전엔 하나를 같이 써서 0.8초 안에 다른 채팅이 저장하면 앞 채팅 기록이 빠졌다). 쓰기는 차례대로
+    clearTimeout(sTimers.get(key)); sTimers.set(key, setTimeout(() => { sTimers.delete(key); sChain = sChain.then(async () => {
       try {
         const all = await loadSaved(); delete all[key];
         all[key] = { at: now(), gemini: st.gemini, native: st.native ?? null, router: st.router ?? null, model: st.model ?? "", ...(st.pdfBlocked ? { pdfBlocked: 1, pdfModel: st.model ?? "" } : {}), ledger: st.ledger ? ledgerToJSON(st.ledger) : null, sent: sentToJSON(st.sentMap ?? new Map(), st.kept), kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
@@ -45,7 +46,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
         while (text.length > SCAP && keys.length > 1) { delete all[keys.shift()]; text = JSON.stringify({ v: 1, chats: all }); }
         if (text.length <= SCAP) await api.pluginStorage?.setItem?.(SAVED, text);
       } catch (e) { log("이어붙이기 기록 저장 실패", e?.message ?? e); }
-    }, 800);
+    }); }, 800));
   }
   function shape(st, list, key, lore, append = true) {
     const last = st.lastAt || st.savedAt || 0, cold = !!(last && now() - last > COLD_RESET_MS);
@@ -108,9 +109,9 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st);
       if (allowed === null) ask();
       else if (allowed && st.sentAt) {
-        if (st.gemini === null && misses < 3) {
+        if (st.gemini === null && (st.misses ?? 0) < 3) {
           let t; const late = await Promise.race([check(st, st.sentAt).then(() => false), new Promise((r) => { t = setTimeout(() => r(true), WAIT); })]); clearTimeout(t);
-          misses = st.gemini === null ? (late ? 3 : misses + 1) : 0;   // 기록이 늦거나 계속 없으면 더 기다리지 않는다(이번에 켜 둔 동안)
+          st.misses = st.gemini === null ? (late ? 3 : (st.misses ?? 0) + 1) : 0;   // 기록이 늦거나 계속 없으면 이 채팅은 더 기다리지 않는다(12-07 채팅별 — 예전엔 한 채팅이 늦으면 모든 채팅이 판정을 멈춤)
         }
         else if (st.gemini !== null && now() - st.checkedAt > FRESH) check(st, st.sentAt);
       }
@@ -128,12 +129,14 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     try {
       if (!usable(chat)) return messages;
       const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st);
+      // 12-07 새로고침 뒤 첫 요청: 저장된 판정·이어붙이기 기록을 먼저 읽는다(예전엔 안 기다려 그 턴은 원래 순서로 나가 캐시가 두 번 깨졌다)
+      if (!st.restored) return (async () => { await ready(); await restore(st, key); return track(messages, chat, key, { lore, append, pdf }); })().catch(() => messages);
       if (allowed === null) ask();
-      else if (allowed && st.sentAt && st.gemini === null && misses < 3) check(st, st.sentAt).then(() => { misses = st.gemini === null ? misses + 1 : 0; }).catch(() => {});   // 신고 #54: 기억 없는 요청도 판정(기다리지 않음, 다음 턴부터 적용)
-      ready(); const fitted = shape(st, messages, key, lore, append);
-      const needle = needleOf(messages); if (!needle) return messages;
+      else if (allowed && st.sentAt && st.gemini === null && (st.misses ?? 0) < 3) check(st, st.sentAt).then(() => { st.misses = st.gemini === null ? (st.misses ?? 0) + 1 : 0; }).catch(() => {});   // 신고 #54: 기억 없는 요청도 판정(기다리지 않음, 다음 턴부터 적용)
+      const fitted = shape(st, messages, key, lore, append);
+      const needle = needleOf(messages);   // 12-07 말이 없어도(그림만 등) 맞춤은 그대로 — 예전엔 원본을 보내 그 턴 순서·layout이 바뀌어 캐시가 깨졌다
       const on = fitNow(st), sendOut = on ? fitted() : fit && st.everMoved ? addLayout(messages) : messages; if (on) st.everMoved = true;   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
-      st.moved = !!on; recordSent(sendOut, st.sentMap); if (st.restored) persist(st, key); else restore(st, key).catch(() => {});
+      st.moved = !!on; recordSent(sendOut, st.sentMap); persist(st, key);
       st.sentAt = st.lastAt = now(); st.needle = needle; st.n = (st.n ?? 0) + 1; onSent?.({ key, sentAt: st.lastAt, n: st.n, dropped: 0, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, needle, append: on ? st.appendInfo : null });
       return pdfWanted(st, pdf) ? withPdf(st, sendOut).catch(() => sendOut) : sendOut;   // PDF가 필요할 때만 Promise(부르는 쪽 runFit은 await)
     } catch (e) { log("캐시 표시 건너뜀", e?.message ?? e); return messages; }
@@ -155,8 +158,8 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       // 12-06 실려 갔는데 거절(오류)됐거나 입력이 줄지 않았으면(중계가 PDF를 못 받음 등) 이 채팅·모델은 글로 돌아간다
       else if (st.pdfAt && st.pdfAt === sentAt && (Number(r.info?.status) >= 400 || (r.input > 0 && st.pdfInfo?.textTok > 0 && r.input >= st.pdfInfo.textTok * 0.8))) { st.pdfBlocked = true; persist(st, key); log(Number(r.info?.status) >= 400 ? "PDF 요청이 거절돼 이 채팅은 글로 보내요" : "PDF로 보내도 입력이 줄지 않아 이 채팅은 글로 보내요", key); }
       if (st.lastAt === sentAt) { st.gemini = r.gemini; st.native = r.native; st.router = r.router; st.model = r.model || st.model; st.checkedAt = now(); seen(r);
-        // 옮겨 보낸 턴의 실제 캐시로 효과 판정(첫 두 요청·캐시 값을 안 주는 곳은 세지 않음)
-        if (st.moved && st.pdfAt !== sentAt && st.n >= 3 && r.input > 0 && Number.isFinite(r.cached) && sentAt !== st.judged && !(st.prevSentAt && sentAt - st.prevSentAt > 5 * 60e3)) {   // 12-06 5분 넘게 쉰 턴은 시간 탓이라 세지 않음
+        // 옮겨 보낸 턴의 실제 캐시로 효과 판정(첫 두 요청·캐시 값을 안 주는 곳은 세지 않음 — 12-07 캐시 칸을 아예 안 주는 곳(Gemini 원래 응답은 0이면 칸을 빼므로 예외)은 usageIn이 0을 줘서 3턴마다 순서가 뒤집혔다)
+        if (st.moved && st.pdfAt !== sentAt && st.n >= 3 && r.input > 0 && (r.info?.hasCacheField || r.info?.geminiUsage) && Number.isFinite(r.cached) && sentAt !== st.judged && !(st.prevSentAt && sentAt - st.prevSentAt > 5 * 60e3)) {   // 12-06 5분 넘게 쉰 턴은 시간 탓이라 세지 않음
           st.judged = sentAt;
           st.miss = r.cached / r.input < MISS_RATIO ? (st.miss ?? 0) + 1 : 0;
           if (st.miss >= MISS_RUN) { st.miss = 0; st.fbUntil = st.n + FALLBACK_TURNS; log("캐시 맞춤 효과 없음 → 원래 순서로", key); } } }

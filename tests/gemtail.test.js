@@ -105,14 +105,14 @@ test("실패 뒤 다시 불려도 위키·기억이 하나씩이고 빈 껍데�
 test("기억이 없어도 Gemini로 확인되면 위키를 옮기고, Claude면 그대로", async () => {
   for (const [url, moved] of [[G, true], ["https://api.anthropic.com/v1/messages", false]]) {
     const h = host({ url }); let got = null; h.g.setOnSent((x) => { got = x; }); const m = replaceWikiMarker(hist(3), W(1));
-    assert.equal(h.g.track(m, {}, "c"), m); await new Promise((r) => setTimeout(r, 1));
+    assert.equal(await h.g.track(m, {}, "c"), m); await new Promise((r) => setTimeout(r, 1));
     h.sent = [{ url, body: JSON.stringify(m), response: '{"promptTokenCount":10}', timestamp: h.t + 1 }]; await h.g.read("c", got.sentAt, got.needle); h.t += 6e4;
-    assert.equal(h.g.track(m, {}, "c") === m, !moved, url);
+    assert.equal((await h.g.track(m, {}, "c")) === m, !moved, url);
   }
 });
 test("비교 시험용 스위치를 끄면 글을 전혀 바꾸지 않고 재기만 한다", async () => {
   const h = host(); let got = null; h.g.setOnSent((x) => { got = x; }); await h.turn(); assert.equal(await h.turn(), "user"); h.g.setFit(false); assert.equal(await h.turn(), "system"); assert.deepEqual([got.moved, got.forcedOff], [false, true]);
-  const m = replaceWikiMarker(hist(3), W(1)); assert.equal(h.g.track(m, {}, "c"), m); h.g.setFit(true); assert.equal(await h.turn(), "user"); assert.equal(got.forcedOff, false);
+  const m = replaceWikiMarker(hist(3), W(1)); assert.equal(await h.g.track(m, {}, "c"), m); h.g.setFit(true); assert.equal(await h.turn(), "user"); assert.equal(got.forcedOff, false);
 });
 import { insertFairness } from "../src/engine/fairplay.js";
 import { createLastHook, LAST } from "../src/data/lasthook.js";
