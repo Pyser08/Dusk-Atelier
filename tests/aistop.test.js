@@ -143,7 +143,7 @@ test("aistopbtn: 모바일에서 리스가 창 iframe을 숨기면(크기 0) 리
   const { trackAi, __resetAiStop } = await import("../src/engine/aistop.js");
   __resetAiStop();
   let made = 0;
-  const el = { setAttribute: async () => {}, setStyleAttribute: async () => {}, setTextContent: async () => {}, addEventListener: async () => {}, appendChild: async () => {}, remove: async () => {} };
+  const el = { setAttribute: async (k) => { if (!k.startsWith("x-")) throw new Error("x- only"); }, setStyleAttribute: async () => {}, setTextContent: async () => {}, setInnerText: async () => {}, addEventListener: async () => {}, appendChild: async () => {}, remove: async () => {} };
   const root = { querySelector: async (q) => q === "body" ? el : null, createElement: async () => { made++; return el; } };
   const api = { getRootDocument: async () => root };
   const doc = { body: { appendChild() {} }, createElement: () => { throw new Error("창 안에 그리면 안 됨"); }, defaultView: { innerWidth: 0, innerHeight: 0 } };

@@ -59,15 +59,15 @@ export function createAiStopButton(api, { getCtx = () => null, delayMs = 400, do
         const body = await root.querySelector("body") || root;
         const b = await root.createElement("button");
         await b.setAttribute(ATTR, "1");
-        await b.setAttribute("aria-label", "Dusk AI 생성 중지");
+        // 리스는 x- 아닌 속성(aria-label·title)을 거절한다(신고 #3) — 예전엔 여기서 던져 리스 화면 버튼이 끝내 안 떴다
         await b.setStyleAttribute(STYLE);
         await listen(b, "click", onStop, hostOffs);
         await body.appendChild(b);
         host = b;
       }
       const t = stopText();
-      await host.setTextContent(`■ ${t.main}${t.sub ? ` · ${t.sub}` : ""}`);
-      try { await host.setAttribute("title", t.all ? `지금 하는 작업: ${t.all}` : ""); } catch { /* title 없이 */ }
+      const label = `■ ${t.main}${t.sub ? ` · ${t.sub}` : ""}`;
+      if (typeof host.setInnerText === "function") await host.setInnerText(label); else await host.setTextContent(label);
     } catch { host = null; } finally { hostBusy = false; }
   };
   const hideHost = async () => { const b = host; host = null; if (b) await removeWith(b, hostOffs); };   // 신고 #31: click을 떼고 지운다
