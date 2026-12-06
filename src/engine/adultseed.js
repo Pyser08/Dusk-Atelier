@@ -100,10 +100,22 @@ export function rollAdult(name, random = null, opt = null, gender = undefined) {
 // 거부(되돌리기)·삭제·다시 뽑기 때는 그 줄만 뺀다. 인물에서 그 칸을 꺼 두었으면 검토 대기로 남긴다.
 const FIELD = (axis) => axis === "sexual_desire" ? "sexualDesire" : "paraphilia";
 const lines = (t) => String(t ?? "").split("\n").map((x) => x.trim()).filter(Boolean);
+// 12-06 로어북·대화 근거: 미확인·추정(<추정>) 줄은 근거가 아니다. 근거 있는 줄이 있으면 무작위를 더 붙이지 않는다
+const UNKNOWN_LINE = /^(미확인|확인되지 않음|unconfirmed|unknown|없음|none)(?:\b|[.\s]|$)/i;
+const GUESS_LINE = /^<\s*추정\s*>/;
+const isSeedId = (id, docId) => String(id ?? "").startsWith(`candidate_seed_${docId}_`);
+// 그 칸에서 무작위·직접 추가가 아닌(= 로어북이나 대화에서 나온) 근거 있는 줄
+export function groundedAdultLines(wiki, docId, axis) {
+  const field = FIELD(axis), prof = wiki?.people?.profiles?.[docId]; if (!prof) return [];
+  const mine = new Set(Object.values(wiki.people.candidates ?? {}).filter((c) => c?.documentId === docId && FIELD(c.axis) === field && c.status === "approved" && (isSeedId(c.id, docId) || String(c.id).startsWith("candidate_manual_"))).map((c) => c.appliedChange?.pattern ?? c.pattern));
+  const pool = new Set([...DESIRES, ...KINKS]);   // 후보 기록이 저장 경합으로 사라져도 무작위 문구는 알아본다
+  return lines(prof[field]?.text).filter((l) => !UNKNOWN_LINE.test(l) && !GUESS_LINE.test(l) && !mine.has(l) && !pool.has(l));
+}
 export function applySeedCandidate(wiki, c, now = new Date().toISOString()) {
   const prof = wiki?.people?.profiles?.[c?.documentId], field = FIELD(c?.axis);
   if (!prof || c.status !== "review" || prof[`${field}Enabled`] === false) return false;
-  const before = prof[field] ? JSON.parse(JSON.stringify(prof[field])) : null, cur = lines(prof[field]?.text);
+  const seed = isSeedId(c.id, c.documentId);
+  const before = prof[field] ? JSON.parse(JSON.stringify(prof[field])) : null, cur = lines(prof[field]?.text).filter((l) => !UNKNOWN_LINE.test(l) && !(seed && GUESS_LINE.test(l)));   // 미확인 자리표시는 빼고, 무작위면 추정 줄도 대신한다
   if (!cur.includes(c.pattern)) cur.push(c.pattern);
   prof[field] = { text: cur.join("\n").slice(0, 700), evidenceRefs: [...new Set([...(prof[field]?.evidenceRefs ?? []), "source:manual_input"])].slice(0, 24), manualEdited: false, updatedAt: now };
   c.status = "approved"; c.appliedChange = { type: "sexual", field, before, pattern: c.pattern }; c.updatedAt = now; prof.updatedAt = now;
@@ -133,7 +145,7 @@ export function deleteAdultCandidate(wiki, id, now = new Date().toISOString()) {
   return wiki;
 }
 
-export function seedWikiCandidates(wiki, seeded, { since = 0, now = new Date().toISOString(), random = null, opt = null, genderOf = null } = {}) {   // genderOf(doc) → "m"|"f"|null
+export function seedWikiCandidates(wiki, seeded, { since = 0, now = new Date().toISOString(), random = null, opt = null, genderOf = null, ready = null } = {}) {   // genderOf(doc) → "m"|"f"|null · ready(docId) → 로어북 확인 끝났나
   const out = [];
   const people = wiki?.people;
   if (!people?.profiles || !wiki?.documents) return out;
@@ -149,7 +161,10 @@ export function seedWikiCandidates(wiki, seeded, { since = 0, now = new Date().t
       // 예전 기록은 건너뛴 인물도 docId로 남겼으므로 옵션 전 인물(before)은 여기서도 건너뛴다.
       if (before || Object.keys(people.candidates).some((k) => k.startsWith(`candidate_seed_${docId}_`))) continue;
     } else if (before) { seeded.push(`skip:${docId}`); continue; }
+    if (ready && !ready(docId)) continue;   // 12-06 로어북 확인(성인 프로필 만들기)이 끝난 뒤에 — 로어북에 있으면 무작위는 안 붙는다
     const roll = rollAdult(doc.title || prof.name || docId, random, opt, genderOf ? genderOf(doc) ?? null : undefined);
+    if (groundedAdultLines(wiki, docId, "sexual_desire").length) roll.desires = [];
+    if (groundedAdultLines(wiki, docId, "paraphilia").length) roll.kinks = [];
     const add = (axis, pattern, i) => {
       const id = `candidate_seed_${docId}_${axis}_${i}`;
       people.candidates[id] = { id, documentId: docId, axis, direction: "replace", pattern, origin: "manual", status: "review",
@@ -195,6 +210,8 @@ export function rerollWikiCandidates(wiki, docId, opt, n, now = new Date().toISO
   }
   const o = normalizeSeedOpt({ ...opt, on: true });
   const roll = rollAdult(`${doc.title || docId}#${n}`, null, o, gender);
+  if (groundedAdultLines(wiki, docId, "sexual_desire").length) roll.desires = [];   // 12-06 로어북·대화에서 나온 칸엔 무작위를 붙이지 않는다
+  if (groundedAdultLines(wiki, docId, "paraphilia").length) roll.kinks = [];
   let k = 0;
   const add = (axis, pattern, i) => { const id = `candidate_seed_${docId}_${axis}_${n}_${i}`; people.candidates[id] = { id, documentId: docId, axis, direction: "replace", pattern, origin: "manual", status: "review",
     evidence: [{ id: `${id}:0`, ref: "source:manual_input", sceneKey: "", summary: "무작위로 다시 뽑은 취향", confidence: 0, strength: 0, at: now }], sceneKeys: [], confidence: 0, averageStrength: 0, proposedDelta: 0, createdAt: now, updatedAt: now, appliedChange: null }; k++; };
@@ -217,4 +234,30 @@ export function addManualAdult(wiki, docId, axis, pattern, now = new Date().toIS
   applySeedCandidate(wiki, people.candidates[id], now);
   wiki.revision = (wiki.revision ?? 0) + 1;
   return id;
+}
+
+// 12-06 대화(유저 입력·응답)에서 드러난 성적 욕망·이상성향: 바로 반영하고, 그 칸의 무작위 줄(잠근 것 빼고)은 뺀다.
+// 반환: 반영했으면 true. 같은 줄이 이미 있거나 그 칸을 꺼 둔 인물이면 false
+export function applyStoryAdult(wiki, docId, axis, text, { quote = "", now = new Date().toISOString(), locks = null } = {}) {
+  const people = wiki?.people, prof = people?.profiles?.[docId], ax = axis === "paraphilia" ? "paraphilia" : "sexual_desire", field = FIELD(ax);
+  const t = String(text ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+  if (!prof || !t || UNKNOWN_LINE.test(t) || prof[`${field}Enabled`] === false) return false;
+  if (people.pins?.[docId]?.includes?.(field)) return false;   // 고정핀이면 건드리지 않는다
+  if (lines(prof[field]?.text).some((l) => l.replace(/\s+/g, "") === t.replace(/\s+/g, ""))) return false;
+  people.candidates ??= {};
+  for (const [id, c] of Object.entries(people.candidates)) {
+    if (!isSeedId(id, docId) || FIELD(c?.axis) !== field || locks?.[id]) continue;
+    if (c.status === "approved") unapplySeedCandidate(wiki, c, now);
+    delete people.candidates[id];
+  }
+  const cur = lines(prof[field]?.text).filter((l) => !UNKNOWN_LINE.test(l) && !GUESS_LINE.test(l));
+  const before = prof[field] ? JSON.parse(JSON.stringify(prof[field])) : null;
+  cur.push(t);
+  prof[field] = { text: cur.join("\n").slice(-700), evidenceRefs: [...new Set([...(prof[field]?.evidenceRefs ?? []), "source:rp"])].slice(0, 24), manualEdited: false, updatedAt: now };
+  const id = `candidate_story_${docId}_${ax}_${Date.parse(now) || Date.now()}_${cur.length}`;
+  people.candidates[id] = { id, documentId: docId, axis: ax, direction: "replace", pattern: t, origin: "manual", status: "approved",
+    evidence: [{ id: `${id}:0`, ref: "source:rp", sceneKey: "", summary: quote ? `대화에서 드러남 — “${String(quote).slice(0, 80)}”` : "대화에서 드러남", confidence: 80, strength: 60, at: now }],
+    sceneKeys: [], confidence: 80, averageStrength: 60, proposedDelta: 0, createdAt: now, updatedAt: now, appliedChange: { type: "sexual", field, before, pattern: t } };
+  prof.updatedAt = now; wiki.revision = (wiki.revision ?? 0) + 1;
+  return true;
 }

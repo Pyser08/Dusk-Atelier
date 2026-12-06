@@ -44,3 +44,8 @@ test("캐시 쓰기 값(1.25배)을 빼고 아낀 값을 낸다 — 쓰기만 �
   assert.ok(c.saved < 0);
   assert.ok(Math.abs(c.saved + 9000 * 0.75e-6) < 1e-12);
 });
+test("신고 #109: Bedrock·Vertex 모양 모델 이름도 가격표에서 찾는다", () => {
+  const P = { "anthropic/claude-sonnet-4.5": [3e-6, 1.5e-5, 3e-7, 3.75e-6] };
+  assert.equal(priceFor(P, "us.anthropic.claude-sonnet-4-5-20250929-v1:0")?.id, "anthropic/claude-sonnet-4.5");
+  assert.equal(priceFor(P, "claude-sonnet-4-5@20250929")?.id, "anthropic/claude-sonnet-4.5");
+});

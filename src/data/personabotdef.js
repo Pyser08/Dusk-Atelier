@@ -52,6 +52,8 @@ export function createBotDefaults(api, { log = (...a) => console.log("[Dusk Atel
   async function beforeRequest(messages, type) {
     try {
       if (type && type !== "model") return messages;
+      // 코어의 봇 맞춤 페르소나(data/personafit.js)가 훅을 걸었으면 같은 할당을 그쪽이 맡는다(두 번 넣지 않게)
+      if (globalThis.__duskPersonaFit?.isHooked?.()) return injectBlock(messages, "");
       if (!Object.keys(map).length) return injectBlock(messages, "");
       const cur = await current();
       if (!cur || cur.chat.bindedPersona || !cur.botId || !map[cur.botId]?.pid) return injectBlock(messages, "");

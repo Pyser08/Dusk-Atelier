@@ -84,7 +84,7 @@ test("기억이 아직 없는 새 채팅: 요청은 그대로, 권한을 묻고 
   { const r = await inj.gemTail.read(got.key, got.sentAt, got.needle); assert.deepEqual([r.gemini, r.input, r.cached, r.diff], [true, 5000, 4100, null]); assert.equal(r.info.model, "gemini-3.8-flash"); assert.equal(r.info.seen, 2); }
   const third = await inj.beforeRequest(req, "model"); assert.deepEqual(third.filter((x) => x.content !== LAYOUT), req, "Gemini로 확인된 뒤엔 목차만 더한다(턴마다 모양 같게)"); assert.equal(got.n, 2);
 });
-import { moveWiki, fitGemini } from "../src/engine/gemtail.js";
+import { moveWiki, fitGemini, addLayout } from "../src/engine/gemtail.js";
 import { replaceWikiMarker } from "../src/engine/pot/wiki-retrieval.js";
 const W = (n) => `<!-- RISUPOT_WIKI_REFERENCE_START -->\n위키 ${n}\n<!-- RISUPOT_WIKI_REFERENCE_END -->\n<!-- RISUPOT_DIRECTOR_NOTE_START -->노트 ${n}<!-- RISUPOT_DIRECTOR_NOTE_END -->`;
 const hist = (n) => [S("본문"), S("고정 로어"), ...Array.from({ length: n - 1 }, (_, i) => [U(`U${i + 1}`), A(`A${i + 1}`)]).flat(), U(`U${n}`)];
@@ -191,7 +191,7 @@ test("효과 없으면 원래 순서: 옮긴 턴 캐시가 3번 연속 5% 미만
   const turn = async () => { t += 10; const out = await g.apply(req(), {}, "c"); await new Promise((r) => setTimeout(r, 2)); await g.read("c", got.sentAt); return out; };
   await turn(); await turn();                                            // 1번째: 확인 전, 2번째부터 맞춤
   for (let i = 0; i < 3; i++) assert.notDeepEqual(await turn(), req());   // 3·4·5번째 캐시 0
-  assert.deepEqual(await turn(), req(), "원래 순서로"); assert.ok(got.fallback > 0 && got.fallback <= FALLBACK_TURNS);
+  assert.deepEqual(await turn(), addLayout(req()), "원래 순서로(layout 안내는 남김 — 신고 #104)"); assert.ok(got.fallback > 0 && got.fallback <= FALLBACK_TURNS);
   const ok = createGemTail({ bardWiki: { getDocuments() {} }, requestPluginPermission: async () => true, getFetchLogs: async () => [{ url: G, body: `{"contents":"[Dusk Memory] x"}`, response: '{"promptTokenCount":10000,"cachedContentTokenCount":8000}', timestamp: t }] }, { now: () => t });
   ok.setOnSent((x) => { got = x; }); for (let i = 0; i < 6; i++) { t += 10; const o = await ok.apply(req(), {}, "d"); await new Promise((r) => setTimeout(r, 2)); await ok.read("d", got.sentAt); if (i >= 1) assert.notDeepEqual(o, req(), "캐시가 걸리면 계속 맞춤"); }
 });
@@ -218,4 +218,17 @@ test("신고 #54: 기억 블록 없이(track) 보내도, 순정 리스 스트리
     t += 60e3; await new Promise((r) => setTimeout(r, 5));
   }
   assert.equal(sent.at(-1).moved, true, "기억 없이도 몇 턴 뒤 캐시 맞춤이 켜진다");
+});
+
+test("신고 #104: 시각 없는 요청 기록이 앞 턴과 똑같으면(플러그인 프로바이더) 이번 턴 값으로 읽지도, 효과 없음으로 판정하지도 않는다", async () => {
+  let got = null;
+  const g = createGemTail({ bardWiki: { getDocuments() {} }, requestPluginPermission: async () => true, getFetchLogs: async () => [{ url: G, body: `{"contents":"[Dusk Memory] x"}`, response: '{"promptTokenCount":48785,"cachedContentTokenCount":0}' }], pluginStorage: { getItem: async () => null, setItem: async () => {} } });
+  g.setOnSent((x) => { got = x; });
+  const reads = [];
+  for (let i = 0; i < 8; i++) { const o = await g.apply(req(), {}, "y"); await new Promise((r) => setTimeout(r, 2)); reads.push(await g.read("y", got.sentAt)); if (i >= 2) assert.notDeepEqual(o, req(), `${i}: 멈춘 값으로 꺼지지 않음`); }
+  assert.ok(reads.slice(1).every((r) => r === null), "같은 기록은 한 번만 읽음");
+});
+test("신고 #109: 본문에 model이 없는 Bedrock 주소(유미 프로바이더 등)에서도 모델 이름을 읽는다", () => {
+  const logs = [{ timestamp: 10, url: "https://bedrock-runtime.us-east-1.amazonaws.com/model/us.anthropic.claude-sonnet-4-5-20250929-v1%3A0/invoke-with-response-stream", body: JSON.stringify({ anthropic_version: "bedrock-2023-05-31", messages: [{ role: "user", content: "이번 내 말 바늘" }] }), response: "" }];
+  assert.equal(readLogs(logs, 0, Infinity, "이번 내 말 바늘", true, false)?.model, "us.anthropic.claude-sonnet-4-5-20250929-v1:0");
 });

@@ -1,3 +1,42 @@
+## [진행] 12-06 Gemini 3 PDF 모드 — 유미처럼 통째로 글자 층 PDF (feat/persona-fit, 커밋만 · 사용자 지시)
+- 목적: 가격. 구글 문서(document-processing): PDF native text 토큰은 청구 안 함 + 쪽마다 고정(Gemini 3 기본 560). 흐름: 이미지 PDF(95487c6) → 고정 묶음 글자 층(aca0f72, 캐시 유지) → **통째로**(사용자 결정: 10만 중 5만이 바뀌는 로어북이면 캐시 유지형 ≈ 8천~5만5천 정가 토큰 vs 통째로 ≈ 3천. 지시 약화는 감안). 유미 Provider Manager 1.21.0 '텍스트 변환' 방식, 코드는 새로 짬.
+- 홈 빠른 설정 **맨 위** 'Gemini 3 PDF 모드'(코어 새 slot `home.quick.top` ← 장기기억 `quickTopRows`, `settings.inject.geminiPdf`, **기본 꺼짐**) → memoryinject `pdfOn` → gemtail apply/track `pdf`. 맨 위 slot은 코어 변경이라 애드온과 함께 새 코어 필요.
+- 조건: 요청 기록 모델 Gemini 3(`isGem3`, 2.5·4 제외 — 사용자: Gemini 4는 PDF 너프) + 원래 Gemini 요청 모양(`readLogs().native`) + 캐시 맞춤 켜짐. 판정 전 채팅은 최근 12시간 안에 확인한 모델(`dusk-cache-lastmodel`)로 미리 봐 첫 요청부터(8900f82).
+- 방식(`engine/gempdf.js` 순수): 캐시 맞춤까지 끝난 사본에서 맨 앞부터 마지막 진짜 유저 말 앞까지(그림·도구 칸을 만나면 거기까지)를 `<system>/<user>/<char>`로 적어 A4 1pt 글자 층 PDF 한 장(글꼴 없음, ToUnicode). 보내는 모양 = [system: 읽는 법(GUIDE, 매 턴 같음) · user: PDF 첨부 · 마지막 유저 말과 그 뒤(프리필 등)]. 약 1,200토큰 미만이면 안 바꿈, base64 15MB 넘으면 안 바꿈. 첨부는 `multimodals:[{type:"image", base64:"data:application/pdf;base64,…"}]`(리스·RisuBard는 data URL mime을 그대로 inlineData로).
+- 보낸 글 기록(keepSent)은 PDF 전 글로. PDF 붙인 턴 실제 본문에 application/pdf가 없으면 그 채팅은 끔. PDF 턴은 캐시 '효과 없음' 판정·캐시 낮음 알림에서 뺌.
+- ⚡ 상자: `📄 PDF N쪽` + 칸 수·쪽 토큰(DOCUMENT/IMAGE, 없으면 쪽×560)·글이었다면 약 N토큰·아낀 값(추정) · 메모 'PDF 모드는 캐시가 낮은 게 정상'.
+- 시험: tests/gempdf. pdftotext로 1pt PDF 글자 추출이 원문과 같음 확인. 줄바꿈이 많으면 줄 수(쪽당 약 820줄)가 쪽 수를 정한다(12만 자 · 짧은 줄 많음 → 4쪽).
+- 시험판: test-addons/dusk_atelier-test-pdf2.js + memory-test-pdf2.dka(build-addons 뒤 addons/·addonlib.gen.js는 되돌림 — 배포 때 다시 빌드).
+- 12-06 경로별(사용자 결정): 리스 직결 AI Studio·Vertex(native)는 PDF. 리스 기본 OpenRouter(`readLogs().router`)는 시험 — 리스 OpenAI 경로는 첨부를 image_url로만 싣고 OpenRouter·버셀·코파일럿 문서는 `file` 칸만 적음. 플러그인 프로바이더(aiModel `custom`/`pluginmodel:::`, 유미 등)는 Dusk PDF 안 실음 — 유미 YC()가 image/video 아닌 첨부를 버림 → 유미 자체 PDF 사용. PDF 턴이 4xx이거나 입력 ≥ 글 토큰×0.8이면 그 채팅 pdfBlocked(dusk-cache-ledger에 저장, 모델 바뀌면 해제).
+- 12-06 사용자 결정 2: 토글 켜면 모델 판정 전에도 기본 PDF(경로 무관), 모델을 알면 Gemini 3만 계속(4·2.5·타사 확인 시 안 실음). 실기기 확인(사용자): 리스 기본 OpenRouter google/gemini-3.8-flash에서 58칸→3쪽, 입력 43,115→1,810토큰(쪽 1,680 + 마지막 말), 답이 지시를 잘 따름 — image_url PDF를 OpenRouter가 받음.
+- 12-06 장기기억 PDF(보조 모델, `settings.inject.wikiPdf`, 빠른 설정 맨 위 둘째 줄, 기본 꺼짐): pot llm-client callRisuSubmodel 패치(tools/pot-patches.json 끝 2개) — `globalThis.__duskRisuSubPdf`(data/wikipdf.js)가 참이면 pdf-reference 'reference' 모드로 참고자료만 PDF 첨부(multimodals), 지침은 글. 모델 판정 없음(사용자: Gemini 3일 때만 켜라고 안내). 주의: `node tools/pot-split.mjs --check`가 지금 90개 다름으로 나옴(이번 변경 전부터) — 재생성하지 말고 원인 먼저 확인.
+- 12-06 ⚡ 상자 안 뜸(사용자: 1·3턴): read()가 권한 확인 중(allowed null)이면 바로 null이던 것 → 기다림. 기록을 응답 끝에 미리 한 번 + 0·1.5·3.5·7·12·20초. 끝내 못 찾으면 이유 적은 작은 상자(unread, list·보고서 제외). 빈 자리가 아직 없으면 0.6·1.5·3초 다시 찾고 못 찾으면 전체 기록에 한 줄.
+- 12-06 장기기억 PDF 2: recorderText DATA를 참고자료 표시로(기록기·연출도 PDF, 끄면 표시만 떼고 글) · wikiPdf 켬 + 묶어 묻기면 recordTurn `wide` — 인물 전원(최대 6, 중요 인물 포함) 한 번에. 실기기: 보조 호출 대부분 약 1천 토큰(사용자).
+- 12-06 ⚡ PDF 턴 기록 못 찾음(사용자 실기기 "⚡ ?"): 기억 블록이 앞쪽이면 PDF 안에 들어가 표식([Dusk Memory])이 본문에 없음 → PDF 턴은 onSent에 needle(마지막 내 말).
+- 12-06 종족 첫 생성 누락(사용자): RACE_STAGE1을 'noRace 이름·처음 나온 인물은 꼭(인간도), 그 뒤엔 바뀔 때만'으로, 1단계 데이터 noRace(folder.extra.race에 없는 known, memextra nk로 비교).
+- 12-06 한 번에(사용자: 합칠 수 있는 건 다): wide면 1단계 + 글에 이름이 나온 기존 인물(최대 6) 블록을 한 호출로(`ONESHOT_BRIDGE` + linesStage2Group, 출력 한도 6144). 못 읽으면 예전 길, 새 인물·남은 인물만 묶음으로 따로. 라우터(리수폿)·연출은 시점이 달라 못 합침.
+- 12-06 장기기억 PDF 3: 실기기(리스 보조 모델 Gemini 3.6 Flash) 9,500·3,500·9,500·9,500토큰 — 참고자료만 PDF라 기록기 지침이 그대로 → llm-client 패치를 'full'(요청 통째로 PDF)로. 스위치는 stageCall마다 설정대로(compose 전 호출도).
+- 남은 일: [ ] **실기기 Gemini 3**: 첫 요청부터 입력 감소, promptTokenCount에 native text가 들어가는지(들어가면 상자 응답 값이 실제 청구보다 높게 보임), 답 품질·형식 지시 [ ] 줄이 많아 쪽이 늘면 줄바꿈 표시(\n 글자)로 줄을 채우는 옵션 검토 [ ] 플러그인 프로바이더(유미 등) 경로는 기록에 안 남아 판정 안 됨
+
+## [진행] 12-06 신고 #107~#110 (feat/persona-fit, 커밋만)
+- #107 옛 대화 빼기가 안 됨: 소악마 모듈 '쉼표' editprocess 정규식 `(?<=,.*),(?=\s*[가-힣])`(줄마다 둘째 쉼표부터 지움)으로 요청 글이 채팅 글과 달라져 글 전체·줄 60% 대조 모두 실패 → 아무것도 안 빠짐. historytrim의 비교 글(norm)을 공백·쉼표(,，、) 빼고 둥근따옴표를 곧은 것으로 접은 꼴로(fold도 같은 규칙, 지울 자리는 원래 글). riseUntil·storyIndex도 같은 norm. tests/historytrim(옛 코드 실패 확인).
+- #110 다가오는 날 HTML이 글자로 보임: `<span title="">`의 빈 속성 — 큰따옴표→둥근따옴표 표시 정규식(`"(.+?)"` 꼴)이 빈 짝을 건너뛰어 뒤 따옴표 짝이 어긋남. scenepanel·gaugeview는 값이 없으면 title을 안 씀. 기념일 끄기는 사용자 지시로 안 넣음. 같은 신고 로그 `{"lines":[]}` 형식 오류: 1단계가 '해당 없음'만 내면 3번 묻고 기록 실패 → 두 번째도 비면 '기록할 것 없음'(recorder parse1 none1). tests/recorder-empty-user.
+- #108 글자 크게(폰)·키보드 열림: 신고 창 세로 flex에서 textarea만 0으로 줄음 → 코어 `.rb-dialog>*{flex-shrink:0}` + `.rb-modal>.rb-dialog{max-height:100%;overflow-y:auto}`, 신고 칸 min-height 8em.
+- #109 유미 프로바이더 '모델 알 수 없음': 본문에 model이 없고 주소에 /models/가 없는 요청(추정: Bedrock `/model/<id>/invoke…`) → gemtail `urlModel`(Bedrock·Azure deployments도)·본문 modelId, costcalc 이름 맞추기에 Bedrock(us.anthropic.…-v1:0)·Vertex(@날짜) 모양. **추정 수정** — 유미 요청 기록 모양을 직접 못 봄, 신고자 확인 필요.
+
+## [진행] 12-06 위키 기록 미해결 → 다음 턴에 함께 · 재시도 과호출 없앰 (feat/persona-fit, 커밋만)
+- 원인(신고 #83·#89 '보조 호출 6회+'): Writer 실패 하나에 재시도가 세 겹 — ① 형식/대상 오류면 2.5초 뒤 auto.retry 2번 ② memoryturn retryTick 1·5·20분 3번(manualRetry라 ①이 또 2번씩 붙음) ③ 기록기 ask 안의 1단계 3번·인물 2번. 최악 응답 하나에 Writer 실행 12번. retryNow는 auto.retry()를 10번 불러 가장 최근 실패 하나만 되풀이.
+- 고침: ①② 없앰. 실패한 응답은 미해결(record status failed)로 두고 다음 응답 확정 때(confirmPrevious, '응답 직후' 모드면 출력 훅) `catchUp`이 미해결을 오래된 것부터 schedule(catchUp:true) → 그다음 이번 응답. 채팅별 대기열이라 차례대로. 응답마다 다음 턴 재시도 `TURN_RETRY_MAX`=3(record.turnTry), 다 쓰면 그때 알림(그 전엔 조용히 · '미해결로 두고 다음 턴에 함께 다시 정리해요 (n/3)'). 검열·거절(record.refused)·리롤/삭제된 응답(messageId 다름)·이미 완료된 같은 내용은 건너뜀. 15분 넘은 pending(끊긴 저장)도 대상. retryNow(관리 '다시 하기')는 횟수 무시하고 미해결을 하나씩.
+- `engine/autoretry.js` catchUpRecords·refusedText(순수, tests/autoretry), `data/pot/auto-wiki.js` process 문지기·실패 처리, `data/memoryturn.js` catchUp, `data/retrytoast.js` 조용히.
+- 남은 일: [ ] 실기기에서 실패 → 다음 턴 복구 확인(가짜 모델 시험 없음 — auto-wiki 시험 파일이 없다) [ ] 3-2 ①~⑨(요청 전 호출 줄이기)는 그대로 보류.
+
+## [진행] 12-05 봇 맞춤 페르소나 (코어, 브랜치 feat/persona-fit — v2.4.2 main 위, 배포 안 함)
+- 떠 있는 막대 맨 위 '페르소나' 칸(order 5, 빠른 설정 › 플로팅 버튼 설정에서 켜고 끔·`dusk.ui.fabPersona`, 리스 화면 권한 없으면 채팅 메뉴 버튼) → `ui/screens/personafit.js` 창(리스 화면 위, dialogAnywhere).
+- 창: 지금 들어가는 페르소나(연결됨 > 이 봇 할당 > 리스에서 고른 것) · 페르소나 고르기 · 이 봇에 할당/해제 · 이 봇용 설명(AI에게 물어보기=견본 3개 중 고르기, AI에게 시키기=지시대로 하나, 직접 고치기, 켜기/끄기, 원래 설명 보기, 지우기, 원래 설명이 바뀌면 경고).
+- 할당은 페르소나 공방 '이 봇 기본 페르소나'와 같은 저장값(`dusk.personaBotDefaults`, 애드온 있으면 그쪽 set). 맞춤 설명은 `dusk.personaFit.v1` {bots:{봇id:{페르소나id:{text,on,base,how}}}}.
+- 넣는 법(`data/personafit.js` beforeRequest, 메인 모델 요청만): 리스가 넣은 페르소나 글(parseRisuChat 결과·{{user}}/{{char}} 푼 글)을 요청 사본에서 찾아 그 부분만 바꿈, 못 찾으면 채팅 앞 블록. 저장된 리스 페르소나는 안 바꿈 — 리스 플러그인은 db.personaPrompt·username을 쓸 수 없음(allowedDbKeys). 이 훅이 걸려 있으면 personabotdef 훅은 물러남(aibuild 애드온 재빌드 필요).
+- 시험: tests/personafit(10). 남은 일: 실제 리스에서 요청 확인(프롬프트 양식 '페르소나' 칸 innerFormat·다른 CBS 든 설명), aibuild 애드온 재빌드.
+
 ## 2026-12-05 v2.4.2 · 장기기억 1.2.0 · 모듈 호환 0.1.9 · 스텔스 0.3.60 · 기억카드 0.1.17 배포
 - 배포 직전 추가: 🤰 임신 상태 직접 바꾸기(`engine/pregedit.js` 순수 · `data/cyclesync.editCycleDoc` · `ui/screens/memory/pregeditui.js`, 인물 위키 성인 탭 월경·임신 칸과 나의 주기 둘 다, 이야기 날짜 기준 주차) · 완료 칩(`data/turninfo.chipDone`)에 요청 기록의 실제 캐시 %·토큰(rec.real, 없으면 앞부분 같음만). tests/pregedit, turninfo 12-05.
 - 성격별 연애 지침 직접 고치기는 만들었다가 사용자 요청으로 뺌(코드 없음).

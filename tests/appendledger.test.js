@@ -166,3 +166,20 @@ test("새로 시작하면 이유를 알려 준다", () => {
   const r = appendLedger(changed, L);
   assert.equal(r.reset, true); assert.match(r.why, /첫 대화/);
 });
+
+test("신고 #104-3: 지난 턴 내 말 앞에 있던 로어북 묶음을 그 자리에 그대로 다시 넣어 직전 요청이 새 요청 앞부분이 된다", async () => {
+  const { appendLedger, createLedger } = await import("../src/engine/appendledger.js");
+  const { TAIL_MARK } = await import("../src/engine/gemtail.js");
+  const sys = { role: "system", content: "preset" }, tail = (t) => ({ role: "user", content: `${TAIL_MARK.trim()}\n[Dusk Memory]\n${t}` });
+  const c = (role, t) => ({ role, content: t, memo: t });
+  const lore = (n) => ({ role: "user", content: `# Additional Information/Rule\n${"로어 ".repeat(150)}${n}` });
+  const L = createLedger();
+  const t1 = [sys, c("user", "U1"), c("assistant", "A1"), lore(1), tail("기억 1"), c("user", "U2")];
+  const r1 = appendLedger(t1, L).messages;
+  const t2 = [sys, c("user", "U1"), c("assistant", "A1"), c("user", "U2"), c("assistant", "A2"), lore(2), tail("기억 2"), c("user", "U3")];
+  const r2 = appendLedger(t2, L).messages;
+  const flat = (m) => m.map((x) => `${x.role}:${x.content}`);
+  const a = flat(r1), b = flat(r2), k = a.length - 1;   // 마지막 칸(내 말 U2)까지 같은 앞부분
+  assert.deepEqual(b.slice(0, k + 1), a.slice(0, k + 1));
+  assert.ok(b.some((x) => x.includes("로어 2")), "이번 로어는 그대로");
+});

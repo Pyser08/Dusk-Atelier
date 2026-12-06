@@ -13,7 +13,9 @@ export { TEMP_RULE, hasTempName } from "./temprule.js";
 const AGE = "(?:\\d{1,2}\\s*대(?:\\s*(?:초반|중반|후반))?|\\d{1,2}\\s*살|젊은|어린|늙은|나이\\s*든|중년(?:의)?|노년(?:의)?|10대|20대|30대|40대|50대|60대)";
 const ADJ = "(?:낯선|수상한|의문의|정체\\s*불명의?|이름\\s*모를|모르는|키\\s*큰|키\\s*작은|금발(?:의)?|은발(?:의)?|흑발(?:의)?|빨간\\s*머리(?:의)?|안경\\s*(?:쓴|낀)|덩치\\s*큰|가면\\s*쓴|후드\\s*쓴|검은\\s*옷(?:의)?|어느|한|또\\s*다른|다른)";
 const NOUN = "(?:여자|남자|여성|남성|소녀|소년|아이|꼬마|아가씨|아줌마|아저씨|할머니|할아버지|노인|노파|청년|여학생|남학생|학생|점원|직원|종업원|알바생?|손님|행인|상인|병사|군인|경비병?|경비원|기사|하녀|메이드|집사|의사|간호사|선생|교사|경찰관?|형사|운전사|기사님|사장님?|주인|여관\\s*주인|술집\\s*주인|마법사|모험가|용병|도적|괴한|남녀|인물|사람|목소리|그림자)";
-const KO = new RegExp(`^(?:${ADJ}\\s*)*(?:${AGE}\\s*)?(?:${ADJ}\\s*)*${NOUN}(?:\\s*[A-Za-z0-9가-하](?:\\s*호)?)?$`);
+// 12-06 신고 #102: '사무실 여자'·'편의점 알바'·'옆집 남자'처럼 장소·소속 낱말(2~6자, 뒤에 의·네 가능)이 앞에 붙은 것도 가칭. 1자 앞말은 성씨일 수 있어 뺀다
+const PLACE = "(?:[가-힣]{2,6}(?:의|네)?\\s*){0,2}";
+const KO = new RegExp(`^(?:${ADJ}\\s*)*${PLACE}(?:${ADJ}\\s*)*(?:${AGE}\\s*)?(?:${ADJ}\\s*)*${NOUN}(?:\\s*[A-Za-z0-9가-하](?:\\s*호)?)?$`);
 const EN = /^(?:(?:a|an|the|some|unknown|unnamed|mysterious|strange|young|old|tall|short|blonde?|masked|hooded|another)\s+)*(?:(?:man|woman|girl|boy|kid|child|stranger|guard|soldier|clerk|waiter|waitress|maid|shopkeeper|merchant|customer|passerby|knight|figure|person|voice)(?:\s+in\s+(?:her|his|their)\s+\d0s)?|(?:man|woman)\s+\d|\?{2,})$/i;
 export function isPlaceholderName(name) {
   const n = String(name ?? "").trim();

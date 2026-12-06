@@ -16,16 +16,21 @@ import { guessAxes } from "../engine/axisguess.js";
 // 채팅에 묶인 페르소나(chat.bindedPersona)가 있으면 그쪽이 먼저(기본 페르소나를 가져오던 문제)
 export async function personaInfo(api, chat = null) {
   let db = null; try { db = api ? await dbRead(api, ["username", "personas", "selectedPersona"]) : null; } catch { db = null; }
-  if (db) setUserNsfwNames(liveUserNames(db));
+  if (db) setUserNsfwNames(liveUserNames(db, chat));
   const list = Array.isArray(db?.personas) ? db.personas : [];
   const bound = chat?.bindedPersona ? list.find((x) => x?.id === chat.bindedPersona) : null;
   const p = bound ?? list[db?.selectedPersona ?? 0];
   return { name: primaryUserName(db, chat), desc: String(p?.personaPrompt ?? "").trim().slice(0, 2500) };
 }
 // 유저 칸: 위키 문서·기본 성격이 없으니 페르소나 설명으로 성인 프로필을 만든다(3번 실패하면 이번 세션엔 그만)
-export async function userNsfwNeed(api, have) {
+// 12-06 신고 #105: 지금 채팅 객체(묶인 페르소나를 읽으려고)
+export async function currentChatObj(memory, api) {
+  try { const cur = await memory?.switches?.currentChat?.(); if (cur && Number.isInteger(cur.ci) && Number.isInteger(cur.ti)) return await api.getChatFromIndex(cur.ci, cur.ti); } catch { /* 모름 */ }
+  return null;
+}
+export async function userNsfwNeed(api, have, chat = null) {
   if (have?.[USER_NSFW_ID] || (nsfwTries.get(USER_NSFW_ID) ?? 0) >= 3) return null;
-  const { name, desc } = await personaInfo(api);
+  const { name, desc } = await personaInfo(api, chat);
   return { id: USER_NSFW_ID, name: name || userNsfwDoc().title, profile: ["플레이어 캐릭터({{user}})", desc && `페르소나 설명: ${desc}`].filter(Boolean).join("\n") };
 }
 
@@ -89,6 +94,11 @@ function fail(area, name, what, f, list) {
   logFailure({ area, title: `‘${name}’ ${what} ${censored(msg) ? "— 검열" : "— 문제"}`, error: msg, fallback: "다음 턴에 다시 시도해요(3번까지)" });
 }
 
+// 12-06 로어북 확인을 마친 인물 기록(채팅 폴더 f.adultLore) — adultseed.seedWikiNow가 이 뒤에만 무작위를 넣는다
+async function markLore(memory, cur, ids) {
+  if (!cur || !ids.length) return;
+  await memory.store.updateFolder(cur.chaId, cur.chatId, (f) => { f.adultLore = [...new Set([...(f.adultLore ?? []), ...ids])].slice(-500); }).catch(() => {});
+}
 export function ensureProfiles(memory, { max = 4, log = () => {}, api = null, wait = 0, step = 3000 } = {}) {
   return running ??= (async () => {
     const flow = memory?.flow, rt = flow?.runtime?.(), tools = flow?.tools?.();
@@ -108,6 +118,7 @@ export function ensureProfiles(memory, { max = 4, log = () => {}, api = null, wa
     const scope = rt.wiki.snapshot?.();
     const nameOf = (id) => scope?.documents?.[id]?.title || (id === USER_NSFW_ID ? userNsfwDoc().title : id);
     const nsfwOut = {};   // id → raw
+    const loreDone = [];   // 12-06 로어북 확인을 마친 인물(무작위 성적 욕망·이상성향은 이 뒤에만)
     let made = 0;
 
     // 1) 기본 성격(+nsfw)
@@ -118,7 +129,8 @@ export function ensureProfiles(memory, { max = 4, log = () => {}, api = null, wa
       if (made) logEvent({ area: "기본 성격 만들기", title: `${made}명 · ${r.made.map(nameOf).join(", ")}${adult ? ` · 성인 프로필 ${r.made.filter((id) => r.nsfw?.[id]).length}명 함께` : ""}` });
       for (const f of r.failed) fail("기본 성격 만들기", nameOf(f.id), "성격", f, tries);
       Object.assign(nsfwOut, r.nsfw ?? {});
-      if (r.deferred) return made;
+      if (adult) loreDone.push(...r.made);   // 로어북으로 성격을 만들 때 성적 욕망·이상성향도 로어북에서 받았다
+      if (r.deferred) { await markLore(memory, cur, loreDone); return made; }
     }
 
     // 1-2) 12-04 기본 성격은 있는데 성향 축이 빈 인물(새 4축이 생기기 전 인물 포함)
@@ -129,13 +141,15 @@ export function ensureProfiles(memory, { max = 4, log = () => {}, api = null, wa
       const folder = await memory.store.getFolder(cur.chaId, cur.chatId).catch(() => null);
       const have = { ...(folder?.nsfw ?? {}), ...nsfwOut };
       const after = rt.wiki.snapshot?.(), prof = after?.people?.profiles ?? {};
-      const need = missingNsfw(after, have).slice(0, max).map((d) => ({ id: d.id, name: d.title || d.id, profile: profileText(prof[d.id]) }));
-      const me = await userNsfwNeed(api, have).catch(() => null);
+      const need = missingNsfw(after, have).slice(0, max).map((d) => ({ id: d.id, name: d.title || d.id, aliases: d.aliases ?? [], lore: true, profile: profileText(prof[d.id]) }));
+      const me = await userNsfwNeed(api, have, await currentChatObj(memory, api)).catch(() => null);
       if (me && need.length < max) need.push(me);
       if (need.length) {
         const r = await imp.runNsfw(need).catch((e) => ({ byId: {}, failed: need.map((p) => ({ id: p.id, error: e?.message ?? String(e) })) }));
         Object.assign(nsfwOut, r.byId);
         for (const f of r.failed) fail("성인 프로필 만들기", need.find((p) => p.id === f.id)?.name ?? f.id, "성인 프로필", f, nsfwTries);
+        loreDone.push(...(r.loreChecked ?? []), ...need.filter((p) => p.lore && (nsfwTries.get(p.id) ?? 0) >= 3).map((p) => p.id));   // 3번 실패하면 기다리지 않고 무작위로
+        if (r.loreFilled?.length) logEvent({ area: "성인 프로필 만들기", title: `로어북에서 성적 욕망·이상성향을 가져왔어요 · ${r.loreFilled.map(nameOf).join(", ")}` });
       }
     }
 
@@ -157,6 +171,7 @@ export function ensureProfiles(memory, { max = 4, log = () => {}, api = null, wa
       if (saved.length) logEvent({ area: "성인 프로필 만들기", title: `${saved.length}명 · ${saved.map((id) => `${nameOf(id)}(체위·장소 ${nsfwOut[id]?.positions?.length ?? 0})`).join(", ")}` });
       for (const id of bad) fail("성인 프로필 만들기", nameOf(id), "성인 프로필", { id, error: "문제: 답의 nsfw 값이 비었거나 형식이 맞지 않아요" }, nsfwTries);
     }
+    await markLore(memory, cur, loreDone);
     if (made) log(`기본 성격이 없던 인물 ${made}명의 성격을 만들었어요`);
     return made;
   })().finally(() => { running = null; });

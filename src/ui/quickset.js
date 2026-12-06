@@ -119,6 +119,9 @@ export async function quickSettingsCard(ctx) {
       h("p", { class: "rb-muted", style: "margin:0 0 6px" }, "채팅 위에 떠 있는 동그란 인물 관계도 버튼이에요. 끌어서 옮기고, 길게 누르면 가장자리로 자리를 바꿔요."),
       h("div", { style: "display:grid;place-items:center;height:92px;margin:6px 0 4px;border-radius:14px;background:rgba(127,127,127,.12)" }, prev),
       row("보이기", "끄면 채팅 위 버튼이 사라져요. 관계도는 채팅 메뉴에서도 열 수 있어요.", sw),
+      ctx.personaFab ? row("페르소나 칸", "막대에 '페르소나(봇 맞춤)' 칸 — 봇마다 페르소나를 정하고 그 봇에 맞게 고친 설명을 써요.",
+        btn("열기", { size: "sm", onClick: () => { done(null); ctx.personaFab.open(); } }),
+        switchEl(ctx.personaFab.isOn(), { label: "페르소나 칸 보이기", onChange: async (v, el) => { el.setAttribute("aria-checked", v ? "true" : "false"); const ok = await ctx.personaFab.set(v); ctx.toast(v ? (ok ? "페르소나 칸을 붙였어요." : "저장했어요. 리스 화면 권한이 있으면 붙어요.") : "페르소나 칸을 뗐어요."); } })) : null,
       h("div", { style: "padding:12px 0;border-top:1px solid var(--rb-line,rgba(127,127,127,.15))" }, h("b", null, "크기"), h("div", { style: "margin-top:8px" }, sizeHost)),
       h("div", { style: "padding:12px 0;border-top:1px solid var(--rb-line,rgba(127,127,127,.15))" }, h("b", null, "불투명도"), h("div", { class: "rb-muted", style: "font-size:12px" }, "평소 보이는 정도예요. 누르거나 마우스를 올리면 또렷해져요."), h("div", { style: "display:flex;gap:10px;align-items:center;margin-top:8px" }, opIn, opVal)),
       h("div", { class: "btns" }, btn("기본값으로", { onClick: () => apply({ ...FAB_LOOK_DEFAULT }) }), btn("닫기", { kind: "primary", onClick: () => done(null) }))));
@@ -127,6 +130,7 @@ export async function quickSettingsCard(ctx) {
     h("span", { class: "t" }, "플로팅 버튼 설정", h("small", null, "채팅 위 동그란 관계도 버튼 · 켜기·크기·불투명도")), fabVal, h("span", { class: "go", "aria-hidden": "true" }, "›"));
 
   return fade(h("section", { class: "rb-card bordered rb-story-helper rb-qs-scroll" },
+    ...(ctx.ext?.render?.("slot", "home.quick.top", ctx) ?? []),   // 12-06 애드온이 맨 위에 붙이는 줄(장기기억의 Gemini 3 PDF 모드)
     fabRow,
     (() => { const row = storyRow("공정한 전개", "내 뜻대로만 흐르지 않게 해요.", fairOn, setFair); fairSw = row.querySelector("[role=switch]"); return row; })(),
     diceRow(ctx, { on: diceOn, setOn: setDice, fail: failStory }),

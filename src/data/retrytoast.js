@@ -50,6 +50,7 @@ export function createRetryToast(api, { onRetry, onOpen, scheduler = globalThis,
 // names: 이번 응답에서 기록한 인물 이름(Dusk 기록기). 주어지면 그 인물만 본다 — 이번에 나오지 않은 인물은 다시 시도해도 채워지지 않는다.
 export function judgeAutoResult({ phase, message = "", scope = null, names = null }) {
   if (/자동 재시도 \d\/2/.test(message)) return null;  // 곧 스스로 다시 시도한다
+  if (/다음 턴에 함께 다시 정리/.test(message)) return null;  // 12-06 미해결로 두고 다음 턴에 다시 한다(횟수를 다 쓰면 그때 알림)
   if (/리롤|삭제되어|RP 본문이 바뀌어/.test(message)) return null;
   if (phase === "manual") {  // 사람이 확인해야 하는 상태: 다시 시도해도 같은 결과라 버튼을 숨긴다
     if (/이전 자동 변경 이후|안전하게 되돌릴 수 없/.test(message)) return { kind: "conflict", retry: false, text: "이 응답을 고치기 전의 자동 기록이 있는데, 그 뒤에 인물 문서를 직접 고쳐서 자동으로 되돌릴 수 없어요. 인물 문서를 확인해 주세요." };

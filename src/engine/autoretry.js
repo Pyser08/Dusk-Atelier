@@ -11,3 +11,41 @@ export function autoRetryDue(record, now = Date.now()) {
   const t = Date.parse(record.at ?? "");
   return !Number.isFinite(t) || now - t >= AUTO_RETRY_GAP;
 }
+
+// 12-06 미해결 기록: 실패한 응답은 미해결로 두고, 다음 턴(다음 응답 확정 때)에 새 응답과 함께 오래된 것부터 차례로 다시 기록한다.
+// 예전엔 실패 하나에 '형식 오류 즉시 2번 + 1·5·20분 타이머 3번(그때마다 또 즉시 2번)'이 겹쳐 보조 호출이 크게 늘었다(신고 #83·#89).
+// 응답마다 다음 턴 재시도는 TURN_RETRY_MAX번까지. 넘으면 알림의 '다시 시도'(직접)로만.
+export const TURN_RETRY_MAX = 3;
+const STALE_PENDING = 15 * 60_000;   // 저장 중 끊겨 'pending'으로 남은 기록(기기 꺼짐 등)
+const NO_RETRY = new Set(["source-changed", "source-replaced"]);
+export const msgIdOf = (m, i) => String(m?.chatId || m?.id || `index:${i}`);
+// 다시 같은 결과가 나올 실패(검열·거절)는 다음 턴에 되풀이하지 않는다
+export const refusedText = (t) => /거절|막았어요|검열|refus|content.?filter|SAFETY|PROHIBITED|blocked/i.test(String(t ?? ""));
+export function catchUpRecords(scope, { characterIndex = null, chatIndex = null, messages = [], except = -1, manual = false, now = Date.now() } = {}) {
+  const records = Object.values(scope?.automation?.records ?? {});
+  const done = new Set(records.filter((r) => r?.status === "completed").map((r) => r.identity));
+  const byMsg = new Map();
+  for (const r of records) {
+    if (!r || r.hidden || done.has(r.identity)) continue;
+    const at = Date.parse(r.at ?? "") || 0;
+    if (!(r.status === "failed" || (r.status === "pending" && now - at >= STALE_PENDING))) continue;
+    if (NO_RETRY.has(r.errorCode) || r.refused) continue;
+    if (!manual && (r.turnTry ?? 0) >= TURN_RETRY_MAX) continue;
+    if (characterIndex != null && r.characterIndex != null && r.characterIndex !== characterIndex) continue;
+    if (chatIndex != null && r.chatIndex != null && r.chatIndex !== chatIndex) continue;
+    const i = r.messageIndex;
+    if (!Number.isInteger(i) || i === except || !messages[i] || msgIdOf(messages[i], i) !== String(r.messageId)) continue;   // 리롤·삭제된 응답은 건너뜀
+    const prev = byMsg.get(i);
+    if (!prev || String(r.at ?? "") > String(prev.at ?? "")) byMsg.set(i, r);
+  }
+  return [...byMsg.values()].sort((a, b) => a.messageIndex - b.messageIndex);
+}
+
+// 12-06: 리수폿 자동 기록과 같은 열쇠(auto-wiki identity = source_ + SHA-256(응답 id \n 정리한 본문))
+export async function sourceIdentity(m, index, text) {
+  const id = String(m?.chatId || m?.id || `index:${index}`), raw = `${id}\n${text ?? ""}`;
+  try { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw)); return `source_${[...new Uint8Array(b)].map((v) => v.toString(16).padStart(2, "0")).join("")}`; }
+  catch { let h = 2166136261; for (const ch of raw) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return `source_${(h >>> 0).toString(16).padStart(8, "0")}`; }
+}
+// 이미 끝난(completed) 기록이 있으면 그 기록, 없으면 null
+export const doneRecordFor = (scope, identity) => Object.values(scope?.automation?.records ?? {}).find((r) => r?.identity === identity && r.status === "completed") ?? null;

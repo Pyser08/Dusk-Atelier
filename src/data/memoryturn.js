@@ -7,6 +7,7 @@
 //    - 두 구획은 따로 검증한다. dusk 구획이 없거나 틀리면 기존 방식(따로 한 번 더 호출)으로 대신한다.
 //  빠른 모드: 모델 호출 없이 키워드로 인물을 고르고 정리 노트를 건너뛴다(응답 뒤 호출 1회). 정확하게: 고르기+정리 노트 사용.
 import { fixReasoning } from "../engine/reasonfix.js";
+import { setRisuSubPdf } from "./wikipdf.js";
 import { withOutputRule, WRITER_MAX_OUT, WRITER_MAX_OUT_BOOST, WRITER_LONG_OUT } from "../engine/outputrule.js";
 import { estimateTokens } from "../engine/tokens.js";
 import { plusOpts } from "../engine/storyplus.js";
@@ -32,6 +33,8 @@ import { folderIdOf } from "./memorystore.js";
 import { SettingsStore } from "../engine/pot/settings.js";
 import { WikiController } from "./pot/wiki-controller.js";
 import { AutoWikiController } from "./pot/auto-wiki.js";
+import { messageText as potMessageText } from "./pot/chat-source.js";
+import { sourceIdentity, doneRecordFor } from "../engine/autoretry.js";
 import { MainWikiHook } from "./pot/main-wiki-hook.js";
 import { RuntimeTraceStore } from "./pot/runtime-trace.js";
 import { RuntimeHookManager } from "./pot/runtime-hooks.js";
@@ -43,6 +46,7 @@ import { createPotStorage } from "./potstorage.js";
 import { keyStore as hubKeys, getCfg, recordUsage } from "./modelhub.js";
 import { recallFor, mergeMemory } from "../engine/recall.js";
 import { createRetryToast, judgeAutoResult } from "./retrytoast.js";
+import { catchUpRecords, TURN_RETRY_MAX } from "../engine/autoretry.js";
 import { loadReconciled } from "./memoryload.js";
 import { confirmedAiIndex, messageIdentity } from "../engine/chattext.js";
 import { appendDuskSection, splitDusk, checkDusk, SECTION_MARK } from "../engine/duskwriter.js";
@@ -94,13 +98,14 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
   const putStash = (h, v) => { stash.set(h, v); while (stash.size > STASH_MAX) stash.delete(stash.keys().next().value); };
   const libFor = (mode) => mode === "accurate" ? sourceLibrary : { ...sourceLibrary, base: { ...sourceLibrary.base, director: undefined } };
 
-  const flowOf = async () => { const f = (await store.getIndex()).settings.flow ?? {}; return { on: f.on === true, advanced: f.advanced === true, mode: f.mode === "fast" ? "fast" : "accurate", recallTokens: f.recallTokens }; };
+  const flowOf = async () => { const f = (await store.getIndex()).settings.flow ?? {}; return { on: f.on === true, advanced: f.advanced === true, hypaPicked: f.hypaPicked === true, mode: f.mode === "fast" ? "fast" : "accurate", recallTokens: f.recallTokens }; };
 
   async function syncPot(settings, f) {
     const cfg = await getCfg(api), m = potModelsFilled(cfg);   // 신고 #53: 주소 빈 '내 API'는 공급자 기본 주소로
     settings.update((s) => {
       s.enabled = true; s.autoWriterEnabled = true; s.retrievalMode = f.mode === "accurate" ? "router" : "keyword";
-      if (!f.advanced) { s.hypaReferenceEnabled = false; s.hypaPlusReferenceEnabled = false; }  // 리스 기본 메모리(Hypa)는 Dusk 장기기억이 대신한다: 고급 모드를 켰을 때만 설정값을 따른다
+      if (!f.advanced && !f.hypaPicked) { s.hypaReferenceEnabled = false; s.hypaPlusReferenceEnabled = false; }  // 리스 기본 메모리(Hypa)는 Dusk 장기기억이 대신한다: 고급 모드를 켰을 때만 설정값을 따른다
+      // 신고 #114: 인물 위키 설정 → 고급 탭은 고급 모드 없이도 Hypa 참고를 고를 수 있는데, 다시 켤 때마다 여기서 '안 씀'으로 되돌렸다 → 직접 고른 값(hypaPicked)은 지킨다
       healDeps(s);  // 켜 둔 기능의 선행 조건(예: 월경·임신 기록 → 인물 상태 기록)을 함께 맞춘다 — 화면을 거치지 않고 켜진 예전 설정도 여기서 고쳐진다
       s.useRisuSubmodel = m.useRisuSubmodel;
       if (!m.useRisuSubmodel) { s.models.shared = m.shared; for (const [k, v] of Object.entries(m.stages)) s.models.stages[k] = v.mode === "dedicated" ? v : { ...s.models.stages[k], mode: "shared" }; }
@@ -149,10 +154,13 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     settings.setActiveBotResolver?.(() => wiki.scope?.characterId || "");
 
     const reasonHinted = new Set();
+    const pdfRouteSaid = new Set();
     const stageCall = async (a, k, preset0, prompt, opts = {}) => {
       // 2.4.0 딥시크 '추론 끔'이 실제로 꺼지게(OpenRouter·공식 API 이름별로 맞는 값). 끌 수 없는 모델은 기록 로그에 한 번 알림
       const fx = fixReasoning(preset0), preset = fx.preset;
       if (fx.hint && !reasonHinted.has(preset0?.model)) { reasonHinted.add(preset0?.model); logEvent({ kind: "info", area: "기록", title: fx.hint }); }
+      const idx0 = await store.getIndex(); setRisuSubPdf(idx0?.settings?.inject?.wikiPdf === true);
+      if (idx0?.settings?.inject?.wikiPdf === true && preset0?.provider && preset0.provider !== "risuai" && !pdfRouteSaid.has(preset0.model)) { pdfRouteSaid.add(preset0.model); logEvent({ kind: "info", area: "기록", title: `장기기억 PDF는 리스 보조 모델에만 적용돼요 — 지금 기록 모델은 내 API(${preset0.model || preset0.provider})라 장기기억 설정 → 모델 고급의 ‘PDF 전송’ 설정을 따라요` }); }   // 12-06 장기기억 PDF: 기억 넣기(compose)가 아직 안 돌았어도(새로고침 직후·밀린 기록) 호출마다 설정대로
       const stage = stageOf(String(opts.stageLabel ?? "")), withSkills = withRecordLang(appendToPrompt(prompt, await skillBlock(stage)), stage, recordKoOn((await store.getIndex()).settings));   // 스킬 주입(꺼짐이면 원문) · 12-01 기록 언어: Writer는 본문이 영어여도 한국어로(맨 끝 고정 문장)
       // 보조 호출 장부(2.1.4): 내 API(직접 연결)는 공급자가 알려 준 실제 토큰을 적는다. 리스 보조 모델 길은 api.runLLMModel 래퍼가 어림해 적는다.
       // 장부는 globalThis로만 부른다(예전 코어에서도 애드온이 깨지지 않게).
@@ -209,7 +217,8 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       const call = async (msgs) => {
         const m2 = withOutputRule(msgs);
         try {
-          const out = await stageCall(a, k, boost ? roomy : base, recorderText(m2, { front, back }), { ...opts, stageLabel: "Writer Dusk" });
+          const one = String(m2?.[0]?.content ?? "").includes("PART 2 — continue in the SAME reply");   // 12-06 한 번에(개요+인물): 줄이 많아 출력 한도를 넓힌다(recorder ONESHOT_BRIDGE — 예전 코어에 없는 export라 글로 맞춤)
+          const out = await stageCall(a, k, boost || one ? roomy : base, recorderText(m2, { front, back }), { ...opts, stageLabel: "Writer Dusk" });
           const n = estimateTokens(typeof out === "string" ? out : JSON.stringify(out ?? ""));
           if (n > WRITER_LONG_OUT) logEvent({ kind: "info", area: "기록", title: `기록 AI 출력이 길어요(약 ${n.toLocaleString()}토큰) — 줄 말고 다른 글을 쓰고 있을 수 있어요`, detail: { 앞부분: String(out).slice(0, 400), 끝부분: String(out).slice(-200) } });
           return out;
@@ -232,10 +241,14 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
         // 2.4.0 퍼스널 컬러: 이미 색이 있는 인물 키(없는 인물만 기록기가 정한다)
         const spot = await userSpot().catch(() => null);
         const colored = spot ? Object.keys(spot.folder?.extra?.pcolor ?? {}) : null;
+        const raced = spot ? Object.keys(spot.folder?.extra?.race ?? {}) : null;   // 12-06 종족이 이미 있는 인물 키(없는 인물만 1단계에 꼭 묻는다)
         // 신고 #81: 인물 위키에서 ‘⭐ 중요 인물’로 고른 인물(문서 id → 지금 이름)
         const important = Object.keys(spot?.folder?.important ?? {}).map((id) => spot.folder.wiki?.documents?.[id]?.title).filter(Boolean);
-        rec = await recordTurn(call, run, { dusk: prep?.input ?? null, light, beliefs, cache: recCache, auto: autoLight, cast, important, colored, plus: plusOpts(s0.inject ?? {}), group: s0.groupPeople !== false, world: s0.inject?.world === true, status: s0.inject?.status !== false, outfit: s0.inject?.outfit !== false, weather: s0.inject?.scenePanel !== false, race: s0.inject?.race !== false, cycle: cyc, userWoman: cyc && await userWomanNow(), nsfw: (() => { try { return settings.snapshot()?.sexualDesireEnabled === true || settings.rawSnapshot?.()?.sexualDesireEnabled === true; } catch { return false; } })()   /* 11-24: 화면은 전체 설정(rawSnapshot)만 보여 주고 바꾼다 — 봇별 공통 설정(commonByBot, 화면 없음·리수폿에서 가져온 값)이 꺼져 있으면 켜 둬도 성인 기록이 하나도 안 됐다 */, onWarn: (n, e) => log(`기록기: ${n} 세부 실패(개요만)`, String(e?.message ?? e).slice(0, 120)) });
+        rec = await recordTurn(call, run, { dusk: prep?.input ?? null, light, beliefs, cache: recCache, auto: autoLight, cast, important, colored, raced, plus: plusOpts(s0.inject ?? {}), group: s0.groupPeople !== false, wide: s0.groupPeople !== false && s0.inject?.wikiPdf === true, world: s0.inject?.world === true, status: s0.inject?.status !== false, outfit: s0.inject?.outfit !== false, weather: s0.inject?.scenePanel !== false, race: s0.inject?.race !== false, cycle: cyc, userWoman: cyc && await userWomanNow(), nsfw: (() => { try { return settings.snapshot()?.sexualDesireEnabled === true || settings.rawSnapshot?.()?.sexualDesireEnabled === true; } catch { return false; } })()   /* 11-24: 화면은 전체 설정(rawSnapshot)만 보여 주고 바꾼다 — 봇별 공통 설정(commonByBot, 화면 없음·리수폿에서 가져온 값)이 꺼져 있으면 켜 둬도 성인 기록이 하나도 안 됐다 */, onWarn: (n, e) => log(`기록기: ${n} 세부 실패(개요만)`, String(e?.message ?? e).slice(0, 120)) });
         if (!rec.people.some((p) => p.failed)) boundedSet(recDone, fullKey, rec, 4);
+        // 12-06 한 번에 기록(장기기억 PDF): 빠진 인물·예전 길로 돌아간 경우를 전체 기록에
+        if (rec.oneshot?.failed) logEvent({ kind: "info", area: "기록", title: "한 번에 기록이 형식 오류라 예전처럼 나눠서 기록했어요", detail: { 이유: rec.oneshot.why ?? "" } });
+        else if (rec.oneshot?.missing?.length) logEvent({ kind: "info", area: "기록", title: `한 번에 기록: 답에 없던 인물 ${rec.oneshot.missing.join(", ")} — 이번엔 새로 확인된 것 없음으로 봤어요`, detail: { 물은인물: rec.oneshot.asked } });
       }
       run.gauge = await readGauge(api);   // 2.2.6 게이지 배수(위키 호감도·성격 막대)
       run.seed = await readSeedOpt(api);   // 2.2.6 처음 등장 음란도·첫인상(기본 0, 무작위 설정)
@@ -477,11 +490,18 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       if (await botPotOff()) return;
       const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex();
       if (!(ci >= 0) || !(ti >= 0)) return;
-      const char = await readChar(api, ci), chat = await readChat(api, ci, ti);
+      // 12-06 신고(취소한 턴을 다시 돌리면 직전 응답 기록이 또 시작): 3초 묶음 읽기는 요청 직전 채팅을 놓칠 수 있어 새로 읽는다
+      const char = await readChar(api, ci), chat = await readChat(api, ci, ti, { fresh: true });
       const messageIndex = confirmedAiIndex(chat?.message ?? []); if (messageIndex < 0) return;
       const m = chat.message[messageIndex], key = `${ci}:${ti}:${messageIndex}:${messageIdentity(m)}`;
       if (confirmed.has(key)) return;
       confirmed.add(key); if (confirmed.size > 50) confirmed.delete(confirmed.keys().next().value);
+      // 기록 상태는 채팅 본문이 아니라 위키 기록부(automation.records, 응답 id+본문 해시)에 남는다. 이미 끝난 응답이면 다시 맡기지 않는다
+      // (메모리 목록은 다시 켜거나 새로 고치면 비어서, 같은 응답을 또 큐에 넣으면 '기록 중'이 잠깐 떴다)
+      let done = null;
+      try { done = doneRecordFor(wiki.snapshot(), await sourceIdentity(m, messageIndex, potMessageText(m))); } catch { done = null; }
+      if (done) { logEvent({ kind: "skip", area: "기록", title: `직전 응답 #${messageIndex}은 이미 기록돼 있어 다시 기록하지 않았어요` }); catchUp({ chat, char, characterIndex: ci, chatIndex: ti, except: messageIndex }); return; }
+      catchUp({ chat, char, characterIndex: ci, chatIndex: ti, except: messageIndex });   // 12-06 미해결 기록 먼저(오래된 것부터), 그다음 이번 응답
       auto.schedule({ chat, char, characterIndex: ci, chatIndex: ti, messageIndex });
       // 사용자 피드백 11-29: 새 기능 빈칸(종족·기후·옷차림·관계 종류)은 노란 버튼 없이 뒤에서 한 번 채운다(20분에 한 번까지)
       store.getIndex().then((idx) => autoFill(api, store, { chaId: String(char?.chaId ?? ""), chatId: chatKeyOf(chat, ti), chat, char, inj: idx?.settings?.inject ?? {} }))
@@ -490,27 +510,34 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     const hooks = new RuntimeHookManager(api, auto, main, { scheduler });
     hooks.chatListener = (arg) => {  // 출력 훅: now일 때만 바로 기록
       // 출력마다 정리 노트 캐시를 비우면 끊긴 응답(검열·오류) 뒤 다시 요청할 때 정리 노트를 또 불렀다. 캐시 열쇠가 입력·개정 번호를 포함하므로 비우지 않는다.
-      store.getIndex().then(async (idx) => { if (potConfirm(idx.settings) === "now" && !(await botPotOff())) auto.onOutput(arg); }).catch(() => auto.onOutput(arg));
+      store.getIndex().then(async (idx) => { if (potConfirm(idx.settings) === "now" && !(await botPotOff())) { catchUp({ ...arg, except: arg?.messageIndex }); auto.onOutput(arg); } }).catch(() => auto.onOutput(arg));
     };
-    // 0.3.75 기록 실패 자동 복구: 실패한 응답을 1분·5분·20분 뒤 차례로 다시 기록한다(응답마다 3번까지). 화면이 숨겨지면 쉰다.
-    const RETRY_GAPS = [60e3, 5 * 60e3, 20 * 60e3], tries = new Map();
+    // 12-06 미해결 기록: 실패한 응답은 미해결로 두고, 다음 턴(다음 응답 확정)에 새 응답과 함께 오래된 것부터 차례로 다시 기록한다.
+    // 예전 0.3.75 자동 복구(1·5·20분 타이머)와 형식 오류 즉시 재시도(2번)는 없앴다 — 실패 하나에 Writer가 최대 12번 돌던 과호출(신고 #83·#89).
+    // 대기열은 채팅마다 하나라 schedule 순서대로 끝난다. 응답마다 다음 턴 재시도는 TURN_RETRY_MAX번까지(autoretry.js).
     const failedRecords = () => Object.values(wiki.snapshot()?.automation?.records ?? {}).filter((r) => r && !r.hidden && r.status === "failed");
-    const retryTick = async () => {
-      if (typeof document !== "undefined" && document.hidden) return;
-      if (await botPotOff()) return;   // 12-04: 장기기억을 끈 채팅·봇에서는 실패 기록 복구 호출도 하지 않는다
-      if (["running", "waiting-hook"].includes(auto.phase) || auto.retrying) return;
-      const now = Date.now();
-      const due = failedRecords().find((r) => { const n = tries.get(r.identity) ?? 0; const at = Date.parse(r.at ?? "") || 0; return n < RETRY_GAPS.length && now - at >= RETRY_GAPS[n]; });
-      if (!due) return;
-      tries.set(due.identity, (tries.get(due.identity) ?? 0) + 1);
-      logEvent({ area: "기록 복구", title: `실패한 기록 다시 하는 중 (${tries.get(due.identity)}/${RETRY_GAPS.length})` });
-      await auto.retry().catch((e) => log("자동 복구 실패", e?.message ?? e));
-    };
-    const retryTimer = setInterval(() => { retryTick().catch(() => {}); }, 60e3); retryTimer?.unref?.();   // 시험·종료를 붙잡지 않게
+    function catchUp({ chat, char, characterIndex, chatIndex, except = -1 }, { manual = false } = {}) {
+      let list = [];
+      try { list = catchUpRecords(wiki.snapshot(), { characterIndex, chatIndex, messages: chat?.message ?? [], except, manual }); } catch { return 0; }
+      let n = 0;
+      for (const r of list) if (auto.schedule({ chat, char, characterIndex, chatIndex, messageIndex: r.messageIndex, ...(manual ? { manualRetry: true } : { catchUp: true }) })) n++;
+      if (n) logEvent({ area: "기록 복구", title: `미해결 기록 ${n}개를 ${manual ? "지금" : "이번 턴에 함께"} 차례로 다시 정리해요`, detail: list.map((r) => `#${r.messageIndex}${r.turnTry ? ` (${r.turnTry}/${TURN_RETRY_MAX})` : ""}`).join(", ") });
+      return n;
+    }
     const care = {
       pending: () => failedRecords().length,
-      retryNow: async () => { if (await botPotOff()) return 0; let n = 0; for (const r of failedRecords().slice(0, 10)) { tries.delete(r.identity); if (await auto.retry().catch(() => false)) n++; await auto.waitForScope?.(r.characterIndex, r.chatIndex, { timeoutMs: 600e3 }).catch(() => {}); } return n; },
-      stop: () => clearInterval(retryTimer),
+      // 예전엔 auto.retry()를 10번 불러 가장 최근 실패 하나만 되풀이했다 → 미해결 응답을 하나씩 차례로
+      retryNow: async () => {
+        if (await botPotOff()) return 0;
+        const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex();
+        if (!(ci >= 0) || !(ti >= 0)) return 0;
+        const chat = await api.getChatFromIndex(ci, ti), char = await api.getCharacterFromIndex(ci);
+        if (!chat || !char) return 0;
+        const n = catchUp({ chat, char, characterIndex: ci, chatIndex: ti }, { manual: true });
+        if (n) await auto.waitForScope?.(ci, ti, { timeoutMs: 600e3 }).catch(() => {});
+        return n;
+      },
+      stop: () => {},
     };
     return { settings, wiki, auto, main, hooks, trace, keys, stageCall, care };
   }

@@ -23,7 +23,7 @@ export const shapeHtml = (d, v, big = false) => {
 const chip = (it) => {
   if (!it) return "";
   const up = it.to > it.from, c = up ? "#7dffb0" : "#ff8aa0";
-  return `<span title="${esc(it.why)}" style="flex:none;font-size:11px;font-weight:800;padding:1px 7px;border-radius:99px;color:${c};background:${up ? "rgba(60,220,140,.14)" : "rgba(255,90,120,.14)"};border:1px solid ${up ? "rgba(60,220,140,.4)" : "rgba(255,90,120,.4)"}">${up ? "▲" : "▼"} ${up ? "+" : ""}${it.to - it.from}</span>`;
+  return `<span${it.why ? ` title="${esc(it.why)}"` : ""} style="flex:none;font-size:11px;font-weight:800;padding:1px 7px;border-radius:99px;color:${c};background:${up ? "rgba(60,220,140,.14)" : "rgba(255,90,120,.14)"};border:1px solid ${up ? "rgba(60,220,140,.4)" : "rgba(255,90,120,.4)"}">${up ? "▲" : "▼"} ${up ? "+" : ""}${it.to - it.from}</span>`;
 };
 
 // entry: {snap:[{g,who,v}], items:[{g,who,from,to,why}]}, defs: 정의 배열

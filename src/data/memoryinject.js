@@ -3,6 +3,7 @@
 export const LANG_NOTE_EN = "[Language] The memory notes above may be written in Korean. Write your reply entirely in English; translate names of places, items and feelings from the notes naturally, and keep character names as they appear in the story.";
 const langNote = (text, lang) => (text && lang === "en" ? `${text}\n${LANG_NOTE_EN}` : text);
 import { coreSection } from "../engine/coresection.js";
+import { setRisuSubPdf } from "./wikipdf.js";
 import { plusOpts, storySection, contradictionsOf, plusOf } from "../engine/storyplus.js";
 import { cleanForMemory, cleanForRecall } from "../engine/cleantext.js";
 import { logFailure, logEvent } from "./memlog.js";
@@ -79,6 +80,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const none = (reason) => ({ text: "", manifest: null, position: null, reason });
     const idx = await store.getIndex();
     appendOn = idx.settings?.inject?.appendCache !== false;   // 12-01 Gemini 4 이어붙이기(기본 켬)
+    pdfOn = idx.settings?.inject?.geminiPdf === true;   // 12-06 Gemini 3 PDF 모드(글자 층, 기본 꺼짐, 홈 빠른 설정)
+    setRisuSubPdf(idx.settings?.inject?.wikiPdf === true);   // 12-06 장기기억 PDF(보조 모델)
     if (idx.settings.backend === "off") return none("backend-off");
     if (idx.settings.inject.on === false) return none("inject-off");
     if (idx.bots[String(character.chaId)]?.on === false) return none("bot-off");
@@ -203,8 +206,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     return out.lines.length ? { text: [RAW_TITLE, ...out.lines].join("\n"), tokens: out.tokens, count: out.lines.length } : null;
   }
   // 캐시 맞춤은 다른 훅(나중에 켠 이야기 시간·주사위·이미지 태그 등)이 글을 다 넣은 뒤에 한다: 맨 뒤 훅(finalRequest)이 달려 있으면 그때, 없으면 여기서
-  let fitJob = null, finalOn = false, appendOn = true;
-  const runFit = async (j, list) => { await gemTail.ready(); return gemTail[j.kind](list, j.cur.chat, `${j.cur.character.chaId}|${chatKeyOf(j.cur.chat, j.cur.ti ?? 0)}`, { ...j.opts, append: appendOn, lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? [])] }); };
+  let fitJob = null, finalOn = false, appendOn = true, pdfOn = false;
+  const runFit = async (j, list) => { await gemTail.ready(); return gemTail[j.kind](list, j.cur.chat, `${j.cur.character.chaId}|${chatKeyOf(j.cur.chat, j.cur.ti ?? 0)}`, { ...j.opts, append: appendOn, pdf: pdfOn, lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? [])] }); };
   const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts }; if (finalOn) { fitJob = j; return list; } return runFit(j, list); };
   async function finalRequest(messages, type) {
     const j = fitJob; if (!j || (type && type !== "model")) return messages;
@@ -274,7 +277,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   function boundary(msgs, key, keep, coveredAt, inj) {
     const ideal = trimUntil(msgs, { keepTurns: keep, step: keep, coveredAt });
     if (inj.trimCold === false) return ideal;
-    const r = stickyUntil(msgs, { ideal, held: heldUntil.get(key)?.keep === keep ? heldUntil.get(key).until : null, gapMs: lastAt.has(key) ? Date.now() - lastAt.get(key) : Infinity, keep, coldMs: Math.max(1, Number(inj.trimColdMin) || 5) * 60e3, capMul: Number(inj.trimCap) || 3 });
+    const r = stickyUntil(msgs, { ideal, tight: trimUntil(msgs, { keepTurns: keep, step: 1, coveredAt }), held: heldUntil.get(key)?.keep === keep ? heldUntil.get(key).until : null, gapMs: lastAt.has(key) ? Date.now() - lastAt.get(key) : Infinity, keep, coldMs: Math.max(1, Number(inj.trimColdMin) || 5) * 60e3, capMul: Number(inj.trimCap) || 3 });
     heldUntil.set(key, { until: r.until, keep }); cap30(heldUntil);   // 남길 턴 설정을 바꾸면 바로 새로 잡는다
     if (r.moved && (r.why === "cold" || r.why === "cap")) logEvent({ area: "기억 넣기", title: r.why === "cold" ? "캐시가 이미 식은 턴이라 옛 대화를 이번에 한꺼번에 뺐어요(캐시 손해 없음)" : "옛 대화가 상한만큼 쌓여 이번에 뺐어요(이번 턴만 캐시가 다시 시작돼요)" });
     return r.until;

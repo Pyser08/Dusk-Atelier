@@ -75,6 +75,18 @@ export function isToggleLore(e) {
   const bare = (s) => squash(s.replace(/<[^>]*>/g, "").replace(/^\s*#{1,6}\s.*$/gm, ""));
   return bare(inside).length > 0 && bare(out).length < 8;
 }
+// 12-06 신고 #100: 토글 로어북이 기대는 토글이 모두 꺼져 있으면(globalChatVariables의 toggle_이름이 1이 아님) 안 들어간 것.
+// 조건에 not·else가 섞였거나 토글 이름을 못 읽으면 판단하지 않는다(null)
+export function toggleLoreOff(e, vars) {
+  if (!vars || typeof vars !== "object") return null;
+  const t = String(e?.content ?? ""), names = new Set();
+  if (/\{\{\s*:?else\s*\}\}|::not::|\bnot\b|!=|equal::0/i.test(t)) return null;
+  for (const m of t.matchAll(/\{\{\s*#(?:when|if|if_pure)[^}]*?(?:::|\s)toggle::([^:}\s]+)/gi)) names.add(m[1]);
+  for (const m of t.matchAll(/getglobalvar::toggle_([^:}\s]+)/gi)) names.add(m[1]);
+  if (!names.size) return null;
+  const on = (n) => { const v = vars[`toggle_${n}`]; return v === "1" || v === 1 || v === true || v === "true"; };
+  return [...names].every((n) => !on(n));
+}
 const reasonOf = (e, duskWhy) => {
   if (isToggleLore(e)) return TOGGLE;
   if (duskWhy) return `Dusk 규칙 · ${duskWhy}`;
@@ -84,7 +96,7 @@ const reasonOf = (e, duskWhy) => {
 };
 
 // tagged: [{ entry, src }]  promptText: 보낼 메시지 내용을 이은 글
-export function detectInPrompt(tagged, promptText, { names, duskFired = {} } = {}) {
+export function detectInPrompt(tagged, promptText, { names, duskFired = {}, vars = null, scan = "" } = {}) {
   const hay = ws(promptText), haySq = squash(promptText);
   // 글자 그대로 있거나, 공백·기호를 뺀 모양이 같으면(리스·정규식이 띄어쓰기·따옴표를 조금 바꿔도) 있는 것으로 본다. 너무 짧은 줄은 그대로만
   const has = (l) => hay.includes(l) || (squash(l).length >= 10 && haySq.includes(squash(l)));
@@ -102,6 +114,7 @@ export function detectInPrompt(tagged, promptText, { names, duskFired = {} } = {
   for (const { entry: e, src } of tagged) {
     if (!e || e.mode === "folder" || e.enabled === false) continue;
     if (!canFire(e)) continue;
+    if (isToggleLore(e) && toggleLoreOff(e, vars) === true) continue;   // 꺼진 토글
     const L = linesOf.get(e) ?? { base: [], cond: [], all: [] }, risky = riskyLines(e.content, names);
     const solidOf = (ls) => { const s = ls.filter((l) => !risky.has(l)); return s.length ? s : ls; };   // 이름 모르는 {{user}} 줄은 믿을 줄이 없을 때만
     const ownBase = solidOf(L.base.filter((l) => lineCount.get(l) === 1)), ownCond = solidOf(L.cond.filter((l) => lineCount.get(l) === 1));
@@ -120,7 +133,23 @@ export function detectInPrompt(tagged, promptText, { names, duskFired = {} } = {
     const k = `${src}|${name}`;
     if (seen.has(k)) continue;
     seen.add(k);
-    out.push({ n: name, s: src, w: reasonOf(e, duskFired[name]) });
+    let w = reasonOf(e, duskFired[name]);
+    if (w === "키 일치" && scan) { const k = matchedKeys(e, scan); if (k.length) w = `키 일치 · ${k.join(", ")}`; }   // 12-06 신고 #101: 어떤 키워드로 켜졌는지
+    out.push({ n: name, s: src, w });
+  }
+  return out;
+}
+// 최근 대화(스캔 범위)에 실제로 나온 키(1차·2차). 정규식 키는 그대로 시험, 못 읽으면 건너뜀. 최대 3개
+export function matchedKeys(e, scan) {
+  const hay = String(scan ?? "").toLowerCase(), out = [];
+  for (const raw of [e?.key, e?.secondkey]) for (const k0 of String(raw ?? "").split(",")) {
+    const k = k0.trim(); if (!k || out.includes(k)) continue;
+    let hit = false;
+    const re = /^\/(.+)\/([a-z]*)$/i.exec(k);
+    if (re || e?.useRegex) { try { hit = new RegExp(re ? re[1] : k, re ? re[2].replace(/[^gimsuy]/g, "") : "i").test(scan); } catch { hit = false; } }
+    else hit = hay.includes(k.toLowerCase());
+    if (hit) out.push(k);
+    if (out.length >= 3) return out;
   }
   return out;
 }

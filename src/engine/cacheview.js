@@ -3,8 +3,18 @@ import { money } from "./costcalc.js";
 const n = (v) => Math.round(Number(v) || 0).toLocaleString();
 export const cachePct = (r) => (r?.input > 0 ? Math.min(100, Math.round((r.cached / r.input) * 100)) : 0);
 export const cacheText = (r) => `캐시 ${cachePct(r)}% (입력 ${n(r.input)} 중 ${n(r.cached)}토큰)`;
+// 12-06 Gemini 3 PDF 모드: 쪽 토큰은 모델이 알려 준 DOCUMENT·IMAGE 값, 없으면 쪽 수 × 560(Gemini 3 기본 해상도)
+export const PDF_PAGE_TOK = 560;
+export const pdfPageTok = (pdf) => (Number.isFinite(pdf?.docTok) ? pdf.docTok : (Number(pdf?.pages) || 0) * PDF_PAGE_TOK);
+export const pdfSavedTok = (pdf) => Math.max(0, (Number(pdf?.textTok) || 0) - pdfPageTok(pdf));
+export function pdfLine(r) {
+  const f = r?.pdf; if (!f) return "";
+  const money0 = Number.isFinite(f.saved) && f.saved > 0 ? ` · 약 ${money(f.saved)} 아낌(추정, 새로 읽는 값 기준)` : "";
+  return `PDF 모드: 프롬프트·대화 ${n(f.cells)}칸을 ${f.pages}쪽 PDF로 보냈어요 · 쪽 토큰 ${n(pdfPageTok(f))}${Number.isFinite(f.docTok) ? "" : "(어림)"} · 글이었다면 약 ${n(f.textTok)}토큰${money0}. 이번 응답 값은 모델이 알려 준 실제 입력 토큰으로 계산했어요`;
+}
 // 낮아도 자연스러운 턴
 export function cacheNote(r) {
+  if (r.pdf) return "PDF 모드는 매 턴 통째로 PDF로 보내요. 캐시 대신 쪽 값으로 아껴서 캐시가 낮은 게 정상이에요";
   if (r.n <= 1) return "첫 요청은 앞 요청이 없어 낮을 수 있어요";
   if (r.n === 2) return "두 번째 요청부터 캐시에 맞춰 보내요. 이번까지는 낮을 수 있어요";
   if (r.trim) return "옛 대화를 묶어 뺀 턴이라 낮은 게 정상이에요";
@@ -13,7 +23,7 @@ export function cacheNote(r) {
   return (q != null && q >= 0.8 && r.cached > 0) || p >= 60 ? "이어질 수 있는 만큼 이어졌어요" : p >= 30 ? "일부만 이어졌어요" : "거의 이어지지 않았어요";
 }
 // 이어져야 할 턴인데 실제로 안 이어졌다(알림 기준): 4,096토큰보다 짧으면 원래 캐시되지 않는다
-export const isMiss = (r) => r.n > 2 && !r.trim && r.gap > 0 && r.gap <= 5 * 60e3 && r.input >= 5000 && cachePct(r) < 30;
+export const isMiss = (r) => !r.pdf && r.n > 2 && !r.trim && r.gap > 0 && r.gap <= 5 * 60e3 && r.input >= 5000 && cachePct(r) < 30;
 const color = (p) => (p >= 60 ? ["#48bb78", "72,187,120"] : p >= 30 ? ["#e0b050", "224,176,80"] : ["#a0a0b0", "160,160,176"]);
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]).replace(/\{/g, "&#123;").replace(/\[/g, "&#91;");
 export const minTokens = (model, provider = "") => (/^google$/i.test(provider) && /gemini-3\.(7|8)-flash|gemini-3\.1-pro|gemini-3-flash/i.test(String(model ?? "")) ? 6144 : minBase(model));   // OpenRouter의 Google = Vertex로 봄(자동 캐시 6,144)
@@ -68,6 +78,7 @@ export function costLines(r) {
   const p = r?.price, out = [];
   const inParts = [r?.cached ? `캐시 읽기 ${n(r.cached)}` : "", r?.cacheWrite ? `캐시 쓰기 ${n(r.cacheWrite)}` : "", `새로 ${n(Math.max(0, (r?.input ?? 0) - (r?.cached ?? 0) - (r?.cacheWrite ?? 0)))}`].filter(Boolean);
   out.push(`입력 ${n(r?.input)}토큰 (${inParts.join(" · ")})`);
+  if (r?.pdf) out.push(pdfLine(r));
   out.push(`출력 ${r?.out != null ? `${n(r.out)}토큰` : "-"}${r?.think ? ` (생각 ${n(r.think)}${r.outHasThink ? " 포함" : " 따로"})` : ""}`);
   if (p) {
     out.push(`이번 응답 ${money(p.total)}${p.reported ? " (OpenRouter가 알려 준 실제 값)" : " (가격표로 계산)"}${p.input != null ? ` · 입력 ${money(p.input)} · 출력 ${money(p.output)}` : ""}`);
@@ -78,9 +89,10 @@ export function costLines(r) {
 }
 // 복사용 글: 요약 + 상세
 export const recReport = (r, d = null) => [`Dusk 응답 비용·캐시 · ${new Date(r.at).toLocaleString()} · 모델 ${r.model || "알 수 없음"}`, cacheText(r), ...costLines(r), cacheNote(r), ...(d ? ["── 상세", ...diffLines(r, d)] : [])].join("\n");
-const summaryOf = (r) => `⚡ ${cacheText(r)}${r?.price ? ` · 이번 ${money(r.price.total)}${r.price.saved > 0 ? ` · 아낌 ${money(r.price.saved)}` : ""}` : ""}`;   // 글(접근성 이름·복사용)
+const summaryOf = (r) => `⚡ ${cacheText(r)}${r?.pdf ? ` · PDF ${r.pdf.pages}쪽` : ""}${r?.price ? ` · 이번 ${money(r.price.total)}${r.price.saved > 0 ? ` · 아낌 ${money(r.price.saved)}` : ""}` : ""}`;   // 글(접근성 이름·복사용)
 // 12-01 디자인: 닫힘 = 한 줄 칩(캐시 배지 · 입력 · 이번 값 · 아낀 값) / 열림 = 구성 막대 · 카드 3칸 · 아낀 값 · 복사·상세 버튼. 인라인 스타일만(메시지 HTML)
 const inner = (r, d = null) => {
+  if (r?.unread) return unreadInner(r);
   const pc = cachePct(r), [c, rgb] = color(pc), pr = r?.price;
   const MUTE = "opacity:.62", LINE = "rgba(157,153,193,.22)", GREEN = "#48bb78", AMBER = "#e0b050";
   const row = (t) => `<div style="padding:5px 0;border-top:1px solid ${LINE};word-break:break-word">${esc(t)}</div>`;
@@ -89,6 +101,7 @@ const inner = (r, d = null) => {
   const pill = (txt, bg, fg, extra = "") => `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:800;line-height:1.6;background:${bg};color:${fg};white-space:nowrap${extra}">${txt}</span>`;
   const head = `<summary aria-label="${esc(summaryOf(r))}" style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 2px">`
     + pill(`⚡ ${pc}%`, `rgba(${rgb},.18)`, c)
+    + (r?.pdf ? pill(`📄 PDF ${n(r.pdf.pages)}쪽`, "rgba(91,156,240,.18)", "#5b9cf0") : "")
     + `<span style="font-size:12.5px;${MUTE};flex:1 1 auto;min-width:120px">캐시 ${n(cached)} / 입력 ${n(input)}토큰</span>`
     + (pr ? `<span style="font-size:13px;font-weight:800;white-space:nowrap">${esc(money(pr.total))}</span>${pr.saved > 0 ? pill(`−${esc(money(pr.saved))} 아낌`, "rgba(72,187,120,.16)", GREEN) : ""}` : "")
     + `</summary>`;
@@ -105,15 +118,23 @@ const inner = (r, d = null) => {
     + `</div>`;
   const save = pr && pr.saved > 0 ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 11px;border-radius:12px;background:rgba(72,187,120,.12);border:1px solid rgba(72,187,120,.3);font-size:12.5px"><b style="color:${GREEN}">캐시로 ${esc(money(pr.saved))} 아꼈어요</b><span style="${MUTE}">캐시가 없었다면 ${esc(money(pr.total + pr.saved))}</span></div>`
     : pr && pr.saved == null ? `<div style="font-size:12px;${MUTE};padding:2px 0">이 모델의 캐시 가격을 몰라 아낀 값은 계산하지 않았어요</div>` : "";
+  const pdfBox = r?.pdf ? `<div style="margin-top:6px;padding:8px 11px;border-radius:12px;background:rgba(91,156,240,.12);border:1px solid rgba(91,156,240,.3);font-size:12.5px"><b style="color:#5b9cf0">📄 PDF 모드</b> <span style="${MUTE}">프롬프트·대화 ${n(r.pdf.cells)}칸 → ${n(r.pdf.pages)}쪽 · 쪽 토큰 ${n(pdfPageTok(r.pdf))}${Number.isFinite(r.pdf.docTok) ? "" : "(어림)"} · 글이었다면 약 ${n(r.pdf.textTok)}토큰</span>${Number.isFinite(r.pdf.saved) && r.pdf.saved > 0 ? ` <b style="color:${GREEN}">약 ${esc(money(r.pdf.saved))} 아낌(추정)</b>` : ""}<div style="font-size:11px;${MUTE};margin-top:3px">이번 응답 값은 모델이 알려 준 실제 입력 토큰(쪽 토큰 포함)으로 계산했어요. PDF 글자 층 토큰은 구글이 청구하지 않아요</div></div>` : "";
   const src = `<div style="font-size:11px;${MUTE};margin-top:7px">${pr ? `${pr.reported ? "OpenRouter가 알려 준 실제 값" : "OpenRouter 가격표로 계산"}${pr.model ? ` · ${esc(pr.model)}` : ""} · 달러` : "이 모델의 가격을 찾지 못해 토큰만 보여 드려요"}</div>`;
   const btnCss = `display:inline-flex;align-items:center;gap:5px;padding:4px 13px;border-radius:999px;border:1px solid rgba(${rgb},.45);font-size:12px;font-weight:800;color:${c};cursor:pointer;user-select:none;list-style:none`;
   const copyBtn = `<span role="button" tabindex="0" data-dusk-copy="${esc(r.id)}" style="${btnCss}">⧉ 복사</span>`;
   const detail = `<details style="margin:0"><summary style="${btnCss};margin-top:0">상세 정보</summary><div style="margin-top:8px">${row(cacheNote(r))}${diffLines(r, d).map(row).join("")}<div style="padding:5px 0;font-size:11px;${MUTE}">모델이 알려 준 실제 값 · 더 보기: 인물 위키 설정 → 고급 → 캐시 진단</div><pre style="margin:6px 0 2px;padding:7px 9px;max-height:150px;overflow:auto;white-space:pre-wrap;user-select:all;-webkit-user-select:all;font-size:11px;${MUTE};border-radius:10px;background:rgba(0,0,0,.14)">${esc(recReport(r, d))}</pre></div></details>`;
-  const body = `<div style="padding:2px 2px 8px;border-top:1px solid ${LINE}"><div style="height:8px"></div>${bar}${cards}${save}${src}<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-top:9px">${copyBtn}${detail}</div></div>`;
+  const body = `<div style="padding:2px 2px 8px;border-top:1px solid ${LINE}"><div style="height:8px"></div>${bar}${cards}${save}${pdfBox}${src}<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-top:9px">${copyBtn}${detail}</div></div>`;
   // 글로 된 요약(시험·검색용): 화면에는 안 보이게
   const sr = `<span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">${esc(costLines(r).join(" / "))}</span>`;
   return `<details style="position:relative;margin-top:10px;font-size:13px;line-height:1.5;border:1px solid rgba(${rgb},.35);border-radius:14px;padding:0 10px;background:linear-gradient(180deg,rgba(${rgb},.09),rgba(${rgb},.03))">${head}${sr}${body}</details>`;
 };
+// 12-06 요청 기록에서 이 응답을 못 찾았을 때(리스 기록은 최근 20개뿐 — 보조 호출이 많으면 밀려남): 상자를 숨기지 않고 이유를 적는다
+function unreadInner(r) {
+  const MUTE = "opacity:.62";
+  const pdf = r.pdf ? ` · 📄 PDF ${n(r.pdf.pages)}쪽으로 보냈어요(프롬프트·대화 ${n(r.pdf.cells)}칸)` : "";
+  return `<details style="margin-top:10px;font-size:13px;line-height:1.5;border:1px solid rgba(157,153,193,.35);border-radius:14px;padding:0 10px;background:rgba(157,153,193,.06)"><summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 2px"><span style="display:inline-flex;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:800;background:rgba(157,153,193,.18);color:#9d99c1">⚡ ?</span><span style="font-size:12.5px;${MUTE}">이번 응답의 실제 토큰을 못 읽었어요${esc(pdf)}</span></summary><div style="padding:4px 2px 9px;font-size:12px;${MUTE};word-break:keep-all">${esc(r.why || "요청 기록에서 이 응답을 찾지 못했어요.")}</div></details>`;
+}
+export const UNREAD_WHY = { denied: "‘요청 기록 보기’ 권한이 꺼져 있어 캐시·비용을 못 읽어요. 플러그인 권한에서 켜 주세요.", gone: "리스는 요청 기록을 최근 20개만 보여 줘요. 응답 뒤 위키 기록·임베딩 같은 보조 호출이 많이 나가 이 응답 기록이 밀려났거나, 기록에 응답 토큰이 안 남았어요." };
 export const holderClass = (id) => `dusk-cache-${String(id).replace(/[^a-z0-9]/gi, "")}`;
 export const holderHtml = (id, rec = null, diff = null) => `\n\n<div class="${holderClass(id)}" x-dusk="cache">${rec ? inner(rec, diff) : ""}</div>`;
 export { inner as cacheInner };

@@ -27,7 +27,8 @@ export function compactPrices(json) {
   return out;
 }
 // 모델 이름 맞추기: 앞의 'models/'·'제공자/' 떼고, 날짜(-20250929)·'-latest' 빼고, 점과 줄표를 같게
-const norm = (s) => String(s ?? "").toLowerCase().replace(/^models\//, "").replace(/:.*$/, "").replace(/-(?:\d{8}|latest)$/, "").replace(/[._]/g, "-");
+// 신고 #109: Bedrock(us.anthropic.claude-…-20250929-v1:0)·Vertex(claude-…@20250929) 모양도 같은 모델로
+const norm = (s) => String(s ?? "").toLowerCase().replace(/^models\//, "").replace(/^(?:(?:us|eu|apac|global|jp|au)\.)?(?:anthropic|meta|amazon|mistral|cohere|deepseek|qwen|openai)\./, "").replace(/[:@].*$/, "").replace(/-v\d+$/, "").replace(/-(?:\d{8}|latest)$/, "").replace(/[._]/g, "-");
 const tail = (id) => norm(String(id).split("/").pop());
 export function priceFor(prices, model) {
   if (!prices || !model) return null;

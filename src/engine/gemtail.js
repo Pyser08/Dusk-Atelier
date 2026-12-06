@@ -64,6 +64,8 @@ export function untail(messages) {
 }
 // 요청 기록(getFetchLogs)에서 since 뒤의 '기억이 들어간 요청' 중 가장 새것을 본다. 없으면 null.
 // 반환 {gemini, cached, input}: 주소로 판정하고, 응답에 있으면 실제 캐시 토큰을 함께 준다. 글은 밖으로 내보내지 않는다.
+// 12-06 OpenRouter(리스 기본 연결): 리스가 첨부를 image_url 데이터 주소로 싣는다. 문서엔 file 칸만 있어 시험 경로 — 실패하면 그 채팅은 글로 되돌린다(data/gemtail)
+const OPENROUTER = /^https?:\/\/(?:www\.)?openrouter\.ai\//i;
 const GEM_CALL = /\/models\/gemini[^/:?]*:(streamGenerateContent|generateContent)(\?|$)/i;
 // 신고 #70·#67: Gemini 4 내부 이름(carbon·argon·neon·hydrogen)으로 부르면(OpenAI 호환 프록시 등) Gemini로 못 알아봐 캐시 맞춤이 꺼졌다 — appendledger.isGen4와 같은 이름
 const GEN4_NAME = /(^|\/)gemini-4|hydrogen|argon|carbon|neon/i;   // 개인 프록시도 알아보게 경로로 판정. gemma는 캐시 이득을 확인하지 못해 뺌
@@ -102,7 +104,17 @@ export function noteDuskSent(url, body, status = null) {
   if (list.length > 4) list.splice(0, list.length - 4);
 }
 export const withDuskSent = (logs) => (logs == null ? logs : [...(Array.isArray(logs) ? logs : []), ...(globalThis.__duskSentLog ?? [])]);
-function modelIn(body) { try { return String(JSON.parse(body)?.model ?? ""); } catch { return ""; } }
+function modelIn(body) { try { const b = JSON.parse(body); return String(b?.model ?? b?.modelId ?? b?.model_id ?? ""); } catch { return ""; } }
+// 신고 #109: 주소에서 모델 이름 — Gemini·Vertex /models/<이름>, Bedrock(유미 프로바이더 등) /model/<id>/invoke·converse, Azure /deployments/<이름>/
+export function urlModel(url) {
+  const u = String(url ?? ""), m = u.match(/\/models\/([^/:?]+)/) ?? u.match(/\/model\/([^/?]+)\/(?:invoke|converse)/) ?? u.match(/\/deployments\/([^/?]+)\//);
+  if (!m) return ""; try { return decodeURIComponent(m[1]); } catch { return m[1]; }
+}
+// 12-06 PDF 쪽 토큰: Gemini usageMetadata.promptTokensDetails의 DOCUMENT(없으면 IMAGE — 구글 문서상 PDF 쪽은 IMAGE로 적힘) 값, 마지막 것(스트리밍 끝 조각)
+export function docTokens(res) {
+  const s = String(res ?? ""), pick = (mod) => { const all = [...s.matchAll(new RegExp(`\\{[^{}]*"modality"\\s*:\\s*"${mod}"[^{}]*\\}`, "g"))]; if (!all.length) return null; const m = all.at(-1)[0].match(/"tokenCount"\s*:\s*(\d+)/); return m ? Number(m[1]) : null; };
+  return pick("DOCUMENT") ?? pick("IMAGE");
+}
 // needUsage: 토큰이 적힌 기록만(표시용). 판정만 할 땐 false — 순정 RisuAI는 스트리밍 응답을 기록하지 않는다(신고 #54)
 export function readLogs(logs, since = 0, until = Infinity, needle = "", first = !!needle, needUsage = first) {
   let best = null, seen = 0;
@@ -111,5 +123,6 @@ export function readLogs(logs, since = 0, until = Infinity, needle = "", first =
   for (const l of Array.isArray(logs) ? logs : []) if (l && inTime(l) && String(l.body ?? "").includes(needle || MARKER) && !/\/cachedContents$/.test(String(l.url ?? "")) && ++seen && (!needUsage || usageIn(l.response).input != null || Number(l.status) >= 400) && (!best || (first ? l.timestamp < best.timestamp || (needUsage && usageIn(best.response).input == null) : l.timestamp > best.timestamp))) best = l;
   if (!best) return null;
   const bodyModel = modelIn(best.body);
-  return { model: bodyModel || (String(best.url ?? "").match(/\/models\/([^/:?]+)/)?.[1] ?? ""), gemini: GEM_CALL.test(String(best.url ?? "")) || /(^|\/)gemini/i.test(bodyModel) || GEN4_NAME.test(bodyModel) || geminiBody(best.body, String(best.url ?? "").match(/\/models\/([^/:?]+)/)?.[1] ?? bodyModel), ...usageExtra(best.response), ...usageIn(best.response), body: best.body, info: { host: String(best.url ?? "").match(/^https?:\/\/([^/:?]+)/)?.[1] ?? "", provider: String(best.response ?? "").match(/"provider"\s*:\s*"([^"\\]{1,60})"/)?.[1] ?? "", ...bodyOpts(best.body), seen, at: Number(best.timestamp), status: best.status ?? null, model: String(best.url ?? "").match(/\/models\/([^/:?]+)/)?.[1] ?? bodyModel, think: lastNum(best.response, "thoughtsTokenCount"), out: lastNum(best.response, "candidatesTokenCount"), tier: String(best.response ?? "").match(/"(?:trafficType|serviceTier)"\s*:\s*"([^"]+)"/)?.[1] ?? "", hasCacheField: /"cachedContentTokenCount"|"cached_tokens"|"cache_read_input_tokens"/.test(String(best.response ?? "")) } };
+  const docTok = docTokens(best.response);
+  return { at: Number.isFinite(Number(best.timestamp)) ? Number(best.timestamp) : null, model: bodyModel || urlModel(best.url), ...(docTok != null ? { docTok } : {}), router: OPENROUTER.test(String(best.url ?? "")), native: GEM_CALL.test(String(best.url ?? "")) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), gemini: GEM_CALL.test(String(best.url ?? "")) || /(^|\/)gemini/i.test(bodyModel) || GEN4_NAME.test(bodyModel) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), ...usageExtra(best.response), ...usageIn(best.response), body: best.body, info: { host: String(best.url ?? "").match(/^https?:\/\/([^/:?]+)/)?.[1] ?? "", provider: String(best.response ?? "").match(/"provider"\s*:\s*"([^"\\]{1,60})"/)?.[1] ?? "", ...bodyOpts(best.body), seen, at: Number(best.timestamp), status: best.status ?? null, model: (urlModel(best.url) || bodyModel), think: lastNum(best.response, "thoughtsTokenCount"), out: lastNum(best.response, "candidatesTokenCount"), tier: String(best.response ?? "").match(/"(?:trafficType|serviceTier)"\s*:\s*"([^"]+)"/)?.[1] ?? "", hasCacheField: /"cachedContentTokenCount"|"cached_tokens"|"cache_read_input_tokens"/.test(String(best.response ?? "")) } };
 }

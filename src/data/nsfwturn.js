@@ -13,8 +13,9 @@ import { randomZones, sexZones } from "../engine/zonegen.js";
 import { characterDocs, setUserNsfwNames, USER_NSFW_ID } from "../engine/usernsfw.js";
 import { genderOf, setGender, guessGender } from "../engine/gender.js";
 import { BODY_PARTS } from "../engine/humanitems.js";
-import { userAdultText } from "../engine/useradult.js";
-import { personaInfo } from "./profileseed.js";
+import { userAdultText, addStoryUserAdult } from "../engine/useradult.js";
+import { applyStoryAdult } from "../engine/adultseed.js";
+import { personaInfo, currentChatObj } from "./profileseed.js";
 
 const key = (v) => String(v ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const empty = () => ({ sexual: {}, axes: {}, pref: null, positions: [], seduction: null, humor: null, by: "ai", at: new Date().toISOString(), log: [] });
@@ -38,7 +39,14 @@ export function applyNsfwQueue(f, reports) {
     byDoc.get(doc.id).list.push(r);
   }
   const out = [];
+  // 12-06 대화에서 드러난 성적 욕망·이상성향 → 위키 인물 칸(나는 userAdult)에 바로. 그 칸의 무작위 줄은 빠진다
+  const AX = { sexual_desire: "성적 욕망", paraphilia: "이상성향" };
+  for (const r of reports ?? []) {
+    if (r?.kind !== "adultpref" || !/^\{\{user\}\}$/i.test(String(r.name ?? "").trim())) continue;
+    if (addStoryUserAdult(f, r.axis, r.text)) out.push({ name: "{{user}}", changed: [`${AX[r.axis]}: ${r.text}`] });
+  }
   for (const { doc, list } of byDoc.values()) {
+    for (const r of list.filter((x) => x.kind === "adultpref")) if (f.wiki && applyStoryAdult(f.wiki, doc.id, r.axis, r.text, { quote: r.quote, locks: f.adultLocks })) out.push({ name: doc.title, changed: [`${AX[r.axis]}: ${r.text}`] });
     f.nsfw ??= {};
     // 성별이 이야기에서 바뀌면 그 턴에 바로 바꾸고, 새 성별 부위 성감대가 하나도 없으면 1~2곳 채운다(예전 부위는 지우지 않고 숨김)
     const sx = list.filter((r) => r.kind === "sex").at(-1);
@@ -120,7 +128,7 @@ export async function applyNsfwTurn(memory, log = () => {}, info = null, api = n
   const cur = await memory.switches?.currentChat?.().catch?.(() => null);
   if (!cur) return 0;
   try { const ui = memory.flow?.runtime?.()?.wiki?.userIdentity; if (ui?.title) setUserNsfwNames([ui.title, ...(ui.aliases ?? []), ...((await memory.store.peekFolder?.(cur.chaId, cur.chatId).catch(() => null))?.userAliases ?? [])]); } catch { /* 이름 모름 → {{user}}만 */ }
-  let personaG = null; try { personaG = api ? guessGender((await personaInfo(api))?.desc) : null; } catch { personaG = null; }
+  let personaG = null; try { personaG = api ? guessGender((await personaInfo(api, await currentChatObj(memory, api)))?.desc) : null; } catch { personaG = null; }
   const gauge = await readGauge(api).catch(() => null);
   let out = [], drive = [], life = [], pruned = [], extra = [], zoned = [];
   await memory.store.updateFolder(cur.chaId, cur.chatId, (f) => { if (personaG) setGender(f, USER_NSFW_ID, personaG, { by: "persona" }); if (q.length) out = applyNsfwQueue(f, q);

@@ -11,7 +11,7 @@ import { refusalText, blockedError, isCensored, censorMessage } from "./refusal.
 import { plusStage1 } from "./storyplus.js";
 import { TEMP_RULE, hasTempName } from "./temprule.js";
 import { sideEntries } from "./memorytrust.js";
-import { sameKoreanPerson } from "./namekr.js";
+import { sameKoreanPerson, koGivenName } from "./namekr.js";
 import { scaleDelta } from "./gaugemult.js";
 import { PERSONALITY_AXES, LEGACY_AXES } from "./pot/people-profile.js";
 import { foldUserNames } from "./useralias.js";
@@ -127,7 +127,8 @@ async function ask(call, msgs, parse, { minimal = null, tries = 3 } = {}) {
 // 코어(modelcfg.LINES_AS_JSON)와 같은 글이지만 애드온만 내보내도 쓰이게 여기에도 둔다(코어 공유 모듈의 새 export에 기대지 않음).
 export const RECORDER_OUTPUT = 'OUTPUT FORMAT (final, overrides any other format note): return exactly one JSON object {"lines":["<line>","<line>"]} — each string is one line in the line format above. If nothing applies, return {"lines":[]}. No other keys, no markdown, no commentary.';
 export function recorderText(msgs, { front = "", back = "" } = {}) {
-  const body = msgs.map((m) => m.role === "system" ? m.content : m.role === "assistant" ? `# Your previous reply\n${m.content}` : `# DATA\n${m.content}`);
+  // 12-06 장기기억 PDF(보조 모델): DATA는 참고자료 표시로 감싼다 — 켜면 이 부분만 PDF로(지침·출력 형식은 글), 끄면 llm-client가 표시만 떼고 그대로 글로 보낸다
+  const body = msgs.map((m) => m.role === "system" ? m.content : m.role === "assistant" ? `# Your previous reply\n${m.content}` : `# DATA\n${REF_START}\n${m.content}\n${REF_END}`);
   return [front, ...body, RECORDER_OUTPUT, back].filter(Boolean).join("\n\n");
 }
 
@@ -186,7 +187,7 @@ export const CYCLE_STAGE1 = [
 ].join("\n");
 import { DRIVE_STAGE1, driveFrom } from "./scenedrive.js";
 import { TIE_STAGE1 } from "./ties.js";
-import { COLOR_STAGE1, EXTRA_STAGE1, MARK_STAGE1, CUM_STAGE1, STATUS_STAGE1, OUTFIT_STAGE1, WEATHER_STAGE1, COHABIT_STAGE1, extraFrom } from "./memextra.js";
+import { nk as exNk, COLOR_STAGE1, EXTRA_STAGE1, MARK_STAGE1, CUM_STAGE1, STATUS_STAGE1, OUTFIT_STAGE1, WEATHER_STAGE1, COHABIT_STAGE1, extraFrom } from "./memextra.js";
 import { RACE_STAGE1 } from "./races.js";   // 0.3.22 소문·목표·세계 문서·몸 흔적
 // addon-rebuild: 채팅별 성인 프로필(체위·장소·성적 수치) 변화 — 성인 항목이 켜졌을 때만 1단계에 줄 두 개를 더 받는다. 대부분의 턴엔 아무 줄도 없다.
 // 2.2.30: 성적인 장면인지(성인 줄을 다 물을지) — 글에 성적 행위·노출·애무 낱말이 있으면. 놓치면 그 턴 체위·약점 기록만 빠지고 욕구·피로는 늘 묻는다
@@ -212,6 +213,7 @@ export const NSFW_STAGE1 = [
   "",
   "Sexual profile tracking is on — ALSO write these lines only when newest clearly shows it (most replies have none):",
   "taste|Name|like or dislike|position, place or play|its plain Korean name|exact quote      a character newly shows liking or disliking a specific sex position, place to have sex or kind of play",
+  "kinkof|Name|desire or kink|one short Korean sentence|exact quote      a LASTING sexual preference (desire: what they like in bed) or fetish/paraphilia (kink) of this character that newest or the user message states outright or clearly shows as their own taste — not a one-off act, never guessed from personality",
   "sexval|Name|eroticInterest, sexualSpontaneity, sexualOpenness or sexualMomentum|+1..+10 or -1..-10|exact quote      a clear change in that sexual trait shown in newest",
   "act|Name|partner|sex, climax, kiss or touch|Korean positions/plays used, comma separated or none|times      one per character and partner; times = how many times in this reply (use the number written in newest or the user message, e.g. 세 번·3회 → 3; default 1)",
   "sleep|Name",
@@ -273,6 +275,7 @@ export function nsfwFrom(raw, known = []) {
     const name = canonName(String(f[1] ?? "").trim(), known); if (!name) continue;   // {{user}} 줄도 받는다 — 유저 칸(actor:user)에 저장
     if (tag === "taste" && f[3]) { const k = /^(position|place|play|체위|장소|플레이)$/i.test(f[3]) && f[4] ? f[3] : "", lab = k ? f[4] : f[3], q = k ? f[5] : f[4];   // 예전 줄(갈래 없음)도 읽는다
       out.push({ kind: "taste", posKind: k, name, preference: /dislike|싫/i.test(f[2] ?? "") ? "disliked" : "preferred", label: lab.slice(0, 60), quote: (q ?? "").slice(0, 160) }); }
+    else if (tag === "kinkof" && f[3] && String(f[4] ?? "").trim()) out.push({ kind: "adultpref", name, axis: /kink|para|이상|페티/i.test(f[2] ?? "") ? "paraphilia" : "sexual_desire", text: f[3].slice(0, 160), quote: String(f[4]).slice(0, 160) });   // 12-06 대화에서 드러난 성적 욕망·이상성향
     else if (tag === "sexval" && f[2] && f[3]) out.push({ kind: "sexval", name, key: f[2], delta: Number(String(f[3]).replace(/[^\d+-]/g, "")), quote: (f[4] ?? "").slice(0, 160) });
     else if (tag === "act" && f[3]) { const a = String(f[3]).toLowerCase(), act = /sex|관계|섹스/.test(a) ? "sex" : /climax|절정|사정|오르가/.test(a) ? "climax" : /kiss|키스/.test(a) ? "kiss" : "touch";
       out.push({ kind: "act", name, partner: canonName(String(f[2] ?? "").trim(), known) || String(f[2] ?? "").trim(), act, labels: String(f[4] ?? "").split(/[,，、·]/).map((x) => x.trim()).filter((x) => x && !/^(none|없음|-)$/i.test(x) && !/^\d+\s*(?:번|회|times?)?$/i.test(x)).slice(0, 4), times: actTimes(f[5] || (/^\s*\d+\s*(?:번|회|times?)?\s*$/i.test(f[4] ?? "") ? f[4] : "")) }); }   // 체위 칸을 비우고 횟수를 앞당겨 적어도 횟수로
@@ -319,11 +322,13 @@ export function isUserNameLike(name, userNames = []) {
   return userNames.filter(Boolean).some((u) => { const uk = nk(u); return uk && (uk === k || uk === k2 || nk(stripHon(u)) === k2 || (k2.length >= 2 && uk.length >= 2 && sameKoreanPerson(stripHon(name), stripHon(u)))); });
 }
 export const MAX_PEOPLE = 6;
-export const GROUP_MAX = 3;   // 2.1.4: 한 번에 묻는 인물 수
+export const GROUP_MAX = 3;
+// 12-06 한 번에 묻기(개요 + 인물 기록): 1단계 줄 뒤에 같은 답 안에서 인물 블록을 이어 쓰게 하는 연결 지침(늘 같은 글)
+export const ONESHOT_BRIDGE = "PART 2 — continue in the SAME reply, after ALL part-1 lines (part-1 lines never start with @|). The user message also has `people`: characters with stored cards. For them write the character blocks described below. Put every @| block after the last part-1 line. The final OUTPUT FORMAT note applies to the whole reply (part-1 lines and blocks together in one lines list).";   // 2.1.4: 한 번에 묻는 인물 수
 const names = (chunk) => chunk.map((t) => t.name).join("·");
 // dusk: runner.prepareLatest().input (없으면 null). 반환 { stage1, people:[{name, ref, isNew, lines}] }
 // cast(name, aliases) → bool: 로어북에 있는 인물만 새로 만들기(설정 '로어북에 있는 인물만 새로 기록'). 없으면 막지 않는다. 이미 위키에 있는 인물은 묻지 않고 통과.
-export async function recordTurn(call, run, { dusk = null, light = false, beliefs = false, cache = null, auto = null, cast = null, important = null, colored = null, plus = null, group = false, cycle = false, userWoman = false, nsfw = false, world = false, status = false, outfit = false, weather = false, race = false, onWarn = () => {} } = {}) {
+export async function recordTurn(call, run, { dusk = null, light = false, beliefs = false, cache = null, auto = null, cast = null, important = null, colored = null, raced = null, plus = null, group = false, wide = false, cycle = false, userWoman = false, nsfw = false, world = false, status = false, outfit = false, weather = false, race = false, onWarn = () => {} } = {}) {
   const source = run.rp, known0 = knownOf(run, dusk?.known ?? []);
   const known = knownInText(known0, [run.recent, source].join("\n"));
   const meDoc = (d) => [d.title, ...(d.aliases ?? [])].some((n) => /^\{\{user\}\}$/i.test(String(n ?? "").trim()));
@@ -340,56 +345,11 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   // 2.4.0 새 기능 줄(뒷이야기·다음 행동·사람다움 …): 켠 것만. '세계 탭'이 꺼져 있으면 목표 줄도 여기서
   const plusLines = plus ? plusStage1(plus, { goalLine: !world }) : "";
   const noColor = Array.isArray(colored) ? known.filter((k) => !/^\{\{user\}\}$/i.test(k.name) && !colored.includes(nk(k.name))).map((k) => k.name).slice(0, 6) : null;   // 0.3.22 소문·목표·세계 문서는 설정 ‘세계 탭’(기본 꺼짐)   // 성인 항목이면 장면 판단 줄도(Erosync 장면 판단 대신, 추가 호출 없음)
-  let stage1 = cache?.get(ckey) ?? null;
-  if (!stage1) {
-    const payload = { ...(noColor?.length ? { noColor } : {}), bot: dusk?.bot ?? "", known: known.map((p) => ({ name: p.name, ...(p.aliases?.length ? { aliases: p.aliases.slice(0, 6) } : {}), ...(p.state ? { state: p.state } : {}), ...(p.last ? { last: cut(p.last, 60) } : {}) })), previousScene: dusk?.previousScene ?? null, ...(openItems.length ? { openItems } : {}), ...(dusk?.storyDate ? { storyDate: dusk.storyDate } : {}), recent: tail(run.recent || (dusk?.recent ?? []).join("\n"), RECENT_MAX), ...(run.user ? { userInput: cut(run.user, 2000) } : {}), newest: source.slice(0, 8000) };
-    // 신고 #98: {{user}}가 낀 성인 장면에서 1단계가 빈 답으로만 실패했다(내 입력까지 데이터에 들어가 제공자 필터에 걸린 것으로 보임) → 빈 답으로 끝나면 내 입력을 빼고 한 번 더
-    const sys1 = LINES_STAGE1_NO_TIE + (hasTempName(known) ? "\n" + TEMP_RULE : "") + extra + plusLines + (noColor ? COLOR_STAGE1 : "");
-    const ask1 = (pl, tries) => ask(call, [{ role: "system", content: sys1 }, { role: "user", content: JSON.stringify(pl) }], parse1, { minimal: LINES_STAGE1_MIN + extra, ...(tries ? { tries } : {}) });
-    const parse1 = (raw) => {
-      let lines = parseLines(raw); if (!lines.length) return null;
-      raw = fold(raw);   // 신고 #12 나의 이름(영문·한글 읽기)을 {{user}}로 모은다
-      lines = parseLines(raw);   // 신고 #10: JSON {"lines":[…]} 답이면 성인·사람다움·세계·장면 판단 줄이 전부 버려졌다(parseLines·월경만 JSON을 풀어 읽었다)
-      const got = fromStage1(lines, { known, source, openIds });
-      // addon-rebuild: women| 줄이 있었는지 — 없으면 '모델이 월경 줄을 빠뜨림', 있으면 '여성이 없다고 보고'로 구분한다
-      if (cycle) { got.cycle = cycleFrom(raw, known, Math.random, { user: userWoman }); got.cycleDeclared = /(^|\n)\s*(?:[-*•>]+\s*)?women\s*[|｜¦]/i.test(String(raw ?? "")) || got.cycle.length > 0; }
-      got.human = humanFrom(raw, known, HUMAN_TRAITS);
-      got.extra = extraFrom(raw, (n) => canonName(String(n ?? "").trim(), known) || String(n ?? "").trim(), { marks: nsfw, world, goals: !!plus && plus.goalAct !== "off", status, outfit, weather, cohabit: cycle, race });
-      if (nsfw) { got.nsfw = nsfwFrom(raw, known); got.drive = driveFrom(raw, (n) => { const c = canonName(String(n ?? "").trim(), known); return c && c !== "{{user}}" ? c : (/\{\{user\}\}/i.test(String(n)) ? "{{user}}" : ""); }); }
-      return got.scene || got.people.length ? got : null;
-    };   // 2.2.8: 짧은 지침 재시도에도 월경 줄(빠지면 그 턴만 월경 보고가 비었다)
-    try { stage1 = await ask1(payload); }
-    catch (e) { if (!(e?.code === "recorder-format" && e.empty && payload.userInput)) throw e; const { userInput: _drop, ...rest } = payload; void _drop; stage1 = await ask1(rest, 2); }
-    stage1.states ??= []; stage1.fresh ??= []; stage1.open ??= { add: [], close: [] };   // 예전 코어(fromStage1)와 섞여도 깨지지 않게
-    cache?.set(ckey, stage1);
-  }
-  // 2단계 대상: 이번 묶음에서 쓸 수 있는 기존 문서 + (만들 수 있으면) 새 인물. 중요도 순으로 최대 MAX_PEOPLE.
-  const byName = new Map(run.docs.map((d) => [nk(d.title), d]));
-  for (const d of run.docs) for (const a of d.aliases ?? []) if (!byName.has(nk(a))) byName.set(nk(a), d);
-  const userKeys = new Set(["{{user}}", ...run.userNames].map(nk));
-  const imp = (e) => Math.max(e.p ?? 0, e.s ?? 0, e.r ?? 0);
-  const seen = new Set(), targets = [], skipped = [];
-  for (const e of [...stage1.people].sort((x, y) => imp(y) - imp(x))) {
-    if (e.extra) continue;   // 2.2.2 추가 사실(fact) 줄은 인물 카드 대상이 아니다
-    const k = nk(e.name); if (seen.has(k) || userKeys.has(k) || (!byName.has(k) && isUserNameLike(e.name, run.userNames))) continue; seen.add(k);   // 기존 인물 문서 이름이 아니면서 유저 이름과 같은 사람이면 새로 만들지 않는다
-    const doc = byName.get(k) ?? null;
-    if (doc ? !doc.writable : !run.allowCreate) continue;
-    if (!doc && imp(e) < 1 && !stage1.fresh.some((f) => nk(f.name) === k)) continue;   // 새 인물은 한 일이 있을 때만
-    if (!doc && cast && !cast(e.name, [])) { skipped.push(e.name); continue; }   // 로어북에 없는 새 인물(지나가는 점원 등)
-    targets.push({ name: doc?.title ?? e.name, doc, act: e.act });
-  }
+  const noRace = race && Array.isArray(raced) ? known.filter((k) => !/^\{\{user\}\}$/i.test(k.name) && !raced.includes(exNk(k.name))).map((k) => k.name).slice(0, 8) : null;   // 12-06 종족이 아직 없는 인물
   // 신고 #81 중요 인물(인물 위키의 ‘⭐ 중요 인물’): 로어북 인물처럼 강조한다 — 이번 글에 이름이 나오면 1단계가 빠뜨려도 묻고,
   // 인원 상한보다 먼저 자리를 잡고, 묶지 않고 혼자 자세히 묻는다.
   const impKeys = new Set((Array.isArray(important) ? important : []).map(nk).filter(Boolean));
   const isImp = (t) => !!t.doc && impKeys.has(nk(t.doc.title));
-  if (impKeys.size) {
-    for (const d of run.docs) {
-      if (!d.writable || !impKeys.has(nk(d.title)) || seen.has(nk(d.title))) continue;
-      if (![d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").trim().length >= 2 && source.includes(String(n).trim()))) continue;
-      seen.add(nk(d.title)); targets.push({ name: d.title, doc: d, act: "" });
-    }
-    targets.sort((a, b) => Number(isImp(b)) - Number(isImp(a)));
-  }
   // 3.0.8 가벼운 지침 자동 전환: 전체 지침(줄 종류 20여 개)으로 형식 오류가 나면 그 인물을 가벼운 지침으로 한 번 더 묻고,
   // 이 응답의 남은 인물도 가벼운 지침으로 묻는다. auto(호출한 쪽이 들고 있는 상태)가 있으면 두 응답 연속 전환 시 다음 10번은 처음부터 가볍게.
   // 가벼운 지침은 속마음·갈등·추억·비밀·평가 등 깊은 칸을 묻지 않는다 — 저장된 값은 그대로 남는다. 사용자가 '가벼운 모델'을 켰으면 그대로 따른다.
@@ -417,7 +377,7 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
     const mine = (arr) => (arr ?? []).filter((x) => JSON.stringify(x).includes(t.name));
     const miss = missingOf(t); if (miss.includes("axes")) AXES_ASKED.set(nk(t.name), (AXES_ASKED.get(nk(t.name)) ?? 0) + 1);
     while (AXES_ASKED.size > 500) AXES_ASKED.delete(AXES_ASKED.keys().next().value);
-    return { focus: t.name, known: known.map((p) => p.name), card: cardOf(t.doc), ...(miss.length ? { missing: miss } : {}), ...(run.user ? { userInput: cut(run.user, 2000) } : {}), overview: { scene: stage1.scene?.sum ?? "", act: t.act ?? "" }, ...(mine(dusk?.emoState).length ? { emoState: mine(dusk.emoState) } : {}), ...(mine(dusk?.talkState).length ? { talkState: mine(dusk.talkState) } : {}), newest: focusText(source, t.name, 3000) };
+    return { focus: t.name, known: known.map((p) => p.name), card: cardOf(t.doc), ...(miss.length ? { missing: miss } : {}), ...(run.user ? { userInput: cut(run.user, 2000) } : {}), overview: { scene: stage1?.scene?.sum ?? "", act: t.act ?? "" }, ...(mine(dusk?.emoState).length ? { emoState: mine(dusk.emoState) } : {}), ...(mine(dusk?.talkState).length ? { talkState: mine(dusk.talkState) } : {}), newest: focusText(source, t.name, 3000) };
   };
   const runOne = async (t) => {
     const isNew = !t.doc, payload = payloadOf(t);
@@ -443,13 +403,92 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
       return new Map([...m].map(([n, block]) => [n, isNoneReply(block) ? [] : parseLines(block)]));
     }, { tries: 2 });
   };
-  const list = source.trim().length >= 40 ? targets.slice(0, cap) : [];
-  const capped = source.trim().length >= 40 ? targets.slice(cap).map((t) => t.name) : [];   // 2.1.5: 인원 상한으로 이번엔 묻지 않은 인물(envelope에서 '변화 없음'으로 채운다)
   const canGroup = group && typeof linesStage2Group === "function" && typeof splitGroupReply === "function";
+  let stage1 = cache?.get(ckey) ?? null; let oneshot = null;
+  if (!stage1) {
+    const payload = { ...(noColor?.length ? { noColor } : {}), ...(noRace?.length ? { noRace } : {}), bot: dusk?.bot ?? "", known: known.map((p) => ({ name: p.name, ...(p.aliases?.length ? { aliases: p.aliases.slice(0, 6) } : {}), ...(p.state ? { state: p.state } : {}), ...(p.last ? { last: cut(p.last, 60) } : {}) })), previousScene: dusk?.previousScene ?? null, ...(openItems.length ? { openItems } : {}), ...(dusk?.storyDate ? { storyDate: dusk.storyDate } : {}), recent: tail(run.recent || (dusk?.recent ?? []).join("\n"), RECENT_MAX), ...(run.user ? { userInput: cut(run.user, 2000) } : {}), newest: source.slice(0, 8000) };
+    // 신고 #98: {{user}}가 낀 성인 장면에서 1단계가 빈 답으로만 실패했다(내 입력까지 데이터에 들어가 제공자 필터에 걸린 것으로 보임) → 빈 답으로 끝나면 내 입력을 빼고 한 번 더
+    const sys1 = LINES_STAGE1_NO_TIE + (hasTempName(known) ? "\n" + TEMP_RULE : "") + extra + plusLines + (noColor ? COLOR_STAGE1 : "");
+    const ask1 = (pl, tries) => ask(call, [{ role: "system", content: sys1 }, { role: "user", content: JSON.stringify(pl) }], parse1, { minimal: LINES_STAGE1_MIN + extra, ...(tries ? { tries } : {}) });
+    // 신고 #110: 1단계가 {"lines":[]}(지침상 '해당 없음')만 내면 형식 오류로 3번 묻고 기록 전체가 실패했다 → 한 번 더 물어도 비면 '이번 응답엔 기록할 것 없음'으로 받는다
+    let none1 = 0;
+    const parse1 = (raw) => {
+      if (isNoneReply(raw) && ++none1 >= 2) { const got = fromStage1([], { known, source, openIds }); got.none = true; got.people ??= []; return got; }
+      let lines = parseLines(raw); if (!lines.length) return null;
+      raw = fold(raw);   // 신고 #12 나의 이름(영문·한글 읽기)을 {{user}}로 모은다
+      lines = parseLines(raw);   // 신고 #10: JSON {"lines":[…]} 답이면 성인·사람다움·세계·장면 판단 줄이 전부 버려졌다(parseLines·월경만 JSON을 풀어 읽었다)
+      const got = fromStage1(lines, { known, source, openIds });
+      // addon-rebuild: women| 줄이 있었는지 — 없으면 '모델이 월경 줄을 빠뜨림', 있으면 '여성이 없다고 보고'로 구분한다
+      if (cycle) { got.cycle = cycleFrom(raw, known, Math.random, { user: userWoman }); got.cycleDeclared = /(^|\n)\s*(?:[-*•>]+\s*)?women\s*[|｜¦]/i.test(String(raw ?? "")) || got.cycle.length > 0; }
+      got.human = humanFrom(raw, known, HUMAN_TRAITS);
+      got.extra = extraFrom(raw, (n) => canonName(String(n ?? "").trim(), known) || String(n ?? "").trim(), { marks: nsfw, world, goals: !!plus && plus.goalAct !== "off", status, outfit, weather, cohabit: cycle, race });
+      if (nsfw) { got.nsfw = nsfwFrom(raw, known); got.drive = driveFrom(raw, (n) => { const c = canonName(String(n ?? "").trim(), known); return c && c !== "{{user}}" ? c : (/\{\{user\}\}/i.test(String(n)) ? "{{user}}" : ""); }); }
+      return got.scene || got.people.length ? got : null;
+    };   // 2.2.8: 짧은 지침 재시도에도 월경 줄(빠지면 그 턴만 월경 보고가 비었다)
+    // 12-06 한 번에(wide — 장기기억 PDF 켬, 사용자: 합칠 수 있는 건 다 합치자): 개요(1단계)와 이번 글에 이름이 나온 기존 인물 기록을 한 호출로.
+    // 못 읽으면 예전처럼 개요 → 인물 묶음. 새 인물(카드 없음)·답에 없는 1단계 인물은 아래 묶음 길로 따로 묻는다.
+    if (wide && canGroup && source.trim().length >= 40) {
+      const cands = [];
+      for (const d of run.docs) {
+        if (cands.length >= cap || !d.writable || meDoc(d)) continue;
+        if (![d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").trim().length >= 2 && source.includes(String(n).trim()))) continue;
+        cands.push({ name: d.title, doc: d, act: "" });
+      }
+      if (cands.length) {
+        const names = cands.map((t) => t.name);
+        const peoplePl = cands.map((t) => { const p = payloadOf(t); delete p.focus; delete p.known; delete p.newest; delete p.overview; delete p.userInput; return { name: t.name, ...p }; });
+        const sysOne = sys1 + "\n\n" + ONESHOT_BRIDGE + "\n" + linesStage2Group({ light: lite, beliefs, wiki: true, anyNew: false, extraLines: [...deepMenu(run), ...startLine(run)], fillLines: fillOf() });
+        try {
+          oneshot = await ask(call, [{ role: "system", content: sysOne }, { role: "user", content: JSON.stringify({ ...payload, people: peoplePl }) }], (raw) => {
+            const ls = plainLines(raw).split(/\r?\n/), at = ls.findIndex((l) => /^\s*(?:[-*•>]+\s*)?@\s*[|｜¦:]/.test(l));
+            if (at < 0) return null;
+            const s1 = parse1(ls.slice(0, at).join("\n")); if (!s1) return null;
+            const m = splitGroupReply(fold(ls.slice(at).join("\n")), names); if (!m) return null;
+            return { stage1: s1, names, blocks: new Map([...m].map(([n, b]) => [n, isNoneReply(b) ? [] : parseLines(b)])) };
+          }, { tries: 2 });
+          stage1 = oneshot.stage1;
+        } catch (e) { if (e?.code === "model-aborted" || e?.name === "AbortError" || /중지/.test(String(e?.message ?? "")) || e?.code === "recorder-refused" || e?.code === "recorder-censored") throw e; onWarn(names.join(", "), e); oneshot = { failed: true, names: [], blocks: new Map(), why: cut(String(e?.message ?? e), 120) }; }
+      }
+    }
+    if (!stage1) try { stage1 = await ask1(payload); }
+    catch (e) { if (!(e?.code === "recorder-format" && e.empty && payload.userInput)) throw e; const { userInput: _drop, ...rest } = payload; void _drop; stage1 = await ask1(rest, 2); }
+    stage1.states ??= []; stage1.fresh ??= []; stage1.open ??= { add: [], close: [] };   // 예전 코어(fromStage1)와 섞여도 깨지지 않게
+    cache?.set(ckey, stage1);
+  }
+  // 2단계 대상: 이번 묶음에서 쓸 수 있는 기존 문서 + (만들 수 있으면) 새 인물. 중요도 순으로 최대 MAX_PEOPLE.
+  const byName = new Map(run.docs.map((d) => [nk(d.title), d]));
+  for (const d of run.docs) for (const a of d.aliases ?? []) if (!byName.has(nk(a))) byName.set(nk(a), d);
+  const userKeys = new Set(["{{user}}", ...run.userNames].map(nk));
+  const imp = (e) => Math.max(e.p ?? 0, e.s ?? 0, e.r ?? 0);
+  const seen = new Set(), targets = [], skipped = [];
+  for (const e of [...stage1.people].sort((x, y) => imp(y) - imp(x))) {
+    if (e.extra) continue;   // 2.2.2 추가 사실(fact) 줄은 인물 카드 대상이 아니다
+    const k = nk(e.name); if (seen.has(k) || userKeys.has(k) || (!byName.has(k) && isUserNameLike(e.name, run.userNames))) continue; seen.add(k);   // 기존 인물 문서 이름이 아니면서 유저 이름과 같은 사람이면 새로 만들지 않는다
+    const doc = byName.get(k) ?? null;
+    if (doc ? !doc.writable : !run.allowCreate) continue;
+    if (!doc && imp(e) < 1 && !stage1.fresh.some((f) => nk(f.name) === k)) continue;   // 새 인물은 한 일이 있을 때만
+    if (!doc && cast && !cast(e.name, [])) { skipped.push(e.name); continue; }   // 로어북에 없는 새 인물(지나가는 점원 등)
+    targets.push({ name: doc?.title ?? e.name, doc, act: e.act });
+  }
+  if (impKeys.size) {
+    for (const d of run.docs) {
+      if (!d.writable || !impKeys.has(nk(d.title)) || seen.has(nk(d.title))) continue;
+      if (![d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").trim().length >= 2 && source.includes(String(n).trim()))) continue;
+      seen.add(nk(d.title)); targets.push({ name: d.title, doc: d, act: "" });
+    }
+    targets.sort((a, b) => Number(isImp(b)) - Number(isImp(a)));
+  }
+  const list0 = source.trim().length >= 40 ? targets.slice(0, cap) : [];
+  // 12-06 한 번에 물은 인물은 그 답을 쓰고(답에 없으면 '새로 확인된 것 없음'), 나머지만 아래에서 묻는다
+  const oneKeys = new Set((oneshot?.names ?? []).map(nk));
+  for (const t of list0) if (oneKeys.has(nk(t.name))) people.push({ ...t, isNew: !t.doc, lines: oneshot.blocks.get(t.name) ?? oneshot.blocks.get(oneshot.names.find((n) => nk(n) === nk(t.name))) ?? [] });
+  const list = list0.filter((t) => !oneKeys.has(nk(t.name)));
+  const capped = source.trim().length >= 40 ? targets.slice(cap).map((t) => t.name) : [];   // 2.1.5: 인원 상한으로 이번엔 묻지 않은 인물(envelope에서 '변화 없음'으로 채운다)
   for (let i = 0; i < list.length;) {
-    if (isImp(list[i])) { await runOne(list[i++]); continue; }   // 중요 인물은 혼자 자세히
-    const rest = list.slice(i).filter((t) => !isImp(t));
-    const chunk = canGroup ? rest.slice(0, GROUP_MAX) : [list[i]];
+    // 12-06 wide(장기기억 PDF 켬 — 보조 모델이 Gemini 3, 사용자: 똑똑한 모델이니 호출 수를 줄이자): 인물 전원(최대 MAX_PEOPLE, 중요 인물 포함)을 한 번에
+    if (!wide && isImp(list[i])) { await runOne(list[i++]); continue; }   // 중요 인물은 혼자 자세히
+    const rest = wide ? list.slice(i) : list.slice(i).filter((t) => !isImp(t));
+    const chunk = canGroup ? rest.slice(0, wide ? MAX_PEOPLE : GROUP_MAX) : [list[i]];
     i += chunk.length;
     if (chunk.length < 2) { await runOne(chunk[0]); continue; }
     let got = null;
@@ -467,7 +506,9 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
     else if (switched) { auto.streak = (auto.streak ?? 0) + 1; if (auto.streak >= 2) { auto.hold = 3; auto.streak = 0; } }
     else if (people.length) auto.streak = 0;
   }
-  return { stage1, people, known, source, context: [run.user, run.recent].filter(Boolean).join("\n"), lightAuto, skipped, capped };
+  // 12-06 한 번에 기록 결과(전체 기록에 남김): 물은 인물, 답에 블록이 없던 인물, 형식이 깨져 예전 길로 간 경우
+  const one = oneshot ? { asked: oneshot.names, missing: oneshot.failed ? [] : oneshot.names.filter((n) => !oneshot.blocks.has(n)), ...(oneshot.failed ? { failed: true, why: oneshot.why } : {}) } : null;
+  return { stage1, people, known, source, context: [run.user, run.recent].filter(Boolean).join("\n"), lightAuto, skipped, capped, ...(one ? { oneshot: one } : {}) };
 }
 
 // ── ③ 줄 → 리수폿 응답(envelope) ──
@@ -511,8 +552,25 @@ export function buildEnvelope(run, rec) {
   const userKeys = new Set(["{{user}}", ...run.userNames].map(nk));
   // 이번 응답에서 새로 만드는 인물에게 먼저 new: 참조를 준다(다른 인물의 말투·감정 대상이 될 수 있어서)
   let n = 0;
-  for (const p of people) { const fresh = run.docs.find((d) => nk(d.title) === nk(p.name) || (d.aliases ?? []).some((a) => nk(a) === nk(p.name))); if (fresh) { p.doc = fresh; p.isNew = false; } }   // 다시 쓴 결과여도 지금 위키 기준으로
-  for (const p of people) if (p.isNew && !refOf.has(nk(p.name))) { p.ref = slug(++n); refOf.set(nk(p.name), p.ref); } else p.ref = p.doc?.ref ?? refOf.get(nk(p.name));
+  for (const p of people) { const fresh = run.docs.find((d) => nk(d.title) === nk(p.name) || (d.aliases ?? []).some((a) => nk(a) === nk(p.name))); if (fresh) { p.doc = fresh; p.isNew = false; } }
+  // 12-06 성+이름·이름만 중복(예원·백예원): 지금 위키에 성만 다른 같은 사람이 딱 하나면 그 문서로, 같은 응답의 새 인물끼리면 하나로 합친다.
+  //       새 문서 제목은 성을 뺀 이름, 성+이름은 별칭으로 둔다(사용자 요청)
+  for (const p of people) if (p.isNew) {
+    const hit = run.docs.filter((d) => [d.title, ...(d.aliases ?? [])].some((x) => sameKoreanPerson(x, p.name)));
+    if (hit.length === 1) { p.doc = hit[0]; p.isNew = false; }
+  }
+  for (let i = 0; i < people.length; i++) {
+    const a = people[i]; if (!a?.isNew) continue;
+    for (let j = i + 1; j < people.length; j++) {
+      const b = people[j]; if (!b?.isNew || !(nk(koGivenName(a.name)) === nk(koGivenName(b.name)) && (nk(a.name) === nk(b.name) || sameKoreanPerson(a.name, b.name)))) continue;
+      const [keep, drop] = nk(a.name).length >= nk(b.name).length ? [a, b] : [b, a];   // 줄 찾기·상태는 성+이름 쪽 이름으로
+      keep.lines = [...(keep.lines ?? []), ...(drop.lines ?? []).filter((x) => !(keep.lines ?? []).some((y) => y.tag === x.tag && JSON.stringify(y.f) === JSON.stringify(x.f)))];
+      keep.alsoNames = [...new Set([...(keep.alsoNames ?? []), drop.name])];
+      if (keep.failed && !drop.failed) delete keep.failed;
+      people.splice(people.indexOf(drop), 1); if (drop === a) { i--; break; } j--;
+    }
+  }   // 다시 쓴 결과여도 지금 위키 기준으로
+  for (const p of people) if (p.isNew && !refOf.has(nk(p.name))) { p.ref = slug(++n); for (const x of [p.name, koGivenName(p.name), ...(p.alsoNames ?? [])]) if (!refOf.has(nk(x))) refOf.set(nk(x), p.ref); } else p.ref = p.doc?.ref ?? refOf.get(nk(p.name));
   const targetRef = (name) => { const c = canonName(name, known); const k = nk(c); if (!k) return null; if (userKeys.has(k) || c === "{{user}}" || (!refOf.has(k) && isUserNameLike(c, run.userNames))) return "actor:user"; return refOf.get(k) ?? null; };
   const entry = (doc, slot, targets, text, reason, { fresh = false } = {}) => {
     if (!slotOn(slot) || !text) return null;
@@ -629,7 +687,10 @@ export function buildEnvelope(run, rec) {
       peopleOps.push({ document_ref: p.ref, operation: "observe", axis, direction: up ? "increase" : "decrease", pattern: `${TRAIT_LABEL[axis]} ${up ? "높아지는" : "낮아지는"} 모습`, strength: [30, 60, 90][n - 1], confidence: 70, scene_key: String(run.requestRef ?? "").slice(0, 160) || "scene", evidence_refs: ["source:rp"], evidence_quote: q, reason: `${p.name}: 이번 응답에서 ${TRAIT_LABEL[axis]}이(가) ${up ? "높게" : "낮게"} 드러남` });
     }
     if (p.isNew) {
-      docs.push({ document_ref: p.ref, operation: "create", type: "character", title: p.name, aliases_add: [], aliases_remove: [], tags_add: [], tags_remove: [], event_context: null, entries });
+      // 마리아·소피아처럼 첫 글자가 성과 같은 외국 이름을 자르지 않게: 이름만(성 없이) 부른 곳이 본문에 있거나 같은 응답에 이름만으로도 나왔을 때만
+      const given = koGivenName(p.name), calledBare = given !== p.name && ((p.alsoNames ?? []).some((x) => nk(x) === nk(given)) || new RegExp(`(^|[^가-힣])${given}`).test(String(run.rp ?? "").split(p.name).join(" ")));
+      const title = calledBare ? given : p.name, also = [...new Set([p.name, ...(p.alsoNames ?? [])])].filter((x) => nk(x) !== nk(title));
+      docs.push({ document_ref: p.ref, operation: "create", type: "character", title, aliases_add: also, aliases_remove: [], tags_add: [], tags_remove: [], event_context: null, entries });
     } else if (entries.length) docs.push({ document_ref: p.ref, operation: "update", type: "character", title: null, aliases_add: [], aliases_remove: [], tags_add: [], tags_remove: [], event_context: null, entries });
     else if (!metricOps.some((x) => x.document_ref === p.ref)) issues.push({ code: "no_canonical_change", document_ref: p.ref, detail: p.failed ? "Dusk 기록기: 세부 분석 실패로 이번에는 바꾸지 않음" : "Dusk 기록기: 이번 응답에서 새로 확인된 변화 없음" });
   }

@@ -4,8 +4,10 @@
 import { listen, removeWith } from "../data/domlisten.js";
 import { onAiChange, activeCount, activeTasks, stopAll } from "../engine/aistop.js";
 
+// 크기를 모르는 곳(시험·옛 판)은 보이는 것으로 친다
+var frameShown = (w) => { const a = w?.innerWidth, b = w?.innerHeight; return typeof a !== "number" || typeof b !== "number" || (a > 0 && b > 0); };
 var ATTR = "x-dusk-ai-stop";
-var STYLE = "position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px));z-index:2147483000;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px 0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(28,28,34,.94);color:#fff;font:700 13px/1 Inter,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer;";
+var STYLE = "position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(76px,calc(env(safe-area-inset-bottom) + 76px));z-index:2147483600;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px 0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(28,28,34,.94);color:#fff;font:700 13px/1 Inter,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer;";
 var SQ = "display:inline-block;width:10px;height:10px;border-radius:2px;background:#ff6b6b;";
 var TXT = "max-width:min(56vw,280px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
 var SUB = "font-weight:500;opacity:.75;";
@@ -17,7 +19,8 @@ export function stopText(list = activeTasks()) {
 
 export function createAiStopButton(api, { getCtx = () => null, delayMs = 400, doc = globalThis.document, scheduler = globalThis } = {}) {
   let inWin = null, host = null, hostBusy = false, denied = false, timer = null, poll = null;
-  const windowOpen = () => { const r = getCtx()?.root; return !!r && !r.hidden; };
+  // 모바일: 리스가 창을 숨기면(뒤로 가기·바깥 누름) root.hidden은 그대로인데 iframe 크기가 0이 된다 → 창 안 버튼이 안 보였다. 크기도 본다
+  const windowOpen = () => { const r = getCtx()?.root; return !!r && !r.hidden && frameShown(doc?.defaultView ?? globalThis); };
   const onStop = () => {
     const n = stopAll();
     try { getCtx()?.toast?.(n ? "생성을 중지했어요" : "멈출 AI 작업이 없어요"); } catch { /* 알림 없이 */ }
@@ -56,15 +59,15 @@ export function createAiStopButton(api, { getCtx = () => null, delayMs = 400, do
         const body = await root.querySelector("body") || root;
         const b = await root.createElement("button");
         await b.setAttribute(ATTR, "1");
-        await b.setAttribute("aria-label", "Dusk AI 생성 중지");
+        // 리스는 x- 아닌 속성(aria-label·title)을 거절한다(신고 #3) — 예전엔 여기서 던져 리스 화면 버튼이 끝내 안 떴다
         await b.setStyleAttribute(STYLE);
         await listen(b, "click", onStop, hostOffs);
         await body.appendChild(b);
         host = b;
       }
       const t = stopText();
-      await host.setTextContent(`■ ${t.main}${t.sub ? ` · ${t.sub}` : ""}`);
-      try { await host.setAttribute("title", t.all ? `지금 하는 작업: ${t.all}` : ""); } catch { /* title 없이 */ }
+      const label = `■ ${t.main}${t.sub ? ` · ${t.sub}` : ""}`;
+      if (typeof host.setInnerText === "function") await host.setInnerText(label); else await host.setTextContent(label);
     } catch { host = null; } finally { hostBusy = false; }
   };
   const hideHost = async () => { const b = host; host = null; if (b) await removeWith(b, hostOffs); };   // 신고 #31: click을 떼고 지운다
