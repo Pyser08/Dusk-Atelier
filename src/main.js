@@ -300,7 +300,8 @@ async function start() {
   const openPersona = () => (typeof app.ctx.dialogAnywhere === "function" ? app.ctx.dialogAnywhere((host) => openPersonaFit(app.ctx, { fit: personaFit, host })) : app.open().then(() => openPersonaFit(app.ctx, { fit: personaFit })))
     .catch((e) => console.log(`[${TITLE}] 페르소나 창 열기 실패: ${e?.message ?? e}`));
   const personaFab = (() => {
-    let off = null, part = null;
+    let off = null, part = null, wanted = false;   // wanted: 저장된 켬(붙이기 전·늦게 시작해도 화면 스위치가 맞게)
+    let touched = false; loadFabPersonaOn(api).then((v) => { if (!touched) wanted = v; }).catch(() => {});
     const show = async () => {
       if (off || part) return true;
       off = await fabHub.add({ key: "persona", title: "페르소나 (봇 맞춤)", order: 5, open: openPersona }).catch(() => null);
@@ -312,7 +313,7 @@ async function start() {
       if (part) { const id = part?.id ?? part; part = null; try { await api.unregisterUIPart(id); } catch { /* 이미 없음 */ } }
       return true;
     };
-    return { open: openPersona, isOn: () => !!(off || part), async set(on) { try { await api.pluginStorage.setItem(FAB_PERSONA_KEY, on ? "on" : "off"); } catch { /* 이번만 */ } return on ? show() : hide(); }, start: async () => ((await loadFabPersonaOn(api)) ? show() : false) };
+    return { open: openPersona, isOn: () => wanted || !!(off || part), async set(on) { touched = true; wanted = !!on; try { await api.pluginStorage.setItem(FAB_PERSONA_KEY, on ? "on" : "off"); } catch { /* 이번만 */ } return on ? show() : hide(); }, start: async () => ((wanted = await loadFabPersonaOn(api)) ? show() : false) };
   })();
   app.ctx.personaFab = personaFab;
   setTimeout(() => { personaFab.start().catch((e) => console.log(`[${TITLE}] 페르소나 칸 붙이기 실패: ${e?.message ?? e}`)); }, 1500);
