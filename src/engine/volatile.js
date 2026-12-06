@@ -5,7 +5,13 @@ const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h <
 // 값만 바뀐 글을 같은 글로 본다: 숫자를 지운 첫머리 120자의 지문
 export const headKey = (t) => hash(String(t ?? "").replace(/\d+/g, "#").replace(/\s+/g, " ").trim().slice(0, 120));
 const chatMsg = (m) => typeof m?.memo === "string" && m.memo !== "" && m.memo !== "dusk-lore" && (m.role === "user" || m.role === "assistant" || m.role === "system");
-const candidate = (m, i) => i > 0 && m?.role === "system" && typeof m.content === "string" && m.content.trim() && !m.content.startsWith("[Dusk") && !/^\s*<!-- RISUPOT_/.test(m.content) && !m.multimodals?.length && !(chatMsg(m));
+const plain = (m) => typeof m?.content === "string" && m.content.trim() && !m.content.startsWith("[Dusk") && !m.content.startsWith(TAIL_MARK.trim()) && !/^\s*<!-- RISUPOT_/.test(m.content) && !m.multimodals?.length && !(chatMsg(m));
+// 신고 #111·#113: system을 user 칸으로 보내는 프리셋·프록시(OpenAI 호환 Gemini 등)는 로어북 글이 "system: …"을 단 user 칸으로 온다 — 예전엔 system 칸만 봐서
+// 키로 켜졌다 꺼지는 로어가 대화 사이에서 그대로 바뀌어 그 자리부터 캐시가 깨졌다. 그런 user 칸도 같은 방식으로 본다(대화 말은 memo·모양으로 거른다)
+const sysLike = (m) => m?.role === "user" && /^\s*system\s*[:：]/i.test(m.content);
+const candidate = (m, i) => i > 0 && (m?.role === "system" || sysLike(m)) && plain(m);
+// 로어북 항목 글이 통째로 든 user 칸(접두 없이 user 역할로 넣는 로어) — 키 목록(extra)에 있을 때만 후보
+const loreUser = (m, i, keys) => i > 0 && m?.role === "user" && plain(m) && keys.has(headKey(m.content));
 // 대화가 놓인 범위. 표식(memo)이 없으면 첫 응답부터 마지막 유저 말까지
 export function chatRange(list) {
   let a = list.findIndex(chatMsg), b = list.findLastIndex(chatMsg);
@@ -17,7 +23,8 @@ export function createVolatile(seed = []) {
   // 지금 요청을 보고 옮길 글을 정한다. 반환 새로 알게 된 열쇠들
   function step(messages, extra = []) {
     const cur = new Map(), added = [];
-    (Array.isArray(messages) ? messages : []).forEach((m, i) => { if (candidate(m, i)) { const k = headKey(m.content); cur.set(k, [...(cur.get(k) ?? []), hash(m.content)]); } });
+    const ex = new Set(extra);
+    (Array.isArray(messages) ? messages : []).forEach((m, i) => { if (candidate(m, i) || loreUser(m, i, ex)) { const k = headKey(m.content); cur.set(k, [...(cur.get(k) ?? []), hash(m.content)]); } });
     for (const [k, v] of cur) cur.set(k, v.sort().join("."));
     const add = (k) => { if (!keys.has(k)) { keys.add(k); added.push(k); } };
     for (const k of extra) if (cur.has(k)) add(k);
@@ -34,7 +41,7 @@ export function createVolatile(seed = []) {
 // 대화보다 뒤: 제자리에서 user로. 대화 앞이나 대화 사이: 마지막 대화 말 바로 앞의 user 글로
 export function shiftVolatile(messages, vol) {
   const list = Array.isArray(messages) ? messages : [], [a, b] = chatRange(list); if (b < 0) return list;
-  const hit = (m, i) => candidate(m, i) && vol.has(headKey(m.content)); if (!list.some(hit)) return list;
+  const hit = (m, i) => (candidate(m, i) || (m?.role === "user" && i < b && plain(m) && i > 0)) && vol.has(headKey(m.content)); if (!list.some(hit)) return list;
   const back = [], out = [], as = (m, k) => ({ ...m, role: "user", content: tagged(k, m.content) }); let at = -1;   // 앞에서 옮긴 것은 §2, 제자리는 표시 없이
   list.forEach((m, i) => { if (hit(m, i)) { if (i < b) back.push(as(m, "sys")); else out.push(as(m, "")); return; } if (i === b) at = out.length; out.push(m); });
   if (back.length) out.splice(at, 0, ...back); void a; return out;
@@ -43,6 +50,6 @@ export function shiftVolatile(messages, vol) {
 export function keyedLoreKeys(messages, entries) {
   const sq = (t) => String(t ?? "").toLowerCase().replace(/\{\{[^{}]*\}\}/g, "").replace(/^\s*@@.*$/gm, "").replace(/[^\p{L}\p{N}]+/gu, "");
   const bodies = (entries ?? []).filter((e) => e && e.mode !== "folder" && e.mode !== "constant" && !e.alwaysActive && String(e.key ?? "").trim() && !/toggle/i.test(e.content ?? "")).map((e) => sq(e.content)).filter((t) => t.length >= 20), out = [];
-  if (bodies.length) (messages ?? []).forEach((m, i) => { if (!candidate(m, i)) return; const t = sq(m.content); if (bodies.some((b) => t.includes(b.slice(0, 60)) && b.length >= t.length / 2)) out.push(headKey(m.content)); });
+  if (bodies.length) (messages ?? []).forEach((m, i) => { if (!candidate(m, i) && !(i > 0 && m?.role === "user" && plain(m))) return; const t = sq(m.content); if (bodies.some((b) => t.includes(b.slice(0, 60)) && b.length >= t.length / 2)) out.push(headKey(m.content)); });
   return out;
 }

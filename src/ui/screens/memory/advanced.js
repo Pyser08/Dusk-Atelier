@@ -40,7 +40,7 @@ export async function advancedGlobal(ctx, host, { redraw, st, apply }) {
       sec("실행 기록", "모델이 한 일을 남겨 두는 정도예요. 문제를 찾을 때만 ‘전부’로 바꾸세요.",
         segmented([["off", "안 남김"], ["errors", "오류만"], ["all", "전부"]], s.traceRecordingMode ?? "errors", (v) => ed((x) => { x.traceRecordingMode = v; }), "실행 기록")),
       sec("리스 기본 메모리 참고 (Hypa)", "Dusk 기억이 대신하므로 보통은 꺼 두세요. 리스의 Hypa 요약을 같이 참고하고 싶을 때만 켜요.",
-        segmented([["off", "안 씀"], ["hypa", "Hypa"], ["hypaplus", "Hypa+"]], s.hypaPlusReferenceEnabled ? "hypaplus" : s.hypaReferenceEnabled ? "hypa" : "off", (v) => ed((x) => { x.hypaReferenceEnabled = v === "hypa"; x.hypaPlusReferenceEnabled = v === "hypaplus"; }), "Hypa 참고"),
+        segmented([["off", "안 씀"], ["hypa", "Hypa"], ["hypaplus", "Hypa+"]], s.hypaPlusReferenceEnabled ? "hypaplus" : s.hypaReferenceEnabled ? "hypa" : "off", (v) => { ed((x) => { x.hypaReferenceEnabled = v === "hypa"; x.hypaPlusReferenceEnabled = v === "hypaplus"; }); Promise.resolve(ctx.memory?.store?.updateIndex?.((i) => { i.settings.flow = { ...(i.settings.flow ?? {}), hypaPicked: true }; })).catch(fail(ctx)); }, "Hypa 참고"),   // 신고 #114: 직접 고른 값은 다시 켜도 유지
         num("참고할 항목 수", s.directorMemoryLimit ?? 16, (n) => ed((x) => { x.directorMemoryLimit = n; }), { min: 0, max: HYPA_REFERENCE_MAX_ITEMS, def: 16 })),
       cacheDiag(ctx),
       transfer(ctx, st, redraw, apply),

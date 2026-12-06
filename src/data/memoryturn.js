@@ -98,13 +98,14 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
   const putStash = (h, v) => { stash.set(h, v); while (stash.size > STASH_MAX) stash.delete(stash.keys().next().value); };
   const libFor = (mode) => mode === "accurate" ? sourceLibrary : { ...sourceLibrary, base: { ...sourceLibrary.base, director: undefined } };
 
-  const flowOf = async () => { const f = (await store.getIndex()).settings.flow ?? {}; return { on: f.on === true, advanced: f.advanced === true, mode: f.mode === "fast" ? "fast" : "accurate", recallTokens: f.recallTokens }; };
+  const flowOf = async () => { const f = (await store.getIndex()).settings.flow ?? {}; return { on: f.on === true, advanced: f.advanced === true, hypaPicked: f.hypaPicked === true, mode: f.mode === "fast" ? "fast" : "accurate", recallTokens: f.recallTokens }; };
 
   async function syncPot(settings, f) {
     const cfg = await getCfg(api), m = potModelsFilled(cfg);   // 신고 #53: 주소 빈 '내 API'는 공급자 기본 주소로
     settings.update((s) => {
       s.enabled = true; s.autoWriterEnabled = true; s.retrievalMode = f.mode === "accurate" ? "router" : "keyword";
-      if (!f.advanced) { s.hypaReferenceEnabled = false; s.hypaPlusReferenceEnabled = false; }  // 리스 기본 메모리(Hypa)는 Dusk 장기기억이 대신한다: 고급 모드를 켰을 때만 설정값을 따른다
+      if (!f.advanced && !f.hypaPicked) { s.hypaReferenceEnabled = false; s.hypaPlusReferenceEnabled = false; }  // 리스 기본 메모리(Hypa)는 Dusk 장기기억이 대신한다: 고급 모드를 켰을 때만 설정값을 따른다
+      // 신고 #114: 인물 위키 설정 → 고급 탭은 고급 모드 없이도 Hypa 참고를 고를 수 있는데, 다시 켤 때마다 여기서 '안 씀'으로 되돌렸다 → 직접 고른 값(hypaPicked)은 지킨다
       healDeps(s);  // 켜 둔 기능의 선행 조건(예: 월경·임신 기록 → 인물 상태 기록)을 함께 맞춘다 — 화면을 거치지 않고 켜진 예전 설정도 여기서 고쳐진다
       s.useRisuSubmodel = m.useRisuSubmodel;
       if (!m.useRisuSubmodel) { s.models.shared = m.shared; for (const [k, v] of Object.entries(m.stages)) s.models.stages[k] = v.mode === "dedicated" ? v : { ...s.models.stages[k], mode: "shared" }; }
