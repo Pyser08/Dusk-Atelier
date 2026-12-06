@@ -159,10 +159,10 @@ export async function quickSettingsCard(ctx) {
 
   return fade(h("section", { class: "rb-card bordered rb-story-helper rb-qs-scroll" },
     ...(ctx.ext?.render?.("slot", "home.quick.top", ctx) ?? []),   // 12-06 애드온이 맨 위에 붙이는 줄(장기기억의 Gemini 3 PDF 모드)
+    outLenRow,   // 12-07 출력량은 PDF 토글 바로 아래(사용자 지시)
     fabRow,
     // 12-07 플로팅 버튼의 페르소나 칸을 빠른 설정에서 바로 켜고 끈다(기본 꺼짐)
     ctx.personaFab ? storyRow("플로팅 버튼 페르소나 칸", "떠 있는 막대에 ‘페르소나(봇 맞춤)’ 칸을 보여줘요.", ctx.personaFab.isOn(), async (v) => { const ok = await ctx.personaFab.set(v); ctx.toast(v ? (ok ? "페르소나 칸을 켰어요." : "페르소나 칸을 붙이지 못했어요.") : "페르소나 칸을 껐어요."); }) : null,
-    outLenRow,
     (() => { const row = storyRow("공정한 전개", "내 뜻대로만 흐르지 않게 해요.", fairOn, setFair); fairSw = row.querySelector("[role=switch]"); return row; })(),
     diceRow(ctx, { on: diceOn, setOn: setDice, fail: failStory }),
     storyRow("주사위 결과 표시", "응답 아래에 굴린 값과 판정을 보여줘요.", diceShowOn, setDiceShow),
