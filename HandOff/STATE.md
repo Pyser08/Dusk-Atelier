@@ -1,3 +1,13 @@
+## [진행] 12-06 Gemini 3 이미지 PDF (feat/persona-fit, 커밋만 · 사용자 지시)
+- 목적: 가격 줄이기. 지난 대화를 **글자 그림 PDF**(글자 층 없음)로 → Gemini 3은 PDF 쪽당 고정 토큰(기본 560, 문서상 '쪽 + Native Text'라 텍스트 PDF는 안 줄어 사용자가 이미지 PDF로 결정). 유미 Provider Manager 1.21.0의 '텍스트 변환'(image-pdf)을 참고만 하고 새로 짬(코드 복사 없음).
+- 홈 빠른 설정 'Gemini 3 이미지 PDF'(장기기억 애드온 slot, `settings.inject.geminiPdf`, **기본 꺼짐**) → memoryinject `pdfOn` → gemtail apply/track `pdf` 옵션.
+- 조건: 캐시 맞춤이 켜진 채팅(fitNow) + 요청 기록의 모델이 Gemini 3(`engine/gempdf.isGem3`, 2.5·4 제외 — 사용자: Gemini 4는 PDF 너프라 제외) + 원래 Gemini 요청 모양(`readLogs().native`: /models/gemini…:generateContent 주소 또는 contents 본문). OpenAI 호환(OpenRouter)은 안 바꿈.
+- 방식(`engine/gempdf.js` 순수 · `data/gempdf.js` 캔버스): 캐시 맞춤이 다 만든 사본의 대화 줄기(plainChat 연속 구간)마다 앞에서부터 1만 2천 자마다 묶음을 닫고, 닫힌 묶음만 PDF 첨부 user 칸(`multimodals:[{type:"image", base64:"data:application/pdf;base64,…"}]` — 리스·RisuBard는 data URL mime을 그대로 inlineData로 보냄)으로. 최근 6칸·마지막 내 말·덜 찬 끝은 글. 같은 묶음은 메모리에 기억(60MB) → 매 턴 바이트까지 같은 PDF → 캐시 앞부분 유지. 쪽 912×1344(MEDIUM), 16px, **2비트 회색**(쪽당 약 30KB base64), 한 요청 PDF 합계 15MB 상한, 그리기 2.5초 넘으면 남은 묶음은 이번엔 글로 보내고 뒤에서 그림.
+- 보낸 글 기록(keepSent)은 PDF 전 글로. PDF를 붙인 턴의 실제 본문에 application/pdf가 없으면(모델 이미지 입력 표시 없음 등) 그 채팅은 PDF 끔(`st.pdfBlocked`).
+- ⚡ 캐시 상자: `📄 PDF N쪽` 배지 + 설명 상자(쪽 토큰 = 응답 promptTokensDetails DOCUMENT 값, 없으면 쪽×560 어림 · 글이었다면 약 N토큰(engine/tokens estimateTokens) · 아낀 값 = (글 − 쪽) × 입력 단가, 추정). 이번 응답 값은 원래대로 실제 입력 토큰(쪽 토큰 포함)으로 계산. 복사 글(costLines)에도 한 줄.
+- 시험: tests/gempdf(15) — 묶음 안정성(턴이 늘어도 같은 열쇠), PDF 바이트·xref, 2비트, Gemini 3/4/2.5 판정, 실리지 않으면 끔, 캐시 상자. 실제 Chromium에서 5만 자 → 3묶음 12쪽·372KB·첫 변환 0.3초·두 번째 같은 바이트 확인(쪽 그림 글자 또렷함). npm test 2,594 통과. e2e run-smoke는 이 환경에서 esbuild 경로(/opt/npm-tools) 없음으로 못 돌림.
+- 남은 일: [ ] **실기기**: Gemini 3(AI Studio·Vertex)에서 켜고 ⚡ 상자 쪽 토큰·캐시 %·답 품질(옛 일 기억) 확인 [ ] 리스 커스텀/플러그인 프로바이더 경로(유미 등)는 기록에 안 남아 판정 안 됨 — 필요하면 따로 [ ] 애드온 빌드(build-addons)는 배포 때
+
 ## [진행] 12-06 신고 #107~#110 (feat/persona-fit, 커밋만)
 - #107 옛 대화 빼기가 안 됨: 소악마 모듈 '쉼표' editprocess 정규식 `(?<=,.*),(?=\s*[가-힣])`(줄마다 둘째 쉼표부터 지움)으로 요청 글이 채팅 글과 달라져 글 전체·줄 60% 대조 모두 실패 → 아무것도 안 빠짐. historytrim의 비교 글(norm)을 공백·쉼표(,，、) 빼고 둥근따옴표를 곧은 것으로 접은 꼴로(fold도 같은 규칙, 지울 자리는 원래 글). riseUntil·storyIndex도 같은 norm. tests/historytrim(옛 코드 실패 확인).
 - #110 다가오는 날 HTML이 글자로 보임: `<span title="">`의 빈 속성 — 큰따옴표→둥근따옴표 표시 정규식(`"(.+?)"` 꼴)이 빈 짝을 건너뛰어 뒤 따옴표 짝이 어긋남. scenepanel·gaugeview는 값이 없으면 title을 안 씀. 기념일 끄기는 사용자 지시로 안 넣음. 같은 신고 로그 `{"lines":[]}` 형식 오류: 1단계가 '해당 없음'만 내면 3번 묻고 기록 실패 → 두 번째도 비면 '기록할 것 없음'(recorder parse1 none1). tests/recorder-empty-user.

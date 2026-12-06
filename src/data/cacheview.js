@@ -1,7 +1,7 @@
 // 응답 아래 캐시 상자 런타임 (11-30, 장기기억 애드온): 기억이 들어간 요청마다 응답이 끝난 뒤 요청 기록에서 실제 캐시 토큰을 읽어
 // 로어북·주사위 상자 아래에 붙인다(저장된 채팅은 그대로). 요청을 기다리게 하지 않고, 못 읽으면 아무것도 안 붙인다.
 import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
-import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cachePct, recReport } from "../engine/cacheview.js";
+import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cachePct, recReport, pdfSavedTok } from "../engine/cacheview.js";
 import { priceFor, costOf } from "../engine/costcalc.js";
 export const CACHE_LOG_KEY = "dusk-cache-log", ALERT_KEY = "dusk.ui.cacheAlert", FIT_KEY = "dusk-cache-fit";
 const MAX = 200, RETRY = [0, 3000, 8000, 20000];
@@ -22,7 +22,8 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
       const r = await tail.read(p.key, p.at, p.needle); if (tail.denied?.()) break;
       if (!(r?.input > 0)) continue;
       const rec = { id: p.id, append: p.append ?? null, key: p.key, at: p.at, n: p.n, gap: p.gap, trim: p.trim, gemini: !!r.gemini, input: r.input, cached: r.cached, out: r.out ?? null, think: r.think ?? null, cacheWrite: r.cacheWrite ?? 0, cost: r.cost ?? null, outHasThink: !!r.outHasThink, moved: p.moved, off: p.forcedOff, fb: p.fallback || 0, wk: !!p.wikiKept, newVol: p.newVol, volN: p.volN, sameTok: r.diff ? Math.round(r.diff.tokRatio * r.input) : null, canTok: r.diff ? Math.round((/openrouter\.ai$/i.test(r.info?.host ?? "") && r.hoist ? r.hoist.tokRatio : r.diff.tokRatio) * r.input) : null, model: r.info?.model ?? "", same: r.diff ? Math.round(r.diff.ratio * 100) : null, head: p.head, tail: p.tail, mid: p.mid };
-      try { const P = prices ? await prices() : null, c = costOf(rec, priceFor(P, rec.model || r.model)); if (c) rec.price = c; } catch (e) { log("가격 계산 건너뜀", e?.message ?? e); }   // 12-01: 이번 응답 값·캐시로 아낀 값(표시만)
+      const pdf = tail.pdfOf?.(p.key, p.at); if (pdf) rec.pdf = { bundles: pdf.used, pages: pdf.pages, textTok: pdf.textTok ?? 0, ...(Number.isFinite(r.docTok) ? { docTok: r.docTok } : {}) };   // 12-06 Gemini 3 이미지 PDF로 보낸 턴
+      try { const P = prices ? await prices() : null, pp = priceFor(P, rec.model || r.model), c = costOf(rec, pp); if (c) rec.price = c; if (rec.pdf && pp?.prompt != null) rec.pdf.saved = pdfSavedTok(rec.pdf) * pp.prompt; } catch (e) { log("가격 계산 건너뜀", e?.message ?? e); }   // 12-01: 이번 응답 값·캐시로 아낀 값(표시만)
       diffs.set(rec.id, { prevProvider: r.prevProvider ?? "", diff: r.diff ?? null, hoist: r.hoist ?? null, layout: r.layout ?? null, older: r.older ?? [], info: r.info ?? null }); if (diffs.size > 20) diffs.delete(diffs.keys().next().value);
       recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save();
       try { onRecord?.(rec, cacheText(rec)); } catch { /* 기록만 실패 */ }

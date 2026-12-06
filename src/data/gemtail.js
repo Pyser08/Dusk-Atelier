@@ -5,12 +5,14 @@ import { createVolatile, shiftVolatile, keyedLoreKeys } from "../engine/volatile
 import { fitGemini, readLogs, needleOf, wikiStay, withDuskSent, addLayout } from "../engine/gemtail.js";
 import { keepSent, recordSent, sentToJSON, sentFromJSON } from "../engine/keepsent.js";   // 12-01 태그 무관한 보낸 글 유지(태그 목록식 선택지 옮기기는 없앰)
 import { appendLedger, createLedger, isGen4, ledgerToJSON, ledgerFromJSON } from "../engine/appendledger.js";
+import { isGem3 } from "../engine/gempdf.js";
+import { createGemPdf } from "./gempdf.js";
 const WAIT = 1500, FRESH = 3 * 60e3, SLACK = 1000;
 // 12-06 오래 쉬면 캐시는 이미 사라졌다 → 그 턴에 이어붙이기 장부를 새로 시작한다(쌓인 지난 턴 글·로어북을 정가로 다시 보내지 않게)
 export const COLD_RESET_MS = 10 * 60e3;
 // 효과 없으면 원래 순서(12-01, 사용자 결정): 옮겨 보낸 턴에서 캐시가 MISS_RATIO 미만인 턴이 MISS_RUN번 이어지면 FALLBACK_TURNS턴 동안 원래 순서로 보내고 다시 시도
 export const MISS_RATIO = 0.05, MISS_RUN = 3, FALLBACK_TURNS = 15;
-export function createGemTail(api, { now = () => Date.now(), onSent = null, log = () => {} } = {}) {
+export function createGemTail(api, { now = () => Date.now(), onSent = null, log = () => {}, pdfMaker = null } = {}) {
   const chats = new Map(); let allowed = null, asking = null, busy = null, misses = 0, fit = true;   // fit: 비교 시험용 스위치(끄면 글을 전혀 바꾸지 않고 재기만 한다)
   // 12-01 사용자 결정: 일반 연결도 켠다(OpenRouter가 system을 앞으로 모으는 정황·토글 로어북·Gemini 4 이어붙이기·캐시 상자). 요청 기록 API만 있으면
   const usable = () => typeof api?.getFetchLogs === "function";
@@ -61,6 +63,15 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   }
   const fellBack = (st) => (st.fbUntil ?? 0) > (st.n ?? 0);
   const fitNow = (st) => fit && st.gemini && !fellBack(st);
+  // 12-06 Gemini 3 이미지 PDF(홈 빠른 설정, 기본 꺼짐): 캐시 맞춤이 다 만든 사본의 옛 대화를 고정 묶음 PDF로. 원래 Gemini 요청 모양(contents)으로 가는 Gemini 3만
+  let pdfs = pdfMaker;
+  const pdfWanted = (st, pdf) => !!pdf && fitNow(st) && st.native === true && isGem3(st.model) && !st.pdfBlocked;
+  async function withPdf(st, out) {
+    pdfs ??= createGemPdf({ log });
+    const c = await pdfs.convert(out); st.pdfInfo = c.info; st.pdfInfoAt = st.sentAt; st.pdfAt = c.info?.used ? st.sentAt : 0;
+    if (c.info?.used || c.info?.late || c.info?.off) log("이미지 PDF", JSON.stringify(c.info));
+    return c.messages;
+  }
   async function check(st, sent) {
     if (!allowed) return;
     const since = sent - SLACK;
@@ -69,11 +80,11 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       const logs = withDuskSent(await busy); if (logs === null) { allowed = false; return; }
       // 신고 #54: 기억 블록이 없는 요청(기억 끔·새 채팅)도 판정 — 표식이 없으면 내 마지막 말이 든 가장 이른 요청(메인)으로, 응답 내용 없이
       const r = readLogs(logs, since) ?? (st.needle ? readLogs(logs, since, Infinity, st.needle, true, false) : null); if (!r) return;
-      st.gemini = r.gemini; st.model = r.model || st.model; st.checkedAt = now();
+      st.gemini = r.gemini; st.native = r.native; st.model = r.model || st.model; st.checkedAt = now();
     } catch (e) { log("요청 기록 읽기 실패", e?.message ?? e); }
   }
   // 기억이 들어간 최종 요청 → 필요하면 바꾼 사본
-  async function apply(messages, chat, key, { dropped = 0, lore = [], append = true } = {}) {
+  async function apply(messages, chat, key, { dropped = 0, lore = [], append = true, pdf = false } = {}) {
     try {
       if (!usable(chat)) return messages;
       const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st);
@@ -87,14 +98,15 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       }
       await ready(); await restore(st, key); const fitted = shape(st, messages, key, lore, append);
       st.prevSentAt = st.lastAt || 0; st.sentAt = st.lastAt = now(); st.n = (st.n ?? 0) + 1; st.needle = needleOf(messages);   // 신고 #54: 다음 턴 판정용
-      const on = fitNow(st), sendOut = on ? fitted() : fit && st.everMoved ? addLayout(messages) : messages; if (on) st.everMoved = true;   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
+      const on = fitNow(st); let sendOut = on ? fitted() : fit && st.everMoved ? addLayout(messages) : messages; if (on) st.everMoved = true;   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
       st.moved = !!on; recordSent(sendOut, st.sentMap); persist(st, key);
+      if (pdfWanted(st, pdf)) sendOut = await withPdf(st, sendOut);   // 보낸 글 기록(keepSent)은 PDF로 바꾸기 전 글로
       try { onSent?.({ key, sentAt: st.sentAt, n: st.n, dropped, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, append: on ? st.appendInfo : null }); } catch { /* 표시만 실패 */ }
       return sendOut;
     } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); return messages; }
   }
   // 기억이 아직 없는 요청: 캐시 상자가 보이게 표시해 두고, Gemini로 확인됐으면 기억이 있는 턴과 똑같이 맞춘다(턴마다 모양이 달라지지 않게)
-  function track(messages, chat, key, { lore = [], append = true } = {}) {
+  function track(messages, chat, key, { lore = [], append = true, pdf = false } = {}) {
     try {
       if (!usable(chat)) return messages;
       const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st);
@@ -105,7 +117,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       const on = fitNow(st), sendOut = on ? fitted() : fit && st.everMoved ? addLayout(messages) : messages; if (on) st.everMoved = true;   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
       st.moved = !!on; recordSent(sendOut, st.sentMap); if (st.restored) persist(st, key); else restore(st, key).catch(() => {});
       st.sentAt = st.lastAt = now(); st.needle = needle; st.n = (st.n ?? 0) + 1; onSent?.({ key, sentAt: st.lastAt, n: st.n, dropped: 0, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, needle, append: on ? st.appendInfo : null });
-      return sendOut;
+      return pdfWanted(st, pdf) ? withPdf(st, sendOut).catch(() => sendOut) : sendOut;   // PDF가 필요할 때만 Promise(부르는 쪽 runFit은 await)
     } catch (e) { log("캐시 표시 건너뜀", e?.message ?? e); return messages; }
   }
   // 응답이 끝난 뒤 그 턴의 실제 토큰을 읽는다(표시용, 요청과 무관). 아직 기록에 없으면 null
@@ -119,7 +131,9 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       const sig = `${r.at ?? ""}|${String(r.body ?? "").length}|${r.input}|${r.cached}|${r.output ?? ""}|${String(r.body ?? "").slice(-200)}`;
       if (st.readSig?.sig === sig && st.readSig.at !== sentAt) return null;
       st.readSig = { sig, at: sentAt };
-      if (st.lastAt === sentAt) { st.gemini = r.gemini; st.model = r.model || st.model; st.checkedAt = now();
+      // 12-06 PDF를 붙여 보냈는데 실제 본문에 없으면(모델에 이미지 입력 표시가 없어 리스가 첨부를 버림 등) 옛 대화가 빠진 것 → 이 채팅은 PDF를 끈다
+      if (st.pdfAt && st.pdfAt === sentAt && r.body && !String(r.body).includes("application/pdf")) { st.pdfBlocked = true; log("이미지 PDF가 요청에 실리지 않아 이 채팅은 글로 보내요", key); }
+      if (st.lastAt === sentAt) { st.gemini = r.gemini; st.native = r.native; st.model = r.model || st.model; st.checkedAt = now();
         // 옮겨 보낸 턴의 실제 캐시로 효과 판정(첫 두 요청·캐시 값을 안 주는 곳은 세지 않음)
         if (st.moved && st.n >= 3 && r.input > 0 && Number.isFinite(r.cached) && sentAt !== st.judged && !(st.prevSentAt && sentAt - st.prevSentAt > 5 * 60e3)) {   // 12-06 5분 넘게 쉰 턴은 시간 탓이라 세지 않음
           st.judged = sentAt;
@@ -137,5 +151,5 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       return out;
     } catch (e) { log("캐시 토큰 읽기 실패", e?.message ?? e); return null; }
   }
-  return { setFit(v) { fit = v !== false; }, fitOn: () => fit, ready, apply, track, read, setOnSent(f) { onSent = f; }, denied: () => allowed === false };
+  return { setFit(v) { fit = v !== false; }, fitOn: () => fit, pdfOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && st.pdfInfo?.used ? st.pdfInfo : null; }, ready, apply, track, read, setOnSent(f) { onSent = f; }, denied: () => allowed === false };
 }

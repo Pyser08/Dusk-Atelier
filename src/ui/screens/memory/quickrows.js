@@ -17,6 +17,13 @@ export function quickRows(ctx, memory) {
         try { await memory.store.updateIndex((i) => { i.settings.inject ??= {}; i.settings.inject[key] = v; }); memory.nameLinks?.invalidate?.(); ctx.toast?.(`${title}을 ${v ? "켰어요" : "껐어요"}. 응답을 다시 그리면 바뀌어요.`); }
         catch (e) { ctx.toast?.(e?.message ?? String(e), { error: true }); }
       } })));
+    // 12-06 Gemini 3 이미지 PDF(기본 꺼짐): 지난 대화를 글자 그림 PDF로 보내 입력 토큰을 줄인다. 캐시 맞춤(요청 기록 권한)이 Gemini 3으로 확인한 채팅만
+    box.append(h("div", { class: "rb-srow", "data-quick": "geminiPdf" }, h("span", { class: "t" }, "Gemini 3 이미지 PDF", h("small", null, "지난 대화를 글자 그림 PDF로 보내 입력 비용을 줄여요. Gemini 3만, 캐시는 그대로 이어져요.")),
+      switchEl(inj.geminiPdf === true, { label: "Gemini 3 이미지 PDF", onChange: async (v, el) => {
+        el.setAttribute("aria-checked", v ? "true" : "false");
+        try { await memory.store.updateIndex((i) => { i.settings.inject ??= {}; i.settings.inject.geminiPdf = v; }); ctx.toast?.(v ? "Gemini 3 이미지 PDF를 켰어요. 다음 요청부터 지난 대화를 PDF로 보내요." : "Gemini 3 이미지 PDF를 껐어요. 다음 요청부터 글로 보내요."); }
+        catch (e) { ctx.toast?.(e?.message ?? String(e), { error: true }); }
+      } })));
   }).catch(() => {});
   return box;
 }

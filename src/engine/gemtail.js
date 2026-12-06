@@ -108,6 +108,11 @@ export function urlModel(url) {
   const u = String(url ?? ""), m = u.match(/\/models\/([^/:?]+)/) ?? u.match(/\/model\/([^/?]+)\/(?:invoke|converse)/) ?? u.match(/\/deployments\/([^/?]+)\//);
   if (!m) return ""; try { return decodeURIComponent(m[1]); } catch { return m[1]; }
 }
+// 12-06 Gemini usageMetadata.promptTokensDetails의 DOCUMENT(PDF 쪽) 토큰 — 마지막 것(스트리밍 끝 조각)
+export function docTokens(res) {
+  const all = [...String(res ?? "").matchAll(/\{[^{}]*"modality"\s*:\s*"DOCUMENT"[^{}]*\}/g)]; if (!all.length) return null;
+  const m = all.at(-1)[0].match(/"tokenCount"\s*:\s*(\d+)/); return m ? Number(m[1]) : null;
+}
 // needUsage: 토큰이 적힌 기록만(표시용). 판정만 할 땐 false — 순정 RisuAI는 스트리밍 응답을 기록하지 않는다(신고 #54)
 export function readLogs(logs, since = 0, until = Infinity, needle = "", first = !!needle, needUsage = first) {
   let best = null, seen = 0;
@@ -116,5 +121,6 @@ export function readLogs(logs, since = 0, until = Infinity, needle = "", first =
   for (const l of Array.isArray(logs) ? logs : []) if (l && inTime(l) && String(l.body ?? "").includes(needle || MARKER) && !/\/cachedContents$/.test(String(l.url ?? "")) && ++seen && (!needUsage || usageIn(l.response).input != null || Number(l.status) >= 400) && (!best || (first ? l.timestamp < best.timestamp || (needUsage && usageIn(best.response).input == null) : l.timestamp > best.timestamp))) best = l;
   if (!best) return null;
   const bodyModel = modelIn(best.body);
-  return { at: Number.isFinite(Number(best.timestamp)) ? Number(best.timestamp) : null, model: bodyModel || urlModel(best.url), gemini: GEM_CALL.test(String(best.url ?? "")) || /(^|\/)gemini/i.test(bodyModel) || GEN4_NAME.test(bodyModel) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), ...usageExtra(best.response), ...usageIn(best.response), body: best.body, info: { host: String(best.url ?? "").match(/^https?:\/\/([^/:?]+)/)?.[1] ?? "", provider: String(best.response ?? "").match(/"provider"\s*:\s*"([^"\\]{1,60})"/)?.[1] ?? "", ...bodyOpts(best.body), seen, at: Number(best.timestamp), status: best.status ?? null, model: (urlModel(best.url) || bodyModel), think: lastNum(best.response, "thoughtsTokenCount"), out: lastNum(best.response, "candidatesTokenCount"), tier: String(best.response ?? "").match(/"(?:trafficType|serviceTier)"\s*:\s*"([^"]+)"/)?.[1] ?? "", hasCacheField: /"cachedContentTokenCount"|"cached_tokens"|"cache_read_input_tokens"/.test(String(best.response ?? "")) } };
+  const docTok = docTokens(best.response);
+  return { at: Number.isFinite(Number(best.timestamp)) ? Number(best.timestamp) : null, model: bodyModel || urlModel(best.url), ...(docTok != null ? { docTok } : {}), native: GEM_CALL.test(String(best.url ?? "")) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), gemini: GEM_CALL.test(String(best.url ?? "")) || /(^|\/)gemini/i.test(bodyModel) || GEN4_NAME.test(bodyModel) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), ...usageExtra(best.response), ...usageIn(best.response), body: best.body, info: { host: String(best.url ?? "").match(/^https?:\/\/([^/:?]+)/)?.[1] ?? "", provider: String(best.response ?? "").match(/"provider"\s*:\s*"([^"\\]{1,60})"/)?.[1] ?? "", ...bodyOpts(best.body), seen, at: Number(best.timestamp), status: best.status ?? null, model: (urlModel(best.url) || bodyModel), think: lastNum(best.response, "thoughtsTokenCount"), out: lastNum(best.response, "candidatesTokenCount"), tier: String(best.response ?? "").match(/"(?:trafficType|serviceTier)"\s*:\s*"([^"]+)"/)?.[1] ?? "", hasCacheField: /"cachedContentTokenCount"|"cached_tokens"|"cache_read_input_tokens"/.test(String(best.response ?? "")) } };
 }
