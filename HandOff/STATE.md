@@ -1,4 +1,4 @@
-## [진행] 12-07 캐시 끊김 점검 · ⚡ 상자 '루네에게 이유 묻기' (claude/project-thread-dmxq1y, main v2.4.4에서 분기, 커밋만)
+## [완료] 12-07 캐시 끊김 점검 · ⚡ 상자 '루네에게 이유 묻기' (feat/persona-fit에 합침, v2.4.5 · 장기기억 1.3.1 배포. 루네는 설명만 — 사용자 결정)
 - 고침(data/gemtail): ① 응답에 캐시 칸이 아예 없으면(usageIn이 0을 줌) '효과 없음' 판정에서 뺌 — 15턴마다 순서가 뒤집혀 캐시가 깨졌다. Gemini 원래 응답은 0이면 칸을 빼서 `info.geminiUsage`(promptTokenCount)로 예외 ② track에서 유저 말이 없어도 맞춘 모양 그대로 ③ 새로고침 뒤 첫 track은 restore를 기다림(track이 Promise를 줄 수 있음 — runFit은 await) ④ persist 예약을 채팅별로(같이 쓰던 타이머 때문에 다른 채팅 저장이 빠짐) ⑤ misses를 채팅별로. tests/cache-break-1207(옛 코드 실패 확인).
 - 루네: ⚡ 상자에 '🔍 루네에게 이유 묻기'(engine/cacheview runeBtn·runeOutHtml) → data/runecache(루네 모델 설정 dusk.rune.model과 같은 모델, runAITask '캐시 이유 묻기'). engine/runecache: cacheFacts(normal·setting·unknown·bug) + 보고서 → 판정 [정상|설정|모름|버그]. 코드가 setting/normal을 찾으면 모델이 버그라 해도 신고 안 함. '버그'면 허브 sendReport 자동(12시간 1번·같은 응답 1번, 대화 글 없는 reportBody, dusk.rune.cacheReport). tests/runecache.
 - 남은 일: [ ] 실기기에서 버튼·답 칸 확인(RisuBard x-risu- 클래스 쪽 선택자는 data 속성이라 괜찮을 것) [ ] 장기기억 애드온 재빌드·배포는 지시 때
