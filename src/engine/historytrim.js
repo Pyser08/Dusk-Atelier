@@ -23,13 +23,16 @@ export function trimUntil(chatMsgs, { keepTurns = 20, step = 1, coveredAt = -1 }
 // 12-02 캐시 지키며 빼기(사용자 결정): 경계(held)는 캐시가 이미 식었을 때만 새 경계(ideal)로 옮긴다 — 그 턴은 어차피 처음부터 다시 계산하므로 손해가 없다.
 //   식었다 = 앞 요청과 coldMs 넘게 떨어짐. 쉬지 않고 계속 달려도 남은 내 말이 keep×capMul턴을 넘으면 한 번 옮긴다(상한). 대화를 지우거나 리롤로 ideal이 줄면 따라 줄인다.
 // 반환 { until, moved, why: "first"|"cold"|"cap"|"shrink"|"hold"|"same" }
-export function stickyUntil(chatMsgs, { ideal = -1, held = null, gapMs = Infinity, keep = 10, coldMs = 5 * 60e3, capMul = 3 } = {}) {
-  if (held == null || !Number.isInteger(held)) return { until: ideal, moved: ideal >= 0, why: "first" };
-  if (ideal === held) return { until: held, moved: false, why: "same" };
-  if (ideal < held) return { until: ideal, moved: true, why: "shrink" };
-  if (gapMs >= coldMs) return { until: ideal, moved: true, why: "cold" };
+// 12-06 tight: 남길 턴 수에 딱 맞춘 경계(묶음 단위로 끊지 않음). 경계를 옮기는 턴은 어차피 캐시가 다시 시작되니 그때는 tight까지 뺀다(쉬고 온 턴이 더 싸짐).
+//   줄이기(shrink)도 tight 기준 — 묶음 단위 ideal은 tight보다 앞이라 그걸로 비교하면 멀쩡한 경계를 되돌렸다
+export function stickyUntil(chatMsgs, { ideal = -1, held = null, gapMs = Infinity, keep = 10, coldMs = 5 * 60e3, capMul = 3, tight = null } = {}) {
+  const best = Number.isInteger(tight) ? Math.max(tight, ideal) : ideal;
+  if (held == null || !Number.isInteger(held)) return { until: ideal, moved: ideal >= 0, why: "first" };   // 첫 요청(새로고침 직후 포함)은 묶음 단위 그대로 — 아직 살아 있는 캐시를 깨지 않게
+  if (best === held || (ideal === held && !Number.isInteger(tight))) return { until: held, moved: false, why: "same" };
+  if (best < held) return { until: best, moved: true, why: "shrink" };
+  if (gapMs >= coldMs) return { until: best, moved: true, why: "cold" };
   let after = 0; (Array.isArray(chatMsgs) ? chatMsgs : []).forEach((m, i) => { if (i > held && isUserMessage(m)) after++; });
-  if (after > Math.max(1, keep) * Math.max(1.5, capMul)) return { until: ideal, moved: true, why: "cap" };
+  if (after > Math.max(1, keep) * Math.max(1.5, capMul)) return { until: best, moved: true, why: "cap" };
   return { until: held, moved: false, why: "hold" };
 }
 // 12-02 줄거리 블록(하이파처럼): 뺀 구간(until까지)의 장면 요약을 시간순 한 줄씩. 같은 until이면 늘 같은 글(호출자가 until별로 얼려 둔다)

@@ -274,7 +274,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   function boundary(msgs, key, keep, coveredAt, inj) {
     const ideal = trimUntil(msgs, { keepTurns: keep, step: keep, coveredAt });
     if (inj.trimCold === false) return ideal;
-    const r = stickyUntil(msgs, { ideal, held: heldUntil.get(key)?.keep === keep ? heldUntil.get(key).until : null, gapMs: lastAt.has(key) ? Date.now() - lastAt.get(key) : Infinity, keep, coldMs: Math.max(1, Number(inj.trimColdMin) || 5) * 60e3, capMul: Number(inj.trimCap) || 3 });
+    const r = stickyUntil(msgs, { ideal, tight: trimUntil(msgs, { keepTurns: keep, step: 1, coveredAt }), held: heldUntil.get(key)?.keep === keep ? heldUntil.get(key).until : null, gapMs: lastAt.has(key) ? Date.now() - lastAt.get(key) : Infinity, keep, coldMs: Math.max(1, Number(inj.trimColdMin) || 5) * 60e3, capMul: Number(inj.trimCap) || 3 });
     heldUntil.set(key, { until: r.until, keep }); cap30(heldUntil);   // 남길 턴 설정을 바꾸면 바로 새로 잡는다
     if (r.moved && (r.why === "cold" || r.why === "cap")) logEvent({ area: "기억 넣기", title: r.why === "cold" ? "캐시가 이미 식은 턴이라 옛 대화를 이번에 한꺼번에 뺐어요(캐시 손해 없음)" : "옛 대화가 상한만큼 쌓여 이번에 뺐어요(이번 턴만 캐시가 다시 시작돼요)" });
     return r.until;

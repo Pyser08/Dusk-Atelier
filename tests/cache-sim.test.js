@@ -66,3 +66,13 @@ test("오래 쉬면(10분 넘게) 이어붙이기 장부를 새로 시작해 쌓
   assert.equal(info.append.reset, true); assert.match(info.append.why, /쉬어/);
   assert.ok(lens[5] < lens[4], `쉬고 난 턴이 더 짧아야: ${lens.join(",")}`);
 });
+import { stickyUntil, trimUntil } from "../src/engine/historytrim.js";
+test("쉬고 온 턴엔 옛 대화를 남길 턴 수에 딱 맞춰 뺀다(묶음 단위로 남기지 않음), 쉬지 않으면 경계 그대로", () => {
+  const msgs = []; for (let i = 0; i < 38; i++) msgs.push({ role: i % 2 ? "char" : "user", data: `m${i}` });   // 내 말 19개
+  const o = { keepTurns: 10, coveredAt: 99 }, ideal = trimUntil(msgs, { ...o, step: 10 }), tight = trimUntil(msgs, { ...o, step: 1 });
+  assert.ok(tight > ideal);
+  const first = stickyUntil(msgs, { ideal, tight, held: null, keep: 10 }); assert.equal(first.until, ideal, "첫 요청은 예전처럼");
+  assert.equal(stickyUntil(msgs, { ideal, tight, held: ideal, gapMs: 60e3, keep: 10 }).why, "hold");
+  const cold = stickyUntil(msgs, { ideal, tight, held: ideal, gapMs: 11 * 60e3, keep: 10 }); assert.deepEqual([cold.until, cold.why], [tight, "cold"]);
+  assert.equal(stickyUntil(msgs, { ideal, tight, held: tight, gapMs: 60e3, keep: 10 }).why, "same", "딱 맞춘 뒤엔 그대로");
+});
