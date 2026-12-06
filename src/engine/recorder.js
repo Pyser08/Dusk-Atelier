@@ -11,7 +11,7 @@ import { refusalText, blockedError, isCensored, censorMessage } from "./refusal.
 import { plusStage1 } from "./storyplus.js";
 import { TEMP_RULE, hasTempName } from "./temprule.js";
 import { sideEntries } from "./memorytrust.js";
-import { sameKoreanPerson } from "./namekr.js";
+import { sameKoreanPerson, koGivenName } from "./namekr.js";
 import { scaleDelta } from "./gaugemult.js";
 import { PERSONALITY_AXES, LEGACY_AXES } from "./pot/people-profile.js";
 import { foldUserNames } from "./useralias.js";
@@ -552,8 +552,25 @@ export function buildEnvelope(run, rec) {
   const userKeys = new Set(["{{user}}", ...run.userNames].map(nk));
   // 이번 응답에서 새로 만드는 인물에게 먼저 new: 참조를 준다(다른 인물의 말투·감정 대상이 될 수 있어서)
   let n = 0;
-  for (const p of people) { const fresh = run.docs.find((d) => nk(d.title) === nk(p.name) || (d.aliases ?? []).some((a) => nk(a) === nk(p.name))); if (fresh) { p.doc = fresh; p.isNew = false; } }   // 다시 쓴 결과여도 지금 위키 기준으로
-  for (const p of people) if (p.isNew && !refOf.has(nk(p.name))) { p.ref = slug(++n); refOf.set(nk(p.name), p.ref); } else p.ref = p.doc?.ref ?? refOf.get(nk(p.name));
+  for (const p of people) { const fresh = run.docs.find((d) => nk(d.title) === nk(p.name) || (d.aliases ?? []).some((a) => nk(a) === nk(p.name))); if (fresh) { p.doc = fresh; p.isNew = false; } }
+  // 12-06 성+이름·이름만 중복(예원·백예원): 지금 위키에 성만 다른 같은 사람이 딱 하나면 그 문서로, 같은 응답의 새 인물끼리면 하나로 합친다.
+  //       새 문서 제목은 성을 뺀 이름, 성+이름은 별칭으로 둔다(사용자 요청)
+  for (const p of people) if (p.isNew) {
+    const hit = run.docs.filter((d) => [d.title, ...(d.aliases ?? [])].some((x) => sameKoreanPerson(x, p.name)));
+    if (hit.length === 1) { p.doc = hit[0]; p.isNew = false; }
+  }
+  for (let i = 0; i < people.length; i++) {
+    const a = people[i]; if (!a?.isNew) continue;
+    for (let j = i + 1; j < people.length; j++) {
+      const b = people[j]; if (!b?.isNew || !(nk(koGivenName(a.name)) === nk(koGivenName(b.name)) && (nk(a.name) === nk(b.name) || sameKoreanPerson(a.name, b.name)))) continue;
+      const [keep, drop] = nk(a.name).length >= nk(b.name).length ? [a, b] : [b, a];   // 줄 찾기·상태는 성+이름 쪽 이름으로
+      keep.lines = [...(keep.lines ?? []), ...(drop.lines ?? []).filter((x) => !(keep.lines ?? []).some((y) => y.tag === x.tag && JSON.stringify(y.f) === JSON.stringify(x.f)))];
+      keep.alsoNames = [...new Set([...(keep.alsoNames ?? []), drop.name])];
+      if (keep.failed && !drop.failed) delete keep.failed;
+      people.splice(people.indexOf(drop), 1); if (drop === a) { i--; break; } j--;
+    }
+  }   // 다시 쓴 결과여도 지금 위키 기준으로
+  for (const p of people) if (p.isNew && !refOf.has(nk(p.name))) { p.ref = slug(++n); for (const x of [p.name, koGivenName(p.name), ...(p.alsoNames ?? [])]) if (!refOf.has(nk(x))) refOf.set(nk(x), p.ref); } else p.ref = p.doc?.ref ?? refOf.get(nk(p.name));
   const targetRef = (name) => { const c = canonName(name, known); const k = nk(c); if (!k) return null; if (userKeys.has(k) || c === "{{user}}" || (!refOf.has(k) && isUserNameLike(c, run.userNames))) return "actor:user"; return refOf.get(k) ?? null; };
   const entry = (doc, slot, targets, text, reason, { fresh = false } = {}) => {
     if (!slotOn(slot) || !text) return null;
@@ -670,7 +687,10 @@ export function buildEnvelope(run, rec) {
       peopleOps.push({ document_ref: p.ref, operation: "observe", axis, direction: up ? "increase" : "decrease", pattern: `${TRAIT_LABEL[axis]} ${up ? "높아지는" : "낮아지는"} 모습`, strength: [30, 60, 90][n - 1], confidence: 70, scene_key: String(run.requestRef ?? "").slice(0, 160) || "scene", evidence_refs: ["source:rp"], evidence_quote: q, reason: `${p.name}: 이번 응답에서 ${TRAIT_LABEL[axis]}이(가) ${up ? "높게" : "낮게"} 드러남` });
     }
     if (p.isNew) {
-      docs.push({ document_ref: p.ref, operation: "create", type: "character", title: p.name, aliases_add: [], aliases_remove: [], tags_add: [], tags_remove: [], event_context: null, entries });
+      // 마리아·소피아처럼 첫 글자가 성과 같은 외국 이름을 자르지 않게: 이름만(성 없이) 부른 곳이 본문에 있거나 같은 응답에 이름만으로도 나왔을 때만
+      const given = koGivenName(p.name), calledBare = given !== p.name && ((p.alsoNames ?? []).some((x) => nk(x) === nk(given)) || new RegExp(`(^|[^가-힣])${given}`).test(String(run.rp ?? "").split(p.name).join(" ")));
+      const title = calledBare ? given : p.name, also = [...new Set([p.name, ...(p.alsoNames ?? [])])].filter((x) => nk(x) !== nk(title));
+      docs.push({ document_ref: p.ref, operation: "create", type: "character", title, aliases_add: also, aliases_remove: [], tags_add: [], tags_remove: [], event_context: null, entries });
     } else if (entries.length) docs.push({ document_ref: p.ref, operation: "update", type: "character", title: null, aliases_add: [], aliases_remove: [], tags_add: [], tags_remove: [], event_context: null, entries });
     else if (!metricOps.some((x) => x.document_ref === p.ref)) issues.push({ code: "no_canonical_change", document_ref: p.ref, detail: p.failed ? "Dusk 기록기: 세부 분석 실패로 이번에는 바꾸지 않음" : "Dusk 기록기: 이번 응답에서 새로 확인된 변화 없음" });
   }

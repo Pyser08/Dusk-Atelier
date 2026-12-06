@@ -20,3 +20,14 @@ export function canonNameKo(name, known = [], extra = []) {
   const hit = known.filter((p) => [p.name, ...(p.aliases ?? [])].some((n) => sameKoreanPerson(r, n)));
   return hit.length === 1 ? hit[0].name : r;
 }
+
+// 12-06 사용자 요청: 새 인물 문서 제목은 성을 뺀 이름만(‘백예원’ → ‘예원’, 성+이름은 별칭으로). 예원·백예원 문서가 따로 생기던 문제.
+// 띄어쓰기 없는 한글 3글자(흔한 성 한 글자 + 두 글자 이름)·4글자(두 글자 성 + 두 글자 이름)만. 그 밖(2글자·외국 이름 등)은 그대로.
+const KO_SURNAMES2 = new Set(["남궁", "황보", "제갈", "선우", "독고", "사공", "서문", "동방", "어금", "망절"]);
+export function koGivenName(name) {
+  const s = String(name ?? "").trim();
+  if (!HANGUL.test(s)) return s;
+  if (s.length === 4 && KO_SURNAMES2.has(s.slice(0, 2))) return s.slice(2);
+  if (s.length === 3 && KO_SURNAMES.has(s[0])) return s.slice(1);
+  return s;
+}
