@@ -1,10 +1,10 @@
 // 응답 아래 캐시 상자 런타임 (11-30, 장기기억 애드온): 기억이 들어간 요청마다 응답이 끝난 뒤 요청 기록에서 실제 캐시 토큰을 읽어
-// 로어북·주사위 상자 아래에 붙인다(저장된 채팅은 그대로). 요청을 기다리게 하지 않고, 못 읽으면 아무것도 안 붙인다.
+// 로어북·주사위 상자 아래에 붙인다(저장된 채팅은 그대로). 요청을 기다리게 하지 않고, 못 읽으면 이유를 적은 작은 상자를 붙인다(12-06).
 import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
-import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cachePct, recReport, pdfSavedTok } from "../engine/cacheview.js";
+import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cachePct, recReport, pdfSavedTok, UNREAD_WHY } from "../engine/cacheview.js";
 import { priceFor, costOf } from "../engine/costcalc.js";
 export const CACHE_LOG_KEY = "dusk-cache-log", ALERT_KEY = "dusk.ui.cacheAlert", FIT_KEY = "dusk-cache-fit";
-const MAX = 200, RETRY = [0, 3000, 8000, 20000];
+const MAX = 200, RETRY = [0, 1500, 3500, 7000, 12000, 20000];   // 12-06 리스 기록은 최근 20개뿐 → 보조 호출에 밀리기 전에 일찍·자주
 export function createCacheView(api, { tail, ensureDoc = async () => null, notify = () => {}, onRecord = null, quietMs = 2000, retry = RETRY, log = () => {}, prices = null, copy = null, say = null } = {}) {   // prices(): 가격표(12-01 비용 표시), copy(text): 복사
   const diffs = new Map();   // 달라진 글 조각은 저장하지 않고 켜 둔 동안만
   let recs = [], pending = null, timer = null, saving = null, on = false, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set();
@@ -18,8 +18,8 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
   }
   async function finish(p) {
     for (const ms of retry) {
-      if (ms) await sleep(ms); if (!on) return;
-      const r = await tail.read(p.key, p.at, p.needle); if (tail.denied?.()) break;
+      if (ms && !p.early) await sleep(ms); if (!on) return;
+      const r = p.early ?? await tail.read(p.key, p.at, p.needle); p.early = null; if (tail.denied?.()) break;
       if (!(r?.input > 0)) continue;
       const rec = { id: p.id, append: p.append ?? null, key: p.key, at: p.at, n: p.n, gap: p.gap, trim: p.trim, gemini: !!r.gemini, input: r.input, cached: r.cached, out: r.out ?? null, think: r.think ?? null, cacheWrite: r.cacheWrite ?? 0, cost: r.cost ?? null, outHasThink: !!r.outHasThink, moved: p.moved, off: p.forcedOff, fb: p.fallback || 0, wk: !!p.wikiKept, newVol: p.newVol, volN: p.volN, sameTok: r.diff ? Math.round(r.diff.tokRatio * r.input) : null, canTok: r.diff ? Math.round((/openrouter\.ai$/i.test(r.info?.host ?? "") && r.hoist ? r.hoist.tokRatio : r.diff.tokRatio) * r.input) : null, model: r.info?.model ?? "", same: r.diff ? Math.round(r.diff.ratio * 100) : null, head: p.head, tail: p.tail, mid: p.mid };
       const pdf = tail.pdfOf?.(p.key, p.at); if (pdf) rec.pdf = { cells: pdf.cells ?? 0, pages: pdf.pages, textTok: pdf.textTok ?? 0, ...(Number.isFinite(r.docTok) ? { docTok: r.docTok } : {}) };   // 12-06 Gemini 3 이미지 PDF로 보낸 턴
@@ -34,13 +34,20 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
     }
     // 신고 #69: 요청 기록에서 이 응답을 못 찾으면 ⚡ 상자가 조용히 안 떴다 → 3번 연속이면 이유를 전체 기록에 한 번 남긴다
     // 신고 #99: 못 찾은 경우는 권한 문제가 아니면 사용자가 할 일이 없어(호스트 기록 20칸이 다른 요청으로 밀림·스트리밍 응답 미기록) 화면 안내 대신 기록에만 남긴다
+    // 12-06 상자를 숨기지 않는다: 못 읽은 이유를 적은 작은 상자(같은 응답에 다시 그려질 때도 보이게 기록에 남김, 비용 합계·보고서에서는 뺌)
+    if (on) { const rec = { id: p.id, key: p.key, at: p.at, n: p.n, unread: true, why: tail.denied?.() ? UNREAD_WHY.denied : UNREAD_WHY.gone, head: p.head, tail: p.tail, mid: p.mid };
+      const pdf = tail.pdfOf?.(p.key, p.at); if (pdf) rec.pdf = { cells: pdf.cells ?? 0, pages: pdf.pages, textTok: pdf.textTok ?? 0 };
+      recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save(); await fill(rec); }
     if (++noRead === 3 && !noReadSaid && !tail.denied?.()) { noReadSaid = true; log("⚡ 상자: 요청 기록에서 이 응답을 3번 연속 못 찾았어요(호스트 기록이 다른 요청으로 밀렸거나 스트리밍 응답이 기록되지 않음). 상자만 숨겨요."); }
     if (tail.denied?.() && !noReadSaid) { noReadSaid = true; try { (say ?? notify)?.("⚡ 상자: ‘요청 기록 보기’ 권한이 꺼져 있어 캐시·비용을 못 읽어요. 플러그인 권한에서 켜 주세요."); } catch { /* 안내만 */ } }
   }
   const alertOn = async () => { try { const v = await api.pluginStorage.getItem(ALERT_KEY); return !(v === "off" || v === false || v === "false"); } catch { return true; } };
   // 이미 그려진 응답의 빈 자리를 채운다(메인 화면 권한이 없으면 다음에 그릴 때 보인다). 리스바드는 클래스에 x-risu-를 붙인다
   async function fill(rec) {
-    try { const d = await ensureDoc(); if (!d) return; const c = holderClass(rec.id); const el = await d.querySelector(`.${c}, .x-risu-${c}`); if (el) { await el.setInnerHTML(cacheInner(rec, diffs.get(rec.id))); await wire(rec); } }
+    // 12-06 화면이 아직 빈 자리를 안 그렸으면(출력 훅보다 그리기가 먼저 끝난 경우) 잠깐씩 다시 찾는다
+    try { const d = await ensureDoc(); if (!d) return; const c = holderClass(rec.id);
+      for (const ms of [0, 600, 1500, 3000]) { if (ms) await sleep(ms); if (!on) return; const el = await d.querySelector(`.${c}, .x-risu-${c}`); if (el) { await el.setInnerHTML(cacheInner(rec, diffs.get(rec.id))); await wire(rec); return; } }
+      log("⚡ 상자: 응답 화면에 상자 자리가 없어 못 붙였어요(채팅을 다시 열면 보여요)"); }
     catch (e) { log("캐시 상자 채우기 실패", e?.message ?? e); }
   }
   // 12-01 복사 버튼: 메시지 HTML엔 스크립트가 없어 그려질 때마다 그 응답의 버튼에 클릭을 다시 건다(옛 연결은 뗀다)
@@ -61,6 +68,8 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
     try {
       const p = pending, head = headKey(text); if (!p || p.started || head.length < 4) return text;
       p.head = head; p.tail = tailKey(text); p.mid = midKey(text);
+      // 12-06 응답이 끝나 기록에 막 남았을 때 한 번 미리 읽어 둔다(보조 호출이 이어 나가 최근 20개 밖으로 밀리기 전에)
+      const tNow = Date.now(); if (!p.early && !(tNow - (p.peeked ?? 0) < 500)) { p.peeked = tNow; Promise.resolve(tail.read(p.key, p.at, p.needle)).then((r) => { if (r?.input > 0 && !p.started) p.early = r; }).catch(() => {}); }
       clearTimeout(timer); timer = setTimeout(() => { p.started = true; finish(p).catch((e) => log("캐시 확인 실패", e?.message ?? e)); }, quietMs);
     } catch { /* 표시만 실패 */ }
     return text;
@@ -83,7 +92,7 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
     on = false; clearTimeout(timer); for (const t of waits) clearTimeout(t); waits.clear(); tail.setOnSent(null); pending = null;
     for (const [k, f] of [["output", onOutput], ["display", onDisplay]]) { try { await api.removeRisuScriptHandler?.(k, f); } catch { /* 이미 없음 */ } }
   }
-  return { start, stop, sent, onOutput, onDisplay, list: () => recs.slice(), detail: (id) => diffs.get(id) ?? null, fitOn: () => tail.fitOn?.() !== false,
+  return { start, stop, sent, onOutput, onDisplay, list: () => recs.filter((r) => !r.unread), detail: (id) => diffs.get(id) ?? null, fitOn: () => tail.fitOn?.() !== false,
     async setFit(v) { tail.setFit?.(v); await api.pluginStorage.setItem(FIT_KEY, v ? "on" : "off"); },
-    report: (withText = false, max = 12) => reportText(recs.slice(-max).map((r) => [r, diffs.get(r.id) ?? null]), { withText, fit: tail.fitOn?.() !== false }), denied: () => tail.denied?.() === true, needed: () => typeof api.bardWiki?.getDocuments === "function" };
+    report: (withText = false, max = 12) => reportText(recs.filter((r) => !r.unread).slice(-max).map((r) => [r, diffs.get(r.id) ?? null]), { withText, fit: tail.fitOn?.() !== false }), denied: () => tail.denied?.() === true, needed: () => typeof api.bardWiki?.getDocuments === "function" };
 }

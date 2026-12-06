@@ -140,6 +140,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   }
   // 응답이 끝난 뒤 그 턴의 실제 토큰을 읽는다(표시용, 요청과 무관). 아직 기록에 없으면 null
   async function read(key, sentAt, needle = "") {
+    if (allowed === null) await ask();   // 12-06 첫 턴: 권한 확인이 아직 안 끝났으면 기다린다(예전엔 바로 null → 1턴 상자 없음)
     const st = chats.get(key); if (!allowed || !st) return null;
     try {
       const logs = withDuskSent(await api.getFetchLogs()); if (logs === null) { allowed = false; return null; }

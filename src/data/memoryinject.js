@@ -3,6 +3,7 @@
 export const LANG_NOTE_EN = "[Language] The memory notes above may be written in Korean. Write your reply entirely in English; translate names of places, items and feelings from the notes naturally, and keep character names as they appear in the story.";
 const langNote = (text, lang) => (text && lang === "en" ? `${text}\n${LANG_NOTE_EN}` : text);
 import { coreSection } from "../engine/coresection.js";
+import { setRisuSubPdf } from "./wikipdf.js";
 import { plusOpts, storySection, contradictionsOf, plusOf } from "../engine/storyplus.js";
 import { cleanForMemory, cleanForRecall } from "../engine/cleantext.js";
 import { logFailure, logEvent } from "./memlog.js";
@@ -80,6 +81,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const idx = await store.getIndex();
     appendOn = idx.settings?.inject?.appendCache !== false;   // 12-01 Gemini 4 이어붙이기(기본 켬)
     pdfOn = idx.settings?.inject?.geminiPdf === true;   // 12-06 Gemini 3 PDF 모드(글자 층, 기본 꺼짐, 홈 빠른 설정)
+    setRisuSubPdf(idx.settings?.inject?.wikiPdf === true);   // 12-06 장기기억 PDF(보조 모델)
     if (idx.settings.backend === "off") return none("backend-off");
     if (idx.settings.inject.on === false) return none("inject-off");
     if (idx.bots[String(character.chaId)]?.on === false) return none("bot-off");

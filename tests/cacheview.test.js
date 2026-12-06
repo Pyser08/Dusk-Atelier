@@ -22,10 +22,11 @@ test("응답 뒤 실제 값을 로어북 상자 아래에 붙이고, 이미 그�
   assert.ok(out.startsWith(withLore)); assert.ok(out.indexOf('x-dusk="cache"') > out.indexOf('x-dusk="lore"')); assert.match(out, /⚡ 캐시 80%/);
   assert.equal(await h.hooks.display(out), out, "두 번 붙이지 않음"); assert.equal(await h.hooks.display("전혀 다른 예전 응답 글이에요 길게"), "전혀 다른 예전 응답 글이에요 길게");
 });
-test("기록이 늦으면 다시 읽고, 끝내 없거나 거절이면 아무것도 안 붙인다", async () => {
-  const h = setup({ reads: [null, { input: null, cached: 0 }, { gemini: true, input: 100, cached: 0 }] }); await h.v.start(); await turn(h); await wait(30); assert.equal(h.reads, 3); assert.equal(h.v.list().length, 1);
-  const no = setup({ reads: [null] }); await no.v.start(); await turn(no); await wait(30); assert.equal(no.v.list().length, 0); assert.equal(no.html, null);
-  const deny = setup(); deny.deny = true; await deny.v.start(); await turn(deny); assert.equal(deny.v.list().length, 0); assert.equal(deny.reads, 1);
+test("기록이 늦으면 다시 읽고, 끝내 없으면 이유를 적은 작은 상자(기록 목록·보고서엔 안 넣음)", async () => {
+  const h = setup({ reads: [null, null, { input: null, cached: 0 }, { gemini: true, input: 100, cached: 0 }] }); await h.v.start(); await turn(h); await wait(30); assert.equal(h.reads, 4, "미리 읽기 1 + 다시 읽기 3"); assert.equal(h.v.list().length, 1);
+  const no = setup({ reads: [null] }); await no.v.start(); await turn(no); await wait(30); assert.equal(no.v.list().length, 0); assert.match(no.html, /실제 토큰을 못 읽었어요/); assert.match(no.html, /최근 20개/);
+  assert.match(await no.hooks.display(T), /실제 토큰을 못 읽었어요/, "다시 그려져도 보임"); assert.doesNotMatch(no.v.report(), /undefined/);
+  const deny = setup(); deny.deny = true; await deny.v.start(); await turn(deny); await wait(30); assert.equal(deny.v.list().length, 0); assert.match(deny.html, /권한/);
 });
 test("메인 화면 권한이 없거나 요청이 없던 출력이어도 안전하다", async () => {
   const h = setup({ doc: false }); await h.v.start(); assert.equal(await h.hooks.output(T), T); await wait(); assert.equal(h.reads, 0);
