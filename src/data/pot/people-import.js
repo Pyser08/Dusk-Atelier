@@ -13,6 +13,7 @@ import { traceModelCall } from './runtime-trace.js';
 import { refusalText, blockedError, censorMessage, problemMessage } from '../../engine/refusal.js';
 import { NSFW_SHAPE, NSFW_RULES } from '../../engine/nsfwprofile.js';
 import { salvageJson, stripModelNoise } from '../../engine/jsonparse.js';
+import { matchPeopleReply } from '../../engine/peoplematch.js';
 import { createWikiDocument, normalizeWikiScope, updateWikiDocument } from '../../engine/pot/wiki-schema.js';
 
 const PEOPLE_IMPORT_LIMITS=Object.freeze({totalChars:2000000,sourceChars:100000,chunkChars:100000,candidates:100,aliases:64,sourcesPerCandidate:48});
@@ -361,7 +362,7 @@ PeopleImportController.prototype.runAxes=async function(people){
   const refused=refusalText(raw);if(refused)return{made,failed:people.map((p)=>({id:p.id,error:censorMessage(`모델이 거절했어요 — “${refused}”`)}))};
   let value;try{value=peopleImportParseJson(raw);}catch{return{made,failed:people.map((p)=>({id:p.id,error:problemMessage(String(raw||'').trim()?'답이 JSON 형식이 아니에요':'모델이 빈 답을 보냈어요')}))};}
   const list=Array.isArray(value?.people)?value.people:[],ops=[];
-  for(const p of people){const e=list.find((x)=>peopleImportMetadataKey(x?.name)===peopleImportMetadataKey(p.name)),ax=e?.axes&&typeof e.axes==='object'?Object.fromEntries(p.missing.filter((k)=>Number.isFinite(Number(e.axes[k]))).map((k)=>[k,Math.max(0,Math.min(100,Math.round(Number(e.axes[k]))))])):{};
+  const pm=matchPeopleReply(list,people);for(const p of people){const e=pm.get(p.id),ax=e?.axes&&typeof e.axes==='object'?Object.fromEntries(p.missing.filter((k)=>Number.isFinite(Number(e.axes[k]))).map((k)=>[k,Math.max(0,Math.min(100,Math.round(Number(e.axes[k]))))])):{};
     if(Object.keys(ax).length){ops.push({id:p.id,axes:ax});}else failed.push({id:p.id,error:problemMessage(e?'답에 성향 숫자가 빠졌어요':'답에 이 인물이 없어요')});}
   if(ops.length){const store=this.wikiController.requireStore();store.replace((scope)=>applyPeopleOperations(scope,ops.map((o)=>({document_ref:o.id,operation:'baseline',axes:o.axes})),{refToId:Object.fromEntries(ops.map((o)=>[o.id,o.id]))}).scope);await store.flush();made.push(...ops.map((o)=>o.id));}
   return{made,failed};
@@ -388,7 +389,7 @@ PeopleImportController.prototype.runNsfw=async function(people){
   const refused=refusalText(raw);if(refused)return{byId,failed:people.map((p)=>({id:p.id,error:censorMessage(`모델이 거절했어요 — “${refused}”`)}))};
   let value;try{value=peopleImportParseJson(raw);}catch{return{byId,failed:people.map((p)=>({id:p.id,error:problemMessage(String(raw||'').trim()?'답이 JSON 형식이 아니에요':'모델이 빈 답을 보냈어요')}))};}
   const list=Array.isArray(value?.people)?value.people:[],loreOps=[],fill=new Set();
-  for(const p of people){const e=list.find((x)=>peopleImportMetadataKey(x?.name)===peopleImportMetadataKey(p.name));if(e?.nsfw&&typeof e.nsfw==='object')byId[p.id]=e.nsfw;else failed.push({id:p.id,error:problemMessage(e?'답에 nsfw가 빠졌어요':'답에 이 인물이 없어요')});
+  const pm=matchPeopleReply(list,people);for(const p of people){const e=pm.get(p.id);if(e?.nsfw&&typeof e.nsfw==='object')byId[p.id]=e.nsfw;else failed.push({id:p.id,error:problemMessage(e?'답에 nsfw가 빠졌어요':'답에 이 인물이 없어요')});
     if(!p.lore)continue;if(e||!loreOf[p.id])loreChecked.push(p.id);if(!e||!loreOf[p.id])continue;
     for(const [key,field,on] of [['sexual_desire','sexualDesire',askD],['paraphilia','paraphilia',askK]]){const t=on&&typeof e[key]==='string'?peopleImportText(e[key],700):'';if(t&&!/^(미확인|unconfirmed|unknown)/i.test(t)&&!/^<\s*추정\s*>/.test(t))loreOps.push({id:p.id,field,text:t});}}
   if(loreOps.length){const store=this.wikiController.requireStore();store.replace((scope)=>loreOps.reduce((acc,o)=>{const pr=acc?.people?.profiles?.[o.id];if(!pr||!peopleSexualFieldEnabled(pr,o.field)||peopleItemPinned(acc,o.id,o.field))return acc;const cur=String(pr[o.field]?.text??'').split('\n').map((x)=>x.trim()).filter((x)=>x&&!/^(미확인|unconfirmed|unknown)/i.test(x)&&!/^<\s*추정\s*>/.test(x));if(cur.length)return acc;fill.add(o.id);return updatePeopleSexualField(acc,o.id,o.field,o.text,{evidenceRefs:['source:people_keyword_lore'],manualEdited:false});},scope));await store.flush();}

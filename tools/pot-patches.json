@@ -257,5 +257,18 @@
   "why": "위 패치: 만든 PDF를 리스 첨부(multimodals)로 싣는다 — 리스가 Gemini·OpenRouter 형식으로 바꿔 보냄",
   "from": "{role:'user',content:prepared.controlText}]",
   "to": "{role:'user',content:prepared.controlText,...(prepared.pdf?{multimodals:[{type:'image',base64:prepared.pdf.dataUrl}]}:{})}]"
+ },
+ {
+  "file": "src/data/pot/people-import.js",
+  "why": "12-06 인물 묶음 답의 이름이 조금 달라도(별칭·호칭·괄호) 맞춘다 — Dusk 이름 맞추기 불러오기",
+  "from": "import { salvageJson, stripModelNoise } from '../../engine/jsonparse.js';",
+  "to": "import { salvageJson, stripModelNoise } from '../../engine/jsonparse.js';\nimport { matchPeopleReply } from '../../engine/peoplematch.js';"
+ },
+ {
+  "file": "src/data/pot/people-import.js",
+  "why": "위 패치: 성향 축·성인 프로필 묶음 답을 이름 맞추기로 찾는다(‘답에 이 인물이 없어요’ 신고)",
+  "count": 2,
+  "from": "for(const p of people){const e=list.find((x)=>peopleImportMetadataKey(x?.name)===peopleImportMetadataKey(p.name))",
+  "to": "const pm=matchPeopleReply(list,people);for(const p of people){const e=pm.get(p.id)"
  }
 ]
