@@ -248,9 +248,9 @@
  },
  {
   "file": "src/data/pot/llm-client.js",
-  "why": "12-06 장기기억 PDF(보조 모델): 리스 보조 모델 길에서도 참고자료를 PDF로(globalThis.__duskRisuSubPdf, 없으면 원본처럼 PDF 없음)",
+  "why": "12-06 장기기억 PDF(보조 모델): 리스 보조 모델 길에서 요청 전체(지침+참고자료)를 PDF로 — 기록기 지침이 수천 토큰이라 참고자료만으로는 거의 안 줄었다(실기기 9,500토큰). globalThis.__duskRisuSubPdf, 없으면 원본처럼 PDF 없음",
   "from": "prepared=preparePdfReference(prompt,{...preset,receiveContextAsPdf:false,pdfMode:'none'});",
-  "to": "prepared=preparePdfReference(prompt,{...preset,receiveContextAsPdf:false,pdfMode:globalThis.__duskRisuSubPdf?.()===true?'reference':'none'});"
+  "to": "prepared=preparePdfReference(prompt,{...preset,receiveContextAsPdf:false,pdfMode:globalThis.__duskRisuSubPdf?.()===true?'full':'none'});"
  },
  {
   "file": "src/data/pot/llm-client.js",
