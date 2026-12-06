@@ -3,6 +3,7 @@ import { h } from './dom.js';
 import { switchEl, setSwitch, modal, btn, segmented } from './kit.js';
 import { loadFabLook, saveFabLook, FAB_SIZES, FAB_LOOK_DEFAULT } from '../data/floatbtn.js';
 import { loadFairOn, loadDiceOn, DICE_KEY } from '../data/fairplay.js';
+import { loadOutLen } from '../data/outlen.js';
 import { loadStoryTimeOn } from '../data/storytime.js';
 import { diceRow } from './dicedetail.js';
 import { loadMemoryButtonOn, MEMORY_BUTTON_KEY } from '../data/memorybuttonkey.js';
@@ -126,6 +127,33 @@ export async function quickSettingsCard(ctx) {
       h("div", { style: "padding:12px 0;border-top:1px solid var(--rb-line,rgba(127,127,127,.15))" }, h("b", null, "불투명도"), h("div", { class: "rb-muted", style: "font-size:12px" }, "평소 보이는 정도예요. 누르거나 마우스를 올리면 또렷해져요."), h("div", { style: "display:flex;gap:10px;align-items:center;margin-top:8px" }, opIn, opVal)),
       h("div", { class: "btns" }, btn("기본값으로", { onClick: () => apply({ ...FAB_LOOK_DEFAULT }) }), btn("닫기", { kind: "primary", onClick: () => done(null) }))));
   };
+  // 12-07 출력량: 요청 맨 앞에 '본문 몇 자 이상 몇 자 이하(추론 제외)' 지침
+  const olText = (c) => (c?.on ? [c.min ? `${c.min.toLocaleString()}자 이상` : "", c.max ? `${c.max.toLocaleString()}자 이하` : ""].filter(Boolean).join(" ") : "꺼짐");
+  const olVal = h("span", { class: "val" }, olText(ctx.outLen?.get?.()));
+  loadOutLen(ctx.api).then((c) => { olVal.textContent = olText(c); }).catch(() => {});
+  const openOutLen = async () => {
+    const cur = ctx.outLen.get();
+    let on = cur.on;
+    const num = (v, label) => h("input", { type: "number", min: "0", step: "100", value: String(v || ""), placeholder: "제한 없음", "aria-label": label, style: "width:110px" });
+    const minIn = num(cur.min, "최소 글자 수"), maxIn = num(cur.max, "최대 글자 수");
+    const sw = switchEl(on, { label: "출력량 켜기", onChange: (v, el) => { el.setAttribute("aria-checked", v ? "true" : "false"); on = v; } });
+    const line = (...k) => h("div", { style: "display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--rb-line,rgba(127,127,127,.15))" }, ...k);
+    return modal(ctx.win, (done) => h("div", { class: "rb-dialog", role: "dialog", "aria-label": "출력량", style: "max-width:420px" },
+      h("h3", { class: "rb-h3" }, "출력량"),
+      h("p", { class: "rb-muted", style: "margin:0 0 6px" }, "요청 맨 앞에 ‘본문을 몇 자 이상 몇 자 이하로(추론 제외, 띄어쓰기 포함)’ 지침을 넣어요. 한쪽을 비우면 그쪽은 제한 없어요. 값이 그대로면 캐시를 깨지 않아요."),
+      line(h("b", { style: "flex:1" }, "켜기"), sw),
+      line(h("span", { style: "flex:1" }, "최소 글자 수"), minIn),
+      line(h("span", { style: "flex:1" }, "최대 글자 수"), maxIn),
+      h("div", { class: "btns" }, btn("닫기", { onClick: () => done(null) }), btn("저장", { kind: "primary", onClick: async () => {
+        try {
+          const c = await ctx.outLen.save({ on, min: minIn.value, max: maxIn.value });
+          olVal.textContent = olText(c); done(null);
+          ctx.toast(c.on ? `출력량을 ${olText(c)}로 맞춰요. 다음 요청부터 적용돼요.` : on ? "글자 수를 넣어야 켤 수 있어요." : "출력량을 껐어요.");
+        } catch (e) { failStory(e); }
+      } }))));
+  };
+  const outLenRow = ctx.outLen ? h("button", { type: "button", class: "rb-srow", id: "rb-qs-outlen", onClick: () => openOutLen().catch(failStory) },
+    h("span", { class: "t" }, "출력량", h("small", null, "응답 본문 글자 수를 몇 자 이상·이하로(추론 제외)")), olVal, h("span", { class: "go", "aria-hidden": "true" }, "›")) : null;
   const fabRow = h("button", { type: "button", class: "rb-srow", id: "rb-qs-fab", onClick: () => openFab().catch(failStory) },
     h("span", { class: "t" }, "플로팅 버튼 설정", h("small", null, "채팅 위 동그란 관계도 버튼 · 켜기·크기·불투명도")), fabVal, h("span", { class: "go", "aria-hidden": "true" }, "›"));
 
@@ -134,6 +162,7 @@ export async function quickSettingsCard(ctx) {
     fabRow,
     // 12-07 플로팅 버튼의 페르소나 칸을 빠른 설정에서 바로 켜고 끈다(기본 꺼짐)
     ctx.personaFab ? storyRow("플로팅 버튼 페르소나 칸", "떠 있는 막대에 ‘페르소나(봇 맞춤)’ 칸을 보여줘요.", ctx.personaFab.isOn(), async (v) => { const ok = await ctx.personaFab.set(v); ctx.toast(v ? (ok ? "페르소나 칸을 켰어요." : "페르소나 칸을 붙이지 못했어요.") : "페르소나 칸을 껐어요."); }) : null,
+    outLenRow,
     (() => { const row = storyRow("공정한 전개", "내 뜻대로만 흐르지 않게 해요.", fairOn, setFair); fairSw = row.querySelector("[role=switch]"); return row; })(),
     diceRow(ctx, { on: diceOn, setOn: setDice, fail: failStory }),
     storyRow("주사위 결과 표시", "응답 아래에 굴린 값과 판정을 보여줘요.", diceShowOn, setDiceShow),

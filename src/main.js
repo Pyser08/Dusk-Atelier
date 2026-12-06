@@ -27,6 +27,7 @@ import { createReplacerWatch } from './data/replacerorder.js';
 import { createChatMenu } from './data/chatmenu.js';
 import { createStoryTime } from './data/storytime.js';
 import { createFairPlay } from './data/fairplay.js';
+import { createOutLen } from './data/outlen.js';
 import { createImgTagFix } from './data/imgtagfix.js';
 import './data/modelhub.js';
 import { setDuskRoute, runAI } from './engine/runai.js';
@@ -120,6 +121,8 @@ async function start() {
   const chatRef = { of: null };   // 주사위 기록에 붙일 지금 채팅(장기 기억이 만들어진 뒤 연결)
   const fairPlay = createFairPlay(api, { chatOf: () => chatRef.of?.() ?? null });
   fairPlay.start().catch((e) => console.log(`[${TITLE}] 공정한 전개 시작 실패: ${e?.message ?? e}`));
+  const outLen = createOutLen(api);   // 12-07 출력량(글자 수 지침, 기본 꺼짐)
+  outLen.start().catch((e) => console.log(`[${TITLE}] 출력량 시작 실패: ${e?.message ?? e}`));
   const imgFix = createImgTagFix(api);
   imgFix.start().catch((e) => console.log(`[${TITLE}] 이미지 태그 교정 시작 실패: ${e?.message ?? e}`));
   // 장기기억·관계도는 애드온(addons/memory, 2.0.0). 코어는 등록된 서비스가 있을 때만 쓴다.
@@ -354,6 +357,7 @@ async function start() {
   app.ctx.web = web;
   app.ctx.storyTime = storyTime;
   app.ctx.fairPlay = fairPlay;
+  app.ctx.outLen = outLen;
   app.ctx.imgFix = imgFix;
   memoryRef.toast = (t) => app.ctx.toast(t, { seconds: 8 });
   // DA Interop 역방향(2.2.11): 다른 플러그인이 스니펫 createDuskClient로 Dusk 기능을 부른다(data/duskbridge.js). 허용은 화면 오른쪽 위 알림을 눌러서
