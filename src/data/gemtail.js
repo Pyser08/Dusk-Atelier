@@ -6,6 +6,8 @@ import { fitGemini, readLogs, needleOf, wikiStay, withDuskSent, addLayout } from
 import { keepSent, recordSent, sentToJSON, sentFromJSON } from "../engine/keepsent.js";   // 12-01 태그 무관한 보낸 글 유지(태그 목록식 선택지 옮기기는 없앰)
 import { appendLedger, createLedger, isGen4, ledgerToJSON, ledgerFromJSON } from "../engine/appendledger.js";
 const WAIT = 1500, FRESH = 3 * 60e3, SLACK = 1000;
+// 12-06 오래 쉬면 캐시는 이미 사라졌다 → 그 턴에 이어붙이기 장부를 새로 시작한다(쌓인 지난 턴 글·로어북을 정가로 다시 보내지 않게)
+export const COLD_RESET_MS = 10 * 60e3;
 // 효과 없으면 원래 순서(12-01, 사용자 결정): 옮겨 보낸 턴에서 캐시가 MISS_RATIO 미만인 턴이 MISS_RUN번 이어지면 FALLBACK_TURNS턴 동안 원래 순서로 보내고 다시 시도
 export const MISS_RATIO = 0.05, MISS_RUN = 3, FALLBACK_TURNS = 15;
 export function createGemTail(api, { now = () => Date.now(), onSent = null, log = () => {} } = {}) {
@@ -27,7 +29,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     const e = (await loadSaved())[key]; if (!e) return;
     const m = sentFromJSON(e.sent); st.sentMap ??= new Map(); for (const [k, v] of m) if (!st.sentMap.has(k)) st.sentMap.set(k, v);   // track이 먼저 기록했으면 그쪽 우선
     st.kept = new Set([...(st.kept ?? []), ...(e.kept ?? [])]);
-    if (e.ledger && !st.ledger) st.ledger = ledgerFromJSON(e.ledger) ?? undefined;
+    if (e.ledger && !st.ledger) { st.ledger = ledgerFromJSON(e.ledger) ?? undefined; st.savedAt = Number(e.at) || 0; }
     if (st.gemini === null && typeof e.gemini === "boolean") { st.gemini = e.gemini; st.model = e.model || st.model; }
   }
   function persist(st, key) {
@@ -43,6 +45,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     }, 800);
   }
   function shape(st, list, key, lore, append = true) {
+    const last = st.lastAt || st.savedAt || 0, cold = !!(last && now() - last > COLD_RESET_MS);
     const bot = String(key).split("|")[0];
     st.vol ??= createVolatile(); st.vol.seed(vol?.[bot]); st.sentMap ??= new Map();
     const added = st.vol.step(list, keyedLoreKeys(list, lore));
@@ -53,7 +56,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       st.wiki ??= { sig: "", run: 0 }; st.wikiKept = append && isGen4(st.model) ? false : wikiStay(k.messages, st.wiki);   // 12-06 Gemini 4 이어붙이기: 옮긴 글은 이미 앞 블럭과 겹치는 줄이 빠져 공짜 — 제자리로 되돌리면 그 턴 캐시만 깨진다
       const r = { messages: fitGemini(shiftVolatile(k.messages, st.vol), { keepWiki: st.wikiKept }) };
       // Gemini 4: Dusk 글을 그 턴 자리에 얼려 이어붙이기(engine/appendledger.js). 기록은 채팅별 pluginStorage(dusk-cache-ledger)에 저장해 새로고침 뒤에도 이어짐
-      if (append && isGen4(st.model)) { st.ledger ??= createLedger(); const a = appendLedger(r.messages, st.ledger); st.appendInfo = { on: true, reset: a.reset, why: a.why ?? "", blocks: st.ledger.order.length, lift: st.liftWhy }; return a.messages; }
+      if (append && isGen4(st.model)) { const coldReset = cold && st.ledger?.order?.length > 0; if (coldReset || !st.ledger) st.ledger = createLedger(); st.savedAt = 0; const a = appendLedger(r.messages, st.ledger); st.appendInfo = { on: true, reset: a.reset || coldReset, why: coldReset ? `${Math.round((now() - last) / 60e3)}분 쉬어 캐시가 사라졌을 때라 새로 시작` : a.why ?? "", blocks: st.ledger.order.length, lift: st.liftWhy }; return a.messages; }
       st.appendInfo = { on: false, lift: st.liftWhy }; return r.messages; };
   }
   const fellBack = (st) => (st.fbUntil ?? 0) > (st.n ?? 0);
@@ -83,7 +86,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
         else if (st.gemini !== null && now() - st.checkedAt > FRESH) check(st, st.sentAt);
       }
       await ready(); await restore(st, key); const fitted = shape(st, messages, key, lore, append);
-      st.sentAt = st.lastAt = now(); st.n = (st.n ?? 0) + 1; st.needle = needleOf(messages);   // 신고 #54: 다음 턴 판정용
+      st.prevSentAt = st.lastAt || 0; st.sentAt = st.lastAt = now(); st.n = (st.n ?? 0) + 1; st.needle = needleOf(messages);   // 신고 #54: 다음 턴 판정용
       const on = fitNow(st), sendOut = on ? fitted() : fit && st.everMoved ? addLayout(messages) : messages; if (on) st.everMoved = true;   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
       st.moved = !!on; recordSent(sendOut, st.sentMap); persist(st, key);
       try { onSent?.({ key, sentAt: st.sentAt, n: st.n, dropped, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, append: on ? st.appendInfo : null }); } catch { /* 표시만 실패 */ }
@@ -118,7 +121,8 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       st.readSig = { sig, at: sentAt };
       if (st.lastAt === sentAt) { st.gemini = r.gemini; st.model = r.model || st.model; st.checkedAt = now();
         // 옮겨 보낸 턴의 실제 캐시로 효과 판정(첫 두 요청·캐시 값을 안 주는 곳은 세지 않음)
-        if (st.moved && st.n >= 3 && r.input > 0 && Number.isFinite(r.cached) && sentAt !== st.judged) { st.judged = sentAt;
+        if (st.moved && st.n >= 3 && r.input > 0 && Number.isFinite(r.cached) && sentAt !== st.judged && !(st.prevSentAt && sentAt - st.prevSentAt > 5 * 60e3)) {   // 12-06 5분 넘게 쉰 턴은 시간 탓이라 세지 않음
+          st.judged = sentAt;
           st.miss = r.cached / r.input < MISS_RATIO ? (st.miss ?? 0) + 1 : 0;
           if (st.miss >= MISS_RUN) { st.miss = 0; st.fbUntil = st.n + FALLBACK_TURNS; log("캐시 맞춤 효과 없음 → 원래 순서로", key); } } }
       // 지난 요청들과 비교(글은 이 기기 메모리에만, 채팅마다 최근 4개). 어디서 달라졌는지 캐시 상자에 보여 준다
