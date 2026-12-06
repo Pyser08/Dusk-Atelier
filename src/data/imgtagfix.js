@@ -3,7 +3,7 @@
 // - 알림(beforeRequest): 요청 사본 끝에 지금 장면 캐릭터의 직전 옷·태그와 쓸 수 있는 키워드를 짧게 붙인다.
 // - 직전 상황: 요청 기록에서 캐릭터별 마지막 옷·태그를 읽어(저장 안 함, 리롤 안전) 교정 때 빠진 옷을 채운다.
 // 에셋 목록은 봇·채팅별로 5분 캐시. 응답이 나오는 중(스트리밍)에는 새로 읽지 않는다(getCharacterFromIndex는 채팅 전체를 복사해 무겁다).
-import { buildAssetIndex, fixImgTags } from "../engine/imgtagfix.js";
+import { regexAppendsExt, buildAssetIndex, fixImgTags } from "../engine/imgtagfix.js";
 import { hintForMessages, insertHint } from "../engine/imghint.js";
 import { recentlyStreamed } from "./genstate.js";
 
@@ -27,12 +27,13 @@ export function createImgTagFix(api, { log = (...a) => console.log("[Dusk 이미
   }
 
   async function readNames() {
-    const names = [], groups = [names], pinned = [];   // 묶음: [봇 에셋, 모듈별 에셋…] — 모듈마다 이름 규칙을 따로 판단. pinned: 봇에 고정한 모듈 + 이 채팅에 지정한 모듈
+    const names = [], groups = [names], pinned = [], scripts = [];   // 묶음: [봇 에셋, 모듈별 에셋…] — 모듈마다 이름 규칙을 따로 판단. pinned: 봇에 고정한 모듈 + 이 채팅에 지정한 모듈
     const idx = await api.getCurrentCharacterIndex?.();
     if (typeof idx === "number" && idx >= 0 && typeof api.getCharacterFromIndex === "function") {
       const ch = await api.getCharacterFromIndex(idx);
       if (ch?.type === "group") return [];   // 그룹 채팅: 멤버 봇의 에셋을 읽지 않으므로 아무것도 고치지 않는다(멀쩡한 태그를 지우지 않게)
       for (const a of [...(ch?.additionalAssets ?? []), ...(ch?.emotionImages ?? [])]) if (a?.[0]) names.push(String(a[0]));   // 추가 에셋 + 감정 이미지
+      scripts.push(...(Array.isArray(ch?.customscript) ? ch.customscript : []));   // 12-06 봇 정규식(확장자를 직접 붙이는지)
       const chat = ch?.chats?.[ch?.chatPage ?? 0];
       if (Array.isArray(ch?.modules)) pinned.push(...ch.modules);
       if (Array.isArray(chat?.modules)) pinned.push(...chat.modules);
@@ -44,9 +45,11 @@ export function createImgTagFix(api, { log = (...a) => console.log("[Dusk 이미
       for (const m of Array.isArray(db?.modules) ? db.modules : []) {
         if (!enabled.has(m?.id)) continue;
         const list = (m?.assets ?? []).map((a) => a?.[0]).filter(Boolean).map(String);
+        if (Array.isArray(m?.regex)) scripts.push(...m.regex);
         if (list.length) groups.push(list);
       }
     } catch { /* 모듈 에셋 없이 진행 */ }
+    groups.appendExt = regexAppendsExt(scripts);
     return groups;
   }
   function refresh(key) {
