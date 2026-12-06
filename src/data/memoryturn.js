@@ -239,6 +239,9 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
         const important = Object.keys(spot?.folder?.important ?? {}).map((id) => spot.folder.wiki?.documents?.[id]?.title).filter(Boolean);
         rec = await recordTurn(call, run, { dusk: prep?.input ?? null, light, beliefs, cache: recCache, auto: autoLight, cast, important, colored, raced, plus: plusOpts(s0.inject ?? {}), group: s0.groupPeople !== false, wide: s0.groupPeople !== false && s0.inject?.wikiPdf === true, world: s0.inject?.world === true, status: s0.inject?.status !== false, outfit: s0.inject?.outfit !== false, weather: s0.inject?.scenePanel !== false, race: s0.inject?.race !== false, cycle: cyc, userWoman: cyc && await userWomanNow(), nsfw: (() => { try { return settings.snapshot()?.sexualDesireEnabled === true || settings.rawSnapshot?.()?.sexualDesireEnabled === true; } catch { return false; } })()   /* 11-24: 화면은 전체 설정(rawSnapshot)만 보여 주고 바꾼다 — 봇별 공통 설정(commonByBot, 화면 없음·리수폿에서 가져온 값)이 꺼져 있으면 켜 둬도 성인 기록이 하나도 안 됐다 */, onWarn: (n, e) => log(`기록기: ${n} 세부 실패(개요만)`, String(e?.message ?? e).slice(0, 120)) });
         if (!rec.people.some((p) => p.failed)) boundedSet(recDone, fullKey, rec, 4);
+        // 12-06 한 번에 기록(장기기억 PDF): 빠진 인물·예전 길로 돌아간 경우를 전체 기록에
+        if (rec.oneshot?.failed) logEvent({ kind: "info", area: "기록", title: "한 번에 기록이 형식 오류라 예전처럼 나눠서 기록했어요", detail: { 이유: rec.oneshot.why ?? "" } });
+        else if (rec.oneshot?.missing?.length) logEvent({ kind: "info", area: "기록", title: `한 번에 기록: 답에 없던 인물 ${rec.oneshot.missing.join(", ")} — 이번엔 새로 확인된 것 없음으로 봤어요`, detail: { 물은인물: rec.oneshot.asked } });
       }
       run.gauge = await readGauge(api);   // 2.2.6 게이지 배수(위키 호감도·성격 막대)
       run.seed = await readSeedOpt(api);   // 2.2.6 처음 등장 음란도·첫인상(기본 0, 무작위 설정)

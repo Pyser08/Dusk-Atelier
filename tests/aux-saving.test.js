@@ -144,9 +144,14 @@ test("12-06 한 번에(wide): 이름이 나온 기존 인물은 개요와 같은
   const by = Object.fromEntries(rec.people.map((p) => [p.name, p]));
   assert.ok(by["민지"].lines.some((l) => l.tag === "id")); assert.deepEqual(by["수아"].lines, []); assert.ok(by["하루"].lines.some((l) => l.tag === "id"));
   assert.ok(by["민준"]?.lines.some((l) => l.tag === "id"), "새 인물은 따로 물음");
+  assert.deepEqual(rec.oneshot, { asked: ["민지", "수아", "하루"], missing: [] });
   assert.equal(rec.stage1.scene?.sum ? true : !!rec.stage1.people.length, true);
   // 못 읽으면 예전처럼 개요 → 묶음
   const sys2 = [];
   await recordTurn(async (msgs) => { sys2.push(msgs[0].content); if (/PART 2/.test(msgs[0].content)) return "모르겠어요"; if (/SEVERAL/.test(msgs[0].content)) return "@|민지\nnone"; return /memory recorder/.test(msgs[0].content) ? STAGE1 : "none"; }, r(), { group: true, wide: true });
+  const rec2 = await recordTurn(async (msgs) => /PART 2/.test(msgs[0].content) ? '{"lines":["scene|카페|카페|오후|yes","who|민지|웃음|2","who|수아|봄|1","@|민지","id|대학생"]}' : "none", r(), { group: true, wide: true });
+  assert.deepEqual(rec2.oneshot.missing, ["수아", "하루"], "답에 없던 인물은 기록에 남김");
+  const rec3 = await recordTurn(async (msgs) => /PART 2/.test(msgs[0].content) ? "모르겠어요" : /memory recorder/.test(msgs[0].content) ? STAGE1 : "none", r(), { group: true, wide: true });
+  assert.equal(rec3.oneshot.failed, true);
   assert.ok(sys2.some((x) => /memory recorder/.test(x) && !/PART 2/.test(x)), "예전 개요 호출로 돌아감");
 });

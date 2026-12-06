@@ -447,7 +447,7 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
             return { stage1: s1, names, blocks: new Map([...m].map(([n, b]) => [n, isNoneReply(b) ? [] : parseLines(b)])) };
           }, { tries: 2 });
           stage1 = oneshot.stage1;
-        } catch (e) { if (e?.code === "model-aborted" || e?.name === "AbortError" || /중지/.test(String(e?.message ?? "")) || e?.code === "recorder-refused" || e?.code === "recorder-censored") throw e; onWarn(names.join(", "), e); oneshot = null; }
+        } catch (e) { if (e?.code === "model-aborted" || e?.name === "AbortError" || /중지/.test(String(e?.message ?? "")) || e?.code === "recorder-refused" || e?.code === "recorder-censored") throw e; onWarn(names.join(", "), e); oneshot = { failed: true, names: [], blocks: new Map(), why: cut(String(e?.message ?? e), 120) }; }
       }
     }
     if (!stage1) try { stage1 = await ask1(payload); }
@@ -506,7 +506,9 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
     else if (switched) { auto.streak = (auto.streak ?? 0) + 1; if (auto.streak >= 2) { auto.hold = 3; auto.streak = 0; } }
     else if (people.length) auto.streak = 0;
   }
-  return { stage1, people, known, source, context: [run.user, run.recent].filter(Boolean).join("\n"), lightAuto, skipped, capped };
+  // 12-06 한 번에 기록 결과(전체 기록에 남김): 물은 인물, 답에 블록이 없던 인물, 형식이 깨져 예전 길로 간 경우
+  const one = oneshot ? { asked: oneshot.names, missing: oneshot.failed ? [] : oneshot.names.filter((n) => !oneshot.blocks.has(n)), ...(oneshot.failed ? { failed: true, why: oneshot.why } : {}) } : null;
+  return { stage1, people, known, source, context: [run.user, run.recent].filter(Boolean).join("\n"), lightAuto, skipped, capped, ...(one ? { oneshot: one } : {}) };
 }
 
 // ── ③ 줄 → 리수폿 응답(envelope) ──
