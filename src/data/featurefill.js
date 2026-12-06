@@ -1,4 +1,5 @@
 // 2.2.25 장기기억: 새 기능 빈칸 채우기. 기능이 생기기 전에 기록한 채팅은 종족·기후·옷차림 같은 새 칸이 비어 있다.
+import { risuSubPdfOn } from "./wikipdf.js";
 // 빈칸을 찾아(엔진, 호출 없음) 기억 홈의 ‘지난 대화 분석’ 버튼을 노랗게 띄우고, 누르면 AI 한 번으로 지금까지의 이야기에서 채운다.
 // 기존 기록을 다시 분석하지 않는다(비용). 채운 기능은 folder.extra.filled에 표시해 다시 묻지 않는다(찾을 게 없어도).
 import { runAITask } from "../engine/runai.js";
@@ -40,7 +41,7 @@ export async function fillFeatures(api, store, { chaId, chatId, chat, folder, ga
   if (!gaps?.length) return [];
   const msgs = chat?.message ?? [];
   const recent = msgs.slice(-40).map((m) => `${isUserMessage(m) ? "{{user}}" : "AI"}: ${cleanForMemory(extractMessageText(m)).slice(0, 600)}`).join("\n").slice(-9000);
-  const raw = await runAITask(`새 기능 채우기 · ${gaps.map((g) => g.label).join("·")}`, api, fillPrompt(folder, gaps, { recent, bot }), await pickForStage(api, "writer"), signal);
+  const raw = await runAITask(`새 기능 채우기 · ${gaps.map((g) => g.label).join("·")}`, api, fillPrompt(folder, gaps, { recent, bot }), await pickForStage(api, "writer").then((p) => (risuSubPdfOn() ? { ...p, pdf: true } : p)), signal);   // 12-06 장기기억 PDF 토글이면 이 호출도 PDF로(텍스트면 1만 5천 토큰)
   const known = charsOf(folder), canon = (n) => /\{\{user\}\}|^user$/i.test(String(n ?? "").trim()) ? "{{user}}" : known.find((d) => [d.title, ...(d.aliases ?? [])].some((x) => nk(x) === nk(n)))?.title ?? "";
   const keys = new Set(gaps.map((g) => g.key));
   const reports = extraFrom(String(raw ?? "").replace(/<think>[\s\S]*?<\/think>/gi, ""), canon, { race: keys.has("race"), weather: keys.has("climate"), outfit: keys.has("outfit"), tie: keys.has("tie"), world: false, status: false })

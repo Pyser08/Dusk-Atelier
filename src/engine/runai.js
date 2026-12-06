@@ -3,6 +3,7 @@ import { noteAux, auxTok, msgsText } from "./auxlog.js";
 import { extractRunAIText } from './airesponse.js';
 import { applyUserPrompts } from './customprompt.js';
 import { r64Messages } from '../data/risu64link.js';
+import { preparePdfReference } from './pot/pdf-reference.js';
 
 const isStream = (v) => v && typeof v === "object" && typeof v.getReader === "function";
 // 보조 모델이 {type:"streaming", result: ReadableStream}로 답하면 끝까지 읽어 한 문자열로 만든다.
@@ -82,6 +83,8 @@ async function runAIInner(api, messages, pick, signal) {
   }
   // 장기기억 기본값이던 ‘메모리 모델’(리스 하이파 요약용)은 직접 고른 경우(explicit)만 쓰고, 아니면 보조 모델로(키 없는 OpenAI로 가던 문제)
   const mode0 = pick?.mode === "memory" && !pick.explicit ? "submodel" : pick?.mode;
+  // 12-06 장기기억 PDF(보조 모델): pick.pdf면 리스 보조 모델 경로에서 지침까지 통째로 PDF 한 장으로(위키 기록과 같은 full 방식). 만들기 실패면 텍스트 그대로
+  if (pick?.pdf === true) { try { const pr = preparePdfReference(messages, { receiveContextAsPdf: false, pdfMode: "full" }); if (pr?.pdf?.dataUrl) messages = [{ role: "system", content: "Follow the attached PDF. It holds the full request." }, { role: "user", content: pr.controlText, multimodals: [{ type: "image", base64: pr.pdf.dataUrl }] }]; } catch { /* 텍스트로 */ } }
   const opts = { messages, mode: mode0 && mode0 !== "static" ? mode0 : "submodel", allowPlugins: true };
   if (pick?.mode === "static" && pick.staticModel) opts.staticModel = pick.staticModel;
 
