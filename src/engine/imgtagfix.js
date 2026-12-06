@@ -127,7 +127,14 @@ export function buildAssetIndex(names) {
     raw.push(...r.raw);
   }
   const dotted = modes.size === 1 && modes.has(true);
-  return Object.assign(indexOf(raw, dotted, modes), { exact, variants });
+  return Object.assign(indexOf(raw, dotted, modes), { exact, variants, appendExt: input.appendExt === true });
+}
+
+// 12-06 신고: 이미지 태그를 받아 `{{trim::$1}}.png`처럼 확장자를 직접 붙이는 봇 정규식이 있으면, 태그에 확장자를 넣으면 hina_smiling.png.png를 찾는다.
+// scripts: 리스 정규식 [{ in, out }] (봇 customscript + 켜진 모듈 regex). in이 img 태그를 잡고 out이 잡은 값($1·$&·$<이름>) 뒤에 그림 확장자를 붙이면 true.
+const IMG_EXT_AFTER_CAPTURE = /\$(?:\d+|&|<\w+>)[\s\S]{0,400}?\.(?:png|webp|jpe?g|gif|avif|apng)\b/i;
+export function regexAppendsExt(scripts) {
+  return (Array.isArray(scripts) ? scripts : []).some((r) => r && /img/i.test(String(r.in ?? "")) && IMG_EXT_AFTER_CAPTURE.test(String(r.out ?? "")));
 }
 
 function parseGroup(list) {
@@ -347,12 +354,16 @@ export function fixImgTags(text, idx, opts = {}) {
     if (!parts) continue;
     const payload = parts[3];
     if (skipPayload(payload)) continue;
-    if (payload === payload.trim() && (idx.exact?.has(payload) || idx.byName.get(norm(payload)) === payload)) continue;   // 이미 정확함
+    // 봇 정규식이 확장자를 붙이면(appendExt) 확장자 없는 실제 이름이 정답이고, 고칠 때도 확장자를 떼고 쓴다
+    const noExt = idx.appendExt === true;
+    if (noExt) { const p = payload.trim(); if (p === payload && !EXT.test(p) && idx.variants?.has(p)) continue; }
+    else if (payload === payload.trim() && (idx.exact?.has(payload) || idx.byName.get(norm(payload)) === payload)) continue;   // 이미 정확함
     const r = withExt(idx, payload, resolvePayload(idx, payload, opts.state));
     if (r.keep) continue;
     const from = m[0];
     if (r.name) {
-      const to = `<img${parts[1]}${parts[2]}${r.name}${parts[2]}${parts[4] ? " /" : ""}>`;
+      const name = noExt ? r.name.replace(EXT, "") : r.name;
+      const to = `<img${parts[1]}${parts[2]}${name}${parts[2]}${parts[4] ? " /" : ""}>`;
       if (to === from) continue;
       out += src.slice(last, m.index) + to; last = m.index + from.length;
       fixes.push({ from, to, kind: r.kind });

@@ -11,7 +11,8 @@ export const FAB_PERSONA_KEY = "dusk.ui.fabPersona";   // 떠 있는 막대의 '
 const parse = (raw) => { try { const v = typeof raw === "string" ? JSON.parse(raw) : raw; return v && typeof v === "object" && !Array.isArray(v) ? v : null; } catch { return null; } };
 export async function loadFits(api) { try { return parse(await api.pluginStorage.getItem(FIT_KEY))?.bots ?? {}; } catch { return {}; } }
 export async function saveFits(api, bots) { await api.pluginStorage.setItem(FIT_KEY, JSON.stringify({ v: 1, bots: bots ?? {} })); }
-export async function loadFabPersonaOn(api) { try { return (await api.pluginStorage.getItem(FAB_PERSONA_KEY)) !== "off"; } catch { return true; } }
+// 12-07 사용자 지시: 기본 꺼짐(켠 적이 있을 때만 붙인다)
+export async function loadFabPersonaOn(api) { try { return (await api.pluginStorage.getItem(FAB_PERSONA_KEY)) === "on"; } catch { return false; } }
 
 /** addonBotDef: 페르소나 공방 애드온의 botDefaults(있으면 할당을 그쪽으로 저장해 그쪽 메모리 값과 어긋나지 않게) */
 export function createPersonaFit(api, { log = (...a) => console.log("[Dusk Atelier] 봇 맞춤 페르소나", ...a), addonBotDef = () => null } = {}) {
