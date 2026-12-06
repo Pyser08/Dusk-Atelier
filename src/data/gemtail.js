@@ -50,7 +50,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     st.newVol = added.length;
     // 보낸 글 유지(12-01): 봇 정규식이 지난 응답에서 블록을 지우기만 했으면 지난번 보낸 글 그대로. 기록은 apply·track이 보낸 요청으로 남긴다
     return () => { const k = keepSent(list, st.sentMap); st.kept ??= new Set(); for (const m of k.keys ?? []) st.kept.add(m); st.liftWhy = k.kept ? `보낸 글 유지 ${k.kept}개` : "";
-      st.wiki ??= { sig: "", run: 0 }; st.wikiKept = wikiStay(k.messages, st.wiki);
+      st.wiki ??= { sig: "", run: 0 }; st.wikiKept = append && isGen4(st.model) ? false : wikiStay(k.messages, st.wiki);   // 12-06 Gemini 4 이어붙이기: 옮긴 글은 이미 앞 블럭과 겹치는 줄이 빠져 공짜 — 제자리로 되돌리면 그 턴 캐시만 깨진다
       const r = { messages: fitGemini(shiftVolatile(k.messages, st.vol), { keepWiki: st.wikiKept }) };
       // Gemini 4: Dusk 글을 그 턴 자리에 얼려 이어붙이기(engine/appendledger.js). 기록은 채팅별 pluginStorage(dusk-cache-ledger)에 저장해 새로고침 뒤에도 이어짐
       if (append && isGen4(st.model)) { st.ledger ??= createLedger(); const a = appendLedger(r.messages, st.ledger); st.appendInfo = { on: true, reset: a.reset, why: a.why ?? "", blocks: st.ledger.order.length, lift: st.liftWhy }; return a.messages; }

@@ -26,6 +26,7 @@ const clear = (L, first, firstT = null) => { L.first = first; L.firstT = firstT;
 // 12-06 신고 #104-3: 그 턴 내 말 바로 앞에 보냈던 칸(프리셋 로어북 묶음 등 — 리스는 다음 턴엔 새 마지막 말 앞으로 옮긴다)을 보낸 그대로 기억했다가
 // 다음 턴부터 그 말 앞에 다시 넣는다 → 새 요청이 직전 요청을 그대로 품어 캐시가 이어진다
 const cellsLen = (L, cur) => [...(L.cells ?? new Map())].reduce((n, [k, v]) => n + (k === cur ? 0 : v.reduce((a, c) => a + String(c.content ?? "").length, 0)), 0);
+export const CELL_MAX = 200000;
 const copyCell = (m) => ({ role: m.role, content: m.content });
 
 // 이번 Dusk 글에서 앞 블럭에 이미 있는 줄을 뺀다. 머리줄([…])은 아래 줄이 하나라도 남을 때만
@@ -69,10 +70,12 @@ export function appendLedger(messages, L) {
     if (L.first !== chats[0]) L.first = chats[0];
   }
   L.byText.set(cur, textKey(list[lu]));
-  const size = () => [...L.blocks].reduce((n, [k, v]) => n + (k === cur ? 0 : v.length), 0) + cellsLen(L, cur);
+  const size = () => [...L.blocks].reduce((n, [k, v]) => n + (k === cur ? 0 : v.length), 0);
+  // 로어북 칸은 한도를 따로(CELL_MAX) — 같이 세면 로어북이 큰 프리셋에서 몇 턴마다 새로 시작해 그 턴 캐시가 통째로 깨졌다
+  const cellsOver = () => cellsLen(L, cur) > CELL_MAX;
   const seen = () => new Set([...L.blocks].filter(([k]) => k !== cur).flatMap(([, v]) => v.split("\n").map((l) => l.trim()).filter(Boolean)));
   let text = freshText(tails, seen());
-  if (size() + text.length > L.maxChars && L.order.length) { reset = true; clear(L, chats[0]); text = freshText(tails, seen()); }
+  if ((size() + text.length > L.maxChars || cellsOver()) && L.order.length) { reset = true; clear(L, chats[0]); text = freshText(tails, seen()); }
   const block = text ? ([...L.blocks].some(([k, v]) => k !== cur && v) ? LEDGER_SHORT : LEDGER_HEAD) + text : "";
   if (!L.blocks.has(cur)) L.order.push(cur);
   L.blocks.set(cur, block);
