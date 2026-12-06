@@ -52,9 +52,10 @@ export function createLoreLog(api, { loreRuntime, above = null, quietMs = 1500, 
     const tagged = [];
     for (const e of ch?.globalLore ?? []) tagged.push({ entry: e, src: "캐릭터" });
     for (const e of chat?.localLore ?? []) tagged.push({ entry: e, src: "채팅" });
-    let user = "";
+    let user = "", vars = null;
     try {
-      const db = await api.getDatabase(["modules", "enabledModules", "username", "personas", "selectedPersona"]);
+      const db = await api.getDatabase(["modules", "enabledModules", "username", "personas", "selectedPersona", "globalChatVariables"]);
+      vars = db?.globalChatVariables ?? null;   // 12-06 신고 #100: 토글 값(꺼진 토글 로어북은 들어간 것으로 치지 않음)
       // 리스는 프롬프트의 {{user}}를 활성 페르소나(채팅에 묶인 것이 먼저) 이름으로 렌더한다 — 전역 username만 쓰면 이름이 다를 때 그 줄을 못 찾는다
       user = primaryUserName(db, chat);
       const ids = new Set([...(db?.enabledModules ?? []), ...(ch?.modules ?? []), ...(chat?.modules ?? [])]);
@@ -69,6 +70,7 @@ export function createLoreLog(api, { loreRuntime, above = null, quietMs = 1500, 
     return {
       tagged,
       msgs,
+      vars,
       names: { char: ch?.name ?? "", user },
       depth: Number(ch?.loreSettings?.scanDepth) || 5,
       meta: { char: ch?.name ?? "", chatId: chat?.id ?? `${charIdx}:${chatIdx}`, chat: chat?.name ?? "", input: String(lastUser).slice(0, 200), turn: msgs.filter((m) => m.role === "user").length }
@@ -84,7 +86,7 @@ export function createLoreLog(api, { loreRuntime, above = null, quietMs = 1500, 
       const g = await gather();
       if (!g) return messages;
       const prompt = (Array.isArray(messages) ? messages : []).map((m) => textOf(m?.content)).join("\n");
-      pending = { ...g.meta, at: Date.now(), method: "prompt", entries: detectInPrompt(g.tagged, prompt, { names: g.names, duskFired: duskFired() }).slice(0, MAX_ENTRIES) };
+      pending = { ...g.meta, at: Date.now(), method: "prompt", entries: detectInPrompt(g.tagged, prompt, { names: g.names, duskFired: duskFired(), vars: g.vars, scan: g.msgs.slice(-Math.max(1, g.depth)).map((m) => m.data).join("\n") }).slice(0, MAX_ENTRIES) };
     } catch (e) {
       log("프롬프트 확인 실패", e?.message ?? e);
     }

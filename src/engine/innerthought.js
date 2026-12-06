@@ -169,7 +169,7 @@ export function thoughtIcon(t, imgFor = () => "", emoFor = (x) => x.emo) {
   let img = ""; try { img = imgFor(t) || ""; } catch { img = ""; }
   try { t = { ...t, emo: emoFor(t) ?? "" }; } catch { /* 그대로 */ }
   return `<details x-dusk="thoughts" data-dusk="thoughts" style="display:inline-flex;align-items:center;flex-wrap:wrap;vertical-align:middle;max-width:100%;margin:0"><summary aria-label="${esc(t.name)} 속마음 보기" title="${esc(t.name)} 속마음" style="${ICON}">💭${TAILDOT(-6, 1, 6)}${TAILDOT(-11, -2, 3)}</summary>`
-    + `<span style="display:inline-block;vertical-align:middle;margin-left:10px">${bubbleHtml(t, img, true)}</span></details>`;
+    + `<span style="display:inline-block;vertical-align:middle;margin-left:10px;flex:1 1 min(260px,100%);min-width:min(260px,100%);max-width:100%;white-space:normal;overflow-wrap:anywhere">${bubbleHtml(t, img, true)}</span></details>`;
 }
 
 // 상태창 ‘속마음’ 탭: 채팅 글 전체에서 그 인물의 속마음을 모은다(최근 것이 위)

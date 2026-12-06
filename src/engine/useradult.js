@@ -14,9 +14,17 @@ export function lockUserAdult(f, id) { f.userAdult = userAdultList(f).map((x) =>
 export function rerollUserAdult(f, name, opt) {
   const n = (f.userAdultRoll = (Number(f.userAdultRoll) || 0) + 1), r = rollAdult(`${name}#${n}`, null, opt);
   f.userAdult = userAdultList(f).filter((x) => x.src !== "roll" || x.lock);
-  for (const t of r.desires) addUserAdult(f, "sexual_desire", t, "roll");
-  for (const t of r.kinks) addUserAdult(f, "paraphilia", t, "roll");
+  const told = (axis) => userAdultList(f).some((x) => x.axis === axis && x.src === "story");   // 12-06 대화에서 나온 칸엔 무작위를 붙이지 않는다
+  if (!told("sexual_desire")) for (const t of r.desires) addUserAdult(f, "sexual_desire", t, "roll");
+  if (!told("paraphilia")) for (const t of r.kinks) addUserAdult(f, "paraphilia", t, "roll");
   return r;
+}
+// 12-06 대화에서 드러난 내 취향: 넣고, 그 칸의 무작위 항목(잠근 것 빼고)은 뺀다
+export function addStoryUserAdult(f, axis, text) {
+  const ax = axis === "paraphilia" ? "paraphilia" : "sexual_desire";
+  if (!clean(text) || userAdultList(f).some((x) => x.axis === ax && x.text === clean(text))) return false;
+  f.userAdult = userAdultList(f).filter((x) => !(x.axis === ax && x.src === "roll" && !x.lock));
+  return addUserAdult(f, ax, text, "story");
 }
 export const userAdultText = (f, axis) => userAdultList(f).filter((x) => x.axis === axis).map((x) => x.text).join("\n");
 export const userAdultProfile = (f) => [["sexual_desire", "성적 욕망"], ["paraphilia", "이상성향"]].map(([a, l]) => { const t = userAdultText(f, a); return t && `${l}: ${t}`; }).filter(Boolean).join("\n");

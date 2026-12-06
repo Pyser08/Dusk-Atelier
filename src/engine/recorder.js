@@ -212,6 +212,7 @@ export const NSFW_STAGE1 = [
   "",
   "Sexual profile tracking is on — ALSO write these lines only when newest clearly shows it (most replies have none):",
   "taste|Name|like or dislike|position, place or play|its plain Korean name|exact quote      a character newly shows liking or disliking a specific sex position, place to have sex or kind of play",
+  "kinkof|Name|desire or kink|one short Korean sentence|exact quote      a LASTING sexual preference (desire: what they like in bed) or fetish/paraphilia (kink) of this character that newest or the user message states outright or clearly shows as their own taste — not a one-off act, never guessed from personality",
   "sexval|Name|eroticInterest, sexualSpontaneity, sexualOpenness or sexualMomentum|+1..+10 or -1..-10|exact quote      a clear change in that sexual trait shown in newest",
   "act|Name|partner|sex, climax, kiss or touch|Korean positions/plays used, comma separated or none|times      one per character and partner; times = how many times in this reply (use the number written in newest or the user message, e.g. 세 번·3회 → 3; default 1)",
   "sleep|Name",
@@ -273,6 +274,7 @@ export function nsfwFrom(raw, known = []) {
     const name = canonName(String(f[1] ?? "").trim(), known); if (!name) continue;   // {{user}} 줄도 받는다 — 유저 칸(actor:user)에 저장
     if (tag === "taste" && f[3]) { const k = /^(position|place|play|체위|장소|플레이)$/i.test(f[3]) && f[4] ? f[3] : "", lab = k ? f[4] : f[3], q = k ? f[5] : f[4];   // 예전 줄(갈래 없음)도 읽는다
       out.push({ kind: "taste", posKind: k, name, preference: /dislike|싫/i.test(f[2] ?? "") ? "disliked" : "preferred", label: lab.slice(0, 60), quote: (q ?? "").slice(0, 160) }); }
+    else if (tag === "kinkof" && f[3] && String(f[4] ?? "").trim()) out.push({ kind: "adultpref", name, axis: /kink|para|이상|페티/i.test(f[2] ?? "") ? "paraphilia" : "sexual_desire", text: f[3].slice(0, 160), quote: String(f[4]).slice(0, 160) });   // 12-06 대화에서 드러난 성적 욕망·이상성향
     else if (tag === "sexval" && f[2] && f[3]) out.push({ kind: "sexval", name, key: f[2], delta: Number(String(f[3]).replace(/[^\d+-]/g, "")), quote: (f[4] ?? "").slice(0, 160) });
     else if (tag === "act" && f[3]) { const a = String(f[3]).toLowerCase(), act = /sex|관계|섹스/.test(a) ? "sex" : /climax|절정|사정|오르가/.test(a) ? "climax" : /kiss|키스/.test(a) ? "kiss" : "touch";
       out.push({ kind: "act", name, partner: canonName(String(f[2] ?? "").trim(), known) || String(f[2] ?? "").trim(), act, labels: String(f[4] ?? "").split(/[,，、·]/).map((x) => x.trim()).filter((x) => x && !/^(none|없음|-)$/i.test(x) && !/^\d+\s*(?:번|회|times?)?$/i.test(x)).slice(0, 4), times: actTimes(f[5] || (/^\s*\d+\s*(?:번|회|times?)?\s*$/i.test(f[4] ?? "") ? f[4] : "")) }); }   // 체위 칸을 비우고 횟수를 앞당겨 적어도 횟수로

@@ -74,7 +74,7 @@ export function userAdultCard(env, card, doc) {
   const list = userAdultList(env.folder);
   const item = (c) => h("li", { class: ["rb-ac-item", c.lock && "locked"], "data-id": c.id },
     h("p", { class: "txt" }, c.text),
-    h("div", { class: "meta" }, h("span", { class: "rb-ac-badge src" }, c.src === "roll" ? "무작위" : "직접"), c.lock ? h("span", { class: "rb-ac-badge lock" }, "잠김") : null),
+    h("div", { class: "meta" }, h("span", { class: "rb-ac-badge src" }, c.src === "roll" ? "무작위" : c.src === "story" ? "대화" : "직접"), c.lock ? h("span", { class: "rb-ac-badge lock" }, "잠김") : null),
     h("div", { class: "acts" },
       h("button", { type: "button", class: ["rb-ac-ic", c.lock && "on"], "aria-pressed": String(!!c.lock), "aria-label": c.lock ? "잠금 풀기" : "잠그기", onClick: () => edit(env, (f) => { lockUserAdult(f, c.id); }) }, c.lock ? "🔒" : "🔓"),
       h("button", { type: "button", class: "rb-ac-ic del", "aria-label": "지우기", disabled: c.lock, onClick: async () => { if (await confirmDialog(env.ctx.win, { title: "이 항목을 지울까요?", body: c.text, ok: "지우기", danger: true })) edit(env, (f) => { delUserAdult(f, c.id); }, "지웠어요."); } }, "🗑")));
