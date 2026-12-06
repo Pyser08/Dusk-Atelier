@@ -8,6 +8,7 @@
 - 시험: tests/gempdf. pdftotext로 1pt PDF 글자 추출이 원문과 같음 확인. 줄바꿈이 많으면 줄 수(쪽당 약 820줄)가 쪽 수를 정한다(12만 자 · 짧은 줄 많음 → 4쪽).
 - 시험판: test-addons/dusk_atelier-test-pdf2.js + memory-test-pdf2.dka(build-addons 뒤 addons/·addonlib.gen.js는 되돌림 — 배포 때 다시 빌드).
 - 12-06 경로별(사용자 결정): 리스 직결 AI Studio·Vertex(native)는 PDF. 리스 기본 OpenRouter(`readLogs().router`)는 시험 — 리스 OpenAI 경로는 첨부를 image_url로만 싣고 OpenRouter·버셀·코파일럿 문서는 `file` 칸만 적음. 플러그인 프로바이더(aiModel `custom`/`pluginmodel:::`, 유미 등)는 Dusk PDF 안 실음 — 유미 YC()가 image/video 아닌 첨부를 버림 → 유미 자체 PDF 사용. PDF 턴이 4xx이거나 입력 ≥ 글 토큰×0.8이면 그 채팅 pdfBlocked(dusk-cache-ledger에 저장, 모델 바뀌면 해제).
+- 12-06 사용자 결정 2: 토글 켜면 모델 판정 전에도 기본 PDF(경로 무관), 모델을 알면 Gemini 3만 계속(4·2.5·타사 확인 시 안 실음). 실기기: 리스 기본 OpenRouter google/gemini-3.8-flash에서 PDF 배지 확인(58칸→3쪽).
 - 남은 일: [ ] **실기기 Gemini 3**: 첫 요청부터 입력 감소, promptTokenCount에 native text가 들어가는지(들어가면 상자 응답 값이 실제 청구보다 높게 보임), 답 품질·형식 지시 [ ] 줄이 많아 쪽이 늘면 줄바꿈 표시(\n 글자)로 줄을 채우는 옵션 검토 [ ] 플러그인 프로바이더(유미 등) 경로는 기록에 안 남아 판정 안 됨
 
 ## [진행] 12-06 신고 #107~#110 (feat/persona-fit, 커밋만)

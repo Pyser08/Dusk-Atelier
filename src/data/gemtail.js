@@ -72,10 +72,11 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   const guess = (st) => (st.gemini === null && last && now() - last.at < LAST_FRESH ? last : null);
   // 12-06 Gemini 3 글자 층 PDF(홈 빠른 설정, 기본 꺼짐): 캐시 맞춤이 다 만든 사본의 옛 대화를 고정 묶음 PDF로. 원래 Gemini 요청 모양(contents)으로 가는 Gemini 3만
   let pdfs = pdfMaker;
-  // 경로별(12-06 사용자 결정): 리스 직결 Gemini·Vertex(contents → inlineData)와 리스 기본 OpenRouter(시험)만 Dusk가 PDF를 싣는다.
-  // 플러그인 프로바이더(유미 등)는 이미지가 아닌 첨부를 버리므로 싣지 않고 그 프로바이더의 PDF 변환에 맡긴다(withPdf에서 aiModel로 확인)
-  const pdfRoute = (x) => x.native === true || x.router === true;
-  const pdfWanted = (st, pdf) => { if (!pdf || !fit || st.pdfBlocked) return false; if (fitNow(st)) return pdfRoute(st) && isGem3(st.model); const g = guess(st); return !!g && g.gemini && pdfRoute(g) && isGem3(g.model); };
+  // 12-06 사용자 결정: 토글을 켜면 모델을 몰라도 기본으로 PDF. 요청 기록(또는 최근 12시간 기록)으로 모델을 알게 되면 Gemini 3일 때만 계속 —
+  // Gemini 4(사용자: PDF 너프)·2.5·다른 회사 모델로 확인되면 그 채팅은 안 싣는다. 플러그인 프로바이더(유미 등, 이미지 아닌 첨부를 버림)는 withPdf에서 aiModel로 뺀다.
+  // 경로는 가리지 않는다(리스 직결 Gemini·Vertex·OpenRouter·커스텀 주소) — 실려 갔는데 거절·입력이 안 줄면 read()가 그 채팅을 글로 되돌린다
+  const known = (st) => (st.gemini !== null && st.model ? st : guess(st));
+  const pdfWanted = (st, pdf) => { if (!pdf || st.pdfBlocked) return false; const k = known(st); return k?.model ? isGem3(k.model) : true; };
   let route = { at: -Infinity, plugin: false };
   async function viaPlugin() {
     if (now() - route.at < 5e3) return route.plugin;

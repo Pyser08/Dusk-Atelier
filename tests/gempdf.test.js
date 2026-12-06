@@ -59,8 +59,8 @@ test("토글 켬 + Gemini 3 → PDF 사본, 토글 끔이면 그대로", async (
   const h = host(G3); await h.turn(true); await h.turn(true); const on = await h.turn(true);
   assert.equal(on.at(-1).content, "PDF됨"); const before = h.calls; const off = await h.turn(false); assert.notEqual(off.at(-1).content, "PDF됨"); assert.equal(h.calls, before);
 });
-test("Gemini 4·2.5에는 바꾸지 않는다", async () => {
-  for (const m of ["gemini-4-hydrogen", "gemini-2.5-pro"]) { const h = host(G3.replace("gemini-3.8-flash", m)); for (let i = 0; i < 3; i++) { const out = await h.turn(true); assert.notEqual(out.at(-1).content, "PDF됨", m); } assert.equal(h.calls, 0); }
+test("모르면 기본 PDF, Gemini 4·2.5로 확인되면 그 뒤로 안 바꾼다", async () => {
+  for (const m of ["gemini-4-hydrogen", "gemini-2.5-pro"]) { const h = host(G3.replace("gemini-3.8-flash", m)); assert.equal((await h.turn(true)).at(-1).content, "PDF됨", "첫 턴은 모델을 몰라 PDF"); for (let i = 0; i < 3; i++) { const out = await h.turn(true); assert.notEqual(out.at(-1).content, "PDF됨", m); } assert.equal(h.calls, 1); }
 });
 test("PDF를 붙였는데 실제 본문에 없으면 그 채팅은 끈다", async () => {
   const h = host(G3); await h.turn(true); await h.turn(true); await h.turn(true); assert.ok(h.calls >= 1);
@@ -74,7 +74,7 @@ const orBody = (model, pdf = true) => (out) => JSON.stringify({ model, route: "f
 const orRes = (input) => `data: {"usage":{"prompt_tokens":${input},"prompt_tokens_details":{"cached_tokens":0}},"provider":"Google AI Studio"}`;
 test("OpenRouter Gemini 3 → PDF, OpenRouter Gemini 2.5·GPT는 그대로", async () => {
   const h = host(OR, { body: orBody("google/gemini-3.8-flash"), response: orRes(900) }); await h.turn(true); await h.turn(true); assert.equal((await h.turn(true)).at(-1).content, "PDF됨");
-  for (const m of ["google/gemini-2.5-pro", "openai/gpt-5"]) { const x = host(OR, { body: orBody(m), response: orRes(900) }); for (let i = 0; i < 3; i++) await x.turn(true); assert.equal(x.calls, 0, m); }
+  for (const m of ["google/gemini-2.5-pro", "openai/gpt-5"]) { const x = host(OR, { body: orBody(m), response: orRes(900) }); await x.turn(true); for (let i = 0; i < 3; i++) assert.notEqual((await x.turn(true)).at(-1).content, "PDF됨", m); assert.equal(x.calls, 1, m); }
 });
 test("플러그인 프로바이더(유미 등)로 가면 Dusk PDF를 싣지 않는다(그 프로바이더가 첨부를 버림)", async () => {
   for (const aiModel of ["custom", "pluginmodel:::Yumi"]) { const h = host(G3, { aiModel }); for (let i = 0; i < 3; i++) assert.notEqual((await h.turn(true)).at(-1).content, "PDF됨", aiModel); assert.equal(h.calls, 0); }
@@ -106,15 +106,17 @@ test("캐시 상자에 PDF 모드 배지·설명, 아낀 토큰은 글 토큰 �
   assert.ok(costLines(r).some((l) => l.startsWith("PDF 모드") && l.includes("12쪽") && l.includes("40칸")));
   assert.ok(!cacheInner({ ...r, pdf: undefined }, null).includes("PDF 모드"));
 });
-test("첫 요청부터: 최근에 확인한 모델이 Gemini 3이면 새 채팅 첫 요청도 PDF(캐시 맞춤 순서는 판정 뒤)", async () => {
+test("첫 요청부터: 모르면 PDF, 최근 확인 모델이 Gemini 3이면 PDF, Gemini 4면 안 실음", async () => {
   const kv = new Map(), t = { v: 1e6 }, logs = [];
   const pdfMaker = { convert: async (m) => ({ messages: [...m, U("PDF됨")], info: { used: 1 } }) };
   const mk = () => createGemTail({ requestPluginPermission: async () => true, getFetchLogs: async () => logs.slice(), pluginStorage: { getItem: async (k) => kv.get(k) ?? null, setItem: async (k, v) => { kv.set(k, v); } } }, { now: () => t.v, pdfMaker });
   const req = () => insertBlock([S("본문"), ...chat(4, 10), U("끝")], MEM, "end");
-  const a = mk(); assert.notEqual((await a.apply(req(), {}, "c", { pdf: true })).at(-1).content, "PDF됨", "아무것도 모를 땐 그대로");
+  const a = mk(); assert.equal((await a.apply(req(), {}, "c", { pdf: true })).at(-1).content, "PDF됨", "아무것도 모를 땐 기본 PDF");
   logs.unshift({ url: G3, body: JSON.stringify({ contents: req(), generationConfig: {} }), response: "", timestamp: t.v + 5 }); t.v += 60e3;
   await a.apply(req(), {}, "c", { pdf: true }); await new Promise((r) => setTimeout(r, 5));
   assert.equal((await a.apply(req(), {}, "새 채팅", { pdf: true })).at(-1).content, "PDF됨", "같은 인스턴스 새 채팅");
   const b = mk(); assert.equal((await b.apply(req(), {}, "또 새 채팅", { pdf: true })).at(-1).content, "PDF됨", "새로고침 뒤 새 채팅 첫 요청");
-  t.v += 13 * 3600e3; assert.notEqual((await mk().apply(req(), {}, "오래 뒤", { pdf: true })).at(-1).content, "PDF됨", "12시간 넘으면 미리 보지 않음");
+  t.v += 13 * 3600e3; assert.equal((await mk().apply(req(), {}, "오래 뒤", { pdf: true })).at(-1).content, "PDF됨", "12시간 넘으면 모르는 것 → 기본 PDF");
+  logs.length = 0; logs.unshift({ url: G3.replace("gemini-3.8-flash", "gemini-4-neon"), body: JSON.stringify({ contents: req(), generationConfig: {} }), response: "", timestamp: t.v + 5 }); const d = mk(); await d.apply(req(), {}, "c4", { pdf: true }); t.v += 60e3; await d.apply(req(), {}, "c4", { pdf: true }); await new Promise((r) => setTimeout(r, 5));
+  assert.notEqual((await d.apply(req(), {}, "새 채팅4", { pdf: true })).at(-1).content, "PDF됨", "최근 기록이 Gemini 4면 새 채팅 첫 요청도 안 실음");
 });
