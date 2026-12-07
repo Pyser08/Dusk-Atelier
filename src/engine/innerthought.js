@@ -142,9 +142,9 @@ export function cleanEmo(emo, name = "", { idx = null, emos = [] } = {}) {
   return rest.every((t) => /^\d+$/.test(t)) || (people.has(nz(raw)) && !isEmo(raw)) ? "" : rest.join(" ");
 }
 export function bubbleHtml(t, img = "", side = false) {
-  return `<span x-dusk="thought" data-dusk="thought" style="${side ? BUBBLE.replace("display:flex", "display:inline-flex").replace("margin:10px 0 18px", "margin:4px 0;text-align:left") : BUBBLE}">`
+  return `<span x-dusk="thought" data-dusk="thought" style="${side ? BUBBLE.replace("margin:10px 0 18px", "margin:4px 0;text-align:left;width:100%") : BUBBLE}">`
     + (img ? `<span style="flex:none;width:72px;max-height:96px;overflow:hidden;border-radius:16px;line-height:1.2;font-size:11px;opacity:.95">${img}</span>` : "")
-    + `<span style="display:block;min-width:0"><b style="display:block;font-size:11.5px;letter-spacing:.04em;opacity:.7;margin-bottom:2px">💭 ${esc(t.name)}${t.emo ? ` · ${esc(t.emo)}` : ""}</b>`
+    + `<span style="display:block;flex:1 1 auto;min-width:0"><b style="display:block;font-size:11.5px;letter-spacing:.04em;opacity:.7;margin-bottom:2px">💭 ${esc(t.name)}${t.emo ? ` · ${esc(t.emo)}` : ""}</b>`
     + `<i style="display:block;font-size:13.5px;line-height:1.6;opacity:.92">${esc(t.text)}</i></span>`
     + (side ? DOT(-9, 10, 8) + DOT(-16, 4, 5) : DOT(26, -9, 10) + DOT(14, -18, 6)) + `</span>`;
 }
@@ -168,8 +168,9 @@ export function renderThoughts(text, imgFor = () => "", emoFor = (t) => t.emo) {
 export function thoughtIcon(t, imgFor = () => "", emoFor = (x) => x.emo) {
   let img = ""; try { img = imgFor(t) || ""; } catch { img = ""; }
   try { t = { ...t, emo: emoFor(t) ?? "" }; } catch { /* 그대로 */ }
-  return `<details x-dusk="thoughts" data-dusk="thoughts" style="display:inline-flex;align-items:center;flex-wrap:wrap;vertical-align:middle;max-width:100%;margin:0"><summary aria-label="${esc(t.name)} 속마음 보기" title="${esc(t.name)} 속마음" style="${ICON}">💭${TAILDOT(-6, 1, 6)}${TAILDOT(-11, -2, 3)}</summary>`
-    + `<span style="display:inline-block;vertical-align:middle;margin-left:10px;flex:1 1 min(260px,100%);min-width:min(260px,100%);max-width:100%;white-space:normal;overflow-wrap:anywhere">${bubbleHtml(t, img, true)}</span></details>`;
+  // 12-07(찌그러짐): <details> 안은 브라우저가 따로 감싸(::details-content) flex가 안 먹는다 → 풍선은 아이콘 아래 한 줄을 통째로(block, 폭 고정)
+  return `<details x-dusk="thoughts" data-dusk="thoughts" style="display:inline-block;vertical-align:middle;max-width:100%;margin:0"><summary aria-label="${esc(t.name)} 속마음 보기" title="${esc(t.name)} 속마음" style="${ICON}">💭${TAILDOT(-6, 1, 6)}${TAILDOT(-11, -2, 3)}</summary>`
+    + `<span style="display:block;width:min(480px,calc(100vw - 64px));max-width:100%;margin:4px 0 6px;white-space:normal;overflow-wrap:break-word;word-break:keep-all;text-align:left">${bubbleHtml(t, img, true)}</span></details>`;
 }
 
 // 상태창 ‘속마음’ 탭: 채팅 글 전체에서 그 인물의 속마음을 모은다(최근 것이 위)
