@@ -236,7 +236,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         const r = trimCovered(messages, cur.chat.message ?? [], { keepTurns: tu !== tu0 ? Math.max(MIN_TURNS, Math.min(c.trim, turnsAfter(cur.chat.message ?? [], tu))) : c.trim, step: c.trim, coveredAt: c.coveredAt, limit: lim, until: tu }); send = r.messages; dropped = r.dropped;
         if (lim == null) { if (r.timedOut) { trimMemo.set(tk, { until: tu, limit: r.checked }); if (trimMemo.size > 30) trimMemo.delete(trimMemo.keys().next().value); logEvent({ area: "기억 넣기", title: "옛 대화 빼기 시간 제한에 닿아 나머지는 그대로 보냈어요(다음 묶음 경계까지 같은 양만 빼서 캐시를 지켜요)" }); } else trimMemo.delete(tk); }
         // 11-22: 뺄 옛 대화가 있는데 하나도 못 뺐으면(요청 글 모양이 달라 못 찾음) 기록에 알린다
-        if (!dropped && trimUntil(cur.chat.message ?? [], { keepTurns: c.trim, step: c.trim, coveredAt: c.coveredAt }) >= 0) logEvent({ area: "기억 넣기", title: "이 프리셋에서는 옛 대화를 찾지 못해 빼지 못했어요(‘남길 최근 턴’이 동작하지 않음)" });
+        if (!dropped && trimUntil(cur.chat.message ?? [], { keepTurns: c.trim, step: c.trim, coveredAt: c.coveredAt }) >= 0 && oldInRequest(messages, cur.chat.message ?? [], tu)) logEvent({ area: "기억 넣기", title: "이 프리셋에서는 옛 대화를 찾지 못해 빼지 못했어요(‘남길 최근 턴’이 동작하지 않음)" });
         } catch (e) { send = messages; dropped = 0; log("옛 대화 빼기 실패", e?.message ?? e); logFailure({ area: "기억 넣기", title: "요약된 옛 대화를 빼지 못했어요", error: e, fallback: "옛 대화는 그대로 두고 기억 블록만 넣었어요", ctx: { 메시지: (cur.chat.message ?? []).length } }); } }
       // 11-22: 빼기는 리스가 토큰을 센 뒤(요청 직전)라 리스 정보창 '입력 토큰'은 빼기 전 숫자 → 기록에 줄인 양을 알린다
       const tkey = `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`;
@@ -271,6 +271,13 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   }
   // 요약된 옛 대화 빼고 보내기(2.2.11, HypaPlus 방식): 리스 처리 단계(process)에서 분석이 끝난 옛 메시지를 번호(chat_index)로 뺀다.
   // 요청 글 모양과 상관없이 빠진다. 메시지마다 불리므로 경계는 한 번 구해 2초 동안 같이 쓴다.
+  // 신고 #118: 재생성·재시도 때는 이미 옛 대화를 뺀 요청이 다시 들어와 뺄 게 없다 → 그땐 '찾지 못해'를 알리지 않는다(요청에 옛 대화가 남아 있을 때만)
+  const sq = (t) => String(t ?? "").replace(/\s+/g, "");
+  function oldInRequest(req, chat, until) {
+    const hay = sq((req ?? []).map((m) => typeof m?.content === "string" ? m.content : "").join("\n")); let probed = 0;
+    for (let i = 0; i <= until && i < chat.length && probed < 12; i++) { const t = sq(chat[i]?.data ?? chat[i]?.content ?? ""); if (t.length < 30) continue; probed++; if (hay.includes(t.slice(0, 80))) return true; }
+    return probed === 0;
+  }
   const riseSaid = new Set();   // 신고 #95: 묶음 경계로 올린 기록(같은 경계는 한 번만 알림)
   let procOn = false, trimState = { at: 0, from: -1, p: null };
   const heldUntil = new Map(), lastAt = new Map(), storyMemo = new Map();   // 주입기마다(채팅별)

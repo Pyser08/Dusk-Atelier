@@ -79,7 +79,7 @@ import { parseRequest, diffParsed, layoutOf } from "../src/engine/reqdiff.js";
 const long = "설정 ".repeat(6000), X = (a, b) => ({ diff: diffParsed(parseRequest(a), parseRequest(b)), layout: layoutOf(parseRequest(b)), older: [], info: { model: "gemini-3.8-flash", seen: 1 } });
 test("판정: 글 탓·모델 탓·시간 탓·설정 탓·명시적 캐시·정상을 가른다", () => {
   const a = G(long, ["user", "U1"]), b = G(long, ["user", "U1"], ["model", "A1"], ["user", "U2"]), R = (o) => ({ n: 4, gap: 6e4, input: 20000, cached: 0, model: "gemini-3.8-flash", ...o }), v = (o, x) => verdict(R(o), x)[0];
-  assert.equal(v({ cached: 19000 }, X(a, b)), "ok"); assert.equal(v({}, X(a, b)), "model"); assert.equal(v({ gap: 9 * 6e4 }, X(a, b)), "time"); assert.equal(v({}, X(G("앞이 바뀜" + long, ["user", "U1"]), b)), "text"); assert.equal(v({}, null), "first");
+  assert.equal(v({ cached: 19000 }, X(a, b)), "ok"); assert.equal(v({}, X(a, b)), "model"); assert.equal(v({ gap: 9 * 6e4 }, X(a, b)), "cold");   // 신고 #118: 비교가 있어도 식은 턴은 식음 assert.equal(v({}, X(G("앞이 바뀜" + long, ["user", "U1"]), b)), "text"); assert.equal(v({}, null), "first");
   const cfg = JSON.parse(b); cfg.generationConfig = { temperature: 1 }; assert.equal(v({}, X(a, JSON.stringify(cfg))), "config"); const ex = JSON.parse(b); ex.cachedContent = "cachedContents/1"; assert.equal(v({}, X(a, JSON.stringify(ex))), "explicit");
 });
 test("요청 모양: 어떤 글이 어디에 있는지, 복사한 진단에는 글이 안 들어간다(원하면 조각만)", () => {

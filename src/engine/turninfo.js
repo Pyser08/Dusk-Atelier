@@ -55,7 +55,7 @@ export function callHtml(rec, lore = null) {
   const kind = rec.aux ? "보조" : "메인";
   const side = Array.isArray(rec.side) ? rec.side : [];
   const sideN = side.reduce((a, x) => a + (x.n || 0), 0), sideIn = side.reduce((a, x) => a + (x.inTok || 0), 0), sideOut = side.reduce((a, x) => a + (x.outTok || 0), 0);
-  const sum = `⏱ ${kind} · ${esc(rec.model || "모델 알 수 없음")} · ${fmtSec(total)}${rec.inTok != null ? ` · 입력 약 ${fmtTokens(rec.inTok)}` : ""}${rec.outTok != null ? ` · 출력 약 ${fmtTokens(rec.outTok)}` : ""}${rec.real ? ` · 캐시 ${realPct(rec.real)}%` : ""}${rec.cache ? ` · 앞부분 같음 ${Math.round(rec.cache.ratio * 100)}%` : ""}${sideN ? ` · 보조 ${sideN}회` : ""}`;
+  const sum = `⏱ ${kind} · ${esc(rec.model || "모델 알 수 없음")} · ${fmtSec(total)}${rec.inTok != null ? ` · 입력 약 ${fmtTokens(rec.inTok)}` : ""}${rec.outTok != null ? ` · 출력 약 ${fmtTokens(rec.outTok)}` : ""}${rec.real ? ` · 캐시 ${realPct(rec.real)}%${coldNote(rec)}` : ""}${rec.cache ? ` · 앞부분 같음 ${Math.round(rec.cache.ratio * 100)}%` : ""}${sideN ? ` · 보조 ${sideN}회` : ""}`;
   const row = (k, v) => `<div style="display:flex;gap:8px;padding:3px 0;border-top:1px solid rgba(157,153,193,.18)"><b style="flex:none;min-width:5em">${k}</b><span style="min-width:0;word-break:break-word">${v}</span></div>`;
   const sideRow = sideN ? row("보조 호출", `${sideN}회 · 입력 ${fmtTokens(sideIn)} · 출력 ${fmtTokens(sideOut)}${side.some((x) => x.est) ? " (일부는 글자 수로 어림)" : ""}<br>${side.map((x) => `${esc(x.label)} ${x.n}회 · 입력 ${fmtTokens(x.inTok)} · 출력 ${fmtTokens(x.outTok)}`).join("<br>")}`) : "";
   const names = (lore?.entries ?? []).map((e) => esc(e.n)).filter(Boolean);
@@ -94,6 +94,10 @@ export function promptParts(messages) {
 const DUSK_SRC = [["[Dusk Fairness]", "공정한 전개"], ["[Dusk Dice]", "유저 편향 주사위"], ["[Dusk Time]", "이야기 시간"], ["[Dusk · image tag", "이미지 태그 알림"], ["# Dusk Memory Section", "장기 기억"], ["[USER ADDED RULES", "내 프롬프트"], ["bardwiki-plugin-context", "BardWiki"]];
 const flat = (c) => typeof c === "string" ? c : Array.isArray(c) ? c.map((p) => typeof p === "string" ? p : p?.text ?? "").join("") : String(c ?? "");
 const duskOf = (m) => { const t = flat(m?.content); const hit = DUSK_SRC.find(([k]) => t.includes(k)); return hit ? hit[1] : null; };
+// 12-07 신고 #118: 앞 메인 요청과 COLD_GAP 넘게 떨어진 턴은 자동 캐시가 이미 사라졌을 때라 0%가 정상 — 버그로 오해하지 않게 '식음'을 붙인다
+export const COLD_GAP = 5 * 60e3;
+export const isCold = (rec) => rec?.gap >= COLD_GAP && !(rec?.real?.cached > (rec?.real?.input ?? 0) * 0.1);
+export const coldNote = (rec) => (isCold(rec) ? ` (캐시 식음 · 앞 요청 ${Math.round(rec.gap / 60e3)}분 전)` : "");
 export const realPct = (r) => r?.input > 0 ? Math.round((r.cached / r.input) * 100) : 0;
 export function prefixInfo(prev, cur) {
   if (!Array.isArray(prev) || !Array.isArray(cur) || !prev.length) return null;
