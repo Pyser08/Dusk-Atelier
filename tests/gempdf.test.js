@@ -54,7 +54,7 @@ test("serialize: 역할 표시", () => { assert.equal(serialize([S("s"), U("a"),
 const MEM = "[Dusk Memory]\n기억", G3 = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent";
 function host(url, o = {}) {
   const h = { t: 1e6, sent: [], calls: 0 };
-  const pdfMaker = { convert: async (m) => { h.calls++; return { messages: [...m, U("PDF됨")], info: { used: 1, textTok: 5000 } }; } };
+  const pdfMaker = { convert: async (m) => { h.calls++; return { messages: [U(`${PDF_MARK}]`), ...m, U("PDF됨")], info: { used: 1, textTok: 5000 } }; } };
   h.g = createGemTail({ requestPluginPermission: async () => true, getFetchLogs: async () => h.sent.slice(), ...(o.aiModel ? { getDatabase: async () => ({ aiModel: o.aiModel }) } : {}), ...(o.kv ? { pluginStorage: { getItem: async (k) => o.kv.get(k) ?? null, setItem: async (k, v) => { o.kv.set(k, v); } } } : {}) }, { now: () => h.t, pdfMaker });
   h.turn = async (pdf) => { const req = insertBlock([S("본문"), ...chat(4, 10), U("끝")], MEM, "end"), out = await h.g.apply(req, {}, "c", { pdf }); h.sent.unshift({ url, body: o.body ? o.body(out) : JSON.stringify({ contents: out, generationConfig: {} }), response: o.response ?? '{"promptTokenCount":100,"cachedContentTokenCount":80}', status: o.status ?? 200, timestamp: h.t + 10 }); h.t += 60e3; await new Promise((r) => setTimeout(r, 1)); return out; };
   return h;
@@ -168,4 +168,16 @@ test("PDF가 안 붙으면 이유를 ⚡ 상자에 보여 준다", async () => {
   assert.match(h.g.pdfOffOf("c", h.t - 60e3), /Gemini 3이 아니에요\(claude-sonnet-5\)/);
   const html = cacheInner({ id: "x", at: 1, n: 3, input: 9000, cached: 0, out: 10, pdfOff: "메인 모델이 Gemini 3이 아니에요(x)" }, null); assert.ok(html.includes("PDF 안 붙음"));
   assert.ok(costLines({ input: 1, pdfOff: "이유" }).some((l) => l.includes("글로 보냈어요 — 이유")));
+});
+test("원본 리스(기록에 시각 없음): PDF 턴 뒤 보조 호출(내 마지막 말 포함, PDF 없음)이 더 새 기록이어도 PDF를 끄지 않고 모델도 안 바뀐다", async () => {
+  let t = 1e6, sent = null; const logs = [];
+  const g = createGemTail({ requestPluginPermission: async () => true, getFetchLogs: async () => logs.slice() }, { now: () => t, onSent: (s) => { sent = s; } });
+  for (let turn = 0; turn < 4; turn++) {
+    const last = `마지막 말 ${turn} 오늘은 어디 갈까`, out = await g.apply(insertBlock([S("본문"), ...chat(6, 800), U(last)], MEM, "start"), {}, "c", { pdf: true });
+    assert.ok(out.some((m) => m.multimodals), `턴 ${turn} PDF로 감`);
+    const msgs = out.map((m) => (m.multimodals ? { role: m.role, content: [{ type: "image_url", image_url: { url: "data:application/pdf;base64,AAA" } }, { type: "text", text: m.content }] } : { role: m.role, content: m.content }));
+    logs.unshift({ url: OR, body: JSON.stringify({ model: "google/gemini-3.8-flash", messages: msgs }), response: orRes(1800 + turn), status: 200 });
+    logs.unshift({ url: OR, body: JSON.stringify({ model: "google/gemini-2.5-flash", messages: [{ role: "user", content: `기록해 줘: ${last}` }] }), response: orRes(9000), status: 200 });   // 응답 뒤 보조 호출
+    t += 30e3; assert.equal((await g.read("c", sent.sentAt, sent.needle))?.input, 1800 + turn, "메인 PDF 기록을 읽는다"); t += 30e3;
+  }
 });

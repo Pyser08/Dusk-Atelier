@@ -12,6 +12,7 @@ const WAIT = 1500, FRESH = 3 * 60e3, SLACK = 1000;
 export const COLD_RESET_MS = 10 * 60e3;
 // 효과 없으면 원래 순서(12-01, 사용자 결정): 옮겨 보낸 턴에서 캐시가 MISS_RATIO 미만인 턴이 MISS_RUN번 이어지면 FALLBACK_TURNS턴 동안 원래 순서로 보내고 다시 시도
 export const MISS_RATIO = 0.05, MISS_RUN = 3, FALLBACK_TURNS = 15;
+const pdfPool = (logs) => (Array.isArray(logs) ? logs : []).filter((l) => String(l?.body ?? "").includes("conversation PDF"));
 const PDF_BLOCK_TTL = 6 * 3600e3, PDF_STRIKES = 2, PDF_REJECT = new Set([400, 413, 415, 422]);
 // 12-07 리스 설정 → 지금 메인 모델(순수). 플러그인 프로바이더면 plugin, 무료 자동 고르기 등 모르면 빈 글
 export function routeOf(d) {
@@ -123,7 +124,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       busy ??= Promise.resolve(api.getFetchLogs()).finally(() => { busy = null; });
       const logs = withDuskSent(await busy); if (logs === null) { allowed = false; return; }
       // 신고 #54: 기억 블록이 없는 요청(기억 끔·새 채팅)도 판정 — 표식이 없으면 내 마지막 말이 든 가장 이른 요청(메인)으로, 응답 내용 없이
-      const r = readLogs(logs, since) ?? (st.needle ? readLogs(logs, since, Infinity, st.needle, true, false) : null); if (!r) return;
+      const r = readLogs(logs, since) ?? (st.needle ? readLogs(st.pdfAt && st.pdfAt === sent ? pdfPool(logs) : logs, since, Infinity, st.needle, true, false) : null); if (!r) return;   // 12-07 PDF 턴은 Dusk PDF 요청만(보조 모델 기록도 내 마지막 말을 담아 모델을 잘못 읽었다)
       st.gemini = r.gemini; st.native = r.native; st.router = r.router; st.model = r.model || st.model; st.checkedAt = now(); seen(r);
     } catch (e) { log("요청 기록 읽기 실패", e?.message ?? e); }
   }
@@ -173,7 +174,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     const st = chats.get(key); if (!allowed || !st) return null;
     try {
       const logs = withDuskSent(await api.getFetchLogs()); if (logs === null) { allowed = false; return null; }
-      const r = readLogs(logs, needle ? sentAt : sentAt - SLACK, st.lastAt > sentAt ? st.lastAt - SLACK : Infinity, needle, true); if (!r) return null;
+      const r = readLogs(st.pdfAt && st.pdfAt === sentAt ? pdfPool(logs) : logs, needle ? sentAt : sentAt - SLACK, st.lastAt > sentAt ? st.lastAt - SLACK : Infinity, needle, true); if (!r) return null;   // 12-07 PDF 턴: 원본 리스 기록엔 시각이 없어 내 마지막 말이 든 가장 새 기록(응답 뒤 기억 기록 같은 보조 호출)을 골라 "PDF가 안 실림"으로 PDF를 껐다 → Dusk PDF 요청 글이 든 기록만
       // 12-06 신고 #104: 시각 없는 요청 기록(원본 리스)에 플러그인 프로바이더(유미 등)를 거친 요청은 안 남는다 → 예전 턴의 같은 기록을 매번 다시 읽어
       // 상자가 옛 숫자에 멈추고, 그 숫자로 '효과 없음'을 판정해 캐시 맞춤이 3턴마다 꺼졌다. 앞 턴과 똑같은 기록이면 이번 턴 값은 모르는 것으로 본다
       const sig = `${r.at ?? ""}|${String(r.body ?? "").length}|${r.input}|${r.cached}|${r.output ?? ""}|${String(r.body ?? "").slice(-200)}`;
