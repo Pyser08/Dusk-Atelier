@@ -20,8 +20,8 @@
   "aibuild.098eeac23abb.mjs"
  ],
  "memory": [
-  "memory.eb9dc616d9ce.mjs",
   "memory.1111a9263226.mjs",
+  "memory.eb9dc616d9ce.mjs",
   "memory.a471aadd0c4e.mjs"
  ],
  "cards": [
@@ -45,9 +45,9 @@
   "modcompat.d93bbea4e421.mjs"
  ],
  "stealth": [
+  "stealth.96f79e6840f4.mjs",
   "stealth.116071f7b30f.mjs",
-  "stealth.852602cb0f08.mjs",
-  "stealth.8680d9e20ca5.mjs"
+  "stealth.852602cb0f08.mjs"
  ],
  "autoscroll": [
   "autoscroll.849e00b6c36b.mjs"
@@ -58,8 +58,8 @@
   "easylore.687a0ef88c2e.mjs"
  ],
  "innerthought": [
-  "innerthought.24321f212320.mjs",
   "innerthought.1d0d262ddade.mjs",
+  "innerthought.24321f212320.mjs",
   "innerthought.1947bb3e7dab.mjs"
  ],
  "erosync": [
