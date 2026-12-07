@@ -39,3 +39,15 @@ export function editPregnancy(st, act, opts = {}) {
   if (act === "partner") { if (!st.conception) return null; next.partner = String(opts.partner ?? "").replace(/[·\n]/g, " ").trim().slice(0, 40); return next; }
   return null;
 }
+
+// 신고 #122: 월경 주기 직접 고치기 — 이야기 날짜(st.date)에 'day일째'가 되도록 시작일을 정하고, 주기 길이도 바꾼다(21~45일). 임신 중이면 바꾸지 않는다.
+export function editCycleDay(st, { day, length } = {}) {
+  if (!st?.date || st.conception) return null;
+  const L = Math.round(Number(length ?? st.length)); if (!(L >= 21 && L <= 45)) return null;
+  const d = Math.round(Number(day)); if (!(d >= 1 && d <= L)) return null;
+  return { ...st, length: L, start: addDays(st.date, -(d - 1)) };
+}
+export function cycleDayNow(st) {
+  if (!st?.date || !st.start) return null;
+  const diff = dn(st.date) - dn(st.start); return Number.isFinite(diff) && diff >= 0 ? (diff % st.length) + 1 : null;
+}

@@ -88,7 +88,31 @@ export const RUNE_EDIT_RULE = [
   "[위키 고치기] 너는 감독님(사용자)이 부탁하면 인물 위키를 고칠 수 있어. '못 고친다'고 하지 마.",
   "고쳐 달라는 말이면 무엇을 어떻게 바꿀지 한두 문장으로 확인하고, 대답 맨 끝(표정 줄 앞)에 인물마다 한 줄씩: [수정:인물 이름|고칠 내용을 한국어 한 줄 지시로]",
   "예: [수정:시로코|말투를 반말로, 선생님을 부를 때 '선생님'으로 고치기]. 실제 저장은 감독님이 변경안을 보고 '반영'을 눌러야 돼. 그냥 묻는 질문엔 이 줄을 쓰지 마.",
+  // 12-07 사용자 결정: 부탁하면 장기기억의 가능한 모든 부분을 고친다(저장은 늘 감독님 확인 뒤)
+  "[기억 고치기] 위키 말고 [기억 조각]의 기록·장면·추억·위키 칸도 고치거나 지울 수 있어. 번호는 [기억 조각]의 번호야:",
+  "- 내용 고치기: [조각수정:번호|고친 내용 전체]   - 지우기: [조각삭제:번호]",
+  "- 월경 주기 고치기: [주기:인물 이름|오늘이 며칠째|주기 길이(일)]   예: [주기:리나|3|28]",
+  "부탁받은 것만, 꼭 필요한 줄만 써(한 번에 8줄까지). 감독님이 각 줄의 '반영'을 눌러야 저장돼. 고칠 수 없는 건(설정·모델 등) 어디서 바꾸는지 안내해.",
 ].join("\n");
+const FIX_RE = /\[\s*조각(수정|삭제)\s*[:：]\s*(\d{1,2})\s*(?:\|([^\]\n]{1,600}))?\]/g, CYC_RE = /\[\s*주기\s*[:：]\s*([^|\]\n]{1,40})\|\s*(\d{1,2})\s*\|\s*(\d{2})\s*\]/g;
+// 루네 대답의 기억 고치기 줄 → [{kind:"edit"|"del", n, text} | {kind:"cycle", name, day, length}]
+export function parseFixes(text) {
+  const t = String(text ?? ""), out = [];
+  for (const m of t.matchAll(FIX_RE)) { if (m[1] === "수정" && !String(m[3] ?? "").trim()) continue; out.push(m[1] === "수정" ? { kind: "edit", n: +m[2], text: m[3].trim() } : { kind: "del", n: +m[2] }); }
+  for (const m of t.matchAll(CYC_RE)) out.push({ kind: "cycle", name: m[1].trim(), day: +m[2], length: +m[3] });
+  return out.slice(0, 8);
+}
+export const stripFixes = (text) => String(text ?? "").replace(FIX_RE, "").replace(CYC_RE, "").replace(/\n{3,}/g, "\n\n").trim();
+// 기억 조각 하나를 폴더에서 고치거나 지운다(폴더를 직접 바꿈). hit: searchMemory 결과 하나. → true(바꿈) | false
+export function applyFix(folder, hit, fix) {
+  if (!folder || !hit || !fix) return false;
+  const text = String(fix.text ?? "").trim(), del = fix.kind === "del";
+  if (hit.kind === "기록") { for (const p of Object.values(folder.people ?? {})) { const i = (p?.records ?? []).findIndex((r) => r?.id === hit.id); if (i < 0) continue; if (del) p.records.splice(i, 1); else p.records[i] = { ...p.records[i], act: text.replace(new RegExp(`^${(p.name ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[:：]\\s*`), "").replace(/^\[[^\]]*\]\s*/, "") }; return true; } return false; }
+  if (hit.kind === "장면") { const l = folder.scenes ?? [], i = l.findIndex((x) => x?.id === hit.id); if (i < 0) return false; if (del) l.splice(i, 1); else l[i] = { ...l[i], sum: text }; return true; }
+  if (hit.kind === "추억") { const l = folder.bonds ?? [], i = l.findIndex((x) => x?.id === hit.id); if (i < 0) return false; if (del) l.splice(i, 1); else l[i] = { ...l[i], moment: text }; return true; }
+  if (hit.kind === "위키") { for (const d of Object.values(folder.wiki?.documents ?? {})) { const i = (d?.sections ?? []).findIndex((x) => x?.id === hit.id); if (i < 0) continue; if (del) d.sections.splice(i, 1); else d.sections[i] = { ...d.sections[i], body: text.replace(/^[^:：\n]{1,80}·[^:：\n]{1,80}[:：]\s*/, "") }; return true; } return false; }
+  return false;
+}
 const EDIT_RE = /\[\s*수정\s*[:：]\s*([^|\]\n]{1,40})\|([^\]\n]{2,300})\]/g;
 export function parseEdits(text) {
   const out = []; for (const m of String(text ?? "").matchAll(EDIT_RE)) out.push({ name: m[1].trim(), instruction: m[2].trim() });
