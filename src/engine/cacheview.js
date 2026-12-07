@@ -32,8 +32,9 @@ const minBase = (model) => (/gemini-2(\.|-)/i.test(String(model ?? "")) ? 2048 :
 export const COLD_MS = 5 * 60e3;
 export function verdict(r, x) {
   if (x?.layout?.explicit) return ["explicit", "리스의 명시적 캐시가 쓰였어요. 자동 캐시 시험을 하려면 프리셋의 프롬프트 캐싱을 꺼 주세요"];
+  // 신고 #118: 앞부분 비교(diff)가 있어도 식은 턴이면 먼저 '식음' — 옛 대화를 한꺼번에 뺀 턴이라 '너무 일찍 달라짐'으로 나와 버그로 오해했다
   // 신고 #67·#68: 앞 요청과 몇 분 넘게 떨어지면 자동 캐시는 이미 사라진다(Gemini·Claude 기본 약 5분) — 0%가 정상
-  if (!x?.diff && r?.gap >= COLD_MS && !(r.cached > (r.input ?? 0) * 0.1)) return ["cold", `앞 요청이 ${Math.round(r.gap / 60000)}분 전이에요. 자동 캐시는 보통 몇 분(Gemini·Claude 기본 약 5분)만 남아서 이미 식었을 시간이에요 — 응답 사이가 길면 캐시가 안 맞는 게 정상이에요 (앱이 다시 켜져서 앞 요청과 글을 비교할 기록은 없어요)`];
+  if (r?.gap >= COLD_MS && !(r.cached > (r.input ?? 0) * 0.1)) return ["cold", `앞 요청이 ${Math.round(r.gap / 60000)}분 전이에요. 자동 캐시는 보통 몇 분(Gemini·Claude 기본 약 5분)만 남아서 이미 식었을 시간이에요 — 응답 사이가 길면 캐시가 안 맞는 게 정상이에요 (앱이 다시 켜져서 앞 요청과 글을 비교할 기록은 없어요)`];
   if (!x?.diff) return ["first", "비교할 앞 요청이 없어 아직 판단할 수 없어요"];
   const pv = x.info?.provider, viaOR = /openrouter\.ai$/i.test(x.info?.host ?? "");
   // OpenRouter는 system을 앞으로 모으는 것으로 보이므로 모은 기준으로 판정한다

@@ -9,7 +9,7 @@ import { readLogs, needleOf, withDuskSent } from "../engine/gemtail.js";
 import { onAux, mergeSide } from "../engine/auxlog.js";
 import { parseRollMarks } from "../engine/fairplay.js";
 import { moveVolatileAfterUser } from "../engine/provider/gemplan.js";
-import { estimateTokens, diceHtml, callHtml, fmtSec, fmtTokens, prefixInfo, cacheLine, promptParts, cacheCause, realPct } from "../engine/turninfo.js";
+import { estimateTokens, diceHtml, callHtml, fmtSec, fmtTokens, prefixInfo, cacheLine, promptParts, cacheCause, realPct, coldNote, isCold } from "../engine/turninfo.js";
 
 export const DICE_SHOW_KEY = "dusk.ui.diceShow";   // 기본 꺼짐
 export const CALL_SHOW_KEY = "dusk.ui.callShow";   // 기본 꺼짐
@@ -31,7 +31,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const textOf = (c) => typeof c === "string" ? c : Array.isArray(c) ? c.map((p) => typeof p === "string" ? p : p?.text ?? "").join("\n") : String(c ?? "");
 
 export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSource = () => null, loreFor = () => null, loreLast = () => null, now = Date.now, chip = true, quietMs = null, watchReplacers = null, relastMs = 300, log = (...a) => console.log("[Dusk 호출표시]", ...a) } = {}) {
-  let cacheAlert = true, prevMsgs = null, cacheLog = [], diceShow = false, callShow = false, recs = null, pending = null, saveTimer = null, hooked = false, quiet = null, names = { at: -Infinity, main: "", sub: "" };
+  let lastMainAt = 0, cacheAlert = true, prevMsgs = null, cacheLog = [], diceShow = false, callShow = false, recs = null, pending = null, saveTimer = null, hooked = false, quiet = null, names = { at: -Infinity, main: "", sub: "" };
   // RisuBard: 주사위 결과 표시만 쓴다(요청 순서 바꾸기·캐시 알림·호출 표시는 안 씀). 출력 훅이 안 불리는 호스트면 화면에 처음 뜨는 새 응답에 마지막 주사위를 붙인다
   const bard = () => isBardHost(api), supported = () => true;
   let outputSeen = false; const claimed = new Set();
@@ -132,8 +132,8 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
     const lore = loreLast?.(); const names = (lore?.entries ?? []).map((e) => esc(e.n)).filter(Boolean);
     // 12-05: 요청 기록에서 읽은 실제 캐시(공급자가 알려 준 입력·캐시 토큰)가 있으면 그걸 먼저 보여 준다. 앞부분 같음 %는 어림이라 뒤로
     const R = rec.real?.input > 0 ? rec.real : null;
-    const cpct = `${R ? ` · 실제 캐시 ${realPct(R)}% (${fmtTokens(R.cached)}/${fmtTokens(R.input)})` : ""}${rec.cache ? ` · 앞부분 같음 ${Math.round(rec.cache.ratio * 100)}%` : ""}`;   // 2.4.1: 앞부분 같음은 실제 캐시율이 아니다
-    const realRow = R ? `<div style="margin-top:2px"><b>실제 캐시 ${realPct(R)}%</b> · 입력 ${R.input.toLocaleString()}토큰 중 ${R.cached.toLocaleString()}토큰을 캐시에서 읽었어요 <span style='opacity:.7'>(모델이 알려 준 값)</span></div>` : "";
+    const cpct = `${R ? ` · 실제 캐시 ${realPct(R)}% (${fmtTokens(R.cached)}/${fmtTokens(R.input)})${coldNote(rec)}` : ""}${rec.cache ? ` · 앞부분 같음 ${Math.round(rec.cache.ratio * 100)}%` : ""}`;   // 2.4.1: 앞부분 같음은 실제 캐시율이 아니다
+    const realRow = R ? `<div style="margin-top:2px"><b>실제 캐시 ${realPct(R)}%</b> · 입력 ${R.input.toLocaleString()}토큰 중 ${R.cached.toLocaleString()}토큰을 캐시에서 읽었어요 <span style='opacity:.7'>(모델이 알려 준 값)</span></div>${isCold(rec) ? `<div style='margin-top:2px;opacity:.85'>앞 요청이 ${Math.round(rec.gap / 60e3)}분 전이라 캐시가 이미 식었어요. 응답 사이가 5분쯤 넘으면 0%가 정상이에요(버그 아님).</div>` : ""}` : "";
     chipSet(`${rec.aux ? "보조" : "메인"} · ${rec.model || "모델"} · 완료 ${fmtSec(rec.lastAt - rec.startAt)} · 입력 ${R ? fmtTokens(R.input) : `약 ${fmtTokens(rec.inTok ?? 0)}`} · 출력 약 ${fmtTokens(rec.outTok ?? 0)}${cpct}`, `${realRow}${rec.cache ? `<div style="margin-top:2px">앞부분 비교(실제 캐시 아님) · ${esc(cacheLine(rec.cache))}${R ? "" : "<br><span style='opacity:.7'>실제 캐시 값은 요청 기록을 읽을 수 있을 때 여기와 응답 아래 ⚡ 상자에 나와요. 앞부분이 같아도 공급자·모델이 캐시를 안 쓰면 값은 그대로예요.</span>"}</div>` : ""}<div style="font-weight:700;margin-top:2px">들어간 로어북 ${names.length}개</div>${names.length ? names.map((n) => `<div>· ${n}</div>`).join("") : "<div style='opacity:.7'>없어요</div>"}`);
     clearTimeout(ui.hide); ui.hide = setTimeout(chipRemove, 15e3);
   }
@@ -152,7 +152,7 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
       const aux = !!type && type !== "model";
       if (bard()) { if (diceShow && !aux) pending = { at: now(), startAt: now(), aux: false, model: "", inTok: 0, firstAt: 0, lastAt: 0 }; return messages; }
       const prompt = (Array.isArray(messages) ? messages : []).map((m) => textOf(m?.content)).join("\n");
-      const rec = { at: now(), startAt: now(), aux, model: await modelName(aux), inTok: estimateTokens(prompt), firstAt: 0, lastAt: 0, needle: aux ? "" : needleOf(messages) };   // 신고 #99: 메인 요청을 요청 기록에서 '이번 사용자 말이 든 요청'으로 가려낸다
+      const rec = { at: now(), startAt: now(), aux, model: await modelName(aux), inTok: estimateTokens(prompt), firstAt: 0, lastAt: 0, needle: aux ? "" : needleOf(messages) }; if (!aux) { rec.gap = lastMainAt ? now() - lastMainAt : 0; lastMainAt = now(); }   // 신고 #118: 캐시 식음 표시   // 신고 #99: 메인 요청을 요청 기록에서 '이번 사용자 말이 든 요청'으로 가려낸다
       // 2.2.6 리스 자체 Gemini 연결: 요청 본문은 못 바꾸지만 순서는 바꿀 수 있다 → 바뀌는 블록을 마지막 사용자 말 뒤로(자동 캐시 앞부분 지키기). 이 훅은 늘 맨 뒤라 다른 Dusk 블록이 다 들어온 뒤다.
       // 신고 #80: 리스 설정의 모델 이름은 플러그인이 못 읽어 늘 빈 값이었다 → 재배치가 한 번도 안 켜짐. 요청 기록으로 알아낸 지난 메인 모델 이름도 쓴다
       const mdl = rec.model || (aux ? "" : lastMain());
