@@ -26,3 +26,11 @@ test("trimCovered가 정해 준 경계를 씀", () => {
   const a = trimCovered(req, msgs, { keepTurns: 10, step: 10, coveredAt: 59, until: 9 });
   assert.equal(a.dropped, 10);
 });
+
+import { stickyUntil as sticky1207 } from "../src/engine/historytrim.js";
+test("12-07 분석이 밀려 경계가 분석 속도로 따라가도 매 턴 옮기지 않는다(keep턴 이상 나아갈 때만 상한 이동)", () => {
+  const msgs = []; for (let i = 0; i < 80; i++) msgs.push({ role: i % 2 ? "assistant" : "user", content: "m" + i });
+  // held=9(내 말 5턴째), 분석이 한 턴 더 나가 best=11 → 상한(30턴 넘게 쌓임)이어도 1턴 전진이라 hold
+  const r = sticky1207(msgs, { ideal: 11, tight: 11, held: 9, gapMs: 60e3, keep: 10 }); assert.equal(r.why, "hold");
+  const far = sticky1207(msgs, { ideal: 59, tight: 59, held: 9, gapMs: 60e3, keep: 10 }); assert.equal(far.why, "cap", "충분히 나아가면 옮김");
+});

@@ -219,6 +219,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       fitJob = null;
       messages = untail(messages);   // 실패 뒤 다시 불린 요청이면 바꿔 둔 글을 되돌린다
       const cur = await current(); if (!cur) return messages;
+      await loadHeld();
       // 2.2.29: 기억 블록 만들기가 오래 걸리면(저장소가 바쁨 등) 기다리지 않고 원래 요청을 보낸다 — 메인 요청이 안 나가 멈춘 듯 보이던 문제
       const c = await Promise.race([compose(cur, { focus }), new Promise((r) => setTimeout(() => r({ reason: "timeout" }), 12000))]);
       if (c?.reason === "timeout") log("기억 블록 만들기가 늦어 이번 요청은 기억 없이 보냈어요");
@@ -244,7 +245,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         const until = procOn ? trimState.from - 1 : heldUntil.get(tkey)?.until ?? -1, story = await storyFor(cur, tkey, until, c.inj ?? {});
         if (story) { const at = storyIndex(send, cur.chat.message ?? [], until); send = [...send.slice(0, at), { role: "system", content: story }, ...send.slice(at)]; }   // 신고 #95: 남긴 첫 대화 바로 앞
       } catch (e) { log("줄거리 블록 실패", e?.message ?? e); } }
-      lastAt.set(tkey, Date.now()); cap30(lastAt);
+      lastAt.set(tkey, Date.now()); cap30(lastAt); saveHeld();
       const saved = send !== messages && dropped ? trimSaved(messages, send) : 0;
       if (saved) logEvent({ area: "기억 넣기", title: `이번 요청에서 옛 대화 ${dropped}개를 빼서 약 ${saved.toLocaleString()}토큰을 줄였어요`, detail: { 안내: "리스 정보창의 '입력 토큰'은 빼기 전 숫자예요. 실제로 보낸 양은 이만큼 적어요." } });
       last = { at: Date.now(), injected: true, manifest: c.manifest, text: c.text, dropped, saved };
@@ -274,6 +275,11 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   const riseSaid = new Set();   // 신고 #95: 묶음 경계로 올린 기록(같은 경계는 한 번만 알림)
   let procOn = false, trimState = { at: 0, from: -1, p: null };
   const heldUntil = new Map(), lastAt = new Map(), storyMemo = new Map();   // 주입기마다(채팅별)
+  // 12-07 새로고침(특히 모바일 탭 다시 로드) 뒤 첫 요청은 경계를 몰라 묶음 단위(ideal)로 새로 잡았는데, 직전까지는 딱 맞춘(tight) 경계라 살아 있는 캐시가 깨졌다 → 경계·앞 요청 시각을 저장해 이어 쓴다
+  const HELD_KEY = "dusk-trim-held"; let heldLoad = null, heldSave = null;
+  const loadHeld = () => heldLoad ??= (async () => { try { const raw = await api.pluginStorage?.getItem?.(HELD_KEY), v = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (v && v.v === 1 && v.chats) for (const [k, e] of Object.entries(v.chats)) if (Number.isInteger(e?.until) && Number.isInteger(e?.keep) && !heldUntil.has(k)) { heldUntil.set(k, { until: e.until, keep: e.keep }); if (Number(e.at) > 0 && !lastAt.has(k)) lastAt.set(k, Number(e.at)); } } catch { /* 처음 */ } })();
+  const saveHeld = () => { clearTimeout(heldSave); heldSave = setTimeout(() => { try { const chats = {}; for (const [k, h] of heldUntil) chats[k] = { until: h.until, keep: h.keep, at: lastAt.get(k) ?? 0 }; Promise.resolve(api.pluginStorage?.setItem?.(HELD_KEY, JSON.stringify({ v: 1, chats }))).catch(() => {}); } catch { /* 저장만 실패 */ } }, 800); };
   function boundary(msgs, key, keep, coveredAt, inj) {
     const ideal = trimUntil(msgs, { keepTurns: keep, step: keep, coveredAt });
     if (inj.trimCold === false) return ideal;

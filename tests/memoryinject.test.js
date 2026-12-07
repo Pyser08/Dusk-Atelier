@@ -313,3 +313,26 @@ test("요약 기록의 날짜: 새 장면이 안 생긴 다음 날 말에 앞 �
   const c = await inj.compose({ character: { chaId: "c", name: "봇" }, chat }, { mark: false, focus: ["나비"] });
   assert.match(c.text, /\[2023-05-25\][^\n]*산책/); assert.match(c.text, /\[2023-06-09\][^\n]*연설/);
 });
+
+test("12-07 새로고침 뒤 첫 요청도 직전 경계(딱 맞춘 경계)를 이어 쓴다 — 묶음 경계로 되돌아가 캐시가 깨지지 않게", async () => {
+  const m = new Map(), msgs = [];
+  for (let i = 0; i < 26; i++) msgs.push({ role: i % 2 ? "char" : "user", data: `${i % 2 ? "봇" : "나"}의 말 ${i}번째 — 충분히 긴 본문이에요.` });
+  const chat = { id: "t", message: msgs };
+  const mkApi = () => { const a = { getDatabase: async () => ({ username: "유리아", personas: [{ name: "유리아" }] }), pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
+    getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c", name: "봇" }), getChatFromIndex: async () => chat, addRisuReplacer: async (n, f) => { a.rep = f; } }; return a; };
+  const req = [{ role: "system", content: "sys" }, ...msgs.map((x) => ({ role: x.role === "user" ? "user" : "assistant", content: x.data }))];
+  const realNow = Date.now; let t = realNow();
+  Date.now = () => t;
+  try {
+    const a = mkApi(), store = createMemoryStore(a), inj = createMemoryInjector(a, { store }); await inj.start();
+    await store.updateFolder("c", "t", (f) => { f.cursor = { at: 24 }; f.scenes.push({ id: "s", sum: "장면", facts: [], who: [] }); });
+    await store.updateIndex((i) => { i.settings.inject.trimOld = true; i.settings.inject.trimKeep = 4; });
+    await a.rep(req, "model"); const first = inj.lastRequest().dropped;
+    t += 10 * 60e3; await a.rep(req, "model"); const cold = inj.lastRequest().dropped;   // 식은 뒤 딱 맞춘 경계로
+    assert.ok(cold > first, "식으면 더 뺌");
+    await new Promise((r) => setTimeout(r, 1000));   // 저장 대기
+    t += 30e3;
+    const b = mkApi(), inj2 = createMemoryInjector(b, { store: createMemoryStore(b) }); await inj2.start();   // 새로고침
+    await b.rep(req, "model"); assert.equal(inj2.lastRequest().dropped, cold, "새로고침 뒤에도 같은 경계");
+  } finally { Date.now = realNow; }
+});

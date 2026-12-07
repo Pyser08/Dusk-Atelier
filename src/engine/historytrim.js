@@ -35,8 +35,9 @@ export function stickyUntil(chatMsgs, { ideal = -1, held = null, gapMs = Infinit
   if (best === held || (ideal === held && !Number.isInteger(tight))) return { until: held, moved: false, why: "same" };
   if (best < held) return { until: best, moved: true, why: "shrink" };
   if (gapMs >= coldMs) return { until: best, moved: true, why: "cold" };
-  let after = 0; (Array.isArray(chatMsgs) ? chatMsgs : []).forEach((m, i) => { if (i > held && isUserMessage(m)) after++; });
-  if (after > Math.max(1, keep) * Math.max(1.5, capMul)) return { until: best, moved: true, why: "cap" };
+  let after = 0, adv = 0; (Array.isArray(chatMsgs) ? chatMsgs : []).forEach((m, i) => { if (i > held && isUserMessage(m)) { after++; if (i <= best) adv++; } });
+  // 12-07 상한으로 옮길 때도 내 말 keep턴 이상 나아갈 때만: 분석(coveredAt)이 밀려 경계가 분석 속도(턴마다 한두 턴)로 따라가면 매 턴 경계가 옮겨져 캐시가 계속 깨졌다
+  if (after > Math.max(1, keep) * Math.max(1.5, capMul) && adv >= Math.max(1, keep)) return { until: best, moved: true, why: "cap" };
   return { until: held, moved: false, why: "hold" };
 }
 // 12-02 줄거리 블록(하이파처럼): 뺀 구간(until까지)의 장면 요약을 시간순 한 줄씩. 같은 until이면 늘 같은 글(호출자가 until별로 얼려 둔다)
