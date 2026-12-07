@@ -25,19 +25,40 @@ export const GUIDE = [
 ].join("\n\n");
 
 // 어디까지 PDF로: 맨 앞부터 마지막 유저 말 앞까지(그 뒤 프리필·Dusk가 붙인 끝 칸 포함 나머지는 글). 그림·도구가 든 칸을 만나면 거기부터 글
+// 12-07 신고(메인 PDF가 자주 안 붙음): 지난 대화에 그림 칸(유저가 보낸 사진·생성 그림)이 하나라도 있으면 거기서 멈춰 PDF가 짧아지거나 아예 안 붙었다
+// → 그림 칸의 글은 PDF에 [image N] 자리표시와 함께 넣고, 그림은 PDF 바로 뒤 첨부로 순서대로 붙인다. 도구·음성 등 다른 칸에서만 멈춘다
+const imgOnly = (m) => Array.isArray(m?.multimodals) && m.multimodals.length > 0 && m.multimodals.every((x) => x?.type === "image" && !/^data:application\/pdf/i.test(String(x.base64 ?? "")));
+function scanWhole(list) {
+  let cut = -1; for (let i = list.length - 1; i >= 0; i--) if (list[i]?.role === "user" && !(typeof list[i].content === "string" && list[i].content.startsWith("[System · Dusk]"))) { cut = i; break; }
+  if (cut <= 0) return { cut };
+  const parts = [], images = []; let end = 0;
+  for (; end < cut; end++) {
+    const m = list[end];
+    if (typeof m?.content !== "string" || m.toolCalls?.length || m.tool_calls?.length || m.role === "tool") break;
+    if (m.multimodals?.length) { if (!imgOnly(m)) break; const marks = m.multimodals.map((x) => { images.push(x); return `[image ${images.length}]`; }).join(" "); parts.push({ ...m, content: `${m.content}${m.content.trim() ? "\n" : ""}${marks}` }); continue; }
+    if (m.content.trim()) parts.push(m);
+  }
+  return { cut, end, parts, images };
+}
 export function planWhole(messages, { minTok = MIN_TOK } = {}) {
   const list = Array.isArray(messages) ? messages : [];
-  let cut = -1; for (let i = list.length - 1; i >= 0; i--) if (list[i]?.role === "user" && !(typeof list[i].content === "string" && list[i].content.startsWith("[System · Dusk]"))) { cut = i; break; }
-  if (cut <= 0) return null;
-  let end = 0; for (; end < cut; end++) { const m = list[end]; if (typeof m?.content !== "string" || m.multimodals?.length || m.toolCalls?.length || m.tool_calls?.length || m.role === "tool") break; }
-  const part = list.slice(0, end).filter((m) => m.content.trim());
-  if (!part.length) return null;
-  const text = serialize(part);
+  const { cut, end, parts, images } = scanWhole(list);
+  if (cut <= 0 || !parts.length) return null;
+  const text = serialize(parts);
   if (estimateTokens(text) < minTok) return null;
-  return { end, text, count: part.length };
+  return { end, text, count: parts.length, images };
+}
+// PDF를 못 만든 이유(⚡ 상자에 보여 줄 말)
+export function wholeWhy(messages, { minTok = MIN_TOK } = {}) {
+  const list = Array.isArray(messages) ? messages : [];
+  const { cut, end, parts } = scanWhole(list);
+  if (cut <= 0 || !parts?.length) return "PDF로 묶을 지난 글이 없어요";
+  if (end < cut && estimateTokens(serialize(parts)) < minTok) return "앞쪽에 도구·음성 칸이 있어 PDF로 묶을 글이 짧아요";
+  return `지난 글이 짧아 PDF가 오히려 비싸요(약 ${minTok.toLocaleString()}토큰 미만)`;
 }
 export function applyWhole(messages, plan, data) {
-  return [{ role: "system", content: GUIDE }, { role: "user", content: `${PDF_MARK}]`, multimodals: [{ type: "image", base64: `data:application/pdf;base64,${data}` }] }, ...messages.slice(plan.end)];
+  const imgs = plan.images ?? [];
+  return [{ role: "system", content: GUIDE }, { role: "user", content: imgs.length ? `${PDF_MARK}] Images after the PDF are [image 1]–[image ${imgs.length}] in the PDF, in order.` : `${PDF_MARK}]`, multimodals: [{ type: "image", base64: `data:application/pdf;base64,${data}` }, ...imgs] }, ...messages.slice(plan.end)];
 }
 
 // 글 → 글자 층 PDF 바이트(Uint8Array). 고정 폭 격자(모든 글자 0.5em)로 줄을 끊고, 글자마다 CID를 매겨 ToUnicode 표로 되돌린다.

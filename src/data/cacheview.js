@@ -22,7 +22,8 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
       const r = p.early ?? await tail.read(p.key, p.at, p.needle); p.early = null; if (tail.denied?.()) break;
       if (!(r?.input > 0)) continue;
       const rec = { id: p.id, append: p.append ?? null, key: p.key, at: p.at, n: p.n, gap: p.gap, trim: p.trim, gemini: !!r.gemini, input: r.input, cached: r.cached, out: r.out ?? null, think: r.think ?? null, cacheWrite: r.cacheWrite ?? 0, cost: r.cost ?? null, outHasThink: !!r.outHasThink, moved: p.moved, off: p.forcedOff, fb: p.fallback || 0, wk: !!p.wikiKept, newVol: p.newVol, volN: p.volN, sameTok: r.diff ? Math.round(r.diff.tokRatio * r.input) : null, canTok: r.diff ? Math.round((/openrouter\.ai$/i.test(r.info?.host ?? "") && r.hoist ? r.hoist.tokRatio : r.diff.tokRatio) * r.input) : null, model: r.info?.model ?? "", same: r.diff ? Math.round(r.diff.ratio * 100) : null, head: p.head, tail: p.tail, mid: p.mid };
-      const pdf = tail.pdfOf?.(p.key, p.at); if (pdf) rec.pdf = { cells: pdf.cells ?? 0, pages: pdf.pages, textTok: pdf.textTok ?? 0, ...(Number.isFinite(r.docTok) ? { docTok: r.docTok } : {}) };   // 12-06 Gemini 3 이미지 PDF로 보낸 턴
+      const pdf = tail.pdfOf?.(p.key, p.at); if (pdf) rec.pdf = { cells: pdf.cells ?? 0, pages: pdf.pages, textTok: pdf.textTok ?? 0, ...(Number.isFinite(r.docTok) ? { docTok: r.docTok } : {}) };
+      else { const off = tail.pdfOffOf?.(p.key, p.at); if (off) rec.pdfOff = off; }   // 12-07 PDF 모드를 켰는데 이번엔 글로 보낸 이유   // 12-06 Gemini 3 이미지 PDF로 보낸 턴
       try { const P = prices ? await prices() : null, pp = priceFor(P, rec.model || r.model), c = costOf(rec, pp); if (c) rec.price = c; if (rec.pdf && pp?.prompt != null) rec.pdf.saved = pdfSavedTok(rec.pdf) * pp.prompt; } catch (e) { log("가격 계산 건너뜀", e?.message ?? e); }   // 12-01: 이번 응답 값·캐시로 아낀 값(표시만)
       diffs.set(rec.id, { prevProvider: r.prevProvider ?? "", diff: r.diff ?? null, hoist: r.hoist ?? null, layout: r.layout ?? null, older: r.older ?? [], info: r.info ?? null }); if (diffs.size > 20) diffs.delete(diffs.keys().next().value);
       recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save();
@@ -37,6 +38,7 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
     // 12-06 상자를 숨기지 않는다: 못 읽은 이유를 적은 작은 상자(같은 응답에 다시 그려질 때도 보이게 기록에 남김, 비용 합계·보고서에서는 뺌)
     if (on) { const rec = { id: p.id, key: p.key, at: p.at, n: p.n, unread: true, why: tail.denied?.() ? UNREAD_WHY.denied : UNREAD_WHY.gone, head: p.head, tail: p.tail, mid: p.mid };
       const pdf = tail.pdfOf?.(p.key, p.at); if (pdf) rec.pdf = { cells: pdf.cells ?? 0, pages: pdf.pages, textTok: pdf.textTok ?? 0 };
+      else { const off = tail.pdfOffOf?.(p.key, p.at); if (off) rec.pdfOff = off; }
       recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save(); await fill(rec); }
     if (++noRead === 3 && !noReadSaid && !tail.denied?.()) { noReadSaid = true; log("⚡ 상자: 요청 기록에서 이 응답을 3번 연속 못 찾았어요(호스트 기록이 다른 요청으로 밀렸거나 스트리밍 응답이 기록되지 않음). 상자만 숨겨요."); }
     if (tail.denied?.() && !noReadSaid) { noReadSaid = true; try { (say ?? notify)?.("⚡ 상자: ‘요청 기록 보기’ 권한이 꺼져 있어 캐시·비용을 못 읽어요. 플러그인 권한에서 켜 주세요."); } catch { /* 안내만 */ } }

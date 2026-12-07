@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isGem3, planWhole, applyWhole, buildTextPdf, toBase64, serialize, PDF_MARK, GUIDE } from "../src/engine/gempdf.js";
+import { isGem3, planWhole, applyWhole, buildTextPdf, toBase64, serialize, PDF_MARK, GUIDE, wholeWhy } from "../src/engine/gempdf.js";
 import { createGemPdf } from "../src/data/gempdf.js";
 import { createGemTail } from "../src/data/gemtail.js";
 import { insertBlock } from "../src/engine/memoryinject.js";
@@ -20,10 +20,14 @@ test("통째로: 맨 앞부터 마지막 내 말 앞까지 PDF, 마지막 내 �
   assert.equal(out[0].role, "system"); assert.equal(out[0].content, GUIDE); assert.equal(out[1].role, "user"); assert.ok(out[1].content.startsWith(PDF_MARK));
   assert.equal(out[1].multimodals[0].base64, "data:application/pdf;base64,QUJD"); assert.deepEqual(out.slice(2), [U("끝"), A("프리필")]);
 });
-test("통째로: 그림·도구 칸부터 글, 짧으면 안 바꿈, Dusk가 옮긴 끝 칸은 마지막 내 말로 안 봄", () => {
-  const img = { role: "user", content: "그림", multimodals: [{ type: "image", base64: "x" }] };
-  const p = planWhole([S("설정 " + "가".repeat(3000)), ...chat(2, 10), img, ...chat(2, 10), U("끝")]); assert.equal(p.end, 5);
+test("통째로: 그림 칸도 PDF에 넣고(그림은 PDF 뒤 첨부), 도구 칸부터 글, 짧으면 안 바꿈, Dusk가 옮긴 끝 칸은 마지막 내 말로 안 봄", () => {
+  const img = { role: "user", content: "그림", multimodals: [{ type: "image", base64: "data:image/png;base64,x" }] };
+  const p = planWhole([S("설정 " + "가".repeat(3000)), ...chat(2, 10), img, ...chat(2, 10), U("끝")]); assert.equal(p.end, 10, "12-07 그림 칸에서 멈추지 않는다"); assert.equal(p.images.length, 1); assert.match(p.text, /그림\n\[image 1\]/);
+  const out = applyWhole([S("설정"), ...chat(2, 10), img, ...chat(2, 10), U("끝")], p, "AAAA"); assert.equal(out[1].multimodals.length, 2); assert.equal(out[1].multimodals[1].base64, "data:image/png;base64,x"); assert.match(out[1].content, /\[image 1\]/); assert.equal(out.at(-1).content, "끝");
+  const tool = { role: "assistant", content: "", toolCalls: [{ id: 1 }] };
+  assert.equal(planWhole([S("설정 " + "가".repeat(3000)), ...chat(2, 10), tool, ...chat(2, 10), U("끝")]).end, 5, "도구 칸부터 글");
   assert.equal(planWhole([S("짧음"), U("끝")]), null); assert.equal(planWhole([U("끝")]), null);
+  assert.match(wholeWhy([S("짧음"), U("끝")]), /짧아/); assert.match(wholeWhy([U("끝")]), /없어요/); assert.match(wholeWhy([S("짧음"), tool, S("가".repeat(3000)), U("끝")]), /도구/);
   const t = planWhole([S("설정 " + "가".repeat(3000)), U("말"), { role: "user", content: "[System · Dusk]\n기억" }]); assert.equal(t.end, 1, "마지막 진짜 유저 말 앞까지");
 });
 test("글자 층 PDF: 같은 글이면 같은 바이트, xref 위치가 맞고, 글꼴 없이 글자표(ToUnicode)로 한글·이모지·줄바꿈을 되돌린다", () => {
@@ -64,8 +68,9 @@ test("모르면 기본 PDF, Gemini 4·2.5로 확인되면 그 뒤로 안 바꾼�
 });
 test("PDF를 붙였는데 실제 본문에 없으면 그 채팅은 끈다", async () => {
   const h = host(G3); await h.turn(true); await h.turn(true); await h.turn(true); assert.ok(h.calls >= 1);
-  // 마지막 기록 본문엔 application/pdf가 없다(가짜 변환은 글만 붙임) → 읽고 나면 꺼진다
-  await h.g.read("c", h.t - 60e3); const n = h.calls; await h.turn(true); assert.equal(h.calls, n);
+  // 마지막 기록 본문엔 application/pdf가 없다(가짜 변환은 글만 붙임) → 12-07 두 번 연속이면 꺼진다(한 번은 일시 문제일 수 있음)
+  await h.g.read("c", h.t - 60e3); let n = h.calls; await h.turn(true); assert.equal(h.calls, n + 1, "한 번은 다시 시도");
+  await h.g.read("c", h.t - 60e3); n = h.calls; await h.turn(true); assert.equal(h.calls, n, "두 번째에 끔");
 });
 
 // 12-06 경로별: 리스 기본 OpenRouter(채팅 완성 모양)도 Gemini 3이면 싣고, 플러그인 프로바이더(유미 등)는 싣지 않는다
@@ -81,8 +86,9 @@ test("플러그인 프로바이더(유미 등)로 가면 Dusk PDF를 싣지 않�
   const d = host(G3, { aiModel: "gemini-3.8-flash" }); await d.turn(true); await d.turn(true); assert.equal((await d.turn(true)).at(-1).content, "PDF됨", "리스 직결은 그대로 PDF");
 });
 test("PDF 턴이 거절되거나 입력이 줄지 않으면 그 채팅은 글로 되돌리고, 새로고침 뒤에도 기억", async () => {
-  for (const o of [{ status: 400, response: '{"error":{"message":"bad"}}' }, { response: orRes(6000) }]) {
+  for (const o of [{ status: 400, response: '{"error":{"message":"bad"}}', strikes: 1 }, { response: orRes(6000), strikes: 2 }]) {
     const kv = new Map(), h = host(OR, { ...o, kv, body: orBody("google/gemini-3.8-flash") }); await h.turn(true); await h.turn(true); await h.turn(true); assert.ok(h.calls >= 1);
+    for (let i = 1; i < o.strikes; i++) { await h.g.read("c", h.t - 60e3); await h.turn(true); }
     await h.g.read("c", h.t - 60e3); const n = h.calls; await h.turn(true); assert.equal(h.calls, n, JSON.stringify(o));
     await new Promise((r) => setTimeout(r, 900)); assert.match(String(kv.get("dusk-cache-ledger") ?? [...kv.values()].join("")), /pdfBlocked/);
   }
@@ -131,4 +137,35 @@ test("PDF 턴: 기억 블록이 PDF 안에 들어가도(앞쪽 위치) 내 마�
     logs.unshift({ url: OR, body: JSON.stringify({ model: "google/gemini-3.8-flash", messages: msgs }), response: orRes(1800 + turn), status: 200, timestamp: t + 50 });
     t += 30e3; assert.equal((await g.read("c", sent.sentAt, sent.needle))?.input, 1800 + turn); t += 30e3;
   }
+});
+
+// 12-07 신고: 메인 모델 PDF가 자주 안 붙음
+import { routeOf, pdfVerdict } from "../src/data/gemtail.js";
+test("리스 설정의 메인 모델로 바로 판정: OpenRouter·직결·커스텀 주소, 플러그인·무료 자동은 모름", () => {
+  assert.deepEqual(routeOf({ aiModel: "openrouter", openrouterRequestModel: "google/gemini-3.7-flash" }), { plugin: false, model: "google/gemini-3.7-flash" });
+  assert.deepEqual(routeOf({ aiModel: "openrouter", openrouterRequestModel: "risu/free" }), { plugin: false, model: "" });
+  assert.deepEqual(routeOf({ aiModel: "reverse_proxy", customProxyRequestModel: "gemini-3-pro-preview" }), { plugin: false, model: "gemini-3-pro-preview" });
+  assert.deepEqual(routeOf({ aiModel: "pluginmodel:::Yumi" }), { plugin: true, model: "" });
+  assert.equal(pdfVerdict("google/gemini-3.7-flash"), true); assert.equal(pdfVerdict("gemini-2.5-pro"), false); assert.equal(pdfVerdict("anthropic/claude-sonnet-5"), false); assert.equal(pdfVerdict("openai/gpt-5"), false);
+  assert.equal(pdfVerdict("mystery-model"), null); assert.equal(pdfVerdict(""), null);
+});
+test("다른 채팅에서 Gemini 4를 썼어도 리스 설정이 Gemini 3이면 첫 요청부터 PDF, 설정이 다른 모델이면 안 실음", async () => {
+  const h = host(G3.replace("gemini-3.8-flash", "gemini-4-neon"), { aiModel: "gemini-3-flash-preview" }); await h.turn(true); await h.turn(true);
+  assert.equal((await h.turn(true)).at(-1).content, "PDF됨", "기록은 Gemini 4여도 지금 설정이 Gemini 3");
+  const x = host(G3, { aiModel: "claude-sonnet-5" }); assert.notEqual((await x.turn(true)).at(-1).content, "PDF됨"); assert.equal(x.calls, 0);
+});
+test("429·5xx는 PDF를 끄지 않고, 막힘은 6시간 뒤 풀리며, 토글을 껐다 켜도 풀린다", async () => {
+  for (const status of [429, 503]) { const h = host(OR, { status, response: '{"error":{}}', body: orBody("google/gemini-3.8-flash") }); await h.turn(true); await h.turn(true); await h.turn(true);
+    for (let i = 0; i < 3; i++) { await h.g.read("c", h.t - 60e3); const n = h.calls; await h.turn(true); assert.equal(h.calls, n + 1, `HTTP ${status}`); } }
+  const h = host(OR, { status: 400, response: '{"error":{}}', body: orBody("google/gemini-3.8-flash") }); await h.turn(true); await h.turn(true); await h.turn(true);
+  await h.g.read("c", h.t - 60e3); let n = h.calls; await h.turn(true); assert.equal(h.calls, n, "400이면 끔");
+  await h.turn(false); n = h.calls; await h.turn(true); assert.equal(h.calls, n + 1, "껐다 켜면 다시 시도");
+  await h.g.read("c", h.t - 60e3); n = h.calls; await h.turn(true); assert.equal(h.calls, n, "다시 400 → 끔");
+  h.t += 6 * 3600e3 + 1; n = h.calls; await h.turn(true); assert.equal(h.calls, n + 1, "6시간 뒤 다시 시도");
+});
+test("PDF가 안 붙으면 이유를 ⚡ 상자에 보여 준다", async () => {
+  const h = host(G3, { aiModel: "claude-sonnet-5" }); await h.turn(true);
+  assert.match(h.g.pdfOffOf("c", h.t - 60e3), /Gemini 3이 아니에요\(claude-sonnet-5\)/);
+  const html = cacheInner({ id: "x", at: 1, n: 3, input: 9000, cached: 0, out: 10, pdfOff: "메인 모델이 Gemini 3이 아니에요(x)" }, null); assert.ok(html.includes("PDF 안 붙음"));
+  assert.ok(costLines({ input: 1, pdfOff: "이유" }).some((l) => l.includes("글로 보냈어요 — 이유")));
 });

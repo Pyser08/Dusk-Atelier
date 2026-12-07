@@ -7,6 +7,7 @@ export function cacheFacts(r, x = null) {
   if (!r || r.unread) { add("unknown", "이번 응답의 토큰 기록을 못 읽었어요"); return out; }
   const pc = cachePct(r);
   if (r.pdf) add("normal", "PDF 모드 턴은 통째로 PDF로 보내 캐시가 낮은 게 정상");
+  else if (r.pdfOff) add("normal", `PDF 모드는 켜져 있지만 이번엔 글로 보냄: ${r.pdfOff}`);
   if (r.n <= 2) add("normal", `${r.n}번째 요청이라 앞 요청이 없거나 맞춤 시작 전`);
   if (r.trim) add("normal", "옛 대화를 묶어 뺀 턴(앞부분이 바뀜)");
   if (r.gap > 5 * 60e3) add("normal", `앞 요청과 ${Math.round(r.gap / 60e3)}분 간격 — 업체 캐시가 이미 사라졌을 수 있음`);
