@@ -255,11 +255,16 @@
       "id": "stealth",
       "name": "더스크 스텔스",
       "category": "look",
-      "version": "0.3.60",
-      "minCore": "2.4.2",
+      "version": "0.3.61",
+      "minCore": "2.4.6",
       "hooks": false,
       "desc": "리스 채팅을 클로드·GPT·코덱스·제미나이·딥시크 같은 다른 AI 채팅 앱처럼 보이게 꾸며요. 끄면 원래 모양으로 되돌려요.",
       "notes": [
+        {
+          "v": "0.3.61",
+          "date": "2026-12-07",
+          "body": "- 스텔스가 꺼지지 않던 문제를 고쳤어요. 끄는 도중 끊겨 리스 설정에 스텔스 모양이 남아 있어도, 끄거나 ‘원래 테마로 되돌리기’를 누르면 지우고 기본 테마로 돌려요. 되돌리기 버튼은 꺼진 상태에서도 보여요. 본체 v2.4.6이 필요해요."
+        },
         {
           "v": "0.3.60",
           "date": "2026-12-05",
@@ -272,8 +277,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/stealth.js",
-      "sha256": "116071f7b30f80f23bb8f8d8f04f8b2b4753bb5635ff0a06253775c251b5e0d4",
-      "size": 15168
+      "sha256": "96f79e6840f44ef6c6780abf64acdee8c415d6e5a5b741e2ff786aa72bfd7cf5",
+      "size": 15204
     },
     {
       "id": "autoscroll",
