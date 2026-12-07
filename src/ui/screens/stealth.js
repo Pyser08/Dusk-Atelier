@@ -89,7 +89,7 @@ export async function renderStealth(ctx) {
       stage,
       toggleRow("더스크 스텔스 켜기", st.active ? `지금 ${PRESETS[st.active].label} 모양이에요. 위에서 다른 모양을 누르면 바로 바뀌어요` : "켜면 위에서 고른 모양이 바로 적용돼요", !!st.active, (v) => v ? turnOn(pick) : turnOff()),
       toggleRow("홈 화면도 바꾸기", "끄면 채팅 화면만 바꾸고 리스 홈(채팅 밖)은 원래대로 둬요", !!st.changeHome, (v) => { st.changeHome = v; persist(); refresh(); }),
-      st.active ? h("div", { class: "rb-row", style: "display:flex;gap:8px" }, btn("원래 테마로 되돌리기", { onClick: restore })) : null,
+      h("div", { class: "rb-row", style: "display:flex;gap:8px" }, btn("원래 테마로 되돌리기", { onClick: restore })),   // 꺼진 것으로 보여도 리스 설정에 스텔스가 남을 수 있어 늘 보인다
       segmented([["auto", "기기 설정 따라"], ["light", "항상 밝게"], ["dark", "항상 어둡게"]], st.scheme, (v) => { st.scheme = v; persist(); refresh(); }, "밝기"),
       fold("detail", "세부 설정", "이미지 접기·사이드바·아이콘·문구",
         toggleRow("이미지 접기", "답변의 큰 이미지를 ‘파일 N개 읽음, 명령어 N개 실행함’ 줄 아래로 접어요. 누르면 펼쳐져요", st.hideImages, (v) => { st.hideImages = v; persist(); refresh(); }),
