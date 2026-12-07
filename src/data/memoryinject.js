@@ -35,7 +35,7 @@ import { folderIdOf } from "./memorystore.js";
 import { chatKeyOf } from "../engine/chatkey.js";
 import { untail } from "../engine/gemtail.js";
 import { createGemTail } from "./gemtail.js";
-import { trimCovered, trimUntil, gateProcess, trimSaved, stickyUntil, storyBlock, storyIndex, riseUntil, turnsAfter, MIN_TURNS } from "../engine/historytrim.js";
+import { trimCovered, trimUntil, gateProcess, trimSaved, stickyUntil, storyBlock, storyIndex, riseUntil, turnsAfter, MIN_TURNS, cacheLifeMs } from "../engine/historytrim.js";
 import { loadPrimaryUserName } from "./usernames.js";
 import { parseDay, annotateDates, annotateBlock } from "../engine/reldate.js";
 import { storyDateFromText } from "../engine/pot/cycle-tracking.js";
@@ -280,10 +280,12 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   const loadHeld = () => heldLoad ??= (async () => { try { const raw = await api.pluginStorage?.getItem?.(HELD_KEY), v = typeof raw === "string" ? JSON.parse(raw) : raw;
     if (v && v.v === 1 && v.chats) for (const [k, e] of Object.entries(v.chats)) if (Number.isInteger(e?.until) && Number.isInteger(e?.keep) && !heldUntil.has(k)) { heldUntil.set(k, { until: e.until, keep: e.keep }); if (Number(e.at) > 0 && !lastAt.has(k)) lastAt.set(k, Number(e.at)); } } catch { /* 처음 */ } })();
   const saveHeld = () => { clearTimeout(heldSave); heldSave = setTimeout(() => { try { const chats = {}; for (const [k, h] of heldUntil) chats[k] = { until: h.until, keep: h.keep, at: lastAt.get(k) ?? 0 }; Promise.resolve(api.pluginStorage?.setItem?.(HELD_KEY, JSON.stringify({ v: 1, chats }))).catch(() => {}); } catch { /* 저장만 실패 */ } }, 800); };
+  // 12-07 식었다고 보는 시간: 자동(기본)이면 이 채팅 모델의 캐시 수명, 모르면 설정한 분(기본 5). 자동을 끄면 설정한 분
+  const coldMsFor = (key, inj) => { const manual = Math.max(1, Number(inj.trimColdMin) || 5) * 60e3; if (inj.trimColdAuto === false) return manual; try { return cacheLifeMs(gemTail.modelOf?.(key)) ?? manual; } catch { return manual; } };
   function boundary(msgs, key, keep, coveredAt, inj) {
     const ideal = trimUntil(msgs, { keepTurns: keep, step: keep, coveredAt });
     if (inj.trimCold === false) return ideal;
-    const r = stickyUntil(msgs, { ideal, tight: trimUntil(msgs, { keepTurns: keep, step: 1, coveredAt }), held: heldUntil.get(key)?.keep === keep ? heldUntil.get(key).until : null, gapMs: lastAt.has(key) ? Date.now() - lastAt.get(key) : Infinity, keep, coldMs: Math.max(1, Number(inj.trimColdMin) || 5) * 60e3, capMul: Number(inj.trimCap) || 3 });
+    const r = stickyUntil(msgs, { ideal, tight: trimUntil(msgs, { keepTurns: keep, step: 1, coveredAt }), held: heldUntil.get(key)?.keep === keep ? heldUntil.get(key).until : null, gapMs: lastAt.has(key) ? Date.now() - lastAt.get(key) : Infinity, keep, coldMs: coldMsFor(key, inj), capMul: Number(inj.trimCap) || 3, double: inj.trimDouble === true });
     heldUntil.set(key, { until: r.until, keep }); cap30(heldUntil);   // 남길 턴 설정을 바꾸면 바로 새로 잡는다
     if (r.moved && (r.why === "cold" || r.why === "cap")) logEvent({ area: "기억 넣기", title: r.why === "cold" ? "캐시가 이미 식은 턴이라 옛 대화를 이번에 한꺼번에 뺐어요(캐시 손해 없음)" : "옛 대화가 상한만큼 쌓여 이번에 뺐어요(이번 턴만 캐시가 다시 시작돼요)" });
     return r.until;

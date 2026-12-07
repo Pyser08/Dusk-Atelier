@@ -175,5 +175,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       return out;
     } catch (e) { log("캐시 토큰 읽기 실패", e?.message ?? e); return null; }
   }
-  return { setFit(v) { fit = v !== false; }, fitOn: () => fit, pdfOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && st.pdfInfo?.used ? st.pdfInfo : null; }, ready, apply, track, read, setOnSent(f) { onSent = f; }, denied: () => allowed === false };
+  // 12-07 캐시 수명 판단용: 이 채팅의 모델 이름(요청 기록으로 알게 된 것, 없으면 최근에 확인한 모델). 모르면 ""
+  const modelOf = (key) => { const st = chats.get(key); const k = st ? known(st) : (last && now() - last.at < LAST_FRESH ? last : null); return k?.model ?? ""; };
+  return { modelOf, setFit(v) { fit = v !== false; }, fitOn: () => fit, pdfOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && st.pdfInfo?.used ? st.pdfInfo : null; }, ready, apply, track, read, setOnSent(f) { onSent = f; }, denied: () => allowed === false };
 }

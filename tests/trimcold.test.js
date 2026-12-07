@@ -34,3 +34,32 @@ test("12-07 분석이 밀려 경계가 분석 속도로 따라가도 매 턴 옮
   const r = sticky1207(msgs, { ideal: 11, tight: 11, held: 9, gapMs: 60e3, keep: 10 }); assert.equal(r.why, "hold");
   const far = sticky1207(msgs, { ideal: 59, tight: 59, held: 9, gapMs: 60e3, keep: 10 }); assert.equal(far.why, "cap", "충분히 나아가면 옮김");
 });
+
+import { cacheLifeMs as life1207 } from "../src/engine/historytrim.js";
+test("12-07 모델별 캐시 수명", () => {
+  assert.equal(life1207("claude-sonnet-5-5"), 5 * 60e3); assert.equal(life1207("google/gemini-3.8-flash"), 30 * 60e3); assert.equal(life1207("gpt-5"), 10 * 60e3); assert.equal(life1207("deepseek-v4"), 60 * 60e3); assert.equal(life1207(""), null); assert.equal(life1207("mystery"), null);
+});
+test("12-07 남길 턴의 2배가 쌓이면 한 번에 빼기(토글)", () => {
+  const msgs = []; for (let i = 0; i < 60; i++) msgs.push({ role: i % 2 ? "assistant" : "user", content: "m" + i });   // 내 말 30개
+  const base = { ideal: 9, tight: 39, held: 9, gapMs: 60e3, keep: 10 };
+  assert.equal(sticky1207(msgs, { ...base, double: true }).why, "cap", "held 뒤 내 말 25개 ≥ 20");
+  assert.equal(sticky1207(msgs, { ...base }).why, "hold", "기존 3배(30) 기준: 25개는 아직");
+});
+test("12-07 자동 식는 시간: 6분 쉬면 Claude는 식어서 빼고, Gemini는 안 식어서 그대로", async () => {
+  const { createMemoryInjector } = await import("../src/data/memoryinject.js"), { createMemoryStore } = await import("../src/data/memorystore.js");
+  const msgs = []; for (let i = 0; i < 26; i++) msgs.push({ role: i % 2 ? "char" : "user", data: `${i % 2 ? "봇" : "나"}의 말 ${i}번째 — 충분히 긴 본문이에요.` });
+  const req = [{ role: "system", content: "sys" }, ...msgs.map((x) => ({ role: x.role === "user" ? "user" : "assistant", content: x.data }))];
+  const realNow = Date.now; let t = realNow(); Date.now = () => t;
+  try {
+    const out = {};
+    for (const model of ["claude-x", "gemini-3.8-flash"]) {
+      const m = new Map(), a = { getDatabase: async () => ({ username: "유리아", personas: [{ name: "유리아" }] }), pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
+        getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c", name: "봇" }), getChatFromIndex: async () => ({ id: "t", message: msgs }), addRisuReplacer: async (n, f) => { a.rep = f; } };
+      const store = createMemoryStore(a), inj = createMemoryInjector(a, { store }); await inj.start(); inj.gemTail.modelOf = () => model;
+      await store.updateFolder("c", "t", (f) => { f.cursor = { at: 24 }; f.scenes.push({ id: "s", sum: "장면", facts: [], who: [] }); });
+      await store.updateIndex((i) => { i.settings.inject.trimOld = true; i.settings.inject.trimKeep = 4; });
+      await a.rep(req, "model"); t += 6 * 60e3; await a.rep(req, "model"); out[model] = inj.lastRequest().dropped;
+    }
+    assert.ok(out["claude-x"] > out["gemini-3.8-flash"], JSON.stringify(out));
+  } finally { Date.now = realNow; }
+});

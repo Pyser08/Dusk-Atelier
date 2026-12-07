@@ -29,7 +29,18 @@ export function trimUntil(chatMsgs, { keepTurns = 20, step = 1, coveredAt = -1 }
 // 반환 { until, moved, why: "first"|"cold"|"cap"|"shrink"|"hold"|"same" }
 // 12-06 tight: 남길 턴 수에 딱 맞춘 경계(묶음 단위로 끊지 않음). 경계를 옮기는 턴은 어차피 캐시가 다시 시작되니 그때는 tight까지 뺀다(쉬고 온 턴이 더 싸짐).
 //   줄이기(shrink)도 tight 기준 — 묶음 단위 ideal은 tight보다 앞이라 그걸로 비교하면 멀쩡한 경계를 되돌렸다
-export function stickyUntil(chatMsgs, { ideal = -1, held = null, gapMs = Infinity, keep = 10, coldMs = 5 * 60e3, capMul = 3, tight = null } = {}) {
+// 12-07 모델별 캐시 수명(식었다고 볼 시간): 업체가 알려 주는 대략값. 모르면 null(호출자가 기본 5분)
+// Claude 5분(1시간 캐시는 설정으로) · OpenAI 자동 캐시 5~10분(10) · Gemini 암묵 캐시는 보장 시간이 없고 명시적 캐시 기본 1시간(30) · DeepSeek 디스크 캐시 수 시간(60)
+export function cacheLifeMs(model) {
+  const m = String(model ?? "").toLowerCase(); if (!m) return null;
+  if (/claude|anthropic/.test(m)) return 5 * 60e3;
+  if (/gemini|gemma|hydrogen|argon|carbon|neon/.test(m)) return 30 * 60e3;
+  if (/deepseek/.test(m)) return 60 * 60e3;
+  if (/gpt|openai|o[134]-|chatgpt/.test(m)) return 10 * 60e3;
+  return null;
+}
+// double: 12-07 남길 턴의 2배가 쌓이면(상한 배수 대신) 한 번에 남길 턴만큼으로 줄인다
+export function stickyUntil(chatMsgs, { ideal = -1, held = null, gapMs = Infinity, keep = 10, coldMs = 5 * 60e3, capMul = 3, tight = null, double = false } = {}) {
   const best = Number.isInteger(tight) ? Math.max(tight, ideal) : ideal;
   if (held == null || !Number.isInteger(held)) return { until: ideal, moved: ideal >= 0, why: "first" };   // 첫 요청(새로고침 직후 포함)은 묶음 단위 그대로 — 아직 살아 있는 캐시를 깨지 않게
   if (best === held || (ideal === held && !Number.isInteger(tight))) return { until: held, moved: false, why: "same" };
@@ -37,7 +48,7 @@ export function stickyUntil(chatMsgs, { ideal = -1, held = null, gapMs = Infinit
   if (gapMs >= coldMs) return { until: best, moved: true, why: "cold" };
   let after = 0, adv = 0; (Array.isArray(chatMsgs) ? chatMsgs : []).forEach((m, i) => { if (i > held && isUserMessage(m)) { after++; if (i <= best) adv++; } });
   // 12-07 상한으로 옮길 때도 내 말 keep턴 이상 나아갈 때만: 분석(coveredAt)이 밀려 경계가 분석 속도(턴마다 한두 턴)로 따라가면 매 턴 경계가 옮겨져 캐시가 계속 깨졌다
-  if (after > Math.max(1, keep) * Math.max(1.5, capMul) && adv >= Math.max(1, keep)) return { until: best, moved: true, why: "cap" };
+  if (double ? after >= Math.max(1, keep) * 2 : after > Math.max(1, keep) * Math.max(1.5, capMul) && adv >= Math.max(1, keep)) return { until: best, moved: true, why: "cap" };
   return { until: held, moved: false, why: "hold" };
 }
 // 12-02 줄거리 블록(하이파처럼): 뺀 구간(until까지)의 장면 요약을 시간순 한 줄씩. 같은 until이면 늘 같은 글(호출자가 until별로 얼려 둔다)

@@ -165,6 +165,8 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
     num("턴", () => inj.trimKeep ?? 10, (s, v) => { s.inject ??= {}; s.inject.trimKeep = v; }, { min: 4, max: 200, step: 1 })));
   // 12-02 캐시 지키며 빼기·줄거리 블록
   memOptions.append(orow("캐시가 식었을 때만 빼기", "계속 주고받는 동안엔 옛 대화를 그대로 두고, 잠깐 쉬어 캐시가 이미 사라진 턴에 한꺼번에 빼요. 캐시 손해가 거의 없어요.", inj.trimCold !== false, (i, v) => { i.trimCold = v; }),
+    orow("식는 시간을 모델에 맞추기", "모델마다 캐시가 사는 시간이 달라요(Claude 5분 · OpenAI 10분 · Gemini 30분 · DeepSeek 60분). 켜 두면 아래 ‘분’ 대신 이 채팅 모델에 맞춰 판단하고, 모델을 아직 모르면 아래 ‘분’을 써요. 끄면 늘 아래 ‘분’만 써요.", inj.trimColdAuto !== false, (i, v) => { i.trimColdAuto = v; }),
+    orow("남길 턴의 2배가 쌓이면 한 번에 빼기", "쉬지 않고 계속해도, 쌓인 최근 대화가 ‘남길 최근 턴’의 2배가 되면 남길 턴만큼만 남기고 한 번에 빼요(그 턴만 캐시가 다시 시작돼요). 끄면 아래 ‘배’ 값(기본 3배)을 써요.", inj.trimDouble === true, (i, v) => { i.trimDouble = v; }),
     h("div", { class: "rb-srow rb-mem-trimcold", id: "rb-mem-trimcold" }, h("span", { class: "t" }, "캐시가 식는 시간 · 상한", h("small", null, "앞 요청과 이만큼(분) 떨어지면 식었다고 봐요(Gemini·Claude 기본 5분, Claude 1시간 캐시면 60). 쉬지 않고 계속해도 남길 턴의 이 배수만큼 쌓이면 한 번 빼요.")),
       h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
         num("분", () => inj.trimColdMin ?? 5, (s, v) => { s.inject ??= {}; s.inject.trimColdMin = v; }, { min: 1, max: 120, step: 1, def: 5 }),
