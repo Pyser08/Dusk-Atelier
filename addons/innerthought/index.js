@@ -4,7 +4,7 @@
 //  · 화면(display): 태그 → 반투명 생각 풍선 + 그 감정의 이미지(봇이 이미지를 내보내는 방식대로: 감정 이미지 {{emotion::}}, 에셋은 <img=""> / {{img::}} …)
 //  · 장기기억 애드온의 캐릭터 상태창(이름 누르기)에 ‘속마음’ 탭: ext svc "innerthought".tabFor(이름들)
 // 설정은 이 애드온 저장소(dusk.storage "settings").
-import { buildAssetIndex, resolveTag, regexAppendsExt } from "../../src/engine/imgtagfix.js";
+import { buildAssetIndex, resolveTag } from "../../src/engine/imgtagfix.js";
 import { normSettings, summary, hintText, assetList, stripThoughts, renderThoughts, pickImage, imageTag, detectStyle, collectFromMessages, thoughtsFor, cardTabHtml, emotionWords, assetEmotions, cleanEmo, HINT_MARK, hasThought } from "../../src/engine/innerthought.js";
 import { insertHint } from "../../src/engine/imghint.js";
 import { readChar, readChat } from "../../src/data/apiread.js";
@@ -41,7 +41,6 @@ export async function activate(api, ctx) {
           const on = new Set([...(db?.enabledModules ?? []), ...(ch?.modules ?? []), ...(chat?.modules ?? [])]);
           for (const m of db?.modules ?? []) { if (!on.has(m?.id)) continue; const l = (m?.assets ?? []).map((a) => a?.[0]).filter(Boolean).map(String); if (l.length) groups.push(l); if (Array.isArray(m?.regex)) scripts.push(...m.regex); }
         } catch { /* 봇 이미지만 */ }
-        groups.appendExt = regexAppendsExt(scripts);   // 12-07: 봇 정규식이 확장자를 붙이면 이름에서 확장자를 뗀다(hina_smiling.png.png)
         const idx = buildAssetIndex(groups);
         const recent = msgs.filter((m) => m?.role !== "user").slice(-12).map((m) => String(m?.data ?? ""));
         // 신고 #20: 추가 에셋은 인물 이름을 떼고 감정만(NPC 에셋 이름이 감정으로 나오던 문제)
@@ -59,8 +58,10 @@ export async function activate(api, ctx) {
     let pick = null;
     if (t.img && v.idx?.size) { const r = resolveTag(v.idx, t.img, null); if (r?.name) pick = { kind: v.emotions.includes(r.name) && !v.assets.includes(r.name) ? "emotion" : "asset", name: r.name }; }
     pick ??= pickImage(v, t.name, t.emo, { botName: v.botName });
-    if (pick && pick.kind !== "emotion" && v.idx?.appendExt) pick = { ...pick, name: String(pick.name).replace(/(?:\.(?:png|apng|jpe?g|webp|gif|avif|bmp|svg))+$/i, "") };
-    return imageTag(pick, v.style);
+    // 12-07: 풍선 안에서는 늘 리스 에셋 문법({{img::실제 이름}}). <img="…">는 봇 정규식이 바꿔 줘야 하는데,
+    // 플러그인 화면 훅이 봇 정규식보다 먼저 돌아 풍선 style="…" 따옴표와 짝이 어긋나면 둥근따옴표로 바뀌어 글자로 남았다.
+    // 리스는 화면 정규식 뒤에 {{img::}}를 다시 풀고(모듈 이미지 포함), 이름이 실제 에셋 그대로라 확장자도 안 뗀다.
+    return imageTag(pick, "img");
   };
 
   async function beforeRequest(messages, type) {
