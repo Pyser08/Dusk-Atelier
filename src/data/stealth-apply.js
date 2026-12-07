@@ -19,6 +19,10 @@ export const saveStealth = (api, s) => api.pluginStorage.setItem(STEALTH_KEY, JS
 
 // 스텔스가 목록에 넣은 테마는 이름 앞머리로 알아본다(테마 파일 형식에 표지 칸이 없어서)
 const isStealthName = (n) => String(n ?? "").startsWith(STEALTH_PREFIX);
+// 리스 설정 값이 스텔스가 써 넣은 것인지(백업이 스텔스로 오염되면 끄기가 스텔스를 다시 써 넣어 영영 안 풀린다)
+export const isStealthDb = (v) => /Dusk Stealth/.test(String(v?.css ?? "")) || /\bst-msg\b/.test(String(v?.html ?? ""));
+// 오염된 값 대신 쓸 깨끗한 값: 스텔스 흔적은 비우고, 채팅 테마는 customHTML이면 기본으로
+export const cleanDb = (v) => ({ css: /Dusk Stealth/.test(String(v?.css ?? "")) ? "" : (v?.css ?? ""), html: /\bst-msg\b/.test(String(v?.html ?? "")) ? "" : (v?.html ?? ""), theme: !v?.theme || v.theme === "customHTML" ? "standard" : v.theme });
 
 /** 켜기·갱신: id 프리셋을 현재 설정(state)으로 만들어 적용한다. 돌려주는 값: 바뀐 state. */
 export async function enableStealth(api, id, state, { target = "risu" } = {}) {
@@ -34,7 +38,8 @@ export async function enableStealth(api, id, state, { target = "risu" } = {}) {
   data.target = target;
   // 리스 설정 백업은 스텔스를 처음 켤 때만 받는다
   const wasOn = !!state.active;
-  const before = await writeToDatabase(api, made);
+  let before = await writeToDatabase(api, made);
+  if (isStealthDb(before)) before = cleanDb(before);   // 끄기가 덜 끝난 채로 다시 켜면 지금 값이 스텔스 — 그대로 백업하면 못 푼다
   if (!wasOn || !data.dbBackup?.[target]) data.dbBackup = { ...data.dbBackup, [target]: before };
   await saveThemes(api, data);
   const doc = await api.getRootDocument?.().catch(() => null);
@@ -45,9 +50,15 @@ export async function enableStealth(api, id, state, { target = "risu" } = {}) {
 /** 끄기: 리스 설정을 켜기 전 값으로 되돌리고 화면의 스타일도 뺀다. */
 export async function disableStealth(api, state, { target = "risu" } = {}) {
   const data = await loadThemes(api);
-  const before = data.dbBackup?.[target];
-  if (before) {
-    await restoreDatabase(api, target, before);
+  let before = data.dbBackup?.[target];
+  if (before && isStealthDb(before)) before = cleanDb(before);
+  if (!before) {   // 백업이 없는데 리스 설정에 스텔스가 남아 있으면(끄는 도중 끊김 등) 흔적만 지운다
+    const A = TARGETS[target], db = await api.getDatabase([A.dbCss, A.dbHtml, "theme"]).catch(() => null);
+    const cur = { css: db?.[A.dbCss] ?? "", html: db?.[A.dbHtml] ?? "", theme: db?.theme };
+    if (isStealthDb(cur)) before = cleanDb(cur);
+  }
+  if (before) await restoreDatabase(api, target, before);
+  if (data.dbBackup?.[target]) {
     const { [target]: _gone, ...rest } = data.dbBackup;
     data.dbBackup = rest;
   }
