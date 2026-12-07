@@ -20,9 +20,9 @@
   "aibuild.098eeac23abb.mjs"
  ],
  "memory": [
+  "memory.2ae77080b767.mjs",
   "memory.1111a9263226.mjs",
-  "memory.eb9dc616d9ce.mjs",
-  "memory.a471aadd0c4e.mjs"
+  "memory.eb9dc616d9ce.mjs"
  ],
  "cards": [
   "cards.e8ee164f40cf.mjs",
@@ -58,8 +58,8 @@
   "easylore.687a0ef88c2e.mjs"
  ],
  "innerthought": [
-  "innerthought.1d0d262ddade.mjs",
   "innerthought.24321f212320.mjs",
+  "innerthought.1d0d262ddade.mjs",
   "innerthought.1947bb3e7dab.mjs"
  ],
  "erosync": [
