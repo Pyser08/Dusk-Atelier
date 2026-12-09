@@ -1,3 +1,9 @@
+## [배포함] 12-10 v2.4.12 + 장기기억 1.3.9 릴리스 — 모든 기록 고치기 (fix/cache-stability)
+- 엔진 `src/engine/editall.js`(순수): 폴더의 모든 칸을 칸 목록(categoriesOf)·줄(rowsOf)·입력칸(fieldsOf)으로 펼침. 고치면 바뀐 칸만 잠금(records·scenes·emo·exp는 칸별 lock, 나머지 lock=true). 아직 없는 추억·갈등·오해·호칭 등은 TEMPLATES 모양으로 추가. 원본 JSON(모양 바뀌면 거부)·되돌리기(스냅샷 1단계).
+- 화면 `src/ui/screens/memory/editall.js` `openEditAll(ctx, M, cur, {person, cats, title})`: 인물별·칸별 창. 홈 도구 ‘기록 고치기’(#rb-mem-go-editall), 인물 위키 ‘✎ 기록 고치기’(#rb-wk-editall)·‘편집 모드’(#rb-wk-editmode, mem.wkEdit) → 카드마다 ‘✎ 이 카드 기록 고치기’(카드 제목→칸 표 CARD_CATS, 못 찾으면 그 인물 전체).
+- 시험: tests/editall.test.js(5), e2e run-editall 20/20, run-featurefind 통과, run-wiki-recorder 68/68(새 버튼 피하게 선택자 고침). run-memextra 131/139는 2.4.11에서도 같음(장면 상태창 시험, 옛 것). npm test 2701 통과.
+- 남은 일: [ ] 실기기 확인 [ ] 카드→칸 표 보강(파생 카드: 호감 사다리·궁합은 원 기록으로 열림)
+
 ## [배포함] 12-10 v2.4.11 + 장기기억 1.3.8 + 기억카드 0.1.18 릴리스 (fix/cache-stability)
 - 캐시 깨짐(사용자 신고: 2.4.10부터 프리픽스 13% 고정): 출력량 끝 다짐을 system 칸으로 넣어, system 글을 맨 앞 systemInstruction으로 모으는 Gemini 연결에서 매 턴 바뀌는 글자 수 피드백이 시스템 프롬프트 끝에 붙었다 → user 칸으로 바꿈(outlen.js isRealUser·isOurs). 30% 자르기와는 무관. 실기기 캐시 회복은 미확인.
 - 기록 속도(5e73448a): 인물별 호출 3개씩 동시, 게이지 호출을 분석과 동시. 비용 그대로.
