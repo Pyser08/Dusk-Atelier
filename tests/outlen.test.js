@@ -45,3 +45,17 @@ test("12-10 끝 다짐: 직전 응답 글자 수 피드백·맨 앞은 그대로
   assert.equal(bodyLen("<div style='x'>안녕</div>```code```"), 2);
   assert.deepEqual(insertOutLen(a, v), a);   // 다시 넣어도 하나씩
 });
+
+test("12-10 끝 다짐은 user 칸: system을 맨 앞으로 모으는 연결에서도 시스템 프롬프트가 매 턴 같다", () => {
+  const v = { min: 1500, max: 3000 };
+  const hoist = (ms) => ms.filter((m) => m.role === "system").map((m) => m.content).join("\n");   // Gemini systemInstruction처럼
+  const t1 = [{ role: "system", content: "main" }, { role: "user", content: "a" }, { role: "assistant", content: "가".repeat(600) }, { role: "user", content: "b" }];
+  const t2 = [...t1, { role: "assistant", content: "가".repeat(900) }, { role: "user", content: "c" }];
+  const a = insertOutLen(t1, v), b = insertOutLen(t2, v);
+  assert.equal(hoist(a), hoist(b));
+  assert.equal(a.at(-2).role, "user"); assert.match(a.at(-2).content, /^\[Dusk · output length\]/);
+  // 캐시 맞춤이 옮긴 Dusk 글이 끝에 있어도 진짜 마지막 내 말 앞에 넣는다
+  const c = insertOutLen([...t1, { role: "user", content: "[System · Dusk]\n(§3 · notes)\n[Dusk Memory]" }], v);
+  assert.equal(c.at(-3).content.startsWith(OUTLEN_TAIL), true); assert.equal(c.at(-2).content, "b");
+  assert.deepEqual(insertOutLen(a, v), a);
+});
