@@ -1,6 +1,9 @@
 // 12-07 출력량(사용자 요청): 요청 맨 앞에 '본문 글자 수 몇 자 이상 몇 자 이하'(추론 제외) 지침 한 줄. 순수 로직.
 // 값이 같으면 글이 늘 같아서 맨 앞에 둬도 캐시를 깨지 않는다.
+// 12-10 강화(사용자: 잘 안 지켜짐): 맨 앞 한 줄은 긴 대화 뒤에서 묻힌다 → 마지막 내 말 바로 앞(Dusk 글 자리, 어차피 매 턴 바뀌는 곳)에
+// 짧은 다짐 + 직전 응답의 실제 글자 수 피드백을 넣는다. 맨 앞 줄은 그대로 둬서 캐시 앞부분은 안 바뀐다.
 export const OUTLEN_MARK = "[Output length]";
+export const OUTLEN_TAIL = "[Dusk · output length]";
 const clampN = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n > 0 ? Math.min(n, 100000) : 0; };
 // {min, max} → 0은 '제한 없음'. 둘 다 0이면 null. min > max면 서로 바꾼다
 export function normalizeOutLen(v) {
@@ -9,14 +12,44 @@ export function normalizeOutLen(v) {
   return min || max ? { min, max } : null;
 }
 const n = (x) => x.toLocaleString("en-US");
+const rangeOf = (r) => (r.min && r.max ? `between ${n(r.min)} and ${n(r.max)} characters` : r.min ? `at least ${n(r.min)} characters` : `at most ${n(r.max)} characters`);
+// 문단 수 어림(한 문단 300자 안팎): 모델은 글자 수를 세지 못해 문단 수로 바꿔 주면 훨씬 잘 맞춘다
+const PARA = 300;
+function paraHint(r) {
+  const lo = r.min ? Math.max(1, Math.round(r.min / PARA)) : 0, hi = r.max ? Math.max(1, Math.round(r.max / PARA)) : 0;
+  if (lo && hi) return lo === hi ? `about ${lo} paragraph${lo > 1 ? "s" : ""}` : `about ${lo}–${hi} paragraphs`;
+  return lo ? `at least ${lo} paragraph${lo > 1 ? "s" : ""}` : `no more than ${hi} paragraph${hi > 1 ? "s" : ""}`;
+}
 export function outLenText(v) {
   const r = normalizeOutLen(v); if (!r) return "";
-  const range = r.min && r.max ? `between ${n(r.min)} and ${n(r.max)} characters` : r.min ? `at least ${n(r.min)} characters` : `at most ${n(r.max)} characters`;
-  return `${OUTLEN_MARK} Write the visible reply body ${range} long, counting spaces. Reasoning or thinking is not counted. Reach the length with story content, not padding, and never stop mid-sentence to fit the count.`;
+  return `${OUTLEN_MARK} Write the visible reply body ${rangeOf(r)} long, counting spaces (${paraHint(r)} of roughly ${PARA} characters each). Reasoning or thinking is not counted. This length rule outranks any other length guidance in the prompt. Reach the length with story content, not padding, and never stop mid-sentence to fit the count.`;
 }
-// 맨 앞(0번)에 system 한 칸. 예전에 넣은 우리 칸은 빼고 다시 넣는다
+// 응답 본문 글자 수(어림): 추론·코드·스타일 블록과 HTML 태그를 뺀다
+const BLOCKS = /<(think|thinking|thoughts|reasoning|style|script)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+export function bodyLen(text) {
+  return String(text ?? "").replace(BLOCKS, "").replace(/```[\s\S]*?```/g, "").replace(/<[^<>]{0,400}>/g, "").replace(/\{\{[^{}]{0,200}\}\}/g, "").replace(/\n{2,}/g, "\n").trim().length;
+}
+const textOf = (m) => (typeof m?.content === "string" ? m.content : Array.isArray(m?.content) ? m.content.map((p) => (typeof p === "string" ? p : p?.text ?? "")).join("") : "");
+// 마지막 내 말 바로 앞에 넣을 다짐 글. 직전 응답이 범위를 10% 넘게 벗어났으면 실제 글자 수를 알려 준다
+export function outLenTail(v, prevLen = 0) {
+  const r = normalizeOutLen(v); if (!r) return "";
+  let fb = "";
+  if (prevLen > 0) {
+    if (r.min && prevLen < r.min * 0.9) fb = ` Your previous reply was only about ${n(prevLen)} characters, which is too short — write noticeably more this time (${paraHint(r)}).`;
+    else if (r.max && prevLen > r.max * 1.1) fb = ` Your previous reply was about ${n(prevLen)} characters, which is too long — write noticeably less this time (${paraHint(r)}).`;
+  }
+  return `${OUTLEN_TAIL} Reminder: this reply's visible body must be ${rangeOf(r)} (${paraHint(r)}), reasoning excluded.${fb}`;
+}
+const isOurs = (m) => m?.role === "system" && (textOf(m).startsWith(OUTLEN_MARK) || textOf(m).startsWith(OUTLEN_TAIL));
+// 맨 앞(0번)에 system 한 칸 + 마지막 내 말 바로 앞에 다짐 한 칸. 예전에 넣은 우리 칸은 빼고 다시 넣는다
 export function insertOutLen(messages, v) {
-  const list = (Array.isArray(messages) ? messages : []).filter((m) => !(m?.role === "system" && String(typeof m.content === "string" ? m.content : "").startsWith(OUTLEN_MARK)));
-  const t = outLenText(v);
-  return t ? [{ role: "system", content: t }, ...list] : list;
+  const list = (Array.isArray(messages) ? messages : []).filter((m) => !isOurs(m));
+  const t = outLenText(v); if (!t) return list;
+  let lastUser = -1, lastAi = -1;
+  for (let i = list.length - 1; i >= 0; i--) { if (lastUser < 0 && list[i]?.role === "user") lastUser = i; if (list[i]?.role === "assistant" && (lastUser < 0 || i < lastUser)) { lastAi = i; break; } }
+  const tail = { role: "system", content: outLenTail(v, lastAi >= 0 ? bodyLen(textOf(list[lastAi])) : 0) };
+  const out = [{ role: "system", content: t }, ...list];
+  if (lastUser < 0) return [...out, tail];
+  out.splice(lastUser + 1, 0, tail);
+  return out;
 }

@@ -127,7 +127,7 @@ export async function quickSettingsCard(ctx) {
       h("div", { style: "padding:12px 0;border-top:1px solid var(--rb-line,rgba(127,127,127,.15))" }, h("b", null, "불투명도"), h("div", { class: "rb-muted", style: "font-size:12px" }, "평소 보이는 정도예요. 누르거나 마우스를 올리면 또렷해져요."), h("div", { style: "display:flex;gap:10px;align-items:center;margin-top:8px" }, opIn, opVal)),
       h("div", { class: "btns" }, btn("기본값으로", { onClick: () => apply({ ...FAB_LOOK_DEFAULT }) }), btn("닫기", { kind: "primary", onClick: () => done(null) }))));
   };
-  // 12-07 출력량: 요청 맨 앞에 '본문 몇 자 이상 몇 자 이하(추론 제외)' 지침
+  // 12-07 출력량: 요청 맨 앞에 '본문 몇 자 이상 몇 자 이하(추론 제외)' 지침 + 12-10 마지막 내 말 앞 다짐·직전 응답 글자 수
   const olText = (c) => (c?.on ? [c.min ? `${c.min.toLocaleString()}자 이상` : "", c.max ? `${c.max.toLocaleString()}자 이하` : ""].filter(Boolean).join(" ") : "꺼짐");
   const olVal = h("span", { class: "val" }, olText(ctx.outLen?.get?.()));
   loadOutLen(ctx.api).then((c) => { olVal.textContent = olText(c); }).catch(() => {});
@@ -138,9 +138,15 @@ export async function quickSettingsCard(ctx) {
     const minIn = num(cur.min, "최소 글자 수"), maxIn = num(cur.max, "최대 글자 수");
     const sw = switchEl(on, { label: "출력량 켜기", onChange: (v, el) => { el.setAttribute("aria-checked", v ? "true" : "false"); on = v; } });
     const line = (...k) => h("div", { style: "display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--rb-line,rgba(127,127,127,.15))" }, ...k);
+    // 12-10 응답 최대 토큰이 작으면 글자 수를 맞추기 전에 잘린다(한국어는 1자에 0.5~1토큰, 추론도 이 안에서 쓰는 모델이 많다)
+    const tokWarn = h("p", { class: "rb-muted", style: "margin:0 0 6px;color:var(--rb-warn,#c77700);display:none" });
+    let maxTok = 0; try { maxTok = Number((await ctx.api.getDatabase?.(["maxResponse"]))?.maxResponse) || 0; } catch { maxTok = 0; }
+    const checkTok = () => { const want = Number(maxIn.value) || Number(minIn.value) || 0; const bad = maxTok > 0 && want > 0 && maxTok < want; tokWarn.style.display = bad ? "" : "none"; if (bad) tokWarn.textContent = `리스의 응답 최대 토큰이 ${maxTok.toLocaleString()}이라 ${want.toLocaleString()}자를 다 쓰기 전에 잘릴 수 있어요. 추론까지 쓰는 모델이면 ${(want * 2).toLocaleString()} 이상으로 올려 주세요.`; };
+    minIn.addEventListener("input", checkTok); maxIn.addEventListener("input", checkTok); checkTok();
     return modal(ctx.win, (done) => h("div", { class: "rb-dialog", role: "dialog", "aria-label": "출력량", style: "max-width:420px" },
       h("h3", { class: "rb-h3" }, "출력량"),
-      h("p", { class: "rb-muted", style: "margin:0 0 6px" }, "요청 맨 앞에 ‘본문을 몇 자 이상 몇 자 이하로(추론 제외, 띄어쓰기 포함)’ 지침을 넣어요. 한쪽을 비우면 그쪽은 제한 없어요. 값이 그대로면 캐시를 깨지 않아요."),
+      h("p", { class: "rb-muted", style: "margin:0 0 6px" }, "요청 맨 앞에 ‘본문을 몇 자 이상 몇 자 이하로(추론 제외, 띄어쓰기 포함)’ 지침을 넣고, 마지막 내 말 바로 앞에 한 번 더 알려요. 직전 응답이 범위를 벗어났으면 실제 글자 수도 같이 알려 줘요. 한쪽을 비우면 그쪽은 제한 없어요. 캐시는 깨지 않아요."),
+      tokWarn,
       line(h("b", { style: "flex:1" }, "켜기"), sw),
       line(h("span", { style: "flex:1" }, "최소 글자 수"), minIn),
       line(h("span", { style: "flex:1" }, "최대 글자 수"), maxIn),
