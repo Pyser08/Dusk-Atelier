@@ -5,7 +5,7 @@
 // RisuBard(bardWiki 있음)에서는 쓰지 않는다. 훅 안에서는 오래 기다리지 않는다(HOST-COMPAT 3-3).
 import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
 import { quietWait } from "../engine/turndone.js";
-import { readLogs, needleOf, withDuskSent } from "../engine/gemtail.js";
+import { readLogs, needleOf, withDuskSent, pluginModel } from "../engine/gemtail.js";
 import { onAux, mergeSide } from "../engine/auxlog.js";
 import { parseRollMarks } from "../engine/fairplay.js";
 import { moveVolatileAfterUser } from "../engine/provider/gemplan.js";
@@ -68,7 +68,13 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
   const lastMain = () => mainModel || [...(recs ?? [])].reverse().find((r) => !r.aux && r.model)?.model || "";
   async function modelName(aux) {
     if (now() - names.at > 30e3) {
-      try { const db = await api.getDatabase?.(["aiModel", "subModel"]); names = { at: now(), main: String(db?.aiModel ?? ""), sub: String(db?.subModel ?? "") }; } catch { names = { ...names, at: now() }; }
+      try {
+        const db = await api.getDatabase?.(["aiModel", "subModel", "plugins"]);
+        // 12-08 신고 #124: 플러그인 프로바이더(aiModel custom·pluginmodel:::, 또는 리스가 aiModel을 안 줌)면 그 플러그인 설정에서 고른 모델을 어림
+        const real = (v) => { const t = String(v ?? ""); return t === "custom" || t.startsWith("pluginmodel:::") ? "" : t; };
+        const guess = pluginModel(db, String(db?.aiModel ?? ""));
+        names = { at: now(), main: real(db?.aiModel) || guess, sub: real(db?.subModel) || (String(db?.subModel ?? "") ? guess : "") };
+      } catch { names = { ...names, at: now() }; }
     }
     return aux ? names.sub : names.main;
   }

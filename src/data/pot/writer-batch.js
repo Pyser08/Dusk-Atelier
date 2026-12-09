@@ -85,7 +85,7 @@ export async function executeWriterBatches({input,preset,api,keyStore,llmCall,tr
     }
     onProgress(index+1,queue.length);
     const relationshipFirst=Boolean(input.settings?.relationshipOnlyMode)&&!Object.values(draft.documents||{}).some(document=>relationshipDocumentType(document.type)),label=`Writer batch ${index+1}/${queue.length}`,firstCreation=index===0&&group.length===0&&(relationshipFirst||Object.keys(draft.documents||{}).length===0);
-    let raw=await traceModelCall(traceStore,label,preset,assembled.prompt,onUsage=>llmCall(api,keyStore,preset,assembled.prompt,{onUsage,stageLabel:label}),traceScope,traceSkills),proposal;
+    let raw=await traceModelCall(traceStore,label,preset,assembled.prompt,onUsage=>llmCall(api,keyStore,preset,assembled.prompt,{onUsage,stageLabel:label,wikiScope:input?.wikiScope?.scope??null}),traceScope,traceSkills),proposal;
     let prepared;
     try{if(!isCurrent())throw new WriterBatchError('writer-batch-stale','Writer 응답을 기다리는 동안 채팅·설정 또는 Wiki가 바뀌었습니다.');prepared=preparePartialWriterProposal(raw,contract,draft,{applyContract:{...assembled,contributionRef},batchRef,allowEmptyRejected:true});proposal=prepared.proposal;}
     catch(error){error.validationActivity=writerValidationActivity(error.partialValidation,assembled.catalog);traceStore?.markLatestFailed?.(traceScope,label,error);throw error;}

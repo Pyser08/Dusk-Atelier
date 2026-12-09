@@ -93,7 +93,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
   let castHits = 0, rt = null, starting = null, lastTurn = null, cold = null, lastRecord = null, lastNote = null, retryHits = 0, lastSkipped = null;
   // pure: 기억 저장소가 '끔'이면 Dusk 자체 기억(기록·회상·주입)은 전부 빼고 리수폿 위키 정리만 돌린다
   let pure = false;
-  let cyclePending = null, cycleNote = "", cycleMiss = 0, hookState = ""; const cycleEvents = [], cycleSync = [], nsfwQueue = [], driveQueue = [];  // 월경·임신: 응답 전 상태 → 응답 뒤 달라진 큰 사건(출산 등)을 Dusk 기록 대기열에
+  let cyclePending = null, cycleOwn = null, cycleSyncOwn = null, cycleNote = "", cycleMiss = 0, hookState = ""; const cycleEvents = [], cycleSync = [], nsfwQueue = [], driveQueue = [];  // 월경·임신: 응답 전 상태 → 응답 뒤 달라진 큰 사건(출산 등)을 Dusk 기록 대기열에
   const stash = new Map();  // 메시지 해시 → 검증된 dusk 구획
   const putStash = (h, v) => { stash.set(h, v); while (stash.size > STASH_MAX) stash.delete(stash.keys().next().value); };
   const libFor = (mode) => mode === "accurate" ? sourceLibrary : { ...sourceLibrary, base: { ...sourceLibrary.base, director: undefined } };
@@ -191,13 +191,24 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     const cycleDone = new Map();
     const cycleScope = (label) => { const m = /batch\s*(\d+)/i.exec(String(label ?? "")); if (!m || +m[1] <= 1) cycleDone.clear(); return { done: cycleDone, label: String(label ?? "") }; };
     // 11-24 나의 월경: 지금 채팅 폴더(읽기 전용)와 위치
-    const userSpot = async () => { const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex(), c = await readChar(api, ci, ti), chat = c?.chats?.[ti]; return chat ? { chaId: String(c.chaId), ck: chatKeyOf(chat, ti), n: chat.message?.length ?? null, folder: await store.peekFolder(String(c.chaId), chatKeyOf(chat, ti)) } : null; };
+    // 12-08 다른 봇 기억 섞임: 기록기는 AI 답을 기다리는 동안 사용자가 다른 봇·채팅으로 옮길 수 있다. 예전엔 '지금 열린 채팅'을 읽고 써서
+    // 앞 봇의 기록(나의 월경·인물 후보·월경 보고·성별)이 새로 연 봇 폴더에 들어가고, 새 봇 위키가 앞 봇 기록기 답에 섞였다 → 기록이 시작된 범위(own)에 묶는다.
+    const ownOf = (opts) => { const sc = opts?.wikiScope ?? wiki.scope; return sc?.characterId ? { characterId: String(sc.characterId), chatKey: String(sc.chatKey ?? "") } : null; };
+    const sameOwn = (own) => !own || (!!wiki.scope && String(wiki.scope.characterId) === own.characterId && String(wiki.scope.chatKey) === own.chatKey);
+    const ownWiki = async (own) => { if (sameOwn(own)) return wiki.snapshot(); try { return (await store.peekFolder(own.characterId, own.chatKey))?.wiki ?? null; } catch { return null; } };
+    const userSpot = async (own = null) => {
+      const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex(), c = await readChar(api, ci, ti), chat = c?.chats?.[ti];
+      const cur = chat ? { chaId: String(c.chaId), ck: chatKeyOf(chat, ti), n: chat.message?.length ?? null } : null;
+      if (own && !(cur && cur.chaId === own.characterId && cur.ck === own.chatKey)) return { chaId: own.characterId, ck: own.chatKey, n: null, folder: await store.peekFolder(own.characterId, own.chatKey) };
+      return cur ? { ...cur, folder: await store.peekFolder(cur.chaId, cur.ck) } : null;
+    };
     const userWomanNow = async () => { try { const f = (await userSpot())?.folder; return userFemale(f) || !!f?.userCycle?.state?.conception; } catch { return false; } };
     const recordWithDusk = async (a, k, preset, prompt, opts, cy = { done: cycleDone, label: "" }) => {
       const s0 = (await store.getIndex()).settings ?? {};
       const cyc = String(prompt).includes(CYCLE_BLOCK_MARK);   // 2.1.4: 월경·임신 기록도 기록기로(1단계에 줄 몇 개 더, 예전엔 늘 리수폿 Writer)
       const run = parseWriterRun(prompt); if (!run) return null;
-      try { const fo = (await userSpot())?.folder; run.userExplicit = fo?.userAliases ?? []; run.userNames = [...new Set([...run.userNames, ...run.userExplicit])]; } catch { run.userExplicit = []; }   // 신고 #12 직접 적은·합칠 때 배운 나의 이름
+      const own = opts?.own ?? ownOf(opts);
+      try { const fo = (await userSpot(own))?.folder; run.userExplicit = fo?.userAliases ?? []; run.userNames = [...new Set([...run.userNames, ...run.userExplicit])]; } catch { run.userExplicit = []; }   // 신고 #12 직접 적은·합칠 때 배운 나의 이름
       run.cycleOn = cyc;
       // addon-rebuild: 월경·임신이 왜 안 잡히는지 전체 기록에(꺼짐 사유는 바뀔 때만 한 번)
       if (!cyc) { let why = "월경·임신 기록이 꺼져 있어요"; try { const ps = settings.snapshot(); why = ps?.sexualDesireEnabled !== true ? "꺼짐 — ‘욕구 기록’이 꺼져 있어요(월경·임신 기록의 바탕) · 장기기억 › 설정 › 성인의 ‘월경·임신 기록’을 켜면 같이 켜져요" : ps?.features?.openness?.cycle !== true ? "꺼짐 — ‘월경·임신 기록’이 꺼져 있어 월경 주기를 따라가지 않고 임신도 굴리지 않아요 · 장기기억 › 설정 › 성인에서 켜요" : "꺼짐 — 이번 기록 요청에 월경 지침이 없어요"; } catch { /* 설정 없음 */ }
@@ -239,7 +250,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       else {
         const cast = await castNow(s0);
         // 2.4.0 퍼스널 컬러: 이미 색이 있는 인물 키(없는 인물만 기록기가 정한다)
-        const spot = await userSpot().catch(() => null);
+        const spot = await userSpot(own).catch(() => null);
         const colored = spot ? Object.keys(spot.folder?.extra?.pcolor ?? {}) : null;
         const raced = spot ? Object.keys(spot.folder?.extra?.race ?? {}) : null;   // 12-06 종족이 이미 있는 인물 키(없는 인물만 1단계에 꼭 묻는다)
         // 신고 #81: 인물 위키에서 ‘⭐ 중요 인물’로 고른 인물(문서 id → 지금 이름)
@@ -258,8 +269,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
         const cs = cycleOnlyInScene(rec.stage1?.cycle ?? [], rec.stage1, rec.people);
         // 11-24: TS 등으로 성별이 바뀐 인물 — 이 채팅 성별로 여성 목록을 맞춘다
         try {
-          const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex(), cur = await readChar(api, ci, ti);
-          const fg = cur?.chats?.[ti] ? await store.peekFolder(String(cur.chaId), chatKeyOf(cur.chats[ti], ti)) : null;
+          const fg = (await userSpot(own))?.folder ?? null;
           const g = cycleByGender(cs.reports, { folder: fg, scene: scenePeople(rec.stage1, rec.people), changes: rec.stage1?.nsfw ?? [] });
           cs.reports = g.reports;
           if (g.added.length || g.removed.length) logEvent({ area: "월경·임신", title: [g.added.length && `성별이 여성이라 주기를 따라가요: ${g.added.join(", ")}`, g.removed.length && `지금 남성이라 뺐어요: ${g.removed.join(", ")}`].filter(Boolean).join(" · ") });
@@ -268,7 +278,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
         try {
           const mineOf = (r) => r.name === "{{user}}" || isUserNameLike(r.name, run.userNames), mine = cs.reports.filter(mineOf);
           cs.reports = cs.reports.filter((r) => !mineOf(r));
-          const at = await userSpot(), changes = rec.stage1?.nsfw ?? [];
+          const at = await userSpot(own), changes = rec.stage1?.nsfw ?? [];
           if (at && (userFemale(at.folder, changes) || at.folder?.userCycle?.state)) {
             const cums = (rec.stage1?.extra ?? []).filter((x) => x.kind === "cum" && x.where === "inside"), isU = (n) => n === "{{user}}" || isUserNameLike(n, run.userNames);
             const did = cums.some((x) => isU(x.name)) || changes.some((x) => x.kind === "act" && (x.act === "sex" || x.act === "climax") && (isU(x.name) || isU(x.partner)));
@@ -293,8 +303,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
           else logFailure({ area: "월경·임신", title: "기록기가 월경 줄을 빠뜨렸어요 — 문제", error: "문제: 월경 추적이 켜져 있는데 기록 모델 답에 women| 줄이 없어요", why: "기록 모델이 월경 지침을 따르지 않았어요(검열이 아니라 지침 누락).", todo: "계속되면 장기 기억 보조 모델을 지침을 더 잘 따르는 모델로 바꿔 보세요.", fallback: "이번 응답은 월경·임신을 기록하지 않았어요" }); }
         // 0.3.22 피임·강제 피임·체내 정액량·출산/유산 이력으로 관계마다 보호 여부를 정한다(코어 월경 추적이 비보호만 배란일 확률로 굴림)
         try {
-          const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex(), ch = await api.getCharacterFromIndex(ci), chat0 = await api.getChatFromIndex(ci, ti);
-          const fo = ch && chat0 ? await store.getFolder(String(ch.chaId), chatKeyOf(chat0, ti)) : null;
+          const sp0 = await userSpot(own), fo = sp0 ? await store.getFolder(sp0.chaId, sp0.ck) : null;
           const docOf = (n) => Object.values(fo?.wiki?.documents ?? {}).find((d) => d?.type === "Character" && [d.title, ...(d.aliases ?? [])].some((x) => nkey(x) === nkey(n)));
           const cums = (rec.stage1?.extra ?? []).filter((x) => x.kind === "cum" && x.where === "inside");
           const when0 = [...(fo?.scenes ?? [])].filter((x) => !x.orphan && x.when).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.when ?? "";
@@ -313,10 +322,10 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
           if (g.log.length) logEvent({ area: "임신·피임", title: g.log.join(" · ").slice(0, 160), detail: g.log });
           for (const x of cs.reports) { if (x.birth) nsfwQueue.push({ kind: "hist", name: x.name, ev: "birth" }); if (x.loss) nsfwQueue.push({ kind: "hist", name: x.name, ev: "loss" }); }
         } catch (e) { log("기록기: 피임 계산 건너뜀", e?.message ?? e); }
-        env = applyCycleReportObject({ ...env, cycle_report: cs.reports }, wiki.snapshot(), cy).obj;
+        env = applyCycleReportObject({ ...env, cycle_report: cs.reports }, await ownWiki(own), cy).obj;
         // addon-rebuild: 생리 시작·유산은 주기 계산이 끝난 뒤(settle) 위키 구획에 맞춘다
         const ev = cs.reports.filter((x) => x.period || x.loss).map((x) => ({ name: x.name, period: !!x.period, loss: !!x.loss }));
-        if (ev.length) cycleSync.push(...ev); } catch (e) { log("기록기: 월경 보고 변환 실패", e?.message ?? e); } }
+        if (ev.length) { if (cycleSync.length && JSON.stringify(cycleSyncOwn) !== JSON.stringify(own)) cycleSync.length = 0; cycleSyncOwn = own; cycleSync.push(...ev); } } catch (e) { log("기록기: 월경 보고 변환 실패", e?.message ?? e); } }
       if (prep && !stash.has(prep.h)) { try { putStash(prep.h, buildDusk(rec, { ignore: prep.ignore, light, beliefs })); } catch (e) { log("기록기: Dusk 기록 변환 실패", e?.message ?? e); } }
       // 11-23 버그: 종류마다 합계 40·60개로 잘라 성인 줄을 넣을 때 앞서 넣은 정액·흔적 줄이 버려졌다 — 모두 넣고 한 번만, 넉넉히 자른다
       nsfwQueue.push(...(rec.stage1?.human ?? []), ...(rec.stage1?.extra ?? []), ...(rec.stage1?.nsfw ?? []));   // 0.3.22 소문·목표·세계·흔적
@@ -329,7 +338,8 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     // 기록하기: Dusk 구획을 같이 싣고, 돌아온 응답에서 떼어 낸다.
     const writerCall = async (a, k, preset, prompt, opts = {}) => {
       const label = String(opts.stageLabel ?? ""); let sent = prompt, prep = null;
-      if (/^writer/i.test(label)) { try { cyclePending = cycleStates(wiki.snapshot()); } catch { cyclePending = null; } }   // 기록기 길에서도 큰 사건(출산 등)을 잡게 먼저
+      const own = ownOf(opts); opts = { ...opts, own };
+      if (/^writer/i.test(label)) { try { cyclePending = cycleStates(await ownWiki(own)); cycleOwn = own; } catch { cyclePending = null; } }   // 기록기 길에서도 큰 사건(출산 등)을 잡게 먼저
       if (/^writer batch/i.test(label)) {
         // 기록기가 끝내 실패하면: 2.1.4부터 기본은 이 기록을 실패로 끝내고 '다시 시도' 알림을 띄운다(다시 시도 = 기록기로 새로).
         // 예전처럼 리수폿 Writer 전체 지침(약 3만 토큰)으로 대신하려면 설정 '기록기가 실패하면 예전 리수폿 기록으로 대신'(potFallback). 취소는 그대로 던진다.
@@ -360,7 +370,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
         if (ok) putStash(prep.h, ok);
         text = raw;
       }
-      if (cyc) { try { text = applyCycleReport(text, wiki.snapshot(), parseJson, cycleScope(label)).raw; } catch { /* 보고 줄 없이 그대로 */ } }
+      if (cyc) { try { text = applyCycleReport(text, await ownWiki(own), parseJson, cycleScope(label)).raw; } catch { /* 보고 줄 없이 그대로 */ } }
       // 예전 리수폿 기록(대신 길 포함)도 로어북에 없는 새 인물은 빼고 넘긴다
       if (/^writer/i.test(label) && typeof text === "string") {
         try {
@@ -368,7 +378,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
           if (cast) { const env0 = JSON.parse(text), { env, dropped } = dropCreates(env0, (t, al) => cast(t, al)); if (dropped.length) { text = JSON.stringify(env); lastSkipped = { at: Date.now(), names: dropped }; log("로어북에 없는 새 인물 빼고 기록", dropped.join(", "));
             // 0.3.75 후보함: 버리지 않고 이 채팅 후보로 모은다(자주 나오면 문서로 만들자고 제안)
             const info = droppedInfo(env0, dropped);
-            userSpot().then(async (sp) => { if (!sp) return; let ripe = []; await store.updateFolder(sp.chaId, sp.ck, (f) => { const docs = Object.values(f?.wiki?.documents ?? {}); ripe = noteCandidates(f, info, { turn: f?.cursor?.at ?? 0, hasDoc: (t) => docs.some((d) => [d.title, ...(d.aliases ?? [])].some((n) => String(n).replace(/\s+/g, "") === String(t).replace(/\s+/g, ""))) }); });
+            userSpot(own).then(async (sp) => { if (!sp) return; let ripe = []; await store.updateFolder(sp.chaId, sp.ck, (f) => { const docs = Object.values(f?.wiki?.documents ?? {}); ripe = noteCandidates(f, info, { turn: f?.cursor?.at ?? 0, hasDoc: (t) => docs.some((d) => [d.title, ...(d.aliases ?? [])].some((n) => String(n).replace(/\s+/g, "") === String(t).replace(/\s+/g, ""))) }); });
               if (ripe.length) logEvent({ area: "인물 후보", title: `자주 나와요 · ${ripe.join(", ")} — 기억 돌보기에서 문서로 만들 수 있어요` }); }).catch((e) => log("인물 후보 저장 실패", e?.message ?? e)); } }
         } catch { /* JSON이 아니면(리수폿이 고쳐 읽음) 그대로 */ }
       }
@@ -539,7 +549,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       },
       stop: () => {},
     };
-    return { settings, wiki, auto, main, hooks, trace, keys, stageCall, care };
+    return { settings, wiki, auto, main, hooks, trace, keys, stageCall, care, ownWiki, sameOwn };
   }
 
   async function start() {
@@ -555,7 +565,8 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       if (state !== "ready") { log("턴 흐름 훅 등록 실패:", state); logEvent({ kind: "skip", area: "기억", title: `기억 기록 연결(리스 훅)을 켜지 못했어요: ${state}`, detail: { 다음: "위키 버튼을 누를 때 다시 시도해요" } }); await r.hooks.dispose().catch(() => {}); if (!pure) await injector.start(); return null; }
       link.settle = async (ci, ti) => {
         const ok = await r.auto.waitForScope(ci, ti, { timeoutMs: 180000 });
-        try { if (cyclePending) { const ev = milestonesBetween(cyclePending, cycleStates(r.wiki.snapshot())); cyclePending = null; cycleEvents.push(...ev); } } catch { cyclePending = null; }
+        try { if (cyclePending) { const ev = milestonesBetween(cyclePending, cycleStates(await r.ownWiki(cycleOwn))); cyclePending = null; cycleEvents.push(...ev); } } catch { cyclePending = null; }
+        if (cycleSync.length && !r.sameOwn(cycleSyncOwn)) { const ev = cycleSync.splice(0); log("월경 기록 맞춤 건너뜀: 기록한 채팅과 지금 채팅이 달라요", ev.length); }   // 12-08 다른 봇 위키에 쓰지 않게
         if (ok && cycleSync.length) { const ev = cycleSync.splice(0); try { let changed = []; const st = r.wiki.requireStore(); st.replace((v) => { const o = applyCycleEvents(v, ev); changed = o.changed; return o.scope; }); await st.flush(); if (changed.length) { log(`월경 기록 맞춤: ${changed.join(", ")}`); logEvent({ area: "월경·임신", title: `생리 시작·유산 반영 · ${changed.join(", ")}`, detail: ev }); } } catch (e) { log("월경 기록 맞춤 실패", e?.message ?? e); } }
         // 0.3.22 동거 여성 월경 주기 동기화(한 주기 지날 때마다 조금씩)
         let target = null;   // 두 동기화가 같은 대상·같은 폴더 하나를 쓴다

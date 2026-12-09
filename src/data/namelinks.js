@@ -6,7 +6,7 @@ import { hiddenNames, loreAndLabels } from "../engine/altnames.js";
 import { readChar, readChat } from "./apiread.js";
 import { userTexts, isUserText } from "../engine/msgrole.js";
 import { statusCardHtml, linkNames, NAMECARD_CSS } from "../engine/namecard.js";
-import { scenePanelHtml, sceneOf, peopleIn, SCENE_CSS, streamMemo } from "../engine/scenepanel.js";
+import { scenePanelHtml, sceneOf, peopleIn, SCENE_CSS, streamMemo, textInMessages } from "../engine/scenepanel.js";
 import { charThumb } from "./charimg.js";
 import { createCardOverlay, xifyCss } from "./cardoverlay.js";
 import { recentlyStreamed } from "./genstate.js";
@@ -113,6 +113,17 @@ export function createNameLinks(memory, api = null, { thoughts = null } = {}) { 
     const yes = isUserText(users.set, text); if (!yes) { notUser.add(head); if (notUser.size > 300) notUser.delete(notUser.values().next().value); } return yes;
   };
   const ready = async () => { loading ??= load().finally(() => { loading = null; }); await loading; if (cache && !cache.off) { mount.ensureDoc().catch(() => {}); return cache; } return null; };
+  // 12-08: 지금 채팅 메시지(응답) 원문에 있는 글인지. 막 끝난 응답이 아직 저장 전일 수 있어 못 찾으면 한 번 새로 읽는다. 못 읽으면 막지 않는다
+  const inChat = async (text) => {
+    try {
+      const cur = cache?.cur ?? await memory?.switches?.currentChat?.(); if (cur?.ci == null || !api?.getChatFromIndex) return true;
+      for (const fresh of [false, true]) {
+        const chat = await readChat(api, cur.ci, cur.ti, { fresh }), list = chat?.message; if (!Array.isArray(list)) return true;
+        const v = textInMessages(text, list.slice(-60).map((m) => m?.data ?? "")); if (v !== false) return true;
+      }
+      return false;
+    } catch { return true; }
+  };
   const sceneMemo = streamMemo();   // 11-22 스트리밍 중 상태창 다시 만들지 않기
   return {
     invalidate() { cache = null; checked = 0; charMemo = null; },
@@ -144,6 +155,7 @@ export function createNameLinks(memory, api = null, { thoughts = null } = {}) { 
         // 2.2.30: 상태 줄이 없으면 등장인물(위키 인물·봇 이름)이 글에 나온 긴 응답에만 — 리스바드는 응답 말고 다른 긴 글에도 이 처리를 거쳐 엉뚱한 곳(채팅 위쪽 전체 너비)에 붙었다
         if (!s.fromLine && !(ppl.length && text.length >= 300)) return "";
         if (await userish(text)) return "";
+        if (!(await inChat(text))) return "";   // 12-08 신고 #130: 봇 배경 HTML 등 메시지가 아닌 글에는 붙이지 않는다
         const ov = await decided(); if (ov && c.links && ppl.some((p) => p.doc)) { overlay.soon(); checkSpans(); }
         if (!ov && c.links && ppl.some((p) => p.doc)) { await c.thumbAll(); inlineSoon(); }
         return scenePanelHtml({ ...s, force: true, people: ppl.map((p) => (p.doc && c.links ? (ov ? { name: p.name, pid: p.doc.id } : { name: p.name, card: c.cardOf(p.doc), id: p.doc.id }) : { name: p.name })) });

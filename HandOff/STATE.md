@@ -1,3 +1,11 @@
+## [완료] 12-08 신고 #124·#130·#131 + 캐시 깨짐 (v2.4.8 · 장기기억 1.3.5, fix/report-124-memscope ← feat/persona-fit)
+- 레이아웃 안내 캐시 깨짐: `[Dusk · layout]`가 맨 앞 system 묶음 뒤 칸이라 판정 전 턴(없음)→판정 뒤(생김)·새로고침(everMoved 메모리뿐)에서 앞부분이 바뀜 → engine/gemtail `addLayout`이 옮긴 Dusk 글(isTail) 첫 칸 끝에 붙임, 예전 맨 앞 칸은 지움, untail이 떼어 냄. tests/cache-break-1207 끝.
+- PDF 다른 봇 대화 끼어듦(#131, 4명+, PDF 켠 사람만, [PM] 유미 Vertex): 리스가 aiModel을 안 줘 routeOf().plugin이 늘 거짓 → 플러그인 프로바이더에도 통째 PDF, 그 요청은 요청 기록에 없어 안 실림 판정도 안 돎. 유미가 예전 PDF를 재사용하는지는 추정(코드 못 봄). 고침(data/gemtail): pdfDecide가 모델 모르면 글(예전 '모르면 기본 PDF' 사용자 결정 뒤집음 — 보고함), `pdfUnseen`: 다음 턴에 pdfPool 기록에서 지난 PDF 턴(pdfNeedle)을 못 찾으면 그 채팅 6시간 막음 + noLogAt(새 채팅도 확인 전엔 없음) + last 비움. tests/gempdf 끝.
+- #130 장면 상태창이 봇 배경에 고정: 표시 훅이 배경 HTML에도 불림(배경에 날짜·시간·장소 위젯) → engine/scenepanel `textInMessages`(태그·기호 뺀 글자 12자 조각 3개 중 2개가 메시지 원문에 있어야), data/namelinks `inChat`(못 찾으면 한 번 fresh, 못 읽으면 막지 않음). tests/scene-bg-1208.
+- #124 모델 이름: engine/gemtail `respModel`(응답 modelVersion·model)·`logModel`·`pluginModel`(getDatabase plugins의 provider·유미 이름 플러그인 realArg에서 모델 모양 값, 엇갈리면 "") → turninfo·cacheview. 유미 실제 설정 모양 미확인.
+- 기록기 범위 고정: memoryturn이 AI 답 뒤 '지금 열린 채팅'을 읽고 써 다른 봇으로 옮기면 앞 봇 기록(나의 월경·후보·성별·월경 맞춤)이 새 봇에 들어감 → writer-batch가 llmCall에 wikiScope 넘김, ownOf/sameOwn/ownWiki/userSpot(own), cycleSync는 같은 범위일 때만.
+- 남은 일: [ ] 유미+PDF 실기기 확인(신고자) [ ] 다른 봇 섞임이 PDF 끈 뒤에도 남는지 [ ] #118 #120 캐시 재확인
+
 ## [완료] 12-07 메인 모델 PDF가 자주 빠짐 (장기기억 1.3.2 · 속마음 0.1.9 배포)
 - 원인: ① 일시 오류(429·5xx) 한 번에 채팅별 pdfBlocked 영구 ② 원본 리스 기록엔 시각이 없어 PDF 턴 read/check가 내 마지막 말이 든 가장 새 기록(응답 뒤 보조 호출)을 골라 "안 실림"으로 끄고 모델도 보조 모델로 오판 → `pdfPool`(conversation PDF 글이 든 기록만) ③ 판정이 요청 기록·다른 채팅 기록뿐 → 리스 설정 `routeOf`/`pdfVerdict` 먼저 ④ planWhole이 첫 그림 칸에서 멈춤 → 그림 칸 글은 [image N], 그림은 PDF 뒤 첨부.
 - 막힘: 400/413/415/422만 바로, 안 실림·입력 안 줄어듦은 2번 연속, 6시간 만료, 토글 껐다 켜면 풀림. 안 붙은 이유는 `pdfOffOf` → ⚡ 상자 `pdfOff`.
