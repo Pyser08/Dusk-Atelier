@@ -1,3 +1,8 @@
+## [완료] 12-09 배포 v2.4.8 · 장기기억 1.3.5 (fix/report-124-memscope → main, 태그 v2.4.8)
+- 해결 표기: #119 #120 #121 #122 #123 #124 #125 #126 #127 #129 #130. #131은 '고치는 중'(신고자 확인 대기), #118 남음.
+- #131 결론(추정, 유미 1.21.0 코드 확인): 유미 YC()가 Dusk PDF(application/pdf)를 버림 → 두 봇 모두 GUIDE+마지막 말만 받아 맥락 없이 비슷한 장면(붓·먹·시(夕))을 지어냄 = '다른 봇 대화'로 보임. 유미 캐시(Xk 해시에 첨부 포함)·자체 PDF(<pm-pdf>)엔 재사용 저장 없음. 다른 봇 데이터가 실제로 새는 길은 못 찾음.
+- 남은 일: [ ] #131 신고자 확인 [ ] #118·#120 Gemini 4 이어붙이기: 대화 감싸개(</Past conversations>) 닫는 칸 앞에 붙여 매 턴 그 자리부터 달라짐 — 구조 검토 [ ] #123 드래그 순서(지금은 정렬 칸만)
+
 ## [완료] 12-08 신고 #124·#130·#131 + 캐시 깨짐 (v2.4.8 · 장기기억 1.3.5, fix/report-124-memscope ← feat/persona-fit)
 - 레이아웃 안내 캐시 깨짐: `[Dusk · layout]`가 맨 앞 system 묶음 뒤 칸이라 판정 전 턴(없음)→판정 뒤(생김)·새로고침(everMoved 메모리뿐)에서 앞부분이 바뀜 → engine/gemtail `addLayout`이 옮긴 Dusk 글(isTail) 첫 칸 끝에 붙임, 예전 맨 앞 칸은 지움, untail이 떼어 냄. tests/cache-break-1207 끝.
 - PDF 다른 봇 대화 끼어듦(#131, 4명+, PDF 켠 사람만, [PM] 유미 Vertex): 리스가 aiModel을 안 줘 routeOf().plugin이 늘 거짓 → 플러그인 프로바이더에도 통째 PDF, 그 요청은 요청 기록에 없어 안 실림 판정도 안 돎. 유미가 예전 PDF를 재사용하는지는 추정(코드 못 봄). 고침(data/gemtail): pdfDecide가 모델 모르면 글(예전 '모르면 기본 PDF' 사용자 결정 뒤집음 — 보고함), `pdfUnseen`: 다음 턴에 pdfPool 기록에서 지난 PDF 턴(pdfNeedle)을 못 찾으면 그 채팅 6시간 막음 + noLogAt(새 채팅도 확인 전엔 없음) + last 비움. tests/gempdf 끝.
