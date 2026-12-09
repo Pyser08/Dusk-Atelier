@@ -28,7 +28,7 @@ const BY_TITLE = [
   ["캐릭터 상태창", "view"], ["장면 상태창", "view"],
   ["감정이 시간이", "rel"], ["연애 범위", "rel"], ["게이지 배수", "rel"],
   ["처음 등장 때 성인", "adult"], ["월경·임신", "adult"], ["성적 취향", "adult"], ["NSFW", "adult"],
-  ["기억 넣기 토큰", "cost"], ["요약된 옛 대화", "cost"], ["남길 최근 턴", "cost"], ["캐시가", "cost"], ["뺀 자리에", "cost"], ["Gemini", "cost"],
+  ["기억 넣기 토큰", "cost"], ["옛 대화 30%", "cost"], ["대화 기록 한도", "cost"], ["자른 자리에", "cost"], ["Gemini", "cost"],
   ["임베딩", "find"], ["Jev", "find"],
 ];
 export function groupOf(id, title) {

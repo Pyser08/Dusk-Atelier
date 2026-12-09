@@ -1,5 +1,7 @@
 // 응답 아래 캐시 상자 (순수, 11-30): 모델이 알려 준 실제 토큰(요청 기록)만 보여 준다. 어림하지 않는다.
+import { isGen4 } from "./appendledger.js";
 import { money } from "./costcalc.js";
+import { breakHtml } from "./cachebreak.js";
 const n = (v) => Math.round(Number(v) || 0).toLocaleString();
 export const cachePct = (r) => (r?.input > 0 ? Math.min(100, Math.round((r.cached / r.input) * 100)) : 0);
 export const cacheText = (r) => `캐시 ${cachePct(r)}% (입력 ${n(r.input)} 중 ${n(r.cached)}토큰)`;
@@ -46,12 +48,23 @@ export function verdict(r, x) {
   const [m0, m1] = x.diff.msgs ?? [0, 0];
   if (!r.trim && same < min && Math.max(m0, m1) >= 2 * Math.max(1, Math.min(m0, m1)) && Math.abs(m0 - m1) >= 5) return ["shape", `앞 요청과 대화 칸 수가 크게 달라요(${m0}→${m1}). 리스가 옛 대화를 잘랐거나(최대 컨텍스트·요약) 요약·보조 모델 같은 다른 요청과 비교된 턴이라, 이번 한 번 앞부분이 다르게 나온 거예요. 다음 턴도 그러면 최대 컨텍스트를 늘려 주세요`];
   if (!x.diff.cfgSame) return ["config", "글 말고 요청 설정(온도·생각 등)이 앞 요청과 달라요"];
+  // 12-09: Gemini 4는 직전 요청 전체가 이어져야 캐시(끝 약 2,050토큰만 봐줌) — 앞부분 %가 높아도 남은 끝이 크면 안 된다
+  const rest = gen4Rest(r, x);
+  if (rest != null && rest > GEN4_SLACK && r.cached < same * 0.6) return ["gen4tail", `Gemini 4는 직전 요청이 통째로 이어져야 캐시가 돼요(끝 약 ${n(GEN4_SLACK)}토큰까지만 봐줘요). 이번엔 직전 요청 중 갈라진 뒤 약 ${n(rest)}토큰이 남았어요${where ? ` → ${where}부터 달라짐` : ""}`];
   if (same < min) return ["text", `같은 앞부분이 약 ${n(same)}토큰이라 최소 ${n(min)}토큰에 못 미쳐요 → 글이 일찍 바뀐 탓(${where})`];
   if (r.cached >= same * 0.6) return ["ok", `이어질 수 있는 약 ${n(same)}토큰 중 ${n(r.cached)}토큰이 캐시됐어요. 정상이에요${where ? `(그 뒤는 ${where}부터 새 글)` : ""}`];
   if (H && x.hoist.kind?.startsWith("모은 system")) return ["hoist", `앞으로 모인 system 글이 바뀌었어요(${where}). ${r.newVol ? `바뀐 글 ${r.newVol}개를 기억해 이번부터 뒤로 보내요. 앞 요청에 들어 있던 자리라 이번 한 번은 낮을 수 있어요` : "이 글은 옮기지 못했어요"}`];
   if (r.gap > 5 * 60e3) return ["time", `약 ${n(same)}토큰이 같은데 덜 캐시됐어요. 앞 요청과 ${Math.round(r.gap / 60e3)}분 떨어져 사라졌을 수 있어요`];
   if (hs != null && hs < min) return ["hoist", `보낸 순서로는 약 ${n(same)}토큰이 같지만, 업체가 system을 앞으로 모은다면 약 ${n(hs)}토큰뿐이에요 → 매 턴 바뀌는 system 글(${x.hoist.where})이 원인일 수 있어요`];
-  return ["model", `약 ${n(same)}토큰이 앞 요청과 같은데 ${n(r.cached)}토큰만 캐시됐어요 → 글보다 모델(구글) 쪽일 가능성이 커요`];
+  return ["model", `약 ${n(same)}토큰이 앞 요청과 같은데 ${n(r.cached)}토큰만 캐시됐어요 → 보낸 글은 이어졌으니 서버 쪽일 가능성이 커요: API 키를 여러 개 돌려 쓰기(캐시는 키마다 따로), 제공자·지역이 바뀜, 자동 캐시는 보장이 아님`];
+}
+export const GEN4_SLACK = 2050;
+// Gemini 4일 때 직전 요청 중 갈라진 뒤 남은 토큰(어림). OpenRouter는 system을 앞으로 모은 기준
+export function gen4Rest(r, x) {
+  if (!isGen4(r?.model) || !x?.diff) return null;
+  const viaOR = /openrouter\.ai$/i.test(x.info?.host ?? ""), H = viaOR && x.hoist?.tail ? x.hoist : null;
+  const ratio = H ? H.tail.reduce((a, t) => a + (Number(t.tok) || 0), 0) : Number(x.diff.restRatio);
+  return Number.isFinite(ratio) ? Math.round(ratio * (Number(r.input) || 0)) : null;
 }
 const sec = (ms) => (ms >= 60e3 ? `${Math.floor(ms / 60e3)}분 ${Math.round((ms % 60e3) / 1000)}초` : `${Math.round(ms / 1000)}초`);
 export function diffLines(r, x, { withText = true } = {}) {
@@ -61,6 +74,7 @@ export function diffLines(r, x, { withText = true } = {}) {
   if (d) {
     out.push(`앞 요청과 같은 앞부분: ${Math.round(d.ratio * 100)}%(약 ${n(d.tokRatio * r.input)}토큰) · 시스템 글 ${d.sysSame ? "같음" : "다름"} · 설정 ${d.cfgSame ? "같음" : "다름"} · 칸 ${d.msgs[0]}→${d.msgs[1]}`);
     if (d.where) out.push(`처음 달라진 곳: ${d.where} ${n(d.len)}자 중 ${n(d.at)}자째`);
+    { const rest = gen4Rest(r, x); if (rest != null) out.push(`Gemini 4: 직전 요청 중 갈라진 뒤 약 ${n(rest)}토큰 남음(봐주는 범위 약 ${n(GEN4_SLACK)}토큰${rest > GEN4_SLACK ? " — 넘어서 캐시가 안 맞을 수 있어요" : ""})`); }
     if (d.where && withText) out.push(`이전: ${d.prev}`, `이번: ${d.cur}`);
   }
   const H = x?.hoist;
@@ -126,7 +140,7 @@ const inner = (r, d = null) => {
   const btnCss = `display:inline-flex;align-items:center;gap:5px;padding:4px 13px;border-radius:999px;border:1px solid rgba(${rgb},.45);font-size:12px;font-weight:800;color:${c};cursor:pointer;user-select:none;list-style:none`;
   const copyBtn = `<span role="button" tabindex="0" data-dusk-copy="${esc(r.id)}" style="${btnCss}">⧉ 복사</span>`;
   const runeBtn = `<span role="button" tabindex="0" data-dusk-rune="${esc(r.id)}" style="${btnCss}">🔍 루네에게 이유 묻기</span>`;   // 12-07 보조 모델(루네)이 이유 정리
-  const detail = `<details style="margin:0"><summary style="${btnCss};margin-top:0">상세 정보</summary><div style="margin-top:8px">${row(cacheNote(r))}${diffLines(r, d).map(row).join("")}<div style="padding:5px 0;font-size:11px;${MUTE}">모델이 알려 준 실제 값 · 더 보기: 인물 위키 설정 → 고급 → 캐시 진단</div><pre style="margin:6px 0 2px;padding:7px 9px;max-height:150px;overflow:auto;white-space:pre-wrap;user-select:all;-webkit-user-select:all;font-size:11px;${MUTE};border-radius:10px;background:rgba(0,0,0,.14)">${esc(recReport(r, d))}</pre></div></details>`;
+  const detail = `<details style="margin:0"><summary style="${btnCss};margin-top:0">상세 정보</summary><div style="margin-top:8px">${d?.brk ? `<div style="padding:5px 0">${breakHtml(d.brk, r.input)}</div>` : ""}${row(cacheNote(r))}${diffLines(r, d).map(row).join("")}<div style="padding:5px 0;font-size:11px;${MUTE}">모델이 알려 준 실제 값 · 더 보기: 인물 위키 설정 → 고급 → 캐시 진단</div><pre style="margin:6px 0 2px;padding:7px 9px;max-height:150px;overflow:auto;white-space:pre-wrap;user-select:all;-webkit-user-select:all;font-size:11px;${MUTE};border-radius:10px;background:rgba(0,0,0,.14)">${esc(recReport(r, d))}</pre></div></details>`;
   const body = `<div style="padding:2px 2px 8px;border-top:1px solid ${LINE}"><div style="height:8px"></div>${bar}${cards}${save}${pdfBox}${pdfOffBox}${src}<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-top:9px">${copyBtn}${runeBtn}${detail}</div><div data-dusk-rune-out="${esc(r.id)}"></div></div>`;
   // 글로 된 요약(시험·검색용): 화면에는 안 보이게
   const sr = `<span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">${esc(costLines(r).join(" / "))}</span>`;
@@ -138,7 +152,7 @@ function unreadInner(r) {
   const pdf = r.pdf ? ` · 📄 PDF ${n(r.pdf.pages)}쪽으로 보냈어요(프롬프트·대화 ${n(r.pdf.cells)}칸)` : r.pdfOff ? ` · 📄 PDF 안 붙음: ${r.pdfOff}` : "";
   return `<details style="margin-top:10px;font-size:13px;line-height:1.5;border:1px solid rgba(157,153,193,.35);border-radius:14px;padding:0 10px;background:rgba(157,153,193,.06)"><summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 2px"><span style="display:inline-flex;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:800;background:rgba(157,153,193,.18);color:#9d99c1">⚡ ?</span><span style="font-size:12.5px;${MUTE}">이번 응답의 실제 토큰을 못 읽었어요${esc(pdf)}</span></summary><div style="padding:4px 2px 9px;font-size:12px;${MUTE};word-break:keep-all">${esc(r.why || "요청 기록에서 이 응답을 찾지 못했어요.")}</div></details>`;
 }
-export const UNREAD_WHY = { denied: "‘요청 기록 보기’ 권한이 꺼져 있어 캐시·비용을 못 읽어요. 플러그인 권한에서 켜 주세요.", gone: "리스는 요청 기록을 최근 20개만 보여 줘요. 응답 뒤 위키 기록·임베딩 같은 보조 호출이 많이 나가 이 응답 기록이 밀려났거나, 기록에 응답 토큰이 안 남았어요." };
+export const UNREAD_WHY = { plugin: "프로바이더 플러그인(유미·컵케이크 등)으로 보낸 요청은 리스 요청 기록에 남지 않아요. 그 프로바이더가 실제로 보낸 글·토큰·캐시를 Dusk가 볼 수 없으니, 캐시는 프로바이더 쪽 표시로 확인해 주세요.", denied: "‘요청 기록 보기’ 권한이 꺼져 있어 캐시·비용을 못 읽어요. 플러그인 권한에서 켜 주세요.", gone: "리스는 요청 기록을 최근 20개만 보여 줘요. 응답 뒤 위키 기록·임베딩 같은 보조 호출이 많이 나가 이 응답 기록이 밀려났거나, 기록에 응답 토큰이 안 남았어요." };
 export const holderClass = (id) => `dusk-cache-${String(id).replace(/[^a-z0-9]/gi, "")}`;
 export const holderHtml = (id, rec = null, diff = null) => `\n\n<div class="${holderClass(id)}" x-dusk="cache">${rec ? inner(rec, diff) : ""}</div>`;
 export { inner as cacheInner };

@@ -1,19 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { stickyUntil, storyBlock, STORY_MARK, trimCovered } from "../src/engine/historytrim.js";
+import { storyBlock, STORY_MARK, trimCovered } from "../src/engine/historytrim.js";
 
 const chat = (turns) => { const m = []; for (let i = 0; i < turns; i++) m.push({ role: "user", data: `내 말 ${i} 입니다 길게 길게` }, { role: "char", data: `응답 ${i} 입니다 길게 길게 길게` }); return m; };
-test("캐시가 따뜻하면 경계를 그대로, 식으면 옮김", () => {
-  const msgs = chat(30);
-  assert.deepEqual(stickyUntil(msgs, { ideal: 39, held: 19, gapMs: 30e3, keep: 10 }), { until: 19, moved: false, why: "hold" });
-  assert.equal(stickyUntil(msgs, { ideal: 39, held: 19, gapMs: 6 * 60e3, keep: 10 }).why, "cold");
-  assert.equal(stickyUntil(msgs, { ideal: 39, held: null, keep: 10 }).why, "first");
-  assert.equal(stickyUntil(msgs, { ideal: 9, held: 19, gapMs: 0, keep: 10 }).why, "shrink");
-});
-test("쉬지 않아도 상한을 넘으면 옮김", () => {
-  const msgs = chat(60);   // held 19 뒤로 내 말 50개 > 10×3
-  assert.equal(stickyUntil(msgs, { ideal: 99, held: 19, gapMs: 1000, keep: 10, capMul: 3 }).why, "cap");
-});
 test("줄거리 블록: 경계까지 장면만 시간순, 같은 입력이면 같은 글", () => {
   const sc = [{ at: 30, sum: "둘째", iso: "2026-03-03", place: "도서관" }, { at: 5, sum: "첫 만남", when: "3월 2일", place: "교실" }, { at: 80, sum: "나중" }, { at: 7, sum: "", place: "x" }, { at: 9, sum: "고아", orphan: true }];
   const t = storyBlock(sc, 40);

@@ -29,9 +29,9 @@ export function diffParsed(a, b) {
     const x = A[i], y = B[i]; if (x && x.k === y.k && x.t === y.t) { same += y.t.length; tok += est(y.t); continue; }
     let k = 0; if (x && x.k === y.k) while (k < x.t.length && k < y.t.length && x.t[k] === y.t[k]) k++;
     tok += est(y.t.slice(0, k)); const cut = (t) => String(t ?? "").slice(Math.max(0, k - 20), k + 60).replace(/\s+/g, " ");
-    return { ...base, ratio: total ? (same + k) / total : 1, tokRatio: b.total ? tok / b.total : 1, where: y.k, at: k, len: y.t.length, prev: x ? cut(x.t) : "(없음)", cur: cut(y.t) };
+    return { ...base, ratio: total ? (same + k) / total : 1, tokRatio: b.total ? tok / b.total : 1, restRatio: b.total ? Math.max(0, (a.total ?? 0) - tok) / b.total : 0, where: y.k, at: k, len: y.t.length, prev: x ? cut(x.t) : "(없음)", cur: cut(y.t) };   // restRatio(12-09): 직전 요청 중 같은 앞부분 뒤에 남은 양(이번 입력 대비) — Gemini 4는 이게 작아야 캐시
   }
-  return { ...base, ratio: 1, tokRatio: 1, where: "", at: 0, len: 0, prev: "", cur: "" };
+  return { ...base, ratio: 1, tokRatio: 1, restRatio: b.total ? Math.max(0, (a.total ?? 0) - tok) / b.total : 0, where: "", at: 0, len: 0, prev: "", cur: "" };
 }
 // 중간 업체가 system을 모두 앞으로 모아 보낸다고 치고 다시 비교(Gemini는 대화 중간 system이 없다). OpenAI 형식일 때만
 export function hoisted(p) {

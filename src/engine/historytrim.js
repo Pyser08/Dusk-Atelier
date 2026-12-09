@@ -24,21 +24,6 @@ export function trimUntil(chatMsgs, { keepTurns = 20, step = 1, coveredAt = -1 }
   while (b > 0 && users[b] - 1 > coveredAt) b -= st;
   return b > 0 ? users[b] - 1 : -1;
 }
-// 12-02 캐시 지키며 빼기(사용자 결정): 경계(held)는 캐시가 이미 식었을 때만 새 경계(ideal)로 옮긴다 — 그 턴은 어차피 처음부터 다시 계산하므로 손해가 없다.
-//   식었다 = 앞 요청과 coldMs 넘게 떨어짐. 쉬지 않고 계속 달려도 남은 내 말이 keep×capMul턴을 넘으면 한 번 옮긴다(상한). 대화를 지우거나 리롤로 ideal이 줄면 따라 줄인다.
-// 반환 { until, moved, why: "first"|"cold"|"cap"|"shrink"|"hold"|"same" }
-// 12-06 tight: 남길 턴 수에 딱 맞춘 경계(묶음 단위로 끊지 않음). 경계를 옮기는 턴은 어차피 캐시가 다시 시작되니 그때는 tight까지 뺀다(쉬고 온 턴이 더 싸짐).
-//   줄이기(shrink)도 tight 기준 — 묶음 단위 ideal은 tight보다 앞이라 그걸로 비교하면 멀쩡한 경계를 되돌렸다
-export function stickyUntil(chatMsgs, { ideal = -1, held = null, gapMs = Infinity, keep = 10, coldMs = 5 * 60e3, capMul = 3, tight = null } = {}) {
-  const best = Number.isInteger(tight) ? Math.max(tight, ideal) : ideal;
-  if (held == null || !Number.isInteger(held)) return { until: ideal, moved: ideal >= 0, why: "first" };   // 첫 요청(새로고침 직후 포함)은 묶음 단위 그대로 — 아직 살아 있는 캐시를 깨지 않게
-  if (best === held || (ideal === held && !Number.isInteger(tight))) return { until: held, moved: false, why: "same" };
-  if (best < held) return { until: best, moved: true, why: "shrink" };
-  if (gapMs >= coldMs) return { until: best, moved: true, why: "cold" };
-  let after = 0; (Array.isArray(chatMsgs) ? chatMsgs : []).forEach((m, i) => { if (i > held && isUserMessage(m)) after++; });
-  if (after > Math.max(1, keep) * Math.max(1.5, capMul)) return { until: best, moved: true, why: "cap" };
-  return { until: held, moved: false, why: "hold" };
-}
 // 12-02 줄거리 블록(하이파처럼): 뺀 구간(until까지)의 장면 요약을 시간순 한 줄씩. 같은 until이면 늘 같은 글(호출자가 until별로 얼려 둔다)
 export const STORY_MARK = "[Dusk Story So Far]";
 export function storyBlock(scenes, until, { maxChars = 20000 } = {}) {
@@ -52,37 +37,39 @@ export function storyBlock(scenes, until, { maxChars = 20000 } = {}) {
   const head = `${STORY_MARK}\nEarlier events of this chat, in order (the messages themselves were removed to save space):`;
   return [head, folded ? `- (${folded} earlier scenes omitted)` : "", ...lines].filter(Boolean).join("\n");
 }
-// 신고 #95 캐시: 리스가 최대 컨텍스트에 맞추려고 옛 대화를 이미 잘라 냈으면(Dusk 경계 until보다 뒤까지), 리스는 매 턴 한 칸씩 더 잘라
-// 요청 앞부분이 매번 바뀌고 Dusk는 뺄 게 없어 '찾지 못해'가 떴다 → 리스가 자른 자리보다 뒤의 묶음(step턴) 경계까지 Dusk가 뺀다.
-// 그러면 리스 자리가 그 경계를 넘을 때까지(step턴 동안) 첫 대화가 그대로라 캐시가 이어진다. 요약(coveredAt)·남길 턴(keepTurns)은 지킨다.
-// → 새 until(안 올리면 그대로)
-export function riseUntil(reqMsgs, chatMsgs, until, { keepTurns = 20, step = 1, coveredAt = -1, textOf = extractMessageText } = {}) {
-  if (!Array.isArray(reqMsgs) || !Array.isArray(chatMsgs) || !(until >= -1)) return until;
-  const hay = norm(reqMsgs.map((m) => contentText(m)).join("\n"));
-  const users = []; chatMsgs.forEach((m, i) => { if (isUserMessage(m)) users.push(i); });
-  if (users.length <= keepTurns) return until;
-  // 요청에 남은 가장 오래된 채팅 글(리스는 앞에서부터 자르므로 있음/없음이 한 번만 바뀐다 → 긴 글만 골라 이분 탐색)
-  const probe = []; for (let i = Math.max(0, until + 1); i < chatMsgs.length; i++) { const t = norm(textOf(chatMsgs[i])); if (t.length >= 30) probe.push([i, t.slice(0, 80)]); }
-  if (!probe.length || hay.includes(probe[0][1])) return until;   // Dusk 경계 바로 뒤 글이 요청에 있음 = 리스가 더 자르지 않음
-  let lo = 0, hi = probe.length;   // 처음으로 요청에 있는 probe 자리
-  while (lo < hi) { const mid = (lo + hi) >> 1; if (hay.includes(probe[mid][1])) hi = mid; else lo = mid + 1; }
-  const first = lo < probe.length ? probe[lo][0] : chatMsgs.length;
-  const st = Math.max(1, Math.floor(step) || 1);
-  for (let b = st; b < users.length; b += st) {
-    if (users[b] < first) continue;
-    if (users[b] - 1 <= coveredAt && users.length - b >= keepTurns) return Math.max(until, users[b] - 1);   // 요약된 글만, 남길 턴은 지킨다
-    break;   // 남길 턴을 지키는 경계가 없음 = 리스가 이미 남길 턴 안쪽까지 자르는 중(최대 컨텍스트가 작음)
-  }
-  // 리스가 남길 턴 안쪽까지 자르면 위 경계를 못 써 매 턴 캐시가 깨졌다 → 작은 묶음(SMALL_STEP턴)으로 맞춘다.
-  // 리스가 남긴 것보다 최대 SMALL_STEP턴을 더 빼지만(요약된 것만), 캐시는 SMALL_STEP턴마다 한 번만 깨진다. 최근 MIN_TURNS턴은 늘 남긴다.
-  for (let b = SMALL_STEP; b < users.length; b += SMALL_STEP) {
-    if (users[b] < first) continue;
-    if (users[b] - 1 > coveredAt || users.length - b < MIN_TURNS) return until;
-    return Math.max(until, users[b] - 1);
-  }
-  return until;
+// 12-09 30% 자르기(사용자 결정, 옛 '남길 턴·식었을 때만·묶음' 빼기를 대신함): 대화 기록 토큰이 한도(limit)를 넘으면
+// 최근 keep(30%)만 남기고 자르고, 다시 한도를 넘을 때까지 경계(held)를 그대로 둔다 → 경계가 옮겨지는 턴만 캐시가 다시 시작된다.
+// 시뮬(Gemini 3, 한도 12만·15만·25만, 170~340턴): 리스처럼 매 턴 조금씩 자를 때보다 비용 12~15%, 30%와 10%는 2~3포인트 차이.
+// 장기기억이 정리한 곳(coveredAt)까지만 자른다. 정리가 늦어 조금밖에 못 자르면 한도의 MIN_GAIN만큼 자를 수 있을 때까지 기다린다(매 턴 조금씩 옮기면 매 턴 깨진다).
+// 반환 { until, moved, why: "under"|"hold"|"cut"|"wait"|"shrink" }
+export const CUT_LIMIT = 120000, CUT_KEEP = 0.3, MIN_GAIN = 0.35, MIN_TURNS = 2;
+export function cutUntil(chatMsgs, { held = -1, limit = CUT_LIMIT, keep = CUT_KEEP, coveredAt = -1, textOf = extractMessageText, tok = estimateTokens } = {}) {
+  const msgs = Array.isArray(chatMsgs) ? chatMsgs : [];
+  if (!Number.isInteger(held) || held < -1) held = -1;
+  if (held >= msgs.length - 1) { const r = cutUntil(msgs, { held: -1, limit, keep, coveredAt, textOf, tok }); return { ...r, moved: true, why: r.moved ? "cut" : "shrink" }; }   // 대화를 지워 경계가 끝을 넘음 → 처음부터 다시 잼
+  const t = msgs.map((m) => tok(textOf(m))), after = (u) => { let s = 0; for (let i = u + 1; i < t.length; i++) s += t[i]; return s; };
+  if (after(held) <= limit) return { until: held, moved: false, why: held >= 0 ? "hold" : "under" };
+  const users = []; msgs.forEach((m, i) => { if (isUserMessage(m)) users.push(i); });
+  // 남길 몫(limit×keep) 안에 드는 가장 이른 내 말 앞에서 자른다. 최근 MIN_TURNS턴은 늘 남긴다
+  let want = -1, s = 0;
+  for (let i = t.length - 1; i >= 0; i--) { s += t[i]; if (s > limit * keep) break; if (isUserMessage(msgs[i])) want = i - 1; }
+  const last = users.length > MIN_TURNS ? users[users.length - MIN_TURNS] - 1 : -1; if (want < 0 || want > last) want = last;
+  let until = want; if (until > coveredAt) { const ok = users.filter((u) => u - 1 <= coveredAt); until = ok.length ? ok.at(-1) - 1 : -1; }
+  if (until <= held) return { until: held, moved: false, why: "wait" };
+  if (until < want && after(held) - after(until) < limit * MIN_GAIN) return { until: held, moved: false, why: "wait" };   // 정리가 늦어 조금만 자를 수 있으면 기다림
+  return { until, moved: true, why: "cut" };
 }
-export const SMALL_STEP = 4, MIN_TURNS = 2;
+// 리스가 최대 컨텍스트로 이미 자른 자리: 요청에 남아 있는 가장 이른 채팅 글 번호(from부터 봄). 리스는 앞에서부터 자르므로 이분 탐색. 못 찾으면 from
+export function firstInRequest(reqMsgs, chatMsgs, from = 0, { textOf = extractMessageText } = {}) {
+  if (!Array.isArray(reqMsgs) || !Array.isArray(chatMsgs)) return from;
+  const hay = norm(reqMsgs.map((m) => contentText(m)).join("\n"));
+  const probe = []; for (let i = Math.max(0, from); i < chatMsgs.length; i++) { const x = norm(textOf(chatMsgs[i])); if (x.length >= 30) probe.push([i, x.slice(0, 80)]); }
+  if (!probe.length || hay.includes(probe[0][1])) return from;
+  let lo = 0, hi = probe.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (hay.includes(probe[mid][1])) hi = mid; else lo = mid + 1; }
+  return lo < probe.length ? probe[lo][0] : from;
+}
+// 채팅 글 토큰 합(from부터)
+export function chatTokens(chatMsgs, from = 0, { textOf = extractMessageText, tok = estimateTokens } = {}) { let s = 0; (Array.isArray(chatMsgs) ? chatMsgs : []).forEach((m, i) => { if (i >= from) s += tok(textOf(m)); }); return s; }
 // until 뒤에 남는 내 말 수(trimCovered의 keepTurns로 넘긴다 — 작은 묶음으로 올렸으면 남길 턴보다 적다)
 export function turnsAfter(chatMsgs, until) { let n = 0; (Array.isArray(chatMsgs) ? chatMsgs : []).forEach((m, i) => { if (i > until && isUserMessage(m)) n++; }); return n; }
 // 신고 #95: 줄거리 블록 자리. 예전엔 '맨 앞 system 글들 바로 뒤'였는데, 지침을 user 칸으로 보내는 프리셋에선 지침(수만 토큰) 앞에 들어가

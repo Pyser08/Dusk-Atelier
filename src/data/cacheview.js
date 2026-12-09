@@ -29,7 +29,7 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
       const pdf = tail.pdfOf?.(p.key, p.at); if (pdf) rec.pdf = { cells: pdf.cells ?? 0, pages: pdf.pages, textTok: pdf.textTok ?? 0, ...(Number.isFinite(r.docTok) ? { docTok: r.docTok } : {}) };
       else { const off = tail.pdfOffOf?.(p.key, p.at); if (off) rec.pdfOff = off; }   // 12-07 PDF 모드를 켰는데 이번엔 글로 보낸 이유   // 12-06 Gemini 3 이미지 PDF로 보낸 턴
       try { const P = prices ? await prices() : null, pp = priceFor(P, rec.model || r.model), c = costOf(rec, pp); if (c) rec.price = c; if (rec.pdf && pp?.prompt != null) rec.pdf.saved = pdfSavedTok(rec.pdf) * pp.prompt; } catch (e) { log("가격 계산 건너뜀", e?.message ?? e); }   // 12-01: 이번 응답 값·캐시로 아낀 값(표시만)
-      diffs.set(rec.id, { prevProvider: r.prevProvider ?? "", diff: r.diff ?? null, hoist: r.hoist ?? null, layout: r.layout ?? null, older: r.older ?? [], info: r.info ?? null }); if (diffs.size > 20) diffs.delete(diffs.keys().next().value);
+      diffs.set(rec.id, { prevProvider: r.prevProvider ?? "", diff: r.diff ?? null, hoist: r.hoist ?? null, layout: r.layout ?? null, brk: r.brk ?? null, older: r.older ?? [], info: r.info ?? null }); if (diffs.size > 20) diffs.delete(diffs.keys().next().value);
       recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save();
       try { onRecord?.(rec, cacheText(rec)); } catch { /* 기록만 실패 */ }
       await fill(rec);
@@ -40,7 +40,7 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
     // 신고 #69: 요청 기록에서 이 응답을 못 찾으면 ⚡ 상자가 조용히 안 떴다 → 3번 연속이면 이유를 전체 기록에 한 번 남긴다
     // 신고 #99: 못 찾은 경우는 권한 문제가 아니면 사용자가 할 일이 없어(호스트 기록 20칸이 다른 요청으로 밀림·스트리밍 응답 미기록) 화면 안내 대신 기록에만 남긴다
     // 12-06 상자를 숨기지 않는다: 못 읽은 이유를 적은 작은 상자(같은 응답에 다시 그려질 때도 보이게 기록에 남김, 비용 합계·보고서에서는 뺌)
-    if (on) { const rec = { id: p.id, key: p.key, at: p.at, n: p.n, unread: true, why: tail.denied?.() ? UNREAD_WHY.denied : UNREAD_WHY.gone, head: p.head, tail: p.tail, mid: p.mid };
+    if (on) { const rec = { id: p.id, key: p.key, at: p.at, n: p.n, unread: true, why: tail.denied?.() ? UNREAD_WHY.denied : tail.viaPlugin?.(p.key) ? UNREAD_WHY.plugin : UNREAD_WHY.gone, head: p.head, tail: p.tail, mid: p.mid };
       const pdf = tail.pdfOf?.(p.key, p.at); if (pdf) rec.pdf = { cells: pdf.cells ?? 0, pages: pdf.pages, textTok: pdf.textTok ?? 0 };
       else { const off = tail.pdfOffOf?.(p.key, p.at); if (off) rec.pdfOff = off; }
       recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save(); await fill(rec); }

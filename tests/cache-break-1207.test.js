@@ -18,10 +18,10 @@ test("캐시 칸을 아예 안 주는 곳은 '효과 없음'으로 세지 않는
   const h = mk('{"usage":{"prompt_tokens":10000}}');
   for (let i = 0; i < 8; i++) { h.tick(); await h.g.apply(req(), {}, "c"); await wait(); await h.g.read("c", h.got().sentAt); if (i >= 2) assert.equal(h.got().fallback, 0, `턴 ${i}`); }
 });
-test("캐시 칸이 0으로 오면 예전처럼 세서 원래 순서로", async () => {
+test("캐시 칸이 0으로 와도 순서는 되돌리지 않는다(12-09)", async () => {
   const h = mk('{"usage":{"prompt_tokens":10000,"prompt_tokens_details":{"cached_tokens":0}}}'); let fb = 0;
   for (let i = 0; i < 8; i++) { h.tick(); await h.g.apply(req(), {}, "c"); await wait(); await h.g.read("c", h.got().sentAt); fb = Math.max(fb, h.got().fallback); }
-  assert.ok(fb > 0);
+  assert.equal(fb, 0);
 });
 test("말이 없는 요청(그림만 등)도 맞춘 모양 그대로 보낸다", async () => {
   const h = mk('{"usage":{"prompt_tokens":10000,"prompt_tokens_details":{"cached_tokens":9000}}}');
@@ -54,4 +54,21 @@ test("layout 안내는 프롬프트 앞부분을 바꾸지 않는다(새 채팅 
   const old = [S("본문"), S(LAYOUT), U("U0"), U(TM1208 + "x")];
   assert.ok(!addLayout1208(old).some((m) => m.content === LAYOUT), "예전 맨 앞 목차 칸은 뺀다");
   assert.deepEqual(addLayout1208([S("본문"), U("U0")]), [S("본문"), U("U0")], "옮긴 글이 없으면 안 넣는다");
+});
+
+// 12-09 캐시 불안정: 플러그인 프로바이더(유미 등)는 요청 기록에 안 남아 캐시 맞춤이 영영 안 켜졌고, 새 채팅 첫 턴도 원래 순서였다
+test("응답 메시지의 모델 이름으로 첫 요청부터 맞추고, 보조 호출 기록이 판정을 뒤집지 않는다", async () => {
+  let t = 1e6, got = null; const logs = [];
+  const g = createGemTail({ requestPluginPermission: async () => true, getFetchLogs: async () => logs.slice() }, { now: () => t });
+  g.setOnSent((x) => { got = x; });
+  const yumi = { message: [{ role: "char", data: "답", generationInfo: { model: "pluginmodel:::[PM] gemini-3.8-flash (Vertex AI)" } }] };
+  const first = await g.apply(req(), yumi, "c"); assert.equal(got.moved, true, "첫 요청부터 맞춤");
+  assert.notDeepEqual(first, req());
+  // 기록엔 기억 기록기 같은 보조 호출(다른 모델, 같은 내 말)만 남는다
+  logs.unshift({ url: "https://api.anthropic.com/v1/messages", body: JSON.stringify({ model: "claude-haiku-5-5", messages: [{ role: "user", content: "끝 [Dusk Memory] x" }] }), response: '{"usage":{"input_tokens":100}}', timestamp: t + 5 });
+  for (let i = 0; i < 4; i++) { t += 60e3; await g.apply(req(), yumi, "c"); await wait(); await g.read("c", got.sentAt); assert.equal(got.moved, true, `턴 ${i} 그대로 맞춤`); }
+  assert.equal(g.geminiFor("c", yumi), true);
+  // 프로바이더 안에서 Claude로 바꾸면 따라간다
+  const claude = { message: [{ role: "char", data: "답", generationInfo: { model: "pluginmodel:::[PM] claude-opus-5-5 (Anthropic)" } }] };
+  t += 60e3; await g.apply(req(), claude, "c"); assert.equal(got.moved, false, "Gemini가 아니면 원래 순서");
 });

@@ -183,3 +183,64 @@ test("신고 #104-3: 지난 턴 내 말 앞에 있던 로어북 묶음을 그 �
   assert.deepEqual(b.slice(0, k + 1), a.slice(0, k + 1));
   assert.ok(b.some((x) => x.includes("로어 2")), "이번 로어는 그대로");
 });
+
+// 12-09 Gemini 4 캐시(#118·#120): 대화 뒤에 스스로 닫힌 큰 블록(<Rules>…</Rules>)과 매 턴 바뀌는 칸이 있으면, 예전엔 이어붙이기 기억이
+// </Past conversations>에서 멈추고 큰 블록도 못 옮겨 직전 요청의 갈라진 뒤 부분이 수천 자 — Gemini 4가 봐주는 끝(약 2천 토큰)을 넘었다
+test("감싸개 뒤의 큰 고정 블록·매 턴 바뀌는 칸이 있어도 직전 요청이 새 요청 앞부분에 거의 통째로 들어간다", () => {
+  const C = (c) => ({ role: "user", content: c });
+  const req2 = (turns) => {
+    const hist = []; for (let i = 1; i < turns; i++) hist.push(U(`u${i}`, `말${i}`), A(`a${i}`, `응답${i} ` + "가".repeat(200)));
+    return [S("메인"), C("<Past conversations>"), ...hist, C("</Past conversations>"), C("<Rules>\n" + "규칙을 지켜요. ".repeat(150) + "\n</Rules>"), C(`상황: ${turns}일째 아침 ` + "나".repeat(60)),
+      T(`[Dusk Memory]\n- 기억${turns}`), C("<Current Input>"), U(`u${turns}`, `말${turns}`), C("</Current Input>")];
+  };
+  const L = createLedger(), outs = [];
+  for (let n = 2; n <= 7; n++) outs.push(flat(appendLedger(req2(n), L).messages));
+  for (let i = 2; i < outs.length; i++) {
+    const a = outs[i - 1], b = outs[i], k = prefixOf(a, b), rest = a.slice(k).join("");
+    assert.ok(rest.length < 200, `턴 ${i + 2}: 갈라진 뒤 ${rest.length}자 — ${a.slice(k).map((x) => x.slice(0, 30)).join(" | ")}`);
+  }
+  const last = outs.at(-1);
+  assert.equal(last.filter((x) => x.includes("규칙을 지켜요")).length, 1, "큰 블록은 한 번만");
+  assert.ok(last.some((x) => x.includes("상황: 7일째")), "이번 상황 칸은 들어 있다");
+  assert.equal(last.at(-1), "user:</Current Input>"); assert.equal(last.at(-2), "user:말7");
+});
+
+// 12-09: 같은 말을 두 번 보내도("계속") 옛 말의 기록이 새 말로 옮겨 가지 않는다 — 옮겨 가면 매 턴 앞부분부터 깨졌다
+test("같은 말 두 번(계속·계속): 장부가 안 헷갈리고 직전 요청이 그대로 이어진다", () => {
+  const L = createLedger(), say = (i) => (i === 2 || i === 5 ? "계속" : `말${i}`);
+  const rq = (turns, dusk) => { const hist = []; for (let i = 1; i < turns; i++) hist.push(U(`u${i}`, say(i)), A(`a${i}`, `응답${i}`)); return [S("메인"), S("<Past conversations>"), ...hist, S("</Past conversations>"), ...dusk.map(T), U(`u${turns}`, say(turns))]; };
+  let prev = null; const bad = [];
+  for (let n = 2; n <= 8; n++) { const o = flat(appendLedger(rq(n, [`[Dusk Memory]\n- 기억${n}`]), L).messages);
+    if (prev) { const k = prefixOf(prev, o); if (k < prev.length - 3) bad.push(`${n}턴: ${k}/${prev.length}칸에서 갈라짐 “${prev[k]}” → “${o[k]}”`); } prev = o; }
+  assert.deepEqual(bad, []);
+});
+
+// 12-09: 리롤(같은 턴 다시 보내기) — 매 턴 바뀌는 로어북 칸이 방금 보낸 요청과 같다고 '고정 지침'으로 옮겨져 캐시가 깨졌다
+test("리롤: 같은 턴을 다시 보내면 직전 요청과 똑같고, 다음 턴도 이어진다", () => {
+  const L = createLedger(), lore = (n) => ({ role: "user", content: `# Additional Information/Rule\n켜진 로어 ${n % 3} ` + "설정 문장. ".repeat(80) });
+  const rq = (turns) => { const hist = []; for (let i = 1; i < turns; i++) hist.push(U(`u${i}`, `말${i}`), A(`a${i}`, `응답${i}`)); return [S("메인"), S("<Past conversations>"), ...hist, S("</Past conversations>"), lore(turns), T(`[Dusk Memory]\n- 기억${turns}`), U(`u${turns}`, `말${turns}`)]; };
+  const send = (n) => flat(appendLedger(rq(n), L).messages);
+  send(2); send(3); const a = send(4), b = send(4); assert.deepEqual(b, a, "리롤은 직전 요청과 같아야");
+  const c = send(5), k = prefixOf(b, c); assert.ok(k >= b.length - 3, `다음 턴: ${k}/${b.length}칸에서 갈라짐 “${b[k]}”`);
+});
+
+// 12-09: 지난 대화 하나를 지워도(끝·중간) 통째로 새로 시작하지 않고 지운 말 기록만 버린다 — 예전엔 맨 앞 블럭부터 다시 깔려 그 턴 40%
+test("지난 대화를 지우면 그 자리부터만 달라지고 앞쪽 블럭은 그대로", () => {
+  const L = createLedger(), skip = new Set();
+  const rq = (turns) => { const hist = []; for (let i = 1; i < turns; i++) if (!skip.has(i)) hist.push(U(`u${i}`, `말${i}`), A(`a${i}`, `응답${i}`)); return [S("메인"), S("<Past conversations>"), ...hist, S("</Past conversations>"), T(`[Dusk Memory]\n- 기억${turns}`), U(`u${turns}`, `말${turns}`)]; };
+  for (let n = 2; n <= 7; n++) appendLedger(rq(n), L);
+  const before = flat(appendLedger(rq(8), L).messages); skip.add(5);
+  const r = appendLedger(rq(9), L), after = flat(r.messages), k = prefixOf(before, after);
+  assert.equal(r.reset, false); assert.ok(after[k - 1] === "assistant:응답4" || after[k] === "user:말6" || before[k] === "user:말5", `갈라진 곳 ${k}: ${before[k]} / ${after[k]}`);
+  assert.ok(after.some((x) => x.includes("기억4")), "앞쪽 블럭 유지");
+});
+// 12-09: Gemini 3(cells=false)은 지난 턴 로어북 칸을 다시 넣지 않는다
+test("cells=false: 지난 턴 로어북 칸은 다시 안 넣음", () => {
+  const L = createLedger(), lore = (n) => ({ role: "user", content: `# Additional Information/Rule\n로어 ${n} ` + "설정 문장. ".repeat(80) });
+  const rq = (turns) => { const hist = []; for (let i = 1; i < turns; i++) hist.push(U(`u${i}`, `말${i}`), A(`a${i}`, `응답${i}`)); return [S("메인"), S("<Past conversations>"), ...hist, S("</Past conversations>"), lore(turns), T(`[Dusk Memory]\n- 기억${turns}`), U(`u${turns}`, `말${turns}`)]; };
+  for (let n = 2; n <= 5; n++) appendLedger(rq(n), L, { cells: false });
+  const o = flat(appendLedger(rq(6), L, { cells: false }).messages);
+  assert.equal(o.filter((x) => x.includes("# Additional Information")).length, 1, "이번 턴 것 하나만");
+  const L2 = createLedger(); for (let n = 2; n <= 5; n++) appendLedger(rq(n), L2);
+  assert.ok(flat(appendLedger(rq(6), L2).messages).filter((x) => x.includes("# Additional Information")).length > 1, "Gemini 4(cells)는 다시 넣음");
+});

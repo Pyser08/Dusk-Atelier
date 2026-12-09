@@ -1,3 +1,45 @@
+## [커밋만] 12-09 옛 대화 빼기 → '옛 대화 30% 자르기' (사용자 결정, fix/cache-stability, 미배포)
+- 없앤 것: 남길 최근 턴(trimKeep)·캐시가 식었을 때만 빼기(trimCold·trimColdMin·trimCap)·묶음 빼기·riseUntil·stickyUntil·process 단계 기계(이미 꺼져 있던 것). 설정 화면 줄·기능 찾기 항목도.
+- 새 규칙(`engine/historytrim.cutUntil`): 대화 기록 토큰이 한도(`inject.trimLimit`, 기본 12만, 최소 8천)를 넘으면 최근 30%(CUT_KEEP) 안쪽 내 말 앞에서 자르고, 다시 넘을 때까지 경계(heldUntil, 메모리) 유지. 장기기억이 정리한 곳(coveredAt)까지만, 정리가 늦어 한도의 35%(MIN_GAIN)만큼 못 자르면 기다림. 최근 2턴은 늘 남김.
+- 리스가 최대 컨텍스트로 먼저 자르면(`firstInRequest`: 남긴 첫 대화가 요청에 없음) 리스가 보낸 대화 기록×0.95를 그 채팅 한도로(learnedLim).
+- 유지: 스위치 `inject.trimOld`(이름 '옛 대화 30% 자르기', 기본 켜짐) · 자른 자리 줄거리(`trimStory`, 이름 '자른 자리에 줄거리 남기기') · 요청 맞추기 trimCovered.
+- 근거 시뮬(Gemini 3, 한도 12만·15만·25만, 170~340턴): 리스처럼 매 턴 조금씩 자를 때 대비 비용 90%→26~21 · 70%→19~15 · 30%→15~12 · 10%→13~10. 실제 코드 시뮬(80턴, 한도 2만): 경계 3번만 이동, 그 사이 83→94%.
+- tests: cutuntil(새), memoryinject(30% 자르기), trimcold·cache-sim에서 stickyUntil 시험 뺌, rise-until 삭제. e2e run-mem-trim 새 화면으로, run-featurefind 통과.
+- e2e 전체(73개): 실패 20개 파일 모두 v2.4.8에서도 같은 개수로 실패(새 실패 없음) — 이번 변경 전에 돌린 것. run-mem-trim·run-featurefind는 변경 뒤 다시 통과.
+- 남은 일: [ ] 실기기에서 한도 도달·자르기 확인 [ ] 아카 글·패치 노트에 설정 바뀜 안내(남길 턴 설정이 사라짐)
+
+## [커밋만] 12-09 캐시 전체 점검 2 (fix/cache-stability, 미배포·버전 그대로)
+- 시뮬레이션(실제 훅 + createGemTail, 프리셋 8천·응답 1.2천·기억 20줄 중 1줄 바뀜): 턴별 앞부분 %로 확인.
+- ① Gemini 4 이어붙이기: 같은 말 두 번("계속")이면 글 내용 키(byText alias)가 있는 옛 말 기록을 새 말로 옮겨 16턴부터 매 턴 20% → 이번 요청에 없는 옛 키만, 기록 없는 말로만.
+- ② 이어붙이기 리롤: 방금 보낸 요청과 비교해 매 턴 바뀌는 로어북 칸이 '고정 지침'으로 대화 앞에 옮겨짐(그 턴·다음 턴 30%) → statics·after 비교는 턴 시작 때 찍은 `L.turn` 기준(저장도 함).
+- ③ Gemini 3 wikiStay: 5턴 같으면 제자리로 되돌리는 턴에 통째로 깨짐(25%) → 캐시가 식은 턴(cold)에만 되돌리고 그 뒤 계속 제자리.
+- ④ Gemini 3 프리셋 토글: volatile이 한 번 바뀐 system 글을 영구 기억 → 토글 한 번에 매 턴 프리셋 통째를 끝으로(봇별 저장이라 되돌려도 계속, 51~68%) → 대화 앞 1,500자↑ 글은 3요청 안 두 번 바뀌어야 기억, 8요청 안 바뀐 큰 글은 cold 턴에 relax로 잊음(저장분에서도 뺌). **실사용자 저장소에 이미 잘못 기억된 프리셋이 있을 수 있음 — 10분 쉰 뒤 첫 턴에 풀림.**
+- ⑤ 사용자 결정: **Gemini 3도 이어붙이기**(appendModel = isGen4 || isGem3). PDF 모드로 보낼 턴(pdf 켬·pdfBlocked 아님·플러그인 아님)은 뺌 → PDF 쪽 수 그대로. PDF가 막혀 글로 보내는 채팅은 이어붙이기.
+- 결과(시뮬): G3·G4 모두 75→96%, 리롤 100%, 로어북 토글 무영향, 프리셋 토글은 그 턴만 15% → 다음 턴 93%.
+- tests: appendledger(같은 말·리롤), cache-sim(G3 깨짐 0·G3 이어붙이기/PDF), gemtail(wikiStay move), volatile(프리셋 토글·relax).
+- 남은 일: [ ] 실제 모델로 G3 이어붙이기 캐시 확인 [ ] PDF 고정 묶음(프리셋·옛 대화 10턴 묶음을 같은 PDF로) 캐시 실험 — Gemini가 PDF 첨부를 캐시하는지 실측 필요.
+
+## [커밋만] 12-09 캐시 깨진 줄 바로 보기 · 직전 턴 비교 · plugin:// 기록 (fix/cache-stability, 미배포)
+- WIP(gen4tail 판정·프로바이더 안내) 시험 통과 확인.
+- `engine/cachebreak.js`: breakMap(직전·이번 parseRequest) → 칸별 상태(같음·여기서 깨짐·바뀜·새로·빠짐·같음(캐시 밖)), 깨진 칸 안의 같은 앞부분까지 '이어지는 선'에 셈, 깨진 줄(줄 번호·글자 자리·앞 2줄·뒤 2줄, 이전/이번 바뀐 글자 표시). breakHtml(인라인 스타일) — ⚡ 상자 '상세 정보' 맨 위와 고급 → 캐시 진단 각 줄에. gemtail read가 out.brk로 넘김(기억에만, 저장 안 함). 목업 확인: docs/mockups/cache-break.html.
+- `engine/gemtail.normLog`: 리스바드 `plugin://<이름>` 기록(requestBody·inputTokens·cachedTokens)을 일반 기록 모양으로. 원본 리스·포켓리스는 아직 확인 못 함.
+- tests/cachebreak(3). 전체 npm test 통과.
+
+## [진행 · 맥으로 옮김] 12-09 fix/cache-stability 이어서 할 일
+- 마지막 커밋(WIP)의 ⚡ 상자 Gemini 4 남은 끝부분 판정(engine/cacheview gen4Rest·GEN4_SLACK, reqdiff restRatio)·프로바이더 안내(UNREAD_WHY.plugin, gemtail viaPlugin)는 **시험·빌드 아직 안 돌림** → 먼저 `npm test`, 관련: tests/cacheview.test.js 끝.
+- 다음 할 일: RisuBard는 플러그인 프로바이더 요청을 `plugin://<이름>` 요청 기록으로 남김(inputTokens·cachedTokens·requestBody 칸, 유미·컵케이크가 usage.cachedTokens를 돌려줌) → readLogs가 이 칸을 읽게. 원본 리스·포켓리스는 남는지 확인 필요.
+- 새 신고: #132 #134 #135 400 '마지막이 assistant/model turn'(#134·#135는 보야지 임베딩 켤 때, 포켓리스·소악마 프롬) · #133 장기기억 PDF인데 보조 모델이 PDF를 버림('No PDF file … attached' 응답 → 글로 다시) · #136 유저 어머니 칸에 유저 기억 · #137 기억 대화 건의.
+- 배포 전 버전: 본체 v2.4.9 · 장기기억 1.3.6.
+
+## [커밋만] 12-09 캐시 불안정 점검 (fix/cache-stability ← main v2.4.8, 미배포·버전 그대로)
+- ① 캐시 맞춤이 요청 기록으로 Gemini를 확인해야만 켜짐 → 플러그인 프로바이더(유미·컵케이크)는 영영 원래 순서, 새 채팅·새로고침 직후 턴도 원래 순서 → data/gemtail `fromMsg`: 응답 메시지 generationInfo.model로 바로 판정(매 턴 다시, 프로바이더 안 모델 바꿈도 따라감). 플러그인 채팅(viaPlugin)은 요청 기록(보조 호출) 판정이 덮지 않음.
+- ② 캐시 3턴 연속 5% 미만 → 15턴 원래 순서로 되돌렸다 다시 옮김(전환마다 통째로 깨짐, 12-01 사용자 결정이었음) → 되돌리지 않고 기록만(lowRuns). 사용자 확인 필요.
+- ③ turninfo의 moveVolatileAfterUser·하이파 분리(cachelayout)와 장기기억 캐시 맞춤의 앞뒤가 정해지지 않음(lasthook·turninfo 둘 다 맨 뒤로 다시 붙음) + 모델 이름을 아는지에 따라 켜졌다 꺼짐 → 장기기억이 있으면(globalThis.__duskFitOwner) turninfo는 순서를 안 바꾸고, 하이파 분리는 memoryinject runFit에서 캐시 맞춤 바로 앞에(geminiFor).
+- ④ Gemini 4 이어붙이기(#118·#120): 대화 감싸개(</Past conversations>) 뒤의 칸을 keepCells가 감싸개 태그에서 멈춰 못 담고, 스스로 닫힌 큰 블록(<Rules>…</Rules>)은 parts가 무조건 제외 → 직전 요청의 갈라진 뒤 부분이 수천~만 토큰(Gemini 4가 봐주는 끝 ~2,050토큰 초과). 고침(engine/appendledger): selfWrapped 블록도 고정 지침 후보, 지난 턴과 달라진 대화 뒤 user 칸(L.after 비교, 첫 턴 제외)은 Dusk 블럭 바로 뒤로 올려 keepCells가 담음, 다시 넣을 때 이번 턴 앞으로 옮긴 글(movedTexts)은 뺌. 시험: appendledger 끝(옛 코드 1,522자 남음 → 200자 미만), cache-sim 통과.
+- ⑤ cachelayout을 runFit 안에서 부를 땐 splitOnly(하이파 분리만, 예전 append는 캐시 맞춤과 겹쳐 끔).
+- 사용자 확인: ② 되돌리기 없애기 OK(12-09).
+- 그대로 둔 것(설계상 한 번씩 깨짐): 옛 대화 빼기 경계 이동(10턴 묶음), wikiStay 전환(5턴 같으면 제자리), Gemini 3 PDF 모드(캐시 낮은 게 정상), Gemini 4 이어붙이기의 대화 감싸개 닫는 칸(#118·#120), 공정 지침·출력 길이·시간 안내는 설정을 바꿀 때만.
+
 ## [완료] 12-08 신고 #124·#130·#131 + 캐시 깨짐 (v2.4.8 · 장기기억 1.3.5, fix/report-124-memscope ← feat/persona-fit)
 - 레이아웃 안내 캐시 깨짐: `[Dusk · layout]`가 맨 앞 system 묶음 뒤 칸이라 판정 전 턴(없음)→판정 뒤(생김)·새로고침(everMoved 메모리뿐)에서 앞부분이 바뀜 → engine/gemtail `addLayout`이 옮긴 Dusk 글(isTail) 첫 칸 끝에 붙임, 예전 맨 앞 칸은 지움, untail이 떼어 냄. tests/cache-break-1207 끝.
 - PDF 다른 봇 대화 끼어듦(#131, 4명+, PDF 켠 사람만, [PM] 유미 Vertex): 리스가 aiModel을 안 줘 routeOf().plugin이 늘 거짓 → 플러그인 프로바이더에도 통째 PDF, 그 요청은 요청 기록에 없어 안 실림 판정도 안 돎. 유미가 예전 PDF를 재사용하는지는 추정(코드 못 봄). 고침(data/gemtail): pdfDecide가 모델 모르면 글(예전 '모르면 기본 PDF' 사용자 결정 뒤집음 — 보고함), `pdfUnseen`: 다음 턴에 pdfPool 기록에서 지난 PDF 턴(pdfNeedle)을 못 찾으면 그 채팅 6시간 막음 + noLogAt(새 채팅도 확인 전엔 없음) + last 비움. tests/gempdf 끝.

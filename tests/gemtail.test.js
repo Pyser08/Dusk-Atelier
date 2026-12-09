@@ -184,14 +184,14 @@ test("안 바뀌는 위키는 5턴째부터 원래 자리, 바뀌면 다시 뒤�
   assert.deepEqual(res, [...Array(STABLE_RUN).fill(false), true]); assert.equal(wikiStay(replaceWikiMarker(hist(3), W(2)), w), false); assert.equal(wikiStay(hist(3), w), false);
   const kept = fitGemini(m, { keepWiki: true }); assert.ok(kept.findIndex((x) => x.content.includes("RISUPOT")) < kept.findIndex((x) => x.content === "U1"), "제자리");
 });
-test("효과 없으면 원래 순서: 옮긴 턴 캐시가 3번 연속 5% 미만이면 15턴 동안 그대로 보낸다", async () => {
+test("12-09: 캐시가 3번 연속 5% 미만이어도 순서를 되돌리지 않는다(전환마다 캐시가 통째로 깨졌다)", async () => {
   const { FALLBACK_TURNS } = await import("../src/data/gemtail.js"); let t = 1e6, cached = 0, got = null;
   const g = createGemTail({ bardWiki: { getDocuments() {} }, requestPluginPermission: async () => true, getFetchLogs: async () => [{ url: G, body: `{"contents":"[Dusk Memory] x"}`, response: `{"promptTokenCount":10000,"cachedContentTokenCount":${cached}}`, timestamp: t }] }, { now: () => t });
   g.setOnSent((x) => { got = x; });
   const turn = async () => { t += 10; const out = await g.apply(req(), {}, "c"); await new Promise((r) => setTimeout(r, 2)); await g.read("c", got.sentAt); return out; };
   await turn(); await turn();                                            // 1번째: 확인 전, 2번째부터 맞춤
   for (let i = 0; i < 3; i++) assert.notDeepEqual(await turn(), req());   // 3·4·5번째 캐시 0
-  assert.deepEqual(await turn(), addLayout(req()), "원래 순서로(layout 안내는 남김 — 신고 #104)"); assert.ok(got.fallback > 0 && got.fallback <= FALLBACK_TURNS);
+  assert.notDeepEqual(await turn(), addLayout(req()), "순서 그대로"); assert.equal(got.fallback, 0); void FALLBACK_TURNS;
   const ok = createGemTail({ bardWiki: { getDocuments() {} }, requestPluginPermission: async () => true, getFetchLogs: async () => [{ url: G, body: `{"contents":"[Dusk Memory] x"}`, response: '{"promptTokenCount":10000,"cachedContentTokenCount":8000}', timestamp: t }] }, { now: () => t });
   ok.setOnSent((x) => { got = x; }); for (let i = 0; i < 6; i++) { t += 10; const o = await ok.apply(req(), {}, "d"); await new Promise((r) => setTimeout(r, 2)); await ok.read("d", got.sentAt); if (i >= 1) assert.notDeepEqual(o, req(), "캐시가 걸리면 계속 맞춤"); }
 });
@@ -231,4 +231,12 @@ test("신고 #104: 시각 없는 요청 기록이 앞 턴과 똑같으면(플러
 test("신고 #109: 본문에 model이 없는 Bedrock 주소(유미 프로바이더 등)에서도 모델 이름을 읽는다", () => {
   const logs = [{ timestamp: 10, url: "https://bedrock-runtime.us-east-1.amazonaws.com/model/us.anthropic.claude-sonnet-4-5-20250929-v1%3A0/invoke-with-response-stream", body: JSON.stringify({ anthropic_version: "bedrock-2023-05-31", messages: [{ role: "user", content: "이번 내 말 바늘" }] }), response: "" }];
   assert.equal(readLogs(logs, 0, Infinity, "이번 내 말 바늘", true, false)?.model, "us.anthropic.claude-sonnet-4-5-20250929-v1:0");
+});
+
+// 12-09: 이어지는 동안(move=false)엔 제자리로 되돌리지 않고, 캐시가 식은 턴에 되돌린 뒤엔 계속 제자리
+test("안 바뀌는 위키: 이어지는 동안엔 안 되돌리고 식은 턴에만 되돌림", async () => {
+  const { wikiStay, STABLE_RUN } = await import("../src/engine/gemtail.js");
+  const m = [{ role: "system", content: "<!-- RISUPOT_WIKI_REFERENCE_START -->위키<!-- RISUPOT_WIKI_REFERENCE_END -->" }], w = { sig: "", run: 0 };
+  for (let i = 0; i <= STABLE_RUN + 3; i++) assert.equal(wikiStay(m, w, false), false);
+  assert.equal(wikiStay(m, w, true), true); assert.equal(wikiStay(m, w, false), true, "되돌린 뒤엔 계속");
 });
