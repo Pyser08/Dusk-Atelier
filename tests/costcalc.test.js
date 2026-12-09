@@ -49,3 +49,12 @@ test("신고 #109: Bedrock·Vertex 모양 모델 이름도 가격표에서 찾�
   assert.equal(priceFor(P, "us.anthropic.claude-sonnet-4-5-20250929-v1:0")?.id, "anthropic/claude-sonnet-4.5");
   assert.equal(priceFor(P, "claude-sonnet-4-5@20250929")?.id, "anthropic/claude-sonnet-4.5");
 });
+
+// 12-09 신고 #120: 'OpenRouter가 알려 준 실제 값' $0.0491인데 내역은 입력 $0.0789·출력 $0.0193(가격표 어림)이라 합이 안 맞았다
+import { costOf as costOf1209 } from "../src/engine/costcalc.js";
+test("실제 값이 있으면 입력·출력 내역과 아낀 값을 실제 합계에 맞춘다", () => {
+  const c = costOf1209({ input: 58187, cached: 5887, out: 2579, cost: 0.0491 }, { prompt: 0.0789 / 52300, completion: 0.0193 / 2579, cacheRead: 0.0789 / 52300 / 4 });
+  assert.ok(Math.abs(c.input + c.output - 0.0491) < 1e-9, `합 ${c.input + c.output}`);
+  assert.equal(c.total, 0.0491); assert.ok(c.input > c.output);
+  const n = costOf1209({ input: 1000, out: 100 }, { prompt: 1e-6, completion: 2e-6 }); assert.ok(Math.abs(n.input - 0.001) < 1e-12, "실제 값이 없으면 그대로");
+});
