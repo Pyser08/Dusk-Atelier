@@ -214,3 +214,12 @@ test("같은 말 두 번(계속·계속): 장부가 안 헷갈리고 직전 요�
     if (prev) { const k = prefixOf(prev, o); if (k < prev.length - 3) bad.push(`${n}턴: ${k}/${prev.length}칸에서 갈라짐 “${prev[k]}” → “${o[k]}”`); } prev = o; }
   assert.deepEqual(bad, []);
 });
+
+// 12-09: 리롤(같은 턴 다시 보내기) — 매 턴 바뀌는 로어북 칸이 방금 보낸 요청과 같다고 '고정 지침'으로 옮겨져 캐시가 깨졌다
+test("리롤: 같은 턴을 다시 보내면 직전 요청과 똑같고, 다음 턴도 이어진다", () => {
+  const L = createLedger(), lore = (n) => ({ role: "user", content: `# Additional Information/Rule\n켜진 로어 ${n % 3} ` + "설정 문장. ".repeat(80) });
+  const rq = (turns) => { const hist = []; for (let i = 1; i < turns; i++) hist.push(U(`u${i}`, `말${i}`), A(`a${i}`, `응답${i}`)); return [S("메인"), S("<Past conversations>"), ...hist, S("</Past conversations>"), lore(turns), T(`[Dusk Memory]\n- 기억${turns}`), U(`u${turns}`, `말${turns}`)]; };
+  const send = (n) => flat(appendLedger(rq(n), L).messages);
+  send(2); send(3); const a = send(4), b = send(4); assert.deepEqual(b, a, "리롤은 직전 요청과 같아야");
+  const c = send(5), k = prefixOf(b, c); assert.ok(k >= b.length - 3, `다음 턴: ${k}/${b.length}칸에서 갈라짐 “${b[k]}”`);
+});
