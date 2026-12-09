@@ -47,14 +47,16 @@ function freshText(tails, seen) {
   return parts.join("\n\n");
 }
 
-export function appendLedger(messages, L) {
+// cells=false(12-09 Gemini 3): 지난 턴 로어북 칸은 다시 넣지 않는다. Gemini 3은 앞부분만 같으면 캐시돼서 필요 없고, 큰 로어북이면 매 턴 그만큼 입력이 불어나
+// 한도(CELL_MAX)에 닿을 때마다 새로 시작했다(시뮬: 턴당 8천 자 로어북 40턴 비용 +39%). Gemini 4는 직전 요청 전체가 이어져야 해서 그대로
+export function appendLedger(messages, L, { cells = true } = {}) {
   const src = Array.isArray(messages) ? messages : [];
   const tails = src.filter(isTail); if (!tails.length || !L) return { messages: src, reset: false };
   const list = src.filter((m) => !isTail(m) && !isBlock(m));
   const lu = list.findLastIndex((m) => m?.role === "user" && isChat(m)); if (lu < 0) return { messages: src, reset: false };
   const end = list.findLastIndex((m, i) => i < lu && isChat(m)); if (end < 0) return { messages: src, reset: false };
   const chatMsgs = list.filter((m, i) => i < lu && isChat(m)), chats = chatMsgs.map(keyOf), cur = keyOf(list[lu]), have = new Set(chats), haveT = new Set(chatMsgs.map(textKey));
-  L.byText ??= new Map(); L.cells ??= new Map();
+  L.byText ??= new Map(); L.cells ??= new Map(); if (!cells) L.cells.clear();
   // 지난 턴 키(memo)를 못 찾으면 그 말의 글 내용 키로 찾는다. 찾으면 이번 memo 키로 옮겨 적는다
   const alias = new Map();   // 옛 키 → 이번 키
   // 12-09: 같은 말을 두 번 보내면("계속" 등) 이미 있는 옛 말의 기록을 새 말로 옮겨 장부가 매 턴 깨졌다 → 이번 요청에 없는 옛 키만, 아직 기록 없는 말로만 옮긴다
@@ -64,7 +66,9 @@ export function appendLedger(messages, L) {
   let reset = false, why = "";
   const past = L.order.filter((k) => k !== cur);
   const firstSame = L.first === chats[0] || (L.firstT && L.firstT === (chatMsgs[0] ? textKey(chatMsgs[0]) : null));
-  const lost = past.find((k) => !found(k));
+  let lost = past.find((k) => !found(k));
+  // 12-09: 지난 대화를 지운 경우(끝이든 중간이든) — 첫 대화가 같으면 못 찾는 말의 기록만 버리고 이어 간다(예전엔 통째로 새로 시작해 맨 앞 블럭부터 다시 깔려 그 턴 40%)
+  if (lost && firstSame) { const gone = past.filter((k) => !found(k)); for (const k of gone) { L.blocks.delete(k); L.cells.delete(k); L.byText.delete(k); } L.order = L.order.filter((k) => !gone.includes(k)); lost = undefined; }
   if (!firstSame || lost) { reset = L.order.length > 0; why = reset ? (!firstSame ? "첫 대화가 바뀜" : "지난 턴 말을 못 찾음") : ""; clear(L, chats[0], chatMsgs[0] ? textKey(chatMsgs[0]) : null); }
   else if (alias.size) {   // memo만 바뀐 경우: 기록을 새 키로
     L.order = L.order.map((k) => alias.get(k) ?? k);
@@ -134,10 +138,10 @@ export function appendLedger(messages, L) {
   if (moving.size && lastRole(out) === "assistant" && lastRole(src) !== "assistant") {
     L.statics = prevStatics;
     const safe = build(new Set());
-    keepCells(L, cur, safe, list[end], list[lu], block);
+    if (cells) keepCells(L, cur, safe, list[end], list[lu], block);
     return { messages: safe, reset, why };
   }
-  keepCells(L, cur, out, list[end], list[lu], block);
+  if (cells) keepCells(L, cur, out, list[end], list[lu], block);
   return { messages: out, reset, why };
 }
 

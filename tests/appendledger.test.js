@@ -223,3 +223,24 @@ test("리롤: 같은 턴을 다시 보내면 직전 요청과 똑같고, 다음 
   send(2); send(3); const a = send(4), b = send(4); assert.deepEqual(b, a, "리롤은 직전 요청과 같아야");
   const c = send(5), k = prefixOf(b, c); assert.ok(k >= b.length - 3, `다음 턴: ${k}/${b.length}칸에서 갈라짐 “${b[k]}”`);
 });
+
+// 12-09: 지난 대화 하나를 지워도(끝·중간) 통째로 새로 시작하지 않고 지운 말 기록만 버린다 — 예전엔 맨 앞 블럭부터 다시 깔려 그 턴 40%
+test("지난 대화를 지우면 그 자리부터만 달라지고 앞쪽 블럭은 그대로", () => {
+  const L = createLedger(), skip = new Set();
+  const rq = (turns) => { const hist = []; for (let i = 1; i < turns; i++) if (!skip.has(i)) hist.push(U(`u${i}`, `말${i}`), A(`a${i}`, `응답${i}`)); return [S("메인"), S("<Past conversations>"), ...hist, S("</Past conversations>"), T(`[Dusk Memory]\n- 기억${turns}`), U(`u${turns}`, `말${turns}`)]; };
+  for (let n = 2; n <= 7; n++) appendLedger(rq(n), L);
+  const before = flat(appendLedger(rq(8), L).messages); skip.add(5);
+  const r = appendLedger(rq(9), L), after = flat(r.messages), k = prefixOf(before, after);
+  assert.equal(r.reset, false); assert.ok(after[k - 1] === "assistant:응답4" || after[k] === "user:말6" || before[k] === "user:말5", `갈라진 곳 ${k}: ${before[k]} / ${after[k]}`);
+  assert.ok(after.some((x) => x.includes("기억4")), "앞쪽 블럭 유지");
+});
+// 12-09: Gemini 3(cells=false)은 지난 턴 로어북 칸을 다시 넣지 않는다
+test("cells=false: 지난 턴 로어북 칸은 다시 안 넣음", () => {
+  const L = createLedger(), lore = (n) => ({ role: "user", content: `# Additional Information/Rule\n로어 ${n} ` + "설정 문장. ".repeat(80) });
+  const rq = (turns) => { const hist = []; for (let i = 1; i < turns; i++) hist.push(U(`u${i}`, `말${i}`), A(`a${i}`, `응답${i}`)); return [S("메인"), S("<Past conversations>"), ...hist, S("</Past conversations>"), lore(turns), T(`[Dusk Memory]\n- 기억${turns}`), U(`u${turns}`, `말${turns}`)]; };
+  for (let n = 2; n <= 5; n++) appendLedger(rq(n), L, { cells: false });
+  const o = flat(appendLedger(rq(6), L, { cells: false }).messages);
+  assert.equal(o.filter((x) => x.includes("# Additional Information")).length, 1, "이번 턴 것 하나만");
+  const L2 = createLedger(); for (let n = 2; n <= 5; n++) appendLedger(rq(n), L2);
+  assert.ok(flat(appendLedger(rq(6), L2).messages).filter((x) => x.includes("# Additional Information")).length > 1, "Gemini 4(cells)는 다시 넣음");
+});
