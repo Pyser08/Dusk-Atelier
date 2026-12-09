@@ -323,6 +323,8 @@ export function isUserNameLike(name, userNames = []) {
 }
 export const MAX_PEOPLE = 6;
 export const GROUP_MAX = 3;
+export { pool, PAR_CALLS as PAR_PEOPLE } from "./pool.js";
+import { pool, PAR_CALLS as PAR_PEOPLE } from "./pool.js";
 // 12-06 한 번에 묻기(개요 + 인물 기록): 1단계 줄 뒤에 같은 답 안에서 인물 블록을 이어 쓰게 하는 연결 지침(늘 같은 글)
 export const ONESHOT_BRIDGE = "PART 2 — continue in the SAME reply, after ALL part-1 lines (part-1 lines never start with @|). The user message also has `people`: characters with stored cards. For them write the character blocks described below. Put every @| block after the last part-1 line. The final OUTPUT FORMAT note applies to the whole reply (part-1 lines and blocks together in one lines list).";   // 2.1.4: 한 번에 묻는 인물 수
 const names = (chunk) => chunk.map((t) => t.name).join("·");
@@ -389,8 +391,8 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
         lite = true; switched = true;
         got = await askPerson(t, payload, isNew, true, 1);   // 전환 직후는 한 번만(인물당 최대 3번 호출)
       }
-      people.push({ ...t, isNew, lines: got.lines });
-    } catch (e) { onWarn(t.name, e); people.push({ ...t, isNew, lines: [], failed: true }); }
+      return { ...t, isNew, lines: got.lines };
+    } catch (e) { if (e?.code === "model-aborted" || e?.name === "AbortError" || /중지/.test(String(e?.message ?? ""))) throw e; onWarn(t.name, e); return { ...t, isNew, lines: [], failed: true }; }
   };
   // 2.1.4 묶어 묻기: 인물 2~3명을 한 번에 묻는다(호출 수·추론 토큰 절약). 묶음 답을 못 읽으면 그 묶음만 예전처럼 한 명씩.
   // 답에 묶음이 있는데 빠진 인물은 '새로 확인된 것 없음'으로 본다(다시 묻지 않음). 코어가 묶음 지침을 모르면(예전 코어) 한 명씩.
@@ -484,21 +486,26 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   for (const t of list0) if (oneKeys.has(nk(t.name))) people.push({ ...t, isNew: !t.doc, lines: oneshot.blocks.get(t.name) ?? oneshot.blocks.get(oneshot.names.find((n) => nk(n) === nk(t.name))) ?? [] });
   const list = list0.filter((t) => !oneKeys.has(nk(t.name)));
   const capped = source.trim().length >= 40 ? targets.slice(cap).map((t) => t.name) : [];   // 2.1.5: 인원 상한으로 이번엔 묻지 않은 인물(envelope에서 '변화 없음'으로 채운다)
+  // 12-10 속도(사용자): 인물 호출(한 명·묶음)은 서로 기다릴 필요가 없다 → 최대 PAR_PEOPLE개씩 동시에 보낸다. 결과 순서는 예전과 같게 모은다.
+  const jobs = [];
   for (let i = 0; i < list.length;) {
     // 12-06 wide(장기기억 PDF 켬 — 보조 모델이 Gemini 3, 사용자: 똑똑한 모델이니 호출 수를 줄이자): 인물 전원(최대 MAX_PEOPLE, 중요 인물 포함)을 한 번에
-    if (!wide && isImp(list[i])) { await runOne(list[i++]); continue; }   // 중요 인물은 혼자 자세히
+    if (!wide && isImp(list[i])) { const t = list[i++]; jobs.push(async () => [await runOne(t)]); continue; }   // 중요 인물은 혼자 자세히
     const rest = wide ? list.slice(i) : list.slice(i).filter((t) => !isImp(t));
     const chunk = canGroup ? rest.slice(0, wide ? MAX_PEOPLE : GROUP_MAX) : [list[i]];
     i += chunk.length;
-    if (chunk.length < 2) { await runOne(chunk[0]); continue; }
-    let got = null;
-    try { got = await askGroup(chunk); }
-    catch (e) { if (e?.code === "model-aborted" || e?.name === "AbortError" || /중지/.test(String(e?.message ?? ""))) throw e; onWarn(names(chunk), e); got = null; }
-    for (const t of chunk) {
-      if (got) people.push({ ...t, isNew: !t.doc, lines: got.get(t.name) ?? [] });
-      else await runOne(t);
-    }
+    if (chunk.length < 2) { jobs.push(async () => [await runOne(chunk[0])]); continue; }
+    jobs.push(async () => {
+      let got = null;
+      try { got = await askGroup(chunk); }
+      catch (e) { if (e?.code === "model-aborted" || e?.name === "AbortError" || /중지/.test(String(e?.message ?? ""))) throw e; onWarn(names(chunk), e); got = null; }
+      if (got) return chunk.map((t) => ({ ...t, isNew: !t.doc, lines: got.get(t.name) ?? [] }));
+      const out = []; for (const t of chunk) out.push(await runOne(t)); return out;
+    });
   }
+  // 전체 지침이면 첫 호출만 먼저 보낸다: 형식 오류로 가벼운 지침으로 바뀌면 남은 인물도 처음부터 가볍게 묻는 규칙(3.0.8)을 지키려고
+  const head = !lite && jobs.length > 1 ? [await jobs.shift()()] : [];
+  for (const r of [...head, ...(await pool(jobs, PAR_PEOPLE))]) people.push(...r);
   const lightAuto = !light && lite;
   if (auto && !light) {
     if ((auto.hold ?? 0) > 0) { if (--auto.hold === 0) auto.streak = 1; }   // 쉬는 기간이 끝나면 전체 지침을 다시 시험(또 실패하면 바로 다시 쉼)

@@ -197,6 +197,13 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     const gx = gauge ? gauge.prepare(idx, existing, chaId, ordinalNow) : null;
     if (result) session.combined = (session.combined ?? 0) + 1;
     else session.calls++;
+    // 12-10 속도(사용자): 게이지 호출은 분석 결과가 필요 없다 → 분석과 동시에 보낸다(예전엔 분석이 끝난 뒤에 따로)
+    const gaugeP = gx ? (async () => {
+      const since = Math.max(0, (existing?.gauge?.run != null ? ais[Math.max(0, existing.gauge.run - 1)] ?? 0 : last - 16));
+      const recentG = messages.slice(Math.max(since, last - 16), last).filter((mm) => mm && !isUserMessage(mm)).map((mm) => clean(mm, g.rx).trim().slice(0, 1500));
+      return parseGaugeLines(await run(gaugeMessages(gx.input.gauges ?? [], { recent: recentG, newest: text, suggest: !!gx.input.suggestGauge }), { ...(await modelOf(idx.settings)), noUserPrompts: true }, signal));
+    })() : null;
+    gaugeP?.catch(() => {});   // 분석이 실패해 기다리지 않을 때 처리 안 된 거부로 남지 않게
     try { if (!result) result = await analyzeLong(async (msgs) => run(msgs, { ...(await modelOf(idx.settings)), noUserPrompts: true }, signal), input, { staged: idx.settings?.staged !== false, format: idx.settings?.format, light: isLightModel(idx.settings), group: batch, onWarn: (name, e) => log(`${name} 세부 분석 실패(개요만 기록)`, String(e?.message ?? e).slice(0, 120)) }); }
     catch (e) {
       if (isStopError(e) || signal?.aborted) { lastTried.delete(tryKey); throw e; }   // 2.2.11 생성 중지는 실패로 세지 않는다
@@ -209,13 +216,8 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
       throw e;
     }
     if (gx && result) {
-      try {
-        const since = Math.max(0, (existing?.gauge?.run != null ? ais[Math.max(0, existing.gauge.run - 1)] ?? 0 : last - 16));
-        const recentG = messages.slice(Math.max(since, last - 16), last).filter((mm) => mm && !isUserMessage(mm)).map((mm) => clean(mm, g.rx).trim().slice(0, 1500));
-        const raw = await run(gaugeMessages(gx.input.gauges ?? [], { recent: recentG, newest: text, suggest: !!gx.input.suggestGauge }), { ...(await modelOf(idx.settings)), noUserPrompts: true }, signal);
-        const got = parseGaugeLines(raw);
-        if (got) result = { ...result, ...got };
-      } catch (e) { log("게이지 호출 실패(다음 주기에 다시)", String(e?.message ?? e).slice(0, 120)); }
+      try { const got = await gaugeP; if (got) result = { ...result, ...got }; }
+      catch (e) { if (isStopError(e) || signal?.aborted) throw e; log("게이지 호출 실패(다음 주기에 다시)", String(e?.message ?? e).slice(0, 120)); }
     }
     const names = nameOf(character, chat, chatIndex);
     const uNames = await userNames();

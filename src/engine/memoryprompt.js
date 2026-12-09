@@ -153,6 +153,7 @@ async function askLines(call0, msgs, parse, { minimal = null } = {}) {
 }
 const jsonFrom = (raw) => { if (!/[{[]/.test(String(raw ?? ""))) return null; try { return normalizeJsonKeys(unwrap(parseJson(raw))); } catch { return null; } };
 const sourceOf = (input) => [...(input.recent ?? []), input.newest?.text ?? ""].join("\n");
+import { pool } from "./pool.js";
 const SHORT = 200;   // 이보다 짧은 응답은 세부 호출을 건너뛴다
 const GROUP_SIZE = 3;   // 2.2.4 일괄 처리에서 한 번에 묻는 인물 수(인물 위키 기록기와 같은 값)
 async function analyzeLines(call, input, { onWarn = () => {}, light = false, maxDetail, group = false } = {}) {
@@ -198,7 +199,8 @@ async function analyzeLines(call, input, { onWarn = () => {}, light = false, max
       } catch (e) { onWarn(names.join(", "), e); rest.push(...chunk); }
     }
   }
-  if (newest.length >= SHORT) for (const t of rest) {
+  // 12-10 속도: 인물별 호출을 동시에(첫 호출만 먼저 — 형식 오류면 남은 인물을 가볍게 묻는 규칙 유지). 반영은 예전 순서대로
+  const one = async (t) => {
     const mine = (arr) => (arr ?? []).filter((x) => JSON.stringify(x).includes(t.name));
     const payload = { bot: input.bot, known, ignore: input.ignore ?? [], focus: t.name, overview: { scene: overview.scene?.sum ?? "", act: t.act ?? "" }, newest: { index: input.newest?.index, text: focusText(newest, t.name) }, ...(mine(input.emoState).length ? { emoState: mine(input.emoState) } : {}), ...(mine(input.talkState).length ? { talkState: mine(input.talkState) } : {}), ...(input.beliefsOn && mine(input.beliefs).length ? { beliefs: mine(input.beliefs) } : {}) };
     const m2of = (lt) => [{ role: "system", content: lang2(linesStage2(t.name, { light: lt, beliefs: !!input.beliefsOn })) }, { role: "user", content: JSON.stringify(payload) }];
@@ -214,8 +216,13 @@ async function analyzeLines(call, input, { onWarn = () => {}, light = false, max
       let got;
       try { got = await askP(lite); }
       catch (e) { if (lite || e?.raw === undefined) throw e; lite = true; got = await askP(true); }
-      put(t.name, got);
-    } catch (e) { onWarn(t.name, e); }
+      return got;
+    } catch (e) { if (/중지|취소/.test(String(e?.message ?? "")) || e?.name === "AbortError") throw e; onWarn(t.name, e); return null; }
+  };
+  if (newest.length >= SHORT && rest.length) {
+    const jobs = rest.map((t) => () => one(t)), head = !lite && jobs.length > 1 ? [await jobs.shift()()] : [];
+    const got = [...head, ...(await pool(jobs))];
+    rest.forEach((t, k) => { if (got[k]) put(t.name, got[k]); });
   }
   return validate(merged, { ignore: input.ignore, beliefs: !!input.beliefsOn });
 }
