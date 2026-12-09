@@ -38,6 +38,14 @@ if(/required_metric_setup|intimacy trigger/.test(message))rules.push('REQUIRED_M
 export function repairWriterPrompt(originalPrompt, invalidOutput, error, requestRef){const compact=String(originalPrompt||'').includes('"relationship_only_mode":true'),format=compact?'Return one corrected minified single-line JSON object only, with no indentation, line breaks, or optional whitespace. Omit safe structural defaults allowed by output_contract.':'Return one corrected JSON object only under the full output_contract.';return `${originalPrompt}\n\n## OUTPUT REPAIR · CONTROL\nYour previous response failed validation. ${format} Do not explain, rename, or add fields. Preserve request_ref exactly as ${requestRef}. For canonical Character entries, replace chronology with compact current canon within target_chars while preserving unique facts, targets, negation, boundaries, and knowledge ownership. Omit every unchanged entry. Keep detailed chronology only in Event or core.history.\n\n## REQUIRED CORRECTION\n${canonicalRepairDirective(error)}\n\nValidation error: ${String(error?.message||'invalid output').slice(0,600)}\n\n<invalid_response>\n${String(invalidOutput||'').slice(0,60000)}\n</invalid_response>`;}
 function retryableAutoRecords(scope){return scope?Object.values(scope.automation?.records||{}).filter(record=>!record.hidden&&(['pending','failed'].includes(record.status)||(record.status==='manual'&&record.errorCode==='rollback-conflict'))).sort((a,b)=>String(b.at).localeCompare(String(a.at))):[];}
 function completedAutoRecord(scope,identity){return scope?Object.entries(scope.automation?.records||{}).find(([,record])=>record.identity===identity&&record.status==='completed')||null:null;}
+// 새 응답(messageKey·identity, messageIndex 자리)을 기록하기 전에 되돌릴 옛 자동 기록 [열쇠, 기록 id] 목록(뒤 자리부터).
+// 같은 자리의 다른 응답(고쳐 씀·리롤) + 이 자리부터 뒤에 있던, 지금 채팅에 없는 응답(여러 턴 삭제, 내 말·AI 말 자리가 엇갈린 경우 포함)
+export function wikiRollbackTargets(automation,{messageKey,identity,messageIndex,chatIds}){
+  const out=[],active=automation?.activeByMessage??{},records=automation?.records??{},same=active[messageKey];
+  if(same&&same!==identity)out.push([messageKey,same]);
+  for(const[key,oldId]of Object.entries(active)){const r=records[oldId];if(key!==messageKey&&r?.status==='completed'&&Number(r.messageIndex)>=messageIndex&&!chatIds.has(String(r.messageId)))out.push([key,oldId]);}
+  return out.sort((x,y)=>Number(records[y[1]]?.messageIndex??0)-Number(records[x[1]]?.messageIndex??0));
+}
 export class AutoWikiController {
   constructor({ api, settingsStore, keyStore, wikiController, sourceLibrary, progressPanel = null, traceStore = null, scheduler = globalThis, llmCall = callWriterModel }) {
     this.api = api; this.settingsStore = settingsStore; this.keyStore = keyStore; this.wikiController = wikiController; this.sourceLibrary = sourceLibrary; this.progressPanel = progressPanel; this.traceStore=traceStore; this.scheduler = scheduler; this.llmCall = llmCall;
@@ -120,9 +128,9 @@ export class AutoWikiController {
       const traceMetadata={...metadata,turnNumber:chatTraceTurn(chat,arg.messageIndex)};this.traceStore?.ensurePipeline?.(traceMetadata);progressToken=this.progressPanel?.writerStart()??null;this.activeRequests.set(controller,progressToken);
       // Same message edited, or (V29) a reroll/replacement: the host gives the new answer a new chatId at the same position,
       // so a completed record at this index whose message no longer exists in the chat is superseded as well.
-      const chatIds=new Set((Array.isArray(chat?.message)?chat.message:[]).map((entry,index)=>String(entry?.chatId||entry?.id||`index:${index}`))),rollbackTargets=[],sameMessage=scope.automation.activeByMessage[messageKey];
-      if(sameMessage&&sameMessage!==identity)rollbackTargets.push([messageKey,sameMessage]);
-      for(const[key,oldId]of Object.entries(scope.automation.activeByMessage)){const record=scope.automation.records[oldId];if(key!==messageKey&&record?.status==='completed'&&record.messageIndex===arg.messageIndex&&!chatIds.has(String(record.messageId)))rollbackTargets.push([key,oldId]);}
+      const chatIds=new Set((Array.isArray(chat?.message)?chat.message:[]).map((entry,index)=>String(entry?.chatId||entry?.id||`index:${index}`)));
+      // 12-09: 여러 턴을 지우고 다시 진행하면 같은 자리 하나만 되돌려 뒤쪽 응답의 변경이 남았다 → wikiRollbackTargets
+      const rollbackTargets=wikiRollbackTargets(scope.automation,{messageKey,identity,messageIndex:arg.messageIndex,chatIds});
       for (const [rollbackIndex,[rollbackKey,oldIdentity]] of rollbackTargets.entries()) {
         const old = scope.automation.records[oldIdentity]; if (!old || old.status !== 'completed') throw new Error('rollback-missing');
         let rollback = normalizeWikiScope(scope),rollbackRef=rollbackIndex?`${hash}_${rollbackIndex}`:hash;

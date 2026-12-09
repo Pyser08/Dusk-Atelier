@@ -1,3 +1,10 @@
+## [커밋만] 12-09 대화를 지우면 게이지·몸 상태·위키도 되돌리기 (fix/cache-stability, 미배포)
+- 직접 만든 게이지: `gauge.revertGauge` — reconcile에서 사라진 응답의 auto 묶음을 최근 것부터 되돌림(지금 값 = 그 변화 결과일 때만).
+- 몸과 마음 엔진: `engine/bodysnap.js` — applyNsfwTurn 직전 folder.life·nsfw·drive를 응답(cursor) 표시와 함께 저장(최근 8개, `bodySnaps`). 끝쪽 응답이 지워졌거나 리롤이면 가장 먼저 사라진 응답 직전으로. 중간만 지운 경우는 그대로.
+- 인물 위키: `auto-wiki.wikiRollbackTargets` — 같은 자리만이 아니라 이 자리부터 뒤의 사라진 응답 기록을 뒤에서부터 모두 되돌림(홀수 개 삭제로 자리 엇갈림 포함).
+- 아직 안 됨: 월경 시작·유산 같은 주기 사건(cyclesync, 위키에 직접 씀)은 지운 응답에서 생겨도 그대로. 장기기억 1.3.7·본체 끝자리로 배포 필요.
+- tests/delete-revert.test.js(4). 실기기 미확인.
+
 ## [배포함] 12-09 v2.4.9 + 장기기억 1.3.6 릴리스 (fix/cache-stability)
 - 담긴 것: 캐시 깨진 줄 표시·직전 턴 비교, 프리셋 토글 relax, 같은 말·리롤·지운 대화 장부 수정, Gemini 3 이어붙이기(PDF 턴 제외, cells=false), wikiStay 식은 턴에만, 옛 대화 30% 자르기(아래).
 - 배포 전 e2e 63/73 확인: v2.4.8과 실패 개수 같음(run-popup은 v2.4.8에서도 같은 시간 초과). 안내서 memory.html·memory-start.html 고침.

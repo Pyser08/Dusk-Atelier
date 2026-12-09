@@ -16,6 +16,8 @@ import { BODY_PARTS } from "../engine/humanitems.js";
 import { userAdultText, addStoryUserAdult } from "../engine/useradult.js";
 import { applyStoryAdult } from "../engine/adultseed.js";
 import { personaInfo, currentChatObj } from "./profileseed.js";
+import { restoreBody, saveBody } from "../engine/bodysnap.js";
+import { aliveIn } from "../engine/memoryreconcile.js";
 
 const key = (v) => String(v ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const empty = () => ({ sexual: {}, axes: {}, pref: null, positions: [], seduction: null, humor: null, by: "ai", at: new Date().toISOString(), log: [] });
@@ -130,11 +132,15 @@ export async function applyNsfwTurn(memory, log = () => {}, info = null, api = n
   try { const ui = memory.flow?.runtime?.()?.wiki?.userIdentity; if (ui?.title) setUserNsfwNames([ui.title, ...(ui.aliases ?? []), ...((await memory.store.peekFolder?.(cur.chaId, cur.chatId).catch(() => null))?.userAliases ?? [])]); } catch { /* 이름 모름 → {{user}}만 */ }
   let personaG = null; try { personaG = api ? guessGender((await personaInfo(api, await currentChatObj(memory, api)))?.desc) : null; } catch { personaG = null; }
   const gauge = await readGauge(api).catch(() => null);
-  let out = [], drive = [], life = [], pruned = [], extra = [], zoned = [];
-  await memory.store.updateFolder(cur.chaId, cur.chatId, (f) => { if (personaG) setGender(f, USER_NSFW_ID, personaG, { by: "persona" }); if (q.length) out = applyNsfwQueue(f, q);
+  // 12-09 지운 응답(삭제·리롤)에서 바뀐 몸 상태(성욕·피로·경험·성감대·장면 계획)는 그 응답 직전으로 돌린 뒤 이번 응답을 반영한다
+  let alive = null; try { const msgs = api ? (await currentChatObj(memory, api))?.message : null; if (Array.isArray(msgs) && msgs.length) alive = aliveIn(msgs); } catch { alive = null; }
+  let out = [], drive = [], life = [], pruned = [], extra = [], zoned = [], undone = 0;
+  await memory.store.updateFolder(cur.chaId, cur.chatId, (f) => { if (alive) undone = restoreBody(f, alive); saveBody(f, f.cursor);
+    if (personaG) setGender(f, USER_NSFW_ID, personaG, { by: "persona" }); if (q.length) out = applyNsfwQueue(f, q);
     if (ex.length) extra = applyExtra(f, ex, { turn: Number.isInteger(f?.cursor?.at) ? f.cursor.at : 0, when: latestWhen(f) });
     zoned = seedZones(f, present); if (dq.length) drive = applyDriveQueue(f, dq); life = applyLifeTurn(f, { events, present, gauge, text: String(info?.rp ?? ""), evKey: String(info?.key ?? "").slice(0, 600) });
     if (f.wiki?.documents) { const pr = pruneWiki(f.wiki); if (pr.removed.length) { f.wiki = pr.wiki; pruned = pr.removed; } } });
+  if (undone) logEvent({ area: "몸·마음 계산", title: `지운 응답 ${undone}개에서 바뀐 몸 상태(성욕·피로·경험·성감대)를 그 전으로 되돌렸어요` });
   if (pruned.length) logEvent({ area: "위키 정리", title: `중요도 낮은 정보 ${pruned.length}개를 지웠어요 · ${[...new Set(pruned.map((x) => x.doc))].join(", ")}`, detail: pruned.map((x) => `${x.doc}: ${x.text}`) });
   if (extra.length) logEvent({ area: "이야기 기록", title: extra.join(" · ").slice(0, 160), detail: extra });
   if (zoned.length) logEvent({ area: "성감대", title: `성감대를 무작위로 채웠어요 · ${zoned.join(", ")}` });
