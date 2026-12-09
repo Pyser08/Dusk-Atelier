@@ -15,12 +15,15 @@ export const LABEL = {
 const LABEL_RE = /^\(§\d · [^\n]*\)(\n|$)/;
 export const tagged = (kind, content) => TAIL_MARK + (LABEL[kind] ? LABEL[kind] + "\n" : "") + content;
 export const LAYOUT = "[Dusk · layout] Some parts of this prompt were moved next to the latest user message so the prompt can be cached. They start with [System · Dusk] and a section number: §1 belongs right after the system prompt, §2 is a prompt instruction from earlier, §3 is Dusk's story notes. Read them as if they were in that original order. None of them are the user's words or actions, and the preset's own instructions keep priority over Dusk notes.";
-const isLayout = (m) => m?.role === "system" && m.content === LAYOUT;
-// 맨 앞 system 묶음 바로 뒤에 목차(이미 있으면 그대로). 옮긴 글이 없는 턴에도 넣는다 — 턴마다 생겼다 없어지면 그 자리에서 캐시가 깨진다
+const isLayout = (m) => m?.role === "system" && m.content === LAYOUT;   // 예전(12-08 전) 맨 앞 칸 — 되돌릴 때 지우려고 남김
+const LAYOUT_TAIL = "\n" + LAYOUT;
+// 12-08 캐시 깨짐(4명+): 예전엔 목차를 맨 앞 system 묶음 바로 뒤 칸에 넣었다 → 새 채팅·새로고침 뒤(판정 전 턴엔 없다가 생김)·원래 순서로 돌아갈 때
+// 프롬프트 맨 앞이 바뀌어 캐시가 통째로 깨졌다. 이제 옮긴 Dusk 글(마지막 유저 말 바로 앞, 어차피 매 턴 바뀌는 자리)의 첫 칸 끝에 붙인다. 옮긴 글이 없으면 안 넣는다.
 export function addLayout(messages) {
-  const list = Array.isArray(messages) ? messages : []; if (!list.length || list.some(isLayout)) return list;
-  let i = 0; while (i < list.length && list[i]?.role === "system") i++;
-  return [...list.slice(0, i), { role: "system", content: LAYOUT }, ...list.slice(i)];
+  const list = Array.isArray(messages) ? messages : [];
+  const base = list.some(isLayout) ? list.filter((m) => !isLayout(m)) : list;
+  const i = base.findIndex(isTail); if (i < 0 || base[i].content.endsWith(LAYOUT_TAIL)) return base;
+  return base.map((m, k) => (k === i ? { ...m, content: m.content + LAYOUT_TAIL } : m));
 }
 // 인물 위키·정리 노트(pot replaceWikiMarker)는 맨 앞 system 묶음 바로 뒤에 들어가고 매 턴 바뀐다 → 마지막 유저 말 바로 앞으로 옮긴다.
 // 유저 말 앞이라 모델이 마지막에 읽는 것은 여전히 유저의 입력이다(뒤에 두면 입력을 건너뛰는 문제가 있었다). 글은 그대로.
@@ -59,7 +62,7 @@ export function untail(messages) {
   const list = list0.filter((m) => !isLayout(m));
   const head = (t) => { const l = String(t).split("\n", 1)[0]; return l.startsWith("[Dusk") ? l : ""; };
   const fresh = new Set(list.filter((m) => m?.role === "system" && typeof m.content === "string").map((m, i) => (i === 0 ? "" : head(m.content))).filter(Boolean));
-  return list.flatMap((m) => { if (!isTail(m)) return [m]; const content = m.content.slice(TAIL_MARK.trim().length).replace(/^\n/, "").replace(LABEL_RE, ""); if (!content.trim() || WIKI_RE.test(content)) return [];   // 위키는 위키 훅이 다시 넣는다(앞에서 글을 지워 빈 껍데기만 남은 것 포함)
+  return list.flatMap((m) => { if (!isTail(m)) return [m]; const content = m.content.slice(TAIL_MARK.trim().length).replace(/^\n/, "").replace(LABEL_RE, "").split(LAYOUT_TAIL).join(""); if (!content.trim() || WIKI_RE.test(content)) return [];   // 위키는 위키 훅이 다시 넣는다(앞에서 글을 지워 빈 껍데기만 남은 것 포함)
     return fresh.has(head(content)) ? [] : [{ ...m, role: "system", content }]; });
 }
 // 요청 기록(getFetchLogs)에서 since 뒤의 '기억이 들어간 요청' 중 가장 새것을 본다. 없으면 null.
@@ -110,6 +113,44 @@ export function urlModel(url) {
   const u = String(url ?? ""), m = u.match(/\/models\/([^/:?]+)/) ?? u.match(/\/model\/([^/?]+)\/(?:invoke|converse)/) ?? u.match(/\/deployments\/([^/?]+)\//);
   if (!m) return ""; try { return decodeURIComponent(m[1]); } catch { return m[1]; }
 }
+// 12-08 신고 #124: 플러그인 프로바이더(유미 등)는 본문·주소에 모델이 없을 수 있다 → 응답에 적힌 모델(Gemini modelVersion, OpenAI·Anthropic·OpenRouter model)
+export function respModel(res) {
+  const s = String(res ?? ""), m = s.match(/"modelVersion"\s*:\s*"([^"\\]{2,120})"/) ?? s.match(/"model"\s*:\s*"([^"\\]{2,120})"/);
+  return m ? m[1] : "";
+}
+// 요청 기록 한 줄 → 모델 이름(본문 → 주소 → 응답)
+export function logModel(l) {
+  if (!l) return "";
+  return modelIn(String(l.body ?? "")) || urlModel(l.url) || respModel(l.response);
+}
+// 12-08 신고 #124: 리스 설정(getDatabase plugins·pluginCustomStorage)에서 플러그인 프로바이더가 고른 모델을 어림(순수). 못 찾거나 여럿이 엇갈리면 ""
+const MODEL_LIKE = /^(?:[\w.-]+\/)?(?:claude|gemini|gpt|o\d|chatgpt|deepseek|grok|llama|mistral|qwen|kimi|glm|command|sonar|anthropic\.|us\.anthropic|eu\.anthropic|google\/|openai\/|meta|gemma|nova|minimax)[\w.:@/-]*$/i;
+export function pluginModel(db, nameHint = "") {
+  const found = [];
+  const walk = (v, key, depth, w) => {
+    if (depth > 5 || found.length > 200) return;
+    if (typeof v === "string") {
+      let t = v.trim();
+      if (/^[[{]/.test(t)) { try { return walk(JSON.parse(t), key, depth + 1, w); } catch { /* 글 */ } }
+      if (t.length <= 120 && MODEL_LIKE.test(t) && !/embed|rerank|tts|whisper|dall-e|imagen|image/i.test(t)) found.push({ m: t, w: w + (/model/i.test(key) ? 2 : 0) + (/^(?:main|chat|default|selected|current)?_?model$/i.test(key) ? 1 : 0) - (/sub|aux|summar|trans|embed|fallback|list|models$/i.test(key) ? 3 : 0) });
+      return;
+    }
+    if (Array.isArray(v)) { for (const x of v) walk(x, key, depth + 1, w - 1); return; }
+    if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) walk(x, k, depth + 1, w);
+  };
+  const hint = String(nameHint ?? "").replace(/^pluginmodel:::/, "").toLowerCase();
+  for (const p of Array.isArray(db?.plugins) ? db.plugins : []) {
+    if (!p || p.enabled === false) continue;
+    const nm = String(p.name ?? p.displayName ?? "").toLowerCase();
+    const isProv = /provider|프로바이더|yumi|유미/.test(nm) || (hint && nm && (hint.includes(nm) || nm.includes(hint)));
+    if (!isProv) continue;
+    walk(p.realArg ?? p.arguments ?? {}, "", 0, hint && nm && (hint.includes(nm) || nm.includes(hint)) ? 2 : 0);
+  }
+  if (!found.length) return "";
+  found.sort((a, b) => b.w - a.w);
+  const top = found.filter((f) => f.w === found[0].w), names = [...new Set(top.map((f) => f.m))];
+  return names.length === 1 ? names[0] : "";
+}
 // 12-06 PDF 쪽 토큰: Gemini usageMetadata.promptTokensDetails의 DOCUMENT(없으면 IMAGE — 구글 문서상 PDF 쪽은 IMAGE로 적힘) 값, 마지막 것(스트리밍 끝 조각)
 export function docTokens(res) {
   const s = String(res ?? ""), pick = (mod) => { const all = [...s.matchAll(new RegExp(`\\{[^{}]*"modality"\\s*:\\s*"${mod}"[^{}]*\\}`, "g"))]; if (!all.length) return null; const m = all.at(-1)[0].match(/"tokenCount"\s*:\s*(\d+)/); return m ? Number(m[1]) : null; };
@@ -124,5 +165,23 @@ export function readLogs(logs, since = 0, until = Infinity, needle = "", first =
   if (!best) return null;
   const bodyModel = modelIn(best.body);
   const docTok = docTokens(best.response);
-  return { at: Number.isFinite(Number(best.timestamp)) ? Number(best.timestamp) : null, model: bodyModel || urlModel(best.url), ...(docTok != null ? { docTok } : {}), router: OPENROUTER.test(String(best.url ?? "")), native: GEM_CALL.test(String(best.url ?? "")) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), gemini: GEM_CALL.test(String(best.url ?? "")) || /(^|\/)gemini/i.test(bodyModel) || GEN4_NAME.test(bodyModel) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), ...usageExtra(best.response), ...usageIn(best.response), body: best.body, info: { host: String(best.url ?? "").match(/^https?:\/\/([^/:?]+)/)?.[1] ?? "", provider: String(best.response ?? "").match(/"provider"\s*:\s*"([^"\\]{1,60})"/)?.[1] ?? "", ...bodyOpts(best.body), seen, at: Number(best.timestamp), status: best.status ?? null, model: (urlModel(best.url) || bodyModel), think: lastNum(best.response, "thoughtsTokenCount"), out: lastNum(best.response, "candidatesTokenCount"), tier: String(best.response ?? "").match(/"(?:trafficType|serviceTier)"\s*:\s*"([^"]+)"/)?.[1] ?? "", hasCacheField: /"cachedContentTokenCount"|"cached_tokens"|"cache_read_input_tokens"/.test(String(best.response ?? "")), geminiUsage: /"promptTokenCount"/.test(String(best.response ?? "")) } };
+  return { at: Number.isFinite(Number(best.timestamp)) ? Number(best.timestamp) : null, model: bodyModel || urlModel(best.url) || respModel(best.response), ...(docTok != null ? { docTok } : {}), router: OPENROUTER.test(String(best.url ?? "")), native: GEM_CALL.test(String(best.url ?? "")) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), gemini: GEM_CALL.test(String(best.url ?? "")) || /(^|\/)gemini/i.test(bodyModel) || GEN4_NAME.test(bodyModel) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), ...usageExtra(best.response), ...usageIn(best.response), body: best.body, info: { host: String(best.url ?? "").match(/^https?:\/\/([^/:?]+)/)?.[1] ?? "", provider: String(best.response ?? "").match(/"provider"\s*:\s*"([^"\\]{1,60})"/)?.[1] ?? "", ...bodyOpts(best.body), seen, at: Number(best.timestamp), status: best.status ?? null, model: (urlModel(best.url) || bodyModel || respModel(best.response)), think: lastNum(best.response, "thoughtsTokenCount"), out: lastNum(best.response, "candidatesTokenCount"), tier: String(best.response ?? "").match(/"(?:trafficType|serviceTier)"\s*:\s*"([^"]+)"/)?.[1] ?? "", hasCacheField: /"cachedContentTokenCount"|"cached_tokens"|"cache_read_input_tokens"/.test(String(best.response ?? "")), geminiUsage: /"promptTokenCount"/.test(String(best.response ?? "")) } };
+}
+// 12-09 신고 #124·#131: 리스는 응답 메시지마다 만든 모델을 generationInfo.model에 적는다(플러그인이 읽을 수 있는 채팅 데이터).
+// 플러그인 프로바이더는 모델마다 리스 모델을 따로 등록한다 — 유미 "[PM] gemini-3.8-flash (Vertex AI …)", 컵케이크 "🧁 [그룹] 모델". aiModel 아이디면 "pluginmodel:::이름"·"custom".
+export const PROVIDER_PLUGIN_RE = /provider[-_ ]?manager|cupcake|프로바이더/i;
+export function msgModelOf(chat) {
+  const list = Array.isArray(chat?.message) ? chat.message : [];
+  for (let i = list.length - 1; i >= 0; i--) { const m = list[i]; if (m?.role === "user") continue; const raw = String(m?.generationInfo?.model ?? "").trim(); if (raw) return parseGenModel(raw); }
+  return null;
+}
+// "pluginmodel:::[PM] gemini-3.8-flash (Vertex AI · 서울)" → { raw, plugin: true, model: "gemini-3.8-flash" }
+export function parseGenModel(raw) {
+  let s = String(raw ?? "").trim(), plugin = false;
+  if (/^pluginmodel:::/i.test(s)) { plugin = true; s = s.replace(/^pluginmodel:::/i, ""); }
+  if (s === "custom") return { raw, plugin: true, model: "" };
+  if (/^\s*(\[PM\]|🧁)/u.test(s)) plugin = true;
+  if (/^(openrouter|reverse_proxy|openai|anthropic|google|vertex|cohere|mistral|deepseek|ollama|ooba|kobold|novelai|horde)$/i.test(s)) return { raw, plugin, model: "" };   // 연결 이름뿐
+  const model = s.replace(/^\s*🧁\s*/u, "").replace(/^\s*\[[^\]]{1,40}\]\s*/, "").replace(/\s*\([^()]*\)\s*$/, "").trim();
+  return { raw, plugin, model };
 }

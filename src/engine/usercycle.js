@@ -8,10 +8,12 @@ export const userCycleState = (f) => (f?.userCycle?.state && userActive(f) ? f.u
 const userActive = (f) => userFemale(f) || !!f?.userCycle?.state?.conception;
 const hashOf = (t) => { const s = String(t ?? ""); return `${s.length}:${s.slice(0, 60)}:${s.slice(-60)}`; };
 // at: 이 응답의 메시지 번호(모르면 null = 되돌리기 안 함). 반환: 바뀐 글(없으면 [])
+export const REWIND_MAX = 40;
 export function stepUserCycle(f, { report = null, text = "", at = null, rate = 1, random = Math.random, changes = [] } = {}) {
   const uc = f.userCycle ?? { state: null, hist: [] }; let hist = [...(uc.hist ?? [])], state = copy(uc.state);
   const h = hashOf(text); if (hist.at(-1)?.h === h && hist.at(-1)?.at === at) return [];
-  if (Number.isInteger(at)) { const i = hist.findIndex((x) => x.at >= at); if (i >= 0) { state = copy(hist[i].before); hist = hist.slice(0, i); } }
+  // 리롤·삭제 되돌리기: 이 번호 이후 기록이 있으면 그때 상태로. 12-09 신고 #122: 40개 넘게 뒤의 기록은 다른 채팅(옮기기·회귀)에서 온 것이라 되돌리지 않고 비운다
+  if (Number.isInteger(at)) { const i = hist.findIndex((x) => x.at >= at); if (i >= 0) { if (Number.isInteger(hist[i].at) && hist[i].at - at > REWIND_MAX) hist = []; else { state = copy(hist[i].before); hist = hist.slice(0, i); } } }
   const female = userFemale(f, changes);
   if (!female && !state?.conception) { if (state) f.userCycle = { state, hist }; else if (uc.state) f.userCycle = { state: null, hist }; return []; }
   const before = copy(state), date = storyDateFromText(text, state?.date ?? "");

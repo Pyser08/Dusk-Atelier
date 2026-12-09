@@ -1,5 +1,6 @@
 // 인물 위키 화면: 리수폿의 배치(왼쪽 인물 목록 + 오른쪽 인물 문서)와 기능에 Dusk의 이야기 기록을 한 페이지로 합친다.
 // 생김새는 Dusk 토큰·카드 스타일, 배치·항목 순서·수정 규칙(고정·편집 중 변경 거절)은 리수폿을 따른다.
+import { sortWikiRows, WIKI_SORTS } from "../../../engine/wikisort.js";
 import { linkBox, goLink } from "./wikilinkui.js";
 import { meVisible } from "../../../engine/medoc.js";
 import { wkLayoutOf } from "./memaddoncss.js";
@@ -187,8 +188,12 @@ export async function renderPeopleTab(env, host) {
   };
   // 개편: 유저(플레이어)는 늘 맨 왼쪽, 따로 강조
   const meOf = (r) => isUser(r.name) || (r.doc?.aliases ?? []).some(isUser) || String(r.name).trim() === String(userLabel()).trim();
-  if (lay) shown.sort((a, b) => meOf(b) - meOf(a));
-  const list = h("div", { class: "rb-wk-list" }, ...shown.map((r) => {
+  // 12-09 신고 #123: 순서 고르기(나는 늘 맨 앞). 기록 수·마지막 등장은 이 채팅 기록, 만든 순은 문서 createdAt
+  const recInfo = (r) => { const p = r.pk ? people[r.pk] : null, rs = p ? visibleRecords(p) : []; return { count: rs.length, last: rs.reduce((n, x) => Math.max(n, Number.isFinite(Number(x?.at)) ? Number(x.at) : -1), -1) }; };
+  const ordered = sortWikiRows(shown, m.wkSort || "default", (r) => ({ me: lay ? meOf(r) : false, important: !!(r.doc && env.folder.important?.[r.doc.id]), ...recInfo(r), created: r.doc?.createdAt ? Date.parse(r.doc.createdAt) : undefined }));
+  const sortPick = h("select", { class: "rb-input sm rb-wk-sort", style: "width:100%;margin:6px 0", "aria-label": "인물 순서", onChange: (e) => { m.wkSort = e.target.value; again(); } },
+    ...WIKI_SORTS.map(([v, label]) => h("option", { value: v, selected: (m.wkSort || "default") === v }, label)));
+  const list = h("div", { class: "rb-wk-list" }, ...ordered.map((r) => {
     const gk = (r.doc && env.folder.gender?.[r.doc.id]?.g) || env.folder.orient?.[String(r.name).toLowerCase().replace(/\s+/g, "")]?.g;   // 이 채팅에서 바뀐 성별 먼저   // 성별 색(Erosync에서 옮겨 온 값)
     const el = h("button", { type: "button", class: ["rb-wk-row", lay && meOf(r) && "me", lay && (gk === "f" || gk === "m") && `g-${gk}`], "aria-pressed": r.id === sel.id ? "true" : "false", onClick: () => selectRow(r) },
       avatar(r.name, ""), h("span", { class: "txt" }, h("span", { class: "name" }, r.name), h("small", { class: "rb-muted" }, r.doc ? "인물정보 등록됨" : "이야기 기록만")));
@@ -197,7 +202,7 @@ export async function renderPeopleTab(env, host) {
   }));
   const side = h("aside", { class: "rb-wk-side" },
     h("label", { class: "rb-search" }, icon("search", 16), h("input", { type: "search", placeholder: "이름·별칭·태그·본문", value: m.personSearch ?? "", "aria-label": "인물 검색", onChange: (e) => { m.personSearch = e.target.value; again(); } })),
-    h("div", { class: "rb-wk-count" }, "등록 인물 ", h("b", null, String(rows.length))), list);
+    h("div", { class: "rb-wk-count" }, "등록 인물 ", h("b", null, String(rows.length))), sortPick, list);
   main = h("div", { class: "rb-wk-main" }, lay ? null : top(rows.length), personPage(env, sel, docs, commit));
   if (lay) {   // 개편 시안: 위 도구줄 → 인물 띠(B는 왼쪽 목록) → 인물 화면
     for (const [id, el] of rowButtons) { const r = rows.find((x) => x.id === id); const lv = r && isLoverOf(r.name); if (lv) el.classList.add("lover"); }

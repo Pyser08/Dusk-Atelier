@@ -258,3 +258,13 @@ export function streamMemo({ gap = 2500, now = () => Date.now() } = {}) {
     const html = await compute(); prev = { text: t, at, html }; return html;
   };
 }
+// 12-08 신고 #130 등(날씨 상태창이 배경으로 깔리고 안 사라짐): 리스 표시 훅은 채팅 메시지가 아닌 글(봇 배경 HTML 등)에도 불린다.
+// 봇 배경에 날짜·시간·장소 상태 위젯이 있으면 상태 줄로 읽혀 장면 상태창이 배경(화면에 고정)에 붙었다 → 채팅 메시지에 있는 글일 때만 붙인다(순수).
+// 표시 글은 봇 정규식으로 꾸밈이 바뀌므로 태그·공백·기호를 뺀 글자에서 짧은 조각 몇 개를 떼어 메시지 원문에 있는지 본다.
+const plainOf = (t) => String(t ?? "").replace(/<[^>]*>/g, " ").replace(/\{\{[^}]*\}\}/g, " ").replace(/[^\p{L}\p{N}]+/gu, "");
+export function textInMessages(text, datas) {
+  const p = plainOf(text); if (p.length < 24) return null;   // 너무 짧으면 판단하지 않음
+  const L = 12, picks = [Math.floor(p.length * 0.2), Math.floor(p.length * 0.5), Math.floor(p.length * 0.8)].map((i) => p.slice(Math.max(0, Math.min(i, p.length - L)), Math.max(0, Math.min(i, p.length - L)) + L));
+  const hay = (Array.isArray(datas) ? datas : []).map(plainOf);
+  return hay.some((h) => picks.filter((s) => h.includes(s)).length >= 2);
+}

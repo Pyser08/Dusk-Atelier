@@ -29,3 +29,21 @@ test("임신·출산·유산·생리", () => {
   assert.equal(lifeView({ ...f, life: { p: { "actor:user": {} } }, wiki: { documents: {} } }, userNsfwDoc(), 1)?.phase, "period");
 });
 test("유저 줄은 켰을 때만 읽는다", () => { assert.equal(cycleFrom("women|{{user}}", []).length, 0); assert.equal(cycleFrom("women|{{user}}", [], Math.random, { user: true })[0].name, "{{user}}"); });
+
+// 12-09 신고 #122: 채팅을 옮기거나 회귀하면 나의 월경이 주기 초반(2일째)으로 돌아갔다
+import { continueSlice, carryUserCycle } from "../src/engine/regress.js";
+test("채팅 옮기기·회귀: 월경 상태는 이어 가고, 옛 채팅 번호 기록 때문에 되돌아가지 않는다", () => {
+  const f = g("f");
+  for (let i = 1; i <= 12; i++) stepUserCycle(f, { text: D(i) + "x" + i, at: 100 + i * 2 });
+  const day = JSON.stringify(f.userCycle.state);
+  // ① 이미 옮겨 둔 채팅(옛 기록이 그대로 따라온 폴더): 새 채팅 첫 응답(번호 2)
+  const moved = JSON.parse(JSON.stringify(f));
+  stepUserCycle(moved, { text: D(13) + "new", at: 2 });
+  assert.notEqual(moved.userCycle.state.start, undefined); assert.ok(moved.userCycle.state.date >= f.userCycle.state.date, "앞으로 간다(초반으로 되돌아가지 않음)");
+  assert.equal(moved.userCycle.state.start, f.userCycle.state.start, "주기 시작일 그대로");
+  // ② 리롤(가까운 번호)은 예전처럼 되돌린다
+  const rr = JSON.parse(JSON.stringify(f)); stepUserCycle(rr, { text: D(12) + "re", at: 124 }); assert.equal(rr.userCycle.hist.length, 12, "가까운 리롤은 되돌림 후 다시 기록");
+  // ③ 옮길 때 기록은 비우고 상태만
+  assert.deepEqual(carryUserCycle(f.userCycle), { state: JSON.parse(day), hist: [] });
+  const sl = continueSlice({ ...f, people: {}, scenes: [] }).slice; assert.deepEqual(sl.userCycle.hist, []); assert.equal(JSON.stringify(sl.userCycle.state), day);
+});

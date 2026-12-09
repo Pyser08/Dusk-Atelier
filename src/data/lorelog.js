@@ -3,6 +3,7 @@
 //   (리스 버전에 따라 이 훅이 없으면 출력 때 키·Dusk 규칙으로 추정한다)
 // · 응답이 나오면(output): 응답 앞부분을 열쇠로 기록에 붙여 저장한다
 // · 화면에 그릴 때(display): 열쇠가 맞는 응답 아래에 '📖 로어북 N개' 접는 버튼을 붙인다 (저장된 채팅은 건드리지 않음)
+import { createBoxPlacer } from "./boxplace.js";
 import { primaryUserName } from "./usernames.js";
 import { detectInPrompt, estimateUsed, headKey, tailKey, midKey, loreButtonHtml, matchRecord } from '../engine/lorelog.js';
 import { loadLoreSettings } from './lorerules.js';
@@ -154,6 +155,7 @@ export function createLoreLog(api, { loreRuntime, above = null, quietMs = 1500, 
   }
 
   // 화면: 맞는 기록이 있으면 버튼을 붙인다
+  const boxes = createBoxPlacer(api);
   async function onDisplay(text) {
     // 게이지 박스는 로어북 버튼 '위'에 붙인다(above가 text를 받아 text+박스를 돌려줌)
     let base = text;
@@ -164,7 +166,7 @@ export function createLoreLog(api, { loreRuntime, above = null, quietMs = 1500, 
       if (s.button === false) return base;
       if (typeof text !== "string" || text.includes('x-dusk="lore"')) return base;
       const r = matchRecord(recs, text);
-      return r ? base + loreButtonHtml(r) : base;
+      return r ? boxes.place(base, loreButtonHtml(r)) : base;   // 12-09 신고 #119
     } catch {
       return base;
     }

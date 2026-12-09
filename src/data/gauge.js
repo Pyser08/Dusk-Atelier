@@ -1,4 +1,5 @@
 // 게이지 서비스: 정의(idx.gauges[chaId]) · 값/이력(folder.gauge) 저장, AI 설계, 분석에 얹기, 채팅 표시용 보기.
+import { createBoxPlacer } from "./boxplace.js";
 import { runAITask } from "../engine/runai.js";
 import { parseJson } from "../engine/memoryprompt.js";
 import { knownPeople } from "../engine/memoryapply.js";
@@ -143,18 +144,19 @@ export function createGaugeService(api, { store, log = () => {}, call = null, cu
     return firstP;
   }
   const invalidate = () => { view = null; viewP = null; viewGen++; firstP = null; };
+  const boxes = createBoxPlacer(api);
   async function onDisplay(text) {
     try {
       if (typeof text !== "string" || text.includes('x-dusk="gauge"')) return text;
       if (!view && current) {
         const full = ensureView(); full.catch(() => {});
         const fv = await firstView();
-        if (fv && !view) { const hit = fv.entries.length ? matchRecord(fv.entries, text) : null; return hit ? text + gaugeBoxHtml(hit, fv.defs) : text; }
+        if (fv && !view) { const hit = fv.entries.length ? matchRecord(fv.entries, text) : null; return hit ? boxes.place(text, gaugeBoxHtml(hit, fv.defs)) : text; }
       }
       const v = await ensureView();   // 메시지마다 불리므로 저장소는 처음 한 번만 읽는다(캐시). 게이지가 없으면 바로 돌려준다
       if (!v.defs.length) return text;
       const r = matchRecord(v.entries, text);
-      return r ? text + gaugeBoxHtml(r, v.defs) : text;
+      return r ? boxes.place(text, gaugeBoxHtml(r, v.defs)) : text;   // 12-09 신고 #119
     } catch { return text; }
   }
 

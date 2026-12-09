@@ -4,7 +4,7 @@ import { h } from "../../dom.js";
 import { btn, confirmDialog } from "../../kit.js";
 import { memStore } from "./memstore.js";
 import { fail } from "./common.js";
-import { editPregnancy, pregWeeks, PREG_MAX_WEEKS } from "../../../engine/pregedit.js";
+import { editPregnancy, pregWeeks, PREG_MAX_WEEKS, editCycleDay, cycleDayNow } from "../../../engine/pregedit.js";
 import { editCycleDoc } from "../../../data/cyclesync.js";
 import { USER_NSFW_ID } from "../../../engine/usernsfw.js";
 
@@ -23,14 +23,22 @@ export function pregEditRow(env, doc, st) {
   const partner = h("input", { class: "rb-input", type: "text", maxlength: 40, value: st.partner ?? "", placeholder: "상대(비워도 돼요)", "aria-label": "상대" });
   const known = h("input", { type: "checkbox", checked: preg ? !!st.known || null : null, "aria-label": "본인이 알고 있음" });
   const apply = () => save((s) => editPregnancy(s, "preg", { weeks: weeks.value, partner: partner.value, known: known.checked }), preg ? "임신 상태를 고쳤어요. 다음 응답부터 반영돼요." : "임신 중으로 바꿨어요. 다음 응답부터 반영돼요.");
+  // 신고 #122: 주기 직접 고치기(오늘이 며칠째인지·주기 길이)
+  const cycleRow = () => {
+    const dayIn = h("input", { class: "rb-input", type: "number", min: 1, max: 45, step: 1, value: String(cycleDayNow(st) ?? 1), "aria-label": "오늘이 주기 며칠째" });
+    const lenIn = h("input", { class: "rb-input", type: "number", min: 21, max: 45, step: 1, value: String(st.length ?? 28), "aria-label": "주기 길이(일)" });
+    return h("div", { class: "rb-preg-row" }, h("label", null, h("small", null, "오늘 며칠째"), dayIn), h("label", null, h("small", null, "주기 길이"), lenIn),
+      btn("주기 고치기", { size: "sm", onClick: () => save((s) => editCycleDay(s, { day: dayIn.value, length: lenIn.value }), "월경 주기를 고쳤어요. 다음 응답부터 반영돼요.") }));
+  };
   const end = (act, label) => async () => { if (await confirmDialog(env.ctx.win, { title: `${label}으로 바꿀까요?`, body: act === "birth" ? "임신이 끝나고 6주 회복 뒤 새 주기가 시작돼요." : "임신이 끝나고 그날부터 새 주기가 시작돼요.", ok: "바꾸기" })) save((s) => editPregnancy(s, act), `${label}으로 바꿨어요.`); };
   return h("details", { class: "rb-preg-ed", open: null },
-    h("summary", null, h("b", null, "✎ 임신 상태 직접 바꾸기"), h("small", { class: "rb-muted" }, preg ? ` 지금 임신 ${wk ?? "?"}주` : " 지금 임신 아님")),
+    h("summary", null, h("b", null, "✎ 월경·임신 직접 바꾸기"), h("small", { class: "rb-muted" }, preg ? ` 지금 임신 ${wk ?? "?"}주` : " 지금 임신 아님")),
     h("div", { class: "rb-preg-row" },
       h("label", null, h("small", null, "임신 주차"), weeks),
       h("label", { class: "wide" }, h("small", null, "상대"), partner),
       h("label", { class: "chk" }, known, h("span", null, "본인이 알고 있음")),
       btn(preg ? "고치기" : "임신 중으로", { size: "sm", kind: "primary", onClick: apply })),
+    !preg ? cycleRow() : null,
     preg ? h("div", { class: "rb-preg-row ends" }, btn("출산", { size: "sm", onClick: end("birth", "출산") }), btn("유산", { size: "sm", onClick: end("loss", "유산") }), btn("임신 아님", { size: "sm", onClick: end("none", "임신 아님") })) : null,
     h("p", { class: "rb-muted", style: "margin:0;white-space:normal" }, `이야기 날짜(${st.date}) 기준이에요. 주차를 넣으면 그만큼 거슬러 수정일을 정해요. 직접 바꾼 뒤에도 기록기가 이어서 날짜·출산을 따라가요.`));
 }

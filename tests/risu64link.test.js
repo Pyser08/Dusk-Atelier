@@ -89,3 +89,24 @@ test("점검 보고 #83: 기록기용 1단계 지침에는 tie| 정의가 한 �
   assert.ok(/tie\|A\|B\|/.test(LINES_STAGE1));
   assert.ok(!/tie\|/.test(LINES_STAGE1_NO_TIE));
 });
+
+// 12-09 신고 #126: 장기기억 PDF는 글을 PDF 첨부 안에 넣어 Risu64가 난독화하지 못해 검열에 걸렸다 → Risu64가 켜져 있으면 보조 모델에 PDF를 쓰지 않는다
+import { r64Active } from "../src/data/risu64link.js";
+import { callWriterModel } from "../src/data/pot/llm-client.js";
+import { setRisuSubPdf } from "../src/data/wikipdf.js";
+test("Risu64가 켜져 있으면 장기기억 PDF를 끄고 글로 보낸다", async () => {
+  _resetR64(); setRisuSubPdf(true);
+  const prompt = "지침\n<<<RISUPOT_REFERENCE_DATA_START>>>\n" + "참고 글 ".repeat(400) + "\n<<<RISUPOT_REFERENCE_DATA_END>>>\n끝";
+  const sent = [];
+  const mk = (api) => Object.assign(api, { runLLMModel: async (o) => { sent.push(o.messages); return { type: "success", result: '{"ok":1}' }; } });
+  const plain = mk(fakeApi());
+  await callWriterModel(plain, null, { provider: "risuai" }, prompt, { stageLabel: "Writer" });
+  assert.ok(sent.at(-1).some((m) => m.multimodals?.length), "Risu64가 없으면 PDF");
+  _resetR64();   // 앞 호출의 "없음" 판정(5초 기억)을 비운다
+  const api = mk(fakeApi()); const stop = await fakeRisu64(api, async (a) => a);
+  try {
+    await new Promise((r) => setTimeout(r, 30)); assert.equal(await r64Active(api), true);
+    await callWriterModel(api, null, { provider: "risuai" }, prompt, { stageLabel: "Writer" });
+    assert.ok(!sent.at(-1).some((m) => m.multimodals?.length), "Risu64가 켜져 있으면 PDF 없이 글로");
+  } finally { stop(); setRisuSubPdf(false); _resetR64(); }
+});

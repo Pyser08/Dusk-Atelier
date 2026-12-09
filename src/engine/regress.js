@@ -95,6 +95,7 @@ export function regressSlice(folder, who, { scope = null, fromChat = "", now = D
   let wikiDocs = 0;
   if (folder.wiki && scope) { const w = regressWiki(folder.wiki, sets, scope); if (w) { slice.wiki = w.wiki; wikiDocs = w.docIds.length; } }
   const counts = { people: hits.length, records: Object.values(people).reduce((n, p) => n + p.records.length, 0), links: Object.keys(rels).length + Object.keys(emo).length + slice.bonds.length + slice.rifts.length + slice.beliefs.length, wiki: wikiDocs > 0, wikiDocs };
+  if (folder.userCycle?.state) slice.userCycle = carryUserCycle(folder.userCycle);   // 12-09 신고 #122: 회귀해도 나의 월경 상태는 이어 간다(예전엔 빠져 새 주기로 시작)
   return { slice, persons, keys, person: persons.join(" · "), key: keys[0], counts };
 }
 
@@ -119,6 +120,9 @@ export function regressLine(folder) {
 
 // 이어서 하기: 인물을 전부 고르면 회귀가 아니라 지금까지의 기억 전체(장면·열린 항목·관계·위키·게이지·나에 대한 기억까지)를
 // 새 채팅으로 옮긴다. 긴 채팅을 새 채팅에서 기억만 들고 이어 가 토큰을 아끼려는 용도.
+// 12-09 신고 #122: 나의 월경 기록(hist)은 옛 채팅 메시지 번호로 되돌리기용이다. 새 채팅은 번호가 처음부터라 그대로 옮기면
+// 첫 응답에서 가장 오래된 상태(주기 초반 2일째 등)로 되돌아갔다 → 상태만 옮기고 기록은 비운다
+export const carryUserCycle = (uc) => ({ state: uc?.state ? JSON.parse(JSON.stringify(uc.state)) : null, hist: [] });
 const DROP = new Set(["cursor", "runs", "failedBackfill", "undo", "tomb", "imports", "alerts", "hints", "regress", "chaId", "chatId", "botName", "chatName", "chatIndex", "v", "wiki"]);
 export function continueSlice(folder, { scope = null, now = Date.now() } = {}) {
   if (!folder) return null;
@@ -129,6 +133,7 @@ export function continueSlice(folder, { scope = null, now = Date.now() } = {}) {
   for (const key of ["rels"]) for (const v of Object.values(out[key] ?? {})) v.items = (v.items ?? []).filter((x) => !x.orphan).map((x) => ({ ...x, at: null, carried: true }));
   out.open = (folder.open ?? []).filter((x) => !x.orphan).map((x) => ({ ...detach(x), at: null, carried: true }));
   out.hints = [];
+  if (out.userCycle) out.userCycle = carryUserCycle(folder.userCycle);   // 12-09 신고 #122
   out.continued = { at_ms: now };
   let wikiDocs = 0;
   if (folder.wiki && scope) {

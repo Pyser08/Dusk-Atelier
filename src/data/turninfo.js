@@ -3,9 +3,10 @@
 // · 응답(output): 응답 앞부분 열쇠를 붙여 저장, 첫 글자·마지막 글자 시각으로 시간을 잰다
 // · 화면(display): 열쇠가 맞는 응답 아래에 접는 블록을 붙인다 (저장된 채팅은 건드리지 않음)
 // RisuBard(bardWiki 있음)에서는 쓰지 않는다. 훅 안에서는 오래 기다리지 않는다(HOST-COMPAT 3-3).
+import { createBoxPlacer } from "./boxplace.js";
 import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
 import { quietWait } from "../engine/turndone.js";
-import { readLogs, needleOf, withDuskSent } from "../engine/gemtail.js";
+import { readLogs, needleOf, withDuskSent, pluginModel, msgModelOf } from "../engine/gemtail.js";
 import { onAux, mergeSide } from "../engine/auxlog.js";
 import { parseRollMarks } from "../engine/fairplay.js";
 import { moveVolatileAfterUser } from "../engine/provider/gemplan.js";
@@ -34,7 +35,7 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
   let lastMainAt = 0, cacheAlert = true, prevMsgs = null, cacheLog = [], diceShow = false, callShow = false, recs = null, pending = null, saveTimer = null, hooked = false, quiet = null, names = { at: -Infinity, main: "", sub: "" };
   // RisuBard: 주사위 결과 표시만 쓴다(요청 순서 바꾸기·캐시 알림·호출 표시는 안 씀). 출력 훅이 안 불리는 호스트면 화면에 처음 뜨는 새 응답에 마지막 주사위를 붙인다
   const bard = () => isBardHost(api), supported = () => true;
-  let outputSeen = false; const claimed = new Set();
+  let outputSeen = false; const claimed = new Set(); const boxes = createBoxPlacer(api);
   // 신고 #14: 표시 훅은 메시지가 아닌 글(배경 HTML 등)에도 불린다. 지금 채팅에 있는 글인지 확인하고 붙인다. 못 읽는 호스트면 null(모름).
   const trusted = new Set(); let seenChat = null;
   async function chatTexts(fresh) {
@@ -68,7 +69,15 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
   const lastMain = () => mainModel || [...(recs ?? [])].reverse().find((r) => !r.aux && r.model)?.model || "";
   async function modelName(aux) {
     if (now() - names.at > 30e3) {
-      try { const db = await api.getDatabase?.(["aiModel", "subModel"]); names = { at: now(), main: String(db?.aiModel ?? ""), sub: String(db?.subModel ?? "") }; } catch { names = { ...names, at: now() }; }
+      try {
+        const db = await api.getDatabase?.(["aiModel", "subModel", "plugins"]);
+        // 12-08 신고 #124: 플러그인 프로바이더(aiModel custom·pluginmodel:::, 또는 리스가 aiModel을 안 줌)면 그 플러그인 설정에서 고른 모델을 어림
+        const real = (v) => { const t = String(v ?? ""); return t === "custom" || t.startsWith("pluginmodel:::") ? "" : t; };
+        // 12-09: 이 채팅 마지막 응답을 만든 모델(리스가 메시지 generationInfo.model에 적음, 유미 "[PM] …"·컵케이크 "🧁 …"도) → 설정 어림보다 먼저
+        let gm = null; try { const ci = await api.getCurrentCharacterIndex?.(), ti = await api.getCurrentChatIndex?.(); if (ci >= 0 && ti >= 0) gm = msgModelOf(await api.getChatFromIndex(ci, ti)); } catch { gm = null; }
+        const guess = gm?.model || pluginModel(db, String(db?.aiModel ?? ""));
+        names = { at: now(), main: real(db?.aiModel) || guess, sub: real(db?.subModel) || (String(db?.subModel ?? "") ? guess : "") };
+      } catch { names = { ...names, at: now() }; }
     }
     return aux ? names.sub : names.main;
   }
@@ -231,10 +240,10 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
       await ensure(); let rec = matchRecord(recs, text);
       if (!rec && diceShow && !outputSeen) rec = await claimDice(text);
       if (!rec || !(await inChat(rec))) return text;
-      let out = text;
-      if (diceShow && rec.dice) out += diceHtml(rec, parseRollMarks(text));
-      if (callShow && !bard()) out += callHtml(rec, await loreFor?.(text));
-      return out;
+      let add = "";
+      if (diceShow && rec.dice) add += diceHtml(rec, parseRollMarks(text));
+      if (callShow && !bard()) add += callHtml(rec, await loreFor?.(text));
+      return boxes.place(text, add);   // 12-09 신고 #119: 봇 패널 밖으로
     } catch { return text; }
   }
 

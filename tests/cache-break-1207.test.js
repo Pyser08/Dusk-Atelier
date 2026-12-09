@@ -27,17 +27,31 @@ test("말이 없는 요청(그림만 등)도 맞춘 모양 그대로 보낸다",
   const h = mk('{"usage":{"prompt_tokens":10000,"prompt_tokens_details":{"cached_tokens":9000}}}');
   for (let i = 0; i < 3; i++) { h.tick(); await h.g.apply(req(), {}, "c"); await wait(); await h.g.read("c", h.got().sentAt); }
   h.tick(); const out = await h.g.track([S("본문"), A("A0"), S("[Dusk · x] 메모"), U(" ")], {}, "c");
-  assert.ok(out.some((m) => m.content === LAYOUT), "layout 안내 유지"); assert.ok(!out.some((m, i) => i > 1 && m.role === "system" && m.content.startsWith("[Dusk ·")), "Dusk 글은 user로");
+  assert.ok(out.some((m) => String(m.content).endsWith(LAYOUT)), "layout 안내 유지(옮긴 Dusk 글 끝)"); assert.ok(!out.some((m, i) => i > 1 && m.role === "system" && m.content.startsWith("[Dusk ·")), "Dusk 글은 user로");
 });
 test("새로고침 뒤 첫 요청이 기억 없는 요청이어도 저장된 판정으로 바로 맞춘다", async () => {
   const kv = new Map(), h = mk('{"usage":{"prompt_tokens":10000,"prompt_tokens_details":{"cached_tokens":9000}}}', kv);
   for (let i = 0; i < 3; i++) { h.tick(); await h.g.apply(req(), {}, "c"); await wait(); await h.g.read("c", h.got().sentAt); }
   await wait(900);
   const h2 = mk("{}", kv); h2.tick(); const out = await h2.g.track([S("본문"), U("U0"), A("A0"), S("[Dusk · x] 메모"), U("다음")], {}, "c");
-  assert.ok(out.some((m) => m.content === LAYOUT)); assert.equal(h2.got().moved, true);
+  assert.ok(out.some((m) => String(m.content).endsWith(LAYOUT))); assert.equal(h2.got().moved, true);
 });
 test("두 채팅이 0.8초 안에 저장해도 둘 다 남는다", async () => {
   const h = mk('{"usage":{"prompt_tokens":10000,"prompt_tokens_details":{"cached_tokens":9000}}}');
   h.tick(); await h.g.apply(req(), {}, "a"); h.tick(); await h.g.apply(req(), {}, "b"); await wait(1000);
   const saved = JSON.parse(h.kv.get("dusk-cache-ledger")); assert.deepEqual(Object.keys(saved.chats).sort(), ["a", "b"]);
+});
+// 12-08 캐시 깨짐(4명+): layout 안내가 맨 앞 칸으로 들어가 판정 전 턴(없음) → 판정 뒤 턴(있음)에서 앞부분이 바뀌었다
+import { addLayout as addLayout1208, fitGemini as fit1208, TAIL_MARK as TM1208 } from "../src/engine/gemtail.js";
+test("layout 안내는 프롬프트 앞부분을 바꾸지 않는다(새 채팅 첫 턴 → 판정 뒤)", () => {
+  const conv = [S("본문"), U("U0"), A("A0"), U("U1"), A("A1"), S("[Dusk Memory]\n기억"), U("다음")];
+  const plain = conv, fitted = fit1208(conv);
+  const flat = (m) => m.map((x) => `<${x.role}>${x.content}`).join("");
+  const a = flat(plain), b = flat(fitted); let k = 0; while (a[k] === b[k]) k++;
+  assert.ok(a.slice(0, k).includes("A1"), "대화 끝까지 같은 앞부분: " + b.slice(k, k + 60));
+  assert.ok(!fitted.some((m) => m.content === LAYOUT), "맨 앞 목차 칸 없음");
+  assert.equal(fitted.filter((m) => String(m.content).includes(LAYOUT)).length, 1, "옮긴 글 끝에 한 번");
+  const old = [S("본문"), S(LAYOUT), U("U0"), U(TM1208 + "x")];
+  assert.ok(!addLayout1208(old).some((m) => m.content === LAYOUT), "예전 맨 앞 목차 칸은 뺀다");
+  assert.deepEqual(addLayout1208([S("본문"), U("U0")]), [S("본문"), U("U0")], "옮긴 글이 없으면 안 넣는다");
 });

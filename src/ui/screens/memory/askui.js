@@ -3,11 +3,13 @@
 import { h } from "../../dom.js";
 import { btn, modal, segmented } from "../../kit.js";
 import { runeFace } from "../../mascot.js";
-import { searchMemory, askMessages, splitMood, mentionedDocs, wikiDigest, parseEdits, stripEdits } from "../../../engine/runeask.js";
+import { searchMemory, askMessages, splitMood, mentionedDocs, wikiDigest, parseEdits, stripEdits, parseFixes, stripFixes, applyFix } from "../../../engine/runeask.js";
 import { runAITask } from "../../../engine/runai.js";
 import { isStopError } from "../../../engine/aistop.js";
 import { pickForStage } from "../../../data/modelhub.js";
 import { folderIdOf } from "../../../data/memorystore.js";
+import { editCycleDoc } from "../../../data/cyclesync.js";
+import { editCycleDay } from "../../../engine/pregedit.js";
 
 const ASK_CSS = `.rb-ask{display:flex;flex-direction:column;gap:10px;width:min(560px,96vw);max-height:88vh}
 .rb-ask-log{flex:1;min-height:200px;max-height:56vh;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:4px 2px}
@@ -58,10 +60,11 @@ export async function openAsk(ctx, { question = "", host = null } = {}) {
       ac = new AbortController();
       const raw = await runAITask("기억 묻기", api, askMessages({ question: q, mode, hits, bot, people, history, wiki }), await pickOf(), ac.signal);
       const a = String(raw ?? "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim() || "앗, 대답을 만들지 못했어요. 한 번만 더 물어봐 주세요.";
-      const edits = mode === "memory" ? parseEdits(a) : [], sm = splitMood(stripEdits(a));
+      const edits = mode === "memory" ? parseEdits(a) : [], fixes = mode === "memory" ? parseFixes(a) : [], sm = splitMood(stripFixes(stripEdits(a)));
       wait.row.remove(); const said = add("rune", sm.text, { mood: sm.mood, src: mode === "memory" ? hits : null });
       history.push({ q, a: sm.text });
       for (const e of edits) said.b.appendChild(editCard(e, cur, f));
+      for (const x of fixes) said.b.appendChild(fixCard(x, cur, hits, f));
     } catch (e) {
       wait.row.remove();
       add("rune", isStopError(e) ? "알겠어요, 찾던 걸 멈췄어요." : e?.rune ? e.message : `앗, 대답하다가 문제가 생겼어요. (${String(e?.message ?? e).slice(0, 140)})`, { mood: "sorry" });
@@ -88,6 +91,26 @@ export async function openAsk(ctx, { question = "", host = null } = {}) {
     box.append(h("b", null, `✎ ${e.name}`), h("div", null, e.instruction), btn("변경안 만들기", { kind: "primary", size: "sm", onClick: () => go().catch((x) => say(String(x?.message ?? x))) }));
     return box;
   }
+  // 12-07 사용자 결정: 루네가 부탁받으면 기억 조각(기록·장면·추억·위키 칸)과 월경 주기도 고친다 — 줄마다 '반영'을 눌러야 저장
+  function fixCard(x, cur, hits, f) {
+    const box = h("div", { class: "rb-ask-edit" }), say = (t) => box.replaceChildren(h("b", null, "✎ 기억 고치기"), h("div", null, t));
+    const hit = x.kind === "cycle" ? null : hits[x.n - 1];
+    const doc0 = x.kind === "cycle" ? Object.values(f?.wiki?.documents ?? {}).find((d) => d?.type === "Character" && [d.title, ...(d.aliases ?? [])].some((n) => String(n).replace(/\s+/g, "") === x.name.replace(/\s+/g, ""))) : null;
+    if (x.kind !== "cycle" && !hit) { say(`${x.n}번 조각을 찾지 못했어요.`); return box; }
+    if (x.kind === "cycle" && !doc0) { say(`위키에 ‘${x.name}’ 문서가 없어서 주기를 고칠 수 없어요.`); return box; }
+    const what = x.kind === "cycle" ? `${x.name} 월경 주기 → 오늘 ${x.day}일째 · 주기 ${x.length}일` : x.kind === "del" ? `(${hit.kind}) 지우기: ${hit.text.slice(0, 160)}` : `(${hit.kind}) ${hit.text.slice(0, 120)}\n→ ${x.text.slice(0, 300)}`;
+    const go = async () => {
+      let ok = false;
+      await M.store.updateFolder(cur.chaId, cur.chatId, (fo) => {
+        if (x.kind === "cycle") { const r = editCycleDoc(fo.wiki, doc0.id, (st) => editCycleDay(st, { day: x.day, length: x.length })); if (r.changed.length) { fo.wiki = r.scope; ok = true; } }
+        else ok = applyFix(fo, hit, x);
+      });
+      say(ok ? "반영했어요! 기록장에 저장됐어요." : x.kind === "cycle" ? "주기를 고칠 수 없어요(이야기 날짜가 아직 없거나 임신 중이에요)." : "이미 바뀌었거나 찾을 수 없어서 못 고쳤어요.");
+    };
+    box.append(h("b", null, "✎ 기억 고치기"), h("div", { style: "white-space:pre-wrap" }, what), h("div", { style: "display:flex;gap:6px" },
+      btn("반영", { kind: "primary", size: "sm", onClick: () => go().catch((e) => say(String(e?.message ?? e))) }), btn("취소", { size: "sm", onClick: () => say("취소했어요.") })));
+    return box;
+  }
   input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(); } });
   const sendBtn = btn("묻기", { kind: "primary", onClick: ask });
   if (question) setTimeout(ask, 0);
@@ -96,5 +119,5 @@ export async function openAsk(ctx, { question = "", host = null } = {}) {
     modeSeg, log, h("div", { class: "rb-ask-in" }, input, sendBtn),
     h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, h("small", { class: "rb-muted" }, "묻는 모델"),
       segmented([["submodel", "보조 모델"], ["model", "메인 모델"], ["dusk", "Dusk 설정"]], model, (v) => { model = v; try { api.pluginStorage?.setItem?.(MODEL_KEY, v); } catch { /* 이번만 */ } }, "묻는 모델"),
-      h("small", { class: "rb-muted" }, "질문마다 1번 호출 · ‘기억에서 찾기’는 이 채팅의 기록·위키를 보고, 부탁하면 위키도 고쳐요."))));
+      h("small", { class: "rb-muted" }, "질문마다 1번 호출 · ‘기억에서 찾기’는 이 채팅의 기록·위키를 보고, 부탁하면 위키·기록·장면·월경 주기도 고쳐요(반영을 눌러야 저장)."))));
 }

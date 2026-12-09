@@ -120,3 +120,24 @@ test("큰 커스텀 애드온(2MB 넘음)도 불러오고 그대로 내보낸다
   assert.equal((await A.importCustom(code)).id, "big"); assert.ok(A.runningCustom("big"));
   assert.equal((await A.exportCustom("big")).code.length, code.length);
 });
+
+// 12-09 신고 #129: 커스텀 애드온이 기기 저장소에만 있어 PC·모바일이 서로 못 봤다 → 리스 저장 데이터(pluginStorage, 동기화)에 둔다
+test("커스텀 애드온은 동기화 저장소에 두고, 예전 기기 저장소의 것은 옮긴다", async () => {
+  const mkKv = () => { const kv = new Map(); return { kv, s: { getItem: async (k) => kv.get(k) ?? null, setItem: async (k, v) => { kv.set(k, v); }, removeItem: async (k) => { kv.delete(k); } } }; };
+  const ext = { add: () => () => {}, get: () => null };
+  const L = mkKv(), S = mkKv();   // L: 이 기기 저장소, S: 리스 저장 데이터(동기화)
+  globalThis.__hits = [];
+  // 예전 버전이 기기 저장소에 넣어 둔 커스텀 애드온
+  L.kv.set(CUSTOM_INDEX_KEY, JSON.stringify({ old1: { id: "old1", name: "옛 것", version: "1.0.0", on: false } }));
+  L.kv.set("dusk.addon.custom.code.old1", addon("old1", "1.0.0"));
+  const pc = createAddons({ getLocalPluginStorage: () => L.s, pluginStorage: S.s }, { core: "2.1.0", importer, fetcher: async () => null, ctx: { ext, app: { toast: () => {} } }, log: () => {} });
+  assert.ok((await pc.customs()).old1, "옛 것이 보인다");
+  assert.ok(S.kv.get("dusk.addon.custom.code.old1"), "동기화 저장소로 옮김");
+  await pc.importCustom(addon("pcmade", "1.0.0"));
+  assert.ok(JSON.parse(S.kv.get(CUSTOM_INDEX_KEY)).pcmade, "새로 만든 것도 동기화 저장소에");
+  // 다른 기기(모바일): 기기 저장소는 비어 있고 리스 저장 데이터만 같다
+  const M = mkKv();
+  const mobile = createAddons({ getLocalPluginStorage: () => M.s, pluginStorage: S.s }, { core: "2.1.0", importer, fetcher: async () => null, ctx: { ext, app: { toast: () => {} } }, log: () => {} });
+  const got = await mobile.customs(); assert.ok(got.pcmade && got.old1, "모바일에서도 보인다");
+  assert.ok((await mobile.exportCustom("pcmade")).code.includes("pcmade"), "코드도 읽힌다");
+});

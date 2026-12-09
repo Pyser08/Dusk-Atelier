@@ -413,9 +413,32 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
   }
 
   // ── 커스텀 애드온(2.1.0) ──
-  const getCustomIndex = async () => { try { const v = await store.getItem(CUSTOM_INDEX_KEY); return v && typeof v === "object" ? v : typeof v === "string" && v ? JSON.parse(v) : {}; } catch { return {}; } };
+  // 12-09 신고 #129: 커스텀 애드온이 기기 저장소(getLocalPluginStorage)에만 있어 PC에서 만든 건 PC에서만, 모바일에서 만든 건 모바일에서만 보였다.
+  // → 목록·코드를 리스 저장 데이터(pluginStorage, 동기화·백업됨)에 둔다. 예전 기기 저장소의 것은 처음 읽을 때 옮긴다(기기 쪽은 지우지 않음).
+  const synced = () => (usable(api.pluginStorage) ? api.pluginStorage : null);
+  const cstore = {
+    getItem: async (k) => { const s = synced(); return s ? s.getItem(k) : store.getItem(k); },
+    setItem: async (k, v) => { const s = synced(), t = typeof v === "string" ? v : JSON.stringify(v); return s ? s.setItem(k, t) : store.setItem(k, t); }
+  };
+  const ccode = async (k) => { const v = await cstore.getItem(k); return v || store.getItem(k); };
+  const cremove = async (k) => { const s = synced(); try { if (s) await (typeof s.removeItem === "function" ? s.removeItem(k) : s.setItem(k, "")); } catch { /* 없으면 그만 */ } try { await store.removeItem(k); } catch { /* 없으면 그만 */ } };
+  let cmigrated = null;
+  const migrateCustom = () => (cmigrated ??= (async () => {
+    if (!synced()) return;
+    let local = {}; try { const v = await store.getItem(CUSTOM_INDEX_KEY); local = v && typeof v === "object" ? v : typeof v === "string" && v ? JSON.parse(v) : {}; } catch { local = {}; }
+    const ids = Object.keys(local); if (!ids.length) return;
+    let cur = {}; try { const v = await cstore.getItem(CUSTOM_INDEX_KEY); cur = v && typeof v === "object" ? v : typeof v === "string" && v ? JSON.parse(v) : {}; } catch { cur = {}; }
+    let moved = 0;
+    for (const id of ids) {
+      if (cur[id] && cmpVer(String(cur[id].version ?? "0"), String(local[id].version ?? "0")) >= 0) continue;
+      const code = await store.getItem(CCODE(id)); if (!code) continue;
+      await cstore.setItem(CCODE(id), code); cur[id] = { ...local[id] }; moved++;
+    }
+    if (moved) { await cstore.setItem(CUSTOM_INDEX_KEY, cur); log(`커스텀 애드온 ${moved}개를 동기화 저장소로 옮겼어요`); }
+  })().catch((e) => log(`커스텀 애드온 옮기기 실패 ${e?.message ?? e}`)));
+  const getCustomIndex = async () => { await migrateCustom(); try { const v = await cstore.getItem(CUSTOM_INDEX_KEY); return v && typeof v === "object" ? v : typeof v === "string" && v ? JSON.parse(v) : {}; } catch { return {}; } };
   let csaving = Promise.resolve();
-  const setCustomIndex = (fn) => { const run = csaving.then(async () => { const idx = await getCustomIndex(); fn(idx); await store.setItem(CUSTOM_INDEX_KEY, idx); return idx; }); csaving = run.catch(() => {}); return run; };
+  const setCustomIndex = (fn) => { const run = csaving.then(async () => { const idx = await getCustomIndex(); fn(idx); await cstore.setItem(CUSTOM_INDEX_KEY, idx); return idx; }); csaving = run.catch(() => {}); return run; };
   // 코드를 불러와 meta를 읽어 본다(activate는 부르지 않는다). 결과: { meta, mod, code, exists? }
   async function inspectCustom(code) {
     if (typeof code !== "string" || !code.trim()) throw new Error("빈 파일이에요");
@@ -433,7 +456,7 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
     const { meta, mod } = await inspectCustom(code);
     const had = (await getCustomIndex())[meta.id];
     if (running.has(RUN(meta.id))) await stop(RUN(meta.id));
-    await store.setItem(CCODE(meta.id), code);
+    await cstore.setItem(CCODE(meta.id), code);
     const on = had ? had.on !== false : true;
     await setCustomIndex((idx) => { idx[meta.id] = { ...meta, on, at: now(), size: code.length }; });
     if (on) {
@@ -448,7 +471,7 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
     if (!cur) return;
     await setCustomIndex((idx) => { idx[id] = { ...idx[id], on, error: undefined }; });
     if (on) {
-      try { await start(id, await store.getItem(CCODE(id)), cur.version, { custom: true, name: cur.name }); }
+      try { await start(id, await ccode(CCODE(id)), cur.version, { custom: true, name: cur.name }); }
       catch (e) { await setCustomIndex((idx) => { idx[id] = { ...idx[id], on: false, error: String(e?.message ?? e) }; }); emit(); throw e; }
     } else await stop(RUN(id));
     emit();
@@ -456,13 +479,13 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
   async function removeCustom(id) {
     await stop(RUN(id));
     await setCustomIndex((idx) => { delete idx[id]; });
-    await store.removeItem(CCODE(id));
+    await cremove(CCODE(id));
     emit();
   }
   // 내보내기: { name: 파일 이름, code }
   async function exportCustom(id) {
     const cur = (await getCustomIndex())[id];
-    const code = await store.getItem(CCODE(id));
+    const code = await ccode(CCODE(id));
     if (!cur || typeof code !== "string") throw new Error("저장된 코드가 없어요");
     return { name: customFileName(cur), code };
   }
@@ -471,7 +494,7 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
     for (const [id, v] of Object.entries(idx)) {
       if (v.on === false || running.has(RUN(id))) continue;
       if ((v.requires ?? []).some((r) => !running.has(r) && !running.has(RUN(r)))) { log(`커스텀 ${id}: 필요한 애드온(${v.requires.join(", ")})이 켜져 있지 않아요`); continue; }
-      try { await start(id, await store.getItem(CCODE(id)), v.version, { custom: true, name: v.name }); }
+      try { await start(id, await ccode(CCODE(id)), v.version, { custom: true, name: v.name }); }
       catch (e) { log(`커스텀 ${id} 시작 실패 ${e?.message ?? e}`); await setCustomIndex((x) => { if (x[id]) x[id] = { ...x[id], on: false, error: String(e?.message ?? e) }; }); }
     }
   }

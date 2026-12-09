@@ -54,7 +54,10 @@ export function costOf(r, price) {
   // 2.4.1: 캐시 쓰기(앤트로픽 등은 입력값의 1.25배)로 더 낸 값을 빼야 진짜 아낀 값이다. 읽기가 적고 쓰기가 많으면 음수(더 냄).
   const saved = P.prompt != null && P.cacheRead != null ? cached * (P.prompt - P.cacheRead) - cw * ((P.cacheWrite ?? P.prompt) - P.prompt) : null;
   const reported = Number.isFinite(r?.cost);
-  return { input: est.input, output: est.output, total: reported ? r.cost : sum, estimate: sum, saved, reported, model: P.id ?? null, outTok };
+  // 12-09 신고 #120: 실제 값(OpenRouter)이 있는데 내역은 가격표 어림이라 합이 안 맞았다(내부 이름 gemini-4-hydrogen 등은 가격표가 틀리기 쉬움)
+  // → 내역·아낀 값을 실제 합계에 맞춰 같은 비율로 줄이거나 늘린다(비율은 가격표, 합계는 실제)
+  const f = reported && sum > 0 ? r.cost / sum : 1;
+  return { input: est.input != null ? est.input * f : null, output: est.output != null ? est.output * f : null, total: reported ? r.cost : sum, estimate: sum, saved: saved != null ? saved * f : null, reported, model: P.id ?? null, outTok };
 }
 export function money(v) {
   if (!Number.isFinite(v)) return "-";

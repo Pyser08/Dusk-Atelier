@@ -70,7 +70,7 @@ test("주입기: 두 번째 요청부터 기억이 맨 뒤 user 글로, 저장 �
   const inj = createMemoryInjector(api, { store, log: () => {} }), base = [S("본문"), ...msgs.map((x) => (x.role === "user" ? U(x.data) : A(x.data)))];
   const one = await inj.beforeRequest(base, "model"); assert.equal(one.at(-1).role, "system"); assert.ok(one.at(-1).content.startsWith("[Dusk Memory"));
   sent = [{ url: G, body: JSON.stringify(one), response: "", timestamp: Date.now() }]; await new Promise((r) => setTimeout(r, 5));
-  const two = await inj.beforeRequest(base, "model"); assert.equal(two.at(-1).role, "user"); assert.equal(two.at(-1).content, tagged("note", one.at(-1).content));
+  const two = await inj.beforeRequest(base, "model"); assert.equal(two.at(-1).role, "user"); assert.equal(two.at(-1).content, tagged("note", one.at(-1).content) + "\n" + LAYOUT);
   const again = await inj.beforeRequest(two, "model"); assert.equal(again.filter((x) => x.content.includes("[Dusk Memory")).length, 1); assert.equal(again.length, two.length);
   assert.equal(JSON.stringify(chat), before); assert.equal((await inj.beforeRequest(base, "submodel")), base);
 });
@@ -149,7 +149,7 @@ test("실기기 모양(OpenAI 호환, 12-01): 본문의 모델 이름으로 Gemi
   // 앞쪽에 user 역할 프롬프트가 있는 프리셋: 위키가 5번째 칸에 들어가던 모양
   const turn = (n) => { let m = [S("[Dusk Time]\nRule"), S("p1"), S("p2"), U("--- <Write Principles> 고정"), S("고정 로어 ".repeat(50)), ...hist(n).slice(2)]; m = replaceWikiMarker(m, W(n)); const at = m.findIndex((x) => x.content === "U1"); m.splice(at, 0, S(`[Dusk · module images]\n장면 ${n}`)); return insertBlock(m, `[Dusk Memory]\n기억 ${n}`, "end"); };
   const flat = (m) => m.map((x) => `<${x.role}>${x.content}`).join(""), common = (f) => { const a = flat(f(turn(5))), b = flat(f(turn(6))); let k = 0; while (a[k] === b[k]) k++; return b.slice(0, k); };
-  assert.ok(!common((m) => m).includes("Write Principles")); assert.ok(common(fitGemini).includes("A4")); const out = fitGemini(turn(5)); assert.equal(out.length, turn(5).length + 1, "목차 한 칸"); assert.equal(out.at(-2).content, "U5");
+  assert.ok(!common((m) => m).includes("Write Principles")); assert.ok(common(fitGemini).includes("A4")); const out = fitGemini(turn(5)); assert.equal(out.length, turn(5).length, "목차는 칸을 늘리지 않는다(12-08)"); assert.ok(out.findIndex((x) => String(x.content).includes(LAYOUT)) > out.findIndex((x) => x.content === "A4"), "목차는 대화 뒤쪽(앞부분 캐시 그대로)"); assert.equal(out.at(-2).content, "U5");
   for (const t of ["module images", "RISUPOT_WIKI", "[Dusk Memory"]) assert.equal(out.filter((x) => x.content.includes(t)).length, 1, t);
   const again = untail(out); assert.ok(!again.some((x) => x.content.includes("RISUPOT"))); assert.equal(again.filter((x) => x.content.includes("module images")).length, 1);
   const h = host({ url }); h.api.getFetchLogs = async () => [{ ...L("google/gemini-3.8-flash"), timestamp: h.t }]; await h.g.apply(req(), {}, "c"); await new Promise((r) => setTimeout(r, 2)); assert.equal((await h.g.apply(req(), {}, "c")).at(-1).role, "user");
@@ -166,7 +166,7 @@ test("위키를 두 번 넣거나 뺀 뒤에 남는 빈 system 칸이 앞부분�
   const twice = replaceWikiMarker(replaceWikiMarker(base(6), W(1)), W(2)), gone = replaceWikiMarker(replaceWikiMarker(base(6), W(1)), "");
   assert.ok(twice.some((x) => x.role === "system" && !x.content), "재현: 빈 칸이 남는다"); const before = JSON.stringify(twice);
   for (const m of [twice, gone]) { const a = flat(fitGemini(base(5))), b = flat(fitGemini(m)); let k = 0; while (a[k] === b[k]) k++; assert.ok(b.slice(0, k).includes("A4"), b.slice(k, k + 40)); assert.ok(!fitGemini(m).some((x) => x.role === "system" && !x.content)); }
-  assert.equal(JSON.stringify(twice), before); assert.ok(fitGemini([...base(2), img]).includes(img), "그림이 든 칸은 그대로"); const same = base(3); assert.deepEqual(fitGemini(same, { label: false }), same); assert.equal(fitGemini(same).filter((x) => x.content === LAYOUT).length, 1);
+  assert.equal(JSON.stringify(twice), before); assert.ok(fitGemini([...base(2), img]).includes(img), "그림이 든 칸은 그대로"); const same = base(3); assert.deepEqual(fitGemini(same, { label: false }), same); assert.ok(fitGemini(same).filter((x) => String(x.content).includes(LAYOUT)).length <= 1); assert.ok(!fitGemini(same).some((x) => x.content === LAYOUT), "맨 앞 목차 칸 없음(12-08)");
 });
 test("새로고침 대비: Gemini 판정·이어붙이기 기록을 채팅별로 저장해 새 인스턴스 첫 요청부터 맞춘다", async () => {
   const kv = new Map(), G4 = G.replace("gemini-3.8-flash", "gemini-4-hydrogen"); let t = 1e6;
