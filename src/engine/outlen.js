@@ -40,14 +40,18 @@ export function outLenTail(v, prevLen = 0) {
   }
   return `${OUTLEN_TAIL} Reminder: this reply's visible body must be ${rangeOf(r)} (${paraHint(r)}), reasoning excluded.${fb}`;
 }
-const isOurs = (m) => m?.role === "system" && (textOf(m).startsWith(OUTLEN_MARK) || textOf(m).startsWith(OUTLEN_TAIL));
-// 맨 앞(0번)에 system 한 칸 + 마지막 내 말 바로 앞에 다짐 한 칸. 예전에 넣은 우리 칸은 빼고 다시 넣는다
+// 12-10 캐시 깨짐(2.4.10 신고: 프리픽스 13% 고정): 끝 다짐을 system 칸으로 넣었더니, system 글을 모두 맨 앞 systemInstruction으로 모으는 Gemini 연결에서
+// 매 턴 바뀌는 피드백(직전 글자 수)이 시스템 프롬프트 끝에 붙어 대화 전체가 매 턴 캐시를 잃었다 → 끝 다짐은 user 칸으로 넣는다(제자리에 남음).
+const isOurs = (m) => (m?.role === "system" && textOf(m).startsWith(OUTLEN_MARK)) || ((m?.role === "system" || m?.role === "user") && textOf(m).startsWith(OUTLEN_TAIL));
+// 캐시 맞춤이 옮겨 둔 Dusk 글([System · Dusk]…, [Dusk …])은 '내 말'로 치지 않는다
+const isRealUser = (m) => m?.role === "user" && !/^\s*\[(?:System · Dusk|Dusk)\b/.test(textOf(m));
+// 맨 앞(0번)에 system 한 칸 + 마지막 내 말 바로 앞에 다짐 한 칸(user). 예전에 넣은 우리 칸은 빼고 다시 넣는다
 export function insertOutLen(messages, v) {
   const list = (Array.isArray(messages) ? messages : []).filter((m) => !isOurs(m));
   const t = outLenText(v); if (!t) return list;
   let lastUser = -1, lastAi = -1;
-  for (let i = list.length - 1; i >= 0; i--) { if (lastUser < 0 && list[i]?.role === "user") lastUser = i; if (list[i]?.role === "assistant" && (lastUser < 0 || i < lastUser)) { lastAi = i; break; } }
-  const tail = { role: "system", content: outLenTail(v, lastAi >= 0 ? bodyLen(textOf(list[lastAi])) : 0) };
+  for (let i = list.length - 1; i >= 0; i--) { if (lastUser < 0 && isRealUser(list[i])) lastUser = i; if (list[i]?.role === "assistant" && (lastUser < 0 || i < lastUser)) { lastAi = i; break; } }
+  const tail = { role: "user", content: outLenTail(v, lastAi >= 0 ? bodyLen(textOf(list[lastAi])) : 0) };
   const out = [{ role: "system", content: t }, ...list];
   if (lastUser < 0) return [...out, tail];
   out.splice(lastUser + 1, 0, tail);
