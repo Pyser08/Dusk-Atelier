@@ -1,3 +1,9 @@
+## [커밋만] 12-09 캐시 깨진 줄 바로 보기 · 직전 턴 비교 · plugin:// 기록 (fix/cache-stability, 미배포)
+- WIP(gen4tail 판정·프로바이더 안내) 시험 통과 확인.
+- `engine/cachebreak.js`: breakMap(직전·이번 parseRequest) → 칸별 상태(같음·여기서 깨짐·바뀜·새로·빠짐·같음(캐시 밖)), 깨진 칸 안의 같은 앞부분까지 '이어지는 선'에 셈, 깨진 줄(줄 번호·글자 자리·앞 2줄·뒤 2줄, 이전/이번 바뀐 글자 표시). breakHtml(인라인 스타일) — ⚡ 상자 '상세 정보' 맨 위와 고급 → 캐시 진단 각 줄에. gemtail read가 out.brk로 넘김(기억에만, 저장 안 함). 목업 확인: docs/mockups/cache-break.html.
+- `engine/gemtail.normLog`: 리스바드 `plugin://<이름>` 기록(requestBody·inputTokens·cachedTokens)을 일반 기록 모양으로. 원본 리스·포켓리스는 아직 확인 못 함.
+- tests/cachebreak(3). 전체 npm test 통과.
+
 ## [진행 · 맥으로 옮김] 12-09 fix/cache-stability 이어서 할 일
 - 마지막 커밋(WIP)의 ⚡ 상자 Gemini 4 남은 끝부분 판정(engine/cacheview gen4Rest·GEN4_SLACK, reqdiff restRatio)·프로바이더 안내(UNREAD_WHY.plugin, gemtail viaPlugin)는 **시험·빌드 아직 안 돌림** → 먼저 `npm test`, 관련: tests/cacheview.test.js 끝.
 - 다음 할 일: RisuBard는 플러그인 프로바이더 요청을 `plugin://<이름>` 요청 기록으로 남김(inputTokens·cachedTokens·requestBody 칸, 유미·컵케이크가 usage.cachedTokens를 돌려줌) → readLogs가 이 칸을 읽게. 원본 리스·포켓리스는 남는지 확인 필요.

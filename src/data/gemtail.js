@@ -1,6 +1,7 @@
 // Gemini 캐시 맞춤 런타임 (11-30): 플러그인은 모델 이름을 볼 수 없어, 호스트 요청 기록의 주소로 이 채팅이 Gemini로 가는지 안다(fetchLogs 권한, 사용자 결정).
 // 요청을 막지 않는다: 확인은 최대 1.5초만 기다리고, 권한 창은 요청 길에서 기다리지 않는다. 거절·실패면 요청 그대로.
 import { parseRequest, diffParsed, diffHoisted, layoutOf } from "../engine/reqdiff.js";
+import { breakMap } from "../engine/cachebreak.js";
 import { createVolatile, shiftVolatile, keyedLoreKeys } from "../engine/volatile.js";
 const GEN4_RE = /(^|\/)gemini-4|hydrogen|argon|carbon|neon/i;
 import { fitGemini, readLogs, needleOf, wikiStay, withDuskSent, addLayout, msgModelOf, PROVIDER_PLUGIN_RE } from "../engine/gemtail.js";
@@ -233,7 +234,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       const { body, at: _at, ...out } = r;
       if (r.input > 0) {
         const p = parseRequest(body), hist = (st.hist ??= []);
-        out.diff = diffParsed(hist.at(-1)?.p, p); out.hoist = diffHoisted(hist.at(-1)?.p, p); out.layout = layoutOf(p);
+        out.diff = diffParsed(hist.at(-1)?.p, p); out.hoist = diffHoisted(hist.at(-1)?.p, p); out.layout = layoutOf(p); try { out.brk = breakMap(hist.at(-1)?.p, p); } catch { out.brk = null; }
         out.prevProvider = hist.at(-1)?.provider ?? "";
         out.older = hist.slice(0, -1).map((h) => ({ ago: sentAt - h.at, d: diffParsed(h.p, p) })).filter((x) => x.d).map((x) => ({ ago: x.ago, ratio: x.d.ratio, tokRatio: x.d.tokRatio }));
         if (p && hist.at(-1)?.at !== sentAt) { hist.push({ at: sentAt, p, provider: r.info?.provider ?? "" }); if (hist.length > 4) hist.shift(); }

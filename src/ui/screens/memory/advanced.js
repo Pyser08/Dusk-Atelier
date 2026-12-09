@@ -1,6 +1,7 @@
 // 기억 탭 고급 모드: 리수폿에서 온 세부 기능(추가 프롬프트·관찰자·페르소나 이름·흐름 세부·Hypa 참고·실행 기록·내보내기)을 한곳에 모았다.
 // 고급 모드를 켜야만 보인다(index.settings.flow.advanced). 값은 리수폿 설정 저장소(`M.flow.settings()`)에 바로 저장한다.
 import { cacheText, diffLines, verdict } from "../../../engine/cacheview.js";
+import { breakHtml } from "../../../engine/cachebreak.js";
 import { openRecovery } from "./recovery.js";
 import { openWikiLog } from "./wikilog.js";
 import { scopeChip, tracked } from "./settingstools.js";
@@ -61,7 +62,7 @@ function cacheDiag(ctx) {
   const paint = () => {
     const view = ctx.memory?.cacheView, real = view?.list?.() ?? [];
     if (view?.needed?.() || real.length) tools.hidden = false;
-    if (real.length) return replace(box, [...real].reverse().slice(0, 20).map((r) => { const x = view.detail?.(r.id); return h("details", { class: "rb-card rb-mem-cacherow" }, h("summary", null, h("b", null, `${new Date(r.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${cacheText(r)}`), h("span", { class: "rb-muted" }, ` · ${x ? verdict(r, x)[1] : "새로고침 전 기록"}`)), ...(x ? diffLines(r, x).map((t) => h("div", { class: "rb-muted", style: "word-break:break-word" }, t)) : [])); }));
+    if (real.length) return replace(box, [...real].reverse().slice(0, 20).map((r) => { const x = view.detail?.(r.id); return h("details", { class: "rb-card rb-mem-cacherow" }, h("summary", null, h("b", null, `${new Date(r.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${cacheText(r)}`), h("span", { class: "rb-muted" }, ` · ${x ? verdict(r, x)[1] : "새로고침 전 기록"}`)), ...(x?.brk ? [(() => { const el = h("div", { class: "rb-mem-cachebreak", style: "margin:6px 0" }); el.innerHTML = breakHtml(x.brk, r.input); return el; })()] : []), ...(x ? diffLines(r, x).map((t) => h("div", { class: "rb-muted", style: "word-break:break-word" }, t)) : [])); }));
     if (view?.needed?.()) return replace(box, note(view.denied() ? "요청 기록 권한을 거절해서 볼 수 없어요. 리스의 플러그인 설정에서 Dusk의 권한 응답을 초기화하면 다시 물어요." : "아직 읽은 값이 없어요. 장기기억을 켜고 요청 기록 권한을 허용한 뒤 채팅을 보내면, 모델이 알려 준 실제 캐시 토큰이 턴마다 보여요."));
     const log = typeof ctx.turnInfo?.cacheLog === "function" ? ctx.turnInfo.cacheLog() : null;
     if (!log) return replace(box, note("이 버전의 Dusk 본체에서는 볼 수 없어요. 본체를 업데이트해 주세요."));

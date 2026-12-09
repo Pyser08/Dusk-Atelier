@@ -157,8 +157,16 @@ export function docTokens(res) {
   return pick("DOCUMENT") ?? pick("IMAGE");
 }
 // needUsage: 토큰이 적힌 기록만(표시용). 판정만 할 땐 false — 순정 RisuAI는 스트리밍 응답을 기록하지 않는다(신고 #54)
+// 12-09 리스바드는 플러그인 프로바이더 요청을 plugin://<이름> 기록으로 남긴다(requestBody·inputTokens·cachedTokens) → 일반 기록 모양으로
+export function normLog(l) {
+  if (!l || !/^plugin:\/\//i.test(String(l.url ?? ""))) return l;
+  const body = l.body ?? (typeof l.requestBody === "string" ? l.requestBody : l.requestBody != null ? JSON.stringify(l.requestBody) : "");
+  const inp = Number(l.inputTokens ?? l.usage?.inputTokens), cac = Number(l.cachedTokens ?? l.usage?.cachedTokens);
+  const response = usageIn(l.response).input != null || !Number.isFinite(inp) ? l.response : JSON.stringify({ usage: { prompt_tokens: inp, cached_tokens: Number.isFinite(cac) ? cac : 0 } });
+  return { ...l, body, response, plugin: true };
+}
 export function readLogs(logs, since = 0, until = Infinity, needle = "", first = !!needle, needUsage = first) {
-  let best = null, seen = 0;
+  let best = null, seen = 0; logs = Array.isArray(logs) ? logs.map(normLog) : logs;
   // 신고 #99: 원본 RisuAI 요청 기록엔 시각(timestamp)이 없다 → 예전엔 모두 걸러져 아무것도 못 찾았다. 시각이 없으면 시각 조건은 건너뛰고(기록은 최신순) 처음 맞는 것을 고른다
   const inTime = (l) => { const t = Number(l.timestamp); return !Number.isFinite(t) || (t >= since && t < until); };
   for (const l of Array.isArray(logs) ? logs : []) if (l && inTime(l) && String(l.body ?? "").includes(needle || MARKER) && !/\/cachedContents$/.test(String(l.url ?? "")) && ++seen && (!needUsage || usageIn(l.response).input != null || Number(l.status) >= 400) && (!best || (first ? l.timestamp < best.timestamp || (needUsage && usageIn(best.response).input == null) : l.timestamp > best.timestamp))) best = l;
