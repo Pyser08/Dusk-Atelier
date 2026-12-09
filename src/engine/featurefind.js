@@ -56,6 +56,7 @@ export const FEATURES = [
   { t: "지난 대화 분석에 함께 기록", k: "백필 backfill 인물 위키 함께 기본 성격 성인 프로필", path: `${M} › 설정 › 기록`, tab: "memory", mem: MSET, find: "지난 대화 분석에", addon: "memory" },
   { t: "자른 자리에 줄거리 남기기", k: "옛 대화 자르기 빼기 줄거리 하이파 요약 Past Events Story So Far", path: `${M} › 설정 › 비용·속도`, tab: "memory", mem: MSET, find: "자른 자리에 줄거리", addon: "memory" },
   { t: "지난 대화 분석 속도 (묶음 크기·동시 처리)", k: "백필 backfill 묶음 크기 동시 처리 병렬 빠르게 429", path: `${M} › 설정 › 기록`, tab: "memory", mem: MSET, find: "지난 대화 분석 속도", addon: "memory" },
+  { t: "기록 고치기 (모든 기록 직접 고치기)", k: "기록 고치기 수정 편집 직접 고치기 모든 기록 칸별 인물별 감정 호칭 추억 갈등 오해 목표 장면 잠금 자동 기록 덮지 않게 위키 편집 모드 카드 고치기 원본 JSON", path: `${M} › 도구 › 기록 고치기 · 인물 위키 › ✎ 기록 고치기 · 편집 모드`, tab: "memory", mem: { page: "home" }, addon: "memory", find: "기록 고치기" },
   { t: "인물 위키 (인물·상황·시간선)", k: "인물 위키 wiki 문서 인물 정보 상황 시간선 타임라인 장면 기록 보기 성격 기본 성격 6축 10축 성향 레이더 성격 한 줄 연애 모순 호감 관계 종류 감정", path: `${M} › 채팅 고르기 › 기록 보기`, tab: "memory", mem: { page: "home" }, addon: "memory" },
   { t: "세계 (장소·물건·세력·목표·소문·캘린더)", k: "세계 장소 물건 아이템 선물 세력 조직 가문 목표 진척 소문 전해 들은 말 누가 누구에게 정보 퍼짐 캘린더 달력 생일 기념일 약속 특별한 날", path: `${M} › 설정 › 기록 › 세계 탭 (켜면 기록 보기에 생겨요)`, tab: "memory", mem: MSET, find: "세계 탭 (장소·물건·세력·목표·소문)", addon: "memory" },
   { t: "나 위키 문서 자동 만들기", k: "나 위키 페르소나 문서 유저 플레이어 내 문서 자동 만들기 user persona", path: `${M} › 설정 › 기억할 것 › 나 위키 문서 자동 만들기`, tab: "memory", mem: MSET, find: "나 위키 문서 자동 만들기", addon: "memory" },

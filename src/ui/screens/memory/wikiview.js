@@ -29,6 +29,7 @@ import { liveScope } from "./advanced.js";
 import { castOfCard, modulesOf } from "../../../data/castlore.js";
 import { strangers } from "../../../engine/castfilter.js";
 import { personTabs } from "./personv2.js";
+import { openEditAll, wikiEditMode, WIKI_EDIT_CSS } from "./editall.js";
 import { AXIS_META, axisBand } from "../../../engine/axismeta.js";
 import { removePairMemory, removePairWiki, promoteAlias } from "../../../engine/relremove.js";
 
@@ -346,7 +347,13 @@ function personPage(env, r, docs, commit) {
   // 2.4.0 위키 연결: 이 인물과 엮인 인물·장소·물건·세력·목표·소문
   // 2.4.0 목업: 연결 상자는 캐릭터 카드 위가 아니라 인물 위키 › 목표 탭 '🔗 연결된 항목'(같은 내용). 예전 배치(B4 아님)에서만 위에 둔다
   const links = wkLayoutOf(mem(ctx)) === "B4" ? null : linkBox(env.folder, "person", doc?.title ?? r.name, (x) => goLink(ctx, x, { redraw: env.redraw }));
-  return h("div", { class: "rb-wk-page" }, links, personTabs(env, { r, doc, p, removeRelation, header: h("span", { class: "rb-mem-rowact" }, doc && ed ? importantBtn() : null, ed ? btn("이름·별칭 고치기", { size: "sm", id: "rb-wk-rename", title: "대표 이름을 풀네임으로 바꾸거나 별칭을 고쳐요", onClick: () => renameDialog().catch(fail(ctx)) }) : null, p && env.backend?.id === "local" ? btn("⏳ 회귀", { size: "sm", title: "이 인물만 기억을 안고 처음으로 돌아간 새 채팅을 만들어요", onClick: () => regressFrom(env, r.pk).catch(fail(ctx)) }) : null,
+  // 12-10 기록 고치기(사용자 요청): 이 인물이 들어간 모든 기록을 한 창에서 · 편집 모드를 켜면 카드마다 그 카드 기록 고치기
+  const editCur = { chaId: env.bot.id, chatId: env.chatItem.id };
+  const openEdit = (cats, title) => openEditAll(ctx, ctx.memory, editCur, { person: r.name, cats, title: cats ? `기록 고치기 · ${title}` : undefined }).then(() => (env.redrawView ?? env.redraw)()).catch(fail(ctx));
+  const mm = mem(ctx), editOn = !!mm.wkEdit && env.backend?.id === "local";
+  const editBtns = env.backend?.id === "local" ? [btn("✎ 기록 고치기", { size: "sm", id: "rb-wk-editall", title: "이 인물이 들어간 모든 기록(감정·호칭·추억·갈등·목표·몸 상태·위키 문서…)을 한 창에서 고쳐요", onClick: () => openEdit(null) }),
+    btn(editOn ? "편집 모드 끄기" : "편집 모드", { size: "sm", kind: editOn ? "primary" : undefined, id: "rb-wk-editmode", title: "켜면 카드마다 ‘기록 고치기’ 버튼이 생겨 그 카드에 쓰인 기록을 바로 고쳐요", onClick: () => { mm.wkEdit = !editOn; (env.redrawView ?? env.redraw)(); } })] : [];
+  const page = h("div", { class: "rb-wk-page" }, editOn ? h("style", null, WIKI_EDIT_CSS) : null, links, personTabs(env, { r, doc, p, removeRelation, header: h("span", { class: "rb-mem-rowact" }, ...editBtns, doc && ed ? importantBtn() : null, ed ? btn("이름·별칭 고치기", { size: "sm", id: "rb-wk-rename", title: "대표 이름을 풀네임으로 바꾸거나 별칭을 고쳐요", onClick: () => renameDialog().catch(fail(ctx)) }) : null, p && env.backend?.id === "local" ? btn("⏳ 회귀", { size: "sm", title: "이 인물만 기억을 안고 처음으로 돌아간 새 채팅을 만들어요", onClick: () => regressFrom(env, r.pk).catch(fail(ctx)) }) : null,
       doc && env.backend?.id === "local" ? btn("📔 일기", { size: "sm", title: "이 인물의 시점으로 최근 일을 한 단락 써서 마지막 응답 맨 아래에 붙여요(AI 1번)", onClick: () => import("./extracards.js").then((x) => x.diaryFromWiki(env, doc)).catch(fail(ctx)) }) : null,
       doc && env.backend?.id === "local" ? btn("↗ 다른 봇으로", { size: "sm", title: "이 인물을 다른 봇의 채팅 기억으로 복사해요", onClick: () => import("./extracards.js").then((x) => x.openMovePerson(env, doc)).catch(fail(ctx)) }) : null, actions), metrics, gauges: () => gaugeRows(env, doc, p),
     info: (go) => infoTab(env, { doc, p, r, ed, profile, groups, commit, nameOf, aiNew, addMetricFlow, editProfileAll, go,
@@ -357,4 +364,6 @@ function personPage(env, r, docs, commit) {
       gauges: () => gaugeRows(env, doc, p), panel: ed && env.advanced ? wikiPanel(env, doc) : null }),
     adult: { cyc: env.cycleOn && doc ? cycleOf(doc) : null, panel: ed && env.advanced && doc ? wikiPanel(env, doc, { adult: true }) : null },
     onLog: buildStory, logBlocks: [manage(), story ? section("story", "이야기 기록", story, null, null, "사건 · 관계 · 상태 · 약속을 한 목록으로 봐요. 항목 오른쪽 ‘수정’으로 고치거나 지워요.") : null] }));
+  if (editOn) wikiEditMode(page, { open: openEdit });
+  return page;
 }
