@@ -1,0 +1,46 @@
+// 12-09 신고 #119(순수): 응답 아래 Dusk 상자(⚡ 캐시·로어북 버튼·주사위·호출·게이지·일기)를 놓을 자리.
+// 리스는 플러그인 표시 훅을 봇 표시 정규식(editdisplay)보다 먼저 돌린다. 봇이 '상태 줄부터 글 끝까지'를 패널로 감싸면
+// 끝에 붙인 Dusk 상자가 패널 안으로 들어가 가로로 끼어들고, 봇 글 칸이 한 글자 너비로 눌렸다(한겨울 봇).
+// → 끝에 붙인 자리가 정규식에 잡히면, 끝에서부터 줄 경계를 올라가며 잡히지 않는 가장 아래 자리(보통 봇 패널 바로 위)에 넣는다.
+// 한 번 중간에 넣었으면 표식(BOX_ANCHOR)을 남겨 다음 상자들도 그 자리에 차례로 쌓는다.
+export const BOX_ANCHOR = "<!--dusk-boxes-->";
+const PROBE = "DUSKBOX";
+const MAX_LINES = 40;
+
+// 리스 정규식 스크립트 → [{ re, out }]. 표시용(editdisplay)만. CBS가 든 패턴·잘못된 패턴은 뺀다.
+export function displayRules(scripts) {
+  const rules = [];
+  for (const s of Array.isArray(scripts) ? scripts : []) {
+    if (!s || s.type !== "editdisplay" || typeof s.in !== "string" || !s.in || s.in.includes("{{")) continue;
+    const raw = String(s.ableFlag ? s.flag ?? "" : "g"), letters = (raw.match(/^[a-z]*/)?.[0] ?? "").replace(/[^imsu]/g, "");
+    try { rules.push({ re: new RegExp(s.in, `g${[...new Set(letters)].join("")}`), out: String(s.out ?? "") }); } catch { /* 자바스크립트로 못 읽는 패턴 */ }
+  }
+  return rules;
+}
+
+// pos에 표식을 넣었을 때 어떤 정규식이든 표식을 포함해 잡으면 true(그 자리에 넣으면 봇 패널 안으로 들어간다)
+export function swallowed(text, pos, rules) {
+  let cur = text.slice(0, pos) + PROBE + text.slice(pos);
+  for (const { re, out } of rules) {
+    const i = cur.indexOf(PROBE); if (i < 0) return true;   // 앞 정규식이 표식을 지움
+    re.lastIndex = 0; let hit = false, n = 0;
+    for (const m of cur.matchAll(re)) { if (++n > 500) break; if (m[0].length && m.index <= i && i < m.index + m[0].length) { hit = true; break; } }
+    if (hit) return true;
+    try { re.lastIndex = 0; cur = cur.replace(re, out); } catch { /* 바꾸기 실패는 무시 */ }
+  }
+  return !cur.includes(PROBE);
+}
+
+// text에 html 상자를 넣은 결과
+export function placeBox(text, html, rules) {
+  const t = String(text ?? ""), h = String(html ?? "");
+  if (!h) return t;
+  if (t.includes(BOX_ANCHOR)) return t.replace(BOX_ANCHOR, h + BOX_ANCHOR);
+  if (!rules?.length || !swallowed(t, t.length, rules)) return t + h;
+  let p = t.length;
+  for (let k = 0; k < MAX_LINES; k++) {
+    p = t.lastIndexOf("\n", p - 1); if (p < 0) break;
+    if (!swallowed(t, p, rules)) return t.slice(0, p) + "\n" + h + BOX_ANCHOR + t.slice(p);
+  }
+  return t + h;   // 어디에 넣어도 잡히면(글 전체를 감싸는 봇) 예전처럼 끝에
+}

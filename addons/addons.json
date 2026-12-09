@@ -52,8 +52,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/provider.js",
-      "sha256": "ba4e82d0b4536d292dadbdae29cea3eb597d6406bcf946078d434279c92a91f1",
-      "size": 164842
+      "sha256": "b3a3d3cd0192e8fce1d598c05e3a8bfbeefb07e0cc2eaf896ef0302c2556178b",
+      "size": 164800
     },
     {
       "id": "chattheme",
@@ -120,7 +120,7 @@
         {
           "v": "1.3.5",
           "date": "2026-12-08",
-          "body": "- Gemini 3 PDF 모드를 켜면 다른 봇의 대화가 끼어들던 문제를 고쳤어요. 플러그인 프로바이더(유미 등)를 쓸 때도 대화 통째 PDF가 붙던 것이 원인이었어요. 이제 요청 기록으로 모델과 연결을 확인한 뒤에만 PDF를 붙이고, 요청 기록에 남지 않는 연결이면 PDF를 멈춰요. 그래서 새 채팅 첫 턴은 PDF 없이 나가고 다음 턴부터 붙어요.\n- 기록 중에 다른 봇으로 옮기면 앞 봇의 기록(나의 월경·인물 후보 등)이 새 봇에 들어가던 문제를 고쳤어요.\n- 레이아웃 안내·장면 상태창·모델 이름 수정이 애드온에도 들어가요."
+          "body": "- Gemini 3 PDF 모드를 켜면 다른 봇의 대화가 끼어들던 문제를 고쳤어요. 플러그인 프로바이더(유미 등)를 쓸 때도 대화 통째 PDF가 붙던 것이 원인이었어요. 유미는 PDF 첨부를 버려서 대화 기록이 통째로 빠진 채 마지막 말만 갔어요. 이제 유미·컵케이크로 만든 응답이 있는 채팅, 프로바이더가 켜져 있는데 연결을 확인하지 못한 새 채팅, 요청 기록에 남지 않는 연결에는 PDF를 붙이지 않아요. 프로바이더를 쓰면 그 프로바이더의 PDF 설정을 켜 주세요.\n- 기록 중에 다른 봇으로 옮기면 앞 봇의 기록(나의 월경·인물 후보 등)이 새 봇에 들어가던 문제를 고쳤어요.\n- 레이아웃 안내·장면 상태창·모델 이름 수정이 애드온에도 들어가요."
         },
         {
           "v": "1.3.4",
@@ -139,8 +139,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "f018ca0540cc42adeb5c895279f7747408f97ef9c7a2a528799a60b60fa187d3",
-      "size": 2716405
+      "sha256": "ceacb20d1d742d9df5bb097b2e9641ec9b3a535fb2803921a103c01004f388e5",
+      "size": 2716244
     },
     {
       "id": "cards",
@@ -176,8 +176,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/cards.js",
-      "sha256": "e8ee164f40cf5e0eb15f7891dd032edaf5aef7ce046be1282fb8192d97c5b494",
-      "size": 683139
+      "sha256": "c9b1cbdfa32deefed53638848a6f72a6969d501a2e125e7ea889f69e5c2ff278",
+      "size": 682624
     },
     {
       "id": "protlink",
@@ -343,8 +343,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/innerthought.js",
-      "sha256": "24321f212320ac0acf247e4a5ddbba5c364b9996876f253a938308a861f1e2ed",
-      "size": 18883
+      "sha256": "06958f9ffcb632d0a970c58a186c322f75aef987125705470af0eec887b0abad",
+      "size": 17769
     }
   ]
 }
