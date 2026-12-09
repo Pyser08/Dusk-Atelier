@@ -125,7 +125,7 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
   memOptions.append(orow("장면 상태창 (응답 아래)", "응답 아래 로어북 버튼 위에 날짜·시간·장소·날씨·등장인물을 날씨에 맞게 움직이는 배경으로 보여 줘요. 날씨 줄을 기록기에 더해요.", inj.scenePanel !== false, (o, v) => { o.scenePanel = v; }, "scenepanel"));
   memOptions.append(orow("분기한 채팅에 기억 이어받기", "채팅을 분기·복사하면 갈라지기 전까지의 기억을 원래 채팅에서 이어받아요(기억이 빈 채팅만). 갈라진 뒤의 기록은 들어오지 않아요.", inj.forkInherit !== false, (o, v) => { o.forkInherit = v; }, "fork"));
   // 요약된 옛 대화 빼고 보내기(2.0.1): 하이파처럼 전체 문맥을 줄인다. 기본 켜짐(끈 사람만 false)
-  memOptions.append(orow("요약된 옛 대화 빼고 보내기", "장기 기억에 이미 정리된 옛 대화는 모델에 보내지 않아 전체 토큰이 줄어요. 최근 대화와 아직 정리 안 된 대화는 그대로 보내요. 매 턴이 아니라 남길 턴만큼 쌓일 때마다 한꺼번에 빼서 그 사이엔 프롬프트 캐시가 그대로 맞아요.", inj.trimOld !== false, (o, v) => { o.trimOld = v; }, "trim"));
+  memOptions.append(orow("옛 대화 30% 자르기", "대화 기록이 한도를 넘으면 장기 기억이 정리한 옛 대화를 잘라 최근 30%만 보내고, 다시 한도에 찰 때까지 그대로 둬요. 자르는 턴만 프롬프트 캐시가 다시 시작돼서, 리스가 매 턴 조금씩 자를 때보다 훨씬 싸요. 아직 정리 안 된 대화는 자르지 않아요.", inj.trimOld !== false, (o, v) => { o.trimOld = v; }, "trim"));
   memOptions.append(orowS("지난 대화 분석에 함께 기록", "지난 대화 분석 때 인물 위키도 함께 채워요. 묶음마다 AI 호출이 1번쯤 더 들어요.", S.backfillExtras !== false, (st, v) => { st.backfillExtras = v; }, "backfill"));
   // 2.2.11 지난 대화 분석 속도: 묶음 크기(한 번에 묻는 AI 응답 수)·동시 처리(요청 한도가 나면 자동으로 줄임)
   const selS = (label, v0, opts, set) => h("select", { class: "rb-input", "aria-label": label, style: "width:auto", onChange: (e) => save((st) => set(st, Number(e.target.value))) }, opts.map(([v, l]) => h("option", { value: v, selected: v === v0 }, l)));
@@ -145,7 +145,7 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
     })().catch(() => {}); }
   memOptions.append(adultSeedRow(ctx));   // 2.2.6 처음 등장 때 성인 항목 무작위로(누르면 설정 창, 기본 꺼짐)
   memOptions.append(genreLoreRow(ctx));   // 0.4.0 성적 취향 장르 로어
-  // 숫자 칸(기억 넣기 토큰·남길 최근 턴)은 맨 아래(2.1.5). 리수폿 일괄 사용은 리수폿 화면에 있어 여기선 뺐다.
+  // 숫자 칸(기억 넣기 토큰·대화 기록 한도)은 맨 아래(2.1.5). 리수폿 일괄 사용은 리수폿 화면에 있어 여기선 뺐다.
   memOptions.append(h("div", { class: "rb-srow rb-mem-tokens", id: "rb-mem-tokens" }, h("span", { class: "t" }, "기억 넣기 토큰", h("small", null, "응답마다 넣는 기억의 양이에요. 목표만큼 채우고, 중요한 게 많으면 상한까지 늘어나요.")),
     h("div", { class: "rb-mem-tokpair", style: "display:flex;gap:8px;flex-wrap:wrap" },
       num("목표(최소)", () => inj.targetTokens ?? 2000, (s, v) => { s.inject ??= {}; s.inject.targetTokens = v; if ((s.inject.capTokens ?? 0) < v) s.inject.capTokens = v; }, { min: 200, max: 100000, step: 100, def: 2000 }),
@@ -161,15 +161,9 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
     replace(budgetRow, h("span", { class: "t" }, "자동 기록 입력 예산", defHint(96000, "토큰"), h("small", null, "인물 위키 자동 기록이 한 번에 읽는 글의 양(토큰)이에요. 기본값이면 충분해요.")), inp);
     budgetRow.hidden = false;
   })().catch(() => {});
-  memOptions.append(h("div", { class: "rb-srow rb-mem-trimkeep", id: "rb-mem-trimkeep" }, h("span", { class: "t" }, "남길 최근 턴", h("small", null, "‘요약된 옛 대화 빼고 보내기’를 켰을 때 이만큼의 최근 대화(내 말 기준)는 늘 그대로 보내요. 두 배가 쌓이면 이만큼으로 한 번에 줄여요. 리스 정보창의 ‘입력 토큰’은 빼기 전 숫자예요. 실제로 줄인 양은 기록에 보여요.")),
-    num("턴", () => inj.trimKeep ?? 10, (s, v) => { s.inject ??= {}; s.inject.trimKeep = v; }, { min: 4, max: 200, step: 1 })));
-  // 12-02 캐시 지키며 빼기·줄거리 블록
-  memOptions.append(orow("캐시가 식었을 때만 빼기", "계속 주고받는 동안엔 옛 대화를 그대로 두고, 잠깐 쉬어 캐시가 이미 사라진 턴에 한꺼번에 빼요. 캐시 손해가 거의 없어요.", inj.trimCold !== false, (i, v) => { i.trimCold = v; }),
-    h("div", { class: "rb-srow rb-mem-trimcold", id: "rb-mem-trimcold" }, h("span", { class: "t" }, "캐시가 식는 시간 · 상한", h("small", null, "앞 요청과 이만큼(분) 떨어지면 식었다고 봐요(Gemini·Claude 기본 5분, Claude 1시간 캐시면 60). 쉬지 않고 계속해도 남길 턴의 이 배수만큼 쌓이면 한 번 빼요.")),
-      h("div", { style: "display:flex;gap:8px;flex-wrap:wrap" },
-        num("분", () => inj.trimColdMin ?? 5, (s, v) => { s.inject ??= {}; s.inject.trimColdMin = v; }, { min: 1, max: 120, step: 1, def: 5 }),
-        num("배", () => inj.trimCap ?? 3, (s, v) => { s.inject ??= {}; s.inject.trimCap = v; }, { min: 2, max: 10, step: 1, def: 3 }))),
-    orow("뺀 자리에 줄거리 남기기", "뺀 옛 대화 대신 장면 요약을 시간순으로 한 덩어리 넣어요(하이파처럼). 빼는 순간에만 바뀌어 캐시를 깨지 않아요. AI 호출은 없어요.", inj.trimStory !== false, (i, v) => { i.trimStory = v; }));
+  memOptions.append(h("div", { class: "rb-srow rb-mem-trimlimit", id: "rb-mem-trimlimit" }, h("span", { class: "t" }, "대화 기록 한도", h("small", null, "‘옛 대화 30% 자르기’가 자르기 시작하는 대화 기록 양(토큰)이에요. 리스 최대 컨텍스트가 이보다 작으면 리스가 보내는 만큼을 한도로 써요. 리스 정보창의 ‘입력 토큰’은 자르기 전 숫자예요. 실제로 줄인 양은 기록에 보여요.")),
+    num("토큰", () => inj.trimLimit ?? 120000, (s, v) => { s.inject ??= {}; s.inject.trimLimit = v; }, { min: 8000, max: 2000000, step: 1000, def: 120000 })));
+  memOptions.append(    orow("자른 자리에 줄거리 남기기", "자른 옛 대화 대신 장면 요약을 시간순으로 한 덩어리 넣어요(하이파처럼). 자르는 순간에만 바뀌어 캐시를 깨지 않아요. AI 호출은 없어요.", inj.trimStory !== false, (i, v) => { i.trimStory = v; }));
 
   return { memorySettings, memOptions };
 }

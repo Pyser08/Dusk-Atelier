@@ -1,3 +1,13 @@
+## [커밋만] 12-09 옛 대화 빼기 → '옛 대화 30% 자르기' (사용자 결정, fix/cache-stability, 미배포)
+- 없앤 것: 남길 최근 턴(trimKeep)·캐시가 식었을 때만 빼기(trimCold·trimColdMin·trimCap)·묶음 빼기·riseUntil·stickyUntil·process 단계 기계(이미 꺼져 있던 것). 설정 화면 줄·기능 찾기 항목도.
+- 새 규칙(`engine/historytrim.cutUntil`): 대화 기록 토큰이 한도(`inject.trimLimit`, 기본 12만, 최소 8천)를 넘으면 최근 30%(CUT_KEEP) 안쪽 내 말 앞에서 자르고, 다시 넘을 때까지 경계(heldUntil, 메모리) 유지. 장기기억이 정리한 곳(coveredAt)까지만, 정리가 늦어 한도의 35%(MIN_GAIN)만큼 못 자르면 기다림. 최근 2턴은 늘 남김.
+- 리스가 최대 컨텍스트로 먼저 자르면(`firstInRequest`: 남긴 첫 대화가 요청에 없음) 리스가 보낸 대화 기록×0.95를 그 채팅 한도로(learnedLim).
+- 유지: 스위치 `inject.trimOld`(이름 '옛 대화 30% 자르기', 기본 켜짐) · 자른 자리 줄거리(`trimStory`, 이름 '자른 자리에 줄거리 남기기') · 요청 맞추기 trimCovered.
+- 근거 시뮬(Gemini 3, 한도 12만·15만·25만, 170~340턴): 리스처럼 매 턴 조금씩 자를 때 대비 비용 90%→26~21 · 70%→19~15 · 30%→15~12 · 10%→13~10. 실제 코드 시뮬(80턴, 한도 2만): 경계 3번만 이동, 그 사이 83→94%.
+- tests: cutuntil(새), memoryinject(30% 자르기), trimcold·cache-sim에서 stickyUntil 시험 뺌, rise-until 삭제. e2e run-mem-trim 새 화면으로, run-featurefind 통과.
+- e2e 전체(73개): 실패 20개 파일 모두 v2.4.8에서도 같은 개수로 실패(새 실패 없음) — 이번 변경 전에 돌린 것. run-mem-trim·run-featurefind는 변경 뒤 다시 통과.
+- 남은 일: [ ] 실기기에서 한도 도달·자르기 확인 [ ] 아카 글·패치 노트에 설정 바뀜 안내(남길 턴 설정이 사라짐)
+
 ## [커밋만] 12-09 캐시 전체 점검 2 (fix/cache-stability, 미배포·버전 그대로)
 - 시뮬레이션(실제 훅 + createGemTail, 프리셋 8천·응답 1.2천·기억 20줄 중 1줄 바뀜): 턴별 앞부분 %로 확인.
 - ① Gemini 4 이어붙이기: 같은 말 두 번("계속")이면 글 내용 키(byText alias)가 있는 옛 말 기록을 새 말로 옮겨 16턴부터 매 턴 20% → 이번 요청에 없는 옛 키만, 기록 없는 말로만.
