@@ -2,7 +2,7 @@
 import { FIELDS, clone, uid, assert, ARRAY_FIELDS, str, keys, array, object, dangerous, bytes, equal } from './util.js';
 import { nativeContent, ridOf, ruleOf } from '../../engine/lorerules.js';
 import { loreSelection, requestLorebook, validLoreIncluded } from './loreselect.js';
-import { DESIGN_FORMAT, DUSK_GUIDE, designExamples, duskContext } from './duskdesign.js';
+import { DESIGN_FORMAT, duskGuide, designExamples, duskContext, extKeys, tidyLoreData } from './duskdesign.js';
 // Dusk 방식 수정안(설계 JSON을 변환한 것)에만 extentions·folder 필드를 허용한다. 일반 방식 응답에는 허용하지 않는다.
 let EXT_OK = false;
 // 편집 대상 종류(v1.6.9): 'character' | 'module'. 모듈에는 첫 메시지·초기 변수·성격 같은 봇 전용 칸이 없다.
@@ -11,7 +11,6 @@ const withKind = (k, fn) => { const p = KIND; KIND = k === 'module' ? 'module' :
 const MODULE_ONLY_OFF = ['greeting', 'choiceGreeting'];
 const MODULE_NOTE = '\n\n[편집 대상: 모듈]\n이 원고는 캐릭터가 아니라 RisuAI 모듈이다. 모듈에는 성격·시나리오·첫 메시지·초기 변수(defaultVariables)가 없다. description은 모듈 설명이고, 로어북·정규식·트리거(Lua)만 다룬다. 초기 변수는 Lua의 onStart 등에서 setChatVar로 설정하라.';
 const withExt = (on, fn) => { const p = EXT_OK; EXT_OK = !!on; try { return fn(); } finally { EXT_OK = p; } };
-const EXT_KEYS = ['da_rid', 'da_rule', 'da_folder', 'da_parent', 'da_place'];
   function editable(raw) {
     const r = {};
     for (const f of FIELDS) if (Object.hasOwn(raw, f)) r[f] = clone(raw[f]);
@@ -176,7 +175,7 @@ workshop의 changes는 task/data 객체 목록이며 task는 중복 없이 최�
     const dusk = lore === "dusk" && ["lorebook", "workshop"].includes(task);
     const fmtOf = (k) => dusk && k === "lorebook" ? { design: DESIGN_FORMAT } : TASKS[k].format;
     const format = { schemaVersion: 1, task, data: fmtOf(task) };
-    return jsonContract(task) + "\n\n[필수 데이터 구조]\n" + JSON.stringify(format, null, 2) + "\n\n" + responseExamples(task, dusk) + (task === "workshop" ? "\nchanges의 각 task는 description/lorebook/regex/lua/greeting/choiceGreeting 중 하나이며 해당 data 형식은 다음과 같다:\n" + JSON.stringify(Object.fromEntries(Object.entries(TASKS).filter(([k]) => k !== "workshop").map(([k, v]) => [k, fmtOf(k)]))) : "") + (dusk ? "\n허용 필드: lorebook은 data.design만 사용한다(upsert·extentions 직접 작성 금지); regex rule=comment,in,out,type,flag,ableFlag. 삭제 목록에는 현재 원고의 ref만 사용할 것.\n\n" + DUSK_GUIDE : "\n허용 필드: lore entry=comment,key,secondkey,content,insertorder,mode,alwaysActive,selective,useRegex,activationPercent; regex rule=comment,in,out,type,flag,ableFlag. 삭제 목록에는 현재 원고의 ref만 사용할 것.");
+    return jsonContract(task) + "\n\n[필수 데이터 구조]\n" + JSON.stringify(format, null, 2) + "\n\n" + responseExamples(task, dusk) + (task === "workshop" ? "\nchanges의 각 task는 description/lorebook/regex/lua/greeting/choiceGreeting 중 하나이며 해당 data 형식은 다음과 같다:\n" + JSON.stringify(Object.fromEntries(Object.entries(TASKS).filter(([k]) => k !== "workshop").map(([k, v]) => [k, fmtOf(k)]))) : "") + (dusk ? "\n허용 필드: lorebook은 data.design만 사용한다(upsert·extentions 직접 작성 금지); regex rule=comment,in,out,type,flag,ableFlag. 삭제 목록에는 현재 원고의 ref만 사용할 것.\n\n" + duskGuide() : "\n허용 필드: lore entry=comment,key,secondkey,content,insertorder,mode,alwaysActive,selective,useRegex,activationPercent; regex rule=comment,in,out,type,flag,ableFlag. 삭제 목록에는 현재 원고의 ref만 사용할 것.");
   }
   function composeMessages(session, task, request, prompt, opts = {}) {
     assert(TASKS[task], "알 수 없는 요청입니다.");
@@ -197,10 +196,11 @@ workshop의 changes는 task/data 객체 목록이며 task는 중복 없이 최�
   }
   var LORE_KEYS = ["comment", "key", "secondkey", "content", "insertorder", "mode", "alwaysActive", "selective", "useRegex", "activationPercent"];
   var REGEX_KEYS = ["comment", "in", "out", "flag", "ableFlag", "type"];
-  function validateEntry(entry, type, isNew) {
+  // old: 고치는 기존 항목. 지도 노드·관계·기믹 같은 Dusk Studio 필드(da_wnode 등)는 설계 변환이 원래 값 그대로 넘기므로, 값이 같으면 통과시킨다.
+  function validateEntry(entry, type, isNew, old = null) {
     keys(entry, [], type === "lore" ? (EXT_OK ? [...LORE_KEYS, "extentions", "folder"] : LORE_KEYS) : REGEX_KEYS);
     if (type === "lore" && EXT_OK) {
-      if ("extentions" in entry) { object(entry.extentions, "extentions"); for (const k of Object.keys(entry.extentions)) assert(EXT_KEYS.includes(k), "허용하지 않는 Dusk 필드: " + k); }
+      if ("extentions" in entry) { object(entry.extentions, "extentions"); const prev = old?.extentions ?? {}; for (const k of Object.keys(entry.extentions)) assert(extKeys().includes(k) || (Object.hasOwn(prev, k) && equal(entry.extentions[k], prev[k])), "허용하지 않는 Dusk 필드: " + k); }
       if ("folder" in entry) str(entry.folder, "folder");
     }
     const strings = type === "lore" ? ["comment", "key", "secondkey", "content"] : ["comment", "in", "out", "flag", "type"];
@@ -224,7 +224,7 @@ workshop의 changes는 task/data 객체 목록이며 task는 중복 없이 최�
         assert(!used.has(item.ref), "중복 수정 참조입니다.");
         used.add(item.ref);
       }
-      validateEntry(item.entry ?? item.rule, field === "globalLore" ? "lore" : "regex", item.ref === null);
+      validateEntry(item.entry ?? item.rule, field === "globalLore" ? "lore" : "regex", item.ref === null, item.ref === null ? null : draft[field][Number(item.ref.slice(1))]);
     }
     for (const ref of remove) {
       assert(valid(ref) && !used.has(ref), "삭제 참조가 중복되거나 유효하지 않습니다.");
@@ -368,8 +368,13 @@ workshop의 changes는 task/data 객체 목록이며 task는 중복 없이 최�
     assert(candidates.length === 1, "응답 JSON 객체가 여러 개여서 결과를 선택할 수 없습니다. 객체 하나로 다시 요청하세요.");
     return candidates[0];
   }
-  function parseResponse(raw, task, draft, allowDusk = false) {
+  // out.fixes: 검사 전에 다듬은 내용(빼거나 고친 필드) — 수정안 카드 알림으로 보인다
+  function parseResponse(raw, task, draft, allowDusk = false, out = null) {
     const response = JSON.parse(extractResponseJson(raw, task));
+    const notes = [], ext = allowDusk && response?.dusk === true;
+    if (task === "lorebook") tidyLoreData(response?.data, draft.globalLore, ext, notes);
+    if (task === "workshop") for (const c of Array.isArray(response?.data?.changes) ? response.data.changes : []) if (c?.task === "lorebook") tidyLoreData(c.data, draft.globalLore, ext, notes);
+    if (out && notes.length) (out.fixes ??= []).push(...notes);
     keys(response, ["schemaVersion", "task", "data"], allowDusk ? ["dusk"] : []);
     assert(response.schemaVersion === 1 && response.task === task, "응답 버전 또는 작업 종류가 요청과 다릅니다.");
     withExt(allowDusk && response.dusk === true, () => validateData(task, response.data, draft));

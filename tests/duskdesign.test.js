@@ -135,7 +135,11 @@ test('일반 방식 응답에는 Dusk 필드를 허용하지 않고, 관리 항�
   const lore = applyConv([], convertDesign(example(0), []));
   const draft = { ...newSession().draft, globalLore: lore };
   const resp = (entry) => JSON.stringify({ schemaVersion: 1, task: 'lorebook', data: { upsert: [{ ref: 'l2', entry }], remove: [] } });
-  assert.throws(() => parseResponse(resp({ extentions: { da_rid: 'x' } }), 'lorebook', draft), /허용하지 않는 필드/);
+  // Dusk 필드는 빼고(알림), 나머지 수정안은 살린다
+  const ex = {}, p0 = parseResponse(resp({ extentions: { da_rid: 'x' } }), 'lorebook', draft, false, ex);
+  assert.equal(p0.data.upsert[0].entry.extentions, undefined);
+  assert.match(ex.fixes.join('\n'), /Dusk 필드는 빼고/);
+  assert.equal(ridOf(applyPacket(draft, p0).globalLore[2]), ridOf(lore[2]));
   const packet = parseResponse(resp({ content: '새 내용' }), 'lorebook', draft);
   const out = applyPacket(draft, packet);
   assert.equal(bodyOf(out.globalLore[2].content), '새 내용');

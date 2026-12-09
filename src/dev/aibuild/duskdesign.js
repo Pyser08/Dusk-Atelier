@@ -198,12 +198,16 @@ export function duskContext(lore, { bodyMax = 300 } = {}) {
       o.keys = e.key;
       const body = bodyOf(e.content);
       o.content = body.length > bodyMax ? body.slice(0, bodyMax) + '…(이하 생략: content를 생략하면 기존 내용 유지)' : body;
+      if (extras?.describe) { try { Object.assign(o, extras.describe(e, nameOfRid) ?? {}); } catch { /* 맥락 덧붙이기 실패는 무시 */ } }
     }
     if (rule && rule.on !== false) o.rule = ruleToDesign(rule, nameOfRid);
     else if (!isFolder(e)) o.rule = null;
     return o;
   });
 }
+
+const DESIGN_ALIAS = { comment: 'name', title: 'name', key: 'keys', keywords: 'keys', secondkey: 'secondKeys', secondkeys: 'secondKeys', type: 'kind', prompt: 'content', extensions: 'extentions', parent: 'folder', group: 'folder' };
+const KIND_ALIAS = { entry: 'info', setting: 'setting', lore: 'info', character: 'person', npc: 'person', 인물: 'person', 장소: 'place', 설정: 'setting', 시스템: 'system', location: 'place' };
 
 // ---------- 설계 JSON 형식 ----------
 export const DESIGN_FORMAT = {
@@ -283,6 +287,74 @@ export function designExamples() {
   ];
 }
 
+// ---------- 앱별 확장 (Dusk Studio 지도 노드 등) ----------
+// 수정안 항목의 extentions에 둘 수 있는 Dusk 필드. 앱이 setDuskExtras로 더 늘릴 수 있다.
+export const EXT_KEYS = ['da_rid', 'da_rule', 'da_folder', 'da_parent', 'da_place'];
+// 앱이 등록한다(없으면 Atelier 기본만):
+//   kinds: 설계 kind에 더 받을 이름(예: ['setting', 'system']) — da_kind로 들어간다. system은 '언제나 활성화'.
+//   extKeys: AI가 써도 되는 extentions 키 / ext(키, 값, {entry, old, lore}) → { value } 바꿔 둠 · { marker } 본문 앞 표시 줄 · null 뺌
+//   fields: 설계 항목 필드 → extentions 키 (예: { attach: 'da_attach' }) — ext로 같은 검사를 거친다
+//   describe(e, nameOfRid): AI에게 보여 줄 맥락에 덧붙일 필드 / guide: Dusk 안내문 끝에 붙일 글
+let extras = null;
+export const setDuskExtras = (x) => { extras = x && typeof x === 'object' ? x : null; };
+// AI에게 보내는 Dusk 안내문 (+ 앱이 덧붙인 안내: guide)
+export const duskGuide = () => DUSK_GUIDE + (extras?.guide ? '\n\n' + extras.guide : '');
+export const extKeys = () => [...EXT_KEYS, ...(extras?.extKeys ?? [])];
+const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// extentions 하나를 받을 수 있게 고친다. 받을 수 없는 키는 빼고 notes에 남긴다(수정안 전체는 살린다).
+function tidyExt(ext, old, lore, entry, label, notes) {
+  if (!ext || typeof ext !== 'object' || Array.isArray(ext)) { notes.push(`'${label}': extentions 형식이 아니라서 뺐어요`); return { ext: null, marker: '' }; }
+  const prev = old?.extentions ?? {}, out = {}, markers = [];
+  for (const [k0, v] of Object.entries(ext)) {
+    const k = /^da_/.test(k0) ? k0 : 'da_' + k0; // kind → da_kind 처럼 접두어를 빼먹은 것
+    if (Object.hasOwn(prev, k) && sameJson(v, prev[k])) { out[k] = v; continue; }
+    if (EXT_KEYS.includes(k) && !(extras?.ext && (extras.extKeys ?? []).includes(k))) { out[k] = v; continue; }
+    const r = extras?.ext ? extras.ext(k, v, { entry, old, lore }) : null;
+    if (r && 'value' in r) { out[k] = r.value; if (r.note) notes.push(`'${label}': ${r.note}`); continue; }
+    if (r?.marker) { markers.push(r.marker); continue; }
+    notes.push(`'${label}': 모르는 Dusk 필드 '${k0}'는 빼고 적용해요`);
+  }
+  // 바꾸지 않은 기존 값은 그대로 둔다 (AI가 일부만 써도 다른 노드 정보가 사라지지 않게)
+  for (const [k, v] of Object.entries(prev)) if (!(k in out)) out[k] = v;
+  return { ext: out, marker: markers.join('') };
+}
+const LORE_FIELDS = ['comment', 'key', 'secondkey', 'content', 'insertorder', 'mode', 'alwaysActive', 'selective', 'useRegex', 'activationPercent'];
+const LORE_ALIAS = { name: 'comment', title: 'comment', keys: 'key', keyword: 'key', keywords: 'key', secondKeys: 'secondkey', secondkeys: 'secondkey', secondKey: 'secondkey', prompt: 'content', order: 'insertorder', insertOrder: 'insertorder', always: 'alwaysActive', extensions: 'extentions', extension: 'extentions' };
+const toBool = (v) => (v === 'true' ? true : v === 'false' ? false : typeof v === 'number' ? v !== 0 : v);
+// AI가 직접 쓴 로어북 수정안(upsert)을 검사 전에 다듬는다. allowExt=false(일반 방식)면 Dusk 필드를 뺀다.
+export function tidyLoreData(data, lore, allowExt, notes = []) {
+  if (!data || typeof data !== 'object' || !Array.isArray(data.upsert)) return notes;
+  const L = lore ?? [];
+  for (const item of data.upsert) {
+    if (!item || typeof item !== 'object') continue;
+    if (!('entry' in item) && item.rule && typeof item.rule === 'object' && ('content' in item.rule || 'key' in item.rule)) { item.entry = item.rule; delete item.rule; }
+    for (const k of Object.keys(item)) if (!['ref', 'entry'].includes(k)) { if (k === 'id' && item.ref === undefined) item.ref = item.id; delete item[k]; }
+    if (item.ref === undefined || item.ref === '' || item.ref === 'new') item.ref = null;
+    if (typeof item.ref === 'number') item.ref = 'l' + item.ref;
+    const en = item.entry;
+    if (!en || typeof en !== 'object' || Array.isArray(en)) continue;
+    const m = /^l(0|[1-9][0-9]*)$/.exec(String(item.ref ?? ''));
+    const old = m ? L[Number(m[1])] ?? null : null;
+    const label = clean(en.comment ?? en.name) || old?.comment || String(item.ref ?? '새 항목');
+    for (const [a, b] of Object.entries(LORE_ALIAS)) if (a in en) { if (!(b in en)) en[b] = en[a]; delete en[a]; }
+    for (const k of ['key', 'secondkey']) if (Array.isArray(en[k])) en[k] = words(en[k]);
+    for (const k of ['alwaysActive', 'selective', 'useRegex']) if (k in en) en[k] = toBool(en[k]);
+    for (const k of ['insertorder', 'activationPercent']) if (typeof en[k] === 'string' && en[k].trim() && Number.isFinite(Number(en[k]))) en[k] = Number(en[k]);
+    if ('kind' in en) { if (allowExt) { en.extentions = { ...(en.extentions && typeof en.extentions === 'object' ? en.extentions : {}), da_kind: en.kind }; } delete en.kind; }
+    if ('extentions' in en) {
+      if (!allowExt) { delete en.extentions; notes.push(`'${label}': 일반 로어북 방식이라 Dusk 필드는 빼고 적용해요`); }
+      else {
+        const t = tidyExt(en.extentions, old, L, en, label, notes);
+        if (t.ext) en.extentions = t.ext; else delete en.extentions;
+        if (t.marker) en.content = t.marker + (typeof en.content === 'string' ? en.content : old ? bodyOf(old.content ?? '') : '');
+      }
+    }
+    if ('folder' in en && (!allowExt || typeof en.folder !== 'string')) delete en.folder;
+    for (const k of Object.keys(en)) if (![...LORE_FIELDS, 'extentions', 'folder'].includes(k)) { delete en[k]; notes.push(`'${label}': 로어북에 없는 칸 '${k}'는 빼고 적용해요`); }
+  }
+  return notes;
+}
+
 // ---------- 변환 ----------
 export class DesignError extends Error {
   constructor(errors) {
@@ -297,7 +369,7 @@ export function convertDesign(design, lore) {
   const errors = [], warnings = [], fixes = [], notes = [];
   const err = (m) => { if (!errors.includes(m)) errors.push(m); };
   const d = design && typeof design === 'object' && !Array.isArray(design) ? design : {};
-  for (const k of Object.keys(d)) if (!['folders', 'entries', 'remove'].includes(k)) err(`design에 알 수 없는 필드 '${k}'가 있어요 (folders·entries·remove만 써요)`);
+  for (const k of Object.keys(d)) if (!['folders', 'entries', 'remove'].includes(k)) warnings.push(`design의 모르는 필드 '${k}'는 무시했어요 (folders·entries·remove만 써요)`);
   const folders = Array.isArray(d.folders) ? d.folders : [];
   const entries = Array.isArray(d.entries) ? d.entries : [];
   const removes = Array.isArray(d.remove) ? d.remove : [];
@@ -348,7 +420,7 @@ export function convertDesign(design, lore) {
   for (const f of folders) {
     const name = clean(f?.name);
     if (!name) { err('이름이 비어 있는 폴더가 있어요'); continue; }
-    for (const k of Object.keys(f)) if (!['name', 'parent', 'keys', 'affiliation', 'rule', 'color'].includes(k)) err(`폴더 '${name}'에 알 수 없는 필드 '${k}'가 있어요`);
+    for (const k of Object.keys(f)) if (!['name', 'parent', 'keys', 'affiliation', 'rule', 'color'].includes(k)) warnings.push(`폴더 '${name}'의 모르는 필드 '${k}'는 무시했어요`);
     const k = normName(name);
     if (newFolderId.has(k)) { err(`폴더 '${name}'가 두 번 나와요`); continue; }
     const aff = f.affiliation && typeof f.affiliation === 'object' ? f.affiliation : null;
@@ -398,7 +470,12 @@ export function convertDesign(design, lore) {
   const seenRefs = new Set();
   for (const de of entries) {
     if (!de || typeof de !== 'object') { err('entries 안에 객체가 아닌 값이 있어요'); continue; }
-    for (const k of Object.keys(de)) if (!['ref', 'kind', 'name', 'keys', 'secondKeys', 'content', 'folder', 'links', 'rule', 'probBlocks'].includes(k)) err(`항목 '${de.name ?? de.ref ?? '?'}'에 알 수 없는 필드 '${k}'가 있어요`);
+    for (const [a, b] of Object.entries(DESIGN_ALIAS)) if (a in de) { if (!(b in de)) de[b] = de[a]; delete de[a]; }
+    if (typeof de.ref === 'number') de.ref = 'l' + de.ref;
+    if (de.ref === '' || de.ref === 'new') de.ref = null;
+    if (de.kind !== undefined) de.kind = KIND_ALIAS[clean(de.kind).toLowerCase()] ?? clean(de.kind).toLowerCase();
+    const appFields = extras?.fields ?? {};
+    for (const k of Object.keys(de)) if (!['ref', 'kind', 'name', 'keys', 'secondKeys', 'content', 'folder', 'links', 'rule', 'probBlocks', 'extentions', ...Object.keys(appFields)].includes(k)) { warnings.push(`항목 '${de.name ?? de.ref ?? '?'}'의 모르는 필드 '${k}'는 무시했어요`); delete de[k]; }
     const ref = de.ref ?? null;
     if (ref !== null) {
       const m = /^l(0|[1-9][0-9]*)$/.exec(String(ref));
@@ -407,18 +484,24 @@ export function convertDesign(design, lore) {
       if (seenRefs.has(i)) { err(`ref '${ref}'가 두 번 나와요`); continue; }
       seenRefs.add(i);
       if (isFolder(L[i])) { err(`ref '${ref}'는 폴더예요. 폴더는 folders에서 이름으로 고쳐요`); continue; }
-      entryNodes.push({ de, i, name: clean(de.name) || affName(L[i]) || L[i].comment, kind: isPlace(L[i]) ? 'place' : 'info', isNew: false });
+      entryNodes.push({ de, i, name: clean(de.name) || affName(L[i]) || L[i].comment, kind: isPlace(L[i]) ? 'place' : 'info', isNew: false, setKind: de.kind && de.kind !== 'info' && de.kind !== 'place' ? de.kind : null });
       continue;
     }
     const name = clean(de.name);
     if (!name) { err('이름이 비어 있는 새 항목이 있어요'); continue; }
-    const kind = de.kind ?? 'info';
-    if (!['person', 'place', 'info'].includes(kind)) { err(`항목 '${name}'의 kind는 person·place·info 중 하나예요`); continue; }
+    let kind = de.kind ?? 'info';
+    const kinds = ['person', 'place', 'info', ...(extras?.kinds ?? [])];
+    if (['folder', 'affiliation'].includes(kind)) { err(`항목 '${name}'은 kind가 ${kind}예요. 폴더·소속은 entries가 아니라 folders에 써요`); continue; }
+    if (!kinds.includes(kind)) { warnings.push(`항목 '${name}'의 kind '${kind}'를 몰라서 info로 만들었어요 (${kinds.join('·')})`); kind = 'info'; }
     const k = normName(name);
     const clash = (byName.get(k) ?? []).find((x) => !isFolder(L[x]));
     if (clash !== undefined) { err(`'${name}'은 이미 있는 항목이에요 (l${clash}). 새로 만들지 말고 ref "l${clash}"로 고치세요`); continue; }
     if (de.content === undefined || typeof de.content !== 'string' || !de.content.trim()) { err(`새 항목 '${name}'에는 content(내용)가 필요해요`); continue; }
-    if (!words(de.keys)) { err(`새 항목 '${name}'에는 keys(키)가 필요해요`); continue; }
+    if (!words(de.keys)) {
+      if (kind === 'system') de.keys = '';
+      else if (kind === 'person') { de.keys = name; fixes.push(`인물 '${name}'의 키가 없어서 이름을 키로 썼어요`); }
+      else { err(`새 항목 '${name}'에는 keys(키)가 필요해요`); continue; }
+    }
     const dup = entryNodes.find((n) => n.isNew && normName(n.name) === k);
     if (dup) {
       if (dup.de.content !== de.content || kind !== dup.kind) { err(`'${name}'이 두 번 나오는데 내용이 달라요 (여러 소속에 같은 인물을 넣으려면 내용을 똑같이 쓰세요)`); continue; }
@@ -446,6 +529,25 @@ export function convertDesign(design, lore) {
       if (de.content !== undefined) { if (typeof de.content !== 'string') err(`항목 '${name}'의 content는 문자열이에요`); else e.content = de.content; }
     }
     n.e = e;
+    // 앱 kind (앱이 등록한 것) / 기존 항목 kind 바꾸기
+    const wantKind = n.isNew ? (['person', 'place', 'info'].includes(n.kind) ? null : n.kind) : n.setKind;
+    if (wantKind && wantKind !== 'person') {
+      e.extentions = { ...(e.extentions ?? {}) };
+      e.extentions.da_kind = wantKind;
+      if (wantKind === 'system') { e.alwaysActive = true; if (!de.rule) de.rule = { conditions: [] }; else if (de.rule && typeof de.rule === 'object' && de.rule.conditions === undefined) de.rule = { ...de.rule, conditions: [] }; }
+      else if (!n.isNew && L[n.i]?.extentions?.da_kind === 'system') e.alwaysActive = false;
+    }
+    // 앱 필드와 extentions를 같은 검사로
+    const ext0 = {};
+    for (const [f, key] of Object.entries(extras?.fields ?? {})) if (de[f] !== undefined) ext0[key] = de[f];
+    if (de.extentions !== undefined) { if (de.extentions && typeof de.extentions === 'object' && !Array.isArray(de.extentions)) for (const [k, v] of Object.entries(de.extentions)) if (!['da_rid', 'da_rule', 'da_folder', 'da_parent'].includes(/^da_/.test(k) ? k : 'da_' + k)) ext0[k] = v; else warnings.push(`'${name}': ${k}는 Dusk가 정해서 무시했어요`); }
+    if (Object.keys(ext0).length) {
+      const notes = [];
+      const t = tidyExt(ext0, n.isNew ? null : L[n.i], L, e, name, notes);
+      warnings.push(...notes);
+      if (t.ext) { e.extentions = { ...(e.extentions ?? {}) }; for (const k of Object.keys(ext0)) { const kk = /^da_/.test(k) ? k : 'da_' + k; if (kk in t.ext) e.extentions[kk] = t.ext[kk]; } }
+      if (t.marker) e.content = t.marker + (e.content ?? '');
+    }
     if (n.isNew && n.kind === 'place' || (!n.isNew && isPlace(L[n.i]))) {
       let links;
       if (de.links !== undefined) {
@@ -581,7 +683,7 @@ export function convertDesign(design, lore) {
     const fol = isFolder(e);
     preview.push({ isNew: true, kind: fol ? (isAff(e) ? 'affiliation' : 'folder') : isPlace(e) ? 'place' : 'entry', name: affName(e) || e.comment, parent: parentName(e), summary: ruleLine(ruleOf(e)) });
   }
-  const upKey = ['comment', 'key', 'secondkey', 'content', 'selective', 'folder'];
+  const upKey = ['comment', 'key', 'secondkey', 'content', 'selective', 'folder', 'alwaysActive'];
   for (const [i, e] of patched) {
     const old = L[i];
     const entry = {};
@@ -589,7 +691,7 @@ export function convertDesign(design, lore) {
     if (JSON.stringify(e.extentions ?? {}) !== JSON.stringify(old.extentions ?? {})) entry.extentions = e.extentions;
     if (!Object.keys(entry).length) continue;
     upsert.push({ ref: 'l' + i, entry });
-    preview.push({ isNew: false, kind: isFolder(e) ? (isAff(e) ? 'affiliation' : 'folder') : isPlace(e) ? 'place' : 'entry', name: affName(e) || e.comment, parent: parentName(e), summary: ruleLine(ruleOf(e)), changed: Object.keys(entry).map((k) => ({ comment: '이름', key: '키', secondkey: '보조 키', content: '내용', selective: '보조 키', folder: '폴더', extentions: '규칙·구조' }[k])).filter((v, j, a) => a.indexOf(v) === j) });
+    preview.push({ isNew: false, kind: isFolder(e) ? (isAff(e) ? 'affiliation' : 'folder') : isPlace(e) ? 'place' : 'entry', name: affName(e) || e.comment, parent: parentName(e), summary: ruleLine(ruleOf(e)), changed: Object.keys(entry).map((k) => ({ comment: '이름', key: '키', secondkey: '보조 키', content: '내용', selective: '보조 키', folder: '폴더', alwaysActive: '언제나 활성화', extentions: '규칙·구조' }[k])).filter((v, j, a) => a.indexOf(v) === j) });
   }
   for (const r of remove) { const e = L[Number(r.slice(1))]; preview.push({ isNew: false, removed: true, kind: 'entry', name: affName(e) || e.comment }); }
   return { upsert, remove, errors, warnings, fixes, notes, preview };
@@ -602,18 +704,25 @@ export function applyDesignToResponse(response, lore) {
   const take = (data) => {
     const r = convertDesign(data.design, lore);
     out.errors.push(...r.errors); out.warnings.push(...r.warnings); out.fixes.push(...r.fixes); out.preview.push(...r.preview);
-    for (const k of Object.keys(data)) if (k !== 'design') out.errors.push(`data에 알 수 없는 필드 '${k}'가 있어요 (design만 써요)`);
-    return { upsert: r.upsert, remove: r.remove };
+    const upsert = [...r.upsert], remove = [...r.remove];
+    // design과 함께 직접 쓴 upsert·remove도 받는다 (뒤 검사에서 다듬음)
+    if (Array.isArray(data.upsert)) { const used = new Set(upsert.map((x) => x.ref).filter(Boolean)); for (const x of data.upsert) if (x?.ref == null || !used.has(x.ref)) upsert.push(x); else out.warnings.push(`'${x.ref}'는 design에서도 고쳐서 직접 쓴 수정은 뺐어요`); }
+    if (Array.isArray(data.remove)) for (const x of data.remove) if (!remove.includes(x)) remove.push(x);
+    for (const k of Object.keys(data)) if (!['design', 'upsert', 'remove'].includes(k)) out.warnings.push(`data의 모르는 필드 '${k}'는 무시했어요`);
+    return { upsert, remove };
   };
-  if (response?.task === 'lorebook' && response.data && typeof response.data === 'object' && 'design' in response.data) {
-    response.data = take(response.data);
+  const isDesign = (d) => d && typeof d === 'object' && !Array.isArray(d) && ('design' in d || 'folders' in d || 'entries' in d);
+  const asDesign = (d) => ('design' in d ? d : { design: { folders: d.folders, entries: d.entries, remove: d.remove } }); // design으로 안 감싸고 바로 쓴 것
+  if (response?.task === 'lorebook' && isDesign(response.data)) {
+    response.data = take(asDesign(response.data));
     response.dusk = true;
-  } else if (response?.task === 'workshop' && Array.isArray(response.data?.changes)) {
+  } else if (response?.task === 'lorebook' && Array.isArray(response.data?.upsert)) {
+    response.dusk = true; // Dusk 방식에서 직접 쓴 수정안: Dusk 필드는 검사 전에 다듬는다
+  } else if (response?.task === 'workshop' && (Array.isArray(response.data?.changes) || (response.data?.changes && typeof response.data.changes === 'object'))) {
+    if (!Array.isArray(response.data.changes)) response.data.changes = [response.data.changes];
     for (const ch of response.data.changes) {
-      if (ch?.task === 'lorebook' && ch.data && typeof ch.data === 'object' && 'design' in ch.data) {
-        ch.data = take(ch.data);
-        response.dusk = true;
-      }
+      if (ch?.task === 'lorebook' && isDesign(ch.data)) { ch.data = take(asDesign(ch.data)); response.dusk = true; }
+      else if (ch?.task === 'lorebook' && Array.isArray(ch.data?.upsert)) response.dusk = true;
     }
   }
   return out;
