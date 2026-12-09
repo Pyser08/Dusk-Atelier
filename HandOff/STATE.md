@@ -1,3 +1,9 @@
+## [진행 · 맥으로 옮김] 12-09 fix/cache-stability 이어서 할 일
+- 마지막 커밋(WIP)의 ⚡ 상자 Gemini 4 남은 끝부분 판정(engine/cacheview gen4Rest·GEN4_SLACK, reqdiff restRatio)·프로바이더 안내(UNREAD_WHY.plugin, gemtail viaPlugin)는 **시험·빌드 아직 안 돌림** → 먼저 `npm test`, 관련: tests/cacheview.test.js 끝.
+- 다음 할 일: RisuBard는 플러그인 프로바이더 요청을 `plugin://<이름>` 요청 기록으로 남김(inputTokens·cachedTokens·requestBody 칸, 유미·컵케이크가 usage.cachedTokens를 돌려줌) → readLogs가 이 칸을 읽게. 원본 리스·포켓리스는 남는지 확인 필요.
+- 새 신고: #132 #134 #135 400 '마지막이 assistant/model turn'(#134·#135는 보야지 임베딩 켤 때, 포켓리스·소악마 프롬) · #133 장기기억 PDF인데 보조 모델이 PDF를 버림('No PDF file … attached' 응답 → 글로 다시) · #136 유저 어머니 칸에 유저 기억 · #137 기억 대화 건의.
+- 배포 전 버전: 본체 v2.4.9 · 장기기억 1.3.6.
+
 ## [커밋만] 12-09 캐시 불안정 점검 (fix/cache-stability ← main v2.4.8, 미배포·버전 그대로)
 - ① 캐시 맞춤이 요청 기록으로 Gemini를 확인해야만 켜짐 → 플러그인 프로바이더(유미·컵케이크)는 영영 원래 순서, 새 채팅·새로고침 직후 턴도 원래 순서 → data/gemtail `fromMsg`: 응답 메시지 generationInfo.model로 바로 판정(매 턴 다시, 프로바이더 안 모델 바꿈도 따라감). 플러그인 채팅(viaPlugin)은 요청 기록(보조 호출) 판정이 덮지 않음.
 - ② 캐시 3턴 연속 5% 미만 → 15턴 원래 순서로 되돌렸다 다시 옮김(전환마다 통째로 깨짐, 12-01 사용자 결정이었음) → 되돌리지 않고 기록만(lowRuns). 사용자 확인 필요.

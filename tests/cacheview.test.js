@@ -133,3 +133,15 @@ test("앞 요청과 5분 넘게 떨어지면 식은 캐시로 판정", () => {
   assert.equal(verdict({ n: 1, gap: 0, input: 80000, cached: 0 }, null)[0], "first");
   assert.notEqual(verdict({ n: 3, gap: 20 * 60e3, input: 80000, cached: 60000 }, null)[0], "cold");
 });
+
+// 12-09: 앞부분 %가 높아도 Gemini 4는 직전 요청 중 갈라진 뒤 남은 끝이 크면(약 2,050토큰 넘게) 캐시가 안 된다 — 그걸 따로 알려 준다
+import { gen4Rest } from "../src/engine/cacheview.js";
+test("판정: Gemini 4 남은 끝부분이 크면 gen4tail, 작으면 그대로", () => {
+  const tail = "로어 ".repeat(3000);
+  const a = G(long, ["user", "U1"], ["user", tail]), b = G(long, ["user", "U1"], ["model", "A1"], ["user", "U2"]);
+  const r = { n: 4, gap: 6e4, input: 20000, cached: 0, model: "gemini-4-argon" }, x = X(a, b);
+  assert.ok(gen4Rest(r, x) > 2050, `남은 ${gen4Rest(r, x)}`); assert.equal(verdict(r, x)[0], "gen4tail");
+  assert.match(diffLines(r, x).join("\n"), /Gemini 4: 직전 요청 중 갈라진 뒤 약/);
+  const a2 = G(long, ["user", "U1"]); assert.ok(gen4Rest(r, X(a2, b)) < 2050); assert.notEqual(verdict(r, X(a2, b))[0], "gen4tail");
+  assert.equal(gen4Rest({ ...r, model: "gemini-3.8-flash" }, x), null, "Gemini 4가 아니면 없음");
+});
