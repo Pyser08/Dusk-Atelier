@@ -38,6 +38,10 @@ html,body{margin:0;height:100%;background:transparent}
 .rb-search input::placeholder{color:var(--rb-mute)}
 .rb-kbd{font-size:11px;color:var(--rb-mute);border:1px solid var(--rb-line3);border-radius:6px;padding:1px 6px}
 .rb-spacer{flex:1}
+/* 12-09 신고 #125: 글자를 크게 둔 폰(S24 포켓리스)에서 상단 줄이 넘쳐 닫기 버튼이 화면 밖으로 밀렸다 → 로고 글자가 먼저 줄고, 버튼은 줄지 않는다 */
+.rb-head{min-width:0;overflow:hidden}.rb-head>*{flex-shrink:0}.rb-head>.rb-brand{flex-shrink:1;min-width:0}.rb-head>.rb-spacer{flex-shrink:1;min-width:0}
+.rb-brand>span{min-width:0;overflow:hidden}.rb-brand b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width: 420px){.rb-win .rb-head .rb-brand>span{display:none}.rb-win .rb-head{gap:4px;padding:0 8px}}
 
 /* 버튼: 주(채움) · 보조(테두리) · 조용히(ghost) · 위험 */
 .rb-btn{height:var(--rb-ctl);display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 16px;border-radius:var(--rb-r2);border:var(--rb-bw,1px) solid var(--rb-line3);
