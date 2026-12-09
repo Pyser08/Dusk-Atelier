@@ -213,7 +213,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   // 캐시 맞춤은 다른 훅(나중에 켠 이야기 시간·주사위·이미지 태그 등)이 글을 다 넣은 뒤에 한다: 맨 뒤 훅(finalRequest)이 달려 있으면 그때, 없으면 여기서
   let fitJob = null, finalOn = false, appendOn = true, pdfOn = false;
   const runFit = async (j, list) => { await gemTail.ready(); const fk = `${j.cur.character.chaId}|${chatKeyOf(j.cur.chat, j.cur.ti ?? 0)}`;
-    if (gemTail.fitOn?.() !== false && gemTail.geminiFor?.(fk, j.cur.chat)) { try { list = (await cacheLayout.apply(list))?.messages ?? list; } catch (e) { log("하이파 분리 건너뜀", e?.message ?? e); } }
+    if (gemTail.fitOn?.() !== false && gemTail.geminiFor?.(fk, j.cur.chat)) { try { list = (await cacheLayout.apply(list, { splitOnly: true }))?.messages ?? list; } catch (e) { log("하이파 분리 건너뜀", e?.message ?? e); } }
     return gemTail[j.kind](list, j.cur.chat, fk, { ...j.opts, append: appendOn, pdf: pdfOn, lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? [])] }); };
   const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts }; if (finalOn) { fitJob = j; return list; } return runFit(j, list); };
   async function finalRequest(messages, type) {

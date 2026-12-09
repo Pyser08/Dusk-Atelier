@@ -183,3 +183,24 @@ test("신고 #104-3: 지난 턴 내 말 앞에 있던 로어북 묶음을 그 �
   assert.deepEqual(b.slice(0, k + 1), a.slice(0, k + 1));
   assert.ok(b.some((x) => x.includes("로어 2")), "이번 로어는 그대로");
 });
+
+// 12-09 Gemini 4 캐시(#118·#120): 대화 뒤에 스스로 닫힌 큰 블록(<Rules>…</Rules>)과 매 턴 바뀌는 칸이 있으면, 예전엔 이어붙이기 기억이
+// </Past conversations>에서 멈추고 큰 블록도 못 옮겨 직전 요청의 갈라진 뒤 부분이 수천 자 — Gemini 4가 봐주는 끝(약 2천 토큰)을 넘었다
+test("감싸개 뒤의 큰 고정 블록·매 턴 바뀌는 칸이 있어도 직전 요청이 새 요청 앞부분에 거의 통째로 들어간다", () => {
+  const C = (c) => ({ role: "user", content: c });
+  const req2 = (turns) => {
+    const hist = []; for (let i = 1; i < turns; i++) hist.push(U(`u${i}`, `말${i}`), A(`a${i}`, `응답${i} ` + "가".repeat(200)));
+    return [S("메인"), C("<Past conversations>"), ...hist, C("</Past conversations>"), C("<Rules>\n" + "규칙을 지켜요. ".repeat(150) + "\n</Rules>"), C(`상황: ${turns}일째 아침 ` + "나".repeat(60)),
+      T(`[Dusk Memory]\n- 기억${turns}`), C("<Current Input>"), U(`u${turns}`, `말${turns}`), C("</Current Input>")];
+  };
+  const L = createLedger(), outs = [];
+  for (let n = 2; n <= 7; n++) outs.push(flat(appendLedger(req2(n), L).messages));
+  for (let i = 2; i < outs.length; i++) {
+    const a = outs[i - 1], b = outs[i], k = prefixOf(a, b), rest = a.slice(k).join("");
+    assert.ok(rest.length < 200, `턴 ${i + 2}: 갈라진 뒤 ${rest.length}자 — ${a.slice(k).map((x) => x.slice(0, 30)).join(" | ")}`);
+  }
+  const last = outs.at(-1);
+  assert.equal(last.filter((x) => x.includes("규칙을 지켜요")).length, 1, "큰 블록은 한 번만");
+  assert.ok(last.some((x) => x.includes("상황: 7일째")), "이번 상황 칸은 들어 있다");
+  assert.equal(last.at(-1), "user:</Current Input>"); assert.equal(last.at(-2), "user:말7");
+});

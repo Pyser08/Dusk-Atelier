@@ -2,6 +2,9 @@
 - ① 캐시 맞춤이 요청 기록으로 Gemini를 확인해야만 켜짐 → 플러그인 프로바이더(유미·컵케이크)는 영영 원래 순서, 새 채팅·새로고침 직후 턴도 원래 순서 → data/gemtail `fromMsg`: 응답 메시지 generationInfo.model로 바로 판정(매 턴 다시, 프로바이더 안 모델 바꿈도 따라감). 플러그인 채팅(viaPlugin)은 요청 기록(보조 호출) 판정이 덮지 않음.
 - ② 캐시 3턴 연속 5% 미만 → 15턴 원래 순서로 되돌렸다 다시 옮김(전환마다 통째로 깨짐, 12-01 사용자 결정이었음) → 되돌리지 않고 기록만(lowRuns). 사용자 확인 필요.
 - ③ turninfo의 moveVolatileAfterUser·하이파 분리(cachelayout)와 장기기억 캐시 맞춤의 앞뒤가 정해지지 않음(lasthook·turninfo 둘 다 맨 뒤로 다시 붙음) + 모델 이름을 아는지에 따라 켜졌다 꺼짐 → 장기기억이 있으면(globalThis.__duskFitOwner) turninfo는 순서를 안 바꾸고, 하이파 분리는 memoryinject runFit에서 캐시 맞춤 바로 앞에(geminiFor).
+- ④ Gemini 4 이어붙이기(#118·#120): 대화 감싸개(</Past conversations>) 뒤의 칸을 keepCells가 감싸개 태그에서 멈춰 못 담고, 스스로 닫힌 큰 블록(<Rules>…</Rules>)은 parts가 무조건 제외 → 직전 요청의 갈라진 뒤 부분이 수천~만 토큰(Gemini 4가 봐주는 끝 ~2,050토큰 초과). 고침(engine/appendledger): selfWrapped 블록도 고정 지침 후보, 지난 턴과 달라진 대화 뒤 user 칸(L.after 비교, 첫 턴 제외)은 Dusk 블럭 바로 뒤로 올려 keepCells가 담음, 다시 넣을 때 이번 턴 앞으로 옮긴 글(movedTexts)은 뺌. 시험: appendledger 끝(옛 코드 1,522자 남음 → 200자 미만), cache-sim 통과.
+- ⑤ cachelayout을 runFit 안에서 부를 땐 splitOnly(하이파 분리만, 예전 append는 캐시 맞춤과 겹쳐 끔).
+- 사용자 확인: ② 되돌리기 없애기 OK(12-09).
 - 그대로 둔 것(설계상 한 번씩 깨짐): 옛 대화 빼기 경계 이동(10턴 묶음), wikiStay 전환(5턴 같으면 제자리), Gemini 3 PDF 모드(캐시 낮은 게 정상), Gemini 4 이어붙이기의 대화 감싸개 닫는 칸(#118·#120), 공정 지침·출력 길이·시간 안내는 설정을 바꿀 때만.
 
 ## [완료] 12-08 신고 #124·#130·#131 + 캐시 깨짐 (v2.4.8 · 장기기억 1.3.5, fix/report-124-memscope ← feat/persona-fit)

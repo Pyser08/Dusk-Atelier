@@ -21,6 +21,8 @@ export function createLedger({ maxChars = 90000 } = {}) { return { first: null, 
 // 갈라진 뒤에 남는 글을 감싸개·내 말 정도로 줄이려는 것(12-01 실측: 남은 글 3,365토큰 대부분이 고정 지침). 글은 빼지 않는다.
 export const STATIC_MIN = 400;
 const WRAP = /^\s*<\/?[^<>\n]{1,40}>|<\/?[^<>\n]{1,40}>\s*$/;   // 감싸개를 여닫는 태그가 붙은 칸은 옮기면 구조가 깨진다(12-01 실측: </Others Info> Note)
+// 같은 이름 태그로 열고 닫는 블록(<Rules>…</Rules>) — 통째로 옮겨도 감싸개 구조가 안 깨진다
+const selfWrapped = (t) => /^\s*<([A-Za-z][\w:.-]{0,38})(?:\s[^<>\n]{0,80})?>[\s\S]*<\/\1\s*>\s*$/.test(String(t ?? ""));
 const tagCell = (m) => m?.role === "user" && typeof m.content === "string" && /^\s*<[^<>]{1,40}>\s*$/.test(m.content);
 const clear = (L, first, firstT = null) => { L.first = first; L.firstT = firstT; L.order = []; L.blocks = new Map(); L.byText = new Map(); L.cells = new Map(); };
 // 12-06 신고 #104-3: 그 턴 내 말 바로 앞에 보냈던 칸(프리셋 로어북 묶음 등 — 리스는 다음 턴엔 새 마지막 말 앞으로 옮긴다)을 보낸 그대로 기억했다가
@@ -82,6 +84,7 @@ export function appendLedger(messages, L) {
   // 칸 → [제자리에 남길 글, 옮길 지침 글]. 감싸개 태그로 시작하는 칸은 태그만 남기고 뒤 글을 옮긴다(12-01: </Current Input> Warning·</Others Info> Note)
   const parts = (m, i) => {
     if (!(i > end && i !== lu && m?.role === "user" && typeof m.content === "string" && !isChat(m))) return null;
+    if (selfWrapped(m.content)) return m.content.length >= STATIC_MIN ? ["", m.content] : null;   // 12-09: <Rules>…</Rules>처럼 스스로 닫힌 블록은 옮겨도 구조가 안 깨진다
     const w = m.content.match(/^(\s*<\/?[^<>\n]{1,40}>)([\s\S]*)$/);
     if (w) { const body = w[2].replace(/^\s+/, ""); return body.length >= STATIC_MIN / 2 && !/<\/?[^<>\n]{1,40}>\s*$/.test(body) ? [w[1].trim(), body] : null; }
     return m.content.length >= STATIC_MIN && !WRAP.test(m.content) ? ["", m.content] : null;
@@ -91,25 +94,41 @@ export function appendLedger(messages, L) {
   const moving = new Set([...split].filter(([, p]) => prevStatics.has(p[1])).map(([i]) => i));
   L.statics = new Set([...split.values()].map((p) => p[1]));
   let front = list.findIndex(isChat); while (front > 0 && tagCell(list[front - 1])) front--;
-  const out = [];
-  list.forEach((m, i) => {
-    if (i === front) for (const j of moving) out.push({ role: "user", content: split.get(j)[1] });
-    if (moving.has(i)) { const keep = split.get(i)[0]; if (keep) out.push({ ...m, content: keep }); return; }
-    if (i < lu && isChat(m) && m.role === "user") { const b = L.blocks.get(keyOf(m)); if (b) out.push({ role: "user", content: b }); for (const c of L.cells.get(keyOf(m)) ?? []) out.push(copyCell(c)); }
-    out.push(m);
-    if (i === end && block) out.push({ role: "user", content: block });
-  });
+  // 12-09 Gemini 4 캐시: 대화 뒤(감싸개 닫는 칸 뒤)에서 매 턴 바뀌는 user 칸은 이번 턴부터 Dusk 블럭 바로 뒤로 올린다. 예전엔 제자리라
+  // 이어붙이기 기억(keepCells)이 감싸개 태그에서 멈춰 못 담았고, 그 칸들이 직전 요청의 갈라진 뒤 부분으로 남아 Gemini 4가 봐주는 끝(약 2천 토큰)을 넘겼다.
+  // 감싸개 태그 칸·열기만 한 칸은 제자리, 태그+글 칸은 태그만 제자리에 두고 글을 올린다.
+  const liftOf = (m, i, moveSet) => {
+    if (!(i > end && i < lu && m?.role === "user" && typeof m.content === "string" && !isChat(m)) || moveSet.has(i) || tagCell(m) || !m.content.trim()) return null;
+    if (!prevAfter || prevAfter.has(m.content)) return null;   // 지난 턴과 같은 칸은 제자리(올리면 지난 턴 자리마다 쌓인다). 첫 턴은 비교할 게 없어 그대로
+    if (selfWrapped(m.content)) return ["", m.content];
+    const w = m.content.match(/^(\s*<\/?[^<>\n]{1,40}>)([\s\S]*)$/);
+    if (w) { const body = w[2].replace(/^\s+/, ""); return body && !/<\/?[^<>\n]{1,40}>\s*$/.test(body) ? [w[1].trim(), body] : null; }
+    return WRAP.test(m.content) ? null : ["", m.content];
+  };
+  const prevAfter = L.after ? new Set(L.after) : null;
+  L.after = list.filter((m, i) => i > end && i < lu && m?.role === "user" && typeof m.content === "string" && !isChat(m)).map((m) => m.content);
+  const build = (moveSet) => {
+    const lifts = new Map(); list.forEach((m, i) => { const p = liftOf(m, i, moveSet); if (p) lifts.set(i, p); });
+    const movedTexts = new Set([...moveSet].map((j) => split.get(j)[1]));   // 이번 턴 대화 앞으로 실제로 옮긴 글
+    const out = [];
+    list.forEach((m, i) => {
+      if (i === front) for (const j of moveSet) out.push({ role: "user", content: split.get(j)[1] });
+      if (moveSet.has(i)) { const keep = split.get(i)[0]; if (keep) out.push({ ...m, content: keep }); return; }
+      if (lifts.has(i)) { const keep = lifts.get(i)[0]; if (keep) out.push({ ...m, content: keep }); return; }
+      // 지난 턴 칸을 다시 넣을 때, 그 뒤 고정 지침으로 대화 앞에 옮겨진 글은 빼서 두 번 들어가지 않게
+      if (i < lu && isChat(m) && m.role === "user") { const b = L.blocks.get(keyOf(m)); if (b) out.push({ role: "user", content: b }); for (const c of L.cells.get(keyOf(m)) ?? []) if (!movedTexts.has(c.content)) out.push(copyCell(c)); }
+      out.push(m);
+      if (i === end) { if (block) out.push({ role: "user", content: block }); for (const [, p] of lifts) out.push({ role: "user", content: p[1] }); }
+    });
+    return out;
+  };
+  const out = build(moving);
   // 신고 #64: Gemini는 마지막 칸이 assistant면 400(invalid_message_role)을 낸다. 원래 요청은 user로 끝났는데
   // 지침을 앞으로 옮겨서 끝이 assistant가 되면, 옮기기를 하지 않은 모양으로 다시 만든다.
   const lastRole = (arr) => arr.filter((m) => m?.role !== "system").at(-1)?.role;
   if (moving.size && lastRole(out) === "assistant" && lastRole(src) !== "assistant") {
-    const safe = [];
-    list.forEach((m, i) => {
-      if (i < lu && isChat(m) && m.role === "user") { const b = L.blocks.get(keyOf(m)); if (b) safe.push({ role: "user", content: b }); for (const c of L.cells.get(keyOf(m)) ?? []) safe.push(copyCell(c)); }
-      safe.push(m);
-      if (i === end && block) safe.push({ role: "user", content: block });
-    });
     L.statics = prevStatics;
+    const safe = build(new Set());
     keepCells(L, cur, safe, list[end], list[lu], block);
     return { messages: safe, reset, why };
   }
@@ -123,14 +142,14 @@ function keepCells(L, cur, out, endMsg, luMsg, block) {
   let a = e + 1; if (block && out[a]?.content === block) a++;
   // Dusk 블럭 바로 뒤로 이어진 일반 user 칸만(감싸개 태그·system 칸을 만나면 멈춤 — 대화 감싸개 구조를 옛 자리에 끼우지 않게)
   const cells = [];
-  for (const m of out.slice(a, u)) { if (m?.role !== "user" || typeof m.content !== "string" || WRAP.test(m.content) || tagCell(m) || isChat(m)) break; cells.push(copyCell(m)); }
+  for (const m of out.slice(a, u)) { if (m?.role !== "user" || typeof m.content !== "string" || (WRAP.test(m.content) && !selfWrapped(m.content)) || tagCell(m) || isChat(m)) break; cells.push(copyCell(m)); }
   if (cells.length) L.cells.set(cur, cells); else L.cells.delete(cur);
 }
 // 새로고침 대비(12-01): 채팅별로 저장했다 되살린다. 모양이 이상하면 null(→ 새로 시작)
-export const ledgerToJSON = (L) => ({ v: 1, first: L.first, firstT: L.firstT ?? null, order: [...L.order], blocks: [...L.blocks], maxChars: L.maxChars, statics: [...(L.statics ?? [])], byText: [...(L.byText ?? [])], cells: [...(L.cells ?? new Map())] });
+export const ledgerToJSON = (L) => ({ v: 1, first: L.first, firstT: L.firstT ?? null, order: [...L.order], blocks: [...L.blocks], maxChars: L.maxChars, statics: [...(L.statics ?? [])], byText: [...(L.byText ?? [])], cells: [...(L.cells ?? new Map())], after: L.after ?? null });
 export function ledgerFromJSON(j) {
   if (!j || j.v !== 1 || !Array.isArray(j.order) || !Array.isArray(j.blocks)) return null;
   const ok = (a) => Array.isArray(a) && a.length === 2 && typeof a[0] === "string" && typeof a[1] === "string";
   if (!j.blocks.every(ok) || !j.order.every((k) => typeof k === "string")) return null;
-  return { first: typeof j.first === "string" ? j.first : null, firstT: typeof j.firstT === "string" ? j.firstT : null, byText: new Map((Array.isArray(j.byText) ? j.byText : []).filter(ok)), order: j.order, blocks: new Map(j.blocks), maxChars: Number(j.maxChars) > 0 ? Number(j.maxChars) : 90000, statics: new Set((j.statics ?? []).filter((s) => typeof s === "string")), cells: new Map((Array.isArray(j.cells) ? j.cells : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Array.isArray(x[1]) && x[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string"))) };
+  return { first: typeof j.first === "string" ? j.first : null, firstT: typeof j.firstT === "string" ? j.firstT : null, byText: new Map((Array.isArray(j.byText) ? j.byText : []).filter(ok)), order: j.order, blocks: new Map(j.blocks), maxChars: Number(j.maxChars) > 0 ? Number(j.maxChars) : 90000, statics: new Set((j.statics ?? []).filter((s) => typeof s === "string")), cells: new Map((Array.isArray(j.cells) ? j.cells : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Array.isArray(x[1]) && x[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string"))) , after: Array.isArray(j.after) ? j.after.filter((x) => typeof x === "string") : null };
 }

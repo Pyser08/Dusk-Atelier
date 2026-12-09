@@ -21,9 +21,10 @@ export function createCacheLayout(api, { log = () => {} } = {}) {
     return { hypa: chat?.hypaV3Data ?? null, lore };
   }
   // 반환: {messages, info}
-  async function apply(messages) {
+  // splitOnly: 장기기억 캐시 맞춤 안에서 부를 때(12-09) — 바뀌는 로어북·이어붙이기는 캐시 맞춤이 따로 다루므로 하이파 분리만
+  async function apply(messages, { splitOnly = false } = {}) {
     try {
-      const c = await get(); if (!c.hypaSplit && !c.append) return { messages, info: null };
+      const c0 = await get(), c = splitOnly ? { ...c0, append: false } : c0; if (!c.hypaSplit && !c.append) return { messages, info: null };
       const x = await context(c.append); if (!x) return { messages, info: null };
       if (c.append) { const r = appendLayout(messages, { keywordLore: x.lore, hypaData: c.hypaSplit ? x.hypa : null }); return { messages: r.messages, info: { lore: r.lore, moved: r.moved } }; }
       const r = splitHypa(messages, x.hypa); return { messages: r.messages, info: { moved: r.moved } };
