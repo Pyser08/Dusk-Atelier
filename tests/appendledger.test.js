@@ -204,3 +204,13 @@ test("감싸개 뒤의 큰 고정 블록·매 턴 바뀌는 칸이 있어도 직
   assert.ok(last.some((x) => x.includes("상황: 7일째")), "이번 상황 칸은 들어 있다");
   assert.equal(last.at(-1), "user:</Current Input>"); assert.equal(last.at(-2), "user:말7");
 });
+
+// 12-09: 같은 말을 두 번 보내도("계속") 옛 말의 기록이 새 말로 옮겨 가지 않는다 — 옮겨 가면 매 턴 앞부분부터 깨졌다
+test("같은 말 두 번(계속·계속): 장부가 안 헷갈리고 직전 요청이 그대로 이어진다", () => {
+  const L = createLedger(), say = (i) => (i === 2 || i === 5 ? "계속" : `말${i}`);
+  const rq = (turns, dusk) => { const hist = []; for (let i = 1; i < turns; i++) hist.push(U(`u${i}`, say(i)), A(`a${i}`, `응답${i}`)); return [S("메인"), S("<Past conversations>"), ...hist, S("</Past conversations>"), ...dusk.map(T), U(`u${turns}`, say(turns))]; };
+  let prev = null; const bad = [];
+  for (let n = 2; n <= 8; n++) { const o = flat(appendLedger(rq(n, [`[Dusk Memory]\n- 기억${n}`]), L).messages);
+    if (prev) { const k = prefixOf(prev, o); if (k < prev.length - 3) bad.push(`${n}턴: ${k}/${prev.length}칸에서 갈라짐 “${prev[k]}” → “${o[k]}”`); } prev = o; }
+  assert.deepEqual(bad, []);
+});

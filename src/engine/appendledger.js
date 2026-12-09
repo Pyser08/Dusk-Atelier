@@ -57,7 +57,9 @@ export function appendLedger(messages, L) {
   L.byText ??= new Map(); L.cells ??= new Map();
   // 지난 턴 키(memo)를 못 찾으면 그 말의 글 내용 키로 찾는다. 찾으면 이번 memo 키로 옮겨 적는다
   const alias = new Map();   // 옛 키 → 이번 키
-  for (const m of chatMsgs) { const t = textKey(m), old = [...L.byText].find(([, v]) => v === t)?.[0]; if (old && old !== keyOf(m)) alias.set(old, keyOf(m)); }
+  // 12-09: 같은 말을 두 번 보내면("계속" 등) 이미 있는 옛 말의 기록을 새 말로 옮겨 장부가 매 턴 깨졌다 → 이번 요청에 없는 옛 키만, 아직 기록 없는 말로만 옮긴다
+  const usedT = new Set();
+  for (const m of chatMsgs) { const k = keyOf(m); if (L.byText.has(k)) continue; const t = textKey(m), old = [...L.byText].find(([o, v]) => v === t && !have.has(o) && !alias.has(o) && !usedT.has(o))?.[0]; if (old && old !== k) { alias.set(old, k); usedT.add(old); } }
   const found = (k) => have.has(k) || alias.has(k);
   let reset = false, why = "";
   const past = L.order.filter((k) => k !== cur);
