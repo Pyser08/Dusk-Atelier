@@ -61,3 +61,16 @@ test("신고 #111·#113: system을 user 칸(\"system: …\")으로 보내는 경
   assert.ok(r[2] >= 70 && r[3] >= 70, String(r));
   assert.deepEqual(keyedLoreKeys([S("x"), C("user", "일반 대화 말"), { role: "user", content: big("로어 본문 고양이 마을", 10) }], [{ key: "고양이", content: big("로어 본문 고양이 마을", 10) }]).length, 1);
 });
+
+// 12-09: 프리셋 토글 한 번(대화 앞 큰 글이 한 번 바뀜)은 '매 턴 바뀌는 글'이 아니다 — 예전엔 그 뒤 매 턴 프리셋 통째를 끝으로 보내 캐시가 영영 낮았다
+test("프리셋 토글: 큰 프리셋 글이 한 번 바뀐 건 기억 안 하고, 짧은 간격으로 두 번 바뀌면 기억, 오래 안 바뀌면 relax로 잊음", () => {
+  const P = (t) => [S("[Dusk Time] 1일"), S(big("메인 프롬프트", 300) + t), C("user", "U1 안녕"), C("assistant", "A1 응"), C("user", "U2 다음")];
+  const v = createVolatile(); v.step(P("")); v.step(P("")); v.step(P("토글켬"));
+  assert.equal(v.keys().length, 0, "토글 한 번은 기억 안 함");
+  for (let i = 0; i < 5; i++) v.step(P("토글켬")); assert.equal(v.keys().length, 0);
+  v.step(P("가")); v.step(P("나")); assert.equal(v.keys().length, 1, "3요청 안에 두 번 바뀌면 기억");
+  for (let i = 0; i < 7; i++) v.step(P("나")); assert.deepEqual(v.relax(), [], "아직 8번 안 됨");
+  v.step(P("나")); assert.equal(v.relax().length, 1); assert.equal(v.keys().length, 0);
+  const s = createVolatile(); s.step([S("메인"), S("짧은 로어 1"), C("user", "U1"), C("assistant", "A1"), C("user", "U2")]); s.step([S("메인"), S("짧은 로어 2"), C("user", "U1"), C("assistant", "A1"), C("user", "U2")]);
+  assert.equal(s.keys().length, 1, "작은 글은 예전처럼 한 번에");
+});
