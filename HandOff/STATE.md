@@ -1,3 +1,20 @@
+## [커밋만] 12-10 출력량 강화 · 인물 프로필 '출력 계약' 오류 (fix/cache-stability, 미배포)
+- 출력량(src/engine/outlen.js): 맨 앞 지침(그대로, 캐시 안전)에 문단 수 어림·'다른 길이 지시보다 우선' 추가. 마지막 내 말 바로 앞에 `[Dusk · output length]` 다짐 칸(§3 자리) + 직전 응답 본문 글자 수가 범위를 10% 넘게 벗어나면 실제 글자 수 피드백. 설정 창에 리스 응답 최대 토큰이 글자 수보다 작으면 경고.
+- 인물 프로필(src/data/pot/people-import.js `peopleImportNormalizeProfile`): 검사 전에 모양을 고친다 — person 감싸개 다른 이름/없음, schema_version·request_ref, 빠진 칸(빈 값·성적 칸은 미확인·축은 50), 남는 칸 버림, 목록 중복·초과 정리, 제공 안 한 근거 뺌. 그래도 실패하면 이유를 오류에 붙임.
+- 테스트: outlen 4, people-profile-normalize 2. npm test 2695 통과. 실기기 미확인. 배포 필요(본체 + 장기기억).
+
+## [커밋만] 12-09 대화를 지우면 게이지·몸 상태·위키도 되돌리기 (fix/cache-stability, 미배포)
+- 직접 만든 게이지: `gauge.revertGauge` — reconcile에서 사라진 응답의 auto 묶음을 최근 것부터 되돌림(지금 값 = 그 변화 결과일 때만).
+- 몸과 마음 엔진: `engine/bodysnap.js` — applyNsfwTurn 직전 folder.life·nsfw·drive를 응답(cursor) 표시와 함께 저장(최근 8개, `bodySnaps`). 끝쪽 응답이 지워졌거나 리롤이면 가장 먼저 사라진 응답 직전으로. 중간만 지운 경우는 그대로.
+- 인물 위키: `auto-wiki.wikiRollbackTargets` — 같은 자리만이 아니라 이 자리부터 뒤의 사라진 응답 기록을 뒤에서부터 모두 되돌림(홀수 개 삭제로 자리 엇갈림 포함).
+- 아직 안 됨: 월경 시작·유산 같은 주기 사건(cyclesync, 위키에 직접 씀)은 지운 응답에서 생겨도 그대로. 장기기억 1.3.7·본체 끝자리로 배포 필요.
+- tests/delete-revert.test.js(4). 실기기 미확인.
+
+## [배포함] 12-09 v2.4.9 + 장기기억 1.3.6 릴리스 (fix/cache-stability)
+- 담긴 것: 캐시 깨진 줄 표시·직전 턴 비교, 프리셋 토글 relax, 같은 말·리롤·지운 대화 장부 수정, Gemini 3 이어붙이기(PDF 턴 제외, cells=false), wikiStay 식은 턴에만, 옛 대화 30% 자르기(아래).
+- 배포 전 e2e 63/73 확인: v2.4.8과 실패 개수 같음(run-popup은 v2.4.8에서도 같은 시간 초과). 안내서 memory.html·memory-start.html 고침.
+- 남은 일: [ ] 실기기에서 ⚡ '✂ 여기서 깨졌어요'·토글·한도 도달 확인 [ ] 아카 글(요청 시)
+
 ## [커밋만] 12-09 옛 대화 빼기 → '옛 대화 30% 자르기' (사용자 결정, fix/cache-stability, 미배포)
 - 없앤 것: 남길 최근 턴(trimKeep)·캐시가 식었을 때만 빼기(trimCold·trimColdMin·trimCap)·묶음 빼기·riseUntil·stickyUntil·process 단계 기계(이미 꺼져 있던 것). 설정 화면 줄·기능 찾기 항목도.
 - 새 규칙(`engine/historytrim.cutUntil`): 대화 기록 토큰이 한도(`inject.trimLimit`, 기본 12만, 최소 8천)를 넘으면 최근 30%(CUT_KEEP) 안쪽 내 말 앞에서 자르고, 다시 넘을 때까지 경계(heldUntil, 메모리) 유지. 장기기억이 정리한 곳(coveredAt)까지만, 정리가 늦어 한도의 35%(MIN_GAIN)만큼 못 자르면 기다림. 최근 2턴은 늘 남김.

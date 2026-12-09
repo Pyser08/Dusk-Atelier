@@ -4,6 +4,7 @@ import { messageIdentity, messageIdOf, legacyMessageHash } from "./chattext.js";
 import { revertExp } from "./memoryinner.js";
 import { revertHuman } from "./memoryhuman.js";
 import { revertRom } from "./romancerec.js";
+import { revertGauge } from "./gauge.js";
 
 export function indexMessages(messages) {
   const byMid = new Map(), byHash = new Map(), byLegacyHash = new Map(), dupMid = new Set();
@@ -60,6 +61,9 @@ function srcAlive(src, idx) {
   if (!t.orphan) { src.at = t.at; src.hash = t.h; if (t.mid) src.chatId = t.mid; }
   return !t.orphan;
 }
+
+// 12-09 지금 채팅 기준 '출처 응답이 살아 있나' 함수(몸 상태 되돌리기 등 폴더 밖에서도 쓰게)
+export const aliveIn = (messages, index = null) => { const idx = index ?? indexMessages(messages); return (src) => !src?.hash || srcAlive({ ...src }, idx); };
 
 // 고아 정리(v1.6.5): 먼저 최신 대조를 돌려 판정(레거시 at_ms 단서 포함)을 끝낸 뒤,
 // 관계 변화·떡밥을 지우고 마지막에 기록·장면을 지운다. 순서가 바뀌면 같은 at_ms로 묶인 옛 항목을 판정할 수 없다.
@@ -125,6 +129,7 @@ export function reconcile(folder, messages, index = null) {
   revertExp(folder, (s) => srcAlive(s, idx));  // 사라진 응답에서 생긴 기대 불일치는 직전 값으로
   revertHuman(folder, (s) => srcAlive(s, idx));  // v1.8.3: 호칭·추억·믿음도
   revertRom(folder, (s) => srcAlive(s, idx));  // 12-04 모순 엔진 기록도
+  revertGauge(folder, (s) => srcAlive(s, idx));  // 12-09 직접 만든 게이지의 자동 변화도
   const dead = (src, ms) => {
     if (hasSrc(src)) return !srcAlive(src, idx);
     const g = ms != null ? byMs.get(ms) : null;

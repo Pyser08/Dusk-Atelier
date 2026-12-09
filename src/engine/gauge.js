@@ -143,6 +143,18 @@ export function undoLast(folder, defs) {
   return { restored, skipped, bundle: b };
 }
 
+// 12-09 지운 응답에서 생긴 자동 변화는 되돌린다(최근 것부터, 지금 값이 그 변화의 결과일 때만). alive(src) → 그 응답이 채팅에 살아 있는가. 반환 되돌린 항목 수
+export function revertGauge(folder, alive) {
+  const st = folder?.gauge; if (!st?.log?.length) return 0;
+  let n = 0; const keep = [];
+  for (let i = st.log.length - 1; i >= 0; i--) {
+    const b = st.log[i];
+    if (b.kind !== "auto" || !b.src?.hash || alive(b.src)) { keep.push(b); continue; }
+    for (const it of b.items ?? []) { const cell = st.vals?.[it.g]?.[gkey(it.who)]; if (cell && cell.v === it.to) { cell.v = it.from; n++; } }
+  }
+  st.log = keep.reverse(); return n;
+}
+
 // 삭제: 값·이력에서 이 게이지를 지운다
 export function removeFromFolder(folder, defId) {
   const st = folder.gauge; if (!st) return;
