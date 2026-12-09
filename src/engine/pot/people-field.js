@@ -82,6 +82,21 @@ function fieldValue(value,field){
 export function preparePeopleField(raw,{scope,documentId,field,requestRef,references}){
   let value;try{value=JSON.parse(cleanJsonReply(String(raw||'')).trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''));}catch{throw new Error('AI 작성 응답에서 완성된 JSON을 읽지 못했습니다.');}
   assertSafeWikiData(value);
+  // 12-09 신고 #127·#121: 모델이 흔히 하는 실수(issues·reason·request_ref 빠짐, 모르는 칸 추가, 없는 근거 번호, schema_version 글자)로 통째로 실패해 돈만 나갔다 → 고쳐서 받는다.
+  // 다른 요청의 답(request_ref가 다름)·형식이 아예 다른 답은 그대로 거절한다.
+  if(value&&typeof value==='object'&&!Array.isArray(value)){
+    const v={...value};
+    for(const k of Object.keys(v))if(!['schema_version','request_ref','decision','value','evidence_refs','reason','issues'].includes(k))delete v[k];
+    if(v.schema_version===undefined||String(v.schema_version)==='1')v.schema_version=1;
+    if(v.request_ref===undefined||v.request_ref===null||v.request_ref==='')v.request_ref=requestRef;
+    if(typeof v.decision==='string')v.decision=v.decision.trim().toLowerCase().replace(/[\s-]+/g,'_');
+    if(v.decision==='no_change'&&v.value===undefined)v.value=null;
+    if(typeof v.reason!=='string'||!v.reason.trim())v.reason=v.decision==='no_change'?'변경 없음':'요청한 항목을 작성했어요';
+    if(v.reason.length>800)v.reason=v.reason.slice(0,800);
+    v.issues=(Array.isArray(v.issues)?v.issues:typeof v.issues==='string'&&v.issues.trim()?[v.issues]:[]).filter(x=>typeof x==='string').map(x=>x.slice(0,800)).slice(0,12);
+    v.evidence_refs=(Array.isArray(v.evidence_refs)?v.evidence_refs:typeof v.evidence_refs==='string'?[v.evidence_refs]:[]).map(String).filter(ref=>Object.hasOwn(references,ref)).slice(0,20);
+    value=v;
+  }
   if(!fieldExact(value,['schema_version','request_ref','decision','value','evidence_refs','reason','issues'])||value.schema_version!==1||value.request_ref!==requestRef||!['update','no_change'].includes(value.decision)||typeof value.reason!=='string'||!value.reason.trim()||value.reason.length>800||!Array.isArray(value.evidence_refs)||value.evidence_refs.length>20||value.evidence_refs.some(ref=>typeof ref!=='string'||!Object.hasOwn(references,ref))||!Array.isArray(value.issues)||value.issues.length>12||value.issues.some(issue=>typeof issue!=='string'||issue.length>800))throw new Error('AI 작성 응답 형식이나 근거가 잘못되었습니다.');
   if(['section','new-section'].includes(field.kind)&&(field.slotId==='core.identity'||field.id&&isCharacterOverviewSection(scope.documents?.[documentId]?.sections.find(section=>section.id===field.id)))){
     const existing=resolveOverviewSection(scope.documents?.[documentId],field.id??null);if(existing)field={...field,kind:'section',id:existing.id,label:existing.heading,before:existing.body,targetRefs:existing.provenance?.targetRefs||[],pinKey:'section:'+existing.id};
