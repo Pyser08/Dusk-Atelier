@@ -52,8 +52,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/provider.js",
-      "sha256": "a74019ecd8ecb015529de251d6a0fe6ae9abce4de0d3abc29e7fa831d35faf79",
-      "size": 164739
+      "sha256": "ba4e82d0b4536d292dadbdae29cea3eb597d6406bcf946078d434279c92a91f1",
+      "size": 164842
     },
     {
       "id": "chattheme",
@@ -139,8 +139,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "b96d7951d8d2a06329406376fd1d18bb1e44826f725c002082ba9aa26ed6e0e7",
-      "size": 2715437
+      "sha256": "f018ca0540cc42adeb5c895279f7747408f97ef9c7a2a528799a60b60fa187d3",
+      "size": 2716405
     },
     {
       "id": "cards",

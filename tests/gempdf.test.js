@@ -197,3 +197,36 @@ test("PDF 턴이 요청 기록에 안 남으면(플러그인 프로바이더) �
   assert.notEqual((await g.apply(req(2), {}, "A", { pdf: true })).at(-1).content, "PDF됨", "기록에 없던 PDF 턴 다음엔 글"); t += 60e3;
   assert.notEqual((await g.apply(req(3), {}, "B 새 채팅", { pdf: true })).at(-1).content, "PDF됨", "새 채팅도 확인 전엔 글");
 });
+
+// 12-09 신고 #124·#131: 리스가 응답 메시지에 적는 모델(generationInfo.model)로 플러그인 프로바이더를 알아본다
+import { parseGenModel, msgModelOf } from "../src/engine/gemtail.js";
+test("메시지 모델 이름: 유미·컵케이크·리스 직결", () => {
+  assert.deepEqual(parseGenModel("pluginmodel:::[PM] gemini-3.8-flash (Vertex AI 서울)"), { raw: "pluginmodel:::[PM] gemini-3.8-flash (Vertex AI 서울)", plugin: true, model: "gemini-3.8-flash" });
+  assert.equal(parseGenModel("🧁 [Gemini] gemini-3-pro-preview").model, "gemini-3-pro-preview"); assert.equal(parseGenModel("🧁 [Gemini] gemini-3-pro-preview").plugin, true);
+  assert.deepEqual(parseGenModel("gemini-3.8-flash"), { raw: "gemini-3.8-flash", plugin: false, model: "gemini-3.8-flash" });
+  assert.equal(parseGenModel("openrouter").model, "");
+  assert.equal(msgModelOf({ message: [{ role: "char", generationInfo: { model: "gemini-2.5-pro" } }, { role: "user", data: "x" }] })?.model, "gemini-2.5-pro", "마지막 응답 것");
+  assert.equal(msgModelOf({ message: [{ role: "char", data: "첫 인사" }] }), null, "적힌 게 없으면 null");
+});
+test("마지막 응답이 플러그인 프로바이더로 만들어진 채팅은 PDF를 붙이지 않는다", async () => {
+  let t = 1e6; const logs = [];
+  const pdfMaker = { convert: async (m) => ({ messages: [...m, U("PDF됨")], info: { used: 1 } }) };
+  const g = createGemTail({ requestPluginPermission: async () => true, getFetchLogs: async () => logs.slice() }, { now: () => t, pdfMaker });
+  const req = (n) => insertBlock([S("본문"), ...chat(4, 10), U(`마지막 말 ${n} 오늘은 어디 갈까`)], MEM, "end");
+  await g.apply(req(0), {}, "A", { pdf: true });
+  logs.unshift({ url: G3, body: JSON.stringify({ contents: req(0), generationConfig: {} }), response: "", timestamp: t + 5 }); t += 60e3;   // 예전엔 리스 직결로 확인됨
+  const yumi = { message: [{ role: "char", data: "답", generationInfo: { model: "pluginmodel:::[PM] gemini-3.8-flash (Vertex AI)" } }] };
+  assert.notEqual((await g.apply(req(1), yumi, "A", { pdf: true })).at(-1).content, "PDF됨", "유미로 만든 응답이 있으면 PDF 없음");
+  const direct = { message: [{ role: "char", data: "답", generationInfo: { model: "gemini-3.8-flash" } }] };
+  t += 60e3; assert.equal((await g.apply(req(2), direct, "B", { pdf: true })).at(-1).content, "PDF됨", "리스 직결 Gemini 3이면 첫 턴부터 PDF");
+});
+test("프로바이더 플러그인이 켜져 있으면 확인 전 새 채팅엔 PDF를 붙이지 않는다", async () => {
+  let t = 1e6; const logs = [];
+  const pdfMaker = { convert: async (m) => ({ messages: [...m, U("PDF됨")], info: { used: 1 } }) };
+  const g = createGemTail({ requestPluginPermission: async () => true, getFetchLogs: async () => logs.slice(), getDatabase: async () => ({ plugins: [{ name: "provider-manager", displayName: "Yumi Provider Manager v1.21.0", enabled: true }] }) }, { now: () => t, pdfMaker });
+  const req = (n) => insertBlock([S("본문"), ...chat(4, 10), U(`마지막 말 ${n} 오늘은 어디 갈까`)], MEM, "end");
+  await g.apply(req(0), {}, "A", { pdf: true });
+  logs.unshift({ url: G3, body: JSON.stringify({ contents: req(0), generationConfig: {} }), response: "", timestamp: t + 5 }); t += 60e3;
+  await g.apply(req(1), {}, "A", { pdf: true }); t += 60e3;
+  assert.notEqual((await g.apply(req(2), {}, "새 채팅", { pdf: true })).at(-1).content, "PDF됨");
+});

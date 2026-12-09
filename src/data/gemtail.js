@@ -2,7 +2,7 @@
 // 요청을 막지 않는다: 확인은 최대 1.5초만 기다리고, 권한 창은 요청 길에서 기다리지 않는다. 거절·실패면 요청 그대로.
 import { parseRequest, diffParsed, diffHoisted, layoutOf } from "../engine/reqdiff.js";
 import { createVolatile, shiftVolatile, keyedLoreKeys } from "../engine/volatile.js";
-import { fitGemini, readLogs, needleOf, wikiStay, withDuskSent, addLayout } from "../engine/gemtail.js";
+import { fitGemini, readLogs, needleOf, wikiStay, withDuskSent, addLayout, msgModelOf, PROVIDER_PLUGIN_RE } from "../engine/gemtail.js";
 import { keepSent, recordSent, sentToJSON, sentFromJSON } from "../engine/keepsent.js";   // 12-01 태그 무관한 보낸 글 유지(태그 목록식 선택지 옮기기는 없앰)
 import { appendLedger, createLedger, isGen4, ledgerToJSON, ledgerFromJSON } from "../engine/appendledger.js";
 import { isGem3 } from "../engine/gempdf.js";
@@ -96,8 +96,10 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   let route = { at: -Infinity, plugin: false, model: "" };
   async function readRoute() {
     if (now() - route.at < 5e3) return route;
-    let d = null; try { d = await api.getDatabase?.(["aiModel", "openrouterRequestModel", "customProxyRequestModel"]); } catch { /* 못 읽으면 기록으로 판단 */ }
-    route = { at: now(), ...routeOf(d) }; return route;
+    let d = null; try { d = await api.getDatabase?.(["aiModel", "openrouterRequestModel", "customProxyRequestModel", "plugins"]); } catch { /* 못 읽으면 기록으로 판단 */ }
+    // 12-09: 유미·컵케이크 같은 프로바이더 플러그인이 켜져 있는지(리스는 aiModel을 안 줘서 지금 그걸로 보내는지는 모른다)
+    const provider = (Array.isArray(d?.plugins) ? d.plugins : []).some((p) => p && p.enabled !== false && PROVIDER_PLUGIN_RE.test(`${p.name ?? ""} ${p.displayName ?? ""}`));
+    route = { at: now(), ...routeOf(d), provider }; return route;
   }
   const pdfReset = (pdf) => { if (pdf && pdfFlag === false) for (const [k, st] of chats) if (st.pdfBlocked) { st.pdfBlocked = false; st.pdfFail = 0; persist(st, k); } pdfFlag = !!pdf; };   // 토글을 껐다 켜면 막힘을 푼다
   let pdfFlag = null, noLogAt = 0;
@@ -111,12 +113,18 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     st.pdfBlocked = true; st.pdfBlockedAt = now(); st.pdfBlockWhy = "PDF 요청이 요청 기록에 남지 않아(플러그인 프로바이더 등) 이 채팅은 6시간 동안 글로 보내요"; st.pdfFail = 0;
     st.pdfAt = 0; noLogAt = now(); last = null; persist(st, key); log(st.pdfBlockWhy, key);
   }
-  async function pdfDecide(st, pdf) {
+  async function pdfDecide(st, pdf, chat = null) {
     if (!pdf) return null;
+    // 12-09 신고 #131: 이 채팅 마지막 응답을 만든 모델(리스가 메시지에 적음). 플러그인 프로바이더면 PDF를 붙이지 않는다 — 유미는 image/video 아닌 첨부를 버려
+    // 대화 기록이 통째로 빠진 채(안내 + 마지막 말만) 갔고, 모델이 맥락 없이 엉뚱한 이야기를 이어 갔다
+    const gm = msgModelOf(chat);
+    if (gm?.plugin) return `플러그인 프로바이더(${gm.raw.replace(/^pluginmodel:::/i, "").slice(0, 60)})로 보내는 채팅이라 Dusk가 PDF를 붙이지 않아요. 프로바이더의 PDF 설정을 켜 주세요`;
     if (st.pdfBlocked && now() - (st.pdfBlockedAt ?? 0) >= PDF_BLOCK_TTL) { st.pdfBlocked = false; st.pdfFail = 0; }
     if (st.pdfBlocked) return st.pdfBlockWhy || "앞 요청에서 PDF가 통하지 않아 이 채팅은 잠시 글로 보내요";
     const r = await readRoute();
+    if (!gm && r.provider && st.gemini === null) return "프로바이더 플러그인이 켜져 있어, 이 채팅이 어느 연결로 가는지 확인하기 전엔 PDF를 붙이지 않아요";
     if (r.plugin) return "플러그인 프로바이더(유미 등)로 보내는 중이라 Dusk가 PDF를 붙이지 않아요. 프로바이더의 PDF 설정을 켜 주세요";
+    if (gm?.model) { const v0 = pdfVerdict(gm.model); if (v0 === true) return ""; if (v0 === false) return `메인 모델이 Gemini 3이 아니에요(${gm.model})`; }   // 12-09 리스 직결: 메시지에 적힌 모델
     const v = pdfVerdict(r.model); if (v === true) return ""; if (v === false) return `메인 모델이 Gemini 3이 아니에요(${r.model})`;
     // 12-08 다른 봇 대화가 끼어듦(신고 #131 등, PDF 켠 사람만): 리스는 플러그인에 aiModel을 안 줘서 위 r.plugin 판정이 늘 거짓이었다 → 유미 등 플러그인 프로바이더에도
     // 대화 통째 PDF가 붙었고, 그 요청은 리스 요청 기록에 안 남아 '안 실림' 안전장치도 안 돌았다. 이제 요청 기록으로 경로·모델을 확인한 뒤에만 붙인다.
@@ -159,7 +167,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       st.prevSentAt = st.lastAt || 0; st.sentAt = st.lastAt = now(); st.n = (st.n ?? 0) + 1; st.needle = needleOf(messages);   // 신고 #54: 다음 턴 판정용
       const on = fitNow(st); let sendOut = on ? fitted() : fit && st.everMoved ? addLayout(messages) : messages; if (on) st.everMoved = true;   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
       st.moved = !!on; recordSent(sendOut, st.sentMap); persist(st, key);
-      pdfReset(pdf); await pdfUnseen(st, key); const why = await pdfDecide(st, pdf); if (why === "") sendOut = await withPdf(st, sendOut); else if (why) pdfSkip(st, why);   // 보낸 글 기록(keepSent)은 PDF로 바꾸기 전 글로
+      pdfReset(pdf); await pdfUnseen(st, key); const why = await pdfDecide(st, pdf, chat); if (why === "") sendOut = await withPdf(st, sendOut); else if (why) pdfSkip(st, why);   // 보낸 글 기록(keepSent)은 PDF로 바꾸기 전 글로
       try { onSent?.({ key, sentAt: st.sentAt, n: st.n, dropped, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, append: on ? st.appendInfo : null, ...(st.pdfAt === st.sentAt && st.needle ? { needle: st.needle } : {}) }); } catch { /* 표시만 실패 */ }   // 12-06 PDF 턴은 기억 블록이 PDF 안에 들어가 표식으로 못 찾는다 → 글로 남는 내 마지막 말로 찾는다
       return sendOut;
     } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); return messages; }
@@ -179,7 +187,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       st.moved = !!on; recordSent(sendOut, st.sentMap); persist(st, key);
       st.sentAt = st.lastAt = now(); st.needle = needle; st.n = (st.n ?? 0) + 1; onSent?.({ key, sentAt: st.lastAt, n: st.n, dropped: 0, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, needle, append: on ? st.appendInfo : null });
       pdfReset(pdf); if (!pdf) return sendOut;
-      return pdfUnseen(st, key).then(() => pdfDecide(st, pdf)).then((why) => { if (why === "") return withPdf(st, sendOut); pdfSkip(st, why); return sendOut; }).catch(() => sendOut);   // PDF 토글이 켜졌을 때만 Promise(부르는 쪽 runFit은 await)
+      return pdfUnseen(st, key).then(() => pdfDecide(st, pdf, chat)).then((why) => { if (why === "") return withPdf(st, sendOut); pdfSkip(st, why); return sendOut; }).catch(() => sendOut);   // PDF 토글이 켜졌을 때만 Promise(부르는 쪽 runFit은 await)
     } catch (e) { log("캐시 표시 건너뜀", e?.message ?? e); return messages; }
   }
   // 응답이 끝난 뒤 그 턴의 실제 토큰을 읽는다(표시용, 요청과 무관). 아직 기록에 없으면 null

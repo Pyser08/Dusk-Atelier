@@ -4,6 +4,7 @@
 - #130 장면 상태창이 봇 배경에 고정: 표시 훅이 배경 HTML에도 불림(배경에 날짜·시간·장소 위젯) → engine/scenepanel `textInMessages`(태그·기호 뺀 글자 12자 조각 3개 중 2개가 메시지 원문에 있어야), data/namelinks `inChat`(못 찾으면 한 번 fresh, 못 읽으면 막지 않음). tests/scene-bg-1208.
 - #124 모델 이름: engine/gemtail `respModel`(응답 modelVersion·model)·`logModel`·`pluginModel`(getDatabase plugins의 provider·유미 이름 플러그인 realArg에서 모델 모양 값, 엇갈리면 "") → turninfo·cacheview. 유미 실제 설정 모양 미확인.
 - 기록기 범위 고정: memoryturn이 AI 답 뒤 '지금 열린 채팅'을 읽고 써 다른 봇으로 옮기면 앞 봇 기록(나의 월경·후보·성별·월경 맞춤)이 새 봇에 들어감 → writer-batch가 llmCall에 wikiScope 넘김, ownOf/sameOwn/ownWiki/userSpot(own), cycleSync는 같은 범위일 때만.
+- 12-09 유미 1.21.0·컵케이크 1.102.30 원본 받음(사용자 업로드): 유미 YC()는 image/·video/ 첨부만 받아 Dusk PDF(application/pdf)를 버림 → 대화가 통째로 빠지고 GUIDE+마지막 말만 감(맥락 없는 엉뚱한 이어쓰기). 유미 cachedContents는 scopeKey+prefixHash 일치일 때만 재사용 — 다른 봇 글을 끌어오는 길은 두 코드에서 못 찾음. 둘 다 모델마다 리스 모델을 등록(유미 "[PM] 모델 (플랫폼)", 컵케이크 "🧁 [그룹] 모델") → 리스가 응답 메시지 generationInfo.model에 적음 → engine/gemtail `msgModelOf`·`parseGenModel`. pdfDecide: 마지막 응답이 플러그인(pluginmodel:::·[PM]·🧁)이면 PDF 없음, 리스 직결 이름이면 그걸로 Gemini 3 판정, 응답 없는 새 채팅에 provider-manager/cupcake 플러그인이 켜져 있으면 기록 확인 전엔 PDF 없음. turninfo·cacheview 모델 이름도 이것 먼저(#124).
 - 남은 일: [ ] 유미+PDF 실기기 확인(신고자) [ ] 다른 봇 섞임이 PDF 끈 뒤에도 남는지 [ ] #118 #120 캐시 재확인
 
 ## [완료] 12-07 메인 모델 PDF가 자주 빠짐 (장기기억 1.3.2 · 속마음 0.1.9 배포)

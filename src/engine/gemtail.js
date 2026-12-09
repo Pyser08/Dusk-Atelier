@@ -167,3 +167,21 @@ export function readLogs(logs, since = 0, until = Infinity, needle = "", first =
   const docTok = docTokens(best.response);
   return { at: Number.isFinite(Number(best.timestamp)) ? Number(best.timestamp) : null, model: bodyModel || urlModel(best.url) || respModel(best.response), ...(docTok != null ? { docTok } : {}), router: OPENROUTER.test(String(best.url ?? "")), native: GEM_CALL.test(String(best.url ?? "")) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), gemini: GEM_CALL.test(String(best.url ?? "")) || /(^|\/)gemini/i.test(bodyModel) || GEN4_NAME.test(bodyModel) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), ...usageExtra(best.response), ...usageIn(best.response), body: best.body, info: { host: String(best.url ?? "").match(/^https?:\/\/([^/:?]+)/)?.[1] ?? "", provider: String(best.response ?? "").match(/"provider"\s*:\s*"([^"\\]{1,60})"/)?.[1] ?? "", ...bodyOpts(best.body), seen, at: Number(best.timestamp), status: best.status ?? null, model: (urlModel(best.url) || bodyModel || respModel(best.response)), think: lastNum(best.response, "thoughtsTokenCount"), out: lastNum(best.response, "candidatesTokenCount"), tier: String(best.response ?? "").match(/"(?:trafficType|serviceTier)"\s*:\s*"([^"]+)"/)?.[1] ?? "", hasCacheField: /"cachedContentTokenCount"|"cached_tokens"|"cache_read_input_tokens"/.test(String(best.response ?? "")), geminiUsage: /"promptTokenCount"/.test(String(best.response ?? "")) } };
 }
+// 12-09 신고 #124·#131: 리스는 응답 메시지마다 만든 모델을 generationInfo.model에 적는다(플러그인이 읽을 수 있는 채팅 데이터).
+// 플러그인 프로바이더는 모델마다 리스 모델을 따로 등록한다 — 유미 "[PM] gemini-3.8-flash (Vertex AI …)", 컵케이크 "🧁 [그룹] 모델". aiModel 아이디면 "pluginmodel:::이름"·"custom".
+export const PROVIDER_PLUGIN_RE = /provider[-_ ]?manager|cupcake|프로바이더/i;
+export function msgModelOf(chat) {
+  const list = Array.isArray(chat?.message) ? chat.message : [];
+  for (let i = list.length - 1; i >= 0; i--) { const m = list[i]; if (m?.role === "user") continue; const raw = String(m?.generationInfo?.model ?? "").trim(); if (raw) return parseGenModel(raw); }
+  return null;
+}
+// "pluginmodel:::[PM] gemini-3.8-flash (Vertex AI · 서울)" → { raw, plugin: true, model: "gemini-3.8-flash" }
+export function parseGenModel(raw) {
+  let s = String(raw ?? "").trim(), plugin = false;
+  if (/^pluginmodel:::/i.test(s)) { plugin = true; s = s.replace(/^pluginmodel:::/i, ""); }
+  if (s === "custom") return { raw, plugin: true, model: "" };
+  if (/^\s*(\[PM\]|🧁)/u.test(s)) plugin = true;
+  if (/^(openrouter|reverse_proxy|openai|anthropic|google|vertex|cohere|mistral|deepseek|ollama|ooba|kobold|novelai|horde)$/i.test(s)) return { raw, plugin, model: "" };   // 연결 이름뿐
+  const model = s.replace(/^\s*🧁\s*/u, "").replace(/^\s*\[[^\]]{1,40}\]\s*/, "").replace(/\s*\([^()]*\)\s*$/, "").trim();
+  return { raw, plugin, model };
+}

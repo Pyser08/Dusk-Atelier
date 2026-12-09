@@ -5,7 +5,7 @@
 // RisuBard(bardWiki 있음)에서는 쓰지 않는다. 훅 안에서는 오래 기다리지 않는다(HOST-COMPAT 3-3).
 import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
 import { quietWait } from "../engine/turndone.js";
-import { readLogs, needleOf, withDuskSent, pluginModel } from "../engine/gemtail.js";
+import { readLogs, needleOf, withDuskSent, pluginModel, msgModelOf } from "../engine/gemtail.js";
 import { onAux, mergeSide } from "../engine/auxlog.js";
 import { parseRollMarks } from "../engine/fairplay.js";
 import { moveVolatileAfterUser } from "../engine/provider/gemplan.js";
@@ -72,7 +72,9 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
         const db = await api.getDatabase?.(["aiModel", "subModel", "plugins"]);
         // 12-08 신고 #124: 플러그인 프로바이더(aiModel custom·pluginmodel:::, 또는 리스가 aiModel을 안 줌)면 그 플러그인 설정에서 고른 모델을 어림
         const real = (v) => { const t = String(v ?? ""); return t === "custom" || t.startsWith("pluginmodel:::") ? "" : t; };
-        const guess = pluginModel(db, String(db?.aiModel ?? ""));
+        // 12-09: 이 채팅 마지막 응답을 만든 모델(리스가 메시지 generationInfo.model에 적음, 유미 "[PM] …"·컵케이크 "🧁 …"도) → 설정 어림보다 먼저
+        let gm = null; try { const ci = await api.getCurrentCharacterIndex?.(), ti = await api.getCurrentChatIndex?.(); if (ci >= 0 && ti >= 0) gm = msgModelOf(await api.getChatFromIndex(ci, ti)); } catch { gm = null; }
+        const guess = gm?.model || pluginModel(db, String(db?.aiModel ?? ""));
         names = { at: now(), main: real(db?.aiModel) || guess, sub: real(db?.subModel) || (String(db?.subModel ?? "") ? guess : "") };
       } catch { names = { ...names, at: now() }; }
     }
