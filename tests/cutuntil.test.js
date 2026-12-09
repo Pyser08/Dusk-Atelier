@@ -25,7 +25,8 @@ test("장기기억이 정리한 곳까지만, 조금밖에 못 자르면 기다�
 test("최근 2턴은 늘 남기고, 대화를 지워 경계가 끝을 넘으면 처음부터", () => {
   const c = chat(3, 50000), r = cutUntil(c, opt({ limit: 10000, coveredAt: 99 }));
   assert.equal(c.length - 1 - r.until, 4, "2턴 = 4칸");
-  assert.equal(cutUntil(chat(2), opt({ held: 10, limit: 10000 })).why, "shrink");
+  assert.deepEqual(cutUntil(chat(2), opt({ held: 10, limit: 10000 })), { until: -1, moved: true, why: "shrink" });
+  const big = cutUntil(chat(20), opt({ held: 60, limit: 20000, coveredAt: 99 })); assert.equal(big.why, "cut", "지운 뒤에도 한도를 넘으면 바로 다시 자름"); assert.ok(big.until > 0);
 });
 test("리스가 이미 자른 자리를 찾는다", () => {
   const c = chat(10, 100), req = c.slice(6).map((m) => ({ role: "user", content: m.data }));
