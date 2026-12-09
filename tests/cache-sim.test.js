@@ -76,3 +76,12 @@ test("쉬고 온 턴엔 옛 대화를 남길 턴 수에 딱 맞춰 뺀다(묶음
   const cold = stickyUntil(msgs, { ideal, tight, held: ideal, gapMs: 11 * 60e3, keep: 10 }); assert.deepEqual([cold.until, cold.why], [tight, "cold"]);
   assert.equal(stickyUntil(msgs, { ideal, tight, held: tight, gapMs: 60e3, keep: 10 }).why, "same", "딱 맞춘 뒤엔 그대로");
 });
+
+// 12-09 사용자 결정: Gemini 3도 이어붙이기. 단 PDF 모드로 보낼 턴은 빼서 지난 턴 메모가 PDF에 들어가지 않게(쪽 수·값이 안 늘게)
+test("Gemini 3: 이어붙이기 켜짐, PDF 모드 켠 채팅은 이어붙이기 안 함", async () => {
+  const mk = () => { let t = 1e6; const g = createGemTail({ bardWiki: { getDocuments() {} }, requestPluginPermission: async () => true, getFetchLogs: async () => [{ url: G3, body: `{"contents":"[Dusk Memory] x"}`, response: "", timestamp: Date.now() }], pluginStorage: { getItem: async () => null, setItem: async () => {} } }, { now: () => (t += 1000) }); const seen = []; g.setOnSent((x) => seen.push(x?.append?.on ?? null)); return { g, seen }; };
+  const a = mk(); for (let n = 1; n <= 5; n++) { await a.g.apply(hooks(risu(n), n), {}, "g3"); await new Promise((r) => setTimeout(r, 3)); }
+  assert.equal(a.seen.at(-1), true, `글 모드: ${a.seen}`);
+  const b = mk(); for (let n = 1; n <= 5; n++) { await b.g.apply(hooks(risu(n), n), {}, "g3pdf", { pdf: true }); await new Promise((r) => setTimeout(r, 3)); }
+  assert.deepEqual(b.seen.slice(1, 3), [false, false], `PDF 모드: ${b.seen}`);   // 그 뒤는 시험 기록에 PDF가 안 남아 이 채팅이 글로 바뀐(pdfBlocked) 턴 — 그땐 이어붙이기가 맞다
+});
