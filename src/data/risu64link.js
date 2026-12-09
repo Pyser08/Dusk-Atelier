@@ -17,6 +17,8 @@ async function isReady(api) {
   ready = { at: Date.now(), ok: hasAction(e, R64_ACTION) };
   return ready.ok;
 }
+// 12-09 신고 #126: Risu64 난독화가 켜져 있는지(장기기억 PDF는 글을 PDF 첨부 안에 넣어 Risu64가 난독화하지 못한다 → 켜져 있으면 PDF를 쓰지 않는다)
+export async function r64Active(api) { try { return await isReady(api); } catch { return false; } }
 const validMsgs = (v) => Array.isArray(v) && v.length > 0 && v.every((m) => m && typeof m.role === "string" && (typeof m.content === "string" || Array.isArray(m.content)));
 
 export async function r64Messages(api, messages) {
