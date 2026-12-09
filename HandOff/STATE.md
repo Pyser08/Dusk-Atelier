@@ -1,3 +1,9 @@
+## [커밋만] 12-09 캐시 불안정 점검 (fix/cache-stability ← main v2.4.8, 미배포·버전 그대로)
+- ① 캐시 맞춤이 요청 기록으로 Gemini를 확인해야만 켜짐 → 플러그인 프로바이더(유미·컵케이크)는 영영 원래 순서, 새 채팅·새로고침 직후 턴도 원래 순서 → data/gemtail `fromMsg`: 응답 메시지 generationInfo.model로 바로 판정(매 턴 다시, 프로바이더 안 모델 바꿈도 따라감). 플러그인 채팅(viaPlugin)은 요청 기록(보조 호출) 판정이 덮지 않음.
+- ② 캐시 3턴 연속 5% 미만 → 15턴 원래 순서로 되돌렸다 다시 옮김(전환마다 통째로 깨짐, 12-01 사용자 결정이었음) → 되돌리지 않고 기록만(lowRuns). 사용자 확인 필요.
+- ③ turninfo의 moveVolatileAfterUser·하이파 분리(cachelayout)와 장기기억 캐시 맞춤의 앞뒤가 정해지지 않음(lasthook·turninfo 둘 다 맨 뒤로 다시 붙음) + 모델 이름을 아는지에 따라 켜졌다 꺼짐 → 장기기억이 있으면(globalThis.__duskFitOwner) turninfo는 순서를 안 바꾸고, 하이파 분리는 memoryinject runFit에서 캐시 맞춤 바로 앞에(geminiFor).
+- 그대로 둔 것(설계상 한 번씩 깨짐): 옛 대화 빼기 경계 이동(10턴 묶음), wikiStay 전환(5턴 같으면 제자리), Gemini 3 PDF 모드(캐시 낮은 게 정상), Gemini 4 이어붙이기의 대화 감싸개 닫는 칸(#118·#120), 공정 지침·출력 길이·시간 안내는 설정을 바꿀 때만.
+
 ## [완료] 12-08 신고 #124·#130·#131 + 캐시 깨짐 (v2.4.8 · 장기기억 1.3.5, fix/report-124-memscope ← feat/persona-fit)
 - 레이아웃 안내 캐시 깨짐: `[Dusk · layout]`가 맨 앞 system 묶음 뒤 칸이라 판정 전 턴(없음)→판정 뒤(생김)·새로고침(everMoved 메모리뿐)에서 앞부분이 바뀜 → engine/gemtail `addLayout`이 옮긴 Dusk 글(isTail) 첫 칸 끝에 붙임, 예전 맨 앞 칸은 지움, untail이 떼어 냄. tests/cache-break-1207 끝.
 - PDF 다른 봇 대화 끼어듦(#131, 4명+, PDF 켠 사람만, [PM] 유미 Vertex): 리스가 aiModel을 안 줘 routeOf().plugin이 늘 거짓 → 플러그인 프로바이더에도 통째 PDF, 그 요청은 요청 기록에 없어 안 실림 판정도 안 돎. 유미가 예전 PDF를 재사용하는지는 추정(코드 못 봄). 고침(data/gemtail): pdfDecide가 모델 모르면 글(예전 '모르면 기본 PDF' 사용자 결정 뒤집음 — 보고함), `pdfUnseen`: 다음 턴에 pdfPool 기록에서 지난 PDF 턴(pdfNeedle)을 못 찾으면 그 채팅 6시간 막음 + noLogAt(새 채팅도 확인 전엔 없음) + last 비움. tests/gempdf 끝.

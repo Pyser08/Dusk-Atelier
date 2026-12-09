@@ -2,6 +2,7 @@
 // 0.3.75 영어 출력(#36): 기억 블록은 한국어로 쌓이지만, 응답은 영어로 쓰라고 못박는다(기억 낱말을 영어로 옮겨 쓰게)
 export const LANG_NOTE_EN = "[Language] The memory notes above may be written in Korean. Write your reply entirely in English; translate names of places, items and feelings from the notes naturally, and keep character names as they appear in the story.";
 const langNote = (text, lang) => (text && lang === "en" ? `${text}\n${LANG_NOTE_EN}` : text);
+import { createCacheLayout } from "./cachelayout.js";
 import { coreSection } from "../engine/coresection.js";
 import { setRisuSubPdf } from "./wikipdf.js";
 import { plusOpts, storySection, contradictionsOf, plusOf } from "../engine/storyplus.js";
@@ -61,6 +62,10 @@ export var TRIM_KEEP = 10;   // 최근 남길 턴(2.2.11: 20 → 10). 경계는 
 export function createMemoryInjector(api, { store, prep = null, storyNow = null, onRequest = null, embedder = null, rerank = null, log = (...a) => console.log("[Dusk 기억]", ...a) } = {}) {
   let last = null, mode = "none";
   const gemTail = createGemTail(api, { log });   // 11-30 RisuBard 모델 프리셋 Gemini 캐시 맞춤
+  // 12-09 캐시 불안정: 호출 표시(turninfo)도 요청 순서를 바꿨는데(바뀌는 블록을 마지막 말 뒤로·하이파 분리) 두 훅의 앞뒤가 정해져 있지 않고
+  // 모델 이름을 아는지에 따라 켜졌다 꺼졌다 해 턴마다 모양이 달라졌다 → 장기기억이 있으면 순서는 캐시 맞춤 한 곳(runFit)에서만 정한다
+  const cacheLayout = createCacheLayout(api, { log });
+  globalThis.__duskFitOwner = () => gemTail.fitOn?.() !== false;
 
   async function current() {
     const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex();
@@ -207,7 +212,9 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   }
   // 캐시 맞춤은 다른 훅(나중에 켠 이야기 시간·주사위·이미지 태그 등)이 글을 다 넣은 뒤에 한다: 맨 뒤 훅(finalRequest)이 달려 있으면 그때, 없으면 여기서
   let fitJob = null, finalOn = false, appendOn = true, pdfOn = false;
-  const runFit = async (j, list) => { await gemTail.ready(); return gemTail[j.kind](list, j.cur.chat, `${j.cur.character.chaId}|${chatKeyOf(j.cur.chat, j.cur.ti ?? 0)}`, { ...j.opts, append: appendOn, pdf: pdfOn, lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? [])] }); };
+  const runFit = async (j, list) => { await gemTail.ready(); const fk = `${j.cur.character.chaId}|${chatKeyOf(j.cur.chat, j.cur.ti ?? 0)}`;
+    if (gemTail.fitOn?.() !== false && gemTail.geminiFor?.(fk, j.cur.chat)) { try { list = (await cacheLayout.apply(list))?.messages ?? list; } catch (e) { log("하이파 분리 건너뜀", e?.message ?? e); } }
+    return gemTail[j.kind](list, j.cur.chat, fk, { ...j.opts, append: appendOn, pdf: pdfOn, lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? [])] }); };
   const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts }; if (finalOn) { fitJob = j; return list; } return runFit(j, list); };
   async function finalRequest(messages, type) {
     const j = fitJob; if (!j || (type && type !== "model")) return messages;

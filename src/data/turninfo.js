@@ -165,10 +165,11 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
       // 2.2.6 리스 자체 Gemini 연결: 요청 본문은 못 바꾸지만 순서는 바꿀 수 있다 → 바뀌는 블록을 마지막 사용자 말 뒤로(자동 캐시 앞부분 지키기). 이 훅은 늘 맨 뒤라 다른 Dusk 블록이 다 들어온 뒤다.
       // 신고 #80: 리스 설정의 모델 이름은 플러그인이 못 읽어 늘 빈 값이었다 → 재배치가 한 번도 안 켜짐. 요청 기록으로 알아낸 지난 메인 모델 이름도 쓴다
       const mdl = rec.model || (aux ? "" : lastMain());
-      if (/gemini/i.test(mdl) && !/dusk/i.test(mdl)) messages = moveVolatileAfterUser(messages);
+      const owner = !aux && globalThis.__duskFitOwner?.() === true;   // 12-09: 장기기억 캐시 맞춤이 순서를 정하면 여기서는 손대지 않는다(두 훅의 앞뒤가 바뀌어 모양이 달라졌다)
+      if (!owner && /gemini/i.test(mdl) && !/dusk/i.test(mdl)) messages = moveVolatileAfterUser(messages);
       // 하이파 연관·랜덤 분리 · 이어붙이기(설정): 리스 자체 Gemini와 Dusk 프로바이더 요청에만(메인 요청)
       const L = typeof layout === "function" ? layout() : layout;
-      if (!aux && L && /gemini|dusk/i.test(mdl)) messages = (await L.apply(messages)).messages;   // 신고 #80: 기록으로 알아낸 모델 이름도
+      if (!aux && !owner && L && /gemini|dusk/i.test(mdl)) messages = (await L.apply(messages)).messages;   // 신고 #80: 기록으로 알아낸 모델 이름도
       if (aux) {   // 보조 호출은 끝을 알 수 없어(출력 훅이 안 불림) 잠깐 알려만 준다
         if (callShow && chip) { chipSet(`보조 · ${rec.model || "모델"} · 호출 중 · 입력 약 ${fmtTokens(rec.inTok)}`, ""); clearTimeout(ui.hide); ui.hide = setTimeout(chipRemove, 4e3); }
         return messages;
