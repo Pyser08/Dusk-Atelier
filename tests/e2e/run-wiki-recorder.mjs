@@ -42,7 +42,7 @@ for (const [tag, vp, uiMode] of [["PC", { width: 1280, height: 860 }, "advanced"
     let all = await body();
     for (const t of ["기본", "마음", "관계", "기억", "성인"]) {
       ok(`[${tag}] '${t}' 탭 열림`, await tab(t));
-      if (["기본", "마음", "기억"].includes(t)) for (const chip of ["수치", "감정", "기록"]) { const c = page.locator(".rb-wk2 button", { hasText: chip }).first(); if (await c.count()) { await c.click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(300); all += await body(); } }
+      if (["기본", "마음", "기억"].includes(t)) for (const chip of ["수치", "감정", "기록"]) { const c = page.locator(".rb-wk2 button:not(#rb-wk-editall):not(#rb-wk-editmode)", { hasText: chip }).first(); if (await c.count()) { await c.click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(300); all += await body(); } }
       all += await body();
       ok(`[${tag}] '${t}' 탭 가로 안 넘침`, !(await wide()));
       await page.screenshot({ path: `/tmp/wiki-rec-${t.replace(/\s/g, "")}-${tag}.png`, fullPage: true });

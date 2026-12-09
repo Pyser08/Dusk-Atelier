@@ -1,0 +1,78 @@
+// 12-10 모든 기록 고치기: 칸 목록·고치기·잠금·지우기·더하기·인물별
+import test from "node:test";
+import assert from "node:assert/strict";
+import { categoriesOf, rowsOf, fieldsOf, applyEdit, toggleLock, deleteRow, addRow, replaceRaw, peopleOf, involves, snapshot, restore, isLocked, USER } from "../src/engine/editall.js";
+
+const folder = () => ({
+  v: 2, chaId: "c", chatId: "t", cursor: { at: 9 }, revision: 3,
+  people: { sirokko: { name: "시로코", aliases: ["시로"], records: [{ id: "r1", act: "순찰을 나갔다", at: 4, at_ms: 1, g: "B", user: false }] }, hoshino: { name: "호시노", records: [] } },
+  scenes: [{ id: "sc1", at: 6, sum: "교실에서 순찰 준비", who: ["시로코", "{{user}}"] }],
+  emo: { "시로코>{{user}}": { from: "시로코", to: "{{user}}", tags: { affection: 6, attraction: 7 }, log: [] } },
+  talk: { "호시노>{{user}}": { from: "호시노", to: "{{user}}", call: "선생~", tone: "casual" } },
+  bonds: [{ id: "b1", a: "시로코", b: "{{user}}", moment: "우산 하나로 돌아옴", hook: "비" }],
+  extra: { goals: { 호시노: { name: "호시노", list: [{ t: "빚 갚기" }] } }, rumors: [] },
+  wiki: { documents: { d1: { title: "시로코", type: "Character", aliases: [], body: { a: { b: 1 } } } } },
+  ignore: ["엑스트라 A"],
+  undo: { x: 1 },
+});
+
+test("칸 목록: 시스템 칸은 빼고 묶음은 펴서", () => {
+  const ks = categoriesOf(folder()).map((c) => c.key);
+  for (const k of ["people", "people.records", "scenes", "emo", "talk", "bonds", "extra.goals", "extra.rumors", "wiki.documents", "ignore"]) assert.ok(ks.includes(k), k);
+  for (const k of ["v", "cursor", "revision", "undo", "chaId"]) assert.ok(!ks.includes(k), k);
+  assert.equal(categoriesOf(folder()).find((c) => c.key === "people.records").count, 1);
+});
+
+test("고치기: 바뀐 칸만, 기록·감정은 칸별 잠금, 나머지는 통째 잠금", () => {
+  const f = folder();
+  const r = rowsOf(f, "people.records")[0]; assert.equal(r.person, "시로코"); assert.equal(r.main, "순찰을 나갔다");
+  assert.ok(fieldsOf(r.item).find((x) => x.path === "at").ro);
+  assert.deepEqual(applyEdit(f, "people.records", r.id, { act: "순찰을 나갔다", g: "A" }).changed, ["g"]);
+  assert.deepEqual(f.people.sirokko.records[0].lock, { g: true });
+  applyEdit(f, "emo", "시로코>{{user}}", { "tags.affection": "9" });
+  assert.equal(f.emo["시로코>{{user}}"].tags.affection, 9); assert.deepEqual(f.emo["시로코>{{user}}"].lock, { affection: true });
+  applyEdit(f, "talk", "호시노>{{user}}", { call: "선생님" }); assert.equal(f.talk["호시노>{{user}}"].lock, true);
+  assert.throws(() => applyEdit(f, "emo", "시로코>{{user}}", { "tags.attraction": "많이" }), /숫자/);
+  assert.equal(applyEdit(f, "scenes", "#없음", { sum: "x" }).ok, false);
+});
+
+test("잠금 토글·지우기·더하기·원본·되돌리기", () => {
+  const f = folder();
+  assert.equal(toggleLock(f, "bonds", "#b1"), true); assert.ok(isLocked(f.bonds[0]));
+  assert.equal(toggleLock(f, "bonds", "#b1"), false); assert.ok(!isLocked(f.bonds[0]));
+  const snap = snapshot(f, "bonds");
+  assert.ok(deleteRow(f, "bonds", "#b1")); assert.equal(f.bonds.length, 0);
+  restore(f, "bonds", snap); assert.equal(f.bonds.length, 1);
+  const a = addRow(f, "bonds", { a: "호시노", b: "{{user}}", moment: "옥상 낮잠" }); assert.ok(a.ok);
+  assert.equal(f.bonds.at(-1).moment, "옥상 낮잠"); assert.equal(f.bonds.at(-1).lock, true);
+  assert.ok(addRow(f, "people.records", { act: "직접 적은 일" }, { person: "호시노" }).ok); assert.equal(f.people.hoshino.records[0].act, "직접 적은 일");
+  assert.equal(addRow(f, "talk", { call: "x" }).ok, false);   // map은 키 필요
+  assert.ok(addRow(f, "talk", { call: "시로", tone: "casual" }, { key: "{{user}}>시로코" }).ok);
+  assert.ok(addRow(f, "ignore", { value: "엑스트라 B" }).ok); assert.deepEqual(f.ignore, ["엑스트라 A", "엑스트라 B"]);
+  applyEdit(f, "ignore", "0", { value: "엑스트라 C" }); assert.equal(f.ignore[0], "엑스트라 C");
+  assert.equal(replaceRaw(f, "bonds", "{}").ok, false); assert.ok(replaceRaw(f, "bonds", "[]").ok); assert.deepEqual(f.bonds, []);
+  assert.equal(replaceRaw(f, "scenes", "[oops").ok, false);
+});
+
+test("인물별: 이름·별칭·{{user}}·map 키·위키 문서", () => {
+  const f = folder();
+  assert.deepEqual(peopleOf(f), ["시로코", "호시노", USER]);
+  const has = (k, p, o) => rowsOf(f, k).some((r) => involves(r, k, p, o));
+  assert.ok(has("people.records", "시로코")); assert.ok(!has("people.records", "호시노"));
+  assert.ok(has("scenes", "시로코")); assert.ok(has("emo", USER)); assert.ok(has("talk", "호시노")); assert.ok(has("bonds", "시로", { aliases: [] }) === false);
+  assert.ok(has("bonds", "시로코")); assert.ok(has("wiki.documents", "시로코")); assert.ok(has("extra.goals", "호시노"));
+  assert.ok(has("emo", "선생님", { userNames: ["선생님"] }) === false);
+  assert.ok(rowsOf(f, "emo").some((r) => involves(r, "emo", USER, { userNames: ["선생님"] })));
+  const d = fieldsOf(rowsOf(f, "wiki.documents")[0].item).find((x) => x.path === "body"); assert.equal(d.type, "json");
+});
+
+test("아직 없는 칸(추억·호칭 등)도 기록기 모양으로 더한다", () => {
+  const f = { people: { a: { name: "시로코", records: [] } } };
+  const ks = categoriesOf(f, { withEmpty: true }).map((c) => c.key); assert.ok(ks.includes("bonds") && ks.includes("talk"));
+  assert.ok(!categoriesOf(f).some((c) => c.key === "bonds"));
+  assert.ok(addRow(f, "bonds", { a: "시로코", b: "{{user}}", moment: "우산" }).ok);
+  assert.deepEqual(Object.keys(f.bonds[0]).filter((k) => !["id", "edited_ms", "lock"].includes(k)), ["a", "b", "moment", "hook"]);
+  assert.ok(addRow(f, "talk", { from: "시로코", to: "{{user}}", call: "선생님", tone: "casual" }, { key: "시로코>{{user}}" }).ok);
+  assert.equal(f.talk["시로코>{{user}}"].call, "선생님");
+  assert.equal(rowsOf({ bonds: [] }, "bonds").length, 0);
+});

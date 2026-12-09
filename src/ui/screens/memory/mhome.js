@@ -2,6 +2,7 @@
 import { readChat, readChar } from "../../../data/apiread.js";
 import { featureGaps, fillFeatures, botContext } from "../../../data/featurefill.js";
 import { openCare } from "./careui.js";
+import { openEditAll } from "./editall.js";
 import { openAsk } from "./askui.js";
 import { maybePromptIntro } from '../promptstab.js';
 // 오른쪽(PC)·아래(모바일): (PC 고급) 기억 방식 바로 보임 → 설정 한 줄 목록 → 고급 묶음(한 줄씩 접음).
@@ -366,6 +367,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
   logsBtn = M.failLog ? tool("alert", "#ff6b81", "기록 로그", failCount ? `실패 ${failCount}건 · ${failLast}` : "실패 · 전체(디버깅)", openLogs, "rb-mem-failbtn", failCount) : null;
   const shortcuts = h("section", { class: "rb-mem-short rb-mh-tools", "aria-label": "도구" },
     tool("list", "#6f9dff", "기록 보기", "인물별 전체 기록", () => openDetail("scenes"), "rb-mem-go-detail"),
+    tool("edit", "#b48cff", "기록 고치기", "인물별·칸별로 전부", () => openEditAll(ctx, M, cur).then(redraw).catch(fail(ctx)), "rb-mem-go-editall"),
     tool("split", "#3fcfa6", "갈래 보기", "분기마다 호감 비교", () => ctx.go("branches"), "rb-mem-go-branches"),
     tool("image", "#e98bd6", "카드로 만들기", "기억 카드로 내보내기", () => ctx.go("cards"), "rb-mem-go-cards"),
     tool("message", "#ff8a5c", "다른 채팅", "봇·채팅 골라 보기", () => { m.page = "bots"; redraw(); }, "rb-mem-go-bots"),

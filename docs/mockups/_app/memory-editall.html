@@ -1,0 +1,512 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>모든 기록 고치기 목업 (실제 앱 위)</title>
+<body style="margin:0;background:#111">
+<!-- 실제 Dusk 앱(시험용 가짜 RisuAI) 위 목업. ① 장기기억 홈 '모든 기록 고치기' 타일 → 인물별·칸별 편집 화면 ② 인물 위키 안 '편집' 켜면 모든 항목을 그 자리에서 고침 -->
+<!-- 실행: node tools/mockup-app.mjs → python3 -m http.server 5181 --directory docs → http://localhost:5181/mockups/_app/memory-editall.html (#person · #cat · #wiki) -->
+<script src="app.js"></script>
+<style>
+.rb-toasts,.rb-toast{display:none!important}
+:root{--ea-y:#ffe08a}
+.ea-ann{display:inline-block;font:800 10px Pretendard,system-ui;color:#1b0f2c;background:var(--ea-y);padding:1px 6px;border-radius:6px;vertical-align:middle;white-space:nowrap;letter-spacing:0}
+/* 아래 전환 막대 */
+#ea-bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99999;display:flex;gap:2px;padding:3px;border-radius:12px;background:#000d;border:1px solid #fff3;font:13px Pretendard,system-ui,sans-serif;white-space:nowrap;max-width:calc(100vw - 16px);overflow-x:auto}
+#ea-bar button{border:0;background:none;color:#aaa;padding:6px 12px;border-radius:9px;cursor:pointer;font:inherit;flex:none}
+#ea-bar button.on{background:#fff;color:#111;font-weight:700}
+@media (max-width:760px){#ea-bar{bottom:84px}}
+
+/* ── 편집 화면 ── */
+#ea{position:absolute;inset:0;z-index:50;display:none;flex-direction:column;background:var(--rb-bg,#14121c);color:var(--rb-text,#eee);font:13px Pretendard,system-ui,sans-serif;border-radius:inherit;overflow:hidden}
+#ea.on{display:flex}
+#ea *{box-sizing:border-box}
+.ea-head{display:flex;align-items:center;gap:10px;padding:14px 18px 10px;flex-wrap:wrap}
+.ea-head h3{margin:0;font-size:17px;letter-spacing:-.02em;font-weight:800}
+.ea-back{border:1px solid var(--rb-line2,#ffffff26);background:var(--rb-surf2,#ffffff0a);color:inherit;font:inherit;font-size:12px;padding:6px 11px;border-radius:999px;cursor:pointer}
+.ea-seg{display:inline-flex;padding:3px;border-radius:999px;background:var(--rb-surf2,#ffffff0d);border:1px solid var(--rb-line,#ffffff14)}
+.ea-seg button{border:0;background:none;color:var(--rb-sub,#bbb);font:inherit;font-size:12.5px;padding:5px 14px;border-radius:999px;cursor:pointer}
+.ea-seg button.on{background:var(--rb-acc,#8f7cff);color:#fff;font-weight:700}
+.ea-search{flex:1;min-width:150px;max-width:300px;margin-left:auto;display:flex;align-items:center;gap:6px;padding:0 12px;border-radius:999px;border:1px solid var(--rb-line2,#ffffff26);background:var(--rb-surf2,#ffffff0a)}
+.ea-search input{flex:1;border:0;background:none;color:inherit;font:inherit;padding:7px 0;outline:none;min-width:0}
+.ea-chat{border:1px solid var(--rb-line2,#ffffff26);background:var(--rb-surf2,#ffffff0a);color:inherit;font:inherit;font-size:12px;padding:6px 10px;border-radius:999px}
+.ea-sub{flex-basis:100%;color:var(--rb-mute,#999);font-size:11.5px;line-height:1.5}
+.ea-body{flex:1;display:grid;grid-template-columns:230px minmax(0,1fr);min-height:0;border-top:1px solid var(--rb-line,#ffffff14)}
+.ea-nav{border-right:1px solid var(--rb-line,#ffffff14);overflow:auto;padding:10px 8px 70px}
+.ea-nav h6{margin:14px 10px 5px;font-size:10.5px;color:var(--rb-mute,#999);font-weight:800;letter-spacing:.04em}
+.ea-nav button{display:flex;width:100%;align-items:center;gap:8px;text-align:left;border:0;background:none;color:var(--rb-sub,#ccc);font:inherit;padding:7px 10px;border-radius:10px;cursor:pointer;min-height:34px}
+.ea-nav button:hover{background:#ffffff0a}
+.ea-nav button.on{background:var(--rb-acc-soft,#8f7cff26);color:var(--rb-text,#fff);font-weight:700}
+.ea-nav button em{margin-left:auto;font-style:normal;font-size:11px;color:var(--rb-mute,#999);font-variant-numeric:tabular-nums}
+.ea-nav .nw{width:6px;height:6px;border-radius:50%;background:var(--ea-y);flex:none}
+.ea-nav .pp{display:flex;align-items:center;gap:10px;padding:8px 10px;min-height:52px}
+.ea-nav .pp small{display:block;font-size:11px;color:var(--rb-mute,#999);font-weight:400}
+.ea-av{width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#1a1530;flex:none}
+.ea-av.lg{width:56px;height:56px;font-size:22px}
+.ea-av.xs{width:18px;height:18px;font-size:9.5px}
+.ea-main{overflow:auto;padding:16px 20px 90px}
+/* 칸 머리 */
+.ea-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:2px}
+.ea-title h4{margin:0;font-size:16px;letter-spacing:-.01em}
+.ea-desc{color:var(--rb-mute,#999);font-size:12px;margin:0 0 12px;line-height:1.5}
+.ea-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-size:11.5px;color:var(--rb-mute,#999)}
+.ea-pick{border:1px solid var(--rb-line2,#ffffff26);background:var(--rb-surf2,#ffffff0a);color:inherit;font:inherit;font-size:12px;padding:5px 9px;border-radius:999px}
+/* 줄 */
+.ea-list{display:flex;flex-direction:column;gap:6px}
+.ea-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:start;padding:10px 12px;border-radius:12px;border:1px solid var(--rb-line,#ffffff12);background:var(--rb-surf2,#ffffff06);transition:border-color .15s,background .15s}
+.ea-row:hover{border-color:var(--rb-line2,#ffffff2a);background:#ffffff0b}
+.ea-row .v{font-size:13.5px;line-height:1.55;word-break:break-word}
+.ea-row .tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+.ea-tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:1px 8px 1px 6px;border-radius:999px;background:#ffffff0f;color:var(--rb-sub,#ccc);white-space:nowrap}
+.ea-tag i{font-style:normal;color:var(--rb-mute,#999)}
+.ea-tag.lock{background:color-mix(in srgb,var(--rb-acc,#8f7cff) 22%,transparent);color:var(--rb-text,#fff)}
+.ea-tag.me{background:color-mix(in srgb,var(--rb-acc,#8f7cff) 14%,transparent)}
+.ea-row .acts{display:flex;gap:2px;opacity:.35;transition:opacity .15s}
+.ea-row:hover .acts,.ea-row.open .acts{opacity:1}
+@media (hover:none){.ea-row .acts{opacity:1}}
+.ea-ib{border:0;background:none;color:var(--rb-sub,#ccc);font-size:13px;width:30px;height:30px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.ea-ib:hover{background:#ffffff16;color:#fff}
+.ea-ib.on{color:var(--rb-acc,#b3a6ff)}
+.ea-row.locked{border-left:3px solid var(--rb-acc,#8f7cff)}
+.ea-row.hidden{opacity:.45}.ea-row.hidden .v{text-decoration:line-through}
+.ea-row.open{border-color:var(--rb-acc,#8f7cff);background:color-mix(in srgb,var(--rb-acc,#8f7cff) 7%,transparent)}
+/* 고치기 칸 */
+.ea-form{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;padding-top:10px;margin-top:4px;border-top:1px solid var(--rb-line,#ffffff14)}
+.ea-form .fl{display:flex;flex-direction:column;gap:4px;min-width:0}
+.ea-form .fl.w{grid-column:1/-1}
+.ea-form label{font-size:11px;color:var(--rb-mute,#999);font-weight:600}
+.ea-form input,.ea-form textarea,.ea-form select{padding:8px 10px;border-radius:9px;border:1px solid var(--rb-line2,#ffffff26);background:var(--rb-bg,#0e0d14);color:inherit;font:inherit;font-size:13px;width:100%}
+.ea-form input:focus,.ea-form textarea:focus,.ea-form select:focus{outline:2px solid color-mix(in srgb,var(--rb-acc,#8f7cff) 60%,transparent);outline-offset:0}
+.ea-form textarea{min-height:64px;resize:vertical;line-height:1.5}
+.ea-form .f{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+.ea-form .f small{margin-right:auto;color:var(--rb-mute,#999);font-size:11px}
+.ea-num{display:flex;align-items:center;gap:8px}
+.ea-num input[type=range]{flex:1;padding:0;accent-color:var(--rb-acc,#8f7cff)}
+.ea-num input[type=number]{width:72px}
+.ea-btn{border:1px solid var(--rb-line2,#ffffff26);background:var(--rb-surf2,#ffffff0a);color:inherit;font:inherit;font-size:12px;padding:6px 13px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.ea-btn.pri{background:var(--rb-acc,#8f7cff);border-color:transparent;color:#fff;font-weight:700}
+.ea-btn.ghost{border-color:transparent;background:none;color:var(--rb-sub,#bbb)}
+.ea-add{width:100%;border:1px dashed var(--rb-line2,#ffffff30);background:none;color:var(--rb-sub,#ccc);font:inherit;font-size:12.5px;padding:9px;border-radius:12px;cursor:pointer;margin-top:6px}
+.ea-add:hover{border-color:var(--rb-acc,#8f7cff);color:var(--rb-text,#fff)}
+.ea-empty{padding:14px;border-radius:12px;border:1px dashed var(--rb-line,#ffffff1a);color:var(--rb-mute,#999);font-size:12px;text-align:center}
+.ea-raw{margin-top:18px}
+.ea-raw summary{cursor:pointer;color:var(--rb-mute,#999);font-size:12px}
+.ea-raw textarea{width:100%;min-height:160px;margin-top:6px;font:11.5px ui-monospace,Menlo,monospace;padding:10px;border-radius:10px;border:1px solid var(--rb-line2,#ffffff26);background:var(--rb-bg,#0e0d14);color:inherit}
+/* 인물 시트 */
+.ea-ph{display:flex;gap:14px;align-items:center;padding:14px 16px;border-radius:16px;background:linear-gradient(135deg,color-mix(in srgb,var(--rb-acc,#8f7cff) 16%,transparent),transparent 70%);border:1px solid var(--rb-line,#ffffff14);margin-bottom:14px;flex-wrap:wrap}
+.ea-ph .n{flex:1;min-width:180px}
+.ea-ph .n b{font-size:19px;letter-spacing:-.02em;display:block}
+.ea-ph .n small{color:var(--rb-sub,#bbb);font-size:12.5px}
+.ea-ph .n .al{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.ea-ph .st{display:flex;gap:14px;font-size:11.5px;color:var(--rb-mute,#999)}
+.ea-ph .st b{display:block;font-size:16px;color:var(--rb-text,#fff);font-variant-numeric:tabular-nums}
+.ea-jump{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;position:sticky;top:-16px;z-index:2;background:var(--rb-bg,#14121c);padding-top:8px}
+.ea-jump button{flex:none;border:1px solid var(--rb-line2,#ffffff22);background:none;color:var(--rb-sub,#ccc);font:inherit;font-size:12px;padding:5px 11px;border-radius:999px;cursor:pointer}
+.ea-jump button em{font-style:normal;color:var(--rb-mute,#999);margin-left:3px}
+.ea-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;align-items:start}
+.ea-sec{border:1px solid var(--rb-line,#ffffff14);border-radius:16px;padding:12px 12px 10px;background:var(--rb-surf,#ffffff04);scroll-margin-top:50px}
+.ea-sec h5{margin:0 0 8px;font-size:13px;display:flex;align-items:center;gap:6px}
+.ea-sec h5 em{font-style:normal;font-size:11px;color:var(--rb-mute,#999);font-weight:400}
+.ea-sec h5 .sp{flex:1}
+.ea-sec h5 button{border:0;background:none;color:var(--rb-acc,#b3a6ff);font:inherit;font-size:11.5px;cursor:pointer;padding:2px 4px}
+.ea-sec .ea-row{padding:8px 10px}
+.ea-sec .ea-row .v{font-size:13px}
+.ea-sec .ea-add{padding:7px;margin-top:4px;font-size:12px}
+.ea-foot{display:flex;gap:8px;align-items:center;padding:10px 18px;border-top:1px solid var(--rb-line,#ffffff14);font-size:12px;color:var(--rb-mute,#999)}
+.ea-foot .sp{flex:1}
+.ea-chips{display:none}
+@media (max-width:760px){
+  .ea-head{padding:12px 12px 8px}
+  .ea-search{max-width:none;flex-basis:100%;order:5}
+  .ea-body{grid-template-columns:minmax(0,1fr)}
+  .ea-nav{display:none}
+  .ea-chips{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;border-top:1px solid var(--rb-line,#ffffff14)}
+  .ea-chips button{flex:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--rb-line2,#ffffff26);background:none;color:var(--rb-sub,#ccc);font:inherit;font-size:12px;padding:4px 11px 4px 5px;border-radius:999px;min-height:32px}
+  .ea-chips button.t{padding-left:11px}
+  .ea-chips button.on{background:var(--rb-text,#fff);color:#111;font-weight:700}
+  .ea-main{padding:12px 12px 140px}
+  .ea-form{grid-template-columns:minmax(0,1fr)}
+  .ea-grid{grid-template-columns:minmax(0,1fr)}
+  .ea-foot{padding:8px 12px;flex-wrap:wrap}
+}
+#ea-mark{outline:2px solid var(--ea-y);outline-offset:2px}
+
+/* ── 인물 위키 안 편집 ── */
+.ea-wbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:9px 12px;border-radius:14px;border:1px solid var(--rb-line2,#ffffff26);background:color-mix(in srgb,var(--rb-bg,#14121c) 88%,transparent);backdrop-filter:blur(8px);font:12.5px Pretendard,system-ui,sans-serif}
+.ea-wbar .t{flex:1;min-width:200px;color:var(--rb-sub,#ccc)}
+.ea-wbar .t b{color:var(--rb-text,#fff)}
+.ea-wbar.on{border-color:var(--rb-acc,#8f7cff);background:color-mix(in srgb,var(--rb-acc,#8f7cff) 14%,var(--rb-bg,#14121c))}
+.ea-sw{position:relative;width:40px;height:22px;border-radius:999px;background:#ffffff26;border:0;cursor:pointer;flex:none}
+.ea-sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.ea-sw.on{background:var(--rb-acc,#8f7cff)}.ea-sw.on::after{left:21px}
+body.ea-wedit .ea-leaf{cursor:text;border-radius:5px;outline:1px dashed #ffffff26;outline-offset:2px;transition:outline-color .12s,background .12s}
+body.ea-wedit .ea-leaf:hover{outline-color:var(--rb-acc,#8f7cff);background:color-mix(in srgb,var(--rb-acc,#8f7cff) 12%,transparent)}
+body.ea-wedit .ea-leaf.done{outline:1px solid color-mix(in srgb,var(--rb-acc,#8f7cff) 70%,transparent);background:color-mix(in srgb,var(--rb-acc,#8f7cff) 10%,transparent)}
+body.ea-wedit .ea-leaf.done::after{content:" 🔒";font-size:10px}
+body.ea-wedit .ea-leaf.gone{opacity:.4;text-decoration:line-through}
+.ea-cardtag{display:none}
+body.ea-wedit .ea-cardtag{display:flex;align-items:center;gap:6px;margin:8px 0 0;flex-wrap:wrap}
+.ea-cardtag button{border:1px dashed var(--rb-line2,#ffffff33);background:none;color:var(--rb-sub,#ccc);font:12px Pretendard,system-ui;padding:5px 11px;border-radius:999px;cursor:pointer}
+.ea-cardtag button:hover{border-color:var(--rb-acc,#8f7cff);color:#fff}
+.ea-pop{position:fixed;z-index:100000;width:min(360px,calc(100vw - 20px));padding:12px;border-radius:14px;background:var(--rb-bg,#1a1724);border:1px solid var(--rb-acc,#8f7cff);box-shadow:0 14px 40px #000a;font:13px Pretendard,system-ui,sans-serif;color:var(--rb-text,#eee)}
+.ea-pop small{display:block;color:var(--rb-mute,#999);font-size:11px;margin-bottom:6px}
+.ea-pop textarea{width:100%;box-sizing:border-box;min-height:70px;padding:8px 10px;border-radius:9px;border:1px solid var(--rb-line2,#ffffff26);background:#0e0d14;color:inherit;font:inherit;line-height:1.5;resize:vertical}
+.ea-pop .f{display:flex;gap:6px;align-items:center;margin-top:8px}
+.ea-pop .f .sp{flex:1}
+.ea-pop label{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--rb-sub,#ccc);margin-top:6px}
+</style>
+<script>
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const $ = (q, r = document) => r.querySelector(q);
+const $$ = (q, r = document) => [...r.querySelectorAll(q)];
+const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+</script>
+<script>
+const PEOPLE = ["시로코", "호시노", "선생님"];
+const T = (o) => o;
+const CATS = [
+  // ── 이야기
+  T({ g: "이야기", k: "scenes", n: "장면", d: "응답마다 남긴 장면 요약 · 장소 · 이야기 속 날짜. 줄거리 블록과 옛 대화 자르기 뒤 요약에 쓰여요.",
+    f: [["sum", "무슨 일", "area"], ["place", "장소", "text"], ["iso", "이야기 속 날짜", "date"], ["grade", "중요도", "select", ["0 사소", "1 보통", "2 중요", "3 결정적"]]],
+    rows: [{ sum: "시로코가 아침 조깅 뒤 선생님에게 자전거 수리를 부탁했다", place: "아비도스 교실", iso: "2025-04-02", grade: "1 보통", turn: 41 },
+           { sum: "호시노가 낮잠을 핑계로 대책위원회 회의를 미뤘다", place: "옥상", iso: "2025-04-02", grade: "0 사소", turn: 43 },
+           { sum: "빚 상환 계획을 셋이서 처음으로 진지하게 이야기했다", place: "대책위원회실", iso: "2025-04-03", grade: "3 결정적", turn: 47, lock: 1 }] }),
+  T({ g: "이야기", k: "who", n: "인물별 한 일·한 말", d: "장면 안에서 인물마다 한 행동과 말(중요도 0~3, 언제).",
+    f: [["who", "누가", "select", PEOPLE], ["act", "한 일·한 말", "area"], ["grade", "중요도", "select", ["0", "1", "2", "3"]], ["when", "언제", "text"]],
+    rows: [{ who: "시로코", act: "“선생님, 같이 달리자.” 아침마다 같이 뛰자고 했다", grade: "2", when: "4월 2일 아침", turn: 41 },
+           { who: "호시노", act: "회의 자료를 몰래 다 읽어 두고 모르는 척했다", grade: "2", when: "4월 3일", turn: 47, user: 1 }] }),
+  T({ g: "이야기", k: "state", n: "오래 가는 상태", d: "죽음·부상·결혼·임신·직업 변화처럼 다시 바뀔 때까지 유지되는 사실.",
+    f: [["who", "누가", "select", PEOPLE], ["state", "상태", "text"], ["since", "언제부터", "text"]],
+    rows: [{ who: "시로코", state: "오른손 손목을 삐어 붕대를 감음", since: "4월 1일", turn: 38 }] }),
+  T({ g: "이야기", k: "open", n: "열린 항목", d: "약속·비밀·떡밥이 생기고 풀리는 것. 풀린 항목은 어떻게 풀렸는지 함께 남아요.",
+    f: [["kind", "종류", "select", ["약속", "비밀", "질문", "떡밥"]], ["text", "내용", "area"], ["who", "관련 인물", "text"], ["state", "상태", "select", ["열림", "풀림", "깨짐", "잊힘"]]],
+    rows: [{ kind: "약속", text: "주말에 같이 자전거 타러 가기", who: "시로코 · 선생님", state: "열림", turn: 41 },
+           { kind: "비밀", text: "호시노는 빚 문서 원본을 따로 숨겨 두었다", who: "호시노", state: "열림", turn: 47, lock: 1 }] }),
+  T({ g: "이야기", k: "rels", n: "관계 변화", d: "두 인물 사이가 어떻게 바뀌었는지(가까워짐·멀어짐 등) 시간순으로.",
+    f: [["a", "인물 A", "select", PEOPLE], ["b", "인물 B", "select", PEOPLE], ["change", "변화", "text"]],
+    rows: [{ a: "시로코", b: "선생님", change: "아침 조깅 짝이 되며 한층 편해짐", turn: 41 }] }),
+  T({ g: "이야기", k: "tl", n: "전환점·시간선", d: "관계 연표에 오르는 사건. 기록된 사건은 숨기기만, 직접 적은 전환점은 고치기·지우기.",
+    f: [["when", "언제", "text"], ["note", "무슨 일", "text"]],
+    rows: [{ when: "2025-03-14", note: "시로코가 처음으로 선생님 이름을 불렀다", turn: 22 }, { when: "2025-04-03", note: "빚 이야기를 털어놓음", turn: 47, user: 1 }] }),
+  // ── 인물
+  T({ g: "인물", k: "people", n: "인물 목록·이름", d: "기록된 인물, 다른 이름(별명), 성별, 처음 소개. 이름 합치기도 여기서.",
+    f: [["name", "이름", "text"], ["alias", "다른 이름(쉼표)", "text"], ["gender", "성별", "select", ["여", "남", "모름"]], ["intro", "누구인지 한 줄", "text"]],
+    rows: [{ name: "시로코", alias: "스나오오카미 시로코, 시로", gender: "여", intro: "아비도스 대책위원회 2학년, 말수가 적은 라이더" },
+           { name: "호시노", alias: "타카나시 호시노, 아저씨", gender: "여", intro: "대책위원회 위원장, 늘 졸린 척하는 3학년" }] }),
+  T({ g: "인물", k: "attr", n: "사실(취향·직업·사는 곳)", d: "인물마다 굳은 사실. 지금은 기록 단계에서 버려지는 버그가 있어, 직접 적어 두는 칸으로 써요.", nw: 1,
+    f: [["who", "누구", "select", PEOPLE], ["key", "무엇", "select", ["취향", "싫어하는 것", "직업", "사는 곳", "나이", "버릇", "기타"]], ["val", "내용", "text"]],
+    rows: [{ who: "시로코", key: "취향", val: "자전거, 아침 조깅, 은행 강도 계획(농담)" }, { who: "호시노", key: "취향", val: "낮잠, 고래 인형" }] }),
+  T({ g: "인물", k: "firsts", n: "처음 한 일", d: "처음 손잡음·처음 이름 부름 같은 '처음' 기록.",
+    f: [["who", "누가", "select", PEOPLE], ["to", "누구에게", "select", PEOPLE], ["what", "무엇을", "text"], ["when", "언제", "text"]],
+    rows: [{ who: "시로코", to: "선생님", what: "이름을 불렀다", when: "3월 14일", turn: 22 }] }),
+  T({ g: "인물", k: "talk", n: "호칭·말투", d: "누가 누구를 어떻게 부르고 어떤 말투로 대하는지.",
+    f: [["who", "누가", "select", PEOPLE], ["to", "누구를", "select", PEOPLE], ["call", "부르는 말", "text"], ["tone", "말투", "select", ["반말", "존댓말", "섞음"]]],
+    rows: [{ who: "시로코", to: "선생님", call: "선생님", tone: "반말" }, { who: "호시노", to: "선생님", call: "선생~", tone: "반말", lock: 1 }] }),
+  T({ g: "인물", k: "faces", n: "표정·버릇", d: "상대 앞에서 자주 보이는 표정과 몸버릇. 지금은 지우기만 됐어요.", nw: 1,
+    f: [["who", "누가", "select", PEOPLE], ["to", "누구 앞에서", "select", PEOPLE], ["face", "표정·버릇", "text"]],
+    rows: [{ who: "시로코", to: "선생님", face: "기분 좋을 때 귀가 살짝 움직임" }] }),
+  T({ g: "인물", k: "ties", n: "관계 종류·친밀도", d: "연인·상사·소꿉친구 같은 관계 종류와 친밀도.",
+    f: [["a", "인물 A", "select", PEOPLE], ["b", "인물 B", "select", PEOPLE], ["tie", "관계 종류", "text"], ["intim", "친밀도", "num", [0, 5]]],
+    rows: [{ a: "시로코", b: "선생님", tie: "학생 · 조깅 짝", intim: 3 }, { a: "호시노", b: "선생님", tie: "학생", intim: 1 }] }),
+  T({ g: "인물", k: "lovers", n: "애인", d: "사귀는 사이. 지금은 기록이 정하기만 하고 고칠 곳이 없었어요.", nw: 1,
+    f: [["a", "인물 A", "select", PEOPLE], ["b", "인물 B", "select", PEOPLE], ["since", "언제부터", "text"]],
+    rows: [] }),
+  // ── 마음
+  T({ g: "마음", k: "emo", n: "감정", d: "상대에게 품은 감정과 그 이유. 호감도 HUD의 재료예요.",
+    f: [["who", "누가", "select", PEOPLE], ["to", "누구에게", "select", PEOPLE], ["tag", "감정", "select", ["호감", "신뢰", "설렘", "질투", "불안", "서운함", "적대"]], ["why", "이유", "text"], ["lv", "세기", "num", [0, 100]]],
+    rows: [{ who: "시로코", to: "선생님", tag: "신뢰", why: "자전거를 끝까지 같이 고쳐 줌", lv: 72 }, { who: "호시노", to: "선생님", tag: "호감", why: "회의 미룬 걸 눈감아 줌", lv: 48 }] }),
+  T({ g: "마음", k: "exp", n: "기대 차이", d: "두 사람이 서로에게 바라는 것과, 그걸 말로 했는지.",
+    f: [["a", "인물 A", "select", PEOPLE], ["ae", "A의 기대", "text"], ["b", "인물 B", "select", PEOPLE], ["be", "B의 기대", "text"]],
+    rows: [{ a: "시로코", ae: "주말엔 같이 달려 줬으면", b: "선생님", be: "무리하지 말았으면" }] }),
+  T({ g: "마음", k: "bonds", n: "둘만의 추억", d: "다시 떠올릴 계기(물건·날씨)와 함께 남는 순간.",
+    f: [["a", "인물 A", "select", PEOPLE], ["b", "인물 B", "select", PEOPLE], ["moment", "추억", "text"], ["hook", "떠올릴 계기", "text"]],
+    rows: [{ a: "시로코", b: "선생님", moment: "비 오는 날 우산 하나로 돌아옴", hook: "우산, 비" }] }),
+  T({ g: "마음", k: "rifts", n: "갈등", d: "무엇 때문에 다퉜고 지금 어떤 상태인지.",
+    f: [["a", "인물 A", "select", PEOPLE], ["b", "인물 B", "select", PEOPLE], ["about", "무엇 때문에", "text"], ["state", "상태", "select", ["안 풀림", "사과함", "풀림"]]],
+    rows: [] }),
+  T({ g: "마음", k: "beliefs", n: "오해", d: "누가 무엇을 잘못 알고 있는지와 실제.",
+    f: [["who", "누가", "select", PEOPLE], ["thinks", "잘못 알고 있는 것", "text"], ["truth", "실제로는", "text"]],
+    rows: [{ who: "선생님", thinks: "호시노는 회의 자료를 안 읽었다", truth: "다 읽고 모르는 척함" }] }),
+  T({ g: "마음", k: "ltp", n: "오래 가는 패턴", d: "여러 턴에 걸쳐 반복되는 행동 습관. 지금은 보기만 됐어요.", nw: 1,
+    f: [["who", "누가", "select", PEOPLE], ["pat", "패턴", "text"]],
+    rows: [{ who: "호시노", pat: "곤란한 이야기가 나오면 졸린 척하며 화제를 돌림" }] }),
+  // ── 수치
+  T({ g: "수치", k: "gauge", n: "게이지·호감도", d: "기본·직접 만든 게이지와 호감도 값. 고친 값이 다음 변화의 출발점이 돼요.",
+    f: [["who", "누구", "select", PEOPLE], ["name", "게이지", "select", ["호감도", "신뢰", "이성적 호감", "부정적 감정", "(직접 만든) 피로도"]], ["v", "값", "num", [0, 100]]],
+    rows: [{ who: "시로코", name: "호감도", v: 80 }, { who: "호시노", name: "호감도", v: 50 }, { who: "시로코", name: "(직접 만든) 피로도", v: 35, lock: 1 }] }),
+  // ── 몸과 마음 (성인)
+  T({ g: "몸과 마음", k: "drive", n: "성욕·피로", d: "몸과 마음 엔진이 매 턴 움직이는 수치. 지금은 고칠 곳이 없었어요.", nw: 1,
+    f: [["who", "누구", "select", PEOPLE], ["name", "항목", "select", ["성욕", "피로", "흥분"]], ["v", "값", "num", [0, 100]]],
+    rows: [{ who: "시로코", name: "피로", v: 22 }] }),
+  T({ g: "몸과 마음", k: "nsfw", n: "경험·성감대·장면 계획", d: "성인 프로필(경험·성감대·이상성향)과 장면 계획.",
+    f: [["who", "누구", "select", PEOPLE], ["key", "항목", "select", ["경험", "성감대", "장면 계획", "이상성향"]], ["val", "내용", "area"]],
+    rows: [] }),
+  T({ g: "몸과 마음", k: "cycle", n: "월경 주기·임신", d: "주기 시작일·길이·임신과 피임.",
+    f: [["who", "누구", "select", PEOPLE], ["start", "마지막 시작일", "date"], ["len", "주기(일)", "num", [20, 40]], ["preg", "임신", "select", ["아님", "가능성", "임신"]]],
+    rows: [{ who: "시로코", start: "2025-03-20", len: 28, preg: "아님" }] }),
+  T({ g: "몸과 마음", k: "body", n: "몸 흔적·상태이상·옷차림", d: "흉터·자국, 상태이상(감기 등), 지금 입은 옷과 액세서리.",
+    f: [["who", "누구", "select", PEOPLE], ["key", "종류", "select", ["몸 흔적", "상태이상", "옷차림", "액세서리"]], ["val", "내용", "text"]],
+    rows: [{ who: "시로코", key: "옷차림", val: "아비도스 교복 위 운동복 상의" }] }),
+  // ── 세계
+  T({ g: "세계", k: "goals", n: "목표·근황", d: "인물마다 지금 쫓는 목표와 화면 밖 근황.",
+    f: [["who", "누구", "select", PEOPLE], ["goal", "목표", "text"], ["state", "진행", "select", ["진행 중", "이룸", "포기"]]],
+    rows: [{ who: "호시노", goal: "빚을 갚고 후배들을 지키기", state: "진행 중" }] }),
+  T({ g: "세계", k: "cal", n: "달력(생일·약속·특별한 날)", d: "생일, 연인 기념일, 약속, 특별한 날.",
+    f: [["kind", "종류", "select", ["생일", "기념일", "약속", "특별한 날"]], ["md", "날짜", "date"], ["who", "누구", "text"], ["note", "메모", "text"]],
+    rows: [{ kind: "생일", md: "05-16", who: "시로코", note: "" }] }),
+  T({ g: "세계", k: "rumors", n: "소문", d: "누가 무엇을 전해 들었는지.",
+    f: [["who", "누가 들었나", "select", PEOPLE], ["text", "소문", "text"], ["true", "사실 여부", "select", ["사실", "거짓", "모름"]]],
+    rows: [] }),
+  T({ g: "세계", k: "clime", n: "기후·날씨", d: "기후대·반구·지금 날씨.",
+    f: [["zone", "기후대", "select", ["온대", "냉대", "열대", "사막"]], ["hemi", "반구", "select", ["북반구", "남반구"]]],
+    rows: [{ zone: "사막", hemi: "북반구" }] }),
+  // ── 위키·관리
+  T({ g: "위키·관리", k: "wiki", n: "인물 위키 문서", d: "리수폿 인물 위키의 칸(지금·아는 것·성격·시선·비밀 등). 위키 화면의 편집과 같은 데이터예요.",
+    f: [["who", "누구", "select", PEOPLE], ["sec", "칸", "select", ["지금", "아는 것", "성격", "시선", "비밀", "버릇", "프로필"]], ["val", "내용", "area"]],
+    rows: [{ who: "시로코", sec: "지금", val: "손목 붕대를 감은 채 아침 조깅을 계속하고 있다" }] }),
+  T({ g: "위키·관리", k: "raw", n: "원문 조각", d: "기억 블록에 넣는 대화 원문 조각. 잘못 잘린 조각을 고치거나 빼요.",
+    f: [["t", "조각", "area"], ["date", "날짜", "text"]],
+    rows: [{ t: "시로코: 선생님, 같이 달리자. 내일도.", date: "2025-04-02", turn: 41 }] }),
+  T({ g: "위키·관리", k: "ignore", n: "무시 목록", d: "지운 항목이 다시 기록되지 않게 막아 둔 것. 빼면 다시 기록될 수 있어요.",
+    f: [["text", "막은 내용", "text"]],
+    rows: [{ text: "인물: 엑스트라 학생 A" }] }),
+];
+
+const COUNTS = () => Object.fromEntries(CATS.map((c) => [c.k, c.rows.filter((r) => !r.hidden).length]));
+const COL = { 시로코: ["#c9d4ff", "#7d93f0"], 호시노: ["#ffd0e6", "#f08fbd"], 선생님: ["#ffe0c2", "#f5a76a"] };
+const av = (p, cls = "") => `<span class="ea-av ${cls}" style="background:linear-gradient(135deg,${(COL[p] ?? ["#ddd", "#999"]).join(",")})">${esc(String(p)[0])}</span>`;
+const PK = ["who", "to", "a", "b"];
+const isP = (f) => PK.includes(f[0]) && f[2] === "select";
+const mainOf = (c) => (c.f.find((f) => !isP(f) && (f[2] === "area" || f[2] === "text")) ?? c.f.find((f) => !isP(f)) ?? c.f[0])[0];
+const involves = (c, r, p) => (c.k === "people" ? r.name === p : PK.some((k) => r[k] === p) || (c.k === "open" && String(r.who ?? "").includes(p)));
+const isMe = (p) => p === "선생님";
+let mode = "person", cur = CATS[0].k, person = "시로코", editing = null, q = "", who = "";
+
+// 인물 시트에 보이는 묶음(순서) — 인물이 들어간 칸만
+const SHEET = [
+  ["🪪 기본", ["attr", "state", "body", "goals"]],
+  ["🗣️ 말과 관계", ["talk", "faces", "ties", "lovers", "firsts", "rels"]],
+  ["💭 마음", ["emo", "exp", "bonds", "rifts", "beliefs", "ltp"]],
+  ["📊 수치·몸", ["gauge", "drive", "cycle", "nsfw"]],
+  ["📚 이야기", ["who", "open", "tl", "cal", "rumors"]],
+  ["📖 위키 문서", ["wiki"]],
+];
+const cat = (k) => CATS.find((c) => c.k === k);
+
+function tagsOf(c, r, ctx) {
+  const m = mainOf(c), out = [];
+  for (const [k, n, type] of c.f) {
+    if (k === m || r[k] === "" || r[k] == null) continue;
+    if (ctx && involves(c, r, ctx) && isP([k, n, type]) && r[k] === ctx) continue;   // 인물 시트에선 그 인물 자신은 생략
+    if (isP([k, n, type])) out.push(`<span class="ea-tag ${isMe(r[k]) ? "me" : ""}">${av(r[k], "xs")}<i>${esc(n)}</i> ${esc(r[k])}</span>`);
+    else out.push(`<span class="ea-tag"><i>${esc(n)}</i> ${esc(r[k])}</span>`);
+  }
+  if (r.turn) out.push(`<span class="ea-tag"><i>응답</i> #${r.turn}</span>`);
+  if (r.user) out.push(`<span class="ea-tag lock">직접 고침</span>`);
+  if (r.lock && !r.user) out.push(`<span class="ea-tag lock">🔒 잠김</span>`);
+  return out.join("");
+}
+const fieldEl = ([k, n, type, opt], v) => {
+  const val = v ?? "", w = type === "area" ? " w" : "";
+  let el;
+  if (type === "area") el = `<textarea>${esc(val)}</textarea>`;
+  else if (type === "select") el = `<select>${opt.map((o) => `<option ${o === val ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+  else if (type === "num") el = `<span class="ea-num"><input type="range" min="${opt[0]}" max="${opt[1]}" value="${val || opt[0]}" oninput="this.nextElementSibling.value=this.value"><input type="number" min="${opt[0]}" max="${opt[1]}" value="${val || opt[0]}" oninput="this.previousElementSibling.value=this.value"></span>`;
+  else el = `<input type="text" ${type === "date" ? 'placeholder="예: 2025-04-02"' : ""} value="${esc(val)}">`;
+  return `<div class="fl${w}"><label>${esc(n)}</label>${el}</div>`;
+};
+const formOf = (c, r, isNew, ctx) => `<div class="ea-form">${c.f.map((f) => fieldEl(f, r?.[f[0]] ?? (isNew && ctx && f[0] === (c.k === "people" ? "name" : "who") ? ctx : undefined))).join("")}
+  <div class="f"><small>${isNew ? "직접 추가한 항목은 자동 기록이 지우지 않아요" : "저장하면 🔒 잠겨 자동 기록이 덮지 않아요"}</small><button class="ea-btn ghost" data-cancel>취소</button><button class="ea-btn pri" data-save>${isNew ? "추가" : "저장"}</button></div></div>`;
+const rowOf = (c, r, i, ctx) => {
+  const id = `${c.k}:${i}`, open = editing === id;
+  return `<div class="ea-row ${r.lock ? "locked" : ""} ${r.hidden ? "hidden" : ""} ${open ? "open" : ""}" data-c="${c.k}" data-i="${i}">
+    <div><div class="v">${esc(r[mainOf(c)] ?? "")}</div><div class="tags">${tagsOf(c, r, ctx)}</div></div>
+    <div class="acts"><button class="ea-ib" title="고치기" data-edit>✎</button><button class="ea-ib ${r.lock ? "on" : ""}" title="${r.lock ? "잠금 풀기(다시 자동 기록)" : "잠그기(자동 기록이 안 덮음)"}" data-lock>${r.lock ? "🔒" : "🔓"}</button><button class="ea-ib" title="${r.hidden ? "되살리기" : "지우기(무시 목록에 넣어 다시 안 생김)"}" data-del>${r.hidden ? "↺" : "✕"}</button></div>
+    ${open ? formOf(c, r, false, ctx) : ""}</div>`;
+};
+const addOf = (c, ctx) => editing === `${c.k}:new` ? `<div class="ea-row open" data-c="${c.k}" data-i="new">${formOf(c, null, true, ctx)}</div>` : `<button class="ea-add" data-new data-c="${c.k}">+ ${esc(c.n)} 추가</button>`;
+const match = (r) => !q || JSON.stringify(r).includes(q);
+
+function renderCat() {
+  const c = cat(cur), hasWho = c.f.some((f) => f[0] === "who");
+  const rows = c.rows.map((r, i) => ({ r, i })).filter(({ r }) => match(r) && (!who || !hasWho || r.who === who));
+  return `<div class="ea-title"><h4>${esc(c.n)}</h4>${c.nw ? `<span class="ea-ann">새로 고칠 수 있어요</span>` : ""}</div><p class="ea-desc">${esc(c.d)}</p>
+    <div class="ea-tools">${hasWho ? `<select class="ea-pick" data-who><option value="">모든 인물</option>${PEOPLE.map((p) => `<option ${p === who ? "selected" : ""}>${p}</option>`).join("")}</select>` : ""}<span>${rows.length}개${q ? ` · ‘${esc(q)}’` : ""}</span></div>
+    <div class="ea-list">${rows.length ? rows.map(({ r, i }) => rowOf(c, r, i)).join("") : `<div class="ea-empty">아직 기록된 것이 없어요.</div>`}</div>${addOf(c)}
+    <details class="ea-raw"><summary>원본(JSON)으로 보기·고치기 — 위 칸에 없는 값까지 모두</summary><textarea spellcheck="false">${esc(JSON.stringify(c.rows, null, 2))}</textarea>
+      <div style="display:flex;gap:6px;justify-content:flex-end;align-items:center;margin-top:6px"><small style="margin-right:auto;color:var(--rb-mute,#999)">형식이 틀리면 저장하지 않고 어디가 틀렸는지 알려 줘요</small><button class="ea-btn">원본 저장</button></div></details>`;
+}
+function renderPerson() {
+  const p = person, prow = cat("people").rows.find((r) => r.name === p) ?? { name: p, alias: "", intro: isMe(p) ? "나(페르소나) — 다른 인물이 나를 보는 기록" : "" };
+  const pi = cat("people").rows.indexOf(prow);
+  const secs = SHEET.map(([title, ks]) => {
+    const parts = ks.map((k) => { const c = cat(k); const rows = c.rows.map((r, i) => ({ r, i })).filter(({ r }) => involves(c, r, p) && match(r)); return { c, rows }; });
+    return { title, parts, n: parts.reduce((s, x) => s + x.rows.length, 0) };
+  });
+  const emo = cat("emo").rows.filter((r) => r.who === p), g = cat("gauge").rows.find((r) => r.who === p && r.name === "호감도");
+  const head = `<div class="ea-ph">${av(p, "lg")}<div class="n"><b>${esc(p)}</b><small>${esc(prow.intro ?? "")}</small>
+      <div class="al">${String(prow.alias ?? "").split(",").map((s) => s.trim()).filter(Boolean).map((a) => `<span class="ea-tag"><i>다른 이름</i> ${esc(a)}</span>`).join("")}${prow.gender ? `<span class="ea-tag"><i>성별</i> ${esc(prow.gender)}</span>` : ""}</div></div>
+      <div class="st"><span><b>${g ? g.v : "—"}</b>호감도</span><span><b>${emo.length}</b>감정</span><span><b>${secs.reduce((s, x) => s + x.n, 0)}</b>항목</span></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${pi >= 0 ? `<button class="ea-btn" data-pedit="${pi}">✎ 이름·소개 고치기</button>` : ""}<button class="ea-btn" data-gowiki>위키에서 보기 →</button></div>
+      ${pi >= 0 && editing === `people:${pi}` ? `<div style="flex-basis:100%"><div class="ea-row open" data-c="people" data-i="${pi}">${formOf(cat("people"), prow, false)}</div></div>` : ""}</div>`;
+  const jump = `<div class="ea-jump">${secs.map((s, i) => `<button data-jump="${i}">${s.title}<em>${s.n}</em></button>`).join("")}</div>`;
+  const body = secs.map((s, i) => `<h4 id="ea-s${i}" style="margin:18px 2px 8px;font-size:14px;scroll-margin-top:50px">${s.title}</h4><div class="ea-grid">${s.parts.map(({ c, rows }) => `
+      <section class="ea-sec"><h5>${esc(c.n)} <em>${rows.length}</em>${c.nw ? `<span class="ea-ann">새</span>` : ""}<span class="sp"></span><button data-cat="${c.k}" title="이 칸 전체를 칸별 보기로">전체 ›</button></h5>
+        <div class="ea-list">${rows.length ? rows.map(({ r, i }) => rowOf(c, r, i, p)).join("") : `<div class="ea-empty" style="padding:8px">없음</div>`}</div>${addOf(c, p)}</section>`).join("")}</div>`).join("");
+  return head + jump + body;
+}
+function render() {
+  const n = COUNTS();
+  $("#ea-seg").innerHTML = `<button data-mode="person" class="${mode === "person" ? "on" : ""}">인물별</button><button data-mode="cat" class="${mode === "cat" ? "on" : ""}">칸별</button>`;
+  if (mode === "person") {
+    $("#ea-nav").innerHTML = `<h6>인물</h6>` + PEOPLE.map((p) => { const k = CATS.reduce((s, c) => s + c.rows.filter((r) => involves(c, r, p)).length, 0); return `<button class="pp ${p === person ? "on" : ""}" data-p="${p}">${av(p)}<span>${esc(p)}${isMe(p) ? " (나)" : ""}<small>${k}개 항목</small></span></button>`; }).join("")
+      + `<h6>이 채팅 전체</h6>` + ["scenes", "open", "rels", "raw", "ignore"].map((k) => `<button data-cat="${k}">${esc(cat(k).n)}<em>${n[k]}</em></button>`).join("");
+    $("#ea-chips").innerHTML = PEOPLE.map((p) => `<button class="${p === person ? "on" : ""}" data-p="${p}">${av(p, "xs")}${esc(p)}</button>`).join("");
+    $("#ea-main").innerHTML = renderPerson();
+  } else {
+    let g = "", out = "";
+    for (const c of CATS) { if (c.g !== g) { g = c.g; out += `<h6>${g}</h6>`; } out += `<button data-cat="${c.k}" class="${c.k === cur ? "on" : ""}">${c.nw ? `<i class="nw" title="새로 고칠 수 있어요"></i>` : ""}${esc(c.n)}<em>${n[c.k]}</em></button>`; }
+    $("#ea-nav").innerHTML = out;
+    $("#ea-chips").innerHTML = CATS.map((c) => `<button class="t ${c.k === cur ? "on" : ""}" data-cat="${c.k}">${esc(c.n)} ${n[c.k]}</button>`).join("");
+    $("#ea-main").innerHTML = renderCat();
+  }
+}
+function mountEditor(host) {
+  const el = document.createElement("div"); el.id = "ea";
+  el.innerHTML = `<div class="ea-head"><button class="ea-back" data-close>← 장기 기억</button><h3>기록 고치기</h3><span class="ea-seg" id="ea-seg"></span>
+      <select class="ea-chat" title="채팅 고르기"><option>시로코 · 아비도스 일상 (채팅 1)</option></select>
+      <label class="ea-search">🔎<input type="search" placeholder="모든 기록에서 찾기 (예: 우산, 빚)" data-q></label>
+      <div class="ea-sub">장기기억이 이 채팅에 남긴 모든 기록을 고쳐요. 고친 항목은 🔒 잠겨 자동 기록이 덮지 않고, 지운 항목은 무시 목록에 들어가 다시 생기지 않아요.</div></div>
+    <div class="ea-chips" id="ea-chips"></div>
+    <div class="ea-body"><nav class="ea-nav" id="ea-nav"></nav><main class="ea-main" id="ea-main"></main></div>
+    <div class="ea-foot"><span>마지막 수정: 감정 1개 저장 · 방금</span><span class="sp"></span><button class="ea-btn">↶ 되돌리기</button><button class="ea-btn">내보내기</button></div>`;
+  host.appendChild(el);
+  el.addEventListener("click", (e) => {
+    const t = e.target.closest("button"); if (!t) return;
+    const d = t.dataset, row = t.closest(".ea-row"), c = row ? cat(row.dataset.c) : null, i = row && row.dataset.i !== "new" ? Number(row.dataset.i) : -1;
+    if (d.mode) { mode = d.mode; editing = null; render(); }
+    else if (d.p) { person = d.p; mode = "person"; editing = null; render(); $("#ea-main").scrollTop = 0; }
+    else if (d.cat) { cur = d.cat; mode = "cat"; editing = null; render(); $("#ea-main").scrollTop = 0; }
+    else if (d.jump) $(`#ea-s${d.jump}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    else if (d.pedit) { editing = editing === `people:${d.pedit}` ? null : `people:${d.pedit}`; render(); }
+    else if ("gowiki" in d) { el.classList.remove("on"); go("wiki"); }
+    else if ("close" in d) { el.classList.remove("on"); setBar("home"); }
+    else if ("edit" in d) { editing = editing === `${c.k}:${i}` ? null : `${c.k}:${i}`; render(); }
+    else if ("lock" in d) { c.rows[i].lock = !c.rows[i].lock; render(); }
+    else if ("del" in d) { c.rows[i].hidden = !c.rows[i].hidden; render(); }
+    else if ("new" in d) { editing = `${d.c}:new`; render(); }
+    else if ("cancel" in d) { editing = null; render(); }
+    else if ("save" in d) {
+      const f = t.closest(".ea-form"), vals = $$("input:not([type=range]),textarea,select", f).map((x) => x.value);
+      const rec = Object.fromEntries(c.f.map(([k], j) => [k, vals[j]]));
+      if (i < 0) c.rows.push({ ...rec, user: 1, lock: 1 }); else Object.assign(c.rows[i], rec, { user: 1, lock: 1 });
+      editing = null; render();
+    }
+  });
+  el.addEventListener("input", (e) => { if (e.target.matches("[data-q]")) { q = e.target.value.trim(); render(); e.target.focus(); } });
+  el.addEventListener("change", (e) => { if (e.target.matches("[data-who]")) { who = e.target.value; render(); } });
+  render();
+  return el;
+}
+
+/* ── 인물 위키 안 편집: 켜면 카드 속 글 하나하나를 눌러 고친다 ── */
+let wOn = false, pop = null;
+const CARD = ".rb-wk2-card, .rb-wk3-card, .rb-life, .rb-rc-card, .rb-nsfw-base, .rb-pb-face";
+const NOEDIT = /고치기|AI 작성|추가|다시 뽑기|게이지 관리|지금 채우기/;
+function closePop() { pop?.remove(); pop = null; }
+function openPop(leaf) {
+  closePop();
+  const r = leaf.getBoundingClientRect(), long = leaf.textContent.length > 40;
+  pop = document.createElement("div"); pop.className = "ea-pop";
+  const card = leaf.closest(CARD), hd = card?.querySelector("h3,h4,.rb-wk2-ch"), title = ((hd?.querySelector("b,strong") ?? hd)?.textContent || "").replace(/^[^\p{L}]+/u, "").trim().slice(0, 16);
+  pop.innerHTML = `<small>${esc(title)} · 이 칸 고치기</small><textarea ${long ? "" : 'style="min-height:44px"'}>${esc(leaf.dataset.eaText ?? leaf.textContent.trim())}</textarea>
+    <label><input type="checkbox" checked> 잠그기 — 자동 기록이 이 값을 덮지 않아요</label>
+    <div class="f"><button class="ea-btn ghost" data-x title="이 항목 지우기(다시 기록 안 됨)">🗑 지우기</button><span class="sp"></span><button class="ea-btn ghost" data-c>취소</button><button class="ea-btn pri" data-s>저장</button></div>`;
+  document.body.appendChild(pop);
+  const top = Math.min(window.innerHeight - pop.offsetHeight - 10, r.bottom + 6), left = Math.max(10, Math.min(window.innerWidth - pop.offsetWidth - 10, r.left));
+  pop.style.top = `${Math.max(10, top)}px`; pop.style.left = `${left}px`;
+  const ta = $("textarea", pop); ta.focus(); ta.select();
+  pop.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if ("s" in b.dataset) { leaf.dataset.eaText = ta.value; leaf.textContent = ta.value; leaf.classList.add("done"); leaf.classList.remove("gone"); }
+    if ("x" in b.dataset) leaf.classList.add("gone");
+    closePop();
+  });
+}
+function markWiki() {
+  const page = $(".rb-wk-main") || $(".rb-wk-page"); if (!page) return;
+  if (!$(".ea-wbar", page)) {
+    const bar = document.createElement("div"); bar.className = "ea-wbar";
+    bar.innerHTML = `<button class="ea-sw" aria-label="편집 모드"></button><span class="t"><b>편집 모드</b> <span class="ea-ann">새</span> — 켜면 위키의 모든 글·수치·태그를 눌러서 바로 고쳐요. 카드마다 ‘+ 항목 추가’도 생겨요.</span><button class="ea-btn" data-all>모든 기록 고치기 ›</button>`;
+    page.prepend(bar);
+    bar.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (b.classList.contains("ea-sw")) setWEdit(!wOn); if ("all" in b.dataset) { mode = "person"; render(); $("#ea").classList.add("on"); } });
+  }
+  $(".ea-wbar", page).classList.toggle("on", wOn); $(".ea-wbar .ea-sw", page).classList.toggle("on", wOn);
+  if (!wOn) return;
+  for (const card of $$(CARD, page)) {
+    if (card.parentElement?.closest(CARD)) continue;
+    if (!card.dataset.eaDone) {
+      card.dataset.eaDone = 1;
+      const heading = card.querySelector("h3,h4,.rb-wk2-ch");
+      for (const el of $$("*", card)) {
+        if (el.children.length || el.closest("button,input,select,textarea,svg,.ea-cardtag") || (heading && heading.contains(el))) continue;
+        const tx = el.textContent.trim(); if (tx.length < 1 || NOEDIT.test(tx)) continue;
+        el.classList.add("ea-leaf");
+      }
+      const hasEdit = $$("button", card).some((b) => NOEDIT.test(b.textContent + (b.title || "")));
+      const tag = document.createElement("div"); tag.className = "ea-cardtag";
+      tag.innerHTML = `<button data-add>+ 항목 추가</button>${hasEdit ? "" : `<span class="ea-ann">이 카드는 지금 고칠 곳이 없었어요</span>`}`;
+      card.appendChild(tag);
+      tag.addEventListener("click", (e) => { if (!e.target.closest("[data-add]")) return; const n = document.createElement("div"); n.className = "ea-leaf done"; n.style.cssText = "margin-top:6px;padding:4px 6px"; n.textContent = "새 항목"; tag.before(n); openPop(n); });
+    }
+  }
+}
+function setWEdit(v) { wOn = v; document.body.classList.toggle("ea-wedit", v); if (!v) closePop(); markWiki(); }
+document.addEventListener("click", (e) => {
+  if (!wOn) return;
+  const leaf = e.target.closest(".ea-leaf"); if (!leaf || e.target.closest(".ea-pop")) return;
+  e.preventDefault(); e.stopPropagation(); openPop(leaf);
+}, true);
+new MutationObserver(() => { if ($(".rb-wk-main, .rb-wk-page")) markWiki(); }).observe(document.body, { childList: true, subtree: true });
+
+/* ── 막대 · 이동 ── */
+function setBar(k) { $$("#ea-bar button").forEach((b) => b.classList.toggle("on", b.dataset.go === k)); }
+async function toHome() {
+  $(".rb-hubrow.k-memory")?.click(); await wait(700);
+  const back = $$("button").find((b) => b.textContent.trim().startsWith("‹ 장기 기억")); if (back) { back.click(); await wait(600); }
+  [...$$("button")].find((b) => b.textContent.trim() === "한눈에")?.click(); await wait(300);
+}
+async function go(k) {
+  setBar(k); closePop();
+  const ea = $("#ea");
+  if (k === "person" || k === "cat") { mode = k; editing = null; render(); ea.classList.add("on"); return; }
+  ea.classList.remove("on");
+  if (k === "home") { await toHome(); $("#ea-mark")?.scrollIntoView({ block: "center" }); return; }
+  if (k === "wiki") {
+    if (!$(".rb-wk-main, .rb-wk-page")) { await toHome(); $$("button").find((b) => b.textContent.trim() === "위키")?.click(); await wait(700); $$("button").find((b) => b.textContent.includes("인물 위키 열기"))?.click(); for (let i = 0; i < 40 && !$(".rb-wk-main, .rb-wk-page"); i++) await wait(150); }
+    await wait(300); setWEdit(true);
+  }
+}
+window.bootApp({ "rbm:seenVersion:v1": "9.9.9", "rbm:ui:v1": JSON.stringify({ promptIntroDone: true, tourDone: true, tourVer: 99, onboardDone: true, simpleNoticeDone: true, theme: { mode: "dark" } }) }, { memory: true, story: true, mods: true });
+(async () => {
+  await wait(900);
+  $("#rb-home-memory")?.click(); await wait(500);
+  $(".rb-hubrow.k-memory")?.click(); await wait(900);
+  for (let i = 0; i < 30 && !$$("button").some((b) => b.textContent.includes("기록 보기")); i++) await wait(150);
+  const host = $(".rb-win") || document.body; if (!host.style.position) host.style.position = "relative";
+  mountEditor(host);
+  const addTile = () => {
+    if ($("#ea-mark")) return;
+    const view = $$("button").find((b) => b.textContent.includes("기록 보기") && b.textContent.includes("인물별")); if (!view) return;
+    const row = view.cloneNode(true); row.id = "ea-mark"; row.style.position = "relative";
+    row.innerHTML = view.innerHTML.replace("기록 보기", "기록 고치기").replace(/인물별 전체 기록/, "인물별·칸별로 전부");
+    const tag = document.createElement("span"); tag.className = "ea-ann"; tag.textContent = "새"; tag.style.cssText = "position:absolute;top:6px;right:6px"; row.appendChild(tag);
+    row.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); go("person"); }, true);
+    view.after(row);
+  };
+  addTile(); new MutationObserver(addTile).observe(document.body, { childList: true, subtree: true });
+  const bar = document.createElement("div"); bar.id = "ea-bar";
+  bar.innerHTML = [["home", "① 장기기억 홈"], ["person", "② 인물별 고치기"], ["cat", "③ 칸별 고치기"], ["wiki", "④ 위키 안 편집"]].map(([k, n]) => `<button data-go="${k}">${n}</button>`).join("");
+  document.body.appendChild(bar); bar.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
+  const hsh = location.hash.slice(1); go(["person", "cat", "wiki"].includes(hsh) ? hsh : "home");
+})();
+</script>
