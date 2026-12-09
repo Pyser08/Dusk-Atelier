@@ -48,8 +48,8 @@ const G3 = G4.replace("gemini-4-argon", "gemini-3.8-flash");
 test("캐시 시뮬레이션(Gemini 3): 매 턴 앞부분이 직전 요청의 대화 끝 근처까지 같다(제자리 되돌리기 1번 빼고)", async () => {
   const o = await run(G3), bad = [];
   for (let i = 3; i < o.length; i++) { const k = prefix(o[i - 1], o[i]), last = o[i - 1].lastIndexOf("<assistant>"); if (k < last) bad.push(`${i + 1}턴: ${k}자에서 갈라짐(직전 마지막 응답은 ${last}자) “${o[i].slice(k, k + 50)}”`); }
-  // 안 바뀌는 모듈 안내를 STABLE_RUN턴 뒤 제자리로 되돌리는 턴(12-01 결정) 한 번만 깨진다 — 그 뒤 매 턴 그 글이 캐시에 걸린다
-  assert.ok(bad.length <= 1 && bad.every((b) => b.includes("module images")), bad.join("\n"));
+  // 12-09: 안 바뀌는 모듈 안내를 제자리로 되돌리는 건 캐시가 식은 턴에만 → 이어지는 동안엔 한 번도 안 깨진다
+  assert.deepEqual(bad, []);
 });
 test("캐시 시뮬레이션(다른 모델·맞춤 없음, system을 제자리에 두는 호스트): 앞부분이 직전 대화 끝까지 같다", async () => {
   const inline = (m) => m.map((x) => `<${x.role}>${x.content}`).join("");

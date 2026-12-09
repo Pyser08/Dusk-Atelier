@@ -232,3 +232,11 @@ test("신고 #109: 본문에 model이 없는 Bedrock 주소(유미 프로바이�
   const logs = [{ timestamp: 10, url: "https://bedrock-runtime.us-east-1.amazonaws.com/model/us.anthropic.claude-sonnet-4-5-20250929-v1%3A0/invoke-with-response-stream", body: JSON.stringify({ anthropic_version: "bedrock-2023-05-31", messages: [{ role: "user", content: "이번 내 말 바늘" }] }), response: "" }];
   assert.equal(readLogs(logs, 0, Infinity, "이번 내 말 바늘", true, false)?.model, "us.anthropic.claude-sonnet-4-5-20250929-v1:0");
 });
+
+// 12-09: 이어지는 동안(move=false)엔 제자리로 되돌리지 않고, 캐시가 식은 턴에 되돌린 뒤엔 계속 제자리
+test("안 바뀌는 위키: 이어지는 동안엔 안 되돌리고 식은 턴에만 되돌림", async () => {
+  const { wikiStay, STABLE_RUN } = await import("../src/engine/gemtail.js");
+  const m = [{ role: "system", content: "<!-- RISUPOT_WIKI_REFERENCE_START -->위키<!-- RISUPOT_WIKI_REFERENCE_END -->" }], w = { sig: "", run: 0 };
+  for (let i = 0; i <= STABLE_RUN + 3; i++) assert.equal(wikiStay(m, w, false), false);
+  assert.equal(wikiStay(m, w, true), true); assert.equal(wikiStay(m, w, false), true, "되돌린 뒤엔 계속");
+});

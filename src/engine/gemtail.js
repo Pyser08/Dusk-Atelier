@@ -46,9 +46,11 @@ export const wikiSig = (messages) => (Array.isArray(messages) ? messages : []).f
 // 안 바뀌는 위키는 원래 자리(12-01, 사용자 결정): STABLE_RUN턴 연속 같으면 옮기지 않고(순서 그대로·캐시도 걸림), 글이 바뀌면 다시 뒤로.
 // 자리를 바꾸는 턴에 한 번씩 캐시가 깨지므로 짧게 두지 않는다. w = { sig, run }
 export const STABLE_RUN = 5;
-export function wikiStay(messages, w) {
-  const sig = wikiSig(messages); if (!sig) { w.sig = ""; w.run = 0; return false; }
-  w.run = sig === w.sig ? (w.run ?? 0) + 1 : 0; w.sig = sig; return w.run >= STABLE_RUN;
+// 12-09 move=false: 제자리로 되돌리는 턴엔 캐시가 통째로 깨진다(몇백 토큰 아끼려고 수만 토큰을 새로) → 이미 캐시가 식은 턴(move=true)에만 되돌리고, 되돌린 뒤엔 계속 제자리
+export function wikiStay(messages, w, move = true) {
+  const sig = wikiSig(messages); if (!sig) { w.sig = ""; w.run = 0; w.kept = false; return false; }
+  w.run = sig === w.sig ? (w.run ?? 0) + 1 : 0; w.sig = sig; if (!w.run) w.kept = false;
+  if (w.run >= STABLE_RUN && (w.kept || move)) w.kept = true; return !!w.kept;
 }
 export function tailToUser(messages) {
   const list = Array.isArray(messages) ? messages : []; let i = 0; while (i < list.length && list[i]?.role === "system") i++;
