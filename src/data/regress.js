@@ -22,7 +22,8 @@ export async function createRegressChat(api, charIndex, opts) {
   const scope = { characterId: ch.chaId, chatKey: id, characterName: ch.name ?? "", chatName: label };
   const plan = cont ? { ...continueSlice(folder, { scope }), person: "모두" } : regressSlice(folder, who, { scope, fromChat: folder.chatName ?? "" });
   let wikiOk = !!plan.slice.wiki;
-  if (wikiOk) { try { plan.slice.wiki = normalizeWikiScope(plan.slice.wiki); } catch { delete plan.slice.wiki; wikiOk = false; } }
+  // 12-10: 기록 고치기 흔적(lock·edited_ms) 때문에 위키가 통째로 빠지지 않게 먼저 뗀다
+  if (wikiOk) { try { for (const d of Object.values(plan.slice.wiki?.documents ?? {})) if (d && typeof d === "object") { delete d.lock; delete d.edited_ms; } plan.slice.wiki = normalizeWikiScope(plan.slice.wiki); } catch { delete plan.slice.wiki; wikiOk = false; } }
   // 새 채팅: 메시지 없이 시작 → 봇의 첫 메시지가 나온다. 위키 범위 ID를 채팅 ID로 고정해 이 위키가 이 채팅에 붙게 한다.
   // 이어서 하기: 원래 채팅의 마지막 봇 응답을 새 채팅 첫 메시지로 옮겨, 방금 출력된 것처럼 이어 간다.
   // 이미 기억에 반영된 응답이므로 분석 위치(cursor)를 그 메시지로 맞춰 다시 분석하지 않게 한다.

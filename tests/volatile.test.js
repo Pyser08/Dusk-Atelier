@@ -74,3 +74,12 @@ test("프리셋 토글: 큰 프리셋 글이 한 번 바뀐 건 기억 안 하�
   const s = createVolatile(); s.step([S("메인"), S("짧은 로어 1"), C("user", "U1"), C("assistant", "A1"), C("user", "U2")]); s.step([S("메인"), S("짧은 로어 2"), C("user", "U1"), C("assistant", "A1"), C("user", "U2")]);
   assert.equal(s.keys().length, 1, "작은 글은 예전처럼 한 번에");
 });
+// 12-10: 글 끝 공백 차이로 '바뀌는 글'로 잘못 저장된 짧은 프리셋 칸도, 오래(20요청) 안 바뀌면 식은 턴에 제자리로. 키 로어북은 그대로
+import { createVolatile as mkVol12, headKey as hk12, RELAX_SMALL } from "../src/engine/volatile.js";
+test("12-10 relax: 짧은 글도 오래 안 바뀌면 잊고, 로어북 키는 남긴다", () => {
+  const P = "프리셋 칸 " + "규칙 ".repeat(50), LORE = "키 로어 " + "설정 ".repeat(50);
+  const v = mkVol12([hk12(P)]), req = [{ role: "system", content: "s" }, { role: "system", content: P }, { role: "system", content: LORE }, { role: "user", content: "u", memo: "u1" }, { role: "assistant", content: "a", memo: "a1" }, { role: "user", content: "u2", memo: "u2" }];
+  for (let i = 0; i <= RELAX_SMALL + 1; i++) v.step(req, [hk12(LORE)]);
+  assert.ok(v.has(hk12(LORE)));
+  const out = v.relax(); assert.ok(out.includes(hk12(P)), "짧은 프리셋 칸은 잊음"); assert.ok(!out.includes(hk12(LORE)) && v.has(hk12(LORE)), "로어북 키는 남음");
+});

@@ -49,8 +49,12 @@ const isRealUser = (m) => m?.role === "user" && !/^\s*\[(?:System · Dusk|Dusk)\
 export function insertOutLen(messages, v) {
   const list = (Array.isArray(messages) ? messages : []).filter((m) => !isOurs(m));
   const t = outLenText(v); if (!t) return list;
+  // 12-10: 끝에 프리필(assistant)이 있으면 예전엔 거기서 멈춰 다짐을 프리필 뒤(맨 끝)에 붙였다 → 프리필이 마지막이 아니게 되고 Gemini 4 캐시 맞춤도 막혔다. 진짜 내 말을 먼저 찾는다
   let lastUser = -1, lastAi = -1;
-  for (let i = list.length - 1; i >= 0; i--) { if (lastUser < 0 && isRealUser(list[i])) lastUser = i; if (list[i]?.role === "assistant" && (lastUser < 0 || i < lastUser)) { lastAi = i; break; } }
+  const chatUser = (m) => isRealUser(m) && typeof m.memo === "string" && m.memo !== "" && m.memo !== "dusk-lore";   // 대화 표식(memo)이 있는 내 말 먼저(내 말 뒤 프리셋 지침도 user 칸이라)
+  for (let i = list.length - 1; i >= 0; i--) if (chatUser(list[i])) { lastUser = i; break; }
+  if (lastUser < 0) for (let i = list.length - 1; i >= 0; i--) if (isRealUser(list[i])) { lastUser = i; break; }
+  for (let i = (lastUser < 0 ? list.length : lastUser) - 1; i >= 0; i--) if (list[i]?.role === "assistant") { lastAi = i; break; }
   const tail = { role: "user", content: outLenTail(v, lastAi >= 0 ? bodyLen(textOf(list[lastAi])) : 0) };
   const out = [{ role: "system", content: t }, ...list];
   if (lastUser < 0) return [...out, tail];

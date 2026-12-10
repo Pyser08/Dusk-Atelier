@@ -168,7 +168,7 @@ test("12-09 옛 대화 30% 자르기: 한도를 넘으면 정리된 옛 대화�
   await store.updateIndex((i) => { i.settings.inject.trimOld = true; i.settings.inject.trimLimit = 8000; });
   const out = await api.rep(req, "model"), d = inj.lastRequest().dropped;
   assert.ok(d >= 12 && d % 2 === 0, `잘린 수 ${d}`); assert.equal(out.length, req.length - d + 1); assert.equal(out[0].content, "sys");
-  assert.equal(out.at(-1).content, req.at(-1).content, "최신 입력은 남음");
+  assert.equal(out.at(-1).content, req.at(-1).content.trim(), "최신 입력은 남음(12-10: 글 앞뒤 공백은 늘 정리)");
   const again = await api.rep(req, "model"); assert.equal(inj.lastRequest().dropped, d, "한도 안이면 경계 그대로");
   assert.deepEqual(again.map((x) => x.content), out.map((x) => x.content));
 });
@@ -343,4 +343,10 @@ test("요약 기록의 날짜: 새 장면이 안 생긴 다음 날 말에 앞 �
   const inj = createMemoryInjector(api, { store });
   const c = await inj.compose({ character: { chaId: "c", name: "봇" }, chat }, { mark: false, focus: ["나비"] });
   assert.match(c.text, /\[2023-05-25\][^\n]*산책/); assert.match(c.text, /\[2023-06-09\][^\n]*연설/);
+});
+import { trimAll } from "../src/data/memoryinject.js";
+test("12-10 trimAll: 위키 훅과 같은 정리(앞뒤 공백), 바뀐 게 없으면 같은 배열", () => {
+  const a = [{ role: "system", content: "규칙\n" }, { role: "user", content: [{ type: "text", text: " 말 " }] }, { role: "assistant", content: "응답" }];
+  const b = trimAll(a); assert.equal(b[0].content, "규칙"); assert.equal(b[1].content[0].text, "말"); assert.equal(b[2], a[2]);
+  assert.equal(trimAll(b), b, "두 번 해도 같음");
 });

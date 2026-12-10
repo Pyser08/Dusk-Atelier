@@ -59,6 +59,14 @@ export function appendRow(idx, save) {
   switchEl(on, { label: "Gemini 4 캐시 이어붙이기", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.appendCache = v; }); } }));
 }
 
+// 12-10 Gemini 4 + 감싸개 프리셋: 내 말 뒤 매 턴 바뀌는 큰 글을 내 말 앞으로(기본 꺼짐)
+export function liftPostRow(idx, save) {
+  const on = idx.settings?.inject?.liftPost === true;
+  return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "Gemini 4: 내 말 뒤 바뀌는 글 앞으로"),
+    h("small", null, "대화를 태그로 감싸는 프리셋에서 내 말 뒤에 매 턴 바뀌는 큰 글(상태 로어북 등)이 있으면 Gemini 4 캐시가 매 턴 걸리지 않아요. 켜면 그 글을 내 말 바로 앞으로 옮겨 캐시가 이어지게 해요. 프리셋이 내 말 뒤에 둔 지시가 앞으로 가서 응답 형식이 흐트러질 수 있어요. 이 경우가 생기면 ⚡ 캐시 상자에 알려 드려요.")),
+  switchEl(on, { label: "Gemini 4: 내 말 뒤 바뀌는 글 앞으로", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.liftPost = v; }); } }));
+}
+
 async function openGuides(ctx, idx, save) {
   const { GUIDES } = await import("../../../data/guidelib.js");
   const g = idx.settings?.guides ?? {}, off = new Set(g.off ?? []);

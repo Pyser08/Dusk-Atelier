@@ -145,3 +145,8 @@ test("판정: Gemini 4 남은 끝부분이 크면 gen4tail, 작으면 그대로"
   const a2 = G(long, ["user", "U1"]); assert.ok(gen4Rest(r, X(a2, b)) < 2050); assert.notEqual(verdict(r, X(a2, b))[0], "gen4tail");
   assert.equal(gen4Rest({ ...r, model: "gemini-3.8-flash" }, x), null, "Gemini 4가 아니면 없음");
 });
+// 12-10: 감싸개 프리셋 + 내 말 뒤 바뀌는 큰 글(옮기기 설정 꺼짐) — 캐시 상자에 이유와 고치는 법
+import { cacheNote as cacheNote12 } from "../src/engine/cacheview.js";
+test("12-10 캐시 상자: 내 말 뒤 바뀌는 큰 글 알림", () => {
+  assert.match(cacheNote12({ n: 5, gap: 30e3, input: 50000, cached: 0, append: { on: true, postStuck: 2400 } }), /내 말 뒤.*2,400토큰.*내 말 뒤 바뀌는 글 앞으로/);
+});

@@ -36,7 +36,16 @@ import { folderIdOf } from "./memorystore.js";
 import { chatKeyOf } from "../engine/chatkey.js";
 import { untail } from "../engine/gemtail.js";
 import { createGemTail } from "./gemtail.js";
-import { trimCovered, trimSaved, storyBlock, storyIndex, turnsAfter, cutUntil, firstInRequest, chatTokens, CUT_LIMIT } from "../engine/historytrim.js";
+import { trimCovered, trimSaved, storyBlock, storyIndex, turnsAfter, cutUntil, firstInRequest, chatTokens, CUT_LIMIT, STORY_MARK } from "../engine/historytrim.js";
+// 위키 훅(pot cleanContent)과 같은 정리: 글 앞뒤 공백 제거(여러 번 해도 같음). 바뀐 칸만 새 객체
+const trimPart = (p) => (p && typeof p === "object" && typeof p.text === "string" && p.text !== p.text.trim() ? { ...p, text: p.text.trim() } : p);
+export function trimAll(list) {
+  if (!Array.isArray(list)) return list; let ch = false;
+  const out = list.map((m) => { if (typeof m?.content === "string") { const t = m.content.trim(); if (t !== m.content) { ch = true; return { ...m, content: t }; } return m; }
+    if (Array.isArray(m?.content)) { const c = m.content.map(trimPart); if (c.some((p, i) => p !== m.content[i])) { ch = true; return { ...m, content: c }; } } return m; });
+  return ch ? out : list;
+}
+const isStory = (m) => m?.role === "system" && typeof m.content === "string" && m.content.startsWith(STORY_MARK);
 import { loadPrimaryUserName } from "./usernames.js";
 import { parseDay, annotateDates, annotateBlock } from "../engine/reldate.js";
 import { storyDateFromText } from "../engine/pot/cycle-tracking.js";
@@ -71,7 +80,7 @@ export const NOTES_HEAD = "[Dusk Memory — scene notes]";
 export const HELD_KEY = "dusk-trim-held", LEARN_MIN = 2000, STORY_SAVE_MAX = 200000;   // 12-10 자른 경계 저장 · 배울 수 있는 가장 작은 한도(설정 최소값과 같음)
 export function createMemoryInjector(api, { store, prep = null, storyNow = null, onRequest = null, embedder = null, rerank = null, log = (...a) => console.log("[Dusk 기억]", ...a) } = {}) {
   let last = null, mode = "none";
-  const gemTail = createGemTail(api, { log });   // 11-30 RisuBard 모델 프리셋 Gemini 캐시 맞춤
+  const gemTail = createGemTail(api, { log, onStuck: (key, tok) => logEvent({ kind: "info", area: "Gemini 캐시", title: `내 말 뒤에 매 턴 바뀌는 큰 글(약 ${tok.toLocaleString()}토큰)이 있어 Gemini 4 캐시가 매 턴 안 맞아요`, detail: { 고치기: "장기 기억 홈 옵션의 ‘Gemini 4: 내 말 뒤 바뀌는 글 앞으로’를 켜거나, 프리셋에서 그 로어북을 내 말 앞(깊이 1 이상)으로 옮겨 주세요", 채팅: key } }) });   // 11-30 RisuBard 모델 프리셋 Gemini 캐시 맞춤
   // 12-09 캐시 불안정: 호출 표시(turninfo)도 요청 순서를 바꿨는데(바뀌는 블록을 마지막 말 뒤로·하이파 분리) 두 훅의 앞뒤가 정해져 있지 않고
   // 모델 이름을 아는지에 따라 켜졌다 꺼졌다 해 턴마다 모양이 달라졌다 → 장기기억이 있으면 순서는 캐시 맞춤 한 곳(runFit)에서만 정한다
   const cacheLayout = createCacheLayout(api, { log });
@@ -95,6 +104,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const none = (reason) => ({ text: "", manifest: null, position: null, reason });
     const idx = await store.getIndex();
     appendOn = idx.settings?.inject?.appendCache !== false;   // 12-01 Gemini 4 이어붙이기(기본 켬)
+    liftPostOn = idx.settings?.inject?.liftPost === true;   // 12-10 Gemini 4 + 감싸개 프리셋: 내 말 뒤 바뀌는 큰 칸을 내 말 앞으로(설정, 기본 꺼짐)
     pdfOn = idx.settings?.inject?.geminiPdf === true;   // 12-06 Gemini 3 PDF 모드(글자 층, 기본 꺼짐, 홈 빠른 설정)
     setRisuSubPdf(idx.settings?.inject?.wikiPdf === true);   // 12-06 장기기억 PDF(보조 모델)
     if (idx.settings.backend === "off") return none("backend-off");
@@ -224,10 +234,10 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     return out.lines.length ? { text: [RAW_TITLE, ...out.lines].join("\n"), tokens: out.tokens, count: out.lines.length } : null;
   }
   // 캐시 맞춤은 다른 훅(나중에 켠 이야기 시간·주사위·이미지 태그 등)이 글을 다 넣은 뒤에 한다: 맨 뒤 훅(finalRequest)이 달려 있으면 그때, 없으면 여기서
-  let fitJob = null, finalOn = false, appendOn = true, pdfOn = false;
+  let fitJob = null, finalOn = false, appendOn = true, pdfOn = false, liftPostOn = false;
   const runFit = async (j, list) => { await gemTail.ready(); const fk = `${j.cur.character.chaId}|${chatKeyOf(j.cur.chat, j.cur.ti ?? 0)}`;
     if (gemTail.fitOn?.() !== false && gemTail.geminiFor?.(fk, j.cur.chat)) { try { list = (await cacheLayout.apply(list, { splitOnly: true }))?.messages ?? list; } catch (e) { log("하이파 분리 건너뜀", e?.message ?? e); } }
-    return gemTail[j.kind](list, j.cur.chat, fk, { ...j.opts, append: appendOn, pdf: pdfOn, lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? [])] }); };
+    return gemTail[j.kind](list, j.cur.chat, fk, { ...j.opts, append: appendOn, pdf: pdfOn, liftPost: liftPostOn, lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? [])] }); };
   const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts }; if (finalOn) { fitJob = j; return list; } return runFit(j, list); };
   async function finalRequest(messages, type) {
     const j = fitJob; if (!j || (type && type !== "model")) return messages;
@@ -238,6 +248,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       if (type && type !== "model") return messages;
       fitJob = null;
       messages = untail(messages);   // 실패 뒤 다시 불린 요청이면 바꿔 둔 글을 되돌린다
+      if (messages.some(isStory)) messages = messages.filter((m) => !isStory(m));
+      messages = trimAll(messages);   // 12-10 캐시: 위키 훅은 대부분의 턴에 모든 글을 trim하는데 건너뛰는 턴(리수폿 중지·설정 변경 감지 등)엔 그대로 → 글 끝 공백이 턴마다 달라 대화 전체가 깨지고, 짧은 프리셋 칸은 '매 턴 바뀌는 글'로 배워 끝으로 옮겨졌다. 늘 똑같이 정리한다   // 12-10: 다시 불린 요청에 지난번 줄거리 블록이 남아 있으면 빼고 새로(두 번 들어가 요청이 달라졌다)
       const cur = await current(); if (!cur) return messages;
       // 2.2.29: 기억 블록 만들기가 오래 걸리면(저장소가 바쁨 등) 기다리지 않고 원래 요청을 보낸다 — 메인 요청이 안 나가 멈춘 듯 보이던 문제
       const c = await Promise.race([compose(cur, { focus }), new Promise((r) => setTimeout(() => r({ reason: "timeout" }), 12000))]);
@@ -265,7 +277,9 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         } catch (e) { send = messages; dropped = 0; log("옛 대화 자르기 실패", e?.message ?? e); logFailure({ area: "기억 넣기", title: "옛 대화를 자르지 못했어요", error: e, fallback: "옛 대화는 그대로 두고 기억 블록만 넣었어요", ctx: { 메시지: (cur.chat.message ?? []).length } }); } }
       // 11-22: 빼기는 리스가 토큰을 센 뒤(요청 직전)라 리스 정보창 '입력 토큰'은 빼기 전 숫자 → 기록에 줄인 양을 알린다
       const tkey = `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`;
-      if (c.trim && dropped) { try {   // 12-02 줄거리 블록: 뺀 구간의 장면 요약을 앞 system 글들 바로 뒤에(경계가 옮겨질 때만 바뀜)
+      // 12-10: 실패 뒤 다시 불린 요청은 옛 대화가 이미 빠져 있어 뺀 게 0개 → 줄거리를 안 넣어 첫 시도와 요청이 달랐다. 옛 대화가 요청에 없으면 넣는다
+      const gone = c.trim && !dropped && (heldUntil.get(tkey) ?? -1) >= 0 && !oldInRequest(messages, cur.chat.message ?? [], heldUntil.get(tkey));
+      if (c.trim && (dropped || gone)) { try {   // 12-02 줄거리 블록: 뺀 구간의 장면 요약을 앞 system 글들 바로 뒤에(경계가 옮겨질 때만 바뀜)
         const until = heldUntil.get(tkey) ?? -1, story = await storyFor(cur, tkey, until, c.inj ?? {});
         if (story) { const at = storyIndex(send, cur.chat.message ?? [], until); send = [...send.slice(0, at), { role: "system", content: story }, ...send.slice(at)]; }   // 신고 #95: 남긴 첫 대화 바로 앞
       } catch (e) { log("줄거리 블록 실패", e?.message ?? e); } }
