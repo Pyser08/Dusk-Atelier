@@ -1,3 +1,10 @@
+## [커밋만] 12-10 다른 버그 — 기록 고치기가 인물 위키를 깨뜨림 (fix/cache-recheck, 미배포 · 장기기억만)
+- 2.4.12(장기기억 1.3.9)부터: 기록 고치기(editall)가 인물 위키 문서·프로필(wiki.*)을 고치거나 잠그면 lock·edited_ms를 붙였는데, 리수폿 위키 규칙(normalizeWikiDocument)은 모르는 항목을 거부 → 그 채팅 위키 전체를 읽지 못함(potstorage → wiki-store readScope 실패, 자동 위키 수정 실패, 회귀 때 위키 빠짐).
+- 고침: wiki.*는 잠금·시각을 붙이지 않고, 고친 뒤 normalizeWikiScope로 검사해 틀리면 저장 안 함, 시스템 칸(id·type·createdAt·updatedAt·version·provenance) 읽기 전용, 새 줄·잠금 버튼 숨김. 복구: potstorage가 위키를 읽을 때·회귀가 위키를 옮길 때 lock·edited_ms를 뗌.
+- 보고만(안 고침): 기록 고치기의 '잠그면 자동 기록이 안 덮음'을 성인 프로필(nsfw)·게이지 기록기는 확인하지 않음 → 같은 값이 이야기에서 다시 나오면 덮임.
+- 화면 연기 시험(e2e)은 이 서버에 Playwright·Chromium이 없어 못 돌림(/opt/npm-tools 고정 경로).
+- npm test 2765 통과.
+
 ## [커밋만] 12-10 캐시 7차 (fix/cache-recheck, 미배포 · 본체+장기기억)
 - 사용자 결정 변경: 감싸개 프리셋 '내 말 뒤 바뀌는 글 앞으로'(inject.liftPost)는 설정, 기본 꺼짐. 꺼진 채 그 경우면 알림: ⚡ 캐시 상자 문구(engine/cacheview cacheNote) + 기록 한 번(채팅별, 'Gemini 캐시'). appendLedger가 postStuck(토큰 어림)을 돌려줌.
 - 테스트에 없던 경우 찾음: 이미 보낸 응답에서 사용자가 문장을 지우면 '보낸 글 유지'(keepSent)가 '지우기만 한 모양'으로 보고 지난번 글로 되돌려 지운 문장이 계속 모델에 갔다(12-01부터, Gemini 캐시 맞춤 채팅) → 채팅 원문(data)이 바뀐 메시지는 보낸 글 기록에서 빼고 되돌리지 않음(data/gemtail rawSig). 봇 정규식은 보낼 때만 바꾸므로 그대로 유지.

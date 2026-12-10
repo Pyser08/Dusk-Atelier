@@ -23,7 +23,10 @@ export function createPotStorage(api, store) {
       if (key === SETTINGS_KEY) { const idx = await store.getIndex(); return followed(clone(idx.pot?.settings ?? null), idx.pot?.edited); }
       if (key === CATALOG_KEY) return clone((await store.getIndex()).pot?.catalog ?? null);
       const ids = scopeIdsOf(key);
-      if (ids) return clone(await store.getWiki(ids[0], ids[1]));
+      if (ids) { const w = clone(await store.getWiki(ids[0], ids[1]));
+        // 12-10 복구: 2.4.12 기록 고치기가 위키 문서에 붙인 lock·edited_ms 때문에 리수폿이 위키 전체를 읽지 못했다 → 읽을 때 뗀다(다음 저장 때 깨끗한 모양으로 남음)
+        for (const d of Object.values(w?.documents ?? {})) if (d && typeof d === "object") { delete d.lock; delete d.edited_ms; }
+        return w; }
       return raw.getItem(key);
     },
     async setItem(key, value) {

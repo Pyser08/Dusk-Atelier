@@ -76,3 +76,26 @@ test("아직 없는 칸(추억·호칭 등)도 기록기 모양으로 더한다"
   assert.equal(f.talk["시로코>{{user}}"].call, "선생님");
   assert.equal(rowsOf({ bonds: [] }, "bonds").length, 0);
 });
+// 12-10 2.4.12 버그: 기록 고치기가 인물 위키 문서에 lock·edited_ms를 붙여 리수폿이 위키 전체를 읽지 못했다
+import { createEmptyWikiScope, createWikiDocument, normalizeWikiScope } from "../src/engine/pot/wiki-schema.js";
+import { stripWikiEdits, rowsOf as rowsOf12, applyEdit as applyEdit12, toggleLock as toggleLock12, addRow as addRow12, itemAt as itemAt12, fieldsOf as fieldsOf12 } from "../src/engine/editall.js";
+import { createPotStorage } from "../src/data/potstorage.js";
+test("12-10 위키 문서를 고쳐도 위키 규칙에 맞게 남는다(잠금·시각 안 붙음), 틀린 값은 저장하지 않음", () => {
+  let scope = createEmptyWikiScope({ characterId: "c", chatKey: "t" }); scope = createWikiDocument(scope, { type: "Character", title: "미나", markdown: "## 성격\n밝다" }, {});
+  const folder = { wiki: scope }, id = rowsOf12(folder, "wiki.documents")[0].id;
+  assert.ok(fieldsOf12(itemAt12(folder, "wiki.documents", id), "wiki.documents").find((f) => f.path === "version").ro, "버전은 읽기 전용");
+  assert.equal(applyEdit12(folder, "wiki.documents", id, { title: "미나(고침)" }).ok, true);
+  const doc = Object.values(folder.wiki.documents)[0]; assert.equal(doc.title, "미나(고침)"); assert.ok(!("lock" in doc) && !("edited_ms" in doc));
+  assert.doesNotThrow(() => normalizeWikiScope(folder.wiki));
+  assert.equal(toggleLock12(folder, "wiki.documents", id), false); assert.ok(!("lock" in doc));
+  assert.equal(addRow12(folder, "wiki.documents", {}).ok, false);
+  const bad = applyEdit12(folder, "wiki.documents", id, { title: "" }); assert.equal(bad.ok, false, "빈 제목은 위키 규칙 위반 → 저장 안 함");
+});
+test("12-10 이미 lock·edited_ms가 붙은 위키도 읽을 때 떼어 열린다", async () => {
+  let scope = createEmptyWikiScope({ characterId: "c", chatKey: "t" }); scope = createWikiDocument(scope, { type: "Character", title: "미나", markdown: "## 성격\n밝다" }, {});
+  Object.values(scope.documents)[0].lock = true; Object.values(scope.documents)[0].edited_ms = 1;
+  assert.throws(() => normalizeWikiScope(JSON.parse(JSON.stringify(scope))));
+  const st = createPotStorage({ pluginStorage: { getItem: async () => null, setItem: async () => {} } }, { getWiki: async () => scope, getIndex: async () => ({}) });
+  const w = await st.getItem("risupot.wiki.v1:c:t"); assert.doesNotThrow(() => normalizeWikiScope(w));
+  const s2 = JSON.parse(JSON.stringify(scope)); assert.equal(stripWikiEdits(s2), true); assert.doesNotThrow(() => normalizeWikiScope(s2));
+});
