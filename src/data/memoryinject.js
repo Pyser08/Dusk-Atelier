@@ -68,7 +68,7 @@ export const effectiveInject = (s) => s ?? {};
 const cap30 = (m) => { while (m.size > 30) m.delete(m.keys().next().value); };
 const trimMemo = new Map();   // 신고 #50 B1: 채팅 → { until, limit } (시간 제한에 걸린 경계의 확인 개수)
 export const NOTES_HEAD = "[Dusk Memory — scene notes]";
-export const HELD_KEY = "dusk-trim-held", LEARN_MIN = 8000, STORY_SAVE_MAX = 200000;   // 12-10 자른 경계 저장 · 배울 수 있는 가장 작은 한도(설정 최소값과 같음)
+export const HELD_KEY = "dusk-trim-held", LEARN_MIN = 2000, STORY_SAVE_MAX = 200000;   // 12-10 자른 경계 저장 · 배울 수 있는 가장 작은 한도(설정 최소값과 같음)
 export function createMemoryInjector(api, { store, prep = null, storyNow = null, onRequest = null, embedder = null, rerank = null, log = (...a) => console.log("[Dusk 기억]", ...a) } = {}) {
   let last = null, mode = "none";
   const gemTail = createGemTail(api, { log });   // 11-30 RisuBard 모델 프리셋 Gemini 캐시 맞춤
@@ -251,7 +251,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         const tk = `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`, msgs = cur.chat.message ?? [], held = heldUntil.get(tk) ?? -1;
         // 리스가 최대 컨텍스트로 이미 자르고 있으면(남긴 첫 대화가 요청에 없음) 리스가 보낸 만큼을 이 채팅의 한도로(매 턴 조금씩 잘려 캐시가 깨지지 않게)
         let lim = Math.min(c.limit, learnedLim.get(tk) ?? Infinity); const first = firstInRequest(messages, msgs, held + 1);
-        // 12-10 신고 #138: 한도를 아주 작게(3천 토큰대) 배우면 2~3턴마다 잘라 캐시가 매번 처음부터였다 → 설정 최소값(8천)보다 작은 한도는 배우지 않는다
+        // 12-10 신고 #138: 오탐으로 한도를 3천 토큰대로 배워 2~3턴마다 잘랐다 → 판정은 firstInRequest가 표본으로 확인. 최소값은 예전 그대로(2천) — 정말 작은 최대 컨텍스트(리스가 매 턴 밀어 자름)에선 배워야 캐시가 산다(시뮬 risuCut)
         if (first > held + 1) { const sent = Math.floor(chatTokens(msgs, first) * 0.95); if (sent >= LEARN_MIN && sent < lim) { lim = sent; learnedLim.set(tk, sent); cap30(learnedLim); logEvent({ area: "기억 넣기", title: `리스가 최대 컨텍스트로 옛 대화를 자르고 있어서, 이 채팅은 대화 기록 약 ${sent.toLocaleString()}토큰을 한도로 30%씩 잘라요` }); } }
         const r = cutUntil(msgs, { held, limit: lim, coveredAt: c.coveredAt }), tu = r.until;
         if (heldUntil.get(tk) !== tu) { heldUntil.delete(tk); heldUntil.set(tk, tu); cap30(heldUntil); saveHeld(); }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendLedger, createLedger, isGen4, LEDGER_HEAD } from "../src/engine/appendledger.js";
+import { appendLedger, createLedger, isGen4, LEDGER_HEAD, ledgerToJSON, ledgerFromJSON } from "../src/engine/appendledger.js";
 import { TAIL_MARK } from "../src/engine/gemtail.js";
 const S = (c) => ({ role: "system", content: c }), T = (c) => ({ role: "user", content: TAIL_MARK + c });
 const U = (id, c) => ({ role: "user", content: c, memo: id }), A = (id, c) => ({ role: "assistant", content: c, memo: id });
@@ -71,7 +71,7 @@ const req2 = (turns, dusk) => {
 };
 test("매 턴 똑같은 큰 고정 지침은 두 번째로 볼 때부터 대화 앞으로 한 번만 — 갈라진 뒤엔 작은 감싸개·내 말만", () => {
   const L = createLedger();
-  appendLedger(req2(3, ["[M]\n- 가"]), L);
+  appendLedger(req2(2, ["[M]\n- 0"]), L); appendLedger(req2(3, ["[M]\n- 가"]), L);   // 12-10: 세 번째로 볼 때부터(STATIC_RUN)
   const o2 = flat(appendLedger(req2(4, ["[M]\n- 나"]), L).messages);
   const past = o2.indexOf("user:<Past conversations>"); assert.ok(o2.indexOf(`user:${FEED}`) < past && o2.indexOf(`user:${TAGS}`) < past, "앞으로");
   assert.equal(o2.filter((x) => x === `user:${FEED}`).length, 1, "글은 한 번만, 빠지지 않음");
@@ -87,13 +87,13 @@ test("고정 지침이 바뀐 턴은 옮기지 않는다(다음 턴부터 다시
 test("감싸개 태그가 붙은 칸(</Others Info> Note…)은 태그를 제자리에 두고 지침 글만 옮긴다", () => {
   const NOTE = "</Others Info> **Note:** " + "정보는 천천히. ".repeat(60), L = createLedger();
   const mk = (n, d) => req2(n, d).flatMap((m) => m.content === "</Past conversations>" ? [m, { role: "user", content: "<Others Info>" }, { role: "user", content: NOTE }] : [m]);
-  appendLedger(mk(3, ["[M]\n- 가"]), L); const o = flat(appendLedger(mk(4, ["[M]\n- 나"]), L).messages);
+  appendLedger(mk(2, ["[M]\n- 0"]), L); appendLedger(mk(3, ["[M]\n- 가"]), L); const o = flat(appendLedger(mk(4, ["[M]\n- 나"]), L).messages);
   assert.ok(o.indexOf("user:</Others Info>") > o.indexOf("user:<Others Info>"), "닫는 태그는 제자리(구조 유지)"); assert.ok(o.findIndex((x) => x.includes("**Note:**")) < o.indexOf("user:<Past conversations>"), "지침 글은 앞으로"); assert.ok(o.indexOf(`user:${FEED}`) < o.indexOf("user:<Past conversations>"), "순수 지침은 옮김");
 });
 test("감싸개 태그로 시작하는 큰 칸은 태그만 제자리에 두고 지침 글만 앞으로(매 턴 같을 때)", () => {
   const WARN = "</Current Input> Warning: " + "규칙을 지킬 것. ".repeat(40), L = createLedger();
   const mk = (n, d) => req2(n, d).map((m) => m.content === "</Current Input> Warning 짧은 경고" ? { ...m, content: WARN } : m);
-  appendLedger(mk(3, ["[M]\n- 가"]), L); const o = flat(appendLedger(mk(4, ["[M]\n- 나"]), L).messages);
+  appendLedger(mk(2, ["[M]\n- 0"]), L); appendLedger(mk(3, ["[M]\n- 가"]), L); const o = flat(appendLedger(mk(4, ["[M]\n- 나"]), L).messages);
   assert.ok(o.includes("user:</Current Input>"), "태그는 제자리"); const body = o.find((x) => x.includes("Warning: 규칙"));
   assert.ok(o.indexOf(body) < o.indexOf("user:<Past conversations>"), "지침 글은 앞으로"); assert.equal(o.join("").split("Warning:").length - 1, 1, "한 번만");
 });
@@ -195,7 +195,7 @@ test("감싸개 뒤의 큰 고정 블록·매 턴 바뀌는 칸이 있어도 직
   };
   const L = createLedger(), outs = [];
   for (let n = 2; n <= 7; n++) outs.push(flat(appendLedger(req2(n), L).messages));
-  for (let i = 2; i < outs.length; i++) {
+  for (let i = 3; i < outs.length; i++) {   // 12-10: 고정 블록은 세 번째로 볼 때 앞으로 옮긴다(그 턴까지는 갈라진 뒤에 남음)
     const a = outs[i - 1], b = outs[i], k = prefixOf(a, b), rest = a.slice(k).join("");
     assert.ok(rest.length < 200, `턴 ${i + 2}: 갈라진 뒤 ${rest.length}자 — ${a.slice(k).map((x) => x.slice(0, 30)).join(" | ")}`);
   }
@@ -243,4 +243,22 @@ test("cells=false: 지난 턴 로어북 칸은 다시 안 넣음", () => {
   assert.equal(o.filter((x) => x.includes("# Additional Information")).length, 1, "이번 턴 것 하나만");
   const L2 = createLedger(); for (let n = 2; n <= 5; n++) appendLedger(rq(n), L2);
   assert.ok(flat(appendLedger(rq(6), L2).messages).filter((x) => x.includes("# Additional Information")).length > 1, "Gemini 4(cells)는 다시 넣음");
+});
+
+// 12-10 시뮬 postVar: 옮긴 지침이 가끔 바뀌면 빠질 때·다시 옮길 때 두 번씩 대화 전체가 깨졌다 → 세 턴 연속 같을 때만 옮기고, 옮긴 지침이 두 번 바뀌면 더 옮기지 않는다
+test("가끔 바뀌는 고정 지침: 옮김·되돌림이 몇 번에서 멈춘다(깨짐 상한)", () => {
+  const L = createLedger(); let moves = 0, prevFront = null;
+  for (let n = 2; n <= 30; n++) {
+    const r = req2(n, [`[M]\n- ${n}`]).map((m) => m.content === FEED && n % 5 === 0 ? { ...m, content: FEED + " 특별" } : m);
+    const o = flat(appendLedger(r, L).messages), past = o.indexOf("user:<Past conversations>"), front = o.slice(0, past).join("|");
+    if (prevFront != null && front !== prevFront) moves++; prevFront = front;
+  }
+  assert.ok(moves <= 4, `대화 앞이 바뀐 횟수 ${moves}`);
+});
+test("예전 장부(옮긴 기록 없음)를 이어받는 첫 턴엔 옮겨 둔 지침을 그대로 둔다", () => {
+  const L = createLedger(); appendLedger(req2(2, ["[M]\n- 0"]), L); appendLedger(req2(3, ["[M]\n- 가"]), L); const o4 = flat(appendLedger(req2(4, ["[M]\n- 나"]), L).messages);
+  const j = ledgerToJSON(L); delete j.runs; delete j.moved; delete j.demote; j.turn = null;
+  const L2 = ledgerFromJSON(JSON.parse(JSON.stringify(j))); const o5 = flat(appendLedger(req2(5, ["[M]\n- 다"]), L2).messages);
+  const past4 = o4.indexOf("user:<Past conversations>"), past5 = o5.indexOf("user:<Past conversations>");
+  assert.deepEqual(o5.slice(0, past5), o4.slice(0, past4), "대화 앞 그대로");
 });

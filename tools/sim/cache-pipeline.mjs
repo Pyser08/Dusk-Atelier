@@ -1,0 +1,114 @@
+// 캐시 파이프라인 시뮬(12-10): 장기기억 훅 전체(기억 블록·30% 자르기·줄거리·캐시 맞춤·맨 뒤 훅)를 실제 코드로 여러 턴 돌려
+// 직전에 보낸 요청이 이번 요청 앞부분으로 얼마나 남는지(prefix of prev) 본다. 시나리오마다 '깨짐'(앞 턴보다 크게 떨어짐)을 찾는다.
+// 사용: node tools/sim/cache-pipeline.mjs [시나리오 이름…]   (없으면 전부)
+import { createMemoryInjector } from "../../src/data/memoryinject.js";
+import { createMemoryStore } from "../../src/data/memorystore.js";
+import { replaceWikiMarker } from "../../src/engine/pot/wiki-retrieval.js";
+import { insertTime } from "../../src/engine/storytime.js";
+import { insertOutLen } from "../../src/engine/outlen.js";
+
+const long = (i, n = 40) => Array.from({ length: n }, (_, k) => `그녀는 ${i}번째 장면에서 ${k}번 고개를 끄덕였다.`).join(" ");
+export async function run(sc) {
+  const kv = new Map(), logs = []; let now = 1.8e12; const realNow = Date.now; Date.now = () => now;
+  const chat = { id: "t", message: [] }, char = { chaId: "c", name: "봇", globalLore: [] };
+  const mkApi = () => { const api = { getDatabase: async () => ({ username: "유리아", personas: [{ name: "유리아" }], plugins: [] }), requestPluginPermission: async () => true, getFetchLogs: async () => logs.slice(),
+    pluginStorage: { getItem: async (k) => kv.get(k) ?? null, setItem: async (k, v) => { kv.set(k, v); }, removeItem: async (k) => { kv.delete(k); } },
+    getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => char, getChatFromIndex: async () => chat,
+    addRisuReplacer: async (n, f) => { api.rep = f; } }; return api; };
+  let api = mkApi(), store = createMemoryStore(api), inj = createMemoryInjector(api, { store }); await inj.start(); inj.setFinal(true);
+  await store.updateIndex((i) => { Object.assign(i.settings.inject, { trimOld: true, trimLimit: sc.limit ?? 120000, geminiPdf: !!sc.pdf, appendCache: sc.append !== false }); });
+  const view = (list) => { const L = list.map((m) => `${m.role}:${typeof m.content === "string" ? m.content : JSON.stringify(m.content)}`); if (!sc.hoist) return L.join("\n§\n"); return "SYS:" + list.filter((m) => m.role === "system").map((m) => m.content).join("\n") + "\n§\n" + L.filter((x) => !x.startsWith("system:")).join("\n§\n"); };
+  let prev = null, prevPct = null; const rows = [];
+  for (let turn = 1; turn <= (sc.turns ?? 16); turn++) {
+    const ev = sc.at?.[turn] ?? {};
+    if (ev.reload) { await new Promise((r) => setTimeout(r, 1000));   // 저장(0.6~0.8초 뒤)이 끝난 뒤 새로고침
+      api = mkApi(); store = createMemoryStore(api); inj = createMemoryInjector(api, { store }); await inj.start(); inj.setFinal(true); }
+    if (ev.gapMin) now += ev.gapMin * 60e3;
+    if (ev.editOld != null) chat.message[ev.editOld] = { ...chat.message[ev.editOld], data: chat.message[ev.editOld].data + " (고침)" };
+    if (ev.deleteLast) chat.message.splice(-2, 2);
+    if (ev.deleteMid != null) chat.message.splice(ev.deleteMid, 2);
+    if (ev.editLastUser) { const u = chat.message.findLastIndex((m) => m.role === "user"); chat.message[u] = { ...chat.message[u], data: chat.message[u].data + " 그리고 웃는다" }; }
+    const userText = ev.same ? "계속" : `내 말 ${turn}: 그녀에게 다가가 오늘 있었던 일을 묻는다. 번호 ${turn}`;
+    if (!ev.regen) chat.message.push({ role: "user", data: userText, chatId: "u" + turn });
+    // 기록이 따라잡음(정리 위치): 직전 응답까지
+    await store.updateFolder("c", "t", (f) => { f.cursor = { at: Math.max(-1, chat.message.length - 2 - (sc.lag ?? 0)) };
+      f.people ??= {}; f.people["미나"] = { name: "미나", ctx: "always", records: Array.from({ length: sc.churn ? 40 : Math.min(turn, 12) }, (_, k) => ({ id: "r" + k, at: k * 2, kind: "A", text: `미나 기록 ${k} ${ev.memChange && k === 0 ? "고침" : ""}${sc.churn ? ` 상태 ${turn}-${k} ` + "세부 ".repeat(30) : ""}`, imp: 3 })) };
+      f.scenes = Array.from({ length: Math.floor(chat.message.length / 4) }, (_, k) => ({ id: "s" + k, at: k * 4 + 3, sum: `장면 ${k} 요약${ev.sceneEdit && k === 0 ? " 고침" : ""}`, facts: [], who: ["미나"] })); });
+    // 리스가 만드는 요청: 프리셋 system + (로어북) + 대화(memo) + 끝 지침
+    let req = [{ role: "system", content: "PRESET 시스템 프롬프트 " + "규칙 ".repeat(400) }];
+    if (sc.bigToggle && turn >= sc.bigToggle) req.push({ role: "system", content: "토글 켠 프리셋 모듈 " + "추가 규칙 ".repeat(400) });
+    if (sc.frontVar) req.push({ role: "system", content: `현재 시각: ${turn}시 ${turn * 7 % 60}분 · 날씨 정보 ` + "묘사 ".repeat(40) });
+    if (sc.frontLore && turn % 4 === 0) req.push({ role: "system", content: "키로 켜진 로어북: 미나의 과거 " + "설정 ".repeat(100) });
+    const msgs = sc.riskuCut ? chat.message.slice(Math.max(0, chat.message.length - sc.riskuCut)) : chat.message;
+    const lastAi = msgs.findLastIndex((m) => m.role !== "user");
+    req.push(...msgs.map((m, i) => ({ role: m.role === "user" ? "user" : "assistant", content: sc.choices && m.role !== "user" ? (i === lastAi ? m.data + "\n<choices>1. 따라간다 2. 거절한다</choices>" : m.data) : m.data, memo: m.chatId })));
+    if (sc.depthLore && turn % 3 === 0) req.splice(req.length - 3, 0, { role: "system", content: "깊이 로어북 " + "내용 ".repeat(60) });
+    if (sc.postHistory) req.push({ role: "user", content: sc.postHistory(turn) });
+    if (sc.depth0) req.push({ role: "system", content: `깊이0 로어 ${turn % 2 ? "밤" : "낮"} ` + "묘사 ".repeat(80) });
+    if (sc.image && turn % 3 === 0) { const u = req.findLastIndex((m) => m.role === "user"); req[u] = { ...req[u], multimodals: [{ type: "image", base64: "data:image/png;base64,AAAA" }] }; }
+    // 코어 훅(장기기억보다 먼저): 출력량 · 이야기 시간 · 주사위
+    if (sc.outlen !== false && !(sc.outlenOff && turn >= sc.outlenOff)) req = insertOutLen(req, { min: 1500, max: 3000 });
+    if (sc.time !== false) req = insertTime(req, { date: `2026-01-${10 + (turn >> 2)}`, time: "10:00", place: "학교" });
+    // 장기기억 리스너: 위키 → 기억(장기기억 훅 안에서 자르기·줄거리·기억 블록)
+    if (sc.wiki !== false) req = replaceWikiMarker(req, `<!-- RISUPOT_WIKI_REFERENCE_START -->\n미나 위키 v${Math.floor(turn / (sc.wikiEvery ?? 3))}\n` + "인물 ".repeat(150), sc.wikiPos ?? "end", "system");
+    let out = await api.rep(req, "model");
+    // 장기기억 뒤·맨 뒤 훅 앞: 주사위·속마음 같은 다른 애드온
+    if (sc.dice !== false) { let u = out.length - 1; while (u > 0 && out[u].role !== "user") u--; out = [...out.slice(0, u), { role: "system", content: `[Dusk Dice]\nRolls: ${turn * 37 % 100}` }, ...out.slice(u)]; }
+    out = await inj.finalRequest(out, "model");
+    if (process.env.DUMP && String(turn) === process.env.DUMP) console.log('DUMP', turn, out.map((m, i) => i + ' ' + m.role + ' ' + (typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).slice(0, 70).replace(/\n/g, '⏎')).join('\n'));
+    const v = view(out);
+    { const mdl = (sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview"; if (!/\[PM\]|pluginmodel|🧁/.test(mdl)) logs.unshift({ url: `https://generativelanguage.googleapis.com/v1beta/models/${mdl}:streamGenerateContent`, body: JSON.stringify({ contents: out.map((m) => ({ role: m.role, parts: Array.isArray(m.content) ? m.content : [{ text: m.content }] })), generationConfig: {} }), response: '{"usageMetadata":{"promptTokenCount":1000,"cachedContentTokenCount":500}}', status: 200, timestamp: now + 5 }); logs.splice(20); }
+    if (prev) { let k = 0; while (k < prev.length && k < v.length && prev[k] === v[k]) k++; const pct = Math.round(k / prev.length * 100);
+      if (process.env.WHERE == turn) console.log('WHERE', turn, pct, '…' + v.slice(Math.max(0, k - 200), k + 200).replace(/\n/g, '⏎') + '…');
+      const brk = prevPct != null && pct < prevPct - 12 && !ev.expect; rows.push({ turn, pct, brk, at: v.slice(Math.max(0, k - 40), k + 60).replace(/\n/g, "⏎") }); prevPct = ev.expect ? null : pct; }
+    prev = v;
+    const reply = { role: "char", data: `응답 ${turn}: ${long(turn)}`, chatId: "a" + turn, generationInfo: { model: (sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview" } };
+    if (ev.regen) chat.message.splice(-1, 1, reply); else chat.message.push(reply);
+    now += 60e3;
+  }
+  Date.now = realNow; return rows;
+}
+const G3 = "gemini-3-pro-preview", G4 = "gemini-4-pro", G25 = "gemini-2.5-pro";
+export const SCENARIOS = {
+  base3: { model: G3 }, base4: { model: G4 }, base25: { model: G25 },
+  hoist3: { model: G3, hoist: true }, hoist4: { model: G4, hoist: true }, hoist25: { model: G25, hoist: true },
+  cut3: { model: G3, limit: 8000, turns: 30 }, cut4: { model: G4, limit: 8000, turns: 30 }, cut25h: { model: G25, limit: 8000, turns: 30, hoist: true },
+  reload3: { model: G3, limit: 8000, turns: 24, at: { 14: { reload: true }, 18: { reload: true, sceneEdit: true } } },
+  reload4: { model: G4, turns: 16, at: { 8: { reload: true } } },
+  gap4: { model: G4, at: { 8: { gapMin: 20 } } }, gap3: { model: G3, at: { 8: { gapMin: 20 } } },
+  regen4: { model: G4, at: { 6: { regen: true }, 7: { regen: true } } }, regen3: { model: G3, at: { 6: { regen: true } } },
+  same4: { model: G4, at: { 5: { same: true }, 6: { same: true } } },
+  frontLore3: { model: G3, frontLore: true }, frontLore4h: { model: G4, frontLore: true, hoist: true },
+  depthLore3: { model: G3, depthLore: true }, depthLore4: { model: G4, depthLore: true },
+  post4: { model: G4, postHistory: (t) => "<Rules>\n" + "출력 규칙 ".repeat(120) + "\n</Rules>" },
+  postVar4: { model: G4, postHistory: (t) => "출력 규칙 " + (t % 5 === 0 ? "특별 " : "") + "지침 ".repeat(150) },
+  postVar3: { model: G3, postHistory: (t) => "출력 규칙 " + (t % 5 === 0 ? "특별 " : "") + "지침 ".repeat(150) },
+  wikiFront3: { model: G3, wikiPos: "afterSystem", wikiEvery: 7 }, wikiFront25h: { model: G25, wikiPos: "afterSystem", wikiEvery: 7, hoist: true },
+  editOld4: { model: G4, at: { 9: { editOld: 2, expect: true } } },
+  del4: { model: G4, at: { 9: { deleteLast: true } } }, del3: { model: G3, at: { 9: { deleteLast: true } } },
+  lag3: { model: G3, limit: 8000, turns: 30, lag: 6 },
+  risuCut3: { model: G3, riskuCut: 14, turns: 24 }, risuCut4: { model: G4, riskuCut: 14, turns: 24 },
+  pdf3: { model: G3, pdf: true }, pdf3long: { model: G3, pdf: true, turns: 40 }, noAppend3: { model: G3, append: false },
+  memChange4: { model: G4, at: { 7: { memChange: true } } },
+  switch34: { model: G3, model2: G4, switchAt: 8, at: { 9: { expect: true } } },
+  plugin3: { model: "[PM] gemini-3-pro-preview (Vertex AI)" }, plugin4: { model: "pluginmodel:::🧁 [그룹] gemini-4-pro" },
+  churn3: { model: G3, churn: true, turns: 60 }, churn4: { model: G4, churn: true, turns: 60 },
+  depth0_3: { model: G3, depth0: true }, depth0_4: { model: G4, depth0: true }, depth0_4h: { model: G4, depth0: true, hoist: true },
+  outlenOff4: { model: G4, outlenOff: 8, at: { 8: { expect: true } } }, image4: { model: G4, image: true }, image3: { model: G3, image: true },
+  long3: { model: G3, turns: 50 },
+  wikiStay3h: { model: G3, hoist: true, append: false, wikiEvery: 10, turns: 16, at: { 8: { gapMin: 61, expect: true } } },
+  combo3: { model: G3, limit: 8000, turns: 40, depth0: true, frontVar: true, choices: true, postHistory: (t) => "<Rules>\n" + "출력 규칙 ".repeat(120) + "\n</Rules>", at: { 12: { reload: true }, 20: { regen: true }, 27: { reload: true, sceneEdit: true, gapMin: 30 } } },
+  combo4: { model: G4, limit: 8000, turns: 40, depth0: true, frontVar: true, choices: true, postHistory: (t) => "<Rules>\n" + "출력 규칙 ".repeat(120) + "\n</Rules>", at: { 12: { reload: true }, 20: { regen: true }, 27: { reload: true, sceneEdit: true, gapMin: 30 } } },
+  combo4h: { model: G4, hoist: true, limit: 8000, turns: 40, depth0: true, frontLore: true, depthLore: true, at: { 12: { reload: true }, 33: { same: true } } },
+  bigToggle3: { model: G3, bigToggle: 6, at: { 6: { expect: true } } }, bigToggle4: { model: G4, bigToggle: 6, at: { 6: { expect: true } } },
+  frontVar3: { model: G3, frontVar: true }, frontVar4: { model: G4, frontVar: true }, frontVar4h: { model: G4, frontVar: true, hoist: true },
+  choices3: { model: G3, choices: true }, choices4: { model: G4, choices: true },
+  editRegen4: { model: G4, at: { 6: { regen: true, editLastUser: true } } }, editRegen3: { model: G3, at: { 6: { regen: true, editLastUser: true } } },
+  delMid4: { model: G4, at: { 9: { deleteMid: 6, expect: true } } }, delMid3: { model: G3, at: { 9: { deleteMid: 6, expect: true } } }, long4: { model: G4, turns: 50 },
+};
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SCENARIOS);
+  for (const n of names) { const rows = await run(SCENARIOS[n]); const bad = rows.filter((r) => r.brk);
+    console.log(`${bad.length ? "✖" : "✔"} ${n.padEnd(12)} ${rows.map((r) => (r.brk ? `[${r.pct}]` : r.pct)).join(" ")}`);
+    for (const r of bad) console.log(`    턴 ${r.turn} ${r.pct}%  …${r.at}…`); }
+}

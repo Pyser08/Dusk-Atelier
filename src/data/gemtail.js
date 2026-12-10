@@ -11,7 +11,9 @@ import { isGem3 } from "../engine/gempdf.js";
 import { createGemPdf } from "./gempdf.js";
 const WAIT = 1500, FRESH = 3 * 60e3, SLACK = 1000;
 // 12-06 오래 쉬면 캐시는 이미 사라졌다 → 그 턴에 이어붙이기 장부를 새로 시작한다(쌓인 지난 턴 글·로어북을 정가로 다시 보내지 않게)
-export const COLD_RESET_MS = 10 * 60e3;
+// 12-10: 10분 → 60분. Gemini 자동 캐시가 언제 사라지는지 정해진 값이 없어, 10분에 새로 시작하면 캐시가 아직 살아 있을 때 대화 전체를 깼다(시뮬 36%).
+// 식은 뒤에 장부를 계속 써도 손해는 쌓인 Dusk 글(새 줄만, 한도 9만 자) 한 번 값이지만, 산 캐시를 깨면 요청 전체 값이다. 바뀌는 글 되돌리기(relax)·위키 제자리도 같은 기준
+export const COLD_RESET_MS = 60 * 60e3;
 // 효과 없으면 원래 순서(12-01, 사용자 결정): 옮겨 보낸 턴에서 캐시가 MISS_RATIO 미만인 턴이 MISS_RUN번 이어지면 FALLBACK_TURNS턴 동안 원래 순서로 보내고 다시 시도
 export const MISS_RATIO = 0.05, MISS_RUN = 3, FALLBACK_TURNS = 15;
 const pdfPool = (logs) => (Array.isArray(logs) ? logs : []).filter((l) => String(l?.body ?? "").includes("conversation PDF"));
