@@ -13,7 +13,8 @@ export function splitText(text, { maxChars = 360, minChars = 80 } = {}) {
   for (const p of parts) {
     if (cur && cur.length + p.length + 1 > maxChars && cur.length >= minChars) { out.push(cur); cur = ""; }
     cur = cur ? cur + " " + p : p;
-    while (cur.length > maxChars * 1.5) { out.push(cur.slice(0, maxChars)); cur = cur.slice(maxChars); }
+    // 12-10 신고 #143: 글자 수로 자르면 이모지(UTF-16 두 반쪽)가 두 조각으로 갈라져 Voyage가 400(짝 없는 반쪽) → 반쪽 사이는 피한다
+    while (cur.length > maxChars * 1.5) { const k = /[\uD800-\uDBFF]/.test(cur[maxChars - 1]) ? maxChars - 1 : maxChars; out.push(cur.slice(0, k)); cur = cur.slice(k); }
   }
   if (cur) { if (out.length && cur.length < minChars) out[out.length - 1] += " " + cur; else out.push(cur); }
   return out;

@@ -115,7 +115,23 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
     on = false; clearTimeout(timer); for (const t of waits) clearTimeout(t); waits.clear(); tail.setOnSent(null); pending = null;
     for (const [k, f] of [["output", onOutput], ["display", onDisplay]]) { try { await api.removeRisuScriptHandler?.(k, f); } catch { /* 이미 없음 */ } }
   }
+  // 12-10 신고 진단: '여전히 캐시가 안 된다'는 신고에 깨진 자리가 없어 원인을 못 찾았다 → 최근 캐시 기록의 구조만(대화·프롬프트 글은 빼고) 본체 신고 진단에 싣는다
+  globalThis.__duskCacheDiag = () => recs.slice(-6).map((r) => cacheDiagOf(r, diffs.get(r.id)));
   return { start, stop, sent, onOutput, onDisplay, list: () => recs.filter((r) => !r.unread), detail: (id) => diffs.get(id) ?? null, fitOn: () => tail.fitOn?.() !== false,
     async setFit(v) { tail.setFit?.(v); await api.pluginStorage.setItem(FIT_KEY, v ? "on" : "off"); },
     report: (withText = false, max = 12) => reportText(recs.filter((r) => !r.unread).slice(-max).map((r) => [r, diffs.get(r.id) ?? null]), { withText, fit: tail.fitOn?.() !== false }), denied: () => tail.denied?.() === true, needed: () => typeof api.bardWiki?.getDocuments === "function" };
+}
+
+// 캐시 기록 한 줄 → 신고용 요약(글 없음). 깨진 줄은 종류만: Dusk 글·위키·태그·system: 접두·일반 글, 숫자만 바뀌었는지
+const lineKind = (t) => { t = String(t ?? "").replace(/^…/, ""); return /^\s*\[System · Dusk/.test(t) ? "dusk-tail" : /^\s*\[Dusk/.test(t) ? "dusk" : /RISUPOT_/.test(t) ? "wiki" : /^\s*<\/?[A-Za-z][\w:.-]*/.test(t) ? "tag" : /^\s*system\s*:/i.test(t) ? "system:" : /^\s*$/.test(t) ? "empty" : "text"; };
+export function cacheDiagOf(r, d) {
+  if (!r) return null;
+  const pct = r.input > 0 ? Math.round((r.cached / r.input) * 100) : null, b = d?.brk, l = b?.line;
+  return { at: r.at, n: r.n, model: String(r.model ?? "").slice(0, 60), input: r.input, cached: r.cached, pct, gap: r.gap, trim: !!r.trim, moved: !!r.moved, off: !!r.off, unread: !!r.unread, ...(r.why ? { why: String(r.why).slice(0, 80) } : {}),
+    ...(r.append ? { append: { on: !!r.append.on, reset: !!r.append.reset, why: String(r.append.why ?? "").slice(0, 60), blocks: r.append.blocks ?? 0, ...(r.append.postStuck ? { postStuck: r.append.postStuck } : {}) } } : {}),
+    ...(r.pdf ? { pdf: 1 } : r.pdfOff ? { pdfOff: String(r.pdfOff).slice(0, 60) } : {}),
+    ...(d?.diff ? { diff: { ratio: Math.round((d.diff.ratio ?? 0) * 100), sysSame: d.diff.sysSame, cfgSame: d.diff.cfgSame, msgs: d.diff.msgs, where: d.diff.where ?? "" } } : {}),
+    ...(b ? { brk: { at: b.brk, keep: Math.round((b.keepTok ?? 0) * 100), ...(l ? { cell: l.k, swap: l.swap || "", line: l.n ?? 0, col: l.col ?? 0, kind: `${lineKind(l.prev)}→${lineKind(l.cur)}`, digitsOnly: !!(l.prev && l.cur && String(l.prev).replace(/\d+/g, "#") === String(l.cur).replace(/\d+/g, "#")) } : {}),
+      cells: (b.cells ?? []).filter((c) => c.state !== "same").slice(0, 30).map((c) => `${c.k}:${c.state}${c.d ? `(${c.d > 0 ? "+" : ""}${c.d})` : ""}`), gone: (b.gone ?? []).length } } : {}),
+    ...(d?.info ? { info: { host: d.info.host, provider: d.info.provider, sid: d.info.sid, status: d.info.status, tier: d.info.tier, cacheField: !!d.info.hasCacheField } } : {}) };
 }

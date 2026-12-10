@@ -35,7 +35,8 @@ export function createEmbedder(api, { log = (...a) => console.log("[Dusk 임베�
     const flat = units.flat(), reqs = ctxMode ? [units] : Array.from({ length: Math.ceil(flat.length / BATCH) }, (_, i) => flat.slice(i * BATCH, (i + 1) * BATCH));
     for (const part of reqs) {
       const count = ctxMode ? part.reduce((n, g) => n + g.length, 0) : part.length;
-      const req = buildRequest(cfg, key, ctxMode ? { groups: part, type } : { texts: part, type }), ac = new AbortController(), t0 = Date.now();
+      const wf = (t) => (typeof t === "string" && typeof t.toWellFormed === "function" ? t.toWellFormed() : String(t ?? "").replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "\uFFFD"));   // 12-10 신고 #143(옛 본체에서도)
+      const req = buildRequest(cfg, key, ctxMode ? { groups: part.map((g) => g.map(wf)), type } : { texts: part.map(wf), type }), ac = new AbortController(), t0 = Date.now();
       const timer = setTimeout(() => ac.abort(), timeoutMs ?? cfg.timeoutMs);
       try {
         // 신고 #50 B2: 호스트가 AbortSignal을 무시해도 묶음마다 끝나게

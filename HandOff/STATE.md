@@ -1,3 +1,9 @@
+## [배포함 v2.4.16 + 장기기억 1.3.13] 12-10 #143 · 캐시 신고 진단 (fix/report-143-diag)
+- #143 원문 회상 임베딩: splitText가 글자 수로 잘라 이모지 반쪽(UTF-16)이 갈라짐 → Voyage 400 반복. 반쪽 사이 피함(rawrecall) + 보내기 전 정리(engine/embed buildRequest wellFormed, data/embed 옛 본체 대비).
+- '2.4.9 이후 캐시 안 됨' 신고: 진단 기록을 모아 보니 2.3.x부터 대부분 0%, 가끔 74~89%(#64·#124는 번갈아 0% — OpenRouter 제공자 바뀜 의심). 신고에 깨진 자리가 없어 원인 불명 → 신고 진단에 최근 캐시 기록 6개 구조 요약(data/cacheview cacheDiagOf → globalThis.__duskCacheDiag → 본체 hub diagnostics의 cache): 모델·입력·캐시·간격·이어붙이기·PDF·깨진 칸(구간 이름·줄·종류 dusk/wiki/tag/system:/text·숫자만 바뀜)·바뀐 칸 목록·연결(host·provider·session_id). 대화 글 없음.
+- 리스 확인: 플러그인 beforeRequest는 요청 재시도 때 바뀐 요청을 다시 받는다(request.ts), 메시지에 memo=chatId.
+- 다음: 새 캐시 신고가 오면 diag.cache를 먼저 볼 것.
+
 ## [배포함 v2.4.15 + 장기기억 1.3.12] 12-10 안 고친 신고 정리 (fix/bughunt-1210)
 - #141(2.4.14 회귀 추정)·#132·#134·#135 Gemini 400 '마지막이 assistant/model turn':
   · 출력량 다짐: 2.4.14에서 내 말 앞으로 옮기자 프리필 토글 프리셋+Gemini가 assistant로 끝남(예전엔 다짐이 끝에 붙어 우연히 통과) → 메인 모델이 프리필 못 받으면(리스 prefillsupported 기준: aiModel이 claude로 시작 안 함) 예전처럼 끝에(data/outlen prefillOk).

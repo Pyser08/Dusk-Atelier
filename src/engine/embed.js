@@ -20,10 +20,13 @@ const isVoyage = (cfg) => /^https?:\/\/[^/]*voyageai\.com/i.test(String(cfg?.url
 export const isReady = (cfg, hasKey) => !!(cfg?.on && endpointOf(cfg.url) && cfg.model && (hasKey || /^https?:\/\/(localhost|127\.|192\.168\.|10\.)/i.test(cfg.url)));
 
 // inputs: 글 배열, 또는 {groups:[[글…]…], type:"document"|"query"}. 컨텍스트 모드는 묶음(같은 문서의 조각들)을 그대로 보낸다.
+// 12-10 신고 #143: 짝 없는 UTF-16 반쪽(잘린 이모지)은 Voyage 등이 400으로 거절한다 → 보내기 전에 바꿔 둔다
+export const wellFormed = (t) => { const s = String(t ?? ""); return typeof s.toWellFormed === "function" ? s.toWellFormed() : s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "\uFFFD"); };
 export function buildRequest(cfg, key, inputs) {
   const headers = { "Content-Type": "application/json" };
   if (key) headers.Authorization = "Bearer " + key;
-  const o = Array.isArray(inputs) ? { texts: inputs } : inputs ?? {}, type = o.type === "query" ? "query" : "document";
+  const o0 = Array.isArray(inputs) ? { texts: inputs } : inputs ?? {}, type = o0.type === "query" ? "query" : "document";
+  const o = { ...o0, ...(o0.texts ? { texts: o0.texts.map(wellFormed) } : {}), ...(o0.groups ? { groups: o0.groups.map((g) => g.map(wellFormed)) } : {}) };
   const body = isContextual(cfg) ? { model: cfg.model, inputs: o.groups ?? (o.texts ?? []).map((t) => [t]), input_type: type }
     : { model: cfg.model, input: o.groups ? o.groups.flat() : o.texts ?? [], ...(isVoyage(cfg) ? { input_type: type } : {}) };
   return { url: endpointOf(cfg.url), headers, body: JSON.stringify(body) };
