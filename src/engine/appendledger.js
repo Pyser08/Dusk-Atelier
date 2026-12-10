@@ -51,7 +51,7 @@ function freshText(tails, seen) {
 
 // cells=false(12-09 Gemini 3): 지난 턴 로어북 칸은 다시 넣지 않는다. Gemini 3은 앞부분만 같으면 캐시돼서 필요 없고, 큰 로어북이면 매 턴 그만큼 입력이 불어나
 // 한도(CELL_MAX)에 닿을 때마다 새로 시작했다(시뮬: 턴당 8천 자 로어북 40턴 비용 +39%). Gemini 4는 직전 요청 전체가 이어져야 해서 그대로
-export function appendLedger(messages, L, { cells = true, liftPost = true } = {}) {
+export function appendLedger(messages, L, { cells = true, liftPost = false } = {}) {
   const src = Array.isArray(messages) ? messages : [];
   const tails = src.filter(isTail); if (!tails.length || !L) return { messages: src, reset: false };
   const list = src.filter((m) => !isTail(m) && !isBlock(m));
@@ -125,12 +125,15 @@ export function appendLedger(messages, L, { cells = true, liftPost = true } = {}
   const prevAfter = L.turn.after ? new Set(L.turn.after) : null;
   // 12-10: 마지막 대화와 내 말 사이에 감싸개 태그(</Past conversations>·<Current Input> 등)가 있으면 내 말이 다음 턴에 대화 기록 안으로 옮겨져 직전 요청이 앞부분이 될 수 없다 → 내 말 뒤 칸 기억도 쓸모없음
   const plainTail = list.slice(end + 1, lu).every((m) => m?.role === "user" && typeof m.content === "string" && !tagCell(m) && !(WRAP.test(m.content) && !selfWrapped(m.content)));
-  // 12-10 Gemini 4 + 감싸개 프리셋(사용자 결정: 기본 켬): 내 말 뒤에 매 턴 바뀌는 큰 user 칸은 다시 넣어도 감싸개 때문에 직전 요청이 앞부분이 못 돼 매 턴 캐시 0이었다
+  // 12-10 Gemini 4 + 감싸개 프리셋(설정 liftPost, 기본 꺼짐): 내 말 뒤에 매 턴 바뀌는 큰 user 칸은 다시 넣어도 감싸개 때문에 직전 요청이 앞부분이 못 돼 매 턴 캐시 0이었다
   // → 그 칸을 Dusk 블럭 바로 뒤(대화 기록 끝, 내 말 앞)로 올린다. 그러면 keepCells가 기억해 다음 턴 같은 자리에 다시 넣는다. 끄면(liftPost=false) 제자리
   const postIdx = list.map((m, i) => (i > lu && m?.role === "user" && typeof m.content === "string" && m.content.trim() && !isChat(m) && !tagCell(m) && !(WRAP.test(m.content) && !selfWrapped(m.content)) ? i : -1)).filter((i) => i >= 0);
   const postSigNow = postIdx.map((i) => list[i].content).join("\u0000");
   L.turn.postSigNow = postSigNow; L.postSig = postSigNow;
-  let liftPostSet = new Set(cells && liftPost && !plainTail && postIdx.length && estTok(postSigNow) >= POST_MIN_TOK && (L.turn.postSig ?? null) !== postSigNow ? postIdx.filter((i) => !moving.has(i)) : []);
+  const stuckCase = cells && !plainTail && postIdx.length > 0 && estTok(postSigNow) >= POST_MIN_TOK && (L.turn.postSig ?? null) !== postSigNow;
+  // 12-10 사용자 결정: 옮기기는 설정(기본 꺼짐). 꺼져 있으면 '캐시가 안 맞는 이유'만 알린다(postStuck = 그 칸 토큰 어림)
+  const postStuck = stuckCase && !liftPost ? Math.round(estTok(postSigNow)) : 0;
+  let liftPostSet = new Set(stuckCase && liftPost ? postIdx.filter((i) => !moving.has(i)) : []);
   L.after = list.filter((m, i) => i > end && i < lu && m?.role === "user" && typeof m.content === "string" && !isChat(m)).map((m) => m.content);
   const build = (moveSet) => {
     const lifts = new Map(); list.forEach((m, i) => { const p = liftOf(m, i, moveSet); if (p) lifts.set(i, p); });
@@ -158,14 +161,14 @@ export function appendLedger(messages, L, { cells = true, liftPost = true } = {}
   // (출력량 다짐이 맨 끝에 붙던 버그가 가려 왔음) → 앞으로 옮긴 건 그대로 두고, 마지막 assistant 뒤에 있던 지침은 끝에도 한 번 더 둬서 user로 끝나게 한다(그 턴만 두 번 들어감)
   if (moving.size && lastRole(out) === "assistant" && lastRole(src) !== "assistant") {
     const la = list.findLastIndex((m) => m?.role === "assistant"), tailCopy = [...moving].filter((j) => j > la).sort((a, b) => a - b).map((j) => ({ role: "user", content: split.get(j)[1] }));
-    if (tailCopy.length) { const fixed = [...out, ...tailCopy]; if (cells) { keepCells(L, cur, fixed, list[end], list[lu], block); keepPost(L, cur, fixed, list[lu], plainTail); } return { messages: fixed, reset, why }; }
+    if (tailCopy.length) { const fixed = [...out, ...tailCopy]; if (cells) { keepCells(L, cur, fixed, list[end], list[lu], block); keepPost(L, cur, fixed, list[lu], plainTail); } return { messages: fixed, reset, why, postStuck }; }
     L.statics = prevStatics; L.moved = new Set();
     const safe = build(new Set());
     if (cells) { keepCells(L, cur, safe, list[end], list[lu], block); keepPost(L, cur, safe, list[lu], plainTail); }
-    return { messages: safe, reset, why };
+    return { messages: safe, reset, why, postStuck };
   }
   if (cells) { keepCells(L, cur, out, list[end], list[lu], block); keepPost(L, cur, out, list[lu], plainTail); }
-  return { messages: out, reset, why };
+  return { messages: out, reset, why, postStuck };
 }
 
 // 이번 턴: 마지막 대화 칸(+ Dusk 블럭) 뒤 ~ 내 말 앞 사이에 실제로 보낸 칸들을 기억

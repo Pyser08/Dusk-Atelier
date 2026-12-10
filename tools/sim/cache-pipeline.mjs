@@ -19,7 +19,8 @@ export async function run(sc) {
     addRisuReplacer: async (n, f) => { api.rep = f; } }; return api; };
   if (sc.seedVolPreset) kv.set("dusk-cache-volatile", JSON.stringify({ c: [headKey("PRESET 시스템 프롬프트 " + "규칙 ".repeat(400))] }));
   let api = mkApi(), store = createMemoryStore(api), inj = createMemoryInjector(api, { store }); await inj.start(); inj.setFinal(true);
-  await store.updateIndex((i) => { Object.assign(i.settings.inject, { trimOld: true, trimLimit: sc.limit ?? 120000, geminiPdf: !!sc.pdf, appendCache: sc.append !== false, liftPost: sc.liftPost !== false }); });
+  const stuck = []; inj.gemTail.setOnSent((x) => { if (x.append?.postStuck) stuck.push(x.n); });
+  await store.updateIndex((i) => { Object.assign(i.settings.inject, { trimOld: true, trimLimit: sc.limit ?? 120000, geminiPdf: !!sc.pdf, appendCache: sc.append !== false, liftPost: sc.liftPost === true }); });
   const view = (list) => { const L = list.map((m) => `${m.role}:${typeof m.content === "string" ? m.content : JSON.stringify(m.content)}`); if (!sc.hoist) return L.join("\n§\n"); return "SYS:" + list.filter((m) => m.role === "system").map((m) => m.content).join("\n") + "\n§\n" + L.filter((x) => !x.startsWith("system:")).join("\n§\n"); };
   const prevs = [null, null], prevPcts = [null, null]; let prev = null, prevPct = null; const rows = [];
   for (let turn = 1; turn <= (sc.turns ?? 16); turn++) {
@@ -32,6 +33,8 @@ export async function run(sc) {
     if (ev.deleteLast) chat.message.splice(-2, 2);
     if (ev.deleteMany) chat.message.splice(-ev.deleteMany, ev.deleteMany);
     if (ev.injectOff != null) await store.updateIndex((i) => { i.settings.inject.on = !ev.injectOff; });
+    if (ev.trimLastAi) { const a = ev.trimLastAi === 2 ? chat.message.findLastIndex((m, i, l) => m.role !== "user" && i < l.findLastIndex((x) => x.role !== "user")) : chat.message.findLastIndex((m) => m.role !== "user"); chat.message[a] = { ...chat.message[a], data: chat.message[a].data.replace(/ 그녀는 \d+번째 장면에서 5번 고개를 끄덕였다\./, "") }; }
+    if (ev.swipe) { const a = chat.message.findLastIndex((m) => m.role !== "user"); chat.message[a] = { ...chat.message[a], data: `다른 응답 ${turn}: ` + long(turn + 100) }; }
     if (ev.deleteMid != null) chat.message.splice(ev.deleteMid, 2);
     if (ev.editLastUser) { const u = chat.message.findLastIndex((m) => m.role === "user"); chat.message[u] = { ...chat.message[u], data: chat.message[u].data + " 그리고 웃는다" }; }
     const NL = sc.trailNL ? "\n" : "";
@@ -45,6 +48,8 @@ export async function run(sc) {
     let req = [{ role: "system", content: "PRESET 시스템 프롬프트 " + "규칙 ".repeat(400) + "\n" }];
     if (sc.bigToggle && turn >= sc.bigToggle) req.push({ role: "system", content: "토글 켠 프리셋 모듈 " + "추가 규칙 ".repeat(400) });
     if (sc.frontVar) req.push({ role: "system", content: `현재 시각: ${turn}시 ${turn * 7 % 60}분 · 날씨 정보 ` + "묘사 ".repeat(40) });
+    if (sc.group) req.push({ role: "system", content: (turn % 2 ? "캐릭터 미나 설명: " : "캐릭터 하루 설명: ") + "외모와 성격 ".repeat(300) });
+    if (sc.hypa) req.push({ role: "system", content: "<Past Events Summary>\n" + Array.from({ length: 1 + Math.floor(turn / 5) }, (_, k) => `요약 ${k}: 지난 일들 ` + "내용 ".repeat(40)).join("\n") + "\n</Past Events Summary>" });
     if (sc.frontLore && turn % 4 === 0) req.push({ role: "system", content: "키로 켜진 로어북: 미나의 과거 " + "설정 ".repeat(100) });
     const msgs = sc.riskuCut ? chat.message.slice(Math.max(0, chat.message.length - sc.riskuCut)) : chat.message;
     const lastAi = msgs.findLastIndex((m) => m.role !== "user");
@@ -71,10 +76,11 @@ export async function run(sc) {
     let out = await hooks(req);
 
     if (ev.retryOut) { const o2 = await hooks(out); if (JSON.stringify(o2.map((m) => [m.role, m.content])) !== JSON.stringify(out.map((m) => [m.role, m.content]))) { const A = out.map((m) => m.role + ":" + String(typeof m.content === "string" ? m.content : "[arr]").slice(0, 60).replace(/\n/g, "⏎")), B = o2.map((m) => m.role + ":" + String(typeof m.content === "string" ? m.content : "[arr]").slice(0, 60).replace(/\n/g, "⏎")); if (process.env.RDIFF) console.log("FIRST\n" + A.join("\n") + "\nRETRY\n" + B.join("\n")); rows.push({ turn, pct: -1, brk: true, at: "재시도 요청이 첫 시도와 다름" }); } out = o2; }
+    if (ev.trimLastAi) rows.editLeak = out.filter((m) => typeof m.content === "string" && /^응답 [45]:/.test(m.content)).map((m) => m.content.slice(0, 4) + ":" + /번째 장면에서 5번 고개를/.test(m.content));
     if (process.env.DUMP && String(turn) === process.env.DUMP) console.log('DUMP', turn, out.map((m, i) => i + ' ' + m.role + ' ' + (typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).slice(0, 70).replace(/\n/g, '⏎')).join('\n'));
     if (sc.seedVolPreset) rows.presetFront = [...(rows.presetFront ?? []), out.findIndex((m) => m.role === "system" && String(m.content).startsWith("PRESET")) >= 0 ? 1 : 0];
     const v = view(out);
-    { const mdl = (sc.oneOff === turn ? sc.model2 : sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview"; if (!/\[PM\]|pluginmodel|🧁/.test(mdl)) logs.unshift({ url: `https://generativelanguage.googleapis.com/v1beta/models/${mdl}:streamGenerateContent`, body: JSON.stringify({ contents: out.map((m) => ({ role: m.role, parts: Array.isArray(m.content) ? m.content : [{ text: m.content }] })), generationConfig: {} }), response: '{"usageMetadata":{"promptTokenCount":1000,"cachedContentTokenCount":500}}', status: 200, timestamp: now + 5 }); logs.splice(20); }
+    { const mdl = (sc.claudeAt && turn >= sc.claudeAt[0] && turn <= sc.claudeAt[1] ? "claude-sonnet-4.5" : sc.oneOff === turn ? sc.model2 : sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview"; if (!/\[PM\]|pluginmodel|🧁/.test(mdl)) logs.unshift({ url: /claude/.test(mdl) ? "https://api.anthropic.com/v1/messages" : `https://generativelanguage.googleapis.com/v1beta/models/${mdl}:streamGenerateContent`, body: JSON.stringify({ contents: out.map((m) => ({ role: m.role, parts: Array.isArray(m.content) ? m.content : [{ text: m.content }] })), generationConfig: {} }), response: '{"usageMetadata":{"promptTokenCount":1000,"cachedContentTokenCount":500}}', status: 200, timestamp: now + 5 }); logs.splice(20); }
     if (prev) { let k = 0; while (k < prev.length && k < v.length && prev[k] === v[k]) k++; const pct = Math.round(k / prev.length * 100);
       if (process.env.WHERE == turn) console.log('WHERE', turn, pct, '…' + v.slice(Math.max(0, k - 200), k + 200).replace(/\n/g, '⏎') + '…');
       // Gemini 4: 직전 요청 전체가 앞부분이어야(끝 약 2,050토큰만 봐줌) — 넘으면 캐시 0
@@ -82,11 +88,11 @@ export async function run(sc) {
       const tailTok = estTok(prev.slice(k)), g4miss = /gemini-4/.test(mdlNow) && tailTok > 2050 && turn > 2 && !ev.expect;
       const brk = (prevPct != null && pct < prevPct - 12 && !ev.expect) || g4miss; rows.push({ turn, pct, brk, g4miss, tailTok, at: v.slice(Math.max(0, k - 40), k + 60).replace(/\n/g, "⏎") }); prevPct = ev.expect ? null : pct; }
     prev = v;
-    const reply = { role: "char", data: `응답 ${turn}: ${long(turn)}${NL}`, chatId: "a" + turn, generationInfo: { model: (sc.oneOff === turn ? sc.model2 : sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview" } };
+    const reply = { role: "char", data: `응답 ${turn}: ${long(turn)}${NL}`, chatId: "a" + turn, generationInfo: { model: (sc.claudeAt && turn >= sc.claudeAt[0] && turn <= sc.claudeAt[1] ? "claude-sonnet-4.5" : sc.oneOff === turn ? sc.model2 : sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview" } };
     if (ev.regen) chat.message.splice(-1, 1, reply); else chat.message.push(reply);
     now += 60e3;
   }
-  Date.now = realNow; return rows;
+  Date.now = realNow; rows.stuck = stuck; return rows;
 }
 const G3 = "gemini-3-pro-preview", G4 = "gemini-4-pro", G25 = "gemini-2.5-pro";
 export const SCENARIOS = {
@@ -116,19 +122,25 @@ export const SCENARIOS = {
   depth0_3: { model: G3, depth0: true }, depth0_4: { model: G4, depth0: true }, depth0_4h: { model: G4, depth0: true, hoist: true },
   outlenOff4: { model: G4, outlenOff: 8, at: { 8: { expect: true } } }, image4: { model: G4, image: true }, image3: { model: G3, image: true },
   long3: { model: G3, turns: 50 },
+  group4: { model: G4, group: true }, group3h: { model: G3, group: true, hoist: true },
+  claude4: { model: G4, claudeAt: [6, 8], turns: 14, at: { 7: { expect: true }, 10: { expect: true } } },
+  delOldCut3: { model: G3, limit: 8000, turns: 24, at: { 18: { deleteMid: 2, expect: true } } },
+  hypa4: { model: G4, hypa: true, turns: 16 }, hypa3: { model: G3, hypa: true, turns: 16 },
+  swipe4: { model: G4, at: { 6: { swipe: true } } },
+  editAi4: { model: G4, turns: 10, at: { 6: { trimLastAi: true } } }, editPrevAi4: { model: G4, turns: 10, at: { 6: { trimLastAi: 2, expect: true } } }, editPrevAi3: { model: G3, turns: 10, at: { 6: { trimLastAi: 2, expect: true } } }, editAi3: { model: G3, turns: 10, at: { 6: { trimLastAi: true } } },
   regenPost4off: { model: G4, liftPost: false, postHistory: () => "<Rules>\n" + "출력 규칙 ".repeat(120) + "\n</Rules>", turns: 12, at: { 8: { regen: true } } },
   regenPost4noOL: { model: G4, outlen: false, postHistory: () => "<Rules>\n" + "출력 규칙 ".repeat(120) + "\n</Rules>", turns: 12, at: { 8: { regen: true } } },
   regenPost4: { model: G4, postHistory: () => "<Rules>\n" + "출력 규칙 ".repeat(120) + "\n</Rules>", turns: 12, at: { 8: { regen: true } } },
   regenD0_4: { model: G4, depth0: true, turns: 12, at: { 8: { regen: true } } },
   regenVar4: { model: G4, frontVar: true, choices: true, turns: 12, at: { 8: { regen: true } } },
-  wrapBigVar4off: { model: G4, wrap: true, liftPost: false, postHistory: (t) => `현재 상태 ${t} ` + Array.from({ length: 900 }, (_, k) => `값${k}-${t}`).join(" ") },
-  wrapBigVar4long: { model: G4, wrap: true, turns: 70, at: { 30: { reload: true } }, postHistory: (t) => `현재 상태 ${t} ` + Array.from({ length: 900 }, (_, k) => `값${k}-${t}`).join(" ") },
-  wrapBigVar4cut: { model: G4, wrap: true, limit: 12000, turns: 30, postHistory: (t) => `현재 상태 ${t} ` + Array.from({ length: 900 }, (_, k) => `값${k}-${t}`).join(" ") },
-  wrapBigVarPre4: { model: G4, wrap: true, prefill: true, postHistory: (t) => `현재 상태 ${t} ` + Array.from({ length: 900 }, (_, k) => `값${k}-${t}`).join(" ") },
+  wrapBigVar4off: { model: G4, wrap: true, postHistory: (t) => `현재 상태 ${t} ` + Array.from({ length: 900 }, (_, k) => `값${k}-${t}`).join(" ") },
+  wrapBigVar4long: { model: G4, wrap: true, liftPost: true, turns: 70, at: { 30: { reload: true } }, postHistory: (t) => `현재 상태 ${t} ` + Array.from({ length: 900 }, (_, k) => `값${k}-${t}`).join(" ") },
+  wrapBigVar4cut: { model: G4, wrap: true, liftPost: true, limit: 12000, turns: 30, postHistory: (t) => `현재 상태 ${t} ` + Array.from({ length: 900 }, (_, k) => `값${k}-${t}`).join(" ") },
+  wrapBigVarPre4: { model: G4, wrap: true, liftPost: true, prefill: true, postHistory: (t) => `현재 상태 ${t} ` + Array.from({ length: 900 }, (_, k) => `값${k}-${t}`).join(" ") },
   wrapBigVar3: { model: G3, wrap: true, postHistory: (t) => `현재 상태 ${t} ` + Array.from({ length: 900 }, (_, k) => `값${k}-${t}`).join(" ") },
   wrap4: { model: G4, wrap: true }, wrap3: { model: G3, wrap: true }, wrap4cut: { model: G4, wrap: true, limit: 8000, turns: 30, at: { 18: { reload: true } } },
   wrapPost4: { model: G4, wrap: true, postHistory: () => "<Rules>\n" + "출력 규칙 ".repeat(120) + "\n</Rules>" }, wrapRegen4: { model: G4, wrap: true, at: { 6: { regen: true } } },
-  wrapBigVar4: { model: G4, wrap: true, postHistory: (t) => `현재 상태 ${t} ` + Array.from({ length: 900 }, (_, k) => `값${k}-${t}`).join(" ") },
+  wrapBigVar4: { model: G4, wrap: true, liftPost: true, postHistory: (t) => `현재 상태 ${t} ` + Array.from({ length: 900 }, (_, k) => `값${k}-${t}`).join(" ") },
   bigPostVar4: { model: G4, turns: 20, postHistory: (t) => `현재 상태 ${t} ` + Array.from({ length: 900 }, (_, k) => `값${k}-${t}`).join(" "), at: { 12: { reload: true } } },
   smallPost4: { model: G4, turns: 16, postHistory: () => "짧은 출력 지침: 대사는 따옴표로." },
   bigPostVar4cut: { model: G4, turns: 30, limit: 12000, postHistory: (t) => `현재 상태 ${t} ` + Array.from({ length: 900 }, (_, k) => `값${k}-${t}`).join(" ") },

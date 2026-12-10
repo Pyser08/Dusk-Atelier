@@ -80,7 +80,7 @@ export const NOTES_HEAD = "[Dusk Memory — scene notes]";
 export const HELD_KEY = "dusk-trim-held", LEARN_MIN = 2000, STORY_SAVE_MAX = 200000;   // 12-10 자른 경계 저장 · 배울 수 있는 가장 작은 한도(설정 최소값과 같음)
 export function createMemoryInjector(api, { store, prep = null, storyNow = null, onRequest = null, embedder = null, rerank = null, log = (...a) => console.log("[Dusk 기억]", ...a) } = {}) {
   let last = null, mode = "none";
-  const gemTail = createGemTail(api, { log });   // 11-30 RisuBard 모델 프리셋 Gemini 캐시 맞춤
+  const gemTail = createGemTail(api, { log, onStuck: (key, tok) => logEvent({ kind: "info", area: "Gemini 캐시", title: `내 말 뒤에 매 턴 바뀌는 큰 글(약 ${tok.toLocaleString()}토큰)이 있어 Gemini 4 캐시가 매 턴 안 맞아요`, detail: { 고치기: "장기 기억 홈 옵션의 ‘Gemini 4: 내 말 뒤 바뀌는 글 앞으로’를 켜거나, 프리셋에서 그 로어북을 내 말 앞(깊이 1 이상)으로 옮겨 주세요", 채팅: key } }) });   // 11-30 RisuBard 모델 프리셋 Gemini 캐시 맞춤
   // 12-09 캐시 불안정: 호출 표시(turninfo)도 요청 순서를 바꿨는데(바뀌는 블록을 마지막 말 뒤로·하이파 분리) 두 훅의 앞뒤가 정해져 있지 않고
   // 모델 이름을 아는지에 따라 켜졌다 꺼졌다 해 턴마다 모양이 달라졌다 → 장기기억이 있으면 순서는 캐시 맞춤 한 곳(runFit)에서만 정한다
   const cacheLayout = createCacheLayout(api, { log });
@@ -104,7 +104,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const none = (reason) => ({ text: "", manifest: null, position: null, reason });
     const idx = await store.getIndex();
     appendOn = idx.settings?.inject?.appendCache !== false;   // 12-01 Gemini 4 이어붙이기(기본 켬)
-    liftPostOn = idx.settings?.inject?.liftPost !== false;   // 12-10 Gemini 4 + 감싸개 프리셋: 내 말 뒤 바뀌는 큰 칸을 내 말 앞으로(기본 켬)
+    liftPostOn = idx.settings?.inject?.liftPost === true;   // 12-10 Gemini 4 + 감싸개 프리셋: 내 말 뒤 바뀌는 큰 칸을 내 말 앞으로(설정, 기본 꺼짐)
     pdfOn = idx.settings?.inject?.geminiPdf === true;   // 12-06 Gemini 3 PDF 모드(글자 층, 기본 꺼짐, 홈 빠른 설정)
     setRisuSubPdf(idx.settings?.inject?.wikiPdf === true);   // 12-06 장기기억 PDF(보조 모델)
     if (idx.settings.backend === "off") return none("backend-off");
@@ -234,7 +234,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     return out.lines.length ? { text: [RAW_TITLE, ...out.lines].join("\n"), tokens: out.tokens, count: out.lines.length } : null;
   }
   // 캐시 맞춤은 다른 훅(나중에 켠 이야기 시간·주사위·이미지 태그 등)이 글을 다 넣은 뒤에 한다: 맨 뒤 훅(finalRequest)이 달려 있으면 그때, 없으면 여기서
-  let fitJob = null, finalOn = false, appendOn = true, pdfOn = false, liftPostOn = true;
+  let fitJob = null, finalOn = false, appendOn = true, pdfOn = false, liftPostOn = false;
   const runFit = async (j, list) => { await gemTail.ready(); const fk = `${j.cur.character.chaId}|${chatKeyOf(j.cur.chat, j.cur.ti ?? 0)}`;
     if (gemTail.fitOn?.() !== false && gemTail.geminiFor?.(fk, j.cur.chat)) { try { list = (await cacheLayout.apply(list, { splitOnly: true }))?.messages ?? list; } catch (e) { log("하이파 분리 건너뜀", e?.message ?? e); } }
     return gemTail[j.kind](list, j.cur.chat, fk, { ...j.opts, append: appendOn, pdf: pdfOn, liftPost: liftPostOn, lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? [])] }); };

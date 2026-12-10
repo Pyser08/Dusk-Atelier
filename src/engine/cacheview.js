@@ -20,6 +20,7 @@ export function cacheNote(r) {
   if (r.n <= 1) return "첫 요청은 앞 요청이 없어 낮을 수 있어요";
   if (r.n === 2) return "두 번째 요청부터 캐시에 맞춰 보내요. 이번까지는 낮을 수 있어요";
   if (r.trim) return "옛 대화를 묶어 뺀 턴이라 낮은 게 정상이에요";
+  if (r.append?.postStuck) return `내 말 뒤에 매 턴 바뀌는 큰 글(약 ${n(r.append.postStuck)}토큰)이 있어 Gemini 4 캐시가 안 맞아요. 장기 기억 홈 옵션 ‘Gemini 4: 내 말 뒤 바뀌는 글 앞으로’를 켜거나 그 로어북을 내 말 앞으로 옮겨 주세요`;   // 12-10
   if (r.gap > 5 * 60e3) return "앞 턴과 5분 넘게 떨어져 캐시가 사라졌을 수 있어요";
   const p = cachePct(r), q = r.canTok > 0 ? r.cached / r.canTok : null;
   return (q != null && q >= 0.8 && r.cached > 0) || p >= 60 ? "이어질 수 있는 만큼 이어졌어요" : p >= 30 ? "일부만 이어졌어요" : "거의 이어지지 않았어요";

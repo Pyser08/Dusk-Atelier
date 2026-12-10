@@ -270,15 +270,15 @@ test("다시 불린 요청에서도 블럭이 겹치지 않는다(첫 블럭 포
   assert.equal(heads(again), heads(o));
 });
 // 12-10 5차: 내 말 뒤에 매 턴 바뀌는 큰 user 칸 — 다음 턴 그 말 뒤에 보낸 그대로 다시 넣어 직전 요청이 앞부분으로(Gemini 4). 작거나 매 턴 같으면 넣지 않는다
-test("내 말 뒤 큰 바뀌는 칸: 감싸개 없으면 그 자리에 다시, 감싸개면 내 말 앞으로(끄면 그대로), 작은 칸은 안 쌓임", () => {
+test("내 말 뒤 큰 바뀌는 칸: 감싸개 없으면 그 자리에 다시, 감싸개면 설정을 켰을 때 내 말 앞으로(기본 꺼짐: 그대로 + 알림), 작은 칸은 안 쌓임", () => {
   const big = (n) => ({ role: "user", content: `상태 ${n} ` + Array.from({ length: 400 }, (_, k) => `가나다라값${k}번${n}`).join(" ") });
   const plain = (n) => { const h = []; for (let i = 1; i < n; i++) h.push(U(`u${i}`, `말${i}`), A(`a${i}`, `응답${i}`)); return [S("메인"), ...h, T(`[M]\n- ${n}`), U(`u${n}`, `말${n}`), big(n)]; };
   const L = createLedger(); let prev = null;
   for (let n = 2; n <= 6; n++) { const o = flat(appendLedger(plain(n), L).messages); if (prev) { const k = prefixOf(prev, o); assert.ok(prev.slice(k).join("").length < 300, `턴 ${n}: 갈라진 뒤 ${prev.slice(k).join("").length}자`); } prev = o; }
   // (4턴은 고정 지침 FEED·TAGS를 처음 대화 앞으로 옮기는 턴이라 5턴부터 본다) 감싸개 프리셋: 올리기(기본 켬)면 그 칸을 내 말 앞(대화 기록 끝)으로 올려 직전 요청이 앞부분이 되고, 끄면 제자리·복사본 없음
   const W = createLedger(); let pw = null;
-  for (let n = 2; n <= 8; n++) { const o = flat(appendLedger([...req2(n, [`[M]\n- ${n}`]), big(n)], W).messages); if (pw && n >= 5) { const k = prefixOf(pw, o); assert.ok(pw.slice(k).join("").length < 300, `감싸개 턴 ${n}: 갈라진 뒤 ${pw.slice(k).join("").length}자`); } pw = o; }
-  const W2 = createLedger(); let lw = null; for (let n = 2; n <= 6; n++) lw = flat(appendLedger([...req2(n, [`[M]\n- ${n}`]), big(n)], W2, { liftPost: false }).messages);
+  for (let n = 2; n <= 8; n++) { const o = flat(appendLedger([...req2(n, [`[M]\n- ${n}`]), big(n)], W, { liftPost: true }).messages); if (pw && n >= 5) { const k = prefixOf(pw, o); assert.ok(pw.slice(k).join("").length < 300, `감싸개 턴 ${n}: 갈라진 뒤 ${pw.slice(k).join("").length}자`); } pw = o; }
+  const W2 = createLedger(); let lw = null; for (let n = 2; n <= 6; n++) { const r = appendLedger([...req2(n, [`[M]\n- ${n}`]), big(n)], W2); lw = flat(r.messages); if (n >= 3) assert.ok(r.postStuck > 1500, `끄면(기본) 알림: ${r.postStuck}`); }
   assert.equal(lw.filter((x) => x.startsWith("user:상태 ")).length, 1, "끄면 복사본이 안 쌓임");
   const L2 = createLedger(); let last = null; for (let n = 2; n <= 6; n++) last = flat(appendLedger([...plain(n).slice(0, -1), { role: "user", content: "짧은 지침" }], L2).messages);
   assert.equal(last.filter((x) => x === "user:짧은 지침").length, 1, "작은 칸은 쌓이지 않음");
