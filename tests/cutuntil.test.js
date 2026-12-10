@@ -33,3 +33,20 @@ test("리스가 이미 자른 자리를 찾는다", () => {
   assert.equal(firstInRequest(req, c, 0, { textOf: (m) => m.data }), 6);
   assert.equal(firstInRequest(c.map((m) => ({ role: "user", content: m.data })), c, 0, { textOf: (m) => m.data }), 0);
 });
+// 12-10 신고 #138: 요청 정규식이 응답 앞 상태창을 지운 프리셋 — 리스는 자르지 않았는데 이분 탐색이 엉뚱한 자리를 골라 한도를 3천 토큰대로 배웠다
+test("응답 앞부분이 요청에서 바뀐 프리셋에서 '리스가 잘랐다'로 잘못 보지 않는다", () => {
+  const c = [], req = [{ role: "system", content: "시스템 ".repeat(100) }];
+  for (let i = 0; i < 40; i++) {
+    const u = i === 0 ? "시작" : `유저 ${i}번째 말입니다. 이건 꽤 긴 사용자 입력이라서 서른 글자를 넘어갑니다 ${i}`, body = Array.from({ length: 20 }, (_, k) => `그녀는 ${i}일째 ${k}번 창밖을 바라보며 천천히 숨을 내쉬었다.`).join(" ");
+    c.push({ role: "user", data: u }, { role: "char", data: `<status>HP ${i} 장소 학교 시간 아침 기분 좋음 날씨 맑음 ...</status>\n${body}` });
+    req.push({ role: "user", content: u }, { role: "assistant", content: body });
+  }
+  assert.equal(firstInRequest(req, c, 0, { textOf: (m) => m.data }), 0, "자르지 않음");
+  assert.equal(firstInRequest(req, c, 31, { textOf: (m) => m.data }), 31, "경계 뒤 첫 글이 응답이어도");
+  // 정말 잘랐으면(앞 20칸 없음) 그 자리를 찾는다 — 상태창이 지워진 응답이어도
+  assert.equal(firstInRequest([req[0], ...req.slice(21)], c, 0, { textOf: (m) => m.data }), 20);
+});
+test("요청에 듬성듬성만 있는 글은 '잘랐다'로 보지 않는다", () => {
+  const c = chat(30, 200), req = c.filter((_, i) => i >= 4 && i % 3 !== 0).map((m) => ({ role: "user", content: m.data }));
+  assert.equal(firstInRequest(req, c, 0, { textOf: (m) => m.data }), 0);
+});
