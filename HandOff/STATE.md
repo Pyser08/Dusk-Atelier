@@ -1,4 +1,8 @@
-## [배포함 v2.4.16 + 장기기억 1.3.13] 12-10 '2.4.9 이후 캐시 안 됨' 원인 + #143 · 캐시 신고 진단 (fix/report-143-diag, v2.4.16 + 장기기억 1.3.13로 버전 올려 둠)
+## [커밋만] 12-10 플러그인이 못 읽는 리스 설정 (fix/report-143-diag)
+- 리스 getDatabase는 허용 키만 준다(allowedDbKeys: characters·modules·enabledModules·personas·plugins·pluginCustomStorage·temperature·maxContext·maxResponse·penalties·seperateModels·customCSS·guiHTML·selectedPersona 등). aiModel·botPresets(프리셋)·systemRoleReplacement·presetRegex·API 설정은 못 읽음.
+- 그래서 2.4.15의 #141 출력량 prefillOk(aiModel)·#132~ endSafe(systemRoleReplacement)는 실제로 동작 안 함 → prefillOk는 채팅 마지막 응답 generationInfo.model(/claude/)로 고침(본체 data/outlen). endSafe는 못 읽어 그대로(캐시 맞춤이 켜지면 Dusk 글이 user라 400은 그쪽에서 막힘).
+
+## [커밋만 · 배포 멈춤(사용자)] 12-10 '2.4.9 이후 캐시 안 됨' 원인 + #143 · 캐시 신고 진단 (fix/report-143-diag, v2.4.16 + 장기기억 1.3.13로 버전 올려 둠)
 - ★ 원인: 2.4.9 fromMsg(응답 generationInfo.model로 Gemini 판정)가 커스텀 API의 'custom-gemini-…'(리스 getGenerationModelString: reverse_proxy → 'custom-'+모델)를 /(^|\/)gemini/로 못 알아보고 gemini=false로 확정 → 캐시 맞춤 꺼짐(요청 기록 권한 없으면 영영, 있으면 새로고침마다 첫 두 턴). 시뮬 custom3h·4h(기록 없음): 고치기 전 41%→10%, 고친 뒤 94~100%. 판정을 이름 어디든(밑줄 vertex_gemini_3_pro·gemma 제외)으로: data/gemtail isGeminiName·GEN4_RE, appendledger isGen4, gempdf isGem3, engine/gemtail readLogs(본체).
 - 참고: 타사 '캐시 감시관 안쨩'(BBsouS) 분석 — 캐시 보정(기본 꺼짐)을 켜면 Dusk와 맨 뒤 훅 자리다툼·이중 재배치. 끈 상태는 요청·글을 안 바꿈. 배울 점: generationInfo.maxContext·inputTokens로 리스 최대 컨텍스트 미리 알기(우리는 사후 감지), 조금 바뀌는 큰 글 동결+차이만 꼬리, 깨진 줄 → 로어북 이름.
 - #143 원문 회상 임베딩: splitText가 글자 수로 잘라 이모지 반쪽(UTF-16)이 갈라짐 → Voyage 400 반복. 반쪽 사이 피함(rawrecall) + 보내기 전 정리(engine/embed buildRequest wellFormed, data/embed 옛 본체 대비).

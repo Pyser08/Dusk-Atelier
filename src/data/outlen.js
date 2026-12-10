@@ -8,10 +8,13 @@ export async function loadOutLen(api) {
 }
 export function createOutLen(api, { log = (...a) => console.log("[Dusk 출력량]", ...a) } = {}) {
   let cfg = { ...OUTLEN_DEFAULT }, hooked = false, pf = { at: -Infinity, ok: true };
-  // 리스 prefillsupported와 같은 기준(메인 모델 이름이 claude로 시작). 못 읽으면 받는다고 본다(예전 동작이 아니라 새 동작 — 내 말 앞)
+  // 프리필을 받는 모델인지(리스 prefillsupported와 같은 기준: Claude). 12-10: 리스는 플러그인에 aiModel을 주지 않는다(getDatabase 허용 키 밖) →
+  // 이 채팅 마지막 응답에 리스가 적은 모델 이름(generationInfo.model: 'claude-…'·'custom-…'·'openrouter-anthropic/claude-…'·'[PM] …')으로 본다. 모르면 못 받는다고(예전 동작: 다짐을 끝에)
   async function prefillOk() {
     if (Date.now() - pf.at < 10e3) return pf.ok;
-    let ok = true; try { const d = await api.getDatabase?.(["aiModel"]); const m = String(d?.aiModel ?? ""); if (m) ok = m.startsWith("claude"); } catch { ok = true; }
+    let ok = false;
+    try { const ci = await api.getCurrentCharacterIndex?.(), ti = await api.getCurrentChatIndex?.(); const chat = ci >= 0 && ti >= 0 ? await api.getChatFromIndex?.(ci, ti) : null;
+      const list = Array.isArray(chat?.message) ? chat.message : []; for (let i = list.length - 1; i >= 0; i--) { const m = String(list[i]?.generationInfo?.model ?? ""); if (list[i]?.role !== "user" && m) { ok = /claude/i.test(m); break; } } } catch { ok = false; }
     pf = { at: Date.now(), ok }; return ok;
   }
   async function beforeRequest(messages, type) {
