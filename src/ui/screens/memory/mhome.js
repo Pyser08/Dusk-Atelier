@@ -27,7 +27,7 @@ import { openEmbedModal } from "./embedmodal.js";
 import { embedBanner } from "./embedbanner.js";
 import { maybeAskBardWiki } from "./modebar.js";
 import { gaugeMultCard } from "./gaugemultui.js";
-import { guidesRow, heartRow, quirkRow, romanceRow, recordKoRow, appendRow, liftPostRow, cacheFitRow } from "./guidesui.js";
+import { guidesRow, heartRow, quirkRow, romanceRow, recordKoRow, appendRow, liftPostRow, cacheFitRow, cacheBoxRow } from "./guidesui.js";
 import { aiTag, aiLegend } from "./aicost.js";
 import { ensureMemAddonCss } from "./memaddoncss.js";
 import { adultSeedRow } from "./adultseedmodal.js";
@@ -119,6 +119,7 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
   memOptions.append(romanceRow(idx, save));
   memOptions.append(recordKoRow(idx, save));
   { const fitRow = cacheFitRow(ctx); if (fitRow) memOptions.append(fitRow); }
+  { const boxRow = cacheBoxRow(ctx); if (boxRow) memOptions.append(boxRow); }
   memOptions.append(appendRow(idx, save));
   memOptions.append(liftPostRow(idx, save));
   memOptions.append(orow("상태이상", "취함·부상·감기·최음제·수면 부족처럼 인물에게 생긴 상태를 기록하고, 나을 때까지(또는 정한 날만큼) 행동에 반영해요. 인물 위키와 이름 상태창에 보여요.", inj.status !== false, (o, v) => { o.status = v; }, "status"));

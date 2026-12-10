@@ -1,3 +1,11 @@
+## [장기기억 1.3.14] 12-10 신고 #146·#148 (fix/report-146-148, 애드온만 · 본체 v2.4.16 그대로)
+- #146 건의: 응답 아래 ⚡ 캐시·비용 상자 끄기 — 장기기억 홈 기억 옵션 '응답 아래 ⚡ 캐시·비용 상자'(guidesui cacheBoxRow, 저장값 dusk.ui.cacheBox, 기본 켬). 끄면 data/cacheview onDisplay·fill이 상자를 안 붙이고 깨짐 알림도 안 띄움, 기록(전체 기록·신고 진단)은 남김. '응답 받을 때 에셋 다시 불러옴·마지막 채팅으로 안 내려감'은 재현 정보 없음(답만).
+- #148 Vertex 400 'Requests ending with a model turn'(1.3.13부터): 1.3.13이 플러그인 프로바이더 모델 이름(🧁·[PM] 등)도 Gemini로 알아보면서 캐시 맞춤이 새로 켜짐 → 마지막 응답(프리필·이어쓰기) 뒤에 붙은 system 칸을 내 말 앞으로 옮겨 요청이 assistant로 끝남. Dusk 없이는 그 system 칸이 user로 들어가 통과.
+  · 고침: data/memoryinject runFit 끝에 endKeep — Gemini 본문 기준(endsModel: 맨 앞 system 빠짐·뒤 system은 user·빈 글 빠짐) 원래 요청은 model로 안 끝났는데 결과가 끝나면 원래 마지막 응답 뒤 글을 user로 끝에 한 번 더(그 턴만 두 번).
+  · 시뮬: tools/sim/cache-pipeline.mjs가 턴마다 끝 역할을 검사(rows.endModel), 새 시나리오 cont*(이어쓰기)·preSys*(프리필 뒤 지침). 고치기 전 preSysVar4 매 턴 400 → 0. 시험 tests/cache-pipeline-sim.test.js.
+- #147(Copilot api.individual.githubcopilot.com 경유 gemini-4-carbon): 진단상 5·6번째 요청은 앞부분 100% 같은데 캐시 0 → 업체 쪽. 2~4번째는 대화 11번째 system(위키)에서 깨짐(같은 칸 안에서 위키가 늘어남). 안 고침, 기록만. 같은 신고의 '호감도 계산 실패 — Wiki 쓰기가 잠겨 있습니다'(wiki-controller requireStore, 채팅 전환·로딩 중)는 기록만 남는 실패라 그대로.
+- 남은 것: #144 aibuild 0.1.14(fix/report-144-aibuild-json, 미배포). npm test 2786 통과.
+
 ## [배포함 v2.4.16 + 장기기억 1.3.13] 12-10 루네 점검 + 캐시 맞춤 토글 (fix/report-143-diag, v2.4.16 + 장기기억 1.3.13)
 - 사용자 결정: 고치는 범위 = 설정·켜고 끄기(글 내용 X), 입구 = ⚡ 캐시 상자·장기기억 홈·실패 기록·신고 창(분석/제보 선택), 볼 수 있는 최대 범위.
 - engine/runedoctor.js(순수: buildSnapshot 번호표 L/R/M·키 가림·예산 26k자 / doctorMessages / parseDoctor·checkAction 허용 동작만 / loreToggle(enabled:false + 키 비우고 extentions.dusk_off에 원래 값) · regexToggle(type 앞 'dusk_off:') / describeAction),

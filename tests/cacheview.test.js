@@ -159,3 +159,17 @@ test("12-10 신고용 캐시 요약엔 대화 글이 없다", () => {
   const o = cacheDiagOf(r, d), j = JSON.stringify(o);
   assert.ok(!j.includes("비밀"), j); assert.equal(o.pct, 0); assert.equal(o.brk.cell, "시스템 글"); assert.equal(o.brk.digitsOnly, true); assert.equal(o.brk.kind, "text→text");
 });
+test("12-10 신고 #146: 상자를 끄면 응답 아래에 안 붙이고 알림도 없지만 기록은 남고, 다시 켜면 보인다", async () => {
+  const h = setup({ reads: [{ gemini: true, input: 20000, cached: 0 }] }); await h.v.start(); assert.equal(h.v.boxOn(), true);
+  await h.v.setBox(false); assert.equal(h.kv.get("dusk.ui.cacheBox"), "off");
+  await turn(h, { n: 4, sentAt: 1e6 }); await turn(h, { n: 5, sentAt: 1e6 + 60e3 }, "두 번째 응답은 이렇게 길게 이어져서 나와요. 끝."); await wait(30);
+  assert.equal(h.v.list().length, 2, "기록은 남음"); assert.equal(h.notes.length, 0, "알림 없음"); assert.equal(h.html, null, "빈 자리 안 채움"); assert.equal(await h.hooks.display(T), T);
+  const b = setup(); b.kv.set("dusk.ui.cacheBox", "off"); b.kv.set(CACHE_LOG_KEY, h.kv.get(CACHE_LOG_KEY) ?? JSON.stringify({ v: 1, recs: [] })); await b.v.start(); assert.equal(b.v.boxOn(), false, "다시 켜도 꺼진 채");
+  await h.v.setBox(true); assert.match(await h.hooks.display(T), /x-dusk="cache"/);
+});
+import { endsModel } from "../src/data/memoryinject.js";
+test("12-10 신고 #148: Gemini로 바꿨을 때 끝 역할 판정(맨 앞 system은 빠지고 뒤 system은 user, 빈 글은 빠짐)", () => {
+  const S = (c) => ({ role: "system", content: c }), U = (c) => ({ role: "user", content: c }), A = (c) => ({ role: "assistant", content: c });
+  assert.equal(endsModel([S("a"), U("u"), A("p")]), true); assert.equal(endsModel([S("a"), U("u"), A("p"), S("뒤")]), false);
+  assert.equal(endsModel([S("a"), U("u"), A("p"), U("  ")]), true); assert.equal(endsModel([S("a"), S("b")]), false);
+});
