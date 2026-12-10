@@ -122,7 +122,19 @@ export function createAiBuild({ api, host, store: given }) {
       raw = await callModel(api, messages, st.settings.model, st.settings.timeout, job);
       assert(!job.cancelled && st.job?.id === job.id && candidateValidMeta(meta), '요청 이후 작업 대상·원고·프롬프트가 바뀌어 결과를 버렸습니다. 다시 요청해 주세요.');
       const ex = {};
-      raw = extractResponseJson(raw, task);
+      // 12-10 신고 #144: 최대 응답 토큰에 걸려 JSON이 잘렸으면 멈춘 곳부터 한 번 이어 받아 붙인다
+      const readOrContinue = async (txt, msgs) => {
+        try { return extractResponseJson(txt, task); }
+        catch (e) {
+          if (e?.code !== 'truncated') throw e;
+          job.label = TASKS[task].label + ' · 응답이 잘려 이어 받는 중'; emit();
+          const more = await callModel(api, [...msgs, { role: 'assistant', content: txt }, { role: 'user', content: '응답이 중간에 끊겼다. 방금 멈춘 바로 다음 글자부터 이어서, 남은 JSON만 출력해라. 앞부분을 반복하거나 설명을 붙이지 마라.' }], st.settings.model, st.settings.timeout, job);
+          assert(!job.cancelled && st.job?.id === job.id && candidateValidMeta(meta), '요청 이후 작업 대상·원고·프롬프트가 바뀌어 결과를 버렸습니다. 다시 요청해 주세요.');
+          const tail = String(more ?? '').replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '');
+          return extractResponseJson(String(txt).replace(/\s*```\s*$/, '') + tail, task);
+        }
+      };
+      raw = await readOrContinue(raw, messages);
       let info = null;
       const dusk = loreAtSend === 'dusk';
       if (dusk) {
@@ -134,7 +146,7 @@ export function createAiBuild({ api, host, store: given }) {
           const retry = [...messages, { role: 'assistant', content: raw }, { role: 'user', content: '방금 응답을 Dusk 검사기에 넣었더니 아래 오류가 났다. 같은 형식(schemaVersion·task·data)의 완전한 JSON 응답 하나로 고쳐서 다시 보내라. 오류와 무관한 부분은 그대로 유지하라.\n- ' + res.errors.join('\n- ') }];
           raw = await callModel(api, retry, st.settings.model, st.settings.timeout, job);
           assert(!job.cancelled && st.job?.id === job.id && candidateValidMeta(meta), '요청 이후 작업 대상·원고·프롬프트가 바뀌어 결과를 버렸습니다. 다시 요청해 주세요.');
-          raw = extractResponseJson(raw, task);
+          raw = await readOrContinue(raw, retry);
           res = convertRaw(raw, task, before);
         }
         if (res.errors.length) throw new DesignError(res.errors);

@@ -1,3 +1,8 @@
+## [커밋만] 12-10 신고 #144 AI로 봇 만들기 'JSON 응답 객체를 찾지 못했습니다' (fix/report-144-aibuild-json, aibuild만)
+- 원인 후보: 최대 응답 토큰에 걸려 JSON이 잘림(설명 같은 긴 결과) · schemaVersion "1"(글)·task 대소문자·끝 쉼표 같은 작은 형식 실수 — 예전엔 전부 같은 오류.
+- 고침(src/dev/aibuild): core extractResponseJson이 작은 실수는 고쳐 읽고(schemaVersion·task 정규화), 열렸는데 안 닫힌 응답 객체는 code 'truncated' + '최대 응답 토큰' 안내 · controller readOrContinue가 잘렸으면 멈춘 곳부터 한 번 이어 받아 붙임.
+- 시험 aibuild.test.js 2개 추가. 배포 시 aibuild 0.1.14(애드온만 — 본체 태그 v2.4.16이 이미 있어 release는 main 합치기를 건너뜀 → 다음 본체 릴리스 때 이 브랜치도 합칠 것).
+
 ## [배포함 v2.4.16 + 장기기억 1.3.13] 12-10 루네 점검 + 캐시 맞춤 토글 (fix/report-143-diag, v2.4.16 + 장기기억 1.3.13)
 - 사용자 결정: 고치는 범위 = 설정·켜고 끄기(글 내용 X), 입구 = ⚡ 캐시 상자·장기기억 홈·실패 기록·신고 창(분석/제보 선택), 볼 수 있는 최대 범위.
 - engine/runedoctor.js(순수: buildSnapshot 번호표 L/R/M·키 가림·예산 26k자 / doctorMessages / parseDoctor·checkAction 허용 동작만 / loreToggle(enabled:false + 키 비우고 extentions.dusk_off에 원래 값) · regexToggle(type 앞 'dusk_off:') / describeAction),

@@ -325,17 +325,22 @@ workshop의 changes는 task/data 객체 목록이며 task는 중복 없이 최�
     }
     throw new Error("알 수 없는 작업입니다.");
   }
+  // 12-10 신고 #144('완전한 JSON 응답 객체를 찾지 못했습니다'가 계속): 예전엔 schemaVersion이 "1"(글)이거나 task 대소문자·끝 쉼표 하나만 달라도,
+  // 또 최대 응답 토큰에 걸려 끝이 잘려도 같은 오류였다 → 흔한 실수는 고쳐 읽고, 잘린 응답은 code 'truncated'로 알려(컨트롤러가 이어 받기) 이유를 정확히 말한다
+  const sameTask = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
+  const loose = (t) => { try { return JSON.parse(t); } catch {} try { return JSON.parse(t.replace(/,(\s*[}\]])/g, "$1").replace(/[\u201C\u201D](?=\s*:)|(?<=[{,]\s*)[\u201C\u201D]/g, '"')); } catch { return undefined; } };
+  const fits = (v, task) => v && typeof v === "object" && Object.hasOwn(v, "data") && (v.schemaVersion === 1 || v.schemaVersion === "1" || v.schemaVersion === undefined) && (v.task === undefined || sameTask(v.task, task));
+  const normal = (v, task) => JSON.stringify({ ...v, schemaVersion: 1, task });
   function extractResponseJson(raw, task) {
-    assert(typeof raw === "string" && bytes(raw) <= 1048576, "응답이 없거나 1MiB 상한을 초과했습니다.");
-    const text = raw.trim();
+    const text = String(raw ?? "").trim();
     // Keep complete JSON intact, so existing validation still rejects wrong schemas.
     try {
-      JSON.parse(text);
-      return text;
+      const v = JSON.parse(text);
+      return fits(v, task) && (v.schemaVersion !== 1 || v.task !== task) ? normal(v, task) : text;
     } catch {}
     const candidates = [];
     const starts = /\{\s*"/g;
-    let match, attempts = 0;
+    let match, attempts = 0, open = false;
     while ((match = starts.exec(text))) {
       assert(++attempts <= 128, "JSON 후보가 너무 많습니다. JSON 객체 하나로 다시 요청하세요.");
       const start = match.index, stack = [];
@@ -355,15 +360,13 @@ workshop의 changes는 task/data 객체 목록이며 task는 중복 없이 최�
           if (!stack.length) { end = i + 1; break; }
         }
       }
-      if (end < 0) continue;
+      if (end < 0) { if (/"(schemaVersion|task|data)"\s*:/.test(text.slice(start, start + 400))) open = true; continue; }
       // Never treat nested data or quoted code inside a complete object as a reply.
       starts.lastIndex = end;
-      const candidate = text.slice(start, end);
-      try {
-        const value = JSON.parse(candidate);
-        if (value.schemaVersion === 1 && value.task === task && Object.hasOwn(value, "data")) candidates.push(candidate);
-      } catch {}
+      const value = loose(text.slice(start, end));
+      if (fits(value, task)) candidates.push(normal(value, task));
     }
+    if (!candidates.length && open) throw Object.assign(new Error("AI 응답이 중간에 끊겼어요(최대 응답 토큰에 걸린 것 같아요). 리스 설정의 최대 응답 토큰을 늘리거나, 더 짧게 요청해 보세요."), { code: "truncated" });
     assert(candidates.length !== 0, "완전한 JSON 응답 객체를 찾지 못했습니다. 응답이 잘렸거나 JSON 문법이 잘못되었는지 확인하세요.");
     assert(candidates.length === 1, "응답 JSON 객체가 여러 개여서 결과를 선택할 수 없습니다. 객체 하나로 다시 요청하세요.");
     return candidates[0];

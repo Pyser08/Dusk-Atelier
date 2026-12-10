@@ -175,3 +175,21 @@ test("프리셋 CBS: length는 글자 수를 돌려주고 조건식에서도 쓴
   assert.equal(renderPresetText("{{length::}}", ctx), "0");
   assert.equal(renderPresetText("{{#if {{greater::{{length::{{getvar::v}}}}::3}}}}긴 글{{/if}}", ctx), "긴 글");
 });
+
+// 12-10 신고 #144: '완전한 JSON 응답 객체를 찾지 못했습니다'가 계속 — 흔한 형식 실수는 고쳐 읽고, 잘린 응답은 이어 받는다
+import { extractResponseJson as extract144 } from '../src/dev/aibuild/core.js';
+test('신고 #144: schemaVersion 글자·task 대소문자·끝 쉼표는 고쳐 읽고, 잘린 응답은 truncated', () => {
+  const ok = extract144('```json\n{"schemaVersion":"1","task":"Lorebook","data":{"upsert":[]},}\n```', 'lorebook');
+  assert.deepEqual(JSON.parse(ok), { schemaVersion: 1, task: 'lorebook', data: { upsert: [] } });
+  assert.throws(() => extract144('{"schemaVersion":1,"task":"lorebook","data":{"upsert":[{"ref":null,"entry":{"content":"길게', 'lorebook'), (e) => e.code === 'truncated' && /끊겼어요/.test(e.message));
+  assert.throws(() => extract144('그냥 글', 'lorebook'), /완전한 JSON/);
+});
+test('신고 #144: 응답이 잘리면 멈춘 곳부터 한 번 이어 받아 붙인다', async () => {
+  const full = JSON.stringify({ schemaVersion: 1, task: 'lorebook', data: { upsert: [{ ref: null, entry: { key: '아코', content: '행정위원' } }], remove: [] } }), cutAt = Math.floor(full.length * 0.6);
+  let n = 0; const f = fixture(() => ({ type: 'success', result: n++ === 0 ? full.slice(0, cutAt) : full.slice(cutAt) }));
+  const b = createAiBuild({ api: f.api, host: f.host }); await b.init();
+  b.setTask('lorebook'); b.setRequest('lorebook', '아코 추가'); await b.sendRequest();
+  assert.equal(f.calls.length, 2, '이어 받기 한 번');
+  assert.ok(f.calls[1].messages.some((m) => /멈춘 바로 다음 글자부터/.test(m.content)));
+  assert.equal(b.state.s.candidates.length, 1);
+});
