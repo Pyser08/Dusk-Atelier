@@ -20,9 +20,9 @@ export function chatRange(list) {
 }
 // 12-09: 대화 앞의 큰 글(프리셋 본문)은 토글 한 번에 바뀐다 → 한 번 바뀌었다고 '매 턴 바뀌는 글'로 기억하면 그 뒤 매 턴 프리셋 통째를 끝으로 보내
 // 캐시가 영영 낮았다(저장돼서 토글을 되돌려도). 큰 글은 3요청 안에 두 번 바뀌어야 기억하고, 오래 안 바뀌면 캐시가 식은 턴에 잊는다(relax)
-export const BIG = 1500, BIG_WIN = 3, RELAX_RUN = 8;
+export const BIG = 1500, BIG_WIN = 3, RELAX_RUN = 8, RELAX_SMALL = 20;   // 작은 글은 더 오래 안 바뀌어야(가끔 켜지는 모듈 로어북이 돌아왔다가 다시 깨지지 않게)
 export function createVolatile(seed = []) {
-  const keys = new Set(seed); let prev = null, n = 0; const chg = new Map(), run = new Map(), big = new Set();
+  const keys = new Set(seed); let prev = null, n = 0; const chg = new Map(), run = new Map(), big = new Set(), lore = new Set();
   // 지금 요청을 보고 옮길 글을 정한다. 반환 새로 알게 된 열쇠들
   function step(messages, extra = []) {
     const cur = new Map(), added = [];
@@ -30,7 +30,7 @@ export function createVolatile(seed = []) {
     list.forEach((m, i) => { if (candidate(m, i) || loreUser(m, i, ex)) { const k = headKey(m.content); cur.set(k, [...(cur.get(k) ?? []), hash(m.content)]); if (a >= 0 && i < a && m.content.length >= BIG) big.add(k); } });
     for (const [k, v] of cur) cur.set(k, v.sort().join("."));
     const add = (k) => { if (!keys.has(k)) { keys.add(k); added.push(k); } };
-    for (const k of extra) if (cur.has(k)) add(k);
+    for (const k of extra) { lore.add(k); if (cur.has(k)) add(k); }
     if (prev) {
       const moved = [...new Set([...prev.keys(), ...cur.keys()])].filter((k) => prev.get(k) !== cur.get(k));
       // 프리셋·봇을 바꿔 지금 글의 절반 넘게가 새것이면 비교를 새로 시작한다. 사라진 글은 세지 않는다(12-01 실기기: 장면이 바뀌어 인물 로어가 33→19칸으로 한꺼번에 꺼지자 비교가 초기화돼 아무것도 못 옮기고 캐시 0%)
@@ -42,7 +42,8 @@ export function createVolatile(seed = []) {
     prev = cur; return added;
   }
   // 기억한 큰 글 중 RELAX_RUN요청 넘게 안 바뀐 것을 잊는다(제자리로 돌아가는 턴에 캐시가 깨지므로 캐시가 식은 턴에만 부른다). 반환 잊은 열쇠
-  const relax = (min = RELAX_RUN) => { const out = [...keys].filter((k) => big.has(k) && (run.get(k) ?? 0) >= min); for (const k of out) { keys.delete(k); chg.delete(k); } return out; };
+  // 12-10: 큰 글만이 아니라 키로 켜지는 로어북이 아닌 글 모두(예전엔 글 끝 공백이 턴마다 달라 짧은 프리셋 칸도 '바뀌는 글'로 저장돼 영영 끝으로 옮겨졌다)
+  const relax = (min = RELAX_RUN) => { const out = [...keys].filter((k) => !lore.has(k) && run.has(k) && (run.get(k) ?? 0) >= (big.has(k) ? min : RELAX_SMALL)); for (const k of out) { keys.delete(k); chg.delete(k); } return out; };
   return { step, relax, has: (k) => keys.has(k), keys: () => [...keys], seed: (l) => { for (const k of l ?? []) keys.add(k); } };
 }
 // 대화보다 뒤: 제자리에서 user로. 대화 앞이나 대화 사이: 마지막 대화 말 바로 앞의 user 글로

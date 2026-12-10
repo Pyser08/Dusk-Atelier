@@ -10,7 +10,8 @@ const shortHead = (h) => { const m = h.trim().match(/^\[([^\]]*?)(?:\s+[—–-]
 export const isGen4 = (model) => /(^|\/)gemini-4|hydrogen|argon|carbon|neon/i.test(String(model ?? ""));
 const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const isTail = (m) => m?.role === "user" && typeof m.content === "string" && m.content.startsWith(TAIL_MARK.trim());
-const isBlock = (m) => m?.role === "user" && typeof m.content === "string" && m.content.startsWith(LEDGER_SHORT.trim().slice(0, -1));
+const BLOCK_HEAD = "[Dusk · notes for this turn";   // 12-10: 예전엔 LEDGER_SHORT 머리말만 봐서 첫 블럭(LEDGER_HEAD)을 못 알아봐, 실패 뒤 다시 불린 요청에서 첫 블럭이 두 번 들어갔다
+const isBlock = (m) => m?.role === "user" && typeof m.content === "string" && m.content.startsWith(BLOCK_HEAD);
 const isChat = (m) => (m?.role === "user" || m?.role === "assistant") && typeof m.memo === "string" && m.memo !== "" && m.memo !== "dusk-lore" && !isTail(m) && !isBlock(m);
 const keyOf = (m) => `${m.role[0]}:${m.memo || hash(String(m.content ?? ""))}`;
 // 신고 #73: memo가 보낼 때와 다음 턴에 달라지는 환경이 있어(모바일) 매 턴 '새로 시작'했다 → 글 내용 키로도 찾는다

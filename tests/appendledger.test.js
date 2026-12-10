@@ -262,3 +262,10 @@ test("예전 장부(옮긴 기록 없음)를 이어받는 첫 턴엔 옮겨 둔 
   const past4 = o4.indexOf("user:<Past conversations>"), past5 = o5.indexOf("user:<Past conversations>");
   assert.deepEqual(o5.slice(0, past5), o4.slice(0, past4), "대화 앞 그대로");
 });
+// 12-10: 실패 뒤 다시 불린 요청(이미 바꾼 글)이 들어와도 첫 블럭(LEDGER_HEAD)이 두 번 들어가지 않는다
+test("다시 불린 요청에서도 블럭이 겹치지 않는다(첫 블럭 포함)", () => {
+  const L = createLedger(); appendLedger(req2(2, ["[M]\n- 0"]), L); const o = appendLedger(req2(3, ["[M]\n- 가"]), L).messages;
+  const again = appendLedger([...o.filter((m) => !m.content.startsWith(TAIL_MARK.trim())), T("[M]\n- 가")], L).messages;
+  const heads = (l) => l.filter((m) => m.content.startsWith("[Dusk · notes for this turn")).length;
+  assert.equal(heads(again), heads(o));
+});

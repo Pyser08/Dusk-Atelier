@@ -36,7 +36,16 @@ import { folderIdOf } from "./memorystore.js";
 import { chatKeyOf } from "../engine/chatkey.js";
 import { untail } from "../engine/gemtail.js";
 import { createGemTail } from "./gemtail.js";
-import { trimCovered, trimSaved, storyBlock, storyIndex, turnsAfter, cutUntil, firstInRequest, chatTokens, CUT_LIMIT } from "../engine/historytrim.js";
+import { trimCovered, trimSaved, storyBlock, storyIndex, turnsAfter, cutUntil, firstInRequest, chatTokens, CUT_LIMIT, STORY_MARK } from "../engine/historytrim.js";
+// 위키 훅(pot cleanContent)과 같은 정리: 글 앞뒤 공백 제거(여러 번 해도 같음). 바뀐 칸만 새 객체
+const trimPart = (p) => (p && typeof p === "object" && typeof p.text === "string" && p.text !== p.text.trim() ? { ...p, text: p.text.trim() } : p);
+export function trimAll(list) {
+  if (!Array.isArray(list)) return list; let ch = false;
+  const out = list.map((m) => { if (typeof m?.content === "string") { const t = m.content.trim(); if (t !== m.content) { ch = true; return { ...m, content: t }; } return m; }
+    if (Array.isArray(m?.content)) { const c = m.content.map(trimPart); if (c.some((p, i) => p !== m.content[i])) { ch = true; return { ...m, content: c }; } } return m; });
+  return ch ? out : list;
+}
+const isStory = (m) => m?.role === "system" && typeof m.content === "string" && m.content.startsWith(STORY_MARK);
 import { loadPrimaryUserName } from "./usernames.js";
 import { parseDay, annotateDates, annotateBlock } from "../engine/reldate.js";
 import { storyDateFromText } from "../engine/pot/cycle-tracking.js";
@@ -238,6 +247,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       if (type && type !== "model") return messages;
       fitJob = null;
       messages = untail(messages);   // 실패 뒤 다시 불린 요청이면 바꿔 둔 글을 되돌린다
+      if (messages.some(isStory)) messages = messages.filter((m) => !isStory(m));
+      messages = trimAll(messages);   // 12-10 캐시: 위키 훅은 대부분의 턴에 모든 글을 trim하는데 건너뛰는 턴(리수폿 중지·설정 변경 감지 등)엔 그대로 → 글 끝 공백이 턴마다 달라 대화 전체가 깨지고, 짧은 프리셋 칸은 '매 턴 바뀌는 글'로 배워 끝으로 옮겨졌다. 늘 똑같이 정리한다   // 12-10: 다시 불린 요청에 지난번 줄거리 블록이 남아 있으면 빼고 새로(두 번 들어가 요청이 달라졌다)
       const cur = await current(); if (!cur) return messages;
       // 2.2.29: 기억 블록 만들기가 오래 걸리면(저장소가 바쁨 등) 기다리지 않고 원래 요청을 보낸다 — 메인 요청이 안 나가 멈춘 듯 보이던 문제
       const c = await Promise.race([compose(cur, { focus }), new Promise((r) => setTimeout(() => r({ reason: "timeout" }), 12000))]);
@@ -265,7 +276,9 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         } catch (e) { send = messages; dropped = 0; log("옛 대화 자르기 실패", e?.message ?? e); logFailure({ area: "기억 넣기", title: "옛 대화를 자르지 못했어요", error: e, fallback: "옛 대화는 그대로 두고 기억 블록만 넣었어요", ctx: { 메시지: (cur.chat.message ?? []).length } }); } }
       // 11-22: 빼기는 리스가 토큰을 센 뒤(요청 직전)라 리스 정보창 '입력 토큰'은 빼기 전 숫자 → 기록에 줄인 양을 알린다
       const tkey = `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`;
-      if (c.trim && dropped) { try {   // 12-02 줄거리 블록: 뺀 구간의 장면 요약을 앞 system 글들 바로 뒤에(경계가 옮겨질 때만 바뀜)
+      // 12-10: 실패 뒤 다시 불린 요청은 옛 대화가 이미 빠져 있어 뺀 게 0개 → 줄거리를 안 넣어 첫 시도와 요청이 달랐다. 옛 대화가 요청에 없으면 넣는다
+      const gone = c.trim && !dropped && (heldUntil.get(tkey) ?? -1) >= 0 && !oldInRequest(messages, cur.chat.message ?? [], heldUntil.get(tkey));
+      if (c.trim && (dropped || gone)) { try {   // 12-02 줄거리 블록: 뺀 구간의 장면 요약을 앞 system 글들 바로 뒤에(경계가 옮겨질 때만 바뀜)
         const until = heldUntil.get(tkey) ?? -1, story = await storyFor(cur, tkey, until, c.inj ?? {});
         if (story) { const at = storyIndex(send, cur.chat.message ?? [], until); send = [...send.slice(0, at), { role: "system", content: story }, ...send.slice(at)]; }   // 신고 #95: 남긴 첫 대화 바로 앞
       } catch (e) { log("줄거리 블록 실패", e?.message ?? e); } }

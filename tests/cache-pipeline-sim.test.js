@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { run, SCENARIOS } from "../tools/sim/cache-pipeline.mjs";
 const quiet = async (f) => { const l = console.log; console.log = () => {}; try { return await f(); } finally { console.log = l; } };
 // [허용 깨짐, 최소 평균%] — risuCut4: 리스가 매 턴 밀어 자르는 작은 최대 컨텍스트(자르기를 배우면 6턴마다), postVar4: 가끔 바뀌는 고정 지침(깨짐 상한 4번)
-const CASES = { base3: [0, 85], base4: [0, 85], hoist4: [0, 85], depthLore4: [0, 85], frontVar4h: [0, 85], choices4: [0, 85], reload4: [0, 85], gap4: [0, 85], same4: [0, 85], depth0_4h: [0, 85], cut4: [2, 85], combo4: [4, 85], risuCut4: [3, 80], postVar4: [3, 70], wikiStay3h: [0, 70] };   // wikiStay3h: 이어붙이기 끈 Gemini 3 + system 모으는 연결, 위키가 오래 같다가 바뀜
+const CASES = { base3: [0, 85], base4: [0, 85], hoist4: [0, 85], depthLore4: [0, 85], frontVar4h: [0, 85], choices4: [0, 85], reload4: [0, 85], gap4: [0, 85], same4: [0, 85], depth0_4h: [0, 85], cut4: [2, 85], combo4: [4, 85], risuCut4: [3, 80], postVar4: [3, 70], wikiStay3h: [0, 70],
+  retry4: [0, 85], retry3: [1, 85], wikiGap4: [0, 85], coldStatic4: [1, 80], alt4: [0, 85], prefill4: [1, 85] };   // 12-10 4차: 재시도·위키 빠진 턴·쉰 뒤 고정 지침·두 채팅·프리필   // wikiStay3h: 이어붙이기 끈 Gemini 3 + system 모으는 연결, 위키가 오래 같다가 바뀜
 for (const [name, [allowed, minAvg]] of Object.entries(CASES)) {
   test(`캐시 시뮬 ${name}: 예상 밖 깨짐 ${allowed}번 이하`, async () => {
     const rows = await quiet(() => run(SCENARIOS[name])), bad = rows.filter((r) => r.brk);
@@ -14,3 +15,8 @@ for (const [name, [allowed, minAvg]] of Object.entries(CASES)) {
     assert.ok(bad.length <= allowed, `${name}: ${rows.map((r) => (r.brk ? `[${r.pct}]` : r.pct)).join(" ")}\n${bad.map((r) => `턴 ${r.turn} ${r.pct}% …${r.at}…`).join("\n")}`);
   });
 }
+
+test("캐시 시뮬 seedVol4: 글 끝 공백 탓에 '바뀌는 글'로 잘못 저장된 프리셋이 식은 턴에 제자리로 돌아온다", async () => {
+  const rows = await quiet(() => run(SCENARIOS.seedVol4)), f = rows.presetFront.join("");
+  assert.match(f.slice(-5), /^1+$/, f);
+});
