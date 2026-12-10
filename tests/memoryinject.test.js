@@ -181,7 +181,7 @@ test("12-10 자른 경계는 새로고침(새 주입기) 뒤에도 그대로 —
     getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c", name: "봇" }), getChatFromIndex: async () => chat,
     addRisuReplacer: async (n, f) => { api.rep = f; } }; return api; };
   const a1 = mk(), store = createMemoryStore(a1), inj1 = createMemoryInjector(a1, { store }); await inj1.start();
-  await store.updateFolder("c", "t", (f) => { f.cursor = { at: 22 }; f.scenes.push({ id: "s", sum: "장면", facts: [], who: [] }); });
+  await store.updateFolder("c", "t", (f) => { f.cursor = { at: 22 }; f.scenes.push({ id: "s", at: 3, sum: "장면", facts: [], who: [] }); });
   await store.updateIndex((i) => { i.settings.inject.trimOld = true; i.settings.inject.trimLimit = 8000; });
   const req = (n) => [{ role: "system", content: "sys" }, ...msgs.slice(0, n).map((x) => ({ role: x.role === "user" ? "user" : "assistant", content: x.data }))];
   chat.message = msgs.slice(0, 21); const first = await a1.rep(req(21), "model"), d1 = inj1.lastRequest().dropped; assert.ok(d1 > 0);
@@ -190,6 +190,12 @@ test("12-10 자른 경계는 새로고침(새 주입기) 뒤에도 그대로 —
   const a2 = mk(), inj2 = createMemoryInjector(a2, { store: createMemoryStore(a2) }); await inj2.start();
   const after = await a2.rep(req(23), "model"), same = await a1.rep(req(23), "model");
   assert.deepEqual(after.map((x) => x.content), same.map((x) => x.content), "새로고침 뒤에도 같은 세션과 똑같이");
+  const saved = JSON.parse(m.get("dusk-trim-held")); assert.ok(Object.values(saved.chats).some((e) => typeof e.s === "string" && e.s.includes("[Dusk Story So Far]")), "줄거리도 저장");
+  // 저장된 줄거리를 그대로 쓴다(그사이 장면 요약이 바뀌어도 경계가 같으면 같은 글)
+  await store.updateFolder("c", "t", (f) => { f.scenes[0].sum = "고친 장면"; });
+  const a4 = mk(), inj4 = createMemoryInjector(a4, { store: createMemoryStore(a4) }); await inj4.start();
+  const o4 = (await a4.rep(req(23), "model")).map((x) => x.content), sm = same.map((x) => x.content);
+  assert.equal(o4.length, sm.length); assert.deepEqual(o4.slice(0, -1), sm.slice(0, -1), "줄거리·대화 같은 글(끝 기억 블록만 고친 장면을 반영)");
   m.delete("dusk-trim-held");
   const a3 = mk(), inj3 = createMemoryInjector(a3, { store: createMemoryStore(a3) }); await inj3.start();
   const fresh = await a3.rep(req(23), "model");

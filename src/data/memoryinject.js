@@ -67,7 +67,8 @@ export const effectiveInject = (s) => s ?? {};
 // 12-09 옛 대화 30% 자르기: 채팅별 지금 경계(heldUntil)·리스가 정한 한도(learnedLim)·경계별로 얼린 줄거리 블록(storyMemo)
 const cap30 = (m) => { while (m.size > 30) m.delete(m.keys().next().value); };
 const trimMemo = new Map();   // 신고 #50 B1: 채팅 → { until, limit } (시간 제한에 걸린 경계의 확인 개수)
-export const HELD_KEY = "dusk-trim-held", LEARN_MIN = 8000;   // 12-10 자른 경계 저장 · 배울 수 있는 가장 작은 한도(설정 최소값과 같음)
+export const NOTES_HEAD = "[Dusk Memory — scene notes]";
+export const HELD_KEY = "dusk-trim-held", LEARN_MIN = 8000, STORY_SAVE_MAX = 200000;   // 12-10 자른 경계 저장 · 배울 수 있는 가장 작은 한도(설정 최소값과 같음)
 export function createMemoryInjector(api, { store, prep = null, storyNow = null, onRequest = null, embedder = null, rerank = null, log = (...a) => console.log("[Dusk 기억]", ...a) } = {}) {
   let last = null, mode = "none";
   const gemTail = createGemTail(api, { log });   // 11-30 RisuBard 모델 프리셋 Gemini 캐시 맞춤
@@ -182,7 +183,10 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       add(dv);
     } catch { /* 빼고 진행 */ } }
     const raw = built.text, manifest = built.manifest;
-    const text = applyLore(raw, folder?.lore);  // 주입 로어 편집(줄 수정·숨김·내 로어)
+    let text = applyLore(raw, folder?.lore);  // 주입 로어 편집(줄 수정·숨김·내 로어)
+    // 12-10 캐시: 기억 본문이 빈 턴(새 채팅·고를 기억 없음)엔 블록이 "[Sexual profile…"·"[Scene plan…" 등으로 시작해 Dusk 글로 못 알아봤다 →
+    // 캐시 맞춤이 user 칸으로 안 옮겨 system 칸 그대로(system을 맨 앞으로 모으는 연결에선 시스템 프롬프트가 매 턴 바뀜), 요청 기록에서 메인 요청도 못 찾았다
+    if (text && !text.startsWith("[Dusk")) text = `${NOTES_HEAD}\n${text}`;
     if (manifest && text !== raw) manifest.tokens = loreTokens(text);
     if (mark && text && idx.settings.inject.plus !== false && manifest?.recordIds?.length) markUsed(character, chat, manifest.recordIds, msgs.length);
     return { text: langNote(text, idx.settings.inject.lang), raw, manifest, position: idx.settings.inject.position, reason: text ? "" : "empty", coveredAt: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : -1, trim: idx.settings.inject.trimOld !== false ? 1 : 0, limit: Math.max(8000, Number(idx.settings.inject.trimLimit) || CUT_LIMIT), inj: idx.settings.inject };
@@ -302,12 +306,14 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   }
   const heldUntil = new Map(), learnedLim = new Map(), storyMemo = new Map(), phWarned = new Set();   // 주입기마다(채팅별) 잘라 둔 경계·리스가 정한 한도·줄거리
   // 12-10 경계는 지난 턴에 따라 정해져서(새로 계산하면 다른 자리) 새로고침·앱 재시작(포켓리스 백그라운드) 뒤 처음부터 다시 재면 경계가 옮겨져
-  // 그 턴 캐시가 통째로 깨졌다 → 채팅별 경계를 저장해 둔다(최근 30개 채팅). 배운 한도는 저장하지 않는다(리스 최대 컨텍스트를 늘린 뒤에도 옛 한도가 남지 않게)
+  // 그 턴 캐시가 통째로 깨졌다 → 채팅별 경계를 저장해 둔다(최근 30개 채팅). 줄거리 블록도 같이: 새로 만들면 그사이 바뀐 장면 요약(고치기·정리)이 들어가
+  // 대화 앞쪽 글이 바뀌어 통째로 깨졌다(최근 채팅부터 STORY_SAVE_MAX자까지). 배운 한도는 저장하지 않는다(리스 최대 컨텍스트를 늘린 뒤에도 옛 한도가 남지 않게)
   let heldLoad = null, heldTimer = null;
   const loadHeld = () => heldLoad ??= (async () => { try { const raw = await api.pluginStorage?.getItem?.(HELD_KEY), v = typeof raw === "string" ? JSON.parse(raw) : raw;
-    for (const [k, e] of Object.entries(v?.chats ?? {})) if (!heldUntil.has(k) && Number.isInteger(e?.u) && e.u >= -1) heldUntil.set(k, e.u);
+    for (const [k, e] of Object.entries(v?.chats ?? {})) { if (!heldUntil.has(k) && Number.isInteger(e?.u) && e.u >= -1) heldUntil.set(k, e.u); if (!storyMemo.has(k) && typeof e?.s === "string" && e.u === heldUntil.get(k)) storyMemo.set(k, { until: e.u, text: e.s }); }
     cap30(heldUntil); } catch { /* 처음 */ } })();
-  const saveHeld = () => { clearTimeout(heldTimer); heldTimer = setTimeout(() => { try { const chats = {}; for (const [k, u] of heldUntil) chats[k] = { u };
+  const saveHeld = () => { clearTimeout(heldTimer); heldTimer = setTimeout(() => { try { const chats = {}; let room = STORY_SAVE_MAX; const withStory = new Set(); for (const [k, u] of [...heldUntil].reverse()) { const st = storyMemo.get(k); if (st && st.until === u && st.text.length <= room) { room -= st.text.length; withStory.add(k); } }   // 최근 채팅부터 줄거리도(글자 수 한도 안에서)
+    for (const [k, u] of heldUntil) chats[k] = { u, ...(withStory.has(k) ? { s: storyMemo.get(k).text } : {}) };   // 저장 순서 = 오래된 것부터(읽을 때 30개를 넘으면 오래된 것부터 버림)
     Promise.resolve(api.pluginStorage?.setItem?.(HELD_KEY, JSON.stringify({ v: 1, chats }))).catch((e) => log("자른 경계 저장 실패", e?.message ?? e)); } catch (e) { log("자른 경계 저장 실패", e?.message ?? e); } }, 600); };
   async function storyFor(cur, key, until, inj) {
     if (inj.trimStory === false || !(until >= 0)) return "";
@@ -315,7 +321,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const msgs = cur.chat.message ?? [];
     const folder = await loadReconciled(store, cur.character.chaId, chatKeyOf(cur.chat), msgs).catch(() => null);
     const text = storyBlock(folder?.scenes ?? [], until, { maxChars: Number(inj.trimStoryMax) || 20000 });
-    storyMemo.set(key, { until, text }); cap30(storyMemo); return text;
+    storyMemo.set(key, { until, text }); cap30(storyMemo); saveHeld(); return text;
   }
   // 2.2.29부터 process 단계 번호 빼기는 쓰지 않는다(최근 메시지까지 빠지던 위험) — 요청 직전 맞추기(trimCovered)만. 예전 호출부를 위해 빈 함수로 둔다
   const startTrim = async () => false, stopTrim = async () => {};

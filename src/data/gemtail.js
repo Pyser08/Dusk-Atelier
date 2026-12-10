@@ -28,6 +28,15 @@ export function pdfVerdict(model) {
   if (/gemini/.test(m)) return isGem3(m);
   return /claude|gpt|(^|[\/\s:_-])o\d|deepseek|grok|llama|mistral|qwen|kimi|glm|command|sonar|anthropic|openai/.test(m) ? false : null;
 }
+// 12-10 위키 제자리(wikiStay)는 위키가 대화보다 앞(시스템 프롬프트 뒤)일 때만 뜻이 있다. 대화 뒤(기본 '맨 뒤'·'마지막 말 앞')면 옮겨도 어차피 끝이라 캐시 차이가 없는데,
+// 제자리에 두면 system 칸으로 남아 system 글을 맨 앞으로 모으는 연결(OpenRouter 등)에서 시스템 프롬프트에 붙었다가, 위키가 바뀌는 턴에 다시 빠지며 대화 전체 캐시가 깨졌다
+const WIKI_HEAD = /^\s*<!-- RISUPOT_(WIKI_REFERENCE|DIRECTOR_NOTE)_START -->/;
+export function wikiBeforeChat(messages) {
+  const list = Array.isArray(messages) ? messages : [];
+  const w = list.findIndex((m) => m?.role === "system" && typeof m.content === "string" && WIKI_HEAD.test(m.content)); if (w < 0) return false;
+  const c = list.findIndex((m) => m?.role === "user" || m?.role === "assistant");
+  return c >= 0 && w < c;
+}
 export function createGemTail(api, { now = () => Date.now(), onSent = null, log = () => {}, pdfMaker = null } = {}) {
   const chats = new Map(); let allowed = null, asking = null, busy = null, fit = true;   // fit: 비교 시험용 스위치(끄면 글을 전혀 바꾸지 않고 재기만 한다)
   // 12-01 사용자 결정: 일반 연결도 켠다(OpenRouter가 system을 앞으로 모으는 정황·토글 로어북·Gemini 4 이어붙이기·캐시 상자). 요청 기록 API만 있으면
@@ -86,7 +95,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     st.newVol = added.length;
     // 보낸 글 유지(12-01): 봇 정규식이 지난 응답에서 블록을 지우기만 했으면 지난번 보낸 글 그대로. 기록은 apply·track이 보낸 요청으로 남긴다
     return () => { const k = keepSent(list, st.sentMap); st.kept ??= new Set(); for (const m of k.keys ?? []) st.kept.add(m); st.liftWhy = k.kept ? `보낸 글 유지 ${k.kept}개` : "";
-      st.wiki ??= { sig: "", run: 0 }; st.wikiKept = append && appendModel(st, noPdf) ? false : wikiStay(k.messages, st.wiki, cold || !last);   // 12-06 Gemini 4 이어붙이기: 옮긴 글은 이미 앞 블럭과 겹치는 줄이 빠져 공짜 — 제자리로 되돌리면 그 턴 캐시만 깨진다
+      st.wiki ??= { sig: "", run: 0 }; st.wikiKept = append && appendModel(st, noPdf) ? false : wikiStay(k.messages, st.wiki, cold || !last) && wikiBeforeChat(k.messages);   // 12-10: 대화 뒤 위키는 제자리에 둬도 얻는 게 없고, system 글을 맨 앞으로 모으는 연결에선 시스템 프롬프트에 붙었다 떨어지며 통째로 깼다   // 12-06 Gemini 4 이어붙이기: 옮긴 글은 이미 앞 블럭과 겹치는 줄이 빠져 공짜 — 제자리로 되돌리면 그 턴 캐시만 깨진다
       const r = { messages: fitGemini(shiftVolatile(k.messages, st.vol), { keepWiki: st.wikiKept }) };
       // Gemini 4: Dusk 글을 그 턴 자리에 얼려 이어붙이기(engine/appendledger.js). 기록은 채팅별 pluginStorage(dusk-cache-ledger)에 저장해 새로고침 뒤에도 이어짐
       if (append && appendModel(st, noPdf)) { const coldReset = cold && st.ledger?.order?.length > 0; if (coldReset || !st.ledger) st.ledger = createLedger(); st.savedAt = 0; const a = appendLedger(r.messages, st.ledger, { cells: isGen4(st.model) }); st.appendInfo = { on: true, reset: a.reset || coldReset, why: coldReset ? `${Math.round((now() - last) / 60e3)}분 쉬어 캐시가 사라졌을 때라 새로 시작` : a.why ?? "", blocks: st.ledger.order.length, lift: st.liftWhy }; return a.messages; }

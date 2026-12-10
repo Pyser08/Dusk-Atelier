@@ -240,3 +240,10 @@ test("안 바뀌는 위키: 이어지는 동안엔 안 되돌리고 식은 턴�
   for (let i = 0; i <= STABLE_RUN + 3; i++) assert.equal(wikiStay(m, w, false), false);
   assert.equal(wikiStay(m, w, true), true); assert.equal(wikiStay(m, w, false), true, "되돌린 뒤엔 계속");
 });
+import { wikiBeforeChat } from "../src/data/gemtail.js";
+test("12-10 위키 제자리는 위키가 대화보다 앞일 때만(대화 뒤 위키를 system으로 남기면 모으는 연결에서 시스템 프롬프트가 바뀜)", () => {
+  const W = "<!-- RISUPOT_WIKI_REFERENCE_START -->\n위키";
+  assert.equal(wikiBeforeChat([{ role: "system", content: "s" }, { role: "system", content: W }, { role: "user", content: "u" }]), true);
+  assert.equal(wikiBeforeChat([{ role: "system", content: "s" }, { role: "user", content: "u" }, { role: "system", content: W }]), false);
+  assert.equal(wikiBeforeChat([{ role: "system", content: "s" }, { role: "user", content: "u" }]), false);
+});
