@@ -2,7 +2,7 @@
 // 기존 로어북의 내용·키·이름·폴더는 그대로 두고, AI가 항목마다 Dusk 규칙(조건·확률·반복·유지·그룹·배치·연쇄·변수·이름 경계)과
 // 소속 확률을 설계한다. 설계 형식·검사·변환은 'AI로 제작'의 Dusk 방식(duskdesign.js)을 그대로 쓴다.
 //   refineTargets → refineMessages → (AI) → readRefine → refineStep(작업 목록에 적용) → refineChanges(미리보기) → pickRefine(체크한 것만)
-import { DUSK_GUIDE, convertDesign, duskContext, ruleLine } from './duskdesign.js';
+import { duskGuide, convertDesign, duskContext, ruleLine } from './duskdesign.js';
 import { parseLoose } from '../../engine/card/prompt.js';
 import { affName, affOf, folderIdOf, folderMap, isAff, isFolder, isPlace, parentOf, ruleOf } from '../../engine/lorerules.js';
 
@@ -50,7 +50,7 @@ export function refineMessages(list, batch, { instruction = '', reference = '' }
     affs.length ? `[소속 폴더]\n${JSON.stringify(affs)}` : '',
     `[이번 묶음: 규칙을 설계할 항목]\n${JSON.stringify(targets)}`
   ].filter(Boolean).join('\n\n');
-  return [{ role: 'system', content: `${DUSK_GUIDE}\n\n${TASK}` }, { role: 'user', content: user }];
+  return [{ role: 'system', content: `${duskGuide()}\n\n${TASK}` }, { role: 'user', content: user }];
 }
 
 // AI 답 → 안전한 설계(규칙·소속 확률만 남김) + 이유

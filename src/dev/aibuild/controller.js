@@ -121,6 +121,7 @@ export function createAiBuild({ api, host, store: given }) {
     try {
       raw = await callModel(api, messages, st.settings.model, st.settings.timeout, job);
       assert(!job.cancelled && st.job?.id === job.id && candidateValidMeta(meta), '요청 이후 작업 대상·원고·프롬프트가 바뀌어 결과를 버렸습니다. 다시 요청해 주세요.');
+      const ex = {};
       raw = extractResponseJson(raw, task);
       let info = null;
       const dusk = loreAtSend === 'dusk';
@@ -140,12 +141,13 @@ export function createAiBuild({ api, host, store: given }) {
         raw = JSON.stringify(res.response);
         info = { warnings: res.warnings, fixes: res.fixes, preview: res.preview };
       }
-      let packet = parseResponse(raw, task, before, dusk);
+      let packet = parseResponse(raw, task, before, dusk, ex);
       assertLoreRefsIncluded(packet, included); // 요청에서 뺀 로어북은 건드릴 수 없다
       packet = compactLorePacket(packet, before.globalLore ?? []); // 바뀐 항목·필드만 남긴다
       if (scope) {
         assert(packet.data.upsert.every((x) => x.ref === scope) && packet.data.remove.every((x) => x === scope), '선택한 항목 밖의 변경이 포함되어 결과를 버렸습니다.');
       }
+      if (ex.fixes?.length) { info ??= { preview: [], warnings: [], fixes: [] }; info.fixes = [...info.fixes, ...ex.fixes.map((f) => '응답 복구: ' + f)]; }
       const changes = task === 'workshop' ? packet.data.changes.length : 1;
       s.thread.push({ id: uid(), role: 'assistant', content: task === 'workshop' ? packet.data.reply : TASKS[task].label + ' 수정안을 작성했습니다. 아래 카드에서 바뀌는 내용을 확인한 뒤 적용하세요.', task });
       if (changes) s.candidates.push({ ...meta, id: uid(), label: TASKS[task].label + ' · ' + new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }), before, packet, ...(info && (info.preview.length || info.warnings.length || info.fixes.length) ? { dusk: info } : {}) });
