@@ -350,3 +350,15 @@ test("12-10 trimAll: 위키 훅과 같은 정리(앞뒤 공백), 바뀐 게 없�
   const b = trimAll(a); assert.equal(b[0].content, "규칙"); assert.equal(b[1].content[0].text, "말"); assert.equal(b[2], a[2]);
   assert.equal(trimAll(b), b, "두 번 해도 같음");
 });
+// 12-10 신고 #132·#134·#135: 리스 '시스템 역할 바꾸기'가 assistant면 내 말 뒤 기억 블록(system)이 assistant가 되어 요청이 assistant로 끝났다 → user로
+test("12-10 시스템 역할을 assistant로 바꾸는 설정이면 내 말 뒤 system 칸은 user로 보낸다", async () => {
+  const m = new Map(), msgs = [{ role: "user", data: "안녕" }, { role: "char", data: "응" }, { role: "user", data: "지금 말" }], chat = { id: "t", message: msgs };
+  const mk = (srr) => { const api = { getDatabase: async (k) => (k?.includes?.("systemRoleReplacement") ? { systemRoleReplacement: srr } : { username: "유리아", personas: [{ name: "유리아" }] }), pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
+    getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c", name: "봇" }), getChatFromIndex: async () => chat, addRisuReplacer: async (n, f) => { api.rep = f; } }; return api; };
+  for (const [srr, want] of [["assistant", "user"], ["", "system"]]) {
+    const api = mk(srr), store = createMemoryStore(api), inj = createMemoryInjector(api, { store }); await inj.start();
+    await store.updateFolder("c", "t", (f) => { f.cursor = { at: 1 }; f.people = { 미나: { name: "미나", ctx: "always", records: [{ id: "r1", at: 1, kind: "A", text: "미나가 웃었다", imp: 3 }] } }; });
+    const out = await api.rep([{ role: "system", content: "sys" }, { role: "user", content: "안녕" }, { role: "assistant", content: "응" }, { role: "user", content: "지금 말" }], "model");
+    assert.equal(out.at(-1).role, want, `설정 '${srr}'`);
+  }
+});

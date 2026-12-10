@@ -235,13 +235,23 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   }
   // 캐시 맞춤은 다른 훅(나중에 켠 이야기 시간·주사위·이미지 태그 등)이 글을 다 넣은 뒤에 한다: 맨 뒤 훅(finalRequest)이 달려 있으면 그때, 없으면 여기서
   let fitJob = null, finalOn = false, appendOn = true, pdfOn = false, liftPostOn = false;
+  // 12-10 신고 #132·#134·#135: 리스 '시스템 역할 바꾸기'(systemRoleReplacement)를 assistant로 둔 사람은 맨 앞이 아닌 system 칸이 assistant가 된다 →
+  // 내 말 뒤에 둔 기억 블록(기본 '맨 뒤')이 assistant가 되어 요청이 assistant로 끝나 Gemini가 400(Dusk를 끄면 그 칸이 없어 통과). 그때는 내 말 뒤 system 칸을 user로
+  let srr = { at: -Infinity, v: "" };
+  async function sysRole() { if (Date.now() - srr.at < 10e3) return srr.v; let v = ""; try { v = String((await api.getDatabase?.(["systemRoleReplacement"]))?.systemRoleReplacement ?? ""); } catch { v = ""; } srr = { at: Date.now(), v }; return v; }
+  async function endSafe(list) {
+    if (!Array.isArray(list) || (await sysRole()) !== "assistant") return list;
+    let u = -1; for (let i = list.length - 1; i >= 0; i--) if (list[i]?.role === "user") { u = i; break; }
+    if (u < 0 || !list.slice(u + 1).some((m) => m?.role === "system")) return list;
+    return list.map((m, i) => (i > u && m?.role === "system" ? { ...m, role: "user" } : m));
+  }
   const runFit = async (j, list) => { await gemTail.ready(); const fk = `${j.cur.character.chaId}|${chatKeyOf(j.cur.chat, j.cur.ti ?? 0)}`;
     if (gemTail.fitOn?.() !== false && gemTail.geminiFor?.(fk, j.cur.chat)) { try { list = (await cacheLayout.apply(list, { splitOnly: true }))?.messages ?? list; } catch (e) { log("하이파 분리 건너뜀", e?.message ?? e); } }
     return gemTail[j.kind](list, j.cur.chat, fk, { ...j.opts, append: appendOn, pdf: pdfOn, liftPost: liftPostOn, lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? [])] }); };
-  const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts }; if (finalOn) { fitJob = j; return list; } return runFit(j, list); };
+  const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts }; if (finalOn) { fitJob = j; return list; } return Promise.resolve(runFit(j, list)).then(endSafe); };
   async function finalRequest(messages, type) {
     const j = fitJob; if (!j || (type && type !== "model")) return messages;
-    fitJob = null; try { return await runFit(j, messages); } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); return messages; }
+    fitJob = null; try { return await endSafe(await runFit(j, messages)); } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); return endSafe(messages).catch(() => messages); }
   }
   async function beforeRequest(messages, type, { focus = null } = {}) {
     try {

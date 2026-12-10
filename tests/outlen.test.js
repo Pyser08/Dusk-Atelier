@@ -65,3 +65,9 @@ test("프리필이 있어도 다짐은 내 말 앞, 프리필은 맨 끝", () =>
   assert.equal(out.at(-1).content, "<thinking>"); const t = out.findIndex((m) => String(m.content).startsWith("[Dusk · output length]"));
   assert.equal(out[t + 1].content, "내 말"); assert.match(out[t].content, /only about 500/);
 });
+// 12-10 신고 #141: 프리필을 못 받는 모델(Gemini)이면 끝 프리필 뒤에 다짐(user로 끝남), Claude면 내 말 앞(프리필은 마지막)
+test("프리필을 못 받는 모델이면 다짐을 끝에 둬 user로 끝난다", () => {
+  const req = [{ role: "system", content: "s" }, { role: "user", content: "내 말", memo: "u1" }, { role: "assistant", content: "<thinking>" }];
+  assert.equal(insertOutLen(req, { min: 1500, max: 3000 }, { prefillOk: false }).at(-1).role, "user");
+  assert.equal(insertOutLen(req, { min: 1500, max: 3000 }, { prefillOk: true }).at(-1).content, "<thinking>");
+});

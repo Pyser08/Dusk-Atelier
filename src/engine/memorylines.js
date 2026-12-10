@@ -222,6 +222,11 @@ export function closeHow(v) {
   if (CLOSE_HOW[s]) return s;
   return /^(keep|fulfil|done|지킴|지켰|완료)/.test(s) ? "kept" : /^(break|broke|fail|miss|어김|어겼|못 지)/.test(s) ? "broken" : /^(part|일부)/.test(s) ? "partial" : /^(cancel|void|moot|취소|무산)/.test(s) ? "cancelled" : /^(resolv|answer|reveal|해결|풀림|밝혀)/.test(s) ? "resolved" : "";
 }
+// 12-10 신고 #136: '가춘운 어머니' 같은 관계 이름은 그 사람이 아니다 — 예전엔 토큰 하나가 같으면 합쳐 유저 기억이 어머니 칸에 쌓였다(반대로 어머니가 유저로 합쳐지기도)
+const RELATION = new Set(["어머니", "엄마", "어머님", "모친", "아버지", "아빠", "아버님", "부친", "부모", "부모님", "할머니", "할아버지", "외할머니", "외할아버지", "동생", "남동생", "여동생", "형", "형님", "누나", "누님", "언니", "오빠", "오라버니",
+  "아들", "딸", "자식", "남편", "아내", "부인", "와이프", "애인", "연인", "약혼자", "약혼녀", "삼촌", "이모", "고모", "숙부", "숙모", "이모부", "고모부", "외삼촌", "사촌", "조카", "친구", "동료", "선배", "후배", "선생", "선생님", "스승", "제자", "비서", "하인", "하녀", "메이드", "집사", "주인", "아가씨", "도련님",
+  "mother", "mom", "father", "dad", "sister", "brother", "son", "daughter", "wife", "husband", "friend", "uncle", "aunt", "cousin", "grandma", "grandpa", "grandmother", "grandfather", "maid", "butler"]);
+const relational = (name) => String(name ?? "").split(/\s+/).some((t) => RELATION.has(t.toLowerCase().replace(/[의'’s]+$/u, "")) || /의$/.test(t));
 export function canonName(name, known = [], extra = []) {
   let n = String(name ?? "").replace(/[「」『』"“”'‘’*_`]/g, "").replace(/\s*[(（].*?[)）]\s*/g, "").trim();
   if (/^(user|유저|플레이어|player|나)$/i.test(n)) return "{{user}}";
@@ -237,7 +242,7 @@ export function canonName(name, known = [], extra = []) {
   // 성만/이름만 나온 경우: 기존 이름의 한 토큰과 정확히 같고(2글자 이상) 그런 사람이 딱 한 명이면 같은 사람. 반대로 새 이름이 더 길고 기존 이름이 그 한 토큰이어도 같다. 여럿이면 합치지 않는다.
   const toks = (v) => String(v ?? "").split(/\s+/).map(nk).filter((t) => t.length >= 2);
   if (toks(n).length === 1) {
-    const part = known.filter((p) => { const t = toks(p.name); return t.length > 1 && t.includes(k); });
+    const part = known.filter((p) => { const t = toks(p.name); return t.length > 1 && t.includes(k) && !relational(p.name); });
     if (part.length === 1) return part[0].name;
     if (part.length > 1) return n.slice(0, 60);
     // 2.2.4 띄어쓰기 없는 성+이름(텐도아리스·天童アリス): 이름(끝부분)만 부르면 같은 사람. 앞부분(성)만으로는 다른 이름과 헷갈려 맞추지 않는다
@@ -247,7 +252,7 @@ export function canonName(name, known = [], extra = []) {
       const head = known.filter((p) => { const pn = nk(p.name); return toks(p.name).length === 1 && pn.length >= 2 && k.length >= pn.length + 2 && k.endsWith(pn); });
       if (head.length === 1) return head[0].name;   // 반대로 새 이름이 '성+기존 이름'
     }
-  } else if (toks(n).length > 1) {
+  } else if (toks(n).length > 1 && !relational(n)) {
     const whole = known.filter((p) => toks(p.name).length === 1 && toks(n).includes(nk(p.name)));
     if (whole.length === 1) return whole[0].name;
     // 2.2.4 성·이름이 따로 두 사람으로 쌓여 있으면(텐도 / 아리스) 마지막 토큰(이름) 쪽을 고른다 — 관계도에 셋째 사람이 생기지 않게
