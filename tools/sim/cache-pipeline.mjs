@@ -22,7 +22,7 @@ export async function run(sc) {
     getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => cur, getCharacterFromIndex: async () => char, getChatFromIndex: async (ci, ti) => chats[ti] ?? chat,
     addRisuReplacer: async (n, f) => { api.rep = f; } }; return api; };
   if (sc.seedVolPreset) kv.set("dusk-cache-volatile", JSON.stringify({ c: [headKey("PRESET 시스템 프롬프트 " + "규칙 ".repeat(400))] }));
-  let api = mkApi(), store = createMemoryStore(api), inj = createMemoryInjector(api, { store }); await inj.start(); inj.setFinal(true);
+  let api = mkApi(), store = createMemoryStore(api), inj = createMemoryInjector(api, { store }); await inj.start(); inj.setFinal(true); if (sc.fitOff) inj.gemTail.setFit(false);
   const stuck = []; inj.gemTail.setOnSent((x) => { if (x.append?.postStuck) stuck.push(x.n); });
   await store.updateIndex((i) => { Object.assign(i.settings.inject, { trimOld: true, trimLimit: sc.limit ?? 120000, geminiPdf: !!sc.pdf, appendCache: sc.append !== false, liftPost: sc.liftPost === true }); });
   const view = (list) => { const L = list.map((m) => `${m.role}:${typeof m.content === "string" ? m.content : JSON.stringify(m.content)}`); if (!sc.hoist) return L.join("\n§\n"); return "SYS:" + list.filter((m) => m.role === "system").map((m) => m.content).join("\n") + "\n§\n" + L.filter((x) => !x.startsWith("system:")).join("\n§\n"); };
@@ -81,9 +81,11 @@ export async function run(sc) {
     if (sc.dice !== false) { let u = out.length - 1; while (u > 0 && out[u].role !== "user") u--; out = [...out.slice(0, u), { role: "system", content: `[Dusk Dice]\nRolls: ${turn * 37 % 100}` }, ...out.slice(u)]; }
       return inj.finalRequest(out, "model"); };
     if (sc.aux) { const ax = await api.rep([{ role: "system", content: "기억 분석 지시" }, { role: "user", content: "분석해" }], "submodel"); await inj.finalRequest(ax, "submodel"); }
+    if (sc.cachePoint) { req[0] = { ...req[0], cachePoint: true }; const la = req.findLastIndex((m) => m.role === "assistant"); if (la >= 0) req[la] = { ...req[la], cachePoint: true }; }   // 리스 프리셋 캐시 지점(Claude)
     const raw = [...req, ...(sc.prefill ? [{ role: "assistant", content: "<thinking>" }] : []), ...(sc.afterPrefill ? [{ role: "system", content: sc.afterPrefill(turn) }] : [])];
     let out = await hooks(req);
     // 12-10 신고 #148: Gemini로 바꿨을 때 끝이 model이면 400. Dusk 없이 보낸 요청(raw)은 user로 끝나는데 Dusk를 거친 요청이 model로 끝나면 기록
+    if (sc.cachePoint) { const want = req.filter((m) => m.cachePoint).map((m) => String(m.content).slice(0, 40)), got = out.filter((m) => m.cachePoint).map((m) => String(m.content).slice(0, 40)); if (JSON.stringify(want) !== JSON.stringify(got)) (rows.cpLost ??= []).push(turn); }
     for (const hz of [false, true]) if (endsModel(out, hz) && !endsModel(raw, hz)) (rows.endModel ??= []).push(`${turn}${hz ? "h" : ""}`);
 
     if (ev.retryOut) { const o2 = await hooks(out); if (JSON.stringify(o2.map((m) => [m.role, m.content])) !== JSON.stringify(out.map((m) => [m.role, m.content]))) { const A = out.map((m) => m.role + ":" + String(typeof m.content === "string" ? m.content : "[arr]").slice(0, 60).replace(/\n/g, "⏎")), B = o2.map((m) => m.role + ":" + String(typeof m.content === "string" ? m.content : "[arr]").slice(0, 60).replace(/\n/g, "⏎")); if (process.env.RDIFF) console.log("FIRST\n" + A.join("\n") + "\nRETRY\n" + B.join("\n")); rows.push({ turn, pct: -1, brk: true, at: "재시도 요청이 첫 시도와 다름" }); } out = o2; }
@@ -149,6 +151,8 @@ export const SCENARIOS = {
   contWiki4: { model: G4, wikiPos: "end", turns: 12, at: { 8: { cont: true } } }, contPost4: { model: G4, turns: 12, postHistory: () => "<Rules>\n" + "출력 규칙 ".repeat(120) + "\n</Rules>", at: { 8: { cont: true } } },
   preSys4: { model: G4, prefill: true, afterPrefill: () => "프리필 뒤 지침: " + "형식 ".repeat(60) }, preSys3: { model: G3, prefill: true, afterPrefill: () => "프리필 뒤 지침: " + "형식 ".repeat(60) },
   preSysVar4: { model: G4, prefill: true, afterPrefill: (t) => `프리필 뒤 상태 ${t}: ` + "형식 ".repeat(60) }, preSysVar3h: { model: G3, hoist: true, prefill: true, afterPrefill: (t) => `프리필 뒤 상태 ${t}: ` + "형식 ".repeat(60) },
+  claudeCP: { model: "claude-sonnet-4.5", cachePoint: true }, claudeCPwiki: { model: "claude-sonnet-4.5", cachePoint: true, wikiPos: "afterSystem", wikiEvery: 2 }, claudeCPpost: { model: "claude-sonnet-4.5", cachePoint: true, depth0: true, postHistory: (t) => `상태 ${t} ` + "값 ".repeat(200) },
+  gptCP: { model: "gpt-5", cachePoint: true, frontVar: true }, claudeCPcut: { model: "claude-sonnet-4.5", cachePoint: true, limit: 8000, turns: 30 },
   regenD0_4: { model: G4, depth0: true, turns: 12, at: { 8: { regen: true } } },
   regenVar4: { model: G4, frontVar: true, choices: true, turns: 12, at: { 8: { regen: true } } },
   wrapBigVar4off: { model: G4, wrap: true, postHistory: (t) => `현재 상태 ${t} ` + Array.from({ length: 900 }, (_, k) => `값${k}-${t}`).join(" ") },
@@ -191,6 +195,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SCENARIOS);
   for (const n of names) { const rows = await run(SCENARIOS[n]); const bad = rows.filter((r) => r.brk);
     console.log(`${bad.length ? "✖" : "✔"} ${n.padEnd(12)} ${rows.map((r) => (r.brk ? `[${r.pct}]` : r.pct)).join(" ")}`);
+    if (rows.cpLost?.length) console.log(`    ✖ 캐시 지점(cachePoint) 사라짐: 턴 ${rows.cpLost.join(", ")}`);
     if (rows.endModel?.length) console.log(`    ✖ 끝이 model(Gemini 400): 턴 ${rows.endModel.join(", ")}`);
     for (const r of bad) console.log(`    턴 ${r.turn} ${r.pct}%${r.g4miss ? ` (Gemini 4: 갈라진 뒤 ${r.tailTok}토큰 > 2050)` : ""}  …${r.at}…`); }
 }

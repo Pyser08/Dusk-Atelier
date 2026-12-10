@@ -1,3 +1,8 @@
+## [v2.4.17 + 장기기억 1.3.16] 12-10 루네 점검 캐시 근거 · 전체 점검 (fix/rune-doctor-cache)
+- 루네: cacheDiagOf에 verdict(engine/cacheview verdict) 추가 → runedoctorextra가 기록마다 '판정 …'과 업체 쪽(model) 2번 이상이면 한 줄 안내. engine/runedoctor 지침: 판정 model·provider·cold면 actions 금지, 요약에 없는 일반 지식은 sure high 금지. data/runedoctor apply·undo → logEvent('루네 점검'), hub 진단에 rune(되돌리기 목록 최근 6).
+- 전체 점검: 캐시 시뮬 141개 — 2턴째부터 아침과 같음(새 깨짐 없음). 새 시나리오 claudeCP*·gptCP(리스 cachePoint 유지 확인, 맞춤 켬/끔 비교: 단순 경우 77 vs 82%(§ 머리말 길이), 앞쪽 바뀌는 글 있으면 켬이 훨씬 좋음). sim 옵션 fitOff. npm test 2787 통과.
+- #149(⚡ 박스 끄기 토글)은 1.3.14에 이미 있어 done.
+
 ## [장기기억 1.3.15] 12-10 신고 #147 — 캐시 맞춤은 판정 없이 토글만 (fix/report-147-fit)
 - 사용자 결정: 모델 판정 코드로 켜고 끄지 않는다. 토글('Gemini 캐시 맞춤', dusk-cache-fit)이 켜져 있으면 모든 모델·모든 채팅에서 첫 요청부터 맞춤. data/gemtail fitNow = fit, 요청 기록 기능 없는 호스트도 맞춤(usable 검사는 권한 묻기·판정에만). memoryinject 하이파 분리도 토글만.
 - 원인(#147): Copilot 경유 gemini-4-carbon 채팅에서 6번 모두 moved=false(판정 실패 추정) → 대화 중간 위키 칸(11번째)이 바뀔 때마다 0%. 5·6번째는 앞부분 100% 같은데 0% → Copilot 쪽.

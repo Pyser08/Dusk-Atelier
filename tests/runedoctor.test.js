@@ -58,3 +58,17 @@ test("장기기억 연결 모듈의 허용 설정 목록이 본체 목록과 같
   assert.deepEqual([...new Set(list)].sort(), Object.keys(DUSK_SETTINGS).sort());
   assert.ok(!/from "\.\.\/engine\/runedoctor\.js"/.test(src));
 });
+import { cacheDiagOf } from "../src/data/cacheview.js";
+import { createDoctorExtra } from "../src/data/runedoctorextra.js";
+import { doctorMessages } from "../src/engine/runedoctor.js";
+test("12-10 신고 #147: 앞부분이 이어졌는데 캐시 0이면 '업체 쪽' 판정을 루네에게 넘기고, 지침은 그때 설정 고치기를 막는다", async () => {
+  const d = { diff: { ratio: 1, tokRatio: 0.98, sysSame: true, cfgSame: true, msgs: [75, 77], where: "" }, info: { host: "api.individual.githubcopilot.com" } };
+  const recs = [5, 6].map((n) => ({ id: "r" + n, at: 1e6 + n, n, model: "gemini-4-carbon", input: 19000, cached: 0, gap: 70e3 }));
+  const o = cacheDiagOf(recs[0], d); assert.equal(o.verdict, "model"); assert.match(o.why, /서버 쪽/);
+  const keep = globalThis.__duskCacheDiag; globalThis.__duskCacheDiag = () => recs.map((r) => cacheDiagOf(r, d));
+  try {
+    const ex = createDoctorExtra({ getCurrentCharacterIndex: async () => -1, pluginStorage: { getItem: async () => null } }, { store: { getIndex: async () => ({ settings: {} }) } }, null);
+    const x = await ex.get(); assert.ok(x.other.some((l) => /업체·서버 쪽/.test(l)), x.other.join("\n")); assert.match(x.extra["최근 캐시 기록(⚡ 상자)"][0], /판정 model/);
+  } finally { globalThis.__duskCacheDiag = keep; }
+  const sys = doctorMessages("요약", { focus: "cache" })[0].content; assert.match(sys, /판정이 model/); assert.match(sys, /sure를 high로 하지 마/);
+});

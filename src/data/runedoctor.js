@@ -4,6 +4,8 @@ import { buildSnapshot, doctorMessages, parseDoctor, describeAction, loreApply, 
 import { runAITask } from "../engine/runai.js";
 import { pickForStage } from "./modelhub.js";
 import { logModel, usageIn } from "../engine/gemtail.js";
+// memlog.js를 가져오면 공유 모듈이 되어 옛 본체에서 장기기억이 깨진다 → 전역 기록 통로를 직접 쓴다(장기기억이 없으면 조용히 넘어감)
+const logEvent = (e) => { try { return globalThis.__duskMemLogAll?.instance?.add?.(e) ?? null; } catch { return null; } };
 
 const UNDO_KEY = "dusk.rune.doctorUndo", UNDO_MAX = 30;
 const DB_KEYS = ["modules", "enabledModules", "personas", "plugins", "temperature", "maxContext", "maxResponse", "frequencyPenalty", "PresensePenalty", "seperateModelsForAxModels", "seperateModels", "selectedPersona"];
@@ -91,7 +93,8 @@ export function createRuneDoctor(api, { env = () => ({}), log = () => {}, run = 
     return { item: mods[mi]?.[key]?.[r.index], write: async (next) => { const fresh = (await api.getDatabase(["modules"]))?.modules ?? mods, j = fresh.findIndex((m) => m.id === r.owner); const m = { ...fresh[j] }; m[key] = [...(m[key] ?? [])]; m[key][r.index] = next; const all = [...fresh]; all[j] = m; await api.setDatabaseLite({ modules: all }); } };
   }
   const sigOf = (r, item) => (r.kind === "lore" ? fingerprint([item?.comment, item?.content]) : fingerprint([item?.comment, item?.in, item?.out]));
-  async function apply(card) {
+  async function apply(card) { const res = await applyRaw(card); logEvent({ area: "루네 점검", title: `적용: ${res.desc}`.slice(0, 160) }); return res; }
+  async function applyRaw(card) {
     const a = card.action, desc = card.text ?? describeAction(a, refs, labels), at = Date.now();
     if (a.type === "dusk") {
       const ex = globalThis.__duskDoctorExtra; if (!ex?.setSetting) throw new Error("장기기억 애드온이 켜져 있어야 Dusk 설정을 고칠 수 있어요.");
@@ -115,7 +118,8 @@ export function createRuneDoctor(api, { env = () => ({}), log = () => {}, run = 
     return { ok: true, desc };
   }
   // 가장 최근 적용부터 되돌린다(지금 값이 적용한 값 그대로일 때만)
-  async function undo(index = -1) {
+  async function undo(index = -1) { const res = await undoRaw(index); logEvent({ area: "루네 점검", title: `되돌림: ${res.desc}`.slice(0, 160) }); return res; }
+  async function undoRaw(index = -1) {
     const l = await loadUndo(); if (!l.length) throw new Error("되돌릴 게 없어요.");
     const k = index < 0 ? l.length - 1 : index, u = l[k]; if (!u) throw new Error("되돌릴 게 없어요.");
     if (u.type === "dusk") await globalThis.__duskDoctorExtra?.setSetting?.(u.path, u.before);
