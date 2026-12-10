@@ -278,5 +278,5 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
     return r.data?.i ?? null;
   }
   const onReports = (f) => { subs.add(f); return () => subs.delete(f); };
-  return { url, installId, statsOn, setStats, pingSoon, buildReport, sendReport, sendShot, myReports, checkReports, markSeen, onReports, configured: async () => !!(await url()) || !!(await url(true)) };
+  return { url, installId, statsOn, setStats, pingSoon, buildReport, sendReport, sendShot, myReports, checkReports, markSeen, onReports, addonList, risu: () => risuVersion?.() ?? "", configured: async () => !!(await url()) || !!(await url(true)) };
 }

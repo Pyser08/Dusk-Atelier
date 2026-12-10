@@ -159,9 +159,9 @@ export const holderHtml = (id, rec = null, diff = null) => `\n\n<div class="${ho
 export { inner as cacheInner };
 
 // 12-07 루네 답 칸(판정별 색). verdict: normal·setting·unknown·bug, sent: 신고 번호
-export function runeOutHtml({ text = "", verdict = "", title = "", sent = null, note = "", busy = false } = {}) {
+export function runeOutHtml({ text = "", verdict = "", title = "", sent = null, note = "", busy = false, fixId = "" } = {}) {
   const C = { normal: ["#48bb78", "72,187,120", "정상이에요"], setting: ["#e0b050", "224,176,80", "설정으로 고칠 수 있어요"], unknown: ["#9d99c1", "157,153,193", "판단하기 어려워요"], bug: ["#e06c75", "224,108,117", "Dusk 쪽 문제 같아요"] }[verdict] ?? ["#9d99c1", "157,153,193", ""];
   if (busy) return `<div style="margin-top:8px;padding:8px 11px;border-radius:12px;background:rgba(157,153,193,.1);font-size:12.5px;opacity:.8">루네가 기록장을 넘겨 보는 중이에요…</div>`;
   const tail = sent ? `<div style="margin-top:5px;font-size:11.5px;opacity:.75">설정으로 못 고치는 문제라 버그 신고를 자동으로 보냈어요(#${esc(sent)}). 설정 → 버그 신고에서 답을 볼 수 있어요.</div>` : note ? `<div style="margin-top:5px;font-size:11.5px;opacity:.75">${esc(note)}</div>` : "";
-  return `<div style="margin-top:8px;padding:9px 11px;border-radius:12px;border:1px solid rgba(${C[1]},.35);background:rgba(${C[1]},.1);font-size:12.5px;line-height:1.55;word-break:keep-all"><div style="font-weight:800;color:${C[0]};margin-bottom:3px">🔍 루네 · ${esc(title || C[2])}</div><div style="white-space:pre-wrap">${esc(text)}</div>${tail}</div>`;
+  return `<div style="margin-top:8px;padding:9px 11px;border-radius:12px;border:1px solid rgba(${C[1]},.35);background:rgba(${C[1]},.1);font-size:12.5px;line-height:1.55;word-break:keep-all"><div style="font-weight:800;color:${C[0]};margin-bottom:3px">🔍 루네 · ${esc(title || C[2])}</div><div style="white-space:pre-wrap">${esc(text)}</div>${tail}${fixId ? `<button type="button" data-dusk-rune-fix="${esc(fixId)}" style="margin-top:7px;padding:5px 11px;border-radius:999px;border:1px solid rgba(${C[1]},.5);background:rgba(${C[1]},.16);color:inherit;font:inherit;font-size:12px;font-weight:700;cursor:pointer">🛠 루네에게 고쳐 달라기</button>` : ""}</div>`;
 }

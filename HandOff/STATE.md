@@ -1,3 +1,12 @@
+## [커밋만 · 배포 대기] 12-10 루네 점검 + 캐시 맞춤 토글 (fix/report-143-diag, v2.4.16 + 장기기억 1.3.13)
+- 사용자 결정: 고치는 범위 = 설정·켜고 끄기(글 내용 X), 입구 = ⚡ 캐시 상자·장기기억 홈·실패 기록·신고 창(분석/제보 선택), 볼 수 있는 최대 범위.
+- engine/runedoctor.js(순수: buildSnapshot 번호표 L/R/M·키 가림·예산 26k자 / doctorMessages / parseDoctor·checkAction 허용 동작만 / loreToggle(enabled:false + 키 비우고 extentions.dusk_off에 원래 값) · regexToggle(type 앞 'dusk_off:') / describeAction),
+  data/runedoctor.js(본체: 모으기 — getDatabase 허용 키·캐릭터·채팅·요청 기록 칸 구조·generationInfo, 장기기억 통로 globalThis.__duskDoctorExtra / 적용: 새로 읽고 지문 확인 후 씀 / 되돌리기 dusk.rune.doctorUndo 30개),
+  data/runedoctorextra.js(장기기억: 기억 상태·캐시 기록 요약·설정 고치기 — 본체 모듈 import 안 함, 허용 목록은 시험으로 본체와 맞춤), ui/screens/runedoctor.js(창), ctx.openRuneDoctor.
+- 입구: 신고 창 '루네가 먼저 분석'(정리를 신고 글에 붙임) · 장기기억 홈 도구 '루네 점검' · 실패 기록 카드 '루네에게 묻기'(오류 알림 '이유 보기'가 이 카드로) · ⚡ 상자 이유 답 아래 '루네에게 고쳐 달라기'(data/cacheview openDoctor).
+- 캐시 맞춤 토글: 장기기억 홈 기억 옵션 'Gemini 캐시 맞춤'(guidesui cacheFitRow, 저장값 dusk-cache-fit — 고급 도구 스위치와 같음). 루네도 cache.fit로 켜고 끔.
+- 시험: tests/runedoctor.test.js 6. 화면 연기 시험은 이 서버에 브라우저가 없어 못 돌림 — 맥에서 확인 필요. 안내서 memory.html '루네 점검'·캐시 맞춤 스위치.
+
 ## [커밋만] 12-10 플러그인이 못 읽는 리스 설정 (fix/report-143-diag)
 - 리스 getDatabase는 허용 키만 준다(allowedDbKeys: characters·modules·enabledModules·personas·plugins·pluginCustomStorage·temperature·maxContext·maxResponse·penalties·seperateModels·customCSS·guiHTML·selectedPersona 등). aiModel·botPresets(프리셋)·systemRoleReplacement·presetRegex·API 설정은 못 읽음.
 - 그래서 2.4.15의 #141 출력량 prefillOk(aiModel)·#132~ endSafe(systemRoleReplacement)는 실제로 동작 안 함 → prefillOk는 채팅 마지막 응답 generationInfo.model(/claude/)로 고침(본체 data/outlen). endSafe는 못 읽어 그대로(캐시 맞춤이 켜지면 Dusk 글이 user라 400은 그쪽에서 막힘).

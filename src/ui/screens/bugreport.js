@@ -7,14 +7,15 @@ import { packShot, SHOT_LIMIT } from '../shotpack.js';
 export const SUGGEST_TAG = "[기능 건의] ";
 export const tagReport = (kind, text) => (kind === "idea" ? SUGGEST_TAG : "") + String(text ?? "");
 
-export async function openBugReport(ctx) {
+export async function openBugReport(ctx, { text: preset = "" } = {}) {
   const hub = ctx.hub;
   if (!hub || !(await hub.configured())) { ctx.toast("신고·건의 서버가 아직 준비되지 않았어요. GitHub 이슈로 알려 주세요.", { seconds: 6 }); return null; }
   return modal(ctx.win, (done) => {
     let kind = "bug";
     const PH = { bug: "무엇을 하다가 어떤 일이 있었나요? (예: 장기기억 탭을 열면 빈 화면이 떠요)", idea: "있으면 좋겠는 기능이나 바뀌면 좋겠는 점을 적어 주세요 (예: 로어북 여러 개에 확률을 한 번에 넣고 싶어요)" };
-    const text = h("textarea", { class: "rb-input", rows: 6, placeholder: PH.bug, style: "width:100%;flex:none;min-height:8em", "data-autofocus": true });   // 신고 #108: 글자 크게·키보드로 창이 낮아지면 세로 flex에서 입력칸만 0으로 줄었다
-    const kindSeg = segmented([["bug", "버그 신고"], ["idea", "기능 건의"]], kind, (v) => { kind = v; text.placeholder = PH[v]; withLogs.checked = v === "bug"; }, "보낼 종류");
+    const text = h("textarea", { class: "rb-input", rows: 6, placeholder: PH.bug, style: "width:100%;flex:none;min-height:8em", "data-autofocus": true });
+    if (preset) text.value = preset;   // 신고 #108: 글자 크게·키보드로 창이 낮아지면 세로 flex에서 입력칸만 0으로 줄었다
+    const kindSeg = segmented([["bug", "버그 신고"], ["idea", "기능 건의"]], kind, (v) => { kind = v; text.placeholder = PH[v]; withLogs.checked = v === "bug"; if (runeRow) runeRow.hidden = v !== "bug"; }, "보낼 종류");
     const contact = h("input", { class: "rb-input", placeholder: "연락받을 곳 (선택 · 아카 닉네임, 디스코드 등)", style: "width:100%;flex:none" });
     const withLogs = h("input", { type: "checkbox", checked: true });
     const preview = h("pre", { class: "rb-muted", style: "display:none;max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-all;font-size:11px;margin:0;padding:10px 12px;border-radius:8px;background:rgba(127,127,127,.12)" });
@@ -55,11 +56,15 @@ export async function openBugReport(ctx) {
         sendBtn.remove();
       } catch (e) { sendBtn.disabled = false; status.replaceChildren(note("err", e?.message ?? String(e))); }
     } });
+    // 12-10 루네 점검(사용자 요청: 신고 창에서 분석할지 제보할지 고르게): 보내기 전에 루네가 리스·Dusk 상태를 보고 원인과 고칠 것을 알려 준다.
+    // 고쳐지면 신고할 필요가 없고, 그래도 신고하면 루네 정리를 글 끝에 붙인다
+    const runeBtn = ctx.openRuneDoctor ? btn("루네가 먼저 분석", { onClick: () => ctx.openRuneDoctor({ focus: "report", question: text.value.trim(), title: "루네 점검 · 신고 전에", onReport: (t) => { text.value = [text.value.trim(), "", t].filter((x, i) => x || i === 1).join("\n").trim(); status.replaceChildren(note("info", "루네 정리를 신고 글 끝에 붙였어요. 확인하고 보내 주세요.")); } }) }) : null;
+    const runeRow = runeBtn ? h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, runeBtn, h("small", { class: "rb-muted" }, "보내기 전에 루네가 설정·로어북·요청 기록을 보고 원인을 찾아요. 설정으로 고칠 수 있으면 바로 고칠 수 있어요.")) : null;
     return h("div", { class: "rb-dialog", role: "dialog", "aria-label": "버그 신고 · 기능 건의", style: "max-width:560px;display:flex;flex-direction:column;gap:10px" },
       h("h3", { class: "rb-h3" }, "버그 신고 · 기능 건의"),
       h("p", { class: "rb-muted", style: "margin:0" }, "개발자 서버로 바로 보내요. 대화 내용·봇·API 키는 보내지 않고, 키처럼 보이는 글은 가려요."),
       h("p", { class: "rb-muted", style: "margin:0" }, "보낸 뒤 아카에 다른 내용 없이 #(번호)만 적어 리폿했다고 남겨 주시면, 해결한 뒤 연락받을 수 있어요. 번호는 보내면 알려 드려요."),
-      kindSeg, text, shotRow, contact,
+      kindSeg, text, runeRow, shotRow, contact,
       h("label", { style: "display:flex;gap:8px;align-items:center" }, withLogs, h("span", null, "버전·애드온·환경과 최근 오류·실패 기록, 동작 기록, 모델 설정 요약(키·주소 제외)을 함께 보내기 (원인 찾기에 큰 도움이 돼요)")),
       preview, status,
       h("div", { class: "btns" }, showBtn, btn("닫기", { onClick: () => done(null) }), sendBtn));

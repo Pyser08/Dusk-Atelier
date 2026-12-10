@@ -51,6 +51,14 @@ export function romanceRow(idx, save) {
     h("span", { style: "display:flex;gap:14px;flex-wrap:wrap;margin-top:8px" }, ...[["hetero", "이성애"], ["gl", "GL (여-여)"], ["bl", "BL (남-남)"]].map(([k, l]) => h("label", { style: "display:inline-flex;align-items:center;gap:6px", "data-romance": k }, sw(k, l), h("span", null, l))))));
 }
 
+// 12-10 캐시 맞춤 켜고 끄기(사용자 요청): 예전엔 고급 → 도구의 '비교 시험용'에 숨어 있었다. 같은 저장값(dusk-cache-fit)
+export function cacheFitRow(ctx) {
+  const V = () => ctx?.memory?.cacheView; if (!V()?.setFit) return null;
+  return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "Gemini 캐시 맞춤"),
+    h("small", null, "켜면 Gemini로 보낼 때 매 턴 바뀌는 Dusk 글(기억·위키 등)을 캐시가 이어지는 자리로 옮겨요. 끄면 글 자리를 전혀 바꾸지 않고 재기만 해요(다음 요청부터). 캐시가 이상하면 꺼 보고 ⚡ 상자의 캐시 비율을 비교해 보세요.")),
+  switchEl(V().fitOn?.() !== false, { label: "Gemini 캐시 맞춤", onChange: (v, el) => { setSwitch(el, v); V()?.setFit?.(v).then(() => ctx.toast?.(v ? "다음 요청부터 캐시에 맞춰 보내요" : "다음 요청부터 글 자리를 바꾸지 않아요")).catch(() => {}); } }));
+}
+
 // 12-01 Gemini 4 이어붙이기(기본 켬)
 export function appendRow(idx, save) {
   const on = idx.settings?.inject?.appendCache !== false;

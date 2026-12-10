@@ -680,6 +680,8 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
   const ctx = {
     api,
     reportBell: bell,
+    // 12-10 루네 점검 창(본체). 장기기억 화면·⚡ 상자·실패 기록·신고 창에서 연다
+    openRuneDoctor: (o) => import('./screens/runedoctor.js').then((m) => m.openRuneDoctor(ctx, o)),
     confirmAnywhere,
     dialogAnywhere,
     // 홈이 검색 칸(기능 찾기)을 자기 자리에 붙인다

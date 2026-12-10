@@ -40,7 +40,7 @@ export async function openFailLog(ctx, { focus = null } = {}) {
       h("p", { class: "rb-flog-why" }, e.why),
       e.fallback ? h("p", { class: "rb-flog-fb" }, `대신: ${e.fallback}`) : null,
       h("p", { class: "rb-flog-todo" }, `해 볼 일: ${e.todo}`),
-      h("div", { class: "rb-flog-acts" }, btn("내용 복사", { size: "sm", onClick: () => copy(userText(e), "내용") })),
+      h("div", { class: "rb-flog-acts" }, ctx.openRuneDoctor ? btn("루네에게 묻기", { size: "sm", onClick: () => ctx.openRuneDoctor({ focus: "error", question: `이 실패가 왜 났고 어떻게 고치나요? · ${e.area} · ${e.title}`, context: rep, title: "루네 점검 · 실패 기록", auto: true }).catch(() => {}) }) : null, btn("내용 복사", { size: "sm", onClick: () => copy(userText(e), "내용") })),   // 12-10 루네 점검
       h("details", { class: "rb-flog-rep", ...(open ? { open: true } : {}) }, h("summary", null, "제보용 자세히"),
         h("pre", { class: "rb-flog-pre" }, rep),
         h("div", { class: "rb-flog-acts" }, btn("제보용 복사", { size: "sm", kind: "primary", onClick: () => copy(rep, "제보용 내용") }))));
