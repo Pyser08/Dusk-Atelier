@@ -8,7 +8,7 @@ const quiet = async (f) => { const l = console.log; console.log = () => {}; try 
 const CASES = { base3: [0, 85], base4: [0, 85], hoist4: [0, 85], depthLore4: [0, 85], frontVar4h: [0, 85], choices4: [0, 85], reload4: [0, 85], gap4: [0, 85], same4: [0, 85], depth0_4h: [0, 85], cut4: [2, 85], combo4: [4, 85], risuCut4: [4, 80], postVar4: [4, 70], wikiStay3h: [0, 70],
   retry4: [0, 85], retry3: [1, 85], wikiGap4: [0, 85], coldStatic4: [1, 80], alt4: [0, 85], prefill4: [1, 85],
   bigPostVar4: [0, 90], smallPost4: [0, 85], trailNL4: [0, 85], aux4: [0, 85], oneOff4: [0, 85], bigDepth0_4: [0, 85],
-  wrap4: [0, 85], wrapRegen4: [0, 85], wrapPost4: [1, 85], wrapBigVar4: [0, 90], wrapBigVarPre4: [0, 90], wrapBigVar4off: [99, 40], regenPost4: [1, 85], regenPost4noOL: [1, 85],
+  wrap4: [0, 85], wrapRegen4: [0, 85], wrapPost4: [1, 85], wrapBigVar4: [0, 90], wrapBigVarPre4: [0, 90], wrapBigVar4off: [99, 40], custom3h: [0, 85], custom4h: [0, 85], regenPost4: [1, 85], regenPost4noOL: [1, 85],
   group4: [1, 85], hypa4: [1, 85], claude4: [0, 85], swipe4: [0, 85], editPrevAi4: [0, 85] };   // 7차: 그룹 채팅·하이파·Claude 전환·스와이프·이미 보낸 응답 고치기   // 6차: 감싸개 + 내 말 뒤 큰 바뀌는 글(올리기 기본 켬)·프리필   // 5차: 내 말 뒤 큰 바뀌는 칸(Gemini 4 끝 2천 토큰 규칙)·작은 고정 지침·글 끝 줄바꿈·보조 호출·한 턴 다른 모델   // 12-10 4차: 재시도·위키 빠진 턴·쉰 뒤 고정 지침·두 채팅·프리필   // wikiStay3h: 이어붙이기 끈 Gemini 3 + system 모으는 연결, 위키가 오래 같다가 바뀜
 for (const [name, [allowed, minAvg]] of Object.entries(CASES)) {
   test(`캐시 시뮬 ${name}: 예상 밖 깨짐 ${allowed}번 이하`, async () => {

@@ -3,7 +3,10 @@
 import { parseRequest, diffParsed, diffHoisted, layoutOf } from "../engine/reqdiff.js";
 import { breakMap } from "../engine/cachebreak.js";
 import { createVolatile, shiftVolatile, keyedLoreKeys } from "../engine/volatile.js";
-const GEN4_RE = /(^|\/)gemini-4|hydrogen|argon|carbon|neon/i;
+// 12-10 캐시 안 됨: 리스는 커스텀 API면 응답 모델을 'custom-gemini-…'로 적는데, 예전 판정(/(^|\/)gemini/)은 앞에 글이 붙으면 Gemini로 못 봐
+// 캐시 맞춤이 꺼졌다(요청 기록 권한이 없으면 영영, 있어도 새로고침마다 처음 두 턴). 이름 어디에 있든·밑줄 구분(vertex_gemini_3_pro)도 알아본다. gemma는 뺀다
+const GEN4_RE = /gemini[-_ ]?4|hydrogen|argon|carbon|neon/i;
+export const isGeminiName = (m) => { const s = String(m ?? ""); return (/gemini/i.test(s) && !/gemma/i.test(s)) || GEN4_RE.test(s); };
 import { fitGemini, readLogs, needleOf, wikiStay, withDuskSent, addLayout, msgModelOf, PROVIDER_PLUGIN_RE } from "../engine/gemtail.js";
 import { keepSent, recordSent, sentToJSON, sentFromJSON } from "../engine/keepsent.js";   // 12-01 태그 무관한 보낸 글 유지(태그 목록식 선택지 옮기기는 없앰)
 import { appendLedger, createLedger, isGen4, ledgerToJSON, ledgerFromJSON } from "../engine/appendledger.js";
@@ -82,7 +85,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     const gm = msgModelOf(chat); if (!gm?.model) return;
     if (gm.plugin) st.viaPlugin = true;
     if (st.gemini !== null && !st.viaPlugin && !st.fromMsg) return;   // 리스 직결은 요청 기록 판정이 우선
-    st.gemini = /(^|\/)gemini/i.test(gm.model) || GEN4_RE.test(gm.model); st.model = gm.model; st.fromMsg = true;   // 프로바이더 안에서 모델을 바꿔도 따라간다
+    st.gemini = isGeminiName(gm.model); st.model = gm.model; st.fromMsg = true;   // 프로바이더 안에서 모델을 바꿔도 따라간다
     if (gm.plugin) { st.native = false; st.router = false; }
   }
 

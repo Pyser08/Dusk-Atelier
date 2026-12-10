@@ -11,7 +11,7 @@ export const TEXT_PAGE = { width: 595.28, height: 841.89, margin: 10, fontSize: 
 import { estimateTokens } from "./tokens.js";
 
 // Gemini 3 계열(3, 3.1, 3.5, 3.x flash·lite·pro). 2.5와 4(hydrogen·argon·carbon·neon 포함)는 아니다
-export const isGem3 = (model) => { const m = String(model ?? "").toLowerCase(); return /(^|[\/\s:_-])gemini-3(?=[.\-_]|$)/.test(m) && !/gemini-4|hydrogen|argon|carbon|neon/.test(m); };
+export const isGem3 = (model) => { const m = String(model ?? "").toLowerCase(); return /gemini[-_ ]?3(?=[.\-_ ]|$)/.test(m) && !/gemini[-_ ]?4|hydrogen|argon|carbon|neon/.test(m); };   // 12-10: custom-gemini-3·vertex_gemini_3_pro 도
 
 const TAG = { system: "system", user: "user", assistant: "char" };
 export const serialize = (list) => list.map((m) => { const t = TAG[m.role] ?? "system"; return `<${t}>\n${m.content}\n</${t}>`; }).join("\n");
