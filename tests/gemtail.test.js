@@ -40,37 +40,37 @@ function host({ grant = true, url = G, logs = true, bard = true } = {}) {
   return h;
 }
 test("Gemini면 두 번째 요청부터 자동, 권한은 한 번만, 실제 캐시 토큰을 기록", async () => {
-  const h = host(); assert.equal(await h.turn(), "system"); for (let i = 0; i < 4; i++) assert.equal(await h.turn(), "user");
+  const h = host(); for (let i = 0; i < 5; i++) assert.equal(await h.turn(), "user");   // 12-10 #147: 판정 없이 첫 요청부터
   assert.equal(h.asks, 1); { const r = await h.g.read("c", h.t - 60e3); assert.deepEqual([r.gemini, r.cached, r.input, r.diff], [true, 80, 100, null]); } assert.ok(h.reads <= 3, `읽기 ${h.reads}`);
 });
-test("Claude·OpenAI면 그대로, 채팅마다 따로, 모델을 바꾸면 따라간다", async () => {
-  const h = host({ url: "https://api.anthropic.com/v1/messages" }); for (let i = 0; i < 3; i++) assert.equal(await h.turn(), "system");
-  const g = host(); await g.turn(); assert.equal(await g.turn(), "user"); assert.equal(await g.turn({}, "다른 채팅"), "system");
-  const s = host(); await s.turn(); assert.equal(await s.turn(), "user"); s.url = "https://api.anthropic.com/v1/messages"; let last; for (let i = 0; i < 9; i++) last = await s.turn(); assert.equal(last, "system");
+test("12-10 #147: 토글이 켜져 있으면 모델 판정 없이 Claude·다른 채팅·모델을 바꿔도 맞춘다", async () => {
+  const h = host({ url: "https://api.anthropic.com/v1/messages" }); for (let i = 0; i < 3; i++) assert.equal(await h.turn(), "user");
+  const g = host(); await g.turn(); assert.equal(await g.turn(), "user"); assert.equal(await g.turn({}, "다른 채팅"), "user");
+  const s = host(); await s.turn(); s.url = "https://api.anthropic.com/v1/messages"; let last; for (let i = 0; i < 9; i++) last = await s.turn(); assert.equal(last, "user");
 });
-test("거절·기능 없음·리스 기존 연결·오류면 요청 그대로", async () => {
-  const no = host({ grant: false }); for (let i = 0; i < 3; i++) assert.equal(await no.turn(), "system"); assert.equal(no.asks, 1); assert.equal(no.reads, 0);
-  const none = host({ logs: false }); await none.turn(); assert.equal(await none.turn(), "system"); assert.equal(none.asks, 0);
+test("거절·기능 없음·리스 기존 연결·오류여도 토글대로 맞춘다", async () => {
+  const no = host({ grant: false }); for (let i = 0; i < 3; i++) assert.equal(await no.turn(), "user"); assert.equal(no.asks, 1); assert.equal(no.reads, 0);
+  const none = host({ logs: false }); await none.turn(); assert.equal(await none.turn(), "user"); assert.equal(none.asks, 0);
   const classic = host({ bard: false }); await classic.turn(); assert.equal(await classic.turn(), "user", "일반 연결도 맞춘다(12-01)"); assert.equal(classic.asks, 1);
   const preset = host({ bard: false }); await preset.turn({ useModelPreset: true }); assert.equal(await preset.turn({ useModelPreset: true }), "user");
-  const bad = host(); bad.api.getFetchLogs = async () => { throw new Error("x"); }; await bad.turn(); assert.equal(await bad.turn(), "system");
+  const bad = host(); bad.api.getFetchLogs = async () => { throw new Error("x"); }; await bad.turn(); assert.equal(await bad.turn(), "user");
 });
 test("권한 창이 열려 있거나 기록이 늦어도 요청을 오래 막지 않는다", async () => {
-  const h = host({ grant: () => new Promise(() => {}) }); assert.equal(await h.turn(), "system"); assert.equal(await h.turn(), "system");
-  const slow = host(); await slow.turn(); slow.api.getFetchLogs = () => new Promise(() => {}); const t0 = Date.now(); assert.equal(await slow.turn(), "system"); assert.ok(Date.now() - t0 < 2500);
+  const h = host({ grant: () => new Promise(() => {}) }); assert.equal(await h.turn(), "user"); assert.equal(await h.turn(), "user");
+  const slow = host(); await slow.turn(); slow.api.getFetchLogs = () => new Promise(() => {}); const t0 = Date.now(); assert.equal(await slow.turn(), "user"); assert.ok(Date.now() - t0 < 2500);
   const t1 = Date.now(); for (let i = 0; i < 4; i++) await slow.turn(); assert.ok(Date.now() - t1 < 500, "한 번 늦으면 다음부터는 기다리지 않는다");
 });
 import { createMemoryInjector } from "../src/data/memoryinject.js";
 import { createMemoryStore } from "../src/data/memorystore.js";
-test("주입기: 두 번째 요청부터 기억이 맨 뒤 user 글로, 저장 데이터는 그대로, 다시 불려도 기억은 하나", async () => {
+test("주입기: 첫 요청부터 기억이 맨 뒤 user 글로, 저장 데이터는 그대로, 다시 불려도 기억은 하나", async () => {
   const msgs = []; for (let i = 0; i < 40; i++) msgs.push({ role: i % 2 ? "char" : "user", data: `별일 없는 이야기 ${i}번째` }); msgs.push({ role: "user", data: "이야기 4번째 뭐였지?" });
   const m = new Map(), chat = { id: "t", message: msgs }, before = JSON.stringify(chat); let sent = [];
   const api = { bardWiki: { getDocuments() {} }, requestPluginPermission: async () => true, getFetchLogs: async () => sent, getDatabase: async () => ({}), pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } }, getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c", name: "봇" }), getChatFromIndex: async () => chat };
   const store = createMemoryStore(api); await store.updateFolder("c", "t", (f) => { f.cursor = { at: 39 }; f.scenes.push({ id: "s", at: 2, sum: "장면", facts: [], who: [], when: "2023-05-01" }); });
   const inj = createMemoryInjector(api, { store, log: () => {} }), base = [S("본문"), ...msgs.map((x) => (x.role === "user" ? U(x.data) : A(x.data)))];
-  const one = await inj.beforeRequest(base, "model"); assert.equal(one.at(-1).role, "system"); assert.ok(one.at(-1).content.startsWith("[Dusk Memory"));
+  const one = await inj.beforeRequest(base, "model"); assert.equal(one.at(-1).role, "user"); assert.ok(one.at(-1).content.includes("[Dusk Memory"), "12-10 #147: 첫 요청부터 맞춤");
   sent = [{ url: G, body: JSON.stringify(one), response: "", timestamp: Date.now() }]; await new Promise((r) => setTimeout(r, 5));
-  const two = await inj.beforeRequest(base, "model"); assert.equal(two.at(-1).role, "user"); assert.equal(two.at(-1).content, tagged("note", one.at(-1).content) + "\n" + LAYOUT);
+  const two = await inj.beforeRequest(base, "model"); assert.equal(two.at(-1).role, "user"); assert.equal(two.at(-1).content, one.at(-1).content); assert.ok(two.at(-1).content.endsWith(LAYOUT));
   const again = await inj.beforeRequest(two, "model"); assert.equal(again.filter((x) => x.content.includes("[Dusk Memory")).length, 1); assert.equal(again.length, two.length);
   assert.equal(JSON.stringify(chat), before); assert.equal((await inj.beforeRequest(base, "submodel")), base);
 });
@@ -102,10 +102,10 @@ test("실패 뒤 다시 불려도 위키·기억이 하나씩이고 빈 껍데�
   const make = (m, w) => fitGemini(insertBlock(untail(replaceWikiMarker(m, w)), MEM, "end")), one = make(hist(3), W(1)), two = make(one, W(1)), gone = make(one, "");
   assert.deepEqual(two, one); assert.ok(!gone.some((x) => x.content.includes("RISUPOT") || x.content.trim() === TAIL_MARK.trim())); assert.equal(gone.filter((x) => x.content.includes("[Dusk Memory")).length, 1); assert.equal(gone.filter((x) => x.content === "U3").length, 1);
 });
-test("기억이 없어도 Gemini로 확인되면 위키를 옮기고, Claude면 그대로", async () => {
-  for (const [url, moved] of [[G, true], ["https://api.anthropic.com/v1/messages", false]]) {
+test("기억이 없어도 위키를 옮긴다(12-10: Claude도 토글대로)", async () => {
+  for (const [url, moved] of [[G, true], ["https://api.anthropic.com/v1/messages", true]]) {   // 12-10 #147: 판정 없이 토글만
     const h = host({ url }); let got = null; h.g.setOnSent((x) => { got = x; }); const m = replaceWikiMarker(hist(3), W(1));
-    assert.equal(await h.g.track(m, {}, "c"), m); await new Promise((r) => setTimeout(r, 1));
+    assert.notEqual(await h.g.track(m, {}, "c"), m); await new Promise((r) => setTimeout(r, 1));
     h.sent = [{ url, body: JSON.stringify(m), response: '{"promptTokenCount":10}', timestamp: h.t + 1 }]; await h.g.read("c", got.sentAt, got.needle); h.t += 6e4;
     assert.equal((await h.g.track(m, {}, "c")) === m, !moved, url);
   }
@@ -175,7 +175,7 @@ test("새로고침 대비: Gemini 판정·이어붙이기 기록을 채팅별로
   assert.notDeepEqual(fitted, req(), "첫 인스턴스는 맞춤"); await new Promise((r) => setTimeout(r, 900));
   const e = JSON.parse(kv.get("dusk-cache-ledger")).chats.c; assert.equal(e.gemini, true); assert.match(e.model, /gemini-4/); assert.ok(e.ledger && Array.isArray(e.ledger.order));
   const b = mk(); assert.notDeepEqual(await b.apply(req(), {}, "c"), req(), "새로고침 뒤 첫 요청부터 맞춤");
-  assert.deepEqual(await mk().apply(req(), {}, "다른 채팅"), req(), "다른 채팅은 그대로");
+  assert.notDeepEqual(await mk().apply(req(), {}, "다른 채팅"), req(), "12-10 #147: 처음 보는 채팅도 맞춤");
 });
 test("안 바뀌는 위키는 5턴째부터 원래 자리, 바뀌면 다시 뒤로", async () => {
   const { wikiStay, STABLE_RUN } = await import("../src/engine/gemtail.js");

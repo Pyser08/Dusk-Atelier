@@ -70,5 +70,5 @@ test("응답 메시지의 모델 이름으로 첫 요청부터 맞추고, 보조
   assert.equal(g.geminiFor("c", yumi), true);
   // 프로바이더 안에서 Claude로 바꾸면 따라간다
   const claude = { message: [{ role: "char", data: "답", generationInfo: { model: "pluginmodel:::[PM] claude-opus-5-5 (Anthropic)" } }] };
-  t += 60e3; await g.apply(req(), claude, "c"); assert.equal(got.moved, false, "Gemini가 아니면 원래 순서");
+  t += 60e3; await g.apply(req(), claude, "c"); assert.equal(got.moved, true, "12-10 #147: 판정 없이 토글대로 — Claude로 바꿔도 맞춤");
 });

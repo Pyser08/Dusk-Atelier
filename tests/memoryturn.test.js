@@ -84,6 +84,7 @@ function harness({ model = {} } = {}) {
     }
   };
   const mem = createMemory(api, { potLibrary: LIB });
+  mem.injector?.gemTail?.setFit?.(false);   // 12-10 #147: 캐시 맞춤은 판정 없이 토글만 → 이 시험은 기억 글 내용만 보므로 끈다
   const say = async (user, turnKey, { requestOnly = false } = {}) => {
     chat.message.push({ role: "user", data: user, chatId: "u" + chat.message.length });
     const req = [{ role: "system", content: "샬레 세계관" }, ...chat.message.slice(-7).map((x) => ({ role: x.role === "char" ? "assistant" : "user", content: x.data }))];  // 실제 리스 요청처럼 최근 대화가 같이 들어간다

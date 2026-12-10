@@ -116,7 +116,9 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       st.appendInfo = { on: false, lift: st.liftWhy }; return r.messages; };
   }
   const fellBack = (st) => (st.fbUntil ?? 0) > (st.n ?? 0);
-  const fitNow = (st) => fit && st.gemini && !fellBack(st);
+  // 12-10 신고 #147(사용자 결정): 캐시 맞춤은 모델 판정 없이 토글(기억 옵션 'Gemini 캐시 맞춤')만 따른다. 켜져 있으면 늘 맞춘다.
+  // 예전엔 Gemini로 확인돼야만 켜서, 이름을 모르는 연결(Copilot·플러그인 별칭 등)은 매 턴 원래 순서로 나가 위키·기억 칸이 바뀔 때마다 캐시가 깨졌다
+  const fitNow = () => fit;
   // 12-06 첫 요청부터 PDF(사용자 기준: 첫 실행부터 입력이 줄어야 성공): 아직 판정 전인 채팅은 가장 최근에 확인한 모델(LAST_FRESH 안)로 미리 본다(PDF만 — 캐시 맞춤 순서는 원래대로 판정 뒤).
   // 틀렸으면(다른 모델로 바꿈) 그 응답 기록을 읽을 때 PDF가 안 실린 걸 보고 그 채팅은 끈다.
   const LAST = "dusk-cache-lastmodel", LAST_FRESH = 12 * 3600e3; let last = null, lastLoad = null;
@@ -191,10 +193,10 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   // 기억이 들어간 최종 요청 → 필요하면 바꾼 사본
   async function apply(messages, chat, key, { dropped = 0, lore = [], append = true, pdf = false, liftPost = false } = {}) {
     try {
-      if (!usable(chat)) return messages;
+      // 12-10 #147: 요청 기록 기능이 없는 호스트도 토글대로 맞춘다(기록은 재기에만 쓴다)
       const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); fromMsg(st, chat);
-      if (allowed === null) ask();
-      else if (allowed && st.sentAt) {
+      if (allowed === null && usable()) ask();
+      else if (allowed && usable() && st.sentAt) {
         if (st.gemini === null && (st.misses ?? 0) < 3) {
           let t; const late = await Promise.race([check(st, st.sentAt).then(() => false), new Promise((r) => { t = setTimeout(() => r(true), WAIT); })]); clearTimeout(t);
           st.misses = st.gemini === null ? (late ? 3 : (st.misses ?? 0) + 1) : 0;   // 기록이 늦거나 계속 없으면 이 채팅은 더 기다리지 않는다(12-07 채팅별 — 예전엔 한 채팅이 늦으면 모든 채팅이 판정을 멈춤)
@@ -213,11 +215,10 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   // 기억이 아직 없는 요청: 캐시 상자가 보이게 표시해 두고, Gemini로 확인됐으면 기억이 있는 턴과 똑같이 맞춘다(턴마다 모양이 달라지지 않게)
   function track(messages, chat, key, { lore = [], append = true, pdf = false, liftPost = false } = {}) {
     try {
-      if (!usable(chat)) return messages;
       const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); fromMsg(st, chat);
       // 12-07 새로고침 뒤 첫 요청: 저장된 판정·이어붙이기 기록을 먼저 읽는다(예전엔 안 기다려 그 턴은 원래 순서로 나가 캐시가 두 번 깨졌다)
       if (!st.restored) return (async () => { await ready(); await restore(st, key); return track(messages, chat, key, { lore, append, pdf, liftPost }); })().catch(() => messages);
-      if (allowed === null) ask();
+      if (allowed === null && usable()) ask();
       else if (allowed && st.sentAt && st.gemini === null && (st.misses ?? 0) < 3) check(st, st.sentAt).then(() => { st.misses = st.gemini === null ? (st.misses ?? 0) + 1 : 0; }).catch(() => {});   // 신고 #54: 기억 없는 요청도 판정(기다리지 않음, 다음 턴부터 적용)
       const fitted = shape(st, messages, key, lore, append, !(pdf && !st.pdfBlocked && !msgModelOf(chat)?.plugin), liftPost, chat);
       const needle = needleOf(messages);   // 12-07 말이 없어도(그림만 등) 맞춤은 그대로 — 예전엔 원본을 보내 그 턴 순서·layout이 바뀌어 캐시가 깨졌다
