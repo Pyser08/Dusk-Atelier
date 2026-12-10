@@ -1,4 +1,4 @@
-## [커밋만 · 배포 대기] 12-10 '2.4.9 이후 캐시 안 됨' 원인 + #143 · 캐시 신고 진단 (fix/report-143-diag, v2.4.16 + 장기기억 1.3.13로 버전 올려 둠)
+## [배포함 v2.4.16 + 장기기억 1.3.13] 12-10 '2.4.9 이후 캐시 안 됨' 원인 + #143 · 캐시 신고 진단 (fix/report-143-diag, v2.4.16 + 장기기억 1.3.13로 버전 올려 둠)
 - ★ 원인: 2.4.9 fromMsg(응답 generationInfo.model로 Gemini 판정)가 커스텀 API의 'custom-gemini-…'(리스 getGenerationModelString: reverse_proxy → 'custom-'+모델)를 /(^|\/)gemini/로 못 알아보고 gemini=false로 확정 → 캐시 맞춤 꺼짐(요청 기록 권한 없으면 영영, 있으면 새로고침마다 첫 두 턴). 시뮬 custom3h·4h(기록 없음): 고치기 전 41%→10%, 고친 뒤 94~100%. 판정을 이름 어디든(밑줄 vertex_gemini_3_pro·gemma 제외)으로: data/gemtail isGeminiName·GEN4_RE, appendledger isGen4, gempdf isGem3, engine/gemtail readLogs(본체).
 - 참고: 타사 '캐시 감시관 안쨩'(BBsouS) 분석 — 캐시 보정(기본 꺼짐)을 켜면 Dusk와 맨 뒤 훅 자리다툼·이중 재배치. 끈 상태는 요청·글을 안 바꿈. 배울 점: generationInfo.maxContext·inputTokens로 리스 최대 컨텍스트 미리 알기(우리는 사후 감지), 조금 바뀌는 큰 글 동결+차이만 꼬리, 깨진 줄 → 로어북 이름.
 - #143 원문 회상 임베딩: splitText가 글자 수로 잘라 이모지 반쪽(UTF-16)이 갈라짐 → Voyage 400 반복. 반쪽 사이 피함(rawrecall) + 보내기 전 정리(engine/embed buildRequest wellFormed, data/embed 옛 본체 대비).
