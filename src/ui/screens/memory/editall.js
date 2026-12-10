@@ -173,7 +173,8 @@ export async function openEditAll(ctx, M, cur, opts = {}) {
           save(cat.key, `${cat.label} 지움`, (fo) => { if (!deleteRow(fo, cat.key, row.id)) return { ok: false, why: "지우려던 항목이 그 사이 바뀌었어요." }; }); } }, "✕") : null),
       open ? formOf(cat, row, false) : null);
   };
-  const addEl = (cat) => cat.shape === "single" || String(cat.key).startsWith("wiki.") ? null :   // 12-10 위키 문서는 인물 위키 화면에서 더한다 st.editing === `${cat.key}|new` ? h("div", { class: "rb-ea-row open" }, formOf(cat, null, true)) : h("button", { type: "button", class: "rb-ea-add", onClick: () => { st.editing = `${cat.key}|new`; paint(); } }, `+ ${cat.label} 더하기`);
+  // 12-10 위키 문서는 인물 위키 화면에서 더한다(위키 규칙에 맞는 모양이 필요)
+  const addEl = (cat) => cat.shape === "single" || String(cat.key).startsWith("wiki.") ? null : st.editing === `${cat.key}|new` ? h("div", { class: "rb-ea-row open" }, formOf(cat, null, true)) : h("button", { type: "button", class: "rb-ea-add", onClick: () => { st.editing = `${cat.key}|new`; paint(); } }, `+ ${cat.label} 더하기`);
 
   function catPage() {
     const cat = cats().find((c) => c.key === st.cat) ?? cats()[0]; if (!cat) return [h("div", { class: "rb-ea-empty" }, "고칠 기록이 없어요.")];
