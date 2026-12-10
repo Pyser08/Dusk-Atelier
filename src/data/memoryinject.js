@@ -78,6 +78,17 @@ const cap30 = (m) => { while (m.size > 30) m.delete(m.keys().next().value); };
 const trimMemo = new Map();   // 신고 #50 B1: 채팅 → { until, limit } (시간 제한에 걸린 경계의 확인 개수)
 export const NOTES_HEAD = "[Dusk Memory — scene notes]";
 export const HELD_KEY = "dusk-trim-held", LEARN_MIN = 2000, STORY_SAVE_MAX = 200000;   // 12-10 자른 경계 저장 · 배울 수 있는 가장 작은 한도(설정 최소값과 같음)
+// Gemini 본문으로 바꿨을 때 마지막 칸이 model인지: 맨 앞 system들은 시스템 지시로 빠지고, 그 뒤 system은 user로 들어간다(리스·컵케이크). 빈 글은 빠진다
+export function endsModel(list) {
+  let lead = true, last = "";
+  for (const m of list ?? []) {
+    if (m?.role === "system" && lead) continue; lead = false;
+    const has = typeof m?.content === "string" ? !!m.content.trim() : Array.isArray(m?.content) ? m.content.length > 0 : false;
+    if (!has && !m?.multimodals?.length) continue;
+    last = m.role === "assistant" || m.role === "model" ? "model" : "user";
+  }
+  return last === "model";
+}
 export function createMemoryInjector(api, { store, prep = null, storyNow = null, onRequest = null, embedder = null, rerank = null, log = (...a) => console.log("[Dusk 기억]", ...a) } = {}) {
   let last = null, mode = "none";
   const gemTail = createGemTail(api, { log, onStuck: (key, tok) => logEvent({ kind: "info", area: "Gemini 캐시", title: `내 말 뒤에 매 턴 바뀌는 큰 글(약 ${tok.toLocaleString()}토큰)이 있어 Gemini 4 캐시가 매 턴 안 맞아요`, detail: { 고치기: "장기 기억 홈 옵션의 ‘Gemini 4: 내 말 뒤 바뀌는 글 앞으로’를 켜거나, 프리셋에서 그 로어북을 내 말 앞(깊이 1 이상)으로 옮겨 주세요", 채팅: key } }) });   // 11-30 RisuBard 모델 프리셋 Gemini 캐시 맞춤
@@ -237,6 +248,18 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   let fitJob = null, finalOn = false, appendOn = true, pdfOn = false, liftPostOn = false;
   // 12-10 신고 #132·#134·#135: 리스 '시스템 역할 바꾸기'(systemRoleReplacement)를 assistant로 둔 사람은 맨 앞이 아닌 system 칸이 assistant가 된다 →
   // 내 말 뒤에 둔 기억 블록(기본 '맨 뒤')이 assistant가 되어 요청이 assistant로 끝나 Gemini가 400(Dusk를 끄면 그 칸이 없어 통과). 그때는 내 말 뒤 system 칸을 user로
+  // 12-10 신고 #148: 마지막 응답 뒤에 칸이 붙은 요청(이어쓰기 + 깊이 0 로어북 등)에서 캐시 맞춤이 그 칸을 내 말 앞으로 옮겨 요청이 assistant로 끝났다(Gemini 400 'ending with a model turn').
+  // 원래 요청은 model로 안 끝났는데 Dusk를 거친 요청이 끝나면, 원래 마지막 응답 뒤에 있던 글을 끝에 한 번 더 둔다(그 턴만 두 번 들어감)
+  function endKeep(src, out) {
+    try {
+      if (!Array.isArray(src) || !Array.isArray(out) || !endsModel(out) || endsModel(src)) return out;
+      const la = src.findLastIndex((m) => m?.role === "assistant" || m?.role === "model");
+      const tail = src.slice(la + 1).filter((m) => typeof m?.content === "string" && m.content.trim()).map((m) => ({ role: "user", content: m.content }));
+      if (!tail.length) return out;
+      log("요청 끝이 응답이 되어 원래 끝 글을 다시 붙였어요", tail.length);
+      return [...out, ...tail];
+    } catch { return out; }
+  }
   let srr = { at: -Infinity, v: "" };
   async function sysRole() { if (Date.now() - srr.at < 10e3) return srr.v; let v = ""; try { v = String((await api.getDatabase?.(["systemRoleReplacement"]))?.systemRoleReplacement ?? ""); } catch { v = ""; } srr = { at: Date.now(), v }; return v; }
   async function endSafe(list) {
@@ -245,9 +268,9 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (u < 0 || !list.slice(u + 1).some((m) => m?.role === "system")) return list;
     return list.map((m, i) => (i > u && m?.role === "system" ? { ...m, role: "user" } : m));
   }
-  const runFit = async (j, list) => { await gemTail.ready(); const fk = `${j.cur.character.chaId}|${chatKeyOf(j.cur.chat, j.cur.ti ?? 0)}`;
+  const runFit = async (j, list) => { await gemTail.ready(); const fk = `${j.cur.character.chaId}|${chatKeyOf(j.cur.chat, j.cur.ti ?? 0)}`; const src = list;
     if (gemTail.fitOn?.() !== false && gemTail.geminiFor?.(fk, j.cur.chat)) { try { list = (await cacheLayout.apply(list, { splitOnly: true }))?.messages ?? list; } catch (e) { log("하이파 분리 건너뜀", e?.message ?? e); } }
-    return gemTail[j.kind](list, j.cur.chat, fk, { ...j.opts, append: appendOn, pdf: pdfOn, liftPost: liftPostOn, lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? [])] }); };
+    return endKeep(src, await gemTail[j.kind](list, j.cur.chat, fk, { ...j.opts, append: appendOn, pdf: pdfOn, liftPost: liftPostOn, lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? [])] })); };
   const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts }; if (finalOn) { fitJob = j; return list; } return Promise.resolve(runFit(j, list)).then(endSafe); };
   async function finalRequest(messages, type) {
     const j = fitJob; if (!j || (type && type !== "model")) return messages;

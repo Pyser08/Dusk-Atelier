@@ -31,3 +31,9 @@ test("캐시 시뮬 wrapBigVar4off: 옮기기 설정이 꺼져 있으면(기본)
   const rows = await quiet(() => run(SCENARIOS.wrapBigVar4off)); assert.ok(rows.stuck.length >= 10, rows.stuck.join(","));
   const on = await quiet(() => run(SCENARIOS.wrapBigVar4)); assert.equal(on.stuck.length, 0);
 });
+test("12-10 신고 #148: Dusk 없이 user로 끝나는 요청을 Dusk가 assistant로 끝나게 만들지 않는다(이어쓰기·프리필 뒤 지침, Gemini 400)", async () => {
+  for (const name of ["contD0_4", "contD0_3", "contD0_4h", "contWiki4", "preSys4", "preSysVar4", "preSysVar3h", "regenD0_4", "prefill4", "wrapBigVarPre4"]) {
+    const rows = await quiet(() => run(SCENARIOS[name])); assert.deepEqual(rows.endModel ?? [], [], `${name}: 턴 ${(rows.endModel ?? []).join(",")}`);
+  }
+  const pv = await quiet(() => run(SCENARIOS.preSysVar4)); assert.ok(pv.slice(-3).every((r) => r.pct >= 85 && !r.brk), pv.map((r) => r.pct).join(" "));
+});

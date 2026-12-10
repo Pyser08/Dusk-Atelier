@@ -59,6 +59,14 @@ export function cacheFitRow(ctx) {
   switchEl(V().fitOn?.() !== false, { label: "Gemini 캐시 맞춤", onChange: (v, el) => { setSwitch(el, v); V()?.setFit?.(v).then(() => ctx.toast?.(v ? "다음 요청부터 캐시에 맞춰 보내요" : "다음 요청부터 글 자리를 바꾸지 않아요")).catch(() => {}); } }));
 }
 
+// 12-10 신고 #146: 응답 아래 ⚡ 캐시·비용 상자 보이기(기본 켬). 끄면 상자와 캐시 깨짐 알림만 숨기고 기록·캐시 맞춤은 그대로
+export function cacheBoxRow(ctx) {
+  const V = () => ctx?.memory?.cacheView; if (!V()?.setBox) return null;
+  return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "응답 아래 ⚡ 캐시·비용 상자"),
+    h("small", null, "응답마다 아래에 캐시 비율·비용 상자를 붙여요. 끄면 상자와 ‘캐시가 이어지지 않았어요’ 알림이 안 떠요. 캐시 맞춤과 기록은 그대로라 장기 기억 → 전체 기록에서 볼 수 있어요. 이미 그려진 응답은 다시 그릴 때 사라져요.")),
+  switchEl(V().boxOn?.() !== false, { label: "응답 아래 캐시·비용 상자", onChange: (v, el) => { setSwitch(el, v); V()?.setBox?.(v).then(() => ctx.toast?.(v ? "응답 아래에 캐시 상자를 보여요" : "캐시 상자를 숨겼어요")).catch(() => {}); } }));
+}
+
 // 12-01 Gemini 4 이어붙이기(기본 켬)
 export function appendRow(idx, save) {
   const on = idx.settings?.inject?.appendCache !== false;

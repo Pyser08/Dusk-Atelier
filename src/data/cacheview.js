@@ -5,12 +5,12 @@ import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
 import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cachePct, recReport, pdfSavedTok, UNREAD_WHY, runeOutHtml, diffLines } from "../engine/cacheview.js";
 import { priceFor, costOf } from "../engine/costcalc.js";
 import { pluginModel, msgModelOf } from "../engine/gemtail.js";
-export const CACHE_LOG_KEY = "dusk-cache-log", ALERT_KEY = "dusk.ui.cacheAlert", FIT_KEY = "dusk-cache-fit";
+export const CACHE_LOG_KEY = "dusk-cache-log", ALERT_KEY = "dusk.ui.cacheAlert", FIT_KEY = "dusk-cache-fit", BOX_KEY = "dusk.ui.cacheBox";   // 12-10 신고 #146: 응답 아래 상자 보이기(기본 켬)
 const MAX = 200, RETRY = [0, 1500, 3500, 7000, 12000, 20000];   // 12-06 리스 기록은 최근 20개뿐 → 보조 호출에 밀리기 전에 일찍·자주
 export function createCacheView(api, { tail, ensureDoc = async () => null, notify = () => {}, onRecord = null, quietMs = 2000, retry = RETRY, log = () => {}, openDoctor = null, prices = null, copy = null, say = null, diagnose = null } = {}) {   // diagnose(rec, diff): 12-07 루네 이유 정리 · prices(): 가격표(12-01 비용 표시), copy(text): 복사
   const boxes = createBoxPlacer(api);   // 12-09 신고 #119: 봇 패널 안으로 들어가지 않게
   const diffs = new Map();   // 달라진 글 조각은 저장하지 않고 켜 둔 동안만
-  let recs = [], pending = null, timer = null, saving = null, on = false, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set();
+  let recs = [], pending = null, timer = null, saving = null, on = false, show = true, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set();
   const save = () => { clearTimeout(saving); saving = setTimeout(() => { Promise.resolve(api.pluginStorage.setItem(CACHE_LOG_KEY, JSON.stringify({ v: 1, recs }))).catch((e) => log("캐시 기록 저장 실패", e?.message ?? e)); }, 600); };
   const sleep = (ms) => new Promise((r) => { const t = setTimeout(() => { waits.delete(t); r(); }, ms); waits.add(t); });
   function sent({ key, sentAt, n, dropped = 0, moved = false, forcedOff = false, fallback = 0, wikiKept = false, newVol = 0, volN = 0, needle = "", append = null }) {
@@ -33,7 +33,7 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
       recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save();
       try { onRecord?.(rec, cacheText(rec)); } catch { /* 기록만 실패 */ }
       await fill(rec);
-      if (isMiss(rec) && (await alertOn())) Promise.resolve(notify(`이번 응답은 ${cachePct(rec)}%만 캐시에서 왔어요. 장기 기억 → 전체 기록에서 볼 수 있어요.`)).catch((e) => log("캐시 알림 실패", e?.message ?? e));
+      if (show && isMiss(rec) && (await alertOn())) Promise.resolve(notify(`이번 응답은 ${cachePct(rec)}%만 캐시에서 왔어요. 장기 기억 → 전체 기록에서 볼 수 있어요.`)).catch((e) => log("캐시 알림 실패", e?.message ?? e));
       noRead = 0;
       return;
     }
@@ -51,6 +51,7 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
   // 이미 그려진 응답의 빈 자리를 채운다(메인 화면 권한이 없으면 다음에 그릴 때 보인다). 리스바드는 클래스에 x-risu-를 붙인다
   async function fill(rec) {
     // 12-06 화면이 아직 빈 자리를 안 그렸으면(출력 훅보다 그리기가 먼저 끝난 경우) 잠깐씩 다시 찾는다
+    if (!show) return;   // 상자를 숨겼으면 기록만(전체 기록·신고 진단엔 남는다)
     try { const d = await ensureDoc(); if (!d) return; const c = holderClass(rec.id);
       for (const ms of [0, 600, 1500, 3000]) { if (ms) await sleep(ms); if (!on) return; const el = await d.querySelector(`.${c}, .x-risu-${c}`); if (el) { await el.setInnerHTML(cacheInner(rec, diffs.get(rec.id))); await wire(rec); return; } }
       log("⚡ 상자: 응답 화면에 상자 자리가 없어 못 붙였어요(채팅을 다시 열면 보여요)"); }
@@ -106,7 +107,7 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
   }
   async function onDisplay(text) {
     try {
-      if (typeof text !== "string" || text.includes('x-dusk="cache"')) return text;
+      if (!show || typeof text !== "string" || text.includes('x-dusk="cache"')) return text;
       const rec = matchRecord(recs, text); if (rec) { setTimeout(() => { if (on) wire(rec); }, 400); return boxes.place(text, holderHtml(rec.id, rec, diffs.get(rec.id))); }
       return pending?.head && matchRecord([pending], text) ? boxes.place(text, holderHtml(pending.id)) : text;
     } catch { return text; }
@@ -115,6 +116,7 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
     on = true;
     try { const raw = await api.pluginStorage.getItem(CACHE_LOG_KEY), v = typeof raw === "string" ? JSON.parse(raw) : raw; if (Array.isArray(v?.recs)) recs = [...v.recs, ...recs]; } catch { /* 처음 */ }
     try { tail.setFit?.((await api.pluginStorage.getItem(FIT_KEY)) !== "off"); } catch { /* 켜진 채로 */ }
+    try { show = (await api.pluginStorage.getItem(BOX_KEY)) !== "off"; } catch { /* 보이는 채로 */ }
     tail.setOnSent(sent);
     await api.addRisuScriptHandler("output", onOutput); await api.addRisuScriptHandler("display", onDisplay);   // 코어의 로어북·주사위보다 늦게 달려 그 아래에 붙는다
   }
@@ -126,6 +128,7 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
   globalThis.__duskCacheDiag = () => recs.slice(-6).map((r) => cacheDiagOf(r, diffs.get(r.id)));
   return { start, stop, sent, onOutput, onDisplay, list: () => recs.filter((r) => !r.unread), detail: (id) => diffs.get(id) ?? null, fitOn: () => tail.fitOn?.() !== false,
     async setFit(v) { tail.setFit?.(v); await api.pluginStorage.setItem(FIT_KEY, v ? "on" : "off"); },
+    boxOn: () => show, async setBox(v) { show = !!v; await api.pluginStorage.setItem(BOX_KEY, show ? "on" : "off"); },
     report: (withText = false, max = 12) => reportText(recs.filter((r) => !r.unread).slice(-max).map((r) => [r, diffs.get(r.id) ?? null]), { withText, fit: tail.fitOn?.() !== false }), denied: () => tail.denied?.() === true, needed: () => typeof api.bardWiki?.getDocuments === "function" };
 }
 
