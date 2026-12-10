@@ -20,15 +20,16 @@ const textKey = (m) => `${m.role[0]}#${hash(String(m.content ?? ""))}`;
 export function createLedger({ maxChars = 90000 } = {}) { return { first: null, firstT: null, order: [], blocks: new Map(), maxChars, statics: new Set(), byText: new Map(), cells: new Map() }; }
 // 대화 뒤의 큰 고정 지침(프리셋 Feedback·Tags 등): 직전 요청에도 글자까지 같게 있던 것만 대화 앞(대화 감싸개 여는 칸 앞)으로 한 번만 옮긴다.
 // 갈라진 뒤에 남는 글을 감싸개·내 말 정도로 줄이려는 것(12-01 실측: 남은 글 3,365토큰 대부분이 고정 지침). 글은 빼지 않는다.
-export const STATIC_MIN = 400, STATIC_RUN = 3, STATIC_FLAP = 2;
+export const STATIC_MIN = 400, STATIC_RUN = 3, STATIC_FLAP = 2, POST_MIN_TOK = 1500;   // POST_MIN_TOK: 내 말 뒤 칸을 기억할 최소 토큰(Gemini 4가 봐주는 끝 약 2,050에서 내 말 등의 몫을 남김)
+const estTok = (t) => { let n = 0; for (const c of String(t)) n += c.charCodeAt(0) > 0x2e80 ? 1 : 0.28; return n; };   // 대략(한글 1자 ≈ 1토큰)
 const WRAP = /^\s*<\/?[^<>\n]{1,40}>|<\/?[^<>\n]{1,40}>\s*$/;   // 감싸개를 여닫는 태그가 붙은 칸은 옮기면 구조가 깨진다(12-01 실측: </Others Info> Note)
 // 같은 이름 태그로 열고 닫는 블록(<Rules>…</Rules>) — 통째로 옮겨도 감싸개 구조가 안 깨진다
 const selfWrapped = (t) => /^\s*<([A-Za-z][\w:.-]{0,38})(?:\s[^<>\n]{0,80})?>[\s\S]*<\/\1\s*>\s*$/.test(String(t ?? ""));
 const tagCell = (m) => m?.role === "user" && typeof m.content === "string" && /^\s*<[^<>]{1,40}>\s*$/.test(m.content);
-const clear = (L, first, firstT = null) => { L.turn = null; L.first = first; L.firstT = firstT; L.order = []; L.blocks = new Map(); L.byText = new Map(); L.cells = new Map(); };
+const clear = (L, first, firstT = null) => { L.turn = null; L.first = first; L.firstT = firstT; L.order = []; L.blocks = new Map(); L.byText = new Map(); L.cells = new Map(); L.post = new Map(); };
 // 12-06 신고 #104-3: 그 턴 내 말 바로 앞에 보냈던 칸(프리셋 로어북 묶음 등 — 리스는 다음 턴엔 새 마지막 말 앞으로 옮긴다)을 보낸 그대로 기억했다가
 // 다음 턴부터 그 말 앞에 다시 넣는다 → 새 요청이 직전 요청을 그대로 품어 캐시가 이어진다
-const cellsLen = (L, cur) => [...(L.cells ?? new Map())].reduce((n, [k, v]) => n + (k === cur ? 0 : v.reduce((a, c) => a + String(c.content ?? "").length, 0)), 0);
+const cellsLen = (L, cur) => [...(L.cells ?? new Map()), ...(L.post ?? new Map())].reduce((n, [k, v]) => n + (k === cur ? 0 : v.reduce((a, c) => a + String(c.content ?? "").length, 0)), 0);   // 12-10: 내 말 뒤 칸(post)도 같은 한도
 export const CELL_MAX = 200000;
 const copyCell = (m) => ({ role: m.role, content: m.content });
 
@@ -57,7 +58,7 @@ export function appendLedger(messages, L, { cells = true } = {}) {
   const lu = list.findLastIndex((m) => m?.role === "user" && isChat(m)); if (lu < 0) return { messages: src, reset: false };
   const end = list.findLastIndex((m, i) => i < lu && isChat(m)); if (end < 0) return { messages: src, reset: false };
   const chatMsgs = list.filter((m, i) => i < lu && isChat(m)), chats = chatMsgs.map(keyOf), cur = keyOf(list[lu]), have = new Set(chats), haveT = new Set(chatMsgs.map(textKey));
-  L.byText ??= new Map(); L.cells ??= new Map(); if (!cells) L.cells.clear();
+  L.byText ??= new Map(); L.cells ??= new Map(); L.post ??= new Map(); if (!cells) { L.cells.clear(); L.post.clear(); }
   // 지난 턴 키(memo)를 못 찾으면 그 말의 글 내용 키로 찾는다. 찾으면 이번 memo 키로 옮겨 적는다
   const alias = new Map();   // 옛 키 → 이번 키
   // 12-09: 같은 말을 두 번 보내면("계속" 등) 이미 있는 옛 말의 기록을 새 말로 옮겨 장부가 매 턴 깨졌다 → 이번 요청에 없는 옛 키만, 아직 기록 없는 말로만 옮긴다
@@ -69,13 +70,14 @@ export function appendLedger(messages, L, { cells = true } = {}) {
   const firstSame = L.first === chats[0] || (L.firstT && L.firstT === (chatMsgs[0] ? textKey(chatMsgs[0]) : null));
   let lost = past.find((k) => !found(k));
   // 12-09: 지난 대화를 지운 경우(끝이든 중간이든) — 첫 대화가 같으면 못 찾는 말의 기록만 버리고 이어 간다(예전엔 통째로 새로 시작해 맨 앞 블럭부터 다시 깔려 그 턴 40%)
-  if (lost && firstSame) { const gone = past.filter((k) => !found(k)); for (const k of gone) { L.blocks.delete(k); L.cells.delete(k); L.byText.delete(k); } L.order = L.order.filter((k) => !gone.includes(k)); lost = undefined; }
+  if (lost && firstSame) { const gone = past.filter((k) => !found(k)); for (const k of gone) { L.blocks.delete(k); L.cells.delete(k); L.post.delete(k); L.byText.delete(k); } L.order = L.order.filter((k) => !gone.includes(k)); lost = undefined; }
   if (!firstSame || lost) { reset = L.order.length > 0; why = reset ? (!firstSame ? "첫 대화가 바뀜" : "지난 턴 말을 못 찾음") : ""; clear(L, chats[0], chatMsgs[0] ? textKey(chatMsgs[0]) : null); }
   else if (alias.size) {   // memo만 바뀐 경우: 기록을 새 키로
     L.order = L.order.map((k) => alias.get(k) ?? k);
     L.blocks = new Map([...L.blocks].map(([k, v]) => [alias.get(k) ?? k, v]));
     L.byText = new Map([...L.byText].map(([k, v]) => [alias.get(k) ?? k, v]));
     L.cells = new Map([...L.cells].map(([k, v]) => [alias.get(k) ?? k, v]));
+    L.post = new Map([...L.post].map(([k, v]) => [alias.get(k) ?? k, v]));
     if (L.first !== chats[0]) L.first = chats[0];
   }
   L.byText.set(cur, textKey(list[lu]));
@@ -98,7 +100,7 @@ export function appendLedger(messages, L, { cells = true } = {}) {
   };
   // 12-09 리롤: 같은 턴을 다시 보내면 방금 보낸 요청과 비교해 로어북 칸이 '고정 지침'으로 보여 대화 앞으로 옮겨졌다(그 턴·다음 턴 캐시가 깨짐)
   // → 고정 지침·뒤 칸 비교는 늘 '지난 턴' 기준: 턴이 시작될 때 찍어 둔 값을 리롤에도 그대로 쓴다
-  if (L.turn?.key !== cur) L.turn = { key: cur, statics: [...(L.statics ?? [])], after: L.after ?? null, runs: [...(L.runs ?? new Map())], moved: [...(L.moved ?? (L.runs ? [] : L.statics ?? []))], demote: L.demote ?? 0 };   // 예전 장부(옮긴 기록 없음): 예전 방식대로 지난 턴 지침은 옮긴 것으로
+  if (L.turn?.key !== cur) L.turn = { key: cur, postSig: L.turn?.postSigNow ?? L.postSig ?? null, statics: [...(L.statics ?? [])], after: L.after ?? null, runs: [...(L.runs ?? new Map())], moved: [...(L.moved ?? (L.runs ? [] : L.statics ?? []))], demote: L.demote ?? 0 };   // 예전 장부(옮긴 기록 없음): 예전 방식대로 지난 턴 지침은 옮긴 것으로
   const prevStatics = new Set(L.turn.statics), split = new Map();
   list.forEach((m, i) => { const p = parts(m, i); if (p) split.set(i, p); });
   // 12-10 캐시(시뮬 postVar): 대화 앞으로 옮긴 지침이 바뀌면(가끔 달라지는 프리셋 뒤 지침·켜졌다 꺼지는 로어북) 앞에서 빠지는 턴과 다시 옮기는 턴, 두 번 대화 전체가 깨졌다
@@ -121,6 +123,8 @@ export function appendLedger(messages, L, { cells = true } = {}) {
     return WRAP.test(m.content) ? null : ["", m.content];
   };
   const prevAfter = L.turn.after ? new Set(L.turn.after) : null;
+  // 12-10: 마지막 대화와 내 말 사이에 감싸개 태그(</Past conversations>·<Current Input> 등)가 있으면 내 말이 다음 턴에 대화 기록 안으로 옮겨져 직전 요청이 앞부분이 될 수 없다 → 내 말 뒤 칸 기억도 쓸모없음
+  const plainTail = list.slice(end + 1, lu).every((m) => m?.role === "user" && typeof m.content === "string" && !tagCell(m) && !(WRAP.test(m.content) && !selfWrapped(m.content)));
   L.after = list.filter((m, i) => i > end && i < lu && m?.role === "user" && typeof m.content === "string" && !isChat(m)).map((m) => m.content);
   const build = (moveSet) => {
     const lifts = new Map(); list.forEach((m, i) => { const p = liftOf(m, i, moveSet); if (p) lifts.set(i, p); });
@@ -133,6 +137,7 @@ export function appendLedger(messages, L, { cells = true } = {}) {
       // 지난 턴 칸을 다시 넣을 때, 그 뒤 고정 지침으로 대화 앞에 옮겨진 글은 빼서 두 번 들어가지 않게
       if (i < lu && isChat(m) && m.role === "user") { const b = L.blocks.get(keyOf(m)); if (b) out.push({ role: "user", content: b }); for (const c of L.cells.get(keyOf(m)) ?? []) if (!movedTexts.has(c.content)) out.push(copyCell(c)); }
       out.push(m);
+      if (i < lu && isChat(m) && m.role === "user") for (const c of L.post.get(keyOf(m)) ?? []) if (!movedTexts.has(c.content)) out.push(copyCell(c));   // 12-10: 그 턴 내 말 뒤에 보냈던 칸
       if (i === end) { if (block) out.push({ role: "user", content: block }); for (const [, p] of lifts) out.push({ role: "user", content: p[1] }); }
     });
     return out;
@@ -144,10 +149,10 @@ export function appendLedger(messages, L, { cells = true } = {}) {
   if (moving.size && lastRole(out) === "assistant" && lastRole(src) !== "assistant") {
     L.statics = prevStatics; L.moved = new Set();
     const safe = build(new Set());
-    if (cells) keepCells(L, cur, safe, list[end], list[lu], block);
+    if (cells) { keepCells(L, cur, safe, list[end], list[lu], block); keepPost(L, cur, safe, list[lu], plainTail); }
     return { messages: safe, reset, why };
   }
-  if (cells) keepCells(L, cur, out, list[end], list[lu], block);
+  if (cells) { keepCells(L, cur, out, list[end], list[lu], block); keepPost(L, cur, out, list[lu], plainTail); }
   return { messages: out, reset, why };
 }
 
@@ -160,12 +165,25 @@ function keepCells(L, cur, out, endMsg, luMsg, block) {
   for (const m of out.slice(a, u)) { if (m?.role !== "user" || typeof m.content !== "string" || (WRAP.test(m.content) && !selfWrapped(m.content)) || tagCell(m) || isChat(m)) break; cells.push(copyCell(m)); }
   if (cells.length) L.cells.set(cur, cells); else L.cells.delete(cur);
 }
+// 12-10 Gemini 4(시뮬 bigPostVar): 내 말 뒤에 매 턴 바뀌는 큰 user 칸(깊이 0 상태 로어북 등)이 있으면 직전 요청의 갈라진 뒤가 봐주는 끝(약 2천 토큰)을 넘어 매 턴 캐시 0이었다
+// → 그 턴 내 말 뒤에 보낸 일반 user 칸을 기억했다가 다음 턴부터 그 말 바로 뒤에 보낸 그대로 다시 넣는다(마지막 말 앞 칸 keepCells와 같은 방식·같은 한도). 감싸개 태그 칸은 빼고
+function keepPost(L, cur, out, luMsg, plain = true) {
+  const u = out.indexOf(luMsg); if (u < 0 || !plain) { L.post.delete(cur); if (L.turn) L.turn.postSigNow = null; return; }
+  const cells = out.slice(u + 1).filter((m) => m?.role === "user" && typeof m.content === "string" && m.content.trim() && !isChat(m) && !isTail(m) && !isBlock(m) && !tagCell(m) && !(WRAP.test(m.content) && !selfWrapped(m.content))).map(copyCell);
+  // 작거나(봐주는 끝 안) 매 턴 같은(고정 지침 → 대화 앞으로 옮김) 칸은 필요 없다 — 기억하면 같은 글이 대화 기록에 매 턴 쌓인다
+  const sig = cells.map((c) => c.content).join("\u0000"), prev = L.turn?.postSig ?? null;
+  if (L.turn) L.turn.postSigNow = sig; L.postSig = sig;   // 장부를 새로 시작하거나(turn 비움) 새로고침해도 지난 턴 값으로 비교
+  const need = cells.length && estTok(sig) >= POST_MIN_TOK && prev !== sig;   // 처음 본 턴도(다음 턴에 바로 필요)
+  if (need) L.post.set(cur, cells); else L.post.delete(cur);
+}
 // 새로고침 대비(12-01): 채팅별로 저장했다 되살린다. 모양이 이상하면 null(→ 새로 시작)
-export const ledgerToJSON = (L) => ({ v: 1, first: L.first, firstT: L.firstT ?? null, order: [...L.order], blocks: [...L.blocks], maxChars: L.maxChars, statics: [...(L.statics ?? [])], byText: [...(L.byText ?? [])], cells: [...(L.cells ?? new Map())], after: L.after ?? null, turn: L.turn ?? null, runs: [...(L.runs ?? new Map())], moved: [...(L.moved ?? [])], demote: L.demote ?? 0 });
+export const ledgerToJSON = (L) => ({ v: 1, first: L.first, firstT: L.firstT ?? null, order: [...L.order], blocks: [...L.blocks], maxChars: L.maxChars, statics: [...(L.statics ?? [])], byText: [...(L.byText ?? [])], cells: [...(L.cells ?? new Map())], after: L.after ?? null, turn: L.turn ?? null, runs: [...(L.runs ?? new Map())], moved: [...(L.moved ?? [])], demote: L.demote ?? 0, post: [...(L.post ?? new Map())], postSig: L.postSig ?? null });
 export function ledgerFromJSON(j) {
   if (!j || j.v !== 1 || !Array.isArray(j.order) || !Array.isArray(j.blocks)) return null;
   const ok = (a) => Array.isArray(a) && a.length === 2 && typeof a[0] === "string" && typeof a[1] === "string";
   if (!j.blocks.every(ok) || !j.order.every((k) => typeof k === "string")) return null;
   return { first: typeof j.first === "string" ? j.first : null, firstT: typeof j.firstT === "string" ? j.firstT : null, byText: new Map((Array.isArray(j.byText) ? j.byText : []).filter(ok)), order: j.order, blocks: new Map(j.blocks), maxChars: Number(j.maxChars) > 0 ? Number(j.maxChars) : 90000, statics: new Set((j.statics ?? []).filter((s) => typeof s === "string")), cells: new Map((Array.isArray(j.cells) ? j.cells : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Array.isArray(x[1]) && x[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string"))) , after: Array.isArray(j.after) ? j.after.filter((x) => typeof x === "string") : null, turn: j.turn && typeof j.turn.key === "string" && Array.isArray(j.turn.statics) ? { key: j.turn.key, statics: j.turn.statics.filter((x) => typeof x === "string"), after: Array.isArray(j.turn.after) ? j.turn.after.filter((x) => typeof x === "string") : null, runs: (Array.isArray(j.turn.runs) ? j.turn.runs : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isFinite(x[1])), moved: Array.isArray(j.turn.moved) ? j.turn.moved.filter((x) => typeof x === "string") : j.turn.statics.filter((x) => typeof x === "string"), demote: Number(j.turn.demote) || 0 } : null,
+    postSig: typeof j.postSig === "string" ? j.postSig : null,
+    post: new Map((Array.isArray(j.post) ? j.post : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Array.isArray(x[1]) && x[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string"))),
     ...(Array.isArray(j.runs) ? { runs: new Map(j.runs.filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isFinite(x[1]))), moved: new Set((Array.isArray(j.moved) ? j.moved : []).filter((x) => typeof x === "string")), demote: Number(j.demote) || 0 } : {}) };
 }
