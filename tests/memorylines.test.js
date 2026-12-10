@@ -147,3 +147,12 @@ test("이름 보정: 성만/이름만 나오면 한 사람일 때만 기존 이�
   assert.equal(canonName("하나오카 유즈", [{ name: "유즈", aliases: [] }]), "유즈");
   assert.equal(canonName("민", [{ name: "민지 철", aliases: [] }]), "민", "한 글자는 합치지 않는다");
 });
+// 12-10 신고 #136: '가춘운 어머니' 같은 관계 이름은 같은 사람으로 합치지 않는다(유저 기억이 어머니 칸에 쌓였다)
+import { canonName as canon136 } from "../src/engine/memorylines.js";
+test("12-10 관계 이름(어머니·동생·친구…)은 그 사람과 합치지 않는다", () => {
+  const K = (...n) => n.map((x) => ({ name: x }));
+  assert.equal(canon136("가춘운", K("가춘운 어머니", "데미안")), "가춘운");
+  assert.equal(canon136("가춘운 어머니", K("가춘운", "데미안")), "가춘운 어머니");
+  assert.notEqual(canon136("Mina's mother", K("Mina")), "Mina");
+  assert.equal(canon136("Ichika", K("Ichika Nakano")), "Ichika Nakano", "이름만 부른 경우는 그대로 합침");
+});

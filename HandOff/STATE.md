@@ -1,3 +1,21 @@
+## [배포함 v2.4.15 + 장기기억 1.3.12] 12-10 안 고친 신고 정리 (fix/bughunt-1210)
+- #141(2.4.14 회귀 추정)·#132·#134·#135 Gemini 400 '마지막이 assistant/model turn':
+  · 출력량 다짐: 2.4.14에서 내 말 앞으로 옮기자 프리필 토글 프리셋+Gemini가 assistant로 끝남(예전엔 다짐이 끝에 붙어 우연히 통과) → 메인 모델이 프리필 못 받으면(리스 prefillsupported 기준: aiModel이 claude로 시작 안 함) 예전처럼 끝에(data/outlen prefillOk).
+  · 리스 '시스템 역할 바꾸기'(systemRoleReplacement)=assistant면 내 말 뒤 기억 블록(system)이 assistant로 바뀌어 요청이 assistant로 끝남 → 그 설정이면 내 말 뒤 system 칸을 user로(memoryinject endSafe, 맨 뒤 훅·캐시 맞춤 결과에). 원인 확정은 못 함(신고자 설정 모름).
+  · Dusk 프로바이더 Gemini 본문(engine/provider/build.js)은 끝이 model이어도 그대로 보냄 — 안 고침.
+- #133 장기기억 PDF를 보조 모델이 버리면('No PDF … attached' 답) 기록 실패 → 그런 답이면 PDF 없이 한 번 더(data/pot/llm-client NO_PDF_RE).
+- #136 '가춘운 어머니' 같은 관계 이름을 토큰 하나 같다고 그 사람과 합침(유저 기억이 어머니 칸에) → 관계 낱말이면 안 합침(memorylines canonName RELATION). 성격 만들기 오류는 429 할당량(사용자 키)·출력 계약(2.4.10에서 고침).
+- 남김: #118(2.4.5 캐시 — 이후 고친 것으로 해결됐을 가능성), #131(PDF·유미, 신고자 확인 대기), #137·#139 건의, #138(위젯 끌기·관계도 점 클릭 — 캐릭터 스크립트 백그라운드 임베딩을 건드린 뒤, 재현 정보 부족), #140(상태창이 본문에 안 보임 — 화면 맨 위 방식으로 뜨고 있음, 설정·환경 확인 필요).
+- npm test 2770 통과.
+
+## [배포함 v2.4.15 + 1.3.12] 12-10 버그 찾기 (fix/bughunt-1210)
+- ★ 1.3.11에서 낸 버그: 기록 고치기 addEl 줄에 넣은 줄 주석이 식 뒷부분을 삼켜 다음 줄 function catPage가 식이 됨 → '칸별로 보기'에서 catPage is not defined(화면 멈춤). 고침. 장기기억 1.3.12로 바로 배포 필요.
+- 호감도 HUD 'AI로 디자인 바꾸기 → 적용'이 아무 일도 안 함(designBox에서 affCard 안의 tryDo를 부름, ReferenceError) → designBox에 tryDo(본체 ui/screens/devaff.js → 본체 2.4.15).
+- memoryturn personaOf의 없는 이름 wiki → rt?.wiki(부르는 곳 없어 영향 없음).
+- 재발 방지: tests/undeclared.test.js(acorn+eslint-scope로 src·addons의 선언 안 된 이름 찾기, 줄 주석이 식을 삼키는 실수도 잡힘).
+- 기록만: 하이파 V3 연관·랜덤 분리가 첫 턴(모델 판정 전) 분리 없이 나가 요약 블록 통째를 '바뀌는 글'로 배워 메모 칸으로 옮김(캐시는 100%, 중요·최근 요약도 시스템 자리를 떠남). 성인 프로필·게이지 기록기는 기록 고치기 잠금을 안 봄.
+- 시뮬에 하이파 V3 시나리오 추가. npm test 2766 통과.
+
 ## [배포함 v2.4.14 + 장기기억 1.3.11] 12-10 다른 버그 — 기록 고치기가 인물 위키를 깨뜨림 (fix/cache-recheck, 미배포 · 장기기억만)
 - 2.4.12(장기기억 1.3.9)부터: 기록 고치기(editall)가 인물 위키 문서·프로필(wiki.*)을 고치거나 잠그면 lock·edited_ms를 붙였는데, 리수폿 위키 규칙(normalizeWikiDocument)은 모르는 항목을 거부 → 그 채팅 위키 전체를 읽지 못함(potstorage → wiki-store readScope 실패, 자동 위키 수정 실패, 회귀 때 위키 빠짐).
 - 고침: wiki.*는 잠금·시각을 붙이지 않고, 고친 뒤 normalizeWikiScope로 검사해 틀리면 저장 안 함, 시스템 칸(id·type·createdAt·updatedAt·version·provenance) 읽기 전용, 새 줄·잠금 버튼 숨김. 복구: potstorage가 위키를 읽을 때·회귀가 위키를 옮길 때 lock·edited_ms를 뗌.

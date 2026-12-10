@@ -638,7 +638,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
   // addon-rebuild: Erosync 출발값에 넘길 인물 바탕(위키 기본 성격·성적 욕망·이상성향) — 체위·장소 기본값을 여기서 추론한다
   function personaOf(docId) {
     try {
-      const pr = docId ? wiki.snapshot()?.people?.profiles?.[docId] : null; if (!pr) return "";
+      const pr = docId ? rt?.wiki?.snapshot()?.people?.profiles?.[docId] : null; if (!pr) return "";   // 12-10: 예전엔 없는 이름(wiki)을 불러 늘 빈 값(지금은 부르는 곳 없음)
       return [pr.summary && `성격: ${pr.summary}`, pr.coreTraits?.length && `특성: ${pr.coreTraits.join(", ")}`, pr.intimacyStyle && `친밀감: ${pr.intimacyStyle}`,
         pr.sexualDesire?.text && `성적 욕망: ${pr.sexualDesire.text}`, pr.paraphilia?.text && `이상성향: ${pr.paraphilia.text}`].filter(Boolean).join("\n").slice(0, 900);
     } catch { return ""; }

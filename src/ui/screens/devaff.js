@@ -52,6 +52,8 @@ export function affCard(ctx, t) {
 
 // AI 디자인 변경: 요청 → 미리보기 → 적용. 로직(변수·식)은 고정이라 기능이 깨지지 않는다.
 function designBox(ctx, X, cfg, redraw) {
+  // 12-10: tryDo가 affCard 안에만 있어 '적용'을 누르면 ReferenceError로 아무 일도 없었다
+  const tryDo = async (fn) => { try { await fn(); } catch (e) { ctx.toast(e?.message ?? String(e), { error: true }); } };
   const ta = h("textarea", { class: "rb-input", rows: 3, placeholder: "예: 파스텔 핑크 젤리 느낌으로, 게이지는 하트 모양 끝, 글자는 동글동글하게", "aria-label": "디자인 요청", style: "width:100%;resize:vertical" });
   const out = h("div", { style: "display:flex;flex-direction:column;gap:8px" });
   let busy = false;

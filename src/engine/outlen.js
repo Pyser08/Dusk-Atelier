@@ -46,7 +46,8 @@ const isOurs = (m) => (m?.role === "system" && textOf(m).startsWith(OUTLEN_MARK)
 // 캐시 맞춤이 옮겨 둔 Dusk 글([System · Dusk]…, [Dusk …])은 '내 말'로 치지 않는다
 const isRealUser = (m) => m?.role === "user" && !/^\s*\[(?:System · Dusk|Dusk)\b/.test(textOf(m));
 // 맨 앞(0번)에 system 한 칸 + 마지막 내 말 바로 앞에 다짐 한 칸(user). 예전에 넣은 우리 칸은 빼고 다시 넣는다
-export function insertOutLen(messages, v) {
+// prefillOk: 메인 모델이 프리필(끝의 assistant 칸)을 받는가(리스 prefillsupported와 같은 기준: Claude). 못 받는 모델(Gemini 등)이면 끝 프리필 뒤에 다짐을 둬 user로 끝나게 한다
+export function insertOutLen(messages, v, { prefillOk = true } = {}) {
   const list = (Array.isArray(messages) ? messages : []).filter((m) => !isOurs(m));
   const t = outLenText(v); if (!t) return list;
   // 12-10: 끝에 프리필(assistant)이 있으면 예전엔 거기서 멈춰 다짐을 프리필 뒤(맨 끝)에 붙였다 → 프리필이 마지막이 아니게 되고 Gemini 4 캐시 맞춤도 막혔다. 진짜 내 말을 먼저 찾는다
@@ -58,6 +59,9 @@ export function insertOutLen(messages, v) {
   const tail = { role: "user", content: outLenTail(v, lastAi >= 0 ? bodyLen(textOf(list[lastAi])) : 0) };
   const out = [{ role: "system", content: t }, ...list];
   if (lastUser < 0) return [...out, tail];
+  // 12-10 신고 #141: 2.4.14에서 다짐을 내 말 앞으로 옮기자, 프리필 토글을 켠 프리셋 + Gemini는 요청이 assistant로 끝나 400(예전엔 다짐이 끝에 붙어 우연히 통과)
+  const trailingAi = list.slice(lastUser + 1).some((m) => m?.role === "assistant") && list.filter((m) => m?.role !== "system").at(-1)?.role === "assistant";
+  if (trailingAi && !prefillOk) return [...out, tail];
   out.splice(lastUser + 1, 0, tail);
   return out;
 }

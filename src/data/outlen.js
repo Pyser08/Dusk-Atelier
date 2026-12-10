@@ -7,9 +7,15 @@ export async function loadOutLen(api) {
   try { const raw = await api.pluginStorage.getItem(OUTLEN_KEY); const v = typeof raw === "string" ? JSON.parse(raw) : raw; return { ...OUTLEN_DEFAULT, ...(v && typeof v === "object" ? v : {}) }; } catch { return { ...OUTLEN_DEFAULT }; }
 }
 export function createOutLen(api, { log = (...a) => console.log("[Dusk 출력량]", ...a) } = {}) {
-  let cfg = { ...OUTLEN_DEFAULT }, hooked = false;
+  let cfg = { ...OUTLEN_DEFAULT }, hooked = false, pf = { at: -Infinity, ok: true };
+  // 리스 prefillsupported와 같은 기준(메인 모델 이름이 claude로 시작). 못 읽으면 받는다고 본다(예전 동작이 아니라 새 동작 — 내 말 앞)
+  async function prefillOk() {
+    if (Date.now() - pf.at < 10e3) return pf.ok;
+    let ok = true; try { const d = await api.getDatabase?.(["aiModel"]); const m = String(d?.aiModel ?? ""); if (m) ok = m.startsWith("claude"); } catch { ok = true; }
+    pf = { at: Date.now(), ok }; return ok;
+  }
   async function beforeRequest(messages, type) {
-    try { if (!cfg.on || (type && type !== "model")) return messages; return insertOutLen(messages, cfg); }
+    try { if (!cfg.on || (type && type !== "model")) return messages; return insertOutLen(messages, cfg, { prefillOk: await prefillOk() }); }
     catch (e) { log("지침 삽입 실패", e?.message ?? e); return messages; }
   }
   async function hook() {

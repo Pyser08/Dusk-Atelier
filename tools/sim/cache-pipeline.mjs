@@ -49,6 +49,9 @@ export async function run(sc) {
     if (sc.bigToggle && turn >= sc.bigToggle) req.push({ role: "system", content: "토글 켠 프리셋 모듈 " + "추가 규칙 ".repeat(400) });
     if (sc.frontVar) req.push({ role: "system", content: `현재 시각: ${turn}시 ${turn * 7 % 60}분 · 날씨 정보 ` + "묘사 ".repeat(40) });
     if (sc.group) req.push({ role: "system", content: (turn % 2 ? "캐릭터 미나 설명: " : "캐릭터 하루 설명: ") + "외모와 성격 ".repeat(300) });
+    if (sc.hypaV3) { const sums = Array.from({ length: 12 }, (_, k) => ({ text: `하이파 요약 ${k}: 지난 일 ` + "내용 ".repeat(30) })); const sim = [(turn * 3) % 12, (turn * 5 + 1) % 12], rnd = [(turn * 7 + 2) % 12];
+      chat.hypaV3Data = { summaries: sums, metrics: { lastImportantSummaries: [0], lastRecentSummaries: [11], lastSimilarSummaries: sim, lastRandomSummaries: rnd } };
+      const pick = [...new Set([0, 11, ...sim, ...rnd])].sort((a, b) => a - b); req.push({ role: "system", content: "<Past Events Summary>" + pick.map((i) => sums[i].text).join("\n\n") + "</Past Events Summary>" }); }
     if (sc.hypa) req.push({ role: "system", content: "<Past Events Summary>\n" + Array.from({ length: 1 + Math.floor(turn / 5) }, (_, k) => `요약 ${k}: 지난 일들 ` + "내용 ".repeat(40)).join("\n") + "\n</Past Events Summary>" });
     if (sc.frontLore && turn % 4 === 0) req.push({ role: "system", content: "키로 켜진 로어북: 미나의 과거 " + "설정 ".repeat(100) });
     const msgs = sc.riskuCut ? chat.message.slice(Math.max(0, chat.message.length - sc.riskuCut)) : chat.message;
@@ -122,6 +125,7 @@ export const SCENARIOS = {
   depth0_3: { model: G3, depth0: true }, depth0_4: { model: G4, depth0: true }, depth0_4h: { model: G4, depth0: true, hoist: true },
   outlenOff4: { model: G4, outlenOff: 8, at: { 8: { expect: true } } }, image4: { model: G4, image: true }, image3: { model: G3, image: true },
   long3: { model: G3, turns: 50 },
+  hypaV3_4: { model: G4, hypaV3: true, turns: 16 }, hypaV3_3: { model: G3, hypaV3: true, turns: 16 }, hypaV3_4h: { model: G4, hypaV3: true, hoist: true, turns: 16 },
   group4: { model: G4, group: true }, group3h: { model: G3, group: true, hoist: true },
   claude4: { model: G4, claudeAt: [6, 8], turns: 14, at: { 7: { expect: true }, 10: { expect: true } } },
   delOldCut3: { model: G3, limit: 8000, turns: 24, at: { 18: { deleteMid: 2, expect: true } } },
