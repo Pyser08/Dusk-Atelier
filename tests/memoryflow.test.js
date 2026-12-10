@@ -42,7 +42,7 @@ test("전체 흐름: 새 필드 포함 분석 → 저장 → 주입(임베딩 �
   const rec = f.people["미나"].records[0];
   assert.ok(rec && rec.kd === "f" && rec.fc === "H" && rec.keys?.length, "새 필드 저장");
   assert.ok(f.emo && Object.keys(f.emo).length, "감정 게이지 저장");
-  const inj = createMemoryInjector(api, { store });
+  const inj = createMemoryInjector(api, { store }); inj.gemTail?.setFit?.(false);   // 12-10 #147: 맞춤은 토글만 — 여기선 원래 자리를 본다
   const out = await inj.beforeRequest([{ role: "system", content: "S" }, { role: "user", content: "그래서?" }], "model");
   const block = out.find((m) => String(m.content).startsWith("[Dusk Memory"));
   assert.ok(block, "요청에 [Dusk Memory] 블록이 들어가야 한다");
@@ -59,7 +59,7 @@ test("전체 흐름: 임베딩 켬(가짜 서버)·끔·실패 모두 주입이 
     api.nativeFetch = async (u, o) => { if (mode === "fail") throw new Error("net"); const b = JSON.parse(o.body); const inp = b.input ?? b.inputs.flat(); return { ok: true, json: async () => ({ data: inp.map((t, i) => ({ index: i, embedding: [1, 0, 0, 0] })) }) }; };
     const embedder = createEmbedder(api, { log() {} });
     if (mode !== "off") await embedder.save({ on: true, key: "pa-test" });
-    const inj = createMemoryInjector(api, { store, embedder });
+    const inj = createMemoryInjector(api, { store, embedder }); inj.gemTail?.setFit?.(false);
     const out = await inj.beforeRequest([{ role: "system", content: "S" }, { role: "user", content: "비밀 얘기 계속" }], "model");
     assert.ok(out.some((m) => String(m.content).startsWith("[Dusk Memory")), mode + ": 주입돼야 한다");
   }

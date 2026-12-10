@@ -1,3 +1,9 @@
+## [장기기억 1.3.15] 12-10 신고 #147 — 캐시 맞춤은 판정 없이 토글만 (fix/report-147-fit)
+- 사용자 결정: 모델 판정 코드로 켜고 끄지 않는다. 토글('Gemini 캐시 맞춤', dusk-cache-fit)이 켜져 있으면 모든 모델·모든 채팅에서 첫 요청부터 맞춤. data/gemtail fitNow = fit, 요청 기록 기능 없는 호스트도 맞춤(usable 검사는 권한 묻기·판정에만). memoryinject 하이파 분리도 토글만.
+- 원인(#147): Copilot 경유 gemini-4-carbon 채팅에서 6번 모두 moved=false(판정 실패 추정) → 대화 중간 위키 칸(11번째)이 바뀔 때마다 0%. 5·6번째는 앞부분 100% 같은데 0% → Copilot 쪽.
+- 모델 판정(st.gemini·st.model)은 이어붙이기(Gemini 4/3)·PDF 선택에만 남음. 기억 주입 시험들은 setFit(false)로 원래 자리를 봄.
+- 남은 일(사용자 미결정): 루네 점검이 캐시 기록 판정 근거로만 말하기·적용 기록 남기기. #144 aibuild 0.1.14 미배포.
+
 ## [장기기억 1.3.14] 12-10 신고 #146·#148 (fix/report-146-148, 애드온만 · 본체 v2.4.16 그대로)
 - #146 건의: 응답 아래 ⚡ 캐시·비용 상자 끄기 — 장기기억 홈 기억 옵션 '응답 아래 ⚡ 캐시·비용 상자'(guidesui cacheBoxRow, 저장값 dusk.ui.cacheBox, 기본 켬). 끄면 data/cacheview onDisplay·fill이 상자를 안 붙이고 깨짐 알림도 안 띄움, 기록(전체 기록·신고 진단)은 남김. '응답 받을 때 에셋 다시 불러옴·마지막 채팅으로 안 내려감'은 재현 정보 없음(답만).
 - #148 Vertex 400 'Requests ending with a model turn'(1.3.13부터): 1.3.13이 플러그인 프로바이더 모델 이름(🧁·[PM] 등)도 Gemini로 알아보면서 캐시 맞춤이 새로 켜짐 → 마지막 응답(프리필·이어쓰기) 뒤에 붙은 system 칸을 내 말 앞으로 옮겨 요청이 assistant로 끝남. Dusk 없이는 그 system 칸이 user로 들어가 통과.

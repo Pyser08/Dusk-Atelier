@@ -356,7 +356,7 @@ test("12-10 시스템 역할을 assistant로 바꾸는 설정이면 내 말 뒤 
   const mk = (srr) => { const api = { getDatabase: async (k) => (k?.includes?.("systemRoleReplacement") ? { systemRoleReplacement: srr } : { username: "유리아", personas: [{ name: "유리아" }] }), pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
     getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c", name: "봇" }), getChatFromIndex: async () => chat, addRisuReplacer: async (n, f) => { api.rep = f; } }; return api; };
   for (const [srr, want] of [["assistant", "user"], ["", "system"]]) {
-    const api = mk(srr), store = createMemoryStore(api), inj = createMemoryInjector(api, { store }); await inj.start();
+    const api = mk(srr), store = createMemoryStore(api), inj = createMemoryInjector(api, { store }); await inj.start(); inj.gemTail?.setFit?.(false);   // 12-10 #147: 맞춤 끈 채로 endSafe만
     await store.updateFolder("c", "t", (f) => { f.cursor = { at: 1 }; f.people = { 미나: { name: "미나", ctx: "always", records: [{ id: "r1", at: 1, kind: "A", text: "미나가 웃었다", imp: 3 }] } }; });
     const out = await api.rep([{ role: "system", content: "sys" }, { role: "user", content: "안녕" }, { role: "assistant", content: "응" }, { role: "user", content: "지금 말" }], "model");
     assert.equal(out.at(-1).role, want, `설정 '${srr}'`);

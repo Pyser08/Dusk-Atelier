@@ -55,7 +55,7 @@ export function romanceRow(idx, save) {
 export function cacheFitRow(ctx) {
   const V = () => ctx?.memory?.cacheView; if (!V()?.setFit) return null;
   return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "Gemini 캐시 맞춤"),
-    h("small", null, "켜면 Gemini로 보낼 때 매 턴 바뀌는 Dusk 글(기억·위키 등)을 캐시가 이어지는 자리로 옮겨요. 끄면 글 자리를 전혀 바꾸지 않고 재기만 해요(다음 요청부터). 캐시가 이상하면 꺼 보고 ⚡ 상자의 캐시 비율을 비교해 보세요.")),
+    h("small", null, "켜면 어떤 모델이든 매 턴 바뀌는 Dusk 글(기억·위키 등)을 캐시가 이어지는 자리로 옮겨요(모델을 따로 확인하지 않아요). 끄면 글 자리를 전혀 바꾸지 않고 재기만 해요(다음 요청부터). Gemini가 아닌 모델에서 응답이 이상하면 꺼 보세요.")),
   switchEl(V().fitOn?.() !== false, { label: "Gemini 캐시 맞춤", onChange: (v, el) => { setSwitch(el, v); V()?.setFit?.(v).then(() => ctx.toast?.(v ? "다음 요청부터 캐시에 맞춰 보내요" : "다음 요청부터 글 자리를 바꾸지 않아요")).catch(() => {}); } }));
 }
 

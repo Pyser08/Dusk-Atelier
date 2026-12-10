@@ -77,7 +77,7 @@ test("턴 반영 → 폴더 저장 → 다음 요청 주입(세계 켬/끔, @인
   const chat = { id: "t1", name: "채팅1", message: [{ role: "user", data: "안녕" }, { role: "char", data: RP, chatId: "m1" }, { role: "user", data: "@세라 시로코가 은빛 여관에 돌아왔어" }], localLore: [] };
   const character = { chaId: "c1", name: "봇", chats: [chat] };
   Object.assign(api, { getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => character, getChatFromIndex: async () => chat });
-  const blockOf = async () => { const out = await createMemoryInjector(api, { store }).beforeRequest([{ role: "system", content: "S" }, { role: "user", content: "@세라 시로코가 은빛 여관에 돌아왔어" }], "model"); return out.map((m) => String(m.content)).find((c) => c.startsWith("[Dusk Memory")) ?? ""; };
+  const blockOf = async () => { const ij = createMemoryInjector(api, { store }); ij.gemTail?.setFit?.(false); const out = await ij.beforeRequest([{ role: "system", content: "S" }, { role: "user", content: "@세라 시로코가 은빛 여관에 돌아왔어" }], "model"); return out.map((m) => String(m.content)).find((c) => c.startsWith("[Dusk Memory")) ?? ""; };
   let b = await blockOf();
   assert.match(b, /Story threads/); assert.match(b, /pointed at 세라/); assert.match(b, /시로코 is back after 35 messages/);
   assert.match(b, /Visible traces: 세라 — 목 키스마크/);
