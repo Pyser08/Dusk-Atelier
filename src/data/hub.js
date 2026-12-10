@@ -185,7 +185,8 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
       models = { easy: c.easy.kind, easyPreset: brief(byId.get(c.easy.presetId)), stages: Object.fromEntries(Object.entries(c.stages).map(([k, v]) => [k, v.mode === "dedicated" ? brief(byId.get(v.presetId)) : "shared"])) }; } catch { /* 모델 설정 없음 */ }
     let page = {};
     try { const d = globalThis.document, pm = globalThis.performance?.memory; page = { visible: d?.visibilityState, uptimeMin: Math.round((globalThis.performance?.now?.() ?? 0) / 6e4), ...(pm ? { heapMB: Math.round(pm.usedJSHeapSize / 1048576), heapLimitMB: Math.round(pm.jsHeapSizeLimit / 1048576) } : {}) }; } catch { /* 없음 */ }
-    let out = { fails, events, models, page };
+    let cache = null; try { cache = globalThis.__duskCacheDiag?.() ?? null; } catch { cache = null; }   // 12-10 최근 캐시 기록 구조(장기기억 애드온, 글 없음)
+    let out = { fails, events, models, page, ...(cache?.length ? { cache } : {}) };
     let json = redactSecrets(JSON.stringify(out));
     while (json.length > 60000 && (out.events.length || out.fails.length > 3)) { out = { ...out, events: out.events.slice(10), fails: out.events.length ? out.fails : out.fails.slice(1) }; json = redactSecrets(JSON.stringify(out)); }
     try { return JSON.parse(json); } catch { return {}; }
@@ -277,5 +278,5 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
     return r.data?.i ?? null;
   }
   const onReports = (f) => { subs.add(f); return () => subs.delete(f); };
-  return { url, installId, statsOn, setStats, pingSoon, buildReport, sendReport, sendShot, myReports, checkReports, markSeen, onReports, configured: async () => !!(await url()) || !!(await url(true)) };
+  return { url, installId, statsOn, setStats, pingSoon, buildReport, sendReport, sendShot, myReports, checkReports, markSeen, onReports, addonList, risu: () => risuVersion?.() ?? "", configured: async () => !!(await url()) || !!(await url(true)) };
 }

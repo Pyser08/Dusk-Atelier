@@ -247,3 +247,13 @@ test("12-10 위키 제자리는 위키가 대화보다 앞일 때만(대화 뒤 
   assert.equal(wikiBeforeChat([{ role: "system", content: "s" }, { role: "user", content: "u" }, { role: "system", content: W }]), false);
   assert.equal(wikiBeforeChat([{ role: "system", content: "s" }, { role: "user", content: "u" }]), false);
 });
+// 12-10 '2.4.9 이후 캐시 안 됨': 커스텀 API면 리스가 응답 모델을 'custom-gemini-…'로 적는데 Gemini로 못 봐 캐시 맞춤이 꺼졌다
+import { isGeminiName } from "../src/data/gemtail.js";
+import { isGem3 as isGem3x } from "../src/engine/gempdf.js";
+import { isGen4 as isGen4x } from "../src/engine/appendledger.js";
+test("12-10 모델 이름 어디에 gemini가 있든 Gemini(gemma 제외), 세대도", () => {
+  for (const n of ["gemini-3-pro-preview", "custom-gemini-3-pro-preview", "openrouter-google/gemini-2.5-pro", "vertex_gemini_3_pro", "google_gemini_2_5_pro", "custom-argon"]) assert.equal(isGeminiName(n), true, n);
+  for (const n of ["custom-gemma-3-27b", "claude-sonnet-4.5", "custom-gpt-5", ""]) assert.equal(isGeminiName(n), false, n);
+  assert.equal(isGem3x("custom-gemini-3-pro-preview"), true); assert.equal(isGem3x("vertex_gemini_3_pro"), true); assert.equal(isGem3x("custom-gemini-2.5-pro"), false);
+  assert.equal(isGen4x("custom-gemini-4-pro"), true); assert.equal(isGen4x("gemini_4_carbon"), true); assert.equal(isGen4x("custom-gemini-3-pro"), false);
+});

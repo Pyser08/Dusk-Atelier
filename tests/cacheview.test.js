@@ -150,3 +150,12 @@ import { cacheNote as cacheNote12 } from "../src/engine/cacheview.js";
 test("12-10 캐시 상자: 내 말 뒤 바뀌는 큰 글 알림", () => {
   assert.match(cacheNote12({ n: 5, gap: 30e3, input: 50000, cached: 0, append: { on: true, postStuck: 2400 } }), /내 말 뒤.*2,400토큰.*내 말 뒤 바뀌는 글 앞으로/);
 });
+// 12-10 신고 진단용 캐시 요약: 글(prev·cur·head)은 빠지고 구조만
+import { cacheDiagOf } from "../src/data/cacheview.js";
+test("12-10 신고용 캐시 요약엔 대화 글이 없다", () => {
+  const r = { id: "a", at: 1, n: 5, model: "gemini-3-pro", input: 70000, cached: 0, gap: 30000, moved: true, append: { on: true, reset: false, why: "", blocks: 4 } };
+  const d = { diff: { ratio: 0.2, sysSame: false, cfgSame: true, msgs: [20, 22], where: "시스템 글", prev: "비밀 대화 내용", cur: "비밀 대화 내용2" },
+    brk: { brk: 1, keepTok: 0.1, line: { k: "시스템 글", n: 3, col: 10, prev: "현재 시각 10시 5분 비밀", cur: "현재 시각 10시 6분 비밀" }, cells: [{ k: "시스템 글", state: "break", d: 1, head: "비밀" }, { k: "대화 1", state: "same-after", head: "비밀" }], gone: [] } };
+  const o = cacheDiagOf(r, d), j = JSON.stringify(o);
+  assert.ok(!j.includes("비밀"), j); assert.equal(o.pct, 0); assert.equal(o.brk.cell, "시스템 글"); assert.equal(o.brk.digitsOnly, true); assert.equal(o.brk.kind, "text→text");
+});

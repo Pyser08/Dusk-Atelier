@@ -7,7 +7,7 @@ export const LEDGER_HEAD = "[Dusk · notes for this turn — earlier Dusk notes 
 export const LEDGER_SHORT = "[Dusk · notes for this turn — background, not the user's words]\n";   // 두 번째 블럭부터(같은 안내 반복 안 함)
 // 머리줄 짧은 이름: "[Dusk Memory — 안내…]" → "[Dusk Memory]"
 const shortHead = (h) => { const m = h.trim().match(/^\[([^\]]*?)(?:\s+[—–-]\s+|[.:]\s)/); return m ? `[${m[1].trim()}]` : h.trim(); };
-export const isGen4 = (model) => /(^|\/)gemini-4|hydrogen|argon|carbon|neon/i.test(String(model ?? ""));
+export const isGen4 = (model) => /gemini[-_ ]?4|hydrogen|argon|carbon|neon/i.test(String(model ?? ""));   // 12-10: custom-gemini-4·gemini_4 도
 const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const isTail = (m) => m?.role === "user" && typeof m.content === "string" && m.content.startsWith(TAIL_MARK.trim());
 const BLOCK_HEAD = "[Dusk · notes for this turn";   // 12-10: 예전엔 LEDGER_SHORT 머리말만 봐서 첫 블럭(LEDGER_HEAD)을 못 알아봐, 실패 뒤 다시 불린 요청에서 첫 블럭이 두 번 들어갔다

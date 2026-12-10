@@ -83,7 +83,7 @@ export async function run(sc) {
     if (process.env.DUMP && String(turn) === process.env.DUMP) console.log('DUMP', turn, out.map((m, i) => i + ' ' + m.role + ' ' + (typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).slice(0, 70).replace(/\n/g, '⏎')).join('\n'));
     if (sc.seedVolPreset) rows.presetFront = [...(rows.presetFront ?? []), out.findIndex((m) => m.role === "system" && String(m.content).startsWith("PRESET")) >= 0 ? 1 : 0];
     const v = view(out);
-    { const mdl = (sc.claudeAt && turn >= sc.claudeAt[0] && turn <= sc.claudeAt[1] ? "claude-sonnet-4.5" : sc.oneOff === turn ? sc.model2 : sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview"; if (!/\[PM\]|pluginmodel|🧁/.test(mdl)) logs.unshift({ url: /claude/.test(mdl) ? "https://api.anthropic.com/v1/messages" : `https://generativelanguage.googleapis.com/v1beta/models/${mdl}:streamGenerateContent`, body: JSON.stringify({ contents: out.map((m) => ({ role: m.role, parts: Array.isArray(m.content) ? m.content : [{ text: m.content }] })), generationConfig: {} }), response: '{"usageMetadata":{"promptTokenCount":1000,"cachedContentTokenCount":500}}', status: 200, timestamp: now + 5 }); logs.splice(20); }
+    { const mdl = (sc.claudeAt && turn >= sc.claudeAt[0] && turn <= sc.claudeAt[1] ? "claude-sonnet-4.5" : sc.oneOff === turn ? sc.model2 : sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview"; if (!/\[PM\]|pluginmodel|🧁|^custom-/.test(mdl) || process.env.CUSTOMLOGS) logs.unshift({ url: /claude/.test(mdl) ? "https://api.anthropic.com/v1/messages" : `https://generativelanguage.googleapis.com/v1beta/models/${mdl}:streamGenerateContent`, body: JSON.stringify({ contents: out.map((m) => ({ role: m.role, parts: Array.isArray(m.content) ? m.content : [{ text: m.content }] })), generationConfig: {} }), response: '{"usageMetadata":{"promptTokenCount":1000,"cachedContentTokenCount":500}}', status: 200, timestamp: now + 5 }); logs.splice(20); }
     if (prev) { let k = 0; while (k < prev.length && k < v.length && prev[k] === v[k]) k++; const pct = Math.round(k / prev.length * 100);
       if (process.env.WHERE == turn) console.log('WHERE', turn, pct, '…' + v.slice(Math.max(0, k - 200), k + 200).replace(/\n/g, '⏎') + '…');
       // Gemini 4: 직전 요청 전체가 앞부분이어야(끝 약 2,050토큰만 봐줌) — 넘으면 캐시 0
@@ -125,6 +125,7 @@ export const SCENARIOS = {
   depth0_3: { model: G3, depth0: true }, depth0_4: { model: G4, depth0: true }, depth0_4h: { model: G4, depth0: true, hoist: true },
   outlenOff4: { model: G4, outlenOff: 8, at: { 8: { expect: true } } }, image4: { model: G4, image: true }, image3: { model: G3, image: true },
   long3: { model: G3, turns: 50 },
+  custom3h: { model: "custom-gemini-3-pro-preview", hoist: true }, custom4h: { model: "custom-gemini-4-pro", hoist: true }, custom25h: { model: "custom-gemini-2.5-pro", hoist: true },
   hypaV3_4: { model: G4, hypaV3: true, turns: 16 }, hypaV3_3: { model: G3, hypaV3: true, turns: 16 }, hypaV3_4h: { model: G4, hypaV3: true, hoist: true, turns: 16 },
   group4: { model: G4, group: true }, group3h: { model: G3, group: true, hoist: true },
   claude4: { model: G4, claudeAt: [6, 8], turns: 14, at: { 7: { expect: true }, 10: { expect: true } } },

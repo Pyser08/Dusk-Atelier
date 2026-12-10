@@ -71,3 +71,15 @@ test("프리필을 못 받는 모델이면 다짐을 끝에 둬 user로 끝난�
   assert.equal(insertOutLen(req, { min: 1500, max: 3000 }, { prefillOk: false }).at(-1).role, "user");
   assert.equal(insertOutLen(req, { min: 1500, max: 3000 }, { prefillOk: true }).at(-1).content, "<thinking>");
 });
+// 12-10: 리스는 플러그인에 aiModel을 주지 않는다 → 채팅 마지막 응답의 generationInfo.model로 Claude인지 본다
+import { createOutLen as createOutLen12 } from "../src/data/outlen.js";
+test("출력량 훅: 마지막 응답 모델이 Claude면 프리필 뒤가 아니라 내 말 앞, 아니면 끝에", async () => {
+  for (const [model, wantLast] of [["claude-sonnet-4.5", "assistant"], ["custom-gemini-3-pro-preview", "user"], ["", "user"]]) {
+    const store = new Map([["dusk.ui.outLen", JSON.stringify({ on: true, min: 1500, max: 3000 })]]);
+    const chat = { message: [{ role: "user", data: "a" }, { role: "char", data: "b", ...(model ? { generationInfo: { model } } : {}) }] };
+    const api = { pluginStorage: { getItem: async (k) => store.get(k) ?? null, setItem: async () => {} }, addRisuReplacer: async () => {}, getDatabase: async () => ({}), getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getChatFromIndex: async () => chat };
+    const o = createOutLen12(api); await o.start();
+    const out = await o.beforeRequest([{ role: "system", content: "s" }, { role: "user", content: "내 말", memo: "u1" }, { role: "assistant", content: "<thinking>" }], "model");
+    assert.equal(out.at(-1).role, wantLast, model || "(모름)");
+  }
+});

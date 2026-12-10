@@ -2,12 +2,12 @@
 // 로어북·주사위 상자 아래에 붙인다(저장된 채팅은 그대로). 요청을 기다리게 하지 않고, 못 읽으면 이유를 적은 작은 상자를 붙인다(12-06).
 import { createBoxPlacer } from "./boxplace.js";
 import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
-import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cachePct, recReport, pdfSavedTok, UNREAD_WHY, runeOutHtml } from "../engine/cacheview.js";
+import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cachePct, recReport, pdfSavedTok, UNREAD_WHY, runeOutHtml, diffLines } from "../engine/cacheview.js";
 import { priceFor, costOf } from "../engine/costcalc.js";
 import { pluginModel, msgModelOf } from "../engine/gemtail.js";
 export const CACHE_LOG_KEY = "dusk-cache-log", ALERT_KEY = "dusk.ui.cacheAlert", FIT_KEY = "dusk-cache-fit";
 const MAX = 200, RETRY = [0, 1500, 3500, 7000, 12000, 20000];   // 12-06 리스 기록은 최근 20개뿐 → 보조 호출에 밀리기 전에 일찍·자주
-export function createCacheView(api, { tail, ensureDoc = async () => null, notify = () => {}, onRecord = null, quietMs = 2000, retry = RETRY, log = () => {}, prices = null, copy = null, say = null, diagnose = null } = {}) {   // diagnose(rec, diff): 12-07 루네 이유 정리 · prices(): 가격표(12-01 비용 표시), copy(text): 복사
+export function createCacheView(api, { tail, ensureDoc = async () => null, notify = () => {}, onRecord = null, quietMs = 2000, retry = RETRY, log = () => {}, openDoctor = null, prices = null, copy = null, say = null, diagnose = null } = {}) {   // diagnose(rec, diff): 12-07 루네 이유 정리 · prices(): 가격표(12-01 비용 표시), copy(text): 복사
   const boxes = createBoxPlacer(api);   // 12-09 신고 #119: 봇 패널 안으로 들어가지 않게
   const diffs = new Map();   // 달라진 글 조각은 저장하지 않고 켜 둔 동안만
   let recs = [], pending = null, timer = null, saving = null, on = false, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set();
@@ -75,17 +75,24 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
   const runeRes = new Map(), runeBusy = new Set(), runeWired = new Map();
   async function wireRune(d, rec) {
     const out = await d.querySelector(`[data-dusk-rune-out="${rec.id}"]`).catch?.(() => null);
-    if (out && runeRes.has(rec.id)) await out.setInnerHTML(runeOutHtml(runeRes.get(rec.id))).catch?.(() => {});
+    if (out && runeRes.has(rec.id)) { await out.setInnerHTML(runeOutHtml(runeRes.get(rec.id))).catch?.(() => {}); await wireFix(d, rec); }
     const b = await d.querySelector(`[data-dusk-rune="${rec.id}"]`); if (!b || !diagnose) return;
     const old = runeWired.get(rec.id); if (old) { try { await old.el.removeEventListener("click", old.lid); } catch { /* 사라짐 */ } }
     const lid = await b.addEventListener("click", async () => {
       if (runeBusy.has(rec.id)) return; runeBusy.add(rec.id);
       const slot = async (html) => { try { const o = await (await ensureDoc())?.querySelector(`[data-dusk-rune-out="${rec.id}"]`); if (o) await o.setInnerHTML(html); } catch { /* 화면 없음 */ } };
-      try { await slot(runeOutHtml({ busy: true })); const res = await diagnose(rec, diffs.get(rec.id) ?? null); if (res) { runeRes.set(rec.id, res); if (runeRes.size > 20) runeRes.delete(runeRes.keys().next().value); await slot(runeOutHtml(res)); } else await slot(""); }
+      try { await slot(runeOutHtml({ busy: true })); const res0 = await diagnose(rec, diffs.get(rec.id) ?? null), res = res0 && openDoctor ? { ...res0, fixId: rec.id } : res0; if (res) { runeRes.set(rec.id, res); if (runeRes.size > 20) runeRes.delete(runeRes.keys().next().value); await slot(runeOutHtml(res)); await wireFix(await ensureDoc(), rec); } else await slot(""); }
       catch (e) { log("루네 캐시 진단 실패", e?.message ?? e); await slot(runeOutHtml({ verdict: "unknown", title: "루네가 대답하지 못했어요", text: String(e?.message ?? e).slice(0, 200) })); }
       finally { runeBusy.delete(rec.id); }
     });
     runeWired.set(rec.id, { el: b, lid }); if (runeWired.size > 20) { const [k, v] = runeWired.entries().next().value; runeWired.delete(k); try { await v.el.removeEventListener("click", v.lid); } catch { /* 무시 */ } }
+  }
+  // 12-10 '루네에게 고쳐 달라기': 이 응답의 캐시 기록(글 없이)을 붙여 루네 점검 창을 연다
+  async function wireFix(d, rec) {
+    if (!openDoctor) return;
+    try { const b = await d.querySelector(`[data-dusk-rune-fix="${rec.id}"]`); if (!b) return;
+      await b.addEventListener("click", () => { const x = diffs.get(rec.id) ?? null; let ctxText = ""; try { ctxText = [cacheText(rec), ...diffLines(rec, x, { withText: false })].join("\n"); } catch { ctxText = cacheText(rec); }
+        Promise.resolve(openDoctor({ focus: "cache", question: "이 응답의 캐시가 왜 이런지 보고, 고칠 수 있는 건 고쳐 주세요.", context: ctxText, title: "루네 점검 · 캐시", auto: true })).catch((e) => log("루네 점검 열기 실패", e?.message ?? e)); }); } catch (e) { log("고쳐 달라기 버튼 연결 실패", e?.message ?? e); }
   }
   async function onOutput(text) {
     try {
@@ -115,7 +122,23 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
     on = false; clearTimeout(timer); for (const t of waits) clearTimeout(t); waits.clear(); tail.setOnSent(null); pending = null;
     for (const [k, f] of [["output", onOutput], ["display", onDisplay]]) { try { await api.removeRisuScriptHandler?.(k, f); } catch { /* 이미 없음 */ } }
   }
+  // 12-10 신고 진단: '여전히 캐시가 안 된다'는 신고에 깨진 자리가 없어 원인을 못 찾았다 → 최근 캐시 기록의 구조만(대화·프롬프트 글은 빼고) 본체 신고 진단에 싣는다
+  globalThis.__duskCacheDiag = () => recs.slice(-6).map((r) => cacheDiagOf(r, diffs.get(r.id)));
   return { start, stop, sent, onOutput, onDisplay, list: () => recs.filter((r) => !r.unread), detail: (id) => diffs.get(id) ?? null, fitOn: () => tail.fitOn?.() !== false,
     async setFit(v) { tail.setFit?.(v); await api.pluginStorage.setItem(FIT_KEY, v ? "on" : "off"); },
     report: (withText = false, max = 12) => reportText(recs.filter((r) => !r.unread).slice(-max).map((r) => [r, diffs.get(r.id) ?? null]), { withText, fit: tail.fitOn?.() !== false }), denied: () => tail.denied?.() === true, needed: () => typeof api.bardWiki?.getDocuments === "function" };
+}
+
+// 캐시 기록 한 줄 → 신고용 요약(글 없음). 깨진 줄은 종류만: Dusk 글·위키·태그·system: 접두·일반 글, 숫자만 바뀌었는지
+const lineKind = (t) => { t = String(t ?? "").replace(/^…/, ""); return /^\s*\[System · Dusk/.test(t) ? "dusk-tail" : /^\s*\[Dusk/.test(t) ? "dusk" : /RISUPOT_/.test(t) ? "wiki" : /^\s*<\/?[A-Za-z][\w:.-]*/.test(t) ? "tag" : /^\s*system\s*:/i.test(t) ? "system:" : /^\s*$/.test(t) ? "empty" : "text"; };
+export function cacheDiagOf(r, d) {
+  if (!r) return null;
+  const pct = r.input > 0 ? Math.round((r.cached / r.input) * 100) : null, b = d?.brk, l = b?.line;
+  return { at: r.at, n: r.n, model: String(r.model ?? "").slice(0, 60), input: r.input, cached: r.cached, pct, gap: r.gap, trim: !!r.trim, moved: !!r.moved, off: !!r.off, unread: !!r.unread, ...(r.why ? { why: String(r.why).slice(0, 80) } : {}),
+    ...(r.append ? { append: { on: !!r.append.on, reset: !!r.append.reset, why: String(r.append.why ?? "").slice(0, 60), blocks: r.append.blocks ?? 0, ...(r.append.postStuck ? { postStuck: r.append.postStuck } : {}) } } : {}),
+    ...(r.pdf ? { pdf: 1 } : r.pdfOff ? { pdfOff: String(r.pdfOff).slice(0, 60) } : {}),
+    ...(d?.diff ? { diff: { ratio: Math.round((d.diff.ratio ?? 0) * 100), sysSame: d.diff.sysSame, cfgSame: d.diff.cfgSame, msgs: d.diff.msgs, where: d.diff.where ?? "" } } : {}),
+    ...(b ? { brk: { at: b.brk, keep: Math.round((b.keepTok ?? 0) * 100), ...(l ? { cell: l.k, swap: l.swap || "", line: l.n ?? 0, col: l.col ?? 0, kind: `${lineKind(l.prev)}→${lineKind(l.cur)}`, digitsOnly: !!(l.prev && l.cur && String(l.prev).replace(/\d+/g, "#") === String(l.cur).replace(/\d+/g, "#")) } : {}),
+      cells: (b.cells ?? []).filter((c) => c.state !== "same").slice(0, 30).map((c) => `${c.k}:${c.state}${c.d ? `(${c.d > 0 ? "+" : ""}${c.d})` : ""}`), gone: (b.gone ?? []).length } } : {}),
+    ...(d?.info ? { info: { host: d.info.host, provider: d.info.provider, sid: d.info.sid, status: d.info.status, tier: d.info.tier, cacheField: !!d.info.hasCacheField } } : {}) };
 }

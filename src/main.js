@@ -42,7 +42,8 @@ import { createDuskBridge } from './data/duskbridge.js';
 import { createAiStopButton } from './ui/aistopbtn.js';
 import { restoreActiveTheme } from './data/themes.js';
 import { createStartGate } from './data/startgate.js';
-import { createHub, startLogCapture } from './data/hub.js';
+import { createHub, startLogCapture, envInfo } from './data/hub.js';
+import { createRuneDoctor } from './data/runedoctor.js';
 import { hasPersonaLinks, loadPersonaMap, resetPersonaSyncCache, syncPersonaModules } from './data/persona.js';
 
 var VERSION = typeof __VERSION__ !== "undefined" ? __VERSION__ : "dev";
@@ -331,6 +332,8 @@ async function start() {
   // Dusk 허브(2.2.46): 익명 사용 통계(하루 한 번, 끌 수 있음)와 버그 신고. 서버 주소는 data/hub.js의 HUB_URL
   const hub = createHub(api, { version: VERSION, addons });
   app.ctx.hub = hub;
+  // 12-10 루네 점검: 볼 수 있는 리스·Dusk 상태를 모아 루네가 원인을 찾고 고칠 것을 제안(적용·되돌리기). 장기기억이 있으면 그 상태도(globalThis.__duskDoctorExtra)
+  app.ctx.runeDoctor = createRuneDoctor(api, { env: async () => { const e = envInfo(); let list = []; try { list = (await hub.addonList?.()) ?? []; } catch { list = []; } return { version: VERSION, risu: hub.risu?.() ?? "", mobile: e.mobile, host: e.host, addons: list.map((a) => (typeof a === "string" ? a : `${a.id}@${a.v ?? a.version ?? ""}`)) }; }, log: (m, e) => console.log("[Dusk 루네 점검]", m, e ?? "") });
   app.ctx.reportBell?.attach(hub);
   setTimeout(() => { hub.pingSoon().catch(() => {}); }, 20e3);
   // 애드온을 설치·업데이트·끄면 30초 뒤 한 번 확인(버전이 실제로 바뀐 경우에만 보냄)

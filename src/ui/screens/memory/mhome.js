@@ -27,7 +27,7 @@ import { openEmbedModal } from "./embedmodal.js";
 import { embedBanner } from "./embedbanner.js";
 import { maybeAskBardWiki } from "./modebar.js";
 import { gaugeMultCard } from "./gaugemultui.js";
-import { guidesRow, heartRow, quirkRow, romanceRow, recordKoRow, appendRow, liftPostRow } from "./guidesui.js";
+import { guidesRow, heartRow, quirkRow, romanceRow, recordKoRow, appendRow, liftPostRow, cacheFitRow } from "./guidesui.js";
 import { aiTag, aiLegend } from "./aicost.js";
 import { ensureMemAddonCss } from "./memaddoncss.js";
 import { adultSeedRow } from "./adultseedmodal.js";
@@ -118,6 +118,7 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
   memOptions.append(quirkRow(idx, save));
   memOptions.append(romanceRow(idx, save));
   memOptions.append(recordKoRow(idx, save));
+  { const fitRow = cacheFitRow(ctx); if (fitRow) memOptions.append(fitRow); }
   memOptions.append(appendRow(idx, save));
   memOptions.append(liftPostRow(idx, save));
   memOptions.append(orow("상태이상", "취함·부상·감기·최음제·수면 부족처럼 인물에게 생긴 상태를 기록하고, 나을 때까지(또는 정한 날만큼) 행동에 반영해요. 인물 위키와 이름 상태창에 보여요.", inj.status !== false, (o, v) => { o.status = v; }, "status"));
@@ -373,6 +374,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     tool("image", "#e98bd6", "카드로 만들기", "기억 카드로 내보내기", () => ctx.go("cards"), "rb-mem-go-cards"),
     tool("message", "#ff8a5c", "다른 채팅", "봇·채팅 골라 보기", () => { m.page = "bots"; redraw(); }, "rb-mem-go-bots"),
     tool("sparkle", "#f5c451", "기억 돌보기", "중복·오류 정리", () => openCare(ctx, M, cur).then(redraw).catch(fail(ctx)), "rb-mem-go-care"),
+    ctx.openRuneDoctor ? tool("search", "#7fd1ff", "루네 점검", "원인 찾고 설정 고치기", () => ctx.openRuneDoctor({ focus: "general" }).catch(fail(ctx)), "rb-mem-go-rune") : null,   // 12-10
     logsBtn ?? tool("help", "#9b8cff", "루네에게 묻기", "기억에 대해 묻기", () => openAsk(ctx).catch(fail(ctx)), "rb-mem-go-ask"));
 
   // 인물 카드(호감 막대). 누르면 그 인물 위키로
