@@ -59,3 +59,9 @@ test("12-10 끝 다짐은 user 칸: system을 맨 앞으로 모으는 연결에�
   assert.equal(c.at(-3).content.startsWith(OUTLEN_TAIL), true); assert.equal(c.at(-2).content, "b");
   assert.deepEqual(insertOutLen(a, v), a);
 });
+// 12-10: 끝에 프리필(assistant)이 있어도 다짐은 진짜 내 말 바로 앞(프리필은 마지막 그대로), 직전 응답 길이는 내 말 앞 응답으로
+test("프리필이 있어도 다짐은 내 말 앞, 프리필은 맨 끝", () => {
+  const out = insertOutLen([{ role: "system", content: "s" }, { role: "assistant", content: "가".repeat(500) }, { role: "user", content: "내 말", memo: "u1" }, { role: "user", content: "뒤 지침" }, { role: "assistant", content: "<thinking>" }], { min: 1500, max: 3000 });
+  assert.equal(out.at(-1).content, "<thinking>"); const t = out.findIndex((m) => String(m.content).startsWith("[Dusk · output length]"));
+  assert.equal(out[t + 1].content, "내 말"); assert.match(out[t].content, /only about 500/);
+});
