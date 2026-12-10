@@ -128,3 +128,12 @@ test("신고 #107: 처리 단계 정규식이 쉼표를 빼고 따옴표를 바�
   const r = trimCovered(body, c, { keepTurns: 5, coveredAt: 29 });
   assert.ok(r.dropped >= 20); assert.doesNotMatch(r.messages[0].content, /나 0번/); assert.match(r.messages[0].content, /봇 29번/);
 });
+// 12-10: 경계가 끝쪽 지킴(최근 4칸) 안에 들면, 본문 글 빼기가 걸러 낸 번호로 끝쪽을 봐서 지켜야 할 응답을 빈 글로 보냈다
+test("끝쪽 지킴 칸은 본문 글 빼기에서도 비우지 않는다", () => {
+  const long = "충분히 긴 본문이에요 ".repeat(150), msgs = [];
+  for (let i = 0; i < 21; i++) msgs.push({ role: i % 2 ? "char" : "user", data: `${i % 2 ? "봇" : "나"}의 말 ${i}번째 — ${long}` });
+  const req = [{ role: "system", content: "sys" }, ...msgs.map((x) => ({ role: x.role === "user" ? "user" : "assistant", content: x.data }))];
+  const t = trimCovered(req, msgs, { keepTurns: 2, coveredAt: 22, until: 17 });
+  assert.ok(t.messages.every((m) => m.content.length > 0), "빈 칸 없음");
+  assert.equal(t.messages[1].content, msgs[17].data, "지킨 응답은 그대로");
+});

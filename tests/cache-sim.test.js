@@ -57,14 +57,21 @@ test("캐시 시뮬레이션(다른 모델·맞춤 없음, system을 제자리�
   for (let i = 1; i < o.length; i++) { const k = prefix(o[i - 1], o[i]), last = o[i - 1].lastIndexOf("<assistant>"); if (k < last) bad.push(`${i + 1}턴: ${k}자 “${o[i].slice(k, k + 50)}”`); }
   assert.deepEqual(bad, []);
 });
-test("오래 쉬면(10분 넘게) 이어붙이기 장부를 새로 시작해 쌓인 글을 다시 보내지 않는다", async () => {
+test("오래 쉬면(60분 넘게, 12-10 10분→60분) 이어붙이기 장부를 새로 시작해 쌓인 글을 다시 보내지 않는다", async () => {
   let clock = Date.now(), info = null;
   const g = createGemTail({ requestPluginPermission: async () => true, getFetchLogs: async () => [{ url: G4, body: `{"contents":"[Dusk Memory] x"}`, response: "", timestamp: clock }], pluginStorage: { getItem: async () => null, setItem: async () => {} } }, { now: () => clock });
   g.setOnSent((x) => { info = x; });
   const lens = [];
-  for (let n = 1; n <= 6; n++) { clock += n === 6 ? 11 * 60e3 : 30e3; const o = await g.apply(hooks(risu(n), n), {}, "cold"); lens.push(o.reduce((a, m) => a + String(m.content).length, 0)); }
+  for (let n = 1; n <= 6; n++) { clock += n === 6 ? 61 * 60e3 : 30e3; const o = await g.apply(hooks(risu(n), n), {}, "cold"); lens.push(o.reduce((a, m) => a + String(m.content).length, 0)); }
   assert.equal(info.append.reset, true); assert.match(info.append.why, /쉬어/);
   assert.ok(lens[5] < lens[4], `쉬고 난 턴이 더 짧아야: ${lens.join(",")}`);
+});
+test("12-10: 20분 쉰 정도로는 장부를 새로 시작하지 않는다(캐시가 살아 있으면 통째로 깨짐)", async () => {
+  let clock = Date.now(), info = null;
+  const g = createGemTail({ requestPluginPermission: async () => true, getFetchLogs: async () => [{ url: G4, body: `{"contents":"[Dusk Memory] x"}`, response: "", timestamp: clock }], pluginStorage: { getItem: async () => null, setItem: async () => {} } }, { now: () => clock });
+  g.setOnSent((x) => { info = x; });
+  for (let n = 1; n <= 6; n++) { clock += n === 6 ? 20 * 60e3 : 30e3; await g.apply(hooks(risu(n), n), {}, "warm"); }
+  assert.equal(info.append.reset, false);
 });
 
 // 12-09 사용자 결정: Gemini 3도 이어붙이기. 단 PDF 모드로 보낼 턴은 빼서 지난 턴 메모가 PDF에 들어가지 않게(쪽 수·값이 안 늘게)

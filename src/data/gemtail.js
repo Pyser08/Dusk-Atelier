@@ -11,7 +11,9 @@ import { isGem3 } from "../engine/gempdf.js";
 import { createGemPdf } from "./gempdf.js";
 const WAIT = 1500, FRESH = 3 * 60e3, SLACK = 1000;
 // 12-06 오래 쉬면 캐시는 이미 사라졌다 → 그 턴에 이어붙이기 장부를 새로 시작한다(쌓인 지난 턴 글·로어북을 정가로 다시 보내지 않게)
-export const COLD_RESET_MS = 10 * 60e3;
+// 12-10: 10분 → 60분. Gemini 자동 캐시가 언제 사라지는지 정해진 값이 없어, 10분에 새로 시작하면 캐시가 아직 살아 있을 때 대화 전체를 깼다(시뮬 36%).
+// 식은 뒤에 장부를 계속 써도 손해는 쌓인 Dusk 글(새 줄만, 한도 9만 자) 한 번 값이지만, 산 캐시를 깨면 요청 전체 값이다. 바뀌는 글 되돌리기(relax)·위키 제자리도 같은 기준
+export const COLD_RESET_MS = 60 * 60e3;
 // 효과 없으면 원래 순서(12-01, 사용자 결정): 옮겨 보낸 턴에서 캐시가 MISS_RATIO 미만인 턴이 MISS_RUN번 이어지면 FALLBACK_TURNS턴 동안 원래 순서로 보내고 다시 시도
 export const MISS_RATIO = 0.05, MISS_RUN = 3, FALLBACK_TURNS = 15;
 const pdfPool = (logs) => (Array.isArray(logs) ? logs : []).filter((l) => String(l?.body ?? "").includes("conversation PDF"));
@@ -27,6 +29,15 @@ export function pdfVerdict(model) {
   const m = String(model ?? "").toLowerCase(); if (!m) return null;
   if (/gemini/.test(m)) return isGem3(m);
   return /claude|gpt|(^|[\/\s:_-])o\d|deepseek|grok|llama|mistral|qwen|kimi|glm|command|sonar|anthropic|openai/.test(m) ? false : null;
+}
+// 12-10 위키 제자리(wikiStay)는 위키가 대화보다 앞(시스템 프롬프트 뒤)일 때만 뜻이 있다. 대화 뒤(기본 '맨 뒤'·'마지막 말 앞')면 옮겨도 어차피 끝이라 캐시 차이가 없는데,
+// 제자리에 두면 system 칸으로 남아 system 글을 맨 앞으로 모으는 연결(OpenRouter 등)에서 시스템 프롬프트에 붙었다가, 위키가 바뀌는 턴에 다시 빠지며 대화 전체 캐시가 깨졌다
+const WIKI_HEAD = /^\s*<!-- RISUPOT_(WIKI_REFERENCE|DIRECTOR_NOTE)_START -->/;
+export function wikiBeforeChat(messages) {
+  const list = Array.isArray(messages) ? messages : [];
+  const w = list.findIndex((m) => m?.role === "system" && typeof m.content === "string" && WIKI_HEAD.test(m.content)); if (w < 0) return false;
+  const c = list.findIndex((m) => m?.role === "user" || m?.role === "assistant");
+  return c >= 0 && w < c;
 }
 export function createGemTail(api, { now = () => Date.now(), onSent = null, log = () => {}, pdfMaker = null } = {}) {
   const chats = new Map(); let allowed = null, asking = null, busy = null, fit = true;   // fit: 비교 시험용 스위치(끄면 글을 전혀 바꾸지 않고 재기만 한다)
@@ -86,7 +97,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     st.newVol = added.length;
     // 보낸 글 유지(12-01): 봇 정규식이 지난 응답에서 블록을 지우기만 했으면 지난번 보낸 글 그대로. 기록은 apply·track이 보낸 요청으로 남긴다
     return () => { const k = keepSent(list, st.sentMap); st.kept ??= new Set(); for (const m of k.keys ?? []) st.kept.add(m); st.liftWhy = k.kept ? `보낸 글 유지 ${k.kept}개` : "";
-      st.wiki ??= { sig: "", run: 0 }; st.wikiKept = append && appendModel(st, noPdf) ? false : wikiStay(k.messages, st.wiki, cold || !last);   // 12-06 Gemini 4 이어붙이기: 옮긴 글은 이미 앞 블럭과 겹치는 줄이 빠져 공짜 — 제자리로 되돌리면 그 턴 캐시만 깨진다
+      st.wiki ??= { sig: "", run: 0 }; st.wikiKept = append && appendModel(st, noPdf) ? false : wikiStay(k.messages, st.wiki, cold || !last) && wikiBeforeChat(k.messages);   // 12-10: 대화 뒤 위키는 제자리에 둬도 얻는 게 없고, system 글을 맨 앞으로 모으는 연결에선 시스템 프롬프트에 붙었다 떨어지며 통째로 깼다   // 12-06 Gemini 4 이어붙이기: 옮긴 글은 이미 앞 블럭과 겹치는 줄이 빠져 공짜 — 제자리로 되돌리면 그 턴 캐시만 깨진다
       const r = { messages: fitGemini(shiftVolatile(k.messages, st.vol), { keepWiki: st.wikiKept }) };
       // Gemini 4: Dusk 글을 그 턴 자리에 얼려 이어붙이기(engine/appendledger.js). 기록은 채팅별 pluginStorage(dusk-cache-ledger)에 저장해 새로고침 뒤에도 이어짐
       if (append && appendModel(st, noPdf)) { const coldReset = cold && st.ledger?.order?.length > 0; if (coldReset || !st.ledger) st.ledger = createLedger(); st.savedAt = 0; const a = appendLedger(r.messages, st.ledger, { cells: isGen4(st.model) }); st.appendInfo = { on: true, reset: a.reset || coldReset, why: coldReset ? `${Math.round((now() - last) / 60e3)}분 쉬어 캐시가 사라졌을 때라 새로 시작` : a.why ?? "", blocks: st.ledger.order.length, lift: st.liftWhy }; return a.messages; }

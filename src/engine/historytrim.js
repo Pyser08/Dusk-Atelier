@@ -59,14 +59,29 @@ export function cutUntil(chatMsgs, { held = -1, limit = CUT_LIMIT, keep = CUT_KE
   if (until < want && after(held) - after(until) < limit * MIN_GAIN) return { until: held, moved: false, why: "wait" };   // 정리가 늦어 조금만 자를 수 있으면 기다림
   return { until, moved: true, why: "cut" };
 }
+// 채팅 글이 요청에 들어 있는지 볼 조각: 앞·가운데·끝 80자. 12-10 요청 정규식이 응답 맨 앞 상태창 등을 지우면 앞 80자만으로는 '없음'으로 보였다
+const slicesOf = (x) => (x.length <= 80 ? [x] : [x.slice(0, 80), x.slice(Math.floor(x.length / 2) - 40, Math.floor(x.length / 2) + 40), x.slice(-80)]);
+const inHay = (hay, sl) => sl.some((s) => hay.includes(s));
 // 리스가 최대 컨텍스트로 이미 자른 자리: 요청에 남아 있는 가장 이른 채팅 글 번호(from부터 봄). 리스는 앞에서부터 자르므로 이분 탐색. 못 찾으면 from
+// 12-10 신고 #138(한도 3,184토큰): 응답 글이 요청에서 모양이 바뀌면(요청 정규식 등) '있음/없음'이 섞여 이분 탐색이 엉뚱한 자리를 골랐고,
+// 리스는 자르지도 않았는데 그만큼을 이 채팅의 한도로 배워 몇 턴마다 다시 잘랐다(그때마다 캐시가 처음부터) → 고른 자리를 표본으로 확인한다:
+// 그 뒤는 거의 다 요청에 있고(85% 이상) 그 앞은 거의 없을 때(10% 이하)만 '리스가 잘랐다'로 본다. 아니면 from
 export function firstInRequest(reqMsgs, chatMsgs, from = 0, { textOf = extractMessageText } = {}) {
   if (!Array.isArray(reqMsgs) || !Array.isArray(chatMsgs)) return from;
   const hay = norm(reqMsgs.map((m) => contentText(m)).join("\n"));
-  const probe = []; for (let i = Math.max(0, from); i < chatMsgs.length; i++) { const x = norm(textOf(chatMsgs[i])); if (x.length >= 30) probe.push([i, x.slice(0, 80)]); }
-  if (!probe.length || hay.includes(probe[0][1])) return from;
-  let lo = 0, hi = probe.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (hay.includes(probe[mid][1])) hi = mid; else lo = mid + 1; }
-  return lo < probe.length ? probe[lo][0] : from;
+  const raw = []; for (let i = Math.max(0, from); i < chatMsgs.length; i++) { const x = norm(textOf(chatMsgs[i])); if (x.length >= 30) raw.push([i, slicesOf(x)]); }
+  // 다른 글에도 똑같이 있는 조각(반복 문구·같은 꼬리말)은 어느 글인지 못 가리므로 뺀다
+  const cnt = new Map(); for (const [, sl] of raw) for (const s of new Set(sl)) cnt.set(s, (cnt.get(s) ?? 0) + 1);
+  const probe = raw.map(([i, sl]) => [i, sl.filter((s) => cnt.get(s) === 1)]).filter(([, sl]) => sl.length);
+  if (!probe.length) return from;
+  const has = new Map(), at = (k) => { if (!has.has(k)) has.set(k, inHay(hay, probe[k][1])); return has.get(k); };
+  if (at(0)) return from;
+  let lo = 0, hi = probe.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (at(mid)) hi = mid; else lo = mid + 1; }
+  if (lo >= probe.length) return from;
+  const sample = (a, b, n) => { const out = []; if (b <= a) return out; const st = Math.max(1, (b - a) / n); for (let x = a; x < b && out.length < n; x += st) out.push(Math.floor(x)); return [...new Set(out)]; };
+  const after = sample(lo, probe.length, 24), before = sample(0, lo, 16);
+  const okAfter = after.filter(at).length / after.length, okBefore = before.length ? before.filter(at).length / before.length : 0;
+  return okAfter >= 0.85 && okBefore <= 0.1 ? probe[lo][0] : from;
 }
 // 채팅 글 토큰 합(from부터)
 export function chatTokens(chatMsgs, from = 0, { textOf = extractMessageText, tok = estimateTokens } = {}) { let s = 0; (Array.isArray(chatMsgs) ? chatMsgs : []).forEach((m, i) => { if (i >= from) s += tok(textOf(m)); }); return s; }
@@ -82,8 +97,9 @@ export function storyIndex(send, chatMsgs, until, { textOf = extractMessageText 
   const chat = Array.isArray(chatMsgs) ? chatMsgs : [];
   for (let i = Math.max(0, until + 1); i < chat.length; i++) {
     const t = squash(textOf(chat[i])); if (t.length < 8) continue;
-    const key = t.slice(0, 60);
-    for (let j = 0; j < list.length; j++) if (squash(contentText(list[j])).includes(key)) return j;
+    // 12-10: 앞 60자만 보면 요청 정규식이 응답 앞 상태창을 지운 프리셋에서 못 찾아 줄거리(최대 2만 자)가 매 턴 마지막 말 앞으로 옮겨 다녔다 → 가운데·끝 조각도 본다
+    const keys = t.length <= 60 ? [t] : [t.slice(0, 60), t.slice(Math.floor(t.length / 2) - 30, Math.floor(t.length / 2) + 30), t.slice(-60)];
+    for (let j = 0; j < list.length; j++) { const c = squash(contentText(list[j])); if (keys.some((k) => c.includes(k))) return j; }
     break;   // 첫 남긴 대화만 본다(뒤 것으로 찾으면 줄거리가 대화 중간에 끼어든다)
   }
   for (let j = list.length - 1; j >= 0; j--) if (String(list[j]?.role) === "user") return j;
@@ -157,7 +173,9 @@ export function trimCovered(reqMsgs, chatMsgs, { keepTurns = 20, step = 1, cover
   let dropped = 0;
   // 2.2.29: 요청 끝쪽(최신 입력과 바로 앞 대화)은 무슨 일이 있어도 남긴다
   const tailFrom = (() => { let n = 0, at = reqMsgs.length; for (let i = reqMsgs.length - 1; i >= 0; i--) { const r = reqMsgs[i]?.role; if (r === "user" || r === "assistant" || r === "char") { n++; at = i; if (n >= 4) return i; } } return at; })();   // 11-22: 대화 메시지가 4개보다 적으면(대화를 본문 글로 넣는 프리셋) 있는 것만 지킨다(예전엔 0 → 전부 지켜 아무것도 안 빠짐)
+  const orig = [];   // 12-10: 걸러 낸 뒤 칸 → 원래 요청 칸 번호(아래 본문 글 빼기에서 끝쪽 지킴을 같은 번호로 본다 — 예전엔 걸러 낸 번호로 봐서 지켜야 할 칸을 비웠다)
   const out = reqMsgs.filter((m, idx) => {
+    const keep = (() => {
     if (idx >= tailFrom || !m) return true;
     const c = typeof m.content === "string" ? m.content : textOf(m);
     let j = -1;
@@ -169,12 +187,15 @@ export function trimCovered(reqMsgs, chatMsgs, { keepTurns = 20, step = 1, cover
     }
     if (j < 0) return true;
     used.add(j); dropped++; return false;
+    })();
+    if (keep) orig.push(idx);
+    return keep;
   });
   // 11-22: 대화를 본문 글로 넣는 프리셋(역할 system, "user: …"·"assistant: …")은 글 안에서 옛 대화 덩어리를 찾아 뺀다
   const olds = []; for (let i = 0; i <= until; i++) { if (used.has(i)) continue; const t = norm(textOf(chatMsgs[i])); const k = keyOf(t); if (t.length >= 20 && k && !keep.has(k)) olds.push(t); }
   let embedded = 0, timedOut = false, k = 0; const t0 = now(), fixed = Number.isInteger(limit) && limit >= 0;
   const out2 = olds.length ? out.map((m, idx) => {
-    if (timedOut || idx >= tailFrom || !m || typeof m.content !== "string" || m.content.length < 200) return m;
+    if (timedOut || orig[idx] >= tailFrom || !m || typeof m.content !== "string" || m.content.length < 200) return m;
     const f = fold(m.content), cut = new Uint8Array(m.content.length); let n = 0;
     for (const t of olds) {   // 2.2.42: 정규식(글 전체) 대신 공백을 접은 글에서 indexOf — 긴 글에서 스택 넘침·느림 방지
       if (fixed ? k >= limit : ((k & 63) === 63 && now() - t0 > budgetMs)) { timedOut = true; break; }

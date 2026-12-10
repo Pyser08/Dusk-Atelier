@@ -19,7 +19,7 @@ const textKey = (m) => `${m.role[0]}#${hash(String(m.content ?? ""))}`;
 export function createLedger({ maxChars = 90000 } = {}) { return { first: null, firstT: null, order: [], blocks: new Map(), maxChars, statics: new Set(), byText: new Map(), cells: new Map() }; }
 // 대화 뒤의 큰 고정 지침(프리셋 Feedback·Tags 등): 직전 요청에도 글자까지 같게 있던 것만 대화 앞(대화 감싸개 여는 칸 앞)으로 한 번만 옮긴다.
 // 갈라진 뒤에 남는 글을 감싸개·내 말 정도로 줄이려는 것(12-01 실측: 남은 글 3,365토큰 대부분이 고정 지침). 글은 빼지 않는다.
-export const STATIC_MIN = 400;
+export const STATIC_MIN = 400, STATIC_RUN = 3, STATIC_FLAP = 2;
 const WRAP = /^\s*<\/?[^<>\n]{1,40}>|<\/?[^<>\n]{1,40}>\s*$/;   // 감싸개를 여닫는 태그가 붙은 칸은 옮기면 구조가 깨진다(12-01 실측: </Others Info> Note)
 // 같은 이름 태그로 열고 닫는 블록(<Rules>…</Rules>) — 통째로 옮겨도 감싸개 구조가 안 깨진다
 const selfWrapped = (t) => /^\s*<([A-Za-z][\w:.-]{0,38})(?:\s[^<>\n]{0,80})?>[\s\S]*<\/\1\s*>\s*$/.test(String(t ?? ""));
@@ -97,11 +97,16 @@ export function appendLedger(messages, L, { cells = true } = {}) {
   };
   // 12-09 리롤: 같은 턴을 다시 보내면 방금 보낸 요청과 비교해 로어북 칸이 '고정 지침'으로 보여 대화 앞으로 옮겨졌다(그 턴·다음 턴 캐시가 깨짐)
   // → 고정 지침·뒤 칸 비교는 늘 '지난 턴' 기준: 턴이 시작될 때 찍어 둔 값을 리롤에도 그대로 쓴다
-  if (L.turn?.key !== cur) L.turn = { key: cur, statics: [...(L.statics ?? [])], after: L.after ?? null };
+  if (L.turn?.key !== cur) L.turn = { key: cur, statics: [...(L.statics ?? [])], after: L.after ?? null, runs: [...(L.runs ?? new Map())], moved: [...(L.moved ?? (L.runs ? [] : L.statics ?? []))], demote: L.demote ?? 0 };   // 예전 장부(옮긴 기록 없음): 예전 방식대로 지난 턴 지침은 옮긴 것으로
   const prevStatics = new Set(L.turn.statics), split = new Map();
   list.forEach((m, i) => { const p = parts(m, i); if (p) split.set(i, p); });
-  const moving = new Set([...split].filter(([, p]) => prevStatics.has(p[1])).map(([i]) => i));
-  L.statics = new Set([...split.values()].map((p) => p[1]));
+  // 12-10 캐시(시뮬 postVar): 대화 앞으로 옮긴 지침이 바뀌면(가끔 달라지는 프리셋 뒤 지침·켜졌다 꺼지는 로어북) 앞에서 빠지는 턴과 다시 옮기는 턴, 두 번 대화 전체가 깨졌다
+  // → 새로 옮기는 건 STATIC_RUN턴 연속 같을 때만, 한 번 옮긴 건 같은 동안 계속. 옮긴 지침이 바뀐 일이 STATIC_FLAP번이면 이 채팅에선 더 옮기지 않는다(깨짐 횟수에 상한)
+  const runs0 = new Map(L.turn.runs ?? []), moved0 = new Set(L.turn.moved ?? []), texts = new Set([...split.values()].map((p) => p[1]));
+  const runs = new Map([...texts].map((t) => [t, (runs0.get(t) ?? (prevStatics.has(t) ? 1 : 0)) + 1]));
+  const demote = (L.turn.demote ?? 0) + ([...moved0].some((t) => !texts.has(t)) ? 1 : 0);
+  const moving = new Set([...split].filter(([, p]) => moved0.has(p[1]) || ((runs.get(p[1]) ?? 0) >= STATIC_RUN && demote < STATIC_FLAP)).map(([i]) => i));
+  L.statics = texts; L.runs = runs; L.demote = demote; L.moved = new Set([...moving].map((i) => split.get(i)[1]));
   let front = list.findIndex(isChat); while (front > 0 && tagCell(list[front - 1])) front--;
   // 12-09 Gemini 4 캐시: 대화 뒤(감싸개 닫는 칸 뒤)에서 매 턴 바뀌는 user 칸은 이번 턴부터 Dusk 블럭 바로 뒤로 올린다. 예전엔 제자리라
   // 이어붙이기 기억(keepCells)이 감싸개 태그에서 멈춰 못 담았고, 그 칸들이 직전 요청의 갈라진 뒤 부분으로 남아 Gemini 4가 봐주는 끝(약 2천 토큰)을 넘겼다.
@@ -136,7 +141,7 @@ export function appendLedger(messages, L, { cells = true } = {}) {
   // 지침을 앞으로 옮겨서 끝이 assistant가 되면, 옮기기를 하지 않은 모양으로 다시 만든다.
   const lastRole = (arr) => arr.filter((m) => m?.role !== "system").at(-1)?.role;
   if (moving.size && lastRole(out) === "assistant" && lastRole(src) !== "assistant") {
-    L.statics = prevStatics;
+    L.statics = prevStatics; L.moved = new Set();
     const safe = build(new Set());
     if (cells) keepCells(L, cur, safe, list[end], list[lu], block);
     return { messages: safe, reset, why };
@@ -155,10 +160,11 @@ function keepCells(L, cur, out, endMsg, luMsg, block) {
   if (cells.length) L.cells.set(cur, cells); else L.cells.delete(cur);
 }
 // 새로고침 대비(12-01): 채팅별로 저장했다 되살린다. 모양이 이상하면 null(→ 새로 시작)
-export const ledgerToJSON = (L) => ({ v: 1, first: L.first, firstT: L.firstT ?? null, order: [...L.order], blocks: [...L.blocks], maxChars: L.maxChars, statics: [...(L.statics ?? [])], byText: [...(L.byText ?? [])], cells: [...(L.cells ?? new Map())], after: L.after ?? null, turn: L.turn ?? null });
+export const ledgerToJSON = (L) => ({ v: 1, first: L.first, firstT: L.firstT ?? null, order: [...L.order], blocks: [...L.blocks], maxChars: L.maxChars, statics: [...(L.statics ?? [])], byText: [...(L.byText ?? [])], cells: [...(L.cells ?? new Map())], after: L.after ?? null, turn: L.turn ?? null, runs: [...(L.runs ?? new Map())], moved: [...(L.moved ?? [])], demote: L.demote ?? 0 });
 export function ledgerFromJSON(j) {
   if (!j || j.v !== 1 || !Array.isArray(j.order) || !Array.isArray(j.blocks)) return null;
   const ok = (a) => Array.isArray(a) && a.length === 2 && typeof a[0] === "string" && typeof a[1] === "string";
   if (!j.blocks.every(ok) || !j.order.every((k) => typeof k === "string")) return null;
-  return { first: typeof j.first === "string" ? j.first : null, firstT: typeof j.firstT === "string" ? j.firstT : null, byText: new Map((Array.isArray(j.byText) ? j.byText : []).filter(ok)), order: j.order, blocks: new Map(j.blocks), maxChars: Number(j.maxChars) > 0 ? Number(j.maxChars) : 90000, statics: new Set((j.statics ?? []).filter((s) => typeof s === "string")), cells: new Map((Array.isArray(j.cells) ? j.cells : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Array.isArray(x[1]) && x[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string"))) , after: Array.isArray(j.after) ? j.after.filter((x) => typeof x === "string") : null, turn: j.turn && typeof j.turn.key === "string" && Array.isArray(j.turn.statics) ? { key: j.turn.key, statics: j.turn.statics.filter((x) => typeof x === "string"), after: Array.isArray(j.turn.after) ? j.turn.after.filter((x) => typeof x === "string") : null } : null };
+  return { first: typeof j.first === "string" ? j.first : null, firstT: typeof j.firstT === "string" ? j.firstT : null, byText: new Map((Array.isArray(j.byText) ? j.byText : []).filter(ok)), order: j.order, blocks: new Map(j.blocks), maxChars: Number(j.maxChars) > 0 ? Number(j.maxChars) : 90000, statics: new Set((j.statics ?? []).filter((s) => typeof s === "string")), cells: new Map((Array.isArray(j.cells) ? j.cells : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Array.isArray(x[1]) && x[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string"))) , after: Array.isArray(j.after) ? j.after.filter((x) => typeof x === "string") : null, turn: j.turn && typeof j.turn.key === "string" && Array.isArray(j.turn.statics) ? { key: j.turn.key, statics: j.turn.statics.filter((x) => typeof x === "string"), after: Array.isArray(j.turn.after) ? j.turn.after.filter((x) => typeof x === "string") : null, runs: (Array.isArray(j.turn.runs) ? j.turn.runs : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isFinite(x[1])), moved: Array.isArray(j.turn.moved) ? j.turn.moved.filter((x) => typeof x === "string") : j.turn.statics.filter((x) => typeof x === "string"), demote: Number(j.turn.demote) || 0 } : null,
+    ...(Array.isArray(j.runs) ? { runs: new Map(j.runs.filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isFinite(x[1]))), moved: new Set((Array.isArray(j.moved) ? j.moved : []).filter((x) => typeof x === "string")), demote: Number(j.demote) || 0 } : {}) };
 }
