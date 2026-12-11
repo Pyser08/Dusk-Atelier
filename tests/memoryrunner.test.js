@@ -271,3 +271,14 @@ test("위키 모델이 ‘내 API’면 기본(메모리·보조) 분석 모델�
   assert.deepEqual(followHubPick({ mode: "model", timeoutSec: 600 }, hub), { mode: "model", timeoutSec: 600 });
   assert.deepEqual(followHubPick({ mode: "memory", timeoutSec: 600 }, null), { mode: "submodel", timeoutSec: 600 });   // 11-19: 기본 메모리 모델은 보조 모델로
 });
+
+test("#145 '다음 입력 때 기록'이면 맨 끝 응답은 미분석으로 세지 않는다(held)", () => {
+  const { api, store } = setup();
+  const runner = createMemoryRunner(api, { store, call: async () => good });
+  const msgs = [{ role: "user", data: "안녕" }, { role: "char", chatId: "a", data: "첫 응답" }, { role: "user", data: "응" }, { role: "char", chatId: "b", data: "둘째 응답" }];
+  const done = { done: [messageIdentity(msgs[1])], people: {}, scenes: [] };
+  assert.equal(runner.planBackfill(msgs, {}, done).todo, 1);
+  const p = runner.planBackfill(msgs, { holdLast: true }, done); assert.equal(p.todo, 0); assert.equal(p.held, 1);
+  assert.equal(runner.planBackfill([...msgs, { role: "user", data: "다음" }], { holdLast: true }, done).todo, 1, "내 말이 뒤에 오면 확정된 응답이라 센다");
+  assert.equal(runner.planBackfill(msgs, { holdLast: true, all: true }, done).todo, 2);
+});

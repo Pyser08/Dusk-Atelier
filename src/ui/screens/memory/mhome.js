@@ -36,6 +36,7 @@ import { buildRelMap } from "../../../engine/relmap.js";
 import { settingsGroups } from "./mhomeset.js";
 import { colorOf, tonesOf } from "../../../engine/pcolor.js";
 import { glanceStory } from "./plusui.js";
+const holdOf = (idx) => (idx?.settings?.confirm ?? "next") === "next" && idx?.settings?.autoRecord !== false;   // 12-11 #145: 맨 끝 응답은 다음 입력 때 기록 → 미분석으로 안 셈
 
 const hhmm = (ms) => new Date(ms).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
 
@@ -250,7 +251,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
   if (!hasCachedPlan) chatPromise.then((loaded) => {
     if (!loaded) return;
     const loadedMsgs = loaded.message ?? [];
-    const nextPlan = caps.analyze && M.runner ? M.runner.planBackfill(loadedMsgs, { from: 0, to: Math.max(0, loadedMsgs.length - 1), size: idx.settings?.backfillBatch }, folder) : null;
+    const nextPlan = caps.analyze && M.runner ? M.runner.planBackfill(loadedMsgs, { from: 0, to: Math.max(0, loadedMsgs.length - 1), size: idx.settings?.backfillBatch, holdLast: holdOf(idx) }, folder) : null;
     m.homeChatPlan = { key: cacheKey, plan: nextPlan, t: Date.now() };
     if (m.homeChatPromise?.key === cacheKey) m.homeChatPromise = null;
     if (!(ctx.state.tab === "memory" && mem(ctx) === m)) return;
@@ -287,7 +288,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
       activeChat = await chatPromise;
       if (!activeChat) activeChat = await readChat(ctx.api, cur.ci, cur.ti).catch(() => null);
       activeMsgs = activeChat?.message ?? [];
-      activePlan = activeChat && M.runner ? M.runner.planBackfill(activeMsgs, { from: 0, to: Math.max(0, activeMsgs.length - 1), size: idx.settings?.backfillBatch }, folder) : activePlan;
+      activePlan = activeChat && M.runner ? M.runner.planBackfill(activeMsgs, { from: 0, to: Math.max(0, activeMsgs.length - 1), size: idx.settings?.backfillBatch, holdLast: holdOf(idx) }, folder) : activePlan;
     } else {
       activeChat = await readChat(ctx.api, cur.ci, cur.ti).catch(() => null);
       activeMsgs = activeChat?.message ?? [];

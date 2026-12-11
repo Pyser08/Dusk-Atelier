@@ -13,6 +13,10 @@ export function createDoctorExtra(api, memory, cacheView) {
     const settings = { inject: { ...(s.inject ?? {}) }, cache: { fit: cacheView?.fitOn?.() !== false } };
     const other = [];
     other.push(`기억 기록: ${s.backend === "off" ? "꺼짐" : "켜짐"} · 기억 넣기 ${s.inject?.on === false ? "꺼짐" : "켜짐"} · 흐름 ${s.flow?.on === false ? "꺼짐" : s.flow?.mode ?? "켜짐"}`);
+    // 12-11 #153: 위키 문서가 0개인데 원인이 안 보였다(자동 기록이 꺼지면 조용히 건너뜀) → 인물 위키 켜짐·자동 기록 상태를 같이 넘긴다
+    try { const raw = idx?.pot?.settings ?? await api.pluginStorage?.getItem?.("risupot.settings"), p0 = typeof raw === "string" ? JSON.parse(raw) : raw, ps = p0?.settings && typeof p0.settings === "object" ? p0.settings : p0;
+      if (ps && typeof ps === "object") { const tracked = Object.values(ps.trackedCharactersByScope ?? {}).filter((x) => Array.isArray(x) && x.length).length;
+        other.push(`인물 위키: ${ps.enabled ? "켜짐" : "꺼짐(위키 문서를 만들지 않음)"} · 자동 기록 ${ps.autoWriterEnabled !== false ? "켜짐" : `꺼짐(추적 인물을 고른 채팅 ${tracked}개만)`}`); } } catch { /* 없음 */ }
     const cur = await current();
     if (cur) {
       const f = await memory.store.peekFolder?.(cur.chaId, cur.chatId).catch?.(() => null);

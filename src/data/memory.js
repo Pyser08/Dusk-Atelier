@@ -20,6 +20,7 @@ import { createCellar } from "./cellar.js";
 import { createMemoryRemote, REMOTE_PREFIX } from "./memoryremote.js";
 import { createServerAnalysis } from "./cellaranalysis.js";
 import { setRisuModeSource } from "./pot/llm-client.js";
+import { wikiRisuMode } from "../engine/wikimode.js";
 
 export function createMemory(api, { storyNow = null, notify = () => {}, log = (...a) => console.log("[Dusk 기억]", ...a), potLibrary = null, onOpen = null, memDeferMs = 400 } = {}) {
   // Dusk Cellar가 있으면 채팅 기억 폴더는 서버에만 저장한다(memoryremote.js). 없으면 지금처럼 플러그인 저장소.
@@ -27,7 +28,7 @@ export function createMemory(api, { storyNow = null, notify = () => {}, log = (.
   const remote = createMemoryRemote(api, { cellar, notify, log });
   const store = createMemoryStore(api, { storage: remote.storage, deferMs: memDeferMs });   // 점검 보고(#83) 2-1: 폴더·인덱스 쓰기를 모아 키마다 한 번
   // 신고 #88: 위키 흐름(리스 보조 모델 경로)도 장기기억 설정의 분석 모델을 따른다. '보조 모델'(기본)이면 예전처럼 기타 보조 작업 모델.
-  setRisuModeSource(async () => { const m = (await (store.peekIndex ?? store.getIndex)())?.settings?.model; return m?.mode === "submodel" || !m?.mode || (m.mode === "memory" && !m.explicit) ? "otherAx" : m.mode === "static" ? "otherAx" : m.mode; });
+  setRisuModeSource(async () => wikiRisuMode((await (store.peekIndex ?? store.getIndex)())?.settings?.model));   // 12-11 #152: 보조 모델은 otherAx가 아니라 submodel
   remote.attach({ serial: store.serial, dropCache: () => store.dropCache(), folderKeys: async () => Object.keys((await store.getIndex()).folders ?? {}).map((id) => REMOTE_PREFIX + id) });
   const cards = createCardStore(api);
   let runner = null;  // 아래에서 만든다. 요청 직전 훅은 이 시점 이후에만 불린다.
