@@ -68,7 +68,7 @@ import { readGauge } from "./gaugemult.js";
 import { readSeedOpt } from "./adultseed.js";
 import { cleanJsonReply } from "../engine/jsonreply.js";
 import { routerKey, castKey, swapRequestRef, directionKey, boundedSet } from "../engine/retrycache.js";
-import { parseDirectorRun, factSheet, directionMessages, parseDirection, renderDirection, directorEnvelope } from "../engine/director.js";
+import { parseDirectorRun, factSheet, directionMessages, parseDirection, renderDirection, directorEnvelope, pickCatalog, pickedSheet, stateOf } from "../engine/director.js";
 import { createCastReader } from "./castlore.js";
 import { dropCreates } from "../engine/castfilter.js";
 import { parseWriterRun, recordTurn, buildEnvelope, buildDusk, summarize, recorderText, attemptDuskRecord } from "../engine/recorder.js";
@@ -103,7 +103,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
   async function syncPot(settings, f) {
     const cfg = await getCfg(api), m = potModelsFilled(cfg);   // 신고 #53: 주소 빈 '내 API'는 공급자 기본 주소로
     settings.update((s) => {
-      s.enabled = true; s.autoWriterEnabled = true; s.retrievalMode = f.mode === "accurate" ? "router" : "keyword";
+      s.enabled = true; s.autoWriterEnabled = true; s.retrievalMode = "keyword";   // 12-11 '더 정확하게'도 관련 인물 찾기(router) 호출 없이 — 정리 노트 한 호출이 pick으로 대신
       if (!f.advanced && !f.hypaPicked) { s.hypaReferenceEnabled = false; s.hypaPlusReferenceEnabled = false; }  // 리스 기본 메모리(Hypa)는 Dusk 장기기억이 대신한다: 고급 모드를 켰을 때만 설정값을 따른다
       // 신고 #114: 인물 위키 설정 → 고급 탭은 고급 모드 없이도 Hypa 참고를 고를 수 있는데, 다시 켤 때마다 여기서 '안 씀'으로 되돌렸다 → 직접 고른 값(hypaPicked)은 지킨다
       healDeps(s);  // 켜 둔 기능의 선행 조건(예: 월경·임신 기록 → 인물 상태 기록)을 함께 맞춘다 — 화면을 거치지 않고 켜진 예전 설정도 여기서 고쳐진다
@@ -414,7 +414,17 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     main.role = async () => (await store.getIndex())?.settings?.inject?.wikiRole;   // 이슈 #21
     // 2.0.0 Dusk 정리 노트: 리수폿 정리 노트 지침(8만 자 안팎)을 보내지 않고, 저장된 위키 값으로 인물 정리표를 프로그램이 만든다(늘 같은 값).
     // 연출 모드면 짧은 질문 1번으로 '이번 응답 방향'만 덧붙인다. 해석이 안 되면 예전 길로.
-    const routerSeen = new Map(), dirSeen = new Map(); let lastCast = null;   // 다시 요청 때 재사용(retrycache.js)
+    const routerSeen = new Map(), dirSeen = new Map(); let lastCast = null;
+    // 12-11 위키 인물 목록(정리 노트의 pick용): 최근에 바뀐 순 → 같으면 이름 순(같은 위키면 늘 같은 순서)
+    const nkey = (n) => String(n ?? "").toLowerCase().replace(/\s+/g, "");
+    const catalogDocs = () => {
+      let snap = null; try { snap = wiki.snapshot(); } catch { snap = null; }
+      return Object.values(snap?.documents ?? {}).filter((d) => d?.title).map((d) => {
+        const secs = Array.isArray(d.sections) ? d.sections : [];
+        const aff = (d.metrics ?? []).find((m) => m?.slotId === "affinity.score" && (m.targetRefs ?? []).includes("actor:user"));
+        return { title: String(d.title), aliases: Array.isArray(d.aliases) ? d.aliases : [], summary: String(secs.find((x) => String(x?.heading ?? "").trim() === "기본정보")?.body ?? "").replace(/\s+/g, " ").trim(), state: stateOf({ sections: secs }), affinity: Number(aff?.value), at: Number(d.updatedAt ?? 0) || 0 };
+      }).sort((a, b) => b.at - a.at || a.title.localeCompare(b.title));
+    };   // 다시 요청 때 재사용(retrycache.js)
     main.llmCall = async (a, k, preset, prompt, opts = {}) => {
       const label = String(opts.stageLabel ?? "");
       if (/^router/i.test(label)) {
@@ -433,18 +443,22 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
         if (run) {
           const sheet = factSheet(run); let rows = [];
           const dkey = directionKey(run);
+          // 12-11 '더 정확하게' 한 호출: 이름으로 못 고른 위키 인물 목록(관련 인물 찾기 대신)
+          const wdocs = catalogDocs(opts), cat = run.role !== "facts" ? pickCatalog(wdocs, run) : [];
           if (dirSeen.has(dkey)) { rows = dirSeen.get(dkey); retryHits++; }
-          else if (run.role !== "facts" && run.docs.length) {
+          else if (run.role !== "facts" && (run.docs.length || cat.length)) {
             const snap = settings.rawSnapshot(), sc = wiki.scope ? { characterId: wiki.scope.characterId, chatKey: wiki.scope.chatKey } : {};
             const front = customPromptPlain(snap, "director", sc, "front"), back = customPromptPlain(snap, "director", sc, "back");
-            const [sys, usr] = directionMessages(run, sheet.text);
+            const [sys, usr] = directionMessages(run, sheet.text, { catalog: cat });
             try { rows = parseDirection(await stageCall(a, k, preset, recorderText([sys, usr], { front, back }), { ...opts, stageLabel: "Director Dusk" })); }
             catch (e) { log("정리 노트 방향 호출 실패(정리표만 넣음)", String(e?.message ?? e).slice(0, 120)); }
             if (rows.length) boundedSet(dirSeen, dkey, rows);
           }
           const dir = renderDirection(rows);
+          const picked = rows.filter((r) => r.tag === "pick").map((r) => wdocs.find((d) => nkey(d.title) === nkey(r.name) || (d.aliases ?? []).some((a) => nkey(a) === nkey(r.name)))).filter((d, i, a) => d && a.indexOf(d) === i && !run.docs.some((x) => nkey(x.title) === nkey(d.title)));
+          const pickText = pickedSheet(picked);
           lastNote = { at: Date.now(), people: sheet.used.length, direction: rows.length, chars: sheet.text.length + dir.length };
-          return JSON.stringify(directorEnvelope(run, [sheet.main, dir].filter(Boolean).join("\n"), sheet.used));   // 신고 #83 3-4: 메인용(겹치는 인물 칸 표식)
+          return JSON.stringify(directorEnvelope(run, [sheet.main, pickText, dir].filter(Boolean).join("\n"), sheet.used));   // 신고 #83 3-4: 메인용(겹치는 인물 칸 표식)
         }
       }
       return stageCall(a, k, preset, prompt, opts);
@@ -623,7 +637,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     const f = await flowOf();
     if (!f.on) { await stop(); return false; }
     if (!rt) return !!(await start());
-    await syncPot(rt.settings, f); rt.main.sourceLibrary = libFor(f.mode); rt.main.reset?.(f.mode === "accurate" ? "router" : "keyword");
+    await syncPot(rt.settings, f); rt.main.sourceLibrary = libFor(f.mode); rt.main.reset?.("keyword");
     return true;
   }
 

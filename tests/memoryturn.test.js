@@ -156,7 +156,7 @@ test("리롤: 같은 자리의 응답이 바뀌면 Dusk 기록은 새 글 기준
   assert.equal(Object.keys(after.wiki.documents).length, 1, "위키 문서가 두 번 만들어지지 않음");
 });
 
-test("정확하게 모드: 고르기·정리 노트 호출이 일어나고 정리 노트 입력에 Dusk 회상이 장기기억 참고로 들어감", async () => {
+test("정확하게 모드: 응답 앞 호출은 정리 노트 한 번(관련 인물 찾기는 그 안의 pick으로)", async () => {
   const h = harness(); await turnOn(h);
   for (let n = 1; n <= 4; n++) await h.say(`계속하자 (${n})`, "T" + n);
   await h.mem.store.updateIndex((i) => { i.settings.flow.mode = "accurate"; i.settings.staged = false; });
@@ -164,9 +164,9 @@ test("정확하게 모드: 고르기·정리 노트 호출이 일어나고 정�
   const before = h.calls.length;
   await h.say("유우카, 아까 그 장부 말이야.", "T5", { requestOnly: true });
   const req = h.calls.slice(before);
-  assert.ok(req.some((c) => c.kind === "router"), "고르기 호출");
-  const dir = req.find((c) => /You help direct the NEXT response/.test(c.prompt));   // 2.2.30: 정리 노트는 늘 Dusk 방향 호출
-  assert.ok(dir, "정리 노트 호출");
+  assert.ok(!req.some((c) => c.kind === "router"), "12-11: 관련 인물 찾기 호출은 따로 없다");
+  const dir = req.filter((c) => /You help direct the NEXT response/.test(c.prompt));   // 2.2.30: 정리 노트는 늘 Dusk 방향 호출
+  assert.equal(dir.length, 1, "정리 노트 호출 한 번");
   // 2.2.30: Dusk 회상은 정리 노트 입력이 아니라 본편 요청의 [Dusk Memory] 블록으로 들어간다(위 ‘요청 직전’ 시험)
 });
 
