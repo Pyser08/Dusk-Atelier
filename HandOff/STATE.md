@@ -1,3 +1,11 @@
+## [커밋만 · 애드온 배포 필요] 12-11 기억 블록 상한을 블록 전체에 (fix/memory-block-cap, main 7858d772에서)
+- 사용자 제보(아카, 안쨩+유미+소악마): Dusk를 켜면 요청 끝에 6k 토큰 넘는 칸이 붙고, '기억 넣기 토큰'을 200·500으로 낮춰도 안 줄어듦. 원인: 목표·상한은 buildBlock 기억 줄에만 걸리고, 뒤에 붙는 부가 칸(성인 프로필·기본 성격·사람다움·몸·마음 상태·상태/옷차림·마음 충돌·새 기능·임신·버릇·묘사 지침·장르·날씨·달력·종족·장면 계획)은 상한 밖이었다(인물이 6명쯤이면 9~11k자). 진단 '넣음 (약 N 토큰)'도 기억 줄만 셌다.
+- 고침: engine/blockcap.js(애드온 전용) capBlock — 상한(capTokens)을 기억 줄+부가 칸 전체에. 넘치면 PART_ORDER 뒤쪽(종족·달력·날씨·장르·지침…)부터 뺌, 남긴 칸은 원래 순서. data/memoryinject compose가 칸마다 id를 달아 모았다가 마지막에 붙임. manifest.tokens = 전체, memTokens·extraTokens·capDropped. 기록 '요청에 기억 블록을 넣었어요'에 토큰·부가칸토큰·상한으로뺀칸. 고급 진단 목록에 부가 칸·상한으로 뺀 칸. 홈 '기억 넣기 토큰' 설명·안내서 memory.html.
+- 주의: 기본 상한 8000이라 대부분 그대로지만, 기억 줄이 상한 가까이 차는 큰 채팅은 부가 칸이 빠질 수 있음(예전엔 8000+부가 칸).
+- 시험 tests/blockcap.test.js(2). npm test 2808 통과. 코어 dusk_atelier.js 그대로 → 장기기억 애드온 배포만 필요(버전 1.3.18 그대로, 배포 때 1.3.19로).
+- 신고 #154(기억 증발 + 애드온 받은 것도 안 받은 걸로, 누렁이+에셋메이드+컵케이크+더스크): 신고에 addons가 빈 목록·설정이 기본값 → 장기기억 키(dusk.mem.v3.*)와 애드온 목록이 같이 사라짐 = 리스 공용 pluginStorage(pluginCustomStorage)가 통째로 비었을 가능성이 큼. Dusk 코드엔 저장소를 비우는 경로 없음(resetAll은 기억 키만). 원인 미확인. 컵케이크 프로바이더 파일(provider-manager v1.102.30)은 라이선스가 AI 검사·역분석을 금지해서 내용은 보지 않음. 후보 대책(미결정): 기기 저장소(getLocalPluginStorage)에 인덱스·최근 폴더 비상 사본 + 인덱스가 사라졌으면 복구 묻기.
+- 남은 일: [ ] 장기기억 애드온 배포 [ ] #154 대책 결정 [ ] 실기기에서 상한 낮추면 꼬리 칸 줄어드는지
+
 ## [장기기억 1.3.18] 12-11 배치 검사 (fix/drift-guard)
 - driftstatic: 표식(chatId) 없는 옛 대화 말을 깊이 블록으로 오인해 옮기지 않게 — data/gemtail chatHeadsOf(chat) → moveDrift chatHeads(첫머리 60자 비교).
 - 시뮬 배치 검사(rows.orderBad·rows.lost): 대화 memo 순서가 원래와 같고 원래 글 줄이 요청 어딘가에 남는지. 159개 시나리오 통과(PDF는 순서 검사 제외). tests/cache-pipeline-sim에 19개 시나리오로 회귀. npm test 2804 통과.
