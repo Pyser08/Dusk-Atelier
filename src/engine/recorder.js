@@ -326,11 +326,12 @@ export const GROUP_MAX = 3;
 export { pool, PAR_CALLS as PAR_PEOPLE } from "./pool.js";
 import { pool, PAR_CALLS as PAR_PEOPLE } from "./pool.js";
 // 12-06 한 번에 묻기(개요 + 인물 기록): 1단계 줄 뒤에 같은 답 안에서 인물 블록을 이어 쓰게 하는 연결 지침(늘 같은 글)
+export const ONESHOT_NEW = "Also write a block for every NEW character you listed in part 1 (a who line or a new line, not in `people`) — treat them as marked \"new\": true.";
 export const ONESHOT_BRIDGE = "PART 2 — continue in the SAME reply, after ALL part-1 lines (part-1 lines never start with @|). The user message also has `people`: characters with stored cards. For them write the character blocks described below. Put every @| block after the last part-1 line. The final OUTPUT FORMAT note applies to the whole reply (part-1 lines and blocks together in one lines list).";   // 2.1.4: 한 번에 묻는 인물 수
 const names = (chunk) => chunk.map((t) => t.name).join("·");
 // dusk: runner.prepareLatest().input (없으면 null). 반환 { stage1, people:[{name, ref, isNew, lines}] }
 // cast(name, aliases) → bool: 로어북에 있는 인물만 새로 만들기(설정 '로어북에 있는 인물만 새로 기록'). 없으면 막지 않는다. 이미 위키에 있는 인물은 묻지 않고 통과.
-export async function recordTurn(call, run, { dusk = null, light = false, beliefs = false, cache = null, auto = null, cast = null, important = null, colored = null, raced = null, plus = null, group = false, wide = false, cycle = false, userWoman = false, nsfw = false, world = false, status = false, outfit = false, weather = false, race = false, onWarn = () => {} } = {}) {
+export async function recordTurn(call, run, { dusk = null, light = false, beliefs = false, cache = null, auto = null, cast = null, important = null, colored = null, raced = null, plus = null, group = false, wide = false, single = false, cycle = false, userWoman = false, nsfw = false, world = false, status = false, outfit = false, weather = false, race = false, onWarn = () => {} } = {}) {
   const source = run.rp, known0 = knownOf(run, dusk?.known ?? []);
   const known = knownInText(known0, [run.recent, source].join("\n"));
   const meDoc = (d) => [d.title, ...(d.aliases ?? [])].some((n) => /^\{\{user\}\}$/i.test(String(n ?? "").trim()));
@@ -429,29 +430,32 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
     };   // 2.2.8: 짧은 지침 재시도에도 월경 줄(빠지면 그 턴만 월경 보고가 비었다)
     // 12-06 한 번에(wide — 장기기억 PDF 켬, 사용자: 합칠 수 있는 건 다 합치자): 개요(1단계)와 이번 글에 이름이 나온 기존 인물 기록을 한 호출로.
     // 못 읽으면 예전처럼 개요 → 인물 묶음. 새 인물(카드 없음)·답에 없는 1단계 인물은 아래 묶음 길로 따로 묻는다.
-    if (wide && canGroup && source.trim().length >= 40) {
+    // 12-11 보조 호출 3번 안(사용자): single이면 새 인물까지 이 한 호출에 묻고, 실패해도 나눠 다시 묻지 않는다(다음 턴에 메움)
+    if ((wide || single) && canGroup && source.trim().length >= 40) {
       const cands = [];
       for (const d of run.docs) {
         if (cands.length >= cap || !d.writable || meDoc(d)) continue;
         if (![d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").trim().length >= 2 && source.includes(String(n).trim()))) continue;
         cands.push({ name: d.title, doc: d, act: "" });
       }
-      if (cands.length) {
+      if (cands.length || single) {
         const names = cands.map((t) => t.name);
         const peoplePl = cands.map((t) => { const p = payloadOf(t); delete p.focus; delete p.known; delete p.newest; delete p.overview; delete p.userInput; return { name: t.name, ...p }; });
-        const sysOne = sys1 + "\n\n" + ONESHOT_BRIDGE + "\n" + linesStage2Group({ light: lite, beliefs, wiki: true, anyNew: false, extraLines: [...deepMenu(run), ...startLine(run)], fillLines: fillOf() });
+        const sysOne = sys1 + "\n\n" + ONESHOT_BRIDGE + (single ? "\n" + ONESHOT_NEW : "") + "\n" + linesStage2Group({ light: lite, beliefs, wiki: true, anyNew: single, extraLines: [...deepMenu(run), ...startLine(run)], fillLines: fillOf() });
         try {
           oneshot = await ask(call, [{ role: "system", content: sysOne }, { role: "user", content: JSON.stringify({ ...payload, people: peoplePl }) }], (raw) => {
             const ls = plainLines(raw).split(/\r?\n/), at = ls.findIndex((l) => /^\s*(?:[-*•>]+\s*)?@\s*[|｜¦:]/.test(l));
-            if (at < 0) return null;
-            const s1 = parse1(ls.slice(0, at).join("\n")); if (!s1) return null;
-            const m = splitGroupReply(fold(ls.slice(at).join("\n")), names); if (!m) return null;
-            return { stage1: s1, names, blocks: new Map([...m].map(([n, b]) => [n, isNoneReply(b) ? [] : parseLines(b)])) };
-          }, { tries: 2 });
+            if (at < 0 && !single) return null;
+            const s1 = parse1((at < 0 ? ls : ls.slice(0, at)).join("\n")); if (!s1) return null;
+            const all = single ? [...new Set([...names, ...(s1.people ?? []).filter((e) => !e.extra).map((e) => e.name), ...(s1.fresh ?? []).map((f) => f.name)])] : names;
+            const m = at < 0 ? new Map() : splitGroupReply(fold(ls.slice(at).join("\n")), all); if (!m) return null;
+            return { stage1: s1, names: all, cands: names, blocks: new Map([...m].map(([n, b]) => [n, isNoneReply(b) ? [] : parseLines(b)])) };
+          }, { tries: single ? 1 : 2 });
           stage1 = oneshot.stage1;
-        } catch (e) { if (e?.code === "model-aborted" || e?.name === "AbortError" || /중지/.test(String(e?.message ?? "")) || e?.code === "recorder-refused" || e?.code === "recorder-censored") throw e; onWarn(names.join(", "), e); oneshot = { failed: true, names: [], blocks: new Map(), why: cut(String(e?.message ?? e), 120) }; }
+        } catch (e) { if (single) throw e; if (e?.code === "model-aborted" || e?.name === "AbortError" || /중지/.test(String(e?.message ?? "")) || e?.code === "recorder-refused" || e?.code === "recorder-censored") throw e; onWarn(names.join(", "), e); oneshot = { failed: true, names: [], blocks: new Map(), why: cut(String(e?.message ?? e), 120) }; }
       }
     }
+    if (!stage1 && single) stage1 = await ask1(payload, 1);   // 원문이 짧아 한 번에 길을 못 쓸 때(40자 미만)
     if (!stage1) try { stage1 = await ask1(payload); }
     catch (e) { if (!(e?.code === "recorder-format" && e.empty && payload.userInput)) throw e; const { userInput: _drop, ...rest } = payload; void _drop; stage1 = await ask1(rest, 2); }
     stage1.states ??= []; stage1.fresh ??= []; stage1.open ??= { add: [], close: [] };   // 예전 코어(fromStage1)와 섞여도 깨지지 않게
@@ -484,8 +488,8 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   // 12-06 한 번에 물은 인물은 그 답을 쓰고(답에 없으면 '새로 확인된 것 없음'), 나머지만 아래에서 묻는다
   const oneKeys = new Set((oneshot?.names ?? []).map(nk));
   for (const t of list0) if (oneKeys.has(nk(t.name))) people.push({ ...t, isNew: !t.doc, lines: oneshot.blocks.get(t.name) ?? oneshot.blocks.get(oneshot.names.find((n) => nk(n) === nk(t.name))) ?? [] });
-  const list = list0.filter((t) => !oneKeys.has(nk(t.name)));
-  const capped = source.trim().length >= 40 ? targets.slice(cap).map((t) => t.name) : [];   // 2.1.5: 인원 상한으로 이번엔 묻지 않은 인물(envelope에서 '변화 없음'으로 채운다)
+  const list = single ? [] : list0.filter((t) => !oneKeys.has(nk(t.name)));
+  const capped = source.trim().length >= 40 ? [...(single ? list0.filter((t) => !oneKeys.has(nk(t.name))) : []), ...targets.slice(cap)].map((t) => t.name) : [];   // 2.1.5: 인원 상한으로 이번엔 묻지 않은 인물(envelope에서 '변화 없음'으로 채운다)
   // 12-10 속도(사용자): 인물 호출(한 명·묶음)은 서로 기다릴 필요가 없다 → 최대 PAR_PEOPLE개씩 동시에 보낸다. 결과 순서는 예전과 같게 모은다.
   const jobs = [];
   for (let i = 0; i < list.length;) {
@@ -514,7 +518,7 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
     else if (people.length) auto.streak = 0;
   }
   // 12-06 한 번에 기록 결과(전체 기록에 남김): 물은 인물, 답에 블록이 없던 인물, 형식이 깨져 예전 길로 간 경우
-  const one = oneshot ? { asked: oneshot.names, missing: oneshot.failed ? [] : oneshot.names.filter((n) => !oneshot.blocks.has(n)), ...(oneshot.failed ? { failed: true, why: oneshot.why } : {}) } : null;
+  const one = oneshot ? { asked: oneshot.names, missing: oneshot.failed ? [] : (oneshot.cands ?? oneshot.names).filter((n) => !oneshot.blocks.has(n)), ...(oneshot.failed ? { failed: true, why: oneshot.why } : {}) } : null;
   return { stage1, people, known, source, context: [run.user, run.recent].filter(Boolean).join("\n"), lightAuto, skipped, capped, ...(one ? { oneshot: one } : {}) };
 }
 

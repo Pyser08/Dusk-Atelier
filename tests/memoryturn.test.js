@@ -301,7 +301,14 @@ test("Dusk 기록기(기본): 거대한 Writer 지침 없이 짧은 질문으로
   };
   const h = harness({ model: { other: (rec) => {
     const turn = /"newest":"\[(T\d+)\]/.exec(rec.prompt)?.[1];
-    if (/You are the memory recorder/.test(rec.prompt)) return LINES[turn] ?? "scene|조용한 사무실|샬레||no";
+    const YUUKA0 = "like|+2|커피만 내려놓았다\nnow|선생님에게 비밀을 털어놓지 못해 미안해한다\nid|밀레니엄 세미나 회계\nfirst|믿을 만한 선생님\nknow|장부에 누락이 있다";
+    if (/You are the memory recorder/.test(rec.prompt)) {
+      const p1 = LINES[turn] ?? "scene|조용한 사무실|샬레||no";
+      if (!/PART 2/.test(rec.prompt)) return p1;
+      // 12-11 한 번에(개요+인물): part-1 줄 뒤에 인물 묶음
+      const who = [...p1.matchAll(/^(?:who|new)\|([^|]+)/gm)].map((m) => m[1]);
+      return [p1, ...[...new Set(who)].map((n) => `@|${n}\n${n === "하야세 유우카" ? YUUKA0 : "id|아비도스 대책위원회\nnone"}`)].join("\n");
+    }
     // 2.1.4: 두 명 이상이면 한 번에 묻는다(@|이름 묶음). 한 명이면 이름은 데이터의 focus로 온다.
     const YUUKA = "like|+2|커피만 내려놓았다\nnow|선생님에게 비밀을 털어놓지 못해 미안해한다\nid|밀레니엄 세미나 회계\nfirst|믿을 만한 선생님\nknow|장부에 누락이 있다", OTHER = "id|아비도스 대책위원회\nnone";
     if (/You update the memory of SEVERAL characters/.test(rec.prompt)) { const names = [...rec.prompt.matchAll(/"name":"([^"]+)"/g)].map((m) => m[1]); return names.map((n) => `@|${n}\n${n === "하야세 유우카" ? YUUKA : OTHER}`).join("\n"); }
@@ -315,7 +322,7 @@ test("Dusk 기록기(기본): 거대한 Writer 지침 없이 짧은 질문으로
   assert.ok(await until(async () => (await h.folder())?.scenes?.length >= 2));
   assert.equal(h.calls.filter((c) => /Writer output guide/.test(c.prompt)).length, 0, "리수폿 Writer 지침은 보내지 않는다");
   const longest = Math.max(...h.calls.map((c) => c.prompt.length));
-  assert.ok(longest < 20000, "한 호출 지침+입력이 짧다: " + longest);
+  assert.ok(longest < 26000, "한 호출 지침+입력이 짧다: " + longest);   // 12-11 개요+인물을 한 호출로(예전 두세 호출 합)
   const s = await h.mem.flow.runtime().wiki.snapshot(), docs = Object.values(s.documents);
   const yuuka = docs.find((d) => d.title === "하야세 유우카");
   assert.ok(yuuka, "위키 문서가 만들어짐");
