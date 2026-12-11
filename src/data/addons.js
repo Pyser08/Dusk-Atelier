@@ -104,7 +104,8 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
   const setIndex = (v, ids = null) => {
     const run = saving.then(async () => {
       if (!ids) return store.setItem(INDEX_KEY, v);
-      const fresh = await getIndex();
+      // 12-11 #154: 읽기가 실패했을 때 빈 목록으로 보고 합쳐 쓰면 다른 애드온 줄이 모두 지워졌다 → 읽기 실패면 쓰지 않는다
+      const raw = await store.getItem(INDEX_KEY), fresh = raw && typeof raw === "object" ? raw : typeof raw === "string" && raw ? JSON.parse(raw) : {};
       for (const id of ids) { if (v[id] === undefined) delete fresh[id]; else fresh[id] = v[id]; }
       return store.setItem(INDEX_KEY, fresh);
     });

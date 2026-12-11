@@ -4,6 +4,7 @@ import { openPersonaFit } from "./ui/screens/personafit.js";
 import { createUnloadCleaner } from './data/unloadclean.js';
 import { parseStatus as parseStoryStatus } from "./engine/storytime.js";
 import { createAddons } from "./data/addons.js";
+import { createStoreGuard } from "./data/storeguard.js";
 import { LIB as ADDON_LIB } from "./addonlib.gen.js";
 import { startHostUpdateToast, clearStaleUpdateToast } from './ui/hostupdate.js';
 import { createDbCache, WRITE_RE } from './data/dbcache.js';
@@ -352,6 +353,10 @@ async function start() {
     // ProtLink+: 연결해 둔 링크가 있으면
     ["protlink", async () => { const v = await rawOf("dusk.protlink.links.v1"); try { const d = typeof v === "string" ? JSON.parse(v) : v; return (Array.isArray(d) ? d : d?.links ?? []).length > 0; } catch { return false; } }]
   ];
+  // 12-11 #154 비상 사본: 장기기억·받은 애드온 목록이 통째로 사라지면 기기에 남은 사본으로 되돌릴지 묻는다(코어에 둠 — 애드온이 사라지면 애드온은 물을 수 없음)
+  const askLong = ({ title, text }) => new Promise((res) => { let fin = false; const end = (v) => { if (!fin) { fin = true; res(v); } };
+    toast.show({ title, text, action: "눌러서 되돌리기 (그냥 두면 그대로)", icon: "🛟", ms: 90e3, onClick: () => end(true) }).catch(() => end(false)); setTimeout(() => end(false), 90e3); });
+  try { createStoreGuard(api, { addons, ask: askLong, toast: (t) => app.ctx.toast?.(t, { seconds: 15 }) }).start(); } catch (e) { console.log(`[${TITLE}] 비상 사본 시작 실패 ${e?.message ?? e}`); }
   addons.boot({ onIndex: (ids) => { if (!ids.includes("memory")) memGate.open(); }, onSettled: (id) => { if (id === "memory") memGate.open(); } }).finally(() => memGate.open()).then(() => addons.adopt(ADOPT)).then((r) => { if (r?.got?.length) console.log(`[${TITLE}] 쓰던 기능 애드온을 받았어요: ${r.got.join(", ")}`); })
     .catch((e) => console.log(`[${TITLE}] 애드온 시작 실패 ${e?.message ?? e}`));
   // Cellar 연결: 장기기억 애드온이 있으면 그쪽에서 찾은 것을, 없으면 화면이 직접 만든다(plugins·settingstab의 createCellar)
