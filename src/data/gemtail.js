@@ -10,6 +10,7 @@ export const isGeminiName = (m) => { const s = String(m ?? ""); return (/gemini/
 import { fitGemini, readLogs, needleOf, wikiStay, withDuskSent, addLayout, msgModelOf, PROVIDER_PLUGIN_RE } from "../engine/gemtail.js";
 import { keepSent, recordSent, sentToJSON, sentFromJSON } from "../engine/keepsent.js";   // 12-01 태그 무관한 보낸 글 유지(태그 목록식 선택지 옮기기는 없앰)
 import { appendLedger, createLedger, isGen4, ledgerToJSON, ledgerFromJSON } from "../engine/appendledger.js";
+import { moveDrift, createDrift, driftToJSON, driftFromJSON } from "./driftstatic.js";
 import { isGem3 } from "../engine/gempdf.js";
 import { createGemPdf } from "./gempdf.js";
 const WAIT = 1500, FRESH = 3 * 60e3, SLACK = 1000;
@@ -62,6 +63,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     const e = (await loadSaved())[key]; if (!e) return;
     const m = sentFromJSON(e.sent); st.sentMap ??= new Map(); for (const [k, v] of m) if (!st.sentMap.has(k)) st.sentMap.set(k, v);   // track이 먼저 기록했으면 그쪽 우선
     st.kept = new Set([...(st.kept ?? []), ...(e.kept ?? [])]);
+    if (e.drift && !st.drift) st.drift = driftFromJSON(e.drift);
     if (e.ledger && !st.ledger) { st.ledger = ledgerFromJSON(e.ledger) ?? undefined; st.savedAt = Number(e.at) || 0; }
     if (st.gemini === null && typeof e.gemini === "boolean") { st.gemini = e.gemini; st.model = e.model || st.model; if (typeof e.native === "boolean") st.native ??= e.native; if (typeof e.router === "boolean") st.router ??= e.router; }
     if (e.pdfBlocked && e.pdfModel === (st.model || e.model) && now() - (Number(e.pdfBlockedAt) || 0) < PDF_BLOCK_TTL) { st.pdfBlocked = true; st.pdfBlockedAt = Number(e.pdfBlockedAt); st.pdfBlockWhy = String(e.pdfBlockWhy ?? ""); }   // 12-07 막힘은 6시간만(예전엔 한 번 막히면 그 채팅은 영영 글로)
@@ -71,7 +73,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     clearTimeout(sTimers.get(key)); sTimers.set(key, setTimeout(() => { sTimers.delete(key); sChain = sChain.then(async () => {
       try {
         const all = await loadSaved(); delete all[key];
-        all[key] = { at: now(), gemini: st.gemini, native: st.native ?? null, router: st.router ?? null, model: st.model ?? "", ...(st.pdfBlocked ? { pdfBlocked: 1, pdfModel: st.model ?? "", pdfBlockedAt: st.pdfBlockedAt ?? now(), pdfBlockWhy: st.pdfBlockWhy ?? "" } : {}), ledger: st.ledger ? ledgerToJSON(st.ledger) : null, sent: sentToJSON(st.sentMap ?? new Map(), st.kept), kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
+        all[key] = { at: now(), gemini: st.gemini, native: st.native ?? null, router: st.router ?? null, model: st.model ?? "", ...(st.pdfBlocked ? { pdfBlocked: 1, pdfModel: st.model ?? "", pdfBlockedAt: st.pdfBlockedAt ?? now(), pdfBlockWhy: st.pdfBlockWhy ?? "" } : {}), ledger: st.ledger ? ledgerToJSON(st.ledger) : null, drift: driftToJSON(st.drift), sent: sentToJSON(st.sentMap ?? new Map(), st.kept), kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
         let keys = Object.keys(all).sort((a, b) => (all[a].at ?? 0) - (all[b].at ?? 0)); while (keys.length > SMAX) delete all[keys.shift()];
         let text = JSON.stringify({ v: 1, chats: all });
         while (text.length > SCAP && keys.length > 1) { delete all[keys.shift()]; text = JSON.stringify({ v: 1, chats: all }); }
@@ -108,7 +110,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       if (raw.size > 2000) for (const id of [...raw.keys()]) if (!seen.has(id)) raw.delete(id); }
     return () => { const k = keepSent(list, st.sentMap); st.kept ??= new Set(); for (const m of k.keys ?? []) st.kept.add(m); st.liftWhy = k.kept ? `보낸 글 유지 ${k.kept}개` : "";
       st.wiki ??= { sig: "", run: 0 }; st.wikiKept = append && appendModel(st, noPdf) ? false : wikiStay(k.messages, st.wiki, cold || !last) && wikiBeforeChat(k.messages);   // 12-10: 대화 뒤 위키는 제자리에 둬도 얻는 게 없고, system 글을 맨 앞으로 모으는 연결에선 시스템 프롬프트에 붙었다 떨어지며 통째로 깼다   // 12-06 Gemini 4 이어붙이기: 옮긴 글은 이미 앞 블럭과 겹치는 줄이 빠져 공짜 — 제자리로 되돌리면 그 턴 캐시만 깨진다
-      const r = { messages: fitGemini(shiftVolatile(k.messages, st.vol), { keepWiki: st.wikiKept }) };
+      const r = { messages: fitGemini(shiftVolatile(moveDrift(k.messages, st.drift ??= createDrift()), st.vol), { keepWiki: st.wikiKept }) };   // 12-11 깊이 고정 블록이 밀리는 자리
       // Gemini 4: Dusk 글을 그 턴 자리에 얼려 이어붙이기(engine/appendledger.js). 기록은 채팅별 pluginStorage(dusk-cache-ledger)에 저장해 새로고침 뒤에도 이어짐
       // 12-10: 새로 시작해도 대화 앞으로 옮긴 지침 기록은 이어받는다(버리면 끝으로 돌아갔다가 3턴 뒤 다시 옮겨지며 한 번 더 깨짐)
       if (append && appendModel(st, noPdf)) { const coldReset = cold && st.ledger?.order?.length > 0; if (coldReset || !st.ledger) { const o = st.ledger; st.ledger = createLedger(); if (o) Object.assign(st.ledger, { statics: o.statics, runs: o.runs, moved: o.moved, demote: o.demote, after: o.after }); } st.savedAt = 0; const a = appendLedger(r.messages, st.ledger, { cells: isGen4(st.model), liftPost }); st.appendInfo = { on: true, reset: a.reset || coldReset, why: coldReset ? `${Math.round((now() - last) / 60e3)}분 쉬어 캐시가 사라졌을 때라 새로 시작` : a.why ?? "", blocks: st.ledger.order.length, lift: st.liftWhy, ...(a.postStuck ? { postStuck: a.postStuck } : {}) };
