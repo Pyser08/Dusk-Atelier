@@ -126,7 +126,8 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
     for (const [k, f] of [["output", onOutput], ["display", onDisplay]]) { try { await api.removeRisuScriptHandler?.(k, f); } catch { /* 이미 없음 */ } }
   }
   // 12-10 신고 진단: '여전히 캐시가 안 된다'는 신고에 깨진 자리가 없어 원인을 못 찾았다 → 최근 캐시 기록의 구조만(대화·프롬프트 글은 빼고) 본체 신고 진단에 싣는다
-  globalThis.__duskCacheDiag = () => recs.slice(-6).map((r) => cacheDiagOf(r, diffs.get(r.id)));
+  globalThis.__duskCacheDiag = () => { let tr = []; try { tr = globalThis.__duskTrimDiag?.() ?? []; } catch { tr = []; }
+    return recs.slice(-6).map((r) => { const o = cacheDiagOf(r, diffs.get(r.id)), t = trimFor(tr, r.at); return o && t ? { ...o, tr: t } : o; }); };   // 12-12 그 턴 옛 대화 자르기 상태(장기기억 주입기)
   return { start, stop, sent, onOutput, onDisplay, list: () => recs.filter((r) => !r.unread), detail: (id) => diffs.get(id) ?? null, fitOn: () => tail.fitOn?.() !== false,
     async setFit(v) { tail.setFit?.(v); await api.pluginStorage.setItem(FIT_KEY, v ? "on" : "off"); },
     boxOn: () => show, async setBox(v) { show = !!v; await api.pluginStorage.setItem(BOX_KEY, show ? "on" : "off"); },
@@ -135,6 +136,12 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
 
 // 캐시 기록 한 줄 → 신고용 요약(글 없음). 깨진 줄은 종류만: Dusk 글·위키·태그·system: 접두·일반 글, 숫자만 바뀌었는지
 const lineKind = (t) => { t = String(t ?? "").replace(/^…/, ""); return /^\s*\[System · Dusk/.test(t) ? "dusk-tail" : /^\s*\[Dusk/.test(t) ? "dusk" : /RISUPOT_/.test(t) ? "wiki" : /^\s*<\/?[A-Za-z][\w:.-]*/.test(t) ? "tag" : /^\s*system\s*:/i.test(t) ? "system:" : /^\s*$/.test(t) ? "empty" : "text"; };
+// 12-12 캐시 기록(보낸 때) 바로 앞 15초 안의 자르기 기록 → 진단용 숫자만
+export function trimFor(list, at) {
+  if (!Array.isArray(list) || !Number.isFinite(at)) return null;
+  let best = null; for (const t of list) { if (!t || !Number.isFinite(t.at)) continue; const d = at - t.at; if (d >= -2000 && d <= 15000 && (!best || Math.abs(d) < Math.abs(at - best.at))) best = t; }
+  if (!best) return null; const { at: _a, ...rest } = best; return rest;
+}
 export function cacheDiagOf(r, d) {
   if (!r) return null;
   const pct = r.input > 0 ? Math.round((r.cached / r.input) * 100) : null, b = d?.brk, l = b?.line;
