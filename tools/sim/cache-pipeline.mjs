@@ -86,6 +86,14 @@ export async function run(sc) {
     const raw = [...req, ...(sc.prefill ? [{ role: "assistant", content: "<thinking>" }] : []), ...(sc.afterPrefill ? [{ role: "system", content: sc.afterPrefill(turn) }] : [])];
     let out = await hooks(req);
     // 12-10 신고 #148: Gemini로 바꿨을 때 끝이 model이면 400. Dusk 없이 보낸 요청(raw)은 user로 끝나는데 Dusk를 거친 요청이 model로 끝나면 기록
+    // 12-11 배치 검사: 대화 말 순서가 원래와 같고, 원래 글(Dusk가 넣은 글 빼고)이 빠지지 않았는지
+    { const memoSeq = (l) => l.filter((m) => typeof m.memo === "string" && m.memo && m.memo !== "dusk-lore").map((m) => m.memo).join(",");
+      const keepCut = typeof sc.limit === "number" || sc.riskuCut;   // 30% 자르기·리스 자르기는 옛 대화를 뺀다
+      const om = memoSeq(out), rm = memoSeq(req.concat(sc.prefill ? [] : []));
+      if (!sc.pdf) { if (!keepCut && om !== rm) (rows.orderBad ??= []).push(turn); else if (keepCut && !rm.endsWith(om)) (rows.orderBad ??= []).push(turn); }
+      const all = out.map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content))).join("\n\u0000\n");
+      const lost = req.filter((m) => typeof m.content === "string" && m.content.trim() && !/^\s*(\[Dusk|<!-- RISUPOT_)/.test(m.content) && !(keepCut && typeof m.memo === "string" && m.memo) && m.content.split("\n").map((l) => l.trim()).filter((l) => l.length > 3 && !/^<\/?[^<>]+>$/.test(l)).some((l) => !all.includes(l.slice(0, 120))));
+      if (lost.length && !(sc.pdf)) (rows.lost ??= []).push(`${turn}:${lost.map((m) => m.role + ":" + m.content.slice(0, 20).replace(/\n/g, "⏎")).join("/")}`); }
     if (sc.cachePoint) { const want = req.filter((m) => m.cachePoint).map((m) => String(m.content).slice(0, 40)), got = out.filter((m) => m.cachePoint).map((m) => String(m.content).slice(0, 40)); if (JSON.stringify(want) !== JSON.stringify(got)) (rows.cpLost ??= []).push(turn); }
     for (const hz of [false, true]) if (endsModel(out, hz) && !endsModel(raw, hz)) (rows.endModel ??= []).push(`${turn}${hz ? "h" : ""}`);
 
@@ -202,6 +210,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SCENARIOS);
   for (const n of names) { const rows = await run(SCENARIOS[n]); const bad = rows.filter((r) => r.brk);
     console.log(`${bad.length ? "✖" : "✔"} ${n.padEnd(12)} ${rows.map((r) => (r.brk ? `[${r.pct}]` : r.pct)).join(" ")}`);
+    if (rows.orderBad?.length) console.log(`    ✖ 대화 순서 바뀜: 턴 ${rows.orderBad.join(", ")}`);
+    if (rows.lost?.length) console.log(`    ✖ 원래 글 빠짐: ${rows.lost.slice(0, 3).join(" | ")}`);
     if (rows.cpLost?.length) console.log(`    ✖ 캐시 지점(cachePoint) 사라짐: 턴 ${rows.cpLost.join(", ")}`);
     if (rows.endModel?.length) console.log(`    ✖ 끝이 model(Gemini 400): 턴 ${rows.endModel.join(", ")}`);
     for (const r of bad) console.log(`    턴 ${r.turn} ${r.pct}%${r.g4miss ? ` (Gemini 4: 갈라진 뒤 ${r.tailTok}토큰 > 2050)` : ""}  …${r.at}…`); }
