@@ -1,3 +1,18 @@
+## [조사 중 · 코드 변경 없음] 12-12 'Gemini 4 캐시가 30% 자르기 업데이트부터 안 됨' (fix/memory-block-cap)
+- 사용자 전달(여러 제보): 마지막으로 잘 된 게 2.4.9, 2.4.10부터 이상 → 정정: '장기기억 30% 날리는 업뎃(장기기억 1.3.6, 본체 v2.4.9와 같이 배포)부터'. 대상은 Gemini 4 계열.
+- 지금: 사용자가 제보자에게 '옛 대화 30% 자르기'(settings.inject.trimOld) 끄고 시험해 보라고 요청함 → 결과 기다리는 중. 결과 받으면 여기부터 이어서.
+- 확인한 것
+  · 2.4.9→2.4.10 코어에서 요청 글을 바꾼 건 출력량 다짐(engine/outlen.js, 마지막 내 말 앞에 매 턴 바뀌는 칸)뿐. 기본 꺼짐·별도 addRisuReplacer라 Dusk 맞춤보다 늦게 붙을 수 있음. 시뮬(늦게 붙여도) Gemini 4 기준 미달 없음(94~99%) → 후순위.
+  · 30% 자르기 경로(data/memoryinject.js 300~310 heldUntil·learnedLim·firstInRequest): 자르는 턴은 원래 캐시 처음부터. 1.3.10에서 '리스가 자른다'고 잘못 배워 한도 수천 토큰 → 2~3턴마다 자르던 버그 고침. 리스 최대 컨텍스트가 작으면 그걸 한도로 배워(#158: 43,254) 자주 자름 — 설계상 남은 문제.
+  · 시뮬 tools/sim/cache-pipeline.mjs에는 이미 Gemini 4 기준(g4miss: 갈라진 뒤 >2050토큰)이 있음. v2.4.9 코드(워크트리)와 지금 비교: 큰 차이 없음(preSysVar4만 99→88, 대신 2.4.9는 끝이 model로 400). 시뮬의 기억 블록·프리셋이 실제보다 작고 작은 한도(4만) 시나리오 없음.
+  · 신고 #156·#158은 같은 설치(a8e66791), 캐시 기록 전부 캐시 맞춤 꺼짐(off). #158: 어긋난 뒤 약 1만 토큰(gen4tail), 23:47 30% 자르기 턴 0%. 신고자는 '켜고 끄고 관계없이'라 함 → 켠 게 적용 안 되는 버그 가능성 미확인(cacheview FIT_KEY 'dusk-cache-fit', 시작 때 한 번 읽음).
+  · 신고 진단에 출력량 사용 여부·자른 턴·배운 한도·리스 최대 컨텍스트가 안 남음.
+- 다음 할 일 후보(사용자 승인 전)
+  1. 제보 결과: 30% 끄니 되면 → 작은 한도에서 자르기 주기/자른 뒤 캐시 맞춤(appendledger) 재시작 흐름 조사. 안 되면 → 캐시 맞춤 적용 여부·출력량 순서 쪽.
+  2. 신고 진단에 trim 기록(자른 턴·learnedLim·리스 maxContext·trimOld 켬 여부·출력량 켬 여부) 추가.
+  3. 시뮬에 '한도 4만·긴 대화·큰 프리셋·기억 블록 3.5k' Gemini 4 시나리오 추가, v2.4.9(장기기억 1.3.5 이전 = 요약 빼기 방식) 대비 비교.
+- 미배포: f79f3e30 safeGet CSP(다음 배포 때 본체 2.4.22 + 장기기억 1.3.22).
+
 ## [커밋만 · 배포 필요] 12-11 콘솔 CSP 오류 (fix/memory-block-cap)
 - 증상: F12에 "Fetch API cannot load raw.githubusercontent.com/…/addons.json?t=… violates the document's Content Security Policy"가 계속 뜸(목록은 허브로 받아져 기능은 정상). 원인: safeGet이 브라우저 fetch로 먼저 직접 받는데 리스 플러그인 창 CSP가 막음 — 브라우저가 찍는 오류라 catch로 못 숨김.
 - 고침 data/safeget.js: 페이지 meta CSP(connect-src·default-src)를 읽어 막힌 주소면 직접 받기 건너뜀(cspAllows). 못 읽으면 TypeError로 막힌 사이트를 이번 실행 동안 기억(늦은 응답은 안 셈) → 최악 한 번만 찍힘. 시험 tests/safeget-csp-1211(3).
