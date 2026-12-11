@@ -6,6 +6,7 @@ import { identityCandidates, identityEvidence } from '../../engine/pot/contextua
 import { customPromptBlock } from '../../engine/pot/custom-prompts.js';
 import { directorMainControl } from '../../engine/pot/director-facts.js';
 import { trimSheetDup } from '../../engine/director.js';
+import { cutLines } from '../../engine/blockcap.js';
 import { assembleDirectorPass1Prompt, assembleDirectorPass2Prompt, parseDirectorResponse, renderDirectorNote } from './director-runtime.js';
 import { createDirectorSearchSnapshot, directorSearchSnapshotMatches, executeDirectorSearchBatch } from './director-search.js';
 import { sortRelatedWikiDocuments } from '../../engine/pot/event-chronology.js';
@@ -59,6 +60,8 @@ export class MainWikiHook {
   clearDirectorCache() { this.directorCache.clear(); }
   // 신고 #21: 위키·정리 노트를 넣을 위치(장기 기억 설정). 못 읽으면 예전 위치.
   async wikiRole() { try { return await this.role?.() === 'user' ? 'user' : 'system'; } catch { return 'system'; } }
+  // 12-11 꼬리 합계 상한: 위키 꼬리(참고+정리 노트) 글자 상한(null = 예전 그대로)
+  async wikiTailChars() { try { return (await this.tailChars?.()) ?? null; } catch { return null; } }
   async wikiPosition() { try { return await this.position?.() || 'end'; } catch { return 'end'; } }   // 캐시: 기본을 맨 앞(afterSystem) → 끝(end)으로. 매 턴 바뀌는 위키가 앞에 있으면 뒤 전체가 캐시를 잃었다
   settingsForBot(characterId) { return effectiveRelationshipSettings(featureSettingsFor(this.store.rawSnapshot?.() ?? this.store.snapshot(), characterId)); }
   reset(mode) { this.cache.clear(); this.directorCache.clear(); this.result(mode,mode,[]); this.emit(); }
@@ -123,7 +126,7 @@ export class MainWikiHook {
       this.auto?.reviewHandoff?.commit(handoffTicket,docs,newCharacters);
       this.progressPanel?.mainReady(progressToken,docs.length,docs.map(document=>document.title),this.last.director.status==='completed'?'Director Note 준비 완료':this.last.message);this.emit();
       // 신고 #83 3-4: 위키 참고가 문서를 다 그렸으면 정리 노트의 겹치는 인물 칸(표식)을 뺀다. 잘렸으면 표식만 지우고 남긴다
-      const injectionSettings=this.settingsForBot(scope.scope.characterId),refInfo={},reference=renderWikiReference(docs,injectionSettings.features,undefined,injectionSettings.npcRelationshipEnabled!==false,injectionSettings.relationshipOnlyMode===true,refInfo);return replaceWikiMarker(messages,[reference,trimSheetDup(directorNote,refInfo.complete===true)].filter(Boolean).join('\n\n'),await this.wikiPosition(),await this.wikiRole());
+      const injectionSettings=this.settingsForBot(scope.scope.characterId),refInfo={},tailChars=await this.wikiTailChars(),reference=renderWikiReference(docs,injectionSettings.features,tailChars??undefined,injectionSettings.npcRelationshipEnabled!==false,injectionSettings.relationshipOnlyMode===true,refInfo);let note=trimSheetDup(directorNote,refInfo.complete===true);if(tailChars!=null)note=cutLines(note,Math.max(0,tailChars-reference.length-2));const tailText=[reference,note].filter(Boolean).join('\n\n');this.lastTail=tailText;return replaceWikiMarker(messages,tailText,await this.wikiPosition(),await this.wikiRole());
     } catch {
       this.skip(mode,'Wiki 검색 실패 · 원본 Main 요청 유지');
       if(progressToken!==null)this.progressPanel?.mainReady(progressToken,0,[],'Wiki 검색 실패 · Main 원본 요청을 진행합니다.');

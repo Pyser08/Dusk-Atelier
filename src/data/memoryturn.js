@@ -10,6 +10,7 @@ import { fixReasoning } from "../engine/reasonfix.js";
 import { setRisuSubPdf } from "./wikipdf.js";
 import { withOutputRule, WRITER_MAX_OUT, WRITER_MAX_OUT_BOOST, WRITER_LONG_OUT } from "../engine/outputrule.js";
 import { estimateTokens } from "../engine/tokens.js";
+import { wikiTailChars } from "../engine/blockcap.js";
 import { plusOpts } from "../engine/storyplus.js";
 import { stripWikiPlaceholder } from "../engine/pot/wiki-retrieval.js";
 import { potModelsFilled } from "../engine/potmodelsfill.js";
@@ -47,6 +48,7 @@ import { keyStore as hubKeys, getCfg, recordUsage } from "./modelhub.js";
 import { recallFor, mergeMemory } from "../engine/recall.js";
 import { createRetryToast, judgeAutoResult } from "./retrytoast.js";
 import { catchUpRecords, TURN_RETRY_MAX } from "../engine/autoretry.js";
+import { auxSlots } from "../engine/auxslots.js";
 import { loadReconciled } from "./memoryload.js";
 import { confirmedAiIndex, messageIdentity } from "../engine/chattext.js";
 import { appendDuskSection, splitDusk, checkDusk, SECTION_MARK } from "../engine/duskwriter.js";
@@ -68,7 +70,7 @@ import { readGauge } from "./gaugemult.js";
 import { readSeedOpt } from "./adultseed.js";
 import { cleanJsonReply } from "../engine/jsonreply.js";
 import { routerKey, castKey, swapRequestRef, directionKey, boundedSet } from "../engine/retrycache.js";
-import { parseDirectorRun, factSheet, directionMessages, parseDirection, renderDirection, directorEnvelope } from "../engine/director.js";
+import { parseDirectorRun, factSheet, directionMessages, parseDirection, renderDirection, directorEnvelope, pickCatalog, pickedSheet, stateOf } from "../engine/director.js";
 import { createCastReader } from "./castlore.js";
 import { dropCreates } from "../engine/castfilter.js";
 import { parseWriterRun, recordTurn, buildEnvelope, buildDusk, summarize, recorderText, attemptDuskRecord } from "../engine/recorder.js";
@@ -103,7 +105,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
   async function syncPot(settings, f) {
     const cfg = await getCfg(api), m = potModelsFilled(cfg);   // 신고 #53: 주소 빈 '내 API'는 공급자 기본 주소로
     settings.update((s) => {
-      s.enabled = true; s.autoWriterEnabled = true; s.retrievalMode = f.mode === "accurate" ? "router" : "keyword";
+      s.enabled = true; s.autoWriterEnabled = true; s.retrievalMode = "keyword";   // 12-11 '더 정확하게'도 관련 인물 찾기(router) 호출 없이 — 정리 노트 한 호출이 pick으로 대신
       if (!f.advanced && !f.hypaPicked) { s.hypaReferenceEnabled = false; s.hypaPlusReferenceEnabled = false; }  // 리스 기본 메모리(Hypa)는 Dusk 장기기억이 대신한다: 고급 모드를 켰을 때만 설정값을 따른다
       // 신고 #114: 인물 위키 설정 → 고급 탭은 고급 모드 없이도 Hypa 참고를 고를 수 있는데, 다시 켤 때마다 여기서 '안 씀'으로 되돌렸다 → 직접 고른 값(hypaPicked)은 지킨다
       healDeps(s);  // 켜 둔 기능의 선행 조건(예: 월경·임신 기록 → 인물 상태 기록)을 함께 맞춘다 — 화면을 거치지 않고 켜진 예전 설정도 여기서 고쳐진다
@@ -255,9 +257,10 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
         const raced = spot ? Object.keys(spot.folder?.extra?.race ?? {}) : null;   // 12-06 종족이 이미 있는 인물 키(없는 인물만 1단계에 꼭 묻는다)
         // 신고 #81: 인물 위키에서 ‘⭐ 중요 인물’로 고른 인물(문서 id → 지금 이름)
         const important = Object.keys(spot?.folder?.important ?? {}).map((id) => spot.folder.wiki?.documents?.[id]?.title).filter(Boolean);
-        rec = await recordTurn(call, run, { dusk: prep?.input ?? null, light, beliefs, cache: recCache, auto: autoLight, cast, important, colored, raced, plus: plusOpts(s0.inject ?? {}), group: s0.groupPeople !== false, wide: s0.groupPeople !== false && s0.inject?.wikiPdf === true, world: s0.inject?.world === true, status: s0.inject?.status !== false, outfit: s0.inject?.outfit !== false, weather: s0.inject?.scenePanel !== false, race: s0.inject?.race !== false, cycle: cyc, userWoman: cyc && await userWomanNow(), nsfw: (() => { try { return settings.snapshot()?.sexualDesireEnabled === true || settings.rawSnapshot?.()?.sexualDesireEnabled === true; } catch { return false; } })()   /* 11-24: 화면은 전체 설정(rawSnapshot)만 보여 주고 바꾼다 — 봇별 공통 설정(commonByBot, 화면 없음·리수폿에서 가져온 값)이 꺼져 있으면 켜 둬도 성인 기록이 하나도 안 됐다 */, onWarn: (n, e) => log(`기록기: ${n} 세부 실패(개요만)`, String(e?.message ?? e).slice(0, 120)) });
+        rec = await recordTurn(call, run, { dusk: prep?.input ?? null, light, beliefs, cache: recCache, auto: autoLight, cast, important, colored, raced, plus: plusOpts(s0.inject ?? {}), group: s0.groupPeople !== false, wide: s0.groupPeople !== false && s0.inject?.wikiPdf === true, single: s0.groupPeople !== false,   /* 12-11 보조 호출 3번 안: PDF와 상관없이 일반 기록은 한 호출 */ world: s0.inject?.world === true, status: s0.inject?.status !== false, outfit: s0.inject?.outfit !== false, weather: s0.inject?.scenePanel !== false, race: s0.inject?.race !== false, cycle: cyc, userWoman: cyc && await userWomanNow(), nsfw: !opts?.catchUp && (() => { try { return settings.snapshot()?.sexualDesireEnabled === true || settings.rawSnapshot?.()?.sexualDesireEnabled === true; } catch { return false; } })()   /* 11-24: 화면은 전체 설정(rawSnapshot)만 보여 주고 바꾼다 — 봇별 공통 설정(commonByBot, 화면 없음·리수폿에서 가져온 값)이 꺼져 있으면 켜 둬도 성인 기록이 하나도 안 됐다 */, onWarn: (n, e) => log(`기록기: ${n} 세부 실패(개요만)`, String(e?.message ?? e).slice(0, 120)) });
         if (!rec.people.some((p) => p.failed)) boundedSet(recDone, fullKey, rec, 4);
         // 12-06 한 번에 기록(장기기억 PDF): 빠진 인물·예전 길로 돌아간 경우를 전체 기록에
+        if (rec.stage1?.adultFailed) logEvent({ kind: "info", area: "성인 기록", title: "성인 기록이 이번 응답엔 빠졌어요(일반 기록은 저장됨)", detail: { 이유: rec.stage1.adultFailed } });   // 12-11 성인 호출 따로
         if (rec.oneshot?.failed) logEvent({ kind: "info", area: "기록", title: "한 번에 기록이 형식 오류라 예전처럼 나눠서 기록했어요", detail: { 이유: rec.oneshot.why ?? "" } });
         else if (rec.oneshot?.missing?.length) logEvent({ kind: "info", area: "기록", title: `한 번에 기록: 답에 없던 인물 ${rec.oneshot.missing.join(", ")} — 이번엔 새로 확인된 것 없음으로 봤어요`, detail: { 물은인물: rec.oneshot.asked } });
       }
@@ -410,10 +413,21 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     });
     const main = new MainWikiHook(api, settings, wiki, keys, libFor("fast"), auto, null, trace);
     main.position = async () => (await store.getIndex())?.settings?.inject?.wikiPosition;   // 신고 #21
+    main.tailChars = async () => wikiTailChars((await store.getIndex())?.settings?.inject?.capTokens);   // 12-11 꼬리 합계 상한
     main.role = async () => (await store.getIndex())?.settings?.inject?.wikiRole;   // 이슈 #21
     // 2.0.0 Dusk 정리 노트: 리수폿 정리 노트 지침(8만 자 안팎)을 보내지 않고, 저장된 위키 값으로 인물 정리표를 프로그램이 만든다(늘 같은 값).
     // 연출 모드면 짧은 질문 1번으로 '이번 응답 방향'만 덧붙인다. 해석이 안 되면 예전 길로.
-    const routerSeen = new Map(), dirSeen = new Map(); let lastCast = null;   // 다시 요청 때 재사용(retrycache.js)
+    const routerSeen = new Map(), dirSeen = new Map(); let lastCast = null;
+    // 12-11 위키 인물 목록(정리 노트의 pick용): 최근에 바뀐 순 → 같으면 이름 순(같은 위키면 늘 같은 순서)
+    const nkey = (n) => String(n ?? "").toLowerCase().replace(/\s+/g, "");
+    const catalogDocs = () => {
+      let snap = null; try { snap = wiki.snapshot(); } catch { snap = null; }
+      return Object.values(snap?.documents ?? {}).filter((d) => d?.title).map((d) => {
+        const secs = Array.isArray(d.sections) ? d.sections : [];
+        const aff = (d.metrics ?? []).find((m) => m?.slotId === "affinity.score" && (m.targetRefs ?? []).includes("actor:user"));
+        return { title: String(d.title), aliases: Array.isArray(d.aliases) ? d.aliases : [], summary: String(secs.find((x) => String(x?.heading ?? "").trim() === "기본정보")?.body ?? "").replace(/\s+/g, " ").trim(), state: stateOf({ sections: secs }), affinity: Number(aff?.value), at: Number(d.updatedAt ?? 0) || 0 };
+      }).sort((a, b) => b.at - a.at || a.title.localeCompare(b.title));
+    };   // 다시 요청 때 재사용(retrycache.js)
     main.llmCall = async (a, k, preset, prompt, opts = {}) => {
       const label = String(opts.stageLabel ?? "");
       if (/^router/i.test(label)) {
@@ -432,18 +446,23 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
         if (run) {
           const sheet = factSheet(run); let rows = [];
           const dkey = directionKey(run);
+          // 12-11 '더 정확하게' 한 호출: 이름으로 못 고른 위키 인물 목록(관련 인물 찾기 대신)
+          const wdocs = catalogDocs(opts), cat = run.role !== "facts" ? pickCatalog(wdocs, run) : [];
           if (dirSeen.has(dkey)) { rows = dirSeen.get(dkey); retryHits++; }
-          else if (run.role !== "facts" && run.docs.length) {
+          else if (run.role !== "facts" && (run.docs.length || cat.length) && !auxSlots().allowPre()) logEvent({ kind: "skip", area: "정리 노트", title: "밀린 보조 작업이 있어 이번 응답은 방향 잡기를 건너뛰었어요(정리표는 그대로)", detail: auxSlots().state() });
+          else if (run.role !== "facts" && (run.docs.length || cat.length)) {
             const snap = settings.rawSnapshot(), sc = wiki.scope ? { characterId: wiki.scope.characterId, chatKey: wiki.scope.chatKey } : {};
             const front = customPromptPlain(snap, "director", sc, "front"), back = customPromptPlain(snap, "director", sc, "back");
-            const [sys, usr] = directionMessages(run, sheet.text);
+            const [sys, usr] = directionMessages(run, sheet.text, { catalog: cat });
             try { rows = parseDirection(await stageCall(a, k, preset, recorderText([sys, usr], { front, back }), { ...opts, stageLabel: "Director Dusk" })); }
             catch (e) { log("정리 노트 방향 호출 실패(정리표만 넣음)", String(e?.message ?? e).slice(0, 120)); }
             if (rows.length) boundedSet(dirSeen, dkey, rows);
           }
           const dir = renderDirection(rows);
+          const picked = rows.filter((r) => r.tag === "pick").map((r) => wdocs.find((d) => nkey(d.title) === nkey(r.name) || (d.aliases ?? []).some((a) => nkey(a) === nkey(r.name)))).filter((d, i, a) => d && a.indexOf(d) === i && !run.docs.some((x) => nkey(x.title) === nkey(d.title)));
+          const pickText = pickedSheet(picked);
           lastNote = { at: Date.now(), people: sheet.used.length, direction: rows.length, chars: sheet.text.length + dir.length };
-          return JSON.stringify(directorEnvelope(run, [sheet.main, dir].filter(Boolean).join("\n"), sheet.used));   // 신고 #83 3-4: 메인용(겹치는 인물 칸 표식)
+          return JSON.stringify(directorEnvelope(run, [sheet.main, pickText, dir].filter(Boolean).join("\n"), sheet.used));   // 신고 #83 3-4: 메인용(겹치는 인물 칸 표식)
         }
       }
       return stageCall(a, k, preset, prompt, opts);
@@ -488,7 +507,8 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       out = stripWikiPlaceholder(out);   // 이슈 #21: 위키를 안 넣은 턴에도 [Dusk.wiki] 글자가 새지 않게
       const focus = !potOff && main.last?.at !== before ? (main.last?.documents ?? []).map((d) => d.title) : [];
       lastTurn = { ...(lastTurn ?? {}), at: Date.now(), focus, mode: main.last?.actualMode ?? "", director: main.last?.director?.status ?? "idle" };
-      const result = pure ? out : await injector.beforeRequest(out, type, { focus });
+      const tail = !potOff && main.last?.at !== before && main.lastTail ? estimateTokens(main.lastTail) : 0;   // 12-11 이번 요청에 넣은 위키 꼬리
+      const result = pure ? out : await injector.beforeRequest(out, type, { focus, tail });
       if (!type || type === "model") confirmPrevious().catch((e) => log("직전 응답 확정 실패", e?.message ?? e));  // 요청은 기다리지 않는다
       return result;
     };
@@ -510,25 +530,31 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       // (메모리 목록은 다시 켜거나 새로 고치면 비어서, 같은 응답을 또 큐에 넣으면 '기록 중'이 잠깐 떴다)
       let done = null;
       try { done = doneRecordFor(wiki.snapshot(), await sourceIdentity(m, messageIndex, potMessageText(m))); } catch { done = null; }
-      if (done) { logEvent({ kind: "skip", area: "기록", title: `직전 응답 #${messageIndex}은 이미 기록돼 있어 다시 기록하지 않았어요` }); catchUp({ chat, char, characterIndex: ci, chatIndex: ti, except: messageIndex }); return; }
+      if (done) { openTurn(false); logEvent({ kind: "skip", area: "기록", title: `직전 응답 #${messageIndex}은 이미 기록돼 있어 다시 기록하지 않았어요` }); catchUp({ chat, char, characterIndex: ci, chatIndex: ti, except: messageIndex }); return; }
+      openTurn();
       catchUp({ chat, char, characterIndex: ci, chatIndex: ti, except: messageIndex });   // 12-06 미해결 기록 먼저(오래된 것부터), 그다음 이번 응답
       auto.schedule({ chat, char, characterIndex: ci, chatIndex: ti, messageIndex });
       // 사용자 피드백 11-29: 새 기능 빈칸(종족·기후·옷차림·관계 종류)은 노란 버튼 없이 뒤에서 한 번 채운다(20분에 한 번까지)
-      store.getIndex().then((idx) => autoFill(api, store, { chaId: String(char?.chaId ?? ""), chatId: chatKeyOf(chat, ti), chat, char, inj: idx?.settings?.inject ?? {} }))
+      store.getIndex().then((idx) => autoFill(api, store, { chaId: String(char?.chaId ?? ""), chatId: chatKeyOf(chat, ti), chat, char, inj: idx?.settings?.inject ?? {}, slot: () => auxSlots().take("fill") }))
         .then((ch) => { if (ch?.length) logEvent({ area: "새 기능", title: `자동으로 채웠어요 · ${ch.slice(0, 8).join(", ")}` }); }).catch((e) => log("새 기능 자동 채우기 실패", e?.message ?? e));
     }
     const hooks = new RuntimeHookManager(api, auto, main, { scheduler });
     hooks.chatListener = (arg) => {  // 출력 훅: now일 때만 바로 기록
       // 출력마다 정리 노트 캐시를 비우면 끊긴 응답(검열·오류) 뒤 다시 요청할 때 정리 노트를 또 불렀다. 캐시 열쇠가 입력·개정 번호를 포함하므로 비우지 않는다.
-      store.getIndex().then(async (idx) => { if (potConfirm(idx.settings) === "now" && !(await botPotOff())) { catchUp({ ...arg, except: arg?.messageIndex }); auto.onOutput(arg); } }).catch(() => auto.onOutput(arg));
+      store.getIndex().then(async (idx) => { if (potConfirm(idx.settings) === "now" && !(await botPotOff())) { openTurn(); catchUp({ ...arg, except: arg?.messageIndex }); auto.onOutput(arg); } }).catch(() => auto.onOutput(arg));
     };
     // 12-06 미해결 기록: 실패한 응답은 미해결로 두고, 다음 턴(다음 응답 확정)에 새 응답과 함께 오래된 것부터 차례로 다시 기록한다.
     // 예전 0.3.75 자동 복구(1·5·20분 타이머)와 형식 오류 즉시 재시도(2번)는 없앴다 — 실패 하나에 Writer가 최대 12번 돌던 과호출(신고 #83·#89).
     // 대기열은 채팅마다 하나라 schedule 순서대로 끝난다. 응답마다 다음 턴 재시도는 TURN_RETRY_MAX번까지(autoretry.js).
     const failedRecords = () => Object.values(wiki.snapshot()?.automation?.records ?? {}).filter((r) => r && !r.hidden && r.status === "failed");
+    // 12-11 보조 호출 3번 안: 응답이 끝나면 턴을 열어 예약 자리(일반·성인)를 잡는다(auxslots.js)
+    const adultOn = () => { try { return settings.snapshot()?.sexualDesireEnabled === true || settings.rawSnapshot?.()?.sexualDesireEnabled === true; } catch { return false; } };
+    function openTurn(general = true) { auxSlots().begin({ general, adult: general && adultOn() }); }
     function catchUp({ chat, char, characterIndex, chatIndex, except = -1 }, { manual = false } = {}) {
       let list = [];
       try { list = catchUpRecords(wiki.snapshot(), { characterIndex, chatIndex, messages: chat?.message ?? [], except, manual }); } catch { return 0; }
+      // 12-11: 턴마다 미해결 하나만, 남는 자리가 있을 때만(일반 기록만 다시 — 성인 줄은 빼서 호출 1번). 버튼(manual)은 그대로 전부
+      if (!manual && list.length) { if (!auxSlots().take("retry")) { logEvent({ kind: "skip", area: "기록 복구", title: `미해결 기록 ${list.length}개 — 이번 턴은 보조 호출 자리가 없어 다음 턴에 해요` }); return 0; } list = list.slice(0, 1); }
       let n = 0;
       for (const r of list) if (auto.schedule({ chat, char, characterIndex, chatIndex, messageIndex: r.messageIndex, ...(manual ? { manualRetry: true } : { catchUp: true }) })) n++;
       if (n) logEvent({ area: "기록 복구", title: `미해결 기록 ${n}개를 ${manual ? "지금" : "이번 턴에 함께"} 차례로 다시 정리해요`, detail: list.map((r) => `#${r.messageIndex}${r.turnTry ? ` (${r.turnTry}/${TURN_RETRY_MAX})` : ""}`).join(", ") });
@@ -622,7 +648,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     const f = await flowOf();
     if (!f.on) { await stop(); return false; }
     if (!rt) return !!(await start());
-    await syncPot(rt.settings, f); rt.main.sourceLibrary = libFor(f.mode); rt.main.reset?.(f.mode === "accurate" ? "router" : "keyword");
+    await syncPot(rt.settings, f); rt.main.sourceLibrary = libFor(f.mode); rt.main.reset?.("keyword");
     return true;
   }
 

@@ -65,12 +65,13 @@ export function botContext(char, chars = []) {
   return [char?.name, String(char?.desc ?? "").slice(0, 2500), lore.length ? `[로어북]\n${lore.join("\n").slice(0, 3500)}` : ""].filter(Boolean).join("\n");
 }
 const autoTried = new Map();   // 채팅 → 마지막 시도 시각(같은 빈칸으로 매 턴 부르지 않게)
-export async function autoFill(api, store, { chaId, chatId, chat, char, inj = {}, force = false }) {
+export async function autoFill(api, store, { chaId, chatId, chat, char, inj = {}, force = false, slot = null }) {
   if (inj.autoFill === false && !force) return [];
   const k = `${chaId}|${chatId}`, last = autoTried.get(k) ?? 0;
   if (!force && Date.now() - last < 20 * 60e3) return [];
   const folder = await (store.peekFolder ?? store.getFolder)(chaId, chatId).catch(() => null); if (!folder) return [];
   const gaps = featureGaps(folder, inj); if (!gaps.length) return [];
+  if (!force && slot && !slot()) return [];   // 12-11 보조 호출 3번 안: 남는 자리가 없으면 다음 턴에
   autoTried.set(k, Date.now());
   return fillFeatures(api, store, { chaId, chatId, chat, folder, gaps, bot: botContext(char, charsOf(folder)) });
 }

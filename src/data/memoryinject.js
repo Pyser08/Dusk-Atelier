@@ -12,7 +12,7 @@ import { extractMessageText, isUserMessage } from "../engine/chattext.js";
 import { buildBlock, insertBlock, injectVerdict, upsertLoreEntry, PLACEHOLDER } from "../engine/memoryinject.js";
 import { scaleBlock, wikiAware } from "../engine/memoryscale.js";
 import { userCycleSection } from "../engine/usercycle.js";
-import { nsfwSection } from "../engine/nsfwprofile.js";
+import { nsfwSection, sceneHeated } from "../engine/nsfwprofile.js";
 import { genreSection } from "../engine/genrelore.js";
 import { readGenreOpt } from "./genrelore.js";
 import { driveSection, seeded } from "../engine/scenedrive.js";
@@ -31,7 +31,7 @@ import { weatherLine } from "../engine/weather.js";
 import { calSection } from "../engine/storycal.js";
 import { raceSection } from "../engine/races.js";   // 0.3.22 기후·예보(장면 상태창 켜졌을 때)   // 0.3.22 소문·목표·세계·흔적·근황·@인물
 import { applyLore, loreTokens } from "../engine/memorylore.js";
-import { capBlock, PART_NAMES } from "../engine/blockcap.js";   // 12-11 상한을 블록 전체(부가 칸 포함)에
+import { capBlock, PART_NAMES, tailCap } from "../engine/blockcap.js";   // 12-11 상한을 블록 전체(부가 칸 포함)에
 import { loadReconciled } from "./memoryload.js";
 import { folderIdOf } from "./memorystore.js";
 import { chatKeyOf } from "../engine/chatkey.js";
@@ -112,7 +112,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     }).catch((e) => log("사용 기록 실패", e?.message ?? e));
   }
   // 블록을 만든다. 주입하지 않으면 text가 빈 글이고 reason에 이유 코드가 들어간다(화면에서 "왜 빠졌는지" 보여 주는 용도).
-  async function compose({ character, chat }, { focus = null, mark = true } = {}) {
+  async function compose({ character, chat }, { focus = null, mark = true, wikiTail = 0 } = {}) {
     const none = (reason) => ({ text: "", manifest: null, position: null, reason });
     const idx = await store.getIndex();
     appendOn = idx.settings?.inject?.appendCache !== false;   // 12-01 Gemini 4 이어붙이기(기본 켬)
@@ -164,7 +164,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       const recent = msgs.slice(-4).map((m) => extractMessageText(m)).join("\n");
       // 1:1 봇은 자기 이름을 잘 안 써서 이름 찾기만으론 빠졌다 → 기억 블록에 든 인물·봇 캐릭터도 장면 인물로
       const present = [...(built.manifest?.included ?? []).filter((x) => x.kind === "person").map((x) => x.name), character?.name].filter(Boolean);
-      add(nsfwSection(folder, recent, 4, { present }), "nsfw");
+      { const low0 = recent.normalize("NFKC").toLowerCase(), inScene = Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character" && (present.includes(d.title) || [d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").length >= 2 && low0.includes(String(n).normalize("NFKC").toLowerCase()))));
+        add(nsfwSection(folder, recent, 4, { present, full: sceneHeated(recent, inScene.map((d) => lustOfName(folder, d.title))) }), "nsfw"); }   // 12-11 성인 프로필 줄은 성적인 장면에서만, 성적 욕망·이상성향은 늘
       add(userCycleSection(folder), "cycle");
       // 사람다운 항목·몸과 마음 상태(엔진 계산) — 최근 글에 이름이 나온 인물 + 장면 인물
       { const low = recent.normalize("NFKC").toLowerCase();
@@ -205,8 +206,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       const dv = driveSection(folder?.drive, recent, { spont: (n) => nsfwByName(folder, n)?.sexual?.sexualSpontaneity ?? null, limitsOf: (n) => nsfwByName(folder, n)?.tags?.limits ?? [], random: seeded(`${folder?.drive?.turn ?? 0}|${msgs.length}`), present, lustOf: (n) => lustOfName(folder, n), hot: hotActors(folder) });
       add(dv, "drive");
     } catch { /* 빼고 진행 */ } }
-    { const memTok = built.text ? loreTokens(built.text) : 0, cb = capBlock(built.text, parts, inj.capTokens ?? 8000); built.text = cb.text;
-      if (built.manifest) { built.manifest.tokens = cb.tokens; built.manifest.memTokens = memTok; built.manifest.extraTokens = Math.max(0, cb.tokens - memTok);
+    { const memTok = built.text ? loreTokens(built.text) : 0, cb = capBlock(built.text, parts, tailCap(inj.capTokens, wikiTail)); built.text = cb.text;   // 12-11 꼬리 합계: 위키 꼬리만큼 뺀다(상한을 낮췄을 때만)
+      if (built.manifest) { built.manifest.tokens = cb.tokens; if (wikiTail > 0) built.manifest.wikiTailTokens = wikiTail; built.manifest.memTokens = memTok; built.manifest.extraTokens = Math.max(0, cb.tokens - memTok);
         if (cb.dropped.length) built.manifest.capDropped = cb.dropped.map((d) => ({ ...d, name: PART_NAMES[d.id] ?? d.id })); } }
     const raw = built.text, manifest = built.manifest;
     let text = applyLore(raw, folder?.lore);  // 주입 로어 편집(줄 수정·숨김·내 로어)
@@ -282,7 +283,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const j = fitJob; if (!j || (type && type !== "model")) return messages;
     fitJob = null; try { return await endSafe(await runFit(j, messages)); } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); return endSafe(messages).catch(() => messages); }
   }
-  async function beforeRequest(messages, type, { focus = null } = {}) {
+  async function beforeRequest(messages, type, { focus = null, tail = 0 } = {}) {
     try {
       if (type && type !== "model") return messages;
       fitJob = null;
@@ -291,7 +292,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       messages = trimAll(messages);   // 12-10 캐시: 위키 훅은 대부분의 턴에 모든 글을 trim하는데 건너뛰는 턴(리수폿 중지·설정 변경 감지 등)엔 그대로 → 글 끝 공백이 턴마다 달라 대화 전체가 깨지고, 짧은 프리셋 칸은 '매 턴 바뀌는 글'로 배워 끝으로 옮겨졌다. 늘 똑같이 정리한다   // 12-10: 다시 불린 요청에 지난번 줄거리 블록이 남아 있으면 빼고 새로(두 번 들어가 요청이 달라졌다)
       const cur = await current(); if (!cur) return messages;
       // 2.2.29: 기억 블록 만들기가 오래 걸리면(저장소가 바쁨 등) 기다리지 않고 원래 요청을 보낸다 — 메인 요청이 안 나가 멈춘 듯 보이던 문제
-      const c = await Promise.race([compose(cur, { focus }), new Promise((r) => setTimeout(() => r({ reason: "timeout" }), 12000))]);
+      const c = await Promise.race([compose(cur, { focus, wikiTail: tail }), new Promise((r) => setTimeout(() => r({ reason: "timeout" }), 12000))]);
       if (c?.reason === "timeout") log("기억 블록 만들기가 늦어 이번 요청은 기억 없이 보냈어요");
       try { Promise.resolve(onRequest?.()).catch(() => {}); } catch { /* 요청을 막지 않는다 */ }
       if (!c?.text) { last = { at: Date.now(), injected: false, manifest: c?.manifest ?? null, reason: c?.reason ?? "" }; return fitLast("track", messages, cur); }

@@ -24,3 +24,19 @@ export function capBlock(base, parts, cap) {
   const text = join(list.filter((p) => keep.has(p)));
   return { text, dropped, tokens: estimateTokens(text) };
 }
+
+// 12-11 꼬리 합계 상한(신고: 상한을 낮춰도 6k 꼬리가 남음): 맨 뒤에 붙는 Dusk 글(기억 블록 + 인물 위키 참고 + 정리 노트)을 '기억 넣기 토큰' 상한 하나로.
+// 기본 상한(8000) 이상이면 예전 그대로(위키 16,000자·정리 노트 11,900자 고정, 기억 블록만 상한). 낮췄을 때만 합계로 묶는다.
+// 위키는 기억 블록보다 먼저 조립된다 → 위키 꼬리는 상한의 절반까지, 기억 블록은 상한에서 실제 위키 꼬리만큼 뺀 만큼. 같은 입력이면 늘 같은 결과.
+export const TAIL_DEFAULT_CAP = 8000;
+const PER_CHAR_MAX = 0.8;   // 추정기(turninfo)의 글자당 최대 토큰 — 글자 수로 바꿀 때 넘지 않게
+export const tailLowered = (cap) => Number(cap) > 0 && Number(cap) < TAIL_DEFAULT_CAP;
+export function wikiTailChars(cap) { return tailLowered(cap) ? Math.floor(Number(cap) / 2 / PER_CHAR_MAX) : null; }
+export function tailCap(cap, tail) { const c = Number(cap ?? TAIL_DEFAULT_CAP) || TAIL_DEFAULT_CAP; return tailLowered(c) ? Math.max(0, c - Math.max(0, Number(tail) || 0)) : c; }
+// 정리 노트를 줄 단위로 자른다(첫 줄 = 경계 지시는 남기고, 그것도 못 넣으면 통째로 뺀다)
+export function cutLines(text, max) {
+  const t = String(text ?? ""); if (t.length <= max) return t;
+  const out = []; let n = 0;
+  for (const line of t.split("\n")) { if (n + line.length + 1 > max) break; out.push(line); n += line.length + 1; }
+  return out.length > 1 ? out.join("\n") : "";
+}

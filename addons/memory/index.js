@@ -9,6 +9,7 @@ import { createRuneCacheDiag } from "../../src/data/runecache.js";
 import { createDoctorExtra } from "../../src/data/runedoctorextra.js";
 import { copyText } from "../../src/ui/dom.js";
 import { seedWikiNow, syncOrientNow } from "../../src/data/adultseed.js";
+import { auxSlots } from "../../src/engine/auxslots.js";
 import { ensureProfiles } from "../../src/data/profileseed.js";
 import { applyNsfwTurn } from "../../src/data/nsfwturn.js";
 import { createMemory } from "../../src/data/memory.js";
@@ -103,7 +104,7 @@ export async function activate(api, ctx) {
   memory.link.afterBackfill = async ({ turns = 0 } = {}) => {
     const progressed = turns >= 3;
     await new Promise((r) => setTimeout(r, 3000));   // 함께 기록(인물 위키)이 저장될 틈
-    await ensureProfiles(memory, { max: 8, log, api, wait: 120000 }).catch(() => 0);   // addon-rebuild: 기본 성격 없는 인물부터 만들고
+    await ensureProfiles(memory, { log, api, wait: 120000, slot: (k) => auxSlots().take(k) }).catch(() => 0);   // 12-11 보조 호출 3번 안   // addon-rebuild: 기본 성격 없는 인물부터 만들고
     if (!progressed) await seedWikiNow(api, memory, log).catch(() => 0);
     // addon-rebuild: 성인 프로필은 장기기억(folder.nsfw)으로 — Erosync 출발값은 더 만들지 않는다
     const er = app.erosync;

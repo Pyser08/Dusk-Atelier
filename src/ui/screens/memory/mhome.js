@@ -138,6 +138,9 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
     h("div", { class: "rb-bfsel" },
       selS("묶음 크기", Number(S.backfillBatch) || 3, [[1, "1개씩"], [2, "2개씩"], [3, "3개씩(기본)"], [5, "5개씩"], [8, "8개씩"]], (st, v) => { st.backfillBatch = v; }),
       selS("동시 처리", Number(S.backfillParallel) || 1, [[1, "하나씩(기본)"], [2, "2개 동시"], [3, "3개 동시"]], (st, v) => { st.backfillParallel = v; }))));
+  // 12-11 인물 프로필(기본 성격·일반 칸·성인 칸) 호출 하나에 넣는 인물 수(사용자, 기본 5). 호출은 턴마다 종류별 1번이라 남은 인물은 다음 턴에
+  memOptions.append(h("div", { class: "rb-srow", id: "rb-mem-profbatch" }, h("span", { class: "t" }, "인물 프로필 묶음", h("small", null, "기본 성격·일반 칸·성인 칸을 만들 때 호출 하나에 넣는 인물 수예요. 호출은 턴마다 종류별 1번(합쳐서 3번 안)이고, 남은 인물은 다음 턴에 이어서 만들어요. 크게 하면 빨리 채워지지만 답이 길어져 잘리거나 거절될 수 있어요.")),
+    selS("인물 프로필 묶음", Number(S.profileBatch) || 5, [[1, "1명씩"], [2, "2명씩"], [3, "3명씩"], [4, "4명씩"], [5, "5명씩(기본)"], [6, "6명씩"], [8, "8명씩"], [10, "10명씩"]], (st, v) => { st.profileBatch = v; })));
   // addon-rebuild: ‘지난 대화 분석에 Erosync도’는 뺐다 — 성인 프로필은 장기기억이 기본 성격과 함께 만든다
   // 신고 #71: '월경·임신 기록'이 인물 위키 설정 깊숙이 있어 꺼진 줄 몰랐다 → 성인 묶음에 바로(인물 위키 설정 값을 그대로 바꿈)
   { const cycRow = h("div", { class: "rb-srow", id: "rb-mem-cycle-row", hidden: true }); memOptions.append(cycRow);

@@ -1,7 +1,8 @@
 // 2.2.6 ‘처음 등장 때 성인 항목 무작위로’ 옵션(pluginStorage) + 장기기억 위키 후보 넣기 + Erosync 성적 수치 넣기.
 import { SEED_KEY, normalizeSeedOpt, seedWikiCandidates, rollAdult, SEX_KEYS } from "../engine/adultseed.js";
 import { orientFromErosync } from "../engine/romance.js";
-import { genderOf } from "../engine/gender.js";   // 남·여 창: 인물 성별(직접·이야기·Erosync)
+import { genderOf } from "../engine/gender.js";
+import { hasAdultNsfw } from "../engine/nsfwprofile.js";   // 남·여 창: 인물 성별(직접·이야기·Erosync)
 
 const EROS_KEY = "dusk.adultSeed.ero";   // { [scopeKey]: [넣었거나 기준으로 본 Erosync 인물 id] }
 const EROS_PEND_KEY = "dusk.adultSeed.eroCycle";   // addon-rebuild { [scopeKey]: [성별을 몰라 월경을 미룬 인물 id] }
@@ -30,7 +31,7 @@ export async function seedWikiNow(api, memory, log = () => {}) {
     if (!f.wiki?.people?.profiles) return;
     f.adultSeeded ??= [];
     // 12-06 성인 기록이 켜져 있으면 로어북 확인(성인 프로필 만들기)을 마친 인물에게만 — 로어북·대화에서 나온 칸엔 무작위를 붙이지 않는다
-    const lore = new Set(f.adultLore ?? []), ready = (id) => !adult || lore.has(id) || !!f.nsfw?.[id] || f.wiki.people.profiles[id]?.sexualDesireEnabled === false;
+    const lore = new Set(f.adultLore ?? []), ready = (id) => !adult || lore.has(id) || hasAdultNsfw(f.nsfw?.[id]) || f.wiki.people.profiles[id]?.sexualDesireEnabled === false;
     n = (opt.desires || opt.kinks) ? seedWikiCandidates(f.wiki, f.adultSeeded, { since: opt.since, opt, genderOf: (d) => genderOf(f, d), ready }).length : 0;
   });
   if (n) log(`처음 등장한 인물 ${n}명에게 성적 욕망·이상성향 후보를 무작위로 넣었어요`);

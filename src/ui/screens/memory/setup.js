@@ -81,7 +81,7 @@ export async function openSetup(ctx) {
       } else {
         replace(body, h("h3", { class: "rb-h3" }, w.title), h("p", { class: "rb-p" }, w.text),
           h("div", { class: "rb-wiz-sum" }, wizardSummary({ easyKind: s.kind, level: s.level, mode: s.mode })),
-          optionCards([{ value: "accurate", label: "더 정확하게 (권장)", text: "호출이 늘어요." }, { value: "fast", label: "빠르게", text: "응답 뒤 호출 1회." }], s.mode, (v) => { s.mode = v; draw(); }, "기억 방식"),
+          optionCards([{ value: "accurate", label: "더 정확하게 (권장)", text: "응답 전 호출 1번." }, { value: "fast", label: "빠르게", text: "응답 전 호출 없음." }], s.mode, (v) => { s.mode = v; draw(); }, "기억 방식"),
           s.pot ? note("warn", "리수폿 플러그인이 같이 켜져 있어요. 기록이 두 번 쌓이지 않게, 데이터를 가져온 뒤 리수폿은 꺼 주세요. (설정 → 가져오기)") : null,
           nav(btn("켜기", { kind: "primary", icon: "brain", onClick: finish })));
       }
