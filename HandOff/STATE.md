@@ -1,3 +1,8 @@
+## [커밋만 · 배포 필요] 12-11 콘솔 CSP 오류 (fix/memory-block-cap)
+- 증상: F12에 "Fetch API cannot load raw.githubusercontent.com/…/addons.json?t=… violates the document's Content Security Policy"가 계속 뜸(목록은 허브로 받아져 기능은 정상). 원인: safeGet이 브라우저 fetch로 먼저 직접 받는데 리스 플러그인 창 CSP가 막음 — 브라우저가 찍는 오류라 catch로 못 숨김.
+- 고침 data/safeget.js: 페이지 meta CSP(connect-src·default-src)를 읽어 막힌 주소면 직접 받기 건너뜀(cspAllows). 못 읽으면 TypeError로 막힌 사이트를 이번 실행 동안 기억(늦은 응답은 안 셈) → 최악 한 번만 찍힘. 시험 tests/safeget-csp-1211(3).
+- 장기기억 애드온 번들에도 safeget이 들어 있어 dist가 바뀜(1.3.21 그대로) → 다음 배포 때 버전 올릴 것.
+
 ## [v2.4.21 + 장기기억 1.3.21 배포함 12-11] 홈 '캐시·PDF' 상자 (fix/memory-block-cap)
 - 사용자 지시: 캐시·PDF 설정을 빠른 설정처럼 따로 상자로. 홈 위젯 cache(homegrid WIDGET_SIZES·DEFAULT_LAYOUT, 빠른 설정 아래 2×3). 장기기억 애드온이 slot "home.cache"로 채움(src/ui/screens/memory/cacherows.js).
 - 줄: 캐시 맞춤 · Gemini 4 이어붙이기 · 내 말 뒤 글 앞으로 · ⚡ 상자 · Gemini 3 PDF · 장기기억 PDF. PDF 두 줄은 빠른 설정 맨 위(home.quick.top)에서 옮김. 값은 장기기억 설정과 같음(설정 화면 줄도 그대로).
