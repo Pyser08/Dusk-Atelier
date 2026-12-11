@@ -3,7 +3,11 @@
 - 고침: engine/blockcap.js(애드온 전용) capBlock — 상한(capTokens)을 기억 줄+부가 칸 전체에. 넘치면 PART_ORDER 뒤쪽(종족·달력·날씨·장르·지침…)부터 뺌, 남긴 칸은 원래 순서. data/memoryinject compose가 칸마다 id를 달아 모았다가 마지막에 붙임. manifest.tokens = 전체, memTokens·extraTokens·capDropped. 기록 '요청에 기억 블록을 넣었어요'에 토큰·부가칸토큰·상한으로뺀칸. 고급 진단 목록에 부가 칸·상한으로 뺀 칸. 홈 '기억 넣기 토큰' 설명·안내서 memory.html.
 - 주의: 기본 상한 8000이라 대부분 그대로지만, 기억 줄이 상한 가까이 차는 큰 채팅은 부가 칸이 빠질 수 있음(예전엔 8000+부가 칸).
 - 시험 tests/blockcap.test.js(2). npm test 2808 통과. 코어 dusk_atelier.js 그대로 → 장기기억 애드온 배포만 필요(버전 1.3.18 그대로, 배포 때 1.3.19로).
-- 신고 #154(기억 증발 + 애드온 받은 것도 안 받은 걸로, 누렁이+에셋메이드+컵케이크+더스크): 신고에 addons가 빈 목록·설정이 기본값 → 장기기억 키(dusk.mem.v3.*)와 애드온 목록이 같이 사라짐 = 리스 공용 pluginStorage(pluginCustomStorage)가 통째로 비었을 가능성이 큼. Dusk 코드엔 저장소를 비우는 경로 없음(resetAll은 기억 키만). 원인 미확인. 컵케이크 프로바이더 파일(provider-manager v1.102.30)은 라이선스가 AI 검사·역분석을 금지해서 내용은 보지 않음. 후보 대책(미결정): 기기 저장소(getLocalPluginStorage)에 인덱스·최근 폴더 비상 사본 + 인덱스가 사라졌으면 복구 묻기.
+- 신고 #154(기억 증발 + 애드온 받은 것도 안 받은 걸로, 누렁이+에셋메이드+컵케이크+더스크): 신고에 addons가 빈 목록·설정이 기본값 → 장기기억 키(dusk.mem.v3.*)와 애드온 목록이 같이 사라짐 = 리스 공용 pluginStorage(pluginCustomStorage)가 통째로 비었을 가능성이 큼. Dusk 코드엔 저장소를 비우는 경로 없음(resetAll은 기억 키만). 원인 미확인. 컵케이크 프로바이더(CPM v1.102.30)는 사용자가 제작자 허락을 받아와 확인함:
+  · CPM이 공용 pluginStorage에서 남의 키를 지우는 길은 하나 — 서브 플러그인 '데이터도 함께 삭제'(removeWithData → _purgePluginData → _discoverPluginKeys). pluginStorage 쪽은 접두사 검사 없이 **키 이름에 서브 플러그인 이름 조각(U_: 'cpm provider -' 뗀 이름 공백 제거·3자 이상, 이어 붙인 낱말, 7자 이상 끝 낱말)이 들어 있으면** 지운다(CPM 핵심 키만 보호). 이름 조각이 'dusk'면 dusk.mem.v3.*·dusk.addon.* 등 Dusk 키 전부(기억+애드온 목록, #154 증상과 같음). 'memory'면 dusk-memory-*·dusk.episodic-memory.v1.
+  · 전체 삭제(cpm_·cpm- 접두사만)·잔류 데이터 검색(cpm_ 접두사만)·설정 자동 복원(CPM 키만)은 Dusk 키를 안 건드림. setDatabase는 modules·enabledModules만 씀.
+  · 사용자 조작(삭제 버튼 + 확인) 없이는 안 일어남 → 신고자가 CPM 서브 플러그인을 '데이터도 함께' 지웠는지 확인 필요. CPM 쪽에 알릴 것: pluginStorage도 cpm_ 접두사 키만 지우게.
+  · 컵케이크 실제 토큰: CPM은 사용량을 다른 플러그인에 내보내지 않음(IPC는 Cupcake LTM·Mind만 허용). 사용량 기록 cpm_perf_data·cpm_perf_manifest·cpm_perf_chunk_*는 공용 저장소에 있지만 기본 보관 'session'(저장 안 함), 7d/15d/30d/영구로 바꾼 사람만 남음. 토큰 표시 토스트(cpm_show_token_usage)는 화면에만. 후보 대책(미결정): 기기 저장소(getLocalPluginStorage)에 인덱스·최근 폴더 비상 사본 + 인덱스가 사라졌으면 복구 묻기.
 - 남은 일: [ ] 장기기억 애드온 배포 [ ] #154 대책 결정 [ ] 실기기에서 상한 낮추면 꼬리 칸 줄어드는지
 
 ## [장기기억 1.3.18] 12-11 배치 검사 (fix/drift-guard)
