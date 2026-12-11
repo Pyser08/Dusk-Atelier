@@ -63,6 +63,7 @@ export async function run(sc) {
     if (sc.wrap) { const cm = msgs.map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: m.data, memo: m.chatId })); const last = cm.pop();
       req.push({ role: "user", content: "<Past conversations>" }, ...cm, { role: "user", content: "</Past conversations>" }, { role: "user", content: "<Current Input>" }, last, { role: "user", content: "</Current Input>" }); } else
     req.push(...msgs.map((m, i) => ({ role: sc.sysChat ? "system" : m.role === "user" ? "user" : "assistant", ...(sc.sysChat ? { content: `${m.role === "user" ? "유리아" : "봇"}: ${m.data}`, memo: m.chatId } : {}), content: sc.sysChat ? `${m.role === "user" ? "유리아" : "봇"}: ${m.data}` : sc.choices && m.role !== "user" ? (i === lastAi ? m.data + "\n<choices>1. 따라간다 2. 거절한다</choices>" : m.data) : m.data, memo: m.chatId })));
+    if (sc.depthStatic && !(sc.depthEvery && turn % sc.depthEvery === 0)) { const d = sc.depthStatic; req.splice(Math.max(1, req.length - d), 0, { role: sc.depthRole ?? "system", content: "#Additional Information/Rule for 봇\n" + (sc.depthVar ? `상태 ${turn}: 호감 ${turn * 3} · ` : "") + "고정 규칙 ".repeat(sc.depthSize ?? 150) }); }   // 프리셋 깊이 고정 블록(매 턴 같은 글, 끝에서 d번째)
     if (sc.depthLore && turn % 3 === 0) req.splice(req.length - 3, 0, { role: "system", content: "깊이 로어북 " + "내용 ".repeat(60) });
     if (sc.postHistory) req.push({ role: "user", content: sc.postHistory(turn) });
     if (sc.bigDepth0) req.push({ role: "user", content: `현재 장면 로어 ${turn} ` + Array.from({ length: 300 }, (_, k) => `항목${k}-${turn}`).join(" ") });
@@ -153,6 +154,12 @@ export const SCENARIOS = {
   preSysVar4: { model: G4, prefill: true, afterPrefill: (t) => `프리필 뒤 상태 ${t}: ` + "형식 ".repeat(60) }, preSysVar3h: { model: G3, hoist: true, prefill: true, afterPrefill: (t) => `프리필 뒤 상태 ${t}: ` + "형식 ".repeat(60) },
   claudeCP: { model: "claude-sonnet-4.5", cachePoint: true }, claudeCPwiki: { model: "claude-sonnet-4.5", cachePoint: true, wikiPos: "afterSystem", wikiEvery: 2 }, claudeCPpost: { model: "claude-sonnet-4.5", cachePoint: true, depth0: true, postHistory: (t) => `상태 ${t} ` + "값 ".repeat(200) },
   gptCP: { model: "gpt-5", cachePoint: true, frontVar: true }, claudeCPcut: { model: "claude-sonnet-4.5", cachePoint: true, limit: 8000, turns: 30 },
+  depthS4_3: { model: G3, depthStatic: 4 }, depthS4_4: { model: G4, depthStatic: 4 }, depthS4_4u: { model: G4, depthStatic: 4, depthRole: "user" }, depthS8_3: { model: G3, depthStatic: 8 }, depthS4_3h: { model: G3, depthStatic: 4, hoist: true },
+  depthS4_25: { model: G25, depthStatic: 4 }, depthS4_claude: { model: "claude-sonnet-4.5", depthStatic: 4 }, depthS2_4big: { model: G4, depthStatic: 2, depthSize: 800 },
+  depthV4_4: { model: G4, depthStatic: 4, depthVar: true }, depthV4_4u: { model: G4, depthStatic: 4, depthVar: true, depthRole: "user" }, depthV4_4a: { model: G4, depthStatic: 4, depthVar: true, depthRole: "assistant" },
+  depthV4_3u: { model: G3, depthStatic: 4, depthVar: true, depthRole: "user" }, depthS4_4a: { model: G4, depthStatic: 4, depthRole: "assistant" },
+  depthS1_claude: { model: "claude-sonnet-4.5", depthStatic: 1 }, depthS1_25: { model: G25, depthStatic: 1 }, depthS1_4: { model: G4, depthStatic: 1 }, depthS1_3pdf: { model: G3, depthStatic: 1, pdf: true },
+  depthOn3_4: { model: G4, depthStatic: 4, depthEvery: 3 },
   regenD0_4: { model: G4, depth0: true, turns: 12, at: { 8: { regen: true } } },
   regenVar4: { model: G4, frontVar: true, choices: true, turns: 12, at: { 8: { regen: true } } },
   wrapBigVar4off: { model: G4, wrap: true, postHistory: (t) => `현재 상태 ${t} ` + Array.from({ length: 900 }, (_, k) => `값${k}-${t}`).join(" ") },

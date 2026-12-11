@@ -1,3 +1,8 @@
+## [장기기억 1.3.17] 12-11 깊이 블록 캐시 (fix/depth-static)
+- 사용자 제보: 'Depth 고정 주입 블록 [#Additional Information/Rule for]이 #21→#23으로 밀리며 뒤쪽 캐시가 끊김'(프리픽스 14%·캐시 40% 고정).
+- data/driftstatic.js(애드온 전용, engine에 export 안 넣음): 대화 사이(마지막 대화 말 앞)의 대화 아닌 칸 — 글이 지난 턴과 같은데 앞 대화 말(anchor)이 바뀌면 moved → 첫 대화 말 앞으로. user·assistant 역할이 첫머리(headKey) 같고 글이 바뀌면 vary → 내 말 앞 tagged('sys'). 깜빡임 DRIFT_FLAP=2. 채팅별 저장(dusk-cache-ledger의 drift). data/gemtail shape에서 shiftVolatile 앞에.
+- 시뮬 depthS*/depthV*/depthOn3_4/depthS1_*: 알아본 뒤 G4 100·G3 97~99. 기존 141개 결과 변화 없음. npm test 2802 통과.
+
 ## [v2.4.17 + 장기기억 1.3.16] 12-10 루네 점검 캐시 근거 · 전체 점검 (fix/rune-doctor-cache)
 - 루네: cacheDiagOf에 verdict(engine/cacheview verdict) 추가 → runedoctorextra가 기록마다 '판정 …'과 업체 쪽(model) 2번 이상이면 한 줄 안내. engine/runedoctor 지침: 판정 model·provider·cold면 actions 금지, 요약에 없는 일반 지식은 sure high 금지. data/runedoctor apply·undo → logEvent('루네 점검'), hub 진단에 rune(되돌리기 목록 최근 6).
 - 전체 점검: 캐시 시뮬 141개 — 2턴째부터 아침과 같음(새 깨짐 없음). 새 시나리오 claudeCP*·gptCP(리스 cachePoint 유지 확인, 맞춤 켬/끔 비교: 단순 경우 77 vs 82%(§ 머리말 길이), 앞쪽 바뀌는 글 있으면 켬이 훨씬 좋음). sim 옵션 fitOff. npm test 2787 통과.
