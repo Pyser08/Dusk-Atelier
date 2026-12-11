@@ -26,7 +26,7 @@ export var HOMEGRID_CSS = `
   transition:left .18s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1)),top .18s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1)),width .18s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1)),height .18s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1));scrollbar-width:thin}
 .rb-calm .rb-hw{transition:none}
 /* 11-23 빠른 설정: 위젯과 카드 두 겹으로 스크롤되던 것 → 위젯은 안 넘치고 카드 하나만 스크롤 */
-.rb-hw[data-w=qs]{overflow:hidden}.rb-hw[data-w=qs] .rb-hqs{flex:1;min-height:0;display:flex;flex-direction:column}.rb-hw[data-w=qs] .rb-qs-wrap{flex:1;min-height:0}.rb-hw[data-w=qs] .rb-qs-scroll{flex:1;min-height:0;max-height:none}
+.rb-hw:is([data-w=qs],[data-w=cache]){overflow:hidden}.rb-hw:is([data-w=qs],[data-w=cache]) .rb-hqs{flex:1;min-height:0;display:flex;flex-direction:column}.rb-hw:is([data-w=qs],[data-w=cache]) .rb-qs-wrap{flex:1;min-height:0}.rb-hw:is([data-w=qs],[data-w=cache]) .rb-qs-scroll{flex:1;min-height:0;max-height:none}
 .rb-hgrid2.editing .rb-hw{cursor:grab;touch-action:none;outline:1px dashed var(--rb-line3);outline-offset:-5px;user-select:none}
 .rb-hgrid2.editing .rb-hw:focus-visible{outline:3px solid var(--rb-focus)}
 .rb-hw.drag{transition:none;z-index:5;opacity:.92;cursor:grabbing;box-shadow:0 18px 40px rgba(0,0,0,.4),0 0 0 2px var(--rb-acc)}
@@ -91,9 +91,9 @@ export var HOMEGRID_CSS = `
 
 /* 2.2.0 라이트바(UI-GLASS 맨 위): 내용 카드(최근 기록·빠른 설정·이어서 하기·추천)와 위 상태 칸에만.
    바로가기 칸은 아이콘 색, 숫자 칸은 숫자가 이미 강조라 막대를 두지 않는다(한 화면에 강조 한 종류). */
-.rb-hw:is([data-w=rec],[data-w=qs],[data-w=cont],[data-w=disc])::before,.rb-hfocus .rb-hstat-memory .rb-status::before{content:"";position:absolute;left:0;top:16px;bottom:16px;width:3px;border-radius:0 3px 3px 0;background:var(--lbg);box-shadow:0 0 8px color-mix(in srgb,var(--lb) 70%,transparent);pointer-events:none;z-index:1}
+.rb-hw:is([data-w=rec],[data-w=qs],[data-w=cache],[data-w=cont],[data-w=disc])::before,.rb-hfocus .rb-hstat-memory .rb-status::before{content:"";position:absolute;left:0;top:16px;bottom:16px;width:3px;border-radius:0 3px 3px 0;background:var(--lbg);box-shadow:0 0 8px color-mix(in srgb,var(--lb) 70%,transparent);pointer-events:none;z-index:1}
 .rb-hw[data-w=rec]{--lb:#3fcfa6;--lbg:linear-gradient(180deg,#6ff0c4,#38b6a0)}
-.rb-hw[data-w=qs]{--lb:#6f9dff;--lbg:linear-gradient(180deg,#7fd4ff,#5b8cff)}
+.rb-hw[data-w=qs]{--lb:#6f9dff;--lbg:linear-gradient(180deg,#7fd4ff,#5b8cff)}.rb-hw[data-w=cache]{--lb:#ffb84d;--lbg:linear-gradient(180deg,#ffd27a,#ff9f43)}
 .rb-hw[data-w=cont]{--lb:#ff8a5c;--lbg:linear-gradient(180deg,#ffb36b,#ff7a59)}
 .rb-hw[data-w=disc]{--lb:#f5c451;--lbg:linear-gradient(180deg,#ffe08a,#f5b84a)}
 .rb-hfocus .rb-hstat-memory .rb-status{position:relative;--lb:#5fe0a8;--lbg:#5fe0a8}

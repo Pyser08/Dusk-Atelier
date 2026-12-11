@@ -9,6 +9,15 @@ import { diceRow } from './dicedetail.js';
 import { loadMemoryButtonOn, MEMORY_BUTTON_KEY } from '../data/memorybuttonkey.js';
 import { loadDiceShow, loadCallShow, DICE_SHOW_KEY, CALL_SHOW_KEY, isBardHost } from '../data/turninfo.js';
 
+export function qsFade(card) {   // 12-11 캐시·PDF 상자도 같이 쓴다
+  const more = h("button", { type: "button", class: "rb-qs-hint", "aria-label": "아래 설정 더 보기", onClick: () => card.scrollBy({ top: Math.max(120, card.clientHeight * 0.7), behavior: "smooth" }) }, "아래에 설정이 더 있어요 ⌄");
+  const upd = () => { const m = card.scrollHeight - card.scrollTop - card.clientHeight > 4; card.classList.toggle("rb-qs-more", m); more.hidden = !m; };
+  card.addEventListener("scroll", upd, { passive: true });
+  try { new (card.ownerDocument.defaultView?.ResizeObserver ?? ResizeObserver)(upd).observe(card); } catch { /* 없으면 스크롤 때만 */ }
+  setTimeout(upd, 0);
+  return h("div", { class: "rb-qs-wrap" }, card, more);
+}
+
 export async function quickSettingsCard(ctx) {
   const [fairOn, diceOn, stOn, diceShowOn, callShowOn, fabOn] = await Promise.all([
     loadFairOn(ctx.api).catch(() => false),
@@ -87,14 +96,6 @@ export async function quickSettingsCard(ctx) {
   };
   // 11-22: 설정이 길어 스크롤되면 아래쪽을 살짝 흐리게 해 더 있다는 걸 보여준다(끝까지 내리면 사라짐)
   // 11-23: 흐림만으론 스크롤되는 줄 모른다 → 아래에 ‘아래에 더 있어요’ 버튼(누르면 내려감)과 늘 보이는 얇은 스크롤 막대
-  const fade = (card) => {
-    const more = h("button", { type: "button", class: "rb-qs-hint", "aria-label": "아래 설정 더 보기", onClick: () => card.scrollBy({ top: Math.max(120, card.clientHeight * 0.7), behavior: "smooth" }) }, "아래에 설정이 더 있어요 ⌄");
-    const upd = () => { const m = card.scrollHeight - card.scrollTop - card.clientHeight > 4; card.classList.toggle("rb-qs-more", m); more.hidden = !m; };
-    card.addEventListener("scroll", upd, { passive: true });
-    try { new (card.ownerDocument.defaultView?.ResizeObserver ?? ResizeObserver)(upd).observe(card); } catch { /* 없으면 스크롤 때만 */ }
-    setTimeout(upd, 0);
-    return h("div", { class: "rb-qs-wrap" }, card, more);
-  };
   // 2.2.50: 플로팅 버튼 설정(맨 위) — 켜기·끄기, 크기, 투명도를 한 창에서
   let fabCur = !!fabOn;
   const fabVal = h("span", { class: "val" }, fabCur ? "켜짐" : "꺼짐");
@@ -163,7 +164,7 @@ export async function quickSettingsCard(ctx) {
   const fabRow = h("button", { type: "button", class: "rb-srow", id: "rb-qs-fab", onClick: () => openFab().catch(failStory) },
     h("span", { class: "t" }, "플로팅 버튼 설정", h("small", null, "채팅 위 동그란 관계도 버튼 · 켜기·크기·불투명도")), fabVal, h("span", { class: "go", "aria-hidden": "true" }, "›"));
 
-  return fade(h("section", { class: "rb-card bordered rb-story-helper rb-qs-scroll" },
+  return qsFade(h("section", { class: "rb-card bordered rb-story-helper rb-qs-scroll" },
     ...(ctx.ext?.render?.("slot", "home.quick.top", ctx) ?? []),   // 12-06 애드온이 맨 위에 붙이는 줄(장기기억의 Gemini 3 PDF 모드)
     outLenRow,   // 12-07 출력량은 PDF 토글 바로 아래(사용자 지시)
     fabRow,

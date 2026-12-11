@@ -5,6 +5,8 @@ import { renderFeatureFind } from "./featurefind.js";
 import { openBugReport } from './bugreport.js';
 import { insertBelow } from '../homegrid.js';
 // 2.2.49: 예전에 홈 배치를 저장한 사람에게도 버그 신고 상자를 바로가기 4칸 아래에 한 번 넣는다
+// 12-11: 예전 배치에도 캐시·PDF 상자를 빠른 설정 아래에 한 번 넣는다
+const withCacheBox = (g) => { const out = { ...g }; for (const c of Object.keys(out)) { const L = insertBelow(out[c], "cache", ["qs"], Number(c)); out[c] = Array.isArray(L) ? L.map((i) => (i.id === "cache" ? { ...i, h: 3 } : i)) : L; } return out; };
 const withBugTile = (g) => { const out = { ...g }; for (const c of Object.keys(out)) out[c] = insertBelow(out[c], "bug", ["imp", "mem", "man", "wrk"], Number(c)); return out; };
 import { readState } from "./homestate.js";
 import { h, replace } from '../dom.js';
@@ -19,7 +21,7 @@ import { injectReasonText } from '../../engine/tokens.js';
 import { mem } from '../memstate.js';
 import { discoverCard } from '../discovercard.js';
 import { TABS, tabHidden } from '../tabs.js';
-import { quickSettingsCard } from '../quickset.js';
+import { quickSettingsCard, qsFade } from '../quickset.js';
 import { addonBox } from './addonsui.js';
 import { homeGrid } from './homegridui.js';
 const sectionLive = (ctx, section) => TABS.some((t) => t.section === section && !t.mobileOnly && !tabHidden(t, ctx.prefs.ui));
@@ -66,6 +68,10 @@ export async function renderHome(ctx) {
   const contEl = h("section", { class: "rb-hcont", "aria-label": "이어서 하기" }, h("div", { class: "rb-hw-head" }, h("h2", null, "이어서 하기")), h("div", { class: "rb-chips" }, h("button", { type: "button", class: "rb-chip rb-hcont-chip", onClick: () => ctx.legacy.open() }, "봇·모듈 가져오기")));
   { const pb = provBtn(); if (pb) contEl.append(pb); }   // 프로바이더 애드온(실험)이 켜져 있을 때만
   const discEl = h("div", { class: "rb-discover-slot" });
+  // 12-11 캐시·PDF 상자: 장기기억 애드온이 줄을 채운다(애드온이 없으면 위젯도 없음). 빠른 설정과 같은 모양
+  const cacheParts = (ctx.ext?.render?.("slot", "home.cache", ctx) ?? []).filter(Boolean);
+  const cacheEl = cacheParts.length ? h("div", { class: "rb-hqs rb-hcache" }, h("div", { class: "rb-hw-head" }, h("h2", null, "캐시·PDF")),
+    qsFade(h("section", { class: "rb-card bordered rb-story-helper rb-qs-scroll" }, ...cacheParts))) : null;
   const addEl = addonBox(ctx);
   const widgets = {
     imp: { name: "가져오기", el: tile("upload", "가져오기", "봇·모듈·파일 가져오기", () => ctx.legacy.open(), "rb-home-import", 1) },
@@ -77,6 +83,7 @@ export async function renderHome(ctx) {
     n1: { name: "저장된 기억", el: nums.n1.el }, n2: { name: "이번에 넣음", el: nums.n2.el }, n3: { name: "인물", el: nums.n3.el }, n4: { name: "확인할 것", el: nums.n4.el },
     rec: { name: "최근 기록", el: recentEl },
     qs: { name: "빠른 설정", el: qsEl },
+    cache: cacheEl ? { name: "캐시·PDF", el: cacheEl } : null,   // 12-11 장기기억 애드온이 채우는 캐시·PDF 상자
     cont: { name: "이어서 하기", el: contEl },
     disc: { name: "추천", el: discEl },
     add: addEl ? { name: "애드온", autoH: true, el: h("div", { class: "rb-hadd" }, addEl) } : null   // 애드온 상자는 자기 제목·여백이 있고, 높이는 내용에 맞춘다
@@ -92,7 +99,9 @@ export async function renderHome(ctx) {
   const G = homeGrid({
     widgets,
     // 한 번만 넣는다(숨기면 다시 넣지 않음)
-    saved: ctx.prefs.ui?.homeBugTile ? (ctx.prefs.ui?.homeGrid ?? {}) : (() => { const g = withBugTile(ctx.prefs.ui?.homeGrid ?? {}); if (ctx.prefs.ui) { ctx.prefs.ui.homeBugTile = true; ctx.prefs.ui.homeGrid = g; } ctx.prefs.saveUi?.({ homeBugTile: true, homeGrid: g })?.catch?.(() => {}); return g; })(),
+    saved: (() => { const g0 = ctx.prefs.ui?.homeBugTile ? (ctx.prefs.ui?.homeGrid ?? {}) : (() => { const g = withBugTile(ctx.prefs.ui?.homeGrid ?? {}); if (ctx.prefs.ui) { ctx.prefs.ui.homeBugTile = true; ctx.prefs.ui.homeGrid = g; } ctx.prefs.saveUi?.({ homeBugTile: true, homeGrid: g })?.catch?.(() => {}); return g; })();
+      if (!cacheEl || ctx.prefs.ui?.homeCacheBox) return g0;   // 상자가 있을 때만 한 번(애드온 없이 넣으면 정리 때 빠지고 표시만 남는다)
+      const g = withCacheBox(g0); if (ctx.prefs.ui) { ctx.prefs.ui.homeCacheBox = true; ctx.prefs.ui.homeGrid = g; } ctx.prefs.saveUi?.({ homeCacheBox: true, homeGrid: g })?.catch?.(() => {}); return g; })(),
     onSave: (cols, list) => {
       const next = { ...(ctx.prefs.ui?.homeGrid ?? {}), [cols]: list };
       if (ctx.prefs.ui) ctx.prefs.ui.homeGrid = next;
