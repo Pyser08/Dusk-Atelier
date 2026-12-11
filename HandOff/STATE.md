@@ -1,4 +1,4 @@
-## [커밋만 · 코어+장기기억 배포 필요] 12-11 홈 '캐시·PDF' 상자 (fix/memory-block-cap)
+## [v2.4.21 + 장기기억 1.3.21 배포함 12-11] 홈 '캐시·PDF' 상자 (fix/memory-block-cap)
 - 사용자 지시: 캐시·PDF 설정을 빠른 설정처럼 따로 상자로. 홈 위젯 cache(homegrid WIDGET_SIZES·DEFAULT_LAYOUT, 빠른 설정 아래 2×3). 장기기억 애드온이 slot "home.cache"로 채움(src/ui/screens/memory/cacherows.js).
 - 줄: 캐시 맞춤 · Gemini 4 이어붙이기 · 내 말 뒤 글 앞으로 · ⚡ 상자 · Gemini 3 PDF · 장기기억 PDF. PDF 두 줄은 빠른 설정 맨 위(home.quick.top)에서 옮김. 값은 장기기억 설정과 같음(설정 화면 줄도 그대로).
 - 캐시 맞춤이 꺼져 있으면 맨 위 경고(신고 #156: 시험용으로 끈 채 캐시가 안 된다고 신고). 예전 배치 저장한 사람은 prefs.ui.homeCacheBox로 한 번 빠른 설정 아래에 넣음(상자가 있을 때만).
