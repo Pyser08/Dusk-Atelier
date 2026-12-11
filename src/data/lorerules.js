@@ -326,6 +326,7 @@ export function createLoreRuntime(api, { log = (...a) => console.log("[Dusk 규�
   };
 
   async function start() {
+    onInput.duskTag = onDisplay.duskTag = "lorerules";
     await api.addRisuScriptHandler("input", onInput);
     await api.addRisuScriptHandler("display", onDisplay);
     try { await api.addRisuScriptHandler("output", (text) => { noteStreamChunk(); newOut = true; return text; }); outHook = true; } catch { /* 출력 훅이 없는 환경: 예전처럼 채팅의 스트리밍 표시로 판단 */ }

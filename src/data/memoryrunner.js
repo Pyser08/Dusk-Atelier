@@ -316,6 +316,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     if (!running && !timer && Date.now() - lastTickAt > 30000) { lastTickAt = Date.now(); recentCheck().catch(() => {}); }
     return text;
   };
+  onDisplay.duskTag = "memoryrunner";
   async function recentCheck() {
     // 신고 #5: next(기본)에서는 출력 일정이 어차피 잡히지 않는다 → 채팅을 통째로 읽기 전에 끝낸다
     if (confirmOf(await (store.peekIndex ?? store.getIndex)()) !== "now") return;

@@ -118,6 +118,7 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
     try { tail.setFit?.((await api.pluginStorage.getItem(FIT_KEY)) !== "off"); } catch { /* 켜진 채로 */ }
     try { show = (await api.pluginStorage.getItem(BOX_KEY)) !== "off"; } catch { /* 보이는 채로 */ }
     tail.setOnSent(sent);
+    onOutput.duskTag = onDisplay.duskTag = "cacheview";
     await api.addRisuScriptHandler("output", onOutput); await api.addRisuScriptHandler("display", onDisplay);   // 코어의 로어북·주사위보다 늦게 달려 그 아래에 붙는다
   }
   async function stop() {

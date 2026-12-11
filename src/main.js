@@ -225,6 +225,7 @@ async function start() {
     timer = setTimeout(sync, 250);
     return text;
   };
+  onInput.duskTag = onDisplay.duskTag = "persona";
   async function refreshPersonaHandlers() {
     const on = hasPersonaLinks(await loadPersonaMap(api).catch(() => ({ map: {} })));
     if (on && !handlers) {

@@ -187,7 +187,8 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
     try { const d = globalThis.document, pm = globalThis.performance?.memory; page = { visible: d?.visibilityState, uptimeMin: Math.round((globalThis.performance?.now?.() ?? 0) / 6e4), ...(pm ? { heapMB: Math.round(pm.usedJSHeapSize / 1048576), heapLimitMB: Math.round(pm.jsHeapSizeLimit / 1048576) } : {}) }; } catch { /* 없음 */ }
     let cache = null; try { cache = globalThis.__duskCacheDiag?.() ?? null; } catch { cache = null; }   // 12-10 최근 캐시 기록 구조(장기기억 애드온, 글 없음)
     let rune = null; try { const raw = await api.pluginStorage?.getItem?.("dusk.rune.doctorUndo"), l = typeof raw === "string" ? JSON.parse(raw) : raw; if (Array.isArray(l) && l.length) rune = l.slice(-6).map((u) => ({ at: u.at, desc: cut(u.desc, 160), type: u.type, ...(u.path ? { path: u.path, before: u.before, after: u.after } : {}), ...(u.key ? { key: u.key, before: u.before, after: u.after } : {}) })); } catch { rune = null; }   // 12-10 #147: 루네가 적용한 것(되돌리기 목록)
-    let out = { fails, events, models, page, ...(cache?.length ? { cache } : {}), ...(rune ? { rune } : {}) };
+    let perf = null; try { perf = globalThis.__duskPerf?.report?.(25) ?? null; } catch { perf = null; }   // 12-11 성능 진단(이름·횟수·ms만)
+    let out = { fails, events, models, page, ...(perf?.rows?.length ? { perf } : {}), ...(cache?.length ? { cache } : {}), ...(rune ? { rune } : {}) };
     let json = redactSecrets(JSON.stringify(out));
     while (json.length > 60000 && (out.events.length || out.fails.length > 3)) { out = { ...out, events: out.events.slice(10), fails: out.events.length ? out.fails : out.fails.slice(1) }; json = redactSecrets(JSON.stringify(out)); }
     try { return JSON.parse(json); } catch { return {}; }
