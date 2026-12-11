@@ -1,7 +1,9 @@
-import { test } from "node:test";
+import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { createCellarUpdate } from "../src/data/cellarupdate.js";
 
+// 12-12: 적용 응답을 기다리는 타이머는 unref라(앱을 붙잡지 않게) 응답이 끝내 안 오는 시험에서 다른 할 일이 없으면 이벤트 루프가 먼저 끝나 시험이 취소됐다 → 시험 동안만 루프를 살려 둔다
+const alive = setInterval(() => {}, 1000); after(() => clearInterval(alive));
 const res = (status, body) => ({ status, json: async () => body });
 test("확인·적용: POST JSON, 적용하면 재시작된 Cellar가 돌아올 때까지 기다린다", async () => {
   const calls = []; let down = 0;
