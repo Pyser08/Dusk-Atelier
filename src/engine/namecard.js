@@ -125,8 +125,8 @@ export function linkNames(text, people, { max = LINK_MAX, overlay = false } = {}
   if (!map.size) return text;
   const keys = [...map.keys()].sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const re = new RegExp(`(${keys.join("|")})`, "g");
-  // 건드리지 않을 구간: 태그, Dusk 상태창, <style>/<script>/<code>/<pre>, ``` 코드, {{…}}
-  const parts = text.split(/(<span data-dusk="nm"[^>]*>[^<]*<\/span>|<details[^>]*x-dusk="pc"[\s\S]*?Dusk 캐릭터 상태창<\/span><\/span><\/details>|<details[^>]*x-dusk[\s\S]*?<\/details>|<(style|script|code|pre)\b[\s\S]*?<\/\2>|```[\s\S]*?```|\{\{[\s\S]*?\}\}|<[^>]+>)/i);
+  // 건드리지 않을 구간: 태그, Dusk 상태창, <style>/<script>/<code>/<pre>, ``` 코드, `한 줄 코드`(12-11 #155), {{…}}
+  const parts = text.split(/(<span data-dusk="nm"[^>]*>[^<]*<\/span>|<details[^>]*x-dusk="pc"[\s\S]*?Dusk 캐릭터 상태창<\/span><\/span><\/details>|<details[^>]*x-dusk[\s\S]*?<\/details>|<(style|script|code|pre)\b[\s\S]*?<\/\2>|```[\s\S]*?```|`[^`\n]+`|\{\{[\s\S]*?\}\}|<[^>]+>)/i);
   let count = 0, out = "", foreign = 0;
   const stack = [], done = new Set();
   for (const m of text.matchAll(/<details[^>]*x-dusk="pc"[^>]*><summary[^>]*>([^<]+)<\/summary>|<span data-dusk="nm"[^>]*>([^<]+)<\/span>/g)) { const p = map.get((m[1] ?? m[2]).trim()); if (p) done.add(p); }   // 이미 단 상태창(두 번 처리해도 같게)

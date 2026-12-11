@@ -216,3 +216,12 @@ test("신고 #61: 상의·하의의 속옷만 적힌 값은 속옷 칸으로", (
   assert.equal(o.parts.bra.s, "속옷"); assert.equal(o.parts.panties.s, "흰 팬티");
   assert.equal(cleanOutfit({ parts: { top: { s: "흰 셔츠" } } }).parts.top.s, "흰 셔츠");
 });
+
+test("#155 `한 줄 코드` 안의 이름에는 상태창 링크를 달지 않는다", async () => {
+  const { linkNames } = await import("../src/engine/namecard.js");
+  const people = [{ names: ["브로냐"], html: "x", id: "b" }];
+  assert.equal(linkNames("`브로냐가 웃었다`", people), "`브로냐가 웃었다`");
+  const out = linkNames("`브로냐` 그리고 브로냐가 왔다", people, { overlay: true });
+  assert.ok(out.startsWith("`브로냐` 그리고 <span data-dusk=\"nm\""), out);
+  assert.match(linkNames("```\n브로냐\n```", people), /^```\n브로냐\n```$/);
+});

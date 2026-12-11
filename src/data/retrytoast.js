@@ -58,6 +58,7 @@ export function judgeAutoResult({ phase, message = "", scope = null, names = nul
   }
   if (phase === "failed") return { kind: "failed", retry: true, text: "인물 자동 기록이 실패했어요. 다시 시도할까요?" };
   if (phase !== "completed" || !scope) return null;
+  if (/새로 반영할 .*변화가 없었|이미 반영된 RP/.test(message)) return null;   // 12-11 #155: 이번 응답에 바뀐 게 없었을 뿐인데 '인물 문서가 안 만들어짐'으로 실패 기록·알림이 떴다
   const chars = Object.values(scope.documents ?? {}).filter((d) => d?.type === "Character");
   if (!chars.length) return { kind: "empty", retry: true, text: "인물 문서가 아직 만들어지지 않았어요. 다시 시도할까요?" };
   const noMetric = chars.filter((d) => !(d.metrics ?? []).length && (!Array.isArray(names) || names.includes(d.title)));
