@@ -149,6 +149,7 @@ export function cacheDiagOf(r, d) {
     ...(r.append ? { append: { on: !!r.append.on, reset: !!r.append.reset, why: String(r.append.why ?? "").slice(0, 60), blocks: r.append.blocks ?? 0, ...(r.append.postStuck ? { postStuck: r.append.postStuck } : {}) } } : {}),
     ...(r.pdf ? { pdf: 1 } : r.pdfOff ? { pdfOff: String(r.pdfOff).slice(0, 60) } : {}),
     ...(d?.diff ? { diff: { ratio: Math.round((d.diff.ratio ?? 0) * 100), sysSame: d.diff.sysSame, cfgSame: d.diff.cfgSame, msgs: d.diff.msgs, where: d.diff.where ?? "" } } : {}),
+    ...(d?.hoist && r.input > 0 ? { hoist: { tok: Math.round((d.hoist.tokRatio ?? 0) * r.input), where: String(d.hoist.where ?? "").slice(0, 40), kind: String(d.hoist.kind ?? "").slice(0, 30) } } : {}),   // 12-12 #161: 업체가 system을 앞으로 모은다면 같은 토큰(캐시 값과 비교해 모으는지 가린다)
     ...(b ? { brk: { at: b.brk, keep: Math.round((b.keepTok ?? 0) * 100), ...(l ? { cell: l.k, swap: l.swap || "", line: l.n ?? 0, col: l.col ?? 0, kind: `${lineKind(l.prev)}→${lineKind(l.cur)}`, digitsOnly: !!(l.prev && l.cur && String(l.prev).replace(/\d+/g, "#") === String(l.cur).replace(/\d+/g, "#")) } : {}),
       cells: (b.cells ?? []).filter((c) => c.state !== "same").slice(0, 30).map((c) => `${c.k}:${c.state}${c.d ? `(${c.d > 0 ? "+" : ""}${c.d})` : ""}`), gone: (b.gone ?? []).length } } : {}),
     ...(!r.unread && r.input > 0 ? (() => { try { const [k, t] = verdict(r, d ?? null); return { verdict: k, why: String(t ?? "").slice(0, 160) }; } catch { return {}; } })() : {}),   // 12-10 #147: 루네·신고가 같은 판정을 보게

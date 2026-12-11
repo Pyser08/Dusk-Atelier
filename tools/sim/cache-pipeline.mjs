@@ -106,12 +106,12 @@ export async function run(sc) {
     if (process.env.DUMP && String(turn) === process.env.DUMP) console.log('DUMP', turn, out.map((m, i) => i + ' ' + m.role + ' ' + (typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).slice(0, +(process.env.DUMPW ?? 70)).replace(/\n/g, '⏎')).join('\n'));
     if (sc.seedVolPreset) rows.presetFront = [...(rows.presetFront ?? []), out.findIndex((m) => m.role === "system" && String(m.content).startsWith("PRESET")) >= 0 ? 1 : 0];
     const v = view(out);
-    { const mdl = (sc.claudeAt && turn >= sc.claudeAt[0] && turn <= sc.claudeAt[1] ? "claude-sonnet-4.5" : sc.oneOff === turn ? sc.model2 : sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview"; if (!/\[PM\]|pluginmodel|🧁|^custom-/.test(mdl) || process.env.CUSTOMLOGS) logs.unshift({ url: /claude/.test(mdl) ? "https://api.anthropic.com/v1/messages" : `https://generativelanguage.googleapis.com/v1beta/models/${mdl}:streamGenerateContent`, body: JSON.stringify({ contents: out.map((m) => ({ role: m.role, parts: Array.isArray(m.content) ? m.content : [{ text: m.content }] })), generationConfig: {} }), response: '{"usageMetadata":{"promptTokenCount":1000,"cachedContentTokenCount":500}}', status: 200, timestamp: now + 5 }); logs.splice(20); }
+    { const mdl = (sc.claudeAt && turn >= sc.claudeAt[0] && turn <= sc.claudeAt[1] ? "claude-sonnet-4.5" : sc.oneOff === turn ? sc.model2 : sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview"; if (sc.logModel || !/\[PM\]|pluginmodel|🧁|^custom-/.test(mdl) || process.env.CUSTOMLOGS) logs.unshift({ url: /claude/.test(mdl) ? "https://api.anthropic.com/v1/messages" : `https://generativelanguage.googleapis.com/v1beta/models/${sc.logModel ?? mdl}:streamGenerateContent`, body: JSON.stringify({ contents: out.map((m) => ({ role: m.role, parts: Array.isArray(m.content) ? m.content : [{ text: m.content }] })), generationConfig: {} }), response: '{"usageMetadata":{"promptTokenCount":1000,"cachedContentTokenCount":500}}', status: 200, timestamp: now + 5 }); logs.splice(20); }
     if (prev) { let k = 0; while (k < prev.length && k < v.length && prev[k] === v[k]) k++; const pct = Math.round(k / prev.length * 100);
       if (process.env.WHERE == turn) console.log('WHERE', turn, pct, '…' + v.slice(Math.max(0, k - 200), k + 200).replace(/\n/g, '⏎') + '…');
       // Gemini 4: 직전 요청 전체가 앞부분이어야(끝 약 2,050토큰만 봐줌) — 넘으면 캐시 0
       const mdlNow = (sc.oneOff === turn - 1 ? sc.model2 : sc.switchAt && turn - 1 >= sc.switchAt ? sc.model2 : sc.model) ?? "";
-      const tailTok = estTok(prev.slice(k)), g4miss = /gemini-4/.test(mdlNow) && tailTok > 2050 && turn > 2 && !ev.expect;
+      const tailTok = estTok(prev.slice(k)), g4miss = (/gemini-4/.test(mdlNow) || sc.g4) && tailTok > 2050 && turn > 2 && !ev.expect;
       const brk = (prevPct != null && pct < prevPct - 12 && !ev.expect) || g4miss; rows.push({ turn, pct, brk, g4miss, tailTok, at: v.slice(Math.max(0, k - 40), k + 60).replace(/\n/g, "⏎") }); prevPct = ev.expect ? null : pct; }
     prev = v;
     const reply = { role: "char", data: `응답 ${turn}: ${long(turn)}${NL}`, chatId: "a" + turn, generationInfo: { model: (sc.claudeAt && turn >= sc.claudeAt[0] && turn <= sc.claudeAt[1] ? "claude-sonnet-4.5" : sc.oneOff === turn ? sc.model2 : sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview" } };
@@ -144,7 +144,12 @@ export const SCENARIOS = {
   // 12-12 Gemini 4 회귀 조사: 리스 최대 컨텍스트 4만 토큰·큰 프리셋(약 1.5만)·긴 대화·기억 블록 큼(churn). 30% 자르기 켬/끔 비교(끔 = 리스가 매 턴 밀어 자름)
   small40k4: { model: G4, risuMaxTok: 43254, presetRep: 6500, churn: true, turns: 70 }, small40k4off: { model: G4, risuMaxTok: 43254, presetRep: 6500, churn: true, turns: 70, trimOff: true },
   small40k3: { model: G3, risuMaxTok: 43254, presetRep: 6500, churn: true, turns: 70 },
-  post161p: { model: "gemini-4-carbon", postCells: 30, turns: 12, postPlain: true }, post161pNoApp: { model: "gemini-4-carbon", postCells: 30, turns: 12, postPlain: true, append: false },
+  post161h: { model: "gemini-4-carbon", postCells: 30, turns: 12, postPlain: true, hoist: true }, post161hOff: { model: "gemini-4-carbon", postCells: 30, turns: 12, postPlain: true, hoist: true, fitOff: true },
+  post161hOL: { model: "gemini-4-carbon", postCells: 30, turns: 12, postPlain: true, hoist: true, outlenOn: true },
+    plug161: { model: "pluginmodel:::🧁 [GPT] 메인", g4: true, postCells: 30, turns: 12, postPlain: true }, plug161g: { model: "pluginmodel:::🧁 [GPT] gemini-4-carbon", g4: true, postCells: 30, turns: 12, postPlain: true },
+  plug161L: { model: "pluginmodel:::🧁 [GPT] 메인", logModel: "gemini-4-carbon", g4: true, postCells: 30, turns: 12, postPlain: true }, plug161Lh: { model: "pluginmodel:::🧁 [GPT] 메인", logModel: "gemini-4-carbon", g4: true, postCells: 30, turns: 12, postPlain: true, hoist: true },
+  plug161h: { model: "pluginmodel:::🧁 [GPT] 메인", g4: true, postCells: 30, turns: 12, postPlain: true, hoist: true },
+    post161p: { model: "gemini-4-carbon", postCells: 30, turns: 12, postPlain: true }, post161pNoApp: { model: "gemini-4-carbon", postCells: 30, turns: 12, postPlain: true, append: false },
     post161: { model: "gemini-4-carbon", postCells: 30, turns: 12 }, post161noApp: { model: "gemini-4-carbon", postCells: 30, turns: 12, append: false }, post161lift: { model: "gemini-4-carbon", postCells: 30, turns: 12, liftPost: true }, post161off: { model: "gemini-4-carbon", postCells: 30, turns: 12, fitOff: true },
     small40k4fitOff: { model: G4, risuMaxTok: 43254, presetRep: 6500, churn: true, turns: 70, fitOff: true },   // 신고 #156·#158은 캐시 맞춤 꺼짐
   pdf3: { model: G3, pdf: true }, pdf3long: { model: G3, pdf: true, turns: 40 }, noAppend3: { model: G3, append: false },
