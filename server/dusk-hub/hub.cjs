@@ -373,7 +373,7 @@ function createHub(cfg) {
   // Dusk는 GET 대신 여기로 POST(캐시 안 됨)해서 받는다. 정해 둔 공개 주소만, 짧게 캐시해 GitHub 요청을 줄인다.
   const RELAY_OK = [
     /^https:\/\/raw\.githubusercontent\.com\//, /^https:\/\/gist\.githubusercontent\.com\//, /^https:\/\/cdn\.jsdelivr\.net\/(gh|npm)\//,
-    /^https:\/\/api\.github\.com\/repos\/[\w.-]+\/[\w.-]+\/(releases\/latest|commits\/[\w./-]+|contents\/)/, /^https:\/\/openrouter\.ai\/api\/v1\/models(\?|$)/
+    /^https:\/\/api\.github\.com\/repos\/[\w.-]+\/[\w.-]+\/(releases\/latest|commits\/[\w./-]+|git\/ref\/heads\/[\w./-]+$|contents\/)/, /^https:\/\/openrouter\.ai\/api\/v1\/models(\?|$)/
   ];
   const RELAY_MAX = 4e6, relayCache = new Map(); let relayBytes = 0;
   async function relayGet(url, range) {
