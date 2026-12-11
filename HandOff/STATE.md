@@ -1,4 +1,12 @@
-## [커밋만 · 코어 배포 필요] 12-11 성능 진단 + 표시 훅 부담 줄이기 (fix/memory-block-cap)
+## [v2.4.21 + 장기기억 1.3.21 배포함 12-11] 홈 '캐시·PDF' 상자 (fix/memory-block-cap)
+- 사용자 지시: 캐시·PDF 설정을 빠른 설정처럼 따로 상자로. 홈 위젯 cache(homegrid WIDGET_SIZES·DEFAULT_LAYOUT, 빠른 설정 아래 2×3). 장기기억 애드온이 slot "home.cache"로 채움(src/ui/screens/memory/cacherows.js).
+- 줄: 캐시 맞춤 · Gemini 4 이어붙이기 · 내 말 뒤 글 앞으로 · ⚡ 상자 · Gemini 3 PDF · 장기기억 PDF. PDF 두 줄은 빠른 설정 맨 위(home.quick.top)에서 옮김. 값은 장기기억 설정과 같음(설정 화면 줄도 그대로).
+- 캐시 맞춤이 꺼져 있으면 맨 위 경고(신고 #156: 시험용으로 끈 채 캐시가 안 된다고 신고). 예전 배치 저장한 사람은 prefs.ui.homeCacheBox로 한 번 빠른 설정 아래에 넣음(상자가 있을 때만).
+- 빠른 설정 '아래에 더 있어요' 버튼은 quickset.qsFade로 꺼내 같이 씀.
+- #156 결론: 장기기억 블록은 약 2.6k, 캐시 기록 5건 모두 캐시 맞춤 꺼짐(off). 블록 나누기(앞 고정)를 만들어 봤으나 Gemini 캐시 맞춤(appendledger freshText)이 이미 같은 일을 해서 되돌림.
+- 확인: npm test 2840 통과, e2e home-grid·home-quickfab 통과. run-smoke(감정 카드 2)·run-home-dice(10)·run-addons-ui(chattheme 받기)는 HEAD에서도 같은 실패(원래 있던 것).
+
+## [v2.4.20 배포함 12-11] 성능 진단 + 표시 훅 부담 줄이기 (fix/memory-block-cap) — 장기기억 dist는 훅 이름표만 바뀜(다음 애드온 배포 때 같이)
 - 진단: engine/perfstat.js·data/perf.js(globalThis.__duskPerf). 훅 버스가 처리기별(fn.duskTag) 시간·횟수, 종류별 '전체'를 센다. 80ms 넘으면 콘솔 "[Dusk 성능] 느림"(이름마다 15초 1번). 신고 진단에 diag.perf(이름·횟수·ms만).
 - 고침 1: 상자 자리(engine/boxplace boxSpot) — 글이 같으면 자리를 기억(300개, 정규식 바뀌면 비움). 봇·채팅 번호는 1초에 한 번만. 게이지·로어북·캐시·호출 표시가 배치기 하나를 같이 씀(30초마다 봇·모듈 4번 읽던 것 → 1번).
 - 고침 3: turninfo inChat — 이 채팅에 없는 기록은 15초 기억(그릴 때마다 채팅 통째 2번 읽던 것).
