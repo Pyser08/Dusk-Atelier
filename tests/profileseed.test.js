@@ -79,3 +79,14 @@ test("12-11 한 턴 호출 3번 이내: 인원이 많아도 기본 성격·일�
   assert.equal(calls[2][2].part, "adult");
   assert.ok(Object.keys(folder.nsfw).length >= 1 && Object.values(folder.nsfw).every((n) => n.human && !Object.keys(n.sexual ?? {}).length), "거절돼도 일반 칸은 저장");
 });
+
+test("12-11 인물 프로필 묶음: 설정 profileBatch(기본 5)를 한 호출 인원으로 쓴다", async () => {
+  const { profileBatchOf } = await import("../src/data/profileseed.js");
+  assert.equal(profileBatchOf({}), 5); assert.equal(profileBatchOf({ profileBatch: 2 }), 2); assert.equal(profileBatchOf({ profileBatch: 99 }), 5);
+  const docs = {}; for (let i = 0; i < 9; i++) docs["p" + i] = { id: "p" + i, type: "Character", title: "인물" + i };
+  const scope = { documents: docs, people: { profiles: {} } }, seen = [];
+  const imp = { runCharacters: async (ids, o) => { seen.push([ids.length, o.max]); return { made: [], failed: [] }; } };
+  const mk = (st) => ({ store: { getIndex: async () => ({ settings: st }) }, flow: { runtime: () => ({ wiki: { snapshot: () => scope }, settings: { snapshot: () => ({}) } }), tools: () => ({ importer: imp, busy: () => false }) } });
+  await ensureProfiles(mk({})); await ensureProfiles(mk({ profileBatch: 3 }));
+  assert.deepEqual(seen, [[5, 5], [3, 3]]);
+});

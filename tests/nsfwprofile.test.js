@@ -146,3 +146,11 @@ test("12-11 성인 호출 지시문엔 일반 칸(8성향·사람다움)이 없�
   assert.equal(merged.axes.initiative, 40); assert.deepEqual(merged.human.speech, ["음"]); assert.equal(merged.sexual.eroticInterest, 60);
   assert.ok(m.sceneHeated("그녀가 신음을 흘렸다") && !m.sceneHeated("둘은 시장에 갔다") && m.sceneHeated("", [65]));
 });
+
+test("12-11 성적 욕망·이상성향은 성적인 장면이 아니어도 넣고, 성인 프로필 줄은 full일 때만", async () => {
+  const { nsfwSection } = await import("../src/engine/nsfwprofile.js");
+  const folder = { wiki: { documents: { a: { id: "a", type: "Character", title: "세라" } }, people: { profiles: { a: { sexualDesire: { text: "기승위를 좋아함" }, paraphilia: { text: "노출" } } } } }, nsfw: { a: { sexual: { eroticInterest: 70 }, positions: [{ label: "후배위", preference: "preferred" }] } } };
+  const light = nsfwSection(folder, "세라가 시장에 갔다", 4, { full: false });
+  assert.match(light, /성적 욕망: 기승위를 좋아함/); assert.match(light, /이상성향: 노출/); assert.doesNotMatch(light, /후배위|성적 관심/);
+  assert.match(nsfwSection(folder, "세라가 시장에 갔다", 4), /후배위/);
+});

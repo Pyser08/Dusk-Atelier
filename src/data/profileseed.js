@@ -107,8 +107,12 @@ async function markLore(memory, cur, ids) {
   if (!cur || !ids.length) return;
   await memory.store.updateFolder(cur.chaId, cur.chatId, (f) => { f.adultLore = [...new Set([...(f.adultLore ?? []), ...ids])].slice(-500); }).catch(() => {});
 }
-export function ensureProfiles(memory, { max = 4, log = () => {}, api = null, wait = 0, step = 3000 } = {}) {
+// 12-11 한 호출에 분석할 인물 수: 장기기억 설정 profileBatch(기본 5, 사용자). max를 주면 그 값
+export const PROFILE_BATCH_DEFAULT = 5;
+export const profileBatchOf = (settings) => { const n = Math.round(Number(settings?.profileBatch)); return n >= 1 && n <= 10 ? n : PROFILE_BATCH_DEFAULT; };
+export function ensureProfiles(memory, { max = null, log = () => {}, api = null, wait = 0, step = 3000 } = {}) {
   return running ??= (async () => {
+    if (!(max >= 1)) { let st = null; try { st = (await memory?.store?.getIndex?.())?.settings; } catch { st = null; } max = profileBatchOf(st); }
     const flow = memory?.flow, rt = flow?.runtime?.(), tools = flow?.tools?.();
     const imp = tools?.importer;
     if (!rt?.wiki || !imp) return 0;

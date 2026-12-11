@@ -55,6 +55,7 @@ export const FEATURES = [
   { t: "옛 대화 30% 자르기", k: "토큰 줄이기 trim 옛 대화 빼기 요약 하이파처럼 문맥 줄이기 캐시 최대 컨텍스트", path: `${M} › 설정 › 비용·속도`, tab: "memory", mem: MSET, find: "옛 대화 30%", addon: "memory" },
   { t: "지난 대화 분석에 함께 기록", k: "백필 backfill 인물 위키 함께 기본 성격 성인 프로필", path: `${M} › 설정 › 기록`, tab: "memory", mem: MSET, find: "지난 대화 분석에", addon: "memory" },
   { t: "자른 자리에 줄거리 남기기", k: "옛 대화 자르기 빼기 줄거리 하이파 요약 Past Events Story So Far", path: `${M} › 설정 › 비용·속도`, tab: "memory", mem: MSET, find: "자른 자리에 줄거리", addon: "memory" },
+  { t: "인물 프로필 묶음 (호출 하나에 넣는 인물 수)", k: "인물 프로필 묶음 기본 성격 성인 프로필 일반 칸 인원 사람 수 몇 명 호출", path: `${M} › 설정 › 기록`, tab: "memory", mem: MSET, find: "인물 프로필 묶음", addon: "memory" },
   { t: "지난 대화 분석 속도 (묶음 크기·동시 처리)", k: "백필 backfill 묶음 크기 동시 처리 병렬 빠르게 429", path: `${M} › 설정 › 기록`, tab: "memory", mem: MSET, find: "지난 대화 분석 속도", addon: "memory" },
   { t: "기록 고치기 (모든 기록 직접 고치기)", k: "기록 고치기 수정 편집 직접 고치기 모든 기록 칸별 인물별 감정 호칭 추억 갈등 오해 목표 장면 잠금 자동 기록 덮지 않게 위키 편집 모드 카드 고치기 원본 JSON", path: `${M} › 도구 › 기록 고치기 · 인물 위키 › ✎ 기록 고치기 · 편집 모드`, tab: "memory", mem: { page: "home" }, addon: "memory", find: "기록 고치기" },
   { t: "인물 위키 (인물·상황·시간선)", k: "인물 위키 wiki 문서 인물 정보 상황 시간선 타임라인 장면 기록 보기 성격 기본 성격 6축 10축 성향 레이더 성격 한 줄 연애 모순 호감 관계 종류 감정", path: `${M} › 채팅 고르기 › 기록 보기`, tab: "memory", mem: { page: "home" }, addon: "memory" },

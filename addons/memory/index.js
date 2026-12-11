@@ -103,7 +103,7 @@ export async function activate(api, ctx) {
   memory.link.afterBackfill = async ({ turns = 0 } = {}) => {
     const progressed = turns >= 3;
     await new Promise((r) => setTimeout(r, 3000));   // 함께 기록(인물 위키)이 저장될 틈
-    await ensureProfiles(memory, { max: 8, log, api, wait: 120000 }).catch(() => 0);   // addon-rebuild: 기본 성격 없는 인물부터 만들고
+    await ensureProfiles(memory, { log, api, wait: 120000 }).catch(() => 0);   // addon-rebuild: 기본 성격 없는 인물부터 만들고
     if (!progressed) await seedWikiNow(api, memory, log).catch(() => 0);
     // addon-rebuild: 성인 프로필은 장기기억(folder.nsfw)으로 — Erosync 출발값은 더 만들지 않는다
     const er = app.erosync;

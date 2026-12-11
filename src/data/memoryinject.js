@@ -165,7 +165,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       // 1:1 봇은 자기 이름을 잘 안 써서 이름 찾기만으론 빠졌다 → 기억 블록에 든 인물·봇 캐릭터도 장면 인물로
       const present = [...(built.manifest?.included ?? []).filter((x) => x.kind === "person").map((x) => x.name), character?.name].filter(Boolean);
       { const low0 = recent.normalize("NFKC").toLowerCase(), inScene = Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character" && (present.includes(d.title) || [d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").length >= 2 && low0.includes(String(n).normalize("NFKC").toLowerCase()))));
-        if (sceneHeated(recent, inScene.map((d) => lustOfName(folder, d.title)))) add(nsfwSection(folder, recent, 4, { present }), "nsfw"); }   // 12-11 성적인 장면에서만
+        add(nsfwSection(folder, recent, 4, { present, full: sceneHeated(recent, inScene.map((d) => lustOfName(folder, d.title))) }), "nsfw"); }   // 12-11 성인 프로필 줄은 성적인 장면에서만, 성적 욕망·이상성향은 늘
       add(userCycleSection(folder), "cycle");
       // 사람다운 항목·몸과 마음 상태(엔진 계산) — 최근 글에 이름이 나온 인물 + 장면 인물
       { const low = recent.normalize("NFKC").toLowerCase();

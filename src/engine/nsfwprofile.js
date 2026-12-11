@@ -181,7 +181,8 @@ export const NSFW_INJECT_TITLE = "[Sexual profile — use only when the scene tu
 
 // 폴더 → 장면 인물(최근 글에 이름이 나왔거나 present에 든 인물)의 성인 프로필 줄(최대 max명). 없으면 ""
 // 채팅 성인 프로필(folder.nsfw)이 아직 없어도 위키의 성적 욕망·이상성향 글은 넣는다.
-export function nsfwSection(folder, recentText, max = 4, { present = [] } = {}) {
+// 12-11 full=false: 성적인 장면이 아니면 성적 욕망·이상성향 글만(사용자: 이 둘은 늘 넣기). 체위·수치 등 성인 프로필 줄은 full일 때만
+export function nsfwSection(folder, recentText, max = 4, { present = [], full = true } = {}) {
   const docs = folder?.wiki?.documents ?? {}, profiles = folder?.wiki?.people?.profiles ?? {}, map = folder?.nsfw ?? {};
   const norm = (x) => String(x ?? "").normalize("NFKC").toLowerCase().trim();
   const t = norm(recentText), here = new Set(present.map(norm).filter(Boolean)), lines = [];
@@ -192,7 +193,7 @@ export function nsfwSection(folder, recentText, max = 4, { present = [] } = {}) 
     if (!names.some((x) => here.has(x) || (t && t.includes(x)))) continue;
     const pr = profiles[id];
     const extra = [short(pr?.sexualDesire?.text) && `성적 욕망: ${short(pr.sexualDesire.text)}`, short(pr?.paraphilia?.text) && `이상성향: ${short(pr.paraphilia.text)}`].filter(Boolean);
-    const line = nsfwInjectLine(d.title, map[id]);
+    const line = full ? nsfwInjectLine(d.title, map[id]) : "";
     if (line) lines.push(line + (extra.length ? ` / ${extra.join(" / ")}` : ""));
     else if (extra.length) lines.push(`- ${d.title}: ${extra.join(" / ")}`);
     if (lines.length >= max) break;
