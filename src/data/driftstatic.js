@@ -19,15 +19,18 @@ export const driftToJSON = (D) => (D ? { prev: [...D.prev], moved: [...D.moved],
 export const driftFromJSON = (j) => { const D = createDrift(); try { if (Array.isArray(j?.prev)) D.prev = new Map(j.prev.filter((x) => Array.isArray(x) && x.length === 2)); if (Array.isArray(j?.moved)) D.moved = new Set(j.moved.map(String)); D.flap = Number(j?.flap) || 0; if (Array.isArray(j?.heads)) D.heads = new Map(j.heads.filter((x) => Array.isArray(x) && x.length === 2)); if (Array.isArray(j?.vary)) D.vary = new Set(j.vary.map(String)); } catch { /* 처음부터 */ } return D; };
 
 // 반환: 옮긴 사본(옮길 게 없으면 원래 배열). D를 이번 턴 기준으로 갱신한다
-export function moveDrift(messages, D) {
+// 대화 말인지 첫머리로 본다(표식 없는 옛 메시지가 대화 중간에 섞여도 옮기지 않게): 공백·기호를 뺀 앞 60자
+export const chatHead = (t) => String(t ?? "").replace(/[\s\p{P}\p{S}]+/gu, "").slice(0, 60);
+export function moveDrift(messages, D, { chatHeads = null } = {}) {
   const list = Array.isArray(messages) ? messages : []; if (!D) return list;
+  const isChatText = (t) => { if (!chatHeads?.size) return false; const h = chatHead(t); return h.length >= 8 && [...chatHeads].some((c) => c && (c.startsWith(h) || h.startsWith(c) || h.includes(c.slice(0, 30)))); };
   if (!list.some(chatMsg)) return list;   // 대화 표식(memo)이 없으면 대화 말과 구분이 안 돼 건드리지 않는다
   const [a, b0] = chatRange(list); if (a < 0 || b0 <= a) return list;
   // 마지막 대화 말 뒤~내 말 사이 칸(깊이 0·1)은 이어붙이기 장부(appendledger)가 따로 맡는다 → 그 앞, 대화 사이에 낀 칸만
   let b = b0 - 1; while (b > a && !chatMsg(list[b])) b--;
   const cur = new Map(), idx = [];
   let anchor = "";
-  for (let i = a; i < b; i++) { const m = list[i]; if (chatMsg(m)) { anchor = m.memo; continue; } if (!cand(m)) continue; const k = hash(m.content); if (!cur.has(k)) cur.set(k, anchor); idx.push([i, k]); }
+  for (let i = a; i < b; i++) { const m = list[i]; if (chatMsg(m)) { anchor = m.memo; continue; } if (!cand(m) || isChatText(m.content)) continue; const k = hash(m.content); if (!cur.has(k)) cur.set(k, anchor); idx.push([i, k]); }
   // 옮겨 둔 블록이 이번엔 없으면(로어북이 꺼짐 등) 앞에서 빠져 한 번 깨진다 → 횟수를 센다
   for (const k of D.moved) if (!cur.has(k) && !list.some((m) => typeof m?.content === "string" && hash(m.content) === k)) { D.moved.delete(k); D.flap = (D.flap ?? 0) + 1; }
   for (const [k, at] of cur) if (!D.moved.has(k) && (D.flap ?? 0) < DRIFT_FLAP && D.prev.has(k) && D.prev.get(k) !== at) D.moved.add(k);

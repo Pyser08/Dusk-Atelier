@@ -37,3 +37,9 @@ test("12-10 신고 #148: Dusk 없이 user로 끝나는 요청을 Dusk가 assista
   }
   const pv = await quiet(() => run(SCENARIOS.preSysVar4)); assert.ok(pv.slice(-3).every((r) => r.pct >= 85 && !r.brk), pv.map((r) => r.pct).join(" "));
 });
+test("12-11 배치 검사: 대화 순서가 바뀌거나 원래 글이 빠지는 턴이 없다(깊이 블록·감싸개·하이파·Claude 등)", async () => {
+  for (const name of ["base4", "base3", "depthS4_4", "depthV4_4u", "depthV4_4a", "depthS8_3", "depthOn3_4", "wrapBigVar4", "hypaV3_4", "claudeCP", "sysChat4", "noMemo4", "alt4", "cut4", "risuCut4", "contD0_4", "preSysVar4", "group4", "combo4"]) {
+    const rows = await quiet(() => run(SCENARIOS[name]));
+    assert.deepEqual(rows.orderBad ?? [], [], `${name}: 순서 ${(rows.orderBad ?? []).join(",")}`); assert.deepEqual(rows.lost ?? [], [], `${name}: 빠짐 ${(rows.lost ?? []).join(" | ")}`);
+  }
+});

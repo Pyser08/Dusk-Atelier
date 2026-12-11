@@ -1,3 +1,7 @@
+## [장기기억 1.3.18] 12-11 배치 검사 (fix/drift-guard)
+- driftstatic: 표식(chatId) 없는 옛 대화 말을 깊이 블록으로 오인해 옮기지 않게 — data/gemtail chatHeadsOf(chat) → moveDrift chatHeads(첫머리 60자 비교).
+- 시뮬 배치 검사(rows.orderBad·rows.lost): 대화 memo 순서가 원래와 같고 원래 글 줄이 요청 어딘가에 남는지. 159개 시나리오 통과(PDF는 순서 검사 제외). tests/cache-pipeline-sim에 19개 시나리오로 회귀. npm test 2804 통과.
+
 ## [장기기억 1.3.17] 12-11 깊이 블록 캐시 (fix/depth-static)
 - 사용자 제보: 'Depth 고정 주입 블록 [#Additional Information/Rule for]이 #21→#23으로 밀리며 뒤쪽 캐시가 끊김'(프리픽스 14%·캐시 40% 고정).
 - data/driftstatic.js(애드온 전용, engine에 export 안 넣음): 대화 사이(마지막 대화 말 앞)의 대화 아닌 칸 — 글이 지난 턴과 같은데 앞 대화 말(anchor)이 바뀌면 moved → 첫 대화 말 앞으로. user·assistant 역할이 첫머리(headKey) 같고 글이 바뀌면 vary → 내 말 앞 tagged('sys'). 깜빡임 DRIFT_FLAP=2. 채팅별 저장(dusk-cache-ledger의 drift). data/gemtail shape에서 shiftVolatile 앞에.
