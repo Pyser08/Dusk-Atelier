@@ -34,3 +34,14 @@ test("주입기가 자르기 상태를 __duskTrimDiag에 남긴다(글 없음)",
   await store.updateIndex((i) => { i.settings.inject.trimOld = false; });
   await api.rep(req, "model"); assert.deepEqual(Object.keys(globalThis.__duskTrimDiag().at(-1)).sort(), ["at", "dropped", "ol", "on", "saved"]); assert.equal(globalThis.__duskTrimDiag().at(-1).on, 0);
 });
+
+// 12-12 #161: 캐시 맞춤은 켰는데 이어붙이기가 꺼진 턴 — 이유(설정·모델 판정)를 남긴다
+import { run } from "../tools/sim/cache-pipeline.mjs";
+test("이어붙이기가 꺼진 이유: 설정 꺼짐 / Gemini 4가 아닌 모델 이름", async () => {
+  const a = await run({ model: "gemini-4-carbon", postCells: 4, postPlain: true, turns: 3, append: false });
+  assert.equal(a.stuck.offWhy, "설정 꺼짐");
+  const b = await run({ model: "gemini-3-pro-preview", turns: 3, pdf: true });
+  assert.ok(!b.stuck.offWhy || /모델|PDF/.test(b.stuck.offWhy));
+  const c = await run({ model: "gemini-4-carbon", postCells: 4, postPlain: true, turns: 3 });
+  assert.equal(c.stuck.offWhy, undefined, "Gemini 4면 켜짐");
+});

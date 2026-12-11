@@ -117,7 +117,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       // 12-10: 새로 시작해도 대화 앞으로 옮긴 지침 기록은 이어받는다(버리면 끝으로 돌아갔다가 3턴 뒤 다시 옮겨지며 한 번 더 깨짐)
       if (append && appendModel(st, noPdf)) { const coldReset = cold && st.ledger?.order?.length > 0; if (coldReset || !st.ledger) { const o = st.ledger; st.ledger = createLedger(); if (o) Object.assign(st.ledger, { statics: o.statics, runs: o.runs, moved: o.moved, demote: o.demote, after: o.after }); } st.savedAt = 0; const a = appendLedger(r.messages, st.ledger, { cells: isGen4(st.model), liftPost }); st.appendInfo = { on: true, reset: a.reset || coldReset, why: coldReset ? `${Math.round((now() - last) / 60e3)}분 쉬어 캐시가 사라졌을 때라 새로 시작` : a.why ?? "", blocks: st.ledger.order.length, lift: st.liftWhy, ...(a.postStuck ? { postStuck: a.postStuck } : {}) };
         if (a.postStuck && !st.postWarned) { st.postWarned = true; onStuck?.(key, a.postStuck); } return a.messages; }
-      st.appendInfo = { on: false, lift: st.liftWhy }; return r.messages; };
+      st.appendInfo = { on: false, lift: st.liftWhy, why: !append ? "설정 꺼짐" : !appendModel(st, noPdf) ? `모델 ${String(st.model ?? "?").slice(0, 40)}${st.viaPlugin ? "(플러그인)" : ""}${noPdf ? "" : "·PDF"}` : "" }; return r.messages; };   // 12-12 #161: 캐시 맞춤은 켰는데 이어붙이기가 꺼진 이유(설정·모델 판정)
   }
   const fellBack = (st) => (st.fbUntil ?? 0) > (st.n ?? 0);
   // 12-10 신고 #147(사용자 결정): 캐시 맞춤은 모델 판정 없이 토글(기억 옵션 'Gemini 캐시 맞춤')만 따른다. 켜져 있으면 늘 맞춘다.
