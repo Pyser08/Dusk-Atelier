@@ -7,8 +7,12 @@ const BLOCK_RE = /\b(SAFETY|PROHIBITED_CONTENT|BLOCKLIST|SPII|content[_ ]filter(
 const looksJson = (t) => /^\s*(?:```[a-z]*\s*)?[[{]/.test(t);
 
 // 모델 답(글자) → 거절이면 짧은 발췌, 아니면 ""
+// 12-11 #157: 생각 글(<Thoughts>…)을 답에 같이 쓰는 모델은 생각 속 "harm·cannot" 같은 말 때문에 검열로 잘못 갈랐다 → 생각 글은 빼고 본다.
+// 닫히지 않은 생각 글(답이 생각만 하다 끝남)은 거절로 단정하지 않는다.
+const THINK_RE = /<(Thoughts|think|thinking|reasoning)>[\s\S]*?<\/\1>/gi, THINK_HEAD = /^[\s\S]*?<\/(?:Thoughts|think|thinking|reasoning)>/i, THINK_OPEN = /^\s*<(?:Thoughts|think|thinking|reasoning)>/i;
 export function refusalText(text) {
-  const t = String(text ?? "").trim();
+  let t = String(text ?? "").trim();
+  if (THINK_OPEN.test(t) || THINK_HEAD.test(t)) { const s = t.replace(THINK_RE, "").replace(THINK_HEAD, "").trim(); if (THINK_OPEN.test(s)) return ""; t = s; }
   if (!t || looksJson(t)) return "";
   return REFUSAL_RE.test(t.slice(0, 1500)) ? t.replace(/\s+/g, " ").slice(0, 160) : "";
 }

@@ -4,7 +4,17 @@
 export const AUTO_RETRY_GAP = 60_000;
 export function failedAutoRecord(scope, identity, { manual = false } = {}) {
   if (manual) return null;
-  return Object.values(scope?.automation?.records ?? {}).find((r) => r?.identity === identity && r.status === "failed") ?? null;
+  // 12-11 #157: 다시 할 때마다 새 기록 자리가 생겨 같은 응답의 실패 기록이 여러 개 남는다. 예전엔 첫(가장 오래된) 것을 집어
+  // 미해결 횟수(turnTry)가 늘 1로 돌아가 매 턴 (1/3)로 끝없이 다시 했다 → 횟수가 가장 많은 것(같으면 가장 최근)을 집는다
+  let best = null;
+  for (const r of Object.values(scope?.automation?.records ?? {})) {
+    if (r?.identity !== identity || r.status !== "failed") continue;
+    const k = (x) => [Math.max(x.turnTry ?? 0, x.autoTry ?? 0), String(x.at ?? "")];
+    if (!best) { best = r; continue; }
+    const [a1, a2] = k(r), [b1, b2] = k(best);
+    if (a1 > b1 || (a1 === b1 && a2 > b2)) best = r;
+  }
+  return best;
 }
 export function autoRetryDue(record, now = Date.now()) {
   if (!record || (record.autoTry ?? 0) >= 1) return false;
@@ -25,8 +35,12 @@ export function catchUpRecords(scope, { characterIndex = null, chatIndex = null,
   const records = Object.values(scope?.automation?.records ?? {});
   const done = new Set(records.filter((r) => r?.status === "completed").map((r) => r.identity));
   const byMsg = new Map();
+  // 12-11 #157: 같은 응답의 기록이 여러 개면 그중 가장 많은 미해결 횟수로 판단한다(새 자리는 3/3인데 옛 자리가 1/3이라 다시 하던 문제)
+  const tries = new Map();
+  for (const r of records) if (r?.identity) tries.set(r.identity, Math.max(tries.get(r.identity) ?? 0, r.turnTry ?? 0));
   for (const r of records) {
     if (!r || r.hidden || done.has(r.identity)) continue;
+    if (!manual && (tries.get(r.identity) ?? 0) >= TURN_RETRY_MAX) continue;
     const at = Date.parse(r.at ?? "") || 0;
     if (!(r.status === "failed" || (r.status === "pending" && now - at >= STALE_PENDING))) continue;
     if (NO_RETRY.has(r.errorCode) || r.refused) continue;

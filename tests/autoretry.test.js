@@ -43,3 +43,13 @@ test("미해결 기록 고르기: 실패만, 순서대로, 리롤·검열·횟�
   assert.deepEqual(catchUpRecords(scope, { characterIndex: 0, chatIndex: 2, messages }), []);   // 다른 채팅
   assert.ok(refusedText("Dusk 기록기 실패 — 모델이 기록을 거절했어요")); assert.ok(!refusedText("기록기 응답 형식 오류"));
 });
+
+test("#157: 같은 응답의 실패 기록이 여러 개면 횟수가 가장 많은 것을 집어 (1/3)에 멈추지 않는다", async () => {
+  const { failedAutoRecord, catchUpRecords, TURN_RETRY_MAX } = await import("../src/engine/autoretry.js");
+  const base = { identity: "s1", status: "failed", messageIndex: 1, messageId: "m1" };
+  const scope = { automation: { records: { a: { ...base, at: "2026-12-11T01:00:00Z" }, b: { ...base, at: "2026-12-11T02:00:00Z", turnTry: 1 }, c: { ...base, at: "2026-12-11T03:00:00Z", turnTry: 2 } } } };
+  assert.equal(failedAutoRecord(scope, "s1").turnTry, 2);
+  scope.automation.records.d = { ...base, at: "2026-12-11T04:00:00Z", turnTry: TURN_RETRY_MAX };
+  assert.equal(failedAutoRecord(scope, "s1").turnTry, TURN_RETRY_MAX);
+  assert.equal(catchUpRecords(scope, { messages: [{}, { chatId: "m1" }] }).length, 0, "3번 채우면 더 다시 하지 않음");
+});
