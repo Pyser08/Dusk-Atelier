@@ -2,7 +2,10 @@
 // 훅은 하나 등록할 때마다 호스트와 글 전체를 주고받는다(스트리밍 중에는 조각마다, 화면에는 메시지마다).
 // Dusk는 기능별로 훅을 5~6개씩 따로 달고 있어서 호스트 쪽 왕복이 그만큼 늘었다 → 종류별로 하나만 달고 안에서 순서대로 나눠 부른다.
 // 각 처리기는 예전처럼 (text) → text 를 돌려주고, 앞 처리기의 결과가 다음 처리기로 넘어간다(등록한 순서). 예외는 그 처리기만 건너뛴다.
+import { sharedPerf } from "./perf.js";
 const TYPES = new Set(["input", "output", "display"]);
+// 12-11 성능 진단: 처리기마다 걸린 시간을 센다. 이름은 fn.duskTag(없으면 함수 이름)
+const tagOf = (fn, i) => fn.duskTag || fn.name || `#${i}`;
 
 export function createHookBus(raw, { log = (...a) => console.log("[Dusk Atelier]", ...a) } = {}) {
   const lists = { input: [], output: [], display: [] };
@@ -11,13 +14,17 @@ export function createHookBus(raw, { log = (...a) => console.log("[Dusk Atelier]
 
   const makeReal = (type) => async (text, ...rest) => {
     let cur = text;
-    for (const fn of [...lists[type]]) {
+    const perf = sharedPerf(), t0 = globalThis.performance?.now?.() ?? Date.now();
+    const list = [...lists[type]];
+    for (let i = 0; i < list.length; i++) {
+      const fn = list[i];
       try {
-        let r = fn(cur, ...rest);
+        let r = perf.time(`${type}:${tagOf(fn, i)}`, () => fn(cur, ...rest));
         if (r && typeof r.then === "function") r = await r;
         if (r !== undefined && r !== null) cur = r;
       } catch (e) { log(`${type} 훅 처리 중 오류`, e?.message ?? e); }
     }
+    perf.add(`${type}:전체`, (globalThis.performance?.now?.() ?? Date.now()) - t0);
     return cur;
   };
 

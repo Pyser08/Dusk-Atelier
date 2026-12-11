@@ -31,16 +31,23 @@ export function swallowed(text, pos, rules) {
   return !cur.includes(PROBE);
 }
 
-// text에 html 상자를 넣은 결과
-export function placeBox(text, html, rules) {
-  const t = String(text ?? ""), h = String(html ?? "");
-  if (!h) return t;
-  if (t.includes(BOX_ANCHOR)) return t.replace(BOX_ANCHOR, h + BOX_ANCHOR);
-  if (!rules?.length || !swallowed(t, t.length, rules)) return t + h;
+// 상자를 넣을 자리: -1이면 끝에 붙임, 아니면 그 줄 경계(p) 앞에 넣는다. 상자 html과 무관해서 글별로 기억해 둘 수 있다(12-11 성능)
+export function boxSpot(text, rules) {
+  const t = String(text ?? "");
+  if (!rules?.length || !swallowed(t, t.length, rules)) return -1;
   let p = t.length;
   for (let k = 0; k < MAX_LINES; k++) {
     p = t.lastIndexOf("\n", p - 1); if (p < 0) break;
-    if (!swallowed(t, p, rules)) return t.slice(0, p) + "\n" + h + BOX_ANCHOR + t.slice(p);
+    if (!swallowed(t, p, rules)) return p;
   }
-  return t + h;   // 어디에 넣어도 잡히면(글 전체를 감싸는 봇) 예전처럼 끝에
+  return -1;   // 어디에 넣어도 잡히면(글 전체를 감싸는 봇) 예전처럼 끝에
+}
+
+// text에 html 상자를 넣은 결과. spot을 주면(boxSpot 결과) 다시 계산하지 않는다
+export function placeBox(text, html, rules, spot) {
+  const t = String(text ?? ""), h = String(html ?? "");
+  if (!h) return t;
+  if (t.includes(BOX_ANCHOR)) return t.replace(BOX_ANCHOR, h + BOX_ANCHOR);
+  const p = spot ?? boxSpot(t, rules);
+  return p < 0 ? t + h : t.slice(0, p) + "\n" + h + BOX_ANCHOR + t.slice(p);
 }

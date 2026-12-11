@@ -1,3 +1,10 @@
+## [커밋만 · 코어 배포 필요] 12-11 성능 진단 + 표시 훅 부담 줄이기 (fix/memory-block-cap)
+- 진단: engine/perfstat.js·data/perf.js(globalThis.__duskPerf). 훅 버스가 처리기별(fn.duskTag) 시간·횟수, 종류별 '전체'를 센다. 80ms 넘으면 콘솔 "[Dusk 성능] 느림"(이름마다 15초 1번). 신고 진단에 diag.perf(이름·횟수·ms만).
+- 고침 1: 상자 자리(engine/boxplace boxSpot) — 글이 같으면 자리를 기억(300개, 정규식 바뀌면 비움). 봇·채팅 번호는 1초에 한 번만. 게이지·로어북·캐시·호출 표시가 배치기 하나를 같이 씀(30초마다 봇·모듈 4번 읽던 것 → 1번).
+- 고침 3: turninfo inChat — 이 채팅에 없는 기록은 15초 기억(그릴 때마다 채팅 통째 2번 읽던 것).
+- 시험 tests/perf-1211.test.js(5). npm test 2840 통과. 장기기억 애드온 번들엔 해당 코드 없음 → 코어만.
+- 남은 일: [ ] 실기기에서 diag.perf로 어느 훅이 무거운지 확인 [ ] 스트리밍 중 cacheview pending 자리 계산(글이 매번 달라 기억이 안 먹힘) [ ] 자동 스크롤 1초 폴링(숨김 탭에서도) [ ] 페르소나 동기화가 표시마다 도는 것
+
 ## [커밋만 · 애드온 배포 필요] 12-11 기억 블록 상한을 블록 전체에 (fix/memory-block-cap, main 7858d772에서)
 - 12-11 추가(같은 브랜치): **비상 사본**(core: engine/storeguard·data/storeguard·main.js) — 장기기억 목록+최근 채팅 12개는 기기 저장소(dusk.guard.v1), 애드온 목록은 리스 공유 저장소(dusk.guard.addons.v1)에 20분마다 사본, 비면 🛟 알림으로 되돌리기(무시 3번이면 안 물음). addons.setIndex는 읽기 실패 시 안 씀. → **본체 릴리스 필요**.
 - #152(리스바드) 위키 흐름이 '보조 모델'을 otherAx로 보내 키 없음 실패 → engine/wikimode.js로 submodel. #145 '다음 입력 때 기록'이면 맨 끝 응답을 미분석으로 안 셈(planBackfill holdLast). #153 루네 요약에 인물 위키 켜짐·자동 기록 상태 추가(원인 미확정: 위키 기록 이벤트가 한 번도 없음 → 인물 위키 꺼짐/자동 기록 꺼짐 추정).

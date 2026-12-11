@@ -182,7 +182,7 @@ export function createLoreLog(api, { loreRuntime, above = null, quietMs = 1500, 
       }
     }
     await api.addRisuScriptHandler("output", onOutput);
-    await api.addRisuScriptHandler("display", onDisplay);
+    onDisplay.duskTag = "lorelog"; await api.addRisuScriptHandler("display", onDisplay);
   }
 
   return {

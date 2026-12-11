@@ -18,6 +18,7 @@ export const CACHE_ALERT_KEY = "dusk.ui.cacheAlert";   // 기본 켜짐
 export const TURN_LOG_KEY = "dusk-turn-info";
 const MAX_RECS = 100;
 const TICK_MAX = 5 * 60e3;
+const MISS_TTL = 15e3;   // 12-11 성능: inChat의 "이 채팅에 없음"을 기억하는 시간
 const isOn = (raw) => raw === "on" || raw === true || raw === "true";
 export async function loadDiceShow(api) { try { return isOn(await api.pluginStorage.getItem(DICE_SHOW_KEY)); } catch { return false; } }
 export async function loadCallShow(api) { try { return isOn(await api.pluginStorage.getItem(CALL_SHOW_KEY)); } catch { return false; } }
@@ -48,12 +49,21 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
       return Array.isArray(list) ? list.filter((m) => m && m.role !== "user").map((m) => String(m.data ?? "")) : null;
     } catch { return null; }
   }
+  // 12-11 성능: 기록은 맞지만 이 채팅에 없는 글(같은 첫머리의 다른 채팅 등)은 그릴 때마다 채팅을 통째로 두 번(한 번은 캐시 없이) 읽었다
+  // → '없음'을 채팅별로 잠깐(MISS_TTL) 기억한다. 막 온 응답은 처음 볼 때 새로 읽으므로 그대로 잡힌다.
+  const missed = new Map();   // rec → { k, t }
   async function inChat(rec) {
     if (trusted.has(rec)) return true;
+    const m = missed.get(rec);
+    if (m && now() - m.t < MISS_TTL) {
+      let k = null; try { k = `${await api.getCurrentCharacterIndex()}:${await api.getCurrentChatIndex()}`; } catch { /* 모름 */ }
+      if (k === m.k) return false;
+    }
     for (const fresh of [false, true]) {   // 막 온 응답이 아직 안 들어 있을 수 있어 한 번 더 새로 읽는다
       const list = await chatTexts(fresh); if (!list) return true;
-      if (list.some((t) => matchRecord([rec], t))) { trusted.add(rec); return true; }
+      if (list.some((t) => matchRecord([rec], t))) { trusted.add(rec); missed.delete(rec); return true; }
     }
+    if (seenChat?.k) { missed.set(rec, { k: seenChat.k, t: now() }); if (missed.size > 200) missed.delete(missed.keys().next().value); }
     return false;
   }
 
@@ -278,7 +288,7 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
     if (hooked || !supported()) return hooked;
     try {
       if (typeof api.addRisuReplacer === "function") { await api.addRisuReplacer("beforeRequest", beforeRequest); try { await api.addRisuReplacer("afterRequest", onAfter); } catch { /* 예전 호스트 */ } }
-      if (typeof api.addRisuScriptHandler === "function") { await api.addRisuScriptHandler("output", onOutput); await api.addRisuScriptHandler("display", onDisplay); }
+      if (typeof api.addRisuScriptHandler === "function") { onOutput.duskTag = onDisplay.duskTag = "turninfo"; await api.addRisuScriptHandler("output", onOutput); await api.addRisuScriptHandler("display", onDisplay); }
       hooked = true;
       unAux ??= onAux(noteSide);
       // 요청 훅은 등록 순서대로 불린다. Dusk의 다른 훅(장기 기억 등)이 나중에 붙어도 최종 프롬프트를 보도록 잠시 뒤 맨 뒤로 다시 단다.
