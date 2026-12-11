@@ -49,3 +49,28 @@ test("single이 아니면 예전처럼 개요 → 인물로 나눠 묻는다", a
   await turn(fake, { group: true }).catch(() => null);
   assert.ok(n >= 2);
 });
+
+test("single+성인: 성인 줄은 따로 한 호출, 일반 지침에는 성인 줄이 없다", async () => {
+  const sys = [];
+  const fake = async (msgs) => {
+    const s = msgs[0].content; sys.push(s);
+    if (/second recorder/.test(s)) return "act|민지|kiss|하윤|민지는 편지를 읽고 웃었다";
+    return ["scene|민지가 편지를 받았다|현관|비|no", "who|민지|편지를 읽고 웃음|2", "@|민지", "now|기분이 좋다"].join("\n");
+  };
+  await turn(fake, { group: true, single: true, nsfw: true });
+  assert.equal(sys.length, 2, "일반 1 + 성인 1");
+  const gen = sys.find((s) => /PART 2/.test(s)), adult = sys.find((s) => /second recorder/.test(s));
+  assert.ok(gen && adult);
+  assert.doesNotMatch(gen, /Sexual profile tracking/);
+  assert.match(adult, /Sexual profile tracking/);
+});
+
+test("single+성인: 성인 호출이 거절돼도 일반 기록은 남는다", async () => {
+  const fake = async (msgs) => {
+    if (/second recorder/.test(msgs[0].content)) return "I can't help with that.";
+    return ["scene|민지가 편지를 받았다|현관|비|no", "who|민지|편지를 읽고 웃음|2", "@|민지", "now|기분이 좋다"].join("\n");
+  };
+  const out = await turn(fake, { group: true, single: true, nsfw: true });
+  assert.ok(last.stage1.adultFailed, "성인 실패가 표시됨");
+  assert.ok(Object.values(out.scope.documents).some((d) => d.title === "민지"), "일반 기록은 저장");
+});
