@@ -1,4 +1,5 @@
 // 장기기억 러너: output 훅 → 디바운스 → 마지막 AI 응답 분석 → 폴더 반영. 훅 안에서는 await 하지 않는다.
+import { auxSlots } from "../engine/auxslots.js";
 import { effectiveTags, talkForPrompt, beliefsForPrompt, riftsForPrompt } from "../engine/memoryhuman.js";
 import { customWithLang, recordKoOn } from "../engine/recordlang.js";
 import { cleanForMemory, splitParts, mergeParts } from "../engine/cleantext.js";
@@ -194,7 +195,8 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     const ordinalNow = ais.filter((i) => i <= last).length;
     let result = manual ? null : link?.take?.(h) ?? null;
     // 2.0.0: 게이지는 분석과 따로 작은 호출로 묻는다(예전엔 리수폿과 합친 기록에서 게이지를 아예 묻지 않아 갱신이 안 됐다).
-    const gx = gauge ? gauge.prepare(idx, existing, chaId, ordinalNow) : null;
+    const gx0 = gauge ? gauge.prepare(idx, existing, chaId, ordinalNow) : null;
+    const gx = gx0 && (manual || auxSlots().take("gauge")) ? gx0 : null;   // 12-11 보조 호출 3번 안: 자리가 없으면 다음 턴에(주기가 지난 채로 남아 다음 턴에 다시 묻는다)
     if (result) session.combined = (session.combined ?? 0) + 1;
     else session.calls++;
     // 12-10 속도(사용자): 게이지 호출은 분석 결과가 필요 없다 → 분석과 동시에 보낸다(예전엔 분석이 끝난 뒤에 따로)
@@ -248,6 +250,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     const f = await store.getFolder(chaId, chatId); if (!f) return false;
     const pk = Object.keys(f.people).find((k) => needsDigest(f.people[k], f.runs ?? 0)); if (!pk) return false;
     const targets = digestTargets(f.people[pk]); if (!targets.length) return false;
+    if (!auxSlots().take("digest")) return false;   // 12-11 보조 호출 3번 안
     const raw = await run(digestMessages(f.people[pk], targets), model);
     await store.updateFolder(chaId, chatId, (folder) => {
       const p = folder.people[pk]; if (!p || p.digestUser) return;

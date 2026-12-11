@@ -44,7 +44,7 @@ export function missingAxes(scope) {
 }
 // 빈 축 채우기: 묶음 생성(최대 4명 한 호출) → 2번 실패한 인물은 기질 낱말로 추정(‘추정’ 표시). force면 턴 수를 기다리지 않는다(화면 버튼)
 // 12-11 general: 일반 칸(8성향·사람다움)이 빈 인물 [{id,name,profile}] — 성향 축 호출에 함께 묻는다(호출 1번). 반환 general: {id: raw}
-export async function fillAxes(rt, imp, { max = 4, force = false, log = () => {}, general = [] } = {}) {
+export async function fillAxes(rt, imp, { max = 4, force = false, log = () => {}, general = [], slot = null } = {}) {
   const scope = rt?.wiki?.snapshot?.(); if (!scope) return { made: 0, guessed: 0 };
   const need = missingAxes(scope);
   for (const id of [...emptySeen.keys()]) if (!need.some((n) => n.doc.id === id)) emptySeen.delete(id);
@@ -55,7 +55,7 @@ export async function fillAxes(rt, imp, { max = 4, force = false, log = () => {}
   let made = 0, guessed = 0, genOut = {};
   const people = ask.map((n) => ({ id: n.doc.id, name: n.doc.title || n.doc.id, profile: profileText(n.profile), missing: n.missing }));
   for (const g of general) { const p = people.find((x) => x.id === g.id); if (p) p.general = true; else if (people.length < max) people.push({ id: g.id, name: g.name, profile: g.profile, missing: [], general: true }); }
-  if (people.length && typeof imp?.runAxes === "function") {
+  if (people.length && typeof imp?.runAxes === "function" && (!slot || slot())) {
     const r = await imp.runAxes(people)
       .catch((e) => ({ made: [], failed: people.map((p) => ({ id: p.id, error: e?.message ?? String(e) })) }));
     made = r.made.length; genOut = r.general ?? {};
@@ -110,7 +110,9 @@ async function markLore(memory, cur, ids) {
 // 12-11 한 호출에 분석할 인물 수: 장기기억 설정 profileBatch(기본 5, 사용자). max를 주면 그 값
 export const PROFILE_BATCH_DEFAULT = 5;
 export const profileBatchOf = (settings) => { const n = Math.round(Number(settings?.profileBatch)); return n >= 1 && n <= 10 ? n : PROFILE_BATCH_DEFAULT; };
-export function ensureProfiles(memory, { max = null, log = () => {}, api = null, wait = 0, step = 3000 } = {}) {
+export function ensureProfiles(memory, { max = null, log = () => {}, api = null, wait = 0, step = 3000, slot = null } = {}) {
+  // 12-11 보조 호출 3번 안: slot(종류)이 있으면 호출마다 자리를 받는다(턴 자동 실행). 없으면(버튼·지난 대화 분석 뒤) 예전처럼
+  const may = (kind) => !slot || slot(kind);
   return running ??= (async () => {
     if (!(max >= 1)) { let st = null; try { st = (await memory?.store?.getIndex?.())?.settings; } catch { st = null; } max = profileBatchOf(st); }
     const flow = memory?.flow, rt = flow?.runtime?.(), tools = flow?.tools?.();
@@ -135,7 +137,7 @@ export function ensureProfiles(memory, { max = null, log = () => {}, api = null,
 
     // 1) 기본 성격(+nsfw)
     const todo = missingProfiles(scope).slice(0, max);
-    if (todo.length && typeof imp.runCharacters === "function") {
+    if (todo.length && typeof imp.runCharacters === "function" && may("profile")) {
       // 12-11 한 턴 호출 3번 이내(사용자): 기본 성격은 묶음 1번만(넘친 인물은 다음 턴), 성인 칸은 여기서 묻지 않고 아래 성인 호출이 따로
       const r = await imp.runCharacters(todo.map((d) => d.id), { nsfw: false, maxCalls: 1, max }).catch((e) => ({ made: [], failed: todo.map((d) => ({ id: d.id, error: e?.message ?? String(e) })) }));
       made = r.made.length;
@@ -151,7 +153,7 @@ export function ensureProfiles(memory, { max = null, log = () => {}, api = null,
       let general = [];
       if (adult && cur) { const folder0 = await memory.store.getFolder(cur.chaId, cur.chatId).catch(() => null), sn = rt.wiki.snapshot?.(), pr0 = sn?.people?.profiles ?? {};
         general = missingGeneral(sn, folder0?.nsfw ?? {}).slice(0, max).map((d) => ({ id: d.id, name: d.title || d.id, profile: profileText(pr0[d.id]) })); }
-      const fr = await fillAxes(rt, imp, { max, log, general }).catch((e) => { log(`성향 채우기 실패 ${e?.message ?? e}`); return null; });
+      const fr = await fillAxes(rt, imp, { max, log, general, slot: slot ? () => may("general") : null }).catch((e) => { log(`성향 채우기 실패 ${e?.message ?? e}`); return null; });
       Object.assign(genOut, fr?.general ?? {});
     }
 
@@ -163,7 +165,7 @@ export function ensureProfiles(memory, { max = null, log = () => {}, api = null,
       const need = missingNsfw(after, have).slice(0, max).map((d) => ({ id: d.id, name: d.title || d.id, aliases: d.aliases ?? [], lore: true, profile: profileText(prof[d.id]) }));
       const me = await userNsfwNeed(api, have, await currentChatObj(memory, api)).catch(() => null);
       if (me && need.length < max) need.push(me);
-      if (need.length) {
+      if (need.length && may("adult")) {
         const r = await imp.runNsfw(need, { part: "adult" }).catch((e) => ({ byId: {}, failed: need.map((p) => ({ id: p.id, error: e?.message ?? String(e) })) }));
         Object.assign(nsfwOut, r.byId);
         for (const f of r.failed) fail("성인 프로필 만들기", need.find((p) => p.id === f.id)?.name ?? f.id, "성인 프로필", f, nsfwTries);
