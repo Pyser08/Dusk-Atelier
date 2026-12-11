@@ -35,3 +35,28 @@ test("compose: '기억 넣기 토큰' 상한이 부가 칸(기본 성격 등)까
   assert.ok(estimateTokens(small.raw) <= 200);
   assert.equal(small.manifest.capDropped[0].name, "기본 성격");
 });
+
+// 12-11 꼬리 합계 상한
+import { tailCap, wikiTailChars, cutLines, TAIL_DEFAULT_CAP } from "../src/engine/blockcap.js";
+import { renderWikiReference } from "../src/engine/pot/wiki-retrieval.js";
+test("꼬리 합계: 기본 상한이면 예전 그대로, 낮추면 위키 꼬리만큼 기억 블록이 줄어든다", () => {
+  assert.equal(wikiTailChars(TAIL_DEFAULT_CAP), null);
+  assert.equal(wikiTailChars(undefined), null);
+  assert.equal(tailCap(8000, 3000), 8000, "기본은 위키와 따로");
+  assert.equal(tailCap(1000, 300), 700);
+  assert.equal(tailCap(1000, 5000), 0);
+  assert.equal(wikiTailChars(1000), 625);
+});
+test("정리 노트는 줄 단위로 자르고, 첫 줄만 남으면 뺀다", () => {
+  const t = "[CONTROL] 경계\n■ 지금 상태\n- 유우카: 사망\n■ 인물";
+  assert.equal(cutLines(t, 1000), t);
+  assert.equal(cutLines(t, 30), "[CONTROL] 경계\n■ 지금 상태");
+  assert.equal(cutLines(t, 5), "");
+  assert.equal(cutLines(t, 30), cutLines(t, 30), "같은 입력이면 같은 결과");
+});
+test("위키 참고는 글자 상한 안에서 토큰도 상한의 절반을 넘지 않는다", () => {
+  const docs = Array.from({ length: 6 }, (_, i) => ({ id: "d" + i, type: "Character", title: "인물" + i, aliases: [], tags: [], sections: [{ heading: "기본정보", body: "가나다라마바사 아자차카타파하 ".repeat(40) }], metrics: [], links: [] }));
+  const cap = 1000, ref = renderWikiReference(docs, {}, wikiTailChars(cap));
+  assert.ok(ref.length <= wikiTailChars(cap));
+  assert.ok(estimateTokens(ref) <= cap / 2, String(estimateTokens(ref)));
+});

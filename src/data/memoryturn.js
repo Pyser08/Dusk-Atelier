@@ -10,6 +10,7 @@ import { fixReasoning } from "../engine/reasonfix.js";
 import { setRisuSubPdf } from "./wikipdf.js";
 import { withOutputRule, WRITER_MAX_OUT, WRITER_MAX_OUT_BOOST, WRITER_LONG_OUT } from "../engine/outputrule.js";
 import { estimateTokens } from "../engine/tokens.js";
+import { wikiTailChars } from "../engine/blockcap.js";
 import { plusOpts } from "../engine/storyplus.js";
 import { stripWikiPlaceholder } from "../engine/pot/wiki-retrieval.js";
 import { potModelsFilled } from "../engine/potmodelsfill.js";
@@ -412,6 +413,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     });
     const main = new MainWikiHook(api, settings, wiki, keys, libFor("fast"), auto, null, trace);
     main.position = async () => (await store.getIndex())?.settings?.inject?.wikiPosition;   // 신고 #21
+    main.tailChars = async () => wikiTailChars((await store.getIndex())?.settings?.inject?.capTokens);   // 12-11 꼬리 합계 상한
     main.role = async () => (await store.getIndex())?.settings?.inject?.wikiRole;   // 이슈 #21
     // 2.0.0 Dusk 정리 노트: 리수폿 정리 노트 지침(8만 자 안팎)을 보내지 않고, 저장된 위키 값으로 인물 정리표를 프로그램이 만든다(늘 같은 값).
     // 연출 모드면 짧은 질문 1번으로 '이번 응답 방향'만 덧붙인다. 해석이 안 되면 예전 길로.
@@ -505,7 +507,8 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       out = stripWikiPlaceholder(out);   // 이슈 #21: 위키를 안 넣은 턴에도 [Dusk.wiki] 글자가 새지 않게
       const focus = !potOff && main.last?.at !== before ? (main.last?.documents ?? []).map((d) => d.title) : [];
       lastTurn = { ...(lastTurn ?? {}), at: Date.now(), focus, mode: main.last?.actualMode ?? "", director: main.last?.director?.status ?? "idle" };
-      const result = pure ? out : await injector.beforeRequest(out, type, { focus });
+      const tail = !potOff && main.last?.at !== before && main.lastTail ? estimateTokens(main.lastTail) : 0;   // 12-11 이번 요청에 넣은 위키 꼬리
+      const result = pure ? out : await injector.beforeRequest(out, type, { focus, tail });
       if (!type || type === "model") confirmPrevious().catch((e) => log("직전 응답 확정 실패", e?.message ?? e));  // 요청은 기다리지 않는다
       return result;
     };
