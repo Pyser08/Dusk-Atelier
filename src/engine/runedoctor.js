@@ -122,6 +122,8 @@ export function doctorMessages(snapshot, { question = "", focus = "general", con
     "- 메인 모델·프리셋(프롬프트 템플릿)·시스템 역할 바꾸기·API 설정·리스 화면 설정은 플러그인이 못 고쳐. 필요하면 manual에 사용자가 직접 할 일로 적어.",
     "- 동작마다 why에 왜 그게 도움이 되는지 한 줄. 자신 없으면 제안하지 마. 제안은 많아야 5개.",
     "- Dusk 자체의 버그로 보이면(설정으로 못 고침) report를 true로.",
+    "- 캐시 문제는 '최근 캐시 기록'의 판정을 먼저 근거로 삼아. 판정이 model(보낸 글은 이어졌는데 캐시 안 됨)·provider(제공자 바뀜)·cold(시간이 떨어져 식음)면 Dusk·리스 설정으로 못 고쳐: 설정 고치기(actions)를 내지 말고 그 이유를 summary와 manual에 적어.",
+    "- 요약에 없는 일반 지식(어떤 주소·업체는 캐시가 안 된다 등)은 sure를 high로 하지 마. 캐시 기록에 그 연결로 캐시된 적(캐시 % > 0)이 있으면 '그 연결은 캐시가 안 된다'고 말하지 마.",
     '답은 JSON 하나만: {"summary":"한두 문장","causes":[{"text":"원인","sure":"high|mid|low"}],"actions":[{...,"why":"..."}],"manual":["사용자가 직접 할 일"],"report":false}',
   ].join("\n");
   const user = [`[무엇을 볼지] ${FOCUS[focus] ?? FOCUS.general}`, question ? `[사용자 질문]\n${cut(question, 1500)}` : "", context ? `[이번 일의 자세한 정보]\n${String(context).slice(0, 6000)}` : "", `[리스·Dusk 상태 요약]\n${snapshot}`].filter(Boolean).join("\n\n");
