@@ -39,8 +39,8 @@ export function verdict(r, x) {
   // 신고 #67·#68: 앞 요청과 몇 분 넘게 떨어지면 자동 캐시는 이미 사라진다(Gemini·Claude 기본 약 5분) — 0%가 정상
   if (r?.gap >= COLD_MS && !(r.cached > (r.input ?? 0) * 0.1)) return ["cold", `앞 요청이 ${Math.round(r.gap / 60000)}분 전이에요. 자동 캐시는 보통 몇 분(Gemini·Claude 기본 약 5분)만 남아서 이미 식었을 시간이에요 — 응답 사이가 길면 캐시가 안 맞는 게 정상이에요 (앱이 다시 켜져서 앞 요청과 글을 비교할 기록은 없어요)`];
   if (!x?.diff) return ["first", "비교할 앞 요청이 없어 아직 판단할 수 없어요"];
-  const pv = x.info?.provider, viaOR = /openrouter\.ai$/i.test(x.info?.host ?? "");
-  // OpenRouter는 system을 앞으로 모으는 것으로 보이므로 모은 기준으로 판정한다
+  const pv = x.info?.provider, viaOR = HOIST_HOST.test(x.info?.host ?? "");
+  // OpenRouter·GitHub Copilot은 system을 앞으로 모으는 것으로 보이므로 모은 기준으로 판정한다
   const H = viaOR && x.hoist ? x.hoist : null, same = Math.round((H ? H.tokRatio : x.diff.tokRatio) * r.input), where = H ? H.where : x.diff.where, min = minTokens(r.model, x?.info?.provider);
   if (pv && x.prevProvider && pv !== x.prevProvider && r.cached < same * 0.6) return ["provider", `처리한 제공자가 바뀌었어요(${x.prevProvider} → ${pv}). 캐시는 제공자끼리 안 이어져요 → 프리셋에서 제공자를 하나로 고정해 주세요`];
   if (r.cached > same * 1.15 + 1000) return ["older", `앞 요청과는 약 ${n(same)}토큰만 같은데 ${n(r.cached)}토큰이 캐시됐어요 → 더 전에 보낸 비슷한 요청의 캐시를 쓴 것 같아요`];
@@ -60,10 +60,13 @@ export function verdict(r, x) {
   return ["model", `약 ${n(same)}토큰이 앞 요청과 같은데 ${n(r.cached)}토큰만 캐시됐어요 → 보낸 글은 이어졌으니 서버 쪽일 가능성이 커요: API 키를 여러 개 돌려 쓰기(캐시는 키마다 따로), 제공자·지역이 바뀜, 자동 캐시는 보장이 아님`];
 }
 export const GEN4_SLACK = 2050;
+// 12-12 신고 #161: system 메시지를 대화 중간 것까지 모두 Gemini systemInstruction으로 모으는 것으로 보이는 곳(OpenRouter 실측 정황 12-01, GitHub Copilot
+// /chat/completions + Gemini는 cc-switch #9613·LiteLLM #53635 보고와 #161의 '보낸 순서로 2.3k만 같은데 6,351 캐시(매 턴 같은 값)'가 맞음 — 직접 확인은 아님)
+export const HOIST_HOST = /(^|\.)openrouter\.ai$|(^|\.)githubcopilot\.com$/i;
 // Gemini 4일 때 직전 요청 중 갈라진 뒤 남은 토큰(어림). OpenRouter는 system을 앞으로 모은 기준
 export function gen4Rest(r, x) {
   if (!isGen4(r?.model) || !x?.diff) return null;
-  const viaOR = /openrouter\.ai$/i.test(x.info?.host ?? ""), H = viaOR && x.hoist?.tail ? x.hoist : null;
+  const viaOR = HOIST_HOST.test(x.info?.host ?? ""), H = viaOR && x.hoist?.tail ? x.hoist : null;
   const ratio = H ? H.tail.reduce((a, t) => a + (Number(t.tok) || 0), 0) : Number(x.diff.restRatio);
   return Number.isFinite(ratio) ? Math.round(ratio * (Number(r.input) || 0)) : null;
 }
