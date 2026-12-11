@@ -63,3 +63,12 @@ test("캐시 진단에 system을 앞으로 모은 기준 같은 토큰(hoist.tok
   assert.deepEqual(o.hoist, { tok: 6300, where: "대화 3번째", kind: "대화" });
   assert.equal(cacheDiagOf({ at: 1, input: 0, cached: 0 }, { hoist: { tokRatio: 1 } }).hoist, undefined);
 });
+
+import { verdict } from "../src/engine/cacheview.js";
+test("#161 Copilot 기록은 system을 앞으로 모은 기준으로 판정('더 전 요청 캐시'로 잘못 보지 않음)", () => {
+  const r = { model: "gemini-4-carbon", input: 16710, cached: 6351, gap: 33635 };
+  const x = { diff: { tokRatio: 0.14, restRatio: 0.8, ratio: 0.14, msgs: [66, 69], cfgSame: true, where: "대화 15번째(user)" }, hoist: { tokRatio: 0.38, where: "대화 15번째(user)", kind: "모은 뒤 대화 3번째", tail: [{ tok: 0.5 }] } };
+  assert.equal(verdict(r, { ...x, info: { host: "openrouter.ai" } })[0], verdict(r, { ...x, info: { host: "api.individual.githubcopilot.com" } })[0]);
+  assert.notEqual(verdict(r, { ...x, info: { host: "api.individual.githubcopilot.com" } })[0], "older");
+  assert.equal(verdict(r, { ...x, info: { host: "generativelanguage.googleapis.com" } })[0], "older", "Google 직결은 보낸 순서 기준 그대로");
+});
