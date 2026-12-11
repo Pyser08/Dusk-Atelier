@@ -35,7 +35,7 @@ export function advancedGroups(ctx, { cur, idx, redraw }) {
   const diag = section("진단", h("div", { class: "rb-muted rb-mem-diag" }, diagText(M.runner?.session?.() ?? {})),
       h("details", { class: "rb-mem-man" }, h("summary", null, "마지막 요청에 넣은 기억 보기"), man
         ? h("div", null, h("p", { class: "rb-muted" }, `${new Date(last.at).toLocaleTimeString()} · ${last.injected ? `넣음 (약 ${man.tokens} 토큰)` : `넣지 않음${last.reason ? ` — ${last.reason}` : ""}`}`),
-          h("ul", null, [...man.included.map((x) => `포함 · ${x.kind === "scene" ? "현재 상황" : x.name ?? x.kind} (${x.tokens})`), ...man.excluded.map((x) => `제외 · ${x.name} (${x.tokens}, 예산 초과)`)].map((t) => h("li", null, t))))
+          h("ul", null, [...man.included.map((x) => `포함 · ${x.kind === "scene" ? "현재 상황" : x.name ?? x.kind} (${x.tokens})`), ...man.excluded.map((x) => `제외 · ${x.name} (${x.tokens}, 예산 초과)`), ...(man.extraTokens ? [`부가 칸(성인 프로필·몸 상태 등) · ${man.extraTokens}`] : []), ...(man.capDropped ?? []).map((x) => `상한으로 뺌 · ${x.name} (${x.tokens})`)].map((t) => h("li", null, t))))
         : last?.at ? h("p", { class: "rb-muted" }, `${new Date(last.at).toLocaleTimeString()} · 넣지 않음${last.reason ? ` — ${last.reason}` : ""}`) : h("p", { class: "rb-muted" }, "아직 요청이 없었어요.")),
       idx.status?.lastError ? h("p", { class: "rb-muted" }, `마지막 오류: ${String(idx.status.lastError).slice(0, 120)}`) : null);
   return [

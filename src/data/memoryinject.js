@@ -31,6 +31,7 @@ import { weatherLine } from "../engine/weather.js";
 import { calSection } from "../engine/storycal.js";
 import { raceSection } from "../engine/races.js";   // 0.3.22 기후·예보(장면 상태창 켜졌을 때)   // 0.3.22 소문·목표·세계·흔적·근황·@인물
 import { applyLore, loreTokens } from "../engine/memorylore.js";
+import { capBlock, PART_NAMES } from "../engine/blockcap.js";   // 12-11 상한을 블록 전체(부가 칸 포함)에
 import { loadReconciled } from "./memoryload.js";
 import { folderIdOf } from "./memorystore.js";
 import { chatKeyOf } from "../engine/chatkey.js";
@@ -157,34 +158,35 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     }
     // addon-rebuild: 이 채팅 성인 프로필(folder.nsfw) — 최근 글에 나온 인물만 짧게(Erosync 대신)
     // 기억 블록이 비어 있어도(새 채팅·기록 전) 성인 프로필·사람다움·몸 상태·장면 계획은 넣는다(예전엔 블록이 비면 다 빠졌다)
+    const parts = [];   // 12-11: 부가 칸은 모았다가 상한(capTokens) 안에서만 붙인다
     if (folder) { try {
-      const add = (x) => { if (x) built.text = built.text ? `${built.text}\n${x}` : x; };
+      const add = (x, id) => { if (x) parts.push({ id, text: x }); };
       const recent = msgs.slice(-4).map((m) => extractMessageText(m)).join("\n");
       // 1:1 봇은 자기 이름을 잘 안 써서 이름 찾기만으론 빠졌다 → 기억 블록에 든 인물·봇 캐릭터도 장면 인물로
       const present = [...(built.manifest?.included ?? []).filter((x) => x.kind === "person").map((x) => x.name), character?.name].filter(Boolean);
-      add(nsfwSection(folder, recent, 4, { present }));
-      add(userCycleSection(folder));
+      add(nsfwSection(folder, recent, 4, { present }), "nsfw");
+      add(userCycleSection(folder), "cycle");
       // 사람다운 항목·몸과 마음 상태(엔진 계산) — 최근 글에 이름이 나온 인물 + 장면 인물
       { const low = recent.normalize("NFKC").toLowerCase();
         const here = [...present, ...Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character" && [d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").length >= 2 && low.includes(String(n).normalize("NFKC").toLowerCase()))).map((d) => d.title)];
-        add(coreSection(folder, here));   // 2.4.0 기본 성격(요약·기질·가치·성향) — 정리 노트가 빼도 메인 모델이 보게
-        add(humanSection(folder, here));
-        try { add(heartInject(folder, { present: here, text: recent, turn: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, key: `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, on: idx.settings.inject?.heart !== false, user: idx.settings.inject?.meDoc === true })); } catch (e) { log("마음 줄 건너뜀", e?.message ?? e); }
-        add(scopeRule(idx.settings.inject?.romance));   // 연애 범위: 꺼진 조합을 고정 문장 한 줄로(설정이 같으면 매 턴 같은 글)
-        try { add(quirkInject(msgs.slice(-14).map((m) => ({ user: isUserMessage(m), text: extractMessageText(m) })), { key: `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, turn: msgs.length, lore: [...(character.globalLore ?? []), ...(chat.localLore ?? [])].map((l) => l?.content ?? "").join("\n").slice(0, 20000), on: idx.settings.inject?.quirks !== false })); } catch (e) { log("버릇 교정 건너뜀", e?.message ?? e); }
+        add(coreSection(folder, here), "core");   // 2.4.0 기본 성격(요약·기질·가치·성향) — 정리 노트가 빼도 메인 모델이 보게
+        add(humanSection(folder, here), "human");
+        try { add(heartInject(folder, { present: here, text: recent, turn: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, key: `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, on: idx.settings.inject?.heart !== false, user: idx.settings.inject?.meDoc === true }), "heart"); } catch (e) { log("마음 줄 건너뜀", e?.message ?? e); }
+        add(scopeRule(idx.settings.inject?.romance), "scope");   // 연애 범위: 꺼진 조합을 고정 문장 한 줄로(설정이 같으면 매 턴 같은 글)
+        try { add(quirkInject(msgs.slice(-14).map((m) => ({ user: isUserMessage(m), text: extractMessageText(m) })), { key: `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, turn: msgs.length, lore: [...(character.globalLore ?? []), ...(chat.localLore ?? [])].map((l) => l?.content ?? "").join("\n").slice(0, 20000), on: idx.settings.inject?.quirks !== false }), "quirk"); } catch (e) { log("버릇 교정 건너뜀", e?.message ?? e); }
         // 0.4.0 성적 취향 장르 로어: 장면 인물의 성적 욕망·이상성향에 맞는 장르 방향(맞는 게 없으면 안 넣음)
-        try { add(genreSection(folder, here, await readGenreOpt(api))); } catch (e) { log("장르 로어 건너뜀", e?.message ?? e); }
-        if (Number.isInteger(folder?.cursor?.at)) add(lifeSection(folder, here, folder.cursor.at));
+        try { add(genreSection(folder, here, await readGenreOpt(api)), "genre"); } catch (e) { log("장르 로어 건너뜀", e?.message ?? e); }
+        if (Number.isInteger(folder?.cursor?.at)) add(lifeSection(folder, here, folder.cursor.at), "life");
         { const t = Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, g = idx.settings.guides ?? {};
           const people = [...new Set(here)].map((n) => { const d = docByName(folder, n); return d ? { name: d.title, v: lifeView(folder, d, t) } : null; }).filter(Boolean);
-          add(guideInject(GUIDES, { key: `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, people, text: recent, turn: t, cfg: { on: idx.settings.inject?.guides !== false, off: g.off ?? [], custom: g.custom ?? [] } })); }
+          add(guideInject(GUIDES, { key: `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, people, text: recent, turn: t, cfg: { on: idx.settings.inject?.guides !== false, off: g.off ?? [], custom: g.custom ?? [] } }), "guide"); }
         const when = [...(folder?.scenes ?? [])].filter((x) => !x.orphan && x.when).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.when ?? "";
-        add(fertilitySection(folder, here, Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, when));
-        add(extraSection(folder, { present: here, recent, turn: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, when, pinned, docs: chars, world: idx.settings.inject?.world === true, status: idx.settings.inject?.status !== false, outfit: idx.settings.inject?.outfit !== false }));
+        add(fertilitySection(folder, here, Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, when), "fertility");
+        add(extraSection(folder, { present: here, recent, turn: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, when, pinned, docs: chars, world: idx.settings.inject?.world === true, status: idx.settings.inject?.status !== false, outfit: idx.settings.inject?.outfit !== false }), "extra");
         // 2.4.0 새 기능(뒷이야기 복선·다음 행동·주사위·모순 풀기·사람다움). 주사위만 매 턴 바뀌고, 같은 턴을 다시 보내면 같은 값(턴 고정 난수)
         try { const turnNo = Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, po = plusOpts(idx.settings.inject ?? {});
           const sp = storySection(folder, po, { present: here, turn: turnNo, rng: seeded(`plus|${character?.chaId ?? ""}|${chatKeyOf(chat)}|${msgs.length}`), conflicts: contradictionsOf(folder, { turn: turnNo }) });
-          if (sp.text) add(sp.text);
+          if (sp.text) add(sp.text, "story");
           // 같은 턴 주사위가 이미 저장돼 있으면(다시 보내기·재생성) 폴더를 다시 쓰지 않는다 — 큰 채팅에서 요청마다 저장하면 느려짐
           const newDice = sp.dice.filter((d) => !(folder?.extra?.plus?.dice ?? []).some((x) => x.turn === d.turn && (x.name ?? x.a) === (d.name ?? d.a)));
           if (newDice.length) store.updateFolder(String(character.chaId), chatKeyOf(chat), (f) => { f.extra ??= {}; const pl = plusOf(f.extra); for (const d of sp.dice) if (!pl.dice.some((x) => x.turn === d.turn && (x.name ?? x.a) === (d.name ?? d.a))) { pl.dice.push(d); while (pl.dice.length > 30) pl.dice.shift(); } }).catch(() => {});
@@ -195,14 +197,17 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
           if (iw && (folder.extra?.weather?.w !== iw.w || !folder.extra?.weather?.user)) { folder.extra = { ...(folder.extra ?? {}), weather: iw };
             store.updateFolder(String(character.chaId), chatKeyOf(chat), (f) => { f.extra = { ...(f.extra ?? {}), weather: iw }; }).catch(() => {}); } }
         { let sc = null; try { sc = sceneOf("", folder, { seed: `${character.chaId}|${chatKeyOf(chat)}`, hint: [character.name, String(character.desc ?? "").slice(0, 1500)].join(" ") }); } catch { sc = null; }
-          if (sc?.forecast && idx.settings.inject?.scenePanel !== false) add(weatherLine(sc.forecast, sc.climate));
-          if (sc?.date && idx.settings.inject?.scenePanel !== false) add(calSection(folder?.extra, sc.date, sc.climate));   // 이야기 달력: 7일 안의 생일·기념일·약속·공휴일
+          if (sc?.forecast && idx.settings.inject?.scenePanel !== false) add(weatherLine(sc.forecast, sc.climate), "weather");
+          if (sc?.date && idx.settings.inject?.scenePanel !== false) add(calSection(folder?.extra, sc.date, sc.climate), "cal");   // 이야기 달력: 7일 안의 생일·기념일·약속·공휴일
           // 0.3.22 종족 체질(몸·생물학만) + 지금 발정·날씨 반응
-          if (idx.settings.inject?.race !== false) { try { const h0 = sc?.forecast?.days?.[0]?.half?.find((x) => x?.now); add(raceSection(folder, here, { adult: true, iso: sc?.date ?? "", cal: sc?.climate?.mdays ? sc.climate : null, hemi: sc?.climate?.hemi ?? "N", weather: sc?.weather ?? "", temp: h0?.t ?? null, night: /밤/.test(String(sc?.time ?? "")) || (Number(String(sc?.time ?? "").split(":")[0]) >= 18) })); } catch {} } } }
+          if (idx.settings.inject?.race !== false) { try { const h0 = sc?.forecast?.days?.[0]?.half?.find((x) => x?.now); add(raceSection(folder, here, { adult: true, iso: sc?.date ?? "", cal: sc?.climate?.mdays ? sc.climate : null, hemi: sc?.climate?.hemi ?? "N", weather: sc?.weather ?? "", temp: h0?.t ?? null, night: /밤/.test(String(sc?.time ?? "")) || (Number(String(sc?.time ?? "").split(":")[0]) >= 18) }), "race"); } catch {} } } }
       // 장면 판단 계획(Erosync 대신). 같은 턴을 다시 보내도 같은 계획이 나오게 턴 번호로 정한 난수
       const dv = driveSection(folder?.drive, recent, { spont: (n) => nsfwByName(folder, n)?.sexual?.sexualSpontaneity ?? null, limitsOf: (n) => nsfwByName(folder, n)?.tags?.limits ?? [], random: seeded(`${folder?.drive?.turn ?? 0}|${msgs.length}`), present, lustOf: (n) => lustOfName(folder, n), hot: hotActors(folder) });
-      add(dv);
+      add(dv, "drive");
     } catch { /* 빼고 진행 */ } }
+    { const memTok = built.text ? loreTokens(built.text) : 0, cb = capBlock(built.text, parts, inj.capTokens ?? 8000); built.text = cb.text;
+      if (built.manifest) { built.manifest.tokens = cb.tokens; built.manifest.memTokens = memTok; built.manifest.extraTokens = Math.max(0, cb.tokens - memTok);
+        if (cb.dropped.length) built.manifest.capDropped = cb.dropped.map((d) => ({ ...d, name: PART_NAMES[d.id] ?? d.id })); } }
     const raw = built.text, manifest = built.manifest;
     let text = applyLore(raw, folder?.lore);  // 주입 로어 편집(줄 수정·숨김·내 로어)
     // 12-10 캐시: 기억 본문이 빈 턴(새 채팅·고를 기억 없음)엔 블록이 "[Sexual profile…"·"[Scene plan…" 등으로 시작해 Dusk 글로 못 알아봤다 →
@@ -321,7 +326,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       const saved = send !== messages && dropped ? trimSaved(messages, send) : 0;
       if (saved) logEvent({ area: "기억 넣기", title: `이번 요청에서 옛 대화 ${dropped}개를 빼서 약 ${saved.toLocaleString()}토큰을 줄였어요`, detail: { 안내: "리스 정보창의 '입력 토큰'은 빼기 전 숫자예요. 실제로 보낸 양은 이만큼 적어요." } });
       last = { at: Date.now(), injected: true, manifest: c.manifest, text: c.text, dropped, saved };
-      logEvent({ area: "기억 넣기", title: "요청에 기억 블록을 넣었어요", detail: { 글자: c.text?.length ?? 0, 위치: c.position } });
+      logEvent({ area: "기억 넣기", title: "요청에 기억 블록을 넣었어요", detail: { 글자: c.text?.length ?? 0, 위치: c.position, 토큰: c.manifest?.tokens, ...(c.manifest?.extraTokens ? { 부가칸토큰: c.manifest.extraTokens } : {}), ...(c.manifest?.capDropped?.length ? { 상한으로뺀칸: c.manifest.capDropped.map((d) => d.name).join(", ") } : {}) } });
       if (!phWarned.has(tkey) && placeholderBeforeChat(send)) { phWarned.add(tkey); logEvent({ kind: "info", area: "기억 넣기", title: "프롬프트의 [Dusk.memory]가 대화보다 앞에 있어 매 턴 캐시가 깨져요", detail: { 이유: "매 턴 바뀌는 기억 블록이 그 자리에 들어가 그 뒤 대화 전체가 매 턴 캐시를 잃어요(캐시 맞춤도 옮기지 못해요)", 고치기: "[Dusk.memory]를 지우면 기본 위치(맨 뒤)에 들어가요. 또는 대화 뒤로 옮겨 주세요" } }); }
       return await fitLast("apply", insertBlock(send, wikiAware(c.text, send), c.position), cur, { dropped });
     } catch (e) { log("주입 실패", e?.message ?? e); last = { at: Date.now(), injected: false, manifest: null, reason: `실패: ${e?.message ?? e}` }; logFailure({ area: "기억 넣기", title: "이번 요청에 기억 블록을 넣지 못했어요", error: e, fallback: "원래 요청을 그대로 보냈어요" }); return messages; }

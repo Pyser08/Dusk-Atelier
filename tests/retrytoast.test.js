@@ -21,3 +21,11 @@ test("위키 충돌(수동 확인 필요)은 전용 안내이고 '다시 시도'
   assert.equal(m.kind, "manual"); assert.equal(m.retry, false);
   assert.equal(judgeAutoResult({ phase: "failed", message: "형식 오류" }).retry, true, "일반 실패는 다시 시도 버튼을 둔다");
 });
+
+test("#155 변화 없음·이미 반영된 RP는 '인물 문서 없음' 실패로 보지 않는다", async () => {
+  const { judgeAutoResult } = await import("../src/data/retrytoast.js");
+  const scope = { documents: {} };
+  assert.equal(judgeAutoResult({ phase: "completed", message: "이번 RP에서 새로 반영할 인물관계 변화가 없었습니다 · 관계 Writer 1개 묶음", scope }), null);
+  assert.equal(judgeAutoResult({ phase: "completed", message: "이미 반영된 RP", scope }), null);
+  assert.equal(judgeAutoResult({ phase: "completed", message: "최근 확정 RP의 인물정보를 자동 반영했습니다", scope })?.kind, "empty");
+});

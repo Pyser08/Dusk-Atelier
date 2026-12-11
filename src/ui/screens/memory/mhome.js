@@ -36,6 +36,7 @@ import { buildRelMap } from "../../../engine/relmap.js";
 import { settingsGroups } from "./mhomeset.js";
 import { colorOf, tonesOf } from "../../../engine/pcolor.js";
 import { glanceStory } from "./plusui.js";
+const holdOf = (idx) => (idx?.settings?.confirm ?? "next") === "next" && idx?.settings?.autoRecord !== false;   // 12-11 #145: 맨 끝 응답은 다음 입력 때 기록 → 미분석으로 안 셈
 
 const hhmm = (ms) => new Date(ms).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
 
@@ -150,7 +151,7 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
   memOptions.append(adultSeedRow(ctx));   // 2.2.6 처음 등장 때 성인 항목 무작위로(누르면 설정 창, 기본 꺼짐)
   memOptions.append(genreLoreRow(ctx));   // 0.4.0 성적 취향 장르 로어
   // 숫자 칸(기억 넣기 토큰·대화 기록 한도)은 맨 아래(2.1.5). 리수폿 일괄 사용은 리수폿 화면에 있어 여기선 뺐다.
-  memOptions.append(h("div", { class: "rb-srow rb-mem-tokens", id: "rb-mem-tokens" }, h("span", { class: "t" }, "기억 넣기 토큰", h("small", null, "응답마다 넣는 기억의 양이에요. 목표만큼 채우고, 중요한 게 많으면 상한까지 늘어나요.")),
+  memOptions.append(h("div", { class: "rb-srow rb-mem-tokens", id: "rb-mem-tokens" }, h("span", { class: "t" }, "기억 넣기 토큰", h("small", null, "응답마다 넣는 기억의 양이에요. 목표만큼 채우고, 중요한 게 많으면 상한까지 늘어나요. 상한은 성인 프로필·몸 상태·장면 계획·종족 같은 부가 칸까지 합친 전체 양이라, 넘치면 덜 중요한 칸부터 빠져요.")),
     h("div", { class: "rb-mem-tokpair", style: "display:flex;gap:8px;flex-wrap:wrap" },
       num("목표(최소)", () => inj.targetTokens ?? 2000, (s, v) => { s.inject ??= {}; s.inject.targetTokens = v; if ((s.inject.capTokens ?? 0) < v) s.inject.capTokens = v; }, { min: 200, max: 100000, step: 100, def: 2000 }),
       num("상한(최대)", () => inj.capTokens ?? 8000, (s, v) => { s.inject ??= {}; s.inject.capTokens = Math.max(v, s.inject.targetTokens ?? 0); }, { min: 200, max: 100000, step: 100, def: 8000 }))));
@@ -250,7 +251,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
   if (!hasCachedPlan) chatPromise.then((loaded) => {
     if (!loaded) return;
     const loadedMsgs = loaded.message ?? [];
-    const nextPlan = caps.analyze && M.runner ? M.runner.planBackfill(loadedMsgs, { from: 0, to: Math.max(0, loadedMsgs.length - 1), size: idx.settings?.backfillBatch }, folder) : null;
+    const nextPlan = caps.analyze && M.runner ? M.runner.planBackfill(loadedMsgs, { from: 0, to: Math.max(0, loadedMsgs.length - 1), size: idx.settings?.backfillBatch, holdLast: holdOf(idx) }, folder) : null;
     m.homeChatPlan = { key: cacheKey, plan: nextPlan, t: Date.now() };
     if (m.homeChatPromise?.key === cacheKey) m.homeChatPromise = null;
     if (!(ctx.state.tab === "memory" && mem(ctx) === m)) return;
@@ -287,7 +288,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
       activeChat = await chatPromise;
       if (!activeChat) activeChat = await readChat(ctx.api, cur.ci, cur.ti).catch(() => null);
       activeMsgs = activeChat?.message ?? [];
-      activePlan = activeChat && M.runner ? M.runner.planBackfill(activeMsgs, { from: 0, to: Math.max(0, activeMsgs.length - 1), size: idx.settings?.backfillBatch }, folder) : activePlan;
+      activePlan = activeChat && M.runner ? M.runner.planBackfill(activeMsgs, { from: 0, to: Math.max(0, activeMsgs.length - 1), size: idx.settings?.backfillBatch, holdLast: holdOf(idx) }, folder) : activePlan;
     } else {
       activeChat = await readChat(ctx.api, cur.ci, cur.ti).catch(() => null);
       activeMsgs = activeChat?.message ?? [];

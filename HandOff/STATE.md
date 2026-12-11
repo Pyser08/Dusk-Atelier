@@ -1,3 +1,19 @@
+## [커밋만 · 애드온 배포 필요] 12-11 기억 블록 상한을 블록 전체에 (fix/memory-block-cap, main 7858d772에서)
+- 12-11 추가(같은 브랜치): **비상 사본**(core: engine/storeguard·data/storeguard·main.js) — 장기기억 목록+최근 채팅 12개는 기기 저장소(dusk.guard.v1), 애드온 목록은 리스 공유 저장소(dusk.guard.addons.v1)에 20분마다 사본, 비면 🛟 알림으로 되돌리기(무시 3번이면 안 물음). addons.setIndex는 읽기 실패 시 안 씀. → **본체 릴리스 필요**.
+- #152(리스바드) 위키 흐름이 '보조 모델'을 otherAx로 보내 키 없음 실패 → engine/wikimode.js로 submodel. #145 '다음 입력 때 기록'이면 맨 끝 응답을 미분석으로 안 셈(planBackfill holdLast). #153 루네 요약에 인물 위키 켜짐·자동 기록 상태 추가(원인 미확정: 위키 기록 이벤트가 한 번도 없음 → 인물 위키 꺼짐/자동 기록 꺼짐 추정).
+- #155 `한 줄 코드` 안 이름에 상태창 링크를 달아 HTML이 글자로 보임 → namecard.linkNames 보호 구간에 추가. 위키 자동 기록이 "변화 없음·이미 반영된 RP"인데 '인물 문서 없음' 실패로 기록·알림 → retrytoast.judgeAutoResult에서 뺌. (같은 신고의 Writer 실패·성인 프로필 검열은 Gemini 거절 — 모델 쪽)
+- 남은 것: #144 aibuild 0.1.14(fix/report-144-aibuild-json) main 미머지·미배포. #138·#140 정보 부족.
+- 사용자 제보(아카, 안쨩+유미+소악마): Dusk를 켜면 요청 끝에 6k 토큰 넘는 칸이 붙고, '기억 넣기 토큰'을 200·500으로 낮춰도 안 줄어듦. 원인: 목표·상한은 buildBlock 기억 줄에만 걸리고, 뒤에 붙는 부가 칸(성인 프로필·기본 성격·사람다움·몸·마음 상태·상태/옷차림·마음 충돌·새 기능·임신·버릇·묘사 지침·장르·날씨·달력·종족·장면 계획)은 상한 밖이었다(인물이 6명쯤이면 9~11k자). 진단 '넣음 (약 N 토큰)'도 기억 줄만 셌다.
+- 고침: engine/blockcap.js(애드온 전용) capBlock — 상한(capTokens)을 기억 줄+부가 칸 전체에. 넘치면 PART_ORDER 뒤쪽(종족·달력·날씨·장르·지침…)부터 뺌, 남긴 칸은 원래 순서. data/memoryinject compose가 칸마다 id를 달아 모았다가 마지막에 붙임. manifest.tokens = 전체, memTokens·extraTokens·capDropped. 기록 '요청에 기억 블록을 넣었어요'에 토큰·부가칸토큰·상한으로뺀칸. 고급 진단 목록에 부가 칸·상한으로 뺀 칸. 홈 '기억 넣기 토큰' 설명·안내서 memory.html.
+- 주의: 기본 상한 8000이라 대부분 그대로지만, 기억 줄이 상한 가까이 차는 큰 채팅은 부가 칸이 빠질 수 있음(예전엔 8000+부가 칸).
+- 시험 tests/blockcap.test.js(2). npm test 2808 통과. 코어 dusk_atelier.js 그대로 → 장기기억 애드온 배포만 필요(버전 1.3.18 그대로, 배포 때 1.3.19로).
+- 신고 #154(기억 증발 + 애드온 받은 것도 안 받은 걸로, 누렁이+에셋메이드+컵케이크+더스크): 신고에 addons가 빈 목록·설정이 기본값 → 장기기억 키(dusk.mem.v3.*)와 애드온 목록이 같이 사라짐 = 리스 공용 pluginStorage(pluginCustomStorage)가 통째로 비었을 가능성이 큼. Dusk 코드엔 저장소를 비우는 경로 없음(resetAll은 기억 키만). 원인 미확인. 컵케이크 프로바이더(CPM v1.102.30)는 사용자가 제작자 허락을 받아와 확인함:
+  · CPM이 공용 pluginStorage에서 남의 키를 지우는 길은 하나 — 서브 플러그인 '데이터도 함께 삭제'(removeWithData → _purgePluginData → _discoverPluginKeys). pluginStorage 쪽은 접두사 검사 없이 **키 이름에 서브 플러그인 이름 조각(U_: 'cpm provider -' 뗀 이름 공백 제거·3자 이상, 이어 붙인 낱말, 7자 이상 끝 낱말)이 들어 있으면** 지운다(CPM 핵심 키만 보호). 이름 조각이 'dusk'면 dusk.mem.v3.*·dusk.addon.* 등 Dusk 키 전부(기억+애드온 목록, #154 증상과 같음). 'memory'면 dusk-memory-*·dusk.episodic-memory.v1.
+  · 전체 삭제(cpm_·cpm- 접두사만)·잔류 데이터 검색(cpm_ 접두사만)·설정 자동 복원(CPM 키만)은 Dusk 키를 안 건드림. setDatabase는 modules·enabledModules만 씀.
+  · 사용자 조작(삭제 버튼 + 확인) 없이는 안 일어남 → 신고자가 CPM 서브 플러그인을 '데이터도 함께' 지웠는지 확인 필요. CPM 쪽에 알릴 것: pluginStorage도 cpm_ 접두사 키만 지우게.
+  · 컵케이크 실제 토큰: CPM은 사용량을 다른 플러그인에 내보내지 않음(IPC는 Cupcake LTM·Mind만 허용). 사용량 기록 cpm_perf_data·cpm_perf_manifest·cpm_perf_chunk_*는 공용 저장소에 있지만 기본 보관 'session'(저장 안 함), 7d/15d/30d/영구로 바꾼 사람만 남음. 토큰 표시 토스트(cpm_show_token_usage)는 화면에만. 후보 대책(미결정): 기기 저장소(getLocalPluginStorage)에 인덱스·최근 폴더 비상 사본 + 인덱스가 사라졌으면 복구 묻기.
+- 남은 일: [ ] 장기기억 애드온 배포 [ ] #154 대책 결정 [ ] 실기기에서 상한 낮추면 꼬리 칸 줄어드는지
+
 ## [장기기억 1.3.18] 12-11 배치 검사 (fix/drift-guard)
 - driftstatic: 표식(chatId) 없는 옛 대화 말을 깊이 블록으로 오인해 옮기지 않게 — data/gemtail chatHeadsOf(chat) → moveDrift chatHeads(첫머리 60자 비교).
 - 시뮬 배치 검사(rows.orderBad·rows.lost): 대화 memo 순서가 원래와 같고 원래 글 줄이 요청 어딘가에 남는지. 159개 시나리오 통과(PDF는 순서 검사 제외). tests/cache-pipeline-sim에 19개 시나리오로 회귀. npm test 2804 통과.

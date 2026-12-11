@@ -337,8 +337,10 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
 
   // 수동·일괄 분석. range: {from,to} 메시지 인덱스(포함). AI 응답 3개씩 묶음.
   // 반환: groups·calls·tokens + 현황(total 범위 안 AI 응답 수, done 분석됨, todo 미처리, failed 미처리 중 지난번 실패한 것)
-  function planBackfill(messages, { from = 0, to = Infinity, all = false, size = 3 } = {}, folder = null) {   // all: 이미 분석한 응답도 포함(다시 분석)
-    const ai = aiIndexes(messages).filter((i) => i >= from && i <= to);
+  // holdLast(12-11 #145): '다음 입력 때 기록' 방식이면 맨 끝 응답은 아직 확정 전(리롤 중일 수 있음)이라 미분석으로 세지 않는다(held로 따로)
+  function planBackfill(messages, { from = 0, to = Infinity, all = false, size = 3, holdLast = false } = {}, folder = null) {   // all: 이미 분석한 응답도 포함(다시 분석)
+    let ai = aiIndexes(messages).filter((i) => i >= from && i <= to), held = 0;
+    if (holdLast && !all && ai.length && ai.at(-1) === messages.length - 1) { ai = ai.slice(0, -1); held = 1; }
     // 예전 완료 목록·앵커를 새 식별자로 맞춘 복사본으로 계획한다(저장된 폴더 자체는 여기서 수정하지 않는다).
     const normalized = folder ? structuredClone(folder) : null;
     if (normalized) { const ix = indexMessages(messages); rescueAnchors(normalized, messages, ix); reconcile(normalized, messages, ix); }
@@ -348,7 +350,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     const per = batchSize(size);
     const groups = []; for (let k = 0; k < todo.length; k += per) groups.push(todo.slice(k, k + per));
     const chars = groups.reduce((n, g) => n + g.reduce((s, i) => s + extractMessageText(messages[i]).length, 0) + 4000, 0);
-    return { groups, calls: groups.length, tokens: Math.round(chars / 1.5), total: ai.length, done: ai.length - todo.length, todo: todo.length, failed: todo.filter((i) => failedSet.has(hOf(i))).length };
+    return { groups, calls: groups.length, tokens: Math.round(chars / 1.5), total: ai.length, done: ai.length - todo.length, todo: todo.length, held, failed: todo.filter((i) => failedSet.has(hOf(i))).length };
   }
   // 서버 분석 중계: 서버가 요청한 모델 호출을 기존 방식(리스 보조 모델·내 API 모델·인증 포함)으로 한다
   const relayCall = (settings, signal) => async (msgs, pick) => run(msgs, { ...(await modelOf(settings)), noUserPrompts: true, ...(pick?.timeoutSec ? { timeoutSec: pick.timeoutSec } : {}) }, signal);

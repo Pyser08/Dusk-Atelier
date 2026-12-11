@@ -13,6 +13,7 @@ import { advancedBot } from "./advanced.js";
 import { scopeChip, tracked, searchBox, openSettingsHistory, shareSection, previewBox } from "./settingstools.js";
 import { pushHist } from "../../../engine/settingsutil.js";
 import { noteEdits, DUSK_FOLLOW } from "../../../engine/defaultfollow.js";
+const holdOf = (idx) => (idx?.settings?.confirm ?? "next") === "next" && idx?.settings?.autoRecord !== false;   // 12-11 #145: 맨 끝 응답은 다음 입력 때 기록 → 미분석으로 안 셈
 
 const Q = new WeakMap();   // store → 모아 둔 스위치 저장
 export function builders(ctx, idx, redraw, kind = "all") {
@@ -169,13 +170,13 @@ export function renderBotAnalysis(env) {
   bfAttach(bfKey(bot.index, chatItem.index), prog);   // 분석 중에 화면을 다시 열어도 진행 표시를 잇는다
   const range = () => ({ from: Math.max(0, +from.value - 1), to: Math.max(0, +to.value - 1) });
   const paintEst = () => {
-    const p = M.runner.planBackfill(msgs, { ...range(), size: idx.settings?.backfillBatch }, env.folder);
+    const p = M.runner.planBackfill(msgs, { ...range(), size: idx.settings?.backfillBatch, holdLast: holdOf(idx) }, env.folder);
     est.textContent = `AI 응답 ${p.total}개 · 분석됨 ${p.done} · 미처리 ${p.todo}${p.failed ? ` (지난번 실패 ${p.failed})` : ""} → 예상 호출 ${p.calls}회 · 대략 ${p.tokens.toLocaleString()} 토큰`;
   };
   from.addEventListener("input", paintEst); to.addEventListener("input", paintEst); if (caps.analyze) paintEst();
   let ctrl = null, failed = [];
   const run = async (only, manualStep = false) => {
-    const pl = M.runner.planBackfill(msgs, { ...range(), size: idx.settings?.backfillBatch }, env.folder);
+    const pl = M.runner.planBackfill(msgs, { ...range(), size: idx.settings?.backfillBatch, holdLast: holdOf(idx) }, env.folder);
     const redo = !pl.todo && pl.total > 0;   // 미분석이 없으면 전체를 다시 분석한다
     if (!pl.total) return ctx.toast("분석할 AI 응답이 없어요.");
     if (redo) ctx.toast("미분석 응답이 없어요. 전체를 다시 분석해요.");
