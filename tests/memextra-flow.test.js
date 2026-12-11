@@ -85,6 +85,9 @@ test("턴 반영 → 폴더 저장 → 다음 요청 주입(세계 켬/끔, @인
   await store.updateIndex((i) => { i.settings.inject ??= {}; i.settings.inject.world = true; });
   b = await blockOf();
   assert.match(b, /시로코 heard from 세라 that 유나가 왕녀라는 것/); assert.match(b, /세라's aims: 기사단장 되기 \(20%\)/); assert.match(b, /은빛 여관\(장소\): 항구 옆 2층 여관/);
+  assert.doesNotMatch(b, /Sexual profile/, "12-11 성적이지 않은 장면엔 성인 칸을 넣지 않는다");
+  { const f = await store.getFolder("c1", chat.id); const sera = Object.values(f.wiki.documents).find((d) => d.title === "세라"); await store.updateFolder("c1", chat.id, (x) => { x.life ??= { p: {} }; x.life.p ??= {}; x.life.p[sera.id] = { ...(x.life.p[sera.id] ?? {}), lust: 70 }; }); }
+  b = await blockOf();
   assert.match(b, /성감대: [^\n]*귀/, "성인 프로필 줄에 성감대(새 부위는 2단계라 약점 자리는 아직 없음 · 신고 #63)");
 });
 

@@ -9,7 +9,7 @@ import { driveOf, emoTemp, RUNG_LABEL, KIND_LABEL } from "../../../engine/scened
 import { tempPath } from "../../../engine/erosyncview.js";
 import { TEMP_LINES } from "./erosynctempui.js";
 import { bar, eroDetailRows } from "./erosyncwiki.js";
-import { SEX_LABEL, AXIS_LABEL, SEX_KEYS, AXIS_KEYS, normalizeNsfw, normTags, cleanPosLabel, posKind, POS_KIND_LABEL, POS_GROUPS, posGroup } from "../../../engine/nsfwprofile.js";
+import { SEX_LABEL, AXIS_LABEL, SEX_KEYS, AXIS_KEYS, normalizeNsfw, normTags, cleanPosLabel, posKind, POS_KIND_LABEL, POS_GROUPS, posGroup, hasAdultNsfw } from "../../../engine/nsfwprofile.js";
 import { profileText, userNsfwNeed } from "../../../data/profileseed.js";
 import { isUserNsfwDoc } from "../../../engine/usernsfw.js";
 import { logEvent, logFailure } from "../../../data/memlog.js";
@@ -36,7 +36,7 @@ export async function regenerate(env, doc, { keep = null, quiet = false } = {}) 
   const mine = isUserNsfwDoc(doc) ? await userNsfwNeed(ctx.api ?? env.api, {}).catch(() => null) : null;   // 유저 칸: 페르소나 설명으로
   if (!prof && !mine) return ctx.toast("이 인물은 기본 성격이 아직 없어요. 다음 턴에 기본 성격과 함께 만들어져요.", { error: true });
   if (!quiet) ctx.toast("성인 프로필을 만드는 중이에요…");
-  const r = await imp.runNsfw([{ id: doc.id, name: doc.title || doc.id, profile: mine ? [mine.profile, userAdultProfile(stored ?? env.folder)].filter(Boolean).join("\n") : profileText(prof) }]).catch((e) => ({ byId: {}, failed: [{ id: doc.id, error: e?.message ?? String(e) }] }));
+  const r = await imp.runNsfw([{ id: doc.id, name: doc.title || doc.id, profile: mine ? [mine.profile, userAdultProfile(stored ?? env.folder)].filter(Boolean).join("\n") : profileText(prof) }], { part: "adult" }).catch((e) => ({ byId: {}, failed: [{ id: doc.id, error: e?.message ?? String(e) }] }));
   const n = normalizeNsfw(r.byId[doc.id]);
   if (!n) {
     const msg = r.failed[0]?.error || "문제: 답의 nsfw 값이 비었거나 형식이 맞지 않아요", cen = /^\s*검열[:：]/.test(msg);
@@ -44,14 +44,14 @@ export async function regenerate(env, doc, { keep = null, quiet = false } = {}) 
     return ctx.toast(cen ? "모델이 거절했어요(검열). 실패 기록에서 자세히 볼 수 있어요." : `만들지 못했어요 · ${msg.replace(/^문제[:：]\s*/, "")}`, { error: true });
   }
   await memStore(env.ctx).updateFolder(env.bot.id, env.chatItem.id, (f) => { f.nsfw ??= {}; const old = f.nsfw[doc.id];
-    f.nsfw[doc.id] = { ...n, human: n.human ?? old?.human, ext: n.ext ?? old?.ext, zones: n.zones ?? old?.zones, sexual: keep?.sexual ? { ...n.sexual, ...keep.sexual } : n.sexual, tags: normTags(old?.tags), log: [...(old?.log ?? []), { at: new Date().toISOString(), text: keep ? "다시 뽑기로 새로 만듦" : "다시 만듦" }].slice(-20) }; });
+    f.nsfw[doc.id] = { ...n, axes: Object.keys(n.axes ?? {}).length ? n.axes : old?.axes ?? {}, human: n.human ?? old?.human, ext: n.ext ?? old?.ext, zones: n.zones ?? old?.zones, sexual: keep?.sexual ? { ...n.sexual, ...keep.sexual } : n.sexual, tags: normTags(old?.tags), log: [...(old?.log ?? []), { at: new Date().toISOString(), text: keep ? "다시 뽑기로 새로 만듦" : "다시 만듦" }].slice(-20) }; });
   logEvent({ area: "성인 프로필 만들기", title: `${doc.title} ${keep ? "다시 뽑기 반영" : "다시 만들기"} · 체위·장소·플레이 ${n.positions.length}` });
   env.redraw?.();
   return true;
 }
 
 export function nsfwCard(env, card, doc) {
-  const n = env.folder?.nsfw?.[doc?.id] ?? null;
+  const n0 = env.folder?.nsfw?.[doc?.id] ?? null, n = hasAdultNsfw(n0) ? n0 : null;   // 12-11 일반 칸만 있으면 아직 성인 프로필 없음
   const acts = h("div", { class: "rb-mem-sact rb-ero-acts" },
     btn(n ? "다시 만들기" : "지금 만들기", { size: "sm", id: "rb-nsfw-regen", title: "이 인물의 성인 프로필을 위키 성격·성적 욕망·이상성향으로 다시 만들어요(호출 1번)", onClick: () => (n && n.by === "user" ? confirmDialog(env.ctx.win, { title: "직접 고친 값이 있어요", body: "다시 만들면 고친 값이 사라져요.", ok: "다시 만들기", danger: true }) : Promise.resolve(true)).then((ok) => ok && regenerate(env, doc)) }),
     btn(n ? "직접 고치기" : "직접 만들기", { size: "sm", id: "rb-nsfw-edit", onClick: () => openNsfwEditor(env, doc, n) }),

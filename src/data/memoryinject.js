@@ -12,7 +12,7 @@ import { extractMessageText, isUserMessage } from "../engine/chattext.js";
 import { buildBlock, insertBlock, injectVerdict, upsertLoreEntry, PLACEHOLDER } from "../engine/memoryinject.js";
 import { scaleBlock, wikiAware } from "../engine/memoryscale.js";
 import { userCycleSection } from "../engine/usercycle.js";
-import { nsfwSection } from "../engine/nsfwprofile.js";
+import { nsfwSection, sceneHeated } from "../engine/nsfwprofile.js";
 import { genreSection } from "../engine/genrelore.js";
 import { readGenreOpt } from "./genrelore.js";
 import { driveSection, seeded } from "../engine/scenedrive.js";
@@ -164,7 +164,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       const recent = msgs.slice(-4).map((m) => extractMessageText(m)).join("\n");
       // 1:1 봇은 자기 이름을 잘 안 써서 이름 찾기만으론 빠졌다 → 기억 블록에 든 인물·봇 캐릭터도 장면 인물로
       const present = [...(built.manifest?.included ?? []).filter((x) => x.kind === "person").map((x) => x.name), character?.name].filter(Boolean);
-      add(nsfwSection(folder, recent, 4, { present }), "nsfw");
+      { const low0 = recent.normalize("NFKC").toLowerCase(), inScene = Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character" && (present.includes(d.title) || [d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").length >= 2 && low0.includes(String(n).normalize("NFKC").toLowerCase()))));
+        if (sceneHeated(recent, inScene.map((d) => lustOfName(folder, d.title)))) add(nsfwSection(folder, recent, 4, { present }), "nsfw"); }   // 12-11 성적인 장면에서만
       add(userCycleSection(folder), "cycle");
       // 사람다운 항목·몸과 마음 상태(엔진 계산) — 최근 글에 이름이 나온 인물 + 장면 인물
       { const low = recent.normalize("NFKC").toLowerCase();

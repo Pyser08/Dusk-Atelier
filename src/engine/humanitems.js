@@ -136,4 +136,9 @@ export const HUMAN_SHAPE = Object.freeze({
   ext: { first: "", fantasy: [], voice: "", after: "", yes: [], no: [], contra: "" },
   zones: [{ part: "한국어 부위", level: 2, note: "한 줄 특징(어떻게 반응하는지)", spot: "약점(3)일 때만 정확한 자리" }],
 });
+// 12-11 일반 칸·성인 칸 호출 나누기: 일상(human)은 일반 호출, 침대(ext·zones)는 성인 호출이 채운다
+export const HUMAN_DAILY_SHAPE = Object.freeze({ human: HUMAN_SHAPE.human });
+export const HUMAN_BED_SHAPE = Object.freeze({ ext: HUMAN_SHAPE.ext, zones: HUMAN_SHAPE.zones });
+export const HUMAN_DAILY_RULES = "human (everyday): speech=verbal tics, habit, trigger=sensitive topics, dream=goals, secret, love/anger/sad=how they show love, anger, sadness. Short Korean phrases, at most 3 per list; omit fields with nothing to say.";
+export const HUMAN_BED_RULES = "ext (bed): first=first time, fantasy, voice=moans and bed talk, after=aftercare, yes/no=signs of liking/refusing, contra=contraception attitude. zones: 3-6 erogenous spots, level 1-3 (3=weak spot). Levels are lasting traits, not one-scene reactions: report a zone only when the story shows it repeatedly or states it; never jump a level because of one intense moment. Short Korean phrases, at most 3 per list; omit fields with nothing to say.";
 export const HUMAN_RULES = "human (everyday): speech=verbal tics, habit, trigger=sensitive topics, dream=goals, secret, love/anger/sad=how they show love, anger, sadness. ext (bed): first=first time, fantasy, voice=moans and bed talk, after=aftercare, yes/no=signs of liking/refusing, contra=contraception attitude. zones: 3-6 erogenous spots, level 1-3 (3=weak spot). Levels are lasting traits, not one-scene reactions: report a zone only when the story shows it repeatedly or states it; never jump a level because of one intense moment. Short Korean phrases, at most 3 per list; omit fields with nothing to say.";

@@ -57,3 +57,25 @@ test("2.2.30 기본 성격: 위키 기록이 돌고 있으면 끝날 때까지 �
   assert.equal(await ep(memory, { wait: 1000, step: 10 }), 1);
   assert.deepEqual(made, ["a"]);
 });
+
+test("12-11 한 턴 호출 3번 이내: 인원이 많아도 기본 성격·일반 칸·성인 칸 각 1번, 성인 칸이 거절돼도 일반 칸은 남는다", async () => {
+  const docs = {}, profiles = {};
+  for (let i = 0; i < 10; i++) docs["p" + i] = { id: "p" + i, type: "Character", title: "인물" + i };
+  for (let i = 0; i < 6; i++) profiles["p" + i] = { summary: "차분함", axesEmpty: i < 2 ? ["warmth"] : [] };
+  const scope = { documents: docs, people: { profiles } };
+  const calls = [], folder = { nsfw: {} };
+  const imp = {
+    runCharacters: async (ids, o) => { calls.push(["char", ids.length, o]); return { made: [], failed: [], waiting: ids }; },
+    runAxes: async (people) => { calls.push(["axes", people.length, people.filter((p) => p.general).length]); return { made: [], failed: [], general: Object.fromEntries(people.filter((p) => p.general).map((p) => [p.id, { axes: { initiative: 40 }, human: { speech: ["음"] } }])) }; },
+    runNsfw: async (people, o) => { calls.push(["nsfw", people.length, o]); return { byId: {}, failed: people.map((p) => ({ id: p.id, error: "검열: 모델이 거절했어요" })) }; },
+  };
+  const memory = { flow: { runtime: () => ({ wiki: { snapshot: () => scope }, settings: { snapshot: () => ({ sexualDesireEnabled: true, paraphiliaEnabled: true }) } }), tools: () => ({ importer: imp, busy: () => false }) },
+    switches: { currentChat: async () => ({ chaId: "c", chatId: "t" }) },
+    store: { getFolder: async () => structuredClone(folder), updateFolder: async (a, b, fn) => { fn(folder); return folder; } } };
+  await ensureProfiles(memory, { max: 4 });
+  assert.ok(calls.length <= 3, JSON.stringify(calls));
+  assert.deepEqual(calls.map((c) => c[0]), ["char", "axes", "nsfw"]);
+  assert.equal(calls[0][2].nsfw, false); assert.equal(calls[0][2].maxCalls, 1);
+  assert.equal(calls[2][2].part, "adult");
+  assert.ok(Object.keys(folder.nsfw).length >= 1 && Object.values(folder.nsfw).every((n) => n.human && !Object.keys(n.sexual ?? {}).length), "거절돼도 일반 칸은 저장");
+});

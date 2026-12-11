@@ -66,7 +66,8 @@ test("묶음 성격 지시문: nsfw 켜면 사람마다 nsfw 모양·규칙이 �
 test("채우기 대상: 성격은 있고 이 채팅 nsfw가 없는 인물만(성적 욕망 꺼둔 인물 제외)", () => {
   const scope = { documents: { a: { id: "a", type: "Character", title: "a" }, b: { id: "b", type: "Character", title: "b" }, c: { id: "c", type: "Character", title: "c" }, d: { id: "d", type: "Character", title: "d" } },
     people: { profiles: { a: {}, b: {}, d: { sexualDesireEnabled: false } } } };
-  assert.deepEqual(missingNsfw(scope, { b: {} }).map((x) => x.id), ["a"]);
+  assert.deepEqual(missingNsfw(scope, { b: { sexual: { eroticInterest: 50 } } }).map((x) => x.id), ["a"]);
+  assert.deepEqual(missingNsfw(scope, { b: { axes: { initiative: 40 }, human: { speech: ["음"] } } }).map((x) => x.id), ["a", "b"], "12-11 일반 칸만 있으면 성인 칸은 아직 없음");
   assert.match(profileText({ summary: "차분함", sexualDesire: { text: "기승위" } }), /성적 욕망: 기승위/);
 });
 
@@ -134,4 +135,14 @@ test("RP 주입: 채팅 성인 프로필이 아직 없어도 위키 성적 욕�
   const f = { wiki: { documents: { d1: { id: "d1", type: "Character", title: "민지" } }, people: { profiles: { d1: { sexualDesire: { text: "주도하는 걸 좋아한다" }, paraphilia: { text: "미확인" } } } } } };
   const t = nsfwSection(f, "민지가 웃었다");
   assert.match(t, /민지: 성적 욕망: 주도하는 걸 좋아한다/); assert.doesNotMatch(t, /이상성향/);
+});
+
+test("12-11 성인 호출 지시문엔 일반 칸(8성향·사람다움)이 없고, 일반 지시문엔 성적인 칸이 없다 · 장소 예시에 교실 없음", async () => {
+  const m = await import("../src/engine/nsfwprofile.js");
+  assert.ok(!/axes:|human \(everyday\)/.test(m.NSFW_ADULT_RULES) && /ext \(bed\)/.test(m.NSFW_ADULT_RULES));
+  assert.ok(!/sex|erogenous|bed/i.test(m.GENERAL_RULES + JSON.stringify(m.GENERAL_SHAPE)));
+  assert.ok(!/교실/.test(m.NSFW_RULES + m.NSFW_ADULT_RULES));
+  const merged = m.mergeNsfwPart({ axes: { initiative: 40 }, human: { speech: ["음"] }, sexual: {}, positions: [] }, m.normalizeNsfw({ sexual: { eroticInterest: 60 } }), "adult");
+  assert.equal(merged.axes.initiative, 40); assert.deepEqual(merged.human.speech, ["음"]); assert.equal(merged.sexual.eroticInterest, 60);
+  assert.ok(m.sceneHeated("그녀가 신음을 흘렸다") && !m.sceneHeated("둘은 시장에 갔다") && m.sceneHeated("", [65]));
 });
