@@ -62,6 +62,12 @@
   3. 시뮬에 큰 기억 블록(3.5k)·리스식 토큰 셈 넣어 다시 보기.
 - 미배포: f79f3e30 safeGet CSP(다음 배포 때 본체 2.4.22 + 장기기억 1.3.22).
 
+## [배포] 12-12 v2.4.22 + 장기기억 1.3.22 (fix/memory-block-cap)
+- 사용자 결정(12-12): 캐시 관련은 모델 이름과 관계없이 토글만 → data/gemtail appendModel = noPdf || isGen4 || !isGem3(Gemini 3 PDF가 실제로 붙을 때만 뺌). 로어북 칸 다시 넣기(cells)는 Gemini 4·이름 모름에서만(cellsFor, Claude·GPT 등 이름이 보이면 안 함). 캐시 PDF는 모델 판정 유지(못 읽는 모델에 보내면 요청이 망가짐).
+- #162(#156·#158 같은 사람 a8e66791, OpenRouter gemini-4-hydrogen, 맞춤·이어붙이기 켬): 매 턴 끝 약 9천 토큰 어긋남. 프리셋이 '내 말 → 59자 assistant 프리필 → 큰 user 지침'으로 끝나 다음 턴 프리필 자리에 답이 옴 → engine/appendledger prefillSeq·keepPost: 내 말 뒤에 assistant+user가 있으면 그 칸들을 역할·글자 그대로(pre:true) 기억해 다음 턴 그 말 뒤에 다시 넣음. 매 턴 같으면 안 함(고정 지침은 대화 앞으로 옮기는 예전 방식), 옮긴 지침과 겹치면 묶음째 뺌. 시뮬 30턴: 바뀌는 지침 캐시 1→28턴·비용 -68%, 고정 지침 비용 그대로. tests/prefill-post-1212. sim 옵션 afterPrefillRole·rows.sentArr.
+- 전체 시뮬 전후: 바뀐 18개 시나리오 모두 좋아짐(Gemini 2.5·Claude·GPT 캐시 평균 75→91~100%, 비용 -20~25%). plug161(이름 모름 플러그인)은 엄격 Gemini 4 규칙에서 끝 3.3k(대화 뒤 system 칸) 남음, system을 앞으로 모으는 연결이면 100%.
+- #161·#163 제보자는 유미 프로바이더(사용자 12-12) — 유미는 '[PM] 모델 (플랫폼)' 이름이라 Gemini 4로 읽혔을 수 있음 → #161 이어붙이기 꺼짐은 '설정 다 끔'일 가능성도. 이제 토글만 따르니 어느 쪽이든 켜짐. 다음 신고의 append.why로 확인.
+
 ## [커밋만 · 배포 필요] 12-11 콘솔 CSP 오류 (fix/memory-block-cap)
 - 증상: F12에 "Fetch API cannot load raw.githubusercontent.com/…/addons.json?t=… violates the document's Content Security Policy"가 계속 뜸(목록은 허브로 받아져 기능은 정상). 원인: safeGet이 브라우저 fetch로 먼저 직접 받는데 리스 플러그인 창 CSP가 막음 — 브라우저가 찍는 오류라 catch로 못 숨김.
 - 고침 data/safeget.js: 페이지 meta CSP(connect-src·default-src)를 읽어 막힌 주소면 직접 받기 건너뜀(cspAllows). 못 읽으면 TypeError로 막힌 사이트를 이번 실행 동안 기억(늦은 응답은 안 셈) → 최악 한 번만 찍힘. 시험 tests/safeget-csp-1211(3).

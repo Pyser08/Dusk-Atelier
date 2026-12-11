@@ -47,14 +47,15 @@ test("이어붙이기가 꺼진 이유: 설정 꺼짐 / Gemini 4가 아닌 모�
 });
 
 // 12-12 #161 고침: 플러그인 프로바이더 이름에 gemini가 없어도(🧁 [GPT] 메인), 기억 표식이 든 메인 요청 기록의 모델이 Gemini 4면 이어붙이기
-test("플러그인 이름이 Gemini가 아니어도 요청 기록 모델로 이어붙이기를 켠다", async () => {
+test("이어붙이기는 모델 이름과 관계없이 토글만 따른다(12-12 사용자 결정, #161)", async () => {
   const no = await run({ model: "pluginmodel:::🧁 [GPT] 메인", g4: true, postCells: 30, turns: 8, postPlain: true });
-  assert.match(no.stuck.offWhy ?? "", /모델 메인\(플러그인\)/, "기록이 없으면 예전처럼 꺼짐(이유는 남김)");
+  assert.equal(no.stuck.offWhy, undefined, "이름을 못 읽어도 켜짐");
+  assert.ok(no.slice(-3).every((r) => r.pct >= 85), no.map((r) => r.pct).join(" "));
   const yes = await run({ model: "pluginmodel:::🧁 [GPT] 메인", logModel: "gemini-4-carbon", g4: true, postCells: 30, turns: 8, postPlain: true });
   assert.equal(yes.stuck.offWhy, undefined);
   assert.ok(yes.slice(-3).every((r) => r.pct >= 85), yes.map((r) => r.pct).join(" "));
-  const gpt = await run({ model: "pluginmodel:::🧁 [GPT] 메인", logModel: "gpt-5", turns: 4 });
-  assert.match(gpt.stuck.offWhy ?? "모델", /모델/, "기록 모델이 Gemini가 아니면 그대로");
+  const off = await run({ model: "pluginmodel:::🧁 [GPT] 메인", turns: 4, append: false });
+  assert.match(off.stuck.offWhy ?? "", /설정 꺼짐/, "설정을 끄면 꺼짐");
 });
 
 import { cacheDiagOf } from "../src/data/cacheview.js";

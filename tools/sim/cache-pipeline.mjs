@@ -75,7 +75,7 @@ export async function run(sc) {
     const hooks = async (req) => {
     // 코어 훅(장기기억보다 먼저): 출력량 · 이야기 시간 · 주사위
     if (sc.prefill) req.push({ role: "assistant", content: "<thinking>" });
-    if (sc.afterPrefill) req.push({ role: "system", content: sc.afterPrefill(turn) });   // 프리필 뒤에 둔 지침(Gemini에선 user로 들어가 user로 끝남)
+    if (sc.afterPrefill) req.push({ role: sc.afterPrefillRole ?? "system", content: sc.afterPrefill(turn) });   // 프리필 뒤에 둔 지침(Gemini에선 user로 들어가 user로 끝남)
     if (sc.outlen !== false && !(sc.outlenOff && turn >= sc.outlenOff)) req = insertOutLen(req, { min: 1500, max: 3000 });
     if (sc.time !== false) req = insertTime(req, { date: `2026-01-${10 + (turn >> 2)}`, time: "10:00", place: "학교" });
     // 장기기억 리스너: 위키 → 기억(장기기억 훅 안에서 자르기·줄거리·기억 블록)
@@ -86,9 +86,9 @@ export async function run(sc) {
       return inj.finalRequest(out, "model"); };
     if (sc.aux) { const ax = await api.rep([{ role: "system", content: "기억 분석 지시" }, { role: "user", content: "분석해" }], "submodel"); await inj.finalRequest(ax, "submodel"); }
     if (sc.cachePoint) { req[0] = { ...req[0], cachePoint: true }; const la = req.findLastIndex((m) => m.role === "assistant"); if (la >= 0) req[la] = { ...req[la], cachePoint: true }; }   // 리스 프리셋 캐시 지점(Claude)
-    const raw = [...req, ...(sc.prefill ? [{ role: "assistant", content: "<thinking>" }] : []), ...(sc.afterPrefill ? [{ role: "system", content: sc.afterPrefill(turn) }] : [])];
+    const raw = [...req, ...(sc.prefill ? [{ role: "assistant", content: "<thinking>" }] : []), ...(sc.afterPrefill ? [{ role: sc.afterPrefillRole ?? "system", content: sc.afterPrefill(turn) }] : [])];
     let out = await hooks(req);
-    { const t = globalThis.__duskTrimDiag?.().at(-1); if (t && (t.moved || (t.learned && t.learned !== rows.lastLearned))) (rows.trimEv ??= []).push(`${turn}${t.moved ? "자름" : ""}${t.learned && t.learned !== rows.lastLearned ? `·배움${t.learned}` : ""}`); if (t?.learned) rows.lastLearned = t.learned; rows.blockTok = inj.lastRequest?.()?.manifest?.tokens ?? rows.blockTok; rows.sentTok = estTok(out.map((m) => typeof m.content === "string" ? m.content : "").join("\n")); }
+    { const t = globalThis.__duskTrimDiag?.().at(-1); if (t && (t.moved || (t.learned && t.learned !== rows.lastLearned))) (rows.trimEv ??= []).push(`${turn}${t.moved ? "자름" : ""}${t.learned && t.learned !== rows.lastLearned ? `·배움${t.learned}` : ""}`); if (t?.learned) rows.lastLearned = t.learned; rows.blockTok = inj.lastRequest?.()?.manifest?.tokens ?? rows.blockTok; rows.sentTok = estTok(out.map((m) => typeof m.content === "string" ? m.content : "").join("\n")); (rows.sentArr ??= []).push(rows.sentTok); }
     // 12-10 신고 #148: Gemini로 바꿨을 때 끝이 model이면 400. Dusk 없이 보낸 요청(raw)은 user로 끝나는데 Dusk를 거친 요청이 model로 끝나면 기록
     // 12-11 배치 검사: 대화 말 순서가 원래와 같고, 원래 글(Dusk가 넣은 글 빼고)이 빠지지 않았는지
     { const memoSeq = (l) => l.filter((m) => typeof m.memo === "string" && m.memo && m.memo !== "dusk-lore").map((m) => m.memo).join(",");

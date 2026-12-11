@@ -71,7 +71,7 @@ export function cacheBoxRow(ctx) {
 export function appendRow(idx, save) {
   const on = idx.settings?.inject?.appendCache !== false;
   return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "Gemini 4 캐시 이어붙이기"),
-    h("small", null, "Gemini 4는 지난 요청 전체가 이어질 때만 캐시돼요. 켜면 기억·위키 같은 Dusk 글을 그 턴 자리에 남겨 다음 요청이 앞 요청에 덧붙기만 하게 해요. 새로 생기거나 바뀐 줄만 더해요. 매 턴 똑같은 큰 프리셋 지침은 대화 앞으로 한 번만 옮겨요. Gemini 4 요청에만 적용되고, 프롬프트 순서가 바뀌어 답이 조금 달라질 수 있어요.")),
+    h("small", null, "Gemini 4는 지난 요청 전체가 이어질 때만 캐시돼요. 켜면 기억·위키 같은 Dusk 글을 그 턴 자리에 남겨 다음 요청이 앞 요청에 덧붙기만 하게 해요. 새로 생기거나 바뀐 줄만 더해요. 매 턴 똑같은 큰 프리셋 지침은 대화 앞으로 한 번만 옮겨요. 켜 두면 모델 이름과 관계없이 적용돼요(Gemini 3 PDF가 붙는 요청만 빼요). 프롬프트 순서가 바뀌어 답이 조금 달라질 수 있어요.")),
   switchEl(on, { label: "Gemini 4 캐시 이어붙이기", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.appendCache = v; }); } }));
 }
 
