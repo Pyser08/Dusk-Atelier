@@ -73,7 +73,7 @@ test("봇별로 저장해 새로고침 뒤 새 채팅에도 쓰고, 다른 봇�
   const saved = kv.get("dusk-cache-fixed"); assert.ok(saved && !saved.includes("규규")); assert.equal(Object.keys(JSON.parse(saved)["봇"]).length, SYS.length);
   g = mk(); assert.equal(await front(g, "봇|방2", 2), true); assert.equal(await front(g, "다른봇|방1", 2), false);
 });
-test("설정 '고정 지침 앞으로': 끄면 제자리(지문도 안 씀), 여러 번 껐다 켜도 다시 켜면 옮긴다", () => {
+test("설정 '학습식 유동 지침': 끄면 제자리(지문도 안 씀), 여러 번 껐다 켜도 다시 켜면 옮긴다", () => {
   const L = createLedger(); L.known = new Set(SYS.map((m) => staticKey(m.content)));
   const at = (t, fixedFront) => { const r = appendLedger(sysReq(t, SYS), L, { fixedFront }).messages; return r.findIndex((m) => m.content === SYS[0].content) < r.findIndex((m) => m.content === "첫 인사"); };
   let t = 2; assert.ok(!at(t++, false));
