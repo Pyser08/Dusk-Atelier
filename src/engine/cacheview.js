@@ -57,6 +57,9 @@ export function verdict(r, x) {
   if (H && x.hoist.kind?.startsWith("모은 system")) return ["hoist", `앞으로 모인 system 글이 바뀌었어요(${where}). ${r.newVol ? `바뀐 글 ${r.newVol}개를 기억해 이번부터 뒤로 보내요. 앞 요청에 들어 있던 자리라 이번 한 번은 낮을 수 있어요` : "이 글은 옮기지 못했어요"}`];
   if (r.gap > 5 * 60e3) return ["time", `약 ${n(same)}토큰이 같은데 덜 캐시됐어요. 앞 요청과 ${Math.round(r.gap / 60e3)}분 떨어져 사라졌을 수 있어요`];
   if (hs != null && hs < min) return ["hoist", `보낸 순서로는 약 ${n(same)}토큰이 같지만, 업체가 system을 앞으로 모은다면 약 ${n(hs)}토큰뿐이에요 → 매 턴 바뀌는 system 글(${x.hoist.where})이 원인일 수 있어요`];
+  // 12-12 #164: system을 앞으로 모으는 건 추정이다. 모으지 않고 보낸 순서대로 처리한다면 대화 뒤 system 지침이 남아 Gemini 4 캐시가 0이 된다 → '서버 쪽'으로 단정하지 않는다
+  const sentRest = H && isGen4(r.model) && Number.isFinite(x.diff.restRatio) ? Math.round(x.diff.restRatio * r.input) : 0;
+  if (sentRest > GEN4_SLACK) return ["gen4sys", `약 ${n(same)}토큰이 앞 요청과 같은데 ${n(r.cached)}토큰만 캐시됐어요. 보낸 순서로 보면 직전 요청 중 갈라진 뒤 약 ${n(sentRest)}토큰이 남아요(끝 약 ${n(GEN4_SLACK)}토큰까지만 봐줘요) → 프리셋·로어북이 대화 뒤에 두는 지침 글이 원인일 수 있어요. 서버 쪽 문제인지는 이 기록만으로 알 수 없어요`];
   return ["model", `약 ${n(same)}토큰이 앞 요청과 같은데 ${n(r.cached)}토큰만 캐시됐어요 → 보낸 글은 이어졌으니 서버 쪽일 가능성이 커요: API 키를 여러 개 돌려 쓰기(캐시는 키마다 따로), 제공자·지역이 바뀜, 자동 캐시는 보장이 아님`];
 }
 export const GEN4_SLACK = 2050;

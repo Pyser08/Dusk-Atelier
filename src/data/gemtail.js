@@ -274,9 +274,11 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       const { body, at: _at, ...out } = r;
       if (r.input > 0) {
         const p = parseRequest(body), hist = (st.hist ??= []);
-        out.diff = diffParsed(hist.at(-1)?.p, p); out.hoist = diffHoisted(hist.at(-1)?.p, p); out.layout = layoutOf(p); try { out.brk = breakMap(hist.at(-1)?.p, p); } catch { out.brk = null; }
-        out.prevProvider = hist.at(-1)?.provider ?? "";
-        out.older = hist.slice(0, -1).map((h) => ({ ago: sentAt - h.at, d: diffParsed(h.p, p) })).filter((x) => x.d).map((x) => ({ ago: x.ago, ratio: x.d.ratio, tokRatio: x.d.tokRatio }));
+        // 12-12 #164: 같은 응답을 두 번 읽으면(응답 중 먼저 읽기 + 끝난 뒤 읽기) 방금 넣은 자기 자신과 비교해 '앞 요청과 100% 같은데 0토큰 → 서버 쪽'으로 잘못 판정했다 → 이번 요청은 빼고 비교
+        const past = hist.filter((h) => h.at !== sentAt), before = past.at(-1);
+        out.diff = diffParsed(before?.p, p); out.hoist = diffHoisted(before?.p, p); out.layout = layoutOf(p); try { out.brk = breakMap(before?.p, p); } catch { out.brk = null; }
+        out.prevProvider = before?.provider ?? "";
+        out.older = past.slice(0, -1).map((h) => ({ ago: sentAt - h.at, d: diffParsed(h.p, p) })).filter((x) => x.d).map((x) => ({ ago: x.ago, ratio: x.d.ratio, tokRatio: x.d.tokRatio }));
         if (p && hist.at(-1)?.at !== sentAt) { hist.push({ at: sentAt, p, provider: r.info?.provider ?? "" }); if (hist.length > 4) hist.shift(); }
       }
       return out;
