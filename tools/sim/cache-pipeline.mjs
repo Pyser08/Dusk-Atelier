@@ -25,7 +25,7 @@ export async function run(sc) {
   if (sc.seedVolPreset) kv.set("dusk-cache-volatile", JSON.stringify({ c: [headKey("PRESET 시스템 프롬프트 " + "규칙 ".repeat(400))] }));
   let api = mkApi(), store = createMemoryStore(api), inj = createMemoryInjector(api, { store }); await inj.start(); inj.setFinal(true); if (sc.fitOff) inj.gemTail.setFit(false);
   const stuck = []; inj.gemTail.setOnSent((x) => { if (x.append?.postStuck) stuck.push(x.n); if (x.append) stuck.offWhy = !x.append.on && x.append.why ? x.append.why : undefined; });
-  await store.updateIndex((i) => { Object.assign(i.settings.inject, { trimOld: !sc.trimOff, trimLimit: sc.limit ?? 120000, geminiPdf: !!sc.pdf, appendCache: sc.append !== false, liftPost: sc.liftPost === true, fixedFront: sc.fixedFront !== false, ...(sc.injPos ? { position: sc.injPos } : {}) }); });
+  await store.updateIndex((i) => { Object.assign(i.settings.inject, { trimOld: !sc.trimOff, trimLimit: sc.limit ?? 120000, geminiPdf: !!sc.pdf, appendCache: sc.append !== false, liftPost: sc.liftPost === true, fixedFront: sc.fixedFront !== false, ...(sc.inject ?? {}), ...(sc.injPos ? { position: sc.injPos } : {}) }); });
   const view = (list) => { const L = list.map((m) => `${m.role}:${typeof m.content === "string" ? m.content : JSON.stringify(m.content)}`); if (!sc.hoist) return L.join("\n§\n"); return "SYS:" + list.filter((m) => m.role === "system").map((m) => m.content).join("\n") + "\n§\n" + L.filter((x) => !x.startsWith("system:")).join("\n§\n"); };
   const prevs = [null, null], prevPcts = [null, null]; let prev = null, prevPct = null; const rows = [];
   for (let turn = 1; turn <= (sc.turns ?? 16); turn++) {
@@ -50,6 +50,7 @@ export async function run(sc) {
     await store.updateFolder("c", chat.id, (f) => { f.cursor = { at: Math.max(-1, chat.message.length - 2 - (sc.lag ?? 0)) };
       f.people ??= {}; f.people["미나"] = { name: "미나", ctx: "always", records: Array.from({ length: sc.churn ? 40 : Math.min(turn, 12) }, (_, k) => ({ id: "r" + k, at: k * 2, kind: "A", text: `미나 기록 ${k} ${ev.memChange && k === 0 ? "고침" : ""}${sc.churn ? ` 상태 ${sc.heavy ? turn : 0}-${k} ` + "세부 ".repeat(30) : ""}`, imp: 3 })) };
       f.scenes = Array.from({ length: Math.floor(chat.message.length / 4) }, (_, k) => ({ id: "s" + k, at: k * 4 + 3, sum: `장면 ${k} 요약${ev.sceneEdit && k === 0 ? " 고침" : ""}`, facts: [], who: ["미나"] })); });
+    if (sc.folder) await store.updateFolder("c", chat.id, (f) => sc.folder(f, turn));   // 다른 시뮬이 기억 폴더를 채움(arc-cache.mjs)
     // 리스가 만드는 요청: 프리셋 system + (로어북) + 대화(memo) + 끝 지침
     let req = [{ role: "system", content: "PRESET 시스템 프롬프트 " + "규칙 ".repeat(sc.presetRep ?? 400) + "\n" }];
     if (sc.bigToggle && turn >= sc.bigToggle) req.push({ role: "system", content: "토글 켠 프리셋 모듈 " + "추가 규칙 ".repeat(400) });
@@ -120,7 +121,7 @@ export async function run(sc) {
       // Gemini 4: 직전 요청 전체가 앞부분이어야(끝 약 2,050토큰만 봐줌) — 넘으면 캐시 0
       const mdlNow = (sc.oneOff === turn - 1 ? sc.model2 : sc.switchAt && turn - 1 >= sc.switchAt ? sc.model2 : sc.model) ?? "";
       const tailTok = estTok(prev.slice(k)), g4miss = (/gemini-4/.test(mdlNow) || sc.g4) && tailTok > 2050 && turn > 2 && !ev.expect;
-      const brk = (prevPct != null && pct < prevPct - 12 && !ev.expect) || g4miss; rows.push({ turn, pct, brk, g4miss, tailTok, at: v.slice(Math.max(0, k - 40), k + 60).replace(/\n/g, "⏎") }); prevPct = ev.expect ? null : pct; }
+      const brk = (prevPct != null && pct < prevPct - 12 && !ev.expect) || g4miss; rows.push({ turn, pct, brk, g4miss, tailTok, newTok: estTok(v.slice(k)), hitTok: estTok(v.slice(0, k)), allTok: estTok(v), at: v.slice(Math.max(0, k - 40), k + 60).replace(/\n/g, "⏎") }); prevPct = ev.expect ? null : pct; }
     prev = v;
     const reply = { role: "char", data: `응답 ${turn}: ${long(turn)}${NL}`, chatId: "a" + turn, generationInfo: { model: (sc.claudeAt && turn >= sc.claudeAt[0] && turn <= sc.claudeAt[1] ? "claude-sonnet-4.5" : sc.oneOff === turn ? sc.model2 : sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview" } };
     if (ev.cont) { const l = chat.message.at(-1); chat.message[chat.message.length - 1] = { ...l, data: l.data + ` 이어서 ${turn}: ` + long(turn, 10) }; }   // 12-10 이어쓰기: 마지막 응답 뒤로 이어 씀

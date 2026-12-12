@@ -16,13 +16,13 @@ export function stripWikiEdits(wiki) {
 function wikiInvalid(folder) { if (!folder?.wiki) return ""; try { normalizeWikiScope(folder.wiki); return ""; } catch (e) { return `인물 위키 규칙에 맞지 않아 저장하지 않았어요: ${e?.message ?? e}`; } }
 
 // ── 칸 이름표 ──
-const SYSTEM = new Set(["v", "chaId", "chatId", "botName", "chatName", "chatIndex", "cursor", "undo", "revision", "writerReceipts", "bodySnaps", "failedBackfill", "automation", "tempSeq", "tomb", "provenance", "runs", "push", "done", "error", "modifiedAt", "size", "emoConv", "filter", "history", "sets", "order", "idx", "uid", "mode", "on", "tpl", "editAll"]);
+const SYSTEM = new Set(["v", "chaId", "chatId", "botName", "chatName", "chatIndex", "cursor", "undo", "revision", "writerReceipts", "bodySnaps", "failedBackfill", "automation", "tempSeq", "tomb", "provenance", "runs", "push", "done", "error", "modifiedAt", "size", "emoConv", "filter", "history", "sets", "order", "idx", "uid", "mode", "on", "tpl", "editAll", "grain"]);
 // 안을 펴서 칸 여러 개로 보이는 묶음(값이 칸들의 모음인 것)
 const CONTAINERS = new Set(["extra", "wiki", "life", "nsfw", "romance"]);
 export const CAT_LABEL = {
   scenes: "장면", "people.records": "인물별 한 일·한 말", people: "인물 목록·이름", emo: "감정", exp: "기대 차이", talk: "호칭·말투", faces: "표정·버릇",
   bonds: "둘만의 추억", rifts: "갈등", beliefs: "오해", lovers: "애인", open: "열린 항목", rels: "관계 변화", tlUser: "직접 적은 전환점",
-  gauge: "게이지", drive: "성욕·끌림", hints: "기록 힌트", longTermPatterns: "오래 가는 패턴", userCycle: "주기(나)", ignore: "무시 목록",
+  gauge: "게이지", drive: "성욕·끌림", arc: "좌절·전환점", ripples: "사건의 여파", routine: "인물의 하루", hints: "기록 힌트", longTermPatterns: "오래 가는 패턴", userCycle: "주기(나)", ignore: "무시 목록",
   identityRedirects: "이름 합치기", userAliases: "나의 다른 이름", persona: "페르소나", userAdult: "나의 성인 정보", adultLore: "성인 로어", meDoc: "나 위키 문서",
   positions: "체위", zones: "성감대", intim: "친밀도", lore: "로어", members: "구성원", personas: "지난 페르소나", faces2: "표정",
   "wiki.documents": "인물 위키 문서", "extra.ties": "관계 종류", "extra.goals": "목표", "extra.rumors": "소문", "extra.cal": "달력", "extra.marks": "몸 흔적", "extra.status": "상태이상",
@@ -31,9 +31,9 @@ export const CAT_LABEL = {
 };
 export const CAT_GROUP = (key) => {
   const k = key.split(".")[0];
-  if (["scenes", "open", "rels", "tlUser", "hints"].includes(k)) return "이야기";
+  if (["scenes", "open", "rels", "tlUser", "hints", "ripples", "routine"].includes(k)) return "이야기";
   if (["people", "talk", "faces", "lovers", "identityRedirects", "userAliases", "persona", "personas", "members"].includes(k) || key === "extra.ties") return "인물";
-  if (["emo", "exp", "bonds", "rifts", "beliefs", "longTermPatterns", "romance"].includes(k)) return "마음";
+  if (["emo", "exp", "bonds", "rifts", "beliefs", "longTermPatterns", "romance", "arc"].includes(k)) return "마음";
   if (["gauge", "drive", "intim"].includes(k)) return "수치";
   if (["life", "nsfw", "userCycle", "userAdult", "adultLore", "positions", "zones"].includes(k)) return "몸과 마음";
   if (k === "extra") return "세계·추가 정보";

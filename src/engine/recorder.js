@@ -9,6 +9,9 @@ import { refusalText, blockedError, isCensored, censorMessage } from "./refusal.
 //         같은 결과로 Dusk 기록(장면·인물·관계·떡밥·감정)도 만든다.
 // 저장 형식은 바뀌지 않는다(리수폿 위키·Dusk 폴더 둘 다 예전 그대로).
 import { plusStage1 } from "./storyplus.js";
+import { ARC_STAGE1, ARC_KINDS } from "./arc.js";
+import { ROUTINE_STAGE1, ROUTINE_KINDS } from "./routine.js";
+import { RIPPLE_STAGE1, RIPPLE_KINDS } from "./ripple.js";
 import { TEMP_RULE, hasTempName } from "./temprule.js";
 import { sideEntries } from "./memorytrust.js";
 import { sameKoreanPerson, koGivenName } from "./namekr.js";
@@ -344,7 +347,7 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   const fold = (raw) => foldUserNames(plainLines(raw), run.userNames, { taken, explicit: run.userExplicit ?? [] });
   const openItems = dusk?.openItems ?? [], openIds = new Set(openItems.map((x) => String(x.id)));
   const key = nk(source).slice(0, 4000);
-  const ckey = key + (cycle ? "|cycle" + (userWoman ? "-u" : "") : "") + (nsfw ? "|nsfw" : "") + "|human|tie" + (world ? "|world" : "") + (status ? "|status" : "") + (outfit ? "|outfit" : "") + (weather ? "|weather" : "") + (race ? "|race" : "") + (nsfw && isHotText([run.user, source].join("\n")) ? "|hot" : "") + (plus ? "|plus:" + [plus.behind, plus.goalAct, plus.human2].join(",") : "");
+  const ckey = key + (cycle ? "|cycle" + (userWoman ? "-u" : "") : "") + (nsfw ? "|nsfw" : "") + "|human|tie" + (world ? "|world" : "") + (status ? "|status" : "") + (outfit ? "|outfit" : "") + (weather ? "|weather" : "") + (race ? "|race" : "") + (nsfw && isHotText([run.user, source].join("\n")) ? "|hot" : "") + (plus ? "|plus:" + [plus.behind, plus.goalAct, plus.human2, plus.arc, plus.ripple, plus.routine].join(",") : "");
   // 2.2.30 보조 토큰 절약: 성적인 장면이 아니면 성인 줄은 욕구·피로·잠(매 턴 필요)만 묻고 나머지(체위·약점·흔적 등 10여 줄)는 뺀다.
   // 바뀌는 부분(성인 줄)은 맨 뒤에 둬서 앞부분 지침이 매번 같게 — 모델 제공사의 프롬프트 캐시가 먹는다.
   const hot = nsfw && isHotText([run.user, source].join("\n"));
@@ -357,7 +360,8 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   const extra = single ? genText : cycleText + genText + nsfwText;
   // 2.4.0 퍼스널 컬러: 색이 아직 없는 인물(이번 글에 나온 사람만) — 처음 보는 인물도 같이 정한다. colored(색 있는 이름 키 목록)를 넘겼을 때만
   // 2.4.0 새 기능 줄(뒷이야기·다음 행동·사람다움 …): 켠 것만. '세계 탭'이 꺼져 있으면 목표 줄도 여기서
-  const plusLines = plus ? plusStage1(plus, { goalLine: !world }) : "";
+  // 일과 줄은 좌절·전환점 안내보다 앞에 둔다(12-12 실험: 뒤에 붙였더니 목숨 구걸 장면을 broken으로 적는 일이 32번 중 0 → 12번)
+  const plusLines = plus ? plusStage1(plus, { goalLine: !world }) + (plus.routine ? "\n" + ROUTINE_STAGE1 : "") + (plus.arc || plus.ripple ? "\n\nLasting impact lines (most replies have none, but never skip one that happened):\n" + [plus.arc && ARC_STAGE1, plus.ripple && RIPPLE_STAGE1].filter(Boolean).join("\n") : "") : "";
   const noColor = Array.isArray(colored) ? known.filter((k) => !/^\{\{user\}\}$/i.test(k.name) && !colored.includes(nk(k.name))).map((k) => k.name).slice(0, 6) : null;   // 0.3.22 소문·목표·세계 문서는 설정 ‘세계 탭’(기본 꺼짐)   // 성인 항목이면 장면 판단 줄도(Erosync 장면 판단 대신, 추가 호출 없음)
   const noRace = race && Array.isArray(raced) ? known.filter((k) => !/^\{\{user\}\}$/i.test(k.name) && !raced.includes(exNk(k.name))).map((k) => k.name).slice(0, 8) : null;   // 12-06 종족이 아직 없는 인물
   // 신고 #81 중요 인물(인물 위키의 ‘⭐ 중요 인물’): 로어북 인물처럼 강조한다 — 이번 글에 이름이 나오면 1단계가 빠뜨려도 묻고,
@@ -449,7 +453,8 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
       // addon-rebuild: women| 줄이 있었는지 — 없으면 '모델이 월경 줄을 빠뜨림', 있으면 '여성이 없다고 보고'로 구분한다
       if (cycle && !single) { got.cycle = cycleFrom(raw, known, Math.random, { user: userWoman }); got.cycleDeclared = /(^|\n)\s*(?:[-*•>]+\s*)?women\s*[|｜¦]/i.test(String(raw ?? "")) || got.cycle.length > 0; }
       got.human = humanFrom(raw, known, HUMAN_TRAITS);
-      got.extra = extraFrom(raw, (n) => canonName(String(n ?? "").trim(), known) || String(n ?? "").trim(), { marks: nsfw && !single, world, goals: !!plus && plus.goalAct !== "off", status, outfit, weather, cohabit: cycle && !single, race });
+      got.extra = extraFrom(raw, (n) => canonName(String(n ?? "").trim(), known) || String(n ?? "").trim(), { marks: nsfw && !single, world, goals: !!plus && plus.goalAct !== "off", status, outfit, weather, cohabit: cycle && !single, race, arc: !!plus?.arc, ripple: !!plus?.ripple, routine: !!plus?.routine });
+      got.extra = got.extra.filter((r) => !(ARC_KINDS.has(r.kind) || RIPPLE_KINDS.has(r.kind) || ROUTINE_KINDS.has(r.kind)) || !!exactQuote(r.q, source));   // 본문 인용이 없는 좌절·전환점·여파·일과는 버린다(지어낸 변화 방지)
       if (nsfw && !single) { got.nsfw = nsfwFrom(raw, known); got.drive = driveFrom(raw, (n) => { const c = canonName(String(n ?? "").trim(), known); return c && c !== "{{user}}" ? c : (/\{\{user\}\}/i.test(String(n)) ? "{{user}}" : ""); }); }
       return got.scene || got.people.length ? got : null;
     };   // 2.2.8: 짧은 지침 재시도에도 월경 줄(빠지면 그 턴만 월경 보고가 비었다)

@@ -1,3 +1,14 @@
+## [배포 v2.4.29 + 장기기억 1.4.0] 12-12 사건이 사람을 바꾸고 세계가 굴러가는 기능 6개 (사용자 결정: 모두 기본 켜짐)
+- 구조·저장 칸·캐시 규칙은 `addons/memory/FEATURES.md` 끝 절. 엔진 arc·grain·ripple·routine·chance·daygap.js, 주입은 data/memoryinject.js.
+- 새 저장 칸: folder.arc·ripples·routine(bodysnap으로 리롤 되돌림)·grain. 옛 기록에는 없어도 되고, 옮기기 작업 없음.
+- 기록 지침 순서: `routine` 줄은 좌절 안내보다 앞(뒤에 두면 '목숨 구걸'을 broken으로 적는 일이 늘었음).
+- 측정(gemini-3-flash-preview, 고정 장면): 기록 장면별 8/8 이상, 호출 응답당 2.00(켬·끔 같음), 첫 장면 다양성 1.1 → 3.5/10. 캐시는 시뮬(`tools/sim/arc-cache.mjs`)만, 새로 깨진 턴 없음. 실제 Gemini 캐시·긴 채팅·다른 모델 미측정.
+- 화면 시험 `tests/e2e/run-living.mjs`. `run-memextra.mjs`의 장면 상태창 8개 실패는 v2.4.28에도 있던 것(원인 미확인).
+- 남은 일
+  - [ ] 반응이 과해지는 장면(재상 2/10, 성기사 3/10) 후기 보고 다듬기
+  - [ ] 다음 후보: 세력의 움직임 → 소문의 이동(사용자 후기 뒤 결정)
+- 유료 모델 실험(OpenRouter)은 사용자가 허락할 때만(12-12 사용자 지시).
+
 ## [만듦 · v2.4.28 + 장기기억 1.3.28] 12-12 캐시 결과 모아 보기 (사용자 결정: 다음 버전에서 동의를 물음)
 - 요약 규칙 engine/cachestats.js 하나를 신고 도구와 플러그인이 같이 씀. '이어져야 할 턴' = 세 번째 요청부터·앞 턴과 5분 안·5천 토큰 이상·안 잘림·PDF 아님, 그중 30% 미만이 '깨짐'.
 - `node tools/cache-reports.mjs [--by-report]`: 허브의 버그 신고를 버전별로 모음(DUSK_HUB_TOKEN 필요, 값은 출력·저장 안 함). 문제 있는 사람만 모인 자료.

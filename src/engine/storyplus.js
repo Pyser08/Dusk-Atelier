@@ -24,6 +24,9 @@ export function plusOpts(inj = {}) {
     diceLevel: ["weak", "normal", "strong"].includes(inj.diceLevel) ? inj.diceLevel : "normal",
     conflict: ["character", "fix", "keep", "ask"].includes(inj.conflict) ? inj.conflict : "character",
     human2: inj.human2 !== false,
+    arc: inj.arc !== false,
+    ripple: inj.ripple !== false,
+    routine: inj.routine !== false,
     caps: { goals: clamp(inj.plusCaps?.goals, 0, 6) ?? 2, hints: clamp(inj.plusCaps?.hints, 0, 8) ?? 3, conflicts: clamp(inj.plusCaps?.conflicts, 0, 5) ?? 2 },
   };
 }
