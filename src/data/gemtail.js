@@ -14,7 +14,7 @@ import { appendLedger, staticKey, createLedger, isGen4, ledgerToJSON, ledgerFrom
 import { moveDrift, createDrift, driftToJSON, driftFromJSON, chatHead } from "./driftstatic.js";
 // 표식(chatId) 없는 대화 말만 모아 둔다(표식 있는 말은 이미 대화로 걸러짐) — 대화 원문 첫머리
 const chatHeadsOf = (chat) => { const l = Array.isArray(chat?.message) ? chat.message : []; const out = new Set(); for (const m of l) if (!(typeof m?.chatId === "string" && m.chatId)) { const h = chatHead(m?.data); if (h.length >= 8) out.add(h); } return out; };
-import { REVIVE_RUN, KNOWN_HIT, KNOWN_STAY, MIN_LINES, lostCount, reviveUsers, holdSent, heldToJSON, heldFromJSON, promptPrint, printHit } from "../engine/revive.js";   // 신고 #169
+import { BATCH, REVIVE_RUN, KNOWN_HIT, KNOWN_STAY, MIN_LINES, lostCount, reviveUsers, holdSent, heldToJSON, heldFromJSON, promptPrint, printHit } from "../engine/revive.js";   // 신고 #169
 import { isGem3 } from "../engine/gempdf.js";
 import { createGemPdf } from "./gempdf.js";
 const WAIT = 1500, FRESH = 3 * 60e3, SLACK = 1000;
@@ -64,8 +64,8 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   // 신고 #169(사용자 결정): 내 말을 지우거나 바꾸는 프롬프트의 지문(글 없음). 같은 프롬프트면 새 채팅·다른 봇에서도 처음부터 되살린다
   const REVIVE = "dusk-cache-revive", PMAX = 20; let prints = [];
   const savePrints = () => Promise.resolve(api.pluginStorage?.setItem?.(REVIVE, JSON.stringify({ v: 1, p: prints }))).catch((e) => log("되살리기 지문 저장 실패", e?.message ?? e));
-  function revive(st, list, chat, key, botTexts) {
-    const R = (st.revive ??= { on: false, run: 0, l: null, held: new Map() }); R.n = R.ai = 0; R.began = false;
+  function revive(st, list, chat, key, botTexts, cold = false) {
+    const R = (st.revive ??= { on: false, run: 0, l: null, held: new Map() }); R.gone ??= new Set(); R.n = R.ai = R.drop = 0; R.began = false;
     const print = promptPrint(list, botTexts), enough = print.length >= MIN_LINES;
     if (R.on && R.l && enough && printHit(R.l, print) < KNOWN_STAY) { R.on = false; R.run = 0; R.l = null; log("프롬프트가 바뀌어 내 말 되살리기를 멈춤", key); }
     if (!R.on && enough) { const hit = prints.find((p) => printHit(p.l, print) >= KNOWN_HIT); if (hit) {
@@ -77,7 +77,13 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       if (R.run >= REVIVE_RUN) { R.on = R.began = true; R.l = enough ? print : null; if (enough) { prints = [...prints, { at: now(), bot: key.split("|")[0], l: print }].slice(-PMAX); savePrints(); } log("프롬프트가 지난 글을 빼거나 바꿔 되살리기 시작", key); }
     }
     R.turn = turn; if (!R.on) return list;
-    const v = reviveUsers(list, chat, R.held); R.n = v.n; R.ai = v.bots.length; st.kept ??= new Set(); for (const k of v.bots) st.kept.add(k); return v.messages;   // kept: 새로고침 뒤에도 되돌릴 응답 글을 저장
+    if (R.gone.size) { const raw = new Set(chat.message.map((m) => m?.chatId)), inReq = new Set(list.map((c) => c?.memo)); for (const k of [...R.gone]) if (!raw.has(k) || inReq.has(k)) R.gone.delete(k); }
+    const v = reviveUsers(list, chat, R.held, R.gone);
+    if (v.ids.length >= BATCH || (cold && v.ids.length)) {   // 모인 글을 프롬프트 뜻대로 한 번에 적용(캐시가 이미 식은 턴이면 개수와 관계없이)
+      for (const k of v.ids) { st.sentMap.delete(k); st.kept?.delete(k); } for (const k of v.lost) R.gone.add(k);
+      R.drop = v.ids.length; return list;
+    }
+    R.n = v.n; R.ai = v.bots.length; st.kept ??= new Set(); for (const k of v.bots) st.kept.add(k); return v.messages;   // kept: 새로고침 뒤에도 되돌릴 응답 글을 저장
   }
   // 12-12 고정 지침 지문(글 없음)을 봇별로: { 봇: { 지문: 바뀐 횟수 } }. 옮긴 뒤 두 번 사라지면 뺀다(켜졌다 꺼지는 로어북). 프리셋을 바꾸면 지문이 달라 저절로 새로 배운다
   const FIXED = "dusk-cache-fixed", FMAX = 80, FBOTS = 60; let fixed = null, fixedTimer = null;
@@ -99,7 +105,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     const e = (await loadSaved())[key]; if (!e) return;
     const m = sentFromJSON(e.sent); st.sentMap ??= new Map(); for (const [k, v] of m) if (!st.sentMap.has(k)) st.sentMap.set(k, v);   // track이 먼저 기록했으면 그쪽 우선
     st.kept = new Set([...(st.kept ?? []), ...(e.kept ?? [])]);
-    if (e.revive && !st.revive) st.revive = { on: e.revive.on === true, run: Number(e.revive.run) || 0, l: Array.isArray(e.revive.l) ? e.revive.l : null, turn: e.revive.turn ?? "", held: heldFromJSON(e.revive.held, m) };
+    if (e.revive && !st.revive) st.revive = { on: e.revive.on === true, run: Number(e.revive.run) || 0, l: Array.isArray(e.revive.l) ? e.revive.l : null, turn: e.revive.turn ?? "", held: heldFromJSON(e.revive.held, m), gone: new Set(Array.isArray(e.revive.gone) ? e.revive.gone : []) };
     if (e.drift && !st.drift) st.drift = driftFromJSON(e.drift);
     if (e.ledger && !st.ledger) { st.ledger = ledgerFromJSON(e.ledger) ?? undefined; st.savedAt = Number(e.at) || 0; }
     if (st.gemini === null && typeof e.gemini === "boolean") { st.gemini = e.gemini; st.model = e.model || st.model; if (typeof e.native === "boolean") st.native ??= e.native; if (typeof e.router === "boolean") st.router ??= e.router; }
@@ -110,7 +116,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     clearTimeout(sTimers.get(key)); sTimers.set(key, setTimeout(() => { sTimers.delete(key); sChain = sChain.then(async () => {
       try {
         const all = await loadSaved(); delete all[key];
-        all[key] = { at: now(), gemini: st.gemini, native: st.native ?? null, router: st.router ?? null, model: st.model ?? "", ...(st.pdfBlocked ? { pdfBlocked: 1, pdfModel: st.model ?? "", pdfBlockedAt: st.pdfBlockedAt ?? now(), pdfBlockWhy: st.pdfBlockWhy ?? "" } : {}), ledger: st.ledger ? ledgerToJSON(st.ledger) : null, drift: driftToJSON(st.drift), ...(st.revive?.on || st.revive?.run ? { revive: { on: st.revive.on, run: st.revive.run, l: st.revive.l, turn: st.revive.turn, held: heldToJSON(st.revive.held) } } : {}), sent: sentToJSON(st.sentMap ?? new Map(), st.kept, st.revive?.on ? 24 : 8), kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
+        all[key] = { at: now(), gemini: st.gemini, native: st.native ?? null, router: st.router ?? null, model: st.model ?? "", ...(st.pdfBlocked ? { pdfBlocked: 1, pdfModel: st.model ?? "", pdfBlockedAt: st.pdfBlockedAt ?? now(), pdfBlockWhy: st.pdfBlockWhy ?? "" } : {}), ledger: st.ledger ? ledgerToJSON(st.ledger) : null, drift: driftToJSON(st.drift), ...(st.revive?.on || st.revive?.run ? { revive: { on: st.revive.on, run: st.revive.run, l: st.revive.l, turn: st.revive.turn, held: heldToJSON(st.revive.held), gone: [...(st.revive.gone ?? [])] } } : {}), sent: sentToJSON(st.sentMap ?? new Map(), st.kept, st.revive?.on ? 24 : 8), kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
         let keys = Object.keys(all).sort((a, b) => (all[a].at ?? 0) - (all[b].at ?? 0)); while (keys.length > SMAX) delete all[keys.shift()];
         let text = JSON.stringify({ v: 1, chats: all });
         while (text.length > SCAP && keys.length > 1) { delete all[keys.shift()]; text = JSON.stringify({ v: 1, chats: all }); }
@@ -154,13 +160,13 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       for (const cm of Array.isArray(chat?.message) ? chat.message : []) { const id = cm?.chatId; if (typeof id !== "string" || !id) continue; seen.add(id); const h = rawHash(String(cm.data ?? ""));
         if (raw.has(id) && raw.get(id) !== h) { st.sentMap.delete(id); st.kept?.delete(id); } raw.set(id, h); }
       if (raw.size > 2000) for (const id of [...raw.keys()]) if (!seen.has(id)) raw.delete(id); }
-    if (fit && append && appendModel(st, noPdf)) list = revive(st, list, chat, String(key), botTexts);   // 신고 #169: 이어붙이기를 쓸 때만
+    if (fit && append && appendModel(st, noPdf)) list = revive(st, list, chat, String(key), botTexts, cold);   // 신고 #169: 이어붙이기를 쓸 때만
     return () => { const k = keepSent(list, st.sentMap); st.kept ??= new Set(); for (const m of k.keys ?? []) st.kept.add(m); st.liftWhy = k.kept ? `보낸 글 유지 ${k.kept}개` : "";
       st.wiki ??= { sig: "", run: 0 }; st.wikiKept = append && appendModel(st, noPdf) ? false : wikiStay(k.messages, st.wiki, cold || !last) && wikiBeforeChat(k.messages);   // 12-10: 대화 뒤 위키는 제자리에 둬도 얻는 게 없고, system 글을 맨 앞으로 모으는 연결에선 시스템 프롬프트에 붙었다 떨어지며 통째로 깼다   // 12-06 Gemini 4 이어붙이기: 옮긴 글은 이미 앞 블럭과 겹치는 줄이 빠져 공짜 — 제자리로 되돌리면 그 턴 캐시만 깨진다
       const r = { messages: fitGemini(shiftVolatile(moveDrift(k.messages, st.drift ??= createDrift(), { chatHeads: chatHeadsOf(chat) }), st.vol), { keepWiki: st.wikiKept }) };   // 12-11 깊이 고정 블록이 밀리는 자리
       // Gemini 4: Dusk 글을 그 턴 자리에 얼려 이어붙이기(engine/appendledger.js). 기록은 채팅별 pluginStorage(dusk-cache-ledger)에 저장해 새로고침 뒤에도 이어짐
       // 12-10: 새로 시작해도 대화 앞으로 옮긴 지침 기록은 이어받는다(버리면 끝으로 돌아갔다가 3턴 뒤 다시 옮겨지며 한 번 더 깨짐)
-      if (append && appendModel(st, noPdf)) { const coldReset = cold && st.ledger?.order?.length > 0; if (coldReset || !st.ledger) { const o = st.ledger; st.ledger = createLedger(); if (o) Object.assign(st.ledger, { statics: o.statics, runs: o.runs, moved: o.moved, demote: o.demote, after: o.after }); } st.savedAt = 0; st.ledger.known = knownFixed(bot); const a = appendLedger(r.messages, st.ledger, { cells: cellsFor(st), liftPost, fixedFront, cellDiff }); if (fixedFront) learnFixed(st, bot); st.appendInfo = { on: true, reset: a.reset || coldReset, why: coldReset ? `${Math.round((now() - last) / 60e3)}분 쉬어 캐시가 사라졌을 때라 새로 시작` : a.why ?? "", blocks: st.ledger.order.length, diff: st.ledger.diffed || 0, packed: packedChat(list, chat), lift: st.liftWhy, ...(st.revive?.n || st.revive?.ai ? { revive: st.revive.n, reviveAi: st.revive.ai, ...(st.revive.began ? { reviveNew: 1 } : {}) } : {}), ...(a.postStuck ? { postStuck: a.postStuck } : {}), ...(a.left?.length ? { left: a.left } : {}) };
+      if (append && appendModel(st, noPdf)) { const coldReset = cold && st.ledger?.order?.length > 0; if (coldReset || !st.ledger) { const o = st.ledger; st.ledger = createLedger(); if (o) Object.assign(st.ledger, { statics: o.statics, runs: o.runs, moved: o.moved, demote: o.demote, after: o.after }); } st.savedAt = 0; st.ledger.known = knownFixed(bot); const a = appendLedger(r.messages, st.ledger, { cells: cellsFor(st), liftPost, fixedFront, cellDiff }); if (fixedFront) learnFixed(st, bot); st.appendInfo = { on: true, reset: a.reset || coldReset, why: coldReset ? `${Math.round((now() - last) / 60e3)}분 쉬어 캐시가 사라졌을 때라 새로 시작` : a.why ?? "", blocks: st.ledger.order.length, diff: st.ledger.diffed || 0, packed: packedChat(list, chat), lift: st.liftWhy, ...(st.revive?.n || st.revive?.ai ? { revive: st.revive.n, reviveAi: st.revive.ai, ...(st.revive.began ? { reviveNew: 1 } : {}) } : {}), ...(st.revive?.drop ? { reviveDrop: st.revive.drop } : {}), ...(a.postStuck ? { postStuck: a.postStuck } : {}), ...(a.left?.length ? { left: a.left } : {}) };
         if (a.postStuck && !st.postWarned) { st.postWarned = true; onStuck?.(key, a.postStuck); } return a.messages; }
       st.appendInfo = { on: false, lift: st.liftWhy, why: !append ? "설정 꺼짐" : !appendModel(st, noPdf) ? `모델 ${String(modelOf(st) ?? "?").slice(0, 40)}${st.viaPlugin ? "(플러그인)" : ""}${noPdf ? "" : "·PDF"}` : "" }; return r.messages; };   // 12-12 #161: 캐시 맞춤은 켰는데 이어붙이기가 꺼진 이유(설정·모델 판정)
   }

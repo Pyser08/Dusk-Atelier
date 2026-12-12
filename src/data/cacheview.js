@@ -1,5 +1,6 @@
 // 응답 아래 캐시 상자 런타임 (11-30, 장기기억 애드온): 기억이 들어간 요청마다 응답이 끝난 뒤 요청 기록에서 실제 캐시 토큰을 읽어
 // 로어북·주사위 상자 아래에 붙인다(저장된 채팅은 그대로). 요청을 기다리게 하지 않고, 못 읽으면 이유를 적은 작은 상자를 붙인다(12-06).
+import { cacheStats, routeKind } from "../engine/cachestats.js";
 import { createBoxPlacer } from "./boxplace.js";
 import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
 import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cachePct, recReport, pdfSavedTok, UNREAD_WHY, runeOutHtml, diffLines, verdict, HOIST_HOST } from "../engine/cacheview.js";
@@ -7,7 +8,7 @@ import { priceFor, costOf } from "../engine/costcalc.js";
 import { pluginModel, msgModelOf } from "../engine/gemtail.js";
 export const CACHE_LOG_KEY = "dusk-cache-log", ALERT_KEY = "dusk.ui.cacheAlert", FIT_KEY = "dusk-cache-fit", BOX_KEY = "dusk.ui.cacheBox";   // 12-10 신고 #146: 응답 아래 상자 보이기(기본 켬)
 const MAX = 200, RETRY = [0, 1500, 3500, 7000, 12000, 20000];   // 12-06 리스 기록은 최근 20개뿐 → 보조 호출에 밀리기 전에 일찍·자주
-export function createCacheView(api, { tail, ensureDoc = async () => null, notify = () => {}, onRecord = null, quietMs = 2000, retry = RETRY, wireRetry = [0, 600, 1500, 3000, 6000], docWait = 400, log = () => {}, openDoctor = null, prices = null, copy = null, say = null, diagnose = null } = {}) {   // diagnose(rec, diff): 12-07 루네 이유 정리 · prices(): 가격표(12-01 비용 표시), copy(text): 복사
+export function createCacheView(api, { version = "", tail, ensureDoc = async () => null, notify = () => {}, onRecord = null, quietMs = 2000, retry = RETRY, wireRetry = [0, 600, 1500, 3000, 6000], docWait = 400, log = () => {}, openDoctor = null, prices = null, copy = null, say = null, diagnose = null } = {}) {   // diagnose(rec, diff): 12-07 루네 이유 정리 · prices(): 가격표(12-01 비용 표시), copy(text): 복사
   const boxes = createBoxPlacer(api);   // 12-09 신고 #119: 봇 패널 안으로 들어가지 않게
   const diffs = new Map();   // 달라진 글 조각은 저장하지 않고 켜 둔 동안만
   let recs = [], pending = null, timer = null, saving = null, on = false, show = true, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set();
@@ -30,6 +31,7 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
       else { const off = tail.pdfOffOf?.(p.key, p.at); if (off) rec.pdfOff = off; }   // 12-07 PDF 모드를 켰는데 이번엔 글로 보낸 이유   // 12-06 Gemini 3 이미지 PDF로 보낸 턴
       try { const P = prices ? await prices() : null, pp = priceFor(P, rec.model || r.model), c = costOf(rec, pp); if (c) rec.price = c; if (rec.pdf && pp?.prompt != null) rec.pdf.saved = pdfSavedTok(rec.pdf) * pp.prompt; } catch (e) { log("가격 계산 건너뜀", e?.message ?? e); }   // 12-01: 이번 응답 값·캐시로 아낀 값(표시만)
       diffs.set(rec.id, { prevProvider: r.prevProvider ?? "", diff: r.diff ?? null, hoist: r.hoist ?? null, layout: r.layout ?? null, brk: r.brk ?? null, older: r.older ?? [], info: r.info ?? null }); if (diffs.size > 20) diffs.delete(diffs.keys().next().value);
+      rec.mv = version; rec.route = routeKind(r.info?.host, !!tail.viaPlugin?.(p.key)); try { rec.vd = verdict(rec, diffs.get(rec.id))[0]; } catch { /* 판정 없음 */ }   // 12-12 버전별 캐시 통계용(종류만, 글 없음)
       recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save();
       try { onRecord?.(rec, cacheText(rec)); } catch { /* 기록만 실패 */ }
       await fill(rec);
@@ -40,7 +42,7 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
     // 신고 #69: 요청 기록에서 이 응답을 못 찾으면 ⚡ 상자가 조용히 안 떴다 → 3번 연속이면 이유를 전체 기록에 한 번 남긴다
     // 신고 #99: 못 찾은 경우는 권한 문제가 아니면 사용자가 할 일이 없어(호스트 기록 20칸이 다른 요청으로 밀림·스트리밍 응답 미기록) 화면 안내 대신 기록에만 남긴다
     // 12-06 상자를 숨기지 않는다: 못 읽은 이유를 적은 작은 상자(같은 응답에 다시 그려질 때도 보이게 기록에 남김, 비용 합계·보고서에서는 뺌)
-    if (on) { const rec = { id: p.id, key: p.key, at: p.at, n: p.n, unread: true, why: tail.denied?.() ? UNREAD_WHY.denied : tail.viaPlugin?.(p.key) ? UNREAD_WHY.plugin : UNREAD_WHY.gone, head: p.head, tail: p.tail, mid: p.mid };
+    if (on) { const rec = { id: p.id, key: p.key, at: p.at, n: p.n, unread: true, mv: version, route: tail.viaPlugin?.(p.key) ? "plugin" : "unknown", why: tail.denied?.() ? UNREAD_WHY.denied : tail.viaPlugin?.(p.key) ? UNREAD_WHY.plugin : UNREAD_WHY.gone, head: p.head, tail: p.tail, mid: p.mid };
       const pdf = tail.pdfOf?.(p.key, p.at); if (pdf) rec.pdf = { cells: pdf.cells ?? 0, pages: pdf.pages, textTok: pdf.textTok ?? 0 };
       else { const off = tail.pdfOffOf?.(p.key, p.at); if (off) rec.pdfOff = off; }
       recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save(); await fill(rec); }
@@ -132,6 +134,7 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
     for (const [k, f] of [["output", onOutput], ["display", onDisplay]]) { try { await api.removeRisuScriptHandler?.(k, f); } catch { /* 이미 없음 */ } }
   }
   // 12-10 신고 진단: '여전히 캐시가 안 된다'는 신고에 깨진 자리가 없어 원인을 못 찾았다 → 최근 캐시 기록의 구조만(대화·프롬프트 글은 빼고) 본체 신고 진단에 싣는다
+  globalThis.__duskCacheStats = (after = 0) => cacheStats(recs.filter((r) => r.at > after));   // 12-12 동의한 사람의 캐시 통계(본체 data/hub.js가 하루 한 번)
   globalThis.__duskCacheDiag = () => { let tr = []; try { tr = globalThis.__duskTrimDiag?.() ?? []; } catch { tr = []; }
     return recs.slice(-6).map((r) => { const o = cacheDiagOf(r, diffs.get(r.id)), t = trimFor(tr, r.at); return o && t ? { ...o, tr: t } : o; }); };   // 12-12 그 턴 옛 대화 자르기 상태(장기기억 주입기)
   return { start, stop, sent, onOutput, onDisplay, list: () => recs.filter((r) => !r.unread), detail: (id) => diffs.get(id) ?? null, fitOn: () => tail.fitOn?.() !== false,
@@ -152,7 +155,7 @@ export function cacheDiagOf(r, d) {
   if (!r) return null;
   const pct = r.input > 0 ? Math.round((r.cached / r.input) * 100) : null, b = d?.brk, l = b?.line;
   return { at: r.at, n: r.n, model: String(r.model ?? "").slice(0, 60), input: r.input, cached: r.cached, pct, gap: r.gap, trim: !!r.trim, moved: !!r.moved, off: !!r.off, unread: !!r.unread, ...(r.why ? { why: String(r.why).slice(0, 80) } : {}),
-    ...(r.append ? { append: { on: !!r.append.on, reset: !!r.append.reset, why: String(r.append.why ?? "").slice(0, 60), blocks: r.append.blocks ?? 0, ...(r.append.postStuck ? { postStuck: r.append.postStuck } : {}), ...(r.append.packed ? { packed: r.append.packed } : {}), ...(r.append.revive ? { revive: r.append.revive } : {}), ...(r.append.reviveAi ? { reviveAi: r.append.reviveAi } : {}), ...(Array.isArray(r.append.left) ? { left: r.append.left.slice(0, 16).map((x) => String(x).slice(0, 16)) } : {}) } } : {}),
+    ...(r.append ? { append: { on: !!r.append.on, reset: !!r.append.reset, why: String(r.append.why ?? "").slice(0, 60), blocks: r.append.blocks ?? 0, ...(r.append.postStuck ? { postStuck: r.append.postStuck } : {}), ...(r.append.packed ? { packed: r.append.packed } : {}), ...(r.append.revive ? { revive: r.append.revive } : {}), ...(r.append.reviveDrop ? { reviveDrop: r.append.reviveDrop } : {}), ...(r.append.reviveAi ? { reviveAi: r.append.reviveAi } : {}), ...(Array.isArray(r.append.left) ? { left: r.append.left.slice(0, 16).map((x) => String(x).slice(0, 16)) } : {}) } } : {}),
     ...(r.pdf ? { pdf: 1 } : r.pdfOff ? { pdfOff: String(r.pdfOff).slice(0, 60) } : {}),
     ...(d?.diff ? { diff: { ratio: Math.round((d.diff.ratio ?? 0) * 100), sysSame: d.diff.sysSame, cfgSame: d.diff.cfgSame, msgs: d.diff.msgs, where: d.diff.where ?? "" } } : {}),
     ...(d?.hoist && r.input > 0 ? { hoist: { tok: Math.round((d.hoist.tokRatio ?? 0) * r.input), where: String(d.hoist.where ?? "").slice(0, 40), kind: String(d.hoist.kind ?? "").slice(0, 30) } } : {}),   // 12-12 #161: 업체가 system을 앞으로 모은다면 같은 토큰(캐시 값과 비교해 모으는지 가린다)

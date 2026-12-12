@@ -69,3 +69,14 @@ test("AI 응답: 고친 글은(새로고침이 끼어도) 되돌리지 않고, �
   const h = aiRig((t) => t.replace(/,/g, "")); await h.run(9); await wait(900); h.msgs.find((m) => m.chatId === "a5").data = "새로, 고친 응답"; h.open(); await h.run(1); assert.equal(h.text("a5"), "새로 고친 응답");
   const k = aiRig((t) => t.slice(0, 40)); await k.run(9); assert.equal(k.info.append.reviveAi, undefined); assert.equal(k.text("a5").length, 40);
 });
+test("20개가 모이면 한꺼번에 적용하고, 새로고침해도 뺀 글이 다시 살아나지 않는다", async () => {
+  const h = rig(); let drop = 0; for (let i = 0; i < 40 && !drop; i++) { await h.run(1); drop = h.info.append.reviveDrop ?? 0; }
+  assert.equal(drop, 20); assert.deepEqual(h.ids, h.ids.slice(-2), "프롬프트대로"); assert.match(cacheNote({ n: 9, append: h.info.append }), /20개를 이번에 한꺼번에/);
+  const ids = h.ids; await h.send(); assert.deepEqual(h.ids, ids, "리롤도 같음");
+  await wait(900); h.open(); await h.run(2); assert.equal(h.info.append.reviveDrop, undefined); assert.equal(h.ids.includes("u3"), false); assert.ok(h.info.append.revive <= 2); assert.ok(h.ids.includes(ids[0]), "그 뒤 것은 다시 모은다");
+  await h.run(1, { window: Infinity }); assert.ok(h.ids.includes("u3"), "정규식을 끄면 프롬프트대로 돌아온다");
+});
+test("AI 응답도 모아서 적용한다", async () => {
+  const h = aiRig((t) => t.replace(/,/g, "")); let drop = 0; for (let i = 0; i < 40 && !drop; i++) { await h.run(1); drop = h.info.append.reviveDrop ?? 0; }
+  assert.equal(drop, 20); assert.doesNotMatch(h.text("a5"), /,/); await h.run(1); assert.doesNotMatch(h.text("a5"), /,/); assert.equal(h.info.append.reviveDrop, undefined);
+});

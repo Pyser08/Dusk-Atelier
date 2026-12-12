@@ -11,6 +11,7 @@ import { devToggleCard, experimentalCard } from './devtools.js';
 import { renderCleanup, fullBackup, fullRestore } from './tools.js';
 import { renderSettings } from './settings.js';
 import { renderUpdateSettings } from './updsettings.js';
+import { CACHE_STATS_TEXT, showCachePreview } from './cacheconsent.js';
 import { openAbout } from './about.js';
 import { openBugReport } from './bugreport.js';
 import { loadMemoryButtonOn } from '../../data/memorybuttonkey.js';
@@ -37,6 +38,7 @@ export async function renderSettingsTab(ctx, { reuse = false } = {}) {
   const card = (title, ...rows) => h("section", { class: "rb-card bordered rb-scard" }, title ? h("span", { class: "h" }, title) : null, ...rows);
 
   const layoutSeg = segmented([["left", "◧ 왼쪽"], ["top", "⬒ 위쪽"]], ctx.prefs.ui?.theme?.layout === "top" ? "top" : "left", (v) => ctx.setLayout(v), "메뉴 위치");
+  const cacheSeg = h("span"); ctx.hub?.cacheAnswer?.().then((v) => replace(cacheSeg, segmented([["on", "보내기"], ["off", "보내지 않기"]], v === "on" ? "on" : "off", (x) => ctx.hub.setCacheStats(x === "on").then(() => ctx.toast(x === "on" ? "지금부터의 캐시 통계를 보내요. 고마워요!" : "캐시 통계를 보내지 않아요"), (e) => ctx.toast(String(e?.message ?? e), { error: true })), "캐시 통계 보내기"))).catch(() => {});
   const main = h(
     "div",
     { class: "rb-mem2-main" },
@@ -51,6 +53,9 @@ export async function renderSettingsTab(ctx, { reuse = false } = {}) {
     cellarCard(ctx, linkRow, card),
     addonCard(ctx, card),
     card("백업", linkRow("백업 만들기", "모듈·에셋·설정을 zip 한 파일로", () => fullBackup(ctx), "rb-set-fullbackup"), linkRow("백업에서 복원", "전체 백업 zip으로 되살리기", () => fullRestore(ctx), "rb-set-restore")),
+    ctx.hub?.setCacheStats ? card("버그 찾기 돕기",
+      segRow("캐시 통계 보내기", `캐시가 깨지는 버그를 찾는 데 도움이 돼요. ${CACHE_STATS_TEXT}`, cacheSeg, "rb-set-cachestats"),
+      linkRow("보낼 내용 보기", "실제로 나가는 숫자를 그대로 보여 드려요", () => showCachePreview(ctx).catch((e) => ctx.toast(String(e?.message ?? e), { error: true })), "rb-set-cachepreview")) : null,
     card("도움말",
       ctx.openOnboarding ? linkRow("시작 안내 다시 보기", "처음 설정을 단계별로 다시 해요", () => ctx.openOnboarding(), "rb-set-onboard") : null,
       linkRow("기능 맛보기 다시 켜기", "홈에서 다음에 써 볼 기능을 하나씩 다시 권해요", async () => { await ctx.prefs.saveUi({ discover: {} }); ctx.toast("홈에서 다시 권해 드릴게요."); }, "rb-set-discover"),
