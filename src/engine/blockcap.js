@@ -5,8 +5,8 @@
 import { estimateTokens } from "./tokens.js";
 
 // 앞쪽일수록 먼저 남긴다
-export const PART_ORDER = ["scope", "drive", "nsfw", "core", "life", "human", "extra", "heart", "story", "fertility", "cycle", "quirk", "guide", "genre", "weather", "cal", "race"];
-export const PART_NAMES = { scope: "연애 범위", drive: "장면 계획", nsfw: "성인 프로필", core: "기본 성격", life: "몸·마음 상태", human: "사람다움", extra: "상태·옷차림·소문", heart: "마음 충돌", story: "새 기능(복선·주사위)", fertility: "임신·피임", cycle: "내 주기", quirk: "버릇 교정", guide: "묘사 지침", genre: "장르 로어", weather: "날씨", cal: "달력", race: "종족 체질" };
+export const PART_ORDER = ["scope", "drive", "nsfw", "core", "arc", "life", "human", "extra", "heart", "story", "ripple", "routine", "chance", "grain", "fertility", "cycle", "quirk", "guide", "genre", "weather", "cal", "race"];
+export const PART_NAMES = { scope: "연애 범위", drive: "장면 계획", nsfw: "성인 프로필", core: "기본 성격", life: "몸·마음 상태", human: "사람다움", extra: "상태·옷차림·소문", heart: "마음 충돌", arc: "좌절·전환점·화면 밖", grain: "이번 판의 결", ripple: "사건의 여파", routine: "인물의 하루", chance: "우연한 일", story: "새 기능(복선·주사위)", fertility: "임신·피임", cycle: "내 주기", quirk: "버릇 교정", guide: "묘사 지침", genre: "장르 로어", weather: "날씨", cal: "달력", race: "종족 체질" };
 const rank = (id) => { const i = PART_ORDER.indexOf(id); return i < 0 ? PART_ORDER.length : i; };
 
 // base: 기억 줄(이미 상한 안). parts: [{ id, text }] 넣은 순서. cap: 전체 상한(토큰, 숫자가 아니면 상한 없음)

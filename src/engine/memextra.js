@@ -3,6 +3,11 @@
 // 저장: folder.extra = { rumors:[{from,to,info,at,when}], goals:{key:{name,list:[{goal,prog,status,at,first}]}},
 //                       world:{place:{key:{name,desc,at,first,n}}, item:{…,owner}, faction:{…,members:[]}}, marks:[{name,part,desc,days,at,when}], diary:[…] }
 import { PLUS_KINDS, plusFrom, applyPlus } from "./storyplus.js";
+import { dayGap, TURNS_PER_DAY } from "./daygap.js";
+export { dayGap, TURNS_PER_DAY };
+import { RIPPLE_KINDS, rippleFrom, applyRipple } from "./ripple.js";
+import { ROUTINE_KINDS, routineFrom, applyRoutine } from "./routine.js";
+import { ARC_KINDS, arcFrom, applyArc, holdDrop } from "./arc.js";
 import { filterIgnored } from "./memedit.js";
 import { detach } from "./regress.js";
 import { contraOf, addCum } from "./fertility.js";
@@ -52,13 +57,13 @@ export function weatherOf(s) {
   if (/실내|indoor/i.test(t)) return "실내";
   return "";
 }
-export const EXTRA_KINDS = new Set([...PLUS_KINDS, "color", "told", "goal", "place", "item", "faction", "mark", "status", "cure", "cum", "hist", "wear", "strip", "weather", "climate", "cohabit", "race", "tie", "bday", "couple", "plan", "day", "country", "hol"]);
+export const EXTRA_KINDS = new Set([...PLUS_KINDS, ...ARC_KINDS, ...RIPPLE_KINDS, ...ROUTINE_KINDS, "color", "told", "goal", "place", "item", "faction", "mark", "status", "cure", "cum", "hist", "wear", "strip", "weather", "climate", "cohabit", "race", "tie", "bday", "couple", "plan", "day", "country", "hol"]);
 // 동거(월경 주기 동기화용): 같은 집에 사는 두 사람
 export const COHABIT_STAGE1 = "\ncohabit|Name|Name      two characters shown or stated to live together (same home or room)";
 // 기록기 답 → 보고 목록. canon(name) → 알려진 이름(없으면 "")
 export const WORLD_KINDS = new Set(["told", "goal", "place", "item", "faction"]);
 // world=false(설정 ‘세계 탭’ 꺼짐)면 소문·목표·세계 문서 줄은 버린다
-export function extraFrom(raw, canon = (n) => n, { marks = false, world = true, goals = false, status = true, outfit = true, weather = true, cohabit = false, race = false, tie = true } = {}) {
+export function extraFrom(raw, canon = (n) => n, { marks = false, world = true, goals = false, status = true, outfit = true, weather = true, cohabit = false, race = false, tie = true, arc = false, ripple = false, routine = false } = {}) {
   const out = [];
   const who = (s) => (isUser(s) ? "{{user}}" : canon(String(s ?? "").trim()) || "");
   for (const line0 of String(raw ?? "").split(/\r?\n/)) {
@@ -76,6 +81,9 @@ export function extraFrom(raw, canon = (n) => n, { marks = false, world = true, 
     if (tag === "status" || tag === "cure") { const name = who(f[1]); if (!name) continue;
       out.push(tag === "cure" ? { kind: "cure", name, effect: text(f[2], 20) } : { kind: "status", name, effect: text(f[2], 20), lv: clamp(f[3], 1, 3) ?? 1, days: clamp(f[4], 0, 14) ?? 1 }); if (out.length >= 12) break; continue; }
     // 2.4.0 새 기능 줄(뒷이야기·다음 행동·맞섬·들킴·기분·말과 속·약속·곱씹기·취향·선)
+    if (ROUTINE_KINDS.has(tag)) { const r = routine ? routineFrom(f, who) : null; if (r) out.push(r); if (out.length >= 24) break; continue; }
+    if (RIPPLE_KINDS.has(tag)) { const r = ripple ? rippleFrom(f) : null; if (r) out.push(r); if (out.length >= 24) break; continue; }
+    if (ARC_KINDS.has(tag)) { const r = arc ? arcFrom(f, who) : null; if (r) out.push(r); if (out.length >= 24) break; continue; }
     if (PLUS_KINDS.has(tag)) { const r = plusFrom(f, who); if (r) out.push(r); if (out.length >= 24) break; continue; }
     // 2.4.0 퍼스널 컬러: color|이름|#RRGGBB|색 이름|이유
     if (tag === "color") { const name = who(f[1]), c = /^#?[0-9a-f]{6}$/i.test(f[2] ?? "") ? "#" + f[2].replace("#", "").toLowerCase() : ""; if (name && name !== "{{user}}" && c) out.push({ kind: "color", name, c, label: text(f[3], 20), why: text(f[4], 60) }); continue; }
@@ -138,7 +146,10 @@ export function applyExtra(f, reports, { turn = 0, when = "" } = {}) {
   reports = filterIgnored(f, reports, turn);   // 사용자가 지운 항목은 다시 만들지 않음(engine/memedit.js)
   // 2.4.0 새 기능 보고는 storyplus가 받는다
   const plusR = reports.filter((r) => PLUS_KINDS.has(r.kind)); if (plusR.length) changed.push(...applyPlus(e, plusR, { turn, when }));
-  reports = reports.filter((r) => !PLUS_KINDS.has(r.kind));
+  changed.push(...applyArc(f, reports, { turn }));   // 좌절·전환점이 목표보다 먼저(진 직후의 포기 보고를 보류하려고)
+  changed.push(...applyRoutine(f, reports, { turn }));   // 인물의 하루
+  changed.push(...applyRipple(f, reports, { turn, when }));   // 사건의 여파
+  reports = reports.filter((r) => !PLUS_KINDS.has(r.kind) && !ARC_KINDS.has(r.kind) && !RIPPLE_KINDS.has(r.kind) && !ROUTINE_KINDS.has(r.kind));
   for (const r of reports) {
     if (r.kind === "told") {
       if (e.rumors.some((x) => nk(x.from) === nk(r.from) && nk(x.to) === nk(r.to) && nk(x.info) === nk(r.info))) continue;
@@ -147,7 +158,7 @@ export function applyExtra(f, reports, { turn = 0, when = "" } = {}) {
       const k = nk(r.name), g = e.goals[k] ??= { name: r.name, list: [] };
       if (g.lock) continue;   // 2.4.0 E-5: 사용자가 잠근 인물 목표는 AI가 바꾸지 않는다
       const i = g.list.findIndex((x) => nk(x.goal) === nk(r.goal) || nk(x.goal).includes(nk(r.goal)) || nk(r.goal).includes(nk(x.goal)));
-      if (i >= 0) { const o = g.list[i]; if (o.lock) continue; g.list[i] = { ...o, prog: r.prog ?? o.prog, status: r.status, at: turn, ...(r.gk ? { gk: r.gk } : {}), ...(r.why ? { why: r.why } : {}), ...(r.status !== "active" && o.status === "active" ? { ended: turn } : {}) }; }
+      if (i >= 0) { const o = g.list[i]; if (o.lock) continue; if (r.status === "dropped" && o.status === "active" && holdDrop(f, r.name, o, turn)) { changed.push(`목표 ${r.name}: ${o.goal} (포기 보류)`); continue; } g.list[i] = { ...o, prog: r.prog ?? o.prog, status: r.status, at: turn, ...(r.gk ? { gk: r.gk } : {}), ...(r.why ? { why: r.why } : {}), ...(r.status !== "active" && o.status === "active" ? { ended: turn } : {}) }; }
       else { g.list.push({ goal: r.goal, prog: r.prog ?? 0, status: r.status, at: turn, first: turn, ...(r.gk ? { gk: r.gk } : {}), ...(r.why ? { why: r.why } : {}) }); while (g.list.length > GOAL_MAX) { const j = g.list.findIndex((x) => x.status !== "active"); g.list.splice(j >= 0 ? j : 0, 1); } }
       changed.push(`목표 ${r.name}: ${r.goal}`);
     } else if (r.kind === "color") {   // 2.4.0 퍼스널 컬러: 사용자가 고른 색(by:"user")은 덮지 않는다
@@ -204,12 +215,6 @@ export function applyExtra(f, reports, { turn = 0, when = "" } = {}) {
 }
 export const WORLD_LABEL = Object.freeze({ place: "장소", item: "물건", faction: "세력" });
 
-// 이야기 날짜(YYYY-MM-DD) 차이(일). 둘 다 없으면 null
-export function dayGap(a, b) {
-  const d = (s) => { const m = String(s ?? "").match(/(\d{3,4})-(\d{1,2})-(\d{1,2})/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null; };
-  const x = d(a), y = d(b); return x == null || y == null ? null : Math.round((y - x) / 86400000);
-}
-export const TURNS_PER_DAY = 6;
 // 아직 남은 흔적(날짜를 알면 날짜로, 모르면 턴으로)
 export function activeMarks(marks, turn, when = "") {
   return (marks ?? []).filter((m) => markAge(m, turn, when) <= (m.days ?? 3)).map((m) => ({ ...m }));

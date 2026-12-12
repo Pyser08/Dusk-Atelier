@@ -1,4 +1,7 @@
 // 2.4.0 새 기능 화면(HandOff/NEWUI-2.4.0.md A·B·C·E·F): 🎭 뒤에서 칸 · 인물 목표 탭(다음 행동·주사위·모순 카드·이력) · 마음 탭 사람다움 카드 · 한눈에 요약.
+import { REACT_LABEL, STAGE_LABEL, stageOf } from "../../../engine/arc.js";
+import { grainPicks, grainLevel } from "../../../engine/grain.js";
+import { drawGrain } from "../../../data/grain.js";
 import { h, replace } from "../../dom.js";
 import { btn, confirmDialog, segmented } from "../../kit.js";
 import { mem, at, shownName, fail } from "./common.js";
@@ -55,6 +58,17 @@ export function goalBoxes(env, card, names, { local = false } = {}) {
   const plan = Object.values(p.plans ?? {}).find((x) => is(x.name));
   if (plan) out.push(card("➡️ 다음 행동", [h("p", { class: "rb-wk2-p" }, plan.step),
     h("small", { class: "rb-muted" }, plan.target === "user" ? "유저가 상대 → 주사위 없이, 유저 입력에 결과가 있으면 그대로, 없으면 관계·신뢰·유저 페르소나로 AI가 정해요" : `인물끼리·상황 속 행동 → 주사위로 성패(난이도 ${({ easy: "쉬움", normal: "보통", hard: "어려움", extreme: "극악" })[plan.diff] ?? "보통"})`)]));
+  // 좌절·전환점(engine/arc.js): 지우면 요청에서도 빠진다
+  const arc = Object.values(f?.arc?.p ?? {}).find((x) => is(x.name)), drop = (key, x) => editFolder(env, (fo) => { const a = Object.values(fo.arc?.p ?? {}).find((y) => is(y.name)); if (a) a[key] = (a[key] ?? []).filter((y) => !(y.at === x.at && y.what === x.what)); });
+  if (arc?.set?.length) out.push(card("🩹 좌절 뒤의 대응", h("ul", { class: "rb-pb-hist" }, [...arc.set].reverse().map((x) => h("li", null, h("b", null, REACT_LABEL[x.react] ?? x.react), h("span", null, x.what), h("small", { class: "rb-muted" }, at(x.at)), local ? btn("지우기", { size: "sm", onClick: () => drop("set", x) }) : null)))));
+  if (arc?.turn?.length) out.push(card("🌗 전환점", h("ul", { class: "rb-pb-hist" }, [...arc.turn].reverse().map((x) => h("li", null, h("b", null, STAGE_LABEL[stageOf(x)]), h("span", null, `${x.from ? `${x.from} → ` : ""}${x.to}${x.left ? ` · 남은 모습: ${x.left}` : ""}`), h("small", { class: "rb-muted" }, `${x.what} · ${at(x.first)}`), local ? btn("지우기", { size: "sm", onClick: () => drop("turn", x) }) : null)))));
+  // 이번 판의 결: 보기·다시 뽑기·끄기(하던 채팅은 여기서 직접 켠다)
+  if (grainLevel(env.idx?.settings?.inject?.grain) !== "off" && local) {
+    const g = f?.grain, pk = g?.seed && !g.off ? grainPicks(g.seed, names[0]) : null;
+    const draw = () => drawGrain(env.ctx.api, { chaId: String(env.bot.id), chatId: env.chatItem.id, name: names[0], level: grainLevel(env.idx?.settings?.inject?.grain), at: f?.cursor?.at ?? 0, salt: String(Date.now()) }).then((v) => editFolder(env, (fo) => { fo.grain = v; }));
+    out.push(card("🌱 이번 판의 결", [h("p", { class: "rb-wk2-p" }, pk ? `${pk.lean[0]} · ${pk.worry[0]}` : "이 채팅에는 없어요."),
+      h("div", { class: "rb-wk2-acts" }, btn(pk ? "다시 뽑기 (이 채팅 전체)" : "이 채팅에 넣기", { size: "sm", onClick: draw }), pk ? btn("이 채팅에서 끄기", { size: "sm", onClick: () => editFolder(env, (fo) => { if (fo.grain) fo.grain.off = true; }) }) : null)]));
+  }
   const dice = (p.dice ?? []).filter((d) => d.vs ? is(d.a) || is(d.b) : is(d.name)).slice(-8).reverse();
   if (dice.length) out.push(card("🎲 주사위 기록", h("ul", { class: "rb-pb-dice" }, dice.map((d) => d.vs
     ? h("li", null, h("span", { class: "r" }, `${d.ra}:${d.rb}`), h("span", { class: "t" }, `${shownName(d.a)} vs ${shownName(d.b)} — ${d.over}`), h("em", { style: `--rc:${d.win && is(d.win) ? "#3fcfa6" : "#ff8c9a"}` }, d.win ? `${shownName(d.win)} 이김` : "비김"), h("small", { class: "rb-muted" }, at(d.turn)))

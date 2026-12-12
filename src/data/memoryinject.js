@@ -6,6 +6,13 @@ import { modulesOf } from "./castlore.js";
 import { createCacheLayout } from "./cachelayout.js";
 import { coreSection } from "../engine/coresection.js";
 import { setRisuSubPdf } from "./wikipdf.js";
+import { rippleSection } from "../engine/ripple.js";   // 사건의 여파
+import { routineSection, partOf } from "../engine/routine.js";   // 인물의 하루
+import { chanceSection, chanceLevel, isTense } from "../engine/chance.js";   // 우연한 일
+import { isHotText as hotWords } from "../engine/recorder.js";
+import { arcSection } from "../engine/arc.js";   // 좌절·전환점·화면 밖 계획
+import { grainSection, grainLevel } from "../engine/grain.js";
+import { ensureGrain } from "./grain.js";
 import { plusOpts, storySection, contradictionsOf, plusOf } from "../engine/storyplus.js";
 import { cleanForMemory, cleanForRecall, dropThinking, stripProviderTraces } from "../engine/cleantext.js";
 import { logFailure, logEvent } from "./memlog.js";
@@ -174,7 +181,10 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       // 사람다운 항목·몸과 마음 상태(엔진 계산) — 최근 글에 이름이 나온 인물 + 장면 인물
       { const low = recent.normalize("NFKC").toLowerCase();
         const here = [...present, ...Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character" && [d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").length >= 2 && low.includes(String(n).normalize("NFKC").toLowerCase()))).map((d) => d.title)];
-        add(coreSection(folder, here), "core");   // 2.4.0 기본 성격(요약·기질·가치·성향) — 정리 노트가 빼도 메인 모델이 보게
+        const arcOn = idx.settings.inject?.arc !== false, arcTurn = Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length;
+        add(coreSection(folder, here, { arc: arcOn }), "core");   // 2.4.0 기본 성격(요약·기질·가치·성향) — 정리 노트가 빼도 메인 모델이 보게
+        if (arcOn) { try { add(arcSection(folder, { present: here, turn: arcTurn, recent, off: idx.settings.inject?.offscreen !== false }), "arc"); } catch (e) { log("전환점 줄 건너뜀", e?.message ?? e); } }
+        { const lv = grainLevel(idx.settings.inject?.grain); if (lv !== "off") { try { await ensureGrain(api, store, folder, { chaId: String(character.chaId), chatId: chatKeyOf(chat), name: character?.name ?? "", level: lv, userTurns, at: arcTurn }); add(grainSection(folder, { present: here, turn: arcTurn, level: lv }), "grain"); } catch (e) { log("이번 판의 결 건너뜀", e?.message ?? e); } } }
         add(humanSection(folder, here), "human");
         try { add(heartInject(folder, { present: here, text: recent, turn: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, key: `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, on: idx.settings.inject?.heart !== false, user: idx.settings.inject?.meDoc === true }), "heart"); } catch (e) { log("마음 줄 건너뜀", e?.message ?? e); }
         add(scopeRule(idx.settings.inject?.romance), "scope");   // 연애 범위: 꺼진 조합을 고정 문장 한 줄로(설정이 같으면 매 턴 같은 글)
@@ -186,6 +196,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
           const people = [...new Set(here)].map((n) => { const d = docByName(folder, n); return d ? { name: d.title, v: lifeView(folder, d, t) } : null; }).filter(Boolean);
           add(guideInject(GUIDES, { key: `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, people, text: recent, turn: t, cfg: { on: idx.settings.inject?.guides !== false, off: g.off ?? [], custom: g.custom ?? [] } }), "guide"); }
         const when = [...(folder?.scenes ?? [])].filter((x) => !x.orphan && x.when).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.when ?? "";
+        if (idx.settings.inject?.ripple !== false) { try { add(rippleSection(folder, { present: here, recent, turn: arcTurn, when }), "ripple"); } catch (e) { log("여파 줄 건너뜀", e?.message ?? e); } }
         add(fertilitySection(folder, here, Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, when), "fertility");
         add(extraSection(folder, { present: here, recent, turn: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, when, pinned, docs: chars, world: idx.settings.inject?.world === true, status: idx.settings.inject?.status !== false, outfit: idx.settings.inject?.outfit !== false }), "extra");
         // 2.4.0 새 기능(뒷이야기 복선·다음 행동·주사위·모순 풀기·사람다움). 주사위만 매 턴 바뀌고, 같은 턴을 다시 보내면 같은 값(턴 고정 난수)
@@ -203,6 +214,16 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
             store.updateFolder(String(character.chaId), chatKeyOf(chat), (f) => { f.extra = { ...(f.extra ?? {}), weather: iw }; }).catch(() => {}); } }
         { let sc = null; try { sc = sceneOf("", folder, { seed: `${character.chaId}|${chatKeyOf(chat)}`, hint: [character.name, String(character.desc ?? "").slice(0, 1500)].join(" ") }); } catch { sc = null; }
           if (sc?.forecast && idx.settings.inject?.scenePanel !== false) add(weatherLine(sc.forecast, sc.climate), "weather");
+          // 세계가 굴러가는 느낌: 인물의 하루(새로 만날 때만) · 우연한 일(드물게 한 턴만). 성인·긴장 장면, 큰 사건 직후엔 쉰다
+          try {
+            const last = msgs.findLastIndex((m) => isUserMessage(m)), userText = last >= 0 ? extractMessageText(msgs[last]) : "", before = msgs.slice(Math.max(0, last - 2), Math.max(0, last)).map(bodyOf).join("\n"), near = [before, userText].join("\n");
+            const hot = hotWords(near) || sceneHeated(near, []), key = `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, count = last + 1;
+            const fresh = (x) => Number.isInteger(x?.at) && arcTurn - x.at <= 6;
+            const busy = Object.values(folder?.arc?.p ?? {}).some((p) => [...(p.set ?? []), ...(p.turn ?? [])].some(fresh)) || (folder?.ripples ?? []).some((r) => r.lv >= 3 && fresh(r)) || parts.some((p) => p.id === "arc" && p.text.includes("\n- Offscreen, "));
+            const newest = (folder?.scenes ?? []).filter((x) => !x.orphan).reduce((a, x) => Math.max(a, x.at ?? -1), -1);
+            if (idx.settings.inject?.routine !== false && !hot && !isTense(near)) add(routineSection(folder, { present: here, clock: sc?.time, day: sc?.date, before, userText, sceneStart: newest >= 0 && newest === arcTurn, seed: folder?.grain?.seed ?? key }), "routine");
+            add(chanceSection({ seed: key, count, level: chanceLevel(idx.settings.inject?.chance), recent: near, hot, busy, weather: sc?.weather ?? "", part: partOf(sc?.time) }), "chance");
+          } catch (e) { log("하루·우연 줄 건너뜀", e?.message ?? e); }
           if (sc?.date && idx.settings.inject?.scenePanel !== false) add(calSection(folder?.extra, sc.date, sc.climate), "cal");   // 이야기 달력: 7일 안의 생일·기념일·약속·공휴일
           // 0.3.22 종족 체질(몸·생물학만) + 지금 발정·날씨 반응
           if (idx.settings.inject?.race !== false) { try { const h0 = sc?.forecast?.days?.[0]?.half?.find((x) => x?.now); add(raceSection(folder, here, { adult: true, iso: sc?.date ?? "", cal: sc?.climate?.mdays ? sc.climate : null, hemi: sc?.climate?.hemi ?? "N", weather: sc?.weather ?? "", temp: h0?.t ?? null, night: /밤/.test(String(sc?.time ?? "")) || (Number(String(sc?.time ?? "").split(":")[0]) >= 18) }), "race"); } catch {} } } }

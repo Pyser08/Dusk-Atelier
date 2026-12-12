@@ -9,6 +9,8 @@ import { memStore } from "./memstore.js";
 import { editRows } from "./editrows.js";
 import { addIgnore, ignoreKeyOf } from "../../../engine/memedit.js";
 import { extraOf, nk, WORLD_LABEL } from "../../../engine/memextra.js";
+import { PARTS } from "../../../engine/routine.js";
+import { rippleStage, RIPPLE_LABEL } from "../../../engine/ripple.js";
 import { calOf } from "../../../engine/storycal.js";
 import { ZONES } from "../../../engine/weather.js";
 import { editForm } from "./editrows.js";
@@ -17,7 +19,7 @@ const empty = (ic, text) => h("p", { class: "rb-mem-empty1" }, icon(ic, 16), tex
 const WORLD_ICON = { place: "globe", item: "sparkle", faction: "users" };
 // 저장(로컬). people.js의 editFolder와 같지만, 그 모듈이 무거워 CSS 묶음에서 따로 둔다
 const editFolder = (env, fn) => Promise.resolve().then(() => memStore(env.ctx).updateFolder(env.bot.id, env.chatItem.id, fn)).then(() => env.redraw()).catch(fail(env.ctx));
-export const WORLD_SECS = [["docs", "문서"], ["goals", "목표"], ["rumors", "소문"], ["cal", "캘린더"]];
+export const WORLD_SECS = [["docs", "문서"], ["goals", "목표"], ["rumors", "소문"], ["cal", "캘린더"], ["ripple", "여파"], ["routine", "일과"]];
 
 export function worldCount(folder) {
   const e = extraOf(folder);
@@ -29,9 +31,9 @@ export async function renderWorld(env, host) {
   m.worldSec ??= "docs";
   const draw = () => replace(host,
     h("p", { class: "rb-muted" }, "응답에 나온 장소·물건·세력, 인물이 이루려는 목표, 누가 누구에게 무엇을 들었는지 모아요. 지금 장면에 나온 것만 요청에 넣어요(AI 호출은 늘지 않아요)."),
-    env.idx?.settings?.inject?.world === true ? null : h("p", { class: "rb-muted rb-world-off" }, "장소·물건·세력·목표·소문 기록이 꺼져 있어요. 장기기억 › 설정 › 목표·전개 › ‘세계 탭’을 켜면 응답마다 모아요. 캘린더는 꺼져 있어도 보여요."),
+    env.idx?.settings?.inject?.world === true ? null : h("p", { class: "rb-muted rb-world-off" }, "장소·물건·세력·목표·소문 기록이 꺼져 있어요. 장기기억 › 설정 › 목표·전개 › ‘세계 탭’을 켜면 응답마다 모아요. 캘린더·여파·일과는 꺼져 있어도 보여요."),
     segmented(WORLD_SECS, m.worldSec, (v) => { m.worldSec = v; draw(); }, "세계 구역"),
-    m.worldSec === "goals" ? goals() : m.worldSec === "rumors" ? rumors() : m.worldSec === "cal" ? cal() : docs());
+    m.worldSec === "goals" ? goals() : m.worldSec === "rumors" ? rumors() : m.worldSec === "cal" ? cal() : m.worldSec === "ripple" ? ripples() : m.worldSec === "routine" ? routines() : docs());
 
   const del = (title, fn) => async () => { if (!(await confirmDialog(env.ctx.win, { title, ok: "지우기", danger: true }))) return; editFolder(env, (f) => { f.extra = extraOf(f); fn(f.extra, f); }); };
   // 2.4.0 위키 연결: 문서마다 '🔗 연결' — 누르면 엮인 인물·장소·목표·소문 상자를 펼친다. 다른 화면에서 이 문서로 오면(worldFocus) 펼쳐서 보여 준다
@@ -68,6 +70,20 @@ export async function renderWorld(env, host) {
             { label: "지우기", icon: "trash", danger: true, onClick: del(`${w.name}을(를) 지울까요?`, (x, f) => { delete x.world[k][key]; addIgnore(f, ignoreKeyOf({ kind: k, name: w.name }), { turn: f.cursor?.at ?? 0 }); }) }]) }) : null))));
     }).filter(Boolean);
     return h("div", { class: "rb-world" }, h("div", { class: "rb-mem-shead" }, h("span", { style: "flex:1" }), add), groups.length ? groups : empty("globe", "아직 기록된 장소·물건·세력이 없어요."));
+  }
+  function routines() {   // 인물의 하루(engine/routine.js)
+    const list = Object.entries(folder.routine ?? {}).filter(([, p]) => p.list?.length);
+    if (!list.length) return empty("users", "아직 기록된 일과가 없어요. 인물의 습관이나 하는 일이 응답에 드러나면 기록돼요.");
+    return h("ul", { class: "rb-mem-reclist" }, list.flatMap(([key, p]) => Object.keys(PARTS).map((k) => p.list.find((x) => x.part === k)).filter(Boolean).map((r) => h("li", { class: "rb-mem-rec" }, h("div", { class: "txt" }, h("div", null, h("b", null, shownName(p.name)), ` · ${PARTS[r.part]} — ${r.what}`), h("div", { class: "rb-muted" }, at(r.at))),
+      local ? btn("지우기", { size: "sm", onClick: () => editFolder(env, (f) => { const o = f.routine?.[key]; if (!o) return; o.list = o.list.filter((x) => x.part !== r.part); if (!o.list.length) delete f.routine[key]; }) }) : null))));
+  }
+  function ripples() {   // 사건의 여파(engine/ripple.js)
+    const now = folder.cursor?.at ?? 0, when = [...(folder.scenes ?? [])].filter((x) => !x.orphan && x.when).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.when ?? "";
+    const list = (folder.ripples ?? []).map((r) => ({ r, s: rippleStage(r, now, when) })).filter((x) => x.s).reverse();
+    if (!list.length) return empty("globe", "아직 남은 여파가 없어요. 큰 사건이 장소나 사람들의 일상을 바꾸면 기록돼요.");
+    return h("ul", { class: "rb-mem-reclist" }, list.map(({ r, s }) => h("li", { class: "rb-mem-rec" }, h("div", { class: "txt" }, h("div", null, h("b", null, r.where), ` — ${r.what}`),
+      h("div", { class: "rb-muted" }, [RIPPLE_LABEL[s], r.who && `영향: ${/^everyone$/i.test(r.who) ? "모두" : shownName(r.who)}`, r.days ? `약 ${r.days}일` : "오래 남음", at(r.at)].filter(Boolean).join(" · "))),
+      local ? btn("지우기", { size: "sm", onClick: () => editFolder(env, (f) => { f.ripples = (f.ripples ?? []).filter((x) => !(x.at === r.at && x.where === r.where && x.what === r.what)); }) }) : null)));
   }
   function goals() {
     const list = Object.entries(e.goals).filter(([, g]) => g.list.length);
