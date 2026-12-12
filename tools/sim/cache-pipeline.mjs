@@ -14,10 +14,11 @@ export const endsModel = (list, hoist = false) => { let lead = true; const rs = 
   return rs.at(-1) === "model"; };
 const estTok = (t) => { let n = 0; for (const c of String(t)) n += c.charCodeAt(0) > 0x2e80 ? 1 : 0.28; return Math.round(n); };
 const long = (i, n = 40) => Array.from({ length: n }, (_, k) => `그녀는 ${i}번째 장면에서 ${k}번 고개를 끄덕였다.`).join(" ");
+const modProf = (k) => `### Profile: 모듈 인물 ${k}\n` + Array.from({ length: 120 }, (_, i) => `- 모듈 인물 ${k}의 성격과 무공 설명 줄 ${i}번입니다`).join("\n");   // 12-12 #167: 큰 모듈 로어
 export async function run(sc) {
   const kv = new Map(), logs = []; let now = 1.8e12; const realNow = Date.now; Date.now = () => now;
   const chats = [{ id: "t", message: [] }, { id: "t2", message: [] }]; let cur = 0, chat = chats[0]; const char = { chaId: "c", name: "봇", globalLore: [] };
-  const mkApi = () => { const api = { getDatabase: async () => ({ username: "유리아", personas: [{ name: "유리아" }], plugins: [] }), requestPluginPermission: async () => true, getFetchLogs: async () => logs.slice(),
+  const mkApi = () => { const api = { getDatabase: async () => ({ username: "유리아", personas: [{ name: "유리아" }], plugins: [], ...(sc.modLore ? { enabledModules: sc.modLore === "off" ? [] : ["m1"], modules: [{ id: "m1", lorebook: [0, 1, 2].map((k) => ({ key: "인물" + k, content: `{{#if {{? {{getglobalvar::toggle_x}}=1}}}}\n${modProf(k)}\n{{/if}}` })) }] } : {}) }), requestPluginPermission: async () => true, getFetchLogs: async () => logs.slice(),
     pluginStorage: { getItem: async (k) => kv.get(k) ?? null, setItem: async (k, v) => { kv.set(k, v); }, removeItem: async (k) => { kv.delete(k); } },
     getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => cur, getCharacterFromIndex: async () => char, getChatFromIndex: async (ci, ti) => chats[ti] ?? chat,
     addRisuReplacer: async (n, f) => { api.rep = f; } }; return api; };
@@ -58,6 +59,7 @@ export async function run(sc) {
       chat.hypaV3Data = { summaries: sums, metrics: { lastImportantSummaries: [0], lastRecentSummaries: [11], lastSimilarSummaries: sim, lastRandomSummaries: rnd } };
       const pick = [...new Set([0, 11, ...sim, ...rnd])].sort((a, b) => a - b); req.push({ role: "system", content: "<Past Events Summary>" + pick.map((i) => sums[i].text).join("\n\n") + "</Past Events Summary>" }); }
     if (sc.hypa) req.push({ role: "system", content: "<Past Events Summary>\n" + Array.from({ length: 1 + Math.floor(turn / 5) }, (_, k) => `요약 ${k}: 지난 일들 ` + "내용 ".repeat(40)).join("\n") + "\n</Past Events Summary>" });
+    if (sc.modLore) for (const k of [0, 1, 2]) if (turn >= 4 * (k + 1)) req.push({ role: "system", content: modProf(k) });
     if (sc.frontLore && turn % 4 === 0) req.push({ role: "system", content: "키로 켜진 로어북: 미나의 과거 " + "설정 ".repeat(100) });
     // 12-12 risuMaxTok: 리스가 최대 컨텍스트(토큰)로 옛 대화를 자르는 것 흉내(프리셋 + 끝 지침 몫 sc.risuReserve를 빼고 최근 대화부터 채움) — 신고 #158(43,254)
     const risuTok = (l) => { if (!sc.risuMaxTok) return 0; let room = sc.risuMaxTok - estTok(req.map((m) => m.content).join("\n")) - (sc.risuReserve ?? 4000), i = l.length; while (i > 0 && room - estTok(l[i - 1].data) >= 0) { room -= estTok(l[i - 1].data); i--; } return i; };
@@ -203,6 +205,7 @@ export const SCENARIOS = {
   wrap4: { model: G4, wrap: true }, wrap3: { model: G3, wrap: true }, wrap4cut: { model: G4, wrap: true, limit: 8000, turns: 30, at: { 18: { reload: true } } },
   wrapPost4: { model: G4, wrap: true, postHistory: () => "<Rules>\n" + "출력 규칙 ".repeat(120) + "\n</Rules>" }, wrapRegen4: { model: G4, wrap: true, at: { 6: { regen: true } } },
   wrapBigVar4: { model: G4, wrap: true, liftPost: true, postHistory: (t) => `현재 상태 ${t} ` + Array.from({ length: 900 }, (_, k) => `값${k}-${t}`).join(" ") },
+  modLore4: { model: "gemini-4-carbon", turns: 16, modLore: "on" }, modLore4off: { model: "gemini-4-carbon", turns: 16, modLore: "off" }, modLoreC: { model: "claude-sonnet-4.5", turns: 16, modLore: "on" },
   bigPostVar4: { model: G4, turns: 20, postHistory: (t) => `현재 상태 ${t} ` + Array.from({ length: 900 }, (_, k) => `값${k}-${t}`).join(" "), at: { 12: { reload: true } } },
   smallPost4: { model: G4, turns: 16, postHistory: () => "짧은 출력 지침: 대사는 따옴표로." },
   bigPostVar4cut: { model: G4, turns: 30, limit: 12000, postHistory: (t) => `현재 상태 ${t} ` + Array.from({ length: 900 }, (_, k) => `값${k}-${t}`).join(" ") },

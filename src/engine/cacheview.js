@@ -21,6 +21,7 @@ export function cacheNote(r) {
   if (r.n === 2) return "두 번째 요청부터 캐시에 맞춰 보내요. 이번까지는 낮을 수 있어요";
   if (r.trim) return "옛 대화를 묶어 뺀 턴이라 낮은 게 정상이에요";
   if (r.append?.postStuck) return `내 말 뒤에 매 턴 바뀌는 큰 글(약 ${n(r.append.postStuck)}토큰)이 있어 Gemini 4 캐시가 안 맞아요. 장기 기억 홈 옵션 ‘Gemini 4: 내 말 뒤 바뀌는 글 앞으로’를 켜거나 그 로어북을 내 말 앞으로 옮겨 주세요`;   // 12-10
+  if (r.append?.packed && isGen4(r.model) && cachePct(r) < 30) return PACKED;
   if (r.gap > 5 * 60e3) return "앞 턴과 5분 넘게 떨어져 캐시가 사라졌을 수 있어요";
   const p = cachePct(r), q = r.canTok > 0 ? r.cached / r.canTok : null;
   return (q != null && q >= 0.8 && r.cached > 0) || p >= 60 ? "이어질 수 있는 만큼 이어졌어요" : p >= 30 ? "일부만 이어졌어요" : "거의 이어지지 않았어요";
@@ -51,6 +52,7 @@ export function verdict(r, x) {
   if (!x.diff.cfgSame) return ["config", "글 말고 요청 설정(온도·생각 등)이 앞 요청과 달라요"];
   // 12-09: Gemini 4는 직전 요청 전체가 이어져야 캐시(끝 약 2,050토큰만 봐줌) — 앞부분 %가 높아도 남은 끝이 크면 안 된다
   const rest = gen4Rest(r, x);
+  if (rest != null && rest > GEN4_SLACK && r.cached < same * 0.6 && r.append?.packed) return ["packed", PACKED];   // 12-12 #168
   if (rest != null && rest > GEN4_SLACK && r.cached < same * 0.6) return ["gen4tail", `Gemini 4는 직전 요청이 통째로 이어져야 캐시가 돼요(끝 약 ${n(GEN4_SLACK)}토큰까지만 봐줘요). 이번엔 직전 요청 중 갈라진 뒤 약 ${n(rest)}토큰이 남았어요${where ? ` → ${where}부터 달라짐` : ""}`];
   if (same < min) return ["text", `같은 앞부분이 약 ${n(same)}토큰이라 최소 ${n(min)}토큰에 못 미쳐요 → 글이 일찍 바뀐 탓(${where})`];
   if (r.cached >= same * 0.6) return ["ok", `이어질 수 있는 약 ${n(same)}토큰 중 ${n(r.cached)}토큰이 캐시됐어요. 정상이에요${where ? `(그 뒤는 ${where}부터 새 글)` : ""}`];
@@ -63,6 +65,7 @@ export function verdict(r, x) {
   return ["model", `약 ${n(same)}토큰이 앞 요청과 같은데 ${n(r.cached)}토큰만 캐시됐어요 → 보낸 글은 이어졌으니 서버 쪽일 가능성이 커요: API 키를 여러 개 돌려 쓰기(캐시는 키마다 따로), 제공자·지역이 바뀜, 자동 캐시는 보장이 아님`];
 }
 export const GEN4_SLACK = 2050;
+const PACKED = "옛 대화가 메시지 하나로 합쳐져 나가고 있어요. Gemini 4는 직전 요청이 통째로 이어져야 캐시되는데, 이 모양에서는 매 턴 깨져요 → 프리셋이나 다른 플러그인의 ‘대화 합치기’(NoAss 등)를 꺼 주세요";
 // 12-12 신고 #161: system 메시지를 대화 중간 것까지 모두 Gemini systemInstruction으로 모으는 것으로 보이는 곳(OpenRouter 실측 정황 12-01, GitHub Copilot
 // /chat/completions + Gemini는 cc-switch #9613·LiteLLM #53635 보고와 #161의 '보낸 순서로 2.3k만 같은데 6,351 캐시(매 턴 같은 값)'가 맞음 — 직접 확인은 아님)
 export const HOIST_HOST = /(^|\.)openrouter\.ai$|(^|\.)githubcopilot\.com$/i;

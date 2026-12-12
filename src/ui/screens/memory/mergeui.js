@@ -5,6 +5,7 @@ import { btn, modal, note, confirmDialog } from "../../kit.js";
 import { fail } from "./common.js";
 import { mergeEntries, planEntryMerge, applyEntryMerge, duskMerge, alignDocTitles } from "../../../engine/peoplemerge.js";
 import { duplicateGroups, mergeAllDuplicates } from "../../../engine/peopledupe.js";
+import { linkChanges, undoLinks } from "../../../engine/mergeundo.js";
 import { diagnoseWiki, linkDocs } from "../../../engine/wikihealth.js";
 
 const show = (v) => v == null || v === "" ? "없음" : Array.isArray(v) ? v.map(show).join(" · ") : typeof v === "object" ? Object.values(v).map(show).join(" / ") : String(v);
@@ -12,16 +13,35 @@ const OPT = { keep: "남길 인물 값", source: "합칠 인물 값", exclude: "
 
 export { duskMerge };
 
-export async function openMerge(env, people) {
+// 합치면서 바뀐 관계·감정 기록도 백업에 덧붙인다(되돌리기용)
+const mergeFolder = async (env, snap, fn) => {
+  const M = env.ctx.memory; let links = [];
+  await M.store.updateFolder(env.bot.id, env.chatItem.id, (f) => { const before = JSON.parse(JSON.stringify({ ...f, people: null, wiki: null })); fn(f); links = linkChanges(before, f); });
+  await M.store.updateIndex((i) => { const s = (i.mergeBackups ?? []).find((x) => x.at === snap.at); if (s) s.links = links; });
+};
+
+// pair(12-12 관계도에서 열 때): { items, a, b } — a는 누른 인물, b는 상대(없으면 고르기). 남길 쪽은 두 사람 중 하나를 누른다. 합쳤으면 남긴 항목을 돌려준다
+export async function openMerge(env, people, pair = null) {
   const { ctx } = env, M = ctx.memory;
   const shown = new Set(people.map(([, p]) => p));  // 목록에 보이는 인물 + 어떤 인물과도 이어지지 않은 위키 문서(중복)
-  const items = mergeEntries(env.folder, { visible: (p) => shown.has(p) });
+  const items = pair?.items ?? mergeEntries(env.folder, { visible: (p) => shown.has(p) });
   if (items.length < 2) return ctx.toast("합칠 인물이 둘 이상 있어야 해요.");
   const slots = (() => { try { return JSON.parse(M.lib.base.slots).slots; } catch { return []; } })();
-  await modal(ctx.win, (done) => {
-    let keepK = items[0].id, srcK = items[1].id, plan = null, choices = {}, err = "";
+  return modal(ctx.win, (done) => {
+    let keepK = pair?.a ?? items[0].id, srcK = pair ? (pair.b ?? items.find((i) => i.id !== pair.a).id) : items[1].id, plan = null, choices = {}, err = "";
     const body = h("div"), entry = (id) => items.find((i) => i.id === id), docOf = (id) => env.folder.wiki?.documents?.[entry(id)?.docId] ?? null;
     const pick = (label, get, set) => h("label", { class: "rb-mem-field" }, h("span", null, label), h("select", { class: "rb-input", "aria-label": label, onChange: (e) => { set(e.target.value); plan = null; choices = {}; err = ""; paint(); } }, items.map((i) => h("option", { value: i.id, selected: i.id === get() }, i.name + (i.pk ? "" : " (위키 문서만)")))));
+    // 관계도용: 상대 고르기 + 둘 중 남길 쪽 고르기. 이름만 남은 기록(ghost)은 남길 수 없다
+    let pa = keepK, pb = srcK;
+    const reset = () => { plan = null; choices = {}; err = ""; };
+    const recsOf = (e) => (e.pk ? env.folder.people?.[e.pk]?.records?.length : 0) ?? 0;
+    const setKeep = (id) => { keepK = id; srcK = id === pa ? pb : pa; };
+    const guess = () => { const A = entry(pa), B = entry(pb); setKeep(!!A.ghost !== !!B.ghost ? (A.ghost ? pb : pa) : recsOf(B) > recsOf(A) ? pb : pa); };
+    const pairPick = () => h("div", null,
+      h("label", { class: "rb-mem-field" }, h("span", null, `‘${entry(pa).name}’와(과) 합칠 상대`), h("select", { class: "rb-input", id: "rb-merge-other", "aria-label": "합칠 상대", onChange: (e) => { pb = e.target.value; reset(); guess(); paint(); } }, items.filter((i) => i.id !== pa).map((i) => h("option", { value: i.id, selected: i.id === pb }, i.name + (i.ghost ? " (이름만 남은 기록)" : i.pk ? "" : " (위키 문서만)"))))),
+      h("fieldset", { class: "rb-mem-chats", style: "border:0;padding:0;margin:10px 0" }, h("legend", null, "누구를 남길까요?"), [pa, pb].map((id) => { const e = entry(id), off = !!e.ghost && !entry(id === pa ? pb : pa).ghost;
+        return h("label", { class: "rb-mem-check" }, h("input", { type: "radio", name: "rb-merge-keep", value: id, checked: id === keepK, disabled: off || null, onChange: () => { setKeep(id); reset(); paint(); } }), `${e.name} · ${e.ghost ? "이름만 남은 기록" : `기록 ${recsOf(e)}개`}`); })));
+    if (pair) guess();
     const make = () => {
       err = ""; plan = null; choices = {};
       try {
@@ -38,15 +58,15 @@ export async function openMerge(env, people) {
           people: Object.fromEntries([ek.pk, es.pk].filter((k) => k && env.folder.people[k]).map((k) => [k, clone(env.folder.people[k])])), docs: { [a?.id ?? ""]: clone(a), [b?.id ?? ""]: clone(b) } };
         delete snap.docs[""];
         await M.store.updateIndex((i) => { i.mergeBackups = [snap, ...(i.mergeBackups ?? [])].slice(0, 5); });
-        await M.store.updateFolder(env.bot.id, env.chatItem.id, (f) => { applyEntryMerge(f, ek, es, plan, choices); });
-        ctx.toast("합쳤어요."); done(null); env.redraw();
+        await mergeFolder(env, snap, (f) => applyEntryMerge(f, ek, es, plan, choices));
+        ctx.toast("합쳤어요."); done(pair ? ek : null); env.redraw();
       } catch (e) { err = e?.message ?? String(e); paint(); }
     };
     const paint = () => {
       const a = docOf(keepK), b = docOf(srcK), both = !!(a && b && a.id !== b.id);
       replace(body,
         h("p", { class: "rb-muted" }, "합칠 인물은 사라지고, 이름은 별칭으로 남아요. 합치기 전에 변경 내용을 먼저 보여 드려요."),
-        pick("남길 인물", () => keepK, (v) => { keepK = v; }), pick("합칠 인물", () => srcK, (v) => { srcK = v; }),
+        ...(pair ? [pairPick()] : [pick("남길 인물", () => keepK, (v) => { keepK = v; }), pick("합칠 인물", () => srcK, (v) => { srcK = v; })]),
         keepK === srcK ? note("warn", "서로 다른 인물을 골라 주세요.") : null,
         !both ? note("info", "인물 문서가 둘 다 있을 때만 위키 항목까지 합쳐요. 지금은 사건 기록과 별칭만 합쳐져요.") : null,
         err ? note("err", err) : null,
@@ -73,9 +93,10 @@ export async function restoreLastMerge(env) {
   await M.store.updateFolder(env.bot.id, env.chatItem.id, (f) => {
     for (const [k, v] of Object.entries(snap.people)) f.people[k] = v;
     if (f.wiki?.documents) for (const [id, d] of Object.entries(snap.docs)) f.wiki.documents[id] = d;
+    undoLinks(f, snap.links);   // 12-12: 관계·감정·관계 종류도 합치기 전으로(예전 백업엔 없음 → 그대로)
   });
   await M.store.updateIndex((i) => { i.mergeBackups = (i.mergeBackups ?? []).filter((x) => x !== snap && x.at !== snap.at); });
-  ctx.toast("합치기 전으로 되돌렸어요."); env.redraw();
+  ctx.toast("합치기 전으로 되돌렸어요."); env.redraw(); return true;
 }
 
 // 같은 이름 인물 한 번에 합치기: 이름이 같은 항목을 묶어 보여 주고, 확인하면 한꺼번에 합친다(겹치는 값은 남길 쪽). 합치기 되돌리기로 복원할 수 있다.
@@ -91,7 +112,7 @@ export async function mergeSameNames(env, people) {
     people: Object.fromEntries(ents.filter((e) => e.pk && env.folder.people[e.pk]).map((e) => [e.pk, clone(env.folder.people[e.pk])])), docs: Object.fromEntries(ents.filter((e) => e.docId && env.folder.wiki?.documents?.[e.docId]).map((e) => [e.docId, clone(env.folder.wiki.documents[e.docId])])) };
   await M.store.updateIndex((i) => { i.mergeBackups = [snap, ...(i.mergeBackups ?? [])].slice(0, 5); });
   let res = { merged: 0, skipped: [] };
-  await M.store.updateFolder(env.bot.id, env.chatItem.id, (f) => { res = mergeAllDuplicates(f, { slotDefinitions: slots }); });
+  await mergeFolder(env, snap, (f) => { res = mergeAllDuplicates(f, { slotDefinitions: slots }); });
   ctx.toast(res.skipped.length ? `${res.merged}명을 합쳤어요. ${res.skipped.length}명은 충돌이 있어 건너뛰었어요(${res.skipped.slice(0, 3).join(", ")}). 직접 합쳐 주세요.` : `${res.merged}명을 합쳤어요.`);
   env.redraw();
 }

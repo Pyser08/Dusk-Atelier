@@ -27,9 +27,9 @@ test("프리셋·봇을 바꿔 절반 넘게 달라지면 옮기지 않고, 같�
   const vol = createVolatile(), other = [S("다른 메인"), ...Array.from({ length: 14 }, (_, i) => S(big(`완전히 다른 지침 ${String.fromCharCode(97 + i)}`, 9))), C("user", "U1"), C("assistant", "A1"), C("user", "U2")];
   vol.step(turn(3)); assert.deepEqual(vol.step(other), []); assert.equal(shiftVolatile(other, vol), other); vol.step(other); assert.equal(vol.keys().length, 0);
 });
-test("키로 켜지는 로어북은 첫 요청부터, 항상 켜짐·토글·일부만 든 글은 그대로", () => {
+test("키로 켜지는 로어북은 첫 요청부터(토글 조건문이 있어도 — 12-12 #167), 항상 켜짐·일부만 든 글은 그대로", () => {
   const body = (x) => lore(x).content, E = [{ key: "소희", content: body("Sohee") }, { key: "", alwaysActive: true, content: body("World") }, { key: "서연", content: `{{#when::toggle::a}}${body("Seoyeon")}{{/when}}` }, { key: "수빈", content: "수빈은 반장이고 조용하며 책을 좋아하는 학생이다." }], m = [...turn(2, { who: ["Sohee", "World", "Seoyeon"] }), S(`${big("여러 글이 섞인 칸", 60)} 수빈은 반장이고 조용하며 책을 좋아하는 학생이다.`)];
-  assert.deepEqual(keyedLoreKeys(m, E), [headKey(body("Sohee"))]); assert.deepEqual(keyedLoreKeys(m, null), []); const vol = createVolatile(); assert.equal(vol.step(m, keyedLoreKeys(m, E)).length, 1);
+  assert.deepEqual(keyedLoreKeys(m, E), [headKey(body("Sohee")), headKey(body("Seoyeon"))]); assert.deepEqual(keyedLoreKeys(m, null), []); const vol = createVolatile(); assert.equal(vol.step(m, keyedLoreKeys(m, E)).length, 2);
 });
 test("표식(memo)이 없는 호스트·대화가 system인 프리셋·그림이 든 칸도 안전하다", () => {
   const plain = turn(3, { v: 5 }).map(({ memo, ...x }) => x), [a, b] = chatRange(plain); assert.equal(plain[a].role, "assistant"); assert.ok(plain[b].content.startsWith("U3"));
@@ -82,4 +82,13 @@ test("12-10 relax: 짧은 글도 오래 안 바뀌면 잊고, 로어북 키는 �
   for (let i = 0; i <= RELAX_SMALL + 1; i++) v.step(req, [hk12(LORE)]);
   assert.ok(v.has(hk12(LORE)));
   const out = v.relax(); assert.ok(out.includes(hk12(P)), "짧은 프리셋 칸은 잊음"); assert.ok(!out.includes(hk12(LORE)) && v.has(hk12(LORE)), "로어북 키는 남음");
+});
+test("신고 #167: 겹친 토글 조건문으로 감싼 키워드 로어·일부 조건만 켜진 글도 알아본다. 항상 켜진 글은 아님", () => {
+  const prof = Array.from({ length: 60 }, (_, i) => `- 소소의 성격과 무공에 대한 설명 줄 ${i}번입니다`), head = "### Profile: 백리소소";
+  const wrap = (b) => `@@depth 0\n{{#if {{? {{getglobalvar::toggle_MURIM_DLC}}=1}}}}\n${b}\n{{/if}}`, E = { key: "소소", content: wrap([head, ...prof].join("\n")) };
+  const at = (content, e) => keyedLoreKeys([{ role: "system", content: "x" }, { role: "system", content }], [e]).length;
+  assert.equal(at([head, ...prof].join("\n"), E), 1);
+  assert.equal(at(prof.slice(20).join("\n"), E), 1);   // 앞 조건이 꺼져 첫머리가 다름
+  assert.equal(at([head, ...prof].join("\n"), { ...E, alwaysActive: true }), 0); assert.equal(at([head, ...prof].join("\n"), { ...E, key: "" }), 0);
+  assert.equal(at(Array.from({ length: 60 }, (_, i) => `- 전혀 다른 프리셋 규칙 문장 ${i}번째 줄`).join("\n"), E), 0);
 });

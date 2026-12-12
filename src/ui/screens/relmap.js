@@ -1,5 +1,5 @@
 // 인물 관계도 탭 (v1.9.3): {{user}}를 가운데 두고 인물을 거리(호감도)·높이(중요도)·방향(소속)으로 보여 주는 탐색 화면.
-// 관계도에서 직접 고치지 않는다. 인물·선을 누르면 오른쪽에 위키 요약, 두 번 누르면 인물 위키로 이동.
+// 관계도에서 직접 고치는 건 인물 합치기뿐이다(12-12). 인물·선을 누르면 오른쪽에 위키 요약, 두 번 누르면 인물 위키로 이동.
 // 빨리 뜨게: 같은 채팅이면 만든 화면을 그대로 다시 붙이고(ctx.state.relmap), 뒤에서 데이터만 새로 읽어 바뀐 때만 다시 그린다.
 // 탭이 안 보이면 그리기 루프는 알아서 멈춘다(canvas.js).
 import { readChat } from "../../data/apiread.js";
@@ -102,6 +102,31 @@ function buildView(ctx, win, cur, key, data, uname, folder0 = null) {
     const m = mem(ctx); m.botId = cur.chaId; m.chatIndex = cur.ti; m.tab = "people"; m.personKey = id; m.page = "detail";
     ctx.go("memory");
   }
+
+  // 12-12 사용자 요청: 같은 사람이 둘로 보일 때 관계도에서 바로 합친다. 둘 중 남길 쪽을 고르고, 미리보기·백업은 인물 합치기 창 그대로 쓴다
+  let merged = false;
+  async function mergeFrom(id, other = null) {
+    try {
+      const store = ctx.memory.store, folder = await store.getFolder(cur.chaId, cur.chatId); if (!folder) return;
+      const [{ openMerge, restoreLastMerge }, { mergeEntries, entryForNode }] = await Promise.all([import("./memory/mergeui.js"), import("../../engine/peoplemerge.js")]);
+      const refresh = async () => { const f = await store.getFolder(cur.chaId, cur.chatId); if (f) update(buildRelMap(f), f); };
+      const env = { ctx, bot: { id: cur.chaId }, chatItem: { id: cur.chatId }, folder, redraw: () => {} };
+      if (id == null) { if (await restoreLastMerge(env)) { merged = false; await refresh(); choose(null); } return; }
+      const base = mergeEntries(folder, { visible: (p) => !/^\{\{user\}\}$/i.test(p.name ?? "") }), byNode = new Map(), items = [];
+      const put = (e) => { if (!items.some((x) => x.id === e.id)) items.push(e); };
+      for (const n of ctrl.nodes()) if (!n.persona) { const e = entryForNode(folder, n.id, n.name, base); byNode.set(n.id, e.id); put(e); }   // 관계도에 보이는 인물 먼저
+      const a = byNode.get(id); if (!a) return;
+      for (const e of base) put(e);
+      if (items.length < 2) return toast("합칠 다른 인물이 없어요.");
+      const kept = await openMerge(env, [], { items, a, b: byNode.get(other) ?? null });
+      if (!kept) return;
+      merged = true; await refresh();
+      const node = ctrl.nodes().find((n) => n.id === String(kept.name).toLowerCase().replace(/\s+/g, ""));
+      choose(node ? { type: "node", id: node.id } : null);
+    } catch (e) { ctx.toast?.(String(e?.message ?? e), { error: true }); }
+  }
+  const mergeBtn = (label, ...a) => atTurn == null ? h("button", { type: "button", class: "rb-btn rb-rm-merge", onClick: () => mergeFrom(...a) }, h("span", null, label)) : null;   // 지난 시점을 볼 땐 숨김
+  const undoBtn = () => merged && atTurn == null ? h("button", { type: "button", class: "rb-btn rb-rm-unmerge", onClick: () => mergeFrom(null) }, h("span", null, "합치기 되돌리기")) : null;
 
   // ── 위쪽 버튼 ──
   const flatBtn = chip("정면으로 보기", { onClick: () => { ctrl.setFlat(!ctrl.flat); syncBtns(); } });
@@ -208,6 +233,7 @@ function buildView(ctx, win, cur, key, data, uname, folder0 = null) {
       h("div", { class: "rb-rm-act" },
         adv ? h("button", { type: "button", class: "rb-btn", onClick: () => { pathFrom = n.id; if (pathNote) pathNote.textContent = "경로를 볼 다른 인물을 관계도나 검색에서 눌러 주세요."; } }, h("span", null, "이 인물에서 경로 찾기")) : null,
         h("button", { type: "button", class: "rb-btn primary", onClick: () => openWiki(n.id) }, h("span", null, `${n.name} 위키 문서 열기`)),
+        n.persona ? null : mergeBtn("다른 인물과 합치기", n.id), undoBtn(),
         adv ? (pathNote = h("div", { class: "rb-rm-note" })) : null)
     ];
   }
@@ -221,7 +247,8 @@ function buildView(ctx, win, cur, key, data, uname, folder0 = null) {
     }
     return [h("h2", null, `${e.a.name} · ${e.b.name}`), h("p", null, h("span", { class: "rb-rm-badge" }, e.label), e.rc ? h("span", { class: "rb-rm-badge new" }, "최근 변화") : null),
       meter("강도", Math.round(e.s * 100)), e.items.length ? h("h3", null, "최근 변화") : null, ...recs(e.items),
-      h("h3", null, "인물 보기"), h("ul", { class: "rb-rm-list" }, ...[e.a, e.b].map((n) => li(rowBtn(h("span", null, dot(ctrl.nodeColor(n)), n.name), "→", () => goNode(n.id)))))];
+      h("h3", null, "인물 보기"), h("ul", { class: "rb-rm-list" }, ...[e.a, e.b].map((n) => li(rowBtn(h("span", null, dot(ctrl.nodeColor(n)), n.name), "→", () => goNode(n.id))))),
+      e.a.persona || e.b.persona ? null : h("div", { class: "rb-rm-act" }, mergeBtn("같은 사람이면 합치기", e.a.id, e.b.id))];
   }
   function pathView(res) {
     const A = ctrl.nodeById(res.ids[0]), B = ctrl.nodeById(res.ids.at(-1));
