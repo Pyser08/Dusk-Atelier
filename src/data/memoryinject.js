@@ -2,6 +2,7 @@
 // 0.3.75 영어 출력(#36): 기억 블록은 한국어로 쌓이지만, 응답은 영어로 쓰라고 못박는다(기억 낱말을 영어로 옮겨 쓰게)
 export const LANG_NOTE_EN = "[Language] The memory notes above may be written in Korean. Write your reply entirely in English; translate names of places, items and feelings from the notes naturally, and keep character names as they appear in the story.";
 const langNote = (text, lang) => (text && lang === "en" ? `${text}\n${LANG_NOTE_EN}` : text);
+import { modulesOf } from "./castlore.js";
 import { createCacheLayout } from "./cachelayout.js";
 import { coreSection } from "../engine/coresection.js";
 import { setRisuSubPdf } from "./wikipdf.js";
@@ -118,6 +119,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const idx = await store.getIndex();
     appendOn = idx.settings?.inject?.appendCache !== false;   // 12-01 Gemini 4 이어붙이기(기본 켬)
     fixedFrontOn = idx.settings?.inject?.fixedFront !== false;   // 12-12 고정 system 지침을 대화 앞으로 + 봇별 지문 기억(설정, 기본 켬)
+    cellDiffOn = idx.settings?.inject?.cellDiff === true;   // 12-12 시험: 매 턴 조금 바뀌는 프리셋·로어북 글은 바뀐 줄만(기본 꺼짐)
     liftPostOn = idx.settings?.inject?.liftPost === true;   // 12-10 Gemini 4 + 감싸개 프리셋: 내 말 뒤 바뀌는 큰 칸을 내 말 앞으로(설정, 기본 꺼짐)
     pdfOn = idx.settings?.inject?.geminiPdf === true;   // 12-06 Gemini 3 PDF 모드(글자 층, 기본 꺼짐, 홈 빠른 설정)
     setRisuSubPdf(idx.settings?.inject?.wikiPdf === true);   // 12-06 장기기억 PDF(보조 모델)
@@ -253,7 +255,16 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     return out.lines.length ? { text: [RAW_TITLE, ...out.lines].join("\n"), tokens: out.tokens, count: out.lines.length } : null;
   }
   // 캐시 맞춤은 다른 훅(나중에 켠 이야기 시간·주사위·이미지 태그 등)이 글을 다 넣은 뒤에 한다: 맨 뒤 훅(finalRequest)이 달려 있으면 그때, 없으면 여기서
-  let fitJob = null, finalOn = false, appendOn = true, pdfOn = false, liftPostOn = false, fixedFrontOn = true;
+  // 12-12 #167: 켜진 모듈(전체·캐릭터·채팅)의 로어북도 '키로 켜지는 글' 목록에 넣는다(예전엔 봇·채팅 로어북만 — 큰 모듈 로어가 처음 켜질 때마다 대화 캐시가 깨졌다).
+  // 못 읽거나 늦으면 그 턴은 예전처럼. 모듈이 큰 사람이 있어 1분은 다시 읽지 않는다
+  let modL = { key: "", at: 0, list: [] };
+  async function modLore(ch, chat) {
+    const key = `${ch?.chaId ?? ""}|${chatKeyOf(chat)}`; if (modL.key === key && Date.now() - modL.at < 60e3) return modL.list;
+    let t; const mods = await Promise.race([modulesOf(api, ch, chat), new Promise((r) => { t = setTimeout(() => r(null), 1500); })]); clearTimeout(t);
+    if (mods) modL = { key, at: Date.now(), list: mods.flatMap((m) => (Array.isArray(m?.lorebook) ? m.lorebook : [])) };
+    return modL.key === key ? modL.list : [];
+  }
+  let fitJob = null, finalOn = false, appendOn = true, pdfOn = false, liftPostOn = false, cellDiffOn = false, fixedFrontOn = true;
   // 12-10 신고 #132·#134·#135: 리스 '시스템 역할 바꾸기'(systemRoleReplacement)를 assistant로 둔 사람은 맨 앞이 아닌 system 칸이 assistant가 된다 →
   // 내 말 뒤에 둔 기억 블록(기본 '맨 뒤')이 assistant가 되어 요청이 assistant로 끝나 Gemini가 400(Dusk를 끄면 그 칸이 없어 통과). 그때는 내 말 뒤 system 칸을 user로
   // 12-10 신고 #148: 마지막 응답 뒤에 칸이 붙은 요청(이어쓰기 + 깊이 0 로어북 등)에서 캐시 맞춤이 그 칸을 내 말 앞으로 옮겨 요청이 assistant로 끝났다(Gemini 400 'ending with a model turn').
@@ -279,7 +290,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   const runFit = async (j, list) => { await gemTail.ready(); const fk = `${j.cur.character.chaId}|${chatKeyOf(j.cur.chat, j.cur.ti ?? 0)}`; const src = list;
     if (gemTail.fitOn?.() !== false) {   // 12-10 #147: 판정 없이 토글만
       try { list = (await cacheLayout.apply(list, { splitOnly: true }))?.messages ?? list; } catch (e) { log("하이파 분리 건너뜀", e?.message ?? e); } }
-    return endKeep(src, await gemTail[j.kind](list, j.cur.chat, fk, { ...j.opts, append: appendOn, pdf: pdfOn, liftPost: liftPostOn, fixedFront: fixedFrontOn, lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? [])] })); };
+    return endKeep(src, await gemTail[j.kind](list, j.cur.chat, fk, { ...j.opts, append: appendOn, pdf: pdfOn, liftPost: liftPostOn, fixedFront: fixedFrontOn, cellDiff: cellDiffOn, lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? []), ...await modLore(j.cur.character, j.cur.chat)] })); };
   const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts }; if (finalOn) { fitJob = j; return list; } return Promise.resolve(runFit(j, list)).then(endSafe); };
   async function finalRequest(messages, type) {
     const j = fitJob; if (!j || (type && type !== "model")) return messages;

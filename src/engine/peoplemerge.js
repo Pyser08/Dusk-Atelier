@@ -21,6 +21,18 @@ export function mergeEntries(folder, { visible = () => true } = {}) {
   return out;
 }
 
+// 관계도 점(id = 이름 키) → 합치기 항목(12-12). 인물·위키 문서가 없고 관계·감정 기록에만 이름이 남은 점은 ghost 항목으로 만든다
+// (기존 합치기 목록엔 안 나와서 관계도에 겹쳐 보여도 합칠 수 없었다). ghost는 합칠 쪽으로만 쓴다.
+export function entryForNode(folder, id, name = "", items = mergeEntries(folder)) {
+  const own = items.find((i) => i.pk && (keyOf(folder.people[i.pk]?.name) === id || i.pk === id));
+  if (own) return own;
+  const docs = items.filter((i) => !i.pk && [folder.wiki.documents[i.docId].title, ...(folder.wiki.documents[i.docId].aliases ?? [])].some((n) => keyOf(n) === id));
+  if (docs.length === 1) return docs[0];
+  let raw = "";
+  for (const x of [...Object.values(folder?.rels ?? {}), ...Object.values(folder?.emo ?? {})]) for (const n of [x?.from, x?.to]) if (!raw && keyOf(n) === id) raw = String(n);
+  return { id: "n:" + id, name: raw || name || id, pk: null, docId: null, ghost: true };
+}
+
 // 사건 기록·별칭 합치기(Dusk 쪽). 합칠 인물은 지워진다.
 export function duskMerge(f, ka, kb) {
   // 11-22: 유저({{user}})와 합칠 때는 늘 유저 쪽을 남기고, 합친 이름을 유저 별칭으로 배운다(다음 기록에서 다시 갈라지지 않게)
@@ -68,6 +80,7 @@ export function planEntryMerge(folder, keep, src, { slotDefinitions = [] } = {})
 // folder를 직접 고친다(updateFolder 안에서 부른다). plan이 있으면 위키 문서를 합치고, Dusk 인물·별칭을 이어 맞춘다.
 export function applyEntryMerge(folder, keep, src, plan, choices = {}) {
   if (!keep || !src || sameEntry(keep, src)) throw new Error("서로 다른 인물을 골라 주세요.");
+  if (keep.ghost && !src.ghost) throw new Error("이름만 남은 기록은 남길 인물로 고를 수 없어요.");
   const kd = keep.docId ? folder.wiki?.documents?.[keep.docId] : null, sd = src.docId ? folder.wiki?.documents?.[src.docId] : null;
   const names = (d) => d ? [d.title, ...(d.aliases ?? [])] : [];
   if (plan) folder.wiki = applyPersonMerge(folder.wiki, plan, choices).scope;  // 반환값은 {scope, report}
@@ -84,6 +97,8 @@ export function applyEntryMerge(folder, keep, src, plan, choices = {}) {
   else if (kp) addAliases(keep.pk, [src.name, ...names(sd)]);          // 합칠 쪽이 문서뿐: 이름을 별칭으로 남겨 이후 분석이 같은 인물로 이어지게
   else if (sp) addAliases(src.pk, [keep.name, ...names(kd)]);          // 남길 쪽이 문서뿐: 남은 문서와 인물을 별칭으로 잇는다
   if (kp) addAliases(keep.pk, names(kd).concat(names(sd)));
+  // 이름만 남은 기록을 위키 문서뿐인 인물에 합칠 때: 문서 별칭으로 남겨야 다음 기록에서 다시 갈라지지 않는다
+  if (src.ghost && kd && !kp && !names(kd).some((n) => keyOf(n) === keyOf(src.name))) { kd.aliases = [...(kd.aliases ?? []), src.name]; folder.wiki.revision = (Number(folder.wiki.revision) || 0) + 1; }
   const keepName = folder.people?.[keep.pk]?.name ?? kd?.title ?? keep.name;
   if (keepName) relinkNames(folder, [src.name, ...names(sd)], keepName);
   // 11-23: 문서 id로 저장된 성인 기록(관계 횟수·체내 정액·성욕 등 life, 성인 프로필 nsfw)도 남길 문서로 — 예전엔 합칠 쪽 기록이 사라졌다

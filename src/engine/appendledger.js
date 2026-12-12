@@ -3,6 +3,7 @@
 // 다음 턴부터는 그 턴의 내 말 바로 앞에 보냈던 글자 그대로 다시 넣는다 → 새 요청 = 직전 요청 + 덧붙인 것.
 // 이미 앞 블럭에 있는 줄은 빼고 새·바뀐 줄만 넣는다(TokenSaver 방식). 앞쪽 대화가 빠지거나 한도를 넘으면 새로 시작. 원본은 바꾸지 않는다.
 import { TAIL_MARK } from "./gemtail.js";
+import { DIFF_HEAD, diffCell, firstLine, sharedShare } from "./celldiff.js";
 export const LEDGER_HEAD = "[Dusk · notes for this turn — earlier Dusk notes above still apply unless changed here]\n";
 export const LEDGER_SHORT = "[Dusk · notes for this turn — background, not the user's words]\n";   // 두 번째 블럭부터(같은 안내 반복 안 함)
 // 머리줄 짧은 이름: "[Dusk Memory — 안내…]" → "[Dusk Memory]"
@@ -39,21 +40,37 @@ function balanced(t) {
 // 12-12 #162: 내 말 뒤 지침을 앞으로 옮기고 나면 프리필(assistant)이 끝에 남는 프리셋에서, Gemini 400을 막으려고 끝에 두는 짧은 user 칸
 export const END_LINE = "[Dusk] The instructions above all still apply. Write the reply now.";
 const tagCell = (m) => m?.role === "user" && typeof m.content === "string" && /^\s*<[^<>]{1,40}>\s*$/.test(m.content);
-const clear = (L, first, firstT = null) => { L.turn = null; L.first = first; L.firstT = firstT; L.order = []; L.blocks = new Map(); L.byText = new Map(); L.cells = new Map(); L.post = new Map(); };
+const clear = (L, first, firstT = null) => { L.turn = null; L.first = first; L.firstT = firstT; L.order = []; L.blocks = new Map(); L.byText = new Map(); L.cells = new Map(); L.post = new Map(); L.full = new Map(); };
 // 12-06 신고 #104-3: 그 턴 내 말 바로 앞에 보냈던 칸(프리셋 로어북 묶음 등 — 리스는 다음 턴엔 새 마지막 말 앞으로 옮긴다)을 보낸 그대로 기억했다가
 // 다음 턴부터 그 말 앞에 다시 넣는다 → 새 요청이 직전 요청을 그대로 품어 캐시가 이어진다
 const cellsLen = (L, cur) => [...(L.cells ?? new Map()), ...(L.post ?? new Map())].reduce((n, [k, v]) => n + (k === cur ? 0 : v.reduce((a, c) => a + String(c.content ?? "").length, 0)), 0);   // 12-10: 내 말 뒤 칸(post)도 같은 한도
 export const CELL_MAX = 200000;
 const copyCell = (m) => ({ role: m.role, content: m.content });
 
+// 12-12: 값이 되돌아온 줄(호감도 10 → 8 → 10)은 '앞에 이미 있는 줄'이라 빠져서 모델에게 마지막으로 보이는 값이 8이었다.
+// → 같은 자리(이름표, 또는 숫자만 다른 줄)의 다른 값이 더 나중 블럭에 나갔고 그 값이 지금 글에 없으면 다시 보낸다.
+// 그대로 있다가 잠깐 빠졌다 돌아온 줄(꺼졌다 켜진 로어)은 그 사이 다른 값이 안 나갔으니 예전처럼 뺀다
+function slotsOf(line) {
+  const l = line.trim(), out = [], m = l.replace(/^[\s|*>-]+/, "").match(/^([^:：=|\n]{1,60}?)\s*[:：=|]/);
+  if (m?.[1].trim()) out.push("L" + m[1].replace(/[*_`]/g, "").trim().toLowerCase());
+  // 숫자는 한 번에 하나만 가린다 — 다 가리면 '항목1: …'·'항목2: …'처럼 번호만 다른 줄이 모두 같은 자리로 보여 전체를 다시 보냈다
+  const nums = [...l.matchAll(/\d+(?:[.,]\d+)*/g)]; if (nums.length <= 8) for (const x of nums) out.push("D" + l.slice(0, x.index) + "#" + l.slice(x.index + x[0].length));
+  return out;
+}
+function sentLines(blocks) {
+  const at = new Map(), slots = new Map();
+  blocks.forEach((text, n) => { for (const raw of text.split("\n")) { const l = raw.trim(); if (!l) continue; at.set(l, n); for (const k of slotsOf(l)) { if (!slots.has(k)) slots.set(k, new Map()); slots.get(k).set(l, n); } } });
+  return { has: (l) => at.has(l), stale: (l, now) => { const n = at.get(l); return slotsOf(l).some((k) => [...(slots.get(k) ?? [])].some(([o, on]) => on > n && !now.has(o))); } };
+}
+
 // 이번 Dusk 글에서 앞 블럭에 이미 있는 줄을 뺀다. 머리줄([…])은 아래 줄이 하나라도 남을 때만
 function freshText(tails, seen) {
-  const parts = [];
+  const parts = [], now = new Set(tails.flatMap((t) => t.content.split("\n").map((l) => l.trim())));
   for (const t of tails) {
     const lines = t.content.slice(TAIL_MARK.trim().length).replace(/^\n/, "").split("\n");
     const lab = /^\(§\d · /.test(lines[0] ?? "") ? lines.shift() : null;   // §표시(gemtail LABEL): 앞 블럭에 있으면 뺀다
     const head = /^\s*\[/.test(lines[0] ?? "") ? lines.shift() : null;
-    const kept = lines.filter((l) => !l.trim() || !seen.has(l.trim()));
+    const kept = lines.filter((l) => !l.trim() || !seen.has(l.trim()) || seen.stale(l.trim(), now));
     const h = head != null && seen.has(head.trim()) ? shortHead(head) : head;   // 앞에서 본 안내 머리줄은 이름만
     const l2 = lab != null && !seen.has(lab.trim()) ? lab : null;
     if (kept.some((l) => l.trim())) parts.push([l2, h, ...kept].filter((x) => x != null).join("\n").trim());
@@ -64,7 +81,7 @@ function freshText(tails, seen) {
 
 // cells=false(12-09 Gemini 3): 지난 턴 로어북 칸은 다시 넣지 않는다. Gemini 3은 앞부분만 같으면 캐시돼서 필요 없고, 큰 로어북이면 매 턴 그만큼 입력이 불어나
 // 한도(CELL_MAX)에 닿을 때마다 새로 시작했다(시뮬: 턴당 8천 자 로어북 40턴 비용 +39%). Gemini 4는 직전 요청 전체가 이어져야 해서 그대로
-export function appendLedger(messages, L, { cells = true, liftPost = false, fixedFront = true } = {}) {
+export function appendLedger(messages, L, { cells = true, liftPost = false, fixedFront = true, cellDiff = false } = {}) {
   const src = Array.isArray(messages) ? messages : [];
   const tails = src.filter(isTail); if (!tails.length || !L) return { messages: src, reset: false };
   const list = src.filter((m) => !isTail(m) && !isBlock(m));
@@ -97,7 +114,7 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   const size = () => [...L.blocks].reduce((n, [k, v]) => n + (k === cur ? 0 : v.length), 0);
   // 로어북 칸은 한도를 따로(CELL_MAX) — 같이 세면 로어북이 큰 프리셋에서 몇 턴마다 새로 시작해 그 턴 캐시가 통째로 깨졌다
   const cellsOver = () => cellsLen(L, cur) > CELL_MAX;
-  const seen = () => new Set([...L.blocks].filter(([k]) => k !== cur).flatMap(([, v]) => v.split("\n").map((l) => l.trim()).filter(Boolean)));
+  const seen = () => sentLines([...L.blocks].filter(([k]) => k !== cur).map(([, v]) => v));
   let text = freshText(tails, seen());
   // 12-12 #164: 첫 블럭(그 채팅의 기억·위키 전체)은 한도에서 뺀다. 큰 채팅은 첫 블럭만 약 6만 자라 두 번째 턴마다 한도를 넘어 새로 시작했고, 2턴에 한 번 대화 캐시가 통째로 깨졌다
   // → 한도는 첫 블럭 뒤로 '늘어난 글'만 센다(첫 블럭이 작은 채팅은 거의 그대로)
@@ -107,6 +124,21 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   const block = text ? ([...L.blocks].some(([k, v]) => k !== cur && v) ? LEDGER_SHORT : LEDGER_HEAD) + text : "";
   if (!L.blocks.has(cur)) L.order.push(cur);
   L.blocks.set(cur, block);
+  // 시험(cellDiff, 기본 꺼짐): 지난 턴에 보낸 칸이 이 요청 안에 남아 있으면 바뀐 줄·빠진 줄만 보낸다. 새로 시작했으면 L.full이 비어 전체가 나간다
+  L.diffed = 0; if (!cellDiff) L.full = new Map();   // 껐다 켜면 옛 상태와 비교하지 않게 비운다
+  if (cells && cellDiff) {
+    L.full ??= new Map(); const now = [], kept = (k) => [...(L.cells.get(k) ?? []), ...(L.post.get(k) ?? [])].map((c) => c.content);
+    const bases = [...L.full].filter(([k]) => k !== cur && L.order.includes(k)).reverse().flatMap(([k, v]) => v.filter((x) => kept(k).some((c) => c === x.sent)));
+    list.forEach((m, i) => {
+      if (!(i > end && i !== lu && m?.role === "user" && typeof m.content === "string") || isChat(m) || tagCell(m) || (WRAP.test(m.content) && !selfWrapped(m.content))) return;
+      const base = bases.find((b) => sharedShare(b.text, m.content) >= 0.6);   // 늘 가장 최근 상태와만 비교
+      // 지난번과 똑같은 글: 전에 바뀐 적이 있는 글이면 '바뀐 것 없음'만, 한 번도 안 바뀐 글은 통째로(고정 지침 옮기기가 맡는다)
+      const d = base && (base.text !== m.content || base.sent !== base.text) ? diffCell(base.text, base.anchor, m.content) : null;
+      now.push({ text: m.content, sent: d ?? m.content, anchor: d ? base.anchor : firstLine(m.content) });
+      if (d) L.diffed++; if (d) list[i] = { ...m, content: d };
+    });
+    L.full.delete(cur); L.full.set(cur, now); for (const k of [...L.full.keys()].slice(0, -12)) L.full.delete(k);
+  }
   // 칸 → [제자리에 남길 글, 옮길 지침 글]. 감싸개 태그로 시작하는 칸은 태그만 남기고 뒤 글을 옮긴다(12-01: </Current Input> Warning·</Others Info> Note)
   // 12-12 #164(사용자 결정): 대화 뒤의 고정 system 지침(프리셋·로어북)도 user 지침처럼 대화 앞으로 옮긴다. 역할·글자·서로의 순서는 그대로.
   // 합이 봐주는 끝(약 2천 토큰)에 가까울 때만 — 작으면 캐시에 영향이 없어 제자리. 맨 앞 시스템 글(i <= end)·Dusk 글·그림이나 캐시 지점이 달린 칸·한쪽만 열린 태그 칸은 안 옮긴다
@@ -114,6 +146,7 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
     && !/^\s*(\[Dusk|<!-- RISUPOT_)/.test(m.content) && (!WRAP.test(m.content) || selfWrapped(m.content));
   let sysBig = false;   // 아래에서 정한다(고정 지침 기록을 본 뒤)
   const parts = (m, i) => {
+    if (typeof m?.content === "string" && m.content.startsWith(DIFF_HEAD)) return null;   // 바뀐 줄 글은 고정 지침이 아니다(같은 게 3턴 이어지면 맨 앞으로 옮겨져 본 글보다 먼저 나갔다)
     if (sysCell(m, i)) return sysBig || movedBefore.has(m.content) ? ["", m.content] : null;
     if (!(i > end && i !== lu && m?.role === "user" && typeof m.content === "string" && !isChat(m))) return null;
     if (selfWrapped(m.content)) return m.content.length >= STATIC_MIN ? ["", m.content] : null;   // 12-09: <Rules>…</Rules>처럼 스스로 닫힌 블록은 옮겨도 구조가 안 깨진다

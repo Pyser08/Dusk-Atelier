@@ -54,10 +54,28 @@ export function shiftVolatile(messages, vol) {
   list.forEach((m, i) => { if (hit(m, i)) { if (i < b) back.push(as(m, "sys")); else out.push(as(m, "")); return; } if (i === b) at = out.length; out.push(m); });
   if (back.length) out.splice(at, 0, ...back); void a; return out;
 }
-// 키로 켜지는 로어북 항목이 든 system 글(그 항목이 글의 절반 이상일 때만). 항상 켜짐·토글은 제외
+// 키로 켜지는 로어북 항목이 든 system 글(그 항목이 글의 절반 이상일 때만). 키가 없거나 항상 켜진 항목은 제외
+// 12-12 신고 #167: ① 본문에 'toggle'이란 글자가 있으면 통째로 뺐다 → 토글 조건문으로 감싼 봇('무림 속으로')은 키워드 로어 765개 중 449개를 하나도 못 알아봤다.
+// 키로 켜지는 글이면 토글 조건이 있어도 매 턴 바뀔 수 있다 → 빼지 않는다(항상 켜진 토글 글은 alwaysActive·빈 키로 이미 빠짐)
+// ② 겹친 조건문({{#if {{? …}}}})은 안쪽만 지워져 첫머리가 달랐다 → 안쪽부터 끝까지 지운다 ③ 일부 조건만 켜져 글이 달라져도 알아보게, 첫머리가 다르면 줄 단위로 비교한다
+const sq = (t) => String(t ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+function plainCbs(t) { let p, s = String(t ?? "").replace(/^\s*@@.*$/gm, ""); for (let i = 0; i < 12; i++) { p = s; s = s.replace(/\{\{[^{}]*\}\}/g, ""); if (p === s) break; } return s; }
+const LINE_MIN = 12, BODY_MAX = 60000, CACHE_MAX = 8000, bodyCache = new Map();   // 로어북이 수백 개인 봇에서 매 턴 다시 다듬지 않게
+function bodyOf(content) {
+  const raw = String(content ?? ""); let b = bodyCache.get(raw); if (b) return b;
+  const text = raw.length > BODY_MAX ? "" : plainCbs(raw); b = { all: sq(text), lines: new Set(text.split("\n").map(sq).filter((l) => l.length >= LINE_MIN)) };
+  if (bodyCache.size >= CACHE_MAX) bodyCache.clear(); bodyCache.set(raw, b); return b;
+}
 export function keyedLoreKeys(messages, entries) {
-  const sq = (t) => String(t ?? "").toLowerCase().replace(/\{\{[^{}]*\}\}/g, "").replace(/^\s*@@.*$/gm, "").replace(/[^\p{L}\p{N}]+/gu, "");
-  const bodies = (entries ?? []).filter((e) => e && e.mode !== "folder" && e.mode !== "constant" && !e.alwaysActive && String(e.key ?? "").trim() && !/toggle/i.test(e.content ?? "")).map((e) => sq(e.content)).filter((t) => t.length >= 20), out = [];
-  if (bodies.length) (messages ?? []).forEach((m, i) => { if (!candidate(m, i) && !(i > 0 && m?.role === "user" && plain(m))) return; const t = sq(m.content); if (bodies.some((b) => t.includes(b.slice(0, 60)) && b.length >= t.length / 2)) out.push(headKey(m.content)); });
+  const bodies = (entries ?? []).filter((e) => e && e.mode !== "folder" && e.mode !== "constant" && !e.alwaysActive && String(e.key ?? "").trim()).map((e) => bodyOf(e.content)).filter((b) => b.all.length >= 20), out = [];
+  if (!bodies.length) return out;
+  (messages ?? []).forEach((m, i) => {
+    if (!candidate(m, i) && !(i > 0 && m?.role === "user" && plain(m))) return;
+    const t = sq(m.content); if (!t) return; let lines = null;
+    const hit = bodies.some((b) => { if (b.all.length >= t.length / 2 && t.includes(b.all.slice(0, 60))) return true;
+      lines ??= m.content.split("\n").map(sq).filter((l) => l.length >= LINE_MIN); if (lines.length < 3) return false;
+      let n = 0; for (const l of lines) if (b.lines.has(l)) n += l.length; return n >= t.length / 2; });
+    if (hit) out.push(headKey(m.content));
+  });
   return out;
 }

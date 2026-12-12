@@ -51,12 +51,15 @@ export function romanceRow(idx, save) {
     h("span", { style: "display:flex;gap:14px;flex-wrap:wrap;margin-top:8px" }, ...[["hetero", "이성애"], ["gl", "GL (여-여)"], ["bl", "BL (남-남)"]].map(([k, l]) => h("label", { style: "display:inline-flex;align-items:center;gap:6px", "data-romance": k }, sw(k, l), h("span", null, l))))));
 }
 
+// 12-12 신고: 캐시 맞춤을 끄면 이어붙이기 등도 같이 쉬는데 화면엔 켜진 것으로 보였다 → 그 줄에 바로 알린다
+const needFit = (ctx) => h("small", { "data-needfit": "", hidden: ctx?.memory?.cacheView?.fitOn?.() !== false, style: "font-weight:600" }, "⚠ ‘Gemini 캐시 맞춤’이 꺼져 있어 지금은 작동하지 않아요.");
+
 // 12-10 캐시 맞춤 켜고 끄기(사용자 요청): 예전엔 고급 → 도구의 '비교 시험용'에 숨어 있었다. 같은 저장값(dusk-cache-fit)
 export function cacheFitRow(ctx) {
   const V = () => ctx?.memory?.cacheView; if (!V()?.setFit) return null;
   return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "Gemini 캐시 맞춤"),
-    h("small", null, "켜면 어떤 모델이든 매 턴 바뀌는 Dusk 글(기억·위키 등)을 캐시가 이어지는 자리로 옮겨요(모델을 따로 확인하지 않아요). 끄면 글 자리를 전혀 바꾸지 않고 재기만 해요(다음 요청부터). Gemini가 아닌 모델에서 응답이 이상하면 꺼 보세요.")),
-  switchEl(V().fitOn?.() !== false, { label: "Gemini 캐시 맞춤", onChange: (v, el) => { setSwitch(el, v); V()?.setFit?.(v).then(() => ctx.toast?.(v ? "다음 요청부터 캐시에 맞춰 보내요" : "다음 요청부터 글 자리를 바꾸지 않아요")).catch(() => {}); } }));
+    h("small", null, "켜면 어떤 모델이든 매 턴 바뀌는 Dusk 글(기억·위키 등)을 캐시가 이어지는 자리로 옮겨요(모델을 따로 확인하지 않아요). 끄면 글 자리를 전혀 바꾸지 않고 재기만 하고, 이어붙이기·학습식 유동 지침·내 말 뒤 바뀌는 글 앞으로도 같이 쉬어요(다음 요청부터). Gemini가 아닌 모델에서 응답이 이상하면 꺼 보세요.")),
+  switchEl(V().fitOn?.() !== false, { label: "Gemini 캐시 맞춤", onChange: (v, el) => { setSwitch(el, v); el.getRootNode?.().querySelectorAll?.("[data-needfit]").forEach((x) => { x.hidden = v; }); V()?.setFit?.(v).then(() => ctx.toast?.(v ? "다음 요청부터 캐시에 맞춰 보내요" : "다음 요청부터 글 자리를 바꾸지 않아요")).catch(() => {}); } }));
 }
 
 // 12-10 신고 #146: 응답 아래 ⚡ 캐시·비용 상자 보이기(기본 켬). 끄면 상자와 캐시 깨짐 알림만 숨기고 기록·캐시 맞춤은 그대로
@@ -68,27 +71,35 @@ export function cacheBoxRow(ctx) {
 }
 
 // 12-01 Gemini 4 이어붙이기(기본 켬)
-export function appendRow(idx, save) {
+export function appendRow(idx, save, ctx) {
   const on = idx.settings?.inject?.appendCache !== false;
   return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "Gemini 4 캐시 이어붙이기"),
-    h("small", null, "Gemini 4는 지난 요청 전체가 이어질 때만 캐시돼요. 켜면 기억·위키 같은 Dusk 글을 그 턴 자리에 남겨 다음 요청이 앞 요청에 덧붙기만 하게 해요. 새로 생기거나 바뀐 줄만 더해요. 매 턴 똑같은 큰 프리셋 지침은 대화 앞으로 한 번만 옮겨요. 켜 두면 모델 이름과 관계없이 적용돼요(Gemini 3 PDF가 붙는 요청만 빼요). 프롬프트 순서가 바뀌어 답이 조금 달라질 수 있어요.")),
+    h("small", null, "Gemini 4는 지난 요청 전체가 이어질 때만 캐시돼요. 켜면 기억·위키 같은 Dusk 글을 그 턴 자리에 남겨 다음 요청이 앞 요청에 덧붙기만 하게 해요. Dusk 글은 새로 생기거나 바뀐 줄만 더하지만, 매 턴 바뀌는 프리셋·로어북 글은 통째로 남아 요청이 빨리 커질 수 있어요. 매 턴 똑같은 큰 프리셋 지침은 대화 앞으로 한 번만 옮겨요. 켜 두면 모델 이름과 관계없이 적용돼요(Gemini 3 PDF가 붙는 요청만 빼요). 프롬프트 순서가 바뀌어 답이 조금 달라질 수 있어요."), needFit(ctx)),
   switchEl(on, { label: "Gemini 4 캐시 이어붙이기", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.appendCache = v; }); } }));
 }
 
 // 12-12 홈 캐시·PDF 상자에만 둔다(사용자). 고정 system 지침을 대화 앞으로 + 봇별 기억(기본 켬). 이어붙이기가 켜져 있을 때만 쓰인다
-export function fixedFrontRow(idx, save) {
+export function fixedFrontRow(idx, save, ctx) {
   const on = idx.settings?.inject?.fixedFront !== false;
   return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "학습식 유동 지침"),
-    h("small", null, "매 턴 똑같은 큰 시스템 지침을 배워서 대화 앞으로 옮겨 Gemini 4 캐시를 이어요. 봇마다 기억해 새 채팅에도 바로 써요. 이어붙이기가 켜져 있을 때만 쓰이고, 답이 조금 달라질 수 있어요.")),
+    h("small", null, "매 턴 똑같은 큰 시스템 지침을 배워서 대화 앞으로 옮겨 Gemini 4 캐시를 이어요. 봇마다 기억해 새 채팅에도 바로 써요. 이어붙이기가 켜져 있을 때만 쓰이고, 답이 조금 달라질 수 있어요."), needFit(ctx)),
   switchEl(on, { label: "학습식 유동 지침", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.fixedFront = v; }); } }));
 }
 
 // 12-10 Gemini 4 + 감싸개 프리셋: 내 말 뒤 매 턴 바뀌는 큰 글을 내 말 앞으로(기본 꺼짐)
-export function liftPostRow(idx, save) {
+export function liftPostRow(idx, save, ctx) {
   const on = idx.settings?.inject?.liftPost === true;
   return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "Gemini 4: 내 말 뒤 바뀌는 글 앞으로"),
-    h("small", null, "대화를 태그로 감싸는 프리셋에서 내 말 뒤에 매 턴 바뀌는 큰 글(상태 로어북 등)이 있으면 Gemini 4 캐시가 매 턴 걸리지 않아요. 켜면 그 글을 내 말 바로 앞으로 옮겨 캐시가 이어지게 해요. 프리셋이 내 말 뒤에 둔 지시가 앞으로 가서 응답 형식이 흐트러질 수 있어요. 이 경우가 생기면 ⚡ 캐시 상자에 알려 드려요.")),
+    h("small", null, "대화를 태그로 감싸는 프리셋에서 내 말 뒤에 매 턴 바뀌는 큰 글(상태 로어북 등)이 있으면 Gemini 4 캐시가 매 턴 걸리지 않아요. 켜면 그 글을 내 말 바로 앞으로 옮겨 캐시가 이어지게 해요. 프리셋이 내 말 뒤에 둔 지시가 앞으로 가서 응답 형식이 흐트러질 수 있어요. 이 경우가 생기면 ⚡ 캐시 상자에 알려 드려요."), needFit(ctx)),
   switchEl(on, { label: "Gemini 4: 내 말 뒤 바뀌는 글 앞으로", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.liftPost = v; }); } }));
+}
+
+// 12-12 시험(기본 꺼짐): 홈 캐시·PDF 상자에만. 이어붙이기에서 매 턴 조금 바뀌는 프리셋·로어북 글은 바뀐 줄만 보낸다(engine/celldiff.js)
+export function cellDiffRow(idx, save, ctx) {
+  const on = idx.settings?.inject?.cellDiff === true;
+  return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "프리셋·로어북 글도 바뀐 줄만 (시험)"),
+    h("small", null, "이어붙이기를 쓸 때, 매 턴 조금씩만 바뀌는 큰 글(상태 로어북 등)을 통째로 쌓지 않고 바뀐 줄과 빠진 줄만 보내요. 요청이 천천히 커져 옛 대화를 덜 자주 잘라요. 많이 바뀌는 글과 짧은 글은 그대로 보내요. 이어붙이기가 켜져 있을 때만 쓰여요. 모델이 바뀐 줄을 놓치면 상태가 틀릴 수 있으니, 이상하면 꺼 주세요."), needFit(ctx)),
+  switchEl(on, { label: "프리셋·로어북 글도 바뀐 줄만 (시험)", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.cellDiff = v; }); } }));
 }
 
 async function openGuides(ctx, idx, save) {

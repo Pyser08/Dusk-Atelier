@@ -66,6 +66,26 @@ for (const [tag, vp] of [["PC", { width: 1280, height: 900 }], ["모바일", { w
   // 두 번 누르면 위키(기억 상세)로
   await page.evaluate(() => { const c = document.querySelector(".rb-rm canvas"); window.__c = c; });
   // 플러그인 사이드 탭에도 항목
+  // 12-12 관계도에서 합치기: 이름만 남은 점 '리안 선배' → 리안, 되돌리기
+  await page.evaluate(async () => {
+    await __app.ctx.memory.store.updateFolder("c1", "t1", (f) => { f.rels.z = { from: "리안 선배", to: "세라핀", items: [{ d: "동료", dir: "+", at: 8 }] }; f.emo.z = { from: "리안 선배", to: "{{user}}", tags: { affection: 6 }, log: [] }; });
+    __app.ctx.state.relmap.view = null; await __app.ctx.go("memory"); await __app.ctx.go("relmap");
+  }); await page.waitForTimeout(900);
+  const has = async (n) => { await page.locator(".rb-rm-filters input[type=search]").fill(n); await page.waitForTimeout(150); const c = await page.locator(".rb-rm-qres button", { hasText: n }).count(); return c; };
+  ok(`[${tag}] 합치기 전: '리안 선배'가 따로 보임`, (await has("리안 선배")) === 1);
+  await page.locator(".rb-rm-qres button", { hasText: "리안 선배" }).click(); await page.waitForTimeout(300);
+  await page.locator(".rb-rm-merge").click(); await page.waitForTimeout(400);
+  const ov = await page.locator("#rb-merge-other option").allTextContents(), rv = await page.locator("#rb-merge-other option", { hasText: /^리안/ }).getAttribute("value");
+  ok(`[${tag}] 상대 목록에 인물이 나오고 나({{user}})는 없음`, ov.length >= NAMES.length && !ov.some((t) => t.includes("{{user}}")), ov.join());
+  await page.locator("#rb-merge-other").selectOption(rv); await page.waitForTimeout(200);
+  ok(`[${tag}] 실제 인물이 남길 쪽, 이름만 남은 기록은 못 고름`, (await page.locator("input[name=rb-merge-keep]:checked").getAttribute("value")) === rv && (await page.locator("input[name=rb-merge-keep]:disabled").count()) === 1);
+  await page.screenshot({ path: `/tmp/relmap-${tag}-merge.png` });
+  await page.locator(".rb-dialog-actions button", { hasText: "합치기" }).click(); await page.waitForTimeout(900);
+  ok(`[${tag}] 합친 뒤: 점이 하나, 남긴 인물이 선택됨`, (await has("리안 선배")) === 0 && (await page.locator(".rb-rm-panel h2", { hasText: "리안" }).count()) === 1);
+  await page.locator(".rb-rm-filters input[type=search]").fill("");
+  await page.locator(".rb-rm-unmerge").click(); await page.waitForTimeout(400);
+  await page.locator(".rb-dialog-actions button, .rb-dialog button", { hasText: "되돌리기" }).last().click(); await page.waitForTimeout(900);
+  ok(`[${tag}] 되돌리면 다시 둘, 별칭도 사라짐`, (await has("리안 선배")) === 1 && await page.evaluate(async () => { const f = await __app.ctx.memory.store.getFolder("c1", "t1"); return f.rels.z?.from === "리안 선배" && f.emo.z?.from === "리안 선배" && !f.people["리안"].aliases.length; }));
   ok(`[${tag}] 페이지 오류 없음`, errs.length === 0, errs.join(" | "));
   // 다크
   await page.emulateMedia({ colorScheme: "dark" }); await page.waitForTimeout(600); await page.screenshot({ path: `/tmp/relmap-${tag}-dark.png` });
