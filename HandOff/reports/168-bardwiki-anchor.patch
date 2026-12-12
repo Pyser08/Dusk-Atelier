@@ -1,0 +1,28 @@
+--- a/src/engine/appendledger.js
++++ b/src/engine/appendledger.js
+@@ -94,7 +94,7 @@
+   // 12-09: 같은 말을 두 번 보내면("계속" 등) 이미 있는 옛 말의 기록을 새 말로 옮겨 장부가 매 턴 깨졌다 → 이번 요청에 없는 옛 키만, 아직 기록 없는 말로만 옮긴다
+   const usedT = new Set();
+   for (const m of chatMsgs) { const k = keyOf(m); if (L.byText.has(k)) continue; const t = textKey(m), old = [...L.byText].find(([o, v]) => v === t && !have.has(o) && !alias.has(o) && !usedT.has(o))?.[0]; if (old && old !== k) { alias.set(old, k); usedT.add(old); } }
+-  const found = (k) => have.has(k) || alias.has(k);
++  L.anchor ??= new Map(); const found = (k) => have.has(k) || alias.has(k) || (L.anchor.has(k) && have.has(L.anchor.get(k)));
+   let reset = false, why = "";
+   const past = L.order.filter((k) => k !== cur);
+   const firstSame = L.first === chats[0] || (L.firstT && L.firstT === (chatMsgs[0] ? textKey(chatMsgs[0]) : null));
+@@ -110,7 +110,7 @@
+     L.post = new Map([...L.post].map(([k, v]) => [alias.get(k) ?? k, v]));
+     if (L.first !== chats[0]) L.first = chats[0];
+   }
+-  L.byText.set(cur, textKey(list[lu]));
++  L.byText.set(cur, textKey(list[lu])); L.anchor.set(cur, keyOf(list[end]));
+   const size = () => [...L.blocks].reduce((n, [k, v]) => n + (k === cur ? 0 : v.length), 0);
+   // 로어북 칸은 한도를 따로(CELL_MAX) — 같이 세면 로어북이 큰 프리셋에서 몇 턴마다 새로 시작해 그 턴 캐시가 통째로 깨졌다
+   const cellsOver = () => cellsLen(L, cur) > CELL_MAX;
+@@ -219,6 +219,7 @@
+       out.push(m);
+       if (i < lu && isChat(m) && m.role === "user") { const pc = L.post.get(keyOf(m)) ?? []; const preMoved = pc.some((c) => c.pre && movedTexts.has(c.content));   // 프리필 묶음은 통째로(일부만 빼면 assistant가 겹쳐 다시 어긋남), 그 지침이 대화 앞으로 옮겨진 고정 지침이면 통째로 뺀다
+         for (const c of pc) if (c.pre ? !preMoved : !movedTexts.has(c.content)) out.push(copyCell(c)); }   // 12-10: 그 턴 내 말 뒤에 보냈던 칸
++      if (i < lu && isChat(m) && m.role === 'assistant') for (const k of L.order) if (k !== cur && !have.has(k) && L.anchor.get(k) === keyOf(m)) { const b = L.blocks.get(k); if (b) out.push({ role: 'user', content: b }); for (const c of L.cells.get(k) ?? []) if (!movedTexts.has(c.content)) out.push(copyCell(c)); }
+       if (i === end) { if (block) out.push({ role: "user", content: block }); for (const [, p] of lifts) out.push({ role: "user", content: p[1] }); for (const j of liftPostSet) out.push({ role: "user", content: postSplit.get(j)?.[1] ?? list[j].content }); }
+     });
+     return out;
