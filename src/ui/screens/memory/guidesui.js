@@ -75,6 +75,14 @@ export function appendRow(idx, save) {
   switchEl(on, { label: "Gemini 4 캐시 이어붙이기", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.appendCache = v; }); } }));
 }
 
+// 12-12 고정 system 지침을 대화 앞으로 + 봇별 기억(기본 켬). 이어붙이기가 켜져 있을 때만 쓰인다
+export function fixedFrontRow(idx, save) {
+  const on = idx.settings?.inject?.fixedFront !== false;
+  return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "Gemini 4: 고정 지침 앞으로"),
+    h("small", null, "프리셋·로어북이 대화 뒤에 두는 큰 시스템 지침이 매 턴 똑같으면 대화 앞으로 한 번만 옮겨 캐시가 이어지게 해요. 봇마다 어떤 지침이 고정인지 기억해 새 채팅은 처음부터 옮긴 채로 시작해요(글은 저장하지 않아요). 이어붙이기가 켜져 있을 때만 쓰여요. 켜거나 끈 뒤에는 캐시가 한 번 새로 시작하고, 지침이 내 말에서 멀어져 답이 조금 달라질 수 있어요.")),
+  switchEl(on, { label: "Gemini 4: 고정 지침 앞으로", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.fixedFront = v; }); } }));
+}
+
 // 12-10 Gemini 4 + 감싸개 프리셋: 내 말 뒤 매 턴 바뀌는 큰 글을 내 말 앞으로(기본 꺼짐)
 export function liftPostRow(idx, save) {
   const on = idx.settings?.inject?.liftPost === true;

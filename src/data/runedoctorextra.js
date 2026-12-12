@@ -1,7 +1,7 @@
 // 12-10 루네 점검 × 장기기억: 본체 루네 점검(data/runedoctor)이 장기기억 상태를 보고 Dusk 설정을 고칠 수 있게 넘겨주는 통로(globalThis.__duskDoctorExtra).
 // 대화 본문은 넘기지 않는다(기록 수·위치·설정·캐시 기록 구조만).
 // 본체 모듈(engine/runedoctor)에 기대지 않는다 — 기대면 장기기억이 새 본체를 요구해 본체를 안 올린 사람은 이 애드온 수정도 못 받는다. 값 검사는 본체 루네 점검이 먼저 한다
-const ALLOWED = new Set(["cache.fit", "inject.on", "inject.position", "inject.wikiPosition", "inject.trimOld", "inject.trimLimit", "inject.appendCache", "inject.liftPost", "inject.geminiPdf", "inject.wikiPdf", "inject.raw", "inject.lang"]);
+const ALLOWED = new Set(["cache.fit", "inject.on", "inject.position", "inject.wikiPosition", "inject.trimOld", "inject.trimLimit", "inject.appendCache", "inject.fixedFront", "inject.liftPost", "inject.geminiPdf", "inject.wikiPdf", "inject.raw", "inject.lang"]);
 const getPath = (o, p) => String(p).split(".").reduce((x, k) => (x == null ? undefined : x[k]), o);
 const setPath = (o, p, v) => { const ks = String(p).split("."); let x = o; for (const k of ks.slice(0, -1)) { if (x[k] == null || typeof x[k] !== "object") x[k] = {}; x = x[k]; } x[ks.at(-1)] = v; };
 export function createDoctorExtra(api, memory, cacheView) {

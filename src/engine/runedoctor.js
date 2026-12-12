@@ -22,6 +22,7 @@ export const DUSK_SETTINGS = Object.freeze({
   "inject.trimOld": { check: bool, label: "옛 대화 30% 자르기" },
   "inject.trimLimit": { check: num(8000, 2000000), label: "자르기 한도(토큰)" },
   "inject.appendCache": { check: bool, label: "Gemini 캐시 이어붙이기" },
+  "inject.fixedFront": { check: bool, label: "Gemini 4: 고정 지침 앞으로" },
   "inject.liftPost": { check: bool, label: "Gemini 4: 내 말 뒤 바뀌는 글 앞으로" },
   "inject.geminiPdf": { check: bool, label: "Gemini 3 PDF 모드" },
   "inject.wikiPdf": { check: bool, label: "장기기억 PDF(보조 모델)" },

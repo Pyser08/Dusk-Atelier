@@ -64,7 +64,7 @@ function freshText(tails, seen) {
 
 // cells=false(12-09 Gemini 3): 지난 턴 로어북 칸은 다시 넣지 않는다. Gemini 3은 앞부분만 같으면 캐시돼서 필요 없고, 큰 로어북이면 매 턴 그만큼 입력이 불어나
 // 한도(CELL_MAX)에 닿을 때마다 새로 시작했다(시뮬: 턴당 8천 자 로어북 40턴 비용 +39%). Gemini 4는 직전 요청 전체가 이어져야 해서 그대로
-export function appendLedger(messages, L, { cells = true, liftPost = false } = {}) {
+export function appendLedger(messages, L, { cells = true, liftPost = false, fixedFront = true } = {}) {
   const src = Array.isArray(messages) ? messages : [];
   const tails = src.filter(isTail); if (!tails.length || !L) return { messages: src, reset: false };
   const list = src.filter((m) => !isTail(m) && !isBlock(m));
@@ -110,7 +110,7 @@ export function appendLedger(messages, L, { cells = true, liftPost = false } = {
   // 칸 → [제자리에 남길 글, 옮길 지침 글]. 감싸개 태그로 시작하는 칸은 태그만 남기고 뒤 글을 옮긴다(12-01: </Current Input> Warning·</Others Info> Note)
   // 12-12 #164(사용자 결정): 대화 뒤의 고정 system 지침(프리셋·로어북)도 user 지침처럼 대화 앞으로 옮긴다. 역할·글자·서로의 순서는 그대로.
   // 합이 봐주는 끝(약 2천 토큰)에 가까울 때만 — 작으면 캐시에 영향이 없어 제자리. 맨 앞 시스템 글(i <= end)·Dusk 글·그림이나 캐시 지점이 달린 칸·한쪽만 열린 태그 칸은 안 옮긴다
-  const sysCell = (m, i) => cells && i > end && i !== lu && m?.role === "system" && typeof m.content === "string" && !!m.content.trim() && !isChat(m) && !m.cachePoint && !m.multimodals?.length
+  const sysCell = (m, i) => cells && fixedFront && i > end && i !== lu && m?.role === "system" && typeof m.content === "string" && !!m.content.trim() && !isChat(m) && !m.cachePoint && !m.multimodals?.length
     && !/^\s*(\[Dusk|<!-- RISUPOT_)/.test(m.content) && (!WRAP.test(m.content) || selfWrapped(m.content));
   let sysBig = false;   // 아래에서 정한다(고정 지침 기록을 본 뒤)
   const parts = (m, i) => {
@@ -131,12 +131,14 @@ export function appendLedger(messages, L, { cells = true, liftPost = false } = {
   // → 새로 옮기는 건 STATIC_RUN턴 연속 같을 때만, 한 번 옮긴 건 같은 동안 계속. 옮긴 지침이 바뀐 일이 STATIC_FLAP번이면 이 채팅에선 더 옮기지 않는다(깨짐 횟수에 상한)
   const runs0 = new Map(L.turn.runs ?? []), moved0 = new Set(L.turn.moved ?? []), texts = new Set([...split.values()].map((p) => p[1]));
   const runs = new Map([...texts].map((t) => [t, (runs0.get(t) ?? (prevStatics.has(t) ? 1 : 0)) + 1]));
-  const demote = (L.turn.demote ?? 0) + ([...moved0].some((t) => !texts.has(t)) ? 1 : 0);
+  // 설정(fixedFront)을 꺼서 제자리로 돌아간 글은 '바뀐 것'으로 세지 않는다 — 요청에 글이 그대로 있으면 사라진 게 아님
+  const here = new Set(list.map((m) => m?.content)), vanished = [...moved0].filter((t) => !texts.has(t) && !here.has(t));
+  const demote = (L.turn.demote ?? 0) + (vanished.length ? 1 : 0);
   // known: 이 봇의 다른 채팅에서 배운 지문. 이 채팅의 첫 턴(리롤 포함)에만 쓴다 — 중간에 옮기면 그 턴 캐시가 깨지므로
   if (L.turn.first == null) L.turn.first = !L.runs && L.order.length <= 1;
-  const known = L.turn.first && L.known?.size ? L.known : null;
+  const known = fixedFront && L.turn.first && L.known?.size ? L.known : null;
   const moving = new Set([...split].filter(([, p]) => moved0.has(p[1]) || known?.has(staticKey(p[1])) || ((runs.get(p[1]) ?? 0) >= STATIC_RUN && demote < STATIC_FLAP)).map(([i]) => i));
-  L.gone = [...moved0].filter((t) => !texts.has(t)).map(staticKey);
+  L.gone = vanished.map(staticKey);
   L.statics = texts; L.runs = runs; L.demote = demote; L.moved = new Set([...moving].map((i) => split.get(i)[1]));
   let front = list.findIndex(isChat); while (front > 0 && tagCell(list[front - 1])) front--;
   // 12-09 Gemini 4 캐시: 대화 뒤(감싸개 닫는 칸 뒤)에서 매 턴 바뀌는 user 칸은 이번 턴부터 Dusk 블럭 바로 뒤로 올린다. 예전엔 제자리라
