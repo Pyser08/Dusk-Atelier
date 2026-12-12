@@ -92,8 +92,8 @@ export var MANAGEHUB_CSS = `
 /* 설정: 왼쪽 목차 */
 .rb-set2{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;align-items:start}
 .rb-settoc{position:sticky;top:0;display:flex;flex-direction:column;gap:4px;padding:12px 8px;border:1px solid var(--rb-line2);border-radius:16px;background:var(--rb-card,transparent)}
-.rb-settoc-i{display:flex;align-items:center;gap:10px;padding:9px 12px;border:0;border-radius:10px;background:none;color:var(--rb-sub);font:inherit;font-size:13.5px;text-align:left;cursor:pointer;white-space:nowrap}
-.rb-settoc-i .ico{display:grid;color:#6f9dff}
+.rb-settoc-i{display:flex;align-items:center;gap:10px;padding:9px 12px;border:0;border-radius:10px;background:none;color:var(--rb-sub);font:inherit;font-size:13.5px;text-align:left;cursor:pointer;word-break:keep-all;overflow-wrap:anywhere;line-height:1.4}
+.rb-settoc-i .ico{display:grid;flex:none;color:#6f9dff}
 .rb-settoc-i.on{color:var(--rb-text);background:color-mix(in srgb,#6f9dff 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,#6f9dff 50%,transparent)}
 @media (hover:hover){.rb-settoc-i:hover{color:var(--rb-text)}}
 .rb-settoc-i:focus-visible{outline:2px solid #6f9dff;outline-offset:2px}
@@ -101,6 +101,7 @@ export var MANAGEHUB_CSS = `
 .rb-toc-hit{animation:rbtochit 1.2s ease}
 @keyframes rbtochit{0%{box-shadow:0 0 0 2px #6f9dff,0 0 18px color-mix(in srgb,#6f9dff 45%,transparent)}100%{box-shadow:none}}
 .rb-skin-glass .rb-settoc{background:var(--rb-glass-bg);border-color:var(--rb-glass-line,rgba(255,255,255,.2))}
+@media (max-width:760px){.rb-settoc-i{white-space:nowrap;flex:none}}
 @media (max-width:760px){.rb-set2{grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start;gap:12px}.rb-settoc{position:static;flex-direction:row;overflow-x:auto;scrollbar-width:none;padding:6px 22px 6px 6px;min-height:max-content;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 26px),transparent)}.rb-settoc-i{padding:7px 12px}}
 .rb-lite .rb-mantile .ico,.rb-lite .rb-plcat::before,.rb-lite .rb-pl-tl::before,.rb-lite .rb-pl-tl li::before{box-shadow:none}
 @media (prefers-reduced-motion:reduce){.rb-toc-hit{animation:none}}

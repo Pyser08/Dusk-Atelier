@@ -287,10 +287,12 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (u < 0 || !list.slice(u + 1).some((m) => m?.role === "system")) return list;
     return list.map((m, i) => (i > u && m?.role === "system" ? { ...m, role: "user" } : m));
   }
+  // 신고 #169: 프롬프트 지문에서 뺄 봇·채팅 글
+  const botTextsOf = (c, chat) => [c?.desc, c?.personality, c?.scenario, c?.firstMessage, c?.systemPrompt, c?.replaceGlobalNote, c?.exampleMessage, c?.notes, c?.postHistoryInstructions, chat?.note, ...[...(c?.globalLore ?? []), ...(chat?.localLore ?? [])].map((l) => l?.content)].filter((t) => typeof t === "string" && t);
   const runFit = async (j, list) => { await gemTail.ready(); const fk = `${j.cur.character.chaId}|${chatKeyOf(j.cur.chat, j.cur.ti ?? 0)}`; const src = list;
     if (gemTail.fitOn?.() !== false) {   // 12-10 #147: 판정 없이 토글만
       try { list = (await cacheLayout.apply(list, { splitOnly: true }))?.messages ?? list; } catch (e) { log("하이파 분리 건너뜀", e?.message ?? e); } }
-    return endKeep(src, await gemTail[j.kind](list, j.cur.chat, fk, { ...j.opts, append: appendOn, pdf: pdfOn, liftPost: liftPostOn, fixedFront: fixedFrontOn, cellDiff: cellDiffOn, lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? []), ...await modLore(j.cur.character, j.cur.chat)] })); };
+    return endKeep(src, await gemTail[j.kind](list, j.cur.chat, fk, { ...j.opts, append: appendOn, pdf: pdfOn, liftPost: liftPostOn, fixedFront: fixedFrontOn, cellDiff: cellDiffOn, botTexts: botTextsOf(j.cur.character, j.cur.chat), lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? []), ...await modLore(j.cur.character, j.cur.chat)] })); };
   const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts }; if (finalOn) { fitJob = j; return list; } return Promise.resolve(runFit(j, list)).then(endSafe); };
   async function finalRequest(messages, type) {
     const j = fitJob; if (!j || (type && type !== "model")) return messages;
