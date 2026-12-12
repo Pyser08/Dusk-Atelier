@@ -2,7 +2,7 @@
 import { auxSlots } from "../engine/auxslots.js";
 import { effectiveTags, talkForPrompt, beliefsForPrompt, riftsForPrompt } from "../engine/memoryhuman.js";
 import { customWithLang, recordKoOn } from "../engine/recordlang.js";
-import { cleanForMemory, splitParts, mergeParts } from "../engine/cleantext.js";
+import { cleanForMemory, stripProviderTraces, splitParts, mergeParts } from "../engine/cleantext.js";
 import { contentHash, rescueAnchors } from "../engine/memanchor.js";
 import { logFailure, logEvent } from "./memlog.js";
 import { extractMessageText, isUserMessage, messageIdentity, messageIdOf, confirmedAiIndex, isChatGenerating as isGenerating, isChatStreaming } from "../engine/chattext.js";
@@ -80,7 +80,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
 
   const aiIndexes = (messages) => messages.map((m, i) => (!isUserMessage(m) && extractMessageText(m).trim() ? i : -1)).filter((i) => i >= 0);
   const noRoll = (t) => String(t ?? "").replace(/<!--\s*dusk-roll:[\s\S]*?-->\s*/g, "");   // 주사위 판정 표식은 기억 분석에 안 보낸다(1.8.3)
-  const clean = (m, rx) => cleanForMemory(noRoll(rx?.length ? applyRegex(extractMessageText(m), rx) : extractMessageText(m)));   // 2.2.4 HTML 태그·생각 글 정리  // v1.8.1 정규식 전처리(읽는 글 사본에만)
+  const clean = (m, rx) => { const raw = isUserMessage(m) ? extractMessageText(m) : stripProviderTraces(extractMessageText(m)); return cleanForMemory(noRoll(rx?.length ? applyRegex(raw, rx) : raw)); };   // 2.2.4 HTML 태그·생각 글 정리  // v1.8.1 정규식 전처리(읽는 글 사본에만)
   const line = (m, i, n = 1500, rx = null) => `[${i}] ${isUserMessage(m) ? "{{user}}" : "{{char}}"}: ${clean(m, rx).trim().slice(0, n)}`;
   // 지금 페르소나 이름(리스가 {{user}}를 이 이름으로 바꿔 보낼 수 있음) → 분석 결과에서 {{user}}로 모은다
   let userCache = { at: 0, names: [] };

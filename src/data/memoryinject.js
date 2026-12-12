@@ -6,7 +6,7 @@ import { createCacheLayout } from "./cachelayout.js";
 import { coreSection } from "../engine/coresection.js";
 import { setRisuSubPdf } from "./wikipdf.js";
 import { plusOpts, storySection, contradictionsOf, plusOf } from "../engine/storyplus.js";
-import { cleanForMemory, cleanForRecall } from "../engine/cleantext.js";
+import { cleanForMemory, cleanForRecall, dropThinking, stripProviderTraces } from "../engine/cleantext.js";
 import { logFailure, logEvent } from "./memlog.js";
 import { extractMessageText, isUserMessage } from "../engine/chattext.js";
 import { buildBlock, insertBlock, injectVerdict, upsertLoreEntry, PLACEHOLDER } from "../engine/memoryinject.js";
@@ -64,8 +64,9 @@ export function placeholderBeforeChat(messages) {
 }
 // onRequest: 메인 모델 요청 직전에 부른다(기다리지 않음). 러너가 '다음 입력 때 직전 응답 확정'을 시작하는 데 쓴다.
 // 2.2.2 의미 검색 질의: 사용자의 마지막 말이 중심이다(직전 응답까지 섞으면 질문의 뜻이 흐려진다). 말이 아주 짧으면 직전 응답 끝부분을 조금 붙인다.
+const bodyOf = (m) => isUserMessage(m) ? extractMessageText(m) : dropThinking(extractMessageText(m));   // 12-12 생각 글 속 이름·날짜는 이야기가 아니다
 function semQuery(msgs, minLen = 40) {
-  const txt = (m) => cleanForMemory(extractMessageText(m));   // 2.2.4 태그·생각 글 빼고 찾기
+  const txt = (m) => cleanForMemory(isUserMessage(m) ? extractMessageText(m) : stripProviderTraces(extractMessageText(m)));   // 2.2.4 태그·생각 글 빼고 찾기
   let u = -1; for (let i = msgs.length - 1; i >= 0; i--) if (isUserMessage(msgs[i])) { u = i; break; }
   const last = u >= 0 ? txt(msgs[u]).trim() : "";
   if (last.length >= minLen || u < 1) return last || msgs.slice(-2).map(txt).join("\n");
@@ -131,7 +132,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (!verdict.ok && !notesOnly) return none(verdict.reason);
     let now = ""; try { const s = await storyNow?.(character.chaId, chatKeyOf(chat)); now = s ? stateText(s) : ""; } catch { now = ""; }
     const rx = prep ? await prep.entriesFor(character, chat) : [];  // v1.8.1 정규식 전처리: 임베딩·키워드 질의 글에서 군더더기 제거
-    const tail = msgs.slice(-2).map((m) => rx.length ? prep.apply(extractMessageText(m), rx) : extractMessageText(m)).join("\n");
+    const tail = msgs.slice(-2).map((m) => rx.length ? prep.apply(bodyOf(m), rx) : bodyOf(m)).join("\n");
     let sem = null;  // 임베딩이 켜져 있으면 의미 유사도로 기억 고르기를 돕는다(실패하면 기존 방식 그대로)
     try { if (embedder && idx.settings.inject.plus !== false) sem = await embedder.scores(folderIdOf(character.chaId, chatKeyOf(chat)), folder, semQuery(msgs, idx.settings.inject.semQueryMin ?? 40)); } catch { sem = null; }
     const inj0 = effectiveInject(idx.settings.inject);
@@ -143,7 +144,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const focus2 = pinned.length ? [...(focus ?? []), ...pinned] : focus;
     // 요약 기록의 날짜: 기록이 속한 장면보다 글에 적힌 날짜가 더 늦으면 그 날짜(새 장면이 안 생긴 다음 날 말에 앞 장면 날짜가 붙던 문제). 저장된 기록은 바꾸지 않는다
     const dateAt = (() => { const sc = (folder?.scenes ?? []).filter((x) => !x.orphan && Number.isInteger(x.at)); if (sc.length < 2) return null;
-      const from = Math.max(0, msgs.length - 3000), list = []; for (let i = from; i < msgs.length; i++) list.push({ mi: i, text: extractMessageText(msgs[i]) });
+      const from = Math.max(0, msgs.length - 3000), list = []; for (let i = from; i < msgs.length; i++) list.push({ mi: i, text: bodyOf(msgs[i]) });
       const d = sceneDates(sc, list, { isoOf: isoDay, textDate: storyDateFromText }); return (at) => d.get(at) ?? ""; })();
     const built = buildBlock(folder, { dateAt, messageCount: msgs.length, recentText: tail, settings: inj, messages: msgs, focus: focus2, storyNow: now, sem, semMin: embedder?.cfg().minSim });
     if (built.text) built.text = scaleBlock(built.text, { coveredAt: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : -1, messageCount: msgs.length });
@@ -161,7 +162,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const parts = [];   // 12-11: 부가 칸은 모았다가 상한(capTokens) 안에서만 붙인다
     if (folder) { try {
       const add = (x, id) => { if (x) parts.push({ id, text: x }); };
-      const recent = msgs.slice(-4).map((m) => extractMessageText(m)).join("\n");
+      const recent = msgs.slice(-4).map(bodyOf).join("\n");
       // 1:1 봇은 자기 이름을 잘 안 써서 이름 찾기만으론 빠졌다 → 기억 블록에 든 인물·봇 캐릭터도 장면 인물로
       const present = [...(built.manifest?.included ?? []).filter((x) => x.kind === "person").map((x) => x.name), character?.name].filter(Boolean);
       { const low0 = recent.normalize("NFKC").toLowerCase(), inScene = Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character" && (present.includes(d.title) || [d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").length >= 2 && low0.includes(String(n).normalize("NFKC").toLowerCase()))));
@@ -174,7 +175,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         add(humanSection(folder, here), "human");
         try { add(heartInject(folder, { present: here, text: recent, turn: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, key: `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, on: idx.settings.inject?.heart !== false, user: idx.settings.inject?.meDoc === true }), "heart"); } catch (e) { log("마음 줄 건너뜀", e?.message ?? e); }
         add(scopeRule(idx.settings.inject?.romance), "scope");   // 연애 범위: 꺼진 조합을 고정 문장 한 줄로(설정이 같으면 매 턴 같은 글)
-        try { add(quirkInject(msgs.slice(-14).map((m) => ({ user: isUserMessage(m), text: extractMessageText(m) })), { key: `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, turn: msgs.length, lore: [...(character.globalLore ?? []), ...(chat.localLore ?? [])].map((l) => l?.content ?? "").join("\n").slice(0, 20000), on: idx.settings.inject?.quirks !== false }), "quirk"); } catch (e) { log("버릇 교정 건너뜀", e?.message ?? e); }
+        try { add(quirkInject(msgs.slice(-14).map((m) => ({ user: isUserMessage(m), text: bodyOf(m) })), { key: `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, turn: msgs.length, lore: [...(character.globalLore ?? []), ...(chat.localLore ?? [])].map((l) => l?.content ?? "").join("\n").slice(0, 20000), on: idx.settings.inject?.quirks !== false }), "quirk"); } catch (e) { log("버릇 교정 건너뜀", e?.message ?? e); }
         // 0.4.0 성적 취향 장르 로어: 장면 인물의 성적 욕망·이상성향에 맞는 장르 방향(맞는 게 없으면 안 넣음)
         try { add(genreSection(folder, here, await readGenreOpt(api)), "genre"); } catch (e) { log("장르 로어 건너뜀", e?.message ?? e); }
         if (Number.isInteger(folder?.cursor?.at)) add(lifeSection(folder, here, folder.cursor.at), "life");
@@ -226,7 +227,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const scenes = (folder?.scenes ?? []).filter((x) => !x.orphan && Number.isInteger(x.at)).sort((a, b) => a.at - b.at);
     const from = Math.max(0, upto - Math.max(200, Number(s.rawMaxMessages ?? 3000)));   // 아주 긴 채팅은 최근 3000개 메시지까지만 조각낸다(모바일 계산량)
     const rx = prep ? await prep.entriesFor(character, chat).catch(() => []) : [];   // 기록과 같은 사용자 정규식
-    const list = []; for (let i = from; i < upto; i++) { const raw = extractMessageText(msgs[i]), t = cleanForRecall(rx.length ? prep.apply(raw, rx) : raw, { user: isUserMessage(msgs[i]) });   // 2.2.4 태그·생각 글을 빼고 조각낸다(넣는 토큰도 줄어듦)
+    const list = []; for (let i = from; i < upto; i++) { const raw = isUserMessage(msgs[i]) ? extractMessageText(msgs[i]) : stripProviderTraces(extractMessageText(msgs[i])), t = cleanForRecall(rx.length ? prep.apply(raw, rx) : raw, { user: isUserMessage(msgs[i]) });   // 2.2.4 태그·생각 글을 빼고 조각낸다(넣는 토큰도 줄어듦)
       if (t.trim()) list.push({ text: t, who: isUserMessage(msgs[i]) ? "{{user}}" : String(character?.name ?? "{{char}}"), mi: i }); }
     // 11-30: 다음 장면 → 앞 장면 + 글에 적힌 날짜(날짜가 며칠 뒤로 잘못 붙던 문제)
     const dates = sceneDates(scenes, list, { isoOf: isoDay, textDate: storyDateFromText });
@@ -240,7 +241,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     // 2.2.4 재정렬(선택): 상위 후보를 고르기 모델(Jev 등)이 0~3점으로 매기고, 기준 넘는 것만 점수 순으로 넣는다 — 같은 정확도를 더 적은 토큰으로
     if (rerank && s.rawRerank !== false && ranked.length) {
       const byId = new Map(chunks.map((c) => [c.id, c])), pool = ranked.slice(0, Math.max(4, Number(s.rawRerankPool ?? 40))).map((id) => byId.get(id)).filter(Boolean);
-      const recent = msgs.slice(Math.max(0, msgs.length - 3)).map((m) => `${isUserMessage(m) ? "{{user}}" : String(character?.name ?? "{{char}}")}: ${cleanForMemory(extractMessageText(m))}`).join("\n").slice(-1500);
+      const recent = msgs.slice(Math.max(0, msgs.length - 3)).map((m) => `${isUserMessage(m) ? "{{user}}" : String(character?.name ?? "{{char}}")}: ${cleanForMemory(isUserMessage(m) ? extractMessageText(m) : stripProviderTraces(extractMessageText(m)))}`).join("\n").slice(-1500);
       try {
         const sc = await rerank({ query, recent, items: pool.map((c) => ({ id: c.id, text: `${c.date ? `[${c.date}] ` : ""}${c.find ?? c.t}` })) });
         if (sc?.size && Number(s.rawRerankMix) >= 0 && s.rawRerankMix != null) ranked = mixRank(ranked, sc, Number(s.rawRerankMix));

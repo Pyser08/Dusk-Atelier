@@ -1,5 +1,6 @@
 // 이야기 시간 (v1.6.8, 순수). 메인 AI가 응답 맨 위에 적는 상태 줄 `[YYYY-MM-DD HH:MM | 장소]`를 규칙으로 읽어 날짜·시각·장소를 이어 간다.
 // 시간이 지나거나 장소가 바뀌면 AI가 줄을 고쳐 쓰고, 프로그램은 그것만 읽는다(AI 추가 호출 없음). 줄이 없으면 이전 값을 그대로 둔다.
+import { dropThinking } from "./cleantext.js";
 import { storyDateFromText } from "./pot/cycle-tracking.js";
 import { extractMessageText, isUserMessage } from "./chattext.js";
 
@@ -46,7 +47,7 @@ export function latestStoryState(messages) {
   let cur = emptyState();
   for (const m of Array.isArray(messages) ? messages : []) {
     if (isUserMessage(m)) continue;
-    const f = parseStatus(extractMessageText(m), cur);
+    const f = parseStatus(dropThinking(extractMessageText(m)), cur);
     cur = { date: f.date || cur.date, time: f.time || cur.time, place: f.place || cur.place };
   }
   return cur;

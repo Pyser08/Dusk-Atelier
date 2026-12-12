@@ -1,4 +1,5 @@
 // v1.6.2 장기기억 확장(순수): 지식 경계·열린 항목·관계 변화·세계 시간선·기억 강화/망각·원문 발췌 복원.
+import { dropThinking } from "./cleantext.js";
 import { CLOSE_HOW } from "./memorylines.js";
 import { similarity } from "./memorygrade.js";
 import { extractMessageText, hashText } from "./chattext.js";
@@ -160,7 +161,7 @@ export function sourceLines(folder, messages, { limit = 2, max = 260 } = {}) {
     const m = messages?.[r.at]; if (!m) continue;
     const text = extractMessageText(m);
     if (hashText(text) !== r.h) continue;
-    const t = oneLine(text), i = Math.max(0, t.indexOf(oneLine(r.act).slice(0, 12)));
+    const t = oneLine(dropThinking(text)); if (!t) continue; const i = Math.max(0, t.indexOf(oneLine(r.act).slice(0, 12)));
     out.push({ id: r.id, line: `- #${r.at + 1} ${who}: "${(t.length > max ? t.slice(Math.max(0, Math.min(i, t.length - max)), Math.max(0, Math.min(i, t.length - max)) + max) : t)}"` });
     if (out.length >= limit) break;
   }

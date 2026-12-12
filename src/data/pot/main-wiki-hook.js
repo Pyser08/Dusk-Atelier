@@ -1,7 +1,7 @@
 // 출처: risupot 2.3.0 src/main-wiki-hook.mjs — 원작자 허락을 받아 이식 (addon-rebuild부터 Dusk 소스 — 직접 고침, 원본과 다른 곳은 주석)
 import { trackedDocumentIds } from '../../engine/pot/auto-tracking.js';
 import { cbsReferenceContextIsCurrent, collectCbsReferenceContext, hasCbsReferenceContent, projectCbsLoreEntries } from '../../engine/pot/cbs-source.js';
-import { messageText } from './chat-source.js';
+import { messageText, storyText } from './chat-source.js';
 import { identityCandidates, identityEvidence } from '../../engine/pot/contextual-identity.js';
 import { customPromptBlock } from '../../engine/pot/custom-prompts.js';
 import { directorMainControl } from '../../engine/pot/director-facts.js';
@@ -102,7 +102,7 @@ export class MainWikiHook {
       const usableDocuments=scope?Object.values(scope.documents).filter(document=>!settings.relationshipOnlyMode||relationshipDocumentType(document.type)):[],emptyRelationshipMemory=Boolean(settings.relationshipOnlyMode&&scope&&!usableDocuments.length);if(!scope||(!settings.relationshipOnlyMode&&!usableDocuments.length)){this.result(mode,mode,[],'Wiki 비어 있음 · 주입 생략','empty-wiki');this.progressPanel?.mainReady(progressToken,0,[],'첫 턴 · 아직 저장된 Wiki가 없습니다.');this.emit();return replaceWikiMarker(messages,'');}
       const userIdentity=await loadUserActor(this.api,chat,{characterId:scope.scope.characterId,chatKey:scope.scope.chatKey,characterIndex,chatIndex});
       const stage=settings.models.stages.router,preset=stage.mode==='dedicated'?stage.preset:settings.models.shared,end=databaseMatched?userIndex+1:list.length;
-      const recent=recentStageMessages(list,end,stageContextCount(settings,'router'),messageText,databaseMatched?null:currentUser),directorRecent=recentStageMessages(list,end,stageContextCount(settings,'director'),messageText,databaseMatched?null:currentUser),query=[currentUser,...recent.filter(item=>item.text!==currentUser).map(item=>item.text)].join('\n');
+      const recent=recentStageMessages(list,end,stageContextCount(settings,'router'),storyText,databaseMatched?null:currentUser),directorRecent=recentStageMessages(list,end,stageContextCount(settings,'director'),storyText,databaseMatched?null:currentUser),query=[currentUser,...recent.filter(item=>item.text!==currentUser).map(item=>item.text)].join('\n');
       let docs,newCharacters=[];
       if(emptyRelationshipMemory){docs=[];this.result(mode,'relationship-memory',docs,'인물정보 없음 · 하이파·최근 채팅만 Director에 전달');}
       else if(mode==='router'){

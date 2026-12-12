@@ -2,6 +2,7 @@
 //  A) 리스폿 흐름이 켜져 있고 위키에 affinity.score가 있으면 그 값을 그대로 복사한다.
 //  B) 아니면 자체 보조모델이 이번 응답의 변화량만 판정해 누적한다. (cfg.source === "own"이면 항상 B)
 // 설정은 캐릭터별(저장소 인덱스 affhud[chaId]). 배경 HTML에 HUD가 설치된 봇에서만 동작한다.
+import { dropThinking } from "../engine/cleantext.js";
 import { extractMessageText, isUserMessage, hashText, isChatGenerating as isGenerating } from "../engine/chattext.js";
 import { runAITask } from "../engine/runai.js";
 import { pickForStage } from "./modelhub.js";
@@ -139,7 +140,7 @@ export function createAffHud(api, { store, link = null, ask = null, log = (...a)
     }
     // B: 같은 자리(i)를 다시 생성했으면 직전에 더하기 전 값에서 다시 계산한다
     const base = String(ss[sv("aff_n")]) === String(i) && num(ss[sv("aff_prev")]) !== null ? num(ss[sv("aff_prev")]) : cur;
-    const recent = msgs.slice(Math.max(0, i - 3), i + 1).map((m) => ({ user: isUserMessage(m), text: extractMessageText(m).slice(0, 700) }));
+    const recent = msgs.slice(Math.max(0, i - 3), i + 1).map((m) => ({ user: isUserMessage(m), text: (isUserMessage(m) ? extractMessageText(m) : dropThinking(extractMessageText(m))).slice(0, 700) }));
     const text = await askAI(buildAffMessages({ charName: character.name ?? "캐릭터", recent, value: base, min: cfg.min, max: cfg.max, step: cfg.step, profile: [character.desc, character.personality].filter(Boolean).join("\n"), note: cfg.note }));
     const d = parseDelta(text, cfg.step);
     if (d === null) { log("변화량을 읽지 못했어요", String(text).slice(0, 80)); return "parse-fail"; }

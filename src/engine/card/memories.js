@@ -1,4 +1,5 @@
 // 기록 → 카드 기억(M0~M3) 변환, 상대 표식 처리, 원문 발췌. 순수 함수.
+import { dropThinking } from "../cleantext.js";
 import { atLeast } from "../memorygrade.js";
 import { extractMessageText } from "../chattext.js";
 import { MEMORY_LABEL, MEMORY_LEVEL, MEMORY_LIMIT } from "./grade.js";
@@ -31,7 +32,7 @@ const clip = (s, n) => { const t = String(s ?? "").replace(/\s+/g, " ").trim(); 
 export function excerptAt(messages, at, { max = 420, prevMax = 160 } = {}) {
   const m = messages?.[at];
   if (at == null || !m) return "";
-  const cur = clip(extractMessageText(m), max), prev = at > 0 ? clip(extractMessageText(messages[at - 1]), prevMax) : "";
+  const cur = clip(dropThinking(extractMessageText(m)), max), prev = at > 0 ? clip(dropThinking(extractMessageText(messages[at - 1])), prevMax) : "";
   return [prev && `(앞) ${prev}`, cur].filter(Boolean).join(" ⏎ ");
 }
 // B 이상이고 앵커가 살아 있는 기록만 발췌 대상.

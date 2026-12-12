@@ -94,7 +94,9 @@ test("점검 보고 #83: 기록기용 1단계 지침에는 tie| 정의가 한 �
 import { r64Active } from "../src/data/risu64link.js";
 import { callWriterModel } from "../src/data/pot/llm-client.js";
 import { setRisuSubPdf } from "../src/data/wikipdf.js";
+import { assumePdf } from "../src/engine/pdfprobe.js";
 test("Risu64가 켜져 있으면 장기기억 PDF를 끄고 글로 보낸다", async () => {
+  assumePdf(true);
   _resetR64(); setRisuSubPdf(true);
   const prompt = "지침\n<<<RISUPOT_REFERENCE_DATA_START>>>\n" + "참고 글 ".repeat(400) + "\n<<<RISUPOT_REFERENCE_DATA_END>>>\n끝";
   const sent = [];
