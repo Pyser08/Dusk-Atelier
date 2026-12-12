@@ -34,6 +34,7 @@ RisuAI 플러그인 **Dusk Atelier** — 모듈·봇 관리, 인물별 장기기
 2. `HandOff/STATE.md` — 지금 브랜치 상태·남은 일
 3. `HandOff/TASK-MAP.md` — "이런 작업이면 이 파일들만"
 4. 작업 종류별 문서 (해당하는 것만):
+   - 성인 프로필·나이 확인 → `HandOff/ADULT-AGE-GATE.md`
    - 버그 수정 → `HandOff/DEBUG.md`
    - 외부 JS 병합/기능 추가 → `HandOff/MERGE-JS.md`
    - 화면 만들기/수정 → `HandOff/UI-STYLE.md`
