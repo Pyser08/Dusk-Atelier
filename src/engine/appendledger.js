@@ -24,7 +24,18 @@ export const STATIC_MIN = 400, STATIC_RUN = 3, STATIC_FLAP = 2, POST_MIN_TOK = 1
 const estTok = (t) => { let n = 0; for (const c of String(t)) n += c.charCodeAt(0) > 0x2e80 ? 1 : 0.28; return n; };   // 대략(한글 1자 ≈ 1토큰)
 const WRAP = /^\s*<\/?[^<>\n]{1,40}>|<\/?[^<>\n]{1,40}>\s*$/;   // 감싸개를 여닫는 태그가 붙은 칸은 옮기면 구조가 깨진다(12-01 실측: </Others Info> Note)
 // 같은 이름 태그로 열고 닫는 블록(<Rules>…</Rules>) — 통째로 옮겨도 감싸개 구조가 안 깨진다
-const selfWrapped = (t) => /^\s*<([A-Za-z][\w:.-]{0,38})(?:\s[^<>\n]{0,80})?>[\s\S]*<\/\1\s*>\s*$/.test(String(t ?? ""));
+const selfWrapped = (t) => /^\s*<([A-Za-z][\w:.-]{0,38})(?:\s[^<>\n]{0,80})?>[\s\S]*<\/\1\s*>\s*$/.test(String(t ?? "")) || balanced(String(t ?? ""));
+// 12-12 #162: <A>…</A> <B>…</B>처럼 여러 블록이 한 칸에 있거나 태그 이름이 한글·띄어쓰기여도, 칸 안에서 연 태그를 모두 닫으면 스스로 닫힌 칸(앞뒤에 글이 있어도 — 소악마 '--- <x>…</x>')
+function balanced(t) {
+  const stack = []; let any = false;
+  for (const [, close, name, self] of t.matchAll(/<(\/?)([A-Za-z가-힣][^<>\n]{0,80}?)(\/?)>/g)) {
+    if (self) continue; any = true; const full = name.trim();
+    if (!close) stack.push(full); else { const top = stack.pop(); if (top == null || (top !== full && top.split(/\s/)[0] !== full)) return false; }
+  }
+  return any && stack.length === 0;
+}
+// 12-12 #162: 내 말 뒤 지침을 앞으로 옮기고 나면 프리필(assistant)이 끝에 남는 프리셋에서, Gemini 400을 막으려고 끝에 두는 짧은 user 칸
+export const END_LINE = "[Dusk] The instructions above all still apply. Write the reply now.";
 const tagCell = (m) => m?.role === "user" && typeof m.content === "string" && /^\s*<[^<>]{1,40}>\s*$/.test(m.content);
 const clear = (L, first, firstT = null) => { L.turn = null; L.first = first; L.firstT = firstT; L.order = []; L.blocks = new Map(); L.byText = new Map(); L.cells = new Map(); L.post = new Map(); };
 // 12-06 신고 #104-3: 그 턴 내 말 바로 앞에 보냈던 칸(프리셋 로어북 묶음 등 — 리스는 다음 턴엔 새 마지막 말 앞으로 옮긴다)을 보낸 그대로 기억했다가
@@ -128,12 +139,19 @@ export function appendLedger(messages, L, { cells = true, liftPost = false } = {
   // 12-10 Gemini 4 + 감싸개 프리셋(설정 liftPost, 기본 꺼짐): 내 말 뒤에 매 턴 바뀌는 큰 user 칸은 다시 넣어도 감싸개 때문에 직전 요청이 앞부분이 못 돼 매 턴 캐시 0이었다
   // → 그 칸을 Dusk 블럭 바로 뒤(대화 기록 끝, 내 말 앞)로 올린다. 그러면 keepCells가 기억해 다음 턴 같은 자리에 다시 넣는다. 끄면(liftPost=false) 제자리
   const postIdx = list.map((m, i) => (i > lu && m?.role === "user" && typeof m.content === "string" && m.content.trim() && !isChat(m) && !tagCell(m) && !(WRAP.test(m.content) && !selfWrapped(m.content)) ? i : -1)).filter((i) => i >= 0);
-  const postSigNow = postIdx.map((i) => list[i].content).join("\u0000");
+  // 12-12 #162(소악마): '</Current Input> + 지침'처럼 닫는 태그로 시작하는 칸은 태그만 제자리에 두고 뒤 글을 옮긴다(앞쪽 liftOf와 같은 방식)
+  const postSplit = new Map();
+  if (!plainTail) list.forEach((m, i) => { if (i <= lu || m?.role !== "user" || typeof m.content !== "string" || isChat(m) || tagCell(m) || postIdx.includes(i)) return;
+    const w = m.content.match(/^(\s*<\/[^<>\n]{1,40}>)([\s\S]*)$/), body = w?.[2].replace(/^\s+/, ""); if (body && !/<\/?[^<>\n]{1,40}>\s*$/.test(body)) { postSplit.set(i, [w[1].trim(), body]); postIdx.push(i); } });
+  postIdx.sort((a, b) => a - b);
+  const postSigNow = postIdx.map((i) => postSplit.get(i)?.[1] ?? list[i].content).join("\u0000");
   L.turn.postSigNow = postSigNow; L.postSig = postSigNow;
   const stuckCase = cells && !plainTail && postIdx.length > 0 && estTok(postSigNow) >= POST_MIN_TOK && (L.turn.postSig ?? null) !== postSigNow;
   // 12-10 사용자 결정: 옮기기는 설정(기본 꺼짐). 꺼져 있으면 '캐시가 안 맞는 이유'만 알린다(postStuck = 그 칸 토큰 어림)
   const postStuck = stuckCase && !liftPost ? Math.round(estTok(postSigNow)) : 0;
   let liftPostSet = new Set(stuckCase && liftPost ? postIdx.filter((i) => !moving.has(i)) : []);
+  // 12-12 #162: 내 말 뒤에 대화가 아닌 assistant 칸(프리필)이 있는 프리셋 — 뒤 지침이 앞으로 가면 요청이 프리필로 끝난다
+  const prefillAt = list.findLastIndex((m, i) => i > lu && m?.role === "assistant" && !isChat(m));
   L.after = list.filter((m, i) => i > end && i < lu && m?.role === "user" && typeof m.content === "string" && !isChat(m)).map((m) => m.content);
   const build = (moveSet) => {
     const lifts = new Map(); list.forEach((m, i) => { const p = liftOf(m, i, moveSet); if (p) lifts.set(i, p); });
@@ -143,18 +161,21 @@ export function appendLedger(messages, L, { cells = true, liftPost = false } = {
       if (i === front) for (const j of moveSet) out.push({ role: "user", content: split.get(j)[1] });
       if (moveSet.has(i)) { const keep = split.get(i)[0]; if (keep) out.push({ ...m, content: keep }); return; }
       if (lifts.has(i)) { const keep = lifts.get(i)[0]; if (keep) out.push({ ...m, content: keep }); return; }
-      if (liftPostSet.has(i)) return;
+      if (liftPostSet.has(i)) { const keep = postSplit.get(i)?.[0]; if (keep) out.push({ ...m, content: keep }); return; }
       // 지난 턴 칸을 다시 넣을 때, 그 뒤 고정 지침으로 대화 앞에 옮겨진 글은 빼서 두 번 들어가지 않게
       if (i < lu && isChat(m) && m.role === "user") { const b = L.blocks.get(keyOf(m)); if (b) out.push({ role: "user", content: b }); for (const c of L.cells.get(keyOf(m)) ?? []) if (!movedTexts.has(c.content)) out.push(copyCell(c)); }
       out.push(m);
       if (i < lu && isChat(m) && m.role === "user") { const pc = L.post.get(keyOf(m)) ?? []; const preMoved = pc.some((c) => c.pre && movedTexts.has(c.content));   // 프리필 묶음은 통째로(일부만 빼면 assistant가 겹쳐 다시 어긋남), 그 지침이 대화 앞으로 옮겨진 고정 지침이면 통째로 뺀다
         for (const c of pc) if (c.pre ? !preMoved : !movedTexts.has(c.content)) out.push(copyCell(c)); }   // 12-10: 그 턴 내 말 뒤에 보냈던 칸
-      if (i === end) { if (block) out.push({ role: "user", content: block }); for (const [, p] of lifts) out.push({ role: "user", content: p[1] }); for (const j of liftPostSet) out.push({ role: "user", content: list[j].content }); }
+      if (i === end) { if (block) out.push({ role: "user", content: block }); for (const [, p] of lifts) out.push({ role: "user", content: p[1] }); for (const j of liftPostSet) out.push({ role: "user", content: postSplit.get(j)?.[1] ?? list[j].content }); }
     });
     return out;
   };
   const lastRole = (arr) => arr.filter((m) => m?.role !== "system").at(-1)?.role;
   let out = build(moving);
+  // 12-12 #162: 예전엔 ① 고정 지침이면 옮긴 지침 전체를 끝에 한 번 더 붙여(매 턴 약 5천 토큰 두 번) ② 바뀌는 지침이면 '앞으로 옮기기'를 켜도 취소해, 둘 다 Gemini 4 캐시가 매 턴 0이었다
+  // → 프리필 뒤가 비면 짧은 한 줄만 끝에 둔다. 지침 글은 앞쪽에 그대로 있다
+  if (prefillAt >= 0 && lastRole(out) === "assistant" && lastRole(src) === "user" && (moving.size || liftPostSet.size)) out = [...out, { role: "user", content: END_LINE }];
   if (liftPostSet.size && lastRole(out) === "assistant" && lastRole(src) !== "assistant") { liftPostSet = new Set(); out = build(moving); }   // 올린 뒤 끝이 assistant면(Gemini 400) 올리지 않는다
   // 신고 #64: Gemini는 마지막 칸이 assistant면 400(invalid_message_role)을 낸다. 원래 요청은 user로 끝났는데
   // 지침을 앞으로 옮겨서 끝이 assistant가 되면, 옮기기를 하지 않은 모양으로 다시 만든다.
@@ -169,7 +190,14 @@ export function appendLedger(messages, L, { cells = true, liftPost = false } = {
     return { messages: safe, reset, why, postStuck };
   }
   if (cells) { keepCells(L, cur, out, list[end], list[lu], block); keepPost(L, cur, out, list[lu], plainTail); }
-  return { messages: out, reset, why, postStuck };
+  return { messages: out, reset, why, postStuck, left: leftCells(L, cur, out, list[end], list[lu], block) };
+}
+// 진단(글 없이 모양만): 다음 턴에 자리가 밀려 새로 처리될 칸들 — 역할 · 대략 토큰 · 태그 모양(tag=태그만, wrap=한쪽 태그, box=스스로 닫힘) · 내 말 앞(<)/뒤(>)
+function leftCells(L, cur, out, endMsg, luMsg, block) {
+  const e = out.indexOf(endMsg), u = out.indexOf(luMsg), kept = (L.cells?.get(cur) ?? []).length + (block ? 1 : 0), post = (L.post?.get(cur) ?? []).length > 0;
+  if (e < 0 || u < 0) return [];
+  return out.map((m, i) => [m, i]).slice(e + 1 + kept).filter(([m, i]) => i !== u && !(post && i > u) && typeof m?.content === "string" && m.content.trim())
+    .map(([m, i]) => `${i < u ? "<" : ">"}${String(m.role)[0]}${Math.round(estTok(m.content))}${tagCell(m) ? "tag" : selfWrapped(m.content) ? "box" : WRAP.test(m.content) ? "wrap" : ""}`);
 }
 
 // 이번 턴: 마지막 대화 칸(+ Dusk 블럭) 뒤 ~ 내 말 앞 사이에 실제로 보낸 칸들을 기억
@@ -198,7 +226,8 @@ function keepPost(L, cur, out, luMsg, plain = true) {
   const u = out.indexOf(luMsg); if (u < 0 || !plain) { L.post.delete(cur); return; }
   const pre = prefillSeq(out, u);
   // 매 턴 같은 칸이면 기억하지 않는다(시뮬 30턴: 같은 지침을 매 턴 대화 기록에 쌓으면 캐시가 걸려도 비용 +6%) — 바뀌는 칸만(비용 -68%, 캐시 1→28턴)
-  if (pre) { const sig = pre.filter((c) => c.role === "user").map((c) => c.content).join("\u0000"), prev = L.turn?.postSig ?? null;   // 비교 값은 아래 예전 방식(user 칸만)과 같은 모양 if (L.turn) L.turn.postSigNow = sig; L.postSig = sig;
+  if (pre) { const sig = pre.filter((c) => c.role === "user").map((c) => c.content).join("\u0000"), prev = L.turn?.postSig ?? null;   // 비교 값은 아래 예전 방식(user 칸만)과 같은 모양
+    if (L.turn) L.turn.postSigNow = sig; L.postSig = sig;
     if (estTok(sig) >= POST_MIN_TOK && prev !== sig) L.post.set(cur, pre); else L.post.delete(cur); return; }
   const cells = out.slice(u + 1).filter((m) => m?.role === "user" && typeof m.content === "string" && m.content.trim() && !isChat(m) && !isTail(m) && !isBlock(m) && !tagCell(m) && !(WRAP.test(m.content) && !selfWrapped(m.content))).map(copyCell);
   // 작거나(봐주는 끝 안) 매 턴 같은(고정 지침 → 대화 앞으로 옮김) 칸은 필요 없다 — 기억하면 같은 글이 대화 기록에 매 턴 쌓인다
