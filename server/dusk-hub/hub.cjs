@@ -9,6 +9,7 @@
 //
 // 받는 것:
 //   POST /api/ping     플러그인이 하루 한 번: {id, v, risu, addons:[{id,v,on}], mobile, host}
+//   POST /api/cache-stats  동의한 사람만 하루 한 번: {s:1, id(따로 만든 무작위 ID), from, to, rows:[버전·모델 종류·연결별 숫자]}  (0.7.0)
 //   POST /api/report   버그 신고: {id, v, text, contact, addons, env, logs}  → {no, key, changedAt}
 //   POST /api/report-shot    {no, key, data(base64), w, h} → {i}  신고 사진(합쳐 1MB·3장, 신고 뒤 1시간 안)
 //   POST /api/report-status  {keys:[확인 키…]} → [{key, no, status, reply, changedAt}]  (신고 내용은 돌려주지 않는다)
@@ -24,7 +25,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const VERSION = "0.6.2";
+const VERSION = "0.7.0";
 const DIR = __dirname;
 
 // ── 설정 ───────────────────────────────────────────────
@@ -55,7 +56,7 @@ function loadConfig() {
 // ── 저장소(JSON 파일, 쓰기는 모아서) ───────────────────────
 function createStore(dir) {
   fs.mkdirSync(dir, { recursive: true });
-  const files = { installs: {}, daily: {}, reports: [], issues: {}, meta: { reportNo: 0, issuesSyncedAt: null }, sessions: {}, auth: {} };
+  const files = { installs: {}, daily: {}, reports: [], issues: {}, meta: { reportNo: 0, issuesSyncedAt: null }, cache: { days: {}, last: {} }, sessions: {}, auth: {} };
   const data = {};
   for (const [k, d] of Object.entries(files)) {
     const p = path.join(dir, `${k}.json`);
@@ -275,6 +276,39 @@ function createHub(cfg) {
   }
 
 
+  // 캐시 통계(0.7.0) ----------------------------------------
+  // 정해진 이름과 숫자만 남긴다. 설치 ID와 이어지지 않는 무작위 ID는 사람 수 세기·두 번 온 묶음 거르기에만 쓴다. 90일 보관.
+  const C_MODEL = new Set(["gemini-4", "gemini-3", "gemini", "claude", "gpt", "deepseek", "other", "unknown"]), C_ROUTE = new Set(["google", "vertex", "openrouter", "copilot", "anthropic", "openai", "plugin", "other", "unknown"]);
+  const C_WHY = new Set(["explicit", "cold", "first", "provider", "older", "shape", "config", "packed", "gen4tail", "text", "ok", "hoist", "time", "gen4sys", "model", "none"]);
+  const cnt = (v, max) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0; };
+  const cSum = (o, maxT) => { const t = cnt(o?.t, maxT), i = t ? cnt(o?.i, t * 4e6) : 0; return { t, i, c: Math.min(i, cnt(o?.c, i)) }; };
+  const cNew = () => ({ t: 0, i: 0, c: 0, w: { t: 0, i: 0, c: 0, m: 0 }, v: {}, r: { t: 0, i: 0, c: 0 }, d: 0, u: 0, ids: [] });
+  const cAdd = (a, b) => { for (const k of ["t", "i", "c"]) { a[k] += b[k]; a.w[k] += b.w[k]; a.r[k] += b.r[k]; } a.w.m += b.w.m; a.d += b.d; a.u += b.u; for (const [k, n] of Object.entries(b.v)) a.v[k] = (a.v[k] ?? 0) + n; };
+  function onCacheStats(b) {
+    const id = String(b?.id ?? ""), to = Number(b?.to), now = Date.now();
+    if (b?.s !== 1 || !/^[A-Za-z0-9-]{8,64}$/.test(id) || !Number.isFinite(to) || !Array.isArray(b.rows)) return { error: "bad stats" };
+    const C = D.cache; if (to <= (C.last[id]?.to ?? 0)) return { ok: true, dup: true };
+    if (C.last[id] && now - C.last[id].at < 12 * 3600e3) return { error: "too soon" };
+    const day = (C.days[today(now)] ??= {}); let left = 200, n = 0;   // 기기 기록은 200턴까지라 한 묶음도 그 이하
+    for (const x of b.rows.slice(0, 40)) {
+      if (!x || !/^(\?|\d{1,4}(\.\d{1,4}){1,3})$/.test(String(x.mv)) || !C_MODEL.has(x.model) || !C_ROUTE.has(x.route)) continue;
+      const s = cSum(x, left), w = cSum(x.w, s.t), r = cSum(x.r, w.t), v = {}; w.m = cnt(x.w?.m, w.t); let m = w.m;
+      for (const [k, c] of Object.entries(x.v && typeof x.v === "object" ? x.v : {})) if (C_WHY.has(k)) { const q = cnt(c, m); if (q) { v[k] = q; m -= q; } }
+      const row = { ...s, w, r, v, d: cnt(x.d, s.t), u: cnt(x.u, 200) }; if (!row.t && !row.u) continue;
+      left -= s.t; n++; const k = `${x.mv}|${x.model}|${x.route}`, a = (day[k] ??= cNew()); cAdd(a, row); if (!a.ids.includes(id)) a.ids.push(id);
+    }
+    C.last[id] = { to: Math.min(to, now), at: now };
+    for (const k of Object.keys(C.days).sort().slice(0, -90)) delete C.days[k];
+    for (const [k, x] of Object.entries(C.last)) if (now - x.at > 90 * 864e5) delete C.last[k];
+    store.touch("cache"); return { ok: true, rows: n };
+  }
+  function cacheSummary(days = 14) {
+    const from = today(Date.now() - (Math.max(1, Math.min(90, Number(days) || 14)) - 1) * 864e5), rows = {}, users = new Set();
+    for (const [d, list] of Object.entries(D.cache.days)) { if (d < from) continue;
+      for (const [k, x] of Object.entries(list)) { const a = (rows[k] ??= cNew()); cAdd(a, x); for (const id of x.ids) { users.add(id); if (!a.ids.includes(id)) a.ids.push(id); } } }
+    return { from, users: users.size, rows: Object.entries(rows).map(([k, { ids, ...x }]) => { const [mv, model, route] = k.split("|"); return { mv, model, route, users: ids.length, ...x }; }).sort((a, b) => vcmp(b.mv, a.mv) || b.t - a.t) };
+  }
+
   // 버그 신고 ----------------------------------------------
   function onReport(b) {
     const text = str(b.text, 4000).trim();
@@ -465,6 +499,10 @@ function createHub(cfg) {
         const b = JSON.parse((await readBody(req, 32e3)).toString("utf8") || "{}");
         const r = onPing(b); return json(res, r.error ? 400 : 200, r, CORS);
       }
+      if (m === "POST" && p === "/api/cache-stats") {
+        if (!limit(`c:${ip}`, 60, 3600e3)) return json(res, 429, { error: "too many" }, CORS);
+        const r = onCacheStats(JSON.parse((await readBody(req, 32e3)).toString("utf8") || "{}")); return json(res, r.error ? 400 : 200, r, CORS);
+      }
       if (m === "POST" && p === "/api/get") {
         // 웹리스는 여러 사람이 리스 프록시 하나로 들어와 IP가 같다 → 넉넉하게
         if (!limit(`g:${ip}`, 3000, 3600e3)) return json(res, 429, { error: "too many" }, CORS);
@@ -516,6 +554,7 @@ function createHub(cfg) {
         if (!readOk && !authed(req)) return json(res, 401, { error: "login" });
         if (m !== "GET" && req.headers["x-hub"] !== "1") return json(res, 403, { error: "csrf" });
         const rest = p.slice("/api/admin/".length).split("/");
+        if (m === "GET" && rest[0] === "cache") return json(res, 200, cacheSummary(u.searchParams.get("days")));
         if (m === "GET" && rest[0] === "sessions") { const me = sidOf(req); return json(res, 200, Object.entries(D.sessions).map(([k, v]) => ({ id: k.slice(0, 12), me: k === me, ...v })).sort((a, b) => b.last - a.last)); }
         if (m === "DELETE" && rest[0] === "sessions" && rest[1]) { for (const k of Object.keys(D.sessions)) if (k.startsWith(rest[1]) && k !== sidOf(req)) delete D.sessions[k]; store.touch("sessions"); return json(res, 200, { ok: true }); }
         if (m === "GET" && rest[0] === "update") { try { const u = await fetchUpdate(cfg); return json(res, 200, { version: VERSION, next: u.ver, available: !u.same, auto: cfg.autoUpdate, cur: u.cur, nextHash: u.next }); } catch (e) { return json(res, 200, { version: VERSION, error: e.message, auto: cfg.autoUpdate }); } }
@@ -564,7 +603,7 @@ function createHub(cfg) {
     }
   }
   try { const n = dedupeLegacy(); if (n) console.log(`[hub] 겹친 옛 기록 ${n}건을 합쳤어요`); } catch (e) { console.error("[hub] 중복 정리 실패", e.message); }
-  return { handle, store, syncIssues, loadCatalog, dedupeLegacy, onPing, onReport, onShot, sweepShots, onGithubHook, summary };
+  return { handle, store, syncIssues, loadCatalog, dedupeLegacy, onPing, onCacheStats, cacheSummary, onReport, onShot, sweepShots, onGithubHook, summary };
 }
 
 // ── 웹앱(설치) ───────────────────────────────────────────
@@ -816,6 +855,16 @@ $("#sync").onclick=async(e)=>{e.target.disabled=true;e.target.textContent="읽�
 $("#seenall")&&($("#seenall").onclick=async()=>{await api("issues/seen-all",{method:"POST"});I=await api("issues");S=await api("summary");pills();drawIssues()});
 $$("[data-i]").forEach(el=>el.onclick=()=>openIssue(+el.dataset.i));const d=$("#det");if(inf.sel)d.classList.add("on");$("#dback")&&($("#dback").onclick=()=>{d.classList.remove("on");inf.sel=null;drawIssues()})}
 
+/* ── 캐시 ── */
+let cDays=+(localStorage.getItem("hub.cdays")||14);
+const WHY={gen4tail:"직전 요청과 안 이어짐",gen4sys:"대화 뒤 지침 글",packed:"대화가 한 칸으로 합쳐짐",text:"앞부분이 일찍 바뀜",hoist:"앞으로 모인 글이 바뀜",provider:"제공자가 바뀜",config:"설정이 바뀜",shape:"대화 칸 수가 크게 바뀜",model:"서버 쪽 추정",time:"시간이 지남",cold:"시간이 지남",older:"더 전 요청의 캐시",first:"비교할 요청 없음",explicit:"명시적 캐시",ok:"일부만 이어짐",none:"이유 모름"};
+const cp=(o)=>o.i?Math.round(o.c/o.i*100):null,cpt=(o)=>{const p=cp(o);return p==null?"-":'<b class="'+(p>=60?"good":p>=30?"mid":"bad")+'">'+p+'%</b>'};
+async function drawCache(){const x=await api("cache?days="+cDays);if(tab!=="cache")return;const td='style="padding:8px 10px;border-top:1px solid var(--line);text-align:left;vertical-align:top"';
+$("#main").innerHTML='<section class="glass card"><h2>캐시 통계 <small>보내기를 켠 '+x.users+'명</small><span class="sp"></span><span class="seg" id="cday">'+[7,14,30,90].map(d=>'<button data-v="'+d+'" class="'+(cDays===d?"on":"")+'">'+d+'일</button>').join("")+'</span></h2><p class="desc">동의한 사람만 모여 전체 사용자 평균은 아니에요. ‘이어져야 할 턴’은 세 번째 요청부터, 앞 턴과 5분 안, 5천 토큰 이상인 턴이에요. 깨짐은 그중 30% 미만만 캐시된 턴이에요. 사람이 적은 줄은 한 사람 사정일 수 있어요.</p>'+
+(x.rows.length?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:820px"><thead><tr>'+["장기기억","모델","연결","사람","턴","이어져야 할 턴 적중률","깨짐","깨진 이유","되살린 턴 적중률","못 읽음"].map(k=>'<th style="padding:8px 10px;text-align:left;color:var(--mute);font-weight:600">'+k+'</th>').join("")+'</tr></thead><tbody>'+
+x.rows.map(r=>'<tr>'+["v"+esc(r.mv),esc(r.model),esc(r.route),r.users,r.t,cpt(r.w),r.w.t?r.w.m+"/"+r.w.t:"-",Object.entries(r.v).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>'<span class="chip" title="'+esc(k)+'">'+esc(WHY[k]||k)+" "+n+"</span>").join(" ")||"-",r.r.t?cpt(r.r)+" ("+r.r.t+"턴)":"-",r.u||"-"].map(v=>"<td "+td+">"+v+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>":'<div class="empty">아직 모인 통계가 없어요. 사용자가 보내기를 켜고 하루가 지나면 들어와요.</div>')+"</section>";
+$("#cday").onclick=(e)=>{const v=e.target.closest("button")?.dataset.v;if(v){cDays=+v;localStorage.setItem("hub.cdays",v);drawCache()}}}
+
 /* ── 공통 ── */
 async function render(){const m=$("#main");
 if(tab==="overview"){m.innerHTML=overview();$("#addf").onclick=(e)=>{const v=e.target.closest("button")?.dataset.v;if(v){addFilter=v;localStorage.setItem("hub.addf",v);render()}};
@@ -823,7 +872,7 @@ $$("[data-go-r]").forEach(b=>b.onclick=()=>{setTab("reports");openReport(+b.data
 checkUpd();
 $("#dtest").onclick=async(e)=>{e.target.disabled=true;try{const r=await api("discord-test",{method:"POST"});toast(r.ok?"디스코드로 보냈어요. 채널을 확인하세요":r.error)}catch(err){toast(err.message)}S=await api("summary");render()};
 $("#dedupe").onclick=async()=>{const r=await api("dedupe",{method:"POST"});S=await api("summary");render();toast(r.merged?"겹친 사용자 "+r.merged+"명을 합쳤어요":"겹친 사용자가 없어요")}}
-if(tab==="reports")drawReports(true);if(tab==="issues")drawIssues(true)}
+if(tab==="cache")await drawCache();if(tab==="reports")drawReports(true);if(tab==="issues")drawIssues(true)}
 async function checkUpd(){const el=$("#upd");if(!el)return;try{const u=await api("update");if(u.error){el.innerHTML='<span class="kbd">(업데이트 확인 실패)</span>';return}
 el.innerHTML=u.available?'<button class="btn primary" id="updgo" style="padding:2px 10px;font-size:11.5px">새 허브 v'+esc(u.next)+' 지금 업데이트</button>':'<span class="chip latest" style="font-size:11px">최신'+(u.auto?' · 자동 업데이트 켜짐':'')+'</span>';
 const b=$("#updgo");if(b)b.onclick=async()=>{b.disabled=true;b.textContent="바꾸는 중…";try{const r=await api("update",{method:"POST"});if(r.updated){toast("업데이트했어요. 다시 켜지는 중…");setTimeout(()=>location.reload(),4000)}else checkUpd()}catch(e){toast(e.message);checkUpd()}}}catch{}}
@@ -844,7 +893,7 @@ document.addEventListener("keydown",(e)=>{if(/INPUT|TEXTAREA/.test(document.acti
 const k=e.key.toLowerCase();if(tab==="reports"){const l=rFiltered();const i=l.findIndex(r=>r.no===rf.sel);if(k==="j"||e.key==="ArrowDown"){const n=l[Math.min(l.length-1,i+1)];if(n){e.preventDefault();openReport(n.no)}}if(k==="k"||e.key==="ArrowUp"){const n=l[Math.max(0,i-1)];if(n){e.preventDefault();openReport(n.no)}}
 const st=Object.keys(ST)[+e.key-1];const r=R.find(x=>x.no===rf.sel);if(st&&r)setStatus(r,st)}
 if(tab==="issues"){const l=iFiltered();const i=l.findIndex(x=>x.number===inf.sel);if(k==="j"||e.key==="ArrowDown"){const n=l[Math.min(l.length-1,i+1)];if(n){e.preventDefault();openIssue(n.number)}}if(k==="k"||e.key==="ArrowUp"){const n=l[Math.max(0,i-1)];if(n){e.preventDefault();openIssue(n.number)}}if(k==="o"){const x=I.find(x=>x.number===inf.sel);if(x)window.open(x.url,"_blank","noopener")}}});
-(async()=>{await loadAll();const h=location.hash;if(h==="#tab-reports"||h==="#tab-issues")tab=h.slice(5);if(h.startsWith("#report-")){rf.sel=+h.slice(8);tab="reports"}else if(h.startsWith("#issue-")){inf.sel=+h.slice(7);tab="issues"}setTab(tab);if(tab==="issues"&&inf.sel)openIssue(inf.sel)})();
+(async()=>{await loadAll();const h=location.hash;if(h==="#tab-reports"||h==="#tab-issues"||h==="#tab-cache")tab=h.slice(5);if(h.startsWith("#report-")){rf.sel=+h.slice(8);tab="reports"}else if(h.startsWith("#issue-")){inf.sel=+h.slice(7);tab="issues"}setTab(tab);if(tab==="issues"&&inf.sel)openIssue(inf.sel)})();
 // 실시간: 2초마다 바뀐 게 있는지만 묻고, 바뀌었으면 다시 읽어 그린다(입력 중이면 배지·목록 데이터만)
 let REV=-1,busy=false;
 setInterval(async()=>{if(busy||document.visibilityState!=="visible")return;busy=true;try{const {rev}=await api("rev");if(rev!==REV){const first=REV<0;REV=rev;if(first)return;await loadAll();const typing=/INPUT|TEXTAREA/.test(document.activeElement?.tagName||"");if(!typing&&!$("#modal").classList.contains("on"))await render()}}catch{}finally{busy=false}},2e3);
@@ -852,7 +901,7 @@ setInterval(async()=>{if(busy||document.visibilityState!=="visible")return;busy=
 
 const ADMIN_HTML = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Dusk 허브</title>${APP_HEAD}<style>${BASE_CSS}${ADMIN_CSS}</style></head><body>
 <header><div class="bar glass"><span class="logo">Dusk 허브</span><span class="kbd" id="repo"></span>
-<nav><button data-tab="overview">개요</button><button data-tab="reports">버그 신고<span id="rp" class="pill" hidden></span></button><button data-tab="issues">GitHub 이슈<span id="ip" class="pill" hidden></span></button></nav>
+<nav><button data-tab="overview">개요</button><button data-tab="cache">캐시</button><button data-tab="reports">버그 신고<span id="rp" class="pill" hidden></span></button><button data-tab="issues">GitHub 이슈<span id="ip" class="pill" hidden></span></button></nav>
 <span class="sp"></span><span class="live"><i></i>실시간</span><button class="btn primary" id="install" hidden>앱으로 설치</button><button class="btn" id="devbtn">로그인한 기기</button><form method="post" action="/logout" style="margin:0"><button class="btn">나가기</button></form></div></header>
 <main id="main"><div class="empty" style="padding-top:120px">불러오는 중…</div></main>
 <div class="modal" id="modal"><div class="in" id="mdin"></div></div><div class="toast" id="toast"></div>

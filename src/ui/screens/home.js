@@ -21,6 +21,7 @@ import { injectReasonText } from '../../engine/tokens.js';
 import { mem } from '../memstate.js';
 import { discoverCard } from '../discovercard.js';
 import { TABS, tabHidden } from '../tabs.js';
+import { cacheConsentCard } from './cacheconsent.js';
 import { quickSettingsCard, qsFade } from '../quickset.js';
 import { addonBox } from './addonsui.js';
 import { homeGrid } from './homegridui.js';
@@ -126,10 +127,12 @@ export async function renderHome(ctx) {
   // 기능 찾기 칸: 앱의 검색 칸을 여기(가운데)로 옮겨 붙인다(다른 탭에선 오른쪽 위로 돌아감)
   const findSlot = h("div", { class: "rb-hfind", id: "rb-home-find" });
   const notice = !ctx.prefs.advanced && ctx.prefs.ui?.tourDone && !ctx.prefs.ui?.simpleNoticeDone ? simpleNotice(ctx, redraw) : null;
+  const consentEl = h("div");
   const foot = h("div", { class: "rb-home-foot" },
     h("button", { type: "button", class: "rb-btn ghost sm", id: "rb-home-tour", onClick: () => openTour(ctx) }, icon("help", 14), "처음 둘러보기"),
     h("button", { type: "button", class: "rb-btn ghost sm", onClick: () => openChangelog(ctx, CHANGELOG.slice(0, 4), "변경 기록") }, icon("history", 14), `v${ctx.version} · 새로 바뀐 점`));
-  replace(host, h("div", { class: "rb-hfocus" }, editBtn, headEl, statusEl, findSlot), notice, tray, G.el, foot);
+  replace(host, h("div", { class: "rb-hfocus" }, editBtn, headEl, statusEl, findSlot), notice, consentEl, tray, G.el, foot);
+  if (!notice) cacheConsentCard(ctx, () => replace(consentEl)).then((c) => { if (c) replace(consentEl, c); }).catch(() => {});   // 안내는 한 번에 하나만
   G.draw();
   ctx.mountSearch?.(findSlot);
 

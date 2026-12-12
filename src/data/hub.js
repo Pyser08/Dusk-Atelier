@@ -1,5 +1,6 @@
 // Dusk 허브(2.2.46): 개발자 서버로 익명 사용 통계(하루 한 번)와 버그 신고를 보낸다.
 // - 통계: 무작위 설치 ID·본체 버전·애드온 id/버전·환경만. 대화·봇·키는 보내지 않는다. 설정에서 끌 수 있다(dusk.hub.stats = "off").
+// - 캐시 통계(12-12): 따로 동의한 사람만, 하루 한 번 숫자 요약. 설치 ID와 이어지지 않는 무작위 ID를 쓰고 기기 지문은 안 붙인다. 동의하기 전 기록은 안 보내고, 끄면 ID도 지운다.
 // - 버그 신고: 사용자가 미리보기를 보고 '보내기'를 눌렀을 때만. 최근 오류 기록은 키처럼 보이는 글을 가린 뒤 붙인다.
 // 서버 주소: pluginStorage 'dusk.hub.url'(시험용) → HUB_URL → 저장소 main의 hub.json {"url": "..."}(하루 한 번 읽어 둠).
 // 주소를 바꿀 때 본체를 다시 내지 않아도 되게 hub.json에서 읽는다. 어디에도 없으면 아무것도 보내지 않는다.
@@ -9,6 +10,7 @@ import { safeGetText } from "./safeget.js";
 export const HUB_URL = "";
 export const HUB_CONFIG_URL = "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/main/hub.json";
 const CFG_KEY = "dusk.hub.remote", ID_KEY = "dusk.hub.id", STATS_KEY = "dusk.hub.stats", LAST_KEY = "dusk.hub.lastPing", URL_KEY = "dusk.hub.url";
+const CACHE_KEY = "dusk.hub.cacheStats", CACHE_ID = "dusk.hub.cacheId", CACHE_LAST = "dusk.hub.cacheLast";
 const MINE_KEY = "dusk.hub.mine", MINE_SEEN = "dusk.hub.mineSeen", MINE_LAST = "dusk.hub.mineChecked";
 const DAY = 24 * 3600e3, LOG_MAX = 60;
 
@@ -172,6 +174,29 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
     await post("/api/ping", { id: await installId(), fp: await fingerprint(), v: version, risu: risuVersion?.() ?? "", addons: list, mobile: env.mobile, host: env.host }).catch(() => {});
     return true;
   }
+  // 캐시 통계: 값이 없으면 아직 안 물어본 것(보내지 않는다). 기록·동의가 기기끼리 동기화되므로 셋 다 pluginStorage에 둔다
+  const cacheAnswer = async () => { const v = await get(CACHE_KEY); return v === "on" || v === "off" ? v : ""; };
+  const cacheReady = () => typeof globalThis.__duskCacheStats === "function";
+  async function setCacheStats(on) {
+    if (on && (await cacheAnswer()) === "on") return;
+    await set(CACHE_ID, on ? uuid() : ""); await set(CACHE_LAST, on ? String(Date.now()) : ""); await set(CACHE_KEY, on ? "on" : "off");
+  }
+  const cacheBody = (id, from, to) => ({ s: 1, id, from, to, rows: cacheReady() ? globalThis.__duskCacheStats(from).slice(0, 40) : [] });
+  // 보낼 내용 보기: 실제로 나가는 것과 같은 모양(켜기 전이면 지금까지의 기록으로 보여 주는 예시)
+  async function previewCacheStats() { const on = (await cacheAnswer()) === "on"; return cacheBody(on ? await get(CACHE_ID) : "(켜면 새로 만드는 무작위 ID)", on ? Number(await get(CACHE_LAST)) || 0 : 0, Date.now()); }
+  let cacheBusy = false;
+  async function sendCacheSoon() {
+    if (cacheBusy || !cacheReady() || (await cacheAnswer()) !== "on" || !(await url())) return false;
+    cacheBusy = true;
+    try {
+      const from = Number(await get(CACHE_LAST)) || 0, to = Date.now(); if (!from) { await set(CACHE_LAST, String(to)); return false; }
+      if (to - from < DAY) return false;
+      const id = await get(CACHE_ID), b = cacheBody(id, from, to); if (!id) return false;
+      if (b.rows.length) await post("/api/cache-stats", b);
+      if ((await cacheAnswer()) === "on") await set(CACHE_LAST, String(to));   // 실패하면 그대로 두어 다음에 이어서 보낸다
+      return b.rows.length > 0;
+    } catch { return false; } finally { cacheBusy = false; }
+  }
   // 보낼 신고를 만든다(미리보기에 그대로 보여 준다)
   // 2.2.71 자세한 진단(사용자 지시 11-29): 이 기기에 남은 실패 기록·동작 기록(새로 고쳐도 남음)·모델 설정 요약(키·주소 없음)·화면 상태.
   // 전부 키 가리기를 거치고 합쳐 60KB까지. 대화 본문·봇 내용은 넣지 않는다(각 기록은 원래 짧은 요약만 남긴다).
@@ -280,5 +305,5 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
     return r.data?.i ?? null;
   }
   const onReports = (f) => { subs.add(f); return () => subs.delete(f); };
-  return { url, installId, statsOn, setStats, pingSoon, buildReport, sendReport, sendShot, myReports, checkReports, markSeen, onReports, addonList, risu: () => risuVersion?.() ?? "", configured: async () => !!(await url()) || !!(await url(true)) };
+  return { cacheAnswer, cacheReady, setCacheStats, previewCacheStats, sendCacheSoon, url, installId, statsOn, setStats, pingSoon, buildReport, sendReport, sendShot, myReports, checkReports, markSeen, onReports, addonList, risu: () => risuVersion?.() ?? "", configured: async () => !!(await url()) || !!(await url(true)) };
 }

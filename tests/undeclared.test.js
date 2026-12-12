@@ -9,7 +9,7 @@ import { analyze } from "eslint-scope";
 const root = path.resolve(import.meta.dirname, "..");
 const ALLOW = new Set(Object.getOwnPropertyNames(globalThis).concat(("window document navigator location localStorage sessionStorage fetch Blob File FileReader URL URLSearchParams Image HTMLElement Element Node Event CustomEvent " +
   "MutationObserver ResizeObserver IntersectionObserver requestAnimationFrame cancelAnimationFrame getComputedStyle alert confirm prompt indexedDB IDBKeyRange crypto performance TextEncoder TextDecoder AbortController AbortSignal " +
-  "DOMParser XMLSerializer Worker caches CompressionStream DecompressionStream Response Request Headers FormData WebSocket history screen matchMedia innerWidth innerHeight devicePixelRatio __VERSION__ __CHANGELOG__ " +
+  "DOMParser XMLSerializer Worker caches CompressionStream DecompressionStream Response Request Headers FormData WebSocket history screen matchMedia innerWidth innerHeight devicePixelRatio __VERSION__ __ADDON_VERSION__ __CHANGELOG__ " +
   "OffscreenCanvas createImageBitmap ImageData HTMLCanvasElement SpeechSynthesisUtterance speechSynthesis Audio DataTransfer ClipboardItem getSelection scrollTo open close self top parent frames name origin visualViewport " +
   "Notification BroadcastChannel risuai Risuai CSS FontFace NodeFilter addEventListener removeEventListener ActiveXObject Bun Deno Pebble scheduler").split(" ")));
 const files = []; const walk = (d) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) { if (!/vendor|node_modules|[\\/]dist$/.test(p)) walk(p); } else if (/\.m?js$/.test(f) && !/\.gen\.js$/.test(f)) files.push(p); } };

@@ -3,7 +3,9 @@
 // 12-12 누렁이 '쉼표쭈거'(사용자 결정): 최근 몇 개보다 오래된 'AI 응답'의 글을 매 턴 바꾸는 정규식도 같은 방법으로 되돌린다. 빠진 응답은 안 살리고, 30% 넘게 줄어든 응답은 새 글로 본다(keepsent.js와 같은 기준).
 // 되살리지 않는 것: 사용자가 지우거나 고치거나 비활성화한 말, 앞에서부터 잘린 옛 대화, 앞뒤 응답이 요청에 없는 말, 한 번도 보낸 기록이 없는 말.
 import { dropOnly, DROP_MAX } from "./keepsent.js";
-export const REVIVE_RUN = 2, KNOWN_HIT = 0.6, KNOWN_STAY = 0.3, MIN_LINES = 8, HELD_MAX = 400, HELD_CHARS = 200000;
+// 12-12 사용자 결정: 전부 되살리지 않고, 프롬프트가 빼거나 바꾸려는 글이 BATCH개 모이면 한꺼번에 그대로 적용한다({{lastmessageid}}-N처럼 매 턴 움직이는 경계를 묶음 경계로 바꾸는 효과).
+// 10개는 너무 자주 깨지고 30·40개는 20개보다 뚜렷이 낫지 않았다(80턴 시뮬)
+export const BATCH = 20, REVIVE_RUN = 2, KNOWN_HIT = 0.6, KNOWN_STAY = 0.3, MIN_LINES = 8, HELD_MAX = 400, HELD_CHARS = 200000;
 const hash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const rawOf = (m) => { const t = String(m?.data ?? ""); return `${t.length}:${hash(t)}`; };
 const isCell = (m) => (m?.role === "user" || m?.role === "assistant") && typeof m.memo === "string" && m.memo !== "" && m.memo !== "dusk-lore" && typeof m.content === "string";
@@ -36,15 +38,16 @@ export function lostCount(list, chat, held, sent) {
   for (const x of pastOf(list, chat)) { const h = known(held, x.m); if (!h || !sent?.has(x.m.chatId)) continue; if (!x.q || (altered(x, h) && !dropOnly(h.s, x.q.content))) n++; }
   return n;
 }
-export function reviveUsers(list, chat, held) {
-  const add = new Map(), swap = new Map(), bots = []; let n = 0;
+// gone: 프롬프트 뜻대로 이미 뺀 글(다시 살리지 않는다). 반환 ids: 이번에 되돌린 글, lost: 그중 요청에 아예 없던 글
+export function reviveUsers(list, chat, held, gone = new Set()) {
+  const add = new Map(), swap = new Map(), bots = [], ids = [], lost = []; let n = 0;
   for (const x of pastOf(list, chat)) {
     const h = known(held, x.m); if (!h) continue;
-    if (!x.q) { const a = add.get(x.next) ?? []; a.push({ role: "user", content: h.s, memo: x.m.chatId }); add.set(x.next, a); n++; }
-    else if (altered(x, h)) { swap.set(x.m.chatId, h.s); if (x.bot) bots.push(x.m.chatId); else n++; }
+    if (!x.q) { if (gone.has(x.m.chatId)) continue; ids.push(x.m.chatId); lost.push(x.m.chatId); const a = add.get(x.next) ?? []; a.push({ role: "user", content: h.s, memo: x.m.chatId }); add.set(x.next, a); n++; }
+    else if (altered(x, h)) { ids.push(x.m.chatId); swap.set(x.m.chatId, h.s); if (x.bot) bots.push(x.m.chatId); else n++; }
   }
-  if (!n && !bots.length) return { messages: list, n: 0, bots };
-  return { n, bots, messages: list.flatMap((c) => { if (!isCell(c)) return [c]; const me = swap.has(c.memo) ? { ...c, content: swap.get(c.memo) } : c; const a = add.get(c.memo); add.delete(c.memo); return a ? [...a, me] : [me]; }) };
+  if (!n && !bots.length) return { messages: list, n: 0, bots, ids, lost };
+  return { n, bots, ids, lost, messages: list.flatMap((c) => { if (!isCell(c)) return [c]; const me = swap.has(c.memo) ? { ...c, content: swap.get(c.memo) } : c; const a = add.get(c.memo); add.delete(c.memo); return a ? [...a, me] : [me]; }) };
 }
 // 실제로 보낸 글을 기억(마지막으로 보낸 모양)
 export function holdSent(messages, chat, held) {
