@@ -7,7 +7,7 @@ import { priceFor, costOf } from "../engine/costcalc.js";
 import { pluginModel, msgModelOf } from "../engine/gemtail.js";
 export const CACHE_LOG_KEY = "dusk-cache-log", ALERT_KEY = "dusk.ui.cacheAlert", FIT_KEY = "dusk-cache-fit", BOX_KEY = "dusk.ui.cacheBox";   // 12-10 신고 #146: 응답 아래 상자 보이기(기본 켬)
 const MAX = 200, RETRY = [0, 1500, 3500, 7000, 12000, 20000];   // 12-06 리스 기록은 최근 20개뿐 → 보조 호출에 밀리기 전에 일찍·자주
-export function createCacheView(api, { tail, ensureDoc = async () => null, notify = () => {}, onRecord = null, quietMs = 2000, retry = RETRY, log = () => {}, openDoctor = null, prices = null, copy = null, say = null, diagnose = null } = {}) {   // diagnose(rec, diff): 12-07 루네 이유 정리 · prices(): 가격표(12-01 비용 표시), copy(text): 복사
+export function createCacheView(api, { tail, ensureDoc = async () => null, notify = () => {}, onRecord = null, quietMs = 2000, retry = RETRY, wireRetry = [0, 600, 1500, 3000, 6000], docWait = 400, log = () => {}, openDoctor = null, prices = null, copy = null, say = null, diagnose = null } = {}) {   // diagnose(rec, diff): 12-07 루네 이유 정리 · prices(): 가격표(12-01 비용 표시), copy(text): 복사
   const boxes = createBoxPlacer(api);   // 12-09 신고 #119: 봇 패널 안으로 들어가지 않게
   const diffs = new Map();   // 달라진 글 조각은 저장하지 않고 켜 둔 동안만
   let recs = [], pending = null, timer = null, saving = null, on = false, show = true, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set();
@@ -58,11 +58,17 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
     catch (e) { log("캐시 상자 채우기 실패", e?.message ?? e); }
   }
   // 12-01 복사 버튼: 메시지 HTML엔 스크립트가 없어 그려질 때마다 그 응답의 버튼에 클릭을 다시 건다(옛 연결은 뗀다)
-  const wired = new Map();
+  const wired = new Map(), wiring = new Map();
+  // 12-12 신고 #165: 리스 화면을 쓸 수 있는지(못 쓰면 버튼 대신 안내). 권한 창이 떠 있어 늦으면 되는 것으로 보고, 클릭은 wire가 기다렸다 단다
+  const clickable = async () => { let t; try { return await Promise.race([Promise.resolve(ensureDoc()).then((d) => !!d, () => false), new Promise((r) => { t = setTimeout(() => r(true), docWait); })]); } finally { clearTimeout(t); } };
   async function wire(rec) {
     try {
       const d = await ensureDoc(); if (!d) return;
-      const el = await d.querySelector(`[data-dusk-copy="${rec.id}"]`); if (!el) return;
+      // 화면 처리가 느리면(신고 #165: 응답 하나에 평균 1.1초) 한 번 찾을 때 버튼이 아직 없다 → 나올 때까지 몇 번 더. 같은 응답이 다시 그려지면 새 차례만 남긴다
+      const turn = {}; wiring.set(rec.id, turn); if (wiring.size > 40) wiring.delete(wiring.keys().next().value);
+      let el = null;
+      for (const ms of wireRetry) { if (ms) await sleep(ms); if (!on || wiring.get(rec.id) !== turn) return; el = await d.querySelector(`[data-dusk-copy="${rec.id}"]`); if (el) break; }
+      if (!el) return;
       const old = wired.get(rec.id); if (old) { try { await old.el.removeEventListener("click", old.lid); } catch { /* 이미 사라진 요소 */ } }
       const lid = await el.addEventListener("click", async () => {
         const ok = copy ? await Promise.resolve(copy(recReport(rec, diffs.get(rec.id)))).catch(() => false) : false;
@@ -108,7 +114,7 @@ export function createCacheView(api, { tail, ensureDoc = async () => null, notif
   async function onDisplay(text) {
     try {
       if (!show || typeof text !== "string" || text.includes('x-dusk="cache"')) return text;
-      const rec = matchRecord(recs, text); if (rec) { setTimeout(() => { if (on) wire(rec); }, 400); return boxes.place(text, holderHtml(rec.id, rec, diffs.get(rec.id))); }
+      const rec = matchRecord(recs, text); if (rec) { setTimeout(() => { if (on) wire(rec); }, 400); return boxes.place(text, holderHtml(rec.id, rec, diffs.get(rec.id), { noClick: !(await clickable()) })); }
       return pending?.head && matchRecord([pending], text) ? boxes.place(text, holderHtml(pending.id)) : text;
     } catch { return text; }
   }
