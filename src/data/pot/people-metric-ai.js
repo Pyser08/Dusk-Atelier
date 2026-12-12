@@ -19,8 +19,6 @@ const peopleMetricAIContentRevision=store=>{const s=store.status();return s.cont
 const peopleMetricAINormalizedQuote=value=>String(value||'').normalize('NFC').replace(/[\s"'“”‘’「」『』]+/gu,'');
 const peopleMetricAIExactKeys=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
 function peopleMetricAIAssert(condition,message){if(!condition)throw new Error(message);}
-// 12-12 나이 확인 함수는 engine/adultage.js로(성인 프로필 경로와 함께 씀)
-export { peopleMetricAdultEvidence } from '../../engine/adultage.js';
 function peopleMetricAISexualQuote(quote){return /성적(?:인)?\s*(?:태도|관심|욕구|경험|접촉|활동|성향|개방|관계)|성관계|성행위|피임|\bsexual\b|\bsex\b|contracept|intercourse/i.test(quote)&&!/미상|미확인|unknown|unconfirmed|알 수 없/i.test(quote);}
 
 function resolvePeopleMetricRequest(scope,documentId,slotId,{metricId=null,targetRefs,policy}={}){

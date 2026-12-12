@@ -11,7 +11,6 @@ import { dbRead } from "./dbcache.js";
 import { primaryUserName } from "./usernames.js";
 import { liveUserNames } from "../engine/pastpersona.js";
 import { guessAxes } from "../engine/axisguess.js";
-import { adultStatuses, ageBlockText } from "./adultgate.js";
 
 // 지금 페르소나 이름·설명(유저 칸 성인 프로필·성별 짐작에 씀)
 // 채팅에 묶인 페르소나(chat.bindedPersona)가 있으면 그쪽이 먼저(기본 페르소나를 가져오던 문제)
@@ -35,7 +34,6 @@ export async function userNsfwNeed(api, have, chat = null) {
   return { id: USER_NSFW_ID, name: name || userNsfwDoc().title, age: desc, profile: ["플레이어 캐릭터({{user}})", desc && `페르소나 설명: ${desc}`].filter(Boolean).join("\n") };
 }
 
-const ageTold = new Map();   // 12-12 나이 때문에 건너뛴 인물(같은 이유는 세션에 한 번만 기록)
 const tries = new Map(), nsfwTries = new Map();   // docId → 실패 횟수(세션)
 // 12-04 성향 빈 축: emptySeen = 빈 축인 채로 지나간 턴 수(세션), axTries = 묶음 생성 실패 횟수(세션)
 const emptySeen = new Map(), axTries = new Map(), genTries = new Map();   // genTries: 12-11 일반 칸 실패 횟수
@@ -166,14 +164,9 @@ export function ensureProfiles(memory, { max = null, log = () => {}, api = null,
       const after = rt.wiki.snapshot?.(), prof = after?.people?.profiles ?? {};
       // 12-12 성인으로 확인된 인물만(실패 횟수로 세지 않으니 카드에 나이를 적으면 다음 턴에 만들어진다)
       const me0 = await userNsfwNeed(api, have, await currentChatObj(memory, api)).catch(() => null);
-      const lack = missingNsfw(after, have), ages = await adultStatuses(api, [...lack, ...(me0 ? [{ ...userNsfwDoc(), title: me0.name }] : [])], { userAge: me0?.age ?? "" });
-      for (const d of [...lack, ...(me0 ? [{ id: me0.id, title: me0.name }] : [])]) {
-        const key = `${cur.chaId}|${cur.chatId}|${d.id}`;
-        if (ages[d.id] === "adult" || ageTold.get(key) === ages[d.id]) continue;
-        ageTold.set(key, ages[d.id]); logEvent({ kind: "skip", area: "성인 프로필 만들기", title: `‘${d.title || d.id}’ 건너뜀 — ${ageBlockText(ages[d.id])}` });
-      }
-      const need = lack.filter((d) => ages[d.id] === "adult").slice(0, max).map((d) => ({ id: d.id, name: d.title || d.id, aliases: d.aliases ?? [], lore: true, profile: profileText(prof[d.id]) }));
-      const me = me0 && ages[me0.id] === "adult" ? me0 : null;
+      const lack = missingNsfw(after, have);
+      const need = lack.slice(0, max).map((d) => ({ id: d.id, name: d.title || d.id, aliases: d.aliases ?? [], lore: true, profile: profileText(prof[d.id]) }));
+      const me = me0;
       if (me && need.length < max) need.push(me);
       if (need.length && may("adult")) {
         const r = await imp.runNsfw(need, { part: "adult" }).catch((e) => ({ byId: {}, failed: need.map((p) => ({ id: p.id, error: e?.message ?? String(e) })) }));

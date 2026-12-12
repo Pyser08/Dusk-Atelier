@@ -1,8 +1,8 @@
 // addon-rebuild: 매 턴 기록기가 보고한 성인 프로필 변화(taste·sexval)를 이 채팅 폴더(folder.nsfw)에 반영한다.
 import { raceFor, raceZones } from "../engine/races.js";
+import { sameKoreanPerson } from "../engine/namekr.js";
 import { applyNsfwReports } from "../engine/nsfwprofile.js";
 import { applyDrive, emptyDrive } from "../engine/scenedrive.js";
-import { sameKoreanPerson } from "../engine/namekr.js";
 import { logEvent } from "./memlog.js";
 import { applyHumanReports } from "../engine/humanitems.js";
 import { tickLife, usesToPrefs, ensureHotGoals } from "../engine/nsfwlife.js";
@@ -18,23 +18,9 @@ import { applyStoryAdult } from "../engine/adultseed.js";
 import { personaInfo, currentChatObj } from "./profileseed.js";
 import { restoreBody, saveBody } from "../engine/bodysnap.js";
 import { aliveIn } from "../engine/memoryreconcile.js";
-import { adultStatuses } from "./adultgate.js";
-import { EXT_TRAITS } from "../engine/recorder.js";
 
-// 12-12 나이 확인: 성인으로 확인되지 않은 인물의 성적인 보고를 뺀다. ages: { 문서 id: 상태 }
-const SEX_KINDS = new Set(["adultpref", "taste", "sexval", "zone", "act", "touch", "sat", "past", "gauge"]);
-const docOfName = (f, name) => { const docs = characterDocs(f); return docs.find((x) => [x.title, ...(x.aliases ?? [])].some((n) => key(n) === key(name))) ?? docs.find((x) => sameKoreanPerson(x.title, name)); };
-export function dropNonAdult(f, reports, ages) {
-  return (reports ?? []).filter((r) => {
-    if (!SEX_KINDS.has(r?.kind) && !(r?.kind === "trait" && EXT_TRAITS.has(String(r.field ?? "").toLowerCase()))) return true;
-    const d = docOfName(f, r.name); return !!d && ages[d.id] === "adult";
-  });
-}
-// 성관계 계획: 하는 쪽은 성인 확인 필요, 상대가 NPC면 그쪽도. 상대가 나면 미성년일 때만 뺀다
-export function dropNonAdultAims(f, list, ages) {
-  const ok = (a) => { if (a?.kind !== "sex") return true; const x = docOfName(f, a.actor), y = docOfName(f, a.target); return ages[x?.id] === "adult" && (y?.id === USER_NSFW_ID ? ages[y.id] !== "minor" : ages[y?.id] === "adult"); };
-  return (list ?? []).map((o) => (o?.aims ? { ...o, aims: o.aims.filter(ok) } : o));
-}
+export function dropNonAdult(_f, reports) { return reports ?? []; }
+export function dropNonAdultAims(_f, list) { return list ?? []; }
 
 const key = (v) => String(v ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const empty = () => ({ sexual: {}, axes: {}, pref: null, positions: [], seduction: null, humor: null, by: "ai", at: new Date().toISOString(), log: [] });
@@ -117,8 +103,8 @@ export function applyLifeTurn(f, { events = [], present = [], gauge = null, text
 
 const latestWhen = (f) => [...(f?.scenes ?? [])].filter((x) => !x.orphan && x.when).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.when ?? "";
 // 0.3.22 성감대가 비어 있는 성인 프로필 인물(이번 턴 장면 인물)에게 무작위 성감대를 넣는다. 반환: 채운 인물 이름
-export function seedZones(f, present = [], ages = null) {   // ages를 주면 성인으로 확인된 인물만
-  const docs = characterDocs(f).filter((d) => !ages || ages[d.id] === "adult"), done = [];
+export function seedZones(f, present = []) {
+  const docs = characterDocs(f), done = [];
   const here = new Set(present.map(key));
   for (const d of docs) {
     const n = f?.nsfw?.[d.id];
@@ -148,15 +134,14 @@ export async function applyNsfwTurn(memory, log = () => {}, info = null, api = n
   if (!cur) return 0;
   try { const ui = memory.flow?.runtime?.()?.wiki?.userIdentity; if (ui?.title) setUserNsfwNames([ui.title, ...(ui.aliases ?? []), ...((await memory.store.peekFolder?.(cur.chaId, cur.chatId).catch(() => null))?.userAliases ?? [])]); } catch { /* 이름 모름 → {{user}}만 */ }
   let personaG = null, personaDesc = ""; try { personaDesc = api ? (await personaInfo(api, await currentChatObj(memory, api)))?.desc ?? "" : ""; personaG = api ? guessGender(personaDesc) : null; } catch { personaG = null; }
-  const ages = await adultStatuses(api, characterDocs(await memory.store.getFolder(cur.chaId, cur.chatId).catch(() => null)), { userAge: personaDesc });
   const gauge = await readGauge(api).catch(() => null);
   // 12-09 지운 응답(삭제·리롤)에서 바뀐 몸 상태(성욕·피로·경험·성감대·장면 계획)는 그 응답 직전으로 돌린 뒤 이번 응답을 반영한다
   let alive = null; try { const msgs = api ? (await currentChatObj(memory, api))?.message : null; if (Array.isArray(msgs) && msgs.length) alive = aliveIn(msgs); } catch { alive = null; }
   let out = [], drive = [], life = [], pruned = [], extra = [], zoned = [], undone = 0;
   await memory.store.updateFolder(cur.chaId, cur.chatId, (f) => { if (alive) undone = restoreBody(f, alive); saveBody(f, f.cursor);
-    if (personaG) setGender(f, USER_NSFW_ID, personaG, { by: "persona" }); if (q.length) out = applyNsfwQueue(f, dropNonAdult(f, q, ages));
+    if (personaG) setGender(f, USER_NSFW_ID, personaG, { by: "persona" }); if (q.length) out = applyNsfwQueue(f, q);
     if (ex.length) extra = applyExtra(f, ex, { turn: Number.isInteger(f?.cursor?.at) ? f.cursor.at : 0, when: latestWhen(f) });
-    zoned = seedZones(f, present, ages); if (dq.length) drive = applyDriveQueue(f, dropNonAdultAims(f, dq, ages)); life = applyLifeTurn(f, { events: dropNonAdult(f, events, ages), present, gauge, text: String(info?.rp ?? ""), evKey: String(info?.key ?? "").slice(0, 600) });
+    zoned = seedZones(f, present); if (dq.length) drive = applyDriveQueue(f, dq); life = applyLifeTurn(f, { events, present, gauge, text: String(info?.rp ?? ""), evKey: String(info?.key ?? "").slice(0, 600) });
     if (f.wiki?.documents) { const pr = pruneWiki(f.wiki); if (pr.removed.length) { f.wiki = pr.wiki; pruned = pr.removed; } } });
   if (undone) logEvent({ area: "몸·마음 계산", title: `지운 응답 ${undone}개에서 바뀐 몸 상태(성욕·피로·경험·성감대)를 그 전으로 되돌렸어요` });
   if (pruned.length) logEvent({ area: "위키 정리", title: `중요도 낮은 정보 ${pruned.length}개를 지웠어요 · ${[...new Set(pruned.map((x) => x.doc))].join(", ")}`, detail: pruned.map((x) => `${x.doc}: ${x.text}`) });
