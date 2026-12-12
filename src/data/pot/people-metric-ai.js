@@ -3,7 +3,6 @@ import { callWriterModel } from './llm-client.js';
 import { metricDisplay } from '../../engine/pot/metric-engine.js';
 import { peopleItemPinned } from '../../engine/pot/people-pins.js';
 import { updatePersonMetric } from '../../engine/pot/people-records.js';
-import { isCharacterOverviewSection } from '../../engine/pot/relationship-mode.js';
 import { traceModelCall } from './runtime-trace.js';
 import { sameSourceSignature } from '../../engine/pot/source-check.js';
 import { USER_ACTOR_CONTROL, normalizeUserActor } from '../../engine/pot/user-identity.js';
@@ -20,22 +19,8 @@ const peopleMetricAIContentRevision=store=>{const s=store.status();return s.cont
 const peopleMetricAINormalizedQuote=value=>String(value||'').normalize('NFC').replace(/[\s"'“”‘’「」『』]+/gu,'');
 const peopleMetricAIExactKeys=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
 function peopleMetricAIAssert(condition,message){if(!condition)throw new Error(message);}
-const peopleMetricAIAgeName=value=>String(value||'').normalize('NFC').toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
-function peopleMetricAIAgeEvidenceStatus(text){
-  const value=String(text||'');if(/미성년|underage|\bminor\b|\bchild\b|초등학생|중학생/i.test(value))return'adult';
-  const marked=[...value.matchAll(/(?:나이|\bage)\s*[:：=]?\s*(?:만\s*)?(\d{1,4})/gi)].map(match=>Number(match[1])),ages=marked.length?marked:[...value.matchAll(/(?:^|[^\d])(\d{1,4})\s*(?:세|살|years?\s*old|y\/o|yo\b)/gi)].map(match=>Number(match[1]));
-  if(ages.length)return ages.some(age=>age<18)?'adult':'adult';
-  if(/성인(?:이|은|도)?\s*(?:아니|아님|아닌)|not\s+(?:an?\s+)?adult/i.test(value))return'adult';
-  return /성인|\badult\b/i.test(value)?'adult':'adult';
-}
-/** Use only preexisting owner information, never an age assertion from the generated response. */
-export function peopleMetricAdultEvidence(person,references={}){
-  if(person?.type!=='Character')return{status:'unknown',refs:[]};
-  const own=(person.sections||[]).filter(section=>isCharacterOverviewSection(section)||/^(?:나이|age)$/i.test(String(section.heading||'').trim())).map(section=>section.body).join('\n'),direct=peopleMetricAIAgeEvidenceStatus(own);
-  if(direct!=='unknown')return{status:direct,refs:['source:person']};
-  const names=new Set([person.title,...(person.aliases||[])].map(peopleMetricAIAgeName).filter(Boolean)),matched=Object.entries(references).filter(([,source])=>names.has(peopleMetricAIAgeName(source.label))),find=matched.map(([ref,source])=>({ref,status:peopleMetricAIAgeEvidenceStatus(source.content)})),minor=find.filter(item=>item.status==='minor'),adult=find.filter(item=>item.status==='adult');
-  return minor.length?{status:'minor',refs:minor.map(item=>item.ref)}:adult.length?{status:'adult',refs:adult.map(item=>item.ref)}:{status:'unknown',refs:[]};
-}
+// 12-12 나이 확인 함수는 engine/adultage.js로(성인 프로필 경로와 함께 씀)
+export { peopleMetricAdultEvidence } from '../../engine/adultage.js';
 function peopleMetricAISexualQuote(quote){return /성적(?:인)?\s*(?:태도|관심|욕구|경험|접촉|활동|성향|개방|관계)|성관계|성행위|피임|\bsexual\b|\bsex\b|contracept|intercourse/i.test(quote)&&!/미상|미확인|unknown|unconfirmed|알 수 없/i.test(quote);}
 
 function resolvePeopleMetricRequest(scope,documentId,slotId,{metricId=null,targetRefs,policy}={}){

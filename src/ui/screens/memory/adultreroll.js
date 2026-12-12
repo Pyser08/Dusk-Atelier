@@ -6,12 +6,14 @@ import { rerollWikiCandidates, rollAdult, seedFirst, seedLewd, SEX_KEYS, normali
 import { editMetricValue } from "../../../engine/personedit.js";
 import { withRolledSexual } from "../../../engine/nsfwprofile.js";
 import { regenerate } from "./nsfwcard.js";
+import { adultAllowed } from "./adultallow.js";
 import { editFolder, policyOf } from "./people.js";
 import { genderOf } from "../../../engine/gender.js";
 
 // addon-rebuild: 다시 뽑기 동작만 따로(성적 욕망·이상성향 카드 우상단 단추가 부른다)
 export async function rerollAdult(env, doc, redraw) {
   const { ctx } = env;
+  if (!(await adultAllowed(env, doc))) return;
   {
     const opt = normalizeSeedOpt({ ...(await readSeedOpt(ctx.api)), on: true });
     const parts = [(opt.desires || opt.kinks) && "성적 욕망·이상성향(+성인 프로필)", opt.lewd && "음란도", opt.first && "첫인상", opt.sexual && "성적 수치"].filter(Boolean);
