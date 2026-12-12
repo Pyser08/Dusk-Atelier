@@ -57,6 +57,9 @@ export function verdict(r, x) {
   if (H && x.hoist.kind?.startsWith("모은 system")) return ["hoist", `앞으로 모인 system 글이 바뀌었어요(${where}). ${r.newVol ? `바뀐 글 ${r.newVol}개를 기억해 이번부터 뒤로 보내요. 앞 요청에 들어 있던 자리라 이번 한 번은 낮을 수 있어요` : "이 글은 옮기지 못했어요"}`];
   if (r.gap > 5 * 60e3) return ["time", `약 ${n(same)}토큰이 같은데 덜 캐시됐어요. 앞 요청과 ${Math.round(r.gap / 60e3)}분 떨어져 사라졌을 수 있어요`];
   if (hs != null && hs < min) return ["hoist", `보낸 순서로는 약 ${n(same)}토큰이 같지만, 업체가 system을 앞으로 모은다면 약 ${n(hs)}토큰뿐이에요 → 매 턴 바뀌는 system 글(${x.hoist.where})이 원인일 수 있어요`];
+  // 12-12 #164: system을 앞으로 모으는 건 추정이다. 모으지 않고 보낸 순서대로 처리한다면 대화 뒤 system 지침이 남아 Gemini 4 캐시가 0이 된다 → '서버 쪽'으로 단정하지 않는다
+  const sentRest = H && isGen4(r.model) && Number.isFinite(x.diff.restRatio) ? Math.round(x.diff.restRatio * r.input) : 0;
+  if (sentRest > GEN4_SLACK) return ["gen4sys", `약 ${n(same)}토큰이 앞 요청과 같은데 ${n(r.cached)}토큰만 캐시됐어요. 보낸 순서로 보면 직전 요청 중 갈라진 뒤 약 ${n(sentRest)}토큰이 남아요(끝 약 ${n(GEN4_SLACK)}토큰까지만 봐줘요) → 프리셋·로어북이 대화 뒤에 두는 지침 글이 원인일 수 있어요. 서버 쪽 문제인지는 이 기록만으로 알 수 없어요`];
   return ["model", `약 ${n(same)}토큰이 앞 요청과 같은데 ${n(r.cached)}토큰만 캐시됐어요 → 보낸 글은 이어졌으니 서버 쪽일 가능성이 커요: API 키를 여러 개 돌려 쓰기(캐시는 키마다 따로), 제공자·지역이 바뀜, 자동 캐시는 보장이 아님`];
 }
 export const GEN4_SLACK = 2050;
@@ -111,7 +114,7 @@ export function costLines(r) {
 export const recReport = (r, d = null) => [`Dusk 응답 비용·캐시 · ${new Date(r.at).toLocaleString()} · 모델 ${r.model || "알 수 없음"}`, cacheText(r), ...costLines(r), cacheNote(r), ...(d ? ["── 상세", ...diffLines(r, d)] : [])].join("\n");
 const summaryOf = (r) => `⚡ ${cacheText(r)}${r?.pdf ? ` · PDF ${r.pdf.pages}쪽` : ""}${r?.price ? ` · 이번 ${money(r.price.total)}${r.price.saved > 0 ? ` · 아낌 ${money(r.price.saved)}` : ""}` : ""}`;   // 글(접근성 이름·복사용)
 // 12-01 디자인: 닫힘 = 한 줄 칩(캐시 배지 · 입력 · 이번 값 · 아낀 값) / 열림 = 구성 막대 · 카드 3칸 · 아낀 값 · 복사·상세 버튼. 인라인 스타일만(메시지 HTML)
-const inner = (r, d = null) => {
+const inner = (r, d = null, { noClick = false } = {}) => {
   if (r?.unread) return unreadInner(r);
   const pc = cachePct(r), [c, rgb] = color(pc), pr = r?.price;
   const MUTE = "opacity:.62", LINE = "rgba(157,153,193,.22)", GREEN = "#48bb78", AMBER = "#e0b050";
@@ -145,7 +148,7 @@ const inner = (r, d = null) => {
   const copyBtn = `<span role="button" tabindex="0" data-dusk-copy="${esc(r.id)}" style="${btnCss}">⧉ 복사</span>`;
   const runeBtn = `<span role="button" tabindex="0" data-dusk-rune="${esc(r.id)}" style="${btnCss}">🔍 루네에게 이유 묻기</span>`;   // 12-07 보조 모델(루네)이 이유 정리
   const detail = `<details style="margin:0"><summary style="${btnCss};margin-top:0">상세 정보</summary><div style="margin-top:8px">${d?.brk ? `<div style="padding:5px 0">${breakHtml(d.brk, r.input)}</div>` : ""}${row(cacheNote(r))}${diffLines(r, d).map(row).join("")}<div style="padding:5px 0;font-size:11px;${MUTE}">모델이 알려 준 실제 값 · 더 보기: 인물 위키 설정 → 고급 → 캐시 진단</div><pre style="margin:6px 0 2px;padding:7px 9px;max-height:150px;overflow:auto;white-space:pre-wrap;user-select:all;-webkit-user-select:all;font-size:11px;${MUTE};border-radius:10px;background:rgba(0,0,0,.14)">${esc(recReport(r, d))}</pre></div></details>`;
-  const body = `<div style="padding:2px 2px 8px;border-top:1px solid ${LINE}"><div style="height:8px"></div>${bar}${cards}${save}${pdfBox}${pdfOffBox}${src}<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-top:9px">${copyBtn}${runeBtn}${detail}</div><div data-dusk-rune-out="${esc(r.id)}"></div></div>`;
+  const body = `<div style="padding:2px 2px 8px;border-top:1px solid ${LINE}"><div style="height:8px"></div>${bar}${cards}${save}${pdfBox}${pdfOffBox}${src}<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-top:9px">${noClick ? "" : copyBtn + runeBtn}${detail}</div>${noClick ? `<div style="margin-top:7px;font-size:11.5px;${MUTE}">${NO_CLICK}</div>` : ""}<div data-dusk-rune-out="${esc(r.id)}"></div></div>`;
   // 글로 된 요약(시험·검색용): 화면에는 안 보이게
   const sr = `<span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">${esc(costLines(r).join(" / "))}</span>`;
   return `<details style="position:relative;margin-top:10px;font-size:13px;line-height:1.5;border:1px solid rgba(${rgb},.35);border-radius:14px;padding:0 10px;background:linear-gradient(180deg,rgba(${rgb},.09),rgba(${rgb},.03))">${head}${sr}${body}</details>`;
@@ -158,7 +161,9 @@ function unreadInner(r) {
 }
 export const UNREAD_WHY = { plugin: "프로바이더 플러그인(유미·컵케이크 등)으로 보낸 요청은 리스 요청 기록에 남지 않아요. 그 프로바이더가 실제로 보낸 글·토큰·캐시를 Dusk가 볼 수 없으니, 캐시는 프로바이더 쪽 표시로 확인해 주세요.", denied: "‘요청 기록 보기’ 권한이 꺼져 있어 캐시·비용을 못 읽어요. 플러그인 권한에서 켜 주세요.", gone: "리스는 요청 기록을 최근 20개만 보여 줘요. 응답 뒤 위키 기록·임베딩 같은 보조 호출이 많이 나가 이 응답 기록이 밀려났거나, 기록에 응답 토큰이 안 남았어요." };
 export const holderClass = (id) => `dusk-cache-${String(id).replace(/[^a-z0-9]/gi, "")}`;
-export const holderHtml = (id, rec = null, diff = null) => `\n\n<div class="${holderClass(id)}" x-dusk="cache">${rec ? inner(rec, diff) : ""}</div>`;
+// 12-12 신고 #165: 리스 화면 권한이 없으면 버튼에 클릭을 달 수 없는데 버튼은 그대로 보여 '안 눌린다'고 했다 → 버튼 대신 이유를 적는다
+export const NO_CLICK = "리스 화면 권한이 없어 ‘복사’와 ‘루네에게 이유 묻기’ 버튼을 쓸 수 없어요. 플러그인 권한에서 Dusk의 메인 화면 접근을 켜고 새로고침해 주세요. 내용은 ‘상세 정보’ 맨 아래 글을 선택해 복사할 수 있어요.";
+export const holderHtml = (id, rec = null, diff = null, opt = {}) => `\n\n<div class="${holderClass(id)}" x-dusk="cache">${rec ? inner(rec, diff, opt) : ""}</div>`;
 export { inner as cacheInner };
 
 // 12-07 루네 답 칸(판정별 색). verdict: normal·setting·unknown·bug, sent: 신고 번호

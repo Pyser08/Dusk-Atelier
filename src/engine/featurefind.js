@@ -69,6 +69,7 @@ export const FEATURES = [
   { t: "연애 범위 (이성애·GL·BL)", k: "연애 범위 이성애 GL BL 동성 남남 여여 호감 끌림 썸 질투 남캐 동물 반함 로맨스 romance", path: `${M} › 설정 › 관계·감정 › 연애 범위`, tab: "memory", mem: MSET, find: "연애 범위", addon: "memory" },
   { t: "버릇 교정", k: "버릇 교정 클리셰 반복 말버릇 메아리 되풀이 순서 고정 밈 패턴 style check quirks", path: `${M} › 설정 › 목표·전개 › 버릇 교정`, tab: "memory", mem: MSET, find: "버릇 교정", addon: "memory" },
   { t: "Gemini 4 캐시 이어붙이기", k: "gemini 4 제미나이 4 캐시 이어붙이기 이어 붙이기 캐싱 토큰 절약 비용 hydrogen argon append", path: `${M} › 설정 › 비용·속도 › Gemini 4 캐시 이어붙이기`, tab: "memory", mem: MSET, find: "Gemini 4 캐시 이어붙이기", addon: "memory" },
+  { t: "학습식 유동 지침", k: "학습식 유동 지침 gemini 4 제미나이 4 캐시 고정 지침 시스템 system 프리셋 로어북 앞으로 캐싱", path: "홈 › 캐시·PDF", tab: "home", find: "학습식 유동 지침", addon: "memory" },
   { t: "상태이상 (취함·부상·감기·최음제)", k: "상태이상 상태 이상 취함 술 부상 다침 감기 아픔 최음제 수면 부족 저주 컨디션 디버프", path: `${M} › 설정 › 기억할 것 › 상태이상`, tab: "memory", mem: MSET, find: "상태이상", addon: "memory" },
   { t: "캐릭터 상태창 (본문 이름 링크)", k: "캐릭터 상태창 이름 링크 상태창 스탯창 이름 누르면 프로필 팝업 사진 요약 스탯 옷차림 nsfw 본문", path: `${M} › 설정 › 보이는 것 (홈 빠른 설정에도)`, tab: "memory", mem: MSET, find: "캐릭터 상태창 (본문 이름 링크)", addon: "memory" },
   { t: "장면 상태창 (날짜·시간·장소·날씨·등장인물)", k: "장면 상태창 날씨 배경 날짜 시간 장소 등장인물 응답 아래 상태바", path: `${M} › 설정 › 보이는 것 (홈 빠른 설정에도)`, tab: "memory", mem: MSET, find: "장면 상태창 (응답 아래)", addon: "memory" },

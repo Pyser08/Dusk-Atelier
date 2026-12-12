@@ -2,7 +2,7 @@
 // 신고 #156: '캐시 맞춤'을 시험용으로 꺼 둔 채 캐시가 안 된다고 알려 왔다 → 꺼져 있으면 맨 위에 알린다.
 import { h } from "../../dom.js";
 import { note } from "../../kit.js";
-import { cacheFitRow, cacheBoxRow, appendRow, liftPostRow } from "./guidesui.js";
+import { cacheFitRow, cacheBoxRow, appendRow, fixedFrontRow, liftPostRow } from "./guidesui.js";
 import { quickTopRows } from "./quickrows.js";
 
 export function cacheRows(ctx, memory) {
@@ -15,7 +15,7 @@ export function cacheRows(ctx, memory) {
     const fit = cacheFitRow(ctx);
     // 캐시 맞춤을 바꾸면 경고도 바로 따라 바뀐다(저장은 cacheFitRow가 함)
     fit?.querySelector?.("[role=switch]")?.addEventListener("click", () => setTimeout(() => { warn.hidden = !fitOff(); }, 0));
-    box.append(warn, ...[fit, appendRow(idx, save), liftPostRow(idx, save), cacheBoxRow(ctx)].filter(Boolean));
+    box.append(warn, ...[fit, appendRow(idx, save), fixedFrontRow(idx, save), liftPostRow(idx, save), cacheBoxRow(ctx)].filter(Boolean));
     const pdf = quickTopRows(ctx, memory); if (pdf) box.append(pdf);
     // 줄이 늦게 붙으므로 상자의 '아래에 설정이 더 있어요' 표시를 다시 맞춘다(PDF 줄도 한 번 더 늦게 붙음)
     for (const ms of [0, 300]) setTimeout(() => box.parentElement?.closest?.(".rb-qs-scroll")?.dispatchEvent(new Event("scroll")), ms);

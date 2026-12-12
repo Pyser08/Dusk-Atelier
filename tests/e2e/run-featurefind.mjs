@@ -11,9 +11,10 @@ const opts = eval("(" + fs.readFileSync("tests/e2e/run-provider.mjs", "utf8").ma
 const r = await build(opts);
 const browser = await chromium.launch();
 const tabs = TABS.filter((t) => t.id !== "home" && !t.mobileOnly).map((t) => ({ t: t.label, tab: t.id, isTab: true }));
+const inCache = (f) => f.path === "홈 › 캐시·PDF";   // 장기기억 애드온이 채우는 홈 상자 — 애드온을 켠 쪽에서 본다
 const RUNS = [
-  [{ memory: true, story: true, erosync: true, provider: true, stealth: true, easylore: true }, (f) => f.tab !== "home"],
-  [{ addons: true }, (f) => f.tab === "home"]
+  [{ memory: true, story: true, erosync: true, provider: true, stealth: true, easylore: true }, (f) => f.tab !== "home" || inCache(f)],
+  [{ addons: true }, (f) => f.tab === "home" && !inCache(f)]
 ];
 let fails = 0;
 for (const [bootOpts, only] of RUNS) {

@@ -59,8 +59,10 @@ test("Dusk 글이 없으면 그대로, 원본은 바꾸지 않는다", () => {
 });
 
 test("쌓인 블럭이 한도를 넘으면 새로 시작", () => {
-  const L = createLedger({ maxChars: 60 }); appendLedger(req(3, ["[M]\n- " + "가".repeat(40)]), L);
-  assert.equal(appendLedger(req(4, ["[M]\n- " + "나".repeat(40)]), L).reset, true);
+  // 12-12 #164: 첫 블럭은 한도에서 빼고 그 뒤로 늘어난 글만 센다
+  const L = createLedger({ maxChars: 60 }); appendLedger(req(3, ["[M]\n- " + "가".repeat(200)]), L);
+  assert.equal(appendLedger(req(4, ["[M]\n- " + "나".repeat(40)]), L).reset, false);
+  assert.equal(appendLedger(req(5, ["[M]\n- " + "다".repeat(40)]), L).reset, true);
 });
 
 // 실기기 프리셋 모양: 대화 뒤에 감싸개·내 말·큰 고정 지침(Feedback 등)이 붙는다

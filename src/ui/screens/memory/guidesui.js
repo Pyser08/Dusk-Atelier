@@ -75,6 +75,14 @@ export function appendRow(idx, save) {
   switchEl(on, { label: "Gemini 4 캐시 이어붙이기", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.appendCache = v; }); } }));
 }
 
+// 12-12 홈 캐시·PDF 상자에만 둔다(사용자). 고정 system 지침을 대화 앞으로 + 봇별 기억(기본 켬). 이어붙이기가 켜져 있을 때만 쓰인다
+export function fixedFrontRow(idx, save) {
+  const on = idx.settings?.inject?.fixedFront !== false;
+  return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "학습식 유동 지침"),
+    h("small", null, "매 턴 똑같은 큰 시스템 지침을 배워서 대화 앞으로 옮겨 Gemini 4 캐시를 이어요. 봇마다 기억해 새 채팅에도 바로 써요. 이어붙이기가 켜져 있을 때만 쓰이고, 답이 조금 달라질 수 있어요.")),
+  switchEl(on, { label: "학습식 유동 지침", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.fixedFront = v; }); } }));
+}
+
 // 12-10 Gemini 4 + 감싸개 프리셋: 내 말 뒤 매 턴 바뀌는 큰 글을 내 말 앞으로(기본 꺼짐)
 export function liftPostRow(idx, save) {
   const on = idx.settings?.inject?.liftPost === true;

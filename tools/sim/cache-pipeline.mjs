@@ -24,7 +24,7 @@ export async function run(sc) {
   if (sc.seedVolPreset) kv.set("dusk-cache-volatile", JSON.stringify({ c: [headKey("PRESET 시스템 프롬프트 " + "규칙 ".repeat(400))] }));
   let api = mkApi(), store = createMemoryStore(api), inj = createMemoryInjector(api, { store }); await inj.start(); inj.setFinal(true); if (sc.fitOff) inj.gemTail.setFit(false);
   const stuck = []; inj.gemTail.setOnSent((x) => { if (x.append?.postStuck) stuck.push(x.n); if (x.append) stuck.offWhy = !x.append.on && x.append.why ? x.append.why : undefined; });
-  await store.updateIndex((i) => { Object.assign(i.settings.inject, { trimOld: !sc.trimOff, trimLimit: sc.limit ?? 120000, geminiPdf: !!sc.pdf, appendCache: sc.append !== false, liftPost: sc.liftPost === true, ...(sc.injPos ? { position: sc.injPos } : {}) }); });
+  await store.updateIndex((i) => { Object.assign(i.settings.inject, { trimOld: !sc.trimOff, trimLimit: sc.limit ?? 120000, geminiPdf: !!sc.pdf, appendCache: sc.append !== false, liftPost: sc.liftPost === true, fixedFront: sc.fixedFront !== false, ...(sc.injPos ? { position: sc.injPos } : {}) }); });
   const view = (list) => { const L = list.map((m) => `${m.role}:${typeof m.content === "string" ? m.content : JSON.stringify(m.content)}`); if (!sc.hoist) return L.join("\n§\n"); return "SYS:" + list.filter((m) => m.role === "system").map((m) => m.content).join("\n") + "\n§\n" + L.filter((x) => !x.startsWith("system:")).join("\n§\n"); };
   const prevs = [null, null], prevPcts = [null, null]; let prev = null, prevPct = null; const rows = [];
   for (let turn = 1; turn <= (sc.turns ?? 16); turn++) {
@@ -32,6 +32,7 @@ export async function run(sc) {
     if (sc.alt) { prevs[cur] = prev; prevPcts[cur] = prevPct; cur = turn % 2; chat = chats[cur]; prev = prevs[cur]; prevPct = prevPcts[cur]; }
     if (ev.reload) { await new Promise((r) => setTimeout(r, 1000));   // 저장(0.6~0.8초 뒤)이 끝난 뒤 새로고침
       api = mkApi(); store = createMemoryStore(api); inj = createMemoryInjector(api, { store }); await inj.start(); inj.setFinal(true); }
+    if (ev.newChat) { cur = 1; chat = chats[1]; prev = null; prevPct = null; await new Promise((r) => setTimeout(r, 700)); }   // 12-12 새 채팅으로 옮김(저장 지문 시험)
     if (ev.gapMin) now += ev.gapMin * 60e3;
     if (ev.editOld != null) chat.message[ev.editOld] = { ...chat.message[ev.editOld], data: chat.message[ev.editOld].data + " (고침)" };
     if (ev.deleteLast) chat.message.splice(-2, 2);
@@ -71,6 +72,7 @@ export async function run(sc) {
     req.push(...msgs.map((m, i) => ({ role: sc.sysChat ? "system" : m.role === "user" ? "user" : "assistant", ...(sc.sysChat ? { content: `${m.role === "user" ? "유리아" : "봇"}: ${m.data}`, memo: m.chatId } : {}), content: sc.sysChat ? `${m.role === "user" ? "유리아" : "봇"}: ${m.data}` : sc.choices && m.role !== "user" ? (i === lastAi ? m.data + "\n<choices>1. 따라간다 2. 거절한다</choices>" : m.data) : m.data, memo: m.chatId })));
     if (sc.depthStatic && !(sc.depthEvery && turn % sc.depthEvery === 0)) { const d = sc.depthStatic; req.splice(Math.max(1, req.length - d), 0, { role: sc.depthRole ?? "system", content: "#Additional Information/Rule for 봇\n" + (sc.depthVar ? `상태 ${turn}: 호감 ${turn * 3} · ` : "") + "고정 규칙 ".repeat(sc.depthSize ?? 150) }); }   // 프리셋 깊이 고정 블록(매 턴 같은 글, 끝에서 d번째)
     if (sc.depthLore && turn % 3 === 0) req.splice(req.length - 3, 0, { role: "system", content: "깊이 로어북 " + "내용 ".repeat(60) });
+    if (sc.sys164) { const i = req.findLastIndex((m) => m.role === "user"); const sys = [982, 937, 335, 324, 275, 320, 2587, 557, 531, 345, 526, 115, 16, 117].map((n, k) => ({ role: "system", content: `지침${k} ` + "규".repeat(n) })); req.splice(i, 0, { role: "user", content: "</기록>" }, { role: "user", content: "<설정>" }, ...sys); }   // 12-12 #164: 마지막 대화와 내 말 사이 고정 system 지침 14칸(약 8천 토큰, 크기는 신고 진단 값)
     if (sc.postHistory) req.push({ role: "user", content: sc.postHistory(turn) });
     if (sc.postCells) for (let k = 0; k < sc.postCells; k++) req.push({ role: k % 7 === 6 ? "system" : "user", content: sc.postPlain ? `지침 ${k}: ` + "출력 형식 규칙 ".repeat(sc.postRep ?? 120) : `<지침 ${k}>\n` + "출력 형식 규칙 ".repeat(sc.postRep ?? 120) + `\n</지침 ${k}>` });   // 12-12 #161: 대화 뒤 지침 칸 수십 개(약 1.3만 토큰)
     if (sc.bigDepth0) req.push({ role: "user", content: `현재 장면 로어 ${turn} ` + Array.from({ length: 300 }, (_, k) => `항목${k}-${turn}`).join(" ") });
@@ -127,6 +129,8 @@ export async function run(sc) {
 }
 const G3 = "gemini-3-pro-preview", G4 = "gemini-4-pro", G25 = "gemini-2.5-pro";
 export const SCENARIOS = {
+  sys164: { model: "gemini-4-carbon", turns: 12, sys164: true }, sys164h: { model: "gemini-4-carbon", turns: 12, sys164: true, hoist: true },
+  new164off: { model: "gemini-4-carbon", turns: 14, sys164: true, fixedFront: false, at: { 7: { newChat: true } } }, new164: { model: "gemini-4-carbon", turns: 14, sys164: true, at: { 7: { newChat: true } } }, newSomak: { model: "gemini-4-hydrogen", turns: 14, somak: {}, at: { 7: { newChat: true } } }, newSomakH: { model: "gemini-4-hydrogen", turns: 14, somak: {}, hoist: true, at: { 7: { newChat: true } } }, newPost161: { model: "gemini-4-carbon", postCells: 30, turns: 14, postPlain: true, at: { 7: { newChat: true } } }, newReload: { model: "gemini-4-carbon", turns: 14, sys164: true, at: { 7: { reload: true, newChat: true } } },
   somak162hs: { model: "gemini-4-hydrogen", turns: 12, somak: {}, hoist: true }, somak162hv: { model: "gemini-4-hydrogen", turns: 12, somak: { vary: true }, hoist: true },
   somak162: { model: "gemini-4-hydrogen", turns: 12, somak: {} }, somak162v: { model: "gemini-4-hydrogen", turns: 12, somak: { vary: true } }, somak162vl: { model: "gemini-4-hydrogen", turns: 12, somak: { vary: true, date: true, lore: true }, liftPost: true }, somak162d: { model: "gemini-4-hydrogen", turns: 12, somak: { date: true }, liftPost: true }, somak162h: { model: "gemini-4-hydrogen", turns: 12, somak: { vary: true }, liftPost: true, hoist: true },
   base3: { model: G3 }, base4: { model: G4 }, base25: { model: G25 },
