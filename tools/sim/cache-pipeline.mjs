@@ -32,6 +32,7 @@ export async function run(sc) {
     if (sc.alt) { prevs[cur] = prev; prevPcts[cur] = prevPct; cur = turn % 2; chat = chats[cur]; prev = prevs[cur]; prevPct = prevPcts[cur]; }
     if (ev.reload) { await new Promise((r) => setTimeout(r, 1000));   // 저장(0.6~0.8초 뒤)이 끝난 뒤 새로고침
       api = mkApi(); store = createMemoryStore(api); inj = createMemoryInjector(api, { store }); await inj.start(); inj.setFinal(true); }
+    if (ev.newChat) { cur = 1; chat = chats[1]; prev = null; prevPct = null; await new Promise((r) => setTimeout(r, 700)); }   // 12-12 새 채팅으로 옮김(저장 지문 시험)
     if (ev.gapMin) now += ev.gapMin * 60e3;
     if (ev.editOld != null) chat.message[ev.editOld] = { ...chat.message[ev.editOld], data: chat.message[ev.editOld].data + " (고침)" };
     if (ev.deleteLast) chat.message.splice(-2, 2);
@@ -129,6 +130,7 @@ export async function run(sc) {
 const G3 = "gemini-3-pro-preview", G4 = "gemini-4-pro", G25 = "gemini-2.5-pro";
 export const SCENARIOS = {
   sys164: { model: "gemini-4-carbon", turns: 12, sys164: true }, sys164h: { model: "gemini-4-carbon", turns: 12, sys164: true, hoist: true },
+  new164: { model: "gemini-4-carbon", turns: 14, sys164: true, at: { 7: { newChat: true } } }, newSomak: { model: "gemini-4-hydrogen", turns: 14, somak: {}, at: { 7: { newChat: true } } }, newSomakH: { model: "gemini-4-hydrogen", turns: 14, somak: {}, hoist: true, at: { 7: { newChat: true } } }, newPost161: { model: "gemini-4-carbon", postCells: 30, turns: 14, postPlain: true, at: { 7: { newChat: true } } }, newReload: { model: "gemini-4-carbon", turns: 14, sys164: true, at: { 7: { reload: true, newChat: true } } },
   somak162hs: { model: "gemini-4-hydrogen", turns: 12, somak: {}, hoist: true }, somak162hv: { model: "gemini-4-hydrogen", turns: 12, somak: { vary: true }, hoist: true },
   somak162: { model: "gemini-4-hydrogen", turns: 12, somak: {} }, somak162v: { model: "gemini-4-hydrogen", turns: 12, somak: { vary: true } }, somak162vl: { model: "gemini-4-hydrogen", turns: 12, somak: { vary: true, date: true, lore: true }, liftPost: true }, somak162d: { model: "gemini-4-hydrogen", turns: 12, somak: { date: true }, liftPost: true }, somak162h: { model: "gemini-4-hydrogen", turns: 12, somak: { vary: true }, liftPost: true, hoist: true },
   base3: { model: G3 }, base4: { model: G4 }, base25: { model: G25 },

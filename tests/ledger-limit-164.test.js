@@ -57,3 +57,19 @@ test("작은 지침·바뀌는 글·Dusk 글·한쪽만 열린 태그는 제자�
   for (const c of ["상태 5", "[Dusk Fairness]", "<설정>"]) assert.ok(u(mix, c) > chat(mix), c);
   const off = go(5, () => SYS, { cells: false }); assert.ok(u(off, "지침0") > chat(off));
 });
+
+// 12-12 고정 지침 지문 저장
+import { staticKey } from "../src/engine/appendledger.js";
+const step = (L, t, sys) => { const r = appendLedger(sysReq(t, sys), L).messages; return r.findIndex((m) => m.content === SYS[0].content) < r.findIndex((m) => m.content === "첫 인사"); };
+test("지문을 알면 새 채팅 첫 턴부터 옮기고, 모르면 3턴째, 진행 중인 채팅은 중간에 끼어들지 않는다", () => {
+  const known = new Set(SYS.map((m) => staticKey(m.content)));
+  const a = createLedger(); a.known = known; assert.ok(step(a, 1 + 1, SYS)); assert.ok(step(a, 2, SYS), "리롤도 같은 모양"); assert.ok(step(a, 3, SYS));
+  const b = createLedger(); assert.ok(!step(b, 2, SYS)); b.known = known; assert.ok(!step(b, 3, SYS)); assert.ok(step(b, 4, SYS));
+});
+test("봇별로 저장해 새로고침 뒤 새 채팅에도 쓰고, 다른 봇엔 안 쓰고, 글은 저장하지 않는다", async () => {
+  const kv = new Map(), mk = () => createGemTail({ requestPluginPermission: async () => true, getFetchLogs: async () => [], pluginStorage: { getItem: async (k) => kv.get(k) ?? null, setItem: async (k, v) => { kv.set(k, v); } } });
+  const front = async (g, key, t, sys = SYS) => { const r = await g.apply(sysReq(t, sys), {}, key); return r.findIndex((m) => m.content === SYS[0].content) < r.findIndex((m) => m.content === "첫 인사"); };
+  let g = mk(); for (let t = 2; t <= 5; t++) await front(g, "봇|방1", t); await new Promise((r) => setTimeout(r, 700));
+  const saved = kv.get("dusk-cache-fixed"); assert.ok(saved && !saved.includes("규규")); assert.equal(Object.keys(JSON.parse(saved)["봇"]).length, SYS.length);
+  g = mk(); assert.equal(await front(g, "봇|방2", 2), true); assert.equal(await front(g, "다른봇|방1", 2), false);
+});

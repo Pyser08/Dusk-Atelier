@@ -20,6 +20,8 @@ const textKey = (m) => `${m.role[0]}#${hash(String(m.content ?? ""))}`;
 export function createLedger({ maxChars = 90000 } = {}) { return { first: null, firstT: null, order: [], blocks: new Map(), maxChars, statics: new Set(), byText: new Map(), cells: new Map() }; }
 // 대화 뒤의 큰 고정 지침(프리셋 Feedback·Tags 등): 직전 요청에도 글자까지 같게 있던 것만 대화 앞(대화 감싸개 여는 칸 앞)으로 한 번만 옮긴다.
 // 갈라진 뒤에 남는 글을 감싸개·내 말 정도로 줄이려는 것(12-01 실측: 남은 글 3,365토큰 대부분이 고정 지침). 글은 빼지 않는다.
+// 12-12 사용자 제안: 프리셋은 대개 하나를 계속 쓴다 → 옮긴 고정 지침의 지문(글 아님)을 봇별로 기억해 새 채팅은 첫 턴부터 옮긴 모양으로 시작한다(data/gemtail이 저장)
+export const staticKey = (t) => `${hash(String(t))}.${String(t).length}`;
 export const STATIC_MIN = 400, STATIC_RUN = 3, STATIC_FLAP = 2, POST_MIN_TOK = 1500;   // POST_MIN_TOK: 내 말 뒤 칸을 기억할 최소 토큰(Gemini 4가 봐주는 끝 약 2,050에서 내 말 등의 몫을 남김)
 const estTok = (t) => { let n = 0; for (const c of String(t)) n += c.charCodeAt(0) > 0x2e80 ? 1 : 0.28; return n; };   // 대략(한글 1자 ≈ 1토큰)
 const WRAP = /^\s*<\/?[^<>\n]{1,40}>|<\/?[^<>\n]{1,40}>\s*$/;   // 감싸개를 여닫는 태그가 붙은 칸은 옮기면 구조가 깨진다(12-01 실측: </Others Info> Note)
@@ -130,7 +132,11 @@ export function appendLedger(messages, L, { cells = true, liftPost = false } = {
   const runs0 = new Map(L.turn.runs ?? []), moved0 = new Set(L.turn.moved ?? []), texts = new Set([...split.values()].map((p) => p[1]));
   const runs = new Map([...texts].map((t) => [t, (runs0.get(t) ?? (prevStatics.has(t) ? 1 : 0)) + 1]));
   const demote = (L.turn.demote ?? 0) + ([...moved0].some((t) => !texts.has(t)) ? 1 : 0);
-  const moving = new Set([...split].filter(([, p]) => moved0.has(p[1]) || ((runs.get(p[1]) ?? 0) >= STATIC_RUN && demote < STATIC_FLAP)).map(([i]) => i));
+  // known: 이 봇의 다른 채팅에서 배운 지문. 이 채팅의 첫 턴(리롤 포함)에만 쓴다 — 중간에 옮기면 그 턴 캐시가 깨지므로
+  if (L.turn.first == null) L.turn.first = !L.runs && L.order.length <= 1;
+  const known = L.turn.first && L.known?.size ? L.known : null;
+  const moving = new Set([...split].filter(([, p]) => moved0.has(p[1]) || known?.has(staticKey(p[1])) || ((runs.get(p[1]) ?? 0) >= STATIC_RUN && demote < STATIC_FLAP)).map(([i]) => i));
+  L.gone = [...moved0].filter((t) => !texts.has(t)).map(staticKey);
   L.statics = texts; L.runs = runs; L.demote = demote; L.moved = new Set([...moving].map((i) => split.get(i)[1]));
   let front = list.findIndex(isChat); while (front > 0 && tagCell(list[front - 1])) front--;
   // 12-09 Gemini 4 캐시: 대화 뒤(감싸개 닫는 칸 뒤)에서 매 턴 바뀌는 user 칸은 이번 턴부터 Dusk 블럭 바로 뒤로 올린다. 예전엔 제자리라
@@ -253,7 +259,7 @@ export function ledgerFromJSON(j) {
   if (!j || j.v !== 1 || !Array.isArray(j.order) || !Array.isArray(j.blocks)) return null;
   const ok = (a) => Array.isArray(a) && a.length === 2 && typeof a[0] === "string" && typeof a[1] === "string";
   if (!j.blocks.every(ok) || !j.order.every((k) => typeof k === "string")) return null;
-  return { first: typeof j.first === "string" ? j.first : null, firstT: typeof j.firstT === "string" ? j.firstT : null, byText: new Map((Array.isArray(j.byText) ? j.byText : []).filter(ok)), order: j.order, blocks: new Map(j.blocks), maxChars: Number(j.maxChars) > 0 ? Number(j.maxChars) : 90000, statics: new Set((j.statics ?? []).filter((s) => typeof s === "string")), cells: new Map((Array.isArray(j.cells) ? j.cells : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Array.isArray(x[1]) && x[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string"))) , after: Array.isArray(j.after) ? j.after.filter((x) => typeof x === "string") : null, turn: j.turn && typeof j.turn.key === "string" && Array.isArray(j.turn.statics) ? { key: j.turn.key, statics: j.turn.statics.filter((x) => typeof x === "string"), after: Array.isArray(j.turn.after) ? j.turn.after.filter((x) => typeof x === "string") : null, runs: (Array.isArray(j.turn.runs) ? j.turn.runs : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isFinite(x[1])), moved: Array.isArray(j.turn.moved) ? j.turn.moved.filter((x) => typeof x === "string") : j.turn.statics.filter((x) => typeof x === "string"), demote: Number(j.turn.demote) || 0 } : null,
+  return { first: typeof j.first === "string" ? j.first : null, firstT: typeof j.firstT === "string" ? j.firstT : null, byText: new Map((Array.isArray(j.byText) ? j.byText : []).filter(ok)), order: j.order, blocks: new Map(j.blocks), maxChars: Number(j.maxChars) > 0 ? Number(j.maxChars) : 90000, statics: new Set((j.statics ?? []).filter((s) => typeof s === "string")), cells: new Map((Array.isArray(j.cells) ? j.cells : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Array.isArray(x[1]) && x[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string"))) , after: Array.isArray(j.after) ? j.after.filter((x) => typeof x === "string") : null, turn: j.turn && typeof j.turn.key === "string" && Array.isArray(j.turn.statics) ? { key: j.turn.key, statics: j.turn.statics.filter((x) => typeof x === "string"), after: Array.isArray(j.turn.after) ? j.turn.after.filter((x) => typeof x === "string") : null, runs: (Array.isArray(j.turn.runs) ? j.turn.runs : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isFinite(x[1])), moved: Array.isArray(j.turn.moved) ? j.turn.moved.filter((x) => typeof x === "string") : j.turn.statics.filter((x) => typeof x === "string"), demote: Number(j.turn.demote) || 0, first: j.turn.first === true } : null,
     postSig: typeof j.postSig === "string" ? j.postSig : null,
     post: new Map((Array.isArray(j.post) ? j.post : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Array.isArray(x[1]) && x[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string"))),
     ...(Array.isArray(j.runs) ? { runs: new Map(j.runs.filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isFinite(x[1]))), moved: new Set((Array.isArray(j.moved) ? j.moved : []).filter((x) => typeof x === "string")), demote: Number(j.demote) || 0 } : {}) };
