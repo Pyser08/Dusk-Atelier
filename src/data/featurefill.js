@@ -9,7 +9,7 @@ import { RACE_STAGE1 } from "../engine/races.js";
 import { CLIMATE_STAGE1 } from "../engine/weather.js";
 import { TIE_STAGE1 } from "../engine/ties.js";
 import { extractMessageText, isUserMessage } from "../engine/chattext.js";
-import { cleanForMemory } from "../engine/cleantext.js";
+import { cleanForMemory, stripProviderTraces } from "../engine/cleantext.js";
 
 // 기능 목록: 새 기능이 생기면 여기에 한 줄 더한다(key·이름·켜짐 조건·비었는지·기록기 줄)
 export const FILL_FEATURES = Object.freeze([
@@ -40,7 +40,7 @@ export function fillPrompt(f, gaps, { recent = "", bot = "" } = {}) {
 export async function fillFeatures(api, store, { chaId, chatId, chat, folder, gaps, bot = "", signal = null }) {
   if (!gaps?.length) return [];
   const msgs = chat?.message ?? [];
-  const recent = msgs.slice(-40).map((m) => `${isUserMessage(m) ? "{{user}}" : "AI"}: ${cleanForMemory(extractMessageText(m)).slice(0, 600)}`).join("\n").slice(-9000);
+  const recent = msgs.slice(-40).map((m) => `${isUserMessage(m) ? "{{user}}" : "AI"}: ${cleanForMemory(isUserMessage(m) ? extractMessageText(m) : stripProviderTraces(extractMessageText(m))).slice(0, 600)}`).join("\n").slice(-9000);
   const raw = await runAITask(`새 기능 채우기 · ${gaps.map((g) => g.label).join("·")}`, api, fillPrompt(folder, gaps, { recent, bot }), await pickForStage(api, "writer").then((p) => (risuSubPdfOn() ? { ...p, pdf: true } : p)), signal);   // 12-06 장기기억 PDF 토글이면 이 호출도 PDF로(텍스트면 1만 5천 토큰)
   const known = charsOf(folder), canon = (n) => /\{\{user\}\}|^user$/i.test(String(n ?? "").trim()) ? "{{user}}" : known.find((d) => [d.title, ...(d.aliases ?? [])].some((x) => nk(x) === nk(n)))?.title ?? "";
   const keys = new Set(gaps.map((g) => g.key));

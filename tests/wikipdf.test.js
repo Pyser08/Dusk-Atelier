@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { callWriterModel } from "../src/data/pot/llm-client.js";
 import { wrapPdfReference } from "../src/engine/pot/pdf-reference.js";
 import { setRisuSubPdf } from "../src/data/wikipdf.js";
+import { assumePdf } from "../src/engine/pdfprobe.js";
+assumePdf(true);   // 12-12 전달 확인은 provider-traces-1212 시험에서 따로 본다
 
 // 12-06 장기기억 PDF(보조 모델): 리스 보조 모델 길에서 참고자료만 PDF 첨부로, 지침은 글로. 꺼지면 원본 그대로(참고자료가 글로)
 const preset = { provider: "risuai", model: "RisuAI 보조모델", receiveContextAsPdf: false };

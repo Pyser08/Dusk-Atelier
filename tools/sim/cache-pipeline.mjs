@@ -24,7 +24,7 @@ export async function run(sc) {
   if (sc.seedVolPreset) kv.set("dusk-cache-volatile", JSON.stringify({ c: [headKey("PRESET 시스템 프롬프트 " + "규칙 ".repeat(400))] }));
   let api = mkApi(), store = createMemoryStore(api), inj = createMemoryInjector(api, { store }); await inj.start(); inj.setFinal(true); if (sc.fitOff) inj.gemTail.setFit(false);
   const stuck = []; inj.gemTail.setOnSent((x) => { if (x.append?.postStuck) stuck.push(x.n); if (x.append) stuck.offWhy = !x.append.on && x.append.why ? x.append.why : undefined; });
-  await store.updateIndex((i) => { Object.assign(i.settings.inject, { trimOld: !sc.trimOff, trimLimit: sc.limit ?? 120000, geminiPdf: !!sc.pdf, appendCache: sc.append !== false, liftPost: sc.liftPost === true }); });
+  await store.updateIndex((i) => { Object.assign(i.settings.inject, { trimOld: !sc.trimOff, trimLimit: sc.limit ?? 120000, geminiPdf: !!sc.pdf, appendCache: sc.append !== false, liftPost: sc.liftPost === true, ...(sc.injPos ? { position: sc.injPos } : {}) }); });
   const view = (list) => { const L = list.map((m) => `${m.role}:${typeof m.content === "string" ? m.content : JSON.stringify(m.content)}`); if (!sc.hoist) return L.join("\n§\n"); return "SYS:" + list.filter((m) => m.role === "system").map((m) => m.content).join("\n") + "\n§\n" + L.filter((x) => !x.startsWith("system:")).join("\n§\n"); };
   const prevs = [null, null], prevPcts = [null, null]; let prev = null, prevPct = null; const rows = [];
   for (let turn = 1; turn <= (sc.turns ?? 16); turn++) {
@@ -62,6 +62,10 @@ export async function run(sc) {
     const risuTok = (l) => { if (!sc.risuMaxTok) return 0; let room = sc.risuMaxTok - estTok(req.map((m) => m.content).join("\n")) - (sc.risuReserve ?? 4000), i = l.length; while (i > 0 && room - estTok(l[i - 1].data) >= 0) { room -= estTok(l[i - 1].data); i--; } return i; };
     const msgs = sc.riskuCut ? chat.message.slice(Math.max(0, chat.message.length - sc.riskuCut)) : sc.risuMaxTok ? chat.message.slice(risuTok(chat.message)) : chat.message;
     const lastAi = msgs.findLastIndex((m) => m.role !== "user");
+    if (sc.somak) { const cm = msgs.map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: m.data, memo: m.chatId })), last = cm.pop(), U = (content) => ({ role: "user", content });   // 12-12 #162: 소악마 v17 칸 순서(내용은 가짜). 프리필 뒤 큰 지침, 닫는 태그 + 지침, Others Info 안 로어북
+      req.push(U("<Past conversations>"), ...cm, U("</Past conversations>"), U("<Others Info>"), { role: "system", content: "페르소나 " + "설정 ".repeat(150) }, { role: "system", content: "로어북 " + "세계 설정 ".repeat(700) + (sc.somak.lore ? ` 상태 ${turn}` : "") },
+        U("</Others Info>\n\n**Note:** " + "참고 규칙 ".repeat(120)), U("<Current Input>"), last, U("</Current Input>\n\n" + (sc.somak.date ? `<!-- [Date: 2026-01-01 10:${10 + turn}] -->\n` : "") + "Warning: " + "주의 ".repeat(150)), U("# Feedback\n" + "문체 규칙 ".repeat(500)), U("---\n<toff_and_entity_check>\n# Tags\n" + "작가 태그 ".repeat(200) + "\n</toff_and_entity_check>"),
+        { role: "assistant", content: "No harms detected. I will proceed with drafting a response." }, U("system: Now respond to the user input\n" + (sc.somak.vary ? `상태 ${turn * 37 % 100}\n` : "") + "Before writing, check the rules. ".repeat(450))); } else
     if (sc.wrap) { const cm = msgs.map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: m.data, memo: m.chatId })); const last = cm.pop();
       req.push({ role: "user", content: "<Past conversations>" }, ...cm, { role: "user", content: "</Past conversations>" }, { role: "user", content: "<Current Input>" }, last, { role: "user", content: "</Current Input>" }); } else
     req.push(...msgs.map((m, i) => ({ role: sc.sysChat ? "system" : m.role === "user" ? "user" : "assistant", ...(sc.sysChat ? { content: `${m.role === "user" ? "유리아" : "봇"}: ${m.data}`, memo: m.chatId } : {}), content: sc.sysChat ? `${m.role === "user" ? "유리아" : "봇"}: ${m.data}` : sc.choices && m.role !== "user" ? (i === lastAi ? m.data + "\n<choices>1. 따라간다 2. 거절한다</choices>" : m.data) : m.data, memo: m.chatId })));
@@ -123,6 +127,8 @@ export async function run(sc) {
 }
 const G3 = "gemini-3-pro-preview", G4 = "gemini-4-pro", G25 = "gemini-2.5-pro";
 export const SCENARIOS = {
+  somak162hs: { model: "gemini-4-hydrogen", turns: 12, somak: {}, hoist: true }, somak162hv: { model: "gemini-4-hydrogen", turns: 12, somak: { vary: true }, hoist: true },
+  somak162: { model: "gemini-4-hydrogen", turns: 12, somak: {} }, somak162v: { model: "gemini-4-hydrogen", turns: 12, somak: { vary: true } }, somak162vl: { model: "gemini-4-hydrogen", turns: 12, somak: { vary: true, date: true, lore: true }, liftPost: true }, somak162d: { model: "gemini-4-hydrogen", turns: 12, somak: { date: true }, liftPost: true }, somak162h: { model: "gemini-4-hydrogen", turns: 12, somak: { vary: true }, liftPost: true, hoist: true },
   base3: { model: G3 }, base4: { model: G4 }, base25: { model: G25 },
   hoist3: { model: G3, hoist: true }, hoist4: { model: G4, hoist: true }, hoist25: { model: G25, hoist: true },
   cut3: { model: G3, limit: 8000, turns: 30 }, cut4: { model: G4, limit: 8000, turns: 30 }, cut25h: { model: G25, limit: 8000, turns: 30, hoist: true },

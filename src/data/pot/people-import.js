@@ -1,7 +1,7 @@
 // 출처: risupot 2.3.0 src/people-import.mjs — 원작자 허락을 받아 이식 (addon-rebuild부터 Dusk 소스 — 직접 고침, 원본과 다른 곳은 주석)
 import { cbsReferenceContextIsCurrent, collectCbsReferenceContext, combineCbsSourceDiagnostics, hasCbsReferenceContent, projectCbsCharacter, projectCbsLoreEntries } from '../../engine/pot/cbs-source.js';
 import { OVERVIEW_UNKNOWN, isUnknownOverview, makeOverviewSection, overviewNeedsFill } from '../../engine/pot/character-overview.js';
-import { messageText } from './chat-source.js';
+import { storyText } from './chat-source.js';
 import { callWriterModel } from './llm-client.js';
 import { overviewSections } from '../../engine/pot/overview-owner.js';
 import { PEOPLE_IMPORT_METADATA_LIMITS, mergePeopleImportMetadata, peopleImportAliasInSources, peopleImportIdentityMatch, peopleImportMetadataForCandidate, peopleImportMetadataKey, peopleImportMetadataList, peopleImportSourceAliases } from '../../engine/pot/people-import-metadata.js';
@@ -61,7 +61,7 @@ async function collectPeopleImportSources(api,mode,{recentMessages=24}={}){
   if(!['all','active','lore-active'].includes(mode))throw new Error('People 검색 모드가 잘못되었습니다.');
   for(const name of ['getCurrentLorebookEntries','getCharacter','getCurrentCharacterIndex','getCurrentChatIndex','getChatFromIndex'])if(typeof api[name]!=='function')throw new Error('현재 카드·Lore·채팅을 읽는 호스트 기능을 사용할 수 없습니다.');
   const marker=await peopleCbsScopeMarker(api),{characterIndex,chatIndex}=marker,[rawEntries,rawCharacter]=await Promise.all([api.getCurrentLorebookEntries(),api.getCharacter()]);
-  const chat=await api.getChatFromIndex(characterIndex,chatIndex),recent=peopleImportMessages(chat).slice(-recentMessages).map(message=>messageText(message)).filter(Boolean).join('\n');
+  const chat=await api.getChatFromIndex(characterIndex,chatIndex),recent=peopleImportMessages(chat).slice(-recentMessages).map(message=>storyText(message)).filter(Boolean).join('\n');
   await peopleCbsScopeCheck(api,marker);if(!Array.isArray(rawEntries))throw new Error('현재 Lore 목록을 읽지 못했습니다.');
   const bundle=await peopleCbsProject(api,rawEntries,rawCharacter,chat,marker),{entries,character}=bundle;
   const sources=[],cardContent=[['name',character?.name],['description',character?.desc??character?.description],['personality',character?.personality],['scenario',character?.scenario],['firstMessage',character?.firstMessage??character?.first_message]].filter(([,value])=>typeof value==='string'&&value.trim()).map(([key,value])=>`${key}: ${value}`).join('\n');

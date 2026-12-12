@@ -4,7 +4,7 @@ import { runAITask } from "../engine/runai.js";
 import { pickForStage } from "./modelhub.js";
 import { extraOf, nk } from "../engine/memextra.js";
 import { extractMessageText, isUserMessage } from "../engine/chattext.js";
-import { cleanForMemory } from "../engine/cleantext.js";
+import { cleanForMemory, stripProviderTraces } from "../engine/cleantext.js";
 import { lifeView, todayLine } from "../engine/nsfwlife.js";
 
 export const DIARY_MAX = 30;
@@ -34,7 +34,7 @@ export async function writeDiary(api, store, { chaId, chatId, chat, doc, folder,
   const msgs = chat?.message ?? [];
   let lastAi = -1; for (let i = msgs.length - 1; i >= 0; i--) if (!isUserMessage(msgs[i])) { lastAi = i; break; }
   if (lastAi < 0) throw new Error("아직 AI 응답이 없어요. 응답이 하나 있어야 그 아래에 일기를 붙여요.");
-  const recent = msgs.slice(Math.max(0, lastAi - 3), lastAi + 1).map((m) => `${isUserMessage(m) ? "{{user}}" : "AI"}: ${cleanForMemory(extractMessageText(m))}`).join("\n");
+  const recent = msgs.slice(Math.max(0, lastAi - 3), lastAi + 1).map((m) => `${isUserMessage(m) ? "{{user}}" : "AI"}: ${cleanForMemory(isUserMessage(m) ? extractMessageText(m) : stripProviderTraces(extractMessageText(m)))}`).join("\n");
   const raw = await runAITask(`인물 일기 · ${doc.title}`, api, diaryPrompt(folder, doc, { recent }), await pickForStage(api, "writer"), signal);
   const text = String(raw ?? "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim().replace(/^["“]|["”]$/g, "").slice(0, 1200);
   if (!text) throw new Error("일기 내용이 비어 있어요. 다시 시도해 주세요.");

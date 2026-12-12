@@ -15,6 +15,27 @@ export function cleanForMemory(text) {
   s = s.replace(/&(nbsp|amp|lt|gt|quot|apos|#39);/g, (_, k) => ENT[k]).replace(/&#(\d{1,6});/g, (m, n) => { const c = Number(n); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : m; });
   return s.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
+// 12-12 프로바이더 플러그인(유미·컵케이크)이 답에 덧붙인 글: 이야기가 아니므로 AI에게 읽히는 사본에서만 뺀다. 저장된 채팅·요청·원문 대조값(cleanForMemory)은 그대로다.
+//   유미: 두 번째부터의 생각·웹 검색 결과 상자, 도구 호출, 서명 표식. 컵케이크: 답 끝 출처 목록·차단/끊김 안내, 출력 소진 안내. 끊겨서 안 닫힌 <Thoughts>는 글 끝까지 생각이다.
+//   이 흔적이 없는 글은 한 글자도 바꾸지 않는다(회상 조각 해시가 그대로여야 벡터를 다시 만들지 않는다).
+const TRACE_HINT = /data-pm-|<!--\s*(?:pm:|cpm-)|<tool_call>|### Sources|\[⚠️ |<Thoughts>/;
+export function stripProviderTraces(text) {
+  const raw = String(text ?? ""); if (!TRACE_HINT.test(raw)) return raw;
+  const s = raw
+    .replace(/<details\b[^>]*\bdata-pm-(?:thinking|web-search)="[^"]*"[^>]*>[\s\S]*?<\/details>/g, "\n")
+    .replace(/<tool_call>[\s\S]*?<\/tool_call>/g, "\n")
+    .replace(/<!--\s*pm:(?:think|tool):v\d+:[a-z]:[A-Za-z0-9_-]+\s*-->/g, "")
+    .replace(/<!--cpm-output-exhausted:v\d+-->[\s\S]*?<!--\/cpm-output-exhausted:v\d+-->/g, "")
+    .replace(/\n\n### Sources\n(?:- \[[^\n]*\]\(<[^\n]*>\)(?:\n|$))+\s*$/, "")
+    .replace(/\n\n\[⚠️ (?:Gemini Safety Block|Content Filter|Claude Refusal|응답이 중간에 끊겼어요): [^\n]*\s*$/, "")
+    .replace(/^\s*<Thoughts>(?![\s\S]*<\/Thoughts>)[\s\S]*$/, "");
+  return s === raw ? raw : s.replace(/\n{3,}/g, "\n\n").trim();
+}
+// 12-12 태그·꾸밈은 두고 생각 글과 프로바이더가 덧붙인 글만 뺀다. 응답 원문에서 날짜·이름·발췌를 바로 찾는 곳용(생각 속에 적다 만 상태줄이 지금 날짜로 잡히던 문제)
+export function dropThinking(text) {
+  const raw = stripProviderTraces(text);
+  return /<(?:think|thought|reason|reflection|scratchpad)/i.test(raw) ? raw.replace(REASONING, "").trimStart() : raw;
+}
 // 11-30 원문 회상 전용 정리: 이야기가 아닌 글(모델이 붙인 HTML 주석, 고르지 않은 선택지, 팁)을 조각에서 뺀다.
 //   고르지 않은 선택지가 들어가면 안 일어난 일을 겪은 일로 읽는다. cleanForMemory는 기억의 원문 대조값(memanchor)에 쓰여 바꾸면 쌓인 기억이 끊기므로 따로 둔다.
 //   닫힌 짝만 지운다. 유저 글은 주석만 뺀다(직접 쓴 태그일 수 있다).

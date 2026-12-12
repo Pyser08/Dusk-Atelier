@@ -3,6 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { callWriterModel } from "../src/data/pot/llm-client.js";
 import { setRisuSubPdf } from "../src/data/wikipdf.js";
+import { assumePdf } from "../src/engine/pdfprobe.js";
+assumePdf(true);   // 12-12 전달 확인은 provider-traces-1212 시험에서 따로 본다
 test("보조 모델이 PDF를 못 받았다고 답하면 PDF 없이 다시", async () => {
   setRisuSubPdf(true);
   const calls = [];
