@@ -13,8 +13,9 @@ test("#18 안 닫힌 태그가 다음 속마음·본문을 삼키지 않는다",
   assert.deepEqual(parseThoughts(t).map((x) => x.text), ["생각", "둘째"]);
   const h = renderThoughts(t); assert.match(h, /다음 본문/); assert.match(h, /끝 본문/); assert.doesNotMatch(h, /<dusk-thought/);
 });
-test("#18 스트리밍 중인 태그는 숨기고, 이름이 없어도 보이고, 태그 없는 글은 그대로", () => {
-  assert.equal(renderThoughts(`본문 ${O}>쓰는 중`), "본문");
+test("#18 쓰다 만 여는 태그는 숨기고, 이름이 없어도 보이고, 태그 없는 글은 그대로", () => {
+  // 12-12: 마지막 태그의 닫기를 빠뜨리면 영영 안 보이던 것 → 안 닫혀도 접힌 아이콘으로 보여 준다
+  assert.match(renderThoughts(`본문 ${O}>쓰는 중`), /^본문 <details[\s\S]*쓰는 중/);
   assert.equal(renderThoughts(`본문 <dusk-thought na`), "본문");
   assert.match(renderThoughts(`본문 <dusk-thought emo="기쁨">생각${C}`), /생각/);
   assert.equal(renderThoughts("“본문” &lt;b&gt;"), "“본문” &lt;b&gt;");

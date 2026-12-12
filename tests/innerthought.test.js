@@ -24,11 +24,11 @@ test("파싱·빼기", () => {
 test("화면: 그 행동·대사 끝에 💭 아이콘, 누르면(details) 풍선 + 이미지", () => {
   const out = renderThoughts(msg, () => "{{emotion::shy}}");
   assert.ok(!out.includes("<dusk-thought"));
-  assert.match(out, /고개를 돌렸다\. <details x-dusk="thoughts"[^>]*display:inline-block;[^>]*><summary[^>]*>💭<span[^>]*border-radius:50%/, "같은 줄 끝에 생각풍선(꼬리 점)");
-  assert.match(out, /<\/summary><span style="display:block;width:min\(480px,calc\(100vw - 64px\)\)/, "펼친 풍선은 폭을 잡고 아래로(찌그러짐 방지)");
+  assert.match(out, /고개를 돌렸다\. <details x-dusk=thoughts[^>]*display:inline-block;[^>]*><summary[^>]*>💭<span[^>]*border-radius:50%/, "같은 줄 끝에 생각풍선(꼬리 점)");
+  assert.match(out, /<\/summary><span style=display:block;width:min&#40;480px,calc&#40;100vw&#32;-&#32;64px&#41;&#41;/, "펼친 풍선은 폭을 잡고 아래로(찌그러짐 방지)");
   assert.ok(out.indexOf("<details") < out.indexOf("별로"), "본문 맨 아래가 아니라 그 자리");
-  assert.match(out, /data-dusk="thought"/); assert.match(out, /\{\{emotion::shy\}\}/);
-  assert.equal(renderThoughts(`본문 <dusk-thought name="시로코" emo="기쁨">반쯤`), "본문");
+  assert.match(out, /data-dusk=thought /); assert.match(out, /\{\{emotion::shy\}\}/);
+  assert.match(renderThoughts(`본문 <dusk-thought name="시로코" emo="기쁨">반쯤`), /^본문 <details[\s\S]*반쯤/);
   const two = renderThoughts('"가자." <dusk-thought name="A">하나</dusk-thought>\n"응." <dusk-thought name="B">둘</dusk-thought>');
   assert.equal((two.match(/<details/g) ?? []).length, 2);
 });
@@ -79,4 +79,29 @@ test("상태창: 속마음이 있으면 ‘속마음’ 탭(성인 아님도 탭
   assert.ok(!plain.includes("속마음"));
   const withT = statusCardHtml(f, d, { adult: false, thoughts: "<i>좋아</i>" });
   assert.match(withT, /data-tab="t"/); assert.match(withT, />속마음</); assert.match(withT, /좋아/); assert.match(withT, /data-tab="g"/);
+});
+
+// 12-12 속마음이 안 나오거나 깨지던 것
+const T = (body, attrs = ' name="시로코" emo="불안"') => `"응." <dusk-thought${attrs}>${body}`;
+test("봇 정규식이 따옴표·이름·괄호를 꾸며도 풍선 태그의 속성은 바뀌지 않는다", () => {
+  const html = renderThoughts(T("무섭다.</dusk-thought>")), tags = html.match(/<[^>]+>/g).join("");
+  assert.doesNotMatch(tags, /["'()“”]|시로코|속마음/);
+});
+test("닫는 태그를 빠뜨리거나 틀려도 보이고 뒤 본문이 남는다", () => {
+  for (const end of ["", "</dusk-thou", "</dusk-thought", "</thought>", "</dusk-thought\n\n다음 문단.", "</thought>\n\n다음 문단.", "\n\n다음 문단."]) {
+    const t = T(`무섭다.${end}`), h = renderThoughts(t);
+    assert.deepEqual(parseThoughts(t).map((x) => x.text), ["무섭다."], end); assert.match(h, /<details/, end);
+    assert.equal(/다음 문단/.test(end), /<\/details>\s*다음 문단\.$/.test(h), end);
+  }
+});
+test("여는 태그 따옴표가 안 맞아도 뒤 본문을 지우지 않는다", () => {
+  for (const a of [` name='시로코 emo='불안'`, ` name="시로코 emo="불안"`, ` name="시로코" emo='불안`]) {
+    const t = T("무섭다.</dusk-thought>\n\n다음 문단.", a), [p] = parseThoughts(t);
+    assert.equal(p.name, "시로코", a); assert.equal(p.emo, "불안", a); assert.match(renderThoughts(t), /다음 문단\.$/);
+  }
+  assert.match(renderThoughts(`본문 <dusk-thought name="A\n\n다음 문단.`), /다음 문단\.$/);
+});
+test("생각 속 빈 줄이 풍선을 가르지 않고, 태그 이름만 말한 글은 그대로 남는다", () => {
+  assert.match(renderThoughts(T("무섭다.\n\n도망칠까.</dusk-thought>")), /무섭다\. 도망칠까\./);
+  assert.equal(renderThoughts("<Thoughts>계획 <dusk-thought> 태그를 쓴다</Thoughts>\n\n본문."), "<Thoughts>계획  태그를 쓴다</Thoughts>\n\n본문.");
 });

@@ -6,6 +6,9 @@ export const DEFAULTS = Object.freeze({ on: false, min: 0, max: 1, image: true }
 export const GENERIC_EMOS = Object.freeze(["기쁨", "슬픔", "화남", "놀람", "부끄러움", "불안", "평온", "설렘", "당황", "질투"]);
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// 12-12: 리스는 이 화면 훅 뒤에 봇 정규식을 돌린다 → 속성에 따옴표·괄호·빈칸·이름이 그대로 있으면 따옴표·이름 꾸미기 정규식이 풍선을 깨뜨린다.
+// 그래서 속성 값은 따옴표 없이, 글자·숫자와 몇 기호만 남기고 모두 문자 참조(&#32; …)로 쓴다(브라우저가 원래 값으로 읽음).
+const at = (v) => [...String(v ?? "")].map((c) => (/[a-z0-9\-:;.,%]/i.test(c) ? c : `&#${c.codePointAt(0)};`)).join("");
 const clampInt = (v, lo, hi, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 export function normSettings(raw) {
   const s = { ...DEFAULTS, ...(raw && typeof raw === "object" ? raw : {}) };
@@ -53,8 +56,15 @@ function fix(text) {
   // 여는 태그 안의 이미지 태그: img="<img="x">" · <img="x"> → img="x"
   s = s.replace(new RegExp(`(<${TAG}\\b[^<>\\n]*?)(?:\\bimg\\s*=\\s*["'“”]?\\s*)?<img\\s*(?:src\\s*)?=\\s*["'“”]?([^"'“”<>\\n]+)["'“”]?\\s*\\/?>["'“”]?`, "gi"), '$1 img="$2"');
   s = s.replace(new RegExp(`<${TAG}\\b[^<>\\n]*>`, "gi"), (t) => t.replace(/[“”]/g, '"').replace(/[‘’]/g, "'"));
-  // 따옴표를 안 닫은 값(img="x>): 그 태그만 따옴표를 지운다
-  s = s.replace(new RegExp(`<${TAG}\\b([^<>\\n]*)>`, "gi"), (t, a, at, all) => ((a.match(/"/g) ?? []).length % 2 && !new RegExp(`^<${TAG}\\b(?:"[^"\\n]*"|'[^'\\n]*'|[^>"'\\n])*>`, "i").test(all.slice(at, at + 400).split(`</${TAG}`)[0]) ? `<${TAG}${a.replace(/=\s*"([^"]*)$/, '="$1"')}>` : t));
+  // 따옴표가 안 맞는 여는 태그(안 닫음·홑겹 섞임·이름 속 '): name·emo·img 칸으로 나눠 다시 쓴다
+  s = s.replace(new RegExp(`<${TAG}\\b([^<>\\n]*)>`, "gi"), (t, a, pos, all) => {
+    if (new RegExp(`^<${TAG}\\b(?:"[^"\\n]*"|'[^'\\n]*'|[^>"'\\n])*>`, "i").test(all.slice(pos, pos + 400).split(`</${TAG}`)[0])) return t;
+    const vals = [...a.matchAll(/(?:^|[\s"'])(name|emo|img)\s*=\s*([\s\S]*?)(?=[\s"'](?:name|emo|img)\s*=|$)/gi)].map((m) => `${m[1]}="${m[2].replace(/"/g, "").trim().replace(/^'+|'+$/g, "").trim()}"`);
+    return `<${TAG}${vals.length ? " " + vals.join(" ") : ""}>`;
+  });
+  // 닫는 태그: '>'가 빠졌거나(줄 끝) 이름을 줄여 </thought>로 닫은 것
+  s = s.replace(new RegExp(`<\\/${TAG}(?![\\w-])(?!\\s*>)`, "gi"), `</${TAG}>`);
+  s = s.replace(new RegExp(`(<${TAG}\\b(?=[^>\\n]*=)${ATTRS}>(?:(?!<\\/?${TAG}\\b)[^\\n])*?)<\\/(?:thought|dusk)\\s*>`, "gi"), `$1</${TAG}>`);
   const open = new RegExp(`<${TAG}\\b${ATTRS}>`, "gi"), close = new RegExp(`<\\/${TAG}\\s*>`, "i");
   let out = "", i = 0, m;
   while ((m = open.exec(s))) {
@@ -62,8 +72,9 @@ function fix(text) {
     out += s.slice(i, end); i = end;
     if (c && (!n || c.index < n.index)) continue;
     const nl = rest.search(/\n|$/), cut = Math.min(nl < 0 ? rest.length : nl, n ? n.index : rest.length);
-    if (!n && cut === rest.length) break;   // 글 끝까지 안 닫힘(스트리밍 중) → 화면에서 숨긴다
-    out += `${rest.slice(0, cut)}</${TAG}>`; i = end + cut; open.lastIndex = i;
+    if (!/=/.test(m[0])) { out = out.slice(0, -m[0].length); open.lastIndex = i; continue; }   // 이름·감정 없이 안 닫힌 것은 태그 이름을 말한 글(생각 칸 등) → 태그만 뺀다
+    // 글 끝까지 안 닫혀도 보여 준다(12-12: 마지막 태그의 닫기를 빠뜨리면 영영 안 보였다. 스트리밍 중엔 접힌 아이콘이 먼저 뜬다). 쓰다 만 닫는 태그는 뺀다
+    out += `${rest.slice(0, cut).replace(/<\/?[\w-]*$/, "")}</${TAG}>`; i = end + cut; open.lastIndex = i;
   }
   return out + s.slice(i);
 }
@@ -125,7 +136,7 @@ export function imageTag(pick, style = "img") {
 
 // 반투명 생각 풍선(스크립트 없음, 인라인 스타일만 — 리스 소독기를 지나도 모양 유지)
 const BUBBLE = "display:flex;gap:12px;align-items:center;margin:10px 0 18px;padding:12px 16px;border-radius:24px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22);box-shadow:0 8px 24px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.18);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);position:relative;max-width:min(560px,100%);box-sizing:border-box";
-const DOT = (l, b, s) => `<span style="position:absolute;left:${l}px;bottom:${b}px;width:${s}px;height:${s}px;border-radius:50%;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22)"></span>`;
+const DOT = (l, b, s) => `<span style=${at(`position:absolute;left:${l}px;bottom:${b}px;width:${s}px;height:${s}px;border-radius:50%;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22)`)}></span>`;
 // side=true: 본문 옆(같은 줄)에 붙는 풍선 — 꼬리가 왼쪽(본문 쪽)
 // 신고 #20: 화면 이름표의 감정에서 에셋·인물 이름을 떼어 낸다(저장된 글은 그대로). 감정이 안 남으면 빈 글.
 export function cleanEmo(emo, name = "", { idx = null, emos = [] } = {}) {
@@ -142,35 +153,36 @@ export function cleanEmo(emo, name = "", { idx = null, emos = [] } = {}) {
   return rest.every((t) => /^\d+$/.test(t)) || (people.has(nz(raw)) && !isEmo(raw)) ? "" : rest.join(" ");
 }
 export function bubbleHtml(t, img = "", side = false) {
-  return `<span x-dusk="thought" data-dusk="thought" style="${side ? BUBBLE.replace("margin:10px 0 18px", "margin:4px 0;text-align:left;width:100%") : BUBBLE}">`
-    + (img ? `<span style="flex:none;width:72px;max-height:96px;overflow:hidden;border-radius:16px;line-height:1.2;font-size:11px;opacity:.95">${img}</span>` : "")
-    + `<span style="display:block;flex:1 1 auto;min-width:0"><b style="display:block;font-size:11.5px;letter-spacing:.04em;opacity:.7;margin-bottom:2px">💭 ${esc(t.name)}${t.emo ? ` · ${esc(t.emo)}` : ""}</b>`
-    + `<i style="display:block;font-size:13.5px;line-height:1.6;opacity:.92">${esc(t.text)}</i></span>`
+  return `<span x-dusk=thought data-dusk=thought style=${at(side ? BUBBLE.replace("margin:10px 0 18px", "margin:4px 0;text-align:left;width:100%") : BUBBLE)}>`
+    + (img ? `<span style=${at("flex:none;width:72px;max-height:96px;overflow:hidden;border-radius:16px;line-height:1.2;font-size:11px;opacity:.95")}>${img}</span>` : "")
+    + `<span style=${at("display:block;flex:1 1 auto;min-width:0")}><b style=${at("display:block;font-size:11.5px;letter-spacing:.04em;opacity:.7;margin-bottom:2px")}>💭 ${esc(t.name)}${t.emo ? ` · ${esc(t.emo)}` : ""}</b>`
+    + `<i style=${at("display:block;font-size:13.5px;line-height:1.6;opacity:.92")}>${esc(t.text)}</i></span>`
     + (side ? DOT(-9, 10, 8) + DOT(-16, 4, 5) : DOT(26, -9, 10) + DOT(14, -18, 6)) + `</span>`;
 }
 // 화면 글: 본문의 속마음 태그는 빼고, 본문 옆에 생각풍선 모양 아이콘(💭+꼬리 점)을 붙인다. 누르면 속마음 풍선이 본문 옆(같은 줄)에 펼쳐진다
 // (<details> — 스크립트 없이 리스 소독기를 지나도 열고 닫힘). 스트리밍 중 아직 안 닫힌 태그는 숨긴다(날글이 보이지 않게)
 const ICON = "list-style:none;display:inline-block;position:relative;cursor:pointer;margin:0 2px 0 12px;padding:2px 9px;vertical-align:middle;border-radius:14px 14px 14px 14px/12px 12px 12px 12px;font-size:12px;line-height:1.3;letter-spacing:1px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.18);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);user-select:none";
 // 생각풍선 꼬리(본문 쪽 왼쪽 아래로 작은 동그라미 둘)
-const TAILDOT = (l, b, s) => `<span style="position:absolute;left:${l}px;bottom:${b}px;width:${s}px;height:${s}px;border-radius:50%;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28)"></span>`;
+const TAILDOT = (l, b, s) => `<span style=${at(`position:absolute;left:${l}px;bottom:${b}px;width:${s}px;height:${s}px;border-radius:50%;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28)`)}></span>`;
 // 태그가 있던 자리(그 인물의 행동·대사 끝)에 💭 아이콘 하나. 누르면 그 속마음 풍선이 펼쳐진다
 export function renderThoughts(text, imgFor = () => "", emoFor = (t) => t.emo) {
   if (!hasThought(text)) return text;
   let out = fix(text).replace(new RegExp(`[ \\t]*\\n?[ \\t]*<${TAG}\\b(${ATTRS})>([\\s\\S]*?)<\\/${TAG}\\s*>`, "gi"), (all, attrs, body) => {
-    const t = { name: attrOf(attrs, "name").trim(), emo: attrOf(attrs, "emo").trim(), img: attrOf(attrs, "img").trim(), text: body.replace(/<[^>]+>/g, "").trim() };
+    const t = { name: attrOf(attrs, "name").trim(), emo: attrOf(attrs, "emo").trim(), img: attrOf(attrs, "img").trim(), text: body.replace(/<[^>]+>/g, "").replace(/\s*\n\s*/g, " ").trim() };   // 빈 줄이 있으면 마크다운이 풍선을 둘로 가른다
     if (!t.text) return "";
     t.name ||= "속마음";   // 이름을 빠뜨려도 보여 준다
     return " " + thoughtIcon(t, imgFor, emoFor);
   });
-  out = out.replace(new RegExp(`\\s*<${TAG}\\b[^>]*>?[\\s\\S]*$`, "i"), "");
+  // 쓰다 만 여는 태그는 그 줄만 숨긴다(뒤 본문은 남김)
+  out = out.replace(new RegExp(`\\s*<${TAG}\\b[^\\n]*`, "gi"), "").replace(new RegExp(`<\\/${TAG}\\s*>`, "gi"), "");
   return out;
 }
 export function thoughtIcon(t, imgFor = () => "", emoFor = (x) => x.emo) {
   let img = ""; try { img = imgFor(t) || ""; } catch { img = ""; }
   try { t = { ...t, emo: emoFor(t) ?? "" }; } catch { /* 그대로 */ }
   // 12-07(찌그러짐): <details> 안은 브라우저가 따로 감싸(::details-content) flex가 안 먹는다 → 풍선은 아이콘 아래 한 줄을 통째로(block, 폭 고정)
-  return `<details x-dusk="thoughts" data-dusk="thoughts" style="display:inline-block;vertical-align:middle;max-width:100%;margin:0"><summary aria-label="${esc(t.name)} 속마음 보기" title="${esc(t.name)} 속마음" style="${ICON}">💭${TAILDOT(-6, 1, 6)}${TAILDOT(-11, -2, 3)}</summary>`
-    + `<span style="display:block;width:min(480px,calc(100vw - 64px));max-width:100%;margin:4px 0 6px;white-space:normal;overflow-wrap:break-word;word-break:keep-all;text-align:left">${bubbleHtml(t, img, true)}</span></details>`;
+  return `<details x-dusk=thoughts data-dusk=thoughts style=${at("display:inline-block;vertical-align:middle;max-width:100%;margin:0")}><summary aria-label=${at(`${t.name} 속마음 보기`)} title=${at(`${t.name} 속마음`)} style=${at(ICON)}>💭${TAILDOT(-6, 1, 6)}${TAILDOT(-11, -2, 3)}</summary>`
+    + `<span style=${at("display:block;width:min(480px,calc(100vw - 64px));max-width:100%;margin:4px 0 6px;white-space:normal;overflow-wrap:break-word;word-break:keep-all;text-align:left")}>${bubbleHtml(t, img, true)}</span></details>`;
 }
 
 // 상태창 ‘속마음’ 탭: 채팅 글 전체에서 그 인물의 속마음을 모은다(최근 것이 위)
