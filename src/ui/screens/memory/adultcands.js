@@ -12,6 +12,7 @@ import { addUserAdult, delUserAdult, lockUserAdult, rerollUserAdult, userAdultLi
 import { readSeedOpt } from "../../../data/adultseed.js";
 import { normalizeSeedOpt } from "../../../engine/adultseed.js";
 import { regenerate } from "./nsfwcard.js";
+import { adultAllowed } from "./adultallow.js";
 
 const AXES = [["sexual_desire", "성적 욕망", "desire"], ["paraphilia", "이상성향", "kink"]];
 const STATUS = { review: ["검토 대기", "wait"], collecting: ["근거 모으는 중", "wait"], approved: ["반영됨", "on"], rejected: ["뺌", "off"], reverted: ["되돌림", "off"] };
@@ -26,6 +27,7 @@ async function askRegen(env, doc, what) {
 }
 
 async function addDialog(env, doc) {
+  if (!(await adultAllowed(env, doc))) return;
   let axis = "sexual_desire";
   const ta = h("textarea", { class: "rb-input", rows: 3, id: "rb-ac-add-text", placeholder: "예: 위에서 주도하는 걸 좋아한다", style: "width:100%" });
   const seg = h("div", { class: "rb-ac-seg", role: "radiogroup" }, ...AXES.map(([k, label]) => h("button", { type: "button", class: ["rb-ac-segb", k === axis && "on"], role: "radio", "aria-checked": String(k === axis), "data-k": k,
@@ -52,7 +54,7 @@ export function adultCandCard(env, card, doc) {
       h("p", { class: "txt" }, c.pattern || c.summary || ""),
       h("div", { class: "meta" }, h("span", { class: ["rb-ac-badge", stc] }, st), h("span", { class: "rb-ac-badge src" }, originOf(c)), lockedNow ? h("span", { class: "rb-ac-badge lock" }, "잠김") : null),
       h("div", { class: "acts" },
-        c.status === "review" ? btn("반영", { size: "sm", kind: "primary", onClick: () => edit(env, (f) => { f.wiki = reviewPersonCandidate(f.wiki, c.id, "approve"); }, "반영했어요.") }) : null,
+        c.status === "review" ? btn("반영", { size: "sm", kind: "primary", onClick: async () => { if (await adultAllowed(env, doc)) edit(env, (f) => { f.wiki = reviewPersonCandidate(f.wiki, c.id, "approve"); }, "반영했어요."); } }) : null,
         h("button", { type: "button", class: ["rb-ac-ic", lockedNow && "on"], "aria-pressed": String(lockedNow), title: lockedNow ? "잠금 풀기" : "잠그기(삭제·다시 뽑기에서 지켜요)", "aria-label": lockedNow ? "잠금 풀기" : "잠그기", "data-act": "lock",
           onClick: () => edit(env, (f) => { f.adultLocks ??= {}; if (f.adultLocks[c.id]) delete f.adultLocks[c.id]; else f.adultLocks[c.id] = true; }) }, lockedNow ? "🔒" : "🔓"),
         h("button", { type: "button", class: "rb-ac-ic del", title: lockedNow ? "잠긴 항목은 지울 수 없어요" : "지우기", "aria-label": "지우기", "data-act": "del", disabled: lockedNow,
@@ -80,6 +82,7 @@ export function userAdultCard(env, card, doc) {
       h("button", { type: "button", class: "rb-ac-ic del", "aria-label": "지우기", disabled: c.lock, onClick: async () => { if (await confirmDialog(env.ctx.win, { title: "이 항목을 지울까요?", body: c.text, ok: "지우기", danger: true })) edit(env, (f) => { delUserAdult(f, c.id); }, "지웠어요."); } }, "🗑")));
   const group = ([k, label, cls]) => { const xs = list.filter((c) => c.axis === k); return h("div", { class: ["rb-ac-group", cls], "data-axis": k }, h("div", { class: "gh" }, h("b", null, label), h("small", { class: "rb-muted" }, `${xs.length}개`)), xs.length ? h("ul", { class: "rb-ac-list" }, xs.map(item)) : h("p", { class: "rb-muted rb-ac-empty" }, "아직 없어요.")); };
   const roll = async () => {
+    if (!(await adultAllowed(env, doc))) return;
     if (!(await confirmDialog(env.ctx.win, { title: "무작위로 뽑을까요?", body: "전에 무작위로 넣은 내 항목만 빼고 새로 뽑아요. 직접 적은 것과 잠근 것은 그대로예요.", ok: "뽑기" }))) return;
     const opt = normalizeSeedOpt({ ...(await readSeedOpt(env.ctx.api)), on: true, desires: true, kinks: true });
     await edit(env, (f) => { rerollUserAdult(f, doc.title, opt); }, "뽑았어요.");

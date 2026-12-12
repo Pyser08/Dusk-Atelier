@@ -14,6 +14,7 @@ import { profileText, userNsfwNeed } from "../../../data/profileseed.js";
 import { isUserNsfwDoc } from "../../../engine/usernsfw.js";
 import { logEvent, logFailure } from "../../../data/memlog.js";
 import { infoBtn, smoothPath } from "./lifecards.js";
+import { adultAllowed } from "./adultallow.js";
 // 성인 프로필 수치 설명(i 버튼)
 const GAUGE_INFO = { "성적 관심": "얼마나 자주·강하게 성관계를 원하는지. 성욕 게이지가 오르는 기본 속도가 돼요.", "성적 즉흥성": "조건·관계·시간이 얼마나 적게 필요해도 응하는지. 장면 계획에서 한 번에 나아가는 폭이 돼요.", "성적 개방성": "성에 대해 얼마나 열려 있는지(말하기·새로운 시도).", "성적 추진력": "원하는 걸 얼마나 밀어붙이는지.", "주도성": "먼저 시작하고 제안하는 정도.", "즉흥성": "분위기에 따라 바로 움직이는 정도.", "직접성": "돌려 말하지 않고 원하는 걸 말하는 정도.", "지속성": "목표를 쉽게 접지 않는 정도.", "집착성": "한 사람·한 가지에 매달리는 정도.", "개방성": "남들 앞에서도 드러내는 정도.", "보복성": "당한 걸 갚으려는 정도.", "극단성": "선을 넘는 데까지 가는 정도." };
 
@@ -36,7 +37,7 @@ export async function regenerate(env, doc, { keep = null, quiet = false } = {}) 
   const mine = isUserNsfwDoc(doc) ? await userNsfwNeed(ctx.api ?? env.api, {}).catch(() => null) : null;   // 유저 칸: 페르소나 설명으로
   if (!prof && !mine) return ctx.toast("이 인물은 기본 성격이 아직 없어요. 다음 턴에 기본 성격과 함께 만들어져요.", { error: true });
   if (!quiet) ctx.toast("성인 프로필을 만드는 중이에요…");
-  const r = await imp.runNsfw([{ id: doc.id, name: doc.title || doc.id, profile: mine ? [mine.profile, userAdultProfile(stored ?? env.folder)].filter(Boolean).join("\n") : profileText(prof) }], { part: "adult" }).catch((e) => ({ byId: {}, failed: [{ id: doc.id, error: e?.message ?? String(e) }] }));
+  const r = await imp.runNsfw([{ id: doc.id, name: doc.title || doc.id, age: mine?.age, profile: mine ? [mine.profile, userAdultProfile(stored ?? env.folder)].filter(Boolean).join("\n") : profileText(prof) }], { part: "adult" }).catch((e) => ({ byId: {}, failed: [{ id: doc.id, error: e?.message ?? String(e) }] }));
   const n = normalizeNsfw(r.byId[doc.id]);
   if (!n) {
     const msg = r.failed[0]?.error || "문제: 답의 nsfw 값이 비었거나 형식이 맞지 않아요", cen = /^\s*검열[:：]/.test(msg);
@@ -54,7 +55,7 @@ export function nsfwCard(env, card, doc) {
   const n0 = env.folder?.nsfw?.[doc?.id] ?? null, n = hasAdultNsfw(n0) ? n0 : null;   // 12-11 일반 칸만 있으면 아직 성인 프로필 없음
   const acts = h("div", { class: "rb-mem-sact rb-ero-acts" },
     btn(n ? "다시 만들기" : "지금 만들기", { size: "sm", id: "rb-nsfw-regen", title: "이 인물의 성인 프로필을 위키 성격·성적 욕망·이상성향으로 다시 만들어요(호출 1번)", onClick: () => (n && n.by === "user" ? confirmDialog(env.ctx.win, { title: "직접 고친 값이 있어요", body: "다시 만들면 고친 값이 사라져요.", ok: "다시 만들기", danger: true }) : Promise.resolve(true)).then((ok) => ok && regenerate(env, doc)) }),
-    btn(n ? "직접 고치기" : "직접 만들기", { size: "sm", id: "rb-nsfw-edit", onClick: () => openNsfwEditor(env, doc, n) }),
+    btn(n ? "직접 고치기" : "직접 만들기", { size: "sm", id: "rb-nsfw-edit", onClick: async () => { if (await adultAllowed(env, doc)) openNsfwEditor(env, doc, n); } }),
     n ? btn("내보내기", { size: "sm", id: "rb-nsfw-export", onClick: () => exportNsfw(env, doc) }) : null,
     btn("가져오기", { size: "sm", id: "rb-nsfw-import", onClick: () => importNsfw(env, doc) }));
   if (!n) return card("🔥 성인 프로필", [note("아직 없어요. 기본 성격을 만들 때 함께 만들어져요(장기 기억 설정의 ‘욕구 기록’이 켜져 있어야 해요). 이미 성격이 있는 인물은 다음 턴에 채워지거나 ‘지금 만들기’로 바로 만들 수 있어요."), acts], null, "rb-wk2-ero rb-nsfw-base");
@@ -71,6 +72,7 @@ export function nsfwCard(env, card, doc) {
   // 2.2.22: 좋아하는·싫어하는 체위/플레이·장소 줄은 비어 있어도 늘 보이고, 줄마다 ‘+ 추가’로 바로 적는다(예전엔 값이 없으면 줄이 사라졌다)
   const kindOf = (p) => p.kind || posKind("", p.label);
   const addPos = (pref, g) => async () => {
+    if (!(await adultAllowed(env, doc))) return;
     const v = await promptDialog(env.ctx.win, { title: `${pref === "preferred" ? "좋아하는" : "싫어하는"} ${g.label} 추가`, label: "쉼표로 여러 개(예: 기승위, 후배위)", ok: "추가" }); if (!v?.trim()) return;
     const labels = v.split(/[,，\n]/).map((x) => x.trim()).filter(Boolean);
     save(env, doc, (cur) => { const c = cur ?? n, have = new Set((c.positions ?? []).map((p) => `${p.preference}|${cleanPosLabel(p.label)}`));
@@ -138,7 +140,7 @@ export function nsfwTagsCard(env, card, doc) {
   const chips = h("div", { class: "rb-wk2-chips", id: "rb-nsfw-tags-chips" }, ...t.likes.map((x) => h("span", { class: "rb-wk2-chip", "data-kind": "like" }, x)), ...t.limits.map((x) => h("span", { class: "rb-wk2-chip", "data-kind": "limit", style: "border-color:var(--rb-warn)" }, `금기 · ${x}`)));
   return card("선호·금기 태그", [note("직접 적은 글만 써요. 선호는 성적인 장면에, 금기는 언제나 ‘절대 넘지 않는 선’으로 들어가요."), chips,
     h("label", null, h("small", { class: "rb-muted" }, "선호"), likes), h("label", null, h("small", { class: "rb-muted" }, "금기"), limits),
-    h("div", { class: "rb-mem-sact" }, btn("태그 저장", { size: "sm", id: "rb-nsfw-tags-save", onClick: () => save(env, doc, (cur) => ({ ...(cur ?? normalizeNsfw({ sexual: {} }) ?? { sexual: {}, axes: {}, pref: null, positions: [], seduction: null, humor: null, by: "user", at: new Date().toISOString(), log: [] }), tags: normTags({ likes: likes.value, limits: limits.value }) })) }))], null, "rb-wk2-ero rb-nsfw-base");
+    h("div", { class: "rb-mem-sact" }, btn("태그 저장", { size: "sm", id: "rb-nsfw-tags-save", onClick: async () => (await adultAllowed(env, doc)) && save(env, doc, (cur) => ({ ...(cur ?? normalizeNsfw({ sexual: {} }) ?? { sexual: {}, axes: {}, pref: null, positions: [], seduction: null, humor: null, by: "user", at: new Date().toISOString(), log: [] }), tags: normTags({ likes: likes.value, limits: limits.value }) })) }))], null, "rb-wk2-ero rb-nsfw-base");
 }
 
 // ── 내보내기·가져오기(이 인물 성인 프로필 파일) ──
@@ -151,6 +153,7 @@ export function exportNsfw(env, doc) {
 }
 export async function importNsfw(env, doc) {
   try {
+    if (!(await adultAllowed(env, doc))) return;
     const [file] = await pickFiles({ accept: ".json" }); if (!file) return;
     const o = JSON.parse(await file.text());
     const n = normalizeNsfw(o?.kind === "dusk-nsfw" ? o.nsfw : o, { by: "user" });
@@ -216,6 +219,7 @@ export function nsfwDesireCard(env, card, doc) {
   return card("성적 욕망 · 이상성향", [note("원하는 내용을 그대로 적어도 돼요. 적은 글은 인물 위키에 반영되고, 성인 프로필(체위·장소·플레이)의 바탕이 돼요."), row("sexualDesire", "성적 욕망"), row("paraphilia", "이상성향")], null, "rb-nsfw-base");
 }
 async function writeDesire(env, doc, field, title, cur) {
+  if (!(await adultAllowed(env, doc))) return;
   const ta = h("textarea", { class: "rb-input", rows: 6, id: "rb-nsfw-desire-text", style: "width:100%" }, cur);
   const ok = await modal(env.ctx.win, (done) => h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", "aria-label": `${title} 쓰기`, style: "width:min(520px,94vw);display:flex;flex-direction:column;gap:10px" },
     h("h3", { class: "rb-h3" }, `${doc.title} · ${title}`), ta,

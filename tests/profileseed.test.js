@@ -60,7 +60,7 @@ test("2.2.30 기본 성격: 위키 기록이 돌고 있으면 끝날 때까지 �
 
 test("12-11 한 턴 호출 3번 이내: 인원이 많아도 기본 성격·일반 칸·성인 칸 각 1번, 성인 칸이 거절돼도 일반 칸은 남는다", async () => {
   const docs = {}, profiles = {};
-  for (let i = 0; i < 10; i++) docs["p" + i] = { id: "p" + i, type: "Character", title: "인물" + i };
+  for (let i = 0; i < 10; i++) docs["p" + i] = { id: "p" + i, type: "Character", title: "인물" + i, sections: [{ heading: "나이", body: "25세" }] };
   for (let i = 0; i < 6; i++) profiles["p" + i] = { summary: "차분함", axesEmpty: i < 2 ? ["warmth"] : [] };
   const scope = { documents: docs, people: { profiles } };
   const calls = [], folder = { nsfw: {} };

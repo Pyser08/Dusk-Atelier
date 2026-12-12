@@ -11,6 +11,7 @@ import { randomZones, spotXY } from "../../../engine/zonegen.js";
 import { raceFor } from "../../../engine/races.js";
 import { genderOf, setGender } from "../../../engine/gender.js";
 import { fillSexZones } from "../../../data/nsfwturn.js";
+import { adultAllowed } from "./adultallow.js";
 import { raceShapes, RACE_BODY_CSS } from "./racebody.js";   // 0.3.22 종족별 모형(귀·뿔·꼬리·날개·하반신)
 
 const note = (t) => h("p", { class: "rb-muted", style: "margin:0;white-space:normal" }, t);
@@ -276,14 +277,14 @@ function bodyCard0(env, card, doc, { side: side0 = null } = {}) {
   const side = side0 ?? sides[doc.id] ?? "f", gx = sexOfDoc(env, doc), sex = gx ?? "f", gLock = env.folder?.gender?.[doc.id]?.by === "user";
   const zOf = (id) => zones.find((z) => z.part === id);
   const lv = (id) => zOf(id)?.level ?? 0;
-  const cycle = (id) => saveN(env, doc, (cur) => {
+  const cycle = async (id) => (await adultAllowed(env, doc)) && saveN(env, doc, (cur) => {
     // 누를 때마다: 없음 → 1 → 2 → 3(약점) → 불감 → 없음
     const zs = [...(cur.zones ?? [])], i = zs.findIndex((z) => z.part === id), o = zs[i];
     const next = !o ? 1 : o.numb ? -1 : o.level >= 3 ? 0 : (o.level ?? 0) + 1;
     if (next === -1) zs.splice(i, 1); else if (next === 0) zs[i] = { ...o, level: 0, numb: true, spot: undefined }; else if (o) zs[i] = { ...o, level: next, numb: undefined }; else zs.push({ part: id, level: 1, note: "" });
     return { ...cur, zones: zs, log: [...(cur.log ?? []), { at: new Date().toISOString(), text: `성감대 ${partOf(id)?.label} ${next === -1 ? "지움" : next === 0 ? "불감" : "♥".repeat(next)}` }].slice(-20) };
   });
-  const reroll = (keepManual = true) => saveN(env, doc, (cur) => {
+  const reroll = async (keepManual = true) => (await adultAllowed(env, doc)) && saveN(env, doc, (cur) => {
     const keep = keepManual ? (cur.zones ?? []).filter((z) => z.src !== "random") : [];
     return { ...cur, zones: randomZones(`${doc.id}|${Date.now()}`, { keep, sex: gx }), zonesSeeded: true, log: [...(cur.log ?? []), { at: new Date().toISOString(), text: "성감대 무작위로 채움" }].slice(-20) };
   });
@@ -356,7 +357,7 @@ function humanCard0(env, card, doc, grp = "human") {
   const title = grp === "ext" ? "🫦 잠자리에서" : "🧩 사람다움";
   const filled = FIELDS.filter(([k]) => box[k] && (!Array.isArray(box[k]) || box[k].length));
   const empty = FIELDS.filter(([k]) => !filled.some(([f]) => f === k));
-  const edit = () => modal(env.ctx.win, (done) => {
+  const edit = async () => (grp !== "ext" || await adultAllowed(env, doc)) && modal(env.ctx.win, (done) => {
     const form = h("div", { class: "rb-mem-ed" }, FIELDS.map(([k, l, many]) => h("label", { class: "rb-mem-edrow", style: "flex-direction:column;align-items:stretch;gap:4px" },
       h("b", null, l + (many ? " (쉼표로)" : "")), h("textarea", { class: "rb-input", rows: many ? 2 : 1, "data-k": k }, Array.isArray(box[k]) ? box[k].join(", ") : box[k] ?? ""))));
     return h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", "aria-label": `${title} 고치기` }, h("h3", null, title.replace(/^\S+\s/, "")), form,

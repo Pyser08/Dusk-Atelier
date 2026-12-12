@@ -31,7 +31,7 @@ export async function currentChatObj(memory, api) {
 export async function userNsfwNeed(api, have, chat = null) {
   if (have?.[USER_NSFW_ID] || (nsfwTries.get(USER_NSFW_ID) ?? 0) >= 3) return null;
   const { name, desc } = await personaInfo(api, chat);
-  return { id: USER_NSFW_ID, name: name || userNsfwDoc().title, profile: ["플레이어 캐릭터({{user}})", desc && `페르소나 설명: ${desc}`].filter(Boolean).join("\n") };
+  return { id: USER_NSFW_ID, name: name || userNsfwDoc().title, age: desc, profile: ["플레이어 캐릭터({{user}})", desc && `페르소나 설명: ${desc}`].filter(Boolean).join("\n") };
 }
 
 const tries = new Map(), nsfwTries = new Map();   // docId → 실패 횟수(세션)
@@ -162,8 +162,11 @@ export function ensureProfiles(memory, { max = null, log = () => {}, api = null,
       const folder = await memory.store.getFolder(cur.chaId, cur.chatId).catch(() => null);
       const have = { ...(folder?.nsfw ?? {}), ...nsfwOut };
       const after = rt.wiki.snapshot?.(), prof = after?.people?.profiles ?? {};
-      const need = missingNsfw(after, have).slice(0, max).map((d) => ({ id: d.id, name: d.title || d.id, aliases: d.aliases ?? [], lore: true, profile: profileText(prof[d.id]) }));
-      const me = await userNsfwNeed(api, have, await currentChatObj(memory, api)).catch(() => null);
+      // 12-12 성인으로 확인된 인물만(실패 횟수로 세지 않으니 카드에 나이를 적으면 다음 턴에 만들어진다)
+      const me0 = await userNsfwNeed(api, have, await currentChatObj(memory, api)).catch(() => null);
+      const lack = missingNsfw(after, have);
+      const need = lack.slice(0, max).map((d) => ({ id: d.id, name: d.title || d.id, aliases: d.aliases ?? [], lore: true, profile: profileText(prof[d.id]) }));
+      const me = me0;
       if (me && need.length < max) need.push(me);
       if (need.length && may("adult")) {
         const r = await imp.runNsfw(need, { part: "adult" }).catch((e) => ({ byId: {}, failed: need.map((p) => ({ id: p.id, error: e?.message ?? String(e) })) }));

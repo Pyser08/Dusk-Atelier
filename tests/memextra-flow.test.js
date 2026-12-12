@@ -57,6 +57,7 @@ test("턴 반영 → 폴더 저장 → 다음 요청 주입(세계 켬/끔, @인
   for (const n of ["세라", "시로코"]) w = createBlankPerson(w, n);
   const sid = Object.values(w.documents).find((d) => d.title === "세라").id;
   await store.updateFolder("c1", "t1", (f) => {
+    for (const d of Object.values(w.documents)) d.sections = [...(d.sections ?? []), { heading: "나이", body: "25세" }];
     f.wiki = w; f.cursor = { at: 40 }; f.scenes = [{ id: "s1", at: 40, sum: "여관", when: "2026-03-02 밤", orphan: false }];
     f.nsfw = { [sid]: { sexual: { eroticInterest: 60 }, axes: {}, positions: [] } };
     f.people["세라"] = { name: "세라", records: [{ id: "r1", act: "시로코에게 비밀을 말했다", g: "A", at: 40, at_ms: 1, orphan: false, user: false, pin: false }] };

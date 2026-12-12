@@ -248,7 +248,7 @@ export function humanFrom(raw, known = [], allow = null) {
   }
   return out;
 }
-const EXT_TRAITS = new Set(["first", "fantasy", "voice", "after", "yes", "no", "contra"]);
+export const EXT_TRAITS = new Set(["first", "fantasy", "voice", "after", "yes", "no", "contra"]);
 const HUMAN_TRAITS = new Set(["speech", "habit", "trigger", "dream", "secret", "love", "anger", "sad"]);
 // 11-24: act 줄 횟수(없거나 이상하면 1, 1~20). "3", "3번", "세 번", "x3" 모두 읽는다
 const KO_NUM = { 한: 1, 하나: 1, 두: 2, 둘: 2, 세: 3, 셋: 3, 네: 4, 넷: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10 };

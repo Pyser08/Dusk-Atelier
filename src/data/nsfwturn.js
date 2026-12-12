@@ -1,8 +1,8 @@
 // addon-rebuild: 매 턴 기록기가 보고한 성인 프로필 변화(taste·sexval)를 이 채팅 폴더(folder.nsfw)에 반영한다.
 import { raceFor, raceZones } from "../engine/races.js";
+import { sameKoreanPerson } from "../engine/namekr.js";
 import { applyNsfwReports } from "../engine/nsfwprofile.js";
 import { applyDrive, emptyDrive } from "../engine/scenedrive.js";
-import { sameKoreanPerson } from "../engine/namekr.js";
 import { logEvent } from "./memlog.js";
 import { applyHumanReports } from "../engine/humanitems.js";
 import { tickLife, usesToPrefs, ensureHotGoals } from "../engine/nsfwlife.js";
@@ -18,6 +18,9 @@ import { applyStoryAdult } from "../engine/adultseed.js";
 import { personaInfo, currentChatObj } from "./profileseed.js";
 import { restoreBody, saveBody } from "../engine/bodysnap.js";
 import { aliveIn } from "../engine/memoryreconcile.js";
+
+export function dropNonAdult(_f, reports) { return reports ?? []; }
+export function dropNonAdultAims(_f, list) { return list ?? []; }
 
 const key = (v) => String(v ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const empty = () => ({ sexual: {}, axes: {}, pref: null, positions: [], seduction: null, humor: null, by: "ai", at: new Date().toISOString(), log: [] });
@@ -130,7 +133,7 @@ export async function applyNsfwTurn(memory, log = () => {}, info = null, api = n
   const cur = await memory.switches?.currentChat?.().catch?.(() => null);
   if (!cur) return 0;
   try { const ui = memory.flow?.runtime?.()?.wiki?.userIdentity; if (ui?.title) setUserNsfwNames([ui.title, ...(ui.aliases ?? []), ...((await memory.store.peekFolder?.(cur.chaId, cur.chatId).catch(() => null))?.userAliases ?? [])]); } catch { /* 이름 모름 → {{user}}만 */ }
-  let personaG = null; try { personaG = api ? guessGender((await personaInfo(api, await currentChatObj(memory, api)))?.desc) : null; } catch { personaG = null; }
+  let personaG = null, personaDesc = ""; try { personaDesc = api ? (await personaInfo(api, await currentChatObj(memory, api)))?.desc ?? "" : ""; personaG = api ? guessGender(personaDesc) : null; } catch { personaG = null; }
   const gauge = await readGauge(api).catch(() => null);
   // 12-09 지운 응답(삭제·리롤)에서 바뀐 몸 상태(성욕·피로·경험·성감대·장면 계획)는 그 응답 직전으로 돌린 뒤 이번 응답을 반영한다
   let alive = null; try { const msgs = api ? (await currentChatObj(memory, api))?.message : null; if (Array.isArray(msgs) && msgs.length) alive = aliveIn(msgs); } catch { alive = null; }
