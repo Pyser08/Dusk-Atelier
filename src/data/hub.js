@@ -10,7 +10,7 @@ import { safeGetText } from "./safeget.js";
 export const HUB_URL = "";
 export const HUB_CONFIG_URL = "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/main/hub.json";
 const CFG_KEY = "dusk.hub.remote", ID_KEY = "dusk.hub.id", STATS_KEY = "dusk.hub.stats", LAST_KEY = "dusk.hub.lastPing", URL_KEY = "dusk.hub.url";
-const CACHE_KEY = "dusk.hub.cacheStats", CACHE_ID = "dusk.hub.cacheId", CACHE_LAST = "dusk.hub.cacheLast", CACHE_SHAPE = "dusk.hub.cacheShape", CACHE_SENT = "dusk.hub.cacheSent";
+const CACHE_KEY = "dusk.hub.cacheStats", CACHE_ID = "dusk.hub.cacheId", CACHE_LAST = "dusk.hub.cacheLast", CACHE_SHAPE = "dusk.hub.cacheShape", CACHE_SENT = "dusk.hub.cacheSent", CACHE_FREQ = "dusk.hub.cacheFreq";
 const MINE_KEY = "dusk.hub.mine", MINE_SEEN = "dusk.hub.mineSeen", MINE_LAST = "dusk.hub.mineChecked";
 const DAY = 24 * 3600e3, LOG_MAX = 60;
 
@@ -182,12 +182,15 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
   // '안 보냄'이라고 했다가 켠 사람은 그때부터(꺼 둔 동안의 기록은 보내지 않는다)
   const startAt = (before) => String(before === "" ? 1 : Date.now());
   const markShape = async (on) => { const was = await shapeAnswer(); if (on && was !== "on") { await set(CACHE_SHAPE + "At", startAt(was)); await set(CACHE_SHAPE + "Sent", ""); } await set(CACHE_SHAPE, on ? "on" : "off"); };
-  const setShape = async (on) => { await markShape(on); if (on) sendCacheSoon().catch(() => {}); };
+  // 12-13 사용자 결정: 6시간마다. '하루 한 번' 문구에 동의한 사람은 새 문구에서 다시 '보내기'를 고르기 전까지 하루 한 번 그대로(FREQ 없음)
+  // 확인도 6시간마다라 몇 ms 차이로 한 번을 건너뛰지 않게 10분 여유를 둔다
+  const gapMs = async () => ((await get(CACHE_FREQ)) === "6h" ? 6 * 3600e3 - 600e3 : DAY);
+  const setShape = async (on) => { await markShape(on); if (on) await set(CACHE_FREQ, "6h"); if (on) sendCacheSoon().catch(() => {}); };
   const cacheReady = () => typeof globalThis.__duskCacheStats === "function";
   async function setCacheStats(on) {
     const was = await cacheAnswer(); await markShape(on);
     if (!(on && was === "on")) { await set(CACHE_ID, on ? uuid() : ""); await set(CACHE_LAST, on ? startAt(was) : ""); await set(CACHE_SENT, ""); await set(CACHE_KEY, on ? "on" : "off"); }
-    if (on) sendCacheSoon().catch(() => {});
+    if (on) { await set(CACHE_FREQ, "6h"); sendCacheSoon().catch(() => {}); }
   }
   // shapeFrom: 모양을 보내면 그 시작 시각, 안 보내면 null
   const cacheBody = (id, from, to, shapeFrom = null) => { const on = shapeFrom !== null, k = on && typeof globalThis.__duskCacheShapes === "function" ? globalThis.__duskCacheShapes(shapeFrom) : []; return { s: 1, id, from, to, rows: cacheReady() ? globalThis.__duskCacheStats(from).slice(0, 40).map((r) => (on ? r : { ...r, mv: String(r.mv).split("+")[0] })) : [], ...(k.length ? { shapes: k.slice(0, 20) } : {}) }; };
@@ -201,10 +204,10 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
     try {
       if (!cacheReady() || (await cacheAnswer()) !== "on" || !(await url())) return false;
       const from = Number(await get(CACHE_LAST)) || 0, to = Date.now(); if (!from) { await set(CACHE_LAST, String(to)); return false; }
-      const shape = (await shapeAnswer()) === "on", first = (await get(CACHE_SENT)) !== "1", newShape = shape && (await get(CACHE_SHAPE + "Sent")) !== "1";
-      if (!first && !newShape && to - from < DAY) return false;
+      const shape = (await shapeAnswer()) === "on", first = (await get(CACHE_SENT)) !== "1", newShape = shape && (await get(CACHE_SHAPE + "Sent")) !== "1", gap = await gapMs();
+      if (!first && !newShape && to - from < gap) return false;
       const id = await get(CACHE_ID), b = cacheBody(id, from, to, shape ? await shapeFromOf(from) : null); if (!id) return false;
-      if (!first && to - from < DAY && !b.shapes) return false;   // 아직 보낼 새 모양이 없으면 하루 주기대로
+      if (!first && to - from < gap && !b.shapes) return false;   // 아직 보낼 새 모양이 없으면 정해진 간격대로
       const any = b.rows.length > 0 || !!b.shapes; if (any) await post("/api/cache-stats", b); else if (first) return false;
       if ((await cacheAnswer()) === "on" && (await get(CACHE_ID)) === id) { await set(CACHE_LAST, String(to)); if (any) await set(CACHE_SENT, "1"); if (b.shapes) await set(CACHE_SHAPE + "Sent", "1"); }   // 실패하면 그대로 두어 다음에 이어서 보낸다
       return any;

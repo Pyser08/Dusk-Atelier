@@ -62,3 +62,8 @@ test("동의 버튼 → 진짜 허브 서버에 바로 기록된다(숫자와 �
   await c.setCacheStats(true); for (let i = 0; i < 100 && !hub.cacheSummary(14).users; i++) await new Promise((r) => setTimeout(r, 20));
   const s = hub.cacheSummary(14); assert.equal(s.users, 1); assert.deepEqual([s.rows[0].mv, s.rows[0].t, s.shapes.length], ["1.4.2+0.1.0", 5, 1]);
 });
+test("서버: 같은 사람은 5시간 안에 다시 못 보내고, 6시간 뒤엔 받는다", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hubs-")), hub = createHub({ adminToken: "test-token-1234567890", readToken: "", dataDir: dir, repo: "o/r", githubToken: "", webhookSecret: "", discordWebhook: "", publicUrl: "", trustProxy: false, pollMinutes: 0 }), real = Date.now;
+  const put = () => hub.onCacheStats({ s: 1, id: "freq-id-0001", to: Date.now(), rows: [] }); const t0 = real();
+  try { Date.now = () => t0; assert.ok(put().ok); Date.now = () => t0 + 4 * 3600e3; assert.equal(put().error, "too soon"); Date.now = () => t0 + 6 * 3600e3 - 600e3; assert.ok(put().ok); } finally { Date.now = real; }
+});

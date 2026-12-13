@@ -34,12 +34,13 @@ const OK = () => ({ ok: true, status: 200, json: async () => ({ ok: true }), tex
 const day = (c) => c.mem.set("dusk.hub.cacheLast", String(Date.now() - 25 * 3600e3));
 const settle = () => new Promise((r) => setTimeout(r, 30));
 const hitsOf = (c) => c.sent.filter(([u]) => u.endsWith("/api/cache-stats"));
-test("동의하면 이미 모인 기록까지 바로 보내고, 그다음은 하루 한 번", async (t) => {
+test("동의하면 이미 모인 기록까지 바로 보내고, 그다음은 6시간마다", async (t) => {
   const froms = []; globalThis.__duskCacheStats = (f) => { froms.push(f); return cacheStats([T]); }; globalThis.__duskCacheShapes = (f) => (f <= 1 ? [{ mv: "1.4.1", k: "x", n: 1 }] : []); t.after(() => { delete globalThis.__duskCacheStats; delete globalThis.__duskCacheShapes; });
   const a = client(OK); assert.equal(await a.hub.sendCacheSoon(), false); assert.equal(hitsOf(a).length, 0, "답하기 전");
   await a.hub.setCacheStats(true); await settle(); assert.equal(hitsOf(a).length, 1); assert.equal(froms.at(-1), 1);
   const b = hitsOf(a)[0][1]; assert.deepEqual(Object.keys(b).sort(), ["from", "id", "rows", "s", "shapes", "to"]); assert.notEqual(b.id, await a.hub.installId());
-  assert.equal(await a.hub.sendCacheSoon(), false); await a.hub.setCacheStats(true); await settle(); assert.equal(hitsOf(a).length, 1, "하루 전엔 또 안 보냄");
+  assert.equal(await a.hub.sendCacheSoon(), false); await a.hub.setCacheStats(true); await settle(); assert.equal(hitsOf(a).length, 1, "6시간 전엔 또 안 보냄");
+  a.mem.set("dusk.hub.cacheLast", String(Date.now() - 5 * 3600e3)); assert.equal(await a.hub.sendCacheSoon(), false); a.mem.set("dusk.hub.cacheLast", String(Date.now() - 6 * 3600e3 + 2000)); assert.equal(await a.hub.sendCacheSoon(), true);
   day(a); const last = Number(a.mem.get("dusk.hub.cacheLast")); assert.equal(await a.hub.sendCacheSoon(), true); assert.equal(froms.at(-1), last);
 });
 test("거절하면 안 보내고, 거절했다 켜면 그때부터의 기록만 보낸다", async (t) => {
@@ -56,6 +57,7 @@ test("v2.4.28~31에서 이미 켠 사람은 동의한 뒤의 기록만, 하루�
   let from = null; globalThis.__duskCacheStats = (f) => { from = f; return cacheStats([T]); }; t.after(() => delete globalThis.__duskCacheStats);
   const a = client(OK), at = String(Date.now() - 3600e3); for (const [k, v] of [["cacheStats", "on"], ["cacheId", "old-id-0001"], ["cacheLast", at]]) a.mem.set("dusk.hub." + k, v);
   assert.equal(await a.hub.sendCacheSoon(), true); assert.equal(from, Number(at)); assert.ok(!("shapes" in hitsOf(a)[0][1]));
+  a.mem.set("dusk.hub.cacheLast", String(Date.now() - 7 * 3600e3)); assert.equal(await a.hub.sendCacheSoon(), false, "예전 문구에 동의한 사람은 하루 한 번"); await a.hub.setCacheStats(true); await settle(); assert.equal(hitsOf(a).length, 2, "다시 고르면 6시간마다");
 });
 
 test("서버는 정해진 이름과 숫자만 남기고, 같은 묶음은 한 번만 세며, 로그인해야 보인다", async () => {

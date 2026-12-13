@@ -2,7 +2,7 @@
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
 import { btn, modal } from "../kit.js";
-export const CACHE_STATS_TEXT = "장기 기억·캐싱 애드온 버전, 모델 종류, 연결 방식, 캐시 숫자, 캐시가 깨진 모양(자리·역할·바뀐 방식 같은 정해진 이름만), 이 통계용 무작위 번호만 보내요. 처음 켜면 이 기기에 이미 모인 기록(최근 200턴까지)을 바로 보내고, 그다음부터는 하루 한 번 보내요. 대화, 봇, 프롬프트 글, API 키는 보내지 않아요.";
+export const CACHE_STATS_TEXT = "장기 기억·캐싱 애드온 버전, 모델 종류, 연결 방식, 캐시 숫자, 캐시가 깨진 모양(자리·역할·바뀐 방식 같은 정해진 이름만), 이 통계용 무작위 번호만 보내요. 처음 켜면 이 기기에 이미 모인 기록(최근 200턴까지)을 바로 보내고, 그다음부터는 새 기록이 있을 때 6시간마다 보내요. 대화, 봇, 프롬프트 글, API 키는 보내지 않아요.";
 export function showCachePreview(ctx) {
   return ctx.hub.previewCacheStats().then((b) => modal(ctx.win, (done) => h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", "aria-label": "보낼 캐시 통계", style: "max-width:560px;display:flex;flex-direction:column;gap:10px" },
     h("h3", null, "보낼 캐시 통계"),
@@ -15,7 +15,7 @@ function shapeCard(ctx, onDone) {
   const pick = (on) => async () => { try { await ctx.hub.setShape(on); ctx.toast(on ? "고마워요! 깨진 모양도 함께 보내요." : "지금처럼 숫자만 보내요."); onDone(); } catch (e) { ctx.toast(`저장하지 못했어요: ${e?.message ?? e}`, { error: true }); } };
   return h("div", { class: "rb-simple-note", id: "rb-cache-shape", role: "note" }, icon("info", 20), h("div", { class: "t" },
     h("b", null, "캐시가 깨진 모양도 보내 주시겠어요?"),
-    h("span", null, "처음 보는 문제를 신고 없이도 찾을 수 있어요. ‘앞쪽·내 말·짧아짐’ 같은 정해진 이름과 캐싱 애드온 버전만 캐시 통계에 더해요. 이 기기에 이미 모인 모양부터 보내요. 대화, 봇, 프롬프트 글은 보내지 않아요."),
+    h("span", null, "처음 보는 문제를 신고 없이도 찾을 수 있어요. ‘앞쪽·내 말·짧아짐’ 같은 정해진 이름과 캐싱 애드온 버전만 캐시 통계에 더해요. 이 기기에 이미 모인 모양부터 보내고, 통계도 하루 한 번 대신 6시간마다 보내요. 대화, 봇, 프롬프트 글은 보내지 않아요."),
     h("div", { class: "acts" }, btn("보낼게요", { size: "sm", onClick: pick(true) }), btn("숫자만 보낼게요", { size: "sm", onClick: pick(false) }),
       btn("보낼 내용 보기", { size: "sm", kind: "ghost", onClick: () => showCachePreview(ctx).catch((e) => ctx.toast(String(e?.message ?? e), { error: true })) }))));
 }
