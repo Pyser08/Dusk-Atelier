@@ -5,4 +5,5 @@ import { createCacheView } from "./cacheview.js";
 import { createRuneCacheDiag } from "./runecache.js";
 import { createPrices } from "./prices.js";
 export const KIT_API = 1;
-export const cacheKit = (version = "") => ({ api: KIT_API, version, createGemTail, createCacheView, createRuneCacheDiag, createPrices });
+// engine: 장기기억에 든 예비 묶음만 — 같이 빌드된 캐싱 애드온 버전(더 낡은 애드온이 새 예비 엔진을 덮지 않게)
+export const cacheKit = (version = "", engine = "") => ({ api: KIT_API, version, engine, createGemTail, createCacheView, createRuneCacheDiag, createPrices });

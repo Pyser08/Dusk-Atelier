@@ -44,6 +44,9 @@ try {
   const codesOf = (id) => [String(pubJs[id] ?? ""), ...(histJ[id] ?? []).map((f) => String(keep[f] ?? ""))];
   const stale = held.flatMap((a) => [...new Set(codesOf(a.id).flatMap((c) => [...c.matchAll(/__duskLib\?\.\[\\?"(src\/[^"\\]+)\\?"\]/g)].map((m) => m[1])))].filter((p) => !lib.includes(JSON.stringify(p))).map((p) => `${a.id}: ${p}`));
   if (stale.length) throw new Error(`버전을 그대로 둔 애드온의 공개본이 새 본체에 없는 모듈을 써요 — 그 애드온 버전을 올려 다시 빌드하세요\n${stale.join("\n")}`);
+  // 12-13: 장기기억엔 같은 캐시 엔진이 예비로 들어 있다 → 엔진이 바뀐 장기기억만 내면 설치된 캐싱 애드온의 낡은 엔진이 새것을 덮는다
+  if (held.some((a) => a.id === "cache") && !held.some((a) => a.id === "memory") && fs.readFileSync(path.join(root, "addons/dist/cache.js"), "utf8") !== String(pubJs.cache ?? ""))
+    throw new Error("캐시 엔진이 바뀌었는데 캐싱 애드온 버전이 그대로예요 — addons.src.json의 cache 버전을 올려 다시 빌드하세요");
   for (const a of held) fs.writeFileSync(path.join(dir, "addons/dist", `${a.id}.js`), pubJs[a.id]);
   if (held.length) console.log(`버전이 그대로라 직전 공개본 유지: ${held.map((a) => a.id).join(", ")}`);
   fs.writeFileSync(pubPath, `${JSON.stringify(mani, null, 2)}\n`);

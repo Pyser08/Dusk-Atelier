@@ -102,7 +102,7 @@ export function endsModel(list) {
 export function createMemoryInjector(api, { store, prep = null, storyNow = null, onRequest = null, embedder = null, rerank = null, log = (...a) => console.log("[Dusk 기억]", ...a) } = {}) {
   let last = null, mode = "none";
   const tailOpts = { log, onStuck: (key, tok) => logEvent({ kind: "info", area: "Gemini 캐시", title: `내 말 뒤에 매 턴 바뀌는 큰 글(약 ${tok.toLocaleString()}토큰)이 있어 Gemini 4 캐시가 매 턴 안 맞아요`, detail: { 고치기: "장기 기억 홈 옵션의 ‘Gemini 4: 내 말 뒤 바뀌는 글 앞으로’를 켜거나, 프리셋에서 그 로어북을 내 말 앞(깊이 1 이상)으로 옮겨 주세요", 채팅: key } }) };   // 11-30 RisuBard 모델 프리셋 Gemini 캐시 맞춤
-  const makeTail = (f) => f(api, tailOpts); let gemTail = makeTail(createGemTail);   // 12-13 캐싱 애드온이 켜지면 useTail로 갈아 끼운다(data/cacheslot.js)
+  const makeTail = (f) => { const t = f(api, { ...tailOpts, onError: (e) => { if (t === gemTail) self.onTailError?.(e); } }); return t; }; let gemTail = makeTail(createGemTail);   // 12-13 캐싱 애드온이 켜지면 useTail로 갈아 끼운다(data/cacheslot.js)
   // 12-09 캐시 불안정: 호출 표시(turninfo)도 요청 순서를 바꿨는데(바뀌는 블록을 마지막 말 뒤로·하이파 분리) 두 훅의 앞뒤가 정해져 있지 않고
   // 모델 이름을 아는지에 따라 켜졌다 꺼졌다 해 턴마다 모양이 달라졌다 → 장기기억이 있으면 순서는 캐시 맞춤 한 곳(runFit)에서만 정한다
   const cacheLayout = createCacheLayout(api, { log });
@@ -436,6 +436,6 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (mode !== "hook") return false;
     try { await api.removeRisuReplacer?.("beforeRequest", beforeRequest); mode = "none"; return true; } catch (e) { log("beforeRequest 훅 해제 실패", e?.message ?? e); return false; }
   }
-  const self = { start, stop, startTrim, stopTrim, beforeRequest, compose, preview, syncLore, current, lastRequest: () => last, mode: () => mode, get gemTail() { return gemTail; }, makeTail, useTail(t) { const fit = gemTail.fitOn?.() !== false; try { t.takeOver?.(gemTail.handOver?.()); } catch { /* 기록 없이 */ } gemTail = t; gemTail.setFit?.(fit); }, onTailError: null, finalRequest, setFinal(v) { finalOn = !!v; if (!v) fitJob = null; } };
+  const self = { start, stop, startTrim, stopTrim, beforeRequest, compose, preview, syncLore, current, lastRequest: () => last, mode: () => mode, get gemTail() { return gemTail; }, makeTail, useTail(t) { const fit = gemTail.fitOn?.() !== false; try { t.takeOver?.(gemTail.handOver?.()); } catch { /* 기록 없이 */ } const old = gemTail; gemTail = t; gemTail.setFit?.(fit); if (old !== t) old.retire?.(); }, onTailError: null, finalRequest, setFinal(v) { finalOn = !!v; if (!v) fitJob = null; } };
   return self;
 }

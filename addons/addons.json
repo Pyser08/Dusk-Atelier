@@ -139,8 +139,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "3e4d8036bbecc45086c4576ea037ebc0f85cd11d4f8446659f6a02f7454b892d",
-      "size": 2879282
+      "sha256": "271896cf6202df5aa4842ea0fe99d361349c5b062d358511da58f8e769e2e37e",
+      "size": 2881413
     },
     {
       "id": "cache",
@@ -155,8 +155,8 @@
       "desc": "지난 요청과 이어지게 보내 캐시가 덜 깨지게 하고, 응답 아래 ⚡ 상자에 캐시와 비용을 보여 줘요. 장기기억에 든 캐싱 대신 이 애드온이 맡아서, 캐싱만 따로 업데이트하거나 끌 수 있어요. 끄면 장기기억에 든 캐싱으로 돌아가요.",
       "notes": [],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/cache.js",
-      "sha256": "ca1ab88244a7d7134f203dea904bc32336a8ae04c4d8d58e3894fc8b2cb76283",
-      "size": 118543
+      "sha256": "38f82dbda6d9169b05dad71f4d4a45687538f4392c8d3a601298b4907db5aea4",
+      "size": 119042
     },
     {
       "id": "cards",
