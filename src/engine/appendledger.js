@@ -71,9 +71,11 @@ function freshText(tails, seen) {
     const lab = /^\(§\d · /.test(lines[0] ?? "") ? lines.shift() : null;   // §표시(gemtail LABEL): 앞 블럭에 있으면 뺀다
     const head = /^\s*\[/.test(lines[0] ?? "") ? lines.shift() : null;
     const kept = lines.filter((l) => !l.trim() || !seen.has(l.trim()) || seen.stale(l.trim(), now));
-    const h = head != null && seen.has(head.trim()) ? shortHead(head) : head;   // 앞에서 본 안내 머리줄은 이름만
+    // 12-13: 옮긴 프롬프트 글(§2·표시 없음)의 '[상태] 호감도 9' 같은 첫 줄은 안내 머리줄이 아니라 내용이다. 예전엔 머리줄로 보고 아래 새 줄이 없으면 빼서, 3턴째부터 바뀐 값이 모델에 안 갔다
+    const body = head != null && (!lab || lab.startsWith("(§2")) && !/^\s*\[(Dusk|System · Dusk)/.test(head), fresh = body && (!seen.has(head.trim()) || seen.stale(head.trim(), now));
+    const h = head != null && !body && seen.has(head.trim()) ? shortHead(head) : head;   // 앞에서 본 안내 머리줄은 이름만
     const l2 = lab != null && !seen.has(lab.trim()) ? lab : null;
-    if (kept.some((l) => l.trim())) parts.push([l2, h, ...kept].filter((x) => x != null).join("\n").trim());
+    if (fresh || kept.some((l) => l.trim())) parts.push([l2, h, ...kept].filter((x) => x != null).join("\n").trim());
     else if (head && !lines.length && !seen.has(head.trim())) parts.push(head.trim());
   }
   return parts.join("\n\n");
