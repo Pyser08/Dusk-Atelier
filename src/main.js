@@ -343,6 +343,7 @@ async function start() {
   app.ctx.reportBell?.attach(hub);
   setTimeout(() => { hub.pingSoon().catch(() => {}); }, 20e3);
   setTimeout(() => { hub.sendCacheSoon().catch(() => {}); }, 60e3); setInterval(() => { hub.sendCacheSoon().catch(() => {}); }, 6 * 3600e3);   // 12-12 동의한 사람만(6시간마다, 예전 문구에 동의한 사람은 하루 한 번)
+  { let t = null; globalThis.__duskOnCacheBreak = () => { clearTimeout(t); t = setTimeout(() => { hub.sendBreaks().catch(() => {}); }, 15e3); }; }   // 12-14 깨진 순간의 정보(따로 동의한 사람만)
   // 애드온을 설치·업데이트·끄면 30초 뒤 한 번 확인(버전이 실제로 바뀐 경우에만 보냄)
   { let t = null; try { addons.subscribe?.(() => { clearTimeout(t); t = setTimeout(() => { hub.pingSoon().catch(() => {}); }, 30e3); }); } catch { /* 구독 없음 */ } }
   // 2.0.0으로 올라온 기존 사용자: 쓰던 기능(장기기억·기억카드·위젯)의 애드온을 자동으로 받아 그대로 쓰게 한다.

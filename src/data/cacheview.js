@@ -3,6 +3,7 @@
 import { breakShape, shapeRows } from "./breakshape.js";
 import { cacheStats, routeKind, isWarm } from "../engine/cachestats.js";
 import { causeKey, causeRows, memState } from "../engine/breakcause.js";
+import { namesDetail } from "../engine/breakdetail.js";
 import { createBoxPlacer } from "./boxplace.js";
 import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
 import { picksOf, matchPicks } from "../engine/boxmatch.js";
@@ -15,6 +16,16 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   const boxes = createBoxPlacer(api);   // 12-09 신고 #119: 봇 패널 안으로 들어가지 않게
   const diffs = new Map();   // 달라진 글 조각은 저장하지 않고 켜 둔 동안만
   let recs = [], pending = null, timer = null, saving = null, saveNow = null, on = false, show = true, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set(), lastBrk = new Map(), lastCause = new Map();
+  // 12-14 깨진 순간의 정보(모양·이름·글): 이 기기 메모리에만 최근 12번. 저장하지 않고, 따로 동의한 사람의 것만 본체 data/hub.js가 가져가 보낸다
+  const breaks = [], perChat = new Map();
+  async function noteBreak(rec, r) {
+    const n = (perChat.get(rec.key) ?? 0) + 1; perChat.set(rec.key, n); if (n > 3) return;   // 매 턴 깨지는 채팅은 켜 둔 동안 3번이면 충분하다
+    const d = r.detail?.(rec.vd); if (!d?.shape && !d?.text) return;
+    let plugins = []; try { plugins = (await api.getDatabase?.(["plugins"]))?.plugins ?? []; } catch { plugins = []; }
+    const diag = cacheDiagOf(rec, diffs.get(rec.id)); if (diag?.info) { const { host, sid, ...info } = diag.info; diag.info = info; }   // 주소 대신 연결 종류만, 세션 번호도 뺀다
+    breaks.push({ at: rec.at, mv: version, route: rec.route, diag, shape: d.shape, names: namesDetail({ N: d.N, plugins, cause: rec.cause }), text: d.text }); if (breaks.length > 12) breaks.shift();
+    try { globalThis.__duskOnCacheBreak?.(); } catch { /* 알림만 */ }
+  }
   const save = () => { clearTimeout(saving); saving = setTimeout(saveNow = () => { saveNow = null; return Promise.resolve(api.pluginStorage.setItem(CACHE_LOG_KEY, JSON.stringify({ v: 1, recs }))).catch((e) => log("캐시 기록 저장 실패", e?.message ?? e)); }, 600); };
   let before = { key: "", text: "" };   // 바로 앞 응답(뽑은 조각에서 되풀이되는 글을 빼는 데만, 저장 안 함)
   const picked = (p) => { if (p.text != null && p.pickedOf !== p.text) { p.pickedOf = p.text; p.picks = picksOf(p.text, before.key === p.key ? before.text : ""); } return p; };
@@ -51,6 +62,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
       try { const miss = isWarm(rec) && cachePct(rec) < 30, c = miss ? r.cause?.(rec.vd) : null;
         if (c) { let tr = []; try { tr = globalThis.__duskTrimDiag?.() ?? []; } catch { tr = []; } rec.cause = { ...c, r: lastCause.get(p.key) === c.o ? "cont" : "once", ...memState(trimFor(tr, rec.at)) }; }
         lastCause.set(p.key, c?.o ?? ""); if (lastCause.size > 30) lastCause.delete(lastCause.keys().next().value); } catch (e) { log("원인 판정 건너뜀", e?.message ?? e); }
+      if (isWarm(rec) && cachePct(rec) < 30) noteBreak(rec, r).catch((e) => log("깨진 정보 건너뜀", e?.message ?? e));
       p.done = true; recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save();
       try { onRecord?.(rec, cacheText(rec)); } catch { /* 기록만 실패 */ }
       await fill(rec);
@@ -158,6 +170,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   globalThis.__duskCacheStats = (after = 0, moreFrom = null) => cacheStats(recs.filter((r) => r.at > after), moreFrom);   // 12-12 동의한 사람의 캐시 통계(본체 data/hub.js가 하루 한 번)
   globalThis.__duskCacheShapes = (after = 0) => shapeRows(recs.filter((r) => r.at > after));   // 12-13 모양까지 보내기로 동의한 사람만
   globalThis.__duskCacheCauses = (after = 0) => causeRows(recs.filter((r) => r.at > after));   // 12-13 깨진 원인까지 보내기로 동의한 사람만
+  globalThis.__duskCacheBreaks = (after = 0) => breaks.filter((b) => b.at > after);   // 12-14 깨진 순간의 정보에 동의한 사람만(본체 data/hub.js)
   globalThis.__duskCacheDiag = () => { let tr = []; try { tr = globalThis.__duskTrimDiag?.() ?? []; } catch { tr = []; }
     return recs.slice(-6).map((r) => { const o = cacheDiagOf(r, diffs.get(r.id)), t = trimFor(tr, r.at); return o && t ? { ...o, tr: t } : o; }); };   // 12-12 그 턴 옛 대화 자르기 상태(장기기억 주입기)
   return { start, stop, sent, onOutput, onDisplay, list: () => recs.filter((r) => !r.unread), detail: (id) => diffs.get(id) ?? null, fitOn: () => tail.fitOn?.() !== false,
