@@ -18,6 +18,7 @@
 //   그 밖에 GitHub API를 10분마다 읽어 웹후크를 놓쳐도 이슈가 들어온다.
 // 관리 화면: GET /  (ADMIN_TOKEN으로 로그인)
 // 읽기 전용: READ_TOKEN(24자 이상)을 정하면 GET /api/admin/reports · issues · summary 등을 Authorization: Bearer <READ_TOKEN>으로 읽을 수 있다
+//   0.8.9(12-14 사용자 허락): 같은 토큰으로 신고의 상태·답장만 바꿀 수 있다(PATCH /api/admin/reports/<번호> {status, reply}). 메모·이슈 연결·지우기·기기·업데이트 등은 로그인한 브라우저만
 //
 // Node 기본 기능만 쓴다(npm install 불필요). IP는 저장하지 않는다(요청 수 제한에만 메모리에서 잠깐 쓴다).
 "use strict";
@@ -26,7 +27,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const VERSION = "0.8.8";
+const VERSION = "0.8.9";
 // 캐시 깨짐을 마지막으로 고친 버전(장기기억+캐싱 애드온). 이보다 옛 버전에서 온 깨진 모양은 이미 고친 것으로 보고 '새 모양'으로 치지 않는다.
 // 캐시 깨짐을 고쳐 배포할 때마다 같이 올린다. 모양 이름은 원인을 하나로 못 가리므로(같은 모양, 다른 원인) 모양별로 '고침'을 달지 않는다
 const SHAPE_FIXED = "1.4.8+0.1.6";
@@ -43,7 +44,7 @@ function loadConfig() {
     port: Number(pick("PORT", 6100)),
     host: pick("HOST", "127.0.0.1"),
     adminToken: String(pick("ADMIN_TOKEN", "")),
-    readToken: String(pick("READ_TOKEN", "")),   // 0.6.1 읽기 전용 토큰(Authorization: Bearer) — GET /api/admin/* 만
+    readToken: String(pick("READ_TOKEN", "")),   // 0.6.1 토큰(Authorization: Bearer) — GET /api/admin/* 와 신고 상태·답장(0.8.9)
     dataDir: path.resolve(DIR, pick("DATA_DIR", "hub-data")),
     repo: String(pick("GITHUB_REPO", "Pyser08/Dusk-Atelier")),
     githubToken: String(pick("GITHUB_TOKEN", "")),
@@ -629,9 +630,9 @@ function createHub(cfg) {
         return res.end(authed(req) ? ADMIN_HTML : LOGIN_HTML);
       }
       if (p.startsWith("/api/admin/")) {
-        // 0.6.1 읽기 전용 토큰: 다른 기기의 도구(Claude Code 등)가 신고·이슈를 읽을 수 있게. 바꾸기·지우기는 로그인한 브라우저만
+        // 0.6.1 읽기 전용 토큰: 다른 기기의 도구(Claude Code 등)가 신고·이슈를 읽을 수 있게. 0.8.9 신고 상태·답장 바꾸기까지. 그 밖의 바꾸기·지우기는 로그인한 브라우저만
         const bearer = String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
-        const rt = String(cfg.readToken ?? ""), readOk = m === "GET" && rt.length >= 24 && bearer && safeEq(bearer, rt);   // 설정에 없으면(시험·예전 설정) 빈 값
+        const rt = String(cfg.readToken ?? ""), tokenOk = rt.length >= 24 && !!bearer && safeEq(bearer, rt), tokenEdit = tokenOk && m === "PATCH" && /^\/api\/admin\/reports\/\d+$/.test(p), readOk = tokenOk && (m === "GET" || tokenEdit);   // 설정에 없으면(시험·예전 설정) 빈 값
         if (!readOk && !authed(req)) return json(res, 401, { error: "login" });
         if (m !== "GET" && req.headers["x-hub"] !== "1") return json(res, 403, { error: "csrf" });
         const rest = p.slice("/api/admin/".length).split("/");
@@ -659,7 +660,7 @@ function createHub(cfg) {
         if (m === "GET" && rest[0] === "reports") return json(res, 200, D.reports.slice().reverse().map(({ key, chat, ...r }) => ({ ...r, hasKey: !!key })));
         if (m === "PATCH" && rest[0] === "reports" && rest[1]) {
           const r = D.reports.find((x) => x.no === Number(rest[1])); if (!r) return json(res, 404, { error: "없음" });
-          const b = JSON.parse((await readBody(req, 16e3)).toString("utf8") || "{}");
+          const all = JSON.parse((await readBody(req, 16e3)).toString("utf8") || "{}"), b = tokenEdit && !authed(req) ? { status: all.status, reply: all.reply } : all;
           if (["new", "seen", "doing", "done", "dup"].includes(b.status) && b.status !== r.status) { r.status = b.status; r.changedAt = Date.now(); }
           if (typeof b.reply === "string") { const t = b.reply.replace(/\s+/g, " ").trim().slice(0, 300); if (t !== (r.reply || "")) { r.reply = t; r.changedAt = Date.now(); } }
           if (typeof b.memo === "string") r.memo = b.memo.slice(0, 4000);
