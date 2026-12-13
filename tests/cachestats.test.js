@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { cacheStats, modelKind, routeKind } from "../src/engine/cachestats.js";
+import { UNREAD_WHY } from "../src/engine/cacheview.js";
 import { createHub as createClient } from "../src/data/hub.js";
 const { createHub } = createRequire(import.meta.url)("../server/dusk-hub/hub.cjs");
 const T = { mv: "1.3.28", model: "google/gemini-4-pro", route: "openrouter", n: 5, gap: 60e3, trim: false, input: 10000, cached: 9000, vd: "ok" };
@@ -77,4 +78,43 @@ test("서버는 정해진 이름과 숫자만 남기고, 같은 묶음은 한 �
     assert.ok(s.rows[1].t <= 200 && s.rows[1].c <= s.rows[1].i && s.rows[1].v.text <= s.rows[1].w.m);
     const raw = JSON.stringify(hub.store.data.cache); assert.ok(!/비밀이름|대화 글|<b>/.test(raw)); assert.ok(!JSON.stringify(s).includes("cache-id"));
   } finally { srv.close(); hub.store.flush(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+// 12-13 자세한 항목: 캐싱 켜짐 · 적중률 구간 · 못 읽은 이유
+const X = [{ ...T, at: 10, append: { on: true }, moved: true }, { ...T, at: 11, append: { on: true }, moved: true, cached: 0 }, { ...T, at: 12, moved: true, cached: 4000 }, { ...T, at: 13, off: true, cached: 7000 }, { ...T, at: 14, n: 1, cached: 0 }, { ...T, at: 15, cached: 100 },
+  { unread: true, at: 16, mv: "1.3.28", route: "plugin", why: UNREAD_WHY.plugin }, { unread: true, at: 17, mv: "1.3.28", route: "plugin", why: UNREAD_WHY.denied }, { unread: true, at: 18, mv: "1.3.28", route: "plugin", why: "비밀 이유" }];
+test("자세한 항목: 동의한 뒤의 기록만, 정해진 이름과 숫자로만", () => {
+  assert.ok(cacheStats(X).every((r) => !("x" in r)), "동의 전엔 안 붙음");
+  const [a, b] = ["gemini-4", "unknown"].map((m) => cacheStats(X, 0).find((r) => r.model === m));
+  assert.deepEqual(a.x, { f: { append: [2, 1], fit: [1, 0], off: [1, 0], idle: [1, 1] }, b: [2, 1, 1, 1], y: {}, p: [0, 0, 0, 0, 0], e: { first: [1, 1] }, z: {} }); assert.equal(a.x.b.reduce((p, c) => p + c), a.w.t);
+  assert.deepEqual(b.x.y, { plugin: 1, denied: 1, other: 1 }); assert.ok(!/비밀/.test(JSON.stringify(b)));
+  assert.equal(cacheStats(X, 12).find((r) => r.model === "gemini-4").x.b.reduce((p, c) => p + c), 2, "동의 전 기록은 자세한 항목에서 빠짐");
+});
+test("가능했던 캐시 · 평가에서 빠진 이유 · 엔진이 물러난 이유", () => {
+  const one = (o) => cacheStats([{ ...T, at: 5, ...o }], 0)[0].x, A = (why, more = {}) => ({ append: { on: true, reset: true, why, ...more } });
+  assert.deepEqual(one({ cached: 100, canTok: 9000 }).p, [1, 10000, 9000, 100, 1]); assert.deepEqual(one({ cached: 100, canTok: 2000 }).p, [1, 10000, 2000, 100, 0]); assert.deepEqual(one({ canTok: 99999 }).p, [1, 10000, 10000, 9000, 0]); assert.equal(one({ canTok: null }).p[0], 0);
+  for (const [k, o] of [["pdf", { pdf: {} }], ["first", { n: 2 }], ["trim", { trim: true }], ["long", { gap: 9e6 }], ["nogap", { gap: 0 }], ["small", { input: 4000, cached: 0 }]]) assert.deepEqual(Object.keys(one(o).e), [k]);
+  for (const [k, o] of [["fallback", { fb: 3 }], ["rest", A("12분 쉬어 캐시가 사라졌을 때라 새로 시작")], ["head", A("첫 대화가 바뀜")], ["lost", A("지난 턴 말을 못 찾음")], ["blocks", A("쌓인 기억 글이 한도를 넘음")], ["lore", A("쌓인 로어북 글이 한도를 넘음")], ["reset", A("비밀 이유")], ["drop", { append: { on: true, why: "지난 턴 말 2개를 요청에서 못 찾아 그 턴 글을 뺌" } }], ["guard", { append: { on: true, guard: 1 } }], ["guarddrop", { append: { on: true, guardDrop: 2 } }], ["stuck", { append: { on: true, postStuck: 1 } }]]) assert.deepEqual(one(o).z, { [k]: [1, 0] }, k);
+  // 엔진이 남기는 이유 글이 바뀌면 여기서 걸리게
+  const src = ["engine/appendledger.js", "data/gemtail.js"].map((f) => fs.readFileSync(new URL("../src/" + f, import.meta.url), "utf8")).join("\n"); for (const w of ["분 쉬어", "첫 대화가 바뀜", "지난 턴 말을 못 찾음", "쌓인 기억 글이 한도", "쌓인 로어북 글이 한도", "그 턴 글을 뺌"]) assert.ok(src.includes(w), w);
+});
+test("자세한 항목은 따로 동의해야 나가고, 거절하면 전처럼 보낸다", async (t) => {
+  const asked = []; globalThis.__duskCacheStats = (f, m = null) => { asked.push(m); return cacheStats(X.map((r) => ({ ...r, at: Date.now() })), m); }; t.after(() => delete globalThis.__duskCacheStats);
+  const a = client(OK); for (const [k, v] of [["cacheStats", "on"], ["cacheId", "old-id-0001"], ["cacheShape", "off"]]) a.mem.set("dusk.hub." + k, v);
+  const go = async () => { day(a); await a.hub.sendCacheSoon(); return hitsOf(a).at(-1)[1].rows; };
+  assert.equal(await a.hub.moreAnswer(), ""); assert.ok((await go()).every((r) => !r.x), "답하기 전"); assert.ok((await a.hub.previewCacheStats()).rows.some((r) => r.x), "미리보기는 동의하면 나갈 모양");
+  await a.hub.setMore(false); assert.ok((await go()).every((r) => !r.x), "거절"); assert.ok((await a.hub.previewCacheStats()).rows.every((r) => !r.x));
+  await a.hub.setMore(true); await settle(); assert.ok(Date.now() - Number(a.mem.get("dusk.hub.cacheMoreAt")) < 5000, "거절했다 켜면 그때부터"); assert.ok((await go()).some((r) => r.x)); assert.equal(await a.hub.shapeAnswer(), "off", "깨진 모양 답은 그대로");
+  const n = client(OK); await n.hub.setCacheStats(true); assert.equal(await n.hub.moreAnswer(), "on"); assert.equal(n.mem.get("dusk.hub.cacheMoreAt"), "1"); await n.hub.setCacheStats(false); assert.equal(await n.hub.moreAnswer(), "off");
+});
+test("서버: 자세한 항목도 정해진 이름·범위만 남기고 합친다", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hubx-")), hub = createHub({ adminToken: "test-token-1234567890", readToken: "", dataDir: dir, repo: "o/r", githubToken: "", webhookSecret: "", discordWebhook: "", publicUrl: "", trustProxy: false, pollMinutes: 0 });
+  try {
+    const rows = cacheStats(X, 0), send = (id, r) => hub.onCacheStats({ s: 1, id, to: Date.now(), rows: r });
+    send("cache-id-0001", rows); send("cache-id-0002", rows); send("cache-id-0003", cacheStats(X));
+    send("cache-id-0004", [{ ...rows.find((r) => r.model === "gemini-4"), x: { f: { append: [1e9, 1e9], "비밀": [3, 3], fit: "x" }, b: [1e9, 5, -1], y: { plugin: 9, "<b>": 1 }, p: [1e9, 1e15, 1e15, 1e15, 1e9], e: { first: [1e9, 1e9], "비밀": [1, 1] }, z: { guard: [1e9, 2], "비밀": [1, 1] }, memo: "대화" } }]);
+    const s = hub.cacheSummary(1), g = s.rows.find((r) => r.model === "gemini-4"), u = s.rows.find((r) => r.model === "unknown");
+    assert.equal(g.w.t, 20); assert.deepEqual(g.x.f, { append: [9, 7], fit: [2, 0], idle: [2, 2], off: [2, 0] }); assert.deepEqual(g.x.b, [9, 2, 2, 2]); assert.deepEqual(g.x.y, {}); assert.deepEqual(g.x.e, { first: [3, 3] }); assert.deepEqual(g.x.z, { guard: [6, 2] }); assert.ok(g.x.p[0] <= 5 && g.x.p[2] <= g.x.p[1] && g.x.p[3] <= g.x.p[1] && g.x.p[1] <= 5e4); assert.deepEqual(u.x.y, { plugin: 2, denied: 2, other: 2 });
+    assert.ok(!/비밀|<b>|대화/.test(JSON.stringify(hub.store.data.cache)));
+  } finally { hub.store.flush(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
