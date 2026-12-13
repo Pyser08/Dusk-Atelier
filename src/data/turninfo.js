@@ -67,6 +67,12 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
     return false;
   }
 
+  // 신고 #170: 이 글의 판정 표식이 지금 채팅의 응답에 있는지(배경 HTML 같은 글·내 말에는 안 붙이게). 채팅을 못 읽는 호스트면 그대로 믿는다
+  async function markInChat(text) {
+    const ms = String(text).match(/<!--\s*dusk-roll:[\s\S]*?-->/gi) ?? [];
+    for (const fresh of [false, true]) { const list = await chatTexts(fresh); if (!list) return true; if (list.some((t) => ms.some((m) => t.includes(m)))) return true; }
+    return false;
+  }
   const ensure = async () => {
     if (recs) return recs;
     try { const raw = await api.pluginStorage.getItem(TURN_LOG_KEY); const v = typeof raw === "string" ? JSON.parse(raw) : raw; recs = Array.isArray(v?.recs) ? v.recs : []; } catch { recs = []; }
@@ -250,10 +256,12 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
       if (!diceShow && !callShow) return text;
       await ensure(); let rec = matchRecord(recs, text);
       if (!rec && diceShow && !outputSeen) rec = await claimDice(text);
-      if (!rec || !(await inChat(rec))) return text;
-      let add = "";
-      if (diceShow && rec.dice) add += diceHtml(rec, parseRollMarks(text));
-      if (callShow && !bard()) add += callHtml(rec, await loreFor?.(text));
+      if (rec && !(await inChat(rec))) rec = null;
+      let add = ""; const marks = diceShow ? parseRollMarks(text) : [];
+      if (diceShow && rec?.dice) add += diceHtml(rec, marks);
+      else if (marks.length && (await markInChat(text))) add += diceHtml(null, marks);   // 신고 #170: 기록이 밀려났거나 다른 플러그인·편집이 글을 바꿔 짝이 안 맞아도 본문의 판정 표식으로
+      if (!rec && !add) return text;
+      if (rec && callShow && !bard()) add += callHtml(rec, await loreFor?.(text));
       return boxes.place(text, add);   // 12-09 신고 #119: 봇 패널 밖으로
     } catch { return text; }
   }

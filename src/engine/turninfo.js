@@ -33,17 +33,18 @@ const anim = (i) => `animation:dusk-dice-roll .7s ease-out ${i * 0.18}s both`;
 const DIFF_KO = { easy: "쉬움", normal: "보통", hard: "어려움", extreme: "극악" };
 const RESULT_KO = { success: "성공", partial: "부분 성공", fail: "실패" };
 export function diceHtml(rec, marks = []) {
-  const d = rec?.dice; if (!d?.rolls?.length) return "";
+  // 신고 #170: 턴 기록이 없으면 표식만으로 — 그때의 난이도 설정은 모르므로 확률·계산 판정은 적지 않는다
+  const known = !!rec?.dice?.rolls?.length, d = known ? rec.dice : { rolls: (marks ?? []).map((m) => m.roll) }; if (!d.rolls.length) return "";
   const cuts = d.cuts ?? DEFAULT_CUTS;
   let body;
   if (marks?.length) {
-    body = `<div style="display:flex;flex-direction:column;gap:4px;padding:4px 0">${marks.map((m, i) => { const target = cuts[m.diff] ?? 50, v = judgeRoll(m.roll, target); return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="display:inline-block;${anim(i)};font-weight:800;font-size:16px;min-width:2.6em">🎲 ${m.roll}</span><b style="flex:1;min-width:6em">${esc(m.act)}</b><span style="font-size:12px;opacity:.8">${DIFF_KO[m.diff]} 성공 ${101 - target}%</span><span style="font-size:12px;font-weight:700;color:${COLOR[v]}">${v}</span><span style="font-size:11px;opacity:.7">(AI 판정: ${RESULT_KO[m.result] ?? m.result})</span></div>`; }).join("")}</div>`;
+    body = `<div style="display:flex;flex-direction:column;gap:4px;padding:4px 0">${marks.map((m, i) => { const target = cuts[m.diff] ?? 50, v = judgeRoll(m.roll, target); return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="display:inline-block;${anim(i)};font-weight:800;font-size:16px;min-width:2.6em">🎲 ${m.roll}</span><b style="flex:1;min-width:6em">${esc(m.act)}</b><span style="font-size:12px;opacity:.8">${DIFF_KO[m.diff]}${known ? ` 성공 ${101 - target}%` : ""}</span>${known ? `<span style="font-size:12px;font-weight:700;color:${COLOR[v]}">${v}</span>` : ""}<span style="font-size:11px;opacity:.7">(AI 판정: ${RESULT_KO[m.result] ?? m.result})</span></div>`; }).join("")}</div>`;
   } else {
     const head = CUTS.map(([k, t]) => `<span style="text-align:center;font-size:11px;opacity:.75">${t} 성공 ${101 - cuts[k]}%</span>`).join("");
     const rows = d.rolls.map((r, i) => `<span style="display:inline-block;${anim(i)};font-weight:800;font-size:16px;text-align:center;min-width:2.2em">🎲 ${r}</span>${CUTS.map(([k]) => { const v = judgeRoll(r, cuts[k]); return `<span style="text-align:center;font-size:12px;font-weight:700;color:${COLOR[v]}">${r} → ${v}</span>`; }).join("")}`).join("");
     body = `<div style="display:grid;grid-template-columns:auto repeat(4,minmax(0,1fr));gap:4px 6px;align-items:center;padding:4px 0"><span></span>${head}${rows}</div>`;
   }
-  const note = marks?.length ? "AI가 응답 끝에 남긴 판정 표식 기준이에요." : "AI가 행동마다 난이도를 고르고, 굴림은 순서대로 한 번씩 써요. 굴림이 목표 수치 이상이면 성공이에요(성공 확률은 위 %).";
+  const note = marks?.length ? (known ? "AI가 응답 끝에 남긴 판정 표식 기준이에요." : "AI가 응답 끝에 남긴 판정 표식만으로 보여 줘요. 이 응답의 기록을 찾지 못해 성공 확률은 적지 않았어요.") : "AI가 행동마다 난이도를 고르고, 굴림은 순서대로 한 번씩 써요. 굴림이 목표 수치 이상이면 성공이에요(성공 확률은 위 %).";
   return `\n\n<details x-dusk="dice" style="${BOX}"><summary style="${SUM}">🎲 주사위 ${d.rolls.join(" · ")}${marks?.length ? ` · 판정 ${marks.length}개` : ""}</summary>${body}<div style="padding:2px 0 4px;font-size:11px;opacity:.6">${note}</div></details>`;
 }
 
