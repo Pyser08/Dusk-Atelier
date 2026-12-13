@@ -23,10 +23,9 @@ test("한 번에 여러 개가 바뀌면 일부러 바꾼 것으로 보고, 20�
   let seen = 0; for (let k = 1; k <= 20; k++) { const r = guardSend(cells(c, (t, i) => (i < k ? t + "!" : t)), c, G); if (r.drop) { seen = k; assert.equal(r.drop, 20); assert.equal(r.messages[0].content, "원문 0!"); } else assert.equal(r.n, k); guardSent(r.messages, c, G); }
   assert.equal(seen, 20);
 });
-test("이름을 바꾸면 모든 지난 글에 바로 반영되고, 큰 블록을 떼는 정규식은 기본은 그대로·시험 설정에선 이어진다", async () => {
+test("이름을 바꾸면 모든 지난 글에 바로 반영되고, 큰 블록을 떼는 정규식에서도 이어지며 블록은 모아서 뗀다", async () => {
   const r = await run({ mode: "rename", start: 40, turns: 20 }); assert.ok(!r.last.some((m) => m.memo && m.content.includes("그녀")));
-  const z = await run({ mode: "bigcut", start: 40, turns: 10 }); assert.ok(!z.last.some((m) => m.memo === "a5" && m.content.includes("<상태>")), "30% 넘게 줄인 응답은 프롬프트 뜻대로");
-  const b = await run({ mode: "bigcut", start: 40, turns: 30, guard: "big" }); assert.ok(b.hit >= b.total - 2, `${b.hit}/${b.total}`);
+  const b = await run({ mode: "bigcut", start: 40, turns: 30 }), late = b.last.filter((m) => m.role === "assistant" && m.content.includes("<상태>")).length; assert.ok(late <= 24, `블록이 남은 응답 ${late}`); assert.ok(!b.last.some((m) => m.memo === "a5" && m.content.includes("<상태>")), "모이면 프롬프트 뜻대로"); assert.ok(b.hit >= b.total - 2, `${b.hit}/${b.total}`);
 });
 
 const R = { mv: "1.4.1", n: 5, gap: 60e3, input: 4e5, cached: 0 }, D = { diff: { msgs: [447, 450] }, brk: { at: 39, keep: 9, cell: "대화 40번째(user)", swap: "", kind: "text→text", cells: ["대화 40번째(user):break(-15)"] } };

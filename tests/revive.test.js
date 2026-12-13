@@ -65,9 +65,9 @@ test("AI 응답: 매 턴 바뀌면 보낸 글로 되돌리고, 새로고침 뒤�
   const h = aiRig((t) => t.replace(/,/g, "")); await h.run(9); assert.ok(h.info.append.reviveAi > 0); assert.equal(h.text("a5"), commas(5)); assert.match(cacheNote({ n: 5, append: h.info.append }), /AI 응답 \d+개/);
   const was = h.msgs.map((m) => h.text(m.chatId)); await wait(900); h.open(); await h.run(1); assert.deepEqual(h.msgs.slice(0, -2).map((m) => h.text(m.chatId)), was);
 });
-test("AI 응답: 고친 글은(새로고침이 끼어도) 되돌리지 않고, 크게 줄인 글도 그대로 둔다", async () => {
+test("AI 응답: 고친 글은(새로고침이 끼어도) 되돌리지 않고, 크게 줄인 글은 보내기 직전 검사가 모아서 적용한다", async () => {
   const h = aiRig((t) => t.replace(/,/g, "")); await h.run(9); await wait(900); h.msgs.find((m) => m.chatId === "a5").data = "새로, 고친 응답"; h.open(); await h.run(1); assert.equal(h.text("a5"), "새로 고친 응답");
-  const k = aiRig((t) => t.slice(0, 40)); await k.run(9); assert.equal(k.info.append.reviveAi, undefined); assert.equal(k.text("a5").length, 40);
+  const k = aiRig((t) => t.slice(0, 40)); await k.run(9); assert.equal(k.info.append.reviveAi, undefined); assert.ok(k.info.append.guard > 0); let d = 0; for (let i = 0; i < 40 && !d; i++) { await k.run(1); d = k.info.append.guardDrop ?? 0; } assert.equal(d, 20); assert.equal(k.text("a5").length, 40);   // 12-13 사용자 결정
 });
 test("20개가 모이면 한꺼번에 적용하고, 새로고침해도 뺀 글이 다시 살아나지 않는다", async () => {
   const h = rig(); let drop = 0; for (let i = 0; i < 40 && !drop; i++) { await h.run(1); drop = h.info.append.reviveDrop ?? 0; }
