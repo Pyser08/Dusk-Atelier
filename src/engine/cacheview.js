@@ -1,4 +1,5 @@
 // 응답 아래 캐시 상자 (순수, 11-30): 모델이 알려 준 실제 토큰(요청 기록)만 보여 준다. 어림하지 않는다.
+import { causeLine } from "./breakcause.js";
 import { isGen4 } from "./appendledger.js";
 import { money } from "./costcalc.js";
 import { breakHtml } from "./cachebreak.js";
@@ -84,6 +85,7 @@ export function diffLines(r, x, { withText = true } = {}) {
   const d = x?.diff, L = x?.layout, i = x?.info;
   const out = [`판정: ${verdict(r, x)[1]}`, `캐시 맞춤: ${r.off ? "시험용으로 끔" : r.fb ? `효과가 없어 원래 순서로 보냄(${r.fb}턴 뒤 다시 시도)` : r.moved ? `적용함${r.wk ? " · 안 바뀌는 위키는 원래 자리" : ""}` : "적용 안 함(Gemini로 확인되지 않음)"} · ${r.n}번째 요청${r.gap > 0 ? ` · 앞 요청과 ${sec(r.gap)} 간격` : ""}${r.trim ? " · 옛 대화를 뺀 턴" : ""}${r.append?.on ? ` · 이어붙이기(Gemini 4) 블럭 ${r.append.blocks}개${r.append.reset ? ` · 이번에 새로 시작${r.append.why ? `(${r.append.why})` : ""}` : r.append.why ? ` · ${r.append.why}` : ""}` : ""}${r.append?.roleBack ? ` · system으로 바뀐 지난 대화 ${n(r.append.roleBack)}개를 원래 역할로 보냄` : ""}${r.append?.guard ? ` · 저절로 바뀐 지난 글 ${n(r.append.guard)}개를 전에 보낸 그대로 보냄` : ""}${r.append?.guardDrop ? ` · 모인 지난 글 ${n(r.append.guardDrop)}개를 이번에 한꺼번에 적용` : ""}${r.append?.lift ? ` · ${r.append.lift}` : ""}`, `뒤로 보내는 글: ${r.volN ?? 0}개 기억함${r.newVol ? ` · 이번에 새로 ${r.newVol}개` : ""}`];
   if (/openrouter\.ai$/i.test(i?.host ?? "") && r.gemini !== false && !/^있음\(정상\)/.test(i.sid ?? "")) out.push("설정 안내: OpenRouter는 session_id가 없어도 캐시가 되지만, 넣으면 첫 요청부터 같은 제공자로 보내 효과가 확실해요. 모델 프리셋(또는 커스텀 모델)의 추가 파라미터 칸에 session_id=dusk 한 줄을 넣어 주세요. 여러 채팅에 같은 값을 써도 돼요. 제공자 고정은 선택이에요");   // 12-01 OpenRouter 문서: sticky routing은 자동, provider.order는 오히려 끔
+  { const c = causeLine(withText ? r.cause : r.cause && { ...r.cause, name: "" }); if (c) out.splice(1, 0, c); }
   if (d) {
     out.push(`앞 요청과 같은 앞부분: ${Math.round(d.ratio * 100)}%(약 ${n(d.tokRatio * r.input)}토큰) · 시스템 글 ${d.sysSame ? "같음" : "다름"} · 설정 ${d.cfgSame ? "같음" : "다름"} · 칸 ${d.msgs[0]}→${d.msgs[1]}`);
     if (d.where) out.push(`처음 달라진 곳: ${d.where} ${n(d.len)}자 중 ${n(d.at)}자째`);
@@ -154,7 +156,7 @@ const inner = (r, d = null, { noClick = false } = {}) => {
   const copyBtn = `<span role="button" tabindex="0" data-dusk-copy="${esc(r.id)}" style="${btnCss}">⧉ 복사</span>`;
   const runeBtn = `<span role="button" tabindex="0" data-dusk-rune="${esc(r.id)}" style="${btnCss}">🔍 루네에게 이유 묻기</span>`;   // 12-07 보조 모델(루네)이 이유 정리
   const detail = `<details style="margin:0"><summary style="${btnCss};margin-top:0">상세 정보</summary><div style="margin-top:8px">${d?.brk ? `<div style="padding:5px 0">${breakHtml(d.brk, r.input)}</div>` : ""}${row(cacheNote(r))}${diffLines(r, d).map(row).join("")}<div style="padding:5px 0;font-size:11px;${MUTE}">모델이 알려 준 실제 값 · 더 보기: 인물 위키 설정 → 고급 → 캐시 진단</div><pre style="margin:6px 0 2px;padding:7px 9px;max-height:150px;overflow:auto;white-space:pre-wrap;user-select:all;-webkit-user-select:all;font-size:11px;${MUTE};border-radius:10px;background:rgba(0,0,0,.14)">${esc(recReport(r, d))}</pre></div></details>`;
-  const body = `<div style="padding:2px 2px 8px;border-top:1px solid ${LINE}"><div style="height:8px"></div>${bar}${cards}${save}${pdfBox}${pdfOffBox}${src}<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-top:9px">${noClick ? "" : copyBtn + runeBtn}${detail}</div>${noClick ? `<div style="margin-top:7px;font-size:11.5px;${MUTE}">${NO_CLICK}</div>` : ""}<div data-dusk-rune-out="${esc(r.id)}"></div></div>`;
+  const body = `<div style="padding:2px 2px 8px;border-top:1px solid ${LINE}"><div style="height:8px"></div>${bar}${r?.cause ? `<div style="margin:6px 0 2px;padding:7px 11px;border-radius:12px;background:rgba(224,176,80,.12);border:1px solid rgba(224,176,80,.32);font-size:12.5px;word-break:keep-all">${esc(causeLine(r.cause))}</div>` : ""}${cards}${save}${pdfBox}${pdfOffBox}${src}<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-top:9px">${noClick ? "" : copyBtn + runeBtn}${detail}</div>${noClick ? `<div style="margin-top:7px;font-size:11.5px;${MUTE}">${NO_CLICK}</div>` : ""}<div data-dusk-rune-out="${esc(r.id)}"></div></div>`;
   // 글로 된 요약(시험·검색용): 화면에는 안 보이게
   const sr = `<span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">${esc(costLines(r).join(" / "))}</span>`;
   return `<details style="position:relative;margin-top:10px;font-size:13px;line-height:1.5;border:1px solid rgba(${rgb},.35);border-radius:14px;padding:0 10px;background:linear-gradient(180deg,rgba(${rgb},.09),rgba(${rgb},.03))">${head}${sr}${body}</details>`;

@@ -1,0 +1,158 @@
+// 12-13 캐시를 깬 원인(사용자 결정: 깨졌을 때 무엇이 바꿨는지 받아온다). 순수 함수만 — 모두 이 기기 안에서 견주고, 밖으로는 정해진 이름(causeKey)만 나간다.
+// ① 직전 요청과 처음 갈라진 줄을 찾고(켜짐·꺼짐·내용 바뀜·자리 이동) ② 그 줄이 어느 단계에서 달라졌는지 본다
+//    raw 리스가 만든 요청 → mid 장기기억이 넣은 뒤 → src 다른 훅이 지나간 뒤 → out 캐시 맞춤 뒤 → 실제로 보낸 글
+// ③ 리스 쪽이면 채팅 원문·로어북·정규식·봇 설명과 맞춰 본다. 프리셋 글과 프리셋 정규식은 리스가 플러그인에 안 열어 줘서, 나머지가 다 아닐 때의 추정이다
+export const OWNER = Object.freeze({ lorebot: "봇 로어북", lorechat: "채팅 로어북", loremod: "모듈 로어북", rxbot: "봇 정규식", rxmod: "모듈 정규식", rxpreset: "프리셋 정규식(추정)", preset: "프리셋(추정)", card: "봇 설명·페르소나", hypa: "리스 요약·위키", cut: "리스가 옛 대화를 자름", chat: "지난 대화를 고치거나 지움", dusk: "Dusk", plug: "다른 플러그인", packed: "대화가 한 칸으로 합쳐짐", cfg: "요청 설정", prov: "제공자가 바뀜", explicit: "리스의 명시적 캐시", nofield: "응답에 캐시 수치가 없음", server: "제공자 쪽(추정)", unk: "모름" });
+export const HOW = Object.freeze({ on: "새로 켜짐", off: "꺼짐", edit: "내용 바뀜", move: "자리 이동", temp: "온도", think: "생각", maxout: "최대 출력", sample: "샘플링 값", safety: "안전 설정", format: "출력 형식", model: "모델", other: "그 밖의 설정", none: "-" });
+export const REP = Object.freeze({ once: "이번만", cont: "연속" }), POS = Object.freeze({ front: "맨 앞", early: "앞쪽", mid: "중간", tail: "끝쪽", none: "-" });
+export const ANA = Object.freeze({ ok: "분석 정상", late: "분석 밀림", none: "-" }), CUT = Object.freeze({ on: "자르기 켜짐", off: "자르기 꺼짐", none: "-" });
+export const LATE = 16;   // 분석이 이보다 많은 메시지(약 8턴)를 못 따라왔으면 밀린 것으로 본다
+import { modelKind } from "./cachestats.js";
+import { hoisted } from "./reqdiff.js";
+const PARTS = [OWNER, HOW, REP, POS, ANA, CUT];
+export const causeKey = (c) => { const k = [c?.o, c?.h ?? "none", c?.r ?? "once", c?.p ?? "none", c?.a ?? "none", c?.t ?? "none"]; return k.every((x, i) => Object.hasOwn(PARTS[i], x)) ? k.join(".") : ""; };
+export const causeRows = (recs) => {
+  const m = new Map(), mvOk = /^\d+(\.\d+){1,3}(\+\d+(\.\d+){1,3})?$/;
+  for (const r of recs) { const k = r?.cause ? causeKey(r.cause) : ""; if (!k) continue; const x = { mv: mvOk.test(String(r.mv ?? "")) ? String(r.mv) : "?", model: modelKind(r.model), route: r.route || "unknown", k }, id = `${x.mv}|${x.model}|${x.route}|${k}`; (m.get(id) ?? m.set(id, { ...x, n: 0 }).get(id)).n++; }
+  return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 40);
+};
+
+const MARK = /\[Dusk|RISUPOT_|§\d · /, HYPA = /<Past Events Summary>|Narrative continuity:/;
+const textOf = (c) => (typeof c === "string" ? c : Array.isArray(c) ? c.map((p) => (typeof p === "string" ? p : p?.text ?? "")).join("\n") : String(c ?? ""));
+export const cellsOf = (list) => (Array.isArray(list) ? list : []).map((m) => ({ memo: typeof m?.memo === "string" ? m.memo : "", t: textOf(m?.content) }));
+const joined = (cells) => cells.map((c) => c.t).join("\n");
+const has = (hay, line) => !!line && hay.includes(line);
+// 갈라진 자리부터 가릴 만한 줄(짧은 기호 줄은 건너뜀). 이미 양쪽에 다 있는 줄뿐이면 첫 줄
+function linesFrom(segs, brk, at, max = 40) {
+  const out = []; let cut = at;
+  for (let i = brk; i < segs.length && out.length < max; i++) {
+    const t = segs[i].t, from = i === brk ? t.lastIndexOf("\n", Math.max(0, cut - 1)) + 1 : 0;
+    for (const raw of t.slice(from).split("\n")) { const l = raw.trim(); if (l) out.push(l); if (out.length >= max) break; }
+  }
+  return out;
+}
+const NEAR = 8;
+const good = (l) => l.length >= 8 && /[\p{L}\p{N}]/u.test(l);
+
+// 글 원본(로어북·설명)에 이 줄이 들어 있나. {{...}}가 있으면 값이 바뀌므로 앞뒤 고정된 글이 차례로 나오는지 본다
+export function inSource(text, line) {
+  text = String(text ?? ""); if (!text || !line) return false; if (text.includes(line)) return true; if (!text.includes("{{")) return false;
+  return text.split("\n").some((raw) => {
+    if (!raw.includes("{{")) return false;
+    const parts = raw.split(/\{\{[^{}]*\}\}/).map((p) => p.trim()).filter(Boolean); if (parts.reduce((n, p) => n + p.length, 0) < 6) return false;
+    let at = 0; for (const p of parts) { const i = line.indexOf(p, at); if (i < 0) return false; at = i + p.length; } return true;
+  });
+}
+const firstDiff = (a, b) => { let k = 0; while (k < a.length && k < b.length && a[k] === b[k]) k++; return k; };
+// 정규식 규칙이 이 말에서 그 줄을 지우거나 만드나(리스의 요청용 editprocess만). 'cbs' 조건이 든 찾기 식은 여기서 못 푼다
+export function ruleTouches(rule, data, { gone = "", made = "" } = {}) {
+  if (rule?.type !== "editprocess" || !rule.in || String(rule.in).includes("{{")) return false;
+  let flag = rule.ableFlag ? String(rule.flag || "g").replace(/<[^>]*>/g, "").replace(/[^dgimsuvy]/g, "") : "g"; flag = [...new Set(flag)].join("") || "u";
+  let res; try { const re = new RegExp(rule.in, flag); if (!re.test(data)) return false; re.lastIndex = 0; const out = String(rule.out ?? "").replaceAll("$n", "\n"); res = /^@@/.test(out) ? data.replace(re, "") : data.replace(re, out); } catch { return false; }
+  if (gone && data.includes(gone) && !res.includes(gone)) return true;
+  if (made && !data.includes(made) && (res.includes(made) || inSource(rule.out, made))) return true;
+  return false;
+}
+
+// 한 턴에 남기는 것: { raw, mid, src, out: 칸 목록, chat: [{id, data}], lore: {bot, chat, mod}, rx: {bot, mod}, card: [글] }
+export function stageOf({ raw, mid, src, out, character, chat, mods = [] }) {
+  const c = character ?? {}, L = (l, name) => (Array.isArray(l) ? l : []).filter((e) => e && typeof e.content === "string" && e.content).map((e) => ({ t: e.content, name: String(e.comment || e.key || name || "").slice(0, 40) })), R = (l, name = "") => (Array.isArray(l) ? l : []).filter((r) => r?.type === "editprocess").map((r) => ({ ...r, name: String(r.comment || name).slice(0, 40) }));
+  const greet = [c.firstMessage, ...(Array.isArray(c.alternateGreetings) ? c.alternateGreetings : [])].filter((t) => typeof t === "string" && t);
+  return { raw: cellsOf(raw), mid: cellsOf(mid), src: cellsOf(src), out: cellsOf(out), greet,
+    chat: (Array.isArray(chat?.message) ? chat.message : []).filter((m) => m && !m.disabled).map((m) => ({ id: String(m.chatId ?? ""), data: String(m.data ?? "") })),
+    lore: { lorebot: L(c.globalLore), lorechat: L(chat?.localLore), loremod: mods.flatMap((m) => L(m?.lorebook, m?.name)) },
+    rx: { rxbot: R(c.customscript), rxmod: mods.flatMap((m) => R(m?.regex, m?.name)) },
+    card: [c.desc, c.personality, c.scenario, c.exampleMessage, c.systemPrompt, c.replaceGlobalNote, c.notes, c.postHistoryInstructions, chat?.note].filter((t) => typeof t === "string" && t) };
+}
+const chatOf = (S, cells, line) => {
+  const cell = cells.find((c) => has(c.t, line)); if (!cell) return null;
+  let m = cell.memo ? S.chat.find((x) => x.id && x.id === cell.memo) : null;
+  m ??= line.length >= 12 ? S.chat.find((x) => has(x.data, line)) : null; if (m) return { cell, m };
+  if (S.greet.some((g) => inSource(g, line))) return { cell, first: true };
+  return cell.memo && cell.memo !== "dusk-lore" ? { cell, memo: cell.memo } : { cell };
+};
+const byId = (S, m) => (m.id ? S.chat.find((x) => x.id === m.id) : S.chat.find((x) => x.data === m.data));
+
+// 리스 쪽에서 바뀐 줄의 임자. P·N 직전·이번 stage, line 기준 줄, how, gone·made 사라진·생긴 줄
+function risuOwner(P, N, line, how, { gone, made }) {
+  const S = how === "off" ? P : N, hit = chatOf(S, S.raw, line), cell = hit?.cell;
+  if (cell && MARK.test(cell.t) && !hit.m) return { o: "dusk" };
+  if (hit?.m || hit?.first || hit?.memo) {
+    if (hit.first) { const g = S.greet.find((t) => inSource(t, line)), still = (T) => T.raw.some((c) => c.t.slice(0, 40) === cell.t.slice(0, 40)); if (!still(how === "off" ? N : P)) return { o: "cut" }; return regexOwner(N, g, { gone, made }); }
+    const m = hit.m, p = m ? byId(P, m) : P.chat.find((x) => x.id === hit.memo), q = m ? byId(N, m) : N.chat.find((x) => x.id === hit.memo);
+    if (how === "off" && !q) return { o: "chat" };
+    if (how === "on" && !p) return { o: "grow" };   // 새로 생긴 대화(정상)
+    if (p && q && p.data !== q.data) return { o: "chat" };
+    const there = (T, x) => T.raw.some((c) => (x.id && c.memo ? c.memo === x.id : x.data && c.t.includes(x.data.trim().split("\n")[0].slice(0, 60))));
+    if (p && q && there(P, p) !== there(N, q)) return { o: "cut" };
+    return regexOwner(N, (q ?? p)?.data ?? "", { gone, made });
+  }
+  for (const [o, list] of Object.entries(S.lore)) { const e = list.find((x) => inSource(x.t, line)); if (e) return { o, name: e.name }; }
+  { const T = how === "edit" ? P : null; if (T && gone) for (const [o, list] of Object.entries(T.lore)) { const e = list.find((x) => inSource(x.t, gone)); if (e) return { o, name: e.name }; } }
+  if (S.card.some((t) => inSource(t, line))) return { o: "card" };
+  if (cell && HYPA.test(cell.t)) return { o: "hypa" };
+  return cell ? { o: "preset" } : { o: "unk" };
+}
+function regexOwner(N, data, { gone, made }) {
+  for (const [o, list] of Object.entries(N.rx)) { const r = list.slice(0, 200).find((x) => ruleTouches(x, data, { gone, made })); if (r) return { o, name: r.name }; }
+  // 원문에 {{random}} 같은 바뀌는 값이 있으면 정규식 탓이라고 못 한다
+  return String(data).includes("{{") ? { o: "unk" } : { o: "rxpreset" };
+}
+// 어느 단계에서 생겼나(on) / 사라졌나(off). "risu"면 리스가 만든 요청부터 달랐다
+function stageHit(P, N, line, how) {
+  const T = (S) => (S.txt ??= { raw: joined(S.raw), mid: joined(S.mid), src: joined(S.src), out: joined(S.out) }), p = T(P), n = T(N), duskCell = (S) => [...S.out, ...S.src].some((c) => MARK.test(c.t) && has(c.t, line));
+  if (how === "on") {
+    if (has(n.raw, line)) return has(p.raw, line) ? "dusk" : "risu";
+    if (has(n.mid, line)) return "dusk"; if (has(n.src, line)) return duskCell(N) ? "dusk" : "plug"; return has(n.out, line) ? "dusk" : "plug";
+  }
+  if (has(p.raw, line)) { if (!has(n.raw, line)) return "risu"; if (!has(n.mid, line)) return "dusk"; if (!has(n.src, line)) return "plug"; return has(n.out, line) ? "plug" : "dusk"; }
+  if (has(p.mid, line)) return "dusk"; if (has(p.src, line)) return duskCell(P) ? "dusk" : "plug"; return has(p.out, line) ? "dusk" : "plug";
+}
+// a·b: 직전·이번에 실제로 보낸 글(reqdiff.parseRequest), P·N: 직전·이번 stageOf. 반환 { o, h, name? } 또는 null(끝까지 같음·재료 없음)
+export function textCause(a, b, P, N) {
+  if (!a?.segs || !b?.segs || !P || !N) return null;
+  const A = a.segs, B = b.segs, n = Math.max(A.length, B.length); let k = 0; while (k < n && A[k] && B[k] && A[k].k === B[k].k && A[k].t === B[k].t) k++;
+  if (k >= B.length && k >= A.length) return null;
+  const at = A[k] && B[k] && A[k].k === B[k].k ? firstDiff(A[k].t, B[k].t) : 0, was = linesFrom(A, k, at), now = linesFrom(B, k, at), rest = (S) => S.slice(k).map((s) => s.t).join("\n"), ra = rest(A), rb = rest(B);
+  // <status> 같은 줄은 여러 말에 똑같이 나온다 → 갈라진 자리 근처(NEAR줄)에서 정말로 사라진·생긴 줄을 먼저 찾고, 없으면 처음 다른 줄
+  const pickLine = (l, o, other) => l.slice(0, NEAR).find((x, i) => good(x) && o[i] !== x && !has(other, x)) ?? l.find((x, i) => good(x) && o[i] !== x) ?? l[0] ?? "", pl = pickLine(was, now, rb), cl = pickLine(now, was, ra);
+  const gone = !!pl && !has(rb, pl), made = !!cl && !has(ra, cl), opt = { gone: gone ? pl : "", made: made ? cl : "" };
+  const solve = (line, how) => { const s = stageHit(P, N, line, how); return s === "risu" ? risuOwner(P, N, line, how, opt) : { o: s }; };
+  let res;
+  if (made && !gone) { res = { ...solve(cl, "on"), h: "on" }; if (res.o === "grow") res = { ...tailOwner(P, N, pl), h: "move" }; }
+  else if (gone && !made) res = { ...solve(pl, "off"), h: "off" };
+  else if (gone && made) { const on = solve(cl, "on"); if (on.o === "grow") res = { ...solve(pl, "off"), h: "off" }; else { const r = on.o === "unk" ? solve(pl, "off") : on, s = stageHit(P, N, cl, "on"); res = { ...(s === "risu" ? risuOwner(P, N, cl, "edit", opt) : r), h: "edit" }; if (res.o === "unk" || res.o === "grow") res = { ...solve(pl, "off"), h: "edit" }; } }
+  else res = { ...tailOwner(P, N, pl, cl), h: "move" };
+  if (res.o === "grow") res.o = "unk"; return res;
+}
+// 글은 그대로인데 자리만 달라짐: 대화가 아닌 쪽이 옮겨진 것. 리스 요청에서도 순서가 바뀌었으면 리스 쪽, 아니면 그 글의 임자
+function tailOwner(P, N, pl, cl = "") {
+  const pick = (line) => { if (!line) return null; const hit = chatOf(N, N.raw, line) ?? chatOf(P, P.raw, line); if (!hit) { const S = [...N.out, ...P.out, ...N.src, ...P.src].find((c) => has(c.t, line)); return S ? { o: MARK.test(S.t) || has(joined(N.mid), line) || has(joined(P.mid), line) ? "dusk" : "plug" } : { o: "plug" }; } if (hit.m || hit.first || hit.memo) return null; return risuOwner(P, N, line, has(joined(N.raw), line) ? "on" : "off", {}); };
+  return pick(pl) ?? pick(cl) ?? { o: "unk" };
+}
+// 요청 설정 가운데 무엇이 달라졌나(정해진 이름만)
+const CFG = [["think", /think|reason/i], ["temp", /^temperature$/i], ["maxout", /max.*(tokens|output)/i], ["sample", /top_?[pka]|min_?p|penalty|seed|repetition/i], ["safety", /safety/i], ["format", /response|schema|format|mime|modalit/i], ["model", /^model$/i]];
+export function cfgChange(a, b) {
+  const flat = (v, k = "", path = "", out = {}) => { if (v && typeof v === "object") for (const [x, y] of Object.entries(v)) flat(y, /^\d+$/.test(x) ? k : x, `${path}.${x}`, out); else out[path] = v; return out; };
+  let x, y; try { x = flat(JSON.parse(a || "{}")); y = flat(JSON.parse(b || "{}")); } catch { return "other"; }
+  const keys = [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((k) => x[k] !== y[k]); if (!keys.length) return "none";
+  for (const [name, re] of CFG) if (keys.some((k) => k.split(".").some((p) => re.test(p)))) return name; return "other";
+}
+// 판정(vd)까지 합쳐 최종 원인. info: 응답 정보, keep: 이어진 비율 0~1
+export function causeOf({ vd, a, b, P, N, info = null, keep = null, brk = -1, hoist = false }) {
+  const pos = brk < 0 || keep == null ? "none" : keep < 0.1 ? "front" : keep < 0.5 ? "early" : keep < 0.85 ? "mid" : "tail", plain = (o, h = "none") => ({ o, h, p: "none" });
+  if (vd === "explicit") return plain("explicit"); if (vd === "provider") return plain("prov"); if (vd === "config") return plain("cfg", cfgChange(a?.cfg, b?.cfg));
+  if (vd === "model" || vd === "time") return plain(info && !info.hasCacheField && !info.geminiUsage ? "nofield" : "server");
+  if (vd === "packed") return { o: "packed", h: "none", p: pos };
+  // system을 앞으로 모으는 곳(OpenRouter·Copilot)은 판정과 같은 순서로 본다. gen4sys는 보낸 순서로 남은 글이 문제인 경우
+  const H = (hoist || vd === "hoist") && vd !== "gen4sys" ? [hoisted(a), hoisted(b)] : [], t = (H[0] && H[1] ? textCause(H[0], H[1], P, N) : null) ?? textCause(a, b, P, N); for (const S of [P, N]) if (S) delete S.txt; return t ? { ...t, p: pos } : null;
+}
+// 장기기억 상태(memoryinject noteTrim 줄) → 분석·자르기 이름
+export const memState = (t) => (!t ? { a: "none", t: "none" } : { a: Number.isFinite(t.msgs) && Number.isFinite(t.covered) ? (t.msgs - 1 - t.covered > LATE ? "late" : "ok") : "none", t: t.on ? "on" : "off" });
+// 상자에 보여 줄 한 줄(이름은 이 기기에서만)
+export function causeLine(c) {
+  if (!c || !OWNER[c.o]) return "";
+  const h = c.h && c.h !== "none" ? ` · ${HOW[c.h] ?? ""}` : "", name = c.name ? ` ‘${c.name}’` : "";
+  const tip = c.o === "cut" ? (c.t === "off" ? " → ‘옛 대화 자르기’가 꺼져 있어 리스가 매 턴 조금씩 잘라요. 장기 기억 설정에서 켜 주세요" : c.a === "late" ? " → 기억 분석이 밀려 있어 Dusk가 옛 대화를 한꺼번에 자르지 못해요. 장기 기억에서 ‘지난 대화 분석’을 눌러 주세요" : " → 최대 컨텍스트를 넘어 리스가 옛 대화를 뺐어요") : "";
+  return `캐시를 깬 것: ${OWNER[c.o]}${name}${h}${c.r === "cont" ? " · 앞 턴에 이어 또" : ""}${tip}`;
+}

@@ -1,7 +1,8 @@
 // 응답 아래 캐시 상자 런타임 (11-30, 장기기억 애드온): 기억이 들어간 요청마다 응답이 끝난 뒤 요청 기록에서 실제 캐시 토큰을 읽어
 // 로어북·주사위 상자 아래에 붙인다(저장된 채팅은 그대로). 요청을 기다리게 하지 않고, 못 읽으면 이유를 적은 작은 상자를 붙인다(12-06).
 import { breakShape, shapeRows } from "./breakshape.js";
-import { cacheStats, routeKind } from "../engine/cachestats.js";
+import { cacheStats, routeKind, isWarm } from "../engine/cachestats.js";
+import { causeKey, causeRows, memState } from "../engine/breakcause.js";
 import { createBoxPlacer } from "./boxplace.js";
 import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
 import { picksOf, matchPicks } from "../engine/boxmatch.js";
@@ -13,7 +14,7 @@ const MAX = 200, RETRY = [0, 1500, 3500, 7000, 12000, 20000];   // 12-06 리스 
 export function createCacheView(api, { version = "", tail, ensureDoc = async () => null, notify = () => {}, onRecord = null, quietMs = 2000, retry = RETRY, wireRetry = [0, 600, 1500, 3000, 6000], docWait = 400, log = () => {}, openDoctor = null, prices = null, copy = null, say = null, diagnose = null } = {}) {   // diagnose(rec, diff): 12-07 루네 이유 정리 · prices(): 가격표(12-01 비용 표시), copy(text): 복사
   const boxes = createBoxPlacer(api);   // 12-09 신고 #119: 봇 패널 안으로 들어가지 않게
   const diffs = new Map();   // 달라진 글 조각은 저장하지 않고 켜 둔 동안만
-  let recs = [], pending = null, timer = null, saving = null, saveNow = null, on = false, show = true, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set(), lastBrk = new Map();
+  let recs = [], pending = null, timer = null, saving = null, saveNow = null, on = false, show = true, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set(), lastBrk = new Map(), lastCause = new Map();
   const save = () => { clearTimeout(saving); saving = setTimeout(saveNow = () => { saveNow = null; return Promise.resolve(api.pluginStorage.setItem(CACHE_LOG_KEY, JSON.stringify({ v: 1, recs }))).catch((e) => log("캐시 기록 저장 실패", e?.message ?? e)); }, 600); };
   let before = { key: "", text: "" };   // 바로 앞 응답(뽑은 조각에서 되풀이되는 글을 빼는 데만, 저장 안 함)
   const picked = (p) => { if (p.text != null && p.pickedOf !== p.text) { p.pickedOf = p.text; p.picks = picksOf(p.text, before.key === p.key ? before.text : ""); } return p; };
@@ -46,6 +47,10 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
       diffs.set(rec.id, { prevProvider: r.prevProvider ?? "", diff: r.diff ?? null, hoist: r.hoist ?? null, layout: r.layout ?? null, brk: r.brk ?? null, older: r.older ?? [], info: r.info ?? null }); if (diffs.size > 20) diffs.delete(diffs.keys().next().value);
       rec.mv = version; rec.route = routeKind(r.info?.host, !!tail.viaPlugin?.(p.key)); try { rec.vd = verdict(rec, diffs.get(rec.id))[0]; } catch { /* 판정 없음 */ }   // 12-12 버전별 캐시 통계용(종류만, 글 없음)
       try { const d = cacheDiagOf(rec, diffs.get(rec.id)), s = breakShape(rec, d, lastBrk.get(p.key) ?? null); if (s) rec.shape = s; lastBrk.set(p.key, d?.brk ? d.brk.at : null); } catch { /* 모양 없음 */ }   // 12-13 깨진 모양(정해진 이름만)
+      // 12-13 무엇이 캐시를 깼는지: 이어져야 할 턴이 깨졌을 때만 이 기기에서 가린다(이름은 이 기기에만 남고 통계에는 정해진 종류만)
+      try { const miss = isWarm(rec) && cachePct(rec) < 30, c = miss ? r.cause?.(rec.vd) : null;
+        if (c) { let tr = []; try { tr = globalThis.__duskTrimDiag?.() ?? []; } catch { tr = []; } rec.cause = { ...c, r: lastCause.get(p.key) === c.o ? "cont" : "once", ...memState(trimFor(tr, rec.at)) }; }
+        lastCause.set(p.key, c?.o ?? ""); if (lastCause.size > 30) lastCause.delete(lastCause.keys().next().value); } catch (e) { log("원인 판정 건너뜀", e?.message ?? e); }
       p.done = true; recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save();
       try { onRecord?.(rec, cacheText(rec)); } catch { /* 기록만 실패 */ }
       await fill(rec);
@@ -152,6 +157,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   // 12-10 신고 진단: '여전히 캐시가 안 된다'는 신고에 깨진 자리가 없어 원인을 못 찾았다 → 최근 캐시 기록의 구조만(대화·프롬프트 글은 빼고) 본체 신고 진단에 싣는다
   globalThis.__duskCacheStats = (after = 0, moreFrom = null) => cacheStats(recs.filter((r) => r.at > after), moreFrom);   // 12-12 동의한 사람의 캐시 통계(본체 data/hub.js가 하루 한 번)
   globalThis.__duskCacheShapes = (after = 0) => shapeRows(recs.filter((r) => r.at > after));   // 12-13 모양까지 보내기로 동의한 사람만
+  globalThis.__duskCacheCauses = (after = 0) => causeRows(recs.filter((r) => r.at > after));   // 12-13 깨진 원인까지 보내기로 동의한 사람만
   globalThis.__duskCacheDiag = () => { let tr = []; try { tr = globalThis.__duskTrimDiag?.() ?? []; } catch { tr = []; }
     return recs.slice(-6).map((r) => { const o = cacheDiagOf(r, diffs.get(r.id)), t = trimFor(tr, r.at); return o && t ? { ...o, tr: t } : o; }); };   // 12-12 그 턴 옛 대화 자르기 상태(장기기억 주입기)
   return { start, stop, sent, onOutput, onDisplay, list: () => recs.filter((r) => !r.unread), detail: (id) => diffs.get(id) ?? null, fitOn: () => tail.fitOn?.() !== false,
@@ -171,7 +177,7 @@ export function trimFor(list, at) {
 export function cacheDiagOf(r, d) {
   if (!r) return null;
   const pct = r.input > 0 ? Math.round((r.cached / r.input) * 100) : null, b = d?.brk, l = b?.line;
-  return { at: r.at, n: r.n, model: String(r.model ?? "").slice(0, 60), input: r.input, cached: r.cached, pct, gap: r.gap, trim: !!r.trim, moved: !!r.moved, off: !!r.off, unread: !!r.unread, ...(r.why ? { why: String(r.why).slice(0, 80) } : {}),
+  return { at: r.at, n: r.n, model: String(r.model ?? "").slice(0, 60), input: r.input, cached: r.cached, pct, gap: r.gap, trim: !!r.trim, moved: !!r.moved, off: !!r.off, unread: !!r.unread, ...(r.why ? { why: String(r.why).slice(0, 80) } : {}), ...(r.cause ? { cause: causeKey(r.cause) } : {}),
     ...(r.append ? { append: { on: !!r.append.on, reset: !!r.append.reset, why: String(r.append.why ?? "").slice(0, 60), blocks: r.append.blocks ?? 0, ...(r.append.postStuck ? { postStuck: r.append.postStuck } : {}), ...(r.append.packed ? { packed: r.append.packed } : {}), ...(r.append.roleBack ? { roleBack: r.append.roleBack } : {}), ...(r.append.guard ? { guard: r.append.guard } : {}), ...(r.append.guardDrop ? { guardDrop: r.append.guardDrop } : {}), ...(r.append.revive ? { revive: r.append.revive } : {}), ...(r.append.reviveDrop ? { reviveDrop: r.append.reviveDrop } : {}), ...(r.append.reviveAi ? { reviveAi: r.append.reviveAi } : {}), ...(Array.isArray(r.append.left) ? { left: r.append.left.slice(0, 16).map((x) => String(x).slice(0, 16)) } : {}) } } : {}),
     ...(r.pdf ? { pdf: 1 } : r.pdfOff ? { pdfOff: String(r.pdfOff).slice(0, 60) } : {}),
     ...(d?.diff ? { diff: { ratio: Math.round((d.diff.ratio ?? 0) * 100), sysSame: d.diff.sysSame, cfgSame: d.diff.cfgSame, msgs: d.diff.msgs, where: d.diff.where ?? "" } } : {}),

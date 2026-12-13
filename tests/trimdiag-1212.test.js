@@ -32,7 +32,7 @@ test("주입기가 자르기 상태를 __duskTrimDiag에 남긴다(글 없음)",
   assert.equal(t.ol, true, "출력량 다짐 켬(30초 기억, 두 번째 턴부터)");
   assert.ok(!JSON.stringify(ring).includes("본문"), "글은 안 남긴다");
   await store.updateIndex((i) => { i.settings.inject.trimOld = false; });
-  await api.rep(req, "model"); assert.deepEqual(Object.keys(globalThis.__duskTrimDiag().at(-1)).sort(), ["at", "dropped", "ol", "on", "saved"]); assert.equal(globalThis.__duskTrimDiag().at(-1).on, 0);
+  await api.rep(req, "model"); assert.deepEqual(Object.keys(globalThis.__duskTrimDiag().at(-1)).sort(), ["at", "covered", "dropped", "msgs", "ol", "on", "saved"]); assert.equal(globalThis.__duskTrimDiag().at(-1).on, 0);
 });
 
 // 12-12 #161: 캐시 맞춤은 켰는데 이어붙이기가 꺼진 턴 — 이유(설정·모델 판정)를 남긴다
