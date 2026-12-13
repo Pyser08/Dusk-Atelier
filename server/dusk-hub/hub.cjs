@@ -9,7 +9,7 @@
 //
 // 받는 것:
 //   POST /api/ping     플러그인이 하루 한 번: {id, v, risu, addons:[{id,v,on}], mobile, host}
-//   POST /api/cache-stats  동의한 사람만 6시간마다(예전 동의는 하루 한 번): {s:1, id(따로 만든 무작위 ID), from, to, rows:[버전·모델 종류·연결별 숫자], shapes?:[깨진 모양 이름]}  (0.7.0, shapes 0.8.0)
+//   POST /api/cache-stats  동의한 사람만 6시간마다(예전 동의는 하루 한 번): {s:1, id(따로 만든 무작위 ID), from, to, rows:[버전·모델 종류·연결별 숫자], shapes?:[깨진 모양 이름]}  (0.7.0, shapes 0.8.0, rows[].x 자세한 항목 0.8.3)
 //   POST /api/report   버그 신고: {id, v, text, contact, addons, env, logs}  → {no, key, changedAt}
 //   POST /api/report-shot    {no, key, data(base64), w, h} → {i}  신고 사진(합쳐 1MB·3장, 신고 뒤 1시간 안)
 //   POST /api/report-status  {keys:[확인 키…]} → [{key, no, status, reply, changedAt}]  (신고 내용은 돌려주지 않는다)
@@ -25,7 +25,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const VERSION = "0.8.2";
+const VERSION = "0.8.3";
 const DIR = __dirname;
 
 // ── 설정 ───────────────────────────────────────────────
@@ -283,8 +283,22 @@ function createHub(cfg) {
   const C_MV = /^(\?|\d{1,4}(\.\d{1,4}){1,3}(\+\d{1,4}(\.\d{1,4}){1,3})?)$/;   // "장기기억" 또는 "장기기억+캐싱 애드온"(0.8.1)
   const cnt = (v, max) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0; };
   const cSum = (o, maxT) => { const t = cnt(o?.t, maxT), i = t ? cnt(o?.i, t * 4e6) : 0; return { t, i, c: Math.min(i, cnt(o?.c, i)) }; };
+  // 0.8.3 자세한 항목(따로 동의한 사람만): 캐싱 상태별 [턴, 깨진 턴] · 적중률 구간별 턴 · 못 읽은 이유별 턴 · 가능했던 캐시 · 평가에서 빠진 이유 · 엔진이 물러난 이유. 정해진 이름만
+  const C_FIT = ["append", "fit", "idle", "off"], C_UNREAD = ["plugin", "denied", "gone", "other"], xNew = () => ({ f: {}, b: [0, 0, 0, 0], y: {}, p: [0, 0, 0, 0, 0], e: {}, z: {} });
+  const C_SKIP = ["pdf", "first", "trim", "long", "nogap", "small"], C_BACK = ["fallback", "rest", "head", "lost", "blocks", "lore", "reset", "drop", "guard", "guarddrop", "stuck"];
+  const xClean = (x, row) => { const warm = row.w.t, unread = row.u;
+    if (!x || typeof x !== "object") return null; const o = xNew(); let left = warm, lb = warm, ly = unread;
+    for (const k of C_FIT) { const t = cnt(x.f?.[k]?.[0], left); if (t) { o.f[k] = [t, cnt(x.f[k][1], t)]; left -= t; } }
+    for (let i = 0; i < 4; i++) { o.b[i] = cnt(x.b?.[i], lb); lb -= o.b[i]; }
+    for (const k of C_UNREAD) { const n = cnt(x.y?.[k], ly); if (n) { o.y[k] = n; ly -= n; } }
+    let le = row.t - warm; for (const k of C_SKIP) { const t = cnt(x.e?.[k]?.[0], le); if (t) { o.e[k] = [t, cnt(x.e[k][1], t)]; le -= t; } }
+    for (const k of C_BACK) { const t = cnt(x.z?.[k]?.[0], row.t); if (t) o.z[k] = [t, cnt(x.z[k][1], t)]; }
+    const pt = cnt(x.p?.[0], warm); if (pt) { const pi = cnt(x.p[1], row.w.i); o.p = [pt, pi, cnt(x.p[2], pi), cnt(x.p[3], Math.min(pi, row.w.c)), cnt(x.p[4], Math.min(pt, row.w.m))]; }
+    return JSON.stringify(o) === JSON.stringify(xNew()) ? null : o;
+  };
+  const xAdd = (a, b) => { for (const g of ["f", "e", "z"]) for (const [k, [t, m]] of Object.entries(b[g])) { const f = (a[g][k] ??= [0, 0]); f[0] += t; f[1] += m; } for (const g of ["b", "p"]) b[g].forEach((n, i) => { a[g][i] += n; }); for (const [k, n] of Object.entries(b.y)) a.y[k] = (a.y[k] ?? 0) + n; };
   const cNew = () => ({ t: 0, i: 0, c: 0, w: { t: 0, i: 0, c: 0, m: 0 }, v: {}, r: { t: 0, i: 0, c: 0 }, d: 0, u: 0, ids: [] });
-  const cAdd = (a, b) => { for (const k of ["t", "i", "c"]) { a[k] += b[k]; a.w[k] += b.w[k]; a.r[k] += b.r[k]; } a.w.m += b.w.m; a.d += b.d; a.u += b.u; for (const [k, n] of Object.entries(b.v)) a.v[k] = (a.v[k] ?? 0) + n; };
+  const cAdd = (a, b) => { for (const k of ["t", "i", "c"]) { a[k] += b[k]; a.w[k] += b.w[k]; a.r[k] += b.r[k]; } a.w.m += b.w.m; a.d += b.d; a.u += b.u; for (const [k, n] of Object.entries(b.v)) a.v[k] = (a.v[k] ?? 0) + n; if (b.x) xAdd(a.x ??= xNew(), b.x); };
   const SHAPE = [{ sys: "시스템 글", front: "맨 앞", early: "앞쪽", mid: "중간", tail: "끝쪽", none: "안 깨짐" }, { system: "system", user: "내 말", assistant: "AI 응답", none: "-" }, { swap: "칸이 바뀜", shorter: "짧아짐", longer: "길어짐", edited: "고쳐짐", same: "글은 같음" },
     { dusk: "Dusk 글", wiki: "위키", tag: "태그", sys: "system: 글", empty: "빈 줄", text: "일반 글", none: "-" }, { none: "-", still: "같은 자리", step: "조금씩 뒤로", jump: "멀리 뒤로", back: "앞으로" }, { c0: "50칸 미만", c50: "50칸 이상", c150: "150칸 이상", c400: "400칸 이상" }];
   const shapeOk = (k) => { const p = k.split("."); return p.length === SHAPE.length && p.every((x, i) => Object.hasOwn(SHAPE[i], x)); };
@@ -299,7 +313,7 @@ function createHub(cfg) {
       if (!x || !C_MV.test(String(x.mv)) || !C_MODEL.has(x.model) || !C_ROUTE.has(x.route)) continue;
       const s = cSum(x, left), w = cSum(x.w, s.t), r = cSum(x.r, w.t), v = {}; w.m = cnt(x.w?.m, w.t); let m = w.m;
       for (const [k, c] of Object.entries(x.v && typeof x.v === "object" ? x.v : {})) if (C_WHY.has(k)) { const q = cnt(c, m); if (q) { v[k] = q; m -= q; } }
-      const row = { ...s, w, r, v, d: cnt(x.d, s.t), u: cnt(x.u, 200) }; if (!row.t && !row.u) continue;
+      const row = { ...s, w, r, v, d: cnt(x.d, s.t), u: cnt(x.u, 200) }; const xx = xClean(x.x, row); if (xx) row.x = xx; if (!row.t && !row.u) continue;
       left -= s.t; n++; const k = `${x.mv}|${x.model}|${x.route}`, a = (day[k] ??= cNew()); cAdd(a, row); if (!a.ids.includes(id)) a.ids.push(id);
     }
     // 0.8.0 깨진 모양: 정해진 이름만. 처음 보는 모양이 두 번 이상 쌓이면 디스코드로 한 번 알린다
@@ -874,11 +888,17 @@ $$("[data-i]").forEach(el=>el.onclick=()=>openIssue(+el.dataset.i));const d=$("#
 /* ── 캐시 ── */
 let cDays=+(localStorage.getItem("hub.cdays")||14);
 const WHY={gen4tail:"직전 요청과 안 이어짐",gen4sys:"대화 뒤 지침 글",packed:"대화가 한 칸으로 합쳐짐",text:"앞부분이 일찍 바뀜",hoist:"앞으로 모인 글이 바뀜",provider:"제공자가 바뀜",config:"설정이 바뀜",shape:"대화 칸 수가 크게 바뀜",model:"서버 쪽 추정",time:"시간이 지남",cold:"시간이 지남",older:"더 전 요청의 캐시",first:"비교할 요청 없음",explicit:"명시적 캐시",ok:"일부만 이어짐",none:"이유 모름"};
+const FITN={append:"이어붙이기",fit:"캐시 맞춤만",idle:"적용 안 됨",off:"꺼 둠"},UNR={plugin:"플러그인",denied:"권한 꺼짐",gone:"기록 밀림",other:"기타"},SKP={pdf:"PDF",first:"첫 두 턴",trim:"옛 대화 잘림",long:"5분 넘게 쉼",nogap:"간격 모름",small:"짧은 요청"},BCK={fallback:"원래 순서로 돌아감",rest:"오래 쉬어 새로 시작",head:"첫 대화가 바뀜",lost:"지난 말을 못 찾음",blocks:"기억 글 한도",lore:"로어북 글 한도",reset:"그 밖의 새로 시작",drop:"지난 턴 글을 뺌",guard:"안전장치가 글을 고침",guarddrop:"안전장치가 글을 뺌",stuck:"뒤쪽 지침을 못 옮김"};
+const two=(o,N)=>chips(Object.entries(o||{}).map(([k,[t,m]])=>(N[k]||k)+" "+m+"/"+t));
+const moreTable=(rows,td)=>{const L=rows.filter(r=>r.x);if(!L.length)return"";const c=(v)=>"<td "+td+">"+v+"</td>",pc=(a,b)=>b?Math.round(a/b*100)+"%":"-";
+return'<section class="glass card"><h2>자세한 항목 <small>따로 동의한 사람만</small></h2><p class="desc">숫자는 깨진 턴/전체 턴이에요. ‘가능했던 적중률’은 앞 요청과 같아서 캐시될 수 있었던 비율이라, 실제보다 훨씬 높으면 글 말고 다른 원인을 봐야 해요. Gemini 4는 거의 통째로 이어져야 해서 이 값보다 낮게 나올 수 있어요.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:1000px"><thead><tr>'+["장기기억","모델","연결","캐싱 상태","적중률 구간 (~30/~60/~85/85+)","가능했던 → 실제 적중률","75% 같은데 깨짐","평가에서 빠진 이유","캐싱이 물러난 이유","못 읽은 이유"].map(k=>'<th style="padding:8px 10px;text-align:left;color:var(--mute);font-weight:600">'+k+"</th>").join("")+"</tr></thead><tbody>"+
+L.map(r=>{const x=r.x,p=x.p;return"<tr>"+["v"+esc(r.mv),esc(r.model),esc(r.route),two(x.f,FITN),x.b.some(Boolean)?x.b.join(" / "):"-",p[0]?pc(p[2],p[1])+" → "+pc(p[3],p[1]):"-",p[0]?p[4]+"/"+p[0]:"-",two(x.e,SKP),two(x.z,BCK),chips(Object.entries(x.y).map(([k,n])=>(UNR[k]||k)+" "+n))].map(c).join("")+"</tr>"}).join("")+"</tbody></table></div></section>"};
+const chips=(a)=>a.map(t=>'<span class="chip">'+esc(t)+"</span>").join(" ")||"-";
 const cp=(o)=>o.i?Math.round(o.c/o.i*100):null,cpt=(o)=>{const p=cp(o);return p==null?"-":'<b class="'+(p>=60?"good":p>=30?"mid":"bad")+'">'+p+'%</b>'};
 async function drawCache(){const x=await api("cache?days="+cDays);if(tab!=="cache")return;const td='style="padding:8px 10px;border-top:1px solid var(--line);text-align:left;vertical-align:top"';
 $("#main").innerHTML='<section class="glass card"><h2>캐시 통계 <small>보내기를 켠 '+x.users+'명</small><span class="sp"></span><span class="seg" id="cday">'+[7,14,30,90].map(d=>'<button data-v="'+d+'" class="'+(cDays===d?"on":"")+'">'+d+'일</button>').join("")+'</span></h2><p class="desc">동의한 사람만 모여 전체 사용자 평균은 아니에요. ‘이어져야 할 턴’은 세 번째 요청부터, 앞 턴과 5분 안, 5천 토큰 이상인 턴이에요. 깨짐은 그중 30% 미만만 캐시된 턴이에요. 사람이 적은 줄은 한 사람 사정일 수 있어요.</p>'+
 (x.rows.length?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:820px"><thead><tr>'+["장기기억","모델","연결","사람","턴","이어져야 할 턴 적중률","깨짐","깨진 이유","되살린 턴 적중률","못 읽음"].map(k=>'<th style="padding:8px 10px;text-align:left;color:var(--mute);font-weight:600">'+k+'</th>').join("")+'</tr></thead><tbody>'+
-x.rows.map(r=>'<tr>'+["v"+esc(r.mv),esc(r.model),esc(r.route),r.users,r.t,cpt(r.w),r.w.t?r.w.m+"/"+r.w.t:"-",Object.entries(r.v).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>'<span class="chip" title="'+esc(k)+'">'+esc(WHY[k]||k)+" "+n+"</span>").join(" ")||"-",r.r.t?cpt(r.r)+" ("+r.r.t+"턴)":"-",r.u||"-"].map(v=>"<td "+td+">"+v+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>":'<div class="empty">아직 모인 통계가 없어요. 사용자가 보내기를 켜고 하루가 지나면 들어와요.</div>')+"</section>"+
+x.rows.map(r=>'<tr>'+["v"+esc(r.mv),esc(r.model),esc(r.route),r.users,r.t,cpt(r.w),r.w.t?r.w.m+"/"+r.w.t:"-",Object.entries(r.v).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>'<span class="chip" title="'+esc(k)+'">'+esc(WHY[k]||k)+" "+n+"</span>").join(" ")||"-",r.r.t?cpt(r.r)+" ("+r.r.t+"턴)":"-",r.u||"-"].map(v=>"<td "+td+">"+v+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>":'<div class="empty">아직 모인 통계가 없어요. 사용자가 보내기를 켜고 하루가 지나면 들어와요.</div>')+"</section>"+moreTable(x.rows,td)+
 '<section class="glass card"><h2>깨진 모양 <small>새로 나타난 순</small></h2><p class="desc">모양까지 보내기로 한 사람만 모여요. 횟수는 처음 본 뒤로 쌓인 값이에요.</p>'+((x.shapes||[]).length?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:620px"><thead><tr>'+["모양","횟수","사람","장기기억","처음 본 날"].map(k=>'<th style="padding:8px 10px;text-align:left;color:var(--mute);font-weight:600">'+k+"</th>").join("")+"</tr></thead><tbody>"+x.shapes.map(r=>"<tr>"+[esc(r.text),r.n,r.users,"v"+esc(r.mv),new Date(r.first).toLocaleDateString("ko-KR")].map(v=>"<td "+td+">"+v+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>":'<div class="empty">아직 모인 모양이 없어요.</div>')+"</section>";
 $("#cday").onclick=(e)=>{const v=e.target.closest("button")?.dataset.v;if(v){cDays=+v;localStorage.setItem("hub.cdays",v);drawCache()}}}
 
