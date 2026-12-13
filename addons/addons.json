@@ -112,7 +112,7 @@
       "id": "memory",
       "name": "장기기억·관계도",
       "category": "memory",
-      "version": "1.4.1",
+      "version": "1.4.2",
       "minCore": "2.4.24",
       "hooks": true,
       "desc": "응답마다 인물별 기억을 쌓아 다음 응답에 넣고, 리수폿 인물 위키·인물 관계도·회귀·호감도 HUD를 써요. 기억 데이터는 애드온을 지워도 남아요.",
@@ -139,8 +139,24 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "6046fda82d35c1b112ac46030fd8308053e5aef6897052c3ccff4f032159e03f",
-      "size": 2877532
+      "sha256": "3e4d8036bbecc45086c4576ea037ebc0f85cd11d4f8446659f6a02f7454b892d",
+      "size": 2879282
+    },
+    {
+      "id": "cache",
+      "name": "캐싱",
+      "category": "memory",
+      "version": "0.1.0",
+      "minCore": "2.4.24",
+      "hooks": true,
+      "requires": [
+        "memory"
+      ],
+      "desc": "지난 요청과 이어지게 보내 캐시가 덜 깨지게 하고, 응답 아래 ⚡ 상자에 캐시와 비용을 보여 줘요. 장기기억에 든 캐싱 대신 이 애드온이 맡아서, 캐싱만 따로 업데이트하거나 끌 수 있어요. 끄면 장기기억에 든 캐싱으로 돌아가요.",
+      "notes": [],
+      "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/cache.js",
+      "sha256": "ca1ab88244a7d7134f203dea904bc32336a8ae04c4d8d58e3894fc8b2cb76283",
+      "size": 118543
     },
     {
       "id": "cards",

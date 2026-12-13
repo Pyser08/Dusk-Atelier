@@ -52,6 +52,7 @@ export function wikiBeforeChat(messages) {
   return c >= 0 && w < c;
 }
 export function createGemTail(api, { now = () => Date.now(), onSent = null, log = () => {}, pdfMaker = null, onStuck = null, guard = true } = {}) {   // guard: 비교 시험용(끄면 보내기 직전 검사 없음)
+  let handed = new Map();   // 12-13 엔진을 갈아 끼울 때 앞 엔진이 넘겨준 보내기 직전 검사 기록(메모리에만 있어 안 넘기면 한 번 깨진다)
   const chats = new Map(); let allowed = null, asking = null, busy = null, fit = true;   // fit: 비교 시험용 스위치(끄면 글을 전혀 바꾸지 않고 재기만 한다)
   // 12-01 사용자 결정: 일반 연결도 켠다(OpenRouter가 system을 앞으로 모으는 정황·토글 로어북·Gemini 4 이어붙이기·캐시 상자). 요청 기록 API만 있으면
   const usable = () => typeof api?.getFetchLogs === "function";
@@ -177,7 +178,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       if (append && appendModel(st, noPdf)) { const coldReset = cold && st.ledger?.order?.length > 0; if (coldReset || !st.ledger) { const o = st.ledger; st.ledger = createLedger(); if (o) Object.assign(st.ledger, { statics: o.statics, runs: o.runs, moved: o.moved, demote: o.demote, after: o.after }); } st.savedAt = 0; st.ledger.known = knownFixed(bot); const a = appendLedger(r.messages, st.ledger, { cells: cellsFor(st), liftPost, fixedFront, cellDiff }); if (fixedFront) learnFixed(st, bot); st.appendInfo = { on: true, reset: a.reset || coldReset, why: coldReset ? `${Math.round((now() - last) / 60e3)}분 쉬어 캐시가 사라졌을 때라 새로 시작` : a.why ?? "", blocks: st.ledger.order.length, diff: st.ledger.diffed || 0, packed: packedChat(list, chat), lift: st.liftWhy, ...(st.roleBack ? { roleBack: st.roleBack } : {}), ...(st.revive?.n || st.revive?.ai ? { revive: st.revive.n, reviveAi: st.revive.ai, ...(st.revive.began ? { reviveNew: 1 } : {}) } : {}), ...(st.revive?.drop ? { reviveDrop: st.revive.drop } : {}), ...(a.postStuck ? { postStuck: a.postStuck } : {}), ...(a.left?.length ? { left: a.left } : {}) };
         if (a.postStuck && !st.postWarned) { st.postWarned = true; onStuck?.(key, a.postStuck); }
         if (!guard) return a.messages;
-        const v = guardSend(a.messages, chat, st.guard ??= createGuard(), { pass: cold || !!st.revive?.drop }); if (v.n) st.appendInfo.guard = v.n; if (v.drop) st.appendInfo.guardDrop = v.drop; return v.messages; }
+        const v = guardSend(a.messages, chat, st.guard ??= handed.get(key) ?? createGuard(), { pass: cold || !!st.revive?.drop }); if (v.n) st.appendInfo.guard = v.n; if (v.drop) st.appendInfo.guardDrop = v.drop; return v.messages; }
       st.guard = null;
       st.appendInfo = { on: false, lift: st.liftWhy, why: !append ? "설정 꺼짐" : !appendModel(st, noPdf) ? `모델 ${String(modelOf(st) ?? "?").slice(0, 40)}${st.viaPlugin ? "(플러그인)" : ""}${noPdf ? "" : "·PDF"}` : "" }; return r.messages; };   // 12-12 #161: 캐시 맞춤은 켰는데 이어붙이기가 꺼진 이유(설정·모델 판정)
   }
@@ -337,5 +338,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       return out;
     } catch (e) { log("캐시 토큰 읽기 실패", e?.message ?? e); return null; }
   }
-  return { setFit(v) { fit = v !== false; }, fitOn: () => fit, viaPlugin: (key) => !!chats.get(key)?.viaPlugin, geminiFor(key, chat) { const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); fromMsg(st, chat); return (st.gemini === true || (st.viaPlugin && isGeminiName(st.logModel))) && !fellBack(st); }, pdfOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && st.pdfInfo?.used ? st.pdfInfo : null; }, pdfOffOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && !st.pdfInfo?.used && st.pdfInfo?.off ? String(st.pdfInfo.off) : ""; }, ready, apply, track, read, setOnSent(f) { onSent = f; }, denied: () => allowed === false };
+  const handOver = () => new Map([...chats].filter(([, st]) => st.guard).map(([k, st]) => [k, st.guard]));
+  const takeOver = (m) => { handed = new Map([...(m instanceof Map ? m : [])].filter(([, g]) => g?.last instanceof Map && g.held instanceof Set)); };
+  return { handOver, takeOver, setFit(v) { fit = v !== false; }, fitOn: () => fit, viaPlugin: (key) => !!chats.get(key)?.viaPlugin, geminiFor(key, chat) { const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); fromMsg(st, chat); return (st.gemini === true || (st.viaPlugin && isGeminiName(st.logModel))) && !fellBack(st); }, pdfOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && st.pdfInfo?.used ? st.pdfInfo : null; }, pdfOffOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && !st.pdfInfo?.used && st.pdfInfo?.off ? String(st.pdfInfo.off) : ""; }, ready, apply, track, read, setOnSent(f) { onSent = f; }, denied: () => allowed === false };
 }

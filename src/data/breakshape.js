@@ -15,6 +15,6 @@ export function breakShape(r, d, before = null) {
 }
 // recs: [{ at, mv, shape }] → [{ mv, k, n }]
 export function shapeRows(recs) {
-  const m = new Map(); for (const r of recs) { if (!r?.shape) continue; const mv = /^\d+(\.\d+){1,3}$/.test(String(r.mv ?? "")) ? String(r.mv) : "?", id = `${mv}|${r.shape}`; m.set(id, (m.get(id) ?? 0) + 1); }
+  const m = new Map(); for (const r of recs) { if (!r?.shape) continue; const mv = /^\d+(\.\d+){1,3}(\+\d+(\.\d+){1,3})?$/.test(String(r.mv ?? "")) ? String(r.mv) : "?", id = `${mv}|${r.shape}`; m.set(id, (m.get(id) ?? 0) + 1); }
   return [...m].map(([id, n]) => ({ mv: id.split("|")[0], k: id.split("|")[1], n })).sort((a, b) => b.n - a.n).slice(0, 20);
 }

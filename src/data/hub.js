@@ -184,7 +184,7 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
     await setShape(on); if (on && (await cacheAnswer()) === "on") return;
     await set(CACHE_ID, on ? uuid() : ""); await set(CACHE_LAST, on ? String(Date.now()) : ""); await set(CACHE_KEY, on ? "on" : "off");
   }
-  const cacheBody = (id, from, to, shapes = false, since = 0) => { const k = shapes && typeof globalThis.__duskCacheShapes === "function" ? globalThis.__duskCacheShapes(Math.max(from, since)) : []; return { s: 1, id, from, to, rows: cacheReady() ? globalThis.__duskCacheStats(from).slice(0, 40) : [], ...(k.length ? { shapes: k.slice(0, 20) } : {}) }; };
+  const cacheBody = (id, from, to, shapes = false, since = 0) => { const k = shapes && typeof globalThis.__duskCacheShapes === "function" ? globalThis.__duskCacheShapes(Math.max(from, since)) : []; return { s: 1, id, from, to, rows: cacheReady() ? globalThis.__duskCacheStats(from).slice(0, 40).map((r) => (shapes ? r : { ...r, mv: String(r.mv).split("+")[0] })) : [], ...(k.length ? { shapes: k.slice(0, 20) } : {}) }; };
   // 보낼 내용 보기: 실제로 나가는 것과 같은 모양(켜기 전이면 지금까지의 기록으로 보여 주는 예시)
   async function previewCacheStats() { const on = (await cacheAnswer()) === "on"; return cacheBody(on ? await get(CACHE_ID) : "(켜면 새로 만드는 무작위 ID)", on ? Number(await get(CACHE_LAST)) || 0 : 0, Date.now(), (await shapeAnswer()) !== "off"); }
   let cacheBusy = false;
