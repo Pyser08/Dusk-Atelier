@@ -23,7 +23,8 @@ export async function run(sc) {
     getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => cur, getCharacterFromIndex: async () => char, getChatFromIndex: async (ci, ti) => chats[ti] ?? chat,
     addRisuReplacer: async (n, f) => { api.rep = f; } }; return api; };
   if (sc.seedVolPreset) kv.set("dusk-cache-volatile", JSON.stringify({ c: [headKey("PRESET 시스템 프롬프트 " + "규칙 ".repeat(400))] }));
-  let api = mkApi(), store = createMemoryStore(api), inj = createMemoryInjector(api, { store }); await inj.start(); inj.setFinal(true); if (sc.fitOff) inj.gemTail.setFit(false);
+  let hang = false; const slow = sc.slow ? { composeWait: 40, storyNow: () => (hang ? new Promise(() => {}) : null) } : {};   // 12-13 ev.slow: 그 턴은 기억 블록 만들기가 시간 초과
+  let api = mkApi(), store = createMemoryStore(api), inj = createMemoryInjector(api, { store, ...slow }); await inj.start(); inj.setFinal(true); if (sc.fitOff) inj.gemTail.setFit(false);
   const stuck = []; inj.gemTail.setOnSent((x) => { if (x.append?.postStuck) stuck.push(x.n); if (x.append) stuck.offWhy = !x.append.on && x.append.why ? x.append.why : undefined; });
   await store.updateIndex((i) => { Object.assign(i.settings.inject, { trimOld: !sc.trimOff, trimLimit: sc.limit ?? 120000, geminiPdf: !!sc.pdf, appendCache: sc.append !== false, liftPost: sc.liftPost === true, fixedFront: sc.fixedFront !== false, ...(sc.inject ?? {}), ...(sc.injPos ? { position: sc.injPos } : {}) }); });
   const view = (list) => { const L = list.map((m) => `${m.role}:${typeof m.content === "string" ? m.content : JSON.stringify(m.content)}`); if (!sc.hoist) return L.join("\n§\n"); return "SYS:" + list.filter((m) => m.role === "system").map((m) => m.content).join("\n") + "\n§\n" + L.filter((x) => !x.startsWith("system:")).join("\n§\n"); };
@@ -32,8 +33,9 @@ export async function run(sc) {
     const ev = sc.at?.[turn] ?? {};
     if (sc.alt) { prevs[cur] = prev; prevPcts[cur] = prevPct; cur = turn % 2; chat = chats[cur]; prev = prevs[cur]; prevPct = prevPcts[cur]; }
     if (ev.reload) { await new Promise((r) => setTimeout(r, 1000));   // 저장(0.6~0.8초 뒤)이 끝난 뒤 새로고침
-      api = mkApi(); store = createMemoryStore(api); inj = createMemoryInjector(api, { store }); await inj.start(); inj.setFinal(true); }
+      api = mkApi(); store = createMemoryStore(api); inj = createMemoryInjector(api, { store, ...slow }); await inj.start(); inj.setFinal(true); }
     if (ev.newChat) { cur = 1; chat = chats[1]; prev = null; prevPct = null; await new Promise((r) => setTimeout(r, 700)); }   // 12-12 새 채팅으로 옮김(저장 지문 시험)
+    hang = !!ev.slow;
     if (ev.gapMin) now += ev.gapMin * 60e3;
     if (ev.editOld != null) chat.message[ev.editOld] = { ...chat.message[ev.editOld], data: chat.message[ev.editOld].data + " (고침)" };
     if (ev.deleteLast) chat.message.splice(-2, 2);

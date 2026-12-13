@@ -99,7 +99,7 @@ export function endsModel(list) {
   }
   return last === "model";
 }
-export function createMemoryInjector(api, { store, prep = null, storyNow = null, onRequest = null, embedder = null, rerank = null, log = (...a) => console.log("[Dusk 기억]", ...a) } = {}) {
+export function createMemoryInjector(api, { store, prep = null, storyNow = null, onRequest = null, embedder = null, rerank = null, composeWait = 12000, log = (...a) => console.log("[Dusk 기억]", ...a) } = {}) {
   let last = null, mode = "none";
   const tailOpts = { log, onStuck: (key, tok) => logEvent({ kind: "info", area: "Gemini 캐시", title: `내 말 뒤에 매 턴 바뀌는 큰 글(약 ${tok.toLocaleString()}토큰)이 있어 Gemini 4 캐시가 매 턴 안 맞아요`, detail: { 고치기: "장기 기억 홈 옵션의 ‘Gemini 4: 내 말 뒤 바뀌는 글 앞으로’를 켜거나, 프리셋에서 그 로어북을 내 말 앞(깊이 1 이상)으로 옮겨 주세요", 채팅: key } }) };   // 11-30 RisuBard 모델 프리셋 Gemini 캐시 맞춤
   const makeTail = (f) => { const t = f(api, { ...tailOpts, onError: (e) => { if (t === gemTail) self.onTailError?.(e); } }); return t; }; let gemTail = makeTail(createGemTail);   // 12-13 캐싱 애드온이 켜지면 useTail로 갈아 끼운다(data/cacheslot.js)
@@ -329,8 +329,11 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       messages = trimAll(messages);   // 12-10 캐시: 위키 훅은 대부분의 턴에 모든 글을 trim하는데 건너뛰는 턴(리수폿 중지·설정 변경 감지 등)엔 그대로 → 글 끝 공백이 턴마다 달라 대화 전체가 깨지고, 짧은 프리셋 칸은 '매 턴 바뀌는 글'로 배워 끝으로 옮겨졌다. 늘 똑같이 정리한다   // 12-10: 다시 불린 요청에 지난번 줄거리 블록이 남아 있으면 빼고 새로(두 번 들어가 요청이 달라졌다)
       const cur = await current(); if (!cur) return messages;
       // 2.2.29: 기억 블록 만들기가 오래 걸리면(저장소가 바쁨 등) 기다리지 않고 원래 요청을 보낸다 — 메인 요청이 안 나가 멈춘 듯 보이던 문제
-      const c = await Promise.race([compose(cur, { focus, wikiTail: tail }), new Promise((r) => setTimeout(() => r({ reason: "timeout" }), 12000))]);
-      if (c?.reason === "timeout") log("기억 블록 만들기가 늦어 이번 요청은 기억 없이 보냈어요");
+      let c = await Promise.race([compose(cur, { focus, wikiTail: tail }), new Promise((r) => setTimeout(() => r({ reason: "timeout" }), composeWait))]);
+      // 12-13 캐시: 늦은 턴에 기억 없이 보내면 잘라 둔 옛 대화까지 통째로 다시 들어가 그 턴과 다음 턴이 깨졌다 → 직전에 보낸 기억 블록을 다시 써서 자른 자리도 지킨다. 쓸 게 없으면 예전대로 옛 대화를 전부 보낸다
+      { const lk = `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`;
+        if (c?.reason === "timeout") { const g = reuseBlock(lk, cur.chat); if (g) { c = g; log("기억 블록 만들기가 늦어 직전 기억 블록을 다시 썼어요"); logEvent({ area: "기억 넣기", title: "기억 만들기가 늦어 직전 기억 블록을 다시 썼어요" }); } else log("기억 블록 만들기가 늦어 이번 요청은 기억 없이 보냈어요"); }
+        else if (c?.text) keepBlock(lk, cur.chat, c); else lastBlock.delete(lk); }
       try { Promise.resolve(onRequest?.()).catch(() => {}); } catch { /* 요청을 막지 않는다 */ }
       if (!c?.text) { try { noteTrim({ on: c?.trim ? 1 : 0, skip: String(c?.reason || "empty").slice(0, 30), ol: outLenNow() }); } catch { /* 진단만 */ }
         last = { at: Date.now(), injected: false, manifest: c?.manifest ?? null, reason: c?.reason ?? "" }; return fitLast("track", messages, cur); }
@@ -404,6 +407,16 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   let olMemo = { at: -Infinity, on: null };   // 출력량 다짐(코어, 키 dusk.ui.outLen) 켬 여부 — 30초 기억
   const outLenNow = () => { if (Date.now() - olMemo.at >= 30e3) { olMemo = { ...olMemo, at: Date.now() }; (async () => { try { const raw = await api.pluginStorage?.getItem?.("dusk.ui.outLen"), v = typeof raw === "string" ? JSON.parse(raw) : raw; olMemo = { at: Date.now(), on: !!v?.on }; } catch { /* 모름 */ } })(); } return olMemo.on; };   // 요청을 기다리게 하지 않는다(처음 한 번은 null)
   const risuMaxOf = (msgs) => { for (let i = msgs.length - 1; i >= 0; i--) { const g = msgs[i]?.generationInfo; if (g && Number.isFinite(Number(g.maxContext)) && Number(g.maxContext) > 0) return Number(g.maxContext); } return null; };
+  // 직전에 보낸 기억 블록(메모리에만, 채팅별). 그 뒤로 지난 대화를 지우거나 고쳤으면 안 쓰고, 다시 쓴 채로 REUSE_TURNS턴이 지나면 멈춘다(기억이 계속 낡지 않게)
+  const lastBlock = new Map(), REUSE_TURNS = 2;
+  const marksOf = (chat) => (chat?.message ?? []).map((m) => { const t = String(m?.data ?? ""); let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return `${m?.chatId ?? ""}:${m?.disabled ?? ""}:${t.length}:${h}`; });
+  const keepBlock = (key, chat, c) => { lastBlock.delete(key); lastBlock.set(key, { c, marks: marksOf(chat), turns: new Set() }); cap30(lastBlock); };
+  function reuseBlock(key, chat) {
+    const g = lastBlock.get(key); if (!g) return null; const now = marksOf(chat);
+    if (now.length < g.marks.length || g.marks.some((x, i) => x !== now[i])) { lastBlock.delete(key); return null; }
+    const turn = (chat?.message ?? []).filter(isUserMessage).length; if (!g.turns.has(turn) && g.turns.size >= REUSE_TURNS) return null;
+    g.turns.add(turn); return g.c;
+  }
   const heldUntil = new Map(), learnedLim = new Map(), storyMemo = new Map(), phWarned = new Set();   // 주입기마다(채팅별) 잘라 둔 경계·리스가 정한 한도·줄거리
   // 12-10 경계는 지난 턴에 따라 정해져서(새로 계산하면 다른 자리) 새로고침·앱 재시작(포켓리스 백그라운드) 뒤 처음부터 다시 재면 경계가 옮겨져
   // 그 턴 캐시가 통째로 깨졌다 → 채팅별 경계를 저장해 둔다(최근 30개 채팅). 줄거리 블록도 같이: 새로 만들면 그사이 바뀐 장면 요약(고치기·정리)이 들어가
