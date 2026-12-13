@@ -2,7 +2,7 @@
 // 요청을 막지 않는다: 확인은 최대 1.5초만 기다리고, 권한 창은 요청 길에서 기다리지 않는다. 거절·실패면 요청 그대로.
 import { splitLore } from "../engine/loresplit.js";
 import { unpack, repack } from "../engine/unpack.js";
-import { splitLast } from "../engine/lastsplit.js";
+import { splitLast, learnTemp, splitTemp, tempFromJSON } from "../engine/lastsplit.js";
 import { shiftFront, placeFront, talkRange, frontsToJSON, frontsFromJSON } from "../engine/frontcells.js";
 import { parseRequest, diffParsed, diffHoisted, layoutOf } from "../engine/reqdiff.js";
 import { breakMap } from "../engine/cachebreak.js";
@@ -124,6 +124,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     st.kept = new Set([...(st.kept ?? []), ...(e.kept ?? [])]);
     if (e.revive && !st.revive) st.revive = { on: e.revive.on === true, run: Number(e.revive.run) || 0, l: Array.isArray(e.revive.l) ? e.revive.l : null, turn: e.revive.turn ?? "", ...(Number.isInteger(e.revive.since) ? { since: e.revive.since } : {}), held: heldFromJSON(e.revive.held, m), gone: new Set(Array.isArray(e.revive.gone) ? e.revive.gone : []) };
     if (e.guard) st.savedGuard = e.guard;
+    if (e.temp && !st.temp) st.temp = { id: null, text: "", marks: tempFromJSON(e.temp) };
     if (e.front && !st.front) st.front = frontsFromJSON(e.front) ?? undefined;
     if (e.drift && !st.drift) st.drift = driftFromJSON(e.drift);
     if (e.ledger && !st.ledger) { st.ledger = ledgerFromJSON(e.ledger) ?? undefined; st.savedAt = Number(e.at) || 0; }
@@ -136,7 +137,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       try {
         const all = await loadSaved(); delete all[key];
         const pack = packSent(st.sentMap ?? new Map(), st.kept, st.base, { recent: st.revive?.on ? 24 : 8, plain: !!(st.revive?.on || st.revive?.run) });   // 되살리기(#169)는 글 통째가 필요하다
-        all[key] = { at: now(), gemini: st.gemini, native: st.native ?? null, router: st.router ?? null, model: st.model ?? "", ...(st.pdfBlocked ? { pdfBlocked: 1, pdfModel: st.model ?? "", pdfBlockedAt: st.pdfBlockedAt ?? now(), pdfBlockWhy: st.pdfBlockWhy ?? "" } : {}), ledger: st.ledger ? ledgerToJSON(st.ledger) : null, drift: driftToJSON(st.drift), ...(frontsToJSON(st.front) ? { front: frontsToJSON(st.front) } : {}), ...(st.guard ? { guard: guardToJSON(st.guard, st.guardChat) } : {}), ...(st.revive?.on || st.revive?.run ? { revive: { on: st.revive.on, run: st.revive.run, l: st.revive.l, turn: st.revive.turn, since: st.revive.since ?? BATCH, held: heldToJSON(st.revive.held), gone: [...(st.revive.gone ?? [])] } } : {}), sent: pack.full, cuts: pack.cuts, kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
+        all[key] = { at: now(), gemini: st.gemini, native: st.native ?? null, router: st.router ?? null, model: st.model ?? "", ...(st.pdfBlocked ? { pdfBlocked: 1, pdfModel: st.model ?? "", pdfBlockedAt: st.pdfBlockedAt ?? now(), pdfBlockWhy: st.pdfBlockWhy ?? "" } : {}), ledger: st.ledger ? ledgerToJSON(st.ledger) : null, drift: driftToJSON(st.drift), ...(st.temp?.marks.length ? { temp: st.temp.marks } : {}), ...(frontsToJSON(st.front) ? { front: frontsToJSON(st.front) } : {}), ...(st.guard ? { guard: guardToJSON(st.guard, st.guardChat) } : {}), ...(st.revive?.on || st.revive?.run ? { revive: { on: st.revive.on, run: st.revive.run, l: st.revive.l, turn: st.revive.turn, since: st.revive.since ?? BATCH, held: heldToJSON(st.revive.held), gone: [...(st.revive.gone ?? [])] } } : {}), sent: pack.full, cuts: pack.cuts, kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
         let keys = Object.keys(all).sort((a, b) => (all[a].at ?? 0) - (all[b].at ?? 0)); while (keys.length > SMAX) delete all[keys.shift()];
         let text = JSON.stringify({ v: 1, chats: all });
         for (const k of keys) if (text.length > SCAP && all[k].guard) { all[k] = { ...all[k], guard: null }; text = JSON.stringify({ v: 1, chats: all }); }   // 한도를 넘으면 검사 기록부터(오래된 채팅부터) 버린다 — 이것 때문에 다른 채팅 기록이 빠지지 않게
@@ -182,7 +183,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     const last = st.lastAt || st.savedAt || 0, cold = !!(last && now() - last > COLD_RESET_MS);
     const bot = String(key).split("|")[0];
     st.roleBack = 0; if (fit && append && appendModel(st, noPdf)) { const r = restoreRoles(list, chat); list = r.messages; st.roleBack = r.n; }   // 신고 #174: 리스가 system으로 바꿔 보낸 지난 대화를 원래 말로
-    if (fit && append && appendModel(st, noPdf) && cellsFor(st)) list = splitLast(list, chat).messages;   // 12-13 내 마지막 말에만 붙는 큰 지침(Gemini 4처럼 직전 요청 전체가 이어져야 하는 모델만)
+    if (fit && append && appendModel(st, noPdf) && cellsFor(st)) { learnTemp(chat, st.temp ??= { id: null, text: "", marks: [] }); const t = splitTemp(list, st.temp); list = t.n ? t.messages : splitLast(list, chat).messages; }   // 12-13 내 마지막 말에만 붙는 큰 지침(Gemini 4처럼 직전 요청 전체가 이어져야 하는 모델만)
     if (fit) list = splitLore(list, lore);   // 12-13 동적 로어북: 리스가 프리셋·설명과 한 칸으로 합친 키워드 로어북을 따로 꺼내야 아래에서 알아보고 옮긴다
     st.vol ??= createVolatile(); st.vol.seed(vol?.[bot]); st.sentMap ??= new Map();
     let frontBack = [];   // 12-13 앞 글 속 바뀌는 문단(시각·호감도·Lua 명부 등)과 하이파 요약

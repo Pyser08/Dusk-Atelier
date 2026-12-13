@@ -8,7 +8,7 @@ const rng = (s) => () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffff
 // {{#if {{equal::{{getvar::X}}::v}}}} … {{/if}} 와 변수·이름만 푼다
 export function cbs(t, vars) { let s = String(t).replace(/^@@.*\n?/gm, "").replace(/\{\{getvar:{1,2}([^{}:]+)\}\}/g, (_, k) => vars[k] ?? "null").replace(/\{\{user\}\}/g, "유리아").replace(/\{\{equal::([^{}]*?)::([^{}]*?)\}\}/g, (_, a, b) => (a === b ? "1" : "0"));
   for (let p = ""; p !== s;) { p = s; s = s.replace(/\{\{#if ([^{}]*)\}\}((?:(?!\{\{#if)[\s\S])*?)\{\{\/if\}\}/g, (_, c, b) => (c.trim() === "1" ? b : "")); } return s.trim(); }
-export async function run({ lore, vars, turns = 40, merged = false, fit = true, model = "gemini-4-pro", hoist = false, churn = 0.5, inject = {}, presetLen = 6000, seed = 7, plain = false, edit = null, reloadAt = 0 }) {
+export async function run({ lore, vars, turns = 40, merged = false, fit = true, model = "gemini-4-pro", hoist = false, churn = 0.5, inject = {}, presetLen = 6000, seed = 7, plain = false, edit = null, reloadAt = 0, play = null }) {
   const R = rng(seed), kv = new Map(fit ? [] : [["dusk-cache-fit", "off"]]), logs = [], realNow = Date.now; let now = 1.8e12; Date.now = () => now; const L0 = console.log; console.log = () => {};
   try {
     const real = lore.filter((l) => l.content?.trim() && l.mode !== "folder" && !String(l.key).includes("folder") && (l.alwaysActive || String(l.key).trim()));
@@ -22,9 +22,10 @@ export async function run({ lore, vars, turns = 40, merged = false, fit = true, 
     run.lost = []; run.order = [];
     for (let turn = 1; turn <= turns; turn++) {
       if (reloadAt === turn) { await new Promise((r) => setTimeout(r, 1000)); await inj.stop?.(); store = createMemoryStore(api); inj = createMemoryInjector(api, { store }); await inj.start(); inj.setFinal(true); inj.gemTail.setOnSent((x) => { append = x.append; }); }
-      chat.message.push({ role: "user", data: `나는 ${names(cast[0])}에게 다가가 ${turn}번째 이야기를 꺼낸다.`, chatId: "u" + turn });
+      if (play) { const p = play[turn - 1]; if (!p) break; chat.message = structuredClone(p.msgs); chat.localLore = structuredClone(p.lore ?? []); }   // 봇 Lua를 실제로 돌려 기록한 채팅(원문이 턴마다 바뀐다)
+      else chat.message.push({ role: "user", data: `나는 ${names(cast[0])}에게 다가가 ${turn}번째 이야기를 꺼낸다.`, chatId: "u" + turn });
       const scan = chat.message.slice(-5).map((m) => m.data).join("\n").toLowerCase();
-      const on = real.filter((l) => l.alwaysActive || String(l.key).split(",").map((k) => k.trim().toLowerCase()).filter(Boolean).some((k) => scan.includes(k))).sort((a, b) => b.insertorder - a.insertorder);
+      const on = [...real, ...chat.localLore.filter((l) => l.content?.trim())].filter((l) => l.alwaysActive || String(l.key).split(",").map((k) => k.trim().toLowerCase()).filter(Boolean).some((k) => scan.includes(k))).sort((a, b) => b.insertorder - a.insertorder);
       const main = [], post = []; for (const l of on) { const t = cbs(l.content, vars); if (!t) continue; (/^@@depth 0/m.test(l.content) ? post : main).push({ role: "system", content: t }); }
       const keyed = on.filter((l) => !l.alwaysActive);
       let front = [{ role: "system", content: preset }, { role: "system", content: "봇 설명 " + "설정 문장이 이어진다. ".repeat(120) }, ...main];
@@ -43,6 +44,7 @@ export async function run({ lore, vars, turns = 40, merged = false, fit = true, 
       prev = v;
       logs.unshift({ url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent`, body: JSON.stringify({ contents: out.map((m) => ({ role: m.role, parts: [{ text: m.content }] })) }), response: JSON.stringify({ usageMetadata: { promptTokenCount: all, cachedContentTokenCount: rows.at(-1)?.hit ?? 0 } }), status: 200, timestamp: now + 5 }); logs.splice(20);
       if (R() < churn) { const nx = npcs[Math.floor(R() * npcs.length)]; cast = [...cast.slice(cast.length > 2 ? 1 : 0), nx]; }
+      if (play) { const a = play[turn]?.msgs.findLast((m) => m.role === "char"); if (a) chat.message.push({ ...structuredClone(a), generationInfo: { model } }); now += 60e3; await new Promise((r) => setTimeout(r, 2)); continue; }
       chat.message.push({ role: "char", chatId: "a" + turn, data: Array.from({ length: 22 }, (_, k) => `${turn}장 ${k}번째 문장. ${names(cast[k % cast.length])}은 창밖을 보며 ${k * 7 + turn}번째 생각을 이어 갔다.`).join("\n") + `\n📚Lorebook|${cast.map(names).join(", ")}📚`, generationInfo: { model } }); now += 60e3;
       await new Promise((r) => setTimeout(r, 2));
     }

@@ -25,7 +25,7 @@ export function createLedger({ maxChars = 90000 } = {}) { return { first: null, 
 export const staticKey = (t) => `${hash(String(t))}.${String(t).length}`;
 export const STATIC_MIN = 400, STATIC_RUN = 3, STATIC_FLAP = 2, POST_MIN_TOK = 1500;   // POST_MIN_TOK: 내 말 뒤 칸을 기억할 최소 토큰(Gemini 4가 봐주는 끝 약 2,050에서 내 말 등의 몫을 남김)
 const estTok = (t) => { let n = 0; for (const c of String(t)) n += c.charCodeAt(0) > 0x2e80 ? 1 : 0.28; return n; };   // 대략(한글 1자 ≈ 1토큰)
-const WRAP = /^\s*<\/?[^<>\n]{1,40}>|<\/?[^<>\n]{1,40}>\s*$/;   // 감싸개를 여닫는 태그가 붙은 칸은 옮기면 구조가 깨진다(12-01 실측: </Others Info> Note)
+const WRAP = /^\s*<(?!!--[^<>\n]*(?:START|BEGIN|END)\s*-->)\/?[^<>\n]{1,40}>|<(?!!--[^<>\n]*(?:START|BEGIN|END)\s*-->)\/?[^<>\n]{1,40}>\s*$/;   // Lua 봇 자료의 <!--…START-->·<!--…END--> 주석은 감싸개로 안 본다(12-13, splitTemp). 감싸개를 여닫는 태그가 붙은 칸은 옮기면 구조가 깨진다(12-01 실측: </Others Info> Note)
 // 같은 이름 태그로 열고 닫는 블록(<Rules>…</Rules>) — 통째로 옮겨도 감싸개 구조가 안 깨진다
 const selfWrapped = (t) => /^\s*<([A-Za-z][\w:.-]{0,38})(?:\s[^<>\n]{0,80})?>[\s\S]*<\/\1\s*>\s*$/.test(String(t ?? "")) || balanced(String(t ?? ""));
 // 12-12 #162: <A>…</A> <B>…</B>처럼 여러 블록이 한 칸에 있거나 태그 이름이 한글·띄어쓰기여도, 칸 안에서 연 태그를 모두 닫으면 스스로 닫힌 칸(앞뒤에 글이 있어도 — 소악마 '--- <x>…</x>')
@@ -153,7 +153,7 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
     if (sysCell(m, i)) return sysBig || movedBefore.has(m.content) ? ["", m.content] : null;
     if (!(i > end && i !== lu && m?.role === "user" && typeof m.content === "string" && !isChat(m))) return null;
     if (selfWrapped(m.content)) return m.content.length >= STATIC_MIN ? ["", m.content] : null;   // 12-09: <Rules>…</Rules>처럼 스스로 닫힌 블록은 옮겨도 구조가 안 깨진다
-    const w = m.content.match(/^(\s*<\/?[^<>\n]{1,40}>)([\s\S]*)$/);
+    const w = m.content.match(/^(\s*<(?!!--[^<>\n]*(?:START|BEGIN|END)\s*-->)\/?[^<>\n]{1,40}>)([\s\S]*)$/);
     if (w) { const body = w[2].replace(/^\s+/, ""); return body.length >= STATIC_MIN / 2 && !/<\/?[^<>\n]{1,40}>\s*$/.test(body) ? [w[1].trim(), body] : null; }
     return m.content.length >= STATIC_MIN && !WRAP.test(m.content) ? ["", m.content] : null;
   };
@@ -184,7 +184,7 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
     if (!(i > end && i < lu && m?.role === "user" && typeof m.content === "string" && !isChat(m)) || moveSet.has(i) || tagCell(m) || !m.content.trim()) return null;
     if (!prevAfter || prevAfter.has(m.content)) return null;   // 지난 턴과 같은 칸은 제자리(올리면 지난 턴 자리마다 쌓인다). 첫 턴은 비교할 게 없어 그대로
     if (selfWrapped(m.content)) return ["", m.content];
-    const w = m.content.match(/^(\s*<\/?[^<>\n]{1,40}>)([\s\S]*)$/);
+    const w = m.content.match(/^(\s*<(?!!--[^<>\n]*(?:START|BEGIN|END)\s*-->)\/?[^<>\n]{1,40}>)([\s\S]*)$/);
     if (w) { const body = w[2].replace(/^\s+/, ""); return body && !/<\/?[^<>\n]{1,40}>\s*$/.test(body) ? [w[1].trim(), body] : null; }
     return WRAP.test(m.content) ? null : ["", m.content];
   };

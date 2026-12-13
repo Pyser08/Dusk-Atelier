@@ -19,3 +19,35 @@ export function splitLast(messages, chat) {
   const extra = { role: "user", content: rest.trim() }, mine = { ...m, content: part.trim() };
   return { messages: [...list.slice(0, i), ...(pre ? [mine, extra] : [extra, mine]), ...list.slice(i + 1)], n: 1 };
 }
+
+// 12-13 Lua 봇: 내 말 '채팅 원문'에 이번 턴 자료(<!--…START--> … <!--…END-->)를 써넣었다가 다음 턴에 원문에서 지운다. 원문에 들어 있어 위 방법으로는 못 가린다
+// → ① 여닫는 주석 짝이 있으면 바로 ② 없으면 지난번에 지워진 덩어리의 첫 줄·끝 줄 지문을 배워 다음부터, 칸의 맨 앞이나 맨 뒤에 붙은 덩어리만 옆 칸으로 나눈다
+// T = { id, text: 직전에 본 내 말 원문(메모리에만), marks: [[첫 줄 지문, 끝 줄 지문]] }
+export const TEMP_MIN = 300, MARKS = 12;
+const hash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+const lines = (t) => t.split("\n").map((l) => l.trim()).filter(Boolean);
+const PAIR = /^<!--\s*([^<>\n]{0,60}?)(?:START|BEGIN)\s*-->[\s\S]*?<!--\s*\1END\s*-->/i, PAIR_END = /<!--\s*([^<>\n]{0,60}?)(?:START|BEGIN)\s*-->(?:(?!<!--)[\s\S])*<!--\s*\1END\s*-->$/i;
+export function learnTemp(chat, T) {
+  const all = Array.isArray(chat?.message) ? chat.message : [], was = T.id && all.find((m) => m?.chatId === T.id), now = was ? String(was.data ?? "").trim() : null;
+  if (now && T.text && now !== T.text && now.length < T.text.length) {
+    const gone = T.text.endsWith(now) ? T.text.slice(0, -now.length) : T.text.startsWith(now) ? T.text.slice(now.length) : "", l = lines(gone);   // 앞이나 뒤의 한 덩어리만 사라졌을 때
+    if (l.length >= 3 && estTok(gone) >= TEMP_MIN) { const k = [hash(l[0]), hash(l.at(-1))]; if (!T.marks.some((x) => x[0] === k[0] && x[1] === k[1])) T.marks = [...T.marks, k].slice(-MARKS); }
+  }
+  const me = all.findLast((m) => m?.role === "user"); T.id = me?.chatId ?? null; T.text = String(me?.data ?? "").trim();
+}
+function tempOf(text, marks) {
+  const a = text.match(PAIR)?.[0]; if (a) return [a, true]; const z = text.match(PAIR_END)?.[0]; if (z) return [z, false];
+  if (!marks.length) return null; const rows = text.split("\n"), h = rows.map((l) => (l.trim() ? hash(l.trim()) : ""));
+  const first = h.findIndex(Boolean), last = h.findLastIndex(Boolean);
+  for (const [s, e] of marks) { if (h[first] === s) { const j = h.indexOf(e, first + 2); if (j > 0 && j < last) return [rows.slice(first, j + 1).join("\n"), true]; } if (h[last] === e) { const i = h.lastIndexOf(s, last - 2); if (i > first) return [rows.slice(i, last + 1).join("\n"), false]; } }
+  return null;
+}
+export function splitTemp(messages, T) {
+  const list = Array.isArray(messages) ? messages : [], none = { messages: list, n: 0 };
+  const i = list.findLastIndex((m) => m?.role === "user" && typeof m.memo === "string" && m.memo && m.memo !== "dusk-lore"), m = list[i]; if (!m || m.memo !== T.id || typeof m.content !== "string" || m.multimodals?.length || m.cachePoint) return none;
+  const text = m.content.trim(), hit = tempOf(text, T.marks); if (!hit || estTok(hit[0]) < TEMP_MIN) return none;
+  const [part, front] = hit, rest = (front ? text.slice(text.indexOf(part) + part.length) : text.slice(0, text.lastIndexOf(part))).trim(); if (!rest) return none;
+  const extra = { role: "user", content: part }, mine = { ...m, content: rest };
+  return { messages: [...list.slice(0, i), ...(front ? [extra, mine] : [mine, extra]), ...list.slice(i + 1)], n: 1 };
+}
+export const tempFromJSON = (j) => (Array.isArray(j) ? j.filter((x) => Array.isArray(x) && x.length === 2 && x.every((y) => typeof y === "string")).slice(-MARKS) : []);
