@@ -9,7 +9,7 @@
 //
 // 받는 것:
 //   POST /api/ping     플러그인이 하루 한 번: {id, v, risu, addons:[{id,v,on}], mobile, host}
-//   POST /api/cache-stats  동의한 사람만 하루 한 번: {s:1, id(따로 만든 무작위 ID), from, to, rows:[버전·모델 종류·연결별 숫자]}  (0.7.0)
+//   POST /api/cache-stats  동의한 사람만 하루 한 번: {s:1, id(따로 만든 무작위 ID), from, to, rows:[버전·모델 종류·연결별 숫자], shapes?:[깨진 모양 이름]}  (0.7.0, shapes 0.8.0)
 //   POST /api/report   버그 신고: {id, v, text, contact, addons, env, logs}  → {no, key, changedAt}
 //   POST /api/report-shot    {no, key, data(base64), w, h} → {i}  신고 사진(합쳐 1MB·3장, 신고 뒤 1시간 안)
 //   POST /api/report-status  {keys:[확인 키…]} → [{key, no, status, reply, changedAt}]  (신고 내용은 돌려주지 않는다)
@@ -25,7 +25,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const VERSION = "0.7.0";
+const VERSION = "0.8.0";
 const DIR = __dirname;
 
 // ── 설정 ───────────────────────────────────────────────
@@ -284,6 +284,10 @@ function createHub(cfg) {
   const cSum = (o, maxT) => { const t = cnt(o?.t, maxT), i = t ? cnt(o?.i, t * 4e6) : 0; return { t, i, c: Math.min(i, cnt(o?.c, i)) }; };
   const cNew = () => ({ t: 0, i: 0, c: 0, w: { t: 0, i: 0, c: 0, m: 0 }, v: {}, r: { t: 0, i: 0, c: 0 }, d: 0, u: 0, ids: [] });
   const cAdd = (a, b) => { for (const k of ["t", "i", "c"]) { a[k] += b[k]; a.w[k] += b.w[k]; a.r[k] += b.r[k]; } a.w.m += b.w.m; a.d += b.d; a.u += b.u; for (const [k, n] of Object.entries(b.v)) a.v[k] = (a.v[k] ?? 0) + n; };
+  const SHAPE = [{ sys: "시스템 글", front: "맨 앞", early: "앞쪽", mid: "중간", tail: "끝쪽", none: "안 깨짐" }, { system: "system", user: "내 말", assistant: "AI 응답", none: "-" }, { swap: "칸이 바뀜", shorter: "짧아짐", longer: "길어짐", edited: "고쳐짐", same: "글은 같음" },
+    { dusk: "Dusk 글", wiki: "위키", tag: "태그", sys: "system: 글", empty: "빈 줄", text: "일반 글", none: "-" }, { none: "-", still: "같은 자리", step: "조금씩 뒤로", jump: "멀리 뒤로", back: "앞으로" }, { c0: "50칸 미만", c50: "50칸 이상", c150: "150칸 이상", c400: "400칸 이상" }];
+  const shapeOk = (k) => { const p = k.split("."); return p.length === SHAPE.length && p.every((x, i) => Object.hasOwn(SHAPE[i], x)); };
+  const shapeText = (k) => k.split(".").map((x, i) => SHAPE[i][x]).filter((x) => x !== "-").join(" · ");
   function onCacheStats(b) {
     const id = String(b?.id ?? ""), to = Number(b?.to), now = Date.now();
     if (b?.s !== 1 || !/^[A-Za-z0-9-]{8,64}$/.test(id) || !Number.isFinite(to) || !Array.isArray(b.rows)) return { error: "bad stats" };
@@ -297,6 +301,16 @@ function createHub(cfg) {
       const row = { ...s, w, r, v, d: cnt(x.d, s.t), u: cnt(x.u, 200) }; if (!row.t && !row.u) continue;
       left -= s.t; n++; const k = `${x.mv}|${x.model}|${x.route}`, a = (day[k] ??= cNew()); cAdd(a, row); if (!a.ids.includes(id)) a.ids.push(id);
     }
+    // 0.8.0 깨진 모양: 정해진 이름만. 처음 보는 모양이 두 번 이상 쌓이면 디스코드로 한 번 알린다
+    const S = (C.shapes ??= {}); let room = 200; const fresh = [];
+    for (const x of (Array.isArray(b.shapes) ? b.shapes : []).slice(0, 20)) {
+      const k = String(x?.k ?? ""), c = cnt(x?.n, room); if (!c || !shapeOk(k) || !/^(\?|\d{1,4}(\.\d{1,4}){1,3})$/.test(String(x.mv))) continue;
+      if (!S[k] && Object.keys(S).length >= 3000) continue;
+      room -= c; const a = (S[k] ??= { first: now, n: 0, ids: [], mv: x.mv }); a.n += c; a.last = now; if (vcmp(x.mv, a.mv) > 0) a.mv = x.mv; if (!a.ids.includes(id) && a.ids.length < 200) a.ids.push(id);
+      if (!a.told && a.n >= 2) { a.told = true; fresh.push(`${shapeText(k)} (${a.n}번 · 장기기억 ${a.mv})`); }
+    }
+    for (const [k, x] of Object.entries(S)) if (now - x.last > 90 * 864e5) delete S[k];
+    if (fresh.length) notify(`🧩 처음 보는 캐시 깨짐 모양 ${fresh.length}개\n${fresh.join("\n")}${cfg.publicUrl ? `\n${cfg.publicUrl}/#tab-cache` : ""}`);
     C.last[id] = { to: Math.min(to, now), at: now };
     for (const k of Object.keys(C.days).sort().slice(0, -90)) delete C.days[k];
     for (const [k, x] of Object.entries(C.last)) if (now - x.at > 90 * 864e5) delete C.last[k];
@@ -306,7 +320,8 @@ function createHub(cfg) {
     const from = today(Date.now() - (Math.max(1, Math.min(90, Number(days) || 14)) - 1) * 864e5), rows = {}, users = new Set();
     for (const [d, list] of Object.entries(D.cache.days)) { if (d < from) continue;
       for (const [k, x] of Object.entries(list)) { const a = (rows[k] ??= cNew()); cAdd(a, x); for (const id of x.ids) { users.add(id); if (!a.ids.includes(id)) a.ids.push(id); } } }
-    return { from, users: users.size, rows: Object.entries(rows).map(([k, { ids, ...x }]) => { const [mv, model, route] = k.split("|"); return { mv, model, route, users: ids.length, ...x }; }).sort((a, b) => vcmp(b.mv, a.mv) || b.t - a.t) };
+    const t0 = Date.parse(from), shapes = Object.entries(D.cache.shapes ?? {}).filter(([, x]) => x.last >= t0).map(([k, x]) => ({ k, text: shapeText(k), n: x.n, users: x.ids.length, mv: x.mv, first: x.first, last: x.last })).sort((a, b) => b.first - a.first).slice(0, 100);
+    return { from, users: users.size, shapes, rows: Object.entries(rows).map(([k, { ids, ...x }]) => { const [mv, model, route] = k.split("|"); return { mv, model, route, users: ids.length, ...x }; }).sort((a, b) => vcmp(b.mv, a.mv) || b.t - a.t) };
   }
 
   // 버그 신고 ----------------------------------------------
@@ -862,7 +877,8 @@ const cp=(o)=>o.i?Math.round(o.c/o.i*100):null,cpt=(o)=>{const p=cp(o);return p=
 async function drawCache(){const x=await api("cache?days="+cDays);if(tab!=="cache")return;const td='style="padding:8px 10px;border-top:1px solid var(--line);text-align:left;vertical-align:top"';
 $("#main").innerHTML='<section class="glass card"><h2>캐시 통계 <small>보내기를 켠 '+x.users+'명</small><span class="sp"></span><span class="seg" id="cday">'+[7,14,30,90].map(d=>'<button data-v="'+d+'" class="'+(cDays===d?"on":"")+'">'+d+'일</button>').join("")+'</span></h2><p class="desc">동의한 사람만 모여 전체 사용자 평균은 아니에요. ‘이어져야 할 턴’은 세 번째 요청부터, 앞 턴과 5분 안, 5천 토큰 이상인 턴이에요. 깨짐은 그중 30% 미만만 캐시된 턴이에요. 사람이 적은 줄은 한 사람 사정일 수 있어요.</p>'+
 (x.rows.length?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:820px"><thead><tr>'+["장기기억","모델","연결","사람","턴","이어져야 할 턴 적중률","깨짐","깨진 이유","되살린 턴 적중률","못 읽음"].map(k=>'<th style="padding:8px 10px;text-align:left;color:var(--mute);font-weight:600">'+k+'</th>').join("")+'</tr></thead><tbody>'+
-x.rows.map(r=>'<tr>'+["v"+esc(r.mv),esc(r.model),esc(r.route),r.users,r.t,cpt(r.w),r.w.t?r.w.m+"/"+r.w.t:"-",Object.entries(r.v).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>'<span class="chip" title="'+esc(k)+'">'+esc(WHY[k]||k)+" "+n+"</span>").join(" ")||"-",r.r.t?cpt(r.r)+" ("+r.r.t+"턴)":"-",r.u||"-"].map(v=>"<td "+td+">"+v+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>":'<div class="empty">아직 모인 통계가 없어요. 사용자가 보내기를 켜고 하루가 지나면 들어와요.</div>')+"</section>";
+x.rows.map(r=>'<tr>'+["v"+esc(r.mv),esc(r.model),esc(r.route),r.users,r.t,cpt(r.w),r.w.t?r.w.m+"/"+r.w.t:"-",Object.entries(r.v).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>'<span class="chip" title="'+esc(k)+'">'+esc(WHY[k]||k)+" "+n+"</span>").join(" ")||"-",r.r.t?cpt(r.r)+" ("+r.r.t+"턴)":"-",r.u||"-"].map(v=>"<td "+td+">"+v+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>":'<div class="empty">아직 모인 통계가 없어요. 사용자가 보내기를 켜고 하루가 지나면 들어와요.</div>')+"</section>"+
+'<section class="glass card"><h2>깨진 모양 <small>새로 나타난 순</small></h2><p class="desc">모양까지 보내기로 한 사람만 모여요. 횟수는 처음 본 뒤로 쌓인 값이에요.</p>'+((x.shapes||[]).length?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:620px"><thead><tr>'+["모양","횟수","사람","장기기억","처음 본 날"].map(k=>'<th style="padding:8px 10px;text-align:left;color:var(--mute);font-weight:600">'+k+"</th>").join("")+"</tr></thead><tbody>"+x.shapes.map(r=>"<tr>"+[esc(r.text),r.n,r.users,"v"+esc(r.mv),new Date(r.first).toLocaleDateString("ko-KR")].map(v=>"<td "+td+">"+v+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>":'<div class="empty">아직 모인 모양이 없어요.</div>')+"</section>";
 $("#cday").onclick=(e)=>{const v=e.target.closest("button")?.dataset.v;if(v){cDays=+v;localStorage.setItem("hub.cdays",v);drawCache()}}}
 
 /* ── 공통 ── */
