@@ -144,7 +144,11 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   // 12-09 캐시 불안정: 캐시 맞춤은 요청 기록으로 Gemini를 확인해야만 켜졌다 → 유미·컵케이크 같은 플러그인 프로바이더는 기록에 안 남아 영영 원래 순서,
   // 새 채팅·새로고침 직후 확인 전 턴도 원래 순서라 그 경계마다 캐시가 깨졌다. 리스가 응답 메시지에 적는 모델 이름으로 바로 판정한다(요청 기록 판정이 오면 그쪽이 덮음).
   function fromMsg(st, chat) {
-    const gm = msgModelOf(chat); if (!gm?.model) return;
+    const gm = msgModelOf(chat);
+    // 12-13 옛 방식 플러그인은 모델 이름이 'custom'뿐이라 플러그인인 줄 몰라, ⚡ 상자가 46초를 기다린 뒤 '기록이 밀려났다'고 틀리게 알렸다.
+    // 모델을 모르니 캐시 맞춤 판정은 그대로 두고 상자의 기다림·이유에만 쓴다. 기록이 실제로 읽히는 채팅(readSig)은 플러그인으로 치지 않는다
+    if (gm) { const x = gm.plugin && !gm.model; if (x && !st.nameless) st.readSig = null; st.nameless = x; }
+    if (!gm?.model) return;
     if (gm.plugin) st.viaPlugin = true;
     else if (st.viaPlugin) { st.viaPlugin = false; st.logModel = null; st.native = st.router = null; st.fromMsg = true; }   // 12-13 신고 #179: 플러그인 모델을 쓰다 리스 기본 모델로 바꿔도 표시가 안 풀렸다
     if (st.gemini !== null && !st.viaPlugin && !st.fromMsg) return;   // 리스 직결은 요청 기록 판정이 우선
@@ -356,5 +360,5 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     clearTimeout(saving); clearTimeout(fixedTimer); await Promise.all([saveVol?.(), saveFixed?.(), sChain]);
   }
   const retire = () => { closed = true; for (const x of sTimers.values()) clearTimeout(x.t); sTimers.clear(); clearTimeout(saving); clearTimeout(fixedTimer); chats.clear(); };
-  return { flush, retire, handOver, takeOver, setFit(v) { fit = v !== false; }, fitOn: () => fit, viaPlugin: (key) => !!chats.get(key)?.viaPlugin, geminiFor(key, chat) { const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); fromMsg(st, chat); return (st.gemini === true || (st.viaPlugin && isGeminiName(st.logModel))) && !fellBack(st); }, pdfOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && st.pdfInfo?.used ? st.pdfInfo : null; }, pdfOffOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && !st.pdfInfo?.used && st.pdfInfo?.off ? String(st.pdfInfo.off) : ""; }, ready, apply, track, read, setOnSent(f) { onSent = f; }, denied: () => allowed === false };
+  return { flush, retire, handOver, takeOver, setFit(v) { fit = v !== false; }, fitOn: () => fit, viaPlugin: (key) => { const st = chats.get(key); return !!(st?.viaPlugin || (st?.nameless && !st.readSig)); }, geminiFor(key, chat) { const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); fromMsg(st, chat); return (st.gemini === true || (st.viaPlugin && isGeminiName(st.logModel))) && !fellBack(st); }, pdfOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && st.pdfInfo?.used ? st.pdfInfo : null; }, pdfOffOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && !st.pdfInfo?.used && st.pdfInfo?.off ? String(st.pdfInfo.off) : ""; }, ready, apply, track, read, setOnSent(f) { onSent = f; }, denied: () => allowed === false };
 }
