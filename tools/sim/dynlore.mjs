@@ -8,18 +8,20 @@ const rng = (s) => () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffff
 // {{#if {{equal::{{getvar::X}}::v}}}} … {{/if}} 와 변수·이름만 푼다
 export function cbs(t, vars) { let s = String(t).replace(/^@@.*\n?/gm, "").replace(/\{\{getvar:{1,2}([^{}:]+)\}\}/g, (_, k) => vars[k] ?? "null").replace(/\{\{user\}\}/g, "유리아").replace(/\{\{equal::([^{}]*?)::([^{}]*?)\}\}/g, (_, a, b) => (a === b ? "1" : "0"));
   for (let p = ""; p !== s;) { p = s; s = s.replace(/\{\{#if ([^{}]*)\}\}((?:(?!\{\{#if)[\s\S])*?)\{\{\/if\}\}/g, (_, c, b) => (c.trim() === "1" ? b : "")); } return s.trim(); }
-export async function run({ lore, vars, turns = 40, merged = false, fit = true, model = "gemini-4-pro", hoist = false, churn = 0.5, inject = {}, presetLen = 6000, seed = 7, plain = false, edit = null }) {
+export async function run({ lore, vars, turns = 40, merged = false, fit = true, model = "gemini-4-pro", hoist = false, churn = 0.5, inject = {}, presetLen = 6000, seed = 7, plain = false, edit = null, reloadAt = 0 }) {
   const R = rng(seed), kv = new Map(fit ? [] : [["dusk-cache-fit", "off"]]), logs = [], realNow = Date.now; let now = 1.8e12; Date.now = () => now; const L0 = console.log; console.log = () => {};
   try {
     const real = lore.filter((l) => l.content?.trim() && l.mode !== "folder" && !String(l.key).includes("folder") && (l.alwaysActive || String(l.key).trim()));
     const npcs = real.filter((l) => !l.alwaysActive && l.insertorder === 500 && l.content.length > 2000), chat = { id: "t", message: [], localLore: [] }, char = { chaId: "c", name: "봇", globalLore: structuredClone(lore), customscript: [], chats: [chat] };
     const api = { getDatabase: async () => ({ username: "유리아", personas: [{ name: "유리아" }], plugins: [], modules: [], enabledModules: [] }), requestPluginPermission: async () => true, getFetchLogs: async () => logs.slice(), pluginStorage: { getItem: async (k) => kv.get(k) ?? null, setItem: async (k, v) => { kv.set(k, v); }, removeItem: async (k) => { kv.delete(k); } },
       getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => char, getChatFromIndex: async () => chat, addRisuReplacer: async (n, f) => { api.rep = f; } };
-    const store = createMemoryStore(api), inj = createMemoryInjector(api, { store }); if (!plain) { await inj.start(); inj.setFinal(true); await store.updateIndex((i) => { Object.assign(i.settings.inject, { trimOld: true, trimLimit: 200000, appendCache: true, ...inject }); }); }
+    let store = createMemoryStore(api), inj = createMemoryInjector(api, { store }); if (!plain) { await inj.start(); inj.setFinal(true); await store.updateIndex((i) => { Object.assign(i.settings.inject, { trimOld: true, trimLimit: 200000, appendCache: true, ...inject }); }); }
     if (!fit) inj.gemTail.setFit(false); let append = null; inj.gemTail.setOnSent((x) => { append = x.append; });
     let cast = [npcs[3], npcs[4]], prev = null; const rows = [], names = (n) => String(n.key).split(",").map((x) => x.trim()).find((x) => /[가-힣]{2}/.test(x)) ?? String(n.key).split(",")[0];
     const preset = "PRESET\n" + Array.from({ length: Math.round(presetLen / 30) }, (_, k) => `작성 규칙 ${k}: 장면을 자연스럽게 잇고 인물을 살린다.`).join("\n");
+    run.lost = []; run.order = [];
     for (let turn = 1; turn <= turns; turn++) {
+      if (reloadAt === turn) { await new Promise((r) => setTimeout(r, 1000)); await inj.stop?.(); store = createMemoryStore(api); inj = createMemoryInjector(api, { store }); await inj.start(); inj.setFinal(true); inj.gemTail.setOnSent((x) => { append = x.append; }); }
       chat.message.push({ role: "user", data: `나는 ${names(cast[0])}에게 다가가 ${turn}번째 이야기를 꺼낸다.`, chatId: "u" + turn });
       const scan = chat.message.slice(-5).map((m) => m.data).join("\n").toLowerCase();
       const on = real.filter((l) => l.alwaysActive || String(l.key).split(",").map((k) => k.trim().toLowerCase()).filter(Boolean).some((k) => scan.includes(k))).sort((a, b) => b.insertorder - a.insertorder);
@@ -32,6 +34,9 @@ export async function run({ lore, vars, turns = 40, merged = false, fit = true, 
       const req = [...front, ...cells, ...(merged && tail.every((m) => m.role === "system") ? [{ role: "system", content: tail.map((m) => m.content).join("\n\n") }] : tail)];
       await store.updateFolder("c", "t", (f) => { f.cursor = { at: Math.max(-1, chat.message.length - 2) }; f.people ??= {}; f.people["미나"] = { name: "미나", ctx: "always", records: [{ id: "r", at: 0, kind: "A", text: "미나는 바다를 좋아한다", imp: 3 }] }; f.scenes = Array.from({ length: Math.floor(chat.message.length / 4) }, (_, k) => ({ id: "s" + k, at: k * 4 + 3, sum: `장면 ${k} 요약`, facts: [], who: ["미나"] })); });
       let out = plain ? req : await inj.finalRequest(await api.rep(req, "model"), "model");
+      // 글 보존: 리스가 보낸 줄이 모두 남았는지, 대화 말 순서가 그대로인지
+      const norm = (t) => t.replace(/\s+/g, ""), all0 = new Set(out.flatMap((m) => String(m.content).split("\n")).map(norm)), miss = req.flatMap((m) => m.content.split("\n")).map(norm).filter((l) => l && !all0.has(l) && !/^\[Dusk/.test(l));
+      const ids = (l) => l.filter((m) => m.memo && !/Memory$/.test(m.memo)).map((m) => m.memo).join(); if (miss.length) (run.lost ??= []).push([turn, miss[0].slice(0, 60), miss.length]); if (ids(req) !== ids(out)) (run.order ??= []).push(turn);
       const sysJ = (l) => hoist ? [...l.filter((m) => m.role === "system"), ...l.filter((m) => m.role !== "system")] : l;
       const v = sysJ(out).map((m) => `${m.role === "assistant" ? "model" : m.role}:${m.content}`).join("\n§\n"), all = estTok(v), base = estTok(req.map((m) => m.content).join("\n"));
       if (prev != null) { let k = 0; while (k < prev.length && k < v.length && prev[k] === v[k]) k++; const tail = estTok(prev.slice(k)), head = estTok(v.slice(0, k)), g4 = /gemini-4/.test(model), hit = g4 ? (tail <= 2050 ? head : 0) : head; rows.push({ turn, all, base, hit, pct: Math.round(hit / all * 100), tail, keyed: keyed.length, ch: keyed.reduce((n, l) => n + l.content.length, 0), reset: append?.reset ? append.why : "", at: v.slice(k, k + 50).replace(/\n/g, "⏎") }); }

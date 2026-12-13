@@ -2,7 +2,7 @@
 // 리스는 OpenRouter·프록시·GPT·Claude로 보낼 때 이어진 system을 한 칸으로 합친다(index.svelte.ts pushPrompts). 프리셋·설명·항상 켜진 로어북·키워드 로어북이
 // 한 덩어리라, '매 턴 바뀌는 글' 찾기(volatile.js)가 키워드 로어북을 못 알아보고 하나만 켜지거나 꺼져도 대화 전체의 캐시가 깨졌다.
 // → 항목의 줄이 순서대로 모두 맞을 때만 그 부분을 따로 된 system 칸으로 꺼내 바로 뒤에 둔다. 글은 빼거나 고치지 않는다. 하나라도 안 맞으면 그대로 둔다.
-import { chatRange } from "./volatile.js";
+import { talkRange } from "./frontcells.js";
 const MIN = 20, ANCHOR = 6, BODY_MAX = 60000, CACHE_MAX = 4000, cache = new Map();
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const solid = (s) => s.replace(/[^\p{L}\p{N}]+/gu, "").length;
@@ -78,7 +78,7 @@ export function splitCell(text, entries) {
 }
 // 대화보다 앞의 system 칸만. 남는 글이 없으면 칸을 없애고, 맨 앞 칸이면 건드리지 않는다
 export function splitLore(messages, entries) {
-  const list = Array.isArray(messages) ? messages : [], [a] = chatRange(list); if (a <= 0 || !(entries ?? []).some(keyed)) return list;
+  const list = Array.isArray(messages) ? messages : [], [a] = talkRange(list); if (a <= 0 || !(entries ?? []).some(keyed)) return list;
   const out = []; let n = 0;
   list.forEach((m, i) => {
     const s = i < a && m?.role === "system" && typeof m.content === "string" && !m.memo && !m.multimodals?.length && !/^\s*(\[Dusk|<!-- RISUPOT_)/.test(m.content) ? splitCell(m.content, entries) : null;
