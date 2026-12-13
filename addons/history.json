@@ -43,9 +43,9 @@
   "widgets.6f595d458947.mjs"
  ],
  "modcompat": [
+  "modcompat.ebc9c0a53b3f.mjs",
   "modcompat.777d7a90c04e.mjs",
-  "modcompat.2b1e0ed69a85.mjs",
-  "modcompat.d93bbea4e421.mjs"
+  "modcompat.2b1e0ed69a85.mjs"
  ],
  "stealth": [
   "stealth.96f79e6840f4.mjs",
