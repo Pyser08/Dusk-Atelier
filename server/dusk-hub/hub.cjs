@@ -26,10 +26,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const VERSION = "0.8.7";
+const VERSION = "0.8.8";
 // 캐시 깨짐을 마지막으로 고친 버전(장기기억+캐싱 애드온). 이보다 옛 버전에서 온 깨진 모양은 이미 고친 것으로 보고 '새 모양'으로 치지 않는다.
 // 캐시 깨짐을 고쳐 배포할 때마다 같이 올린다. 모양 이름은 원인을 하나로 못 가리므로(같은 모양, 다른 원인) 모양별로 '고침'을 달지 않는다
-const SHAPE_FIXED = "1.4.7+0.1.5";
+const SHAPE_FIXED = "1.4.8+0.1.6";
 const DIR = __dirname;
 
 // ── 설정 ───────────────────────────────────────────────
@@ -79,8 +79,8 @@ function createStore(dir) {
   }
   return {
     data,
-    rev: 0,   // 무엇이든 바뀌면 올라간다 — 관리 화면이 몇 초마다 보고 바뀌었을 때만 다시 그린다
-    touch(k) { this.rev++; dirty.add(k); if (!timer) timer = setTimeout(flush, 1500); },
+    revs: {}, rev: 0,   // 무엇이든 바뀌면 올라간다 — 관리 화면이 몇 초마다 보고 바뀌었을 때만 다시 그린다
+    touch(k) { this.rev++; this.revs[k] = this.rev; dirty.add(k); if (!timer) timer = setTimeout(flush, 1500); },
     flush
   };
 }
@@ -373,7 +373,7 @@ function createHub(cfg) {
     for (const x of K.list) if (x.text && now - x.got > B_TEXT) { delete x.text; x.textGone = true; hit = true; }
     if (hit) store.touch("breaks");
   }
-  const breakList = (days = 14) => { const t = Date.now() - Math.max(1, Math.min(90, Number(days) || 14)) * 864e5; return D.breaks.list.filter((x) => x.got >= t).map(({ id, ...x }) => ({ ...x, who: id.slice(0, 6) })).reverse(); };
+  const breakList = (days = 14) => { const t = Date.now() - Math.max(1, Math.min(90, Number(days) || 14)) * 864e5; return D.breaks.list.filter((x) => x.got >= t).map(({ id, ...x }) => { const k = String(x.diag?.cause ?? ""); return { ...x, who: id.slice(0, 6), ...(causeOk(k) ? { cause: causeText(k).slice(0, 3).filter((t) => t !== "-").join(" · ") } : {}) }; }).reverse(); };
   function cacheSummary(days = 14) {
     const from = today(Date.now() - (Math.max(1, Math.min(90, Number(days) || 14)) - 1) * 864e5), rows = {}, users = new Set();
     for (const [d, list] of Object.entries(D.cache.days)) { if (d < from) continue;
@@ -652,8 +652,10 @@ function createHub(cfg) {
         }
         if (m === "POST" && rest[0] === "discord-test") return json(res, 200, await notify(`🔔 Dusk 허브 알림 시험이에요 · ${new Date().toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}`));
         if (m === "POST" && rest[0] === "dedupe") return json(res, 200, { merged: dedupeLegacy() });
-        if (m === "GET" && rest[0] === "rev") return json(res, 200, { rev: store.rev });
+        if (m === "GET" && rest[0] === "rev") return json(res, 200, { rev: store.rev, revs: store.revs });
         if (m === "GET" && rest[0] === "summary") return json(res, 200, summary());
+        if (m === "GET" && rest[0] === "reports" && rest[1]) { const r = D.reports.find((x) => x.no === Number(rest[1])); if (!r) return json(res, 404, { error: "not found" }); const { key, chat, ...x } = r; return json(res, 200, { ...x, hasKey: !!key }); }
+        if (m === "GET" && rest[0] === "reports" && u.searchParams.get("lite")) return json(res, 200, D.reports.slice().reverse().map(({ key, chat, diag, ...r }) => ({ ...r, hasKey: !!key, hasDiag: !!diag })));   // 0.8.8 화면 목록용: 진단(전체의 80%)은 열 때 따로 받는다
         if (m === "GET" && rest[0] === "reports") return json(res, 200, D.reports.slice().reverse().map(({ key, chat, ...r }) => ({ ...r, hasKey: !!key })));
         if (m === "PATCH" && rest[0] === "reports" && rest[1]) {
           const r = D.reports.find((x) => x.no === Number(rest[1])); if (!r) return json(res, 404, { error: "없음" });
@@ -827,6 +829,36 @@ details.log pre{padding:0 12px 10px}
 .kbd{font-size:11px;color:var(--mute)}.kbd kbd{border:1px solid var(--gline);border-radius:5px;padding:0 5px;font:inherit;background:var(--glass2)}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:9px 16px;border-radius:12px;background:rgba(10,8,20,.92);border:1px solid var(--gline);font-size:13px;z-index:50;opacity:0;transition:.2s;pointer-events:none}.toast.on{opacity:1}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:40;align-items:center;justify-content:center;padding:16px}.modal.on{display:flex}.modal .in{max-width:640px;width:100%;max-height:85vh;overflow:auto}
+/* 0.8.8 보기 편하게: 표 대신 막대 줄, 폰은 아래 메뉴 */
+nav button i{display:none;line-height:0}.split>*{min-width:0}.it .m>*{min-width:0;max-width:100%}.card{overflow-wrap:anywhere}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:2px 2px 12px}.top h1{font-size:20px;margin:0}
+.k3{grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr))}.kpi.big .v{font-size:40px}.say{margin-top:8px;font-weight:600}.warnt{color:var(--warn)!important}
+.g.two{grid-template-columns:repeat(2,minmax(0,1fr));margin:14px 0;align-items:start}
+.hr{padding:12px 0;border-top:1px solid var(--line)}.desc+.hr{border-top:0;padding-top:4px}.hh{display:flex;align-items:baseline;gap:8px}.hh>b{min-width:0;font-size:14px}.hh strong{margin-left:auto;font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}.hsb{color:var(--sub);font-size:12.5px}
+.hs{display:flex;flex-wrap:wrap;gap:3px 12px;color:var(--sub);font-size:12.5px;margin-top:6px}.hs b{color:var(--text)}.few{color:var(--warn)}
+.meter i.good{background:var(--ok)}.meter i.mid{background:var(--warn)}.meter i.bad{background:var(--err)}
+.ln{display:flex;gap:10px;font-size:13px;margin-top:8px;align-items:baseline}.ln>span{flex:0 0 104px;color:var(--mute)}.ln>div{min-width:0;display:flex;flex-wrap:wrap;gap:5px}
+details.more>summary{cursor:pointer;color:var(--tint);font-size:13px;padding:10px 0;list-style:none}details.more>summary::-webkit-details-marker{display:none}details.more>summary::before{content:"＋ "}details.more[open]>summary::before{content:"－ "}
+.seg.full{display:flex;margin-bottom:6px}.seg.full button{flex:1}
+.bk{border-top:1px solid var(--line)}.bk>summary{display:flex;gap:14px;align-items:center;cursor:pointer;padding:12px 0;list-style:none}.bk>summary::-webkit-details-marker{display:none}.bk>summary strong{min-width:48px;font-size:18px;font-variant-numeric:tabular-nums}.bk>summary .main{min-width:0}.bk>summary small{display:block;color:var(--sub);font-size:12.5px}.bk[open]{padding-bottom:14px}.bk .sec>b{font-size:13px}.bw{margin:10px 0 0;color:var(--sub);font-size:13px}
+.cells{display:flex;flex-wrap:wrap;gap:5px}.cl{display:inline-flex;gap:5px;align-items:baseline;padding:4px 9px;border-radius:8px;font-size:12.5px;background:var(--glass3);border-bottom:2px solid var(--mute)}.cl.r-u{border-color:var(--orange)}.cl.r-a,.cl.r-m{border-color:var(--blue)}.cl.r-s{border-color:var(--mint)}.cl.same{opacity:.5}.cl i{font-style:normal;color:var(--tint)}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.cmp small{color:var(--mute);font-size:12px}.bk pre.box{margin-top:4px;font-size:12.5px}
+#main>.card+.card{margin-top:14px}.note{color:var(--mute);font-size:12.5px;margin:14px 4px 0}
+.chart{padding-right:34px}.kbd,.kpi .s,.add .nm small,.add .pct small,.axis,.todo .n,.it .m,.chart .gl{font-size:12px}
+.mob-sm{display:none}
+@media(max-width:820px){.g.two,.cmp{grid-template-columns:minmax(0,1fr)}.k3{grid-template-columns:repeat(3,minmax(0,1fr))}.k3 .big{grid-column:1/-1}.ov>section:last-child{order:-1}.row2>*{min-width:0}}
+@media(max-width:700px){
+body{font-size:15px}input,textarea,select{font-size:16px!important}
+header{padding-top:max(8px,env(safe-area-inset-top));padding-left:12px;padding-right:12px}.bar{padding:8px 12px;flex-wrap:nowrap;gap:8px}.bar .btn{padding:8px 12px;font-size:13px;min-height:40px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:20;order:0;border-radius:0;padding:6px 8px max(6px,env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 94%,#fff 6%);border-top:1px solid var(--gline);overflow:visible}
+nav button,nav button.on{flex:1;flex-direction:column;gap:2px;justify-content:center;min-height:50px;padding:4px 0;font-size:12px;position:relative;background:none;box-shadow:none}nav button i{display:block}nav button.on{color:var(--acc)}nav .pill,nav button.on .pill{position:absolute;top:0;left:calc(50% + 6px);background:var(--err);color:#fff}
+.bar.glass{backdrop-filter:none;-webkit-backdrop-filter:none;background:color-mix(in srgb,var(--bg) 90%,#fff 10%)}
+main{padding:12px 12px calc(84px + env(safe-area-inset-bottom))}.toast{bottom:calc(80px + env(safe-area-inset-bottom))}
+.card{padding:16px}.card h2{font-size:17px;white-space:normal}.kpis{gap:10px}.kpi{padding:13px 14px}.kpi .v{font-size:25px}.kpis:not(.k3){grid-template-columns:repeat(2,minmax(0,1fr))}.kpis:not(.k3) .kpi:last-child{grid-column:1/-1}.k3 .kpi:not(.big) .v{font-size:21px}.k3 .kpi:not(.big){padding:12px 10px}
+.seg{display:flex;flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}.seg button{min-height:40px;flex:1 0 auto;padding:6px 8px}.btn{min-height:40px}
+.todo button{min-height:44px}.todo .t{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}details.more>summary{min-height:44px;display:flex;align-items:center}
+.listcol{padding:12px}.listcol>.kbd{display:none}.it{padding:12px 6px}.it .t{font-size:15px}.detail{padding:0 16px calc(24px + env(safe-area-inset-bottom));border:0}.detail .back{position:sticky;top:0;z-index:2;margin:0 -16px 12px;width:calc(100% + 32px);border-width:0 0 1px;border-radius:0;min-height:calc(50px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);align-items:center;background:color-mix(in srgb,var(--bg) 94%,#fff 6%)}.detail.on~*{display:none}
+details.log summary{min-height:44px;flex-wrap:wrap}.ln>span{flex-basis:92px}.tools .grow{min-width:0}}
 `;
 
 const ADMIN_JS = String.raw`
@@ -843,8 +875,16 @@ let tab=localStorage.getItem("hub.tab")||"overview",S=null,R=[],I=[];
 const rf={q:"",st:"open",group:localStorage.getItem("hub.group")==="1",sel:null};
 const inf={q:"",st:"open",kind:"issue",sel:null};
 let addFilter=localStorage.getItem("hub.addf")||"installed";
+let painted="";
+function paint(h){const m=$("#main");if(h===painted&&m.childElementCount)return false;const open=$$("details[data-k]",m).filter(d=>d.open).map(d=>d.dataset.k),shut=$$("details[data-o]",m).filter(d=>!d.open).map(d=>d.dataset.o),ds=$("#det")?.scrollTop||0,y=scrollY,same=tab===paint.tab;painted=h;paint.tab=tab;m.innerHTML=h;if(sel())$("#det")?.classList.add("on");
+if(same){$$("details[data-k]",m).forEach(d=>{if(open.includes(d.dataset.k))d.open=true});scrollTo(0,y);if($("#det")&&paint.sel===sel())$("#det").scrollTop=ds}else scrollTo(0,0);paint.sel=sel();return true}
+const sel=()=>tab==="reports"?rf.sel:tab==="issues"?inf.sel:null;
+// 폰에서 상세를 열면 뒤로 가기로 닫힌다
+const goHash=(h)=>{const inD=/^#(report|issue)-/.test(location.hash);if(inD)history.replaceState(history.state,"",h);else history.pushState({d:1},"",h)};
+const closeDetail=()=>{if(history.state?.d)return history.back();rf.sel=inf.sel=null;history.replaceState(null,"","#tab-"+tab);render()};
+addEventListener("popstate",()=>{const h=location.hash;rf.sel=h.startsWith("#report-")?+h.slice(8):null;inf.sel=h.startsWith("#issue-")?+h.slice(7):null;const t=rf.sel?"reports":inf.sel?"issues":h.startsWith("#tab-")?h.slice(5):tab;if(t!==tab)setTab(t,true);else render()});
 function pills(){const a=S?.reports?.new||0,b=S?.issues?.unseen||0;$("#rp").hidden=!a;$("#rp").textContent=a;$("#ip").hidden=!b;$("#ip").textContent=b;document.title=(a+b?"("+(a+b)+") ":"")+"Dusk 허브"}
-function setTab(t){tab=t;localStorage.setItem("hub.tab",t);$$("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));render()}
+function setTab(t,keep){tab=t;if(!keep){rf.sel=inf.sel=null;history.replaceState(null,"","#tab-"+t)}localStorage.setItem("hub.tab",t);$$("nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));render()}
 
 /* ── 개요 ── */
 function pctCls(p){return p>=80?"good":p>=50?"mid":"bad"}
@@ -852,25 +892,25 @@ function overview(){const s=S;const top=Math.max(4,...s.series.map(x=>x[1]));con
 const latestN=s.core.filter(v=>v.latest).reduce((n,v)=>n+v.c,0),coreTotal=s.core.reduce((n,v)=>n+v.c,0)||0,latestPct=coreTotal?Math.round(latestN/coreTotal*100):0;
 const newR=R.filter(r=>r.status==="new").slice(0,4),unseen=I.filter(x=>x.unseen&&x.state==="open").slice(0,4);
 let h='<div class="g kpis">'+[["오늘 켠 사람",s.d1,"최근 24시간"],["주간 사용자",s.d7,"7일 안에 켬"],["월간 사용자",s.d30,"30일 안에 켬"],["모든 설치",s.total,"한 번이라도 켬"],["최신 본체",coreTotal?latestPct+"%":"-",s.latestCore?"v"+s.latestCore+" 사용 비율":"버전 정보 없음"]].map(([k,v,t])=>'<div class="glass kpi"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+esc(t)+'</div></div>').join("")+'</div>';
-h+='<div class="g row2" style="margin-top:14px"><section class="glass card lb" style="--k:var(--blue)"><h2>일일 사용자 <small>최근 30일 · 막대에 올리면 숫자</small></h2><div class="chart" style="margin-top:14px">'+[1,2,3,4].map(i=>'<div class="gl" style="bottom:'+(i*25)+'%"><span>'+(step*i)+'</span></div>').join("")+s.series.map(([d,c],i)=>'<div class="b'+(i===s.series.length-1?" today":"")+'" style="height:'+(c/max*100)+'%" data-t="'+d.slice(5).replace("-","/")+" · "+c+'명"></div>').join("")+'</div><div class="axis"><span>'+s.series[0][0].slice(5).replace("-","/")+'</span><span>2주 전</span><span>오늘</span></div>'+
-'<div style="margin-top:14px;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="kbd" style="margin-right:4px">새로 설치(14일)</span>'+s.fresh.map(([d,c])=>'<span class="chip'+(c?" hot":"")+'" title="'+d+'">'+d.slice(8)+'일 '+c+'</span>').join("")+'</div></section>'+
+h+='<div class="g row2 ov" style="margin-top:14px"><section class="glass card lb" style="--k:var(--blue)"><h2>일일 사용자 <small id="chartcap">최근 30일 · 막대를 누르면 숫자</small></h2><div class="chart" id="chart" style="margin-top:14px">'+[1,2,3,4].map(i=>'<div class="gl" style="bottom:'+(i*25)+'%"><span>'+(step*i)+'</span></div>').join("")+s.series.map(([d,c],i)=>'<div class="b'+(i===s.series.length-1?" today":"")+'" style="height:'+(c/max*100)+'%" data-t="'+d.slice(5).replace("-","/")+" · "+c+'명"></div>').join("")+'</div><div class="axis"><span>'+s.series[0][0].slice(5).replace("-","/")+'</span><span>2주 전</span><span>오늘</span></div>'+
+'<div class="ln" style="margin-top:12px"><span>새로 설치</span><div>최근 14일 <b>'+nf(s.fresh.reduce((a,x)=>a+x[1],0))+'명</b> · 오늘 <b>'+nf(s.fresh.at(-1)?.[1])+'명</b></div>'+'</div></section>'+
 '<section class="glass card lb" style="--k:var(--pink)"><h2>할 일</h2><p class="desc">눌러서 바로 열어요</p><div class="todo">'+
 (newR.map(r=>'<button data-go-r="'+r.no+'"><span class="dot" style="--k:var(--err)"></span><span class="t">'+esc(firstLine(r.text))+'</span><span class="n">#'+r.no+' · '+ago(r.at)+'</span></button>').join("")+unseen.map(x=>'<button data-go-i="'+x.number+'"><span class="dot"></span><span class="t">'+esc(x.title)+'</span><span class="n">'+(x.pr?"PR ":"이슈 ")+'#'+x.number+' · '+ago(x.updatedAt)+'</span></button>').join("")||'<div class="empty">밀린 일이 없어요</div>')+'</div></section></div>';
 // 본체 버전
 const pal=(i,v)=>v.latest?"var(--ok)":["#b07cff","#6f9dff","#e98bd6","#ffc35c","#ff8a5c","#8f8aa6"][i%6];
 h+='<div class="g row2" style="margin-top:14px"><section class="glass card lb" style="--k:var(--orange)"><h2>애드온 <small>주간 사용자 '+s.d7+'명 기준</small><span class="sp"></span><span class="seg" id="addf">'+[["installed","설치된 것"],["all","모두"],["old","옛 버전 있는 것"]].map(([k,l])=>'<button data-v="'+k+'" class="'+(addFilter===k?"on":"")+'">'+l+'</button>').join("")+'</span></h2><p class="desc">설치 수 · 최신 버전 비율 · 버전별 사람 수. 초록 칩이 최신이에요.</p><div class="adds">'+addonRows()+'</div></section>'+
 '<section class="glass card lb" style="--k:var(--mint)"><h2>본체 버전 <small>주간</small></h2><p class="desc">'+(s.latestCore?'최신 v'+esc(s.latestCore)+' · <b class="'+pctCls(latestPct)+'">'+latestPct+'%</b>가 최신을 써요':'버전 정보를 기다리는 중')+'</p>'+
-(coreTotal?'<div class="stack">'+s.core.map((v,i)=>'<i style="width:'+(v.c/coreTotal*100)+'%;background:'+pal(i,v)+'" title="v'+esc(v.v)+' · '+v.c+'명"></i>').join("")+'</div><div class="leg">'+s.core.map((v,i)=>'<div><span class="sw" style="background:'+pal(i,v)+'"></span>v'+esc(v.v)+(v.latest?' <span class="chip latest">최신</span>':v.old?'':' <span class="chip">새 버전?</span>')+'<span class="c">'+v.c+'명 · '+Math.round(v.c/coreTotal*100)+'%</span></div>').join("")+'</div>':'<div class="empty">아직 없음</div>')+
+(coreTotal?'<div class="stack">'+s.core.map((v,i)=>'<i style="width:'+(v.c/coreTotal*100)+'%;background:'+pal(i,v)+'" title="v'+esc(v.v)+' · '+v.c+'명"></i>').join("")+'</div><div class="leg">'+more(s.core.map((v,i)=>'<div><span class="sw" style="background:'+pal(i,v)+'"></span>v'+esc(v.v)+(v.latest?' <span class="chip latest">최신</span>':v.old?'':' <span class="chip">새 버전?</span>')+'<span class="c">'+v.c+'명 · '+Math.round(v.c/coreTotal*100)+'%</span></div>'),7,"core","옛 버전")+'</div>':'<div class="empty">아직 없음</div>')+
 '<div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)"><b style="font-size:12px;color:var(--sub)">환경</b><div class="stack" style="margin-top:8px"><i style="width:'+(s.d7?s.mobile7/s.d7*100:0)+'%;background:var(--pink)"></i><i style="width:'+(s.d7?(s.d7-s.mobile7)/s.d7*100:0)+'%;background:var(--blue)"></i></div><div class="leg"><div><span class="sw" style="background:var(--pink)"></span>모바일<span class="c">'+s.mobile7+'명</span></div><div><span class="sw" style="background:var(--blue)"></span>PC<span class="c">'+(s.d7-s.mobile7)+'명</span></div></div></div></section></div>';
 h+='<p class="kbd" style="margin-top:16px">애드온 목록 '+(s.catalogAt?ago(s.catalogAt)+" 확인":"확인 전")+' · 이슈 '+ago(s.issues.syncedAt)+' 동기화 · 허브 v'+s.version+' <span id="upd"></span> · 디스코드 '+(s.discord?.set?(s.discord.last&&!s.discord.last.ok?'<span class="chip err" title="'+esc(s.discord.last.error)+'">실패: '+esc(s.discord.last.error.slice(0,40))+'</span>':'<span class="chip latest">설정됨</span>'):'<span class="chip">꺼짐</span>')+' <button class="btn ghost" id="dtest" style="padding:2px 9px;font-size:11.5px">알림 시험</button> · <button class="btn ghost" id="dedupe" style="padding:2px 9px;font-size:11.5px">겹친 사용자 정리</button></p>';
 return h}
 function addonRows(){let l=S.addons;if(addFilter==="installed")l=l.filter(a=>a.installed);if(addFilter==="old")l=l.filter(a=>a.versions.some(v=>v.old));
 if(!l.length)return'<div class="empty">'+(addFilter==="installed"?"아직 애드온을 쓰는 사람이 없어요":"해당하는 애드온이 없어요")+'</div>';
-return l.map(a=>{const p=a.installed?Math.round(a.upToDate/a.installed*100):0;const share=S.d7?Math.round(a.installed/S.d7*100):0;
+return more(l.map(a=>{const p=a.installed?Math.round(a.upToDate/a.installed*100):0;const share=S.d7?Math.round(a.installed/S.d7*100):0;
 return '<div class="add'+(a.installed?"":" zero")+'"><div class="nm"><b title="'+esc(a.name)+'">'+esc(a.name)+'</b><small>'+esc(a.id)+(a.latest?' · 최신 v'+esc(a.latest):'')+(a.listed?'':' · 목록에 없음')+'</small></div>'+
 '<div class="use">'+a.installed+'명 설치 · 켬 '+a.on+'<div class="meter"><i style="width:'+share+'%"></i></div></div>'+
 '<div class="pct">'+(a.installed?'<b class="'+pctCls(p)+'">'+p+'%</b><small>최신 사용</small>':'<small>-</small>')+'</div>'+
-'<div class="vs">'+(a.versions.map(v=>'<span class="chip '+(v.latest?"latest":v.old?"old":"")+'">v'+esc(v.v)+' <b>'+v.c+'</b></span>').join("")||'<span class="kbd">설치한 사람 없음</span>')+'</div></div>'}).join("")}
+'<div class="vs">'+(a.versions.slice(0,5).map(v=>'<span class="chip '+(v.latest?"latest":v.old?"old":"")+'">v'+esc(v.v)+' <b>'+v.c+'</b></span>').join("")+(a.versions.length>5?'<span class="chip old" title="'+esc(a.versions.slice(5).map(v=>"v"+v.v+" "+v.c+"명").join(", "))+'">그 밖 '+(a.versions.length-5)+'개 <b>'+a.versions.slice(5).reduce((n,v)=>n+v.c,0)+'</b></span>':"")||'<span class="kbd">설치한 사람 없음</span>')+'</div></div>'}),6,"adds","애드온")}
 
 /* ── 버그 신고 ── */
 const sigOf=(r)=>{const e=r.logs.find(l=>!["warn","log"].includes(l.kind))||r.logs[0];return e?firstLine(e.text).replace(/\d+/g,"#").slice(0,120):""};
@@ -896,7 +936,7 @@ return '<button class="btn back" id="dback">← 목록</button><div class="dh"><
 '<div class="sec"><b>내용</b><div class="box">'+esc(r.text)+'</div></div>'+
 (r.shots&&r.shots.length?'<div class="sec"><b>사진 <span class="chip">'+r.shots.length+'</span></b><div class="facts">'+r.shots.map(x=>'<a href="/api/admin/shots/'+r.no+'/'+x.i+'" target="_blank" rel="noopener"><img src="/api/admin/shots/'+r.no+'/'+x.i+'" alt="사진 '+(x.i+1)+'" loading="lazy" style="max-width:220px;max-height:220px;border-radius:8px;border:1px solid rgba(127,127,127,.3)"></a>').join("")+'</div></div>':r.shotsGone?'<div class="sec"><b>사진</b><div class="box">처리 끝난 지 30일이 지나 지웠어요</div></div>':'')+
 '<div class="sec"><b>오류 기록 <span class="chip">'+r.logs.length+'</span></b>'+(r.logs.slice().reverse().map((l,i)=>'<details class="log" style="--k:'+logK(l.kind)+'"'+(i===0&&l.kind!=="warn"?" open":"")+'><summary><span class="chip">'+esc(l.kind)+'</span><span class="s">'+esc(firstLine(l.text))+'</span><span class="kbd">'+(l.n?l.n+"번 · ":"")+(l.t?new Date(l.t).toLocaleTimeString("ko-KR"):"")+'</span></summary><pre>'+esc(l.text)+'</pre></details>').join("")||'<div class="kbd">없음</div>')+'</div>'+
-(r.diag?diagHtml(r.diag):'')+
+(r.diag?diagHtml(r.diag):r.hasDiag?'<div class="sec"><b>진단</b><div class="kbd">불러오는 중…</div></div>':'')+
 '<div class="sec"><b>애드온 <span class="chip">'+r.addons.length+'</span></b><div class="facts">'+(r.addons.map(a=>{const L=cat[a.id];const st=!a.on?"old":L&&a.v!==L?"warn":"";return '<span class="chip '+st+'" title="'+(L?"최신 v"+esc(L):"")+'">'+esc(a.id)+' <b>'+esc(a.v)+'</b>'+(a.on?"":" 꺼짐")+(st==="warn"?" ↑":"")+'</span>'}).join("")||'<span class="kbd">없음</span>')+'</div></div>'+
 '<div class="sec"><b>답장 <span class="kbd" id="rok">'+(r.hasKey?"신고한 사람의 종 알림에 보여요":"옛 신고라 신고한 사람에게 보이지 않아요")+'</span></b><input id="reply" maxlength="300" style="width:100%" placeholder="한 줄 답장 (예: 2.2.53에서 고쳤어요) · Enter로 저장" value="'+esc(r.reply||"")+'"></div>'+
 '<div class="sec"><b>메모 <span class="kbd" id="mok"></span></b><textarea id="memo" rows="3" style="width:100%" placeholder="원인·고친 버전 등 (자동 저장)">'+esc(r.memo)+'</textarea></div>'+
@@ -904,15 +944,15 @@ return '<button class="btn back" id="dback">← 목록</button><div class="dh"><
 function reportMd(r){return "**버그 신고 #"+r.no+"** · v"+r.v+(r.env.mobile?" · 모바일":"")+(r.risu?" · RisuAI "+r.risu:"")+"\n\n"+r.text+"\n\n**애드온**: "+(r.addons.map(a=>a.id+" "+a.v+(a.on?"":"(꺼짐)")).join(", ")||"없음")+"\n\n"+(r.logs.length?"<details><summary>오류 기록</summary>\n\n\x60\x60\x60\n"+r.logs.slice(-12).map(l=>"["+l.kind+"] "+l.text).join("\n\n").slice(0,5000)+"\n\x60\x60\x60\n</details>\n":"")}
 async function setStatus(r,v){r.status=v;await api("reports/"+r.no,{method:"PATCH",body:JSON.stringify({status:v})});S=await api("summary");pills();drawReports(true)}
 function bindReportDetail(){const r=R.find(x=>x.no===rf.sel);if(!r)return;const d=$("#det");
-$("#dback")&&($("#dback").onclick=()=>{d.classList.remove("on");rf.sel=null;drawReports()});
+$("#dback")&&($("#dback").onclick=closeDetail);
 $("#rs").onclick=(e)=>{const v=e.target.closest("button")?.dataset.v;if(v)setStatus(r,v)};
 const sv=async()=>{const v=$("#reply").value.replace(/\s+/g," ").trim();if(v===(r.reply||""))return;const ok=$("#rok");try{const o=await api("reports/"+r.no,{method:"PATCH",body:JSON.stringify({reply:v})});if(o?.reply!==v)throw 0;r.reply=v;ok.textContent="저장됨"}catch{ok.textContent="저장하지 못했어요 · 다시 Enter"}};$("#reply").onkeydown=(e)=>{e.stopPropagation();if(e.key==="Enter"){e.preventDefault();sv()}};$("#reply").onchange=sv;
 let mt;$("#memo").oninput=(e)=>{clearTimeout(mt);$("#mok").textContent="…";mt=setTimeout(async()=>{r.memo=e.target.value;await api("reports/"+r.no,{method:"PATCH",body:JSON.stringify({memo:r.memo})});$("#mok").textContent="저장됨"},700)};
 $("#rcopy").onclick=async()=>{try{await navigator.clipboard.writeText(reportMd(r));toast("복사했어요")}catch{toast("복사하지 못했어요")}};
 $("#rissue").onclick=()=>{const u="https://github.com/"+S.repo+"/issues/new?title="+encodeURIComponent("[버그 신고 #"+r.no+"] "+firstLine(r.text).slice(0,80))+"&body="+encodeURIComponent(reportMd(r).slice(0,6000));window.open(u,"_blank","noopener")};
-$("#rdel").onclick=async()=>{if(!confirm("#"+r.no+" 신고를 지울까요?"))return;await api("reports/"+r.no,{method:"DELETE"});R=R.filter(x=>x!==r);rf.sel=null;S=await api("summary");pills();drawReports()}}
-async function openReport(no){rf.sel=no;const r=R.find(x=>x.no===no);history.replaceState(null,"","#report-"+no);if(r&&r.status==="new"){r.status="seen";api("reports/"+no,{method:"PATCH",body:JSON.stringify({status:"seen"})}).then(async()=>{S=await api("summary");pills()})}drawReports(true);$("#det").classList.add("on")}
-function drawReports(keepScroll){const sc=$(".listcol .items")?.scrollTop;$("#main").innerHTML=reportsView();if(keepScroll&&sc)$(".listcol .items").scrollTop=sc;
+$("#rdel").onclick=async()=>{if(!confirm("#"+r.no+" 신고를 지울까요?"))return;await api("reports/"+r.no,{method:"DELETE"});R=R.filter(x=>x!==r);S=await api("summary");pills();closeDetail()}}
+async function openReport(no){rf.sel=no;const r=R.find(x=>x.no===no);goHash("#report-"+no);if(r&&r.hasDiag&&!r.diag)api("reports/"+no).then(x=>{r.diag=x.diag;if(tab==="reports"&&rf.sel===no&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||""))drawReports(true)}).catch(()=>{});if(r&&r.status==="new"){r.status="seen";api("reports/"+no,{method:"PATCH",body:JSON.stringify({status:"seen"})}).then(async()=>{S=await api("summary");pills()})}drawReports(true);$("#det").classList.add("on")}
+function drawReports(keepScroll){const sc=$(".listcol .items")?.scrollTop;if(!paint(reportsView()))return;if(keepScroll&&sc)$(".listcol .items").scrollTop=sc;
 $("#rq").oninput=(e)=>{rf.q=e.target.value;const p=e.target.selectionStart;drawReports();const i=$("#rq");i.focus();i.setSelectionRange(p,p)};
 $("#rst").onclick=(e)=>{const v=e.target.closest("button")?.dataset.v;if(v){rf.st=v;drawReports()}};
 $("#rgrp").onchange=(e)=>{rf.group=e.target.checked;localStorage.setItem("hub.group",rf.group?"1":"0");drawReports()};
@@ -929,48 +969,80 @@ return '<button class="btn back" id="dback">← 목록</button><div class="dh"><
 '<div class="sec"><b>본문</b><div class="box">'+(esc(x.body)||'<span class="kbd">(본문 없음)</span>')+'</div></div><div class="sec"><b>댓글</b><div id="cm">'+(x.recent?.length?comments(x.recent):'<div class="kbd">불러오는 중…</div>')+'</div></div>'+
 '<div class="acts"><a class="btn primary" href="'+esc(x.url)+'" target="_blank" rel="noopener" style="text-decoration:none">GitHub에서 열기 · 답하기 ↗</a></div>'}
 const comments=(l)=>l.length?l.map(c=>'<div class="comment"><div class="m"><b style="color:var(--text)">'+esc(c.user)+'</b><span>'+ago(c.at)+'</span><a href="'+esc(c.url)+'" target="_blank" rel="noopener">열기</a></div><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(c.body)+'</div></div>').join(""):'<div class="kbd">댓글 없음</div>';
-async function openIssue(n){inf.sel=n;const x=I.find(i=>i.number===n);history.replaceState(null,"","#issue-"+n);if(x&&x.unseen){x.unseen=false;api("issues/"+n+"/seen",{method:"POST"}).then(async()=>{S=await api("summary");pills()})}drawIssues(true);$("#det").classList.add("on");
+async function openIssue(n){inf.sel=n;const x=I.find(i=>i.number===n);goHash("#issue-"+n);if(x&&x.unseen){x.unseen=false;api("issues/"+n+"/seen",{method:"POST"}).then(async()=>{S=await api("summary");pills()})}drawIssues(true);$("#det").classList.add("on");
 try{const c=await api("issues/"+n+"/comments");if(x)x.recent=c;if(inf.sel===n&&$("#cm"))$("#cm").innerHTML=comments(c)}catch(e){$("#cm")&&($("#cm").innerHTML='<div class="kbd">댓글을 불러오지 못했어요: '+esc(e.message)+'</div>')}}
-function drawIssues(keepScroll){const sc=$(".listcol .items")?.scrollTop;$("#main").innerHTML=issuesView();if(keepScroll&&sc)$(".listcol .items").scrollTop=sc;
+function drawIssues(keepScroll){const sc=$(".listcol .items")?.scrollTop;if(!paint(issuesView()))return;if(keepScroll&&sc)$(".listcol .items").scrollTop=sc;
 $("#iq").oninput=(e)=>{inf.q=e.target.value;const p=e.target.selectionStart;drawIssues();const i=$("#iq");i.focus();i.setSelectionRange(p,p)};
 $("#ist").onclick=(e)=>{const v=e.target.closest("button")?.dataset.v;if(v){inf.st=v;drawIssues()}};$("#ikind").onclick=(e)=>{const v=e.target.closest("button")?.dataset.v;if(v){inf.kind=v;drawIssues()}};
 $("#sync").onclick=async(e)=>{e.target.disabled=true;e.target.textContent="읽는 중…";try{await api("sync",{method:"POST"});I=await api("issues");S=await api("summary");pills();toast("동기화했어요")}catch(err){toast(err.message)}drawIssues()};
 $("#seenall")&&($("#seenall").onclick=async()=>{await api("issues/seen-all",{method:"POST"});I=await api("issues");S=await api("summary");pills();drawIssues()});
-$$("[data-i]").forEach(el=>el.onclick=()=>openIssue(+el.dataset.i));const d=$("#det");if(inf.sel)d.classList.add("on");$("#dback")&&($("#dback").onclick=()=>{d.classList.remove("on");inf.sel=null;drawIssues()})}
+$$("[data-i]").forEach(el=>el.onclick=()=>openIssue(+el.dataset.i));const d=$("#det");if(inf.sel)d.classList.add("on");$("#dback")&&($("#dback").onclick=closeDetail)}
 
 /* ── 캐시 ── */
-let cDays=+(localStorage.getItem("hub.cdays")||14);
-const shapeTable=(l,td,old)=>'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:620px"><thead><tr>'+["모양","횟수","사람","장기기억","처음 본 날"].map(k=>'<th style="padding:8px 10px;text-align:left;color:var(--mute);font-weight:600">'+k+"</th>").join("")+"</tr></thead><tbody>"+l.map(r=>{const f=old?r:r.now;return "<tr>"+[esc(r.text)+(!old&&r.n>f.n?' <span class="chip">고치기 전에도 있던 모양</span>':""),f.n,f.users,"v"+esc(f.mv),new Date(f.first).toLocaleDateString("ko-KR")].map(v=>"<td "+td+">"+v+"</td>").join("")+"</tr>"}).join("")+"</tbody></table></div>";
-const breakCard=(l)=>{const pre=(t)=>'<pre style="white-space:pre-wrap;word-break:break-all;font-size:12px;margin:6px 0;padding:10px;border-radius:10px;background:rgba(127,127,127,.12)">'+esc(t)+"</pre>",js=(o)=>pre(JSON.stringify(o,null,1));return '<section class="glass card"><h2>깨진 순간의 정보 <small>'+l.length+'건</small></h2><p class="desc">따로 동의한 사람만 모여요. 대화가 들어 있을 수 있으니 밖으로 옮기지 마세요. 글은 30일, 나머지는 90일 뒤 지워져요.</p>'+(l.length?l.slice(0,60).map(r=>{const d=r.diag||{},n=r.names||{};return '<details style="border-top:1px solid var(--line);padding:8px 0"><summary style="cursor:pointer">#'+r.no+" · v"+esc(r.mv)+" · "+esc(d.model||"?")+" · "+esc(r.route)+" · "+esc(d.pct==null?"?":d.pct+"%")+" · "+esc(d.cause||d.verdict||"-")+" · "+esc(r.who)+(r.text?" · 글 있음":"")+'</summary>'+js(r.shape)+js(n)+(r.text?"<b>같은 끝</b>"+pre(r.text.same)+"<b>직전</b>"+pre(r.text.was)+"<b>이번</b>"+pre(r.text.now):"")+js(d)+"</details>"}).join(""):'<div class="empty">아직 들어온 정보가 없어요.</div>')+"</section>"};
-const shapeCard=(x,td)=>{const l=x.shapes||[],cur=l.filter(r=>r.now),old=l.filter(r=>!r.now);return '<section class="glass card"><h2>깨진 모양 <small>v'+esc(x.shapeFixed)+'부터 · 새로 나타난 순</small></h2><p class="desc">캐시 깨짐을 마지막으로 고친 버전부터 온 것만 새 모양으로 보고 알려요. 모양까지 보내기로 한 사람만 모여요.</p>'+(cur.length?shapeTable(cur,td,false):'<div class="empty">고친 버전에서는 아직 깨진 모양이 없어요.</div>')+(old.length?'<details style="margin-top:12px"><summary style="cursor:pointer;color:var(--mute)">고치기 전 버전에서 온 모양 '+old.length+'개</summary>'+shapeTable(old,td,true)+"</details>":"")+"</section>"};
-const causeCard=(x,td)=>{const l=x.causes||[],s=x.causeSum||[],sum=s.reduce((a,r)=>a+r.n,0),tb=(hd,rows)=>'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:620px"><thead><tr>'+hd.map(k=>'<th style="padding:8px 10px;text-align:left;color:var(--mute);font-weight:600">'+k+"</th>").join("")+"</tr></thead><tbody>"+rows.map(r=>"<tr>"+r.map(v=>"<td "+td+">"+v+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>";return '<section class="glass card"><h2>캐시를 깬 원인 <small>원인까지 보내기로 한 사람만</small></h2><p class="desc">이어져야 할 턴이 깨졌을 때 사용자 기기에서 가린 원인이에요. 사람이 적은 줄은 한 사람 사정일 수 있어요. (추정)은 나머지 원인이 아닐 때 남는 결론이에요.</p>'+(l.length?tb(["원인","횟수","비율","사람"],s.map(r=>["<b>"+esc(r.text)+"</b>",r.n,Math.round(r.n/sum*100)+"%",r.users]))+'<details style="margin-top:12px"><summary style="cursor:pointer;color:var(--mute)">자세히 '+l.length+"줄</summary>"+tb(["원인","바뀐 방식","연속","자리","기억 분석","옛 대화 자르기","모델","연결","장기기억","횟수","사람"],l.map(r=>[...r.text.map(esc),esc(r.model),esc(r.route),"v"+esc(r.mv),r.n,r.users]))+"</details>":'<div class="empty">아직 모인 원인이 없어요.</div>')+"</section>"};
+let cDays=+(localStorage.getItem("hub.cdays")||14),cVer=localStorage.getItem("hub.cver")||"last",CX=null,CB=[];
+const MDN={"gemini-4":"Gemini 4","gemini-3":"Gemini 3",gemini:"Gemini",claude:"Claude",gpt:"GPT",deepseek:"DeepSeek",other:"기타 모델",unknown:"모델 모름"},RTN={google:"구글 직접",vertex:"Vertex",openrouter:"OpenRouter",copilot:"코파일럿",anthropic:"Anthropic",openai:"OpenAI",plugin:"플러그인",other:"기타 연결",unknown:"연결 모름"};
 const WHY={gen4tail:"직전 요청과 안 이어짐",gen4sys:"대화 뒤 지침 글",packed:"대화가 한 칸으로 합쳐짐",text:"앞부분이 일찍 바뀜",hoist:"앞으로 모인 글이 바뀜",provider:"제공자가 바뀜",config:"설정이 바뀜",shape:"대화 칸 수가 크게 바뀜",model:"서버 쪽 추정",time:"시간이 지남",cold:"시간이 지남",older:"더 전 요청의 캐시",first:"비교할 요청 없음",explicit:"명시적 캐시",ok:"일부만 이어짐",none:"이유 모름"};
 const FITN={append:"이어붙이기",fit:"캐시 맞춤만",idle:"적용 안 됨",off:"꺼 둠"},UNR={plugin:"플러그인",denied:"권한 꺼짐",gone:"기록 밀림",other:"기타"},SKP={pdf:"PDF",first:"첫 두 턴",trim:"옛 대화 잘림",long:"5분 넘게 쉼",nogap:"간격 모름",small:"짧은 요청"},BCK={fallback:"원래 순서로 돌아감",rest:"오래 쉬어 새로 시작",head:"첫 대화가 바뀜",lost:"지난 말을 못 찾음",blocks:"기억 글 한도",lore:"로어북 글 한도",reset:"그 밖의 새로 시작",drop:"지난 턴 글을 뺌",guard:"안전장치가 글을 고침",guarddrop:"안전장치가 글을 뺌",stuck:"뒤쪽 지침을 못 옮김"};
-const two=(o,N)=>chips(Object.entries(o||{}).map(([k,[t,m]])=>(N[k]||k)+" "+m+"/"+t));
-const moreTable=(rows,td)=>{const L=rows.filter(r=>r.x);if(!L.length)return"";const c=(v)=>"<td "+td+">"+v+"</td>",pc=(a,b)=>b?Math.round(a/b*100)+"%":"-";
-return'<section class="glass card"><h2>자세한 항목 <small>따로 동의한 사람만</small></h2><p class="desc">숫자는 깨진 턴/전체 턴이에요. ‘가능했던 적중률’은 앞 요청과 같아서 캐시될 수 있었던 비율이라, 실제보다 훨씬 높으면 글 말고 다른 원인을 봐야 해요. Gemini 4는 거의 통째로 이어져야 해서 이 값보다 낮게 나올 수 있어요.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:1000px"><thead><tr>'+["장기기억","모델","연결","캐싱 상태","적중률 구간 (~30/~60/~85/85+)","가능했던 → 실제 적중률","75% 같은데 깨짐","평가에서 빠진 이유","캐싱이 물러난 이유","못 읽은 이유"].map(k=>'<th style="padding:8px 10px;text-align:left;color:var(--mute);font-weight:600">'+k+"</th>").join("")+"</tr></thead><tbody>"+
-L.map(r=>{const x=r.x,p=x.p;return"<tr>"+["v"+esc(r.mv),esc(r.model),esc(r.route),two(x.f,FITN),x.b.some(Boolean)?x.b.join(" / "):"-",p[0]?pc(p[2],p[1])+" → "+pc(p[3],p[1]):"-",p[0]?p[4]+"/"+p[0]:"-",two(x.e,SKP),two(x.z,BCK),chips(Object.entries(x.y).map(([k,n])=>(UNR[k]||k)+" "+n))].map(c).join("")+"</tr>"}).join("")+"</tbody></table></div></section>"};
-const chips=(a)=>a.map(t=>'<span class="chip">'+esc(t)+"</span>").join(" ")||"-";
-const cp=(o)=>o.i?Math.round(o.c/o.i*100):null,cpt=(o)=>{const p=cp(o);return p==null?"-":'<b class="'+(p>=60?"good":p>=30?"mid":"bad")+'">'+p+'%</b>'};
-async function drawCache(){const x=await api("cache?days="+cDays),br=await api("breaks?days="+cDays).catch(()=>[]);if(tab!=="cache")return;const td='style="padding:8px 10px;border-top:1px solid var(--line);text-align:left;vertical-align:top"';
-$("#main").innerHTML='<section class="glass card"><h2>캐시 통계 <small>보내기를 켠 '+x.users+'명</small><span class="sp"></span><span class="seg" id="cday">'+[7,14,30,90].map(d=>'<button data-v="'+d+'" class="'+(cDays===d?"on":"")+'">'+d+'일</button>').join("")+'</span></h2><p class="desc">동의한 사람만 모여 전체 사용자 평균은 아니에요. ‘이어져야 할 턴’은 세 번째 요청부터, 앞 턴과 5분 안, 5천 토큰 이상인 턴이에요. 깨짐은 그중 30% 미만만 캐시된 턴이에요. 사람이 적은 줄은 한 사람 사정일 수 있어요.</p>'+
-(x.rows.length?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:820px"><thead><tr>'+["장기기억","모델","연결","사람","턴","이어져야 할 턴 적중률","깨짐","깨진 이유","되살린 턴 적중률","못 읽음"].map(k=>'<th style="padding:8px 10px;text-align:left;color:var(--mute);font-weight:600">'+k+'</th>').join("")+'</tr></thead><tbody>'+
-x.rows.map(r=>'<tr>'+["v"+esc(r.mv),esc(r.model),esc(r.route),r.users,r.t,cpt(r.w),r.w.t?r.w.m+"/"+r.w.t:"-",Object.entries(r.v).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>'<span class="chip" title="'+esc(k)+'">'+esc(WHY[k]||k)+" "+n+"</span>").join(" ")||"-",r.r.t?cpt(r.r)+" ("+r.r.t+"턴)":"-",r.u||"-"].map(v=>"<td "+td+">"+v+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>":'<div class="empty">아직 모인 통계가 없어요. 사용자가 보내기를 켜고 하루가 지나면 들어와요.</div>')+"</section>"+causeCard(x,td)+moreTable(x.rows,td)+
-shapeCard(x,td)+breakCard(br);
-$("#cday").onclick=(e)=>{const v=e.target.closest("button")?.dataset.v;if(v){cDays=+v;localStorage.setItem("hub.cdays",v);drawCache()}}}
+const nf=(n)=>Number(n||0).toLocaleString("ko-KR"),vnum=(v)=>String(v).split(/[+.]/).map(x=>+x||0),vsort=(a,b)=>{const p=vnum(a),q=vnum(b);for(let i=0;i<8;i++)if((p[i]||0)!==(q[i]||0))return(q[i]||0)-(p[i]||0);return 0};
+const vname=(v)=>{if(v==="?")return"버전 모름";const [m,c]=String(v).split("+");return"v"+m+(c?" · 캐싱 "+c:"")};
+const pct=(a,b)=>b?Math.round(a/b*100):null,cls=(p)=>p>=60?"good":p>=30?"mid":"bad",chips=(a)=>a.map(t=>'<span class="chip">'+esc(t)+"</span>").join("");
+// 여러 줄을 하나로 더한다
+const sumRows=(l)=>{const o={t:0,u:0,w:{t:0,i:0,c:0,m:0},r:{t:0,i:0,c:0},v:{}};for(const r of l){o.t+=r.t;o.u+=r.u;for(const k in o.w)o.w[k]+=r.w[k]||0;for(const k in o.r)o.r[k]+=r.r[k]||0;for(const [k,n] of Object.entries(r.v||{}))o.v[k]=(o.v[k]||0)+n}return o};
+const byKey=(l,f)=>{const m=new Map();for(const r of l){const k=f(r);m.has(k)?m.get(k).push(r):m.set(k,[r])}return[...m]};
+// 앞의 n개만 보이고 나머지는 접는다
+const more=(l,n,key,what)=>l.slice(0,n).join("")+(l.length>n?'<details class="more" data-k="'+key+'"><summary>'+what+" "+(l.length-n)+"개 더 보기</summary>"+l.slice(n).join("")+"</details>":"");
+const hitRow=(title,o,sub)=>{const p=pct(o.w.c,o.w.i),why=Object.entries(o.v).sort((a,b)=>b[1]-a[1]).slice(0,2);return'<div class="hr"><div class="hh"><b>'+title+'</b>'+(sub?'<span class="hsb">'+sub+"</span>":"")+'<strong class="'+(p==null?"":cls(p))+'">'+(p==null?"-":p+"%")+'</strong></div><div class="meter"><i class="'+(p==null?"":cls(p))+'" style="width:'+(p||0)+'%"></i></div><div class="hs"><span>'+nf(o.w.t)+"턴 중 <b>"+nf(o.w.m)+"번 깨짐</b></span>"+(o.w.t<30?'<span class="few">표본 적음</span>':"")+why.map(([k,n])=>"<span>"+esc(WHY[k]||k)+" "+n+"</span>").join("")+(o.r.t?"<span>되살린 "+o.r.t+"턴은 "+pct(o.r.c,o.r.i)+"%</span>":"")+"</div></div>"};
+const barRow=(title,n,sum,sub)=>'<div class="hr"><div class="hh"><b>'+title+"</b><strong>"+nf(n)+'번</strong></div><div class="meter"><i style="width:'+Math.round(n/sum*100)+'%"></i></div><div class="hs"><span>'+Math.round(n/sum*100)+"%</span>"+sub+"</div></div>";
+function cacheHead(x,vers){const st=vers.filter(([v])=>v!=="?"),main=st.find(([,o])=>o.w.t>=10)||st[0]||vers[0],prev=main&&st.slice(st.indexOf(main)+1).find(([,o])=>o.w.t>=30),all=sumRows(x.rows);
+const p=main?pct(main[1].w.c,main[1].w.i):null,q=prev?pct(prev[1].w.c,prev[1].w.i):null;let say="";
+if(main&&main[1].w.m){const w=byKey(x.rows.filter(r=>r.mv===main[0]),r=>r.route).map(([k,l])=>[k,sumRows(l)]).sort((a,b)=>b[1].w.m-a[1].w.m)[0];say="깨진 "+main[1].w.m+"번 중 "+w[1].w.m+"번이 ‘"+(RTN[w[0]]||w[0])+"’에서 나왔어요."}
+return'<div class="g kpis k3"><div class="glass kpi big"><div class="k">'+(main?esc(vname(main[0])):"최신 버전")+' 적중률</div><div class="v">'+(p==null?"-":p+"%")+'</div><div class="s">'+(main?nf(main[1].w.t)+"턴 중 "+nf(main[1].w.m)+"번 깨짐":"아직 없음")+(q!=null?" · 이전 "+esc(vname(prev[0]))+"은 "+q+"%":"")+"</div>"+(main&&main[1].w.t<100?'<div class="s warnt">표본이 적어 숫자가 크게 바뀔 수 있어요</div>':"")+(say?'<div class="say">'+esc(say)+"</div>":"")+'</div><div class="glass kpi"><div class="k">보내는 사람</div><div class="v">'+nf(x.users)+'</div><div class="s">동의한 사람만</div></div><div class="glass kpi"><div class="k">전체 적중률</div><div class="v">'+(pct(all.w.c,all.w.i)??"-")+'%</div><div class="s">옛 버전 포함</div></div><div class="glass kpi"><div class="k">모인 턴</div><div class="v">'+nf(all.t)+'</div><div class="s">못 읽은 턴 '+nf(all.u)+"</div></div></div>"}
+const CELL={u:"나",a:"AI",m:"AI",s:"시스템",d:"시스템"},CK={dusk:"Dusk",wiki:"위키",tag:"태그",wrap:"태그 글"},BY={blank:"빈 줄로",line:"줄바꿈으로",inline:"같은 줄에"};
+const strip=(l)=>'<div class="cells">'+l.map(c=>{const m=/^(.)(\d+)(m?)(=?)(.*)$/.exec(c);return m?'<span class="cl r-'+esc(m[1])+(m[4]?" same":"")+'"><b>'+(CELL[m[1]]||esc(m[1]))+"</b>"+nf(m[2])+(m[5]?"<i>"+esc(CK[m[5]]||m[5])+"</i>":"")+"</span>":""}).join("")+"</div>";
+function breakItem(r){const d=r.diag||{},s=r.shape||{},n=r.names||{},g=s.glued||{},pre=(t)=>'<pre class="box">'+esc(t)+"</pre>",sec=(t,b)=>'<div class="sec"><b>'+t+"</b>"+b+"</div>";
+const glue=g.found==="yes"?[g.before>50?"앞에 약 "+nf(g.before)+"토큰이 "+(BY[g.beforeBy]||"")+" 붙음":"",g.after>50?"뒤에 약 "+nf(g.after)+"토큰이 "+(BY[g.afterBy]||"")+" 붙음":""].filter(Boolean).join(" · ")||"붙은 글 없음":"요청에서 내 말을 못 찾음";
+return'<details class="bk" data-k="bk'+r.no+'"><summary><strong class="'+(d.pct==null?"":cls(d.pct))+'">'+(d.pct==null?"?":d.pct+"%")+'</strong><span class="main"><b>'+esc(r.cause||WHY[d.verdict]||"원인 모름")+"</b><small>"+esc(d.model||"모델 모름")+" · "+esc(RTN[r.route]||r.route)+" · "+ago(r.got)+"</small></span></summary>"+
+'<div class="facts"><span class="chip">#'+r.no+'</span><span class="chip">'+esc(vname(r.mv))+'</span><span class="chip">본체 '+esc(r.core)+'</span><span class="chip">사용자 '+esc(r.who)+"</span>"+(d.input?'<span class="chip">입력 '+nf(d.input)+" · 캐시 "+nf(d.cached)+"</span>":"")+(d.brk&&d.brk.cell?'<span class="chip warn">'+esc(d.brk.cell)+"부터 달라짐</span>":"")+(n.item?'<span class="chip err">항목: '+esc(n.item)+"</span>":"")+"</div>"+
+(d.why?'<p class="bw">'+esc(d.why)+"</p>":"")+sec("내 말에 붙은 글",'<div class="hs">'+esc(glue)+"</div>")+
+(Array.isArray(s.out)?sec("실제로 보낸 마지막 칸들",strip(s.out)+'<div class="hs">숫자는 토큰 어림이에요. 흐린 칸은 지난 요청과 같은 글이에요.</div>'):"")+
+((n.mods||[]).length||(n.plugins||[]).length?sec("켜 둔 모듈과 플러그인",'<div class="facts">'+chips(n.mods||[])+(n.plugins||[]).map(t=>'<span class="chip warn">'+esc(t)+"</span>").join("")+"</div>"):"")+
+(r.text?sec("깨진 자리의 글",'<div class="cmp"><div><small>지난 요청</small>'+pre(r.text.was)+"</div><div><small>이번 요청</small>"+pre(r.text.now)+"</div></div>"+(r.text.same?'<details class="more" data-k="bs'+r.no+'"><summary>바로 앞의 같은 글 보기</summary>'+pre(r.text.same)+"</details>":"")):'<div class="hs">'+(r.textGone?"글은 30일이 지나 지웠어요":"글은 빼고 보냈어요")+"</div>")+
+'<details class="more" data-k="bj'+r.no+'"><summary>원본 자료 보기</summary>'+pre(JSON.stringify({diag:r.diag,shape:r.shape},null,1))+"</details></details>"}
+const cat=(title,small,desc,body,extra)=>'<section class="glass card '+(extra||"")+'"><h2>'+title+(small?" <small>"+small+"</small>":"")+"</h2>"+(desc?'<p class="desc">'+desc+"</p>":"")+body+"</section>";
+const two=(o,N)=>chips(Object.entries(o||{}).map(([k,[t,m]])=>(N[k]||k)+" "+m+"/"+t)),line=(k,v)=>v?'<div class="ln"><span>'+k+"</span><div>"+v+"</div></div>":"";
+const moreRows=(rows)=>rows.filter(r=>r.x).map(r=>{const x=r.x,p=x.p;return'<div class="hr"><div class="hh"><b>'+esc(vname(r.mv))+'</b><span class="hsb">'+esc(MDN[r.model]||r.model)+" · "+esc(RTN[r.route]||r.route)+"</span></div>"+line("캐싱 상태",two(x.f,FITN))+line("가능했던 → 실제",p[0]?pct(p[2],p[1])+"% → "+pct(p[3],p[1])+"%"+(p[4]?" · 75% 같은데 깨짐 "+p[4]+"/"+p[0]:""):"")+line("적중률 구간",x.b.some(Boolean)?"30% 미만 "+x.b[0]+" · 60% 미만 "+x.b[1]+" · 85% 미만 "+x.b[2]+" · 그 이상 "+x.b[3]:"")+line("평가에서 빠짐",two(x.e,SKP))+line("캐싱이 물러남",two(x.z,BCK))+line("못 읽은 이유",chips(Object.entries(x.y).map(([k,n])=>(UNR[k]||k)+" "+n)))+"</div>"});
+function cacheView(){const x=CX,vers=byKey(x.rows,r=>r.mv).map(([k,l])=>[k,sumRows(l)]).sort((a,b)=>vsort(a[0],b[0])),judged=vers.filter(([,o])=>o.w.t),lastV=(judged.find(([v,o])=>v!=="?"&&o.w.t>=10)||judged[0]||[""])[0];
+const pick=x.rows.filter(r=>cVer==="all"||r.mv===lastV),combos=byKey(pick,r=>r.model+"|"+r.route).map(([k,l])=>[k,sumRows(l)]).filter(([,o])=>o.w.t).sort((a,b)=>b[1].w.m-a[1].w.m||b[1].w.t-a[1].w.t);
+const cs=x.causeSum||[],csum=cs.reduce((a,r)=>a+r.n,0),sh=x.shapes||[],cur=sh.filter(r=>r.now),old=sh.filter(r=>!r.now),mr=moreRows(x.rows);
+const shp=(r,f)=>'<div class="hr"><div class="hh"><b class="wrap">'+esc(r.text)+"</b><strong>"+nf(f.n)+'번</strong></div><div class="hs"><span>'+f.users+"명</span><span>"+esc(vname(f.mv))+"</span><span>"+new Date(f.first).toLocaleDateString("ko-KR")+" 처음</span>"+(f!==r&&r.n>f.n?"<span>고치기 전에도 있던 모양</span>":"")+"</div></div>";
+return'<div class="top"><h1>캐시</h1><span class="seg" id="cday">'+[7,14,30,90].map(d=>'<button data-v="'+d+'" class="'+(cDays===d?"on":"")+'">'+d+"일</button>").join("")+"</span></div>"+
+(x.rows.length?cacheHead(x,vers):'<section class="glass card"><div class="empty">아직 모인 통계가 없어요. 사용자가 보내기를 켜면 들어와요.</div></section>')+
+'<div class="g two">'+cat("버전별","최신부터","막대가 길수록 캐시가 잘 이어진 거예요.",more(judged.filter(([,o])=>o.w.t>=10).concat(judged.filter(([,o])=>o.w.t<10)).map(([v,o])=>hitRow(esc(vname(v)),o,Math.max(0,...x.rows.filter(r=>r.mv===v).map(r=>r.users))+"명 이상")),6,"ver","다른 버전")||'<div class="empty">아직 판단할 턴이 없어요</div>')+
+cat('어디에서 깨지나',"","많이 깨진 순이에요.",'<span class="seg full" id="cver">'+[["last","최신 버전만"],["all","모든 버전"]].map(([k,l])=>'<button data-v="'+k+'" class="'+(cVer===k?"on":"")+'">'+l+"</button>").join("")+"</span>"+(more(combos.map(([k,o])=>{const [m,r]=k.split("|");return hitRow(esc(MDN[m]||m),o,esc(RTN[r]||r))}),6,"mix","조합")||'<div class="empty">아직 판단할 턴이 없어요</div>'))+
+cat("캐시를 깬 원인","따로 동의한 사람만","(추정)은 다른 원인이 모두 아닐 때 남는 결론이에요.",cs.length?more(cs.map(r=>barRow(esc(r.text),r.n,csum,"<span>"+r.users+"명</span>")),6,"cause","원인")+'<details class="more" data-k="causeall"><summary>자세한 조합 '+x.causes.length+"개 보기</summary>"+x.causes.map(r=>'<div class="hr"><div class="hh"><b class="wrap">'+r.text.filter(t=>t!=="-").map(esc).join(" · ")+"</b><strong>"+r.n+'번</strong></div><div class="hs"><span>'+esc(MDN[r.model]||r.model)+"</span><span>"+esc(RTN[r.route]||r.route)+"</span><span>"+esc(vname(r.mv))+"</span><span>"+r.users+"명</span></div></div>").join("")+"</details>":'<div class="empty">아직 모인 원인이 없어요</div>')+
+cat("깨진 모양",esc(vname(x.shapeFixed))+"부터","마지막으로 고친 버전부터 새로 나온 것만 보여요.",(more(cur.map(r=>shp(r,r.now)),6,"shape","모양")||'<div class="empty">고친 버전에서는 아직 없어요</div>')+(old.length?'<details class="more" data-k="shapeold"><summary>고치기 전 버전에서 온 모양 '+old.length+"개</summary>"+old.map(r=>shp(r,r)).join("")+"</details>":""))+"</div>"+
+cat("깨진 순간의 정보",CB.length+"건","다른 사람의 대화가 들어 있을 수 있으니 밖으로 옮기지 마세요. 글은 30일, 나머지는 90일 뒤 지워져요.",more(CB.map(breakItem),10,"breaks","정보")||'<div class="empty">아직 들어온 정보가 없어요</div>')+
+(mr.length?cat("더 자세한 숫자","","",'<details class="more" data-k="xrows"><summary>버전·모델·연결별로 '+mr.length+'줄 보기</summary><p class="desc">숫자는 깨진 턴/전체 턴이에요. ‘가능했던 적중률’이 실제보다 훨씬 높으면 글 말고 다른 원인을 봐야 해요. Gemini 4는 거의 통째로 이어져야 해서 이 값보다 낮을 수 있어요.</p>'+mr.join("")+"</details>"):"")+
+'<p class="note">‘이어져야 할 턴’은 세 번째 요청부터, 앞 턴과 5분 안, 5천 토큰 이상인 턴이에요. 그중 30% 미만만 캐시되면 깨짐으로 세요.</p>'}
+let cAt=0;
+async function drawCache(load){if(load||!CX){const [x,b]=await Promise.all([api("cache?days="+cDays),api("breaks?days="+cDays).catch(()=>[])]);CX=x;CB=b;cAt=Date.now()}if(tab!=="cache")return;if(!paint(cacheView()))return;
+$("#cday").onclick=(e)=>{const v=e.target.closest("button")?.dataset.v;if(v){cDays=+v;localStorage.setItem("hub.cdays",v);drawCache(true)}};
+$("#cver").onclick=(e)=>{const v=e.target.closest("button")?.dataset.v;if(v){cVer=v;localStorage.setItem("hub.cver",v);drawCache()}}}
 
 /* ── 공통 ── */
-async function render(){const m=$("#main");
-if(tab==="overview"){m.innerHTML=overview();$("#addf").onclick=(e)=>{const v=e.target.closest("button")?.dataset.v;if(v){addFilter=v;localStorage.setItem("hub.addf",v);render()}};
+async function render(){
+if(tab==="overview"){if(!paint(overview()))return;$("#chart").onclick=(e)=>{const b=e.target.closest("[data-t]");if(b)$("#chartcap").textContent=b.dataset.t};$("#addf").onclick=(e)=>{const v=e.target.closest("button")?.dataset.v;if(v){addFilter=v;localStorage.setItem("hub.addf",v);render()}};
 $$("[data-go-r]").forEach(b=>b.onclick=()=>{setTab("reports");openReport(+b.dataset.goR)});$$("[data-go-i]").forEach(b=>b.onclick=()=>{setTab("issues");openIssue(+b.dataset.goI)});
 checkUpd();
 $("#dtest").onclick=async(e)=>{e.target.disabled=true;try{const r=await api("discord-test",{method:"POST"});toast(r.ok?"디스코드로 보냈어요. 채널을 확인하세요":r.error)}catch(err){toast(err.message)}S=await api("summary");render()};
 $("#dedupe").onclick=async()=>{const r=await api("dedupe",{method:"POST"});S=await api("summary");render();toast(r.merged?"겹친 사용자 "+r.merged+"명을 합쳤어요":"겹친 사용자가 없어요")}}
-if(tab==="cache")await drawCache();if(tab==="reports")drawReports(true);if(tab==="issues")drawIssues(true)}
+if(tab==="cache")await drawCache(paint.tab!=="cache"||Date.now()-cAt>6e4);if(tab==="reports")drawReports(true);if(tab==="issues")drawIssues(true)}
 async function checkUpd(){const el=$("#upd");if(!el)return;try{const u=await api("update");if(u.error){el.innerHTML='<span class="kbd">(업데이트 확인 실패)</span>';return}
 el.innerHTML=u.available?'<button class="btn primary" id="updgo" style="padding:2px 10px;font-size:11.5px">새 허브 v'+esc(u.next)+' 지금 업데이트</button>':'<span class="chip latest" style="font-size:11px">최신'+(u.auto?' · 자동 업데이트 켜짐':'')+'</span>';
 const b=$("#updgo");if(b)b.onclick=async()=>{b.disabled=true;b.textContent="바꾸는 중…";try{const r=await api("update",{method:"POST"});if(r.updated){toast("업데이트했어요. 다시 켜지는 중…");setTimeout(()=>location.reload(),4000)}else checkUpd()}catch(e){toast(e.message);checkUpd()}}}catch{}}
-async function loadAll(){[S,R,I]=await Promise.all([api("summary"),api("reports"),api("issues")]);$("#repo").textContent=S.repo;pills()}
+async function loadAll(){[S,R,I]=await Promise.all([api("summary"),api("reports?lite=1"),api("issues")]);pills()}
+// 바뀐 것만 다시 받는다(누가 켤 때마다 신고 전체를 받지 않게)
+async function loadNew(a,b){const ch=(k)=>(a[k]||0)!==(b[k]||0),old=new Map(R.map(r=>[r.no,r.diag]));[S,R,I]=await Promise.all([api("summary"),ch("reports")?api("reports?lite=1").then(l=>l.map(r=>old.get(r.no)?{...r,diag:old.get(r.no)}:r)):R,ch("issues")?api("issues"):I]);pills()}
 async function devices(){const l=await api("sessions");$("#mdin").innerHTML='<div class="glass card"><h2>로그인한 기기</h2><p class="desc">한 번 들어간 기기는 400일 동안 다시 묻지 않아요(쓸 때마다 늘어나요). 모르는 기기가 있으면 내보내세요.</p>'+l.map(d=>'<div class="it" style="cursor:default"><div class="main"><div class="t" style="font-weight:500">'+esc(d.ua||"알 수 없는 기기")+'</div><div class="m"><span>처음 '+ago(d.at)+'</span><span>마지막 '+ago(d.last)+'</span>'+(d.me?'<span class="chip latest">지금 이 기기</span>':'')+'</div></div>'+(d.me?'':'<button class="btn danger" data-k="'+d.id+'">내보내기</button>')+'</div>').join("")+'<div class="acts"><span class="sp"></span><button class="btn" id="mclose">닫기</button></div></div>';$("#modal").classList.add("on");
 $("#mclose").onclick=()=>$("#modal").classList.remove("on");$$("#mdin [data-k]").forEach(b=>b.onclick=async()=>{await api("sessions/"+b.dataset.k,{method:"DELETE"});devices()})}
 $("#modal").onclick=(e)=>{if(e.target.id==="modal")$("#modal").classList.remove("on")};
@@ -983,20 +1055,22 @@ if(!standalone&&/iPhone|iPad|iPod/.test(navigator.userAgent)&&!localStorage.getI
 $("#install").onclick=async()=>{if(deferred){deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$("#install").hidden=true;return}
 $("#mdin").innerHTML='<div class="glass card"><h2>홈 화면에 추가</h2><p class="desc" style="font-size:14px;line-height:1.7">사파리 아래쪽 <b>공유 버튼(□↑)</b>을 누르고<br><b>‘홈 화면에 추가’</b>를 고르세요.<br>홈 화면의 Dusk 허브 아이콘으로 앱처럼 열려요.</p><div class="acts"><span class="sp"></span><button class="btn primary" id="mclose">알겠어요</button></div></div>';$("#modal").classList.add("on");$("#mclose").onclick=()=>{$("#modal").classList.remove("on");localStorage.setItem("hub.iosHint","1");$("#install").hidden=true}};
 document.querySelector("nav").onclick=(e)=>{const b=e.target.closest("button");if(b)setTab(b.dataset.tab)};
-document.addEventListener("keydown",(e)=>{if(/INPUT|TEXTAREA/.test(document.activeElement?.tagName))return;if(e.key==="Escape"){$("#modal").classList.remove("on");$("#det")?.classList.remove("on");return}
+document.addEventListener("keydown",(e)=>{if(/INPUT|TEXTAREA/.test(document.activeElement?.tagName))return;if(e.key==="Escape"){$("#modal").classList.remove("on");if(sel())closeDetail();return}
 const k=e.key.toLowerCase();if(tab==="reports"){const l=rFiltered();const i=l.findIndex(r=>r.no===rf.sel);if(k==="j"||e.key==="ArrowDown"){const n=l[Math.min(l.length-1,i+1)];if(n){e.preventDefault();openReport(n.no)}}if(k==="k"||e.key==="ArrowUp"){const n=l[Math.max(0,i-1)];if(n){e.preventDefault();openReport(n.no)}}
 const st=Object.keys(ST)[+e.key-1];const r=R.find(x=>x.no===rf.sel);if(st&&r)setStatus(r,st)}
 if(tab==="issues"){const l=iFiltered();const i=l.findIndex(x=>x.number===inf.sel);if(k==="j"||e.key==="ArrowDown"){const n=l[Math.min(l.length-1,i+1)];if(n){e.preventDefault();openIssue(n.number)}}if(k==="k"||e.key==="ArrowUp"){const n=l[Math.max(0,i-1)];if(n){e.preventDefault();openIssue(n.number)}}if(k==="o"){const x=I.find(x=>x.number===inf.sel);if(x)window.open(x.url,"_blank","noopener")}}});
-(async()=>{await loadAll();const h=location.hash;if(h==="#tab-reports"||h==="#tab-issues"||h==="#tab-cache")tab=h.slice(5);if(h.startsWith("#report-")){rf.sel=+h.slice(8);tab="reports"}else if(h.startsWith("#issue-")){inf.sel=+h.slice(7);tab="issues"}setTab(tab);if(tab==="issues"&&inf.sel)openIssue(inf.sel)})();
+(async()=>{await loadAll();const h=location.hash;if(h==="#tab-reports"||h==="#tab-issues"||h==="#tab-cache")tab=h.slice(5);if(h.startsWith("#report-")){rf.sel=+h.slice(8);tab="reports"}else if(h.startsWith("#issue-")){inf.sel=+h.slice(7);tab="issues"}setTab(tab,true);if(tab==="issues"&&inf.sel)openIssue(inf.sel);if(tab==="reports"&&rf.sel)openReport(rf.sel)})();
 // 실시간: 2초마다 바뀐 게 있는지만 묻고, 바뀌었으면 다시 읽어 그린다(입력 중이면 배지·목록 데이터만)
-let REV=-1,busy=false;
-setInterval(async()=>{if(busy||document.visibilityState!=="visible")return;busy=true;try{const {rev}=await api("rev");if(rev!==REV){const first=REV<0;REV=rev;if(first)return;await loadAll();const typing=/INPUT|TEXTAREA/.test(document.activeElement?.tagName||"");if(!typing&&!$("#modal").classList.contains("on"))await render()}}catch{}finally{busy=false}},2e3);
+let REV=-1,RVS={},busy=false;
+setInterval(async()=>{if(busy||document.visibilityState!=="visible")return;busy=true;try{const {rev,revs={}}=await api("rev");if(rev!==REV){const first=REV<0,was=RVS;REV=rev;RVS=revs;if(first)return;await loadNew(was,revs);const typing=/INPUT|TEXTAREA/.test(document.activeElement?.tagName||"");if(!typing&&!$("#modal").classList.contains("on"))await render()}}catch{}finally{busy=false}},2e3);
 `;
 
+const svg = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const NAV = { home: svg('<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>'), bolt: svg('<path d="M13 3 5 14h6l-1 7 8-11h-6l1-7Z"/>'), bug: svg('<path d="M12 4 3 20h18L12 4ZM12 10v4M12 17v.01"/>'), git: svg('<circle cx="12" cy="12" r="8"/><path d="M12 8v5M12 16v.01"/>') };
 const ADMIN_HTML = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Dusk 허브</title>${APP_HEAD}<style>${BASE_CSS}${ADMIN_CSS}</style></head><body>
-<header><div class="bar glass"><span class="logo">Dusk 허브</span><span class="kbd" id="repo"></span>
-<nav><button data-tab="overview">개요</button><button data-tab="cache">캐시</button><button data-tab="reports">버그 신고<span id="rp" class="pill" hidden></span></button><button data-tab="issues">GitHub 이슈<span id="ip" class="pill" hidden></span></button></nav>
-<span class="sp"></span><span class="live"><i></i>실시간</span><button class="btn primary" id="install" hidden>앱으로 설치</button><button class="btn" id="devbtn">로그인한 기기</button><form method="post" action="/logout" style="margin:0"><button class="btn">나가기</button></form></div></header>
+<header><div class="bar glass"><span class="logo">Dusk 허브</span>
+<nav><button data-tab="overview"><i>${NAV.home}</i>개요</button><button data-tab="cache"><i>${NAV.bolt}</i>캐시</button><button data-tab="reports"><i>${NAV.bug}</i>신고<span id="rp" class="pill" hidden></span></button><button data-tab="issues"><i>${NAV.git}</i>이슈<span id="ip" class="pill" hidden></span></button></nav>
+<span class="sp"></span><span class="live"><i></i>실시간</span><button class="btn primary" id="install" hidden>앱 설치</button><button class="btn" id="devbtn">기기</button><form method="post" action="/logout" style="margin:0"><button class="btn">나가기</button></form></div></header>
 <main id="main"><div class="empty" style="padding-top:120px">불러오는 중…</div></main>
 <div class="modal" id="modal"><div class="in" id="mdin"></div></div><div class="toast" id="toast"></div>
 <script>${ADMIN_JS}</script>${SW_REG}</body></html>`;
