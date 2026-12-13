@@ -25,7 +25,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const VERSION = "0.8.0";
+const VERSION = "0.8.1";
 const DIR = __dirname;
 
 // ── 설정 ───────────────────────────────────────────────
@@ -141,7 +141,7 @@ function createHub(cfg) {
   const store = createStore(cfg.dataDir);
   const D = store.data;
   const limit = rateLimiter();
-  const vparts = (v) => String(v ?? "").split(/[.-]/).map((x) => (/^\d+$/.test(x) ? Number(x) : -1));
+  const vparts = (v) => String(v ?? "").split(/[.+-]/).map((x) => (/^\d+$/.test(x) ? Number(x) : -1));
   const vcmp = (a, b) => { const x = vparts(a), y = vparts(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] ?? 0) - (y[i] ?? 0); if (d) return d; } return 0; };
 
   // 디스코드 알림. 거절(401·404·429 등)도 로그와 관리 화면에 남긴다 — 예전엔 연결 오류만 남아 왜 안 오는지 알 수 없었다
@@ -280,6 +280,7 @@ function createHub(cfg) {
   // 정해진 이름과 숫자만 남긴다. 설치 ID와 이어지지 않는 무작위 ID는 사람 수 세기·두 번 온 묶음 거르기에만 쓴다. 90일 보관.
   const C_MODEL = new Set(["gemini-4", "gemini-3", "gemini", "claude", "gpt", "deepseek", "other", "unknown"]), C_ROUTE = new Set(["google", "vertex", "openrouter", "copilot", "anthropic", "openai", "plugin", "other", "unknown"]);
   const C_WHY = new Set(["explicit", "cold", "first", "provider", "older", "shape", "config", "packed", "gen4tail", "text", "ok", "hoist", "time", "gen4sys", "model", "none"]);
+  const C_MV = /^(\?|\d{1,4}(\.\d{1,4}){1,3}(\+\d{1,4}(\.\d{1,4}){1,3})?)$/;   // "장기기억" 또는 "장기기억+캐싱 애드온"(0.8.1)
   const cnt = (v, max) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0; };
   const cSum = (o, maxT) => { const t = cnt(o?.t, maxT), i = t ? cnt(o?.i, t * 4e6) : 0; return { t, i, c: Math.min(i, cnt(o?.c, i)) }; };
   const cNew = () => ({ t: 0, i: 0, c: 0, w: { t: 0, i: 0, c: 0, m: 0 }, v: {}, r: { t: 0, i: 0, c: 0 }, d: 0, u: 0, ids: [] });
@@ -295,7 +296,7 @@ function createHub(cfg) {
     if (C.last[id] && now - C.last[id].at < 12 * 3600e3) return { error: "too soon" };
     const day = (C.days[today(now)] ??= {}); let left = 200, n = 0;   // 기기 기록은 200턴까지라 한 묶음도 그 이하
     for (const x of b.rows.slice(0, 40)) {
-      if (!x || !/^(\?|\d{1,4}(\.\d{1,4}){1,3})$/.test(String(x.mv)) || !C_MODEL.has(x.model) || !C_ROUTE.has(x.route)) continue;
+      if (!x || !C_MV.test(String(x.mv)) || !C_MODEL.has(x.model) || !C_ROUTE.has(x.route)) continue;
       const s = cSum(x, left), w = cSum(x.w, s.t), r = cSum(x.r, w.t), v = {}; w.m = cnt(x.w?.m, w.t); let m = w.m;
       for (const [k, c] of Object.entries(x.v && typeof x.v === "object" ? x.v : {})) if (C_WHY.has(k)) { const q = cnt(c, m); if (q) { v[k] = q; m -= q; } }
       const row = { ...s, w, r, v, d: cnt(x.d, s.t), u: cnt(x.u, 200) }; if (!row.t && !row.u) continue;
@@ -304,7 +305,7 @@ function createHub(cfg) {
     // 0.8.0 깨진 모양: 정해진 이름만. 처음 보는 모양이 두 번 이상 쌓이면 디스코드로 한 번 알린다
     const S = (C.shapes ??= {}); let room = 200; const fresh = [];
     for (const x of (Array.isArray(b.shapes) ? b.shapes : []).slice(0, 20)) {
-      const k = String(x?.k ?? ""), c = cnt(x?.n, room); if (!c || !shapeOk(k) || !/^(\?|\d{1,4}(\.\d{1,4}){1,3})$/.test(String(x.mv))) continue;
+      const k = String(x?.k ?? ""), c = cnt(x?.n, room); if (!c || !shapeOk(k) || !C_MV.test(String(x.mv))) continue;
       if (!S[k] && Object.keys(S).length >= 3000) continue;
       room -= c; const a = (S[k] ??= { first: now, n: 0, ids: [], mv: x.mv }); a.n += c; a.last = now; if (vcmp(x.mv, a.mv) > 0) a.mv = x.mv; if (!a.ids.includes(id) && a.ids.length < 200) a.ids.push(id);
       if (!a.told && a.n >= 2) { a.told = true; fresh.push(`${shapeText(k)} (${a.n}번 · 장기기억 ${a.mv})`); }

@@ -25,7 +25,7 @@ export function cacheStats(recs) {
   const rows = new Map();
   for (const r of Array.isArray(recs) ? recs : []) {
     if (!r) continue;
-    const mv = /^\d+(\.\d+){1,3}$/.test(String(r.mv ?? "")) ? String(r.mv) : "?", model = modelKind(r.model), route = r.route || "unknown", k = `${mv}|${model}|${route}`;
+    const mv = /^\d+(\.\d+){1,3}(\+\d+(\.\d+){1,3})?$/.test(String(r.mv ?? "")) ? String(r.mv) : "?", model = modelKind(r.model), route = r.route || "unknown", k = `${mv}|${model}|${route}`;
     let x = rows.get(k); if (!x) rows.set(k, x = { mv, model, route, ...sum(), w: { ...sum(), m: 0 }, v: {}, r: sum(), d: 0, u: 0 });
     if (r.unread) { x.u++; continue; }
     const i = num(r.input), c = Math.min(i, num(r.cached)); if (!i) continue;

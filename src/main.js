@@ -5,6 +5,7 @@ import { createUnloadCleaner } from './data/unloadclean.js';
 import { parseStatus as parseStoryStatus } from "./engine/storytime.js";
 import { createAddons } from "./data/addons.js";
 import { createStoreGuard } from "./data/storeguard.js";
+import { needCachePopup, showCachePopup } from "./data/cachepopup.js";
 import { LIB as ADDON_LIB } from "./addonlib.gen.js";
 import { startHostUpdateToast, clearStaleUpdateToast } from './ui/hostupdate.js';
 import { createDbCache, WRITE_RE } from './data/dbcache.js';
@@ -291,7 +292,9 @@ async function start() {
       toast.show({ title: "새로고침해 주세요", text, action: "눌러서 닫기", ms: 60e3, icon: "⬇", compact: true }).then((ok) => { if (!ok) app?.ctx?.toast?.(text, { seconds: 15 }); }).catch(() => app?.ctx?.toast?.(text, { seconds: 15 })); });
   };
   // 받지 않은 새 애드온이 올라오면 리스 화면 오른쪽 위에 알린다(버전만 오른 것은 알리지 않음). 누르면 설정의 애드온 목록으로
-  const newAddons = (list) => {
+  const newAddons = async (list) => {
+    if (list.some((a) => a.id === "cache") && await needCachePopup(api, app.ctx.addons).catch(() => false)) list = list.filter((a) => a.id !== "cache");   // 가운데 창이 따로 뜬다
+    if (!list.length) return;
     const text = `${list.map((a) => a.name).join(", ")} — 홈 → 애드온에서 받을 수 있어요.`;
     const go = () => app.open({ tab: "settings" }).then(() => setTimeout(() => { try { app.ctx.win?.document?.getElementById("rb-addons")?.scrollIntoView({ block: "start" }); } catch { /* 없음 */ } }, 300)).catch(() => {});
     noticeOn().then((on) => { if (!on) return;
@@ -359,7 +362,7 @@ async function start() {
   const askLong = ({ title, text }) => new Promise((res) => { let fin = false; const end = (v) => { if (!fin) { fin = true; res(v); } };
     toast.show({ title, text, action: "눌러서 되돌리기 (그냥 두면 그대로)", icon: "🛟", ms: 90e3, onClick: () => end(true) }).catch(() => end(false)); setTimeout(() => end(false), 90e3); });
   try { createStoreGuard(api, { addons, ask: askLong, toast: (t) => app.ctx.toast?.(t, { seconds: 15 }) }).start(); } catch (e) { console.log(`[${TITLE}] 비상 사본 시작 실패 ${e?.message ?? e}`); }
-  addons.boot({ onIndex: (ids) => { if (!ids.includes("memory")) memGate.open(); }, onSettled: (id) => { if (id === "memory") memGate.open(); } }).finally(() => memGate.open()).then(() => addons.adopt(ADOPT)).then((r) => { if (r?.got?.length) console.log(`[${TITLE}] 쓰던 기능 애드온을 받았어요: ${r.got.join(", ")}`); })
+  addons.boot({ onIndex: (ids) => { if (!ids.includes("memory")) memGate.open(); }, onSettled: (id) => { if (id === "memory") memGate.open(); } }).finally(() => memGate.open()).then(() => addons.adopt(ADOPT)).then((r) => { setTimeout(() => { needCachePopup(api, addons).then(async (need) => { if (need && !(await showCachePopup(api, { addons, toast: (t) => app.ctx.toast?.(t, { seconds: 8 }), log: (...m) => console.log(`[${TITLE}] 캐싱 안내`, ...m) }))) app.ctx.toast?.("캐싱 애드온이 나왔어요. 홈 → 애드온에서 설치할 수 있어요.", { seconds: 10 }); }).catch((e) => console.log(`[${TITLE}] 캐싱 안내 실패: ${e?.message ?? e}`)); }, 5000); if (r?.got?.length) console.log(`[${TITLE}] 쓰던 기능 애드온을 받았어요: ${r.got.join(", ")}`); })
     .catch((e) => console.log(`[${TITLE}] 애드온 시작 실패 ${e?.message ?? e}`));
   // Cellar 연결: 장기기억 애드온이 있으면 그쪽에서 찾은 것을, 없으면 화면이 직접 만든다(plugins·settingstab의 createCellar)
   Object.defineProperty(app.ctx, "cellar", { configurable: true, get: () => app.ctx._cellar ?? mem()?.cellar ?? null, set: (v) => { app.ctx._cellar = v; } });

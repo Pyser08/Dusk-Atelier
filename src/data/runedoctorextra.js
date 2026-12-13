@@ -4,13 +4,14 @@
 const ALLOWED = new Set(["cache.fit", "inject.on", "inject.position", "inject.wikiPosition", "inject.trimOld", "inject.trimLimit", "inject.appendCache", "inject.fixedFront", "inject.liftPost", "inject.geminiPdf", "inject.wikiPdf", "inject.raw", "inject.lang"]);
 const getPath = (o, p) => String(p).split(".").reduce((x, k) => (x == null ? undefined : x[k]), o);
 const setPath = (o, p, v) => { const ks = String(p).split("."); let x = o; for (const k of ks.slice(0, -1)) { if (x[k] == null || typeof x[k] !== "object") x[k] = {}; x = x[k]; } x[ks.at(-1)] = v; };
-export function createDoctorExtra(api, memory, cacheView) {
+export function createDoctorExtra(api, memory, fixedView = null) {
+  const cv = () => memory.cacheView ?? fixedView;   // 캐싱 애드온이 켜지면 바뀐다
   async function current() {
     try { const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex(); if (!(ci >= 0) || !(ti >= 0)) return null; const ch = await api.getCharacterFromIndex(ci), chat = await api.getChatFromIndex(ci, ti); return ch && chat ? { chaId: String(ch.chaId), chatId: chat.id ?? String(ti), msgs: (chat.message ?? []).length } : null; } catch { return null; }
   }
   async function get() {
     const idx = await memory.store.getIndex().catch(() => null), s = idx?.settings ?? {};
-    const settings = { inject: { ...(s.inject ?? {}) }, cache: { fit: cacheView?.fitOn?.() !== false } };
+    const settings = { inject: { ...(s.inject ?? {}) }, cache: { fit: cv()?.fitOn?.() !== false } };
     const other = [];
     other.push(`기억 기록: ${s.backend === "off" ? "꺼짐" : "켜짐"} · 기억 넣기 ${s.inject?.on === false ? "꺼짐" : "켜짐"} · 흐름 ${s.flow?.on === false ? "꺼짐" : s.flow?.mode ?? "켜짐"}`);
     // 12-11 #153: 위키 문서가 0개인데 원인이 안 보였다(자동 기록이 꺼지면 조용히 건너뜀) → 인물 위키 켜짐·자동 기록 상태를 같이 넘긴다
@@ -41,7 +42,7 @@ export function createDoctorExtra(api, memory, cacheView) {
   // Dusk 설정 고치기(루네 점검 '적용'·'되돌리기'). 반환: 바꾸기 전 값
   async function setSetting(path, value) {
     if (!ALLOWED.has(path)) throw new Error(`고칠 수 없는 설정(${path})`);
-    if (path === "cache.fit") { const before = cacheView?.fitOn?.() !== false; await cacheView?.setFit?.(value !== false); return before; }
+    if (path === "cache.fit") { const before = cv()?.fitOn?.() !== false; await cv()?.setFit?.(value !== false); return before; }
     let before; await memory.store.updateIndex((i) => { i.settings ??= {}; before = getPath(i.settings, path); setPath(i.settings, path, value); });
     return before;
   }
