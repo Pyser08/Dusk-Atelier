@@ -1,3 +1,10 @@
+## [미배포] 12-14 깨진 순간의 정보 받기 · 빈 줄 없이 붙은 지침 떼기 (사용자 "그냥 다 받아오게 하자")
+- **받는 것**: engine/breakdetail.js(순수) 칸 모양(글 없음)·이름(모듈·플러그인·로어북 항목)·깨진 자리 글(약 4천 자). cacheview noteBreak가 메모리에만 최근 12번(채팅마다 3번) → globalThis.__duskCacheBreaks. 저장 안 함.
+- **동의**: 통계와 따로 묻는다(글까지/글 빼고/안 보냄, ID도 따로). data/hub.js setBreaks·sendBreaks, 깨지고 15초 뒤, 하루 10번. 끄거나 글을 빼면 허브에 forget 요청. 통계를 끄면 같이 꺼짐.
+- **허브 0.8.8(예정)**: POST /api/cache-breaks, GET /api/admin/breaks?days= (읽기 토큰 가능), breaks.json, 글 30일·나머지 90일. **VERSION은 배포 때 올린다.**
+- **#187**: lastsplit이 빈 줄이 없으면 줄바꿈으로도 지침을 뗀다. 모의 세 모양 0/9 → 9/9. #187은 기록이 매 턴 1개로 남는 이유가 따로 있어 아직 확정 아님(shape.lostMemo·raw의 m 표식으로 가린다).
+- 남은 일: [ ] 배포(본체+장기기억+캐싱+허브, 허브 먼저) [ ] display:lorelog 느림(평균 0.7~5.8초) 원인 찾기
+
 ## [v2.4.36] 12-14 본체 기능도 모듈 요청은 그대로 · 캐싱이 켠 장기기억은 기억 기능 끔 (사용자 "싹 배포해")
 - data/sidecheck.js(판정 engine/maincall.js): storytime·fairplay·outlen·personafit·personabotdef·imgtagfix·lorelog는 건너뛰고, turninfo는 보조 호출로 센다. 훅마다 판정기를 따로 만든다(앞 훅이 글을 더해 머리가 달라짐).
 - 두 파일은 tools/build-addons.mjs PRIVATE라 애드온과 나눠 쓰지 않는다(나누면 이미 낸 애드온이 새 본체를 요구).

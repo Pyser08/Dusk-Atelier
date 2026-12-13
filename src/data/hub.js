@@ -11,6 +11,7 @@ export const HUB_URL = "";
 export const HUB_CONFIG_URL = "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/main/hub.json";
 const CFG_KEY = "dusk.hub.remote", ID_KEY = "dusk.hub.id", STATS_KEY = "dusk.hub.stats", LAST_KEY = "dusk.hub.lastPing", URL_KEY = "dusk.hub.url";
 const CACHE_KEY = "dusk.hub.cacheStats", CACHE_ID = "dusk.hub.cacheId", CACHE_LAST = "dusk.hub.cacheLast", CACHE_SHAPE = "dusk.hub.cacheShape", CACHE_SENT = "dusk.hub.cacheSent", CACHE_FREQ = "dusk.hub.cacheFreq", CACHE_MORE = "dusk.hub.cacheMore", CACHE_WHY = "dusk.hub.cacheWhy";
+const BREAK_KEY = "dusk.hub.cacheBreak", BREAK_ID = "dusk.hub.cacheBreakId", BREAK_LAST = "dusk.hub.cacheBreakLast", BREAK_DAY = "dusk.hub.cacheBreakDay", BREAK_MAX = 10;
 const MINE_KEY = "dusk.hub.mine", MINE_SEEN = "dusk.hub.mineSeen", MINE_LAST = "dusk.hub.mineChecked";
 const DAY = 24 * 3600e3, LOG_MAX = 60;
 
@@ -197,7 +198,8 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
   const setShape = async (on) => { await markShape(on); if (on) await set(CACHE_FREQ, "6h"); if (on) sendCacheSoon().catch(() => {}); };
   const cacheReady = () => typeof globalThis.__duskCacheStats === "function";
   async function setCacheStats(on) {
-    const was = await cacheAnswer(); await markShape(on); await setMore(on); await setWhy(on);
+    const was = await cacheAnswer(); if (!on && ["all", "notext"].includes(await breakAnswer())) await setBreaks("off");   // 통계를 끄면 깨진 순간의 정보도 같이 끈다
+    await markShape(on); await setMore(on); await setWhy(on);
     if (!(on && was === "on")) { await set(CACHE_ID, on ? uuid() : ""); await set(CACHE_LAST, on ? startAt(was) : ""); await set(CACHE_SENT, ""); await set(CACHE_KEY, on ? "on" : "off"); }
     if (on) { await set(CACHE_FREQ, "6h"); sendCacheSoon().catch(() => {}); }
   }
@@ -221,6 +223,36 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
       if ((await cacheAnswer()) === "on" && (await get(CACHE_ID)) === id) { await set(CACHE_LAST, String(to)); if (any) await set(CACHE_SENT, "1"); if (b.shapes) await set(CACHE_SHAPE + "Sent", "1"); }   // 실패하면 그대로 두어 다음에 이어서 보낸다
       return any;
     } catch { return false; } finally { cacheBusy = false; }
+  }
+  // 12-14 사용자 결정: 캐시가 깨진 순간의 정보(칸 모양·모듈과 플러그인 이름·깨진 자리의 글). 통계와 따로 묻고 ID도 따로 쓴다
+  // 답: "" 아직 안 물음 · all 모두 · notext 글 빼고 · off 안 보냄. 하루 10번까지, 끄거나 글을 빼면 서버에 있던 것도 지워 달라고 한다
+  const breakAnswer = async () => { const v = await get(BREAK_KEY); return ["all", "notext", "off"].includes(v) ? v : ""; };
+  const breakReady = () => typeof globalThis.__duskCacheBreaks === "function";
+  async function setBreaks(v) {
+    const was = await breakAnswer(), id = await get(BREAK_ID), now = v === "all" || v === "notext"; if (was === v) return;
+    await set(BREAK_KEY, now ? v : "off");
+    if (id && (!now || (was === "all" && v === "notext"))) await post("/api/cache-breaks", { s: 1, id, forget: now ? "text" : "all" }).catch(() => {});
+    if (!now) { await set(BREAK_ID, ""); return; }
+    if (!id) await set(BREAK_ID, uuid());
+    if (was !== "all" && was !== "notext") await set(BREAK_LAST, was === "" ? "1" : String(Date.now()));   // 거절했다 켜면 그때부터
+    sendBreaks().catch(() => {});
+  }
+  const cleanText = (o) => { try { return JSON.parse(redactSecrets(JSON.stringify(o))); } catch { return null; } };
+  const breakItems = (after, withText) => (breakReady() ? globalThis.__duskCacheBreaks(after) : []).map(({ text, ...x }) => cleanText({ ...x, core: String(version), ...(withText && text ? { text } : {}) })).filter(Boolean);
+  async function previewBreaks() { return breakItems(0, (await breakAnswer()) !== "notext"); }
+  let breakBusy = false;
+  async function sendBreaks() {
+    if (breakBusy) return 0; breakBusy = true; let n = 0;
+    try {
+      const day = new Date().toISOString().slice(0, 10);
+      while (true) {
+        const a = await breakAnswer(), id = await get(BREAK_ID); if ((a !== "all" && a !== "notext") || !id || !(await url())) return n;   // 보내는 사이에 껐는지 매번 다시 본다
+        const [d, c] = String((await get(BREAK_DAY)) ?? "").split(":"), used = d === day ? Number(c) || 0 : 0; if (used >= BREAK_MAX) return n;
+        const items = breakItems(Number(await get(BREAK_LAST)) || 0, a === "all").slice(0, Math.min(3, BREAK_MAX - used)); if (!items.length) return n;
+        await post("/api/cache-breaks", { s: 1, id, items });
+        if ((await get(BREAK_ID)) === id) await set(BREAK_LAST, String(items.at(-1).at)); await set(BREAK_DAY, `${day}:${used + items.length}`); n += items.length;
+      }
+    } catch { return n; } finally { breakBusy = false; }   // 실패하면 다음에 깨졌을 때 이어서
   }
   // 보낼 신고를 만든다(미리보기에 그대로 보여 준다)
   // 2.2.71 자세한 진단(사용자 지시 11-29): 이 기기에 남은 실패 기록·동작 기록(새로 고쳐도 남음)·모델 설정 요약(키·주소 없음)·화면 상태.
@@ -330,5 +362,5 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
     return r.data?.i ?? null;
   }
   const onReports = (f) => { subs.add(f); return () => subs.delete(f); };
-  return { whyAnswer, setWhy, whyReady, shapeAnswer, setShape, moreAnswer, setMore, cacheAnswer, cacheReady, setCacheStats, previewCacheStats, sendCacheSoon, url, installId, statsOn, setStats, pingSoon, buildReport, sendReport, sendShot, myReports, checkReports, markSeen, onReports, addonList, risu: () => risuVersion?.() ?? "", configured: async () => !!(await url()) || !!(await url(true)) };
+  return { breakAnswer, breakReady, setBreaks, previewBreaks, sendBreaks, whyAnswer, setWhy, whyReady, shapeAnswer, setShape, moreAnswer, setMore, cacheAnswer, cacheReady, setCacheStats, previewCacheStats, sendCacheSoon, url, installId, statsOn, setStats, pingSoon, buildReport, sendReport, sendShot, myReports, checkReports, markSeen, onReports, addonList, risu: () => risuVersion?.() ?? "", configured: async () => !!(await url()) || !!(await url(true)) };
 }

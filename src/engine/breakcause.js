@@ -19,7 +19,7 @@ export const causeRows = (recs) => {
 
 const MARK = /\[Dusk|RISUPOT_|§\d · /, HYPA = /<Past Events Summary>|Narrative continuity:/;
 const textOf = (c) => (typeof c === "string" ? c : Array.isArray(c) ? c.map((p) => (typeof p === "string" ? p : p?.text ?? "")).join("\n") : String(c ?? ""));
-export const cellsOf = (list) => (Array.isArray(list) ? list : []).map((m) => ({ memo: typeof m?.memo === "string" ? m.memo : "", t: textOf(m?.content) }));
+export const cellsOf = (list) => (Array.isArray(list) ? list : []).map((m) => ({ memo: typeof m?.memo === "string" ? m.memo : "", t: textOf(m?.content), r: m?.role }));
 const joined = (cells) => cells.map((c) => c.t).join("\n");
 const has = (hay, line) => !!line && hay.includes(line);
 // 갈라진 자리부터 가릴 만한 줄(짧은 기호 줄은 건너뜀). 이미 양쪽에 다 있는 줄뿐이면 첫 줄
@@ -58,8 +58,8 @@ export function ruleTouches(rule, data, { gone = "", made = "" } = {}) {
 export function stageOf({ raw, mid, src, out, character, chat, mods = [] }) {
   const c = character ?? {}, L = (l, name) => (Array.isArray(l) ? l : []).filter((e) => e && typeof e.content === "string" && e.content).map((e) => ({ t: e.content, name: String(e.comment || e.key || name || "").slice(0, 40) })), R = (l, name = "") => (Array.isArray(l) ? l : []).filter((r) => r?.type === "editprocess").map((r) => ({ ...r, name: String(r.comment || name).slice(0, 40) }));
   const greet = [c.firstMessage, ...(Array.isArray(c.alternateGreetings) ? c.alternateGreetings : [])].filter((t) => typeof t === "string" && t);
-  return { raw: cellsOf(raw), mid: cellsOf(mid), src: cellsOf(src), out: cellsOf(out), greet,
-    chat: (Array.isArray(chat?.message) ? chat.message : []).filter((m) => m && !m.disabled).map((m) => ({ id: String(m.chatId ?? ""), data: String(m.data ?? "") })),
+  return { raw: cellsOf(raw), mid: cellsOf(mid), src: cellsOf(src), out: cellsOf(out), greet, mods: mods.map((m) => String(m?.name ?? "")),
+    chat: (Array.isArray(chat?.message) ? chat.message : []).filter((m) => m && !m.disabled).map((m) => ({ id: String(m.chatId ?? ""), data: String(m.data ?? ""), role: m.role })),
     lore: { lorebot: L(c.globalLore), lorechat: L(chat?.localLore), loremod: mods.flatMap((m) => L(m?.lorebook, m?.name)) },
     rx: { rxbot: R(c.customscript), rxmod: mods.flatMap((m) => R(m?.regex, m?.name)) },
     card: [c.desc, c.personality, c.scenario, c.exampleMessage, c.systemPrompt, c.replaceGlobalNote, c.notes, c.postHistoryInstructions, chat?.note].filter((t) => typeof t === "string" && t) };

@@ -10,6 +10,7 @@
 // 받는 것:
 //   POST /api/ping     플러그인이 하루 한 번: {id, v, risu, addons:[{id,v,on}], mobile, host}
 //   POST /api/cache-stats  동의한 사람만 6시간마다(예전 동의는 하루 한 번): {s:1, id(따로 만든 무작위 ID), from, to, rows:[버전·모델 종류·연결별 숫자], shapes?:[깨진 모양 이름]}  (0.7.0, shapes 0.8.0, rows[].x 자세한 항목 0.8.3, causes 깨진 원인 0.8.5)
+//   POST /api/cache-breaks  따로 동의한 사람만, 캐시가 깨졌을 때(하루 10번까지): {s:1, id(통계와 다른 무작위 ID), items:[{at, mv, core, route, diag, shape, names, text?}]} · {s:1, id, forget:"all"|"text"}  글은 30일, 나머지는 90일 뒤 지운다 (0.8.8)
 //   POST /api/report   버그 신고: {id, v, text, contact, addons, env, logs}  → {no, key, changedAt}
 //   POST /api/report-shot    {no, key, data(base64), w, h} → {i}  신고 사진(합쳐 1MB·3장, 신고 뒤 1시간 안)
 //   POST /api/report-status  {keys:[확인 키…]} → [{key, no, status, reply, changedAt}]  (신고 내용은 돌려주지 않는다)
@@ -59,7 +60,7 @@ function loadConfig() {
 // ── 저장소(JSON 파일, 쓰기는 모아서) ───────────────────────
 function createStore(dir) {
   fs.mkdirSync(dir, { recursive: true });
-  const files = { installs: {}, daily: {}, reports: [], issues: {}, meta: { reportNo: 0, issuesSyncedAt: null }, cache: { days: {}, last: {} }, sessions: {}, auth: {} };
+  const files = { installs: {}, daily: {}, reports: [], issues: {}, meta: { reportNo: 0, issuesSyncedAt: null }, cache: { days: {}, last: {} }, breaks: { no: 0, list: [] }, sessions: {}, auth: {} };
   const data = {};
   for (const [k, d] of Object.entries(files)) {
     const p = path.join(dir, `${k}.json`);
@@ -349,6 +350,30 @@ function createHub(cfg) {
     for (const [k, x] of Object.entries(C.last)) if (now - x.at > 90 * 864e5) delete C.last[k];
     store.touch("cache"); return { ok: true, rows: n };
   }
+  // 0.8.8 캐시가 깨진 순간의 정보(모양·이름·글). 대화가 섞일 수 있어 따로 파일(breaks.json)에 두고 오래 안 둔다. 알림(디스코드)에는 싣지 않는다
+  const B_TEXT = 30 * 864e5, B_KEEP = 90 * 864e5, B_MAX = 1500, B_DAY = 10;
+  const bClean = (v, d = 0) => typeof v === "string" ? v.slice(0, 400) : typeof v === "number" ? (Number.isFinite(v) ? v : null) : typeof v === "boolean" ? v : !v || typeof v !== "object" || d > 4 ? null
+    : Array.isArray(v) ? v.slice(0, 40).map((x) => bClean(x, d + 1)) : Object.fromEntries(Object.entries(v).filter(([k]) => /^[A-Za-z]\w{0,23}$/.test(k)).slice(0, 40).map(([k, x]) => [k, bClean(x, d + 1)]));
+  function onCacheBreaks(b) {
+    const id = String(b?.id ?? ""), now = Date.now(), K = D.breaks; if (b?.s !== 1 || !/^[A-Za-z0-9-]{8,64}$/.test(id)) return { error: "bad breaks" };
+    if (b.forget === "all" || b.forget === "text") { let n = 0; if (b.forget === "all") { const l = K.list.filter((x) => x.id !== id); n = K.list.length - l.length; K.list = l; } else for (const x of K.list) if (x.id === id && x.text) { delete x.text; n++; } if (n) store.touch("breaks"); return { ok: true, n }; }
+    if (!Array.isArray(b.items)) return { error: "bad breaks" };
+    let room = B_DAY - K.list.filter((x) => x.id === id && now - x.got < 864e5).length, n = 0;
+    for (const x of b.items.slice(0, B_DAY)) {
+      if (room <= 0) break; const at = Number(x?.at); if (!x || typeof x !== "object" || !Number.isFinite(at) || !C_MV.test(String(x.mv))) continue;
+      if (K.list.some((y) => y.id === id && y.at === at)) continue;   // 답을 못 받아 다시 보낸 것
+      const o = { no: ++K.no, id, got: now, at, mv: String(x.mv), core: str(x.core, 20), route: C_ROUTE.has(x.route) ? x.route : "unknown", diag: bClean(x.diag), shape: bClean(x.shape), names: bClean(x.names) };
+      if (x.text && typeof x.text === "object") o.text = { same: str(x.text.same, 500), was: str(x.text.was, 2000), now: str(x.text.now, 2000) };
+      K.list.push(o); room--; n++;
+    }
+    sweepBreaks(); if (n) store.touch("breaks"); return { ok: true, n };
+  }
+  function sweepBreaks() {
+    const now = Date.now(), K = D.breaks; let hit = false; const l = K.list.filter((x) => now - x.got < B_KEEP).slice(-B_MAX); if (l.length !== K.list.length) { K.list = l; hit = true; }
+    for (const x of K.list) if (x.text && now - x.got > B_TEXT) { delete x.text; x.textGone = true; hit = true; }
+    if (hit) store.touch("breaks");
+  }
+  const breakList = (days = 14) => { const t = Date.now() - Math.max(1, Math.min(90, Number(days) || 14)) * 864e5; return D.breaks.list.filter((x) => x.got >= t).map(({ id, ...x }) => ({ ...x, who: id.slice(0, 6) })).reverse(); };
   function cacheSummary(days = 14) {
     const from = today(Date.now() - (Math.max(1, Math.min(90, Number(days) || 14)) - 1) * 864e5), rows = {}, users = new Set();
     for (const [d, list] of Object.entries(D.cache.days)) { if (d < from) continue;
@@ -555,6 +580,10 @@ function createHub(cfg) {
         if (!limit(`c:${ip}`, 60, 3600e3)) return json(res, 429, { error: "too many" }, CORS);
         const r = onCacheStats(JSON.parse((await readBody(req, 32e3)).toString("utf8") || "{}")); return json(res, r.error ? 400 : 200, r, CORS);
       }
+      if (m === "POST" && p === "/api/cache-breaks") {
+        if (!limit(`b:${ip}`, 300, 3600e3)) return json(res, 429, { error: "too many" }, CORS);
+        const r = onCacheBreaks(JSON.parse((await readBody(req, 128e3)).toString("utf8") || "{}")); return json(res, r.error ? 400 : 200, r, CORS);
+      }
       if (m === "POST" && p === "/api/get") {
         // 웹리스는 여러 사람이 리스 프록시 하나로 들어와 IP가 같다 → 넉넉하게
         if (!limit(`g:${ip}`, 3000, 3600e3)) return json(res, 429, { error: "too many" }, CORS);
@@ -607,6 +636,8 @@ function createHub(cfg) {
         if (m !== "GET" && req.headers["x-hub"] !== "1") return json(res, 403, { error: "csrf" });
         const rest = p.slice("/api/admin/".length).split("/");
         if (m === "GET" && rest[0] === "cache") return json(res, 200, cacheSummary(u.searchParams.get("days")));
+        if (m === "GET" && rest[0] === "breaks") return json(res, 200, breakList(u.searchParams.get("days")));
+        if (m === "DELETE" && rest[0] === "breaks" && rest[1]) { const K = D.breaks, l = K.list.filter((x) => String(x.no) !== rest[1]), gone = K.list.length - l.length; K.list = l; if (gone) store.touch("breaks"); return json(res, 200, { ok: true, n: gone }); }
         if (m === "GET" && rest[0] === "sessions") { const me = sidOf(req); return json(res, 200, Object.entries(D.sessions).map(([k, v]) => ({ id: k.slice(0, 12), me: k === me, ...v })).sort((a, b) => b.last - a.last)); }
         if (m === "DELETE" && rest[0] === "sessions" && rest[1]) { for (const k of Object.keys(D.sessions)) if (k.startsWith(rest[1]) && k !== sidOf(req)) delete D.sessions[k]; store.touch("sessions"); return json(res, 200, { ok: true }); }
         if (m === "GET" && rest[0] === "update") { try { const u = await fetchUpdate(cfg); return json(res, 200, { version: VERSION, next: u.ver, available: !u.same, auto: cfg.autoUpdate, cur: u.cur, nextHash: u.next }); } catch (e) { return json(res, 200, { version: VERSION, error: e.message, auto: cfg.autoUpdate }); } }
@@ -655,7 +686,7 @@ function createHub(cfg) {
     }
   }
   try { const n = dedupeLegacy(); if (n) console.log(`[hub] 겹친 옛 기록 ${n}건을 합쳤어요`); } catch (e) { console.error("[hub] 중복 정리 실패", e.message); }
-  return { handle, store, syncIssues, loadCatalog, dedupeLegacy, onPing, onCacheStats, cacheSummary, onReport, onShot, sweepShots, onGithubHook, summary };
+  return { handle, store, syncIssues, loadCatalog, dedupeLegacy, onPing, onCacheStats, onCacheBreaks, sweepBreaks, breakList, cacheSummary, onReport, onShot, sweepShots, onGithubHook, summary };
 }
 
 // ── 웹앱(설치) ───────────────────────────────────────────
@@ -910,6 +941,7 @@ $$("[data-i]").forEach(el=>el.onclick=()=>openIssue(+el.dataset.i));const d=$("#
 /* ── 캐시 ── */
 let cDays=+(localStorage.getItem("hub.cdays")||14);
 const shapeTable=(l,td,old)=>'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:620px"><thead><tr>'+["모양","횟수","사람","장기기억","처음 본 날"].map(k=>'<th style="padding:8px 10px;text-align:left;color:var(--mute);font-weight:600">'+k+"</th>").join("")+"</tr></thead><tbody>"+l.map(r=>{const f=old?r:r.now;return "<tr>"+[esc(r.text)+(!old&&r.n>f.n?' <span class="chip">고치기 전에도 있던 모양</span>':""),f.n,f.users,"v"+esc(f.mv),new Date(f.first).toLocaleDateString("ko-KR")].map(v=>"<td "+td+">"+v+"</td>").join("")+"</tr>"}).join("")+"</tbody></table></div>";
+const breakCard=(l)=>{const pre=(t)=>'<pre style="white-space:pre-wrap;word-break:break-all;font-size:12px;margin:6px 0;padding:10px;border-radius:10px;background:rgba(127,127,127,.12)">'+esc(t)+"</pre>",js=(o)=>pre(JSON.stringify(o,null,1));return '<section class="glass card"><h2>깨진 순간의 정보 <small>'+l.length+'건</small></h2><p class="desc">따로 동의한 사람만 모여요. 대화가 들어 있을 수 있으니 밖으로 옮기지 마세요. 글은 30일, 나머지는 90일 뒤 지워져요.</p>'+(l.length?l.slice(0,60).map(r=>{const d=r.diag||{},n=r.names||{};return '<details style="border-top:1px solid var(--line);padding:8px 0"><summary style="cursor:pointer">#'+r.no+" · v"+esc(r.mv)+" · "+esc(d.model||"?")+" · "+esc(r.route)+" · "+esc(d.pct==null?"?":d.pct+"%")+" · "+esc(d.cause||d.verdict||"-")+" · "+esc(r.who)+(r.text?" · 글 있음":"")+'</summary>'+js(r.shape)+js(n)+(r.text?"<b>같은 끝</b>"+pre(r.text.same)+"<b>직전</b>"+pre(r.text.was)+"<b>이번</b>"+pre(r.text.now):"")+js(d)+"</details>"}).join(""):'<div class="empty">아직 들어온 정보가 없어요.</div>')+"</section>"};
 const shapeCard=(x,td)=>{const l=x.shapes||[],cur=l.filter(r=>r.now),old=l.filter(r=>!r.now);return '<section class="glass card"><h2>깨진 모양 <small>v'+esc(x.shapeFixed)+'부터 · 새로 나타난 순</small></h2><p class="desc">캐시 깨짐을 마지막으로 고친 버전부터 온 것만 새 모양으로 보고 알려요. 모양까지 보내기로 한 사람만 모여요.</p>'+(cur.length?shapeTable(cur,td,false):'<div class="empty">고친 버전에서는 아직 깨진 모양이 없어요.</div>')+(old.length?'<details style="margin-top:12px"><summary style="cursor:pointer;color:var(--mute)">고치기 전 버전에서 온 모양 '+old.length+'개</summary>'+shapeTable(old,td,true)+"</details>":"")+"</section>"};
 const causeCard=(x,td)=>{const l=x.causes||[],s=x.causeSum||[],sum=s.reduce((a,r)=>a+r.n,0),tb=(hd,rows)=>'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:620px"><thead><tr>'+hd.map(k=>'<th style="padding:8px 10px;text-align:left;color:var(--mute);font-weight:600">'+k+"</th>").join("")+"</tr></thead><tbody>"+rows.map(r=>"<tr>"+r.map(v=>"<td "+td+">"+v+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>";return '<section class="glass card"><h2>캐시를 깬 원인 <small>원인까지 보내기로 한 사람만</small></h2><p class="desc">이어져야 할 턴이 깨졌을 때 사용자 기기에서 가린 원인이에요. 사람이 적은 줄은 한 사람 사정일 수 있어요. (추정)은 나머지 원인이 아닐 때 남는 결론이에요.</p>'+(l.length?tb(["원인","횟수","비율","사람"],s.map(r=>["<b>"+esc(r.text)+"</b>",r.n,Math.round(r.n/sum*100)+"%",r.users]))+'<details style="margin-top:12px"><summary style="cursor:pointer;color:var(--mute)">자세히 '+l.length+"줄</summary>"+tb(["원인","바뀐 방식","연속","자리","기억 분석","옛 대화 자르기","모델","연결","장기기억","횟수","사람"],l.map(r=>[...r.text.map(esc),esc(r.model),esc(r.route),"v"+esc(r.mv),r.n,r.users]))+"</details>":'<div class="empty">아직 모인 원인이 없어요.</div>')+"</section>"};
 const WHY={gen4tail:"직전 요청과 안 이어짐",gen4sys:"대화 뒤 지침 글",packed:"대화가 한 칸으로 합쳐짐",text:"앞부분이 일찍 바뀜",hoist:"앞으로 모인 글이 바뀜",provider:"제공자가 바뀜",config:"설정이 바뀜",shape:"대화 칸 수가 크게 바뀜",model:"서버 쪽 추정",time:"시간이 지남",cold:"시간이 지남",older:"더 전 요청의 캐시",first:"비교할 요청 없음",explicit:"명시적 캐시",ok:"일부만 이어짐",none:"이유 모름"};
@@ -920,11 +952,11 @@ return'<section class="glass card"><h2>자세한 항목 <small>따로 동의한 
 L.map(r=>{const x=r.x,p=x.p;return"<tr>"+["v"+esc(r.mv),esc(r.model),esc(r.route),two(x.f,FITN),x.b.some(Boolean)?x.b.join(" / "):"-",p[0]?pc(p[2],p[1])+" → "+pc(p[3],p[1]):"-",p[0]?p[4]+"/"+p[0]:"-",two(x.e,SKP),two(x.z,BCK),chips(Object.entries(x.y).map(([k,n])=>(UNR[k]||k)+" "+n))].map(c).join("")+"</tr>"}).join("")+"</tbody></table></div></section>"};
 const chips=(a)=>a.map(t=>'<span class="chip">'+esc(t)+"</span>").join(" ")||"-";
 const cp=(o)=>o.i?Math.round(o.c/o.i*100):null,cpt=(o)=>{const p=cp(o);return p==null?"-":'<b class="'+(p>=60?"good":p>=30?"mid":"bad")+'">'+p+'%</b>'};
-async function drawCache(){const x=await api("cache?days="+cDays);if(tab!=="cache")return;const td='style="padding:8px 10px;border-top:1px solid var(--line);text-align:left;vertical-align:top"';
+async function drawCache(){const x=await api("cache?days="+cDays),br=await api("breaks?days="+cDays).catch(()=>[]);if(tab!=="cache")return;const td='style="padding:8px 10px;border-top:1px solid var(--line);text-align:left;vertical-align:top"';
 $("#main").innerHTML='<section class="glass card"><h2>캐시 통계 <small>보내기를 켠 '+x.users+'명</small><span class="sp"></span><span class="seg" id="cday">'+[7,14,30,90].map(d=>'<button data-v="'+d+'" class="'+(cDays===d?"on":"")+'">'+d+'일</button>').join("")+'</span></h2><p class="desc">동의한 사람만 모여 전체 사용자 평균은 아니에요. ‘이어져야 할 턴’은 세 번째 요청부터, 앞 턴과 5분 안, 5천 토큰 이상인 턴이에요. 깨짐은 그중 30% 미만만 캐시된 턴이에요. 사람이 적은 줄은 한 사람 사정일 수 있어요.</p>'+
 (x.rows.length?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:820px"><thead><tr>'+["장기기억","모델","연결","사람","턴","이어져야 할 턴 적중률","깨짐","깨진 이유","되살린 턴 적중률","못 읽음"].map(k=>'<th style="padding:8px 10px;text-align:left;color:var(--mute);font-weight:600">'+k+'</th>').join("")+'</tr></thead><tbody>'+
 x.rows.map(r=>'<tr>'+["v"+esc(r.mv),esc(r.model),esc(r.route),r.users,r.t,cpt(r.w),r.w.t?r.w.m+"/"+r.w.t:"-",Object.entries(r.v).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,n])=>'<span class="chip" title="'+esc(k)+'">'+esc(WHY[k]||k)+" "+n+"</span>").join(" ")||"-",r.r.t?cpt(r.r)+" ("+r.r.t+"턴)":"-",r.u||"-"].map(v=>"<td "+td+">"+v+"</td>").join("")+"</tr>").join("")+"</tbody></table></div>":'<div class="empty">아직 모인 통계가 없어요. 사용자가 보내기를 켜고 하루가 지나면 들어와요.</div>')+"</section>"+causeCard(x,td)+moreTable(x.rows,td)+
-shapeCard(x,td);
+shapeCard(x,td)+breakCard(br);
 $("#cday").onclick=(e)=>{const v=e.target.closest("button")?.dataset.v;if(v){cDays=+v;localStorage.setItem("hub.cdays",v);drawCache()}}}
 
 /* ── 공통 ── */
@@ -1009,7 +1041,7 @@ if (require.main === module) {
   }
   const cat = () => hub.loadCatalog().catch(() => {});
   cat(); setInterval(cat, 3600e3).unref();
-  hub.sweepShots(); setInterval(() => hub.sweepShots(), 6 * 3600e3).unref();
+  hub.sweepShots(); hub.sweepBreaks(); setInterval(() => { hub.sweepShots(); hub.sweepBreaks(); }, 6 * 3600e3).unref();
   if (cfg.pollMinutes > 0) setInterval(poll, cfg.pollMinutes * 60e3).unref();
   const stop = () => { try { hub.store.flush(); } catch (e) { console.error(e); } process.exit(0); };
   process.on("SIGINT", stop); process.on("SIGTERM", stop);
