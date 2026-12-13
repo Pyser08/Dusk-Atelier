@@ -1,3 +1,7 @@
+## [커밋만 · 허브 0.8.4] 12-13 이미 고친 캐시 모양은 새 패턴으로 안 알림 (사용자 요청)
+- hub.cjs SHAPE_FIXED="1.4.4+0.1.2" 이상에서 온 모양만 shapes[k].fx에 따로 세고 디스코드로 알림. 옛 버전 것은 n만 늘고 관리 화면에서 접힘. 고친 뒤에도 나온 옛 모양은 '고치기 전에도 있던 모양'으로 알림.
+- **캐시 깨짐을 고쳐 배포할 때마다 SHAPE_FIXED를 그 버전으로 올릴 것.** 모양별 '고침' 표시는 일부러 안 함(같은 모양, 다른 원인을 놓침). API: /api/admin/cache에 shapeFixed, shapes[].now 추가.
+
 ## [커밋만 · 본체] 12-13 신고 #178: iOS에서 .charx가 회색으로 막힘
 - 원인(제보 사진으로 확인): 파일 창 accept에 iOS가 모르는 확장자가 있으면 그 파일을 못 고른다. 리스는 iOS에서 제한을 푼다. → ui/fileaccept.js(dom.js에서 export하지 않음 — 애드온이 옛 본체에서 안 켜지게 됨): iOS이고 모르는 확장자가 섞이면 제한 없음(pickFiles·h("input")·legacy.js 파일 고르기). .risum·.risup·.dka·.dtheme·.tar 창도 같이 풀림.
 - 시험 tests/fileaccept.test.js. 실제 아이폰에서는 미확인.
