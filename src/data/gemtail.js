@@ -1,6 +1,8 @@
 // Gemini 캐시 맞춤 런타임 (11-30): 플러그인은 모델 이름을 볼 수 없어, 호스트 요청 기록의 주소로 이 채팅이 Gemini로 가는지 안다(fetchLogs 권한, 사용자 결정).
 // 요청을 막지 않는다: 확인은 최대 1.5초만 기다리고, 권한 창은 요청 길에서 기다리지 않는다. 거절·실패면 요청 그대로.
 import { splitLore } from "../engine/loresplit.js";
+import { unpack, repack } from "../engine/unpack.js";
+import { splitLast } from "../engine/lastsplit.js";
 import { shiftFront, placeFront, talkRange, frontsToJSON, frontsFromJSON } from "../engine/frontcells.js";
 import { parseRequest, diffParsed, diffHoisted, layoutOf } from "../engine/reqdiff.js";
 import { breakMap } from "../engine/cachebreak.js";
@@ -171,10 +173,16 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   // 지난 턴 로어북 칸 다시 넣기: '전부 아니면 0'인 Gemini 4에만 필요(앞부분만 같으면 걸리는 다른 모델은 입력만 는다) — 이름을 모르면 Gemini 4일 수 있어 넣는다
   const OTHER_FAMILY = /claude|gpt|\bo[1-9]\b|deepseek|grok|llama|qwen|mistral|glm|kimi|command|gemma/i;
   const cellsFor = (st) => { const m = String(modelOf(st) ?? ""); return isGen4(m) || (!isGem3(m) && !OTHER_FAMILY.test(m)); };
-  function shape(st, list, key, lore, append = true, noPdf = true, liftPost = false, chat = null, fixedFront = true, cellDiff = false, botTexts = []) {
+  // 12-13 대화를 한 칸으로 합쳐 보내는 프리셋: 처리하는 동안만 말 단위로 나눠 본다(보낼 때 원래대로 합친다)
+  function shape(st, list, key, lore, append = true, noPdf = true, liftPost = false, chat = null, ...rest) {
+    const u = fit && append && appendModel(st, noPdf) && cellsFor(st) ? unpack(list, chat) : null; if (!u?.n) return shapeCells(st, list, key, lore, append, noPdf, liftPost, chat, ...rest);
+    const run = shapeCells(st, u.messages, key, lore, append, noPdf, liftPost, chat, ...rest); return () => { const out = repack(run()); if (st.appendInfo) st.appendInfo.packed = 0; return out; };
+  }
+  function shapeCells(st, list, key, lore, append = true, noPdf = true, liftPost = false, chat = null, fixedFront = true, cellDiff = false, botTexts = []) {
     const last = st.lastAt || st.savedAt || 0, cold = !!(last && now() - last > COLD_RESET_MS);
     const bot = String(key).split("|")[0];
     st.roleBack = 0; if (fit && append && appendModel(st, noPdf)) { const r = restoreRoles(list, chat); list = r.messages; st.roleBack = r.n; }   // 신고 #174: 리스가 system으로 바꿔 보낸 지난 대화를 원래 말로
+    if (fit && append && appendModel(st, noPdf) && cellsFor(st)) list = splitLast(list, chat).messages;   // 12-13 내 마지막 말에만 붙는 큰 지침(Gemini 4처럼 직전 요청 전체가 이어져야 하는 모델만)
     if (fit) list = splitLore(list, lore);   // 12-13 동적 로어북: 리스가 프리셋·설명과 한 칸으로 합친 키워드 로어북을 따로 꺼내야 아래에서 알아보고 옮긴다
     st.vol ??= createVolatile(); st.vol.seed(vol?.[bot]); st.sentMap ??= new Map();
     let frontBack = [];   // 12-13 앞 글 속 바뀌는 문단(시각·호감도·Lua 명부 등)과 하이파 요약

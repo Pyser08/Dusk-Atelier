@@ -21,6 +21,9 @@ export const CASES = {
   "하이파가 매 턴 다른 요약을 고름": (e) => at(e.front, e.front.length, S("<Past Events Summary>" + para("요약 " + e.turn * 7 % 12, 60) + "</Past Events Summary>", { memo: "supaMemory" })),
   "내 마지막 말에만 지침이 붙음(정규식)": (e) => { const i = lastU(e.cells); e.cells[i] = { ...e.cells[i], content: e.cells[i].content + "\n\n[지침] " + "이번 답에서 지킬 것을 적은 글이다. ".repeat(20) }; },
   "내 마지막 말에만 큰 지침이 붙음(정규식)": (e) => { const i = lastU(e.cells); e.cells[i] = { ...e.cells[i], content: e.cells[i].content + "\n\n[지침] " + "이번 답에서 지킬 것을 적은 글이다. ".repeat(150) }; },
+  "내 마지막 말 앞에 큰 지침이 붙음(정규식)": (e) => { const i = lastU(e.cells); e.cells[i] = { ...e.cells[i], content: "[지침] " + "이번 답에서 지킬 것을 적은 글이다. ".repeat(150) + "\n\n" + e.cells[i].content }; },
+  "내 마지막 말의 큰 지침이 매 턴 바뀜(정규식)": (e) => { const i = lastU(e.cells); e.cells[i] = { ...e.cells[i], content: e.cells[i].content + `\n\n[지침 ${e.turn}] ` + "이번 답에서 지킬 것을 적은 글이다. ".repeat(150) }; },
+  "내 마지막 말을 태그로 감싸고 큰 지침이 붙음": (e) => { const i = lastU(e.cells); e.cells[i] = { ...e.cells[i], content: "<input>\n" + e.cells[i].content + "\n</input>\n\n[지침] " + "이번 답에서 지킬 것을 적은 글이다. ".repeat(150) }; },
   "지난 응답의 상태창을 지움(정규식)": (e) => { e.cells = e.cells.map((m, i) => (m.role === "assistant" && i < e.cells.length - 4 ? { ...m, content: m.content.replace(/📚[\s\S]*$/, "") } : m)); },
   "지난 응답을 짧게 줄임(정규식)": (e) => { e.cells = e.cells.map((m, i) => (m.role === "assistant" && i < e.cells.length - 4 ? { ...m, content: m.content.slice(0, 300) } : m)); },
   "지난 말에 순번·경과가 붙음(정규식)": (e) => { e.cells = e.cells.map((m, i) => ({ ...m, content: `[${e.cells.length - i}번째 전] ` + m.content })); },
@@ -30,6 +33,8 @@ export const CASES = {
   "Lua가 요청 끝에 바뀌는 큰 글을 붙임": (e) => e.post.push(S("[의뢰 목록] " + state(e.turn) + "\n" + para("의뢰 " + e.turn, 100))),
   "프리셋이 끝에 바뀌는 큰 글(user)": (e) => e.post.push({ role: "user", content: "[지침] " + state(e.turn) + "\n" + para("지침 " + e.turn, 100) }),
   "프리셋이 대화를 한 칸으로 합침": (e) => { const l = e.cells.pop(); e.cells = [{ role: "user", content: "<기록>\n" + e.cells.map((m) => m.content).join("\n\n") + "\n</기록>" }, { role: "user", content: l.content }]; },
+  "한 칸 대화(이름표·이번 말까지 한 칸)": (e) => { e.cells = [{ role: "user", content: "# 기록\n" + e.cells.map((m) => (m.role === "user" ? "User: " : "Char: ") + m.content).join("\n\n") + "\n\n위 장면을 이어 써라." }]; },
+  "한 칸 대화 + 지난 상태창 지움": (e) => { const l = e.cells.pop(); e.cells = [{ role: "user", content: "<기록>\n" + e.cells.map((m, i) => (i < e.cells.length - 3 ? m.content.replace(/📚[\s\S]*$/, "") : m.content)).join("\n\n") + "\n</기록>" }, { role: "user", content: l.content }]; },
   "리스가 옛 대화를 매 턴 2개씩 자름": (e) => { if (e.turn > 12) e.cells = e.cells.slice((e.turn - 12) * 2); },
 };
 if (import.meta.url === `file://${process.argv[1]}`) {
