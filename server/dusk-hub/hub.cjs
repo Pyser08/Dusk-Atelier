@@ -9,7 +9,7 @@
 //
 // 받는 것:
 //   POST /api/ping     플러그인이 하루 한 번: {id, v, risu, addons:[{id,v,on}], mobile, host}
-//   POST /api/cache-stats  동의한 사람만 하루 한 번: {s:1, id(따로 만든 무작위 ID), from, to, rows:[버전·모델 종류·연결별 숫자], shapes?:[깨진 모양 이름]}  (0.7.0, shapes 0.8.0)
+//   POST /api/cache-stats  동의한 사람만 6시간마다(예전 동의는 하루 한 번): {s:1, id(따로 만든 무작위 ID), from, to, rows:[버전·모델 종류·연결별 숫자], shapes?:[깨진 모양 이름]}  (0.7.0, shapes 0.8.0)
 //   POST /api/report   버그 신고: {id, v, text, contact, addons, env, logs}  → {no, key, changedAt}
 //   POST /api/report-shot    {no, key, data(base64), w, h} → {i}  신고 사진(합쳐 1MB·3장, 신고 뒤 1시간 안)
 //   POST /api/report-status  {keys:[확인 키…]} → [{key, no, status, reply, changedAt}]  (신고 내용은 돌려주지 않는다)
@@ -25,7 +25,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const VERSION = "0.8.1";
+const VERSION = "0.8.2";
 const DIR = __dirname;
 
 // ── 설정 ───────────────────────────────────────────────
@@ -293,7 +293,7 @@ function createHub(cfg) {
     const id = String(b?.id ?? ""), to = Number(b?.to), now = Date.now();
     if (b?.s !== 1 || !/^[A-Za-z0-9-]{8,64}$/.test(id) || !Number.isFinite(to) || !Array.isArray(b.rows)) return { error: "bad stats" };
     const C = D.cache; if (to <= (C.last[id]?.to ?? 0)) return { ok: true, dup: true };
-    if (C.last[id] && now - C.last[id].at < 12 * 3600e3) return { error: "too soon" };
+    if (C.last[id] && now - C.last[id].at < 5 * 3600e3) return { error: "too soon" };
     const day = (C.days[today(now)] ??= {}); let left = 200, n = 0;   // 기기 기록은 200턴까지라 한 묶음도 그 이하
     for (const x of b.rows.slice(0, 40)) {
       if (!x || !C_MV.test(String(x.mv)) || !C_MODEL.has(x.model) || !C_ROUTE.has(x.route)) continue;
@@ -423,7 +423,7 @@ function createHub(cfg) {
   // Dusk는 GET 대신 여기로 POST(캐시 안 됨)해서 받는다. 정해 둔 공개 주소만, 짧게 캐시해 GitHub 요청을 줄인다.
   const RELAY_OK = [
     /^https:\/\/raw\.githubusercontent\.com\//, /^https:\/\/gist\.githubusercontent\.com\//, /^https:\/\/cdn\.jsdelivr\.net\/(gh|npm)\//,
-    /^https:\/\/api\.github\.com\/repos\/[\w.-]+\/[\w.-]+\/(releases\/latest|commits\/[\w./-]+|git\/ref\/heads\/[\w./-]+$|contents\/)/, /^https:\/\/openrouter\.ai\/api\/v1\/models(\?|$)/
+    /^https:\/\/api\.github\.com\/repos\/[\w.-]+\/[\w.-]+\/(releases\/latest|commits\/[\w./-]+|contents\/)/, /^https:\/\/openrouter\.ai\/api\/v1\/models(\?|$)/
   ];
   const RELAY_MAX = 4e6, relayCache = new Map(); let relayBytes = 0;
   async function relayGet(url, range) {
