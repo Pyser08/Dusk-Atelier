@@ -61,7 +61,7 @@
 - `cyclesync.js` (98줄) addon-rebuild: 월경·임신 측정 보강(애드온 전용 — 주기 계산 모듈 cycle-track… — applyCycleEvents, editCycleDoc, syncCycles
 - `dbcache.js` (65줄) 읽기 전용 getDatabase 짧은 캐시 (v1.8.1 최적화). — dbRead, cacheGen, bumpCacheGen, WRITE_RE, createDbCache
 - `dbwrite.js` (66줄) PocketRisu 1.18.0 dbWrite 권한 임시 대응(2.2.68). 포켓리스가 규칙을 고치… — DBWRITE_FNS, DBREAD_FNS, isDbWriteError, dbWriteMessage, targetOf
-- `diary.js` (74줄) 장기기억 애드온(0.3.22): 인물 일기 — 고른 인물의 시점으로 최근 일을 한 단락 회고한다(누를… — DIARY_MAX, snipOf, diaryPrompt, writeDiary, diaryHtml
+- `diary.js` (75줄) 장기기억 애드온(0.3.22): 인물 일기 — 고른 인물의 시점으로 최근 일을 한 단락 회고한다(누를… — DIARY_MAX, snipOf, diaryPrompt, writeDiary, diaryHtml
 - `domlisten.js` (11줄) 신고 #31(2.2.68): 리스 V3 SafeElement는 붙인 리스너를 플러그인이 떼거나 꺼질 … — listen, runOffs, removeWith
 - `driftstatic.js` (47줄) 12-11 캐시: 프리셋이 깊이(끝에서 N번째)로 넣는 고정 블록([#Additional Inform… — DRIFT_FLAP, createDrift, driftToJSON, driftFromJSON, chatHead
 - `duskbridge.js` (155줄) DA Interop 역방향 브리지 (2.2.11): 다른 플러그인이 스니펫의 createDuskCli… — BRIDGE_KEY, PERMS_KEY, setPath, createDuskBridge
@@ -76,7 +76,7 @@
 - `fabdock.js` (72줄) 떠 있는 세로 막대(장기기억·Dusk Saga 같이 씀): 장기기억의 동그란 버튼(인물 관계도)과 전… — createDock
 - `fabhub.js` (34줄) 떠 있는 버튼 막대(코어). 장기기억(인물 관계도·채팅 옮기기)·Dusk Saga(전투·가방) 같은 … — createFabHub
 - `fairplay.js` (88줄) 공정한 전개 훅 (v1.6.8). 장기기억과 무관하게 설정에서 켜고 끈다. 기본 꺼짐. — FAIR_KEY, DICE_KEY, DICE_MODE_KEY, DICE_LEVEL_KEY, DICE_CUTS_KEY
-- `featurefill.js` (78줄) 2.2.25 장기기억: 새 기능 빈칸 채우기. 기능이 생기기 전에 기록한 채팅은 종족·기후·옷차림 같… — FILL_FEATURES, featureGaps, fillPrompt, fillFeatures, botContext
+- `featurefill.js` (79줄) 2.2.25 장기기억: 새 기능 빈칸 채우기. 기능이 생기기 전에 기록한 채팅은 종족·기후·옷차림 같… — FILL_FEATURES, featureGaps, fillPrompt, fillFeatures, botContext
 - `floatbtn.js` (100줄) 2.2.25: 채팅 위 떠 있는 버튼(인물 관계도)을 Dusk가 리스 화면에 직접 그린다 — 동그랗고… — FAB_POS_KEY, FAB_LOOK_KEY, FAB_LOOK_DEFAULT, FAB_SIZES, cleanLook
 - `gauge.js` (175줄) 게이지 서비스: 정의(idx.gauges[chaId]) · 값/이력(folder.gauge) 저장, … — createGaugeService
 - `gaugemult.js` (19줄) 게이지 배수 저장(pluginStorage 한 키). 장기 기억 기록기·위키 기록기·Erosync 매… — readGauge, saveGauge, peekGauge
@@ -110,11 +110,11 @@
 - `memorybutton.js` (58줄) 채팅 메뉴의 떠 있는 버튼 만들기(장기기억 애드온). 켜고 끄기 설정은 memorybuttonkey.… — createMemoryButton, MEMORY_BUTTON_KEY, loadMemoryButtonOn
 - `memorybuttonkey.js` (12줄) 채팅 메뉴(입력 옆)의 떠 있는 버튼(v1.9.3부터 인물 관계도로 연결)을 설정에서 켜고 끄기 (v… — MEMORY_BUTTON_KEY, loadMemoryButtonOn
 - `memoryfile.js` (134줄) 장기 기억을 파일 하나로 내보내고 불러오기. 모든 채팅의 기억 폴더 + (있다면) Erosync가 저… — MEMFILE_KIND, listEroKeys, buildMemoryFile, readMemoryFile, summarize
-- `memoryinject.js` (461줄) 장기기억 주입 훅: 요청 사본에만 [Dusk Memory] 블록을 넣는다(저장 데이터 불변). — LANG_NOTE_EN, trimAll, placeholderBeforeChat, effectiveInject, NOTES_HEAD
+- `memoryinject.js` (466줄) 장기기억 주입 훅: 요청 사본에만 [Dusk Memory] 블록을 넣는다(저장 데이터 불변). — LANG_NOTE_EN, SHOW_NOTE, trimAll, placeholderBeforeChat, effectiveInject
 - `memoryload.js` (50줄) v1.6.5 읽기 경로 대조: 폴더를 읽어 메모리 사본에서만 앵커 정합성(reconcile)을 맞춘다… — hasMemory, findForkParent, inheritFromParent, loadReconciled
 - `memoryremote.js` (267줄) 장기기억을 Dusk Cellar에 저장 (1.8.3) — FLAG_KEY, QUEUE_KEY, REMOTE_PREFIX, mergeFolder, createMemoryRemote
 - `memoryrewind.js` (58줄) 저장된 기억으로 새 채팅 만들기. 원본 채팅·봇 데이터는 수정하지 않고 새 채팅만 추가한다. — sliceFolder, sceneAt, draftFirstMessage, createRewindChat
-- `memoryrunner.js` (481줄) 장기기억 러너: output 훅 → 디바운스 → 마지막 AI 응답 분석 → 폴더 반영. 훅 안에서는 … — followHubPick, hubPickOf, HARD_FAIL, createMemoryRunner
+- `memoryrunner.js` (482줄) 장기기억 러너: output 훅 → 디바운스 → 마지막 AI 응답 분석 → 폴더 반영. 훅 안에서는 … — followHubPick, hubPickOf, HARD_FAIL, createMemoryRunner
 - `memorystore.js` (121줄) 장기기억 v2 저장소: 인덱스 + 폴더별 키 분할, 직렬 쓰기 큐, v1 마이그레이션. — INDEX_KEY, FOLDER_PREFIX, EXT_PREFIX, LEGACY_KEY, DEFAULT_SETTINGS
 - `memorystore3.js` (246줄) 장기기억 v3 저장소: v2와 같은 메서드 + 채팅별 인물 위키(wiki) + 리수폿 가져오기. 직렬… — INDEX_KEY, FOLDER_PREFIX, createMemoryStoreV3
 - `memoryswitches.js` (81줄) v1.7.0 2단계: 화면이 쓰는 '기억 · 리수폿' 스위치 묶음. 저장은 인덱스(store.upda… — currentChat, createSwitches
@@ -124,7 +124,7 @@
 - `modelhub.js` (98줄) 모델 허브 (v1.6.4 3단계): 모델 프리셋 저장·키 보관·내 API 호출·토큰 사용량. 화면은 … — getCfg, saveCfg, keyStore, pickForStage, getUsage
 - `modules.js` (248줄) — loadCharacters, readDb, entriesOf, loadModuleState, moduleCounts
 - `namelinks.js` (165줄) 장기기억 애드온(0.3.22): 응답 화면(display)에 붙이는 두 가지. 모델에 보내는 글·저장… — STATUS_CSS, createCssMount, createNameLinks
-- `nsfwturn.js` (157줄) addon-rebuild: 매 턴 기록기가 보고한 성인 프로필 변화(taste·sexval)를 이 채… — dropNonAdult, dropNonAdultAims, fillSexZones, applyNsfwQueue, nsfwByName
+- `nsfwturn.js` (158줄) addon-rebuild: 매 턴 기록기가 보고한 성인 프로필 변화(taste·sexval)를 이 채… — dropNonAdult, dropNonAdultAims, fillSexZones, applyNsfwQueue, nsfwByName
 - `outlen.js` (39줄) 12-07 출력량 훅: 켜면 메인 요청 맨 앞에 글자 수 지침을 넣는다. 기본 꺼짐. — OUTLEN_KEY, OUTLEN_DEFAULT, loadOutLen, createOutLen
 - `perf.js` (10줄) 12-11 성능 진단: 코어·애드온이 같이 쓰는 하나의 측정판(globalThis.__duskPerf… — sharedPerf
 - `persona.js` (152줄) — loadPersonaMap, savePersonaMap, setPersonaLink, syncPersonaModules
@@ -232,7 +232,7 @@
 - `airesponse.js` (30줄) — extractRunAIText
 - `aistop.js` (99줄) AI 생성 중지 (2.1.0): 플러그인·애드온의 모든 AI 호출을 한곳에서 센다. 하나라도 돌고 있… — describeAi, activeTasks, aiTask, onAiChange, trackAi
 - `altnames.js` (40줄) 2.4.0 숨은 영어 이름: 위키 이름이 한글(시로코)이고 에셋·로어북이 영어(Shiroko)일 때 … — hiddenNames, loreAndLabels
-- `appendledger.js` (305줄) 이어붙이기 기록 (12-01, Gemini 4 전용, 유저 지시): Gemini 4 자동 캐시는 '직… — LEDGER_HEAD, LEDGER_SHORT, isGen4, createLedger, staticKey
+- `appendledger.js` (314줄) 이어붙이기 기록 (12-01, Gemini 4 전용, 유저 지시): Gemini 4 자동 캐시는 '직… — LEDGER_HEAD, LEDGER_SHORT, isGen4, createLedger, staticKey
 - `arc.js` (160줄) 사건이 사람을 바꾸는 엔진(순수, 호출 추가 없음 — 기록기 1단계 줄로 받는다). 저장: folde… — ARC_KINDS, SET_MAX, REGROUP_AT, REACT_LABEL, STAGE_LABEL
 - `assetfix.js` (180줄) v1.8.2 에셋 태그 고치기(도구 탭, 수동). 순수 로직. — MAX_ITEMS, scanReplies, aiItems, aiMessages, parseAiReply
 - `autoretry.js` (66줄) 장기기억 애드온: 인물 위키 자동 기록(Writer) 실패 기록 다루기(순수). — AUTO_RETRY_GAP, failedAutoRecord, autoRetryDue, TURN_RETRY_MAX, msgIdOf
@@ -329,7 +329,7 @@
 - `match.js` (60줄) — normalizeName, stripTrailingNumber, findCandidates
 - `medoc.js` (31줄) 장기기억 애드온: ‘나’(페르소나) 위키 문서(순수). 설정 inject.meDoc을 켜면 채팅마다 … — ME, ensureMeDoc, meVisible, findMeWikiDoc, ensureMeWikiDoc
 - `memanchor.js` (42줄) 장기기억 0.4.0 원문 근거(애드온 전용, 순수): 기억이 읽지 않는 부분(HTML 태그·생각 글·… — contentHash, anchorOf, rescueAnchors
-- `memcare.js` (123줄) 장기기억 0.3.75 기억 돌보기(순수): ① 로어북 밖 NPC 후보함 ② 같은 사람 기록 합치기 ③… — CAND_SUGGEST_AT, droppedInfo, noteCandidates, candidateList, resolveCandidate
+- `memcare.js` (128줄) 장기기억 0.3.75 기억 돌보기(순수): ① 로어북 밖 NPC 후보함 ② 같은 사람 기록 합치기 ③… — CAND_SUGGEST_AT, droppedInfo, noteCandidates, candidateList, resolveCandidate
 - `memedit.js` (56줄) 장기기억 애드온(인간다움 2단계): 공통 편집의 순수 부분 — 목록 고치기·추가·지우기와 무시 목록. — ignoreKeyOf, addIgnore, dropIgnore, isIgnored, filterIgnored
 - `memextra.js` (334줄) 장기기억 애드온(0.3.22): 새 기록 줄과 그 저장·주입(순수, 모델 호출 없음). — nk, COLOR_STAGE1, EXTRA_STAGE1, CUM_STAGE1, MARK_STAGE1
 - `memoryapply.js` (169줄) 분석 결과를 폴더에 반영하는 순수 함수. — findPersonKey, latestScene, applyAnalysis, DONE_MAX, doneHashes
@@ -369,7 +369,7 @@
 - `msgrole.js` (19줄) 장기기억 애드온: 화면 표시 훅은 글만 받아 유저 입력인지 모른다(11-21 제보: 장면 상태창이 유… — userTexts, isUserText
 - `namecard.js` (173줄) 장기기억 애드온(0.3.22): 응답 본문의 인물 이름 → 누르면 뜨는 상태창(순수). 스크립트 없이… — statusCardHtml, PC_OPEN_CSS, TAB_CSS, LINK_MAX, linkNames
 - `namekr.js` (34줄) addon-rebuild: 띄어쓰기 없는 한국 이름(성 한 글자 + 이름) 맞추기 — 애드온 전용(e… — KO_SURNAMES, sameKoreanPerson, canonNameKo, koGivenName
-- `nsfwlife.js` (380줄) 장기기억 애드온: 인물의 '살아 있는' 상태를 엔진만으로 계산한다(모델 호출 없음, 순수). — TEMP_LEN, emptyLife, docByName, cycleOf, phaseOf
+- `nsfwlife.js` (388줄) 장기기억 애드온: 인물의 '살아 있는' 상태를 엔진만으로 계산한다(모델 호출 없음, 순수). — TEMP_LEN, emptyLife, docByName, cycleOf, phaseOf
 - `nsfwprofile.js` (203줄) addon-rebuild: 인물 NSFW 값(채팅별, 장기기억 폴더 folder.nsfw[문서 id]… — SEX_LABEL, AXIS_LABEL, SEX_KEYS, cleanPosLabel, POS_MAX
 - `openitems.js` (4줄) 열린 항목(약속·복선) 고르기 — 코어 홈 화면도 쓴다 — isClosed, openItems
 - `outlen.js` (68줄) 12-07 출력량(사용자 요청): 요청 맨 앞에 '본문 글자 수 몇 자 이상 몇 자 이하'(추론 제외… — OUTLEN_MARK, OUTLEN_TAIL, normalizeOutLen, outLenText, bodyLen
@@ -379,7 +379,7 @@
 - `patch.js` (148줄) — viewKeys, buildPatch, parsePatch, planPatch, applyPatch
 - `pcolor.js` (45줄) 2.4.0 퍼스널 컬러: 인물마다 색 1개(+이름·이유). 보조 모델이 처음 볼 때 같이 정하고(추가… — parseHex, tonesOf, colorOf, setColor
 - `pdfprobe.js` (39줄) 12-12 보조 모델 PDF가 정말 전달되는지 확인한다. 프로바이더 플러그인(유미 등)은 이미지가 아… — assumePdf, resetPdfProbe, pdfArrives
-- `peopledupe.js` (68줄) 이름이 같은 인물을 한 번에 합치는 순수 로직. 같은 이름 = 제목이 같거나(띄어쓰기·기호 무시), … — fullAndGiven, duplicateGroups, mergeAllDuplicates, mergeExactDuplicates
+- `peopledupe.js` (70줄) 이름이 같은 인물을 한 번에 합치는 순수 로직. 같은 이름 = 제목이 같거나(띄어쓰기·기호 무시), … — fullAndGiven, duplicateGroups, mergeAllDuplicates, mergeExactDuplicates
 - `peoplegaps.js` (39줄) 인물 위키에서 '무엇이 비어 있는지'를 계산한다(순수). "비어 있는 인물 채우기"가 수치 유무만 보… — PROFILE_TEXT_FIELDS, FILL_METRIC_SLOTS, gapsOf, isFullyEmpty, hasGap
 - `peoplegroup.js` (27줄) 인물 목록 폴더(리수폿 people-folders-ui 대응, 순수 함수). 폴더 배치는 위키 범위의… — UNASSIGNED, layoutOf, hasFolders, newFolderId, groupPeople
 - `peoplematch.js` (26줄) 12-06 신고(성인 프로필 ‘답에 이 인물이 없어요’): 여러 명을 한 번에 물으면 모델이 이름을 … — matchPeopleReply
@@ -427,6 +427,7 @@
 - `runecache.js` (59줄) 12-07 ⚡ 상자 '루네에게 물어보기'(순수): 이번 응답 캐시가 왜 그런지 보조 모델(루네)이 정… — cacheFacts, reportBody, runeCacheMessages, parseRuneCache, AUTO_REPORT_GAP
 - `runedoctor.js` (188줄) 12-10 루네 점검(사용자 요청, 순수): 플러그인이 볼 수 있는 리스·Dusk 상태를 넓게 모아 … — redact, fingerprint, DUSK_SETTINGS, RISU_SETTINGS, buildSnapshot
 - `safety.js` (32줄) — restoreFromBackup
+- `saidonly.js` (9줄) 내 말에서 봇 Lua가 써넣은 글 빼기 (순수, 12-13 사용자 결정): Lua 봇이 이번 턴 자료… — saidOnly
 - `scenedrive.js` (149줄) addon-rebuild: 장면 판단·연출(Erosync Scene Director를 우리 방식으로)… — RUNG_LABEL, KIND_LABEL, STREAK_MAX, DRIVE_STAGE1, driveFrom
 - `scenenow.js` (26줄) 신고 #19: 장면이 이어지는 동안의 ‘지금 시각’(순수). 장면 when은 시작 시각이라 그대로 두… — clockOf, sceneWhen, advanceNow
 - `scenepanel.js` (271줄) 장기기억 애드온(0.3.22): 장면 상태창(순수) — 응답 아래(로어북 버튼 위)에 날짜·시간·장소… — sceneOf, keptWeather, inputWeather, peopleIn, dateLabel
@@ -437,6 +438,7 @@
 - `skillchat.js` (74줄) AI와 대화하며 스킬 만들기(순수, v1.8.1): 시스템 글 만들기, 답에서 파일 뽑기, 초안 합치… — extractSkillFiles, stripSkillFiles, mergeDraft, draftName, draftToSet
 - `skillhook.js` (16줄) 스킬 주입 공급자 연결점 + 최근 호출 기록 (v1.8.1). main.js가 등록하고, 리수폿 단계… — setSkillBlockProvider, noteCall, noteTools, recentCalls, clearCalls
 - `skills.js` (346줄) 스킬 라이브러리 (v1.8.1, 순수): cocoA(gent!) 스킬 형식과 호환. 세트(폴더 묶음)… — SKILL_LIMITS, SKILL_MD, SKILL_OPEN, SKILL_CLOSE, SKILL_SET_KIND
+- `soundname.js` (39줄) 영문·한글 이름이 같은 사람인지 소리로 견주기 (순수, 12-13 신고 #182): 'Tak Sebi… — nameForms, soundAlike
 - `store.js` (318줄) — createStore
 - `storeguard.js` (49줄) 비상 사본(12-11 신고 #154): 장기기억 목록·채팅 기억과 애드온 목록이 통째로 사라진 일 →… — MEM_INDEX, GUARD_KEY, GUARD_MAX_CHARS, folderCount, addonIds
 - `storycal.js` (105줄) 장기기억 애드온: 이야기 달력(순수) — 생일 · 연인 기념일 · 공휴일 · 특별한 날 · 약속. (… — CAL_STAGE1, calFrom, CAL_KINDS, emptyCal, calOf
@@ -703,7 +705,7 @@
 - `adultseedmodal.js` (87줄) 2.2.6 ‘처음 등장 때 성인 항목 무작위로’ 설정 창(임베딩 창처럼 기억 옵션 줄에서 연다).
 - `advanced.js` (195줄) 기억 탭 고급 모드: 리수폿에서 온 세부 기능(추가 프롬프트·관찰자·페르소나 이름·흐름 세부·Hypa…
 - `advorganize.js` (58줄) 2.2.0 고급 세부 설정 보기 정리(모양만): 긴 칸 목록을 주제 3묶음으로 나누고, 칸마다 접힌 …
-- `aicost.js` (64줄) 장기기억 설정: 켜면 보조 모델(AI) 호출이 얼마나 드는지 색 배지로 보여 준다. 배지를 누르면(i…
+- `aicost.js` (65줄) 장기기억 설정: 켜면 보조 모델(AI) 호출이 얼마나 드는지 색 배지로 보여 준다. 배지를 누르면(i…
 - `aitools.js` (215줄) 인물 AI 도구 창(고급 모드): 전체 다시 정리 · 직접 지시 · 항목 AI 작성 · 수치 제안.
 - `askui.js` (124줄) 장기기억 0.3.75 '기억 묻기' 창(떠 있는 막대의 세 번째 칸·기억 홈): 루네가 이 채팅의 기…
 - `autotrackingbox.js` (42줄) 자동 기록·인물 추적 설정: 기억 탭에서 재사용한다. 기존 위키 화면의 설정과 저장 동작을 그대로 유…
@@ -712,7 +714,7 @@
 - `botlist.js` (25줄) 
 - `cacherows.js` (25줄) 12-11 홈 '캐시·PDF' 위젯(사용자 지시): 흩어져 있던 캐시·PDF 설정을 한 상자에. 값은…
 - `cards.js` (50줄) 카드 탭: 이 봇에서 만든 카드를 모아 보고, 크게 보기·PNG 저장·삭제를 한다.
-- `careui.js` (63줄) 장기기억 0.3.75 '기억 돌보기' 창: 건강 검진(기록 못 한 응답·갈라진 기록·인물 후보·빈칸·…
+- `careui.js` (70줄) 장기기억 0.3.75 '기억 돌보기' 창: 건강 검진(기록 못 한 응답·갈라진 기록·인물 후보·빈칸·…
 - `chatload.js` (29줄) 봇의 채팅 목록. 이름·개수는 이미 읽은 캐릭터 정보에서 바로 만들고, 본문은 '지금 볼 채팅 하나'…
 - `common.js` (54줄) 
 - `compose.js` (243줄) 새 봇 만들기 5단계: 인물 → 범위·등급 → 카드 → 연결 → 첫 메시지·확인
@@ -767,8 +769,8 @@
 - `memstore.js` (7줄) 장기기억 애드온이 업데이트되며 다시 켜지는 사이(ctx.memory가 잠깐 비는 때) 버튼을 눌러도 …
 - `menv.js` (16줄) 열린 봇·채팅의 기억 환경(env)을 만든다. 기록 보기·리수폿·인물 화면이 같이 쓴다 (1.7.0 …
 - `mepage.js` (131줄) '나' 화면 (1.8.3): 다른 인물들이 나({{user}})를 어떻게 기억하는지 한 화면에. 인물…
-- `mergeui.js` (146줄) 인물 합치기(미리보기 포함): 남길 인물과 합칠 인물을 고르면, 인물 문서가 둘 다 있을 때는 리수폿…
-- `mhome.js` (501줄) 기억 화면 (1.8.3 목업 3): 상태 카드 하나(스위치·숫자 3·막대·범례) → 지난 대화 분석(…
+- `mergeui.js` (147줄) 인물 합치기(미리보기 포함): 남길 인물과 합칠 인물을 고르면, 인물 문서가 둘 다 있을 때는 리수폿…
+- `mhome.js` (507줄) 기억 화면 (1.8.3 목업 3): 상태 카드 하나(스위치·숫자 3·막대·범례) → 지난 대화 분석(…
 - `mhomecss.js` (77줄) 2.4.0 장기기억 첫 화면: 머리 카드(.rb-mh)·한눈에(인물 카드·도구·빠른 설정). 앱 테마…
 - `mhomeset.js` (58줄) 2.4.0 장기기억 설정 칸: 흩어진 설정 줄을 9개 묶음 상자로 다시 놓는다(HandOff/NEWU…
 - `modebar.js` (49줄) 기억 탭 맨 위: 장기기억 방식(저장소). 간단·고급 모드 모두에서 선택을 유지하고 바꿀 수 있다.

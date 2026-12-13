@@ -1,6 +1,7 @@
 // 출처: risupot 2.3.0 src/chat-source.mjs — 원작자 허락을 받아 이식 (addon-rebuild부터 Dusk 소스 — 직접 고침, 원본과 다른 곳은 주석)
 import { CHAT_SCOPE_FIELD } from '../../engine/pot/chat-scope.js';
 import { cleanForMemory, stripProviderTraces } from '../../engine/cleantext.js';
+import { saidOnly } from '../../engine/saidonly.js';
 import { STAGE_CONTEXT_MAX, stageContextCount } from '../../engine/pot/stage-context.js';
 import { chatTraceTurn } from './trace-turn.js';
 import { loadUserActor } from '../../engine/pot/user-identity.js';
@@ -10,7 +11,9 @@ const WRITER_RECENT_CONTEXT_MAX_CHARS=16000;
 // Dusk 2.2.4: 위키 기록기도 HTML 태그·생각 글을 뺀 글을 읽는다(근거 인용·비교가 모두 같은 함수를 거쳐 서로 맞는다)
 export const messageText = (message) => cleanForMemory(messageTextRaw(message));
 // 12-12 기록 AI에게 읽히는 글: 프로바이더가 덧붙인 생각·검색·표식을 뺀다. '이미 기록한 응답' 판단(identityHash)과 요청 대조는 messageText 그대로 쓴다 — 바꾸면 옛 응답이 다시 기록된다
-export const storyText = (message) => userRole(message?.role) ? messageText(message) : cleanForMemory(stripProviderTraces(messageTextRaw(message)));
+export const storyText = (message) => userRole(message?.role) ? saidText(message) : cleanForMemory(stripProviderTraces(messageTextRaw(message)));
+// 12-13 Lua 봇 자료를 뺀 내 말. 버튼만 눌러 내 말이 없으면 '.'(빈 글이면 더 앞의 내 말을 이번 말로 잘못 짝짓는다)
+function saidText(message) { const raw = messageTextRaw(message), said = saidOnly(raw); return said === raw ? cleanForMemory(raw) : cleanForMemory(said) || '.'; }
 function messageTextRaw(message) {
   if (!message || typeof message !== 'object') return '';
   if (Array.isArray(message.swipes) && message.swipes.length) {

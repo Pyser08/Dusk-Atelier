@@ -4,7 +4,7 @@ import { memStore } from "./memstore.js";
 import { h, replace } from "../../dom.js";
 import { btn, modal, promptDialog, confirmDialog } from "../../kit.js";
 import { mem } from "./common.js";
-import { lifeView, LUST_STEPS, DEV_LEVELS, MOOD_KEYS, MOOD_LABEL, emptyLife } from "../../../engine/nsfwlife.js";
+import { lustMode, lifeView, LUST_STEPS, DEV_LEVELS, MOOD_KEYS, MOOD_LABEL, emptyLife } from "../../../engine/nsfwlife.js";
 import { nowOf } from "../../../engine/memoryhuman.js";
 import { HUMAN_FIELDS, EXT_FIELDS, BODY_PARTS, normHuman, normExt, partOf } from "../../../engine/humanitems.js";
 import { randomZones, spotXY } from "../../../engine/zonegen.js";
@@ -88,7 +88,7 @@ export function infoBtn(text) {
   return wrapEl;
 }
 export const LIFE_INFO = Object.freeze({
-  lust: "성욕 게이지(0~100). 저절로 오르지 않고, 응답에서 자극·진정이 드러날 때 AI(기록기)가 판단해 올리거나 내려요. 오르는 폭엔 성적 관심 × 달아오르는 속도 × 주기·끌림·애인 여부가 곱해지고, 관계·절정 뒤 크게 내려가요. 90 이상이면 장면 계획이 반드시 잡혀요.",
+  lust: "성욕 게이지(0~100). 저절로 오르지 않고, 응답에서 자극·진정이 드러날 때 AI(기록기)가 판단해 올리거나 내려요. 오르는 폭엔 성적 관심 × 달아오르는 속도 × 주기·끌림·애인 여부가 곱해지고, 관계·절정 뒤 크게 내려가요. 90을 넘었을 때 어떻게 할지는 설정 › 성인 › ‘성욕이 가득 찼을 때’에서 골라요.",
   mult: "달아오르는 속도(0.5~2배). 성인 프로필을 만들 때 AI가 적극성·즉흥성·성격을 보고 정해요. 전체 속도는 장기 기억 → 설정 → 게이지 배수의 ‘달아오르는 속도’로 조절해요.",
   fat: "피로(0~100). 관계 뒤 오르고 시간이 지나면 천천히, 잠을 자면 바로 풀려요. 70 이상이면 성욕이 덜 올라요.",
   since: "마지막으로 관계한 뒤 지난 응답 수예요. 40턴이 넘으면 자극받을 때 성욕이 더 크게 올라요.",
@@ -138,7 +138,7 @@ function lustCard0(env, card, doc, { cycle = null, after = null } = {}) {
       h("ol", { class: "rb-lsteps" }, [...LUST_STEPS].reverse().map(([at, l], ri) => { const i = LUST_STEPS.length - 1 - ri;
         return h("li", { class: [i === stepIdx && "now", i < stepIdx && "past"] }, h("i", null), h("span", null, l), h("small", null, String(at))); })),
       h("span", { class: "rb-lhi" }, infoBtn(LIFE_INFO.lust)),
-      v.refractory ? h("span", { class: "rb-lbadge" }, "막 끝나서 잠잠") : v.lust >= 90 ? h("span", { class: "rb-lbadge hot" }, "한계 · 장면 계획 확정") : null),
+      v.refractory ? h("span", { class: "rb-lbadge" }, "막 끝나서 잠잠") : v.lust >= 90 ? h("span", { class: "rb-lbadge hot" }, { off: "한계 · 응답에 안 알림", hint: "한계 · 간접적으로 전달", event: "한계 · 장면 계획 확정" }[lustMode(env.idx?.settings?.inject?.lustMax)]) : null),
     h("div", { class: "rb-ltoday" }, h("small", null, "오늘"), h("b", null, v.today)),
     v.phaseMood ? h("div", { class: "rb-ltoday" }, h("small", null, "주기"), h("b", null, v.phaseMood.label)) : null,
     v.mood.length ? h("div", { class: "rb-lmood" }, hd("기분", "mood"), h("div", { class: "bars" }, v.mood.map((m) => h("div", { class: ["mb", m.key] }, h("span", null, m.label), h("i", null, h("i", { style: { width: `${m.v}%` } })), h("small", null, String(m.v)))))) : null,

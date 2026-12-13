@@ -125,10 +125,10 @@ export function extLine(n) {
   const e = n?.ext ?? {}, z = n?.zones ?? [];
   const parts = EXT_FIELDS.filter(([k]) => e[k] && (!Array.isArray(e[k]) || e[k].length)).map(([k, l]) => `${l}: ${Array.isArray(e[k]) ? e[k].slice(0, 2).join(", ") : e[k]}`);
   if (z.some((x) => x.numb)) parts.unshift(`불감(아무 느낌 없음): ${z.filter((x) => x.numb).map((x) => partOf(x.part)?.label).join(", ")}`);
-  if (z.some((x) => x.level > 0)) parts.unshift(`성감대: ${[...z].filter((x) => x.level > 0).sort((a, b) => b.level - a.level).slice(0, 5).map((x) => `${partOf(x.part)?.label}${x.level >= 3 ? `(약점${x.spot ? `: ${x.spot}` : ""}${x.note ? ` — ${x.note}` : ""})` : ""}`).join(", ")}`);
+  if (z.some((x) => x.level > 0)) parts.unshift(`성감대: ${[...z].filter((x) => x.level > 0).sort((a, b) => b.level - a.level).slice(0, 5).map((x) => `${partOf(x.part)?.label}${x.level >= 3 ? `(특히 예민${x.spot ? `: ${x.spot}` : ""}${x.note ? ` — ${x.note}` : ""})` : ""}`).join(", ")}`);
   return parts.join(" / ").slice(0, 200);
 }
-export const HUMAN_INJECT_TITLE = "[Personal details — show through behaviour; secrets stay hidden unless the story reveals them]";
+export const HUMAN_INJECT_TITLE = "[Personal details — hint through behaviour; sore spots and secrets are never named or explained by the narrator unless the story reveals them]";
 
 // 프로필 만들기 지시문에 붙일 모양·규칙(성인 프로필 호출이 같이 채운다)
 export const HUMAN_SHAPE = Object.freeze({

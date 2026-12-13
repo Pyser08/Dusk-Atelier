@@ -5,7 +5,7 @@
 import { TAIL_MARK } from "./gemtail.js";
 import { DIFF_HEAD, diffCell, firstLine, sharedShare } from "./celldiff.js";
 export const LEDGER_HEAD = "[Dusk · notes for this turn — earlier Dusk notes above still apply unless changed here]\n";
-export const LEDGER_SHORT = "[Dusk · notes for this turn — background, not the user's words]\n";   // 두 번째 블럭부터(같은 안내 반복 안 함)
+export const LEDGER_SHORT = "[Dusk · notes for this turn — background for you, not the user's words; show it through behavior, never recite or explain it; weak points, secrets and desires are only hinted at unless the scene needs them said]\n";   // 두 번째 블럭부터(같은 안내 반복 안 함)
 // 머리줄 짧은 이름: "[Dusk Memory — 안내…]" → "[Dusk Memory]"
 const shortHead = (h) => { const m = h.trim().match(/^\[([^\]]*?)(?:\s+[—–-]\s+|[.:]\s)/); return m ? `[${m[1].trim()}]` : h.trim(); };
 export const isGen4 = (model) => /gemini[-_ ]?4|hydrogen|argon|carbon|neon/i.test(String(model ?? ""));   // 12-10: custom-gemini-4·gemini_4 도
@@ -63,6 +63,10 @@ function sentLines(blocks) {
   return { has: (l) => at.has(l), stale: (l, now) => { const n = at.get(l); return slotsOf(l).some((k) => [...(slots.get(k) ?? [])].some(([o, on]) => on > n && !now.has(o))); } };
 }
 
+// 12-13 프로필을 본문이 읊던 문제: 칸 중간 제목('[Character core — show it, never state it]'·'False beliefs (…):')이 '이미 보낸 줄'로 빠져 둘째 턴부터 새 프로필 줄만 제목 없이 내 말 앞에 붙었다
+// → 아래에 새 줄이 남으면 제목도 남긴다. 프로필 칸(비밀·성격·성인)은 지시까지 그대로, 나머지는 이름만(토큰 절약)
+const SEC = /^\[[A-Za-z][^"\]]*\]$|^[A-Z][A-Za-z ,'&-]{2,60}(?:\(.*\))?:$/, SEC_FULL = /^\[(Character core|Personal details|Sexual profile)/;
+const secShort = (l) => SEC_FULL.test(l) ? l : l.startsWith("[") ? shortHead(l) : l.replace(/\s*\(.*\):$/, ":");
 // 이번 Dusk 글에서 앞 블럭에 이미 있는 줄을 뺀다. 머리줄([…])은 아래 줄이 하나라도 남을 때만
 function freshText(tails, seen) {
   const parts = [], now = new Set(tails.flatMap((t) => t.content.split("\n").map((l) => l.trim())));
@@ -70,7 +74,12 @@ function freshText(tails, seen) {
     const lines = t.content.slice(TAIL_MARK.trim().length).replace(/^\n/, "").split("\n");
     const lab = /^\(§\d · /.test(lines[0] ?? "") ? lines.shift() : null;   // §표시(gemtail LABEL): 앞 블럭에 있으면 뺀다
     const head = /^\s*\[/.test(lines[0] ?? "") ? lines.shift() : null;
-    const kept = lines.filter((l) => !l.trim() || !seen.has(l.trim()) || seen.stale(l.trim(), now));
+    const dusk = /^\s*\[Dusk/.test(head ?? ""), kept = []; let sec = null;   // 프롬프트에서 옮긴 글은 제목을 만지지 않는다
+    for (const l of lines) {
+      const s = l.trim(), title = dusk && SEC.test(s), keep = !s || !seen.has(s) || seen.stale(s, now);
+      if (title) { sec = keep ? null : s; if (keep) kept.push(l); continue; }
+      if (keep) { if (s && sec) { kept.push(secShort(sec)); sec = null; } kept.push(l); }
+    }
     // 12-13: 옮긴 프롬프트 글(§2·표시 없음)의 '[상태] 호감도 9' 같은 첫 줄은 안내 머리줄이 아니라 내용이다. 예전엔 머리줄로 보고 아래 새 줄이 없으면 빼서, 3턴째부터 바뀐 값이 모델에 안 갔다
     const body = head != null && (!lab || lab.startsWith("(§2")) && !/^\s*\[(Dusk|System · Dusk)/.test(head), fresh = body && (!seen.has(head.trim()) || seen.stale(head.trim(), now));
     const h = head != null && !body && seen.has(head.trim()) ? shortHead(head) : head;   // 앞에서 본 안내 머리줄은 이름만

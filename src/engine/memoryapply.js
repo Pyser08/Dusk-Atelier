@@ -23,12 +23,13 @@ import { coolEmo, applyHuman, stageCeiling } from "./memoryhuman.js";
 import { normalizeUserNames } from "./memoryuser.js";
 import { tagKnownTemps } from "./tempname.js";
 import { canonNameKo as canonName } from "./namekr.js";
+import { nameForms } from "./soundname.js";
 import { applyRom, stepRom } from "./romancerec.js";   // addon-rebuild: 한국 이름 성 한 글자(하연=지하연)까지 맞춤
 
 // 2.2.4 이름 맞추기: 분석 결과의 이름(인물·감정·관계·관계 기록·장면 참가자)을 이 채팅의 모든 인물(30명 제한 없이)에 맞춘다.
 //   성만·이름만·호칭 붙여 부른 이름이 새 사람으로 따로 쌓이던 것(일본 캐릭터: 텐도 / 아리스 / 텐도 아리스). 바뀐 이름은 별칭으로 남긴다.
 function normalizeKnownNames(result, folder) {
-  const all = Object.values(folder?.people ?? {}).filter((p) => p?.name && p.name !== "{{user}}").map((p) => ({ name: p.name, aliases: p.aliases ?? [] }));
+  const all = Object.values(folder?.people ?? {}).filter((p) => p?.name && p.name !== "{{user}}").map((p) => ({ name: p.name, own: p.aliases ?? [], aliases: [...(p.aliases ?? []), ...nameForms(p.name)] }));   // 12-13 신고 #182: 'Tak Sebin (탁세빈)'은 두 표기 모두 같은 사람
   const moved = new Map();
   if (!all.length || !result || typeof result !== "object") return { result, moved };
   const memo = new Map();
@@ -36,9 +37,8 @@ function normalizeKnownNames(result, folder) {
     if (typeof n !== "string" || !n.trim() || n === "{{user}}") return n;
     if (memo.has(n)) return memo.get(n);
     let out = n;
-    if (!all.some((p) => key(p.name) === key(n) || (p.aliases ?? []).some((a) => key(a) === key(n)))) {
-      const c = canonName(n, all);
-      if (c && c !== "{{user}}" && all.some((p) => key(p.name) === key(c))) { out = c; moved.set(n, c); }
+    if (!all.some((p) => key(p.name) === key(n) || p.own.some((a) => key(a) === key(n)))) {
+      for (const v of [n, ...nameForms(n)]) { const c = canonName(v, all); if (c && c !== "{{user}}" && all.some((p) => key(p.name) === key(c))) { out = c; moved.set(n, c); break; } }
     }
     memo.set(n, out); return out;
   };
