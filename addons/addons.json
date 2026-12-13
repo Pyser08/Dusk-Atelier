@@ -248,11 +248,16 @@
       "id": "modcompat",
       "name": "모듈 호환",
       "category": "manage",
-      "version": "0.1.9",
+      "version": "0.1.10",
       "minCore": "2.2.3",
       "hooks": true,
       "desc": "봇이 어떻게 만들어졌든 켜 둔 모듈의 이미지가 그 봇 이미지와 같은 모양으로 나오게 해요. 봇 정규식이 모듈 이미지를 지우지 못하게 지키고, 모델에게 모듈 인물·표정 이름을 알려 줘요.",
       "notes": [
+        {
+          "v": "0.1.10",
+          "date": "2026-12-13",
+          "body": "- 감정 에셋이 모듈에 들어 있는 봇에서, 켜 두면 표정이 모두 무표정(normal)으로 나오던 문제를 고쳤어요. 저장된 대화는 바뀌지 않은 경우가 많아 지난 이미지도 다시 제대로 나와요. (신고 #176·#177)\n- 모르는 표정 이름을 저장된 글에서 무표정으로 바꿔 버리지 않아요. 화면에만 비슷한 이미지를 대신 보여 줘요. 작은 오타는 전처럼 고쳐요.\n- 봇이나 모듈이 표정 이름을 스스로 바꾸거나 Lua로 그리는 경우에는 먼저 손대지 않아요."
+        },
         {
           "v": "0.1.9",
           "date": "2026-12-05",
@@ -270,8 +275,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/modcompat.js",
-      "sha256": "777d7a90c04e8641d3dcf13f22be7fe3beb08b32b267faa312af904f85559cfd",
-      "size": 37750
+      "sha256": "ebc9c0a53b3f6dafbfdd944f54de63aa92d5e6de6006eb1f0ac41f0400eec8fc",
+      "size": 39690
     },
     {
       "id": "stealth",

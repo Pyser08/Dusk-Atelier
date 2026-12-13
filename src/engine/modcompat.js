@@ -86,16 +86,23 @@ export function assetCalls(out) {
 }
 // 에셋 CBS 인자가 캡처만으로 정해지면 그 틀("$1.png" 등), 다른 CBS가 끼면 null
 const plainArg = (arg) => (/\$(\d|&)/.test(arg) && !/\{\{/.test(arg) ? arg.trim() : null);
-export function nameTemplate(out) {
-  const s = String(out ?? "");
-  const c = assetCalls(s).find((x) => /\$(\d|&)/.test(x.arg));
-  if (c) {
+// 에셋을 부르는 곳이 여럿이면(무표정을 깔고 표정을 얹기, 초상화 + 표정) 캡처를 가장 많이 쓰는 것이 '이 태그가 말하는 이름'이다.
+// 예전엔 맨 앞 것만 봐서, '$1_normal'이 먼저 적힌 봇은 모든 표정이 normal로 나왔다(신고 #176·#177)
+export function nameTemplates(out) {
+  const s = String(out ?? ""), res = [];
+  for (const c of assetCalls(s)) {
+    if (!/\$(\d|&)/.test(c.arg)) continue;
     const plain = c.arg.replace(/\{\{[^{}:]*::/g, "").replace(/\}\}/g, "");
-    if (/\$(\d|&)/.test(plain) && !/\{\{/.test(plain)) return plain.replace(MEDIA_EXT, "").trim() || "$1";
+    if (!/\$(\d|&)/.test(plain) || /\{\{/.test(plain)) continue;
+    const tpl = plain.replace(MEDIA_EXT, "").trim() || "$1";
+    if (!res.includes(tpl)) res.push(tpl);
   }
+  const n = (t) => new Set(t.match(/\$(\d+|&)/g) ?? []).size;
+  if (res.length) return res.sort((a, b) => n(b) - n(a));
   const ref = /\$(\d+|&)/.exec(s);
-  return ref ? `$${ref[1]}` : "$1";
+  return [ref ? `$${ref[1]}` : "$1"];
 }
+export const nameTemplate = (out) => nameTemplates(out)[0];
 const fill = (tpl, m) => tpl.replace(/\$(\d+|&)/g, (_, g) => (g === "&" ? m[0] : m[+g] ?? ""));
 
 // 기본 태그 모양(그리기 정규식이 없거나 다른 모양으로 쓴 경우). native: 리스가 스스로 모듈 에셋을 그려 주는 꼴.
@@ -113,7 +120,7 @@ export function learnShapes(scripts) {
   for (const s of scripts ?? []) {
     if (!isRenderer(s) || seen.has(s.src)) continue;
     seen.add(s.src);
-    shapes.push({ src: s.src, flags: s.re.flags.replace(/[gy]/g, ""), tpl: nameTemplate(s.out), renderer: s, usesList: LIST_CBS.test(s.out) });
+    shapes.push({ src: s.src, flags: s.re.flags.replace(/[gy]/g, ""), tpl: nameTemplate(s.out), tpls: nameTemplates(s.out), renderer: s, usesList: LIST_CBS.test(s.out) });
   }
   for (const d of DEFAULT_SHAPES) if (!seen.has(d.src)) shapes.push({ src: d.src, flags: "i", tpl: d.tpl, native: !!d.native });
   for (const sh of shapes) { try { sh.re = new RegExp(sh.src, sh.flags + "g"); } catch { sh.re = null; } }
@@ -154,11 +161,39 @@ export function resolveName(raw, reg) {
   if (!best) return null;
   const want = k.slice(keyOf(best.name).length).trim();
   const fallback = () => { for (const w of ["default", "neutral", "normal", "smile", "smiling"]) { const v = best.variants.find((x) => x.variant.toLowerCase() === w); if (v) return v; } return best.variants[0]; };
-  let pick = null, dist = Infinity;
+  let pick = null, dist = Infinity, far = false;
   if (want) for (const v of best.variants) { const d = editDistance(want, keyOf(v.variant)); if (d < dist) { dist = d; pick = v; } }
-  if (!want || dist > Math.max(3, Math.floor(want.length / 2))) pick = fallback();
+  if (!want || dist >= want.length || dist > Math.max(3, Math.floor(want.length / 2))) pick = fallback();
+  far = dist > Math.max(1, Math.floor(want.length / 2));   // 오타가 아니라 모르는 표정(‘슬픔’·‘shy’) → 화면에만 대신 그리고 저장된 글은 고치지 않는다
   const h = pick && reg.mod.get(keyOf(pick.full));
-  return h ? { ...h, exact: false } : null;
+  return h ? { ...h, exact: false, far } : null;
+}
+const owned = (name, reg) => reg.bot.has(keyOf(name)) || !!reg.botLit?.has(String(name).trim().toLowerCase());
+const exists = (name, reg) => { const l = String(name).trim().toLowerCase(); return !!reg.lit?.has(l) || !!reg.botLit?.has(l); };   // 리스가 그 이름 그대로 찾을 수 있나
+// 태그 → 모듈 에셋. 가장 구체적인 이름부터 보고, 전혀 모르는 이름일 때만 다음 틀로 넘어간다. 봇 에셋이면 null
+function resolveTag(h, reg) {
+  for (const tpl of h.shape.tpls ?? [h.shape.tpl]) {
+    const raw = fill(tpl, h.m).trim(); if (owned(raw, reg)) return null;
+    const hit = resolveName(raw, reg); if (hit) return { ...hit, tpl };
+  }
+  return null;
+}
+// Dusk가 손대지 않아도 봇 정규식이 실제로 있는 에셋만 부르는가. 앞선 정규식이 이름을 바꿔 주는 봇(분노 → angry)도 여기서 걸러진다.
+// {{assetlist}}를 보는 정규식이 걸리면 모듈 에셋을 못 찾으므로 false
+export function selfShows(tag, ctx) {
+  let s = tag;
+  for (const sc of ctx.scripts ?? []) {
+    if (sc.type !== "editdisplay" || sc.out.startsWith("@@") || sc.actions.length) continue;
+    sc.re.lastIndex = 0; if (!sc.re.test(s)) continue;
+    if (LIST_CBS.test(sc.out)) return false;
+    sc.re.lastIndex = 0; try { s = s.replace(sc.re, sc.out); } catch { return false; }
+  }
+  const calls = assetCalls(s); return s !== tag && calls.length > 0 && calls.every((c) => !/\{\{/.test(c.arg) && exists(c.arg, ctx.reg));
+}
+// 봇의 '응답 수정' 정규식이 모르는 이름을 실제 이름으로 바꿔 주는가
+function botFixes(tag, ctx) {
+  const after = runChain(`\n${tag}\n`, ctx.scripts, "editoutput"); if (after.includes(tag)) return false;
+  return findTags(after, ctx.shapes).some((t) => owned(t.raw, ctx.reg) || exists(t.raw, ctx.reg));
 }
 export function editDistance(a, b) {
   a = String(a); b = String(b);
@@ -233,11 +268,12 @@ export function protectOutput(text, ctx) {
   if (!hits.length) return { text: src, changed: [] };
   let s = unwrap(src); const changed = [];
   for (const h of hits.reverse()) {
-    const hit = resolveName(h.raw, ctx.reg);
+    const hit = resolveTag(h, ctx.reg);
     if (!hit) continue;
+    if (!hit.exact && botFixes(h.text, ctx)) continue;
     let tag = h.text;
-    if (!hit.exact) tag = renameIn(h, hit.name);
-    const how = guardFor(tag, ctx.scripts, ctx.shapes, hit.name);
+    if (!hit.exact && !hit.far && !selfShows(h.text, ctx) && !(ctx.luaDisplay && planRender(h.text, ctx).how === "native")) tag = renameIn(h, hit.name, hit.tpl);
+    const how = guardFor(tag, ctx.scripts, ctx.shapes, hit.far ? fill(hit.tpl, h.m) : hit.name);
     const next = how === "soft" ? softWrap(tag) : how === "hard" ? hardWrap(tag) : tag;
     if (next !== h.text) changed.push({ from: h.text, to: tag, how });
     let before = s.slice(0, h.start), after = s.slice(h.end);
@@ -268,8 +304,8 @@ export function botPadding(h, ctx) {
   return { pre: pre.replace(/^ /, ""), post: post.replace(/ $/, "") };
 }
 // 태그 안의 이름 부분만 바꾼다(캡처 1개 틀일 때). 아니면 원래 태그.
-function renameIn(h, name) {
-  const g = /^\$(\d+)$/.exec(h.shape.tpl);
+function renameIn(h, name, tpl = h.shape.tpl) {
+  const g = /^\$(\d+)$/.exec(tpl);
   if (!g) return h.text;
   const cap = h.m[+g[1]];
   if (!cap) return h.text;
@@ -304,8 +340,9 @@ export function prepareDisplay(text, ctx) {
   if (!hits.length) return s0;
   let s = s0;
   for (const h of hits.reverse()) {
-    const hit = resolveName(h.raw, ctx.reg);
-    if (!hit) continue;
+    const hit = resolveTag(h, ctx.reg);
+    if (!hit || selfShows(h.text, ctx)) continue;
+    if (!hit.exact && ctx.luaDisplay && planRender(h.text, ctx).how === "native") continue;   // 봇·모듈 Lua가 그리는 태그일 수 있다 → 모르는 이름을 먼저 바꾸지 않는다
     const out = renderTag(h, hit, ctx);
     if (out !== h.text) s = s.slice(0, h.start) + out + s.slice(h.end);
   }
@@ -343,7 +380,7 @@ function looksUp(renderer, tag, hit) {
   return calls.every((c) => { const p = plainArg(c.arg); return p == null || fill(p, m).trim().toLowerCase() === String(hit.name).toLowerCase(); });
 }
 function renderTag(h, hit, ctx) {
-  const tag = hit.exact ? h.text : renameIn(h, hit.name);
+  const tag = hit.exact ? h.text : renameIn(h, hit.name, hit.tpl);
   if (h.shape.native && hit.exact) return tag;                      // {{img::}} 꼴은 리스가 모듈 에셋도 그린다
   const plan = planRender(tag, ctx, hit);
   if (plan.how === "keep") return tag;
@@ -369,10 +406,18 @@ export function inlineRender(tag, renderer, hit, ctx) {
   if (out.startsWith("@@")) out = out.replace(/^@@\w+\s?/, "");
   // 캡처·임시 변수로 이름을 만드는 에셋 CBS는 정확한 모듈 에셋 이름으로 바꾼다(.png 붙이기 등 봇 규칙 차이 무시)
   const NAME = "\uE0D2";
-  for (const c of assetCalls(out).reverse()) if (/\$(\d|&)|\{\{/.test(c.arg)) out = out.slice(0, c.start) + `{{${c.type}::${NAME}}}` + out.slice(c.end);
+  // 부르는 곳마다 자기 이름을 쓴다: 실제로 있는 에셋이면 그 이름, 이 태그의 이름 자리거나 CBS로 만들어 알 수 없으면 hit, 없는 다른 이름이면 그대로
+  const m0 = new RegExp(renderer.re.source, renderer.re.flags.replace(/[gy]/g, "")).exec(tag), used = new Set([String(hit.name)]);
+  const realName = (n) => { const l = n.trim().toLowerCase(), k = keyOf(n); return ctx.reg.lit?.get(l)?.name ?? (ctx.reg.botLit?.has(l) ? n.trim() : ctx.reg.bot.get(k) ?? ctx.reg.mod.get(k)?.name ?? null); };
+  const main = hit.tpl ?? nameTemplate(renderer.out);
+  for (const c of assetCalls(out).reverse()) {
+    if (!/\$(\d|&)|\{\{/.test(c.arg)) continue;
+    const p = plainArg(c.arg); let name = NAME;
+    if (p != null && m0 && p.replace(MEDIA_EXT, "").trim() !== main) { const own = realName(fill(p, m0)); if (own == null) continue; used.add(String(own)); name = String(own).replaceAll("$", "$$$$"); }
+    out = out.slice(0, c.start) + `{{${c.type}::${name}}}` + out.slice(c.end);
+  }
   if (out.endsWith(">") && !renderer.actions.includes("no_end_nl")) out += "\n";
-  const base = String(hit.name).replace(MEDIA_EXT, "");
-  const list = JSON.stringify([...new Set([hit.name, base, base + ".png", base + ".webp", base + ".jpg"])]);
+  const list = JSON.stringify([...new Set([...used, ...(m0 ? [fill(main, m0).trim()] : [])].flatMap((n) => { const base = n.replace(MEDIA_EXT, ""); return [n, base, base + ".png", base + ".webp", base + ".jpg"]; }))]);
   out = out.replace(/\{\{\s*(assetlist|chardisplayasset)\s*\}\}/gi, list);
   const re = new RegExp(renderer.re.source, renderer.re.flags.replace(/[gy]/g, ""));
   let html;
@@ -411,11 +456,12 @@ export function synthTemplate(ctx) {
 }
 
 // 훅들이 함께 쓰는 문맥. scripts: collectScripts 결과, assets·modules: 리스 데이터.
-export function buildContext({ botAssets = [], modules = [], preset = [], botScripts = [] } = {}) {
+export function buildContext({ botAssets = [], modules = [], preset = [], botScripts = [], triggers = [] } = {}) {
   const reg = buildRegistry({ botAssets, modules });
   const scripts = collectScripts({ preset, bot: botScripts, modules });
   const shapes = learnShapes(scripts);
   const ctx = { reg, scripts, shapes, prefilter: makePrefilter(shapes) };
   ctx.template = synthTemplate(ctx);
+  ctx.luaDisplay = [...(triggers ?? []), ...(modules ?? []).flatMap((m) => (Array.isArray(m?.trigger) ? m.trigger : []))].some((t) => (Array.isArray(t?.effect) ? t.effect : []).some((e) => e?.type === "triggerlua" && /editDisplay/i.test(String(e.code ?? ""))));
   return ctx;
 }
