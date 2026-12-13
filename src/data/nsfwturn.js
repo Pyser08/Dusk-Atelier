@@ -5,7 +5,7 @@ import { applyNsfwReports } from "../engine/nsfwprofile.js";
 import { applyDrive, emptyDrive } from "../engine/scenedrive.js";
 import { logEvent } from "./memlog.js";
 import { applyHumanReports } from "../engine/humanitems.js";
-import { tickLife, usesToPrefs, ensureHotGoals } from "../engine/nsfwlife.js";
+import { tickLife, usesToPrefs, ensureHotGoals, lustMode } from "../engine/nsfwlife.js";
 import { readGauge } from "./gaugemult.js";
 import { pruneWiki } from "../engine/wikiprune.js";
 import { applyExtra, EXTRA_KINDS } from "../engine/memextra.js";
@@ -82,7 +82,7 @@ export function applyDriveQueue(f, list) {
 }
 
 // 엔진 계산(성욕·피로·경험·기념일 등): 이번 턴 행위·잠 보고와 장면 인물로 folder.life를 한 턴 진행. 반환: 바뀐 글
-export function applyLifeTurn(f, { events = [], present = [], gauge = null, text = "", evKey = "" } = {}) {
+export function applyLifeTurn(f, { events = [], present = [], gauge = null, text = "", evKey = "", lust = "event" } = {}) {
   if (!f) return [];
   // 신고 #10: 기억 분석 전(첫 응답)이나 기억 분석을 끈 채팅은 cursor가 없어 행위·게이지 보고를 통째로 버렸다 → 마지막 번호(없으면 0)로 반영
   const turn = Number.isInteger(f.cursor?.at) ? f.cursor.at : Number.isFinite(f.life?.turn) ? f.life.turn : 0;
@@ -92,7 +92,7 @@ export function applyLifeTurn(f, { events = [], present = [], gauge = null, text
     return { interest: n?.sexual?.eroticInterest ?? 50, mult: n?.lustMult ?? 1, spont: n?.sexual?.sexualSpontaneity, initiative: n?.axes?.initiative, when, boost: [n?.boost?.desire !== false && pr?.sexualDesire?.text, n?.boost?.para !== false && pr?.paraphilia?.text].filter(Boolean) }; };
   const date = String(when).match(/\d{1,5}-\d{1,2}-\d{1,2}/)?.[0] ?? "";   // 2.2.22 이야기 날짜(종족 발정기·첫 관계 날짜)
   const changed = tickLife(f, { turn, present: who, events, gauge, text, date, evKey }, profOf);
-  changed.push(...ensureHotGoals(f));   // 달아오름 90↑ → 장면 판단에 성관계 계획을 실제로 저장
+  changed.push(...ensureHotGoals(f, 90, lust));   // 달아오름 90↑ → 장면 판단에 성관계 계획을 실제로 저장
   // 자주 쓴 체위·플레이 → 선호
   for (const [id, L] of Object.entries(f.life?.p ?? {})) {
     if (!f.nsfw?.[id] || !Object.keys(L.uses ?? {}).length) continue;
@@ -137,11 +137,12 @@ export async function applyNsfwTurn(memory, log = () => {}, info = null, api = n
   const gauge = await readGauge(api).catch(() => null);
   // 12-09 지운 응답(삭제·리롤)에서 바뀐 몸 상태(성욕·피로·경험·성감대·장면 계획)는 그 응답 직전으로 돌린 뒤 이번 응답을 반영한다
   let alive = null; try { const msgs = api ? (await currentChatObj(memory, api))?.message : null; if (Array.isArray(msgs) && msgs.length) alive = aliveIn(msgs); } catch { alive = null; }
+  const lust = lustMode((await memory.store.getIndex?.().catch?.(() => null))?.settings?.inject?.lustMax);
   let out = [], drive = [], life = [], pruned = [], extra = [], zoned = [], undone = 0;
   await memory.store.updateFolder(cur.chaId, cur.chatId, (f) => { if (alive) undone = restoreBody(f, alive); saveBody(f, f.cursor);
     if (personaG) setGender(f, USER_NSFW_ID, personaG, { by: "persona" }); if (q.length) out = applyNsfwQueue(f, q);
     if (ex.length) extra = applyExtra(f, ex, { turn: Number.isInteger(f?.cursor?.at) ? f.cursor.at : 0, when: latestWhen(f) });
-    zoned = seedZones(f, present); if (dq.length) drive = applyDriveQueue(f, dq); life = applyLifeTurn(f, { events, present, gauge, text: String(info?.rp ?? ""), evKey: String(info?.key ?? "").slice(0, 600) });
+    zoned = seedZones(f, present); if (dq.length) drive = applyDriveQueue(f, dq); life = applyLifeTurn(f, { events, present, gauge, text: String(info?.rp ?? ""), evKey: String(info?.key ?? "").slice(0, 600), lust });
     if (f.wiki?.documents) { const pr = pruneWiki(f.wiki); if (pr.removed.length) { f.wiki = pr.wiki; pruned = pr.removed; } } });
   if (undone) logEvent({ area: "몸·마음 계산", title: `지운 응답 ${undone}개에서 바뀐 몸 상태(성욕·피로·경험·성감대)를 그 전으로 되돌렸어요` });
   if (pruned.length) logEvent({ area: "위키 정리", title: `중요도 낮은 정보 ${pruned.length}개를 지웠어요 · ${[...new Set(pruned.map((x) => x.doc))].join(", ")}`, detail: pruned.map((x) => `${x.doc}: ${x.text}`) });

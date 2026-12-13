@@ -3,6 +3,7 @@
 // - 알림(beforeRequest): 요청 사본 끝에 지금 장면 캐릭터의 직전 옷·태그와 쓸 수 있는 키워드를 짧게 붙인다.
 // - 직전 상황: 요청 기록에서 캐릭터별 마지막 옷·태그를 읽어(저장 안 함, 리롤 안전) 교정 때 빠진 옷을 채운다.
 // 에셋 목록은 봇·채팅별로 5분 캐시. 응답이 나오는 중(스트리밍)에는 새로 읽지 않는다(getCharacterFromIndex는 채팅 전체를 복사해 무겁다).
+import { createSideCheck } from "./sidecheck.js";
 import { regexAppendsExt, buildAssetIndex, fixImgTags } from "../engine/imgtagfix.js";
 import { hintForMessages, insertHint } from "../engine/imghint.js";
 import { recentlyStreamed } from "./genstate.js";
@@ -91,9 +92,11 @@ export function createImgTagFix(api, { log = (...a) => console.log("[Dusk 이미
     } catch (e) { log("교정 실패(원문 유지)", e?.message ?? e); return text; }
   }
 
+  const isSide = createSideCheck(api);
   async function beforeRequest(messages, type) {
     try {
       if ((!on && !hintOn) || (type && type !== "model") || !Array.isArray(messages)) return messages;
+      if (await isSide(messages, type)) return messages;
       const key = await currentKey();
       const index = await indexFor(key);
       if (!index?.size) return messages;

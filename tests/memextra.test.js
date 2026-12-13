@@ -84,7 +84,7 @@ test("성감대 기록: 한 줄 특징과 약점의 정확한 자리, 주입 줄
   const n = applyHumanReports({ zones: [{ part: "ears", level: 3, note: "" }] }, r).nsfw;
   assert.equal(n.zones[0].note, "숨결만 닿아도 움찔한다"); assert.equal(n.zones[0].spot, "왼쪽 귓불");
   assert.equal(normZones(n.zones)[0].spot, "왼쪽 귓불");
-  assert.match(extLine(n), /귀\(약점: 왼쪽 귓불 — 숨결만/);
+  assert.match(extLine(n), /귀\(특히 예민: 왼쪽 귓불 — 숨결만/);
 });
 
 test("턴 처리: 성감대가 빈 성인 인물만 무작위로 채움(한 번만)", () => {

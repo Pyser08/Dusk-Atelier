@@ -155,14 +155,14 @@ test("digest 안전: 요약이 담지 못한 기록은 digested로 표시하지 
 
 test("12-09 옛 대화 30% 자르기: 한도를 넘으면 정리된 옛 대화를 잘라 최근 30% 안쪽만 남기고, 끄면 그대로", async () => {
   const m = new Map(), msgs = [], long = "충분히 긴 본문이에요 ".repeat(150);
-  for (let i = 0; i < 24; i++) msgs.push({ role: i % 2 ? "char" : "user", data: `${i % 2 ? "봇" : "나"}의 말 ${i}번째 — ${long}` });
+  for (let i = 0; i < 24; i++) msgs.push({ role: i % 2 ? "char" : "user", data: `${i % 2 ? "봇" : "나"}의 말 ${i}번째 — ${long}`, chatId: "m" + i });
   const chat = { id: "t", message: msgs };
   const api = { getDatabase: async () => ({ username: "유리아", personas: [{ name: "유리아" }] }), pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
     getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c", name: "봇" }), getChatFromIndex: async () => chat,
     addRisuReplacer: async (n, f) => { api.rep = f; } };
   const store = createMemoryStore(api); const inj = createMemoryInjector(api, { store }); await inj.start();
   await store.updateFolder("c", "t", (f) => { f.cursor = { at: 22 }; f.scenes.push({ id: "s", sum: "장면", facts: [], who: [] }); });
-  const req = [{ role: "system", content: "sys" }, ...msgs.map((x) => ({ role: x.role === "user" ? "user" : "assistant", content: x.data }))];
+  const req = [{ role: "system", content: "sys" }, ...msgs.map((x) => ({ role: x.role === "user" ? "user" : "assistant", content: x.data, memo: x.chatId }))];
   await store.updateIndex((i) => { i.settings.inject.trimOld = false; });
   assert.equal((await api.rep(req, "model")).length, req.length + 1, "끄면 그대로");
   await store.updateIndex((i) => { i.settings.inject.trimOld = true; i.settings.inject.trimLimit = 8000; });

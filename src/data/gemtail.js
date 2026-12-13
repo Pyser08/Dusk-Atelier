@@ -1,15 +1,19 @@
 // Gemini 캐시 맞춤 런타임 (11-30): 플러그인은 모델 이름을 볼 수 없어, 호스트 요청 기록의 주소로 이 채팅이 Gemini로 가는지 안다(fetchLogs 권한, 사용자 결정).
 // 요청을 막지 않는다: 확인은 최대 1.5초만 기다리고, 권한 창은 요청 길에서 기다리지 않는다. 거절·실패면 요청 그대로.
+import { splitLore } from "../engine/loresplit.js";
+import { unpack, repack } from "../engine/unpack.js";
+import { splitLast, learnTemp, splitTemp, tempFromJSON } from "../engine/lastsplit.js";
+import { shiftFront, placeFront, talkRange, frontsToJSON, frontsFromJSON } from "../engine/frontcells.js";
 import { parseRequest, diffParsed, diffHoisted, layoutOf } from "../engine/reqdiff.js";
 import { breakMap } from "../engine/cachebreak.js";
 import { causeOf } from "../engine/breakcause.js";
 import { packedChat } from "../engine/packedchat.js";
-import { createVolatile, shiftVolatile, keyedLoreKeys } from "../engine/volatile.js";
+import { createVolatile, shiftVolatile, keyedLoreKeys, headKey } from "../engine/volatile.js";
 // 12-10 캐시 안 됨: 리스는 커스텀 API면 응답 모델을 'custom-gemini-…'로 적는데, 예전 판정(/(^|\/)gemini/)은 앞에 글이 붙으면 Gemini로 못 봐
 // 캐시 맞춤이 꺼졌다(요청 기록 권한이 없으면 영영, 있어도 새로고침마다 처음 두 턴). 이름 어디에 있든·밑줄 구분(vertex_gemini_3_pro)도 알아본다. gemma는 뺀다
 const GEN4_RE = /gemini[-_ ]?4|hydrogen|argon|carbon|neon/i;
 export const isGeminiName = (m) => { const s = String(m ?? ""); return (/gemini/i.test(s) && !/gemma/i.test(s)) || GEN4_RE.test(s); };
-import { fitGemini, readLogs, needleOf, wikiStay, withDuskSent, addLayout, msgModelOf, PROVIDER_PLUGIN_RE } from "../engine/gemtail.js";
+import { fitGemini, tagged, readLogs, needleOf, wikiStay, withDuskSent, addLayout, msgModelOf, PROVIDER_PLUGIN_RE } from "../engine/gemtail.js";
 import { keepSent, recordSent, sentFromJSON } from "../engine/keepsent.js";   // 12-01 태그 무관한 보낸 글 유지(태그 목록식 선택지 옮기기는 없앰)
 import { appendLedger, staticKey, createLedger, isGen4, ledgerToJSON, ledgerFromJSON } from "../engine/appendledger.js";
 import { moveDrift, createDrift, driftToJSON, driftFromJSON, chatHead } from "./driftstatic.js";
@@ -120,6 +124,8 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     st.kept = new Set([...(st.kept ?? []), ...(e.kept ?? [])]);
     if (e.revive && !st.revive) st.revive = { on: e.revive.on === true, run: Number(e.revive.run) || 0, l: Array.isArray(e.revive.l) ? e.revive.l : null, turn: e.revive.turn ?? "", ...(Number.isInteger(e.revive.since) ? { since: e.revive.since } : {}), held: heldFromJSON(e.revive.held, m), gone: new Set(Array.isArray(e.revive.gone) ? e.revive.gone : []) };
     if (e.guard) st.savedGuard = e.guard;
+    if (e.temp && !st.temp) st.temp = { id: null, text: "", marks: tempFromJSON(e.temp) };
+    if (e.front && !st.front) st.front = frontsFromJSON(e.front) ?? undefined;
     if (e.drift && !st.drift) st.drift = driftFromJSON(e.drift);
     if (e.ledger && !st.ledger) { st.ledger = ledgerFromJSON(e.ledger) ?? undefined; st.savedAt = Number(e.at) || 0; }
     if (st.gemini === null && typeof e.gemini === "boolean") { st.gemini = e.gemini; st.model = e.model || st.model; if (typeof e.native === "boolean") st.native ??= e.native; if (typeof e.router === "boolean") st.router ??= e.router; }
@@ -131,7 +137,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       try {
         const all = await loadSaved(); delete all[key];
         const pack = packSent(st.sentMap ?? new Map(), st.kept, st.base, { recent: st.revive?.on ? 24 : 8, plain: !!(st.revive?.on || st.revive?.run) });   // 되살리기(#169)는 글 통째가 필요하다
-        all[key] = { at: now(), gemini: st.gemini, native: st.native ?? null, router: st.router ?? null, model: st.model ?? "", ...(st.pdfBlocked ? { pdfBlocked: 1, pdfModel: st.model ?? "", pdfBlockedAt: st.pdfBlockedAt ?? now(), pdfBlockWhy: st.pdfBlockWhy ?? "" } : {}), ledger: st.ledger ? ledgerToJSON(st.ledger) : null, drift: driftToJSON(st.drift), ...(st.guard ? { guard: guardToJSON(st.guard, st.guardChat) } : {}), ...(st.revive?.on || st.revive?.run ? { revive: { on: st.revive.on, run: st.revive.run, l: st.revive.l, turn: st.revive.turn, since: st.revive.since ?? BATCH, held: heldToJSON(st.revive.held), gone: [...(st.revive.gone ?? [])] } } : {}), sent: pack.full, cuts: pack.cuts, kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
+        all[key] = { at: now(), gemini: st.gemini, native: st.native ?? null, router: st.router ?? null, model: st.model ?? "", ...(st.pdfBlocked ? { pdfBlocked: 1, pdfModel: st.model ?? "", pdfBlockedAt: st.pdfBlockedAt ?? now(), pdfBlockWhy: st.pdfBlockWhy ?? "" } : {}), ledger: st.ledger ? ledgerToJSON(st.ledger) : null, drift: driftToJSON(st.drift), ...(st.temp?.marks.length ? { temp: st.temp.marks } : {}), ...(frontsToJSON(st.front) ? { front: frontsToJSON(st.front) } : {}), ...(st.guard ? { guard: guardToJSON(st.guard, st.guardChat) } : {}), ...(st.revive?.on || st.revive?.run ? { revive: { on: st.revive.on, run: st.revive.run, l: st.revive.l, turn: st.revive.turn, since: st.revive.since ?? BATCH, held: heldToJSON(st.revive.held), gone: [...(st.revive.gone ?? [])] } } : {}), sent: pack.full, cuts: pack.cuts, kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
         let keys = Object.keys(all).sort((a, b) => (all[a].at ?? 0) - (all[b].at ?? 0)); while (keys.length > SMAX) delete all[keys.shift()];
         let text = JSON.stringify({ v: 1, chats: all });
         for (const k of keys) if (text.length > SCAP && all[k].guard) { all[k] = { ...all[k], guard: null }; text = JSON.stringify({ v: 1, chats: all }); }   // 한도를 넘으면 검사 기록부터(오래된 채팅부터) 버린다 — 이것 때문에 다른 채팅 기록이 빠지지 않게
@@ -168,11 +174,20 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   // 지난 턴 로어북 칸 다시 넣기: '전부 아니면 0'인 Gemini 4에만 필요(앞부분만 같으면 걸리는 다른 모델은 입력만 는다) — 이름을 모르면 Gemini 4일 수 있어 넣는다
   const OTHER_FAMILY = /claude|gpt|\bo[1-9]\b|deepseek|grok|llama|qwen|mistral|glm|kimi|command|gemma/i;
   const cellsFor = (st) => { const m = String(modelOf(st) ?? ""); return isGen4(m) || (!isGem3(m) && !OTHER_FAMILY.test(m)); };
-  function shape(st, list, key, lore, append = true, noPdf = true, liftPost = false, chat = null, fixedFront = true, cellDiff = false, botTexts = []) {
+  // 12-13 대화를 한 칸으로 합쳐 보내는 프리셋: 처리하는 동안만 말 단위로 나눠 본다(보낼 때 원래대로 합친다)
+  function shape(st, list, key, lore, append = true, noPdf = true, liftPost = false, chat = null, ...rest) {
+    const u = fit && append && appendModel(st, noPdf) && cellsFor(st) ? unpack(list, chat) : null; if (!u?.n) return shapeCells(st, list, key, lore, append, noPdf, liftPost, chat, ...rest);
+    const run = shapeCells(st, u.messages, key, lore, append, noPdf, liftPost, chat, ...rest); return () => { const out = repack(run()); if (st.appendInfo) st.appendInfo.packed = 0; return out; };
+  }
+  function shapeCells(st, list, key, lore, append = true, noPdf = true, liftPost = false, chat = null, fixedFront = true, cellDiff = false, botTexts = []) {
     const last = st.lastAt || st.savedAt || 0, cold = !!(last && now() - last > COLD_RESET_MS);
     const bot = String(key).split("|")[0];
     st.roleBack = 0; if (fit && append && appendModel(st, noPdf)) { const r = restoreRoles(list, chat); list = r.messages; st.roleBack = r.n; }   // 신고 #174: 리스가 system으로 바꿔 보낸 지난 대화를 원래 말로
+    if (fit && append && appendModel(st, noPdf) && cellsFor(st)) { learnTemp(chat, st.temp ??= { id: null, text: "", marks: [] }); const t = splitTemp(list, st.temp); list = t.n ? t.messages : splitLast(list, chat).messages; }   // 12-13 내 마지막 말에만 붙는 큰 지침(Gemini 4처럼 직전 요청 전체가 이어져야 하는 모델만)
+    if (fit) list = splitLore(list, lore);   // 12-13 동적 로어북: 리스가 프리셋·설명과 한 칸으로 합친 키워드 로어북을 따로 꺼내야 아래에서 알아보고 옮긴다
     st.vol ??= createVolatile(); st.vol.seed(vol?.[bot]); st.sentMap ??= new Map();
+    let frontBack = [];   // 12-13 앞 글 속 바뀌는 문단(시각·호감도·Lua 명부 등)과 하이파 요약
+    if (fit) { const lk = new Set(keyedLoreKeys(list, lore)), [from, end] = talkRange(list), r = shiftFront(list, st.front ??= {}, { from, last: end, cold, skip: (m) => lk.has(headKey(m.content)) || st.vol.has(headKey(m.content)) }); list = r.messages; frontBack = r.back; }
     const added = st.vol.step(list, keyedLoreKeys(list, lore)), relaxed = cold ? st.vol.relax() : [];   // 12-09 오래 안 바뀐 큰 글(토글로 한 번 바뀐 프리셋)은 캐시가 식은 턴에 제자리로
     if (relaxed.length) { vol ??= {}; vol[bot] = (vol[bot] ?? []).filter((k) => !relaxed.includes(k)); log(`바뀌는 글에서 뺌 ${relaxed.length}개(오래 안 바뀐 큰 글 — 다음부터 제자리)`); }
     if (added.length || relaxed.length) { vol ??= {}; vol[bot] = [...new Set([...(vol[bot] ?? []).filter((k) => !relaxed.includes(k)), ...st.vol.keys()])].slice(-VMAX); clearTimeout(saving); if (!closed) saving = setTimeout(saveVol = () => { saveVol = null; return Promise.resolve(api.pluginStorage?.setItem?.(VOL, JSON.stringify(vol))).catch((e) => log("바뀌는 글 저장 실패", e?.message ?? e)); }, 500); }
@@ -187,7 +202,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     if (fit && append && appendModel(st, noPdf)) list = revive(st, list, chat, String(key), botTexts, cold);   // 신고 #169: 이어붙이기를 쓸 때만
     return () => { fillSent(list, st.cuts, st.sentMap); const k = keepSent(list, st.sentMap); { const ks = new Set(k.keys ?? []); st.base = new Map(list.filter((m) => ks.has(m?.memo)).map((m) => [m.memo, m.content])); } st.kept ??= new Set(); for (const m of k.keys ?? []) st.kept.add(m); st.liftWhy = k.kept ? `보낸 글 유지 ${k.kept}개` : "";
       st.wiki ??= { sig: "", run: 0 }; st.wikiKept = append && appendModel(st, noPdf) ? false : wikiStay(k.messages, st.wiki, cold || !last) && wikiBeforeChat(k.messages);   // 12-10: 대화 뒤 위키는 제자리에 둬도 얻는 게 없고, system 글을 맨 앞으로 모으는 연결에선 시스템 프롬프트에 붙었다 떨어지며 통째로 깼다   // 12-06 Gemini 4 이어붙이기: 옮긴 글은 이미 앞 블럭과 겹치는 줄이 빠져 공짜 — 제자리로 되돌리면 그 턴 캐시만 깨진다
-      const r = { messages: fitGemini(shiftVolatile(moveDrift(k.messages, st.drift ??= createDrift(), { chatHeads: chatHeadsOf(chat) }), st.vol), { keepWiki: st.wikiKept }) };   // 12-11 깊이 고정 블록이 밀리는 자리
+      const sv = shiftVolatile(moveDrift(k.messages, st.drift ??= createDrift(), { chatHeads: chatHeadsOf(chat) }), st.vol), r = { messages: fitGemini(placeFront(sv, frontBack, talkRange(sv)[1], (t) => tagged("sys", t)), { keepWiki: st.wikiKept }) };   // 12-11 깊이 고정 블록이 밀리는 자리
       // Gemini 4: Dusk 글을 그 턴 자리에 얼려 이어붙이기(engine/appendledger.js). 기록은 채팅별 pluginStorage(dusk-cache-ledger)에 저장해 새로고침 뒤에도 이어짐
       // 12-10: 새로 시작해도 대화 앞으로 옮긴 지침 기록은 이어받는다(버리면 끝으로 돌아갔다가 3턴 뒤 다시 옮겨지며 한 번 더 깨짐)
       if (append && appendModel(st, noPdf)) { const coldReset = cold && st.ledger?.order?.length > 0; if (coldReset || !st.ledger) { const o = st.ledger; st.ledger = createLedger(); if (o) Object.assign(st.ledger, { statics: o.statics, runs: o.runs, moved: o.moved, demote: o.demote, after: o.after }); } st.savedAt = 0; st.ledger.known = knownFixed(bot); const a = appendLedger(r.messages, st.ledger, { cells: cellsFor(st), liftPost, fixedFront, cellDiff }); if (fixedFront) learnFixed(st, bot); st.appendInfo = { on: true, reset: a.reset || coldReset, why: coldReset ? `${Math.round((now() - last) / 60e3)}분 쉬어 캐시가 사라졌을 때라 새로 시작` : a.why ?? "", blocks: st.ledger.order.length, diff: st.ledger.diffed || 0, packed: packedChat(list, chat), lift: st.liftWhy, ...(st.roleBack ? { roleBack: st.roleBack } : {}), ...(st.revive?.n || st.revive?.ai ? { revive: st.revive.n, reviveAi: st.revive.ai, ...(st.revive.began ? { reviveNew: 1 } : {}) } : {}), ...(st.revive?.drop ? { reviveDrop: st.revive.drop } : {}), ...(a.postStuck ? { postStuck: a.postStuck } : {}), ...(a.left?.length ? { left: a.left } : {}) };

@@ -100,21 +100,22 @@ export async function restoreLastMerge(env) {
 }
 
 // 같은 이름 인물 한 번에 합치기: 이름이 같은 항목을 묶어 보여 주고, 확인하면 한꺼번에 합친다(겹치는 값은 남길 쪽). 합치기 되돌리기로 복원할 수 있다.
-export async function mergeSameNames(env, people) {
+// group(12-13 기억 돌보기): 그 묶음만 묻고 합친다. 합쳤으면 true
+export async function mergeSameNames(env, people, group = null) {
   const { ctx } = env, M = ctx.memory, shown = new Set(people.map(([, p]) => p));
-  const groups = duplicateGroups(env.folder, { visible: (p) => shown.has(p) });
+  const groups = group ? [group] : duplicateGroups(env.folder, { visible: (p) => shown.has(p) });
   if (!groups.length) return ctx.toast("이름이 같은 인물이 없어요.");
-  const list = groups.slice(0, 12).map((g) => `· ${g[0].name} ×${g.length}`).join("\n") + (groups.length > 12 ? `\n… 외 ${groups.length - 12}묶음` : "");
-  if (!(await confirmDialog(ctx.win, { title: "같은 이름 인물을 합칠까요?", body: `${groups.length}묶음, 모두 ${groups.reduce((n, g) => n + g.length - 1, 0)}명이 사라지고 이름은 별칭으로 남아요.\n겹치는 항목은 내용이 많은 쪽 값을 써요.\n\n${list}\n\n합친 뒤 인물 메뉴의 ‘합치기 되돌리기’로 돌릴 수 있어요.`, ok: "합치기" }))) return;
+  const list = groups.slice(0, 12).map((g) => `· ${[...new Set(g.map((e) => e.name))].join(" ← ")}${new Set(g.map((e) => e.name)).size === 1 ? ` ×${g.length}` : ""}`).join("\n") + (groups.length > 12 ? `\n… 외 ${groups.length - 12}묶음` : "");
+  if (!(await confirmDialog(ctx.win, { title: group ? "같은 사람으로 합칠까요?" : "같은 이름 인물을 합칠까요?", body: `${groups.length}묶음, 모두 ${groups.reduce((n, g) => n + g.length - 1, 0)}명이 사라지고 이름은 별칭으로 남아요.\n겹치는 항목은 내용이 많은 쪽 값을 써요.\n\n${list}\n\n합친 뒤 인물 메뉴의 ‘합치기 되돌리기’로 돌릴 수 있어요.`, ok: "합치기" }))) return;
   const slots = (() => { try { return JSON.parse(M.lib.base.slots).slots; } catch { return []; } })();
   const clone = (v) => v == null ? null : JSON.parse(JSON.stringify(v)), ents = groups.flat();
   const snap = { at: Date.now(), botId: env.bot.id, chatId: env.chatItem.id, keepK: groups[0][0].pk, srcK: groups[0][1].pk, keepName: groups[0][0].name, srcName: `같은 이름 ${groups.length}묶음`,
     people: Object.fromEntries(ents.filter((e) => e.pk && env.folder.people[e.pk]).map((e) => [e.pk, clone(env.folder.people[e.pk])])), docs: Object.fromEntries(ents.filter((e) => e.docId && env.folder.wiki?.documents?.[e.docId]).map((e) => [e.docId, clone(env.folder.wiki.documents[e.docId])])) };
   await M.store.updateIndex((i) => { i.mergeBackups = [snap, ...(i.mergeBackups ?? [])].slice(0, 5); });
   let res = { merged: 0, skipped: [] };
-  await mergeFolder(env, snap, (f) => { res = mergeAllDuplicates(f, { slotDefinitions: slots }); });
+  await mergeFolder(env, snap, (f) => { res = mergeAllDuplicates(f, { slotDefinitions: slots, ...(group ? { only: group.map((e) => e.id), visible: (p) => !/^\{\{user\}\}$/i.test(String(p?.name ?? "").trim()) } : {}) }); });
   ctx.toast(res.skipped.length ? `${res.merged}명을 합쳤어요. ${res.skipped.length}명은 충돌이 있어 건너뛰었어요(${res.skipped.slice(0, 3).join(", ")}). 직접 합쳐 주세요.` : `${res.merged}명을 합쳤어요.`);
-  env.redraw();
+  env.redraw(); return res.merged > 0;
 }
 
 // 위키 점검: 중복 이름·빈 문서·끊어진 연결을 보여 준다. 중복이 있으면 바로 한 번에 합치기로 이어진다. 진단만 하고 자동으로 고치지는 않는다.

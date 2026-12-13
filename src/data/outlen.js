@@ -1,4 +1,5 @@
 // 12-07 출력량 훅: 켜면 메인 요청 맨 앞에 글자 수 지침을 넣는다. 기본 꺼짐.
+import { createSideCheck } from "./sidecheck.js";
 import { insertOutLen, normalizeOutLen } from "../engine/outlen.js";
 
 export const OUTLEN_KEY = "dusk.ui.outLen";   // JSON {on, min, max}
@@ -17,8 +18,9 @@ export function createOutLen(api, { log = (...a) => console.log("[Dusk 출력량
       const list = Array.isArray(chat?.message) ? chat.message : []; for (let i = list.length - 1; i >= 0; i--) { const m = String(list[i]?.generationInfo?.model ?? ""); if (list[i]?.role !== "user" && m) { ok = /claude/i.test(m); break; } } } catch { ok = false; }
     pf = { at: Date.now(), ok }; return ok;
   }
+  const isSide = createSideCheck(api);
   async function beforeRequest(messages, type) {
-    try { if (!cfg.on || (type && type !== "model")) return messages; return insertOutLen(messages, cfg, { prefillOk: await prefillOk() }); }
+    try { if (!cfg.on || (type && type !== "model") || (await isSide(messages, type))) return messages; return insertOutLen(messages, cfg, { prefillOk: await prefillOk() }); }
     catch (e) { log("지침 삽입 실패", e?.message ?? e); return messages; }
   }
   async function hook() {

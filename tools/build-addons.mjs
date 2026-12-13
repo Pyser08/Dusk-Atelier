@@ -19,7 +19,9 @@ const define = { __VERSION__: "globalThis.__duskVersion", __CHANGELOG__: '""' };
 // 1) 코어에 들어가는 모듈 목록(addonlib.gen.js는 비우고 계산 — 예전 목록이 코어 범위를 넓히지 않게)
 const emptyLib = { name: "empty-lib", setup(b) { b.onLoad({ filter: /addonlib\.gen\.js$/ }, () => ({ contents: "export const LIB = {};", loader: "js" })); } };
 const coreMeta = (await build({ ...common, entryPoints: [path.join(root, "src/main.js")], format: "iife", metafile: true, define, plugins: [emptyLib] })).metafile;
-const coreSet = new Set(Object.keys(coreMeta.inputs));
+// 12-14 나눠 쓰지 않는 모듈: 애드온이 저마다 품는다(본체보다 먼저 배포된 애드온이 새 본체를 요구하지 않게)
+const PRIVATE = new Set(["src/engine/maincall.js", "src/data/sidecheck.js"]);
+const coreSet = new Set(Object.keys(coreMeta.inputs).filter((f) => !PRIVATE.has(f)));
 
 const exportsCache = new Map();
 async function exportsOf(file) {

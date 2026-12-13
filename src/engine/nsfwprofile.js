@@ -177,7 +177,7 @@ export function nsfwInjectLine(name, n) {
 // → 최근 글에 성적인 낱말이 있거나 장면 인물의 달아오름이 60 이상일 때만. 아니면 성인 칸을 통째로 뺀다
 const SEX_CUE = /섹스|성관계|삽입|애무|젖꼭지|유두|음경|자지|보지|클리토리스|사정|신음|발기|알몸|나체|오르가즘|절정|펠라치오|커닐링구스|핑거링|체위|자위|\bsex\b|naked|orgasm|moan/i;
 export const sceneHeated = (text, lusts = []) => SEX_CUE.test(String(text ?? "")) || lusts.some((v) => Number(v) >= 60);
-export const NSFW_INJECT_TITLE = "[Sexual profile — use only when the scene turns sexual; never force it]";
+export const NSFW_INJECT_TITLE = "[Sexual profile — use only when the scene turns sexual; never force it. Show sensitive spots and tastes only through reactions such as breath or a flinch; the narrator never names or explains them unless the scene needs it]";
 
 // 폴더 → 장면 인물(최근 글에 이름이 나왔거나 present에 든 인물)의 성인 프로필 줄(최대 max명). 없으면 ""
 // 채팅 성인 프로필(folder.nsfw)이 아직 없어도 위키의 성적 욕망·이상성향 글은 넣는다.

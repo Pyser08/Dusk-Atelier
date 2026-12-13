@@ -1,6 +1,7 @@
 // 장기기억 0.3.75 기억 돌보기(순수): ① 로어북 밖 NPC 후보함 ② 같은 사람 기록 합치기 ③ 기억 건강 검진 요약.
 // 저장 위치는 폴더의 새 칸 folder.extra.npc(후보)뿐이고, 합치기는 기존 칸(emo·talk·faces·extra.ties)을 그 모양 그대로 고친다.
 import { keyOf } from "./memoryhuman.js";
+import { duplicateGroups } from "./peopledupe.js";
 
 const nk = (s) => String(s ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const cut = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -105,18 +106,22 @@ export function mergeSplits(folder, splits) {
   return n;
 }
 
+// 12-13 신고 #182: 한 사람이 탁세빈 · Tak Sebin처럼 두 인물로 나뉘었는데 검진이 못 봤다. 찾기만 하고 합치기는 사람이 누른다({{user}}는 뺀다)
+export const samePeople = (folder) => duplicateGroups(folder, { visible: (p) => !/^\{\{user\}\}$/i.test(String(p?.name ?? "").trim()) }).filter((g) => !g.some((e) => /^\{\{user\}\}$/i.test(String(e.name ?? "").trim())));
+
 // ── ⑤ 기억 건강 검진 ──────────────────────────
 // fails: 실패 기록 [{at, area}], gaps: 새 기능 빈칸, retry: 기록 못 한 응답 수, vecBytes: 임베딩 저장 크기
 export function healthOf(folder, { userNames = [], fails = [], gaps = [], retry = 0, vecBytes = 0, now = Date.now() } = {}) {
-  const splits = findSplits(folder, { userNames }), cands = candidateList(folder);
+  const splits = findSplits(folder, { userNames }), cands = candidateList(folder), dups = samePeople(folder);
   const day = fails.filter((x) => now - (x.at ?? 0) < 864e5);
   const items = [
     { key: "retry", label: "기록 못 한 응답", n: retry, level: retry ? "warn" : "ok", hint: retry ? "다시 하기를 누르면 차례로 기록해요." : "모두 기록됐어요." },
     { key: "split", label: "갈라진 기록", n: splits.length, level: splits.length ? "warn" : "ok", hint: splits.length ? "같은 사람 기록이 이름별로 나뉘어 있어요. 합치면 감정·호칭이 한 칸으로 모여요." : "갈라진 기록이 없어요." },
     { key: "cand", label: "로어북 밖 인물 후보", n: cands.length, level: cands.some((c) => c.n >= CAND_SUGGEST_AT) ? "warn" : "ok", hint: cands.length ? "자주 나오는 인물은 문서로 만들 수 있어요." : "후보가 없어요." },
     { key: "gap", label: "새 기능 빈칸", n: gaps.length, level: gaps.length ? "info" : "ok", hint: gaps.length ? `${gaps.map((g) => g.label).join("·")} — 응답이 오면 뒤에서 채워요.` : "빈칸이 없어요." },
+    { key: "dup", label: "이름 때문에 나뉜 인물", n: dups.length, level: dups.length ? "warn" : "ok", hint: dups.length ? "한 사람이 이름 표기 때문에 나뉜 것 같아요. 아래에서 확인하고 합칠 수 있어요." : "나뉜 인물이 없어요." },
     { key: "fail", label: "최근 24시간 실패", n: day.length, level: day.length >= 3 ? "warn" : day.length ? "info" : "ok", hint: day.length ? [...new Set(day.map((x) => x.area))].slice(0, 4).join(", ") : "실패가 없어요." },
     { key: "vec", label: "임베딩 저장 크기", n: Math.round(vecBytes / 1048576 * 10) / 10, unit: "MB", level: vecBytes > 6 * 1048576 ? "warn" : "ok", hint: vecBytes > 6 * 1048576 ? "크면 모바일이 느려질 수 있어요. 임베딩 설정에서 비울 수 있어요." : "" },
   ];
-  return { items, splits, cands, score: items.filter((x) => x.level === "warn").length };
+  return { items, splits, cands, dups, score: items.filter((x) => x.level === "warn").length };
 }

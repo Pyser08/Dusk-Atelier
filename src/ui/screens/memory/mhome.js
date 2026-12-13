@@ -9,7 +9,8 @@ import { maybePromptIntro } from '../promptstab.js';
 import { h, replace } from "../../dom.js";
 import { icon } from "../../icons.js";
 import { bfAttach, bfKey, bfRun } from "./bfprogress.js";
-import { advFold, btn, confirmDialog, emptyState, modal, note, openMenu, pageHead, progressBar, promptDialog, statusCard, switchEl, setSwitch } from "../../kit.js";
+import { advFold, btn, confirmDialog, emptyState, modal, note, openMenu, pageHead, progressBar, promptDialog, segmented, statusCard, switchEl, setSwitch } from "../../kit.js";
+import { LUST_MODES, lustMode } from "../../../engine/nsfwlife.js";
 import { injectReasonText } from "../../../engine/memoryinject.js";
 import { USAGE_KINDS, injectLine, usageOf, recentOf } from "../../../engine/memoryusage.js";
 import { mem, fail, gradeBadge, at } from "./common.js";
@@ -120,6 +121,11 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
       orow("성인 장면에도 적용", "수줍은데 대담함 · 처음의 서투름 · 다음 날 아침. 이 채팅에 성인 프로필이 있을 때만 넣어요.", C.adult !== false, setC((c, v) => { c.adult = v; })),
       h("details", { class: "rb-srow rb-mem-contra-dev" }, h("summary", null, "세부 장치 7개"), h("div", { class: "rb-mem-contra-devs" }, DEV.map(([k, l]) => orow(l, "", !off.has(k), setC((c, v) => { const o = new Set(c.off ?? []); if (v) o.delete(k); else o.add(k); c.off = [...o]; })))))));
   }
+  { const host = h("div", { class: "rb-seg-nowrap" });   // 12-13 사용자 요청: 성욕 90↑일 때 무조건 이벤트가 나던 것을 한 줄에서 고르게
+    let now = lustMode(inj.lustMax);
+    const draw = () => host.replaceChildren(segmented(LUST_MODES, now, (v) => { const old = now; now = v; saveQuiet((st) => { st.inject ??= {}; st.inject.lustMax = v; }, null, v, () => { now = old; draw(); }); }, "성욕이 가득 찼을 때")); draw();
+    memOptions.append(h("div", { class: "rb-srow", id: "rb-mem-lustmax", style: "flex-direction:column;align-items:stretch;gap:8px" }, h("span", { class: "t" }, h("span", null, "성욕이 가득 찼을 때", aiTag("lustmax")),
+      h("small", null, "인물의 성욕 게이지가 90을 넘었을 때예요. 끄기: 게이지만 기록하고 응답에는 안 알려요. 간접적으로 전달(기본): 시선·말투 같은 작은 신호로만 비쳐요. 이벤트 발생: 인물이 먼저 다가가요.")), host)); }
   memOptions.append(guidesRow(ctx, idx, save));
   memOptions.append(heartRow(idx, save));
   memOptions.append(quirkRow(idx, save));

@@ -5,7 +5,7 @@
 import { TAIL_MARK } from "./gemtail.js";
 import { DIFF_HEAD, diffCell, firstLine, sharedShare } from "./celldiff.js";
 export const LEDGER_HEAD = "[Dusk · notes for this turn — earlier Dusk notes above still apply unless changed here]\n";
-export const LEDGER_SHORT = "[Dusk · notes for this turn — background, not the user's words]\n";   // 두 번째 블럭부터(같은 안내 반복 안 함)
+export const LEDGER_SHORT = "[Dusk · notes for this turn — background for you, not the user's words; show it through behavior, never recite or explain it; weak points, secrets and desires are only hinted at unless the scene needs them said]\n";   // 두 번째 블럭부터(같은 안내 반복 안 함)
 // 머리줄 짧은 이름: "[Dusk Memory — 안내…]" → "[Dusk Memory]"
 const shortHead = (h) => { const m = h.trim().match(/^\[([^\]]*?)(?:\s+[—–-]\s+|[.:]\s)/); return m ? `[${m[1].trim()}]` : h.trim(); };
 export const isGen4 = (model) => /gemini[-_ ]?4|hydrogen|argon|carbon|neon/i.test(String(model ?? ""));   // 12-10: custom-gemini-4·gemini_4 도
@@ -25,7 +25,7 @@ export function createLedger({ maxChars = 90000 } = {}) { return { first: null, 
 export const staticKey = (t) => `${hash(String(t))}.${String(t).length}`;
 export const STATIC_MIN = 400, STATIC_RUN = 3, STATIC_FLAP = 2, POST_MIN_TOK = 1500;   // POST_MIN_TOK: 내 말 뒤 칸을 기억할 최소 토큰(Gemini 4가 봐주는 끝 약 2,050에서 내 말 등의 몫을 남김)
 const estTok = (t) => { let n = 0; for (const c of String(t)) n += c.charCodeAt(0) > 0x2e80 ? 1 : 0.28; return n; };   // 대략(한글 1자 ≈ 1토큰)
-const WRAP = /^\s*<\/?[^<>\n]{1,40}>|<\/?[^<>\n]{1,40}>\s*$/;   // 감싸개를 여닫는 태그가 붙은 칸은 옮기면 구조가 깨진다(12-01 실측: </Others Info> Note)
+const WRAP = /^\s*<(?!!--[^<>\n]*(?:START|BEGIN|END)\s*-->)\/?[^<>\n]{1,40}>|<(?!!--[^<>\n]*(?:START|BEGIN|END)\s*-->)\/?[^<>\n]{1,40}>\s*$/;   // Lua 봇 자료의 <!--…START-->·<!--…END--> 주석은 감싸개로 안 본다(12-13, splitTemp). 감싸개를 여닫는 태그가 붙은 칸은 옮기면 구조가 깨진다(12-01 실측: </Others Info> Note)
 // 같은 이름 태그로 열고 닫는 블록(<Rules>…</Rules>) — 통째로 옮겨도 감싸개 구조가 안 깨진다
 const selfWrapped = (t) => /^\s*<([A-Za-z][\w:.-]{0,38})(?:\s[^<>\n]{0,80})?>[\s\S]*<\/\1\s*>\s*$/.test(String(t ?? "")) || balanced(String(t ?? ""));
 // 12-12 #162: <A>…</A> <B>…</B>처럼 여러 블록이 한 칸에 있거나 태그 이름이 한글·띄어쓰기여도, 칸 안에서 연 태그를 모두 닫으면 스스로 닫힌 칸(앞뒤에 글이 있어도 — 소악마 '--- <x>…</x>')
@@ -63,6 +63,10 @@ function sentLines(blocks) {
   return { has: (l) => at.has(l), stale: (l, now) => { const n = at.get(l); return slotsOf(l).some((k) => [...(slots.get(k) ?? [])].some(([o, on]) => on > n && !now.has(o))); } };
 }
 
+// 12-13 프로필을 본문이 읊던 문제: 칸 중간 제목('[Character core — show it, never state it]'·'False beliefs (…):')이 '이미 보낸 줄'로 빠져 둘째 턴부터 새 프로필 줄만 제목 없이 내 말 앞에 붙었다
+// → 아래에 새 줄이 남으면 제목도 남긴다. 프로필 칸(비밀·성격·성인)은 지시까지 그대로, 나머지는 이름만(토큰 절약)
+const SEC = /^\[[A-Za-z][^"\]]*\]$|^[A-Z][A-Za-z ,'&-]{2,60}(?:\(.*\))?:$/, SEC_FULL = /^\[(Character core|Personal details|Sexual profile)/;
+const secShort = (l) => SEC_FULL.test(l) ? l : l.startsWith("[") ? shortHead(l) : l.replace(/\s*\(.*\):$/, ":");
 // 이번 Dusk 글에서 앞 블럭에 이미 있는 줄을 뺀다. 머리줄([…])은 아래 줄이 하나라도 남을 때만
 function freshText(tails, seen) {
   const parts = [], now = new Set(tails.flatMap((t) => t.content.split("\n").map((l) => l.trim())));
@@ -70,10 +74,17 @@ function freshText(tails, seen) {
     const lines = t.content.slice(TAIL_MARK.trim().length).replace(/^\n/, "").split("\n");
     const lab = /^\(§\d · /.test(lines[0] ?? "") ? lines.shift() : null;   // §표시(gemtail LABEL): 앞 블럭에 있으면 뺀다
     const head = /^\s*\[/.test(lines[0] ?? "") ? lines.shift() : null;
-    const kept = lines.filter((l) => !l.trim() || !seen.has(l.trim()) || seen.stale(l.trim(), now));
-    const h = head != null && seen.has(head.trim()) ? shortHead(head) : head;   // 앞에서 본 안내 머리줄은 이름만
+    const dusk = /^\s*\[Dusk/.test(head ?? ""), kept = []; let sec = null;   // 프롬프트에서 옮긴 글은 제목을 만지지 않는다
+    for (const l of lines) {
+      const s = l.trim(), title = dusk && SEC.test(s), keep = !s || !seen.has(s) || seen.stale(s, now);
+      if (title) { sec = keep ? null : s; if (keep) kept.push(l); continue; }
+      if (keep) { if (s && sec) { kept.push(secShort(sec)); sec = null; } kept.push(l); }
+    }
+    // 12-13: 옮긴 프롬프트 글(§2·표시 없음)의 '[상태] 호감도 9' 같은 첫 줄은 안내 머리줄이 아니라 내용이다. 예전엔 머리줄로 보고 아래 새 줄이 없으면 빼서, 3턴째부터 바뀐 값이 모델에 안 갔다
+    const body = head != null && (!lab || lab.startsWith("(§2")) && !/^\s*\[(Dusk|System · Dusk)/.test(head), fresh = body && (!seen.has(head.trim()) || seen.stale(head.trim(), now));
+    const h = head != null && !body && seen.has(head.trim()) ? shortHead(head) : head;   // 앞에서 본 안내 머리줄은 이름만
     const l2 = lab != null && !seen.has(lab.trim()) ? lab : null;
-    if (kept.some((l) => l.trim())) parts.push([l2, h, ...kept].filter((x) => x != null).join("\n").trim());
+    if (fresh || kept.some((l) => l.trim())) parts.push([l2, h, ...kept].filter((x) => x != null).join("\n").trim());
     else if (head && !lines.length && !seen.has(head.trim())) parts.push(head.trim());
   }
   return parts.join("\n\n");
@@ -83,7 +94,8 @@ function freshText(tails, seen) {
 // 한도(CELL_MAX)에 닿을 때마다 새로 시작했다(시뮬: 턴당 8천 자 로어북 40턴 비용 +39%). Gemini 4는 직전 요청 전체가 이어져야 해서 그대로
 export function appendLedger(messages, L, { cells = true, liftPost = false, fixedFront = true, cellDiff = false } = {}) {
   const src = Array.isArray(messages) ? messages : [];
-  const tails = src.filter(isTail); if (!tails.length || !L) return { messages: src, reset: false };
+  const tails = src.filter(isTail); // 12-14: 이번 턴에 옮길 글이 없어도 지난 턴에 끼워 둔 글이 있으면 그대로 다시 넣는다 — 예전엔 원래 요청을 그대로 보내 그 글이 통째로 빠져, 기억을 끈 채팅에서 그 턴과 다음 턴이 모두 깨졌다
+  if (!L || (!tails.length && ![...L.blocks.values()].some(Boolean) && !L.cells?.size && !L.post?.size)) return { messages: src, reset: false };
   const list = src.filter((m) => !isTail(m) && !isBlock(m));
   const lu = list.findLastIndex((m) => m?.role === "user" && isChat(m)); if (lu < 0) return { messages: src, reset: false };
   const end = list.findLastIndex((m, i) => i < lu && isChat(m)); if (end < 0) return { messages: src, reset: false };
@@ -151,7 +163,7 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
     if (sysCell(m, i)) return sysBig || movedBefore.has(m.content) ? ["", m.content] : null;
     if (!(i > end && i !== lu && m?.role === "user" && typeof m.content === "string" && !isChat(m))) return null;
     if (selfWrapped(m.content)) return m.content.length >= STATIC_MIN ? ["", m.content] : null;   // 12-09: <Rules>…</Rules>처럼 스스로 닫힌 블록은 옮겨도 구조가 안 깨진다
-    const w = m.content.match(/^(\s*<\/?[^<>\n]{1,40}>)([\s\S]*)$/);
+    const w = m.content.match(/^(\s*<(?!!--[^<>\n]*(?:START|BEGIN|END)\s*-->)\/?[^<>\n]{1,40}>)([\s\S]*)$/);
     if (w) { const body = w[2].replace(/^\s+/, ""); return body.length >= STATIC_MIN / 2 && !/<\/?[^<>\n]{1,40}>\s*$/.test(body) ? [w[1].trim(), body] : null; }
     return m.content.length >= STATIC_MIN && !WRAP.test(m.content) ? ["", m.content] : null;
   };
@@ -182,7 +194,7 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
     if (!(i > end && i < lu && m?.role === "user" && typeof m.content === "string" && !isChat(m)) || moveSet.has(i) || tagCell(m) || !m.content.trim()) return null;
     if (!prevAfter || prevAfter.has(m.content)) return null;   // 지난 턴과 같은 칸은 제자리(올리면 지난 턴 자리마다 쌓인다). 첫 턴은 비교할 게 없어 그대로
     if (selfWrapped(m.content)) return ["", m.content];
-    const w = m.content.match(/^(\s*<\/?[^<>\n]{1,40}>)([\s\S]*)$/);
+    const w = m.content.match(/^(\s*<(?!!--[^<>\n]*(?:START|BEGIN|END)\s*-->)\/?[^<>\n]{1,40}>)([\s\S]*)$/);
     if (w) { const body = w[2].replace(/^\s+/, ""); return body && !/<\/?[^<>\n]{1,40}>\s*$/.test(body) ? [w[1].trim(), body] : null; }
     return WRAP.test(m.content) ? null : ["", m.content];
   };

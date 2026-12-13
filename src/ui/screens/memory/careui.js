@@ -3,6 +3,7 @@ import { h } from "../../dom.js";
 import { btn, modal, note, confirmDialog } from "../../kit.js";
 import { healthOf, findSplits, mergeSplits, candidateList, resolveCandidate, CAND_SUGGEST_AT } from "../../../engine/memcare.js";
 import { featureGaps, autoFill } from "../../../data/featurefill.js";
+import { mergeSameNames } from "./mergeui.js";
 import { createBlankPerson } from "../../../engine/wikiedit.js";
 import { folderIdOf } from "../../../data/memorystore.js";
 import { readChat, readChar } from "../../../data/apiread.js";
@@ -54,7 +55,13 @@ export async function openCare(ctx, M, cur) {
             await M.store.updateFolder(cur.chaId, cur.chatId, (fo) => { if (!fo.wiki?.documents) throw new Error("인물 위키가 아직 없어요. 리스에서 이 채팅을 열고 한 번 응답을 받은 뒤 해 주세요."); fo.wiki = createBlankPerson(fo.wiki, c.name); resolveCandidate(fo, c.k, "made"); });
             say("ok", `${c.name} 문서를 만들었어요. 다음 응답부터 기록해요.`); }) }),
         c.ignored ? null : btn("무시", { size: "sm", onClick: run(() => M.store.updateFolder(cur.chaId, cur.chatId, (fo) => { resolveCandidate(fo, c.k, "ignore"); })) })))) : null;
-    body.replaceChildren(h("p", { class: "rb-muted", style: "margin:0" }, hv.score ? `살펴볼 곳이 ${hv.score}군데 있어요.` : "기억이 건강해요."), ...hv.items.map(row), splitList, candBox);
+    const env = { ctx: { win: ctx.win, memory: M, toast: (t) => ctx.toast(t) }, folder: f, bot: { id: cur.chaId }, chatItem: { id: cur.chatId }, redraw: () => {} };   // 12-13 신고 #182: 이름 표기 때문에 나뉜 인물
+    const dupBox = hv.dups.length ? h("div", { class: "rb-card pad", id: "rb-care-dups" }, h("b", null, "같은 사람 같아요"),
+      h("p", { class: "rb-muted", style: "font-size:12px;margin:4px 0" }, "소리나 이름이 같아서 골랐어요. 다른 사람이면 그대로 두세요. 합친 뒤에도 인물 메뉴의 ‘합치기 되돌리기’로 돌릴 수 있어요."),
+      ...hv.dups.slice(0, 20).map((g) => h("div", { style: "display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid rgba(127,127,127,.18)" },
+        h("div", { style: "flex:1;min-width:0" }, h("b", null, g[0].name), h("span", { class: "rb-muted" }, ` ← ${g.slice(1).map((e) => e.name).join(", ")}`)),
+        btn("합치기", { size: "sm", kind: "primary", onClick: run(() => mergeSameNames(env, [], g)) })))) : null;
+    body.replaceChildren(h("p", { class: "rb-muted", style: "margin:0" }, hv.score ? `살펴볼 곳이 ${hv.score}군데 있어요.` : "기억이 건강해요."), ...hv.items.map(row), dupBox, splitList, candBox);
   }
   await paint();
   return modal(ctx.win, (done) => h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", "aria-label": "기억 돌보기", style: "width:min(620px,96vw);max-height:88vh;overflow:auto;display:flex;flex-direction:column;gap:10px" },

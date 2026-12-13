@@ -295,3 +295,10 @@ test("이어쓰기 턴에도 대화 앞으로 옮긴 고정 지침은 그대로,
   const c = appendLedger(mk(5, true), L).messages, cf = flat(c);
   assert.equal(front(cf), front(o), "대화 앞 그대로"); assert.equal(c.filter((m) => m.role !== "system").at(-1).role, "user", "user로 끝남");
 });
+
+test("12-14 기억을 끈 채팅: 이번 턴에 옮길 글이 없어도 지난 턴에 끼워 둔 글은 그대로 남아 직전 요청이 이어진다", () => {
+  const L = createLedger(), turn = (n, d) => flat(appendLedger(req(n, d), L).messages);
+  const a = turn(3, ["로어북: 항구 도시"]), b = turn(4, []), c = turn(5, ["로어북: 등대"]);
+  assert.ok(b.join("\n").includes("항구 도시"), "끼워 둔 글이 빠지지 않는다"); assert.ok(prefixOf(a, b) >= a.length - 3, `${prefixOf(a, b)}/${a.length}`); assert.ok(prefixOf(b, c) >= b.length - 3, `${prefixOf(b, c)}/${b.length}`);
+  const r = req(3, []), L2 = createLedger(); assert.equal(appendLedger(r, L2).messages, r, "끼운 글이 없으면 원래 요청 그대로");
+});

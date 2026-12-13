@@ -280,6 +280,13 @@ export function annAlerts(ann, turn, today = "") {
   return out.slice(0, 3);
 }
 // 오늘의 상태 한 줄(사람 말로): 컨디션·성욕·가장 큰 기분
+// 12-13 사용자 요청: 성욕이 가득 찼을 때(90↑) — event 장면 계획을 잡아 움직임(예전 방식) · hint(간접적으로 전달, 기본 — 12-14 사용자) 먼저 다가가는 계획 없이 작은 신호만 · off 게이지만 기록하고 모델에는 성욕을 안 알림
+export const LUST_MODES = Object.freeze([["off", "끄기"], ["hint", "간접적으로 전달"], ["event", "이벤트 발생"]]);
+export const lustMode = (v) => (v === "off" || v === "event" ? v : "hint");
+export const LUST_HINT = "속으로 달아올라 있음: 시선·말수·거리·손끝 같은 작은 신호로만 비치고, 이것만으로 먼저 다가가지는 않음";
+const sentView = (v, mode) => !v || mode === "event" ? v : mode === "off" ? { ...v, lust: 0, sinceSex: null } : v.lust >= 90 ? { ...v, lust: 60, lustHint: true } : v;
+// 장면 계획에 넘길 값: event가 아니면 성욕으로 밀지 않고, 성욕 때문에 잡아 둔 계획도 뺀다(기록기가 이야기에서 읽은 목표는 그대로)
+export const driveFor = (drive, mode) => mode === "event" || !drive?.goals ? drive : { ...drive, goals: Object.fromEntries(Object.entries(drive.goals).filter(([, g]) => !g?.hot)) };
 export function todayLine(v, adult = true) {
   const mood = v.moodTop ? `${v.moodTop.label}${v.moodTop.v >= 60 ? "이 큼" : ""}` : "";
   const body = v.fat >= 70 ? "지침" : v.fat >= 40 ? "조금 피곤" : "";
@@ -315,7 +322,7 @@ export const LIFE_INJECT_TITLE = "[Body & mood state — computed; let it colour
 // adult: 성인 프로필이 있는 인물만 성욕·경험 줄을 넣는다. 토큰 절약: '오늘' 한 줄 + 꼭 필요한 것만
 export function lifeLine(name, v, adult = true) {
   if (!v) return "";
-  const parts = [`오늘 ${todayLine(v, adult)}`, v.phaseMood?.line,
+  const parts = [`오늘 ${todayLine(v, adult)}`, adult && v.lustHint && !v.refractory && LUST_HINT, v.phaseMood?.line,
     adult && v.sinceSex != null && v.sinceSex >= ABSTAIN_AT && `오래 못 함(${v.sinceSex}턴)`,
     adult && v.partners.length && `경험: ${v.partners.slice(0, 2).map((p) => `${p.name === "{{user}}" ? "{{user}}" : p.name}와 ${p.fam}`).join(", ")}`, adult && v.lust >= 90 && "욕구가 행동으로 드러남",
     v.miss && `${v.miss.label}(${v.miss.gap}턴 못 봄)`, v.jealous[0] && `${v.jealous[0].of}가 ${v.jealous[0].rival}에게 끌려 질투`,
@@ -325,11 +332,11 @@ export function lifeLine(name, v, adult = true) {
   return `- ${name}: ${parts.join(" / ")}`.slice(0, 320);
 }
 export const isAdultProfile = (n) => !!n && Object.keys(n.sexual ?? {}).length > 0;
-export function lifeSection(f, present = [], turn, max = 4) {
+export function lifeSection(f, present = [], turn, max = 4, mode = "event") {
   const here = new Set(present.map(nk)), lines = [];
   for (const d of npcDocs(f)) {   // 유저 상태는 요청에 넣지 않는다(유저를 대신 움직이지 않게)
     if (!namesOf(d).some((n) => here.has(nk(n)))) continue;
-    const l = lifeLine(d.title, lifeView(f, d, turn), isAdultProfile(f?.nsfw?.[d.id])); if (l) lines.push(l);
+    const l = lifeLine(d.title, sentView(lifeView(f, d, turn), mode), isAdultProfile(f?.nsfw?.[d.id])); if (l) lines.push(l);
     if (lines.length >= max) break;
   }
   return lines.length ? [LIFE_INJECT_TITLE, ...lines].join("\n") : "";
@@ -358,8 +365,9 @@ export function hotActors(f, at = 90) {
 }
 // 확정된 계획을 장면 판단(folder.drive)에 실제 목표로 저장한다(지금 상태 카드에 보이고, 다음 요청에서 반드시 움직임). 반환: 바뀐 글
 const gk = (a, t) => `${nk(a)}>${nk(t)}`;
-export function ensureHotGoals(f, at = 90) {
+export function ensureHotGoals(f, at = 90, mode = "event") {
   const changed = []; if (!f) return changed;
+  if (mode !== "event") { for (const [k, g] of Object.entries(f.drive?.goals ?? {})) if (g?.hot) { delete f.drive.goals[k]; changed.push(`${g.actor} 달아오름 계획 지움(설정)`); } return changed; }
   // 2.2.22: 해소(관계·절정)로 달아오름이 내려가거나 진정되면(60 미만) 달아오름 계획을 지운다(예전엔 남아 계속 장면을 밀었다)
   for (const [k, g] of Object.entries(f.drive?.goals ?? {})) {
     if (!g?.hot || g.kind !== "sex") continue;

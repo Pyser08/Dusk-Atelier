@@ -1,7 +1,11 @@
 // 장기기억 주입 훅: 요청 사본에만 [Dusk Memory] 블록을 넣는다(저장 데이터 불변).
 // 0.3.75 영어 출력(#36): 기억 블록은 한국어로 쌓이지만, 응답은 영어로 쓰라고 못박는다(기억 낱말을 영어로 옮겨 쓰게)
 export const LANG_NOTE_EN = "[Language] The memory notes above may be written in Korean. Write your reply entirely in English; translate names of places, items and feelings from the notes naturally, and keep character names as they appear in the story.";
+// 12-13 프로필·기억을 본문이 설명하듯 읊는 문제(사용자 제보): 쓰는 법을 기억 글 끝에 못박는다. 고정 글이라 캐시에 영향 없음. 본체와 함께 쓰는 engine/memoryinject.js는 그대로
+export const SHOW_NOTE = "[How to use these notes] They are for you, not for the reader. Let traits, feelings and past events come through only in what characters do, say and notice in this scene. Never recite, list or explain a profile or a past event in narration or dialogue, and never reuse the wording of these notes. Weak points, sensitive spots, wounds, fears, secrets and desires are hinted at by default: a pause, a flinch, a changed subject. Neither the narrator nor a character names or explains them unless the scene truly needs it (someone asks, finds out, or chooses to confess). When a fact matters, get it right, but put it in the scene's own words.";
+const showNote = (text) => (text ? `${text}\n${SHOW_NOTE}` : text);
 const langNote = (text, lang) => (text && lang === "en" ? `${text}\n${LANG_NOTE_EN}` : text);
+import { createMainGate, hasMemo } from "../engine/maincall.js";
 import { modulesOf } from "./castlore.js";
 import { stageOf } from "../engine/breakcause.js";
 import { createCacheLayout } from "./cachelayout.js";
@@ -16,6 +20,7 @@ import { grainSection, grainLevel } from "../engine/grain.js";
 import { ensureGrain } from "./grain.js";
 import { plusOpts, storySection, contradictionsOf, plusOf } from "../engine/storyplus.js";
 import { cleanForMemory, cleanForRecall, dropThinking, stripProviderTraces } from "../engine/cleantext.js";
+import { saidOnly } from "../engine/saidonly.js";
 import { logFailure, logEvent } from "./memlog.js";
 import { extractMessageText, isUserMessage } from "../engine/chattext.js";
 import { buildBlock, insertBlock, injectVerdict, upsertLoreEntry, PLACEHOLDER } from "../engine/memoryinject.js";
@@ -26,7 +31,7 @@ import { genreSection } from "../engine/genrelore.js";
 import { readGenreOpt } from "./genrelore.js";
 import { driveSection, seeded } from "../engine/scenedrive.js";
 import { nsfwByName } from "./nsfwturn.js";
-import { lifeSection, humanSection, lustOfName, hotActors, lifeView, docByName } from "../engine/nsfwlife.js";
+import { lifeSection, humanSection, lustOfName, hotActors, lifeView, docByName, lustMode, driveFor } from "../engine/nsfwlife.js";
 import { guideInject } from "../engine/guides.js";   // 묘사 정확도 지침(심리학·해부학) — 필요할 때만
 import { GUIDES } from "./guidelib.js";
 import { quirkInject } from "../engine/quirks.js";
@@ -75,7 +80,7 @@ export function placeholderBeforeChat(messages) {
 // 2.2.2 의미 검색 질의: 사용자의 마지막 말이 중심이다(직전 응답까지 섞으면 질문의 뜻이 흐려진다). 말이 아주 짧으면 직전 응답 끝부분을 조금 붙인다.
 const bodyOf = (m) => isUserMessage(m) ? extractMessageText(m) : dropThinking(extractMessageText(m));   // 12-12 생각 글 속 이름·날짜는 이야기가 아니다
 function semQuery(msgs, minLen = 40) {
-  const txt = (m) => cleanForMemory(isUserMessage(m) ? extractMessageText(m) : stripProviderTraces(extractMessageText(m)));   // 2.2.4 태그·생각 글 빼고 찾기
+  const txt = (m) => cleanForMemory(isUserMessage(m) ? saidOnly(extractMessageText(m)) : stripProviderTraces(extractMessageText(m)));   // 2.2.4 태그·생각 글 빼고 찾기
   let u = -1; for (let i = msgs.length - 1; i >= 0; i--) if (isUserMessage(msgs[i])) { u = i; break; }
   const last = u >= 0 ? txt(msgs[u]).trim() : "";
   if (last.length >= minLen || u < 1) return last || msgs.slice(-2).map(txt).join("\n");
@@ -152,7 +157,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const inj = { ...inj0, contra: { ...(inj0.contra ?? {}), adultOn: inj0.contra?.adult !== false && Object.keys(folder?.nsfw ?? {}).length > 0 } };
     // 0.3.22 @인물 고정 회상: 내 마지막 말의 @이름은 장면에 있는 인물처럼 기억을 넣는다
     const chars = Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character");
-    const pinned = (() => { for (let i = msgs.length - 1; i >= 0; i--) if (isUserMessage(msgs[i])) return mentionsOf(extractMessageText(msgs[i]), chars); return []; })();
+    const pinned = (() => { for (let i = msgs.length - 1; i >= 0; i--) if (isUserMessage(msgs[i])) return mentionsOf(saidOnly(extractMessageText(msgs[i])), chars); return []; })();
     const focus2 = pinned.length ? [...(focus ?? []), ...pinned] : focus;
     // 요약 기록의 날짜: 기록이 속한 장면보다 글에 적힌 날짜가 더 늦으면 그 날짜(새 장면이 안 생긴 다음 날 말에 앞 장면 날짜가 붙던 문제). 저장된 기록은 바꾸지 않는다
     const dateAt = (() => { const sc = (folder?.scenes ?? []).filter((x) => !x.orphan && Number.isInteger(x.at)); if (sc.length < 2) return null;
@@ -172,13 +177,14 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     // addon-rebuild: 이 채팅 성인 프로필(folder.nsfw) — 최근 글에 나온 인물만 짧게(Erosync 대신)
     // 기억 블록이 비어 있어도(새 채팅·기록 전) 성인 프로필·사람다움·몸 상태·장면 계획은 넣는다(예전엔 블록이 비면 다 빠졌다)
     const parts = [];   // 12-11: 부가 칸은 모았다가 상한(capTokens) 안에서만 붙인다
+    const lustM = lustMode(idx.settings.inject?.lustMax);   // 12-13 성욕이 가득 찼을 때: 끄기·간접적으로 전달·이벤트 발생
     if (folder) { try {
       const add = (x, id) => { if (x) parts.push({ id, text: x }); };
       const recent = msgs.slice(-4).map(bodyOf).join("\n");
       // 1:1 봇은 자기 이름을 잘 안 써서 이름 찾기만으론 빠졌다 → 기억 블록에 든 인물·봇 캐릭터도 장면 인물로
       const present = [...(built.manifest?.included ?? []).filter((x) => x.kind === "person").map((x) => x.name), character?.name].filter(Boolean);
       { const low0 = recent.normalize("NFKC").toLowerCase(), inScene = Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character" && (present.includes(d.title) || [d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").length >= 2 && low0.includes(String(n).normalize("NFKC").toLowerCase()))));
-        add(nsfwSection(folder, recent, 4, { present, full: sceneHeated(recent, inScene.map((d) => lustOfName(folder, d.title))) }), "nsfw"); }   // 12-11 성인 프로필 줄은 성적인 장면에서만, 성적 욕망·이상성향은 늘
+        add(nsfwSection(folder, recent, 4, { present, full: sceneHeated(recent, lustM !== "off" ? inScene.map((d) => lustOfName(folder, d.title)) : []) }), "nsfw"); }   // 12-11 성인 프로필 줄은 성적인 장면에서만, 성적 욕망·이상성향은 늘
       add(userCycleSection(folder), "cycle");
       // 사람다운 항목·몸과 마음 상태(엔진 계산) — 최근 글에 이름이 나온 인물 + 장면 인물
       { const low = recent.normalize("NFKC").toLowerCase();
@@ -193,9 +199,9 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         try { add(quirkInject(msgs.slice(-14).map((m) => ({ user: isUserMessage(m), text: bodyOf(m) })), { key: `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, turn: msgs.length, lore: [...(character.globalLore ?? []), ...(chat.localLore ?? [])].map((l) => l?.content ?? "").join("\n").slice(0, 20000), on: idx.settings.inject?.quirks !== false }), "quirk"); } catch (e) { log("버릇 교정 건너뜀", e?.message ?? e); }
         // 0.4.0 성적 취향 장르 로어: 장면 인물의 성적 욕망·이상성향에 맞는 장르 방향(맞는 게 없으면 안 넣음)
         try { add(genreSection(folder, here, await readGenreOpt(api)), "genre"); } catch (e) { log("장르 로어 건너뜀", e?.message ?? e); }
-        if (Number.isInteger(folder?.cursor?.at)) add(lifeSection(folder, here, folder.cursor.at), "life");
+        if (Number.isInteger(folder?.cursor?.at)) add(lifeSection(folder, here, folder.cursor.at, 4, lustM), "life");
         { const t = Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, g = idx.settings.guides ?? {};
-          const people = [...new Set(here)].map((n) => { const d = docByName(folder, n); return d ? { name: d.title, v: lifeView(folder, d, t) } : null; }).filter(Boolean);
+          const people = [...new Set(here)].map((n) => { const d = docByName(folder, n); const v = d ? lifeView(folder, d, t) : null; return d ? { name: d.title, v: v && lustM === "off" ? { ...v, lust: 0 } : v } : null; }).filter(Boolean);
           add(guideInject(GUIDES, { key: `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, people, text: recent, turn: t, cfg: { on: idx.settings.inject?.guides !== false, off: g.off ?? [], custom: g.custom ?? [] } }), "guide"); }
         const when = [...(folder?.scenes ?? [])].filter((x) => !x.orphan && x.when).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.when ?? "";
         if (idx.settings.inject?.ripple !== false) { try { add(rippleSection(folder, { present: here, recent, turn: arcTurn, when }), "ripple"); } catch (e) { log("여파 줄 건너뜀", e?.message ?? e); } }
@@ -211,7 +217,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         } catch (e) { log("새 기능 블록 건너뜀", e?.message ?? e); }
         // 11-21: 엔진 예보가 먼저, 유저가 입력으로 날씨를 바꾸면 그날은 그걸 따른다(저장해서 상태창·다음 요청도 같은 값)
         { const lastUser = [...msgs].reverse().find((m) => isUserMessage(m));
-          const iw = lastUser ? inputWeather(extractMessageText(lastUser), when) : null;
+          const iw = lastUser ? inputWeather(saidOnly(extractMessageText(lastUser)), when) : null;
           if (iw && (folder.extra?.weather?.w !== iw.w || !folder.extra?.weather?.user)) { folder.extra = { ...(folder.extra ?? {}), weather: iw };
             store.updateFolder(String(character.chaId), chatKeyOf(chat), (f) => { f.extra = { ...(f.extra ?? {}), weather: iw }; }).catch(() => {}); } }
         { let sc = null; try { sc = sceneOf("", folder, { seed: `${character.chaId}|${chatKeyOf(chat)}`, hint: [character.name, String(character.desc ?? "").slice(0, 1500)].join(" ") }); } catch { sc = null; }
@@ -230,7 +236,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
           // 0.3.22 종족 체질(몸·생물학만) + 지금 발정·날씨 반응
           if (idx.settings.inject?.race !== false) { try { const h0 = sc?.forecast?.days?.[0]?.half?.find((x) => x?.now); add(raceSection(folder, here, { adult: true, iso: sc?.date ?? "", cal: sc?.climate?.mdays ? sc.climate : null, hemi: sc?.climate?.hemi ?? "N", weather: sc?.weather ?? "", temp: h0?.t ?? null, night: /밤/.test(String(sc?.time ?? "")) || (Number(String(sc?.time ?? "").split(":")[0]) >= 18) }), "race"); } catch {} } } }
       // 장면 판단 계획(Erosync 대신). 같은 턴을 다시 보내도 같은 계획이 나오게 턴 번호로 정한 난수
-      const dv = driveSection(folder?.drive, recent, { spont: (n) => nsfwByName(folder, n)?.sexual?.sexualSpontaneity ?? null, limitsOf: (n) => nsfwByName(folder, n)?.tags?.limits ?? [], random: seeded(`${folder?.drive?.turn ?? 0}|${msgs.length}`), present, lustOf: (n) => lustOfName(folder, n), hot: hotActors(folder) });
+      const dv = driveSection(driveFor(folder?.drive, lustM), recent, { spont: (n) => nsfwByName(folder, n)?.sexual?.sexualSpontaneity ?? null, limitsOf: (n) => nsfwByName(folder, n)?.tags?.limits ?? [], random: seeded(`${folder?.drive?.turn ?? 0}|${msgs.length}`), present, lustOf: (n) => (lustM === "event" ? lustOfName(folder, n) : null), hot: lustM === "event" ? hotActors(folder) : [] });
       add(dv, "drive");
     } catch { /* 빼고 진행 */ } }
     { const memTok = built.text ? loreTokens(built.text) : 0, cb = capBlock(built.text, parts, tailCap(inj.capTokens, wikiTail)); built.text = cb.text;   // 12-11 꼬리 합계: 위키 꼬리만큼 뺀다(상한을 낮췄을 때만)
@@ -241,9 +247,9 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     // 12-10 캐시: 기억 본문이 빈 턴(새 채팅·고를 기억 없음)엔 블록이 "[Sexual profile…"·"[Scene plan…" 등으로 시작해 Dusk 글로 못 알아봤다 →
     // 캐시 맞춤이 user 칸으로 안 옮겨 system 칸 그대로(system을 맨 앞으로 모으는 연결에선 시스템 프롬프트가 매 턴 바뀜), 요청 기록에서 메인 요청도 못 찾았다
     if (text && !text.startsWith("[Dusk")) text = `${NOTES_HEAD}\n${text}`;
-    if (manifest && text !== raw) manifest.tokens = loreTokens(text);
+    if (manifest && text !== raw) manifest.tokens = loreTokens(text); if (manifest && text) manifest.tokens = (manifest.tokens ?? 0) + loreTokens(SHOW_NOTE);
     if (mark && text && idx.settings.inject.plus !== false && manifest?.recordIds?.length) markUsed(character, chat, manifest.recordIds, msgs.length);
-    return { text: langNote(text, idx.settings.inject.lang), raw, manifest, position: idx.settings.inject.position, reason: text ? "" : "empty", coveredAt: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : -1, trim: idx.settings.inject.trimOld !== false ? 1 : 0, limit: Math.max(8000, Number(idx.settings.inject.trimLimit) || CUT_LIMIT), inj: idx.settings.inject };
+    return { text: langNote(showNote(text), idx.settings.inject.lang), raw, manifest, position: idx.settings.inject.position, reason: text ? "" : "empty", coveredAt: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : -1, trim: idx.settings.inject.trimOld !== false ? 1 : 0, limit: Math.max(8000, Number(idx.settings.inject.trimLimit) || CUT_LIMIT), inj: idx.settings.inject };
   }
   async function rawRecall(folder, msgs, character, chat, query, s) {
     if (!String(query ?? "").trim()) return null;
@@ -253,7 +259,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const scenes = (folder?.scenes ?? []).filter((x) => !x.orphan && Number.isInteger(x.at)).sort((a, b) => a.at - b.at);
     const from = Math.max(0, upto - Math.max(200, Number(s.rawMaxMessages ?? 3000)));   // 아주 긴 채팅은 최근 3000개 메시지까지만 조각낸다(모바일 계산량)
     const rx = prep ? await prep.entriesFor(character, chat).catch(() => []) : [];   // 기록과 같은 사용자 정규식
-    const list = []; for (let i = from; i < upto; i++) { const raw = isUserMessage(msgs[i]) ? extractMessageText(msgs[i]) : stripProviderTraces(extractMessageText(msgs[i])), t = cleanForRecall(rx.length ? prep.apply(raw, rx) : raw, { user: isUserMessage(msgs[i]) });   // 2.2.4 태그·생각 글을 빼고 조각낸다(넣는 토큰도 줄어듦)
+    const list = []; for (let i = from; i < upto; i++) { const raw = isUserMessage(msgs[i]) ? saidOnly(extractMessageText(msgs[i])) : stripProviderTraces(extractMessageText(msgs[i])), t = cleanForRecall(rx.length ? prep.apply(raw, rx) : raw, { user: isUserMessage(msgs[i]) });   // 2.2.4 태그·생각 글을 빼고 조각낸다(넣는 토큰도 줄어듦)
       if (t.trim()) list.push({ text: t, who: isUserMessage(msgs[i]) ? "{{user}}" : String(character?.name ?? "{{char}}"), mi: i }); }
     // 11-30: 다음 장면 → 앞 장면 + 글에 적힌 날짜(날짜가 며칠 뒤로 잘못 붙던 문제)
     const dates = sceneDates(scenes, list, { isoOf: isoDay, textDate: storyDateFromText });
@@ -267,7 +273,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     // 2.2.4 재정렬(선택): 상위 후보를 고르기 모델(Jev 등)이 0~3점으로 매기고, 기준 넘는 것만 점수 순으로 넣는다 — 같은 정확도를 더 적은 토큰으로
     if (rerank && s.rawRerank !== false && ranked.length) {
       const byId = new Map(chunks.map((c) => [c.id, c])), pool = ranked.slice(0, Math.max(4, Number(s.rawRerankPool ?? 40))).map((id) => byId.get(id)).filter(Boolean);
-      const recent = msgs.slice(Math.max(0, msgs.length - 3)).map((m) => `${isUserMessage(m) ? "{{user}}" : String(character?.name ?? "{{char}}")}: ${cleanForMemory(isUserMessage(m) ? extractMessageText(m) : stripProviderTraces(extractMessageText(m)))}`).join("\n").slice(-1500);
+      const recent = msgs.slice(Math.max(0, msgs.length - 3)).map((m) => `${isUserMessage(m) ? "{{user}}" : String(character?.name ?? "{{char}}")}: ${cleanForMemory(isUserMessage(m) ? saidOnly(extractMessageText(m)) : stripProviderTraces(extractMessageText(m)))}`).join("\n").slice(-1500);
       try {
         const sc = await rerank({ query, recent, items: pool.map((c) => ({ id: c.id, text: `${c.date ? `[${c.date}] ` : ""}${c.find ?? c.t}` })) });
         if (sc?.size && Number(s.rawRerankMix) >= 0 && s.rawRerankMix != null) ranked = mixRank(ranked, sc, Number(s.rawRerankMix));
@@ -325,10 +331,23 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const j = fitJob; if (!j || (type && type !== "model")) return messages;
     fitJob = null; try { return await endSafe(await runFit(j, messages)); } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); try { self.onTailError?.(e); } catch { /* 알림만 실패 */ } return endSafe(messages).catch(() => messages); }
   }
-  async function beforeRequest(messages, type, { focus = null, tail = 0 } = {}) {
+  // 12-14 모듈이 메인 모델을 직접 부른 요청을 가린다(engine/maincall.js). 채팅마다 마지막 본 요청의 머리만 메모리에 둔다
+  const gate = createMainGate();
+  async function verdict(messages, type) {
+    if (type && type !== "model") return "main";
+    try {
+      const cur = await current(); if (!cur) return "main";
+      let chat = cur.chat; if (!hasMemo(messages)) try { chat = (await api.getChatFromIndex(cur.ci, cur.ti)) ?? chat; } catch { /* 캐시로 */ }
+      const v = gate((Array.isArray(messages) ? messages : []).filter((m) => m?.memo !== "dusk-lore"), chat, `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`);
+      if (v !== "main") log(v === "side" ? "본 대화가 아닌 요청이라 손대지 않았어요" : "본 대화인지 애매해 기억만 넣어요");
+      return v;
+    } catch { return "main"; }
+  }
+  async function beforeRequest(messages, type, { focus = null, tail = 0, verdict: known = null } = {}) {
     try {
       if (type && type !== "model") return messages;
       fitJob = null;
+      const vd = known ?? (await verdict(messages, type)); if (vd === "side") return messages;
       messages = untail(messages);   // 실패 뒤 다시 불린 요청이면 바꿔 둔 글을 되돌린다
       if (messages.some(isStory)) messages = messages.filter((m) => !isStory(m));
       messages = trimAll(messages);   // 12-10 캐시: 위키 훅은 대부분의 턴에 모든 글을 trim하는데 건너뛰는 턴(리수폿 중지·설정 변경 감지 등)엔 그대로 → 글 끝 공백이 턴마다 달라 대화 전체가 깨지고, 짧은 프리셋 칸은 '매 턴 바뀌는 글'로 배워 끝으로 옮겨졌다. 늘 똑같이 정리한다   // 12-10: 다시 불린 요청에 지난번 줄거리 블록이 남아 있으면 빼고 새로(두 번 들어가 요청이 달라졌다)
@@ -341,6 +360,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         if (c?.reason === "timeout") { const g = reuseBlock(lk, cur.chat); if (g) { c = g; log("기억 블록 만들기가 늦어 직전 기억 블록을 다시 썼어요"); logEvent({ area: "기억 넣기", title: "기억 만들기가 늦어 직전 기억 블록을 다시 썼어요" }); } else log("기억 블록 만들기가 늦어 이번 요청은 기억 없이 보냈어요"); }
         else if (c?.text) keepBlock(lk, cur.chat, c); else lastBlock.delete(lk); }
       try { Promise.resolve(onRequest?.()).catch(() => {}); } catch { /* 요청을 막지 않는다 */ }
+      if (vd === "unsure") return c?.text ? insertBlock(messages, wikiAware(c.text, messages), c.position) : messages;   // 기록·한도·자르기는 건드리지 않는다
       if (!c?.text) { try { noteTrim({ on: c?.trim ? 1 : 0, msgs: cur.chat?.message?.length ?? 0, ...(Number.isFinite(c?.coveredAt) ? { covered: c.coveredAt } : {}), skip: String(c?.reason || "empty").slice(0, 30), ol: outLenNow() }); } catch { /* 진단만 */ }
         last = { at: Date.now(), injected: false, manifest: c?.manifest ?? null, reason: c?.reason ?? "" }; return fitLast("track", messages, cur); }
       // 12-09 옛 대화 30% 자르기(설정 trimOld, 기본 켜짐): 대화 기록이 한도를 넘으면 최근 30%만 남기고 자르고 다시 넘을 때까지 경계 유지. 장기기억이 정리한 곳까지만
@@ -455,6 +475,6 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (mode !== "hook") return false;
     try { await api.removeRisuReplacer?.("beforeRequest", beforeRequest); mode = "none"; return true; } catch (e) { log("beforeRequest 훅 해제 실패", e?.message ?? e); return false; }
   }
-  const self = { start, stop, startTrim, stopTrim, beforeRequest, compose, preview, syncLore, current, lastRequest: () => last, mode: () => mode, get gemTail() { return gemTail; }, makeTail, useTail(t) { const fit = gemTail.fitOn?.() !== false; try { t.takeOver?.(gemTail.handOver?.()); } catch { /* 기록 없이 */ } const old = gemTail; gemTail = t; gemTail.setFit?.(fit); if (old !== t) old.retire?.(); }, onTailError: null, gate: null, finalRequest, setFinal(v) { finalOn = !!v; if (!v) fitJob = null; } };
+  const self = { start, stop, startTrim, stopTrim, beforeRequest, verdict, compose, preview, syncLore, current, lastRequest: () => last, mode: () => mode, get gemTail() { return gemTail; }, makeTail, useTail(t) { const fit = gemTail.fitOn?.() !== false; try { t.takeOver?.(gemTail.handOver?.()); } catch { /* 기록 없이 */ } const old = gemTail; gemTail = t; gemTail.setFit?.(fit); if (old !== t) old.retire?.(); }, onTailError: null, gate: null, finalRequest, setFinal(v) { finalOn = !!v; if (!v) fitJob = null; } };
   return self;
 }

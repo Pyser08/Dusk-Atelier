@@ -1,6 +1,7 @@
 // 이름이 같은 인물을 한 번에 합치는 순수 로직. 같은 이름 = 제목이 같거나(띄어쓰기·기호 무시), 한쪽 제목이 다른 쪽의 별칭일 때.
 // 별칭끼리만 겹치는 건 합치지 않는다(별명이 같은 다른 사람일 수 있음 — 리스바드 BardWiki와 같은 원칙).
 import { mergeEntries, planEntryMerge, applyEntryMerge } from "./peoplemerge.js";
+import { soundAlike } from "./soundname.js";
 
 const key = (v) => String(v ?? "").normalize("NFKC").toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "");
 // 성+이름과 이름만(예: 김민지 · 민지, 남궁민 · 민은 제외 — 이름이 두 글자 이상일 때만). 서양식은 'John Smith' · 'John'.
@@ -32,7 +33,7 @@ export function duplicateGroups(folder, { visible, exact = false } = {}) {
   for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
     const a = items[i], b = items[j], ka = key(a.name), kb = key(b.name);
     if (!ka || !kb) continue;
-    if (ka === kb || (!exact && (nick(a).has(kb) || nick(b).has(ka) || fullAndGiven(a.name, b.name)))) parent[find(j)] = find(i);
+    if (ka === kb || (!exact && (nick(a).has(kb) || nick(b).has(ka) || fullAndGiven(a.name, b.name) || soundAlike(a.name, b.name)))) parent[find(j)] = find(i);
   }
   if (!exact) for (let i = 0; i < items.length; i++) { const h = surnameOnly(items[i].name, items); if (h) parent[find(i)] = find(items.indexOf(h)); }
   const groups = new Map();
@@ -44,9 +45,10 @@ export function duplicateGroups(folder, { visible, exact = false } = {}) {
 
 // folder를 직접 고친다(updateFolder 안에서 부른다). 겹치는 항목은 남길 쪽 값을 쓴다.
 // 막힌 합치기(blockers)는 건너뛴다. 반환: {merged, skipped:[이름…]}
-export function mergeAllDuplicates(folder, { slotDefinitions = [], visible, exact = false } = {}) {
+export function mergeAllDuplicates(folder, { slotDefinitions = [], visible, exact = false, only = null } = {}) {   // only: 이 항목 id가 든 묶음만
   let merged = 0; const skipped = [];
   for (const group of duplicateGroups(folder, { visible, exact })) {
+    if (only && !group.some((e) => only.includes(e.id))) continue;
     let keepName = group[0].name;
     for (const src of group.slice(1)) {
       // 앞선 합치기로 항목이 바뀌었을 수 있어 매번 새로 읽는다.

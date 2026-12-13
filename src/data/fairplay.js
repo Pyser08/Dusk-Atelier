@@ -1,5 +1,6 @@
 // 공정한 전개 훅 (v1.6.8). 장기기억과 무관하게 설정에서 켜고 끈다. 기본 꺼짐.
 // 유저 편향 없애기(코드 주사위): 공정한 전개가 켜져 있을 때만 작동. 기본 꺼짐, 결과 처리 기본은 '재해석'.
+import { createSideCheck } from "./sidecheck.js";
 import { insertFairness, makeDice, turnKey, resolveDice, normalizeCuts, normalizeCount, DICE_MODES, DICE_LEVEL_IDS } from "../engine/fairplay.js";
 
 export const FAIR_KEY = "dusk.ui.fairPlay";
@@ -52,9 +53,11 @@ export function createFairPlay(api, { log = (...a) => console.log("[Dusk 공정]
     })();
   };
   let sameTurn = null, last = null, on = false, hooked = false, dice = false, mode = "reinterpret", level = "normal", custom = { cuts: null, count: 3 };
+  const isSide = createSideCheck(api);
   async function beforeRequest(messages, type) {
     try {
       if (!on || (type && type !== "model")) return messages;
+      if (await isSide(messages, type)) return messages;
       let d = null;
       if (dice) {
         // 같은 턴을 다시 생성(리롤)·재시도하면 같은 주사위 값을 쓴다: 마음에 드는 판정이 나올 때까지 돌리는 걸 막고 프롬프트도 그대로 둔다
