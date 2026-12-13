@@ -8,8 +8,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // 리스 SafeElement 흉내: 이 메서드들만 있다
 const safe = (e) => e && ({ __e: e, setAttribute: async (k, v) => { if (!k.startsWith("x-")) throw new Error("x- 속성만"); e.setAttribute(k, v); }, setStyleAttribute: async (v) => e.setAttribute("style", v), setTextContent: async (v) => { e.textContent = v; }, setInnerText: async (v) => { e.textContent = v; }, setInnerHTML: async (v) => { e.innerHTML = v; },
   appendChild: async (c) => void e.appendChild(c.__e), remove: async () => e.remove(), querySelector: async (q) => safe(e.querySelector(q)), querySelectorAll: async (q) => [...e.querySelectorAll(q)].map(safe), createElement: async (t) => safe(document.createElement(t)), addEventListener: async (t, f) => { e.addEventListener(t, f); return f; }, removeEventListener: async (t, f) => e.removeEventListener(t, f) });
-window.boot = async ({ files, manifest, perm = true, oldMemory = null }) => {
-  const kv = new Map(), hooks = { beforeRequest: [], output: [], display: [] }, logs = [], chat = { id: "t1", message: [] }, char = { chaId: "c1", name: "봇", type: "character", globalLore: [], chats: [chat], chatPage: 0 };
+window.boot = async ({ files, manifest, perm = true, oldMemory = null, seed = null }) => {
+  const kv = new Map(seed ?? []), hooks = { beforeRequest: [], output: [], display: [] }, logs = [], chat = { id: "t1", message: [] }, char = { chaId: "c1", name: "봇", type: "character", globalLore: [], chats: [chat], chatPage: 0 };
   for (const k of ["log", "warn", "error"]) { const o = console[k]; console[k] = (...a) => { logs.push(a.map(String).join(" ")); o.apply(console, a); }; }
   const store = { getItem: async (k) => kv.get(k) ?? null, setItem: async (k, v) => void kv.set(k, v), removeItem: async (k) => void kv.delete(k), keys: async () => [...kv.keys()] };
   const add = (n, f) => { (hooks[n] ??= []).push(f); }, del = (n, f) => { hooks[n] = (hooks[n] ?? []).filter((x) => x !== f); };

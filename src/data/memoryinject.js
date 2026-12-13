@@ -311,7 +311,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   }
   // 신고 #169: 프롬프트 지문에서 뺄 봇·채팅 글
   const botTextsOf = (c, chat) => [c?.desc, c?.personality, c?.scenario, c?.firstMessage, c?.systemPrompt, c?.replaceGlobalNote, c?.exampleMessage, c?.notes, c?.postHistoryInstructions, chat?.note, ...[...(c?.globalLore ?? []), ...(chat?.localLore ?? [])].map((l) => l?.content)].filter((t) => typeof t === "string" && t);
-  const runFit = async (j, list) => { await gemTail.ready(); const fk = `${j.cur.character.chaId}|${chatKeyOf(j.cur.chat, j.cur.ti ?? 0)}`; const src = list;
+  const runFit = async (j, list) => { if (self.gate) await self.gate; await gemTail.ready(); const fk = `${j.cur.character.chaId}|${chatKeyOf(j.cur.chat, j.cur.ti ?? 0)}`; const src = list;
     if (gemTail.fitOn?.() !== false) {   // 12-10 #147: 판정 없이 토글만
       try { list = (await cacheLayout.apply(list, { splitOnly: true }))?.messages ?? list; } catch (e) { log("하이파 분리 건너뜀", e?.message ?? e); } }
     return endKeep(src, await gemTail[j.kind](list, j.cur.chat, fk, { ...j.opts, append: appendOn, pdf: pdfOn, liftPost: liftPostOn, fixedFront: fixedFrontOn, cellDiff: cellDiffOn, botTexts: botTextsOf(j.cur.character, j.cur.chat), lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? []), ...await modLore(j.cur.character, j.cur.chat)] })); };
@@ -436,6 +436,6 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (mode !== "hook") return false;
     try { await api.removeRisuReplacer?.("beforeRequest", beforeRequest); mode = "none"; return true; } catch (e) { log("beforeRequest 훅 해제 실패", e?.message ?? e); return false; }
   }
-  const self = { start, stop, startTrim, stopTrim, beforeRequest, compose, preview, syncLore, current, lastRequest: () => last, mode: () => mode, get gemTail() { return gemTail; }, makeTail, useTail(t) { const fit = gemTail.fitOn?.() !== false; try { t.takeOver?.(gemTail.handOver?.()); } catch { /* 기록 없이 */ } const old = gemTail; gemTail = t; gemTail.setFit?.(fit); if (old !== t) old.retire?.(); }, onTailError: null, finalRequest, setFinal(v) { finalOn = !!v; if (!v) fitJob = null; } };
+  const self = { start, stop, startTrim, stopTrim, beforeRequest, compose, preview, syncLore, current, lastRequest: () => last, mode: () => mode, get gemTail() { return gemTail; }, makeTail, useTail(t) { const fit = gemTail.fitOn?.() !== false; try { t.takeOver?.(gemTail.handOver?.()); } catch { /* 기록 없이 */ } const old = gemTail; gemTail = t; gemTail.setFit?.(fit); if (old !== t) old.retire?.(); }, onTailError: null, gate: null, finalRequest, setFinal(v) { finalOn = !!v; if (!v) fitJob = null; } };
   return self;
 }

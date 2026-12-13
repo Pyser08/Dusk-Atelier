@@ -6,12 +6,12 @@ import { createMemoryStore } from "../src/data/memorystore.js";
 import { createCacheSlot } from "../src/data/cacheslot.js";
 import { cacheKit } from "../src/data/cachekit.js";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function rig() {
+async function rig({ expect = false, waitMs = 60 } = {}) {
   const kv = new Map(), writes = [], hooks = { output: [], display: [] }, chat = { id: "t1", message: [] }, char = { chaId: "c1", name: "봇", chats: [chat] }, log = [];
   const api = { pluginStorage: { getItem: async (k) => kv.get(k) ?? null, setItem: async (k, v) => { writes.push(k); kv.set(k, v); } }, requestPluginPermission: async () => true, getFetchLogs: async () => [], getDatabase: async () => ({}), getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => structuredClone(char), getChatFromIndex: async () => structuredClone(chat),
     addRisuReplacer: async () => {}, addRisuScriptHandler: async (n, f) => { hooks[n].push(f); }, removeRisuScriptHandler: async (n, f) => { hooks[n] = hooks[n].filter((x) => x !== f); } };
   const inj = createMemoryInjector(api, { store: createMemoryStore(api), log: (...a) => log.push(a.join(" ")) }), builtin = cacheKit("", "0.1.0");
-  const slot = createCacheSlot({ builtin, injector: inj, makeView: (k, tail) => k.createCacheView(api, { version: k.version, tail, quietMs: 5, retry: [0] }), log: (m) => log.push(m) }); slot.init(); await slot.start();
+  const slot = createCacheSlot({ builtin, injector: inj, makeView: (k, tail) => k.createCacheView(api, { version: k.version, tail, quietMs: 5, retry: [0] }), log: (m) => log.push(m), waitMs }); slot.init(); await slot.start({ expect });
   let k = 0, prev = null;
   const turn = async () => { k++; if (k === 1) chat.message.push({ role: "char", chatId: "a0", data: "첫 인사. ".repeat(20), generationInfo: { model: "gemini-4-neon" } }); chat.message.push({ role: "user", chatId: "u" + k, data: `내 말 ${k}: 천천히 물어본다` });
     const l = chat.message, req = [{ role: "system", content: "PRESET ".repeat(300) }, ...l.map((x, i) => ({ role: x.role === "user" ? "user" : "assistant", memo: x.chatId, content: x.data + (x.role === "char" && l.length - 1 - i <= 6 ? `<상태>${"체력 10 ".repeat(90)}</상태>` : "") }))];
@@ -55,4 +55,15 @@ test("물러난 엔진의 늦은 오류로 새 엔진을 내리지 않는다", a
   const r = await rig(); await r.turn(); let boom = false; const bad = kit({ createGemTail: (api, o) => cacheKit().createGemTail(api, { ...o, now: () => { if (boom) throw new Error("늦은 오류"); return Date.now(); } }) });
   await r.slot.use(bad); const old = r.inj.gemTail; await r.turn(); const K = kit({ version: "0.1.1" }); await r.slot.use(K); boom = true;
   await old.track([{ role: "user", content: "늦음", memo: "z" }], { message: [] }, "c1|t1", { append: true }); await wait(50); assert.equal(r.slot.version(), "0.1.1");
+});
+test("캐싱 애드온이 설치돼 있으면 시작부터 예비를 켜지 않고 애드온을 기다린다", async () => {
+  const r = await rig({ expect: true, waitMs: 2000 }); assert.equal(r.slot.running(), "none"); assert.deepEqual([r.hooks.output.length, r.hooks.display.length], [0, 0]); assert.ok(r.inj.gate);
+  let open = false; const g = r.inj.gate.then(() => { open = true; }); await wait(20); assert.equal(open, false); await r.slot.use(kit()); await g;
+  assert.equal(r.slot.running(), "addon"); assert.equal(r.inj.gate, null); assert.deepEqual([r.hooks.output.length, r.hooks.display.length], [1, 1]);
+});
+test("기다리던 애드온이 안 오거나, 낡았거나, 실패하면 그때만 예비를 켠다", async () => {
+  const a = await rig({ expect: true, waitMs: 40 }), g = a.inj.gate; await g; assert.equal(a.slot.running(), "builtin"); await a.slot.use(kit()); assert.equal(a.slot.running(), "addon"); assert.equal(a.hooks.output.length, 1);
+  const b = await rig({ expect: true, waitMs: 2000 }); await b.slot.use(kit({ version: "0.0.9" })); assert.equal(b.slot.running(), "builtin"); assert.equal(b.inj.gate, null);
+  const c = await rig({ expect: true, waitMs: 2000 }); await assert.rejects(c.slot.use(kit({ createCacheView: () => { throw new Error("실패"); } }))); assert.equal(c.slot.running(), "builtin"); assert.equal(c.inj.gate, null);
+  const d = await rig({ expect: true, waitMs: 40 }); await d.slot.stop(); await wait(80); assert.equal(d.slot.running(), "none"); assert.equal(d.hooks.output.length, 0);
 });

@@ -30,6 +30,13 @@ const browser = await chromium.launch(), open = async (opts = {}, viewport = { w
   const p = await open({ oldMemory }); const r = await p.evaluate(async () => { const o = {}; await X.A.install("memory"); await X.A.install("cache"); const i = await X.A.getIndex(); o.idle = X.A.running("cache") && !X.mem().cacheSlot && i.cache.on !== false; X.upgrade(); await X.A.check({ force: true, fresh: true }); o.v = X.mem()?.cacheSlot?.version?.(); return o; });
   ok("장기기억이 옛 버전이면 기다렸다가 업데이트되면 켜짐", r.idle && !!r.v, JSON.stringify(r)); await p.close();
 }
+{
+  // 리스를 다시 켠 것처럼: 저장된 애드온으로 부팅. 캐싱 애드온이 있으면 예비가 한 번도 켜지지 않아야 한다
+  const p = await open(), seed = await p.evaluate(async () => { await X.A.install("memory"); await X.A.install("cache"); await X.sleep(800); return [...X.kv]; }); await p.close();
+  const run = (sd) => open({ seed: sd }).then(async (q) => { const r = await q.evaluate(async () => { const seen = new Set(); let on = true; const w = (async () => { while (on) { const s = X.mem()?.cacheSlot; if (s) seen.add(s.running()); await new Promise((r) => setTimeout(r, 0)); } })(); const add = X.api.addRisuScriptHandler; let n = 0; X.api.addRisuScriptHandler = async (a, f) => { if (f.duskTag === "cacheview") n++; return add(a, f); }; await X.A.boot(); await X.sleep(6000); on = false; await w; return { seen: [...seen], n, tags: [X.tag("output"), X.tag("display")], now: X.mem().cacheSlot.running() }; }); await q.close(); return r; });
+  const r = await run(seed); ok("다시 켜기: 캐싱 애드온이 있으면 예비가 한 번도 안 켜짐", r.now === "addon" && !r.seen.includes("builtin") && r.n === 2 && r.tags.join() === "1,1", JSON.stringify(r));
+  const off = seed.map(([k, v]) => (k === "dusk.addon.index" ? [k, (() => { const o = typeof v === "string" ? JSON.parse(v) : structuredClone(v); o.cache.on = false; return typeof v === "string" ? JSON.stringify(o) : o; })()] : [k, v])); const r2 = await run(off); ok("다시 켜기: 캐싱을 꺼 뒀으면 예비가 켜짐", r2.now === "builtin" && r2.tags.join() === "1,1", JSON.stringify(r2));
+}
 for (const [tag, vp] of [["PC", { width: 1280, height: 800 }], ["모바일", { width: 390, height: 844 }]]) {
   const p = await open({ oldMemory }, vp);
   ok(`[${tag}] 장기기억이 없으면 안 띄움`, (await p.evaluate(() => X.need())) === false); await p.evaluate(() => X.A.install("memory")); ok(`[${tag}] 장기기억이 있으면 띄움`, (await p.evaluate(async () => (await X.need()) && (await X.show()))) === true);

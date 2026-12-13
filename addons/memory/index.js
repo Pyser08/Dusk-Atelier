@@ -179,7 +179,9 @@ export async function activate(api, ctx) {
     ]));
   })().catch((e) => log(`채팅 메뉴 바로가기 실패 ${e?.message ?? e}`));
   lastHook?.start().then((ok) => { if (ok) memory.injector.setFinal(true); }).catch((e) => log(`맨 뒤 요청 훅 실패: ${e?.message ?? e}`));
-  cacheSlot?.start().catch((e) => log(`캐시 표시 시작 실패: ${e?.message ?? e}`));
+  // 12-13 캐싱 애드온이 설치돼 켜져 있으면 예비 엔진은 켜지 않고 애드온을 기다린다
+  const cacheOn = async () => { try { const v = await api.pluginStorage.getItem("dusk.addon.index"), x = (typeof v === "string" ? JSON.parse(v) : v)?.cache; return !!x && x.on !== false; } catch { return false; } };
+  cacheOn().then((expect) => cacheSlot?.start({ expect })).catch((e) => log(`캐시 표시 시작 실패: ${e?.message ?? e}`));
   affhud.start().catch((e) => log(`호감도 HUD 시작 실패: ${e?.message ?? e}`));
   if (!app.memoryForTest) memory.start().catch((e) => log(`장기기억 시작 실패: ${e?.message ?? e}`));   // 시험에서 끼운 기억은 이미 준비된 것으로 본다
   memBtn.start().catch((e) => log(`관계도 버튼 시작 실패: ${e?.message ?? e}`));
