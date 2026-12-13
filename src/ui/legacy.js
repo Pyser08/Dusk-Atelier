@@ -8,6 +8,7 @@ import { MOD_SPEC, applyView, charIncomingView, charSpec, modIncomingView, pickV
 import { KIND_KO, applyMerges, canMerge, mergedLore, applyPlan, changeOf, charFields, fieldsToMod, fingerprintCard, groupOf, itemLabel, keepSet, makePlan, regexAutoNote, modFields, modFingerprint, remapGreetings, summarizeCharacterUpdate, textOf, VIEW_MAX, safeDiff, writeCharFields } from '../engine/tideplan.js';
 import { createStore } from '../engine/store.js';
 import { iconMarkup } from './icons.js';
+import { fileAccept } from './fileaccept.js';
 import { persistentWrites, queueTrash, readUi, trashCopy, watchDefaults } from './watch.js';
 import { AI_MODES, MergeSelfCheckError, adaptCharacterPrompt, applyPartialUpdatePlan, applyPreparedDetach, applyScopedSelection, conflictTidyPrompt, detectCharacters, encodeCardProvenance, mergeInput, moduleToMergeInput, partField, planSourceUpdate, prepareDetach, prepareScopedSelection, preserveTargetLicense, protectSourceImages, protectedImageIds, runAI, selfCheck, suggestWorld } from '../engine/merge.js';
 import { runAITask } from '../engine/runai.js';
@@ -260,7 +261,7 @@ export async function createLegacy(rawApi, { onExit, zIndex = 100, host, links, 
     stopRequested = false;
     frame(`<div class="card"><div class="drop" id="drop"><b>파일을 여기로 끌어 놓거나 아래에서 고르세요</b> (여러 개도 돼요)<br>
               <span class="muted">캐릭터: .charx · .png · .jpg · 카드 .json &nbsp;|&nbsp; 모듈: .risum · .module.charx · 모듈 .json</span>
-              <br><button class="primary" id="pick" style="margin-top:14px;min-width:160px">파일 고르기</button><input type="file" id="file" multiple accept=".charx,.png,.jpg,.jpeg,.risum,.json,.rbupatch" style="display:none"></div>
+              <br><button class="primary" id="pick" style="margin-top:14px;min-width:160px">파일 고르기</button><input type="file" id="file" multiple accept="${fileAccept(".charx,.png,.jpg,.jpeg,.risum,.json,.rbupatch")}" style="display:none"></div>
             ${errorText ? `<div class="err">${esc(errorText)}</div>` : ""}
             ${queue.length ? `<div class="muted" style="margin-top:8px">대기 중인 파일 ${queue.length}개</div>` : ""}</div>
           <div class="row"><button id="backups">백업·되돌리기</button>${queue.length ? '<button class="primary" id="nextq">다음 파일</button>' : ""}${closeBtn()}</div>`);

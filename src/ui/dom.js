@@ -1,3 +1,4 @@
+import { fileAccept } from "./fileaccept.js";
 export function h(tag, props, ...children) {
   const el = tag === "svg" || props?.svg ? document.createElementNS("http://www.w3.org/2000/svg", tag) : document.createElement(tag);
   if (props) {
@@ -17,6 +18,7 @@ export function h(tag, props, ...children) {
       else if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2).toLowerCase(), v);
       else if (k === "value" && "value" in el) el.value = v;
       else if (k === "checked" && "checked" in el) el.checked = !!v;
+      else if (k === "accept" && tag === "input") el.setAttribute(k, fileAccept(String(v)));
       else if (v === true) el.setAttribute(k, "");
       else el.setAttribute(k, String(v));
     }
@@ -127,7 +129,7 @@ export function pickFiles({ accept = "", multiple = false } = {}) {
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = accept;
+    input.accept = fileAccept(accept);
     input.multiple = multiple;
     input.style.display = "none";
     input.addEventListener("change", () => {
