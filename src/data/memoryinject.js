@@ -3,6 +3,7 @@
 export const LANG_NOTE_EN = "[Language] The memory notes above may be written in Korean. Write your reply entirely in English; translate names of places, items and feelings from the notes naturally, and keep character names as they appear in the story.";
 const langNote = (text, lang) => (text && lang === "en" ? `${text}\n${LANG_NOTE_EN}` : text);
 import { modulesOf } from "./castlore.js";
+import { stageOf } from "../engine/breakcause.js";
 import { createCacheLayout } from "./cachelayout.js";
 import { coreSection } from "../engine/coresection.js";
 import { setRisuSubPdf } from "./wikipdf.js";
@@ -283,7 +284,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   async function modLore(ch, chat) {
     const key = `${ch?.chaId ?? ""}|${chatKeyOf(chat)}`; if (modL.key === key && Date.now() - modL.at < 60e3) return modL.list;
     let t; const mods = await Promise.race([modulesOf(api, ch, chat), new Promise((r) => { t = setTimeout(() => r(null), 1500); })]); clearTimeout(t);
-    if (mods) modL = { key, at: Date.now(), list: mods.flatMap((m) => (Array.isArray(m?.lorebook) ? m.lorebook : [])) };
+    if (mods) modL = { key, at: Date.now(), mods, list: mods.flatMap((m) => (Array.isArray(m?.lorebook) ? m.lorebook : [])) };
     return modL.key === key ? modL.list : [];
   }
   let fitJob = null, finalOn = false, appendOn = true, pdfOn = false, liftPostOn = false, cellDiffOn = false, fixedFrontOn = true;
@@ -314,8 +315,12 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   const runFit = async (j, list) => { if (self.gate) await self.gate; await gemTail.ready(); const fk = `${j.cur.character.chaId}|${chatKeyOf(j.cur.chat, j.cur.ti ?? 0)}`; const src = list;
     if (gemTail.fitOn?.() !== false) {   // 12-10 #147: 판정 없이 토글만
       try { list = (await cacheLayout.apply(list, { splitOnly: true }))?.messages ?? list; } catch (e) { log("하이파 분리 건너뜀", e?.message ?? e); } }
-    return endKeep(src, await gemTail[j.kind](list, j.cur.chat, fk, { ...j.opts, append: appendOn, pdf: pdfOn, liftPost: liftPostOn, fixedFront: fixedFrontOn, cellDiff: cellDiffOn, botTexts: botTextsOf(j.cur.character, j.cur.chat), lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? []), ...await modLore(j.cur.character, j.cur.chat)] })); };
-  const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts }; if (finalOn) { fitJob = j; return list; } return Promise.resolve(runFit(j, list)).then(endSafe); };
+    const extra = await modLore(j.cur.character, j.cur.chat), sent = endKeep(src, await gemTail[j.kind](list, j.cur.chat, fk, { ...j.opts, append: appendOn, pdf: pdfOn, liftPost: liftPostOn, fixedFront: fixedFrontOn, cellDiff: cellDiffOn, botTexts: botTextsOf(j.cur.character, j.cur.chat), lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? []), ...extra] }));
+    // 12-13 캐시를 깬 원인: 단계별 글을 이 기기 메모리에만 잠깐 둔다
+    try { if (j.raw) gemTail.noteStages?.(fk, stageOf({ raw: j.raw, mid: j.mid, src, out: sent, character: j.cur.character, chat: j.cur.chat, mods: modL.mods ?? [] })); } catch (e) { log("원인 기록 건너뜀", e?.message ?? e); }
+    return sent; };
+  let rawIn = null;
+  const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts, raw: rawIn, mid: list }; if (finalOn) { fitJob = j; return list; } return Promise.resolve(runFit(j, list)).then(endSafe); };
   async function finalRequest(messages, type) {
     const j = fitJob; if (!j || (type && type !== "model")) return messages;
     fitJob = null; try { return await endSafe(await runFit(j, messages)); } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); try { self.onTailError?.(e); } catch { /* 알림만 실패 */ } return endSafe(messages).catch(() => messages); }
@@ -327,6 +332,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       messages = untail(messages);   // 실패 뒤 다시 불린 요청이면 바꿔 둔 글을 되돌린다
       if (messages.some(isStory)) messages = messages.filter((m) => !isStory(m));
       messages = trimAll(messages);   // 12-10 캐시: 위키 훅은 대부분의 턴에 모든 글을 trim하는데 건너뛰는 턴(리수폿 중지·설정 변경 감지 등)엔 그대로 → 글 끝 공백이 턴마다 달라 대화 전체가 깨지고, 짧은 프리셋 칸은 '매 턴 바뀌는 글'로 배워 끝으로 옮겨졌다. 늘 똑같이 정리한다   // 12-10: 다시 불린 요청에 지난번 줄거리 블록이 남아 있으면 빼고 새로(두 번 들어가 요청이 달라졌다)
+      rawIn = messages;
       const cur = await current(); if (!cur) return messages;
       // 2.2.29: 기억 블록 만들기가 오래 걸리면(저장소가 바쁨 등) 기다리지 않고 원래 요청을 보낸다 — 메인 요청이 안 나가 멈춘 듯 보이던 문제
       let c = await Promise.race([compose(cur, { focus, wikiTail: tail }), new Promise((r) => setTimeout(() => r({ reason: "timeout" }), composeWait))]);
@@ -335,10 +341,10 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         if (c?.reason === "timeout") { const g = reuseBlock(lk, cur.chat); if (g) { c = g; log("기억 블록 만들기가 늦어 직전 기억 블록을 다시 썼어요"); logEvent({ area: "기억 넣기", title: "기억 만들기가 늦어 직전 기억 블록을 다시 썼어요" }); } else log("기억 블록 만들기가 늦어 이번 요청은 기억 없이 보냈어요"); }
         else if (c?.text) keepBlock(lk, cur.chat, c); else lastBlock.delete(lk); }
       try { Promise.resolve(onRequest?.()).catch(() => {}); } catch { /* 요청을 막지 않는다 */ }
-      if (!c?.text) { try { noteTrim({ on: c?.trim ? 1 : 0, skip: String(c?.reason || "empty").slice(0, 30), ol: outLenNow() }); } catch { /* 진단만 */ }
+      if (!c?.text) { try { noteTrim({ on: c?.trim ? 1 : 0, msgs: cur.chat?.message?.length ?? 0, ...(Number.isFinite(c?.coveredAt) ? { covered: c.coveredAt } : {}), skip: String(c?.reason || "empty").slice(0, 30), ol: outLenNow() }); } catch { /* 진단만 */ }
         last = { at: Date.now(), injected: false, manifest: c?.manifest ?? null, reason: c?.reason ?? "" }; return fitLast("track", messages, cur); }
       // 12-09 옛 대화 30% 자르기(설정 trimOld, 기본 켜짐): 대화 기록이 한도를 넘으면 최근 30%만 남기고 자르고 다시 넘을 때까지 경계 유지. 장기기억이 정리한 곳까지만
-      let send = messages, dropped = 0, tinfo = { on: c.trim ? 1 : 0 };
+      let send = messages, dropped = 0, tinfo = { on: c.trim ? 1 : 0, msgs: cur.chat?.message?.length ?? 0, covered: c.coveredAt };
       if (c.trim) await Promise.race([loadHeld(), new Promise((r) => setTimeout(r, 1500))]);   // 저장소가 늦으면 기다리지 않는다
       if (c.trim) { try {
         const tk = `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`, msgs = cur.chat.message ?? [], held = heldUntil.get(tk) ?? -1;

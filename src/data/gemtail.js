@@ -2,6 +2,7 @@
 // 요청을 막지 않는다: 확인은 최대 1.5초만 기다리고, 권한 창은 요청 길에서 기다리지 않는다. 거절·실패면 요청 그대로.
 import { parseRequest, diffParsed, diffHoisted, layoutOf } from "../engine/reqdiff.js";
 import { breakMap } from "../engine/cachebreak.js";
+import { causeOf } from "../engine/breakcause.js";
 import { packedChat } from "../engine/packedchat.js";
 import { createVolatile, shiftVolatile, keyedLoreKeys } from "../engine/volatile.js";
 // 12-10 캐시 안 됨: 리스는 커스텀 API면 응답 모델을 'custom-gemini-…'로 적는데, 예전 판정(/(^|\/)gemini/)은 앞에 글이 붙으면 Gemini로 못 봐
@@ -144,7 +145,11 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   // 12-09 캐시 불안정: 캐시 맞춤은 요청 기록으로 Gemini를 확인해야만 켜졌다 → 유미·컵케이크 같은 플러그인 프로바이더는 기록에 안 남아 영영 원래 순서,
   // 새 채팅·새로고침 직후 확인 전 턴도 원래 순서라 그 경계마다 캐시가 깨졌다. 리스가 응답 메시지에 적는 모델 이름으로 바로 판정한다(요청 기록 판정이 오면 그쪽이 덮음).
   function fromMsg(st, chat) {
-    const gm = msgModelOf(chat); if (!gm?.model) return;
+    const gm = msgModelOf(chat);
+    // 12-13 옛 방식 플러그인은 모델 이름이 'custom'뿐이라 플러그인인 줄 몰라, ⚡ 상자가 46초를 기다린 뒤 '기록이 밀려났다'고 틀리게 알렸다.
+    // 모델을 모르니 캐시 맞춤 판정은 그대로 두고 상자의 기다림·이유에만 쓴다. 기록이 실제로 읽히는 채팅(readSig)은 플러그인으로 치지 않는다
+    if (gm) { const x = gm.plugin && !gm.model; if (x && !st.nameless) st.readSig = null; st.nameless = x; }
+    if (!gm?.model) return;
     if (gm.plugin) st.viaPlugin = true;
     else if (st.viaPlugin) { st.viaPlugin = false; st.logModel = null; st.native = st.router = null; st.fromMsg = true; }   // 12-13 신고 #179: 플러그인 모델을 쓰다 리스 기본 모델로 바꿔도 표시가 안 풀렸다
     if (st.gemini !== null && !st.viaPlugin && !st.fromMsg) return;   // 리스 직결은 요청 기록 판정이 우선
@@ -342,11 +347,18 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
         const past = hist.filter((h) => h.at !== sentAt), before = past.at(-1);
         out.diff = diffParsed(before?.p, p); out.hoist = diffHoisted(before?.p, p); out.layout = layoutOf(p); try { out.brk = breakMap(before?.p, p); } catch { out.brk = null; }
         out.prevProvider = before?.provider ?? "";
+        { const S = st.stages ?? [], P = before ? S.find((x) => x.at === before.at)?.s : null, N = S.find((x) => x.at === sentAt)?.s, a = before?.p; Object.defineProperty(out, "cause", { enumerable: false, value: (vd) => causeOf({ vd, a, b: p, P, N, info: r.info, keep: out.brk?.keepTok ?? null, brk: out.brk?.brk ?? -1, hoist: /(^|\.)(openrouter\.ai|githubcopilot\.com)$/i.test(r.info?.host ?? "") }) }); }   // 12-13 캐시를 깬 원인(부를 때만 계산)
         out.older = past.slice(0, -1).map((h) => ({ ago: sentAt - h.at, d: diffParsed(h.p, p) })).filter((x) => x.d).map((x) => ({ ago: x.ago, ratio: x.d.ratio, tokRatio: x.d.tokRatio }));
         if (p && hist.at(-1)?.at !== sentAt) { hist.push({ at: sentAt, p, provider: r.info?.provider ?? "" }); if (hist.length > 4) hist.shift(); }
       }
       return out;
     } catch (e) { log("캐시 토큰 읽기 실패", e?.message ?? e); return null; }
+  }
+  // 12-13 이번 요청이 단계마다 어떤 글이었는지(메모리에만, 최근 채팅 3개의 2턴). 원인 판정에만 쓴다
+  const staged = [];
+  function noteStages(key, s) {
+    const st = chats.get(key); if (!st?.sentAt) return; const l = (st.stages ??= []); if (l.at(-1)?.at === st.sentAt) l.pop(); l.push({ at: st.sentAt, s }); while (l.length > 3) l.shift();
+    const i = staged.indexOf(key); if (i >= 0) staged.splice(i, 1); staged.push(key); while (staged.length > 3) { const old = chats.get(staged.shift()); if (old) old.stages = []; }
   }
   const handOver = () => new Map([...chats].filter(([, st]) => st.guard).map(([k, st]) => [k, st.guard]));
   const takeOver = (m) => { handed = new Map([...(m instanceof Map ? m : [])].filter(([, g]) => g?.last instanceof Map && g.held instanceof Set)); };
@@ -356,5 +368,5 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     clearTimeout(saving); clearTimeout(fixedTimer); await Promise.all([saveVol?.(), saveFixed?.(), sChain]);
   }
   const retire = () => { closed = true; for (const x of sTimers.values()) clearTimeout(x.t); sTimers.clear(); clearTimeout(saving); clearTimeout(fixedTimer); chats.clear(); };
-  return { flush, retire, handOver, takeOver, setFit(v) { fit = v !== false; }, fitOn: () => fit, viaPlugin: (key) => !!chats.get(key)?.viaPlugin, geminiFor(key, chat) { const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); fromMsg(st, chat); return (st.gemini === true || (st.viaPlugin && isGeminiName(st.logModel))) && !fellBack(st); }, pdfOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && st.pdfInfo?.used ? st.pdfInfo : null; }, pdfOffOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && !st.pdfInfo?.used && st.pdfInfo?.off ? String(st.pdfInfo.off) : ""; }, ready, apply, track, read, setOnSent(f) { onSent = f; }, denied: () => allowed === false };
+  return { noteStages, flush, retire, handOver, takeOver, setFit(v) { fit = v !== false; }, fitOn: () => fit, viaPlugin: (key) => { const st = chats.get(key); return !!(st?.viaPlugin || (st?.nameless && !st.readSig)); }, geminiFor(key, chat) { const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); fromMsg(st, chat); return (st.gemini === true || (st.viaPlugin && isGeminiName(st.logModel))) && !fellBack(st); }, pdfOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && st.pdfInfo?.used ? st.pdfInfo : null; }, pdfOffOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && !st.pdfInfo?.used && st.pdfInfo?.off ? String(st.pdfInfo.off) : ""; }, ready, apply, track, read, setOnSent(f) { onSent = f; }, denied: () => allowed === false };
 }

@@ -118,3 +118,28 @@ test("서버: 자세한 항목도 정해진 이름·범위만 남기고 합친�
     assert.ok(!/비밀|<b>|대화/.test(JSON.stringify(hub.store.data.cache)));
   } finally { hub.store.flush(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+// 12-13 캐시를 깬 원인: 따로 동의한 사람만, 허브는 정해진 이름만
+test("깨진 원인은 따로 동의해야 나간다", async (t) => {
+  const asked = []; globalThis.__duskCacheStats = () => cacheStats([{ ...T, at: Date.now() }]); globalThis.__duskCacheCauses = (f) => { asked.push(f); return [{ mv: "1.4.5+0.1.3", model: "gemini-4", route: "vertex", k: "loremod.on.cont.front.ok.on", n: 2 }]; };
+  t.after(() => { delete globalThis.__duskCacheStats; delete globalThis.__duskCacheCauses; });
+  const a = client(OK); for (const [k, v] of [["cacheStats", "on"], ["cacheId", "old-id-0001"], ["cacheShape", "off"], ["cacheMore", "on"]]) a.mem.set("dusk.hub." + k, v);
+  const go = async () => { day(a); await a.hub.sendCacheSoon(); return hitsOf(a).at(-1)[1]; };
+  assert.equal(await a.hub.whyAnswer(), ""); assert.ok(!(await go()).causes, "답하기 전"); assert.equal((await a.hub.previewCacheStats()).causes.length, 1, "미리보기는 동의하면 나갈 모양");
+  await a.hub.setWhy(false); assert.ok(!(await go()).causes, "거절"); assert.ok(!(await a.hub.previewCacheStats()).causes);
+  await a.hub.setWhy(true); const b = await go(); assert.equal(b.causes[0].k, "loremod.on.cont.front.ok.on"); assert.ok(Date.now() - asked.at(-1) < 60e3, "거절했다 켜면 그때부터의 기록만"); assert.equal(b.causes[0].mv, "1.4.5", "모양에 동의하지 않은 사람은 캐싱 버전을 뺀다");
+  const n = client(OK); await n.hub.setCacheStats(true); assert.equal(await n.hub.whyAnswer(), "on"); await n.hub.setCacheStats(false); assert.equal(await n.hub.whyAnswer(), "off");
+});
+test("서버: 원인도 정해진 이름만 세고 사람 수를 합친다", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hubw-")), hub = createHub({ port: 0, host: "127.0.0.1", adminToken: "test-token-1234567890", readToken: "", dataDir: dir, repo: "o/r", githubToken: "", webhookSecret: "", discordWebhook: "", publicUrl: "", trustProxy: false, pollMinutes: 0 });
+  try {
+    const row = { mv: "1.4.5+0.1.3", model: "gemini-4", route: "vertex", k: "loremod.on.cont.front.ok.on", n: 3 }, send = (id, causes) => hub.onCacheStats({ s: 1, id, to: Date.now(), rows: cacheStats([T]), causes });
+    send("cache-id-0001", [row, { ...row, k: "비밀모듈.on.cont.front.ok.on" }, { ...row, k: "toString.on.cont.front.ok.on" }, { ...row, model: "비밀" }, { ...row, mv: "<b>" }, null, { ...row, k: "cut.off.once.early.late.on", n: 1e9, memo: "대화 글" }]); send("cache-id-0002", [row]);
+    const s = hub.cacheSummary(14); assert.equal(s.causes.length, 2); const lore = s.causeSum.find((x) => x.o === "loremod"); assert.deepEqual([lore.text, lore.n, lore.users], ["모듈 로어북", 6, 2]); assert.ok(s.causeSum.find((x) => x.o === "cut").n <= 200);
+    assert.ok(!/cache-id/.test(JSON.stringify(s))); assert.ok(!/비밀|대화 글|<b>/.test(JSON.stringify(hub.store.data.cache)));
+  } finally { hub.store.flush(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+test("허브와 기기가 같은 원인 이름을 쓴다", async () => {
+  const c = await import("../src/engine/breakcause.js"), src = fs.readFileSync(new URL("../server/dusk-hub/hub.cjs", import.meta.url), "utf8"), body = /const CAUSE = (\[[\s\S]*?\}\]);/.exec(src)[1], got = new Function("return " + body)();
+  assert.deepEqual(got, [c.OWNER, c.HOW, c.REP, c.POS, c.ANA, c.CUT].map((x) => ({ ...x })));
+});
