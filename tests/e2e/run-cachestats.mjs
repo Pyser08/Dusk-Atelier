@@ -26,19 +26,22 @@ for (const [tag, viewport] of [["PC", { width: 1280, height: 800 }], ["모바일
   ok(`[${tag}] 간단 모드 설정에 있음`, await row.isVisible()); await page.screenshot({ path: path.join(shots, `setting-${tag}.png`) });
   await row.getByText("보내기", { exact: true }).click(); await page.waitForTimeout(200); ok(`[${tag}] 설정에서 켜짐`, await page.evaluate(() => M.get("dusk.hub.cacheStats") === "on" && !!M.get("dusk.hub.cacheId")));
   await row.getByText("보내지 않기", { exact: true }).click(); await page.waitForTimeout(200); ok(`[${tag}] 설정에서 꺼지고 ID 지움`, await page.evaluate(() => M.get("dusk.hub.cacheStats") === "off" && !M.get("dusk.hub.cacheId")));
-  // 12-13 예전에 숫자만 동의한 사람: 깨진 모양을 따로 한 번 묻는다
-  await page.evaluate(() => { M.set("dusk.hub.cacheStats", "on"); M.set("dusk.hub.cacheShape", ""); globalThis.__duskCacheShapes = () => [{ mv: "1.4.1", k: "front.user.shorter.text.step.c400", n: 2 }]; }); await home(); const sc = page.locator("#rb-cache-shape");
-  ok(`[${tag}] 이미 켠 사람에게 모양을 따로 물음`, (await sc.count()) === 1 && (await card.count()) === 0); const sw = await sc.evaluate((e) => [e.scrollWidth, e.clientWidth]); ok(`[${tag}] 새 카드가 넘치지 않음`, sw[0] <= sw[1] + 1, sw.join("/")); await page.screenshot({ path: path.join(shots, `shape-${tag}.png`) });
-  await sc.getByText("숫자만 보낼게요").click(); await page.waitForTimeout(300); ok(`[${tag}] 숫자만 저장하고 통계는 켜진 채`, await page.evaluate(() => M.get("dusk.hub.cacheShape") === "off" && M.get("dusk.hub.cacheStats") === "on")); await home(); ok(`[${tag}] 모양도 다시 묻지 않음`, (await sc.count()) === 0);
+  // 12-13 예전에 숫자만 동의한 사람: 늘어난 항목(자세한 항목 + 깨진 모양)을 한 카드로 한 번 묻는다
+  await page.evaluate(() => { M.set("dusk.hub.cacheStats", "on"); M.set("dusk.hub.cacheShape", ""); M.set("dusk.hub.cacheMore", ""); globalThis.__duskCacheShapes = () => [{ mv: "1.4.1", k: "front.user.shorter.text.step.c400", n: 2 }]; }); await home(); const sc = page.locator("#rb-cache-more");
+  ok(`[${tag}] 이미 켠 사람에게 늘어난 항목을 한 카드로 물음`, (await sc.count()) === 1 && /깨진 모양/.test(await sc.innerText()) && /켜져 있었는지/.test(await sc.innerText()) && (await card.count()) === 0); const sw = await sc.evaluate((e) => [e.scrollWidth, e.clientWidth]); ok(`[${tag}] 새 카드가 넘치지 않음`, sw[0] <= sw[1] + 1, sw.join("/")); await sc.screenshot({ path: path.join(shots, `shape-${tag}.png`) });
+  await sc.getByText("지금처럼 보낼게요").click(); await page.waitForTimeout(300); ok(`[${tag}] 숫자만 저장하고 통계는 켜진 채`, await page.evaluate(() => M.get("dusk.hub.cacheShape") === "off" && M.get("dusk.hub.cacheMore") === "off" && M.get("dusk.hub.cacheStats") === "on")); await home(); ok(`[${tag}] 모양도 다시 묻지 않음`, (await sc.count()) === 0);
+  await page.evaluate(() => { M.set("dusk.hub.cacheMore", ""); M.set("dusk.hub.cacheShape", "on"); }); await home(); ok(`[${tag}] 모양에 이미 답한 사람에겐 새 항목만`, (await sc.count()) === 1 && !/깨진 모양/.test(await sc.innerText()));
+  await sc.getByText("보낼게요", { exact: true }).click(); await page.waitForTimeout(300); ok(`[${tag}] 동의 저장`, await page.evaluate(() => M.get("dusk.hub.cacheMore") === "on" && M.get("dusk.hub.cacheMoreAt") === "1" && M.get("dusk.hub.cacheShape") === "on")); await home(); ok(`[${tag}] 새 항목도 다시 묻지 않음`, (await sc.count()) === 0);
   ok(`[${tag}] 페이지 오류 없음`, !errs.length, errs.join(" | ")); await page.close();
 }
 {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hube-")), hub = createHub({ adminToken: "test-token-1234567890", readToken: "", dataDir: dir, repo: "o/r", githubToken: "", webhookSecret: "", discordWebhook: "", publicUrl: "", trustProxy: false, pollMinutes: 0 });
   const srv = http.createServer((q, s) => hub.handle(q, s)); await new Promise((f) => srv.listen(0, "127.0.0.1", f)); const base = `http://127.0.0.1:${srv.address().port}`;
-  hub.onCacheStats({ s: 1, id: "cache-id-0001", to: Date.now(), rows: [{ mv: "1.3.28", model: "gemini-4", route: "openrouter", t: 12, i: 9e5, c: 6e5, w: { t: 9, i: 7e5, c: 6e5, m: 2 }, v: { gen4tail: 2 }, r: { t: 3, i: 2e5, c: 1.8e5 }, d: 1, u: 1 }], shapes: [{ mv: "1.4.1", k: "front.user.shorter.text.step.c400", n: 2 }] });
+  hub.onCacheStats({ s: 1, id: "cache-id-0001", to: Date.now(), rows: [{ mv: "1.3.28", model: "gemini-4", route: "openrouter", t: 12, i: 9e5, c: 6e5, w: { t: 9, i: 7e5, c: 6e5, m: 2 }, v: { gen4tail: 2 }, r: { t: 3, i: 2e5, c: 1.8e5 }, d: 1, u: 1, x: { f: { append: [7, 1], off: [2, 1] }, b: [2, 1, 2, 4], y: { plugin: 1 }, p: [8, 6e5, 5.4e5, 3e5, 1], e: { first: [2, 2], long: [1, 1] }, z: { head: [1, 1], fallback: [1, 0] } } }], shapes: [{ mv: "1.4.1", k: "front.user.shorter.text.step.c400", n: 2 }] });
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage(), errs = []; page.on("pageerror", (e) => errs.push(e.message));
   await page.request.post(base + "/login", { form: { token: "test-token-1234567890" } }); await page.goto(base + "/#tab-cache"); await page.waitForSelector("table"); const t = await page.locator("#main").innerText();
   ok("[허브] 캐시 탭 표", /v1\.3\.28/.test(t) && /86%/.test(t) && /2\/9/.test(t) && /직전 요청과 안 이어짐 2/.test(t), t.slice(0, 400)); ok("[허브] 페이지 오류 없음", !errs.length, errs.join(" | "));
+  ok("[허브] 자세한 항목", /이어붙이기 1\/7/.test(t) && /90% → 50%/.test(t) && /첫 두 턴 2\/2/.test(t) && /첫 대화가 바뀜 1\/1/.test(t) && /2 \/ 1 \/ 2 \/ 4/.test(t) && /플러그인 1/.test(t), t.slice(0, 1500));
   ok("[허브] 깨진 모양 표", /맨 앞 · 내 말 · 짧아짐/.test(t) && /400칸 이상/.test(t), t.slice(-300));
   await page.screenshot({ path: path.join(shots, "hub-cache.png") }); await page.close(); srv.close(); hub.store.flush(); fs.rmSync(dir, { recursive: true, force: true });
 }

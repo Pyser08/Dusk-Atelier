@@ -138,7 +138,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     for (const [k, f] of [["output", onOutput], ["display", onDisplay]]) { try { await api.removeRisuScriptHandler?.(k, f); } catch { /* 이미 없음 */ } }
   }
   // 12-10 신고 진단: '여전히 캐시가 안 된다'는 신고에 깨진 자리가 없어 원인을 못 찾았다 → 최근 캐시 기록의 구조만(대화·프롬프트 글은 빼고) 본체 신고 진단에 싣는다
-  globalThis.__duskCacheStats = (after = 0) => cacheStats(recs.filter((r) => r.at > after));   // 12-12 동의한 사람의 캐시 통계(본체 data/hub.js가 하루 한 번)
+  globalThis.__duskCacheStats = (after = 0, moreFrom = null) => cacheStats(recs.filter((r) => r.at > after), moreFrom);   // 12-12 동의한 사람의 캐시 통계(본체 data/hub.js가 하루 한 번)
   globalThis.__duskCacheShapes = (after = 0) => shapeRows(recs.filter((r) => r.at > after));   // 12-13 모양까지 보내기로 동의한 사람만
   globalThis.__duskCacheDiag = () => { let tr = []; try { tr = globalThis.__duskTrimDiag?.() ?? []; } catch { tr = []; }
     return recs.slice(-6).map((r) => { const o = cacheDiagOf(r, diffs.get(r.id)), t = trimFor(tr, r.at); return o && t ? { ...o, tr: t } : o; }); };   // 12-12 그 턴 옛 대화 자르기 상태(장기기억 주입기)
