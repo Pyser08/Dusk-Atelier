@@ -33,12 +33,13 @@ test("깨진 모양은 정해진 이름만(#175 모양), 정상·식은 턴은 �
   assert.equal(breakShape(R, D, 37), "front.user.shorter.text.step.c400"); assert.equal(breakShape({ ...R, cached: 39e4 }, D), ""); assert.equal(breakShape({ ...R, gap: 9e6 }, D), "");
   assert.deepEqual(shapeRows([{ mv: "1.4.1", shape: "a" }, { mv: "1.4.1", shape: "a" }, {}]), [{ mv: "1.4.1", k: "a", n: 2 }]);
 });
-test("숫자만 동의한 사람은 모양을 안 보내고, 따로 동의한 뒤의 것만 보낸다", async (t) => {
+test("숫자만 동의한 사람은 모양을 안 보내고, 따로 동의하면 바로 보낸다", async (t) => {
   let since = null; globalThis.__duskCacheStats = () => [{ mv: "1.4.1" }]; globalThis.__duskCacheShapes = (f) => { since = f; return [{ mv: "1.4.1", k: "x", n: 1 }]; }; t.after(() => { delete globalThis.__duskCacheStats; delete globalThis.__duskCacheShapes; });
   const mem = new Map([["dusk.hub.url", "https://hub.test"], ["dusk.hub.cacheStats", "on"], ["dusk.hub.cacheId", "old-id-0001"]]), sent = [], old = () => mem.set("dusk.hub.cacheLast", String(Date.now() - 25 * 3600e3));
   const hub = createClient({ pluginStorage: { getItem: async (k) => mem.get(k) ?? null, setItem: async (k, v) => void mem.set(k, v) }, nativeFetch: async (u, o) => { sent.push(JSON.parse(o.body)); return { ok: true, status: 200, json: async () => ({ ok: true }), text: async () => "{}" }; } }, { version: "t" });
   old(); assert.equal(await hub.shapeAnswer(), ""); await hub.sendCacheSoon(); assert.ok(!("shapes" in sent.at(-1)));
-  await hub.setShape(true); old(); await hub.sendCacheSoon(); assert.equal(sent.at(-1).shapes.length, 1); assert.ok(Date.now() - since < 5000);
+  const n = sent.length; await hub.setShape(true); await new Promise((r) => setTimeout(r, 30)); assert.equal(sent.length, n + 1, "동의하면 바로"); assert.equal(sent.at(-1).shapes.length, 1); assert.equal(since, 1);
+  assert.equal(await hub.sendCacheSoon(), false); old(); await hub.sendCacheSoon(); assert.ok(since > 1);
   await hub.setShape(false); old(); await hub.sendCacheSoon(); assert.ok(!("shapes" in sent.at(-1)));
 });
 test("서버: 정해진 모양만 받고, 처음 보는 모양이 두 번 쌓이면 한 번만 알린다", async () => {
@@ -51,4 +52,13 @@ test("서버: 정해진 모양만 받고, 처음 보는 모양이 두 번 쌓이
     const s = hub.cacheSummary(14).shapes; assert.equal(s.length, 1); assert.deepEqual([s[0].n, s[0].users, s[0].mv], [5, 3, "1.4.2"]); assert.equal(s[0].text, "맨 앞 · 내 말 · 짧아짐 · 일반 글 · 조금씩 뒤로 · 400칸 이상"); assert.ok(!JSON.stringify(s).includes("shape-id"));
     assert.equal(got.filter((x) => x.includes("처음 보는 캐시 깨짐")).length, 1, JSON.stringify(got));
   } finally { hook.close(); hub.store.flush(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+test("동의 버튼 → 진짜 허브 서버에 바로 기록된다(숫자와 모양 함께)", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hubs-")), hub = createHub({ adminToken: "test-token-1234567890", readToken: "", dataDir: dir, repo: "o/r", githubToken: "", webhookSecret: "", discordWebhook: "", publicUrl: "", trustProxy: false, pollMinutes: 0 });
+  const srv = http.createServer((q, s) => hub.handle(q, s)); await new Promise((f) => srv.listen(0, "127.0.0.1", f));
+  globalThis.__duskCacheStats = () => [{ mv: "1.4.2+0.1.0", model: "gemini-4", route: "google", t: 5, i: 5000, c: 4000, w: { t: 4, i: 4000, c: 3900, m: 1 }, v: { text: 1 }, r: { t: 0, i: 0, c: 0 }, d: 0, u: 0 }]; globalThis.__duskCacheShapes = () => [{ mv: "1.4.2+0.1.0", k: "front.user.shorter.text.step.c400", n: 1 }];
+  t.after(() => { delete globalThis.__duskCacheStats; delete globalThis.__duskCacheShapes; srv.close(); });
+  const mem = new Map([["dusk.hub.url", "https://hub.test"]]), c = createClient({ pluginStorage: { getItem: async (k) => mem.get(k) ?? null, setItem: async (k, v) => void mem.set(k, v) }, nativeFetch: (u, o) => { assert.ok(String(u).startsWith("https://hub.test/"), "시험이 진짜 허브로 나가면 안 됨: " + u); return fetch(`http://127.0.0.1:${srv.address().port}${new URL(u).pathname}`, o); } }, { version: "t" });
+  await c.setCacheStats(true); for (let i = 0; i < 100 && !hub.cacheSummary(14).users; i++) await new Promise((r) => setTimeout(r, 20));
+  const s = hub.cacheSummary(14); assert.equal(s.users, 1); assert.deepEqual([s.rows[0].mv, s.rows[0].t, s.shapes.length], ["1.4.2+0.1.0", 5, 1]);
 });
