@@ -1,4 +1,4 @@
-/* Dusk Atelier 애드온 modcompat v0.1.10 — 소스: addons/modcompat (Dusk Atelier 라이선스, 저장소 LICENSE) */
+/* Dusk Atelier 애드온 modcompat v0.1.11 — 소스: addons/modcompat (Dusk Atelier 라이선스, 저장소 LICENSE) */
 var ce=t=>String(t??"").replace(/\s+/g,""),ie=t=>typeof t?.content=="string"?t.content:Array.isArray(t?.content)?t.content.map(n=>n?.text??"").join(""):"",lt=/^\s*\[(Dusk|System · Dusk)|^\s*<!-- RISUPOT_/,ut=/<lb-process>|\[lb-routing\//,Ae=t=>{for(let n of Array.isArray(t)?t:[]){let a=ie(n);if(a.trim()&&!lt.test(a))return ce(a).slice(0,120)}return""},ft=t=>ce(String(t??"").replace(/\{\{[\s\S]*?\}\}/g,`
 `).split(`
 `).map(a=>a.trim()).sort((a,r)=>r.length-a.length)[0]).slice(0,40),pt=t=>(Array.isArray(t)?t:[]).some(n=>typeof n?.memo=="string"&&n.memo&&n.memo!=="dusk-lore");function dt(t,n,a=""){let r=Array.isArray(t)?t:[];if(pt(r))return"main";let e=(Array.isArray(n?.message)?n.message:[]).filter(y=>y&&!y.disabled&&!y.isComment&&String(y.data??"").trim());if(!e.length)return"main";let o=Ae(r);if(a&&o&&o===a)return"main";if(r.some(y=>ut.test(ie(y))))return"side";let s=ce(r.map(ie).join(`
