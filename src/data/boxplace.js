@@ -28,18 +28,25 @@ function makePlacer(api, { now = () => Date.now(), perf = sharedPerf() } = {}) {
     let ci, ti;
     try { [ci, ti] = await where(); } catch { return []; }
     const key = `${ci}:${ti}`;
-    if (memo && memo.key === key && now() - memo.at < TTL) return memo.rules;
-    loading ??= (async () => {
+    const same = memo?.key === key;
+    if (same && now() - memo.at < TTL) return memo.rules;
+    // 12-14 성능: 30초마다 봇을 통째로 다시 읽는 동안(신고 기록 평균 0.8~4초) 모든 응답이 기다렸다 → 같은 채팅이면 읽어 둔 것으로 바로 그리고 새 값은 뒤에서 읽는다
+    if (loading?.key !== key) loading = { key, p: load(key, ci, ti) };
+    return same ? memo.rules : loading.p;
+  }
+  function load(key, ci, ti) {
+    const t0 = globalThis.performance?.now?.() ?? Date.now();
+    return (async () => {
       try {
         const ch = ci >= 0 ? await readChar(api, ci) : null, chat = ch?.chats?.[ti];
         let db = null; try { db = await api.getDatabase?.(["modules", "enabledModules"]); } catch { db = null; }
         const on = new Set([...(db?.enabledModules ?? []), ...(ch?.modules ?? []), ...(chat?.modules ?? [])]);
         const mods = (Array.isArray(db?.modules) ? db.modules : []).filter((m) => on.has(m?.id)).flatMap((m) => (Array.isArray(m?.regex) ? m.regex : []));
-        setRules(key, displayRules([...(Array.isArray(ch?.customscript) ? ch.customscript : []), ...mods]));
-      } catch { setRules(key, []); }
-      return memo.rules;
-    })().finally(() => { loading = null; });
-    return loading;
+        const rs = displayRules([...(Array.isArray(ch?.customscript) ? ch.customscript : []), ...mods]);
+        if (loading?.key === key) setRules(key, rs);   // 읽는 사이 채팅을 바꿨으면 새 채팅 값을 덮지 않는다
+        return rs;
+      } catch { if (loading?.key === key) setRules(key, memo?.key === key ? memo.rules : []); return memo?.key === key ? memo.rules : []; }
+    })().finally(() => { if (loading?.key === key) loading = null; try { perf.add?.("box:봇 읽기", (globalThis.performance?.now?.() ?? Date.now()) - t0); } catch { /* 재기만 */ } });
   }
   const sig = (rs) => rs.map((r) => `${r.re.source}/${r.re.flags}>${r.out}`).join("\u0001");
   function setRules(key, rs) {
@@ -64,5 +71,5 @@ function makePlacer(api, { now = () => Date.now(), perf = sharedPerf() } = {}) {
     if (t.includes("<!--dusk-boxes-->") || !r.length) return placeBox(t, html, r);
     return placeBox(t, html, r, spotFor(t, r));
   }
-  return { place, rules, drop: () => { memo = null; pos = null; spots.clear(); } };
+  return { place, rules, drop: () => { memo = null; pos = null; loading = null; spots.clear(); } };
 }
