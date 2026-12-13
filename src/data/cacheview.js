@@ -94,29 +94,34 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   const wired = new Map(), wiring = new Map();
   // 12-12 신고 #165: 리스 화면을 쓸 수 있는지(못 쓰면 버튼 대신 안내). 권한 창이 떠 있어 늦으면 되는 것으로 보고, 클릭은 wire가 기다렸다 단다
   const clickable = async () => { let t; try { return await Promise.race([Promise.resolve(ensureDoc()).then((d) => !!d, () => false), new Promise((r) => { t = setTimeout(() => r(true), docWait); })]); } finally { clearTimeout(t); } };
+  // 12-14 신고 #188: 화면이 늦게 바뀌면 곧 사라질 옛 버튼에 클릭을 달고 끝나, 새로 그려진 버튼이 안 눌렸다 → 단 버튼에 표시(x-dusk-w)를 남기고, 남은 차례마다 표시 없는 새 버튼이 생겼는지 다시 본다
+  const MARK = `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, FRESH = `:not([x-dusk-w="${MARK}"])`;
+  const mark = async (el) => { try { await el.setAttribute?.("x-dusk-w", MARK); return typeof el.setAttribute === "function"; } catch { return false; } };
   async function wire(rec) {
     try {
       const d = await ensureDoc(); if (!d) return;
       // 화면 처리가 느리면(신고 #165: 응답 하나에 평균 1.1초) 한 번 찾을 때 버튼이 아직 없다 → 나올 때까지 몇 번 더. 같은 응답이 다시 그려지면 새 차례만 남긴다
       const turn = {}; wiring.set(rec.id, turn); if (wiring.size > 40) wiring.delete(wiring.keys().next().value);
-      let el = null;
-      for (const ms of wireRetry) { if (ms) await sleep(ms); if (!on || wiring.get(rec.id) !== turn) return; el = await d.querySelector(`[data-dusk-copy="${rec.id}"]`); if (el) break; }
-      if (!el) return;
-      const old = wired.get(rec.id); if (old) { try { await old.el.removeEventListener("click", old.lid); } catch { /* 이미 사라진 요소 */ } }
+      for (const ms of wireRetry) { if (ms) await sleep(ms); if (!on || wiring.get(rec.id) !== turn) return; const el = await d.querySelector(`[data-dusk-copy="${rec.id}"]${FRESH}`); if (el && !(await wireOne(d, rec, el))) return; }
+    } catch (e) { log("복사 버튼 연결 실패", e?.message ?? e); }
+  }
+  // 돌려주는 값: 표시를 남겼는지(못 남기는 환경이면 같은 버튼에 겹쳐 달지 않게 한 번만 한다)
+  async function wireOne(d, rec, el) {
+      const marked = await mark(el), old = wired.get(rec.id); if (old) { try { await old.el.removeEventListener("click", old.lid); } catch { /* 이미 사라진 요소 */ } }
       const lid = await el.addEventListener("click", async () => {
         const ok = copy ? await Promise.resolve(copy(recReport(rec, diffs.get(rec.id)))).catch(() => false) : false;
         Promise.resolve((say ?? ((t) => notify(t, { title: ok ? "복사했어요" : "복사가 막혔어요" })))(ok ? "응답 비용·캐시 내용을 복사했어요." : "복사가 막혔어요. 상세 정보를 펼쳐 맨 아래 글을 길게 눌러 복사해 주세요.")).catch(() => {});
       });
       await wireRune(d, rec);
       wired.set(rec.id, { el, lid }); if (wired.size > 20) { const [k, v] = wired.entries().next().value; wired.delete(k); try { await v.el.removeEventListener("click", v.lid); } catch { /* 무시 */ } }
-    } catch (e) { log("복사 버튼 연결 실패", e?.message ?? e); }
+      return marked;
   }
   // 12-07 '루네에게 이유 묻기': 답은 켜 둔 동안 기억해 다시 그려져도 보이게. 같은 응답은 한 번에 하나만
   const runeRes = new Map(), runeBusy = new Set(), runeWired = new Map();
   async function wireRune(d, rec) {
     const out = await d.querySelector(`[data-dusk-rune-out="${rec.id}"]`).catch?.(() => null);
     if (out && runeRes.has(rec.id)) { await out.setInnerHTML(runeOutHtml(runeRes.get(rec.id))).catch?.(() => {}); await wireFix(d, rec); }
-    const b = await d.querySelector(`[data-dusk-rune="${rec.id}"]`); if (!b || !diagnose) return;
+    const b = await d.querySelector(`[data-dusk-rune="${rec.id}"]${FRESH}`); if (!b || !diagnose) return; await mark(b);
     const old = runeWired.get(rec.id); if (old) { try { await old.el.removeEventListener("click", old.lid); } catch { /* 사라짐 */ } }
     const lid = await b.addEventListener("click", async () => {
       if (runeBusy.has(rec.id)) return; runeBusy.add(rec.id);
@@ -130,7 +135,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   // 12-10 '루네에게 고쳐 달라기': 이 응답의 캐시 기록(글 없이)을 붙여 루네 점검 창을 연다
   async function wireFix(d, rec) {
     if (!openDoctor) return;
-    try { const b = await d.querySelector(`[data-dusk-rune-fix="${rec.id}"]`); if (!b) return;
+    try { const b = await d.querySelector(`[data-dusk-rune-fix="${rec.id}"]${FRESH}`); if (!b) return; await mark(b);
       await b.addEventListener("click", () => { const x = diffs.get(rec.id) ?? null; let ctxText = ""; try { ctxText = [cacheText(rec), ...diffLines(rec, x, { withText: false })].join("\n"); } catch { ctxText = cacheText(rec); }
         Promise.resolve(openDoctor({ focus: "cache", question: "이 응답의 캐시가 왜 이런지 보고, 고칠 수 있는 건 고쳐 주세요.", context: ctxText, title: "루네 점검 · 캐시", auto: true })).catch((e) => log("루네 점검 열기 실패", e?.message ?? e)); }); } catch (e) { log("고쳐 달라기 버튼 연결 실패", e?.message ?? e); }
   }
