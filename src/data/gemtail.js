@@ -1,5 +1,6 @@
 // Gemini 캐시 맞춤 런타임 (11-30): 플러그인은 모델 이름을 볼 수 없어, 호스트 요청 기록의 주소로 이 채팅이 Gemini로 가는지 안다(fetchLogs 권한, 사용자 결정).
 // 요청을 막지 않는다: 확인은 최대 1.5초만 기다리고, 권한 창은 요청 길에서 기다리지 않는다. 거절·실패면 요청 그대로.
+import { splitLore } from "../engine/loresplit.js";
 import { parseRequest, diffParsed, diffHoisted, layoutOf } from "../engine/reqdiff.js";
 import { breakMap } from "../engine/cachebreak.js";
 import { causeOf } from "../engine/breakcause.js";
@@ -172,6 +173,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     const last = st.lastAt || st.savedAt || 0, cold = !!(last && now() - last > COLD_RESET_MS);
     const bot = String(key).split("|")[0];
     st.roleBack = 0; if (fit && append && appendModel(st, noPdf)) { const r = restoreRoles(list, chat); list = r.messages; st.roleBack = r.n; }   // 신고 #174: 리스가 system으로 바꿔 보낸 지난 대화를 원래 말로
+    if (fit) list = splitLore(list, lore);   // 12-13 동적 로어북: 리스가 프리셋·설명과 한 칸으로 합친 키워드 로어북을 따로 꺼내야 아래에서 알아보고 옮긴다
     st.vol ??= createVolatile(); st.vol.seed(vol?.[bot]); st.sentMap ??= new Map();
     const added = st.vol.step(list, keyedLoreKeys(list, lore)), relaxed = cold ? st.vol.relax() : [];   // 12-09 오래 안 바뀐 큰 글(토글로 한 번 바뀐 프리셋)은 캐시가 식은 턴에 제자리로
     if (relaxed.length) { vol ??= {}; vol[bot] = (vol[bot] ?? []).filter((k) => !relaxed.includes(k)); log(`바뀌는 글에서 뺌 ${relaxed.length}개(오래 안 바뀐 큰 글 — 다음부터 제자리)`); }
