@@ -38,7 +38,7 @@ export async function renderSettingsTab(ctx, { reuse = false } = {}) {
   const card = (title, ...rows) => h("section", { class: "rb-card bordered rb-scard" }, title ? h("span", { class: "h" }, title) : null, ...rows);
 
   const layoutSeg = segmented([["left", "◧ 왼쪽"], ["top", "⬒ 위쪽"]], ctx.prefs.ui?.theme?.layout === "top" ? "top" : "left", (v) => ctx.setLayout(v), "메뉴 위치");
-  const cacheSeg = h("span"); ctx.hub?.cacheAnswer?.().then((v) => replace(cacheSeg, segmented([["on", "보내기"], ["off", "보내지 않기"]], v === "on" ? "on" : "off", (x) => ctx.hub.setCacheStats(x === "on").then(() => ctx.toast(x === "on" ? "지금부터의 캐시 통계를 보내요. 고마워요!" : "캐시 통계를 보내지 않아요"), (e) => ctx.toast(String(e?.message ?? e), { error: true })), "캐시 통계 보내기"))).catch(() => {});
+  const cacheSeg = h("span"); ctx.hub?.cacheAnswer?.().then((v) => replace(cacheSeg, segmented([["on", "보내기"], ["off", "보내지 않기"]], v === "on" ? "on" : "off", (x) => ctx.hub.setCacheStats(x === "on").then(() => ctx.toast(x === "on" ? "캐시 통계를 보내요. 고마워요!" : "캐시 통계를 보내지 않아요"), (e) => ctx.toast(String(e?.message ?? e), { error: true })), "캐시 통계 보내기"))).catch(() => {});
   const main = h(
     "div",
     { class: "rb-mem2-main" },
