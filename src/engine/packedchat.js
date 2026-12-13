@@ -3,11 +3,13 @@
 const sq = (t) => String(t ?? "").replace(/\s+/g, "");
 export function packedChat(list, chat, { min = 3, look = 12 } = {}) {
   const msgs = (Array.isArray(chat?.message) ? chat.message : []).slice(0, -1).slice(-look); if (msgs.length < min) return 0;
-  const marks = msgs.map((m) => String(m?.data ?? "").split("\n").map(sq).filter((l) => l.length >= 15).slice(0, 4).map((l) => l.slice(0, 40))).filter((l) => l.length); if (marks.length < min) return 0;
+  const marks = msgs.map((m) => Object.assign(String(m?.data ?? "").split("\n").map(sq).filter((l) => l.length >= 15).slice(0, 4).map((l) => l.slice(0, 40)), { id: m?.chatId })).filter((l) => l.length); if (marks.length < min) return 0;
+  // 12-13 신고 #171·#173: 응답마다 되풀이되는 줄(장소·상태창 등) 때문에 칸이 따로 나간 대화도 합쳐졌다고 나왔다 → 자기 칸이 따로 있는 말은 세지 않는다
+  const own = new Set((Array.isArray(list) ? list : []).map((c) => c?.memo).filter(Boolean));
   let best = 0;
   for (const c of Array.isArray(list) ? list : []) {
     if ((c?.role !== "assistant" && c?.role !== "user") || typeof c.content !== "string" || c.content.startsWith("[System · Dusk]") || c.content.startsWith("[Dusk")) continue;
-    const t = sq(c.content); let n = 0; for (const ls of marks) if (ls.some((l) => t.includes(l))) n++;
+    const t = sq(c.content); let n = 0; for (const ls of marks) if ((!ls.id || ls.id === c.memo || !own.has(ls.id)) && ls.some((l) => t.includes(l))) n++;
     if (n > best) best = n;
   }
   return best >= min ? best : 0;

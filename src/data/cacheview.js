@@ -14,11 +14,13 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   let recs = [], pending = null, timer = null, saving = null, on = false, show = true, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set();
   const save = () => { clearTimeout(saving); saving = setTimeout(() => { Promise.resolve(api.pluginStorage.setItem(CACHE_LOG_KEY, JSON.stringify({ v: 1, recs }))).catch((e) => log("캐시 기록 저장 실패", e?.message ?? e)); }, 600); };
   const sleep = (ms) => new Promise((r) => { const t = setTimeout(() => { waits.delete(t); r(); }, ms); waits.add(t); });
-  function sent({ key, sentAt, n, dropped = 0, moved = false, forcedOff = false, fallback = 0, wikiKept = false, newVol = 0, volN = 0, needle = "", append = null }) {
+  function sent({ key, sentAt, n, dropped = 0, moved = false, forcedOff = false, fallback = 0, wikiKept = false, newVol = 0, volN = 0, needle = "", append = null, prevAt = 0 }) {
     // 신고 #67·#68: 앱이 다시 켜진 뒤(모바일에서 탭이 다시 로드됨)엔 메모리 기록이 없어 간격을 몰랐다 → 저장된 마지막 기록의 시각으로
     const p = prev.get(key) ?? (() => { const l = recs.filter((x) => x.key === key).at(-1); return l ? { sentAt: l.at, dropped, saved: true } : null; })(); prev.set(key, { sentAt, dropped });
+    // 12-13 신고 #173: 토큰을 못 읽은 채 앱이 꺼진 턴은 기록이 없어, 실제 간격 149분을 332분이라고 했다 → 캐시 맞춤이 저장한 마지막 요청 시각이 더 새것이면 그것으로
+    const before = Math.max(p?.sentAt ?? 0, prevAt < sentAt ? prevAt : 0);
     clearTimeout(timer);
-    pending = { id: `${sentAt.toString(36)}${Math.random().toString(36).slice(2, 6)}`, key, at: sentAt, n, moved, forcedOff, fallback, wikiKept, newVol, volN, needle, append, gap: p ? sentAt - p.sentAt : 0, trim: !!p && dropped > p.dropped, head: "", started: false };
+    pending = { id: `${sentAt.toString(36)}${Math.random().toString(36).slice(2, 6)}`, key, at: sentAt, n, moved, forcedOff, fallback, wikiKept, newVol, volN, needle, append, gap: before ? sentAt - before : 0, trim: !!p && dropped > p.dropped, head: "", started: false };
   }
   async function finish(p) {
     for (const ms of retry) {
@@ -155,7 +157,7 @@ export function cacheDiagOf(r, d) {
   if (!r) return null;
   const pct = r.input > 0 ? Math.round((r.cached / r.input) * 100) : null, b = d?.brk, l = b?.line;
   return { at: r.at, n: r.n, model: String(r.model ?? "").slice(0, 60), input: r.input, cached: r.cached, pct, gap: r.gap, trim: !!r.trim, moved: !!r.moved, off: !!r.off, unread: !!r.unread, ...(r.why ? { why: String(r.why).slice(0, 80) } : {}),
-    ...(r.append ? { append: { on: !!r.append.on, reset: !!r.append.reset, why: String(r.append.why ?? "").slice(0, 60), blocks: r.append.blocks ?? 0, ...(r.append.postStuck ? { postStuck: r.append.postStuck } : {}), ...(r.append.packed ? { packed: r.append.packed } : {}), ...(r.append.revive ? { revive: r.append.revive } : {}), ...(r.append.reviveDrop ? { reviveDrop: r.append.reviveDrop } : {}), ...(r.append.reviveAi ? { reviveAi: r.append.reviveAi } : {}), ...(Array.isArray(r.append.left) ? { left: r.append.left.slice(0, 16).map((x) => String(x).slice(0, 16)) } : {}) } } : {}),
+    ...(r.append ? { append: { on: !!r.append.on, reset: !!r.append.reset, why: String(r.append.why ?? "").slice(0, 60), blocks: r.append.blocks ?? 0, ...(r.append.postStuck ? { postStuck: r.append.postStuck } : {}), ...(r.append.packed ? { packed: r.append.packed } : {}), ...(r.append.roleBack ? { roleBack: r.append.roleBack } : {}), ...(r.append.revive ? { revive: r.append.revive } : {}), ...(r.append.reviveDrop ? { reviveDrop: r.append.reviveDrop } : {}), ...(r.append.reviveAi ? { reviveAi: r.append.reviveAi } : {}), ...(Array.isArray(r.append.left) ? { left: r.append.left.slice(0, 16).map((x) => String(x).slice(0, 16)) } : {}) } } : {}),
     ...(r.pdf ? { pdf: 1 } : r.pdfOff ? { pdfOff: String(r.pdfOff).slice(0, 60) } : {}),
     ...(d?.diff ? { diff: { ratio: Math.round((d.diff.ratio ?? 0) * 100), sysSame: d.diff.sysSame, cfgSame: d.diff.cfgSame, msgs: d.diff.msgs, where: d.diff.where ?? "" } } : {}),
     ...(d?.hoist && r.input > 0 ? { hoist: { tok: Math.round((d.hoist.tokRatio ?? 0) * r.input), where: String(d.hoist.where ?? "").slice(0, 40), kind: String(d.hoist.kind ?? "").slice(0, 30) } } : {}),   // 12-12 #161: 업체가 system을 앞으로 모은다면 같은 토큰(캐시 값과 비교해 모으는지 가린다)

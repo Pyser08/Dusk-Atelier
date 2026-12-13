@@ -31,8 +31,9 @@ export function keepSent(messages, sent, { recent = Infinity } = {}) {   // 12-0
   return { messages: kept ? out : list, kept, keys };
 }
 
-// 실제로 보낸 요청에서 채팅 메시지 글을 기억한다(최근 keep개)
-export function recordSent(messages, sent, { keep = 400, prune = true } = {}) {
+// 실제로 보낸 요청에서 채팅 메시지 글을 기억한다. 12-13 신고 #171·#175: 최근 400개만 기억했더니, 대화가 400개를 넘는 채팅은 매 턴 가장 오래된 두 개가 기록에서 빠져
+// 되살리던 글이 원래 글로 돌아가고, 요청 맨 앞쪽부터 깨졌다(그 뒤 매 턴 0%) → 개수로 자르지 않는다. 지금 대화에 없는 글은 아래 prune이 뺀다
+export function recordSent(messages, sent, { keep = Infinity, prune = true } = {}) {
   const chats = (Array.isArray(messages) ? messages : []).filter(isChat);
   if (prune && chats.length) { const now = new Set(chats.map((m) => m.memo)); for (const k of [...sent.keys()]) if (!now.has(k)) sent.delete(k); }   // 지금 대화에 없는 메시지(지움·옛 대화 빼기)
   for (const m of chats) { sent.delete(m.memo); sent.set(m.memo, m.content); }

@@ -1,0 +1,38 @@
+// 긴 채팅·대화를 system으로 보내는 프리셋의 캐시 시뮬(12-13 신고 #171·#174·#175). 실제 캐시 맞춤(data/gemtail)을 여러 턴 돌려 직전 요청이 이번 요청 앞부분으로 얼마나 남는지 본다.
+// 사용: node tools/sim/long-chat.mjs <trim|system|system-all|plain> [처음 메시지 수] [턴 수]   RELOAD=새로고침할 턴 · BIG=응답 글 배수 · V=1(턴마다 출력)
+// trim: 지난 내 말 끝의 15자를 떼는 정규식 · system: 최근 RANGE개를 뺀 나머지 대신 최근 쪽만 system(리스 sendChatAsSystem, memo 지워짐)
+import { createGemTail } from "../../src/data/gemtail.js";
+import { insertBlock, HEADER } from "../../src/engine/memoryinject.js";
+export async function run({ mode = "trim", start = 380, turns = 30, reload = 0, big = 1, range = 10, memo = false } = {}) {
+  const kv = new Map(); let t = 1e12;
+  const api = { requestPluginPermission: async () => true, getFetchLogs: async () => [], pluginStorage: { getItem: async (k) => kv.get(k) ?? null, setItem: async (k, v) => { kv.set(k, v); } }, getDatabase: async () => ({}) };
+  let g = createGemTail(api, { now: () => t }); const chat = []; const rows = [];
+  const add = (role, id, data) => chat.push({ role, chatId: id, data, ...(role === "char" ? { generationInfo: { model: "gemini-4-neon" } } : {}) });
+  add("char", "a0", "첫 인사 장면이다. ".repeat(10));
+  const SUF = "\n<n>123456</n>.";   // 15자
+  const cell = (m, last) => { const u = m.role === "user"; const body = mode === "trim" && u ? (last ? m.data + SUF : m.data) : m.data; return { role: u ? "user" : "assistant", content: body, memo: m.chatId }; };
+  const sysz = (c) => ({ role: "system", content: `${c.role}: ${c.content}`, ...(memo ? { memo: c.memo } : {}) });
+  let prev = null, n = 0;
+  const total = Math.floor(start / 2) + turns;
+  for (let k = 1; k <= total; k++) {
+    add("user", "u" + k, `내 말 ${k}: 그녀에게 다가가 오늘은 무슨 일이 있었는지 천천히 물어본다. 그리고 ${k}번째 이야기를 꺼낸다`);
+    let cells = chat.map((m, i) => cell(m, i === chat.length - 1));
+    const head = [{ role: "system", content: "PRESET 시스템 프롬프트 ".repeat(200) }];
+    let req;
+    if (mode === "system") { const last = cells.at(-1), past = cells.slice(0, -1); req = [...head, { role: "user", content: "<Immediate>" }, ...past.slice(0, -range), ...past.slice(-range).map(sysz), { role: "user", content: "</Immediate>\n\n---\n위 대화를 잇는다." }, last]; }
+    else if (mode === "system-old") { const last = cells.at(-1), past = cells.slice(0, -1); req = [...head, { role: "user", content: "<Immediate>" }, ...past.slice(0, -range).map(sysz), ...past.slice(-range), { role: "user", content: "</Immediate>\n\n---\n위 대화를 잇는다." }, last]; }
+    else if (mode === "system-all") { const last = cells.at(-1), past = cells.slice(0, -1); req = [...head, { role: "user", content: "<Immediate>" }, ...past.map(sysz), { role: "user", content: "</Immediate>\n\n---\n위 대화를 잇는다." }, last]; }
+    else req = [...head, ...cells];
+    req = insertBlock(req, `${HEADER}\n- 미나: 기록 ${k}\n` + Array.from({ length: 60 }, (_, i) => `- 사실 ${i}: ${i < 55 ? "그대로인 기억 줄" : `바뀐 기억 ${k}`}`).join("\n"), "end");
+    if (reload && k === Math.floor(start / 2) + reload) { await new Promise((r) => setTimeout(r, 1000)); g = createGemTail(api, { now: () => t }); }
+    const out = await g.apply(req, { message: chat }, "c|t", { append: true }); t += 60e3;
+    const v = out.map((m) => `${m.role}\u0001${m.content}`);
+    if (prev) { let i = 0; while (i < prev.length && prev[i] === v[i]) i++; const rest = prev.slice(i).reduce((a, s) => a + s.length, 0);
+      if (k > start / 2) { rows.push({ k, chats: chat.length, at: i, rest, hit: rest <= 2050, len: v.join("").length, why: g.why?.("c|t") }); if (process.env.V) console.log(k, "말", chat.length, "깨진 칸", i, "/", prev.length, "남은 글", rest, JSON.stringify((v[i] ?? "").slice(0, 60))); } }
+    prev = v; n++;
+    add("char", "a" + k, `응답 ${k}: ` + `그녀는 ${k}번째로 대답했다. `.repeat(40 * big));
+  }
+  await new Promise((r) => setTimeout(r, 900));
+  return { rows, hit: rows.filter((r) => r.hit).length, total: rows.length, saved: String(kv.get("dusk-cache-ledger") ?? "").length };
+}
+if (process.argv[1]?.endsWith("long-chat.mjs")) { const r = await run({ mode: process.argv[2] || "trim", start: Number(process.argv[3] || 380), turns: Number(process.argv[4] || 30), reload: Number(process.env.RELOAD || 0), big: Number(process.env.BIG || 1), memo: !!process.env.MEMO, range: Number(process.env.RANGE || 10) }); console.log(`${process.argv[2] || "trim"}: 캐시될 수 있는 턴 ${r.hit}/${r.total} · 저장 ${r.saved}자 · 마지막 입력 ${r.rows.at(-1)?.len}자`); }

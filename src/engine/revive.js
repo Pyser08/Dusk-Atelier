@@ -5,7 +5,8 @@
 import { dropOnly, DROP_MAX } from "./keepsent.js";
 // 12-12 사용자 결정: 전부 되살리지 않고, 프롬프트가 빼거나 바꾸려는 글이 BATCH개 모이면 한꺼번에 그대로 적용한다({{lastmessageid}}-N처럼 매 턴 움직이는 경계를 묶음 경계로 바꾸는 효과).
 // 10개는 너무 자주 깨지고 30·40개는 20개보다 뚜렷이 낫지 않았다(80턴 시뮬)
-export const BATCH = 20, REVIVE_RUN = 2, KNOWN_HIT = 0.6, KNOWN_STAY = 0.3, MIN_LINES = 8, HELD_MAX = 400, HELD_CHARS = 200000;
+export const BATCH = 20, REVIVE_RUN = 2, KNOWN_HIT = 0.6, KNOWN_STAY = 0.3, MIN_LINES = 8, HELD_MAX = 20000,   // 12-13 #171: 400개를 넘는 채팅에서 매 턴 오래된 기록이 빠져 그 자리부터 깨졌다. 채팅에 없는 글은 holdSent가 따로 뺀다
+  HELD_CHARS = 200000;
 const hash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const rawOf = (m) => { const t = String(m?.data ?? ""); return `${t.length}:${hash(t)}`; };
 const isCell = (m) => (m?.role === "user" || m?.role === "assistant") && typeof m.memo === "string" && m.memo !== "" && m.memo !== "dusk-lore" && typeof m.content === "string";

@@ -98,9 +98,9 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   let reset = false, why = "";
   const past = L.order.filter((k) => k !== cur);
   const firstSame = L.first === chats[0] || (L.firstT && L.firstT === (chatMsgs[0] ? textKey(chatMsgs[0]) : null));
-  let lost = past.find((k) => !found(k));
+  let lost = past.find((k) => !found(k)), dropped = 0;
   // 12-09: 지난 대화를 지운 경우(끝이든 중간이든) — 첫 대화가 같으면 못 찾는 말의 기록만 버리고 이어 간다(예전엔 통째로 새로 시작해 맨 앞 블럭부터 다시 깔려 그 턴 40%)
-  if (lost && firstSame) { const gone = past.filter((k) => !found(k)); for (const k of gone) { L.blocks.delete(k); L.cells.delete(k); L.post.delete(k); L.byText.delete(k); } L.order = L.order.filter((k) => !gone.includes(k)); lost = undefined; }
+  if (lost && firstSame) { const gone = past.filter((k) => !found(k)); dropped = gone.filter((k) => L.blocks.get(k) || L.cells.has(k) || L.post.has(k)).length; for (const k of gone) { L.blocks.delete(k); L.cells.delete(k); L.post.delete(k); L.byText.delete(k); } L.order = L.order.filter((k) => !gone.includes(k)); lost = undefined; }
   if (!firstSame || lost) { reset = L.order.length > 0; why = reset ? (!firstSame ? "첫 대화가 바뀜" : "지난 턴 말을 못 찾음") : ""; clear(L, chats[0], chatMsgs[0] ? textKey(chatMsgs[0]) : null); }
   else if (alias.size) {   // memo만 바뀐 경우: 기록을 새 키로
     L.order = L.order.map((k) => alias.get(k) ?? k);
@@ -121,6 +121,7 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   const grown = () => { const past = [...L.blocks].filter(([k, v]) => k !== cur && v).map(([, v]) => v.length); return past.length ? size() - past[0] + text.length : 0; };
   const overBlocks = grown() > L.maxChars, overCells = cellsOver();
   if ((overBlocks || overCells) && L.order.length) { reset = true; why = overBlocks ? "쌓인 기억 글이 한도를 넘음" : "쌓인 로어북 글이 한도를 넘음"; clear(L, chats[0], textKey(chatMsgs[0])); text = freshText(tails, seen()); L.byText.set(cur, textKey(list[lu])); }
+  if (!reset && dropped) why = `지난 턴 말 ${dropped}개를 요청에서 못 찾아 그 턴 글을 뺌`;   // 12-13 신고 #174: 예전엔 아무 이유도 안 남았다
   const block = text ? ([...L.blocks].some(([k, v]) => k !== cur && v) ? LEDGER_SHORT : LEDGER_HEAD) + text : "";
   if (!L.blocks.has(cur)) L.order.push(cur);
   L.blocks.set(cur, block);
