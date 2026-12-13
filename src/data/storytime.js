@@ -1,5 +1,6 @@
 // 이야기 시간 훅 (v1.6.8). 장기기억을 켜든 끄든 독립으로 동작하고, 설정에서 켜고 끈다. 기본 꺼짐.
 // 값은 채팅별로 저장한다(dusk.storytime.<봇>.<채팅>). 장기기억 주입도 같은 값을 읽는다.
+import { createSideCheck } from "./sidecheck.js";
 import { latestStoryState, insertTime, emptyState } from "../engine/storytime.js";
 
 export const STORY_TIME_KEY = "dusk.ui.storyTime";
@@ -12,9 +13,11 @@ export function createStoryTime(api, { log = (...a) => console.log("[Dusk 시간
   const read = async (chaId, chatId) => { try { const r = await api.pluginStorage.getItem(stateKey(chaId, chatId)); const v = typeof r === "string" ? JSON.parse(r) : r; return v && typeof v === "object" ? { ...emptyState(), ...v } : null; } catch { return null; } };
   // 장기기억이 쓰는 지금 값 (꺼져 있거나 값이 없으면 null)
   async function current(chaId, chatId) { if (!on) return null; const s = await read(chaId, chatId); return s && (s.date || s.time || s.place) ? s : null; }
+  const isSide = createSideCheck(api);
   async function beforeRequest(messages, type) {
     try {
       if (!on || (type && type !== "model")) return messages;
+      if (await isSide(messages, type)) return messages;
       const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex();
       if (!(ci >= 0) || !(ti >= 0)) return messages;
       const [character, chat] = [await api.getCharacterFromIndex(ci), await api.getChatFromIndex(ci, ti)];

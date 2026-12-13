@@ -2,6 +2,7 @@
 // 봇마다 리스 페르소나 하나를 정해 두면, 그 봇의 채팅 중 페르소나가 연결되지 않은 채팅의 요청 사본에
 // 그 페르소나 설명을 넣는다. 설명은 요청 때마다 리스 페르소나에서 읽으므로 페르소나를 고치면 바로 따라간다(자동 갱신).
 // 저장된 채팅·봇·페르소나는 바꾸지 않는다(HOST-COMPAT 4). 이름표·이미지는 그대로.
+import { createSideCheck } from "./sidecheck.js";
 export var BOTDEF_KEY = "dusk.personaBotDefaults";
 export var MARK = "[Dusk · bot default persona]";
 
@@ -49,9 +50,11 @@ export function createBotDefaults(api, { log = (...a) => console.log("[Dusk Atel
     if (i === db?.selectedPersona) return "";   // 이미 전역 페르소나로 쓰는 중이면 겹쳐 넣지 않는다
     return String(list[i].personaPrompt ?? "").trim();
   }
+  const isSide = createSideCheck(api);
   async function beforeRequest(messages, type) {
     try {
       if (type && type !== "model") return messages;
+      if (await isSide(messages, type)) return messages;
       // 코어의 봇 맞춤 페르소나(data/personafit.js)가 훅을 걸었으면 같은 할당을 그쪽이 맡는다(두 번 넣지 않게)
       if (globalThis.__duskPersonaFit?.isHooked?.()) return injectBlock(messages, "");
       if (!Object.keys(map).length) return injectBlock(messages, "");

@@ -1,3 +1,4 @@
+import { quietMemory } from "./data/quietmemory.js";
 import { createFabHub } from "./data/fabhub.js";
 import { createPersonaFit, loadFabPersonaOn, FAB_PERSONA_KEY } from "./data/personafit.js";
 import { openPersonaFit } from "./ui/screens/personafit.js";
@@ -332,7 +333,7 @@ async function start() {
   const unloadCleaner = createUnloadCleaner(api, { docOf: () => fabHub.docNow?.() });
   if (typeof api.onUnload === "function") { try { await api.onUnload(() => Promise.all([fabHub.killNow?.().catch?.(() => {}), unloadCleaner.clean(),   // 신고 #99: 막대는 들고 있는 요소로 먼저(문서 질의 없이)
  import("./data/stealth-apply.js").then((m) => m.suspendStealth(api)).catch(() => false)])); } catch { /* 예전 호스트 */ } }
-  const addons = createAddons(api, { core: VERSION, onPendingRestart: askRefresh, onNewAddons: newAddons, ctx: { ext: app.ctx.ext, app: app.ctx, toast: (t, o) => { app.ctx.toast?.(t, o); }, openDusk: async (tab) => { await app.open(tab ? { tab } : undefined).catch(() => {}); } } });   // 반환값 없음: 애드온 콜백이 그대로 돌려주면 호스트로 복제가 안 돼요
+  const addons = createAddons(api, { core: VERSION, onPendingRestart: askRefresh, onNewAddons: newAddons, ...quietMemory(api, { memory: mem, toast: (t) => app.ctx.toast?.(t, { seconds: 10 }) }), ctx: { ext: app.ctx.ext, app: app.ctx, toast: (t, o) => { app.ctx.toast?.(t, o); }, openDusk: async (tab) => { await app.open(tab ? { tab } : undefined).catch(() => {}); } } });   // 반환값 없음: 애드온 콜백이 그대로 돌려주면 호스트로 복제가 안 돼요
   app.ctx.addons = addons;
   // Dusk 허브(2.2.46): 익명 사용 통계(하루 한 번, 끌 수 있음)와 버그 신고. 서버 주소는 data/hub.js의 HUB_URL
   const hub = createHub(api, { version: VERSION, addons });

@@ -3,6 +3,7 @@
 // · 응답(output): 응답 앞부분 열쇠를 붙여 저장, 첫 글자·마지막 글자 시각으로 시간을 잰다
 // · 화면(display): 열쇠가 맞는 응답 아래에 접는 블록을 붙인다 (저장된 채팅은 건드리지 않음)
 // RisuBard(bardWiki 있음)에서는 쓰지 않는다. 훅 안에서는 오래 기다리지 않는다(HOST-COMPAT 3-3).
+import { createSideCheck } from "./sidecheck.js";
 import { createBoxPlacer } from "./boxplace.js";
 import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
 import { quietWait } from "../engine/turndone.js";
@@ -171,13 +172,14 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
     clearTimeout(ui.hide); ui.hide = setTimeout(chipRemove, 9e3);
   }
   // ── 훅 ──
+  const isSide = createSideCheck(api);
   async function beforeRequest(messages, type) {
     try {
       if (!supported() || (!diceShow && !callShow && !cacheAlert && !layout)) return messages;
-      const aux = !!type && type !== "model";
+      const side = await isSide(messages, type), aux = side || (!!type && type !== "model");   // 12-14 모듈이 부른 메인 모델 요청은 보조 호출로 센다(본 응답 기록·캐시 비교를 덮지 않게)
       if (bard()) { if (diceShow && !aux) pending = { at: now(), startAt: now(), aux: false, model: "", inTok: 0, firstAt: 0, lastAt: 0 }; return messages; }
       const prompt = (Array.isArray(messages) ? messages : []).map((m) => textOf(m?.content)).join("\n");
-      const rec = { at: now(), startAt: now(), aux, model: await modelName(aux), inTok: estimateTokens(prompt), firstAt: 0, lastAt: 0, needle: aux ? "" : needleOf(messages) }; if (!aux) { rec.gap = lastMainAt ? now() - lastMainAt : 0; lastMainAt = now(); }   // 신고 #118: 캐시 식음 표시   // 신고 #99: 메인 요청을 요청 기록에서 '이번 사용자 말이 든 요청'으로 가려낸다
+      const rec = { at: now(), startAt: now(), aux, model: await modelName(aux && !side), inTok: estimateTokens(prompt), firstAt: 0, lastAt: 0, needle: aux ? "" : needleOf(messages) }; if (!aux) { rec.gap = lastMainAt ? now() - lastMainAt : 0; lastMainAt = now(); }   // 신고 #118: 캐시 식음 표시   // 신고 #99: 메인 요청을 요청 기록에서 '이번 사용자 말이 든 요청'으로 가려낸다
       // 2.2.6 리스 자체 Gemini 연결: 요청 본문은 못 바꾸지만 순서는 바꿀 수 있다 → 바뀌는 블록을 마지막 사용자 말 뒤로(자동 캐시 앞부분 지키기). 이 훅은 늘 맨 뒤라 다른 Dusk 블록이 다 들어온 뒤다.
       // 신고 #80: 리스 설정의 모델 이름은 플러그인이 못 읽어 늘 빈 값이었다 → 재배치가 한 번도 안 켜짐. 요청 기록으로 알아낸 지난 메인 모델 이름도 쓴다
       const mdl = rec.model || (aux ? "" : lastMain());

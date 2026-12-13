@@ -3,6 +3,7 @@
 //   (리스 버전에 따라 이 훅이 없으면 출력 때 키·Dusk 규칙으로 추정한다)
 // · 응답이 나오면(output): 응답 앞부분을 열쇠로 기록에 붙여 저장한다
 // · 화면에 그릴 때(display): 열쇠가 맞는 응답 아래에 '📖 로어북 N개' 접는 버튼을 붙인다 (저장된 채팅은 건드리지 않음)
+import { createSideCheck } from "./sidecheck.js";
 import { createBoxPlacer } from "./boxplace.js";
 import { primaryUserName } from "./usernames.js";
 import { detectInPrompt, estimateUsed, headKey, tailKey, midKey, loreButtonHtml, matchRecord } from '../engine/lorelog.js';
@@ -80,9 +81,11 @@ export function createLoreLog(api, { loreRuntime, above = null, quietMs = 1500, 
   const duskFired = () => Object.fromEntries((loreRuntime?.lastFired ?? []).map((x) => [x.name, x.why]));
 
   // 요청 직전: 프롬프트를 보고 기록을 만든다. 메시지는 그대로 돌려준다
+  const isSide = createSideCheck(api);
   async function beforeRequest(messages, type) {
     try {
       if (type && type !== "model") return messages;
+      if (await isSide(messages, type)) return messages;
       if ((await conf()).log === false) return messages;
       const g = await gather();
       if (!g) return messages;

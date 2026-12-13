@@ -1,6 +1,7 @@
 // 봇 맞춤 페르소나 실행부(코어): 저장·요청 훅·AI로 맞추기. 순수 계산은 engine/personafit.js.
 // 봇 할당은 페르소나 공방의 '이 봇 기본 페르소나'(data/personabotdef.js, dusk.personaBotDefaults)와 같은 저장값을 쓴다.
 // 이 훅이 켜져 있으면 personabotdef의 훅은 넣지 않고 물러난다(같은 설명이 두 번 들어가지 않게).
+import { createSideCheck } from "./sidecheck.js";
 import { loadBotDefaults, saveBotDefaults } from "./personabotdef.js";
 import { planFit, personaVariants, swapPersona, nameNote, textHash, botBrief, fitPrompt, readSamples, readOne } from "../engine/personafit.js";
 import { runAITask } from "../engine/runai.js";
@@ -38,9 +39,11 @@ export function createPersonaFit(api, { log = (...a) => console.log("[Dusk Ateli
   const anyData = () => Object.keys(bots).length > 0 || Object.keys(assigns).length > 0;
   async function reload() { [bots, assigns] = await Promise.all([loadFits(api), loadBotDefaults(api)]); return anyData(); }
 
+  const isSide = createSideCheck(api);
   async function beforeRequest(messages, type) {
     try {
       if (type && type !== "model") return messages;
+      if (await isSide(messages, type)) return messages;
       await reload();
       if (!anyData()) return swapPersona(messages, {}).messages;
       const cur = await current();

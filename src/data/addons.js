@@ -83,7 +83,7 @@ export async function importCode(code, id = "addon") {
 }
 
 
-export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onNewAddons = null, timers = globalThis, fetcher = fetchText, importer = importCode, moduleText = importModuleText, hasher = sha256, now = () => Date.now(), log = (m) => console.log(`[Dusk Atelier] 애드온: ${m}`) } = {}) {
+export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onNewAddons = null, onPulled = null, onChosen = null, timers = globalThis, fetcher = fetchText, importer = importCode, moduleText = importModuleText, hasher = sha256, now = () => Date.now(), log = (m) => console.log(`[Dusk Atelier] 애드온: ${m}`) } = {}) {
   let storeP = null;
   const S = () => (storeP ??= storeOf(api));
   // 값은 문자열로만 저장한다(호스트마다 객체 저장 방식이 달라서)
@@ -291,7 +291,9 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
   async function takeNotes() { const list = await readNotes(); if (list.length) await store.setItem(NOTES_KEY, "[]").catch(() => {}); return list; }
 
   // 받기·업데이트 한 개. 훅이 있는 애드온 업데이트는 다음 시작부터(applyNow:false).
-  async function install(id, { applyNow, withRequires = true } = {}) {
+  // 12-14 onPulled(id, by): 사용자가 고르지 않았는데 by가 필요해서 켜진 애드온. onChosen(id): 사용자가 직접 켠 애드온
+  const tell = async (f, ...a) => { try { await f?.(...a); } catch (e) { log(`켜짐 알림 실패 ${e?.message ?? e}`); } };
+  async function install(id, { applyNow, withRequires = true, chosen = [id] } = {}) {
     const list = manifest ?? await loadManifest();
     let a = list.find((x) => x.id === id);
     if (!a) throw new Error("목록에 없는 애드온이에요");
@@ -302,8 +304,9 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
       if (missing.length) throw new Error(`필요한 애드온(${missing.join(", ")})이 목록에 없어요`);
       const have = await getIndex();
       for (const r of order.filter((x) => x !== id)) {
-        if (!have[r]) await installOne(r, { withRequires: false });
-        else if (have[r].on === false) await setOn(r, true);
+        if (have[r] && have[r].on !== false) continue;
+        if (!have[r]) await installOne(r, { withRequires: false }); else await setOn(r, true, { quiet: true });
+        if (!chosen.includes(r)) await tell(onPulled, r, id);
       }
     }
     if (!fitsCore(a, core)) throw new Error(`Dusk v${a.minCore} 이상이 필요해요`);
@@ -346,18 +349,19 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
     return inflight.get(id);
   }
   async function installMany(ids) {
-    return Promise.all([...new Set(ids)].map((id) => installOne(id).then(() => ({ id, ok: true }), (e) => ({ id, ok: false, error: String(e?.message ?? e) }))));
+    return Promise.all([...new Set(ids)].map((id) => installOne(id, { chosen: ids }).then(() => ({ id, ok: true }), (e) => ({ id, ok: false, error: String(e?.message ?? e) }))));
   }
 
-  async function setOn(id, on) {
+  async function setOn(id, on, { quiet = false } = {}) {
     const idx = await getIndex();
     if (!idx[id]) return;
     // 켜기: 필요 애드온도 켠다 / 끄기: 이 애드온이 필요한 애드온도 끈다
-    if (on) for (const r of idx[id].requires ?? []) if (idx[r] && idx[r].on === false) await setOn(r, true);
+    if (on) for (const r of idx[id].requires ?? []) if (idx[r] && idx[r].on === false) { await setOn(r, true, { quiet: true }); await tell(onPulled, r, id); }
     if (!on) for (const [other, v] of Object.entries(idx)) if (other !== id && v.on !== false && (v.requires ?? []).includes(id)) await setOn(other, false);
     idx[id] = { ...idx[id], on, error: undefined };
     await setIndex(idx, [id]);
     if (on) await start(id, await codeOf(id), idx[id].version); else await stop(id);
+    if (on && !quiet) await tell(onChosen, id);
     emit();
   }
 
