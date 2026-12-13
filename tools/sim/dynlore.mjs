@@ -8,7 +8,7 @@ const rng = (s) => () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffff
 // {{#if {{equal::{{getvar::X}}::v}}}} … {{/if}} 와 변수·이름만 푼다
 export function cbs(t, vars) { let s = String(t).replace(/^@@.*\n?/gm, "").replace(/\{\{getvar:{1,2}([^{}:]+)\}\}/g, (_, k) => vars[k] ?? "null").replace(/\{\{user\}\}/g, "유리아").replace(/\{\{equal::([^{}]*?)::([^{}]*?)\}\}/g, (_, a, b) => (a === b ? "1" : "0"));
   for (let p = ""; p !== s;) { p = s; s = s.replace(/\{\{#if ([^{}]*)\}\}((?:(?!\{\{#if)[\s\S])*?)\{\{\/if\}\}/g, (_, c, b) => (c.trim() === "1" ? b : "")); } return s.trim(); }
-export async function run({ lore, vars, turns = 40, merged = false, fit = true, model = "gemini-4-pro", hoist = false, churn = 0.5, inject = {}, presetLen = 6000, seed = 7, plain = false }) {
+export async function run({ lore, vars, turns = 40, merged = false, fit = true, model = "gemini-4-pro", hoist = false, churn = 0.5, inject = {}, presetLen = 6000, seed = 7, plain = false, edit = null }) {
   const R = rng(seed), kv = new Map(fit ? [] : [["dusk-cache-fit", "off"]]), logs = [], realNow = Date.now; let now = 1.8e12; Date.now = () => now; const L0 = console.log; console.log = () => {};
   try {
     const real = lore.filter((l) => l.content?.trim() && l.mode !== "folder" && !String(l.key).includes("folder") && (l.alwaysActive || String(l.key).trim()));
@@ -26,8 +26,10 @@ export async function run({ lore, vars, turns = 40, merged = false, fit = true, 
       const main = [], post = []; for (const l of on) { const t = cbs(l.content, vars); if (!t) continue; (/^@@depth 0/m.test(l.content) ? post : main).push({ role: "system", content: t }); }
       const keyed = on.filter((l) => !l.alwaysActive);
       let front = [{ role: "system", content: preset }, { role: "system", content: "봇 설명 " + "설정 문장이 이어진다. ".repeat(120) }, ...main];
-      if (merged) front = [{ role: "system", content: front.map((m) => m.content).join("\n\n") }];
-      const req = [...front, ...chat.message.map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: m.data, memo: m.chatId })), ...(merged ? [{ role: "system", content: post.map((m) => m.content).join("\n\n") }] : post)];
+      let cells = chat.message.map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: m.data, memo: m.chatId })), tail = post;
+      if (edit) { const e = { turn, front, cells, post, char, chat, R }; edit(e); front = e.front; cells = e.cells; tail = e.post; }   // 다른 원인 하나씩 넣기(tools/sim/other-causes.mjs)
+      if (merged) { const z = []; for (const m of front) { const l = z.at(-1); if (l && l.role === "system" && m.role === "system" && l.memo === m.memo) l.content += "\n\n" + m.content; else z.push({ ...m }); } front = z; }
+      const req = [...front, ...cells, ...(merged && tail.every((m) => m.role === "system") ? [{ role: "system", content: tail.map((m) => m.content).join("\n\n") }] : tail)];
       await store.updateFolder("c", "t", (f) => { f.cursor = { at: Math.max(-1, chat.message.length - 2) }; f.people ??= {}; f.people["미나"] = { name: "미나", ctx: "always", records: [{ id: "r", at: 0, kind: "A", text: "미나는 바다를 좋아한다", imp: 3 }] }; f.scenes = Array.from({ length: Math.floor(chat.message.length / 4) }, (_, k) => ({ id: "s" + k, at: k * 4 + 3, sum: `장면 ${k} 요약`, facts: [], who: ["미나"] })); });
       let out = plain ? req : await inj.finalRequest(await api.rep(req, "model"), "model");
       const sysJ = (l) => hoist ? [...l.filter((m) => m.role === "system"), ...l.filter((m) => m.role !== "system")] : l;
