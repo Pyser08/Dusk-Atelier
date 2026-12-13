@@ -94,7 +94,8 @@ function freshText(tails, seen) {
 // 한도(CELL_MAX)에 닿을 때마다 새로 시작했다(시뮬: 턴당 8천 자 로어북 40턴 비용 +39%). Gemini 4는 직전 요청 전체가 이어져야 해서 그대로
 export function appendLedger(messages, L, { cells = true, liftPost = false, fixedFront = true, cellDiff = false } = {}) {
   const src = Array.isArray(messages) ? messages : [];
-  const tails = src.filter(isTail); if (!tails.length || !L) return { messages: src, reset: false };
+  const tails = src.filter(isTail); // 12-14: 이번 턴에 옮길 글이 없어도 지난 턴에 끼워 둔 글이 있으면 그대로 다시 넣는다 — 예전엔 원래 요청을 그대로 보내 그 글이 통째로 빠져, 기억을 끈 채팅에서 그 턴과 다음 턴이 모두 깨졌다
+  if (!L || (!tails.length && ![...L.blocks.values()].some(Boolean) && !L.cells?.size && !L.post?.size)) return { messages: src, reset: false };
   const list = src.filter((m) => !isTail(m) && !isBlock(m));
   const lu = list.findLastIndex((m) => m?.role === "user" && isChat(m)); if (lu < 0) return { messages: src, reset: false };
   const end = list.findLastIndex((m, i) => i < lu && isChat(m)); if (end < 0) return { messages: src, reset: false };

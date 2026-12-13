@@ -459,3 +459,15 @@ test("settle: 동거 인물의 월경 주기 동기화 기록이 그 채팅 폴�
   await h.mem.link.settle(0, 0);
   assert.equal((await h.folder()).extra.cycleSync.yh, "2024-03-20");
 });
+
+test("12-14 모듈이 메인 모델을 부른 요청은 기록이 끝나길 기다리지 않고 그대로 나간다(헌터넷 멈춤)", async () => {
+  let hold = null; const h = harness({ model: { other: async (rec) => (hold && /You are the memory recorder/.test(rec.prompt) ? hold : undefined) } }); await turnOn(h);
+  await h.say("예산 회의를 시작하자", "T1");
+  let free; hold = new Promise((r) => { free = r; });
+  h.chat.message.push({ role: "user", data: "옥상으로 가 보자", chatId: "u9" }, { role: "char", data: SCRIPT.T2.text, chatId: "a9" });
+  h.hooks["c:output"]?.({ characterIndex: 0, chatIndex: 0, messageIndex: 3, chat: structuredClone(h.chat), char: { chaId: "ba", name: "샬레", chats: [h.chat] } }); h.hooks.output?.(SCRIPT.T2.text); await wait(150);
+  const n = h.calls.length, q = [{ role: "user", content: "너는 게시판 글을 만드는 도구다" }, ...h.chat.message.slice(-2).map((x) => ({ role: x.role === "char" ? "assistant" : "user", content: x.data }))], t = Date.now();
+  const out = await h.hooks["r:beforeRequest"](structuredClone(q), "model");
+  assert.deepEqual(out, q); assert.ok(Date.now() - t < 1000, `${Date.now() - t}ms`); assert.ok(h.calls.slice(n).every((c) => c.kind !== "router" && c.kind !== "director"));
+  hold = null; free("scene|옥상|옥상||no"); await h.mem.flow.stop();
+});

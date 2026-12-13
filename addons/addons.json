@@ -139,8 +139,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "31164993f492155ac37d8b64cab42886b99ed165e2276998bb36465494ad0438",
-      "size": 2923584
+      "sha256": "99c5e6890ec2ec560a3c3e1acccc23d2349483071f1d089c527c174e9c364a24",
+      "size": 2926468
     },
     {
       "id": "cache",
@@ -176,8 +176,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/cache.js",
-      "sha256": "6a3fde238a3c86567d5fb95509e59c3ad07190740a20c9a01ca834f7a1517988",
-      "size": 150062
+      "sha256": "817567567775a35b6759e0fa327426c7bac82a562ffe8a32763f6c5ba30ab6df",
+      "size": 150234
     },
     {
       "id": "cards",
@@ -290,8 +290,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/modcompat.js",
-      "sha256": "ebc9c0a53b3f6dafbfdd944f54de63aa92d5e6de6006eb1f0ac41f0400eec8fc",
-      "size": 39690
+      "sha256": "d0e651e9557a0f1625f14476bedd33a578e49ef6a7ecda2699846409ca74fb9c",
+      "size": 41214
     },
     {
       "id": "stealth",
@@ -385,8 +385,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/innerthought.js",
-      "sha256": "b7f342c34153d8d4ebc4453d204f9899f7a1b798ec94a89921f1077527328f9a",
-      "size": 18407
+      "sha256": "d4ca243d51332e6bed300a8e8f609bdbcfe8cce4cc1e8bb9fa02ca290cb22d03",
+      "size": 19947
     }
   ]
 }

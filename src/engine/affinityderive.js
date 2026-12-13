@@ -27,6 +27,16 @@ export function deriveAffinity({ affection = 0, attraction = 0, trust = 0, hosti
   return Math.max(AFF_MIN, Math.min(AFF_MAX, Math.round(v)));
 }
 const sectionText = (doc, slot) => (doc?.sections ?? []).find((s) => s?.provenance?.slotId === slot && (s.provenance?.targetRefs ?? [])[0] === "actor:user")?.body ?? "";
+// 12-14 직접 고친 호감도가 다음 턴에 계산값으로 되돌아가던 문제: 고친 값을 출발점으로 삼아, 그 뒤로는 계산값이 움직인 만큼만 같이 움직인다.
+// 계산할 때마다 변화 기록 한 줄에 계산값(scaledDelta)과 사용자가 준 차이(baseDelta)를 남긴다(저장 형식은 그대로, ref 머리로 알아본다)
+const CALC = "dusk:calc:", REASON = "Dusk 계산: 인간적·이성적 호감·신뢰·친밀도·첫인상";
+function userOffset(m, raw) {
+  const l = m.contributions ?? [], i = l.findLastIndex((c) => String(c.ref).startsWith(CALC)), seen = i >= 0 ? l[i] : null, tail = l.at(-1);
+  if (i >= 0 && i === l.length - 1) return { off: seen.baseDelta, seen };
+  if (String(m.reason ?? "").startsWith("Dusk 계산:")) return { off: 0, seen: { scaledDelta: raw } };   // 예전 판이 계산한 값
+  if (String(tail?.ref ?? "").startsWith("req:manual_metric_")) return { off: m.value - (seen ? seen.scaledDelta : raw), seen: null };
+  return { off: seen?.baseDelta ?? 0, seen: null };   // 기록기가 바꾼 값: 예전처럼 계산값(사용자가 준 차이는 유지)
+}
 // 위키 범위의 호감도를 맞춘다. feelOf(names) → {tags, has} (인물 → 유저, 식은 값 반영), intimOf(title) → 0~10, policy: affinity.score 정책.
 // 반환 { scope, changed: [{title, from, to}] }
 export function syncAffinity(scope, { feelOf, intimOf, policy, now = new Date().toISOString() }) {
@@ -39,11 +49,13 @@ export function syncAffinity(scope, { feelOf, intimOf, policy, now = new Date().
     const fe = feelOf([doc.title, ...(doc.aliases ?? [])]);
     if (!fe?.has) continue;
     const t = fe.tags ?? {};
-    const to = deriveAffinity({ affection: t.affection ?? 0, attraction: t.attraction ?? 0, trust: t.trust ?? 0, hostility: t.hostility ?? 0, fear: t.fear ?? 0, intim: intimOf(doc.title) ?? 0, first: firstTone(sectionText(doc, "affinity.appraisal")) });
-    if (to === m.value) continue;
-    let nm; try { nm = manuallySetMetric(m, to, policy, { reason: "Dusk 계산: 인간적·이성적 호감·신뢰·친밀도·첫인상", now }); } catch { continue; }
+    const raw = deriveAffinity({ affection: t.affection ?? 0, attraction: t.attraction ?? 0, trust: t.trust ?? 0, hostility: t.hostility ?? 0, fear: t.fear ?? 0, intim: intimOf(doc.title) ?? 0, first: firstTone(sectionText(doc, "affinity.appraisal")) });
+    const { off, seen } = userOffset(m, raw), to = Math.max(AFF_MIN, Math.min(AFF_MAX, raw + off));
+    if (to === m.value && seen && (seen.scaledDelta === raw || !off)) continue;
+    let nm; try { nm = manuallySetMetric(m, to, policy, { reason: REASON + (off ? ` (직접 고친 값에서 이어 감 ${off > 0 ? "+" : ""}${off})` : ""), now }); } catch { continue; }
+    nm = { ...nm, contributions: nm.contributions.map((c, i, l) => (i === l.length - 1 ? { ...c, ref: CALC + c.ref, baseDelta: off, scaledDelta: raw } : c)) };
     next = updateWikiDocument(next, doc.id, { type: doc.type, title: doc.title, aliases: doc.aliases, tags: doc.tags, links: doc.links, sections: doc.sections, metrics: doc.metrics.map((x) => (x.id === m.id ? nm : x)) }, { now });
-    changed.push({ title: doc.title, from: m.value, to });
+    if (to !== m.value) changed.push({ title: doc.title, from: m.value, to });
   }
   return { scope: next, changed };
 }

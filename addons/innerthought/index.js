@@ -8,6 +8,7 @@ import { buildAssetIndex, resolveTag } from "../../src/engine/imgtagfix.js";
 import { normSettings, summary, hintText, assetList, stripThoughts, renderThoughts, pickImage, imageTag, detectStyle, collectFromMessages, thoughtsFor, cardTabHtml, emotionWords, assetEmotions, cleanEmo, HINT_MARK, hasThought } from "../../src/engine/innerthought.js";
 import { insertHint } from "../../src/engine/imghint.js";
 import { readChar, readChat } from "../../src/data/apiread.js";
+import { createMainGate, hasMemo } from "../../src/engine/maincall.js";
 import { loadPrimaryUserName } from "../../src/data/usernames.js";
 
 const textOf = (c) => (typeof c === "string" ? c : Array.isArray(c) ? c.map((p) => p?.text ?? "").join("") : "");
@@ -31,7 +32,7 @@ export async function activate(api, ctx) {
         const ch = await readChar(api, ci, `${ti}`).catch(() => null), chat = await readChat(api, ci, ti).catch(() => null) ?? ch?.chats?.[ti];
         const msgs = chat?.message ?? [];
         const key = `${ch?.chaId}|${ti}|${msgs.length}|${String(msgs.at(-1)?.data ?? "").length}`;
-        if (view?.key === key) { at = Date.now(); return view; }
+        if (view?.key === key) { at = Date.now(); view.chat = chat; return view; }
         const emotions = (ch?.emotionImages ?? []).map((a) => a?.[0]).filter(Boolean).map(String);
         const assets = (ch?.additionalAssets ?? []).map((a) => a?.[0]).filter(Boolean).map(String);
         // 켜진 모듈 이미지까지(봇·채팅에 고정한 모듈 + 전역 켜짐) — 이미지 태그 교정과 같은 범위
@@ -46,7 +47,7 @@ export async function activate(api, ctx) {
         // 신고 #20: 추가 에셋은 인물 이름을 떼고 감정만(NPC 에셋 이름이 감정으로 나오던 문제)
         const who = [ch?.name ?? ""], emos = emotionWords([...assetEmotions(buildAssetIndex([emotions]), who), ...assetEmotions(buildAssetIndex([assets]), who)], who);
         for (const w of emotions) if (!/[\s_\-.]/.test(w) && !emos.includes(w) && w !== who[0]) emos.push(w);   // 감정 이름만 있는 감정 이미지(smug)
-        view = { key, botName: ch?.name ?? "", emotions, assets, idx, list: assetList(idx), style: detectStyle(recent), by: collectFromMessages(msgs), emos };
+        view = { key, chat, chatKey: `${ch?.chaId}|${chat?.id ?? ti}`, botName: ch?.name ?? "", emotions, assets, idx, list: assetList(idx), style: detectStyle(recent), by: collectFromMessages(msgs), emos };
         at = Date.now(); rev++;
         return view;
       } catch (e) { log("읽기 실패", e?.message ?? e); return view; } finally { loading = null; }
@@ -64,6 +65,8 @@ export async function activate(api, ctx) {
     return imageTag(pick, "img");
   };
 
+  const freshChat = async () => { try { return await api.getChatFromIndex(await api.getCurrentCharacterIndex(), await api.getCurrentChatIndex()); } catch { return null; } };
+  const gate = createMainGate();   // 12-14 모듈이 메인 모델을 부른 요청(게시판·상태창 등)에 속마음 안내가 들어가던 문제
   async function beforeRequest(messages, type) {
     try {
       if (!st.on || (type && type !== "model") || !Array.isArray(messages)) return messages;
@@ -71,6 +74,7 @@ export async function activate(api, ctx) {
       const user = await loadPrimaryUserName(api).catch(() => "");
       const list = messages.filter((m) => !(m?.role === "system" && textOf(m.content).startsWith(HINT_MARK)))
         .map((m) => (typeof m?.content === "string" && hasThought(m.content) ? { ...m, content: stripThoughts(m.content) } : m));
+      if (v?.chat && gate(list, (hasMemo(list) ? null : await freshChat()) ?? v.chat, v.chatKey) === "side") return list;
       return insertHint(list, hintText(st, { emos: v?.emos ?? [], user, assets: v?.list ?? "" }));
     } catch (e) { log("요청 안내 실패", e?.message ?? e); return messages; }
   }

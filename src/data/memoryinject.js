@@ -5,6 +5,7 @@ export const LANG_NOTE_EN = "[Language] The memory notes above may be written in
 export const SHOW_NOTE = "[How to use these notes] They are for you, not for the reader. Let traits, feelings and past events come through only in what characters do, say and notice in this scene. Never recite, list or explain a profile or a past event in narration or dialogue, and never reuse the wording of these notes. Weak points, sensitive spots, wounds, fears, secrets and desires are hinted at by default: a pause, a flinch, a changed subject. Neither the narrator nor a character names or explains them unless the scene truly needs it (someone asks, finds out, or chooses to confess). When a fact matters, get it right, but put it in the scene's own words.";
 const showNote = (text) => (text ? `${text}\n${SHOW_NOTE}` : text);
 const langNote = (text, lang) => (text && lang === "en" ? `${text}\n${LANG_NOTE_EN}` : text);
+import { createMainGate, hasMemo } from "../engine/maincall.js";
 import { modulesOf } from "./castlore.js";
 import { stageOf } from "../engine/breakcause.js";
 import { createCacheLayout } from "./cachelayout.js";
@@ -330,10 +331,23 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const j = fitJob; if (!j || (type && type !== "model")) return messages;
     fitJob = null; try { return await endSafe(await runFit(j, messages)); } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); try { self.onTailError?.(e); } catch { /* 알림만 실패 */ } return endSafe(messages).catch(() => messages); }
   }
-  async function beforeRequest(messages, type, { focus = null, tail = 0 } = {}) {
+  // 12-14 모듈이 메인 모델을 직접 부른 요청을 가린다(engine/maincall.js). 채팅마다 마지막 본 요청의 머리만 메모리에 둔다
+  const gate = createMainGate();
+  async function verdict(messages, type) {
+    if (type && type !== "model") return "main";
+    try {
+      const cur = await current(); if (!cur) return "main";
+      let chat = cur.chat; if (!hasMemo(messages)) try { chat = (await api.getChatFromIndex(cur.ci, cur.ti)) ?? chat; } catch { /* 캐시로 */ }
+      const v = gate((Array.isArray(messages) ? messages : []).filter((m) => m?.memo !== "dusk-lore"), chat, `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`);
+      if (v !== "main") log(v === "side" ? "본 대화가 아닌 요청이라 손대지 않았어요" : "본 대화인지 애매해 기억만 넣어요");
+      return v;
+    } catch { return "main"; }
+  }
+  async function beforeRequest(messages, type, { focus = null, tail = 0, verdict: known = null } = {}) {
     try {
       if (type && type !== "model") return messages;
       fitJob = null;
+      const vd = known ?? (await verdict(messages, type)); if (vd === "side") return messages;
       messages = untail(messages);   // 실패 뒤 다시 불린 요청이면 바꿔 둔 글을 되돌린다
       if (messages.some(isStory)) messages = messages.filter((m) => !isStory(m));
       messages = trimAll(messages);   // 12-10 캐시: 위키 훅은 대부분의 턴에 모든 글을 trim하는데 건너뛰는 턴(리수폿 중지·설정 변경 감지 등)엔 그대로 → 글 끝 공백이 턴마다 달라 대화 전체가 깨지고, 짧은 프리셋 칸은 '매 턴 바뀌는 글'로 배워 끝으로 옮겨졌다. 늘 똑같이 정리한다   // 12-10: 다시 불린 요청에 지난번 줄거리 블록이 남아 있으면 빼고 새로(두 번 들어가 요청이 달라졌다)
@@ -346,6 +360,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         if (c?.reason === "timeout") { const g = reuseBlock(lk, cur.chat); if (g) { c = g; log("기억 블록 만들기가 늦어 직전 기억 블록을 다시 썼어요"); logEvent({ area: "기억 넣기", title: "기억 만들기가 늦어 직전 기억 블록을 다시 썼어요" }); } else log("기억 블록 만들기가 늦어 이번 요청은 기억 없이 보냈어요"); }
         else if (c?.text) keepBlock(lk, cur.chat, c); else lastBlock.delete(lk); }
       try { Promise.resolve(onRequest?.()).catch(() => {}); } catch { /* 요청을 막지 않는다 */ }
+      if (vd === "unsure") return c?.text ? insertBlock(messages, wikiAware(c.text, messages), c.position) : messages;   // 기록·한도·자르기는 건드리지 않는다
       if (!c?.text) { try { noteTrim({ on: c?.trim ? 1 : 0, msgs: cur.chat?.message?.length ?? 0, ...(Number.isFinite(c?.coveredAt) ? { covered: c.coveredAt } : {}), skip: String(c?.reason || "empty").slice(0, 30), ol: outLenNow() }); } catch { /* 진단만 */ }
         last = { at: Date.now(), injected: false, manifest: c?.manifest ?? null, reason: c?.reason ?? "" }; return fitLast("track", messages, cur); }
       // 12-09 옛 대화 30% 자르기(설정 trimOld, 기본 켜짐): 대화 기록이 한도를 넘으면 최근 30%만 남기고 자르고 다시 넘을 때까지 경계 유지. 장기기억이 정리한 곳까지만
@@ -460,6 +475,6 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (mode !== "hook") return false;
     try { await api.removeRisuReplacer?.("beforeRequest", beforeRequest); mode = "none"; return true; } catch (e) { log("beforeRequest 훅 해제 실패", e?.message ?? e); return false; }
   }
-  const self = { start, stop, startTrim, stopTrim, beforeRequest, compose, preview, syncLore, current, lastRequest: () => last, mode: () => mode, get gemTail() { return gemTail; }, makeTail, useTail(t) { const fit = gemTail.fitOn?.() !== false; try { t.takeOver?.(gemTail.handOver?.()); } catch { /* 기록 없이 */ } const old = gemTail; gemTail = t; gemTail.setFit?.(fit); if (old !== t) old.retire?.(); }, onTailError: null, gate: null, finalRequest, setFinal(v) { finalOn = !!v; if (!v) fitJob = null; } };
+  const self = { start, stop, startTrim, stopTrim, beforeRequest, verdict, compose, preview, syncLore, current, lastRequest: () => last, mode: () => mode, get gemTail() { return gemTail; }, makeTail, useTail(t) { const fit = gemTail.fitOn?.() !== false; try { t.takeOver?.(gemTail.handOver?.()); } catch { /* 기록 없이 */ } const old = gemTail; gemTail = t; gemTail.setFit?.(fit); if (old !== t) old.retire?.(); }, onTailError: null, gate: null, finalRequest, setFinal(v) { finalOn = !!v; if (!v) fitJob = null; } };
   return self;
 }

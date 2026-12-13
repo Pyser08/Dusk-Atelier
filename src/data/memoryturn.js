@@ -500,6 +500,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     };
     // 요청 직전 훅은 하나만: 위키(고르기·정리 노트) → Dusk 블록
     main.listener = async (messages, type) => {
+      const vd = await injector.verdict?.(messages, type) ?? "main"; if (vd === "side") return messages;   // 12-14 모듈이 부른 메인 모델 요청: 위키 기다림(최대 20초)·기억·직전 응답 확정 모두 건너뛴다
       const before = main.last?.at;
       let out = messages;
       const potOff = await botPotOff();  // 리수폿이 꺼진 봇은 위키 주입을 건너뛴다(기억은 그대로)
@@ -508,8 +509,8 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       const focus = !potOff && main.last?.at !== before ? (main.last?.documents ?? []).map((d) => d.title) : [];
       lastTurn = { ...(lastTurn ?? {}), at: Date.now(), focus, mode: main.last?.actualMode ?? "", director: main.last?.director?.status ?? "idle" };
       const tail = !potOff && main.last?.at !== before && main.lastTail ? estimateTokens(main.lastTail) : 0;   // 12-11 이번 요청에 넣은 위키 꼬리
-      const result = pure ? out : await injector.beforeRequest(out, type, { focus, tail });
-      if (!type || type === "model") confirmPrevious().catch((e) => log("직전 응답 확정 실패", e?.message ?? e));  // 요청은 기다리지 않는다
+      const result = pure ? out : await injector.beforeRequest(out, type, { focus, tail, verdict: vd });
+      if ((!type || type === "model") && vd === "main") confirmPrevious().catch((e) => log("직전 응답 확정 실패", e?.message ?? e));  // 요청은 기다리지 않는다
       return result;
     };
     // 자동 위키 기록 시점. 기본(next)은 사용자가 다음 말을 보낼 때 직전 응답을 확정해 기록한다(리롤 중인 응답은 건드리지 않음).

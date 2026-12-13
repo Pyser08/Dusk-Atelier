@@ -1,6 +1,7 @@
 // 모듈 호환(애드온 modcompat 전용): 리스 훅 셋(output·display·process) + 요청 안내(beforeRequest).
 // 봇·모듈·저장 채팅의 '구조'는 바꾸지 않는다. 응답 글의 모듈 이미지 태그만 살짝 감싸 봇 정규식이 지우지 못하게 하고,
 // 표시·요청 때 되돌린다(engine/modcompat.js). 훅은 기다리지 않게 문맥을 캐시하고, 봇·채팅이 바뀔 때만 다시 읽는다.
+import { createMainGate } from "../engine/maincall.js";
 import { buildContext, protectOutput, prepareDisplay, unwrap, keyOf, findTags, resolveName, guardFor, planRender, MEDIA_EXT } from "../engine/modcompat.js";
 import { buildBlock, exampleTemplate, injectBlock, promptSubjects } from "../engine/modcompatprompt.js";
 import { loadCharacters } from "./modules.js";
@@ -172,9 +173,12 @@ export function createModCompat(api, { storage, log = (...a) => console.log("[Du
   }
   // 요청에 들어가는 글: 감싼 표식을 원래 태그로(봇의 요청 정규식이 자기 태그처럼 다룬다)
   function onProcess(text) { return typeof text === "string" ? unwrap(text) : text; }
+  const gate = createMainGate();   // 12-14 모듈이 메인 모델을 부른 요청에는 이미지 안내를 넣지 않는다
+  const isSide = async (messages) => { try { const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex(); if (!(ci >= 0) || !(ti >= 0)) return false; const chat = await api.getChatFromIndex(ci, ti); return !!chat && gate(messages, chat, `${ci}|${chat.id ?? ti}`) === "side"; } catch { return false; } };
   async function beforeRequest(messages, type) {
     try {
       if (type && type !== "model") return messages;
+      if (await isSide(messages)) return messages;
       const c = await current({ force: true });
       if (!active(c) || c.cfg.prompt === false) return injectBlock(messages, "");
       const texts = (messages ?? []).map((m) => (typeof m?.content === "string" ? m.content : ""));
