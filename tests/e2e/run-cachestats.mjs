@@ -37,12 +37,13 @@ for (const [tag, viewport] of [["PC", { width: 1280, height: 800 }], ["모바일
 {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hube-")), hub = createHub({ adminToken: "test-token-1234567890", readToken: "", dataDir: dir, repo: "o/r", githubToken: "", webhookSecret: "", discordWebhook: "", publicUrl: "", trustProxy: false, pollMinutes: 0 });
   const srv = http.createServer((q, s) => hub.handle(q, s)); await new Promise((f) => srv.listen(0, "127.0.0.1", f)); const base = `http://127.0.0.1:${srv.address().port}`;
-  hub.onCacheStats({ s: 1, id: "cache-id-0001", to: Date.now(), rows: [{ mv: "1.3.28", model: "gemini-4", route: "openrouter", t: 12, i: 9e5, c: 6e5, w: { t: 9, i: 7e5, c: 6e5, m: 2 }, v: { gen4tail: 2 }, r: { t: 3, i: 2e5, c: 1.8e5 }, d: 1, u: 1, x: { f: { append: [7, 1], off: [2, 1] }, b: [2, 1, 2, 4], y: { plugin: 1 }, p: [8, 6e5, 5.4e5, 3e5, 1], e: { first: [2, 2], long: [1, 1] }, z: { head: [1, 1], fallback: [1, 0] } } }], shapes: [{ mv: "1.4.1", k: "front.user.shorter.text.step.c400", n: 2 }] });
+  hub.onCacheStats({ s: 1, id: "cache-id-0001", to: Date.now(), rows: [{ mv: "1.3.28", model: "gemini-4", route: "openrouter", t: 12, i: 9e5, c: 6e5, w: { t: 9, i: 7e5, c: 6e5, m: 2 }, v: { gen4tail: 2 }, r: { t: 3, i: 2e5, c: 1.8e5 }, d: 1, u: 1, x: { f: { append: [7, 1], off: [2, 1] }, b: [2, 1, 2, 4], y: { plugin: 1 }, p: [8, 6e5, 5.4e5, 3e5, 1], e: { first: [2, 2], long: [1, 1] }, z: { head: [1, 1], fallback: [1, 0] } } }], shapes: [{ mv: "1.4.1", k: "front.user.shorter.text.step.c400", n: 2 }, { mv: "99.0.0+99.0.0", k: "tail.system.edited.tag.step.c150", n: 1 }] });
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage(), errs = []; page.on("pageerror", (e) => errs.push(e.message));
   await page.request.post(base + "/login", { form: { token: "test-token-1234567890" } }); await page.goto(base + "/#tab-cache"); await page.waitForSelector("table"); const t = await page.locator("#main").innerText();
   ok("[허브] 캐시 탭 표", /v1\.3\.28/.test(t) && /86%/.test(t) && /2\/9/.test(t) && /직전 요청과 안 이어짐 2/.test(t), t.slice(0, 400)); ok("[허브] 페이지 오류 없음", !errs.length, errs.join(" | "));
   ok("[허브] 자세한 항목", /이어붙이기 1\/7/.test(t) && /90% → 50%/.test(t) && /첫 두 턴 2\/2/.test(t) && /첫 대화가 바뀜 1\/1/.test(t) && /2 \/ 1 \/ 2 \/ 4/.test(t) && /플러그인 1/.test(t), t.slice(0, 1500));
-  ok("[허브] 깨진 모양 표", /맨 앞 · 내 말 · 짧아짐/.test(t) && /400칸 이상/.test(t), t.slice(-300));
+  ok("[허브] 깨진 모양 표", /끝쪽 · system · 고쳐짐/.test(t) && /고치기 전 버전에서 온 모양 1개/.test(t) && !/맨 앞 · 내 말 · 짧아짐/.test(t), t.slice(-300));
+  await page.getByText("고치기 전 버전에서 온 모양 1개").click(); ok("[허브] 옛 버전 모양은 펼치면 보임", /맨 앞 · 내 말 · 짧아짐/.test(await page.locator("#main").innerText()));
   await page.screenshot({ path: path.join(shots, "hub-cache.png") }); await page.close(); srv.close(); hub.store.flush(); fs.rmSync(dir, { recursive: true, force: true });
 }
 await browser.close(); process.exit(out.every(Boolean) ? 0 : 1);

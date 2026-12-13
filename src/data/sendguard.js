@@ -24,3 +24,31 @@ export function guardSend(messages, chat, G, { pass = false } = {}) {
 }
 // 실제로 보낸 요청을 기억한다(메모리에만)
 export function guardSent(messages, chat, G) { const raws = rawsOf(chat); G.last = new Map((Array.isArray(messages) ? messages : []).filter((m) => isCell(m) && raws.has(m.memo)).map((m) => [m.memo, { c: m.content, r: raws.get(m.memo), role: m.role }])); }
+
+// 12-13 새로고침 대비: 새로고침하면 이 기록이 비어, 되돌리던 글이 그 턴에 한꺼번에 바뀌며 깨졌다(시뮬: 5턴마다 새로고침 24/30) → 채팅 원문과 다른 부분만 저장한다.
+// 원문 그대로 보낸 글은 글 없이 구간 지문 하나로. 그 구간의 원문이 하나라도 바뀌었거나 모양이 이상하면 안 쓴다(예전처럼 빈 기록에서 시작)
+export const GUARD_CHARS = 60000;
+const listOf = (chat) => (Array.isArray(chat?.message) ? chat.message : []).filter((m) => typeof m?.chatId === "string" && m.chatId);
+const roleOf = (m) => (m.role === "user" ? "user" : "assistant");
+const digest = (ms) => hash(ms.map((m) => `${m.chatId}:${roleOf(m)}:${hash(String(m.data ?? ""))}`).join("|"));
+export function guardToJSON(G, chat) {
+  const all = listOf(chat), ok = (m) => { const p = G?.last.get(m.chatId); return !!p && p.role === roleOf(m) && p.r === hash(String(m.data ?? "")); };
+  const a = all.findIndex(ok), b = all.findLastIndex(ok); if (a < 0) return null;
+  const range = all.slice(a, b + 1), x = [], c = []; let room = GUARD_CHARS;
+  for (const m of [...range].reverse()) {   // 자리가 모자라면 최근 글부터
+    if (!ok(m)) { x.push(m.chatId); continue; }
+    const s = G.last.get(m.chatId).c, d = String(m.data ?? "").trim(); if (s === d) continue;
+    const max = Math.min(s.length, d.length); let i = 0, j = 0; while (i < max && s[i] === d[i]) i++; while (j < max - i && s[s.length - 1 - j] === d[d.length - 1 - j]) j++;
+    const mid = s.slice(i, s.length - j); if (mid.length > room) { x.push(m.chatId); continue; } room -= mid.length; c.push([m.chatId, i, j, mid]);
+  }
+  return { f: range[0].chatId, e: range.at(-1).chatId, d: digest(range), x, c, h: [...G.held] };
+}
+export function guardFromJSON(j, chat) {
+  const strs = (l) => Array.isArray(l) && l.every((k) => typeof k === "string");
+  if (!j || typeof j !== "object" || !strs(j.x) || !strs(j.h) || !Array.isArray(j.c) || !j.c.every((e) => Array.isArray(e) && typeof e[0] === "string" && Number.isInteger(e[1]) && e[1] >= 0 && Number.isInteger(e[2]) && e[2] >= 0 && typeof e[3] === "string")) return null;
+  const all = listOf(chat), a = all.findIndex((m) => m.chatId === j.f), b = all.findIndex((m) => m.chatId === j.e); if (a < 0 || b < a) return null;
+  const range = all.slice(a, b + 1); if (digest(range) !== j.d) return null;
+  const G = createGuard(), skip = new Set(j.x), cut = new Map(j.c.map((e) => [e[0], e]));
+  for (const m of range) { if (skip.has(m.chatId)) continue; const d = String(m.data ?? "").trim(), e = cut.get(m.chatId); G.last.set(m.chatId, { c: e ? d.slice(0, e[1]) + e[3] + d.slice(d.length - e[2]) : d, r: hash(String(m.data ?? "")), role: roleOf(m) }); }
+  G.held = new Set(j.h.filter((k) => G.last.has(k))); return G;
+}

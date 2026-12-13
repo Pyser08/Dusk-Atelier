@@ -4,6 +4,7 @@ import { breakShape, shapeRows } from "./breakshape.js";
 import { cacheStats, routeKind } from "../engine/cachestats.js";
 import { createBoxPlacer } from "./boxplace.js";
 import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
+import { picksOf, matchPicks } from "../engine/boxmatch.js";
 import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cachePct, recReport, pdfSavedTok, UNREAD_WHY, runeOutHtml, diffLines, verdict, HOIST_HOST } from "../engine/cacheview.js";
 import { priceFor, costOf } from "../engine/costcalc.js";
 import { pluginModel, msgModelOf } from "../engine/gemtail.js";
@@ -14,6 +15,11 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   const diffs = new Map();   // 달라진 글 조각은 저장하지 않고 켜 둔 동안만
   let recs = [], pending = null, timer = null, saving = null, saveNow = null, on = false, show = true, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set(), lastBrk = new Map();
   const save = () => { clearTimeout(saving); saving = setTimeout(saveNow = () => { saveNow = null; return Promise.resolve(api.pluginStorage.setItem(CACHE_LOG_KEY, JSON.stringify({ v: 1, recs }))).catch((e) => log("캐시 기록 저장 실패", e?.message ?? e)); }, 600); };
+  let before = { key: "", text: "" };   // 바로 앞 응답(뽑은 조각에서 되풀이되는 글을 빼는 데만, 저장 안 함)
+  const picked = (p) => { if (p.text != null && p.pickedOf !== p.text) { p.pickedOf = p.text; p.picks = picksOf(p.text, before.key === p.key ? before.text : ""); } return p; };
+  // 확인이 끝난 응답(done)은 기록에서 찾는다. 아직 확인 중인 응답이면 옛 기록과 어림으로 짝짓지 않는다
+  const isPending = (text) => !!pending?.head && !pending.done && !!(matchRecord([pending], text) || matchPicks([picked(pending)], text));
+  const findRec = (text) => matchRecord(recs, text) ?? (isPending(text) ? null : matchPicks(recs.slice(-60), text));
   const sleep = (ms) => new Promise((r) => { const t = setTimeout(() => { waits.delete(t); r(); }, ms); waits.add(t); });
   function sent({ key, sentAt, n, dropped = 0, moved = false, forcedOff = false, fallback = 0, wikiKept = false, newVol = 0, volN = 0, needle = "", append = null, prevAt = 0 }) {
     // 신고 #67·#68: 앱이 다시 켜진 뒤(모바일에서 탭이 다시 로드됨)엔 메모리 기록이 없어 간격을 몰랐다 → 저장된 마지막 기록의 시각으로
@@ -21,14 +27,18 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     // 12-13 신고 #173: 토큰을 못 읽은 채 앱이 꺼진 턴은 기록이 없어, 실제 간격 149분을 332분이라고 했다 → 캐시 맞춤이 저장한 마지막 요청 시각이 더 새것이면 그것으로
     const before = Math.max(p?.sentAt ?? 0, prevAt < sentAt ? prevAt : 0);
     clearTimeout(timer);
+    // 12-13 응답이 끝나고 2초 안에 다음 말을 보내면 앞 응답의 확인 예약이 지워져 그 상자가 영영 안 떴다 → 지우지 말고 바로 확인한다
+    { const q = pending; if (q && !q.started && q.head) { q.started = true; finish(q).catch((e) => log("캐시 확인 실패", e?.message ?? e)); } }
     pending = { id: `${sentAt.toString(36)}${Math.random().toString(36).slice(2, 6)}`, key, at: sentAt, n, moved, forcedOff, fallback, wikiKept, newVol, volN, needle, append, gap: before ? sentAt - before : 0, trim: !!p && dropped > p.dropped, head: "", started: false };
   }
   async function finish(p) {
-    for (const ms of retry) {
+    picked(p); before = { key: p.key, text: p.text ?? "" };
+    // 12-13 플러그인 프로바이더로 보낸 요청은 리스 기록에 안 남는다 → 44초를 다 기다리지 않고 몇 번만 본다(Dusk 프로바이더는 응답과 함께 기록됨)
+    for (const ms of tail.viaPlugin?.(p.key) ? retry.slice(0, 3) : retry) {
       if (ms && !p.early) await sleep(ms); if (!on) return;
       const r = p.early ?? await tail.read(p.key, p.at, p.needle); p.early = null; if (tail.denied?.()) break;
       if (!(r?.input > 0)) continue;
-      const rec = { id: p.id, append: p.append ?? null, key: p.key, at: p.at, n: p.n, gap: p.gap, trim: p.trim, gemini: !!r.gemini, input: r.input, cached: r.cached, out: r.out ?? null, think: r.think ?? null, cacheWrite: r.cacheWrite ?? 0, cost: r.cost ?? null, outHasThink: !!r.outHasThink, moved: p.moved, off: p.forcedOff, fb: p.fallback || 0, wk: !!p.wikiKept, newVol: p.newVol, volN: p.volN, sameTok: r.diff ? Math.round(r.diff.tokRatio * r.input) : null, canTok: r.diff ? Math.round((HOIST_HOST.test(r.info?.host ?? "") && r.hoist ? r.hoist.tokRatio : r.diff.tokRatio) * r.input) : null, model: r.info?.model ?? "", same: r.diff ? Math.round(r.diff.ratio * 100) : null, head: p.head, tail: p.tail, mid: p.mid };
+      const rec = { id: p.id, append: p.append ?? null, key: p.key, at: p.at, n: p.n, gap: p.gap, trim: p.trim, gemini: !!r.gemini, input: r.input, cached: r.cached, out: r.out ?? null, think: r.think ?? null, cacheWrite: r.cacheWrite ?? 0, cost: r.cost ?? null, outHasThink: !!r.outHasThink, moved: p.moved, off: p.forcedOff, fb: p.fallback || 0, wk: !!p.wikiKept, newVol: p.newVol, volN: p.volN, sameTok: r.diff ? Math.round(r.diff.tokRatio * r.input) : null, canTok: r.diff ? Math.round((HOIST_HOST.test(r.info?.host ?? "") && r.hoist ? r.hoist.tokRatio : r.diff.tokRatio) * r.input) : null, model: r.info?.model ?? "", same: r.diff ? Math.round(r.diff.ratio * 100) : null, head: p.head, tail: p.tail, mid: p.mid, picks: p.picks ?? [] };
       if (!rec.model && !r.model) { try { const db = await api.getDatabase?.(["aiModel", "plugins"]); let gm = null; try { const ci = await api.getCurrentCharacterIndex?.(), ti = await api.getCurrentChatIndex?.(); if (ci >= 0 && ti >= 0) gm = msgModelOf(await api.getChatFromIndex(ci, ti)); } catch { gm = null; } rec.model = gm?.model || pluginModel(db, String(db?.aiModel ?? "")); } catch { /* 모름 */ } }   // 12-08 신고 #124: 플러그인 프로바이더 모델
       const pdf = tail.pdfOf?.(p.key, p.at); if (pdf) rec.pdf = { cells: pdf.cells ?? 0, pages: pdf.pages, textTok: pdf.textTok ?? 0, ...(Number.isFinite(r.docTok) ? { docTok: r.docTok } : {}) };
       else { const off = tail.pdfOffOf?.(p.key, p.at); if (off) rec.pdfOff = off; }   // 12-07 PDF 모드를 켰는데 이번엔 글로 보낸 이유   // 12-06 Gemini 3 이미지 PDF로 보낸 턴
@@ -36,7 +46,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
       diffs.set(rec.id, { prevProvider: r.prevProvider ?? "", diff: r.diff ?? null, hoist: r.hoist ?? null, layout: r.layout ?? null, brk: r.brk ?? null, older: r.older ?? [], info: r.info ?? null }); if (diffs.size > 20) diffs.delete(diffs.keys().next().value);
       rec.mv = version; rec.route = routeKind(r.info?.host, !!tail.viaPlugin?.(p.key)); try { rec.vd = verdict(rec, diffs.get(rec.id))[0]; } catch { /* 판정 없음 */ }   // 12-12 버전별 캐시 통계용(종류만, 글 없음)
       try { const d = cacheDiagOf(rec, diffs.get(rec.id)), s = breakShape(rec, d, lastBrk.get(p.key) ?? null); if (s) rec.shape = s; lastBrk.set(p.key, d?.brk ? d.brk.at : null); } catch { /* 모양 없음 */ }   // 12-13 깨진 모양(정해진 이름만)
-      recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save();
+      p.done = true; recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save();
       try { onRecord?.(rec, cacheText(rec)); } catch { /* 기록만 실패 */ }
       await fill(rec);
       if (show && isMiss(rec) && (await alertOn())) Promise.resolve(notify(`이번 응답은 ${cachePct(rec)}%만 캐시에서 왔어요. 장기 기억 → 전체 기록에서 볼 수 있어요.`)).catch((e) => log("캐시 알림 실패", e?.message ?? e));
@@ -46,10 +56,10 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     // 신고 #69: 요청 기록에서 이 응답을 못 찾으면 ⚡ 상자가 조용히 안 떴다 → 3번 연속이면 이유를 전체 기록에 한 번 남긴다
     // 신고 #99: 못 찾은 경우는 권한 문제가 아니면 사용자가 할 일이 없어(호스트 기록 20칸이 다른 요청으로 밀림·스트리밍 응답 미기록) 화면 안내 대신 기록에만 남긴다
     // 12-06 상자를 숨기지 않는다: 못 읽은 이유를 적은 작은 상자(같은 응답에 다시 그려질 때도 보이게 기록에 남김, 비용 합계·보고서에서는 뺌)
-    if (on) { const rec = { id: p.id, key: p.key, at: p.at, n: p.n, unread: true, mv: version, route: tail.viaPlugin?.(p.key) ? "plugin" : "unknown", why: tail.denied?.() ? UNREAD_WHY.denied : tail.viaPlugin?.(p.key) ? UNREAD_WHY.plugin : UNREAD_WHY.gone, head: p.head, tail: p.tail, mid: p.mid };
+    if (on) { const rec = { id: p.id, key: p.key, at: p.at, n: p.n, unread: true, mv: version, route: tail.viaPlugin?.(p.key) ? "plugin" : "unknown", why: tail.denied?.() ? UNREAD_WHY.denied : tail.viaPlugin?.(p.key) ? UNREAD_WHY.plugin : UNREAD_WHY.gone, head: p.head, tail: p.tail, mid: p.mid, picks: p.picks ?? [] };
       const pdf = tail.pdfOf?.(p.key, p.at); if (pdf) rec.pdf = { cells: pdf.cells ?? 0, pages: pdf.pages, textTok: pdf.textTok ?? 0 };
       else { const off = tail.pdfOffOf?.(p.key, p.at); if (off) rec.pdfOff = off; }
-      recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save(); await fill(rec); }
+      p.done = true; recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save(); await fill(rec); }
     if (++noRead === 3 && !noReadSaid && !tail.denied?.()) { noReadSaid = true; log("⚡ 상자: 요청 기록에서 이 응답을 3번 연속 못 찾았어요(호스트 기록이 다른 요청으로 밀렸거나 스트리밍 응답이 기록되지 않음). 상자만 숨겨요."); }
     if (tail.denied?.() && !noReadSaid) { noReadSaid = true; try { (say ?? notify)?.("⚡ 상자: ‘요청 기록 보기’ 권한이 꺼져 있어 캐시·비용을 못 읽어요. 플러그인 권한에서 켜 주세요."); } catch { /* 안내만 */ } }
   }
@@ -110,7 +120,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   async function onOutput(text) {
     try {
       const p = pending, head = headKey(text); if (!p || p.started || head.length < 4) return text;
-      p.head = head; p.tail = tailKey(text); p.mid = midKey(text);
+      p.head = head; p.tail = tailKey(text); p.mid = midKey(text); p.text = text;
       // 12-06 응답이 끝나 기록에 막 남았을 때 한 번 미리 읽어 둔다(보조 호출이 이어 나가 최근 20개 밖으로 밀리기 전에)
       const tNow = Date.now(); if (!p.early && !(tNow - (p.peeked ?? 0) < 500)) { p.peeked = tNow; Promise.resolve(tail.read(p.key, p.at, p.needle)).then((r) => { if (r?.input > 0 && !p.started) p.early = r; }).catch(() => {}); }
       clearTimeout(timer); timer = setTimeout(() => { p.started = true; finish(p).catch((e) => log("캐시 확인 실패", e?.message ?? e)); }, quietMs);
@@ -120,8 +130,10 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   async function onDisplay(text) {
     try {
       if (!show || typeof text !== "string" || text.includes('x-dusk="cache"')) return text;
-      const rec = matchRecord(recs, text); if (rec) { setTimeout(() => { if (on) wire(rec); }, 400); return boxes.place(text, holderHtml(rec.id, rec, diffs.get(rec.id), { noClick: !(await clickable()) })); }
-      return pending?.head && matchRecord([pending], text) ? boxes.place(text, holderHtml(pending.id)) : text;
+      const rec = findRec(text); if (rec) { setTimeout(() => { if (on) wire(rec); }, 400); return boxes.place(text, holderHtml(rec.id, rec, diffs.get(rec.id), { noClick: !(await clickable()) })); }
+      if (!isPending(text)) return text;
+      const html = holderHtml(pending.id);   // 화면 권한이 없으면 나중에 못 채운다 → 빈칸 대신 언제 보이는지 적는다
+      return boxes.place(text, (await clickable()) ? html : html.replace("></div>", `><div style="margin-top:8px;font-size:12px;opacity:.6">⚡ 캐시 정보는 채팅을 다시 열면 보여요(Dusk가 리스 화면에 접근할 수 없어서 지금은 못 채워요)</div></div>`));
     } catch { return text; }
   }
   async function start() {
