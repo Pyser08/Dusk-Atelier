@@ -27,7 +27,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const VERSION = "0.8.9";
+const VERSION = "0.8.10";
 // 캐시 깨짐을 마지막으로 고친 버전(장기기억+캐싱 애드온). 이보다 옛 버전에서 온 깨진 모양은 이미 고친 것으로 보고 '새 모양'으로 치지 않는다.
 // 캐시 깨짐을 고쳐 배포할 때마다 같이 올린다. 모양 이름은 원인을 하나로 못 가리므로(같은 모양, 다른 원인) 모양별로 '고침'을 달지 않는다
 const SHAPE_FIXED = "1.4.8+0.1.6";
@@ -1008,7 +1008,7 @@ return'<details class="bk" data-k="bk'+r.no+'"><summary><strong class="'+(d.pct=
 (Array.isArray(s.out)?sec("실제로 보낸 마지막 칸들",strip(s.out)+'<div class="hs">숫자는 토큰 어림이에요. 흐린 칸은 지난 요청과 같은 글이에요.</div>'):"")+
 ((n.mods||[]).length||(n.plugins||[]).length?sec("켜 둔 모듈과 플러그인",'<div class="facts">'+chips(n.mods||[])+(n.plugins||[]).map(t=>'<span class="chip warn">'+esc(t)+"</span>").join("")+"</div>"):"")+
 (r.text?sec("깨진 자리의 글",'<div class="cmp"><div><small>지난 요청</small>'+pre(r.text.was)+"</div><div><small>이번 요청</small>"+pre(r.text.now)+"</div></div>"+(r.text.same?'<details class="more" data-k="bs'+r.no+'"><summary>바로 앞의 같은 글 보기</summary>'+pre(r.text.same)+"</details>":"")):'<div class="hs">'+(r.textGone?"글은 30일이 지나 지웠어요":"글은 빼고 보냈어요")+"</div>")+
-'<details class="more" data-k="bj'+r.no+'"><summary>원본 자료 보기</summary>'+pre(JSON.stringify({diag:r.diag,shape:r.shape},null,1))+"</details></details>"}
+'<details class="more" data-k="bj'+r.no+'"><summary>원본 자료 보기</summary>'+pre(JSON.stringify({diag:r.diag,shape:r.shape},null,1))+'</details><button class="btn danger" data-bdel="'+r.no+'">이 기록 지우기</button></details>'}
 const cat=(title,small,desc,body,extra)=>'<section class="glass card '+(extra||"")+'"><h2>'+title+(small?" <small>"+small+"</small>":"")+"</h2>"+(desc?'<p class="desc">'+desc+"</p>":"")+body+"</section>";
 const two=(o,N)=>chips(Object.entries(o||{}).map(([k,[t,m]])=>(N[k]||k)+" "+m+"/"+t)),line=(k,v)=>v?'<div class="ln"><span>'+k+"</span><div>"+v+"</div></div>":"";
 const moreRows=(rows)=>rows.filter(r=>r.x).map(r=>{const x=r.x,p=x.p;return'<div class="hr"><div class="hh"><b>'+esc(vname(r.mv))+'</b><span class="hsb">'+esc(MDN[r.model]||r.model)+" · "+esc(RTN[r.route]||r.route)+"</span></div>"+line("캐싱 상태",two(x.f,FITN))+line("가능했던 → 실제",p[0]?pct(p[2],p[1])+"% → "+pct(p[3],p[1])+"%"+(p[4]?" · 75% 같은데 깨짐 "+p[4]+"/"+p[0]:""):"")+line("적중률 구간",x.b.some(Boolean)?"30% 미만 "+x.b[0]+" · 60% 미만 "+x.b[1]+" · 85% 미만 "+x.b[2]+" · 그 이상 "+x.b[3]:"")+line("평가에서 빠짐",two(x.e,SKP))+line("캐싱이 물러남",two(x.z,BCK))+line("못 읽은 이유",chips(Object.entries(x.y).map(([k,n])=>(UNR[k]||k)+" "+n)))+"</div>"});
@@ -1026,7 +1026,8 @@ cat("깨진 순간의 정보",CB.length+"건","다른 사람의 대화가 들어
 (mr.length?cat("더 자세한 숫자","","",'<details class="more" data-k="xrows"><summary>버전·모델·연결별로 '+mr.length+'줄 보기</summary><p class="desc">숫자는 깨진 턴/전체 턴이에요. ‘가능했던 적중률’이 실제보다 훨씬 높으면 글 말고 다른 원인을 봐야 해요. Gemini 4는 거의 통째로 이어져야 해서 이 값보다 낮을 수 있어요.</p>'+mr.join("")+"</details>"):"")+
 '<p class="note">‘이어져야 할 턴’은 세 번째 요청부터, 앞 턴과 5분 안, 5천 토큰 이상인 턴이에요. 그중 30% 미만만 캐시되면 깨짐으로 세요.</p>'}
 let cAt=0;
-async function drawCache(load){if(load||!CX){const [x,b]=await Promise.all([api("cache?days="+cDays),api("breaks?days="+cDays).catch(()=>[])]);CX=x;CB=b;cAt=Date.now()}if(tab!=="cache")return;if(!paint(cacheView()))return;
+async function delBreak(no,b){if(!confirm("#"+no+" 기록을 지울까요? 받은 글까지 모두 지워지고 되돌릴 수 없어요."))return;b.disabled=true;try{await api("breaks/"+no,{method:"DELETE"});CB=CB.filter(x=>x.no!==no);drawCache()}catch(e){b.disabled=false;alert("지우지 못했어요: "+e.message)}}
+async function drawCache(load){if(load||!CX){const [x,b]=await Promise.all([api("cache?days="+cDays),api("breaks?days="+cDays).catch(()=>[])]);CX=x;CB=b;cAt=Date.now()}if(tab!=="cache")return;if(!paint(cacheView()))return;$$("[data-bdel]").forEach(b=>b.onclick=()=>delBreak(+b.dataset.bdel,b));
 $("#cday").onclick=(e)=>{const v=e.target.closest("button")?.dataset.v;if(v){cDays=+v;localStorage.setItem("hub.cdays",v);drawCache(true)}};
 $("#cver").onclick=(e)=>{const v=e.target.closest("button")?.dataset.v;if(v){cVer=v;localStorage.setItem("hub.cver",v);drawCache()}}}
 
