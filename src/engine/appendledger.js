@@ -98,7 +98,7 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   if (!L || (!tails.length && ![...L.blocks.values()].some(Boolean) && !L.cells?.size && !L.post?.size)) return { messages: src, reset: false };
   const list = src.filter((m) => !isTail(m) && !isBlock(m));
   const lu = list.findLastIndex((m) => m?.role === "user" && isChat(m)); if (lu < 0) return { messages: src, reset: false };
-  const end = list.findLastIndex((m, i) => i < lu && isChat(m)); if (end < 0) return { messages: src, reset: false };
+  const end = list.findLastIndex((m, i) => i < lu && isChat(m)); if (end < 0) return { messages: (cells && firstTurn(L, src, list, tails, list[lu])) || src, reset: false };
   const chatMsgs = list.filter((m, i) => i < lu && isChat(m)), chats = chatMsgs.map(keyOf), cur = keyOf(list[lu]), have = new Set(chats), haveT = new Set(chatMsgs.map(textKey));
   L.byText ??= new Map(); L.cells ??= new Map(); L.post ??= new Map(); if (!cells) { L.cells.clear(); L.post.clear(); }
   // 지난 턴 키(memo)를 못 찾으면 그 말의 글 내용 키로 찾는다. 찾으면 이번 memo 키로 옮겨 적는다
@@ -181,7 +181,7 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   const here = new Set(list.map((m) => m?.content)), vanished = [...moved0].filter((t) => !texts.has(t) && !here.has(t));
   const demote = (L.turn.demote ?? 0) + (vanished.length ? 1 : 0);
   // known: 이 봇의 다른 채팅에서 배운 지문. 이 채팅의 첫 턴(리롤 포함)에만 쓴다 — 중간에 옮기면 그 턴 캐시가 깨지므로
-  if (L.turn.first == null) L.turn.first = !L.runs && L.order.length <= 1;
+  if (L.turn.first == null) L.turn.first = !L.runs && L.order.length <= 2;   // 12-14: 첫 턴도 기록하므로(firstTurn) 둘까지
   const known = fixedFront && L.turn.first && L.known?.size ? L.known : null;
   const moving = new Set([...split].filter(([, p]) => moved0.has(p[1]) || known?.has(staticKey(p[1])) || ((runs.get(p[1]) ?? 0) >= STATIC_RUN && demote < STATIC_FLAP)).map(([i]) => i));
   L.gone = vanished.map(staticKey);
@@ -263,6 +263,26 @@ function leftCells(L, cur, out, endMsg, luMsg, block) {
   if (e < 0 || u < 0) return [];
   return out.map((m, i) => [m, i]).slice(e + 1 + kept).filter(([m, i]) => i !== u && !(post && i > u) && typeof m?.content === "string" && m.content.trim())
     .map(([m, i]) => `${i < u ? "<" : ">"}${String(m.role)[0]}${Math.round(estTok(m.content))}${tagCell(m) ? "tag" : selfWrapped(m.content) ? "box" : WRAP.test(m.content) ? "wrap" : ""}`);
+}
+
+// 12-14 채팅 첫 턴(앞 대화가 없음): 예전엔 아무것도 기억하지 않아, 첫 턴에 보낸 Dusk 글·뒤 지침이 둘째 턴에 그 자리에서 빠지고 캐시가 깨졌다
+// → 첫 턴도 다른 턴과 같은 블럭 모양으로 내 말 바로 앞에 보내고 기억한다(모양이 같아야 실패 뒤 다시 불린 요청도 알아본다). 고정 지침 옮기기·칸 올리기는 둘째 턴부터.
+// 내 말이 감싸개 태그 안이면 다음 턴에 자리가 달라지므로 하지 않는다. 이미 여러 턴이 쌓인 장부는 건드리지 않는다. 안 하면 null(→ 받은 그대로)
+function firstTurn(L, src, list, tails, u) {
+  if (L.order.length > 1) return null;
+  const at = src.indexOf(u), from = src.findIndex((m) => isTail(m) || isBlock(m)); if (from >= 0 && !src.slice(from, at).every((m) => isTail(m) || isBlock(m))) return null;
+  // 내 말 바로 앞의 다른 Dusk 칸(출력량 다짐 등)은 다른 턴처럼 블럭 뒤에 두고 cells로 기억한다. 그 앞의 프리셋 칸은 다음 턴에도 앞에 남는지 알 수 없어 그대로 둔다
+  const i = list.indexOf(u); let d = i; while (d > 0 && list[d - 1]?.role === "user" && typeof list[d - 1].content === "string" && /^\[Dusk/.test(list[d - 1].content)) d--;
+  const prev = list[d - 1]; if (prev?.role === "user" && typeof prev.content === "string" && (tagCell(prev) || (WRAP.test(prev.content) && !selfWrapped(prev.content)))) return null;
+  const k = keyOf(u), text = freshText(tails, sentLines([])), block = text ? LEDGER_HEAD + text : "";
+  L.byText ??= new Map(); L.cells ??= new Map(); L.post ??= new Map();
+  clear(L, k, textKey(u)); L.order = [k]; L.byText.set(k, textKey(u)); L.blocks.set(k, block);
+  if (d < i) L.cells.set(k, list.slice(d, i).map(copyCell));
+  const out = [...list.slice(0, d), ...(block ? [{ role: "user", content: block }] : []), ...list.slice(d)];
+  keepPost(L, k, out, u, true);
+  // 뒤 칸 가운데 기억 못 하는 것(system 지침 등)이 크면 어차피 둘째 턴이 못 이어진다 → 쌓지 않는다(입력만 는다)
+  { const kept = new Set((L.post.get(k) ?? []).map((c) => c.content)), lost = list.slice(i + 1).reduce((n, m) => n + (typeof m?.content === "string" && !kept.has(m.content) ? estTok(m.content) : 0), 0); if (lost >= POST_MIN_TOK) { L.post.delete(k); L.postSig = null; } }   // postSig를 비워 둘째 턴이 예전처럼 '처음 본 턴'으로 기억하게
+  return out;
 }
 
 // 이번 턴: 마지막 대화 칸(+ Dusk 블럭) 뒤 ~ 내 말 앞 사이에 실제로 보낸 칸들을 기억

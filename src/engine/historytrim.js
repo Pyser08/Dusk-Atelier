@@ -68,6 +68,11 @@ const inHay = (hay, sl) => sl.some((s) => hay.includes(s));
 // 그 뒤는 거의 다 요청에 있고(85% 이상) 그 앞은 거의 없을 때(10% 이하)만 '리스가 잘랐다'로 본다. 아니면 from
 export function firstInRequest(reqMsgs, chatMsgs, from = 0, { textOf = extractMessageText } = {}) {
   if (!Array.isArray(reqMsgs) || !Array.isArray(chatMsgs)) return from;
+  // 12-14 요청 글이 원문과 많이 다르면(요청 정규식·번역 등) 글로는 잘린 자리를 못 찾아 리스가 매 턴 앞을 자르는 채로 두었다 → 말 번호(memo = chatId)가 있으면 그걸로 먼저 본다.
+  // 빠진 말이 하나뿐이면 잘린 게 아니라 빈 칸이 된 말일 수 있어 자른 것으로 치지 않는다. 번호가 드문드문하면(한 칸으로 합쳐짐 등) 예전처럼 글로 본다
+  { const ids = new Set(reqMsgs.map((m) => m?.memo).filter(Boolean)), live = []; for (let i = Math.max(0, from); i < chatMsgs.length; i++) { const m = chatMsgs[i]; if (m?.chatId && !m.disabled && norm(textOf(m))) live.push(i); }
+    const k = live.findIndex((i) => ids.has(chatMsgs[i].chatId)), hit = k < 0 ? 0 : live.filter((i) => ids.has(chatMsgs[i].chatId)).length;
+    if (hit >= 3 && hit >= (live.length - k) * 0.85) return k >= 2 ? live[k] : from; }
   const hay = norm(reqMsgs.map((m) => contentText(m)).join("\n"));
   const raw = []; for (let i = Math.max(0, from); i < chatMsgs.length; i++) { const x = norm(textOf(chatMsgs[i])); if (x.length >= 30) raw.push([i, slicesOf(x)]); }
   // 다른 글에도 똑같이 있는 조각(반복 문구·같은 꼬리말)은 어느 글인지 못 가리므로 뺀다
@@ -95,7 +100,10 @@ const contentText = (m) => typeof m?.content === "string" ? m.content : Array.is
 export function storyIndex(send, chatMsgs, until, { textOf = extractMessageText } = {}) {
   const list = Array.isArray(send) ? send : [];
   const chat = Array.isArray(chatMsgs) ? chatMsgs : [];
+  const memoAt = new Map(); list.forEach((m, j) => { if (m?.memo && !memoAt.has(m.memo)) memoAt.set(m.memo, j); });
   for (let i = Math.max(0, until + 1); i < chat.length; i++) {
+    if (chat[i]?.disabled) continue;
+    if (chat[i]?.chatId && memoAt.has(chat[i].chatId)) return memoAt.get(chat[i].chatId);   // 12-14: 글이 바뀌어도 말 번호로 찾는다
     const t = squash(textOf(chat[i])); if (t.length < 8) continue;
     // 12-10: 앞 60자만 보면 요청 정규식이 응답 앞 상태창을 지운 프리셋에서 못 찾아 줄거리(최대 2만 자)가 매 턴 마지막 말 앞으로 옮겨 다녔다 → 가운데·끝 조각도 본다
     const keys = t.length <= 60 ? [t] : [t.slice(0, 60), t.slice(Math.floor(t.length / 2) - 30, Math.floor(t.length / 2) + 30), t.slice(-60)];
@@ -168,6 +176,15 @@ export function trimCovered(reqMsgs, chatMsgs, { keepTurns = 20, step = 1, cover
     if (best < 0 || bn / ls.length < 0.6 || best > until || used.has(best)) return -1;
     return best;
   };
+  // 12-14 말 번호(memo)로 찾기. 같은 번호가 둘이면 안 쓴다. 최근 말이면 "keep", 옛 말이면 번호, 모르면 null(→ 글로 찾기)
+  const idAt = new Map(); chatMsgs.forEach((cm, i) => { if (cm?.chatId) idAt.set(cm.chatId, idAt.has(cm.chatId) ? -1 : i); });
+  const byMemo = (m, c) => {
+    const i = m.memo ? idAt.get(m.memo) ?? -1 : -1; if (i < 0) return null; if (i > until) return "keep"; if (used.has(i)) return null;
+    // 다른 말과 한 칸으로 합쳐졌을 수 있으면(원문보다 훨씬 길거나 바로 뒤 남길 말이 들어 있음) 통째로 빼지 않는다
+    const f = norm(c); if (f.length > norm(textOf(chatMsgs[i])).length * 1.5 + 40) return null;
+    for (let k = until + 1; k <= until + 3 && k < chatMsgs.length; k++) { const t = norm(textOf(chatMsgs[k])); if (t.length >= 4 && f.includes(t)) return "keep"; }
+    return i;
+  };
   const LABEL = /^[ \t]*[^\n:：]{1,40}[:：][ \t]*/;
   const keep = new Set(recentFull);
   let dropped = 0;
@@ -178,8 +195,9 @@ export function trimCovered(reqMsgs, chatMsgs, { keepTurns = 20, step = 1, cover
     const keep = (() => {
     if (idx >= tailFrom || !m) return true;
     const c = typeof m.content === "string" ? m.content : textOf(m);
-    let j = -1;
-    if (m.role === "user" || m.role === "assistant" || m.role === "char") {
+    let j = -1; const id = byMemo(m, c); if (id === "keep") return true;
+    if (id != null) j = id;
+    else if (m.role === "user" || m.role === "assistant" || m.role === "char") {
       j = matchOld(c); if (j < 0 && LABEL.test(c)) j = matchOld(c.replace(LABEL, ""));
     } else if (m.role === "system" && LABEL.test(c) && !/\n[ \t]*(?:user|assistant|char|model|system)[ \t]*[:：]/i.test(c)) {
       // 11-22: 'system으로 보내기' 프리셋 — 턴 하나짜리 system 메시지("이름: 글")는 통째로 뺀다

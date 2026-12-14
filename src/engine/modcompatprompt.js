@@ -90,7 +90,7 @@ export function buildBlock(ctx, { template = "<img src=\"{name}\">", recent = ""
     for (const n of singles) { if ((lines.join("\n") + body + line + n).length > maxChars) { more++; continue; } line += (line.endsWith(": ") ? "" : ", ") + n; }
     body += line + "\n";
   }
-  if (more) body += `- (${more} more not listed)\n`;
+  if (more) body += "- (more exist but are not listed)\n";   // 12-14: 개수를 적으면 이미지가 하나 늘 때마다 이 줄이 바뀌어 뒤 대화 캐시가 통째로 깨졌다
   return (lines.join("\n") + "\n" + body).trim();
 }
 
