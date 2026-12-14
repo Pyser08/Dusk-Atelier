@@ -2,6 +2,8 @@
 // 한 줄 = 한 기록. 깨진 줄은 그 줄만 버린다. 관계는 판단 대신 고르기형 '관찰'(태도·한 일)+본문 근거로 받고,
 // 감정 변화량은 코드가 정한다. 이 파일은 순수 함수만 둔다(시험하기 쉽게).
 
+import { IMPORTANCE_AXES, IMPORTANCE_SCALE, IMPORTANCE_RULE } from "./importance.js";
+
 // ── 프롬프트 (2.0.0 전면 개편) ──
 // 원칙: ① 맨 앞에 '이 기록이 이야기의 유일한 기억'이라는 목적 ② 줄 종류를 중요한 순서대로 ③ 규칙은 짧게, 나쁜 예·좋은 예 하나씩
 // ④ 쓰지 않은 칸은 저장된 값이 유지된다(침묵은 안전, 추측은 위험) ⑤ 상태 변화(사망 등)는 예전 기록보다 우선.
@@ -30,8 +32,9 @@ export const LINES_STAGE1 = [
   "   A lasting change of condition: died, went missing, left, badly hurt, recovered, captured, freed, married, pregnant, changed name or job. This overrides everything recorded before. Quote = 4-30 characters copied exactly from newest.",
   "2. scene|what happened, 1-2 sentences of concrete facts (who did what, what was revealed)|place|story date (absolute)|yes or no",
   "   Always write exactly one scene line. yes = place, people present or the situation changed versus previousScene.",
-  "3. who|Name|what they did or said that matters (<=60 chars)|0-3|when it happened",
-  "   0 trivial, 1 matters in this scene, 2 matters later, 3 permanent. One line per character who acted. Skip background figures.",
+  "3. who|Name|what they did or said that matters (<=60 chars)|0-6|when it happened",
+  `   Importance: ${IMPORTANCE_SCALE}`,
+  `   ${IMPORTANCE_RULE} One line per character who acted. Skip background figures.`,
   "   Last field = when the event itself happened, ONLY if it differs from the scene's story date (past or planned events): \"2023-05-07\", \"the week before 2023-06-09\", \"2022\", \"next month (from 2023-04-03)\". Leave it empty otherwise.",
   "4. rel|A|B|what changed between them (<=40 chars)|+ or - or 0",
   "   tie|A|B|what B is to A (<=24 chars: sister, girlfriend, boss, childhood friend, rival, master)",
@@ -45,8 +48,8 @@ export const LINES_STAGE1 = [
   "Example:",
   "scene|민지가 방에서 {{user}}에게 오빠의 죽음을 털어놓았다|민지의 방|저녁|yes",
   "state|민준|사망|민준 오빠는 그날 죽었어",
-  "who|민지|오빠가 죽은 사실을 털어놓고 울었다|3",
-  "who|{{user}}|작년 여름 민준과 마지막으로 바다에 갔다고 말했다|2|2022년 여름",
+  "who|민지|오빠가 죽은 사실을 털어놓고 울었다|5",
+  "who|{{user}}|작년 여름 민준과 마지막으로 바다에 갔다고 말했다|3|2022년 여름",
   "who|{{user}}|민지를 안아 줬다|2",
   "rel|민지|{{user}}|서로 의지하게 됨|+",
   "open|민준을 죽인 범인은 아직 모른다",
@@ -54,7 +57,7 @@ export const LINES_STAGE1 = [
 
 // 점검 보고(#83) 1-2: 기록기(recorder)는 ties.js의 TIE_STAGE1(종류 한 단어 + 윗사람 칸)을 따로 붙인다 → 같은 tie| 줄을 다른 형식으로 두 번 시키지 않게 이 두 줄을 뺀 판
 export const LINES_STAGE1_NO_TIE = LINES_STAGE1.split("\n").filter((l) => !/^\s*tie\|A\|B\||Write a tie for any lasting relationship/.test(l)).join("\n");
-export const LINES_STAGE1_MIN = "Reply with lines only. First: scene|1-2 sentence summary|place|time|yes\nThen one line per character who acted: who|Name|what they did|1\nIf someone died or left: state|Name|state|quote";
+export const LINES_STAGE1_MIN = "Reply with lines only. First: scene|1-2 sentence summary|place|time|yes\nThen one line per character who acted: who|Name|what they did|0-6\nLast number = importance: 0 nothing, 1 small, 2 this scene, 3 needed later, 4 clear change, 5 turning point, 6 once in a story\nIf someone died or left: state|Name|state|quote";
 
 // 2단계: 인물 한 명. wiki=true면 리수폿 인물 카드(관계·평가·호감도·말투·지식·비밀…) 줄도 받는다(Dusk 기록기).
 // 2.1.4: 인물 이름은 지침에 넣지 않고 사용자 데이터의 `focus`로만 준다 — 지침 글이 인물마다 같아져 프롬프트 캐시가 잡힌다.
@@ -207,8 +210,9 @@ export function coerceInt(v, lo, hi, dflt) {
   const n = Number.isFinite(Number(s)) && s !== "" ? Number(s) : WORDS[s] ?? Number((/-?\d+(\.\d+)?/.exec(s) ?? [])[0]);
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : dflt;
 }
-const IMP = [[0, 0, 0], [1, 0, 1], [2, 1, 1], [3, 2, 2]];
-export const importanceToAxes = (imp) => IMP[coerceInt(imp, 0, 3, 1)];
+// 12-14 0~6(memorygrade). 숫자 대신 등급 글자(A)나 말(높음)로 답해도 받는다
+const IMP_WORD = { d: 1, c: 2, b: 3, a: 4, s: 5, ex: 6, 낮음: 1, 하: 1, low: 1, 중간: 2, 중: 2, medium: 2, mid: 2, 높음: 4, 상: 4, high: 4, 매우: 5 };
+export const importanceToAxes = (imp) => IMPORTANCE_AXES[IMP_WORD[String(imp ?? "").trim().toLowerCase()] ?? coerceInt(imp, 0, 6, 1)];
 const yes = (v) => /^(y|yes|true|예|네|응|o|1|변함)/i.test(String(v ?? "").trim());
 const YN3 = (v, ok, dflt) => { const s = String(v ?? "").trim().toLowerCase(); return ok.includes(s) ? s : dflt; };
 const nk = (n) => String(n ?? "").toLowerCase().replace(/[\s'"“”‘’「」『』\[\]()（）<>.,!?~·]/g, "");

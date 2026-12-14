@@ -8,6 +8,8 @@ import { btn, badge, chip, openMenu, promptDialog, confirmDialog, modal } from "
 import { guideBtn } from "./guide.js";
 import { mem, fail, gradeBadge, avatar, isMe, shownName, at, visibleRecords, topGrade, lastAt, potOn } from "./common.js";
 import { GRADES } from "../../../engine/memorygrade.js";
+import { regradePlan, undoRegrade } from "../../../engine/regrade.js";
+import { regradeFolder } from "../../../data/regrade.js";
 import { cleanOrphans as cleanOrphansIn } from "../../../engine/memoryreconcile.js";
 import { rescueAnchors } from "../../../engine/memanchor.js";
 import { personKey } from "../../../data/memorystore.js";
@@ -78,6 +80,8 @@ export function peopleMenuItems(env, people) {
     caps.analyze && env.backend.id === "local" && { label: "추적 인물 고르기", onClick: () => openTracking(env).catch(fail(env.ctx)) },
     caps.analyze && { label: "합치기 되돌리기", onClick: () => restoreLastMerge(env).catch(fail(env.ctx)) },
     caps.analyze && { label: "고아 기록 정리", onClick: () => cleanOrphans(env) },
+    caps.analyze && env.backend.id === "local" && { label: "등급 다시 매기기(AI)", onClick: () => regradeNow(env) },
+    caps.analyze && env.backend.id === "local" && env.folder.regrade && { label: "다시 매긴 등급 되돌리기", onClick: () => regradeBack(env) },
     caps.grades === "on-demand" && { label: "등급 매기기(AI)", onClick: () => gradeNow(env) },
     env.backend.id === "bardwiki" && { label: m.showHidden ? "대체·철회 문서 숨기기" : "대체·철회 문서 보기", onClick: () => { m.showHidden = !m.showHidden; env.redraw(); } }
     ].filter(Boolean);
@@ -131,6 +135,27 @@ async function gradeNow(env) {
     if (r?.lastGrade?.total) env.ctx.toast(report(r.lastGrade)); else env.ctx.toast("매길 항목이 없었어요.");
     env.redraw();
   } catch (e) { fail(env.ctx)(e); }
+}
+// 12-14 Dusk 저장소에 쌓인 기록의 등급을 다시 매긴다(하이파에서 가져온 B 등). 누를 때만 AI를 부르고, 손댄 기록은 두고, 한 번 되돌릴 수 있다
+let regrading = false;
+async function regradeNow(env) {
+  const { ctx, bot, chatItem } = env, store = memStore(ctx);
+  if (regrading) return ctx.toast("이미 등급을 매기는 중이에요.");
+  regrading = true;
+  try {
+    const folder = await store.getFolder(bot.id, chatItem.id), plan = regradePlan(folder);
+    if (!plan.items.length) return ctx.toast("다시 매길 기록이 없어요.");
+    const ok = await confirmDialog(ctx.win, { title: plan.again ? "등급을 처음부터 다시 매길까요?" : "등급을 다시 매길까요?", body: `이 채팅의 기록 ${plan.records}개를 AI가 서로 비교해 다시 매겨요. AI 호출 ${plan.calls}번.${plan.keep ? ` 직접 고치거나 고정한 기록 등 ${plan.keep}개는 그대로 둬요.` : ""} 기록은 지우지 않고, 끝난 뒤 되돌릴 수 있어요.`, ok: "다시 매기기" });
+    if (!ok) return;
+    const r = await regradeFolder(ctx.api, { store, chaId: bot.id, chatId: chatItem.id, model: env.idx.settings.model, plan, onProgress: (i, n) => ctx.toast(`등급을 매기는 중이에요… ${i}/${n}`) });
+    const dist = [...GRADES].reverse().filter((g) => r.count[g]).map((g) => `${g} ${r.count[g]}`).join(" · "), rest = r.error || r.missed ? " 못 매긴 기록은 그대로예요. 다시 누르면 남은 것만 이어서 매겨요." : "";
+    ctx.toast(`${r.graded}개를 매겼어요(바뀐 것 ${r.changed}개). ${dist}.${r.held ? ` 기록이 한도를 넘은 인물의 ${r.held}개는 내리면 지워질 수 있어 그대로 뒀어요.` : ""}${r.error ? ` 중간에 멈췄어요: ${r.error.message ?? r.error}` : ""}${rest}`, r.error ? { error: true } : undefined);
+    env.redraw();
+  } catch (e) { fail(ctx)(e); } finally { regrading = false; }
+}
+async function regradeBack(env) {
+  const ok = await confirmDialog(env.ctx.win, { title: "등급을 되돌릴까요?", body: "마지막으로 다시 매기기 전의 등급으로 돌려요. 그 뒤에 직접 고친 기록은 그대로 둬요.", ok: "되돌리기" });
+  if (ok) await editFolder(env, (f) => { env.ctx.toast(`${undoRegrade(f)}개를 되돌렸어요.`); });
 }
 const GRADE_SCORE = { D: 3, C: 5, B: 6, A: 7, S: 8, EX: 9 };
 async function setWikiGrade(env, r) {

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseLines, fromStage1, fromStage2, canonName, coerceInt, quoteOk, focusText, knownInText, isLightModel, importanceToAxes, normalizeJsonKeys } from "../src/engine/memorylines.js";
+import { scoreEntry } from "../src/engine/memorygrade.js";
 import { analyze } from "../src/engine/memoryprompt.js";
 
 test("줄 해석: 코드펜스·번호·글머리표·한글 태그·콜론 꼴을 받고 모르는 줄은 버린다", () => {
@@ -10,7 +11,7 @@ test("줄 해석: 코드펜스·번호·글머리표·한글 태그·콜론 꼴�
 });
 test("1단계: 이름 정리, 본문에 없는 인물 제거, 중요도→점수, 장면 참석자", () => {
   const src = "민지가 방에 들어왔다. 철수는 웃었다.";
-  const raw = fromStage1(parseLines("scene|둘이 만났다|방|저녁|yes\nwho|민지씨|문을 열었다|3\nwho|철수|웃었다|높음\nwho|유령|없는 사람|2\nwho|user|말했다|1"), { known: [{ name: "민지", aliases: [] }], source: src });
+  const raw = fromStage1(parseLines("scene|둘이 만났다|방|저녁|yes\nwho|민지씨|문을 열었다|4\nwho|철수|웃었다|높음\nwho|유령|없는 사람|2\nwho|user|말했다|1"), { known: [{ name: "민지", aliases: [] }], source: src });
   assert.deepEqual(raw.people.map((p) => p.name), ["민지", "철수", "{{user}}"]);
   assert.equal(raw.people[0].p, 3); assert.equal(raw.people[1].p, 3);
   assert.deepEqual(raw.scene.who, ["민지", "철수", "{{user}}"]);
@@ -26,7 +27,9 @@ test("이름 보정: 호칭 꼬리·한 글자 차이는 기존 이름으로, �
 });
 test("값 보정", () => {
   assert.equal(coerceInt("높음", 0, 3, 1), 3); assert.equal(coerceInt("2점", 0, 3, 1), 2); assert.equal(coerceInt("99", 0, 3, 1), 3); assert.equal(coerceInt("???", 0, 3, 1), 1);
-  assert.deepEqual(importanceToAxes(3), [3, 2, 2]);
+  // 12-14 중요도 0~6: 숫자 하나가 등급 하나(없음·D·C·B·A·S·EX). 예전 0~3은 없음·D·C·A뿐이었다
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((n) => scoreEntry(Object.fromEntries(["p", "s", "r"].map((k, i) => [k, importanceToAxes(n)[i]]))).g), [null, "D", "C", "B", "A", "S", "EX"]);
+  assert.deepEqual(["A", "ex", "높음", "5점", "9"].map(importanceToAxes), [4, 6, 4, 5, 6].map(importanceToAxes));
   const j = normalizeJsonKeys({ characters: [{ 이름: "A", action: "함", p: "높음", s: "x", r: 9 }] });
   assert.deepEqual(j.people[0], { 이름: "A", action: "함", name: "A", act: "함", p: 3, s: 0, r: 3 });
 });

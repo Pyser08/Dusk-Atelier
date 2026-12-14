@@ -80,6 +80,8 @@ test("on-demand grading is stored only in the cache and merged on read", async (
   const g = bw.withGrades(await bw.gradeOnDemand("c", "t", { mode: "submodel" }));
   assert.ok(Object.values(g.people["미나"].records).every((r) => r.g === "S"));
   assert.deepEqual(parseGrades('{"items":[{"id":"x","p":9,"s":0,"r":0}]}'), { x: { score: 3, g: "D" } });
+  // 12-14 중요도 한 숫자(0~6)로 묻는다. 등급마다 한 숫자
+  assert.deepEqual(Object.values(parseGrades(JSON.stringify({ items: [0, 1, 2, 3, 4, 5, 6, "4"].map((g, i) => ({ id: "k" + i, g })) }))).map((x) => x.g), [null, "D", "C", "B", "A", "S", "EX", "A"]);
 });
 
 const mkApi = (over = {}) => { const m = new Map(), saved = [];

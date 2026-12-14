@@ -31,7 +31,7 @@ test("리수폿 Writer 지침 크기: 빈 위키에서도 수만 자(그래서 �
   assert.ok(p.prompt.length > 50000);
   const run = parseWriterRun(p.prompt);
   assert.equal(run.requestRef, "r"); assert.ok(run.rp.includes("민지")); assert.ok(run.slots.has("core.relationship"));
-  assert.ok(LINES_STAGE1.length < 4000 && linesStage2("민지", { wiki: true, isNew: true }).length < 4000, "기록기 지침은 짧다");
+  assert.ok(LINES_STAGE1.length < 4500 && linesStage2("민지", { wiki: true, isNew: true }).length < 4000, "기록기 지침은 짧다");
 });
 
 test("두 턴: 실제 리수폿 검증을 통과해 카드·호감도·프로필이 저장되고, 사망은 기본정보의 '현재 상태'로 남는다", async () => {
