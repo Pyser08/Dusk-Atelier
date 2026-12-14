@@ -165,7 +165,9 @@ export async function renderHome(ctx) {
     refreshStatus();
   };
   const withAll = (card) => { if (globalOn !== null) card.append(h("span", { class: "rb-hall", title: "모든 채팅에서 사용" }, switchEl(globalOn, { label: "장기 기억 (모든 채팅)", onChange: (v, el) => setMemAll(v, el) }))); return card; };
-  const line = (status) => h("div", { class: "rb-hstat rb-hstat-memory", role: "button", tabindex: "0", onClick: (e) => { if (e.target.closest("button")) return; ctx.go("memory"); }, onKeydown: (e) => { if (e.target.closest("button,[role=switch]")) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ctx.go("memory"); } } }, h("span", { class: "lab" }, h("b", null, "장기 기억"), icon("chevron", 14)), withAll(status));
+  // 12-14 사용자 결정: 캐싱은 장기기억과 나누지 않는다. 캐싱만 쓸 사람은 이 스위치만 끄고 애드온은 두라고 알린다(지우면 캐싱도 꺼진다)
+  const cacheHint = () => globalOn === null ? null : h("small", { class: "rb-muted", id: "rb-home-cachehint", style: "padding:0 4px;line-height:1.5;word-break:keep-all" }, globalOn ? "캐싱만 쓰려면 이 스위치만 꺼 주세요. 장기기억 애드온을 지우면 캐싱도 꺼져요." : "기억 기능만 꺼졌고 캐싱은 그대로예요. 장기기억 애드온은 지우지 마세요.");
+  const line = (status) => h("div", { class: "rb-hstat rb-hstat-memory", role: "button", tabindex: "0", onClick: (e) => { if (e.target.closest("button")) return; ctx.go("memory"); }, onKeydown: (e) => { if (e.target.closest("button,[role=switch]")) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ctx.go("memory"); } } }, h("span", { class: "lab" }, h("b", null, "장기 기억"), icon("chevron", 14)), withAll(status), cacheHint());
   const refreshStatus = async () => {
     try { s = await readState(ctx); } catch { /* keep last state */ }
     // '모든 채팅' 스위치는 다시 그릴 때 새로 만들므로 저장된 최신 값으로 다시 읽는다(예전 값으로 그리면 눌러도 되돌아감)

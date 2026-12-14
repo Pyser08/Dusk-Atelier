@@ -142,7 +142,7 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
   memOptions.append(orow("장면 상태창 (응답 아래)", "응답 아래 로어북 버튼 위에 날짜·시간·장소·날씨·등장인물을 날씨에 맞게 움직이는 배경으로 보여 줘요. 날씨 줄을 기록기에 더해요.", inj.scenePanel !== false, (o, v) => { o.scenePanel = v; }, "scenepanel"));
   memOptions.append(orow("분기한 채팅에 기억 이어받기", "채팅을 분기·복사하면 갈라지기 전까지의 기억을 원래 채팅에서 이어받아요(기억이 빈 채팅만). 갈라진 뒤의 기록은 들어오지 않아요.", inj.forkInherit !== false, (o, v) => { o.forkInherit = v; }, "fork"));
   // 요약된 옛 대화 빼고 보내기(2.0.1): 하이파처럼 전체 문맥을 줄인다. 기본 켜짐(끈 사람만 false)
-  memOptions.append(orow("옛 대화 30% 자르기", "대화 기록이 한도를 넘으면 장기 기억이 정리한 옛 대화를 잘라 최근 30%만 보내고, 다시 한도에 찰 때까지 그대로 둬요. 자르는 턴만 프롬프트 캐시가 다시 시작돼서, 리스가 매 턴 조금씩 자를 때보다 훨씬 싸요. 아직 정리 안 된 대화는 자르지 않아요.", inj.trimOld !== false, (o, v) => { o.trimOld = v; }, "trim"));
+  memOptions.append(orow("옛 대화 30% 자르기", "대화 기록이 한도를 넘으면 장기 기억이 정리한 옛 대화를 잘라 최근 30%만 보내고, 다시 한도에 찰 때까지 그대로 둬요. 자르는 턴만 프롬프트 캐시가 다시 시작돼서, 리스가 매 턴 조금씩 자를 때보다 훨씬 싸요. 아직 정리 안 된 대화는 자르지 않아요. 기억 기능을 끈 채 캐싱만 쓸 때는, 리스가 이미 매 턴 자르고 있는 채팅에서만 최근 절반을 남기고 잘라요(요약은 안 들어가요).", inj.trimOld !== false, (o, v) => { o.trimOld = v; }, "trim"));
   memOptions.append(orowS("지난 대화 분석에 함께 기록", "지난 대화 분석 때 인물 위키도 함께 채워요. 묶음마다 AI 호출이 1번쯤 더 들어요.", S.backfillExtras !== false, (st, v) => { st.backfillExtras = v; }, "backfill"));
   // 2.2.11 지난 대화 분석 속도: 묶음 크기(한 번에 묻는 AI 응답 수)·동시 처리(요청 한도가 나면 자동으로 줄임)
   const selS = (label, v0, opts, set) => h("select", { class: "rb-input", "aria-label": label, style: "width:auto", onChange: (e) => save((st) => set(st, Number(e.target.value))) }, opts.map(([v, l]) => h("option", { value: v, selected: v === v0 }, l)));

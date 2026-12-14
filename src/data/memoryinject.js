@@ -51,7 +51,7 @@ import { folderIdOf } from "./memorystore.js";
 import { chatKeyOf } from "../engine/chatkey.js";
 import { untail } from "../engine/gemtail.js";
 import { createGemTail } from "./gemtail.js";
-import { trimCovered, trimSaved, storyBlock, storyIndex, turnsAfter, cutUntil, firstInRequest, chatTokens, CUT_LIMIT, STORY_MARK } from "../engine/historytrim.js";
+import { trimCovered, trimSaved, storyBlock, storyIndex, turnsAfter, cutUntil, soloCut, firstInRequest, chatTokens, CUT_LIMIT, STORY_MARK } from "../engine/historytrim.js";
 // 위키 훅(pot cleanContent)과 같은 정리: 글 앞뒤 공백 제거(여러 번 해도 같음). 바뀐 칸만 새 객체
 const trimPart = (p) => (p && typeof p === "object" && typeof p.text === "string" && p.text !== p.text.trim() ? { ...p, text: p.text.trim() } : p);
 export function trimAll(list) {
@@ -362,7 +362,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       try { Promise.resolve(onRequest?.()).catch(() => {}); } catch { /* 요청을 막지 않는다 */ }
       if (vd === "unsure") return c?.text ? insertBlock(messages, wikiAware(c.text, messages), c.position) : messages;   // 기록·한도·자르기는 건드리지 않는다
       if (!c?.text) { try { noteTrim({ on: c?.trim ? 1 : 0, msgs: cur.chat?.message?.length ?? 0, ...(Number.isFinite(c?.coveredAt) ? { covered: c.coveredAt } : {}), skip: String(c?.reason || "empty").slice(0, 30), ol: outLenNow() }); } catch { /* 진단만 */ }
-        last = { at: Date.now(), injected: false, manifest: c?.manifest ?? null, reason: c?.reason ?? "" }; return fitLast("track", messages, cur); }
+        last = { at: Date.now(), injected: false, manifest: c?.manifest ?? null, reason: c?.reason ?? "" };
+        return fitLast("track", SOLO_WHY.has(c?.reason) ? await trimSolo(messages, cur) : messages, cur); }
       // 12-09 옛 대화 30% 자르기(설정 trimOld, 기본 켜짐): 대화 기록이 한도를 넘으면 최근 30%만 남기고 자르고 다시 넘을 때까지 경계 유지. 장기기억이 정리한 곳까지만
       let send = messages, dropped = 0, tinfo = { on: c.trim ? 1 : 0, msgs: cur.chat?.message?.length ?? 0, covered: c.coveredAt };
       if (c.trim) await Promise.race([loadHeld(), new Promise((r) => setTimeout(r, 1500))]);   // 저장소가 늦으면 기다리지 않는다
@@ -443,6 +444,27 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (now.length < g.marks.length || g.marks.some((x, i) => x !== now[i])) { lastBlock.delete(key); return null; }
     const turn = (chat?.message ?? []).filter(isUserMessage).length; if (!g.turns.has(turn) && g.turns.size >= REUSE_TURNS) return null;
     g.turns.add(turn); return g.c;
+  }
+  // 12-14 기억을 끈 채팅의 자르기(engine/historytrim.js soloCut). 캐시 맞춤과 '옛 대화 자르기'가 켜져 있고, 하이파 같은 리스 요약 기억을 안 쓸 때만. 경계는 기억을 켠 때와 따로 둔다(#off)
+  const SOLO_WHY = new Set(["backend-off", "inject-off", "bot-off", "chat-off"]), soloSeen = new Map();
+  async function trimSolo(messages, cur) {
+    try {
+      if (gemTail.fitOn?.() === false || (await store.getIndex()).settings?.inject?.trimOld === false) return messages;
+      if (cur.character?.supaMemory === true || cur.chat?.supaMemory === true || messages.some((m) => m?.memo === "supaMemory" || m?.memo === "hypaMemory")) return messages;
+      await Promise.race([loadHeld(), new Promise((r) => setTimeout(r, 1500))]);
+      const tk = `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}#off`, msgs = cur.chat.message ?? [], base = msgs.findLastIndex((m) => m?.disabled === "allBefore") + 1, held = heldUntil.get(tk) ?? -1;
+      const first = firstInRequest(messages, msgs, base), r = soloCut(msgs, { first, base, held, seen: soloSeen.get(tk), atStart: held >= 0 && first <= base && oldInRequest(messages, msgs, base + 1) }), tu = r.until;
+      soloSeen.delete(tk); soloSeen.set(tk, r.seen); cap30(soloSeen);
+      if (held !== tu) { heldUntil.delete(tk); if (tu >= 0) heldUntil.set(tk, tu); cap30(heldUntil); saveHeld(); }
+      if (tu < 0) return messages;
+      const memo = trimMemo.get(tk), lk = memo && memo.until === tu ? memo.limit : null;
+      const t = trimCovered(messages, msgs, { keepTurns: Math.max(1, turnsAfter(msgs, tu)), coveredAt: msgs.length, limit: lk, until: tu });
+      if (lk == null) { if (t.timedOut) { trimMemo.set(tk, { until: tu, limit: t.checked }); cap30(trimMemo); } else trimMemo.delete(tk); }
+      trimRing.pop();   // 방금 남긴 '기억 꺼짐' 줄 대신
+      noteTrim({ on: 1, solo: 1, msgs: msgs.length, risuCut: first > held + 1 ? 1 : 0, held, until: tu, moved: r.moved ? 1 : 0, keep: turnsAfter(msgs, tu), dropped: t.dropped, ol: outLenNow() });
+      if (r.moved && t.dropped) logEvent({ area: "Gemini 캐시", title: "리스가 매 턴 옛 대화를 자르고 있어서, 캐시가 이어지게 최근 절반만 남기고 한꺼번에 잘랐어요(이번 턴만 캐시가 다시 시작돼요)", detail: { 남긴턴: turnsAfter(msgs, tu), 안내: "기억 기능이 꺼져 있어 자른 대화는 요약으로도 들어가지 않아요. 원하지 않으면 장기 기억 홈 옵션에서 ‘옛 대화 30% 자르기’를 꺼 주세요" } });
+      return t.messages;
+    } catch (e) { log("기억 끈 채팅의 옛 대화 자르기 건너뜀", e?.message ?? e); return messages; }
   }
   const heldUntil = new Map(), learnedLim = new Map(), storyMemo = new Map(), phWarned = new Set();   // 주입기마다(채팅별) 잘라 둔 경계·리스가 정한 한도·줄거리
   // 12-10 경계는 지난 턴에 따라 정해져서(새로 계산하면 다른 자리) 새로고침·앱 재시작(포켓리스 백그라운드) 뒤 처음부터 다시 재면 경계가 옮겨져

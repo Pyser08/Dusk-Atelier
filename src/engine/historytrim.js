@@ -88,6 +88,23 @@ export function firstInRequest(reqMsgs, chatMsgs, from = 0, { textOf = extractMe
   const okAfter = after.filter(at).length / after.length, okBefore = before.length ? before.filter(at).length / before.length : 0;
   return okAfter >= 0.85 && okBefore <= 0.1 ? probe[lo][0] : from;
 }
+// 12-14 기억이 꺼진 채팅(캐싱만 쓰는 사람, 사용자 결정): 리스가 최대 컨텍스트로 매 턴 앞을 조금씩 잘라 Gemini 4 캐시가 매 턴 깨졌다 → 리스가 이미 자르고 있을 때만 한꺼번에 잘라 둔다.
+// 요약이 없어 자른 만큼 모델이 못 보므로 30%가 아니라 절반을 남긴다(모의: 12→83%, 21→91%). 하이파처럼 몇 턴에 한 번 묶어 빼는 것과 헷갈리지 않게, 잘린 자리가 최근 3턴 중 2번 이상 옮겨졌을 때부터.
+// first: 리스가 보낸 첫 말 번호, base: 원래 보낼 첫 말 번호, held: 지난번 경계(-1 없음), seen: 지난 턴들의 기록. 반환 { until, moved, seen }
+export const SOLO_KEEP = 0.5, SOLO_MIN = 2000, SOLO_LOW = 0.2;
+export function soloCut(chatMsgs, { first = 0, base = 0, held = -1, seen = null, atStart = false, textOf = extractMessageText, tok = estimateTokens } = {}) {
+  const msgs = Array.isArray(chatMsgs) ? chatMsgs : [], turn = msgs.filter(isUserMessage).length;
+  if (!Number.isInteger(held) || held < base || held >= msgs.length - 1) held = -1;
+  let S = seen && seen.turn <= turn ? seen : null;   // 지난 대화를 지웠으면 다시 본다
+  if (!S) S = { turn, first, moves: [] }; else if (S.turn < turn) S = { turn, first, moves: [...S.moves, first > S.first].slice(-3) };   // 리롤(같은 턴)은 세지 않는다
+  const out = (until, moved = false) => ({ until, moved, seen: S });
+  if (first <= base) return out(atStart ? -1 : held);   // 리스가 더는 안 자름(대화를 지움·컨텍스트를 늘림) → 전부 보낸다. 자리를 못 찾은 것뿐이면 그대로
+  const sent = chatTokens(msgs, first, { textOf, tok }); if (sent < SOLO_MIN) return out(held);
+  if (held >= first - 1 && chatTokens(msgs, held + 1, { textOf, tok }) >= sent * SOLO_LOW) return out(held);
+  if (held < 0 && S.moves.filter(Boolean).length < 2) return out(-1);
+  const r = cutUntil(msgs, { held: first - 1, limit: sent - 1, keep: SOLO_KEEP, coveredAt: msgs.length, textOf, tok });
+  return r.moved ? out(r.until, r.until !== held) : out(-1);
+}
 // 채팅 글 토큰 합(from부터)
 export function chatTokens(chatMsgs, from = 0, { textOf = extractMessageText, tok = estimateTokens } = {}) { let s = 0; (Array.isArray(chatMsgs) ? chatMsgs : []).forEach((m, i) => { if (i >= from) s += tok(textOf(m)); }); return s; }
 // until 뒤에 남는 내 말 수(trimCovered의 keepTurns로 넘긴다 — 작은 묶음으로 올렸으면 남길 턴보다 적다)

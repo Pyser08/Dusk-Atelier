@@ -21,10 +21,14 @@ const hasMemory = (t) => t.includes("[Dusk Memory") && t.includes("순찰");
 
 ok("켜져 있으면 요청에 기억 블록이 들어간다(이 시험이 실제로 무언가를 보는지 확인)", hasMemory(await sent()), (await sent()).slice(0, 200));
 ok("처음엔 스위치가 켜짐", (await sw().getAttribute("aria-checked")) === "true");
+const hint = () => page.locator("#rb-home-cachehint").textContent();
+ok("켜져 있으면: 캐싱만 쓰려면 스위치만 끄라고 안내", /이 스위치만 꺼 주세요/.test(await hint()) && /지우면 캐싱도 꺼져요/.test(await hint()));
 await sw().click(); await page.waitForTimeout(400);
 ok("끄면 다음 요청에 기억 블록이 없다", !(await sent()).includes("[Dusk Memory"), (await sent()).slice(0, 200));
 ok("끈 뒤 스위치가 꺼짐으로 남음", (await sw().getAttribute("aria-checked")) === "false", await sw().getAttribute("aria-checked"));
 ok("상태 줄도 '꺼져 있어요'", /꺼져 있어요/.test(await statusText()), await statusText());
+ok("끄면: 애드온은 지우지 말라고 안내", /캐싱은 그대로/.test(await hint()) && /지우지 마세요/.test(await hint()));
+if (process.env.SHOT) { await page.setViewportSize({ width: 390, height: 800 }); await page.waitForTimeout(400); await page.screenshot({ path: process.env.SHOT }); ok("폰에서 가로 넘침 없음", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
 await sw().click(); await page.waitForTimeout(400);
 ok("다시 켜면 다음 요청에 기억 블록이 다시 들어간다", hasMemory(await sent()), (await sent()).slice(0, 200));
 ok("켠 뒤 스위치가 켜짐으로 남음", (await sw().getAttribute("aria-checked")) === "true", await sw().getAttribute("aria-checked"));
