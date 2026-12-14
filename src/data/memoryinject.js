@@ -358,11 +358,13 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       // 12-13 캐시: 늦은 턴에 기억 없이 보내면 잘라 둔 옛 대화까지 통째로 다시 들어가 그 턴과 다음 턴이 깨졌다 → 직전에 보낸 기억 블록을 다시 써서 자른 자리도 지킨다. 쓸 게 없으면 예전대로 옛 대화를 전부 보낸다
       { const lk = `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`;
         if (c?.reason === "timeout") { const g = reuseBlock(lk, cur.chat); if (g) { c = g; log("기억 블록 만들기가 늦어 직전 기억 블록을 다시 썼어요"); logEvent({ area: "기억 넣기", title: "기억 만들기가 늦어 직전 기억 블록을 다시 썼어요" }); } else log("기억 블록 만들기가 늦어 이번 요청은 기억 없이 보냈어요"); }
-        else if (c?.text) keepBlock(lk, cur.chat, c); else lastBlock.delete(lk); }
+        else if (c?.text) keepBlock(lk, cur.chat, c); else lastBlock.delete(lk);
+        if (c?.text) { lastTrim.delete(lk); lastTrim.set(lk, { on: !!c.trim, inj: c.inj ?? {} }); cap30(lastTrim); } }
       try { Promise.resolve(onRequest?.()).catch(() => {}); } catch { /* 요청을 막지 않는다 */ }
       if (vd === "unsure") return c?.text ? insertBlock(messages, wikiAware(c.text, messages), c.position) : messages;   // 기록·한도·자르기는 건드리지 않는다
       if (!c?.text) { try { noteTrim({ on: c?.trim ? 1 : 0, msgs: cur.chat?.message?.length ?? 0, ...(Number.isFinite(c?.coveredAt) ? { covered: c.coveredAt } : {}), skip: String(c?.reason || "empty").slice(0, 30), ol: outLenNow() }); } catch { /* 진단만 */ }
         last = { at: Date.now(), injected: false, manifest: c?.manifest ?? null, reason: c?.reason ?? "" };
+        if (c?.reason === "timeout") { const h = await heldOnly(messages, cur); if (h !== messages) return fitLast("track", h, cur); }
         return fitLast("track", SOLO_WHY.has(c?.reason) ? await trimSolo(messages, cur) : messages, cur); }
       // 12-09 옛 대화 30% 자르기(설정 trimOld, 기본 켜짐): 대화 기록이 한도를 넘으면 최근 30%만 남기고 자르고 다시 넘을 때까지 경계 유지. 장기기억이 정리한 곳까지만
       let send = messages, dropped = 0, tinfo = { on: c.trim ? 1 : 0, msgs: cur.chat?.message?.length ?? 0, covered: c.coveredAt };
@@ -437,6 +439,29 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   const risuMaxOf = (msgs) => { for (let i = msgs.length - 1; i >= 0; i--) { const g = msgs[i]?.generationInfo; if (g && Number.isFinite(Number(g.maxContext)) && Number(g.maxContext) > 0) return Number(g.maxContext); } return null; };
   // 직전에 보낸 기억 블록(메모리에만, 채팅별). 그 뒤로 지난 대화를 지우거나 고쳤으면 안 쓰고, 다시 쓴 채로 REUSE_TURNS턴이 지나면 멈춘다(기억이 계속 낡지 않게)
   const lastBlock = new Map(), REUSE_TURNS = 2;
+  // 12-15 신고 #198: 기억 만들기가 늦고 다시 쓸 블록도 없으면(앱을 다시 켬·지난 말을 고침·늦은 턴이 이어짐) 옛 대화를 통째로 보내 '대화 기록 한도'가 무시되고
+  // 그 턴과 다음 턴 캐시가 깨졌다 → 기억 블록 없이도 저장해 둔 자른 경계와 줄거리 블록은 그대로 지킨다(경계는 옮기지 않는다). 자르기를 켰던 채팅만
+  const lastTrim = new Map();
+  async function heldOnly(messages, cur) {
+    try {
+      const tk = `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`, lt = lastTrim.get(tk);
+      if (lt && !lt.on) return messages;
+      await Promise.race([loadHeld(), new Promise((r) => setTimeout(r, 1500))]);
+      const msgs = cur.chat?.message ?? [], held = heldUntil.get(tk) ?? -1;
+      if (!(held >= 0) || held >= msgs.length - 1) return messages;
+      let inj = lt?.inj;
+      if (!lt) { const idx = await Promise.race([store.getIndex().catch(() => null), new Promise((r) => setTimeout(() => r(null), 1500))]); inj = idx?.settings?.inject; if (!inj || inj.trimOld === false) return messages; }   // 앱을 다시 켠 뒤: 설정을 못 읽으면 손대지 않는다
+      const memo = trimMemo.get(tk), lk = memo && memo.until === held ? memo.limit : null;
+      const t = trimCovered(messages, msgs, { keepTurns: Math.max(1, turnsAfter(msgs, held)), coveredAt: held, limit: lk, until: held });
+      if (!t.dropped) return messages;
+      // 자른 구간의 줄거리 블록이 있을 때만(없으면 AI가 옛 일을 아무것도 못 보는 턴이 된다 — 12-13 결정 그대로 옛 대화를 전부 보낸다)
+      const story = await storyFor(cur, tk, held, inj ?? {}).catch(() => ""); if (!story) return messages;
+      let send = t.messages; { const at = storyIndex(send, msgs, held); send = [...send.slice(0, at), { role: "system", content: story }, ...send.slice(at)]; }
+      trimRing.pop(); noteTrim({ on: 1, held, until: held, moved: 0, why: "late", keep: turnsAfter(msgs, held), msgs: msgs.length, dropped: t.dropped, ol: outLenNow() });
+      logEvent({ area: "기억 넣기", title: "기억 만들기가 늦어 이번 요청은 기억 블록 없이 보냈지만, 잘라 둔 옛 대화는 그대로 빼서 보냈어요", detail: { 뺀대화: t.dropped } });
+      return send;
+    } catch (e) { log("늦은 턴 옛 대화 자르기 건너뜀", e?.message ?? e); return messages; }
+  }
   const marksOf = (chat) => (chat?.message ?? []).map((m) => { const t = String(m?.data ?? ""); let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return `${m?.chatId ?? ""}:${m?.disabled ?? ""}:${t.length}:${h}`; });
   const keepBlock = (key, chat, c) => { lastBlock.delete(key); lastBlock.set(key, { c, marks: marksOf(chat), turns: new Set() }); cap30(lastBlock); };
   function reuseBlock(key, chat) {

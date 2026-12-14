@@ -2,10 +2,22 @@
 import { hangulReadings } from '../useralias.js';
 
 const identityText=(value,max=160)=>typeof value==='string'?value.normalize('NFC').trim().slice(0,max):'';
+// 12-15 신고 #191·#201: 페르소나 이름이 '준'이고 설명에 풀네임 '카구야 준'이 있으면 보조 모델이 둘을 다른 인물로 기록해 위키가 갈라졌다
+// → 설명의 이름 칸(이름·본명·풀네임·Name 등)이나 두 번 넘게 나오는 '성 이름' 짝 가운데 페르소나 이름을 한 단어로 품은 것을 별칭으로
+const NAME_FIELD=/^[\s\-*•#>]*(?:이름|본명|풀\s?네임|성명|실명|full\s*name|real\s*name|name)\s*[:：]\s*(.+)$/gimu,NAME_TOKEN=/^[\p{L}][\p{L}'·.-]{0,15}$/u;
+function fullNameAliases(title,description){
+  title=identityText(title);const text=String(description||'').slice(0,20000);if(!title||!text||/\s/.test(title))return[];
+  const out=new Set(),fit=raw=>{const name=String(raw||'').replace(/[(（\[【].*$/u,'').replace(/[\s,，.。]+$/u,'').trim(),parts=name.split(/\s+/);if(parts.length>=2&&parts.length<=4&&parts.includes(title)&&parts.every(t=>NAME_TOKEN.test(t))&&name.length<=40)out.add(name);};
+  for(const m of text.matchAll(NAME_FIELD))fit(m[1]);
+  const esc=title.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),pairs=new Map();
+  for(const m of text.matchAll(new RegExp(`(?<![\\p{L}])([\\p{L}]{1,8})[ \\t]+${esc}(?=$|[^\\p{L}]|(?:은|는|이|가|을|를|의|에게|과|와|도|만|이랑|랑|에)(?![\\p{L}]))|(?<![\\p{L}])${esc}[ \\t]+([\\p{L}]{1,8})(?![\\p{L}])`,'gu'))){const name=m[1]?`${m[1]} ${title}`:`${title} ${m[2]}`;pairs.set(name,(pairs.get(name)||0)+1);}
+  for(const[name,n]of pairs)if(n>=2&&!/^(?:은|는|이|가|을|를|의|에게|과|와|도|만|씨|님|군|양|the|a|and|is|was|to|of)$/iu.test(name.replace(title,'').trim()))fit(name);
+  return[...out].slice(0,4);
+}
 export function normalizeUserActor(value){
   const title=identityText(value?.title||value?.name),known=Boolean(title)&&value?.known!==false;
   // 11-22: 영문 페르소나 이름의 한글 읽기(Jade → 제이드)도 별칭으로 — 본문의 한글 표기가 다른 인물로 갈라지지 않게
-  const aliases=[...new Set([...(Array.isArray(value?.aliases)?value.aliases:[]),...hangulReadings(title)].map(alias=>identityText(alias)).filter(alias=>alias&&alias!==title))].slice(0,16);
+  const aliases=[...new Set([...(Array.isArray(value?.aliases)?value.aliases:[]),...hangulReadings(title),...fullNameAliases(title,value?.description||value?.personaPrompt)].map(alias=>identityText(alias)).filter(alias=>alias&&alias!==title))].slice(0,16);
   return{ref:'actor:user',kind:'user',title:known?title:'Current user (name unavailable)',aliases:known?aliases:[],known,description:known?identityText(value?.description||value?.personaPrompt,1600):'',source:identityText(value?.source,80)||'unavailable'};
 }
 function resolveUserActor(database,chat={},character=null){

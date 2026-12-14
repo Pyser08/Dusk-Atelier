@@ -84,3 +84,13 @@ test("저장 한도를 넘으면 오래된 채팅의 검사 기록부터 버리�
   await g.apply([...c.message.map((m) => ({ role: m.role === "user" ? "user" : "assistant", memo: m.chatId, content: m.data })), { role: "system", content: "[Dusk Long-Term Memory]\n- 기록" }], c, "c|5", { append: true });
   await new Promise((r) => setTimeout(r, 1100)); const v = JSON.parse(kv.get("dusk-cache-ledger")).chats; assert.deepEqual(Object.keys(v).sort(), ["c|1", "c|2", "c|3", "c|4", "c|5"]); assert.equal(v["c|1"].guard, null); assert.ok(v["c|4"].guard); assert.ok(v["c|5"].guard);
 });
+
+// 12-15 신고 #198: 기억 만들기가 늦고 다시 쓸 블록도 없을 때, 자른 구간의 줄거리가 있으면 자른 자리와 줄거리는 그대로 지킨다
+test("다시 쓸 블록이 없어도 줄거리가 있으면 잘라 둔 옛 대화는 계속 뺀다(#198)", async () => {
+  const s = await setup(); let r; for (let i = 0; i < 14; i++) { r = await s.turn(); await s.store.updateFolder("c", "t", (f) => { f.scenes = Array.from({ length: 28 }, (_, k) => ({ at: k, sum: `장면 ${k}의 요약` })); }); }
+  r = await s.turn(); assert.ok(r.cells < r.all, "먼저 잘려 있어야 함"); const cut = r.all - r.cells;
+  const a = await s.turn({ slow: true }), b = await s.turn({ slow: true }), c = await s.turn({ slow: true });
+  assert.equal(a.all - a.cells, cut); assert.equal(b.all - b.cells, cut); assert.equal(c.all - c.cells, cut, "세 번째 늦은 턴도 자른 자리 그대로");
+  assert.match(c.text, /\[Dusk Story So Far\]/); assert.ok(!c.text.includes("단서 18을"), "기억 블록은 없다");
+  const e = await s.turn({ slow: true, edit: r.all - 2 }); assert.equal(e.all - e.cells, cut, "자른 뒤쪽 말을 고쳐도 경계는 그대로");
+});

@@ -108,6 +108,12 @@ async function start() {
     if (!f) continue;
     wrapped[name] = async (...a) => { dbc.invalidate(); try { return await f(...a); } finally { dbc.invalidate(); } };
   }
+  // 12-15 신고 #200: 웹·모바일 리스는 막 켰을 때 저장소 읽기가 'Failed to load plugin storage index'로 잠깐 실패한다. 장기기억 저장소만 다시 읽어서
+  // 다른 곳(캐싱 옵션 등)은 그 오류로 화면을 못 그렸다 → 모든 읽기를 같은 방식으로(잠깐 쉬고 두 번 더)
+  if (raw.pluginStorage && typeof raw.pluginStorage.getItem === "function") {
+    const ps = raw.pluginStorage, retry = async (k) => { for (let n = 0; ; n++) { try { return await ps.getItem(k); } catch (e) { if (n >= 2 || !/storage index|not (yet )?(loaded|ready)/i.test(String(e?.message ?? e))) throw e; await new Promise((r) => setTimeout(r, n ? 1200 : 400)); } } };
+    wrapped.pluginStorage = new Proxy(ps, { get: (t, k) => (k === "getItem" ? retry : typeof t[k] === "function" ? t[k].bind(t) : t[k]) });
+  }
   const api = new Proxy(raw, {
     get: (t, k) => {
       if (k in wrapped) return wrapped[k];
