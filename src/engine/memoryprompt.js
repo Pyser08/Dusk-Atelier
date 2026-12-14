@@ -24,6 +24,7 @@ export const SYSTEM_PROMPT = [
   "p (persistence): 0 one-off, 1 only within this scene, 2 affects several later scenes, 3 permanent / hard to undo.",
   "s (change): 0 none, 1 minor, 2 relationship/state/ongoing event visibly changes, 3 shifts the relationship or plot.",
   "r (reach): 0 only themself, 1 only {{user}}, 2 several characters, 3 group/world/whole plot.",
+  "Score each axis on its own and use the whole range: an everyday act is p 0-1 and s 0-1, and 3 on any axis is rare. 2+2+2 is not a safe default — give 2 only when you can name the later scenes it affects (p) or what visibly changed (s). Torn between two → the lower.",   // 12-14: 다 2·2·2(=B)로 몰리던 것
   "Optional trust fields per person entry (omit when n/a): `kd` f = stated/shown fact, i = your inference; `fc` certainty that the event really happened; `ic` soundness of your interpretation (only when kd=i). Scale: H = directly stated or explicitly shown; M = almost certain from context; L = a guess. Never upgrade a guess to a fact.",
   "`attr` only for a lasting state: {\"c\":\"pref|rel|job|home|belief|look|trait|status\",\"k\":\"short key (rel: trust→Name)\",\"v\":\"value\",\"cond\":\"only if situational\",\"tm\":\"past\" if no longer true}. Reuse c/k from `known[].attrs` for the same property. Not for one-off actions.",
   "`pat` (<=40): recurring pattern, only if seen in different situations. `mean` (<=60): probable meaning, only with kd=i and ic; omit if merely repeated. `keys`: up to 3 concrete words (objects, places, topics) a later scene would mention.",

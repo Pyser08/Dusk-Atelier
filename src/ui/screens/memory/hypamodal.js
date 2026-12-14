@@ -10,7 +10,7 @@ export async function openHypaModal(ctx, { det, auto = false } = {}) {
   const msg = h("div", { "aria-live": "polite" }), file = h("input", { type: "file", accept: ".json,application/json", "aria-label": "HypaPlus 백업 파일", style: "max-width:100%" });
   let busy = false;
   const show = (kind, text) => msg.replaceChildren(note(kind, text));
-  const report = (r) => `가져왔어요 — 채팅 ${r.chats ?? 1}개 · 장면 ${r.scenes}개 · 기록 ${r.records}개 · 새 인물 ${r.people}명${r.upgraded ? ` · 메시지에 연결 ${r.upgraded}개` : ""}${r.already ? ` · 이미 있던 것 ${r.already}개` : ""}${r.skipped ? ` · 인물이 없어 건너뜀 ${r.skipped}개` : ""}${r.unreadable ? ` · 못 읽음 ${r.unreadable}개` : ""}. 원본 HypaPlus 데이터는 그대로예요. 이제 HypaPlus는 꺼 주세요.`;
+  const report = (r) => `가져왔어요 — 채팅 ${r.chats ?? 1}개 · 장면 ${r.scenes}개 · 기록 ${r.records}개 · 새 인물 ${r.people}명${r.upgraded ? ` · 메시지에 연결 ${r.upgraded}개` : ""}${r.already ? ` · 이미 있던 것 ${r.already}개` : ""}${r.skipped ? ` · 인물이 없어 건너뜀 ${r.skipped}개` : ""}${r.unreadable ? ` · 못 읽음 ${r.unreadable}개` : ""}. 원본 HypaPlus 데이터는 그대로예요. 이제 HypaPlus는 꺼 주세요.${r.records ? " 가져온 기록은 즐겨찾기(A) 말고는 모두 B예요. 장기 기억 → 인물 위키 → ⋯(도구)의 ‘등급 다시 매기기(AI)’로 나눌 수 있어요." : ""}`;
   const run = async (fn) => { if (busy) return; busy = true; try { await fn(); } catch (e) { show("err", e?.message ?? String(e)); } finally { busy = false; } };
   return modal(ctx.win, (done) => h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", "aria-label": "HypaPlus 가져오기", style: "max-width:540px;display:flex;flex-direction:column;gap:10px" },
     h("h3", { class: "rb-h3" }, auto ? "HypaPlus를 쓰고 계시네요" : "HypaPlus에서 가져오기"),

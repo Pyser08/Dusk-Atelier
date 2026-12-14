@@ -27,10 +27,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const VERSION = "0.8.10";
+const VERSION = "0.8.11";
 // 캐시 깨짐을 마지막으로 고친 버전(장기기억+캐싱 애드온). 이보다 옛 버전에서 온 깨진 모양은 이미 고친 것으로 보고 '새 모양'으로 치지 않는다.
 // 캐시 깨짐을 고쳐 배포할 때마다 같이 올린다. 모양 이름은 원인을 하나로 못 가리므로(같은 모양, 다른 원인) 모양별로 '고침'을 달지 않는다
-const SHAPE_FIXED = "1.4.8+0.1.6";
+const SHAPE_FIXED = "1.4.10+0.1.8";
 const DIR = __dirname;
 
 // ── 설정 ───────────────────────────────────────────────

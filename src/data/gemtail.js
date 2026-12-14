@@ -239,6 +239,13 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     const provider = (Array.isArray(d?.plugins) ? d.plugins : []).some((p) => p && p.enabled !== false && PROVIDER_PLUGIN_RE.test(`${p.name ?? ""} ${p.displayName ?? ""}`));
     route = { at: now(), ...routeOf(d), provider }; return route;
   }
+  // 12-14 켜진 플러그인이 Dusk뿐인가(캐시를 깬 원인 표시용). 플러그인 목록은 커서 10분에 한 번만 읽고, 못 읽으면 모름(false)
+  let solo = { at: -Infinity, on: false };
+  async function onlyDusk() {
+    if (now() - solo.at < 600e3) return solo.on;
+    let l = null; try { l = (await api.getDatabase?.(["plugins"]))?.plugins; } catch { /* 모름 */ }
+    const on = Array.isArray(l) ? l.filter((p) => p && p.enabled !== false) : []; solo = { at: now(), on: on.length > 0 && on.every((p) => /^\s*dusk\b/i.test(String(p.displayName || p.name || "").replace(/_/g, " "))) }; return solo.on;
+  }
   const pdfReset = (pdf) => { if (pdf && pdfFlag === false) for (const [k, st] of chats) if (st.pdfBlocked) { st.pdfBlocked = false; st.pdfFail = 0; persist(st, k); } pdfFlag = !!pdf; };   // 토글을 껐다 켜면 막힘을 푼다
   let pdfFlag = null, noLogAt = 0;
   // 12-08 PDF 턴이 다음 턴까지 요청 기록에서 안 보이면 플러그인 프로바이더 경로로 본다 → 이 채팅은 6시간 글로, 새 채팅도 확인 전엔 PDF 없음
@@ -363,7 +370,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
         const past = hist.filter((h) => h.at !== sentAt), before = past.at(-1);
         out.diff = diffParsed(before?.p, p); out.hoist = diffHoisted(before?.p, p); out.layout = layoutOf(p); try { out.brk = breakMap(before?.p, p); } catch { out.brk = null; }
         out.prevProvider = before?.provider ?? "";
-        { const S = st.stages ?? [], P = before ? S.find((x) => x.at === before.at)?.s : null, N = S.find((x) => x.at === sentAt)?.s, a = before?.p; Object.defineProperty(out, "cause", { enumerable: false, value: (vd) => causeOf({ vd, a, b: p, P, N, info: r.info, keep: out.brk?.keepTok ?? null, brk: out.brk?.brk ?? -1, hoist: /(^|\.)(openrouter\.ai|githubcopilot\.com)$/i.test(r.info?.host ?? "") }) });
+        { const S = st.stages ?? [], P = before ? S.find((x) => x.at === before.at)?.s : null, N = S.find((x) => x.at === sentAt)?.s, a = before?.p, alone = before ? await onlyDusk() : false; Object.defineProperty(out, "cause", { enumerable: false, value: (vd) => causeOf({ vd, a, b: p, P, N, info: r.info, keep: out.brk?.keepTok ?? null, brk: out.brk?.brk ?? -1, alone, hoist: /(^|\.)(openrouter\.ai|githubcopilot\.com)$/i.test(r.info?.host ?? "") }) });
           Object.defineProperty(out, "detail", { enumerable: false, value: (vd) => ({ N, shape: shapeDetail(P, N), text: textDetail(a, p, vd !== "gen4sys" && (vd === "hoist" || /(^|\.)(openrouter\.ai|githubcopilot\.com)$/i.test(r.info?.host ?? ""))) }) }); }   // 12-13 캐시를 깬 원인(부를 때만 계산)
         out.older = past.slice(0, -1).map((h) => ({ ago: sentAt - h.at, d: diffParsed(h.p, p) })).filter((x) => x.d).map((x) => ({ ago: x.ago, ratio: x.d.ratio, tokRatio: x.d.tokRatio }));
         if (p && hist.at(-1)?.at !== sentAt) { hist.push({ at: sentAt, p, provider: r.info?.provider ?? "" }); if (hist.length > 4) hist.shift(); }

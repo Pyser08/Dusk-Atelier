@@ -99,17 +99,19 @@ function regexOwner(N, data, { gone, made }) {
   return String(data).includes("{{") ? { o: "unk" } : { o: "rxpreset" };
 }
 // 어느 단계에서 생겼나(on) / 사라졌나(off). "risu"면 리스가 만든 요청부터 달랐다
-function stageHit(P, N, line, how) {
+// alone(12-14): 켜진 플러그인이 Dusk뿐이면 mid→src 사이에 생긴 글도 Dusk가 넣은 것이다(표식 없는 칸에 붙이는 훅). 어느 단계에도 없는 글은 리스가 나중에 바꾼 것이라 모름
+function stageHit(P, N, line, how, alone = false) {
+  const mine = alone ? "dusk" : "plug", none = alone ? "unk" : "plug";
   const T = (S) => (S.txt ??= { raw: joined(S.raw), mid: joined(S.mid), src: joined(S.src), out: joined(S.out) }), p = T(P), n = T(N), duskCell = (S) => [...S.out, ...S.src].some((c) => MARK.test(c.t) && has(c.t, line));
   if (how === "on") {
     if (has(n.raw, line)) return has(p.raw, line) ? "dusk" : "risu";
-    if (has(n.mid, line)) return "dusk"; if (has(n.src, line)) return duskCell(N) ? "dusk" : "plug"; return has(n.out, line) ? "dusk" : "plug";
+    if (has(n.mid, line)) return "dusk"; if (has(n.src, line)) return duskCell(N) ? "dusk" : mine; return has(n.out, line) ? "dusk" : none;
   }
-  if (has(p.raw, line)) { if (!has(n.raw, line)) return "risu"; if (!has(n.mid, line)) return "dusk"; if (!has(n.src, line)) return "plug"; return has(n.out, line) ? "plug" : "dusk"; }
-  if (has(p.mid, line)) return "dusk"; if (has(p.src, line)) return duskCell(P) ? "dusk" : "plug"; return has(p.out, line) ? "dusk" : "plug";
+  if (has(p.raw, line)) { if (!has(n.raw, line)) return "risu"; if (!has(n.mid, line)) return "dusk"; if (!has(n.src, line)) return mine; return has(n.out, line) ? none : "dusk"; }
+  if (has(p.mid, line)) return "dusk"; if (has(p.src, line)) return duskCell(P) ? "dusk" : mine; return has(p.out, line) ? "dusk" : none;
 }
 // a·b: 직전·이번에 실제로 보낸 글(reqdiff.parseRequest), P·N: 직전·이번 stageOf. 반환 { o, h, name? } 또는 null(끝까지 같음·재료 없음)
-export function textCause(a, b, P, N) {
+export function textCause(a, b, P, N, alone = false) {
   if (!a?.segs || !b?.segs || !P || !N) return null;
   const A = a.segs, B = b.segs, n = Math.max(A.length, B.length); let k = 0; while (k < n && A[k] && B[k] && A[k].k === B[k].k && A[k].t === B[k].t) k++;
   if (k >= B.length && k >= A.length) return null;
@@ -117,17 +119,17 @@ export function textCause(a, b, P, N) {
   // <status> 같은 줄은 여러 말에 똑같이 나온다 → 갈라진 자리 근처(NEAR줄)에서 정말로 사라진·생긴 줄을 먼저 찾고, 없으면 처음 다른 줄
   const pickLine = (l, o, other) => l.slice(0, NEAR).find((x, i) => good(x) && o[i] !== x && !has(other, x)) ?? l.find((x, i) => good(x) && o[i] !== x) ?? l[0] ?? "", pl = pickLine(was, now, rb), cl = pickLine(now, was, ra);
   const gone = !!pl && !has(rb, pl), made = !!cl && !has(ra, cl), opt = { gone: gone ? pl : "", made: made ? cl : "" };
-  const solve = (line, how) => { const s = stageHit(P, N, line, how); return s === "risu" ? risuOwner(P, N, line, how, opt) : { o: s }; };
+  const solve = (line, how) => { const s = stageHit(P, N, line, how, alone); return s === "risu" ? risuOwner(P, N, line, how, opt) : { o: s }; };
   let res;
-  if (made && !gone) { res = { ...solve(cl, "on"), h: "on" }; if (res.o === "grow") res = { ...tailOwner(P, N, pl), h: "move" }; }
+  if (made && !gone) { res = { ...solve(cl, "on"), h: "on" }; if (res.o === "grow") res = { ...tailOwner(P, N, pl, "", alone), h: "move" }; }
   else if (gone && !made) res = { ...solve(pl, "off"), h: "off" };
-  else if (gone && made) { const on = solve(cl, "on"); if (on.o === "grow") res = { ...solve(pl, "off"), h: "off" }; else { const r = on.o === "unk" ? solve(pl, "off") : on, s = stageHit(P, N, cl, "on"); res = { ...(s === "risu" ? risuOwner(P, N, cl, "edit", opt) : r), h: "edit" }; if (res.o === "unk" || res.o === "grow") res = { ...solve(pl, "off"), h: "edit" }; } }
-  else res = { ...tailOwner(P, N, pl, cl), h: "move" };
+  else if (gone && made) { const on = solve(cl, "on"); if (on.o === "grow") res = { ...solve(pl, "off"), h: "off" }; else { const r = on.o === "unk" ? solve(pl, "off") : on, s = stageHit(P, N, cl, "on", alone); res = { ...(s === "risu" ? risuOwner(P, N, cl, "edit", opt) : r), h: "edit" }; if (res.o === "unk" || res.o === "grow") res = { ...solve(pl, "off"), h: "edit" }; } }
+  else res = { ...tailOwner(P, N, pl, cl, alone), h: "move" };
   if (res.o === "grow") res.o = "unk"; return res;
 }
 // 글은 그대로인데 자리만 달라짐: 대화가 아닌 쪽이 옮겨진 것. 리스 요청에서도 순서가 바뀌었으면 리스 쪽, 아니면 그 글의 임자
-function tailOwner(P, N, pl, cl = "") {
-  const pick = (line) => { if (!line) return null; const hit = chatOf(N, N.raw, line) ?? chatOf(P, P.raw, line); if (!hit) { const S = [...N.out, ...P.out, ...N.src, ...P.src].find((c) => has(c.t, line)); return S ? { o: MARK.test(S.t) || has(joined(N.mid), line) || has(joined(P.mid), line) ? "dusk" : "plug" } : { o: "plug" }; } if (hit.m || hit.first || hit.memo) return null; return risuOwner(P, N, line, has(joined(N.raw), line) ? "on" : "off", {}); };
+function tailOwner(P, N, pl, cl = "", alone = false) {
+  const pick = (line) => { if (!line) return null; const hit = chatOf(N, N.raw, line) ?? chatOf(P, P.raw, line); if (!hit) { const S = [...N.out, ...P.out, ...N.src, ...P.src].find((c) => has(c.t, line)); return S ? { o: MARK.test(S.t) || has(joined(N.mid), line) || has(joined(P.mid), line) || alone ? "dusk" : "plug" } : { o: alone ? "unk" : "plug" }; } if (hit.m || hit.first || hit.memo) return null; return risuOwner(P, N, line, has(joined(N.raw), line) ? "on" : "off", {}); };
   return pick(pl) ?? pick(cl) ?? { o: "unk" };
 }
 // 요청 설정 가운데 무엇이 달라졌나(정해진 이름만)
@@ -139,13 +141,13 @@ export function cfgChange(a, b) {
   for (const [name, re] of CFG) if (keys.some((k) => k.split(".").some((p) => re.test(p)))) return name; return "other";
 }
 // 판정(vd)까지 합쳐 최종 원인. info: 응답 정보, keep: 이어진 비율 0~1
-export function causeOf({ vd, a, b, P, N, info = null, keep = null, brk = -1, hoist = false }) {
+export function causeOf({ vd, a, b, P, N, info = null, keep = null, brk = -1, hoist = false, alone = false }) {
   const pos = brk < 0 || keep == null ? "none" : keep < 0.1 ? "front" : keep < 0.5 ? "early" : keep < 0.85 ? "mid" : "tail", plain = (o, h = "none") => ({ o, h, p: "none" });
   if (vd === "explicit") return plain("explicit"); if (vd === "provider") return plain("prov"); if (vd === "config") return plain("cfg", cfgChange(a?.cfg, b?.cfg));
   if (vd === "model" || vd === "time") return plain(info && !info.hasCacheField && !info.geminiUsage ? "nofield" : "server");
   if (vd === "packed") return { o: "packed", h: "none", p: pos };
   // system을 앞으로 모으는 곳(OpenRouter·Copilot)은 판정과 같은 순서로 본다. gen4sys는 보낸 순서로 남은 글이 문제인 경우
-  const H = (hoist || vd === "hoist") && vd !== "gen4sys" ? [hoisted(a), hoisted(b)] : [], t = (H[0] && H[1] ? textCause(H[0], H[1], P, N) : null) ?? textCause(a, b, P, N); for (const S of [P, N]) if (S) delete S.txt; return t ? { ...t, p: pos } : null;
+  const H = (hoist || vd === "hoist") && vd !== "gen4sys" ? [hoisted(a), hoisted(b)] : [], t = (H[0] && H[1] ? textCause(H[0], H[1], P, N, alone) : null) ?? textCause(a, b, P, N, alone); for (const S of [P, N]) if (S) delete S.txt; return t ? { ...t, p: pos } : null;
 }
 // 장기기억 상태(memoryinject noteTrim 줄) → 분석·자르기 이름
 export const memState = (t) => (!t ? { a: "none", t: "none" } : { a: Number.isFinite(t.msgs) && Number.isFinite(t.covered) ? (t.msgs - 1 - t.covered > LATE ? "late" : "ok") : "none", t: t.on ? "on" : "off" });

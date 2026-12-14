@@ -20,7 +20,7 @@ const define = { __VERSION__: "globalThis.__duskVersion", __CHANGELOG__: '""' };
 const emptyLib = { name: "empty-lib", setup(b) { b.onLoad({ filter: /addonlib\.gen\.js$/ }, () => ({ contents: "export const LIB = {};", loader: "js" })); } };
 const coreMeta = (await build({ ...common, entryPoints: [path.join(root, "src/main.js")], format: "iife", metafile: true, define, plugins: [emptyLib] })).metafile;
 // 12-14 나눠 쓰지 않는 모듈: 애드온이 저마다 품는다(본체보다 먼저 배포된 애드온이 새 본체를 요구하지 않게)
-const PRIVATE = new Set(["src/engine/maincall.js", "src/data/sidecheck.js"]);
+const PRIVATE = new Set(["src/engine/maincall.js", "src/data/sidecheck.js", "src/engine/importance.js"]);
 const coreSet = new Set(Object.keys(coreMeta.inputs).filter((f) => !PRIVATE.has(f)));
 
 const exportsCache = new Map();

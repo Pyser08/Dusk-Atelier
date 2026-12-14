@@ -46,7 +46,7 @@ test("월경 추적이 켜진 채팅: 1단계에 월경 줄 지침이 붙고, �
   const out = await executeWriterBatches({ input, preset: {}, api: {}, keyStore: {}, llmCall, batchRef: "b1", contributionRef: "c1" });
   assert.equal(out.validationSummary.rejected, 0, JSON.stringify(out.validationSummary.details));
   assert.ok(sys[0].includes(CYCLE_STAGE1.trim().split("\n")[0]), "1단계 지침에 월경 줄 안내");
-  assert.ok(sys.every((t) => t.length < 6000), "모든 호출이 짧다(리수폿 Writer 지침 없음)");
+  assert.ok(sys.every((t) => t.length < 6500), "모든 호출이 짧다(리수폿 Writer 지침 없음)");
   const minji = Object.values(out.scope.documents).find((d) => d.title === "민지");
   assert.ok(minji, "인물 문서");
   const dump = JSON.stringify(minji);

@@ -423,6 +423,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   // 신고 #118: 재생성·재시도 때는 이미 옛 대화를 뺀 요청이 다시 들어와 뺄 게 없다 → 그땐 '찾지 못해'를 알리지 않는다(요청에 옛 대화가 남아 있을 때만)
   const sq = (t) => String(t ?? "").replace(/\s+/g, "");
   function oldInRequest(req, chat, until) {
+    { const ids = new Set((req ?? []).map((m) => m?.memo).filter(Boolean)); if (ids.size) for (let i = 0; i <= until && i < chat.length; i++) if (chat[i]?.chatId && ids.has(chat[i].chatId)) return true; }   // 12-14: 글이 바뀐 요청도 말 번호로
     const hay = sq((req ?? []).map((m) => typeof m?.content === "string" ? m.content : "").join("\n")); let probed = 0;
     for (let i = 0; i <= until && i < chat.length && probed < 12; i++) { const t = sq(chat[i]?.data ?? chat[i]?.content ?? ""); if (t.length < 30) continue; probed++; if (hay.includes(t.slice(0, 80))) return true; }
     return probed === 0;
