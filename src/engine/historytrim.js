@@ -91,7 +91,7 @@ export function firstInRequest(reqMsgs, chatMsgs, from = 0, { textOf = extractMe
 // 12-14 기억이 꺼진 채팅(캐싱만 쓰는 사람, 사용자 결정): 리스가 최대 컨텍스트로 매 턴 앞을 조금씩 잘라 Gemini 4 캐시가 매 턴 깨졌다 → 리스가 이미 자르고 있을 때만 한꺼번에 잘라 둔다.
 // 요약이 없어 자른 만큼 모델이 못 보므로 30%가 아니라 절반을 남긴다(모의: 12→83%, 21→91%). 하이파처럼 몇 턴에 한 번 묶어 빼는 것과 헷갈리지 않게, 잘린 자리가 최근 3턴 중 2번 이상 옮겨졌을 때부터.
 // first: 리스가 보낸 첫 말 번호, base: 원래 보낼 첫 말 번호, held: 지난번 경계(-1 없음), seen: 지난 턴들의 기록. 반환 { until, moved, seen }
-export const SOLO_KEEP = 0.5, SOLO_MIN = 2000, SOLO_LOW = 0.2;
+export const SOLO_KEEP = 0.5, SOLO_MIN = 2000, SOLO_LOW = 0.2, SOLO_MSGS = 10;
 export function soloCut(chatMsgs, { first = 0, base = 0, held = -1, seen = null, atStart = false, textOf = extractMessageText, tok = estimateTokens } = {}) {
   const msgs = Array.isArray(chatMsgs) ? chatMsgs : [], turn = msgs.filter(isUserMessage).length;
   if (!Number.isInteger(held) || held < base || held >= msgs.length - 1) held = -1;
@@ -103,7 +103,10 @@ export function soloCut(chatMsgs, { first = 0, base = 0, held = -1, seen = null,
   if (held >= first - 1 && chatTokens(msgs, held + 1, { textOf, tok }) >= sent * SOLO_LOW) return out(held);
   if (held < 0 && S.moves.filter(Boolean).length < 2) return out(-1);
   const r = cutUntil(msgs, { held: first - 1, limit: sent - 1, keep: SOLO_KEEP, coveredAt: msgs.length, textOf, tok });
-  return r.moved ? out(r.until, r.until !== held) : out(-1);
+  if (!r.moved) return out(-1);
+  // 12-14: 이미 짧게 보내는 채팅(말 10개쯤)까지 절반으로 줄이지 않는다 — 적어도 SOLO_MSGS개는 남기고, 그러면 줄어드는 게 1/3도 안 되면 손대지 않는다
+  let until = Math.min(r.until, msgs.length - SOLO_MSGS - 1); while (until >= first && !isUserMessage(msgs[until + 1])) until--;
+  return until >= first && until + 1 - first >= (msgs.length - first) / 3 ? out(until, until !== held) : out(-1);
 }
 // 채팅 글 토큰 합(from부터)
 export function chatTokens(chatMsgs, from = 0, { textOf = extractMessageText, tok = estimateTokens } = {}) { let s = 0; (Array.isArray(chatMsgs) ? chatMsgs : []).forEach((m, i) => { if (i >= from) s += tok(textOf(m)); }); return s; }

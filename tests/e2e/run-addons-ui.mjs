@@ -4,7 +4,7 @@ import { manifestWithHello } from "./hello-fixture.mjs";
 import fs from "node:fs";
 import { build } from "/opt/npm-tools/node_modules/esbuild/lib/main.js";
 const { chromium } = createRequire("/opt/npm-tools/node_modules/")("playwright");
-const r = await build({ entryPoints: ["tests/e2e/app.entry.js"], bundle: true, write: false, format: "iife", platform: "browser", logLevel: "error", define: { __VERSION__: '"2.2.0"', __CHANGELOG__: '""' }, alias: { fflate: process.cwd() + "/src/vendor/fflate.js" }, loader: { ".json": "json" } });
+const r = await build({ entryPoints: ["tests/e2e/app.entry.js"], bundle: true, write: false, format: "iife", platform: "browser", logLevel: "error", define: { __VERSION__: JSON.stringify(JSON.parse(fs.readFileSync("package.json", "utf8")).version), __CHANGELOG__: '""' }, alias: { fflate: process.cwd() + "/src/vendor/fflate.js" }, loader: { ".json": "json" } });
 const manifest = manifestWithHello();
 const files = { manifest, ...Object.fromEntries(JSON.parse(manifest).addons.map((a) => [a.url, fs.readFileSync(`addons/dist/${a.id}.js`, "utf8")])) };
 const out = [], ok = (n, c, x = "") => { out.push(c); console.log((c ? "✔ " : "✘ ") + n + (c ? "" : "  → " + x)); };
@@ -30,6 +30,13 @@ for (const mobile of [false, true]) {
   await row.getByRole("button", { name: "지우기" }).click(); await page.waitForTimeout(400);
   ok(`[${tag}] 지우기 → 다시 받을 수 있어요`, /받기 전/.test(await row.textContent()));
   await page.getByRole("button", { name: "업데이트 확인" }).click(); await page.waitForTimeout(400);
+  // 12-14 장기기억을 지우면 캐싱도 꺼지므로 한 번 더 묻는다
+  { const mem = page.locator("[data-addon=memory]"), dlg = page.locator(".rb-dialog");
+    await mem.getByRole("button", { name: "받기" }).click(); await mem.getByRole("button", { name: "지우기" }).waitFor(); await page.waitForTimeout(600);
+    await mem.getByRole("button", { name: "지우기" }).click(); await page.waitForTimeout(300);
+    ok(`[${tag}] 장기기억 지우기 → 캐싱도 꺼진다고 물음`, (await dlg.count()) === 1 && /캐싱도/.test(await dlg.textContent()));
+    await dlg.getByRole("button", { name: "취소" }).click(); await page.waitForTimeout(300); ok(`[${tag}] 취소하면 그대로`, !/받기 전/.test(await mem.textContent()));
+    await mem.getByRole("button", { name: "지우기" }).click(); await dlg.getByRole("button", { name: "지우기" }).click(); await page.waitForTimeout(600); ok(`[${tag}] 확인하면 지워짐`, /받기 전/.test(await mem.textContent())); }
   const sc = () => page.evaluate(() => { const n = [...document.querySelectorAll(".rb-main,.rb-main .rb-scroll")].sort((a, b) => b.scrollHeight - a.scrollHeight)[0]; return { top: n.scrollTop, id: (n.__tid ??= Math.random()) }; });
   for (const aid of (process.env.SKIP_CHATTHEME ? ["hello"] : ["hello", "chattheme"])) {
     const row = page.locator(`[data-addon=${aid}]`);

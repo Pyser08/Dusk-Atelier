@@ -52,3 +52,7 @@ test("soloCut: 남은 대화가 너무 적으면 다시 잡고, 두 턴은 남�
   assert.ok(b.until < 0 || big.slice(b.until + 1).filter((m) => m.role === "user").length >= 2);
   assert.equal(soloCut([], {}).until, -1);
 });
+test("이미 짧게 보내는 채팅은 더 줄이지 않고, 잘라도 말 10개는 남긴다", () => {
+  const ms = talk(61), left = (w) => { const r = soloCut(ms, { first: 61 - w, seen: { turn: 30, first: 60 - w, moves: [true, true] } }); return r.until < 0 ? w : 61 - r.until - 1; };
+  assert.equal(left(10), 10); assert.equal(left(16), 16, "1/3도 못 줄이면 그대로"); for (const w of [20, 30, 40]) { assert.ok(left(w) >= 10 && left(w) < w, `${w} → ${left(w)}`); }
+});

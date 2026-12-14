@@ -254,8 +254,11 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
     if (cells) { keepCells(L, cur, safe, list[end], list[lu], block); keepPost(L, cur, safe, list[lu], plainTail); }
     return { messages: safe, reset, why, postStuck };
   }
-  if (cells) { keepCells(L, cur, out, list[end], list[lu], block); keepPost(L, cur, out, list[lu], plainTail); }
-  return { messages: out, reset, why, postStuck, left: leftCells(L, cur, out, list[end], list[lu], block) };
+  let wide = false;
+  if (cells) { keepCells(L, cur, out, list[end], list[lu], block); keepPost(L, cur, out, list[lu], plainTail); // 고정 지침이 대화 앞으로 옮겨지기 전(첫 STATIC_RUN턴, 이번 턴까지 모인 칸이 아직 후보일 때)은 어차피 깨지므로 쌓지 않는다
+    const waiting = [...split].some(([i, p]) => !moving.has(i) && demote < STATIC_FLAP && L.order.length <= STATIC_RUN && (runs.get(p[1]) ?? 0) === L.order.length - (L.order.length > 1 ? 1 : 0));
+    if (!waiting) wide = keepWide(L, cur, out, list[end], list[lu], block); }
+  return { messages: out, reset, why, postStuck: wide ? 0 : postStuck, ...(wide ? { wide } : {}), left: leftCells(L, cur, out, list[end], list[lu], block) };
 }
 // 진단(글 없이 모양만): 다음 턴에 자리가 밀려 새로 처리될 칸들 — 역할 · 대략 토큰 · 태그 모양(tag=태그만, wrap=한쪽 태그, box=스스로 닫힘) · 내 말 앞(<)/뒤(>)
 function leftCells(L, cur, out, endMsg, luMsg, block) {
@@ -320,6 +323,23 @@ function keepPost(L, cur, out, luMsg, plain = true) {
   if (L.turn) L.turn.postSigNow = sig; L.postSig = sig;   // 장부를 새로 시작하거나(turn 비움) 새로고침해도 지난 턴 값으로 비교
   const need = cells.length && estTok(sig) >= POST_MIN_TOK && prev !== sig;   // 처음 본 턴도(다음 턴에 바로 필요)
   if (need) L.post.set(cur, cells); else L.post.delete(cur);
+}
+// 신고 #193(12-14): 내 말 앞뒤에 대화가 아닌 assistant 칸(확인 상자·프리필)이 있는 프리셋은 위 keepCells·keepPost가 그 칸에서 멈춘다. 평소엔 남는 글이 봐주는 끝(약 2천 토큰) 안이라 괜찮지만,
+// 삽화 모듈처럼 마지막 내 말 끝에 긴 지침을 붙이는 것과 겹치면 넘어서 Gemini 4 캐시가 매 턴 0이었다 → 넘칠 때만 그 턴의 칸을 역할·글자 그대로 모두 기억한다(늘 하면 입력이 두 배쯤 는다).
+// system·한쪽만 열린 태그·그림 칸이 섞이면 다시 넣어도 이어지지 않으므로 하지 않는다. 했으면 true
+export const WIDE_TOK = 1950;   // estTok은 실제보다 조금 크게 잡으므로 2,050 바로 아래. 더 낮추면 이미 이어지던 채팅까지 쌓아 입력만 는다(모의 2.1만 → 4.3만)
+function keepWide(L, cur, out, endMsg, luMsg, block) {
+  const e = out.indexOf(endMsg), u = out.indexOf(luMsg); if (e < 0 || u <= e) return false;
+  let a = e + 1; if (block && out[a]?.content === block) a++;
+  const some = (m) => typeof m?.content !== "string" || !!m.content.trim(), mid = out.slice(a, u).filter(some), post = out.slice(u + 1).filter(some), all = [...mid, ...post];
+  if (!all.some((m) => m?.role === "assistant") || post.at(-1)?.role === "assistant") return false;
+  if (all.some((m) => (m?.role !== "user" && m?.role !== "assistant") || typeof m.content !== "string" || m.multimodals?.length || isChat(m) || isTail(m) || isBlock(m) || tagCell(m) || (WRAP.test(m.content) && !selfWrapped(m.content)))) return false;
+  const sum = (l) => l.reduce((n, m) => n + estTok(m.content), 0), kept = L.cells.get(cur)?.length ?? 0, postKept = L.post.has(cur), postTok = postKept ? 0 : sum(post);
+  const left = kept < mid.length ? sum(mid.slice(kept)) + (typeof luMsg.content === "string" ? estTok(luMsg.content) : 0) + sum(post) : postTok;
+  if (left < WIDE_TOK) return false;
+  if (mid.length) L.cells.set(cur, mid.map(copyCell));
+  if (!postKept && postTok >= WIDE_TOK) L.post.set(cur, post.map((m) => ({ ...copyCell(m), pre: true })));
+  return true;
 }
 // 새로고침 대비(12-01): 채팅별로 저장했다 되살린다. 모양이 이상하면 null(→ 새로 시작)
 export const ledgerToJSON = (L) => ({ v: 1, first: L.first, firstT: L.firstT ?? null, order: [...L.order], blocks: [...L.blocks], maxChars: L.maxChars, statics: [...(L.statics ?? [])], byText: [...(L.byText ?? [])], cells: [...(L.cells ?? new Map())], after: L.after ?? null, turn: L.turn ?? null, runs: [...(L.runs ?? new Map())], moved: [...(L.moved ?? [])], demote: L.demote ?? 0, post: [...(L.post ?? new Map())], postSig: L.postSig ?? null });
