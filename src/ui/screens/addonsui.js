@@ -66,7 +66,7 @@ export function addonBox(ctx) {
         !going && !cur && st === "available" ? btn("받기", { size: "sm", kind: "primary", onClick: getting(a.id) }) : null,
         !going && st === "update" ? btn("업데이트", { size: "sm", kind: "primary", onClick: getting(a.id) }) : null,
         cur && on ? openBtn(a.id, false) : null,
-        cur ? btn("지우기", { size: "sm", onClick: () => busy(() => A.remove(a.id)) }) : null] });
+        cur ? btn("지우기", { size: "sm", onClick: async () => { if (a.id !== "memory" || await confirmDialog(ctx.win, { title: "장기기억 애드온 지우기", body: "캐싱도 장기기억으로 돌아가서 같이 꺼져요. 캐싱만 쓰려면 지우지 말고 홈에서 ‘장기 기억’ 스위치만 꺼 주세요. 저장된 기억은 남아요.", ok: "지우기", danger: true })) busy(() => A.remove(a.id)); } }) : null] });
   };
   const customRow = (a) => {
     const on = a.on !== false;

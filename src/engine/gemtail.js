@@ -31,9 +31,17 @@ const WIKI_RE = /^\s*<!-- RISUPOT_(WIKI_REFERENCE|DIRECTOR_NOTE)_START -->/;
 const MOVE = "[Dusk · module images]";   // 모듈 호환 안내: 장면 따라 바뀌는데 대화 앞에 들어간다
 const isWiki = (m) => m?.role === "system" && typeof m.content === "string" && (WIKI_RE.test(m.content) || m.content.startsWith(MOVE));
 const lastUserAt = (l) => { for (let i = l.length - 1; i >= 0; i--) if (l[i]?.role === "user" && !isTail(l[i])) return i; return -1; };
+// 12-14: 설정 '인물 위키·디렉터 노트 역할'을 user로 두면 위키가 system이 아니라 못 알아보고 내 말 뒤에 남았다. 내 말이 감싸개 태그 안에 있는 프리셋에선 이어붙이기도 그 칸을 못 기억해 Gemini 4 캐시가 매 턴 0이었다
+// → 감싸개가 있고 위키가 마지막 내 말 뒤에 있을 때만 system 위키처럼 옮긴다(감싸개가 없으면 이어붙이기가 제자리에서 기억하고 그쪽이 캐시가 더 잘 걸린다)
+const halfTag = (t) => { const s = String(t ?? "").replace(/<!--[\s\S]*?-->/g, ""); return (s.match(/<[A-Za-z가-힣][^<>\n]{0,40}>/g) ?? []).length !== (s.match(/<\/[^<>\n]{1,41}>/g) ?? []).length && /^\s*<[^<>\n]{1,41}>|<[^<>\n]{1,41}>\s*$/.test(s); };
+function userWiki(list) {
+  const w = list.filter((m) => m?.role === "user" && !m.memo && typeof m.content === "string" && WIKI_RE.test(m.content)); if (!w.length) return new Set();
+  const u = list.findLastIndex((m) => m?.role === "user" && m.memo), e = list.findLastIndex((m, i) => i < u && m?.memo && (m.role === "user" || m.role === "assistant")); if (u < 0 || e < 0) return new Set();
+  return new Set(list.slice(e + 1, u).some((m) => typeof m?.content === "string" && halfTag(m.content)) ? w.filter((m) => list.indexOf(m) > u) : []);
+}
 export function moveWiki(messages) {
-  const list = Array.isArray(messages) ? messages : [], wiki = list.filter(isWiki); if (!wiki.length) return list;
-  const rest = list.filter((m) => !isWiki(m)), at = lastUserAt(rest); if (at < 0) return list;
+  const list = Array.isArray(messages) ? messages : [], uw = userWiki(list), hit = (m) => isWiki(m) || uw.has(m), wiki = list.filter(hit); if (!wiki.length) return list;
+  const rest = list.filter((m) => !hit(m)), at = lastUserAt(rest); if (at < 0) return list;
   return [...rest.slice(0, at), ...wiki.map((m) => ({ ...m, role: "user", content: tagged("ref", m.content) })), ...rest.slice(at)];
 }
 // Gemini로 가는 요청 사본에 하는 일 전부
