@@ -260,7 +260,7 @@ export function cardToCharacter(card2, md, assetRef, mainRef) {
     alternateGreetings: data.alternate_greetings ?? [],
     tags: data.tags ?? [],
     creator: data.creator ?? "",
-    characterVersion: `${data.character_version}` || "",
+    characterVersion: data.character_version == null ? "" : String(data.character_version),   // 신고 #211: "undefined"로 보이던 문제
     personality: data.personality ?? "",
     scenario: data.scenario ?? "",
     additionalData: { tag: data.tags ?? [], creator: data.creator, character_version: data.character_version },

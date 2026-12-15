@@ -1,10 +1,11 @@
+import { sha256 } from '../../engine/hash.js';
 // 출처: risupot 2.3.0 src/writer-receipts.mjs — 원작자 허락을 받아 이식 (addon-rebuild부터 Dusk 소스 — 직접 고침, 원본과 다른 곳은 주석)
 
 const receiptClone=value=>JSON.parse(JSON.stringify(value));
 const receiptText=value=>String(value||'').normalize('NFC').replace(/\s+/g,' ').trim();
 const receiptQuote=value=>receiptText(value).replace(/[\s"'`“”‘’«»‹›「」『』＂＇]+/gu,'');
 function receiptStable(value){if(Array.isArray(value))return value.map(receiptStable);if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().map(key=>[key,receiptStable(value[key])]));return value;}
-export async function writerReceiptHash(value){const bytes=new TextEncoder().encode(typeof value==='string'?value:JSON.stringify(receiptStable(value))),hash=await crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');}
+export async function writerReceiptHash(value){const bytes=new TextEncoder().encode(typeof value==='string'?value:JSON.stringify(receiptStable(value))),hash=await sha256(bytes);return hash;}   // 신고 #211: http 접속 대비(hash.js에 순수 JS 대체)
 const receiptRef=(ref,map)=>ref==='actor:user'?ref:map[ref]||ref;
 function writerMetricIdentity(op,map={}){return JSON.stringify([receiptRef(op.document_ref,map),op.slot_id,(op.target_refs||[]).map(ref=>receiptRef(ref,map)),op.context_key??null]);}
 function receiptUnitValue(kind,value,owner,map,event=null){

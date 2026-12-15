@@ -81,7 +81,7 @@ export function createAiStopButton(api, { getCtx = () => null, delayMs = 400, do
       return;
     }
     if (windowOpen()) { showWin(); hideHost(); }
-    else { hideWin(); showHost(); }
+    else { hideWin(); if (getCtx()?.prefs?.ui?.aiStopFloat === false) hideHost(); else showHost(); }   // 신고 #208: 리스 화면에 뜨는 막대를 끌 수 있게
   }
   const off = onAiChange(() => {
     const n = activeCount();

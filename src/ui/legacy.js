@@ -1753,7 +1753,11 @@ export async function createLegacy(rawApi, { onExit, zIndex = 100, host, links, 
       if (!cur || cur.chaId !== rec.target) throw new Error("캐릭터를 다시 찾지 못했어요.");
       if (isGenerating(cur)) throw new Busy();
       await store.addBackup({ kind: "character", target: cur.chaId, name: cur.name, snapshot: backupSnapshot("character", cur), note: "되돌리기 전" });
+      // 신고 #211 3-7: 백업하는 사이 대화가 오갔으면 옛 내용으로 덮지 않는다
+      const now2 = await api.getCharacterFromIndex(idx);
+      if (now2?.chaId !== rec.target || isGenerating(now2) || (now2.chats ?? []).length !== (cur.chats ?? []).length) throw new Error("백업하는 사이 봇이 바뀌었어요(새 대화 등). 되돌리지 않았어요. 다시 해 주세요.");
       const restored = restoreFromBackup("character", cur, snap);
+      if (stableJson(restored.additionalAssets ?? null) !== stableJson(cur.additionalAssets ?? null)) delete restored.additionalAssetManifest;   // 에셋이 바뀌면 리스 목록 캐시도 비운다
       remapGreetings(restored, charFields(cur), charFields(restored));
       const n = appendBackupChats(restored, savedChats);
       if (n) extra = ` 백업에만 있던 채팅 ${n}개를 새 채팅으로 되살렸어요.`;

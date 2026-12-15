@@ -23,25 +23,44 @@ const opId = () => Date.now().toString(36) + "-" + Math.random().toString(36).sl
 const enc = (k) => encodeURIComponent(k);
 
 // id로 합치기: a 순서 유지, b에만 있는 것은 뒤에. 같은 id면 b(이 기기에서 바꾼 것)를 쓴다.
-function unionById(a = [], b = []) {
+// base(둘이 갈라지기 전 값)가 있으면 그때 있었는데 한쪽에서 없어진 id는 지운 것으로 본다(신고 #211 3-4: 지운 항목 부활).
+function unionById(a = [], b = [], base = null) {
+  const gone = new Set();
+  if (Array.isArray(base)) {
+    const ida = new Set((a ?? []).map((x) => x?.id).filter((x) => x != null)), idb = new Set((b ?? []).map((x) => x?.id).filter((x) => x != null));
+    for (const x of base) { const id = x?.id; if (id != null && (!ida.has(id) || !idb.has(id))) gone.add(id); }
+  }
   const out = [], pos = new Map(), seen = new Set();
-  for (const x of a) { const id = x?.id; if (id != null) { pos.set(id, out.length); out.push(x); } else { const s = JSON.stringify(x); if (!seen.has(s)) { seen.add(s); out.push(x); } } }
-  for (const x of b) { const id = x?.id; if (id != null) { if (pos.has(id)) out[pos.get(id)] = x; else { pos.set(id, out.length); out.push(x); } } else { const s = JSON.stringify(x); if (!seen.has(s)) { seen.add(s); out.push(x); } } }
+  for (const x of a ?? []) { const id = x?.id; if (id != null) { if (gone.has(id)) continue; pos.set(id, out.length); out.push(x); } else { const s = JSON.stringify(x); if (!seen.has(s)) { seen.add(s); out.push(x); } } }
+  for (const x of b ?? []) { const id = x?.id; if (id != null) { if (gone.has(id)) continue; if (pos.has(id)) out[pos.get(id)] = x; else { pos.set(id, out.length); out.push(x); } } else { const s = JSON.stringify(x); if (!seen.has(s)) { seen.add(s); out.push(x); } } }
   return out;
 }
+const same = (x, y) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null);
 // 채팅 기억 폴더 합치기. server·local은 객체 또는 null(삭제). 이 기기에서 지웠으면 지운 쪽을 따른다.
-export function mergeFolder(server, local) {
+// base가 있으면 칸마다 3방향으로: 이 기기가 안 바꾼 칸은 서버 값, 바꾼 칸만 이 기기 값(감정·관계·게이지가 통째로 덮이던 문제).
+export function mergeFolder(server, local, base = null) {
   if (local === null) return null;
   if (!server || typeof server !== "object") return local;
   if (!local || typeof local !== "object") return server;
-  const out = { ...server, ...local };
-  const people = { ...(server.people ?? {}) };
-  for (const [name, lp] of Object.entries(local.people ?? {})) {
-    const sp = people[name];
-    people[name] = sp ? { ...sp, ...lp, records: unionById(sp.records, lp.records) } : lp;
+  const b = base && typeof base === "object" ? base : null;
+  const out = { ...server };
+  for (const k of new Set([...Object.keys(server), ...Object.keys(local)])) {
+    if (b && same(local[k], b[k])) continue;   // 이 기기가 안 바꿈 → 서버 값
+    if (k in local) out[k] = local[k]; else if (b && k in b) delete out[k];
+  }
+  const people = {}, bp = b?.people ?? null;
+  for (const name of new Set([...Object.keys(server.people ?? {}), ...Object.keys(local.people ?? {})])) {
+    const sp = server.people?.[name], lp = local.people?.[name], op = bp?.[name];
+    if (bp && op && (!sp || !lp)) { const left = sp ?? lp; if (same(left, op)) continue; }   // 한쪽에서 지웠고 다른 쪽은 그대로 → 지움
+    if (sp && lp) {
+      const m = { ...sp };
+      for (const k of Object.keys(lp)) if (!(op && same(lp[k], op[k]))) m[k] = lp[k];
+      m.records = unionById(sp.records, lp.records, op?.records ?? null);
+      people[name] = m;
+    } else people[name] = lp ?? sp;
   }
   out.people = people;
-  out.scenes = unionById(server.scenes, local.scenes);
+  out.scenes = unionById(server.scenes, local.scenes, b?.scenes ?? null);
   const sw = server.wiki, lw = local.wiki;
   out.wiki = sw && lw ? ((Number(sw.revision) || 0) > (Number(lw.revision) || 0) ? sw : lw) : (lw ?? sw ?? null);
   return out;
@@ -114,10 +133,11 @@ export function createMemoryRemote(api, { cellar, log = (...a) => console.log("[
       if (status !== 200 || !r) throw new Error(json.error ?? `응답 ${status}`);
       if (r.ok) { cache.set(key, { rev: val === null ? 0 : r.rev, value: val }); return true; }
       if (!r.conflict) throw new Error(r.error ?? "저장하지 못했어요");
-      // 다른 곳에서 먼저 바뀜 → 서버 값을 받아 합친다
+      // 다른 곳에서 먼저 바뀜 → 서버 값을 받아 합친다(갈라지기 전 값이 남아 있으면 3방향으로)
+      const before = cache.get(key), baseVal = before && before.rev === base ? parse(before.value) : null;
       cache.delete(key);
       const cur = await fetchKey(key);
-      const merged = mergeFolder(parse(cur), val === null ? null : parse(val));
+      const merged = mergeFolder(parse(cur), val === null ? null : parse(val), baseVal);
       val = merged === null ? null : JSON.stringify(merged);
       base = cache.get(key)?.rev ?? 0; op = opId();
     }

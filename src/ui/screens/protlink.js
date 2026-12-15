@@ -22,7 +22,7 @@ export function addLinkDialog(ctx, pl) {
     const st = { url: "", password: "", info: null, kind: "character", q: "", pick: null, name: "", targets: [], busy: false, msg: "" };
     const cancel = () => { ac.abort(); done(null); };
     function step1() {
-      const url = h("input", { class: "rb-input", id: "rb-pl-url", placeholder: "Proton Drive 공유 링크 또는 realm.risuai.net/character/…", value: st.url, "aria-label": "Proton Drive·리스 릴름 링크", "data-autofocus": "1" });
+      const url = h("input", { class: "rb-input", id: "rb-pl-url", placeholder: "Proton Drive 공유 링크", value: st.url, "aria-label": "Proton Drive 링크", "data-autofocus": "1" });
       const pw = h("input", { class: "rb-input", id: "rb-pl-pw", type: "password", placeholder: "비밀번호 (걸려 있을 때만)", value: st.password, "aria-label": "링크 비밀번호" });
       const msg = h("p", { class: "rb-muted", id: "rb-pl-msg", style: "margin:0;white-space:normal" }, st.msg);
       const go = btn(st.busy ? "확인하는 중…" : "링크 열기", { kind: "primary", id: "rb-pl-open", disabled: st.busy, onClick: async () => {
@@ -38,7 +38,7 @@ export function addLinkDialog(ctx, pl) {
           await loadTargets(); step2();
         } catch (e) { st.busy = false; if (ac.signal.aborted) return; st.msg = e?.message ?? String(e); step1(); }
       } });
-      replace(box, h("h3", { class: "rb-h3" }, "링크 추가"), h("p", { class: "rb-muted", style: "margin:0;white-space:normal" }, "Proton Drive 공유 링크나 리스 릴름 캐릭터 주소를 붙여 넣으면 안에 든 파일을 확인하고, 어느 캐릭터·모듈·플러그인에 연결할지 물어봐요."), url, pw, msg,
+      replace(box, h("h3", { class: "rb-h3" }, "링크 추가"), h("p", { class: "rb-muted", style: "margin:0;white-space:normal" }, "Proton Drive 공유 링크를 붙여 넣으면 안에 든 파일을 확인하고, 어느 캐릭터·모듈·플러그인에 연결할지 물어봐요."), url, pw, msg,
         h("div", { class: "btns" }, btn("취소", { onClick: cancel }), go));
       url.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) go.click(); });
     }
@@ -71,87 +71,6 @@ export function addLinkDialog(ctx, pl) {
   }).finally(() => ac.abort());
 }
 
-// ── 릴름 봇 찾아보기 창: 아직 연결 안 된 봇마다 릴름 후보를 찾아 보여 주고, 사용자가 골라 연결한다.
-// 리스가 릴름 번호를 남긴 봇(옛 JSON 방식)은 '확실'로, 나머지는 이름(+제작자)으로 검색한 후보. 연결은 언제나 직접 누를 때만.
-export function realmFinderDialog(ctx, pl) {
-  const ac = new AbortController();
-  return modal(ctx.win, (done) => {
-    // 12-15 모바일: 높이 제한 안에서 줄이 납작하게 눌렸다 → 줄은 줄지 않게(flex:none), 못 찾은 봇은 접어 둔다
-    const ROW = "flex:none;display:flex;flex-direction:column;gap:6px;padding:12px;min-height:auto;overflow:visible";
-    const found = h("div", { style: "display:flex;flex-direction:column;gap:8px" });
-    const missBody = h("div", { style: "display:flex;flex-direction:column;gap:8px;margin-top:8px" });
-    const missSum = h("summary", { style: "cursor:pointer" }, "못 찾은 봇");
-    const miss = h("details", { hidden: true }, missSum, missBody);
-    const list = h("div", { style: "display:flex;flex-direction:column;gap:8px;max-height:62vh;overflow:auto;-webkit-overflow-scrolling:touch" }, found, miss);
-    const head = h("p", { class: "rb-muted", style: "margin:0;white-space:normal" }, "봇 목록을 읽는 중이에요…");
-    const rows = [];   // { bot, cands, state: 'wait'|'busy'|'done'|'none'|'err', linkId, err }
-    let linked = 0;
-    const realmPage = (id) => `https://realm.risuai.net/character/${encodeURIComponent(id)}`;
-    const why = (c) => c.exact ? "리스가 남긴 릴름 번호와 같아요(확실)" : [c.score >= 2 ? "이름이 같아요" : "이름이 비슷해요", c.sameAuthor ? "제작자도 같아요" : "", c.author ? `올린 사람 ${c.author}` : ""].filter(Boolean).join(" · ");
-    async function link(row, c) {
-      row.state = "busy"; paintRow(row);
-      try { const s = await pl.linkRealm(row.bot, c.id, ac.signal); row.linkId = s.id; row.state = "done"; row.picked = c; linked++; }
-      catch (e) { row.state = "err"; row.err = e?.message ?? String(e); }
-      paintRow(row);
-    }
-    async function manual(row) {
-      const u = await promptDialog(ctx.win, { title: `${row.bot.name} — 릴름 주소`, value: "", placeholder: "https://realm.risuai.net/character/…" });
-      if (!u) return;
-      const m = /character\/([a-zA-Z0-9_-]{6,128})/.exec(u) ?? /[?&]realm=([a-zA-Z0-9_-]{6,128})/.exec(u);
-      if (!m) { ctx.toast("릴름 캐릭터 주소가 아니에요.", { error: true }); return; }
-      await link(row, { id: m[1] });
-    }
-    async function getNow(row) {
-      row.state = "busy"; paintRow(row);
-      try { await pl.apply(row.linkId, { signal: ac.signal }); row.state = "done"; row.got = true; } catch (e) { row.state = "err"; row.err = e?.message ?? String(e); }
-      paintRow(row);
-    }
-    function paintRow(row) {
-      const { bot, cands } = row;
-      const body = row.state === "wait" ? [h("small", { class: "rb-muted" }, "찾는 중…")]
-        : row.state === "busy" ? [h("small", { class: "rb-muted" }, "처리하는 중…")]
-        : row.state === "done" ? [h("small", { style: "color:var(--rb-ok)" }, row.got ? "받아서 업데이트 창으로 넘겼어요." : `연결했어요${row.picked?.name ? ` → ${row.picked.name}` : ""}. 다음에 바뀌면 알려 드려요.`),
-            row.got ? null : h("div", { class: "rb-actions" }, btn("지금 최신으로 받기", { size: "sm", onClick: () => getNow(row) }))]
-        : [row.state === "err" ? h("small", { style: "color:var(--rb-err,#c0392b)" }, row.err) : null,
-            ...(cands?.length ? cands.map((c) => h("div", { style: "display:flex;align-items:center;gap:8px;flex-wrap:wrap" },
-              h("span", { style: "flex:1;min-width:0;white-space:normal" }, h("b", null, c.name || c.id), h("small", { class: "rb-muted", style: "display:block" }, why(c))),
-              h("a", { href: realmPage(c.id), target: "_blank", rel: "noopener noreferrer", class: "rb-btn sm" }, "릴름에서 보기"),
-              btn("이걸로 연결", { size: "sm", kind: c.exact || (c.score >= 3) ? "primary" : "", onClick: () => link(row, c) })))
-              : [h("small", { class: "rb-muted" }, "릴름에서 같은 이름을 못 찾았어요.")]),
-            h("div", { class: "rb-actions" }, btn("주소 직접 넣기", { size: "sm", onClick: () => manual(row) }))];
-      replace(row.el, h("b", null, bot.name || "(이름 없음)"), bot.creator ? h("small", { class: "rb-muted" }, `제작자 ${bot.creator}`) : null, ...body);
-    }
-    async function run() {
-      let bots;
-      try { bots = await pl.realmBots(); } catch (e) { head.textContent = e?.message ?? String(e); return; }
-      if (!bots.length) { head.textContent = "연결 안 된 봇이 없어요."; return; }
-      // 확실한 것(릴름 번호) 먼저, 나머지는 이름 순
-      bots.sort((a, b) => (b.mark ? 1 : 0) - (a.mark ? 1 : 0) || a.name.localeCompare(b.name, "ko"));
-      for (const bot of bots) rows.push({ bot, el: h("div", { class: "rb-card bordered", style: ROW }), state: "wait" });
-      let i = 0, nFound = 0, nMiss = 0;
-      for (const row of rows) {
-        if (ac.signal.aborted) return;
-        head.textContent = `릴름에서 찾는 중… ${++i}/${rows.length}`;
-        try { row.cands = await pl.realmCandidates(row.bot, ac.signal); row.state = row.cands.length ? "pick" : "none"; }
-        catch (e) { if (ac.signal.aborted) return; row.state = "err"; row.err = e?.message ?? String(e); row.cands = []; }
-        paintRow(row);
-        if (row.cands.length) { nFound++; found.append(row.el); }
-        else { nMiss++; missBody.append(row.el); miss.hidden = false; missSum.textContent = `못 찾은 봇 ${nMiss}개 — 주소를 직접 넣을 수 있어요`; }
-        await new Promise((r) => setTimeout(r, 250));   // 릴름에 몰아서 묻지 않게
-      }
-      // 점수 높은 후보부터
-      for (const row of rows.filter((x) => x.cands?.length).sort((a, b) => b.cands[0].score - a.cands[0].score)) found.append(row.el);
-      head.textContent = `봇 ${rows.length}개 중 ${nFound}개에서 릴름 후보를 찾았어요. 맞는 걸 골라 ‘이걸로 연결’을 눌러 주세요. 연결은 직접 누른 것만 해요.`;
-    }
-    run();
-    const close = () => { ac.abort(); done(linked); };
-    return h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", "aria-label": "릴름 봇 찾아보기", style: "max-width:620px;width:100%;display:grid;gap:10px" },
-      h("h3", { class: "rb-h3" }, "릴름 봇 찾아보기"),
-      h("p", { class: "rb-muted", style: "margin:0;white-space:normal" }, "아직 연결 안 된 봇마다 리스 릴름에서 같은 봇을 찾아요. 리스는 대부분 릴름에서 받은 기록을 남기지 않아서 이름·제작자로 찾은 후보예요. 맞는지 ‘릴름에서 보기’로 확인하고 연결해 주세요. 릴름이 아닌 곳(아카·Proton 등)에서 받은 봇은 안 나와요."),
-      head, list,
-      h("div", { class: "btns", style: "display:flex;justify-content:flex-end" }, btn("닫기", { kind: "primary", onClick: close })));
-  });
-}
 
 export async function renderProtLink(ctx) {
   const pl = ctx.protlink;
@@ -205,7 +124,7 @@ export async function renderProtLink(ctx) {
   async function paint() {
     const on = pl.on(), running = pl.isRunning();
     const original = on ? await pl.originalInstalled().catch(() => false) : false;
-    replace(head, pageHead("ProtLink+", { sub: "Proton Drive·리스 릴름 링크로 업데이트 받기", sw: { on, label: "ProtLink+", text: "사용", onChange: async (v) => { await pl.set(v); await paint(); } } }));
+    replace(head, pageHead("ProtLink+", { sub: "Proton Drive 링크로 업데이트 받기", sw: { on, label: "ProtLink+", text: "사용", onChange: async (v) => { await pl.set(v); await paint(); } } }));
     const kids = [];
     if (original) kids.push(statusCard("err", "원래 ‘ProtLink+’ 플러그인이 같이 켜져 있어요. 업데이트 알림이 두 번 떠서, 원래 플러그인을 끄면 여기서 쓸 수 있어요."));
     else if (!on) kids.push(statusCard("off", "꺼져 있어요. 위 스위치를 켜면 링크를 연결하고 업데이트를 받을 수 있어요."));
@@ -214,7 +133,6 @@ export async function renderProtLink(ctx) {
       const r = await pl.list();
       const upd = r.items.filter((x) => x.update).length;
       kids.push(statusCard("on", upd ? `새 파일이 올라온 링크가 ${upd}개 있어요.` : r.items.length ? "연결한 링크를 확인했어요." : "링크를 연결해 보세요.", { label: "링크 추가", kind: "primary", onClick: add }));
-      kids.push(h("div", { class: "rb-actions", style: "justify-content:flex-end" }, btn("릴름 봇 찾아보기", { id: "rb-pl-realmfind", icon: "search", onClick: async () => { const n = await realmFinderDialog(ctx, pl); if (n) ctx.toast(`릴름 봇 ${n}개를 연결했어요.`); await paint(); } })));
       const rows = r.items.map((it) => {
         const b = busy.has(it.id);
         const state = it.error ? h("span", { class: "rb-pl-err", style: "color:var(--rb-err,#c0392b)" }, `확인 실패 · ${it.error}`) : it.update ? h("b", { style: "color:var(--rb-ok)" }, `새 파일 ${it.pending.length}개 · ${it.pending.slice(0, 2).join(", ")}${it.pending.length > 2 ? " …" : ""}`) : h("span", { class: "rb-muted" }, `최신 상태${it.checkedAt ? ` · ${ago(it.checkedAt)} 확인` : ""}`);
@@ -231,7 +149,7 @@ export async function renderProtLink(ctx) {
           h("div", { class: "rb-actions" }, btn(it.kind === "plugin" ? "받아서 저장" : "받아서 업데이트", { kind: it.update ? "primary" : "", size: "sm", disabled: b, id: `rb-pl-apply-${it.id}`, onClick: () => applyLink(it) }),
             btn("확인", { size: "sm", disabled: b, onClick: () => checkLink(it) })));
       });
-      kids.push(...(rows.length ? rows : [h("p", { class: "rb-muted", id: "rb-pl-empty", style: "white-space:normal;margin:0" }, "아직 연결한 링크가 없어요. ‘링크 추가’를 눌러 Proton Drive나 리스 릴름 링크를 넣어 보세요.")]));
+      kids.push(...(rows.length ? rows : [h("p", { class: "rb-muted", id: "rb-pl-empty", style: "white-space:normal;margin:0" }, "아직 연결한 링크가 없어요. ‘링크 추가’를 눌러 Proton Drive 링크를 넣어 보세요.")]));
       kids.push(h("section", { class: "rb-card bordered rb-scard", id: "rb-pl-settings" }, h("span", { class: "h" }, "설정"),
         toggleRow("시작할 때 새 파일 확인", "리스를 켠 뒤 잠시 있다가 연결한 링크에 새 파일이 있는지 한 번 확인해요.", pl.settings().check, async (v) => { await pl.setSettings({ check: v }); })));
       kids.push(h("p", { class: "rb-muted", style: "white-space:normal;margin:0" }, "캐릭터·모듈은 받으면 가져오기 창으로 넘어가 연결한 항목을 맨 위 후보로 보여 줘요(영향 미리보기 → 백업 → 적용). 플러그인은 리스가 목록을 바꾸지 못하게 막혀 있어서 파일로 저장돼요. 리스에서 플러그인으로 넣어 주세요."));

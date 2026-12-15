@@ -55,6 +55,7 @@ export function climateFrom(f) {
 
 // ── 달력: 현실(mdays 0, 12달)은 그레고리력, 아니면 한 해 = months × mdays일 ──
 export const isReal = (cal) => !cal || (!cal.mdays && (cal.months ?? 12) === 12);
+const MD = (cal) => cal.mdays || 30;   // 신고 #211: 12달이 아닌데 한 달 일수가 0이면 NaN이 되던 문제
 export function parseIso(s) {
   const m = String(s ?? "").match(/(\d{1,5})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/); return m ? { y: +m[1], m: +m[2], d: +m[3] } : null;
 }
@@ -63,11 +64,11 @@ export const isoOf = ({ y, m, d }) => `${pad(y, 4)}-${pad(m)}-${pad(d)}`;
 export function dayIndex(date, cal) {
   const p = typeof date === "string" ? parseIso(date) : date; if (!p) return NaN;
   if (isReal(cal)) { const t = new Date(0); t.setUTCFullYear(p.y, p.m - 1, p.d); return Math.round(t.getTime() / 864e5); }
-  const M = cal.months, D = cal.mdays; return (p.y * M + (Math.min(p.m, M) - 1)) * D + (Math.min(p.d, D) - 1);
+  const M = cal.months, D = MD(cal); return (p.y * M + (Math.min(p.m, M) - 1)) * D + (Math.min(p.d, D) - 1);
 }
 export function dateOfIndex(n, cal) {
   if (isReal(cal)) { const t = new Date(n * 864e5); return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() }; }
-  const M = cal.months, D = cal.mdays, ym = Math.floor(n / D); return { y: Math.floor(ym / M), m: (ym % M) + 1, d: (n % D) + 1 };
+  const M = cal.months, D = MD(cal), ym = Math.floor(n / D); return { y: Math.floor(ym / M), m: (ym % M) + 1, d: (n % D) + 1 };
 }
 export const addDays = (iso, k, cal) => isoOf(dateOfIndex(dayIndex(iso, cal) + k, cal));
 // 한 해 중 위치(0~1). 남반구는 반 바퀴
@@ -75,7 +76,7 @@ export function yearPos(date, cal, hemi = "N") {
   const p = typeof date === "string" ? parseIso(date) : date; if (!p) return 0.3;
   let f;
   if (isReal(cal)) { const n = dayIndex(p, cal), n0 = dayIndex({ y: p.y, m: 1, d: 1 }, cal); f = (n - n0) / 365.25; }
-  else f = ((Math.min(p.m, cal.months) - 1) * cal.mdays + (p.d - 1)) / (cal.months * cal.mdays);
+  else f = ((Math.min(p.m, cal.months) - 1) * MD(cal) + (p.d - 1)) / (cal.months * MD(cal));
   return ((f + (hemi === "S" ? 0.5 : 0)) % 1 + 1) % 1;
 }
 const KDAY = ["일", "월", "화", "수", "목", "금", "토"];

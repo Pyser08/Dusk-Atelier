@@ -89,6 +89,8 @@ ${patch.note}` : "",
     const cur = await getTarget();
     if (kind === "character" && isGenerating(cur)) throw new Busy();
     await createStore(ctx.api).addBackup({ kind, target: kind === "module" ? cur.id : cur.chaId, name: cur.name, snapshot: backupSnapshot(kind, cur), note: "패치 적용 전", summary: `${f.name}` });
+    const again = await getTarget();   // 신고 #211 3-7: 백업하는 사이 바뀌었으면 덮지 않는다
+    if (JSON.stringify(again?.chats?.length ?? 0) !== JSON.stringify(cur?.chats?.length ?? 0) || (kind === "character" && isGenerating(again))) throw new Error("백업하는 사이 대상이 바뀌었어요. 다시 해 주세요.");
     const r = await applyPatch(patch, cur, { saveAsset: (d) => ctx.api.saveAsset(d) });
     await save(r.result, cur);
     ctx.toast("패치를 적용했어요");
