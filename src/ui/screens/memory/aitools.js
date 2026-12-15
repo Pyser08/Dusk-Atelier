@@ -142,6 +142,25 @@ export async function openImport(env) {
     let mode = "all", unsub = null; const form = { name: "", aliases: "", material: "" };
     const body = h("div");
     const close = () => { try { unsub?.(); if (imp.status().phase === "running") imp.cancel(); } catch {} done(null); env.redraw(); };
+    // 신고 #215: 반영 전 후보를 저장해 두고(채팅별 1개), 다시 열면 되살린다. 반영하면 지운다.
+    const DK = "dusk.mem.peopleDraft.v1", ps = ctx.api?.pluginStorage;
+    const drafts = async () => { try { const r = await ps?.getItem(DK); return r ? JSON.parse(r) : {}; } catch { return {}; } };
+    const keepDraft = async (st) => {
+      if (!ps) return;
+      const d = st.phase === "review" ? imp.draft?.() : null, all = await drafts();
+      if (d) all[d.scopeKey] = d;
+      else if (st.phase === "applied" && lastKey) delete all[lastKey];
+      else return;
+      const keys = Object.keys(all).sort((a, b) => (all[b].at || 0) - (all[a].at || 0)).slice(0, 5);
+      try { await ps.setItem(DK, JSON.stringify(Object.fromEntries(keys.map((k) => [k, all[k]])))); } catch { /* 저장 실패는 무시 */ }
+    };
+    let lastKey = "", lastPhase = "";
+    const watchDraft = (st) => { const d = st.phase === "review" ? imp.draft?.() : null; if (d) lastKey = d.scopeKey; if (st.phase !== lastPhase || st.phase === "review") { lastPhase = st.phase; void keepDraft(st); } };
+    const findPeople = async () => {
+      const s0 = imp.status();
+      if ((s0.candidates ?? []).length && !(await confirmDialog(ctx.win, { title: "다시 찾을까요?", body: `반영하지 않은 인물 후보 ${s0.candidates.length}명이 있어요. 다시 찾으면 이 후보는 사라지고 분석 비용이 다시 들어요.`, ok: "다시 찾기" }))) return;
+      return mode === "direct" ? imp.runDirect({ ...form }) : imp.run(mode);
+    };
     const paint = () => {
       const s = imp.status(), running = s.running, cands = s.candidates ?? [];
       const field = (label, key, ph, rows) => h("label", { class: "rb-mem-field" }, h("span", null, label), rows
@@ -150,7 +169,7 @@ export async function openImport(env) {
       replace(body,
         segmented([["all", "카드·로어북 전체"], ["active", "지금 대화"], ["direct", "직접 입력"]], mode, (v) => { mode = v; paint(); }, "가져올 곳"),
         mode === "direct" ? h("div", null, field("이름", "name", "예: 한연희"), field("별칭 (쉼표로 구분)", "aliases", "선택"), field("자료", "material", "이 인물에 대해 알려 줄 글을 붙여 넣어요", 6)) : h("p", { class: "rb-muted" }, mode === "all" ? "캐릭터 카드와 로어북 전체에서 인물을 찾아요." : "지금 켜져 있는 로어북과 최근 대화에서 인물을 찾아요."),
-        h("div", { class: "rb-mem-sact" }, btn("인물 찾기", { kind: "primary", disabled: running, onClick: () => run(mode === "direct" ? imp.runDirect({ ...form }) : imp.run(mode)) }), running ? btn("취소", { onClick: () => imp.cancel() }) : null),
+        h("div", { class: "rb-mem-sact" }, btn("인물 찾기", { kind: "primary", disabled: running, onClick: () => run(findPeople()) }), running ? btn("취소", { onClick: () => imp.cancel() }) : null),
         running ? h("p", { class: "rb-muted", role: "status" }, `${s.stage || "작업 중"}… ${s.total ? `${s.completed}/${s.total}` : ""}`) : null,
         s.error ? note("err", s.error) : null,
         cands.length ? h("div", null, h("h4", null, `인물 후보 ${cands.length}명`),
@@ -162,7 +181,9 @@ export async function openImport(env) {
           h("div", { class: "rb-mem-sact" }, btn("실패한 인물만 다시", { onClick: () => run(imp.retryFailed()) }))) : null,
         s.applyReport ? note("ok", "반영했어요. 닫으면 인물 화면에서 볼 수 있어요.") : null);
     };
-    unsub = imp.subscribe(() => paint());
+    unsub = imp.subscribe((st) => { watchDraft(st); paint(); });
+    // 비어 있으면 저장해 둔 후보를 되살린다(지금 채팅 것만)
+    void drafts().then((all) => { for (const d of Object.values(all)) if (imp.restoreDraft?.(d)) { lastKey = d.scopeKey; ctx.toast(`반영하지 않은 인물 후보 ${d.candidates.length}명을 되살렸어요.`); break; } });
     return h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", style: "width:min(680px,96vw);max-height:90vh;overflow:auto" },
       h("div", { class: "rb-mem-shead" }, h("h3", null, "인물 추가·가져오기"), h("span", { style: "flex:1" }), btn("닫기", { onClick: close })), body);
   });
