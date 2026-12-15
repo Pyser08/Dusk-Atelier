@@ -22,7 +22,7 @@ export function addLinkDialog(ctx, pl) {
     const st = { url: "", password: "", info: null, kind: "character", q: "", pick: null, name: "", targets: [], busy: false, msg: "" };
     const cancel = () => { ac.abort(); done(null); };
     function step1() {
-      const url = h("input", { class: "rb-input", id: "rb-pl-url", placeholder: "https://drive.proton.me/urls/…#…", value: st.url, "aria-label": "Proton Drive 공유 링크", "data-autofocus": "1" });
+      const url = h("input", { class: "rb-input", id: "rb-pl-url", placeholder: "Proton Drive 공유 링크 또는 realm.risuai.net/character/…", value: st.url, "aria-label": "Proton Drive·리스 릴름 링크", "data-autofocus": "1" });
       const pw = h("input", { class: "rb-input", id: "rb-pl-pw", type: "password", placeholder: "비밀번호 (걸려 있을 때만)", value: st.password, "aria-label": "링크 비밀번호" });
       const msg = h("p", { class: "rb-muted", id: "rb-pl-msg", style: "margin:0;white-space:normal" }, st.msg);
       const go = btn(st.busy ? "확인하는 중…" : "링크 열기", { kind: "primary", id: "rb-pl-open", disabled: st.busy, onClick: async () => {
@@ -38,7 +38,7 @@ export function addLinkDialog(ctx, pl) {
           await loadTargets(); step2();
         } catch (e) { st.busy = false; if (ac.signal.aborted) return; st.msg = e?.message ?? String(e); step1(); }
       } });
-      replace(box, h("h3", { class: "rb-h3" }, "링크 추가"), h("p", { class: "rb-muted", style: "margin:0;white-space:normal" }, "Proton Drive 공유 링크를 붙여 넣으면 안에 든 파일을 확인하고, 어느 캐릭터·모듈·플러그인에 연결할지 물어봐요."), url, pw, msg,
+      replace(box, h("h3", { class: "rb-h3" }, "링크 추가"), h("p", { class: "rb-muted", style: "margin:0;white-space:normal" }, "Proton Drive 공유 링크나 리스 릴름 캐릭터 주소를 붙여 넣으면 안에 든 파일을 확인하고, 어느 캐릭터·모듈·플러그인에 연결할지 물어봐요."), url, pw, msg,
         h("div", { class: "btns" }, btn("취소", { onClick: cancel }), go));
       url.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) go.click(); });
     }
@@ -123,7 +123,7 @@ export async function renderProtLink(ctx) {
   async function paint() {
     const on = pl.on(), running = pl.isRunning();
     const original = on ? await pl.originalInstalled().catch(() => false) : false;
-    replace(head, pageHead("ProtLink+", { sub: "Proton Drive 링크로 업데이트 받기", sw: { on, label: "ProtLink+", text: "사용", onChange: async (v) => { await pl.set(v); await paint(); } } }));
+    replace(head, pageHead("ProtLink+", { sub: "Proton Drive·리스 릴름 링크로 업데이트 받기", sw: { on, label: "ProtLink+", text: "사용", onChange: async (v) => { await pl.set(v); await paint(); } } }));
     const kids = [];
     if (original) kids.push(statusCard("err", "원래 ‘ProtLink+’ 플러그인이 같이 켜져 있어요. 업데이트 알림이 두 번 떠서, 원래 플러그인을 끄면 여기서 쓸 수 있어요."));
     else if (!on) kids.push(statusCard("off", "꺼져 있어요. 위 스위치를 켜면 링크를 연결하고 업데이트를 받을 수 있어요."));
@@ -148,7 +148,7 @@ export async function renderProtLink(ctx) {
           h("div", { class: "rb-actions" }, btn(it.kind === "plugin" ? "받아서 저장" : "받아서 업데이트", { kind: it.update ? "primary" : "", size: "sm", disabled: b, id: `rb-pl-apply-${it.id}`, onClick: () => applyLink(it) }),
             btn("확인", { size: "sm", disabled: b, onClick: () => checkLink(it) })));
       });
-      kids.push(...(rows.length ? rows : [h("p", { class: "rb-muted", id: "rb-pl-empty", style: "white-space:normal;margin:0" }, "아직 연결한 링크가 없어요. ‘링크 추가’를 눌러 Proton Drive 링크를 넣어 보세요.")]));
+      kids.push(...(rows.length ? rows : [h("p", { class: "rb-muted", id: "rb-pl-empty", style: "white-space:normal;margin:0" }, "아직 연결한 링크가 없어요. ‘링크 추가’를 눌러 Proton Drive나 리스 릴름 링크를 넣어 보세요.")]));
       kids.push(h("section", { class: "rb-card bordered rb-scard", id: "rb-pl-settings" }, h("span", { class: "h" }, "설정"),
         toggleRow("시작할 때 새 파일 확인", "리스를 켠 뒤 잠시 있다가 연결한 링크에 새 파일이 있는지 한 번 확인해요.", pl.settings().check, async (v) => { await pl.setSettings({ check: v }); })));
       kids.push(h("p", { class: "rb-muted", style: "white-space:normal;margin:0" }, "캐릭터·모듈은 받으면 가져오기 창으로 넘어가 연결한 항목을 맨 위 후보로 보여 줘요(영향 미리보기 → 백업 → 적용). 플러그인은 리스가 목록을 바꾸지 못하게 막혀 있어서 파일로 저장돼요. 리스에서 플러그인으로 넣어 주세요."));

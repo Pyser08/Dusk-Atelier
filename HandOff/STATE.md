@@ -1,3 +1,8 @@
+## [미배포 · ProtLink+ 0.1.8 · 채팅 메뉴 정리 0.1.0] 12-15 브랜치 feat/menu-realm (fix/cache-long-chat 32011e1d에서 분기)
+- **ProtLink+ 릴름 연결**(data/realmlink.js): realm.risuai.net/character/{id}·?realm=id 주소를 Proton share 모양으로 감싼다. 정보 sv.risuai.xyz/hub/info/{id}, 받기 realm …/api/v1/download/dynamic/{id}(리스 본체와 같은 주소). 가상 파일 하나, uid에 바뀜 표시(date·img·name·desc·type 해시) → 바뀌면 changed. 옛 JSON 카드는 .json + risuRealmImportId. 확인은 기존대로 시작 6초 뒤 한 번.
+- **채팅 메뉴 정리 애드온**(addons/chatmenu, engine/menuorder.js): 리스 ☰ 입력창 메뉴(.risu-chat-menu)가 열리면 항목 글로 알아보고 CSS order·display:none. 설정에 없는 새 항목은 맨 뒤. 설정이 있을 때만 적용 전 0.5초 투명. 250ms 폴링(한 번에 querySelector 1회).
+- 남은 일: [ ] 실기기 확인(메뉴 깜빡임·모바일 fixedChatTextarea) [ ] /hub/info의 date가 업데이트 때 바뀌는지 실제 업데이트된 카드로 확인 못 함(설명·이미지 변화로도 잡음) [ ] HandOff/README.md 브랜치 표(main) 갱신·push 안 함
+
 ## [v2.4.41 · 장기기억 1.4.12 · 캐싱 0.1.9] 12-14 신고 #193 · 위키 역할 user · 짧은 채팅 자르기 · 지우기 확인 창
 - **#193**(appendledger keepWide): 아르곤 삽화 모듈이 마지막 내 말 끝에 긴 지침을 붙임 + 프리셋이 내 말 앞뒤에 assistant 칸을 둠 → 합쳐서 2,050토큰을 넘어 매 턴 0. 넘칠 때(WIDE_TOK 1,950)만 그 칸까지 기억한다. 고정 지침을 배우는 첫 몇 턴은 쌓지 않는다. 모의: 깨진 턴 23 → 3(24턴), 비용 약 -72%(캐시 10% 값). 실기기 미확인.
 - **위키 역할 user**(gemtail userWiki): 감싸개가 있고 위키가 마지막 내 말 뒤일 때만 system 위키처럼 옮긴다. 모의 0 → 84~86%. 감싸개가 없으면 제자리(93%).

@@ -3,6 +3,7 @@
 // 기본 켜짐, 키 dusk.protlink.on. 링크 목록 dusk.protlink.links.v1, 설정 dusk.protlink.settings.v1.
 import { diffSnapshots, fitFiles, fitsKind, pendingOf, snapshotOf } from "../engine/protlink.js";
 import { listPlugins } from "./plugins.js";
+import { isRealmUrl, openRealm, realmSavedName } from "./realmlink.js";
 export const PL_KEY = "dusk.protlink.on";
 export const PL_LINKS = "dusk.protlink.links.v1";
 export const PL_SET = "dusk.protlink.settings.v1";
@@ -44,6 +45,7 @@ export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, dri
   }
   const saveLinks = async () => { try { await api.pluginStorage.setItem(PL_LINKS, JSON.stringify(links)); } catch (e) { log(`ProtLink+ 저장 실패 ${e?.message ?? e}`); throw new Error("링크를 저장하지 못했어요."); } };
   async function open(url, password, signal) {
+    if (isRealmUrl(url)) return { status: "ready", share: await openRealm(api, url, signal ?? ctl.signal) };   // 리스 릴름(비밀번호 없음)
     await ready();
     const r = await sessions.open(url, signal ?? ctl.signal, password || undefined);
     if (r.kind === "password") return { status: "password" };
@@ -52,6 +54,7 @@ export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, dri
   }
   const errText = (e) => { try { return drv?.Ln ? drv.Ln(e) : String(e?.message ?? e); } catch { return String(e?.message ?? e); } };
   async function scan(share, signal) {
+    if (share?.realm) return snapshotOf(share.files());
     const res = await drv.Sp(share, { signal: signal ?? ctl.signal, full: true });
     return snapshotOf(res.files);
   }
@@ -84,7 +87,8 @@ export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, dri
     async inspect(url, password = "", signal) {
       const u = String(url ?? "").trim();
       try { new URL(u); } catch { throw new Error("주소가 올바르지 않아요."); }
-      const o = await open(u, password, signal);
+      let o;
+      try { o = await open(u, password, signal); } catch (e) { if (signal?.aborted || !isRealmUrl(u)) throw e; throw new Error(String(e?.message ?? e)); }
       if (o.status !== "ready") return { status: o.status, files: [], rootName: "" };
       try { return { status: "ready", rootName: String(o.share.root?.name ?? ""), files: await scan(o.share, signal) }; } catch (e) { if (signal?.aborted) throw e; throw new Error(errText(e)); }
     },
@@ -99,6 +103,7 @@ export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, dri
       const all = await loadLinks();
       if (all.length >= MAX_LINKS) throw new Error(`링크는 ${MAX_LINKS}개까지 둘 수 있어요.`);
       if (all.some((l) => l.url === url)) throw new Error("이미 연결해 둔 링크예요.");
+      if (isRealmUrl(url)) kind = "character";   // 릴름은 캐릭터만
       const l = normLink({ id: newId(), url, password, name: name || "", kind, target, files: snapshotOf((files ?? []).filter((f) => fitsKind(f.name, kind))), pending: [], latest: [], addedAt: Date.now(), checkedAt: Date.now() });
       all.push(l); await saveLinks(); return summary(l);
     },
@@ -143,7 +148,7 @@ export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, dri
         let bytes;
         try { bytes = await o.share.download({ uid: f.uid, name: f.name, type: "file", size: f.size, modifiedAt: f.modifiedAt }, { signal, onProgress: (n, total) => onProgress?.({ index: i, count: list.length, name: f.name, done: n, total }) }); }
         catch (e) { if (signal?.aborted) throw e; throw new Error(`${f.name}: ${errText(e)}`); }
-        got.push({ name: f.name, bytes });
+        got.push({ name: o.share.realm ? realmSavedName(f.name, bytes) : f.name, bytes });
       }
       // 플러그인: 연결한 플러그인이 있고 코드를 바꿀 길(Dusk Cellar 플러그인 편집)이 있으면 바로 바꾼다. 없으면 파일로 저장(플러그인 api로는 목록에 쓸 수 없음).
       let updated = false;
@@ -170,7 +175,7 @@ export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, dri
       const o = await open(url, password, signal);
       if (o.status !== "ready") throw new Error("링크를 열지 못했어요.");
       const got = [];
-      for (const [i, f] of files.entries()) got.push(new File([await o.share.download({ uid: f.uid, name: f.name, type: "file", size: f.size, modifiedAt: f.modifiedAt }, { signal, onProgress: (n, total) => onProgress?.({ index: i, count: files.length, name: f.name, done: n, total }) })], f.name));
+      for (const [i, f] of files.entries()) { const b = await o.share.download({ uid: f.uid, name: f.name, type: "file", size: f.size, modifiedAt: f.modifiedAt }, { signal, onProgress: (n, total) => onProgress?.({ index: i, count: files.length, name: f.name, done: n, total }) }); got.push(new File([b], o.share.realm ? realmSavedName(f.name, b) : f.name)); }
       const js = got.filter((f) => /\.js$/i.test(f.name)), rest = got.filter((f) => !js.includes(f));
       for (const f of js) await hooks.saveFile?.(f.name, new Uint8Array(await f.arrayBuffer()));
       if (rest.length) await hooks.importFiles?.(rest);

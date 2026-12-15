@@ -220,10 +220,10 @@
       "id": "protlink",
       "name": "ProtLink+",
       "category": "manage",
-      "version": "0.1.7",
+      "version": "0.1.8",
       "minCore": "2.2.3",
       "hooks": false,
-      "desc": "Proton Drive 공유 링크를 캐릭터·모듈·플러그인에 연결해 두고, 새 파일이 올라오면 알려 주고 받아서 업데이트로 넘겨요.",
+      "desc": "Proton Drive 공유 링크·리스 릴름 캐릭터 주소를 캐릭터·모듈·플러그인에 연결해 두고, 새 파일이 올라오면 알려 주고 받아서 업데이트로 넘겨요.",
       "notes": [
         {
           "v": "0.1.7",
@@ -237,8 +237,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/protlink.js",
-      "sha256": "5dd4165db9636e889241ab99c56b51733e51aa5047732fafdb3f98daa7b2e01c",
-      "size": 973446
+      "sha256": "98d81ef5592969b0fc67d32b5effb3e3baa8447eb67f256a3b9afe9534dd33ee",
+      "size": 976237
     },
     {
       "id": "widgets",
@@ -321,6 +321,19 @@
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/stealth.js",
       "sha256": "96f79e6840f44ef6c6780abf64acdee8c415d6e5a5b741e2ff786aa72bfd7cf5",
       "size": 15204
+    },
+    {
+      "id": "chatmenu",
+      "name": "채팅 메뉴 정리",
+      "category": "manage",
+      "version": "0.1.0",
+      "minCore": "2.2.4",
+      "hooks": false,
+      "desc": "채팅 입력창 ☰ 메뉴의 항목을 숨기거나 순서를 바꿔요. 리스 기본 항목과 다른 플러그인이 넣은 항목 모두 돼요.",
+      "notes": [],
+      "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/chatmenu.js",
+      "sha256": "6e559082837daf8dfff891ffdff186515198a7c1de9d8ed7e863183fe6866689",
+      "size": 5653
     },
     {
       "id": "autoscroll",
