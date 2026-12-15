@@ -133,7 +133,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const idx = await store.getIndex();
     appendOn = idx.settings?.inject?.appendCache !== false;   // 12-01 Gemini 4 이어붙이기(기본 켬)
     fixedFrontOn = idx.settings?.inject?.fixedFront !== false;   // 12-12 고정 system 지침을 대화 앞으로 + 봇별 지문 기억(설정, 기본 켬)
-    cellDiffOn = idx.settings?.inject?.cellDiff === true;   // 12-12 시험: 매 턴 조금 바뀌는 프리셋·로어북 글은 바뀐 줄만(기본 꺼짐)
+    cellDiffOn = false;   // 12-15 사용자 결정: '바뀐 줄만(시험)' 토글은 없앰(자동 맞춤과 겹침) — 예전에 켜 둔 값도 쓰지 않는다   // 12-12 시험: 매 턴 조금 바뀌는 프리셋·로어북 글은 바뀐 줄만(기본 꺼짐)
     autoFitOn = idx.settings?.inject?.autoFit === true;   // 12-15 시험: 자동 맞춤(기본 꺼짐)
     liftPostOn = idx.settings?.inject?.liftPost === true;   // 12-10 Gemini 4 + 감싸개 프리셋: 내 말 뒤 바뀌는 큰 칸을 내 말 앞으로(설정, 기본 꺼짐)
     pdfOn = idx.settings?.inject?.geminiPdf === true;   // 12-06 Gemini 3 PDF 모드(글자 층, 기본 꺼짐, 홈 빠른 설정)
