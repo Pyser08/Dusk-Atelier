@@ -31,6 +31,8 @@ export async function run({ mode = "trim", start = 380, turns = 30, reload = 0, 
     else if (mode === "system-all") { const last = cells.at(-1), past = cells.slice(0, -1); req = [...head, { role: "user", content: "<Immediate>" }, ...past.map(sysz), { role: "user", content: "</Immediate>\n\n---\n위 대화를 잇는다." }, last]; }
     // depth(12-16): 프리셋·로어북이 뒤에서 DEPTH번째 자리에 고정 글을 끼워 넣음(ROLE=system|user, 대화가 늘면 한 칸씩 밀림). VAR=1이면 글에 턴 번호
     else if (mode === "depth") { const D = Number(process.env.DEPTH || 4), at = Math.max(0, cells.length - D), body = `<지침>${"장면 묘사를 감각 위주로 길게 쓴다. ".repeat(30)}${process.env.VAR ? ` (턴 ${k})` : ""}</지침>`; req = [...head, ...cells.slice(0, at), { role: process.env.ROLE || "system", content: body }, ...cells.slice(at)]; }
+    // posttail(12-16): 프리셋이 최신 내 말 뒤에 짧은 꼬리 user 칸(약 200자)을 붙임 — Gemini가 이어진 user 칸을 합치면 직전 요청 마지막 칸이 끝만 준다. LEARN=1이면 배운 상태
+    else if (mode === "posttail") { req = [...head, ...cells, { role: "user", content: "(Describe the story from third person deep POV.)\n(NOTE: Should not craft the user's speech or actions.)\n\nAlright. Go ahead." }]; }
     else req = [...head, ...cells];
     req = insertBlock(req, `${HEADER}\n- 미나: 기록 ${k}\n` + Array.from({ length: 60 }, (_, i) => `- 사실 ${i}: ${i < 55 ? "그대로인 기억 줄" : `바뀐 기억 ${k}`}`).join("\n"), "end");
     if (reload && k === Math.floor(start / 2) + reload) { await new Promise((r) => setTimeout(r, 1000)); g = mk(); }
