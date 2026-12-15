@@ -139,8 +139,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "de57a53c6b37d6dea6270975a8553c767521b5665332543d813788de56936bfa",
-      "size": 2971539
+      "sha256": "8cca8d83983a734f1a55c05f441d4b3c769e34a7e5e0dacb58f652775c847d08",
+      "size": 2972766
     },
     {
       "id": "cache",
@@ -220,11 +220,16 @@
       "id": "protlink",
       "name": "ProtLink+",
       "category": "manage",
-      "version": "0.1.9",
+      "version": "0.1.10",
       "minCore": "2.2.3",
       "hooks": false,
-      "desc": "Proton Drive 공유 링크·리스 릴름 캐릭터 주소를 캐릭터·모듈·플러그인에 연결해 두고, 새 파일이 올라오면 알려 주고 받아서 업데이트로 넘겨요.",
+      "desc": "Proton Drive 공유 링크를 캐릭터·모듈·플러그인에 연결해 두고, 새 파일이 올라오면 알려 주고 받아서 업데이트로 넘겨요.",
       "notes": [
+        {
+          "v": "0.1.10",
+          "date": "2026-12-16",
+          "body": "- 리스 릴름 연결을 뺐어요. 리스가 보안 때문에 플러그인이 릴름 서버에 요청하지 못하게 막아 두어서, 실제 리스에서는 작동할 수 없었어요. ‘릴름 봇 찾아보기’와 시작할 때 자동 연결도 같이 뺐어요.\n  - 이미 넣어 둔 릴름 링크는 확인할 때 ‘쓸 수 없어요’로 보여요. 지워 주세요.\n- Proton Drive 링크 기능은 그대로예요."
+        },
         {
           "v": "0.1.9",
           "date": "2026-12-15",
@@ -239,16 +244,11 @@
           "v": "0.1.7",
           "date": "",
           "body": "- 알림의 클릭 연결을 닫을 때 떼요(신고 #31). 기능 변화는 없어요."
-        },
-        {
-          "v": "0.1.6",
-          "date": "2026-11-19",
-          "body": "- **전환이 더 쫀득하고 부드러워졌어요** — 화면이 바뀌거나 카드·창이 나타날 때 끝에서 아주 살짝 넘쳤다 돌아와요. 사라질 땐 빠르게 빠져요. 버튼을 누르면 살짝 눌렸다 튕기듯 돌아와요. ‘움직임 줄이기’를 켜 둔 기기에선 그대로 꺼져 있어요."
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/protlink.js",
-      "sha256": "86180f005474f382427e010462dabbff96bda30b7c15614ba97aa941c938061f",
-      "size": 984857
+      "sha256": "2b1834e73cbc0e080292ac59a8e1484e92917d549a4851ab590638e4c07cd0e8",
+      "size": 974506
     },
     {
       "id": "widgets",

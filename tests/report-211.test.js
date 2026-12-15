@@ -42,3 +42,11 @@ test("#211 3-4 Cellar 3방향 합치기: 지운 항목은 안 살아나고, 안 
   assert.deepEqual(m.people.레온.records.map((r) => r.id), [1, 3]);
   assert.deepEqual(m.scenes.map((x) => x.id), ["s1"]);
 });
+test("ProtLink+ 0.1.10: 릴름 주소는 리스가 막으므로 받지 않음", async () => {
+  const { createProtLink, REALM_BLOCKED } = await import("../src/data/protlink.js");
+  const api = { pluginStorage: { getItem: async () => null, setItem: async () => {}, removeItem: async () => {}, keys: async () => [] } };
+  const pl = createProtLink(api, {});
+  await assert.rejects(() => pl.inspect("https://realm.risuai.net/character/abcdefgh"), (e) => e.message === REALM_BLOCKED);
+  await assert.rejects(() => pl.add({ url: "https://realm.risuai.net/character/abcdefgh", kind: "character" }), (e) => e.message === REALM_BLOCKED);
+  pl.stop?.();
+});
