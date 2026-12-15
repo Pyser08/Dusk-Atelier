@@ -17,7 +17,12 @@ export function openMenuOrder(ctx, svc) {
         btn("▲", { size: "sm", disabled: i === 0, title: `${it.key} 위로`, onClick: () => save(move(keys, i, -1), st.hidden) }),
         btn("▼", { size: "sm", disabled: i === list.length - 1, title: `${it.key} 아래로`, onClick: () => save(move(keys, i, 1), st.hidden) }),
         switchEl(!it.hidden, { label: `${it.key} 보이기`, onChange: (v) => save(keys, v ? st.hidden.filter((k) => k !== it.key) : [...st.hidden, it.key]) })));
-      replace(body, ...(svc.isDenied() ? [note("warn", "리스 화면 접근을 허락해야 메뉴를 정리할 수 있어요. 창을 닫았다 다시 열면 다시 물어봐요.")] : []),
+      const stt = svc.status?.();
+      const denied = svc.isDenied() ? [note("warn", "리스 화면 접근 허락이 없어서 메뉴를 볼 수 없어요. 아래 ‘다시 허락 요청’을 누르면 리스가 다시 물어봐요(허락 창이 안 보이면 이 창을 닫아 보세요)."),
+        btn("다시 허락 요청", { kind: "primary", onClick: async () => { svc.retry(); await svc.use().catch(fail); await refresh(); } })] : [];
+      // 신고 #210: 왜 비었는지 알 수 있게 감지 상태를 보여 준다
+      const info = stt ? h("small", { class: "rb-muted", style: "display:block" }, stt.found ? `메뉴를 ${stt.found}번 찾았어요.` : stt.listening ? `☰ 메뉴를 기다리는 중이에요(확인 ${stt.checks}번).` : "아직 리스 화면을 보고 있지 않아요.", stt.err ? ` 오류: ${stt.err}` : "") : null;
+      replace(body, ...denied, info,
         ...(rows.length ? rows : [emptyState({ title: "아직 본 항목이 없어요", text: "이 창을 닫고 채팅 입력창 오른쪽 ☰ 메뉴를 한 번 열었다 오면 여기에 항목이 나와요." })]));
     }
     const refresh = async () => { st = await svc.state(); paint(); };

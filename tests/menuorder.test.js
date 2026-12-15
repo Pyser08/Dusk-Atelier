@@ -49,7 +49,7 @@ test("열린 메뉴에 순서·숨김을 달고, 끄면 되돌림", async () => 
   assert.deepEqual(seen[0], ["이어서 응답", "스크린샷", "모듈"]);
   // 메뉴를 닫았다 다시 열면(표시 없음) 다음 틱에 다시 적용
   d.menu.attrs = {}; d.menu.kids[1].style = {};
-  assert.equal(d.clicks.size, 1);
+  assert.equal(d.clicks.size, 1); assert.equal(R.status().found, 1);
   [...d.clicks.values()][0](); await new Promise((r) => setTimeout(r, 5)); assert.equal(d.menu.kids[1].style.display, "none");   // 클릭하면 다시 적용
   cfg = { order: [], hidden: [] }; await R.refresh();
   assert.equal(d.menu.kids[1].style.display, ""); assert.equal(d.head.kids[0].removed, true);
@@ -59,6 +59,11 @@ test("화면 접근을 거절하면 알리고 멈춤", async () => {
   let told = 0;
   const R = createChatMenu({ getRootDocument: async () => fakeDoc(), requestPluginPermission: async () => false }, { getCfg: () => ({}), onDenied: () => told++, scheduler: { setTimeout: () => 1 } });
   await R.setEnabled(true); assert.equal(told, 1); assert.equal(R.isDenied(), true);
+});
+test("신고 #210: 허락이 없어 화면이 null로 오면 거절로 알림", async () => {
+  let told = 0;
+  const R = createChatMenu({ getRootDocument: async () => null }, { getCfg: () => ({}), onDenied: () => told++, scheduler: { setTimeout: () => 1 } });
+  await R.setEnabled(true); assert.equal(told, 1); assert.equal(R.isDenied(), true); assert.equal(R.status().listening, false);
 });
 
 test("본체 서비스: 설정 창을 열기 전엔 리스 화면을 안 건드림, 연 뒤로는 시작할 때 작동", async () => {
