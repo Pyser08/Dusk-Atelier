@@ -219,13 +219,16 @@ export async function openCharAssets(ctx, index, chaId) {
     assets: list,
     folders: structuredClone(ctx.prefs.meta.charAssetFolders?.[folderKey] ?? { _folders: [], _mapping: {} }),
     async save(nextAssets, nextFd, note2) {
-      const fresh = await freshChar(ctx, index, chaId);
+      let fresh = await freshChar(ctx, index, chaId);
       if (isGenerating(fresh)) throw new Busy();
       if (!backedUp) {
         await createStore(ctx.api).addBackup({ kind: "character", target: chaId, name: fresh.name, snapshot: backupSnapshot("character", fresh), note: "에셋 관리 전", summary: note2 });
         backedUp = true;
+        fresh = await freshChar(ctx, index, chaId);   // 신고 #211 3-7: 백업하는 사이 바뀐 내용을 덮지 않게 다시 읽는다
+        if (isGenerating(fresh)) throw new Busy();
       }
       fresh.additionalAssets = nextAssets.map((a) => [...a]);
+      delete fresh.additionalAssetManifest;   // 리스가 에셋 목록을 다시 만들게
       await ctx.api.setCharacterToIndex(index, fresh);
       patchSavedChar(ctx, index, fresh);
       const empty = !nextFd._folders.length && !Object.keys(nextFd._mapping).length;
