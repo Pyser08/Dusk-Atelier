@@ -6,6 +6,19 @@
 - **메뉴 정리**: 0.25초 폴링 → 리스 화면 클릭 때만(클릭 직후·0.15초 뒤).
 - **잘게 재기**: display:lorelog·게이지·일기 / display:lorelog·상자 / display:lorelog·시작 대기.
 - 남은 일: [ ] 배포 뒤 신고 성능 기록으로 전후 비교(실기기 효과는 안 잼) [ ] 번들 크기(mascot-data 192KB·re2js 153KB)는 미룸 [ ] memoryinject·memoryrunner·affhud·stealth-shell의 통째 읽기는 쓰기 섞여 그대로
+## [장기기억 1.4.21 · 캐싱 0.1.18, 본체 v2.4.45 그대로] 12-15 자동 맞춤 되돌아감(A→B→A) 수정
+- Jevcache 0.5.8을 보다 발견: 로어북 켬→끔→켬이면 'No longer applies'만 남고, 프리셋 A→B→A면 B가 남았다.
+- autofit.js: S.gone(사라진 칸)·S.repl(지금 글→옛 글) 기록. 다시 나타난 칸은 '### Applies again', 원래 글로 돌아오면 되돌린 Updated. 둘이 남아 있으면 빠른 길을 건너뜀. JSON에 gone·repl 저장.
+- 시험 tests/autofit-1215(되돌아감 2개 추가), 전체 3,169 통과, 모의 토글 켠 188가지 깨진 턴 66(변화 없음).
+- Jev의 첫 메시지 고정·system 승격/강등은 검토 후 가져오지 않음: 인사말은 원래 안 자르고, 중계 서버(hoist) 남은 깨짐은 자르기·새 채팅·학습 턴이라 역할 바꾸기로 안 줄어듦. 원본 모양도 바뀜.
+
+## [장기기억 1.4.20 · 캐싱 0.1.17, 본체 v2.4.45 그대로] 12-15 자동 맞춤 기본 켬 · 로어북 되돌리기 · #206 · 한도 되돌림 (사용자 결정)
+- 자동 맞춤 기본 켬: engine/cachedefaults.js(autoFitDefault·liftPostDefault — 설정 화면과 동작이 같은 기준).
+- staticRun 1 → 2: Lua가 내 말에 턴 자료를 쓰는 봇에서 2턴째 자료가 통째로 빠졌다(tests/luatemp-1213 run.lost). 모의 62 → 66.
+- 장부 한도 되돌림(0.1.10 기억 글·0.1.12 로어북 칸을 요청 크기만큼 넓힌 것): 허브 통계 Gemini 4 0.1.12부터 평균 입력 +30%·안 캐시된 입력 +45~90%, 서버 쪽 0%가 약 30%라 쌓인 글도 제값. 모의 66 그대로.
+- 로어북 되돌리기(engine/loreguard.js restoreCuts, memoryinject guardLore): 리스 순서 = editprocess 정규식 → … → beforeRequest라 막지 못하고 채운다. 원본 = 봇·채팅·모듈 로어북을 globalChatVariables(토글)·페르소나 이름으로 계산(pot cbs-visibility), 무작위·함수 든 글은 건너뜀. 같은 원본 안 닫힘/칸 끝까지/다른 로어북 닫는 태그까지(사이 로어북은 알 수 없음)/원본이 태그로 시작. 시험 tests/loreguard-1215.
+- #206(wikiview renameDialog): 위키 제목만 바뀌어 기록마다 alignDocTitles가 되돌림 → 장기기억 인물 이름도 바꾸고 옛 이름은 별칭, relinkNames.
+- #209: 늘 내 말 앞에 붙는 큰 system 칸(<canonical_fidelity> 약 2,600토큰) → 자동 맞춤으로 풀림(기본 켬으로 해결 대상).
 
 ## [v2.4.45 · ProtLink+ 0.1.8] 12-15 브랜치 feat/menu-realm (fix/cache-long-chat 32011e1d에서 분기, main v2.4.44 합침) · 본체 채팅 메뉴 정리 · 릴름 연결·찾아보기
 - **ProtLink+ 릴름 연결**(data/realmlink.js): realm.risuai.net/character/{id}·?realm=id 주소를 Proton share 모양으로 감싼다. 정보 sv.risuai.xyz/hub/info/{id}, 받기 realm …/api/v1/download/dynamic/{id}(리스 본체와 같은 주소). 가상 파일 하나, uid에 바뀜 표시(date·img·name·desc·type 해시) → 바뀌면 changed. 옛 JSON 카드는 .json + risuRealmImportId. 확인은 기존대로 시작 6초 뒤 한 번.

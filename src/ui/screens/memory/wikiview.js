@@ -1,5 +1,6 @@
 // 인물 위키 화면: 리수폿의 배치(왼쪽 인물 목록 + 오른쪽 인물 문서)와 기능에 Dusk의 이야기 기록을 한 페이지로 합친다.
 // 생김새는 Dusk 토큰·카드 스타일, 배치·항목 순서·수정 규칙(고정·편집 중 변경 거절)은 리수폿을 따른다.
+import { relinkNames } from "../../../engine/memoryuser.js";
 import { sortWikiRows, WIKI_SORTS } from "../../../engine/wikisort.js";
 import { linkBox, goLink } from "./wikilinkui.js";
 import { meVisible } from "../../../engine/medoc.js";
@@ -326,7 +327,11 @@ function personPage(env, r, docs, commit) {
       h("div", { class: "rb-dialog-actions" }, btn("취소", { onClick: () => done(null) }), btn("저장", { kind: "primary", onClick: () => done({ title: nm.value.trim(), aliases: listOf(al.value) }) }))));
     if (!res?.title) return;
     await commit((w) => editDocMeta(w, doc.id, { title: res.title, aliases: res.aliases }), "이름·별칭을 고쳤어요.");
-    if (p) await editFolder(env, (f) => { const q = f.people?.[r.pk]; if (q) q.aliases = [...new Set([...(q.aliases ?? []), res.title, ...res.aliases].filter((x) => x && nkey(x) !== nkey(q.name)))]; });
+    // 12-15 신고 #206: 위키 제목만 바꾸면 기록할 때마다 이름 맞추기(alignDocTitles)가 장기기억 인물 이름으로 되돌렸다 → 인물 이름도 같이 바꾸고 옛 이름은 별칭으로(페르소나는 제외)
+    if (p) await editFolder(env, (f) => { const q = f.people?.[r.pk]; if (!q) return; const old = q.name;
+      if (res.title && !/^\{\{user\}\}$/i.test(String(old ?? "").trim())) q.name = res.title;
+      q.aliases = [...new Set([...(q.aliases ?? []), old, res.title, ...res.aliases].filter((x) => x && nkey(x) !== nkey(q.name)))];
+      if (old && nkey(old) !== nkey(q.name)) relinkNames(f, [old], q.name); });
   };
   // 신고 #81 중요 인물: 로어북에 없어도 로어북 인물처럼 강조해 기록한다(이름이 나오면 꼭 묻고, 먼저, 혼자 자세히). ‘로어북에 없는 인물 지우기’에서도 빠진다.
   const importantBtn = () => {
