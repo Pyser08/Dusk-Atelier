@@ -153,7 +153,7 @@ test("digest 안전: 요약이 담지 못한 기록은 digested로 표시하지 
   assert.equal(rs[0].digested, true); assert.ok(!rs[1].digested, "요약에 없는 기록은 남는다");
 });
 
-test("12-09 옛 대화 30% 자르기: 한도를 넘으면 정리된 옛 대화를 잘라 최근 30% 안쪽만 남기고, 끄면 그대로", async () => {
+test("12-09 옛 대화 자르기: 한도를 넘으면 정리된 옛 대화를 잘라 최근 30% 안쪽만 남기고, 끄면 그대로", async () => {
   const m = new Map(), msgs = [], long = "충분히 긴 본문이에요 ".repeat(150);
   for (let i = 0; i < 24; i++) msgs.push({ role: i % 2 ? "char" : "user", data: `${i % 2 ? "봇" : "나"}의 말 ${i}번째 — ${long}`, chatId: "m" + i });
   const chat = { id: "t", message: msgs };

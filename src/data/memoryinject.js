@@ -89,7 +89,7 @@ function semQuery(msgs, minLen = 40) {
 // 11-30: 토큰 절약 모드(2.2.4)를 없앴다 — 예전에 저장된 saver 값은 보지 않는다. 옛 대화 빼고 보내기는 기본 켜짐(끈 사람만 false)
 const isoDay = (w) => { const d = parseDay(w); return d ? d.toISOString().slice(0, 10) : ""; };
 export const effectiveInject = (s) => s ?? {};
-// 12-09 옛 대화 30% 자르기: 채팅별 지금 경계(heldUntil)·리스가 정한 한도(learnedLim)·경계별로 얼린 줄거리 블록(storyMemo)
+// 12-09 옛 대화 자르기: 채팅별 지금 경계(heldUntil)·리스가 정한 한도(learnedLim)·경계별로 얼린 줄거리 블록(storyMemo)
 const cap30 = (m) => { while (m.size > 30) m.delete(m.keys().next().value); };
 const trimMemo = new Map();   // 신고 #50 B1: 채팅 → { until, limit } (시간 제한에 걸린 경계의 확인 개수)
 export const NOTES_HEAD = "[Dusk Memory — scene notes]";
@@ -367,7 +367,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         last = { at: Date.now(), injected: false, manifest: c?.manifest ?? null, reason: c?.reason ?? "" };
         if (c?.reason === "timeout") { const h = await heldOnly(messages, cur); if (h !== messages) return fitLast("track", h, cur); }
         return fitLast("track", SOLO_WHY.has(c?.reason) ? await trimSolo(messages, cur) : messages, cur); }
-      // 12-09 옛 대화 30% 자르기(설정 trimOld, 기본 켜짐): 대화 기록이 한도를 넘으면 최근 30%만 남기고 자르고 다시 넘을 때까지 경계 유지. 장기기억이 정리한 곳까지만
+      // 12-09 옛 대화 자르기(설정 trimOld, 기본 켜짐): 대화 기록이 한도를 넘으면 최근 20%만 남기고 자르고 다시 넘을 때까지 경계 유지. 장기기억이 정리한 곳까지만
       let send = messages, dropped = 0, tinfo = { on: c.trim ? 1 : 0, msgs: cur.chat?.message?.length ?? 0, covered: c.coveredAt };
       if (c.trim) await Promise.race([loadHeld(), new Promise((r) => setTimeout(r, 1500))]);   // 저장소가 늦으면 기다리지 않는다
       if (c.trim) { try {
@@ -375,11 +375,13 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         // 리스가 최대 컨텍스트로 이미 자르고 있으면(남긴 첫 대화가 요청에 없음) 리스가 보낸 만큼을 이 채팅의 한도로(매 턴 조금씩 잘려 캐시가 깨지지 않게)
         let lim = Math.min(c.limit, learnedLim.get(tk) ?? Infinity); const first = firstInRequest(messages, msgs, held + 1);
         // 12-10 신고 #138: 오탐으로 한도를 3천 토큰대로 배워 2~3턴마다 잘랐다 → 판정은 firstInRequest가 표본으로 확인. 최소값은 예전 그대로(2천) — 정말 작은 최대 컨텍스트(리스가 매 턴 밀어 자름)에선 배워야 캐시가 산다(시뮬 risuCut)
-        if (first > held + 1) { const sent = Math.floor(chatTokens(msgs, first) * 0.95); if (sent >= LEARN_MIN && sent < lim) { lim = sent; learnedLim.set(tk, sent); cap30(learnedLim); logEvent({ area: "기억 넣기", title: `리스가 최대 컨텍스트로 옛 대화를 자르고 있어서, 이 채팅은 대화 기록 약 ${sent.toLocaleString()}토큰을 한도로 30%씩 잘라요` }); } }
-        const r = cutUntil(msgs, { held, limit: lim, coveredAt: c.coveredAt }), tu = r.until;
+        if (first > held + 1) { const sent = Math.floor(chatTokens(msgs, first) * 0.95); if (sent >= LEARN_MIN && sent < lim) { lim = sent; learnedLim.set(tk, sent); cap30(learnedLim); logEvent({ area: "기억 넣기", title: `리스가 최대 컨텍스트로 옛 대화를 자르고 있어서, 이 채팅은 대화 기록 약 ${sent.toLocaleString()}토큰을 한도로 20%만 남기고 잘라요` }); } }
+        // 12-15 사용자 결정: 7분 넘게 쉬어 캐시가 이미 식은 턴(허브 기록: Gemini 4는 7분 넘으면 0%)엔 한도의 70%만 차도 미리 자른다 — 깨짐을 겹친다
+        const lastAt = lastReqAt.get(tk), early = !!(lastAt && Date.now() - lastAt > EARLY_CUT_MS); lastReqAt.delete(tk); lastReqAt.set(tk, Date.now()); cap30(lastReqAt);
+        const r = cutUntil(msgs, { held, limit: lim, coveredAt: c.coveredAt, early }), tu = r.until;
         try { tinfo = { on: 1, lim, set: c.limit, learned: learnedLim.get(tk) ?? null, risuCut: first > held + 1 ? 1 : 0, held, until: tu, moved: r.moved ? 1 : 0, why: r.why ?? "", keep: turnsAfter(msgs, tu), afterTok: chatTokens(msgs, tu + 1), msgs: msgs.length, covered: c.coveredAt, risuMax: risuMaxOf(msgs) }; } catch { /* 진단만 */ }
         if (heldUntil.get(tk) !== tu) { heldUntil.delete(tk); heldUntil.set(tk, tu); cap30(heldUntil); saveHeld(); }
-        if (r.moved) logEvent({ area: "기억 넣기", title: "대화 기록이 한도를 넘어 최근 30%만 남기고 옛 대화를 잘랐어요(이번 턴만 캐시가 다시 시작돼요)", detail: { 한도: lim, 남긴턴: turnsAfter(msgs, tu) } });
+        if (r.moved) logEvent({ area: "기억 넣기", title: early && chatTokens(msgs, held + 1) <= lim ? "오래 쉬어 캐시가 이미 식은 턴이라, 한도 전에 미리 최근 20%만 남기고 옛 대화를 잘랐어요" : "대화 기록이 한도를 넘어 최근 20%만 남기고 옛 대화를 잘랐어요(이번 턴만 캐시가 다시 시작돼요)", detail: { 한도: lim, 남긴턴: turnsAfter(msgs, tu) } });
         if (tu >= 0) {
           const memo = trimMemo.get(tk), lk = memo && memo.until === tu ? memo.limit : null;
           const t = trimCovered(messages, msgs, { keepTurns: Math.max(1, turnsAfter(msgs, tu)), coveredAt: c.coveredAt, limit: lk, until: tu }); send = t.messages; dropped = t.dropped;
@@ -488,11 +490,12 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       if (lk == null) { if (t.timedOut) { trimMemo.set(tk, { until: tu, limit: t.checked }); cap30(trimMemo); } else trimMemo.delete(tk); }
       trimRing.pop();   // 방금 남긴 '기억 꺼짐' 줄 대신
       noteTrim({ on: 1, solo: 1, msgs: msgs.length, risuCut: first > held + 1 ? 1 : 0, held, until: tu, moved: r.moved ? 1 : 0, keep: turnsAfter(msgs, tu), dropped: t.dropped, ol: outLenNow() });
-      if (r.moved && t.dropped) logEvent({ area: "Gemini 캐시", title: "리스가 매 턴 옛 대화를 자르고 있어서, 캐시가 이어지게 최근 절반만 남기고 한꺼번에 잘랐어요(이번 턴만 캐시가 다시 시작돼요)", detail: { 남긴턴: turnsAfter(msgs, tu), 안내: "기억 기능이 꺼져 있어 자른 대화는 요약으로도 들어가지 않아요. 원하지 않으면 장기 기억 홈 옵션에서 ‘옛 대화 30% 자르기’를 꺼 주세요" } });
+      if (r.moved && t.dropped) logEvent({ area: "Gemini 캐시", title: "리스가 매 턴 옛 대화를 자르고 있어서, 캐시가 이어지게 최근 절반만 남기고 한꺼번에 잘랐어요(이번 턴만 캐시가 다시 시작돼요)", detail: { 남긴턴: turnsAfter(msgs, tu), 안내: "기억 기능이 꺼져 있어 자른 대화는 요약으로도 들어가지 않아요. 원하지 않으면 장기 기억 홈 옵션에서 ‘옛 대화 자르기’를 꺼 주세요" } });
       return t.messages;
     } catch (e) { log("기억 끈 채팅의 옛 대화 자르기 건너뜀", e?.message ?? e); return messages; }
   }
-  const heldUntil = new Map(), learnedLim = new Map(), storyMemo = new Map(), phWarned = new Set();   // 주입기마다(채팅별) 잘라 둔 경계·리스가 정한 한도·줄거리
+  const heldUntil = new Map(), learnedLim = new Map(), storyMemo = new Map(), phWarned = new Set();
+  const lastReqAt = new Map(), EARLY_CUT_MS = 7 * 60e3;   // 12-15 채팅별 마지막 본 요청 시각(메모리에만) — 오래 쉰 턴에 미리 자르기   // 주입기마다(채팅별) 잘라 둔 경계·리스가 정한 한도·줄거리
   // 12-10 경계는 지난 턴에 따라 정해져서(새로 계산하면 다른 자리) 새로고침·앱 재시작(포켓리스 백그라운드) 뒤 처음부터 다시 재면 경계가 옮겨져
   // 그 턴 캐시가 통째로 깨졌다 → 채팅별 경계를 저장해 둔다(최근 30개 채팅). 줄거리 블록도 같이: 새로 만들면 그사이 바뀐 장면 요약(고치기·정리)이 들어가
   // 대화 앞쪽 글이 바뀌어 통째로 깨졌다(최근 채팅부터 STORY_SAVE_MAX자까지). 배운 한도는 저장하지 않는다(리스 최대 컨텍스트를 늘린 뒤에도 옛 한도가 남지 않게)

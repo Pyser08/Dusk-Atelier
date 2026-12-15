@@ -52,7 +52,7 @@ export const FEATURES = [
   { t: "사람다운 기억", k: "관계 종류 가족 동료 주종 사제 군신 의뢰 친밀도 호칭 말투 추억 human", path: `${M} › 설정 › 기억할 것`, tab: "memory", mem: MSET, find: "사람다운 기억", addon: "memory" },
   { t: "감정이 시간이 지나면 식어요", k: "식음 냉각 cooling 적대 두려움 애정 감정 감소", path: `${M} › 설정 › 관계·감정`, tab: "memory", mem: MSET, find: "감정이 시간이", addon: "memory" },
   { t: "거짓말·오해 추적", k: "거짓말 오해 믿음 belief 잘못 믿는", path: `${M} › 설정 › 기억할 것`, tab: "memory", mem: MSET, find: "거짓말", addon: "memory" },
-  { t: "옛 대화 30% 자르기", k: "토큰 줄이기 trim 옛 대화 빼기 요약 하이파처럼 문맥 줄이기 캐시 최대 컨텍스트", path: `${M} › 설정 › 비용·속도`, tab: "memory", mem: MSET, find: "옛 대화 30%", addon: "memory" },
+  { t: "옛 대화 자르기", k: "토큰 줄이기 trim 옛 대화 빼기 요약 하이파처럼 문맥 줄이기 캐시 최대 컨텍스트", path: `${M} › 설정 › 비용·속도`, tab: "memory", mem: MSET, find: "옛 대화 30%", addon: "memory" },
   { t: "지난 대화 분석에 함께 기록", k: "백필 backfill 인물 위키 함께 기본 성격 성인 프로필", path: `${M} › 설정 › 기록`, tab: "memory", mem: MSET, find: "지난 대화 분석에", addon: "memory" },
   { t: "자른 자리에 줄거리 남기기", k: "옛 대화 자르기 빼기 줄거리 하이파 요약 Past Events Story So Far", path: `${M} › 설정 › 비용·속도`, tab: "memory", mem: MSET, find: "자른 자리에 줄거리", addon: "memory" },
   { t: "인물 프로필 묶음 (호출 하나에 넣는 인물 수)", k: "인물 프로필 묶음 기본 성격 성인 프로필 일반 칸 인원 사람 수 몇 명 호출", path: `${M} › 설정 › 기록`, tab: "memory", mem: MSET, find: "인물 프로필 묶음", addon: "memory" },
