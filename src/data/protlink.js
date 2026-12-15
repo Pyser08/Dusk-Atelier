@@ -1,13 +1,14 @@
 // ProtLink+ (v1.9.2): Proton Drive 공유 링크를 캐릭터·모듈·플러그인에 연결해 두고, 새 파일이 올라오면 알려 주고 받아서 Dusk 업데이트로 넘긴다.
 // Proton에 연결하는 부분(링크 열기·비밀번호·폴더 훑기·파일 받기)은 src/protlink/의 원본 그대로이고, 나머지는 Dusk 방식으로 새로 만들었다.
 // 기본 켜짐, 키 dusk.protlink.on. 링크 목록 dusk.protlink.links.v1, 설정 dusk.protlink.settings.v1.
+import { realmIdOf } from "../engine/realmopen.js";
 import { diffSnapshots, fitFiles, fitsKind, pendingOf, snapshotOf } from "../engine/protlink.js";
 import { listPlugins } from "./plugins.js";
 import { normalizeName } from "../engine/match.js";
 export const PL_KEY = "dusk.protlink.on";
 export const PL_LINKS = "dusk.protlink.links.v1";
 // 리스는 플러그인이 risuai.xyz·risuai.net에 요청하지 못하게 막는다 → 릴름 연결은 할 수 없다(0.1.10에서 뺌)
-export const REALM_BLOCKED = "리스가 보안 때문에 플러그인의 릴름 연결을 막아서, 릴름 링크는 쓸 수 없어요. 이 링크는 지워 주세요.";
+export const REALM_BLOCKED = "리스가 보안 때문에 플러그인의 릴름 연결을 막아서, 릴름 링크는 쓸 수 없어요. 이 링크는 지워 주세요. 릴름 봇은 연결한 링크의 ⋯ 메뉴 → ‘릴름에서 열기’로 리스의 릴름 창을 열 수 있어요.";
 const isRealmHost = (u) => { try { const h = new URL(String(u)).hostname.toLowerCase().replace(/\.+$/, ""); return /(^|\.)risuai\.(xyz|net)$/.test(h); } catch { return false; } };
 export const PL_SET = "dusk.protlink.settings.v1";
 export const PL_ORIGINAL = "protlink_plus";   // 원본 플러그인 이름 — 같이 켜져 있으면 알림이 두 번 떠서 이쪽은 시작하지 않는다
@@ -40,7 +41,7 @@ export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, dri
     return drv;
   };
   async function originalOn() { try { return originalProbe ? !!(await originalProbe()) : (await listPlugins(api)).some((p) => p.name === PL_ORIGINAL && p.enabled); } catch { return false; } }
-  // 신고 #211 4-2: 비밀번호는 공용 저장소(다른 플러그인도 읽음) 대신 이 기기 전용 저장소에 둔다. 공용 쪽에는 hasPw 표시만.
+  // 신고 #211 4-2: 비밀번호는 공용 저장소(세이브·백업에 실림) 대신 이 기기 저장소(getLocalPluginStorage)에 둔다. #219 정정: 이 기기 저장소도 모든 플러그인이 같은 이름 칸을 써서 다른 플러그인이 읽을 수 있다 — 세이브·백업에 안 실리는 것만 이득. 공용 쪽에는 hasPw 표시만.
   //   기기 전용 저장소가 없는 호스트면 예전처럼 공용에 둔다. 다른 기기에서는 비밀번호를 한 번 다시 넣어야 한다.
   let local = null;
   const localStore = async () => (local ??= (typeof api.getLocalPluginStorage === "function" ? await api.getLocalPluginStorage().catch(() => null) : null) || false);
@@ -113,6 +114,8 @@ export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, dri
       try { return { status: "ready", rootName: String(o.share.root?.name ?? ""), files: await scan(o.share, signal) }; } catch (e) { if (signal?.aborted) throw e; throw new Error(errText(e)); }
     },
     // 연결 후보: 캐릭터·모듈·플러그인 목록(휴지통 제외)
+    // #219 릴름에서 열기: 연결한 캐릭터의 릴름 번호
+    async realmOf(chaId) { try { const db = await api.getDatabase(["characters"]); return realmIdOf((db?.characters ?? []).find((c) => String(c?.chaId) === String(chaId))); } catch { return ""; } },
     async targets(kind) {
       if (kind === "plugin") return (await listPlugins(api)).filter((p) => !p.self).map((p) => ({ id: p.name, name: p.displayName, extra: p.version ? `v${p.version}` : "" }));
       const db = await api.getDatabase(["characters", "modules"]);

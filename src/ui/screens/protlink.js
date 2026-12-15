@@ -1,6 +1,7 @@
 // 관리 → ProtLink+ (v1.9.2): Proton Drive 링크를 캐릭터·모듈·플러그인에 연결해 두고, 새 파일이 올라오면 알려 주고 받아서 Dusk 업데이트로 넘긴다.
 import { fmtBytes, guessKind, KIND_LABEL, KINDS, fitFiles, rankTargets } from "../../engine/protlink.js";
 import { h, replace } from "../dom.js";
+import { showRealmLinks } from "../realmlink.js";
 import { icon } from "../icons.js";
 import { btn, confirmDialog, emptyState, iconBtn, modal, openMenu, pageHead, promptDialog, segmented, statusCard, toggleRow } from "../kit.js";
 
@@ -141,6 +142,7 @@ export async function renderProtLink(ctx) {
             iconBtn("more", `${it.name} 더 보기`, { onClick: (ev) => openMenu(ctx.win, ev.currentTarget, [
               { label: "지금 확인", icon: "refresh", onClick: () => checkLink(it) },
               { label: "연결 바꾸기", icon: "link", onClick: () => relink(it) },
+              ...(it.kind === "character" && it.target?.id ? [{ label: "릴름에서 열기", icon: "link", onClick: async () => { const id = await pl.realmOf(it.target.id); if (!id) return ctx.toast("이 캐릭터는 릴름 번호가 없어요(릴름에서 받은 봇만 돼요)."); await showRealmLinks(ctx.api, { id, name: it.target.name }, { toast: ctx.toast }); } }] : []),
               { label: "이름 바꾸기", icon: "edit", onClick: async () => { const n = await promptDialog(ctx.win, { title: "링크 이름", value: it.name }); if (n) { await pl.rename(it.id, n).catch(fail); await paint(); } } },
               { label: "연결 해제", icon: "trash", danger: true, onClick: async () => { if (await confirmDialog(ctx.win, { title: "이 링크를 지울까요?", body: "연결 정보만 지워요. 이미 받은 항목은 그대로예요.", ok: "지우기", danger: true })) { await pl.remove(it.id).catch(fail); await paint(); } } }]) })),
           h("div", { class: "rb-muted", style: "white-space:normal" }, `${KIND_LABEL[it.kind]} → `, h("b", null, it.target?.name || "(연결 없음)")),
