@@ -8,7 +8,9 @@
 - **#197**(gemtail strayUsage): 데스크톱 앱이 스트리밍 응답을 0번 칸에 적어 메인 응답이 옆 보조 요청 칸으로 밀림 → 메인 칸이 Gemini 호출인데 토큰이 없으면 앞뒤 3칸 안 Gemini 아닌 요청 칸의 Gemini 모양 응답이 하나뿐일 때 그것. 시험 stray-usage-197.
 - **#200**(main.js): pluginStorage.getItem 'storage index' 오류를 전역으로 두 번 더 읽음.
 - **#191·#201**(user-identity fullNameAliases): 설명의 이름 칸·두 번 넘게 나온 '성 이름' 짝을 페르소나 별칭으로.
-- 남은 일: [ ] #201 '페르소나와 합치기' 버튼(관계도는 페르소나 합치기를 일부러 막음 — 사용자 결정 필요) [ ] #194 페르소나 문서 설명 [ ] #190·#193 실기기 확인 [ ] #192·#199 원인 모름 [ ] #195·#196 유미 프록시는 리스 기록에 안 남음(답장만) [ ] 안쨩 감지 안내(요청 안 함)
+- **#201 페르소나와 합치기**(사용자 결정 '만들어보자'): engine/personamerge.js mergeIntoPersona/undoPersonaMerge. 기록 → {{user}}(없으면 그 인물을 {{user}}로), 이름 → folder.userAliases, 관계·감정 이름 → {{user}}, 위키 문서 삭제 + 다른 문서 targetRefs → actor:user(links는 뺌, NPC 감정 칸·이미 나를 향한 같은 칸은 뺌), 끝에 normalizeWikiScope로 검증. 되돌리기는 mergeBackups kind:'persona'. 버튼: 인물 메뉴·관계도. 위키 Writer는 globalThis.__duskUserAliases(memoryturn이 둠)로 '나의 다른 이름'을 user_actor 별칭에 더한다(user-identity withLearnedAliases). 성인 기록(life.p[문서id])은 옮기지 않음. 화면은 실기기 미확인.
+- 안쨩: 사용자 판단 — 대부분 모니터링용으로 캐싱은 끄고 씀 → 안쨩이 원인이라는 근거 아님, 안내 안 함. 원인 없음 11건은 다시 볼 것(9ea472: 모든 칸이 dusk 표시, prevOut 없음, 매 턴 대화 1번째에서 깨짐).
+- 남은 일: [ ] #194 페르소나 문서 설명 [ ] #190·#193 실기기 확인 [ ] #192·#199 원인 모름 [ ] #195·#196 유미 프록시는 리스 기록에 안 남음(답장만) [ ] 안쨩 감지 안내(요청 안 함)
 
 ## [v2.4.41 · 장기기억 1.4.12 · 캐싱 0.1.9] 12-14 신고 #193 · 위키 역할 user · 짧은 채팅 자르기 · 지우기 확인 창
 - **#193**(appendledger keepWide): 아르곤 삽화 모듈이 마지막 내 말 끝에 긴 지침을 붙임 + 프리셋이 내 말 앞뒤에 assistant 칸을 둠 → 합쳐서 2,050토큰을 넘어 매 턴 0. 넘칠 때(WIDE_TOK 1,950)만 그 칸까지 기억한다. 고정 지침을 배우는 첫 몇 턴은 쌓지 않는다. 모의: 깨진 턴 23 → 3(24턴), 비용 약 -72%(캐시 10% 값). 실기기 미확인.

@@ -80,7 +80,15 @@ function identityManualName(api,chat,options,actor){
 }
 export async function loadUserActor(api,chat,options={}){
   const context={...options,characterId:options.characterId||options.character?.chaId||options.character?.id||'',chatKey:options.chatKey||chat?.risupotWikiScopeId||chat?.id||''},onResolved=typeof options.onResolved==='function'?actor=>options.onResolved(identityManualName(api,chat,context,actor)):undefined;
-  return identityManualName(api,chat,context,await loadAutomaticUserActor(api,chat,{...options,onResolved}));
+  return withLearnedAliases(identityManualName(api,chat,context,await loadAutomaticUserActor(api,chat,{...options,onResolved})),context);
+}
+// 12-15 신고 #201: 장기기억이 배운 '나의 다른 이름'(페르소나와 합치기·직접 적기, folder.userAliases)도 위키 Writer가 나로 보게.
+// 장기기억 애드온이 globalThis.__duskUserAliases(characterId, chatKey)를 둔다(없거나 늦으면 그대로). 코어·애드온이 서로 모듈을 늘리지 않게 전역으로
+async function withLearnedAliases(actor,context){
+  const read=globalThis.__duskUserAliases;if(typeof read!=='function'||!actor?.known||!context.characterId||!context.chatKey)return actor;
+  let learned=[];try{learned=await Promise.race([Promise.resolve(read(String(context.characterId),String(context.chatKey))),new Promise(r=>setTimeout(()=>r([]),800))]);}catch{learned=[];}
+  learned=(Array.isArray(learned)?learned:[]).filter(name=>typeof name==='string'&&name.trim()&&!/^\{\{user\}\}$/i.test(name.trim()));
+  return learned.length?normalizeUserActor({...actor,aliases:[...actor.aliases,...learned]}):actor;
 }
 export async function verifyUserIdentityContext(api,context){
   if(!context||!['getCurrentCharacterIndex','getCurrentChatIndex','getChatFromIndex'].every(key=>typeof api?.[key]==='function'))return null;

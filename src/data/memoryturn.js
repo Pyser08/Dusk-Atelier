@@ -197,6 +197,8 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     // 앞 봇의 기록(나의 월경·인물 후보·월경 보고·성별)이 새로 연 봇 폴더에 들어가고, 새 봇 위키가 앞 봇 기록기 답에 섞였다 → 기록이 시작된 범위(own)에 묶는다.
     const ownOf = (opts) => { const sc = opts?.wikiScope ?? wiki.scope; return sc?.characterId ? { characterId: String(sc.characterId), chatKey: String(sc.chatKey ?? "") } : null; };
     const sameOwn = (own) => !own || (!!wiki.scope && String(wiki.scope.characterId) === own.characterId && String(wiki.scope.chatKey) === own.chatKey);
+    // 12-15 신고 #201: 위키 Writer(코어 user-identity)가 '나의 다른 이름'을 읽어 가는 통로
+    try { globalThis.__duskUserAliases = async (cha, ck) => { try { return (await store.peekFolder(cha, ck))?.userAliases ?? []; } catch { return []; } }; } catch { /* 없음 */ }
     const ownWiki = async (own) => { if (sameOwn(own)) return wiki.snapshot(); try { return (await store.peekFolder(own.characterId, own.chatKey))?.wiki ?? null; } catch { return null; } };
     const userSpot = async (own = null) => {
       const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex(), c = await readChar(api, ci, ti), chat = c?.chats?.[ti];
