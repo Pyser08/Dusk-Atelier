@@ -59,13 +59,20 @@ test("지워진 릴름 캐릭터는 알아듣는 오류", async () => {
   await assert.rejects(pl.inspect(`https://realm.risuai.net/character/${ID}`), /찾지 못했어요/);
 });
 
-import { rankRealm } from "../src/data/realmlink.js";
+import { rankRealm, nameTokens, realmQueries } from "../src/data/realmlink.js";
 import { normalizeName } from "../src/engine/match.js";
 test("릴름 후보 순위: 같은 이름+제작자 > 같은 이름 > 비슷한 이름, 다른 이름은 뺌", () => {
   const r = rankRealm({ name: "시로코", creator: "냥" }, [
     { id: "a1aaaaa", name: "시로코 외전", author: "x", date: 1 }, { id: "b1bbbbb", name: "시로코", author: "남", date: 5 },
     { id: "c1ccccc", name: "시로코", author: "냥", date: 2 }, { id: "d1ddddd", name: "전혀 다름", author: "냥", date: 9 }], normalizeName);
-  assert.deepEqual(r.map((c) => [c.id, c.score, c.sameAuthor]), [["c1ccccc", 3, true], ["b1bbbbb", 2, false], ["a1aaaaa", 1, false]]);
+  assert.deepEqual(r.map((c) => [c.id, c.score, c.sameAuthor]), [["c1ccccc", 3, true], ["b1bbbbb", 2, false], ["a1aaaaa", 2, false]]);
+});
+test("낱말로 맞추기: 버전·수정본 같은 말은 빼고, 절반 이상 겹치면 후보", () => {
+  assert.deepEqual(nameTokens("【시로코】 학원물 v1.2 수정본"), ["시로코", "학원물"]);
+  assert.deepEqual(realmQueries("시로코 학원물 v2"), ["시로코 학원물", "시로코", "학원물"]);
+  assert.deepEqual(realmQueries("v2"), []);
+  const r = rankRealm({ name: "시로코 학원물 외전편" }, [{ id: "a1aaaaa", name: "시로코의 학원물 (Shiroko)", date: 1 }, { id: "b1bbbbb", name: "다른 학원물", date: 2 }]);
+  assert.deepEqual(r.map((c) => [c.id, c.score]), [["a1aaaaa", 1]]);   // 3낱말 중 2개(시로코의⊃시로코, 학원물)
 });
 function env2(chars) {
   const mem = new Map(), calls = [];
@@ -75,7 +82,7 @@ function env2(chars) {
     getDatabase: async () => ({ characters: chars }),
     nativeFetch: async (u) => { calls.push(u); if (u.includes("/hub/info/")) return res(info(decodeURIComponent(u.split("/hub/info/")[1]))); if (u.includes("/realm/")) return res({ cards: [{ id: "zz00000", name: "시로코", authorname: "냥", date: 3 }] }); return res({}); } };
   const driver = { PZ: () => ({}), Ln: (e) => String(e?.message ?? e), G3: () => ({ open: async () => { throw new Error("x"); }, drop: () => {} }) };
-  return { mem, calls, pl: createProtLink(api, { driver, originalProbe: async () => false, startDelay: 1e9 }) };
+  return { mem, calls, pl: createProtLink(api, { driver, originalProbe: async () => false, startDelay: 1e9, gapMs: 0 }) };
 }
 test("시작할 때 릴름 번호가 남은 봇만 자동 연결, 지워도 다시 안 붙임", async () => {
   const chars = [{ chaId: "c1", name: "옛봇", extentions: { risuRealmImportId: "aa11111" } }, { chaId: "c2", name: "시로코", creator: "냥" }];
