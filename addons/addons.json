@@ -52,8 +52,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/provider.js",
-      "sha256": "898e157691776031e179daf0a5e1e126c448131299e1d492dfdbed649227c8a4",
-      "size": 164864
+      "sha256": "aeb600084f32a5f8036545d30e974bfc9221af6b6cf8e42ddf539b44e8ac58c5",
+      "size": 165203
     },
     {
       "id": "chattheme",
@@ -139,8 +139,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "72a0adf766ead12c4b3fe01d56658c1dbf83d5718506ca75ed498e1e0b37c136",
-      "size": 2968712
+      "sha256": "de57a53c6b37d6dea6270975a8553c767521b5665332543d813788de56936bfa",
+      "size": 2971539
     },
     {
       "id": "cache",
@@ -213,18 +213,23 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/cards.js",
-      "sha256": "4d086f3d3ec8957efbd5d9b35daad72c0c0cd43fc07b62e776c283636522e81f",
-      "size": 682767
+      "sha256": "8f67eebcaf341992fc6e0121e42d05096f311cde3314a79ba8eb159937a01909",
+      "size": 682827
     },
     {
       "id": "protlink",
       "name": "ProtLink+",
       "category": "manage",
-      "version": "0.1.8",
+      "version": "0.1.9",
       "minCore": "2.2.3",
       "hooks": false,
       "desc": "Proton Drive 공유 링크·리스 릴름 캐릭터 주소를 캐릭터·모듈·플러그인에 연결해 두고, 새 파일이 올라오면 알려 주고 받아서 업데이트로 넘겨요.",
       "notes": [
+        {
+          "v": "0.1.9",
+          "date": "2026-12-15",
+          "body": "- ‘릴름 봇 찾아보기’가 훨씬 많이 찾아요. 이름을 낱말로 나눠 여러 번 찾고, 겹치는 정도로 맞춰요(‘수정본’·‘최종’ 같은 말은 빼고 찾아요).\n- 휴대폰에서 찾기 결과 줄이 눌려 빈 막대로 보이던 문제를 고쳤어요. 못 찾은 봇은 접힌 목록에 모았어요."
+        },
         {
           "v": "0.1.8",
           "date": "2026-12-15",
@@ -242,8 +247,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/protlink.js",
-      "sha256": "c5d00a84c1710e136e511167d4572533e61ad6fad6d8596ac030801e3a34421b",
-      "size": 983350
+      "sha256": "86180f005474f382427e010462dabbff96bda30b7c15614ba97aa941c938061f",
+      "size": 984857
     },
     {
       "id": "widgets",
@@ -390,8 +395,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/innerthought.js",
-      "sha256": "6eb5b1218c104f775f5b8f54381d60c44b0f30d67c421f3b659afb350d66e924",
-      "size": 19947
+      "sha256": "2b92de5593a3601c3865f15a8ef02508e8c57f880e62b9f51951f810edb7ce5a",
+      "size": 20007
     }
   ]
 }
