@@ -70,3 +70,26 @@ export function realmSavedName(name, bytes) {
   const json = bytes?.[0] === 0x7b;   // '{'
   return json ? String(name).replace(/\.[a-z0-9]+$/i, ".json") : name;
 }
+
+// ── 릴름 봇 찾기: 이름으로 릴름을 검색한다(리스 본체 검색과 같은 주소) ──
+export async function searchRealm(api, q, signal) {
+  const get = api.nativeFetch ? (u, init) => api.nativeFetch(u, init) : (u, init) => fetch(u, init);
+  const arg = `search==${String(q ?? "").slice(0, 100)}&&page==0&&nsfw==true&&sort==&&web==other`;
+  const r = await get(`${HUB}/realm/${encodeURIComponent(arg)}?cache=30`, { method: "GET", signal });
+  if (!r || r.status !== 200) throw new Error(`릴름 검색이 안 돼요(${r?.status ?? "연결 실패"}).`);
+  const j = await r.json();
+  const cards = Array.isArray(j) ? j : Array.isArray(j?.cards) ? j.cards : [];
+  return cards.filter((c) => c && typeof c.id === "string" && ID_RE.test(c.id)).map((c) => ({ id: c.id, name: String(c.name ?? ""), author: String(c.authorname ?? ""), img: String(c.img ?? ""), date: Number(c.date) || 0 }));
+}
+// 봇 하나와 검색 결과 견주기: 이름이 같으면 2점, 한쪽이 다른 쪽을 품으면 1점, 제작자까지 같으면 +1. 0점은 뺀다.
+export function rankRealm(bot, cards, norm) {
+  const n = norm(bot?.name), cr = norm(bot?.creator);
+  return (cards ?? []).map((c) => {
+    const m = norm(c.name);
+    let score = !n || !m ? 0 : m === n ? 2 : Math.min(n.length, m.length) >= 2 && (m.includes(n) || n.includes(m)) ? 1 : 0;
+    const sameAuthor = !!(score && cr && norm(c.author) === cr);
+    if (sameAuthor) score++;
+    return { ...c, score, sameAuthor };
+  }).filter((c) => c.score > 0).sort((a, b) => b.score - a.score || b.date - a.date).slice(0, 5);
+}
+export const realmUrl = (id) => `${REALM}/character/${encodeURIComponent(id)}`;
