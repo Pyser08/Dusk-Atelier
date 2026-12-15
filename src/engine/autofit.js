@@ -33,10 +33,10 @@ function keepPostOf(P, pu, list, cu) {
   return post;
 }
 // 새로고침 대비(시뮬: 새로고침 턴에 고정한 앞부분을 잃어 한 번 더 깨졌다): 원래 요청과 다르게 보내고 있을 때만 저장한다(같으면 잃어도 안 깨짐)
-export const autoFitToJSON = (S) => (S?.prev && S.diverged ? { v: 1, prev: S.prev.map((m) => ({ role: m.role, content: m.content, ...(m.memo ? { memo: m.memo } : {}) })), sent: [...S.sent], chars: S.chars, carry: [...(S.carry ?? [])] } : null);
+export const autoFitToJSON = (S) => (S?.prev && S.diverged ? { v: 1, prev: S.prev.map((m) => ({ role: m.role, content: m.content, ...(m.memo ? { memo: m.memo } : {}) })), sent: [...S.sent], chars: S.chars, carry: [...(S.carry ?? [])], gone: [...(S.gone ?? [])], repl: [...(S.repl ?? new Map())] } : null);
 export function autoFitFromJSON(j) {
   if (j?.v !== 1 || !Array.isArray(j.prev) || j.prev.some((m) => typeof m?.content !== "string" || typeof m?.role !== "string")) return null;
-  return { prev: j.prev.map((m) => ({ ...m })), sent: new Set(Array.isArray(j.sent) ? j.sent.filter((x) => typeof x === "string") : []), chars: Number(j.chars) || 0, turn: 0, diverged: true, carry: new Set(Array.isArray(j.carry) ? j.carry.filter((x) => typeof x === "string") : []) };
+  return { prev: j.prev.map((m) => ({ ...m })), sent: new Set(Array.isArray(j.sent) ? j.sent.filter((x) => typeof x === "string") : []), chars: Number(j.chars) || 0, turn: 0, diverged: true, carry: new Set(Array.isArray(j.carry) ? j.carry.filter((x) => typeof x === "string") : []), gone: new Set(Array.isArray(j.gone) ? j.gone.filter((x) => typeof x === "string") : []), repl: new Map(Array.isArray(j.repl) ? j.repl.filter((x) => Array.isArray(x) && x.length === 2 && x.every((y) => typeof y === "string")) : []) };
 }
 
 // 칸 글 → 덩어리: 빈 줄 문단, 단 열린 태그가 닫힐 때까지와 제목 아래 다음 제목 전까지는 한 덩어리
@@ -75,8 +75,8 @@ export function autoFit(S, list, o = {}) { const P0 = S.prev, r = autoFit0(S, li
   return r; }
 function autoFit0(S, list, { cold = false, maxChars = null } = {}) {
   S.carry ??= new Set(); S.sent ??= new Set();
-  const pass = (why) => { S.prev = Array.isArray(list) ? clone(list) : null; S.sent = new Set(); S.chars = 0; S.diverged = false; S.carry = new Set(); return { messages: list, info: { did: false, why } }; };
-  if (!Array.isArray(list) || list.some((m) => strOf(m) == null)) { S.prev = null; S.sent = new Set(); S.chars = 0; S.diverged = false; S.carry = new Set(); return { messages: list, info: { did: false, why: "media" } }; }
+  const pass = (why) => { S.prev = Array.isArray(list) ? clone(list) : null; S.sent = new Set(); S.chars = 0; S.diverged = false; S.carry = new Set(); S.gone = new Set(); S.repl = new Map(); return { messages: list, info: { did: false, why } }; };
+  if (!Array.isArray(list) || list.some((m) => strOf(m) == null)) { S.prev = null; S.sent = new Set(); S.chars = 0; S.diverged = false; S.carry = new Set(); S.gone = new Set(); S.repl = new Map(); return { messages: list, info: { did: false, why: "media" } }; }
   if (!S.prev) return pass("first");
   if (cold) return pass("cold");
   const P = S.prev, total = list.reduce((n, m) => n + strOf(m).length, 0);
@@ -95,7 +95,7 @@ function autoFit0(S, list, { cold = false, maxChars = null } = {}) {
   const cu = list.indexOf(chatsC[chatP.length - 1]);   // 다시 생성처럼 같은 턴을 다시 보내도 같은 고정 앞부분을 쓴다
   const FP = P.slice(0, pu + 1).filter((m) => !isOwn(m) && !S.carry.has(keyCell(m))), FC = list.slice(0, cu + 1);
   const pairs = align(FP.map(keyCell), FC.map(keyCell)), inP = new Set(pairs.map(([i]) => i)), inC = new Set(pairs.map(([, j]) => j));
-  if (pairs.length === FP.length && pairs.length === FC.length) {
+  if (pairs.length === FP.length && pairs.length === FC.length && !S.gone?.size && !S.repl?.size) {   // 알린 꺼짐·대신함이 남아 있으면 되돌아갔는지 아래에서 본다
     const tail = clone(list.slice(cu + 1)), keep = keepPostOf(P, pu, list, cu);
     if (keep.length) { const r = tail.findIndex(isChat), drop = new Set(keep.map(keyCell)); for (let i = Math.max(r, 0) - 1; i >= 0; i--) if (drop.has(keyCell(tail[i]))) tail.splice(i, 1); tail.splice(0, 0, ...clone(keep)); for (const m of keep) S.carry.add(keyCell(m)); S.chars += keep.reduce((n, m) => n + strOf(m).length, 0); }
     if (S.chars > (maxChars ?? Math.max(AF_MIN_CHARS, Math.round(total * AF_SHARE)))) return pass("full");
@@ -115,21 +115,31 @@ function autoFit0(S, list, { cold = false, maxChars = null } = {}) {
   const removed = goneP.filter((g) => !used.has(g) && !duskUnit(g) && !S.sent.has("w:" + g));   // 이미 '대신함'으로 알린 옛 글은 사라진 것으로 다시 알리지 않는다
   const fresh = (k) => !S.sent.has(k);
   const R = replaced.filter((r) => fresh("r:" + r.now)), A = added.filter((u) => fresh("a:" + u)), D = removed.filter((u) => fresh("d:" + u));
+  // 12-15 되돌아감(A→B→A): '이제 적용 안 됨'으로 알린 글이 다시 들어왔거나(로어북 켬→끔→켬), '대신함'으로 바꾼 글이 예전 글로 돌아갔으면(800→900→800)
+  // 고정된 앞부분과 같아 보여도 다시 알린다 — 안 그러면 모델은 지난 알림(꺼짐·900)을 계속 따른다
+  S.gone ??= new Set(); S.repl ??= new Map();
+  const here = (u) => unitsC.has(u) || within(u, LC);
+  const back = [...S.gone].filter((u) => here(u) && !D.includes(u));
+  const rev = [...S.repl].filter(([now, was]) => here(was) && !here(now)).map(([now, was]) => ({ was: now, now: was }));
+  for (const r of rev) R.push(r);
   // 한 번에 거의 다 바뀜 판정은 앞에 남는 옛 글(대신함·사라짐)로만 — 새로 생긴 글은 어차피 한 번은 보내야 해서 새로 시작해도 싸지 않다(허브 #324·#335 큰 로어 켜짐)
-  const frozenLen = FP.reduce((n, m) => n + strOf(m).length, 0), stale = R.reduce((n, r) => n + r.was.length, 0) + D.reduce((n, u) => n + u.length, 0), burst = [...R.map((r) => r.now), ...A].reduce((n, u) => n + u.length, 0) + D.length * 80;
+  const frozenLen = FP.reduce((n, m) => n + strOf(m).length, 0), stale = R.reduce((n, r) => n + r.was.length, 0) + D.reduce((n, u) => n + u.length, 0), burst = [...R.map((r) => r.now), ...A, ...back].reduce((n, u) => n + u.length, 0) + D.length * 80;
   const cap = maxChars ?? Math.max(AF_MIN_CHARS, Math.round(total * AF_SHARE));
   if (globalThis.process?.env?.AF_DEBUG && burst > frozenLen * AF_BURST) console.log("[AF burst]", frozenLen, burst, JSON.stringify({ R: R.map((r) => [head(r.was, 50), head(r.now, 50), r.now.length]), A: A.map((u) => [head(u, 60), u.length]), D: D.map((u) => head(u, 60)) }).slice(0, 1500));
   if (stale > frozenLen * AF_BURST) return pass("burst");   // 거의 다 바뀜(프리셋 교체 등) — 쌓아 보내느니 새로 시작
   if (S.chars + burst > cap) return pass("full");   // 쌓인 바뀐 글이 한도를 넘음 — 한 번 새로 시작
   // 이번 바뀐 글 칸
   let upd = null;
-  if (R.length || A.length || D.length) {
+  if (R.length || A.length || D.length || back.length) {
     const parts = [HEAD];
     for (const r of R) parts.push(`### Updated (replaces earlier: “${head(r.was)}”)\n${r.now}`);
     for (const u of A) parts.push(`### Added\n${u}`);
+    for (const u of back) parts.push(`### Applies again (cancels the earlier “No longer applies”)\n${u}`);
     if (D.length) parts.push(`### No longer applies\n${D.map((u) => `- “${head(u)}”`).join("\n")}`);
     upd = { role: "user", content: parts.join("\n\n") };
-    for (const r of R) { S.sent.add("r:" + r.now); S.sent.add("w:" + r.was); } for (const u of A) S.sent.add("a:" + u); for (const u of D) S.sent.add("d:" + u);
+    for (const r of R) { S.sent.add("r:" + r.now); S.sent.add("w:" + r.was); S.sent.delete("r:" + r.was); S.repl.delete(r.was); S.repl.set(r.now, r.was); }
+    for (const u of A) { S.sent.add("a:" + u); S.gone.delete(u); } for (const u of D) { S.sent.add("d:" + u); S.sent.delete("a:" + u); S.gone.add(u); }
+    for (const u of back) { S.sent.delete("d:" + u); S.gone.delete(u); }
     S.chars += burst;
   }
   // 고정한 앞부분 + 이번 요청의 지난 내 말 뒤(새 대화·Dusk 블럭·내 말·뒤 칸). 바뀐 글 칸은 이번 내 말 바로 앞
