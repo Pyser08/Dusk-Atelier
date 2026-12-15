@@ -36,16 +36,19 @@ export function createStore(api) {
       return MAX_BACKUPS_PER_TARGET;
     }
   };
+  // 신고 #211 3-2: "키 없음"만 빈 목록. 읽기·해석 오류면 broken 표시 → 쓰기·정리를 막아 기존 백업을 지키지 않게 하지 않는다.
   const readIndex = async () => {
+    let raw;
+    try { raw = await api.pluginStorage.getItem(STORE_KEY); } catch { return { baselines: {}, backups: [], history: [], broken: true }; }
+    if (raw == null || raw === "") return { baselines: {}, backups: [], history: [] };
     try {
-      const raw = await api.pluginStorage.getItem(STORE_KEY);
-      const j = raw ? JSON.parse(raw) : null;
+      const j = typeof raw === "string" ? JSON.parse(raw) : raw;
       if (j && typeof j === "object") return { baselines: j.baselines ?? {}, backups: j.backups ?? [], history: j.history ?? [] };
-    } catch {
-    }
-    return { baselines: {}, backups: [], history: [] };
+    } catch {}
+    return { baselines: {}, backups: [], history: [], broken: true };
   };
   const writeIndex = async (idx) => {
+    if (idx?.broken) throw new Error("백업 목록을 읽지 못해서 덮어쓰지 않았어요. 잠시 뒤 다시 해 주세요.");
     await api.pluginStorage.setItem(STORE_KEY, JSON.stringify(idx));
   };
   const encode = async (obj) => {
@@ -115,6 +118,7 @@ export function createStore(api) {
   };
   // 남은 백업이 쓰지 않는 조각을 지운다 (백업이 지워졌을 때만)
   const sweep = async (idx) => {
+    if (idx?.broken) return;
     try {
       const keys = await ps.keys();
       const live = /* @__PURE__ */ new Set();

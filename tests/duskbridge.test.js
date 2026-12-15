@@ -77,6 +77,8 @@ test("거절하면 denied, 모르는 메서드·Dusk 아닌 키는 오류", asyn
     await assert.rejects(() => d.call("storage.get", { key: "da_interop:reg:x" }), /Dusk 키만/);
     await d.call("storage.set", { key: "dusk.test", value: { a: 1 } });
     assert.deepEqual(await d.call("storage.get", { key: "dusk.test" }), { a: 1 });
+    await assert.rejects(() => d.call("storage.get", { key: "dusk.protlink.links.v1" }), /Dusk 키만/);   // #211 4-2
+    assert.ok(!(await d.call("storage.keys")).includes("dusk.protlink.links.v1"));
   } finally { s2.stop(); }
 });
 

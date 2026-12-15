@@ -60,7 +60,7 @@ export function rollDice(spec, rand = Math.random) {
 export function safeFetchUrl(u) {
   let url; try { url = new URL(String(u)); } catch { return { ok: false, why: "주소 형식이 올바르지 않아요" }; }
   if (!/^https?:$/.test(url.protocol)) return { ok: false, why: "http/https만 가져올 수 있어요" };
-  const h = url.hostname.toLowerCase();
+  const h = url.hostname.toLowerCase().replace(/\.+$/, "");   // 신고 #211 4-3
   if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || /^(127|10|0)\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) || h === "::1" || h.startsWith("[")) return { ok: false, why: "내부 주소는 가져올 수 없어요" };
   return { ok: true, url: url.toString() };
 }

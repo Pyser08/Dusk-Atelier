@@ -19,7 +19,7 @@ export function safeCss(v, max = 12) {
   for (const part of String(v ?? "").slice(0, 700).split(";")) {
     const i = part.indexOf(":"); if (i < 1) continue;
     const prop = part.slice(0, i).trim().toLowerCase(), val = part.slice(i + 1).trim();
-    if (!CSS_OK.has(prop) || !val || val.length > 160 || /url\(|expression|javascript|@|<|>|\\|var\(|image-set|element\(|attr\(|!important|\/\*/i.test(val)) continue;
+    if (!CSS_OK.has(prop) || !val || val.length > 160 || /url\(|expression|javascript|@|<|>|"|'|`|&|\\|var\(|image-set|element\(|attr\(|!important|\/\*/i.test(val)) continue;
     let d = 0, bad = false; for (const c of val) { if (c === "(") d++; else if (c === ")" && --d < 0) bad = true; } if (bad || d) continue;
     if (prop === "clip-path" && !/^polygon\(/i.test(val)) continue;
     out.push(`${prop}:${val}`); if (out.length >= max) break;
