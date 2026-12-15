@@ -76,7 +76,13 @@ export function addLinkDialog(ctx, pl) {
 export function realmFinderDialog(ctx, pl) {
   const ac = new AbortController();
   return modal(ctx.win, (done) => {
-    const list = h("div", { style: "display:grid;gap:8px;max-height:62vh;overflow:auto" });
+    // 12-15 모바일: 높이 제한 안에서 줄이 납작하게 눌렸다 → 줄은 줄지 않게(flex:none), 못 찾은 봇은 접어 둔다
+    const ROW = "flex:none;display:flex;flex-direction:column;gap:6px;padding:12px;min-height:auto;overflow:visible";
+    const found = h("div", { style: "display:flex;flex-direction:column;gap:8px" });
+    const missBody = h("div", { style: "display:flex;flex-direction:column;gap:8px;margin-top:8px" });
+    const missSum = h("summary", { style: "cursor:pointer" }, "못 찾은 봇");
+    const miss = h("details", { hidden: true }, missSum, missBody);
+    const list = h("div", { style: "display:flex;flex-direction:column;gap:8px;max-height:62vh;overflow:auto;-webkit-overflow-scrolling:touch" }, found, miss);
     const head = h("p", { class: "rb-muted", style: "margin:0;white-space:normal" }, "봇 목록을 읽는 중이에요…");
     const rows = [];   // { bot, cands, state: 'wait'|'busy'|'done'|'none'|'err', linkId, err }
     let linked = 0;
@@ -121,25 +127,27 @@ export function realmFinderDialog(ctx, pl) {
       if (!bots.length) { head.textContent = "연결 안 된 봇이 없어요."; return; }
       // 확실한 것(릴름 번호) 먼저, 나머지는 이름 순
       bots.sort((a, b) => (b.mark ? 1 : 0) - (a.mark ? 1 : 0) || a.name.localeCompare(b.name, "ko"));
-      for (const bot of bots) { const el = h("div", { class: "rb-card bordered rb-scard", style: "display:grid;gap:6px" }); rows.push({ bot, el, state: "wait" }); list.append(el); paintRow(rows.at(-1)); }
-      let i = 0, found = 0;
+      for (const bot of bots) rows.push({ bot, el: h("div", { class: "rb-card bordered", style: ROW }), state: "wait" });
+      let i = 0, nFound = 0, nMiss = 0;
       for (const row of rows) {
         if (ac.signal.aborted) return;
         head.textContent = `릴름에서 찾는 중… ${++i}/${rows.length}`;
-        try { row.cands = await pl.realmCandidates(row.bot, ac.signal); row.state = row.cands.length ? "pick" : "none"; if (row.cands.length) found++; }
+        try { row.cands = await pl.realmCandidates(row.bot, ac.signal); row.state = row.cands.length ? "pick" : "none"; }
         catch (e) { if (ac.signal.aborted) return; row.state = "err"; row.err = e?.message ?? String(e); row.cands = []; }
         paintRow(row);
+        if (row.cands.length) { nFound++; found.append(row.el); }
+        else { nMiss++; missBody.append(row.el); miss.hidden = false; missSum.textContent = `못 찾은 봇 ${nMiss}개 — 주소를 직접 넣을 수 있어요`; }
         await new Promise((r) => setTimeout(r, 250));   // 릴름에 몰아서 묻지 않게
       }
-      // 후보 있는 봇을 위로
-      for (const row of [...rows].sort((a, b) => (b.cands?.[0]?.score ?? 0) - (a.cands?.[0]?.score ?? 0))) list.append(row.el);
-      head.textContent = `봇 ${rows.length}개 중 ${found}개에서 릴름 후보를 찾았어요. 맞는 걸 골라 ‘이걸로 연결’을 눌러 주세요. 연결은 직접 누른 것만 해요.`;
+      // 점수 높은 후보부터
+      for (const row of rows.filter((x) => x.cands?.length).sort((a, b) => b.cands[0].score - a.cands[0].score)) found.append(row.el);
+      head.textContent = `봇 ${rows.length}개 중 ${nFound}개에서 릴름 후보를 찾았어요. 맞는 걸 골라 ‘이걸로 연결’을 눌러 주세요. 연결은 직접 누른 것만 해요.`;
     }
     run();
     const close = () => { ac.abort(); done(linked); };
     return h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", "aria-label": "릴름 봇 찾아보기", style: "max-width:620px;width:100%;display:grid;gap:10px" },
       h("h3", { class: "rb-h3" }, "릴름 봇 찾아보기"),
-      h("p", { class: "rb-muted", style: "margin:0;white-space:normal" }, "아직 연결 안 된 봇마다 리스 릴름에서 같은 봇을 찾아요. 리스는 대부분 릴름에서 받은 기록을 남기지 않아서 이름·제작자로 찾은 후보예요. 맞는지 ‘릴름에서 보기’로 확인하고 연결해 주세요."),
+      h("p", { class: "rb-muted", style: "margin:0;white-space:normal" }, "아직 연결 안 된 봇마다 리스 릴름에서 같은 봇을 찾아요. 리스는 대부분 릴름에서 받은 기록을 남기지 않아서 이름·제작자로 찾은 후보예요. 맞는지 ‘릴름에서 보기’로 확인하고 연결해 주세요. 릴름이 아닌 곳(아카·Proton 등)에서 받은 봇은 안 나와요."),
       head, list,
       h("div", { class: "btns", style: "display:flex;justify-content:flex-end" }, btn("닫기", { kind: "primary", onClick: close })));
   });

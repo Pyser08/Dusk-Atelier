@@ -220,7 +220,7 @@
       "id": "protlink",
       "name": "ProtLink+",
       "category": "manage",
-      "version": "0.1.8",
+      "version": "0.1.9",
       "minCore": "2.2.3",
       "hooks": false,
       "desc": "Proton Drive 공유 링크·리스 릴름 캐릭터 주소를 캐릭터·모듈·플러그인에 연결해 두고, 새 파일이 올라오면 알려 주고 받아서 업데이트로 넘겨요.",
@@ -242,8 +242,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/protlink.js",
-      "sha256": "c5d00a84c1710e136e511167d4572533e61ad6fad6d8596ac030801e3a34421b",
-      "size": 983350
+      "sha256": "86180f005474f382427e010462dabbff96bda30b7c15614ba97aa941c938061f",
+      "size": 984857
     },
     {
       "id": "widgets",

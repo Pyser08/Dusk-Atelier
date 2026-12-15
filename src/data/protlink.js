@@ -3,7 +3,7 @@
 // 기본 켜짐, 키 dusk.protlink.on. 링크 목록 dusk.protlink.links.v1, 설정 dusk.protlink.settings.v1.
 import { diffSnapshots, fitFiles, fitsKind, pendingOf, snapshotOf } from "../engine/protlink.js";
 import { listPlugins } from "./plugins.js";
-import { isRealmUrl, openRealm, rankRealm, realmId, realmSavedName, realmUrl, searchRealm } from "./realmlink.js";
+import { isRealmUrl, openRealm, rankRealm, realmId, realmQueries, realmSavedName, realmUrl, searchRealm } from "./realmlink.js";
 import { normalizeName } from "../engine/match.js";
 export const PL_KEY = "dusk.protlink.on";
 export const PL_LINKS = "dusk.protlink.links.v1";
@@ -30,7 +30,7 @@ export function summary(l) {
 }
 const newId = () => `pl-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const loadDriver = async (api) => { const m = await import("../protlink/protlink.js"); return m.loadProtLinkDriver(api); };
-export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, driver = null, hooks = {}, originalProbe = null, startDelay = 6000 } = {}) {
+export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, driver = null, hooks = {}, originalProbe = null, startDelay = 6000, gapMs = 250 } = {}) {
   let onNow = true, error = "", links = null, drv = null, sessions = null, timer = null, checking = null, ctl = new AbortController(), settings = { check: true };
   const ready = async () => {
     if (drv) return drv;
@@ -196,8 +196,15 @@ export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, dri
     // 봇 하나의 릴름 후보(최대 5개). mark가 있으면 그 하나(exact).
     async realmCandidates(bot, signal) {
       if (bot.mark && /^[a-zA-Z0-9_-]{6,128}$/.test(bot.mark)) return [{ id: bot.mark, name: bot.name, author: "", score: 9, exact: true }];
-      if (!normalizeName(bot.name)) return [];
-      return rankRealm(bot, await searchRealm(api, bot.name, signal ?? ctl.signal), normalizeName);
+      const qs = realmQueries(bot.name); if (!qs.length) return [];
+      let all = [], best = [];
+      for (const [i, q] of qs.entries()) {
+        if (i) await new Promise((r) => setTimeout(r, gapMs));   // 릴름에 몰아서 묻지 않게
+        all = all.concat(await searchRealm(api, q, signal ?? ctl.signal));
+        best = rankRealm(bot, all, normalizeName);
+        if (best[0]?.score >= 2) break;   // 이름 낱말이 다 맞는 후보가 나오면 그만
+      }
+      return best;
     },
     // 봇에 릴름 캐릭터를 연결한다. 기준은 지금 릴름 상태(이미 최신일 수 있어 업데이트 알림은 다음 변화부터).
     async linkRealm(bot, realm, signal) {
