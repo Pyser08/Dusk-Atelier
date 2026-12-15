@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { displayList, mergeSeen, move, planMenu } from "../src/engine/menuorder.js";
-import { createChatMenu } from "../addons/chatmenu/runner.js";
+import { createMenuRunner as createChatMenu, createMenuOrder, MENU_ORDER_KEY } from "../src/data/menuorder.js";
 
 test("설정이 비면 아무것도 안 바꿈", () => {
   assert.deepEqual(planMenu(["이어서 응답", "스크린샷"], {}).map((p) => [p.order, p.hidden]), [["", false], ["", false]]);
@@ -57,4 +57,17 @@ test("화면 접근을 거절하면 알리고 멈춤", async () => {
   let told = 0;
   const R = createChatMenu({ getRootDocument: async () => fakeDoc(), requestPluginPermission: async () => false }, { getCfg: () => ({}), onDenied: () => told++, scheduler: { setInterval: () => 1, clearInterval: () => {} } });
   await R.setEnabled(true); assert.equal(told, 1); assert.equal(R.isDenied(), true);
+});
+
+test("본체 서비스: 설정 창을 열기 전엔 리스 화면을 안 건드림, 연 뒤로는 시작할 때 작동", async () => {
+  const mem = new Map(); let asked = 0; const d = fakeDoc();
+  const api = { pluginStorage: { getItem: async (k) => mem.get(k) ?? null, setItem: async (k, v) => { mem.set(k, v); } }, getRootDocument: async () => { asked++; return d; } };
+  const sched = { setInterval: () => 1, clearInterval: () => {} };
+  const mk = () => createMenuOrder(api, { runner: createChatMenu(api, { getCfg: () => ({}), scheduler: sched }) });
+  assert.equal(await mk().start(), false); assert.equal(asked, 0);
+  const s = mk(); await s.use(); assert.equal(asked, 1);
+  await s.save({ order: ["모듈", "모듈", " "], hidden: ["스크린샷"] });
+  assert.deepEqual(JSON.parse(mem.get(MENU_ORDER_KEY)), { used: true, order: ["모듈"], hidden: ["스크린샷"], seen: [] });
+  assert.equal(await mk().start(), true);
+  await s.reset(); assert.deepEqual((await s.state()).order, []);
 });

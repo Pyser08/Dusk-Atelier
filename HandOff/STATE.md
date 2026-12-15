@@ -1,6 +1,6 @@
-## [미배포 · ProtLink+ 0.1.8 · 채팅 메뉴 정리 0.1.0] 12-15 브랜치 feat/menu-realm (fix/cache-long-chat 32011e1d에서 분기)
+## [미배포 · ProtLink+ 0.1.8 · 본체 채팅 메뉴 정리] 12-15 브랜치 feat/menu-realm (fix/cache-long-chat 32011e1d에서 분기)
 - **ProtLink+ 릴름 연결**(data/realmlink.js): realm.risuai.net/character/{id}·?realm=id 주소를 Proton share 모양으로 감싼다. 정보 sv.risuai.xyz/hub/info/{id}, 받기 realm …/api/v1/download/dynamic/{id}(리스 본체와 같은 주소). 가상 파일 하나, uid에 바뀜 표시(date·img·name·desc·type 해시) → 바뀌면 changed. 옛 JSON 카드는 .json + risuRealmImportId. 확인은 기존대로 시작 6초 뒤 한 번.
-- **채팅 메뉴 정리 애드온**(addons/chatmenu, engine/menuorder.js): 리스 ☰ 입력창 메뉴(.risu-chat-menu)가 열리면 항목 글로 알아보고 CSS order·display:none. 설정에 없는 새 항목은 맨 뒤. 설정이 있을 때만 적용 전 0.5초 투명. 250ms 폴링(한 번에 querySelector 1회).
+- **채팅 메뉴 정리(본체, 사용자 지시로 애드온에서 옮김)**(data/menuorder.js·engine/menuorder.js·ui/screens/menuorder.js, 설정 → 로어북 · 채팅 메뉴 → ‘채팅 메뉴 순서·숨기기’): 키 dusk.ui.menuOrder.v1. 그 창을 한 번 연 사람(used)만 작동 — 안 쓰는 사람에게 mainDom 허락 창을 안 띄우려고. 리스 ☰ 입력창 메뉴(.risu-chat-menu)가 열리면 항목 글로 알아보고 CSS order·display:none. 설정에 없는 새 항목은 맨 뒤. 설정이 있을 때만 적용 전 0.5초 투명. 250ms 폴링(한 번에 querySelector 1회).
 - 남은 일: [ ] 실기기 확인(메뉴 깜빡임·모바일 fixedChatTextarea) [ ] /hub/info의 date가 업데이트 때 바뀌는지 실제 업데이트된 카드로 확인 못 함(설명·이미지 변화로도 잡음) [ ] HandOff/README.md 브랜치 표(main) 갱신·push 안 함
 
 ## [v2.4.41 · 장기기억 1.4.12 · 캐싱 0.1.9] 12-14 신고 #193 · 위키 역할 user · 짧은 채팅 자르기 · 지우기 확인 창

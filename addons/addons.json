@@ -323,19 +323,6 @@
       "size": 15204
     },
     {
-      "id": "chatmenu",
-      "name": "채팅 메뉴 정리",
-      "category": "manage",
-      "version": "0.1.0",
-      "minCore": "2.2.4",
-      "hooks": false,
-      "desc": "채팅 입력창 ☰ 메뉴의 항목을 숨기거나 순서를 바꿔요. 리스 기본 항목과 다른 플러그인이 넣은 항목 모두 돼요.",
-      "notes": [],
-      "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/chatmenu.js",
-      "sha256": "6e559082837daf8dfff891ffdff186515198a7c1de9d8ed7e863183fe6866689",
-      "size": 5653
-    },
-    {
       "id": "autoscroll",
       "name": "오토 스크롤",
       "category": "manage",

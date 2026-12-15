@@ -28,6 +28,7 @@ import { createLoreLog } from './data/lorelog.js';
 import { createTurnInfo } from './data/turninfo.js';
 import { createReplacerWatch } from './data/replacerorder.js';
 import { createChatMenu } from './data/chatmenu.js';
+import { createMenuOrder } from './data/menuorder.js';
 import { createStoryTime } from './data/storytime.js';
 import { createFairPlay } from './data/fairplay.js';
 import { createOutLen } from './data/outlen.js';
@@ -216,6 +217,8 @@ async function start() {
     const f = obj[n]; obj[n] = async (...a) => { const r = await f(...a); chatMenu.refresh().catch(() => {}); return r; };
   }
   chatMenu.start().catch((e) => console.log(`[${TITLE}] 채팅 메뉴 빠른 설정 실패: ${e?.message ?? e}`));
+  const menuOrder = createMenuOrder(api);   // ☰ 메뉴 순서·숨기기: 설정 창을 한 번 연 사람만 작동
+  menuOrder.start().catch((e) => console.log(`[${TITLE}] 채팅 메뉴 정리 실패: ${e?.message ?? e}`));
   let handlers = null, timer = null;
   const sync = () => app?.ctx.svc.serial(() => syncPersonaModules(api)).catch((e) => console.log("[Dusk Atelier] 페르소나 동기화 실패", e?.message ?? e));
   const onInput = async (text) => {
@@ -256,6 +259,7 @@ async function start() {
   app.ctx.watchReplacers = replacerWatch ? (f) => replacerWatch.onAdded(f) : null;   // 애드온의 맨 뒤 훅이 다른 훅 등록을 안다
   Object.defineProperty(app.ctx, "cacheLayout", { configurable: true, get: () => app.ctx.ext.get("svc", "cachelayout") ?? null });
   app.ctx.chatMenu = chatMenu;
+  app.ctx.menuOrder = menuOrder;
   for (const [k, id] of [["memory", "memory"], ["affhud", "affhud"], ["memoryButton", "memoryButton"]]) Object.defineProperty(app.ctx, k, { configurable: true, get: () => app.ctx.ext.get("svc", id) ?? null });
   Object.defineProperty(app.ctx, "provider", { configurable: true, get: () => app.ctx.ext.get("svc", "provider") ?? null });
   // 위젯 홈(v1.9.2): 기본 꺼짐. 켜져 있으면 시작해서 메뉴 버튼을 달고, Dusk 창을 열 땐 먼저 닫아 같은 플러그인 화면을 번갈아 쓴다
