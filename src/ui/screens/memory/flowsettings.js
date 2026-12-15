@@ -12,6 +12,7 @@ import { scopeChip, tracked } from "./settingstools.js";
 import { fail } from "./common.js";
 import { guideBtn } from "./guide.js";
 import { advancedGlobal } from "./advanced.js";
+import { memoryFileItems } from "./memoryfileui.js";
 import { advancedModel } from "./modeladv.js";
 import { healDeps, depState } from "../../../engine/settingdeps.js";
 import { LEVELS, FEATURE_CARDS, applyLevel, levelOf, levelPatch, summaryOf, needsOf } from "../../../engine/trackpreset.js";
@@ -203,6 +204,9 @@ export async function flowSections(ctx, host, { redraw, part = "all" }) {
     sec("기억 방식", null, modeHost),
     adultHost,   // addon-rebuild: 성인 항목은 장기 기억(인물 위키 설정 › 설정)에서도 — Erosync 애드온이 없으면 여기만
     part === "basic" ? null : sec("AI 모델", "기록과 정리를 맡길 모델이에요. 모르겠으면 ‘리스 보조 모델’로 두세요.", cfgHost, modelAdv),
+    // 신고 #207: 기억 백업이 ‘기록 보기 › 더보기’ 안에만 있어 못 찾았다 → 설정에도 둔다
+    sec("기억 백업 · 옮기기", "모든 채팅의 장기 기억(인물·기록·상황·세계선·위키)을 파일 하나로 내보내거나, 그 파일을 불러와요. 다른 기기로 옮길 때도 써요.",
+      h("div", { class: "rb-mem-sact", id: "rb-mem-backup" }, ...memoryFileItems(ctx, redraw).filter((it) => /내보내기|불러오기/.test(it.label)).map((it) => btn(it.label, { icon: /내보내기/.test(it.label) ? "download" : "upload", onClick: it.onClick })))),
     sec("가져오기", "기존에 쓰던 리수폿의 백업 파일(.json)을 불러와요. 인물 문서와 설정만 받고, API 키는 받지 않아요.", importBtn),
     part === "basic" ? null : h("section", { class: "rb-card rb-mem-sec" }, h("h3", null, "고급 모드"), advSw), part === "basic" ? null : advHost);
 }

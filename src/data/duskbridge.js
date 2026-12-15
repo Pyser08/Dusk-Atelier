@@ -38,7 +38,9 @@ export function setPath(obj, path, value) {
   }
 }
 // Dusk 저장 키만 열어 준다 (다른 플러그인의 키·호스트 값은 아님)
-const duskKey = (k) => typeof k === "string" && /^(dusk[.\-]|rbm:|risupot\.)/.test(k);
+// 신고 #211 4-2: 비밀번호·토큰이 든 키는 다른 플러그인에 안 준다
+const SECRET_KEY = /protlink\.links|password|secret|token|apikey|api[._-]?key|cellar\.(auth|key)/i;
+const duskKey = (k) => typeof k === "string" && /^(dusk[.\-]|rbm:|risupot\.)/.test(k) && !SECRET_KEY.test(k);
 
 // deps: { version, memory()→기억 서비스|null, runAI(api,msgs,pick), open(tab), toast(text), ask({title,text})→Promise<bool>, loadLore, saveLore }
 export function createDuskBridge(api, deps = {}) {

@@ -81,12 +81,29 @@ export async function searchRealm(api, q, signal) {
   const cards = Array.isArray(j) ? j : Array.isArray(j?.cards) ? j.cards : [];
   return cards.filter((c) => c && typeof c.id === "string" && ID_RE.test(c.id)).map((c) => ({ id: c.id, name: String(c.name ?? ""), author: String(c.authorname ?? ""), img: String(c.img ?? ""), date: Number(c.date) || 0 }));
 }
-// 봇 하나와 검색 결과 견주기: 이름이 같으면 2점, 한쪽이 다른 쪽을 품으면 1점, 제작자까지 같으면 +1. 0점은 뺀다.
-export function rankRealm(bot, cards, norm) {
-  const n = norm(bot?.name), cr = norm(bot?.creator);
-  return (cards ?? []).map((c) => {
-    const m = norm(c.name);
-    let score = !n || !m ? 0 : m === n ? 2 : Math.min(n.length, m.length) >= 2 && (m.includes(n) || n.includes(m)) ? 1 : 0;
+// 이름 → 낱말(소문자·NFKC, 버전 표기·괄호 꾸밈 빼고, 글자·숫자 덩어리만). 한 글자 낱말은 뺀다.
+const VER = /^(?:v|ver|version|버전)?\d+(?:\.\d+)*[a-z]?$/i;
+const NOISE = new Set(["수정", "수정본", "최종", "fix", "fixed", "edit", "edited", "new", "copy", "사본", "복사본", "ko", "kr", "en", "번역", "한글", "봇", "bot"]);
+export function nameTokens(name) {
+  const s = String(name ?? "").normalize("NFKC").toLowerCase();
+  return [...new Set((s.match(/[\p{L}\p{N}]+/gu) ?? []).filter((w) => w.length >= 2 && !VER.test(w) && !NOISE.has(w)))].slice(0, 8);
+}
+// 릴름 검색은 낱말이 모두 들어 있어야 걸리고 30개까지만 준다 → 전체 낱말로 한 번, 못 찾으면 긴 낱말 하나씩(최대 2번)
+export function realmQueries(name) {
+  const t = nameTokens(name); if (!t.length) return [];
+  const qs = [t.slice(0, 4).join(" ")];
+  for (const w of [...t].sort((a, b) => b.length - a.length).slice(0, 2)) if (!qs.includes(w)) qs.push(w);
+  return qs;
+}
+// 봇 하나와 검색 결과 견주기: 봇 이름 낱말이 릴름 제목에 얼마나 들어 있나(모두 2점, 절반 이상 1점) + 제작자 같으면 1점. 0점은 뺀다.
+// norm은 제작자 비교용(예전 호출과 맞춤)
+export function rankRealm(bot, cards, norm = (x) => String(x ?? "").trim().toLowerCase()) {
+  const want = nameTokens(bot?.name), cr = norm(bot?.creator);
+  if (!want.length) return [];
+  const seen = new Set();
+  return (cards ?? []).filter((c) => c && !seen.has(c.id) && seen.add(c.id)).map((c) => {
+    const have = new Set(nameTokens(c.name)), hit = want.filter((w) => have.has(w) || [...have].some((h) => h.length >= 3 && (h.includes(w) || w.includes(h)))).length;
+    let score = hit === want.length ? 2 : hit / want.length >= 0.5 ? 1 : 0;
     const sameAuthor = !!(score && cr && norm(c.author) === cr);
     if (sameAuthor) score++;
     return { ...c, score, sameAuthor };

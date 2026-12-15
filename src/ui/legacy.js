@@ -158,7 +158,7 @@ export async function createLegacy(rawApi, { onExit, zIndex = 100, host, links, 
     #rbu-overlay .rv-dh{display:flex;gap:12px;align-items:center}
     #rbu-overlay .rv-dh b{font-size:15px}
     #rbu-overlay .rv-tags{display:flex;gap:6px;margin-top:4px}
-    #rbu-overlay .rv-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:12px;background:var(--rb-surf,#1c1f33)}
+    #rbu-overlay .rv-seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;padding:4px;border-radius:12px;background:var(--rb-surf,#1c1f33)}
     #rbu-overlay .rv-seg button{min-height:38px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--rb-sub,#a4a7c9);border-radius:9px}
     #rbu-overlay .rv-seg button.on[data-pick=inc]{background:var(--rb-acc-grad,linear-gradient(135deg,#4f63e0,#7c4fe0));color:var(--rb-on-acc,#fff);font-weight:600}
     #rbu-overlay .rv-seg button.on[data-ai-on="1"]{background:var(--rb-acc-grad,linear-gradient(135deg,#4f63e0,#7c4fe0));color:var(--rb-on-acc,#fff);font-weight:600}
@@ -203,6 +203,19 @@ export async function createLegacy(rawApi, { onExit, zIndex = 100, host, links, 
       #rbu-overlay #rv-list{overflow:visible}
       #rbu-overlay .rv-cols{grid-template-columns:1fr}
       #rbu-overlay .win.wide{max-width:none}
+      /* 신고 #211 2-1·2-2: 항목별 비교가 가로로 넘치던 것 — 줄바꿈 허용, 단추는 아래 줄로, 누르기 대상 36px */
+      #rbu-overlay .win, #rbu-overlay .rv-split, #rbu-overlay .rv-right, #rbu-overlay .rv-left{min-width:0;max-width:100%}
+      #rbu-overlay .rv-row{flex-wrap:wrap}
+      #rbu-overlay .rv-row .rt{flex:1 1 60%}
+      #rbu-overlay .rv-mini{flex:1 0 100%;justify-content:stretch}
+      #rbu-overlay .rv-mini button{flex:1;min-height:36px;width:auto}
+      #rbu-overlay .rr{flex-wrap:wrap}
+      #rbu-overlay .rr .rl{width:auto!important;flex:1 0 100%}
+      #rbu-overlay select, #rbu-overlay input{min-width:0;max-width:100%}
+      #rbu-overlay .rv-seg{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}
+      #rbu-overlay .rv-bulk{flex-wrap:wrap}
+      #rbu-overlay .rv-bulk button, #rbu-overlay .row button{min-height:36px}
+      #rbu-overlay input[type=checkbox]{width:22px;height:22px}
     }
     @media (max-width:760px){#rbu-overlay{padding:0;align-items:stretch}#rbu-overlay .win{max-width:none;border-radius:0;border:0;padding:18px 16px}}
     `;
@@ -1007,18 +1020,7 @@ export async function createLegacy(rawApi, { onExit, zIndex = 100, host, links, 
         const fresh = await api.getCharacterFromIndex(ci);
         if (fresh?.chaId !== it.copyId) throw new Error("새로 가져온 봇이 그 사이 바뀌었어요.");
         const r = await commitChar({ index: ti, chaId: targetId, incFields: charFields(fresh), incView: null, base, choices, keepExistingOnly, source: `가져온 봇 '${fresh.name}'` });
-        let trashNote = "";
-        const ui = watchDefaults(await readUi(api));
-        if (!await persistentWrites(api)) trashNote = `새로 가져온 '${fresh.name}'은(는) 그대로 남아 있어요. 필요 없으면 직접 지워 주세요.`;
-        else if (ui.trashCopies) {
-          const t = await trashCopy(api, it.copyId).catch(() => ({ ok: false, reason: "error" }));
-          if (t.ok) trashNote = `새로 가져온 '${fresh.name}'은(는) 휴지통으로 옮겼어요.`;
-          else if (t.reason === "open") {
-            await queueTrash(api, it.copyId);
-            trashNote = `새로 가져온 '${fresh.name}'이(가) 열려 있어서, 다른 봇으로 옮기면 휴지통으로 옮길게요.`;
-          } else if (t.reason === "conversation") trashNote = `새로 가져온 '${fresh.name}'에 대화가 있어 지우지 않았어요.`;
-          else trashNote = `새로 가져온 '${fresh.name}'을(를) 정리하지 못했어요. 필요 없으면 직접 지워 주세요.`;
-        }
+        const trashNote = await trashNewCopy(it.copyId, fresh.name);
         copyQueue.shift();
         busy = false;
         renderResult({ kind: "character", name: r.merged.name, updated: true, uploadedCount: 0, assets: characterAssetKeys(r.merged).length, lore: (r.merged.globalLore ?? []).length, chats: (r.merged.chats ?? []).length, backup: true, backupRec: r.backupRec, summary: r.summary, note: [r.note, trashNote].filter(Boolean).join(" ") });
@@ -1087,7 +1089,7 @@ export async function createLegacy(rawApi, { onExit, zIndex = 100, host, links, 
     });
     root.querySelector("#merge-go")?.addEventListener("click", () => {
       if (!pick) return;
-      mg = { targetId: pick, src: "c:" + it.copyId, scope: "characters" };
+      mg = { targetId: pick, src: "c:" + it.copyId, scope: "characters", fromNew: it.copyId };
       newQueue.shift();
       renderMergeStart(pick).catch((err) => renderResult(null, null, err?.message ?? String(err)));
     });
@@ -1382,12 +1384,13 @@ export async function createLegacy(rawApi, { onExit, zIndex = 100, host, links, 
     qEl.addEventListener("input", () => {
       st.q = qEl.value;
       clearTimeout(qt);
-      qt = setTimeout(() => rer().then(() => {
+      qt = setTimeout(() => { if (busy || !qEl.isConnected) return; rer().then(() => {
         const e2 = root.querySelector("#mg-q");
         e2?.focus();
         e2?.setSelectionRange(e2.value.length, e2.value.length);
-      }), 250);
+      }); }, 250);   // 신고 #211 1-4: 저장 중이거나 화면이 바뀌었으면 다시 그리지 않음
     });
+    for (const id of ["#mg-go", "#mg-back", "#close"]) root.querySelector(id)?.addEventListener("click", () => clearTimeout(qt), { capture: true });
     root.querySelector("#mg-all").addEventListener("click", () => {
       for (const p of shown) st.exclude.delete(p.key);
       rer();
@@ -1489,6 +1492,19 @@ export async function createLegacy(rawApi, { onExit, zIndex = 100, host, links, 
     }
   }).catch(() => {
   });
+  // 새로 가져온 봇을 다른 봇에 넣은 뒤 휴지통으로(설정을 따른다). 업데이트·합치기(신고 #211 1-1) 공용.
+  async function trashNewCopy(copyId, name) {
+    const ui = watchDefaults(await readUi(api));
+    if (!await persistentWrites(api)) return `새로 가져온 '${name}'은(는) 그대로 남아 있어요. 필요 없으면 직접 지워 주세요.`;
+    if (!ui.trashCopies) return "";
+    const t = await trashCopy(api, copyId).catch(() => ({ ok: false, reason: "error" }));
+    if (t.ok) return `새로 가져온 '${name}'은(는) 휴지통으로 옮겼어요.`;
+    if (t.reason === "open") { await queueTrash(api, copyId); return `새로 가져온 '${name}'이(가) 열려 있어서, 다른 봇으로 옮기면 휴지통으로 옮길게요.`; }
+    if (t.reason === "conversation") return `새로 가져온 '${name}'에 대화가 있어 지우지 않았어요.`;
+    return `새로 가져온 '${name}'을(를) 정리하지 못했어요. 필요 없으면 직접 지워 주세요.`;
+  }
+  // 신고 #211 1-2: 저장이 끝없이 매달리지 않게 시간 제한
+  const timed = (p, ms, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${what}이(가) ${Math.round(ms / 1000)}초 안에 끝나지 않았어요. 연결을 확인하고 다시 해 주세요.`)), ms))]);
   // 합친 결과를 실제로 쓴다: 백업 → 다시 확인 → 저장 → 확인. 출처 기록은 카드 안에 넣어 RisuTide와 같은 형식으로
   async function writeMerged(ti, chaId, before, card, provenance, source) {
     busy = true;
@@ -1508,13 +1524,15 @@ export async function createLegacy(rawApi, { onExit, zIndex = 100, host, links, 
     const chatPack = await captureChats(ti, fresh);
     const snapshot = backupSnapshot("character", fresh);
     if (chatPack?.chats.length) snapshot.__chats = chatPack.chats;
-    const backupRec = await store.addBackup({ kind: "character", target: chaId, name: fresh.name, snapshot, note: "합치기 전", summary: source }).catch((e) => {
+    const backupRec = await timed(store.addBackup({ kind: "character", target: chaId, name: fresh.name, snapshot, note: "합치기 전", summary: source }), 90e3, "백업").catch((e) => {
       throw new Error(`백업을 만들지 못해 아무것도 바꾸지 않았어요: ${e?.message ?? e}`);
     });
+    if (stopRequested) throw new Error("취소했어요. 봇은 바뀌지 않았어요(백업만 남았어요).");   // 봇을 바꾸기 전이면 취소를 받는다
     updateProgress(100, "봇 저장 중…");
     const last = await api.getCharacterFromIndex(ti);
+    if (last?.chaId !== chaId) throw new Error("저장하려던 자리의 봇이 바뀌었어요(봇 순서 변경). 저장하지 않았어요. 다시 해 주세요.");   // 신고 #211 1-5
     if (isGenerating(last) || (last?.chats ?? []).length !== (fresh.chats ?? []).length) throw new Busy();
-    await api.setCharacterToIndex(ti, merged);
+    await timed(api.setCharacterToIndex(ti, merged), 60e3, "봇 저장");
     const check = await api.getCharacterFromIndex(ti);
     if (check?.chaId !== chaId) throw new Error("저장 후 확인에서 봇이 예상과 달라요. [백업·되돌리기]에서 되돌릴 수 있어요.");
     busy = false;
@@ -1535,7 +1553,10 @@ export async function createLegacy(rawApi, { onExit, zIndex = 100, host, links, 
     const chosen = sel.plan.parts.filter((p) => p.sourceId === inp.S.meta.id && !st.exclude.has(p.key)).length;
     const { merged, backupRec } = await writeMerged(inp.ti, inp.target.chaId, inp.target, res.card, res.provenance, `${inp.srcName}에서 ${mg.scope === "full" ? "합치기" : "가져오기"} · ${chosen}개`);
     mg.picked = mg.world = null;
-    renderResult({ kind: "character", name: merged.name, updated: true, uploadedCount: 0, assets: characterAssetKeys(merged).length, lore: (merged.globalLore ?? []).length, chats: (merged.chats ?? []).length, backup: true, backupRec, summary: `${inp.srcName}에서 ${chosen}개를 ${mg.scope === "full" ? "합쳤어요" : "가져왔어요"}`, note: sel.plan.detachModuleAfter ? "가져온 모듈은 이제 이 봇 안에 들어 있어요. 같은 모듈이 따로 켜져 있으면 겹칠 수 있으니 확인해 주세요." : "" });
+    // 신고 #211 1-1: 새 봇 제안에서 합쳤으면 그 새 봇은 휴지통으로(업데이트 흐름과 같게)
+    const newNote = mg.fromNew && mg.src === "c:" + mg.fromNew ? await trashNewCopy(mg.fromNew, inp.srcName).catch(() => "") : "";
+    if (newNote) mg.fromNew = null;
+    renderResult({ kind: "character", name: merged.name, updated: true, uploadedCount: 0, assets: characterAssetKeys(merged).length, lore: (merged.globalLore ?? []).length, chats: (merged.chats ?? []).length, backup: true, backupRec, summary: `${inp.srcName}에서 ${chosen}개를 ${mg.scope === "full" ? "합쳤어요" : "가져왔어요"}`, note: [sel.plan.detachModuleAfter ? "가져온 모듈은 이제 이 봇 안에 들어 있어요. 같은 모듈이 따로 켜져 있으면 겹칠 수 있으니 확인해 주세요." : "", newNote].filter(Boolean).join(" ") });
   }
   // ---- 출처 하나만 새 버전으로 ----
   async function renderSourceUpdatePick(sourceId) {
@@ -1655,7 +1676,7 @@ export async function createLegacy(rawApi, { onExit, zIndex = 100, host, links, 
     }, async () => {
       const uploaded = await uploadWithProgress(file, plan.toUpload);
       updateProgress(100, "캐릭터 추가 중…");
-      const fresh = (await loadDb(true)).characters;
+      const fresh = (await loadDb(true, { fresh: true })).characters;   // 신고 #211 3-1: 묵은(최대 8초) 목록으로 덮지 않게
       const { created } = await insertCharacter(api, { characters: fresh, build: (all) => buildNewCharacter(ch, plan, uploaded, all), hooks, ensureInOrder, isGenerating, Busy });
       let note2 = "";
       try {
@@ -1705,12 +1726,12 @@ export async function createLegacy(rawApi, { onExit, zIndex = 100, host, links, 
     const { __chats: savedChats, ...snap } = await store.loadBackup(rec);
     let extra = "";
     if (rec.kind === "character") {
-      const all = (await loadDb(true)).characters;
+      const all = (await loadDb(true, { fresh: true })).characters;   // 신고 #211 3-1
       const idx = all.findIndex((c) => c?.chaId === rec.target && !c.trashTime);
       if (idx < 0) {
         // 지운 봇: 백업으로 새로 되살린다 (에셋 파일이 앱 저장소에 남아 있어야 이미지가 보여요)
-        const fresh = all.filter(Boolean);
-        if (fresh.some(isGenerating)) throw new Busy();
+        const fresh = all.slice();   // 빈 칸을 당기지 않는다(봇 순서 유지)
+        if (fresh.some((c) => c && isGenerating(c))) throw new Busy();
         const base0 = newCharacterBase({ fields: {}, risuFields: {}, refs: {} });
         const body = Array.isArray(snap.__tide) ? Object.fromEntries(snap.__tide.map((k) => [k, snap[k]])) : snap;
         const { __tide, ...card } = body;
@@ -1718,7 +1739,7 @@ export async function createLegacy(rawApi, { onExit, zIndex = 100, host, links, 
         delete created.trashTime;
         const n = appendBackupChats(created, savedChats);
         if (!created.chats.length) created.chats = base0.chats ?? [{ message: [], note: "", name: "Chat 1", localLore: [], fmIndex: -1, id: newId() }];
-        created.name = uniqueDisplayName(created.name || rec.name, fresh.filter((c) => !c.trashTime));
+        created.name = uniqueDisplayName(created.name || rec.name, fresh.filter((c) => c && !c.trashTime));
         await hooks.created?.(created.chaId);
         fresh.push(created);
         await api.setDatabaseLite({ characters: fresh });

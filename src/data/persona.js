@@ -1,3 +1,4 @@
+import { readCharNow } from "./apiread.js";
 var PERSONA_KEY = "rbm:persona:v1";
 var isBlocked = (e) => !!e?.hostBlocked || /still loading|not loaded/i.test(String(e?.message ?? e));
 export var INJECTED_KEY = "rbm:personaInjected:v1";
@@ -49,7 +50,7 @@ export async function syncPersonaModules(api, { force = false } = {}) {
   // 봇 데이터(채팅 포함)는 무겁다: 페르소나·봇 번호·채팅이 그대로면 읽지 않고 끝낸다
   const pre = JSON.stringify([persona?.id, ci, [...want].sort(), Object.keys(data.chatInjected ?? {}).length ? await api.getCurrentChatIndex() : 0]);
   if (!force && pre === lastPre && last) return { changed: false };
-  const ch = ci >= 0 ? await api.getCharacterFromIndex(ci) : null;
+  const ch = ci >= 0 ? await readCharNow(api, ci) : null;
   if (!ch?.chaId) return { changed: false };
   const key = JSON.stringify([persona?.id, ch.chaId, [...want].sort(), Object.keys(data.chatInjected ?? {}).length ? await api.getCurrentChatIndex() : 0]);
   if (!force && key === last) {
@@ -80,6 +81,7 @@ export async function syncPersonaModules(api, { force = false } = {}) {
     if (chaId === ch.chaId) continue;
     const idx = data.injectedIndex[chaId];
     const other = typeof idx === "number" ? await api.getCharacterFromIndex(idx) : null;
+    if (other && other.chaId !== chaId) continue;   // 신고 #211 3-8: 봇 순서가 바뀌었으면 기록을 남겨 다음에 다시 시도(엉뚱한 봇을 건드리지 않음)
     if (other?.chaId === chaId && Array.isArray(other.modules)) {
       const before = other.modules.length;
       other.modules = other.modules.filter((x) => !ids.includes(x));
@@ -88,6 +90,7 @@ export async function syncPersonaModules(api, { force = false } = {}) {
           await api.setCharacterToIndex(idx, other);
         } catch (e) {
           console.warn("[Dusk Atelier] 페르소나 모듈 빼기 실패", e);
+          continue;   // 빼지 못했으면 추적 기록을 지우지 않는다
         }
       }
     }

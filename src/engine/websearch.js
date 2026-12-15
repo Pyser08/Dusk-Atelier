@@ -70,7 +70,7 @@ export function checkUrl(raw) {
   let u; try { u = new URL(String(raw || "").trim()); } catch { return { ok: false, reason: "주소 형식이 아니에요." }; }
   if (u.protocol !== "http:" && u.protocol !== "https:") return { ok: false, reason: "http/https 주소만 가져와요." };
   if (u.username || u.password) return { ok: false, reason: "로그인 정보가 들어 있는 주소는 막아요." };
-  const host = u.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  const host = u.hostname.replace(/^\[|\]$/g, "").toLowerCase().replace(/\.+$/, "");   // 신고 #211 4-3: 끝 점(localhost.) 떼고 비교
   if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".lan") || host.endsWith(".home.arpa") || !host.includes(".") && !host.includes(":")) return { ok: false, reason: "내부 주소는 막아요." };
   const v4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(host);
   if (v4) {

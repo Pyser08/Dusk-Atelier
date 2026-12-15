@@ -72,7 +72,8 @@ export function readMetadata(b) {
   } else if (isWebp(b)) {
     let p = 12;
     while (p + 8 <= b.length) {
-      const t = String.fromCharCode(b[p], b[p + 1], b[p + 2], b[p + 3]), len = b[p + 4] | b[p + 5] << 8 | b[p + 6] << 16 | b[p + 7] << 24;
+      const t = String.fromCharCode(b[p], b[p + 1], b[p + 2], b[p + 3]), len = (b[p + 4] | b[p + 5] << 8 | b[p + 6] << 16 | b[p + 7] << 24) >>> 0;
+      if (p + 8 + len > b.length) break;   // 신고 #211: 깨진 조각 길이면 멈춘다(끝없이 돌던 문제)
       if (t === "EXIF" || t === "XMP ") out.push({ kind: t.trim(), key: t.trim(), value: t === "XMP " ? utf.decode(b.subarray(p + 8, p + 8 + len)).slice(0, 2e3) : `${len} 바이트`, size: len });
       p += 8 + len + (len & 1);
     }
@@ -119,7 +120,8 @@ export function stripMetadata(b, { keepKeys = [] } = {}) {
     const parts = [];
     let p = 12, flagsAt = -1;
     while (p + 8 <= b.length) {
-      const t = String.fromCharCode(b[p], b[p + 1], b[p + 2], b[p + 3]), len = b[p + 4] | b[p + 5] << 8 | b[p + 6] << 16 | b[p + 7] << 24;
+      const t = String.fromCharCode(b[p], b[p + 1], b[p + 2], b[p + 3]), len = (b[p + 4] | b[p + 5] << 8 | b[p + 6] << 16 | b[p + 7] << 24) >>> 0;
+      if (p + 8 + len > b.length) break;   // 신고 #211: 깨진 조각 길이면 멈춘다(끝없이 돌던 문제)
       const total = 8 + len + (len & 1);
       if (t !== "EXIF" && t !== "XMP ") {
         if (t === "VP8X") flagsAt = parts.reduce((s, x) => s + x.length, 12) + 8;

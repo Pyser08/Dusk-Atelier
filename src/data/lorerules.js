@@ -11,6 +11,7 @@
 import { STATE_VAR, MAX_HIST, affOf, applySets, applyAffinity, hasRandom, collectManaged, evaluate, gateValues, setTargets, setBoundaryMode } from '../engine/lorerules.js';
 import { noteStreamChunk, recentlyStreamed } from './genstate.js';
 import { luaCoveredRids, syncLoreTrigger, fixRegexKeys } from '../engine/lorelua.js';
+import { readCharNow } from "./apiread.js";
 
 const sv = (k) => "$" + k;
 
@@ -61,13 +62,13 @@ export function createLoreRuntime(api, { log = (...a) => console.log("[Dusk 규�
   async function moduleLore(charIdx, chatIdx) {
     try {
       const db = await api.getDatabase(["modules", "enabledModules"]);
-      const ch = await api.getCharacterFromIndex(charIdx);
+      const ch = await readCharNow(api, charIdx);
       const chat = ch?.chats?.[chatIdx];
       const ids = new Set([...(db?.enabledModules ?? []), ...(ch?.modules ?? []), ...(chat?.modules ?? [])]);
       const lore = (db?.modules ?? []).filter((m) => ids.has(m.id)).flatMap((m) => m.lorebook ?? []);
       return { ch, lore: [...(ch?.globalLore ?? []), ...(chat?.localLore ?? []), ...lore] };
     } catch {
-      const ch = await api.getCharacterFromIndex(charIdx);
+      const ch = await readCharNow(api, charIdx);
       return { ch, lore: [...(ch?.globalLore ?? []), ...(ch?.chats?.[chatIdx]?.localLore ?? [])] };
     }
   }
@@ -88,7 +89,7 @@ export function createLoreRuntime(api, { log = (...a) => console.log("[Dusk 규�
     if (covCache.key === key && Date.now() - covCache.at < 15e3) return covCache.set;
     let set = new Set();
     try {
-      const ch = await api.getCharacterFromIndex(charIdx);
+      const ch = await readCharNow(api, charIdx);
       // 그룹 채팅에서는 리스가 Lua 입력 트리거를 돌리지 않으므로 Dusk가 계속 계산한다
       if (ch?.type === "group") throw new Error("group");
       const chat = ch?.chats?.[chatIdx];

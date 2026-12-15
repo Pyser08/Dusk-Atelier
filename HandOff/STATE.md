@@ -1,3 +1,11 @@
+## [미배포] 12-15 브랜치 perf/overall (main v2.4.45에서) · 성능: 봇 통째 읽기 줄이기
+- **근거(신고 40건 diag.perf)**: 표시 훅 평균 1.58초 중 display:lorelog 1.21초(76%), box:봇 읽기 평균 0.93초(최대 3.5초). 리스 getCharacterFromIndex는 $state.snapshot으로 채팅까지 통째 복사(리스 쪽에서 돌아 화면이 멈춤), 일부만 읽는 API 없음.
+- **한 턴 공유 읽기**(apiread readCharNow, 시작 1.5초 창·cacheGen): lorelog gather·lorerules 3곳·cachelayout·storytime·castlore·persona·imgtagfix. 읽기만 하는 곳만(고쳐 저장하는 곳은 그대로).
+- **currentChat**(memoryswitches, 23곳·일기 표시 3초마다): 같은 ci:ti면 5초 재사용(RAW_CUR_TTL).
+- **boxplace** 봇 읽기 30초→5분(채팅 바꾸면 바로).
+- **메뉴 정리**: 0.25초 폴링 → 리스 화면 클릭 때만(클릭 직후·0.15초 뒤).
+- **잘게 재기**: display:lorelog·게이지·일기 / display:lorelog·상자 / display:lorelog·시작 대기.
+- 남은 일: [ ] 배포 뒤 신고 성능 기록으로 전후 비교(실기기 효과는 안 잼) [ ] 번들 크기(mascot-data 192KB·re2js 153KB)는 미룸 [ ] memoryinject·memoryrunner·affhud·stealth-shell의 통째 읽기는 쓰기 섞여 그대로
 ## [장기기억 1.4.21 · 캐싱 0.1.18, 본체 v2.4.45 그대로] 12-15 자동 맞춤 되돌아감(A→B→A) 수정
 - Jevcache 0.5.8을 보다 발견: 로어북 켬→끔→켬이면 'No longer applies'만 남고, 프리셋 A→B→A면 B가 남았다.
 - autofit.js: S.gone(사라진 칸)·S.repl(지금 글→옛 글) 기록. 다시 나타난 칸은 '### Applies again', 원래 글로 돌아오면 되돌린 Updated. 둘이 남아 있으면 빠른 길을 건너뜀. JSON에 gone·repl 저장.

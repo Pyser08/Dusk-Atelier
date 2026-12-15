@@ -1,6 +1,7 @@
 // 캐시용 프롬프트 배치 런타임 (2.2.6): 설정(dusk.cachelayout)과 지금 채팅의 하이파 V3·키워드 로어북을 모아 engine/cachelayout.js로 옮긴다.
 // 요청 직전 훅의 맨 뒤(turninfo)에서 Gemini(리스 자체)·Dusk 프로바이더 요청에만 쓴다. 실패하면 원래 요청 그대로.
 import { splitHypa, appendLayout } from "../engine/cachelayout.js";
+import { readCharNow } from "./apiread.js";
 export const LAYOUT_KEY = "dusk.cachelayout";
 export const LAYOUT_DEFAULT = Object.freeze({ hypaSplit: true, append: false });
 const isConstant = (e) => !!e?.alwaysActive || e?.mode === "constant";
@@ -11,7 +12,7 @@ export function createCacheLayout(api, { log = () => {} } = {}) {
   async function context(wantLore) {
     const ci = await api.getCurrentCharacterIndex?.(), ti = await api.getCurrentChatIndex?.();
     if (!(ci >= 0) || !(ti >= 0)) return null;
-    const ch = await api.getCharacterFromIndex(ci), chat = ch?.chats?.[ti] ?? await api.getChatFromIndex(ci, ti);
+    const ch = await readCharNow(api, ci), chat = ch?.chats?.[ti] ?? await api.getChatFromIndex(ci, ti);
     const lore = [];
     if (wantLore) {
       for (const e of [...(ch?.globalLore ?? []), ...(chat?.localLore ?? [])]) if (!isConstant(e)) lore.push(e.content);

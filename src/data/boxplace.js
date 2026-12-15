@@ -1,4 +1,4 @@
-// 12-09 신고 #119: 지금 봇·켜진 모듈의 표시 정규식을 읽어 Dusk 상자 자리를 정한다(engine/boxplace). 봇·채팅 위치별로 30초 캐시.
+// 12-09 신고 #119: 지금 봇·켜진 모듈의 표시 정규식을 읽어 Dusk 상자 자리를 정한다(engine/boxplace). 봇·채팅 위치별로 5분 캐시(채팅을 바꾸면 바로 다시).
 // 못 읽으면 정규식 없이(예전처럼 끝에 붙임). 캐릭터는 공유 캐시(readChar)로 읽는다.
 // 12-11 성능: 표시 훅은 메시지마다·다시 그릴 때마다 불린다.
 //  - 자리 계산(봇 정규식을 줄마다 돌려 봄)은 글이 같으면 결과가 같으므로 글별로 기억한다(정규식이 바뀌면 비움).
@@ -7,7 +7,7 @@ import { readChar } from "./apiread.js";
 import { displayRules, placeBox, boxSpot } from "../engine/boxplace.js";
 import { sharedPerf } from "./perf.js";
 
-const TTL = 30e3, POS_TTL = 1000, SPOT_MAX = 300;
+const TTL = 300e3, POS_TTL = 1000, SPOT_MAX = 300;   // 12-15 성능: 30초→5분. 봇 통째 읽기가 신고 기록 평균 0.93초(리스 화면이 그동안 멈춤). 채팅을 바꾸면 바로 다시 읽는다
 // 게이지·로어북 버튼·캐시·호출 표시가 각자 만들면 30초마다 봇·모듈을 네 번씩 읽는다 → 같은 api면 하나를 같이 쓴다(옵션을 준 시험은 따로)
 const shared = new WeakMap();
 export function createBoxPlacer(api, opts) {

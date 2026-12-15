@@ -4,7 +4,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const pct = (v, d) => Math.round(100 * (v - d.min) / Math.max(1, d.max - d.min));
 const hsl = (h, s, l, a = 1) => `hsla(${(h % 360 + 360) % 360},${s}%,${l}%,${a})`;
 const grad = (h, l) => `linear-gradient(90deg,${l?.c1 || hsl(h, 85, 52)},${l?.c2 || hsl(h + 38, 95, 68)})`;
-const ex = (l, k) => l?.[k] ? ";" + l[k] : "";
+const ex = (l, k) => l?.[k] ? ";" + esc(l[k]) : "";   // 신고 #211 4-1: style="…" 밖으로 못 나가게
 
 export const shapeHtml = (d, v, big = false) => {
   const h = d.look?.hue ?? 265, p = pct(v, d), shape = d.look?.shape ?? "orb";
