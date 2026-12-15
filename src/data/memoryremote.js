@@ -131,8 +131,8 @@ export function createMemoryRemote(api, { cellar, log = (...a) => console.log("[
       if (!queue.length || mode !== "remote" || !conn) return 0;
       let n = 0;
       while (queue.length) {
-        const e = queue[0];
-        try { await pushKey(e.key, e.value, e.baseRev, e.opId); ok(); }
+        const e = queue[0], sent = e.opId;
+        try { await pushKey(e.key, e.value, e.baseRev, e.opId); ok(); if (e.opId !== sent) continue; }   // 신고 #211 3-3: 올리는 사이 새 값이 들어왔으면 빼지 않고 다시 보낸다
         catch (err) {
           if (err?.network) { failed(err); schedule(); return n; }
           // 서버가 받지 않는 항목(너무 큼 등)은 대기열을 막지 않도록 빼되, 잃지 않게 플러그인 사본으로 남긴다

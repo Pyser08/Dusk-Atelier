@@ -81,6 +81,7 @@ export async function syncPersonaModules(api, { force = false } = {}) {
     if (chaId === ch.chaId) continue;
     const idx = data.injectedIndex[chaId];
     const other = typeof idx === "number" ? await api.getCharacterFromIndex(idx) : null;
+    if (other && other.chaId !== chaId) continue;   // 신고 #211 3-8: 봇 순서가 바뀌었으면 기록을 남겨 다음에 다시 시도(엉뚱한 봇을 건드리지 않음)
     if (other?.chaId === chaId && Array.isArray(other.modules)) {
       const before = other.modules.length;
       other.modules = other.modules.filter((x) => !ids.includes(x));
@@ -89,6 +90,7 @@ export async function syncPersonaModules(api, { force = false } = {}) {
           await api.setCharacterToIndex(idx, other);
         } catch (e) {
           console.warn("[Dusk Atelier] 페르소나 모듈 빼기 실패", e);
+          continue;   // 빼지 못했으면 추적 기록을 지우지 않는다
         }
       }
     }

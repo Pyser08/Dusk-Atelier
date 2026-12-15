@@ -1655,7 +1655,7 @@ export async function createLegacy(rawApi, { onExit, zIndex = 100, host, links, 
     }, async () => {
       const uploaded = await uploadWithProgress(file, plan.toUpload);
       updateProgress(100, "캐릭터 추가 중…");
-      const fresh = (await loadDb(true)).characters;
+      const fresh = (await loadDb(true, { fresh: true })).characters;   // 신고 #211 3-1: 묵은(최대 8초) 목록으로 덮지 않게
       const { created } = await insertCharacter(api, { characters: fresh, build: (all) => buildNewCharacter(ch, plan, uploaded, all), hooks, ensureInOrder, isGenerating, Busy });
       let note2 = "";
       try {
@@ -1705,12 +1705,12 @@ export async function createLegacy(rawApi, { onExit, zIndex = 100, host, links, 
     const { __chats: savedChats, ...snap } = await store.loadBackup(rec);
     let extra = "";
     if (rec.kind === "character") {
-      const all = (await loadDb(true)).characters;
+      const all = (await loadDb(true, { fresh: true })).characters;   // 신고 #211 3-1
       const idx = all.findIndex((c) => c?.chaId === rec.target && !c.trashTime);
       if (idx < 0) {
         // 지운 봇: 백업으로 새로 되살린다 (에셋 파일이 앱 저장소에 남아 있어야 이미지가 보여요)
-        const fresh = all.filter(Boolean);
-        if (fresh.some(isGenerating)) throw new Busy();
+        const fresh = all.slice();   // 빈 칸을 당기지 않는다(봇 순서 유지)
+        if (fresh.some((c) => c && isGenerating(c))) throw new Busy();
         const base0 = newCharacterBase({ fields: {}, risuFields: {}, refs: {} });
         const body = Array.isArray(snap.__tide) ? Object.fromEntries(snap.__tide.map((k) => [k, snap[k]])) : snap;
         const { __tide, ...card } = body;
@@ -1718,7 +1718,7 @@ export async function createLegacy(rawApi, { onExit, zIndex = 100, host, links, 
         delete created.trashTime;
         const n = appendBackupChats(created, savedChats);
         if (!created.chats.length) created.chats = base0.chats ?? [{ message: [], note: "", name: "Chat 1", localLore: [], fmIndex: -1, id: newId() }];
-        created.name = uniqueDisplayName(created.name || rec.name, fresh.filter((c) => !c.trashTime));
+        created.name = uniqueDisplayName(created.name || rec.name, fresh.filter((c) => c && !c.trashTime));
         await hooks.created?.(created.chaId);
         fresh.push(created);
         await api.setDatabaseLite({ characters: fresh });

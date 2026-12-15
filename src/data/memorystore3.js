@@ -65,8 +65,9 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
       const keys = [...pend.keys()].sort((a, b) => (a === INDEX_KEY) - (b === INDEX_KEY));   // 인덱스는 마지막에(중간에 끊겨도 폴더가 먼저)
       for (const k of keys) {
         if (!pend.has(k)) continue;
-        const v = pend.get(k); pend.delete(k);
-        try { await setNow(k, v); } catch (e) { lastErr = e; if (!pend.has(k)) pend.set(k, v); }
+        // 신고 #211 3-6: 다 쓸 때까지 pend에 남겨 둔다(쓰는 사이 읽기가 디스크의 옛 값을 보지 않게). 그 사이 새 값이 들어왔으면 그대로 둔다.
+        const v = pend.get(k);
+        try { await setNow(k, v); if (pend.get(k) === v) pend.delete(k); } catch (e) { lastErr = e; }
       }
     })().finally(() => { flushing = null; });
     await flushing;
