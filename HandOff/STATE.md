@@ -1,3 +1,11 @@
+## [장기기억 1.4.20 · 캐싱 0.1.17, 본체 v2.4.45 그대로] 12-15 자동 맞춤 기본 켬 · 로어북 되돌리기 · #206 · 한도 되돌림 (사용자 결정)
+- 자동 맞춤 기본 켬: engine/cachedefaults.js(autoFitDefault·liftPostDefault — 설정 화면과 동작이 같은 기준).
+- staticRun 1 → 2: Lua가 내 말에 턴 자료를 쓰는 봇에서 2턴째 자료가 통째로 빠졌다(tests/luatemp-1213 run.lost). 모의 62 → 66.
+- 장부 한도 되돌림(0.1.10 기억 글·0.1.12 로어북 칸을 요청 크기만큼 넓힌 것): 허브 통계 Gemini 4 0.1.12부터 평균 입력 +30%·안 캐시된 입력 +45~90%, 서버 쪽 0%가 약 30%라 쌓인 글도 제값. 모의 66 그대로.
+- 로어북 되돌리기(engine/loreguard.js restoreCuts, memoryinject guardLore): 리스 순서 = editprocess 정규식 → … → beforeRequest라 막지 못하고 채운다. 원본 = 봇·채팅·모듈 로어북을 globalChatVariables(토글)·페르소나 이름으로 계산(pot cbs-visibility), 무작위·함수 든 글은 건너뜀. 같은 원본 안 닫힘/칸 끝까지/다른 로어북 닫는 태그까지(사이 로어북은 알 수 없음)/원본이 태그로 시작. 시험 tests/loreguard-1215.
+- #206(wikiview renameDialog): 위키 제목만 바뀌어 기록마다 alignDocTitles가 되돌림 → 장기기억 인물 이름도 바꾸고 옛 이름은 별칭, relinkNames.
+- #209: 늘 내 말 앞에 붙는 큰 system 칸(<canonical_fidelity> 약 2,600토큰) → 자동 맞춤으로 풀림(기본 켬으로 해결 대상).
+
 ## [v2.4.45 · ProtLink+ 0.1.8] 12-15 브랜치 feat/menu-realm (fix/cache-long-chat 32011e1d에서 분기, main v2.4.44 합침) · 본체 채팅 메뉴 정리 · 릴름 연결·찾아보기
 - **ProtLink+ 릴름 연결**(data/realmlink.js): realm.risuai.net/character/{id}·?realm=id 주소를 Proton share 모양으로 감싼다. 정보 sv.risuai.xyz/hub/info/{id}, 받기 realm …/api/v1/download/dynamic/{id}(리스 본체와 같은 주소). 가상 파일 하나, uid에 바뀜 표시(date·img·name·desc·type 해시) → 바뀌면 changed. 옛 JSON 카드는 .json + risuRealmImportId. 확인은 기존대로 시작 6초 뒤 한 번.
 - **릴름 봇 찾아보기**(ProtLink+ 화면 버튼, ui realmFinderDialog): 연결 안 된 봇마다 /realm 검색(이름, nsfw 포함)으로 후보 5개(같은 이름 2·비슷 1·제작자 같음 +1), 사용자가 골라 연결·지금 받기·주소 직접 넣기. charx로 받은 봇엔 릴름 번호가 안 남고(실제 파일 확인), 아이콘도 릴름은 JPEG로 바꿔 올려 해시가 안 맞음 → 이름 검색뿐. **자동**: 시작할 때 extentions.risuRealmImportId(옛 JSON 방식)만 묻지 않고 연결(최대 20, dusk.protlink.realmAuto.v1에 기록해 지워도 다시 안 붙임). 업데이트 적용은 언제나 업데이트 창에서 사용자가.
