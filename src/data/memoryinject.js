@@ -66,6 +66,10 @@ import { parseDay, annotateDates, annotateBlock } from "../engine/reldate.js";
 import { storyDateFromText } from "../engine/pot/cycle-tracking.js";
 import { buildChunks, lexScores, rrf, mixRank, timeBoost, asksTime, sceneDates, assemble, RAW_TITLE } from "../engine/rawrecall.js";
 import { readChar, readChat } from "./apiread.js";
+import { restoreCuts, hasNoteTag } from "../engine/loreguard.js";
+import { autoFitDefault, liftPostDefault } from "../engine/cachedefaults.js";
+import { collectCbsReferenceContext } from "../engine/pot/cbs-source.js";
+import { evaluateCbsVisibility } from "../engine/pot/cbs-visibility.js";
 
 // 12-10 캐시: [Dusk.memory] 자리표시자가 대화보다 앞(시스템 프롬프트 등)에 있으면 매 턴 바뀌는 기억 블록이 그 자리에 들어가 그 뒤 전체가 매 턴 캐시를 잃는다(캐시 맞춤도 못 옮김)
 // (engine/memoryinject.js는 코어와 같이 쓰는 모듈이라 새 함수를 넣으면 옛 코어에서 없는 함수가 된다 → 여기 둔다)
@@ -134,8 +138,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     appendOn = idx.settings?.inject?.appendCache !== false;   // 12-01 Gemini 4 이어붙이기(기본 켬)
     fixedFrontOn = idx.settings?.inject?.fixedFront !== false;   // 12-12 고정 system 지침을 대화 앞으로 + 봇별 지문 기억(설정, 기본 켬)
     cellDiffOn = false;   // 12-15 사용자 결정: '바뀐 줄만(시험)' 토글은 없앰(자동 맞춤과 겹침) — 예전에 켜 둔 값도 쓰지 않는다   // 12-12 시험: 매 턴 조금 바뀌는 프리셋·로어북 글은 바뀐 줄만(기본 꺼짐)
-    autoFitOn = idx.settings?.inject?.autoFit === true;   // 12-15 시험: 자동 맞춤(기본 꺼짐)
-    liftPostOn = idx.settings?.inject?.liftPost === true;   // 12-10 Gemini 4 + 감싸개 프리셋: 내 말 뒤 바뀌는 큰 칸을 내 말 앞으로(설정, 기본 꺼짐)
+    autoFitOn = autoFitDefault(idx.settings?.inject);   // 12-15 자동 맞춤(사용자 결정: 기본 켬 — 직접 끄거나 필요한 이어붙이기·학습식 유동 지침을 끄면 꺼짐)
+    liftPostOn = liftPostDefault(idx.settings?.inject);   // 12-10 내 말 뒤 바뀌는 큰 칸을 내 말 앞으로 — 직접 정하지 않았으면 자동 맞춤을 따라감(연동)
     pdfOn = idx.settings?.inject?.geminiPdf === true;   // 12-06 Gemini 3 PDF 모드(글자 층, 기본 꺼짐, 홈 빠른 설정)
     setRisuSubPdf(idx.settings?.inject?.wikiPdf === true);   // 12-06 장기기억 PDF(보조 모델)
     if (idx.settings.backend === "off") return none("backend-off");
@@ -288,6 +292,22 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   // 12-12 #167: 켜진 모듈(전체·캐릭터·채팅)의 로어북도 '키로 켜지는 글' 목록에 넣는다(예전엔 봇·채팅 로어북만 — 큰 모듈 로어가 처음 켜질 때마다 대화 캐시가 깨졌다).
   // 못 읽거나 늦으면 그 턴은 예전처럼. 모듈이 큰 사람이 있어 1분은 다시 읽지 않는다
   let modL = { key: "", at: 0, list: [] };
+  // 12-15 사용자 결정: 요청 정리 정규식(작업 노트 제거 등)이 로어북 속 태그 글자까지 잘라 낸 것을 원래 로어북 글(지금 토글 값으로 계산)로 되돌린다.
+  // 대화 말(AI 응답·내 말)은 그대로. 무작위·함수가 든 로어북은 계산할 수 없어 건드리지 않는다. 프리셋은 원본을 못 읽어 되돌리지 못한다
+  async function guardLore(messages, cur) {
+    try {
+      if (!Array.isArray(messages) || !messages.some((m) => !m?.memo && typeof m?.content === "string" && m.content)) return messages;
+      const lore = [...(cur.character?.globalLore ?? []), ...(cur.chat?.localLore ?? []), ...(await modLore(cur.character, cur.chat))].filter((l) => typeof l?.content === "string" && hasNoteTag(l.content));
+      if (!lore.length) return messages;
+      let toggles = {}; try { toggles = (await api.getDatabase?.(["globalChatVariables"]))?.globalChatVariables ?? {}; } catch { toggles = {}; }
+      let userName; try { userName = await loadPrimaryUserName(api, { chat: cur.chat }); } catch { userName = undefined; }
+      const ctx0 = await collectCbsReferenceContext(api, { character: cur.character, chat: cur.chat, ...(userName ? { userName } : {}) }), ctx = { ...ctx0, globals: Object.freeze({ ...(toggles && typeof toggles === "object" ? toggles : {}) }) };
+      const sources = []; for (const l of lore) { const r = evaluateCbsVisibility(l.content, ctx); if (r.unsupported || r.unknownBlocks || r.unknownInline || typeof r.text !== "string") continue; sources.push({ text: r.text, name: String(l.comment || l.key || "로어북").slice(0, 40) }); }
+      const r = restoreCuts(messages, sources);
+      if (r.fixed.length) logEvent({ area: "기억 넣기", title: `요청 정리 정규식이 잘라 낸 로어북 글 ${r.fixed.length}곳을 원래대로 되돌렸어요`, detail: { 로어북: [...new Set(r.fixed.map((f) => f.name))].join(", ").slice(0, 200), 안내: "정규식 '작업 노트 제거'가 로어북 속 <prewriting> 같은 태그 글자까지 지우고 있어요. 정규식 IN을 ^\\s*<(prewriting|thoughts?)…>…</…> 처럼 응답 맨 앞·닫힌 노트만 지우게 바꾸면 더 확실해요" } });
+      return r.messages;
+    } catch (e) { log("로어북 되돌리기 건너뜀", e?.message ?? e); return messages; }
+  }
   async function modLore(ch, chat) {
     const key = `${ch?.chaId ?? ""}|${chatKeyOf(chat)}`; if (modL.key === key && Date.now() - modL.at < 60e3) return modL.list;
     let t; const mods = await Promise.race([modulesOf(api, ch, chat), new Promise((r) => { t = setTimeout(() => r(null), 1500); })]); clearTimeout(t);
@@ -354,6 +374,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       messages = trimAll(messages);   // 12-10 캐시: 위키 훅은 대부분의 턴에 모든 글을 trim하는데 건너뛰는 턴(리수폿 중지·설정 변경 감지 등)엔 그대로 → 글 끝 공백이 턴마다 달라 대화 전체가 깨지고, 짧은 프리셋 칸은 '매 턴 바뀌는 글'로 배워 끝으로 옮겨졌다. 늘 똑같이 정리한다   // 12-10: 다시 불린 요청에 지난번 줄거리 블록이 남아 있으면 빼고 새로(두 번 들어가 요청이 달라졌다)
       rawIn = messages;
       const cur = await current(); if (!cur) return messages;
+      messages = await guardLore(messages, cur);   // 12-15 요청 정리 정규식이 잘라 낸 로어북 글 되돌리기
       // 2.2.29: 기억 블록 만들기가 오래 걸리면(저장소가 바쁨 등) 기다리지 않고 원래 요청을 보낸다 — 메인 요청이 안 나가 멈춘 듯 보이던 문제
       let c = await Promise.race([compose(cur, { focus, wikiTail: tail }), new Promise((r) => setTimeout(() => r({ reason: "timeout" }), composeWait))]);
       // 12-13 캐시: 늦은 턴에 기억 없이 보내면 잘라 둔 옛 대화까지 통째로 다시 들어가 그 턴과 다음 턴이 깨졌다 → 직전에 보낸 기억 블록을 다시 써서 자른 자리도 지킨다. 쓸 게 없으면 예전대로 옛 대화를 전부 보낸다

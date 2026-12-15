@@ -18,7 +18,6 @@ const keyOf = (m) => `${m.role[0]}:${m.memo || hash(String(m.content ?? ""))}`;
 // 신고 #73: memo가 보낼 때와 다음 턴에 달라지는 환경이 있어(모바일) 매 턴 '새로 시작'했다 → 글 내용 키로도 찾는다
 const textKey = (m) => `${m.role[0]}#${hash(String(m.content ?? ""))}`;
 
-const GROW_MAX = 3;   // 쌓인 기억 글 한도를 요청 크기에 맞춰 넓힐 때 maxChars의 최대 배수
 export function createLedger({ maxChars = 90000 } = {}) { return { first: null, firstT: null, order: [], blocks: new Map(), maxChars, statics: new Set(), byText: new Map(), cells: new Map() }; }
 // 대화 뒤의 큰 고정 지침(프리셋 Feedback·Tags 등): 직전 요청에도 글자까지 같게 있던 것만 대화 앞(대화 감싸개 여는 칸 앞)으로 한 번만 옮긴다.
 // 갈라진 뒤에 남는 글을 감싸개·내 말 정도로 줄이려는 것(12-01 실측: 남은 글 3,365토큰 대부분이 고정 지침). 글은 빼지 않는다.
@@ -133,10 +132,12 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   const grown = () => { const past = [...L.blocks].filter(([k, v]) => k !== cur && v).map(([, v]) => v.length); return past.length ? size() - past[0] + text.length : 0; };
   // 12-15 허브 깨짐 기록: 로어북·인물 설명을 옮겨 오는 채팅은 한 턴에 새 글이 3~6만 자라 4턴째에 한도(9만 자)를 넘어 통째로 새로 시작했다(새 기록 11건, 그 턴 0%).
   // 쌓인 글은 캐시 값(약 10%)으로 나가므로, 한도를 이번 요청의 원래 크기만큼(최대 3배) 넓혀 새로 시작을 드물게 한다. 작은 요청은 예전 그대로
-  const base = list.reduce((n, m) => n + (typeof m?.content === "string" ? m.content.length : 0), 0), cap = Math.min(L.maxChars * GROW_MAX, Math.max(L.maxChars, base));
+  // 12-15 되돌림(허브 통계: 캐싱 0.1.12부터 평균 입력 +30%, 안 캐시된 입력 +45~90%): 쌓인 글은 캐시 값으로 나간다고 봤지만 실제로는 Gemini 4 턴의 약 30%가
+  // 서버 쪽에서 캐시를 못 써 쌓인 글까지 제값을 냈다 → 한도를 예전 고정값으로(기억 글 9만 자·로어북 칸 20만 자)
+  const cap = L.maxChars;
   // 12-15 허브 기록 #334: 내 말 뒤에 매 턴 같은 큰 프리필(8,800 크기)을 붙이는 모듈은 Gemini 4가 직전 요청 전체를 요구해 지난 턴마다 다시 넣어야 하고,
   // 그래서 3턴 만에 로어북 칸 한도(20만 자)를 넘어 통째로 새로 시작했다 → 로어북 칸 한도도 요청 크기에 맞춰 최대 3배까지(쌓인 칸은 캐시 값으로 나간다)
-  const cellCap = Math.min(CELL_MAX * GROW_MAX, Math.max(CELL_MAX, base * GROW_MAX));
+  const cellCap = CELL_MAX;
   const overBlocks = grown() > cap, overCells = cellsLen(L, cur) > cellCap;
   if ((overBlocks || overCells) && L.order.length) { reset = true; why = overBlocks ? "쌓인 기억 글이 한도를 넘음" : "쌓인 로어북 글이 한도를 넘음"; clear(L, chats[0], textKey(chatMsgs[0])); text = freshText(tails, seen()); L.byText.set(cur, textKey(list[lu])); }
   if (!reset && dropped) why = `지난 턴 말 ${dropped}개를 요청에서 못 찾아 그 턴 글을 뺌`;   // 12-13 신고 #174: 예전엔 아무 이유도 안 남았다
