@@ -143,6 +143,9 @@ export async function renderSettingsTab(ctx, { reuse = false } = {}) {
         valRow("채팅 메뉴의 빠른 설정", "입력창 옆 메뉴에 공정한 전개·유저 편향·주사위 결과 표시", [["on", "보임"], ["off", "숨김"]], chatQuickOn ? "on" : "off", async (v) => {
           try { await ctx.chatMenu?.setOn(v === "on"); if (advData) advData[2] = v === "on"; ctx.toast(v === "on" ? "채팅 메뉴에 빠른 설정을 보여요" : "채팅 메뉴의 빠른 설정을 숨겼어요"); } catch (e) { fail(e); }
         }, "rb-set-chatquick"),
+        valRow("리스 화면의 ‘생성 중지’ 막대", "Dusk 창을 닫았을 때 기억 자동 기록 같은 AI 작업이 돌면 오른쪽 아래에 떠요. 숨겨도 작업은 그대로 돌아요", [["on", "보임"], ["off", "숨김"]], ctx.prefs.ui?.aiStopFloat === false ? "off" : "on", async (v) => {
+          await ctx.prefs.saveUi({ aiStopFloat: v === "on" }); ctx.aiStop?.sync?.(); ctx.toast(v === "on" ? "AI 작업 중에 생성 중지 막대를 보여요" : "리스 화면에는 생성 중지 막대를 띄우지 않아요");
+        }, "rb-set-aistopfloat"),
         ...(ctx.menuOrder ? [linkRow("채팅 메뉴 순서·숨기기", "입력창 ☰ 메뉴 항목을 옮기거나 숨겨요(리스·플러그인 항목 모두)", () => openMenuOrder(ctx, ctx.menuOrder), "rb-set-menuorder")] : []),
         saved),
       card("정리 · 기록",
