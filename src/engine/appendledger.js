@@ -327,6 +327,9 @@ function keepPost(L, cur, out, luMsg, plain = true) {
   if (pre) { const sig = pre.filter((c) => c.role === "user").map((c) => c.content).join("\u0000"), prev = L.turn?.postSig ?? null;   // 비교 값은 아래 예전 방식(user 칸만)과 같은 모양
     if (L.turn) L.turn.postSigNow = sig; L.postSig = sig;
     if (L.postAll || (estTok(sig) >= POST_MIN_TOK && prev !== sig)) L.post.set(cur, pre); else L.post.delete(cur); return; }
+  // 12-16 배운 채팅(postAll): 끝에 붙는 assistant 프리필('No harms detected…'·<prewriting>)도 다음 턴엔 실제 답으로 바뀌어 깨졌다 → 내 말 뒤 칸을 역할 그대로 통째로 기억
+  if (L.postAll) { const all = out.slice(u + 1).filter((m) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string" && m.content.trim() && !isChat(m) && !isTail(m) && !isBlock(m));
+    if (all.some((m) => m.role === "assistant")) { const sig = all.map((c) => c.content).join("\u0000"); if (L.turn) L.turn.postSigNow = sig; L.postSig = sig; L.post.set(cur, all.map((m) => ({ ...copyCell(m), pre: true }))); return; } }
   const cells = out.slice(u + 1).filter((m) => m?.role === "user" && typeof m.content === "string" && m.content.trim() && !isChat(m) && !isTail(m) && !isBlock(m) && !tagCell(m) && !(WRAP.test(m.content) && !selfWrapped(m.content))).map(copyCell);
   // 작거나(봐주는 끝 안) 매 턴 같은(고정 지침 → 대화 앞으로 옮김) 칸은 필요 없다 — 기억하면 같은 글이 대화 기록에 매 턴 쌓인다
   const sig = cells.map((c) => c.content).join("\u0000"), prev = L.turn?.postSig ?? null;
@@ -372,4 +375,12 @@ export function tailCut(t) {
   if (!a || !b || a[1] !== b[1]) return 0;
   const d = Number(a[2]) - Number(b[2]); if (d <= 0 || d > TAIL_CUT_MAX) return 0;
   return /^\s*⟦[^⟧]*(model|assistant)/.test(String(t.now).slice(b[0].length)) ? d : 0;   // 갈라진 자리 뒤 글이 없고 바로 응답 칸
+}
+
+// 12-16 더 넓게: 깨진 자리가 직전 요청의 '마지막 칸'이고 이번 요청 같은 칸이 그 글로 시작하지 않으면(꼬리가 빠짐·끝 프리필이 실제 답으로 바뀜) 줄어든/바뀐 글자 수. a·b는 parseRequest 결과
+export function lastSegBreak(a, b) {
+  const A = a?.segs, B = b?.segs; if (!A?.length || !B?.length) return 0;
+  let k = 0; while (k < A.length && k < B.length && A[k].k === B[k].k && A[k].t === B[k].t) k++;
+  if (k !== A.length - 1 || k >= B.length || B[k].t.startsWith(A[k].t)) return 0;
+  return A[k].t.length;
 }

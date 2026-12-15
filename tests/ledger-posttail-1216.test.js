@@ -24,3 +24,18 @@ test("tailCut: 마지막 칸 끝만 줄고 바로 응답 칸이면 줄어든 글
   assert.equal(tailCut(null), 0);
 });
 test("postAll은 저장·복원된다", () => { const L = createLedger(); L.postAll = true; assert.equal(ledgerFromJSON(JSON.parse(JSON.stringify(ledgerToJSON(L)))).postAll, true); });
+
+// 끝 assistant 프리필: 다음 턴엔 그 자리에 실제 답이 온다
+const PRE = "No harms detected. I will proceed with drafting a response.";
+const reqP = (n) => { const h = []; for (let i = 1; i < n; i++) h.push(U(`u${i}`, `말${i} `.repeat(20)), A(`a${i}`, `응답${i} `.repeat(80)));
+  return [S("메인 ".repeat(300)), ...h, T(`[Dusk Memory]\n- 기억 ${n}`), U(`u${n}`, `말${n} `.repeat(20)), { role: "user", content: TAIL }, { role: "assistant", content: PRE }]; };
+// 직전 요청 끝 프리필 뒤에 실제 답이 이어 붙는 모양(같은 model 칸)이면 이어진 것으로 본다
+const runP = (postAll) => { const L = createLedger(); L.postAll = postAll; let prev = null, hit = 0; for (let n = 3; n <= 12; n++) { const out = appendLedger(reqP(n), L).messages; if (prev && strictHit(prev, out)) hit++; prev = out; } return hit; };
+test("끝 프리필: 배운 뒤엔 지난 턴 프리필을 그 답 앞에 다시 넣어 이어진다", () => { assert.equal(runP(false), 0); assert.equal(runP(true), 9); });
+test("lastSegBreak: 마지막 칸이 바뀐 때만", async () => {
+  const { lastSegBreak } = await import("../src/engine/appendledger.js");
+  const P = (...t) => ({ segs: t.map((x, i) => ({ k: `c${i}`, t: x })) });
+  assert.equal(lastSegBreak(P("a", "b", "프리필"), P("a", "b", "진짜 답", "말")), 3);
+  assert.equal(lastSegBreak(P("a", "b", "말"), P("a", "b", "말\n\n더", "답")), 0, "이어 붙음");
+  assert.equal(lastSegBreak(P("a", "b", "c"), P("a", "X", "c")), 0, "중간에서 깨짐");
+});
