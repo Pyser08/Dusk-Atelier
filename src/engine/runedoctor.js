@@ -19,7 +19,7 @@ export const DUSK_SETTINGS = Object.freeze({
   "inject.on": { check: bool, label: "기억 넣기" },
   "inject.position": { check: oneOf("end", "beforeLastUser", "afterSystem"), label: "기억 블록 위치" },
   "inject.wikiPosition": { check: oneOf("end", "beforeLastUser", "afterSystem"), label: "인물 위키 위치" },
-  "inject.trimOld": { check: bool, label: "옛 대화 30% 자르기" },
+  "inject.trimOld": { check: bool, label: "옛 대화 자르기" },
   "inject.trimLimit": { check: num(8000, 2000000), label: "자르기 한도(토큰)" },
   "inject.appendCache": { check: bool, label: "Gemini 캐시 이어붙이기" },
   "inject.fixedFront": { check: bool, label: "학습식 유동 지침" },
@@ -81,8 +81,8 @@ export function buildSnapshot(raw = {}, { budget = 26000 } = {}) {
   const enabled = new Set(raw.enabledModules ?? []), charM = new Set(raw.charModules ?? []), chatM = new Set(chat?.modules ?? []);
   const mods = (raw.modules ?? []).filter((m) => m && (enabled.has(m.id) || charM.has(m.id) || chatM.has(m.id) || raw.allModules));
   for (const m of mods) {
-    const id = `M${++mi}`, on = enabled.has(m.id) ? "전체" : charM.has(m.id) ? "캐릭터" : chatM.has(m.id) ? "채팅" : "꺼짐";
-    refs[id] = { kind: "module", moduleId: m.id, sig: fingerprint([m.name, m.id]) };
+    const id = `M${++mi}`, on = [enabled.has(m.id) && "전체", charM.has(m.id) && "캐릭터", chatM.has(m.id) && "채팅"].filter(Boolean).join("·") || "꺼짐";   // 12-15 #202: 켜진 곳을 모두(한 곳만 끄면 안 꺼지는 걸 알게)
+    refs[id] = { kind: "module", moduleId: m.id, sig: fingerprint([m.name, m.id]), on: [enabled.has(m.id) && "global", charM.has(m.id) && "character", chatM.has(m.id) && "chat"].filter(Boolean) };   // 12-15 신고 #202: 켜진 곳(바인딩) — 한 곳만 꺼서는 안 꺼지는 제안을 막는다
     sec(`${id} 모듈 '${cut(m.name, 40)}' (켜진 곳: ${on})`, [`로어북 ${(m.lorebook ?? []).length} · 정규식 ${(m.regex ?? []).length} · 트리거 ${(m.trigger ?? []).length}${m.lowLevelAccess ? " · 저수준 접근" : ""}${m.backgroundEmbedding ? ` · 배경 임베딩 ${len(m.backgroundEmbedding)}자` : ""}`,
       ...lore(`모듈 ${m.name}`, m.lorebook, m.id).slice(0, 40), ...regex(`모듈 ${m.name}`, m.regex, m.id).slice(0, 30)]);
   }
@@ -159,6 +159,11 @@ export function checkAction(a, refs = {}) {
     if (a.op === "set" && LORE_FIELDS[a.field]?.(a.value)) return { ok: true, action: { type: "lore", id: a.id, op: "set", field: a.field, value: a.value } };
     return { ok: false, why: "로어북 동작이 맞지 않음" }; }
   if (a.type === "regex") { if (r?.kind !== "regex" || !["on", "off"].includes(a.op)) return { ok: false, why: `없는 정규식 번호(${a.id})` }; return { ok: true, action: { type: "regex", id: a.id, op: a.op } }; }
+  if (a.type === "module" && r?.kind === "module" && a.op === "off" && Array.isArray(r.on)) {   // 12-15 신고 #202: 바인딩으로도 켜진 모듈을 '전체'만 끄면 그대로 켜져 있다
+    const left = r.on.filter((x) => x !== a.scope), NAME = { global: "전체", character: "캐릭터 연결", chat: "채팅 연결" };
+    if (!r.on.includes(a.scope)) return { ok: false, why: `그 범위(${NAME[a.scope] ?? a.scope})에서는 켜져 있지 않은 모듈` };
+    if (left.length) return { ok: false, why: `${left.map((x) => NAME[x]).join("·")}에서도 켜져 있어 이 범위만 꺼서는 꺼지지 않음` };
+  }
   if (a.type === "module") { if (r?.kind !== "module" || !["on", "off"].includes(a.op) || !["global", "character", "chat"].includes(a.scope)) return { ok: false, why: `없는 모듈 번호(${a.id})` }; return { ok: true, action: { type: "module", id: a.id, op: a.op, scope: a.scope } }; }
   return { ok: false, why: `모르는 동작(${a.type})` };
 }

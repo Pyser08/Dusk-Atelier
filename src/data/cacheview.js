@@ -18,7 +18,10 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   let recs = [], pending = null, timer = null, saving = null, saveNow = null, on = false, show = true, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set(), lastBrk = new Map(), lastCause = new Map();
   // 12-14 깨진 순간의 정보(모양·이름·글): 이 기기 메모리에만 최근 12번. 저장하지 않고, 따로 동의한 사람의 것만 본체 data/hub.js가 가져가 보낸다
   const breaks = [], perChat = new Map();
+  // 12-15 허브 기록 #101~#268: '비교할 앞 요청 없음'(first)·'정상'(ok)이 21건 섞여 왔다 — 깨진 게 아니므로 보내지 않는다(이 채팅의 3번 몫도 쓰지 않는다)
+  const NOT_BREAK = new Set(["first", "ok"]);
   async function noteBreak(rec, r) {
+    if (NOT_BREAK.has(rec.vd)) return;
     const n = (perChat.get(rec.key) ?? 0) + 1; perChat.set(rec.key, n); if (n > 3) return;   // 매 턴 깨지는 채팅은 켜 둔 동안 3번이면 충분하다
     const d = r.detail?.(rec.vd); if (!d?.shape && !d?.text) return;
     let plugins = []; try { plugins = (await api.getDatabase?.(["plugins"]))?.plugins ?? []; } catch { plugins = []; }
@@ -196,7 +199,7 @@ export function cacheDiagOf(r, d) {
   if (!r) return null;
   const pct = r.input > 0 ? Math.round((r.cached / r.input) * 100) : null, b = d?.brk, l = b?.line;
   return { at: r.at, n: r.n, model: String(r.model ?? "").slice(0, 60), input: r.input, cached: r.cached, pct, gap: r.gap, trim: !!r.trim, moved: !!r.moved, off: !!r.off, unread: !!r.unread, ...(r.why ? { why: String(r.why).slice(0, 80) } : {}), ...(r.cause ? { cause: causeKey(r.cause) } : {}),
-    ...(r.append ? { append: { on: !!r.append.on, reset: !!r.append.reset, why: String(r.append.why ?? "").slice(0, 60), blocks: r.append.blocks ?? 0, ...(r.append.postStuck ? { postStuck: r.append.postStuck } : {}), ...(r.append.packed ? { packed: r.append.packed } : {}), ...(r.append.roleBack ? { roleBack: r.append.roleBack } : {}), ...(r.append.guard ? { guard: r.append.guard } : {}), ...(r.append.guardDrop ? { guardDrop: r.append.guardDrop } : {}), ...(r.append.revive ? { revive: r.append.revive } : {}), ...(r.append.reviveDrop ? { reviveDrop: r.append.reviveDrop } : {}), ...(r.append.reviveAi ? { reviveAi: r.append.reviveAi } : {}), ...(Array.isArray(r.append.left) ? { left: r.append.left.slice(0, 16).map((x) => String(x).slice(0, 16)) } : {}) } } : {}),
+    ...(r.append ? { append: { on: !!r.append.on, reset: !!r.append.reset, why: String(r.append.why ?? "").slice(0, 60), blocks: r.append.blocks ?? 0, ...(r.append.postStuck ? { postStuck: r.append.postStuck } : {}), ...(r.append.packed ? { packed: r.append.packed } : {}), ...(r.append.af ? { af: String(r.append.af).slice(0, 12) } : {}), ...(r.append.roleBack ? { roleBack: r.append.roleBack } : {}), ...(r.append.guard ? { guard: r.append.guard } : {}), ...(r.append.guardDrop ? { guardDrop: r.append.guardDrop } : {}), ...(r.append.revive ? { revive: r.append.revive } : {}), ...(r.append.reviveDrop ? { reviveDrop: r.append.reviveDrop } : {}), ...(r.append.reviveAi ? { reviveAi: r.append.reviveAi } : {}), ...(Array.isArray(r.append.left) ? { left: r.append.left.slice(0, 16).map((x) => String(x).slice(0, 16)) } : {}) } } : {}),
     ...(r.pdf ? { pdf: 1 } : r.pdfOff ? { pdfOff: String(r.pdfOff).slice(0, 60) } : {}),
     ...(d?.diff ? { diff: { ratio: Math.round((d.diff.ratio ?? 0) * 100), sysSame: d.diff.sysSame, cfgSame: d.diff.cfgSame, msgs: d.diff.msgs, where: d.diff.where ?? "" } } : {}),
     ...(d?.hoist && r.input > 0 ? { hoist: { tok: Math.round((d.hoist.tokRatio ?? 0) * r.input), where: String(d.hoist.where ?? "").slice(0, 40), kind: String(d.hoist.kind ?? "").slice(0, 30) } } : {}),   // 12-12 #161: 업체가 system을 앞으로 모은다면 같은 토큰(캐시 값과 비교해 모으는지 가린다)

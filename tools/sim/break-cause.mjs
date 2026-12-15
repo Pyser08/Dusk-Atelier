@@ -13,8 +13,10 @@ export async function runCase(sc) {
     const store = createMemoryStore(api), inj = createMemoryInjector(api, { store }); await inj.start(); inj.setFinal(true);
     await store.updateIndex((i) => { Object.assign(i.settings.inject, { trimOld: sc.trimOld !== false, trimLimit: sc.limit ?? 120000, appendCache: sc.append !== false }); });
     const view = createCacheView(api, { version: "9.9.9", tail: inj.gemTail, retry: [0], quietMs: 0 }); await view.start(); inj.gemTail.setOnSent((x) => view.sent(x));
-    const found = [];
-    for (let turn = 1; turn <= sc.turns; turn++) {
+    const found = []; let curTurn = 0;
+    // 12-15 noStageAt: 그 턴의 단계 기록이 없는 경우(본 대화인지 애매한 요청 등) — 허브 기록 9ea472
+    if (sc.noStageAt) { const o = inj.gemTail.noteStages; inj.gemTail.noteStages = (k, st) => (curTurn === sc.noStageAt ? undefined : o(k, st)); }
+    for (let turn = 1; turn <= sc.turns; turn++) { curTurn = turn;
       chat.message.push({ role: "user", data: `내 말 ${turn}: 다음 장소로 가자고 말한다. 번호 ${turn}`, chatId: "u" + turn }); sc.before?.({ turn, chat, char, mods });
       await store.updateFolder("c", "t", (f) => { f.cursor = { at: Math.max(-1, chat.message.length - 2 - (sc.lag ?? 0)) }; f.people ??= {}; f.people["미나"] = { name: "미나", ctx: "always", records: Array.from({ length: sc.mem ?? 1 }, (_, k) => ({ id: "r" + k, at: 0, kind: "A", text: `미나는 ${k}번째 바다를 좋아하고 그곳에서 있었던 일을 자주 떠올린다`, imp: 3 })) }; f.scenes = Array.from({ length: Math.floor(chat.message.length / 4) }, (_, k) => ({ id: "s" + k, at: k * 4 + 3, sum: `장면 ${k} 요약`, facts: [], who: ["미나"] })); });
       const sys = [{ role: "system", content: sc.preset?.(turn) ?? para("프리셋", 1, 60) }, { role: "system", content: char.desc }];
@@ -43,6 +45,7 @@ export const CASES = {
   "모듈 정규식": { ...base, every: true, fitOff: true, mods: [{ id: "m1", name: "모듈1", regex: rxCut }], before: withStatus, rx: dropOld, want: "rxmod.*" },
   "프리셋 정규식": { ...base, every: true, fitOff: true, before: withStatus, rx: dropOld, want: "rxpreset.*" },
   "프리셋 글이 매 턴 바뀜": { ...base, every: true, fitOff: true, preset: (t) => `현재 시각은 ${t}시 ${t * 7}분이고 날씨는 맑다\n` + para("프리셋", 1, 60), want: "preset.edit" },
+  "프리셋 글이 바뀜(앞 턴 단계 기록 없음)": { ...base, fitOff: true, noStageAt: 7, preset: (t) => para("프리셋", 1, 60) + `\n${t >= 8 ? 900 : 800} words per response.`, want: "preset.*" },
   "프리셋 토글 켜짐": { ...base, fitOff: true, preset: (t) => para("프리셋", 1, 60) + (t >= 8 ? "\n" + para("추가 규칙", 1, 10) : ""), want: "preset.on" },
   "대화 뒤 프리셋 지침": { ...base, every: true, fitOff: true, post: () => [{ role: "user", content: para("출력 규칙", 1, 30) }], want: "preset.move" },
   "리스가 매 턴 자름(분석 밀림)": { turns: 16, at: 13, every: true, lag: 40, cut: (t) => (t >= 12 ? (t - 11) * 2 : 0), want: "cut.off", a: "late" },

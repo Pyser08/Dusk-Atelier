@@ -15,6 +15,7 @@ import { USER_DOC_CONTROL } from '../../engine/pot/user-doc.js';
 import { makeWikiId } from '../../engine/pot/wiki-schema.js';
 import { estimateWriterTokens } from './writer-batch.js';
 import { writerInputBudgetTokens } from '../../engine/pot/writer-input-budget.js';
+import { shrinkReferences } from '../../engine/pot/ref-fit.js';
 
 const THOROUGH_REFRESH_CONCURRENCY=3;
 const THOROUGH_REFRESH_RULES=Object.freeze({
@@ -127,11 +128,13 @@ async function generateThoroughPersonRefresh(controller,personId,options){
   const settings=effectiveRelationshipSettings(controller.settingsStore.snapshot()),scope=controller.wikiController.snapshot(),person=scope.documents[personId];
   const snapshot={scopeKey:refreshScope(scope),revision:scope.revision,settingsRevision:controller.revision(),options:selected};
   const bundle=await refreshReadSources(controller,settings,person,selected);if(!current())return controller.status();snapshot.sourceSignature=bundle.signature;
-  const requestRef='req:person_thorough_'+makeWikiId('run'),tasks=thoroughRefreshTasks({scope,person,options:selected,settings,sourceLibrary:controller.sourceLibrary,bundle,requestRef}),inputBudgetTokens=writerInputBudgetTokens(settings);
+  const requestRef='req:person_thorough_'+makeWikiId('run'),inputBudgetTokens=writerInputBudgetTokens(settings),build=()=>thoroughRefreshTasks({scope,person,options:selected,settings,sourceLibrary:controller.sourceLibrary,bundle,requestRef});let tasks=build(),trimmed=false;
+  // 12-15 위키 입력 예산(사용자 결정 '자주 걸리니 고치자'): 예전엔 넘으면 잘라 보내지 않고 멈췄다 → 하이파 기억·로어·옛 대화부터 줄여 맞춘다(인물 기록은 그대로). 검증도 줄인 같은 자료를 본다
+  for(let i=0;i<6;i++){const big=tasks.filter(task=>!task.skipReason).find(task=>task.estimatedTokens>inputBudgetTokens);if(!big||!bundle.references||!shrinkReferences(bundle.references,(big.estimatedTokens-inputBudgetTokens)*4*1.1+400))break;trimmed=true;tasks=build();}
   const writable=tasks.filter(task=>!task.skipReason),tooLarge=writable.find(task=>task.estimatedTokens>inputBudgetTokens);
-  controller.usage={...bundle.usage,estimatedTokens:writable.reduce((sum,task)=>sum+task.estimatedTokens,0),maxPromptTokens:Math.max(0,...writable.map(task=>task.estimatedTokens)),inputBudgetTokens,modelCalls:writable.length};
+  controller.usage={...bundle.usage,estimatedTokens:writable.reduce((sum,task)=>sum+task.estimatedTokens,0),maxPromptTokens:Math.max(0,...writable.map(task=>task.estimatedTokens)),inputBudgetTokens,modelCalls:writable.length,...(trimmed?{budgetTrimmed:true}:{})};
   controller.progress={total:tasks.length,items:tasks.map(task=>({label:task.label,state:'pending',reason:''}))};controller.emit();
-  refreshAssert(!tooLarge,`${tooLarge?.label||'선택 구역'}의 참고 자료가 입력 예산을 넘습니다(약 ${tooLarge?.estimatedTokens.toLocaleString()||0} / ${inputBudgetTokens.toLocaleString()}토큰). 참고 범위나 Writer 입력 예산을 조절해주세요. 자료를 임의로 잘라 보내지 않았습니다.`);
+  refreshAssert(!tooLarge,`${tooLarge?.label||'선택 구역'}의 참고 자료가 입력 예산을 넘습니다(약 ${tooLarge?.estimatedTokens.toLocaleString()||0} / ${inputBudgetTokens.toLocaleString()}토큰). 참고 자료를 줄여도 넘어요 — 인물 기록이 너무 길면 문서를 정리하거나 Writer 입력 예산을 올려 주세요.`);
   const fresh=await controller.fresh(snapshot);if(!current())return controller.status();refreshAssert(fresh,'자료 준비 중 채팅·인물정보·설정이 바뀌었습니다.');
   const stage=settings.models.stages.writer,preset=stage.mode==='dedicated'?stage.preset:settings.models.shared,traceScope={...controller.wikiController.status().scope,turnNumber:bundle.source.turnNumber};
   const onState=(index,state,reason='')=>{if(!current())return;controller.progress.items[index]={...controller.progress.items[index],state,reason};controller.emit();};

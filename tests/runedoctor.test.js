@@ -72,3 +72,14 @@ test("12-10 신고 #147: 앞부분이 이어졌는데 캐시 0이면 '업체 쪽
   } finally { globalThis.__duskCacheDiag = keep; }
   const sys = doctorMessages("요약", { focus: "cache" })[0].content; assert.match(sys, /판정이 model/); assert.match(sys, /sure를 high로 하지 마/);
 });
+
+// 12-15 신고 #202: 캐릭터·채팅에 연결돼 켜진 모듈을 '전체'만 끄는 제안은 받지 않는다(그대로 켜져 있다)
+import { checkAction as checkAction1215 } from "../src/engine/runedoctor.js";
+test("바인딩으로도 켜진 모듈은 한 범위만 끄는 제안을 막는다", () => {
+  const refs = { M1: { kind: "module", moduleId: "m", on: ["global", "character"] }, M2: { kind: "module", moduleId: "n", on: ["global"] } };
+  assert.equal(checkAction1215({ type: "module", id: "M1", op: "off", scope: "global" }, refs).ok, false);
+  assert.match(checkAction1215({ type: "module", id: "M1", op: "off", scope: "global" }, refs).why, /캐릭터 연결/);
+  assert.equal(checkAction1215({ type: "module", id: "M2", op: "off", scope: "chat" }, refs).ok, false, "켜져 있지 않은 범위");
+  assert.equal(checkAction1215({ type: "module", id: "M2", op: "off", scope: "global" }, refs).ok, true);
+  assert.equal(checkAction1215({ type: "module", id: "M1", op: "on", scope: "chat" }, refs).ok, true, "켜기는 그대로");
+});

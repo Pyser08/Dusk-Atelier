@@ -302,3 +302,30 @@ test("12-14 기억을 끈 채팅: 이번 턴에 옮길 글이 없어도 지난 �
   assert.ok(b.join("\n").includes("항구 도시"), "끼워 둔 글이 빠지지 않는다"); assert.ok(prefixOf(a, b) >= a.length - 3, `${prefixOf(a, b)}/${a.length}`); assert.ok(prefixOf(b, c) >= b.length - 3, `${prefixOf(b, c)}/${b.length}`);
   const r = req(3, []), L2 = createLedger(); assert.equal(appendLedger(r, L2).messages, r, "끼운 글이 없으면 원래 요청 그대로");
 });
+
+// 12-15 허브 깨짐 기록(쌓인 기억 글이 한도를 넘음 11건, 4턴째부터): 로어북·인물 설명이 턴마다 3~6만 자씩 새로 옮겨 오는 큰 요청
+test("큰 요청은 쌓인 글 한도를 요청 크기만큼(최대 3배) 넓혀 새로 시작이 드물다, 작은 요청은 그대로", () => {
+  const big = "옛 대화 ".repeat(30000), fresh = (t) => `[M]\n- 새로 옮긴 설정 ${t}: ` + `가${t}`.repeat(15000);   // 요청 본문 약 15만 자, 턴마다 새 글 약 4.5만 자
+  const run = (pad, turns) => { const L = createLedger(), resets = []; for (let t = 3; t < 3 + turns; t++) { const r = req(t, [fresh(t)]); r[0] = S("메인" + pad); if (appendLedger(r, L).reset) resets.push(t - 2); } return resets; };
+  const wide = run(big, 12), small = run("", 12);
+  assert.ok(small[0] <= 4, `작은 요청은 예전처럼 일찍 새로 시작 (${small})`);
+  assert.ok(wide.length && wide[0] >= 5 && wide.length < small.length, `큰 요청은 덜 자주 (${wide} / ${small})`);
+});
+
+// 12-15 허브 기록 #340: 같은 턴을 다시 보낼 때 숫자만 바뀐 이 턴 블럭은 보낸 그대로
+test("같은 턴을 다시 보낼 때 숫자만 다르면 이 턴 블럭은 그대로, 글이 다르면 새로", () => {
+  const L = createLedger(); appendLedger(req(3, ["[M]\n- 기억A"]), L);
+  const a = flat(appendLedger(req(4, ["[M]\n- 기억A\n- 오늘 3번째 만남, 14시"]), L).messages);
+  const b = flat(appendLedger(req(4, ["[M]\n- 기억A\n- 오늘 4번째 만남, 15시"]), L).messages);
+  assert.deepEqual(b, a, "숫자만 바뀐 다시 보내기는 같은 요청");
+  const c = flat(appendLedger(req(4, ["[M]\n- 기억A\n- 오늘 새 사람을 만남"]), L).messages);
+  assert.ok(c.some((x) => x.includes("새 사람")), "글이 바뀌면 새 블럭");
+});
+// 12-15 허브 기록 #334: 큰 요청은 로어북 칸 한도도 넓다
+test("로어북 칸 한도도 요청 크기에 맞춰 넓힌다(작은 요청은 그대로 20만 자)", () => {
+  const run = (pad) => { const L = createLedger(); appendLedger(req(3, ["[M]\n- 기억"]), L); appendLedger(req(4, ["[M]\n- 기억"]), L);
+    L.cells.set("u3", [{ role: "assistant", content: "프리필 " + "가".repeat(250000) }]);   // 지난 턴 프리필이 25만 자 쌓인 상태
+    const r = req(5, ["[M]\n- 기억"]); r[0] = S("메인" + pad); return appendLedger(r, L).reset; };
+  assert.equal(run(""), true, "작은 요청은 예전처럼 20만 자에서 새로 시작");
+  assert.equal(run("옛 대화 ".repeat(40000)), false, "요청이 16만 자면 한도가 48만 자");
+});

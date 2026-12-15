@@ -1,7 +1,46 @@
-## [미배포 · ProtLink+ 0.1.8 · 본체 채팅 메뉴 정리] 12-15 브랜치 feat/menu-realm (fix/cache-long-chat 32011e1d에서 분기)
+## [v2.4.45 · ProtLink+ 0.1.8] 12-15 브랜치 feat/menu-realm (fix/cache-long-chat 32011e1d에서 분기, main v2.4.44 합침) · 본체 채팅 메뉴 정리 · 릴름 연결·찾아보기
 - **ProtLink+ 릴름 연결**(data/realmlink.js): realm.risuai.net/character/{id}·?realm=id 주소를 Proton share 모양으로 감싼다. 정보 sv.risuai.xyz/hub/info/{id}, 받기 realm …/api/v1/download/dynamic/{id}(리스 본체와 같은 주소). 가상 파일 하나, uid에 바뀜 표시(date·img·name·desc·type 해시) → 바뀌면 changed. 옛 JSON 카드는 .json + risuRealmImportId. 확인은 기존대로 시작 6초 뒤 한 번.
+- **릴름 봇 찾아보기**(ProtLink+ 화면 버튼, ui realmFinderDialog): 연결 안 된 봇마다 /realm 검색(이름, nsfw 포함)으로 후보 5개(같은 이름 2·비슷 1·제작자 같음 +1), 사용자가 골라 연결·지금 받기·주소 직접 넣기. charx로 받은 봇엔 릴름 번호가 안 남고(실제 파일 확인), 아이콘도 릴름은 JPEG로 바꿔 올려 해시가 안 맞음 → 이름 검색뿐. **자동**: 시작할 때 extentions.risuRealmImportId(옛 JSON 방식)만 묻지 않고 연결(최대 20, dusk.protlink.realmAuto.v1에 기록해 지워도 다시 안 붙임). 업데이트 적용은 언제나 업데이트 창에서 사용자가.
 - **채팅 메뉴 정리(본체, 사용자 지시로 애드온에서 옮김)**(data/menuorder.js·engine/menuorder.js·ui/screens/menuorder.js, 설정 → 로어북 · 채팅 메뉴 → ‘채팅 메뉴 순서·숨기기’): 키 dusk.ui.menuOrder.v1. 그 창을 한 번 연 사람(used)만 작동 — 안 쓰는 사람에게 mainDom 허락 창을 안 띄우려고. 리스 ☰ 입력창 메뉴(.risu-chat-menu)가 열리면 항목 글로 알아보고 CSS order·display:none. 설정에 없는 새 항목은 맨 뒤. 설정이 있을 때만 적용 전 0.5초 투명. 250ms 폴링(한 번에 querySelector 1회).
 - 남은 일: [ ] 실기기 확인(메뉴 깜빡임·모바일 fixedChatTextarea) [ ] /hub/info의 date가 업데이트 때 바뀌는지 실제 업데이트된 카드로 확인 못 함(설명·이미지 변화로도 잡음) [ ] HandOff/README.md 브랜치 표(main) 갱신·push 안 함
+## [장기기억 1.4.18~1.4.19 · 캐싱 0.1.15~0.1.16] 12-15 보낸 글 유지 미루기 · 캐시 토글 정리(사용자 결정)
+- 0.1.15: 자동 맞춤이면 sendguard batch = 무한(식은 턴까지 지난번 모양 유지, 허브 #344). COLD_RESET_MS 10분 시도는 되돌림(12-10 결정·15~30분 쉰 턴 캐시 28.7% 실측).
+- 0.1.16: '바뀐 줄만(시험)' 토글 없앰(cellDiffOn 늘 false, engine/celldiff.js는 남음). 토글 연동(guidesui linkCache·data-ckey): 자동 맞춤 켬 → 캐시 맞춤·이어붙이기·학습식 유동 지침·내 말 뒤 바뀌는 글 앞으로 켬 / 그중 하나 끔 → 자동 맞춤 끔. 시험 tests/e2e/run-cache-toggles.mjs(PW_DIR·PW_EXE·ESB).
+- 모의(토글 켠 188가지·3,551턴): 깨진 62(자르기 42·system 앞으로 모으는 연결 8·그 밖 12). 어쩔 수 없는 것 빼면 12턴(0.34%).
+
+## [v2.4.44 · 장기기억 1.4.17 · 캐싱 0.1.14] 12-15 자동 맞춤 2차 · 자르기 20% · 식은 턴 미리 자르기 (사용자 결정, 기준은 Gemini 4)
+- 자동 맞춤 2차(autofit.js): 줄 단위로도 '이미 있는 글' 판정(LP·LC·LT), 대신한 옛 글은 사라짐으로 다시 안 알림(w:), burst는 앞에 남는 옛 글(stale)로만, 바뀐 중간 크기 내 말 뒤 칸(4천~4만 자, 감싸개 아님)은 지난 것을 그 자리에(keepPostOf, carry), 쌓임 한도 = 요청 크기(AF_SHARE 1).
+- appendLedger staticRun(자동 맞춤 켜면 1): 고정 지침을 첫 턴부터 앞으로. 모의(AF=1 LP=1, 토글 켠 188가지, tools/sim/count-on.py): 142 → 84 → 62. 남은 것: 자르기 42(원리상), system 앞으로 모으는 연결 8(실제는 자동 맞춤 꺼짐), 그 밖 12.
+- historytrim CUT_KEEP 0.3 → 0.2, CUT_EARLY 0.7(7분 넘게 쉰 턴 = memoryinject lastReqAt·EARLY_CUT_MS). 기능 이름 '옛 대화 자르기'.
+- 허브 실측: Gemini 4 캐시는 3~5분부터 줄고 7분 넘으면 0, 턴 간격 중간값 3.3분, 7분 넘게 쉰 턴 16%.
+- 시도했다 되돌린 것: 지난 요청 전체(큰 고정 뒤 칸까지) 고정 → 매 턴 크게 쌓여 2턴마다 새로 시작 / 앞으로 옮겨 간 뒤 칸을 내 말 뒤로 되돌리기 → 매 턴 다른 맞춤과 싸움 / 자동 맞춤 때 fixedFront 끄기 → post161 매 턴 깨짐.
+- 다음 후보: 자동 맞춤이 켜져 있으면 '보낸 글 유지' 20개 한꺼번에 내보내기(#344) 끄기 · 허브 append.af로 실사용 효과 확인 후 기본 켬.
+
+## [장기기억 1.4.16 · 캐싱 0.1.13] 12-15 자동 맞춤(시험) — 사용자 결정: Jevcache는 참고만(따라 하지 말 것), 외부 모델 없이
+- engine/autofit.js: 직전 요청의 지난 내 말까지 글자 그대로 고정, 칸 짝 맞추기(LCS) → 짝 없는 칸을 덩어리(태그·제목 아래·문단)로 비교 → 새·바뀐 덩어리는 이번 내 말 앞 '[Dusk · prompt updates' 칸(Updated/Added/No longer applies), 이미 보낸 것은 다시 안 보냄. 사용자 결정: 옛 글+새 글 모두 허용, 사라진 글은 '이제 적용 안 됨'(Dusk 칸은 알리지 않음).
+- 새로 시작: 첫 턴·캐시 식음(COLD_RESET_MS)·맨 앞 대화 말 바뀜·한 번에 고정 영역의 절반 넘게 바뀜(burst)·쌓인 바뀐 글 > max(3만 자, 요청의 25%). 중간 대화를 고치거나 지우면 그 말 앞까지만 고정(partial, 보낸 업데이트 칸 유지).
+- gemtail afStep(apply·track 마지막), 설정 inject.autoFit(기본 꺼짐, 캐시 설정 줄 autoFitRow), 진단 append.af, OpenRouter·Copilot(st.router·st.host)는 건너뜀. 새로고침 대비 원래와 다르게 보낼 때만 dusk-autofit-v1에 저장(최근 3채팅·50만 자).
+- 모의(AF=1 node tools/sim/cache-pipeline.mjs): 195가지 깨진 턴 244 → 183, 나빠진 것 2(sys164h·somak162h — 시뮬은 연결 정보를 안 넘겨 hoist에서도 켜짐, 실제는 건너뜀). 시험 tests/autofit-1215.test.js.
+- 남은 일: [ ] 허브 기록 append.af로 실기기 효과 확인 → 기본 켬 결정 [ ] 깨짐 원인 판정이 autofit 칸을 알게 [ ] #202 다시 그려짐 원인 [ ] #203 실기기 [ ] #344 보낸 글 유지 BATCH 규칙
+
+## [장기기억 1.4.14 · 캐싱 0.1.11] 12-15 원인 없음 기록
+- 허브 기록 원인 없음 14건 중 9ea472(8건): 앞 요청 단계 기록(stages P)이 없어 textCause가 null. 본 대화인지 애매한 요청(unsure)은 noteStages 전에 돌아가고, 앱 재시작 뒤에도 없다. 그 사용자는 대화 앞 칸들이 Gemini 본문에서 한 user 칸(8.7만~11만 자)으로 합쳐져 나가고 맨 위 프리셋 줄이 바뀐다(800→900 words).
+- breakcause textCause: P가 없으면 빈 앞 단계로 보고(stageHit 한쪽 판정: 새 줄이 이번 리스 요청에 있으면 리스, 사라진 줄이 이번 리스 요청에 없으면 리스). 모의 '프리셋 글이 바뀜(앞 턴 단계 기록 없음)'(sim noStageAt): null → preset.edit.
+- 안쨩: 사용자 판단으로 원인 아님(대부분 모니터링용).
+
+## [v2.4.42 · 장기기억 1.4.13 · 캐싱 0.1.10] 12-15 허브 깨짐 기록 #101~#268 · 위키 입력 예산 · 신고 #191·#197·#198·#200
+- **기록 분석**(#101~#268, 1.4.12+0.1.9): 안쨩 설치자 18명이 기록 35%·원인 없음 14건 중 11건. 장부 리셋 22건('쌓인 기억 글이 한도를 넘음' 11·'첫 대화가 바뀜' 11), 서버 쪽 0% 32건, first·ok 21건. 다음 검토는 #269부터.
+- **장부 한도**(appendledger cap): 한도 = clamp(요청 원래 글자 수, maxChars, maxChars×3). 로어북·인물 설명을 '§2 prompt note moved here'로 옮겨 오는 채팅은 한 턴 새 글이 3~6만 자(기록 #117 한 블럭 58,144자)라 4턴째 리셋했다. 20턴 모의: 15만 자 요청 8번→4번, 30만 자 2번. 작은 요청은 그대로. 시험 appendledger '큰 요청은…'.
+- **깨진 순간 정보**: cacheview noteBreak가 vd first·ok는 안 보냄.
+- **#198**(memoryinject heldOnly): 기억 만들기 시간 초과 + 다시 쓸 블록 없음이면 예전엔 옛 대화 전부(기록 tr.skip=timeout) → 저장된 경계와 줄거리 블록이 있으면 경계 그대로 자름. 줄거리가 없으면 12-13 결정대로 전부 보냄. 시험 cachefix-1213 마지막.
+- **b84102**(기록 9건): 장부 한도 리셋(#139, 8턴)과 30% 자르기 경계 이동(#141, 9턴)이 연달아 → 한도 수정으로 겹침이 줄 것. 남은 깨짐은 프리셋 칸 s466 이동 등.
+- **위키 입력 예산**(engine/pot/ref-fit.js): 항목·수치 AI 작성, 구역별 다시 쓰기가 넘으면 멈추던 것 → 하이파 기억 → 로어 → 오래된 대화 → 최근 대화 앞부분 순으로 줄임. 인물 기록·현재 항목은 그대로, 검증도 줄인 같은 자료. 자동 기록(writer-batch)은 원래 줄임. JSON 복구·문서 하나가 예산보다 큰 경우는 그대로 실패. 시험 ref-fit-1215.
+- **#197**(gemtail strayUsage): 데스크톱 앱이 스트리밍 응답을 0번 칸에 적어 메인 응답이 옆 보조 요청 칸으로 밀림 → 메인 칸이 Gemini 호출인데 토큰이 없으면 앞뒤 3칸 안 Gemini 아닌 요청 칸의 Gemini 모양 응답이 하나뿐일 때 그것. 시험 stray-usage-197.
+- **#200**(main.js): pluginStorage.getItem 'storage index' 오류를 전역으로 두 번 더 읽음.
+- **#191·#201**(user-identity fullNameAliases): 설명의 이름 칸·두 번 넘게 나온 '성 이름' 짝을 페르소나 별칭으로.
+- **#201 페르소나와 합치기**(사용자 결정 '만들어보자'): engine/personamerge.js mergeIntoPersona/undoPersonaMerge. 기록 → {{user}}(없으면 그 인물을 {{user}}로), 이름 → folder.userAliases, 관계·감정 이름 → {{user}}, 위키 문서 삭제 + 다른 문서 targetRefs → actor:user(links는 뺌, NPC 감정 칸·이미 나를 향한 같은 칸은 뺌), 끝에 normalizeWikiScope로 검증. 되돌리기는 mergeBackups kind:'persona'. 버튼: 인물 메뉴·관계도. 위키 Writer는 globalThis.__duskUserAliases(memoryturn이 둠)로 '나의 다른 이름'을 user_actor 별칭에 더한다(user-identity withLearnedAliases). 성인 기록(life.p[문서id])은 옮기지 않음. 화면은 실기기 미확인.
+- 안쨩: 사용자 판단 — 대부분 모니터링용으로 캐싱은 끄고 씀 → 안쨩이 원인이라는 근거 아님, 안내 안 함. 원인 없음 11건은 다시 볼 것(9ea472: 모든 칸이 dusk 표시, prevOut 없음, 매 턴 대화 1번째에서 깨짐).
+- 남은 일: [ ] #194 페르소나 문서 설명 [ ] #190·#193 실기기 확인 [ ] #192·#199 원인 모름 [ ] #195·#196 유미 프록시는 리스 기록에 안 남음(답장만) [ ] 안쨩 감지 안내(요청 안 함)
 
 ## [v2.4.41 · 장기기억 1.4.12 · 캐싱 0.1.9] 12-14 신고 #193 · 위키 역할 user · 짧은 채팅 자르기 · 지우기 확인 창
 - **#193**(appendledger keepWide): 아르곤 삽화 모듈이 마지막 내 말 끝에 긴 지침을 붙임 + 프리셋이 내 말 앞뒤에 assistant 칸을 둠 → 합쳐서 2,050토큰을 넘어 매 턴 0. 넘칠 때(WIDE_TOK 1,950)만 그 칸까지 기억한다. 고정 지침을 배우는 첫 몇 턴은 쌓지 않는다. 모의: 깨진 턴 23 → 3(24턴), 비용 약 -72%(캐시 10% 값). 실기기 미확인.
