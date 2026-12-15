@@ -326,12 +326,15 @@ function keepPost(L, cur, out, luMsg, plain = true) {
   // 매 턴 같은 칸이면 기억하지 않는다(시뮬 30턴: 같은 지침을 매 턴 대화 기록에 쌓으면 캐시가 걸려도 비용 +6%) — 바뀌는 칸만(비용 -68%, 캐시 1→28턴)
   if (pre) { const sig = pre.filter((c) => c.role === "user").map((c) => c.content).join("\u0000"), prev = L.turn?.postSig ?? null;   // 비교 값은 아래 예전 방식(user 칸만)과 같은 모양
     if (L.turn) L.turn.postSigNow = sig; L.postSig = sig;
-    if (estTok(sig) >= POST_MIN_TOK && prev !== sig) L.post.set(cur, pre); else L.post.delete(cur); return; }
+    if (L.postAll || (estTok(sig) >= POST_MIN_TOK && prev !== sig)) L.post.set(cur, pre); else L.post.delete(cur); return; }
+  // 12-16 배운 채팅(postAll): 끝에 붙는 assistant 프리필('No harms detected…'·<prewriting>)도 다음 턴엔 실제 답으로 바뀌어 깨졌다 → 내 말 뒤 칸을 역할 그대로 통째로 기억
+  if (L.postAll) { const all = out.slice(u + 1).filter((m) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string" && m.content.trim() && !isChat(m) && !isTail(m) && !isBlock(m));
+    if (all.some((m) => m.role === "assistant")) { const sig = all.map((c) => c.content).join("\u0000"); if (L.turn) L.turn.postSigNow = sig; L.postSig = sig; L.post.set(cur, all.map((m) => ({ ...copyCell(m), pre: true }))); return; } }
   const cells = out.slice(u + 1).filter((m) => m?.role === "user" && typeof m.content === "string" && m.content.trim() && !isChat(m) && !isTail(m) && !isBlock(m) && !tagCell(m) && !(WRAP.test(m.content) && !selfWrapped(m.content))).map(copyCell);
   // 작거나(봐주는 끝 안) 매 턴 같은(고정 지침 → 대화 앞으로 옮김) 칸은 필요 없다 — 기억하면 같은 글이 대화 기록에 매 턴 쌓인다
   const sig = cells.map((c) => c.content).join("\u0000"), prev = L.turn?.postSig ?? null;
   if (L.turn) L.turn.postSigNow = sig; L.postSig = sig;   // 장부를 새로 시작하거나(turn 비움) 새로고침해도 지난 턴 값으로 비교
-  const need = cells.length && estTok(sig) >= POST_MIN_TOK && prev !== sig;   // 처음 본 턴도(다음 턴에 바로 필요)
+  const need = cells.length && (L.postAll || (estTok(sig) >= POST_MIN_TOK && prev !== sig));   // postAll: 이 채팅은 작은 꼬리에도 깨졌음(배운 값)   // 처음 본 턴도(다음 턴에 바로 필요)
   if (need) L.post.set(cur, cells); else L.post.delete(cur);
 }
 // 신고 #193(12-14): 내 말 앞뒤에 대화가 아닌 assistant 칸(확인 상자·프리필)이 있는 프리셋은 위 keepCells·keepPost가 그 칸에서 멈춘다. 평소엔 남는 글이 봐주는 끝(약 2천 토큰) 안이라 괜찮지만,
@@ -352,13 +355,32 @@ function keepWide(L, cur, out, endMsg, luMsg, block) {
   return true;
 }
 // 새로고침 대비(12-01): 채팅별로 저장했다 되살린다. 모양이 이상하면 null(→ 새로 시작)
-export const ledgerToJSON = (L) => ({ v: 1, first: L.first, firstT: L.firstT ?? null, order: [...L.order], blocks: [...L.blocks], maxChars: L.maxChars, statics: [...(L.statics ?? [])], byText: [...(L.byText ?? [])], cells: [...(L.cells ?? new Map())], after: L.after ?? null, turn: L.turn ?? null, runs: [...(L.runs ?? new Map())], moved: [...(L.moved ?? [])], demote: L.demote ?? 0, post: [...(L.post ?? new Map())], postSig: L.postSig ?? null });
+export const ledgerToJSON = (L) => ({ v: 1, first: L.first, firstT: L.firstT ?? null, order: [...L.order], blocks: [...L.blocks], maxChars: L.maxChars, statics: [...(L.statics ?? [])], byText: [...(L.byText ?? [])], cells: [...(L.cells ?? new Map())], after: L.after ?? null, turn: L.turn ?? null, runs: [...(L.runs ?? new Map())], moved: [...(L.moved ?? [])], demote: L.demote ?? 0, post: [...(L.post ?? new Map())], postSig: L.postSig ?? null, postAll: !!L.postAll });
 export function ledgerFromJSON(j) {
   if (!j || j.v !== 1 || !Array.isArray(j.order) || !Array.isArray(j.blocks)) return null;
   const ok = (a) => Array.isArray(a) && a.length === 2 && typeof a[0] === "string" && typeof a[1] === "string";
   if (!j.blocks.every(ok) || !j.order.every((k) => typeof k === "string")) return null;
   return { first: typeof j.first === "string" ? j.first : null, firstT: typeof j.firstT === "string" ? j.firstT : null, byText: new Map((Array.isArray(j.byText) ? j.byText : []).filter(ok)), order: j.order, blocks: new Map(j.blocks), maxChars: Number(j.maxChars) > 0 ? Number(j.maxChars) : 90000, statics: new Set((j.statics ?? []).filter((s) => typeof s === "string")), cells: new Map((Array.isArray(j.cells) ? j.cells : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Array.isArray(x[1]) && x[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string"))) , after: Array.isArray(j.after) ? j.after.filter((x) => typeof x === "string") : null, turn: j.turn && typeof j.turn.key === "string" && Array.isArray(j.turn.statics) ? { key: j.turn.key, statics: j.turn.statics.filter((x) => typeof x === "string"), after: Array.isArray(j.turn.after) ? j.turn.after.filter((x) => typeof x === "string") : null, runs: (Array.isArray(j.turn.runs) ? j.turn.runs : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isFinite(x[1])), moved: Array.isArray(j.turn.moved) ? j.turn.moved.filter((x) => typeof x === "string") : j.turn.statics.filter((x) => typeof x === "string"), demote: Number(j.turn.demote) || 0, first: j.turn.first === true } : null,
-    postSig: typeof j.postSig === "string" ? j.postSig : null,
+    postSig: typeof j.postSig === "string" ? j.postSig : null, postAll: j.postAll === true,
     post: new Map((Array.isArray(j.post) ? j.post : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Array.isArray(x[1]) && x[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string"))),
     ...(Array.isArray(j.runs) ? { runs: new Map(j.runs.filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isFinite(x[1]))), moved: new Set((Array.isArray(j.moved) ? j.moved : []).filter((x) => typeof x === "string")), demote: Number(j.demote) || 0 } : {}) };
+}
+
+// 12-16 허브 깨짐 글(제공자 쪽으로 분류된 63건 중 23건): Gemini는 이어진 user 칸을 하나로 합친다 → 지난 턴 '내 말' 칸 끝에 붙어 있던 프리셋 꼬리(95~215자)가
+// 다음 턴엔 새 내 말 뒤로 가서, 직전 요청의 마지막 칸이 끝만 줄고 바로 새 응답(model)이 이어졌다. 끝 2,050토큰은 봐준다고 보고 작은 꼬리는 다시 안 넣었는데 실제로는 깨졌다.
+// textDetail 결과로 그 모양인지 본다(was·now 첫 칸 이름이 같고, 줄었고, 줄어든 만큼이 작고, now에선 바로 model·assistant 칸이 이어짐)
+export const TAIL_CUT_MAX = 3000;
+export function tailCut(t) {
+  const hd = /^⟦([^⟧]*?) · (\d+)자⟧/, a = String(t?.was ?? "").match(hd), b = String(t?.now ?? "").match(hd);
+  if (!a || !b || a[1] !== b[1]) return 0;
+  const d = Number(a[2]) - Number(b[2]); if (d <= 0 || d > TAIL_CUT_MAX) return 0;
+  return /^\s*⟦[^⟧]*(model|assistant)/.test(String(t.now).slice(b[0].length)) ? d : 0;   // 갈라진 자리 뒤 글이 없고 바로 응답 칸
+}
+
+// 12-16 더 넓게: 깨진 자리가 직전 요청의 '마지막 칸'이고 이번 요청 같은 칸이 그 글로 시작하지 않으면(꼬리가 빠짐·끝 프리필이 실제 답으로 바뀜) 줄어든/바뀐 글자 수. a·b는 parseRequest 결과
+export function lastSegBreak(a, b) {
+  const A = a?.segs, B = b?.segs; if (!A?.length || !B?.length) return 0;
+  let k = 0; while (k < A.length && k < B.length && A[k].k === B[k].k && A[k].t === B[k].t) k++;
+  if (k !== A.length - 1 || k >= B.length || B[k].t.startsWith(A[k].t)) return 0;
+  return A[k].t.length;
 }

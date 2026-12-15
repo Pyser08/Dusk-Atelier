@@ -4,6 +4,7 @@
 // 30% 넘게 줄어든 AI 응답(큰 상태창 등을 떼는 정규식)도 되돌린다(사용자 결정 12-13). keepsent·revive의 30% 기준은 원문을 안 보고 글 모양만으로 가리던 때의 것이고, 여기선 원문이 그대로인지 확인한다
 // 되돌린 글이 BATCH개 모이면 한꺼번에 지금 글로 보낸다(revive와 같은 규칙, 사용자 결정 12-12). 장기기억 애드온 전용(data/)
 import { BATCH } from "../engine/revive.js";
+import { digitsOnly } from "../engine/keepsent.js";
 export const NEW_MAX = 2;
 const hash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return `${t.length}:${h >>> 0}`; };
 const isCell = (m) => (m?.role === "user" || m?.role === "assistant") && typeof m.memo === "string" && m.memo !== "" && typeof m.content === "string";
@@ -17,7 +18,10 @@ export function guardSend(messages, chat, G, { pass = false, batch = BATCH } = {
   const raws = rawsOf(chat), users = list.filter((m) => isCell(m) && m.role === "user"), skip = new Set(users.slice(-2).map((m) => m.memo)), hit = new Map();
   for (const m of list) { if (!isCell(m) || skip.has(m.memo)) continue; const p = G.last.get(m.memo), r = raws.get(m.memo); if (p && r && p.r === r && p.role === m.role && p.c !== m.content) hit.set(m.memo, p.c); }
   if (!hit.size) return none();
-  if ([...hit.keys()].filter((k) => !G.held.has(k)).length > NEW_MAX) return none();
+  // 12-16 (캐시 사용자 쪽 B): 숫자만 바뀐 칸(옛 메시지의 시간·카운터 표시)은 한 턴에 여러 개가 한꺼번에 바뀌는 게 보통이라 NEW_MAX에 세지 않는다.
+  //   NEW_MAX는 이름 바꾸기·토글처럼 일부러 바꾼 걸 존중하려는 것 — 숫자만 바뀐 건 그런 경우가 아니다.
+  const cur = new Map(list.filter(isCell).map((m) => [m.memo, m.content]));
+  if ([...hit.keys()].filter((k) => !G.held.has(k) && !digitsOnly(hit.get(k), cur.get(k), { runs: 6 })).length > NEW_MAX) return none();
   if (hit.size >= batch) return none(hit.size);
   G.held = new Set(hit.keys());
   return { messages: list.map((m) => (isCell(m) && hit.has(m.memo) ? { ...m, content: hit.get(m.memo) } : m)), n: hit.size, drop: 0 };

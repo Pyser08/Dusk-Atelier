@@ -17,15 +17,27 @@ export function dropOnly(s, h, { max = DROP_MAX, runs = DROP_RUNS } = {}) {
   return true;
 }
 
+// 12-16 (캐시 사용자 쪽 B): 지난 메시지 안의 숫자만 바뀐 글(봇 Lua·정규식이 옛 메시지의 표시값·시간·카운터를 매 턴 고침).
+// 깨짐 기록 12-14~16에서 사용자 쪽 손실의 약 20%. 숫자 덩어리 수가 같고 숫자 아닌 글자가 모두 같으며, 바뀐 숫자 덩어리가 몇 개 안 될 때만.
+export const DIGIT_RUNS = 4;
+export function digitsOnly(s, h, { runs = DIGIT_RUNS } = {}) {
+  s = String(s ?? ""); h = String(h ?? "");
+  if (s === h || !s || !h) return false;
+  const re = /\d+(?:[.,]\d+)*/g, a = s.match(re) ?? [], b = h.match(re) ?? [];
+  if (a.length !== b.length || !a.length || s.replace(re, "#") !== h.replace(re, "#")) return false;
+  let diff = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i] && ++diff > runs) return false;
+  return diff > 0;
+}
+
 // sent: Map(memo → 보낸 글)
-export function keepSent(messages, sent, { recent = Infinity } = {}) {   // 12-01: 한 번 되살린 응답은 계속(최근 6개로 묶었더니 밀려난 턴에 다시 깨짐)
+export function keepSent(messages, sent, { recent = Infinity, digits = true } = {}) {   // 12-01: 한 번 되살린 응답은 계속(최근 6개로 묶었더니 밀려난 턴에 다시 깨짐)
   const list = Array.isArray(messages) ? messages : [];
   if (!sent?.size) return { messages: list, kept: 0 };
   const idx = list.map((m, i) => (isChat(m) ? i : -1)).filter((i) => i >= 0).slice(-recent), pick = new Set(idx);
   let kept = 0; const keys = [];
   const out = list.map((m, i) => {
     if (!pick.has(i)) return m;
-    const s = sent.get(m.memo); if (s == null || s === m.content || !dropOnly(s, m.content)) return m;
+    const s = sent.get(m.memo); if (s == null || s === m.content || !(dropOnly(s, m.content) || (digits && digitsOnly(s, m.content)))) return m;
     kept++; keys.push(m.memo); return { ...m, content: s };
   });
   return { messages: kept ? out : list, kept, keys };
