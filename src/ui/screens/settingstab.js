@@ -14,6 +14,7 @@ import { renderUpdateSettings } from './updsettings.js';
 import { CACHE_STATS_TEXT, showCachePreview, BREAK_TEXT, showBreakPreview } from './cacheconsent.js';
 import { openAbout } from './about.js';
 import { openBugReport } from './bugreport.js';
+import { openMenuOrder } from './menuorder.js';
 import { loadMemoryButtonOn } from '../../data/memorybuttonkey.js';
 import { createCellar, loadCellarEnabled, saveCellarEnabled, loadCellarUrl, saveCellarUrl, CELLAR_DEFAULT_URL } from '../../data/cellar.js';
 import { createCellarBackups } from '../../data/cellarbackup.js';
@@ -142,6 +143,7 @@ export async function renderSettingsTab(ctx, { reuse = false } = {}) {
         valRow("채팅 메뉴의 빠른 설정", "입력창 옆 메뉴에 공정한 전개·유저 편향·주사위 결과 표시", [["on", "보임"], ["off", "숨김"]], chatQuickOn ? "on" : "off", async (v) => {
           try { await ctx.chatMenu?.setOn(v === "on"); if (advData) advData[2] = v === "on"; ctx.toast(v === "on" ? "채팅 메뉴에 빠른 설정을 보여요" : "채팅 메뉴의 빠른 설정을 숨겼어요"); } catch (e) { fail(e); }
         }, "rb-set-chatquick"),
+        ...(ctx.menuOrder ? [linkRow("채팅 메뉴 순서·숨기기", "입력창 ☰ 메뉴 항목을 옮기거나 숨겨요(리스·플러그인 항목 모두)", () => openMenuOrder(ctx, ctx.menuOrder), "rb-set-menuorder")] : []),
         saved),
       card("정리 · 기록",
         linkRow("기록 · 되돌리기", `편집·삭제 전 상태 보기${ctx.state.histCount ? ` · ${ctx.state.histCount}개` : ""}`, () => ctx.go("settings", "history"), "rb-set-backups"),

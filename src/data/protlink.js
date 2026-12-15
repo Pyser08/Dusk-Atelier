@@ -3,9 +3,12 @@
 // 기본 켜짐, 키 dusk.protlink.on. 링크 목록 dusk.protlink.links.v1, 설정 dusk.protlink.settings.v1.
 import { diffSnapshots, fitFiles, fitsKind, pendingOf, snapshotOf } from "../engine/protlink.js";
 import { listPlugins } from "./plugins.js";
+import { isRealmUrl, openRealm, rankRealm, realmId, realmSavedName, realmUrl, searchRealm } from "./realmlink.js";
+import { normalizeName } from "../engine/match.js";
 export const PL_KEY = "dusk.protlink.on";
 export const PL_LINKS = "dusk.protlink.links.v1";
 export const PL_SET = "dusk.protlink.settings.v1";
+export const PL_REALM_AUTO = "dusk.protlink.realmAuto.v1";   // 표시(risuRealmImportId)로 자동 연결한 봇 chaId — 사용자가 연결을 지워도 다시 붙이지 않으려고
 export const PL_ORIGINAL = "protlink_plus";   // 원본 플러그인 이름 — 같이 켜져 있으면 알림이 두 번 떠서 이쪽은 시작하지 않는다
 const MAX_LINKS = 50, MAX_DL = 200 * 1024 * 1024;
 export async function loadProtLinkOn(api) {
@@ -44,6 +47,7 @@ export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, dri
   }
   const saveLinks = async () => { try { await api.pluginStorage.setItem(PL_LINKS, JSON.stringify(links)); } catch (e) { log(`ProtLink+ 저장 실패 ${e?.message ?? e}`); throw new Error("링크를 저장하지 못했어요."); } };
   async function open(url, password, signal) {
+    if (isRealmUrl(url)) return { status: "ready", share: await openRealm(api, url, signal ?? ctl.signal) };   // 리스 릴름(비밀번호 없음)
     await ready();
     const r = await sessions.open(url, signal ?? ctl.signal, password || undefined);
     if (r.kind === "password") return { status: "password" };
@@ -52,6 +56,7 @@ export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, dri
   }
   const errText = (e) => { try { return drv?.Ln ? drv.Ln(e) : String(e?.message ?? e); } catch { return String(e?.message ?? e); } };
   async function scan(share, signal) {
+    if (share?.realm) return snapshotOf(share.files());
     const res = await drv.Sp(share, { signal: signal ?? ctl.signal, full: true });
     return snapshotOf(res.files);
   }
@@ -71,7 +76,9 @@ export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, dri
       const s = await readJson(api, PL_SET, {}); settings = { check: s?.check !== false };
       if (!onNow) return false;
       if (await originalOn()) { error = "원래 ‘ProtLink+’ 플러그인이 켜져 있어요. 둘이 같이 돌면 업데이트 알림이 두 번 떠요. 원래 플러그인을 끄면 Dusk 안의 ProtLink+를 쓸 수 있어요."; return false; }
-      error = ""; await loadLinks(); schedule(); return true;
+      error = ""; await loadLinks();
+      await api2.autoRealm().catch((e) => log(`ProtLink+ 릴름 자동 연결 실패 ${e?.message ?? e}`));
+      schedule(); return true;
     },
     async set(next) {
       onNow = !!next;
@@ -84,7 +91,8 @@ export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, dri
     async inspect(url, password = "", signal) {
       const u = String(url ?? "").trim();
       try { new URL(u); } catch { throw new Error("주소가 올바르지 않아요."); }
-      const o = await open(u, password, signal);
+      let o;
+      try { o = await open(u, password, signal); } catch (e) { if (signal?.aborted || !isRealmUrl(u)) throw e; throw new Error(String(e?.message ?? e)); }
       if (o.status !== "ready") return { status: o.status, files: [], rootName: "" };
       try { return { status: "ready", rootName: String(o.share.root?.name ?? ""), files: await scan(o.share, signal) }; } catch (e) { if (signal?.aborted) throw e; throw new Error(errText(e)); }
     },
@@ -99,6 +107,7 @@ export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, dri
       const all = await loadLinks();
       if (all.length >= MAX_LINKS) throw new Error(`링크는 ${MAX_LINKS}개까지 둘 수 있어요.`);
       if (all.some((l) => l.url === url)) throw new Error("이미 연결해 둔 링크예요.");
+      if (isRealmUrl(url)) kind = "character";   // 릴름은 캐릭터만
       const l = normLink({ id: newId(), url, password, name: name || "", kind, target, files: snapshotOf((files ?? []).filter((f) => fitsKind(f.name, kind))), pending: [], latest: [], addedAt: Date.now(), checkedAt: Date.now() });
       all.push(l); await saveLinks(); return summary(l);
     },
@@ -143,7 +152,7 @@ export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, dri
         let bytes;
         try { bytes = await o.share.download({ uid: f.uid, name: f.name, type: "file", size: f.size, modifiedAt: f.modifiedAt }, { signal, onProgress: (n, total) => onProgress?.({ index: i, count: list.length, name: f.name, done: n, total }) }); }
         catch (e) { if (signal?.aborted) throw e; throw new Error(`${f.name}: ${errText(e)}`); }
-        got.push({ name: f.name, bytes });
+        got.push({ name: o.share.realm ? realmSavedName(f.name, bytes) : f.name, bytes });
       }
       // 플러그인: 연결한 플러그인이 있고 코드를 바꿀 길(Dusk Cellar 플러그인 편집)이 있으면 바로 바꾼다. 없으면 파일로 저장(플러그인 api로는 목록에 쓸 수 없음).
       let updated = false;
@@ -170,11 +179,42 @@ export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, dri
       const o = await open(url, password, signal);
       if (o.status !== "ready") throw new Error("링크를 열지 못했어요.");
       const got = [];
-      for (const [i, f] of files.entries()) got.push(new File([await o.share.download({ uid: f.uid, name: f.name, type: "file", size: f.size, modifiedAt: f.modifiedAt }, { signal, onProgress: (n, total) => onProgress?.({ index: i, count: files.length, name: f.name, done: n, total }) })], f.name));
+      for (const [i, f] of files.entries()) { const b = await o.share.download({ uid: f.uid, name: f.name, type: "file", size: f.size, modifiedAt: f.modifiedAt }, { signal, onProgress: (n, total) => onProgress?.({ index: i, count: files.length, name: f.name, done: n, total }) }); got.push(new File([b], o.share.realm ? realmSavedName(f.name, b) : f.name)); }
       const js = got.filter((f) => /\.js$/i.test(f.name)), rest = got.filter((f) => !js.includes(f));
       for (const f of js) await hooks.saveFile?.(f.name, new Uint8Array(await f.arrayBuffer()));
       if (rest.length) await hooks.importFiles?.(rest);
       return got.map((f) => f.name);
+    },
+    // ── 릴름 봇 찾기 ──
+    // 아직 어떤 링크에도 연결되지 않은 캐릭터들. 리스가 남긴 릴름 번호(옛 JSON 방식으로 받은 봇)가 있으면 그것만 확실한 후보로.
+    async realmBots() {
+      const db = await api.getDatabase(["characters"]);
+      const linked = new Set((await loadLinks()).filter((l) => l.kind === "character" && l.target?.id).map((l) => l.target.id));
+      return (db?.characters ?? []).filter((c) => c && c.chaId && c.type !== "group" && !c.trashTime && !linked.has(String(c.chaId)))
+        .map((c) => ({ id: String(c.chaId), name: String(c.name ?? ""), creator: String(c.creator ?? ""), mark: String(c.extentions?.risuRealmImportId ?? "") }));
+    },
+    // 봇 하나의 릴름 후보(최대 5개). mark가 있으면 그 하나(exact).
+    async realmCandidates(bot, signal) {
+      if (bot.mark && /^[a-zA-Z0-9_-]{6,128}$/.test(bot.mark)) return [{ id: bot.mark, name: bot.name, author: "", score: 9, exact: true }];
+      if (!normalizeName(bot.name)) return [];
+      return rankRealm(bot, await searchRealm(api, bot.name, signal ?? ctl.signal), normalizeName);
+    },
+    // 봇에 릴름 캐릭터를 연결한다. 기준은 지금 릴름 상태(이미 최신일 수 있어 업데이트 알림은 다음 변화부터).
+    async linkRealm(bot, realm, signal) {
+      const url = realmUrl(realm), info = await api2.inspect(url, "", signal);
+      return api2.add({ url, name: bot.name || info.rootName, kind: "character", target: { id: bot.id, name: bot.name }, files: info.files });
+    },
+    // 시작할 때: 릴름 번호가 남은 봇은 묻지 않고 연결(한 번만, 지운 건 다시 안 붙임)
+    async autoRealm() {
+      const done = new Set(await readJson(api, PL_REALM_AUTO, []));
+      const bots = (await api2.realmBots()).filter((b) => b.mark && !done.has(b.id));
+      let n = 0;
+      for (const b of bots.slice(0, 20)) {
+        try { if (!(await loadLinks()).some((l) => realmId(l.url) === b.mark)) { await api2.linkRealm(b, b.mark); n++; } } catch (e) { log(`릴름 자동 연결 실패 ${b.name}: ${e?.message ?? e}`); }
+        done.add(b.id);
+      }
+      if (bots.length) { try { await api.pluginStorage.setItem(PL_REALM_AUTO, JSON.stringify([...done].slice(-500))); } catch { /* 다음에 다시 */ } }
+      return n;
     },
     stop
   };
