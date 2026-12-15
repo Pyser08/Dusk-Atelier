@@ -19,7 +19,7 @@ export const DUSK_SETTINGS = Object.freeze({
   "inject.on": { check: bool, label: "기억 넣기" },
   "inject.position": { check: oneOf("end", "beforeLastUser", "afterSystem"), label: "기억 블록 위치" },
   "inject.wikiPosition": { check: oneOf("end", "beforeLastUser", "afterSystem"), label: "인물 위키 위치" },
-  "inject.trimOld": { check: bool, label: "옛 대화 30% 자르기" },
+  "inject.trimOld": { check: bool, label: "옛 대화 자르기" },
   "inject.trimLimit": { check: num(8000, 2000000), label: "자르기 한도(토큰)" },
   "inject.appendCache": { check: bool, label: "Gemini 캐시 이어붙이기" },
   "inject.fixedFront": { check: bool, label: "학습식 유동 지침" },

@@ -41,7 +41,8 @@ test("새로 시작: 첫 턴·캐시 식음·지난 말 고침·옛 대화 자�
   const e = req(5); e[2] = { ...e[2], content: "고친 말" }; assert.equal(autoFit(S, e).info.why, "chat-moved", "맨 처음 말을 고치면 새로 시작");
   { const T = createAutoFit(); autoFit(T, req(5)); const prev = autoFit(T, req(6, { words: 900 })).messages; const c = req(7, { words: 900 }); c.splice(4, 2); const pc = autoFit(T, c); assert.equal(pc.info.why, "partial", "중간 말을 지우면 그 앞까지 고정");
     assert.equal(JSON.stringify(pc.messages.slice(0, 4)), JSON.stringify(prev.slice(0, 4)), "지운 말 앞까지는 지난번 그대로"); assert.ok(pc.messages.some((m) => m.content.startsWith(AF_MARK)), "보낸 바뀐 글 칸은 함께"); }
-  autoFit(S, req(7)); const all = req(8); all[0] = S_("완전히 다른 프리셋 ".repeat(400)); assert.equal(autoFit(S, all).info.why, "burst");
+  { const B = createAutoFit(), big = "<lore>\n" + "큰 설정 ".repeat(800) + "\n</lore>"; autoFit(B, req(3, { lore: big })); assert.equal(autoFit(B, req(4, { lore: null })).info.why, "burst", "앞에 남는 옛 글이 고정 영역의 절반을 넘음"); }
+  { const B = createAutoFit(); autoFit(B, req(3)); const all = req(4); all[0] = S_("완전히 다른 프리셋 ".repeat(400)); assert.equal(autoFit(B, all).info.why, "update", "새로 생긴 글은 크게 늘어도 알린다(새로 시작해도 싸지 않음)"); }
   const S2 = createAutoFit(); autoFit(S2, req(3)); assert.equal(autoFit(S2, req(4, { words: 900 }), { maxChars: 10 }).info.why, "full");
   assert.equal(autoFit(createAutoFit(), [{ role: "user", content: [{ type: "image" }] }]).info.why, "media");
 });

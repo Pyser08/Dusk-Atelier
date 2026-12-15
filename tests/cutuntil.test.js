@@ -1,15 +1,15 @@
-// 12-09 옛 대화 30% 자르기(사용자 결정): 한도를 넘으면 최근 30%만 남기고 자르고, 다시 넘을 때까지 경계 유지
+// 12-09 옛 대화 자르기(사용자 결정): 한도를 넘으면 최근 20%만 남기고 자르고, 다시 넘을 때까지 경계 유지
 import test from "node:test";
 import assert from "node:assert/strict";
 import { cutUntil, firstInRequest, chatTokens, CUT_KEEP, MIN_GAIN } from "../src/engine/historytrim.js";
 const chat = (n, size = 1000) => Array.from({ length: n * 2 }, (_, i) => ({ role: i % 2 ? "char" : "user", data: `[${i}] 메시지 ` + "가".repeat(size - 10) }));
 const tok = (t) => String(t).length, opt = (o) => ({ tok, textOf: (m) => m.data, ...o });
-test("한도 안이면 자르지 않고, 넘으면 최근 30% 안쪽(내 말 앞)에서 자른다", () => {
+test("한도 안이면 자르지 않고, 넘으면 최근 20% 안쪽(내 말 앞)에서 자른다", () => {
   const c = chat(20);   // 40칸 × 1000 = 40000
   assert.deepEqual(cutUntil(c, opt({ limit: 50000, coveredAt: 99 })), { until: -1, moved: false, why: "under" });
   const r = cutUntil(c, opt({ limit: 20000, coveredAt: 99 }));
   assert.equal(r.why, "cut"); assert.equal(c[r.until + 1].role, "user");
-  const left = chatTokens(c, r.until + 1, { tok, textOf: (m) => m.data }); assert.ok(left <= 20000 * CUT_KEEP && left >= 4000, `남은 ${left}`);
+  const left = chatTokens(c, r.until + 1, { tok, textOf: (m) => m.data }); assert.ok(left <= 20000 * CUT_KEEP && left >= 2000, `남은 ${left}`);
 });
 test("자른 뒤엔 다시 한도를 넘을 때까지 경계 그대로", () => {
   let c = chat(20); const r = cutUntil(c, opt({ limit: 20000, coveredAt: 99 }));
@@ -49,4 +49,15 @@ test("응답 앞부분이 요청에서 바뀐 프리셋에서 '리스가 잘랐�
 test("요청에 듬성듬성만 있는 글은 '잘랐다'로 보지 않는다", () => {
   const c = chat(30, 200), req = c.filter((_, i) => i >= 4 && i % 3 !== 0).map((m) => ({ role: "user", content: m.data }));
   assert.equal(firstInRequest(req, c, 0, { textOf: (m) => m.data }), 0);
+});
+
+// 12-15 사용자 결정: 최근 20%만 남김 · 캐시가 식은 턴엔 한도의 70%만 차도 미리 자른다
+import { CUT_EARLY } from "../src/engine/historytrim.js";
+test("미리 자르기: 식은 턴엔 한도의 70%를 넘으면 자르고, 아니면 한도까지 기다린다", () => {
+  const c = { message: Array.from({ length: 40 }, (_, i) => ({ role: i % 2 ? "char" : "user", data: "가".repeat(400), chatId: "m" + i })) }.message, tok = (t) => t.length;
+  const total = c.reduce((n, m) => n + m.data.length, 0), limit = Math.round(total / 0.8);   // 지금 한도의 80%
+  assert.equal(cutUntil(c, { limit, coveredAt: 99, textOf: (m) => m.data, tok }).moved, false, "보통 턴은 기다림");
+  const r = cutUntil(c, { limit, coveredAt: 99, textOf: (m) => m.data, tok, early: true }); assert.equal(r.moved, true, "식은 턴은 미리");
+  assert.ok(CUT_EARLY === 0.7 && CUT_KEEP === 0.2);
+  const left = c.slice(r.until + 1).reduce((n, m) => n + m.data.length, 0); assert.ok(left <= limit * CUT_KEEP, `남은 ${left}`);
 });

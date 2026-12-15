@@ -93,7 +93,7 @@ function freshText(tails, seen) {
 
 // cells=false(12-09 Gemini 3): 지난 턴 로어북 칸은 다시 넣지 않는다. Gemini 3은 앞부분만 같으면 캐시돼서 필요 없고, 큰 로어북이면 매 턴 그만큼 입력이 불어나
 // 한도(CELL_MAX)에 닿을 때마다 새로 시작했다(시뮬: 턴당 8천 자 로어북 40턴 비용 +39%). Gemini 4는 직전 요청 전체가 이어져야 해서 그대로
-export function appendLedger(messages, L, { cells = true, liftPost = false, fixedFront = true, cellDiff = false } = {}) {
+export function appendLedger(messages, L, { cells = true, liftPost = false, fixedFront = true, cellDiff = false, staticRun = STATIC_RUN } = {}) {   // staticRun: 12-15 자동 맞춤을 켜면 1(첫 턴부터 고정 지침을 앞으로 — 나중에 바뀌어도 자동 맞춤이 '대신함'으로 받는다)
   const src = Array.isArray(messages) ? messages : [];
   const tails = src.filter(isTail); // 12-14: 이번 턴에 옮길 글이 없어도 지난 턴에 끼워 둔 글이 있으면 그대로 다시 넣는다 — 예전엔 원래 요청을 그대로 보내 그 글이 통째로 빠져, 기억을 끈 채팅에서 그 턴과 다음 턴이 모두 깨졌다
   if (!L || (!tails.length && ![...L.blocks.values()].some(Boolean) && !L.cells?.size && !L.post?.size)) return { messages: src, reset: false };
@@ -192,7 +192,7 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   // known: 이 봇의 다른 채팅에서 배운 지문. 이 채팅의 첫 턴(리롤 포함)에만 쓴다 — 중간에 옮기면 그 턴 캐시가 깨지므로
   if (L.turn.first == null) L.turn.first = !L.runs && L.order.length <= 2;   // 12-14: 첫 턴도 기록하므로(firstTurn) 둘까지
   const known = fixedFront && L.turn.first && L.known?.size ? L.known : null;
-  const moving = new Set([...split].filter(([, p]) => moved0.has(p[1]) || known?.has(staticKey(p[1])) || ((runs.get(p[1]) ?? 0) >= STATIC_RUN && demote < STATIC_FLAP)).map(([i]) => i));
+  const moving = new Set([...split].filter(([, p]) => moved0.has(p[1]) || known?.has(staticKey(p[1])) || ((runs.get(p[1]) ?? 0) >= staticRun && demote < STATIC_FLAP)).map(([i]) => i));
   L.gone = vanished.map(staticKey);
   L.statics = texts; L.runs = runs; L.demote = demote; L.moved = new Set([...moving].map((i) => split.get(i)[1]));
   let front = list.findIndex(isChat); while (front > 0 && tagCell(list[front - 1])) front--;
@@ -265,7 +265,7 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   }
   let wide = false;
   if (cells) { keepCells(L, cur, out, list[end], list[lu], block); keepPost(L, cur, out, list[lu], plainTail); // 고정 지침이 대화 앞으로 옮겨지기 전(첫 STATIC_RUN턴, 이번 턴까지 모인 칸이 아직 후보일 때)은 어차피 깨지므로 쌓지 않는다
-    const waiting = [...split].some(([i, p]) => !moving.has(i) && demote < STATIC_FLAP && L.order.length <= STATIC_RUN && (runs.get(p[1]) ?? 0) === L.order.length - (L.order.length > 1 ? 1 : 0));
+    const waiting = [...split].some(([i, p]) => !moving.has(i) && demote < STATIC_FLAP && L.order.length <= staticRun && (runs.get(p[1]) ?? 0) === L.order.length - (L.order.length > 1 ? 1 : 0));
     if (!waiting) wide = keepWide(L, cur, out, list[end], list[lu], block); }
   return { messages: out, reset, why, postStuck: wide ? 0 : postStuck, ...(wide ? { wide } : {}), left: leftCells(L, cur, out, list[end], list[lu], block) };
 }
