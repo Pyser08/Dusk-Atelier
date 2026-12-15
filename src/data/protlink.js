@@ -21,7 +21,7 @@ export function normLink(l) {
   if (!l || typeof l !== "object" || typeof l.url !== "string" || !l.url) return null;
   const kind = ["character", "module", "plugin"].includes(l.kind) ? l.kind : "character";
   const t = l.target && typeof l.target.id === "string" && l.target.id ? { id: l.target.id, name: String(l.target.name ?? "") } : null;
-  return { id: String(l.id || ""), url: l.url, password: typeof l.password === "string" ? l.password : "", name: String(l.name || "").slice(0, 80) || "이름 없는 링크", kind, target: t,
+  return { id: String(l.id || ""), url: l.url, password: typeof l.password === "string" ? l.password : "", hasPw: !!l.hasPw, name: String(l.name || "").slice(0, 80) || "이름 없는 링크", kind, target: t,
     files: Array.isArray(l.files) ? l.files : [], pending: Array.isArray(l.pending) ? l.pending : [], latest: Array.isArray(l.latest) ? l.latest : [], addedAt: Number(l.addedAt) || 0, checkedAt: Number(l.checkedAt) || 0, error: typeof l.error === "string" ? l.error : "" };
 }
 // 화면·위젯에 보여 줄 요약(주소·비밀번호는 넣지 않는다)
@@ -39,13 +39,30 @@ export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, dri
     return drv;
   };
   async function originalOn() { try { return originalProbe ? !!(await originalProbe()) : (await listPlugins(api)).some((p) => p.name === PL_ORIGINAL && p.enabled); } catch { return false; } }
+  // 신고 #211 4-2: 비밀번호는 공용 저장소(다른 플러그인도 읽음) 대신 이 기기 전용 저장소에 둔다. 공용 쪽에는 hasPw 표시만.
+  //   기기 전용 저장소가 없는 호스트면 예전처럼 공용에 둔다. 다른 기기에서는 비밀번호를 한 번 다시 넣어야 한다.
+  let local = null;
+  const localStore = async () => (local ??= (typeof api.getLocalPluginStorage === "function" ? await api.getLocalPluginStorage().catch(() => null) : null) || false);
+  const pwKey = (id) => `dusk.protlink.pw.${id}`;
   async function loadLinks() {
     if (links) return links;
     const raw = await readJson(api, PL_LINKS, []);
     links = (Array.isArray(raw) ? raw : []).map(normLink).filter((l) => l && l.id).slice(0, MAX_LINKS);
+    const ls = await localStore(); let moved = false;
+    if (ls) for (const l of links) {
+      if (l.password) { try { await ls.setItem(pwKey(l.id), l.password); l.hasPw = true; moved = true; } catch { /* 옮기지 못하면 그대로 */ } }
+      else if (l.hasPw) { try { l.password = String((await ls.getItem(pwKey(l.id))) ?? ""); } catch { /* 없음 */ } }
+    }
+    if (moved) await saveLinks().catch(() => {});
     return links;
   }
-  const saveLinks = async () => { try { await api.pluginStorage.setItem(PL_LINKS, JSON.stringify(links)); } catch (e) { log(`ProtLink+ 저장 실패 ${e?.message ?? e}`); throw new Error("링크를 저장하지 못했어요."); } };
+  const publicOf = async (l) => {
+    const ls = await localStore();
+    if (!ls) return l;
+    if (l.password) { try { await ls.setItem(pwKey(l.id), l.password); } catch { return l; } }
+    return { ...l, password: "", hasPw: !!l.password || !!l.hasPw };
+  };
+  const saveLinks = async () => { try { await api.pluginStorage.setItem(PL_LINKS, JSON.stringify(await Promise.all(links.map(publicOf)))); } catch (e) { log(`ProtLink+ 저장 실패 ${e?.message ?? e}`); throw new Error("링크를 저장하지 못했어요."); } };
   async function open(url, password, signal) {
     if (isRealmUrl(url)) return { status: "ready", share: await openRealm(api, url, signal ?? ctl.signal) };   // 리스 릴름(비밀번호 없음)
     await ready();
@@ -117,7 +134,7 @@ export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, dri
     async rename(id, name) { const l = await byId(id); l.name = String(name || "").trim().slice(0, 80) || l.name; await saveLinks(); return summary(l); },
     async remove(id) {
       const all = await loadLinks(); const i = all.findIndex((l) => l.id === id); if (i < 0) return false;
-      all.splice(i, 1); await saveLinks(); try { sessions?.drop(); } catch { /* 무시 */ } return true;
+      const [gone] = all.splice(i, 1); await saveLinks(); try { const ls = await localStore(); if (ls && gone) await ls.removeItem?.(pwKey(gone.id)); } catch { /* 무시 */ } try { sessions?.drop(); } catch { /* 무시 */ } return true;
     },
     // 새 파일 확인. 처음 확인(files가 비어 있음)이면 지금 목록을 기준으로만 삼는다.
     async check(id, signal) {

@@ -103,3 +103,17 @@ test("찾아보기: 연결 안 된 봇·후보·직접 연결", async () => {
   const s = await e.pl.linkRealm(bots[1], c2[0].id); assert.equal(s.target.id, "c2"); assert.equal(s.update, false);
   assert.deepEqual((await e.pl.realmBots()).map((b) => b.id), ["c1"]);
 });
+
+test("#211 4-2 ProtLink 비밀번호는 기기 전용 저장소로 옮기고 공용엔 남기지 않음", async () => {
+  const { createProtLink, PL_LINKS } = await import("../src/data/protlink.js");
+  const pub = new Map([[PL_LINKS, JSON.stringify([{ id: "a1", url: "https://drive.proton.me/urls/X#k", password: "secret", name: "봇", kind: "character" }])]]);
+  const loc = new Map();
+  const api = { pluginStorage: { getItem: async (k) => pub.get(k) ?? null, setItem: async (k, v) => { pub.set(k, v); }, removeItem: async (k) => pub.delete(k), keys: async () => [...pub.keys()] },
+    getLocalPluginStorage: async () => ({ getItem: async (k) => loc.get(k) ?? null, setItem: async (k, v) => { loc.set(k, v); }, removeItem: async (k) => loc.delete(k) }) };
+  const pl = createProtLink(api, { gapMs: 0 });
+  await pl.list();
+  assert.ok(!pub.get(PL_LINKS).includes("secret"));
+  assert.equal(loc.get("dusk.protlink.pw.a1"), "secret");
+  assert.match(pub.get(PL_LINKS), /"hasPw":true/);
+  pl.stop?.();
+});
