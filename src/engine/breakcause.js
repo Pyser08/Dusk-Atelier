@@ -103,6 +103,7 @@ function regexOwner(N, data, { gone, made }) {
 function stageHit(P, N, line, how, alone = false) {
   const mine = alone ? "dusk" : "plug", none = alone ? "unk" : "plug";
   const T = (S) => (S.txt ??= { raw: joined(S.raw), mid: joined(S.mid), src: joined(S.src), out: joined(S.out) }), p = T(P), n = T(N), duskCell = (S) => [...S.out, ...S.src].some((c) => MARK.test(c.t) && has(c.t, line));
+  if (P.empty && how !== "on") { if (!has(n.raw, line)) return "risu"; if (!has(n.mid, line)) return "dusk"; if (!has(n.src, line)) return mine; return has(n.out, line) ? none : "dusk"; }   // 12-15 앞 단계 기록 없음: 사라진 줄은 이번 리스 요청에 없으면 리스 쪽
   if (how === "on") {
     if (has(n.raw, line)) return has(p.raw, line) ? "dusk" : "risu";
     if (has(n.mid, line)) return "dusk"; if (has(n.src, line)) return duskCell(N) ? "dusk" : mine; return has(n.out, line) ? "dusk" : none;
@@ -112,6 +113,9 @@ function stageHit(P, N, line, how, alone = false) {
 }
 // a·b: 직전·이번에 실제로 보낸 글(reqdiff.parseRequest), P·N: 직전·이번 stageOf. 반환 { o, h, name? } 또는 null(끝까지 같음·재료 없음)
 export function textCause(a, b, P, N, alone = false) {
+  // 12-15 허브 기록(9ea472 등 원인 없음 11건): 앞 요청의 단계 기록이 없으면(본 대화인지 애매한 요청·앱 재시작 등) 원인을 아예 못 냈다
+  // → 이번 요청의 단계로 대신 본다(갈라진 줄이 이번 리스 요청·로어북·정규식 어디서 왔는지는 이번 것만으로도 가린다)
+  if (!P && N) P = { ...N, raw: [], mid: [], src: [], out: [], txt: undefined, empty: true };   // 앞 단계는 비워 두고(stageHit가 한쪽만으로 가림) 봇·로어북 자료는 이번 것
   if (!a?.segs || !b?.segs || !P || !N) return null;
   const A = a.segs, B = b.segs, n = Math.max(A.length, B.length); let k = 0; while (k < n && A[k] && B[k] && A[k].k === B[k].k && A[k].t === B[k].t) k++;
   if (k >= B.length && k >= A.length) return null;
