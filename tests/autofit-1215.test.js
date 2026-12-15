@@ -61,3 +61,14 @@ test("Dusk 줄거리 블록이 바뀌면 새 것을 보낸다(고정된 옛 것�
   const S = createAutoFit(); autoFit(S, R(3, 1)); const r = autoFit(S, R(4, 2));
   assert.match(r.messages.at(-2).content, /Updated \(replaces earlier: “\[Dusk Story So Far\]/); assert.ok(!/### No longer applies/.test(r.messages.at(-2).content));
 });
+
+// 12-15 되돌아감(A→B→A): Jevcache 0.5.8을 보다가 찾음 — 예전엔 마지막 알림(꺼짐·900)이 남아 모델이 계속 그걸 따랐다
+test("로어북 켬→끔→켬은 '다시 적용', 프리셋 800→900→800은 '800이 다시 대신함'을 알리고, 다음 턴엔 다시 안 알린다", () => {
+  const last = (l) => l.filter((m) => m.content.startsWith(AF_MARK)).at(-1)?.content ?? "";
+  { const S = createAutoFit(); autoFit(S, req(3)); autoFit(S, req(4, { lore: null })); const r = autoFit(S, req(5));
+    assert.match(last(r.messages), /### Applies again[^\n]*\n<lore>\n항구 설정/); const r2 = autoFit(S, req(6)); assert.equal(r2.messages.filter((m) => m.content.startsWith(AF_MARK)).length, 2, "다음 턴엔 새 알림 없음"); }
+  { const S = createAutoFit(); autoFit(S, req(3)); autoFit(S, req(4, { words: 900 })); const r = autoFit(S, req(5));
+    assert.match(last(r.messages), /### Updated[^\n]*\n# 규칙\n- 한국어로 쓴다\.\n- 800 words/); const r2 = autoFit(S, req(6, { words: 900 })); assert.match(last(r2.messages), /900 words/, "다시 900으로 가면 또 알림"); }
+  { const S = createAutoFit(); autoFit(S, req(3)); autoFit(S, req(4, { lore: null })); const R = autoFitFromJSON(JSON.parse(JSON.stringify(autoFitToJSON(S)))); const r = autoFit(R, req(5));
+    assert.match(last(r.messages), /### Applies again/, "새로고침해도 기억"); }
+});
