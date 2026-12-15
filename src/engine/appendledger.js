@@ -126,7 +126,6 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   L.byText.set(cur, textKey(list[lu]));
   const size = () => [...L.blocks].reduce((n, [k, v]) => n + (k === cur ? 0 : v.length), 0);
   // 로어북 칸은 한도를 따로(CELL_MAX) — 같이 세면 로어북이 큰 프리셋에서 몇 턴마다 새로 시작해 그 턴 캐시가 통째로 깨졌다
-  const cellsOver = () => cellsLen(L, cur) > CELL_MAX;
   const seen = () => sentLines([...L.blocks].filter(([k]) => k !== cur).map(([, v]) => v));
   let text = freshText(tails, seen());
   // 12-12 #164: 첫 블럭(그 채팅의 기억·위키 전체)은 한도에서 뺀다. 큰 채팅은 첫 블럭만 약 6만 자라 두 번째 턴마다 한도를 넘어 새로 시작했고, 2턴에 한 번 대화 캐시가 통째로 깨졌다
@@ -135,11 +134,17 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   // 12-15 허브 깨짐 기록: 로어북·인물 설명을 옮겨 오는 채팅은 한 턴에 새 글이 3~6만 자라 4턴째에 한도(9만 자)를 넘어 통째로 새로 시작했다(새 기록 11건, 그 턴 0%).
   // 쌓인 글은 캐시 값(약 10%)으로 나가므로, 한도를 이번 요청의 원래 크기만큼(최대 3배) 넓혀 새로 시작을 드물게 한다. 작은 요청은 예전 그대로
   const base = list.reduce((n, m) => n + (typeof m?.content === "string" ? m.content.length : 0), 0), cap = Math.min(L.maxChars * GROW_MAX, Math.max(L.maxChars, base));
-  const overBlocks = grown() > cap, overCells = cellsOver();
+  // 12-15 허브 기록 #334: 내 말 뒤에 매 턴 같은 큰 프리필(8,800 크기)을 붙이는 모듈은 Gemini 4가 직전 요청 전체를 요구해 지난 턴마다 다시 넣어야 하고,
+  // 그래서 3턴 만에 로어북 칸 한도(20만 자)를 넘어 통째로 새로 시작했다 → 로어북 칸 한도도 요청 크기에 맞춰 최대 3배까지(쌓인 칸은 캐시 값으로 나간다)
+  const cellCap = Math.min(CELL_MAX * GROW_MAX, Math.max(CELL_MAX, base * GROW_MAX));
+  const overBlocks = grown() > cap, overCells = cellsLen(L, cur) > cellCap;
   if ((overBlocks || overCells) && L.order.length) { reset = true; why = overBlocks ? "쌓인 기억 글이 한도를 넘음" : "쌓인 로어북 글이 한도를 넘음"; clear(L, chats[0], textKey(chatMsgs[0])); text = freshText(tails, seen()); L.byText.set(cur, textKey(list[lu])); }
   if (!reset && dropped) why = `지난 턴 말 ${dropped}개를 요청에서 못 찾아 그 턴 글을 뺌`;   // 12-13 신고 #174: 예전엔 아무 이유도 안 남았다
-  const block = text ? ([...L.blocks].some(([k, v]) => k !== cur && v) ? LEDGER_SHORT : LEDGER_HEAD) + text : "";
+  let block = text ? ([...L.blocks].some(([k, v]) => k !== cur && v) ? LEDGER_SHORT : LEDGER_HEAD) + text : "";
   if (!L.blocks.has(cur)) L.order.push(cur);
+  // 12-15 허브 기록 #340: 같은 턴을 다시 보낼 때(내 말 고침·다시 생성) 이 턴 블럭을 새로 만들며 숫자 하나(시각·횟수 등)만 바뀌어 내 말보다 3만 토큰 앞에서 깨졌다
+  // → 이미 보낸 이 턴 블럭과 숫자만 다르면 보낸 그대로 둔다(새로 시작한 턴은 제외)
+  { const was = L.blocks.get(cur), digitless = (t) => String(t).replace(/\d+/g, "#"); if (!reset && was && block && was !== block && digitless(was) === digitless(block)) block = was; }
   L.blocks.set(cur, block);
   // 시험(cellDiff, 기본 꺼짐): 지난 턴에 보낸 칸이 이 요청 안에 남아 있으면 바뀐 줄·빠진 줄만 보낸다. 새로 시작했으면 L.full이 비어 전체가 나간다
   L.diffed = 0; if (!cellDiff) L.full = new Map();   // 껐다 켜면 옛 상태와 비교하지 않게 비운다
