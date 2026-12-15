@@ -1,3 +1,10 @@
+## [장기기억 1.4.16 · 캐싱 0.1.13] 12-15 자동 맞춤(시험) — 사용자 결정: Jevcache는 참고만(따라 하지 말 것), 외부 모델 없이
+- engine/autofit.js: 직전 요청의 지난 내 말까지 글자 그대로 고정, 칸 짝 맞추기(LCS) → 짝 없는 칸을 덩어리(태그·제목 아래·문단)로 비교 → 새·바뀐 덩어리는 이번 내 말 앞 '[Dusk · prompt updates' 칸(Updated/Added/No longer applies), 이미 보낸 것은 다시 안 보냄. 사용자 결정: 옛 글+새 글 모두 허용, 사라진 글은 '이제 적용 안 됨'(Dusk 칸은 알리지 않음).
+- 새로 시작: 첫 턴·캐시 식음(COLD_RESET_MS)·맨 앞 대화 말 바뀜·한 번에 고정 영역의 절반 넘게 바뀜(burst)·쌓인 바뀐 글 > max(3만 자, 요청의 25%). 중간 대화를 고치거나 지우면 그 말 앞까지만 고정(partial, 보낸 업데이트 칸 유지).
+- gemtail afStep(apply·track 마지막), 설정 inject.autoFit(기본 꺼짐, 캐시 설정 줄 autoFitRow), 진단 append.af, OpenRouter·Copilot(st.router·st.host)는 건너뜀. 새로고침 대비 원래와 다르게 보낼 때만 dusk-autofit-v1에 저장(최근 3채팅·50만 자).
+- 모의(AF=1 node tools/sim/cache-pipeline.mjs): 195가지 깨진 턴 244 → 183, 나빠진 것 2(sys164h·somak162h — 시뮬은 연결 정보를 안 넘겨 hoist에서도 켜짐, 실제는 건너뜀). 시험 tests/autofit-1215.test.js.
+- 남은 일: [ ] 허브 기록 append.af로 실기기 효과 확인 → 기본 켬 결정 [ ] 깨짐 원인 판정이 autofit 칸을 알게 [ ] #202 다시 그려짐 원인 [ ] #203 실기기 [ ] #344 보낸 글 유지 BATCH 규칙
+
 ## [장기기억 1.4.14 · 캐싱 0.1.11] 12-15 원인 없음 기록
 - 허브 기록 원인 없음 14건 중 9ea472(8건): 앞 요청 단계 기록(stages P)이 없어 textCause가 null. 본 대화인지 애매한 요청(unsure)은 noteStages 전에 돌아가고, 앱 재시작 뒤에도 없다. 그 사용자는 대화 앞 칸들이 Gemini 본문에서 한 user 칸(8.7만~11만 자)으로 합쳐져 나가고 맨 위 프리셋 줄이 바뀐다(800→900 words).
 - breakcause textCause: P가 없으면 빈 앞 단계로 보고(stageHit 한쪽 판정: 새 줄이 이번 리스 요청에 있으면 리스, 사라진 줄이 이번 리스 요청에 없으면 리스). 모의 '프리셋 글이 바뀜(앞 턴 단계 기록 없음)'(sim noStageAt): null → preset.edit.

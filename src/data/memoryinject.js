@@ -134,6 +134,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     appendOn = idx.settings?.inject?.appendCache !== false;   // 12-01 Gemini 4 이어붙이기(기본 켬)
     fixedFrontOn = idx.settings?.inject?.fixedFront !== false;   // 12-12 고정 system 지침을 대화 앞으로 + 봇별 지문 기억(설정, 기본 켬)
     cellDiffOn = idx.settings?.inject?.cellDiff === true;   // 12-12 시험: 매 턴 조금 바뀌는 프리셋·로어북 글은 바뀐 줄만(기본 꺼짐)
+    autoFitOn = idx.settings?.inject?.autoFit === true;   // 12-15 시험: 자동 맞춤(기본 꺼짐)
     liftPostOn = idx.settings?.inject?.liftPost === true;   // 12-10 Gemini 4 + 감싸개 프리셋: 내 말 뒤 바뀌는 큰 칸을 내 말 앞으로(설정, 기본 꺼짐)
     pdfOn = idx.settings?.inject?.geminiPdf === true;   // 12-06 Gemini 3 PDF 모드(글자 층, 기본 꺼짐, 홈 빠른 설정)
     setRisuSubPdf(idx.settings?.inject?.wikiPdf === true);   // 12-06 장기기억 PDF(보조 모델)
@@ -293,7 +294,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (mods) modL = { key, at: Date.now(), mods, list: mods.flatMap((m) => (Array.isArray(m?.lorebook) ? m.lorebook : [])) };
     return modL.key === key ? modL.list : [];
   }
-  let fitJob = null, finalOn = false, appendOn = true, pdfOn = false, liftPostOn = false, cellDiffOn = false, fixedFrontOn = true;
+  let fitJob = null, finalOn = false, appendOn = true, pdfOn = false, liftPostOn = false, cellDiffOn = false, fixedFrontOn = true, autoFitOn = false;
   // 12-10 신고 #132·#134·#135: 리스 '시스템 역할 바꾸기'(systemRoleReplacement)를 assistant로 둔 사람은 맨 앞이 아닌 system 칸이 assistant가 된다 →
   // 내 말 뒤에 둔 기억 블록(기본 '맨 뒤')이 assistant가 되어 요청이 assistant로 끝나 Gemini가 400(Dusk를 끄면 그 칸이 없어 통과). 그때는 내 말 뒤 system 칸을 user로
   // 12-10 신고 #148: 마지막 응답 뒤에 칸이 붙은 요청(이어쓰기 + 깊이 0 로어북 등)에서 캐시 맞춤이 그 칸을 내 말 앞으로 옮겨 요청이 assistant로 끝났다(Gemini 400 'ending with a model turn').
@@ -321,7 +322,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   const runFit = async (j, list) => { if (self.gate) await self.gate; await gemTail.ready(); const fk = `${j.cur.character.chaId}|${chatKeyOf(j.cur.chat, j.cur.ti ?? 0)}`; const src = list;
     if (gemTail.fitOn?.() !== false) {   // 12-10 #147: 판정 없이 토글만
       try { list = (await cacheLayout.apply(list, { splitOnly: true }))?.messages ?? list; } catch (e) { log("하이파 분리 건너뜀", e?.message ?? e); } }
-    const extra = await modLore(j.cur.character, j.cur.chat), sent = endKeep(src, await gemTail[j.kind](list, j.cur.chat, fk, { ...j.opts, append: appendOn, pdf: pdfOn, liftPost: liftPostOn, fixedFront: fixedFrontOn, cellDiff: cellDiffOn, botTexts: botTextsOf(j.cur.character, j.cur.chat), lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? []), ...extra] }));
+    const extra = await modLore(j.cur.character, j.cur.chat), sent = endKeep(src, await gemTail[j.kind](list, j.cur.chat, fk, { ...j.opts, append: appendOn, pdf: pdfOn, liftPost: liftPostOn, fixedFront: fixedFrontOn, cellDiff: cellDiffOn, autoFit: autoFitOn, botTexts: botTextsOf(j.cur.character, j.cur.chat), lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? []), ...extra] }));
     // 12-13 캐시를 깬 원인: 단계별 글을 이 기기 메모리에만 잠깐 둔다
     try { if (j.raw) gemTail.noteStages?.(fk, stageOf({ raw: j.raw, mid: j.mid, src, out: sent, character: j.cur.character, chat: j.cur.chat, mods: modL.mods ?? [] })); } catch (e) { log("원인 기록 건너뜀", e?.message ?? e); }
     return sent; };

@@ -95,6 +95,14 @@ export function liftPostRow(idx, save, ctx) {
 }
 
 // 12-12 시험(기본 꺼짐): 홈 캐시·PDF 상자에만. 이어붙이기에서 매 턴 조금 바뀌는 프리셋·로어북 글은 바뀐 줄만 보낸다(engine/celldiff.js)
+// 12-15 자동 맞춤(시험, 사용자 결정: 외부 모델 없이·옛 글과 새 글 함께 허용·기본 꺼짐)
+export function autoFitRow(idx, save, ctx) {
+  const on = idx.settings?.inject?.autoFit === true;
+  return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "자동 맞춤 (시험)"),
+    h("small", null, "프리셋·모듈·로어북 글이 바뀌어도 앞부분은 지난번 그대로 두고, 바뀐 글만 내 말 바로 앞에 모아 보내요(‘앞의 것을 대신함’·‘이제 적용 안 됨’ 표시). 다른 캐시 맞춤이 못 잡는 깨짐까지 줄여요. 모델은 예전 글과 새 글을 함께 보게 돼요. 바뀐 글이 많이 쌓이거나, 지난 대화를 고치거나, 캐시가 식으면 한 번 새로 시작해요. 외부 모델은 쓰지 않아요.")),
+  switchEl(on, { label: "자동 맞춤 (시험)", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.autoFit = v; }); } }));
+}
+
 export function cellDiffRow(idx, save, ctx) {
   const on = idx.settings?.inject?.cellDiff === true;
   return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "프리셋·로어북 글도 바뀐 줄만 (시험)"),
