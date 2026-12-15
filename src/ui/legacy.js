@@ -158,7 +158,7 @@ export async function createLegacy(rawApi, { onExit, zIndex = 100, host, links, 
     #rbu-overlay .rv-dh{display:flex;gap:12px;align-items:center}
     #rbu-overlay .rv-dh b{font-size:15px}
     #rbu-overlay .rv-tags{display:flex;gap:6px;margin-top:4px}
-    #rbu-overlay .rv-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:12px;background:var(--rb-surf,#1c1f33)}
+    #rbu-overlay .rv-seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px;padding:4px;border-radius:12px;background:var(--rb-surf,#1c1f33)}
     #rbu-overlay .rv-seg button{min-height:38px;border:0;background:transparent;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--rb-sub,#a4a7c9);border-radius:9px}
     #rbu-overlay .rv-seg button.on[data-pick=inc]{background:var(--rb-acc-grad,linear-gradient(135deg,#4f63e0,#7c4fe0));color:var(--rb-on-acc,#fff);font-weight:600}
     #rbu-overlay .rv-seg button.on[data-ai-on="1"]{background:var(--rb-acc-grad,linear-gradient(135deg,#4f63e0,#7c4fe0));color:var(--rb-on-acc,#fff);font-weight:600}
@@ -203,6 +203,19 @@ export async function createLegacy(rawApi, { onExit, zIndex = 100, host, links, 
       #rbu-overlay #rv-list{overflow:visible}
       #rbu-overlay .rv-cols{grid-template-columns:1fr}
       #rbu-overlay .win.wide{max-width:none}
+      /* 신고 #211 2-1·2-2: 항목별 비교가 가로로 넘치던 것 — 줄바꿈 허용, 단추는 아래 줄로, 누르기 대상 36px */
+      #rbu-overlay .win, #rbu-overlay .rv-split, #rbu-overlay .rv-right, #rbu-overlay .rv-left{min-width:0;max-width:100%}
+      #rbu-overlay .rv-row{flex-wrap:wrap}
+      #rbu-overlay .rv-row .rt{flex:1 1 60%}
+      #rbu-overlay .rv-mini{flex:1 0 100%;justify-content:stretch}
+      #rbu-overlay .rv-mini button{flex:1;min-height:36px;width:auto}
+      #rbu-overlay .rr{flex-wrap:wrap}
+      #rbu-overlay .rr .rl{width:auto!important;flex:1 0 100%}
+      #rbu-overlay select, #rbu-overlay input{min-width:0;max-width:100%}
+      #rbu-overlay .rv-seg{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}
+      #rbu-overlay .rv-bulk{flex-wrap:wrap}
+      #rbu-overlay .rv-bulk button, #rbu-overlay .row button{min-height:36px}
+      #rbu-overlay input[type=checkbox]{width:22px;height:22px}
     }
     @media (max-width:760px){#rbu-overlay{padding:0;align-items:stretch}#rbu-overlay .win{max-width:none;border-radius:0;border:0;padding:18px 16px}}
     `;
