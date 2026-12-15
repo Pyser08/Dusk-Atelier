@@ -39,3 +39,15 @@ test("lastSegBreak: 마지막 칸이 바뀐 때만", async () => {
   assert.equal(lastSegBreak(P("a", "b", "말"), P("a", "b", "말\n\n더", "답")), 0, "이어 붙음");
   assert.equal(lastSegBreak(P("a", "b", "c"), P("a", "X", "c")), 0, "중간에서 깨짐");
 });
+
+// 후보: 배운 직후 턴도 이어진다(깨지는 턴 2 → 1)
+test("후보 기억: 배운 다음 턴부터 바로 이어진다", async () => {
+  const { learnPostAll } = await import("../src/engine/appendledger.js");
+  for (const mk of [req, reqP]) {
+    const L = createLedger(); const outs = []; for (let n = 3; n <= 8; n++) { outs.push(appendLedger(mk(n), L).messages); if (n === 5) assert.ok(learnPostAll(L)); }
+    // n=5 응답 뒤 배움 → n=6 요청이 n=5 요청을 품어야 한다
+    assert.ok(strictHit(outs[2], outs[3]), "배운 직후 턴"); assert.ok(strictHit(outs[3], outs[4]));
+    assert.ok(!strictHit(outs[1], outs[2]), "배우기 전 턴은 깨짐(그대로)");
+  }
+});
+test("후보는 저장·복원된다", () => { const L = createLedger(); appendLedger(req(4), L); const J = ledgerFromJSON(JSON.parse(JSON.stringify(ledgerToJSON(L)))); assert.ok(J.postCand?.[1]?.length >= 1); });

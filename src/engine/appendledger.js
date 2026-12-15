@@ -320,16 +320,21 @@ function prefillSeq(out, u) {
   if (a < 0 || !after.slice(a + 1).some((m) => m.role === "user") || after.at(-1).role !== "user") return null;
   return after.map((m) => ({ ...copyCell(m), pre: true }));
 }
+const postCells = (out, u) => out.slice(u + 1).filter((m) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string" && m.content.trim() && !isChat(m) && !isTail(m) && !isBlock(m)).map((m) => ({ ...copyCell(m), pre: true }));
+// 배우기: 이 채팅은 내 말 뒤 칸을 크기와 관계없이 다시 넣는다. 마지막 턴 후보가 있으면 바로 올린다
+export function learnPostAll(L) { if (!L || L.postAll) return false; L.postAll = true; const c = L.postCand; if (c && !L.post.has(c[0])) L.post.set(c[0], c[1]); L.postCand = null; return true; }
 function keepPost(L, cur, out, luMsg, plain = true) {
   const u = out.indexOf(luMsg); if (u < 0 || !plain) { L.post.delete(cur); return; }
+  // 12-16 후보: 배우기 전에도 마지막 턴의 내 말 뒤 칸을 하나만 기억해 둔다(요청엔 안 넣음) → 배우는 순간 올려, 배운 직후 턴이 또 깨지지 않게
+  if (!L.postAll) { const all = postCells(out, u); L.postCand = all.length ? [cur, all] : null; }
   const pre = prefillSeq(out, u);
   // 매 턴 같은 칸이면 기억하지 않는다(시뮬 30턴: 같은 지침을 매 턴 대화 기록에 쌓으면 캐시가 걸려도 비용 +6%) — 바뀌는 칸만(비용 -68%, 캐시 1→28턴)
   if (pre) { const sig = pre.filter((c) => c.role === "user").map((c) => c.content).join("\u0000"), prev = L.turn?.postSig ?? null;   // 비교 값은 아래 예전 방식(user 칸만)과 같은 모양
     if (L.turn) L.turn.postSigNow = sig; L.postSig = sig;
     if (L.postAll || (estTok(sig) >= POST_MIN_TOK && prev !== sig)) L.post.set(cur, pre); else L.post.delete(cur); return; }
   // 12-16 배운 채팅(postAll): 끝에 붙는 assistant 프리필('No harms detected…'·<prewriting>)도 다음 턴엔 실제 답으로 바뀌어 깨졌다 → 내 말 뒤 칸을 역할 그대로 통째로 기억
-  if (L.postAll) { const all = out.slice(u + 1).filter((m) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string" && m.content.trim() && !isChat(m) && !isTail(m) && !isBlock(m));
-    if (all.some((m) => m.role === "assistant")) { const sig = all.map((c) => c.content).join("\u0000"); if (L.turn) L.turn.postSigNow = sig; L.postSig = sig; L.post.set(cur, all.map((m) => ({ ...copyCell(m), pre: true }))); return; } }
+  if (L.postAll) { const all = postCells(out, u);
+    if (all.some((m) => m.role === "assistant")) { const sig = all.map((c) => c.content).join("\u0000"); if (L.turn) L.turn.postSigNow = sig; L.postSig = sig; L.post.set(cur, all); return; } }
   const cells = out.slice(u + 1).filter((m) => m?.role === "user" && typeof m.content === "string" && m.content.trim() && !isChat(m) && !isTail(m) && !isBlock(m) && !tagCell(m) && !(WRAP.test(m.content) && !selfWrapped(m.content))).map(copyCell);
   // 작거나(봐주는 끝 안) 매 턴 같은(고정 지침 → 대화 앞으로 옮김) 칸은 필요 없다 — 기억하면 같은 글이 대화 기록에 매 턴 쌓인다
   const sig = cells.map((c) => c.content).join("\u0000"), prev = L.turn?.postSig ?? null;
@@ -355,13 +360,13 @@ function keepWide(L, cur, out, endMsg, luMsg, block) {
   return true;
 }
 // 새로고침 대비(12-01): 채팅별로 저장했다 되살린다. 모양이 이상하면 null(→ 새로 시작)
-export const ledgerToJSON = (L) => ({ v: 1, first: L.first, firstT: L.firstT ?? null, order: [...L.order], blocks: [...L.blocks], maxChars: L.maxChars, statics: [...(L.statics ?? [])], byText: [...(L.byText ?? [])], cells: [...(L.cells ?? new Map())], after: L.after ?? null, turn: L.turn ?? null, runs: [...(L.runs ?? new Map())], moved: [...(L.moved ?? [])], demote: L.demote ?? 0, post: [...(L.post ?? new Map())], postSig: L.postSig ?? null, postAll: !!L.postAll });
+export const ledgerToJSON = (L) => ({ v: 1, first: L.first, firstT: L.firstT ?? null, order: [...L.order], blocks: [...L.blocks], maxChars: L.maxChars, statics: [...(L.statics ?? [])], byText: [...(L.byText ?? [])], cells: [...(L.cells ?? new Map())], after: L.after ?? null, turn: L.turn ?? null, runs: [...(L.runs ?? new Map())], moved: [...(L.moved ?? [])], demote: L.demote ?? 0, post: [...(L.post ?? new Map())], postSig: L.postSig ?? null, postAll: !!L.postAll, postCand: L.postCand ?? null });
 export function ledgerFromJSON(j) {
   if (!j || j.v !== 1 || !Array.isArray(j.order) || !Array.isArray(j.blocks)) return null;
   const ok = (a) => Array.isArray(a) && a.length === 2 && typeof a[0] === "string" && typeof a[1] === "string";
   if (!j.blocks.every(ok) || !j.order.every((k) => typeof k === "string")) return null;
   return { first: typeof j.first === "string" ? j.first : null, firstT: typeof j.firstT === "string" ? j.firstT : null, byText: new Map((Array.isArray(j.byText) ? j.byText : []).filter(ok)), order: j.order, blocks: new Map(j.blocks), maxChars: Number(j.maxChars) > 0 ? Number(j.maxChars) : 90000, statics: new Set((j.statics ?? []).filter((s) => typeof s === "string")), cells: new Map((Array.isArray(j.cells) ? j.cells : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Array.isArray(x[1]) && x[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string"))) , after: Array.isArray(j.after) ? j.after.filter((x) => typeof x === "string") : null, turn: j.turn && typeof j.turn.key === "string" && Array.isArray(j.turn.statics) ? { key: j.turn.key, statics: j.turn.statics.filter((x) => typeof x === "string"), after: Array.isArray(j.turn.after) ? j.turn.after.filter((x) => typeof x === "string") : null, runs: (Array.isArray(j.turn.runs) ? j.turn.runs : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isFinite(x[1])), moved: Array.isArray(j.turn.moved) ? j.turn.moved.filter((x) => typeof x === "string") : j.turn.statics.filter((x) => typeof x === "string"), demote: Number(j.turn.demote) || 0, first: j.turn.first === true } : null,
-    postSig: typeof j.postSig === "string" ? j.postSig : null, postAll: j.postAll === true,
+    postSig: typeof j.postSig === "string" ? j.postSig : null, postAll: j.postAll === true, postCand: Array.isArray(j.postCand) && typeof j.postCand[0] === "string" && Array.isArray(j.postCand[1]) && j.postCand[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string") ? j.postCand : null,
     post: new Map((Array.isArray(j.post) ? j.post : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Array.isArray(x[1]) && x[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string"))),
     ...(Array.isArray(j.runs) ? { runs: new Map(j.runs.filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isFinite(x[1]))), moved: new Set((Array.isArray(j.moved) ? j.moved : []).filter((x) => typeof x === "string")), demote: Number(j.demote) || 0 } : {}) };
 }
