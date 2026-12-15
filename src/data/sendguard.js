@@ -11,14 +11,14 @@ export const createGuard = () => ({ last: new Map(), held: new Set() });
 const rawsOf = (chat) => new Map((Array.isArray(chat?.message) ? chat.message : []).filter((m) => typeof m?.chatId === "string" && m.chatId).map((m) => [m.chatId, hash(String(m.data ?? ""))]));
 
 // pass: 이번 턴은 바뀐 글을 그대로 보낸다(캐시가 이미 식었거나, 되살리기가 모인 글을 적용하는 턴). 반환 { messages, n: 되돌린 수, drop: 한꺼번에 적용한 수 }
-export function guardSend(messages, chat, G, { pass = false } = {}) {
+export function guardSend(messages, chat, G, { pass = false, batch = BATCH } = {}) {   // batch: 12-15 자동 맞춤이 켜져 있으면 무한(캐시가 식은 턴에만 한꺼번에 — 허브 #344)
   const list = Array.isArray(messages) ? messages : [], none = (drop = 0) => { G.held.clear(); return { messages: list, n: 0, drop }; };
   if (!G.last.size || pass) return none();
   const raws = rawsOf(chat), users = list.filter((m) => isCell(m) && m.role === "user"), skip = new Set(users.slice(-2).map((m) => m.memo)), hit = new Map();
   for (const m of list) { if (!isCell(m) || skip.has(m.memo)) continue; const p = G.last.get(m.memo), r = raws.get(m.memo); if (p && r && p.r === r && p.role === m.role && p.c !== m.content) hit.set(m.memo, p.c); }
   if (!hit.size) return none();
   if ([...hit.keys()].filter((k) => !G.held.has(k)).length > NEW_MAX) return none();
-  if (hit.size >= BATCH) return none(hit.size);
+  if (hit.size >= batch) return none(hit.size);
   G.held = new Set(hit.keys());
   return { messages: list.map((m) => (isCell(m) && hit.has(m.memo) ? { ...m, content: hit.get(m.memo) } : m)), n: hit.size, drop: 0 };
 }
