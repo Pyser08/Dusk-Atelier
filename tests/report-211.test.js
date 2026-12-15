@@ -15,3 +15,5 @@ test("#211 4-3 끝 점 붙은 내부 주소 차단", () => {
   }
   assert.equal(checkUrl("https://example.com/").ok, true);
 });
+import { cutUntil } from "../src/engine/historytrim.js";
+test("#211 6 빈 대화 자르기는 바로 끝남", () => { assert.equal(cutUntil([]).moved, false); });

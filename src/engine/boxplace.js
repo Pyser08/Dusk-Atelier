@@ -47,7 +47,7 @@ export function boxSpot(text, rules) {
 export function placeBox(text, html, rules, spot) {
   const t = String(text ?? ""), h = String(html ?? "");
   if (!h) return t;
-  if (t.includes(BOX_ANCHOR)) return t.replace(BOX_ANCHOR, h + BOX_ANCHOR);
+  if (t.includes(BOX_ANCHOR)) return t.replace(BOX_ANCHOR, () => h + BOX_ANCHOR);   // 신고 #211: 글 안의 $& 등이 바뀌지 않게
   const p = spot ?? boxSpot(t, rules);
   return p < 0 ? t + h : t.slice(0, p) + "\n" + h + BOX_ANCHOR + t.slice(p);
 }

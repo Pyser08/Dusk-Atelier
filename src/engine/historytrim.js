@@ -47,6 +47,7 @@ export const CUT_LIMIT = 120000, CUT_KEEP = 0.2, MIN_GAIN = 0.35, MIN_TURNS = 2,
 export function cutUntil(chatMsgs, { held = -1, limit = CUT_LIMIT, keep = CUT_KEEP, coveredAt = -1, textOf = extractMessageText, tok = estimateTokens, early = false } = {}) {
   const msgs = Array.isArray(chatMsgs) ? chatMsgs : [];
   if (!Number.isInteger(held) || held < -1) held = -1;
+  if (!msgs.length) return { until: -1, moved: false, why: "under" };   // 신고 #211: 빈 대화에서 끝없이 다시 부르던 문제
   if (held >= msgs.length - 1) { const r = cutUntil(msgs, { held: -1, limit, keep, coveredAt, textOf, tok, early }); return { ...r, moved: true, why: r.moved ? "cut" : "shrink" }; }   // 대화를 지워 경계가 끝을 넘음 → 처음부터 다시 잼
   const t = msgs.map((m) => tok(textOf(m))), after = (u) => { let s = 0; for (let i = u + 1; i < t.length; i++) s += t[i]; return s; };
   if (after(held) <= limit * (early ? CUT_EARLY : 1)) return { until: held, moved: false, why: held >= 0 ? "hold" : "under" };

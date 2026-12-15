@@ -74,7 +74,7 @@ function buildAnthropicBody(p, msgs, o, { vertex = false } = {}) {
     // 학습: 이전 요청과 같았던 앞부분의 끝(그 뒤부터는 바뀐 부분)
     if (c.learn && o.prevTurnHashes?.length) { const h = turnHashes(turns); let same = 0; while (same < h.length && same < o.prevTurnHashes.length && h[same] === o.prevTurnHashes[same]) same++; if (same > 0 && same < messages.length) fixed.add(same - 1); }
     const room = Math.max(1, 3 - fixed.size);
-    const users = messages.map((m, i) => (m.role === "user" ? i : -1)).filter((i) => i >= 0 && !fixed.has(i)).slice(-Math.min(room, c.breakpoints ?? 2));
+    const users = messages.map((m, i) => (m.role === "user" ? i : -1)).filter((i) => i >= 0 && !fixed.has(i)).slice(-Math.min(room, c.breakpoints ?? 2) || Infinity);   // 신고 #211: 0개면 slice(-0)이 전부를 돌려주던 문제
     for (const i of [...fixed, ...users]) mark(i);
   }
   const sys = system.length ? system.map((x, i) => ({ type: "text", text: x, ...(cc && i === system.length - 1 ? { cache_control: cc } : {}) })) : undefined;
