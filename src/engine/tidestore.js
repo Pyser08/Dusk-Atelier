@@ -1,6 +1,7 @@
 // RisuTide가 남긴 기록을 읽는다 (읽기 전용).
 // 리스의 플러그인 저장소(pluginStorage)와 기기 저장소(getLocalPluginStorage)는 플러그인끼리 공간이 나뉘지 않아서
 // 같은 기기라면 RisuTide의 기준·백업을 그대로 읽을 수 있다. RisuTide 쪽 기록은 고치거나 지우지 않는다.
+import { sha256 } from './hash.js';   // 신고 #211: http 접속엔 crypto.subtle이 없다 → 순수 JS 대체가 있는 쪽
 import { isFingerprintV1 } from '../tide/characterUpdateMerge.ts';
 import { decodeCardProvenance } from '../tide/characterMerge/provenance.ts';
 
@@ -60,7 +61,7 @@ async function gunzip(u8) {
   return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
 }
 async function sha(u8) {
-  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", u8))].map((n) => n.toString(16).padStart(2, "0")).join("");
+  return sha256(u8);
 }
 async function readPart(local, key) {
   const part = await getOf(local, key);
