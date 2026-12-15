@@ -14,6 +14,8 @@ export async function run({ mode = "trim", start = 380, turns = 30, reload = 0, 
     // bigcut: 6개보다 오래된 응답의 큰 블록(글의 40%)을 떼는 정규식 · wrap: 8개보다 오래된 내 말에 번호 태그 · rename: 중간에 이름을 바꿔 모든 글이 바뀜
     if (mode === "bigcut" && !u) return { role: "assistant", content: age > 6 ? m.data : `${m.data}<상태>${"체력 10 ".repeat(Math.ceil(m.data.length * 0.12))}</상태>`, memo: m.chatId };
     if (mode === "wrap" && u) return { role: "user", content: age > 8 ? `<past>${m.data}</past>` : m.data, memo: m.chatId };
+    // digits(12-16): 봇 Lua·정규식이 옛 응답의 숫자 표시(‘N턴 전’·시간)를 매 턴 고침 — 최근 응답 DIG개(기본 6)에 붙은 카운터
+    if (mode === "digits" && !u) { const dig = Number(process.env.DIG || 6); return { role: "assistant", content: age <= dig * 2 ? `${m.data}\n[${age}턴 전 · 남은 시간 ${99 - age}분]` : m.data, memo: m.chatId }; }
     if (mode === "rename") return { role: u ? "user" : "assistant", content: chat.length > start + 20 ? m.data.replaceAll("그녀", "민지") : m.data, memo: m.chatId };
     const body = mode === "trim" && u ? (last ? m.data + SUF : m.data) : m.data; return { role: u ? "user" : "assistant", content: body, memo: m.chatId }; };
   const sysz = (c) => ({ role: "system", content: `${c.role}: ${c.content}`, ...(memo ? { memo: c.memo } : {}) });
