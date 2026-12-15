@@ -1,3 +1,13 @@
+## 12-15 v2.4.46 배포 뒤 남은 일 (신고 #211 보고서 기준)
+- 4-2 나머지: ProtLink+ 비밀번호를 getLocalPluginStorage로 옮기기(기존 링크 이전 필요). 브리지에서는 이미 숨김.
+- 3-4 Cellar 병합: tombstone·키 단위 병합(memoryremote.mergeFolder).
+- 3-7 백업 되돌리기·패치 적용·에셋 편집: 기다린 뒤 봇 다시 읽기, additionalAssetManifest 비우기.
+- 5-1·5-2·5-3 Cellar 0.1.3: 엔진 재빌드(tools/build-cellar-engine.mjs)·ENGINE_MIN 올리기, 중계 작업 유휴 만료 — Cellar 따로 배포.
+- 6 작은 결함 남은 것: crypto.subtle 대체(http), card.js 버전 표시, modules 저장 겹침, dbwrite 권한 대기, 시간 제한 없는 fetch, weather NaN, frontcells.
+- 캐시 깨짐 #209·#212·#213(Gemini 4 gen4tail, 끝 [Dusk · prompt updates] 5,694자) — MEMORY-DECISIONS 금지 목록 먼저.
+- 기능 건의 #205(기록 직접 고치기 위치 안내), #208(자동 기록 떠 있는 막대 숨기기), #184 Saga(나중에).
+- 실기기 미확인: #203 애드온 상자 스크롤, #211 2-1 항목별 비교, #210 메뉴 감지.
+
 ## [미배포] 12-15 브랜치 perf/overall (main v2.4.45에서) · 성능: 봇 통째 읽기 줄이기
 - **근거(신고 40건 diag.perf)**: 표시 훅 평균 1.58초 중 display:lorelog 1.21초(76%), box:봇 읽기 평균 0.93초(최대 3.5초). 리스 getCharacterFromIndex는 $state.snapshot으로 채팅까지 통째 복사(리스 쪽에서 돌아 화면이 멈춤), 일부만 읽는 API 없음.
 - **한 턴 공유 읽기**(apiread readCharNow, 시작 1.5초 창·cacheGen): lorelog gather·lorerules 3곳·cachelayout·storytime·castlore·persona·imgtagfix. 읽기만 하는 곳만(고쳐 저장하는 곳은 그대로).
