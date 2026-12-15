@@ -18,7 +18,10 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   let recs = [], pending = null, timer = null, saving = null, saveNow = null, on = false, show = true, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set(), lastBrk = new Map(), lastCause = new Map();
   // 12-14 깨진 순간의 정보(모양·이름·글): 이 기기 메모리에만 최근 12번. 저장하지 않고, 따로 동의한 사람의 것만 본체 data/hub.js가 가져가 보낸다
   const breaks = [], perChat = new Map();
+  // 12-15 허브 기록 #101~#268: '비교할 앞 요청 없음'(first)·'정상'(ok)이 21건 섞여 왔다 — 깨진 게 아니므로 보내지 않는다(이 채팅의 3번 몫도 쓰지 않는다)
+  const NOT_BREAK = new Set(["first", "ok"]);
   async function noteBreak(rec, r) {
+    if (NOT_BREAK.has(rec.vd)) return;
     const n = (perChat.get(rec.key) ?? 0) + 1; perChat.set(rec.key, n); if (n > 3) return;   // 매 턴 깨지는 채팅은 켜 둔 동안 3번이면 충분하다
     const d = r.detail?.(rec.vd); if (!d?.shape && !d?.text) return;
     let plugins = []; try { plugins = (await api.getDatabase?.(["plugins"]))?.plugins ?? []; } catch { plugins = []; }

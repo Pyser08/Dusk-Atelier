@@ -7,6 +7,7 @@ import { mergeEntries, planEntryMerge, applyEntryMerge, duskMerge, alignDocTitle
 import { duplicateGroups, mergeAllDuplicates } from "../../../engine/peopledupe.js";
 import { linkChanges, undoLinks } from "../../../engine/mergeundo.js";
 import { diagnoseWiki, linkDocs } from "../../../engine/wikihealth.js";
+import { mergeIntoPersona, undoPersonaMerge } from "../../../engine/personamerge.js";
 
 const show = (v) => v == null || v === "" ? "없음" : Array.isArray(v) ? v.map(show).join(" · ") : typeof v === "object" ? Object.values(v).map(show).join(" / ") : String(v);
 const OPT = { keep: "남길 인물 값", source: "합칠 인물 값", exclude: "이 항목 제외" };
@@ -84,6 +85,18 @@ export async function openMerge(env, people, pair = null) {
   });
 }
 
+// 12-15 신고 #201: 페르소나(나)와 합치기 — 나와 같은 사람인데 따로 생긴 인물을 나에게 합친다. 되돌리기는 인물 메뉴 ‘합치기 되돌리기’
+export async function mergeWithPersona(env, entry) {
+  const { ctx } = env, M = ctx.memory;
+  if (!entry) return false;
+  if (!(await confirmDialog(ctx.win, { title: `‘${entry.name}’을(를) 나(페르소나)와 합칠까요?`, body: `‘${entry.name}’은(는) 사라지고 이름은 ‘나의 다른 이름’으로 남아요. 다음부터 기억·위키 기록이 이 이름을 나로 봐요.\n· 사건 기록은 나에게 합쳐져요\n· 위키 인물 문서는 지우고, 다른 인물 문서에서 이 사람을 가리키던 관계·수치는 나를 가리키게 바꿔요\n\n합친 뒤 인물 메뉴의 ‘합치기 되돌리기’로 돌릴 수 있어요(바로 되돌릴 때만 — 그 뒤 나에게 쌓인 기록은 사라져요).`, ok: "나와 합치기" }))) return false;
+  let r = null, links = [];
+  await M.store.updateFolder(env.bot.id, env.chatItem.id, (f) => { const before = JSON.parse(JSON.stringify({ ...f, people: null, wiki: null })); r = mergeIntoPersona(f, entry); links = linkChanges(before, f); });
+  const snap = { at: Date.now(), kind: "persona", botId: env.bot.id, chatId: env.chatItem.id, keepK: null, srcK: entry.pk, keepName: "나(페르소나)", srcName: entry.name, people: {}, docs: {}, persona: r.backup, links };
+  await M.store.updateIndex((i) => { i.mergeBackups = [snap, ...(i.mergeBackups ?? [])].slice(0, 5); });
+  ctx.toast(`‘${entry.name}’을(를) 나와 합쳤어요.`); env.redraw(); return true;
+}
+
 // 합치기 되돌리기: 이 채팅에서 가장 최근에 합친 것을 합치기 전 상태로 되돌린다(그 뒤 두 인물에 쌓인 기록은 사라진다).
 export async function restoreLastMerge(env) {
   const { ctx } = env, M = ctx.memory, idx = await M.store.getIndex();
@@ -91,6 +104,7 @@ export async function restoreLastMerge(env) {
   if (!snap) return ctx.toast("되돌릴 합치기 기록이 없어요.");
   if (!(await confirmDialog(ctx.win, { title: "합치기를 되돌릴까요?", body: `‘${snap.srcName}’을(를) ‘${snap.keepName}’에 합치기 전(${new Date(snap.at).toLocaleString()})으로 돌려요. 그 뒤에 두 인물에 쌓인 기록은 사라져요.`, ok: "되돌리기", danger: true }))) return;
   await M.store.updateFolder(env.bot.id, env.chatItem.id, (f) => {
+    if (snap.kind === "persona") { undoPersonaMerge(f, snap.persona, { pk: snap.srcK }); undoLinks(f, snap.links); return; }   // 12-15 페르소나와 합치기
     for (const [k, v] of Object.entries(snap.people)) f.people[k] = v;
     if (f.wiki?.documents) for (const [id, d] of Object.entries(snap.docs)) f.wiki.documents[id] = d;
     undoLinks(f, snap.links);   // 12-12: 관계·감정·관계 종류도 합치기 전으로(예전 백업엔 없음 → 그대로)

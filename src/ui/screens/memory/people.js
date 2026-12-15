@@ -18,7 +18,8 @@ import { createRewindChat, draftFirstMessage, sceneAt } from "../../../data/memo
 import { isGenerating, Busy } from "../../../engine/safety.js";
 import { findDoc, stateOf, timelineOf, countsOf, filterTimeline, TL_FILTERS, cycleOf } from "../../../engine/personview.js";
 import { openAITools, confirmManual } from "./aitools.js";
-import { openMerge, restoreLastMerge, mergeSameNames, openWikiHealth } from "./mergeui.js";
+import { openMerge, restoreLastMerge, mergeSameNames, openWikiHealth, mergeWithPersona } from "./mergeui.js";
+import { mergeEntries } from "../../../engine/peoplemerge.js";
 import { openTracking } from "./trackui.js";
 import { openRecords } from "./recordsui.js";
 import { openFolders } from "./folderui.js";
@@ -65,6 +66,18 @@ export async function regressFrom(env, who = null) {
   env.redraw();
 }
 
+// 12-15 신고 #201: 나와 같은 사람인데 따로 생긴 인물을 골라 나(페르소나)에게 합친다
+async function pickForPersona(env, people) {
+  const shown = new Set(people.map(([, p]) => p)), items = mergeEntries(env.folder, { visible: (p) => shown.has(p) && !/^\{\{user\}\}$/i.test(String(p?.name ?? "").trim()) });
+  if (!items.length) return env.ctx.toast("합칠 인물이 없어요.");
+  const id = await modal(env.ctx.win, (done) => { let v = items[0].id;
+    return h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true" }, h("h3", null, "나(페르소나)와 합치기"),
+      h("p", { class: "rb-muted" }, "나와 같은 사람인데 다른 인물로 따로 생긴 인물을 골라 주세요."),
+      h("select", { class: "rb-input", "aria-label": "합칠 인물", onChange: (e) => { v = e.target.value; } }, items.map((i) => h("option", { value: i.id }, i.name + (i.pk ? "" : " (위키 문서만)")))),
+      h("div", { class: "rb-dialog-actions" }, btn("취소", { onClick: () => done(null) }), btn("다음", { kind: "primary", onClick: () => done(v) }))); });
+  const e = id && items.find((i) => i.id === id); if (e) await mergeWithPersona(env, e);
+}
+
 // 인물 목록 ‘더보기’ 메뉴: 합치기·폴더·추적·정리 등. 위키 화면에서도 같이 쓴다.
 export function peopleMenuItems(env, people) {
   const m = mem(env.ctx), { caps } = env;
@@ -72,6 +85,7 @@ export function peopleMenuItems(env, people) {
     ...memoryFileItems(env.ctx, env.redraw),
     env.backend.id === "local" && { label: "회귀 / 채팅 옮기기 (인물 골라 새 채팅)", onClick: () => regressFrom(env).catch(fail(env.ctx)) },
     caps.analyze && { label: "인물 합치기", onClick: () => openMerge(env, people).catch(fail(env.ctx)) },
+    caps.analyze && { label: "나(페르소나)와 합치기", onClick: () => pickForPersona(env, people).catch(fail(env.ctx)) },
     caps.analyze && { label: "같은 이름 한 번에 합치기", onClick: () => mergeSameNames(env, people).catch(fail(env.ctx)) },
     env.folder.wiki?.documents && { label: "위키 점검", onClick: () => openWikiHealth(env, people).catch(fail(env.ctx)) },
     caps.analyze && { label: "RP 붙여넣어 분석 (수동 기록)", onClick: () => openWriter(env).catch(fail(env.ctx)) },

@@ -125,6 +125,17 @@ function buildView(ctx, win, cur, key, data, uname, folder0 = null) {
       choose(node ? { type: "node", id: node.id } : null);
     } catch (e) { ctx.toast?.(String(e?.message ?? e), { error: true }); }
   }
+  // 12-15 신고 #201: 나(페르소나)와 같은 사람이 따로 생겼을 때
+  async function mergeMe(id) {
+    try {
+      const store = ctx.memory.store, folder = await store.getFolder(cur.chaId, cur.chatId); if (!folder) return;
+      const [{ mergeWithPersona }, { mergeEntries, entryForNode }] = await Promise.all([import("./memory/mergeui.js"), import("../../engine/peoplemerge.js")]);
+      const n = ctrl.nodeById(id), e = entryForNode(folder, id, n?.name ?? "", mergeEntries(folder));
+      const env = { ctx, bot: { id: cur.chaId }, chatItem: { id: cur.chatId }, folder, redraw: () => {} };
+      if (await mergeWithPersona(env, e)) { merged = true; const f = await store.getFolder(cur.chaId, cur.chatId); if (f) update(buildRelMap(f), f); choose(null); }
+    } catch (e) { ctx.toast?.(String(e?.message ?? e), { error: true }); }
+  }
+  const meBtn = (id) => atTurn == null ? h("button", { type: "button", class: "rb-btn rb-rm-merge", onClick: () => mergeMe(id) }, h("span", null, "나(페르소나)와 합치기")) : null;
   const mergeBtn = (label, ...a) => atTurn == null ? h("button", { type: "button", class: "rb-btn rb-rm-merge", onClick: () => mergeFrom(...a) }, h("span", null, label)) : null;   // 지난 시점을 볼 땐 숨김
   const undoBtn = () => merged && atTurn == null ? h("button", { type: "button", class: "rb-btn rb-rm-unmerge", onClick: () => mergeFrom(null) }, h("span", null, "합치기 되돌리기")) : null;
 
@@ -233,7 +244,7 @@ function buildView(ctx, win, cur, key, data, uname, folder0 = null) {
       h("div", { class: "rb-rm-act" },
         adv ? h("button", { type: "button", class: "rb-btn", onClick: () => { pathFrom = n.id; if (pathNote) pathNote.textContent = "경로를 볼 다른 인물을 관계도나 검색에서 눌러 주세요."; } }, h("span", null, "이 인물에서 경로 찾기")) : null,
         h("button", { type: "button", class: "rb-btn primary", onClick: () => openWiki(n.id) }, h("span", null, `${n.name} 위키 문서 열기`)),
-        n.persona ? null : mergeBtn("다른 인물과 합치기", n.id), undoBtn(),
+        n.persona ? null : mergeBtn("다른 인물과 합치기", n.id), n.persona || n.id === "{{user}}" ? null : meBtn(n.id), undoBtn(),
         adv ? (pathNote = h("div", { class: "rb-rm-note" })) : null)
     ];
   }

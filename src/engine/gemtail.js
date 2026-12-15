@@ -175,11 +175,25 @@ export function normLog(l) {
   const response = usageIn(l.response).input != null || !Number.isFinite(inp) ? l.response : JSON.stringify({ usage: { prompt_tokens: inp, cached_tokens: Number.isFinite(cac) ? cac : 0 } });
   return { ...l, body, response, plugin: true };
 }
+// 12-15 신고 #197(리스 데스크톱 앱): 스트리밍 응답은 늘 기록 0번 칸에 적혀서, 메인 응답(1~2분)을 기다리는 사이 보조 요청이 끼면
+// 메인 칸엔 "Streamed Fetch"만 남고 실제 Gemini 응답(usageMetadata)은 그 보조 요청 칸으로 밀린다 → 메인 칸이 Gemini 호출인데 토큰이 없으면,
+// 바로 옆(앞뒤 3칸 안) Gemini가 아닌 요청 칸에 Gemini 모양 응답이 하나만 있을 때 그것을 메인 응답으로 본다(둘 이상이면 모름)
+const GEM_HOST = /^https?:\/\/[^/]*(googleapis\.com|aiplatform)/i, GEM_RES = /"usageMetadata"[\s\S]*"promptTokenCount"|"promptTokenCount"[\s\S]*"candidates"|"candidates"[\s\S]*"promptTokenCount"/;
+function strayUsage(logs, since, until, needle, first) {
+  const list = Array.isArray(logs) ? logs : [], inTime = (l) => { const t = Number(l?.timestamp); return !Number.isFinite(t) || (t >= since && t < until); };
+  let main = -1;
+  list.forEach((l, i) => { if (l && inTime(l) && String(l.body ?? "").includes(needle || MARKER) && !/\/cachedContents$/.test(String(l.url ?? "")) && (GEM_CALL.test(String(l.url ?? "")) || GEM_HOST.test(String(l.url ?? ""))) && usageIn(l.response).input == null && Number(l.status || 200) < 400 && (main < 0 || (first ? Number(l.timestamp) < Number(list[main].timestamp) : Number(l.timestamp) > Number(list[main].timestamp)))) main = i; });
+  if (main < 0) return null;
+  const near = list.map((l, i) => ({ l, i })).filter(({ l, i }) => i !== main && Math.abs(i - main) <= 3 && l && !GEM_CALL.test(String(l.url ?? "")) && !GEM_HOST.test(String(l.url ?? "")) && GEM_RES.test(String(l.response ?? "")) && usageIn(l.response).input != null);
+  if (near.length !== 1) return null;
+  return { ...list[main], response: near[0].l.response, strayFrom: near[0].i };
+}
 export function readLogs(logs, since = 0, until = Infinity, needle = "", first = !!needle, needUsage = first) {
   let best = null, seen = 0; logs = Array.isArray(logs) ? logs.map(normLog) : logs;
   // 신고 #99: 원본 RisuAI 요청 기록엔 시각(timestamp)이 없다 → 예전엔 모두 걸러져 아무것도 못 찾았다. 시각이 없으면 시각 조건은 건너뛰고(기록은 최신순) 처음 맞는 것을 고른다
   const inTime = (l) => { const t = Number(l.timestamp); return !Number.isFinite(t) || (t >= since && t < until); };
   for (const l of Array.isArray(logs) ? logs : []) if (l && inTime(l) && String(l.body ?? "").includes(needle || MARKER) && !/\/cachedContents$/.test(String(l.url ?? "")) && ++seen && (!needUsage || usageIn(l.response).input != null || Number(l.status) >= 400) && (!best || (first ? l.timestamp < best.timestamp || (needUsage && usageIn(best.response).input == null) : l.timestamp > best.timestamp))) best = l;
+  if (!best && needUsage) best = strayUsage(logs, since, until, needle, first);
   if (!best) return null;
   const bodyModel = modelIn(best.body);
   const docTok = docTokens(best.response);
