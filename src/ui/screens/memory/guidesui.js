@@ -3,6 +3,7 @@
 import { h, replace } from "../../dom.js";
 import { btn, modal, note, switchEl, setSwitch } from "../../kit.js";
 import { editForm } from "./editrows.js";
+import { autoFitDefault, liftPostDefault } from "../../../engine/cachedefaults.js";
 
 const AREA = { psych: "심리", body: "몸" };
 const CF = [{ k: "area", label: "분야", type: "select", def: "psych", opts: Object.entries(AREA) }, { k: "topic", label: "주제(같은 주제는 한 번에 하나만)", len: 20 },
@@ -100,18 +101,18 @@ export function fixedFrontRow(idx, save, ctx) {
 
 // 12-10 Gemini 4 + 감싸개 프리셋: 내 말 뒤 매 턴 바뀌는 큰 글을 내 말 앞으로(기본 꺼짐)
 export function liftPostRow(idx, save, ctx) {
-  const on = idx.settings?.inject?.liftPost === true;
+  const on = liftPostDefault(idx.settings?.inject);
   return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "Gemini 4: 내 말 뒤 바뀌는 글 앞으로"),
     h("small", null, "대화를 태그로 감싸는 프리셋에서 내 말 뒤에 매 턴 바뀌는 큰 글(상태 로어북 등)이 있으면 Gemini 4 캐시가 매 턴 걸리지 않아요. 켜면 그 글을 내 말 바로 앞으로 옮겨 캐시가 이어지게 해요. 프리셋이 내 말 뒤에 둔 지시가 앞으로 가서 응답 형식이 흐트러질 수 있어요. 이 경우가 생기면 ⚡ 캐시 상자에 알려 드려요."), needFit(ctx)),
   tagged(switchEl(on, { label: "Gemini 4: 내 말 뒤 바뀌는 글 앞으로", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.liftPost = v; }); linkCache(ctx, save, el, "liftPost", v); } }), "liftPost"));
 }
 
-// 12-15 자동 맞춤(시험, 사용자 결정: 외부 모델 없이·옛 글과 새 글 함께 허용·기본 꺼짐)
+// 12-15 자동 맞춤(사용자 결정: 외부 모델 없이·옛 글과 새 글 함께 허용·기본 켬)
 export function autoFitRow(idx, save, ctx) {
-  const on = idx.settings?.inject?.autoFit === true;
-  return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "자동 맞춤 (시험)"),
+  const on = autoFitDefault(idx.settings?.inject);
+  return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "자동 맞춤"),
     h("small", null, "프리셋·모듈·로어북 글이 바뀌어도 앞부분은 지난번 그대로 두고, 바뀐 글만 내 말 바로 앞에 모아 보내요(‘앞의 것을 대신함’·‘이제 적용 안 됨’ 표시). 다른 캐시 맞춤이 못 잡는 깨짐까지 줄여요. 모델은 예전 글과 새 글을 함께 보게 돼요. 바뀐 글이 많이 쌓이거나, 지난 대화를 고치거나, 캐시가 식으면 한 번 새로 시작해요. 외부 모델은 쓰지 않아요.")),
-  tagged(switchEl(on, { label: "자동 맞춤 (시험)", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.autoFit = v; }); linkCache(ctx, save, el, "autoFit", v); } }), "autoFit"));
+  tagged(switchEl(on, { label: "자동 맞춤", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.autoFit = v; }); linkCache(ctx, save, el, "autoFit", v); } }), "autoFit"));
 }
 
 
