@@ -23,3 +23,19 @@ function read(api, key, fn, ttl = TTL, fresh = false) {
 export const readChar = (api, ci, tag = "", { fresh = false } = {}) => read(api, `c:${ci}:${tag}`, () => api.getCharacterFromIndex(ci), TTL, fresh);
 export const readChat = (api, ci, ti, { fresh = false } = {}) => read(api, `t:${ci}:${ti}`, () => api.getChatFromIndex(ci, ti), TTL, fresh);
 export const dropReads = () => memo.clear();
+// 12-15 성능: 한 턴 안의 통째 읽기 합치기. 보낼 때 로어북 로그·로어북 규칙·캐시 배치·이야기 시간 등 10곳 넘게 각자
+// getCharacterFromIndex(채팅까지 통째 복사, 신고 기록 평균 0.93초 동안 리스 화면이 멈춤)를 불렀다.
+// 읽기 '시작'이 WINDOW 안이고 Dusk 쓰기가 없었으면 그 읽기를 같이 쓴다. 시작 시각 기준이라 오래된 값(새 메시지 전)을 쓸 일이 거의 없다.
+// 받은 값은 여럿이 같이 쓰므로 고치면 안 된다 — 고쳐서 저장하는 곳은 api를 직접 부를 것.
+const NOW_WINDOW = 1500;
+const nowMemo = new Map();   // ci → { api, g, start, p }
+export function readCharNow(api, ci) {
+  const base = baseApi(api), g = cacheGen(), hit = nowMemo.get(ci), t = Date.now();
+  if (hit && hit.api === base && hit.g === g && t - hit.start < NOW_WINDOW) return hit.p;
+  const ent = { api: base, g, start: t, p: null };
+  ent.p = Promise.resolve().then(() => api.getCharacterFromIndex(ci)).catch((e) => { if (nowMemo.get(ci) === ent) nowMemo.delete(ci); throw e; });
+  nowMemo.set(ci, ent);
+  while (nowMemo.size > 4) nowMemo.delete(nowMemo.keys().next().value);
+  return ent.p;
+}
+export const dropNowReads = () => nowMemo.clear();

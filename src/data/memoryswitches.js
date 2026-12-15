@@ -6,10 +6,26 @@ import { comboOf, memoryState, potCharOn, potState, scopeKeyOf, setMemoryForBot,
 import { chatKeyOf, legacyChatKeyOf } from "../engine/chatkey.js";
 
 // 지금 리스에서 열린 봇·채팅. 열린 채팅이 없으면 null.
+// 12-15 성능: 봇 이름·채팅 키만 필요한데 봇을 통째로(채팅까지) 읽었다. 23곳에서 부르고 일기 표시는 3초마다 →
+// 같은 봇·채팅 번호면 RAW_CUR_TTL 동안 답을 재사용한다(Dusk 쓰기가 있으면 버림). 번호가 바뀌면 바로 다시 읽는다.
+const RAW_CUR_TTL = 5000;
+let curMemo = null;   // { api, g, key, at, p }
 export async function currentChat(api) {
   try {
     const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex();
     if (!(ci >= 0) || !(ti >= 0)) return null;
+    const key = `${ci}:${ti}`, g = cacheGen(), m = curMemo;
+    if (m && m.api === api && m.g === g && m.key === key && Date.now() - m.at < RAW_CUR_TTL) return m.p;
+    const ent = { api, g, key, at: Date.now(), p: null };
+    ent.p = readCur(api, ci, ti).then((v) => { if (!v && curMemo === ent) curMemo = null; return v; });
+    curMemo = ent;
+    return ent.p;
+  } catch {
+    return null;
+  }
+}
+async function readCur(api, ci, ti) {
+  try {
     const c = await api.getCharacterFromIndex(ci);
     if (!c?.chaId) return null;
     const chat = c.chats?.[ti];

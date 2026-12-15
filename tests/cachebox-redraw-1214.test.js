@@ -32,14 +32,14 @@ test("루네 답의 ‘고쳐 달라기’는 다시 그린 뒤에도 한 번 �
   await h.hooks.display(T); await wait(600); assert.equal(p.els.fix.on.size, 1, "그대로인 버튼에 겹쳐 달지 않음");
   await p.click("fix"); assert.equal(h.opened.length, 1); assert.equal(p.els.copy.on.size, 1); await h.v.stop();
 });
-test("자리 배치: 30초가 지나 봇을 다시 읽는 동안 응답이 기다리지 않고, 새 정규식은 다음 그림부터 쓴다", async () => {
+test("자리 배치: 5분이 지나 봇을 다시 읽는 동안 응답이 기다리지 않고, 새 정규식은 다음 그림부터 쓴다", async () => {
   const { createBoxPlacer } = await import("../src/data/boxplace.js"), { dropReads } = await import("../src/data/apiread.js");
   let t = 0, go = null, reads = 0, idx = 0, re = [];
   const api = { getCurrentCharacterIndex: async () => idx, getCurrentChatIndex: async () => 0, getDatabase: async () => ({ modules: [] }), getCharacterFromIndex: async () => { reads++; if (reads > 1) await new Promise((r) => { go = r; }); return { chats: [{}], customscript: re }; } };
   const b = createBoxPlacer(api, { now: () => t }); dropReads(); assert.equal((await b.rules()).length, 0);
-  re = [{ type: "editdisplay", in: "\\[S\\]([\\s\\S]*)$", out: "<p>$1</p>", flag: "g" }]; t = 31e3; dropReads();
+  re = [{ type: "editdisplay", in: "\\[S\\]([\\s\\S]*)$", out: "<p>$1</p>", flag: "g" }]; t = 301e3; dropReads();
   const got = await Promise.race([Promise.all([b.rules(), b.rules()]), wait(200).then(() => null)]); assert.ok(got, "기다리지 않음"); assert.equal(got[0].length, 0); assert.equal(reads, 2, "겹쳐 읽지 않음");
   go(); await wait(10); assert.equal((await b.rules()).length, 1);
   // 다른 채팅으로 옮기면 옛 채팅 정규식을 쓰지 않고 새로 읽는다
-  idx = 1; t = 33e3; re = []; const p = b.rules(); await wait(5); go(); assert.equal((await p).length, 0); dropReads();
+  idx = 1; t = 303e3; re = []; const p = b.rules(); await wait(5); go(); assert.equal((await p).length, 0); dropReads();
 });

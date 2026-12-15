@@ -2,6 +2,7 @@
 // 값은 채팅별로 저장한다(dusk.storytime.<봇>.<채팅>). 장기기억 주입도 같은 값을 읽는다.
 import { createSideCheck } from "./sidecheck.js";
 import { latestStoryState, insertTime, emptyState } from "../engine/storytime.js";
+import { readCharNow } from "./apiread.js";
 
 export const STORY_TIME_KEY = "dusk.ui.storyTime";
 const stateKey = (chaId, chatId) => `dusk.storytime.${chaId}.${chatId}`;
@@ -20,7 +21,7 @@ export function createStoryTime(api, { log = (...a) => console.log("[Dusk 시간
       if (await isSide(messages, type)) return messages;
       const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex();
       if (!(ci >= 0) || !(ti >= 0)) return messages;
-      const [character, chat] = [await api.getCharacterFromIndex(ci), await api.getChatFromIndex(ci, ti)];
+      const [character, chat] = [await readCharNow(api, ci), await api.getChatFromIndex(ci, ti)];
       const state = latestStoryState(chat?.message ?? []);
       last = state;
       if (character && chat && (state.date || state.time || state.place)) {

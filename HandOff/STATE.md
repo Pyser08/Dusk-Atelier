@@ -1,3 +1,12 @@
+## [미배포] 12-15 브랜치 perf/overall (main v2.4.45에서) · 성능: 봇 통째 읽기 줄이기
+- **근거(신고 40건 diag.perf)**: 표시 훅 평균 1.58초 중 display:lorelog 1.21초(76%), box:봇 읽기 평균 0.93초(최대 3.5초). 리스 getCharacterFromIndex는 $state.snapshot으로 채팅까지 통째 복사(리스 쪽에서 돌아 화면이 멈춤), 일부만 읽는 API 없음.
+- **한 턴 공유 읽기**(apiread readCharNow, 시작 1.5초 창·cacheGen): lorelog gather·lorerules 3곳·cachelayout·storytime·castlore·persona·imgtagfix. 읽기만 하는 곳만(고쳐 저장하는 곳은 그대로).
+- **currentChat**(memoryswitches, 23곳·일기 표시 3초마다): 같은 ci:ti면 5초 재사용(RAW_CUR_TTL).
+- **boxplace** 봇 읽기 30초→5분(채팅 바꾸면 바로).
+- **메뉴 정리**: 0.25초 폴링 → 리스 화면 클릭 때만(클릭 직후·0.15초 뒤).
+- **잘게 재기**: display:lorelog·게이지·일기 / display:lorelog·상자 / display:lorelog·시작 대기.
+- 남은 일: [ ] 배포 뒤 신고 성능 기록으로 전후 비교(실기기 효과는 안 잼) [ ] 번들 크기(mascot-data 192KB·re2js 153KB)는 미룸 [ ] memoryinject·memoryrunner·affhud·stealth-shell의 통째 읽기는 쓰기 섞여 그대로
+
 ## [v2.4.45 · ProtLink+ 0.1.8] 12-15 브랜치 feat/menu-realm (fix/cache-long-chat 32011e1d에서 분기, main v2.4.44 합침) · 본체 채팅 메뉴 정리 · 릴름 연결·찾아보기
 - **ProtLink+ 릴름 연결**(data/realmlink.js): realm.risuai.net/character/{id}·?realm=id 주소를 Proton share 모양으로 감싼다. 정보 sv.risuai.xyz/hub/info/{id}, 받기 realm …/api/v1/download/dynamic/{id}(리스 본체와 같은 주소). 가상 파일 하나, uid에 바뀜 표시(date·img·name·desc·type 해시) → 바뀌면 changed. 옛 JSON 카드는 .json + risuRealmImportId. 확인은 기존대로 시작 6초 뒤 한 번.
 - **릴름 봇 찾아보기**(ProtLink+ 화면 버튼, ui realmFinderDialog): 연결 안 된 봇마다 /realm 검색(이름, nsfw 포함)으로 후보 5개(같은 이름 2·비슷 1·제작자 같음 +1), 사용자가 골라 연결·지금 받기·주소 직접 넣기. charx로 받은 봇엔 릴름 번호가 안 남고(실제 파일 확인), 아이콘도 릴름은 JPEG로 바꿔 올려 해시가 안 맞음 → 이름 검색뿐. **자동**: 시작할 때 extentions.risuRealmImportId(옛 JSON 방식)만 묻지 않고 연결(최대 20, dusk.protlink.realmAuto.v1에 기록해 지워도 다시 안 붙임). 업데이트 적용은 언제나 업데이트 창에서 사용자가.

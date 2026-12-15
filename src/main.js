@@ -25,6 +25,7 @@ import { CSS2 } from './ui/styles.js';
 import { applyPreset, isMobileDevice, loadPresets, pairSwitchTarget, savePresets } from './data/presets.js';
 import { createLoreRuntime, loadLoreSettings, saveLoreSettings } from './data/lorerules.js';
 import { createLoreLog } from './data/lorelog.js';
+import { sharedPerf } from './data/perf.js';
 import { createTurnInfo } from './data/turninfo.js';
 import { createReplacerWatch } from './data/replacerorder.js';
 import { createChatMenu } from './data/chatmenu.js';
@@ -212,7 +213,7 @@ async function start() {
   loreRuntime.start().catch((e) => console.log(`[${TITLE}] 로어북 규칙 시작 실패: ${e?.message ?? e}`));
   // 로어북 로그: 응답마다 들어간 로어북을 남기고, 응답 아래에 버튼을 붙인다
   const memGate = createStartGate(3000);   // 신고 #5: 새로고침 직후 장기기억 애드온이 켜지기 전에 그려진 줄은 기억 표시가 빠졌다 → 최대 3초 기다린다
-  const loreLog = createLoreLog(api, { loreRuntime, above: async (t) => { const w = memGate.wait(); if (w) await w; return mem()?.gauge?.onDisplay?.(t) ?? t; } });
+  const loreLog = createLoreLog(api, { loreRuntime, above: async (t) => { const w = memGate.wait(); if (w) { const t0 = Date.now(); await w; sharedPerf().add?.("display:lorelog·시작 대기", Date.now() - t0); } return mem()?.gauge?.onDisplay?.(t) ?? t; } });   // 12-15: 시작 대기(최대 3초)도 따로 잰다
   loreLog.start().catch((e) => console.log(`[${TITLE}] 로어북 로그 시작 실패: ${e?.message ?? e}`));
   const turnInfo = createTurnInfo(api, { layout: () => app?.ctx?.ext?.get?.("svc", "cachelayout") ?? null,   // 하이파 분리·이어붙이기는 프로바이더 애드온이 단다
  watchReplacers: replacerWatch?.onAdded ?? null, diceSource: () => fairPlay.lastDice(), loreFor: (t) => loreLog.recordFor(t), loreLast: () => loreLog.last() });   // 주사위 결과·모델 호출 표시 (1.8.3)

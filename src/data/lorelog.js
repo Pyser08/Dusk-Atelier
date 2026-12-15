@@ -9,6 +9,8 @@ import { primaryUserName } from "./usernames.js";
 import { detectInPrompt, estimateUsed, headKey, tailKey, midKey, loreButtonHtml, matchRecord } from '../engine/lorelog.js';
 import { loadLoreSettings } from './lorerules.js';
 import { noteStreamChunk } from './genstate.js';
+import { sharedPerf } from './perf.js';
+import { readCharNow } from "./apiread.js";
 
 export const LORE_LOG_KEY = "dusk-lore-log";
 const MAX_RECS = 300;
@@ -49,7 +51,7 @@ export function createLoreLog(api, { loreRuntime, above = null, quietMs = 1500, 
     const charIdx = await api.getCurrentCharacterIndex();
     const chatIdx = await api.getCurrentChatIndex();
     if (!(charIdx >= 0) || !(chatIdx >= 0)) return null;
-    const ch = await api.getCharacterFromIndex(charIdx);
+    const ch = await readCharNow(api, charIdx);
     const chat = ch?.chats?.[chatIdx] ?? await api.getChatFromIndex(charIdx, chatIdx);
     const tagged = [];
     for (const e of ch?.globalLore ?? []) tagged.push({ entry: e, src: "캐릭터" });
@@ -161,15 +163,20 @@ export function createLoreLog(api, { loreRuntime, above = null, quietMs = 1500, 
   const boxes = createBoxPlacer(api);
   async function onDisplay(text) {
     // 게이지 박스는 로어북 버튼 '위'에 붙인다(above가 text를 받아 text+박스를 돌려줌)
-    let base = text;
+    // 12-15 성능: 이 훅 시간(신고 평균 1.2초)이 어디서 나는지 나눠 잰다 — 게이지·일기(above) / 로어북 상자 넣기
+    const perf = sharedPerf(), clock = () => globalThis.performance?.now?.() ?? Date.now();
+    let base = text, t0 = clock();
     try { if (above && typeof text === "string") base = (await above(text)) ?? text; } catch { base = text; }
+    try { perf.add?.("display:lorelog·게이지·일기", clock() - t0); } catch { /* 재기만 */ }
     try {
       if (!recs) return base;
       const s = await conf();
       if (s.button === false) return base;
       if (typeof text !== "string" || text.includes('x-dusk="lore"')) return base;
       const r = matchRecord(recs, text);
-      return r ? boxes.place(base, loreButtonHtml(r)) : base;   // 12-09 신고 #119
+      if (!r) return base;
+      t0 = clock();
+      try { return await boxes.place(base, loreButtonHtml(r)); } finally { try { perf.add?.("display:lorelog·상자", clock() - t0); } catch { /* 재기만 */ } }   // 12-09 신고 #119
     } catch {
       return base;
     }

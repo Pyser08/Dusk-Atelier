@@ -7,6 +7,7 @@ import { createSideCheck } from "./sidecheck.js";
 import { regexAppendsExt, buildAssetIndex, fixImgTags } from "../engine/imgtagfix.js";
 import { hintForMessages, insertHint } from "../engine/imghint.js";
 import { recentlyStreamed } from "./genstate.js";
+import { readCharNow } from "./apiread.js";
 
 export const IMGFIX_KEY = "dusk.ui.imgFix";
 export const IMGFIX_HINT_KEY = "dusk.ui.imgFixHint";
@@ -31,7 +32,7 @@ export function createImgTagFix(api, { log = (...a) => console.log("[Dusk 이미
     const names = [], groups = [names], pinned = [], scripts = [];   // 묶음: [봇 에셋, 모듈별 에셋…] — 모듈마다 이름 규칙을 따로 판단. pinned: 봇에 고정한 모듈 + 이 채팅에 지정한 모듈
     const idx = await api.getCurrentCharacterIndex?.();
     if (typeof idx === "number" && idx >= 0 && typeof api.getCharacterFromIndex === "function") {
-      const ch = await api.getCharacterFromIndex(idx);
+      const ch = await readCharNow(api, idx);
       if (ch?.type === "group") return [];   // 그룹 채팅: 멤버 봇의 에셋을 읽지 않으므로 아무것도 고치지 않는다(멀쩡한 태그를 지우지 않게)
       for (const a of [...(ch?.additionalAssets ?? []), ...(ch?.emotionImages ?? [])]) if (a?.[0]) names.push(String(a[0]));   // 추가 에셋 + 감정 이미지
       scripts.push(...(Array.isArray(ch?.customscript) ? ch.customscript : []));   // 12-06 봇 정규식(확장자를 직접 붙이는지)

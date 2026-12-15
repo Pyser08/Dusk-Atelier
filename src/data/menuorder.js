@@ -1,5 +1,6 @@
 // 채팅 메뉴 정리(본체): 리스 채팅 입력창 ☰ 메뉴(.risu-chat-menu)가 열리면 항목마다 순서(order)·숨김(display)을 단다.
 // 리스 화면은 SafeElement(비동기)로만 만질 수 있다. 메뉴는 열 때마다 새로 그려지므로, 열린 메뉴에 표시(x-dusk-cm)가 없으면 다시 적용한다.
+// 12-15 성능: 0.25초마다 찾던 것을 리스 화면 클릭 때만 찾는다(☰를 눌러야 메뉴가 열리므로). 클릭 직후·0.15초 뒤 두 번 본다.
 // 적용 전 잠깐 원래 모양이 보이지 않게, 설정이 있을 때만 표시 없는 메뉴를 투명하게 둔다(0.5초 뒤엔 실패해도 보임).
 import { planMenu, normCfg, isDefault, mergeSeen } from "../engine/menuorder.js";
 const MENU = ".risu-chat-menu", ATTR = "x-dusk-cm";
@@ -8,8 +9,8 @@ async function arr(v, limit = 60) { if (Array.isArray(v)) return v.slice(0, limi
 
 export const MENU_ORDER_KEY = "dusk.ui.menuOrder.v1";   // { used, order, hidden, seen }
 // 런타임: 열린 메뉴에 적용 + 본 항목 모으기. 저장은 아래 createMenuOrder가 한다.
-export function createMenuRunner(api, { getCfg, onSeen = () => {}, onDenied = () => {}, pollMs = 250, scheduler = globalThis, log = () => {} } = {}) {
-  let doc = null, denied = false, timer = null, busy = false, on = false;
+export function createMenuRunner(api, { getCfg, onSeen = () => {}, onDenied = () => {}, retryMs = 150, scheduler = globalThis, log = () => {} } = {}) {
+  let doc = null, denied = false, listen = null, busy = false, on = false;
   async function getDoc() {
     if (denied || typeof api?.getRootDocument !== "function") return null;
     if (doc) return doc;
@@ -52,10 +53,14 @@ export function createMenuRunner(api, { getCfg, onSeen = () => {}, onDenied = ()
     retry() { denied = false; },
     async setEnabled(v) {
       on = !!v;
-      if (timer) { scheduler.clearInterval(timer); timer = null; }
+      if (listen) { try { await listen.el.removeEventListener("click", listen.id); } catch { /* 이미 없음 */ } listen = null; }
       const d = await getDoc();
       if (d) { try { await syncCss(d); await apply(d, true); } catch { /* 메뉴 없음 */ } }
-      if (on) timer = scheduler.setInterval(tick, pollMs);
+      if (on && d) {
+        const onClick = () => { void tick().then(() => scheduler.setTimeout(() => void tick(), retryMs)); };
+        try { const el = typeof d.addEventListener === "function" ? d : await d.querySelector("body"); listen = { el, id: await el.addEventListener("click", onClick) }; }
+        catch (e) { log(`클릭 감지 실패 ${e?.message ?? e}`); }
+      }
     },
     // 설정을 바꿨을 때: 열린 메뉴에 바로 다시 적용
     async refresh() { const d = doc ?? await getDoc(); if (!d) return; try { await syncCss(d); await apply(d, true); } catch { /* 메뉴 없음 */ } },

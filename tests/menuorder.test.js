@@ -35,12 +35,13 @@ function fakeDoc() {
       if (q.includes(":not(")) return menu.attrs["x-dusk-cm"] ? null : menu;
       return menu;
     },
-    createElement: async () => el() };
+    createElement: async () => el(), clicks: new Map(),
+    addEventListener: async (t, f) => { const id = String(d.clicks.size + 1); d.clicks.set(id, f); return id; }, removeEventListener: async (t, id) => { d.clicks.delete(id); } };
   return d;
 }
 test("열린 메뉴에 순서·숨김을 달고, 끄면 되돌림", async () => {
   const d = fakeDoc(); let cfg = { order: ["모듈", "이어서 응답", "스크린샷"], hidden: ["스크린샷"] }; const seen = [];
-  const sched = { setInterval: () => 1, clearInterval: () => {} };
+  const sched = { setTimeout: () => 1 };
   const R = createChatMenu({ getRootDocument: async () => d }, { getCfg: () => cfg, onSeen: (l) => seen.push(l), scheduler: sched });
   await R.setEnabled(true);
   assert.deepEqual(d.menu.kids.map((k) => [k.style.order, k.style.display]), [["1", ""], ["2", "none"], ["0", ""]]);
@@ -48,21 +49,22 @@ test("열린 메뉴에 순서·숨김을 달고, 끄면 되돌림", async () => 
   assert.deepEqual(seen[0], ["이어서 응답", "스크린샷", "모듈"]);
   // 메뉴를 닫았다 다시 열면(표시 없음) 다음 틱에 다시 적용
   d.menu.attrs = {}; d.menu.kids[1].style = {};
-  await R.tickForTest(); assert.equal(d.menu.kids[1].style.display, "none");
+  assert.equal(d.clicks.size, 1);
+  [...d.clicks.values()][0](); await new Promise((r) => setTimeout(r, 5)); assert.equal(d.menu.kids[1].style.display, "none");   // 클릭하면 다시 적용
   cfg = { order: [], hidden: [] }; await R.refresh();
   assert.equal(d.menu.kids[1].style.display, ""); assert.equal(d.head.kids[0].removed, true);
-  await R.dispose(); assert.deepEqual(d.menu.kids.map((k) => k.style.order), ["", "", ""]);
+  await R.dispose(); assert.equal(d.clicks.size, 0); assert.deepEqual(d.menu.kids.map((k) => k.style.order), ["", "", ""]);
 });
 test("화면 접근을 거절하면 알리고 멈춤", async () => {
   let told = 0;
-  const R = createChatMenu({ getRootDocument: async () => fakeDoc(), requestPluginPermission: async () => false }, { getCfg: () => ({}), onDenied: () => told++, scheduler: { setInterval: () => 1, clearInterval: () => {} } });
+  const R = createChatMenu({ getRootDocument: async () => fakeDoc(), requestPluginPermission: async () => false }, { getCfg: () => ({}), onDenied: () => told++, scheduler: { setTimeout: () => 1 } });
   await R.setEnabled(true); assert.equal(told, 1); assert.equal(R.isDenied(), true);
 });
 
 test("본체 서비스: 설정 창을 열기 전엔 리스 화면을 안 건드림, 연 뒤로는 시작할 때 작동", async () => {
   const mem = new Map(); let asked = 0; const d = fakeDoc();
   const api = { pluginStorage: { getItem: async (k) => mem.get(k) ?? null, setItem: async (k, v) => { mem.set(k, v); } }, getRootDocument: async () => { asked++; return d; } };
-  const sched = { setInterval: () => 1, clearInterval: () => {} };
+  const sched = { setTimeout: () => 1 };
   const mk = () => createMenuOrder(api, { runner: createChatMenu(api, { getCfg: () => ({}), scheduler: sched }) });
   assert.equal(await mk().start(), false); assert.equal(asked, 0);
   const s = mk(); await s.use(); assert.equal(asked, 1);
