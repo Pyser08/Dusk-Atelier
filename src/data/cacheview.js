@@ -26,6 +26,8 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     const d = r.detail?.(rec.vd); if (!d?.shape && !d?.text) return;
     let plugins = []; try { plugins = (await api.getDatabase?.(["plugins"]))?.plugins ?? []; } catch { plugins = []; }
     const diag = cacheDiagOf(rec, diffs.get(rec.id)); if (diag?.info) { const { host, sid, ...info } = diag.info; diag.info = info; }   // 주소 대신 연결 종류만, 세션 번호도 뺀다
+    // 12-16: 깨짐 기록에 그 턴 옛 대화 자르기 상태(숫자·이유 이름만)도 — #225·#226처럼 '리스가 자름'인데 Dusk가 왜 안 잘랐는지 볼 수 없었다
+    try { const t = trimFor(globalThis.__duskTrimDiag?.() ?? [], rec.at); if (diag && t) diag.tr = Object.fromEntries(Object.entries(t).filter(([, v]) => typeof v === "number" || typeof v === "boolean" || v === null || (typeof v === "string" && v.length <= 30))); } catch { /* 진단만 */ }
     breaks.push({ at: rec.at, mv: version, route: rec.route, diag, shape: d.shape, names: namesDetail({ N: d.N, plugins, cause: rec.cause }), text: d.text }); if (breaks.length > 12) breaks.shift();
     try { globalThis.__duskOnCacheBreak?.(); } catch { /* 알림만 */ }
   }

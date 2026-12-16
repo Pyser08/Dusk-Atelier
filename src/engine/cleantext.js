@@ -79,3 +79,7 @@ export function mergeParts(results) {
   }
   return out;
 }
+// 12-16 신고 #226: 루네 답에 모델 생각(<Thoughts>…)이 그대로 나왔다(루네는 <think>만 뺐다). 닫힌 생각 상자는 빼고, 닫히지 않은 여는 태그만 있으면 태그만 뗀다(답까지 지우지 않게)
+export function dropReasoningKeep(text) {
+  return String(text ?? "").replace(REASONING, "").replace(/^\s*<(?:think|thinking|thoughts?|reasoning)\b[^>]*>/i, "").trim();
+}

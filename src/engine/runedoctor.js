@@ -1,4 +1,5 @@
 // 12-10 루네 점검(사용자 요청, 순수): 플러그인이 볼 수 있는 리스·Dusk 상태를 넓게 모아 요약(번호표 붙임)을 만들고,
+import { dropReasoningKeep } from "./cleantext.js";
 // 루네(보조 모델)가 원인을 설명한 뒤 '정해진 동작'만 제안하게 한다. 제안은 사용자가 '적용'을 눌러야 바뀌고 되돌릴 수 있다.
 // 고칠 수 있는 것(사용자 결정 12-10: 설정·켜고 끄기까지): Dusk 설정 · 리스 수치(온도·최대 컨텍스트·최대 응답) · 로어북 항목 켜고 끄기·키·순서·항상 켜짐 ·
 // 정규식 켜고 끄기 · 모듈 켜고 끄기. 글 내용은 바꾸지 않는다. 프리셋·메인 모델·시스템 역할 바꾸기는 플러그인이 못 읽고 못 고친다 → '직접 하실 일'로 안내.
@@ -134,7 +135,7 @@ export function doctorMessages(snapshot, { question = "", focus = "general", con
 
 // ── 답 읽기 · 동작 검증 ──
 export function parseDoctor(raw, refs = {}) {
-  const s = String(raw ?? "").replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, "").trim();
+  const s = dropReasoningKeep(raw);
   let j = null;
   const tryJ = (t) => { try { return JSON.parse(t); } catch { return null; } };
   j = tryJ(s) ?? tryJ(s.replace(/^```(?:json)?\s*|\s*```$/g, "")) ?? (() => { const a = s.indexOf("{"), b = s.lastIndexOf("}"); return a >= 0 && b > a ? tryJ(s.slice(a, b + 1)) : null; })();
