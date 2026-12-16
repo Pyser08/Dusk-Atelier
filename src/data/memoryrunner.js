@@ -110,6 +110,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     chat[SCOPE_FIELD] = r.candidateChatKey;
   }
 
+  const LONG_MAX = 36000;
   // 분석 대상 한 묶음의 공통 자료(채팅·앵커·설정). 모델 호출 없음.
   // shared: 일괄 분석이 한 번만 읽어 둔 {character, chat}. 묶음마다 캐릭터·채팅을 통째로 다시 복사하면 큰 봇에서 메모리가 폭증한다(아이폰 OOM).
   async function gather(charIndex, chatIndex, group, shared = null) {
@@ -123,7 +124,9 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     if (group.length === 1 && !isUserMessage(messages[group[0]])) { const pre = []; for (let k = group[0] - 1; k >= 0 && pre.length < 3 && isUserMessage(messages[k]); k--) if (extractMessageText(messages[k]).trim()) pre.unshift(k); if (pre.length) group = [...pre, group[0]]; }
     const last = group.at(-1), m = messages[last];
     const rx = prep ? await prep.entriesFor(character, chat) : [];
-    const text = group.map((i) => group.length > 1 ? line(messages[i], i, 3000, rx) : clean(messages[i], rx).trim()).join("\n\n");
+    // 12-16 신고 #227: 묶음(앞 내 말을 붙인 평소 자동 기록 포함)이면 AI 응답도 앞 3,000자에서 잘려 긴 응답의 뒤 85~90%가 기록되지 않았고, 6,000자 나눠 읽기도 못 돌았다
+    //   → 묶음에서도 AI 응답은 나눠 읽기 한도(6,000자×6조각)까지 그대로 두고, 내 말만 3,000자로 자른다
+    const text = group.map((i) => group.length > 1 ? line(messages[i], i, isUserMessage(messages[i]) ? 3000 : LONG_MAX, rx) : clean(messages[i], rx).trim()).join("\n\n");
     const h = messageIdentity(m), anchor = { at: last, mid: messageIdOf(m), h, c: contentHash(m) };
     const idx = await store.getIndex(), bot = idx.bots[chaId] ?? { on: true, ignore: [] };
     return { character, chat, chaId, chatId, messages, last, text, h, anchor, idx, bot, rx, group };
@@ -153,7 +156,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
   function inputOf(g, existing, group) {
     const recent = g.messages.slice(Math.max(0, group[0] - 6), group[0]).map((mm, k) => line(mm, Math.max(0, group[0] - 6) + k, 1500, g.rx));
     return { bot: g.character.name, known: existing ? knownPeople(existing, 40, group.map((i) => extractMessageText(g.messages[i])).join("\n")) : [], ignore: [...(g.bot.ignore ?? [])],
-      previousScene: existing ? (({ sum, facts, when: when0, nowWhen } = {}, when = nowWhen || when0) => sum ? { sum, facts, ...(when ? { when } : {}) } : null)([...(existing.scenes ?? [])].reverse().find((s) => !s.orphan)) : null, openItems: existing ? openForPrompt(existing) : [], emoState: existing ? emoForPrompt(existing, 6, coolOf(g)) : [], lovers: existing ? loverPairs(existing).map((p) => `${p.a} & ${p.b}`) : [], talkState: existing ? talkForPrompt(existing, null) : [], rifts: existing ? riftsForPrompt(existing) : [], beliefsOn: g.idx.settings?.inject?.beliefs === true, beliefs: existing && g.idx.settings?.inject?.beliefs === true ? beliefsForPrompt(existing) : [], selfHint: existing ? hintsForPrompt(existing) : [], recent, newest: { index: g.last, text: g.text }, storyDate: storyDateOf(g.text, existing) };
+      previousScene: existing ? (({ sum, facts, when: when0, nowWhen } = {}, when = nowWhen || when0) => sum ? { sum, facts, ...(when ? { when } : {}) } : null)([...(existing.scenes ?? [])].reverse().find((s) => !s.orphan)) : null, openItems: existing ? openForPrompt(existing) : [], emoState: existing ? emoForPrompt(existing, 6, coolOf(g)) : [], lovers: existing ? loverPairs(existing).map((p) => `${p.a} & ${p.b}`) : [], talkState: existing ? talkForPrompt(existing, null) : [], rifts: existing ? riftsForPrompt(existing) : [], beliefsOn: g.idx.settings?.inject?.beliefs === true, beliefs: existing && g.idx.settings?.inject?.beliefs === true ? beliefsForPrompt(existing) : [], selfHint: existing ? hintsForPrompt(existing) : [], recent, newest: { index: g.last, text: g.text, ais: g.group.filter((i) => !isUserMessage(g.messages[i])).length }, storyDate: storyDateOf(g.text, existing) };
   }
   // 리수폿 Writer 호출에 같이 실을 때 쓰는 준비물. 기록 대상이 아니면 null.
   async function prepareLatest(charIndex, chatIndex) {
@@ -171,11 +174,14 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     const parts = splitParts(input?.newest?.text ?? "", Number(input?.partChars ?? 6000));
     if (parts.length <= 1) return analyze(call, input, opts);
     const results = [];
-    for (let i = 0; i < parts.length && i < 6; i++) {
+    // 12-16 #227: 묶음엔 AI 응답이 여럿 들어 있을 수 있다 → 응답 하나당 6조각까지(전엔 묶음 전체가 6조각)
+    const maxParts = 6 * Math.max(1, Number(input?.newest?.ais ?? 1));
+    if (parts.length > maxParts) log(`응답이 아주 길어 앞 ${maxParts * Number(input?.partChars ?? 6000)}자까지만 기록해요`);
+    for (let i = 0; i < parts.length && i < maxParts; i++) {
       const recent = [...(input.recent ?? []), ...(i ? [`[앞부분] ${parts[i - 1].slice(-1500)}`] : [])];
       results.push(await analyze(call, { ...input, recent, newest: { ...input.newest, text: parts[i] } }, opts));
     }
-    return mergeParts(results);
+    const merged = mergeParts(results); if (merged && typeof merged === "object") Object.defineProperty(merged, "parts", { value: results.length, enumerable: false }); return merged;
   }
   // 한 메시지(또는 묶음)를 분석해 반영. group: 같은 입력에 합칠 메시지 인덱스들(마지막이 앵커).
   async function analyzeAt(charIndex, chatIndex, group, { signal, manual = false, redo = false, shared = null, batch = false, keepAhead = false } = {}) {

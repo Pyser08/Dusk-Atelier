@@ -28,15 +28,17 @@ export function similarity(a, b) {
 }
 
 // 한 응답의 후보를 점수화·상한 적용. entries: [{name, act, p, s, r}] → 기록할 것만 반환.
-export function gradeResponse(entries) {
+// 12-16 #227: 긴 응답을 조각으로 나눠 읽었으면 상한도 조각 수만큼(최대 3배) 늘린다 — 뒤쪽 조각 사건이 상한에 밀려 버려졌다
+export function gradeResponse(entries, { parts = 1 } = {}) {
+  const x = Math.max(1, Math.min(3, Math.floor(Number(parts) || 1))), perMax = MAX_PER_PERSON_PER_RESPONSE * x, allMax = MAX_PER_RESPONSE * x;
   const scored = (entries ?? []).map((e) => ({ ...e, ...scoreEntry(e) })).filter((e) => e.g && String(e.act ?? "").trim());
   scored.sort((a, b) => b.score - a.score);
   const perPerson = new Map(), out = [];
   for (const e of scored) {
     const k = norm(e.name); const n = perPerson.get(k) ?? 0;
-    if (n >= MAX_PER_PERSON_PER_RESPONSE) continue;
+    if (n >= perMax) continue;
     perPerson.set(k, n + 1); out.push(e);
-    if (out.length >= MAX_PER_RESPONSE) break;
+    if (out.length >= allMax) break;
   }
   // 상위 등급부터 상한 적용, 넘친 것은 한 단계 강등 후 아래 등급 상한에서 다시 센다.
   for (const g of ["EX", "S", "A"]) {

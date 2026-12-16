@@ -101,7 +101,7 @@ export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore
     prev.updated_ms = now; out.scene = "updated";
   }
   const sit = latestScene(folder)?.id ?? null;
-  const graded = gradeResponse((result?.people ?? []).filter((p) => !isSideOnly(p) && !ign.has(key(p.name)) && !isCollectiveName(p.name)));   // 반·학년·동급생 같은 집단 이름은 인물로 만들지 않는다
+  const graded = gradeResponse((result?.people ?? []).filter((p) => !isSideOnly(p) && !ign.has(key(p.name)) && !isCollectiveName(p.name)), { parts: result?.parts ?? 1 });   // 반·학년·동급생 같은 집단 이름은 인물로 만들지 않는다
   const important = isImportant(graded, out.scene === "new");  // 3단계(관점·내면)는 중요한 응답에서만 받는다
   // 11-22: 남의 행동(다른 인물이 주어이고 이 인물이 안 나옴)은 이 인물 기억에 쌓지 않는다(engine/actowner.js)
   const allNames = [...new Set([...graded.map((p) => p.name), ...Object.values(folder?.people ?? {}).flatMap((p) => [p.name, ...(p.aliases ?? [])])])], uAliases = userAliasesFor(userNames, folder);
