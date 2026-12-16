@@ -82,7 +82,7 @@ export function envInfo(win = globalThis) {
     ua: ua.slice(0, 300),
     mobile: /Android|iPhone|iPad|Mobile/i.test(ua),
     lang: nav.language ?? "",
-    host: (() => { try { const p = win.parent?.location ?? win.location; return `${p?.protocol ?? ""}//${p?.host ?? ""}`.includes("localhost") ? "local" : "web"; } catch { return "unknown"; } })(),
+    host: globalThis.__duskHostApp === "risunest" ? "risunest" : (() => { try { const p = win.parent?.location ?? win.location; return `${p?.protocol ?? ""}//${p?.host ?? ""}`.includes("localhost") ? "local" : "web"; } catch { return "unknown"; } })(),
     screen: win.screen ? `${win.screen.width}x${win.screen.height}` : ""
   };
 }

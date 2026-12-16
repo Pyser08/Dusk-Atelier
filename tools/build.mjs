@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { IPC_PLUGINS } from '../src/engine/providerusage.js';   // 메시지를 주고받을 플러그인 목록
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -18,6 +19,7 @@ const banner = [
   `//@version ${version}`,
   '//@update-url https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/main/dusk_atelier.js',
   '//@link https://github.com/Pyser08/Dusk-Atelier 저장소',
+  `//@allowed-ipc ${IPC_PLUGINS.join(' ')}`,
   '',
   `/* Dusk Atelier v${version} — 소스: https://github.com/Pyser08/Dusk-Atelier (src/ 폴더). 이 파일은 빌드 결과물입니다. */`,
   '/* 라이선스: Dusk Atelier 라이선스(소스 공개·허락제 — 분석·AI에 넣기·재배포·개조본 공개는 허락 필요). 전문: 저장소 LICENSE. 보증 없음. 외부 코드 고지: 저장소 NOTICE.md */'

@@ -26,6 +26,7 @@ import { packSent, cutsFromJSON, fillSent } from "./sentcuts.js";
 import { createGuard, guardSend, guardSent, guardToJSON, guardFromJSON } from "./sendguard.js";
 import { restoreRoles } from "./rolecells.js";   // 신고 #174
 import { isGem3 } from "../engine/gempdf.js";
+import { pickUsage } from "../engine/providerusage.js";
 import { createGemPdf } from "./gempdf.js";
 const WAIT = 1500, FRESH = 3 * 60e3, SLACK = 1000;
 // 12-06 오래 쉬면 캐시는 이미 사라졌다 → 그 턴에 이어붙이기 장부를 새로 시작한다(쌓인 지난 턴 글·로어북을 정가로 다시 보내지 않게)
@@ -342,7 +343,14 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     } catch (e) { log("캐시 표시 건너뜀", e?.message ?? e); failed(e); return messages; }
   }
   // 응답이 끝난 뒤 그 턴의 실제 토큰을 읽는다(표시용, 요청과 무관). 아직 기록에 없으면 null
+  // 12-14 프로바이더가 직접 알려 준 값(표시만 — 효과 판정·경로 판정에는 쓰지 않아 요청이 달라지지 않는다). 리스 직결로 아는 채팅에서는 보조 호출 값일 수 있어 쓰지 않는다
+  function fromHook(st, sentAt) {
+    if (!st || (!st.viaPlugin && !st.nameless && st.model)) return null;
+    const u = pickUsage(sentAt, st.lastAt > sentAt ? st.lastAt : Infinity); if (!u) return null;
+    return { at: u.startedAt, model: u.model, gemini: isGeminiName(u.model), input: u.input, cached: u.cached, cacheWrite: u.write ?? 0, out: u.out, think: null, hook: true, info: { host: "", provider: u.sender, model: u.model, status: 200, out: u.out, hasCacheField: true, seen: 1, keys: [] } };
+  }
   async function read(key, sentAt, needle = "") {
+    const told = fromHook(chats.get(key), sentAt); if (told) return told;
     if (allowed === null) await ask();   // 12-06 첫 턴: 권한 확인이 아직 안 끝났으면 기다린다(예전엔 바로 null → 1턴 상자 없음)
     const st = chats.get(key); if (!allowed || !st) return null;
     try {

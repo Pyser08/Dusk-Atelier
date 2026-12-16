@@ -1,0 +1,50 @@
+// 프로바이더 사용량 훅 (12-14, 사용자 결정): 유미·마루 같은 프로바이더 플러그인이 요청을 끝낼 때마다 실제 모델·토큰을 리스 플러그인 채널로 보내 준다.
+// 플러그인 프로바이더 요청은 리스 요청 기록에 안 남아 캐시 상자가 비었다. 표시에만 쓰고 보내는 요청은 바꾸지 않는다. 규격: docs/interop/provider-usage.md
+// 본체가 받아(data/providerhook.js) globalThis에 두고, 캐싱·장기기억 애드온이 읽는다. 이 파일은 애드온이 저마다 품는다(tools/build-addons.mjs PRIVATE)
+export const USAGE_CHANNEL = "provider-usage";
+// 서로 메시지를 주고받게 허락할 플러그인(상대의 //@name 그대로). 헤더 //@allowed-ipc도 여기서 만든다(tools/build.mjs). 상대 헤더에도 dusk_atelier가 있어야 리스가 전달한다
+// 12-16 유미(Provider Manager)는 자기 규격(hook-ipc 메타데이터 훅)으로 보낸다 → data/providerhook.js가 등록하고 받은 값을 같은 장부에 넣는다.
+//   리스 v2026.4.181 이하는 받는 쪽 검사 버그로 자기 이름도 넣어야 IPC가 된다(유미 안내)
+export const PM_NAME = "provider-manager", SELF_NAME = "dusk_atelier";
+// "*": RisuNest에서 모든 플러그인(연동 스니펫을 붙인 플러그인)과 채널로 주고받기 — 리스는 이 글자를 이름으로 보지 않아 영향 없음. 받는 쪽은 저마다 보낸 이를 따로 거른다
+export const IPC_PLUGINS = ["maru-provider-hub", PM_NAME, SELF_NAME, "*"];
+const num = (o, ...ks) => { for (const k of ks) { const v = o?.[k]; if (typeof v === "number" && Number.isFinite(v) && v >= 0) return v; } return null; };
+// 유미 메타데이터 이벤트(hooks/metadata params) → 장부 한 줄. 메인 채팅 요청만 본 답변(mode "model")으로 둔다. 모양이 틀리면 null
+//   usage 칸 이름은 IPC 가이드 9.5를 따르되, 받는 이름이 달라도 읽히게 흔한 이름을 함께 본다. 캐시 읽음이 입력에 안 들어간 셈법(입력 < 캐시)이면 더해 전체 입력으로
+export function usageFromPm(ev) {
+  if (!ev || typeof ev !== "object") return null; const md = ev.metadata ?? {}, u = md.usage ?? {};
+  const startedAt = Number(md.startedAt), dur = Number(md.durationMs);
+  let input = num(u, "inputTokens", "promptTokens", "input_tokens", "prompt_tokens", "input");
+  const cached = num(u, "cachedInputTokens", "cachedTokens", "cacheReadTokens", "cacheReadInputTokens", "cache_read_input_tokens", "cached_tokens", "cacheRead");
+  const write = num(u, "cacheWriteTokens", "cacheCreationTokens", "cacheCreationInputTokens", "cache_creation_input_tokens", "cacheWrite");
+  const out = num(u, "outputTokens", "completionTokens", "output_tokens", "completion_tokens", "output");
+  if (input != null && cached != null && input < cached) input += cached + (write ?? 0);
+  return cleanUsage({ requestId: ev.requestId, step: (Number(md.attemptIndex) || 0) + 1, startedAt, endedAt: Number.isFinite(dur) ? startedAt + dur : undefined,
+    mode: ev.kind === "main" ? "model" : `${String(ev.kind || "other").slice(0, 12)}:${String(ev.mode || "").slice(0, 16)}`, model: md.model?.modelId || md.model?.name || md.model?.id || "",
+    ok: ev.outcome?.status === "success", inputTokens: input ?? undefined, cachedTokens: cached ?? undefined, cacheWriteTokens: write ?? undefined, outputTokens: out ?? undefined }, PM_NAME);
+}
+const KEEP = 60, NEAR = 15e3;   // NEAR: Dusk가 요청을 넘긴 뒤 프로바이더가 보내기까지
+const tok = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1e9 ? Math.round(v) : null);
+const str = (v, n) => String(v ?? "").replace(/[<>&"'`\u0000-\u001f]/g, "").trim().slice(0, n);
+// 받은 값 → 쓸 칸만. 모양이 틀리면 null (모르는 칸·글은 버린다)
+export function cleanUsage(m, sender = "") {
+  if (!m || typeof m !== "object" || Array.isArray(m)) return null;
+  const startedAt = tok2(m.startedAt), endedAt = tok2(m.endedAt), requestId = str(m.requestId, 80), mode = str(m.mode, 30);
+  if (!requestId || !mode || startedAt == null) return null;
+  return { sender: str(sender, 80), requestId, step: Math.max(1, tok(m.step) ?? 1), startedAt, endedAt: endedAt != null && endedAt >= startedAt ? endedAt : null, mode, model: str(m.model, 120), ok: m.ok !== false,
+    input: tok(m.inputTokens), cached: tok(m.cachedTokens), write: tok(m.cacheWriteTokens), out: tok(m.outputTokens) };
+}
+const tok2 = (v) => (typeof v === "number" && Number.isFinite(v) && v > 1e12 && v < 1e14 ? v : null);   // 밀리초 시각
+const book = () => (globalThis.__duskProviderUsage ??= []);
+export const usageSeen = () => book().length > 0;
+export function noteUsage(u) {
+  if (!u) return; const l = book(), i = l.findIndex((x) => x.sender === u.sender && x.requestId === u.requestId && x.step === u.step);
+  if (i >= 0) l.splice(i, 1); l.push(u); if (l.length > KEEP) l.splice(0, l.length - KEEP);
+}
+// since(Dusk가 요청을 넘긴 시각)에 나간 채팅 본 답변의 값. 어느 요청인지 가릴 수 없거나 캐시 값을 모르면 null(추측하지 않는다)
+export function pickUsage(since, until = Infinity) {
+  const l = book().filter((u) => u.mode === "model" && u.ok && u.startedAt >= since && u.startedAt < until && u.startedAt - since <= NEAR).sort((a, b) => a.startedAt - b.startedAt || a.step - b.step);
+  const u = l[0]; if (!u || u.step !== 1) return null;   // 도구를 쓴 턴은 첫 요청 값만 뜻이 있다
+  if (l.some((x) => x !== u && (x.sender !== u.sender || x.requestId !== u.requestId) && x.startedAt < (u.endedAt ?? Infinity))) return null;   // 겹쳐 나간 다른 본 답변
+  return u.input > 0 && u.cached != null && u.cached <= u.input ? u : null;
+}

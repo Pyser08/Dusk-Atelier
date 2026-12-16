@@ -188,8 +188,20 @@ function strayUsage(logs, since, until, needle, first) {
   if (near.length !== 1) return null;
   return { ...list[main], response: near[0].l.response, strayFrom: near[0].i };
 }
+// 12-14 MCP 같은 도구를 쓴 턴은 요청이 두 번 이상 나간다(내 말 → 도구 호출 → 도구 결과를 붙여 다시). 뒤 요청은 방금 보낸 글을 거의 다 캐시로 읽으므로 그 값을 쓰면 안 걸린 턴도 걸린 것으로 보인다.
+// 맨 끝 칸이 도구 결과면 뒤 요청이다(지난 턴의 도구 기록은 대화 중간에 있어 해당 없음). Gemini functionResponse · OpenAI role tool/function_call_output · Anthropic tool_result
+function toolFollow(body) {
+  const s = String(body ?? ""); if (!/functionResponse|function_response|"tool"|tool_result|function_call_output/.test(s)) return false;
+  try {
+    const b = JSON.parse(s), l = [b.contents, b.messages, b.input, b.request?.contents].find(Array.isArray)?.at(-1); if (!l) return false;
+    const parts = [l.parts, l.content].find(Array.isArray) ?? [];
+    return l.role === "tool" || l.type === "function_call_output" || parts.some((p) => p?.functionResponse || p?.function_response || p?.type === "tool_result");
+  } catch { return false; }
+}
 export function readLogs(logs, since = 0, until = Infinity, needle = "", first = !!needle, needUsage = first) {
   let best = null, seen = 0; logs = Array.isArray(logs) ? logs.map(normLog) : logs;
+  // 토큰을 읽을 땐 도구 결과 뒤의 요청을 뺀다. 첫 요청이 기록에 없으면 모르는 것으로 둔다(플러그인 기록은 한 줄뿐일 수 있어 그대로)
+  if (needUsage && Array.isArray(logs)) logs = logs.filter((l) => !l || l.plugin || !String(l.body ?? "").includes(needle || MARKER) || !toolFollow(l.body));
   // 신고 #99: 원본 RisuAI 요청 기록엔 시각(timestamp)이 없다 → 예전엔 모두 걸러져 아무것도 못 찾았다. 시각이 없으면 시각 조건은 건너뛰고(기록은 최신순) 처음 맞는 것을 고른다
   const inTime = (l) => { const t = Number(l.timestamp); return !Number.isFinite(t) || (t >= since && t < until); };
   for (const l of Array.isArray(logs) ? logs : []) if (l && inTime(l) && String(l.body ?? "").includes(needle || MARKER) && !/\/cachedContents$/.test(String(l.url ?? "")) && ++seen && (!needUsage || usageIn(l.response).input != null || Number(l.status) >= 400) && (!best || (first ? l.timestamp < best.timestamp || (needUsage && usageIn(best.response).input == null) : l.timestamp > best.timestamp))) best = l;
