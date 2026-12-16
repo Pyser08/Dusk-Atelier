@@ -1,0 +1,31 @@
+// 프로바이더 사용량 훅 (12-14, 사용자 결정): 유미·마루 같은 프로바이더 플러그인이 요청을 끝낼 때마다 실제 모델·토큰을 리스 플러그인 채널로 보내 준다.
+// 플러그인 프로바이더 요청은 리스 요청 기록에 안 남아 캐시 상자가 비었다. 표시에만 쓰고 보내는 요청은 바꾸지 않는다. 규격: docs/interop/provider-usage.md
+// 본체가 받아(data/providerhook.js) globalThis에 두고, 캐싱·장기기억 애드온이 읽는다. 이 파일은 애드온이 저마다 품는다(tools/build-addons.mjs PRIVATE)
+export const USAGE_CHANNEL = "provider-usage";
+// 서로 메시지를 주고받게 허락할 플러그인(상대의 //@name 그대로). 헤더 //@allowed-ipc도 여기서 만든다(tools/build.mjs). 상대 헤더에도 dusk_atelier가 있어야 리스가 전달한다
+export const IPC_PLUGINS = ["maru-provider-hub"];
+const KEEP = 60, NEAR = 15e3;   // NEAR: Dusk가 요청을 넘긴 뒤 프로바이더가 보내기까지
+const tok = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1e9 ? Math.round(v) : null);
+const str = (v, n) => String(v ?? "").replace(/[<>&"'`\u0000-\u001f]/g, "").trim().slice(0, n);
+// 받은 값 → 쓸 칸만. 모양이 틀리면 null (모르는 칸·글은 버린다)
+export function cleanUsage(m, sender = "") {
+  if (!m || typeof m !== "object" || Array.isArray(m)) return null;
+  const startedAt = tok2(m.startedAt), endedAt = tok2(m.endedAt), requestId = str(m.requestId, 80), mode = str(m.mode, 30);
+  if (!requestId || !mode || startedAt == null) return null;
+  return { sender: str(sender, 80), requestId, step: Math.max(1, tok(m.step) ?? 1), startedAt, endedAt: endedAt != null && endedAt >= startedAt ? endedAt : null, mode, model: str(m.model, 120), ok: m.ok !== false,
+    input: tok(m.inputTokens), cached: tok(m.cachedTokens), write: tok(m.cacheWriteTokens), out: tok(m.outputTokens) };
+}
+const tok2 = (v) => (typeof v === "number" && Number.isFinite(v) && v > 1e12 && v < 1e14 ? v : null);   // 밀리초 시각
+const book = () => (globalThis.__duskProviderUsage ??= []);
+export const usageSeen = () => book().length > 0;
+export function noteUsage(u) {
+  if (!u) return; const l = book(), i = l.findIndex((x) => x.sender === u.sender && x.requestId === u.requestId && x.step === u.step);
+  if (i >= 0) l.splice(i, 1); l.push(u); if (l.length > KEEP) l.splice(0, l.length - KEEP);
+}
+// since(Dusk가 요청을 넘긴 시각)에 나간 채팅 본 답변의 값. 어느 요청인지 가릴 수 없거나 캐시 값을 모르면 null(추측하지 않는다)
+export function pickUsage(since, until = Infinity) {
+  const l = book().filter((u) => u.mode === "model" && u.ok && u.startedAt >= since && u.startedAt < until && u.startedAt - since <= NEAR).sort((a, b) => a.startedAt - b.startedAt || a.step - b.step);
+  const u = l[0]; if (!u || u.step !== 1) return null;   // 도구를 쓴 턴은 첫 요청 값만 뜻이 있다
+  if (l.some((x) => x !== u && (x.sender !== u.sender || x.requestId !== u.requestId) && x.startedAt < (u.endedAt ?? Infinity))) return null;   // 겹쳐 나간 다른 본 답변
+  return u.input > 0 && u.cached != null && u.cached <= u.input ? u : null;
+}

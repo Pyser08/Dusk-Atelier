@@ -1,0 +1,51 @@
+# 프로바이더 사용량 훅 `provider-usage` (규격 1)
+
+리스의 프로바이더 플러그인이 **요청을 끝낼 때마다 실제 모델·토큰을 Dusk에 알려 주는** 창구예요.
+플러그인 프로바이더로 보낸 요청은 리스 요청 기록에 남지 않아, Dusk가 캐시가 걸렸는지 볼 수 없어요. 이 값을 보내 주면 Dusk 캐시 상자에 실제 값이 나와요.
+
+- Dusk는 이 값을 **표시에만** 써요. 보내는 요청이나 프로바이더 설정은 바꾸지 않아요.
+- 보내지 않거나 실패해도 답변에는 영향이 없어요.
+
+## 1. 헤더
+리스는 양쪽이 서로를 허락해야 메시지를 전달해요. 프로바이더 헤더에 이 줄을 넣어 주세요.
+
+```
+//@allowed-ipc dusk_atelier
+```
+
+그리고 프로바이더의 `//@name` 값을 Dusk에 알려 주세요. Dusk 허용 목록에 넣어야 받을 수 있어요(지금: `maru-provider-hub`).
+
+## 2. 보내기
+리스가 프로바이더를 부른 요청이 끝나면(스트리밍은 **끝까지 받은 뒤**) 한 번 보내요.
+
+```js
+async function reportUsage(u) {
+  try {
+    await risuai.postPluginChannelMessage("dusk_atelier", "provider-usage", {
+      requestId: u.requestId,             // 요청마다 다른 값
+      step: u.step ?? 1,                  // 도구 때문에 다시 보냈으면 2, 3… (requestId는 같게)
+      startedAt: u.startedAt,             // 보낸 시각, 밀리초 (Date.now())
+      endedAt: Date.now(),                // 끝난 시각, 밀리초
+      mode: u.mode,                       // 리스가 넘겨준 arg.mode 그대로 (본 답변은 "model")
+      model: u.model,                     // 실제로 부른 모델 ID
+      inputTokens: u.inputTokens,         // 캐시를 포함한 입력 전체
+      cachedTokens: u.cachedTokens,       // 그중 캐시에서 읽은 것
+      cacheWriteTokens: u.cacheWrite ?? null,
+      outputTokens: u.outputTokens ?? null,
+      ok: u.ok !== false,                 // 실패·중단이면 false
+    });
+  } catch { /* 예전 리스거나 Dusk가 없음 — 무시 */ }
+}
+```
+
+## 3. 지켜 주세요
+- **모르는 값은 `null`**, 캐시가 정말 0이면 `0`. `cachedTokens`나 `inputTokens`가 `null`이면 Dusk는 그 요청을 표시하지 않아요.
+- Claude는 `input_tokens`에 캐시가 빠져 있으니 `input_tokens + cache_read_input_tokens + cache_creation_input_tokens`를 `inputTokens`로 보내 주세요.
+- Gemini는 캐시가 0이면 `cachedContentTokenCount` 칸이 없어요. 응답에 `promptTokenCount`가 있으면 `0`으로 보내 주세요.
+- 도구를 써서 여러 번 요청했다면 합치지 말고 **요청마다 따로** 보내 주세요. 캐시 판정에는 첫 요청의 값을 써요.
+- 숫자는 숫자로 보내 주세요. 글자(`"123"`)는 버려요.
+- **대화 글·API 키는 보내지 마세요.** 위에 없는 칸은 Dusk가 저장하지 않고 버려요.
+- `startedAt`은 리스가 프로바이더를 부른 뒤 실제로 보낸 시각이에요. 부른 지 15초가 넘어 보낸 요청은 어느 답변인지 확실하지 않아 쓰지 않아요.
+
+## 4. 확인
+Dusk가 처음 받으면 콘솔에 `○○에서 사용량을 받고 있어요`가, 모양이 다르면 `○○가 보낸 사용량의 모양이 규격과 달라 쓰지 않았어요`가 한 번 떠요. 둘 다 없으면 허용 헤더나 이름을 확인해 주세요.
