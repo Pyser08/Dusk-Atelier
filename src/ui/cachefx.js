@@ -32,7 +32,7 @@ export const FX_CSS = `
 @keyframes dfx-up{0%{opacity:1;transform:translateY(0)}95%{opacity:1}100%{opacity:0;transform:translateY(calc(var(--ty) * -1))}}
 .dfx-ring{position:absolute;left:var(--x);top:var(--y);width:var(--r);height:var(--r);margin:calc(var(--r) / -2) 0 0 calc(var(--r) / -2);border-radius:50%;border:3px solid hsl(var(--h) 100% 85%);box-shadow:0 0 24px 8px hsla(var(--h),100%,65%,.45),inset 0 0 24px 8px hsla(var(--h),100%,65%,.35);opacity:0;transform:scale(0);animation:dfx-ring .8s cubic-bezier(.1,.7,.3,1) var(--dl) forwards}
 @keyframes dfx-ring{0%{opacity:1;transform:scale(0)}100%{opacity:0;transform:scale(1)}}
-.dfx-rays{position:absolute;left:50%;top:42%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;background:repeating-conic-gradient(from 0deg,hsla(350,100%,80%,.55) 0deg 4deg,transparent 4deg 15deg,hsla(45,100%,80%,.55) 15deg 19deg,transparent 19deg 30deg,hsla(195,100%,80%,.55) 30deg 34deg,transparent 34deg 45deg,hsla(275,100%,82%,.55) 45deg 49deg,transparent 49deg 60deg);-webkit-mask-image:radial-gradient(circle,#000 0,rgba(0,0,0,.6) 12%,transparent 34%);mask-image:radial-gradient(circle,#000 0,rgba(0,0,0,.6) 12%,transparent 34%);opacity:0;animation:dfx-rays var(--t) ease-out forwards;mix-blend-mode:screen}
+.dfx-rays{position:absolute;left:50%;top:42%;width:240vmax;height:240vmax;margin:-120vmax 0 0 -120vmax;background:repeating-conic-gradient(from 0deg,hsla(350,100%,80%,.55) 0deg 4deg,transparent 4deg 15deg,hsla(45,100%,80%,.55) 15deg 19deg,transparent 19deg 30deg,hsla(195,100%,80%,.55) 30deg 34deg,transparent 34deg 45deg,hsla(275,100%,82%,.55) 45deg 49deg,transparent 49deg 60deg);-webkit-mask-image:radial-gradient(circle,#000 0,rgba(0,0,0,.6) 12%,transparent 34%);mask-image:radial-gradient(circle,#000 0,rgba(0,0,0,.6) 12%,transparent 34%);opacity:0;animation:dfx-rays var(--t) ease-out var(--dl,0s) forwards;mix-blend-mode:screen}
 @keyframes dfx-rays{0%{opacity:0;transform:rotate(0) scale(.6)}15%{opacity:1}70%{opacity:.8}100%{opacity:0;transform:rotate(40deg) scale(1)}}
 .dfx-bloom{position:absolute;inset:0;background:radial-gradient(circle at 50% 42%,var(--c) 0%,var(--c2) 30%,transparent 70%);opacity:0;animation:dfx-bloom var(--t) ease-out var(--dl) forwards;mix-blend-mode:screen}
 @keyframes dfx-bloom{0%{opacity:var(--o)}100%{opacity:0}}
@@ -44,11 +44,13 @@ export const FX_CSS = `
 @keyframes dfx-star{0%{opacity:1;transform:rotate(30deg) translateY(0)}100%{opacity:0;transform:rotate(30deg) translateY(140vh)}}
 .dfx-sh{position:absolute;left:50%;top:42%;width:var(--s);height:var(--s);background:linear-gradient(135deg,#ffffffdd,#7ccfff55);clip-path:polygon(50% 0,100% 80%,10% 65%);opacity:0;animation:dfx-shard 1.3s cubic-bezier(.2,.7,.5,1) forwards}
 @keyframes dfx-shard{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--dx),calc(var(--dy) + 40vh)) rotate(var(--rot))}}
-.dfx-b{position:absolute;left:0;right:0;top:40%;transform:translateY(-50%);text-align:center;padding:0 12px;font-family:"Black Han Sans","Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;animation:dfx-bout .5s ease-in var(--out) forwards}
-.dfx-b .t{font-weight:900;font-size:clamp(34px,9vw,88px);line-height:1.05;white-space:nowrap;letter-spacing:-1px}
-.dfx-b .t span{display:inline-block;background:var(--g);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 14px var(--gl)) drop-shadow(0 3px 0 rgba(0,0,0,.45));animation:dfx-let .75s cubic-bezier(.2,1.7,.4,1) calc(var(--i) * 40ms) both}
-.dfx-b.rb .t span{animation:dfx-let .75s cubic-bezier(.2,1.7,.4,1) calc(var(--i) * 40ms) both,dfx-slide 1.4s linear infinite}
-.dfx-b .s{display:inline-block;background:rgba(10,6,16,.72);border-radius:999px;padding:4px 14px;margin-top:10px;font-size:clamp(13px,2.2vw,17px);color:#fff;text-shadow:0 2px 10px #000c,0 0 2px #000;animation:dfx-sub .6s .3s both}
+.dfx-b{position:absolute;left:0;right:0;top:40%;transform:translateY(-50%);text-align:center;padding:0 12px;font-family:"Black Han Sans","Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;animation:dfx-bout var(--od,.5s) ease-in var(--out) forwards}
+.dfx-b.tr .t{animation:dfx-trem .08s linear var(--trd) 7}
+@keyframes dfx-trem{25%{transform:translate(-3px,1px)}75%{transform:translate(3px,-1px)}}
+.dfx-b .t{font-weight:900;font-size:min(clamp(34px,9vw,88px),calc(150vw / var(--len,8)));line-height:1.05;white-space:nowrap;letter-spacing:-1px}
+.dfx-b .t span{display:inline-block;background:var(--g);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 14px var(--gl)) drop-shadow(0 3px 0 rgba(0,0,0,.45));animation:dfx-let .75s cubic-bezier(.2,1.7,.4,1) calc(var(--d0, 0s) + var(--i) * 40ms) both}
+.dfx-b.rb .t span{animation:dfx-let .75s cubic-bezier(.2,1.7,.4,1) calc(var(--d0, 0s) + var(--i) * 40ms) both,dfx-slide 1.4s linear infinite}
+.dfx-b .s{display:inline-block;background:rgba(10,6,16,.72);border-radius:999px;padding:4px 14px;margin-top:10px;font-size:clamp(13px,2.2vw,17px);color:#fff;text-shadow:0 2px 10px #000c,0 0 2px #000;animation:dfx-sub .6s calc(var(--d0, 0s) + .3s) both}
 @keyframes dfx-let{0%{transform:translateY(50px) scale(.2) rotate(-14deg);opacity:0}100%{transform:none;opacity:1}}
 @keyframes dfx-sub{from{opacity:0;transform:translateY(10px)}}
 @keyframes dfx-bout{to{opacity:0;transform:translateY(-62%) scale(1.04)}}
@@ -60,14 +62,14 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 const f1 = (n) => Math.round(n * 10) / 10;
 
 // 순수: 적중률·콤보로 그릴 HTML 한 덩어리. rnd를 바꿔 끼우면 시험에서 같은 결과가 나온다.
-export function fxHtml({ pct, combo = 0, sub = "", broke = false, rnd = Math.random } = {}) {
-  const out = [], pick = (a) => a[Math.floor(rnd() * a.length)];
-  const P = (x, y, n, sp, pal, dl = 0) => { for (let i = 0; i < n; i++) { const ring = rnd() < 0.7, a = ring ? (i / n) * 6.283 : rnd() * 6.283, v = sp * (ring ? 0.9 + rnd() * 0.15 : rnd() * 0.85); out.push(`<i class="dfx-p" style="--x:${x};--y:${y};--s:${f1(10 + rnd() * 9)}px;--h:${pick(pal)};--dx:${f1(Math.cos(a) * v)}vmin;--dy:${f1(Math.sin(a) * v)}vmin;--fall:${f1(4 + rnd() * 6)}vmin;--t:${f1(0.9 + rnd() * 0.6)}s;--dl:${f1(dl + rnd() * 0.05)}s"></i>`); } };
-  const rocket = (xp, pal, dl) => { const ty = 50 + rnd() * 28, h = pick(pal); out.push(`<i class="dfx-r" style="--x:${xp}%;--h:${h};--ty:${f1(ty)}vh;--dl:${f1(dl)}s"></i>`); P(`${xp}%`, `${f1(100 - ty)}vh`, 34, 22, pal, dl + 0.5); ring(`${xp}%`, `${f1(100 - ty)}vh`, h, 26, dl + 0.5); };
-  const ring = (x, y, h, r, dl = 0) => out.push(`<i class="dfx-ring" style="--x:${x};--y:${y};--h:${h};--r:${r}vmax;--dl:${f1(dl)}s"></i>`);
+export function fxHtml({ pct, combo = 0, sub = "", broke = false, twist = false, rnd = Math.random } = {}) {
+  const out = [], pick = (a) => a[Math.floor(rnd() * a.length)]; let D = 0;   // D: 반전처럼 뒤에 이어 붙일 때 모든 지연에 더하는 초
+  const P = (x, y, n, sp, pal, dl = 0) => { for (let i = 0; i < n; i++) { const ring = rnd() < 0.7, a = ring ? (i / n) * 6.283 : rnd() * 6.283, v = sp * (ring ? 0.9 + rnd() * 0.15 : rnd() * 0.85); out.push(`<i class="dfx-p" style="--x:${x};--y:${y};--s:${f1(10 + rnd() * 9)}px;--h:${pick(pal)};--dx:${f1(Math.cos(a) * v)}vmin;--dy:${f1(Math.sin(a) * v)}vmin;--fall:${f1(4 + rnd() * 6)}vmin;--t:${f1(0.9 + rnd() * 0.6)}s;--dl:${f1(D + dl + rnd() * 0.05)}s"></i>`); } };
+  const rocket = (xp, pal, dl) => { const ty = 50 + rnd() * 28, h = pick(pal); out.push(`<i class="dfx-r" style="--x:${xp}%;--h:${h};--ty:${f1(ty)}vh;--dl:${f1(D + dl)}s"></i>`); P(`${xp}%`, `${f1(100 - ty)}vh`, 34, 22, pal, dl + 0.5); ring(`${xp}%`, `${f1(100 - ty)}vh`, h, 26, dl + 0.5); };
+  const ring = (x, y, h, r, dl = 0) => out.push(`<i class="dfx-ring" style="--x:${x};--y:${y};--h:${h};--r:${r}vmax;--dl:${f1(D + dl)}s"></i>`);
   const coins = (n) => { for (let i = 0; i < n; i++) out.push(`<i class="dfx-c" style="--x:${f1(rnd() * 100)}%;--s:${f1(16 + rnd() * 10)}px;--dx:${f1((rnd() - 0.5) * 20)}vw;--t:${f1(1.6 + rnd() * 0.9)}s;--dl:${f1(i * 0.012 + rnd() * 0.2)}s;--sp:${f1(0.5 + rnd() * 0.5)}s"><b></b></i>`); };
-  const bloom = (c, o, t, dl = 0) => out.push(`<i class="dfx-bloom" style="--c:${c};--c2:${c}55;--o:${o};--t:${t}s;--dl:${dl}s"></i>`);
-  const banner = (txt, g, rb, outAt) => out.push(`<div class="dfx-b${rb ? " rb" : ""}" style="--g:${g[0]};--gl:${g[1]};--out:${outAt}s"><div class="t">${[...txt].map((ch, i) => `<span style="--i:${i}">${ch === " " ? "&nbsp;" : esc(ch)}</span>`).join("")}</div>${sub ? `<div class="s">${esc(sub)}</div>` : ""}</div>`);
+  const bloom = (c, o, t, dl = 0) => out.push(`<i class="dfx-bloom" style="--c:${c};--c2:${c}55;--o:${o};--t:${t}s;--dl:${f1(D + dl)}s"></i>`);
+  const banner = (txt, g, rb, outAt, o = {}) => out.push(`<div class="dfx-b${rb ? " rb" : ""}${o.tr != null ? " tr" : ""}" style="--g:${g[0]};--gl:${g[1]};--len:${[...txt].length + (o.late?.length ?? 0)};--out:${f1(D + outAt)}s;--d0:${f1(D)}s${o.od ? `;--od:${o.od}s` : ""}${o.tr != null ? `;--trd:${o.tr}s` : ""}"><div class="t">${[...txt].map((ch, i) => `<span style="--i:${i}">${ch === " " ? "&nbsp;" : esc(ch)}</span>`).join("")}${(o.late ?? []).map(([ch, at]) => `<span style="--i:0;--d0:${at}s">${esc(ch)}</span>`).join("")}</div>${(o.sub ?? sub) ? `<div class="s">${esc(o.sub ?? sub)}</div>` : ""}</div>`);
   const c = combo > 1 ? ` ×${combo}` : "", X = "50%", Y = "42%";
   if (broke) {
     for (let i = 0; i < 40; i++) { const a = rnd() * 6.283, v = 15 + rnd() * 35; out.push(`<i class="dfx-sh" style="--s:${f1(10 + rnd() * 22)}px;--dx:${f1(Math.cos(a) * v)}vmin;--dy:${f1(Math.sin(a) * v)}vmin;--rot:${Math.round((rnd() - 0.5) * 720)}deg"></i>`); }
@@ -75,6 +77,16 @@ export function fxHtml({ pct, combo = 0, sub = "", broke = false, rnd = Math.ran
     return out.join("");
   }
   const t = fxTier(pct); if (t < 0) return "";
+  // 12-16 반전(91% 이상에서 5%, 사용자 결정): 진짜 깨짐과 똑같이 시작 → 글씨에 점 둘·물음표가 붙고 떨림 → 무지개로 터짐 → 레전더리
+  if (twist && t >= 4) {
+    const shards = () => { for (let i = 0; i < 40; i++) { const a = rnd() * 6.283, v = 15 + rnd() * 35; out.push(`<i class="dfx-sh" style="--s:${f1(10 + rnd() * 22)}px;--dx:${f1(Math.cos(a) * v)}vmin;--dy:${f1(Math.sin(a) * v)}vmin;--rot:${Math.round((rnd() - 0.5) * 720)}deg"></i>`); } };
+    const fake = combo - 1 > 1 ? "COMBO BREAKER" : "캐시 깨짐", fsub = combo - 1 > 1 ? `콤보 ${combo - 1}에서 끊김` : "";
+    shards(); bloom("#9fdcff", 0.4, 0.5);
+    banner(fake, GRAD.ice, false, 2.6, { od: 0.05, tr: 2.0, sub: fsub, late: [[".", 0.9], [".", 1.4], ["?", 2.0]] });
+    D = 2.6; banner(fake + "..?", GRAD.rain, true, 0.75, { od: 0.15, sub: "" });
+    bloom("#ffffff", 0.8, 0.5); P(X, "40%", 120, 34, RB); ring(X, "40%", 0, 50); ring(X, "40%", 195, 35, 0.05);
+    D = 3.4;
+  }
   if (t === 0) { P(X, Y, 26 + Math.round((pct - 60) * 3), 16, [330, 345, 10]); banner("캐시 히트" + c, GRAD.pink, false, 1.5); }
   else if (t === 1) { P(X, Y, 50, 20, [25, 40, 50]); coins(6 + Math.round((pct - 70) * 1.5)); banner("짤랑!" + c, GRAD.peach, false, 1.5); }
   else if (t === 2) { [30, 50, 70].forEach((x, i) => rocket(x, [40, 48, 30], i * 0.13)); coins(14 + Math.round((pct - 70) * 2)); banner("나이스 캐시" + c, GRAD.gold, false, 1.6); }
@@ -82,12 +94,12 @@ export function fxHtml({ pct, combo = 0, sub = "", broke = false, rnd = Math.ran
   else {
     const perfect = t === 5, n = Math.min(4, Math.max(0, Math.floor((Math.round(pct) - 91) / 2)));
     bloom("#ffffff", 0.95, 0.7);
-    out.push(`<i class="dfx-rays" style="--t:${perfect ? 2.4 : 1.5 + n * 0.15}s"></i>`);
+    out.push(`<i class="dfx-rays" style="--t:${perfect ? 2.4 : 1.5 + n * 0.15}s;--dl:${f1(D)}s"></i>`);
     P(X, Y, 120 + n * 15, 45 + n * 3, RB);
     for (let i = 0; i < (perfect ? 6 : 3 + n); i++) ring(X, Y, RB[i % 5], 60 + i * 14, i * 0.09);
     for (let i = 0; i < (perfect ? 8 : 4 + n); i++) rocket(Math.round(6 + rnd() * 88), [RB[i % 5], RB[(i + 2) % 5]], i * 0.06);
-    if (perfect) { for (let i = 0; i < 40; i++) out.push(`<i class="dfx-st" style="--x:${f1(rnd() * 130)}%;--h:${pick(RB)};--dl:${f1(0.3 + i * 0.03)}s"></i>`); bloom("#ff7a9c", 0.5, 0.4, 0.22); bloom("#ffd166", 0.5, 0.4, 0.42); bloom("#7ad0ff", 0.5, 0.4, 0.62); }
-    banner((perfect ? "PERFECT CACHE" : "LEGENDARY") + c, GRAD.rain, true, 2.1);
+    if (perfect) { for (let i = 0; i < 40; i++) out.push(`<i class="dfx-st" style="--x:${f1(rnd() * 130)}%;--h:${pick(RB)};--dl:${f1(D + 0.3 + i * 0.03)}s"></i>`); bloom("#ff7a9c", 0.5, 0.4, 0.22); bloom("#ffd166", 0.5, 0.4, 0.42); bloom("#7ad0ff", 0.5, 0.4, 0.62); }
+    banner((twist ? "반전!! " : "") + (perfect ? "PERFECT CACHE" : "LEGENDARY") + c, GRAD.rain, true, 2.1, twist ? { sub: `…인 줄 알았죠? · ${sub}` } : {});
   }
   return out.join("");
 }
@@ -101,11 +113,12 @@ export function nextCombo(combo, { pct, warm }) {
 }
 
 // 리스 화면에 붙이기. 켜져 있을 때만 화면 권한을 쓴다(⚡ 상자와 같은 mainDom).
-export function createCacheFx(api, { scheduler = globalThis, life = 3200 } = {}) {
+export const TWIST = 0.05;
+export function createCacheFx(api, { scheduler = globalThis, life = 3200, rand = Math.random } = {}) {
   let on = false, combo = 0, timer = null, busy = false;
   async function load() { try { const v = await api.pluginStorage.getItem(FX_KEY); on = v === "on"; } catch { on = false; } return on; }
   async function set(v) { on = !!v; try { await api.pluginStorage.setItem(FX_KEY, on ? "on" : "off"); } catch { /* 저장만 실패 */ } if (on && typeof api.requestPluginPermission === "function") { try { await api.requestPluginPermission("mainDom"); } catch { /* 권한 없음 */ } } return on; }
-  async function paint(html) {
+  async function paint(html, ms = life) {
     if (!html || busy || typeof api.getRootDocument !== "function") return false;
     busy = true;
     try {
@@ -119,7 +132,7 @@ export function createCacheFx(api, { scheduler = globalThis, life = 3200 } = {})
       const box = await doc.createElement("div"); await box.setAttribute(ATTR, BOX_ID);
       await box.setInnerHTML(html); await body.appendChild(box);
       if (timer !== null) scheduler.clearTimeout(timer);
-      timer = scheduler.setTimeout(() => { timer = null; Promise.resolve().then(() => box.remove()).catch(() => {}); }, life);
+      timer = scheduler.setTimeout(() => { timer = null; Promise.resolve().then(() => box.remove()).catch(() => {}); }, ms);
       return true;
     } catch { return false; } finally { busy = false; }
   }
@@ -128,9 +141,10 @@ export function createCacheFx(api, { scheduler = globalThis, life = 3200 } = {})
     const r = nextCombo(combo, { pct, warm }); combo = r.combo;
     if (!on || !r.show) return null;
     const sub = r.show === "hit" ? `적중률 ${pct}%${cached > 0 ? ` · ${Number(cached).toLocaleString()} 토큰 캐시에서` : ""}` : `콤보 ${r.combo || ""}`.trim();
-    const html = r.show === "break" ? fxHtml({ broke: true, combo: 2 }) : fxHtml({ pct, combo, sub });   // 움직임 줄이기는 FX_CSS의 media가 입자를 숨기고 글씨만 남긴다
-    paint(html);
-    return r.show;
+    const twist = r.show === "hit" && fxTier(pct) >= 4 && rand() < TWIST;
+    const html = r.show === "break" ? fxHtml({ broke: true, combo: 2 }) : fxHtml({ pct, combo, sub, twist });   // 움직임 줄이기는 FX_CSS의 media가 입자를 숨기고 글씨만 남긴다
+    paint(html, twist ? life + 3600 : life);
+    return twist ? "twist" : r.show;
   }
   return { load, set, on: () => on, play, paint, test: (pct) => paint(fxHtml({ pct, combo: 3, sub: `적중률 ${pct}% · 미리 보기` })), combo: () => combo };
 }

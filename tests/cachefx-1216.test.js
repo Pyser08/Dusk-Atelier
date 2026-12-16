@@ -44,3 +44,21 @@ test("기본 꺼짐, 켜면 저장하고 화면 권한을 묻는다, 꺼져 있�
   assert.equal(store.get(FX_KEY), "on"); assert.deepEqual(asked, ["mainDom"]);
   assert.equal(fx.play({ pct: 99, warm: true }), "hit");
 });
+
+test("반전: 91% 이상에서만, 깨짐 글씨에 점 둘·물음표가 늦게 붙고 반전 레전더리로", () => {
+  const h = fxHtml({ pct: 97, combo: 4, sub: "적중률 97%", twist: true, rnd: seq() });
+  const text = h.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ");
+  assert.match(text, /COMBO BREAKER\.\.\?/); assert.match(text, /콤보 3에서 끊김/); assert.match(text, /반전!! LEGENDARY ×4/);
+  assert.match(h, /--d0:0\.9s">\.<\/span><span style="--i:0;--d0:1\.4s">\.<\/span><span style="--i:0;--d0:2s">\?<\/span>/);
+  assert.match(text, /인 줄 알았죠\?/);
+  assert.doesNotMatch(fxHtml({ pct: 88, twist: true, rnd: seq() }), /dfx-sh|반<\/span>/);
+});
+
+test("반전 확률: rand가 5% 밑일 때만, 그때는 더 오래 남긴다", async () => {
+  const store = new Map([["dusk.ui.cacheFx", "on"]]);
+  const api = { pluginStorage: { getItem: async (k) => store.get(k) ?? null, setItem: async () => {} } };
+  let v = 0.01; const fx = createCacheFx(api, { rand: () => v }); await fx.load();
+  assert.equal(fx.play({ pct: 95, warm: true }), "twist");
+  assert.equal(fx.play({ pct: 85, warm: true }), "hit");
+  v = 0.2; assert.equal(fx.play({ pct: 99, warm: true }), "hit");
+});
