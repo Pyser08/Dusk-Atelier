@@ -24,7 +24,8 @@ export async function run({ mode = "trim", start = 380, turns = 30, reload = 0, 
   for (let k = 1; k <= total; k++) {
     add("user", "u" + k, `내 말 ${k}: 그녀에게 다가가 오늘은 무슨 일이 있었는지 천천히 물어본다. 그리고 ${k}번째 이야기를 꺼낸다`);
     let cells = chat.map((m, i) => cell(m, i === chat.length - 1, i));
-    const head = [{ role: "system", content: "PRESET 시스템 프롬프트 ".repeat(200) }];
+    // sysvar(12-16 허브 #632·#647·#658): 시스템 글 2번째 줄이 매 턴 바뀜(시각·턴 수 등). AF=1이면 자동 맞춤
+    const head = [{ role: "system", content: mode === "sysvar" ? `PRESET 시스템 프롬프트\n현재 턴 ${k} · ${String(k * 7 % 60).padStart(2, "0")}분\n` + "규칙 줄 ".repeat(200) : "PRESET 시스템 프롬프트 ".repeat(200) }];
     let req;
     if (mode === "system") { const last = cells.at(-1), past = cells.slice(0, -1); req = [...head, { role: "user", content: "<Immediate>" }, ...past.slice(0, -range), ...past.slice(-range).map(sysz), { role: "user", content: "</Immediate>\n\n---\n위 대화를 잇는다." }, last]; }
     else if (mode === "system-old") { const last = cells.at(-1), past = cells.slice(0, -1); req = [...head, { role: "user", content: "<Immediate>" }, ...past.slice(0, -range).map(sysz), ...past.slice(-range), { role: "user", content: "</Immediate>\n\n---\n위 대화를 잇는다." }, last]; }
@@ -36,7 +37,7 @@ export async function run({ mode = "trim", start = 380, turns = 30, reload = 0, 
     else req = [...head, ...cells];
     req = insertBlock(req, `${HEADER}\n- 미나: 기록 ${k}\n` + Array.from({ length: 60 }, (_, i) => `- 사실 ${i}: ${i < 55 ? "그대로인 기억 줄" : `바뀐 기억 ${k}`}`).join("\n"), "end");
     if (reload && k === Math.floor(start / 2) + reload) { await new Promise((r) => setTimeout(r, 1000)); g = mk(); }
-    const out = await g.apply(req, { message: chat }, "c|t", { append: true }); t += 60e3;
+    const out = await g.apply(req, { message: chat }, "c|t", { append: true, autoFit: !!process.env.AF }); t += 60e3;
     last = out; const v = out.map((m) => `${m.role}\u0001${m.content}`);
     if (prev) { let i = 0; while (i < prev.length && prev[i] === v[i]) i++; const rest = prev.slice(i).reduce((a, s) => a + s.length, 0);
       if (k > start / 2) { rows.push({ k, chats: chat.length, at: i, rest, hit: rest <= 2050, len: v.join("").length, why: g.why?.("c|t") }); if (process.env.V) console.log(k, "말", chat.length, "깨진 칸", i, "/", prev.length, "남은 글", rest, JSON.stringify((v[i] ?? "").slice(0, 60))); } }
