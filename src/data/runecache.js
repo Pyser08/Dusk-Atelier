@@ -1,4 +1,5 @@
 // 12-07 ⚡ 상자 '루네에게 이유 묻기' 런타임: 보조 모델(루네 설정과 같은 모델)로 이유를 정리하고,
+import { dropReasoningKeep } from "../engine/cleantext.js";
 // 사용자 설정으로 못 고치는 경우(판정 '버그')만 Dusk 허브에 버그 신고를 자동으로 보낸다(12시간에 한 번, 같은 응답 한 번, 대화 글 없이).
 import { cacheFacts, runeCacheMessages, parseRuneCache, reportBody, canAutoReport } from "../engine/runecache.js";
 import { runAITask } from "../engine/runai.js";
@@ -21,7 +22,7 @@ export function createRuneCacheDiag(api, { getHub = () => null, log = () => {}, 
   return async function diagnose(rec, diff) {
     const facts = cacheFacts(rec, diff);
     const raw = await run("캐시 이유 묻기", api, runeCacheMessages(rec, diff, facts), await pick());
-    const res = parseRuneCache(String(raw ?? "").replace(/<think>[\s\S]*?<\/think>/gi, ""), facts);
+    const res = parseRuneCache(dropReasoningKeep(raw), facts);
     if (!res.text) throw new Error("루네가 빈 답을 보냈어요");
     if (res.verdict === "bug") { try { Object.assign(res, await autoReport(rec, diff, res)); } catch (e) { log("캐시 자동 신고 실패", e?.message ?? e); res.note = `자동 신고를 못 보냈어요(${String(e?.message ?? e).slice(0, 80)}). 설정 → 버그 신고로 알려 주세요.`; } }
     return res;
