@@ -7,7 +7,12 @@ export const DROP_MAX = 0.3, DROP_RUNS = 8;
 // h가 s에서 몇 군데(최대 DROP_RUNS)를 지우기만 한 글인가
 export function dropOnly(s, h, { max = DROP_MAX, runs = DROP_RUNS } = {}) {
   s = String(s ?? ""); h = String(h ?? "");
-  if (s === h || !s || h.length < s.length * (1 - max)) return false;
+  if (s === h || !s) return false;
+  // 12-16 비망록 v3: 모듈이 최신 입력 끝에 "\n</scrivenings>"를 붙였다가 다음 턴에 뺀다 — 입력이 짧으면 이 15자만으로 30%를 넘겨 매 턴 깨졌다.
+  //   끝에서 닫는 태그(앞 공백 포함)만 빠진 것이면 길이와 상관없이 지운 것으로 본다
+  const tail = /\s*<\/[A-Za-z][\w:.-]*\s*>\s*$/.exec(s);
+  if (tail && h.trim() && h.replace(/\s+$/, "") === s.slice(0, tail.index).replace(/\s+$/, "")) return true;
+  if (h.length < s.length * (1 - max)) return false;
   let i = 0, gaps = 0, inGap = false;
   for (let j = 0; j < h.length; j++) {
     while (i < s.length && s[i] !== h[j]) { i++; if (!inGap) { inGap = true; gaps++; if (gaps > runs) return false; } }
