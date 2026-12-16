@@ -54,11 +54,12 @@ test("반전: 91% 이상에서만, 깨짐 글씨에 점 둘·물음표가 늦게
   assert.doesNotMatch(fxHtml({ pct: 88, twist: true, rnd: seq() }), /dfx-sh|반<\/span>/);
 });
 
-test("반전 확률: rand가 5% 밑일 때만, 그때는 더 오래 남긴다", async () => {
+test("반전 확률: 91~99%는 rand가 20% 밑일 때만, 100%는 언제나", async () => {
   const store = new Map([["dusk.ui.cacheFx", "on"]]);
   const api = { pluginStorage: { getItem: async (k) => store.get(k) ?? null, setItem: async () => {} } };
   let v = 0.01; const fx = createCacheFx(api, { rand: () => v }); await fx.load();
   assert.equal(fx.play({ pct: 95, warm: true }), "twist");
   assert.equal(fx.play({ pct: 85, warm: true }), "hit");
   v = 0.2; assert.equal(fx.play({ pct: 99, warm: true }), "hit");
+  v = 0.99; assert.equal(fx.play({ pct: 100, warm: true }), "twist");
 });
