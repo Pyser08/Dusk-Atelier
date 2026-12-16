@@ -112,3 +112,14 @@ test("Risu64가 켜져 있으면 장기기억 PDF를 끄고 글로 보낸다", a
     assert.ok(!sent.at(-1).some((m) => m.multimodals?.length), "Risu64가 켜져 있으면 PDF 없이 글로");
   } finally { stop(); setRisuSubPdf(false); _resetR64(); }
 });
+
+test("12-16 #222~#224: 잘 되던 Risu64가 한 번 늦어도 원문으로 바꾸지 않고 같은 요청을 더 기다린다", async () => {
+  _resetR64();
+  const { R64_WAIT } = await import("../src/data/risu64link.js"); const o = { ...R64_WAIT }; R64_WAIT.wait = 1000; R64_WAIT.retry = 4000;
+  const api = fakeApi(); let slow = false;
+  const stop = await fakeRisu64(api, async ({ messages }) => { if (slow) await new Promise((r) => setTimeout(r, 1800)); return { messages: messages.map((x) => ({ ...x, content: "x" + x.content })) }; });
+  try {
+    assert.equal((await r64Messages(api, MSGS))[1].content, "xhello");
+    slow = true; assert.equal((await r64Messages(api, MSGS))[1].content, "xhello", "늦어도 난독화 결과로");
+  } finally { stop(); Object.assign(R64_WAIT, o); }
+});
