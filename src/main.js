@@ -182,6 +182,7 @@ async function start() {
   // 새로 가져온 봇 감지 (+ 메뉴 버튼 포함). 설정에서 끌 수 있다.
   // 리스에서 가져오자마자 잡히도록 다른 준비(화면·버튼 등록·프리셋)보다 먼저 시작한다. 콜백은 감지될 때 불리므로 app은 그때 쓴다.
   const toast = createHostToast(() => watcher.doc);
+  globalThis.__duskHostToast = (o) => toast.show(o);   // 12-16 장기기억이 기억 넣기 재시도를 알릴 때(오른쪽 위)
   const watcher = createWatcher(api, {
     // 리스 쪽에서 모듈이 바뀌면 목록 캐시를 비운다
     onModChanged: () => app?.ctx.svc.invalidate(),
