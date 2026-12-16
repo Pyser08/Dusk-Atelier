@@ -168,6 +168,8 @@ export const SCENARIOS = { ...HUB,
   del4: { model: G4, at: { 9: { deleteLast: true } } }, del3: { model: G3, at: { 9: { deleteLast: true } } },
   lag3: { model: G3, limit: 8000, turns: 30, lag: 6 },
   risuCut3: { model: G3, riskuCut: 14, turns: 24 }, risuCut4: { model: G4, riskuCut: 14, turns: 24 },
+  // 12-16 리스가 매 턴 자르는데 기억 분석이 그보다 밀림(정리된 곳이 리스가 남긴 첫 말보다 앞) — Dusk가 대신 자르는지
+  risuLag3: { model: G3, riskuCut: 14, turns: 24, lag: 20 }, risuLag4: { model: G4, riskuCut: 14, turns: 24, lag: 20 },
   // 12-12 Gemini 4 회귀 조사: 리스 최대 컨텍스트 4만 토큰·큰 프리셋(약 1.5만)·긴 대화·기억 블록 큼(churn). 30% 자르기 켬/끔 비교(끔 = 리스가 매 턴 밀어 자름)
   small40k4: { model: G4, risuMaxTok: 43254, presetRep: 6500, churn: true, turns: 70 }, small40k4off: { model: G4, risuMaxTok: 43254, presetRep: 6500, churn: true, turns: 70, trimOff: true },
   small40k3: { model: G3, risuMaxTok: 43254, presetRep: 6500, churn: true, turns: 70 },

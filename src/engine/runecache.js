@@ -20,7 +20,7 @@ export function cacheFacts(r, x = null) {
   if (i.status >= 400) add("normal", `요청이 오류(HTTP ${i.status})로 끝남`);
   if (r.fb) add("bug", `캐시 맞춤이 3턴 연속 효과가 없어 원래 순서로 돌아감(${r.fb}턴 남음)`);
   if (d && !d.sysSame && r.moved) add("bug", "캐시 맞춤을 했는데도 시스템 글이 앞 요청과 달라짐");
-  if (d && d.where && r.moved && !r.trim && r.n > 2 && r.gap <= 5 * 60e3 && pc < 30 && !out.some((f) => f.kind !== "bug")) add("bug", `맞춤 뒤에도 앞부분이 일찍 갈라짐(${d.where})`);
+  if (d && d.where && r.moved && !r.trim && !/^server\./.test(r.cause ?? "") && r.n > 2 && r.gap <= 5 * 60e3 && pc < 30 && !out.some((f) => f.kind !== "bug")) add("bug", `맞춤 뒤에도 앞부분이 일찍 갈라짐(${d.where})`);
   return out;
 }
 // 신고에 넣는 글: 대화 글 조각은 빼고(withText false) 숫자·자리만
