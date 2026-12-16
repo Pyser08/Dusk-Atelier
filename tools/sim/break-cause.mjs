@@ -48,7 +48,8 @@ export const CASES = {
   "프리셋 글이 바뀜(앞 턴 단계 기록 없음)": { ...base, fitOff: true, noStageAt: 7, preset: (t) => para("프리셋", 1, 60) + `\n${t >= 8 ? 900 : 800} words per response.`, want: "preset.*" },
   "프리셋 토글 켜짐": { ...base, fitOff: true, preset: (t) => para("프리셋", 1, 60) + (t >= 8 ? "\n" + para("추가 규칙", 1, 10) : ""), want: "preset.on" },
   "대화 뒤 프리셋 지침": { ...base, every: true, fitOff: true, post: () => [{ role: "user", content: para("출력 규칙", 1, 30) }], want: "preset.move" },
-  "리스가 매 턴 자름(분석 밀림)": { turns: 16, at: 13, every: true, lag: 40, cut: (t) => (t >= 12 ? (t - 11) * 2 : 0), want: "cut.off", a: "late" },
+  // 12-16: 분석이 밀려도 리스가 이미 자르고 있으면 Dusk가 대신 한꺼번에 자른다 → 첫 자름 턴만 깨지고 그 뒤로는 이어진다(every 없음)
+  "리스가 매 턴 자름(분석 밀림)": { turns: 16, at: 13, lag: 40, cut: (t) => (t >= 12 ? (t - 11) * 2 : 0), want: "cut.off", a: "late" },
   "리스가 매 턴 자름(자르기 끔)": { turns: 16, at: 13, every: true, trimOld: false, cut: (t) => (t >= 12 ? (t - 11) * 2 : 0), want: "cut.off", t: "off" },
   "지난 대화 고침": { ...base, fitOff: true, before: ({ turn, chat }) => { if (turn === 8) chat.message[3].data = "고친 글: " + para("고침", 9); }, want: "chat.edit" },
   "지난 대화 지움": { ...base, fitOff: true, before: ({ turn, chat }) => { if (turn === 8) chat.message.splice(3, 2); }, want: "chat.off" },

@@ -404,13 +404,18 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         if (first > held + 1) { const sent = Math.floor(chatTokens(msgs, first) * 0.95); if (sent >= LEARN_MIN && sent < lim) { lim = sent; learnedLim.set(tk, sent); cap30(learnedLim); logEvent({ area: "기억 넣기", title: `리스가 최대 컨텍스트로 옛 대화를 자르고 있어서, 이 채팅은 대화 기록 약 ${sent.toLocaleString()}토큰을 한도로 20%만 남기고 잘라요` }); } }
         // 12-15 사용자 결정: 7분 넘게 쉬어 캐시가 이미 식은 턴(허브 기록: Gemini 4는 7분 넘으면 0%)엔 한도의 70%만 차도 미리 자른다 — 깨짐을 겹친다
         const lastAt = lastReqAt.get(tk), early = !!(lastAt && Date.now() - lastAt > EARLY_CUT_MS); lastReqAt.delete(tk); lastReqAt.set(tk, Date.now()); cap30(lastReqAt);
-        const r = cutUntil(msgs, { held, limit: lim, coveredAt: c.coveredAt, early }), tu = r.until;
-        try { tinfo = { on: 1, lim, set: c.limit, learned: learnedLim.get(tk) ?? null, risuCut: first > held + 1 ? 1 : 0, held, until: tu, moved: r.moved ? 1 : 0, why: r.why ?? "", keep: turnsAfter(msgs, tu), afterTok: chatTokens(msgs, tu + 1), msgs: msgs.length, covered: c.coveredAt, risuMax: risuMaxOf(msgs) }; } catch { /* 진단만 */ }
+        let r = cutUntil(msgs, { held, limit: lim, coveredAt: c.coveredAt, early }), beyond = false;
+        // 12-16 사용자 결정: 기억 분석이 밀려 Dusk가 정리된 곳까지만 자르는 사이, 리스가 이미 정리 안 된 곳까지 매 턴 잘라 캐시가 매 턴 깨졌다
+        //   → 리스가 이미 잘라 요청에 없는 말은 어차피 모델이 못 본다. 그때는 정리 여부와 상관없이 Dusk가 한꺼번에 잘라 리스 자르기를 대신한다
+        //   (자른 말은 기억 분석이 채팅에서 따로 읽으므로 기억은 나중에 쌓인다. 그 사이 요약에는 없다)
+        if (!r.moved && first > held + 1 && first - 1 > c.coveredAt) { const r2 = cutUntil(msgs, { held: Math.max(held, first - 1), limit: lim, coveredAt: msgs.length, early }); if (r2.moved) { r = r2; beyond = true; } }
+        const tu = r.until;
+        try { tinfo = { on: 1, lim, set: c.limit, learned: learnedLim.get(tk) ?? null, risuCut: first > held + 1 ? 1 : 0, held, until: tu, moved: r.moved ? 1 : 0, why: beyond ? "beyond" : r.why ?? "", keep: turnsAfter(msgs, tu), afterTok: chatTokens(msgs, tu + 1), msgs: msgs.length, covered: c.coveredAt, risuMax: risuMaxOf(msgs) }; } catch { /* 진단만 */ }
         if (heldUntil.get(tk) !== tu) { heldUntil.delete(tk); heldUntil.set(tk, tu); cap30(heldUntil); saveHeld(); }
         if (r.moved) logEvent({ area: "기억 넣기", title: early && chatTokens(msgs, held + 1) <= lim ? "오래 쉬어 캐시가 이미 식은 턴이라, 한도 전에 미리 최근 20%만 남기고 옛 대화를 잘랐어요" : "대화 기록이 한도를 넘어 최근 20%만 남기고 옛 대화를 잘랐어요(이번 턴만 캐시가 다시 시작돼요)", detail: { 한도: lim, 남긴턴: turnsAfter(msgs, tu) } });
         if (tu >= 0) {
           const memo = trimMemo.get(tk), lk = memo && memo.until === tu ? memo.limit : null;
-          const t = trimCovered(messages, msgs, { keepTurns: Math.max(1, turnsAfter(msgs, tu)), coveredAt: c.coveredAt, limit: lk, until: tu }); send = t.messages; dropped = t.dropped;
+          const t = trimCovered(messages, msgs, { keepTurns: Math.max(1, turnsAfter(msgs, tu)), coveredAt: beyond || tu > c.coveredAt ? msgs.length : c.coveredAt, limit: lk, until: tu }); send = t.messages; dropped = t.dropped;
           if (lk == null) { if (t.timedOut) { trimMemo.set(tk, { until: tu, limit: t.checked }); if (trimMemo.size > 30) trimMemo.delete(trimMemo.keys().next().value); logEvent({ area: "기억 넣기", title: "옛 대화 자르기 시간 제한에 닿아 나머지는 그대로 보냈어요(경계가 같은 동안 같은 양만 빼서 캐시를 지켜요)" }); } else trimMemo.delete(tk); }
           if (!dropped && oldInRequest(messages, msgs, tu)) logEvent({ area: "기억 넣기", title: "이 프리셋에서는 옛 대화를 찾지 못해 자르지 못했어요" });
         }
