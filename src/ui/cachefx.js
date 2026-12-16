@@ -1,7 +1,7 @@
 // 12-16 캐시 적중 이펙트(개그 기능, 사용자 요청 · 기본 꺼짐): 캐시가 이어진 턴에 적중률만큼 리스 화면 위로 불꽃이 터진다.
 // 플러그인은 리스 화면에 캔버스를 못 그린다(안전 DOM) → 미리 만든 HTML 조각 + CSS 애니메이션 한 번으로 그리고 3초 뒤 지운다.
 // 판정은 적중률(cachePct)만 본다. 모델 이름은 보지 않는다(캐시는 토글만 따른다). 60% 미만은 치지 않는다.
-// 단계: 60~70 반짝 · 70~80 짤랑(금화 조금) · 80~90 폭죽 · 90~95 금화 비 · 95~99 LEGENDARY · 100 PERFECT
+// 단계(12-16 사용자 조정): 60~69 반짝 · 70~80 폭죽 · 81~90 금화 비 · 91~99 LEGENDARY · 100 PERFECT (짤랑 단계는 뺌)
 // 콤보: 이어진 턴에서 60% 이상이 연달아 나오면 쌓이고, 이어져야 할 턴이 30% 밑으로 깨지면 COMBO BREAKER.
 
 export const FX_KEY = "dusk.ui.cacheFx";
@@ -11,7 +11,7 @@ const RB = [350, 40, 140, 195, 275];
 export function fxTier(pct) {
   const p = Number(pct);
   if (!Number.isFinite(p) || p < 60) return -1;
-  return p >= 100 ? 5 : p >= 95 ? 4 : p >= 90 ? 3 : p >= 80 ? 2 : p >= 70 ? 1 : 0;
+  return p >= 100 ? 5 : p > 90 ? 4 : p > 80 ? 3 : p >= 70 ? 2 : 0;   // 1(짤랑)은 안 씀
 }
 
 const GRAD = {
@@ -77,10 +77,10 @@ export function fxHtml({ pct, combo = 0, sub = "", broke = false, rnd = Math.ran
   const t = fxTier(pct); if (t < 0) return "";
   if (t === 0) { P(X, Y, 26 + Math.round((pct - 60) * 3), 16, [330, 345, 10]); banner("캐시 히트" + c, GRAD.pink, false, 1.5); }
   else if (t === 1) { P(X, Y, 50, 20, [25, 40, 50]); coins(6 + Math.round((pct - 70) * 1.5)); banner("짤랑!" + c, GRAD.peach, false, 1.5); }
-  else if (t === 2) { [30, 50, 70].forEach((x, i) => rocket(x, [40, 48, 30], i * 0.13)); coins(24 + Math.round((pct - 80) * 3)); banner("나이스 캐시" + c, GRAD.gold, false, 1.6); }
-  else if (t === 3) { [15, 30, 45, 55, 70, 85].forEach((x, i) => rocket(x, i % 2 ? [45, 35] : [200, 330], i * 0.08)); coins(70 + Math.round((pct - 90) * 10)); P(X, Y, 90, 30, [45, 38, 30]); ring(X, Y, 45, 60); bloom("#ffd166", 0.35, 0.6); banner("CACHE COMBO" + (c || " ×1"), GRAD.gold, false, 1.8); }
+  else if (t === 2) { [30, 50, 70].forEach((x, i) => rocket(x, [40, 48, 30], i * 0.13)); coins(14 + Math.round((pct - 70) * 2)); banner("나이스 캐시" + c, GRAD.gold, false, 1.6); }
+  else if (t === 3) { [15, 30, 45, 55, 70, 85].forEach((x, i) => rocket(x, i % 2 ? [45, 35] : [200, 330], i * 0.08)); coins(60 + Math.round((pct - 81) * 8)); P(X, Y, 90, 30, [45, 38, 30]); ring(X, Y, 45, 60); bloom("#ffd166", 0.35, 0.6); banner("CACHE COMBO" + (c || " ×1"), GRAD.gold, false, 1.8); }
   else {
-    const perfect = t === 5, n = Math.min(4, Math.max(0, Math.round(pct) - 95));
+    const perfect = t === 5, n = Math.min(4, Math.max(0, Math.floor((Math.round(pct) - 91) / 2)));
     bloom("#ffffff", 0.95, 0.7);
     out.push(`<i class="dfx-rays" style="--t:${perfect ? 2.4 : 1.5 + n * 0.15}s"></i>`);
     P(X, Y, 120 + n * 15, 45 + n * 3, RB);

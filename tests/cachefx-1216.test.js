@@ -6,14 +6,14 @@ import { fxTier, fxHtml, nextCombo, createCacheFx, FX_KEY } from "../src/ui/cach
 const seq = () => { let i = 0; return () => ((i++ * 0.37) % 1); };
 
 test("단계: 60% 미만은 무시, 100은 PERFECT", () => {
-  assert.deepEqual([0, 59, 60, 69, 70, 80, 90, 94, 95, 99, 100].map(fxTier), [-1, -1, 0, 0, 1, 2, 3, 3, 4, 4, 5]);
+  assert.deepEqual([0, 59, 60, 69, 70, 80, 81, 90, 91, 99, 100].map(fxTier), [-1, -1, 0, 0, 2, 2, 3, 3, 4, 4, 5]);
   assert.equal(fxTier(NaN), -1);
 });
 
-test("HTML: 60% 미만은 빈 글, 금화는 95% 아래에만", () => {
+test("HTML: 60% 미만은 빈 글, 금화는 70~90%에만", () => {
   assert.equal(fxHtml({ pct: 40, rnd: seq() }), "");
-  for (const p of [75, 85, 92]) assert.match(fxHtml({ pct: p, rnd: seq() }), /dfx-c/);
-  for (const p of [65, 97, 100]) assert.doesNotMatch(fxHtml({ pct: p, rnd: seq() }), /dfx-c/);
+  for (const p of [70, 80, 81, 90]) assert.match(fxHtml({ pct: p, rnd: seq() }), /dfx-c/);
+  for (const p of [65, 91, 97, 100]) assert.doesNotMatch(fxHtml({ pct: p, rnd: seq() }), /dfx-c/);
   assert.match(fxHtml({ pct: 97, rnd: seq() }), /LEGENDARY|L<\/span>/);
   assert.match(fxHtml({ pct: 100, rnd: seq() }), /dfx-st/);
 });

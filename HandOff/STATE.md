@@ -1,6 +1,6 @@
 ## [v2.4.56 · 장기기억 1.4.32 · 캐싱 0.2.0] 12-16 캐시 적중 이펙트(개그 기능, 사용자 요청 · 기본 꺼짐)
 - src/ui/cachefx.js: 플러그인은 리스 화면에 캔버스를 못 그려서 HTML 조각 + CSS 애니메이션 한 번(x-dusk="cachefx", 3.2초 뒤 지움). 스타일은 x-dusk="cachefx-style" 한 번만.
-- 판정은 cachePct만(모델 이름 안 봄). isWarm인 턴만, 60% 미만 무시. 단계 60·70·80·90·95·100, 금화는 95% 아래만. 콤보: 60%↑ 연속, 30% 밑으로 깨지면(콤보 2↑) COMBO BREAKER.
+- 판정은 cachePct만(모델 이름 안 봄). isWarm인 턴만, 60% 미만 무시. 단계(사용자 조정) 60~69 반짝·70~80 폭죽·81~90 금화 비·91~99 LEGENDARY·100 PERFECT, 짤랑 뺌, 금화는 70~90%만. 콤보: 60%↑ 연속, 30% 밑으로 깨지면(콤보 2↑) COMBO BREAKER.
 - 연결: cacheview finish()에서 fx.play, 저장 키 dusk.ui.cacheFx(기본 off), 켤 때 mainDom 권한. 스위치·미리 보기는 장기기억 홈 ⚡ 상자 줄 아래(guidesui cacheFxRow, 캐싱 0.2.0 이상에서만 보임).
 - 데모 아티팩트에서 모양 확정(사용자). GIF는 docs/arca/cachefx/(커밋 안 함), 글 docs/arca/cache-0.2.0.html(GIF 주소 자리 비어 있음). 시험 tests/cachefx-1216.test.js.
 - 남은 일: [ ] 실기기 확인(리스 DOMPurify가 style 속성·CSS 변수를 남기는지) [ ] 아카 글 GIF 주소
