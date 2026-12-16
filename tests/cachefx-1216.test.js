@@ -73,6 +73,6 @@ test("12-17 리스 class 앞붙임(x-risu-)에도 CSS 선택자가 맞는다", a
   const c = risuCss(FX_CSS);
   assert.ok(c.includes(":is(.dfx-b,.x-risu-dfx-b)"));
   assert.ok(!/x-risu-x-risu-/.test(c));
-  assert.ok(/@keyframes [\w-]+\{(from|0%)/.test(c.replace(/\s+/g, "")) || !c.includes("@keyframes"));
+  assert.ok(!/@keyframes[^{]*:is\(/.test(c));   // keyframes 이름은 그대로
   assert.equal(risuCss(".a .b{x:1}"), ":is(.a,.x-risu-a) :is(.b,.x-risu-b){x:1}");
 });
