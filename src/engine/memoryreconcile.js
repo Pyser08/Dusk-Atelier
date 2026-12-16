@@ -89,8 +89,20 @@ export function cleanOrphans(folder, messages) {
 // legacy(앵커 없는) 기록·장면은 건드리지 않는다. 반환: 고아로 바뀐 기록·장면 수.
 // rels/open 항목은 src가 있으면 그 응답으로, 없으면(옛 데이터) 같은 at_ms의 기록·장면이 전부 고아인지로 판정한다.
 // index: 같은 메시지 목록으로 미리 만든 indexMessages 결과(지난 대화 분석이 묶음마다 채팅 전체를 다시 해시하지 않게, 2.2.11)
+// 12-16 분기 기억 신고: 앞부분이 빠진 채 받은 메시지 목록(일부만 불러온 채팅 등)으로 대조하면 옛 기록이 모두 고아가 되고
+// 분석 완료 목록에서도 빠져 재분석된다. 살아 있던 가장 오래된 기록들이 하나도 없는데 가장 최근 기록은 있으면 잘린 목록으로 본다.
+// (되감기·삭제는 뒤쪽이 사라지므로 해당 없음.)
+export function looksTruncated(folder, idx) {
+  const live = [...Object.values(folder?.people ?? {}).flatMap((p) => p.records ?? []), ...(folder?.scenes ?? [])]
+    .filter((x) => x && !x.orphan && !x.legacy && !x.carried && x.h && Number.isInteger(x.at)).sort((a, b) => a.at - b.at);
+  if (live.length < 6) return false;
+  const has = (x) => (x.mid && idx.byMid.has(x.mid)) || idx.byHash.has(x.h) || idx.byLegacyHash.has(x.h);
+  return !live.slice(0, 3).some(has) && has(live.at(-1)) && live[2].at < live.at(-1).at;
+}
+
 export function reconcile(folder, messages, index = null) {
   const idx = index ?? indexMessages(messages);
+  if (looksTruncated(folder, idx)) return 0;
   let orphans = 0;
   const items = [...Object.values(folder.people ?? {}).flatMap((p) => p.records ?? []), ...(folder.scenes ?? [])];
   const byMs = new Map();

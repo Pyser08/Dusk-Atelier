@@ -42,7 +42,11 @@ export function mergeFolder(server, local, base = null) {
   if (local === null) return null;
   if (!server || typeof server !== "object") return local;
   if (!local || typeof local !== "object") return server;
-  const b = base && typeof base === "object" ? base : null;
+  // 12-16 분기 기억: 분기 채팅의 원본 기억 이어받기는 기기마다 따로 일어난다. 한쪽(또는 기준 값)만 이어받았으면
+  // 이어받은 옛 기록이 다른 쪽에 없다고 '지운 것'으로 보면 안 된다 → 그때는 기준 없이 합친다(지움 판정 없음).
+  const from = (f) => String(f?.adoptedFrom ?? "");
+  const inherit = from(server) !== from(local) || (base && typeof base === "object" && from(base) !== from(local));
+  const b = base && typeof base === "object" && !inherit ? base : null;
   const out = { ...server };
   for (const k of new Set([...Object.keys(server), ...Object.keys(local)])) {
     if (b && same(local[k], b[k])) continue;   // 이 기기가 안 바꿈 → 서버 값
@@ -61,6 +65,10 @@ export function mergeFolder(server, local, base = null) {
   }
   out.people = people;
   out.scenes = unionById(server.scenes, local.scenes, b?.scenes ?? null);
+  if (inherit) {
+    out.adoptedFrom = from(local) || from(server) || undefined; if (!out.adoptedFrom) delete out.adoptedFrom;
+    for (const k of ["done"]) if (Array.isArray(server[k]) || Array.isArray(local[k])) out[k] = [...new Set([...(server[k] ?? []), ...(local[k] ?? [])])];
+  }
   const sw = server.wiki, lw = local.wiki;
   out.wiki = sw && lw ? ((Number(sw.revision) || 0) > (Number(lw.revision) || 0) ? sw : lw) : (lw ?? sw ?? null);
   return out;
