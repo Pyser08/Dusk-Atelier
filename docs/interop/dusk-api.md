@@ -155,3 +155,11 @@ dusk.onCleanup(off);           // 애드온을 끌 때 떼기
 - 대화 원문·봇 카드·API 키는 연동 결과에 넣지 않아요. `memory.folder`·`memory.wiki`는 기억 기록(요약)이고, 키는 어디에도 없어요.
 - 쓰기는 늘 사용자 허용을 거쳐요. 지운 허용은 다시 물어요.
 - 이름·모양을 바꿀 때는 이 문서와 `memoryApi.version`을 올리고, 옛 이름도 한동안 남겨요.
+
+## RisuNest에서 (12-16)
+
+RisuNest는 `pluginStorage`를 플러그인마다 따로 둬요(리스는 모든 플러그인이 함께 써요). 그래서 저장소로 주고받는 ①·②·③(DA Interop)이 그대로는 안 이어져요.
+
+- Dusk는 RisuNest에서 `da-interop` 플러그인 채널로 연동 키를 서로 옮겨 적어요(`src/data/interopbridge.js`). 기존 읽기·기다리기는 그대로 돌아요.
+- 새 스니펫(이 저장소 `src/data/interopSnippet.js`)도 같은 일을 해요. **연동 플러그인은 새 스니펫으로 바꾸고, 헤더에 `//@allowed-ipc dusk_atelier`를 넣어야** RisuNest에서 이어져요. 리스에서는 아무것도 하지 않아요.
+- 한 연동 id는 처음 등록한 플러그인 이름에 묶어요. 다른 플러그인이 같은 id로 보내면 받지 않아요.

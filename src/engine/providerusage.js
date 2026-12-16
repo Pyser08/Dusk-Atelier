@@ -6,7 +6,8 @@ export const USAGE_CHANNEL = "provider-usage";
 // 12-16 유미(Provider Manager)는 자기 규격(hook-ipc 메타데이터 훅)으로 보낸다 → data/providerhook.js가 등록하고 받은 값을 같은 장부에 넣는다.
 //   리스 v2026.4.181 이하는 받는 쪽 검사 버그로 자기 이름도 넣어야 IPC가 된다(유미 안내)
 export const PM_NAME = "provider-manager", SELF_NAME = "dusk_atelier";
-export const IPC_PLUGINS = ["maru-provider-hub", PM_NAME, SELF_NAME];
+// "*": RisuNest에서 모든 플러그인(연동 스니펫을 붙인 플러그인)과 채널로 주고받기 — 리스는 이 글자를 이름으로 보지 않아 영향 없음. 받는 쪽은 저마다 보낸 이를 따로 거른다
+export const IPC_PLUGINS = ["maru-provider-hub", PM_NAME, SELF_NAME, "*"];
 const num = (o, ...ks) => { for (const k of ks) { const v = o?.[k]; if (typeof v === "number" && Number.isFinite(v) && v >= 0) return v; } return null; };
 // 유미 메타데이터 이벤트(hooks/metadata params) → 장부 한 줄. 메인 채팅 요청만 본 답변(mode "model")으로 둔다. 모양이 틀리면 null
 //   usage 칸 이름은 IPC 가이드 9.5를 따르되, 받는 이름이 달라도 읽히게 흔한 이름을 함께 본다. 캐시 읽음이 입력에 안 들어간 셈법(입력 < 캐시)이면 더해 전체 입력으로
