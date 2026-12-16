@@ -20,14 +20,14 @@
   "aibuild.098eeac23abb.mjs"
  ],
  "memory": [
+  "memory.bcbd3a237c68.mjs",
   "memory.f8b24e22da48.mjs",
-  "memory.01e89c66142d.mjs",
-  "memory.72a0adf766ea.mjs"
+  "memory.01e89c66142d.mjs"
  ],
  "cache": [
+  "cache.82c0117455ce.mjs",
   "cache.edcdc088accb.mjs",
-  "cache.51eeafe8155a.mjs",
-  "cache.c1fcc2d50625.mjs"
+  "cache.51eeafe8155a.mjs"
  ],
  "cards": [
   "cards.69b306f600f1.mjs",
