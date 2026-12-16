@@ -298,8 +298,20 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
       if (link?.settle) await link.settle(ci, ti).catch(() => {});  // 리수폿 Writer가 같은 응답을 처리 중이면 끝날 때까지 기다려 호출을 합친다
       const r = await aiTask("장기기억 자동 기록", () => analyzeAt(ci, ti, [i]));
       note(typeof r === "string" ? r : "ok", { at_msg: i });
+      if (typeof r !== "string") await fillGaps(ci, ti, i).catch((e) => log("빈 턴 채우기 건너뜀", e?.message ?? e));
     } catch (e) { note("error", { error: String(e?.message ?? e).slice(0, 200) }); log("자동 분석 실패", e?.message ?? e); }
     finally { if (running) running = false; if (dirty) schedule(lastKind).catch(() => {}); }
+  }
+  // 12-16 신고 #227: 자동 기록은 가장 최근 응답 하나만 봐서, 기록이 실패·취소됐거나 기록 중에 두 턴 넘게 주고받았거나 AI 응답이 연달아 붙으면 그 턴이 영영 빠졌다
+  //   → 기록이 된 뒤 바로 앞 GAP_LOOK개 AI 응답 중 기록 안 된 것을 한 번에 GAP_MAX개까지 채운다(오래된 몫은 '지난 대화 분석' 몫 — 토큰을 조금씩만)
+  const GAP_LOOK = 6, GAP_MAX = 2;
+  async function fillGaps(ci, ti, i) {
+    const chat = await api.getChatFromIndex(ci, ti), messages = chat?.message ?? []; if (!messages.length) return;
+    const ais = aiIndexes(messages).filter((k) => k < i).slice(-GAP_LOOK); if (!ais.length) return;
+    const folder = await store.getFolder(String((await api.getCharacterFromIndex(ci))?.chaId ?? ci), chatKeyOf(chat, ti)).catch(() => null);
+    if (!folder) return;
+    const todo = planBackfill(messages, { from: ais[0], to: i - 1, size: 1 }, folder).groups.flat().slice(-GAP_MAX);
+    for (const k of todo) { const r = await aiTask("장기기억 자동 기록(놓친 턴)", () => analyzeAt(ci, ti, [k])); log(`놓친 턴 기록: ${k}번 → ${typeof r === "string" ? r : "ok"}`); if (typeof r === "string") break; }
   }
   // kind: "output"(응답 직후 훅) | "confirm"(다음 입력을 보낼 때). 설정한 자동 기록 시점과 맞는 쪽만 일정을 잡는다.
   let lastKind = "output";

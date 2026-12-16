@@ -23,3 +23,19 @@ test("조각 수만큼 한 응답 기록 상한이 늘어난다(최대 3배)", (
   const one = gradeResponse(e).length, three = gradeResponse(e, { parts: 3 }).length, ten = gradeResponse(e, { parts: 10 }).length;
   assert.ok(three > one && ten === three, `${one} → ${three} / ${ten}`);
 });
+
+test("자동 기록이 놓친 바로 앞 응답을 채운다(최근 몇 턴, 한 번에 2개까지)", async () => {
+  const m = new Map(), message = [];
+  for (let k = 0; k < 5; k++) { message.push({ role: "user", data: "말 " + k }); message.push({ role: "char", data: `응답 ${k}: 미나가 ${k}번째로 웃었다. `.repeat(8), chatId: "m" + k }); }
+  const chat = { id: "t1", name: "채팅1", message }, character = { chaId: "c1", name: "봇", chats: [chat] };
+  const api = { pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
+    getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => character, getChatFromIndex: async () => chat, addRisuScriptHandler: async () => {}, hooks: {} };
+  const store = createMemoryStoreV3(api); await store.updateIndex((i) => { i.settings.staged = false; i.settings.confirm = "now"; i.settings.recordWhen = "now"; });
+  const asked = [];
+  const call = async (msgs) => { const p = JSON.parse(msgs.at(-1).content); asked.push(p.newest?.index); return JSON.stringify({ people: [{ name: "미나", act: "웃음 " + p.newest?.index, p: 1, s: 1, r: 1 }], scene: null }); };
+  const runner = createMemoryRunner(api, { store, call, notify: () => {} });
+  await runner.analyzeAt(0, 0, [1], {});            // 0번 응답만 기록됨 → 3·5·7이 빠짐
+  asked.length = 0;
+  await runner.tick();
+  assert.deepEqual(asked, [9, 5, 7], `최신(9) 다음 놓친 것 중 가장 최근 2개: ${asked}`);
+});
