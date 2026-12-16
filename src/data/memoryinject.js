@@ -133,7 +133,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   }
   // 블록을 만든다. 주입하지 않으면 text가 빈 글이고 reason에 이유 코드가 들어간다(화면에서 "왜 빠졌는지" 보여 주는 용도).
   let stage = { load: null, embed: null, build: null };   // 마지막 compose 단계별 걸린 시간(ms, null = 그 단계까지 못 감)
-  async function compose({ character, chat }, { focus = null, mark = true, wikiTail = 0 } = {}) {
+  async function compose({ character, chat }, { focus = null, mark = true, wikiTail = 0, prebuild = false } = {}) {
     const none = (reason) => ({ text: "", manifest: null, position: null, reason });
     const idx = await store.getIndex();
     appendOn = idx.settings?.inject?.appendCache !== false;   // 12-01 Gemini 4 이어붙이기(기본 켬)
@@ -182,7 +182,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     // 2.2.2 원문 회상: 임베딩이 켜져 있으면 지난 대화 원문에서 지금 글과 관련 있는 조각을 날짜와 함께 덧붙인다(요약 기억이 놓친 사실을 받친다).
     if (built.text && embedder && idx.settings.inject.raw !== false && idx.settings.inject.plus !== false) {
       try { const q0 = semQuery(msgs, idx.settings.inject.rawQueryMin ?? 0);
-        const r = await rawRecall(folder, msgs, character, chat, q0, { ...inj, dateOn }); if (r) { built.text += "\n" + r.text; if (built.manifest) { built.manifest.included.push({ kind: "raw", tokens: r.tokens, count: r.count }); built.manifest.tokens = (built.manifest.tokens ?? 0) + r.tokens; } } } catch (e) { log("원문 회상 건너뜀", e?.message ?? e); logFailure({ area: "원문 회상", title: "지난 대화 원문 조각을 넣지 못했어요", error: e, fallback: "원문 조각 없이 기억만 넣었어요", ctx: { 메시지: msgs.length } }); }
+        const r = await rawRecall(folder, msgs, character, chat, q0, { ...inj, dateOn, ...(prebuild ? { rawRerank: false } : {}) }); if (r) { built.text += "\n" + r.text; if (built.manifest) { built.manifest.included.push({ kind: "raw", tokens: r.tokens, count: r.count }); built.manifest.tokens = (built.manifest.tokens ?? 0) + r.tokens; } } } catch (e) { log("원문 회상 건너뜀", e?.message ?? e); logFailure({ area: "원문 회상", title: "지난 대화 원문 조각을 넣지 못했어요", error: e, fallback: "원문 조각 없이 기억만 넣었어요", ctx: { 메시지: msgs.length } }); }
     }
     // addon-rebuild: 이 채팅 성인 프로필(folder.nsfw) — 최근 글에 나온 인물만 짧게(Erosync 대신)
     // 기억 블록이 비어 있어도(새 채팅·기록 전) 성인 프로필·사람다움·몸 상태·장면 계획은 넣는다(예전엔 블록이 비면 다 빠졌다)
@@ -397,14 +397,15 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       let c = await Promise.race([compose(cur, { focus, wikiTail: tail }), new Promise((r) => setTimeout(() => r({ reason: "timeout" }), composeWait))]);
       // 12-13 캐시: 늦은 턴에 기억 없이 보내면 잘라 둔 옛 대화까지 통째로 다시 들어가 그 턴과 다음 턴이 깨졌다 → 직전에 보낸 기억 블록을 다시 써서 자른 자리도 지킨다. 쓸 게 없으면 예전대로 옛 대화를 전부 보낸다
       { const lk = `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`;
-        if (c?.reason === "timeout") { const g = reuseBlock(lk, cur.chat); if (g) { c = g; log("기억 블록 만들기가 늦어 직전 기억 블록을 다시 썼어요"); logEvent({ area: "기억 넣기", title: "기억 만들기가 늦어 직전 기억 블록을 다시 썼어요" }); } else log("기억 블록 만들기가 늦어 이번 요청은 기억 없이 보냈어요"); }
+        if (c?.reason === "timeout") { const g = await reuseBlock(lk, cur.chat); if (g) { c = g; log("기억 블록 만들기가 늦어 직전 기억 블록을 다시 썼어요"); logEvent({ area: "기억 넣기", title: "기억 만들기가 늦어 직전 기억 블록을 다시 썼어요" }); } else log("기억 블록 만들기가 늦어 이번 요청은 기억 없이 보냈어요"); }
         else if (c?.text) keepBlock(lk, cur.chat, c); else lastBlock.delete(lk);
         if (c?.text) { lastTrim.delete(lk); lastTrim.set(lk, { on: !!c.trim, inj: c.inj ?? {} }); cap30(lastTrim); } }
       try { Promise.resolve(onRequest?.()).catch(() => {}); } catch { /* 요청을 막지 않는다 */ }
       if (vd === "unsure") return c?.text ? insertBlock(messages, wikiAware(c.text, messages), c.position) : messages;   // 기록·한도·자르기는 건드리지 않는다
       if (!c?.text) { try { noteTrim({ on: c?.trim ? 1 : 0, msgs: cur.chat?.message?.length ?? 0, ...(Number.isFinite(c?.coveredAt) ? { covered: c.coveredAt } : {}), skip: String(c?.reason || "empty").slice(0, 30), ol: outLenNow() }); } catch { /* 진단만 */ }
         last = { at: Date.now(), injected: false, manifest: c?.manifest ?? null, reason: c?.reason ?? "", ...(c?.reason === "timeout" ? { stage: { ...stage } } : {}) };
-        if (c?.reason === "timeout") { const h = await heldOnly(messages, cur); if (h !== messages) return fitLast("track", h, cur); }
+        // 12-16 사용자 결정: 쓸 기억 블록이 없는 늦은 턴은 옛 대화를 자르지 않고 보낸다(그 턴 캐시는 깨져도 잊지 않게). 미리 만들어 두기·저장으로 이런 턴은 드물다
+        if (c?.reason === "timeout") logEvent({ area: "기억 넣기", title: "기억 만들기가 늦고 다시 쓸 블록도 없어 옛 대화를 자르지 않고 보냈어요" });
         return fitLast("track", SOLO_WHY.has(c?.reason) ? await trimSolo(messages, cur) : messages, cur); }
       // 12-09 옛 대화 자르기(설정 trimOld, 기본 켜짐): 대화 기록이 한도를 넘으면 최근 20%만 남기고 자르고 다시 넘을 때까지 경계 유지. 장기기억이 정리한 곳까지만
       let send = messages, dropped = 0, tinfo = { on: c.trim ? 1 : 0, msgs: cur.chat?.message?.length ?? 0, covered: c.coveredAt };
@@ -484,7 +485,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   let olMemo = { at: -Infinity, on: null };   // 출력량 다짐(코어, 키 dusk.ui.outLen) 켬 여부 — 30초 기억
   const outLenNow = () => { if (Date.now() - olMemo.at >= 30e3) { olMemo = { ...olMemo, at: Date.now() }; (async () => { try { const raw = await api.pluginStorage?.getItem?.("dusk.ui.outLen"), v = typeof raw === "string" ? JSON.parse(raw) : raw; olMemo = { at: Date.now(), on: !!v?.on }; } catch { /* 모름 */ } })(); } return olMemo.on; };   // 요청을 기다리게 하지 않는다(처음 한 번은 null)
   const risuMaxOf = (msgs) => { for (let i = msgs.length - 1; i >= 0; i--) { const g = msgs[i]?.generationInfo; if (g && Number.isFinite(Number(g.maxContext)) && Number(g.maxContext) > 0) return Number(g.maxContext); } return null; };
-  // 직전에 보낸 기억 블록(메모리에만, 채팅별). 그 뒤로 지난 대화를 지우거나 고쳤으면 안 쓰고, 다시 쓴 채로 REUSE_TURNS턴이 지나면 멈춘다(기억이 계속 낡지 않게)
+  // 직전에 보낸(또는 미리 만든) 기억 블록(채팅별, 저장소에도 둔다). 그 뒤로 지난 대화를 지우거나 고쳤으면 안 쓰고, 다시 쓴 채로 REUSE_TURNS턴이 지나면 멈춘다(기억이 계속 낡지 않게)
   const lastBlock = new Map(), REUSE_TURNS = 2;
   // 12-15 신고 #198: 기억 만들기가 늦고 다시 쓸 블록도 없으면(앱을 다시 켬·지난 말을 고침·늦은 턴이 이어짐) 옛 대화를 통째로 보내 '대화 기록 한도'가 무시되고
   // 그 턴과 다음 턴 캐시가 깨졌다 → 기억 블록 없이도 저장해 둔 자른 경계와 줄거리 블록은 그대로 지킨다(경계는 옮기지 않는다). 자르기를 켰던 채팅만
@@ -510,12 +511,32 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     } catch (e) { log("늦은 턴 옛 대화 자르기 건너뜀", e?.message ?? e); return messages; }
   }
   const marksOf = (chat) => (chat?.message ?? []).map((m) => { const t = String(m?.data ?? ""); let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return `${m?.chatId ?? ""}:${m?.disabled ?? ""}:${t.length}:${h}`; });
-  const keepBlock = (key, chat, c) => { lastBlock.delete(key); lastBlock.set(key, { c, marks: marksOf(chat), turns: new Set() }); cap30(lastBlock); };
-  function reuseBlock(key, chat) {
+  const blockSig = (marks) => { const t = marks.join("|"); let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return `${marks.length}:${h}`; };
+  // 12-16 사용자 결정: 직전 기억 블록을 저장소에도 둔다(새로고침·채팅 바꾼 뒤에도 다시 쓰게). 최근 몇 채팅만, 목록·원문은 빼고
+  const LB_KEY = "dusk.mem.lastBlock", LB_KEEP = 8; let lbLoad = null, lbTimer = null;
+  const loadLast = () => (lbLoad ??= (async () => { try { const raw = await api.pluginStorage?.getItem?.(LB_KEY), j = typeof raw === "string" ? JSON.parse(raw) : raw; if (Array.isArray(j)) for (const [k, g] of j) if (!lastBlock.has(k) && g?.c?.text && Number.isInteger(g.n)) lastBlock.set(k, { c: g.c, n: g.n, sig: g.sig, turns: new Set(g.turns ?? []) }); } catch { /* 없음 */ } })());
+  const saveLast = () => { clearTimeout(lbTimer); lbTimer = setTimeout(() => { try { const all = [...lastBlock].slice(-LB_KEEP).map(([k, g]) => [k, { c: { ...g.c, manifest: null, raw: undefined }, n: g.n, sig: g.sig, turns: [...g.turns] }]); Promise.resolve(api.pluginStorage?.setItem?.(LB_KEY, JSON.stringify(all))).catch(() => {}); } catch { /* 저장만 실패 */ } }, 300); };
+  const keepBlock = (key, chat, c) => { const marks = marksOf(chat); lastBlock.delete(key); lastBlock.set(key, { c, n: marks.length, sig: blockSig(marks), turns: new Set() }); cap30(lastBlock); saveLast(); };
+  async function reuseBlock(key, chat) {
+    await Promise.race([loadLast(), new Promise((r) => setTimeout(r, 1500))]);
     const g = lastBlock.get(key); if (!g) return null; const now = marksOf(chat);
-    if (now.length < g.marks.length || g.marks.some((x, i) => x !== now[i])) { lastBlock.delete(key); return null; }
+    if (now.length < g.n || blockSig(now.slice(0, g.n)) !== g.sig) { lastBlock.delete(key); saveLast(); return null; }
     const turn = (chat?.message ?? []).filter(isUserMessage).length; if (!g.turns.has(turn) && g.turns.size >= REUSE_TURNS) return null;
-    g.turns.add(turn); return g.c;
+    if (!g.turns.has(turn)) { g.turns.add(turn); saveLast(); } return g.c;
+  }
+  // 12-16 사용자 결정: 응답 기록이 끝나면 다음 턴에 넣을 기억 블록을 미리 만들어 둔다 → 보낼 때 늦어도 최신 기억을 넣는다(기다리지 않아 캐시도 안 식음).
+  //   보조 모델(Jev 재정렬)은 부르지 않는다. 기억을 끈 채팅·기억이 아직 없는 채팅은 만들지 않는다
+  let preparing = null;
+  async function prepare(ci, ti) {
+    if (preparing) return preparing;
+    preparing = (async () => {
+      try {
+        const character = await api.getCharacterFromIndex(ci), chat = character ? await api.getChatFromIndex(ci, ti) : null; if (!chat) return false;
+        const c = await compose({ character, chat }, { mark: false, prebuild: true }); if (!c?.text) return false;
+        keepBlock(`${character.chaId ?? ""}|${chatKeyOf(chat)}`, chat, c); return true;
+      } catch (e) { log("기억 블록 미리 만들기 건너뜀", e?.message ?? e); return false; } finally { preparing = null; }
+    })();
+    return preparing;
   }
   // 12-14 기억을 끈 채팅의 자르기(engine/historytrim.js soloCut). 캐시 맞춤과 '옛 대화 자르기'가 켜져 있고, 하이파 같은 리스 요약 기억을 안 쓸 때만. 경계는 기억을 켠 때와 따로 둔다(#off)
   const SOLO_WHY = new Set(["backend-off", "inject-off", "bot-off", "chat-off"]), soloSeen = new Map();
@@ -571,6 +592,6 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (mode !== "hook") return false;
     try { await api.removeRisuReplacer?.("beforeRequest", beforeRequest); mode = "none"; return true; } catch (e) { log("beforeRequest 훅 해제 실패", e?.message ?? e); return false; }
   }
-  const self = { start, stop, startTrim, stopTrim, beforeRequest, verdict, compose, preview, syncLore, current, lastRequest: () => last, mode: () => mode, get gemTail() { return gemTail; }, makeTail, useTail(t) { const fit = gemTail.fitOn?.() !== false; try { t.takeOver?.(gemTail.handOver?.()); } catch { /* 기록 없이 */ } const old = gemTail; gemTail = t; gemTail.setFit?.(fit); if (old !== t) old.retire?.(); }, onTailError: null, gate: null, finalRequest, setFinal(v) { finalOn = !!v; if (!v) fitJob = null; } };
+  const self = { start, stop, startTrim, stopTrim, beforeRequest, verdict, compose, prepare, preview, syncLore, current, lastRequest: () => last, mode: () => mode, get gemTail() { return gemTail; }, makeTail, useTail(t) { const fit = gemTail.fitOn?.() !== false; try { t.takeOver?.(gemTail.handOver?.()); } catch { /* 기록 없이 */ } const old = gemTail; gemTail = t; gemTail.setFit?.(fit); if (old !== t) old.retire?.(); }, onTailError: null, gate: null, finalRequest, setFinal(v) { finalOn = !!v; if (!v) fitJob = null; } };
   return self;
 }

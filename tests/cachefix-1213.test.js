@@ -22,7 +22,7 @@ async function setup() {
     const out = await inj.finalRequest(await rep(req, "model"), "model"); hang = false; chat.message.push({ role: "char", data: long(n), chatId: "a" + n, generationInfo: { model: "gemini-4-carbon" } });
     return { n, cells: out.filter((m) => /^[ua]\d+$/.test(m.memo ?? "")).length, all: chat.message.length - 1, text: out.map((m) => m.content).join("\n") };
   };
-  return { turn, store };
+  return { turn, store, inj, kv, chat };
 }
 test("기억 만들기가 늦으면 직전 기억 블록을 다시 쓰고 자른 자리도 지킨다, 이어서 2턴까지만", async () => {
   const s = await setup(); let r; for (let i = 0; i < 14; i++) r = await s.turn(); assert.ok(r.cells < r.all, "먼저 잘려 있어야 함");
@@ -86,11 +86,23 @@ test("저장 한도를 넘으면 오래된 채팅의 검사 기록부터 버리�
 });
 
 // 12-15 신고 #198: 기억 만들기가 늦고 다시 쓸 블록도 없을 때, 자른 구간의 줄거리가 있으면 자른 자리와 줄거리는 그대로 지킨다
-test("다시 쓸 블록이 없어도 줄거리가 있으면 잘라 둔 옛 대화는 계속 뺀다(#198)", async () => {
+test("다시 쓸 블록이 없는 늦은 턴은 옛 대화를 자르지 않고 보낸다(#198 → 12-16 사용자 결정)", async () => {
   const s = await setup(); let r; for (let i = 0; i < 14; i++) { r = await s.turn(); await s.store.updateFolder("c", "t", (f) => { f.scenes = Array.from({ length: 28 }, (_, k) => ({ at: k, sum: `장면 ${k}의 요약` })); }); }
   r = await s.turn(); assert.ok(r.cells < r.all, "먼저 잘려 있어야 함"); const cut = r.all - r.cells;
   const a = await s.turn({ slow: true }), b = await s.turn({ slow: true }), c = await s.turn({ slow: true });
-  assert.equal(a.all - a.cells, cut); assert.equal(b.all - b.cells, cut); assert.equal(c.all - c.cells, cut, "세 번째 늦은 턴도 자른 자리 그대로");
-  assert.match(c.text, /\[Dusk Story So Far\]/); assert.ok(!c.text.includes("단서 18을"), "기억 블록은 없다");
-  const e = await s.turn({ slow: true, edit: r.all - 2 }); assert.equal(e.all - e.cells, cut, "자른 뒤쪽 말을 고쳐도 경계는 그대로");
+  assert.equal(a.all - a.cells, cut); assert.equal(b.all - b.cells, cut);
+  assert.equal(c.cells, c.all, "12-16 사용자 결정: 쓸 블록이 없는 늦은 턴은 옛 대화를 자르지 않고 보낸다(잊지 않게)");
+});
+
+test("12-16 기억 블록을 미리 만들어 두면, 보낼 때 늦어도 최신 기억을 넣는다", async () => {
+  const s = await setup(); let r; for (let i = 0; i < 4; i++) r = await s.turn();
+  await s.store.updateFolder("c", "t", (f) => { f.people["미나"].digest = "미나는 새 단서를 안다"; });
+  assert.equal(await s.inj.prepare(0, 0), true);
+  const a = await s.turn({ slow: true }); assert.match(a.text, /새 단서/, "미리 만든 블록");
+});
+test("12-16 직전 기억 블록을 저장해, 앱을 다시 켠 뒤 늦은 턴에도 다시 쓴다", async () => {
+  const s = await setup(); for (let i = 0; i < 4; i++) await s.turn(); await new Promise((r) => setTimeout(r, 350));
+  const saved = s.kv.get("dusk.mem.lastBlock"); assert.ok(saved && saved.includes("단서 4을"), "저장됨");
+  const s2 = await setup(); for (const [k, v] of s.kv) s2.kv.set(k, v); s2.chat.message.push(...s.chat.message);
+  const a = await s2.turn({ slow: true }); assert.match(a.text, /단서 4을/, "다시 켠 뒤에도 기억이 들어감");
 });
