@@ -1,5 +1,6 @@
 // 응답 아래 캐시 상자 런타임 (11-30, 장기기억 애드온): 기억이 들어간 요청마다 응답이 끝난 뒤 요청 기록에서 실제 캐시 토큰을 읽어
 // 로어북·주사위 상자 아래에 붙인다(저장된 채팅은 그대로). 요청을 기다리게 하지 않고, 못 읽으면 이유를 적은 작은 상자를 붙인다(12-06).
+import { createCacheFx } from "../ui/cachefx.js";
 import { breakShape, shapeRows } from "./breakshape.js";
 import { cacheStats, routeKind, isWarm } from "../engine/cachestats.js";
 import { causeKey, causeRows, memState } from "../engine/breakcause.js";
@@ -14,6 +15,7 @@ import { usageSeen } from "../engine/providerusage.js";
 export const CACHE_LOG_KEY = "dusk-cache-log", ALERT_KEY = "dusk.ui.cacheAlert", FIT_KEY = "dusk-cache-fit", BOX_KEY = "dusk.ui.cacheBox";   // 12-10 신고 #146: 응답 아래 상자 보이기(기본 켬)
 const MAX = 200, RETRY = [0, 1500, 3500, 7000, 12000, 20000];   // 12-06 리스 기록은 최근 20개뿐 → 보조 호출에 밀리기 전에 일찍·자주
 export function createCacheView(api, { version = "", tail, ensureDoc = async () => null, notify = () => {}, onRecord = null, quietMs = 2000, retry = RETRY, wireRetry = [0, 600, 1500, 3000, 6000], docWait = 400, log = () => {}, openDoctor = null, prices = null, copy = null, say = null, diagnose = null } = {}) {   // diagnose(rec, diff): 12-07 루네 이유 정리 · prices(): 가격표(12-01 비용 표시), copy(text): 복사
+  const fx = createCacheFx(api);   // 12-16 캐시 적중 이펙트
   const boxes = createBoxPlacer(api);   // 12-09 신고 #119: 봇 패널 안으로 들어가지 않게
   const diffs = new Map();   // 달라진 글 조각은 저장하지 않고 켜 둔 동안만
   let recs = [], pending = null, timer = null, saving = null, saveNow = null, on = false, show = true, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set(), lastBrk = new Map(), lastCause = new Map();
@@ -69,6 +71,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
         if (c) { let tr = []; try { tr = globalThis.__duskTrimDiag?.() ?? []; } catch { tr = []; } rec.cause = { ...c, r: lastCause.get(p.key) === c.o ? "cont" : "once", ...memState(trimFor(tr, rec.at)) }; }
         lastCause.set(p.key, c?.o ?? ""); if (lastCause.size > 30) lastCause.delete(lastCause.keys().next().value); } catch (e) { log("원인 판정 건너뜀", e?.message ?? e); }
       if (isWarm(rec) && cachePct(rec) < 30) noteBreak(rec, r).catch((e) => log("깨진 정보 건너뜀", e?.message ?? e));
+      try { fx.play({ pct: cachePct(rec), warm: isWarm(rec), cached: rec.cached }); } catch (e) { log("캐시 이펙트 건너뜀", e?.message ?? e); }   // 12-16 캐시 적중 이펙트(기본 꺼짐)
       p.done = true; recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save();
       try { onRecord?.(rec, cacheText(rec)); } catch { /* 기록만 실패 */ }
       await fill(rec);
@@ -209,6 +212,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     try { const raw = await api.pluginStorage.getItem(CACHE_LOG_KEY), v = typeof raw === "string" ? JSON.parse(raw) : raw; if (Array.isArray(v?.recs)) recs = [...v.recs, ...recs]; } catch { /* 처음 */ }
     try { tail.setFit?.((await api.pluginStorage.getItem(FIT_KEY)) !== "off"); } catch { /* 켜진 채로 */ }
     try { show = (await api.pluginStorage.getItem(BOX_KEY)) !== "off"; } catch { /* 보이는 채로 */ }
+    await fx.load();
     tail.setOnSent(sent);
     onOutput.duskTag = onDisplay.duskTag = "cacheview";
     await api.addRisuScriptHandler("output", onOutput); await api.addRisuScriptHandler("display", onDisplay);   // 코어의 로어북·주사위보다 늦게 달려 그 아래에 붙는다
@@ -226,6 +230,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     return recs.slice(-6).map((r) => { const o = cacheDiagOf(r, diffs.get(r.id)), t = trimFor(tr, r.at); return o && t ? { ...o, tr: t } : o; }); };   // 12-12 그 턴 옛 대화 자르기 상태(장기기억 주입기)
   return { start, stop, sent, onOutput, onDisplay, list: () => recs.filter((r) => !r.unread), detail: (id) => diffs.get(id) ?? null, fitOn: () => tail.fitOn?.() !== false,
     async setFit(v) { tail.setFit?.(v); await api.pluginStorage.setItem(FIT_KEY, v ? "on" : "off"); },
+    fxOn: () => fx.on(), setFx: (v) => fx.set(v), fxTest: (pct) => fx.test(pct),   // 12-16 캐시 적중 이펙트
     boxOn: () => show, async setBox(v) { show = !!v; await api.pluginStorage.setItem(BOX_KEY, show ? "on" : "off"); },
     report: (withText = false, max = 12) => reportText(recs.filter((r) => !r.unread).slice(-max).map((r) => [r, diffs.get(r.id) ?? null]), { withText, fit: tail.fitOn?.() !== false }), denied: () => tail.denied?.() === true, needed: () => typeof api.bardWiki?.getDocuments === "function" };
 }

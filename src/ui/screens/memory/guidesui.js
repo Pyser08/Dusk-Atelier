@@ -84,6 +84,15 @@ export function cacheBoxRow(ctx) {
   switchEl(V().boxOn?.() !== false, { label: "응답 아래 캐시·비용 상자", onChange: (v, el) => { setSwitch(el, v); V()?.setBox?.(v).then(() => ctx.toast?.(v ? "응답 아래에 캐시 상자를 보여요" : "캐시 상자를 숨겼어요")).catch(() => {}); } }));
 }
 
+// 12-16 캐시 적중 이펙트(개그, 기본 꺼짐): 캐시가 이어진 턴에 적중률만큼 리스 화면 위로 터진다. 캐싱 0.2.0 이상에만 보인다
+export function cacheFxRow(ctx) {
+  const V = () => ctx?.memory?.cacheView; if (!V()?.setFx) return null;
+  const test = h("button", { type: "button", class: "rb-btn sm", onClick: () => { V()?.fxTest?.(97); } }, "미리 보기");
+  return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "캐시 적중 이펙트"),
+    h("small", null, "캐시가 이어진 턴마다 적중률만큼 리스 화면 위로 불꽃이 터져요. 60% 미만은 안 터지고, 60~69% 반짝 · 70~80% 폭죽 · 81~90% 금화 비 · 91~99% LEGENDARY · 100% PERFECT로 커져요. 연달아 맞히면 콤보가 쌓이고, 캐시가 깨지면 COMBO BREAKER가 떠요. 보이기만 하고 캐시에는 영향이 없어요."), test),
+  switchEl(V().fxOn?.() === true, { label: "캐시 적중 이펙트", onChange: (v, el) => { setSwitch(el, v); V()?.setFx?.(v).then(() => { ctx.toast?.(v ? "캐시가 터지면 화면도 터져요" : "캐시 이펙트를 껐어요"); if (v) V()?.fxTest?.(97); }).catch(() => {}); } }));
+}
+
 // 12-01 Gemini 4 이어붙이기(기본 켬)
 export function appendRow(idx, save, ctx) {
   const on = idx.settings?.inject?.appendCache !== false;

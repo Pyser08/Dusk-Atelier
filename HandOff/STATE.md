@@ -1,3 +1,11 @@
+## [v2.4.56 · 장기기억 1.4.32 · 캐싱 0.2.0] 12-16 캐시 적중 이펙트(개그 기능, 사용자 요청 · 기본 꺼짐)
+- src/ui/cachefx.js: 플러그인은 리스 화면에 캔버스를 못 그려서 HTML 조각 + CSS 애니메이션 한 번(x-dusk="cachefx", 3.2초 뒤 지움). 스타일은 x-dusk="cachefx-style" 한 번만.
+- 판정은 cachePct만(모델 이름 안 봄). isWarm인 턴만, 60% 미만 무시. 단계(사용자 조정) 60~69 반짝·70~80 폭죽·81~90 금화 비·91~99 LEGENDARY·100 PERFECT, 짤랑 뺌, 금화는 70~90%만. 콤보: 60%↑ 연속, 30% 밑으로 깨지면(콤보 2↑) COMBO BREAKER.
+- 연결: cacheview finish()에서 fx.play, 저장 키 dusk.ui.cacheFx(기본 off), 켤 때 mainDom 권한. 스위치·미리 보기는 장기기억 홈 ⚡ 상자 줄 아래(guidesui cacheFxRow, 캐싱 0.2.0 이상에서만 보임).
+- 데모 아티팩트에서 모양 확정(사용자). GIF는 docs/arca/cachefx/(커밋 안 함), 글 docs/arca/cache-0.2.0.html(GIF 주소 자리 비어 있음). 시험 tests/cachefx-1216.test.js.
+- **반전(숨김 기능, 글·CHANGELOG에 안 적음 — 사용자 결정)**: 91~99%에서 처음 20%(TWIST), 한 번 본 뒤로는 10%(TWIST_AFTER, 저장 키 dusk.ui.cacheFxTwist), 100%는 언제나(12-16 사용자 변경). 진짜 깨짐과 똑같이 시작 → 0.9·1.4초 점, 2.0초 '?'와 떨림 → 2.6초 같은 글씨가 무지개로 터짐 → 3.4초 '반전!! LEGENDARY · …인 줄 알았죠?'. 모든 지연은 fxHtml의 D로 민다. 화면에 남기는 시간 6.8초. 데모 아티팩트에서 사용자가 모양 확정.
+- 남은 일: [ ] 실기기 확인(리스 DOMPurify가 style 속성·CSS 변수를 남기는지) [ ] 아카 글 GIF 주소
+
 ## [미배포] 12-15 브랜치 perf/overall (main v2.4.45에서) · 성능: 봇 통째 읽기 줄이기
 - **근거(신고 40건 diag.perf)**: 표시 훅 평균 1.58초 중 display:lorelog 1.21초(76%), box:봇 읽기 평균 0.93초(최대 3.5초). 리스 getCharacterFromIndex는 $state.snapshot으로 채팅까지 통째 복사(리스 쪽에서 돌아 화면이 멈춤), 일부만 읽는 API 없음.
 - **한 턴 공유 읽기**(apiread readCharNow, 시작 1.5초 창·cacheGen): lorelog gather·lorerules 3곳·cachelayout·storytime·castlore·persona·imgtagfix. 읽기만 하는 곳만(고쳐 저장하는 곳은 그대로).
