@@ -5,7 +5,8 @@
 // 콤보: 이어진 턴에서 60% 이상이 연달아 나오면 쌓이고, 이어져야 할 턴이 30% 밑으로 깨지면 COMBO BREAKER.
 
 export const FX_KEY = "dusk.ui.cacheFx";
-const ATTR = "x-dusk", STYLE_ID = "cachefx-style", BOX_ID = "cachefx";
+const ATTR = "x-dusk", BOX_ID = "cachefx";
+const BOX_STYLE = "position:fixed;inset:0;pointer-events:none;z-index:2147483000;overflow:hidden;contain:strict";
 const RB = [350, 40, 140, 195, 275];
 
 export function fxTier(pct) {
@@ -124,13 +125,11 @@ export function createCacheFx(api, { scheduler = globalThis, life = 3200, rand =
     try {
       const doc = await api.getRootDocument(); if (!doc) return false;
       const body = await doc.querySelector("body"); if (!body) return false;
-      if (!await doc.querySelector(`[${ATTR}="${STYLE_ID}"]`)) {
-        const st = await doc.createElement("style"); await st.setAttribute(ATTR, STYLE_ID); await st.setInnerText(FX_CSS);
-        await ((await doc.querySelector("head")) ?? body).appendChild(st);
-      }
       const old = await doc.querySelector(`[${ATTR}="${BOX_ID}"]`); if (old) { try { await old.remove(); } catch { /* 이미 없음 */ } }
+      // 12-17 실기기(Android): head에 따로 넣은 <style>이 먹지 않아 글씨만 왼쪽 위에 찍혔다 → 위치는 직접 붙이고, 스타일은 묶음 안에(맨 앞 <style>은 DOMPurify가 지워서 빈 요소 뒤에)
       const box = await doc.createElement("div"); await box.setAttribute(ATTR, BOX_ID);
-      await box.setInnerHTML(html); await body.appendChild(box);
+      await box.setStyleAttribute(BOX_STYLE);
+      await box.setInnerHTML(`<i hidden></i><style>${FX_CSS.replace(/<\/style/gi, "<\\/style")}</style>` + html); await body.appendChild(box);
       if (timer !== null) scheduler.clearTimeout(timer);
       timer = scheduler.setTimeout(() => { timer = null; Promise.resolve().then(() => box.remove()).catch(() => {}); }, ms);
       return true;
