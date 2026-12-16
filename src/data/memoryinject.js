@@ -22,6 +22,7 @@ import { plusOpts, storySection, contradictionsOf, plusOf } from "../engine/stor
 import { cleanForMemory, cleanForRecall, dropThinking, stripProviderTraces } from "../engine/cleantext.js";
 import { saidOnly } from "../engine/saidonly.js";
 import { logFailure, logEvent } from "./memlog.js";
+import { createHostToast } from "../ui/toast.js";
 import { extractMessageText, isUserMessage } from "../engine/chattext.js";
 import { buildBlock, insertBlock, injectVerdict, upsertLoreEntry, PLACEHOLDER } from "../engine/memoryinject.js";
 import { scaleBlock, wikiAware } from "../engine/memoryscale.js";
@@ -536,10 +537,20 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   }
   // 12-14 기억을 끈 채팅의 자르기(engine/historytrim.js soloCut). 캐시 맞춤과 '옛 대화 자르기'가 켜져 있고, 하이파 같은 리스 요약 기억을 안 쓸 때만. 경계는 기억을 켠 때와 따로 둔다(#off)
   // 기억을 넣지 못한 메인 요청은 보내지 않는다: 리스 훅은 전송을 취소할 수 없어(throw하면 그 훅만 건너뜀) 메시지를 비워 모델이 생성하지 못하게 한다
+  // 리스 화면 오른쪽 위 알림(본체를 안 바꿔도 되게 장기기억이 직접 띄운다). 테스트·다른 곳에서 globalThis.__duskHostToast를 주면 그걸 쓴다
+  let rootDoc = null, hostToast = null;
+  function cornerToast(o) {
+    Promise.resolve().then(async () => {
+      const show = globalThis.__duskHostToast; if (typeof show === "function") return show(o);
+      if (typeof api.getRootDocument !== "function") return false;
+      rootDoc ??= await api.getRootDocument(); if (!rootDoc) return false;
+      hostToast ??= createHostToast(() => rootDoc); return hostToast.show(o);
+    }).catch(() => {});
+  }
   function notifyRetry(k) {
     const text = `기억 넣기가 실패해 메인 모델을 재호출 중이에요 (${k}/${memoryRetries}). 기억을 만드느라 보조 모델도 호출될 수 있어요.`;
     log(text);
-    try { const show = globalThis.__duskHostToast; if (typeof show === "function") Promise.resolve(show({ title: "기억 넣기 재시도", text, action: "기억이 들어가면 그대로 보내요", icon: "🧠", ms: memoryHardWait, compact: true })).catch(() => {}); } catch { /* 알림만 실패 */ }
+    cornerToast({ title: "기억 넣기 재시도", text, action: "기억이 들어가면 그대로 보내요", icon: "🧠", ms: memoryHardWait, compact: true });
   }
   function blockSend(c, messages) {
     const why = c?.reason === "timeout" ? `기억 만들기가 ${Math.round(memoryHardWait / 1000)}초 안에 끝나지 않았어요` : `기억 만들기가 실패했어요: ${c?.error?.message ?? c?.error ?? ""}`;
@@ -547,7 +558,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     last = { at: Date.now(), injected: false, manifest: null, reason: `막음: ${why}` };
     logFailure({ area: "기억 넣기", title: "기억을 넣지 못해 이번 응답을 만들지 않았어요", error: c?.error ?? why, fallback: "다시 보내 주세요(토큰은 쓰지 않았어요)" });
     try { self.onBlocked?.(why); } catch { /* 알림만 실패 */ }
-    try { const show = globalThis.__duskHostToast; if (typeof show === "function") Promise.resolve(show({ title: "기억 넣기 실패", text: `기억을 넣지 못해 이번 응답은 만들지 않았어요. 다시 보내 주세요. (${why})`, action: "눌러서 닫기", icon: "🧠", ms: 30e3, compact: true })).catch(() => {}); } catch { /* 알림만 실패 */ }
+    cornerToast({ title: "기억 넣기 실패", text: `기억을 넣지 못해 이번 응답은 만들지 않았어요. 다시 보내 주세요. (${why})`, action: "눌러서 닫기", icon: "🧠", ms: 30e3, compact: true });
     return [];
   }
   const SOLO_WHY = new Set(["backend-off", "inject-off", "bot-off", "chat-off"]), soloSeen = new Map();
