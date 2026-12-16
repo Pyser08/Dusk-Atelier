@@ -62,7 +62,7 @@ export function splitParts(text, max = 6000) {
   return out.filter(Boolean);
 }
 // 나눠 읽은 조각별 분석 결과를 하나로: 배열은 이어 붙이고, 객체는 안쪽까지 합치고, 값은 앞 조각 것을 쓴다(비었으면 뒤 것).
-// 장면은 요약을 이어 붙이고(400자), 바뀜 여부는 하나라도 바뀌면 바뀜.
+// 장면은 요약을 이어 붙이고(400자, 문장 끝에서 자름 — #230), 바뀜 여부는 하나라도 바뀌면 바뀜.
 export function mergeParts(results) {
   const list = (results ?? []).filter((r) => r && typeof r === "object");
   if (list.length <= 1) return list[0] ?? null;
@@ -75,9 +75,18 @@ export function mergeParts(results) {
   for (const r of list.slice(1)) {
     const sa = out.scene, sb = r.scene;
     out = merge(out, r);
-    if (sa && sb) out.scene = { ...sa, sum: [sa.sum, sb.sum].filter(Boolean).join(" ").slice(0, 400), facts: [...(sa.facts ?? []), ...(sb.facts ?? [])].slice(0, 6), who: [...new Set([...(sa.who ?? []), ...(sb.who ?? [])])], changed: !!(sa.changed || sb.changed), place: sa.place || sb.place, when: sa.when || sb.when };
+    if (sa && sb) out.scene = { ...sa, sum: cutSentence([sa.sum, sb.sum].filter(Boolean).join(" "), SUM_MERGED), facts: [...(sa.facts ?? []), ...(sb.facts ?? [])].slice(0, 6), who: [...new Set([...(sa.who ?? []), ...(sb.who ?? [])])], changed: !!(sa.changed || sb.changed), place: sa.place || sb.place, when: sa.when || sb.when };
   }
   return out;
+}
+// 12-16 신고 #230: 긴 응답을 조각으로 나눠 기록한 뒤 장면 요약을 합칠 때 400자에서 문장 중간에 잘렸다 → 넘치면 문장 끝에서 자른다
+export const SUM_MERGED = 400;   // 표시용이라 길게 두지 않는다(사용자 결정) — 문장 끝에서만 자른다
+export function cutSentence(t, n) {
+  const s = String(t ?? ""); if (s.length <= n) return s;
+  const head = s.slice(0, n); let end = -1;
+  for (const m of head.matchAll(/[.!?。…](?=\s|$)|[다요죠음함됨](?=[.\s]|$)/g)) end = m.index + m[0].length;
+  if (end >= n * 0.5) return head.slice(0, end).trim();
+  const sp = head.lastIndexOf(" "); return (sp >= n * 0.5 ? head.slice(0, sp) : head).trim() + "…";
 }
 // 12-16 신고 #226: 루네 답에 모델 생각(<Thoughts>…)이 그대로 나왔다(루네는 <think>만 뺐다). 닫힌 생각 상자는 빼고, 닫히지 않은 여는 태그만 있으면 태그만 뗀다(답까지 지우지 않게)
 export function dropReasoningKeep(text) {
