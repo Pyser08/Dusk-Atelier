@@ -18,6 +18,12 @@ const keyOf = (m) => `${m.role[0]}:${m.memo || hash(String(m.content ?? ""))}`;
 // 신고 #73: memo가 보낼 때와 다음 턴에 달라지는 환경이 있어(모바일) 매 턴 '새로 시작'했다 → 글 내용 키로도 찾는다
 const textKey = (m) => `${m.role[0]}#${hash(String(m.content ?? ""))}`;
 
+// 블럭 조각을 첫 줄로 나눈다: §1 위키 · §2 옮긴 프롬프트·로어북 · §3 Dusk 기록 · 기억([Dusk…) · 그 밖. c = 지난 턴 칸까지 다시 넣는 로어북 칸 전체 글자
+export function addKinds(text, cells = 0) {
+  const o = { s1: 0, s2: 0, s3: 0, mem: 0, etc: 0, c: Math.round(cells / 1000) };
+  for (const part of String(text ?? "").split(/\n\n+/)) { if (!part.trim()) continue; const f = part.trimStart(), k = /^\(§1/.test(f) ? "s1" : /^\(§2/.test(f) ? "s2" : /^\(§3/.test(f) ? "s3" : /^\[(Dusk|System · Dusk)/.test(f) ? "mem" : "etc"; o[k] += part.length; }
+  return o;
+}
 export function createLedger({ maxChars = 90000 } = {}) { return { first: null, firstT: null, order: [], blocks: new Map(), maxChars, statics: new Set(), byText: new Map(), cells: new Map() }; }
 // 대화 뒤의 큰 고정 지침(프리셋 Feedback·Tags 등): 직전 요청에도 글자까지 같게 있던 것만 대화 앞(대화 감싸개 여는 칸 앞)으로 한 번만 옮긴다.
 // 갈라진 뒤에 남는 글을 감싸개·내 말 정도로 줄이려는 것(12-01 실측: 남은 글 3,365토큰 대부분이 고정 지침). 글은 빼지 않는다.
@@ -142,6 +148,7 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   // 12-16 #218: 루네가 버그로 봤다. 한도를 넓혀도 비용은 같거나 늘어남(쌓인 글 값 vs 새로 시작 한 턴, 최적 간격 8~13턴·지금 약 7턴)
   if ((overBlocks || overCells) && L.order.length) { reset = true; why = overBlocks ? "쌓인 기억 글이 한도를 넘음(옮긴 로어북 항목 포함) — 일부러 새로 시작, 비용상 정상(몇 턴에 한 번 이 턴만 깨짐)" : "쌓인 로어북 글이 한도를 넘음 — 일부러 새로 시작, 비용상 정상(몇 턴에 한 번 이 턴만 깨짐)"; clear(L, chats[0], textKey(chatMsgs[0])); text = freshText(tails, seen()); L.byText.set(cur, textKey(list[lu])); }
   if (!reset && dropped) why = `지난 턴 말 ${dropped}개를 요청에서 못 찾아 그 턴 글을 뺌`;   // 12-13 신고 #174: 예전엔 아무 이유도 안 남았다
+  L.lastAdd = addKinds(text, cellsLen(L, cur));   // 12-16 #218: 이번 턴 블럭에 더한 글을 종류별 글자 수로만(진단·허브용, 글 없음)
   let block = text ? ([...L.blocks].some(([k, v]) => k !== cur && v) ? LEDGER_SHORT : LEDGER_HEAD) + text : "";
   if (!L.blocks.has(cur)) L.order.push(cur);
   // 12-15 허브 기록 #340: 같은 턴을 다시 보낼 때(내 말 고침·다시 생성) 이 턴 블럭을 새로 만들며 숫자 하나(시각·횟수 등)만 바뀌어 내 말보다 3만 토큰 앞에서 깨졌다
@@ -263,13 +270,13 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
     L.statics = prevStatics; L.moved = new Set();
     const safe = build(new Set());
     if (cells) { keepCells(L, cur, safe, list[end], list[lu], block); keepPost(L, cur, safe, list[lu], plainTail); }
-    return { messages: safe, reset, why, postStuck };
+    return { messages: safe, reset, why, postStuck, add: L.lastAdd };
   }
   let wide = false;
   if (cells) { keepCells(L, cur, out, list[end], list[lu], block); keepPost(L, cur, out, list[lu], plainTail); // 고정 지침이 대화 앞으로 옮겨지기 전(첫 STATIC_RUN턴, 이번 턴까지 모인 칸이 아직 후보일 때)은 어차피 깨지므로 쌓지 않는다
     const waiting = [...split].some(([i, p]) => !moving.has(i) && demote < STATIC_FLAP && L.order.length <= staticRun && (runs.get(p[1]) ?? 0) === L.order.length - (L.order.length > 1 ? 1 : 0));
     if (!waiting) wide = keepWide(L, cur, out, list[end], list[lu], block); }
-  return { messages: out, reset, why, postStuck: wide ? 0 : postStuck, ...(wide ? { wide } : {}), left: leftCells(L, cur, out, list[end], list[lu], block) };
+  return { messages: out, reset, why, add: L.lastAdd, postStuck: wide ? 0 : postStuck, ...(wide ? { wide } : {}), left: leftCells(L, cur, out, list[end], list[lu], block) };
 }
 // 진단(글 없이 모양만): 다음 턴에 자리가 밀려 새로 처리될 칸들 — 역할 · 대략 토큰 · 태그 모양(tag=태그만, wrap=한쪽 태그, box=스스로 닫힘) · 내 말 앞(<)/뒤(>)
 function leftCells(L, cur, out, endMsg, luMsg, block) {
