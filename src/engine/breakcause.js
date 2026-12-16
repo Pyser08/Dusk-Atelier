@@ -144,12 +144,21 @@ export function cfgChange(a, b) {
   const keys = [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((k) => x[k] !== y[k]); if (!keys.length) return "none";
   for (const [name, re] of CFG) if (keys.some((k) => k.split(".").some((p) => re.test(p)))) return name; return "other";
 }
+const chatCells = (S) => (S?.raw ?? []).filter((c) => c?.memo && c.memo !== "dusk-lore");
+export function risuCut(P, N) {
+  if (!P || !N || P.empty || N.empty) return false;
+  const a = chatCells(P), b = chatCells(N); if (a.length < 2 || !b.length) return false;
+  return a[0].memo !== b[0].memo && !b.some((c) => c.memo === a[0].memo);
+}
 // 판정(vd)까지 합쳐 최종 원인. info: 응답 정보, keep: 이어진 비율 0~1
 export function causeOf({ vd, a, b, P, N, info = null, keep = null, brk = -1, hoist = false, alone = false }) {
   const pos = brk < 0 || keep == null ? "none" : keep < 0.1 ? "front" : keep < 0.5 ? "early" : keep < 0.85 ? "mid" : "tail", plain = (o, h = "none") => ({ o, h, p: "none" });
   if (vd === "explicit") return plain("explicit"); if (vd === "provider") return plain("prov"); if (vd === "config") return plain("cfg", cfgChange(a?.cfg, b?.cfg));
   if (vd === "model" || vd === "time") return plain(info && !info.hasCacheField && !info.geminiUsage ? "nofield" : "server");
   if (vd === "packed") return { o: "packed", h: "none", p: pos };
+  // 12-16 허브 #632·#647·#658·#573·#628: 리스가 컨텍스트 한도로 매 턴 앞 대화를 잘라 원본(raw)의 첫 대화 말부터 달라졌는데,
+  //   Dusk가 그 뒤에 글을 옮겨 갈라진 줄이 Dusk 칸에서 보이면 'Dusk'로 잘못 나왔다 → 직전 원본의 첫 대화 말이 이번 원본에 아예 없으면 리스 자르기
+  if (risuCut(P, N)) return { o: "cut", h: "off", p: pos };
   // system을 앞으로 모으는 곳(OpenRouter·Copilot)은 판정과 같은 순서로 본다. gen4sys는 보낸 순서로 남은 글이 문제인 경우
   const H = (hoist || vd === "hoist") && vd !== "gen4sys" ? [hoisted(a), hoisted(b)] : [], t = (H[0] && H[1] ? textCause(H[0], H[1], P, N, alone) : null) ?? textCause(a, b, P, N, alone); for (const S of [P, N]) if (S) delete S.txt; return t ? { ...t, p: pos } : null;
 }
