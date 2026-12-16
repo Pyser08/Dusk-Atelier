@@ -62,6 +62,7 @@ function linkCache(ctx, save, from, key, v) {
   save ??= (fn) => ctx?.memory?.store?.updateIndex?.((i) => { fn(i.settings); })?.catch?.(() => {});
   const turn = (k, on) => { if (k === "fit") ctx?.memory?.cacheView?.setFit?.(on)?.catch?.(() => {}); else save((st) => { st.inject ??= {}; st.inject[KEY[k]] = on; }); showSwitch(from, k, on); };
   if (key === "autoFit" && v) { for (const k of AF_NEEDS) turn(k, true); ctx?.toast?.("자동 맞춤에 필요한 캐시 맞춤·이어붙이기·학습식 유동 지침·내 말 뒤 바뀌는 글 앞으로도 켰어요"); }
+  if (!v) showSwitch(from, "all", false);   // 12-16 하나라도 끄면 '캐싱 켜기'도 꺼진 것으로
   if (AF_NEEDS.includes(key) && !v) { const was = from?.getRootNode?.()?.querySelector?.('[data-ckey="autoFit"]')?.getAttribute?.("aria-checked") === "true"; turn("autoFit", false); if (was) ctx?.toast?.("자동 맞춤은 이 설정이 있어야 해서 같이 껐어요"); }
 }
 const tagged = (el, key) => { el?.setAttribute?.("data-ckey", key); return el; };   // switchEl이 돌려준 버튼에
@@ -113,6 +114,29 @@ export function autoFitRow(idx, save, ctx) {
   return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "자동 맞춤"),
     h("small", null, "프리셋·모듈·로어북 글이 바뀌어도 앞부분은 지난번 그대로 두고, 바뀐 글만 내 말 바로 앞에 모아 보내요(‘앞의 것을 대신함’·‘이제 적용 안 됨’ 표시). 다른 캐시 맞춤이 못 잡는 깨짐까지 줄여요. 모델은 예전 글과 새 글을 함께 보게 돼요. 바뀐 글이 많이 쌓이거나, 지난 대화를 고치거나, 캐시가 식으면 한 번 새로 시작해요. 외부 모델은 쓰지 않아요.")),
   tagged(switchEl(on, { label: "자동 맞춤", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.autoFit = v; }); linkCache(ctx, save, el, "autoFit", v); } }), "autoFit"));
+}
+
+// 12-16 사용자 결정: 캐싱 토글 하나로 — 최대 효율은 '다 켬'이니 '캐싱 켜기' 하나만 누르면 캐시 맞춤·자동 맞춤·이어붙이기·학습식 유동 지침·
+//   내 말 뒤 바뀌는 글 앞으로·옛 대화 자르기를 모두 켠다. 끄면 글 자리 바꾸기(맞춤 계열)만 끄고 옛 대화 자르기는 그대로 둔다(토큰 절약 기능이라).
+//   하나씩 정하는 스위치는 '하나씩 정하기'에 접어 둔다(시험·문제 확인용).
+export const cacheAllOn = (inj, fitOn) => fitOn !== false && autoFitDefault(inj) && liftPostDefault(inj) && inj?.trimOld !== false;
+export function cacheAllRow(idx, save, ctx, { details = [] } = {}) {
+  const V = () => ctx?.memory?.cacheView;
+  const on = cacheAllOn(idx.settings?.inject, V()?.fitOn?.());
+  const more = details.filter(Boolean);
+  const sw = switchEl(on, { label: "캐싱 켜기", onChange: (v, el) => {
+    setSwitch(el, v);
+    save((st) => { st.inject ??= {}; for (const k of ["autoFit", "appendCache", "fixedFront", "liftPost"]) st.inject[k] = v; if (v) st.inject.trimOld = true; });
+    V()?.setFit?.(v)?.catch?.(() => {});
+    for (const k of ["fit", "autoFit", "append", "fixedFront", "liftPost"]) showSwitch(el, k, v);
+    el.getRootNode?.().querySelectorAll?.("[data-needfit]").forEach((x) => { x.hidden = v; });
+    ctx?.toast?.(v ? "캐싱을 모두 켰어요. 다음 요청부터 적용돼요." : "캐시 맞춤을 껐어요(옛 대화 자르기는 그대로예요).");
+  } });
+  sw.setAttribute?.("data-ckey", "all");
+  const row = h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "캐싱 켜기"),
+    h("small", null, "켜면 캐시가 가장 잘 이어지는 설정을 한 번에 모두 켜요: 캐시 맞춤·자동 맞춤·이어붙이기·학습식 유동 지침·내 말 뒤 바뀌는 글 앞으로·옛 대화 자르기. 모델이 예전 글과 새 글을 함께 보게 되어 응답이 조금 달라질 수 있어요. 끄면 글 자리를 바꾸지 않고 재기만 해요.")), sw);
+  if (!more.length) return row;
+  return h("div", { style: "display:contents" }, row, h("details", { class: "rb-cache-more" }, h("summary", { class: "rb-muted", style: "font-size:12.5px;padding:4px 2px;cursor:pointer" }, "하나씩 정하기 (문제 확인용)"), ...more));
 }
 
 
