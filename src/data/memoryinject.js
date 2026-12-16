@@ -353,9 +353,22 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     return sent; };
   let rawIn = null;
   const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts, raw: rawIn, mid: list }; if (finalOn) { fitJob = j; return list; } return Promise.resolve(runFit(j, list)).then(endSafe); };
+  // 12-16 비망록 v3: 필터에 막혀 리스가 다시 보낼 때, 우리가 이미 맞춰 내보낸 요청이 그대로 다시 들어와 또 처리됐다 — 지난 지침이 한 번씩 더 들어감(입력 49k→78k, 캐시 5%).
+  //   직전에 내보낸 것과 같은 요청이면 처음 받은 원본으로 되돌려 처리한다. 원본·지문은 메모리에 하나만
+  let resend = { out: null, raw: null }, pendingRaw = null;
+  const sigOf = (x) => { try { return JSON.stringify(x); } catch { return null; } };
+  const dup = (x) => { try { return structuredClone(x); } catch { try { return JSON.parse(JSON.stringify(x)); } catch { return x; } } };
+  const sent = (r) => { if (pendingRaw) resend = { out: sigOf(r), raw: pendingRaw }; pendingRaw = null; return r; };
+  async function beforeRequest(messages, type, opt) {
+    if (type && type !== "model") return beforeRequest0(messages, type, opt);
+    if (resend.out != null && Array.isArray(messages) && sigOf(messages) === resend.out) { messages = dup(resend.raw); log("같은 요청을 다시 보내서 처음 받은 원본으로 되돌려 처리해요"); }
+    pendingRaw = dup(messages);
+    const r = await beforeRequest0(messages, type, opt);
+    return fitJob ? r : sent(r);   // 맨 뒤 훅이 마저 맞추면 거기서 기록
+  }
   async function finalRequest(messages, type) {
     const j = fitJob; if (!j || (type && type !== "model")) return messages;
-    fitJob = null; try { return await endSafe(await runFit(j, messages)); } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); try { self.onTailError?.(e); } catch { /* 알림만 실패 */ } return endSafe(messages).catch(() => messages); }
+    fitJob = null; try { return sent(await endSafe(await runFit(j, messages))); } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); try { self.onTailError?.(e); } catch { /* 알림만 실패 */ } return endSafe(messages).catch(() => messages); }
   }
   // 12-14 모듈이 메인 모델을 직접 부른 요청을 가린다(engine/maincall.js). 채팅마다 마지막 본 요청의 머리만 메모리에 둔다
   const gate = createMainGate();
@@ -369,7 +382,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       return v;
     } catch { return "main"; }
   }
-  async function beforeRequest(messages, type, { focus = null, tail = 0, verdict: known = null } = {}) {
+  async function beforeRequest0(messages, type, { focus = null, tail = 0, verdict: known = null } = {}) {
     try {
       if (type && type !== "model") return messages;
       fitJob = null;

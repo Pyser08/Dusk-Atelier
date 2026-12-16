@@ -57,3 +57,11 @@ test("새로고침 대비: 되살린 메시지와 최근 몇 개만 저장, 되�
   const j = sentToJSON(m, new Set(["a"]), 2); assert.deepEqual(j, [["a", "1"], ["c", "3"], ["d", "4"]]);
   assert.deepEqual([...sentFromJSON(j)], j); assert.equal(sentFromJSON("x").size, 0);
 });
+
+test("12-16 비망록 v3: 짧은 입력 끝의 닫는 태그만 빠지면 보낸 글 유지", async () => {
+  const { dropOnly } = await import("../src/engine/keepsent.js");
+  assert.equal(dropOnly("안녕\n</scrivenings>", "안녕"), true);
+  assert.equal(dropOnly("짧은 말이야\n</scrivenings>\n", "짧은 말이야"), true);
+  assert.equal(dropOnly("안녕\n</scrivenings>", "안녕?"), false, "글이 바뀌면 새 글");
+  assert.equal(dropOnly("<a>안녕</a>", ""), false);
+});

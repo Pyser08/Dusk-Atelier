@@ -257,3 +257,20 @@ test("12-10 모델 이름 어디에 gemini가 있든 Gemini(gemma 제외), 세�
   assert.equal(isGem3x("custom-gemini-3-pro-preview"), true); assert.equal(isGem3x("vertex_gemini_3_pro"), true); assert.equal(isGem3x("custom-gemini-2.5-pro"), false);
   assert.equal(isGen4x("custom-gemini-4-pro"), true); assert.equal(isGen4x("gemini_4_carbon"), true); assert.equal(isGen4x("custom-gemini-3-pro"), false);
 });
+
+test("12-16 비망록 v3: 실패 뒤 같은 요청을 다시 보내도 지침·기억이 두 번 들어가지 않는다", async () => {
+  const logs = [];
+  const h = host(), set = new Set(), msgs = [{ role: "user", data: "U" }]; let sent = [];
+  const kv = new Map(), api = { ...h.api, getFetchLogs: async () => sent, getDatabase: async () => ({}), pluginStorage: { getItem: async (k) => kv.get(k) ?? null, setItem: async (k, v) => { kv.set(k, v); }, removeItem: async (k) => { kv.delete(k); } }, getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c", name: "봇" }), getChatFromIndex: async () => ({ id: "t", message: msgs }), addRisuReplacer: async (t, f) => { set.add(f); }, removeRisuReplacer: async (t, f) => { set.delete(f); } };
+  for (let i = 0; i < 40; i++) msgs.unshift({ role: i % 2 ? "user" : "char", data: `별일 없는 이야기 ${i}번째` });
+  const store = createMemoryStore(api); await store.updateFolder("c", "t", (f) => { f.cursor = { at: 39 }; f.scenes.push({ id: "s", at: 2, sum: "장면", facts: [], who: [], when: "2023-05-01" }); });
+  const inj = createMemoryInjector(api, { store, log: (...a) => logs.push(a.join(" ")) }), last = createLastHook(api, (m, t) => inj.finalRequest(m, t), { delays: [] }); await inj.start(); await last.start(); inj.setFinal(true);
+  let n = 0; set.add(async (m) => insertTime(m, { date: "2025-05-19", time: `08:${++n}` })); set.add(async (m) => insertFairness(m, { dice: { rolls: [n, 2, 3], mode: "reinterpret" } })); await last.relast();   // 나중에 켠 기능
+  const run = async (m0) => { let m = m0 ?? [S("본문"), ...msgs.map((x) => (x.role === "user" ? U(x.data) : A(x.data)))]; for (const f of [...set]) m = await f(m, "model"); sent = [{ url: G, body: JSON.stringify(m), response: '{"promptTokenCount":1}', timestamp: Date.now() }]; await new Promise((r) => setTimeout(r, 5)); return m; };
+  await run(); const out = await run();
+  const again = await run(JSON.parse(JSON.stringify(out)));   // 리스가 내보낸 요청을 그대로 다시 훅에 넣음
+  assert.equal(again.length, out.length, "메시지 수가 늘지 않는다");
+  for (const t of ["[Dusk Memory"]) assert.equal(again.filter((x) => x.content.includes(t)).length, 1, t);
+  assert.ok(logs.some((l) => l.includes("처음 받은 원본")), "원본으로 되돌림");
+  await last.stop(); inj.setFinal(false);
+});
