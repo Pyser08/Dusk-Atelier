@@ -170,6 +170,8 @@ export const SCENARIOS = { ...HUB,
   risuCut3: { model: G3, riskuCut: 14, turns: 24 }, risuCut4: { model: G4, riskuCut: 14, turns: 24 },
   // 12-16 리스가 매 턴 자르는데 기억 분석이 그보다 밀림(정리된 곳이 리스가 남긴 첫 말보다 앞) — Dusk가 대신 자르는지
   risuLag3: { model: G3, riskuCut: 14, turns: 24, lag: 20 }, risuLag4: { model: G4, riskuCut: 14, turns: 24, lag: 20 },
+  // 12-16 리스 최대 컨텍스트를 크게(리스가 안 자름) + 기억 분석이 크게 밀림 — Dusk가 한도를 크게 넘기 전에 잘라 주는지(대화 토큰 최대도 본다)
+  sole4: { model: G4, limit: 8000, turns: 40, lag: 30 }, sole3: { model: G3, limit: 8000, turns: 40, lag: 30 }, soleNoLag4: { model: G4, limit: 8000, turns: 40 },
   // 12-12 Gemini 4 회귀 조사: 리스 최대 컨텍스트 4만 토큰·큰 프리셋(약 1.5만)·긴 대화·기억 블록 큼(churn). 30% 자르기 켬/끔 비교(끔 = 리스가 매 턴 밀어 자름)
   small40k4: { model: G4, risuMaxTok: 43254, presetRep: 6500, churn: true, turns: 70 }, small40k4off: { model: G4, risuMaxTok: 43254, presetRep: 6500, churn: true, turns: 70, trimOff: true },
   small40k3: { model: G3, risuMaxTok: 43254, presetRep: 6500, churn: true, turns: 70 },
@@ -255,6 +257,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SCENARIOS);
   for (const n of names) { const rows = await run(SCENARIOS[n]); const bad = rows.filter((r) => r.brk);
     console.log(`${bad.length ? "✖" : "✔"} ${n.padEnd(12)} ${rows.map((r) => (r.brk ? `[${r.pct}]` : r.pct)).join(" ")}`);
+    if (process.env.MAXTOK) console.log(`    요청 최대 ${Math.max(...rows.map((r) => r.allTok ?? 0)).toLocaleString()}토큰, 끝 ${(rows.at(-1)?.allTok ?? 0).toLocaleString()}토큰, 끊긴 턴 ${bad.length}/${rows.length}`);
     if (rows.orderBad?.length) console.log(`    ✖ 대화 순서 바뀜: 턴 ${rows.orderBad.join(", ")}`);
     if (rows.lost?.length) console.log(`    ✖ 원래 글 빠짐: ${rows.lost.slice(0, 3).join(" | ")}`);
     if (rows.cpLost?.length) console.log(`    ✖ 캐시 지점(cachePoint) 사라짐: 턴 ${rows.cpLost.join(", ")}`);

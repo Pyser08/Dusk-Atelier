@@ -51,6 +51,7 @@ import { folderIdOf } from "./memorystore.js";
 import { chatKeyOf } from "../engine/chatkey.js";
 import { untail } from "../engine/gemtail.js";
 import { createGemTail } from "./gemtail.js";
+import { estimateTokens } from "../engine/tokens.js";
 import { trimCovered, trimSaved, storyBlock, storyIndex, turnsAfter, cutUntil, soloCut, firstInRequest, chatTokens, CUT_LIMIT, STORY_MARK } from "../engine/historytrim.js";
 // 위키 훅(pot cleanContent)과 같은 정리: 글 앞뒤 공백 제거(여러 번 해도 같음). 바뀐 칸만 새 객체
 const trimPart = (p) => (p && typeof p === "object" && typeof p.text === "string" && p.text !== p.text.trim() ? { ...p, text: p.text.trim() } : p);
@@ -423,8 +424,16 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         //   → 리스가 이미 잘라 요청에 없는 말은 어차피 모델이 못 본다. 그때는 정리 여부와 상관없이 Dusk가 한꺼번에 잘라 리스 자르기를 대신한다
         //   (자른 말은 기억 분석이 채팅에서 따로 읽으므로 기억은 나중에 쌓인다. 그 사이 요약에는 없다)
         if (!r.moved && first > held + 1 && first - 1 > c.coveredAt) { const r2 = cutUntil(msgs, { held: Math.max(held, first - 1), limit: lim, coveredAt: msgs.length, early }); if (r2.moved) { r = r2; beyond = true; } }
+        // 12-16 (BucketTrim 원작자 방식 참고, 사용자 결정): 리스 최대 컨텍스트를 크게 잡아 리스가 자르지 않게 두면 Dusk만 자른다 — 리스가 매 턴 조금씩 잘라 캐시가 깨지는 일이 없다.
+        //   그때 기억 분석이 밀려 정리된 곳까지만 자르면 요청이 모델 한도를 넘을 수 있다 → 고정 앞부분(시스템·프리셋·기억 블록)까지 센 전체가 한도의 HARD_OVER배를 넘으면, 정리 안 된 곳까지 자른다(최후 수단)
+        let hard = false;
+        if (!r.moved && !beyond && first <= held + 1 && !learnedLim.has(tk)) {   // 리스가 자르던 채팅(배운 한도)은 이미 리스 몫에 맞춰 있다 — 고정 몫을 또 얹으면 너무 자주 자른다
+          const fixed = fixedTokens(messages) + Number(c.manifest?.tokens ?? estimateTokens(c.text ?? "")), chat = chatTokens(msgs, held + 1);
+          // 대화가 한도를 넘었는데 정리가 밀려 못 자른 턴(wait)에, 고정 몫까지 더해 크게 넘을 때만
+          if (r.why === "wait" && chat > lim && chat + fixed > lim * HARD_OVER) { const r3 = cutUntil(msgs, { held, limit: Math.max(LEARN_MIN, lim - fixed), coveredAt: msgs.length, early }); if (r3.moved) { r = r3; beyond = true; hard = true; logEvent({ area: "기억 넣기", title: "기억 정리가 밀려 대화가 한도를 크게 넘어서, 정리 안 된 옛 대화까지 잘랐어요(기억 분석이 따라잡으면 줄거리에 들어가요)", detail: { 한도: lim, 고정: fixed, 대화: chat } }); } }
+        }
         const tu = r.until;
-        try { tinfo = { on: 1, lim, set: c.limit, learned: learnedLim.get(tk) ?? null, risuCut: first > held + 1 ? 1 : 0, held, until: tu, moved: r.moved ? 1 : 0, why: beyond ? "beyond" : r.why ?? "", keep: turnsAfter(msgs, tu), afterTok: chatTokens(msgs, tu + 1), msgs: msgs.length, covered: c.coveredAt, risuMax: risuMaxOf(msgs) }; } catch { /* 진단만 */ }
+        try { tinfo = { on: 1, lim, set: c.limit, learned: learnedLim.get(tk) ?? null, risuCut: first > held + 1 ? 1 : 0, held, until: tu, moved: r.moved ? 1 : 0, why: hard ? "hard" : beyond ? "beyond" : r.why ?? "", keep: turnsAfter(msgs, tu), afterTok: chatTokens(msgs, tu + 1), msgs: msgs.length, covered: c.coveredAt, risuMax: risuMaxOf(msgs) }; } catch { /* 진단만 */ }
         if (heldUntil.get(tk) !== tu) { heldUntil.delete(tk); heldUntil.set(tk, tu); cap30(heldUntil); saveHeld(); }
         if (r.moved) logEvent({ area: "기억 넣기", title: early && chatTokens(msgs, held + 1) <= lim ? "오래 쉬어 캐시가 이미 식은 턴이라, 한도 전에 미리 최근 20%만 남기고 옛 대화를 잘랐어요" : "대화 기록이 한도를 넘어 최근 20%만 남기고 옛 대화를 잘랐어요(이번 턴만 캐시가 다시 시작돼요)", detail: { 한도: lim, 남긴턴: turnsAfter(msgs, tu) } });
         if (tu >= 0) {
@@ -560,6 +569,9 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     } catch (e) { log("기억 끈 채팅의 옛 대화 자르기 건너뜀", e?.message ?? e); return messages; }
   }
   const heldUntil = new Map(), learnedLim = new Map(), storyMemo = new Map(), phWarned = new Set();
+  // 요청의 system 칸(시스템·프리셋·로어북 등) 토큰 — 자를 수 없는 고정 몫
+  const fixedTokens = (list) => { let n = 0; for (const m of Array.isArray(list) ? list : []) if (m?.role === "system") n += estimateTokens(typeof m?.content === "string" ? m.content : JSON.stringify(m?.content ?? "")); return n; };
+  const HARD_OVER = 1.3;
   const lastReqAt = new Map(), EARLY_CUT_MS = 7 * 60e3;   // 12-15 채팅별 마지막 본 요청 시각(메모리에만) — 오래 쉰 턴에 미리 자르기   // 주입기마다(채팅별) 잘라 둔 경계·리스가 정한 한도·줄거리
   // 12-10 경계는 지난 턴에 따라 정해져서(새로 계산하면 다른 자리) 새로고침·앱 재시작(포켓리스 백그라운드) 뒤 처음부터 다시 재면 경계가 옮겨져
   // 그 턴 캐시가 통째로 깨졌다 → 채팅별 경계를 저장해 둔다(최근 30개 채팅). 줄거리 블록도 같이: 새로 만들면 그사이 바뀐 장면 요약(고치기·정리)이 들어가
