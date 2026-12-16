@@ -112,7 +112,7 @@
       "id": "memory",
       "name": "장기기억·관계도",
       "category": "memory",
-      "version": "1.4.22",
+      "version": "1.4.23",
       "minCore": "2.4.24",
       "hooks": true,
       "desc": "응답마다 인물별 기억을 쌓아 다음 응답에 넣고, 리수폿 인물 위키·인물 관계도·회귀·호감도 HUD를 써요. 기억 데이터는 애드온을 지워도 남아요.",
@@ -139,14 +139,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "01e89c66142dc93d4a57d37dcc26c0b32f74c76e63ba28458e54c382765f3517",
-      "size": 2974535
+      "sha256": "f8b24e22da4864dc35efb106cedc85facec43d2730642a8f3c77f155f55302d9",
+      "size": 2979806
     },
     {
       "id": "cache",
       "name": "캐싱",
       "category": "memory",
-      "version": "0.1.19",
+      "version": "0.1.20",
       "minCore": "2.4.24",
       "hooks": true,
       "requires": [
@@ -176,8 +176,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/cache.js",
-      "sha256": "51eeafe8155a5b8a971a8d4f643bd73c68451b93f9e7bfaf9c0bbb281da7c074",
-      "size": 167949
+      "sha256": "edcdc088accb473dc7e9b3e5c64eecf761fea6d8944e6249e58992775ad9e44f",
+      "size": 170277
     },
     {
       "id": "cards",
@@ -220,11 +220,16 @@
       "id": "protlink",
       "name": "ProtLink+",
       "category": "manage",
-      "version": "0.1.10",
+      "version": "0.1.11",
       "minCore": "2.2.3",
       "hooks": false,
       "desc": "Proton Drive 공유 링크를 캐릭터·모듈·플러그인에 연결해 두고, 새 파일이 올라오면 알려 주고 받아서 업데이트로 넘겨요.",
       "notes": [
+        {
+          "v": "0.1.11",
+          "date": "2026-12-16",
+          "body": "- 봇 링크의 ⋯ 메뉴에 ‘릴름에서 열기’를 넣었어요. 리스 안에서 릴름 창을 열거나 릴름 사이트로 가요(신고 #219)."
+        },
         {
           "v": "0.1.10",
           "date": "2026-12-16",
@@ -239,16 +244,11 @@
           "v": "0.1.8",
           "date": "2026-12-15",
           "body": "- 리스 릴름 캐릭터도 연결할 수 있어요. 릴름 주소를 붙이면 바뀌었을 때 알려 주고, 받아서 업데이트 창으로 넘겨요.\n- ‘릴름 봇 찾아보기’: 아직 연결 안 된 봇마다 릴름에서 같은 봇 후보를 찾아 보여 줘요. 맞는 걸 골라 연결하고, 바로 최신으로 받을 수도 있어요.\n  - 리스는 릴름에서 받은 기록을 대부분 남기지 않아서 이름·제작자로 찾은 후보예요. ‘릴름에서 보기’로 확인하고 연결해 주세요.\n  - 옛 방식으로 받아 리스가 릴름 번호를 남긴 봇은 시작할 때 알아서 연결해요."
-        },
-        {
-          "v": "0.1.7",
-          "date": "",
-          "body": "- 알림의 클릭 연결을 닫을 때 떼요(신고 #31). 기능 변화는 없어요."
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/protlink.js",
-      "sha256": "2b1834e73cbc0e080292ac59a8e1484e92917d549a4851ab590638e4c07cd0e8",
-      "size": 974506
+      "sha256": "cf8e52f039d448b9e3eb12d46c6ac3253804f55f020622cb998bed65f181c27c",
+      "size": 978397
     },
     {
       "id": "widgets",
