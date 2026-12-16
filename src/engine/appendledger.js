@@ -139,7 +139,8 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   // 그래서 3턴 만에 로어북 칸 한도(20만 자)를 넘어 통째로 새로 시작했다 → 로어북 칸 한도도 요청 크기에 맞춰 최대 3배까지(쌓인 칸은 캐시 값으로 나간다)
   const cellCap = CELL_MAX;
   const overBlocks = grown() > cap, overCells = cellsLen(L, cur) > cellCap;
-  if ((overBlocks || overCells) && L.order.length) { reset = true; why = overBlocks ? "쌓인 기억 글이 한도를 넘음" : "쌓인 로어북 글이 한도를 넘음"; clear(L, chats[0], textKey(chatMsgs[0])); text = freshText(tails, seen()); L.byText.set(cur, textKey(list[lu])); }
+  // 12-16 #218: 루네가 버그로 봤다. 한도를 넓혀도 비용은 같거나 늘어남(쌓인 글 값 vs 새로 시작 한 턴, 최적 간격 8~13턴·지금 약 7턴)
+  if ((overBlocks || overCells) && L.order.length) { reset = true; why = overBlocks ? "쌓인 기억 글이 한도를 넘음(옮긴 로어북 항목 포함) — 일부러 새로 시작, 비용상 정상(몇 턴에 한 번 이 턴만 깨짐)" : "쌓인 로어북 글이 한도를 넘음 — 일부러 새로 시작, 비용상 정상(몇 턴에 한 번 이 턴만 깨짐)"; clear(L, chats[0], textKey(chatMsgs[0])); text = freshText(tails, seen()); L.byText.set(cur, textKey(list[lu])); }
   if (!reset && dropped) why = `지난 턴 말 ${dropped}개를 요청에서 못 찾아 그 턴 글을 뺌`;   // 12-13 신고 #174: 예전엔 아무 이유도 안 남았다
   let block = text ? ([...L.blocks].some(([k, v]) => k !== cur && v) ? LEDGER_SHORT : LEDGER_HEAD) + text : "";
   if (!L.blocks.has(cur)) L.order.push(cur);
