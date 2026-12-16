@@ -132,6 +132,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     }).catch((e) => log("사용 기록 실패", e?.message ?? e));
   }
   // 블록을 만든다. 주입하지 않으면 text가 빈 글이고 reason에 이유 코드가 들어간다(화면에서 "왜 빠졌는지" 보여 주는 용도).
+  let stage = { load: null, embed: null, build: null };   // 마지막 compose 단계별 걸린 시간(ms, null = 그 단계까지 못 감)
   async function compose({ character, chat }, { focus = null, mark = true, wikiTail = 0 } = {}) {
     const none = (reason) => ({ text: "", manifest: null, position: null, reason });
     const idx = await store.getIndex();
@@ -147,7 +148,9 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (idx.bots[String(character.chaId)]?.on === false) return none("bot-off");
     if (idx.chats?.[`${character.chaId}::${chatKeyOf(chat)}`]?.on === false) return none("chat-off");   // 신고 #50 건의: 채팅별 끔
     const msgs = chat.message ?? [];
+    const T0 = Date.now(); stage = { load: null, embed: null, build: null };   // 12-16 문의: 기억이 아주 많을 때 12초 넘는 단계 찾기(진단·루네용)
     const folder = await loadReconciled(store, character.chaId, chatKeyOf(chat), msgs);  // 읽기 시점 대조(저장 안 함)
+    stage.load = Date.now() - T0;
     const userTurns = msgs.filter(isUserMessage).length;
     const verdict = injectVerdict(folder, idx.settings.inject, userTurns);
     const notesOnly = !verdict.ok && verdict.reason === "no-memory" && (folder?.lore?.add ?? []).some((n) => n.on !== false);  // 내가 쓴 로어만 있어도 넣는다
@@ -156,7 +159,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const rx = prep ? await prep.entriesFor(character, chat) : [];  // v1.8.1 정규식 전처리: 임베딩·키워드 질의 글에서 군더더기 제거
     const tail = msgs.slice(-2).map((m) => rx.length ? prep.apply(bodyOf(m), rx) : bodyOf(m)).join("\n");
     let sem = null;  // 임베딩이 켜져 있으면 의미 유사도로 기억 고르기를 돕는다(실패하면 기존 방식 그대로)
-    try { if (embedder && idx.settings.inject.plus !== false) sem = await embedder.scores(folderIdOf(character.chaId, chatKeyOf(chat)), folder, semQuery(msgs, idx.settings.inject.semQueryMin ?? 40)); } catch { sem = null; }
+    const T1 = Date.now(); try { if (embedder && idx.settings.inject.plus !== false) sem = await embedder.scores(folderIdOf(character.chaId, chatKeyOf(chat)), folder, semQuery(msgs, idx.settings.inject.semQueryMin ?? 40)); } catch { sem = null; }
+    stage.embed = Date.now() - T1;
     const inj0 = effectiveInject(idx.settings.inject);
     // 12-04 연애·모순: 성인 장면 줄은 '성인 장면에도 적용'이 켜져 있고 이 채팅에 성인 프로필이 있을 때만(성인 기능을 안 쓰는 채팅엔 안 넣는다)
     const inj = { ...inj0, contra: { ...(inj0.contra ?? {}), adultOn: inj0.contra?.adult !== false && Object.keys(folder?.nsfw ?? {}).length > 0 } };
@@ -168,7 +172,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const dateAt = (() => { const sc = (folder?.scenes ?? []).filter((x) => !x.orphan && Number.isInteger(x.at)); if (sc.length < 2) return null;
       const from = Math.max(0, msgs.length - 3000), list = []; for (let i = from; i < msgs.length; i++) list.push({ mi: i, text: bodyOf(msgs[i]) });
       const d = sceneDates(sc, list, { isoOf: isoDay, textDate: storyDateFromText }); return (at) => d.get(at) ?? ""; })();
-    const built = buildBlock(folder, { dateAt, messageCount: msgs.length, recentText: tail, settings: inj, messages: msgs, focus: focus2, storyNow: now, sem, semMin: embedder?.cfg().minSim });
+    const T2 = Date.now(); const built = buildBlock(folder, { dateAt, messageCount: msgs.length, recentText: tail, settings: inj, messages: msgs, focus: focus2, storyNow: now, sem, semMin: embedder?.cfg().minSim });
+    stage.build = Date.now() - T2;
     if (built.text) built.text = scaleBlock(built.text, { coveredAt: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : -1, messageCount: msgs.length });
     // 어제·지난달 같은 말에 실제 날짜를 붙인다 — 내가 때를 물을 때만(늘 붙이면 목록을 묻는 질문의 답이 한 가지로 좁아졌다). absDates: false 끔 · "always" 늘
     const dateOn = inj.absDates === "always" || (inj.absDates !== false && asksTime(semQuery(msgs, 0)));
@@ -385,7 +390,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       try { Promise.resolve(onRequest?.()).catch(() => {}); } catch { /* 요청을 막지 않는다 */ }
       if (vd === "unsure") return c?.text ? insertBlock(messages, wikiAware(c.text, messages), c.position) : messages;   // 기록·한도·자르기는 건드리지 않는다
       if (!c?.text) { try { noteTrim({ on: c?.trim ? 1 : 0, msgs: cur.chat?.message?.length ?? 0, ...(Number.isFinite(c?.coveredAt) ? { covered: c.coveredAt } : {}), skip: String(c?.reason || "empty").slice(0, 30), ol: outLenNow() }); } catch { /* 진단만 */ }
-        last = { at: Date.now(), injected: false, manifest: c?.manifest ?? null, reason: c?.reason ?? "" };
+        last = { at: Date.now(), injected: false, manifest: c?.manifest ?? null, reason: c?.reason ?? "", ...(c?.reason === "timeout" ? { stage: { ...stage } } : {}) };
         if (c?.reason === "timeout") { const h = await heldOnly(messages, cur); if (h !== messages) return fitLast("track", h, cur); }
         return fitLast("track", SOLO_WHY.has(c?.reason) ? await trimSolo(messages, cur) : messages, cur); }
       // 12-09 옛 대화 자르기(설정 trimOld, 기본 켜짐): 대화 기록이 한도를 넘으면 최근 20%만 남기고 자르고 다시 넘을 때까지 경계 유지. 장기기억이 정리한 곳까지만

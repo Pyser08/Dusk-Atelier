@@ -1,6 +1,8 @@
 // 12-10 루네 점검 × 장기기억: 본체 루네 점검(data/runedoctor)이 장기기억 상태를 보고 Dusk 설정을 고칠 수 있게 넘겨주는 통로(globalThis.__duskDoctorExtra).
 // 대화 본문은 넘기지 않는다(기록 수·위치·설정·캐시 기록 구조만).
 // 본체 모듈(engine/runedoctor)에 기대지 않는다 — 기대면 장기기억이 새 본체를 요구해 본체를 안 올린 사람은 이 애드온 수정도 못 받는다. 값 검사는 본체 루네 점검이 먼저 한다
+import { injectReasonText } from "../engine/tokens.js";
+import { perPersonOf, recallCapOf, recallMaxOf } from "../engine/memoryinject.js";
 const ALLOWED = new Set(["cache.fit", "inject.on", "inject.position", "inject.wikiPosition", "inject.trimOld", "inject.trimLimit", "inject.appendCache", "inject.fixedFront", "inject.liftPost", "inject.geminiPdf", "inject.wikiPdf", "inject.raw", "inject.lang"]);
 const getPath = (o, p) => String(p).split(".").reduce((x, k) => (x == null ? undefined : x[k]), o);
 const setPath = (o, p, v) => { const ks = String(p).split("."); let x = o; for (const k of ks.slice(0, -1)) { if (x[k] == null || typeof x[k] !== "object") x[k] = {}; x = x[k]; } x[ks.at(-1)] = v; };
@@ -26,7 +28,9 @@ export function createDoctorExtra(api, memory, fixedView = null) {
       else other.push("이 채팅 기억: 아직 없음");
       const bot = idx?.bots?.[cur.chaId], chatOff = idx?.chats?.[`${cur.chaId}::${cur.chatId}`]?.on === false; if (bot?.on === false || chatOff) other.push(`이 ${bot?.on === false ? "봇" : "채팅"}은 장기기억이 꺼져 있음`);
     }
-    try { const lr = memory.injector?.lastRequest?.(); if (lr) other.push(`마지막 요청: 기억 ${lr.injected ? `넣음(${String(lr.text ?? "").length}자)` : `안 넣음(${lr.reason || "이유 없음"})`}${lr.dropped ? ` · 옛 대화 ${lr.dropped}개 뺌(약 ${lr.saved ?? "?"}토큰)` : ""}`); } catch { /* 없음 */ }
+    try { const lr = memory.injector?.lastRequest?.(); if (lr) { const m = lr.manifest, ex = (m?.excluded ?? []).reduce((o, x) => { o[x.reason ?? "budget"] = (o[x.reason ?? "budget"] ?? 0) + 1; return o; }, {}), st = lr.stage;
+      other.push(`마지막 요청: 기억 ${lr.injected ? `넣음(${String(lr.text ?? "").length}자 · 기록 ${m?.recordIds?.length ?? "?"}건 · 예산에 맞추려고 뺀 기록 ${m?.trimmedIds?.length ?? 0}건)` : `안 넣음(${lr.reason || "이유 없음"}${injectReasonText(lr.reason) ? ` — ${injectReasonText(lr.reason)}` : ""})`}${m ? ` · 빠진 인물: 장면 밖 ${ex["not-relevant"] ?? 0} · 예산 ${ex.budget ?? 0} · 끔 ${ex.never ?? 0}` : ""}${st ? ` · 단계 시간(ms, -는 그 단계까지 못 감): 불러오기 ${st.load ?? "-"} · 임베딩 ${st.embed ?? "-"} · 만들기 ${st.build ?? "-"}` : ""}${lr.dropped ? ` · 옛 대화 ${lr.dropped}개 뺌(약 ${lr.saved ?? "?"}토큰)` : ""}`); }
+      const inj = s.inject ?? {}; other.push(`기억 넣기 예산: 인물 기억(설정 이름 '인물 기억', 예전 '목표') ${inj.targetTokens ?? 2000} · 전체 상한 ${inj.capTokens ?? 8000}. 장면에 나온·고정 안 한 인물은 '인물 기억' 안에서만 들어가요(인물당 기억 ${perPersonOf(inj.targetTokens ?? 2000)}개까지, 비슷한 기억 칸 ${recallMaxOf(recallCapOf(inj.capTokens ?? 8000))}개까지). 기억이 적게 들어가면 '인물 기억'을 올리라고 안내할 것(1~2만 권장). Top-K·문턱 같은 설정은 없다`); } catch { /* 없음 */ }
     try { const o = await api.pluginStorage?.getItem?.("dusk.ui.outLen"); if (o) other.push(`출력량 설정: ${String(o).slice(0, 80)}`); } catch { /* 없음 */ }
     // 12-10 #147: 루네가 캐시 원인을 짐작으로 단정하고 못 고칠 원인에 설정 고치기를 제안했다 → 기록마다 판정을 붙이고, 업체 쪽이 이어지면 한 줄로 알린다
     const diag = (globalThis.__duskCacheDiag?.() ?? []).filter(Boolean), V = { model: "보낸 글은 이어졌는데 캐시 안 됨(업체·서버 쪽, Dusk·리스 설정으로 못 고침)", provider: "처리 제공자가 바뀜(설정으로 못 고침, 프리셋에서 제공자 고정)", cold: "앞 요청과 시간이 떨어져 식음(정상)", first: "비교할 앞 요청 없음", ok: "정상", older: "직전 요청이 아니라 더 전 요청의 캐시가 우연히 맞음(다시 보내기 등) — 매 턴 캐시가 된다는 뜻이 아님",
