@@ -111,13 +111,19 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   // 돌려주는 값: 표시를 남겼는지(못 남기는 환경이면 같은 버튼에 겹쳐 달지 않게 한 번만 한다)
   async function wireOne(d, rec, el) {
       const marked = await mark(el), old = wired.get(rec.id); if (old) { try { await old.el.removeEventListener("click", old.lid); } catch { /* 이미 사라진 요소 */ } }
-      const lid = await el.addEventListener("click", async () => {
-        const ok = copy ? await Promise.resolve(copy(recReport(rec, diffs.get(rec.id)))).catch(() => false) : false;
-        Promise.resolve((say ?? ((t) => notify(t, { title: ok ? "복사했어요" : "복사가 막혔어요" })))(ok ? "응답 비용·캐시 내용을 복사했어요." : "복사가 막혔어요. 상세 정보를 펼쳐 맨 아래 글을 길게 눌러 복사해 주세요.")).catch(() => {});
-      });
+      const lid = await el.addEventListener("click", () => doCopy(rec));
       await wireRune(d, rec);
       wired.set(rec.id, { el, lid }); if (wired.size > 20) { const [k, v] = wired.entries().next().value; wired.delete(k); try { await v.el.removeEventListener("click", v.lid); } catch { /* 무시 */ } }
       return marked;
+  }
+  // 12-16 신고 #220(#188·#192 재발): 리스가 응답 칸을 나중에 다시 그리면(모바일·느린 화면·스크롤) 새 버튼엔 클릭이 없다
+  //   → 버튼마다 다는 것과 별개로 화면 전체에 클릭 하나를 달고, 누른 자리에 있는 캐시 상자 버튼을 찾아 같은 동작을 한다. 같은 클릭이 두 번 돌지 않게 잠깐 막는다.
+  const recent = new Map();
+  const once = (k) => { const t = Date.now(); if (t - (recent.get(k) ?? 0) < 700) return false; recent.set(k, t); if (recent.size > 30) recent.delete(recent.keys().next().value); return true; };
+  async function doCopy(rec) {
+    if (!once("c" + rec.id)) return;
+    const ok = copy ? await Promise.resolve(copy(recReport(rec, diffs.get(rec.id)))).catch(() => false) : false;
+        Promise.resolve((say ?? ((t) => notify(t, { title: ok ? "복사했어요" : "복사가 막혔어요" })))(ok ? "응답 비용·캐시 내용을 복사했어요." : "복사가 막혔어요. 상세 정보를 펼쳐 맨 아래 글을 길게 눌러 복사해 주세요.")).catch(() => {});
   }
   // 12-07 '루네에게 이유 묻기': 답은 켜 둔 동안 기억해 다시 그려져도 보이게. 같은 응답은 한 번에 하나만
   const runeRes = new Map(), runeBusy = new Set(), runeWired = new Map();
@@ -126,21 +132,55 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     if (out && runeRes.has(rec.id)) { await out.setInnerHTML(runeOutHtml(runeRes.get(rec.id))).catch?.(() => {}); await wireFix(d, rec); }
     const b = await d.querySelector(`[data-dusk-rune="${rec.id}"]${FRESH}`); if (!b || !diagnose) return; await mark(b);
     const old = runeWired.get(rec.id); if (old) { try { await old.el.removeEventListener("click", old.lid); } catch { /* 사라짐 */ } }
-    const lid = await b.addEventListener("click", async () => {
+    const lid = await b.addEventListener("click", () => doRune(rec));
+    runeWired.set(rec.id, { el: b, lid }); if (runeWired.size > 20) { const [k, v] = runeWired.entries().next().value; runeWired.delete(k); try { await v.el.removeEventListener("click", v.lid); } catch { /* 무시 */ } }
+  }
+  async function doRune(rec) {
+    if (!diagnose || !once("r" + rec.id)) return;
       if (runeBusy.has(rec.id)) return; runeBusy.add(rec.id);
       const slot = async (html) => { try { const o = await (await ensureDoc())?.querySelector(`[data-dusk-rune-out="${rec.id}"]`); if (o) await o.setInnerHTML(html); } catch { /* 화면 없음 */ } };
       try { await slot(runeOutHtml({ busy: true })); const res0 = await diagnose(rec, diffs.get(rec.id) ?? null), res = res0 && openDoctor ? { ...res0, fixId: rec.id } : res0; if (res) { runeRes.set(rec.id, res); if (runeRes.size > 20) runeRes.delete(runeRes.keys().next().value); await slot(runeOutHtml(res)); await wireFix(await ensureDoc(), rec); } else await slot(""); }
       catch (e) { log("루네 캐시 진단 실패", e?.message ?? e); await slot(runeOutHtml({ verdict: "unknown", title: "루네가 대답하지 못했어요", text: String(e?.message ?? e).slice(0, 200) })); }
       finally { runeBusy.delete(rec.id); }
-    });
-    runeWired.set(rec.id, { el: b, lid }); if (runeWired.size > 20) { const [k, v] = runeWired.entries().next().value; runeWired.delete(k); try { await v.el.removeEventListener("click", v.lid); } catch { /* 무시 */ } }
   }
   // 12-10 '루네에게 고쳐 달라기': 이 응답의 캐시 기록(글 없이)을 붙여 루네 점검 창을 연다
   async function wireFix(d, rec) {
     if (!openDoctor) return;
     try { const b = await d.querySelector(`[data-dusk-rune-fix="${rec.id}"]${FRESH}`); if (!b) return; await mark(b);
-      await b.addEventListener("click", () => { const x = diffs.get(rec.id) ?? null; let ctxText = ""; try { ctxText = [cacheText(rec), ...diffLines(rec, x, { withText: false })].join("\n"); } catch { ctxText = cacheText(rec); }
-        Promise.resolve(openDoctor({ focus: "cache", question: "이 응답의 캐시가 왜 이런지 보고, 고칠 수 있는 건 고쳐 주세요.", context: ctxText, title: "루네 점검 · 캐시", auto: true })).catch((e) => log("루네 점검 열기 실패", e?.message ?? e)); }); } catch (e) { log("고쳐 달라기 버튼 연결 실패", e?.message ?? e); }
+      await b.addEventListener("click", () => doFix(rec)); } catch (e) { log("고쳐 달라기 버튼 연결 실패", e?.message ?? e); }
+  }
+  function doFix(rec) {
+    if (!openDoctor || !once("f" + rec.id)) return;
+    { const x = diffs.get(rec.id) ?? null; let ctxText = ""; try { ctxText = [cacheText(rec), ...diffLines(rec, x, { withText: false })].join("\n"); } catch { ctxText = cacheText(rec); }
+        Promise.resolve(openDoctor({ focus: "cache", question: "이 응답의 캐시가 왜 이런지 보고, 고칠 수 있는 건 고쳐 주세요.", context: ctxText, title: "루네 점검 · 캐시", auto: true })).catch((e) => log("루네 점검 열기 실패", e?.message ?? e)); }
+  }
+  // 누른 자리(clientX·Y)에 있는 캐시 상자 버튼 찾기. 리스 이벤트엔 target이 없어 위치로 맞춘다
+  const KINDS = [["data-dusk-copy", (r) => doCopy(r)], ["data-dusk-rune", (r) => doRune(r)], ["data-dusk-rune-fix", (r) => doFix(r)]];
+  const at = async (list, i) => (typeof list.at === "function" ? list.at(i) : typeof list.item === "function" ? list.item(i) : list[i]);
+  const lenOf = async (list) => (typeof list?.length === "function" ? list.length() : list?.length ?? 0);
+  async function onDocClick(ev) {
+    try {
+      if (!on || !Number.isFinite(ev?.clientX) || !Number.isFinite(ev?.clientY)) return;
+      const d = await ensureDoc(); if (!d) return;
+      for (const [attr, act] of KINDS) {
+        const list = await d.querySelectorAll(`[${attr}]`), n = await lenOf(list);
+        for (let i = 0; i < n; i++) {
+          const el = await at(list, i), r = await el?.getBoundingClientRect?.();
+          if (!r || ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) continue;
+          let id = null; try { id = await el.getAttribute?.(attr); } catch { id = null; }
+          let rec = id ? recs.find((x) => x.id === id) : null;
+          if (!rec) for (const x of recs.slice(-30).reverse()) { const hit = await d.querySelector(`[${attr}="${x.id}"]`); const hr = await hit?.getBoundingClientRect?.(); if (hr && hr.left === r.left && hr.top === r.top) { rec = x; break; } }   // getAttribute가 없는 판
+          if (rec) await act(rec);
+          return;
+        }
+      }
+    } catch (e) { log("캐시 상자 클릭 처리 실패", e?.message ?? e); }
+  }
+  let docWired = null;
+  async function wireDoc() {
+    if (docWired) return; docWired = "wiring";
+    try { const d = await ensureDoc(); if (!d || !on) { docWired = null; return; } const id = await d.addEventListener("click", onDocClick); docWired = { d, id }; }
+    catch (e) { docWired = null; log("화면 클릭 연결 실패", e?.message ?? e); }
   }
   async function onOutput(text) {
     try {
@@ -155,7 +195,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   async function onDisplay(text) {
     try {
       if (!show || typeof text !== "string" || text.includes('x-dusk="cache"')) return text;
-      const rec = findRec(text); if (rec) { setTimeout(() => { if (on) wire(rec); }, 400); return boxes.place(text, holderHtml(rec.id, rec, diffs.get(rec.id), { noClick: !(await clickable()) })); }
+      const rec = findRec(text); if (rec) { setTimeout(() => { if (on) { wire(rec); wireDoc(); } }, 400); return boxes.place(text, holderHtml(rec.id, rec, diffs.get(rec.id), { noClick: !(await clickable()) })); }
       if (!isPending(text)) return text;
       const html = holderHtml(pending.id);   // 화면 권한이 없으면 나중에 못 채운다 → 빈칸 대신 언제 보이는지 적는다
       return boxes.place(text, (await clickable()) ? html : html.replace("></div>", `><div style="margin-top:8px;font-size:12px;opacity:.6">⚡ 캐시 정보는 채팅을 다시 열면 보여요(Dusk가 리스 화면에 접근할 수 없어서 지금은 못 채워요)</div></div>`));
@@ -171,7 +211,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     await api.addRisuScriptHandler("output", onOutput); await api.addRisuScriptHandler("display", onDisplay);   // 코어의 로어북·주사위보다 늦게 달려 그 아래에 붙는다
   }
   async function stop() {
-    on = false; clearTimeout(timer); for (const t of waits) clearTimeout(t); waits.clear(); tail.setOnSent(null); pending = null; clearTimeout(saving); await saveNow?.();   // 12-13 미뤄 둔 기록을 먼저 저장(다음 표시가 옛 목록을 읽지 않게)
+    on = false; clearTimeout(timer); if (docWired?.d) { try { await docWired.d.removeEventListener("click", docWired.id); } catch { /* 이미 없음 */ } } docWired = null; for (const t of waits) clearTimeout(t); waits.clear(); tail.setOnSent(null); pending = null; clearTimeout(saving); await saveNow?.();   // 12-13 미뤄 둔 기록을 먼저 저장(다음 표시가 옛 목록을 읽지 않게)
     for (const [k, f] of [["output", onOutput], ["display", onDisplay]]) { try { await api.removeRisuScriptHandler?.(k, f); } catch { /* 이미 없음 */ } }
   }
   // 12-10 신고 진단: '여전히 캐시가 안 된다'는 신고에 깨진 자리가 없어 원인을 못 찾았다 → 최근 캐시 기록의 구조만(대화·프롬프트 글은 빼고) 본체 신고 진단에 싣는다
