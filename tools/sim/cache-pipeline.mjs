@@ -126,7 +126,7 @@ export async function run(sc) {
       const tailTok = estTok(prev.slice(k)), g4miss = (/gemini-4/.test(mdlNow) || sc.g4) && tailTok > 2050 && turn > 2 && !ev.expect;
       const brk = (prevPct != null && pct < prevPct - 12 && !ev.expect) || g4miss; rows.push({ turn, pct, brk, g4miss, tailTok, newTok: estTok(v.slice(k)), hitTok: estTok(v.slice(0, k)), allTok: estTok(v), at: v.slice(Math.max(0, k - 40), k + 60).replace(/\n/g, "⏎") }); prevPct = ev.expect ? null : pct; }
     prev = v;
-    const reply = { role: "char", data: `응답 ${turn}: ${long(turn)}${NL}`, chatId: "a" + turn, generationInfo: { model: (sc.claudeAt && turn >= sc.claudeAt[0] && turn <= sc.claudeAt[1] ? "claude-sonnet-4.5" : sc.oneOff === turn ? sc.model2 : sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview" } };
+    const reply = { role: "char", data: `응답 ${turn}: ${long(turn)}${NL}`, chatId: "a" + turn, generationInfo: { ...(sc.mcInfo ? { maxContext: sc.risuMaxTok } : {}), model: (sc.claudeAt && turn >= sc.claudeAt[0] && turn <= sc.claudeAt[1] ? "claude-sonnet-4.5" : sc.oneOff === turn ? sc.model2 : sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview" } };
     if (ev.cont) { const l = chat.message.at(-1); chat.message[chat.message.length - 1] = { ...l, data: l.data + ` 이어서 ${turn}: ` + long(turn, 10) }; }   // 12-10 이어쓰기: 마지막 응답 뒤로 이어 씀
     else if (ev.regen) chat.message.splice(-1, 1, reply); else chat.message.push(reply);
     now += 60e3;
@@ -175,6 +175,9 @@ export const SCENARIOS = { ...HUB,
   // 12-12 Gemini 4 회귀 조사: 리스 최대 컨텍스트 4만 토큰·큰 프리셋(약 1.5만)·긴 대화·기억 블록 큼(churn). 30% 자르기 켬/끔 비교(끔 = 리스가 매 턴 밀어 자름)
   small40k4: { model: G4, risuMaxTok: 43254, presetRep: 6500, churn: true, turns: 70 }, small40k4off: { model: G4, risuMaxTok: 43254, presetRep: 6500, churn: true, turns: 70, trimOff: true },
   small40k3: { model: G3, risuMaxTok: 43254, presetRep: 6500, churn: true, turns: 70 },
+  // 12-16 응답에 리스 최대 컨텍스트가 적혀 있으면(실제 리스) Dusk가 그에 맞춰 한도를 낮춰, 리스가 먼저 자르지 않게
+  small40k4mc: { model: G4, risuMaxTok: 43254, presetRep: 6500, churn: true, turns: 70, mcInfo: true }, small40k3mc: { model: G3, risuMaxTok: 43254, presetRep: 6500, churn: true, turns: 70, mcInfo: true },
+  mid90k4mc: { model: G4, risuMaxTok: 20000, presetRep: 3000, turns: 60, mcInfo: true }, mid90k4: { model: G4, risuMaxTok: 20000, presetRep: 3000, turns: 60 },
   post161h: { model: "gemini-4-carbon", postCells: 30, turns: 12, postPlain: true, hoist: true }, post161hOff: { model: "gemini-4-carbon", postCells: 30, turns: 12, postPlain: true, hoist: true, fitOff: true },
   post161hOL: { model: "gemini-4-carbon", postCells: 30, turns: 12, postPlain: true, hoist: true, outlenOn: true },
     plug161: { model: "pluginmodel:::🧁 [GPT] 메인", g4: true, postCells: 30, turns: 12, postPlain: true }, plug161g: { model: "pluginmodel:::🧁 [GPT] gemini-4-carbon", g4: true, postCells: 30, turns: 12, postPlain: true },

@@ -5,7 +5,9 @@
 import { readInterop, hasAction, sendAction, waitAction } from "./plugins.js";
 
 export var R64_ID = "risu64", R64_ACTION = "obfuscate";
-export const R64_WAIT = { wait: 10000, retry: 25000 };
+// 12-16 신고 #231: 기록이 몰릴 때 10초+25초로도 모자라 원문이 보조 모델로 가서 기록이 거절됐다(난독화가 필요한 사람).
+//   이 길은 보조 모델 호출(기억 기록 등, 메인 응답과 따로 돎)에만 쓰이므로 길게 기다려도 메인 응답은 느려지지 않는다 → 30초 + 60초
+export const R64_WAIT = { wait: 30000, retry: 60000 };
 var CHECK_MS = 5000, BACKOFF_MS = 60000;
 var chain = Promise.resolve(), ready = { at: 0, ok: false }, offUntil = 0, worked = false;
 // 12-16 신고 #222~#224: 이미 잘 되던 Risu64가 한 번 늦으면 원문으로 보내고 60초 동안 원문만 보냈다 → 난독화된 요청과 원문 요청이 섞여 그 사이 캐시가 깨졌다
