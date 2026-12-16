@@ -2,6 +2,7 @@
 // 한 줄 = 한 기록. 깨진 줄은 그 줄만 버린다. 관계는 판단 대신 고르기형 '관찰'(태도·한 일)+본문 근거로 받고,
 // 감정 변화량은 코드가 정한다. 이 파일은 순수 함수만 둔다(시험하기 쉽게).
 
+import { cutSentence } from "./cleantext.js";
 import { IMPORTANCE_AXES, IMPORTANCE_SCALE, IMPORTANCE_RULE } from "./importance.js";
 
 // ── 프롬프트 (2.0.0 전면 개편) ──
@@ -330,7 +331,7 @@ export function fromStage1(lines, { known = [], source = "", openIds = null } = 
   const seen = new Set();
   for (const { tag, f } of lines) {
     if (tag === "scene" && !raw.scene) {
-      const sum = (f[0] ?? "").slice(0, 400);
+      const sum = cutSentence(f[0] ?? "", 400);   // 12-16 #230 문장 중간에서 자르지 않게
       if (sum) raw.scene = { sum, facts: [], place: (f[1] ?? "").slice(0, 80), when: (f[2] ?? "").slice(0, 80), who: [], changed: f[3] === undefined ? true : yes(f[3]) };
     } else if (tag === "who") {
       const name = canonName(f[0], known);
