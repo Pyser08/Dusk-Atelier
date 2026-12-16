@@ -39,10 +39,10 @@ test("기본 꺼짐, 켜면 저장하고 화면 권한을 묻는다, 꺼져 있�
   const api = { pluginStorage: { getItem: async (k) => store.get(k) ?? null, setItem: async (k, v) => { store.set(k, v); } }, requestPluginPermission: async (p) => { asked.push(p); return true; } };
   const fx = createCacheFx(api);
   assert.equal(await fx.load(), false);
-  assert.equal(fx.play({ pct: 99, warm: true }), null);
+  assert.equal(fx.play({ pct: 85, warm: true }), null);
   await fx.set(true);
   assert.equal(store.get(FX_KEY), "on"); assert.deepEqual(asked, ["mainDom"]);
-  assert.equal(fx.play({ pct: 99, warm: true }), "hit");
+  assert.equal(fx.play({ pct: 85, warm: true }), "hit");
 });
 
 test("반전: 91% 이상에서만, 깨짐 글씨에 점 둘·물음표가 늦게 붙고 반전 레전더리로", () => {
