@@ -113,10 +113,10 @@ export function nextCombo(combo, { pct, warm }) {
 }
 
 // 리스 화면에 붙이기. 켜져 있을 때만 화면 권한을 쓴다(⚡ 상자와 같은 mainDom).
-export const TWIST = 0.2;   // 91~99%에서 반전 확률(12-16 사용자: 20%). 100%(PERFECT)는 언제나 반전
+export const TWIST = 0.2, TWIST_AFTER = 0.1, SEEN_KEY = "dusk.ui.cacheFxTwist";   // 91~99% 반전 확률(12-16 사용자): 처음 20%, 한 번 본 뒤로는 10%. 100%(PERFECT)는 언제나 반전
 export function createCacheFx(api, { scheduler = globalThis, life = 3200, rand = Math.random } = {}) {
-  let on = false, combo = 0, timer = null, busy = false;
-  async function load() { try { const v = await api.pluginStorage.getItem(FX_KEY); on = v === "on"; } catch { on = false; } return on; }
+  let on = false, combo = 0, timer = null, busy = false, seen = false;
+  async function load() { try { const v = await api.pluginStorage.getItem(FX_KEY); on = v === "on"; } catch { on = false; } try { seen = (await api.pluginStorage.getItem(SEEN_KEY)) === "1"; } catch { seen = false; } return on; }
   async function set(v) { on = !!v; try { await api.pluginStorage.setItem(FX_KEY, on ? "on" : "off"); } catch { /* 저장만 실패 */ } if (on && typeof api.requestPluginPermission === "function") { try { await api.requestPluginPermission("mainDom"); } catch { /* 권한 없음 */ } } return on; }
   async function paint(html, ms = life) {
     if (!html || busy || typeof api.getRootDocument !== "function") return false;
@@ -141,7 +141,8 @@ export function createCacheFx(api, { scheduler = globalThis, life = 3200, rand =
     const r = nextCombo(combo, { pct, warm }); combo = r.combo;
     if (!on || !r.show) return null;
     const sub = r.show === "hit" ? `적중률 ${pct}%${cached > 0 ? ` · ${Number(cached).toLocaleString()} 토큰 캐시에서` : ""}` : `콤보 ${r.combo || ""}`.trim();
-    const twist = r.show === "hit" && (fxTier(pct) === 5 || (fxTier(pct) >= 4 && rand() < TWIST));
+    const twist = r.show === "hit" && (fxTier(pct) === 5 || (fxTier(pct) >= 4 && rand() < (seen ? TWIST_AFTER : TWIST)));
+    if (twist && !seen) { seen = true; Promise.resolve().then(() => api.pluginStorage.setItem(SEEN_KEY, "1")).catch(() => {}); }
     const html = r.show === "break" ? fxHtml({ broke: true, combo: 2 }) : fxHtml({ pct, combo, sub, twist });   // 움직임 줄이기는 FX_CSS의 media가 입자를 숨기고 글씨만 남긴다
     paint(html, twist ? life + 3600 : life);
     return twist ? "twist" : r.show;

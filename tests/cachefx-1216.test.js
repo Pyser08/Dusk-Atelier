@@ -54,12 +54,16 @@ test("반전: 91% 이상에서만, 깨짐 글씨에 점 둘·물음표가 늦게
   assert.doesNotMatch(fxHtml({ pct: 88, twist: true, rnd: seq() }), /dfx-sh|반<\/span>/);
 });
 
-test("반전 확률: 91~99%는 rand가 20% 밑일 때만, 100%는 언제나", async () => {
+test("반전 확률: 처음엔 20%, 한 번 뜬 뒤로는 10%, 100%는 언제나", async () => {
   const store = new Map([["dusk.ui.cacheFx", "on"]]);
-  const api = { pluginStorage: { getItem: async (k) => store.get(k) ?? null, setItem: async () => {} } };
+  const api = { pluginStorage: { getItem: async (k) => store.get(k) ?? null, setItem: async (k, x) => { store.set(k, x); } } };
   let v = 0.01; const fx = createCacheFx(api, { rand: () => v }); await fx.load();
   assert.equal(fx.play({ pct: 95, warm: true }), "twist");
   assert.equal(fx.play({ pct: 85, warm: true }), "hit");
-  v = 0.2; assert.equal(fx.play({ pct: 99, warm: true }), "hit");
+  await new Promise((r) => setTimeout(r, 0)); assert.equal(store.get("dusk.ui.cacheFxTwist"), "1");
+  v = 0.15; assert.equal(fx.play({ pct: 99, warm: true }), "hit");
+  const fresh = createCacheFx({ pluginStorage: { getItem: async (k) => (k === "dusk.ui.cacheFx" ? "on" : null), setItem: async () => {} } }, { rand: () => 0.15 }); await fresh.load();
+  assert.equal(fresh.play({ pct: 99, warm: true }), "twist");
+  const again = createCacheFx(api, { rand: () => 0.15 }); await again.load(); assert.equal(again.play({ pct: 99, warm: true }), "hit");
   v = 0.99; assert.equal(fx.play({ pct: 100, warm: true }), "twist");
 });
