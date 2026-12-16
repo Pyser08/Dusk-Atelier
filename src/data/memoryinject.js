@@ -22,7 +22,6 @@ import { plusOpts, storySection, contradictionsOf, plusOf } from "../engine/stor
 import { cleanForMemory, cleanForRecall, dropThinking, stripProviderTraces } from "../engine/cleantext.js";
 import { saidOnly } from "../engine/saidonly.js";
 import { logFailure, logEvent } from "./memlog.js";
-import { createHostToast } from "../ui/toast.js";
 import { extractMessageText, isUserMessage } from "../engine/chattext.js";
 import { buildBlock, insertBlock, injectVerdict, upsertLoreEntry, PLACEHOLDER } from "../engine/memoryinject.js";
 import { scaleBlock, wikiAware } from "../engine/memoryscale.js";
@@ -62,7 +61,6 @@ export function trimAll(list) {
   return ch ? out : list;
 }
 const isStory = (m) => m?.role === "system" && typeof m.content === "string" && m.content.startsWith(STORY_MARK);
-const hasStory = (list) => Array.isArray(list) && list.some(isStory);
 import { loadPrimaryUserName } from "./usernames.js";
 import { parseDay, annotateDates, annotateBlock } from "../engine/reldate.js";
 import { storyDateFromText } from "../engine/pot/cycle-tracking.js";
@@ -111,7 +109,7 @@ export function endsModel(list) {
   }
   return last === "model";
 }
-export function createMemoryInjector(api, { store, prep = null, storyNow = null, onRequest = null, embedder = null, rerank = null, composeWait = 12000, memoryHardWait = 90000, memoryRetries = 2, log = (...a) => console.log("[Dusk 기억]", ...a) } = {}) {
+export function createMemoryInjector(api, { store, prep = null, storyNow = null, onRequest = null, embedder = null, rerank = null, composeWait = 12000, log = (...a) => console.log("[Dusk 기억]", ...a) } = {}) {
   let last = null, mode = "none";
   const tailOpts = { log, onStuck: (key, tok) => logEvent({ kind: "info", area: "Gemini 캐시", title: `내 말 뒤에 매 턴 바뀌는 큰 글(약 ${tok.toLocaleString()}토큰)이 있어 Gemini 4 캐시가 매 턴 안 맞아요`, detail: { 고치기: "장기 기억 홈 옵션의 ‘Gemini 4: 내 말 뒤 바뀌는 글 앞으로’를 켜거나, 프리셋에서 그 로어북을 내 말 앞(깊이 1 이상)으로 옮겨 주세요", 채팅: key } }) };   // 11-30 RisuBard 모델 프리셋 Gemini 캐시 맞춤
   const makeTail = (f) => { const t = f(api, { ...tailOpts, onError: (e) => { if (t === gemTail) self.onTailError?.(e); } }); return t; }; let gemTail = makeTail(createGemTail);   // 12-13 캐싱 애드온이 켜지면 useTail로 갈아 끼운다(data/cacheslot.js)
@@ -395,34 +393,18 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       rawIn = messages;
       const cur = await current(); if (!cur) return messages;
       messages = await guardLore(messages, cur);   // 12-15 요청 정리 정규식이 잘라 낸 로어북 글 되돌리기
-      // 12-16 사용자 결정: 기억 없이는 메인 생성을 하지 않는다(예전 2.2.29: 12초 넘으면 기억 없이 보냄 → 장기 채팅에서 호칭·관계가 무너짐).
-      //   늦으면 끝날 때까지(최대 memoryHardWait) 기다리고, 실패·초과면 직전 기억 블록을 다시 쓰고, 그것도 없으면 요청을 비워 보내지 않는다.
-      //   끄기·아직 기억이 없는 새 채팅 등 '넣을 기억이 원래 없는' 경우는 그대로 보낸다
-      const job = Promise.resolve().then(() => compose(cur, { focus, wikiTail: tail })).catch((e) => ({ text: "", reason: "error", error: e }));
-      const until = (ms) => new Promise((r) => setTimeout(() => r({ reason: "timeout" }), ms));
-      let c = await Promise.race([job, until(composeWait)]);
-      if (c?.reason === "timeout") { log("기억 블록 만들기가 늦어 기다리는 중"); c = await Promise.race([job, until(Math.max(0, memoryHardWait - composeWait))]); }
+      // 2.2.29: 기억 블록 만들기가 오래 걸리면(저장소가 바쁨 등) 기다리지 않고 원래 요청을 보낸다 — 메인 요청이 안 나가 멈춘 듯 보이던 문제
+      let c = await Promise.race([compose(cur, { focus, wikiTail: tail }), new Promise((r) => setTimeout(() => r({ reason: "timeout" }), composeWait))]);
+      // 12-13 캐시: 늦은 턴에 기억 없이 보내면 잘라 둔 옛 대화까지 통째로 다시 들어가 그 턴과 다음 턴이 깨졌다 → 직전에 보낸 기억 블록을 다시 써서 자른 자리도 지킨다. 쓸 게 없으면 예전대로 옛 대화를 전부 보낸다
       { const lk = `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`;
-        if (c?.reason === "timeout" || c?.reason === "error") {
-          const g = reuseBlock(lk, cur.chat);
-          if (g) { log("기억 블록을 새로 못 만들어 직전 기억 블록을 다시 썼어요"); logEvent({ area: "기억 넣기", title: "기억 만들기가 늦거나 실패해 직전 기억 블록을 다시 썼어요" }); c = g; }
-          else if (vd !== "unsure") {   // 12-16 사용자 결정: 기억 없이 보내지 않고 오른쪽 위 알림을 띄운 채 기억 만들기를 다시 해 본다(보조 모델이 불릴 수 있음)
-            for (let k = 1; k <= memoryRetries && !c?.text; k++) {
-              notifyRetry(k);
-              c = await Promise.race([Promise.resolve().then(() => compose(cur, { focus, wikiTail: tail })).catch((e) => ({ text: "", reason: "error", error: e })), until(memoryHardWait)]);
-            }
-            if (c?.text) { keepBlock(lk, cur.chat, c); log("다시 해서 기억 블록을 넣었어요"); }
-            else if (c?.reason === "timeout" || c?.reason === "error") c = { ...c, block: true };   // 아래에서 줄거리라도 넣을 수 있으면 보내고, 없으면 막는다
-          }   // 본 대화인지 애매한 요청은 막지 않는다
-        }
+        if (c?.reason === "timeout") { const g = reuseBlock(lk, cur.chat); if (g) { c = g; log("기억 블록 만들기가 늦어 직전 기억 블록을 다시 썼어요"); logEvent({ area: "기억 넣기", title: "기억 만들기가 늦어 직전 기억 블록을 다시 썼어요" }); } else log("기억 블록 만들기가 늦어 이번 요청은 기억 없이 보냈어요"); }
         else if (c?.text) keepBlock(lk, cur.chat, c); else lastBlock.delete(lk);
         if (c?.text) { lastTrim.delete(lk); lastTrim.set(lk, { on: !!c.trim, inj: c.inj ?? {} }); cap30(lastTrim); } }
       try { Promise.resolve(onRequest?.()).catch(() => {}); } catch { /* 요청을 막지 않는다 */ }
       if (vd === "unsure") return c?.text ? insertBlock(messages, wikiAware(c.text, messages), c.position) : messages;   // 기록·한도·자르기는 건드리지 않는다
       if (!c?.text) { try { noteTrim({ on: c?.trim ? 1 : 0, msgs: cur.chat?.message?.length ?? 0, ...(Number.isFinite(c?.coveredAt) ? { covered: c.coveredAt } : {}), skip: String(c?.reason || "empty").slice(0, 30), ol: outLenNow() }); } catch { /* 진단만 */ }
         last = { at: Date.now(), injected: false, manifest: c?.manifest ?? null, reason: c?.reason ?? "", ...(c?.reason === "timeout" ? { stage: { ...stage } } : {}) };
-        if (c?.reason === "timeout" || c?.reason === "error") { const h = await heldOnly(messages, cur); if (h !== messages && (!c.block || hasStory(h))) return fitLast("track", h, cur); }
-        if (c?.block) return blockSend(c, messages);
+        if (c?.reason === "timeout") { const h = await heldOnly(messages, cur); if (h !== messages) return fitLast("track", h, cur); }
         return fitLast("track", SOLO_WHY.has(c?.reason) ? await trimSolo(messages, cur) : messages, cur); }
       // 12-09 옛 대화 자르기(설정 trimOld, 기본 켜짐): 대화 기록이 한도를 넘으면 최근 20%만 남기고 자르고 다시 넘을 때까지 경계 유지. 장기기억이 정리한 곳까지만
       let send = messages, dropped = 0, tinfo = { on: c.trim ? 1 : 0, msgs: cur.chat?.message?.length ?? 0, covered: c.coveredAt };
@@ -536,31 +518,6 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     g.turns.add(turn); return g.c;
   }
   // 12-14 기억을 끈 채팅의 자르기(engine/historytrim.js soloCut). 캐시 맞춤과 '옛 대화 자르기'가 켜져 있고, 하이파 같은 리스 요약 기억을 안 쓸 때만. 경계는 기억을 켠 때와 따로 둔다(#off)
-  // 기억을 넣지 못한 메인 요청은 보내지 않는다: 리스 훅은 전송을 취소할 수 없어(throw하면 그 훅만 건너뜀) 메시지를 비워 모델이 생성하지 못하게 한다
-  // 리스 화면 오른쪽 위 알림(본체를 안 바꿔도 되게 장기기억이 직접 띄운다). 테스트·다른 곳에서 globalThis.__duskHostToast를 주면 그걸 쓴다
-  let rootDoc = null, hostToast = null;
-  function cornerToast(o) {
-    Promise.resolve().then(async () => {
-      const show = globalThis.__duskHostToast; if (typeof show === "function") return show(o);
-      if (typeof api.getRootDocument !== "function") return false;
-      rootDoc ??= await api.getRootDocument(); if (!rootDoc) return false;
-      hostToast ??= createHostToast(() => rootDoc); return hostToast.show(o);
-    }).catch(() => {});
-  }
-  function notifyRetry(k) {
-    const text = `기억 넣기가 실패해 메인 모델을 재호출 중이에요 (${k}/${memoryRetries}). 기억을 만드느라 보조 모델도 호출될 수 있어요.`;
-    log(text);
-    cornerToast({ title: "기억 넣기 재시도", text, action: "기억이 들어가면 그대로 보내요", icon: "🧠", ms: memoryHardWait, compact: true });
-  }
-  function blockSend(c, messages) {
-    const why = c?.reason === "timeout" ? `기억 만들기가 ${Math.round(memoryHardWait / 1000)}초 안에 끝나지 않았어요` : `기억 만들기가 실패했어요: ${c?.error?.message ?? c?.error ?? ""}`;
-    log("기억을 넣지 못해 이번 요청을 보내지 않았어요 —", why);
-    last = { at: Date.now(), injected: false, manifest: null, reason: `막음: ${why}` };
-    logFailure({ area: "기억 넣기", title: "기억을 넣지 못해 이번 응답을 만들지 않았어요", error: c?.error ?? why, fallback: "다시 보내 주세요(토큰은 쓰지 않았어요)" });
-    try { self.onBlocked?.(why); } catch { /* 알림만 실패 */ }
-    cornerToast({ title: "기억 넣기 실패", text: `기억을 넣지 못해 이번 응답은 만들지 않았어요. 다시 보내 주세요. (${why})`, action: "눌러서 닫기", icon: "🧠", ms: 30e3, compact: true });
-    return [];
-  }
   const SOLO_WHY = new Set(["backend-off", "inject-off", "bot-off", "chat-off"]), soloSeen = new Map();
   async function trimSolo(messages, cur) {
     try {

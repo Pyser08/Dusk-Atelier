@@ -10,7 +10,7 @@ async function setup() {
   const kv = new Map(), chat = { id: "t", message: [] }, char = { chaId: "c", name: "봇", globalLore: [] }; let hang = false, rep = null;
   const api = { getDatabase: async () => ({ plugins: [] }), requestPluginPermission: async () => true, getFetchLogs: async () => [], pluginStorage: { getItem: async (k) => kv.get(k) ?? null, setItem: async (k, v) => void kv.set(k, v), removeItem: async (k) => void kv.delete(k) },
     getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => char, getChatFromIndex: async () => chat, addRisuReplacer: async (n, f) => { rep = f; } };
-  const store = createMemoryStore(api), inj = createMemoryInjector(api, { store, composeWait: 60, memoryHardWait: 120, memoryRetries: 1, storyNow: () => (hang && hang !== "once" ? new Promise(() => {}) : hang === "once" ? (hang = false, new Promise(() => {})) : null), log: () => {} }); await inj.start(); inj.setFinal(true);
+  const store = createMemoryStore(api), inj = createMemoryInjector(api, { store, composeWait: 60, storyNow: () => (hang ? new Promise(() => {}) : null), log: () => {} }); await inj.start(); inj.setFinal(true);
   await store.updateIndex((i) => { Object.assign(i.settings.inject, { trimOld: true, trimLimit: 8000 }); });
   const long = (k) => `응답 ${k}: ` + Array.from({ length: 60 }, (_, i) => `그녀는 ${k}번째 장면에서 ${i}번 고개를 끄덕였다.`).join(" ");
   let n = 0;
@@ -28,14 +28,14 @@ test("기억 만들기가 늦으면 직전 기억 블록을 다시 쓰고 자른
   const s = await setup(); let r; for (let i = 0; i < 14; i++) r = await s.turn(); assert.ok(r.cells < r.all, "먼저 잘려 있어야 함");
   const cut = r.all - r.cells, a = await s.turn({ slow: true }); assert.equal(a.all - a.cells, cut, "자른 자리 그대로"); assert.match(a.text, /단서 14을/); assert.ok(!a.text.includes("단서 15을")); assert.ok(a.text.includes("내 말 15"), "이번 말은 그대로");
   const b = await s.turn({ slow: true }); assert.equal(b.all - b.cells, cut);
-  const c = await s.turn({ slow: true }); assert.equal(c.cells, 0, "세 번째는 다시 쓸 블록이 없어 보내지 않는다(12-16 기억 없이 생성 안 함)"); assert.equal(c.text, "");
+  const c = await s.turn({ slow: true }); assert.equal(c.cells, c.all, "세 번째는 옛 대화를 전부 보낸다");
   const d = await s.turn(); assert.ok(d.cells < d.all); assert.match(d.text, /단서 18을/);
 });
-test("지난 대화를 고쳤거나 쓸 블록이 없으면 기억 없이 보내지 않는다(12-16 사용자 결정), 직접 끈 사람은 그대로", async () => {
-  const s = await setup(); const f = await s.turn({ slow: true }); assert.equal(f.cells, 0); for (let i = 0; i < 13; i++) await s.turn();
-  const r = await s.turn({ slow: true, edit: 4 }); assert.equal(r.cells, 0);
+test("지난 대화를 고쳤거나 쓸 블록이 없으면 옛 대화를 전부 보낸다(AI가 아무것도 못 보는 턴이 없다)", async () => {
+  const s = await setup(); const f = await s.turn({ slow: true }); assert.equal(f.cells, f.all); for (let i = 0; i < 13; i++) await s.turn();
+  const r = await s.turn({ slow: true, edit: 4 }); assert.equal(r.cells, r.all);
   await s.turn(); await s.store.updateIndex((i) => { i.settings.inject.on = false; }); const off = await s.turn(); assert.equal(off.cells, off.all, "직접 끈 사람은 그대로");
-  await s.store.updateIndex((i) => { i.settings.inject.on = true; }); const z = await s.turn({ slow: true }); assert.equal(z.cells, 0, "끄기 전 블록은 안 쓴다 → 보내지 않음");
+  await s.store.updateIndex((i) => { i.settings.inject.on = true; }); const z = await s.turn({ slow: true }); assert.equal(z.cells, z.all, "끄기 전 블록은 안 쓴다");
 });
 
 const chatOf = (n) => ({ message: Array.from({ length: n }, (_, i) => ({ role: i % 2 ? "char" : "user", chatId: "m" + i, data: `원문 ${i} 입니다 ` })) });
@@ -93,13 +93,4 @@ test("다시 쓸 블록이 없어도 줄거리가 있으면 잘라 둔 옛 대�
   assert.equal(a.all - a.cells, cut); assert.equal(b.all - b.cells, cut); assert.equal(c.all - c.cells, cut, "세 번째 늦은 턴도 자른 자리 그대로");
   assert.match(c.text, /\[Dusk Story So Far\]/); assert.ok(!c.text.includes("단서 18을"), "기억 블록은 없다");
   const e = await s.turn({ slow: true, edit: r.all - 2 }); assert.equal(e.all - e.cells, cut, "자른 뒤쪽 말을 고쳐도 경계는 그대로");
-});
-
-test("12-16 기억 만들기가 한 번 늦으면 알림을 띄우고 다시 만들어 넣는다", async () => {
-  const shown = []; globalThis.__duskHostToast = async (o) => { shown.push(o.text); return true; };
-  try {
-    const s = await setup(); const a = await s.turn({ slow: "once" });
-    assert.ok(a.cells > 0, "보냈다"); assert.match(a.text, /단서 1을/, "다시 만든 기억이 들어갔다");
-    assert.ok(shown.some((t) => t.includes("메인 모델을 재호출") && t.includes("보조 모델")), "오른쪽 위 알림");
-  } finally { delete globalThis.__duskHostToast; }
 });
