@@ -43,3 +43,10 @@ test("12-11 배치 검사: 대화 순서가 바뀌거나 원래 글이 빠지는
     assert.deepEqual(rows.orderBad ?? [], [], `${name}: 순서 ${(rows.orderBad ?? []).join(",")}`); assert.deepEqual(rows.lost ?? [], [], `${name}: 빠짐 ${(rows.lost ?? []).join(" | ")}`);
   }
 });
+
+test("12-16 리스가 안 자르고(최대 컨텍스트 큼) 기억 분석이 크게 밀려도, Dusk가 한도를 크게 넘기 전에 잘라 요청이 끝없이 커지지 않는다", async () => {
+  for (const n of ["sole4", "sole3"]) {
+    const rows = await quiet(() => run(SCENARIOS[n])), bad = rows.filter((r) => r.brk), max = Math.max(...rows.map((r) => r.allTok ?? 0));
+    assert.ok(max < 19000, `${n}: 요청 최대 ${max}`); assert.ok(bad.length <= 2, `${n}: 끊긴 턴 ${bad.length}`);
+  }
+});
