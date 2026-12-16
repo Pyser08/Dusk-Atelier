@@ -16,7 +16,7 @@ async function rig({ set = {}, chat: chatMore = {}, char = {}, fit = true } = {}
   const send = async (n, from, extra = []) => { chat.message = talk(n).map((x, i) => ({ ...x, ...(chat.off?.(i) ?? {}) }));
     const out = await api.rep([{ role: "system", content: "지침" }, ...extra, ...chat.message.slice(from).map((x) => ({ role: x.role === "user" ? "user" : "assistant", content: x.data, memo: x.chatId }))], "model");
     return out.map((x) => x.memo).filter((x) => /^m\d+$/.test(x ?? "")).map((x) => +x.slice(1)); };
-  return { send, chat };
+  return { send, chat, store };
 }
 const N = 41;   // 내 말로 끝남
 
@@ -55,4 +55,10 @@ test("soloCut: 남은 대화가 너무 적으면 다시 잡고, 두 턴은 남�
 test("이미 짧게 보내는 채팅은 더 줄이지 않고, 잘라도 말 10개는 남긴다", () => {
   const ms = talk(61), left = (w) => { const r = soloCut(ms, { first: 61 - w, seen: { turn: 30, first: 60 - w, moves: [true, true] } }); return r.until < 0 ? w : 61 - r.until - 1; };
   assert.equal(left(10), 10); assert.equal(left(16), 16, "1/3도 못 줄이면 그대로"); for (const w of [20, 30, 40]) { assert.ok(left(w) >= 10 && left(w) < w, `${w} → ${left(w)}`); }
+});
+test("12-16 기억 시작 턴 전인 채팅도 리스가 매 턴 자르면 Dusk가 대신 잘라 둔다(캐시 로그 #820~823)", async () => {
+  const { send, store } = await rig({ set: { on: true, fromTurn: 999 } }), first = [];
+  await store.updateFolder("c", "t", (f) => { f.cursor = { at: 1 }; });
+  for (let k = 0; k < 6; k++) first.push((await send(N + k * 2, 11 + k * 2))[0]);
+  const cut = first[2]; assert.ok(cut > 15, `잘림: ${first}`); assert.ok(first.slice(2, 5).every((x) => x === cut), "경계 유지: " + first);
 });

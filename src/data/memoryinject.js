@@ -552,7 +552,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     return preparing;
   }
   // 12-14 기억을 끈 채팅의 자르기(engine/historytrim.js soloCut). 캐시 맞춤과 '옛 대화 자르기'가 켜져 있고, 하이파 같은 리스 요약 기억을 안 쓸 때만. 경계는 기억을 켠 때와 따로 둔다(#off)
-  const SOLO_WHY = new Set(["backend-off", "inject-off", "bot-off", "chat-off"]), soloSeen = new Map();
+  const SOLO_WHY = new Set(["backend-off", "inject-off", "bot-off", "chat-off", "before-start-turn"])   // 12-16 캐시 로그 #820~823: 기억 시작 턴 전인 채팅도 리스가 매 턴 잘라 깨졌다 → 끈 채팅처럼 Dusk가 대신 자른다
+  , soloSeen = new Map();
   async function trimSolo(messages, cur) {
     try {
       if (gemTail.fitOn?.() === false || (await store.getIndex()).settings?.inject?.trimOld === false) return messages;
