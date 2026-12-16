@@ -37,7 +37,9 @@ function normalizeKnownNames(result, folder) {
     if (typeof n !== "string" || !n.trim() || n === "{{user}}") return n;
     if (memo.has(n)) return memo.get(n);
     let out = n;
-    if (!all.some((p) => key(p.name) === key(n) || p.own.some((a) => key(a) === key(n)))) {
+    const g = all.some((p) => key(p.name) === key(n)) ? null : givenOwner(n, all);
+    if (g) { out = g.name; moved.set(n, g.name); memo.set(n, out); return out; }   // 12-16 '호시노' = 타카나시 호시노(이름), 호시노 유이(성)보다 먼저
+    if (!all.some((p) => key(p.name) === key(n) || p.own.some((a) => key(a) === key(n) && !partOfOther(a, p, all)))) {
       for (const v of [n, ...nameForms(n)]) { const c = canonName(v, all); if (c && c !== "{{user}}" && all.some((p) => key(p.name) === key(c))) { out = c; moved.set(n, c); break; } }
     }
     memo.set(n, out); return out;
@@ -54,6 +56,18 @@ function normalizeKnownNames(result, folder) {
 }
 
 const key = (n) => String(n ?? "").toLowerCase().replace(/\s+/g, "");
+// 12-16 이름이 겹치는 두 인물(타카나시 호시노 / 호시노 유이): 띄어 쓴 이름의 마지막 조각(일본·서양식 이름)이 한 사람과만 맞으면 그 사람이다.
+//   성으로만 맞는 사람보다 앞선다. 예전에 한 사람만 있을 때 배운 별칭('호시노'→호시노 유이)이 다른 사람의 이름 조각이면 그 별칭은 안 쓴다.
+const parts = (name) => String(name ?? "").trim().split(/\s+/).filter(Boolean);
+function givenOwner(n, people) {
+  if (/\s/.test(String(n).trim())) return null;
+  const hit = people.filter((p) => { const ps = parts(p.name); return ps.length > 1 && key(ps.at(-1)) === key(n); });
+  if (hit.length !== 1) return null;
+  const firstToo = people.some((p) => p !== hit[0] && parts(p.name).length > 1 && key(parts(p.name)[0]) === key(n));
+  const aliasElse = people.some((p) => p !== hit[0] && (p.own ?? []).some((a) => key(a) === key(n)) && !firstToo);
+  return aliasElse ? null : hit[0];
+}
+export const partOfOther = (alias, p, people) => people.some((q) => q !== p && q.name !== p.name && parts(q.name).length > 1 && parts(q.name).some((x) => key(x) === key(alias)));
 const rid = (p) => p + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 export function findPersonKey(folder, name) {
@@ -162,7 +176,7 @@ export function knownPeople(folder, limit = 30, text = "") {
   const named = (p) => !!t && [p.name, ...(p.aliases ?? []), ...String(p.name ?? "").split(/\s+/).filter((x) => x.length >= 2)].some((n) => n && t.includes(String(n).toLowerCase().replace(/\s+/g, "")));
   return Object.values(folder.people).filter((p) => (p.records ?? []).some((r) => !r.orphan))
     .map((p) => ({ p, s: (named(p) ? 1e9 : 0) + lastAt(p) })).sort((a, b) => b.s - a.s).slice(0, limit).map((x) => x.p)
-    .map((p) => { const st = currentState(p); return { name: p.name, aliases: p.aliases ?? [], last: [...p.records].reverse().find((r) => !r.orphan && !r.side)?.act ?? "", ...(st ? { state: st.v } : {}), ...(attrsForPrompt(p).length ? { attrs: attrsForPrompt(p) } : {}) }; });
+    .map((p) => { const st = currentState(p); return { name: p.name, aliases: (p.aliases ?? []).filter((a) => key(a) === key(parts(p.name).at(-1)) || !partOfOther(a, p, Object.values(folder.people ?? {}))), last: [...p.records].reverse().find((r) => !r.orphan && !r.side)?.act ?? "", ...(st ? { state: st.v } : {}), ...(attrsForPrompt(p).length ? { attrs: attrsForPrompt(p) } : {}) }; });
 }
 export const emoStateFor = emoForPrompt;
 export { gradeRank };

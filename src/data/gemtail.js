@@ -17,7 +17,7 @@ export const isGeminiName = (m) => { const s = String(m ?? ""); return (/gemini/
 import { fitGemini, tagged, readLogs, needleOf, wikiStay, withDuskSent, addLayout, msgModelOf, PROVIDER_PLUGIN_RE } from "../engine/gemtail.js";
 import { keepSent, recordSent, sentFromJSON } from "../engine/keepsent.js";   // 12-01 태그 무관한 보낸 글 유지(태그 목록식 선택지 옮기기는 없앰)
 import { createAutoFit, autoFit as runAutoFit, autoFitToJSON, autoFitFromJSON } from "../engine/autofit.js";   // 12-15 자동 맞춤(시험)
-import { appendLedger, staticKey, createLedger, isGen4, ledgerToJSON, ledgerFromJSON, tailCut, lastSegBreak } from "../engine/appendledger.js";
+import { appendLedger, staticKey, createLedger, isGen4, ledgerToJSON, ledgerFromJSON, tailCut, lastSegBreak, learnPostAll } from "../engine/appendledger.js";
 import { moveDrift, createDrift, driftToJSON, driftFromJSON, chatHead } from "./driftstatic.js";
 // 표식(chatId) 없는 대화 말만 모아 둔다(표식 있는 말은 이미 대화로 걸러짐) — 대화 원문 첫머리
 const chatHeadsOf = (chat) => { const l = Array.isArray(chat?.message) ? chat.message : []; const out = new Set(); for (const m of l) if (!(typeof m?.chatId === "string" && m.chatId)) { const h = chatHead(m?.data); if (h.length >= 8) out.add(h); } return out; };
@@ -382,7 +382,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
           Object.defineProperty(out, "detail", { enumerable: false, value: (vd) => ({ N, shape: shapeDetail(P, N), text: textDetail(a, p, vd !== "gen4sys" && (vd === "hoist" || /(^|\.)(openrouter\.ai|githubcopilot\.com)$/i.test(r.info?.host ?? ""))) }) }); }   // 12-13 캐시를 깬 원인(부를 때만 계산)
         // 12-16 작은 꼬리 깨짐 배우기: 이번 턴 캐시가 거의 없고(5분 안·첫 두 요청 아님) 직전 요청의 마지막 칸이 끝만 줄었으면 이 채팅은 작은 꼬리도 다시 넣는다(appendledger postAll)
         if (st.ledger && !st.ledger.postAll && before && st.n >= 3 && Number.isFinite(r.cached) && r.cached / r.input < 0.5 && !(st.prevSentAt && sentAt - st.prevSentAt > 5 * 60e3)) {
-          try { const cut = lastSegBreak(before.p, p) || tailCut(textDetail(before.p, p)); if (cut) { st.ledger.postAll = true; persist(st, key); log(`지난 요청 마지막 칸(내 말 뒤 글·끝 프리필 ${cut}자)이 바뀌어 캐시가 깨져서, 이 채팅은 그 글도 보낸 그대로 다시 넣어요`, key); } } catch { /* 판정 실패는 넘김 */ }
+          try { const cut = lastSegBreak(before.p, p) || tailCut(textDetail(before.p, p)); if (cut && learnPostAll(st.ledger)) { persist(st, key); log(`지난 요청 마지막 칸(내 말 뒤 글·끝 프리필 ${cut}자)이 바뀌어 캐시가 깨져서, 이 채팅은 그 글도 보낸 그대로 다시 넣어요`, key); } } catch { /* 판정 실패는 넘김 */ }
         }
         out.older = past.slice(0, -1).map((h) => ({ ago: sentAt - h.at, d: diffParsed(h.p, p) })).filter((x) => x.d).map((x) => ({ ago: x.ago, ratio: x.d.ratio, tokRatio: x.d.tokRatio }));
         if (p && hist.at(-1)?.at !== sentAt) { hist.push({ at: sentAt, p, provider: r.info?.provider ?? "" }); if (hist.length > 4) hist.shift(); }

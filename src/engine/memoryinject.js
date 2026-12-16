@@ -87,10 +87,15 @@ export function pastScenes(older, recentText, capTokens, { max = 2 } = {}) {
   return { lines: out.map((x) => x.t), tokens: used };
 }
 
+// 12-16 문의(기억 1만여 개인데 7개만 들어감): 인물당 핵심 기억 5개·의미 기억 16개/700토큰이 예산과 따로 고정이라, 예산을 키워도 늘지 않았다.
+// 기본값(목표 2,000·상한 8,000)에서는 예전과 같고, 키우면 같이 는다(인물당 최대 15개 · 의미 기억 최대 8,000토큰·80개)
+export const perPersonOf = (target) => Math.max(5, Math.min(15, 5 + Math.floor((Number(target) - 2000) / 3000)));
+export const recallCapOf = (cap) => Math.min(8000, 700 + Math.max(0, Math.round((Number(cap) - 8000) * 0.1)));
+export const recallMaxOf = (capR) => Math.min(80, 16 + Math.max(0, Math.floor((capR - 700) / 50)));
 // ctx: {messageCount, recentText, settings:{targetTokens,capTokens,sceneTokens,recentSkip}}
 export function buildBlock(folder, { messageCount = 0, recentText = "", settings = {}, messages = null, focus = null, storyNow = "", sem = null, semMin = 0.32, dateAt = null } = {}) {
   const target = settings.targetTokens ?? 2000, cap = settings.capTokens ?? 8000, sceneCap = settings.sceneTokens ?? 300, skip = settings.recentSkip ?? 8;
-  const manifest = { included: [], excluded: [], tokens: 0, recordIds: [], trimmedIds: [] }, plus = settings.plus !== false;
+  const manifest = { included: [], excluded: [], tokens: 0, recordIds: [], trimmedIds: [] }, plus = settings.plus !== false, perPerson = perPersonOf(target);
   const scopeAllow = (a, b) => pairAllowed(folder, a, b, settings.romance);   // 연애 범위(기본 BL 끔): 막힌 쌍은 끌림·썸 줄을 빼고 보낸다
   const human = plus && settings.human !== false, cool = settings.cool !== false;   // v1.8.3 사람다운 기억(관계 진도·재등장·이전·흐려짐·호칭·추억) · 감정 식기
   const scenes = (folder.scenes ?? []).filter((s) => !s.orphan);
@@ -147,9 +152,9 @@ export function buildBlock(folder, { messageCount = 0, recentText = "", settings
     const age = (r) => r.at == null ? 50 : Math.max(0, messageCount - (plus ? lastTouch(r) : r.at));
     const recs = (p.records ?? []).filter((r) => injectable(r) && (r.at == null || r.at < messageCount - skip) && !(p.digest && !p.digestStale && r.digested && (r.g === "D" || r.g === "C")) && !(plus && forgotten(r, messageCount, 150)));
     const scored = recs.map((r) => ({ r, s: (GRADE_WEIGHT[r.g] ?? 1) * Math.pow(0.97, age(r)) * (plus ? strength(r) : 1) * (plus ? keyBoost(keyHits(r, folder, recent)) * semBoost(sem?.get(r.id), semMin) : 1) + (r.pin ? 50 : 0) })).sort((a, b) => b.s - a.s);
-    const top = scored.slice(0, 5);
+    const top = scored.slice(0, perPerson);
     if (plus && sem) {  // 의미가 아주 비슷한 기록은 등급이 낮아도 자리를 얻는다(인물당 최대 2개, 고정 기록은 밀어내지 않음)
-      const rescue = scored.slice(5).filter((x) => (sem.get(x.r.id) ?? 0) >= semMin + 0.15).sort((a, b) => sem.get(b.r.id) - sem.get(a.r.id)).slice(0, 2);
+      const rescue = scored.slice(perPerson).filter((x) => (sem.get(x.r.id) ?? 0) >= semMin + 0.15).sort((a, b) => sem.get(b.r.id) - sem.get(a.r.id)).slice(0, 2);
       for (const x of rescue) { let i = top.length - 1; while (i >= 0 && top[i].r.pin) i--; if (i < 0) break; top.splice(i, 1, x); top.sort((a, b) => b.s - a.s); }
     }
     const dg = p.digest && !p.digestStale ? p.digest : "";  // 재요약 대기 중인 digest는 넣지 않음
@@ -194,8 +199,8 @@ export function buildBlock(folder, { messageCount = 0, recentText = "", settings
     const qWords = wordSet(recentText), kw = settings.recallKeyword ?? 0.04;   // 2.2.2: 의미 점수에 낱말 일치를 조금 더한다(이름·장소·물건은 낱말이 더 정확)
     if (kw > 0 && qWords.size) for (const x of rows) { let hit = 0; for (const w of wordSet(x.r.act)) if (w.length >= 2 && qWords.has(w)) hit++; x.v += kw * Math.min(3, hit); }
     rows.sort((a, b) => b.v - a.v);
-    const capR = settings.recallTokens ?? 700, keep = []; let n = estimateTokens(RECALL_TITLE);
-    for (const x of rows) { const t = `- ${dateOf(x.r)}${x.p.name}: ${oneLine(x.r.act)}`, k = estimateTokens(t); if (n + k > capR || used + n + k + 4 > cap) continue; keep.push({ t, at: x.r.at ?? 0, id: x.r.id }); n += k; if (keep.length >= (settings.recallMax ?? 16)) break; }
+    const capR = settings.recallTokens ?? recallCapOf(cap), keep = []; let n = estimateTokens(RECALL_TITLE);
+    for (const x of rows) { const t = `- ${dateOf(x.r)}${x.p.name}: ${oneLine(x.r.act)}`, k = estimateTokens(t); if (n + k > capR || used + n + k + 4 > cap) continue; keep.push({ t, at: x.r.at ?? 0, id: x.r.id }); n += k; if (keep.length >= (settings.recallMax ?? recallMaxOf(capR))) break; }
     if (keep.length) { keep.sort((a, b) => a.at - b.at); lines.push(RECALL_TITLE, ...keep.map((x) => x.t)); used += n; manifest.included.push({ kind: "recall", tokens: n, count: keep.length }); manifest.recordIds.push(...keep.map((x) => x.id)); }
   }
   if (plus) {  // v1.6.2: 열린 항목 · 관계 변화량 · 지식 경계 · 원문 발췌. 각각 자기 예산 안에서 줄 단위로, 전체 상한을 넘으면 통째로 뺀다.
