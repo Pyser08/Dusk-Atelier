@@ -1,3 +1,9 @@
+## [v2.4.63 · 장기기억 1.4.40 · 캐싱 0.2.7] 12-17 #253·#255 OOC·{{char}}·빈 기록, #249·#254 플러그인 경로 자동 맞춤 끔
+- engine/ooc.js dropOoc: 기억 읽는 사본(memoryrunner clean, recorder run)에서만. settings.skipOoc(기본 켬). 표시 없는 상담은 OOC_RULE 한 줄에만 기댐. 리수폿이 따로 읽는 경로는 안 걸림.
+- canonName: {{char}}·char → "". recorder oneshot: isNoneReply면 none(전엔 single tries 1이라 실패).
+- gemtail afOn: msgModelOf(chat).plugin이면 끔. 근거 허브 1.4.38+0.2.5 plugin 이어질 턴 29 중 22 깨짐 vs 1.4.38 7 중 0. 원인 추정 — 배포 뒤 허브 plugin 줄로 확인.
+- [ ] #254 표시: Dusk 23%·$0.59 vs OpenRouter 실제 $0.293(가격표로 거꾸로 계산하면 캐시 약 11만). 입력이 유미 토큰세이버 전 숫자일 가능성 — 유미 쪽 값 확인 필요.
+
 ## [v2.4.62 · 장기기억 1.4.39 외] 12-17 #248·#251 리스바드 메모리 칸, #252 검열 대체 모델
 - api.bardWiki 있으면 __duskNoMemorySlot: wikiRisuMode(memory→submodel), runai mode0도. 실기기 확인 없음.
 - runAI: settings.censorFallback({mode,staticModel})이면 refusalText·blockedError 때 한 번 더(__duskCensorFallbackNote 30분 1회 알림). 리수폿 Writer(llm-client)·erosync에는 아직 없음.
