@@ -81,7 +81,7 @@ const INNER = [
   ...["home", "settings", "adv"].map((k) => ({ tab: "memory", id: `memory/memory@pot:${k}`, label: `인물 위키 설정 · ${k}`, set: (k) => { __app.ctx.state.mem = { ...(__app.ctx.state.mem ?? {}), page: "pot", potTab: k }; }, arg: k, noSub: true })),
   ...["detail", "bots", "skills", "me", "erosync"].map((p) => ({ tab: "memory", id: `memory/memory@${p}`, label: `장기 기억 · ${p}`, set: (p) => { __app.ctx.state.mem = { ...(__app.ctx.state.mem ?? {}), page: p, potTab: undefined }; }, arg: p })),
 ];
-const NEW_SCREENS = ["uikit", "settings2"];   // 리뉴얼로 새로 만든 화면은 '지금 화면' 기록에서 뺀다
+const NEW_SCREENS = ["uikit", "settings2", "home2"];   // 리뉴얼로 새로 만든 화면은 '지금 화면' 기록에서 뺀다
 const tabs0 = (await page.evaluate(() => (__app.ctx.tabs ?? []).map((t) => ({ id: t.id, label: t.label, section: t.section ?? "" })))).filter((t) => !NEW_SCREENS.includes(t.id));
 const tabs = tabs0.flatMap((t) => [t, ...INNER.filter((x) => x.tab === t.id).map((x) => ({ ...t, inner: x }))]);
 const SUB = "[role=tab], .rb-prov > .rb-seg button";

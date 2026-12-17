@@ -114,6 +114,12 @@ export var TABS = [
     desc: "UI 리뉴얼 2단계 새 설정 화면(개발자 모드). 진짜 설정을 바꿔요.",
     card: "새 설정 화면 미리 쓰기 (개발자 모드).",
     help: ["장기 기억 전체 설정을 새 화면으로 옮겼어요. 옛 설정 화면과 같은 값을 바꿔요."]
+  },
+  {
+    id: "home2", label: "새 홈", icon: "home", group: "more", section: "work", dev: true,
+    desc: "UI 리뉴얼 새 홈 화면(개발자 모드). 옮기는 중이에요.",
+    card: "새 홈 미리 쓰기 (개발자 모드).",
+    help: ["옛 홈의 요소를 차례로 옮기는 중이에요(HandOff/ui-elements/home.md)."]
   }
 ];
 export var BASE_IDS = TABS.filter((t) => t.group === "base").map((t) => t.id);

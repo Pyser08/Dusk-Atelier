@@ -1,0 +1,115 @@
+/** @jsxRuntime automatic */
+// 새 홈(UI 리뉴얼). 정보·동작은 src/ui/homedata.js(옛 홈과 같이 씀), 팝업은 옛 창을 그대로 연다(actions).
+// 옮긴 차례는 HandOff/ui-elements/home.md. 지금: 1차(머리·바로가기·숫자·최근 기록·이어서 하기·발).
+import { useEffect, useState } from "react";
+import { Brain, Bug, ChevronRight, CircleHelp, History, Layers, Network, Upload, Wrench } from "lucide-react";
+import { Badge, Button, Card, EmptyState, MagicCard, NumberTicker, Skeleton, Switch, cn } from "../../../../ui-kit/index.js";
+
+const TONE = { on: "ok", prep: "accent", off: "neutral", err: "bad" };
+const TONE_LABEL = { on: "사용 중", prep: "준비", off: "꺼짐", err: "멈춤" };
+
+function Tile({ icon, title, desc, onClick, id, wide }) {
+  return (
+    <button type="button" id={id} onClick={onClick}
+      className={cn("dk-press dk-glass group flex items-center gap-3 rounded-lg border border-line p-4 text-left shadow-card hover:border-faint/40", wide && "sm:col-span-2")}>
+      <span className="grid size-11 shrink-0 place-items-center rounded-md bg-gradient-to-br from-glow-1/25 via-glow-2/20 to-glow-3/25 ring-1 ring-inset ring-white/10 [&_svg]:size-5">{icon}</span>
+      <span className="min-w-0 flex-1"><b className="block text-[15px] font-bold">{title}</b><span className="block text-xs text-sub">{desc}</span></span>
+      <ChevronRight className="size-4 shrink-0 text-faint transition-transform duration-150 group-hover:translate-x-0.5" />
+    </button>
+  );
+}
+function Num({ label, value }) {
+  return (
+    <MagicCard className="h-full"><div className="flex h-full flex-col justify-between gap-1 p-4">
+      <NumberTicker value={value} className="text-[32px] leading-none font-extrabold tracking-[-0.04em]" />
+      <span className="text-sm text-sub">{label}</span>
+    </div></MagicCard>
+  );
+}
+const Head = ({ children, right }) => <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-base font-bold">{children}</h2>{right}</div>;
+
+export function Home({ ctx, act }) {
+  const [d, setD] = useState(null), [allOn, setAllOn] = useState(null);
+  const load = () => act.data().then((x) => { setD(x); setAllOn(x.globalOn); });
+  useEffect(() => { load(); }, []);
+
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 md:p-8">
+      {/* 머리: 지금 열린 채팅 + 장기 기억 상태 */}
+      <header className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm text-sub">지금 열린 채팅</p>
+            {d ? <h1 className="truncate text-xl font-extrabold tracking-[-0.03em]">{d.title}</h1> : <Skeleton className="mt-1 h-8 w-60" />}
+          </div>
+          <Button variant="secondary" size="sm" id="rb-home-edit" disabled title="2·5차에서 옮겨요">홈 꾸미기</Button>
+        </div>
+        <Card role="button" tabIndex={0} aria-label="장기 기억 상태" onClick={(e) => { if (!e.target.closest("button,[role=switch]")) ctx.go("memory"); }}
+          onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button,[role=switch]")) { e.preventDefault(); ctx.go("memory"); } }}
+          className="flex cursor-pointer flex-wrap items-center gap-3 p-4 hover:border-faint/40">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full dk-dusk text-white"><Brain className="size-5" /></span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2"><b className="text-sm">장기 기억</b>{d ? <Badge tone={TONE[d.status.kind]}>{TONE_LABEL[d.status.kind]}</Badge> : null}</div>
+            {d ? <p className="text-sm text-sub">{d.status.text}</p> : <Skeleton className="mt-1 h-4 w-72" />}
+          </div>
+          {allOn !== null && allOn !== undefined ? (
+            <div className="flex flex-col items-end gap-1 max-sm:w-full max-sm:items-start">
+              <label className="flex items-center gap-2 text-sm">모든 채팅<Switch checked={allOn} aria-label="장기 기억 (모든 채팅)"
+                onCheckedChange={async (v) => { setAllOn(v); const ok = await act.setAll(d.s, v); if (!ok) setAllOn(!v); load(); }} /></label>
+              <small className="max-w-72 text-xs text-faint sm:text-right">{allOn ? act.hint.on : act.hint.off}</small>
+            </div>
+          ) : null}
+        </Card>
+      </header>
+
+      {/* 바로가기 */}
+      <section aria-label="바로가기" className="grid gap-3 sm:grid-cols-2">
+        <Tile id="rb-home-import" icon={<Upload />} title="가져오기" desc="봇·모듈·파일 가져오기" onClick={() => ctx.legacy.open()} />
+        <Tile id="rb-home-memory" icon={<Brain />} title="기억" desc="장기 기억·기억 카드·코코아" onClick={() => ctx.go("memory-home")} />
+        {act.manageLive ? <Tile id="rb-home-manage" icon={<Layers />} title="관리" desc="캐릭터·모듈·플러그인" onClick={() => ctx.go("manage-home")} /> : null}
+        <Tile id="rb-home-work" icon={<Wrench />} title="작업실" desc="프로바이더·AI 봇 제작·도구" onClick={() => ctx.go("work-home")} />
+        <Tile id="rb-home-bug" wide icon={<Bug />} title="버그 신고 · 기능 건의" desc="문제나 바라는 기능을 바로 알려 주세요 · 보낼 내용은 먼저 보여 드려요" onClick={() => act.bug()} />
+      </section>
+
+      {/* 숫자(열린 채팅이 있을 때만) */}
+      {d?.nums ? (
+        <section aria-label="이 채팅 숫자" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Num label="저장된 기억" value={d.nums.n1} /><Num label="이번에 넣음" value={d.nums.n2} /><Num label="인물" value={d.nums.n3} /><Num label="확인할 것" value={d.nums.n4} />
+        </section>
+      ) : null}
+
+      <div className="grid gap-3 md:grid-cols-5">
+        {/* 최근 기록 */}
+        <Card className="p-4 md:col-span-3" aria-label="최근 기록">
+          <Head right={d?.recent.length ? <Button size="sm" variant="ghost" id="rb-home-recall" onClick={() => act.openWiki(d, "")}>전체 보기</Button> : null}>최근 기록</Head>
+          {!d ? <div className="flex flex-col gap-2"><Skeleton className="h-4 w-4/5" /><Skeleton className="h-4 w-3/5" /></div>
+            : d.recent.length ? (
+              <ul className="flex flex-col">{d.recent.map((r, i) => (
+                <li key={i} className="flex items-baseline gap-2 border-t border-line py-2 first:border-t-0 first:pt-0">
+                  <i className="size-1.5 shrink-0 translate-y-[-2px] rounded-full bg-glow-2 shadow-[0_0_8px_var(--d-glow-2)]" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 text-sm"><b>{r.who}</b> <span className="text-sub">{r.act}</span></span>
+                  <small className="shrink-0 text-xs tabular-nums text-faint">{act.hhmm(r.ms)}</small>
+                </li>))}
+              </ul>
+            ) : <EmptyState title="아직 기록이 없어요" desc="채팅을 이어 가면 여기에 쌓여요." />}
+        </Card>
+        {/* 이어서 하기 */}
+        <Card className="p-4 md:col-span-2" aria-label="이어서 하기">
+          <Head>이어서 하기</Head>
+          <div className="flex flex-wrap gap-2">
+            {(d?.whoRecent ?? []).map((n) => <Button key={n} size="sm" onClick={() => act.openWiki(d, n)}>{n} 인물 위키</Button>)}
+            {d?.canAnalyze ? <Button size="sm" id="rb-home-analyze" onClick={() => act.openMemHome()}>지난 대화 분석</Button> : null}
+            <Button size="sm" id="rb-home-import2" onClick={() => ctx.legacy.open()}>봇·모듈 가져오기</Button>
+            {act.provider ? <Button size="sm" variant="ghost" id="rb-home-prov" onClick={() => ctx.go("provider")}><Network />AI 연결·캐시 설정</Button> : null}
+          </div>
+        </Card>
+      </div>
+
+      {/* 발 */}
+      <footer className="flex flex-wrap justify-center gap-2">
+        <Button size="sm" variant="ghost" id="rb-home-tour" onClick={() => act.tour()}><CircleHelp />처음 둘러보기</Button>
+        <Button size="sm" variant="ghost" onClick={() => act.changelog()}><History />v{ctx.version} · 새로 바뀐 점</Button>
+      </footer>
+    </div>
+  );
+}

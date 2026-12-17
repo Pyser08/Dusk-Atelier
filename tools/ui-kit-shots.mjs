@@ -69,6 +69,20 @@ for (const [tag, vp] of [["pc", { width: 1280, height: 900 }], ["phone", { width
     const small = await page.evaluate(() => { const h = [...document.querySelectorAll("*")].find((e) => e.shadowRoot?.querySelector(".dk-root")); return [...h.shadowRoot.querySelectorAll("button:not([role=tab]):not([data-slot=help])")].filter((b) => b.offsetParent && !b.closest("[data-sonner-toaster]")).map((b) => { const r = b.getBoundingClientRect(), be = getComputedStyle(b, "::before"), ext = be.content !== "none" && be.position === "absolute" ? -2 * parseFloat(be.top || 0) : 0; return { ext, t: (b.getAttribute("aria-label") || b.textContent).trim().slice(0, 12), w: Math.round(r.width), h: Math.round(r.height + ext) }; }).filter((x) => x.h < 40 || x.w < 40); });
     ok(`[${tag}] 폰에서 버튼 누르는 면 40px 이상 (${JSON.stringify(small).slice(0, 160)})`, small.length === 0);
   }
+  // 새 홈(1차): 옛 홈과 같은 제목·상태 글·숫자·최근 기록인지, '모든 채팅' 스위치가 진짜로 저장되는지
+  await page.evaluate(() => __app.ctx.go("home")); await page.waitForTimeout(1500);
+  const oldHome = await page.evaluate(() => ({ title: document.querySelector(".rb-hhead h1")?.innerText.trim(), status: document.querySelector(".rb-hstat-memory")?.innerText.split("\n").map((s) => s.trim()).filter(Boolean).find((s) => s.startsWith("마지막") || s.includes("꺼져") || s.includes("채팅을 열면")), nums: [...document.querySelectorAll(".rb-hnum b")].map((b) => b.textContent), rec: [...document.querySelectorAll(".rb-hrec b")].map((b) => b.textContent) }));
+  await page.evaluate(() => __app.ctx.go("home2")); await page.waitForTimeout(2200);
+  const newHome = await page.evaluate(() => { const r = document.querySelector("[data-dusk-kit]").shadowRoot; return { title: r.querySelector("h1")?.innerText.trim(), text: r.textContent, rec: [...r.querySelectorAll("[aria-label='최근 기록'] li b")].map((b) => b.textContent) }; });
+  ok(`[${tag}] 새 홈: 제목이 옛 홈과 같음 (${oldHome.title})`, !!oldHome.title && newHome.title === oldHome.title);
+  ok(`[${tag}] 새 홈: 기억 상태 글이 같음`, !!oldHome.status && newHome.text.includes(oldHome.status));
+  ok(`[${tag}] 새 홈: 숫자 4개가 같음 (${oldHome.nums})`, oldHome.nums.length === 4 && oldHome.nums.every((n) => newHome.text.includes(n)));
+  ok(`[${tag}] 새 홈: 최근 기록 사람 순서가 같음`, JSON.stringify(newHome.rec) === JSON.stringify(oldHome.rec));
+  await page.getByRole("switch", { name: "장기 기억 (모든 채팅)" }).click(); await page.waitForTimeout(900);
+  const allOff = await page.evaluate(async () => { const i = await __app.ctx.memory.store.getIndex(); return JSON.stringify(i.settings).length > 0 && (await __app.ctx.memory.switches.state((await __app.ctx.memory.switches.currentChat()).chaId)).memory.on; });
+  ok(`[${tag}] 새 홈: '모든 채팅' 끄면 이 채팅 기억도 꺼짐`, allOff === false);
+  await shot("home2");
+  await page.getByRole("switch", { name: "장기 기억 (모든 채팅)" }).click(); await page.waitForTimeout(900);
   // 2단계 새 설정 화면: 진짜 저장소에 옛 화면과 같은 값으로 저장되는지
   await page.evaluate(() => __app.ctx.go("settings2")); await page.waitForTimeout(1200);
   await page.getByRole("button", { name: /기억·기록/ }).click(); await page.waitForTimeout(300);
