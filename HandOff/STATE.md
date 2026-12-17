@@ -1,3 +1,7 @@
+## [v2.4.60 · 장기기억 1.4.37 · 캐싱 0.2.4 · 프로바이더 0.2.16] 12-17 #240 리스 모델 칸
+- flowsettings '리스 보조 모델' 아래 RISU_SLOTS 고르기 → settings.model(분석 모델과 같은 값). merge.js는 .ts를 끌어와 시험이 깨져서 import 안 함.
+- modelhub pickForDusk·setRisuSlotSource(memory.js가 wikiRisuMode로 연결): 루네 'dusk' 모델이 리스 쓰기일 때 그 칸으로. 화면 미확인.
+
 ## [오토 스크롤 0.3.0] 12-17 떠 있는 버튼(#238)
 - runner.js float/floatPos·setFloat: 켜 두면 body에 fixed ▼(x-dusk-as=float), 누르면 start(null)=채팅 목록 전체 기준(목록 position relative 잠깐), 도는 동안 숨김. SafeElement는 x- 속성만 → aria-label 안 씀.
 - 저장 키 float·floatPos. 실기기 미확인.

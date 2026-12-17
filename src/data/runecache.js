@@ -3,12 +3,12 @@ import { dropReasoningKeep } from "../engine/cleantext.js";
 // 사용자 설정으로 못 고치는 경우(판정 '버그')만 Dusk 허브에 버그 신고를 자동으로 보낸다(12시간에 한 번, 같은 응답 한 번, 대화 글 없이).
 import { cacheFacts, runeCacheMessages, parseRuneCache, reportBody, canAutoReport } from "../engine/runecache.js";
 import { runAITask } from "../engine/runai.js";
-import { pickForStage } from "./modelhub.js";
+import { pickForDusk } from "./modelhub.js";
 const LAST_KEY = "dusk.rune.cacheReport";
 export function createRuneCacheDiag(api, { getHub = () => null, log = () => {}, now = () => Date.now(), run = runAITask } = {}) {
   async function pick() {
     let m = "submodel"; try { const v = await api.pluginStorage?.getItem?.("dusk.rune.model"); if (["submodel", "model", "dusk"].includes(v)) m = v; } catch { /* 기본 */ }
-    return m === "dusk" ? pickForStage(api, "director") : { mode: m, stage: "캐시 진단" };
+    return m === "dusk" ? pickForDusk(api, "director") : { mode: m, stage: "캐시 진단" };
   }
   async function autoReport(rec, diff, res) {
     const hub = getHub(); if (!hub?.sendReport || !(await hub.configured?.().catch?.(() => false))) return { note: "설정으로 못 고치는 문제 같아요. 버그 신고 서버에 닿지 않아 신고는 못 보냈어요. 설정 → 버그 신고로 알려 주세요." };

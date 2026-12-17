@@ -33,6 +33,15 @@ export async function keyStore(api) { const s = await hub(api); await s.keys.loa
 
 // 단계(router|director|writer) 또는 일반 호출이 쓸 pick. null이면 리스 보조 모델.
 export async function pickForStage(api, stage) { return pickFor((await hub(api)).cfg, stage); }
+// 신고 #240: '리스 보조 모델'로 둔 사람이 장기기억에서 고른 리스 모델 칸(메모리·기타 보조 작업 등)을 루네 'Dusk 설정'도 따르게
+let risuSlotSrc = null;
+export function setRisuSlotSource(fn) { risuSlotSrc = typeof fn === "function" ? fn : null; }
+export async function pickForDusk(api, stage) {
+  const p = await pickForStage(api, stage);
+  if (p) return p;
+  let m = "submodel"; try { m = (await risuSlotSrc?.()) || "submodel"; } catch { /* 기본 */ }
+  return m === "submodel" ? null : { mode: m, ...(m === "memory" ? { explicit: true } : {}) };
+}
 
 export async function getUsage(api) { return (await hub(api)).usage; }
 export async function resetUsage(api) {
