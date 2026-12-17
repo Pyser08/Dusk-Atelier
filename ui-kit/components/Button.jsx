@@ -1,31 +1,40 @@
 /** @jsxRuntime automatic */
 import { cva } from "class-variance-authority";
-import { motion } from "motion/react";
+import { Slot } from "radix-ui";
 import { cn } from "../cn.js";
-import { press } from "../motion.js";
 import { Spinner } from "./Busy.jsx";
 
+// shadcn/ui new-york-v4 Button을 바탕으로 우리 토큰에 맞춤. 누름 반응은 CSS(dk-press).
+// 폰에서는 누를 자리가 최소 40px(sm도) — 겉모양보다 누르는 면이 작지 않게.
 const button = cva(
-  "inline-flex items-center justify-center gap-2 rounded-md font-medium select-none whitespace-nowrap transition-colors disabled:opacity-45 disabled:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "dk-press inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap select-none outline-none disabled:pointer-events-none disabled:opacity-45 focus-visible:ring-[3px] focus-visible:ring-accent/40 aria-invalid:border-bad [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        primary: "bg-accent text-accent-ink hover:brightness-110 shadow-card",
-        secondary: "bg-raised text-text border border-line hover:bg-surface",
-        ghost: "text-sub hover:text-text hover:bg-raised",
-        danger: "bg-bad/12 text-bad border border-bad/30 hover:bg-bad/20",
+        primary: "bg-accent text-accent-ink shadow-card hover:brightness-110",
+        secondary: "border border-line bg-raised text-text hover:bg-surface",
+        ghost: "text-sub hover:bg-raised hover:text-text",
+        danger: "border border-bad/30 bg-bad/12 text-bad hover:bg-bad/20",
+        link: "text-accent underline-offset-4 hover:underline",
       },
-      size: { sm: "h-8 px-3 text-sm", md: "h-10 px-4 text-sm", lg: "h-12 px-5 text-base", icon: "size-9 p-0" },
+      size: {
+        sm: "h-8 px-3 has-[>svg]:px-2.5 max-sm:h-10",
+        md: "h-10 px-4 has-[>svg]:px-3",
+        lg: "h-12 px-5 text-base",
+        icon: "size-9 max-sm:size-10",
+      },
     },
     defaultVariants: { variant: "secondary", size: "md" },
   },
 );
 
-export function Button({ variant, size, busy, className, children, ...p }) {
+export function Button({ variant, size, busy, asChild, className, children, ...p }) {
+  const Comp = asChild ? Slot.Root : "button";
   return (
-    <motion.button type="button" {...press} className={cn(button({ variant, size }), className)} disabled={busy || p.disabled} aria-busy={busy || undefined} {...p}>
-      {busy ? <Spinner size={14} /> : null}
+    <Comp data-slot="button" type={asChild ? undefined : "button"} className={cn(button({ variant, size }), className)}
+      disabled={asChild ? undefined : busy || p.disabled} aria-busy={busy || undefined} {...p}>
+      {busy && !asChild ? <Spinner size={14} /> : null}
       {children}
-    </motion.button>
+    </Comp>
   );
 }

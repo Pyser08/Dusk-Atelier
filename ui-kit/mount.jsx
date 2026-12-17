@@ -10,7 +10,7 @@ const PROP_RE = /@property\s+[^{]+\{[^}]*\}/g;
 let propsHoisted = false;
 function hoistProps() {
   if (propsHoisted) return; propsHoisted = true;
-  const s = document.createElement("style"); s.dataset.duskKit = "props";
+  const s = document.createElement("style"); s.dataset.duskKitProps = "";
   s.textContent = (css.match(PROP_RE) ?? []).join("\n");
   document.head.append(s);
 }

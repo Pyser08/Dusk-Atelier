@@ -1,10 +1,8 @@
 /** @jsxRuntime automatic */
 import { ChevronRight } from "lucide-react";
-import { motion } from "motion/react";
 import { cn } from "../cn.js";
-import { press } from "../motion.js";
 
-export const Card = ({ className, ...p }) => <section className={cn("rounded-lg border border-line bg-surface shadow-card", className)} {...p} />;
+export const Card = ({ className, ...p }) => <section data-slot="card" className={cn("rounded-lg border border-line bg-surface shadow-card", className)} {...p} />;
 export const CardHeader = ({ title, desc, action, icon }) => (
   <header className="flex items-start gap-3 px-4 pt-4 pb-2">
     {icon ? <span className="grid size-9 shrink-0 place-items-center rounded-md bg-accent-soft text-accent [&_svg]:size-[18px]">{icon}</span> : null}
@@ -19,10 +17,10 @@ export const CardBody = ({ className, ...p }) => <div className={cn("px-4 pb-4",
 
 // 목록 줄: 아이콘 · 제목 · 한 줄 설명 · 오른쪽(스위치·값·화살표)
 export function ListRow({ icon, title, desc, trailing, onClick, className }) {
-  const Tag = onClick ? motion.button : "div";
+  const Tag = onClick ? "button" : "div";
   return (
-    <Tag type={onClick ? "button" : undefined} onClick={onClick} {...(onClick ? press : {})}
-      className={cn("flex w-full items-center gap-3 px-4 py-3 text-left", onClick && "hover:bg-raised", className)}>
+    <Tag data-slot="list-row" type={onClick ? "button" : undefined} onClick={onClick}
+      className={cn("flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left outline-none", onClick && "dk-press hover:bg-raised focus-visible:bg-raised active:scale-[.99]", className)}>
       {icon ? <span className="grid size-8 shrink-0 place-items-center rounded-md bg-raised text-sub [&_svg]:size-4">{icon}</span> : null}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{title}</span>

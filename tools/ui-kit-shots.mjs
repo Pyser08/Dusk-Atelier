@@ -23,7 +23,12 @@ for (const [tag, vp] of [["pc", { width: 1280, height: 900 }], ["phone", { width
   const inShadow = (sel) => page.evaluate((sel) => { const h = [...document.querySelectorAll("*")].find((e) => e.shadowRoot?.querySelector(".dk-root")); return !!h?.shadowRoot.querySelector(sel); }, sel);
   ok(`[${tag}] 새 화면이 Shadow DOM 안에 그려짐`, await inShadow("h1"));
   ok(`[${tag}] 리스 쪽 문서에는 dk- 클래스가 새지 않음`, await page.evaluate(() => !document.querySelector(".dk-root")));
-  const shot = async (name) => { await page.evaluate(() => { const st = document.createElement("style"); st.id = "unroll"; st.textContent = "*{max-height:none!important}"; document.head.append(st); for (const el of document.querySelectorAll("*")) { const cs = getComputedStyle(el); if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 4) { el.style.setProperty("overflow", "visible", "important"); el.style.setProperty("height", "auto", "important"); } if (cs.position === "fixed" && el.getBoundingClientRect().height > innerHeight * .6) { el.style.setProperty("position", "absolute", "important"); el.style.setProperty("height", "auto", "important"); } } }); await page.waitForTimeout(200); await page.screenshot({ path: `${OUT}/${tag}-${name}.png`, fullPage: true }); };
+  // 새 화면 상자만 통째로(창 안 스크롤과 상관없이 전체 높이)
+  // 새 화면은 Dusk 창 안에서 스스로 스크롤한다 → 한 화면씩 내려가며 찍는다(-1, -2, …)
+  const shot = async (name) => { const h = page.locator("[data-dusk-kit]"); const { sh, ch } = await h.evaluate((e) => ({ sh: e.scrollHeight, ch: e.clientHeight })); for (let i = 0, y = 0; y < sh && i < 6; i++, y += ch - 60) { await h.evaluate((e, y) => { e.scrollTop = y; }, y); await page.waitForTimeout(150); await page.screenshot({ path: `${OUT}/${tag}-${name}-${i + 1}.png`, animations: "disabled" }); } await h.evaluate((e) => { e.scrollTop = 0; }); };
+  const sc = await page.evaluate(() => { const h = document.querySelector("[data-dusk-kit]"); h.scrollTop = 99999; return { top: h.scrollTop, ov: getComputedStyle(h).overflowY }; });
+  ok(`[${tag}] 새 화면 끝까지 스크롤됨 (${sc.top}px)`, sc.top > 100 && sc.ov === "auto");
+  await page.evaluate(() => { document.querySelector("[data-dusk-kit]").scrollTop = 0; });
   await shot("dark");
   // 모델 고르기 열기 → 목록이 Shadow DOM 안에
   await page.getByRole("combobox").first().click(); await page.waitForTimeout(400);
@@ -51,10 +56,23 @@ for (const [tag, vp] of [["pc", { width: 1280, height: 900 }], ["phone", { width
   await shot("light");
   const over = await page.evaluate(() => { const h = [...document.querySelectorAll("*")].find((e) => e.shadowRoot?.querySelector(".dk-root")); const w = h.getBoundingClientRect().right; return [...h.shadowRoot.querySelectorAll(".dk-root *")].filter((e) => e.getBoundingClientRect().right > w + 1 && !e.closest("[role=tablist]")).length; });
   ok(`[${tag}] 화면 밖으로 삐져나간 요소 없음 (${over})`, over === 0);
+  if (tag === "phone") {
+    const small = await page.evaluate(() => { const h = [...document.querySelectorAll("*")].find((e) => e.shadowRoot?.querySelector(".dk-root")); return [...h.shadowRoot.querySelectorAll("button:not([role=tab]):not([data-slot=help])")].filter((b) => b.offsetParent && !b.closest("[data-sonner-toaster]")).map((b) => { const r = b.getBoundingClientRect(), be = getComputedStyle(b, "::before"), ext = be.content !== "none" && be.position === "absolute" ? -2 * parseFloat(be.top || 0) : 0; return { ext, t: (b.getAttribute("aria-label") || b.textContent).trim().slice(0, 12), w: Math.round(r.width), h: Math.round(r.height + ext) }; }).filter((x) => x.h < 40 || x.w < 40); });
+    ok(`[${tag}] 폰에서 버튼 누르는 면 40px 이상 (${JSON.stringify(small).slice(0, 160)})`, small.length === 0);
+  }
   await page.evaluate(() => __app.ctx.go("tools")); await page.waitForTimeout(500);
   ok(`[${tag}] 다른 화면으로 가면 정리됨`, !(await inShadow("h1")));
   await page.close();
 }
+// 움직임 줄이기: 팝업이 끄지 않고 투명도로만 바뀌는지
+{ const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" })).newPage();
+  await page.setContent("<!doctype html><body style='margin:0'></body>"); await page.addScriptTag({ content: r.outputFiles[0].text });
+  await page.evaluate(() => window.bootApp({ "rbm:seenVersion:v1": "9.9.9", "rbm:ui:v1": JSON.stringify({ promptIntroDone: true, tourDone: true, tourVer: 99, onboardDone: true, uiMode: "advanced", devMode: true }) }, {}));
+  await page.waitForTimeout(500); await page.evaluate(() => __app.ctx.go("uikit")); await page.waitForTimeout(900);
+  await page.getByRole("combobox").first().click(); await page.waitForTimeout(60);
+  const anim = await page.evaluate(() => { const h = [...document.querySelectorAll("*")].find((e) => e.shadowRoot?.querySelector(".dk-root")); const el = h.shadowRoot.querySelector(".dk-pop"); return el ? getComputedStyle(el).animationName : "없음"; });
+  ok(`[움직임 줄이기] 선택 목록은 흐려지며만 나타남 (${anim})`, anim === "dk-fade-in");
+  await page.close(); }
 await browser.close();
 if (errors.length) console.log("오류:\n" + errors.join("\n"));
 console.log(`${checks.filter(Boolean).length}/${checks.length} 통과, 오류 ${errors.length}`);

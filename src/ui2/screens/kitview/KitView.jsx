@@ -1,40 +1,40 @@
 /** @jsxRuntime automatic */
 import { useState } from "react";
 import { Bell, Brain, Cpu, Inbox, Moon, Palette, Plug, Sparkles, Sun } from "lucide-react";
-import { motion } from "motion/react";
 import {
   Badge, Button, Card, CardBody, CardHeader, Dialog, DialogClose, EmptyState, Help, List, ListRow, NumberField,
   Progress, Select, SettingGroup, SettingRow, Skeleton, Slider, Spinner, Switch, TabPanel, Tabs, TextArea, TextField,
-  Tooltip, motionPresets, toast,
+  Tooltip, Shine, toast,
 } from "../../../../ui-kit/index.js";
 
-const Section = ({ title, desc, children, i }) => (
-  <motion.section {...motionPresets.rise(i)} className="flex flex-col gap-3">
+// 화면이 열릴 때 한꺼번에 날아드는 움직임은 넣지 않는다(작업 화면은 바로 일할 수 있게 — Impeccable Operate).
+const Section = ({ title, desc, children }) => (
+  <section className="flex flex-col gap-3">
     <div><h2 className="text-lg font-semibold">{title}</h2>{desc ? <p className="text-sm text-sub">{desc}</p> : null}</div>
     {children}
-  </motion.section>
+  </section>
 );
 const MODELS = [{ value: "default", label: "리스 기본 모델 따름", hint: "리스에서 고른 모델을 그대로" }, { value: "flash", label: "Gemini Flash", hint: "빠르고 쌈" }, { value: "sonnet", label: "Claude Sonnet", hint: "정확함" }];
 
 // 1단계 부품 보기 화면(개발 모드). 부품이 폰·PC에서 어떻게 보이는지 한 화면에서 확인한다.
 export function KitView({ onTheme, theme }) {
   const [on, setOn] = useState(true), [model, setModel] = useState("default"), [n, setN] = useState(8), [lv, setLv] = useState(40);
-  const [tab, setTab] = useState("a"), [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState("a"), [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [key, setKey] = useState("sk-");
+  const keyBad = key.length > 0 && key.length < 8;
   const auto = { def: true, v: on }, amount = { def: 8, v: n };
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-6 sm:px-6">
       <header className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold tracking-wide text-accent">UI 리뉴얼 · 1단계</p>
           <h1 className="text-lg font-semibold">부품 보기</h1>
-          <p className="text-sm text-sub">새 화면에 쓸 부품 전부. 개발자 모드에서만 보여요.</p>
+          <p className="text-sm text-sub">UI 리뉴얼 1단계에서 만든 새 화면 부품이에요. 개발자 모드에서만 보여요.</p>
         </div>
         <Tooltip label={theme === "dark" ? "밝게 보기" : "어둡게 보기"}>
           <Button size="icon" variant="ghost" aria-label="밝기 바꾸기" onClick={onTheme}>{theme === "dark" ? <Sun /> : <Moon />}</Button>
         </Tooltip>
       </header>
 
-      <Section i={0} title="버튼" desc="주요 · 보조 · 투명 · 위험 / 작게 · 보통 · 크게">
+      <Section title="버튼" desc="주요 · 보조 · 투명 · 위험 / 작게 · 보통 · 크게">
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="primary"><Sparkles />AI로 만들기</Button>
           <Button>보조</Button><Button variant="ghost">투명</Button><Button variant="danger">지우기</Button>
@@ -43,7 +43,7 @@ export function KitView({ onTheme, theme }) {
         </div>
       </Section>
 
-      <Section i={1} title="설정 칸" desc="제목 한 줄 + 설명 한 줄. 바뀐 칸엔 점, 옆에 '기본값으로'. 긴 설명은 (?)">
+      <Section title="설정 칸" desc="제목 한 줄 + 설명 한 줄. 바뀐 칸엔 점, 옆에 '기본값으로'. 긴 설명은 (?)">
         <SettingGroup title="기억·기록">
           <SettingRow id="autoRecord" title="자동 기록" desc="채팅이 끝날 때마다 기억을 정리해요"
             help="끄면 '지금 기록' 버튼을 눌렀을 때만 정리해요. 토큰을 아끼고 싶을 때 끄세요."
@@ -51,11 +51,13 @@ export function KitView({ onTheme, theme }) {
           <SettingRow id="injectAmount" title="기억 넣기 양" desc="한 번에 넣을 기억 개수" changed={amount.v !== amount.def} onReset={() => setN(amount.def)}
             control={<NumberField value={n} onChange={setN} min={1} max={40} aria-label="기억 넣기 양" />} />
           <SettingRow id="model" stack title="분석 모델" desc="기억을 정리할 때 쓰는 모델" control={<Select value={model} onValueChange={setModel} options={MODELS} className="w-full sm:w-56" />} />
+          <SettingRow id="apiKey" stack title="API 키" desc="이 기기에만 저장돼요" error={keyBad ? "키가 너무 짧아요. 복사할 때 잘리지 않았는지 확인해 주세요." : null}
+            control={<TextField aria-label="API 키" aria-invalid={keyBad || undefined} value={key} onChange={(e) => setKey(e.target.value)} className="sm:w-56" />} />
           <SettingRow id="detail" stack title="자세한 정도" desc={`지금 ${lv}`} control={<div className="w-full sm:w-56"><Slider value={lv} onValueChange={setLv} label="자세한 정도" /></div>} />
         </SettingGroup>
       </Section>
 
-      <Section i={2} title="카드와 목록 줄">
+      <Section title="카드와 목록 줄">
         <div className="grid gap-3 sm:grid-cols-2">
           <Card>
             <CardHeader icon={<Brain />} title="이야기 기억" desc="인물 12 · 기록 340" action={<Badge tone="ok">켜짐</Badge>} />
@@ -67,13 +69,13 @@ export function KitView({ onTheme, theme }) {
           </Card>
           <Card>
             <CardHeader icon={<Palette />} title="빈 화면" />
-            <EmptyState icon={<Cpu />} title="연결이 없어요" desc="AI 모델을 연결하면 여기에 보여요." action={<Button variant="primary" size="sm">연결 추가</Button>} />
+            <EmptyState icon={<Cpu />} title="연결이 없어요" desc="OpenAI·Claude·Gemini 키를 넣으면 리스 모델 목록에 Dusk가 생겨요." action={<Button variant="primary" size="sm">연결 추가</Button>} />
           </Card>
         </div>
         <div className="flex flex-wrap gap-2"><Badge>보통</Badge><Badge tone="accent">새 기능</Badge><Badge tone="ok">작동 중</Badge><Badge tone="warn">주의</Badge><Badge tone="bad">오류</Badge></div>
       </Section>
 
-      <Section i={3} title="탭" desc="화살표 키로도 움직여요">
+      <Section title="탭" desc="화살표 키로도 움직여요">
         <Tabs value={tab} onValueChange={setTab} items={[{ value: "a", label: "한눈에" }, { value: "b", label: "연결" }, { value: "c", label: "사용량" }, { value: "d", label: "로그" }]}>
           <TabPanel value="a"><p className="text-sm text-sub">한눈에 내용</p></TabPanel>
           <TabPanel value="b"><TextField placeholder="API 키 (이 기기에만 저장)" /></TabPanel>
@@ -82,7 +84,7 @@ export function KitView({ onTheme, theme }) {
         </Tabs>
       </Section>
 
-      <Section i={4} title="팝업·알림" desc="창은 폰에서 아래 시트, PC에서 가운데. Esc로 닫혀요">
+      <Section title="팝업·알림" desc="창은 폰에서 아래 시트, PC에서 가운데. Esc로 닫혀요">
         <div className="flex flex-wrap items-center gap-2">
           <Dialog open={open} onOpenChange={setOpen} title="기억을 지울까요?" desc="지운 기억은 되돌릴 수 없어요."
             trigger={<Button>창 열기</Button>}
@@ -95,7 +97,14 @@ export function KitView({ onTheme, theme }) {
         </div>
       </Section>
 
-      <Section i={5} title="작업 중 표시">
+      <Section title="빛 테두리 (Magic UI)" desc="처음 보는 새 기능, 캐시 적중 같은 드문 순간에만. 늘 보이는 곳엔 안 써요">
+        <Card className="relative max-w-sm overflow-hidden">
+          <Shine />
+          <CardHeader icon={<Sparkles />} title="새 기능: 이야기 기억 2" desc="인물마다 기억을 따로 정리해요" action={<Badge tone="accent">새로</Badge>} />
+        </Card>
+      </Section>
+
+      <Section title="작업 중 표시">
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2 text-sm text-sub"><Spinner className="text-accent" /> 기억을 정리하는 중…</div>
           <Progress value={null} label="모델에 묻는 중" />

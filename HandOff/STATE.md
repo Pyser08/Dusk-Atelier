@@ -4,6 +4,12 @@
 - 1단계 끝(12-17): `ui-kit/`(tokens.css → build-css.mjs → tokens.gen.js, 부품 14종, mountKit=Shadow DOM+팝업 자리+@property는 문서로), 부품 보기 = 작업실 '부품 보기'(uikit, 개발자 모드). 시험 `node tools/ui-kit-shots.mjs` 26/26(폰·PC, 밝음·어두움, 팝업이 Shadow 안, Esc 충돌 없음).
   - 주의: JSX 파일 맨 위 `/** @jsxRuntime automatic */` 필수(시험 빌드들이 설정 없이 묶음). 색은 `@theme inline`이어야 밝은 모드가 따라감. Esc는 e.duskKitEsc로 옛 창 닫기와 갈라 둠.
   - 번들 2873KB → 3342KB(+469KB, 예상 150KB보다 큼: react-dom·motion·radix). 안드로이드 실측 전. 줄이기 후보: motion 빼고 CSS 움직임만.
+- 1단계 보강(12-17): 받은 도구 다 반영. 스킬은 ~/.claude/skills에 설치(impeccable, ui-ux-pro-max, taste-skill, emil-animate·review-animations·improve-animations·animation-performance·fix-layout-shift·break-ui).
+  - Impeccable 실행기는 처음에 바이너리를 내려받아 실행 → 안 씀. 규칙 문서(reference/*.md)만 읽어 적용. Taste는 회사 홈페이지용이라 좌우 여백·은은한 hover만.
+  - 움직임: Emil 값(--ease-out 0.23,1,0.32,1 / 팝업 180·창 240·시트 400ms / 누름 0.97·160ms CSS dk-press). Motion은 탭 바탕(스프링 0.35s·bounce 0.2)만. 움직임 줄이기는 끄지 않고 흐려지기만.
+  - Impeccable 반영: 제목 위 작은 머리글 삭제, 흐린 글자 대비 4.5 이상(#8f88a0 / 밝음 #756d82, 밝음 강조 #c04d27), 선택·커서·스크롤바 색, 틀린 칸(aria-invalid+한 줄 안내), 폰 누름 면 40px+(스위치·(?)는 투명 면 확장), 화면 열 때 줄줄이 등장 삭제.
+  - shadcn new-york-v4 원본 구조(data-slot, 포커스 고리, aria-invalid, Slot)로 다시 씀. Magic UI shine-border → Shine(드문 순간만). Floating UI는 Radix가 안에서 씀(직접 의존은 지움). 출처: ui-kit/THIRD_PARTY.md.
+  - 고친 버그: 새 화면이 창 높이에서 잘려 스크롤 안 됨 → 새 화면 상자가 스스로 스크롤. 시험 30/30.
 - [ ] 2단계: 설정 정의 표 + 새 '설정' 화면.
 - 사용자는 React 등 모름 → 쉽게 설명. 이름은 리뉴얼하면서 정하고, 자주 찾는 기능도 천천히.
 
