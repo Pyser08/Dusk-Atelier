@@ -14,7 +14,7 @@ export function Select({ value, onValueChange, options, placeholder = "고르세
       </S.Trigger>
       <S.Portal container={container}>
         <S.Content position="popper" sideOffset={6} collisionPadding={8}
-          className="dk-pop z-50 max-h-[min(320px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-line bg-surface p-1 shadow-pop">
+          className="dk-pop z-50 max-h-[min(320px,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-line bg-solid p-1 shadow-pop">
           <S.Viewport>
             {options.map((o) => (
               <S.Item key={o.value} value={o.value} className="relative flex cursor-pointer select-none flex-col rounded-sm py-2 pl-8 pr-3 text-sm outline-none data-[highlighted]:bg-accent-soft data-[highlighted]:text-text">

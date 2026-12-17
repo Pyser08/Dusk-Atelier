@@ -7,20 +7,20 @@ import { Spinner } from "./Busy.jsx";
 // shadcn/ui new-york-v4 Button을 바탕으로 우리 토큰에 맞춤. 누름 반응은 CSS(dk-press).
 // 폰에서는 누를 자리가 최소 40px(sm도) — 겉모양보다 누르는 면이 작지 않게.
 const button = cva(
-  "dk-press inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap select-none outline-none disabled:pointer-events-none disabled:opacity-45 focus-visible:ring-[3px] focus-visible:ring-accent/40 aria-invalid:border-bad [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "dk-press inline-flex shrink-0 items-center justify-center gap-2 rounded-full text-sm font-semibold whitespace-nowrap select-none outline-none disabled:pointer-events-none disabled:opacity-45 focus-visible:ring-[3px] focus-visible:ring-accent/40 aria-invalid:border-bad [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        primary: "bg-accent text-accent-ink shadow-card hover:brightness-110",
-        secondary: "border border-line bg-raised text-text hover:bg-surface",
+        primary: "dk-dusk text-white shadow-glow hover:brightness-110 [text-shadow:0_1px_0_rgb(0_0_0/.15)]",
+        secondary: "border border-line bg-raised text-text backdrop-blur-md hover:border-faint/40 hover:bg-solid",
         ghost: "text-sub hover:bg-raised hover:text-text",
         danger: "border border-bad/30 bg-bad/12 text-bad hover:bg-bad/20",
         link: "text-accent underline-offset-4 hover:underline",
       },
       size: {
-        sm: "h-8 px-3 has-[>svg]:px-2.5 max-sm:h-10",
-        md: "h-10 px-4 has-[>svg]:px-3",
-        lg: "h-12 px-5 text-base",
+        sm: "h-8 px-3.5 has-[>svg]:px-3 max-sm:h-10",
+        md: "h-10 px-5 has-[>svg]:px-4",
+        lg: "h-12 px-6 text-base",
         icon: "size-9 max-sm:size-10",
       },
     },

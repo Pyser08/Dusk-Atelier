@@ -19,7 +19,8 @@ const shadowCss = css.replace(PROP_RE, "").replaceAll(":root", ":host");
 function Shell({ theme, children }) {
   const [portal, setPortal] = useState(null);
   return (
-    <div className="dk-root min-h-full" data-theme={theme}>
+    <div className="dk-root relative isolate min-h-full" data-theme={theme}>
+      <div className="dk-sky" aria-hidden="true" /><div className="dk-grain" aria-hidden="true" />
       <PortalCtx.Provider value={portal}>{portal ? children : null}</PortalCtx.Provider>
       <Toaster theme={theme} />
       <div ref={setPortal} className="dk-root contents" data-theme={theme} />

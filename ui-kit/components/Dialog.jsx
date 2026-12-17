@@ -11,7 +11,7 @@ export function Dialog({ open, onOpenChange, title, desc, children, footer, trig
       {trigger ? <D.Trigger asChild>{trigger}</D.Trigger> : null}
       <D.Portal container={container}>
         <D.Overlay className="dk-fade fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px]" />
-        <D.Content className={cn("dk-sheet fixed z-50 flex max-h-[85vh] flex-col bg-surface shadow-pop outline-none",
+        <D.Content className={cn("dk-sheet fixed z-50 flex max-h-[85vh] flex-col bg-solid shadow-pop outline-none",
           "inset-x-0 bottom-0 rounded-t-xl border-t border-line sm:inset-auto sm:left-1/2 sm:top-1/2 sm:w-[min(480px,92vw)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:border", className)}>
           <div className="flex items-start gap-3 px-5 pt-5 pb-3">
             <div className="min-w-0 flex-1">

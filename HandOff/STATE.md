@@ -10,6 +10,9 @@
   - Impeccable 반영: 제목 위 작은 머리글 삭제, 흐린 글자 대비 4.5 이상(#8f88a0 / 밝음 #756d82, 밝음 강조 #c04d27), 선택·커서·스크롤바 색, 틀린 칸(aria-invalid+한 줄 안내), 폰 누름 면 40px+(스위치·(?)는 투명 면 확장), 화면 열 때 줄줄이 등장 삭제.
   - shadcn new-york-v4 원본 구조(data-slot, 포커스 고리, aria-invalid, Slot)로 다시 씀. Magic UI shine-border → Shine(드문 순간만). Floating UI는 Radix가 안에서 씀(직접 의존은 지움). 출처: ui-kit/THIRD_PARTY.md.
   - 고친 버그: 새 화면이 창 높이에서 잘려 스크롤 안 됨 → 새 화면 상자가 스스로 스크롤. 시험 30/30.
+- 디자인 새로(12-17, 사용자 '이전과 비슷하고 심심'): 세계 '황혼 관측소' — 밤하늘 오로라(dk-sky)+별 점무늬+고운 잡음, 밤유리 패널(dk-glass), 노을 빛(dk-dusk 산호→자홍→보라), 둥근 알약 버튼, 제목 28px 800.
+  - Magic UI 옮김: MagicCard(마우스 빛), BorderBeam(작업 중), ShimmerButton(화면당 하나), NumberTicker, AnimatedList. Dusk만의 Constellation(인물=별, 관계=선).
+  - 실시간 서버: `node tools/ui-dev.mjs` → localhost:5182 (상위 .claude/launch.json 'dusk-ui-dev').
 - [ ] 2단계: 설정 정의 표 + 새 '설정' 화면.
 - 사용자는 React 등 모름 → 쉽게 설명. 이름은 리뉴얼하면서 정하고, 자주 찾는 기능도 천천히.
 

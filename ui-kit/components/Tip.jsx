@@ -2,7 +2,7 @@
 import { Popover as P, Tooltip as T } from "radix-ui";
 import { CircleHelp } from "lucide-react";
 import { usePortal } from "../portal.js";
-const pop = "dk-pop z-50 max-w-[min(300px,90vw)] rounded-md border border-line bg-surface px-3 py-2 text-sm text-text shadow-pop";
+const pop = "dk-pop z-50 max-w-[min(300px,90vw)] rounded-md border border-line bg-solid px-3 py-2 text-sm text-text shadow-pop";
 // 마우스 올리면 뜨는 짧은 이름표
 export function Tooltip({ label, children }) {
   const container = usePortal();
