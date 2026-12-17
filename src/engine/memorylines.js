@@ -236,6 +236,8 @@ export function canonName(name, known = [], extra = []) {
   let n = String(name ?? "").replace(/[「」『』"“”'‘’*_`]/g, "").replace(/\s*[(（].*?[)）]\s*/g, "").trim();
   if (/^(user|유저|플레이어|player|나)$/i.test(n)) return "{{user}}";
   if (!n) return "";
+  if (/^\{\{\s*user\s*\}\}$/i.test(n)) return "{{user}}";
+  if (/\{\{|\}\}|^(char|bot)$/i.test(n)) return "";   // 신고 #255: OOC에 쓴 {{char}} 같은 자리표시를 새 인물로 만들었다 — 매크로·자리표시 이름은 받지 않는다
   const k = nk(n);
   const pool = [...known.flatMap((p) => [p.name, ...(p.aliases ?? [])]), ...extra].filter(Boolean);
   // 이름이 정확히 같은 사람이 있으면 그 사람. 별칭으로만 겹치는데 여러 명이면 누구인지 모르니 합치지 않는다(별명이 같은 다른 사람일 수 있음 — BardWiki와 같은 원칙).
