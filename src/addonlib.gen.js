@@ -176,181 +176,182 @@ import * as m173 from "./engine/promptimport.js";
 import * as m174 from "./engine/provider/catalog.js";
 import * as m175 from "./engine/provider/cost.js";
 import * as m176 from "./engine/provider/gemplan.js";
-import * as m177 from "./engine/regexview.js";
-import * as m178 from "./engine/regress.js";
-import * as m179 from "./engine/romance.js";
-import * as m180 from "./engine/romancecue.js";
-import * as m181 from "./engine/romancerec.js";
-import * as m182 from "./engine/romancescope.js";
-import * as m183 from "./engine/romancestyle.js";
-import * as m184 from "./engine/rpack.js";
-import * as m185 from "./engine/runai.js";
-import * as m186 from "./engine/runedoctor.js";
-import * as m187 from "./engine/safety.js";
-import * as m188 from "./engine/sizemeter.js";
-import * as m189 from "./engine/skillcfg.js";
-import * as m190 from "./engine/skillchat.js";
-import * as m191 from "./engine/skillhook.js";
-import * as m192 from "./engine/skills.js";
-import * as m193 from "./engine/store.js";
-import * as m194 from "./engine/storeguard.js";
-import * as m195 from "./engine/storytime.js";
-import * as m196 from "./engine/textmerge.js";
-import * as m197 from "./engine/tideplan.js";
-import * as m198 from "./engine/tidestore.js";
-import * as m199 from "./engine/ties.js";
-import * as m200 from "./engine/tokens.js";
-import * as m201 from "./engine/trackpreset.js";
-import * as m202 from "./engine/turndone.js";
-import * as m203 from "./engine/turninfo.js";
-import * as m204 from "./engine/upload.js";
-import * as m205 from "./engine/util.js";
-import * as m206 from "./engine/vars.js";
-import * as m207 from "./engine/webhook.js";
-import * as m208 from "./engine/websearch.js";
-import * as m209 from "./engine/workshop.js";
-import * as m210 from "./engine/zipwrite.js";
-import * as m211 from "./tide/characterMerge/characters.ts";
-import * as m212 from "./tide/characterMerge/collide.ts";
-import * as m213 from "./tide/characterMerge/composite.ts";
-import * as m214 from "./tide/characterMerge/floatingUI.ts";
-import * as m215 from "./tide/characterMerge/imageSystem.ts";
-import * as m216 from "./tide/characterMerge/importPlan.ts";
-import * as m217 from "./tide/characterMerge/license.ts";
-import * as m218 from "./tide/characterMerge/luaBundle.ts";
-import * as m219 from "./tide/characterMerge/mediaLabels.ts";
-import * as m220 from "./tide/characterMerge/moduleSource.ts";
-import * as m221 from "./tide/characterMerge/names.ts";
-import * as m222 from "./tide/characterMerge/partialUpdate.ts";
-import * as m223 from "./tide/characterMerge/parts.ts";
-import * as m224 from "./tide/characterMerge/plan.ts";
-import * as m225 from "./tide/characterMerge/provenance.ts";
-import * as m226 from "./tide/characterMerge/rewrite.ts";
-import * as m227 from "./tide/characterMerge/roles.ts";
-import * as m228 from "./tide/characterMerge/selfCheck.ts";
-import * as m229 from "./tide/characterMerge/sourceImages.ts";
-import * as m230 from "./tide/characterMerge/wordDiff.ts";
-import * as m231 from "./tide/characterUpdate.ts";
-import * as m232 from "./tide/characterUpdateGreetings.ts";
-import * as m233 from "./tide/characterUpdateMerge.ts";
-import * as m234 from "./tide/characterUpdateOnboarding.ts";
-import * as m235 from "./tide/characterUpdateTargets.ts";
-import * as m236 from "./tide/plugin/detach.ts";
-import * as m237 from "./tide/plugin/merge.ts";
-import * as m238 from "./ui/aifix.js";
-import * as m239 from "./ui/aistopbtn.js";
-import * as m240 from "./ui/app.js";
-import * as m241 from "./ui/assets.js";
-import * as m242 from "./ui/cbs.js";
-import * as m243 from "./ui/codeedit.js";
-import * as m244 from "./ui/color.js";
-import * as m245 from "./ui/dicedetail.js";
-import * as m246 from "./ui/discovercard.js";
-import * as m247 from "./ui/dom.js";
-import * as m248 from "./ui/entrypicker.js";
-import * as m249 from "./ui/ext.js";
-import * as m250 from "./ui/fileaccept.js";
-import * as m251 from "./ui/glasscss.js";
-import * as m252 from "./ui/glassthemes.js";
-import * as m253 from "./ui/homegrid.js";
-import * as m254 from "./ui/hostupdate.js";
-import * as m255 from "./ui/icons.js";
-import * as m256 from "./ui/kit.js";
-import * as m257 from "./ui/legacy.js";
-import * as m258 from "./ui/lookparts.js";
-import * as m259 from "./ui/mascot-data.js";
-import * as m260 from "./ui/mascot.js";
-import * as m261 from "./ui/memstate.js";
-import * as m262 from "./ui/multiselect.js";
-import * as m263 from "./ui/navcss.js";
-import * as m264 from "./ui/onboarding.js";
-import * as m265 from "./ui/placer.js";
-import * as m266 from "./ui/prefs.js";
-import * as m267 from "./ui/probpick.js";
-import * as m268 from "./ui/quickset.js";
-import * as m269 from "./ui/screens/about.js";
-import * as m270 from "./ui/screens/addonmaker.js";
-import * as m271 from "./ui/screens/addonsui.js";
-import * as m272 from "./ui/screens/aibot.js";
-import * as m273 from "./ui/screens/aibotsteps.js";
-import * as m274 from "./ui/screens/assetdupes.js";
-import * as m275 from "./ui/screens/assetfix.js";
-import * as m276 from "./ui/screens/assetmgr.js";
-import * as m277 from "./ui/screens/bugreport.js";
-import * as m278 from "./ui/screens/cacheconsent.js";
-import * as m279 from "./ui/screens/characters.js";
-import * as m280 from "./ui/screens/chareditor.js";
-import * as m281 from "./ui/screens/cocoa.js";
-import * as m282 from "./ui/screens/dev.js";
-import * as m283 from "./ui/screens/devaff.js";
-import * as m284 from "./ui/screens/devtools.js";
-import * as m285 from "./ui/screens/editor.js";
-import * as m286 from "./ui/screens/featurefind.js";
-import * as m287 from "./ui/screens/greetings.js";
-import * as m288 from "./ui/screens/history.js";
-import * as m289 from "./ui/screens/home.js";
-import * as m290 from "./ui/screens/homegridcss.js";
-import * as m291 from "./ui/screens/homegridui.js";
-import * as m292 from "./ui/screens/homestate.js";
-import * as m293 from "./ui/screens/infocard.js";
-import * as m294 from "./ui/screens/lorebulk.js";
-import * as m295 from "./ui/screens/loredusk.js";
-import * as m296 from "./ui/screens/lorelog.js";
-import * as m297 from "./ui/screens/managehubcss.js";
-import * as m298 from "./ui/screens/memhubcss.js";
-import * as m299 from "./ui/screens/memory/chatload.js";
-import * as m300 from "./ui/screens/memory/common.js";
-import * as m301 from "./ui/screens/memory/hypamodal.js";
-import * as m302 from "./ui/screens/memory/setup.js";
-import * as m303 from "./ui/screens/memory/skillchat.js";
-import * as m304 from "./ui/screens/memory/skills.js";
-import * as m305 from "./ui/screens/memory/username.js";
-import * as m306 from "./ui/screens/memthemecss.js";
-import * as m307 from "./ui/screens/menuorder.js";
-import * as m308 from "./ui/screens/modlinks.js";
-import * as m309 from "./ui/screens/modules.js";
-import * as m310 from "./ui/screens/newbot.js";
-import * as m311 from "./ui/screens/patchui.js";
-import * as m312 from "./ui/screens/personafit.js";
-import * as m313 from "./ui/screens/placeholder.js";
-import * as m314 from "./ui/screens/presets.js";
-import * as m315 from "./ui/screens/promptstab.js";
-import * as m316 from "./ui/screens/provider/css.js";
-import * as m317 from "./ui/screens/provider/glance.js";
-import * as m318 from "./ui/screens/provider/ui.js";
-import * as m319 from "./ui/screens/reportbell.js";
-import * as m320 from "./ui/screens/roulettepop.js";
-import * as m321 from "./ui/screens/runedoctor.js";
-import * as m322 from "./ui/screens/sectionhome.js";
-import * as m323 from "./ui/screens/settings.js";
-import * as m324 from "./ui/screens/settingstab.js";
-import * as m325 from "./ui/screens/sizemeter.js";
-import * as m326 from "./ui/screens/sizemeter/css.js";
-import * as m327 from "./ui/screens/tools.js";
-import * as m328 from "./ui/screens/updsettings.js";
-import * as m329 from "./ui/screens/workhome.js";
-import * as m330 from "./ui/screens/workhubcss.js";
-import * as m331 from "./ui/screens/workshoplink.js";
-import * as m332 from "./ui/screentours.js";
-import * as m333 from "./ui/scrollguard.js";
-import * as m334 from "./ui/shotpack.js";
-import * as m335 from "./ui/sortable.js";
-import * as m336 from "./ui/staleguard.js";
-import * as m337 from "./ui/styles.js";
-import * as m338 from "./ui/tabs.js";
-import * as m339 from "./ui/theme.js";
-import * as m340 from "./ui/themekit.js";
-import * as m341 from "./ui/toast.js";
-import * as m342 from "./ui/tooltip.js";
-import * as m343 from "./ui/tour.js";
-import * as m344 from "./ui/undo.js";
-import * as m345 from "./ui/watch.js";
-import * as m346 from "./ui/whatsnew.js";
-import * as m347 from "./vendor/fflate-full.js";
-import * as m348 from "./vendor/fflate.js";
-import * as m349 from "./vendor/msgpackr.js";
-import * as m350 from "./vendor/noble.js";
-import * as m351 from "./vendor/re2js.js";
+import * as m177 from "./engine/refusal.js";
+import * as m178 from "./engine/regexview.js";
+import * as m179 from "./engine/regress.js";
+import * as m180 from "./engine/romance.js";
+import * as m181 from "./engine/romancecue.js";
+import * as m182 from "./engine/romancerec.js";
+import * as m183 from "./engine/romancescope.js";
+import * as m184 from "./engine/romancestyle.js";
+import * as m185 from "./engine/rpack.js";
+import * as m186 from "./engine/runai.js";
+import * as m187 from "./engine/runedoctor.js";
+import * as m188 from "./engine/safety.js";
+import * as m189 from "./engine/sizemeter.js";
+import * as m190 from "./engine/skillcfg.js";
+import * as m191 from "./engine/skillchat.js";
+import * as m192 from "./engine/skillhook.js";
+import * as m193 from "./engine/skills.js";
+import * as m194 from "./engine/store.js";
+import * as m195 from "./engine/storeguard.js";
+import * as m196 from "./engine/storytime.js";
+import * as m197 from "./engine/textmerge.js";
+import * as m198 from "./engine/tideplan.js";
+import * as m199 from "./engine/tidestore.js";
+import * as m200 from "./engine/ties.js";
+import * as m201 from "./engine/tokens.js";
+import * as m202 from "./engine/trackpreset.js";
+import * as m203 from "./engine/turndone.js";
+import * as m204 from "./engine/turninfo.js";
+import * as m205 from "./engine/upload.js";
+import * as m206 from "./engine/util.js";
+import * as m207 from "./engine/vars.js";
+import * as m208 from "./engine/webhook.js";
+import * as m209 from "./engine/websearch.js";
+import * as m210 from "./engine/workshop.js";
+import * as m211 from "./engine/zipwrite.js";
+import * as m212 from "./tide/characterMerge/characters.ts";
+import * as m213 from "./tide/characterMerge/collide.ts";
+import * as m214 from "./tide/characterMerge/composite.ts";
+import * as m215 from "./tide/characterMerge/floatingUI.ts";
+import * as m216 from "./tide/characterMerge/imageSystem.ts";
+import * as m217 from "./tide/characterMerge/importPlan.ts";
+import * as m218 from "./tide/characterMerge/license.ts";
+import * as m219 from "./tide/characterMerge/luaBundle.ts";
+import * as m220 from "./tide/characterMerge/mediaLabels.ts";
+import * as m221 from "./tide/characterMerge/moduleSource.ts";
+import * as m222 from "./tide/characterMerge/names.ts";
+import * as m223 from "./tide/characterMerge/partialUpdate.ts";
+import * as m224 from "./tide/characterMerge/parts.ts";
+import * as m225 from "./tide/characterMerge/plan.ts";
+import * as m226 from "./tide/characterMerge/provenance.ts";
+import * as m227 from "./tide/characterMerge/rewrite.ts";
+import * as m228 from "./tide/characterMerge/roles.ts";
+import * as m229 from "./tide/characterMerge/selfCheck.ts";
+import * as m230 from "./tide/characterMerge/sourceImages.ts";
+import * as m231 from "./tide/characterMerge/wordDiff.ts";
+import * as m232 from "./tide/characterUpdate.ts";
+import * as m233 from "./tide/characterUpdateGreetings.ts";
+import * as m234 from "./tide/characterUpdateMerge.ts";
+import * as m235 from "./tide/characterUpdateOnboarding.ts";
+import * as m236 from "./tide/characterUpdateTargets.ts";
+import * as m237 from "./tide/plugin/detach.ts";
+import * as m238 from "./tide/plugin/merge.ts";
+import * as m239 from "./ui/aifix.js";
+import * as m240 from "./ui/aistopbtn.js";
+import * as m241 from "./ui/app.js";
+import * as m242 from "./ui/assets.js";
+import * as m243 from "./ui/cbs.js";
+import * as m244 from "./ui/codeedit.js";
+import * as m245 from "./ui/color.js";
+import * as m246 from "./ui/dicedetail.js";
+import * as m247 from "./ui/discovercard.js";
+import * as m248 from "./ui/dom.js";
+import * as m249 from "./ui/entrypicker.js";
+import * as m250 from "./ui/ext.js";
+import * as m251 from "./ui/fileaccept.js";
+import * as m252 from "./ui/glasscss.js";
+import * as m253 from "./ui/glassthemes.js";
+import * as m254 from "./ui/homegrid.js";
+import * as m255 from "./ui/hostupdate.js";
+import * as m256 from "./ui/icons.js";
+import * as m257 from "./ui/kit.js";
+import * as m258 from "./ui/legacy.js";
+import * as m259 from "./ui/lookparts.js";
+import * as m260 from "./ui/mascot-data.js";
+import * as m261 from "./ui/mascot.js";
+import * as m262 from "./ui/memstate.js";
+import * as m263 from "./ui/multiselect.js";
+import * as m264 from "./ui/navcss.js";
+import * as m265 from "./ui/onboarding.js";
+import * as m266 from "./ui/placer.js";
+import * as m267 from "./ui/prefs.js";
+import * as m268 from "./ui/probpick.js";
+import * as m269 from "./ui/quickset.js";
+import * as m270 from "./ui/screens/about.js";
+import * as m271 from "./ui/screens/addonmaker.js";
+import * as m272 from "./ui/screens/addonsui.js";
+import * as m273 from "./ui/screens/aibot.js";
+import * as m274 from "./ui/screens/aibotsteps.js";
+import * as m275 from "./ui/screens/assetdupes.js";
+import * as m276 from "./ui/screens/assetfix.js";
+import * as m277 from "./ui/screens/assetmgr.js";
+import * as m278 from "./ui/screens/bugreport.js";
+import * as m279 from "./ui/screens/cacheconsent.js";
+import * as m280 from "./ui/screens/characters.js";
+import * as m281 from "./ui/screens/chareditor.js";
+import * as m282 from "./ui/screens/cocoa.js";
+import * as m283 from "./ui/screens/dev.js";
+import * as m284 from "./ui/screens/devaff.js";
+import * as m285 from "./ui/screens/devtools.js";
+import * as m286 from "./ui/screens/editor.js";
+import * as m287 from "./ui/screens/featurefind.js";
+import * as m288 from "./ui/screens/greetings.js";
+import * as m289 from "./ui/screens/history.js";
+import * as m290 from "./ui/screens/home.js";
+import * as m291 from "./ui/screens/homegridcss.js";
+import * as m292 from "./ui/screens/homegridui.js";
+import * as m293 from "./ui/screens/homestate.js";
+import * as m294 from "./ui/screens/infocard.js";
+import * as m295 from "./ui/screens/lorebulk.js";
+import * as m296 from "./ui/screens/loredusk.js";
+import * as m297 from "./ui/screens/lorelog.js";
+import * as m298 from "./ui/screens/managehubcss.js";
+import * as m299 from "./ui/screens/memhubcss.js";
+import * as m300 from "./ui/screens/memory/chatload.js";
+import * as m301 from "./ui/screens/memory/common.js";
+import * as m302 from "./ui/screens/memory/hypamodal.js";
+import * as m303 from "./ui/screens/memory/setup.js";
+import * as m304 from "./ui/screens/memory/skillchat.js";
+import * as m305 from "./ui/screens/memory/skills.js";
+import * as m306 from "./ui/screens/memory/username.js";
+import * as m307 from "./ui/screens/memthemecss.js";
+import * as m308 from "./ui/screens/menuorder.js";
+import * as m309 from "./ui/screens/modlinks.js";
+import * as m310 from "./ui/screens/modules.js";
+import * as m311 from "./ui/screens/newbot.js";
+import * as m312 from "./ui/screens/patchui.js";
+import * as m313 from "./ui/screens/personafit.js";
+import * as m314 from "./ui/screens/placeholder.js";
+import * as m315 from "./ui/screens/presets.js";
+import * as m316 from "./ui/screens/promptstab.js";
+import * as m317 from "./ui/screens/provider/css.js";
+import * as m318 from "./ui/screens/provider/glance.js";
+import * as m319 from "./ui/screens/provider/ui.js";
+import * as m320 from "./ui/screens/reportbell.js";
+import * as m321 from "./ui/screens/roulettepop.js";
+import * as m322 from "./ui/screens/runedoctor.js";
+import * as m323 from "./ui/screens/sectionhome.js";
+import * as m324 from "./ui/screens/settings.js";
+import * as m325 from "./ui/screens/settingstab.js";
+import * as m326 from "./ui/screens/sizemeter.js";
+import * as m327 from "./ui/screens/sizemeter/css.js";
+import * as m328 from "./ui/screens/tools.js";
+import * as m329 from "./ui/screens/updsettings.js";
+import * as m330 from "./ui/screens/workhome.js";
+import * as m331 from "./ui/screens/workhubcss.js";
+import * as m332 from "./ui/screens/workshoplink.js";
+import * as m333 from "./ui/screentours.js";
+import * as m334 from "./ui/scrollguard.js";
+import * as m335 from "./ui/shotpack.js";
+import * as m336 from "./ui/sortable.js";
+import * as m337 from "./ui/staleguard.js";
+import * as m338 from "./ui/styles.js";
+import * as m339 from "./ui/tabs.js";
+import * as m340 from "./ui/theme.js";
+import * as m341 from "./ui/themekit.js";
+import * as m342 from "./ui/toast.js";
+import * as m343 from "./ui/tooltip.js";
+import * as m344 from "./ui/tour.js";
+import * as m345 from "./ui/undo.js";
+import * as m346 from "./ui/watch.js";
+import * as m347 from "./ui/whatsnew.js";
+import * as m348 from "./vendor/fflate-full.js";
+import * as m349 from "./vendor/fflate.js";
+import * as m350 from "./vendor/msgpackr.js";
+import * as m351 from "./vendor/noble.js";
+import * as m352 from "./vendor/re2js.js";
 export const LIB = {
   "src/data/addcharacter.js": m0,
   "src/data/addons.js": m1,
@@ -529,179 +530,180 @@ export const LIB = {
   "src/engine/provider/catalog.js": m174,
   "src/engine/provider/cost.js": m175,
   "src/engine/provider/gemplan.js": m176,
-  "src/engine/regexview.js": m177,
-  "src/engine/regress.js": m178,
-  "src/engine/romance.js": m179,
-  "src/engine/romancecue.js": m180,
-  "src/engine/romancerec.js": m181,
-  "src/engine/romancescope.js": m182,
-  "src/engine/romancestyle.js": m183,
-  "src/engine/rpack.js": m184,
-  "src/engine/runai.js": m185,
-  "src/engine/runedoctor.js": m186,
-  "src/engine/safety.js": m187,
-  "src/engine/sizemeter.js": m188,
-  "src/engine/skillcfg.js": m189,
-  "src/engine/skillchat.js": m190,
-  "src/engine/skillhook.js": m191,
-  "src/engine/skills.js": m192,
-  "src/engine/store.js": m193,
-  "src/engine/storeguard.js": m194,
-  "src/engine/storytime.js": m195,
-  "src/engine/textmerge.js": m196,
-  "src/engine/tideplan.js": m197,
-  "src/engine/tidestore.js": m198,
-  "src/engine/ties.js": m199,
-  "src/engine/tokens.js": m200,
-  "src/engine/trackpreset.js": m201,
-  "src/engine/turndone.js": m202,
-  "src/engine/turninfo.js": m203,
-  "src/engine/upload.js": m204,
-  "src/engine/util.js": m205,
-  "src/engine/vars.js": m206,
-  "src/engine/webhook.js": m207,
-  "src/engine/websearch.js": m208,
-  "src/engine/workshop.js": m209,
-  "src/engine/zipwrite.js": m210,
-  "src/tide/characterMerge/characters.ts": m211,
-  "src/tide/characterMerge/collide.ts": m212,
-  "src/tide/characterMerge/composite.ts": m213,
-  "src/tide/characterMerge/floatingUI.ts": m214,
-  "src/tide/characterMerge/imageSystem.ts": m215,
-  "src/tide/characterMerge/importPlan.ts": m216,
-  "src/tide/characterMerge/license.ts": m217,
-  "src/tide/characterMerge/luaBundle.ts": m218,
-  "src/tide/characterMerge/mediaLabels.ts": m219,
-  "src/tide/characterMerge/moduleSource.ts": m220,
-  "src/tide/characterMerge/names.ts": m221,
-  "src/tide/characterMerge/partialUpdate.ts": m222,
-  "src/tide/characterMerge/parts.ts": m223,
-  "src/tide/characterMerge/plan.ts": m224,
-  "src/tide/characterMerge/provenance.ts": m225,
-  "src/tide/characterMerge/rewrite.ts": m226,
-  "src/tide/characterMerge/roles.ts": m227,
-  "src/tide/characterMerge/selfCheck.ts": m228,
-  "src/tide/characterMerge/sourceImages.ts": m229,
-  "src/tide/characterMerge/wordDiff.ts": m230,
-  "src/tide/characterUpdate.ts": m231,
-  "src/tide/characterUpdateGreetings.ts": m232,
-  "src/tide/characterUpdateMerge.ts": m233,
-  "src/tide/characterUpdateOnboarding.ts": m234,
-  "src/tide/characterUpdateTargets.ts": m235,
-  "src/tide/plugin/detach.ts": m236,
-  "src/tide/plugin/merge.ts": m237,
-  "src/ui/aifix.js": m238,
-  "src/ui/aistopbtn.js": m239,
-  "src/ui/app.js": m240,
-  "src/ui/assets.js": m241,
-  "src/ui/cbs.js": m242,
-  "src/ui/codeedit.js": m243,
-  "src/ui/color.js": m244,
-  "src/ui/dicedetail.js": m245,
-  "src/ui/discovercard.js": m246,
-  "src/ui/dom.js": m247,
-  "src/ui/entrypicker.js": m248,
-  "src/ui/ext.js": m249,
-  "src/ui/fileaccept.js": m250,
-  "src/ui/glasscss.js": m251,
-  "src/ui/glassthemes.js": m252,
-  "src/ui/homegrid.js": m253,
-  "src/ui/hostupdate.js": m254,
-  "src/ui/icons.js": m255,
-  "src/ui/kit.js": m256,
-  "src/ui/legacy.js": m257,
-  "src/ui/lookparts.js": m258,
-  "src/ui/mascot-data.js": m259,
-  "src/ui/mascot.js": m260,
-  "src/ui/memstate.js": m261,
-  "src/ui/multiselect.js": m262,
-  "src/ui/navcss.js": m263,
-  "src/ui/onboarding.js": m264,
-  "src/ui/placer.js": m265,
-  "src/ui/prefs.js": m266,
-  "src/ui/probpick.js": m267,
-  "src/ui/quickset.js": m268,
-  "src/ui/screens/about.js": m269,
-  "src/ui/screens/addonmaker.js": m270,
-  "src/ui/screens/addonsui.js": m271,
-  "src/ui/screens/aibot.js": m272,
-  "src/ui/screens/aibotsteps.js": m273,
-  "src/ui/screens/assetdupes.js": m274,
-  "src/ui/screens/assetfix.js": m275,
-  "src/ui/screens/assetmgr.js": m276,
-  "src/ui/screens/bugreport.js": m277,
-  "src/ui/screens/cacheconsent.js": m278,
-  "src/ui/screens/characters.js": m279,
-  "src/ui/screens/chareditor.js": m280,
-  "src/ui/screens/cocoa.js": m281,
-  "src/ui/screens/dev.js": m282,
-  "src/ui/screens/devaff.js": m283,
-  "src/ui/screens/devtools.js": m284,
-  "src/ui/screens/editor.js": m285,
-  "src/ui/screens/featurefind.js": m286,
-  "src/ui/screens/greetings.js": m287,
-  "src/ui/screens/history.js": m288,
-  "src/ui/screens/home.js": m289,
-  "src/ui/screens/homegridcss.js": m290,
-  "src/ui/screens/homegridui.js": m291,
-  "src/ui/screens/homestate.js": m292,
-  "src/ui/screens/infocard.js": m293,
-  "src/ui/screens/lorebulk.js": m294,
-  "src/ui/screens/loredusk.js": m295,
-  "src/ui/screens/lorelog.js": m296,
-  "src/ui/screens/managehubcss.js": m297,
-  "src/ui/screens/memhubcss.js": m298,
-  "src/ui/screens/memory/chatload.js": m299,
-  "src/ui/screens/memory/common.js": m300,
-  "src/ui/screens/memory/hypamodal.js": m301,
-  "src/ui/screens/memory/setup.js": m302,
-  "src/ui/screens/memory/skillchat.js": m303,
-  "src/ui/screens/memory/skills.js": m304,
-  "src/ui/screens/memory/username.js": m305,
-  "src/ui/screens/memthemecss.js": m306,
-  "src/ui/screens/menuorder.js": m307,
-  "src/ui/screens/modlinks.js": m308,
-  "src/ui/screens/modules.js": m309,
-  "src/ui/screens/newbot.js": m310,
-  "src/ui/screens/patchui.js": m311,
-  "src/ui/screens/personafit.js": m312,
-  "src/ui/screens/placeholder.js": m313,
-  "src/ui/screens/presets.js": m314,
-  "src/ui/screens/promptstab.js": m315,
-  "src/ui/screens/provider/css.js": m316,
-  "src/ui/screens/provider/glance.js": m317,
-  "src/ui/screens/provider/ui.js": m318,
-  "src/ui/screens/reportbell.js": m319,
-  "src/ui/screens/roulettepop.js": m320,
-  "src/ui/screens/runedoctor.js": m321,
-  "src/ui/screens/sectionhome.js": m322,
-  "src/ui/screens/settings.js": m323,
-  "src/ui/screens/settingstab.js": m324,
-  "src/ui/screens/sizemeter.js": m325,
-  "src/ui/screens/sizemeter/css.js": m326,
-  "src/ui/screens/tools.js": m327,
-  "src/ui/screens/updsettings.js": m328,
-  "src/ui/screens/workhome.js": m329,
-  "src/ui/screens/workhubcss.js": m330,
-  "src/ui/screens/workshoplink.js": m331,
-  "src/ui/screentours.js": m332,
-  "src/ui/scrollguard.js": m333,
-  "src/ui/shotpack.js": m334,
-  "src/ui/sortable.js": m335,
-  "src/ui/staleguard.js": m336,
-  "src/ui/styles.js": m337,
-  "src/ui/tabs.js": m338,
-  "src/ui/theme.js": m339,
-  "src/ui/themekit.js": m340,
-  "src/ui/toast.js": m341,
-  "src/ui/tooltip.js": m342,
-  "src/ui/tour.js": m343,
-  "src/ui/undo.js": m344,
-  "src/ui/watch.js": m345,
-  "src/ui/whatsnew.js": m346,
-  "src/vendor/fflate-full.js": m347,
-  "src/vendor/fflate.js": m348,
-  "src/vendor/msgpackr.js": m349,
-  "src/vendor/noble.js": m350,
-  "src/vendor/re2js.js": m351
+  "src/engine/refusal.js": m177,
+  "src/engine/regexview.js": m178,
+  "src/engine/regress.js": m179,
+  "src/engine/romance.js": m180,
+  "src/engine/romancecue.js": m181,
+  "src/engine/romancerec.js": m182,
+  "src/engine/romancescope.js": m183,
+  "src/engine/romancestyle.js": m184,
+  "src/engine/rpack.js": m185,
+  "src/engine/runai.js": m186,
+  "src/engine/runedoctor.js": m187,
+  "src/engine/safety.js": m188,
+  "src/engine/sizemeter.js": m189,
+  "src/engine/skillcfg.js": m190,
+  "src/engine/skillchat.js": m191,
+  "src/engine/skillhook.js": m192,
+  "src/engine/skills.js": m193,
+  "src/engine/store.js": m194,
+  "src/engine/storeguard.js": m195,
+  "src/engine/storytime.js": m196,
+  "src/engine/textmerge.js": m197,
+  "src/engine/tideplan.js": m198,
+  "src/engine/tidestore.js": m199,
+  "src/engine/ties.js": m200,
+  "src/engine/tokens.js": m201,
+  "src/engine/trackpreset.js": m202,
+  "src/engine/turndone.js": m203,
+  "src/engine/turninfo.js": m204,
+  "src/engine/upload.js": m205,
+  "src/engine/util.js": m206,
+  "src/engine/vars.js": m207,
+  "src/engine/webhook.js": m208,
+  "src/engine/websearch.js": m209,
+  "src/engine/workshop.js": m210,
+  "src/engine/zipwrite.js": m211,
+  "src/tide/characterMerge/characters.ts": m212,
+  "src/tide/characterMerge/collide.ts": m213,
+  "src/tide/characterMerge/composite.ts": m214,
+  "src/tide/characterMerge/floatingUI.ts": m215,
+  "src/tide/characterMerge/imageSystem.ts": m216,
+  "src/tide/characterMerge/importPlan.ts": m217,
+  "src/tide/characterMerge/license.ts": m218,
+  "src/tide/characterMerge/luaBundle.ts": m219,
+  "src/tide/characterMerge/mediaLabels.ts": m220,
+  "src/tide/characterMerge/moduleSource.ts": m221,
+  "src/tide/characterMerge/names.ts": m222,
+  "src/tide/characterMerge/partialUpdate.ts": m223,
+  "src/tide/characterMerge/parts.ts": m224,
+  "src/tide/characterMerge/plan.ts": m225,
+  "src/tide/characterMerge/provenance.ts": m226,
+  "src/tide/characterMerge/rewrite.ts": m227,
+  "src/tide/characterMerge/roles.ts": m228,
+  "src/tide/characterMerge/selfCheck.ts": m229,
+  "src/tide/characterMerge/sourceImages.ts": m230,
+  "src/tide/characterMerge/wordDiff.ts": m231,
+  "src/tide/characterUpdate.ts": m232,
+  "src/tide/characterUpdateGreetings.ts": m233,
+  "src/tide/characterUpdateMerge.ts": m234,
+  "src/tide/characterUpdateOnboarding.ts": m235,
+  "src/tide/characterUpdateTargets.ts": m236,
+  "src/tide/plugin/detach.ts": m237,
+  "src/tide/plugin/merge.ts": m238,
+  "src/ui/aifix.js": m239,
+  "src/ui/aistopbtn.js": m240,
+  "src/ui/app.js": m241,
+  "src/ui/assets.js": m242,
+  "src/ui/cbs.js": m243,
+  "src/ui/codeedit.js": m244,
+  "src/ui/color.js": m245,
+  "src/ui/dicedetail.js": m246,
+  "src/ui/discovercard.js": m247,
+  "src/ui/dom.js": m248,
+  "src/ui/entrypicker.js": m249,
+  "src/ui/ext.js": m250,
+  "src/ui/fileaccept.js": m251,
+  "src/ui/glasscss.js": m252,
+  "src/ui/glassthemes.js": m253,
+  "src/ui/homegrid.js": m254,
+  "src/ui/hostupdate.js": m255,
+  "src/ui/icons.js": m256,
+  "src/ui/kit.js": m257,
+  "src/ui/legacy.js": m258,
+  "src/ui/lookparts.js": m259,
+  "src/ui/mascot-data.js": m260,
+  "src/ui/mascot.js": m261,
+  "src/ui/memstate.js": m262,
+  "src/ui/multiselect.js": m263,
+  "src/ui/navcss.js": m264,
+  "src/ui/onboarding.js": m265,
+  "src/ui/placer.js": m266,
+  "src/ui/prefs.js": m267,
+  "src/ui/probpick.js": m268,
+  "src/ui/quickset.js": m269,
+  "src/ui/screens/about.js": m270,
+  "src/ui/screens/addonmaker.js": m271,
+  "src/ui/screens/addonsui.js": m272,
+  "src/ui/screens/aibot.js": m273,
+  "src/ui/screens/aibotsteps.js": m274,
+  "src/ui/screens/assetdupes.js": m275,
+  "src/ui/screens/assetfix.js": m276,
+  "src/ui/screens/assetmgr.js": m277,
+  "src/ui/screens/bugreport.js": m278,
+  "src/ui/screens/cacheconsent.js": m279,
+  "src/ui/screens/characters.js": m280,
+  "src/ui/screens/chareditor.js": m281,
+  "src/ui/screens/cocoa.js": m282,
+  "src/ui/screens/dev.js": m283,
+  "src/ui/screens/devaff.js": m284,
+  "src/ui/screens/devtools.js": m285,
+  "src/ui/screens/editor.js": m286,
+  "src/ui/screens/featurefind.js": m287,
+  "src/ui/screens/greetings.js": m288,
+  "src/ui/screens/history.js": m289,
+  "src/ui/screens/home.js": m290,
+  "src/ui/screens/homegridcss.js": m291,
+  "src/ui/screens/homegridui.js": m292,
+  "src/ui/screens/homestate.js": m293,
+  "src/ui/screens/infocard.js": m294,
+  "src/ui/screens/lorebulk.js": m295,
+  "src/ui/screens/loredusk.js": m296,
+  "src/ui/screens/lorelog.js": m297,
+  "src/ui/screens/managehubcss.js": m298,
+  "src/ui/screens/memhubcss.js": m299,
+  "src/ui/screens/memory/chatload.js": m300,
+  "src/ui/screens/memory/common.js": m301,
+  "src/ui/screens/memory/hypamodal.js": m302,
+  "src/ui/screens/memory/setup.js": m303,
+  "src/ui/screens/memory/skillchat.js": m304,
+  "src/ui/screens/memory/skills.js": m305,
+  "src/ui/screens/memory/username.js": m306,
+  "src/ui/screens/memthemecss.js": m307,
+  "src/ui/screens/menuorder.js": m308,
+  "src/ui/screens/modlinks.js": m309,
+  "src/ui/screens/modules.js": m310,
+  "src/ui/screens/newbot.js": m311,
+  "src/ui/screens/patchui.js": m312,
+  "src/ui/screens/personafit.js": m313,
+  "src/ui/screens/placeholder.js": m314,
+  "src/ui/screens/presets.js": m315,
+  "src/ui/screens/promptstab.js": m316,
+  "src/ui/screens/provider/css.js": m317,
+  "src/ui/screens/provider/glance.js": m318,
+  "src/ui/screens/provider/ui.js": m319,
+  "src/ui/screens/reportbell.js": m320,
+  "src/ui/screens/roulettepop.js": m321,
+  "src/ui/screens/runedoctor.js": m322,
+  "src/ui/screens/sectionhome.js": m323,
+  "src/ui/screens/settings.js": m324,
+  "src/ui/screens/settingstab.js": m325,
+  "src/ui/screens/sizemeter.js": m326,
+  "src/ui/screens/sizemeter/css.js": m327,
+  "src/ui/screens/tools.js": m328,
+  "src/ui/screens/updsettings.js": m329,
+  "src/ui/screens/workhome.js": m330,
+  "src/ui/screens/workhubcss.js": m331,
+  "src/ui/screens/workshoplink.js": m332,
+  "src/ui/screentours.js": m333,
+  "src/ui/scrollguard.js": m334,
+  "src/ui/shotpack.js": m335,
+  "src/ui/sortable.js": m336,
+  "src/ui/staleguard.js": m337,
+  "src/ui/styles.js": m338,
+  "src/ui/tabs.js": m339,
+  "src/ui/theme.js": m340,
+  "src/ui/themekit.js": m341,
+  "src/ui/toast.js": m342,
+  "src/ui/tooltip.js": m343,
+  "src/ui/tour.js": m344,
+  "src/ui/undo.js": m345,
+  "src/ui/watch.js": m346,
+  "src/ui/whatsnew.js": m347,
+  "src/vendor/fflate-full.js": m348,
+  "src/vendor/fflate.js": m349,
+  "src/vendor/msgpackr.js": m350,
+  "src/vendor/noble.js": m351,
+  "src/vendor/re2js.js": m352
 };

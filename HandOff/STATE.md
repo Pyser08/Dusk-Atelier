@@ -1,3 +1,8 @@
+## [v2.4.62 · 장기기억 1.4.39 외] 12-17 #248·#251 리스바드 메모리 칸, #252 검열 대체 모델
+- api.bardWiki 있으면 __duskNoMemorySlot: wikiRisuMode(memory→submodel), runai mode0도. 실기기 확인 없음.
+- runAI: settings.censorFallback({mode,staticModel})이면 refusalText·blockedError 때 한 번 더(__duskCensorFallbackNote 30분 1회 알림). 리수폿 Writer(llm-client)·erosync에는 아직 없음.
+- [ ] Gemma 4 위키 실측(OpenRouter 약 $1, 허락 후) [ ] #245 [ ] #246 남은 둘
+
 ## [v2.4.61 · 장기기억 1.4.38 · 캐싱 0.2.5 외 · 오토 스크롤 0.3.1] 12-17 OOM·#241~#244·#246·메모리 칸·깨짐 40%
 - OOM: gauge.onDisplay가 current 있으면 firstView(지금 채팅 폴더)만. 전엔 ensureView가 게이지 봇 모든 채팅 폴더를 턴마다 다시 읽음. 메모리 수치 실측 없음 — 다음 신고 perf 'display:lorelog·게이지·일기'로 확인.
 - #241 autoscroll 칩 label/k 뒤바뀜. #242 maincall unsure 두 번+coverOf≥0.8이면 main. #243/#244 boxplace WAIT_MS 300.

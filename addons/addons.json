@@ -24,7 +24,7 @@
       "id": "provider",
       "name": "프로바이더 (개발 중단)",
       "category": "lab",
-      "version": "0.2.17",
+      "version": "0.2.18",
       "minCore": "2.4.0",
       "hooks": true,
       "retired": true,
@@ -52,14 +52,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/provider.js",
-      "sha256": "4d64491670fa5a05a6a6d84d1ab4915635a7f94dd6a8fcad03605015dcb9af1a",
-      "size": 165329
+      "sha256": "13062937ce08a09b0d6f09c1e73e0df213429f4cab2b29afaf44b60bfad00c50",
+      "size": 165382
     },
     {
       "id": "chattheme",
       "name": "채팅 테마 만들기",
       "category": "make",
-      "version": "0.1.7",
+      "version": "0.1.8",
       "minCore": "2.2.3",
       "hooks": false,
       "desc": "채팅 테마 빌더·테마 스튜디오로 내 채팅 테마를 만들고 주고받아요. 만든 테마는 이 애드온이 없어도 계속 적용돼요.",
@@ -71,14 +71,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/chattheme.js",
-      "sha256": "b42643cc6583a3a2be6ef2a3f22217006240e025535ff4ade698c615af27ab68",
-      "size": 90163
+      "sha256": "12d2f94d19ef737e09b2091638f54ad19054810b2a5dd4fa1395c643ad5d275a",
+      "size": 90216
     },
     {
       "id": "aibuild",
       "name": "AI로 봇·페르소나 만들기",
       "category": "make",
-      "version": "0.1.15",
+      "version": "0.1.16",
       "minCore": "2.4.0",
       "hooks": true,
       "desc": "말로 요청해 봇·모듈을 만들고 고치는 AI 창·AI로 제작 탭, AI로 페르소나 만들기를 써요.",
@@ -105,14 +105,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/aibuild.js",
-      "sha256": "510fc2e59792cd3c973b085ff5fb45b859ee7f1b2b65d4b037e6e225737be2ae",
-      "size": 229794
+      "sha256": "3f2cb92212b535b28acf0f57fc77b7e34224e88ea2c3061572d31f0dd42de406",
+      "size": 229847
     },
     {
       "id": "memory",
       "name": "장기기억·관계도",
       "category": "memory",
-      "version": "1.4.38",
+      "version": "1.4.39",
       "minCore": "2.4.53",
       "hooks": true,
       "desc": "응답마다 인물별 기억을 쌓아 다음 응답에 넣고, 리수폿 인물 위키·인물 관계도·회귀·호감도 HUD를 써요. 기억 데이터는 애드온을 지워도 남아요.",
@@ -139,14 +139,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "c9423a221eef61fb417f30a95b1022730f70cf25a7586b45a29269586b490a66",
-      "size": 3005860
+      "sha256": "b35a44805783cecd6a35eb07b3cd65508da32ca3c83198aaf9a995bdac337b51",
+      "size": 3006594
     },
     {
       "id": "cache",
       "name": "캐싱",
       "category": "memory",
-      "version": "0.2.5",
+      "version": "0.2.6",
       "minCore": "2.4.53",
       "hooks": true,
       "requires": [
@@ -176,14 +176,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/cache.js",
-      "sha256": "9202d077564f025512df10968d8c7b56fef4b2e42531906af1191c282cb5b8cc",
-      "size": 187043
+      "sha256": "f923029157e36c6b127b81ae2b5ab6111dd424eadd936a763e8c1da01fe3e266",
+      "size": 187096
     },
     {
       "id": "cards",
       "name": "기억카드",
       "category": "memory",
-      "version": "0.1.20",
+      "version": "0.1.21",
       "minCore": "2.4.23",
       "hooks": false,
       "requires": [
@@ -213,8 +213,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/cards.js",
-      "sha256": "93075e080ac7172e62f66e8af78c4164c7ccb6a65a86a581cbe23975491a7d6a",
-      "size": 682881
+      "sha256": "bb433404e0bbcd89baa27e4d787dc069b4a34eab2d5b555e4ee695e3fab33683",
+      "size": 682934
     },
     {
       "id": "protlink",
