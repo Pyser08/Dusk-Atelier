@@ -5,7 +5,10 @@ export const DUSK_FOLLOW = Object.freeze({
   "inject.targetTokens": { old: [1200] },
   "inject.capTokens": { old: [2500] },
   "inject.eventTokens": { old: [600] },
-  "flow.mode": { old: ["fast"] }
+  "flow.mode": { old: ["fast"] },
+  // 12-17 사용자 결정: 장기기억 기본 리스 칸을 보조 모델 → 메모리 모델로(리스 '보조 모델 분리'의 Memory 칸). 키 오류면 보조 모델로 다시 보낸다(runai·llm-client·erosync)
+  //   keepOther: 이 키가 생기기 전에 다른 칸(메인·기타 보조 작업 등)을 직접 고른 사람은 기록이 있어도 지킨다
+  "model.mode": { old: ["submodel"], keepOther: true }
 });
 export const POT_FOLLOW = Object.freeze({ writerSearchExistingLore: { old: [false] } });
 export const POT_DEFAULTS = Object.freeze({ writerSearchExistingLore: true });
@@ -25,7 +28,7 @@ export function followDefaults(obj, defaults, edited, follow) {
   for (const [key, rule] of Object.entries(follow)) {
     if (out.includes(key)) continue;
     const def = getPath(defaults, key), cur = getPath(obj, key);
-    if (!tracked && cur !== undefined && cur !== def && !rule.old.includes(cur)) { out.push(key); continue; }
+    if ((!tracked || rule.keepOther) && cur !== undefined && cur !== def && !rule.old.includes(cur)) { out.push(key); continue; }
     setPath(obj, key, def);
   }
   return out;

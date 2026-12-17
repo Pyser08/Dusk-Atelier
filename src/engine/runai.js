@@ -5,6 +5,8 @@ import { applyUserPrompts } from './customprompt.js';
 import { r64Messages, r64Active } from '../data/risu64link.js';
 import { preparePdfReference } from './pot/pdf-reference.js';
 import { pdfArrives } from './pdfprobe.js';
+export const SLOT_FALLBACK = new Set(["memory", "otherAx", "translate", "emotion"]);
+export const AUTH_ERR = /api.?key|authori[sz]ation|unauthori[sz]ed|\b401\b|\b403\b|permission|credential/i;
 
 const isStream = (v) => v && typeof v === "object" && typeof v.getReader === "function";
 // 보조 모델이 {type:"streaming", result: ReadableStream}로 답하면 끝까지 읽어 한 문자열로 만든다.
@@ -85,13 +87,14 @@ async function runAIInner(api, messages, pick, signal) {
     return direct(r64Messages(api, messages).then((m) => customRunner(api, m, pick, signal)));
   }
   // 장기기억 기본값이던 ‘메모리 모델’(리스 하이파 요약용)은 직접 고른 경우(explicit)만 쓰고, 아니면 보조 모델로(키 없는 OpenAI로 가던 문제)
-  const mode0 = pick?.mode === "memory" && !pick.explicit ? "submodel" : pick?.mode;
+  const mode0 = pick?.mode;   // 12-17: 메모리 모델 기본값도 그대로. 키 오류면 아래에서 보조 모델로 한 번 더
   // 12-06 장기기억 PDF(보조 모델): pick.pdf면 리스 보조 모델 경로에서 지침까지 통째로 PDF 한 장으로(위키 기록과 같은 full 방식). 만들기 실패면 텍스트 그대로
   // 12-12 PDF가 실제로 전달되는 연결인지 먼저 본다(첨부를 버리는 프로바이더면 자료 없이 지어낸 답이 왔다)
   if (pick?.pdf === true && !(await r64Active(api)) && await pdfArrives(api, { mode: mode0 && mode0 !== "static" ? mode0 : "submodel", staticModel: pick?.mode === "static" ? pick.staticModel ?? "" : "" })) { try { const pr = preparePdfReference(pdfText(messages), { receiveContextAsPdf: false, pdfMode: "full" }); if (pr?.pdf?.dataUrl) messages = [{ role: "system", content: "Follow the attached PDF. It holds the full request." }, { role: "user", content: pr.controlText, multimodals: [{ type: "image", base64: pr.pdf.dataUrl }] }]; } catch { /* 텍스트로 */ } }
   const opts = { messages, mode: mode0 && mode0 !== "static" ? mode0 : "submodel", allowPlugins: true };
   if (pick?.mode === "static" && pick.staticModel) opts.staticModel = pick.staticModel;
 
+  const tryMode = async (opts) => {
   let last = null;
   for (let attempt = 1; attempt <= 3; attempt++) {
     if (signal?.aborted) throw stopError();
@@ -117,4 +120,11 @@ async function runAIInner(api, messages, pick, signal) {
   // 제보(11-18): 기본 경로는 리스 ‘보조 모델’이라, 메인 프로바이더만 설정했으면 키 없음 오류가 난다 → 고칠 곳을 알려 준다
   if (last && opts.mode === "submodel" && /api key|authorization|unauthorized|401/i.test(String(last.message ?? ""))) last = new Error(`${last.message} · 이 작업은 리스의 ‘보조 모델’로 보내요. 리스 설정에서 보조 모델의 키를 넣거나, Dusk 모델 고르기에서 메인 모델·내 API를 골라 주세요.`);
   throw last ?? new Error("AI 응답을 받지 못했어요.");
+  };
+  try { return await tryMode(opts); } catch (e) {
+    // 12-17: 리스 메모리·기타 보조 작업 등 칸이 키·인증 오류면(분리 칸에 키 없는 모델) 보조 모델로 한 번 더. 알림은 부르는 쪽 훅(__duskSlotFallback)
+    if (!SLOT_FALLBACK.has(opts.mode) || opts.staticModel || signal?.aborted || !AUTH_ERR.test(String(e?.message ?? ""))) throw e;
+    try { globalThis.__duskSlotFallback?.(opts.mode, String(e?.message ?? "").slice(0, 200)); } catch { /* 알림만 */ }
+    return await tryMode({ ...opts, mode: "submodel" });
+  }
 }

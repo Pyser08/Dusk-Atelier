@@ -22,6 +22,7 @@ import { createServerAnalysis } from "./cellaranalysis.js";
 import { setRisuModeSource } from "./pot/llm-client.js";
 import { wikiRisuMode } from "../engine/wikimode.js";
 import { setRisuSlotSource } from "./modelhub.js";
+import { logEvent } from "./memlog.js";
 
 export function createMemory(api, { storyNow = null, notify = () => {}, log = (...a) => console.log("[Dusk 기억]", ...a), potLibrary = null, onOpen = null, memDeferMs = 400 } = {}) {
   // Dusk Cellar가 있으면 채팅 기억 폴더는 서버에만 저장한다(memoryremote.js). 없으면 지금처럼 플러그인 저장소.
@@ -29,6 +30,10 @@ export function createMemory(api, { storyNow = null, notify = () => {}, log = (.
   const remote = createMemoryRemote(api, { cellar, notify, log });
   const store = createMemoryStore(api, { storage: remote.storage, deferMs: memDeferMs });   // 점검 보고(#83) 2-1: 폴더·인덱스 쓰기를 모아 키마다 한 번
   // 신고 #88: 위키 흐름(리스 보조 모델 경로)도 장기기억 설정의 분석 모델을 따른다. '보조 모델'(기본)이면 예전처럼 기타 보조 작업 모델.
+  try { globalThis.__duskRisuSlotMode = async () => wikiRisuMode((await (store.peekIndex ?? store.getIndex)())?.settings?.model); } catch { /* 없음 */ }   // 12-17 성인 항목(erosync)도 같은 칸
+  { let told = 0; try { globalThis.__duskSlotFallback = (mode, why) => { const name = { memory: "메모리 모델", otherAx: "기타 보조 작업 모델", translate: "번역 모델", emotion: "감정 모델" }[mode] ?? mode;
+      try { logEvent({ kind: "info", area: "AI 모델", title: `리스 ‘${name}’ 칸이 키·인증 오류라 이번 호출은 ‘보조 모델’로 다시 보냈어요`, detail: { 오류: why, 고치기: "리스 설정 → 보조 모델 분리에서 그 칸의 모델(키)을 고치거나, 장기기억 ‘리스 모델 칸’을 ‘보조 모델’로 바꿔 주세요" } }); } catch { /* 기록만 */ }
+      if (Date.now() - told > 30 * 60e3) { told = Date.now(); try { notify(`리스 ‘${name}’ 칸에 키가 없어 장기기억은 ‘보조 모델’로 보냈어요. 리스 보조 모델 분리 설정을 확인해 주세요.`); } catch { /* 알림만 */ } } }; } catch { /* 없음 */ } }
   setRisuSlotSource(async () => wikiRisuMode((await (store.peekIndex ?? store.getIndex)())?.settings?.model));
   setRisuModeSource(async () => wikiRisuMode((await (store.peekIndex ?? store.getIndex)())?.settings?.model));   // 12-11 #152: 보조 모델은 otherAx가 아니라 submodel
   remote.attach({ serial: store.serial, dropCache: () => store.dropCache(), folderKeys: async () => Object.keys((await store.getIndex()).folders ?? {}).map((id) => REMOTE_PREFIX + id) });

@@ -15,7 +15,8 @@ export function createBoxPlacer(api, opts) {
   let p = shared.get(api); if (!p) shared.set(api, (p = makePlacer(api)));
   return p;
 }
-function makePlacer(api, { now = () => Date.now(), perf = sharedPerf() } = {}) {
+export const WAIT_MS = 300;
+function makePlacer(api, { now = () => Date.now(), perf = sharedPerf(), waitMs = WAIT_MS } = {}) {
   let memo = null, loading = null, pos = null;
   const spots = new Map();   // 글 → 자리 (memo.rules 기준)
   function where() {
@@ -66,7 +67,9 @@ function makePlacer(api, { now = () => Date.now(), perf = sharedPerf() } = {}) {
   // text에 html 상자를 넣는다(봇 패널 밖으로)
   async function place(text, html) {
     if (!html) return text;
-    let r = []; try { r = await rules(); } catch { r = []; }
+    // 12-17 신고 #243·#244: 채팅을 열면 봇 통째 읽기(신고 기록 평균 2.7초, 최대 4.3초) 동안 보이는 응답이 모두 기다려 리스 화면이 멈췄다
+    //   → 처음 읽는 동안은 WAIT_MS까지만 기다리고, 그래도 없으면 정규식 없이(글 끝에) 붙인다. 다 읽은 뒤 다시 그릴 때는 제자리로
+    let r = []; try { const p = rules(); r = Array.isArray(p) ? p : await Promise.race([p, new Promise((ok) => setTimeout(() => ok(null), waitMs))]); if (r === null) { r = []; perf.add?.("box:읽기 안 기다림", waitMs); } } catch { r = []; }
     const t = String(text ?? "");
     if (t.includes("<!--dusk-boxes-->") || !r.length) return placeBox(t, html, r);
     return placeBox(t, html, r, spotFor(t, r));

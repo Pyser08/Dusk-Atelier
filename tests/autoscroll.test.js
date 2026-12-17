@@ -256,3 +256,15 @@ test("떠 있는 버튼(#238): 켜 두면 늘 보이고, 누르면 지금 화면
   await R.setEnabled(false); await flush();
   assert.ok(!fl(), "오토 스크롤을 끄면 사라짐");
 });
+
+test("#241 버튼 자리 칩: 이름표는 한국어, 누르면 영문 키(br·bl·rm·lm)를 저장", async () => {
+  const { settingsBody, FLOAT_POS_LABELS } = await import("../addons/autoscroll/settingsui.js");
+  const { FLOAT_POS } = await import("../addons/autoscroll/runner.js");
+  for (const [label, k] of FLOAT_POS_LABELS) { assert.ok(FLOAT_POS[k], `${k} 자리 있음`); assert.match(label, /[가-힣]/); }
+  const chips = [], got = [];
+  const h = (tag, attrs, ...kids) => ({ tag, attrs, kids, setAttribute() {}, addEventListener() {}, dataset: {} });
+  const chip = (label, { onClick }) => { const c = { label, onClick, setAttribute() {}, dataset: {}, parentNode: { children: [] } }; chips.push(c); return c; };
+  settingsBody({ h, switchEl: () => ({}), chip }, { on: true, speed: 60, noX: false, float: true, floatPos: "br" }, { setOn() {}, setSpeed() {}, setNoX() {}, setFloat() {}, setFloatPos: (k) => got.push(k) });
+  chips.find((c) => c.label === "왼쪽 가운데").onClick();
+  assert.deepEqual(got, ["lm"]);
+});

@@ -1,3 +1,10 @@
+## [v2.4.61 · 장기기억 1.4.38 · 캐싱 0.2.5 외 · 오토 스크롤 0.3.1] 12-17 OOM·#241~#244·#246·메모리 칸·깨짐 40%
+- OOM: gauge.onDisplay가 current 있으면 firstView(지금 채팅 폴더)만. 전엔 ensureView가 게이지 봇 모든 채팅 폴더를 턴마다 다시 읽음. 메모리 수치 실측 없음 — 다음 신고 perf 'display:lorelog·게이지·일기'로 확인.
+- #241 autoscroll 칩 label/k 뒤바뀜. #242 maincall unsure 두 번+coverOf≥0.8이면 main. #243/#244 boxplace WAIT_MS 300.
+- 메모리 칸: DEFAULT model.mode=memory, DUSK_FOLLOW model.mode(old submodel, keepOther). runai/llm-client/erosync 키·인증 오류면 submodel로 한 번 더(__duskSlotFallback 알림 30분 1회). erosync는 __duskRisuSlotMode. 실기기 미확인.
+- 깨짐: MISS_PCT 41, isMiss ≤40, fxTier 41~69=0, nextCombo 중간 구간 없음.
+- #246 personv2 diff<0이면 D-n. 남음: [ ] 1년 넘는 날짜 점프 무시(리수폿 생성 파일) [ ] Writer 실패 시 날짜 안 움직임 [ ] #245 에셋 빈도 건의.
+
 ## [v2.4.60 · 장기기억 1.4.37 · 캐싱 0.2.4 · 프로바이더 0.2.16] 12-17 #240 리스 모델 칸
 - flowsettings '리스 보조 모델' 아래 RISU_SLOTS 고르기 → settings.model(분석 모델과 같은 값). merge.js는 .ts를 끌어와 시험이 깨져서 import 안 함.
 - modelhub pickForDusk·setRisuSlotSource(memory.js가 wikiRisuMode로 연결): 루네 'dusk' 모델이 리스 쓰기일 때 그 칸으로. 화면 미확인.

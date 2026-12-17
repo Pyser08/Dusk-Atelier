@@ -38,3 +38,15 @@ test("다른 요청은 글자 하나 안 바뀌고, 캐시 기록도 안 남고,
     r.cur.message.push(U(51)); await new Promise((x) => setTimeout(x, 3100)); return (await r.go(r.main())).map((m) => m.role + m.content); };
   const [a, b] = await Promise.all([run(false), run(true)]); assert.deepEqual(b, a);
 });
+
+test("#242 표식 없고 내 말이 고쳐져 오는 본 대화: 애매가 두 번 이어지면(같은 머리·지난 대화 80%↑) 본 대화로 본다", async () => {
+  const { createMainGate } = await import("../src/engine/maincall.js");
+  const g = createMainGate(), sys = { role: "system", content: "월드 빌더 프리셋 머리" };
+  const req = (n) => { const m = [...talk(n), U(100 + n)]; return [[sys, ...bare(talk(n)), { role: "user", content: `고쳐 쓴 말 ${n}` }], chat(m)]; };
+  assert.equal(g(...req(10), "k"), "unsure", "첫 턴은 예전처럼 애매");
+  assert.equal(g(...req(11), "k"), "main", "같은 머리로 또 오면 본 대화");
+  assert.equal(g(...req(12), "k"), "main", "그 뒤로도 본 대화");
+  const g2 = createMainGate();
+  assert.equal(g2([MOD, ...bare(talk(2))], chat(talk(9)), "m"), "unsure");
+  assert.equal(g2([MOD, ...bare(talk(2))], chat(talk(9)), "m"), "unsure", "지난 대화를 조금만 담은 요청은 계속 애매");
+});

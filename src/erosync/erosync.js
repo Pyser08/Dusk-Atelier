@@ -2064,7 +2064,11 @@ export async function bootErosync(api, hostArg) {
     if (String(profile.model || '').startsWith('pluginmodel:::') && config.risuAllowPluginModels !== true) {
       throw new Error('플러그인 제공 보조 모델은 현재 차단되어 있습니다. AI 연결에서 플러그인 모델 허용을 켜거나 Erosync 직접 제공자를 사용하세요.');
     }
-    const options = { mode: 'otherAx', messages, allowPlugins: config.risuAllowPluginModels === true };
+    // 12-17 사용자 결정: 장기기억에서 고른 리스 칸(기본 메모리 모델)을 따른다. 키·인증 오류면 아래에서 보조 모델로 한 번 더
+    let slotMode = 'otherAx'; try { slotMode = (await globalThis.__duskRisuSlotMode?.()) || 'otherAx'; } catch { slotMode = 'otherAx'; }
+    if (profile.model) slotMode = 'otherAx';
+    if (profile.__forceSubmodel) slotMode = 'submodel';
+    const options = { mode: slotMode, messages, allowPlugins: config.risuAllowPluginModels === true };
     if (profile.model) options.staticModel = profile.model;
     requestGuard?.throwIfAborted('RisuAI model');
     const callId = `risu_${++risuActiveCallSequence}`;
@@ -2113,7 +2117,14 @@ export async function bootErosync(api, hostArg) {
       throw error;
     }
     if (typeof response === 'string') return response;
-    if (response?.type === 'fail') throw new Error(truncate(response.result || 'RisuAI model failed', 700));
+    if (response?.type === 'fail') {
+      const failText = String(response.result || 'RisuAI model failed');
+      if (options.mode !== 'submodel' && !profile.model && /api.?key|authori[sz]ation|unauthori[sz]ed|\b401\b|\b403\b|permission|credential/i.test(failText) && !options.__slotRetry) {
+        try { globalThis.__duskSlotFallback?.(options.mode, failText.slice(0, 200)); } catch { /* 알림만 */ }
+        return runRisuProvider(messages, { ...profile, __forceSubmodel: true }, config, requestGuard, executionRole);
+      }
+      throw new Error(truncate(failText, 700));
+    }
     if (response?.type === 'success') return String(response.result || '');
     if (response?.type === 'multiline' && Array.isArray(response.result)) {
       return response.result.map((entry) => Array.isArray(entry) ? String(entry[1] || '') : '').join('\n');

@@ -127,8 +127,8 @@ test("지난 대화 분석 모델: Writer 단계만 내 API로 둬도 그 모델
   assert.equal(followHubPick({ mode: "submodel", timeoutSec: 600 }, hub).presetId, "p1");
   assert.equal(hubPickOf({ easy: { kind: "risuai" }, presets: [], stages: {} }), null);
 });
-test("리스 보조 모델 설정: 기본값(메모리 모델)은 보조 모델로, 직접 고른 메모리 모델은 그대로", () => {
-  assert.equal(followHubPick({ mode: "memory", timeoutSec: 600 }, null).mode, "submodel");
+test("리스 보조 모델 설정: 12-17부터 기본값(메모리 모델)도 그대로 메모리 칸으로(키 오류면 runAI가 보조 모델로 다시)", () => {
+  assert.equal(followHubPick({ mode: "memory", timeoutSec: 600 }, null).mode, "memory");
   assert.equal(followHubPick({ mode: "memory", explicit: true }, null).mode, "memory");
   assert.equal(followHubPick({ mode: "model" }, null).mode, "model");
 });

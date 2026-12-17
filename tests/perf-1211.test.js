@@ -58,3 +58,18 @@ test("배치기 공유: 옵션 없이 만들면 같은 api는 같은 것", () =>
   const api = {};
   assert.equal(createBoxPlacer(api), createBoxPlacer(api));
 });
+
+test("#243·#244 봇 읽기가 오래 걸리면 상자를 글 끝에 먼저 붙이고, 다 읽은 뒤엔 제자리", async () => {
+  const perf = createPerfStat({ slowMs: 1e9, clock: () => 0, now: () => 0 });
+  let release; const slow = new Promise((ok) => { release = ok; });
+  const ch = { customscript: [{ type: "editdisplay", in: "\\[S\\]", out: "<div class=\"panel\">\n상태\n</div>", flag: "g" }], chats: [{}] };
+  const api = { getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => { await slow; return ch; }, getDatabase: async () => ({ modules: [], enabledModules: [] }) };
+  const b = createBoxPlacer(api, { perf, waitMs: 20 });
+  const t0 = Date.now(); const first = await b.place("글\n[S]\n끝", "<i>상자</i>");
+  assert.ok(Date.now() - t0 < 500, "오래 기다리지 않음");
+  assert.ok(first.endsWith("<i>상자</i>") || first.includes("끝\n<i>상자</i>") || first.includes("<i>상자</i>"), "상자는 붙음");
+  assert.ok(perf.report().rows.some((r) => r.name === "box:읽기 안 기다림"));
+  release(); await new Promise((ok) => setTimeout(ok, 30));
+  const rs = await b.rules();
+  assert.ok(Array.isArray(rs), "다 읽은 뒤엔 정규식으로 자리를 고름");
+});

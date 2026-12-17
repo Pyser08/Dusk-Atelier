@@ -8,7 +8,7 @@ import { settingsBody, QS_TITLE, QS_DESC, summary } from "./settingsui.js";
 export const meta = {
   id: "auto-scroll",
   name: "오토 스크롤",
-  version: "0.3.0",
+  version: "0.3.1",
   desc: "홈 빠른 설정에서 켜면 채팅의 마지막 AI 응답 맨 위에 ‘오토 스크롤’ 버튼이 생겨요. 누르면 정한 속도로 부드럽게 내려가요. 떠 있는 버튼을 켜면 읽던 곳에서 끝까지 내려가요. 속도·버튼·좌우 스크롤 막기는 빠른 설정의 ‘설정’에서 바꿔요.",
   author: "Dusk Atelier",
   minCore: "2.1.0"

@@ -508,7 +508,9 @@ export function personTabs(env, parts) {
         st.partner ? h("small", { class: "rb-muted" }, `상대 · ${st.partner}`) : null);
     }
     const L = st.length, ov = L - 14, diff = st.start && st.date ? dayN(st.date) - dayN(st.start) : NaN;
-    if (!Number.isFinite(diff) || diff < 0) return h("div", { class: "rb-cyc" }, h("div", { class: "rb-cyc-stats" }, stat(`${L}일`, "주기"), stat("—", "이야기 날짜를 기다리는 중")));
+    if (!Number.isFinite(diff)) return h("div", { class: "rb-cyc" }, h("div", { class: "rb-cyc-stats" }, stat(`${L}일`, "주기"), stat("—", "이야기 날짜를 기다리는 중")));
+    // 12-17 #246: 기준일이 이야기 날짜보다 뒤(출산 회복·주기 맞추기·고치기)면 '기다리는 중'에 멈춰 있었다 → 새 주기 시작까지 남은 날
+    if (diff < 0) return h("div", { class: "rb-cyc" }, h("div", { class: "rb-cyc-stats" }, stat(`${L}일`, "주기"), stat(`D-${-diff}`, "새 주기 시작까지", "acc")), h("small", { class: "rb-muted" }, `이야기 날짜 ${st.date} · 새 주기 ${st.start}`));
     const day = (diff % L) + 1, toNext = L - day + 1, toOv = ov - day;
     const phase = day <= 5 ? ["생리 중", "p"] : day < ov - 4 ? ["안정기", "s"] : day <= ov + 1 ? ["가임기", "f"] : day <= L - 4 ? ["황체기", "l"] : ["생리 예정 가까움", "pm"];
     const cells = Array.from({ length: L }, (_, i) => { const d = i + 1, k = d <= 5 ? "p" : d >= ov - 4 && d <= ov + 1 ? (d === ov ? "ov" : "f") : ""; return h("i", { class: [k, d === day && "now"], title: `${d}일째` }); });

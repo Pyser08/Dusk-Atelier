@@ -3,7 +3,7 @@
 import { isGen4 } from "./appendledger.js";
 import { isGem3 } from "./gempdf.js";
 import { UNREAD_WHY } from "./cacheview.js";
-export const WARM_GAP = 5 * 60e3, MISS_PCT = 30;
+export const WARM_GAP = 5 * 60e3, MISS_PCT = 41;   // 12-17 사용자: 40% 이하는 깨짐(전엔 30 미만)
 export function modelKind(m) {
   const s = String(m ?? "").toLowerCase(); if (!s) return "unknown";
   if (/claude/.test(s)) return "claude"; if (/deepseek/.test(s)) return "deepseek"; if (/gemma/.test(s)) return "other";

@@ -27,11 +27,11 @@ export function cacheNote(r) {
   if (r.append?.packed && isGen4(r.model) && cachePct(r) < 30) return PACKED;
   if (r.gap > 5 * 60e3) return "앞 턴과 5분 넘게 떨어져 캐시가 사라졌을 수 있어요";
   const p = cachePct(r), q = r.canTok > 0 ? r.cached / r.canTok : null;
-  return (q != null && q >= 0.8 && r.cached > 0) || p >= 60 ? "이어질 수 있는 만큼 이어졌어요" : p >= 30 ? "일부만 이어졌어요" : "거의 이어지지 않았어요";
+  return (q != null && q >= 0.8 && r.cached > 0) || p >= 60 ? "이어질 수 있는 만큼 이어졌어요" : p > 40 ? "일부만 이어졌어요" : "거의 이어지지 않았어요";
 }
 // 이어져야 할 턴인데 실제로 안 이어졌다(알림 기준): 4,096토큰보다 짧으면 원래 캐시되지 않는다
-export const isMiss = (r) => !r.pdf && r.n > 2 && !r.trim && r.gap > 0 && r.gap <= 5 * 60e3 && r.input >= 5000 && cachePct(r) < 30;
-const color = (p) => (p >= 60 ? ["#48bb78", "72,187,120"] : p >= 30 ? ["#e0b050", "224,176,80"] : ["#a0a0b0", "160,160,176"]);
+export const isMiss = (r) => !r.pdf && r.n > 2 && !r.trim && r.gap > 0 && r.gap <= 5 * 60e3 && r.input >= 5000 && cachePct(r) <= 40;   // 12-17: 40% 이하는 깨짐
+const color = (p) => (p >= 60 ? ["#48bb78", "72,187,120"] : p > 40 ? ["#e0b050", "224,176,80"] : ["#a0a0b0", "160,160,176"]);
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]).replace(/\{/g, "&#123;").replace(/\[/g, "&#91;");
 export const minTokens = (model, provider = "") => (/^google$/i.test(provider) && /gemini-3\.(7|8)-flash|gemini-3\.1-pro|gemini-3-flash/i.test(String(model ?? "")) ? 6144 : minBase(model));   // OpenRouter의 Google = Vertex로 봄(자동 캐시 6,144)
 const minBase = (model) => (/gemini-2(\.|-)/i.test(String(model ?? "")) ? 2048 : 4096);

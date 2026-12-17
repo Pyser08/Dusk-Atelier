@@ -5,8 +5,8 @@ import { fxTier, fxHtml, nextCombo, createCacheFx, FX_KEY } from "../src/ui/cach
 
 const seq = () => { let i = 0; return () => ((i++ * 0.37) % 1); };
 
-test("단계: 60% 미만은 무시, 100은 PERFECT", () => {
-  assert.deepEqual([0, 59, 60, 69, 70, 80, 81, 90, 91, 99, 100].map(fxTier), [-1, -1, 0, 0, 2, 2, 3, 3, 4, 4, 5]);
+test("단계: 40% 이하는 깨짐이라 무시, 41~69 반짝, 100은 PERFECT (12-17)", () => {
+  assert.deepEqual([0, 40, 41, 69, 70, 80, 81, 90, 91, 99, 100].map(fxTier), [-1, -1, 0, 0, 2, 2, 3, 3, 4, 4, 5]);
   assert.equal(fxTier(NaN), -1);
 });
 
@@ -31,7 +31,8 @@ test("콤보: 이어진 턴만 세고, 깨지면 BREAKER", () => {
   r = nextCombo(c, { pct: 96, warm: true }); assert.deepEqual(r, { combo: 2, show: "hit" }); c = r.combo;
   r = nextCombo(c, { pct: 10, warm: true }); assert.deepEqual(r, { combo: 0, show: "break" });
   assert.deepEqual(nextCombo(1, { pct: 10, warm: true }), { combo: 0, show: null });
-  assert.deepEqual(nextCombo(3, { pct: 45, warm: true }), { combo: 0, show: null });
+  assert.deepEqual(nextCombo(3, { pct: 45, warm: true }), { combo: 4, show: "hit" }, "12-17: 41% 이상은 이어짐");
+  assert.deepEqual(nextCombo(3, { pct: 40, warm: true }), { combo: 0, show: "break" }, "12-17: 40% 이하는 깨짐");
 });
 
 test("기본 꺼짐, 켜면 저장하고 화면 권한을 묻는다, 꺼져 있으면 안 그린다", async () => {
