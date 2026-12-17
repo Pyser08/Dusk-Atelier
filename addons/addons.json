@@ -24,7 +24,7 @@
       "id": "provider",
       "name": "프로바이더 (개발 중단)",
       "category": "lab",
-      "version": "0.2.16",
+      "version": "0.2.17",
       "minCore": "2.4.0",
       "hooks": true,
       "retired": true,
@@ -52,14 +52,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/provider.js",
-      "sha256": "4a7280a010362677e3d9677f9375d6f63d780be27d5b80db65f1a2b6421e1a6c",
-      "size": 165273
+      "sha256": "4d64491670fa5a05a6a6d84d1ab4915635a7f94dd6a8fcad03605015dcb9af1a",
+      "size": 165329
     },
     {
       "id": "chattheme",
       "name": "채팅 테마 만들기",
       "category": "make",
-      "version": "0.1.6",
+      "version": "0.1.7",
       "minCore": "2.2.3",
       "hooks": false,
       "desc": "채팅 테마 빌더·테마 스튜디오로 내 채팅 테마를 만들고 주고받아요. 만든 테마는 이 애드온이 없어도 계속 적용돼요.",
@@ -71,14 +71,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/chattheme.js",
-      "sha256": "083f1674910f97eb2ec391c555a59a888104c062ffc279a2a88caa3dffdbccd9",
-      "size": 90107
+      "sha256": "b42643cc6583a3a2be6ef2a3f22217006240e025535ff4ade698c615af27ab68",
+      "size": 90163
     },
     {
       "id": "aibuild",
       "name": "AI로 봇·페르소나 만들기",
       "category": "make",
-      "version": "0.1.14",
+      "version": "0.1.15",
       "minCore": "2.4.0",
       "hooks": true,
       "desc": "말로 요청해 봇·모듈을 만들고 고치는 AI 창·AI로 제작 탭, AI로 페르소나 만들기를 써요.",
@@ -105,14 +105,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/aibuild.js",
-      "sha256": "1d8ccc4cb72261199ba80cafaf7b4e5045821249d0c14d247484cc78ac529ed8",
-      "size": 229738
+      "sha256": "510fc2e59792cd3c973b085ff5fb45b859ee7f1b2b65d4b037e6e225737be2ae",
+      "size": 229794
     },
     {
       "id": "memory",
       "name": "장기기억·관계도",
       "category": "memory",
-      "version": "1.4.37",
+      "version": "1.4.38",
       "minCore": "2.4.53",
       "hooks": true,
       "desc": "응답마다 인물별 기억을 쌓아 다음 응답에 넣고, 리수폿 인물 위키·인물 관계도·회귀·호감도 HUD를 써요. 기억 데이터는 애드온을 지워도 남아요.",
@@ -139,14 +139,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "b1ea9c67a8f3e6e8f173559e59b40dd724ce9d72d2cf7767afc958f8fa979f1b",
-      "size": 3003914
+      "sha256": "c9423a221eef61fb417f30a95b1022730f70cf25a7586b45a29269586b490a66",
+      "size": 3005860
     },
     {
       "id": "cache",
       "name": "캐싱",
       "category": "memory",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "minCore": "2.4.53",
       "hooks": true,
       "requires": [
@@ -176,14 +176,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/cache.js",
-      "sha256": "e439f0993bb38be543f88880c301f538f0a5b0763f3478c9b21a4195e61e72d3",
-      "size": 186990
+      "sha256": "9202d077564f025512df10968d8c7b56fef4b2e42531906af1191c282cb5b8cc",
+      "size": 187043
     },
     {
       "id": "cards",
       "name": "기억카드",
       "category": "memory",
-      "version": "0.1.19",
+      "version": "0.1.20",
       "minCore": "2.4.23",
       "hooks": false,
       "requires": [
@@ -213,8 +213,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/cards.js",
-      "sha256": "8f67eebcaf341992fc6e0121e42d05096f311cde3314a79ba8eb159937a01909",
-      "size": 682827
+      "sha256": "93075e080ac7172e62f66e8af78c4164c7ccb6a65a86a581cbe23975491a7d6a",
+      "size": 682881
     },
     {
       "id": "protlink",
@@ -273,7 +273,7 @@
       "id": "modcompat",
       "name": "모듈 호환",
       "category": "manage",
-      "version": "0.1.12",
+      "version": "0.1.13",
       "minCore": "2.2.3",
       "hooks": true,
       "desc": "봇이 어떻게 만들어졌든 켜 둔 모듈의 이미지가 그 봇 이미지와 같은 모양으로 나오게 해요. 봇 정규식이 모듈 이미지를 지우지 못하게 지키고, 모델에게 모듈 인물·표정 이름을 알려 줘요.",
@@ -300,8 +300,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/modcompat.js",
-      "sha256": "40921a75bab69c0453accff3986722024401c5d07305f559bd915c84ce421ccc",
-      "size": 41223
+      "sha256": "de707b69a37064d429c2a2588e4c97cb6d53a91123c65f520638323c6cd662a9",
+      "size": 41690
     },
     {
       "id": "stealth",
@@ -336,11 +336,16 @@
       "id": "autoscroll",
       "name": "오토 스크롤",
       "category": "manage",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "minCore": "2.2.4",
       "hooks": false,
       "desc": "홈 빠른 설정에서 켜면 채팅의 마지막 AI 응답 맨 위에 ‘오토 스크롤’ 버튼이 생겨요. 누르면 정한 속도로 부드럽게 내려가요. 떠 있는 버튼을 켜면 읽던 곳에서 끝까지 내려가요. 속도·버튼·좌우 스크롤 막기는 빠른 설정의 ‘설정’에서 바꿔요.",
       "notes": [
+        {
+          "v": "0.3.1",
+          "date": "2026-12-17",
+          "body": "- 떠 있는 버튼 자리를 바꿔도 오른쪽 아래에만 있던 것을 고쳤어요(신고 #241)."
+        },
         {
           "v": "0.3.0",
           "date": "2026-12-17",
@@ -348,7 +353,7 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/autoscroll.js",
-      "sha256": "846c4559cffb8d212026d2dd5c2fed1cd7d0fa562d3d84da8fd203ef11122f35",
+      "sha256": "569e727509d20bb172193ae3bcd377a224793b5722ecdab8a82cfebf82c7125e",
       "size": 17358
     },
     {
@@ -374,7 +379,7 @@
       "id": "innerthought",
       "name": "인물 속마음 보기",
       "category": "memory",
-      "version": "0.1.11",
+      "version": "0.1.12",
       "minCore": "2.4.4",
       "hooks": true,
       "desc": "메인 모델이 본문과 함께 인물의 속마음을 써요. 그 인물의 행동·대사 옆에 생각풍선 아이콘이 뜨고, 누르면 본문 옆에 반투명 생각 풍선과 그 감정의 봇 이미지가 펼쳐져요. 인물당 최소·최대 횟수를 정하고, 모은 속마음은 캐릭터 상태창(장기기억)의 ‘속마음’ 탭에서 봐요. AI 호출은 늘지 않아요.",
@@ -401,8 +406,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/innerthought.js",
-      "sha256": "2b92de5593a3601c3865f15a8ef02508e8c57f880e62b9f51951f810edb7ce5a",
-      "size": 20007
+      "sha256": "d97b44341a02ca5d8a70dc92bf1759c3d16e4bfd14b64d5faea50d7364462c8c",
+      "size": 20472
     }
   ]
 }

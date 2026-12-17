@@ -67,10 +67,10 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
       rec.mv = version; rec.route = routeKind(r.info?.host, !!tail.viaPlugin?.(p.key)); try { rec.vd = verdict(rec, diffs.get(rec.id))[0]; } catch { /* 판정 없음 */ }   // 12-12 버전별 캐시 통계용(종류만, 글 없음)
       try { const d = cacheDiagOf(rec, diffs.get(rec.id)), s = breakShape(rec, d, lastBrk.get(p.key) ?? null); if (s) rec.shape = s; lastBrk.set(p.key, d?.brk ? d.brk.at : null); } catch { /* 모양 없음 */ }   // 12-13 깨진 모양(정해진 이름만)
       // 12-13 무엇이 캐시를 깼는지: 이어져야 할 턴이 깨졌을 때만 이 기기에서 가린다(이름은 이 기기에만 남고 통계에는 정해진 종류만)
-      try { const miss = isWarm(rec) && cachePct(rec) < 30, c = miss ? r.cause?.(rec.vd) : null;
+      try { const miss = isWarm(rec) && cachePct(rec) <= 40, c = miss ? r.cause?.(rec.vd) : null;
         if (c) { let tr = []; try { tr = globalThis.__duskTrimDiag?.() ?? []; } catch { tr = []; } rec.cause = { ...c, r: lastCause.get(p.key) === c.o ? "cont" : "once", ...memState(trimFor(tr, rec.at)) }; }
         lastCause.set(p.key, c?.o ?? ""); if (lastCause.size > 30) lastCause.delete(lastCause.keys().next().value); } catch (e) { log("원인 판정 건너뜀", e?.message ?? e); }
-      if (isWarm(rec) && cachePct(rec) < 30) noteBreak(rec, r).catch((e) => log("깨진 정보 건너뜀", e?.message ?? e));
+      if (isWarm(rec) && cachePct(rec) <= 40) noteBreak(rec, r).catch((e) => log("깨진 정보 건너뜀", e?.message ?? e));
       try { fx.play({ pct: cachePct(rec), warm: isWarm(rec), cached: rec.cached }); } catch (e) { log("캐시 이펙트 건너뜀", e?.message ?? e); }   // 12-16 캐시 적중 이펙트(기본 꺼짐)
       p.done = true; recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save();
       try { onRecord?.(rec, cacheText(rec)); } catch { /* 기록만 실패 */ }

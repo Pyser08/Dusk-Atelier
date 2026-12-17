@@ -39,7 +39,7 @@ test("저장했다가 다시 켜도 보이고, 끄면 훅을 뗀다", async () =
 });
 test("알림: 이어져야 할 턴만. 첫 두 턴·옛 대화를 뺀 턴·오래 쉰 턴·짧은 입력·끈 사람은 안 알린다", async () => {
   const r = { n: 5, gap: 60e3, trim: false, input: 20000, cached: 1000 }; assert.ok(isMiss(r));
-  for (const o of [{ n: 2 }, { trim: true }, { gap: 6 * 60e3 }, { gap: 0 }, { input: 3000 }, { cached: 8000 }]) assert.equal(isMiss({ ...r, ...o }), false, JSON.stringify(o));
+  for (const o of [{ n: 2 }, { trim: true }, { gap: 6 * 60e3 }, { gap: 0 }, { input: 3000 }, { cached: 8200 }]) assert.equal(isMiss({ ...r, ...o }), false, JSON.stringify(o));
   assert.match(cacheNote({ ...r, trim: true }), /옛 대화/); assert.equal(cachePct({ input: 0, cached: 0 }), 0);
   const low = [{ gemini: true, input: 20000, cached: 0 }];
   const run = async (o) => { const h = setup({ reads: low, ...o }); await h.v.start(); await turn(h, { n: 4, sentAt: 1e6 }); await turn(h, { n: 5, sentAt: 1e6 + 60e3 }, "두 번째 응답은 이렇게 길게 이어져서 나와요. 끝."); return h.notes.length; };

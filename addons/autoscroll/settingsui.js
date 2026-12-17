@@ -34,6 +34,6 @@ export function settingsBody({ h, switchEl, chip }, st, act, { withOn = true } =
       h("div", { style: "display:flex;align-items:center;gap:12px;flex-wrap:wrap" }, range, h("span", { style: "display:inline-flex;align-items:baseline;gap:4px" }, num, h("small", { class: "rb-muted" }, "px/초")))),
     row("떠 있는 버튼", "채팅 화면 가장자리에 ‘▼’ 버튼을 늘 띄워요. 읽던 곳에서 누르면 거기서부터 채팅 끝까지 내려가요.", st.float, act.setFloat, "rb-as-float"),
     act.setFloatPos ? h("div", { style: "display:flex;flex-wrap:wrap;gap:6px;padding:0 0 10px", class: "rb-as-fpos" },
-      ...FLOAT_POS_LABELS.map(([k, label]) => { const c = chip(label, { onClick: () => { for (const x of c.parentNode?.children ?? []) x.setAttribute("aria-pressed", "false"); c.setAttribute("aria-pressed", "true"); act.setFloatPos(k); } }); c.setAttribute("aria-pressed", (st.floatPos ?? "br") === k ? "true" : "false"); return c; })) : null,
+      ...FLOAT_POS_LABELS.map(([label, k]) => { const c = chip(label, { onClick: () => { for (const x of c.parentNode?.children ?? []) x.setAttribute("aria-pressed", "false"); c.setAttribute("aria-pressed", "true"); act.setFloatPos(k); } }); c.setAttribute("aria-pressed", (st.floatPos ?? "br") === k ? "true" : "false"); return c; })) : null,
     row("좌우 스크롤 막기", "채팅이 옆으로 밀리거나 흔들리지 않게 해요. 넓은 표·코드도 옆으로 밀리지 않아요.", st.noX, act.setNoX, "rb-as-nox"));
 }

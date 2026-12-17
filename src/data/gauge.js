@@ -148,10 +148,10 @@ export function createGaugeService(api, { store, log = () => {}, call = null, cu
   async function onDisplay(text) {
     try {
       if (typeof text !== "string" || text.includes('x-dusk="gauge"')) return text;
-      if (!view && current) {
-        const full = ensureView(); full.catch(() => {});
+      // 12-17 OOM 신고: 전엔 지금 채팅을 그린 뒤 뒤에서 게이지 있는 봇의 '모든 채팅 폴더'를 읽었다(턴마다 비워 다시). 화면엔 지금 채팅만 보이므로 지금 채팅 폴더만 읽는다
+      if (current) {
         const fv = await firstView();
-        if (fv && !view) { const hit = fv.entries.length ? matchRecord(fv.entries, text) : null; return hit ? boxes.place(text, gaugeBoxHtml(hit, fv.defs)) : text; }
+        if (fv) { if (!fv.defs.length) return text; const hit = fv.entries.length ? matchRecord(fv.entries, text) : null; return hit ? boxes.place(text, gaugeBoxHtml(hit, fv.defs)) : text; }
       }
       const v = await ensureView();   // 메시지마다 불리므로 저장소는 처음 한 번만 읽는다(캐시). 게이지가 없으면 바로 돌려준다
       if (!v.defs.length) return text;

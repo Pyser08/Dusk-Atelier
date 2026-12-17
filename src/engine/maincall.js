@@ -25,10 +25,22 @@ export function mainVerdict(messages, chat, prevHead = "") {
   return !prevHead || cover >= 0.5 ? "main" : "side";   // 프리셋을 바꾼 본 대화는 지난 말이 절반 넘게 들어 있다
 }
 // 채팅(key)마다 마지막 본 요청의 머리를 메모리에만 기억하는 문지기. 저장하지 않는다
+// 지난 대화(최근 30개) 중 요청에 들어 있는 비율
+export function coverOf(messages, chat) {
+  const said = (Array.isArray(chat?.message) ? chat.message : []).filter((m) => m && !m.disabled && !m.isComment && String(m.data ?? "").trim());
+  const all = sq((Array.isArray(messages) ? messages : []).map(textOf).join("\n")), look = said.slice(-31, -1);
+  if (!look.length) return 0;
+  return look.filter((m) => { const p = probe(m.data); return !!p && all.includes(p); }).length / look.length;
+}
 export function createMainGate() {
-  const heads = new Map();
+  const heads = new Map(), unsure = new Map();
   return (messages, chat, key) => {
-    const v = mainVerdict(messages, chat, heads.get(key) ?? ""), h = v === "main" ? headOf(messages) : "";
+    let v = mainVerdict(messages, chat, heads.get(key) ?? "");
+    // 신고 #242: 말 표식이 없고 내 말을 정규식이 고쳐 보내면 첫 턴이 '애매'가 되고, 애매한 턴은 머리를 배우지 않아 매 턴 애매로 남았다
+    //   → 기억만 넣고 옛 대화 자르기를 끝내 안 해 요청이 한도를 넘어 계속 커졌다. 같은 머리로 지난 대화를 거의 다(80%↑) 담은 애매한 요청이 두 번 이어지면 본 대화로 본다
+    if (v === "unsure") { const uh = headOf(messages); if (uh && unsure.get(key) === uh && coverOf(messages, chat) >= 0.8) v = "main"; else { unsure.delete(key); if (uh) unsure.set(key, uh); while (unsure.size > 30) unsure.delete(unsure.keys().next().value); } }
+    else unsure.delete(key);
+    const h = v === "main" ? headOf(messages) : "";
     if (h) { heads.delete(key); heads.set(key, h); while (heads.size > 30) heads.delete(heads.keys().next().value); }
     return v;
   };

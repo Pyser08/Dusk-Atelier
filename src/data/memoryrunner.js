@@ -30,7 +30,7 @@ export function followHubPick(base, hub) {
   if (hub) return { ...hub, timeoutSec: base.timeoutSec };
   // 11-19 제보: 기본값이 리스 ‘메모리 모델’(하이파 요약용, 보통 키 없는 OpenAI)이라 위키에서 ‘리스 보조 모델’을 골라도 지난 대화 분석은
   // 그쪽으로 가서 ‘You didn't provide an API key’가 났다. 직접 메모리 모델을 고른 경우(explicit)만 그대로 두고, 기본값은 보조 모델로.
-  if (base?.mode === "memory" && !base.explicit) return { ...base, mode: "submodel" };
+  // 12-17: 메모리 모델 기본값을 그대로 둔다(키 오류면 runAI가 보조 모델로 다시 보낸다)
   return base;
 }
 // 11-19 제보: 위키 ‘고급: 단계별 모델’에서 장면 정리(Writer)만 내 API로 두면 위 규칙이 못 보고 리스 보조 모델로 가서 같은 키 오류가 났다.

@@ -1,8 +1,8 @@
 // 12-16 캐시 적중 이펙트(개그 기능, 사용자 요청 · 기본 꺼짐): 캐시가 이어진 턴에 적중률만큼 리스 화면 위로 불꽃이 터진다.
 // 플러그인은 리스 화면에 캔버스를 못 그린다(안전 DOM) → 미리 만든 HTML 조각 + CSS 애니메이션 한 번으로 그리고 3초 뒤 지운다.
-// 판정은 적중률(cachePct)만 본다. 모델 이름은 보지 않는다(캐시는 토글만 따른다). 60% 미만은 치지 않는다.
-// 단계(12-16 사용자 조정): 60~69 반짝 · 70~80 폭죽 · 81~90 금화 비 · 91~99 LEGENDARY · 100 PERFECT (짤랑 단계는 뺌)
-// 콤보: 이어진 턴에서 60% 이상이 연달아 나오면 쌓이고, 이어져야 할 턴이 30% 밑으로 깨지면 COMBO BREAKER.
+// 판정은 적중률(cachePct)만 본다. 모델 이름은 보지 않는다(캐시는 토글만 따른다). 40% 이하는 깨짐이라 치지 않는다.
+// 단계(12-16 사용자 조정, 12-17 맨 아래를 41~로): 41~69 반짝 · 70~80 폭죽 · 81~90 금화 비 · 91~99 LEGENDARY · 100 PERFECT (짤랑 단계는 뺌)
+// 콤보: 이어진 턴에서 41% 이상이 연달아 나오면 쌓이고, 이어져야 할 턴이 40% 이하로 깨지면 COMBO BREAKER.
 
 export const FX_KEY = "dusk.ui.cacheFx";
 const ATTR = "x-dusk", BOX_ID = "cachefx";
@@ -14,7 +14,7 @@ const RB = [350, 40, 140, 195, 275];
 
 export function fxTier(pct) {
   const p = Number(pct);
-  if (!Number.isFinite(p) || p < 60) return -1;
+  if (!Number.isFinite(p) || p <= 40) return -1;
   return p >= 100 ? 5 : p > 90 ? 4 : p > 80 ? 3 : p >= 70 ? 2 : 0;   // 1(짤랑)은 안 씀
 }
 
@@ -111,9 +111,8 @@ export function fxHtml({ pct, combo = 0, sub = "", broke = false, twist = false,
 // 콤보 세기(순수): 이어진 턴만 센다. 반환 { combo, show:"hit"|"break"|null }
 export function nextCombo(combo, { pct, warm }) {
   if (!warm) return { combo, show: null };
-  if (pct >= 60) return { combo: combo + 1, show: "hit" };
-  if (pct < 30) return { combo: 0, show: combo > 1 ? "break" : null };
-  return { combo: 0, show: null };
+  if (pct > 40) return { combo: combo + 1, show: "hit" };
+  return { combo: 0, show: combo > 1 ? "break" : null };   // 12-17: 40% 이하는 깨짐(중간 구간 없음)
 }
 
 // 리스 화면에 붙이기. 켜져 있을 때만 화면 권한을 쓴다(⚡ 상자와 같은 mainDom).

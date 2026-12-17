@@ -402,6 +402,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         else if (c?.text) keepBlock(lk, cur.chat, c); else lastBlock.delete(lk);
         if (c?.text) { lastTrim.delete(lk); lastTrim.set(lk, { on: !!c.trim, inj: c.inj ?? {} }); cap30(lastTrim); } }
       try { Promise.resolve(onRequest?.()).catch(() => {}); } catch { /* 요청을 막지 않는다 */ }
+      if (vd === "unsure") { try { noteTrim({ on: c?.trim ? 1 : 0, msgs: cur.chat?.message?.length ?? 0, skip: "unsure", ol: outLenNow() }); logEvent({ kind: "skip", area: "기억 넣기", title: "본 대화인지 애매해 기억만 넣고 옛 대화 자르기는 건너뛰었어요" }); } catch { /* 진단만 */ } }
       if (vd === "unsure") return c?.text ? insertBlock(messages, wikiAware(c.text, messages), c.position) : messages;   // 기록·한도·자르기는 건드리지 않는다
       if (!c?.text) { try { noteTrim({ on: c?.trim ? 1 : 0, msgs: cur.chat?.message?.length ?? 0, ...(Number.isFinite(c?.coveredAt) ? { covered: c.coveredAt } : {}), skip: String(c?.reason || "empty").slice(0, 30), ol: outLenNow() }); } catch { /* 진단만 */ }
         last = { at: Date.now(), injected: false, manifest: c?.manifest ?? null, reason: c?.reason ?? "", ...(c?.reason === "timeout" ? { stage: { ...stage } } : {}) };
