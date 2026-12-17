@@ -78,7 +78,7 @@
       "id": "aibuild",
       "name": "AI로 봇·페르소나 만들기",
       "category": "make",
-      "version": "0.1.13",
+      "version": "0.1.14",
       "minCore": "2.4.0",
       "hooks": true,
       "desc": "말로 요청해 봇·모듈을 만들고 고치는 AI 창·AI로 제작 탭, AI로 페르소나 만들기를 써요.",
@@ -105,14 +105,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/aibuild.js",
-      "sha256": "8b82d79b623cac87b5cad0db05578c63a77da6f769f1d0809048cd2f1ae11df7",
-      "size": 230281
+      "sha256": "1d8ccc4cb72261199ba80cafaf7b4e5045821249d0c14d247484cc78ac529ed8",
+      "size": 229738
     },
     {
       "id": "memory",
       "name": "장기기억·관계도",
       "category": "memory",
-      "version": "1.4.35",
+      "version": "1.4.36",
       "minCore": "2.4.53",
       "hooks": true,
       "desc": "응답마다 인물별 기억을 쌓아 다음 응답에 넣고, 리수폿 인물 위키·인물 관계도·회귀·호감도 HUD를 써요. 기억 데이터는 애드온을 지워도 남아요.",
@@ -139,14 +139,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "1ddbf065360b26f8d20eba6e6c82a1b62cd5b9d6faf6aa8fa8785a5b32480188",
-      "size": 3001633
+      "sha256": "0325332cc032f313ac09e35ba8c3198c58adfd1fc7db21b9350ea8528eebb2d2",
+      "size": 3002740
     },
     {
       "id": "cache",
       "name": "캐싱",
       "category": "memory",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "minCore": "2.4.53",
       "hooks": true,
       "requires": [
@@ -176,8 +176,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/cache.js",
-      "sha256": "bcf48b3db20fe67506dba48505443d58bb5257382c967b68c295e8b2e323cdfd",
-      "size": 186159
+      "sha256": "e37d89256cfec3ec6562ffa555de503aa14fc01915cefd89633c516335a1d9fe",
+      "size": 186920
     },
     {
       "id": "cards",
