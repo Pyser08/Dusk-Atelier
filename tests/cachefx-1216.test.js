@@ -67,3 +67,12 @@ test("반전 확률: 처음엔 20%, 한 번 뜬 뒤로는 10%, 100%는 언제나
   const again = createCacheFx(api, { rand: () => 0.15 }); await again.load(); assert.equal(again.play({ pct: 99, warm: true }), "hit");
   v = 0.99; assert.equal(fx.play({ pct: 100, warm: true }), "twist");
 });
+
+test("12-17 리스 class 앞붙임(x-risu-)에도 CSS 선택자가 맞는다", async () => {
+  const { risuCss, FX_CSS } = await import("../src/ui/cachefx.js");
+  const c = risuCss(FX_CSS);
+  assert.ok(c.includes(":is(.dfx-b,.x-risu-dfx-b)"));
+  assert.ok(!/x-risu-x-risu-/.test(c));
+  assert.ok(!/@keyframes[^{]*:is\(/.test(c));   // keyframes 이름은 그대로
+  assert.equal(risuCss(".a .b{x:1}"), ":is(.a,.x-risu-a) :is(.b,.x-risu-b){x:1}");
+});

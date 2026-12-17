@@ -19,7 +19,8 @@ export function usageFromPm(ev) {
   const write = num(u, "cacheWriteTokens", "cacheCreationTokens", "cacheCreationInputTokens", "cache_creation_input_tokens", "cacheWrite");
   const out = num(u, "outputTokens", "completionTokens", "output_tokens", "completion_tokens", "output");
   if (input != null && cached != null && input < cached) input += cached + (write ?? 0);
-  return cleanUsage({ requestId: ev.requestId, step: (Number(md.attemptIndex) || 0) + 1, startedAt, endedAt: Number.isFinite(dur) ? startedAt + dur : undefined,
+  // 신고 #234: attemptIndex는 유미의 재시도 번호(429·서버 오류 뒤 다시 보냄)다. 도구 단계로 읽어 재시도 끝에 성공한 요청 값을 버렸다 → 단계는 1, 재시도 번호는 따로
+  return cleanUsage({ requestId: ev.requestId, step: 1, attempt: Math.max(0, Number(md.attemptIndex) || 0), startedAt, endedAt: Number.isFinite(dur) ? startedAt + dur : undefined,
     mode: ev.kind === "main" ? "model" : `${String(ev.kind || "other").slice(0, 12)}:${String(ev.mode || "").slice(0, 16)}`, model: md.model?.modelId || md.model?.name || md.model?.id || "",
     ok: ev.outcome?.status === "success", inputTokens: input ?? undefined, cachedTokens: cached ?? undefined, cacheWriteTokens: write ?? undefined, outputTokens: out ?? undefined }, PM_NAME);
 }
@@ -31,19 +32,22 @@ export function cleanUsage(m, sender = "") {
   if (!m || typeof m !== "object" || Array.isArray(m)) return null;
   const startedAt = tok2(m.startedAt), endedAt = tok2(m.endedAt), requestId = str(m.requestId, 80), mode = str(m.mode, 30);
   if (!requestId || !mode || startedAt == null) return null;
-  return { sender: str(sender, 80), requestId, step: Math.max(1, tok(m.step) ?? 1), startedAt, endedAt: endedAt != null && endedAt >= startedAt ? endedAt : null, mode, model: str(m.model, 120), ok: m.ok !== false,
+  return { sender: str(sender, 80), requestId, step: Math.max(1, tok(m.step) ?? 1), attempt: Math.min(99, tok(m.attempt) ?? 0), startedAt, endedAt: endedAt != null && endedAt >= startedAt ? endedAt : null, mode, model: str(m.model, 120), ok: m.ok !== false,
     input: tok(m.inputTokens), cached: tok(m.cachedTokens), write: tok(m.cacheWriteTokens), out: tok(m.outputTokens) };
 }
 const tok2 = (v) => (typeof v === "number" && Number.isFinite(v) && v > 1e12 && v < 1e14 ? v : null);   // 밀리초 시각
 const book = () => (globalThis.__duskProviderUsage ??= []);
 export const usageSeen = () => book().length > 0;
 export function noteUsage(u) {
-  if (!u) return; const l = book(), i = l.findIndex((x) => x.sender === u.sender && x.requestId === u.requestId && x.step === u.step);
+  if (!u) return; const l = book(), i = l.findIndex((x) => x.sender === u.sender && x.requestId === u.requestId && x.step === u.step && (x.attempt ?? 0) === (u.attempt ?? 0));
   if (i >= 0) l.splice(i, 1); l.push(u); if (l.length > KEEP) l.splice(0, l.length - KEEP);
 }
 // since(Dusk가 요청을 넘긴 시각)에 나간 채팅 본 답변의 값. 어느 요청인지 가릴 수 없거나 캐시 값을 모르면 null(추측하지 않는다)
 export function pickUsage(since, until = Infinity) {
-  const l = book().filter((u) => u.mode === "model" && u.ok && u.startedAt >= since && u.startedAt < until && u.startedAt - since <= NEAR).sort((a, b) => a.startedAt - b.startedAt || a.step - b.step);
+  // 신고 #234: 재시도는 첫 시도보다 한참 뒤에 시작한다(429 대기) → 같은 요청의 첫 시도 시각으로 범위를 본다
+  const first = new Map(); for (const u of book()) { const k = `${u.sender}\u0001${u.requestId}`, f = first.get(k); if (f == null || u.startedAt < f) first.set(k, u.startedAt); }
+  const t0 = (u) => first.get(`${u.sender}\u0001${u.requestId}`) ?? u.startedAt;
+  const l = book().filter((u) => u.mode === "model" && u.ok && t0(u) >= since && u.startedAt < until && t0(u) - since <= NEAR).sort((a, b) => t0(a) - t0(b) || a.step - b.step || (a.attempt ?? 0) - (b.attempt ?? 0));
   const u = l[0]; if (!u || u.step !== 1) return null;   // 도구를 쓴 턴은 첫 요청 값만 뜻이 있다
   if (l.some((x) => x !== u && (x.sender !== u.sender || x.requestId !== u.requestId) && x.startedAt < (u.endedAt ?? Infinity))) return null;   // 겹쳐 나간 다른 본 답변
   return u.input > 0 && u.cached != null && u.cached <= u.input ? u : null;

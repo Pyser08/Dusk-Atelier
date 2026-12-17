@@ -6,6 +6,9 @@
 
 export const FX_KEY = "dusk.ui.cacheFx";
 const ATTR = "x-dusk", BOX_ID = "cachefx";
+// 12-17 리스는 전역 DOMPurify 규칙으로 모든 class 앞에 "x-risu-"를 붙인다(parser.svelte.ts uponSanitizeAttribute) → .dfx-b가 안 맞아 글씨만 왼쪽 위에 찍혔다.
+// 선택자만 두 이름 다 맞게 바꾼다(값·keyframes 안은 그대로).
+export const risuCss = (css) => String(css).replace(/([^{}]*)\{/g, (m, sel) => /^\s*(@|from\b|to\b|[\d.]+%)/.test(sel) ? m : sel.replace(/\.([a-zA-Z][\w-]*)/g, (x, c) => c.startsWith("x-risu-") ? x : `:is(.${c},.x-risu-${c})`) + "{");
 const BOX_STYLE = "position:fixed;inset:0;pointer-events:none;z-index:2147483000;overflow:hidden;contain:strict";
 const RB = [350, 40, 140, 195, 275];
 
@@ -129,7 +132,7 @@ export function createCacheFx(api, { scheduler = globalThis, life = 3200, rand =
       // 12-17 실기기(Android): head에 따로 넣은 <style>이 먹지 않아 글씨만 왼쪽 위에 찍혔다 → 위치는 직접 붙이고, 스타일은 묶음 안에(맨 앞 <style>은 DOMPurify가 지워서 빈 요소 뒤에)
       const box = await doc.createElement("div"); await box.setAttribute(ATTR, BOX_ID);
       await box.setStyleAttribute(BOX_STYLE);
-      await box.setInnerHTML(`<i hidden></i><style>${FX_CSS.replace(/<\/style/gi, "<\\/style")}</style>` + html); await body.appendChild(box);
+      await box.setInnerHTML(`<i hidden></i><style>${risuCss(FX_CSS).replace(/<\/style/gi, "<\\/style")}</style>` + html); await body.appendChild(box);
       if (timer !== null) scheduler.clearTimeout(timer);
       timer = scheduler.setTimeout(() => { timer = null; Promise.resolve().then(() => box.remove()).catch(() => {}); }, ms);
       return true;

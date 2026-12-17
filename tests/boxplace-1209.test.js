@@ -26,3 +26,13 @@ test("글 전체를 감싸는 봇은 어디에 넣어도 잡히므로 끝에(예
 test("표시용이 아니거나 CBS·잘못된 패턴은 뺀다", () => {
   assert.equal(displayRules([{ type: "editoutput", in: "a", out: "b" }, { type: "editdisplay", in: "{{char}}", out: "x" }, { type: "editdisplay", in: "(", out: "x" }]).length, 0);
 });
+// 신고 #232: 마지막 대사 한 줄만 꾸미는 정규식이면 마지막 문장 위가 아니라 줄을 바꿔 끝에
+test("한 줄만 꾸미는 정규식은 상자를 마지막 문장 위로 올리지 않는다", () => {
+  const rules = displayRules([{ type: "editdisplay", in: "\"(.+)", out: "<q>$1</q>", flag: "g" }, panel]);
+  const t = "서술 한 줄.\n\n\"통계학은 무슨! 니 정체가 뭔데?!\"";
+  const a = placeBox(t, "<div x-dusk=\"lore\">📚</div>", rules), b = placeBox(a, "<div x-dusk=\"cache\">⚡</div>", rules);
+  assert.ok(b.startsWith(t + "\n"), "글 뒤에");
+  assert.ok(b.indexOf("lore") < b.indexOf("cache"));
+  // 여러 줄 패널이 있으면 예전처럼 패널 위
+  const p = placeBox(msg, "<b>X</b>", rules); assert.ok(p.indexOf("<b>X</b>") < p.indexOf("[STATUS]"));
+});

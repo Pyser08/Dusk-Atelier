@@ -41,7 +41,9 @@ export function verdict(r, x) {
   if (x?.layout?.explicit) return ["explicit", "리스의 명시적 캐시가 쓰였어요. 자동 캐시 시험을 하려면 프리셋의 프롬프트 캐싱을 꺼 주세요"];
   // 신고 #118: 앞부분 비교(diff)가 있어도 식은 턴이면 먼저 '식음' — 옛 대화를 한꺼번에 뺀 턴이라 '너무 일찍 달라짐'으로 나와 버그로 오해했다
   // 신고 #67·#68: 앞 요청과 몇 분 넘게 떨어지면 자동 캐시는 이미 사라진다(Gemini·Claude 기본 약 5분) — 0%가 정상
-  if (r?.gap >= COLD_MS && !(r.cached > (r.input ?? 0) * 0.1)) return ["cold", `앞 요청이 ${Math.round(r.gap / 60000)}분 전이에요. 자동 캐시는 보통 몇 분(Gemini·Claude 기본 약 5분)만 남아서 이미 식었을 시간이에요 — 응답 사이가 길면 캐시가 안 맞는 게 정상이에요 (앱이 다시 켜져서 앞 요청과 글을 비교할 기록은 없어요)`];
+  if (r?.gap >= COLD_MS && !(r.cached > (r.input ?? 0) * 0.1)) return ["cold", `앞 요청이 ${Math.round(r.gap / 60000)}분 전이에요. 자동 캐시는 보통 몇 분(Gemini·Claude 기본 약 5분)만 남아서 이미 식었을 시간이에요 — 응답 사이가 길면 캐시가 안 맞는 게 정상이에요${coldSame(r, x)}`];
+  // 신고 #237: 프로바이더 플러그인(유미 등)으로 보낸 요청은 리스 기록에 글이 없어 늘 '첫 요청'으로 나왔다 → 비교할 수 없는 까닭을 그대로 말한다
+  if (!x?.diff && r?.hook) return ["plugin", "프로바이더 플러그인(유미 등)으로 보낸 요청이라 보낸 글을 읽을 수 없어요. 토큰 수만 알고, 앞 요청과 글을 비교해 원인을 가릴 수는 없어요"];
   if (!x?.diff) return ["first", "비교할 앞 요청이 없어 아직 판단할 수 없어요"];
   const pv = x.info?.provider, viaOR = HOIST_HOST.test(x.info?.host ?? "");
   // OpenRouter·GitHub Copilot은 system을 앞으로 모으는 것으로 보이므로 모은 기준으로 판정한다
@@ -68,6 +70,12 @@ export function verdict(r, x) {
   return ["model", `약 ${n(same)}토큰이 앞 요청과 같은데 ${n(r.cached)}토큰만 캐시됐어요 → 보낸 글은 이어졌으니 서버 쪽일 가능성이 커요: API 키를 여러 개 돌려 쓰기(캐시는 키마다 따로), 제공자·지역이 바뀜, 자동 캐시는 보장이 아님`];
 }
 export const GEN4_SLACK = 2050;
+// 신고 #233: 식은 턴이어도 앞 요청과 같은 앞부분(프리픽스율)은 보여 준다
+function coldSame(r, x) {
+  const d = x?.diff; if (!d || !Number.isFinite(d.tokRatio) || !(r?.input > 0)) return " (앞 요청과 글을 비교할 기록은 없어요)";
+  const viaOR = HOIST_HOST.test(x.info?.host ?? ""), ratio = viaOR && x.hoist ? x.hoist.tokRatio : d.tokRatio;
+  return `. 글은 앞 요청과 앞부분 약 ${n(Math.round(ratio * r.input))}토큰(${Math.round(ratio * 100)}%)이 같아요${d.where ? ` — ${d.where}부터 달라요` : ""}`;
+}
 const REVIVED = (a) => `프롬프트가 지난 대화 글을 빼거나 바꿔서 캐시가 깨져요. 그래서 ${[a.revive ? `내 말 ${n(a.revive)}개` : "", a.reviveAi ? `AI 응답 ${n(a.reviveAi)}개` : ""].filter(Boolean).join(", ")}를 전에 보낸 그대로 되살려 보내고, 20개가 모이면 한꺼번에 프롬프트대로 적용해요(채팅 원본은 그대로예요)${a.reviveNew ? ". 되살리기를 시작한 이번 턴은 캐시가 낮을 수 있어요" : ""}`;
 const PACKED = "옛 대화가 메시지 하나로 합쳐져 나가고 있어요. Gemini 4는 직전 요청이 통째로 이어져야 캐시되는데, 이 모양에서는 매 턴 깨져요 → 프리셋이나 다른 플러그인의 ‘대화 합치기’(NoAss 등)를 꺼 주세요";
 // 12-12 신고 #161: system 메시지를 대화 중간 것까지 모두 Gemini systemInstruction으로 모으는 것으로 보이는 곳(OpenRouter 실측 정황 12-01, GitHub Copilot
