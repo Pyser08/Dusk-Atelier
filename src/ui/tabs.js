@@ -102,6 +102,12 @@ export var TABS = [
     desc: "프로젝트 점검과 릴리즈를 돕는 개발자용 도구예요.",
     card: "프로젝트 점검과 릴리즈 도구 (개발자 모드).",
     help: ["설정 → 개발자 모드를 켠 사람에게만 보여요."]
+  },
+  {
+    id: "uikit", label: "부품 보기", icon: "palette", group: "more", section: "work", dev: true,
+    desc: "UI 리뉴얼 새 부품 세트를 미리 봐요(개발자 모드).",
+    card: "새 화면 부품 미리 보기 (개발자 모드).",
+    help: ["UI 리뉴얼 1단계 부품이에요. 아직 다른 화면엔 안 쓰여요."]
   }
 ];
 export var BASE_IDS = TABS.filter((t) => t.group === "base").map((t) => t.id);

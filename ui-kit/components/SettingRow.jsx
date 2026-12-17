@@ -1,0 +1,32 @@
+/** @jsxRuntime automatic */
+import { RotateCcw } from "lucide-react";
+import { cn } from "../cn.js";
+import { Help, Tooltip } from "./Tip.jsx";
+// 설정 한 칸: 제목 한 줄 + 설명 한 줄, 긴 설명은 (?), 바뀐 칸엔 점, '기본값으로'.
+// 폰에서는 칸이 제목 아래로 내려간다(stack) — 스위치처럼 작은 칸은 옆에 둔다.
+export function SettingRow({ title, desc, help, changed, onReset, control, stack, id }) {
+  return (
+    <div className={cn("flex gap-3 px-4 py-3", stack ? "flex-col sm:flex-row sm:items-center" : "items-center")} data-setting={id}>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          {changed ? <span className="size-1.5 shrink-0 rounded-full bg-accent" title="기본값에서 바뀜" /> : null}
+          <span className="text-sm font-medium">{title}</span>
+          {help ? <Help>{help}</Help> : null}
+        </div>
+        {desc ? <p className="text-xs text-sub">{desc}</p> : null}
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        {changed && onReset ? (
+          <Tooltip label="기본값으로"><button type="button" onClick={onReset} aria-label="기본값으로" className="grid size-8 place-items-center rounded-md text-faint hover:bg-raised hover:text-sub"><RotateCcw className="size-3.5" /></button></Tooltip>
+        ) : null}
+        {control}
+      </div>
+    </div>
+  );
+}
+export const SettingGroup = ({ title, children }) => (
+  <div className="flex flex-col gap-2">
+    {title ? <h4 className="px-1 text-xs font-semibold tracking-wide text-faint">{title}</h4> : null}
+    <div className="divide-y divide-line rounded-lg border border-line bg-surface">{children}</div>
+  </div>
+);

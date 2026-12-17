@@ -1,0 +1,61 @@
+// UI 리뉴얼 1단계: 부품 보기 화면을 폰·PC, 어두움·밝음으로 찍고, 팝업(선택·창·도움말)이 Shadow DOM 안에 뜨는지 본다.
+// 실행: node tools/ui-kit-shots.mjs [출력=HandOff/ui-kit-shots]
+import { createRequire } from "node:module";
+import { mkdirSync } from "node:fs";
+import { build } from "/opt/npm-tools/node_modules/esbuild/lib/main.js";
+import { buildKitCss } from "../ui-kit/build-css.mjs";
+const { chromium } = createRequire("/opt/npm-tools/node_modules/")("playwright");
+const OUT = process.argv[2] ?? "HandOff/ui-kit-shots"; mkdirSync(OUT, { recursive: true });
+await buildKitCss();
+const r = await build({ entryPoints: ["tests/e2e/app.entry.js"], bundle: true, write: false, format: "iife", platform: "browser", logLevel: "error", define: { __VERSION__: '"snapshot"', __CHANGELOG__: '""', "process.env.NODE_ENV": '"production"' }, alias: { fflate: process.cwd() + "/src/vendor/fflate.js" }, loader: { ".json": "json" } });
+const browser = await chromium.launch(); const errors = [], checks = [];
+const ok = (n, c) => { checks.push(c); console.log((c ? "✔ " : "✘ ") + n); };
+for (const [tag, vp] of [["pc", { width: 1280, height: 900 }], ["phone", { width: 390, height: 844, isMobile: true, hasTouch: true }]]) {
+  const { width, height, ...rest } = vp;
+  const page = await (await browser.newContext({ viewport: { width, height }, ...rest })).newPage();
+  page.on("pageerror", (e) => errors.push(`${tag}: ${e.message}`)); page.on("console", (m) => m.type() === "error" && errors.push(`${tag} console: ${m.text()}`));
+  await page.setContent("<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><body style='margin:0;background:#111'></body>");
+  await page.addScriptTag({ content: r.outputFiles[0].text });
+  await page.evaluate(() => window.bootApp({ "rbm:seenVersion:v1": "9.9.9", "rbm:ui:v1": JSON.stringify({ promptIntroDone: true, tourDone: true, tourVer: 99, onboardDone: true, uiMode: "advanced", devMode: true }) }, {}));
+  await page.waitForTimeout(600);
+  await page.evaluate(() => __app.ctx.go("uikit")); await page.waitForTimeout(1200);
+  const sr = () => page.locator("[data-dusk-kit-host], .rb-main div").first();
+  const inShadow = (sel) => page.evaluate((sel) => { const h = [...document.querySelectorAll("*")].find((e) => e.shadowRoot?.querySelector(".dk-root")); return !!h?.shadowRoot.querySelector(sel); }, sel);
+  ok(`[${tag}] 새 화면이 Shadow DOM 안에 그려짐`, await inShadow("h1"));
+  ok(`[${tag}] 리스 쪽 문서에는 dk- 클래스가 새지 않음`, await page.evaluate(() => !document.querySelector(".dk-root")));
+  const shot = async (name) => { await page.evaluate(() => { const st = document.createElement("style"); st.id = "unroll"; st.textContent = "*{max-height:none!important}"; document.head.append(st); for (const el of document.querySelectorAll("*")) { const cs = getComputedStyle(el); if (/(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 4) { el.style.setProperty("overflow", "visible", "important"); el.style.setProperty("height", "auto", "important"); } if (cs.position === "fixed" && el.getBoundingClientRect().height > innerHeight * .6) { el.style.setProperty("position", "absolute", "important"); el.style.setProperty("height", "auto", "important"); } } }); await page.waitForTimeout(200); await page.screenshot({ path: `${OUT}/${tag}-${name}.png`, fullPage: true }); };
+  await shot("dark");
+  // 모델 고르기 열기 → 목록이 Shadow DOM 안에
+  await page.getByRole("combobox").first().click(); await page.waitForTimeout(400);
+  ok(`[${tag}] 선택 목록이 Shadow DOM 안에 뜸`, await inShadow("[role=listbox]"));
+  await page.screenshot({ path: `${OUT}/${tag}-select.png` });
+  await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+  ok(`[${tag}] 선택 목록 Esc가 Dusk 창은 안 닫음`, (await page.getByRole("button", { name: "창 열기" }).count()) === 1);
+  // 창 열기 → Esc로 닫힘
+  await page.getByRole("button", { name: "창 열기" }).click(); await page.waitForTimeout(500);
+  ok(`[${tag}] 창이 Shadow DOM 안에 뜸`, await inShadow("[role=dialog]"));
+  await page.screenshot({ path: `${OUT}/${tag}-dialog.png` });
+  await page.keyboard.press("Escape"); await page.waitForTimeout(400);
+  ok(`[${tag}] Esc로 창 닫힘`, !(await inShadow("[role=dialog]")));
+  ok(`[${tag}] 창 Esc가 Dusk 창은 안 닫음`, (await page.getByRole("button", { name: "창 열기" }).count()) === 1);
+  // 스위치 끄면 '바뀜' 점과 기본값 버튼
+  await page.getByRole("switch", { name: "자동 기록" }).click(); await page.waitForTimeout(200);
+  ok(`[${tag}] 바뀐 칸에 기본값 버튼`, (await page.getByRole("button", { name: "기본값으로" }).count()) === 1);
+  await page.getByRole("button", { name: "기본값으로" }).click(); await page.waitForTimeout(200);
+  ok(`[${tag}] 기본값으로 누르면 돌아감`, (await page.getByRole("switch", { name: "자동 기록" }).getAttribute("aria-checked")) === "true");
+  await page.getByRole("button", { name: "알림", exact: true }).click(); await page.waitForTimeout(500);
+  ok(`[${tag}] 알림이 Shadow DOM 안에 뜸`, await inShadow("[data-sonner-toast]"));
+  await page.screenshot({ path: `${OUT}/${tag}-toast.png` });
+  await page.getByRole("button", { name: "밝기 바꾸기" }).click(); await page.waitForTimeout(800);
+  ok(`[${tag}] 밝은 모드로 바뀜`, await inShadow(".dk-root[data-theme=light] h1"));
+  await shot("light");
+  const over = await page.evaluate(() => { const h = [...document.querySelectorAll("*")].find((e) => e.shadowRoot?.querySelector(".dk-root")); const w = h.getBoundingClientRect().right; return [...h.shadowRoot.querySelectorAll(".dk-root *")].filter((e) => e.getBoundingClientRect().right > w + 1 && !e.closest("[role=tablist]")).length; });
+  ok(`[${tag}] 화면 밖으로 삐져나간 요소 없음 (${over})`, over === 0);
+  await page.evaluate(() => __app.ctx.go("tools")); await page.waitForTimeout(500);
+  ok(`[${tag}] 다른 화면으로 가면 정리됨`, !(await inShadow("h1")));
+  await page.close();
+}
+await browser.close();
+if (errors.length) console.log("오류:\n" + errors.join("\n"));
+console.log(`${checks.filter(Boolean).length}/${checks.length} 통과, 오류 ${errors.length}`);
+process.exit(checks.every(Boolean) && !errors.length ? 0 : 1);

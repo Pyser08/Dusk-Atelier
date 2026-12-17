@@ -1,0 +1,59 @@
+/** @jsxRuntime automatic */
+import { createRoot } from "react-dom/client";
+import { useState } from "react";
+import css from "./tokens.gen.js";
+import { PortalCtx } from "./portal.js";
+import { Toaster } from "./components/Toast.jsx";
+
+// @property는 Shadow DOM 안에서 무시되므로 문서 쪽에 한 번만 올린다(전역이지만 --tw- 이름이라 리스와 안 겹침).
+const PROP_RE = /@property\s+[^{]+\{[^}]*\}/g;
+let propsHoisted = false;
+function hoistProps() {
+  if (propsHoisted) return; propsHoisted = true;
+  const s = document.createElement("style"); s.dataset.duskKit = "props";
+  s.textContent = (css.match(PROP_RE) ?? []).join("\n");
+  document.head.append(s);
+}
+const shadowCss = css.replace(PROP_RE, "").replaceAll(":root", ":host");
+
+function Shell({ theme, children }) {
+  const [portal, setPortal] = useState(null);
+  return (
+    <div className="dk-root min-h-full" data-theme={theme}>
+      <PortalCtx.Provider value={portal}>{portal ? children : null}</PortalCtx.Provider>
+      <Toaster theme={theme} />
+      <div ref={setPortal} className="dk-root contents" data-theme={theme} />
+    </div>
+  );
+}
+
+// host 안에 Shadow DOM을 만들고 React 화면을 띄운다. 돌려준 함수로 정리.
+// host가 문서에서 빠지면 저절로 정리한다(옛 화면이 main을 갈아 끼울 때).
+// Esc가 새 화면 팝업(선택·창·도움말)을 닫을 때 옛 화면 틀이 Dusk 창까지 닫지 않게 표시해 둔다.
+// 레이어가 열리기 전에 등록하므로 같은 capture 단계에서 Radix보다 먼저 본다. 옛 쪽은 e.duskKitEsc를 확인.
+const LAYER = "[data-radix-popper-content-wrapper], [role=dialog], [role=listbox], [role=menu]";
+let escHooked = false;
+function hookEsc() {
+  if (escHooked) return; escHooked = true;
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if ([...document.querySelectorAll("[data-dusk-kit]")].some((h) => h.shadowRoot?.querySelector(LAYER))) e.duskKitEsc = true;
+  }, true);
+}
+
+export function mountKit(host, node, { theme = "dark" } = {}) {
+  hoistProps(); hookEsc();
+  host.dataset.duskKit = "";
+  const sr = host.shadowRoot ?? host.attachShadow({ mode: "open" });
+  sr.replaceChildren();
+  const style = document.createElement("style"); style.textContent = shadowCss;
+  const box = document.createElement("div"); box.style.cssText = "display:contents";
+  sr.append(style, box);
+  const root = createRoot(box);
+  root.render(<Shell theme={theme}>{node}</Shell>);
+  let done = false;
+  const stop = () => { if (done) return; done = true; mo.disconnect(); queueMicrotask(() => root.unmount()); };
+  const mo = new MutationObserver(() => { if (!host.isConnected) stop(); });
+  mo.observe(document.body, { childList: true, subtree: true });
+  return stop;
+}
