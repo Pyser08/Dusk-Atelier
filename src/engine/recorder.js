@@ -102,6 +102,7 @@ export function cardOf(doc) {
   }).filter(([, v]) => v));
 }
 
+import { dropOoc, OOC_RULE } from "./ooc.js";
 export { stripThoughts } from "./memorylines.js";   // 2.2.4 공용으로 옮김(장기 기억 기록 경로도 같이 씀)
 
 // call(messages) → 원문. 형식이 틀리면 종류에 맞게 다시 묻는다(빈 답·잘림·형식). 끝내 안 되면 던진다.
@@ -339,7 +340,8 @@ export const ONESHOT_BRIDGE = "PART 2 — continue in the SAME reply, after ALL 
 const names = (chunk) => chunk.map((t) => t.name).join("·");
 // dusk: runner.prepareLatest().input (없으면 null). 반환 { stage1, people:[{name, ref, isNew, lines}] }
 // cast(name, aliases) → bool: 로어북에 있는 인물만 새로 만들기(설정 '로어북에 있는 인물만 새로 기록'). 없으면 막지 않는다. 이미 위키에 있는 인물은 묻지 않고 통과.
-export async function recordTurn(call, run, { dusk = null, light = false, beliefs = false, cache = null, auto = null, cast = null, important = null, colored = null, raced = null, plus = null, group = false, wide = false, single = false, cycle = false, userWoman = false, nsfw = false, world = false, status = false, outfit = false, weather = false, race = false, onWarn = () => {} } = {}) {
+export async function recordTurn(call, run, { ooc = false, dusk = null, light = false, beliefs = false, cache = null, auto = null, cast = null, important = null, colored = null, raced = null, plus = null, group = false, wide = false, single = false, cycle = false, userWoman = false, nsfw = false, world = false, status = false, outfit = false, weather = false, race = false, onWarn = () => {} } = {}) {
+  if (ooc) run = { ...run, rp: dropOoc(run.rp), user: dropOoc(run.user), recent: dropOoc(run.recent) };   // 신고 #253·#255: OOC 상담은 읽는 사본에서 뺀다(켬이 기본)
   const source = run.rp, known0 = knownOf(run, dusk?.known ?? []);
   const known = knownInText(known0, [run.recent, source].join("\n"));
   const meDoc = (d) => [d.title, ...(d.aliases ?? [])].some((n) => /^\{\{user\}\}$/i.test(String(n ?? "").trim()));
@@ -357,7 +359,7 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
   // 12-11 성인 따로(사용자: 일반·성인 두 호출을 매 턴): single이면 월경·동거·성인·장면 판단 줄은 일반 지침에서 빼고 성인 호출로 따로 묻는다.
   // 일반 지침은 성인 줄이 빠져 매 턴 같은 글(보조 모델 캐시), 성인 지침은 바뀌는 부분(성적 장면 여부)을 맨 뒤에 둔다.
   const adultText = single ? cycleText + nsfwText : "";
-  const extra = single ? genText : cycleText + genText + nsfwText;
+  const extra = (single ? genText : cycleText + genText + nsfwText) + (ooc ? OOC_RULE : "");
   // 2.4.0 퍼스널 컬러: 색이 아직 없는 인물(이번 글에 나온 사람만) — 처음 보는 인물도 같이 정한다. colored(색 있는 이름 키 목록)를 넘겼을 때만
   // 2.4.0 새 기능 줄(뒷이야기·다음 행동·사람다움 …): 켠 것만. '세계 탭'이 꺼져 있으면 목표 줄도 여기서
   // 일과 줄은 좌절·전환점 안내보다 앞에 둔다(12-12 실험: 뒤에 붙였더니 목숨 구걸 장면을 broken으로 적는 일이 32번 중 0 → 12번)
@@ -474,6 +476,8 @@ export async function recordTurn(call, run, { dusk = null, light = false, belief
         const sysOne = sys1 + "\n\n" + ONESHOT_BRIDGE + (single ? "\n" + ONESHOT_NEW : "") + "\n" + linesStage2Group({ light: lite, beliefs, wiki: true, anyNew: single, extraLines: [...deepMenu(run), ...startLine(run)], fillLines: fillOf() });
         try {
           oneshot = await ask(call, [{ role: "system", content: sysOne }, { role: "user", content: JSON.stringify({ ...payload, people: peoplePl }) }], (raw) => {
+            // 신고 #255: 한 번에 묻기(single은 tries 1)에서 {"lines":[]}(기록할 것 없음, OOC 턴 등)이 오면 parse1이 두 번째 '없음'만 받아 형식 오류로 실패했다
+            if (isNoneReply(raw)) { const s1 = fromStage1([], { known, source, openIds }); s1.none = true; s1.people ??= []; return { stage1: s1, names, cands: names, blocks: new Map(names.map((n) => [n, []])) }; }
             const ls = plainLines(raw).split(/\r?\n/), at = ls.findIndex((l) => /^\s*(?:[-*•>]+\s*)?@\s*[|｜¦:]/.test(l));
             if (at < 0 && !single) return null;
             const s1 = parse1((at < 0 ? ls : ls.slice(0, at)).join("\n")); if (!s1) return null;

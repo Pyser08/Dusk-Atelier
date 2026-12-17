@@ -311,7 +311,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
         }
         else if (st.gemini !== null && now() - st.checkedAt > FRESH) check(st, st.sentAt);
       }
-      const afCold = !!(st.lastAt && now() - st.lastAt > COLD_RESET_MS); st.afOn = !!autoFit && !st.router && !/githubcopilot/i.test(st.host ?? "");
+      const afCold = !!(st.lastAt && now() - st.lastAt > COLD_RESET_MS); st.afOn = !!autoFit && !st.router && !/githubcopilot/i.test(st.host ?? "") && !msgModelOf(chat)?.plugin;   // 12-17 #249·#254: 플러그인 경로는 1.4.38+캐싱 0.2.5에서 이어질 턴 29개 중 22개 깨짐(애드온 없는 1.4.38은 7개 중 0) → 자동 맞춤 끔
       await ready(); await restore(st, key); const fitted = shape(st, messages, key, lore, append, !(pdf && !st.pdfBlocked && !msgModelOf(chat)?.plugin), liftPost, chat, fixedFront, cellDiff, botTexts);
       st.prevSentAt = st.lastAt || 0; st.sentAt = st.lastAt = now(); st.n = (st.n ?? 0) + 1; st.needle = needleOf(messages);   // 신고 #54: 다음 턴 판정용
       const on = fitNow(st); let sendOut = on ? fitted() : fit && st.everMoved ? addLayout(messages) : messages; if (on) st.everMoved = true;
@@ -330,7 +330,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       if (!st.restored) return (async () => { await ready(); await restore(st, key); return track(messages, chat, key, { lore, append, pdf, liftPost, fixedFront, cellDiff, botTexts, autoFit }); })().catch((e) => { failed(e); return messages; });
       if (allowed === null && usable()) ask();
       else if (allowed && st.sentAt && st.gemini === null && (st.misses ?? 0) < 3) check(st, st.sentAt).then(() => { st.misses = st.gemini === null ? (st.misses ?? 0) + 1 : 0; }).catch(() => {});   // 신고 #54: 기억 없는 요청도 판정(기다리지 않음, 다음 턴부터 적용)
-      st.afOn = !!autoFit && !st.router && !/githubcopilot/i.test(st.host ?? "");   // 12-15 자동 맞춤이면 고정 지침을 첫 턴부터 앞으로
+      st.afOn = !!autoFit && !st.router && !/githubcopilot/i.test(st.host ?? "") && !msgModelOf(chat)?.plugin;   // 12-17 #249·#254: 플러그인 경로는 1.4.38+캐싱 0.2.5에서 이어질 턴 29개 중 22개 깨짐(애드온 없는 1.4.38은 7개 중 0) → 자동 맞춤 끔   // 12-15 자동 맞춤이면 고정 지침을 첫 턴부터 앞으로
       const fitted = shape(st, messages, key, lore, append, !(pdf && !st.pdfBlocked && !msgModelOf(chat)?.plugin), liftPost, chat, fixedFront, cellDiff, botTexts);
       const needle = needleOf(messages);   // 12-07 말이 없어도(그림만 등) 맞춤은 그대로 — 예전엔 원본을 보내 그 턴 순서·layout이 바뀌어 캐시가 깨졌다
       const afCold = !!(st.lastAt && now() - st.lastAt > COLD_RESET_MS);

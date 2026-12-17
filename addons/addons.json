@@ -112,7 +112,7 @@
       "id": "memory",
       "name": "장기기억·관계도",
       "category": "memory",
-      "version": "1.4.39",
+      "version": "1.4.40",
       "minCore": "2.4.53",
       "hooks": true,
       "desc": "응답마다 인물별 기억을 쌓아 다음 응답에 넣고, 리수폿 인물 위키·인물 관계도·회귀·호감도 HUD를 써요. 기억 데이터는 애드온을 지워도 남아요.",
@@ -139,14 +139,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "b35a44805783cecd6a35eb07b3cd65508da32ca3c83198aaf9a995bdac337b51",
-      "size": 3006594
+      "sha256": "2f525638d490f4489ba0a9849af138759ff25d256b76e7e33b79dd564467705c",
+      "size": 3008115
     },
     {
       "id": "cache",
       "name": "캐싱",
       "category": "memory",
-      "version": "0.2.6",
+      "version": "0.2.7",
       "minCore": "2.4.53",
       "hooks": true,
       "requires": [
@@ -176,8 +176,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/cache.js",
-      "sha256": "f923029157e36c6b127b81ae2b5ab6111dd424eadd936a763e8c1da01fe3e266",
-      "size": 187096
+      "sha256": "975bb8024afdf4424dc1d43b84b3557d040ee661a7a4d251ea27f5bd075e9be0",
+      "size": 187128
     },
     {
       "id": "cards",

@@ -74,3 +74,12 @@ test("single+성인: 성인 호출이 거절돼도 일반 기록은 남는다", 
   assert.ok(last.stage1.adultFailed, "성인 실패가 표시됨");
   assert.ok(Object.values(out.scope.documents).some((d) => d.title === "민지"), "일반 기록은 저장");
 });
+
+test("신고 #255 single: {\"lines\":[]}(기록할 것 없음)은 실패가 아니라 빈 기록", async () => {
+  let n = 0;
+  const fake = async () => { n++; return '{"lines":[]}'; };
+  await turn(fake, { group: true, single: true, ooc: true });
+  assert.equal(n, 1, "다시 묻지 않음");
+  assert.ok(last.stage1?.none, "기록할 것 없음으로 받음");
+  assert.equal(last.people.filter((p) => p.lines.length).length, 0);
+});

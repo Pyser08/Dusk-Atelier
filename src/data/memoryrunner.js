@@ -3,6 +3,7 @@ import { auxSlots } from "../engine/auxslots.js";
 import { effectiveTags, talkForPrompt, beliefsForPrompt, riftsForPrompt } from "../engine/memoryhuman.js";
 import { customWithLang, recordKoOn } from "../engine/recordlang.js";
 import { cleanForMemory, stripProviderTraces, splitParts, mergeParts } from "../engine/cleantext.js";
+import { dropOoc } from "../engine/ooc.js";
 import { saidOnly } from "../engine/saidonly.js";
 import { contentHash, rescueAnchors } from "../engine/memanchor.js";
 import { logFailure, logEvent } from "./memlog.js";
@@ -81,8 +82,8 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
 
   const aiIndexes = (messages) => messages.map((m, i) => (!isUserMessage(m) && extractMessageText(m).trim() ? i : -1)).filter((i) => i >= 0);
   const noRoll = (t) => String(t ?? "").replace(/<!--\s*dusk-roll:[\s\S]*?-->\s*/g, "");   // 주사위 판정 표식은 기억 분석에 안 보낸다(1.8.3)
-  const clean = (m, rx) => { const raw = isUserMessage(m) ? saidOnly(extractMessageText(m)) : stripProviderTraces(extractMessageText(m)); return cleanForMemory(noRoll(rx?.length ? applyRegex(raw, rx) : raw)); };   // 2.2.4 HTML 태그·생각 글 정리  // v1.8.1 정규식 전처리(읽는 글 사본에만)
-  const line = (m, i, n = 1500, rx = null) => `[${i}] ${isUserMessage(m) ? "{{user}}" : "{{char}}"}: ${clean(m, rx).trim().slice(0, n)}`;
+  const clean = (m, rx, ooc = false) => { const raw0 = isUserMessage(m) ? saidOnly(extractMessageText(m)) : stripProviderTraces(extractMessageText(m)), raw = ooc ? dropOoc(raw0) : raw0; return cleanForMemory(noRoll(rx?.length ? applyRegex(raw, rx) : raw)); };   // 신고 #253·#255 OOC는 읽는 사본에서만 뺀다   // 2.2.4 HTML 태그·생각 글 정리  // v1.8.1 정규식 전처리(읽는 글 사본에만)
+  const line = (m, i, n = 1500, rx = null, ooc = false) => `[${i}] ${isUserMessage(m) ? "{{user}}" : "{{char}}"}: ${clean(m, rx, ooc).trim().slice(0, n)}`;
   // 지금 페르소나 이름(리스가 {{user}}를 이 이름으로 바꿔 보낼 수 있음) → 분석 결과에서 {{user}}로 모은다
   let userCache = { at: 0, names: [] };
   async function userNames() {
@@ -126,7 +127,8 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     const rx = prep ? await prep.entriesFor(character, chat) : [];
     // 12-16 신고 #227: 묶음(앞 내 말을 붙인 평소 자동 기록 포함)이면 AI 응답도 앞 3,000자에서 잘려 긴 응답의 뒤 85~90%가 기록되지 않았고, 6,000자 나눠 읽기도 못 돌았다
     //   → 묶음에서도 AI 응답은 나눠 읽기 한도(6,000자×6조각)까지 그대로 두고, 내 말만 3,000자로 자른다
-    const text = group.map((i) => group.length > 1 ? line(messages[i], i, isUserMessage(messages[i]) ? 3000 : LONG_MAX, rx) : clean(messages[i], rx).trim()).join("\n\n");
+    const ooc = (await (store.peekIndex ?? store.getIndex)())?.settings?.skipOoc !== false;
+    const text = group.map((i) => ({ i, t: group.length > 1 ? line(messages[i], i, isUserMessage(messages[i]) ? 3000 : LONG_MAX, rx, ooc) : clean(messages[i], rx, ooc).trim() })).filter((x) => !ooc || group.length === 1 || !/^\[\d+\] \{\{(?:user|char)\}\}:\s*$/.test(x.t)).map((x) => x.t).join("\n\n");
     const h = messageIdentity(m), anchor = { at: last, mid: messageIdOf(m), h, c: contentHash(m) };
     const idx = await store.getIndex(), bot = idx.bots[chaId] ?? { on: true, ignore: [] };
     return { character, chat, chaId, chatId, messages, last, text, h, anchor, idx, bot, rx, group };
