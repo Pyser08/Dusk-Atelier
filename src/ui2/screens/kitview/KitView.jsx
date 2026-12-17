@@ -1,10 +1,15 @@
 /** @jsxRuntime automatic */
 import { useState } from "react";
-import { Bell, Brain, Cpu, Feather, Heart, Inbox, Moon, Palette, Plug, Sparkles, Sun, Swords, Wand2 } from "lucide-react";
+import { Bell, Brain, Cpu, Inbox, Moon, Palette, Plug, Sparkles, Sun } from "lucide-react";
+import { RelStars } from "../relstars/RelStars.jsx";
+import { DEMO_MAPS, DEMO_TURNS } from "../relstars/demo.js";
+import { HomeExample } from "../examples/HomeExample.jsx";
+import { SettingsExample } from "../examples/SettingsExample.jsx";
+import { MemoryExample } from "../examples/MemoryExample.jsx";
 import {
   Badge, Button, Card, CardBody, CardHeader, Dialog, DialogClose, EmptyState, Help, List, ListRow, NumberField,
   Progress, Select, SettingGroup, SettingRow, Skeleton, Slider, Spinner, Switch, TabPanel, Tabs, TextArea, TextField,
-  Tooltip, Shine, toast, MagicCard, BorderBeam, ShimmerButton, NumberTicker, AnimatedList, Constellation,
+  Tooltip, Shine, toast,
 } from "../../../../ui-kit/index.js";
 
 // 화면이 열릴 때 한꺼번에 날아드는 움직임은 넣지 않는다(작업 화면은 바로 일할 수 있게 — Impeccable Operate).
@@ -14,23 +19,7 @@ const Section = ({ title, desc, children }) => (
     {children}
   </section>
 );
-const PEOPLE = [
-  { id: "shiroko", name: "시로코", x: 22, y: 38, weight: 1 }, { id: "hoshino", name: "호시노", x: 46, y: 18, weight: .8 },
-  { id: "serika", name: "세리카", x: 70, y: 34, weight: .55 }, { id: "nonomi", name: "노노미", x: 52, y: 70, weight: .5 },
-  { id: "ayane", name: "아야네", x: 84, y: 72, weight: .35 }, { id: "sensei", name: "선생님", x: 30, y: 82, weight: .7 },
-];
-const LINKS = [["shiroko", "hoshino", .9], ["shiroko", "sensei", 1], ["hoshino", "serika", .5], ["serika", "ayane", .6], ["nonomi", "sensei", .6], ["hoshino", "nonomi", .4], ["nonomi", "ayane", .3]];
-const ABOUT = { shiroko: "기억 48 · 선생님과 가장 가까움", hoshino: "기억 31 · 아직 비밀이 있음", serika: "기억 19 · 아르바이트 중", nonomi: "기억 17 · 늘 웃는 얼굴", ayane: "기억 9 · 작전 담당", sensei: "기억 40 · 이야기의 중심" };
-const NEW_MEMORIES = [
-  { icon: <Heart />, t: "시로코가 선생님에게 처음으로 고맙다고 했어요", k: "관계" }, { icon: <Swords />, t: "호시노가 혼자 순찰을 나갔다 돌아왔어요", k: "사건" },
-  { icon: <Feather />, t: "세리카가 아르바이트를 그만두려 해요", k: "변화" }, { icon: <Sparkles />, t: "노노미가 모두에게 선물을 줬어요", k: "사건" },
-];
-const MemoryRow = ({ m }) => (
-  <div className="dk-glass flex items-center gap-3 rounded-md border border-line px-3 py-2.5 shadow-card">
-    <span className="grid size-8 shrink-0 place-items-center rounded-full dk-dusk text-white [&_svg]:size-4">{m.icon}</span>
-    <span className="min-w-0 flex-1 text-sm">{m.t}</span><Badge tone="accent">{m.k}</Badge>
-  </div>
-);
+const VIEWS = [{ value: "stars", label: "관계 별자리" }, { value: "home", label: "홈" }, { value: "settings", label: "설정" }, { value: "memory", label: "기억 기록" }, { value: "kit", label: "부품" }];
 
 const MODELS = [{ value: "default", label: "리스 기본 모델 따름", hint: "리스에서 고른 모델을 그대로" }, { value: "flash", label: "Gemini Flash", hint: "빠르고 쌈" }, { value: "sonnet", label: "Claude Sonnet", hint: "정확함" }];
 
@@ -39,8 +28,7 @@ export function KitView({ onTheme, theme }) {
   const [on, setOn] = useState(true), [model, setModel] = useState("default"), [n, setN] = useState(8), [lv, setLv] = useState(40);
   const [tab, setTab] = useState("a"), [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [key, setKey] = useState("sk-");
   const keyBad = key.length > 0 && key.length < 8;
-  const [star, setStar] = useState("shiroko"), [mem, setMem] = useState([{ id: 0, m: NEW_MEMORIES[0] }]), [records, setRecords] = useState(340);
-  const addMemory = () => { setMem((l) => [{ id: Date.now(), m: NEW_MEMORIES[(l.length) % NEW_MEMORIES.length] }, ...l].slice(0, 3)); setRecords((n) => n + 1); };
+  const [view, setView] = useState("stars"), [romance, setRomance] = useState(false);
   const auto = { def: true, v: on }, amount = { def: 8, v: n };
   return (
     <div className="relative mx-auto flex max-w-4xl flex-col gap-10 px-4 py-7 sm:px-8">
@@ -54,41 +42,12 @@ export function KitView({ onTheme, theme }) {
         </Tooltip>
       </header>
 
-      {/* 별자리 한 장 + 작업 중 + 새 기억 + 가장 중요한 버튼 — 홈 화면이 이런 느낌이 된다 */}
-      <div className="grid gap-4 md:grid-cols-6">
-        <MagicCard className="md:col-span-4 md:row-span-2">
-          <div className="flex items-start justify-between gap-3 px-5 pt-5">
-            <div><p className="text-sm text-sub">이야기 속 사람들</p><h2 className="text-lg font-bold tracking-[-0.02em]">아비도스의 밤</h2></div>
-            <Badge tone="ok">기억 켜짐</Badge>
-          </div>
-          <Constellation people={PEOPLE} links={LINKS} selected={star} onSelect={setStar} height={240} className="px-2" />
-          <div className="flex items-center gap-3 border-t border-line px-5 py-3.5">
-            <span className="size-2 rounded-full dk-dusk shadow-glow" />
-            <p className="min-w-0 flex-1 truncate text-sm"><b className="font-bold">{PEOPLE.find((p) => p.id === star).name}</b> <span className="text-sub">· {ABOUT[star]}</span></p>
-            <Button size="sm" variant="ghost">인물 보기</Button>
-          </div>
-        </MagicCard>
-
-        <Card className="overflow-hidden md:col-span-2">
-          <BorderBeam />
-          <CardHeader icon={<Brain />} title="기억 정리 중" desc="방금 채팅 12턴" />
-          <CardBody className="flex flex-col gap-3">
-            <div className="flex items-baseline gap-1.5"><NumberTicker value={records} className="text-num font-extrabold tracking-[-0.04em]" /><span className="text-sm text-sub">개 기록</span></div>
-            <Progress value={64} />
-          </CardBody>
-        </Card>
-
-        <Card className="flex flex-col items-start justify-between gap-4 p-5 md:col-span-2">
-          <div><h3 className="text-base font-bold">새 봇 만들기</h3><p className="text-sm text-sub">말로 설명하면 AI가 설정·첫 메시지·로어북을 채워요</p></div>
-          <ShimmerButton onClick={() => toast("AI 제작 화면을 열어요")}><Wand2 />AI로 봇 만들기</ShimmerButton>
-        </Card>
-
-        <div className="flex flex-col gap-3 md:col-span-6">
-          <div className="flex items-center justify-between"><h3 className="text-base font-bold">방금 생긴 기억</h3><Button size="sm" onClick={addMemory}><Sparkles />기억 하나 더 생기게</Button></div>
-          <AnimatedList items={mem.map((x) => ({ id: x.id, node: <MemoryRow m={x.m} /> }))} />
-        </div>
-      </div>
-
+      <Tabs value={view} onValueChange={setView} items={VIEWS} />
+      {view === "stars" ? <RelStars maps={DEMO_MAPS} turns={DEMO_TURNS} romance={romance} onRomance={setRomance} /> : null}
+      {view === "home" ? <HomeExample /> : null}
+      {view === "settings" ? <SettingsExample /> : null}
+      {view === "memory" ? <MemoryExample /> : null}
+      {view === "kit" ? <>
       <Section title="버튼" desc="주요 · 보조 · 투명 · 위험 / 작게 · 보통 · 크게">
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="primary"><Sparkles />AI로 만들기</Button>
@@ -166,6 +125,7 @@ export function KitView({ onTheme, theme }) {
           <div className="flex gap-3"><Skeleton className="size-10" /><div className="flex flex-1 flex-col gap-2"><Skeleton className="h-3 w-2/3" /><Skeleton className="h-3 w-1/2" /></div></div>
         </div>
       </Section>
+      </> : null}
     </div>
   );
 }

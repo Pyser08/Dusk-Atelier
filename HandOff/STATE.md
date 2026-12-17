@@ -13,6 +13,8 @@
 - 디자인 새로(12-17, 사용자 '이전과 비슷하고 심심'): 세계 '황혼 관측소' — 밤하늘 오로라(dk-sky)+별 점무늬+고운 잡음, 밤유리 패널(dk-glass), 노을 빛(dk-dusk 산호→자홍→보라), 둥근 알약 버튼, 제목 28px 800.
   - Magic UI 옮김: MagicCard(마우스 빛), BorderBeam(작업 중), ShimmerButton(화면당 하나), NumberTicker, AnimatedList. Dusk만의 Constellation(인물=별, 관계=선).
   - 실시간 서버: `node tools/ui-dev.mjs` → localhost:5182 (상위 .claude/launch.json 'dusk-ui-dev').
+- 예시 화면(12-17): 부품 보기에 탭 — 관계 별자리 · 홈 · 설정 · 기억 기록 · 부품. 시험 36/36.
+  - 관계 별자리(src/ui2/screens/relstars): 지금 관계도와 같은 데이터(buildRelMap 결과)·같은 자리 계산(layoutNodes)·findPath 그대로. 나=가운데 별, 호감도/끌림=거리(궤도), 중요도=별 크기, 소속=하늘 구역, 성별=별빛 색, 실종·정체불명·사망, 이번 턴 맥박, 선 따뜻/차가움·연인·짝사랑·최근 변화(흐르는 빛)·갈등, 시점 막대, 경로 찾기, 호감도↔이성적 감정. 예시 데이터 demo.js. 아직 진짜 폴더에 안 붙임(4단계).
 - [ ] 2단계: 설정 정의 표 + 새 '설정' 화면.
 - 사용자는 React 등 모름 → 쉽게 설명. 이름은 리뉴얼하면서 정하고, 자주 찾는 기능도 천천히.
 

@@ -151,3 +151,6 @@
   .dk-sky::before, .dk-beam-dot, .dk-shimmer, .dk-twinkle { animation: none !important; }
   .dk-draw { animation: none !important; stroke-dashoffset: 0 !important; }
 }
+@keyframes dk-flow { to { stroke-dashoffset: -21; } }
+@keyframes dk-pulse { 0% { transform: scale(.8); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .dk-root .dk-twinkle { animation: none !important; } }

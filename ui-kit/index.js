@@ -16,4 +16,3 @@ export { Toaster, toast } from "./components/Toast.jsx";
 export { SettingRow, SettingGroup } from "./components/SettingRow.jsx";
 export { Shine } from "./components/Shine.jsx";
 export { MagicCard, BorderBeam, ShimmerButton, NumberTicker, AnimatedList } from "./components/Magic.jsx";
-export { Constellation } from "./components/Constellation.jsx";
