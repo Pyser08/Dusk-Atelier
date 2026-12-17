@@ -21,7 +21,10 @@ import { iconMarkup } from "../../src/ui/icons.js";
 import { renderMemory } from "../../src/ui/screens/memory/index.js";
 import { renderRelMap } from "../../src/ui/screens/relmap.js";
 import { renderBranches } from "../../src/ui/screens/branches.js";
-import { tracked } from "../../src/ui/screens/memory/settingstools.js";
+import { tracked, openSettingsHistory } from "../../src/ui/screens/memory/settingstools.js";
+import { openEmbedModal } from "../../src/ui/screens/memory/embedmodal.js";
+import { openHypaModal } from "../../src/ui/screens/memory/hypamodal.js";
+import { askRefresh } from "../../src/ui/screens/memory/common.js";
 import { STAGE_NAMES } from "../../src/ui/screens/memory/advanced.js";
 import { cardSettings } from "../../src/ui/screens/memory/settings.js";
 import { createDiaryDisplay } from "../../src/data/diary.js";
@@ -157,7 +160,7 @@ export async function activate(api, ctx) {
     registerMemoryMethods(globalThis.__duskBridge, memory, { api, log }),   // 0.3.75 외부 플러그인용 memory.* (DA Interop, 코어 2.2.72+)
     ext.add("svc", "affhud", affhud),
     ext.add("svc", "memoryButton", memBtn),
-    ext.add("svc", "memoryui", { tracked, STAGE_NAMES, cardSettings }),
+    ext.add("svc", "memoryui", { tracked, STAGE_NAMES, cardSettings, openEmbedModal, openHypaModal, openSettingsHistory, askRefresh }),   // 12-17 새 설정 화면(코어)이 옛 창을 빌려 연다
     ext.add("slot", "home.quick", (c) => quickRows(c, memory)),   // 0.3.22 홈 빠른 설정: 캐릭터 상태창·장면 상태창
     ext.add("slot", "home.cache", (c) => cacheRows(c, memory)),   // 12-11 홈 캐시·PDF 상자(캐시 맞춤·이어붙이기·⚡ 상자·PDF 두 가지 — PDF는 빠른 설정 맨 위에서 옮김)
     ext.add("tab", "memory", renderMemory),

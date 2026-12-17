@@ -108,6 +108,12 @@ export var TABS = [
     desc: "UI 리뉴얼 새 부품 세트를 미리 봐요(개발자 모드).",
     card: "새 화면 부품 미리 보기 (개발자 모드).",
     help: ["UI 리뉴얼 1단계 부품이에요. 아직 다른 화면엔 안 쓰여요."]
+  },
+  {
+    id: "settings2", label: "새 설정", icon: "sliders", group: "more", section: "work", dev: true,
+    desc: "UI 리뉴얼 2단계 새 설정 화면(개발자 모드). 진짜 설정을 바꿔요.",
+    card: "새 설정 화면 미리 쓰기 (개발자 모드).",
+    help: ["장기 기억 전체 설정을 새 화면으로 옮겼어요. 옛 설정 화면과 같은 값을 바꿔요."]
   }
 ];
 export var BASE_IDS = TABS.filter((t) => t.group === "base").map((t) => t.id);

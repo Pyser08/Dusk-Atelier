@@ -206,7 +206,8 @@ window.bootApp = async (seed, opts = {}) => {
       Object.defineProperty(app.ctx, "erosync", { configurable: true, get: () => app.ctx.ext.get("svc", "erosync") ?? null });
       await erosyncAddon(api, actx).catch((e) => console.warn("Erosync 시작 실패", e));
     }
-    else {
+    // 12-17: 예전엔 이 else가 erosync if에 붙어서, 진짜 장기기억을 켠 시험에서도 가짜 자리가 진짜를 덮었다 → 기억이 없을 때만
+    if (!app.ctx.memory) {
       app.ctx.ext.add("tab", "memory", _rm); app.ctx.ext.add("tab", "relmap", _rr); app.ctx.ext.add("tab", "cards", _rc);
       app.ctx.ext.add("svc", "memory", {}); app.ctx.ext.add("svc", "cards", {}); app.ctx.ext.add("svc", "memoryui", { tracked: () => null, STAGE_NAMES: {} });
     }

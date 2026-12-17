@@ -6,7 +6,8 @@ import { Help, Tooltip } from "./Tip.jsx";
 // 폰에서는 칸이 제목 아래로 내려간다(stack) — 스위치처럼 작은 칸은 옆에 둔다.
 export function SettingRow({ title, desc, help, changed, onReset, control, stack, id, error }) {
   return (
-    <div className={cn("flex gap-3 px-4 py-3", stack ? "flex-col sm:flex-row sm:items-center" : "items-center")} data-setting={id}>
+    // 줄 너비(@container)로 판단: 화면이 넓어도 줄이 좁으면(옆 목록이 있을 때) 칸이 제목 아래로 내려간다
+    <div className="@container" data-setting={id}><div className={cn("flex gap-3 px-4 py-3", stack ? "flex-col @lg:flex-row @lg:items-center" : "items-center")}>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           {changed ? <span className="size-1.5 shrink-0 rounded-full bg-accent" title="기본값에서 바뀜" aria-label="바뀜" role="img" /> : null}
@@ -16,13 +17,13 @@ export function SettingRow({ title, desc, help, changed, onReset, control, stack
         {desc ? <p className="text-xs text-sub">{desc}</p> : null}
         {error ? <p role="alert" className="mt-0.5 text-xs text-bad">{error}</p> : null}
       </div>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className={cn("flex shrink-0 items-center gap-1", stack && "[&>[data-slot]]:max-@lg:flex-1 max-@lg:[&>button:last-child]:w-full max-@lg:[&>input]:w-full")}>
         {changed && onReset ? (
           <Tooltip label="기본값으로"><button type="button" onClick={onReset} aria-label="기본값으로" className="dk-press grid size-8 place-items-center rounded-md text-faint outline-none hover:bg-raised hover:text-sub focus-visible:ring-[3px] focus-visible:ring-accent/40 max-sm:size-10"><RotateCcw className="size-3.5" /></button></Tooltip>
         ) : null}
         {control}
       </div>
-    </div>
+    </div></div>
   );
 }
 export const SettingGroup = ({ title, children }) => (

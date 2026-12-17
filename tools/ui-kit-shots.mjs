@@ -16,7 +16,7 @@ for (const [tag, vp] of [["pc", { width: 1280, height: 900 }], ["phone", { width
   page.on("pageerror", (e) => errors.push(`${tag}: ${e.message}`)); page.on("console", (m) => m.type() === "error" && errors.push(`${tag} console: ${m.text()}`));
   await page.setContent("<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><body style='margin:0;background:#111'></body>");
   await page.addScriptTag({ content: r.outputFiles[0].text });
-  await page.evaluate(() => window.bootApp({ "rbm:seenVersion:v1": "9.9.9", "rbm:ui:v1": JSON.stringify({ promptIntroDone: true, tourDone: true, tourVer: 99, onboardDone: true, uiMode: "advanced", devMode: true }) }, {}));
+  await page.evaluate(() => window.bootApp({ "rbm:seenVersion:v1": "9.9.9", "rbm:ui:v1": JSON.stringify({ promptIntroDone: true, tourDone: true, tourVer: 99, onboardDone: true, uiMode: "advanced", devMode: true }) }, { memory: true }));
   await page.waitForTimeout(600);
   await page.evaluate(() => __app.ctx.go("uikit")); await page.waitForTimeout(1200);
   const sr = () => page.locator("[data-dusk-kit-host], .rb-main div").first();
@@ -69,6 +69,21 @@ for (const [tag, vp] of [["pc", { width: 1280, height: 900 }], ["phone", { width
     const small = await page.evaluate(() => { const h = [...document.querySelectorAll("*")].find((e) => e.shadowRoot?.querySelector(".dk-root")); return [...h.shadowRoot.querySelectorAll("button:not([role=tab]):not([data-slot=help])")].filter((b) => b.offsetParent && !b.closest("[data-sonner-toaster]")).map((b) => { const r = b.getBoundingClientRect(), be = getComputedStyle(b, "::before"), ext = be.content !== "none" && be.position === "absolute" ? -2 * parseFloat(be.top || 0) : 0; return { ext, t: (b.getAttribute("aria-label") || b.textContent).trim().slice(0, 12), w: Math.round(r.width), h: Math.round(r.height + ext) }; }).filter((x) => x.h < 40 || x.w < 40); });
     ok(`[${tag}] 폰에서 버튼 누르는 면 40px 이상 (${JSON.stringify(small).slice(0, 160)})`, small.length === 0);
   }
+  // 2단계 새 설정 화면: 진짜 저장소에 옛 화면과 같은 값으로 저장되는지
+  await page.evaluate(() => __app.ctx.go("settings2")); await page.waitForTimeout(1200);
+  await page.getByRole("button", { name: /기억·기록/ }).click(); await page.waitForTimeout(300);
+  await page.getByRole("switch", { name: "로어북에 있는 인물만 새로 기록" }).click(); await page.waitForTimeout(700);
+  ok(`[${tag}] 새 설정: 스위치가 진짜 설정에 저장됨`, (await page.evaluate(async () => (await __app.ctx.memory.store.getIndex()).settings.loreOnly)) === false);
+  ok(`[${tag}] 새 설정: '바뀜' 점과 되돌리기 버튼`, await inShadow("[data-setting='loreOnly'] button[aria-label='기본값으로']"));
+  await shot("settings2");
+  await page.getByRole("button", { name: "기본값으로" }).first().click(); await page.waitForTimeout(700);
+  ok(`[${tag}] 새 설정: 기본값으로 되돌림`, (await page.evaluate(async () => (await __app.ctx.memory.store.getIndex()).settings.loreOnly)) === true);
+  for (const g of ["AI 모델", "기억 넣기", "서버·저장소", "도구"]) { await page.locator("nav[aria-label='설정 묶음'] button", { hasText: g }).click(); await page.waitForTimeout(250); ok(`[${tag}] 새 설정: '${g}' 묶음이 뜸`, await inShadow("h2")); }
+  await page.getByRole("button", { name: "임베딩 설정" }).click(); await page.waitForTimeout(800);
+  ok(`[${tag}] 새 설정: 임베딩 설정 누르면 옛 창이 열림`, await page.evaluate(() => [...document.querySelectorAll(".rb-modal, [role=dialog]")].some((d) => /임베딩/.test(d.innerText) && d.offsetParent)));
+  await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+  await page.getByRole("textbox", { name: "설정 찾기" }).fill("언어"); await page.waitForTimeout(300);
+  ok(`[${tag}] 새 설정: 찾기로 다른 묶음 칸도 나옴`, await inShadow("[data-setting='inject.lang']"));
   await page.evaluate(() => __app.ctx.go("tools")); await page.waitForTimeout(500);
   ok(`[${tag}] 다른 화면으로 가면 정리됨`, !(await inShadow("h1")));
   await page.close();
