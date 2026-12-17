@@ -40,3 +40,12 @@ test("입력에 캐시가 안 들어간 셈법이면 더해서 전체 입력으�
   const u = usageFromPm(ev({ metadata: { ...ev().metadata, usage: { inputTokens: 5000, cacheReadTokens: 95000, cacheWriteTokens: 0, outputTokens: 10 } } }));
   assert.equal(u.input, 100000); assert.equal(u.cached, 95000);
 });
+// 신고 #234: 429 뒤 재시도로 성공한 요청(attemptIndex 1+)도 본 답변 값으로 쓴다. 재시도가 15초 넘게 늦어도 첫 시도 기준
+test("재시도 끝에 성공한 요청도 캐시 값을 읽는다", async () => {
+  globalThis.__duskProviderUsage = [];
+  const f = fakeRisu(); await startPmHook(f.api, { gapMs: 40 }); const since = Date.now() - 10, rid = "r-retry", t = Date.now();
+  for (let i = 0; i < 5; i++) f.event(ev({ requestId: rid, outcome: { status: "error" }, metadata: { attemptIndex: i, startedAt: t + i * 6000, durationMs: 300, model: { modelId: "gemini-4-carbon" }, usage: {} } }));
+  f.event(ev({ requestId: rid, metadata: { attemptIndex: 5, startedAt: t + 30000, durationMs: 900, model: { modelId: "gemini-4-carbon" }, usage: { inputTokens: 100000, cachedInputTokens: 90000, outputTokens: 800 } } }));
+  const u = pickUsage(since);
+  assert.ok(u, "재시도 성공 값이 읽혀야 함"); assert.equal(u.cached, 90000);
+});

@@ -234,6 +234,7 @@ export async function renderPersonaBuilder(ctx) {
       return;
     }
     snap();
+    if (!id) { freshStart(); say("빈 양식으로 새로 시작했어요."); return; }   // 신고 #236: 새 페르소나는 콘셉트·검토·대화까지 비운다
     target = id;
     const p = personas.find((x) => x.id === id);
     name = p?.name ?? "";
@@ -247,6 +248,21 @@ export async function renderPersonaBuilder(ctx) {
     drawSheet();
   });
 
+  // 신고 #236: 새 페르소나를 만들 때 앞 페르소나의 이름·콘셉트·추가 지시·검토 보고서·슬롯·태그·AI 대화가 남아
+  // 다음 초안이 앞 것과 비슷하게 써졌다(AI 요청에 그대로 들어감) → 한 번에 모두 비운다. 칸 내용은 '되돌리기'로 되살릴 수 있다
+  function freshStart() {
+    target = ""; name = ""; values = {}; off = {}; ko = {}; concept = ""; runNote = ""; review = null; naiTags = ""; lastBefore = null;
+    slots = DEFAULT_SLOTS.map((cat) => ({ cat, value: "", lock: false }));
+    personaChat.length = 0; if (chatLog) replace(chatLog);
+    nameIn.value = ""; conceptIn.value = ""; noteIn.value = ""; tagIn.value = "";
+    drawPersonaSel(); persist(); drawSheet(); drawSlots(); drawReview(); drawUndo(); drawBadges();
+  }
+  const freshBtn = btn("새로 만들기", { size: "sm", icon: "plus", onClick: async () => {
+    if (busy) return;
+    const any = name.trim() || concept.trim() || runNote.trim() || review || personaChat.length || Object.values(values).some((v) => String(v ?? "").trim());
+    if (any && !await confirmDialog(ctx.win, { title: "처음부터 새로 만들까요?", body: "이름·콘셉트·추가 지시·모든 칸·검토 보고서·AI 대화를 비워요. 칸 내용은 '되돌리기'로 되살릴 수 있어요. 저장한 페르소나는 그대로예요.", ok: "새로 만들기" })) return;
+    snap(); freshStart(); say("빈 양식으로 새로 시작했어요.");
+  } });
   // ── 양식(설명 프리셋) ──
   const tplSel = h("select", { class: "rb-input", "aria-label": "설명 양식" });
   const drawTplSel = () => replace(tplSel, ...pb.templates.map((t) => h("option", { value: t.id, selected: t.id === pb.template }, t.name)));
@@ -1370,6 +1386,7 @@ export async function renderPersonaBuilder(ctx) {
       target && p ? h("span", { class: "rb-pb-badge acc" }, `페르소나 '${p.name || "이름 없음"}' 수정 중`) : h("span", { class: "rb-pb-badge" }, "새 페르소나"),
       h("span", { class: "rb-pb-badge" }, `양식 · ${tpl().name}`),
       h("span", { style: "flex:1" }),
+      freshBtn,
       bkBtn);
   };
   const bkBtn = btn("백업 ▾", { size: "sm", kind: "ghost", icon: "history", onClick: (ev) => openMenu(ctx.win, ev.currentTarget, [

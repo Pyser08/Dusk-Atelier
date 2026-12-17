@@ -22,7 +22,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   // 12-14 깨진 순간의 정보(모양·이름·글): 이 기기 메모리에만 최근 12번. 저장하지 않고, 따로 동의한 사람의 것만 본체 data/hub.js가 가져가 보낸다
   const breaks = [], perChat = new Map();
   // 12-15 허브 기록 #101~#268: '비교할 앞 요청 없음'(first)·'정상'(ok)이 21건 섞여 왔다 — 깨진 게 아니므로 보내지 않는다(이 채팅의 3번 몫도 쓰지 않는다)
-  const NOT_BREAK = new Set(["first", "ok"]);
+  const NOT_BREAK = new Set(["first", "ok", "plugin"]);   // plugin: 신고 #237 프로바이더 플러그인 요청이라 글 비교 불가
   async function noteBreak(rec, r) {
     if (NOT_BREAK.has(rec.vd)) return;
     const n = (perChat.get(rec.key) ?? 0) + 1; perChat.set(rec.key, n); if (n > 3) return;   // 매 턴 깨지는 채팅은 켜 둔 동안 3번이면 충분하다
@@ -58,7 +58,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
       if (ms && !p.early) await sleep(ms); if (!on) return;
       const r = p.early ?? await tail.read(p.key, p.at, p.needle); p.early = null; if (tail.denied?.() && !r?.hook) break;
       if (!(r?.input > 0)) continue;
-      const rec = { id: p.id, append: p.append ?? null, key: p.key, at: p.at, n: p.n, gap: p.gap, trim: p.trim, gemini: !!r.gemini, input: r.input, cached: r.cached, out: r.out ?? null, think: r.think ?? null, cacheWrite: r.cacheWrite ?? 0, cost: r.cost ?? null, outHasThink: !!r.outHasThink, moved: p.moved, off: p.forcedOff, fb: p.fallback || 0, wk: !!p.wikiKept, newVol: p.newVol, volN: p.volN, sameTok: r.diff ? Math.round(r.diff.tokRatio * r.input) : null, canTok: r.diff ? Math.round((HOIST_HOST.test(r.info?.host ?? "") && r.hoist ? r.hoist.tokRatio : r.diff.tokRatio) * r.input) : null, model: r.info?.model ?? "", same: r.diff ? Math.round(r.diff.ratio * 100) : null, head: p.head, tail: p.tail, mid: p.mid, picks: p.picks ?? [] };
+      const rec = { id: p.id, append: p.append ?? null, key: p.key, at: p.at, n: p.n, gap: p.gap, trim: p.trim, gemini: !!r.gemini, ...(r.hook ? { hook: true } : {}), input: r.input, cached: r.cached, out: r.out ?? null, think: r.think ?? null, cacheWrite: r.cacheWrite ?? 0, cost: r.cost ?? null, outHasThink: !!r.outHasThink, moved: p.moved, off: p.forcedOff, fb: p.fallback || 0, wk: !!p.wikiKept, newVol: p.newVol, volN: p.volN, sameTok: r.diff ? Math.round(r.diff.tokRatio * r.input) : null, canTok: r.diff ? Math.round((HOIST_HOST.test(r.info?.host ?? "") && r.hoist ? r.hoist.tokRatio : r.diff.tokRatio) * r.input) : null, model: r.info?.model ?? "", same: r.diff ? Math.round(r.diff.ratio * 100) : null, head: p.head, tail: p.tail, mid: p.mid, picks: p.picks ?? [] };
       if (!rec.model && !r.model) { try { const db = await api.getDatabase?.(["aiModel", "plugins"]); let gm = null; try { const ci = await api.getCurrentCharacterIndex?.(), ti = await api.getCurrentChatIndex?.(); if (ci >= 0 && ti >= 0) gm = msgModelOf(await api.getChatFromIndex(ci, ti)); } catch { gm = null; } rec.model = gm?.model || pluginModel(db, String(db?.aiModel ?? "")); } catch { /* 모름 */ } }   // 12-08 신고 #124: 플러그인 프로바이더 모델
       const pdf = tail.pdfOf?.(p.key, p.at); if (pdf) rec.pdf = { cells: pdf.cells ?? 0, pages: pdf.pages, textTok: pdf.textTok ?? 0, ...(Number.isFinite(r.docTok) ? { docTok: r.docTok } : {}) };
       else { const off = tail.pdfOffOf?.(p.key, p.at); if (off) rec.pdfOff = off; }   // 12-07 PDF 모드를 켰는데 이번엔 글로 보낸 이유   // 12-06 Gemini 3 이미지 PDF로 보낸 턴

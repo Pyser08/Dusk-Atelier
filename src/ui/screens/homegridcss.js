@@ -67,7 +67,7 @@ export var HOMEGRID_CSS = `
 .rb-hw .rb-hrec-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-bottom:10px;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 18px),transparent)}
 .rb-hw .rb-hrec>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rb-hdot{width:8px;height:8px;border-radius:50%;background:var(--rb-acc);box-shadow:0 0 8px var(--rb-glow,transparent);flex:none}
-.rb-hw[data-w=add]{padding:0;overflow:hidden auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}   /* 신고 #203: 높이 한도를 넘으면 잘리기만 하고 못 내렸다 */
+.rb-hw[data-w=add]{padding:0;overflow:hidden auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}   /* 신고 #203: 높이 한도를 넘으면 잘리기만 하고 못 내렸다. 신고 #228: overscroll-behavior:contain은 뺌 — 내용이 다 들어가 내릴 게 없을 때도 휠을 삼켜 그 위에서 홈이 안 내려갔다 */
 .rb-hadd{align-self:stretch}
 .rb-hw:not([data-w=add]) .rb-card{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0;width:100%}
 .rb-hw .rb-discover-slot>*{margin:0;border:0;background:none;box-shadow:none;padding:0}

@@ -6,6 +6,7 @@
 export const BOX_ANCHOR = "<!--dusk-boxes-->";
 const PROBE = "DUSKBOX";
 const MAX_LINES = 40;
+export const END_LINE = -2;   // 끝에 줄을 바꿔 붙임
 
 // 리스 정규식 스크립트 → [{ re, out }]. 표시용(editdisplay)만. CBS가 든 패턴·잘못된 패턴은 뺀다.
 export function displayRules(scripts) {
@@ -31,10 +32,13 @@ export function swallowed(text, pos, rules) {
   return !cur.includes(PROBE);
 }
 
-// 상자를 넣을 자리: -1이면 끝에 붙임, 아니면 그 줄 경계(p) 앞에 넣는다. 상자 html과 무관해서 글별로 기억해 둘 수 있다(12-11 성능)
+// 상자를 넣을 자리: -1이면 끝에 붙임, END_LINE(-2)이면 줄을 바꿔 끝에, 아니면 그 줄 경계(p) 앞에 넣는다. 상자 html과 무관해서 글별로 기억해 둘 수 있다(12-11 성능)
 export function boxSpot(text, rules) {
   const t = String(text ?? "");
   if (!rules?.length || !swallowed(t, t.length, rules)) return -1;
+  // 신고 #232: 마지막 대사 한 줄만 꾸미는 정규식(예: "…"를 줄 끝까지 감쌈)도 끝자리를 잡아, 상자가 마지막 문장 위로 올라갔다
+  // → 줄을 바꾼 끝자리가 안 잡히면 거기(줄바꿈 + 상자). 여러 줄을 감싸는 봇 패널은 여기서도 잡히므로 예전처럼 위로 올라간다
+  if (!swallowed(`${t}\n`, t.length + 1, rules)) return END_LINE;
   let p = t.length;
   for (let k = 0; k < MAX_LINES; k++) {
     p = t.lastIndexOf("\n", p - 1); if (p < 0) break;
@@ -49,5 +53,5 @@ export function placeBox(text, html, rules, spot) {
   if (!h) return t;
   if (t.includes(BOX_ANCHOR)) return t.replace(BOX_ANCHOR, () => h + BOX_ANCHOR);   // 신고 #211: 글 안의 $& 등이 바뀌지 않게
   const p = spot ?? boxSpot(t, rules);
-  return p < 0 ? t + h : t.slice(0, p) + "\n" + h + BOX_ANCHOR + t.slice(p);
+  return p === END_LINE ? `${t}\n${h}` : p < 0 ? t + h : t.slice(0, p) + "\n" + h + BOX_ANCHOR + t.slice(p);
 }

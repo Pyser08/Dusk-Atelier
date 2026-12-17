@@ -105,8 +105,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/aibuild.js",
-      "sha256": "cd16d0d38358d13c765a5afd814a9cfe0b3d5a41d587fe08c4095e71abbe83c4",
-      "size": 228954
+      "sha256": "a97cfdde0986f4394df8cf8bf6bb10a9f372ae55174c27b44024af39bd9b833a",
+      "size": 229738
     },
     {
       "id": "memory",
@@ -139,8 +139,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "bc10389e3f5ddc86f564f277bf87f95a083f3eb52f184ab4bbef8c7aba68ea91",
-      "size": 3001445
+      "sha256": "0683f529f0fd4cbf7380fc1c0fc0656b4597b247a7baa1f8b87b0637affca36b",
+      "size": 3002552
     },
     {
       "id": "cache",
@@ -176,8 +176,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/cache.js",
-      "sha256": "ef9de596bd35e5e775893513e9391f20433fa2060f4927217ad8223efc222e80",
-      "size": 185973
+      "sha256": "cc80639bc4f108744b80925d3a8e54196ddbdf679d65e2524225270b07102ac2",
+      "size": 186734
     },
     {
       "id": "cards",
