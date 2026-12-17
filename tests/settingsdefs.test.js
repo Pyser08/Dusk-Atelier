@@ -23,3 +23,19 @@ test("옛 화면의 특수 저장을 그대로 따른다", () => {
   writeDef(by["inject.fromTurn"], S, 7); assert.equal(S.inject.fromTurn, 7); assert.equal(readDef(by["inject.fromTurn"], S), 7);
   writeDef(by.serverModel, S, "p1"); assert.deepEqual(S.serverModel, { presetId: "p1" });
 });
+
+// 요소 상태표(HandOff/ui-elements)와 맞는지: 옮겼다고 적은 칸은 정의 표에 있고, 정의 표의 칸은 옛 화면 어딘가에서 옮겨 온 것
+import { readFileSync } from "node:fs";
+const EL = JSON.parse(readFileSync(new URL("../HandOff/ui-elements/elements.json", import.meta.url), "utf8"));
+const ST = JSON.parse(readFileSync(new URL("../HandOff/ui-elements/status.json", import.meta.url), "utf8"));
+test("상태표: 적힌 요소는 모두 지금 화면 기록에 있다", () => {
+  const keys = new Set(EL.screens.flatMap((s) => [...s.elements.map((e) => `${s.id}|${e.kind}|${e.section}|${e.label}`), ...(s.variants ?? []).flatMap((v) => v.extra.map((e) => `${v.id}|${e.kind}|${e.section}|${e.label}`))]));
+  assert.deepEqual(Object.keys(ST).filter((k) => !k.startsWith("popup|") && !keys.has(k)), []);
+});
+test("상태표: 'settings2:…'로 옮긴 곳은 정의 표에 있고, 정의 표 칸은 모두 출처가 있다", () => {
+  const ids = new Set(DEFS.map((d) => d.id)), to = Object.values(ST).map((s) => s.to).filter((t) => t?.startsWith("settings2:")).map((t) => t.slice(10));
+  assert.deepEqual(to.filter((t) => !ids.has(t)), []);
+  // 모델 ID 칸 둘은 '직접 입력'을 고를 때만 보여서 기록에 안 잡힌다. 변경 이력은 접이식 설정 머리에만 있다
+  const hiddenInOld = ["model.staticModel", "censorFallback.staticModel", "tool.history"];
+  assert.deepEqual(DEFS.map((d) => d.id).filter((id) => !to.includes(id) && !hiddenInOld.includes(id)), []);
+});

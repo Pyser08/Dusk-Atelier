@@ -1,0 +1,77 @@
+{
+ "memory/memory/설정|고르기|분석|분석 모델": {
+  "to": "settings2:model.mode"
+ },
+ "memory/memory/설정|고르기|분석|검열되면 다시 보낼 모델": {
+  "to": "settings2:censorFallback"
+ },
+ "memory/memory/설정|스위치|분석|인물 여러 명 한 번에 묻기 (호출·토큰 절약)": {
+  "to": "settings2:groupPeople"
+ },
+ "memory/memory/설정|숫자 칸|분석|보조 모델 제한시간(초)": {
+  "to": "settings2:modelTimeoutSec"
+ },
+ "memory/memory/설정|고르기|분석|자동 기록 시점": {
+  "to": "settings2:confirm"
+ },
+ "memory/memory/설정|숫자 칸|분석|기록 시작 턴(1=첫 응답부터)": {
+  "to": "settings2:startTurn"
+ },
+ "memory/memory/설정|숫자 칸|분석|N턴마다 분석": {
+  "to": "settings2:everyN"
+ },
+ "memory/memory/설정|숫자 칸|분석|짧은 응답 기준(글자)": {
+  "to": "settings2:minChars"
+ },
+ "memory/memory/설정|숫자 칸|분석|인물당 기록 상한": {
+  "to": "settings2:personCap"
+ },
+ "memory/memory/설정|스위치|분석|로어북에 있는 인물만 새로 기록": {
+  "to": "settings2:loreOnly"
+ },
+ "memory/memory/설정|스위치|분석|가벼운 모델 모드": {
+  "to": "settings2:light"
+ },
+ "memory/memory/설정|스위치|분석|단계별 분석 (안정적, 호출은 늘어요)": {
+  "to": "settings2:staged"
+ },
+ "memory/memory/설정|스위치|분석|서버에서 지난 대화 분석 (Dusk Cellar)": {
+  "to": "settings2:serverAnalysis"
+ },
+ "memory/memory/설정|고르기|분석|서버 분석에 쓸 모델": {
+  "to": "settings2:serverModel"
+ },
+ "memory/memory/설정|스위치|분석|전체 자동 기록": {
+  "to": "settings2:autoRecord"
+ },
+ "memory/memory/설정|숫자 칸|기억 넣기|기억 넣기 시작 턴": {
+  "to": "settings2:inject.fromTurn"
+ },
+ "memory/memory/설정|숫자 칸|기억 넣기|이야기 요약 토큰": {
+  "to": "settings2:inject.eventTokens"
+ },
+ "memory/memory/설정|숫자 칸|기억 넣기|최근 메시지 겹침 제외(개)": {
+  "to": "settings2:inject.recentSkip"
+ },
+ "memory/memory/설정|고르기|기억 넣기|응답 언어": {
+  "to": "settings2:inject.lang"
+ },
+ "memory/memory/설정|고르기|기억 넣기|삽입 위치": {
+  "to": "settings2:inject.position"
+ },
+ "memory/memory/설정|고르기|기억 넣기|인물 위키·디렉터 노트 위치": {
+  "to": "settings2:inject.wikiPosition"
+ },
+ "memory/memory/설정|고르기|기억 넣기|인물 위키·디렉터 노트 역할": {
+  "to": "settings2:inject.wikiRole"
+ },
+ "memory/memory/설정|고르기|기억 저장소|저장소": {
+  "to": "settings2:backend"
+ },
+ "memory/memory/설정|버튼|임베딩(의미 검색)|임베딩 설정": {
+  "to": "settings2:tool.embed"
+ },
+ "memory/memory/설정|버튼|HypaPlus에서 가져오기|HypaPlus 가져오기": {
+  "to": "settings2:tool.hypa"
+ }
+}
