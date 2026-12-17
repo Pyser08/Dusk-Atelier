@@ -336,14 +336,14 @@
       "id": "autoscroll",
       "name": "오토 스크롤",
       "category": "manage",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "minCore": "2.2.4",
       "hooks": false,
-      "desc": "홈 빠른 설정에서 켜면 채팅의 마지막 AI 응답 맨 위에 ‘오토 스크롤’ 버튼이 생겨요. 누르면 정한 속도로 부드럽게 내려가요. 속도·좌우 스크롤 막기는 빠른 설정의 ‘설정’에서 바꿔요.",
+      "desc": "홈 빠른 설정에서 켜면 채팅의 마지막 AI 응답 맨 위에 ‘오토 스크롤’ 버튼이 생겨요. 누르면 정한 속도로 부드럽게 내려가요. 떠 있는 버튼을 켜면 읽던 곳에서 끝까지 내려가요. 속도·버튼·좌우 스크롤 막기는 빠른 설정의 ‘설정’에서 바꿔요.",
       "notes": [],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/autoscroll.js",
-      "sha256": "849e00b6c36bb308d2d99c8bffa54f6a6588fac44b54ed8715870109b48519ac",
-      "size": 14442
+      "sha256": "846c4559cffb8d212026d2dd5c2fed1cd7d0fa562d3d84da8fd203ef11122f35",
+      "size": 17358
     },
     {
       "id": "easylore",

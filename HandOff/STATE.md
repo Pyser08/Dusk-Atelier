@@ -1,3 +1,7 @@
+## [오토 스크롤 0.3.0] 12-17 떠 있는 버튼(#238)
+- runner.js float/floatPos·setFloat: 켜 두면 body에 fixed ▼(x-dusk-as=float), 누르면 start(null)=채팅 목록 전체 기준(목록 position relative 잠깐), 도는 동안 숨김. SafeElement는 x- 속성만 → aria-label 안 씀.
+- 저장 키 float·floatPos. 실기기 미확인.
+
 ## [v2.4.59 · 장기기억 1.4.36 · 캐싱 0.2.3 · aibuild 0.1.14] 12-17 신고 #228·#232~#237·#239
 - #228/#239 homegridcss 애드온 위젯 overscroll-behavior:contain 제거(크로미움 휠로 재현·확인, 터치·Firefox 미확인).
 - #232 boxplace END_LINE: 한 줄 꾸밈 정규식이면 글 끝(봇 실제 정규식 없음, 짐작 패턴).

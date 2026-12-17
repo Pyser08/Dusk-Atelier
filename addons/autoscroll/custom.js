@@ -8,8 +8,8 @@ import { settingsBody, QS_TITLE, QS_DESC, summary } from "./settingsui.js";
 export const meta = {
   id: "auto-scroll",
   name: "오토 스크롤",
-  version: "0.2.0",
-  desc: "홈 빠른 설정에서 켜면 채팅의 마지막 AI 응답 맨 위에 ‘오토 스크롤’ 버튼이 생겨요. 누르면 정한 속도로 부드럽게 내려가요. 속도·좌우 스크롤 막기는 빠른 설정의 ‘설정’에서 바꿔요.",
+  version: "0.3.0",
+  desc: "홈 빠른 설정에서 켜면 채팅의 마지막 AI 응답 맨 위에 ‘오토 스크롤’ 버튼이 생겨요. 누르면 정한 속도로 부드럽게 내려가요. 떠 있는 버튼을 켜면 읽던 곳에서 끝까지 내려가요. 속도·버튼·좌우 스크롤 막기는 빠른 설정의 ‘설정’에서 바꿔요.",
   author: "Dusk Atelier",
   minCore: "2.1.0"
 };
@@ -25,10 +25,12 @@ export async function activate(api, ctx) {
   const st = {
     on: (await storage.get("on", false)) === true,
     speed: clampSpeed(await storage.get("speed", SPEED_DEF)),
-    noX: (await storage.get("noX", false)) === true
+    noX: (await storage.get("noX", false)) === true,
+    float: (await storage.get("float", false)) === true,
+    floatPos: String(await storage.get("floatPos", "br"))
   };
   const R = createAutoScroll(api, {
-    getSpeed: () => st.speed, noX: st.noX,
+    getSpeed: () => st.speed, noX: st.noX, float: st.float, floatPos: st.floatPos,
     setSpeed: async (v) => { st.speed = clampSpeed(v); await storage.set("speed", st.speed); },
     onDenied: () => toast("리스 화면 접근을 허락해야 오토 스크롤 버튼을 달 수 있어요. 다시 켜면 다시 물어봐요.", { error: true }),
     log: (m) => console.log(`[Dusk Atelier] 오토 스크롤: ${m}`)
@@ -43,6 +45,13 @@ export async function activate(api, ctx) {
       toast(st.on ? "오토 스크롤을 켰어요. 채팅의 마지막 AI 응답 맨 위에 버튼이 생겨요." : "오토 스크롤을 껐어요.");
     },
     async setSpeed(v) { st.speed = clampSpeed(v); await save("speed", st.speed); await R.respeed(); },
+    async setFloat(v) {
+      st.float = !!v;
+      await save("float", st.float);
+      await R.setFloat(st.float);
+      toast(st.float ? (st.on ? "채팅 화면에 ‘▼’ 버튼을 띄웠어요." : "떠 있는 버튼은 오토 스크롤을 켜면 보여요.") : "떠 있는 버튼을 껐어요.");
+    },
+    async setFloatPos(p) { st.floatPos = p; await save("floatPos", p); await R.setFloat(st.float, p); },
     async setNoX(v) {
       st.noX = !!v;
       await save("noX", st.noX);

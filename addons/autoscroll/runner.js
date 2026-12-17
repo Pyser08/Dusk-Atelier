@@ -18,10 +18,13 @@ const BAR_BTN = "white-space:nowrap;min-width:38px;min-height:38px;padding:0 10p
 const PAD = "36px";   // 버튼 자리만큼 응답 위를 띄운다
 // 좌우 스크롤 막기: 채팅 화면 자체가 옆으로 밀리지 않게 + 손가락으로 옆으로 미는 동작을 막는다(넓은 표·코드도 옆으로 밀리지 않음)
 export const NOX_CSS = `${SCREEN}{overflow-x:hidden!important;overscroll-behavior-x:none!important;touch-action:pan-y pinch-zoom!important}${SCREEN} .chat-message-container{max-width:100%;overflow-x:clip}`;   // 메시지 밖으로 삐져나온 넓은 것을 잘라 옆으로 밀릴 거리 자체를 없앤다
-const END_PAD = 24;   // 응답 끝을 화면 아래에서 이만큼 위까지 올린다
+const END_PAD = 24;
+// 0.3.0 떠 있는 버튼(#238): 어디까지 읽었든 지금 화면에서 채팅 끝까지 내려간다. 자리는 고를 수 있다.
+export const FLOAT_POS = { br: "right:14px;bottom:calc(96px + env(safe-area-inset-bottom))", bl: "left:14px;bottom:calc(96px + env(safe-area-inset-bottom))", rm: "right:10px;top:50%;transform:translateY(-50%)", lm: "left:10px;top:50%;transform:translateY(-50%)" };
+export const floatCss = (pos) => `position:fixed;${FLOAT_POS[pos] ?? FLOAT_POS.br};z-index:2147482999;width:44px;height:44px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(28,28,34,.82);color:#fff;font:600 17px/1 system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.3);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;opacity:.85;`;   // 응답 끝을 화면 아래에서 이만큼 위까지 올린다
 
 export function createAutoScroll(api, {
-  getSpeed = () => 60, setSpeed = () => {}, onDenied = () => {}, noX = false,
+  getSpeed = () => 60, setSpeed = () => {}, onDenied = () => {}, noX = false, float = false, floatPos = "br",
   pollMs = 1000, settleMs = 60,
   now = () => Date.now(), scheduler = globalThis, log = () => {}
 } = {}) {
@@ -30,6 +33,7 @@ export function createAutoScroll(api, {
   let placed = null;        // { msg, btn, idx, pos, pad, lid }
   let run = null;           // { msg, sc, list, probe, orig, seg, timer, listenId }
   let bar = null;           // { el, label, ls }
+  let fl = null, floatOn = !!float, flPos = floatPos;   // 떠 있는 버튼 { el, lid, pos }
   let pointerStopAt = -Infinity;
   // 리스는 플러그인이 단 이벤트를 따로 기억한다 → 요소를 지울 때 이벤트도 직접 뗀다
   const unlisten = async (ls) => { for (const l of ls ?? []) { try { await l.el.removeEventListener(l.type ?? "click", l.id); } catch { /* 이미 사라짐 */ } } };
@@ -93,6 +97,7 @@ export function createAutoScroll(api, {
       const d = await getDoc();
       if (!d || !enabled) return;
       if (noXOn && !(await d.querySelector(`[${ATTR}="nox"]`))) await syncNoX();
+      await syncFloat(d);
       const first = await d.querySelector(`${SCREEN} .chat-message-container`);
       const key = first ? await first.getAttribute("x-hashed") : null;
       if (key === doneKey) {
@@ -131,6 +136,33 @@ export function createAutoScroll(api, {
       await body.appendChild(el);
       bar = { el, label, ls };
     } catch (e) { log(`조절 막대 실패 ${e?.message ?? e}`); }
+  }
+  // ── 떠 있는 버튼(돌지 않는 동안, 켜 둔 때만) ──
+  async function removeFloat() {
+    const f = fl; fl = null;
+    if (f) { await unlisten([{ el: f.el, id: f.lid }]); try { await f.el.remove(); } catch { /* 이미 사라짐 */ } }
+  }
+  async function syncFloat(d = doc) {
+    if (!d) return;
+    const want = enabled && floatOn && !run;
+    try {
+      if (!want) { await removeFloat(); return; }
+      if (fl && fl.pos === flPos && await d.querySelector(`[${ATTR}="float"]`)) return;
+      await removeFloat();
+      for (let i = 0; i < 4; i++) { const old = await d.querySelector(`[${ATTR}="float"]`); if (!old) break; try { await old.remove(); } catch { break; } }
+      const el = await d.createElement("button");
+      await el.setAttribute(ATTR, "float");
+      await el.setStyleAttribute(floatCss(flPos));
+      await el.setTextContent("▼");
+      const lid = await el.addEventListener("click", () => { onFloat(); });
+      await ((await d.querySelector("body")) || d).appendChild(el);
+      fl = { el, lid, pos: flPos };
+    } catch (e) { log(`떠 있는 버튼 실패 ${e?.message ?? e}`); }
+  }
+  async function onFloat() {
+    if (now() - pointerStopAt < 600) return;
+    if (run) { await stop("float"); return; }
+    await start(null);   // 채팅 목록 전체: 지금 화면에서 끝까지
   }
   async function hideBar() { const b = bar; bar = null; if (b) { await unlisten(b.ls); try { await b.el.remove(); } catch { /* 이미 사라짐 */ } } }
   async function changeSpeed(dir) {
@@ -203,17 +235,22 @@ export function createAutoScroll(api, {
     const first = await d.querySelector(`${SCREEN} .chat-message-container`);
     const list = first ? await first.getParent() : null;
     if (!sc || !list) return;
+    const whole = !msg;
+    if (whole) msg = list;
+    const listPos = whole ? await list.getStyle("position") : null;
+    if (whole && (!listPos || listPos === "static")) await list.setStyle("position", "relative");
     const probe = await d.createElement("div");
     await probe.setAttribute(ATTR, "probe");
     await probe.setStyleAttribute(PROBE_CSS);
     await msg.appendChild(probe);
     const orig = { transform: await list.getStyle("transform"), transition: await list.getStyle("transition"), willChange: await list.getStyle("willChange") };
-    const r = { msg, sc, list, probe, orig, seg: null, timer: null, listenId: null };
+    const r = { msg, sc, list, probe, orig, seg: null, timer: null, listenId: null, whole, listPos };
     run = r;
     try {
       try { r.listenId = await sc.addEventListener("pointerdown", onPointer); } catch { /* 누르기로 멈추기 없이 */ }
       if (!await segment(r)) { await stop("short"); return; }
       await setBtnText(BTN_STOP);
+      await removeFloat();
       await showBar(d);
     } catch (e) { log(`시작 실패 ${e?.message ?? e}`); await stop("error"); }
   }
@@ -225,9 +262,11 @@ export function createAutoScroll(api, {
     if (r.timer !== null) scheduler.clearTimeout(r.timer);
     try { await r.list.setStyle("transition", r.orig.transition || ""); await r.list.setStyle("willChange", r.orig.willChange || ""); await r.list.setStyle("transform", r.orig.transform || ""); } catch { /* 이미 사라짐 */ }
     try { await r.probe.remove(); } catch { /* 이미 사라짐 */ }
+    if (r.whole && (!r.listPos || r.listPos === "static")) { try { await r.list.setStyle("position", r.listPos || ""); } catch { /* 이미 사라짐 */ } }
     if (r.listenId) await unlisten([{ el: r.sc, id: r.listenId, type: "pointerdown" }]);
     await hideBar();
     await setBtnText(BTN_TEXT);
+    await syncFloat();
   }
   function onPointer() { if (run) { pointerStopAt = now(); stop("touch"); } }
   function onBtn(msg) {
@@ -249,6 +288,7 @@ export function createAutoScroll(api, {
       poll = null;
       await stop("off");
       await removeBtn();
+      await removeFloat();
       await syncNoX();
     }
   }
@@ -256,6 +296,7 @@ export function createAutoScroll(api, {
   return {
     setEnabled, refresh, stop,
     setNoX: async (v) => { noXOn = !!v; await syncNoX(); },
+    setFloat: async (v, pos) => { floatOn = !!v; if (pos) flPos = pos; await syncFloat(doc ?? (enabled && floatOn ? await getDoc() : null)); },
     respeed,
     isEnabled: () => enabled, isRunning: () => !!run, isDenied: () => denied,
     retry: () => { denied = false; doc = null; seenKey = doneKey = undefined; return refresh(); },

@@ -233,3 +233,26 @@ test("화면 접근을 거절하면 버튼을 달지 않고 알림", async () =>
   assert.equal(H.msg.children.length, 0);
   await R.dispose();
 });
+
+test("떠 있는 버튼(#238): 켜 두면 늘 보이고, 누르면 지금 화면에서 채팅 끝까지 내려감", async () => {
+  const C = clock(), H = fakeHost({ now: C.now });
+  const R = createAutoScroll(H.api, { now: C.now, scheduler: C.scheduler, pollMs: 100000, float: true, floatPos: "bl" });
+  await R.setEnabled(true); await flush();
+  const fl = () => H.body.children.find((c) => c.attrs["x-dusk-as"] === "float");
+  assert.ok(fl(), "켜면 바로 뜸");
+  assert.match(fl().css, /left:14px/, "고른 자리");
+  H.fire("click", fl()); await flush();
+  assert.ok(R.isRunning());
+  assert.ok(H.list.children.some((c) => c.attrs["x-dusk-as"] === "probe"), "채팅 목록 전체를 기준으로 내려감");
+  assert.equal(H.list.style.position, "relative");
+  assert.ok(!fl(), "도는 동안엔 조절 막대만");
+  await R.stop(); await flush();
+  assert.ok(fl(), "멈추면 다시 뜸");
+  assert.equal(H.list.style.position, "", "목록 모양 되돌림");
+  await R.setFloat(false); await flush();
+  assert.ok(!fl(), "끄면 사라짐");
+  await R.setFloat(true, "rm"); await flush();
+  assert.match(fl().css, /right:10px/);
+  await R.setEnabled(false); await flush();
+  assert.ok(!fl(), "오토 스크롤을 끄면 사라짐");
+});
