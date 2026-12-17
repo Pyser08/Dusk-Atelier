@@ -60,6 +60,11 @@ export async function renderGlobalSettings(ctx, host, { redraw, panel = false, b
   const sid = h("input", { class: "rb-input", placeholder: "모델 ID", value: S.model.staticModel ?? "", "aria-label": "모델 ID", style: S.model.mode === "static" ? "" : "display:none" });
   const saveModel = () => save((s) => { s.model = { mode: mode.value, ...(mode.value === "memory" ? { explicit: true } : {}), ...(mode.value === "static" ? { staticModel: sid.value.trim() } : {}) }; });   // 메모리 모델은 직접 고른 것만 그대로 쓴다
   mode.addEventListener("change", saveModel); sid.addEventListener("change", saveModel);
+  const cf = S.censorFallback ?? {};   // 12-17 #252: 검열되면 다시 보낼 모델
+  const cfMode = h("select", { class: "rb-input", "aria-label": "검열되면 다시 보낼 모델" }, [["", "안 함"], ...AI_MODES].map(([v, l]) => h("option", { value: v, selected: (cf.mode ?? "") === v }, l)));
+  const cfId = h("input", { class: "rb-input", placeholder: "모델 ID", value: cf.staticModel ?? "", "aria-label": "검열 대체 모델 ID", style: cf.mode === "static" ? "" : "display:none" });
+  const saveCf = () => { cfId.style.display = cfMode.value === "static" ? "" : "none"; return save((s) => { s.censorFallback = cfMode.value ? { mode: cfMode.value, ...(cfMode.value === "static" ? { staticModel: cfId.value.trim() } : {}) } : null; }); };
+  cfMode.addEventListener("change", saveCf); cfId.addEventListener("change", saveCf);
   const mcfg = await getModelCfg(ctx.api).catch(() => ({ presets: [] }));
   const smSel = h("select", { class: "rb-input", "aria-label": "서버 분석에 쓸 모델", onChange: () => save((s) => { s.serverModel = { presetId: smSel.value }; }) },
     h("option", { value: "" }, "지금 분석 모델 그대로"), ...(mcfg.presets ?? []).filter((p) => p.preset?.provider !== "risuai").map((p) => h("option", { value: p.id, selected: S.serverModel?.presetId === p.id }, `${p.name} · ${p.preset.provider} / ${p.preset.model}`)));
@@ -71,6 +76,8 @@ export async function renderGlobalSettings(ctx, host, { redraw, panel = false, b
   const adv = h("details", { class: "rb-mem-man rb-mem-adv rb-mem-advfold", open: !!m.advOpen, onToggle: (e) => { m.advOpen = e.target.open; } }, h("summary", null, "고급: 기록·기억 넣기 세부 설정"),
     section("기억 저장소", h("label", { class: "rb-mem-field" }, h("span", null, "저장소"), h("select", { class: "rb-input", onChange: (e) => save((s) => { s.backend = e.target.value; }).then(() => askRefresh(ctx)) }, [["auto", "자동"], ["local", "플러그인"], ["bardwiki", "BardWiki"], ["off", "끔"]].map(([v, l]) => h("option", { value: v, selected: S.backend === v }, l)))), h("p", { class: "rb-muted" }, "리스바드에서는 이중 비용을 막으려고 플러그인의 분석·기억 넣기을 끄고 위키를 읽어요. 바꾼 뒤에는 RisuAI를 다시 불러와야 훅에 반영돼요.")),
     caps.analyze ? section("분석", h("label", { class: "rb-mem-field" }, h("span", null, "분석 모델"), mode, sid),
+      h("label", { class: "rb-mem-field" }, h("span", null, "검열되면 다시 보낼 모델"), cfMode, cfId),
+      h("p", { class: "rb-muted" }, "분석 모델이 거절하거나(“I can't…”) 안전 필터로 막히면 여기 고른 모델로 한 번 더 보내요. 예: 리스 ‘기타 보조 작업 모델’에 Gemma 같은 덜 막히는 모델을 넣고 여기서 고르세요."),
       h("p", { class: "rb-muted" }, "Dusk 방식은 응답마다 짧은 질문(장면 1번 + 인물 2~3명씩 1번)으로 인물 카드의 모든 칸·호감도·의심·장면 요약·사망 같은 상태 변화를 기록하고, 정리 노트는 저장된 값을 그대로 정리표로 넣은 뒤 짧은 방향만 물어요. 메인 응답이 끊겨 다시 요청할 땐 보조 모델을 다시 부르지 않아요."),
       sw("인물 여러 명 한 번에 묻기 (호출·토큰 절약)", S.groupPeople !== false, (s, v) => { s.groupPeople = v; }),
       h("p", { class: "rb-muted" }, "켜 두면(기본) Dusk 기록기가 인물 2~3명을 한 번의 호출로 물어요. 호출 수와 추론 토큰이 줄어요. 모델이 묶음 답을 못 맞추면 그 묶음만 한 명씩 다시 물어요."),

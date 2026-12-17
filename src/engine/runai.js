@@ -5,6 +5,7 @@ import { applyUserPrompts } from './customprompt.js';
 import { r64Messages, r64Active } from '../data/risu64link.js';
 import { preparePdfReference } from './pot/pdf-reference.js';
 import { pdfArrives } from './pdfprobe.js';
+import { refusalText, blockedError } from './refusal.js';
 export const SLOT_FALLBACK = new Set(["memory", "otherAx", "translate", "emotion"]);
 export const AUTH_ERR = /api.?key|authori[sz]ation|unauthori[sz]ed|\b401\b|\b403\b|permission|credential/i;
 
@@ -64,10 +65,23 @@ function withTimeout(promise, sec) {
 export async function runAI(api, messages, pick, signal) {
   if (justStopped()) throw stopError();
   const t = trackAi(pick?.label ?? pick?.stage ?? "", signal);
-  try { return await t.race(runAIInner(api, messages, pick, t.signal)); }
+  try {
+    // 12-17 #252·#247: 검열(거절 문장·안전 차단)이면 '검열되면 다시 보낼 모델'(장기기억 설정)로 한 번 더
+    const fb = !pick?.noCensorFallback && pick?.mode !== "custom" ? await censorFallbackPick() : null;
+    if (!fb) return await t.race(runAIInner(api, messages, pick, t.signal));
+    const again = async (why) => { try { globalThis.__duskCensorFallbackNote?.(why); } catch { /* 알림만 */ } return await t.race(runAIInner(api, messages, { ...pick, ...fb, explicit: true }, t.signal)); };
+    let out;
+    try { out = await t.race(runAIInner(api, messages, pick, t.signal)); }
+    catch (e) { if (t.signal?.aborted || !blockedError(e)) throw e; return await again(String(e?.message ?? "").slice(0, 160)); }
+    const no = typeof out === "string" ? refusalText(out) : "";
+    return no ? await again(no) : out;
+  }
   finally { t.end(); }
 }
 // 이름 붙인 작업으로 부른다: 생성 중지 버튼에 '무슨 작업 중인지'가 보이고, 중지하면 같은 작업의 남은 호출도 바로 끊긴다
+let censorFallbackSource = null;
+export function setCensorFallbackSource(fn) { censorFallbackSource = typeof fn === "function" ? fn : null; }
+async function censorFallbackPick() { try { const f = await censorFallbackSource?.(); return f?.mode && (f.mode !== "static" || f.staticModel) ? { mode: f.mode, ...(f.mode === "static" ? { staticModel: f.staticModel } : {}) } : null; } catch { return null; } }
 export const runAITask = (label, api, messages, pick, signal) => aiTask(label, () => runAI(api, messages, pick, signal));
 // 12-12: PDF에 넣을 글. 예전엔 메시지 배열을 그대로 넘겨 PDF 안에 '[object Object]'만 들어갔다(12-06~2.4.22, 새 기능 채우기가 자료 없이 답함)
 const pdfText = (messages) => messages.map((m) => `# ${String(m?.role ?? "user").toUpperCase()}\n${typeof m?.content === "string" ? m.content : msgsText([m])}`).join("\n\n");
@@ -87,7 +101,7 @@ async function runAIInner(api, messages, pick, signal) {
     return direct(r64Messages(api, messages).then((m) => customRunner(api, m, pick, signal)));
   }
   // 장기기억 기본값이던 ‘메모리 모델’(리스 하이파 요약용)은 직접 고른 경우(explicit)만 쓰고, 아니면 보조 모델로(키 없는 OpenAI로 가던 문제)
-  const mode0 = pick?.mode;   // 12-17: 메모리 모델 기본값도 그대로. 키 오류면 아래에서 보조 모델로 한 번 더
+  const mode0 = pick?.mode === "memory" && globalThis.__duskNoMemorySlot ? "submodel" : pick?.mode;   // 12-17 #248·#251 리스바드   // 12-17: 메모리 모델 기본값도 그대로. 키 오류면 아래에서 보조 모델로 한 번 더
   // 12-06 장기기억 PDF(보조 모델): pick.pdf면 리스 보조 모델 경로에서 지침까지 통째로 PDF 한 장으로(위키 기록과 같은 full 방식). 만들기 실패면 텍스트 그대로
   // 12-12 PDF가 실제로 전달되는 연결인지 먼저 본다(첨부를 버리는 프로바이더면 자료 없이 지어낸 답이 왔다)
   if (pick?.pdf === true && !(await r64Active(api)) && await pdfArrives(api, { mode: mode0 && mode0 !== "static" ? mode0 : "submodel", staticModel: pick?.mode === "static" ? pick.staticModel ?? "" : "" })) { try { const pr = preparePdfReference(pdfText(messages), { receiveContextAsPdf: false, pdfMode: "full" }); if (pr?.pdf?.dataUrl) messages = [{ role: "system", content: "Follow the attached PDF. It holds the full request." }, { role: "user", content: pr.controlText, multimodals: [{ type: "image", base64: pr.pdf.dataUrl }] }]; } catch { /* 텍스트로 */ } }
