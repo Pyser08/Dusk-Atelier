@@ -1,3 +1,14 @@
+## [v2.4.59 · 장기기억 1.4.36 · 캐싱 0.2.3 · aibuild 0.1.14] 12-17 신고 #228·#232~#237·#239
+- #228/#239 homegridcss 애드온 위젯 overscroll-behavior:contain 제거(크로미움 휠로 재현·확인, 터치·Firefox 미확인).
+- #232 boxplace END_LINE: 한 줄 꾸밈 정규식이면 글 끝(봇 실제 정규식 없음, 짐작 패턴).
+- #233 cold 판정에 coldSame, #237 hook 요청은 plugin 판정(NOT_BREAK, 루네 설명).
+- #234 providerusage attemptIndex=재시도 번호, 첫 시도 시각 기준.
+- #236 personabuilder freshStart·새로 만들기 버튼(화면 미확인). #237 bodysnap okSnap.
+- 남은 일: [ ] #237 캐시 96→3%(유미 쪽 값, 원인 불명) [ ] #238 오토스크롤 버튼 건의 [ ] '서버 쪽' 판정 50/146건 — 키 회전 구분 안 함(사용자: 무시)
+
+## [v2.4.59 · 장기기억 1.4.35 · 캐싱 0.2.2] 12-17 이펙트 진짜 원인: 리스 전역 DOMPurify 훅이 class마다 x-risu- 앞붙임
+- RisuAI src/ts/parser/parser.svelte.ts uponSanitizeAttribute → 플러그인 setInnerHTML에도 적용. cachefx risuCss()로 선택자를 :is(.a,.x-risu-a)로. 다른 Dusk setInnerHTML+class 코드도 같은 함정 주의.
+
 ## [v2.4.58 · 장기기억 1.4.34 · 캐싱 0.2.1] 12-17 이펙트가 글씨만 왼쪽 위에(사용자 Android 실기기)
 - head에 따로 넣던 <style>이 실기기에서 안 먹었다(원인 미확정 — 데스크톱 크롬·DOMPurify 3.4.17에선 됨). 이제 묶음 div에 위치를 setStyleAttribute로 직접, CSS는 묶음 안 <i hidden></i> 뒤 <style>로(맨 앞 <style>은 DOMPurify가 지움). 안전 DOM+DOMPurify 모의로 확인. 실기기 재확인 필요.
 
