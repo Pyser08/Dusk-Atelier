@@ -1,3 +1,9 @@
+## [UI 리뉴얼] 브랜치 feat/ui-renewal (worktree Dusk-Atelier-ui) — 버그 수정은 다른 브랜치에서, 여기는 리뉴얼만
+- 계획서: HandOff/UI-RENEWAL-PLAN.md (React, Shadow DOM 격리, ui-kit 본체·Studio 공용, 디자인 완전 새로).
+- 0단계 끝(12-17): `node tools/ui-snapshot.mjs` → HandOff/ui-baseline. 화면 32·칸 297, 소스 470칸 대조(source-fields.txt), 팝업 창은 4단계에서 찍음.
+- [ ] 1단계: 토큰·부품 세트·부품 보기 화면.
+- 사용자는 React 등 모름 → 쉽게 설명. 이름은 리뉴얼하면서 정하고, 자주 찾는 기능도 천천히.
+
 ## [v2.4.62 · 장기기억 1.4.39 외] 12-17 #248·#251 리스바드 메모리 칸, #252 검열 대체 모델
 - api.bardWiki 있으면 __duskNoMemorySlot: wikiRisuMode(memory→submodel), runai mode0도. 실기기 확인 없음.
 - runAI: settings.censorFallback({mode,staticModel})이면 refusalText·blockedError 때 한 번 더(__duskCensorFallbackNote 30분 1회 알림). 리수폿 Writer(llm-client)·erosync에는 아직 없음.
