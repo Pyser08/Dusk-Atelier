@@ -127,13 +127,24 @@ export async function flowSections(ctx, host, { redraw, part = "all" }) {
       return h("label", { class: "rb-mem-field" }, h("span", null, `${STAGE_LABEL[s]}`, h("small", { class: "rb-muted" }, ` (${{ router: "Router", director: "Director", writer: "Writer" }[s]})`)), sel);
     });
     const used = usage.total;
+    const RISU_SLOTS = [["submodel", "보조 모델"], ["model", "메인 모델"], ["otherAx", "기타 보조 작업 모델"], ["translate", "번역 모델"], ["memory", "메모리 모델"], ["emotion", "감정 모델"]];   // merge.js AI_MODES와 같은 칸(모델 ID 직접 입력 뺌)
+    // 신고 #240: '리스 보조 모델'일 때 리스의 다른 모델 칸(메모리·기타 보조 작업·번역·감정·메인)도 여기서 고른다. 고급의 '분석 모델'과 같은 값.
+    const curM = (await M.store.getIndex()).settings?.model ?? {};
+    const curSlot = curM.mode === "memory" && !curM.explicit ? "submodel" : (curM.mode && curM.mode !== "static" ? curM.mode : "submodel");
+    const risuSlot = h("select", { class: "rb-input", "aria-label": "리스 모델 칸", onChange: async (e) => {
+      const v = e.target.value;
+      await M.store.updateIndex((i) => { i.settings.model = { ...(i.settings.model ?? {}), mode: v, ...(v === "memory" ? { explicit: true } : {}) }; if (v !== "memory") delete i.settings.model.explicit; });
+      await apply(); ctx.toast(`리스 ‘${e.target.selectedOptions[0]?.textContent}’로 보내요.`);
+    } }, RISU_SLOTS.map(([v, l]) => h("option", { value: v, selected: v === curSlot }, l)));
     replace(cfgHost,
       segmented([["risuai", "리스 보조 모델"], ["api", "내 API"]], apiOpen ? "api" : "risuai", async (v) => {
         const c = await getCfg(ctx.api), id = c.easy.presetId || c.presets[0]?.id || "";
         apiOpen = v === "api";
         await saveCfg(ctx.api, { ...c, easy: { kind: apiOpen && id ? "api" : "risuai", presetId: apiOpen ? id : "" } }); await apply(); paintModel();
       }, "AI 모델"),
-      !apiOpen ? h("p", { class: "rb-muted" }, "RisuAI 설정의 보조 모델을 그대로 써요. 따로 키를 넣을 필요가 없어요.") : null,
+      !apiOpen ? h("p", { class: "rb-muted" }, "RisuAI 설정의 모델을 그대로 써요. 따로 키를 넣을 필요가 없어요.") : null,
+      !apiOpen ? h("label", { class: "rb-mem-field" }, h("span", null, "리스 모델 칸"), risuSlot) : null,
+      !apiOpen ? h("p", { class: "rb-muted" }, "리스 설정의 어느 모델 칸으로 보낼지 골라요. 루네 모델을 ‘Dusk 설정’으로 두면 루네도 같은 칸을 써요.") : null,
       apiOpen && h("div", { class: "rb-mem-apiform" }, h("label", { class: "rb-mem-field" }, h("span", null, "공급자"), prov), h("label", { class: "rb-mem-field" }, h("span", null, "모델"), model), urlRow, h("label", { class: "rb-mem-field" }, h("span", null, "API 키"), key),
         h("p", { class: "rb-muted" }, "키는 이 기기의 플러그인 저장소에만 두고, 설정 내보내기·백업·공유 코드에는 넣지 않아요."), h("div", { class: "rb-mem-sact" }, useApi, test), out),
       h("details", { class: "rb-mem-man rb-mem-advfold" }, h("summary", null, "고급: 단계별 모델"), h("p", { class: "rb-muted" }, "단계마다 다른 모델을 쓸 수 있어요. 비워 두면 위 설정을 같이 써요."), stageRows,

@@ -2,7 +2,7 @@
 // 제안한 동작을 '적용'·'되돌리기'한다. 리스 데이터는 적용 직전에 다시 읽어 점검 때와 같은 항목인지 확인하고 쓴다(그사이 바뀌었으면 안 씀).
 import { buildSnapshot, doctorMessages, parseDoctor, describeAction, loreApply, regexToggle, fingerprint, redact, DUSK_SETTINGS, RISU_SETTINGS } from "../engine/runedoctor.js";
 import { runAITask } from "../engine/runai.js";
-import { pickForStage } from "./modelhub.js";
+import { pickForDusk } from "./modelhub.js";
 import { logModel, usageIn } from "../engine/gemtail.js";
 // memlog.js를 가져오면 공유 모듈이 되어 옛 본체에서 장기기억이 깨진다 → 전역 기록 통로를 직접 쓴다(장기기억이 없으면 조용히 넘어감)
 const logEvent = (e) => { try { return globalThis.__duskMemLogAll?.instance?.add?.(e) ?? null; } catch { return null; } };
@@ -28,7 +28,7 @@ export function createRuneDoctor(api, { env = () => ({}), log = () => {}, run = 
   let refs = {}, labels = {}, ctxIds = null;
   async function pick() {
     let m = "submodel"; try { const v = await api.pluginStorage?.getItem?.("dusk.rune.model"); if (["submodel", "model", "dusk"].includes(v)) m = v; } catch { /* 기본 */ }
-    return m === "dusk" ? pickForStage(api, "director") : { mode: m, stage: "루네 점검" };
+    return m === "dusk" ? pickForDusk(api, "director") : { mode: m, stage: "루네 점검" };
   }
   // ── 모으기(볼 수 있는 만큼 넓게, 실패한 칸은 빼고 계속) ──
   async function collect({ focus = "general" } = {}) {
