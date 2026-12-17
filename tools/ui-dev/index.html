@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dusk UI 개발</title>
+<style>body{margin:0;background:#111}</style></head>
+<body>
+<script src="/out/app.js"></script>
+<script>
+  // 가짜 리스 위에 진짜 Dusk. 개발자 모드 켜고 '부품 보기'로. ?tab=memory 처럼 다른 화면도.
+  const tab = new URLSearchParams(location.search).get("tab") || "uikit";
+  window.bootApp({ "rbm:seenVersion:v1": "9.9.9", "rbm:ui:v1": JSON.stringify({ promptIntroDone: true, tourDone: true, tourVer: 99, onboardDone: true, uiMode: "advanced", devMode: true, experimental: true }) },
+    { memory: true, story: true, mods: true, cards: true, host: true }).then(() => setTimeout(() => __app.ctx.go(tab), 300));
+  // 파일을 고치면 다시 묶고 화면을 새로 고친다
+  new EventSource("/esbuild").addEventListener("change", () => location.reload());
+</script>
+</body></html>
