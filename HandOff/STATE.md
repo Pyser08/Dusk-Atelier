@@ -3,6 +3,7 @@
 - engine/keepalive.js(순수: 설정 every 1~55·idle 5~240 기본 4·30, nextAction, patchBody, usageFromMeta, judgePing, 핑 본문 길이 기록 dropPingLogs, keepAliveLine) · data/keepalive.js createKeepAlive(타이머·인터셉터·aiTask '캐시 유지').
 - 기본 경로: onSent 때 body 인터셉터를 걸고 본 요청 본문(내 말 needle·MARKER, 없으면 15초 안 gemini_base_stream)을 한 장 잡음 → 핑은 runLLMModel(model, allowPlugins)로 표시 글만 보내고 인터셉터가 잡아 둔 본문(maxOutputTokens만 10)으로 바꿈 → meta_gemini 사용량으로 판정. 못 바꾸면 표시 글만 나가고 noswap으로 멈춤.
 - 프로바이더 경로(gemtail viaPlugin): memoryinject keepFinal로 맨 뒤 훅 결과를 받아 그대로 다시 보냄. 출력 제한은 'dusk-keepalive' 채널 알림을 프로바이더가 따를 때만(docs/interop/provider-usage.md 부록). 판정은 pickUsage.
+- OOM: 잡아 둔 본 요청 본문·최종 메시지는 켜져 있을 때만, 하나만 들고 멈추거나 끄면 바로 놓음(PDF 턴이면 본문이 몇 MB). 최종 메시지는 프로바이더 경로일 때만.
 - 멈춤: idle·다른 채팅·첫 핑 캐시 안 맞음(입력 50% 미만)·실패·생성 중지. 생성 중이면 30초 뒤 다시. 다음 본 요청이 오면 다시 시작. engine/gemtail withDuskSent가 핑 요청 기록을 뺌(⚡ 상자에 안 섞이게).
 - 붙인 곳: data/cachekit.js createGemTail 감싸기(KIT_API 1 그대로, 선택 멤버 keepAlive·setKeepAlive·noteFinal). 설정 idx.settings.inject.keepAlive {on,every,idle} — 저장 형식 새 키 하나(기본 꺼짐).
 - UI: guidesui keepAliveRow(스위치 + 분 칸 2개 + 상태 줄) → 장기 기억 홈 기억 옵션, 홈 캐시·PDF 상자(cacherows).

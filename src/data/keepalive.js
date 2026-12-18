@@ -18,7 +18,9 @@ export function createKeepAlive(api, { now = () => Date.now(), timers = globalTh
   let cfg = keepAliveCfg(null), key = "", lastMainAt = 0, lastPingAt = 0, stopWhy = "", timer = null, main = null, arm = null, final = null, ping = null, hook = null, hooking = null, retired = false, seq = 0;
   const stats = { n: 0, hit: 0, miss: 0, unknown: 0, fail: 0, last: null };
   const clear = () => { if (timer) timers.clearTimeout(timer); timer = null; };
-  const stop = (why) => { stopWhy = why; clear(); if (why) log(`캐시 유지 ${keepAliveWhy(why)}`); };
+  // 12-18 OOM: 잡아 둔 본문(PDF·그림이 든 턴이면 몇 MB)과 최종 메시지는 핑에만 쓴다 → 멈추거나 끄면 바로 놓는다
+  const drop = () => { main = null; final = null; arm = null; };
+  const stop = (why) => { stopWhy = why; clear(); drop(); if (why) log(`캐시 유지 ${keepAliveWhy(why)}`); };
   function schedule() {
     clear(); if (retired) return;
     const a = nextAction({ lastMainAt, lastPingAt, stopWhy }, cfg, now());
@@ -82,13 +84,13 @@ export function createKeepAlive(api, { now = () => Date.now(), timers = globalTh
     schedule();
   }
   return {
-    setCfg(raw) { const was = cfg.on; cfg = keepAliveCfg(raw); if (!cfg.on) { clear(); if (was) unhook().catch(() => {}); } else if (!was) stopWhy = ""; },   // 켠 뒤 다음 실제 메시지부터 잰다(그 본문을 잡아야 하니)
+    setCfg(raw) { const was = cfg.on; cfg = keepAliveCfg(raw); if (!cfg.on) { clear(); drop(); if (was) unhook().catch(() => {}); } else if (!was) stopWhy = ""; },   // 켠 뒤 다음 실제 메시지부터 잰다(그 본문을 잡아야 하니)
     // 본 요청이 나갔다(gemtail onSent): 새로 세고, 이번 본문을 잡을 준비
-    noteSent({ key: k, sentAt, needle } = {}) { if (!k) return; key = k; lastMainAt = sentAt || now(); stopWhy = ""; if (cfg.on) { arm = { at: lastMainAt, needle: String(needle ?? "") }; ensureHook().catch(() => {}); } schedule(); },
+    noteSent({ key: k, sentAt, needle } = {}) { if (!k) return; key = k; lastMainAt = sentAt || now(); stopWhy = ""; if (cfg.on) { main = null; arm = { at: lastMainAt, needle: String(needle ?? "") }; ensureHook().catch(() => {}); } schedule(); },
     // 맨 뒤 훅까지 거친 최종 메시지(프로바이더 경로에서 그대로 다시 보낸다)
-    noteFinal(messages) { if (Array.isArray(messages)) final = messages; },
+    noteFinal(messages) { if (cfg.on && Array.isArray(messages) && viaPlugin(key)) final = messages; },   // 꺼져 있거나 기본 경로면 붙잡지 않는다(OOM)
     status: () => ({ on: cfg.on, every: cfg.every, idle: cfg.idle, stopWhy, why: keepAliveWhy(stopWhy), nextAt: cfg.on && !stopWhy && lastMainAt ? (nextAction({ lastMainAt, lastPingAt, stopWhy }, cfg, now()).at ?? null) : null, route: key ? (viaPlugin(key) ? "plugin" : "native") : "", ...stats, last: stats.last ? { ...stats.last } : null }),
-    retire() { retired = true; clear(); unhook().catch(() => {}); },
+    retire() { retired = true; clear(); drop(); unhook().catch(() => {}); },
     _intercept: intercept, _fire: fire
   };
 }

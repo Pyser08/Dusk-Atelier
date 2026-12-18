@@ -129,3 +129,13 @@ test("화면 한 줄", () => {
   assert.match(keepAliveLine({ on: true, route: "plugin" }), /프로바이더/);
   assert.ok(pingTag("a").startsWith("[Dusk keepalive"));
 });
+test("OOM: 꺼져 있으면 최종 메시지를 붙잡지 않고, 멈추면 잡아 둔 것을 놓는다", async () => {
+  globalThis.__duskProviderUsage = [];
+  const r = rig({ plugin: true }); const big = [{ role: "user", content: "x".repeat(1000) }];
+  r.ka.noteSent({ key: r.key, sentAt: r.now() }); r.ka.noteFinal(big);   // 꺼져 있음 → 안 잡음
+  r.ka.setCfg({ on: true, every: 4 }); r.ka.noteSent({ key: r.key, sentAt: r.now() });
+  await r.advance(4 * MIN); assert.equal(runs(r.calls).length, 0); assert.equal(r.ka.status().stopWhy, "nobody");
+  r.ka.noteSent({ key: r.key, sentAt: r.now() }); r.ka.noteFinal(big); r.ka.setCfg({ on: false }); r.ka.setCfg({ on: true, every: 4 });   // 끄면 놓는다
+  await r.advance(4 * MIN); assert.equal(runs(r.calls).length, 0, "끈 사이 놓은 메시지로 보내지 않음");
+  r.ka.retire(); globalThis.__duskProviderUsage = [];
+});
