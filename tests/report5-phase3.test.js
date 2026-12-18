@@ -41,8 +41,7 @@ test("썸네일: 화면 위 방식은 본문 표시가 사진을 기다리지 �
   const out = await Promise.race([n.link("미나가 웃었다."), wait(1500).then(() => "늦음")]);
   assert.match(out, /data-pid="d1"/); assert.equal(imgs(), 0); n.overlay.stop();
 });
-test("썸네일: 펼침 방식은 예전처럼 사진을 준비한 뒤 붙인다", async () => {
-  const { n, go, imgs } = links({ overlay: false }); let done = false;
-  const p = n.link("미나가 웃었다.").then((x) => { done = true; return x; });
-  await wait(1400); assert.equal(imgs(), 1); assert.equal(done, false); go(); assert.match(await p, /x-dusk="pc"/);
+test("#283 펼침 방식에선 본문 이름에 링크를 달지 않는다(문단이 끊김)", async () => {
+  const { n } = links({ overlay: false });
+  assert.equal(await n.link("미나가 웃었다."), "미나가 웃었다.");
 });
