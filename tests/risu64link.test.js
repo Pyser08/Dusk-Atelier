@@ -95,7 +95,7 @@ import { r64Active } from "../src/data/risu64link.js";
 import { callWriterModel } from "../src/data/pot/llm-client.js";
 import { setRisuSubPdf } from "../src/data/wikipdf.js";
 import { assumePdf } from "../src/engine/pdfprobe.js";
-test("Risu64가 켜져 있으면 장기기억 PDF를 끄고 글로 보낸다", async () => {
+test("12-18 장기기억 PDF를 켜면 Risu64가 켜져 있어도 PDF로 보낸다(사용자 결정)", async () => {
   assumePdf(true);
   _resetR64(); setRisuSubPdf(true);
   const prompt = "지침\n<<<RISUPOT_REFERENCE_DATA_START>>>\n" + "참고 글 ".repeat(400) + "\n<<<RISUPOT_REFERENCE_DATA_END>>>\n끝";
@@ -109,7 +109,7 @@ test("Risu64가 켜져 있으면 장기기억 PDF를 끄고 글로 보낸다", a
   try {
     await new Promise((r) => setTimeout(r, 30)); assert.equal(await r64Active(api), true);
     await callWriterModel(api, null, { provider: "risuai" }, prompt, { stageLabel: "Writer" });
-    assert.ok(!sent.at(-1).some((m) => m.multimodals?.length), "Risu64가 켜져 있으면 PDF 없이 글로");
+    assert.ok(sent.at(-1).some((m) => m.multimodals?.length), "Risu64가 켜져 있어도 PDF");
   } finally { stop(); setRisuSubPdf(false); _resetR64(); }
 });
 

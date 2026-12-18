@@ -1,3 +1,4 @@
+globalThis.__duskPdfGate = true;   // 12-18 예전 판정(모델·연결 확인) 시험. 실제 동작은 켜면 늘 PDF(report-275-pdf.test.js)
 import test from "node:test";
 import assert from "node:assert/strict";
 import { isGem3, planWhole, applyWhole, buildTextPdf, toBase64, serialize, PDF_MARK, GUIDE, wholeWhy } from "../src/engine/gempdf.js";

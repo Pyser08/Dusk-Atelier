@@ -33,7 +33,7 @@ export function importanceOf(records, nowAt) {
 }
 
 // mode: "affinity"(기본, 호감도) | "romance"(2.2.6 이성적 감정: 거리=그 인물이 {{user}}에게 느끼는 이성적 호감, 선=인물끼리의 끌림·애인)
-export function buildRelMap(folder, { max = RM.MAX_NODES, mode = "affinity" } = {}) {
+export function buildRelMap(folder, { max = RM.MAX_NODES, mode = "affinity", ignore = [] } = {}) {
   // addon-rebuild: 위키에서 대표 이름을 고친 인물(장기기억 이름이 그 문서의 별칭)은 관계도에 위키 대표 이름으로 보인다. 계산·연결은 원래 이름(id)으로.
   const wikiDocs = Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character");
   const shownName = (n) => { const kk = key(n); const d = wikiDocs.filter((x) => key(x.title) === kk || (x.aliases ?? []).some((a) => key(a) === kk)); return d.length === 1 ? String(d[0].title) : n; };
@@ -42,7 +42,8 @@ export function buildRelMap(folder, { max = RM.MAX_NODES, mode = "affinity" } = 
   const uk = key(USER);
   // 1) 후보 이름: 기록 있는 인물 · 관계 선 양끝 · {{user}}와 감정이 오간 인물 (counterparts는 인물 수 × 장면 수만큼 돌아서 쓰지 않는다)
   const names = new Map();
-  const add = (n) => { const k = key(n); if (k && k !== uk && !names.has(k)) names.set(k, String(n)); };
+  const ign = new Set((ignore ?? []).map(key).filter(Boolean));   // 12-18 신고 #275: 기록하지 않을 이름은 그리지 않는다
+  const add = (n) => { const k = key(n); if (k && k !== uk && !ign.has(k) && !names.has(k)) names.set(k, String(n)); };
   const peopleByKey = {};
   for (const [pk, p] of Object.entries(folder?.people ?? {})) {
     if (!p) continue;

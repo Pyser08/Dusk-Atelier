@@ -2,9 +2,8 @@ import { trackAi, justStopped, stopError, aiTask, describeAi, activeTasks } from
 import { noteAux, auxTok, msgsText } from "./auxlog.js";
 import { extractRunAIText } from './airesponse.js';
 import { applyUserPrompts } from './customprompt.js';
-import { r64Messages, r64Active } from '../data/risu64link.js';
+import { r64Messages } from '../data/risu64link.js';
 import { preparePdfReference } from './pot/pdf-reference.js';
-import { pdfArrives } from './pdfprobe.js';
 import { refusalText, blockedError } from './refusal.js';
 // 12-18 신고 #264: 자동 기록·압축·위키·놓친 턴 채우기가 응답 직후 한꺼번에 보조 모델을 불러 429가 났다 → 보조 호출은 동시에 2개까지, 출발 간격 1.2초
 // (메인 모델 호출은 그대로). 코어·애드온이 같은 줄을 쓰게 globalThis에 둔다
@@ -125,7 +124,8 @@ async function runAIInner(api, messages, pick, signal) {
   const mode0 = pick?.mode === "memory" && globalThis.__duskNoMemorySlot ? "submodel" : pick?.mode;   // 12-17 #248·#251 리스바드   // 12-17: 메모리 모델 기본값도 그대로. 키 오류면 아래에서 보조 모델로 한 번 더
   // 12-06 장기기억 PDF(보조 모델): pick.pdf면 리스 보조 모델 경로에서 지침까지 통째로 PDF 한 장으로(위키 기록과 같은 full 방식). 만들기 실패면 텍스트 그대로
   // 12-12 PDF가 실제로 전달되는 연결인지 먼저 본다(첨부를 버리는 프로바이더면 자료 없이 지어낸 답이 왔다)
-  if (pick?.pdf === true && !(await r64Active(api)) && await pdfArrives(api, { mode: mode0 && mode0 !== "static" ? mode0 : "submodel", staticModel: pick?.mode === "static" ? pick.staticModel ?? "" : "" })) { try { const pr = preparePdfReference(pdfText(messages), { receiveContextAsPdf: false, pdfMode: "full" }); if (pr?.pdf?.dataUrl) messages = [{ role: "system", content: "Follow the attached PDF. It holds the full request." }, { role: "user", content: pr.controlText, multimodals: [{ type: "image", base64: pr.pdf.dataUrl }] }]; } catch { /* 텍스트로 */ } }
+  if (pick?.pdf === true) {   // 12-18 사용자 결정: 켜면 Risu64·전달 확인과 상관없이 늘 PDF
+    try { const pr = preparePdfReference(pdfText(messages), { receiveContextAsPdf: false, pdfMode: "full" }); if (pr?.pdf?.dataUrl) messages = [{ role: "system", content: "Follow the attached PDF. It holds the full request." }, { role: "user", content: pr.controlText, multimodals: [{ type: "image", base64: pr.pdf.dataUrl }] }]; } catch { /* 텍스트로 */ } }
   const opts = { messages, mode: mode0 && mode0 !== "static" ? mode0 : "submodel", allowPlugins: true };
   if (pick?.mode === "static" && pick.staticModel) opts.staticModel = pick.staticModel;
 
