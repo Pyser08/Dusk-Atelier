@@ -71,6 +71,9 @@ export function createAiStopButton(api, { getCtx = () => null, delayMs = 400, do
     } catch { host = null; } finally { hostBusy = false; }
   };
   const hideHost = async () => { const b = host; host = null; if (b) await removeWith(b, hostOffs); };   // 신고 #31: click을 떼고 지운다
+  // 12-18 신고 #266: 시작 직후(Dusk 창을 열기 전)엔 화면 설정이 아직 없어 '막대 숨기기'를 모르고 띄웠다 → 저장소에서 한 번 읽는다
+  let floatPref, prefP = null;
+  const readPref = () => (prefP ??= (async () => { try { const raw = await api.pluginStorage?.getItem?.("rbm:ui:v1"); const v = typeof raw === "string" ? JSON.parse(raw) : raw; floatPref = v?.aiStopFloat === false ? false : null; } catch { floatPref = null; } })());
   function sync() {
     const n = activeCount();
     if (!n) {
@@ -81,7 +84,7 @@ export function createAiStopButton(api, { getCtx = () => null, delayMs = 400, do
       return;
     }
     if (windowOpen()) { showWin(); hideHost(); }
-    else { hideWin(); if (getCtx()?.prefs?.ui?.aiStopFloat === false) hideHost(); else showHost(); }   // 신고 #208: 리스 화면에 뜨는 막대를 끌 수 있게
+    else { hideWin(); if ((getCtx()?.prefs?.ui?.aiStopFloat ?? floatPref) === false) hideHost(); else if (floatPref === undefined && getCtx()?.prefs?.ui == null) { readPref().then(sync); } else showHost(); }   // 신고 #208: 리스 화면에 뜨는 막대를 끌 수 있게 · 12-18 #266: 설정을 아직 안 읽었으면 저장소에서 먼저 읽는다
   }
   const off = onAiChange(() => {
     const n = activeCount();

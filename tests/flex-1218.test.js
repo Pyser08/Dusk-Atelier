@@ -40,3 +40,9 @@ test("#264 보조 호출 줄: 동시에 2개까지, 출발 간격을 둔다", as
   await Promise.all([job(), job(), job(), job()]);
   assert.equal(peak <= 2, true); for (let i = 1; i < starts.length; i++) assert.ok(starts[i] - starts[i - 1] >= 100, JSON.stringify(starts));
 });
+
+import { applyEmo } from "../src/engine/memoryemo.js";
+test("#256 자기 자신을 향한 감정은 기록하지 않는다", () => {
+  const f = {}; applyEmo(f, [{ from: "{{user}}", to: "{{user}}", t: { affection: 3 } }, { from: "리나", to: "{{user}}", t: { affection: 3 } }], { turn: 1 });
+  assert.deepEqual(Object.keys(f.emo).map((k) => k.split(">")[0] === k.split(">")[1]), [false]);
+});
