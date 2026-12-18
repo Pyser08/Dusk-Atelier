@@ -11,6 +11,12 @@ import { quickValues, quickRowDefs, outLenText, setDice } from "../../../ui/quic
 import { openFab, openOutLen } from "../../../ui/quickset.js";
 import { openDiceDetail, LEVEL_LABEL } from "../../../ui/dicedetail.js";
 import { loadDiceLevel } from "../../../data/fairplay.js";
+import { STATE, ADDON_CHIP, ADDON_SHORT, CUSTOM_NOTE, importAddonFile, confirmRemoveOfficial, confirmRemoveCustom, exportCustomAddon, addonOpenTarget } from "../../../ui/screens/addonsui.js";
+import { openAddonMaker } from "../../../ui/screens/addonmaker.js";
+import { rowState, groupByCategory } from "../../../engine/addons.js";
+import { cacheConsentCard } from "../../../ui/screens/cacheconsent.js";
+import { discoverCard } from "../../../ui/discovercard.js";
+import { simpleNotice } from "../../../ui/screens/home.js";
 
 export function renderHome2(ctx) {
   const host = document.createElement("div");
@@ -22,6 +28,14 @@ export function renderHome2(ctx) {
     manageLive: TABS.some((t) => t.section === "manage" && !t.mobileOnly && !tabHidden(t, ctx.prefs.ui)),
     provider: !!(ctx.provider && ctx.prefs.ui?.experimental),
     cache: (ctx.ext?.list?.("data", "home.cache") ?? []).map((f) => { try { return f(ctx); } catch { return null; } }).find(Boolean) ?? null,
+    addons: ctx.addons ? { STATE, CHIP: ADDON_CHIP, SHORT: ADDON_SHORT, CUSTOM_NOTE, rowState, groupByCategory, importFile: importAddonFile, confirmRemoveOfficial, confirmRemoveCustom, exportCustom: exportCustomAddon, openTarget: addonOpenTarget, openMaker: openAddonMaker } : null,
+    // 안내 카드: 옛 카드를 만들어 글·버튼을 읽는다(한 번에 하나만, 옛 홈과 같은 순서). onChange면 다시 고른다
+    notices: async (redraw) => {
+      const showSimple = !ctx.prefs.advanced && ctx.prefs.ui?.tourDone && !ctx.prefs.ui?.simpleNoticeDone;
+      const top = showSimple ? simpleNotice(ctx, redraw) : await cacheConsentCard(ctx, redraw).catch(() => null);
+      const disc = await discoverCard(ctx, { onChange: redraw }).catch(() => null);
+      return { top, disc };
+    },
     quick: {
       defs: quickRowDefs(ctx), values: () => quickValues(ctx), diceLevel: () => loadDiceLevel(ctx.api).catch(() => "normal"),
       addonRows: () => (ctx.ext?.list?.("data", "home.quick") ?? []).flatMap((f) => { try { return f(ctx) ?? []; } catch { return []; } }),

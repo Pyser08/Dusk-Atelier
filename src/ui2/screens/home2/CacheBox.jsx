@@ -7,14 +7,13 @@ import { Button, Skeleton, Switch, cn, toast } from "../../../../ui-kit/index.js
 function Line({ t, on, onChange, children, big }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className={cn("flex items-start gap-3 px-4 py-3", big && "py-4")}>
+    <div className={cn("px-4 py-3", big && "py-4")}><div className="flex items-start gap-3">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="min-w-0 flex-1 text-left">
         <b className={cn("block font-semibold", big ? "text-[15px]" : "text-sm")}>{t[0]}</b>
         <span className={cn("block text-xs text-sub", !open && "line-clamp-2")}>{t[1]}</span>
-        {children}
       </button>
       <Switch checked={!!on} onCheckedChange={onChange} aria-label={t[0]} className="mt-0.5" />
-    </div>
+    </div>{children}</div>
   );
 }
 const Box = ({ children, className }) => <div className={cn("dk-glass dk-depth divide-y divide-line overflow-hidden rounded-xl border border-line", className)}>{children}</div>;
@@ -54,7 +53,7 @@ export function CacheBox({ api }) {
         {s.has.box || s.has.fx ? <div className="flex flex-col gap-1.5"><Label icon={<Sparkles />}>보이기</Label><Box>
           {s.has.box ? <Line t={T.box} on={s.box} onChange={(v) => flip("box", v)} /> : null}
           {s.has.fx ? <Line t={T.fx} on={s.fx} onChange={(v) => flip("fx", v)}>
-            <span className="mt-2 block"><Button size="sm" variant="secondary" onClick={(e) => { e.stopPropagation(); api.fxTest(); }}>미리 보기</Button></span>
+            <span className="mt-2 block"><Button size="sm" variant="secondary" onClick={() => api.fxTest()}>미리 보기</Button></span>
           </Line> : null}
         </Box></div> : null}
         <div className="flex flex-col gap-1.5"><Label icon={<FileText />}>PDF</Label><Box>

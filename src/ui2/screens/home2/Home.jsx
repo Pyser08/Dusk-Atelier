@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { Brain, Bug, ChevronRight, CircleAlert, CircleHelp, Database, History, Layers, Network, Send, Upload, Users, Wrench } from "lucide-react";
 import { QuickSettings } from "./QuickSettings.jsx";
 import { CacheBox } from "./CacheBox.jsx";
+import { DomCard } from "./DomCard.jsx";
+import { AddonBox } from "./AddonBox.jsx";
 import { Badge, Button, Card, EmptyState, NumberTicker, Skeleton, Switch, cn, useStagger, CoverFlow, BorderBeam } from "../../../../ui-kit/index.js";
 
 const TONE = { on: "ok", prep: "accent", off: "neutral", err: "bad" };
@@ -40,6 +42,9 @@ export function Home({ ctx, act }) {
   const [d, setD] = useState(null), [allOn, setAllOn] = useState(null);
   const load = () => act.data().then((x) => { setD(x); setAllOn(x.globalOn); });
   useEffect(() => { load(); }, []);
+  const [cards, setCards] = useState({});   // 안내 카드(옛 카드 요소)
+  const loadCards = () => act.notices(() => loadCards()).then(setCards).catch(() => setCards({}));
+  useEffect(() => { loadCards(); }, []);   // eslint-disable-line
   const box = useRef(null);
   useStagger(box, []);                       // 처음 열 때 차례로
   useStagger(box, [!!d], { step: 30, max: 12, kf: [{ opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1 }] });   // 정보가 채워질 때 숫자·목록
@@ -76,6 +81,8 @@ export function Home({ ctx, act }) {
         </Card>
       </header>
 
+      {cards.top ? <DomCard key={cards.top.id + (cards.top.textContent.length)} el={cards.top} /> : null}
+
       {/* 바로가기 */}
       <CoverFlow data-enter="" items={[
         { id: "rb-home-import", icon: <Upload />, title: "가져오기", desc: "봇·모듈·파일 가져오기", onClick: () => ctx.legacy.open() },
@@ -84,6 +91,8 @@ export function Home({ ctx, act }) {
         { id: "rb-home-work", icon: <Wrench />, title: "작업실", desc: "프로바이더·AI 봇 제작·도구", onClick: () => ctx.go("work-home") },
         { id: "rb-home-bug", icon: <Bug />, title: "버그 신고 · 기능 건의", desc: "문제나 바라는 기능을 바로 알려 주세요 · 보낼 내용은 먼저 보여 드려요", onClick: () => act.bug() },
       ]} start={1} />
+
+      {cards.disc ? <DomCard key={cards.disc.dataset.discover} el={cards.disc} /> : null}
 
       {/* 숫자(열린 채팅이 있을 때만) */}
       {d?.nums ? (
@@ -122,6 +131,8 @@ export function Home({ ctx, act }) {
       </div>
       <aside aria-label="빠른 설정 칸" className="@4xl:sticky @4xl:top-4 @4xl:max-h-[calc(100vh-2rem)] @4xl:overflow-y-auto @4xl:pb-2 [scrollbar-width:thin]" data-enter=""><div className="flex flex-col gap-8"><QuickSettings ctx={ctx} q={act.quick} />{act.cache ? <CacheBox api={act.cache} /> : null}</div></aside>
       </div>
+
+      {act.addons ? <div className="mt-10"><AddonBox ctx={ctx} x={act.addons} /></div> : null}
 
       {/* 발 */}
       <footer className="mt-6 flex flex-wrap justify-center gap-2" data-enter="">

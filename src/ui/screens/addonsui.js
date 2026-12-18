@@ -7,8 +7,32 @@ import { rowState, groupByCategory, ADDON_ACCEPT } from "../../engine/addons.js"
 import { openAddonMaker, confirmCustomImport } from "./addonmaker.js";
 import { TABS } from "../tabs.js";
 
-const STATE = { available: "받을 수 있어요", update: "새 버전이 있어요", installed: "켜져 있어요", off: "꺼져 있어요", "needs-core": "Dusk를 먼저 업데이트해야 해요", retired: "개발이 중단돼 새로 받을 수 없어요" };
+export const STATE = { available: "받을 수 있어요", update: "새 버전이 있어요", installed: "켜져 있어요", off: "꺼져 있어요", "needs-core": "Dusk를 먼저 업데이트해야 해요", retired: "개발이 중단돼 새로 받을 수 없어요" };
+export const ADDON_CHIP = { available: "new", update: "upd", installed: "on", off: "off", "needs-core": "warn", retired: "off" };
+export const ADDON_SHORT = { available: "받기 전", update: "새 버전", installed: "켜짐", off: "꺼짐", "needs-core": "코어 업데이트 필요", retired: "개발 중단" };
 export const CUSTOM_NOTE = "직접 만들거나 받은 애드온이에요. 만든 애드온은 자유롭게 공유할 수 있어요. 괜찮은 기능은 Dusk 개발자가 제작자에게 공식 기능으로 넣고 싶다고 요청할 수도 있어요.";
+
+// 12-18 새 홈 애드온 상자도 같은 창·같은 확인으로 부른다
+export async function importAddonFile(ctx) {
+  const [f] = await pickFiles({ accept: ADDON_ACCEPT });   // .dka(기본)·.js·.mjs
+  if (!f) return null;
+  const meta = await confirmCustomImport(ctx, await f.text());
+  if (meta) ctx.toast(`‘${meta.name}’ v${meta.version}을(를) 불러왔어요`);
+  return meta;
+}
+export async function confirmRemoveOfficial(ctx, a) {
+  return a.id !== "memory" || await confirmDialog(ctx.win, { title: "장기기억 애드온 지우기", body: "캐싱도 장기기억으로 돌아가서 같이 꺼져요. 캐싱만 쓰려면 지우지 말고 홈에서 ‘장기 기억’ 스위치만 꺼 주세요. 저장된 기억은 남아요.", ok: "지우기", danger: true });
+}
+export async function confirmRemoveCustom(ctx, a) {
+  return confirmDialog(ctx.win, { title: `‘${a.name}’ 지우기`, body: "이 애드온 코드를 지워요. 애드온이 저장해 둔 값은 남아요.", ok: "지우기", danger: true });
+}
+export async function exportCustomAddon(ctx, a) { const { name, code } = await ctx.addons.exportCustom(a.id); download(name, code, "text/javascript"); ctx.toast("파일로 내보냈어요"); }
+export function addonOpenTarget(ctx, id, custom) {
+  const pg = ctx.addons.page?.(id, custom);
+  if (pg) return { label: "열기", run: () => pg.open() };
+  const tab = custom ? null : TABS.find((t) => t.addon === id);
+  return tab ? { label: "열기", title: `‘${tab.label}’ 탭으로`, run: () => ctx.go(tab.id) } : null;
+}
 
 export function addonBox(ctx) {
   const A = ctx.addons;
@@ -49,8 +73,10 @@ export function addonBox(ctx) {
   }
 
   // 2.1.5 박스형: 애드온 하나 = 작은 카드(이름·상태 칩·스위치 / 설명 두 줄 / 버전·작동 / 버튼). 긴 목록 대신 격자로 한눈에.
-  const CHIP = { available: "new", update: "upd", installed: "on", off: "off", "needs-core": "warn", retired: "off" };
-  const SHORT = { available: "받기 전", update: "새 버전", installed: "켜짐", off: "꺼짐", "needs-core": "코어 업데이트 필요", retired: "개발 중단" };
+  const CHIP = ADDON_CHIP;
+  const _CHIP = { available: "new", update: "upd", installed: "on", off: "off", "needs-core": "warn", retired: "off" };
+  const SHORT = ADDON_SHORT;
+  const _SHORT = { available: "받기 전", update: "새 버전", installed: "켜짐", off: "꺼짐", "needs-core": "코어 업데이트 필요", retired: "개발 중단" };
   const tile = ({ id, custom, name, desc, chip, chipText, chipTitle, meta, sw, acts, on }) => h("div", { class: ["rb-addon-tile", on && "is-on"], dataset: { addon: id, ...(custom ? { custom: "1" } : {}) } },
     h("div", { class: "rb-addon-tt" }, h("b", { title: name }, name), h("span", { class: "sp" }), sw),
     h("div", { class: "rb-addon-sub" }, chipText ? h("span", { class: `rb-addon-chip c-${chip}`, title: chipTitle ?? chipText }, chipText) : null, meta ? h("small", { class: "rb-addon-meta" }, meta) : null),

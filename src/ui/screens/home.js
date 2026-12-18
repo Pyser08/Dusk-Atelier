@@ -201,7 +201,7 @@ export async function renderHome(ctx) {
 }
 
 // 처음 한 번: 화면이 간단해졌다는 안내(숨은 세부 설정이 어디 있는지). 간단 모드이고, 둘러보기를 마친 사람에게만.
-function simpleNotice(ctx, redraw) {
+export function simpleNotice(ctx, redraw) {
   const done = async () => { try { await ctx.prefs.saveUi({ simpleNoticeDone: true }); } catch { /* 다음에 다시 보임 */ } };
   return h("div", { class: "rb-simple-note", id: "rb-simple-note", role: "note" }, icon("info", 20), h("div", { class: "t" },
     h("b", null, "필요한 것만 먼저 보여 드려요"),
