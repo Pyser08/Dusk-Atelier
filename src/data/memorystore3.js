@@ -17,10 +17,14 @@ const wikiDocs = (w) => Object.keys(w?.documents ?? {}).length;
 // 채팅 기억 폴더(dusk.mem.v3.f.*)만 서버로 보낸다(1.8.3).
 export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = globalThis } = {}) {
   const ps = storage ?? api.pluginStorage;
+  // 12-19 신고 #291: 1MB 가까운 폴더를 쓰는 호출이 끝나지 않자(호스트가 답을 안 줌) 직렬 쓰기 줄 전체가 멈추고, 그걸 기다리던 기억 넣기 훅 때문에 본 요청도 안 나갔다
+  //   → 저장소 호출에 상한을 둔다. 넘기면 실패로 보고(모인 쓰기는 남겨 두어 다음에 다시 쓴다) 줄을 풀어 준다
+  const IO_WAIT = 30000;
+  const timed = (p, what) => { let t = null; const late = new Promise((_, rej) => { t = (timers.setTimeout ?? setTimeout)(() => rej(new Error(`${what}: 저장소가 ${IO_WAIT / 1000}초 동안 답하지 않았어요`)), IO_WAIT); t?.unref?.(); }); return Promise.race([Promise.resolve(p), late]).finally(() => (timers.clearTimeout ?? clearTimeout)(t)); };
   // 웹 리스는 막 켰을 때 'Failed to load plugin storage index'로 읽기가 잠깐 실패할 수 있다. 잠깐 쉬고 두 번 더 읽어 본다.
   const readRetry = async (k) => {
     for (let n = 0; ; n++) {
-      try { return await ps.getItem(k); }
+      try { return await timed(ps.getItem(k), `읽기 ${k}`); }
       catch (e) { if (n >= 2) throw e; await new Promise((r) => setTimeout(r, n ? 1200 : 400)); }
     }
   };
@@ -35,7 +39,8 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
     const hit = raws.get(k);
     if (hit && Date.now() - hit.t < (hit.done ? RAW_TTL : RAW_HANG)) return hit.p;
     const ent = { t: Date.now(), done: false, p: null };
-    ent.p = readRetry(k).then((r) => { ent.done = true; ent.t = Date.now(); if (typeof r !== "string" && raws.get(k) === ent) raws.delete(k); return r; }, (e) => { if (raws.get(k) === ent) raws.delete(k); throw e; });
+    // 12-19 OOM: 다 읽은 원문(폴더는 수 MB)을 TTL 뒤에도 붙잡지 않게 TTL이 지나면 놓는다
+    ent.p = readRetry(k).then((r) => { ent.done = true; ent.t = Date.now(); if (typeof r !== "string" && raws.get(k) === ent) raws.delete(k); else { const d = (timers.setTimeout ?? setTimeout)(() => { if (raws.get(k) === ent) raws.delete(k); }, RAW_TTL + 50); d?.unref?.(); } return r; }, (e) => { if (raws.get(k) === ent) raws.delete(k); throw e; });
     raws.delete(k); raws.set(k, ent);
     while (raws.size > RAW_MAX) raws.delete(raws.keys().next().value);
     return ent.p;
@@ -48,7 +53,7 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
     const raw = await rawGet(k), hit = parsed.get(k);
     if (hit && hit.raw === raw) return hit.v;
     const v = parse(raw); parsed.delete(k); if (typeof raw === "string") parsed.set(k, { raw, v });
-    while (parsed.size > RAW_MAX) parsed.delete(parsed.keys().next().value);
+    while (parsed.size > 2) parsed.delete(parsed.keys().next().value);   // 12-19 OOM: 해석한 폴더 사본은 둘까지
     return v;
   };
   // 점검 보고(#83) 2-1: 한 턴에 여러 기능이 각자 updateFolder를 불러 폴더(수 MB)와 인덱스를 통째로 8번씩 썼다.
@@ -88,7 +93,7 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
     const body = JSON.stringify(v);
     const sized = (why) => Object.assign(new Error(`${why} — ${k} 약 ${sizeMB(body)}MB`), { key: k, bytes: body.length * 2 });
     try {
-      let r; try { r = await ps.setItem(k, body); } catch (e) { throw sized(`저장소에 쓰지 못했어요: ${e?.message ?? e}`); }
+      let r; try { r = await timed(ps.setItem(k, body), "쓰기"); } catch (e) { throw sized(`저장소에 쓰지 못했어요: ${e?.message ?? e}`); }
       if (r === false) throw sized("저장소에 쓰지 못했어요(용량 부족 또는 권한)");
       return r;
     } finally { raws.delete(k); }

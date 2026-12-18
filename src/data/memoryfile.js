@@ -108,7 +108,10 @@ export async function applyMemoryFile(api, store, d, { erosync = true, target = 
       for (const k of Object.keys(cur)) delete cur[k];
       Object.assign(cur, JSON.parse(JSON.stringify(f)), { v, chaId: String(to.chaId), chatId: String(to.chatId) });
       cur.wiki ??= null;
-      if (place) { if (place.chatIndex != null) cur.chatIndex = place.chatIndex; if (place.chatName) cur.chatName = place.chatName; if (place.botName) cur.botName = place.botName; if (cur.wiki?.scope) cur.wiki.scope = { ...cur.wiki.scope, characterId: String(to.chaId), chatKey: String(to.chatId) }; }
+      if (place) { if (place.chatIndex != null) cur.chatIndex = place.chatIndex; if (place.chatName) cur.chatName = place.chatName; if (place.botName) cur.botName = place.botName; }
+      // 12-19 '열린 채팅 내보내기 → 불러오기 뒤 인물 위키가 텅 빔' 신고: 같은 자리로 불러올 때는 위키 범위를 손대지 않아, 파일 속 범위가 폴더 키와 다르면(옛 키·분기·옮기기로 생긴 것)
+      //   위키 런타임이 '저장 키와 범위가 다름'으로 잠기고 빈 위키를 보였다 → 어디로 불러오든 위키 범위를 들어간 폴더의 봇·채팅에 맞춘다
+      if (cur.wiki?.scope && (String(cur.wiki.scope.characterId) !== String(to.chaId) || String(cur.wiki.scope.chatKey) !== String(to.chatId))) cur.wiki.scope = { ...cur.wiki.scope, characterId: String(to.chaId), chatKey: String(to.chatId) };
     });
     chats++;
   }

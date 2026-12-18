@@ -2,7 +2,7 @@
 import { h, pickFiles } from "../../dom.js";
 import { btn, confirmDialog, modal } from "../../kit.js";
 import { chatKeyOf } from "../../../engine/chatkey.js";
-import { fail } from "./common.js";
+import { fail, mem } from "./common.js";
 import { currentChat } from "../../../data/memoryswitches.js";
 import { buildMemoryFile, readMemoryFile, applyMemoryFile, summarize, clearErosyncData, planRemap, listLocalChats, FOLDER_VERSIONS } from "../../../data/memoryfile.js";
 
@@ -76,6 +76,8 @@ export function memoryFileItems(ctx, redraw) {
         if (!ok) return;
         const remap = (f) => { const p = placeOf.get(f); return p && p !== "same" ? p : null; };
         const r = await paused(ctx, () => applyMemoryFile(ctx.api, M.store, d, { target, pick, remap }));
+        // 12-19 빈 인물 위키 신고: 기록 보기는 예전에 고른 봇·채팅과 세션 내내 들고 있던 봇·채팅 목록을 봤다 → 열린 채팅에 넣었으면 그 채팅을 보게 하고 목록은 새로 읽게
+        { const m = mem(ctx); m.bots = null; ctx.state.chatCache = {}; if (cur && (target || list.some(lands))) { m.botId = String(cur.chaId); m.chatIndex = cur.ti; m.personKey = ""; } }
         try { await M.flow?.runtime?.()?.wiki?.refresh?.(); } catch { /* 다음 응답 때 맞춰짐 */ }
         ctx.toast(`불러왔어요 — 채팅 ${r.chats}개${r.moved ? ` (이 기기의 채팅에 맞춘 것 ${r.moved}개)` : ""}${r.ero ? ` · Erosync 값 ${r.ero}개` : ""}`, { seconds: 6 });
         redraw();
