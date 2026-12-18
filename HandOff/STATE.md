@@ -1,4 +1,4 @@
-## [v2.4.68 · 장기기억 1.5.0 · 캐싱 0.2.12 — 브랜치 feat/cache-keepalive, 배포 전] 12-18 캐시 유지 핑 + fix/report-279-285(#279·#281·#283·#285) 합침
+## [v2.4.68 · 장기기억 1.5.0 · 캐싱 0.2.12 — **배포 12-19 00:20 KST**(deploy.yml, main·태그·릴리스·addons)] 12-18 캐시 유지 핑 + fix/report-279-285(#279·#281·#283·#285) 합침
 - 사용자 요청: 쉬는 동안 N분마다 같은 요청을 출력 10토큰으로 다시 보내 Gemini 4 자동 캐시(최소 5분)를 데운다. 사용자 결정: 리스 기본 경로(플러그인이 메인 모델 호출) + 프로바이더 플러그인 경로도. 더스크 프로바이더는 개발 중지라 안 씀.
 - engine/keepalive.js(순수: 설정 every 1~55·idle 5~240 기본 4·30, nextAction, patchBody, usageFromMeta, judgePing, 핑 본문 길이 기록 dropPingLogs, keepAliveLine) · data/keepalive.js createKeepAlive(타이머·인터셉터·aiTask '캐시 유지').
 - 기본 경로: onSent 때 body 인터셉터를 걸고 본 요청 본문(내 말 needle·MARKER, 없으면 15초 안 gemini_base_stream)을 한 장 잡음 → 핑은 runLLMModel(model, allowPlugins)로 표시 글만 보내고 인터셉터가 잡아 둔 본문(maxOutputTokens만 10)으로 바꿈 → meta_gemini 사용량으로 판정. 못 바꾸면 표시 글만 나가고 noswap으로 멈춤.
