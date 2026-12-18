@@ -139,14 +139,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "6f7e021e8ef541b120aa18fffb4d8e3b040cdb643e7e8c7d4ec0f03bcb4053f1",
-      "size": 3021182
+      "sha256": "3aaa8b74cd6447888b09fd25881cc6e5baff79de7a72a0015fc8ff9110458483",
+      "size": 3021183
     },
     {
       "id": "cache",
       "name": "캐싱",
       "category": "memory",
-      "version": "0.3.0",
+      "version": "0.2.12",
       "minCore": "2.4.68",
       "hooks": true,
       "requires": [
@@ -176,8 +176,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/cache.js",
-      "sha256": "d3f20398d24ee4d13549070120cd3669e6ec55ded855ccb653dbba50783991b2",
-      "size": 198028
+      "sha256": "6e15bd83e7c5411ff5ec8bd8e21732c6ab2a601e5ec437be38a080996ea64483",
+      "size": 198030
     },
     {
       "id": "cards",
