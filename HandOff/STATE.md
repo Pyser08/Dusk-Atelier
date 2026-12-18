@@ -6,6 +6,7 @@
 - 멈춤: idle·다른 채팅·첫 핑 캐시 안 맞음(입력 50% 미만)·실패·생성 중지. 생성 중이면 30초 뒤 다시. 다음 본 요청이 오면 다시 시작. engine/gemtail withDuskSent가 핑 요청 기록을 뺌(⚡ 상자에 안 섞이게).
 - 붙인 곳: data/cachekit.js createGemTail 감싸기(KIT_API 1 그대로, 선택 멤버 keepAlive·setKeepAlive·noteFinal). 설정 idx.settings.inject.keepAlive {on,every,idle} — 저장 형식 새 키 하나(기본 꺼짐).
 - UI: guidesui keepAliveRow(스위치 + 분 칸 2개 + 상태 줄) → 장기 기억 홈 기억 옵션, 홈 캐시·PDF 상자(cacherows).
+- 사용자 요청(같은 브랜치): 옛 대화 자르는 한도(inject.trimLimit, 기존 값)를 홈 캐시·PDF 상자에서도 고르게 — guidesui trimLimitRow(8천~200만, 기본 12만). 장기 기억 옵션 맨 아래 '대화 기록 한도'와 같은 값. 리스 최대 컨텍스트가 작으면 여전히 그쪽에 맞춰 더 일찍 자름.
 - [ ] 출시 때 캐싱 애드온 버전을 올려야 함: 깔린 캐싱 0.2.11 애드온은 이 코드 전 빌드라 캐시 유지가 없음(cacheslot은 같은 버전이면 애드온 엔진을 씀).
 - [ ] 실기기 확인: (1) 본문 바꾸기가 실제로 되는지(첫 핑 결과 줄) (2) generation_config만 바꿔도 Gemini 4 캐시가 이어지는지 (3) 생각 토큰이 10을 넘는지 (4) 유미 등 프로바이더 출력 제한. e2e 스모크는 이 환경에 브라우저가 없어 못 돌림.
 
