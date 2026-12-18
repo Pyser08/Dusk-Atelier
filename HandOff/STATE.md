@@ -1,4 +1,4 @@
-## [미배포 — 브랜치 fix/oom-wiki-lore, main v2.4.70에서] 12-19 OOM·멈춤(#291)·빈 인물 위키·다른 봇 정보(PDF)·로어북 이름 겹침 막기 문
+## [v2.4.71 · 장기기억 1.5.3 · 캐싱 0.2.15 · 쉬운 로어북 0.1.3 · AI 만들기 0.1.17 — 브랜치 fix/oom-wiki-lore, main v2.4.70에서] 12-19 OOM·멈춤(#291)·빈 인물 위키·다른 봇 정보(PDF)·로어북 이름 겹침 막기 문
 - 사용자 요청: 신고 다 보고 OOM(장기기억 켤 때만), 열린 채팅 내보내기→불러오기 뒤 인물 위키 빔, 다른 봇 정보를 읽음(PDF 끄면 정상), 이름 겹침 막기 문구가 외부 도구·리스바드 부분 업데이트를 깸. 허브 처리 전 14건은 읽기만 함(상태 안 바꿈).
 - OOM·멈춤: memoryinject beforeRequest·finalRequest 전체 상한(hookWait, 기본 max(composeWait×4, 30초)) 넘으면 받은 요청 그대로(#291: 1MB 폴더 _setPluginStorage 뒤 영구 정지, Dusk 끄면 즉시 전송). memorystore3 getItem·setItem 30초 상한(timed), raws 원문 TTL 뒤 놓기, parsed 2개. sigOf는 요청 통째 JSON 대신 칸별 지문(PDF 턴 15MB 문자열 보관 없앰). reqdiff txt: 4KB 넘는 비글 칸은 [blob 길이:지문](gemtail hist에 PDF 통째 남던 것). gemtail noteStages 채팅 3→2. dbcache put TTL 뒤 놓기. embed persist 조각별 Object.entries 반복 없앰(#20). turninfo 실패 확인 getFetchLogs 처음 세 번 뒤엔 60틱마다.
 - 다른 봇 정보: 12-18 '늘 PDF'가 #131 막음(플러그인 프로바이더는 PDF를 버림 → 안내+마지막 말만 감)까지 꺼서 되살아남. pdfDecide: 마지막 응답이 플러그인 모델이거나 readRoute().plugin, 또는 새 채팅+provider면 늘 PDF여도 글로. 보조 PDF: 지시문에 'PDF 없으면 DUSK_NO_PDF만' 표시, runai·llm-client가 그 답이면 글로 한 번 더(검사 호출 없음). 사용자 12-18 결정 일부를 되돌림 — 12-19 사용자 확인함(되살리기).
@@ -6,7 +6,8 @@
 - 로어북 문: lorerules unwrap이 짝 맞는 닫힘을 세고 문 밖 글은 본문으로·두 겹 문은 벗김(isWrapped 추가). easylore revertEntry는 본문이 같을 때만 원본, 아니면 지금 글에서 문만 벗김(옛 원본으로 덮어 새 업데이트를 지우던 것). convertEntry 원본은 문 벗긴 글. tideplan 합치기는 문 벗긴 본문끼리, 내 항목에 규칙 있으면 다시 감쌈. tide/characterUpdate.ts(loreBody 비교)는 안 건드림 — 감싼 항목은 여전히 '바뀜'으로 보임.
 - 시험: report-1219-hang·pdf-plugin·wiki-import·lorewrap. 전체 3288 통과 0 실패, check·애드온 check 동일함. 버전·CHANGELOG 안 올림.
 - [ ] 실기기: #291 신고자 환경에서 정지가 사라지는지(상한 뒤 '기억 넣기가 N초 넘게 걸려…' 기록), 유미+PDF 채팅이 글로 가는지.
-- [ ] 배포 때: 본체 + 장기기억·캐싱·쉬운 로어북·AI 만들기 애드온 dist가 바뀜(버전 올림 필요). main HandOff/README.md 작업 브랜치 표에 이 브랜치 추가.
+- [x] 버전 올림(네 애드온 minCore 2.4.71 — 공유 코어 모듈 lorerules·pdf-reference에 새 이름). 사용자 "배포해" 12-19 08:57 KST.
+- [ ] main HandOff/README.md 작업 브랜치 표에 이 브랜치 추가.
 - 처리 전 허브 신고 중 안 한 것: #292(VN Studio 마커 안 이름 링크), #290(펼침 상태창 줄바꿈·x-dusk-hk 남음·메뉴 합치기 뒤 사본), #287(루네 모델 칸), #288·#289(페르소나 버튼 문의, 스스로 찾음), #279~#285(고치는 중 표시 — v2.4.68에서 고쳐짐, 허브 상태만 남음), #286=이슈 #24(사용자 '나중에').
 
 ## [v2.4.70 · 장기기억 1.5.2 · 캐싱 0.2.14 — 브랜치 feat/cache-keepalive, main v2.4.69 위] 12-19 캐시 유지 핑 추론 최소화
