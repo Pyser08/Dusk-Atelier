@@ -1,4 +1,4 @@
-## [v2.4.70 · 장기기억 1.5.2 · 캐싱 0.2.14 — 브랜치 feat/cache-keepalive, main v2.4.69 위] 12-19 캐시 유지 핑 추론 최소화
+## [v2.4.70 · 장기기억 1.5.2 · 캐싱 0.2.14 — **배포 12-19 01:22 KST**(deploy.yml, main·태그·릴리스·addons)] 12-19 캐시 유지 핑 추론 최소화
 - 사용자 보고: 유미(프로바이더) 경로에서 핑마다 추론이 4천 가까이. 원인: 프로바이더가 dusk-keepalive 알림(maxTokens)을 안 따르면 평소 최대 출력·추론으로 나감. 기본 경로는 maxOutputTokens 10이 추론까지 묶음.
 - engine/keepalive.js patchBody → leastThinking: thinkingConfig/thinking_config가 있으면 thinkingLevel "low"(Gemini 4는 minimal 오류), thinkingBudget ≤128(PING_BUDGET, 2.5 Pro 최솟값), includeThoughts false. 설정이 없으면 새로 안 넣음. 프로바이더 알림에 thinking: "least" 추가(docs/interop/provider-usage.md).
 - 사용자 결정: 출력 제한이 안 걸린 핑(out > PING_OUT_MAX 200)은 쉬는 동안 COSTLY_PINGS 3번까지만 → stop("costly"). noteSent가 costlyRun을 0으로. stats.costly, last.costly, 상태 줄 '출력 과다'. 요청했다 취소하는 방식은 안 씀(추론이 첫 글자 전에 끝나고, 끊긴 요청의 캐시·과금이 문서에 없음).
