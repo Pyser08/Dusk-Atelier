@@ -112,11 +112,11 @@ export class WikiRepository {
     });
     this.writeTail = task.catch(() => {}); return task;
   }
-  async forkScope(sourceMeta, targetMeta, { canWrite = () => true } = {}) {
+  async forkScope(sourceMeta, targetMeta, { canWrite = () => true, empty = false } = {}) {
     try {
       const targetKey = wikiScopeStorageKey(targetMeta.characterId, targetMeta.chatKey);
       if (this.scopeStores.has(targetKey)) return this.scopeStores.get(targetKey);
-      const source = await this.readScope(sourceMeta), fork = compactWikiRecords(cloneStoredWiki(source.state)).scope;
+      const fork = empty ? createEmptyWikiScope(targetMeta) : compactWikiRecords(cloneStoredWiki((await this.readScope(sourceMeta)).state)).scope;
       fork.scope = { ...fork.scope, characterId: targetMeta.characterId, chatKey: targetMeta.chatKey, characterName: targetMeta.characterName, chatName: targetMeta.chatName, forkedFrom: wikiScopeStorageKey(sourceMeta.characterId, sourceMeta.chatKey), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
       if (!canWrite()) return null;
       await this.writeScope(targetMeta, fork);

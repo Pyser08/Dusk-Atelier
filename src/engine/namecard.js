@@ -150,10 +150,11 @@ export function linkNames(text, people, { max = LINK_MAX, overlay = false } = {}
       if (/[A-Za-z0-9_]/.test(prev) || (/^[A-Za-z]/.test(name) && /[A-Za-z0-9_]/.test(next))) return name;   // 영어 이름은 낱말 경계
       const p = map.get(name);
       if (count >= max || done.has(p)) return name;
+      // 12-18 신고 #283·#285: <details>는 브라우저가 문단(<p>)을 거기서 끊는 블록 태그라 문단 중간에 넣어도 문단이 쪼개졌다(#262의 U+200B로는 못 막음)
+      //   → 화면 위 상태창(overlay)을 못 띄우는 곳에선 본문 이름에 링크를 달지 않는다(장면 상태창의 인물 칩으로 연다)
+      if (!(overlay && p.id)) return name;
       count++; done.add(p);
-      // 12-18 신고 #262: 줄이 '<details'로 시작하면 마크다운이 그 줄을 HTML 덩어리로 봐 이름만 따로 한 줄이 됐다(포켓리스) → 줄 맨 앞이면 보이지 않는 글자(U+200B)를 앞에 둬 글 줄로 남긴다
-      const lead = /(?:^|\n)[ \t]*$/.test((out + whole.slice(0, off)).slice(-80)) ? "\u200b" : "";
-      return overlay && p.id ? nameSpan(name, p.id) : lead + linkHtml(name, p.html, { pid: p.id ?? "" });
+      return nameSpan(name, p.id);
     });
   }
   return out;

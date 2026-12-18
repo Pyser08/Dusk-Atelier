@@ -1,3 +1,16 @@
+## [v2.4.68 · 장기기억 1.5.0 · 캐싱 0.2.12 — 브랜치 feat/cache-keepalive, 배포 전] 12-18 캐시 유지 핑 + fix/report-279-285(#279·#281·#283·#285) 합침
+- 사용자 요청: 쉬는 동안 N분마다 같은 요청을 출력 10토큰으로 다시 보내 Gemini 4 자동 캐시(최소 5분)를 데운다. 사용자 결정: 리스 기본 경로(플러그인이 메인 모델 호출) + 프로바이더 플러그인 경로도. 더스크 프로바이더는 개발 중지라 안 씀.
+- engine/keepalive.js(순수: 설정 every 1~55·idle 5~240 기본 4·30, nextAction, patchBody, usageFromMeta, judgePing, 핑 본문 길이 기록 dropPingLogs, keepAliveLine) · data/keepalive.js createKeepAlive(타이머·인터셉터·aiTask '캐시 유지').
+- 기본 경로: onSent 때 body 인터셉터를 걸고 본 요청 본문(내 말 needle·MARKER, 없으면 15초 안 gemini_base_stream)을 한 장 잡음 → 핑은 runLLMModel(model, allowPlugins)로 표시 글만 보내고 인터셉터가 잡아 둔 본문(maxOutputTokens만 10)으로 바꿈 → meta_gemini 사용량으로 판정. 못 바꾸면 표시 글만 나가고 noswap으로 멈춤.
+- 프로바이더 경로(gemtail viaPlugin): memoryinject keepFinal로 맨 뒤 훅 결과를 받아 그대로 다시 보냄. 출력 제한은 'dusk-keepalive' 채널 알림을 프로바이더가 따를 때만(docs/interop/provider-usage.md 부록). 판정은 pickUsage.
+- OOM: 잡아 둔 본 요청 본문·최종 메시지는 켜져 있을 때만, 하나만 들고 멈추거나 끄면 바로 놓음(PDF 턴이면 본문이 몇 MB). 최종 메시지는 프로바이더 경로일 때만.
+- 멈춤: idle·다른 채팅·첫 핑 캐시 안 맞음(입력 50% 미만)·실패·생성 중지. 생성 중이면 30초 뒤 다시. 다음 본 요청이 오면 다시 시작. engine/gemtail withDuskSent가 핑 요청 기록을 뺌(⚡ 상자에 안 섞이게).
+- 붙인 곳: data/cachekit.js createGemTail 감싸기(KIT_API 1 그대로, 선택 멤버 keepAlive·setKeepAlive·noteFinal). 설정 idx.settings.inject.keepAlive {on,every,idle} — 저장 형식 새 키 하나(기본 꺼짐).
+- UI: guidesui keepAliveRow(스위치 + 분 칸 2개 + 상태 줄) → 장기 기억 홈 기억 옵션, 홈 캐시·PDF 상자(cacherows).
+- 사용자 요청(같은 브랜치): 옛 대화 자르는 한도(inject.trimLimit, 기존 값)를 홈 캐시·PDF 상자에서도 고르게 — guidesui trimLimitRow(8천~200만, 기본 12만). 장기 기억 옵션 맨 아래 '대화 기록 한도'와 같은 값. 리스 최대 컨텍스트가 작으면 여전히 그쪽에 맞춰 더 일찍 자름.
+- [x] 캐싱 애드온 0.2.12·장기기억 1.5.0(사용자: 장기기억 중간 자리 올림), 둘 다 minCore 2.4.68(addonlib에 keepalive 모듈이 새로 들어감). 아카 글 docs/arca/cache-0.2.12.html(애드온 글).
+- [ ] 실기기 확인: (1) 본문 바꾸기가 실제로 되는지(첫 핑 결과 줄) (2) generation_config만 바꿔도 Gemini 4 캐시가 이어지는지 (3) 생각 토큰이 10을 넘는지 (4) 유미 등 프로바이더 출력 제한. e2e 스모크는 이 환경에 브라우저가 없어 못 돌림.
+
 ## [v2.4.67 · 장기기억 1.4.44 · 캐싱 0.2.11] 12-18 #275 · PDF 강제
 - 사용자 결정: 본 요청 PDF(gemtail pdfDecide)·장기기억 보조 PDF(runai pick.pdf, llm-client __duskRisuSubPdf)는 켜면 무조건 PDF. 모델·플러그인·Risu64·pdfArrives·pdfUnseen 막힘·MIN_TOK·‘PDF 못 받음’ 글 재시도 모두 건너뜀. 예전 판정은 globalThis.__duskPdfGate=true(시험 전용)일 때만.
 - #275 memoryprompt validate → scrubIgnored: ignore 이름이 name/from/to/a/b/who 등에 든 기록 통째 제거, scene.who·facts에서도 제거(줄글 sum은 그대로). relmap buildRelMap({ignore}) — UI가 bots[chaId].ignore 넘김.

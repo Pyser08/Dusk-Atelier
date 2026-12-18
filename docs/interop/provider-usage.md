@@ -60,3 +60,17 @@ Dusk가 처음 받으면 콘솔에 `○○에서 사용량을 받고 있어요`�
 - 받는 것: 요청 종류(main·auxiliary·ipc), 모델 이름, 입력·캐시·출력 토큰, 성공 여부, 요금 등급(`pricing.serviceTier`·`serviceTier`·`pricingTier` — 12-18 플렉스 표시)과 `usage.costUsd`(있으면). 프롬프트·응답 글·키는 오지 않아요. 요청·응답은 바꾸지 않아요.
 - 메인 채팅 요청(`kind: "main"`)만 캐시 상자의 본 답변 값으로 써요.
 - 양쪽 `//@allowed-ipc`에 서로의 이름이 있어야 해요. Dusk 헤더에는 `provider-manager`와 자기 이름 `dusk_atelier`(리스 v2026.4.181 이하 버그 대응)를 넣었어요.
+
+
+## 부록. 캐시 유지 핑 알림 `dusk-keepalive` (12-18, 선택)
+Dusk의 ‘캐시 유지’를 켜면, 쉬는 동안 정한 분마다 직전 본 요청의 최종 메시지를 `runLLMModel({ mode: "model", allowPlugins: true })`로 **그대로 다시** 보내 Gemini 캐시를 데워요.
+리스는 이 호출에 출력 길이를 따로 넘기지 않으므로, 바로 앞에 이 알림을 보내요.
+
+```js
+// Dusk → 프로바이더 (보내는 곳: maru-provider-hub, provider-manager, "*")
+{ type: "ping", maxTokens: 10, at: 1766000000000 }   // at: Dusk가 호출하기 직전 시각(밀리초)
+```
+
+- 받으면 **at 뒤 몇 초 안에 들어오는 mode "model" 요청 한 번만** 최대 출력 토큰을 `maxTokens`로 줄여 주세요. 다른 것(메시지·도구·온도·안전 설정)은 그대로 두어야 캐시가 이어져요.
+- 따르지 않아도 핑은 나가요. 그때는 평소 최대 응답 길이로 나가 비용이 더 들어요.
+- 이 요청의 `provider-usage` 알림도 평소처럼 보내 주세요. Dusk가 그 값으로 캐시가 이어졌는지 보고, 안 이어졌으면 핑을 멈춰요.

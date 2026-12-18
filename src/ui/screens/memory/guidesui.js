@@ -4,6 +4,7 @@ import { h, replace } from "../../dom.js";
 import { btn, modal, note, switchEl, setSwitch } from "../../kit.js";
 import { editForm } from "./editrows.js";
 import { autoFitDefault, liftPostDefault } from "../../../engine/cachedefaults.js";
+import { keepAliveCfg, keepAliveLine } from "../../../engine/keepalive.js";
 
 const AREA = { psych: "심리", body: "몸" };
 const CF = [{ k: "area", label: "분야", type: "select", def: "psych", opts: Object.entries(AREA) }, { k: "topic", label: "주제(같은 주제는 한 번에 하나만)", len: 20 },
@@ -123,6 +124,31 @@ export function autoFitRow(idx, save, ctx) {
   return h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, "자동 맞춤"),
     h("small", null, "프리셋·모듈·로어북 글이 바뀌어도 앞부분은 지난번 그대로 두고, 바뀐 글만 내 말 바로 앞에 모아 보내요(‘앞의 것을 대신함’·‘이제 적용 안 됨’ 표시). 다른 캐시 맞춤이 못 잡는 깨짐까지 줄여요. 모델은 예전 글과 새 글을 함께 보게 돼요. 바뀐 글이 많이 쌓이거나, 지난 대화를 고치거나, 캐시가 식으면 한 번 새로 시작해요. 외부 모델은 쓰지 않아요.")),
   tagged(switchEl(on, { label: "자동 맞춤", onChange: (v, el) => { setSwitch(el, v); save((st) => { st.inject ??= {}; st.inject.autoFit = v; }); linkCache(ctx, save, el, "autoFit", v); } }), "autoFit"));
+}
+
+// 12-18 캐시 유지(사용자 요청, 기본 꺼짐): 정한 분마다 직전 요청을 출력 짧게 다시 보내 Gemini 캐시가 식지 않게 한다. 핑마다 입력 요금이 든다
+export function keepAliveRow(idx, save, ctx) {
+  const cfg = keepAliveCfg(idx.settings?.inject?.keepAlive);
+  const ka = () => ctx?.memory?.injector?.gemTail?.keepAlive;
+  const stat = h("small", { "data-ka-status": "" }, keepAliveLine(ka()?.status?.() ?? cfg));
+  const put = (patch) => { Object.assign(cfg, patch); save((st) => { st.inject ??= {}; st.inject.keepAlive = { on: cfg.on, every: cfg.every, idle: cfg.idle }; }); setTimeout(() => { stat.textContent = keepAliveLine(ka()?.status?.() ?? cfg); }, 300); };
+  const num = (label, k, min, max) => h("label", { class: "rb-mem-field" }, h("span", null, label), h("input", { class: "rb-input", type: "number", min, max, step: 1, value: String(cfg[k]), "aria-label": label, "data-ka": k,
+    onChange: (e) => { const v = Math.round(Number(e.target.value)); const c = keepAliveCfg({ ...cfg, [k]: Number.isFinite(v) ? v : cfg[k] }); e.target.value = String(c[k]); put({ [k]: c[k] }); } }));
+  const fields = h("div", { style: "display:flex;gap:10px;flex-wrap:wrap", hidden: !cfg.on }, num("몇 분마다", "every", 1, 55), num("쉬면 멈출 때(분)", "idle", 5, 240));
+  return h("div", { class: "rb-srow", id: "rb-mem-keepalive", style: "flex-direction:column;align-items:stretch;gap:8px" },
+    h("div", { style: "display:flex;align-items:center;gap:10px" }, h("span", { class: "t", style: "flex:1" }, h("span", null, "캐시 유지 (Gemini)"),
+      h("small", null, "Gemini 캐시는 몇 분만 쉬어도 식어요. 켜면 메시지가 없는 동안 정한 분마다 직전 요청을 출력 10토큰 정도로 다시 보내 캐시를 데워 둬요. 핑마다 캐시된 입력 요금(정가의 약 5%)과 마지막 2천여 토큰 정가가 들고, 요청 횟수 한도에도 들어가요. 정한 시간만큼 쉬거나 다른 채팅으로 옮기면 멈추고, 첫 핑에서 캐시가 안 맞으면 바로 멈춰요. 생성 중지 버튼으로도 멈춰요.")),
+      switchEl(cfg.on, { label: "캐시 유지", onChange: (v, el) => { setSwitch(el, v); fields.hidden = !v; put({ on: v }); } })),
+    fields, stat);
+}
+
+// 12-18 사용자 요청: 옛 대화를 잘라 내는 한도(대화 기록 한도, inject.trimLimit)를 캐시 상자에서도 고르게. 장기 기억 옵션 맨 아래 칸과 같은 값
+export function trimLimitRow(idx, save) {
+  const inj = idx.settings?.inject ?? {}, v0 = Math.max(8000, Number(inj.trimLimit) || 120000);
+  const inp = h("input", { class: "rb-input", type: "number", min: 8000, max: 2000000, step: 1000, value: String(v0), "aria-label": "대화 기록 한도(토큰)", "data-trimlimit": "", style: "width:120px",
+    onChange: (e) => { const n = Math.min(2000000, Math.max(8000, Math.round(Number(e.target.value) || 120000))); e.target.value = String(n); save((st) => { st.inject ??= {}; st.inject.trimLimit = n; }); } });
+  return h("div", { class: "rb-srow", id: "rb-cache-trimlimit" }, h("span", { class: "t" }, h("span", null, "옛 대화 자르는 한도"),
+    h("small", null, "대화 기록이 이 토큰을 넘으면 장기 기억이 정리한 옛 대화를 잘라 최근 20%만 보내요(기본 12만). 낮추면 요청이 작아지는 대신 자르는 턴이 잦아지고, 높이면 드물게 자르는 대신 요청이 커져요. 리스 최대 컨텍스트가 이보다 작으면 리스에 맞춰 더 일찍 잘라요.")), inp);
 }
 
 // 12-16 사용자 결정: 캐싱 토글 하나로 — 최대 효율은 '다 켬'이니 '캐싱 켜기' 하나만 누르면 캐시 맞춤·자동 맞춤·이어붙이기·학습식 유동 지침·

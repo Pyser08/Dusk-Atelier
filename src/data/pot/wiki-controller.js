@@ -18,7 +18,7 @@ export class WikiController {
     this.api=api;this.userIdentity=null;this.userIdentityPromise=null;this.userIdentityPending=false;this.userIdentitySequence=0;this.personaNameContext=null;
     this.scopeManager = options.scopeManager || new ChatScopeManager(api, options);
     this.repository = options.repository || new WikiRepository(storage);
-    this.isEnabled = options.isEnabled || (() => true);
+    this.isEnabled = options.isEnabled || (() => true);this.forkInherit = options.forkInherit || (() => true);
     this.phase = 'idle'; this.error = ''; this.warning = ''; this.scope = null; this.store = null;
     this.refreshSequence = 0; this.listeners = new Set(); this.storeUnsubscribe = null;
   }
@@ -59,7 +59,8 @@ export class WikiController {
       const sourceMeta = { characterId: resolved.characterId, chatKey: resolved.sourceChatKey, characterName: resolved.characterName, chatName: resolved.chatName };
       const targetMeta = { characterId: resolved.characterId, chatKey: resolved.candidateChatKey, characterName: resolved.characterName, chatName: resolved.chatName, forkedFrom: resolved.sourceChatKey };
       if (!this.isEnabled()) { this.disable(); return this.status(); }
-      const forked = await this.repository.forkScope(sourceMeta, targetMeta, { canWrite: () => this.isEnabled() && sequence === this.refreshSequence });
+      const inherit = await Promise.resolve().then(() => this.forkInherit()).catch(() => true) !== false;   // 신고 #279: 이어받기를 끄면 원본 위키를 복사하지 않음
+      const forked = await this.repository.forkScope(sourceMeta, targetMeta, { empty: !inherit, canWrite: () => this.isEnabled() && sequence === this.refreshSequence });
       if (!forked || sequence !== this.refreshSequence || !await this.scopeManager.pin(resolved.characterIndex, resolved.chatIndex, resolved.chat, resolved.candidateChatKey)) {
         if (sequence === this.refreshSequence) { this.phase = 'warning'; this.warning = '복사·분기된 채팅의 Wiki를 독립 범위로 나누지 못했습니다. 공유 저장을 피하기 위해 쓰기를 잠급니다.'; this.scope = null; this.attachStore(null); this.emit(); }
         return this.status();

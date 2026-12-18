@@ -144,6 +144,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     liftPostOn = liftPostDefault(idx.settings?.inject);   // 12-10 내 말 뒤 바뀌는 큰 칸을 내 말 앞으로 — 직접 정하지 않았으면 자동 맞춤을 따라감(연동)
     pdfOn = idx.settings?.inject?.geminiPdf === true;   // 12-06 Gemini 3 PDF 모드(글자 층, 기본 꺼짐, 홈 빠른 설정)
     setRisuSubPdf(idx.settings?.inject?.wikiPdf === true);   // 12-06 장기기억 PDF(보조 모델)
+    try { gemTail.setKeepAlive?.(idx.settings?.inject?.keepAlive); } catch (e) { log("캐시 유지 설정 건너뜀", e?.message ?? e); }   // 12-18 캐시 유지 핑(기본 꺼짐)
     if (idx.settings.backend === "off") return none("backend-off");
     if (idx.settings.inject.on === false) return none("inject-off");
     if (idx.bots[String(character.chaId)]?.on === false) return none("bot-off");
@@ -353,7 +354,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     try { if (j.raw) gemTail.noteStages?.(fk, stageOf({ raw: j.raw, mid: j.mid, src, out: sent, character: j.cur.character, chat: j.cur.chat, mods: modL.mods ?? [] })); } catch (e) { log("원인 기록 건너뜀", e?.message ?? e); }
     return sent; };
   let rawIn = null;
-  const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts, raw: rawIn, mid: list }; if (finalOn) { fitJob = j; return list; } return Promise.resolve(runFit(j, list)).then(endSafe); };
+  const keepFinal = (out) => { try { gemTail.noteFinal?.(out); } catch { /* 핑만 못 함 */ } return out; };   // 12-18 프로바이더(플러그인 모델) 경로의 캐시 유지 핑이 그대로 다시 보낼 요청
+  const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts, raw: rawIn, mid: list }; if (finalOn) { fitJob = j; return list; } return Promise.resolve(runFit(j, list)).then(endSafe).then(keepFinal); };
   // 12-16 비망록 v3: 필터에 막혀 리스가 다시 보낼 때, 우리가 이미 맞춰 내보낸 요청이 그대로 다시 들어와 또 처리됐다 — 지난 지침이 한 번씩 더 들어감(입력 49k→78k, 캐시 5%).
   //   직전에 내보낸 것과 같은 요청이면 처음 받은 원본으로 되돌려 처리한다. 원본·지문은 메모리에 하나만
   let resend = { out: null, raw: null }, pendingRaw = null;
@@ -369,7 +371,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   }
   async function finalRequest(messages, type) {
     const j = fitJob; if (!j || (type && type !== "model")) return messages;
-    fitJob = null; try { return sent(await endSafe(await runFit(j, messages))); } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); try { self.onTailError?.(e); } catch { /* 알림만 실패 */ } return endSafe(messages).catch(() => messages); }
+    fitJob = null; try { return sent(keepFinal(await endSafe(await runFit(j, messages)))); } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); try { self.onTailError?.(e); } catch { /* 알림만 실패 */ } return endSafe(messages).catch(() => messages); }
   }
   // 12-14 모듈이 메인 모델을 직접 부른 요청을 가린다(engine/maincall.js). 채팅마다 마지막 본 요청의 머리만 메모리에 둔다
   const gate = createMainGate();
