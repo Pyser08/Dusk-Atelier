@@ -66,9 +66,21 @@ test("Dusk 줄거리 블록이 바뀌면 새 것을 보낸다(고정된 옛 것�
 test("로어북 켬→끔→켬은 '다시 적용', 프리셋 800→900→800은 '800이 다시 대신함'을 알리고, 다음 턴엔 다시 안 알린다", () => {
   const last = (l) => l.filter((m) => m.content.startsWith(AF_MARK)).at(-1)?.content ?? "";
   { const S = createAutoFit(); autoFit(S, req(3)); autoFit(S, req(4, { lore: null })); const r = autoFit(S, req(5));
-    assert.match(last(r.messages), /### Applies again[^\n]*\n<lore>\n항구 설정/); const r2 = autoFit(S, req(6)); assert.equal(r2.messages.filter((m) => m.content.startsWith(AF_MARK)).length, 2, "다음 턴엔 새 알림 없음"); }
+    assert.match(last(r.messages), /### Applies again[^\n]*full text is still above\)\n- “<lore> 항구 설정: 바다가 보인다\.”/); assert.ok(!/\n<lore>\n/.test(last(r.messages)), "본문은 다시 안 붙임(12-18)"); const r2 = autoFit(S, req(6)); assert.equal(r2.messages.filter((m) => m.content.startsWith(AF_MARK)).length, 2, "다음 턴엔 새 알림 없음"); }
   { const S = createAutoFit(); autoFit(S, req(3)); autoFit(S, req(4, { words: 900 })); const r = autoFit(S, req(5));
     assert.match(last(r.messages), /### Updated[^\n]*\n# 규칙\n- 한국어로 쓴다\.\n- 800 words/); const r2 = autoFit(S, req(6, { words: 900 })); assert.match(last(r2.messages), /900 words/, "다시 900으로 가면 또 알림"); }
   { const S = createAutoFit(); autoFit(S, req(3)); autoFit(S, req(4, { lore: null })); const R = autoFitFromJSON(JSON.parse(JSON.stringify(autoFitToJSON(S)))); const r = autoFit(R, req(5));
     assert.match(last(r.messages), /### Applies again/, "새로고침해도 기억"); }
+});
+
+// 12-18 다시 켜짐: 앞에 본문이 그대로 있으면 첫머리만(Jevcache 로어북 보관소 참고), 같은 첫머리 덩어리가 또 있으면 헷갈리니 본문째
+test("다시 켜진 로어북은 첫머리만, '이제 적용 안 됨'도 태그 아닌 내용 줄로 알리고, 첫머리가 겹치면 본문째 보낸다", () => {
+  const last = (l) => l.filter((m) => m.content.startsWith(AF_MARK)).at(-1)?.content ?? "";
+  { const S = createAutoFit(); autoFit(S, req(3)); const off = autoFit(S, req(4, { lore: null }));
+    assert.match(last(off.messages), /### No longer applies\n- “<lore> 항구 설정: 바다가 보인다\.”/);
+    const r = autoFit(S, req(5)); assert.ok(r.info.chars < 400, "다시 켜도 쌓이는 글이 짧다: " + r.info.chars); }
+  { const twin = "<lore>\n항구 설정: 바다가 보인다.\n밤에는 등대가 켜진다.\n</lore>";
+    const R = (n, on) => { const l = req(n); l.splice(2, 0, S_(twin)); if (!on) l.splice(2, 1); return l; };
+    const S = createAutoFit(); autoFit(S, R(3, true)); autoFit(S, R(4, false)); const r = autoFit(S, R(5, true));
+    assert.match(last(r.messages), /### Applies again \(cancels the earlier “No longer applies”\)\n<lore>\n항구 설정: 바다가 보인다\.\n밤에는 등대가 켜진다\.\n<\/lore>/); }
 });
