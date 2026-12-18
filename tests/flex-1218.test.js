@@ -48,12 +48,12 @@ test("#256 자기 자신을 향한 감정은 기록하지 않는다", () => {
 });
 
 import { linkNames } from "../src/engine/namecard.js";
-test("#262 줄 맨 앞 이름은 상태창 링크로 바꾸지 않고 다음에 나오는 이름에 단다", () => {
+test("#262 줄 맨 앞 이름 링크는 보이지 않는 글자로 시작해 마크다운이 HTML 덩어리로 보지 않게", () => {
   const people = [{ names: ["오토기"], html: "카드", id: "p1" }];
-  const out = linkNames("오토기가 붉은 케이스를 세웠다. 오토기는 앉았다.", people);
-  assert.ok(out.startsWith("오토기가"), out.slice(0, 40)); assert.equal((out.match(/<details/g) ?? []).length, 1);
+  const out = linkNames("오토기가 붉은 케이스를 세웠다.", people); assert.ok(out.startsWith("\u200b<details"), out.slice(0, 20));
+  const nl = linkNames("첫 줄\n오토기가 왔다.", people); assert.ok(nl.includes("\n\u200b<details"));
   const mid = linkNames("그때 오토기가 왔다.", people); assert.ok(/그때 <details/.test(mid));
-  const ov = linkNames("오토기가 왔다.", people, { overlay: true }); assert.ok(ov.startsWith("<span"), "화면 위 창(span)은 줄 맨 앞도 괜찮다");
+  const ov = linkNames("오토기가 왔다.", people, { overlay: true }); assert.ok(ov.startsWith("<span"), "화면 위 창(span)은 그대로");
 });
 
 import { verdict } from "../src/engine/cacheview.js";

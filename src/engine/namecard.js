@@ -150,10 +150,10 @@ export function linkNames(text, people, { max = LINK_MAX, overlay = false } = {}
       if (/[A-Za-z0-9_]/.test(prev) || (/^[A-Za-z]/.test(name) && /[A-Za-z0-9_]/.test(next))) return name;   // 영어 이름은 낱말 경계
       const p = map.get(name);
       if (count >= max || done.has(p)) return name;
-      // 12-18 신고 #262: 줄 맨 앞 이름을 <details>로 바꾸면 마크다운이 그 줄을 HTML 덩어리로 봐 이름만 따로 한 줄이 됐다(포켓리스) → 줄 맨 앞은 건너뛰고 다음에 나오는 이름에 단다
-      if (!overlay && /(?:^|\n)[ \t>*_~"'“‘(\[-]*$/.test((out + whole.slice(0, off)).slice(-80))) return name;
       count++; done.add(p);
-      return overlay && p.id ? nameSpan(name, p.id) : linkHtml(name, p.html, { pid: p.id ?? "" });
+      // 12-18 신고 #262: 줄이 '<details'로 시작하면 마크다운이 그 줄을 HTML 덩어리로 봐 이름만 따로 한 줄이 됐다(포켓리스) → 줄 맨 앞이면 보이지 않는 글자(U+200B)를 앞에 둬 글 줄로 남긴다
+      const lead = /(?:^|\n)[ \t]*$/.test((out + whole.slice(0, off)).slice(-80)) ? "\u200b" : "";
+      return overlay && p.id ? nameSpan(name, p.id) : lead + linkHtml(name, p.html, { pid: p.id ?? "" });
     });
   }
   return out;

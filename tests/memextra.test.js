@@ -111,7 +111,7 @@ test("이름 링크: 인물마다 첫 등장에만 상태창, 태그·코드·�
   const ppl = [{ names: ["세라", "Sera"], html: "<b>카드</b>" }, { names: ["시로코"], html: "C" }];
   const t = linkNames('세라는 웃었다. <img alt="세라"> 시로코와 세라가 걸었다. ```세라``` Serana met Sera.', ppl);
   assert.equal((t.match(/x-dusk="pc"/g) ?? []).length, 2, "세라·시로코 한 번씩");
-  assert.ok(t.startsWith("세라는 웃었다") && t.indexOf("x-dusk") < t.indexOf("가 걸었다"), "줄 맨 앞은 건너뛰고(12-18 #262) 다음 등장에");
+  assert.ok(t.indexOf("x-dusk") < t.indexOf("는 웃었다"), "세라는 첫 등장에");
   assert.match(t, /<img alt="세라">/); assert.match(t, /```세라```/); assert.match(t, /Serana met Sera\./, "이미 단 인물(Sera=세라)은 다시 안 닮");
   assert.equal(linkNames(t, ppl), t, "두 번 달아도 같다");
   assert.equal((linkNames("세라 ".repeat(30), ppl).match(/x-dusk="pc"/g) ?? []).length, 1, "같은 인물 여러 번이어도 한 벌");
