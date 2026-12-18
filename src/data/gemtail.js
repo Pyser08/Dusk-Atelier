@@ -14,7 +14,7 @@ import { createVolatile, shiftVolatile, keyedLoreKeys, headKey } from "../engine
 // 캐시 맞춤이 꺼졌다(요청 기록 권한이 없으면 영영, 있어도 새로고침마다 처음 두 턴). 이름 어디에 있든·밑줄 구분(vertex_gemini_3_pro)도 알아본다. gemma는 뺀다
 const GEN4_RE = /gemini[-_ ]?4|hydrogen|argon|carbon|neon/i;
 export const isGeminiName = (m) => { const s = String(m ?? ""); return (/gemini/i.test(s) && !/gemma/i.test(s)) || GEN4_RE.test(s); };
-import { fitGemini, tagged, readLogs, needleOf, wikiStay, withDuskSent, addLayout, msgModelOf, PROVIDER_PLUGIN_RE } from "../engine/gemtail.js";
+import { fitGemini, tagged, readLogs, needleOf, wikiStay, withDuskSent, addLayout, msgModelOf, PROVIDER_PLUGIN_RE, dropDupDusk } from "../engine/gemtail.js";
 import { keepSent, recordSent, sentFromJSON } from "../engine/keepsent.js";   // 12-01 태그 무관한 보낸 글 유지(태그 목록식 선택지 옮기기는 없앰)
 import { createAutoFit, autoFit as runAutoFit, autoFitToJSON, autoFitFromJSON } from "../engine/autofit.js";   // 12-15 자동 맞춤(시험)
 import { appendLedger, staticKey, createLedger, isGen4, ledgerToJSON, ledgerFromJSON, tailCut, lastSegBreak, learnPostAll } from "../engine/appendledger.js";
@@ -315,7 +315,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       await ready(); await restore(st, key); const fitted = shape(st, messages, key, lore, append, !(pdf && !st.pdfBlocked && !msgModelOf(chat)?.plugin), liftPost, chat, fixedFront, cellDiff, botTexts);
       st.prevSentAt = st.lastAt || 0; st.sentAt = st.lastAt = now(); st.n = (st.n ?? 0) + 1; st.needle = needleOf(messages);   // 신고 #54: 다음 턴 판정용
       const on = fitNow(st); let sendOut = on ? fitted() : fit && st.everMoved ? addLayout(messages) : messages; if (on) st.everMoved = true;
-      sendOut = afStep(st, sendOut, on && autoFit, afCold, key);   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
+      sendOut = afStep(st, sendOut, on && autoFit, afCold, key); { const d = dropDupDusk(sendOut); if (d.dropped) { sendOut = d.messages; if (st.appendInfo) st.appendInfo.dup = d.dropped; log(`같은 Dusk 블럭 ${d.dropped}개가 두 번 들어 있어 뒤의 것을 뺐어요`); } }   // 12-18 신고 #257   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
       st.moved = !!on; recordSent(sendOut, st.sentMap); if (st.guard) { guardSent(sendOut, chat, st.guard); st.guardChat = chat; st.savedGuard = null; } if (st.revive) holdSent(sendOut, chat, st.revive.held); persist(st, key);
       pdfReset(pdf); await pdfUnseen(st, key); const why = await pdfDecide(st, pdf, chat); if (why === "") sendOut = await withPdf(st, sendOut); else if (why) pdfSkip(st, why);   // 보낸 글 기록(keepSent)은 PDF로 바꾸기 전 글로
       try { onSent?.({ key, sentAt: st.sentAt, prevAt: st.prevSentAt || st.savedSent || 0, n: st.n, dropped, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, append: on ? st.appendInfo : null, ...(st.pdfAt === st.sentAt && st.needle ? { needle: st.needle } : {}) }); } catch { /* 표시만 실패 */ }   // 12-06 PDF 턴은 기억 블록이 PDF 안에 들어가 표식으로 못 찾는다 → 글로 남는 내 마지막 말로 찾는다
@@ -335,7 +335,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       const needle = needleOf(messages);   // 12-07 말이 없어도(그림만 등) 맞춤은 그대로 — 예전엔 원본을 보내 그 턴 순서·layout이 바뀌어 캐시가 깨졌다
       const afCold = !!(st.lastAt && now() - st.lastAt > COLD_RESET_MS);
       const on = fitNow(st); let sendOut = on ? fitted() : fit && st.everMoved ? addLayout(messages) : messages; if (on) st.everMoved = true;
-      sendOut = afStep(st, sendOut, on && autoFit, afCold, key);   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
+      sendOut = afStep(st, sendOut, on && autoFit, afCold, key); { const d = dropDupDusk(sendOut); if (d.dropped) { sendOut = d.messages; if (st.appendInfo) st.appendInfo.dup = d.dropped; log(`같은 Dusk 블럭 ${d.dropped}개가 두 번 들어 있어 뒤의 것을 뺐어요`); } }   // 12-18 신고 #257   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
       st.moved = !!on; recordSent(sendOut, st.sentMap); if (st.guard) { guardSent(sendOut, chat, st.guard); st.guardChat = chat; st.savedGuard = null; } if (st.revive) holdSent(sendOut, chat, st.revive.held); persist(st, key);
       st.prevSentAt = st.lastAt || 0; st.sentAt = st.lastAt = now(); st.needle = needle; st.n = (st.n ?? 0) + 1; onSent?.({ key, sentAt: st.lastAt, prevAt: st.prevSentAt || st.savedSent || 0, n: st.n, dropped: 0, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, needle, append: on ? st.appendInfo : null });
       pdfReset(pdf); if (!pdf) return sendOut;

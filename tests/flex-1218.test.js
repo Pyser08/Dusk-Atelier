@@ -23,3 +23,11 @@ test("유미 메타데이터의 등급·실제 값 칸을 읽는다", () => {
   const u = usageFromPm(ev); assert.equal(u.tier, "flex"); assert.equal(u.cost, 0.001);
   const u2 = usageFromPm({ ...ev, metadata: { ...ev.metadata, pricing: undefined, usage: { inputTokens: 1000, cachedInputTokens: 600, pricingTier: "flex" } } }); assert.equal(u2.tier, "flex"); assert.equal(u2.cost, undefined);
 });
+
+import { dropDupDusk } from "../src/engine/gemtail.js";
+test("#257 똑같은 큰 Dusk 블럭이 두 번 있으면 뒤의 것만 뺀다(대화 말·짧은 블럭은 그대로)", () => {
+  const big = "[Dusk · notes for this turn]\n" + "노트 ".repeat(600), U = (c, memo) => ({ role: "user", content: c, ...(memo ? { memo } : {}) });
+  const l = [U("시스템"), U(big), U("내 말", "u1"), U(big), U("내 말", "u1"), U("[Dusk Memory] 짧음"), U("[Dusk Memory] 짧음")];
+  const r = dropDupDusk(l); assert.equal(r.dropped, 1); assert.equal(r.messages.length, 6); assert.equal(r.messages[1].content, big); assert.equal(r.messages.filter((m) => m.memo === "u1").length, 2);
+  assert.equal(dropDupDusk([U(big)]).messages.length, 1);
+});
