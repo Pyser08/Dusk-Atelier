@@ -63,3 +63,11 @@ test("#261 앞 요청과 보낸 주소가 다르면 '보낸 주소가 바뀜'", 
   assert.equal(verdict(r, x)[0], "route");
   assert.notEqual(verdict(r, { ...x, prevHost: "eu.proxy.rsyumi.com" })[0], "route");
 });
+
+import { cacheFacts, parseRuneCache } from "../src/engine/runecache.js";
+test("#271 일부러 새로 시작한 턴은 루네에게 정상 사실로 넘기고, 모델이 버그라 해도 신고하지 않는다", () => {
+  const r = { input: 72880, cached: 0, n: 11, gap: 200000, moved: true, append: { reset: true, why: "쌓인 기억 글이 한도를 넘음", af: "full" }, model: "gemini-4-argon" };
+  const f = cacheFacts(r, { diff: { sysSame: true, where: "대화 1번째(user)" }, info: { hasCacheField: true } });
+  assert.ok(f.some((x) => x.kind === "normal" && /새로 시작/.test(x.text))); assert.ok(!f.some((x) => x.kind === "bug"));
+  assert.equal(parseRuneCache("[판정:버그]", f).verdict, "normal");
+});

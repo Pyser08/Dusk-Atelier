@@ -150,7 +150,11 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
     chipSet(label(), "");
     // 응답이 안 오면(실패·중단) 5분 뒤 멈추고 칩을 치운다. 끄면 바로 멈춘다.
     let drawing = false;
-    ui.tick = setInterval(() => { if (rec.done || !callShow) return stopTick(); if (now() - rec.startAt > TICK_MAX) { stopTick(); chipRemove(); return; } if (drawing) return; drawing = true; chipSet(label()).finally(() => { drawing = false; }); }, 700);
+    let n = 0, checking = false;
+    ui.tick = setInterval(() => { if (rec.done || !callShow) return stopTick(); if (now() - rec.startAt > TICK_MAX) { stopTick(); chipRemove(); return; }
+      // 12-18 신고 #160·#272: 429 등으로 요청이 실패하면 리스가 완료를 알리지 않아 '추론 중'이 5분 동안 세졌다 → 추론 중엔 4초마다 요청 기록을 보고, 이번 요청의 마지막 기록이 오류면 멈춘다
+      if (++n % 6 === 0 && !rec.firstAt && !rec.aux && !checking) { checking = true; failedOf(rec).then((st) => { if (st && !rec.firstAt && !rec.done && ui.tick) { stopTick(); chipSet(`${rec.aux ? "보조" : "메인"} · ${rec.model || "모델"} · 실패(HTTP ${st}) ${fmtSec(now() - rec.startAt)}`, ""); clearTimeout(ui.hide); ui.hide = setTimeout(chipRemove, 15e3); } }).finally(() => { checking = false; }); }
+      if (drawing) return; drawing = true; chipSet(label()).finally(() => { drawing = false; }); }, 700);
   }
   function chipDone(rec) {
     if (!chip || !callShow) return;
@@ -251,6 +255,16 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
   }
   // 스트림이 아닌 응답: 리스가 응답을 다 받으면 afterRequest를 부른다 → 곧바로 완료(스트림은 부르지 않음)
   let logsOk = null;
+  // 이번 요청(내 말이 든 기록) 중 가장 늦은 것이 오류로 끝났고 4초 넘게 다른 시도가 없으면 그 상태 코드. 모르면 0
+  async function failedOf(rec) {
+    if (!rec?.needle || typeof api.getFetchLogs !== "function" || logsOk === false) return 0;
+    try {
+      const logs = await api.getFetchLogs(); if (logs === null) { logsOk = false; return 0; } if (!Array.isArray(logs)) return 0;
+      const mine = logs.filter((l) => Number(l?.timestamp) >= (rec.startAt ?? 0) - 2000 && String(l?.body ?? "").includes(rec.needle)).sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
+      const last = mine.at(-1), st = Number(last?.status);
+      return last && st >= 400 && now() - Number(last.timestamp) > 4000 ? st : 0;
+    } catch { return 0; }
+  }
   const onAfter = async (content) => { try { const rec = pending; if (rec && !rec.done && !rec.aux) { rec.final = true; if (rec.firstAt) { clearTimeout(quiet); quiet = setTimeout(settle, 300); } } } catch { /* 표시만 */ } return content; };
   async function onDisplay(text) {
     try {
