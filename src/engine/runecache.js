@@ -10,6 +10,9 @@ export function cacheFacts(r, x = null) {
   else if (r.pdfOff) add("normal", `PDF 모드는 켜져 있지만 이번엔 글로 보냄: ${r.pdfOff}`);
   if (r.n <= 2) add("normal", `${r.n}번째 요청이라 앞 요청이 없거나 맞춤 시작 전`);
   if (r.trim) add("normal", "옛 대화를 묶어 뺀 턴(앞부분이 바뀜)");
+  // 12-18 신고 #271: 이어붙이기·자동 맞춤이 일부러 새로 시작한 턴은 고정해 두던 옛 글을 지금 원본으로 바꿔 보내므로 첫 칸부터 갈라지는 게 정상(그 한 턴만 깨짐)
+  if (r.append?.reset) add("normal", `이어붙이기를 일부러 새로 시작한 턴${r.append.why ? `(${String(r.append.why).slice(0, 60)})` : ""} — 쌓아 둔 글을 지금 원본으로 바꿔 보내 앞부분부터 달라지는 게 정상, 이 한 턴만 깨짐`);
+  else if (["full", "burst", "chat-moved"].includes(r.append?.af)) add("normal", "자동 맞춤이 고정해 두던 앞부분을 놓고 지금 원본으로 새로 시작한 턴 — 앞부분부터 달라지는 게 정상, 이 한 턴만 깨짐");
   if (r.gap > 5 * 60e3) add("normal", `앞 요청과 ${Math.round(r.gap / 60e3)}분 간격 — 업체 캐시가 이미 사라졌을 수 있음`);
   const min = minTokens(r.model, i.provider);
   if (r.input > 0 && r.input < min) add("normal", `입력 ${r.input}토큰이 이 모델의 최소 캐시 크기(약 ${min})보다 작음`);

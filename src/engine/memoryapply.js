@@ -23,7 +23,7 @@ import { coolEmo, applyHuman, stageCeiling } from "./memoryhuman.js";
 import { normalizeUserNames } from "./memoryuser.js";
 import { tagKnownTemps } from "./tempname.js";
 import { canonNameKo as canonName } from "./namekr.js";
-import { nameForms } from "./soundname.js";
+import { nameForms, soundAlike } from "./soundname.js";
 import { applyRom, stepRom } from "./romancerec.js";   // addon-rebuild: 한국 이름 성 한 글자(하연=지하연)까지 맞춤
 
 // 2.2.4 이름 맞추기: 분석 결과의 이름(인물·감정·관계·관계 기록·장면 참가자)을 이 채팅의 모든 인물(30명 제한 없이)에 맞춘다.
@@ -41,6 +41,9 @@ function normalizeKnownNames(result, folder) {
     if (g) { out = g.name; moved.set(n, g.name); memo.set(n, out); return out; }   // 12-16 '호시노' = 타카나시 호시노(이름), 호시노 유이(성)보다 먼저
     if (!all.some((p) => key(p.name) === key(n) || p.own.some((a) => key(a) === key(n) && !partOfOther(a, p, all)))) {
       for (const v of [n, ...nameForms(n)]) { const c = canonName(v, all); if (c && c !== "{{user}}" && all.some((p) => key(p.name) === key(c))) { out = c; moved.set(n, c); break; } }
+      // 12-18 신고 #272(사용자 결정, #182 규칙을 좁힘): 영문·한글로 따로 적힌 같은 사람(유하나 / Hana Yu / Hana)이 갈라졌다 → 소리가 맞는 기존 인물이 딱 한 명이면 그 사람으로.
+      // 한글 '하나'를 '유하나'로 합치는 것과 같은 기준. 둘 이상이면 예전처럼 돌보기 제안만
+      if (out === n) { const hit = all.filter((p) => [p.name, ...p.own].some((a) => soundAlike(n, a))); if (hit.length === 1) { out = hit[0].name; moved.set(n, out); } }
     }
     memo.set(n, out); return out;
   };
@@ -180,3 +183,4 @@ export function knownPeople(folder, limit = 30, text = "") {
 }
 export const emoStateFor = emoForPrompt;
 export { gradeRank };
+export const normalizeKnownNamesForTest = normalizeKnownNames;   // 12-18 시험용
