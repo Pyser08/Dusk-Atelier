@@ -31,3 +31,12 @@ test("#257 똑같은 큰 Dusk 블럭이 두 번 있으면 뒤의 것만 뺀다(�
   const r = dropDupDusk(l); assert.equal(r.dropped, 1); assert.equal(r.messages.length, 6); assert.equal(r.messages[1].content, big); assert.equal(r.messages.filter((m) => m.memo === "u1").length, 2);
   assert.equal(dropDupDusk([U(big)]).messages.length, 1);
 });
+
+import { createPacer } from "../src/engine/runai.js";
+test("#264 보조 호출 줄: 동시에 2개까지, 출발 간격을 둔다", async () => {
+  let t = 0, live = 0, peak = 0; const starts = [];
+  const pace = createPacer({ max: 2, gap: 100, now: () => t, wait: async (ms) => { t += ms; } });
+  const job = () => pace(async () => { starts.push(t); live++; peak = Math.max(peak, live); await new Promise((r) => setTimeout(r, 5)); live--; return t; });
+  await Promise.all([job(), job(), job(), job()]);
+  assert.equal(peak <= 2, true); for (let i = 1; i < starts.length; i++) assert.ok(starts[i] - starts[i - 1] >= 100, JSON.stringify(starts));
+});
