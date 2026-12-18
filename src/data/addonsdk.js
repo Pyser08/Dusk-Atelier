@@ -76,6 +76,10 @@ export function createAddonSdk(api, base = {}, { id, name, version, custom = fal
         h("div", { class: "hd" }, h("b", null, title)), body,
         h("div", { style: "display:flex;justify-content:flex-end;margin-top:12px" }, btn("닫기", { kind: "primary", onClick: () => done(null) })));
     }).then(paint);
+    // 12-18 새 홈 빠른 설정도 같은 줄을 데이터로 받는다(옛 홈은 아래 DOM 자리 그대로)
+    own(ext?.add?.("data", "home.quick", () => [settings
+      ? { id: `addon-${id}-${rowId ?? title}`, domId: rowId, kind: "open", addon: id, title, desc, value: valText, open: () => openSettings() }
+      : { id: `addon-${id}-${rowId ?? title}`, domId: rowId, kind: "switch", addon: id, title, desc, get: async () => isOn(), set: async (_c, v) => { await onChange?.(v); return `${title}을 ${v ? "켰어요" : "껐어요"}.`; } }]));
     return place("home.quickset", () => {
       if (settings) {
         const val = h("span", { class: "val" }, valText());

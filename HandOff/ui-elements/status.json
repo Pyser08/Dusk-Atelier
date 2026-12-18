@@ -142,5 +142,44 @@
  },
  "base/home|스위치||장면 상태창": {
   "to": "home2:quick"
+ },
+ "base/home|제목|최근 기록|캐시·PDF": {
+  "to": "home2:cache"
+ },
+ "base/home|스위치||캐싱 켜기": {
+  "to": "home2:cache"
+ },
+ "base/home|접이식||하나씩 정하기 (문제 확인용)": {
+  "to": "home2:cache"
+ },
+ "base/home|스위치|하나씩 정하기 (문제 확인용)|Gemini 캐시 맞춤": {
+  "to": "home2:cache"
+ },
+ "base/home|스위치|하나씩 정하기 (문제 확인용)|자동 맞춤": {
+  "to": "home2:cache"
+ },
+ "base/home|스위치|하나씩 정하기 (문제 확인용)|Gemini 4 캐시 이어붙이기": {
+  "to": "home2:cache"
+ },
+ "base/home|스위치|하나씩 정하기 (문제 확인용)|학습식 유동 지침": {
+  "to": "home2:cache"
+ },
+ "base/home|스위치|하나씩 정하기 (문제 확인용)|Gemini 4: 내 말 뒤 바뀌는 글 앞으로": {
+  "to": "home2:cache"
+ },
+ "base/home|스위치||응답 아래 캐시·비용 상자": {
+  "to": "home2:cache"
+ },
+ "base/home|버튼||미리 보기": {
+  "to": "home2:cache"
+ },
+ "base/home|스위치||캐시 적중 이펙트": {
+  "to": "home2:cache"
+ },
+ "base/home|스위치||Gemini 3 PDF 모드": {
+  "to": "home2:cache"
+ },
+ "base/home|스위치||장기기억 PDF (보조 모델)": {
+  "to": "home2:cache"
  }
 }

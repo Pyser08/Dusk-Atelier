@@ -10,7 +10,7 @@ function Row({ title, desc, children, onClick, id }) {
   return (
     <Tag type={onClick ? "button" : undefined} id={id} onClick={onClick} aria-haspopup={onClick ? "dialog" : undefined} data-enter=""
       className={cn("group flex w-full items-center gap-3 px-4 py-3 text-left", onClick && "dk-press hover:bg-raised/60")}>
-      <span className="min-w-0 flex-1"><b className="block text-sm font-semibold">{title}</b><span className="block text-xs text-sub">{desc}</span></span>
+      <span className="min-w-0 flex-1"><b className="block text-sm font-semibold">{title}</b><span className="line-clamp-2 block text-xs text-sub">{desc}</span></span>
       {children}
     </Tag>
   );
@@ -54,29 +54,32 @@ export function QuickSettings({ ctx, q }) {
     if (row.id === "outLen") return q.outLenText(v.outLen);
     if (row.id === "fab") return v.fab ? "켜짐" : "꺼짐";
     if (row.id === "dice") return v.dice ? (q.levelLabel[v.diceLevel] ?? "보통") : "꺼짐";
+    if (row.value) { try { return String(row.value()); } catch { return ""; } }
     return "";
   };
-
+  const openExtra = async (row) => { try { await row.open(); setExtra((xs) => [...xs]); } catch (e) { fail(e); } };
+  const line = (row, isExtra) => row.kind === "open"
+    ? <Row key={row.id} id={row.domId} title={row.title} desc={row.desc} onClick={() => (isExtra ? openExtra(row) : open(row))}>
+        <span className={cn("shrink-0 text-xs", right(row) === "꺼짐" ? "text-faint" : "font-semibold text-accent")}>{right(row)}</span>
+        <ChevronRight className="size-4 shrink-0 text-faint transition-transform group-hover:translate-x-0.5" />
+      </Row>
+    : <Row key={row.id} id={row.domId} title={row.title} desc={row.desc}>
+        <Switch checked={!!(isExtra ? row.on : v[row.id])} onCheckedChange={(on) => (isExtra ? flipExtra(row, on) : flip(row, on))} aria-label={row.title} />
+      </Row>;
+  // 보기 편하게 묶음으로(줄 순서는 옛 홈과 같고, 묶음 안에서만 모은다)
+  const all = [...q.defs.map((r) => [r, false]), ...extra.map((r) => [r, true])];
+  const groupOf = (r) => (r.addon ? "addon" : GROUP_OF[r.id] ?? "show");
   return (
     <section aria-label="빠른 설정" className="flex flex-col gap-3">
-      <div className="flex items-center gap-2"><SlidersHorizontal className="size-4 text-accent" /><h2 className="text-base font-bold">빠른 설정</h2></div>
-      <div className="dk-glass dk-depth dk-spot divide-y divide-line overflow-hidden rounded-xl border border-line">
-        {!v ? <div className="flex flex-col gap-3 p-4"><Skeleton className="h-5 w-3/5" /><Skeleton className="h-5 w-2/5" /><Skeleton className="h-5 w-1/2" /></div>
-          : <>
-            {q.defs.map((row) => row.kind === "open"
-              ? <Row key={row.id} id={row.domId} title={row.title} desc={row.desc} onClick={() => open(row)}>
-                  <span className={cn("shrink-0 text-xs", right(row) === "꺼짐" ? "text-faint" : "font-semibold text-accent")}>{right(row)}</span>
-                  <ChevronRight className="size-4 shrink-0 text-faint transition-transform group-hover:translate-x-0.5" />
-                </Row>
-              : <Row key={row.id} title={row.title} desc={row.desc}>
-                  <Switch checked={!!v[row.id]} onCheckedChange={(on) => flip(row, on)} aria-label={row.title} />
-                </Row>)}
-            {extra.map((row) => (
-              <Row key={row.id} title={row.title} desc={row.desc}>
-                <Switch checked={!!row.on} onCheckedChange={(on) => flipExtra(row, on)} aria-label={row.title} />
-              </Row>))}
-          </>}
-      </div>
+      <div className="flex items-center gap-2 px-1"><SlidersHorizontal className="size-4 text-accent" /><h2 className="text-base font-bold">빠른 설정</h2></div>
+      {!v ? <div className="dk-glass dk-depth flex flex-col gap-3 rounded-xl border border-line p-4"><Skeleton className="h-5 w-3/5" /><Skeleton className="h-5 w-2/5" /><Skeleton className="h-5 w-1/2" /></div>
+        : GROUPS.map(([g, label]) => { const rows = all.filter(([r]) => groupOf(r) === g); return rows.length ? (
+          <div key={g} className="flex flex-col gap-1.5">
+            <span className="px-1 text-xs font-semibold text-faint">{label}</span>
+            <div className="dk-glass dk-depth dk-spot divide-y divide-line overflow-hidden rounded-xl border border-line">{rows.map(([r, x]) => line(r, x))}</div>
+          </div>) : null; })}
     </section>
   );
 }
+const GROUPS = [["story", "이야기"], ["reply", "응답"], ["show", "화면"], ["addon", "애드온"]];
+const GROUP_OF = { fair: "story", dice: "story", story: "story", outLen: "reply", imgFix: "reply", imgHint: "reply", diceShow: "show", callShow: "show", fab: "show", personaFab: "show", "mem-nameLinks": "show", "mem-scenePanel": "show" };

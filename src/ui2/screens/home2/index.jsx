@@ -21,6 +21,7 @@ export function renderHome2(ctx) {
     hhmm, hint: CACHE_HINT, bug: () => openBugReport(ctx), tour: () => openTour(ctx), changelog: () => openChangelog(ctx, CHANGELOG.slice(0, 4), "변경 기록"),
     manageLive: TABS.some((t) => t.section === "manage" && !t.mobileOnly && !tabHidden(t, ctx.prefs.ui)),
     provider: !!(ctx.provider && ctx.prefs.ui?.experimental),
+    cache: (ctx.ext?.list?.("data", "home.cache") ?? []).map((f) => { try { return f(ctx); } catch { return null; } }).find(Boolean) ?? null,
     quick: {
       defs: quickRowDefs(ctx), values: () => quickValues(ctx), diceLevel: () => loadDiceLevel(ctx.api).catch(() => "normal"),
       addonRows: () => (ctx.ext?.list?.("data", "home.quick") ?? []).flatMap((f) => { try { return f(ctx) ?? []; } catch { return []; } }),

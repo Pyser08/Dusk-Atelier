@@ -79,6 +79,21 @@ for (const [tag, vp] of [["pc", { width: 1280, height: 900 }], ["phone", { width
   await page.getByRole("switch", { name: "이야기 시간 자동 삽입" }).click(); await page.waitForTimeout(500);
   ok(`[${tag}] 새 홈 2차: 빠른 설정 스위치가 진짜로 저장됨`, (await page.evaluate(() => __app.ctx.api.pluginStorage.getItem("dusk.ui.storyTime"))) === "on");
   await page.getByRole("switch", { name: "이야기 시간 자동 삽입" }).click(); await page.waitForTimeout(500);
+  // 3차 캐시·PDF: 연동 규칙이 옛 상자와 같은지(이어붙이기 끄면 자동 맞춤도 꺼짐, 자동 맞춤 켜면 필요한 것도 켜짐)
+  const cache = await page.evaluate(async () => {
+    const W = (ms) => new Promise((r) => setTimeout(r, ms)), sr = document.querySelector("[data-dusk-kit]").shadowRoot;
+    const inj = async () => { const i = (await __app.ctx.memory.store.getIndex()).settings.inject; return [i.autoFit, i.appendCache, i.fixedFront, i.liftPost].join(","); };
+    const sw = (n) => sr.querySelector(`[role=switch][aria-label='${n}']`);
+    if (!sr.querySelector("[aria-label='캐시·PDF']")) return null;
+    [...sr.querySelectorAll("button")].find((b) => b.textContent.startsWith("하나씩 정하기")).click(); await W(400);
+    if (sw("캐싱 켜기").getAttribute("aria-checked") !== "true") { sw("캐싱 켜기").click(); await W(800); }
+    const all = await inj();
+    sw("Gemini 4 캐시 이어붙이기").click(); await W(800); const off = await inj(), ui = sw("자동 맞춤").getAttribute("aria-checked");
+    sw("자동 맞춤").click(); await W(800); const back = await inj();
+    return { all, off, ui, back };
+  });
+  ok(`[${tag}] 새 홈 3차: 캐시·PDF 상자가 보임`, !!cache);
+  ok(`[${tag}] 새 홈 3차: 캐시 연동이 옛 상자와 같음 ${JSON.stringify(cache)}`, cache?.off.startsWith("false,false,") && !cache.off.includes("false,false,false") && cache.ui === "false" && cache.back === "true,true,true,true");
   const newHome = await page.evaluate(() => { const r = document.querySelector("[data-dusk-kit]").shadowRoot; return { title: r.querySelector("h1")?.innerText.trim(), text: r.textContent, rec: [...r.querySelectorAll("[aria-label='최근 기록'] li b")].map((b) => b.textContent) }; });
   ok(`[${tag}] 새 홈: 열 때 덩어리가 차례로 나타남`, await page.evaluate(() => document.querySelector("[data-dusk-kit]").shadowRoot.querySelectorAll("[data-enter]").length >= 5 && document.querySelector("[data-dusk-kit]").shadowRoot.querySelector("[data-enter]").getAnimations().length >= 0));
   ok(`[${tag}] 새 홈: 제목이 옛 홈과 같음 (${oldHome.title})`, !!oldHome.title && newHome.title === oldHome.title);

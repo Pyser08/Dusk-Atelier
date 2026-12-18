@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Brain, Bug, ChevronRight, CircleAlert, CircleHelp, Database, History, Layers, Network, Send, Upload, Users, Wrench } from "lucide-react";
 import { QuickSettings } from "./QuickSettings.jsx";
+import { CacheBox } from "./CacheBox.jsx";
 import { Badge, Button, Card, EmptyState, NumberTicker, Skeleton, Switch, cn, useStagger, CoverFlow, BorderBeam } from "../../../../ui-kit/index.js";
 
 const TONE = { on: "ok", prep: "accent", off: "neutral", err: "bad" };
@@ -44,7 +45,9 @@ export function Home({ ctx, act }) {
   useStagger(box, [!!d], { step: 30, max: 12, kf: [{ opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1 }] });   // 정보가 채워질 때 숫자·목록
 
   return (
-    <div ref={box} className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 md:p-8">
+    <div ref={box} className="@container mx-auto w-full max-w-6xl p-4 md:p-8">
+      <div className="grid items-start gap-6 @4xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="flex min-w-0 flex-col gap-6">
       {/* 머리: 지금 열린 채팅 + 장기 기억 상태 */}
       <header className="flex flex-col gap-4" data-enter="">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -116,10 +119,12 @@ export function Home({ ctx, act }) {
         </Card>
       </div>
 
-      <div data-enter=""><QuickSettings ctx={ctx} q={act.quick} /></div>
+      </div>
+      <aside aria-label="빠른 설정 칸" className="@4xl:sticky @4xl:top-4 @4xl:max-h-[calc(100vh-2rem)] @4xl:overflow-y-auto @4xl:pb-2 [scrollbar-width:thin]" data-enter=""><div className="flex flex-col gap-8"><QuickSettings ctx={ctx} q={act.quick} />{act.cache ? <CacheBox api={act.cache} /> : null}</div></aside>
+      </div>
 
       {/* 발 */}
-      <footer className="flex flex-wrap justify-center gap-2" data-enter="">
+      <footer className="mt-6 flex flex-wrap justify-center gap-2" data-enter="">
         <Button size="sm" variant="ghost" id="rb-home-tour" onClick={() => act.tour()}><CircleHelp />처음 둘러보기</Button>
         <Button size="sm" variant="ghost" onClick={() => act.changelog()}><History />v{ctx.version} · 새로 바뀐 점</Button>
       </footer>
