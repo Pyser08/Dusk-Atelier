@@ -71,3 +71,11 @@ test("#271 일부러 새로 시작한 턴은 루네에게 정상 사실로 넘�
   assert.ok(f.some((x) => x.kind === "normal" && /새로 시작/.test(x.text))); assert.ok(!f.some((x) => x.kind === "bug"));
   assert.equal(parseRuneCache("[판정:버그]", f).verdict, "normal");
 });
+
+import { normalizeKnownNamesForTest } from "../src/engine/memoryapply.js";
+test("#272 영문으로 적힌 같은 사람(Hana Yu·Hana)은 소리가 맞는 기존 인물이 하나면 그 사람으로, 둘이면 안 합침", () => {
+  const folder = { people: { a: { name: "유하나", aliases: [] }, b: { name: "김철수", aliases: [] } } };
+  assert.deepEqual(normalizeKnownNamesForTest({ people: [{ name: "Hana Yu" }, { name: "Hana" }, { name: "Mina" }] }, folder).result.people.map((p) => p.name), ["유하나", "유하나", "Mina"]);
+  const two = { people: { a: { name: "유하나", aliases: [] }, b: { name: "박하나", aliases: [] } } };
+  assert.equal(normalizeKnownNamesForTest({ people: [{ name: "Hana" }] }, two).result.people[0].name, "Hana");
+});

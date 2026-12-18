@@ -16,10 +16,11 @@ test("한 이름에 둘 다 적혀 있으면 어느 표기로 불러도 한 사�
   for (const n of ["탁세빈", "Tak Sebin"]) assert.equal(Object.keys(two(n, "Tak Sebin (탁세빈)").people).length, 1, n);
   assert.equal(Object.keys(two("Tak Sebin (탁세빈)", "수빈").people).length, 2);
 });
-test("따로 적힌 이름은 자동으로 안 합치고 돌보기가 알려 준다. 고른 묶음만 합친다", () => {
-  const f = two("탁세빈", "Tak Sebin"); assert.equal(Object.keys(f.people).length, 2);
+test("따로 적힌 이름: 후보가 하나면 합치고(12-18 #272), 이미 갈라진 것은 돌보기가 알려 준다. 고른 묶음만 합친다", () => {
+  assert.equal(Object.keys(two("탁세빈", "Tak Sebin").people).length, 1, "후보가 하나면 자동으로");
+  const f = two("탁세빈", "수빈"); f.people["Tak Sebin"] = { name: "Tak Sebin", records: [] };   // 예전에 이미 갈라진 채팅
   const it = healthOf(f).items.find((x) => x.key === "dup"); assert.equal(it.n, 1); assert.equal(it.level, "warn"); assert.ok(healthOf(f).score >= 1);
   f.people["김민지"] = { name: "김민지", records: [] }; f.people["민지"] = { name: "민지", records: [] };
-  const g = samePeople(f).find((x) => x.some((e) => e.name === "탁세빈")); assert.equal(mergeAllDuplicates(f, { only: g.map((e) => e.id) }).merged, 1); assert.equal(Object.keys(f.people).length, 3); assert.equal(Object.keys(f.emo).length, 1);
+  const g = samePeople(f).find((x) => x.some((e) => e.name === "탁세빈")); assert.equal(mergeAllDuplicates(f, { only: g.map((e) => e.id) }).merged, 1); assert.equal(Object.keys(f.people).length, 4); assert.ok(!f.people["Tak Sebin"] || !f.people["탁세빈"], "탁세빈·Tak Sebin이 하나로");
   assert.equal(healthOf(two("탁세빈", "김하늘")).items.find((x) => x.key === "dup").n, 0);
 });
