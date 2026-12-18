@@ -10,14 +10,14 @@ import { AnimatePresence, motion, useInView, useMotionTemplate, useMotionValue, 
 import { cn } from "../cn.js";
 import { spring } from "../motion.js";
 
-export function MagicCard({ children, className, size = 220 }) {
+export function MagicCard({ children, className, size = 220, ...p }) {
   const x = useMotionValue(-size), y = useMotionValue(-size);
   const bg = useMotionTemplate`radial-gradient(${size}px circle at ${x}px ${y}px, color-mix(in oklab, var(--d-glow-2) 22%, transparent), transparent 70%)`;
   const ring = useMotionTemplate`radial-gradient(${size}px circle at ${x}px ${y}px, var(--d-glow-1), var(--d-glow-3) 45%, var(--d-line) 80%)`;
   const move = (e) => { if (e.pointerType !== "mouse") return; const r = e.currentTarget.getBoundingClientRect(); x.set(e.clientX - r.left); y.set(e.clientY - r.top); };
   const leave = () => { x.set(-size); y.set(-size); };
   return (
-    <div onPointerMove={move} onPointerLeave={leave} data-slot="magic-card" className={cn("group relative rounded-lg", className)}>
+    <div {...p} onPointerMove={move} onPointerLeave={leave} data-slot="magic-card" className={cn("group relative rounded-lg", className)}>
       <motion.div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] p-px [mask:linear-gradient(#fff_0_0)_content-box_exclude,linear-gradient(#fff_0_0)]" style={{ background: ring }} />
       <div className="dk-glass relative h-full rounded-[inherit] border border-line shadow-card">
         <motion.div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 transition-opacity duration-300 group-hover:opacity-100" style={{ background: bg }} />

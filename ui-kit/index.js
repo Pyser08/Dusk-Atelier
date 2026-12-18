@@ -16,3 +16,6 @@ export { Toaster, toast } from "./components/Toast.jsx";
 export { SettingRow, SettingGroup } from "./components/SettingRow.jsx";
 export { Shine } from "./components/Shine.jsx";
 export { MagicCard, BorderBeam, ShimmerButton, NumberTicker, AnimatedList } from "./components/Magic.jsx";
+
+export { useStagger } from "./useStagger.js";
+export { play, stagger, POP, EASE } from "./motion.js";

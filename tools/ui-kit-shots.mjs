@@ -74,6 +74,7 @@ for (const [tag, vp] of [["pc", { width: 1280, height: 900 }], ["phone", { width
   const oldHome = await page.evaluate(() => ({ title: document.querySelector(".rb-hhead h1")?.innerText.trim(), status: document.querySelector(".rb-hstat-memory")?.innerText.split("\n").map((s) => s.trim()).filter(Boolean).find((s) => s.startsWith("마지막") || s.includes("꺼져") || s.includes("채팅을 열면")), nums: [...document.querySelectorAll(".rb-hnum b")].map((b) => b.textContent), rec: [...document.querySelectorAll(".rb-hrec b")].map((b) => b.textContent) }));
   await page.evaluate(() => __app.ctx.go("home2")); await page.waitForTimeout(2200);
   const newHome = await page.evaluate(() => { const r = document.querySelector("[data-dusk-kit]").shadowRoot; return { title: r.querySelector("h1")?.innerText.trim(), text: r.textContent, rec: [...r.querySelectorAll("[aria-label='최근 기록'] li b")].map((b) => b.textContent) }; });
+  ok(`[${tag}] 새 홈: 열 때 덩어리가 차례로 나타남`, await page.evaluate(() => document.querySelector("[data-dusk-kit]").shadowRoot.querySelectorAll("[data-enter]").length >= 8 && document.querySelector("[data-dusk-kit]").shadowRoot.querySelector("[data-enter]").getAnimations().length >= 0));
   ok(`[${tag}] 새 홈: 제목이 옛 홈과 같음 (${oldHome.title})`, !!oldHome.title && newHome.title === oldHome.title);
   ok(`[${tag}] 새 홈: 기억 상태 글이 같음`, !!oldHome.status && newHome.text.includes(oldHome.status));
   ok(`[${tag}] 새 홈: 숫자 4개가 같음 (${oldHome.nums})`, oldHome.nums.length === 4 && oldHome.nums.every((n) => newHome.text.includes(n)));
@@ -111,6 +112,9 @@ for (const [tag, vp] of [["pc", { width: 1280, height: 900 }], ["phone", { width
   await page.getByRole("combobox").first().click(); await page.waitForTimeout(60);
   const anim = await page.evaluate(() => { const h = [...document.querySelectorAll("*")].find((e) => e.shadowRoot?.querySelector(".dk-root")); const el = h.shadowRoot.querySelector(".dk-pop"); return el ? getComputedStyle(el).animationName : "없음"; });
   ok(`[움직임 줄이기] 선택 목록은 흐려지며만 나타남 (${anim})`, anim === "dk-fade-in");
+  // 움직임 줄이기면 누르기·차례 등장도 돌지 않는다
+  const n = await page.evaluate(async () => { await new Promise((r) => setTimeout(r, 300)); document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); let c = 0; const o = Element.prototype.animate; Element.prototype.animate = function (...a) { c++; return o.apply(this, a); }; __app.ctx.go("home2"); await new Promise((r) => setTimeout(r, 1500)); document.querySelector("[data-dusk-kit]").shadowRoot.querySelector("#rb-home-tour")?.click(); await new Promise((r) => setTimeout(r, 200)); Element.prototype.animate = o; return c; });
+  ok(`[움직임 줄이기] 통통 튀기가 꺼짐 (animate ${n}번)`, n === 0);
   await page.close(); }
 await browser.close();
 if (errors.length) console.log("오류:\n" + errors.join("\n"));

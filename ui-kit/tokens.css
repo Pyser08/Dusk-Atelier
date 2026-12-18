@@ -54,7 +54,9 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);       /* 나타나고 사라질 때 */
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);   /* 화면 안에서 옮겨 갈 때 */
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);    /* 아래에서 올라오는 시트 */
-  --ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);   /* 스위치처럼 직접 누른 것만 살짝 튐 */
+  --ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-pop: cubic-bezier(.2, 1.45, .4, 1);         /* 통통 튀기(Dusk Studio와 같음) — 나타나기·누르기·스위치 */
+  --ease-soft: cubic-bezier(.2, .85, .25, 1);
 }
 
 /* 세계: '황혼 관측소' — 해가 막 진 하늘(남보라→자주) 위에 밤유리 패널, 노을 산호→자홍→보라 빛.
@@ -95,35 +97,45 @@
 /* 움직임 줄이기: 0으로 끄지 않고 위치 이동만 빼서 투명도로만 보인다(아래 팝업 규칙 참고). */
 
 /* 팝업 등장 — 시간·곡선은 Emil 표: 작은 팝업 180ms, 창 240ms, 시트 400ms. 나갈 때도 ease-out, 더 짧게. */
-@keyframes dk-pop-in { from { opacity: 0; transform: scale(.95); } }
-@keyframes dk-pop-out { to { opacity: 0; transform: scale(.97); } }
+/* 나타날 때 통 튀어나온다(scale·translate 속성 — Radix의 transform 자리 잡기와 따로 논다) */
+@keyframes dk-pop-in { from { opacity: 0; scale: .85; translate: 0 -6px; } }
+@keyframes dk-pop-out { to { opacity: 0; scale: .94; } }
 @keyframes dk-fade-in { from { opacity: 0; } }
 @keyframes dk-fade-out { to { opacity: 0; } }
-@keyframes dk-sheet-up { from { transform: translateY(100%); } }
-@keyframes dk-sheet-down { to { transform: translateY(100%); } }
-@keyframes dk-modal-in { from { opacity: 0; transform: translate(-50%, -50%) scale(.96); } }
-@keyframes dk-modal-out { to { opacity: 0; transform: translate(-50%, -50%) scale(.98); } }
-@keyframes dk-shine { 0% { background-position: 0% 0%; } 50% { background-position: 100% 100%; } to { background-position: 0% 0%; } }
+@keyframes dk-sheet-up { from { translate: 0 100%; } }
+@keyframes dk-sheet-down { to { translate: 0 100%; } }
+@keyframes dk-modal-in { from { opacity: 0; scale: .88; translate: 0 22px; } }
+@keyframes dk-modal-out { to { opacity: 0; scale: .96; translate: 0 8px; } }
+@keyframes dk-toast-in { from { opacity: 0; scale: .8; translate: 0 26px; } }
+@keyframes dk-thumb-on { 0% { scale: 1 1; } 40% { scale: 1.4 .9; } 100% { scale: 1 1; } }
+@keyframes dk-thumb-off { 0% { scale: 1 1; } 40% { scale: 1.4 .9; } 100% { scale: 1 1; } }
 .dk-pop { transform-origin: var(--radix-popper-transform-origin); }
-.dk-pop[data-state="open"], .dk-pop[data-state="delayed-open"], .dk-pop[data-state="instant-open"] { animation: dk-pop-in 180ms var(--ease-out); }
-.dk-pop[data-state="closed"] { animation: dk-pop-out 120ms var(--ease-out); }
+.dk-pop[data-state="open"], .dk-pop[data-state="delayed-open"], .dk-pop[data-state="instant-open"] { animation: dk-pop-in 240ms var(--ease-pop); }
+.dk-pop[data-state="closed"] { animation: dk-pop-out 130ms var(--ease-out); }
 .dk-fade[data-state="open"] { animation: dk-fade-in 200ms var(--ease-out); }
 .dk-fade[data-state="closed"] { animation: dk-fade-out 150ms var(--ease-out); }
-.dk-sheet[data-state="open"] { animation: dk-sheet-up 400ms var(--ease-drawer); }
+.dk-sheet[data-state="open"] { animation: dk-sheet-up 420ms var(--ease-pop); }
 .dk-sheet[data-state="closed"] { animation: dk-sheet-down 250ms var(--ease-drawer); }
-@media (min-width: 40rem) {
-  .dk-sheet[data-state="open"] { animation: dk-modal-in 240ms var(--ease-out); }
-  .dk-sheet[data-state="closed"] { animation: dk-modal-out 150ms var(--ease-out); }
+@media (min-width: 640px) {
+  .dk-sheet[data-state="open"] { animation: dk-modal-in 320ms var(--ease-pop); }
+  .dk-sheet[data-state="closed"] { animation: dk-modal-out 160ms var(--ease-out); }
 }
+.dk-root [data-sonner-toast][data-mounted="true"] { animation: dk-toast-in 360ms var(--ease-pop); }
+/* 스위치 손잡이: 늘어났다 붙는다 */
+[data-slot="switch-thumb"][data-state="checked"] { animation: dk-thumb-on 300ms var(--ease-soft); }
+[data-slot="switch-thumb"][data-state="unchecked"] { animation: dk-thumb-off 300ms var(--ease-soft); }
 @media (prefers-reduced-motion: reduce) {
   .dk-pop[data-state], .dk-sheet[data-state] { animation-name: dk-fade-in; }
   .dk-pop[data-state="closed"], .dk-sheet[data-state="closed"] { animation-name: dk-fade-out; }
-  .dk-root .dk-press:active { transform: none; }
-  .dk-shine { animation: none !important; }
+  .dk-root [data-sonner-toast], [data-slot="switch-thumb"] { animation: none !important; }
+  .dk-root .dk-lift:hover { translate: none; }
 }
-/* 누름 반응: 버튼·목록 줄 공통 (160ms ease-out, 0.97) */
-.dk-press { transition-property: transform, background-color, border-color, color, filter, box-shadow; transition-duration: 160ms; transition-timing-function: var(--ease-out); }
-.dk-press:active:not(:disabled) { transform: scale(.97); }
+/* 누를 때: 누르는 동안은 살짝 눌리고(160ms), 뗀 뒤 통 튀는 건 motion.js bindPress가 한다 */
+.dk-press { transition-property: transform, translate, background-color, border-color, color, filter, box-shadow; transition-duration: 160ms, 300ms, 160ms, 160ms, 160ms, 160ms, 160ms; transition-timing-function: var(--ease-out), var(--ease-pop), var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-out); }
+.dk-press:active:not(:disabled) { transform: scale(.95); }
+/* 올리면 살짝 떠오른다(카드·타일) */
+.dk-lift { transition: translate 300ms var(--ease-pop), box-shadow 200ms var(--ease-out), border-color 200ms var(--ease-out); }
+@media (hover: hover) { .dk-lift:hover { translate: 0 -3px; } }
 
 /* ── 분위기 ── 밤하늘: 오로라 얼룩 셋이 아주 천천히 흐르고, 별 점무늬와 고운 잡음.
    Magic UI dot-pattern·noise-texture·aurora를 CSS로만 옮김(그림 파일 없음). 움직임 줄이기면 멈춤. */

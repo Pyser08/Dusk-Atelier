@@ -4,6 +4,7 @@ import { useState } from "react";
 import css from "./tokens.gen.js";
 import { PortalCtx } from "./portal.js";
 import { Toaster } from "./components/Toast.jsx";
+import { bindPress } from "./motion.js";
 
 // @property는 Shadow DOM 안에서 무시되므로 문서 쪽에 한 번만 올린다(전역이지만 --tw- 이름이라 리스와 안 겹침).
 const PROP_RE = /@property\s+[^{]+\{[^}]*\}/g;
@@ -50,6 +51,7 @@ export function mountKit(host, node, { theme = "dark" } = {}) {
   const style = document.createElement("style"); style.textContent = shadowCss;
   const box = document.createElement("div"); box.style.cssText = "display:contents";
   sr.append(style, box);
+  if (!sr.__duskPress) { sr.__duskPress = true; bindPress(sr); }   // 누르면 통(모든 버튼·탭·스위치)
   const root = createRoot(box);
   root.render(<Shell theme={theme}>{node}</Shell>);
   let done = false;

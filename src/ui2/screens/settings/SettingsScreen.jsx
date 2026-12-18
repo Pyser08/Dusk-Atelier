@@ -3,7 +3,7 @@
 // 바꾼 기록(noteEdits)·변경 이력(pushHist)까지 똑같이 남긴다. 연달아 바꾸면 0.25초 모아 한 번에 저장(옛 saveQuiet와 같음).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Brain, Cloud, Cpu, Layers, RotateCcw, Search, Wrench } from "lucide-react";
-import { Badge, Button, EmptyState, NumberField, Select, SettingGroup, SettingRow, Skeleton, Switch, TextField, cn, toast } from "../../../../ui-kit/index.js";
+import { Badge, Button, EmptyState, NumberField, Select, SettingGroup, SettingRow, Skeleton, Switch, TextField, cn, toast, useStagger } from "../../../../ui-kit/index.js";
 import { DEFS, GROUPS, readDef, writeDef, isChanged } from "../../settings/defs.js";
 import { noteEdits, DUSK_FOLLOW } from "../../../engine/defaultfollow.js";
 import { pushHist } from "../../../engine/settingsutil.js";
@@ -38,6 +38,8 @@ export function SettingsScreen({ ctx, actions }) {
   }, [S, g, q]);
   const changedIn = (gid) => S ? DEFS.filter((d) => d.group === gid && isChanged(d, S)).length : 0;
 
+  const box = useRef(null);
+  useStagger(box, [g, !!S, !!q], { step: 22, max: 16, duration: 300 });   // 묶음을 바꾸면 줄이 차례로
   const control = (d) => {
     if (d.type === "action") return <Button size="sm" onClick={() => actions[d.action]?.()}>{d.label}</Button>;
     const v = readDef(d, S);
@@ -48,8 +50,8 @@ export function SettingsScreen({ ctx, actions }) {
     const options = (named[d.options] ?? d.options).map((o) => ({ ...o, value: o.value || NONE }));
     return <Select value={v || NONE} onValueChange={(x) => save(d, x === NONE ? "" : x)} options={options} aria-label={d.title} className="w-full @lg:w-60" />;
   };
-  const row = (d) => <SettingRow key={d.id} id={d.id} title={d.title} desc={d.desc} help={d.help} stack={d.type === "select" || d.type === "text"} control={control(d)}
-    changed={isChanged(d, S)} onReset={() => save(d, d.def)} error={(d.warn && d.warn(readDef(d, S))) || undefined} />;
+  const row = (d) => <div key={d.id} data-enter=""><SettingRow id={d.id} title={d.title} desc={d.desc} help={d.help} stack={d.type === "select" || d.type === "text"} control={control(d)}
+    changed={isChanged(d, S)} onReset={() => save(d, d.def)} error={(d.warn && d.warn(readDef(d, S))) || undefined} /></div>;
 
   const group = GROUPS.find((x) => x.id === g), common = shown.filter((d) => d.tier !== "more"), more = shown.filter((d) => d.tier === "more");
   const total = S ? DEFS.filter((d) => isChanged(d, S)).length : 0;
@@ -74,7 +76,7 @@ export function SettingsScreen({ ctx, actions }) {
             </button>); })}
         </nav>
 
-        <section className="flex min-w-0 flex-1 flex-col gap-5" aria-live="polite">
+        <section ref={box} className="flex min-w-0 flex-1 flex-col gap-5" aria-live="polite">
           {!S ? <div className="flex flex-col gap-2"><Skeleton className="h-14" /><Skeleton className="h-14" /><Skeleton className="h-14" /></div> : <>
             <div className="flex items-end justify-between gap-2">
               <div><h2 className="text-lg font-bold">{q ? `“${q}” 찾은 결과` : group.label}</h2><p className="text-sm text-sub">{q ? `${shown.length}칸` : group.desc}</p></div>

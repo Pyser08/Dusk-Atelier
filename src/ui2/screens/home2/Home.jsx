@@ -1,9 +1,9 @@
 /** @jsxRuntime automatic */
 // 새 홈(UI 리뉴얼). 정보·동작은 src/ui/homedata.js(옛 홈과 같이 씀), 팝업은 옛 창을 그대로 연다(actions).
 // 옮긴 차례는 HandOff/ui-elements/home.md. 지금: 1차(머리·바로가기·숫자·최근 기록·이어서 하기·발).
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Brain, Bug, ChevronRight, CircleHelp, History, Layers, Network, Upload, Wrench } from "lucide-react";
-import { Badge, Button, Card, EmptyState, MagicCard, NumberTicker, Skeleton, Switch, cn } from "../../../../ui-kit/index.js";
+import { Badge, Button, Card, EmptyState, MagicCard, NumberTicker, Skeleton, Switch, cn, useStagger } from "../../../../ui-kit/index.js";
 
 const TONE = { on: "ok", prep: "accent", off: "neutral", err: "bad" };
 const TONE_LABEL = { on: "사용 중", prep: "준비", off: "꺼짐", err: "멈춤" };
@@ -11,7 +11,7 @@ const TONE_LABEL = { on: "사용 중", prep: "준비", off: "꺼짐", err: "멈�
 function Tile({ icon, title, desc, onClick, id, wide }) {
   return (
     <button type="button" id={id} onClick={onClick}
-      className={cn("dk-press dk-glass group flex items-center gap-3 rounded-lg border border-line p-4 text-left shadow-card hover:border-faint/40", wide && "sm:col-span-2")}>
+      data-enter="" className={cn("dk-press dk-lift dk-glass group flex items-center gap-3 rounded-lg border border-line p-4 text-left shadow-card hover:border-faint/40", wide && "sm:col-span-2")}>
       <span className="grid size-11 shrink-0 place-items-center rounded-md bg-gradient-to-br from-glow-1/25 via-glow-2/20 to-glow-3/25 ring-1 ring-inset ring-white/10 [&_svg]:size-5">{icon}</span>
       <span className="min-w-0 flex-1"><b className="block text-[15px] font-bold">{title}</b><span className="block text-xs text-sub">{desc}</span></span>
       <ChevronRight className="size-4 shrink-0 text-faint transition-transform duration-150 group-hover:translate-x-0.5" />
@@ -20,7 +20,7 @@ function Tile({ icon, title, desc, onClick, id, wide }) {
 }
 function Num({ label, value }) {
   return (
-    <MagicCard className="h-full"><div className="flex h-full flex-col justify-between gap-1 p-4">
+    <MagicCard className="dk-lift h-full" data-enter=""><div className="flex h-full flex-col justify-between gap-1 p-4">
       <NumberTicker value={value} className="text-[32px] leading-none font-extrabold tracking-[-0.04em]" />
       <span className="text-sm text-sub">{label}</span>
     </div></MagicCard>
@@ -32,11 +32,14 @@ export function Home({ ctx, act }) {
   const [d, setD] = useState(null), [allOn, setAllOn] = useState(null);
   const load = () => act.data().then((x) => { setD(x); setAllOn(x.globalOn); });
   useEffect(() => { load(); }, []);
+  const box = useRef(null);
+  useStagger(box, []);                       // 처음 열 때 차례로
+  useStagger(box, [!!d], { step: 30, max: 12, kf: [{ opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1 }] });   // 정보가 채워질 때 숫자·목록
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 md:p-8">
+    <div ref={box} className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 md:p-8">
       {/* 머리: 지금 열린 채팅 + 장기 기억 상태 */}
-      <header className="flex flex-col gap-4">
+      <header className="flex flex-col gap-4" data-enter="">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm text-sub">지금 열린 채팅</p>
@@ -80,7 +83,7 @@ export function Home({ ctx, act }) {
 
       <div className="grid gap-3 md:grid-cols-5">
         {/* 최근 기록 */}
-        <Card className="p-4 md:col-span-3" aria-label="최근 기록">
+        <Card className="dk-lift p-4 md:col-span-3" aria-label="최근 기록" data-enter="">
           <Head right={d?.recent.length ? <Button size="sm" variant="ghost" id="rb-home-recall" onClick={() => act.openWiki(d, "")}>전체 보기</Button> : null}>최근 기록</Head>
           {!d ? <div className="flex flex-col gap-2"><Skeleton className="h-4 w-4/5" /><Skeleton className="h-4 w-3/5" /></div>
             : d.recent.length ? (
@@ -94,7 +97,7 @@ export function Home({ ctx, act }) {
             ) : <EmptyState title="아직 기록이 없어요" desc="채팅을 이어 가면 여기에 쌓여요." />}
         </Card>
         {/* 이어서 하기 */}
-        <Card className="p-4 md:col-span-2" aria-label="이어서 하기">
+        <Card className="dk-lift p-4 md:col-span-2" aria-label="이어서 하기" data-enter="">
           <Head>이어서 하기</Head>
           <div className="flex flex-wrap gap-2">
             {(d?.whoRecent ?? []).map((n) => <Button key={n} size="sm" onClick={() => act.openWiki(d, n)}>{n} 인물 위키</Button>)}
@@ -106,7 +109,7 @@ export function Home({ ctx, act }) {
       </div>
 
       {/* 발 */}
-      <footer className="flex flex-wrap justify-center gap-2">
+      <footer className="flex flex-wrap justify-center gap-2" data-enter="">
         <Button size="sm" variant="ghost" id="rb-home-tour" onClick={() => act.tour()}><CircleHelp />처음 둘러보기</Button>
         <Button size="sm" variant="ghost" onClick={() => act.changelog()}><History />v{ctx.version} · 새로 바뀐 점</Button>
       </footer>
