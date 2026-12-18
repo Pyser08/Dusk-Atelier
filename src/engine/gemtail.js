@@ -3,6 +3,7 @@
 // 프리셋·봇·모듈·로어북의 system(출력 형식 지시 등)은 건드리지 않는다 — 지시가 약해져 상태창 태그 등이 깨질 수 있다.
 import { MARKER } from "./memoryinject.js";
 import { usageExtra } from "./costcalc.js";
+import { dropPingLogs } from "./keepalive.js";
 
 // 12-18 신고 #269: 요금 등급 — 응답(trafficType·serviceTier)에 플렉스가 있으면 그것, 없으면 보낸 본문의 service_tier·serviceTier(플렉스만 본다)
 export function tierOf(response, body) {
@@ -135,7 +136,8 @@ export function noteDuskSent(url, body, status = null) {
   list.push({ timestamp: Date.now(), url: String(url ?? "").split("?")[0], body: typeof body === "string" ? body : JSON.stringify(body ?? ""), status, response: "" });
   if (list.length > 4) list.splice(0, list.length - 4);
 }
-export const withDuskSent = (logs) => (logs == null ? logs : [...(Array.isArray(logs) ? logs : []), ...(globalThis.__duskSentLog ?? [])]);
+// 12-18 캐시 유지 핑 요청은 뺀다(본 요청과 본문이 같아 그 턴 값으로 읽힐 수 있다)
+export const withDuskSent = (logs) => (logs == null ? logs : [...dropPingLogs(Array.isArray(logs) ? logs : []), ...(globalThis.__duskSentLog ?? [])]);
 function modelIn(body) { try { const b = JSON.parse(body); return String(b?.model ?? b?.modelId ?? b?.model_id ?? ""); } catch { return ""; } }
 // 신고 #109: 주소에서 모델 이름 — Gemini·Vertex /models/<이름>, Bedrock(유미 프로바이더 등) /model/<id>/invoke·converse, Azure /deployments/<이름>/
 export function urlModel(url) {
