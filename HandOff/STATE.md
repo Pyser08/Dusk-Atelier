@@ -1,3 +1,15 @@
+## [v2.4.64 · 장기기억 1.4.41 · 캐싱 0.2.8] 12-18 OOM 읽기 사본·플렉스·#256·#257·#259·#261·#262·#264·#266·#267·#269 (브랜치 fix/report-256-270, feat/af-reapply 포함)
+- OOM: data/apiread.js read·readCharNow가 다 읽은 값을 TTL 뒤에도 Map에 남겨(최대 8+4) 봇 통째 사본을 붙잡음 → TTL 뒤 drop. perfstat 행마다 heapMaxMB(performance.memory). 실기기 확인 없음 — 다음 신고 perf heapMaxMB로 단계 확인.
+- 플렉스(#269): costcalc FLEX_RATE 0.5·isFlex, engine/gemtail tierOf(응답 trafficType·serviceTier, 본문 service_tier), providerusage usageFromPm이 pricing.serviceTier·serviceTier·pricingTier·usage.costUsd를 읽음(유미 메타데이터 칸 이름은 실물 미확인 — 1.21.0엔 메타 훅이 없음). 규격 문서 provider-usage.md에 serviceTier·costUsd(선택).
+- #261 verdict route: 앞 요청과 info.host가 다르면. breakcause OWNER route, 허브 C_WHY·WHY·CAUSE에 route(서버 저장소 server/dusk-hub만 — 실행 중 허브(~/dusk-hub, 직접 띄운 node)는 안 바꿈·재시작 안 함).
+- #257 engine/gemtail dropDupDusk: 1천 자 이상 같은 Dusk 칸(memo 없음) 두 번이면 뒤를 뺌, appendInfo.dup. 복제 원인은 재현 못 함.
+- #264 runai createPacer(PACE_MAX 2, GAP 1.2s, globalThis.__duskAuxPacer): model 모드 말고 모두. 자동 기록 시점(다음 입력)은 설정 그대로(#145 결정).
+- #267 modelhub runeDefaultPick: dusk.rune.model이 없으면 risuSlotSrc. memorybridge 기억 묻기는 pickForDusk.
+- #262 namecard linkNames: 줄 맨 앞이면 U+200B를 앞에(마크다운 HTML 덩어리 방지). 처음엔 건너뛰기로 했다가 이름이 줄 맨 앞에만 있으면 링크가 사라져(report5-phase3) 바꿈.
+- #256 applyEmo 자기 자신 쌍 버림. #259 advanced 추가 프롬프트 모두 지우기. #266 aistopbtn 시작 직후 rbm:ui:v1에서 aiStopFloat 먼저 읽음.
+- 자동 맞춤(feat/af-reapply): 다시 켜짐은 앞에 줄이 다 있고 첫머리가 안 겹치면 첫머리만, label()은 태그 줄 건너뜀.
+- 안 한 것: #258(Risu64 + 성인 프로필)은 하지 않음. #245·#268 건의(정보 필요), #235·#270은 서버 쪽·옛 버전, #242 관리 페이지 튕김은 OOM 수정 효과를 봐야 함.
+
 ## [v2.4.63 · 장기기억 1.4.40 · 캐싱 0.2.7] 12-17 #253·#255 OOC·{{char}}·빈 기록, #249·#254 플러그인 경로 자동 맞춤 끔
 - engine/ooc.js dropOoc: 기억 읽는 사본(memoryrunner clean, recorder run)에서만. settings.skipOoc(기본 켬). 표시 없는 상담은 OOC_RULE 한 줄에만 기댐. 리수폿이 따로 읽는 경로는 안 걸림.
 - canonName: {{char}}·char → "". recorder oneshot: isNoneReply면 none(전엔 single tries 1이라 실패).
