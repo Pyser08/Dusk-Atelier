@@ -33,6 +33,8 @@ async function reportUsage(u) {
       cacheWriteTokens: u.cacheWrite ?? null,
       outputTokens: u.outputTokens ?? null,
       ok: u.ok !== false,                 // 실패·중단이면 false
+      serviceTier: u.serviceTier ?? null, // (선택, 12-18) 요금 등급. "flex"면 Dusk가 표준가의 절반으로 계산
+      costUsd: u.costUsd ?? null,         // (선택, 12-18) 프로바이더가 계산한 실제 값(달러). 있으면 이 값을 그대로 보여 줌
     });
   } catch { /* 예전 리스거나 Dusk가 없음 — 무시 */ }
 }
@@ -55,6 +57,6 @@ Dusk가 처음 받으면 콘솔에 `○○에서 사용량을 받고 있어요`�
 유미는 자기 훅 규격(hook-ipc v1)을 써요. Dusk가 시작할 때 유미에 **메타데이터 훅** `dusk_cache_usage`를 등록해요(`src/data/providerhook.js` `startPmHook`).
 
 - 사용자가 유미 설정 → 훅 탭에서 ‘Dusk 캐시 상자 사용량’을 켜야 이벤트가 와요(새 훅은 기본 꺼짐).
-- 받는 것: 요청 종류(main·auxiliary·ipc), 모델 이름, 입력·캐시·출력 토큰, 성공 여부. 프롬프트·응답 글·키는 오지 않아요. 요청·응답은 바꾸지 않아요.
+- 받는 것: 요청 종류(main·auxiliary·ipc), 모델 이름, 입력·캐시·출력 토큰, 성공 여부, 요금 등급(`pricing.serviceTier`·`serviceTier`·`pricingTier` — 12-18 플렉스 표시)과 `usage.costUsd`(있으면). 프롬프트·응답 글·키는 오지 않아요. 요청·응답은 바꾸지 않아요.
 - 메인 채팅 요청(`kind: "main"`)만 캐시 상자의 본 답변 값으로 써요.
 - 양쪽 `//@allowed-ipc`에 서로의 이름이 있어야 해요. Dusk 헤더에는 `provider-manager`와 자기 이름 `dusk_atelier`(리스 v2026.4.181 이하 버그 대응)를 넣었어요.

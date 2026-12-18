@@ -1,0 +1,25 @@
+// 12-18 신고 #269: 플렉스 요금 등급 — 표준가의 절반으로 계산하고 캐시 상자에 표시
+import test from "node:test";
+import assert from "node:assert/strict";
+import { costOf, isFlex } from "../src/engine/costcalc.js";
+import { tierOf } from "../src/engine/gemtail.js";
+import { usageFromPm } from "../src/engine/providerusage.js";
+
+const P = { id: "google/gemini-x", prompt: 2e-6, completion: 12e-6, cacheRead: 0.2e-6, cacheWrite: null };
+test("플렉스면 입력·출력·캐시 값이 모두 절반, 아니면 그대로", () => {
+  const r = { input: 100000, cached: 60000, out: 1000 }, std = costOf(r, P), fx = costOf({ ...r, tier: "flex" }, P);
+  assert.ok(Math.abs(fx.total - std.total / 2) < 1e-12); assert.ok(Math.abs(fx.saved - std.saved / 2) < 1e-12); assert.equal(fx.flex, true); assert.equal(std.flex, undefined);
+  assert.equal(costOf({ ...r, tier: "flex", cost: 0.05 }, P).total, 0.05, "실제 값을 알려 주면 그것");
+  assert.ok(isFlex("ON_DEMAND_FLEX") && !isFlex("ON_DEMAND") && !isFlex(""));
+});
+test("요금 등급은 응답 값이 먼저, 없으면 보낸 본문의 service_tier", () => {
+  assert.equal(tierOf('{"usageMetadata":{"trafficType":"ON_DEMAND_FLEX"}}', ""), "ON_DEMAND_FLEX");
+  assert.equal(tierOf('{"usageMetadata":{"trafficType":"ON_DEMAND"}}', '{"service_tier":"flex"}'), "flex");
+  assert.equal(tierOf('{}', '{"serviceTier":"FLEX"}'), "flex");
+  assert.equal(tierOf('{"service_tier":"default"}', '{}'), "default");
+});
+test("유미 메타데이터의 등급·실제 값 칸을 읽는다", () => {
+  const ev = { requestId: "r1", kind: "main", outcome: { status: "success" }, metadata: { startedAt: 1.8e12, durationMs: 1000, model: { modelId: "gemini-x" }, usage: { inputTokens: 1000, cachedInputTokens: 600, outputTokens: 50, costUsd: 0.001 }, pricing: { serviceTier: "flex" } } };
+  const u = usageFromPm(ev); assert.equal(u.tier, "flex"); assert.equal(u.cost, 0.001);
+  const u2 = usageFromPm({ ...ev, metadata: { ...ev.metadata, pricing: undefined, usage: { inputTokens: 1000, cachedInputTokens: 600, pricingTier: "flex" } } }); assert.equal(u2.tier, "flex"); assert.equal(u2.cost, undefined);
+});

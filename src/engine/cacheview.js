@@ -120,7 +120,7 @@ export function costLines(r) {
   else if (r?.pdfOff) out.push(`PDF 모드: 켜져 있지만 이번엔 글로 보냈어요 — ${r.pdfOff}`);
   out.push(`출력 ${r?.out != null ? `${n(r.out)}토큰` : "-"}${r?.think ? ` (생각 ${n(r.think)}${r.outHasThink ? " 포함" : " 따로"})` : ""}`);
   if (p) {
-    out.push(`이번 응답 ${money(p.total)}${p.reported ? " (OpenRouter가 알려 준 실제 값)" : " (가격표로 계산)"}${p.input != null ? ` · 입력 ${money(p.input)} · 출력 ${money(p.output)}` : ""}`);
+    out.push(`이번 응답 ${money(p.total)}${p.reported ? (r?.hook ? " (프로바이더가 알려 준 실제 값)" : " (OpenRouter가 알려 준 실제 값)") : p.flex ? " (가격표의 플렉스 값 — 표준가의 절반)" : " (가격표로 계산)"}${p.input != null ? ` · 입력 ${money(p.input)} · 출력 ${money(p.output)}` : ""}`);
     out.push(p.saved < 0 ? `캐시 쓰기 값 때문에 오히려 ${money(-p.saved)} 더 들었어요(읽은 캐시가 적고 새로 쓴 캐시가 많음)` : `캐시로 아낀 값 ${p.saved != null ? money(p.saved) : "- (이 모델의 캐시 가격을 몰라요)"}${p.saved > 0 && p.total > 0 ? ` · 캐시가 없었다면 ${money(p.total + p.saved)}` : ""}`);
     if (p.model) out.push(`가격 기준 ${p.model} (OpenRouter 가격표, 달러)`);
   } else out.push("가격: 이 모델의 가격을 찾지 못했어요(토큰만 보여 드려요)");
@@ -128,7 +128,7 @@ export function costLines(r) {
 }
 // 복사용 글: 요약 + 상세
 export const recReport = (r, d = null) => [`Dusk 응답 비용·캐시 · ${new Date(r.at).toLocaleString()} · 모델 ${r.model || "알 수 없음"}`, cacheText(r), ...costLines(r), cacheNote(r), ...(d ? ["── 상세", ...diffLines(r, d)] : [])].join("\n");
-const summaryOf = (r) => `⚡ ${cacheText(r)}${r?.pdf ? ` · PDF ${r.pdf.pages}쪽` : ""}${r?.price ? ` · 이번 ${money(r.price.total)}${r.price.saved > 0 ? ` · 아낌 ${money(r.price.saved)}` : ""}` : ""}`;   // 글(접근성 이름·복사용)
+const summaryOf = (r) => `⚡ ${cacheText(r)}${r?.pdf ? ` · PDF ${r.pdf.pages}쪽` : ""}${r?.price ? ` · 이번 ${money(r.price.total)}${r.tier === "flex" ? "(플렉스)" : ""}${r.price.saved > 0 ? ` · 아낌 ${money(r.price.saved)}` : ""}` : ""}`;   // 글(접근성 이름·복사용)
 // 12-01 디자인: 닫힘 = 한 줄 칩(캐시 배지 · 입력 · 이번 값 · 아낀 값) / 열림 = 구성 막대 · 카드 3칸 · 아낀 값 · 복사·상세 버튼. 인라인 스타일만(메시지 HTML)
 const inner = (r, d = null, { noClick = false } = {}) => {
   if (r?.unread) return unreadInner(r);
@@ -142,7 +142,7 @@ const inner = (r, d = null, { noClick = false } = {}) => {
     + pill(`⚡ ${pc}%`, `rgba(${rgb},.18)`, c)
     + (r?.pdf ? pill(`📄 PDF ${n(r.pdf.pages)}쪽`, "rgba(91,156,240,.18)", "#5b9cf0") : "")
     + `<span style="font-size:12.5px;${MUTE};flex:1 1 auto;min-width:120px">캐시 ${n(cached)} / 입력 ${n(input)}토큰</span>`
-    + (pr ? `<span style="font-size:13px;font-weight:800;white-space:nowrap">${esc(money(pr.total))}</span>${pr.saved > 0 ? pill(`−${esc(money(pr.saved))} 아낌`, "rgba(72,187,120,.16)", GREEN) : ""}` : "")
+    + (pr ? `${r?.tier === "flex" ? pill("플렉스", "rgba(91,156,240,.16)", "#5b9cf0") : ""}<span style="font-size:13px;font-weight:800;white-space:nowrap">${esc(money(pr.total))}</span>${pr.saved > 0 ? pill(`−${esc(money(pr.saved))} 아낌`, "rgba(72,187,120,.16)", GREEN) : ""}` : "")
     + `</summary>`;
   const bar = `<div style="margin:2px 0 4px"><div style="display:flex;height:8px;border-radius:999px;overflow:hidden;background:${LINE}">`
     + `<span style="width:${w(cached)}%;background:${GREEN}"></span><span style="width:${w(cw)}%;background:${AMBER}"></span><span style="width:${w(fresh)}%;background:rgba(160,160,176,.55)"></span></div>`

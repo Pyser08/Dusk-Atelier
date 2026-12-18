@@ -19,10 +19,13 @@ export function usageFromPm(ev) {
   const write = num(u, "cacheWriteTokens", "cacheCreationTokens", "cacheCreationInputTokens", "cache_creation_input_tokens", "cacheWrite");
   const out = num(u, "outputTokens", "completionTokens", "output_tokens", "completion_tokens", "output");
   if (input != null && cached != null && input < cached) input += cached + (write ?? 0);
+  // 12-18 신고 #269: 요금 등급(플렉스)과 유미가 계산한 값 — 칸 이름이 버전마다 달라 흔한 이름을 함께 본다
+  const tier = [md.pricing?.serviceTier, md.pricing?.pricingTier, md.serviceTier, md.pricingTier, u.pricingTier, u.serviceTier, ev.serviceTier].find((v) => typeof v === "string" && v.trim()) ?? "";
+  const costUsd = num(u, "costUsd", "cost") ?? num(md, "costUsd") ?? num(md.pricing ?? {}, "costUsd");
   // 신고 #234: attemptIndex는 유미의 재시도 번호(429·서버 오류 뒤 다시 보냄)다. 도구 단계로 읽어 재시도 끝에 성공한 요청 값을 버렸다 → 단계는 1, 재시도 번호는 따로
   return cleanUsage({ requestId: ev.requestId, step: 1, attempt: Math.max(0, Number(md.attemptIndex) || 0), startedAt, endedAt: Number.isFinite(dur) ? startedAt + dur : undefined,
     mode: ev.kind === "main" ? "model" : `${String(ev.kind || "other").slice(0, 12)}:${String(ev.mode || "").slice(0, 16)}`, model: md.model?.modelId || md.model?.name || md.model?.id || "",
-    ok: ev.outcome?.status === "success", inputTokens: input ?? undefined, cachedTokens: cached ?? undefined, cacheWriteTokens: write ?? undefined, outputTokens: out ?? undefined }, PM_NAME);
+    ok: ev.outcome?.status === "success", inputTokens: input ?? undefined, cachedTokens: cached ?? undefined, cacheWriteTokens: write ?? undefined, outputTokens: out ?? undefined, serviceTier: tier || undefined, costUsd: costUsd ?? undefined }, PM_NAME);
 }
 const KEEP = 60, NEAR = 15e3;   // NEAR: Dusk가 요청을 넘긴 뒤 프로바이더가 보내기까지
 const tok = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1e9 ? Math.round(v) : null);
@@ -33,7 +36,8 @@ export function cleanUsage(m, sender = "") {
   const startedAt = tok2(m.startedAt), endedAt = tok2(m.endedAt), requestId = str(m.requestId, 80), mode = str(m.mode, 30);
   if (!requestId || !mode || startedAt == null) return null;
   return { sender: str(sender, 80), requestId, step: Math.max(1, tok(m.step) ?? 1), attempt: Math.min(99, tok(m.attempt) ?? 0), startedAt, endedAt: endedAt != null && endedAt >= startedAt ? endedAt : null, mode, model: str(m.model, 120), ok: m.ok !== false,
-    input: tok(m.inputTokens), cached: tok(m.cachedTokens), write: tok(m.cacheWriteTokens), out: tok(m.outputTokens) };
+    input: tok(m.inputTokens), cached: tok(m.cachedTokens), write: tok(m.cacheWriteTokens), out: tok(m.outputTokens),
+    ...(str(m.serviceTier, 20) ? { tier: str(m.serviceTier, 20) } : {}), ...(typeof m.costUsd === "number" && Number.isFinite(m.costUsd) && m.costUsd >= 0 && m.costUsd < 1e4 ? { cost: m.costUsd } : {}) };
 }
 const tok2 = (v) => (typeof v === "number" && Number.isFinite(v) && v > 1e12 && v < 1e14 ? v : null);   // 밀리초 시각
 const book = () => (globalThis.__duskProviderUsage ??= []);

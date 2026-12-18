@@ -347,7 +347,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   function fromHook(st, sentAt) {
     if (!st || (!st.viaPlugin && !st.nameless && st.model)) return null;
     const u = pickUsage(sentAt, st.lastAt > sentAt ? st.lastAt : Infinity); if (!u) return null;
-    return { at: u.startedAt, model: u.model, gemini: isGeminiName(u.model), input: u.input, cached: u.cached, cacheWrite: u.write ?? 0, out: u.out, think: null, hook: true, info: { host: "", provider: u.sender, model: u.model, status: 200, out: u.out, hasCacheField: true, seen: 1, keys: [] } };
+    return { at: u.startedAt, model: u.model, gemini: isGeminiName(u.model), input: u.input, cached: u.cached, cacheWrite: u.write ?? 0, out: u.out, think: null, hook: true, ...(u.cost != null ? { cost: u.cost } : {}), ...(u.tier ? { tier: u.tier } : {}), info: { host: "", provider: u.sender, model: u.model, status: 200, out: u.out, hasCacheField: true, seen: 1, keys: [], tier: u.tier ?? "" } };
   }
   async function read(key, sentAt, needle = "") {
     const told = fromHook(chats.get(key), sentAt); if (told) return told;
