@@ -1,3 +1,8 @@
+## [v2.4.65 · 장기기억 1.4.42 · 캐싱 0.2.9] 12-18 #271·#272·#160
+- #272 memoryapply normalizeKnownNames: canonName으로 못 찾은 새 이름은 soundAlike가 맞는 기존 인물이 딱 한 명이면 그 사람으로(사용자 결정 — #182 '따로 적힌 이름은 제안만'을 좁힘). soundname-1213 시험 고침.
+- #160·#272 turninfo chipRun: 추론 중(firstAt 없음) 약 4초마다 failedOf — 내 말 든 요청 기록 중 마지막이 4xx·5xx이고 4초 지났으면 '실패(HTTP n)'로 멈춤. 권한 없으면 예전대로 5분.
+- #271 runecache cacheFacts: append.reset 또는 af full·burst·chat-moved면 normal 사실 → 루네가 버그라 해도 신고 안 함.
+
 ## [v2.4.64 · 장기기억 1.4.41 · 캐싱 0.2.8] 12-18 OOM 읽기 사본·플렉스·#256·#257·#259·#261·#262·#264·#266·#267·#269 (브랜치 fix/report-256-270, feat/af-reapply 포함)
 - OOM: data/apiread.js read·readCharNow가 다 읽은 값을 TTL 뒤에도 Map에 남겨(최대 8+4) 봇 통째 사본을 붙잡음 → TTL 뒤 drop. perfstat 행마다 heapMaxMB(performance.memory). 실기기 확인 없음 — 다음 신고 perf heapMaxMB로 단계 확인.
 - 플렉스(#269): costcalc FLEX_RATE 0.5·isFlex, engine/gemtail tierOf(응답 trafficType·serviceTier, 본문 service_tier), providerusage usageFromPm이 pricing.serviceTier·serviceTier·pricingTier·usage.costUsd를 읽음(유미 메타데이터 칸 이름은 실물 미확인 — 1.21.0엔 메타 훅이 없음). 규격 문서 provider-usage.md에 serviceTier·costUsd(선택).
