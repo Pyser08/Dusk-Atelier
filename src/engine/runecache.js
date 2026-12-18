@@ -10,6 +10,11 @@ export function cacheFacts(r, x = null) {
   else if (r.pdfOff) add("normal", `PDF 모드는 켜져 있지만 이번엔 글로 보냄: ${r.pdfOff}`);
   if (r.n <= 2) add("normal", `${r.n}번째 요청이라 앞 요청이 없거나 맞춤 시작 전`);
   if (r.trim) add("normal", "옛 대화를 묶어 뺀 턴(앞부분이 바뀜)");
+  // 12-18 신고 #273: 원인 판정(rec.cause)은 객체라 예전 /^server\./ 검사가 늘 빗나갔다 → 이름(o)으로 본다
+  const co = typeof r.cause === "string" ? r.cause.split(".")[0] : r.cause?.o ?? "";
+  if (co === "chat") add("normal", "지난 대화 글이 바뀐 턴(직접 고치거나 다른 플러그인·정규식이 고침) — 바뀐 자리부터 깨지는 게 정상");
+  if (co === "server") add("normal", "보낸 글은 앞 요청과 이어졌는데 서버가 캐시를 안 씀(키 돌려 쓰기·서버 사정)");
+  if (/429|killer|rotat|balanc|pool/i.test(i.host ?? "")) add("setting", `키를 돌려 쓰는 중계(${i.host})로 보낸 것 같음 — 캐시는 키마다 따로라 자주 0%가 됨, 키 하나로 고정하면 이어짐`);
   // 12-18 신고 #271: 이어붙이기·자동 맞춤이 일부러 새로 시작한 턴은 고정해 두던 옛 글을 지금 원본으로 바꿔 보내므로 첫 칸부터 갈라지는 게 정상(그 한 턴만 깨짐)
   if (r.append?.reset) add("normal", `이어붙이기를 일부러 새로 시작한 턴${r.append.why ? `(${String(r.append.why).slice(0, 60)})` : ""} — 쌓아 둔 글을 지금 원본으로 바꿔 보내 앞부분부터 달라지는 게 정상, 이 한 턴만 깨짐`);
   else if (["full", "burst", "chat-moved"].includes(r.append?.af)) add("normal", "자동 맞춤이 고정해 두던 앞부분을 놓고 지금 원본으로 새로 시작한 턴 — 앞부분부터 달라지는 게 정상, 이 한 턴만 깨짐");
@@ -23,7 +28,7 @@ export function cacheFacts(r, x = null) {
   if (i.status >= 400) add("normal", `요청이 오류(HTTP ${i.status})로 끝남`);
   if (r.fb) add("bug", `캐시 맞춤이 3턴 연속 효과가 없어 원래 순서로 돌아감(${r.fb}턴 남음)`);
   if (d && !d.sysSame && r.moved) add("bug", "캐시 맞춤을 했는데도 시스템 글이 앞 요청과 달라짐");
-  if (d && d.where && r.moved && !r.trim && !/^server\./.test(r.cause ?? "") && r.n > 2 && r.gap <= 5 * 60e3 && pc < 30 && !out.some((f) => f.kind !== "bug")) add("bug", `맞춤 뒤에도 앞부분이 일찍 갈라짐(${d.where})`);
+  if (d && d.where && r.moved && !r.trim && co !== "server" && co !== "chat" && r.n > 2 && r.gap <= 5 * 60e3 && pc < 30 && !out.some((f) => f.kind !== "bug")) add("bug", `맞춤 뒤에도 앞부분이 일찍 갈라짐(${d.where})`);
   return out;
 }
 // 신고에 넣는 글: 대화 글 조각은 빼고(withText false) 숫자·자리만
