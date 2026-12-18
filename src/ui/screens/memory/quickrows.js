@@ -46,3 +46,11 @@ export function quickTopRows(ctx, memory) {
   }).catch(() => {});
   return box;
 }
+
+// 12-18 새 홈용: 같은 줄을 데이터로(코어 새 홈이 직접 그림). get() → 켜짐, set(v) → 알림 글
+export function quickRowData(ctx, memory) {
+  if (!memory?.store?.getIndex) return [];
+  return ROWS.map(([key, title, desc]) => ({ id: `mem-${key}`, kind: "switch", title, desc,
+    get: async () => ((await memory.store.getIndex())?.settings?.inject?.[key] !== false),
+    set: async (_c, v) => { await memory.store.updateIndex((i) => { i.settings.inject ??= {}; i.settings.inject[key] = v; }); memory.nameLinks?.invalidate?.(); return `${title}을 ${v ? "켰어요" : "껐어요"}.`; } }));
+}

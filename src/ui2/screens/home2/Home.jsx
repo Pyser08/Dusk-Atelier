@@ -2,7 +2,8 @@
 // 새 홈(UI 리뉴얼). 정보·동작은 src/ui/homedata.js(옛 홈과 같이 씀), 팝업은 옛 창을 그대로 연다(actions).
 // 옮긴 차례는 HandOff/ui-elements/home.md. 지금: 1차(머리·바로가기·숫자·최근 기록·이어서 하기·발).
 import { useEffect, useRef, useState } from "react";
-import { Brain, Bug, ChevronRight, CircleHelp, History, Layers, Network, Upload, Wrench } from "lucide-react";
+import { Brain, Bug, ChevronRight, CircleAlert, CircleHelp, Database, History, Layers, Network, Send, Upload, Users, Wrench } from "lucide-react";
+import { QuickSettings } from "./QuickSettings.jsx";
 import { Badge, Button, Card, EmptyState, NumberTicker, Skeleton, Switch, cn, useStagger, CoverFlow, BorderBeam } from "../../../../ui-kit/index.js";
 
 const TONE = { on: "ok", prep: "accent", off: "neutral", err: "bad" };
@@ -18,11 +19,17 @@ function Tile({ icon, title, desc, onClick, id, wide }) {
     </button>
   );
 }
-function Num({ label, value }) {
+// 숫자 한 칸: 아이콘·큰 숫자·이름·한 줄 풀이. '확인할 것'이 있으면 그 칸만 포인트 색.
+function Num({ label, value, icon, note, hot }) {
   return (
-    <div className="flex flex-col gap-1 px-4 py-3.5">
-      <NumberTicker value={value} className="text-[28px] leading-none font-bold tracking-[-0.03em] tabular-nums" />
-      <span className="text-xs text-sub">{label}</span>
+    <div className="group relative flex flex-col gap-2 overflow-hidden p-4">
+      <span className={cn("grid size-8 place-items-center rounded-md ring-1 ring-inset ring-line [&_svg]:size-4", hot ? "bg-accent-soft text-accent" : "bg-raised text-sub")}>{icon}</span>
+      <div className="flex items-baseline gap-1.5">
+        <NumberTicker value={value} className={cn("text-[32px] leading-none font-bold tracking-[-0.04em] tabular-nums", hot && "text-accent")} />
+        {hot ? <i className="dk-ping" aria-hidden="true" /> : null}
+      </div>
+      <div className="flex flex-col"><b className="text-sm font-semibold">{label}</b><span className="text-xs text-faint">{note}</span></div>
+      <span aria-hidden="true" className="pointer-events-none absolute -right-3 -bottom-4 text-line transition-transform duration-500 [transition-timing-function:var(--ease-pop)] group-hover:-translate-y-1 group-hover:scale-110 [&_svg]:size-20">{icon}</span>
     </div>
   );
 }
@@ -78,7 +85,7 @@ export function Home({ ctx, act }) {
       {/* 숫자(열린 채팅이 있을 때만) */}
       {d?.nums ? (
         <section aria-label="이 채팅 숫자" data-enter="" className="dk-spot dk-depth grid grid-cols-2 overflow-hidden rounded-xl border border-line bg-surface md:grid-cols-4 [&>*]:border-line max-md:[&>*:nth-child(-n+2)]:border-b [&>*:not(:first-child)]:md:border-l max-md:[&>*:nth-child(even)]:border-l">
-          <Num label="저장된 기억" value={d.nums.n1} /><Num label="이번에 넣음" value={d.nums.n2} /><Num label="인물" value={d.nums.n3} /><Num label="확인할 것" value={d.nums.n4} />
+          <Num label="저장된 기억" value={d.nums.n1} icon={<Database />} note="이 채팅에 쌓인 기억" /><Num label="이번에 넣음" value={d.nums.n2} icon={<Send />} note="마지막 요청에 넣은 기억" /><Num label="인물" value={d.nums.n3} icon={<Users />} note="기억하고 있는 사람" /><Num label="확인할 것" value={d.nums.n4} icon={<CircleAlert />} note={d.nums.n4 ? "살펴볼 게 있어요" : "모두 확인했어요"} hot={d.nums.n4 > 0} />
         </section>
       ) : null}
 
@@ -108,6 +115,8 @@ export function Home({ ctx, act }) {
           </div>
         </Card>
       </div>
+
+      <div data-enter=""><QuickSettings ctx={ctx} q={act.quick} /></div>
 
       {/* 발 */}
       <footer className="flex flex-wrap justify-center gap-2" data-enter="">

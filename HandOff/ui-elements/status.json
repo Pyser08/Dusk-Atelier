@@ -118,5 +118,29 @@
  },
  "base/home|버튼|최근 기록|v1.7.0-dev · 새로 바뀐 점": {
   "to": "home2:발"
+ },
+ "base/home|버튼||플로팅 버튼 설정 — 채팅 위 동그란 관계도 버튼 · 켜기·크기·불투명도 켜짐 ›": {
+  "to": "home2:quick"
+ },
+ "base/home|스위치||공정한 전개": {
+  "to": "home2:quick"
+ },
+ "base/home|버튼||유저 편향 없애기 — 캐릭터가 나만 편들지 않게 해요. 꺼짐": {
+  "to": "home2:quick"
+ },
+ "base/home|스위치||주사위 결과 표시": {
+  "to": "home2:quick"
+ },
+ "base/home|스위치||모델 호출 표시": {
+  "to": "home2:quick"
+ },
+ "base/home|스위치||이야기 시간 자동 삽입": {
+  "to": "home2:quick"
+ },
+ "base/home|스위치||캐릭터 상태창": {
+  "to": "home2:quick"
+ },
+ "base/home|스위치||장면 상태창": {
+  "to": "home2:quick"
  }
 }

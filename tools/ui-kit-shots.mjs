@@ -72,7 +72,13 @@ for (const [tag, vp] of [["pc", { width: 1280, height: 900 }], ["phone", { width
   // 새 홈(1차): 옛 홈과 같은 제목·상태 글·숫자·최근 기록인지, '모든 채팅' 스위치가 진짜로 저장되는지
   await page.evaluate(() => __app.ctx.go("home")); await page.waitForTimeout(1500);
   const oldHome = await page.evaluate(() => ({ title: document.querySelector(".rb-hhead h1")?.innerText.trim(), status: document.querySelector(".rb-hstat-memory")?.innerText.split("\n").map((s) => s.trim()).filter(Boolean).find((s) => s.startsWith("마지막") || s.includes("꺼져") || s.includes("채팅을 열면")), nums: [...document.querySelectorAll(".rb-hnum b")].map((b) => b.textContent), rec: [...document.querySelectorAll(".rb-hrec b")].map((b) => b.textContent) }));
+  const oldQuick = await page.evaluate(() => [...document.querySelectorAll(".rb-hqs .rb-story-helper .rb-srow")].filter((r) => !r.closest(".rb-hcache")).map((r) => r.querySelector(".t")?.firstChild?.textContent.trim()).filter(Boolean));
   await page.evaluate(() => __app.ctx.go("home2")); await page.waitForTimeout(2200);
+  const newQuick = await page.evaluate(() => [...document.querySelector("[data-dusk-kit]").shadowRoot.querySelectorAll("[aria-label='빠른 설정'] b")].map((b) => b.textContent));
+  ok(`[${tag}] 새 홈 2차: 빠른 설정 줄이 옛 홈과 같음 (${newQuick.length}줄)`, newQuick.length > 4 && oldQuick.every((x) => newQuick.includes(x)));
+  await page.getByRole("switch", { name: "이야기 시간 자동 삽입" }).click(); await page.waitForTimeout(500);
+  ok(`[${tag}] 새 홈 2차: 빠른 설정 스위치가 진짜로 저장됨`, (await page.evaluate(() => __app.ctx.api.pluginStorage.getItem("dusk.ui.storyTime"))) === "on");
+  await page.getByRole("switch", { name: "이야기 시간 자동 삽입" }).click(); await page.waitForTimeout(500);
   const newHome = await page.evaluate(() => { const r = document.querySelector("[data-dusk-kit]").shadowRoot; return { title: r.querySelector("h1")?.innerText.trim(), text: r.textContent, rec: [...r.querySelectorAll("[aria-label='최근 기록'] li b")].map((b) => b.textContent) }; });
   ok(`[${tag}] 새 홈: 열 때 덩어리가 차례로 나타남`, await page.evaluate(() => document.querySelector("[data-dusk-kit]").shadowRoot.querySelectorAll("[data-enter]").length >= 5 && document.querySelector("[data-dusk-kit]").shadowRoot.querySelector("[data-enter]").getAnimations().length >= 0));
   ok(`[${tag}] 새 홈: 제목이 옛 홈과 같음 (${oldHome.title})`, !!oldHome.title && newHome.title === oldHome.title);

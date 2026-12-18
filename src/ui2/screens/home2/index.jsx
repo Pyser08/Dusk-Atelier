@@ -7,6 +7,10 @@ import { openBugReport } from "../../../ui/screens/bugreport.js";
 import { openTour } from "../../../ui/tour.js";
 import { CHANGELOG, openChangelog } from "../../../ui/whatsnew.js";
 import { TABS, tabHidden } from "../../../ui/tabs.js";
+import { quickValues, quickRowDefs, outLenText, setDice } from "../../../ui/quickdata.js";
+import { openFab, openOutLen } from "../../../ui/quickset.js";
+import { openDiceDetail, LEVEL_LABEL } from "../../../ui/dicedetail.js";
+import { loadDiceLevel } from "../../../data/fairplay.js";
 
 export function renderHome2(ctx) {
   const host = document.createElement("div");
@@ -17,6 +21,13 @@ export function renderHome2(ctx) {
     hhmm, hint: CACHE_HINT, bug: () => openBugReport(ctx), tour: () => openTour(ctx), changelog: () => openChangelog(ctx, CHANGELOG.slice(0, 4), "변경 기록"),
     manageLive: TABS.some((t) => t.section === "manage" && !t.mobileOnly && !tabHidden(t, ctx.prefs.ui)),
     provider: !!(ctx.provider && ctx.prefs.ui?.experimental),
+    quick: {
+      defs: quickRowDefs(ctx), values: () => quickValues(ctx), diceLevel: () => loadDiceLevel(ctx.api).catch(() => "normal"),
+      addonRows: () => (ctx.ext?.list?.("data", "home.quick") ?? []).flatMap((f) => { try { return f(ctx) ?? []; } catch { return []; } }),
+      outLenText, levelLabel: LEVEL_LABEL, setDice: (v, fairNow) => setDice(ctx, v, fairNow),
+      openOutLen: (o) => openOutLen(ctx, o), openFab: (o) => openFab(ctx, o),
+      openDice: (st, setOn) => openDiceDetail(ctx, st, { setOn, fail: () => {} }),
+    },
   };
   mountKit(host, <Home ctx={ctx} act={act} />, { theme: "dark" });
 }
