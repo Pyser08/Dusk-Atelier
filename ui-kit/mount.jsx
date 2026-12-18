@@ -21,7 +21,7 @@ function Shell({ theme, children }) {
   const [portal, setPortal] = useState(null);
   return (
     <div className="dk-root relative isolate min-h-full" data-theme={theme}>
-      <div className="dk-sky" aria-hidden="true" /><div className="dk-grain" aria-hidden="true" />
+      <div className="dk-top" aria-hidden="true" />
       <PortalCtx.Provider value={portal}>{portal ? children : null}</PortalCtx.Provider>
       <Toaster theme={theme} />
       <div ref={setPortal} className="dk-root contents" data-theme={theme} />
@@ -51,7 +51,11 @@ export function mountKit(host, node, { theme = "dark" } = {}) {
   const style = document.createElement("style"); style.textContent = shadowCss;
   const box = document.createElement("div"); box.style.cssText = "display:contents";
   sr.append(style, box);
-  if (!sr.__duskPress) { sr.__duskPress = true; bindPress(sr); }   // 누르면 통(모든 버튼·탭·스위치)
+  if (!sr.__duskPress) {
+    sr.__duskPress = true; bindPress(sr);   // 누르면 통(모든 버튼·탭·스위치)
+    // 빛자리(.dk-spot): 마우스 자리를 CSS 값으로만 넘긴다(다시 그리기 없음)
+    sr.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; const el = e.target.closest?.(".dk-spot"); if (!el) return; const r = el.getBoundingClientRect(); el.style.setProperty("--mx", `${e.clientX - r.left}px`); el.style.setProperty("--my", `${e.clientY - r.top}px`); }, { passive: true });
+  }
   const root = createRoot(box);
   root.render(<Shell theme={theme}>{node}</Shell>);
   let done = false;

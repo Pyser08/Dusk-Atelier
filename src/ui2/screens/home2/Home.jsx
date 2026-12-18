@@ -3,7 +3,7 @@
 // 옮긴 차례는 HandOff/ui-elements/home.md. 지금: 1차(머리·바로가기·숫자·최근 기록·이어서 하기·발).
 import { useEffect, useRef, useState } from "react";
 import { Brain, Bug, ChevronRight, CircleHelp, History, Layers, Network, Upload, Wrench } from "lucide-react";
-import { Badge, Button, Card, EmptyState, NumberTicker, Skeleton, Switch, cn, useStagger } from "../../../../ui-kit/index.js";
+import { Badge, Button, Card, EmptyState, NumberTicker, Skeleton, Switch, cn, useStagger, CoverFlow, BorderBeam } from "../../../../ui-kit/index.js";
 
 const TONE = { on: "ok", prep: "accent", off: "neutral", err: "bad" };
 const TONE_LABEL = { on: "사용 중", prep: "준비", off: "꺼짐", err: "멈춤" };
@@ -11,7 +11,7 @@ const TONE_LABEL = { on: "사용 중", prep: "준비", off: "꺼짐", err: "멈�
 function Tile({ icon, title, desc, onClick, id, wide }) {
   return (
     <button type="button" id={id} onClick={onClick}
-      data-enter="" className={cn("dk-press dk-lift dk-glass group flex items-center gap-3 rounded-lg border border-line p-4 text-left shadow-card hover:border-faint/40", wide && "sm:col-span-2")}>
+      data-enter="" className={cn("dk-press dk-lift dk-spot dk-glass group flex items-center gap-3 rounded-lg border border-line p-4 text-left shadow-card hover:border-faint/40", wide && "sm:col-span-2")}>
       <span className="grid size-11 shrink-0 place-items-center rounded-md bg-raised text-sub ring-1 ring-inset ring-line group-hover:text-accent transition-colors [&_svg]:size-5">{icon}</span>
       <span className="min-w-0 flex-1"><b className="block text-[15px] font-bold">{title}</b><span className="block text-xs text-sub">{desc}</span></span>
       <ChevronRight className="size-4 shrink-0 text-faint transition-transform duration-150 group-hover:translate-x-0.5" />
@@ -49,10 +49,11 @@ export function Home({ ctx, act }) {
         </div>
         <Card role="button" tabIndex={0} aria-label="장기 기억 상태" onClick={(e) => { if (!e.target.closest("button,[role=switch]")) ctx.go("memory"); }}
           onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button,[role=switch]")) { e.preventDefault(); ctx.go("memory"); } }}
-          className="flex cursor-pointer flex-wrap items-center gap-3 p-4 hover:border-faint/40">
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent"><Brain className="size-5" /></span>
+          className="dk-spot flex cursor-pointer flex-wrap items-center gap-3 p-4 hover:border-faint/40">
+          {d?.status.kind === "on" ? <BorderBeam size={90} duration={6} width={1.5} /> : null}
+          <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-raised text-accent ring-1 ring-inset ring-line"><Brain className="size-6" /></span>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2"><b className="text-sm">장기 기억</b>{d ? <Badge tone={TONE[d.status.kind]}>{TONE_LABEL[d.status.kind]}</Badge> : null}</div>
+            <div className="flex items-center gap-2"><b className="text-sm">장기 기억</b>{d?.status.kind === "on" ? <i className="dk-ping" aria-hidden="true" /> : null}{d ? <Badge tone={TONE[d.status.kind]}>{TONE_LABEL[d.status.kind]}</Badge> : null}</div>
             {d ? <p className="text-sm text-sub">{d.status.text}</p> : <Skeleton className="mt-1 h-4 w-72" />}
           </div>
           {allOn !== null && allOn !== undefined ? (
@@ -66,24 +67,24 @@ export function Home({ ctx, act }) {
       </header>
 
       {/* 바로가기 */}
-      <section aria-label="바로가기" className="grid gap-3 sm:grid-cols-2">
-        <Tile id="rb-home-import" icon={<Upload />} title="가져오기" desc="봇·모듈·파일 가져오기" onClick={() => ctx.legacy.open()} />
-        <Tile id="rb-home-memory" icon={<Brain />} title="기억" desc="장기 기억·기억 카드·코코아" onClick={() => ctx.go("memory-home")} />
-        {act.manageLive ? <Tile id="rb-home-manage" icon={<Layers />} title="관리" desc="캐릭터·모듈·플러그인" onClick={() => ctx.go("manage-home")} /> : null}
-        <Tile id="rb-home-work" icon={<Wrench />} title="작업실" desc="프로바이더·AI 봇 제작·도구" onClick={() => ctx.go("work-home")} />
-        <Tile id="rb-home-bug" wide icon={<Bug />} title="버그 신고 · 기능 건의" desc="문제나 바라는 기능을 바로 알려 주세요 · 보낼 내용은 먼저 보여 드려요" onClick={() => act.bug()} />
-      </section>
+      <CoverFlow data-enter="" items={[
+        { id: "rb-home-import", icon: <Upload />, title: "가져오기", desc: "봇·모듈·파일 가져오기", onClick: () => ctx.legacy.open() },
+        { id: "rb-home-memory", icon: <Brain />, title: "기억", desc: "장기 기억·기억 카드·코코아", onClick: () => ctx.go("memory-home") },
+        ...(act.manageLive ? [{ id: "rb-home-manage", icon: <Layers />, title: "관리", desc: "캐릭터·모듈·플러그인", onClick: () => ctx.go("manage-home") }] : []),
+        { id: "rb-home-work", icon: <Wrench />, title: "작업실", desc: "프로바이더·AI 봇 제작·도구", onClick: () => ctx.go("work-home") },
+        { id: "rb-home-bug", icon: <Bug />, title: "버그 신고 · 기능 건의", desc: "문제나 바라는 기능을 바로 알려 주세요 · 보낼 내용은 먼저 보여 드려요", onClick: () => act.bug() },
+      ]} start={1} />
 
       {/* 숫자(열린 채팅이 있을 때만) */}
       {d?.nums ? (
-        <section aria-label="이 채팅 숫자" data-enter="" className="grid grid-cols-2 overflow-hidden rounded-lg border border-line bg-surface shadow-card md:grid-cols-4 [&>*]:border-line max-md:[&>*:nth-child(-n+2)]:border-b [&>*:not(:first-child)]:md:border-l max-md:[&>*:nth-child(even)]:border-l">
+        <section aria-label="이 채팅 숫자" data-enter="" className="dk-spot dk-depth grid grid-cols-2 overflow-hidden rounded-xl border border-line bg-surface md:grid-cols-4 [&>*]:border-line max-md:[&>*:nth-child(-n+2)]:border-b [&>*:not(:first-child)]:md:border-l max-md:[&>*:nth-child(even)]:border-l">
           <Num label="저장된 기억" value={d.nums.n1} /><Num label="이번에 넣음" value={d.nums.n2} /><Num label="인물" value={d.nums.n3} /><Num label="확인할 것" value={d.nums.n4} />
         </section>
       ) : null}
 
       <div className="grid gap-3 md:grid-cols-5">
         {/* 최근 기록 */}
-        <Card className="dk-lift p-4 md:col-span-3" aria-label="최근 기록" data-enter="">
+        <Card className="dk-lift dk-spot p-4 md:col-span-3" aria-label="최근 기록" data-enter="">
           <Head right={d?.recent.length ? <Button size="sm" variant="ghost" id="rb-home-recall" onClick={() => act.openWiki(d, "")}>전체 보기</Button> : null}>최근 기록</Head>
           {!d ? <div className="flex flex-col gap-2"><Skeleton className="h-4 w-4/5" /><Skeleton className="h-4 w-3/5" /></div>
             : d.recent.length ? (
@@ -97,7 +98,7 @@ export function Home({ ctx, act }) {
             ) : <EmptyState title="아직 기록이 없어요" desc="채팅을 이어 가면 여기에 쌓여요." />}
         </Card>
         {/* 이어서 하기 */}
-        <Card className="dk-lift p-4 md:col-span-2" aria-label="이어서 하기" data-enter="">
+        <Card className="dk-lift dk-spot p-4 md:col-span-2" aria-label="이어서 하기" data-enter="">
           <Head>이어서 하기</Head>
           <div className="flex flex-wrap gap-2">
             {(d?.whoRecent ?? []).map((n) => <Button key={n} size="sm" onClick={() => act.openWiki(d, n)}>{n} 인물 위키</Button>)}

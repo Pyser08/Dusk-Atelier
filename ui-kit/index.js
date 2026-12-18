@@ -19,3 +19,4 @@ export { MagicCard, BorderBeam, ShimmerButton, NumberTicker, AnimatedList } from
 
 export { useStagger } from "./useStagger.js";
 export { play, stagger, POP, EASE } from "./motion.js";
+export { CoverFlow } from "./components/CoverFlow.jsx";

@@ -11,7 +11,7 @@ const button = cva(
   {
     variants: {
       variant: {
-        primary: "bg-accent text-accent-ink font-semibold hover:brightness-110",
+        primary: "dk-sheen bg-accent text-accent-ink font-semibold hover:brightness-110 hover:shadow-[0_6px_20px_-6px_var(--d-accent)]",
         secondary: "border border-line bg-raised text-text backdrop-blur-md hover:border-faint/40 hover:bg-solid",
         ghost: "text-sub hover:bg-raised hover:text-text",
         danger: "border border-bad/30 bg-bad/12 text-bad hover:bg-bad/20",

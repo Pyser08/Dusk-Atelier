@@ -1,0 +1,67 @@
+/** @jsxRuntime automatic */
+// 커버 플로우: 가운데 카드는 정면, 양옆은 비스듬히 기울어 뒤로 물러난다. 아래에 옅은 반사.
+// 밀거나(손가락·휠) 화살표 키로 넘기고, 옆 카드를 누르면 가운데로 오고, 가운데 카드를 누르면 연다.
+// 기울기는 스크롤 위치에서 바로 계산해 CSS 값으로만 넣는다(React 다시 그리기 없음). 움직임 줄이기면 기울지 않고 평평하게.
+import { useEffect, useRef, useState } from "react";
+import { cn } from "../cn.js";
+import { calm } from "../motion.js";
+
+export function CoverFlow({ items, label = "바로가기", start = 0, className, ...p }) {
+  const track = useRef(null);
+  const [cur, setCur] = useState(start);
+  const curRef = useRef(start);
+  const go = (i, smooth = true) => {
+    const t = track.current, el = t?.children[i]; if (!el) return;
+    t.scrollTo({ left: el.offsetLeft - (t.clientWidth - el.offsetWidth) / 2, behavior: smooth && !calm() ? "smooth" : "auto" });
+  };
+  useEffect(() => {
+    const t = track.current; if (!t) return;
+    let raf = 0;
+    const paint = () => {
+      raf = 0;
+      const mid = t.scrollLeft + t.clientWidth / 2, flat = calm();
+      let best = 0, bestD = Infinity;
+      [...t.children].forEach((el, i) => {
+        const c = el.offsetLeft + el.offsetWidth / 2, d = (c - mid) / el.offsetWidth;   // 카드 몇 장만큼 떨어졌나
+        const a = Math.max(-1, Math.min(1, d));
+        if (Math.abs(d) < bestD) { bestD = Math.abs(d); best = i; }
+        el.style.setProperty("--ry", flat ? "0deg" : `${-a * 48}deg`);
+        el.style.setProperty("--tz", flat ? "0px" : `${-Math.abs(a) * 120}px`);
+        el.style.setProperty("--sc", flat ? "1" : `${1 - Math.min(Math.abs(d), 2) * 0.06}`);
+        el.style.setProperty("--dim", `${Math.min(Math.abs(d), 2) * 0.22}`);
+        el.style.zIndex = String(100 - Math.round(Math.abs(d) * 10));
+      });
+      if (best !== curRef.current) { curRef.current = best; setCur(best); }
+    };
+    const on = () => { if (!raf) raf = requestAnimationFrame(paint); };
+    go(start, false); paint();
+    t.addEventListener("scroll", on, { passive: true });
+    const ro = new ResizeObserver(() => { go(curRef.current, false); on(); }); ro.observe(t);
+    return () => { t.removeEventListener("scroll", on); ro.disconnect(); cancelAnimationFrame(raf); };
+  }, [items.length]);   // eslint-disable-line
+  const key = (e) => {
+    if (e.key === "ArrowRight") { e.preventDefault(); go(Math.min(items.length - 1, curRef.current + 1)); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); go(Math.max(0, curRef.current - 1)); }
+  };
+  return (
+    <section {...p} aria-label={label} aria-roledescription="커버 플로우" onKeyDown={key} className={cn("relative [perspective:1100px]", className)}>
+      <div ref={track} className="flex snap-x snap-mandatory overflow-x-auto px-[calc(50%-96px)] [perspective:900px] pt-4 pb-16 [scrollbar-width:none] [transform-style:preserve-3d] [&::-webkit-scrollbar]:hidden">
+        {items.map((it, i) => (
+          <button key={it.id ?? i} type="button" id={it.id} aria-current={i === cur ? "true" : undefined}
+            onClick={() => (i === cur ? it.onClick?.() : go(i))}
+            className="dk-cover group relative -mx-4 w-48 shrink-0 snap-center first:ml-0 last:mr-0 outline-none [transform:translateZ(var(--tz,0))_rotateY(var(--ry,0))_scale(var(--sc,1))] transition-[filter] duration-300">
+            <span className={cn("dk-spot relative flex aspect-[4/5] flex-col justify-between overflow-hidden rounded-xl border border-line bg-surface p-4 text-left shadow-pop transition-colors",
+              i === cur && "border-faint/40 group-focus-visible:ring-2 group-focus-visible:ring-accent")}>
+              <span className={cn("grid size-12 place-items-center rounded-lg bg-raised ring-1 ring-inset ring-line transition-colors duration-300 [&_svg]:size-6", i === cur ? "text-accent" : "text-sub")}>{it.icon}</span>
+              <span className="flex flex-col gap-1"><b className="text-base font-bold leading-tight">{it.title}</b><span className="line-clamp-3 text-xs text-sub">{it.desc}</span></span>
+              <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] bg-bg opacity-[var(--dim,0)]" />
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="absolute inset-x-0 bottom-3 flex justify-center gap-1.5" aria-hidden="true">
+        {items.map((_, i) => <span key={i} className={cn("h-1.5 rounded-full transition-all duration-300 [transition-timing-function:var(--ease-pop)]", i === cur ? "w-5 bg-accent" : "w-1.5 bg-line")} />)}
+      </div>
+    </section>
+  );
+}

@@ -69,7 +69,7 @@ export function SettingsScreen({ ctx, actions }) {
         <nav aria-label="설정 묶음" className={cn("flex shrink-0 gap-1.5 overflow-x-auto pb-1 md:w-60 md:flex-col md:overflow-visible", q && "opacity-50")}>
           {GROUPS.map((x) => { const on = g === x.id && !q, n = changedIn(x.id); return (
             <button key={x.id} type="button" onClick={() => { setG(x.id); setQ(""); }} aria-current={on ? "page" : undefined}
-              className={cn("dk-press flex min-h-10 shrink-0 items-center gap-3 rounded-full px-3.5 py-2 text-left text-sm md:rounded-md md:py-2.5", on ? "bg-raised text-text shadow-card ring-1 ring-line [&_svg]:text-accent" : "text-sub hover:bg-raised/60 hover:text-text")}>
+              className={cn("dk-press flex min-h-10 shrink-0 items-center gap-3 rounded-full px-3.5 py-2 text-left text-sm md:rounded-lg md:py-2.5", on ? "bg-raised text-text shadow-card ring-1 ring-line [&_svg]:text-accent" : "text-sub hover:bg-raised/60 hover:text-text")}>
               <span className="[&_svg]:size-4">{ICONS[x.icon]}</span>
               <span className="min-w-0 flex-1"><b className="block font-semibold whitespace-nowrap">{x.label}</b><span className={cn("hidden truncate text-xs md:block", "text-faint")}>{x.desc}</span></span>
               {n ? <span className={cn("hidden rounded-full px-1.5 text-xs tabular-nums md:inline", "bg-accent-soft text-accent")}>{n}</span> : null}

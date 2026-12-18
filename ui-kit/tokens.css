@@ -151,3 +151,33 @@
 @keyframes dk-flow { to { stroke-dashoffset: -21; } }
 @keyframes dk-pulse { 0% { transform: scale(.8); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .dk-root .dk-twinkle { animation: none !important; } }
+
+/* ── 이펙트(12-18 사용자: 색은 포인트만, 이펙트는 넣어도 됨) — 가만히 있을 땐 무채색, 손이 닿을 때만 살아난다 ── */
+/* 빛자리: 마우스를 따라 카드 안이 살짝 밝아지고, 가까운 테두리만 포인트 색으로 빛난다(--mx·--my는 mount.jsx가 넣음) */
+.dk-spot { position: relative; isolation: isolate; }
+.dk-spot::before, .dk-spot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 300ms var(--ease-out); }
+.dk-spot::before { z-index: -1; background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklab, var(--d-text) 6%, transparent), transparent 70%); }
+.dk-spot::after { padding: 1px; background: radial-gradient(180px circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklab, var(--d-accent) 75%, transparent), transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+@media (hover: hover) { .dk-spot:hover::before, .dk-spot:hover::after { opacity: 1; } }
+/* 쓸기: 주요 버튼에 올리면 빛줄 하나가 지나간다 */
+.dk-sheen { position: relative; overflow: hidden; }
+.dk-sheen::after { content: ""; position: absolute; inset: 0; pointer-events: none; translate: -120% 0;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / .38) 50%, transparent 70%); }
+@media (hover: hover) { .dk-sheen:hover::after { translate: 120% 0; transition: translate 700ms var(--ease-soft); } }
+/* 맥박: '사용 중' 같은 살아 있는 상태 점 */
+.dk-ping { position: relative; display: inline-block; width: 8px; height: 8px; border-radius: 99px; background: var(--d-accent); }
+.dk-ping::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: dk-ping 1.8s var(--ease-out) infinite; }
+@keyframes dk-ping { 0% { scale: 1; opacity: .7; } 80%, 100% { scale: 2.6; opacity: 0; } }
+/* 켜진 스위치·고른 것: 포인트 색이 은은하게 번진다 */
+.dk-root [data-slot="switch"][data-state="checked"] { box-shadow: 0 0 0 1px color-mix(in oklab, var(--d-accent) 40%, transparent), 0 0 16px -2px color-mix(in oklab, var(--d-accent) 55%, transparent); }
+/* 바탕: 위쪽에서 아주 옅은 빛 한 줄기(무채색) */
+.dk-root > .dk-top { position: absolute; inset: 0 0 auto; height: 340px; pointer-events: none; z-index: 0;
+  background: radial-gradient(60% 100% at 50% 0%, color-mix(in oklab, var(--d-text) 5%, transparent), transparent 70%); }
+@media (prefers-reduced-motion: reduce) { .dk-ping::after { animation: none; } .dk-sheen::after { display: none; } }
+/* 커버 플로우 카드 아래 반사(정면 카드가 바닥에 비친 듯) */
+.dk-cover { -webkit-box-reflect: below 6px linear-gradient(transparent 62%, rgb(0 0 0 / .16)); }
+/* 작동 중 테두리: 포인트 색 빛이 테두리를 따라 돈다(BorderBeam). 움직임 줄이기면 위 맥박도 같이 멈춤 */
+/* 깊이(커버 플로우와 같은 결): 큰 둥글기, 위에서 떨어지는 옅은 빛, 바닥에 깔리는 부드러운 그림자 */
+.dk-depth { background-image: linear-gradient(180deg, rgb(255 255 255 / .035), transparent 46%); box-shadow: 0 1px 0 var(--d-hi) inset, 0 1px 2px rgb(0 0 0 / .14), 0 18px 36px -22px rgb(0 0 0 / .55); }
+.dk-root[data-theme="light"] .dk-depth { background-image: linear-gradient(180deg, #fff, transparent 46%); box-shadow: 0 1px 2px rgb(0 0 0 / .05), 0 18px 36px -24px rgb(0 0 0 / .22); }

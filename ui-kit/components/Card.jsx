@@ -2,7 +2,7 @@
 import { ChevronRight } from "lucide-react";
 import { cn } from "../cn.js";
 
-export const Card = ({ className, ...p }) => <section data-slot="card" className={cn("dk-glass relative rounded-lg border border-line shadow-card", className)} {...p} />;
+export const Card = ({ className, ...p }) => <section data-slot="card" className={cn("dk-glass dk-depth relative rounded-xl border border-line", className)} {...p} />;
 export const CardHeader = ({ title, desc, action, icon }) => (
   <header className="flex items-start gap-3 px-4 pt-4 pb-2">
     {icon ? <span className="grid size-10 shrink-0 place-items-center rounded-md bg-raised text-sub text-text ring-1 ring-inset ring-white/10 [&_svg]:size-[18px]">{icon}</span> : null}
