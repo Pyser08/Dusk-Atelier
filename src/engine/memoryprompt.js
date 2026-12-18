@@ -68,8 +68,25 @@ export function validate(obj, { ignore = [], beliefs = false } = {}) {
     sum: cut(sc.sum, 400), facts: (Array.isArray(sc.facts) ? sc.facts : []).map((f) => cut(f, 120)).filter(Boolean).slice(0, 3),
     place: cut(sc.place, 80), when: cut(sc.when, 80), who: (Array.isArray(sc.who) ? sc.who : []).map((w) => cut(w, 120)).filter(Boolean).slice(0, 12), changed: sc.changed === true
   } : null;
-  return { people, scene, ...validatePlus(obj), emo: validateEmo(obj), ...validateInner(obj), ...validateGaugeOut(obj), human: validateHuman(obj, { beliefs }), rom: validateRom(obj) };
+  const out = { people, scene, ...validatePlus(obj), emo: validateEmo(obj), ...validateInner(obj), ...validateGaugeOut(obj), human: validateHuman(obj, { beliefs }), rom: validateRom(obj) };
+  if (!ign.size) return out;
+  const bad = (n) => ign.has(String(n).toLowerCase().replace(/\s+/g, "")); bad.list = [...ign].filter((n) => n.length >= 2);
+  return scrubIgnored(out, bad);
 }
+// 12-18 신고 #275: '기록하지 않을 이름'이 인물 목록에서만 빠지고 관계·감정·말투·연애 기록과 장면 등장인물(who)에는 남아 관계도에 점으로 그려졌다
+// → 이름 칸(name·from·to·a·b·who 등)이 그 이름인 기록은 통째로 빼고, 장면 who·한 줄 사실에서도 뺀다. 줄글(장면 요약)은 고치지 않는다
+const NAME_FIELDS = ["name", "from", "to", "a", "b", "who", "with", "target", "by", "focus", "other"];
+export function scrubIgnored(v, bad, depth = 0) {
+  if (depth > 6 || !v || typeof v !== "object") return v;
+  if (Array.isArray(v)) return v.filter((x) => !(x && typeof x === "object" && !Array.isArray(x) && NAME_FIELDS.some((f) => typeof x[f] === "string" && bad(x[f])))).map((x) => scrubIgnored(x, bad, depth + 1));
+  for (const [k, x] of Object.entries(v)) {
+    if (k === "who" && Array.isArray(x)) v[k] = x.filter((n) => !(typeof n === "string" && bad(n)));
+    else if (x && typeof x === "object") v[k] = scrubIgnored(x, bad, depth + 1);
+  }
+  if (depth === 0 && Array.isArray(v.scene?.facts)) v.scene.facts = v.scene.facts.filter((f) => !mentions(f, bad));
+  return v;
+}
+const mentions = (text, bad) => bad.list?.some((n) => n && String(text).toLowerCase().replace(/\s+/g, "").includes(n)) ?? false;
 
 // 모델이 {"result":{…}}나 [ {…} ]로 감싸 보낸 경우 안쪽을 꺼낸다.
 function unwrap(o) {

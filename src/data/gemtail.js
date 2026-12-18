@@ -252,7 +252,10 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   const pdfReset = (pdf) => { if (pdf && pdfFlag === false) for (const [k, st] of chats) if (st.pdfBlocked) { st.pdfBlocked = false; st.pdfFail = 0; persist(st, k); } pdfFlag = !!pdf; };   // 토글을 껐다 켜면 막힘을 푼다
   let pdfFlag = null, noLogAt = 0;
   // 12-08 PDF 턴이 다음 턴까지 요청 기록에서 안 보이면 플러그인 프로바이더 경로로 본다 → 이 채팅은 6시간 글로, 새 채팅도 확인 전엔 PDF 없음
+  // 12-18 PDF 모드를 켜면 늘 PDF. 예전 판정(모델·연결 확인)은 시험에서 globalThis.__duskPdfGate = true로만 켠다
+  const pdfForce0 = () => globalThis.__duskPdfGate !== true;
   async function pdfUnseen(st, key) {
+    if (pdfForce0()) return;
     if (!st.pdfAt || st.pdfSeenAt === st.pdfAt || !allowed || !st.pdfNeedle) return;
     const at = st.pdfAt; let logs = null;
     try { logs = withDuskSent(await api.getFetchLogs()); } catch { return; }
@@ -263,6 +266,8 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   }
   async function pdfDecide(st, pdf, chat = null) {
     if (!pdf) return null;
+    // 12-18 사용자 결정: PDF 모드를 켰으면 모델·연결·지난 실패와 상관없이 늘 PDF로 보낸다(예전엔 아래 조건 하나라도 걸리면 글로 보내 '안 보내지는' 경우가 있었다)
+    if (pdfForce0()) return "";
     // 12-09 신고 #131: 이 채팅 마지막 응답을 만든 모델(리스가 메시지에 적음). 플러그인 프로바이더면 PDF를 붙이지 않는다 — 유미는 image/video 아닌 첨부를 버려
     // 대화 기록이 통째로 빠진 채(안내 + 마지막 말만) 갔고, 모델이 맥락 없이 엉뚱한 이야기를 이어 갔다
     const gm = msgModelOf(chat);

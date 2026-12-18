@@ -1,3 +1,7 @@
+## [v2.4.67 · 장기기억 1.4.44 · 캐싱 0.2.11] 12-18 #275 · PDF 강제
+- 사용자 결정: 본 요청 PDF(gemtail pdfDecide)·장기기억 보조 PDF(runai pick.pdf, llm-client __duskRisuSubPdf)는 켜면 무조건 PDF. 모델·플러그인·Risu64·pdfArrives·pdfUnseen 막힘·MIN_TOK·‘PDF 못 받음’ 글 재시도 모두 건너뜀. 예전 판정은 globalThis.__duskPdfGate=true(시험 전용)일 때만.
+- #275 memoryprompt validate → scrubIgnored: ignore 이름이 name/from/to/a/b/who 등에 든 기록 통째 제거, scene.who·facts에서도 제거(줄글 sum은 그대로). relmap buildRelMap({ignore}) — UI가 bots[chaId].ignore 넘김.
+
 ## [v2.4.66 · 장기기억 1.4.43 · 캐싱 0.2.10] 12-18 #273·#274
 - #273 runecache cacheFacts: rec.cause는 객체({o,…})라 /^server\./ 검사가 늘 빗나갔다 → co(이름)로. chat이면 normal, server면 normal, 주소가 429|killer|rotat|balanc|pool이면 setting(키 돌려 쓰기).
 - #274 relmap: rels·emo 이름은 인물 이름·별칭이면 그 인물로, 아니면 장면(who)에 나올 때만 이름만 남은 점(12-12 관계도 합치기용은 그대로). editor.js folder null 처리(기억 지운 뒤 null.undo).

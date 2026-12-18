@@ -59,113 +59,113 @@ import * as m56 from "./data/risu64link.js";
 import * as m57 from "./data/runedoctor.js";
 import * as m58 from "./data/safeget.js";
 import * as m59 from "./data/service.js";
-import * as m60 from "./data/sizemeter.js";
-import * as m61 from "./data/skillguide.js";
-import * as m62 from "./data/skillstore.js";
-import * as m63 from "./data/startgate.js";
-import * as m64 from "./data/stealth-apply.js";
-import * as m65 from "./data/stealth-fold.js";
-import * as m66 from "./data/stealth-shell.js";
-import * as m67 from "./data/stealth-shellcss.js";
-import * as m68 from "./data/stealth.js";
-import * as m69 from "./data/storeguard.js";
-import * as m70 from "./data/storytime.js";
-import * as m71 from "./data/themes.js";
-import * as m72 from "./data/turninfo.js";
-import * as m73 from "./data/unloadclean.js";
-import * as m74 from "./data/usernames.js";
-import * as m75 from "./data/webtools.js";
-import * as m76 from "./data/workshop.js";
-import * as m77 from "./data/workshoppatch.js";
-import * as m78 from "./dev/aibuild/duskdesign.js";
-import * as m79 from "./dev/aibuild/lorerefine.js";
-import * as m80 from "./dev/aibuild/preset-format.js";
-import * as m81 from "./dev/aibuild/regextest.js";
-import * as m82 from "./dev/aibuild/util.js";
-import * as m83 from "./engine/addonguide.js";
-import * as m84 from "./engine/addons.js";
-import * as m85 from "./engine/affhud.js";
-import * as m86 from "./engine/affprompts.js";
-import * as m87 from "./engine/affwords.js";
-import * as m88 from "./engine/airesponse.js";
-import * as m89 from "./engine/aistop.js";
-import * as m90 from "./engine/assetfix.js";
-import * as m91 from "./engine/auxlog.js";
-import * as m92 from "./engine/axesdef.js";
-import * as m93 from "./engine/axismeta.js";
-import * as m94 from "./engine/boxplace.js";
-import * as m95 from "./engine/card/defaulttags.js";
-import * as m96 from "./engine/card/grade.js";
-import * as m97 from "./engine/card/memories.js";
-import * as m98 from "./engine/card/prompt.js";
-import * as m99 from "./engine/card/tags.js";
-import * as m100 from "./engine/character.js";
-import * as m101 from "./engine/chatkey.js";
-import * as m102 from "./engine/chattext.js";
-import * as m103 from "./engine/cleantext.js";
-import * as m104 from "./engine/cocoamigrate.js";
-import * as m105 from "./engine/collective.js";
-import * as m106 from "./engine/costcalc.js";
-import * as m107 from "./engine/customprompt.js";
-import * as m108 from "./engine/defaultfollow.js";
-import * as m109 from "./engine/devcheck.js";
-import * as m110 from "./engine/devfile.js";
-import * as m111 from "./engine/discover.js";
-import * as m112 from "./engine/embed.js";
-import * as m113 from "./engine/export.js";
-import * as m114 from "./engine/fairplay.js";
-import * as m115 from "./engine/featurefind.js";
-import * as m116 from "./engine/firstrun.js";
-import * as m117 from "./engine/formats/bytes.js";
-import * as m118 from "./engine/formats/card.js";
-import * as m119 from "./engine/formats/index.js";
-import * as m120 from "./engine/formats/png.js";
-import * as m121 from "./engine/formats/risum.js";
-import * as m122 from "./engine/formats/zip.js";
-import * as m123 from "./engine/gauge.js";
-import * as m124 from "./engine/gaugemult.js";
-import * as m125 from "./engine/gemtail.js";
-import * as m126 from "./engine/gender.js";
-import * as m127 from "./engine/greetings.js";
-import * as m128 from "./engine/hash.js";
-import * as m129 from "./engine/image.js";
-import * as m130 from "./engine/imghint.js";
-import * as m131 from "./engine/imgtagfix.js";
-import * as m132 from "./engine/impact.js";
-import * as m133 from "./engine/index.js";
-import * as m134 from "./engine/issuehelp.js";
-import * as m135 from "./engine/jsonparse.js";
-import * as m136 from "./engine/loredusk.js";
-import * as m137 from "./engine/lorelist.js";
-import * as m138 from "./engine/lorelog.js";
-import * as m139 from "./engine/lorelua.js";
-import * as m140 from "./engine/lorerules.js";
-import * as m141 from "./engine/lover.js";
-import * as m142 from "./engine/match.js";
-import * as m143 from "./engine/memoryemo.js";
-import * as m144 from "./engine/memorygrade.js";
-import * as m145 from "./engine/memoryhuman.js";
-import * as m146 from "./engine/memoryinject.js";
-import * as m147 from "./engine/memoryinner.js";
-import * as m148 from "./engine/memorykeys.js";
-import * as m149 from "./engine/memorylines.js";
-import * as m150 from "./engine/memoryplus.js";
-import * as m151 from "./engine/memoryprompt.js";
-import * as m152 from "./engine/memoryreconcile.js";
-import * as m153 from "./engine/memoryswitch.js";
-import * as m154 from "./engine/memorytrust.js";
-import * as m155 from "./engine/memoryusage.js";
-import * as m156 from "./engine/memsrc.js";
-import * as m157 from "./engine/menuorder.js";
-import * as m158 from "./engine/merge.js";
-import * as m159 from "./engine/merge3.js";
-import * as m160 from "./engine/modelcfg.js";
-import * as m161 from "./engine/module.js";
-import * as m162 from "./engine/namekr.js";
-import * as m163 from "./engine/openitems.js";
-import * as m164 from "./engine/outlen.js";
-import * as m165 from "./engine/patch.js";
-import * as m166 from "./engine/pdfprobe.js";
+import * as m60 from "./data/settingsreset.js";
+import * as m61 from "./data/sizemeter.js";
+import * as m62 from "./data/skillguide.js";
+import * as m63 from "./data/skillstore.js";
+import * as m64 from "./data/startgate.js";
+import * as m65 from "./data/stealth-apply.js";
+import * as m66 from "./data/stealth-fold.js";
+import * as m67 from "./data/stealth-shell.js";
+import * as m68 from "./data/stealth-shellcss.js";
+import * as m69 from "./data/stealth.js";
+import * as m70 from "./data/storeguard.js";
+import * as m71 from "./data/storytime.js";
+import * as m72 from "./data/themes.js";
+import * as m73 from "./data/turninfo.js";
+import * as m74 from "./data/unloadclean.js";
+import * as m75 from "./data/usernames.js";
+import * as m76 from "./data/webtools.js";
+import * as m77 from "./data/workshop.js";
+import * as m78 from "./data/workshoppatch.js";
+import * as m79 from "./dev/aibuild/duskdesign.js";
+import * as m80 from "./dev/aibuild/lorerefine.js";
+import * as m81 from "./dev/aibuild/preset-format.js";
+import * as m82 from "./dev/aibuild/regextest.js";
+import * as m83 from "./dev/aibuild/util.js";
+import * as m84 from "./engine/addonguide.js";
+import * as m85 from "./engine/addons.js";
+import * as m86 from "./engine/affhud.js";
+import * as m87 from "./engine/affprompts.js";
+import * as m88 from "./engine/affwords.js";
+import * as m89 from "./engine/airesponse.js";
+import * as m90 from "./engine/aistop.js";
+import * as m91 from "./engine/assetfix.js";
+import * as m92 from "./engine/auxlog.js";
+import * as m93 from "./engine/axesdef.js";
+import * as m94 from "./engine/axismeta.js";
+import * as m95 from "./engine/boxplace.js";
+import * as m96 from "./engine/card/defaulttags.js";
+import * as m97 from "./engine/card/grade.js";
+import * as m98 from "./engine/card/memories.js";
+import * as m99 from "./engine/card/prompt.js";
+import * as m100 from "./engine/card/tags.js";
+import * as m101 from "./engine/character.js";
+import * as m102 from "./engine/chatkey.js";
+import * as m103 from "./engine/chattext.js";
+import * as m104 from "./engine/cleantext.js";
+import * as m105 from "./engine/cocoamigrate.js";
+import * as m106 from "./engine/collective.js";
+import * as m107 from "./engine/costcalc.js";
+import * as m108 from "./engine/customprompt.js";
+import * as m109 from "./engine/defaultfollow.js";
+import * as m110 from "./engine/devcheck.js";
+import * as m111 from "./engine/devfile.js";
+import * as m112 from "./engine/discover.js";
+import * as m113 from "./engine/embed.js";
+import * as m114 from "./engine/export.js";
+import * as m115 from "./engine/fairplay.js";
+import * as m116 from "./engine/featurefind.js";
+import * as m117 from "./engine/firstrun.js";
+import * as m118 from "./engine/formats/bytes.js";
+import * as m119 from "./engine/formats/card.js";
+import * as m120 from "./engine/formats/index.js";
+import * as m121 from "./engine/formats/png.js";
+import * as m122 from "./engine/formats/risum.js";
+import * as m123 from "./engine/formats/zip.js";
+import * as m124 from "./engine/gauge.js";
+import * as m125 from "./engine/gaugemult.js";
+import * as m126 from "./engine/gemtail.js";
+import * as m127 from "./engine/gender.js";
+import * as m128 from "./engine/greetings.js";
+import * as m129 from "./engine/hash.js";
+import * as m130 from "./engine/image.js";
+import * as m131 from "./engine/imghint.js";
+import * as m132 from "./engine/imgtagfix.js";
+import * as m133 from "./engine/impact.js";
+import * as m134 from "./engine/index.js";
+import * as m135 from "./engine/issuehelp.js";
+import * as m136 from "./engine/jsonparse.js";
+import * as m137 from "./engine/loredusk.js";
+import * as m138 from "./engine/lorelist.js";
+import * as m139 from "./engine/lorelog.js";
+import * as m140 from "./engine/lorelua.js";
+import * as m141 from "./engine/lorerules.js";
+import * as m142 from "./engine/lover.js";
+import * as m143 from "./engine/match.js";
+import * as m144 from "./engine/memoryemo.js";
+import * as m145 from "./engine/memorygrade.js";
+import * as m146 from "./engine/memoryhuman.js";
+import * as m147 from "./engine/memoryinject.js";
+import * as m148 from "./engine/memoryinner.js";
+import * as m149 from "./engine/memorykeys.js";
+import * as m150 from "./engine/memorylines.js";
+import * as m151 from "./engine/memoryplus.js";
+import * as m152 from "./engine/memoryprompt.js";
+import * as m153 from "./engine/memoryreconcile.js";
+import * as m154 from "./engine/memoryswitch.js";
+import * as m155 from "./engine/memorytrust.js";
+import * as m156 from "./engine/memoryusage.js";
+import * as m157 from "./engine/memsrc.js";
+import * as m158 from "./engine/menuorder.js";
+import * as m159 from "./engine/merge.js";
+import * as m160 from "./engine/merge3.js";
+import * as m161 from "./engine/modelcfg.js";
+import * as m162 from "./engine/module.js";
+import * as m163 from "./engine/namekr.js";
+import * as m164 from "./engine/openitems.js";
+import * as m165 from "./engine/outlen.js";
+import * as m166 from "./engine/patch.js";
 import * as m167 from "./engine/perfstat.js";
 import * as m168 from "./engine/personafit.js";
 import * as m169 from "./engine/pot/cycle-tracking.js";
@@ -413,113 +413,113 @@ export const LIB = {
   "src/data/runedoctor.js": m57,
   "src/data/safeget.js": m58,
   "src/data/service.js": m59,
-  "src/data/sizemeter.js": m60,
-  "src/data/skillguide.js": m61,
-  "src/data/skillstore.js": m62,
-  "src/data/startgate.js": m63,
-  "src/data/stealth-apply.js": m64,
-  "src/data/stealth-fold.js": m65,
-  "src/data/stealth-shell.js": m66,
-  "src/data/stealth-shellcss.js": m67,
-  "src/data/stealth.js": m68,
-  "src/data/storeguard.js": m69,
-  "src/data/storytime.js": m70,
-  "src/data/themes.js": m71,
-  "src/data/turninfo.js": m72,
-  "src/data/unloadclean.js": m73,
-  "src/data/usernames.js": m74,
-  "src/data/webtools.js": m75,
-  "src/data/workshop.js": m76,
-  "src/data/workshoppatch.js": m77,
-  "src/dev/aibuild/duskdesign.js": m78,
-  "src/dev/aibuild/lorerefine.js": m79,
-  "src/dev/aibuild/preset-format.js": m80,
-  "src/dev/aibuild/regextest.js": m81,
-  "src/dev/aibuild/util.js": m82,
-  "src/engine/addonguide.js": m83,
-  "src/engine/addons.js": m84,
-  "src/engine/affhud.js": m85,
-  "src/engine/affprompts.js": m86,
-  "src/engine/affwords.js": m87,
-  "src/engine/airesponse.js": m88,
-  "src/engine/aistop.js": m89,
-  "src/engine/assetfix.js": m90,
-  "src/engine/auxlog.js": m91,
-  "src/engine/axesdef.js": m92,
-  "src/engine/axismeta.js": m93,
-  "src/engine/boxplace.js": m94,
-  "src/engine/card/defaulttags.js": m95,
-  "src/engine/card/grade.js": m96,
-  "src/engine/card/memories.js": m97,
-  "src/engine/card/prompt.js": m98,
-  "src/engine/card/tags.js": m99,
-  "src/engine/character.js": m100,
-  "src/engine/chatkey.js": m101,
-  "src/engine/chattext.js": m102,
-  "src/engine/cleantext.js": m103,
-  "src/engine/cocoamigrate.js": m104,
-  "src/engine/collective.js": m105,
-  "src/engine/costcalc.js": m106,
-  "src/engine/customprompt.js": m107,
-  "src/engine/defaultfollow.js": m108,
-  "src/engine/devcheck.js": m109,
-  "src/engine/devfile.js": m110,
-  "src/engine/discover.js": m111,
-  "src/engine/embed.js": m112,
-  "src/engine/export.js": m113,
-  "src/engine/fairplay.js": m114,
-  "src/engine/featurefind.js": m115,
-  "src/engine/firstrun.js": m116,
-  "src/engine/formats/bytes.js": m117,
-  "src/engine/formats/card.js": m118,
-  "src/engine/formats/index.js": m119,
-  "src/engine/formats/png.js": m120,
-  "src/engine/formats/risum.js": m121,
-  "src/engine/formats/zip.js": m122,
-  "src/engine/gauge.js": m123,
-  "src/engine/gaugemult.js": m124,
-  "src/engine/gemtail.js": m125,
-  "src/engine/gender.js": m126,
-  "src/engine/greetings.js": m127,
-  "src/engine/hash.js": m128,
-  "src/engine/image.js": m129,
-  "src/engine/imghint.js": m130,
-  "src/engine/imgtagfix.js": m131,
-  "src/engine/impact.js": m132,
-  "src/engine/index.js": m133,
-  "src/engine/issuehelp.js": m134,
-  "src/engine/jsonparse.js": m135,
-  "src/engine/loredusk.js": m136,
-  "src/engine/lorelist.js": m137,
-  "src/engine/lorelog.js": m138,
-  "src/engine/lorelua.js": m139,
-  "src/engine/lorerules.js": m140,
-  "src/engine/lover.js": m141,
-  "src/engine/match.js": m142,
-  "src/engine/memoryemo.js": m143,
-  "src/engine/memorygrade.js": m144,
-  "src/engine/memoryhuman.js": m145,
-  "src/engine/memoryinject.js": m146,
-  "src/engine/memoryinner.js": m147,
-  "src/engine/memorykeys.js": m148,
-  "src/engine/memorylines.js": m149,
-  "src/engine/memoryplus.js": m150,
-  "src/engine/memoryprompt.js": m151,
-  "src/engine/memoryreconcile.js": m152,
-  "src/engine/memoryswitch.js": m153,
-  "src/engine/memorytrust.js": m154,
-  "src/engine/memoryusage.js": m155,
-  "src/engine/memsrc.js": m156,
-  "src/engine/menuorder.js": m157,
-  "src/engine/merge.js": m158,
-  "src/engine/merge3.js": m159,
-  "src/engine/modelcfg.js": m160,
-  "src/engine/module.js": m161,
-  "src/engine/namekr.js": m162,
-  "src/engine/openitems.js": m163,
-  "src/engine/outlen.js": m164,
-  "src/engine/patch.js": m165,
-  "src/engine/pdfprobe.js": m166,
+  "src/data/settingsreset.js": m60,
+  "src/data/sizemeter.js": m61,
+  "src/data/skillguide.js": m62,
+  "src/data/skillstore.js": m63,
+  "src/data/startgate.js": m64,
+  "src/data/stealth-apply.js": m65,
+  "src/data/stealth-fold.js": m66,
+  "src/data/stealth-shell.js": m67,
+  "src/data/stealth-shellcss.js": m68,
+  "src/data/stealth.js": m69,
+  "src/data/storeguard.js": m70,
+  "src/data/storytime.js": m71,
+  "src/data/themes.js": m72,
+  "src/data/turninfo.js": m73,
+  "src/data/unloadclean.js": m74,
+  "src/data/usernames.js": m75,
+  "src/data/webtools.js": m76,
+  "src/data/workshop.js": m77,
+  "src/data/workshoppatch.js": m78,
+  "src/dev/aibuild/duskdesign.js": m79,
+  "src/dev/aibuild/lorerefine.js": m80,
+  "src/dev/aibuild/preset-format.js": m81,
+  "src/dev/aibuild/regextest.js": m82,
+  "src/dev/aibuild/util.js": m83,
+  "src/engine/addonguide.js": m84,
+  "src/engine/addons.js": m85,
+  "src/engine/affhud.js": m86,
+  "src/engine/affprompts.js": m87,
+  "src/engine/affwords.js": m88,
+  "src/engine/airesponse.js": m89,
+  "src/engine/aistop.js": m90,
+  "src/engine/assetfix.js": m91,
+  "src/engine/auxlog.js": m92,
+  "src/engine/axesdef.js": m93,
+  "src/engine/axismeta.js": m94,
+  "src/engine/boxplace.js": m95,
+  "src/engine/card/defaulttags.js": m96,
+  "src/engine/card/grade.js": m97,
+  "src/engine/card/memories.js": m98,
+  "src/engine/card/prompt.js": m99,
+  "src/engine/card/tags.js": m100,
+  "src/engine/character.js": m101,
+  "src/engine/chatkey.js": m102,
+  "src/engine/chattext.js": m103,
+  "src/engine/cleantext.js": m104,
+  "src/engine/cocoamigrate.js": m105,
+  "src/engine/collective.js": m106,
+  "src/engine/costcalc.js": m107,
+  "src/engine/customprompt.js": m108,
+  "src/engine/defaultfollow.js": m109,
+  "src/engine/devcheck.js": m110,
+  "src/engine/devfile.js": m111,
+  "src/engine/discover.js": m112,
+  "src/engine/embed.js": m113,
+  "src/engine/export.js": m114,
+  "src/engine/fairplay.js": m115,
+  "src/engine/featurefind.js": m116,
+  "src/engine/firstrun.js": m117,
+  "src/engine/formats/bytes.js": m118,
+  "src/engine/formats/card.js": m119,
+  "src/engine/formats/index.js": m120,
+  "src/engine/formats/png.js": m121,
+  "src/engine/formats/risum.js": m122,
+  "src/engine/formats/zip.js": m123,
+  "src/engine/gauge.js": m124,
+  "src/engine/gaugemult.js": m125,
+  "src/engine/gemtail.js": m126,
+  "src/engine/gender.js": m127,
+  "src/engine/greetings.js": m128,
+  "src/engine/hash.js": m129,
+  "src/engine/image.js": m130,
+  "src/engine/imghint.js": m131,
+  "src/engine/imgtagfix.js": m132,
+  "src/engine/impact.js": m133,
+  "src/engine/index.js": m134,
+  "src/engine/issuehelp.js": m135,
+  "src/engine/jsonparse.js": m136,
+  "src/engine/loredusk.js": m137,
+  "src/engine/lorelist.js": m138,
+  "src/engine/lorelog.js": m139,
+  "src/engine/lorelua.js": m140,
+  "src/engine/lorerules.js": m141,
+  "src/engine/lover.js": m142,
+  "src/engine/match.js": m143,
+  "src/engine/memoryemo.js": m144,
+  "src/engine/memorygrade.js": m145,
+  "src/engine/memoryhuman.js": m146,
+  "src/engine/memoryinject.js": m147,
+  "src/engine/memoryinner.js": m148,
+  "src/engine/memorykeys.js": m149,
+  "src/engine/memorylines.js": m150,
+  "src/engine/memoryplus.js": m151,
+  "src/engine/memoryprompt.js": m152,
+  "src/engine/memoryreconcile.js": m153,
+  "src/engine/memoryswitch.js": m154,
+  "src/engine/memorytrust.js": m155,
+  "src/engine/memoryusage.js": m156,
+  "src/engine/memsrc.js": m157,
+  "src/engine/menuorder.js": m158,
+  "src/engine/merge.js": m159,
+  "src/engine/merge3.js": m160,
+  "src/engine/modelcfg.js": m161,
+  "src/engine/module.js": m162,
+  "src/engine/namekr.js": m163,
+  "src/engine/openitems.js": m164,
+  "src/engine/outlen.js": m165,
+  "src/engine/patch.js": m166,
   "src/engine/perfstat.js": m167,
   "src/engine/personafit.js": m168,
   "src/engine/pot/cycle-tracking.js": m169,
