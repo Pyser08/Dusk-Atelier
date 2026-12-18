@@ -3,7 +3,9 @@
 // 묶음(카테고리)별 카드 격자, 새 버전은 맨 위 '업데이트' 묶음, 모두 받기·업데이트 확인, 불러오기·만들기, 커스텀 메뉴.
 import { useEffect, useState } from "react";
 import { Download, MoreHorizontal, Package, RefreshCw, Sparkles, Trash2, Upload, Wand2 } from "lucide-react";
-import { Badge, Button, Skeleton, Switch, cn, toast } from "../../../../ui-kit/index.js";
+import { Badge, BorderBeam, Button, NumberTicker, Skeleton, Switch, cn, toast } from "../../../../ui-kit/index.js";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { spring } from "../../../../ui-kit/motion.js";
 import { usePortal } from "../../../../ui-kit/portal.js";
 import { DropdownMenu as M } from "radix-ui";
 
@@ -46,9 +48,9 @@ export function AddonBox({ ctx, x }) {
   const official = (a) => {
     const cur = idx[a.id], s = rs(a), on = !!cur && cur.on !== false, going = !!A.installing?.(a.id), open = cur && on ? x.openTarget(ctx, a.id, false) : null;
     const meta = [cur ? (s === "update" ? `v${cur.version} → v${a.version}` : `v${cur.version}`) : `v${a.version}`, cur?.pendingRestart ? "새로고침하면 새 버전이 적용돼요" : "", cur?.rolledBack ? `v${cur.rolledBack}에서 오류가 나 되돌렸어요` : "", cur?.error ? `오류: ${cur.error}` : "", cur && on ? (A.running(a.id) ? "작동 중" : "멈춤") : ""].filter(Boolean).join(" · ");
-    return <Tile key={a.id} id={a.id} name={a.name} desc={a.desc} chip={x.CHIP[s] ?? "off"} chipText={x.SHORT[s] ?? x.STATE[s]} chipTitle={x.STATE[s]} meta={meta} on={cur && on} running={cur && on && A.running(a.id)}
+    return <Tile key={a.id} id={a.id} going={going} name={a.name} desc={a.desc} chip={x.CHIP[s] ?? "off"} chipText={x.SHORT[s] ?? x.STATE[s]} chipTitle={x.STATE[s]} meta={meta} on={cur && on} running={cur && on && A.running(a.id)}
       sw={cur ? <Switch checked={on} onCheckedChange={(v) => busy(() => A.setOn(a.id, v))} aria-label={`${a.name} 켜기`} /> : null}>
-      {going ? <small className="text-xs text-sub">{cur ? "업데이트하는 중…" : "받는 중…"}</small> : null}
+      {going ? <small className="dk-twinkle-text text-xs text-sub">{cur ? "업데이트하는 중…" : "받는 중…"}</small> : null}
       {!going && !cur && s === "available" ? <Button size="sm" variant="primary" onClick={() => getting(a.id)}><Download />받기</Button> : null}
       {!going && s === "update" ? <Button size="sm" variant="primary" onClick={() => getting(a.id)}><RefreshCw />업데이트</Button> : null}
       {open ? <Button size="sm" title={open.title} onClick={open.run}>{open.label}</Button> : null}
@@ -71,12 +73,12 @@ export function AddonBox({ ctx, x }) {
     </Tile>;
   };
   const cat = (c, items) => (
-    <div key={c.id} data-cat={c.id} className="flex flex-col gap-2">
-      <h3 className="flex items-center gap-2 px-1 text-xs font-semibold text-faint">{c.name}<span className="rounded-full bg-raised px-1.5 tabular-nums">{items.length}</span></h3>
+    <motion.div key={c.id} layout="position" transition={spring} data-cat={c.id} className="flex flex-col gap-2">
+      <h3 className="flex items-center gap-2 px-1 text-xs font-semibold text-faint">{c.name}<span className="rounded-full bg-raised px-1.5 tabular-nums"><NumberTicker value={items.length} /></span></h3>
       {c.id === "custom" ? <p id="rb-addon-custom-note" className="px-1 text-xs text-sub">{x.CUSTOM_NOTE}</p> : null}
       {c.id === "custom" && !items.length ? <p className="rounded-xl border border-dashed border-line p-4 text-center text-xs text-faint">아직 없어요. 오른쪽 위 ‘불러오기’로 파일을 넣거나 ‘만들기’로 AI와 함께 만들어요.</p> : null}
-      {items.length ? <div className="grid gap-3 @lg:grid-cols-2 @3xl:grid-cols-3">{items.map((a) => (a.custom ? custom(a) : official(a)))}</div> : null}
-    </div>
+      {items.length ? <div className="grid gap-3 @lg:grid-cols-2 @3xl:grid-cols-3"><AnimatePresence mode="popLayout" initial={false}>{items.map((a, i) => <Pos key={a.custom ? `custom-${a.id}` : a.id} i={i}>{a.custom ? custom(a) : official(a)}</Pos>)}</AnimatePresence></div> : null}
+    </motion.div>
   );
   return (
     <Shell ctx={ctx} x={x} paint={paint}>
@@ -84,11 +86,13 @@ export function AddonBox({ ctx, x }) {
         {st.err ? <small className="text-xs text-warn">업데이트 확인 실패: {st.err}</small> : null}
         {st.listErr ? <small className="text-xs text-warn">목록을 받지 못했어요: {st.listErr}</small> : null}
         <span className="flex-1" />
-        {todo.length > 1 ? <Button size="sm" variant="primary" id="rb-addon-all" onClick={getAll}>모두 받기·업데이트 ({todo.length})</Button> : null}
+        {todo.length > 1 ? <Button size="sm" variant="primary" id="rb-addon-all" className="dk-pop" onClick={getAll}>모두 받기·업데이트 ({todo.length})</Button> : null}
         <Button size="sm" id="rb-addon-check" onClick={() => busy(async () => { const r = await A.check({ force: true, fresh: true }); if (r.error) toast.error(`확인 실패: ${r.error}`); else toast(r.updates.length ? `${r.updates.length}개 업데이트했어요` : "모두 최신이에요"); })}><RefreshCw />업데이트 확인</Button>
       </div>
-      {upd.length ? cat({ id: "update", name: "업데이트" }, upd) : null}
-      {cats.map(({ cat: c, items }) => cat(c, items))}
+      <LayoutGroup>
+        <AnimatePresence initial={false}>{upd.length ? cat({ id: "update", name: "업데이트" }, upd) : null}</AnimatePresence>
+        {cats.map(({ cat: c, items }) => cat(c, items))}
+      </LayoutGroup>
     </Shell>
   );
 }
@@ -109,13 +113,28 @@ function Shell({ ctx, x, paint, children }) {
   );
 }
 
-function Tile({ id, custom, name, desc, chip, chipText, chipTitle, meta, sw, on, running, children }) {
+// 카드 자리: 보일 때 차례로 통통 올라오고(whileInView), 묶음을 옮길 땐 미끄러져 가고(layout), 사라질 땐 작아진다.
+function Pos({ i, children }) {
+  const reduce = useReducedMotion();
+  if (reduce) return <div>{children}</div>;
+  return (
+    <motion.div layout transition={spring}
+      initial={{ opacity: 0, scale: 0.86, y: 18 }} whileInView={{ opacity: 1, scale: 1, y: 0, transition: { ...spring, delay: Math.min(i, 8) * 0.05 } }}
+      viewport={{ once: true, amount: 0.2 }} exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.18 } }}
+      whileHover={{ y: -3, transition: spring }} whileTap={{ scale: 0.98 }}>
+      {children}
+    </motion.div>
+  );
+}
+
+function Tile({ id, custom, name, desc, chip, chipText, chipTitle, meta, sw, on, running, going, children }) {
   return (
     <div data-addon={id} data-custom={custom ? "1" : undefined}
-      className={cn("dk-glass dk-depth dk-spot dk-lift relative flex flex-col gap-2 overflow-hidden rounded-xl border p-4", on ? "border-line" : "border-line opacity-90")}>
-      {running ? <span aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent to-transparent" /> : null}
-      <div className="flex items-center gap-2"><b className="min-w-0 flex-1 truncate text-sm font-bold" title={name}>{name}</b>{sw}</div>
-      <div className="flex flex-wrap items-center gap-1.5">{chipText ? <Badge tone={TONE[chip] ?? "neutral"} title={chipTitle ?? chipText}>{chipText}</Badge> : null}{meta ? <small className="text-xs text-faint">{meta}</small> : null}</div>
+      className={cn("dk-glass dk-depth dk-spot relative h-full transition-opacity duration-300 flex flex-col gap-2 overflow-hidden rounded-xl border p-4", on ? "border-line" : "border-line opacity-90")}>
+      {running ? <BorderBeam size={60} duration={6} /> : null}
+      {going ? <span aria-hidden="true" className="dk-load absolute inset-x-0 top-0 h-0.5 overflow-hidden bg-accent/15"><span className="block h-full w-1/3 bg-accent" /></span> : null}
+      <div className="flex items-center gap-2">{running ? <span className="dk-ping shrink-0" title="작동 중" /> : null}<b className="min-w-0 flex-1 truncate text-sm font-bold" title={name}>{name}</b>{sw}</div>
+      <div className="flex flex-wrap items-center gap-1.5"><AnimatePresence mode="popLayout" initial={false}>{chipText ? <motion.span key={chipText} initial={{ opacity: 0, scale: 0.6, y: -6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.7 }} transition={spring} className="inline-flex"><Badge tone={TONE[chip] ?? "neutral"} title={chipTitle ?? chipText}>{chipText}</Badge></motion.span> : null}</AnimatePresence>{meta ? <small className="text-xs text-faint">{meta}</small> : null}</div>
       {desc ? <p className="line-clamp-2 text-xs text-sub" title={desc}>{desc}</p> : null}
       {children ? <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">{children}</div> : null}
     </div>
