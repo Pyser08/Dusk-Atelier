@@ -6,6 +6,27 @@ import { r64Messages, r64Active } from '../data/risu64link.js';
 import { preparePdfReference } from './pot/pdf-reference.js';
 import { pdfArrives } from './pdfprobe.js';
 import { refusalText, blockedError } from './refusal.js';
+// 12-18 신고 #264: 자동 기록·압축·위키·놓친 턴 채우기가 응답 직후 한꺼번에 보조 모델을 불러 429가 났다 → 보조 호출은 동시에 2개까지, 출발 간격 1.2초
+// (메인 모델 호출은 그대로). 코어·애드온이 같은 줄을 쓰게 globalThis에 둔다
+export const PACE_MAX = 2, PACE_GAP = 1200;
+export function createPacer({ max = PACE_MAX, gap = PACE_GAP, now = () => Date.now(), wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  let busy = 0, lastStart = -Infinity, pumping = false; const q = [];
+  async function pump() {
+    if (pumping) return; pumping = true;
+    try {
+      while (q.length && busy < max) {
+        const d = lastStart + gap - now(); if (d > 0) { await wait(d); continue; }
+        const job = q.shift(); if (job.signal?.aborted) { job.reject(stopError()); continue; }
+        busy++; lastStart = now();
+        let pr; try { pr = Promise.resolve(job.fn()); } catch (e) { pr = Promise.reject(e); }   // 출발 시각에 바로 시작
+        pr.then(job.resolve, job.reject).finally(() => { busy--; pump(); });
+      }
+    } finally { pumping = false; }
+  }
+  return (fn, signal) => new Promise((resolve, reject) => { q.push({ fn, signal, resolve, reject }); pump(); });
+}
+const paced = (fn, signal) => (globalThis.__duskAuxPacer ??= createPacer())(fn, signal);
+
 export const SLOT_FALLBACK = new Set(["memory", "otherAx", "translate", "emotion"]);
 export const AUTH_ERR = /api.?key|authori[sz]ation|unauthori[sz]ed|\b401\b|\b403\b|permission|credential/i;
 
@@ -113,7 +134,7 @@ async function runAIInner(api, messages, pick, signal) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     if (signal?.aborted) throw stopError();
     try {
-      const res = await withTimeout((async () => settleResponse(await api.runLLMModel(opts), signal))(), pick?.timeoutSec);
+      const res = await withTimeout((async () => settleResponse(await (opts.mode === "model" ? api.runLLMModel(opts) : paced(() => api.runLLMModel(opts), signal)), signal))(), pick?.timeoutSec);
       if (signal?.aborted) throw stopError();
       const text = extractRunAIText(res) ?? "";
       if (text) return text;

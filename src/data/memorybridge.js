@@ -8,7 +8,7 @@ import { featureGaps } from "./featurefill.js";
 import { createBlankPerson } from "../engine/wikiedit.js";
 import { folderIdOf } from "./memorystore.js";
 import { runAITask } from "../engine/runai.js";
-import { pickForStage } from "./modelhub.js";
+import { pickForStage, pickForDusk } from "./modelhub.js";
 
 const userNamesOf = (f) => [f?.persona?.name, ...(f?.persona?.aliases ?? []), ...(f?.userAliases ?? [])].filter(Boolean).map(String);
 const charDocs = (f) => Object.values(f?.wiki?.documents ?? {}).filter((d) => d?.type === "Character");
@@ -47,7 +47,7 @@ export function registerMemoryMethods(bridge, memory, { api, log = () => {} } = 
       const q = String(p?.question ?? "").slice(0, 1500); if (!q.trim()) throw new Error("question이 필요해요");
       const mode = p?.mode === "free" ? "free" : "memory"; let hits = [], people = [];
       if (mode === "memory") { const { w, f } = await folderOf(p); let sem = null; try { sem = await memory.embedder?.scores?.(folderIdOf(w.chaId, w.chatId), f, q, { budgetMs: 4000 }); } catch { sem = null; } hits = searchMemory(f, q, { sem }); people = charDocs(f).map((d) => d.title); }
-      const raw = await runAITask("기억 묻기 (플러그인)", api, askMessages({ question: q, mode, hits, people }), await pickForStage(api, "director"));
+      const raw = await runAITask("기억 묻기 (플러그인)", api, askMessages({ question: q, mode, hits, people }), await pickForDusk(api, "director"));
       const sm = splitMood(String(raw ?? "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim()); return { answer: sm.text, mood: sm.mood, sources: hits };
     } },
     "memory.block": { kind: "read", desc: "다음 요청에 들어갈 기억 블록 미리 보기 { text, manifest }", run: async () => (await memory.injector?.preview?.()) ?? null },

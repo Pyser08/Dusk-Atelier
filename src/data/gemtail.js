@@ -14,7 +14,7 @@ import { createVolatile, shiftVolatile, keyedLoreKeys, headKey } from "../engine
 // 캐시 맞춤이 꺼졌다(요청 기록 권한이 없으면 영영, 있어도 새로고침마다 처음 두 턴). 이름 어디에 있든·밑줄 구분(vertex_gemini_3_pro)도 알아본다. gemma는 뺀다
 const GEN4_RE = /gemini[-_ ]?4|hydrogen|argon|carbon|neon/i;
 export const isGeminiName = (m) => { const s = String(m ?? ""); return (/gemini/i.test(s) && !/gemma/i.test(s)) || GEN4_RE.test(s); };
-import { fitGemini, tagged, readLogs, needleOf, wikiStay, withDuskSent, addLayout, msgModelOf, PROVIDER_PLUGIN_RE } from "../engine/gemtail.js";
+import { fitGemini, tagged, readLogs, needleOf, wikiStay, withDuskSent, addLayout, msgModelOf, PROVIDER_PLUGIN_RE, dropDupDusk } from "../engine/gemtail.js";
 import { keepSent, recordSent, sentFromJSON } from "../engine/keepsent.js";   // 12-01 태그 무관한 보낸 글 유지(태그 목록식 선택지 옮기기는 없앰)
 import { createAutoFit, autoFit as runAutoFit, autoFitToJSON, autoFitFromJSON } from "../engine/autofit.js";   // 12-15 자동 맞춤(시험)
 import { appendLedger, staticKey, createLedger, isGen4, ledgerToJSON, ledgerFromJSON, tailCut, lastSegBreak, learnPostAll } from "../engine/appendledger.js";
@@ -315,7 +315,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       await ready(); await restore(st, key); const fitted = shape(st, messages, key, lore, append, !(pdf && !st.pdfBlocked && !msgModelOf(chat)?.plugin), liftPost, chat, fixedFront, cellDiff, botTexts);
       st.prevSentAt = st.lastAt || 0; st.sentAt = st.lastAt = now(); st.n = (st.n ?? 0) + 1; st.needle = needleOf(messages);   // 신고 #54: 다음 턴 판정용
       const on = fitNow(st); let sendOut = on ? fitted() : fit && st.everMoved ? addLayout(messages) : messages; if (on) st.everMoved = true;
-      sendOut = afStep(st, sendOut, on && autoFit, afCold, key);   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
+      sendOut = afStep(st, sendOut, on && autoFit, afCold, key); { const d = dropDupDusk(sendOut); if (d.dropped) { sendOut = d.messages; if (st.appendInfo) st.appendInfo.dup = d.dropped; log(`같은 Dusk 블럭 ${d.dropped}개가 두 번 들어 있어 뒤의 것을 뺐어요`); } }   // 12-18 신고 #257   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
       st.moved = !!on; recordSent(sendOut, st.sentMap); if (st.guard) { guardSent(sendOut, chat, st.guard); st.guardChat = chat; st.savedGuard = null; } if (st.revive) holdSent(sendOut, chat, st.revive.held); persist(st, key);
       pdfReset(pdf); await pdfUnseen(st, key); const why = await pdfDecide(st, pdf, chat); if (why === "") sendOut = await withPdf(st, sendOut); else if (why) pdfSkip(st, why);   // 보낸 글 기록(keepSent)은 PDF로 바꾸기 전 글로
       try { onSent?.({ key, sentAt: st.sentAt, prevAt: st.prevSentAt || st.savedSent || 0, n: st.n, dropped, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, append: on ? st.appendInfo : null, ...(st.pdfAt === st.sentAt && st.needle ? { needle: st.needle } : {}) }); } catch { /* 표시만 실패 */ }   // 12-06 PDF 턴은 기억 블록이 PDF 안에 들어가 표식으로 못 찾는다 → 글로 남는 내 마지막 말로 찾는다
@@ -335,7 +335,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       const needle = needleOf(messages);   // 12-07 말이 없어도(그림만 등) 맞춤은 그대로 — 예전엔 원본을 보내 그 턴 순서·layout이 바뀌어 캐시가 깨졌다
       const afCold = !!(st.lastAt && now() - st.lastAt > COLD_RESET_MS);
       const on = fitNow(st); let sendOut = on ? fitted() : fit && st.everMoved ? addLayout(messages) : messages; if (on) st.everMoved = true;
-      sendOut = afStep(st, sendOut, on && autoFit, afCold, key);   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
+      sendOut = afStep(st, sendOut, on && autoFit, afCold, key); { const d = dropDupDusk(sendOut); if (d.dropped) { sendOut = d.messages; if (st.appendInfo) st.appendInfo.dup = d.dropped; log(`같은 Dusk 블럭 ${d.dropped}개가 두 번 들어 있어 뒤의 것을 뺐어요`); } }   // 12-18 신고 #257   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
       st.moved = !!on; recordSent(sendOut, st.sentMap); if (st.guard) { guardSent(sendOut, chat, st.guard); st.guardChat = chat; st.savedGuard = null; } if (st.revive) holdSent(sendOut, chat, st.revive.held); persist(st, key);
       st.prevSentAt = st.lastAt || 0; st.sentAt = st.lastAt = now(); st.needle = needle; st.n = (st.n ?? 0) + 1; onSent?.({ key, sentAt: st.lastAt, prevAt: st.prevSentAt || st.savedSent || 0, n: st.n, dropped: 0, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, needle, append: on ? st.appendInfo : null });
       pdfReset(pdf); if (!pdf) return sendOut;
@@ -347,7 +347,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   function fromHook(st, sentAt) {
     if (!st || (!st.viaPlugin && !st.nameless && st.model)) return null;
     const u = pickUsage(sentAt, st.lastAt > sentAt ? st.lastAt : Infinity); if (!u) return null;
-    return { at: u.startedAt, model: u.model, gemini: isGeminiName(u.model), input: u.input, cached: u.cached, cacheWrite: u.write ?? 0, out: u.out, think: null, hook: true, info: { host: "", provider: u.sender, model: u.model, status: 200, out: u.out, hasCacheField: true, seen: 1, keys: [] } };
+    return { at: u.startedAt, model: u.model, gemini: isGeminiName(u.model), input: u.input, cached: u.cached, cacheWrite: u.write ?? 0, out: u.out, think: null, hook: true, ...(u.cost != null ? { cost: u.cost } : {}), ...(u.tier ? { tier: u.tier } : {}), info: { host: "", provider: u.sender, model: u.model, status: 200, out: u.out, hasCacheField: true, seen: 1, keys: [], tier: u.tier ?? "" } };
   }
   async function read(key, sentAt, needle = "") {
     const told = fromHook(chats.get(key), sentAt); if (told) return told;
@@ -385,7 +385,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
         // 12-12 #164: 같은 응답을 두 번 읽으면(응답 중 먼저 읽기 + 끝난 뒤 읽기) 방금 넣은 자기 자신과 비교해 '앞 요청과 100% 같은데 0토큰 → 서버 쪽'으로 잘못 판정했다 → 이번 요청은 빼고 비교
         const past = hist.filter((h) => h.at !== sentAt), before = past.at(-1);
         out.diff = diffParsed(before?.p, p); out.hoist = diffHoisted(before?.p, p); out.layout = layoutOf(p); try { out.brk = breakMap(before?.p, p); } catch { out.brk = null; }
-        out.prevProvider = before?.provider ?? "";
+        out.prevProvider = before?.provider ?? ""; out.prevHost = before?.host ?? "";   // 12-18 #261: 보낸 주소가 바뀌었는지
         { const S = st.stages ?? [], P = before ? S.find((x) => x.at === before.at)?.s : null, N = S.find((x) => x.at === sentAt)?.s, a = before?.p, alone = before ? await onlyDusk() : false; Object.defineProperty(out, "cause", { enumerable: false, value: (vd) => causeOf({ vd, a, b: p, P, N, info: r.info, keep: out.brk?.keepTok ?? null, brk: out.brk?.brk ?? -1, alone, hoist: /(^|\.)(openrouter\.ai|githubcopilot\.com)$/i.test(r.info?.host ?? "") }) });
           Object.defineProperty(out, "detail", { enumerable: false, value: (vd) => ({ N, shape: shapeDetail(P, N), text: textDetail(a, p, vd !== "gen4sys" && (vd === "hoist" || /(^|\.)(openrouter\.ai|githubcopilot\.com)$/i.test(r.info?.host ?? ""))) }) }); }   // 12-13 캐시를 깬 원인(부를 때만 계산)
         // 12-16 작은 꼬리 깨짐 배우기: 이번 턴 캐시가 거의 없고(5분 안·첫 두 요청 아님) 직전 요청의 마지막 칸이 끝만 줄었으면 이 채팅은 작은 꼬리도 다시 넣는다(appendledger postAll)
@@ -393,7 +393,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
           try { const cut = lastSegBreak(before.p, p) || tailCut(textDetail(before.p, p)); if (cut && learnPostAll(st.ledger)) { persist(st, key); log(`지난 요청 마지막 칸(내 말 뒤 글·끝 프리필 ${cut}자)이 바뀌어 캐시가 깨져서, 이 채팅은 그 글도 보낸 그대로 다시 넣어요`, key); } } catch { /* 판정 실패는 넘김 */ }
         }
         out.older = past.slice(0, -1).map((h) => ({ ago: sentAt - h.at, d: diffParsed(h.p, p) })).filter((x) => x.d).map((x) => ({ ago: x.ago, ratio: x.d.ratio, tokRatio: x.d.tokRatio }));
-        if (p && hist.at(-1)?.at !== sentAt) { hist.push({ at: sentAt, p, provider: r.info?.provider ?? "" }); if (hist.length > 4) hist.shift(); }
+        if (p && hist.at(-1)?.at !== sentAt) { hist.push({ at: sentAt, p, provider: r.info?.provider ?? "", host: r.info?.host ?? "" }); if (hist.length > 4) hist.shift(); }
       }
       return out;
     } catch (e) { log("캐시 토큰 읽기 실패", e?.message ?? e); return null; }
