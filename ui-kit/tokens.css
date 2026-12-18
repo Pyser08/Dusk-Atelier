@@ -46,9 +46,9 @@
   --radius-sm: 8px; --radius-md: 12px; --radius-lg: 18px; --radius-xl: 26px;
 
 
-  --shadow-card: 0 1px 0 var(--d-hi) inset, 0 1px 2px rgb(10 5 30 / .18), 0 12px 32px -16px rgb(10 5 30 / .55);
-  --shadow-pop: 0 1px 0 var(--d-hi) inset, 0 18px 50px -12px rgb(10 5 30 / .6);
-  --shadow-glow: 0 0 0 1px rgb(255 255 255 / .08) inset, 0 8px 28px -6px color-mix(in oklab, var(--d-glow-2) 55%, transparent);
+  --shadow-card: 0 1px 0 var(--d-hi) inset, 0 1px 2px rgb(0 0 0 / .12);
+  --shadow-pop: 0 1px 0 var(--d-hi) inset, 0 16px 40px -12px rgb(0 0 0 / .45);
+  --shadow-glow: 0 1px 2px rgb(0 0 0 / .18);
 
   /* 움직임 곡선 (Emil Kowalski 기준값). ease-in은 UI에 안 쓴다. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);       /* 나타나고 사라질 때 */
@@ -59,26 +59,24 @@
   --ease-soft: cubic-bezier(.2, .85, .25, 1);
 }
 
-/* 세계: '황혼 관측소' — 해가 막 진 하늘(남보라→자주) 위에 밤유리 패널, 노을 산호→자홍→보라 빛.
-   Dusk의 고유한 점(긴 이야기의 인물·관계·기억)을 별자리로 그린다. 밝은 모드는 '새벽'(복숭아·라일락). */
+/* 세계(12-18 사용자): 색을 따로 칠하지 않는다. 바탕·글은 무채색, 포인트(주요 버튼·켜진 스위치·고른 것·상태 점)에만 노을 산호 한 가지.
+   예쁨은 색 대신 여백·글 굵기·얇은 선·부드러운 그림자·움직임으로. glow-1~3은 옛 이름 호환용으로 포인트 색과 같다. */
 :host, .dk-root {
-  --d-bg: #0d0b17; --d-surface: rgb(30 26 48 / .72); --d-raised: rgb(44 38 68 / .66); --d-solid: #1d1930;
-  --d-line: rgb(190 170 255 / .13); --d-hi: rgb(255 255 255 / .07);
-  --d-text: #f3eefc; --d-sub: #b7aecb; --d-faint: #948aab;
-  --d-accent: #ff8a65; --d-accent-ink: #1b0b06; --d-accent-soft: rgb(255 138 101 / .15);
-  --d-glow-1: #ff7a59; --d-glow-2: #e0489b; --d-glow-3: #8b5cf6; --d-glow-4: #38bdf8;
-  --d-ok: #5ee0a8; --d-warn: #f7c96b; --d-bad: #ff6f86;
-  --d-sky-1: rgb(139 92 246 / .32); --d-sky-2: rgb(224 72 155 / .22); --d-sky-3: rgb(255 122 89 / .18); --d-star: rgb(255 255 255 / .55);
+  --d-bg: #0f0f11; --d-surface: #161619; --d-raised: #1e1e22; --d-solid: #19191c;
+  --d-line: rgb(255 255 255 / .075); --d-hi: rgb(255 255 255 / .04);
+  --d-text: #ededf0; --d-sub: #a1a1aa; --d-faint: #8a8a94;
+  --d-accent: #ff7a59; --d-accent-ink: #1a0a05; --d-accent-soft: rgb(255 122 89 / .13);
+  --d-glow-1: var(--d-accent); --d-glow-2: var(--d-accent); --d-glow-3: var(--d-accent); --d-glow-4: #a1a1aa;
+  --d-ok: #4ade80; --d-warn: #fbbf24; --d-bad: #f87171;
   color-scheme: dark;
 }
 .dk-root[data-theme="light"] {
-  --d-bg: #fbf6f1; --d-surface: rgb(255 255 255 / .74); --d-raised: rgb(255 250 246 / .82); --d-solid: #ffffff;
-  --d-line: rgb(120 80 140 / .14); --d-hi: rgb(255 255 255 / .9);
-  --d-text: #24182f; --d-sub: #62566f; --d-faint: #756a82;
-  --d-accent: #c2410c; --d-accent-ink: #ffffff; --d-accent-soft: rgb(194 65 12 / .09);
-  --d-glow-1: #f97316; --d-glow-2: #db2777; --d-glow-3: #7c3aed; --d-glow-4: #0284c7;
+  --d-bg: #f7f7f8; --d-surface: #ffffff; --d-raised: #f1f1f3; --d-solid: #ffffff;
+  --d-line: rgb(0 0 0 / .08); --d-hi: rgb(255 255 255 / .9);
+  --d-text: #18181b; --d-sub: #52525b; --d-faint: #6b6b74;
+  --d-accent: #c2410c; --d-accent-ink: #ffffff; --d-accent-soft: rgb(194 65 12 / .08);
+  --d-glow-4: #52525b;
   --d-ok: #15803d; --d-warn: #a16207; --d-bad: #be123c;
-  --d-sky-1: rgb(196 167 255 / .45); --d-sky-2: rgb(251 182 206 / .45); --d-sky-3: rgb(254 205 170 / .55); --d-star: rgb(124 58 237 / .25);
   color-scheme: light;
 }
 
@@ -137,30 +135,17 @@
 .dk-lift { transition: translate 300ms var(--ease-pop), box-shadow 200ms var(--ease-out), border-color 200ms var(--ease-out); }
 @media (hover: hover) { .dk-lift:hover { translate: 0 -3px; } }
 
-/* ── 분위기 ── 밤하늘: 오로라 얼룩 셋이 아주 천천히 흐르고, 별 점무늬와 고운 잡음.
-   Magic UI dot-pattern·noise-texture·aurora를 CSS로만 옮김(그림 파일 없음). 움직임 줄이기면 멈춤. */
-.dk-sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
-.dk-sky::before { content: ""; position: absolute; inset: -20%;
-  background: radial-gradient(40% 35% at 18% 8%, var(--d-sky-1), transparent 70%), radial-gradient(38% 30% at 82% 4%, var(--d-sky-2), transparent 70%), radial-gradient(50% 40% at 55% -6%, var(--d-sky-3), transparent 70%);
-  filter: blur(20px); animation: dk-aurora 26s var(--ease-in-out) infinite alternate; }
-.dk-sky::after { content: ""; position: absolute; inset: 0; opacity: .7;
-  background-image: radial-gradient(var(--d-star) .8px, transparent 1.2px), radial-gradient(var(--d-star) .6px, transparent 1px);
-  background-size: 46px 46px, 29px 29px; background-position: 0 0, 13px 21px;
-  mask-image: linear-gradient(to bottom, #000 0, transparent 520px); }
-.dk-grain { position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: .05; mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-@keyframes dk-aurora { 0% { transform: translate3d(0,0,0) rotate(0deg); } 100% { transform: translate3d(-4%,3%,0) rotate(6deg); } }
-/* 밤유리 패널: 반투명 + 흐림 + 위쪽 빛줄 */
-.dk-glass { background: var(--d-surface); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); }
-/* 노을 빛(주요 버튼·고른 것) */
-.dk-dusk { background-image: linear-gradient(115deg, var(--d-glow-1), var(--d-glow-2) 55%, var(--d-glow-3)); }
+/* ── 바탕 ── 무늬·빛 없이 깨끗하게(12-18). 옛 이름(dk-sky·dk-grain·dk-glass·dk-dusk)은 부품 호환용으로 남김 */
+.dk-sky, .dk-grain { display: none; }
+.dk-glass { background: var(--d-surface); }
+.dk-dusk { background: var(--d-accent); color: var(--d-accent-ink); }
 @keyframes dk-shimmer-slide { to { transform: translate(calc(100cqw - 100%), 0); } }
 @keyframes dk-spin-around { 0% { transform: translateZ(0) rotate(0); } 15%, 35% { transform: translateZ(0) rotate(90deg); } 65%, 85% { transform: translateZ(0) rotate(270deg); } 100% { transform: translateZ(0) rotate(360deg); } }
 @keyframes dk-beam { to { offset-distance: 100%; } }
 @keyframes dk-twinkle { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
 @keyframes dk-draw { from { stroke-dashoffset: var(--len, 300); } }
 @media (prefers-reduced-motion: reduce) {
-  .dk-sky::before, .dk-beam-dot, .dk-shimmer, .dk-twinkle { animation: none !important; }
+  .dk-beam-dot, .dk-shimmer, .dk-twinkle { animation: none !important; }
   .dk-draw { animation: none !important; stroke-dashoffset: 0 !important; }
 }
 @keyframes dk-flow { to { stroke-dashoffset: -21; } }

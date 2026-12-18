@@ -14,7 +14,7 @@ const Stat = ({ icon, label, value, unit, tone, children }) => (
 );
 const Go = ({ icon, title, desc }) => (
   <button type="button" onClick={() => toast(`${title}(으)로 가요`)} className="dk-press dk-glass group flex items-center gap-3 rounded-lg border border-line p-3.5 text-left shadow-card hover:border-faint/40">
-    <span className="grid size-10 shrink-0 place-items-center rounded-md bg-gradient-to-br from-glow-1/25 via-glow-2/20 to-glow-3/25 ring-1 ring-inset ring-white/10 [&_svg]:size-[18px]">{icon}</span>
+    <span className="grid size-10 shrink-0 place-items-center rounded-md bg-raised text-sub ring-1 ring-inset ring-line [&_svg]:size-[18px]">{icon}</span>
     <span className="min-w-0 flex-1"><b className="block text-sm font-bold">{title}</b><span className="block truncate text-xs text-sub">{desc}</span></span>
     <ChevronRight className="size-4 text-faint transition-transform duration-150 group-hover:translate-x-0.5" />
   </button>

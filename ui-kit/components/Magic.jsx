@@ -12,8 +12,8 @@ import { spring } from "../motion.js";
 
 export function MagicCard({ children, className, size = 220, ...p }) {
   const x = useMotionValue(-size), y = useMotionValue(-size);
-  const bg = useMotionTemplate`radial-gradient(${size}px circle at ${x}px ${y}px, color-mix(in oklab, var(--d-glow-2) 22%, transparent), transparent 70%)`;
-  const ring = useMotionTemplate`radial-gradient(${size}px circle at ${x}px ${y}px, var(--d-glow-1), var(--d-glow-3) 45%, var(--d-line) 80%)`;
+  const bg = useMotionTemplate`radial-gradient(${size}px circle at ${x}px ${y}px, color-mix(in oklab, var(--d-text) 4%, transparent), transparent 70%)`;
+  const ring = useMotionTemplate`radial-gradient(${size}px circle at ${x}px ${y}px, color-mix(in oklab, var(--d-accent) 70%, transparent), var(--d-line) 60%)`;
   const move = (e) => { if (e.pointerType !== "mouse") return; const r = e.currentTarget.getBoundingClientRect(); x.set(e.clientX - r.left); y.set(e.clientY - r.top); };
   const leave = () => { x.set(-size); y.set(-size); };
   return (
@@ -39,7 +39,7 @@ export function BorderBeam({ size = 70, duration = 5, width = 1.5, className }) 
 
 export function ShimmerButton({ children, className, ...p }) {
   return (
-    <button type="button" data-slot="shimmer-button" className={cn("dk-press group relative isolate inline-flex h-12 items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-full px-6 text-base font-bold text-white outline-none [text-shadow:0_1px_0_rgb(0_0_0/.2)] focus-visible:ring-[3px] focus-visible:ring-glow-2/50 [&_svg]:size-[18px]", className)} {...p}>
+    <button type="button" data-slot="shimmer-button" className={cn("dk-press group relative isolate inline-flex h-12 items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-full px-6 text-base font-bold text-accent-ink outline-none focus-visible:ring-[3px] focus-visible:ring-glow-2/50 [&_svg]:size-[18px]", className)} {...p}>
       <span aria-hidden="true" className="absolute inset-0 -z-30 overflow-visible blur-[2px] [container-type:size]">
         <span className="dk-shimmer absolute inset-0 aspect-square h-[100cqh]" style={{ animation: "dk-shimmer-slide 3s ease-in-out infinite alternate" }}>
           <span className="dk-shimmer absolute -inset-full w-auto [background:conic-gradient(from_225deg,transparent_0,#fff_90deg,transparent_90deg)]" style={{ animation: "dk-spin-around 6s infinite linear" }} />

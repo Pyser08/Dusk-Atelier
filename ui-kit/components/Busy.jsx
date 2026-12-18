@@ -11,7 +11,7 @@ export const Progress = ({ value, label }) => (
   <div className="flex flex-col gap-1" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
     {label ? <div className="flex justify-between text-xs text-sub"><span>{label}</span><span>{value == null ? "" : `${Math.round(value)}%`}</span></div> : null}
     <div className="h-1.5 rounded-full bg-raised overflow-hidden">
-      <div className={cn("h-full rounded-full dk-dusk transition-[width] duration-500 ease-out", value == null && "w-1/3 animate-pulse")} style={value == null ? undefined : { width: `${value}%` }} />
+      <div className={cn("h-full rounded-full bg-accent transition-[width] duration-500 ease-out", value == null && "w-1/3 animate-pulse")} style={value == null ? undefined : { width: `${value}%` }} />
     </div>
   </div>
 );

@@ -3,7 +3,7 @@
 // 옮긴 차례는 HandOff/ui-elements/home.md. 지금: 1차(머리·바로가기·숫자·최근 기록·이어서 하기·발).
 import { useEffect, useRef, useState } from "react";
 import { Brain, Bug, ChevronRight, CircleHelp, History, Layers, Network, Upload, Wrench } from "lucide-react";
-import { Badge, Button, Card, EmptyState, MagicCard, NumberTicker, Skeleton, Switch, cn, useStagger } from "../../../../ui-kit/index.js";
+import { Badge, Button, Card, EmptyState, NumberTicker, Skeleton, Switch, cn, useStagger } from "../../../../ui-kit/index.js";
 
 const TONE = { on: "ok", prep: "accent", off: "neutral", err: "bad" };
 const TONE_LABEL = { on: "사용 중", prep: "준비", off: "꺼짐", err: "멈춤" };
@@ -12,7 +12,7 @@ function Tile({ icon, title, desc, onClick, id, wide }) {
   return (
     <button type="button" id={id} onClick={onClick}
       data-enter="" className={cn("dk-press dk-lift dk-glass group flex items-center gap-3 rounded-lg border border-line p-4 text-left shadow-card hover:border-faint/40", wide && "sm:col-span-2")}>
-      <span className="grid size-11 shrink-0 place-items-center rounded-md bg-gradient-to-br from-glow-1/25 via-glow-2/20 to-glow-3/25 ring-1 ring-inset ring-white/10 [&_svg]:size-5">{icon}</span>
+      <span className="grid size-11 shrink-0 place-items-center rounded-md bg-raised text-sub ring-1 ring-inset ring-line group-hover:text-accent transition-colors [&_svg]:size-5">{icon}</span>
       <span className="min-w-0 flex-1"><b className="block text-[15px] font-bold">{title}</b><span className="block text-xs text-sub">{desc}</span></span>
       <ChevronRight className="size-4 shrink-0 text-faint transition-transform duration-150 group-hover:translate-x-0.5" />
     </button>
@@ -20,10 +20,10 @@ function Tile({ icon, title, desc, onClick, id, wide }) {
 }
 function Num({ label, value }) {
   return (
-    <MagicCard className="dk-lift h-full" data-enter=""><div className="flex h-full flex-col justify-between gap-1 p-4">
-      <NumberTicker value={value} className="text-[32px] leading-none font-extrabold tracking-[-0.04em]" />
-      <span className="text-sm text-sub">{label}</span>
-    </div></MagicCard>
+    <div className="flex flex-col gap-1 px-4 py-3.5">
+      <NumberTicker value={value} className="text-[28px] leading-none font-bold tracking-[-0.03em] tabular-nums" />
+      <span className="text-xs text-sub">{label}</span>
+    </div>
   );
 }
 const Head = ({ children, right }) => <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-base font-bold">{children}</h2>{right}</div>;
@@ -50,7 +50,7 @@ export function Home({ ctx, act }) {
         <Card role="button" tabIndex={0} aria-label="장기 기억 상태" onClick={(e) => { if (!e.target.closest("button,[role=switch]")) ctx.go("memory"); }}
           onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button,[role=switch]")) { e.preventDefault(); ctx.go("memory"); } }}
           className="flex cursor-pointer flex-wrap items-center gap-3 p-4 hover:border-faint/40">
-          <span className="grid size-10 shrink-0 place-items-center rounded-full dk-dusk text-white"><Brain className="size-5" /></span>
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent"><Brain className="size-5" /></span>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2"><b className="text-sm">장기 기억</b>{d ? <Badge tone={TONE[d.status.kind]}>{TONE_LABEL[d.status.kind]}</Badge> : null}</div>
             {d ? <p className="text-sm text-sub">{d.status.text}</p> : <Skeleton className="mt-1 h-4 w-72" />}
@@ -76,7 +76,7 @@ export function Home({ ctx, act }) {
 
       {/* 숫자(열린 채팅이 있을 때만) */}
       {d?.nums ? (
-        <section aria-label="이 채팅 숫자" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <section aria-label="이 채팅 숫자" data-enter="" className="grid grid-cols-2 overflow-hidden rounded-lg border border-line bg-surface shadow-card md:grid-cols-4 [&>*]:border-line max-md:[&>*:nth-child(-n+2)]:border-b [&>*:not(:first-child)]:md:border-l max-md:[&>*:nth-child(even)]:border-l">
           <Num label="저장된 기억" value={d.nums.n1} /><Num label="이번에 넣음" value={d.nums.n2} /><Num label="인물" value={d.nums.n3} /><Num label="확인할 것" value={d.nums.n4} />
         </section>
       ) : null}
@@ -89,7 +89,7 @@ export function Home({ ctx, act }) {
             : d.recent.length ? (
               <ul className="flex flex-col">{d.recent.map((r, i) => (
                 <li key={i} className="flex items-baseline gap-2 border-t border-line py-2 first:border-t-0 first:pt-0">
-                  <i className="size-1.5 shrink-0 translate-y-[-2px] rounded-full bg-glow-2 shadow-[0_0_8px_var(--d-glow-2)]" aria-hidden="true" />
+                  <i className="size-1.5 shrink-0 translate-y-[-2px] rounded-full bg-accent" aria-hidden="true" />
                   <span className="min-w-0 flex-1 text-sm"><b>{r.who}</b> <span className="text-sub">{r.act}</span></span>
                   <small className="shrink-0 text-xs tabular-nums text-faint">{act.hhmm(r.ms)}</small>
                 </li>))}

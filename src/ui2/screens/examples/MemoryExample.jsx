@@ -28,7 +28,7 @@ export function MemoryExample() {
           {list.map((r) => { const x = ((r.at - 190) / (list[0].at - 190 + 4)) * 100; return (
             <Tooltip key={r.id} label={`#${r.at} · ${r.t}`}>
               <button type="button" aria-label={`#${r.at} 기록`} className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 p-2" style={{ left: `${x}%` }}>
-                <span className={cn("block rounded-full bg-white", r.w === 3 ? "size-3 shadow-[0_0_14px_4px_var(--d-glow-2)]" : r.w === 2 ? "size-2 shadow-[0_0_10px_2px_var(--d-glow-1)]" : "size-1.5 opacity-70")} />
+                <span className={cn("block rounded-full bg-white", r.w === 3 ? "size-3 bg-accent" : r.w === 2 ? "size-2 bg-text" : "size-1.5 opacity-70")} />
               </button>
             </Tooltip>); })}
         </div>
@@ -42,7 +42,7 @@ export function MemoryExample() {
       {shown.length ? (
         <AnimatedList items={shown.map((r) => ({ id: r.id, node: (
           <article className="dk-glass group flex gap-3 rounded-lg border border-line p-3.5 shadow-card">
-            <span className="grid size-9 shrink-0 place-items-center rounded-full dk-dusk text-white [&_svg]:size-4">{KINDS[r.k].icon}</span>
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent [&_svg]:size-4">{KINDS[r.k].icon}</span>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5"><span className="text-xs tabular-nums text-faint">#{r.at}</span><Badge tone={KINDS[r.k].tone}>{KINDS[r.k].label}</Badge><span className="text-xs text-sub">{r.who}</span></div>
               <p className="mt-1 text-sm">{r.t}</p>

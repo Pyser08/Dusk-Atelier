@@ -26,9 +26,9 @@ export function SettingsExample() {
         <label className="mb-2 hidden h-10 items-center gap-2 rounded-full border border-line bg-raised px-3 text-sm md:flex"><Search className="size-4 text-faint" /><input placeholder="설정 찾기" className="w-full bg-transparent outline-none placeholder:text-faint" aria-label="설정 찾기" /></label>
         {GROUPS.map((x) => (
           <button key={x.id} type="button" onClick={() => setG(x.id)} aria-current={g === x.id ? "page" : undefined}
-            className={cn("dk-press flex shrink-0 items-center gap-3 rounded-full px-3.5 py-2 text-left text-sm md:rounded-md md:py-2.5", g === x.id ? "dk-dusk text-white shadow-glow" : "text-sub hover:bg-raised hover:text-text")}>
+            className={cn("dk-press flex shrink-0 items-center gap-3 rounded-full px-3.5 py-2 text-left text-sm md:rounded-md md:py-2.5", g === x.id ? "bg-raised text-text shadow-card ring-1 ring-line [&_svg]:text-accent" : "text-sub hover:bg-raised/60 hover:text-text")}>
             <span className="[&_svg]:size-4">{x.icon}</span>
-            <span className="min-w-0"><b className="block font-semibold">{x.label}</b><span className={cn("hidden truncate text-xs md:block", g === x.id ? "text-white/80" : "text-faint")}>{x.desc}</span></span>
+            <span className="min-w-0"><b className="block font-semibold">{x.label}</b><span className={cn("hidden truncate text-xs md:block", "text-faint")}>{x.desc}</span></span>
           </button>
         ))}
       </nav>
