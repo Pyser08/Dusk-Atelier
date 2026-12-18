@@ -1,3 +1,7 @@
+## [v2.4.66 · 장기기억 1.4.43 · 캐싱 0.2.10] 12-18 #273·#274
+- #273 runecache cacheFacts: rec.cause는 객체({o,…})라 /^server\./ 검사가 늘 빗나갔다 → co(이름)로. chat이면 normal, server면 normal, 주소가 429|killer|rotat|balanc|pool이면 setting(키 돌려 쓰기).
+- #274 relmap: rels·emo 이름은 인물 이름·별칭이면 그 인물로, 아니면 장면(who)에 나올 때만 이름만 남은 점(12-12 관계도 합치기용은 그대로). editor.js folder null 처리(기억 지운 뒤 null.undo).
+
 ## [v2.4.65 · 장기기억 1.4.42 · 캐싱 0.2.9] 12-18 #271·#272·#160
 - #272 memoryapply normalizeKnownNames: canonName으로 못 찾은 새 이름은 soundAlike가 맞는 기존 인물이 딱 한 명이면 그 사람으로(사용자 결정 — #182 '따로 적힌 이름은 제안만'을 좁힘). soundname-1213 시험 고침.
 - #160·#272 turninfo chipRun: 추론 중(firstAt 없음) 약 4초마다 failedOf — 내 말 든 요청 기록 중 마지막이 4xx·5xx이고 4초 지났으면 '실패(HTTP n)'로 멈춤. 권한 없으면 예전대로 5분.
