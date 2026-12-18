@@ -284,7 +284,7 @@ function createHub(cfg) {
   // 캐시 통계(0.7.0) ----------------------------------------
   // 정해진 이름과 숫자만 남긴다. 설치 ID와 이어지지 않는 무작위 ID는 사람 수 세기·두 번 온 묶음 거르기에만 쓴다. 90일 보관.
   const C_MODEL = new Set(["gemini-4", "gemini-3", "gemini", "claude", "gpt", "deepseek", "other", "unknown"]), C_ROUTE = new Set(["google", "vertex", "openrouter", "copilot", "anthropic", "openai", "plugin", "other", "unknown"]);
-  const C_WHY = new Set(["explicit", "cold", "first", "provider", "older", "shape", "config", "packed", "gen4tail", "text", "ok", "hoist", "time", "gen4sys", "model", "none"]);
+  const C_WHY = new Set(["explicit", "cold", "first", "provider", "older", "shape", "config", "packed", "gen4tail", "text", "ok", "hoist", "time", "gen4sys", "model", "route", "none"]);
   const C_MV = /^(\?|\d{1,4}(\.\d{1,4}){1,3}(\+\d{1,4}(\.\d{1,4}){1,3})?)$/;   // "장기기억" 또는 "장기기억+캐싱 애드온"(0.8.1)
   const cnt = (v, max) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0; };
   const cSum = (o, maxT) => { const t = cnt(o?.t, maxT), i = t ? cnt(o?.i, t * 4e6) : 0; return { t, i, c: Math.min(i, cnt(o?.c, i)) }; };
@@ -311,7 +311,7 @@ function createHub(cfg) {
   const shapeFixed = cfg.shapeFixed ?? SHAPE_FIXED;
   const afterFix = (mv) => { const [m, c] = String(mv).split("+"), [fm, fc] = shapeFixed.split("+"); return m !== "?" && vcmp(m, fm) >= 0 && (!c || !fc || vcmp(c, fc) >= 0); };
   // 0.8.5 캐시를 깬 원인(따로 동의한 사람만): "원인.바뀐 방식.연속.자리.기억 분석.옛 대화 자르기". 정해진 이름만(src/engine/breakcause.js와 같은 이름)
-  const CAUSE = [{ lorebot: "봇 로어북", lorechat: "채팅 로어북", loremod: "모듈 로어북", rxbot: "봇 정규식", rxmod: "모듈 정규식", rxpreset: "프리셋 정규식(추정)", preset: "프리셋(추정)", card: "봇 설명·페르소나", hypa: "리스 요약·위키", cut: "리스가 옛 대화를 자름", chat: "지난 대화를 고치거나 지움", dusk: "Dusk", plug: "다른 플러그인", packed: "대화가 한 칸으로 합쳐짐", cfg: "요청 설정", prov: "제공자가 바뀜", explicit: "리스의 명시적 캐시", nofield: "응답에 캐시 수치가 없음", server: "제공자 쪽(추정)", unk: "모름" },
+  const CAUSE = [{ lorebot: "봇 로어북", lorechat: "채팅 로어북", loremod: "모듈 로어북", rxbot: "봇 정규식", rxmod: "모듈 정규식", rxpreset: "프리셋 정규식(추정)", preset: "프리셋(추정)", card: "봇 설명·페르소나", hypa: "리스 요약·위키", cut: "리스가 옛 대화를 자름", chat: "지난 대화를 고치거나 지움", dusk: "Dusk", plug: "다른 플러그인", packed: "대화가 한 칸으로 합쳐짐", cfg: "요청 설정", prov: "제공자가 바뀜", route: "보낸 주소가 바뀜", explicit: "리스의 명시적 캐시", nofield: "응답에 캐시 수치가 없음", server: "제공자 쪽(추정)", unk: "모름" },
     { on: "새로 켜짐", off: "꺼짐", edit: "내용 바뀜", move: "자리 이동", temp: "온도", think: "생각", maxout: "최대 출력", sample: "샘플링 값", safety: "안전 설정", format: "출력 형식", model: "모델", other: "그 밖의 설정", none: "-" }, { once: "이번만", cont: "연속" }, { front: "맨 앞", early: "앞쪽", mid: "중간", tail: "끝쪽", none: "-" }, { ok: "분석 정상", late: "분석 밀림", none: "-" }, { on: "자르기 켜짐", off: "자르기 꺼짐", none: "-" }];
   const causeOk = (k) => { const p = k.split("."); return p.length === CAUSE.length && p.every((x, i) => Object.hasOwn(CAUSE[i], x)); }, causeText = (k) => k.split(".").map((x, i) => CAUSE[i][x]);
   function onCacheStats(b) {
@@ -982,7 +982,7 @@ $$("[data-i]").forEach(el=>el.onclick=()=>openIssue(+el.dataset.i));const d=$("#
 /* ── 캐시 ── */
 let cDays=+(localStorage.getItem("hub.cdays")||14),cVer=localStorage.getItem("hub.cver")||"last",CX=null,CB=[];
 const MDN={"gemini-4":"Gemini 4","gemini-3":"Gemini 3",gemini:"Gemini",claude:"Claude",gpt:"GPT",deepseek:"DeepSeek",other:"기타 모델",unknown:"모델 모름"},RTN={google:"구글 직접",vertex:"Vertex",openrouter:"OpenRouter",copilot:"코파일럿",anthropic:"Anthropic",openai:"OpenAI",plugin:"플러그인",other:"기타 연결",unknown:"연결 모름"};
-const WHY={gen4tail:"직전 요청과 안 이어짐",gen4sys:"대화 뒤 지침 글",packed:"대화가 한 칸으로 합쳐짐",text:"앞부분이 일찍 바뀜",hoist:"앞으로 모인 글이 바뀜",provider:"제공자가 바뀜",config:"설정이 바뀜",shape:"대화 칸 수가 크게 바뀜",model:"서버 쪽 추정",time:"시간이 지남",cold:"시간이 지남",older:"더 전 요청의 캐시",first:"비교할 요청 없음",explicit:"명시적 캐시",ok:"일부만 이어짐",none:"이유 모름"};
+const WHY={gen4tail:"직전 요청과 안 이어짐",gen4sys:"대화 뒤 지침 글",packed:"대화가 한 칸으로 합쳐짐",text:"앞부분이 일찍 바뀜",hoist:"앞으로 모인 글이 바뀜",provider:"제공자가 바뀜",route:"보낸 주소가 바뀜",config:"설정이 바뀜",shape:"대화 칸 수가 크게 바뀜",model:"서버 쪽 추정",time:"시간이 지남",cold:"시간이 지남",older:"더 전 요청의 캐시",first:"비교할 요청 없음",explicit:"명시적 캐시",ok:"일부만 이어짐",none:"이유 모름"};
 const FITN={append:"이어붙이기",fit:"캐시 맞춤만",idle:"적용 안 됨",off:"꺼 둠"},UNR={plugin:"플러그인",denied:"권한 꺼짐",gone:"기록 밀림",other:"기타"},SKP={pdf:"PDF",first:"첫 두 턴",trim:"옛 대화 잘림",long:"5분 넘게 쉼",nogap:"간격 모름",small:"짧은 요청"},BCK={fallback:"원래 순서로 돌아감",rest:"오래 쉬어 새로 시작",head:"첫 대화가 바뀜",lost:"지난 말을 못 찾음",blocks:"기억 글 한도",lore:"로어북 글 한도",reset:"그 밖의 새로 시작",drop:"지난 턴 글을 뺌",guard:"안전장치가 글을 고침",guarddrop:"안전장치가 글을 뺌",stuck:"뒤쪽 지침을 못 옮김"};
 const nf=(n)=>Number(n||0).toLocaleString("ko-KR"),vnum=(v)=>String(v).split(/[+.]/).map(x=>+x||0),vsort=(a,b)=>{const p=vnum(a),q=vnum(b);for(let i=0;i<8;i++)if((p[i]||0)!==(q[i]||0))return(q[i]||0)-(p[i]||0);return 0};
 const vname=(v)=>{if(v==="?")return"버전 모름";const [m,c]=String(v).split("+");return"v"+m+(c?" · 캐싱 "+c:"")};

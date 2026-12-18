@@ -55,3 +55,11 @@ test("#262 줄 맨 앞 이름은 상태창 링크로 바꾸지 않고 다음에 
   const mid = linkNames("그때 오토기가 왔다.", people); assert.ok(/그때 <details/.test(mid));
   const ov = linkNames("오토기가 왔다.", people, { overlay: true }); assert.ok(ov.startsWith("<span"), "화면 위 창(span)은 줄 맨 앞도 괜찮다");
 });
+
+import { verdict } from "../src/engine/cacheview.js";
+test("#261 앞 요청과 보낸 주소가 다르면 '보낸 주소가 바뀜'", () => {
+  const r = { input: 80000, cached: 0, gap: 30000, model: "gemini-4-carbon" };
+  const x = { diff: { tokRatio: 0.4, where: "대화 1번째(user)", ratio: 40 }, info: { host: "eu.proxy.rsyumi.com" }, prevHost: "aiplatform.googleapis.com" };
+  assert.equal(verdict(r, x)[0], "route");
+  assert.notEqual(verdict(r, { ...x, prevHost: "eu.proxy.rsyumi.com" })[0], "route");
+});

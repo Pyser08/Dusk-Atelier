@@ -385,7 +385,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
         // 12-12 #164: 같은 응답을 두 번 읽으면(응답 중 먼저 읽기 + 끝난 뒤 읽기) 방금 넣은 자기 자신과 비교해 '앞 요청과 100% 같은데 0토큰 → 서버 쪽'으로 잘못 판정했다 → 이번 요청은 빼고 비교
         const past = hist.filter((h) => h.at !== sentAt), before = past.at(-1);
         out.diff = diffParsed(before?.p, p); out.hoist = diffHoisted(before?.p, p); out.layout = layoutOf(p); try { out.brk = breakMap(before?.p, p); } catch { out.brk = null; }
-        out.prevProvider = before?.provider ?? "";
+        out.prevProvider = before?.provider ?? ""; out.prevHost = before?.host ?? "";   // 12-18 #261: 보낸 주소가 바뀌었는지
         { const S = st.stages ?? [], P = before ? S.find((x) => x.at === before.at)?.s : null, N = S.find((x) => x.at === sentAt)?.s, a = before?.p, alone = before ? await onlyDusk() : false; Object.defineProperty(out, "cause", { enumerable: false, value: (vd) => causeOf({ vd, a, b: p, P, N, info: r.info, keep: out.brk?.keepTok ?? null, brk: out.brk?.brk ?? -1, alone, hoist: /(^|\.)(openrouter\.ai|githubcopilot\.com)$/i.test(r.info?.host ?? "") }) });
           Object.defineProperty(out, "detail", { enumerable: false, value: (vd) => ({ N, shape: shapeDetail(P, N), text: textDetail(a, p, vd !== "gen4sys" && (vd === "hoist" || /(^|\.)(openrouter\.ai|githubcopilot\.com)$/i.test(r.info?.host ?? ""))) }) }); }   // 12-13 캐시를 깬 원인(부를 때만 계산)
         // 12-16 작은 꼬리 깨짐 배우기: 이번 턴 캐시가 거의 없고(5분 안·첫 두 요청 아님) 직전 요청의 마지막 칸이 끝만 줄었으면 이 채팅은 작은 꼬리도 다시 넣는다(appendledger postAll)
@@ -393,7 +393,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
           try { const cut = lastSegBreak(before.p, p) || tailCut(textDetail(before.p, p)); if (cut && learnPostAll(st.ledger)) { persist(st, key); log(`지난 요청 마지막 칸(내 말 뒤 글·끝 프리필 ${cut}자)이 바뀌어 캐시가 깨져서, 이 채팅은 그 글도 보낸 그대로 다시 넣어요`, key); } } catch { /* 판정 실패는 넘김 */ }
         }
         out.older = past.slice(0, -1).map((h) => ({ ago: sentAt - h.at, d: diffParsed(h.p, p) })).filter((x) => x.d).map((x) => ({ ago: x.ago, ratio: x.d.ratio, tokRatio: x.d.tokRatio }));
-        if (p && hist.at(-1)?.at !== sentAt) { hist.push({ at: sentAt, p, provider: r.info?.provider ?? "" }); if (hist.length > 4) hist.shift(); }
+        if (p && hist.at(-1)?.at !== sentAt) { hist.push({ at: sentAt, p, provider: r.info?.provider ?? "", host: r.info?.host ?? "" }); if (hist.length > 4) hist.shift(); }
       }
       return out;
     } catch (e) { log("캐시 토큰 읽기 실패", e?.message ?? e); return null; }

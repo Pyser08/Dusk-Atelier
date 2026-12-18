@@ -2,7 +2,7 @@
 // ① 직전 요청과 처음 갈라진 줄을 찾고(켜짐·꺼짐·내용 바뀜·자리 이동) ② 그 줄이 어느 단계에서 달라졌는지 본다
 //    raw 리스가 만든 요청 → mid 장기기억이 넣은 뒤 → src 다른 훅이 지나간 뒤 → out 캐시 맞춤 뒤 → 실제로 보낸 글
 // ③ 리스 쪽이면 채팅 원문·로어북·정규식·봇 설명과 맞춰 본다. 프리셋 글과 프리셋 정규식은 리스가 플러그인에 안 열어 줘서, 나머지가 다 아닐 때의 추정이다
-export const OWNER = Object.freeze({ lorebot: "봇 로어북", lorechat: "채팅 로어북", loremod: "모듈 로어북", rxbot: "봇 정규식", rxmod: "모듈 정규식", rxpreset: "프리셋 정규식(추정)", preset: "프리셋(추정)", card: "봇 설명·페르소나", hypa: "리스 요약·위키", cut: "리스가 옛 대화를 자름", chat: "지난 대화를 고치거나 지움", dusk: "Dusk", plug: "다른 플러그인", packed: "대화가 한 칸으로 합쳐짐", cfg: "요청 설정", prov: "제공자가 바뀜", explicit: "리스의 명시적 캐시", nofield: "응답에 캐시 수치가 없음", server: "제공자 쪽(추정)", unk: "모름" });
+export const OWNER = Object.freeze({ lorebot: "봇 로어북", lorechat: "채팅 로어북", loremod: "모듈 로어북", rxbot: "봇 정규식", rxmod: "모듈 정규식", rxpreset: "프리셋 정규식(추정)", preset: "프리셋(추정)", card: "봇 설명·페르소나", hypa: "리스 요약·위키", cut: "리스가 옛 대화를 자름", chat: "지난 대화를 고치거나 지움", dusk: "Dusk", plug: "다른 플러그인", packed: "대화가 한 칸으로 합쳐짐", cfg: "요청 설정", prov: "제공자가 바뀜", route: "보낸 주소가 바뀜", explicit: "리스의 명시적 캐시", nofield: "응답에 캐시 수치가 없음", server: "제공자 쪽(추정)", unk: "모름" });
 export const HOW = Object.freeze({ on: "새로 켜짐", off: "꺼짐", edit: "내용 바뀜", move: "자리 이동", temp: "온도", think: "생각", maxout: "최대 출력", sample: "샘플링 값", safety: "안전 설정", format: "출력 형식", model: "모델", other: "그 밖의 설정", none: "-" });
 export const REP = Object.freeze({ once: "이번만", cont: "연속" }), POS = Object.freeze({ front: "맨 앞", early: "앞쪽", mid: "중간", tail: "끝쪽", none: "-" });
 export const ANA = Object.freeze({ ok: "분석 정상", late: "분석 밀림", none: "-" }), CUT = Object.freeze({ on: "자르기 켜짐", off: "자르기 꺼짐", none: "-" });
@@ -153,7 +153,7 @@ export function risuCut(P, N) {
 // 판정(vd)까지 합쳐 최종 원인. info: 응답 정보, keep: 이어진 비율 0~1
 export function causeOf({ vd, a, b, P, N, info = null, keep = null, brk = -1, hoist = false, alone = false }) {
   const pos = brk < 0 || keep == null ? "none" : keep < 0.1 ? "front" : keep < 0.5 ? "early" : keep < 0.85 ? "mid" : "tail", plain = (o, h = "none") => ({ o, h, p: "none" });
-  if (vd === "explicit") return plain("explicit"); if (vd === "provider") return plain("prov"); if (vd === "config") return plain("cfg", cfgChange(a?.cfg, b?.cfg));
+  if (vd === "explicit") return plain("explicit"); if (vd === "provider") return plain("prov"); if (vd === "route") return plain("route"); if (vd === "config") return plain("cfg", cfgChange(a?.cfg, b?.cfg));
   if (vd === "model" || vd === "time") return plain(info && !info.hasCacheField && !info.geminiUsage ? "nofield" : "server");
   if (vd === "packed") return { o: "packed", h: "none", p: pos };
   // 12-16 허브 #632·#647·#658·#573·#628: 리스가 컨텍스트 한도로 매 턴 앞 대화를 잘라 원본(raw)의 첫 대화 말부터 달라졌는데,

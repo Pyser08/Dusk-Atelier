@@ -48,6 +48,9 @@ export function verdict(r, x) {
   const pv = x.info?.provider, viaOR = HOIST_HOST.test(x.info?.host ?? "");
   // OpenRouter·GitHub Copilot은 system을 앞으로 모으는 것으로 보이므로 모은 기준으로 판정한다
   const H = viaOR && x.hoist ? x.hoist : null, same = Math.round((H ? H.tokRatio : x.diff.tokRatio) * r.input), where = H ? H.where : x.diff.where, min = minTokens(r.model, x?.info?.provider);
+  // 12-18 신고 #261: 턴마다 보낸 주소가 달랐다(Vertex 직결 ↔ 유미 프록시 두 곳). 주소마다 캐시가 따로고 앞부분 모양도 달라 깨진다 — Dusk가 고칠 수 없다
+  const host = x.info?.host ?? "", ph = x.prevHost ?? "";
+  if (host && ph && host !== ph && r.cached < same * 0.6) return ["route", `이번 요청은 앞 요청과 다른 주소로 갔어요(${ph} → ${host}). 캐시는 주소(서버·키)마다 따로라 이어지지 않아요 → 프로바이더(유미 등)의 여러 경로 돌려 쓰기·자동 전환을 끄고 한 곳으로 고정해 주세요`];
   if (pv && x.prevProvider && pv !== x.prevProvider && r.cached < same * 0.6) return ["provider", `처리한 제공자가 바뀌었어요(${x.prevProvider} → ${pv}). 캐시는 제공자끼리 안 이어져요 → 프리셋에서 제공자를 하나로 고정해 주세요`];
   if (r.cached > same * 1.15 + 1000) return ["older", `앞 요청과는 약 ${n(same)}토큰만 같은데 ${n(r.cached)}토큰이 캐시됐어요 → 더 전에 보낸 비슷한 요청의 캐시를 쓴 것 같아요`];
   const hs = !H && x.hoist ? Math.round(x.hoist.tokRatio * r.input) : null;
