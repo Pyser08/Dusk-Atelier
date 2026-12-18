@@ -3,20 +3,20 @@
 //  - 리스 기본 경로: runLLMModel로 메인 모델을 부르고, 바디 인터셉터가 그 요청을 직전 본 요청 본문(출력 길이만 줄임)으로 바꾼다. 키는 리스가 붙인다(우리는 못 본다)
 //  - 프로바이더 플러그인 경로: 직전 최종 메시지를 그대로 넘긴다(allowPlugins)
 // 첫 핑에서 캐시가 안 맞으면(입력 절반 미만) 다음 실제 메시지까지 멈춘다. 생성 중지 버튼에 '캐시 유지'로 잡힌다.
-import { KEEPALIVE_CHANNEL, keepAliveCfg, nextAction, pingTag, nonceMessages, patchBody, usageFromMeta, judgePing, notePingBody } from "../engine/keepalive.js";
+import { KEEPALIVE_CHANNEL, PING_OUT_MAX, keepAliveCfg, nextAction, pingTag, nonceMessages, patchBody, usageFromMeta, judgePing, notePingBody } from "../engine/keepalive.js";
 import { MARKER } from "../engine/memoryinject.js";
 import { pickUsage, IPC_PLUGINS, SELF_NAME } from "../engine/providerusage.js";
 import { aiTask, isStopError } from "../engine/aistop.js";
 import { chatKeyOf } from "../engine/chatkey.js";
 // 생성 중인지(engine/safety.js isGenerating과 같은 판정 — safety.js는 tide를 끌고 와 여기서 바로 못 부른다)
 const isGenerating = (ch) => (ch?.chats ?? []).some((c) => c?.isStreaming === true || c?.message?.at?.(-1)?.isStreaming === true || c?.message?.at?.(-1)?.streaming === true);
-const WHY = { idle: "쉬는 시간이 길어 멈춤", chat: "다른 채팅으로 옮겨 멈춤", miss: "캐시가 안 맞아 멈춤", nobody: "본 요청을 못 잡아 멈춤", denied: "요청 바꾸기 권한이 없어 멈춤", fail: "핑이 실패해 멈춤", noswap: "요청을 바꾸지 못해 멈춤", stopped: "생성 중지로 멈춤" };
+const WHY = { idle: "쉬는 시간이 길어 멈춤", chat: "다른 채팅으로 옮겨 멈춤", miss: "캐시가 안 맞아 멈춤", nobody: "본 요청을 못 잡아 멈춤", denied: "요청 바꾸기 권한이 없어 멈춤", fail: "핑이 실패해 멈춤", noswap: "요청을 바꾸지 못해 멈춤", stopped: "생성 중지로 멈춤", costly: "출력 제한이 안 걸려 멈춤" };
 // 본문은 JSON 글이라 줄바꿈·따옴표가 이스케이프돼 있다 → 둘 다 본다. 표시가 없으면 기억 블록 표시로
 const hasNeedle = (body, n) => { const s = String(n ?? "").slice(-200); if (!s) return body.includes(MARKER); let j = s; try { j = JSON.stringify(s).slice(1, -1); } catch { /* 그대로 */ } return body.includes(s) || body.includes(j) || body.includes(MARKER); };
 export const keepAliveWhy = (k) => WHY[k] ?? (k ? String(k) : "");
 export function createKeepAlive(api, { now = () => Date.now(), timers = globalThis, log = () => {}, viaPlugin = () => false, busyRetryMs = 30e3, captureMs = 60e3 } = {}) {
   let cfg = keepAliveCfg(null), key = "", lastMainAt = 0, lastPingAt = 0, stopWhy = "", timer = null, main = null, arm = null, final = null, ping = null, hook = null, hooking = null, retired = false, seq = 0;
-  const stats = { n: 0, hit: 0, miss: 0, unknown: 0, fail: 0, last: null };
+  const stats = { n: 0, hit: 0, miss: 0, unknown: 0, fail: 0, costly: 0, last: null };
   const clear = () => { if (timer) timers.clearTimeout(timer); timer = null; };
   // 12-18 OOM: 잡아 둔 본문(PDF·그림이 든 턴이면 몇 MB)과 최종 메시지는 핑에만 쓴다 → 멈추거나 끄면 바로 놓는다
   const drop = () => { main = null; final = null; arm = null; };
@@ -65,7 +65,7 @@ export function createKeepAlive(api, { now = () => Date.now(), timers = globalTh
     if (!native && !final) return stop("nobody");
     if (native && !(await ensureHook())) return stop("denied");
     const id = `${now().toString(36)}-${++seq}`; ping = { id, tag: pingTag(id), native, start: now(), swapped: false, usage: null };
-    if (!native) await Promise.all(IPC_PLUGINS.filter((n) => n !== SELF_NAME).map((to) => Promise.resolve(api.postPluginChannelMessage?.(to, KEEPALIVE_CHANNEL, { type: "ping", maxTokens: cfg.maxOut, at: ping.start })).catch(() => {})));   // 프로바이더가 따르면 이 요청만 출력 짧게
+    if (!native) await Promise.all(IPC_PLUGINS.filter((n) => n !== SELF_NAME).map((to) => Promise.resolve(api.postPluginChannelMessage?.(to, KEEPALIVE_CHANNEL, { type: "ping", maxTokens: cfg.maxOut, thinking: "least", at: ping.start })).catch(() => {})));   // 프로바이더가 따르면 이 요청만 출력 짧게
     let res = null, err = null;
     try {
       res = await aiTask("캐시 유지", () => api.runLLMModel({ mode: "model", messages: native ? nonceMessages(id) : final, allowPlugins: true }));
@@ -77,10 +77,11 @@ export function createKeepAlive(api, { now = () => Date.now(), timers = globalTh
     if (!p.native && !err) for (let i = 0; i < 10 && !u; i++) {   // 프로바이더 사용량 알림은 응답보다 조금 늦게 온다(최대 3초 기다림)
       const x = pickUsage(p.start); if (x) u = { input: x.input, cached: x.cached ?? 0, out: x.out ?? 0 }; else await new Promise((r) => timers.setTimeout(r, 300)); }
     const failed = !!err || res?.type === "fail";
-    const verdict = failed ? "fail" : p.native && !p.swapped ? "noswap" : judgePing(u);
+    const costly = !failed && (u?.out ?? 0) > PING_OUT_MAX;   // 12-19 출력 제한이 안 걸렸으면(추론 수천) 한 번에서 끝낸다
+    const verdict = failed ? "fail" : p.native && !p.swapped ? "noswap" : costly ? "costly" : judgePing(u);
     stats.n++; if (stats[verdict] != null) stats[verdict]++; else stats.fail++;
     stats.last = { at: lastPingAt, verdict, route: p.native ? "native" : "plugin", ...(u ? { input: u.input, cached: u.cached, out: u.out } : {}), ...(failed ? { error: String(err?.message ?? res?.result ?? "").slice(0, 160) } : {}) };
-    if (verdict === "fail" || verdict === "noswap" || verdict === "miss") return stop(verdict);
+    if (verdict === "fail" || verdict === "noswap" || verdict === "miss" || verdict === "costly") return stop(verdict);
     schedule();
   }
   return {

@@ -26,8 +26,25 @@ export function patchBody(body, maxOut = KEEPALIVE_DEFAULTS.maxOut) {
   if (!b || typeof b !== "object" || !Array.isArray(b.contents)) return null;
   const k = b.generation_config ? "generation_config" : b.generationConfig ? "generationConfig" : "generation_config";
   b[k] = { ...(b[k] && typeof b[k] === "object" ? b[k] : {}), maxOutputTokens: maxOut };
+  leastThinking(b[k]);
   return JSON.stringify(b);
 }
+// 12-19 핑은 추론을 가장 낮게(사용자 요청: 추론이 4천 가까이 나옴). Gemini 4는 추론을 끌 수 없고 가장 낮은 단계가 low(minimal은 오류),
+// 출력 한도(maxOutputTokens)가 추론까지 합친 한도라 10으로 이미 막히지만, 설정에 적힌 추론 단계·예산도 최소로 내린다. 생각 글은 받지 않는다.
+// 설정이 없으면 새로 넣지 않는다(모델마다 받는 키가 달라 오류가 나면 핑이 실패한다 — 한도 10이 막는다)
+export const PING_BUDGET = 128;   // 2.5 Pro 최솟값(Flash는 0~, Pro는 128~)
+function leastThinking(gc) {
+  for (const tk of ["thinkingConfig", "thinking_config"]) {
+    const t = gc[tk]; if (!t || typeof t !== "object") continue;
+    const c = { ...t };
+    for (const lk of ["thinkingLevel", "thinking_level"]) if (lk in c) c[lk] = "low";
+    for (const bk of ["thinkingBudget", "thinking_budget"]) if (bk in c) { const v = Number(c[bk]); c[bk] = Number.isFinite(v) && v >= 0 && v <= PING_BUDGET ? v : PING_BUDGET; }
+    for (const ik of ["includeThoughts", "include_thoughts"]) if (ik in c) c[ik] = false;
+    gc[tk] = c;
+  }
+}
+// 핑 출력(추론 포함)이 이보다 크면 출력 제한이 안 걸린 것 → 바로 멈춘다(프로바이더가 알림을 안 따를 때 등)
+export const PING_OUT_MAX = 200;
 // Gemini 응답 사용량(리스가 인터셉터에 'meta_gemini'로 넘겨 준 것) → { input, cached, out }
 export function usageFromMeta(meta) {
   const u = meta?.usageMetadata; if (!u || typeof u !== "object") return null;
@@ -56,7 +73,7 @@ export const dropPingLogs = (logs) => (Array.isArray(logs) && book().length ? lo
 const kaWhen = (at) => { try { return new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
 export function keepAliveLine(s) {
   if (!s?.on) return "꺼져 있어요.";
-  const last = s.last ? ` · 마지막 ${kaWhen(s.last.at)} ${s.last.verdict === "hit" ? "캐시 맞음" : s.last.verdict === "miss" ? "캐시 안 맞음" : s.last.verdict === "unknown" ? "캐시 확인 못 함" : "실패"}${s.last.input ? `(입력 ${s.last.input.toLocaleString()} 중 캐시 ${Number(s.last.cached ?? 0).toLocaleString()}, 출력 ${Number(s.last.out ?? 0).toLocaleString()})` : ""}` : "";
+  const last = s.last ? ` · 마지막 ${kaWhen(s.last.at)} ${s.last.verdict === "hit" ? "캐시 맞음" : s.last.verdict === "miss" ? "캐시 안 맞음" : s.last.verdict === "unknown" ? "캐시 확인 못 함" : s.last.verdict === "costly" ? "출력 과다" : "실패"}${s.last.input ? `(입력 ${s.last.input.toLocaleString()} 중 캐시 ${Number(s.last.cached ?? 0).toLocaleString()}, 출력 ${Number(s.last.out ?? 0).toLocaleString()})` : ""}` : "";
   const head = s.stopWhy ? `${s.why}. 다음 메시지를 보내면 다시 시작해요` : s.nextAt ? `다음 핑 ${kaWhen(s.nextAt)}` : "다음 메시지를 보내면 시작해요";
   return `${head}${s.n ? ` · 보낸 핑 ${s.n}번` : ""}${last}${s.route === "plugin" ? " · 프로바이더 경로(출력 제한은 프로바이더가 따라야 걸려요)" : ""}`;
 }
