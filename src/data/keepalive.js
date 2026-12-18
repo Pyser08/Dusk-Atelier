@@ -15,7 +15,7 @@ const WHY = { idle: "쉬는 시간이 길어 멈춤", chat: "다른 채팅으로
 const hasNeedle = (body, n) => { const s = String(n ?? "").slice(-200); if (!s) return body.includes(MARKER); let j = s; try { j = JSON.stringify(s).slice(1, -1); } catch { /* 그대로 */ } return body.includes(s) || body.includes(j) || body.includes(MARKER); };
 export const keepAliveWhy = (k) => WHY[k] ?? (k ? String(k) : "");
 export function createKeepAlive(api, { now = () => Date.now(), timers = globalThis, log = () => {}, viaPlugin = () => false, busyRetryMs = 30e3, captureMs = 60e3 } = {}) {
-  let cfg = keepAliveCfg(null), key = "", lastMainAt = 0, lastPingAt = 0, stopWhy = "", timer = null, main = null, arm = null, final = null, ping = null, hook = null, hooking = null, retired = false, seq = 0;
+  let cfg = keepAliveCfg(null), key = "", lastMainAt = 0, lastPingAt = 0, stopWhy = "", timer = null, main = null, arm = null, final = null, ping = null, hook = null, hooking = null, retired = false, seq = 0, sent = 0;
   const stats = { n: 0, hit: 0, miss: 0, unknown: 0, fail: 0, last: null };
   const clear = () => { if (timer) timers.clearTimeout(timer); timer = null; };
   // 12-18 OOM: 잡아 둔 본문(PDF·그림이 든 턴이면 몇 MB)과 최종 메시지는 핑에만 쓴다 → 멈추거나 끄면 바로 놓는다
@@ -64,7 +64,7 @@ export function createKeepAlive(api, { now = () => Date.now(), timers = globalTh
     if (native && !main) return stop("nobody");
     if (!native && !final) return stop("nobody");
     if (native && !(await ensureHook())) return stop("denied");
-    const id = `${now().toString(36)}-${++seq}`; ping = { id, tag: pingTag(id), native, start: now(), swapped: false, usage: null };
+    const id = `${now().toString(36)}-${++seq}`; ping = { id, tag: pingTag(id), native, start: now(), sent, swapped: false, usage: null };
     if (!native) await Promise.all(IPC_PLUGINS.filter((n) => n !== SELF_NAME).map((to) => Promise.resolve(api.postPluginChannelMessage?.(to, KEEPALIVE_CHANNEL, { type: "ping", maxTokens: cfg.maxOut, at: ping.start })).catch(() => {})));   // 프로바이더가 따르면 이 요청만 출력 짧게
     let res = null, err = null;
     try {
@@ -72,6 +72,9 @@ export function createKeepAlive(api, { now = () => Date.now(), timers = globalTh
       const s = res?.result; if (s && typeof s.getReader === "function") { try { const r = s.getReader(); await r.read(); await r.cancel(); } catch { /* 끊기만 */ } }
     } catch (e) { err = e; }
     const p = ping; ping = null; lastPingAt = now();
+    // 12-18 핑이 나가는 사이에 실제 메시지가 나갔으면(noteSent가 이미 시계·본문 잡기를 새로 시작함) 이 핑 결과는 버린다.
+    // 그 사이 본 요청 본문이 비어 못 바꾸거나, 생성 중지에 함께 끊기거나, 본 요청의 사용량이 섞일 수 있어서 — 여기서 멈추면 잡아 둘 본문까지 놓아 버린다
+    if (sent !== p.sent) { stats.n++; log("캐시 유지: 핑 도중 실제 메시지가 나가 이번 핑 결과는 넘김"); return schedule(); }
     if (err && isStopError(err)) return stop("stopped");
     let u = p.native ? p.usage : null;
     if (!p.native && !err) for (let i = 0; i < 10 && !u; i++) {   // 프로바이더 사용량 알림은 응답보다 조금 늦게 온다(최대 3초 기다림)
@@ -86,7 +89,7 @@ export function createKeepAlive(api, { now = () => Date.now(), timers = globalTh
   return {
     setCfg(raw) { const was = cfg.on; cfg = keepAliveCfg(raw); if (!cfg.on) { clear(); drop(); if (was) unhook().catch(() => {}); } else if (!was) stopWhy = ""; },   // 켠 뒤 다음 실제 메시지부터 잰다(그 본문을 잡아야 하니)
     // 본 요청이 나갔다(gemtail onSent): 새로 세고, 이번 본문을 잡을 준비
-    noteSent({ key: k, sentAt, needle } = {}) { if (!k) return; key = k; lastMainAt = sentAt || now(); stopWhy = ""; if (cfg.on) { main = null; arm = { at: lastMainAt, needle: String(needle ?? "") }; ensureHook().catch(() => {}); } schedule(); },
+    noteSent({ key: k, sentAt, needle } = {}) { if (!k) return; key = k; sent++; lastMainAt = sentAt || now(); stopWhy = ""; if (cfg.on) { main = null; arm = { at: lastMainAt, needle: String(needle ?? "") }; ensureHook().catch(() => {}); } schedule(); },
     // 맨 뒤 훅까지 거친 최종 메시지(프로바이더 경로에서 그대로 다시 보낸다)
     noteFinal(messages) { if (cfg.on && Array.isArray(messages) && viaPlugin(key)) final = messages; },   // 꺼져 있거나 기본 경로면 붙잡지 않는다(OOM)
     status: () => ({ on: cfg.on, every: cfg.every, idle: cfg.idle, stopWhy, why: keepAliveWhy(stopWhy), nextAt: cfg.on && !stopWhy && lastMainAt ? (nextAction({ lastMainAt, lastPingAt, stopWhy }, cfg, now()).at ?? null) : null, route: key ? (viaPlugin(key) ? "plugin" : "native") : "", ...stats, last: stats.last ? { ...stats.last } : null }),

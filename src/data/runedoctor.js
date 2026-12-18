@@ -4,6 +4,7 @@ import { buildSnapshot, doctorMessages, parseDoctor, describeAction, loreApply, 
 import { runAITask } from "../engine/runai.js";
 import { pickForDusk, runeDefaultPick } from "./modelhub.js";
 import { logModel, usageIn } from "../engine/gemtail.js";
+import { dropPingLogs } from "../engine/keepalive.js";
 // memlog.js를 가져오면 공유 모듈이 되어 옛 본체에서 장기기억이 깨진다 → 전역 기록 통로를 직접 쓴다(장기기억이 없으면 조용히 넘어감)
 const logEvent = (e) => { try { return globalThis.__duskMemLogAll?.instance?.add?.(e) ?? null; } catch { return null; } };
 
@@ -48,7 +49,8 @@ export function createRuneDoctor(api, { env = () => ({}), log = () => {}, run = 
     }
     raw.gen = (raw.chat?.message ?? []).map((m, i) => (m?.generationInfo ? { at: i, ...m.generationInfo } : null)).filter(Boolean).slice(-6).map(({ at, model, inputTokens, outputTokens, maxContext }) => ({ at, model, inputTokens, outputTokens, maxContext }));
     try {
-      const logs = await api.getFetchLogs?.();
+      // 12-18 캐시 유지 핑은 직전 본 요청과 같은 본문이라 '메인(기억 있음)'으로 잘못 세인다 → 빼고 본다
+      const logs = dropPingLogs(await api.getFetchLogs?.());
       if (Array.isArray(logs)) {
         raw.fetch = logs.slice(0, 10).map((l) => { const body = typeof l?.body === "string" ? l.body : JSON.stringify(l?.body ?? l?.requestBody ?? ""), u = usageIn(String(l?.response ?? "")), st = Number(l?.status) || null;
           return { kind: body.includes("[Dusk Memory") ? "메인(기억 있음)" : body.includes("Return one JSON object only") ? "Dusk 보조" : "기타", host: hostOf(l?.url), model: logModel(l), status: st, bytes: body.length, usage: u.input != null ? u : null, err: st >= 400 ? String(l?.response ?? "").slice(0, 300) : "" }; });

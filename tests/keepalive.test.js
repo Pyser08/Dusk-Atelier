@@ -44,7 +44,7 @@ test("요청 기록에서 핑은 빠진다(캐시 상자가 핑을 그 턴 값�
 });
 
 // 가짜 리스: 시계·타이머·인터셉터·runLLMModel
-function rig({ plugin = false, cached = 97000, busy = false, mainBody } = {}) {
+function rig({ plugin = false, cached = 97000, busy = false, mainBody, onRun } = {}) {
   let t = 1e12; const q = []; const calls = []; let icb = null;
   const timers = { setTimeout: (f, ms) => { const o = { at: t + ms, f }; q.push(o); return o; }, clearTimeout: (o) => { const i = q.indexOf(o); if (i >= 0) q.splice(i, 1); } };
   const advance = async (ms) => { const end = t + ms; for (;;) { q.sort((a, b) => a.at - b.at); const o = q[0]; if (!o || o.at > end) break; q.shift(); t = o.at; o.f(); for (let i = 0; i < 20; i++) await Promise.resolve(); } t = end; for (let i = 0; i < 20; i++) await Promise.resolve(); };
@@ -54,7 +54,7 @@ function rig({ plugin = false, cached = 97000, busy = false, mainBody } = {}) {
     getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ch,
     postPluginChannelMessage: async (...a) => { calls.push({ channel: a }); },
     runLLMModel: async (o) => {
-      calls.push({ run: o });
+      calls.push({ run: o }); if (onRun) await onRun(o);
       if (plugin) { noteUsage({ sender: "yumi", requestId: `r${calls.length}`, step: 1, attempt: 0, startedAt: t, endedAt: t + 1, mode: "model", ok: true, input: 100000, cached, out: 7 }); return { type: "success", result: "네" }; }
       const sent = icb ? icb(JSON.stringify({ contents: [{ role: "user", parts: [{ text: o.messages[0].content }] }] }), "gemini_base") : null;
       calls.push({ body: sent }); if (icb) icb({ usageMetadata: { promptTokenCount: 100000, cachedContentTokenCount: cached, candidatesTokenCount: 6 } }, "meta_gemini");
@@ -138,4 +138,27 @@ test("OOM: 꺼져 있으면 최종 메시지를 붙잡지 않고, 멈추면 잡�
   r.ka.noteSent({ key: r.key, sentAt: r.now() }); r.ka.noteFinal(big); r.ka.setCfg({ on: false }); r.ka.setCfg({ on: true, every: 4 });   // 끄면 놓는다
   await r.advance(4 * MIN); assert.equal(runs(r.calls).length, 0, "끈 사이 놓은 메시지로 보내지 않음");
   r.ka.retire(); globalThis.__duskProviderUsage = [];
+});
+
+test("표시 글만 나간 핑(본문 못 바꿈)도 기록에서 빠진다", () => {
+  globalThis.__duskPingBodies = [];
+  const real = { body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "[Dusk Memory] 본 요청" }] }] }) };
+  const bare = { body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: `${pingTag("abc-1")} 짧게 답해 주세요.` }] }] }) };
+  assert.equal(isPingLog(bare), true); assert.deepEqual(dropPingLogs([real, bare]), [real]);
+  assert.equal(dropPingLogs(null), null);
+});
+test("핑이 나가는 사이 실제 메시지가 나가면 그 핑 결과는 버리고 계속 돈다", async () => {
+  globalThis.__duskPingBodies = [];
+  let r, mode = "noswap";
+  r = rig({ onRun: async () => {
+    // 핑이 나가기 직전에 실제 메시지가 나감 → 잡아 둔 본문이 비어 바꾸지 못하거나, 생성 중지로 함께 끊긴다
+    r.ka.noteSent({ key: r.key, sentAt: r.now(), needle: "새 말" });
+    if (mode === "stop") { const e = new Error("stopped"); e.duskStopped = true; throw e; }
+  } });
+  r.ka.setCfg({ on: true, every: 4, idle: 30 }); await r.send();
+  await r.advance(4 * MIN); assert.equal(runs(r.calls).length, 1);
+  let s = r.ka.status(); assert.equal(s.stopWhy, "", "멈추지 않음"); assert.equal(s.n, 1); assert.equal(s.last, null, "결과는 세지 않음"); assert.ok(s.nextAt, "다음 핑이 잡혀 있음");
+  mode = "stop"; await r.send();   // 그 실제 메시지의 본문은 평소처럼 잡힌다(멈추지 않았으니 놓지 않음)
+  await r.advance(4 * MIN); assert.equal(runs(r.calls).length, 2); assert.equal(r.ka.status().stopWhy, "", "생성 중지에 함께 끊겨도 멈추지 않음");
+  r.ka.retire(); globalThis.__duskPingBodies = [];
 });
