@@ -1,4 +1,5 @@
 ## [UI 리뉴얼] 브랜치 feat/ui-renewal (worktree Dusk-Atelier-ui) — 버그 수정은 다른 브랜치에서, 여기는 리뉴얼만
+- **클라우드에서 이어갈 때 먼저: HandOff/ui-elements/CLOUD-RULES.md** (규칙·진행·금지), 레퍼런스 목록 REFERENCES.md.
 - 계획서: HandOff/UI-RENEWAL-PLAN.md (React, Shadow DOM 격리, ui-kit 본체·Studio 공용, 디자인 완전 새로).
 - 0단계 끝(12-17): `node tools/ui-snapshot.mjs` → HandOff/ui-baseline. 화면 32·칸 297, 소스 470칸 대조(source-fields.txt), 팝업 창은 4단계에서 찍음.
 - 1단계 끝(12-17): `ui-kit/`(tokens.css → build-css.mjs → tokens.gen.js, 부품 14종, mountKit=Shadow DOM+팝업 자리+@property는 문서로), 부품 보기 = 작업실 '부품 보기'(uikit, 개발자 모드). 시험 `node tools/ui-kit-shots.mjs` 26/26(폰·PC, 밝음·어두움, 팝업이 Shadow 안, Esc 충돌 없음).
