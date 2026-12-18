@@ -152,7 +152,9 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       await store.updateIndex((idx) => { idx.pot ??= {}; idx.pot.relOnlyDefaultV1 = true; });
     }
     const trace = new RuntimeTraceStore(api.pluginStorage); await trace.load().catch(() => {});
-    const wiki = new WikiController(api, storage, { isEnabled: () => settings.snapshot().enabled });
+    const wiki = new WikiController(api, storage, { isEnabled: () => settings.snapshot().enabled,
+      // 12-18 신고 #279: '분기한 채팅에 기억 이어받기'를 끄면 위키도 빈 채로 가른다
+      forkInherit: async () => (await store.getIndex().catch(() => null))?.settings?.inject?.forkInherit !== false });
     settings.setActiveBotResolver?.(() => wiki.scope?.characterId || "");
 
     const reasonHinted = new Set();

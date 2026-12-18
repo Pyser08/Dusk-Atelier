@@ -140,7 +140,8 @@ export function createNameLinks(memory, api = null, { thoughts = null } = {}) { 
     },
     // 본문 글에만 링크(뒤에 붙는 게이지·일기·로어북 상자는 호출하는 쪽이 따로 붙인다)
     async link(text) {
-      try { if (typeof text !== "string" || !text) return text; const c = await ready(); if (!(c?.links && c.people.length)) return text; const ov = await decided(); if (!ov) await c.thumbAll(); const out = linkNames(text, c.people, { overlay: ov }); if (out !== text) { if (ov) { overlay.soon(); checkSpans(); } else inlineSoon(); } return out; } catch { return text; }
+      try { if (typeof text !== "string" || !text) return text; const c = await ready(); if (!(c?.links && c.people.length)) return text; const ov = await decided(); if (!ov) return text;   // 신고 #283·#285: 펼침(<details>)은 문단을 끊어 본문엔 달지 않는다
+      const out = linkNames(text, c.people, { overlay: ov }); if (out !== text) { overlay.soon(); checkSpans(); } return out; } catch { return text; }
     },
     // 장면 상태창 HTML(없으면 ""). 상태 줄이 있는 응답, 또는 등장인물이 나온 긴 응답에만
     async scene(text) {
