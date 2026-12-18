@@ -6,7 +6,7 @@ import { runeFace } from "../../mascot.js";
 import { searchMemory, askMessages, splitMood, mentionedDocs, wikiDigest, parseEdits, stripEdits, parseFixes, stripFixes, applyFix } from "../../../engine/runeask.js";
 import { runAITask } from "../../../engine/runai.js";
 import { isStopError } from "../../../engine/aistop.js";
-import { pickForDusk } from "../../../data/modelhub.js";
+import { pickForDusk, runeDefaultPick } from "../../../data/modelhub.js";
 import { folderIdOf } from "../../../data/memorystore.js";
 import { editCycleDoc } from "../../../data/cyclesync.js";
 import { editCycleDay } from "../../../engine/pregedit.js";
@@ -28,8 +28,9 @@ export async function openAsk(ctx, { question = "", host = null } = {}) {
   const history = []; let mode = "memory", busy = false, ac = null;
   // 2.2.73 묻는 모델: 보조 모델(기본) · 메인 모델 · Dusk 설정(정리 노트 모델). 이 기기에 기억
   const MODEL_KEY = "dusk.rune.model";
-  let model = "submodel"; try { const v = await api.pluginStorage?.getItem?.(MODEL_KEY); if (["submodel", "model", "dusk"].includes(v)) model = v; } catch { /* 기본 */ }
-  const pickOf = async () => (model === "dusk" ? pickForDusk(api, "director") : { mode: model, stage: "기억 묻기" });
+  let model = "submodel", chosen = false; try { const v = await api.pluginStorage?.getItem?.(MODEL_KEY); if (["submodel", "model", "dusk"].includes(v)) { model = v; chosen = true; } } catch { /* 기본 */ }
+  // 12-18 신고 #267: 고르지 않았으면 장기기억 분석 모델 칸(메모리 등)을 따른다
+  const pickOf = async () => (!chosen ? runeDefaultPick("기억 묻기") : model === "dusk" ? pickForDusk(api, "director") : { mode: model, stage: "기억 묻기" });
   const log = h("div", { class: "rb-ask-log", "aria-live": "polite" });
   const face = (mood) => runeFace(mood, 40);
   const add = (who, text, { mood = "smile", src = null } = {}) => {
