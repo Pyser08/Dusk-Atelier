@@ -68,9 +68,10 @@ Dusk의 ‘캐시 유지’를 켜면, 쉬는 동안 정한 분마다 직전 본
 
 ```js
 // Dusk → 프로바이더 (보내는 곳: maru-provider-hub, provider-manager, "*")
-{ type: "ping", maxTokens: 10, at: 1766000000000 }   // at: Dusk가 호출하기 직전 시각(밀리초)
+{ type: "ping", maxTokens: 10, thinking: "least", at: 1766000000000 }   // at: Dusk가 호출하기 직전 시각(밀리초)
 ```
 
 - 받으면 **at 뒤 몇 초 안에 들어오는 mode "model" 요청 한 번만** 최대 출력 토큰을 `maxTokens`로 줄여 주세요. 다른 것(메시지·도구·온도·안전 설정)은 그대로 두어야 캐시가 이어져요.
+- `thinking: "least"`(12-19)는 이 요청의 추론을 가장 낮게 해 달라는 뜻이에요. Gemini 4는 `thinkingLevel: "low"`(minimal은 오류), 2.5는 `thinkingBudget: 128`, 생각 글(`includeThoughts`)은 끄면 돼요. 추론을 끌 수 없는 모델이라 최대 출력 토큰이 추론까지 묶어 줘야 비용이 작아요.
 - 따르지 않아도 핑은 나가요. 그때는 평소 최대 응답 길이로 나가 비용이 더 들어요.
-- 이 요청의 `provider-usage` 알림도 평소처럼 보내 주세요. Dusk가 그 값으로 캐시가 이어졌는지 보고, 안 이어졌으면 핑을 멈춰요.
+- 이 요청의 `provider-usage` 알림도 평소처럼 보내 주세요. Dusk가 그 값으로 캐시가 이어졌는지 보고, 안 이어졌으면 핑을 멈춰요. 출력(추론 포함)이 200토큰을 넘으면 제한이 안 걸린 것으로 보고, 쉬는 동안 그런 핑은 세 번까지만 보내요(12-19).
