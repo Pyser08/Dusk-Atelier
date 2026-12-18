@@ -1,3 +1,4 @@
+import { resetSettingsOnly } from "../../data/settingsreset.js";
 import { scanRisum } from '../../engine/formats/risum.js';
 import { runeSd } from '../mascot.js';
 import { readZipDirectory, readZipEntry } from '../../engine/formats/zip.js';
@@ -348,7 +349,8 @@ export async function renderCleanup(ctx) {
     ["presets", "프리셋 초기화", `${Object.keys(presets.presets).length}개 프리셋과 디바이스 페어를 지워요`],
     ["persona", "페르소나 연결 초기화", `${Object.values(persona.map).reduce((s, x) => s + x.length, 0)}개 연결을 지워요`],
     ["charLinks", "캐릭터 연결 초기화", "모든 캐릭터·채팅에 연결된 모듈 목록을 비워요 (캐릭터를 다 읽어서 시간이 걸려요)"],
-    ["folders", "모듈 목록 폴더·이름 색 지우기", `폴더 ${meta.folders.length}개, 이름 색 ${Object.keys(meta.nameColors).length}개`]
+    ["folders", "모듈 목록 폴더·이름 색 지우기", `폴더 ${meta.folders.length}개, 이름 색 ${Object.keys(meta.nameColors).length}개`],
+    ["settings", "Dusk 설정값 초기화", "화면·캐싱·주사위·장기기억 설정 같은 스위치와 숫자를 처음 값으로 돌려요. 기억·위키·인물 데이터, API 키·모델 연결, 성인 프로필, 애드온, 프리셋은 남아요"]
   ];
   const checks = /* @__PURE__ */ new Map();
   const back = h("div", { style: "display:flex;align-items:center;gap:10px" }, btn("", { kind: "ghost", icon: "back", onClick: () => ctx.go("settings") }), h("div", null, h("span", { class: "rb-muted" }, "설정"), h("h2", { class: "rb-h2" }, "설정 정리")));
@@ -397,8 +399,9 @@ export async function renderCleanup(ctx) {
           await ctx.api.setDatabaseLite({ [INJECTED_KEY]: {} });
           ctx.onPersonaChanged?.();
         }
+        if (sel.includes("settings")) { await resetSettingsOnly(ctx.api, ctx.memory); await ctx.prefs.load(); }   // 12-18 설정값만 초기화
         if (sel.includes("folders")) await ctx.prefs.saveMeta({ ...ctx.prefs.meta, folders: [], mapping: {}, nameColors: {} });
-        ctx.toast("정리했어요");
+        ctx.toast(sel.includes("settings") ? "정리했어요. 설정값 초기화는 리스를 새로고침하면 모두 적용돼요" : "정리했어요");
         await reload(ctx).catch(() => {
         });
         renderCleanup(ctx);
