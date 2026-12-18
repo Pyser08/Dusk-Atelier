@@ -43,8 +43,10 @@ function leastThinking(gc) {
     gc[tk] = c;
   }
 }
-// 핑 출력(추론 포함)이 이보다 크면 출력 제한이 안 걸린 것 → 바로 멈춘다(프로바이더가 알림을 안 따를 때 등)
+// 핑 출력(추론 포함)이 이보다 크면 출력 제한이 안 걸린 것(프로바이더가 알림을 안 따를 때 등).
+// 그런 핑은 쉬는 동안 세 번까지만 보낸다(사용자 결정 12-19: 추론 수천짜리 핑 세 번 ≈ 캐시 한 번 깨지는 값). 실제 메시지가 나가면 다시 센다
 export const PING_OUT_MAX = 200;
+export const COSTLY_PINGS = 3;
 // Gemini 응답 사용량(리스가 인터셉터에 'meta_gemini'로 넘겨 준 것) → { input, cached, out }
 export function usageFromMeta(meta) {
   const u = meta?.usageMetadata; if (!u || typeof u !== "object") return null;
@@ -73,7 +75,7 @@ export const dropPingLogs = (logs) => (Array.isArray(logs) && book().length ? lo
 const kaWhen = (at) => { try { return new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
 export function keepAliveLine(s) {
   if (!s?.on) return "꺼져 있어요.";
-  const last = s.last ? ` · 마지막 ${kaWhen(s.last.at)} ${s.last.verdict === "hit" ? "캐시 맞음" : s.last.verdict === "miss" ? "캐시 안 맞음" : s.last.verdict === "unknown" ? "캐시 확인 못 함" : s.last.verdict === "costly" ? "출력 과다" : "실패"}${s.last.input ? `(입력 ${s.last.input.toLocaleString()} 중 캐시 ${Number(s.last.cached ?? 0).toLocaleString()}, 출력 ${Number(s.last.out ?? 0).toLocaleString()})` : ""}` : "";
+  const last = s.last ? ` · 마지막 ${kaWhen(s.last.at)} ${s.last.verdict === "hit" ? "캐시 맞음" : s.last.verdict === "miss" ? "캐시 안 맞음" : s.last.verdict === "unknown" ? "캐시 확인 못 함" : "실패"}${s.last.costly ? " · 출력 과다" : ""}${s.last.input ? `(입력 ${s.last.input.toLocaleString()} 중 캐시 ${Number(s.last.cached ?? 0).toLocaleString()}, 출력 ${Number(s.last.out ?? 0).toLocaleString()})` : ""}` : "";
   const head = s.stopWhy ? `${s.why}. 다음 메시지를 보내면 다시 시작해요` : s.nextAt ? `다음 핑 ${kaWhen(s.nextAt)}` : "다음 메시지를 보내면 시작해요";
   return `${head}${s.n ? ` · 보낸 핑 ${s.n}번` : ""}${last}${s.route === "plugin" ? " · 프로바이더 경로(출력 제한은 프로바이더가 따라야 걸려요)" : ""}`;
 }

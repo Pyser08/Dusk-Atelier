@@ -1,7 +1,7 @@
 // 12-18 캐시 유지 핑(사용자 요청): 쉬는 동안 정한 분마다 직전 요청을 출력 짧게 다시 보내 Gemini 캐시를 살려 둔다
 import test from "node:test";
 import assert from "node:assert/strict";
-import { keepAliveCfg, nextAction, patchBody, PING_BUDGET, PING_OUT_MAX, usageFromMeta, judgePing, notePingBody, isPingLog, dropPingLogs, pingTag, keepAliveLine } from "../src/engine/keepalive.js";
+import { keepAliveCfg, nextAction, patchBody, PING_BUDGET, PING_OUT_MAX, COSTLY_PINGS, usageFromMeta, judgePing, notePingBody, isPingLog, dropPingLogs, pingTag, keepAliveLine } from "../src/engine/keepalive.js";
 import { createKeepAlive, keepAliveWhy } from "../src/data/keepalive.js";
 import { noteUsage } from "../src/engine/providerusage.js";
 
@@ -135,15 +135,19 @@ test("프로바이더 경로: 최종 메시지를 그대로 넘기고 출력 제
   assert.equal(r.ka.status().last.verdict, "hit"); assert.equal(r.ka.status().route, "plugin");
   r.ka.retire(); globalThis.__duskProviderUsage = [];
 });
-test("핑 출력이 크게 나오면(출력 제한이 안 걸림) 한 번에서 멈춘다", async () => {
+test("핑 출력이 크게 나오면(출력 제한이 안 걸림) 쉬는 동안 세 번까지만", async () => {
   globalThis.__duskProviderUsage = [];
-  const r = rig({ plugin: true, out: 4000 }); r.ka.setCfg({ on: true, every: 4 });
-  r.ka.noteSent({ key: r.key, sentAt: r.now() }); r.ka.noteFinal([{ role: "user", content: "hi" }]);
-  await r.advance(20 * MIN);
-  assert.equal(runs(r.calls).length, 1, "두 번째 핑은 없다"); assert.equal(r.ka.status().stopWhy, "costly");
-  assert.equal(keepAliveWhy("costly"), "출력 제한이 안 걸려 멈춤"); assert.ok(4000 > PING_OUT_MAX);
+  const fin = [{ role: "user", content: "hi" }];
+  const r = rig({ plugin: true, out: 4000 }); r.ka.setCfg({ on: true, every: 4, idle: 60 });
+  r.ka.noteSent({ key: r.key, sentAt: r.now() }); r.ka.noteFinal(fin);
+  await r.advance(40 * MIN);
+  assert.equal(runs(r.calls).length, COSTLY_PINGS, "세 번 보내고 멈춤"); assert.equal(r.ka.status().stopWhy, "costly");
+  assert.equal(r.ka.status().costly, 3); assert.equal(r.ka.status().last.costly, true);
+  assert.equal(keepAliveWhy("costly"), "출력 제한이 안 걸려 세 번 보내고 멈춤"); assert.ok(4000 > PING_OUT_MAX);
+  r.ka.noteSent({ key: r.key, sentAt: r.now() }); r.ka.noteFinal(fin); await r.advance(4 * MIN);
+  assert.equal(runs(r.calls).length, 4, "실제 메시지가 나가면 다시 센다");
   assert.ok(r.calls.filter((x) => x.channel).every((x) => x.channel[2].thinking === "least"), "프로바이더에 추론 최소 알림");
-  assert.match(keepAliveLine({ on: true, last: { at: r.now(), verdict: "costly", input: 1, out: 4000 } }), /출력 과다/);
+  assert.match(keepAliveLine({ on: true, last: { at: r.now(), verdict: "hit", costly: true, input: 1, out: 4000 } }), /출력 과다/);
   r.ka.retire(); globalThis.__duskProviderUsage = [];
 });
 test("화면 한 줄", () => {
