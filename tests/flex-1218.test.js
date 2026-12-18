@@ -46,3 +46,12 @@ test("#256 자기 자신을 향한 감정은 기록하지 않는다", () => {
   const f = {}; applyEmo(f, [{ from: "{{user}}", to: "{{user}}", t: { affection: 3 } }, { from: "리나", to: "{{user}}", t: { affection: 3 } }], { turn: 1 });
   assert.deepEqual(Object.keys(f.emo).map((k) => k.split(">")[0] === k.split(">")[1]), [false]);
 });
+
+import { linkNames } from "../src/engine/namecard.js";
+test("#262 줄 맨 앞 이름은 상태창 링크로 바꾸지 않고 다음에 나오는 이름에 단다", () => {
+  const people = [{ names: ["오토기"], html: "카드", id: "p1" }];
+  const out = linkNames("오토기가 붉은 케이스를 세웠다. 오토기는 앉았다.", people);
+  assert.ok(out.startsWith("오토기가"), out.slice(0, 40)); assert.equal((out.match(/<details/g) ?? []).length, 1);
+  const mid = linkNames("그때 오토기가 왔다.", people); assert.ok(/그때 <details/.test(mid));
+  const ov = linkNames("오토기가 왔다.", people, { overlay: true }); assert.ok(ov.startsWith("<span"), "화면 위 창(span)은 줄 맨 앞도 괜찮다");
+});
