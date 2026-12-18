@@ -64,13 +64,17 @@ const book = () => (globalThis.__duskPingBodies ??= []);
 export function notePingBody(body, maxOut = KEEPALIVE_DEFAULTS.maxOut) {
   const l = book(); l.push({ len: String(body ?? "").length, maxOut }); if (l.length > 20) l.splice(0, l.length - 20);
 }
+// 12-18 본문을 못 바꿔 표시 글만 나간 핑도 기록에 남는다 → 표시 글('[Dusk keepalive ')이 든 기록도 핑으로 본다
+const PING_MARK = "[Dusk keepalive ";
 export function isPingLog(log) {
-  const l = book(); if (!l.length || !log) return false;
+  if (!log) return false;
   const body = typeof log.body === "string" ? log.body : log.body != null ? (() => { try { return JSON.stringify(log.body); } catch { return ""; } })() : "";
   if (!body) return false;
+  if (body.includes(PING_MARK)) return true;
+  const l = book(); if (!l.length) return false;
   return l.some((p) => new RegExp(`"maxOutputTokens"\\s*:\\s*${p.maxOut}\\s*[,}\\n]`).test(body) && Math.abs(body.length - p.len) <= Math.max(256, p.len * 0.05));
 }
-export const dropPingLogs = (logs) => (Array.isArray(logs) && book().length ? logs.filter((l) => !isPingLog(l)) : logs);
+export const dropPingLogs = (logs) => (Array.isArray(logs) ? logs.filter((l) => !isPingLog(l)) : logs);
 // 설정 화면 한 줄(상태 → 글)
 const kaWhen = (at) => { try { return new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
 export function keepAliveLine(s) {

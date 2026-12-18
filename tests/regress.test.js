@@ -109,3 +109,29 @@ test("이어서 하기: 원래 채팅의 마지막 봇 응답이 새 채팅 첫 
   const nf = folders[`c1/${res.chat.id}`]; assert.equal(nf.cursor.at, 0); assert.ok(nf.cursor.h);
   assert.equal(ch.chats[1].message.length, 3, "원래 채팅은 그대로");
 });
+
+test("변수 가져오기: 켜면 원래 채팅 scriptstate를 새 채팅에 복사, 끄면 그대로 비움", async () => {
+  let ch = { chaId: "c1", name: "봇", chats: [{ id: "t1", message: [{ role: "char", data: "a", chatId: "m1" }], scriptstate: { $hp: "7", $scene: "학교", $list: { a: 1 } } }] };
+  const api = { getCharacterFromIndex: async () => structuredClone(ch), setCharacterToIndex: async (_, v) => { ch = structuredClone(v); } };
+  const folders = {}; const store = { updateFolder: async (a, b, fn) => { const f = folders[`${a}/${b}`] ??= {}; fn(f); }, deleteFolder: async () => {} };
+  const off = await createRegressChat(api, 0, { store, folder: folder(), who: "시로코" });
+  assert.equal(ch.chats[0].scriptstate, undefined, "기본은 변수를 안 가져옴"); assert.equal(off.counts.vars, null);
+  const on = await createRegressChat(api, 0, { store, folder: folder(), who: "시로코", copyVars: true });
+  assert.deepEqual(ch.chats[0].scriptstate, { $hp: "7", $scene: "학교", $list: { a: 1 } }); assert.equal(on.counts.vars, 3);
+  ch.chats[0].scriptstate.$list.a = 2;
+  assert.equal(ch.chats.find((c) => c.id === "t1").scriptstate.$list.a, 1, "원래 채팅 변수는 그대로(깊은 복사)");
+  const cont = await createRegressChat(api, 0, { store, folder: folder(), who: [], mode: "continue", copyVars: true });
+  assert.equal(cont.counts.vars, 3); assert.equal(ch.chats[0].scriptstate.$hp, "7");
+});
+
+test("변수 가져오기: 원래 채팅에 변수가 없으면 0개, 원래 채팅이 없으면 아무것도 쓰지 않고 멈춤", async () => {
+  let ch = { chaId: "c1", name: "봇", chats: [{ id: "t1", message: [] }] };
+  const api = { getCharacterFromIndex: async () => structuredClone(ch), setCharacterToIndex: async (_, v) => { ch = structuredClone(v); } };
+  const folders = {}; const store = { updateFolder: async (a, b, fn) => { const f = folders[`${a}/${b}`] ??= {}; fn(f); }, deleteFolder: async () => {} };
+  const res = await createRegressChat(api, 0, { store, folder: folder(), who: "시로코", copyVars: true });
+  assert.equal(res.counts.vars, 0); assert.deepEqual(ch.chats[0].scriptstate, {});
+  ch = { chaId: "c1", name: "봇", chats: [{ id: "다른 채팅", message: [] }] };
+  const before = Object.keys(folders).length;
+  await assert.rejects(createRegressChat(api, 0, { store, folder: folder(), who: "시로코", copyVars: true }), /원래 채팅을 찾지 못해/);
+  assert.equal(ch.chats.length, 1); assert.equal(Object.keys(folders).length, before, "기억 폴더도 안 씀");
+});

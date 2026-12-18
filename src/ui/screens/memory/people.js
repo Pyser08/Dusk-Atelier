@@ -58,11 +58,11 @@ export async function newChatFrom(env, atIdx) {
 
 // 회귀: 인물 하나의 기억만 들고 새 채팅(인물 상세·더보기에서)
 export async function regressFrom(env, who = null) {
-  const { openRegress } = await import("../regress.js");
+  const { openRegress, varsNote } = await import("../regress.js");
   const res = await openRegress(env.ctx, { ci: env.bot.index, chaId: env.bot.id, chatId: env.chatItem.id, folder: env.folder, who });
   if (!res) return;
   mem(env.ctx).bots = null;
-  env.ctx.toast(`‘${res.chat.name}’ 채팅을 만들었어요. 채팅 목록에서 열어 보세요.`);
+  env.ctx.toast(`‘${res.chat.name}’ 채팅을 만들었어요. 채팅 목록에서 열어 보세요.${varsNote(res)}`);
   env.redraw();
 }
 
