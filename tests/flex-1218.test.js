@@ -79,3 +79,18 @@ test("#272 영문으로 적힌 같은 사람(Hana Yu·Hana)은 소리가 맞는 
   const two = { people: { a: { name: "유하나", aliases: [] }, b: { name: "박하나", aliases: [] } } };
   assert.equal(normalizeKnownNamesForTest({ people: [{ name: "Hana" }] }, two).result.people[0].name, "Hana");
 });
+
+test("#273 지난 대화가 바뀐 턴·키 돌려 쓰는 중계는 루네에게 버그가 아닌 사실로", () => {
+  const r = { input: 83234, cached: 0, n: 14, gap: 26880, moved: true, cause: { o: "chat", h: "edit" }, model: "gemini-4-argon" };
+  const x = { diff: { sysSame: true, where: "대화 34번째(model)" }, info: { host: "429killer.example.workers.dev", hasCacheField: true } };
+  const f = cacheFacts(r, x); assert.ok(f.some((t) => t.kind === "normal" && /지난 대화/.test(t.text))); assert.ok(f.some((t) => t.kind === "setting" && /키를 돌려/.test(t.text))); assert.ok(!f.some((t) => t.kind === "bug"));
+});
+
+import { buildRelMap } from "../src/engine/relmap.js";
+test("#274 관계도: 기록이 다 지워진 옛 이름은 안 그리고, 합쳐진 별칭은 그 인물로", () => {
+  const ids = (f) => buildRelMap(f).nodes.map((n) => n.id).sort();
+  const gone = { people: {}, rels: { a: { from: "하나", to: "시오", items: [{ d: "친구", dir: "+", at: 2 }] } }, emo: { e: { from: "하나", to: "{{user}}", tags: { affection: 5 }, log: [] } }, scenes: [] };
+  assert.deepEqual(ids(gone), []);
+  const merged = { people: { Sio: { name: "Sio", aliases: ["하나", "시오"], records: [{ id: "x", act: "x", g: "B", at: 1 }] } }, rels: gone.rels, emo: gone.emo, scenes: [{ id: "s", who: ["하나", "시오"], at: 1 }] };
+  assert.deepEqual(ids(merged), ["sio"]);
+});

@@ -159,12 +159,14 @@ export function memoryEditor(ctx, cur, { redraw }) {
       r.text ? h("pre", { class: "rb-mem-edpre" }, r.text) : null, h("button", { class: "rb-btn primary", type: "button", onClick: () => done(true) }, "닫기")));
   }
   async function copyJson() {
+    if (!folder) return ctx.toast("이 채팅에는 아직 기억이 없어요.");
     const { undo, ...data } = folder;  // 되돌리기 슬롯은 빼고 내보낸다
     ctx.toast(await copyText(JSON.stringify(data, null, 1)) ? "이 채팅의 기억을 JSON으로 복사했어요. 측정·검증 도구에 붙여 넣으세요." : "복사하지 못했어요. 브라우저가 클립보드를 막았을 수 있어요.", { error: !0 });
   }
 
   async function draw() {
     try { await load(); } catch (e) { return replace(body, note("err", e?.message ?? String(e))); }
+    if (!folder) return replace(body, note("info", "이 채팅에는 아직 기억이 없어요."));   // 12-18 신고 #274: 기억을 지운 뒤 null.undo 오류
     const u = folder.undo;
     const tabs = segmented([["rec", "기록"], ["scene", "상황·관점"], ["emo", "감정"], ["exp", "기대"]], st.tab, (v) => { st.tab = v; draw(); }, "편집 종류");
     replace(body,

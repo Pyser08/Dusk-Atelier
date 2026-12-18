@@ -49,8 +49,13 @@ export function buildRelMap(folder, { max = RM.MAX_NODES, mode = "affinity" } = 
     peopleByKey[key(p.name ?? pk)] = p; peopleByKey[pk] = p;
     if (key(p.name) !== uk && (p.records ?? []).some(live)) add(p.name);
   }
-  for (const x of Object.values(folder?.rels ?? {})) { add(x?.from); add(x?.to); }
-  for (const x of Object.values(folder?.emo ?? {})) { if (key(x?.to) === uk) add(x?.from); else if (key(x?.from) === uk) add(x?.to); }
+  // 12-18 신고 #274: 기억·위키를 지우거나 인물을 합친 뒤에도 관계·감정 기록의 옛 이름이 점으로 남았다 → 별칭이면 그 인물로 잇고,
+  // 인물에도 없고 장면에도 안 나오는 이름(기록이 다 지워진 이름)은 그리지 않는다. 장면에 나오는 '이름만 남은 점'은 관계도에서 합칠 수 있게 그대로(12-12)
+  const aliasOf = new Map(); for (const p of Object.values(folder?.people ?? {})) { if (!p?.name) continue; for (const a of [p.name, ...(p.aliases ?? [])]) { const k = key(a); if (k && !aliasOf.has(k)) aliasOf.set(k, p.name); } }
+  const inScene = new Set((folder?.scenes ?? []).flatMap((sc) => (Array.isArray(sc?.who) ? sc.who : []).map(key)));
+  const addRel = (n) => { const k = key(n); if (!k) return; const c = aliasOf.get(k); if (c) add(c); else if (inScene.has(k)) add(n); };
+  for (const x of Object.values(folder?.rels ?? {})) { addRel(x?.from); addRel(x?.to); }
+  for (const x of Object.values(folder?.emo ?? {})) { if (key(x?.to) === uk) addRel(x?.from); else if (key(x?.from) === uk) addRel(x?.to); }
   // 11-23 채팅 도중 바뀐 옛 페르소나: 늘 관계도에 넣고(가운데서 나와 함께 돈다) 표시
   // 11-23 성별(위키 문서 기준: 직접 고름·이야기·성적 지향) → 관계도 색(여 분홍·남 파랑)
   const charDocs = Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character");
