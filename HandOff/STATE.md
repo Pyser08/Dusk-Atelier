@@ -1,7 +1,7 @@
 ## [미배포 — 브랜치 feat/regress-copy-vars, main v2.4.68에서] 12-18 회귀 변수 가져오기 + 캐시 유지 핑 두 가지
 - 사용자 요청: 회귀 / 채팅 옮기기에 토글 — 켜면 원래 채팅 변수(chat.scriptstate, '$이름')를 새 채팅에 깊은 복사. 기본 꺼짐, 저장 안 함(창 열 때마다 꺼짐). data/regress.js createRegressChat opts.copyVars → chat.scriptstate, 결과 counts.vars(꺼지면 null). 원래 채팅을 못 찾으면 아무것도 쓰기 전에 오류. ui/screens/regress.js 스위치 줄(.rb-rg-opt)+안내 문구, varsNote를 토스트에(people.js·openRegressHere). 안내서 memory.html 회귀 절에 한 문단.
 - 사용자 요청(캐시 유지 스레드에서 이리로): (1) 루네 점검(data/runedoctor.js collect)이 요청 기록을 dropPingLogs로 거름 → 핑이 '메인(기억 있음)'으로 안 세임. engine/keepalive isPingLog가 표시 글 '[Dusk keepalive '이 든 기록도 핑으로 봄(본문 못 바꾼 핑), dropPingLogs는 장부가 비어도 거름. (2) data/keepalive.js: 핑이 나가는 사이 noteSent(실제 메시지)가 오면(sent 카운터) 그 핑 결과는 세지 않고 멈추지 않고 schedule() — 전에는 noswap·stopped로 멈추며 drop()이 막 잡을 본 요청 본문까지 놓았다.
-- 영향: 본체(runedoctor·keepalive 공유 모듈) + 애드온 dist 장기기억·캐싱 둘 다 달라짐(build-addons 반영해 커밋). 배포 때 본체 v2.4.69 + 장기기억·캐싱 버전 올림 필요(addonlib.gen.js는 그대로라 minCore는 안 올려도 됨). 버전은 사용자 지시 때만.
+- 영향: 본체(runedoctor·keepalive 공유 모듈) + 애드온 dist 장기기억·캐싱 둘 다 달라짐(build-addons 반영해 커밋). 배포 때 본체 v2.4.69 + 장기기억·캐싱 버전 올림 필요(addonlib.gen.js는 그대로라 minCore는 안 올려도 됨). 12-19 배포 준비로 본체 2.4.69 · 장기기억 1.5.1 · 캐싱 0.2.13으로 올리고 CHANGELOG 적음(사용자가 3시 반 배포 지시).
 - [ ] 실기기: 회귀 창 스위치 켜고 회귀/이어서 하기 → 새 채팅 변수 확인, 스위치 모양(유리 테마). 캐시 유지 켠 채 핑 도중 메시지 보내기 → 상태 줄이 멈춤 없이 다음 핑. e2e 스모크는 브라우저가 없어 못 돌림.
 
 ## [v2.4.68 · 장기기억 1.5.0 · 캐싱 0.2.12 — 브랜치 feat/cache-keepalive, 배포 전] 12-18 캐시 유지 핑 + fix/report-279-285(#279·#281·#283·#285) 합침
