@@ -37,6 +37,8 @@ export const COLD_RESET_MS = 60 * 60e3;
 export const MISS_RATIO = 0.05, MISS_RUN = 3, FALLBACK_TURNS = 15;
 const rawHash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return `${t.length}:${h >>> 0}`; };
 const pdfPool = (logs) => (Array.isArray(logs) ? logs : []).filter((l) => String(l?.body ?? "").includes("conversation PDF"));
+// 신고 #293: 이어붙이기로 입력은 느는데 캐시 토큰이 같은 숫자에 멈춘 채 STUCK_RUN턴 → 이 채팅은 APPEND_STUCK_TTL 동안 이어붙이기를 끈다
+export const STUCK_RUN = 3, APPEND_STUCK_TTL = 6 * 3600e3;
 const PDF_BLOCK_TTL = 6 * 3600e3, PDF_STRIKES = 2, PDF_REJECT = new Set([400, 413, 415, 422]);
 // 12-07 리스 설정 → 지금 메인 모델(순수). 플러그인 프로바이더면 plugin, 무료 자동 고르기 등 모르면 빈 글
 export function routeOf(d) {
@@ -133,6 +135,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     if (e.drift && !st.drift) st.drift = driftFromJSON(e.drift);
     if (e.ledger && !st.ledger) { st.ledger = ledgerFromJSON(e.ledger) ?? undefined; st.savedAt = Number(e.at) || 0; }
     if (st.gemini === null && typeof e.gemini === "boolean") { st.gemini = e.gemini; st.model = e.model || st.model; if (typeof e.native === "boolean") st.native ??= e.native; if (typeof e.router === "boolean") st.router ??= e.router; }
+    if (Number(e.appendStuckAt) && now() - Number(e.appendStuckAt) < APPEND_STUCK_TTL) { st.appendStuck = true; st.appendStuckAt = Number(e.appendStuckAt); }
     if (e.pdfBlocked && e.pdfModel === (st.model || e.model) && now() - (Number(e.pdfBlockedAt) || 0) < PDF_BLOCK_TTL) { st.pdfBlocked = true; st.pdfBlockedAt = Number(e.pdfBlockedAt); st.pdfBlockWhy = String(e.pdfBlockWhy ?? ""); }   // 12-07 막힘은 6시간만(예전엔 한 번 막히면 그 채팅은 영영 글로)
   }
   function persist(st, key) {
@@ -141,7 +144,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       try {
         const all = await loadSaved(); delete all[key];
         const pack = packSent(st.sentMap ?? new Map(), st.kept, st.base, { recent: st.revive?.on ? 24 : 8, plain: !!(st.revive?.on || st.revive?.run) });   // 되살리기(#169)는 글 통째가 필요하다
-        all[key] = { at: now(), gemini: st.gemini, native: st.native ?? null, router: st.router ?? null, model: st.model ?? "", ...(st.pdfBlocked ? { pdfBlocked: 1, pdfModel: st.model ?? "", pdfBlockedAt: st.pdfBlockedAt ?? now(), pdfBlockWhy: st.pdfBlockWhy ?? "" } : {}), ledger: st.ledger ? ledgerToJSON(st.ledger) : null, drift: driftToJSON(st.drift), ...(st.temp?.marks.length ? { temp: st.temp.marks } : {}), ...(frontsToJSON(st.front) ? { front: frontsToJSON(st.front) } : {}), ...(st.guard ? { guard: guardToJSON(st.guard, st.guardChat) } : {}), ...(st.revive?.on || st.revive?.run ? { revive: { on: st.revive.on, run: st.revive.run, l: st.revive.l, turn: st.revive.turn, since: st.revive.since ?? BATCH, held: heldToJSON(st.revive.held), gone: [...(st.revive.gone ?? [])] } } : {}), sent: pack.full, cuts: pack.cuts, kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
+        all[key] = { at: now(), gemini: st.gemini, native: st.native ?? null, router: st.router ?? null, model: st.model ?? "", ...(st.pdfBlocked ? { pdfBlocked: 1, pdfModel: st.model ?? "", pdfBlockedAt: st.pdfBlockedAt ?? now(), pdfBlockWhy: st.pdfBlockWhy ?? "" } : {}), ...(st.appendStuck ? { appendStuckAt: st.appendStuckAt ?? now() } : {}), ledger: st.ledger ? ledgerToJSON(st.ledger) : null, drift: driftToJSON(st.drift), ...(st.temp?.marks.length ? { temp: st.temp.marks } : {}), ...(frontsToJSON(st.front) ? { front: frontsToJSON(st.front) } : {}), ...(st.guard ? { guard: guardToJSON(st.guard, st.guardChat) } : {}), ...(st.revive?.on || st.revive?.run ? { revive: { on: st.revive.on, run: st.revive.run, l: st.revive.l, turn: st.revive.turn, since: st.revive.since ?? BATCH, held: heldToJSON(st.revive.held), gone: [...(st.revive.gone ?? [])] } } : {}), sent: pack.full, cuts: pack.cuts, kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
         let keys = Object.keys(all).sort((a, b) => (all[a].at ?? 0) - (all[b].at ?? 0)); while (keys.length > SMAX) delete all[keys.shift()];
         let text = JSON.stringify({ v: 1, chats: all });
         for (const k of keys) if (text.length > SCAP && all[k].guard) { all[k] = { ...all[k], guard: null }; text = JSON.stringify({ v: 1, chats: all }); }   // 한도를 넘으면 검사 기록부터(오래된 채팅부터) 버린다 — 이것 때문에 다른 채팅 기록이 빠지지 않게
@@ -174,7 +177,9 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   const modelOf = (st) => (st.viaPlugin && !isGeminiName(st.model) && st.logModel ? st.logModel : st.model);
   // 12-12 사용자 결정(#147 연장): 이어붙이기도 모델 이름과 관계없이 토글만 따른다(#161: 프로바이더 이름에서 Gemini 4를 못 읽어 캐시 맞춤은 켜졌는데 이어붙이기만 꺼졌다).
   // 빼는 경우는 Gemini 3 PDF가 실제로 붙을 때뿐(PDF 묶음과 겹침)
-  const appendModel = (st, noPdf) => noPdf || isGen4(modelOf(st)) || !isGem3(modelOf(st));
+  // 신고 #293: 캐시가 같은 곳에 멈춘 채팅은 6시간 이어붙이기를 끈다(쌓은 글만큼 입력만 늘고 캐시는 안 늘어 비용이 커졌다)
+  const stuckNow = (st) => { if (st.appendStuck && now() - (st.appendStuckAt ?? 0) >= APPEND_STUCK_TTL) st.appendStuck = false; return !!st.appendStuck; };
+  const appendModel = (st, noPdf) => !stuckNow(st) && (noPdf || isGen4(modelOf(st)) || !isGem3(modelOf(st)));
   // 지난 턴 로어북 칸 다시 넣기: '전부 아니면 0'인 Gemini 4에만 필요(앞부분만 같으면 걸리는 다른 모델은 입력만 는다) — 이름을 모르면 Gemini 4일 수 있어 넣는다
   const OTHER_FAMILY = /claude|gpt|\bo[1-9]\b|deepseek|grok|llama|qwen|mistral|glm|kimi|command|gemma/i;
   const cellsFor = (st) => { const m = String(modelOf(st) ?? ""); return isGen4(m) || (!isGem3(m) && !OTHER_FAMILY.test(m)); };
@@ -214,7 +219,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
         if (!guard) return a.messages;
         const v = guardSend(a.messages, chat, st.guard ??= handed.get(key) ?? guardFromJSON(st.savedGuard, chat) ?? createGuard(), { pass: cold || !!st.revive?.drop, batch: st.afOn ? Infinity : undefined }); if (v.n) st.appendInfo.guard = v.n; if (v.drop) st.appendInfo.guardDrop = v.drop; return v.messages; }
       st.guard = null;
-      st.appendInfo = { on: false, lift: st.liftWhy, why: !append ? "설정 꺼짐" : !appendModel(st, noPdf) ? `모델 ${String(modelOf(st) ?? "?").slice(0, 40)}${st.viaPlugin ? "(플러그인)" : ""}${noPdf ? "" : "·PDF"}` : "" }; return r.messages; };   // 12-12 #161: 캐시 맞춤은 켰는데 이어붙이기가 꺼진 이유(설정·모델 판정)
+      st.appendInfo = { on: false, lift: st.liftWhy, why: !append ? "설정 꺼짐" : stuckNow(st) ? "캐시가 같은 곳에 멈춰 이 채팅은 6시간 동안 끔(신고 #293)" : !appendModel(st, noPdf) ? `모델 ${String(modelOf(st) ?? "?").slice(0, 40)}${st.viaPlugin ? "(플러그인)" : ""}${noPdf ? "" : "·PDF"}` : "" }; return r.messages; };   // 12-12 #161: 캐시 맞춤은 켰는데 이어붙이기가 꺼진 이유(설정·모델 판정)
   }
   const fellBack = (st) => (st.fbUntil ?? 0) > (st.n ?? 0);
   // 12-10 신고 #147(사용자 결정): 캐시 맞춤은 모델 판정 없이 토글(기억 옵션 'Gemini 캐시 맞춤')만 따른다. 켜져 있으면 늘 맞춘다.
@@ -349,14 +354,14 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     } catch (e) { log("캐시 표시 건너뜀", e?.message ?? e); failed(e); return messages; }
   }
   // 응답이 끝난 뒤 그 턴의 실제 토큰을 읽는다(표시용, 요청과 무관). 아직 기록에 없으면 null
-  // 12-14 프로바이더가 직접 알려 준 값(표시만 — 효과 판정·경로 판정에는 쓰지 않아 요청이 달라지지 않는다). 리스 직결로 아는 채팅에서는 보조 호출 값일 수 있어 쓰지 않는다
+  // 12-14 프로바이더가 직접 알려 준 값(표시용 — 효과 판정·경로 판정에는 쓰지 않는다. 12-19 #293 이어붙이기 멈춤 판정만 예외). 리스 직결로 아는 채팅에서는 보조 호출 값일 수 있어 쓰지 않는다
   function fromHook(st, sentAt) {
     if (!st || (!st.viaPlugin && !st.nameless && st.model)) return null;
     const u = pickUsage(sentAt, st.lastAt > sentAt ? st.lastAt : Infinity); if (!u) return null;
     return { at: u.startedAt, model: u.model, gemini: isGeminiName(u.model), input: u.input, cached: u.cached, cacheWrite: u.write ?? 0, out: u.out, think: null, hook: true, ...(u.cost != null ? { cost: u.cost } : {}), ...(u.tier ? { tier: u.tier } : {}), info: { host: "", provider: u.sender, model: u.model, status: 200, out: u.out, hasCacheField: true, seen: 1, keys: [], tier: u.tier ?? "" } };
   }
   async function read(key, sentAt, needle = "") {
-    const told = fromHook(chats.get(key), sentAt); if (told) return told;
+    const told = fromHook(chats.get(key), sentAt); if (told) { const s0 = chats.get(key); if (s0.lastAt === sentAt) stuckLearn(s0, key, sentAt, told); return told; }   // 신고 #293: 플러그인 경로는 이 값만 안다(본 답변 값만 오니 멈춤 판정엔 쓴다)
     if (allowed === null) await ask();   // 12-06 첫 턴: 권한 확인이 아직 안 끝났으면 기다린다(예전엔 바로 null → 1턴 상자 없음)
     const st = chats.get(key); if (!allowed || !st) return null;
     try {
@@ -383,7 +388,8 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
         if (st.moved && st.pdfAt !== sentAt && st.n >= 3 && r.input > 0 && (r.info?.hasCacheField || r.info?.geminiUsage) && Number.isFinite(r.cached) && sentAt !== st.judged && !(st.prevSentAt && sentAt - st.prevSentAt > 5 * 60e3)) {   // 12-06 5분 넘게 쉰 턴은 시간 탓이라 세지 않음
           st.judged = sentAt;
           st.miss = r.cached / r.input < MISS_RATIO ? (st.miss ?? 0) + 1 : 0;
-          if (st.miss >= MISS_RUN) { st.miss = 0; st.lowRuns = (st.lowRuns ?? 0) + 1; log("캐시가 계속 낮아요(순서는 그대로 둠 — 되돌리면 그 턴과 돌아오는 턴에 캐시가 또 깨진다)", key); } /* 12-09 캐시 불안정: 예전엔 15턴 원래 순서로 되돌렸다가 다시 옮겨 전환마다 통째로 깨졌다 */ } }
+          if (st.miss >= MISS_RUN) { st.miss = 0; st.lowRuns = (st.lowRuns ?? 0) + 1; log("캐시가 계속 낮아요(순서는 그대로 둠 — 되돌리면 그 턴과 돌아오는 턴에 캐시가 또 깨진다)", key); } /* 12-09 캐시 불안정: 예전엔 15턴 원래 순서로 되돌렸다가 다시 옮겨 전환마다 통째로 깨졌다 */ }
+        stuckLearn(st, key, sentAt, r); }
       // 지난 요청들과 비교(글은 이 기기 메모리에만, 채팅마다 최근 4개). 어디서 달라졌는지 캐시 상자에 보여 준다
       const { body, at: _at, ...out } = r;
       if (r.input > 0) {
@@ -403,6 +409,17 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       }
       return out;
     } catch (e) { log("캐시 토큰 읽기 실패", e?.message ?? e); return null; }
+  }
+  // 신고 #293(Gemini 3 · 플러그인 프로바이더): 이어붙이기 블럭이 쌓여 입력이 81k→115k로 느는데 캐시 토큰은 첫 요청 앞부분(49,537)에 그대로 → 61%→43%.
+  // 이어붙이기가 쌓은 글을 캐시가 따라오지 못하는 연결이다. 5분 안에 이어진 턴에서 캐시 토큰이 똑같고 입력만 느는 게 STUCK_RUN턴이면 이 채팅은 6시간 이어붙이기를 끈다.
+  // Gemini 4는 이어붙이기가 유일한 길이라 건드리지 않는다
+  function stuckLearn(st, key, sentAt, r) {
+    if (!st.appendInfo?.on || isGen4(modelOf(st)) || !(r.input > 0) || !Number.isFinite(r.cached) || !(r.cached > 0) || st.stuckJudged === sentAt) return;
+    st.stuckJudged = sentAt; const p = st.stuckRun, near = !(st.prevSentAt && sentAt - st.prevSentAt > 5 * 60e3);
+    st.stuckRun = near && p && p.c === r.cached && r.input > p.i ? { c: r.cached, i: r.input, n: p.n + 1 } : { c: r.cached, i: r.input, n: 1 };
+    if (st.stuckRun.n < STUCK_RUN) return;
+    st.appendStuck = true; st.appendStuckAt = now(); st.stuckRun = null; st.ledger = undefined;
+    persist(st, key); log(`이어붙이기로 입력은 느는데 캐시가 ${r.cached}토큰에서 ${STUCK_RUN}턴째 그대로라, 이 채팅은 6시간 동안 이어붙이기를 꺼요`, key);
   }
   // 12-15 자동 맞춤(시험, 설정 inject.autoFit): 다른 맞춤을 다 거친 요청에 마지막으로. 끄면 상태를 비운다
   // OpenRouter·Copilot처럼 system을 맨 앞으로 모으는 연결은 앞부분 고정과 맞지 않아 쓰지 않는다(시뮬 sys164h·somak162h)
