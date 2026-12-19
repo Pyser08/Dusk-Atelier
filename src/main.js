@@ -27,7 +27,7 @@ import { createLoreRuntime, loadLoreSettings, saveLoreSettings } from './data/lo
 import { createLoreLog } from './data/lorelog.js';
 import { sharedPerf } from './data/perf.js';
 import { createTurnInfo } from './data/turninfo.js';
-import { startProviderHook, startPmHook } from './data/providerhook.js';
+import { startProviderHook, startPmHook, startCpmHook } from './data/providerhook.js';
 import { startInteropBridge } from './data/interopbridge.js';
 import { createReplacerWatch } from './data/replacerorder.js';
 import { createChatMenu } from './data/chatmenu.js';
@@ -222,6 +222,7 @@ async function start() {
   startProviderHook(api, { log: (...m) => console.log(`[${TITLE}]`, ...m) }).catch((e) => console.log(`[${TITLE}] 프로바이더 사용량 훅 실패: ${e?.message ?? e}`));
   startInteropBridge(api, { log: (...m) => console.log(`[${TITLE}]`, ...m) }).catch((e) => console.log(`[${TITLE}] RisuNest 연동 다리 실패: ${e?.message ?? e}`));   // 12-16 RisuNest: 플러그인별 저장소 → 연동을 채널로
   startPmHook(api, { log: (...m) => console.log(`[${TITLE}]`, ...m) }).catch((e) => console.log(`[${TITLE}] 유미 사용량 훅 실패: ${e?.message ?? e}`));   // 12-16 유미(Provider Manager) 메타데이터 훅   // 12-14 유미·마루 등이 알려 주는 실제 토큰
+  startCpmHook(api, { log: (...m) => console.log(`[${TITLE}]`, ...m) }).catch((e) => console.log(`[${TITLE}] 컵케이크 사용량 구독 실패: ${e?.message ?? e}`));   // 12-19 컵케이크 프로바이더 매니저 요청 정보 알림
   turnInfo.start().catch((e) => console.log(`[${TITLE}] 호출 표시 시작 실패: ${e?.message ?? e}`));
   // 채팅 입력창 옆 메뉴의 빠른 설정 (1.8.3). 어디서 바꾸든(홈·시작 안내·메뉴) 버튼 이름이 따라 바뀌게 설정 함수를 감싼다.
   const chatMenu = createChatMenu(api, { fairPlay, turnInfo });   // 맨 위 '장기 기억'·'회귀' 바로가기는 장기기억 애드온이 addLink로 붙인다

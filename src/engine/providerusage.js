@@ -6,8 +6,10 @@ export const USAGE_CHANNEL = "provider-usage";
 // 12-16 유미(Provider Manager)는 자기 규격(hook-ipc 메타데이터 훅)으로 보낸다 → data/providerhook.js가 등록하고 받은 값을 같은 장부에 넣는다.
 //   리스 v2026.4.181 이하는 받는 쪽 검사 버그로 자기 이름도 넣어야 IPC가 된다(유미 안내)
 export const PM_NAME = "provider-manager", SELF_NAME = "dusk_atelier";
+// 12-19 컵케이크 프로바이더 매니저(CPM): 자기 규격(cpm:metadata-subscribe 구독 → cpm:request-metadata 알림)으로 보낸다 → data/providerhook.js startCpmHook. CPM 쪽 허용 목록에는 이미 dusk_atelier가 있다
+export const CPM_NAME = "Cupcake_Provider_Manager";
 // "*": RisuNest에서 모든 플러그인(연동 스니펫을 붙인 플러그인)과 채널로 주고받기 — 리스는 이 글자를 이름으로 보지 않아 영향 없음. 받는 쪽은 저마다 보낸 이를 따로 거른다
-export const IPC_PLUGINS = ["maru-provider-hub", PM_NAME, SELF_NAME, "*"];
+export const IPC_PLUGINS = ["maru-provider-hub", PM_NAME, CPM_NAME, SELF_NAME, "*"];
 const num = (o, ...ks) => { for (const k of ks) { const v = o?.[k]; if (typeof v === "number" && Number.isFinite(v) && v >= 0) return v; } return null; };
 // 유미 메타데이터 이벤트(hooks/metadata params) → 장부 한 줄. 메인 채팅 요청만 본 답변(mode "model")으로 둔다. 모양이 틀리면 null
 //   usage 칸 이름은 IPC 가이드 9.5를 따르되, 받는 이름이 달라도 읽히게 흔한 이름을 함께 본다. 캐시 읽음이 입력에 안 들어간 셈법(입력 < 캐시)이면 더해 전체 입력으로
@@ -26,6 +28,19 @@ export function usageFromPm(ev) {
   return cleanUsage({ requestId: ev.requestId, step: 1, attempt: Math.max(0, Number(md.attemptIndex) || 0), startedAt, endedAt: Number.isFinite(dur) ? startedAt + dur : undefined,
     mode: ev.kind === "main" ? "model" : `${String(ev.kind || "other").slice(0, 12)}:${String(ev.mode || "").slice(0, 16)}`, model: md.model?.modelId || md.model?.name || md.model?.id || "",
     ok: ev.outcome?.status === "success", inputTokens: input ?? undefined, cachedTokens: cached ?? undefined, cacheWriteTokens: write ?? undefined, outputTokens: out ?? undefined, serviceTier: tier || undefined, costUsd: costUsd ?? undefined }, PM_NAME);
+}
+// CPM 요청 정보 알림(v 1) → 장부 한 줄. 메인 채팅(kind "main")만 본 답변으로. 답으로 안 쓴 동시 보조 요청(selected false)은 버린다
+//   usage.input은 캐시 읽기·쓰기를 포함한 전체 입력, 제공 업체가 안 알려 준 칸은 빠져 온다(모르는 값 → null, 추측 안 함).
+//   추론 토큰은 output과 따로 온다 → 핑 '출력 과다' 판정이 추론까지 보게 더한다. 비용은 cost.usd(모르면 { unknown: true })
+export function usageFromCpm(ev) {
+  if (!ev || typeof ev !== "object" || ev.v !== 1 || ev.selected === false) return null;
+  const u = ev.usage && typeof ev.usage === "object" ? ev.usage : {}, startedAt = Number(ev.startedAt), dur = Number(ev.durationMs);
+  const out = num(u, "output"), reason = num(u, "reasoning");
+  return cleanUsage({ requestId: ev.requestId, step: 1, startedAt, endedAt: ev.durationKind !== "ttfb" && Number.isFinite(dur) && dur >= 0 ? startedAt + dur : undefined,
+    mode: ev.kind === "main" ? "model" : `${String(ev.kind || "other").slice(0, 12)}:${String(ev.slot || "").slice(0, 16)}`, model: ev.model?.apiModelId || ev.model?.id || ev.model?.name || "",
+    ok: ev.status === "success", inputTokens: num(u, "input") ?? undefined, cachedTokens: num(u, "cacheRead") ?? undefined, cacheWriteTokens: num(u, "cacheWrite") ?? undefined,
+    outputTokens: out != null || reason != null ? (out ?? 0) + (reason ?? 0) : undefined, serviceTier: typeof ev.serviceTier === "string" ? ev.serviceTier : undefined,
+    costUsd: num(ev.cost ?? {}, "usd") ?? undefined }, CPM_NAME);
 }
 const KEEP = 60, NEAR = 15e3;   // NEAR: Dusk가 요청을 넘긴 뒤 프로바이더가 보내기까지
 const tok = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1e9 ? Math.round(v) : null);
