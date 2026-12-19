@@ -1556,7 +1556,9 @@ export async function createLegacy(rawApi, { onExit, zIndex = 100, host, links, 
     // 신고 #211 1-1: 새 봇 제안에서 합쳤으면 그 새 봇은 휴지통으로(업데이트 흐름과 같게)
     const newNote = mg.fromNew && mg.src === "c:" + mg.fromNew ? await trashNewCopy(mg.fromNew, inp.srcName).catch(() => "") : "";
     if (newNote) mg.fromNew = null;
-    renderResult({ kind: "character", name: merged.name, updated: true, uploadedCount: 0, assets: characterAssetKeys(merged).length, lore: (merged.globalLore ?? []).length, chats: (merged.chats ?? []).length, backup: true, backupRec, summary: `${inp.srcName}에서 ${chosen}개를 ${mg.scope === "full" ? "합쳤어요" : "가져왔어요"}`, note: [sel.plan.detachModuleAfter ? "가져온 모듈은 이제 이 봇 안에 들어 있어요. 같은 모듈이 따로 켜져 있으면 겹칠 수 있으니 확인해 주세요." : "", newNote].filter(Boolean).join(" ") });
+    // 12-19 신고 #290-3: 봇 메뉴에서 연 합치기는 가져온 봇을 지우지 않는다(사용자가 고른 봇이라 일부러 남김) — 지워질 줄 알았다는 신고라 결과에 알린다
+    const keptNote = !newNote && mg.scope === "full" && String(mg.src ?? "").startsWith("c:") ? `가져온 봇 ‘${inp.srcName}’은 그대로 두었어요. 필요 없으면 봇 목록에서 지워 주세요.` : "";
+    renderResult({ kind: "character", name: merged.name, updated: true, uploadedCount: 0, assets: characterAssetKeys(merged).length, lore: (merged.globalLore ?? []).length, chats: (merged.chats ?? []).length, backup: true, backupRec, summary: `${inp.srcName}에서 ${chosen}개를 ${mg.scope === "full" ? "합쳤어요" : "가져왔어요"}`, note: [sel.plan.detachModuleAfter ? "가져온 모듈은 이제 이 봇 안에 들어 있어요. 같은 모듈이 따로 켜져 있으면 겹칠 수 있으니 확인해 주세요." : "", newNote, keptNote].filter(Boolean).join(" ") });
   }
   // ---- 출처 하나만 새 버전으로 ----
   async function renderSourceUpdatePick(sourceId) {

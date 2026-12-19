@@ -1,3 +1,10 @@
+## [v2.4.73 · 장기기억 1.5.5 · 캐싱 0.2.17 — 브랜치 fix/rune-vns-merge(PR #29, fix/append-stuck PR #28 합침), main v2.4.72 71f1c6b에서] 12-19 신고 #293·#287·#292·#290
+- #293 data/gemtail.js stuckLearn: 이어붙이기 켜짐·Gemini 4 아님·5분 안 이어진 턴에서 캐시 토큰이 같고 입력만 느는 게 STUCK_RUN(3)턴 → appendStuck 6시간(APPEND_STUCK_TTL), 장부 비움, 채팅 저장에 appendStuckAt. 플러그인 경로는 fromHook 값으로도 판정.
+- #287 askui.js 루네 모델 ['auto' 기억 모델 따라감 | 보조 | 메인 | Dusk 설정], auto면 dusk.rune.model 지움(removeItem 없으면 "auto" 저장 — 읽는 쪽은 목록 밖이라 안 고른 것).
+- #292 namecard.js linkNames 보호 구간에 [..|..]·【..】 추가. #290-2 cardoverlay.js 켜질 때마다 hk 앞글자(INST), namelinks.js busy 중 재시도 안 셈. #290-3 legacy.js 메뉴 전체 합치기 결과에 '가져온 봇은 그대로' 안내, updsettings 설명.
+- 시험 tests/report-293-stuck(4)·report-290-292(2). 전체 3301 통과. 남은 신고: #282(시간선 2000년=연도 모름 표시), #284(무한 로딩 화면 모름), #286(이슈 #24), #290-4(신고 글 잘림).
+- 유미 추론문 질문({"thoughts":[...],"content":...}이 최신 요청에): Dusk 코드엔 그 모양 없음. keepsent·sendguard가 예전 보낸 글을 붙잡았을 가능성만 — 캐시 맞춤 끄고 한 턴 시험 요청함.
+
 ## [v2.4.72 · 장기기억 1.5.4 · 캐싱 0.2.16 — 브랜치 feat/cupcake-ipc, main v2.4.71 a2cc90c에서] 12-19 컵케이크 프로바이더 매니저(CPM) 사용량 알림 연결
 - 사용자 요청: 다른 프로바이더 답 기다리는 동안 github.com/ruyari-cupcake/cupcake-provider-manager-ipc 연결. 그 저장소는 안내서+예제(cpm-ipc-client.js)뿐, CPM 소스 없음. CPM 쪽 허용 목록에 이미 dusk_atelier가 있음.
 - CPM 규격: 이름 Cupcake_Provider_Manager. 조회 cpm:request-usage(최근 메인 20건, requestId·끝난 시각 없음 — 안 씀), 구독 cpm:metadata-subscribe(_reqId 필수) → cpm:metadata-subscribe-response {ok, enabled}, 알림 cpm:request-metadata {v:1, requestId, kind main|aux, selected, status, model{apiModelId…}, startedAt, durationMs, durationKind, usage{input(캐시 포함)·cacheRead·cacheWrite·output·reasoning}, cost{usd}|{unknown}, serviceTier}. 사용자가 CPM 글로벌 탭 '플러그인 요청 정보 공유'를 켜야 옴(기본 꺼짐). dusk-keepalive 같은 핑 알림 채널은 없음.

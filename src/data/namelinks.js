@@ -52,6 +52,7 @@ export function createNameLinks(memory, api = null, { thoughts = null } = {}) { 
     probe = setTimeout(async () => {
       probe = null; try { await overlay.hook(); } catch { /* 아래서 판단 */ }
       if (overlay.total() > 0 || !spanMode) { tries = 0; return; }
+      if (recentlyStreamed(1500)) return checkSpans();   // 12-19 신고 #290-2: 답이 나오는 중엔 hook()이 세지 않고 0을 준다 → 못 찾은 번으로 세지 않고 다시 본다
       if (++tries < 3) return checkSpans();
       toInline("리스 화면에서 이름을 찾지 못해 상태창을 이름 아래 펼침으로 바꿨어요(이름을 다시 누르면 닫혀요)");
     }, 5000 * 2 ** tries);
