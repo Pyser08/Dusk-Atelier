@@ -1,10 +1,10 @@
-## [미배포 — 브랜치 feat/cupcake-ipc, main v2.4.71 a2cc90c에서] 12-19 컵케이크 프로바이더 매니저(CPM) 사용량 알림 연결
+## [v2.4.72 · 장기기억 1.5.4 · 캐싱 0.2.16 — 브랜치 feat/cupcake-ipc, main v2.4.71 a2cc90c에서] 12-19 컵케이크 프로바이더 매니저(CPM) 사용량 알림 연결
 - 사용자 요청: 다른 프로바이더 답 기다리는 동안 github.com/ruyari-cupcake/cupcake-provider-manager-ipc 연결. 그 저장소는 안내서+예제(cpm-ipc-client.js)뿐, CPM 소스 없음. CPM 쪽 허용 목록에 이미 dusk_atelier가 있음.
 - CPM 규격: 이름 Cupcake_Provider_Manager. 조회 cpm:request-usage(최근 메인 20건, requestId·끝난 시각 없음 — 안 씀), 구독 cpm:metadata-subscribe(_reqId 필수) → cpm:metadata-subscribe-response {ok, enabled}, 알림 cpm:request-metadata {v:1, requestId, kind main|aux, selected, status, model{apiModelId…}, startedAt, durationMs, durationKind, usage{input(캐시 포함)·cacheRead·cacheWrite·output·reasoning}, cost{usd}|{unknown}, serviceTier}. 사용자가 CPM 글로벌 탭 '플러그인 요청 정보 공유'를 켜야 옴(기본 꺼짐). dusk-keepalive 같은 핑 알림 채널은 없음.
 - engine/providerusage.js: CPM_NAME, IPC_PLUGINS에 추가(헤더 //@allowed-ipc), usageFromCpm(출력=output+reasoning, selected false·v≠1 버림, ttfb면 끝난 시각 없음). data/providerhook.js startCpmHook: 첫 답까지 3초마다(최대 20번), 답 오면 1분마다 재구독, onUnload에 구독 해제, sender로만 거름, globalThis.__duskCpmHook {ok, enabled}. main.js에서 시작. cacheview: 구독됐는데 enabled false·사용량 없음이면 UNREAD_WHY.cpmOff(켜는 곳 안내). keepalive 핑 알림도 CPM에 보냄(지금은 CPM이 무시).
 - 문서: docs/interop/provider-usage.md CPM 절, 안내서 memory.html 캐시 상자 목록 한 줄.
 - 시험 tests/cpmhook-1219.test.js, keepalive.test.js 보낸 곳 목록. 전체 3295 통과 0 실패, check·애드온 check 동일함. 버전·CHANGELOG 안 올림.
-- 영향: 본체 + 애드온 dist 장기기억·캐싱 달라짐(providerusage·cacheview 품음) → 배포 때 본체·장기기억·캐싱 버전 올림.
+- 영향: 본체 + 애드온 dist 장기기억·캐싱 달라짐(providerusage·cacheview 품음) → 본체 2.4.72·장기기억 1.5.4·캐싱 0.2.16으로 올림(minCore 그대로). 사용자 "배포" 12-19 10:10 KST.
 - [ ] 실기기: CPM 1.102.110 이상 + 알림 켜기 → 콘솔 '컵케이크 프로바이더 매니저에서 사용량을 받고 있어요', ⚡ 상자 값. Gemini 캐시 0일 때 CPM이 cacheRead를 0으로 주는지(빼면 상자 안 뜸).
 - [ ] CPM 제작자에게 부탁할 것(사용자 몫): dusk-keepalive 받기, 캐시 0이면 cacheRead 0, output에 reasoning이 들어가는지 밝히기.
 
