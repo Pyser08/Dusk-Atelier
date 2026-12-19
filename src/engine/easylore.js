@@ -3,7 +3,7 @@
 //   Dusk 규칙의 이름 경계(lorerules.wholeRe)를 켜면 '마리가·마리야·마리 씨'에는 켜지고 '히마리'에는 안 켜진다.
 //   흔한 낱말과 같은 이름('유리'·'하늘')은 흔한 이름 모드로 — 부르는 말·확인 단어·최근 등장 중 하나가 있을 때만 켜진다.
 // 원래 내용·키는 extentions.da_easy.orig에 남겨 되돌리기(revertAll)로 그대로 돌아간다.
-import { defaultRule, nativeContent, ruleOf, isFolder, isPlace, isAff, folderMap, ancestorsOf, affName } from "./lorerules.js";
+import { defaultRule, nativeContent, plainContent, bodyOf, isWrapped, ruleOf, isFolder, isPlace, isAff, folderMap, ancestorsOf, affName } from "./lorerules.js";
 
 export const EASY_VERSION = 1;
 // 흔한 낱말과 같은 이름 (이름 경계만으로는 일반 문장에서도 켜진다)
@@ -170,7 +170,8 @@ export function convertEntry(e, plan, rid, extra = {}) {
   const place = placeOf(e.content);
   const rule = { ...defaultRule(), whole: true, scan: Math.max(1, Number(e.scanDepth) || 4), ...place, ...(extra.scan ? { scan: extra.scan } : {}) };
   if (plan.common.length) Object.assign(rule, { common: true, commonKeys: plan.common.join(", "), commonWords: plan.confirm.join(", ") });
-  const orig = { content: e.content ?? "" };
+  // 12-19: 이미 Dusk 문이 든 글(확장 정보만 빠진 채 들어온 것)을 원본으로 남기면 되돌릴 때 문이 남아 항목이 안 켜졌다 → 문을 벗긴 글을 원본으로
+  const orig = { content: isWrapped(e.content) ? plainContent(e.content ?? "") : e.content ?? "" };
   return { ...e, content: nativeContent(e.content ?? "", rule, rid), extentions: { ...(e.extentions ?? {}), da_rid: rid, da_rule: rule, da_easy: { v: EASY_VERSION, orig, ...(extra.calm ? { calm: true } : {}) } } };
 }
 
@@ -189,7 +190,9 @@ export const isEasy = (e) => !!e?.extentions?.da_easy;
 export function revertEntry(e) {
   if (!isEasy(e)) return e;
   const { da_rid, da_rule, da_easy, ...rest } = e.extentions;
-  return { ...e, content: da_easy.orig?.content ?? e.content, extentions: rest };
+  // 12-19 로어북 이름 겹침 막기 신고: 다른 도구·업데이트로 본문이 바뀐 뒤 되돌리면 예전 원본으로 돌아가 새 내용이 사라졌다 → 본문이 그대로일 때만 원본, 아니면 지금 글에서 문만 벗긴다
+  const orig = da_easy.orig?.content;
+  return { ...e, content: typeof orig === "string" && bodyOf(orig) === bodyOf(e.content) ? orig : plainContent(e.content ?? ""), extentions: rest };
 }
 export function revertAll(entries) {
   let n = 0;

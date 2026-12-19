@@ -26,7 +26,8 @@ export function createDbCache(raw, { ttl = 45000, max = 12, now = () => Date.now
   const soften = (maxAge = 15000) => { const t = now(); for (const [k, e] of map) if (t - e.t >= maxAge) map.delete(k); };
   const fresh = (keys) => raw.getDatabase(keys);
   const out = (keys, src, shared) => { const o = {}; for (const k of keys) if (k in src) o[k] = shared ? src[k] : clone(src[k]); return o; };
-  const put = (keys, value) => { if (!value || typeof value !== "object") return; const t = now(); for (const k of keys) if (k in value) { map.delete(k); map.set(k, { t, value: value[k] }); } while (map.size > max) map.delete(map.keys().next().value); };
+  // 12-19 OOM: TTL이 지난 값(봇 전체 + 딸린 채팅, 큰 사용자는 수백 MB)도 다음 읽기 전까지 붙잡고 있었다 → TTL이 지나면 놓는다
+  const put = (keys, value) => { if (!value || typeof value !== "object") return; const t = now(); for (const k of keys) if (k in value) { const e = { t, value: value[k] }; map.delete(k); map.set(k, e); try { const d = setTimeout(() => { if (map.get(k) === e) map.delete(k); }, ttl + 50); d?.unref?.(); } catch { /* 타이머 없음 */ } } while (map.size > max) map.delete(map.keys().next().value); };
 
   async function get(keys, { shared = false } = {}) {
     if (!isList(keys)) {   // 전체 읽기("*")는 캐시하지 않는다

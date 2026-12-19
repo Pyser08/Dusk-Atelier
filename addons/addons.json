@@ -78,8 +78,8 @@
       "id": "aibuild",
       "name": "AI로 봇·페르소나 만들기",
       "category": "make",
-      "version": "0.1.16",
-      "minCore": "2.4.0",
+      "version": "0.1.17",
+      "minCore": "2.4.71",
       "hooks": true,
       "desc": "말로 요청해 봇·모듈을 만들고 고치는 AI 창·AI로 제작 탭, AI로 페르소나 만들기를 써요.",
       "notes": [
@@ -105,15 +105,15 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/aibuild.js",
-      "sha256": "2f73536ec726878700e16e6f66e4d98e060b7a2fd66d1f3c674fbb324052accc",
-      "size": 229922
+      "sha256": "d179fd86543b7f1879bbc0cb8eaf1692a3c01a1597eb6e005f968bc9c61ff2cc",
+      "size": 229947
     },
     {
       "id": "memory",
       "name": "장기기억·관계도",
       "category": "memory",
-      "version": "1.5.2",
-      "minCore": "2.4.68",
+      "version": "1.5.3",
+      "minCore": "2.4.71",
       "hooks": true,
       "desc": "응답마다 인물별 기억을 쌓아 다음 응답에 넣고, 리수폿 인물 위키·인물 관계도·회귀·호감도 HUD를 써요. 기억 데이터는 애드온을 지워도 남아요.",
       "notes": [
@@ -139,15 +139,15 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "2ccf52951b28dcaf8528fbaf142939ac6c424bd78a34f5fd82b45f0c1d38174c",
-      "size": 3022974
+      "sha256": "605fd87f4c814e2db1efc5542519750fb19aa7cf5ec367cede516ab08fac39b1",
+      "size": 3025567
     },
     {
       "id": "cache",
       "name": "캐싱",
       "category": "memory",
-      "version": "0.2.14",
-      "minCore": "2.4.68",
+      "version": "0.2.15",
+      "minCore": "2.4.71",
       "hooks": true,
       "requires": [
         "memory"
@@ -176,8 +176,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/cache.js",
-      "sha256": "7fd400d7c1210f3e1b3a0ea6d71ca2894b57a2f62f3871682a8647854d398c3f",
-      "size": 198450
+      "sha256": "929a42706e5afdcd9188562df1d193f9f2043244640182f5f60dc760810a015f",
+      "size": 198841
     },
     {
       "id": "cards",
@@ -360,8 +360,8 @@
       "id": "easylore",
       "name": "폴더 관리/쉬운 로어북",
       "category": "manage",
-      "version": "0.1.2",
-      "minCore": "2.4.0",
+      "version": "0.1.3",
+      "minCore": "2.4.71",
       "hooks": false,
       "desc": "버튼 하나로 ‘마리’ 키가 ‘히마리’에도 걸리는 이름 겹침을 막아요. 겹치는 항목만 이름이 제대로 나올 때 켜지고, 흔한 낱말 이름은 부르거나 그 인물만의 단어가 나올 때만 켜져요. 언제든 원래대로 되돌릴 수 있어요. 봇을 장르·시뮬봇/단일봇별 폴더로 자동 정리하고, 폴더 만들기·옮기기도 해요.",
       "notes": [
@@ -372,8 +372,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/easylore.js",
-      "sha256": "a2912890c72cd512edf923f3e7922d48597c245d72163a7a76408a0404e0310b",
-      "size": 65121
+      "sha256": "ce91d735dd03428791234d79ad189c952cec1251f5fc8bab10f2f178f07ab763",
+      "size": 65231
     },
     {
       "id": "innerthought",

@@ -110,7 +110,7 @@ export function endsModel(list) {
   }
   return last === "model";
 }
-export function createMemoryInjector(api, { store, prep = null, storyNow = null, onRequest = null, embedder = null, rerank = null, composeWait = 12000, log = (...a) => console.log("[Dusk 기억]", ...a) } = {}) {
+export function createMemoryInjector(api, { store, prep = null, storyNow = null, onRequest = null, embedder = null, rerank = null, composeWait = 12000, hookWait = null, log = (...a) => console.log("[Dusk 기억]", ...a) } = {}) {
   let last = null, mode = "none";
   const tailOpts = { log, onStuck: (key, tok) => logEvent({ kind: "info", area: "Gemini 캐시", title: `내 말 뒤에 매 턴 바뀌는 큰 글(약 ${tok.toLocaleString()}토큰)이 있어 Gemini 4 캐시가 매 턴 안 맞아요`, detail: { 고치기: "장기 기억 홈 옵션의 ‘Gemini 4: 내 말 뒤 바뀌는 글 앞으로’를 켜거나, 프리셋에서 그 로어북을 내 말 앞(깊이 1 이상)으로 옮겨 주세요", 채팅: key } }) };   // 11-30 RisuBard 모델 프리셋 Gemini 캐시 맞춤
   const makeTail = (f) => { const t = f(api, { ...tailOpts, onError: (e) => { if (t === gemTail) self.onTailError?.(e); } }); return t; }; let gemTail = makeTail(createGemTail);   // 12-13 캐싱 애드온이 켜지면 useTail로 갈아 끼운다(data/cacheslot.js)
@@ -354,24 +354,39 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     try { if (j.raw) gemTail.noteStages?.(fk, stageOf({ raw: j.raw, mid: j.mid, src, out: sent, character: j.cur.character, chat: j.cur.chat, mods: modL.mods ?? [] })); } catch (e) { log("원인 기록 건너뜀", e?.message ?? e); }
     return sent; };
   let rawIn = null;
+  const LATE = Symbol("late");
   const keepFinal = (out) => { try { gemTail.noteFinal?.(out); } catch { /* 핑만 못 함 */ } return out; };   // 12-18 프로바이더(플러그인 모델) 경로의 캐시 유지 핑이 그대로 다시 보낼 요청
   const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts, raw: rawIn, mid: list }; if (finalOn) { fitJob = j; return list; } return Promise.resolve(runFit(j, list)).then(endSafe).then(keepFinal); };
   // 12-16 비망록 v3: 필터에 막혀 리스가 다시 보낼 때, 우리가 이미 맞춰 내보낸 요청이 그대로 다시 들어와 또 처리됐다 — 지난 지침이 한 번씩 더 들어감(입력 49k→78k, 캐시 5%).
   //   직전에 내보낸 것과 같은 요청이면 처음 받은 원본으로 되돌려 처리한다. 원본·지문은 메모리에 하나만
   let resend = { out: null, raw: null }, pendingRaw = null;
-  const sigOf = (x) => { try { return JSON.stringify(x); } catch { return null; } };
+  // 12-19 OOM: 예전엔 보낸 요청 통째 JSON(PDF 턴이면 15MB 넘게)을 다음 요청까지 들고 있었다 → 칸마다 글 지문만(그림·PDF는 길이와 끝부분)
+  const sigOf = (x) => { if (!Array.isArray(x)) return null; try { let h = 5381, n = 0; const add = (v) => { const t = String(v ?? ""); n += t.length; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; h = ((h << 5) + h + 31) | 0; };
+    for (const m of x) { add(m?.role); add(m?.memo); add(typeof m?.content === "string" ? m.content : JSON.stringify(m?.content ?? "")); for (const mm of Array.isArray(m?.multimodals) ? m.multimodals : []) { const b = String(mm?.base64 ?? mm?.data ?? ""); add(`${mm?.type ?? ""}:${b.length}:${b.slice(-256)}`); } }
+    return `${x.length}:${n}:${h}`; } catch { return null; } };
   const dup = (x) => { try { return structuredClone(x); } catch { try { return JSON.parse(JSON.stringify(x)); } catch { return x; } } };
   const sent = (r) => { if (pendingRaw) resend = { out: sigOf(r), raw: pendingRaw }; pendingRaw = null; return r; };
   async function beforeRequest(messages, type, opt) {
     if (type && type !== "model") return beforeRequest0(messages, type, opt);
     if (resend.out != null && Array.isArray(messages) && sigOf(messages) === resend.out) { messages = dup(resend.raw); log("같은 요청을 다시 보내서 처음 받은 원본으로 되돌려 처리해요"); }
     pendingRaw = dup(messages);
-    const r = await beforeRequest0(messages, type, opt);
+    // 12-19 신고 #291: 저장소 쓰기·읽기가 끝나지 않으면 이 훅이 영영 안 돌아와 본 요청이 나가지 않았다(Dusk를 끄면 바로 나감) → 상한을 넘기면 받은 그대로 보낸다
+    const orig = messages, r = await bounded(beforeRequest0(messages, type, opt), () => { fitJob = null; pendingRaw = null; return orig; });
     return fitJob ? r : sent(r);   // 맨 뒤 훅이 마저 맞추면 거기서 기록
+  }
+  const HOOK_WAIT = hookWait ?? Math.max(composeWait * 4, 30000);
+  async function bounded(p, onLate) {
+    let t = null; const late = new Promise((res) => { t = setTimeout(() => res(LATE), HOOK_WAIT); t?.unref?.(); });
+    const r = await Promise.race([p, late]); clearTimeout(t);
+    if (r !== LATE) return r;
+    Promise.resolve(p).catch(() => {});
+    log(`기억 넣기가 ${Math.round(HOOK_WAIT / 1000)}초 안에 끝나지 않아 이번 요청은 손대지 않고 보냈어요`);
+    try { logEvent({ kind: "fail", area: "기억 넣기", title: `기억 넣기가 ${Math.round(HOOK_WAIT / 1000)}초 넘게 걸려 이번 요청은 손대지 않고 보냈어요(본 요청이 막히지 않게)` }); } catch { /* 진단만 */ }
+    return onLate();
   }
   async function finalRequest(messages, type) {
     const j = fitJob; if (!j || (type && type !== "model")) return messages;
-    fitJob = null; try { return sent(keepFinal(await endSafe(await runFit(j, messages)))); } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); try { self.onTailError?.(e); } catch { /* 알림만 실패 */ } return endSafe(messages).catch(() => messages); }
+    fitJob = null; try { return await bounded((async () => sent(keepFinal(await endSafe(await runFit(j, messages)))))(), () => { pendingRaw = null; return messages; }); } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); try { self.onTailError?.(e); } catch { /* 알림만 실패 */ } return endSafe(messages).catch(() => messages); }
   }
   // 12-14 모듈이 메인 모델을 직접 부른 요청을 가린다(engine/maincall.js). 채팅마다 마지막 본 요청의 머리만 메모리에 둔다
   const gate = createMainGate();

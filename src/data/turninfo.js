@@ -153,7 +153,7 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
     let n = 0, checking = false;
     ui.tick = setInterval(() => { if (rec.done || !callShow) return stopTick(); if (now() - rec.startAt > TICK_MAX) { stopTick(); chipRemove(); return; }
       // 12-18 신고 #160·#272: 429 등으로 요청이 실패하면 리스가 완료를 알리지 않아 '추론 중'이 5분 동안 세졌다 → 추론 중엔 4초마다 요청 기록을 보고, 이번 요청의 마지막 기록이 오류면 멈춘다
-      if (++n % 6 === 0 && !rec.firstAt && !rec.aux && !checking) { checking = true; failedOf(rec).then((st) => { if (st && !rec.firstAt && !rec.done && ui.tick) { stopTick(); chipSet(`${rec.aux ? "보조" : "메인"} · ${rec.model || "모델"} · 실패(HTTP ${st}) ${fmtSec(now() - rec.startAt)}`, ""); clearTimeout(ui.hide); ui.hide = setTimeout(chipRemove, 15e3); } }).finally(() => { checking = false; }); }
+      if ((++n % 6 === 0 && n <= 18 || n % 60 === 0) && !rec.firstAt && !rec.aux && !checking) {   /* 12-19 OOM: 요청 기록 사본(PDF 본문 포함)을 생각하는 내내 몇 초마다 받았다 → 처음 세 번만 촘촘히, 그 뒤엔 드물게 */  checking = true; failedOf(rec).then((st) => { if (st && !rec.firstAt && !rec.done && ui.tick) { stopTick(); chipSet(`${rec.aux ? "보조" : "메인"} · ${rec.model || "모델"} · 실패(HTTP ${st}) ${fmtSec(now() - rec.startAt)}`, ""); clearTimeout(ui.hide); ui.hide = setTimeout(chipRemove, 15e3); } }).finally(() => { checking = false; }); }
       if (drawing) return; drawing = true; chipSet(label()).finally(() => { drawing = false; }); }, 700);
   }
   function chipDone(rec) {

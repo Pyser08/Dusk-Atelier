@@ -266,12 +266,13 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   }
   async function pdfDecide(st, pdf, chat = null) {
     if (!pdf) return null;
-    // 12-18 사용자 결정: PDF 모드를 켰으면 모델·연결·지난 실패와 상관없이 늘 PDF로 보낸다(예전엔 아래 조건 하나라도 걸리면 글로 보내 '안 보내지는' 경우가 있었다)
-    if (pdfForce0()) return "";
     // 12-09 신고 #131: 이 채팅 마지막 응답을 만든 모델(리스가 메시지에 적음). 플러그인 프로바이더면 PDF를 붙이지 않는다 — 유미는 image/video 아닌 첨부를 버려
     // 대화 기록이 통째로 빠진 채(안내 + 마지막 말만) 갔고, 모델이 맥락 없이 엉뚱한 이야기를 이어 갔다
+    // 12-19 '다른 봇 정보를 읽는다'(PDF 끄면 정상) 신고: 12-18 '늘 PDF' 뒤로 이 막음까지 꺼져 #131이 돌아왔다 → 첨부를 버리는 연결임을 아는 경우만은 늘 PDF 모드에서도 막는다
     const gm = msgModelOf(chat);
     if (gm?.plugin) return `플러그인 프로바이더(${gm.raw.replace(/^pluginmodel:::/i, "").slice(0, 60)})로 보내는 채팅이라 Dusk가 PDF를 붙이지 않아요. 프로바이더의 PDF 설정을 켜 주세요`;
+    // 12-18 사용자 결정: PDF 모드를 켰으면 모델·연결·지난 실패와 상관없이 늘 PDF로 보낸다(예전엔 아래 조건 하나라도 걸리면 글로 보내 '안 보내지는' 경우가 있었다)
+    if (pdfForce0()) { const r = await readRoute(); if (r.plugin) return "플러그인 프로바이더(유미 등)로 보내는 중이라 Dusk가 PDF를 붙이지 않아요. 프로바이더의 PDF 설정을 켜 주세요"; if (!gm && r.provider) return "프로바이더 플러그인이 켜져 있어, 첫 응답으로 연결을 확인하기 전엔 PDF를 붙이지 않아요"; return ""; }
     if (st.pdfBlocked && now() - (st.pdfBlockedAt ?? 0) >= PDF_BLOCK_TTL) { st.pdfBlocked = false; st.pdfFail = 0; }
     if (st.pdfBlocked) return st.pdfBlockWhy || "앞 요청에서 PDF가 통하지 않아 이 채팅은 잠시 글로 보내요";
     const r = await readRoute();
@@ -425,7 +426,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   const staged = [];
   function noteStages(key, s) {
     const st = chats.get(key); if (!st?.sentAt) return; const l = (st.stages ??= []); if (l.at(-1)?.at === st.sentAt) l.pop(); l.push({ at: st.sentAt, s }); while (l.length > 3) l.shift();
-    const i = staged.indexOf(key); if (i >= 0) staged.splice(i, 1); staged.push(key); while (staged.length > 3) { const old = chats.get(staged.shift()); if (old) old.stages = []; }
+    const i = staged.indexOf(key); if (i >= 0) staged.splice(i, 1); staged.push(key); while (staged.length > 2) { const old = chats.get(staged.shift()); if (old) old.stages = []; }   // 12-19 OOM: 단계마다 채팅 통째 사본을 붙잡아 3채팅×3턴이 쌓였다 → 2채팅
   }
   const handOver = () => new Map([...chats].filter(([, st]) => st.guard).map(([k, st]) => [k, st.guard]));
   const takeOver = (m) => { handed = new Map([...(m instanceof Map ? m : [])].filter(([, g]) => g?.last instanceof Map && g.held instanceof Set)); };

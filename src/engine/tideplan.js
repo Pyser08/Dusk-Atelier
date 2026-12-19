@@ -7,6 +7,7 @@ import { applyUpdatePlan, assetContentId, fingerprintCard, isFingerprintV1, isLu
 import { greetingRemap } from '../tide/characterUpdateGreetings.ts';
 import { wordDiff } from '../tide/characterMerge/wordDiff.ts';
 import { mergeKeepMine } from './textmerge.js';
+import { isWrapped, plainContent, nativeContent, ruleOf, ridOf } from './lorerules.js';
 
 export { fingerprintCard, isFingerprintV1, summarizeCharacterUpdate, wordDiff };
 
@@ -214,7 +215,10 @@ const sj = (v) => JSON.stringify(v ?? null);
 export function canMerge(it) {
   return !!it && it.unit === "lore" && !String(it.id).startsWith("order:") && typeof it.current?.content === "string" && typeof it.incoming?.content === "string" && it.current.content !== it.incoming.content;
 }
-export const mergedLore = (it) => (canMerge(it) ? mergeKeepMine(it.current.content, it.incoming.content) : null);
+// 12-19 로어북 이름 겹침 막기 신고: 내 쪽 글은 Dusk 문(@@activate·{{#if}})으로 감싸여 있고 새 버전은 맨글이라, 합치면 작성자가 끝에 더한 줄이
+//   Dusk 닫힘 옆이라 조용히 빠지고(건너뜀) 결과가 확장 정보 없는 새 항목에 들어갔다 → 문을 벗긴 본문끼리 합치고, 내 항목에 Dusk 규칙이 있으면 다시 감싼다
+const mergeText = (cur, inc) => mergeKeepMine(isWrapped(cur) ? plainContent(cur) : cur, isWrapped(inc) ? plainContent(inc) : inc);
+export const mergedLore = (it) => (canMerge(it) ? mergeText(it.current.content, it.incoming.content) : null);
 export function applyMerges(fields, plan, choices) {
   const list = fields?.globalLore;
   if (!Array.isArray(list) || !choices) return { merged: 0, added: 0 };
@@ -223,9 +227,11 @@ export function applyMerges(fields, plan, choices) {
     if (choices.get(it.id) !== "merge" || !canMerge(it)) continue;
     const at = list.findIndex((e) => sj(e) === sj(it.incoming));
     if (at < 0) continue;
-    const r = mergeKeepMine(it.current.content, it.incoming.content);
+    const r = mergeText(it.current.content, it.incoming.content);
     if (!r.ok) continue;
-    list[at] = { ...list[at], content: r.text };
+    const rule = ruleOf(it.current), rid = ridOf(it.current), ext = it.current?.extentions ?? {};
+    if (rule && rid) list[at] = { ...list[at], content: nativeContent(r.text, rule, rid), extentions: { ...(list[at].extentions ?? {}), da_rid: ext.da_rid, da_rule: ext.da_rule, ...(ext.da_easy ? { da_easy: { ...ext.da_easy, orig: { content: r.text } } } : {}) } };
+    else list[at] = { ...list[at], content: r.text };
     merged++; added += r.added;
   }
   return { merged, added };
