@@ -130,7 +130,7 @@ test("프로바이더 경로: 최종 메시지를 그대로 넘기고 출력 제
   await r.advance(4 * MIN);
   const run = runs(r.calls)[0].run; assert.deepEqual(run.messages, fin); assert.equal(run.allowPlugins, true);
   const posts = r.calls.filter((x) => x.channel).map((x) => x.channel);
-  assert.deepEqual(posts.map((p) => p[0]).sort(), ["*", "maru-provider-hub", "provider-manager"], "자기 자신은 빼고");
+  assert.deepEqual(posts.map((p) => p[0]).sort(), ["*", "Cupcake_Provider_Manager", "maru-provider-hub", "provider-manager"], "자기 자신은 빼고");
   assert.ok(posts.every((p) => p[1] === "dusk-keepalive" && p[2].type === "ping" && p[2].maxTokens === 10));
   assert.equal(r.ka.status().last.verdict, "hit"); assert.equal(r.ka.status().route, "plugin");
   r.ka.retire(); globalThis.__duskProviderUsage = [];

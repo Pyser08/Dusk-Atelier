@@ -1,5 +1,5 @@
 // 프로바이더 사용량 훅 받기(12-14). 리스는 양쪽 헤더가 서로를 허락한 플러그인의 메시지만 전달하고 보낸 이름(sender)을 붙여 준다. 허용 목록 밖이면 버린다
-import { USAGE_CHANNEL, IPC_PLUGINS, cleanUsage, noteUsage, PM_NAME, SELF_NAME, usageFromPm } from "../engine/providerusage.js";
+import { USAGE_CHANNEL, IPC_PLUGINS, cleanUsage, noteUsage, PM_NAME, SELF_NAME, usageFromPm, CPM_NAME, usageFromCpm } from "../engine/providerusage.js";
 export async function startProviderHook(api, { allow = IPC_PLUGINS, log = () => {} } = {}) {
   if (typeof api?.addPluginChannelListener !== "function") return false;   // 채널이 없는 예전 리스
   const told = new Set();
@@ -49,4 +49,42 @@ export async function startPmHook(api, { log = () => {}, tries = 5, gapMs = 2000
   try { api.onUnload?.(() => api.postPluginChannelMessage(PM_NAME, HOOK_EVT, pmEnvelope("event", "hooks/unregister", { all: true }, inst)).catch?.(() => {})); } catch { /* 없음 */ }
   globalThis.__duskPmHook = state;
   return state;
+}
+
+// ── 12-19 컵케이크 프로바이더 매니저(CPM) 요청 정보 알림 ──
+// CPM 규격(github.com/ruyari-cupcake/cupcake-provider-manager-ipc): cpm:metadata-subscribe로 구독하면, 사용자가 CPM 글로벌 탭 '플러그인 요청 정보 공유'를 켰을 때
+// 요청이 끝날 때마다 cpm:request-metadata(모델·토큰·비용·시간만, 글 없음)를 보내 준다. CPM이 늦게 뜨면 요청이 사라지니 첫 답까지 3초마다, 그 뒤엔 CPM을 다시 불러와 구독이 풀려도 이어지게 1분마다 다시 신청한다.
+// 보낸 이는 리스가 붙인 info.sender로만 가린다. 끌 때 구독 해제. 요청·응답은 바꾸지 않는다
+export const CPM_CH = { SUB: "cpm:metadata-subscribe", SUB_RES: "cpm:metadata-subscribe-response", UNSUB: "cpm:metadata-unsubscribe", EVENT: "cpm:request-metadata" };
+export async function startCpmHook(api, { log = () => {}, retryMs = 3000, everyMs = 60000, maxTries = 20, timers = globalThis } = {}) {
+  if (typeof api?.addPluginChannelListener !== "function" || typeof api?.postPluginChannelMessage !== "function") return { ok: false, why: "no-channel" };
+  const state = (globalThis.__duskCpmHook = { ok: false, enabled: false, why: "no-answer" });
+  let n = 0, tries = 0, timer = null, stopped = false, said = false, saidOn = null;
+  const fromCpm = (info) => info?.sender === CPM_NAME;
+  await api.addPluginChannelListener(CPM_CH.SUB_RES, (data, info) => {
+    try {
+      if (!fromCpm(info) || !data || data.ok !== true) return;
+      const first = !state.ok; state.ok = true; state.enabled = data.enabled === true; state.why = "";
+      if (first && !stopped) { timers.clearTimeout(timer); timer = timers.setTimeout(loop, everyMs); }   // 첫 답이 오면 3초 재시도 대신 1분 뒤로
+      if (saidOn !== state.enabled) { saidOn = state.enabled; log(state.enabled ? "컵케이크 프로바이더 매니저에 구독했어요 — 요청이 끝날 때마다 실제 캐시 토큰을 받아요" : "컵케이크 프로바이더 매니저에 구독했지만 알림이 꺼져 있어요 — CPM 글로벌 탭 ‘플러그인 요청 정보 공유’를 켜 주세요"); }
+    } catch { /* 무시 */ }
+  });
+  await api.addPluginChannelListener(CPM_CH.EVENT, (data, info) => {
+    try {
+      if (!fromCpm(info)) return;
+      const u = usageFromCpm(data); if (u) noteUsage(u);
+      if (state.ok) state.enabled = true;   // 알림이 왔으면 켜진 것
+      if (!said && (u || data?.kind === "main")) { said = true; log(u ? "컵케이크 프로바이더 매니저에서 사용량을 받고 있어요" : "컵케이크 프로바이더 매니저가 보낸 요청 정보 모양이 예상과 달라 쓰지 않았어요"); }
+    } catch (e) { log("컵케이크 사용량 받기 실패", e?.message ?? e); }
+  });
+  const loop = () => {
+    if (stopped) return;
+    if (!state.ok && ++tries > maxTries) { log("컵케이크 프로바이더 매니저가 답하지 않아 구독을 그만뒀어요(없거나 꺼져 있음)"); return; }   // CPM이 없으면 1분쯤 뒤 조용히 끝
+    Promise.resolve().then(() => api.postPluginChannelMessage(CPM_NAME, CPM_CH.SUB, { _reqId: `dusk-sub-${Date.now().toString(36)}-${++n}` })).catch(() => {});
+    timer = timers.setTimeout(loop, state.ok ? everyMs : retryMs);
+  };
+  loop();
+  const stop = () => { if (stopped) return; stopped = true; timers.clearTimeout(timer); Promise.resolve().then(() => api.postPluginChannelMessage(CPM_NAME, CPM_CH.UNSUB, {})).catch(() => {}); };
+  try { api.onUnload?.(stop); } catch { /* 없음 */ }
+  return { state, stop };
 }
