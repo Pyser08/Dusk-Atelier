@@ -83,9 +83,11 @@ export function xifyCss(css) {
 // 2.2.30: 리스는 x- 로 시작하는 속성만 setAttribute를 허락한다(다른 건 예외) → 실패해도 넘어간다
 const attr = async (el, n, v) => { try { await el.setAttribute(n, v); } catch { /* 막힌 속성 */ } };
 // cardOf(pid) → 상태창 안쪽 HTML(없으면 ""). ensureDoc() → 리스 화면 문서(권한 없으면 null)
-const HK = ":not([data-hk]):not([x-dusk-hk])";
-const ANY_NAME = `[data-pid]${HK}, [class*="dusk-pid-"]${HK}`;
+// 12-19 신고 #290-2: 짧은 시간에 Dusk가 다시 켜지면 앞 Dusk가 이름에 남긴 표시(x-dusk-hk, 지우는 곳 없음)를 '이미 단 이름'으로 보고 건너뛰어
+//   클릭이 하나도 안 달리고(total 0) 펼침으로 바뀌었다. 앞 Dusk의 클릭은 꺼진 iframe에 묶여 눌러도 반응이 없다 → 켜질 때마다 다른 앞글자를 쓰고 이번 앞글자만 '단 것'으로 본다
+const hkOf = (inst) => `:not([data-hk^="${inst}"]):not([x-dusk-hk^="${inst}"])`;
 export function createCardOverlay({ ensureDoc, cardOf, pids = () => [], log = () => {}, onFail = () => {}, busy = () => false }) {
+  const INST = `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}_`, HK = hkOf(INST), ANY_NAME = `[data-pid]${HK}, [class*="dusk-pid-"]${HK}`;
   let open = null, hooking = false, timers = [], keyHooked = false, keyOff = null, loop = null, gap = 2500, total = 0, seq = 0;
   let openOffs = [];
   // 신고 #31: 닫을 때 창의 리스너를 떼고, 혹시 남은 창([x-dusk="card-ov"])도 모두 지운다
@@ -161,12 +163,12 @@ export function createCardOverlay({ ensureDoc, cardOf, pids = () => [], log = ()
       for (const pid of pids()) {
         const safe = pidKey(pid); if (!safe) continue;
         const q = String(pid).replace(/["\\]/g, "\\$&");
-        const list = await d.querySelectorAll(`[data-pid="${q}"]:not([data-hk]):not([x-dusk-hk]), .dusk-pid-${safe}:not([data-hk]):not([x-dusk-hk]), .x-risu-dusk-pid-${safe}:not([data-hk]):not([x-dusk-hk])`);
+        const list = await d.querySelectorAll(`[data-pid="${q}"]${HK}, .dusk-pid-${safe}${HK}, .x-risu-dusk-pid-${safe}${HK}`);
         const len = typeof list?.length === "function" ? await list.length() : list?.length ?? 0;
         for (let i = 0; i < len; i++) {
           const el = typeof list.at === "function" ? await list.at(i) : typeof list.item === "function" ? await list.item(i) : list[i]; if (!el) continue;
           // 신고 #31: 이름마다 고유 ID를 달고 떼는 함수를 기억한다. 화면에서 빠지면 sweep()이 뗀다
-          const hid = `h${++hkSeq}`;
+          const hid = `${INST}h${++hkSeq}`;
           await attr(el, "x-dusk-hk", hid); await attr(el, "data-hk", hid);
           // 11-23: 판에 따라 click이 안 오고 pointerup만 오기도 한다 → 둘 다 받고 0.5초 안 두 번은 한 번으로. 인물마다 함수 하나를 다시 쓴다
           const fire = fireOf(d, pid, safe), offs = [];

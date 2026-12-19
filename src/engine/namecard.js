@@ -126,7 +126,8 @@ export function linkNames(text, people, { max = LINK_MAX, overlay = false } = {}
   const keys = [...map.keys()].sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const re = new RegExp(`(${keys.join("|")})`, "g");
   // 건드리지 않을 구간: 태그, Dusk 상태창, <style>/<script>/<code>/<pre>, ``` 코드, `한 줄 코드`(12-11 #155), {{…}}
-  const parts = text.split(/(<span data-dusk="nm"[^>]*>[^<]*<\/span>|<details[^>]*x-dusk="pc"[\s\S]*?Dusk 캐릭터 상태창<\/span><\/span><\/details>|<details[^>]*x-dusk[\s\S]*?<\/details>|<(style|script|code|pre)\b[\s\S]*?<\/\2>|```[\s\S]*?```|`[^`\n]+`|\{\{[\s\S]*?\}\}|<[^>]+>)/i);
+  //   12-19 신고 #292: 다른 모듈이 정규식으로 바꾸는 표식([VNS|…|n=이름|…]·【이름】) 안의 이름도 감싸 길이 제한(20자)·글자 비교가 깨졌다 → 표식 안은 건너뛰고 바깥 첫 등장에 단다
+  const parts = text.split(/(<span data-dusk="nm"[^>]*>[^<]*<\/span>|\[[^\[\]\n]*\|[^\[\]\n]*\]|【[^】\n]{0,60}】|<details[^>]*x-dusk="pc"[\s\S]*?Dusk 캐릭터 상태창<\/span><\/span><\/details>|<details[^>]*x-dusk[\s\S]*?<\/details>|<(style|script|code|pre)\b[\s\S]*?<\/\2>|```[\s\S]*?```|`[^`\n]+`|\{\{[\s\S]*?\}\}|<[^>]+>)/i);
   let count = 0, out = "", foreign = 0;
   const stack = [], done = new Set();
   for (const m of text.matchAll(/<details[^>]*x-dusk="pc"[^>]*><summary[^>]*>([^<]+)<\/summary>|<span data-dusk="nm"[^>]*>([^<]+)<\/span>/g)) { const p = map.get((m[1] ?? m[2]).trim()); if (p) done.add(p); }   // 이미 단 상태창(두 번 처리해도 같게)
