@@ -78,12 +78,16 @@ const LEGACY_LIB_FULL = ["src/ui/screens/memory/common.js", "src/ui/screens/memo
 const libs = [...new Set([...LEGACY_LIB, ...LEGACY_LIB_FULL, ...usedLib, ...[...coreSet].filter((f) => /^src\//.test(f) && /\.(js|ts)$/.test(f) && !/^src\/(main\.js|addonlib\.gen\.js)$/.test(f))])].sort();
 const libCode = `// 자동 생성(node tools/build-addons.mjs) — 고치지 마세요. 애드온이 쓰는 코어 모듈을 이름으로 넘겨 준다.\n${libs.map((f, i) => `import * as m${i} from ${JSON.stringify("./" + f.replace(/^src\//, ""))};`).join("\n")}\nexport const LIB = {\n${libs.map((f, i) => `  ${JSON.stringify(f)}: m${i}`).join(",\n")}\n};\n`;
 const json = JSON.stringify(out, null, 2) + "\n", mf = path.join(root, "addons/addons.json");
+// 12-20 애드온 시험판 목록(개발자 설정 '애드온 시험판 받기'): 같은 빌드를 리뉴얼 브랜치 주소로. 배포 목록(addons.json)은 그대로
+const TEST_BRANCH = process.env.TEST_BRANCH || "feat/ui-renewal";
+const testJson = JSON.stringify({ ...out, addons: out.addons.map((a) => ({ ...a, url: a.url.replace(`/${branch}/addons/dist/`, `/${TEST_BRANCH}/addons/dist/`) })) }, null, 2) + "\n", tf = path.join(root, "addons/test.json");
 if (check) {
-  same &&= fs.existsSync(mf) && fs.readFileSync(mf, "utf8") === json && fs.existsSync(LIB_FILE) && fs.readFileSync(LIB_FILE, "utf8") === libCode;
+  same &&= fs.existsSync(mf) && fs.readFileSync(mf, "utf8") === json && fs.existsSync(tf) && fs.readFileSync(tf, "utf8") === testJson && fs.existsSync(LIB_FILE) && fs.readFileSync(LIB_FILE, "utf8") === libCode;
   console.log(same ? "애드온 동일함" : "애드온 다름 — node tools/build-addons.mjs 후 npm run build");
   process.exit(same ? 0 : 1);
 }
 const libChanged = !fs.existsSync(LIB_FILE) || fs.readFileSync(LIB_FILE, "utf8") !== libCode;
 fs.writeFileSync(mf, json);
+fs.writeFileSync(tf, testJson);
 fs.writeFileSync(LIB_FILE, libCode);
 if (libChanged) console.log(`코어가 넘겨 줄 모듈이 바뀌었어요(${libs.length}개) → npm run build로 코어도 다시 빌드하고, 새 모듈을 쓰는 애드온의 minCore를 올려 주세요.`);

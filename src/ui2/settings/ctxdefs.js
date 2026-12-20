@@ -14,6 +14,7 @@ import { openMenuOrder } from '../../ui/screens/menuorder.js';
 import { watchDefaults } from '../../ui/watch.js';
 import { fpsOn, toggleFps } from '../../ui/fpsmeter.js';
 import { pushHist } from '../../engine/settingsutil.js';
+import { ADDON_URL_KEY, ADDON_TEST_URL } from '../../data/addons.js';
 import { USES, FIXED, RISU_SLOTS, loadUses, saveUse } from '../../data/modeluse.js';
 import { cacheData, CACHE_TEXT } from '../../ui/screens/memory/cachedata.js';
 import { getCfg, saveCfg } from '../../data/modelhub.js';
@@ -218,6 +219,11 @@ function toolDefs(ctx) {
     o("app.tour", "도움말", "처음 둘러보기", "버튼을 하나씩 짚어 드려요", () => import('../../ui/tour.js').then((m) => m.openTour(ctx))),
     o("app.whatsnew", "도움말", "새로 바뀐 점", "", () => import('../../ui/whatsnew.js').then((m) => m.openChangelog(ctx, m.CHANGELOG.slice(0, 4), "변경 기록")), { value: () => `v${ctx.version ?? ""}` }),
     { ...o("mem.prompts", "도구", "기억·인물 위키 프롬프트", "기억·인물 위키를 쓸 때 덧붙는 프롬프트(Jev·추가 프롬프트)", () => ctx.go("settings", "prompts")), group: "memory" },
+    ctx.prefs?.ui?.devMode ? { id: "app.addonTest", group: "app", sub: "고급", type: "switch", title: "애드온 시험판 받기", desc: "리뉴얼 브랜치에서 빌드한 애드온을 받아요(새 화면 확인용). 끄면 배포판으로 되돌아가요.",
+      load: async () => { try { return (await ctx.api.pluginStorage.getItem(ADDON_URL_KEY)) === ADDON_TEST_URL; } catch { return false; } },
+      save: async (v) => { if (v) await ctx.api.pluginStorage.setItem(ADDON_URL_KEY, ADDON_TEST_URL); else await ctx.api.pluginStorage.removeItem?.(ADDON_URL_KEY) ?? ctx.api.pluginStorage.setItem(ADDON_URL_KEY, "");
+        const r = await ctx.addons?.check?.({ force: true, fresh: true }); const n = r?.updates?.length ?? 0;
+        return r?.error ? `목록을 받지 못했어요: ${r.error}` : `${v ? "시험판" : "배포판"} 애드온 ${n}개를 받았어요.${n ? " 훅을 쓰는 애드온은 리스를 새로 고치면 바뀌어요." : ""}`; } } : null,
     o("app.about", "도움말", "정보 · 라이선스", "버전·AGPL-3.0·소스 위치", () => import('../../ui/screens/about.js').then((m) => m.openAbout(ctx))),
   ].filter(Boolean);
 }
