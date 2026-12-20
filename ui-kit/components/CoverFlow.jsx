@@ -11,7 +11,12 @@ import { calm } from "../motion.js";
 // lite(12-20 폰): 3D는 그대로 두되, 미는 동안엔 카드에 아무것도 쓰지 않고(가운데가 몇 번째인지만 읽음) 멈췄을 때 한 번만 기울기를 정한다.
 //   카드는 transform·opacity만 CSS 전환으로 움직여 화면 합성(GPU)만 일한다. 반사·빛자리는 없음.
 // 움직임 줄이기(OS 설정)면 기울지 않고 평평하게.
+// 폰 3D(12-20 2차): 브라우저가 스크롤에 맞춰 카드 기울기를 직접 돌리는 '스크롤 연동 애니메이션'(animation-timeline: view)을 쓴다.
+//   매 프레임 자바스크립트가 끼지 않고 GPU 합성만 일한다(안드로이드 크롬 115+). 안 되는 브라우저는 위의 '멈추면 한 번' 방식.
+//   카드 안쪽은 둥근 모서리로 자르지 않는다(3D로 기운 카드를 둥글게 자르면 폰이 따로 가림판을 만들어 무겁다).
+const SD = typeof CSS !== "undefined" && !!CSS.supports?.("animation-timeline: view()");
 export function CoverFlow({ items, label = "바로가기", start = 0, className, lite = false, ...p }) {
+  const sd = lite && SD;
   const track = useRef(null);
   const [cur, setCur] = useState(start);
   const curRef = useRef(start);
@@ -31,7 +36,7 @@ export function CoverFlow({ items, label = "바로가기", start = 0, className,
       kids.forEach((el, i) => {
         const d = ds[i], a = Math.max(-1, Math.min(1, d));
         if (Math.abs(d) < bestD) { bestD = Math.abs(d); best = i; }
-        if (!write) return;
+        if (!write || sd) return;   // 스크롤 연동이면 기울기는 CSS가 한다
         el.style.setProperty("--ry", flat ? "0deg" : `${-a * 48}deg`);
         el.style.setProperty("--tz", flat ? "0px" : `${-Math.abs(a) * 120}px`);
         el.style.setProperty("--sc", flat ? "1" : `${1 - Math.min(Math.abs(d), 2) * 0.06}`);
@@ -44,34 +49,34 @@ export function CoverFlow({ items, label = "바로가기", start = 0, className,
     // lite: 미는 동안은 읽기만, 멈추면(scrollend, 없으면 마지막 움직임 120ms 뒤) 한 번 쓰기
     const on = () => {
       if (!raf) raf = requestAnimationFrame(() => paint(!lite));
-      if (lite) { clearTimeout(settle); settle = setTimeout(done, 120); }
+      if (lite && !sd) { clearTimeout(settle); settle = setTimeout(done, 120); }
     };
     const fits = t.clientWidth >= items.length * (t.children[0]?.offsetWidth ?? 192) * 0.85;   // 다 들어가면 가운데부터
     const first = fits ? Math.floor((items.length - 1) / 2) : Math.min(start, items.length - 1);
     curRef.current = first; setCur(first);
     go(first, false); paint(true);
     t.addEventListener("scroll", on, { passive: true });
-    if (lite) t.addEventListener("scrollend", done);
+    if (lite && !sd) t.addEventListener("scrollend", done);
     const ro = new ResizeObserver(() => { go(curRef.current, false); done(); }); ro.observe(t);
     return () => { t.removeEventListener("scroll", on); t.removeEventListener("scrollend", done); ro.disconnect(); cancelAnimationFrame(raf); clearTimeout(settle); };
-  }, [items.length, lite]);   // eslint-disable-line
+  }, [items.length, lite, sd]);   // eslint-disable-line
   const key = (e) => {
     if (e.key === "ArrowRight") { e.preventDefault(); go(Math.min(items.length - 1, curRef.current + 1)); }
     if (e.key === "ArrowLeft") { e.preventDefault(); go(Math.max(0, curRef.current - 1)); }
   };
   return (
-    <section {...p} aria-label={label} aria-roledescription="커버 플로우" onKeyDown={key} className={cn("@container relative [perspective:1100px]", className)}>
+    <section {...p} aria-label={label} aria-roledescription="커버 플로우" onKeyDown={key} className={cn("@container relative", !lite && "[perspective:1100px]", className)}>
       <div ref={track} className={cn("flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain px-[calc(50%-80px)] @md:px-[calc(50%-96px)] pt-3 pb-12 @md:pt-4 @md:pb-16 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", "[perspective:900px] [transform-style:preserve-3d]")}>
         {items.map((it, i) => (
           <button key={it.id ?? i} type="button" id={it.id} aria-current={i === cur ? "true" : undefined}
             onClick={() => (i === cur ? it.onClick?.() : go(i))}
             className={cn("dk-cover group relative -mx-3 w-40 @md:-mx-4 @md:w-48 shrink-0 snap-center first:ml-0 last:mr-0 outline-none [transform:translateZ(var(--tz,0))_rotateY(var(--ry,0))_scale(var(--sc,1))]",
-              lite && "[will-change:transform] transition-transform duration-[460ms] [transition-timing-function:var(--ease-pop)]")}>
-            <span className={cn("relative flex aspect-[4/5] flex-col justify-between overflow-hidden rounded-xl border border-line bg-surface p-4 text-left transition-colors", lite ? "dk-cover-lite" : "dk-spot shadow-pop",
+              sd ? "dk-cf-sd" : lite && "[will-change:transform] transition-transform duration-[460ms] [transition-timing-function:var(--ease-pop)]")}>
+            <span className={cn("relative flex aspect-[4/5] flex-col justify-between rounded-xl border border-line bg-surface p-4 text-left", lite ? "dk-cover-lite" : "dk-spot shadow-pop overflow-hidden transition-colors",
               i === cur && "border-faint/40 group-focus-visible:ring-2 group-focus-visible:ring-accent")}>
               <span className={cn("grid size-10 place-items-center rounded-lg bg-raised ring-1 ring-inset ring-line transition-colors duration-300 @md:size-12 [&_svg]:size-5 @md:[&_svg]:size-6", i === cur ? "text-accent" : "text-sub")}>{it.icon}</span>
               <span className="flex flex-col gap-1"><b className="text-base font-bold leading-tight">{it.title}</b><span className="line-clamp-3 text-xs text-sub">{it.desc}</span></span>
-              <span aria-hidden="true" className={cn("pointer-events-none absolute inset-0 rounded-[inherit] bg-bg opacity-[var(--dim,0)]", lite && "transition-opacity duration-[460ms]")} />
+              <span aria-hidden="true" className={cn("pointer-events-none absolute inset-0 rounded-[inherit] bg-bg opacity-[var(--dim,0)]", sd ? "dk-cf-dim" : lite && "transition-opacity duration-[460ms]")} />
             </span>
           </button>
         ))}

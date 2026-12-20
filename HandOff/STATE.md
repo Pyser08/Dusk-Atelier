@@ -35,6 +35,7 @@
 - 12-20 main(v2.4.73)을 이 브랜치로 합침(사용자 허락). 충돌: 설명 문구는 리뉴얼 쪽, 버전·minCore·새 코드는 main 쪽(addons.src.json은 칸별로), gemtail은 main의 stuckLearn 줄 + 새 로그 문구. 만든 파일(dist·addonlib·번들·source-map)은 다시 빌드. **build-addons가 '코어가 넘겨 줄 모듈이 바뀌었다'고 함 → 배포할 때 새 모듈을 쓰는 애드온 minCore 확인.**
 - 12-20 새 홈 폰 버벅임 3차: 좁은 창(<640)이거나 손가락 화면(hover:none)이면 Home 틀에 data-lite. 커버 플로우는 flat(3D·깊이·어둡게·반사 없음, 밀 때 읽기만), 테두리 빛(BorderBeam) 안 그림, tokens.css [data-lite]로 번지는 그림자·dk-depth·빛자리 ::before/::after·맥박·위쪽 빛 끔. 앞선 글래스 화면(뒤 블러)은 꾸미기 개편으로 이미 꺼짐. 실기기 확인 필요.
   - 12-20 사용자: 부드러워졌지만 시그니처가 없다 → 가볍게 되살림. CoverFlow lite = 3D 그대로, 미는 동안 읽기만·멈추면(scrollend/120ms) 한 번 기울기 쓰고 transform·opacity CSS 전환(460ms). 테두리 빛은 BorderGlow(conic 원판을 rotate로만 돌림, 테두리는 멈춘 mask, 화면 밖·스크롤 중 멈춤). 맥박 점 되살림(scale·opacity). Home이 스크롤 중 data-scrolling을 잠깐 붙여 빛·맥박 멈춤. 평평한 모습은 OS '움직임 줄이기'일 때만.
+  - 12-20 사용자(안드로이드): 버벅임은 3D였다 → 폰 3D를 스크롤 연동 애니메이션으로(animation-timeline: view(inline), tokens.css dk-cf-tilt·dk-cf-dim, 22%·78%에서 끝까지 기움). JS는 가운데 번호만 읽음. 지원 안 하면 '멈추면 한 번'. 폰 카드 안쪽 overflow-hidden(3D+둥근 자르기 = 가림판) 뺌, 바깥 perspective 한 겹 뺌. 실기기 확인 필요.
 - 12-20 설정 1단계(틀): defs.js GROUPS 7묶음(이야기 연출·채팅에 보이는 것·캐시·비용·AI 모델·장기 기억·이야기 장치·화면·앱), 예전 4묶음은 장기 기억 안 sub(작은 제목). 묶음마다 soon=[이름, 지금 자리, 열 탭] — '아직 옛 자리' 목록·찾기에 나오고 누르면 그 화면으로. 폰(화면 너비<640)은 묶음 목록→들어가기(뒤로), PC는 왼쪽 목차. 장기 기억이 꺼져도 AI 모델·장기 기억 묶음만 비고 나머지는 열림. 다음: 2단계(이야기 연출부터 진짜 칸 옮기기).
 - [ ] 2단계 계속: 위 '아직 안 옮긴 것'을 표로 옮기기 → 옛 설정과 나란히 쓰다가 바꾸기.
 - 사용자는 React 등 모름 → 쉽게 설명. 이름은 리뉴얼하면서 정하고, 자주 찾는 기능도 천천히.

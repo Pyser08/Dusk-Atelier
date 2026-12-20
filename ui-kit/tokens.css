@@ -203,6 +203,19 @@
 .dk-cover-lite { box-shadow: 0 12px 24px -16px rgb(0 0 0 / .6); }
 .dk-root[data-theme="light"] .dk-cover-lite { box-shadow: 0 12px 24px -16px rgb(0 0 0 / .22); }
 [data-lite] .dk-ping::after { will-change: scale, opacity; }
+/* 폰 3D 바로가기(12-20 2차): 스크롤 위치에 맞춰 브라우저가 직접(GPU) 기울인다. 카드가 오른쪽에서 들어올 때 0%, 가운데 50%, 왼쪽으로 나갈 때 100%.
+   한 장 거리(약 22%)부터 끝까지 기운다(자바스크립트 판과 같은 각도: 48도, 뒤로 120px, 0.94배). 안 되는 브라우저는 CoverFlow가 '멈추면 한 번'으로 */
+@keyframes dk-cf-tilt {
+  0%, 22% { transform: translateZ(-120px) rotateY(-48deg) scale(.94); }
+  50% { transform: translateZ(0) rotateY(0deg) scale(1); }
+  78%, 100% { transform: translateZ(-120px) rotateY(48deg) scale(.94); }
+}
+@keyframes dk-cf-dim { 0%, 22% { opacity: .22; } 50% { opacity: 0; } 78%, 100% { opacity: .22; } }
+@supports (animation-timeline: view()) {
+  .dk-cf-sd { animation: dk-cf-tilt linear both; animation-timeline: view(inline); }
+  .dk-cf-dim { animation: dk-cf-dim linear both; animation-timeline: view(inline); }
+}
+@media (prefers-reduced-motion: reduce) { .dk-cf-sd, .dk-cf-dim { animation: none !important; } }
 @keyframes dk-glow-spin { to { rotate: 360deg; } }
 .dk-glow-spin { animation: dk-glow-spin 6s linear infinite; will-change: rotate; }
 [data-scrolling] .dk-glow-spin, [data-scrolling] .dk-ping::after { animation-play-state: paused; }
