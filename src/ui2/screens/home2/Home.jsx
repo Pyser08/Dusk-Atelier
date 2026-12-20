@@ -8,7 +8,7 @@ import { CacheBox } from "./CacheBox.jsx";
 import { DomCard } from "./DomCard.jsx";
 import { AddonBox } from "./AddonBox.jsx";
 import { WidgetGrid } from "./WidgetGrid.jsx";
-import { Badge, Button, Card, EmptyState, NumberTicker, Skeleton, Switch, cn, useStagger, CoverFlow, BorderBeam, BorderGlow, Drawer, PullTab, Tabs, TabPanel } from "../../../../ui-kit/index.js";
+import { Badge, Button, Card, EmptyState, NumberTicker, Skeleton, Switch, cn, useStagger, CoverFlow, BorderGlow, Drawer, PullTab, Tabs, TabPanel } from "../../../../ui-kit/index.js";
 
 const TONE = { on: "ok", prep: "accent", off: "neutral", err: "bad" };
 const TONE_LABEL = { on: "사용 중", prep: "준비", off: "꺼짐", err: "멈춤" };

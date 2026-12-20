@@ -27,24 +27,8 @@ export function MagicCard({ children, className, size = 220, ...p }) {
   );
 }
 
-// 화면 밖에 있으면 멈춘다(12-19): 테두리 빛은 매 프레임 다시 그려서, 안 보이는데도 돌면 폰 스크롤이 버벅인다
-export function BorderBeam({ size = 70, duration = 5, width = 1.5, className }) {
-  const ref = useRef(null);
-  const [seen, setSeen] = useState(true);
-  useEffect(() => {
-    const el = ref.current; if (!el || typeof IntersectionObserver !== "function") return;
-    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting));
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  return (
-    <div ref={ref} aria-hidden="true" className={cn("pointer-events-none absolute inset-0 rounded-[inherit]", className)}
-      style={{ border: `${width}px solid transparent`, mask: "linear-gradient(transparent,transparent) padding-box, linear-gradient(#000,#000) border-box", maskComposite: "intersect", WebkitMask: "linear-gradient(transparent,transparent) padding-box, linear-gradient(#000,#000) border-box", WebkitMaskComposite: "source-in" }}>
-      <div className="dk-beam-dot absolute aspect-square bg-gradient-to-l from-glow-1 via-glow-2 to-transparent"
-        style={{ width: size, offsetPath: `rect(0 auto auto 0 round ${size}px)`, animation: `dk-beam ${duration}s linear infinite`, animationPlayState: seen ? "running" : "paused" }} />
-    </div>
-  );
-}
+// BorderBeam(테두리를 도는 빛)은 12-20 사용자 의견(로딩 같다)으로 BorderGlow(숨 쉬는 빛 + 가끔 스침)와 같은 모양으로 바꿨다. 이름만 남김
+export function BorderBeam({ width = 1.5, className }) { return <BorderGlow width={width} className={className} />; }
 
 // 테두리 빛(12-20 3차, 사용자: 돌아가는 빛이 '로딩 중' 같다): 돌지 않는다. 테두리 위쪽이 포인트 색으로 은은하게 숨 쉬고(밝아졌다 흐려짐),
 // 가끔 옅은 빛 한 줄기가 테두리를 따라 천천히 한 번 스친다(왕복·회전 아님 → 진행 표시처럼 안 보임). transform·opacity만 움직인다.

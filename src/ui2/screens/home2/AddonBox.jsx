@@ -3,7 +3,7 @@
 // 묶음(카테고리)별 카드 격자, 새 버전은 맨 위 '업데이트' 묶음, 모두 받기·업데이트 확인, 불러오기·만들기, 커스텀 메뉴.
 import { useEffect, useState } from "react";
 import { Download, MoreHorizontal, Package, RefreshCw, Sparkles, Trash2, Upload, Wand2 } from "lucide-react";
-import { Badge, BorderBeam, Button, NumberTicker, Skeleton, Switch, cn, toast } from "../../../../ui-kit/index.js";
+import { Badge, BorderGlow, Button, NumberTicker, Skeleton, Switch, cn, toast } from "../../../../ui-kit/index.js";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { spring } from "../../../../ui-kit/motion.js";
 import { usePortal } from "../../../../ui-kit/portal.js";
@@ -131,7 +131,7 @@ function Tile({ id, custom, name, desc, chip, chipText, chipTitle, meta, sw, on,
   return (
     <div data-addon={id} data-custom={custom ? "1" : undefined}
       className={cn("dk-glass dk-depth dk-spot relative h-full transition-opacity duration-300 flex flex-col gap-2 overflow-hidden rounded-xl border p-4", on ? "border-line" : "border-line opacity-90")}>
-      {running ? <BorderBeam size={60} duration={6} /> : null}
+      {running ? <BorderGlow width={1.5} /> : null}
       {going ? <span aria-hidden="true" className="dk-load absolute inset-x-0 top-0 h-0.5 overflow-hidden bg-accent/15"><span className="block h-full w-1/3 bg-accent" /></span> : null}
       <div className="flex items-center gap-2">{running ? <span className="dk-ping shrink-0" title="작동 중" /> : null}<b className="min-w-0 flex-1 truncate text-sm font-bold" title={name}>{name}</b>{sw}</div>
       <div className="flex flex-wrap items-center gap-1.5"><AnimatePresence mode="popLayout" initial={false}>{chipText ? <motion.span key={chipText} initial={{ opacity: 0, scale: 0.6, y: -6 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.7 }} transition={spring} className="inline-flex"><Badge tone={TONE[chip] ?? "neutral"} title={chipTitle ?? chipText}>{chipText}</Badge></motion.span> : null}</AnimatePresence>{meta ? <small className="text-xs text-faint">{meta}</small> : null}</div>
