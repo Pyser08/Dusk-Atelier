@@ -58,6 +58,17 @@ export function mountKit(host, node, { theme = "dark", vars, fill = false } = {}
     sr.__duskPress = true; bindPress(sr);   // 누르면 통(모든 버튼·탭·스위치)
     // 빛자리(.dk-spot): 마우스 자리를 CSS 값으로만 넘긴다(다시 그리기 없음)
     sr.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; const el = e.target.closest?.(".dk-spot"); if (!el) return; const r = el.getBoundingClientRect(); el.style.setProperty("--mx", `${e.clientX - r.left}px`); el.style.setProperty("--my", `${e.clientY - r.top}px`); }, { passive: true });
+    // 손가락: 누른 자리에 빛자리(테두리 빛)를 켜고, 떼면 0.35초 뒤 끈다. 스크롤로 바뀌면(pointercancel) 바로 끈다 — 미는 동안엔 칠할 일이 없다
+    let lit = null, fade = null, litT = 0;
+    const off = (el) => el?.removeAttribute("data-lit");
+    sr.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse") return; const el = e.target.closest?.(".dk-spot"); if (!el) return;
+      clearTimeout(litT); off(fade); off(lit); fade = null;
+      const r = el.getBoundingClientRect(); el.style.setProperty("--mx", `${e.clientX - r.left}px`); el.style.setProperty("--my", `${e.clientY - r.top}px`);
+      el.setAttribute("data-lit", ""); lit = el;
+    }, { passive: true });
+    sr.addEventListener("pointerup", () => { if (!lit) return; fade = lit; lit = null; litT = setTimeout(() => { off(fade); fade = null; }, 350); }, { passive: true });
+    sr.addEventListener("pointercancel", () => { clearTimeout(litT); off(lit); off(fade); lit = fade = null; }, { passive: true });
   }
   const root = createRoot(box);
   root.render(<Shell theme={theme} vars={vars} fill={fill}>{node}</Shell>);

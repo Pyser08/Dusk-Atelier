@@ -173,6 +173,8 @@
 .dk-spot::after { padding: 1px; background: radial-gradient(180px circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklab, var(--d-accent) 75%, transparent), transparent 70%);
   -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 @media (hover: hover) { .dk-spot:hover::before, .dk-spot:hover::after { opacity: 1; } }
+/* 손가락(12-20): 누른 자리에서 테두리 빛이 켜졌다가 손을 떼면 스르르 꺼진다(mount.jsx가 data-lit를 붙였다 뗌). 미는(스크롤) 순간엔 바로 꺼진다 */
+.dk-spot[data-lit]::before, .dk-spot[data-lit]::after { opacity: 1; transition-duration: 90ms; }
 /* 쓸기: 주요 버튼에 올리면 빛줄 하나가 지나간다 */
 .dk-sheen { position: relative; overflow: hidden; }
 .dk-sheen::after { content: ""; position: absolute; inset: 0; pointer-events: none; translate: -120% 0;
@@ -196,12 +198,11 @@
    번지는 그림자(blur가 큰 box-shadow), 위쪽 빛 그라데이션, 마우스 빛자리(::before/::after 겹). 모양(테두리·둥글기·색)은 그대로.
    시그니처(3D 바로가기·테두리 빛·맥박 점)는 남기되 transform·opacity·rotate만 움직여 화면 합성(GPU)만 일하게(CoverFlow lite·BorderGlow).
    스크롤하는 동안([data-scrolling], Home이 잠깐 붙임)엔 빛·맥박을 멈춘다. */
-[data-lite] .shadow-card, [data-lite] .shadow-pop, [data-lite] .dk-depth { box-shadow: none !important; }
-[data-lite] .dk-depth { background-image: none; }
-[data-lite] .dk-spot::before, [data-lite] .dk-spot::after { display: none; }
+/* 12-20 테두리 라이트도 되살림: 카드 위쪽 가는 빛줄(inset 1px)과 옅은 위쪽 광택은 그대로 두고, 크게 번지는 바닥 그림자만 작게 */
+[data-lite] .shadow-pop, [data-lite] .dk-depth { box-shadow: 0 1px 0 var(--d-hi) inset, 0 1px 2px rgb(0 0 0 / .14) !important; }
 [data-lite] .dk-cover { -webkit-box-reflect: none; }
-.dk-cover-lite { box-shadow: 0 12px 24px -16px rgb(0 0 0 / .6); }
-.dk-root[data-theme="light"] .dk-cover-lite { box-shadow: 0 12px 24px -16px rgb(0 0 0 / .22); }
+.dk-cover-lite { box-shadow: 0 1px 0 var(--d-hi) inset, 0 12px 24px -16px rgb(0 0 0 / .6); }
+.dk-root[data-theme="light"] .dk-cover-lite { box-shadow: 0 1px 0 var(--d-hi) inset, 0 12px 24px -16px rgb(0 0 0 / .22); }
 [data-lite] .dk-ping::after { will-change: scale, opacity; }
 /* 폰 3D 바로가기(12-20 2차): 스크롤 위치에 맞춰 브라우저가 직접(GPU) 기울인다. 카드가 오른쪽에서 들어올 때 0%, 가운데 50%, 왼쪽으로 나갈 때 100%.
    한 장 거리(약 22%)부터 끝까지 기운다(자바스크립트 판과 같은 각도: 48도, 뒤로 120px, 0.94배). 안 되는 브라우저는 CoverFlow가 '멈추면 한 번'으로 */
