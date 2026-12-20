@@ -8,7 +8,7 @@ import { CacheBox } from "./CacheBox.jsx";
 import { DomCard } from "./DomCard.jsx";
 import { AddonBox } from "./AddonBox.jsx";
 import { WidgetGrid } from "./WidgetGrid.jsx";
-import { Badge, Button, Card, EmptyState, NumberTicker, Skeleton, Switch, cn, useStagger, CoverFlow, BorderBeam, Drawer, PullTab, Tabs, TabPanel } from "../../../../ui-kit/index.js";
+import { Badge, Button, Card, EmptyState, NumberTicker, Skeleton, Switch, cn, useStagger, CoverFlow, BorderBeam, BorderGlow, Drawer, PullTab, Tabs, TabPanel } from "../../../../ui-kit/index.js";
 
 const TONE = { on: "ok", prep: "accent", off: "neutral", err: "bad" };
 const TONE_LABEL = { on: "사용 중", prep: "준비", off: "꺼짐", err: "멈춤" };
@@ -61,9 +61,12 @@ export function Home({ ctx, act }) {
     const ro = new ResizeObserver(read); ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  // 가벼운 모습(12-20 폰 버벅임): 좁은 창이거나 손가락 화면이면 3D 커버 플로우·테두리 빛·빛자리·큰 그림자·맥박을 끈다(data-lite, tokens.css)
+  // 가벼운 모습(12-20 폰): 좁은 창이거나 손가락 화면이면 번지는 그림자·빛자리를 끄고, 3D·테두리 빛·맥박은 화면 합성만 쓰는 판으로(data-lite, tokens.css)
   const touch = typeof matchMedia === "function" && matchMedia("(hover: none)").matches;
   const lite = narrow || touch;
+  // 스크롤하는 동안만 data-scrolling(빛·맥박 멈춤). 다시 그리지 않고 속성만 붙였다 뗀다
+  const scrollT = useRef(0);
+  const onScroll = () => { const el = frame.current; if (!el) return; if (!scrollT.current) el.setAttribute("data-scrolling", ""); clearTimeout(scrollT.current); scrollT.current = setTimeout(() => { scrollT.current = 0; el.removeAttribute("data-scrolling"); }, 160); };
   const panelOpen = (open) => setPanel((p) => ({ ...p, open }));
   const tabs = [
     { value: "qs", label: "빠른 설정", title: "빠른 설정", icon: <SlidersHorizontal />, node: <QuickSettings ctx={ctx} q={act.quick} bare /> },
@@ -75,7 +78,7 @@ export function Home({ ctx, act }) {
   useStagger(box, [!!d], { step: 30, max: 12, kf: [{ opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1 }] });   // 정보가 채워질 때 숫자·목록
 
   return (
-    <div ref={frame} data-lite={lite ? "" : undefined} className="absolute inset-0 overflow-y-auto overscroll-contain">
+    <div ref={frame} data-lite={lite ? "" : undefined} onScroll={lite ? onScroll : undefined} className="absolute inset-0 overflow-y-auto overscroll-contain">
     <div ref={box} className="@container mx-auto w-full max-w-6xl p-4 md:p-8">
       <div>
       <div className="flex min-w-0 flex-col gap-6">
@@ -97,7 +100,7 @@ export function Home({ ctx, act }) {
         <Card role="button" tabIndex={0} aria-label="장기 기억 상태" id="rb-home-status" onClick={(e) => { if (!e.target.closest("button,[role=switch]")) ctx.go("memory"); }}
           onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button,[role=switch]")) { e.preventDefault(); ctx.go("memory"); } }}
           className="dk-spot flex cursor-pointer flex-wrap items-center gap-3 p-4 hover:border-faint/40">
-          {d?.status.kind === "on" && !lite ? <BorderBeam size={90} duration={6} width={1.5} /> : null}
+          {d?.status.kind === "on" ? (lite ? <BorderGlow duration={6} width={1.5} /> : <BorderBeam size={90} duration={6} width={1.5} />) : null}
           <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-raised text-accent ring-1 ring-inset ring-line"><Brain className="size-6" /></span>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2"><b className="text-sm">장기 기억</b>{d?.status.kind === "on" ? <i className="dk-ping" aria-hidden="true" /> : null}{d ? <Badge tone={TONE[d.status.kind]}>{TONE_LABEL[d.status.kind]}</Badge> : null}</div>
@@ -127,7 +130,7 @@ export function Home({ ctx, act }) {
           ...(act.manageLive ? [{ id: "rb-home-manage", icon: <Layers />, title: "관리", desc: "캐릭터·모듈·플러그인", onClick: () => ctx.go("manage-home") }] : []),
           { id: "rb-home-work", icon: <Wrench />, title: "작업실", desc: "프로바이더·AI 봇 제작·도구", onClick: () => ctx.go("work-home") },
           { id: "rb-home-bug", icon: <Bug />, title: "버그 신고 · 기능 건의", desc: "문제나 바라는 기능을 바로 알려 주세요 · 보낼 내용은 먼저 보여 드려요", onClick: () => act.bug() },
-        ]} start={1} flat={lite} /></div> },
+        ]} start={1} lite={lite} /></div> },
         ...(d?.nums ? [{ id: "nums", name: "이 채팅 숫자", node: (
           <section aria-label="이 채팅 숫자" className="@container dk-spot dk-depth h-full overflow-hidden rounded-xl border border-line bg-line">
             <div className="grid h-full grid-cols-2 gap-px @xl:grid-cols-4 [&>*]:bg-surface">

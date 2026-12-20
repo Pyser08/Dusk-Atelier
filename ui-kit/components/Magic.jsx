@@ -46,6 +46,26 @@ export function BorderBeam({ size = 70, duration = 5, width = 1.5, className }) 
   );
 }
 
+// 가벼운 테두리 빛(12-20 폰): 포인트 색 쐐기를 한 번 그려 둔 큰 원판(conic)을 돌리기만 한다(rotate = 화면 합성만, 다시 칠하기 없음).
+// 테두리 모양은 멈춰 있는 가림(mask)이 만든다. 화면 밖이면 멈추고, 스크롤 중([data-scrolling])·움직임 줄이기면 CSS가 멈춘다.
+export function BorderGlow({ duration = 6, width = 1.5, className }) {
+  const ref = useRef(null);
+  const [seen, setSeen] = useState(true);
+  useEffect(() => {
+    const el = ref.current; if (!el || typeof IntersectionObserver !== "function") return;
+    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <div ref={ref} aria-hidden="true" className={cn("pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]", className)}
+      style={{ border: `${width}px solid transparent`, mask: "linear-gradient(transparent,transparent) padding-box, linear-gradient(#000,#000) border-box", maskComposite: "intersect", WebkitMask: "linear-gradient(transparent,transparent) padding-box, linear-gradient(#000,#000) border-box", WebkitMaskComposite: "source-in" }}>
+      <div className="dk-glow-spin absolute top-1/2 left-1/2 aspect-square w-[160%] min-w-[400px]"
+        style={{ translate: "-50% -50%", background: "conic-gradient(from 0deg, transparent 0 72%, color-mix(in oklab, var(--d-accent) 40%, transparent) 84%, var(--d-accent) 92%, transparent 97%)", animationDuration: `${duration}s`, animationPlayState: seen ? undefined : "paused" }} />
+    </div>
+  );
+}
+
 export function ShimmerButton({ children, className, ...p }) {
   return (
     <button type="button" data-slot="shimmer-button" className={cn("dk-press group relative isolate inline-flex h-12 items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-full px-6 text-base font-bold text-accent-ink outline-none focus-visible:ring-[3px] focus-visible:ring-glow-2/50 [&_svg]:size-[18px]", className)} {...p}>
