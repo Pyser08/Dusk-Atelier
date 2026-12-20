@@ -1,19 +1,41 @@
 // 설정 정의 표 (UI 리뉴얼 2단계). 칸 하나 = 줄 하나. 새 설정 화면은 이 표만 보고 그린다.
 // 지금은 장기 기억 '전체 설정'(memorystore index.settings) 칸을 옮겼다. 저장 방식·값 범위·특수 처리는 옛 화면(screens/memory/settings.js)과 똑같이.
 //  id     : 칸 이름(검색·시험용, 겹치면 안 됨)
-//  group  : 설정 6묶음 중 하나(GROUPS)   tier: "common"(자주 쓰는 것) | "more"(더 보기)
+//  group  : 설정 7묶음 중 하나(GROUPS) — 옛 묶음 이름은 sub(작은 제목)로 바뀐다   tier: "common"(자주 쓰는 것) | "more"(더 보기)
 //  type   : switch | number | select | text | action
 //  path   : settings 안 위치("inject.fromTurn"). get/set이 있으면 그걸 쓴다
 //  options: 목록, 또는 화면이 채우는 이름("aiModes"·"aiModesOrNone"·"serverPresets" — 엔진 모듈을 시험에서 안 불러오려고)
 //  def    : 기본값(되돌리기·'바뀜' 표시)   show(S): 이 조건일 때만 보임   after: "refresh"면 저장 뒤 다시 불러오기 안내
 
+// 7묶음(12-20, 배치안 '새 설정 묶음' 표). sub: 한 묶음 안의 작은 제목. soon: 아직 옛 자리에 있는 칸 — [이름, 지금 자리, 열 화면(ctx.go)]
+// 1단계는 틀만: 이미 옮긴 25칸(장기 기억 '전체 설정')만 진짜로 바뀌고, 나머지는 '아직 옛 자리' 목록에서 그 화면으로 보내 준다.
+const HOME = "홈 → 꺼내는 판", MEM = "장기 기억 → 설정", WORK = "작업실 → 설정";
 export const GROUPS = [
-  { id: "model", icon: "cpu", label: "AI 모델", desc: "분석·검열 대체·제한시간" },
-  { id: "memory", icon: "brain", label: "기억·기록", desc: "자동 기록·기록 조건" },
-  { id: "inject", icon: "layers", label: "기억 넣기", desc: "넣는 시점·위치·언어" },
-  { id: "server", icon: "cloud", label: "서버·저장소", desc: "Dusk Cellar·저장 위치" },
-  { id: "tools", icon: "wrench", label: "도구", desc: "임베딩·가져오기·변경 이력" },
+  { id: "story", icon: "sparkles", label: "이야기 연출", desc: "공정한 전개·유저 편향·출력량·로어북", soon: [
+    ["공정한 전개", HOME, "home"], ["유저 편향 없애기 (+자세히)", HOME, "home"], ["이야기 시간", HOME, "home"], ["출력량", HOME, "home"],
+    ["이미지 태그 교정·알림", HOME, "home"], ["코코아 기능 켜기", "기억 → 코코아", "cocoa"], ["리롤 때 로어북 · 이름 경계 · 로어북 로그", WORK, "settings"]] },
+  { id: "chat", icon: "message", label: "채팅에 보이는 것", desc: "주사위·상태창·플로팅 버튼·속마음", soon: [
+    ["주사위 결과 표시", HOME, "home"], ["모델 호출 표시", WORK, "settings"], ["캐릭터 상태창 · 장면 상태창", HOME, "home"],
+    ["플로팅 버튼 (페르소나 칸·크기·불투명도·자리)", HOME, "home"], ["응답 아래 로어북 버튼 · 생성 중지 막대 · 캐시 깨짐 알림", WORK, "settings"],
+    ["채팅 메뉴의 빠른 설정 · 관계도 버튼 · 순서", WORK, "settings"], ["인물 속마음 보기 (사용·감정 이미지·횟수)", HOME, "home"], ["오토 스크롤 (버튼·속도·좌우 막기)", HOME, "home"]] },
+  { id: "cache", icon: "zap", label: "캐시·비용", desc: "캐싱·⚡상자·PDF·토큰 상한", soon: [
+    ["캐싱 켜기 (+하나씩 5)", HOME, "home"], ["⚡ 상자 · 적중 이펙트", HOME, "home"], ["Gemini 3 PDF · 장기기억 PDF", HOME, "home"],
+    ["캐시 유지 (Gemini)", MEM, "memory"], ["옛 대화 자르는 한도 · 줄거리 남기기", MEM, "memory"], ["토큰 상한 4개 (인물 기억·전체 상한·입력 예산·토큰)", MEM, "memory"]] },
+  { id: "model", icon: "cpu", label: "AI 모델", desc: "분석·검열 대체·제한시간·보조 모델", soon: [
+    ["인물 위키 리스 모델 칸 · 단계별 모델 3", MEM, "memory"], ["페르소나 빌더 기본 모델", "작업실 → AI로 페르소나 만들기", "personabuilder"], ["루네 모델", WORK, "settings"]] },
+  { id: "memory", icon: "brain", label: "장기 기억", desc: "기록·기억 넣기·서버·도구", soon: [
+    ["모든 채팅에서 켜기", "홈 → 장기 기억 상태", "home"], ["OOC 상담은 기록하지 않기", MEM, "memory"], ["지난 대화 분석 4칸 · 정규식 3 · 대화에 넣기 3", MEM, "memory"],
+    ["주입 로어 · 나 위키 자동 · 바꾼 페르소나를 로어북에", MEM, "memory"], ["Jev·추가 프롬프트 창", WORK, "settings"]] },
+  { id: "devices", icon: "dice", label: "이야기 장치", desc: "목표·관계·감정·연애·성인", soon: [
+    ["세계 탭", MEM, "memory"], ["목표·전개 15칸", MEM, "memory"], ["기억할 것 7칸", MEM, "memory"], ["관계·감정 13칸 + 세부 장치 7", MEM, "memory"],
+    ["연애 범위 3칸", MEM, "memory"], ["성인: 달아오르는 속도·월경·임신 켜기·성인 장면 연출 9칸", MEM, "memory"]] },
+  { id: "app", icon: "monitor", label: "화면·앱", desc: "화면 모드·꾸미기·업데이트·개발자", soon: [
+    ["밝기·포인트 색·글자 크기", "작업실 → 플러그인 꾸미기", "look"], ["화면 모드 · 메뉴 위치 · 위젯 홈 · 바로 열기", WORK, "settings"],
+    ["더스크 스텔스 켜기", "작업실 → 더스크 스텔스", "stealth"], ["ProtLink+ 켜기 · 시작할 때 확인", "관리 → ProtLink+", "protlink"],
+    ["업데이트 설정 3칸", WORK, "settings"], ["실험 기능 · 개발자 모드", WORK, "settings"], ["개발자에게 보내기 (익명 통계·캐시 통계·깨짐 정보)", WORK, "settings"]] },
 ];
+// 예전 5묶음(AI 모델·기억·기록·기억 넣기·서버·저장소·도구) → 장기 기억 안의 작은 제목으로(AI 모델은 그대로 묶음)
+const SUBS = { memory: "기억·기록", inject: "기억 넣기", server: "서버·저장소", tools: "도구" };
 
 const at = (o, p) => p.split(".").reduce((x, k) => x?.[k], o);
 const put = (o, p, v) => { const ks = p.split("."), last = ks.pop(); let x = o; for (const k of ks) x = x[k] ??= {}; x[last] = v; };
@@ -72,6 +94,10 @@ export const DEFS = [
   { id: "tool.hypa", group: "tools", type: "action", title: "HypaPlus에서 가져오기", desc: "HypaPlus 기억을 장면·인물 기록으로 옮겨요", action: "hypa", label: "가져오기" },
   { id: "tool.history", group: "tools", type: "action", title: "설정 변경 이력", desc: "언제 무엇을 바꿨는지 보고 되돌려요", action: "history", label: "이력 보기" },
 ];
+
+for (const d of DEFS) if (SUBS[d.group]) { d.sub = SUBS[d.group]; d.group = "memory"; }
+// 묶음을 쓰려면 장기 기억 애드온이 있어야 하는지(값을 장기 기억 저장소에 둔다)
+export const NEEDS_MEMORY = new Set(["model", "memory"]);
 
 export const readDef = (d, S) => d.get ? d.get(S) : at(S, d.path);
 export function writeDef(d, s, v) {
