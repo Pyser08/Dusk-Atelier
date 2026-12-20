@@ -13,16 +13,14 @@ const HOME = "홈 → 꺼내는 판", MEM = "장기 기억 → 설정", WORK = "
 export const GROUPS = [
   { id: "story", icon: "sparkles", label: "이야기 연출", desc: "공정한 전개·유저 편향·출력량·로어북", soon: [] },
   { id: "chat", icon: "message", label: "채팅에 보이는 것", desc: "주사위·상태창·플로팅 버튼·속마음", soon: [] },
-  { id: "cache", icon: "zap", label: "캐시·비용", desc: "캐싱·⚡상자·PDF·토큰 상한", soon: [
-    ["캐싱 켜기 (+하나씩 5)", HOME, "home"], ["⚡ 상자 · 적중 이펙트", HOME, "home"], ["Gemini 3 PDF · 장기기억 PDF", HOME, "home"],
-    ["캐시 유지 (Gemini)", MEM, "memory"], ["옛 대화 자르는 한도 · 줄거리 남기기", MEM, "memory"], ["토큰 상한 4개 (인물 기억·전체 상한·입력 예산·토큰)", MEM, "memory"]] },
+  { id: "cache", icon: "zap", label: "캐시·비용", desc: "캐싱·⚡상자·PDF·캐시 유지·토큰 상한", subOrder: ["캐싱", "캐싱 · 하나씩 정하기", "PDF", "응답 아래 ⚡ 상자", "캐시 유지 (Gemini)", "옛 대화 자르기", "기억 넣기 토큰"], soon: [["자동 기록 입력 예산", MEM, "memory"]] },
   { id: "model", icon: "cpu", label: "AI 모델", desc: "분석·기본 모델·부르는 곳마다·위키 단계", soon: [] },
   { id: "memory", icon: "brain", label: "장기 기억", desc: "기록·기억 넣기·서버·도구", soon: [
-    ["모든 채팅에서 켜기", "홈 → 장기 기억 상태", "home"], ["OOC 상담은 기록하지 않기", MEM, "memory"], ["지난 대화 분석 4칸 · 정규식 3 · 대화에 넣기 3", MEM, "memory"],
-    ["주입 로어 · 나 위키 자동 · 바꾼 페르소나를 로어북에", MEM, "memory"], ["Jev·추가 프롬프트 창", WORK, "settings"]] },
+    ["모든 채팅에서 켜기", "홈 → 장기 기억 상태", "home"], ["지난 대화 분석 속도 · 정규식 3 · 대화에 넣기 3", MEM, "memory"],
+    ["주입 로어", MEM, "memory"], ["Jev·추가 프롬프트 창", WORK, "settings"]] },
   { id: "devices", icon: "dice", label: "이야기 장치", desc: "목표·관계·감정·연애·성인", soon: [
-    ["세계 탭", MEM, "memory"], ["목표·전개 15칸", MEM, "memory"], ["기억할 것 7칸", MEM, "memory"], ["관계·감정 13칸 + 세부 장치 7", MEM, "memory"],
-    ["연애 범위 3칸", MEM, "memory"], ["성인: 달아오르는 속도·월경·임신 켜기·성인 장면 연출 9칸", MEM, "memory"]] },
+    ["목표·전개 세부 칸", MEM, "memory"], ["기억할 것 7칸", MEM, "memory"], ["연애·모순 '하필 그때' 방해 · 세부 장치 7", MEM, "memory"],
+    ["연애 범위 3칸 · 마음·버릇 지침", MEM, "memory"], ["성인: 달아오르는 속도·월경·임신 켜기·성인 장면 연출 9칸", MEM, "memory"]], subOrder: ["세계", "인물", "관계·감정", "연애·모순", "몸·차림"] },
   { id: "app", icon: "monitor", label: "화면·앱", desc: "화면 모드·꾸미기·업데이트·개발자", soon: [
     ["더스크 스텔스 켜기", "작업실 → 더스크 스텔스", "stealth"], ["ProtLink+ 켜기 · 시작할 때 확인", "관리 → ProtLink+", "protlink"], ["위젯 홈 · 바로 열기", WORK, "settings"]] },
 ];
@@ -35,6 +33,43 @@ const POS = [["end", "맨 뒤 (권장)"], ["beforeLastUser", "마지막 사용�
 const opts = (list) => list.map(([value, label]) => ({ value, label }));
 
 export const DEFS = [
+  // ---- 캐시·비용 (12-20 3단계: 장기 기억 저장값 inject.* — 기억 옵션 화면과 같은 값)
+  { id: "cache.keepAlive", group: "cache", sub: "캐시 유지 (Gemini)", type: "switch", title: "캐시 유지 (Gemini)", desc: "대화가 쉬는 동안 정한 간격으로 짧은 요청을 보내 캐시가 식지 않게 해요. 매번 소액의 요금이 들고, 설정 시간이 지나거나 다른 채팅으로 옮기면 멈춰요.",
+    def: false, get: (S) => S.inject?.keepAlive?.on === true, path: "inject.keepAlive.on" },
+  { id: "cache.keepAlive.every", group: "cache", sub: "캐시 유지 (Gemini)", type: "number", title: "몇 분마다", unit: "분", min: 1, max: 55, step: 1, def: 4, get: (S) => S.inject?.keepAlive?.every ?? 4, path: "inject.keepAlive.every", clamp: (v) => Math.min(55, Math.max(1, Math.round(v))), show: (S) => S.inject?.keepAlive?.on === true },
+  { id: "cache.keepAlive.idle", group: "cache", sub: "캐시 유지 (Gemini)", type: "number", title: "쉬면 멈출 때", unit: "분", min: 5, max: 240, step: 5, def: 30, get: (S) => S.inject?.keepAlive?.idle ?? 30, path: "inject.keepAlive.idle", clamp: (v) => Math.min(240, Math.max(5, Math.round(v))), show: (S) => S.inject?.keepAlive?.on === true },
+  { id: "cache.trimLimit", group: "cache", sub: "옛 대화 자르기", type: "number", title: "옛 대화 자르는 한도", desc: "대화 기록이 이 토큰을 넘으면 정리된 옛 대화를 잘라 최근 부분만 보내요. 리스 최대 컨텍스트가 더 작으면 리스 한도를 따라요.", unit: "토큰", min: 8000, max: 2000000, step: 1000, def: 120000, get: (S) => S.inject?.trimLimit ?? 120000, path: "inject.trimLimit", clamp: (v) => Math.min(2000000, Math.max(8000, Math.round(v))) },
+  { id: "cache.trimStory", group: "cache", sub: "옛 대화 자르기", type: "switch", title: "자른 자리에 줄거리 남기기", desc: "자른 옛 대화 자리에 장면 요약을 시간순으로 넣어 줄거리를 이어 줘요.", def: true, get: (S) => S.inject?.trimStory !== false, path: "inject.trimStory" },
+  { id: "cache.targetTokens", group: "cache", sub: "기억 넣기 토큰", type: "number", title: "인물 기억", desc: "응답마다 등장인물 기억에 쓰는 양이에요. 너무 크면 비용이 늘어요.", unit: "토큰", min: 200, max: 100000, step: 100, def: 2000, get: (S) => S.inject?.targetTokens ?? 2000, path: "inject.targetTokens", clamp: (v) => Math.min(100000, Math.max(200, Math.round(v))),
+    set: (s, v) => { s.inject ??= {}; s.inject.targetTokens = v; if ((s.inject.capTokens ?? 8000) < v) s.inject.capTokens = v; } },
+  { id: "cache.capTokens", group: "cache", sub: "기억 넣기 토큰", type: "number", title: "전체 상한", desc: "부가 정보까지 합친 최대치예요. 인물 기억보다 작게 하면 인물 기억에 맞춰요.", unit: "토큰", min: 200, max: 100000, step: 100, def: 8000, get: (S) => S.inject?.capTokens ?? 8000, path: "inject.capTokens", clamp: (v) => Math.min(100000, Math.max(200, Math.round(v))),
+    set: (s, v) => { s.inject ??= {}; s.inject.capTokens = Math.max(v, s.inject.targetTokens ?? 2000); } },
+  // ---- 이야기 장치·장기 기억 나머지 (12-20 3단계, inject.* — 기억 옵션 화면과 같은 값)
+  { id: "dev.world", group: "devices", sub: "세계", type: "switch", title: "세계 탭 (장소·물건·세력·목표·소문)", desc: "응답에 나온 장소·물건·세력·인물 목표·들은 소문을 모아 장면에 맞는 것만 넣어요.", def: false, get: (S) => S.inject?.world === true, path: "inject.world" },
+  { id: "dev.ripple", group: "devices", sub: "세계", type: "switch", title: "사건의 여파", desc: "사건이 세상에 남긴 변화를 기억하고 이야기 날짜를 따라 서서히 회복시켜요.", def: true, get: (S) => S.inject?.ripple !== false, path: "inject.ripple" },
+  { id: "dev.routine", group: "devices", sub: "세계", type: "switch", title: "인물의 하루", desc: "인물이 시간대마다 하던 일을 기억해 다시 만날 때 그 모습으로 나와요.", def: true, get: (S) => S.inject?.routine !== false, path: "inject.routine" },
+  { id: "dev.arc", group: "devices", sub: "인물", type: "switch", title: "좌절과 전환점", desc: "큰 일을 겪은 인물이 성격대로 대응하거나 성향이 변해요.", def: true, get: (S) => S.inject?.arc !== false, path: "inject.arc" },
+  { id: "dev.offscreen", group: "devices", sub: "인물", type: "switch", title: "화면 밖 계획", desc: "장면에 없는 적대 인물 한 명이 뒤에서 움직이고, 흔적만 가끔 보여요.", def: true, get: (S) => S.inject?.offscreen !== false, path: "inject.offscreen" },
+  { id: "dev.behindHint", group: "devices", sub: "인물", type: "switch", title: "뒷이야기를 복선으로", desc: "장면 인물의 뒷이야기를 은근한 복선으로 써요.", def: false, get: (S) => S.inject?.behindHint === true, path: "inject.behindHint" },
+  { id: "dev.dice", group: "devices", sub: "인물", type: "switch", title: "목표 주사위", desc: "유저와 무관한 인물 행동의 성패를 주사위로 정해요.", def: true, get: (S) => S.inject?.dice !== false, path: "inject.dice" },
+  { id: "dev.human", group: "devices", sub: "관계·감정", type: "switch", title: "사람다운 기억", desc: "관계 종류·호칭·말투·둘만의 추억을 기억해요.", def: true, get: (S) => S.inject?.human !== false, path: "inject.human" },
+  { id: "dev.cool", group: "devices", sub: "관계·감정", type: "switch", title: "감정이 시간이 지나면 식어요", desc: "적대·두려움은 빨리, 애정은 천천히 누그러져요.", def: true, get: (S) => S.inject?.cool !== false, path: "inject.cool" },
+  { id: "dev.beliefs", group: "devices", sub: "관계·감정", type: "switch", title: "거짓말·오해 추적", desc: "누가 무엇을 잘못 믿는지 기억해요. 분석 모델이 약하면 틀릴 수 있어요.", def: false, get: (S) => S.inject?.beliefs === true, path: "inject.beliefs" },
+  { id: "dev.human2", group: "devices", sub: "관계·감정", type: "switch", title: "사람다움 더하기", desc: "기분·피로·약속·넘지 않는 선을 기록해 장면 인물에게 반영해요.", def: true, get: (S) => S.inject?.human2 !== false, path: "inject.human2" },
+  { id: "dev.status", group: "devices", sub: "몸·차림", type: "switch", title: "상태이상", desc: "취함·부상·감기 같은 상태를 나을 때까지 행동에 반영해요.", def: true, get: (S) => S.inject?.status !== false, path: "inject.status" },
+  { id: "dev.outfit", group: "devices", sub: "몸·차림", type: "switch", title: "옷차림·액세서리", desc: "인물이 입은 옷과 액세서리를 기록해 장면과 상태창에 써요.", def: true, get: (S) => S.inject?.outfit !== false, path: "inject.outfit" },
+  { id: "dev.race", group: "devices", sub: "몸·차림", type: "switch", title: "종족", desc: "인물의 종족을 기록해 체질·발정기·임신·성감대에 반영해요.", def: true, get: (S) => S.inject?.race !== false, path: "inject.race" },
+  { id: "dev.contra", group: "devices", sub: "연애·모순", type: "switch", title: "연애·모순 쓰기", desc: "'평소엔 안 그런데 너한테만' 같은 어긋남을 장면에 살려요. 끄면 예전 호감 지침만 써요.", def: true, get: (S) => S.inject?.contra?.on !== false, path: "inject.contra.on" },
+  { id: "dev.contra.pace", group: "devices", sub: "연애·모순", type: "select", title: "속도", desc: "한 단계에 머무는 시간만 달라져요.", options: [{ value: "slow", label: "느리게 (기본)" }, { value: "normal", label: "보통" }, { value: "fast", label: "빠르게" }], def: "slow", get: (S) => S.inject?.contra?.pace ?? "slow", path: "inject.contra.pace", show: (S) => S.inject?.contra?.on !== false },
+  { id: "dev.contra.adult", group: "devices", sub: "연애·모순", type: "switch", title: "성인 장면에도 적용", desc: "이 채팅에 성인 프로필이 있을 때만 넣어요.", def: true, get: (S) => S.inject?.contra?.adult !== false, path: "inject.contra.adult", show: (S) => S.inject?.contra?.on !== false },
+  { id: "mem.meDoc", group: "memory", sub: "기억·기록", type: "switch", title: "나 위키 문서 자동 만들기", desc: "모든 채팅의 인물 위키에 '나' 문서를 만들고 대화에서 드러난 성격·수치·감정을 기록해요.", def: false, get: (S) => S.inject?.meDoc === true, path: "inject.meDoc" },
+  { id: "mem.personaLore", group: "memory", sub: "기억·기록", type: "switch", title: "바꾼 페르소나를 로어북에", desc: "채팅 도중 페르소나를 바꾸면 이전 설명을 이 봇의 로어북 인물 항목으로 저장해요.", def: false, get: (S) => S.inject?.personaLore === true, path: "inject.personaLore" },
+  { id: "mem.forkInherit", group: "memory", sub: "기억·기록", type: "switch", title: "분기한 채팅에 기억 이어받기", desc: "채팅을 분기·복사하면 갈라지기 전까지의 기억을 이어받아요.", def: true, get: (S) => S.inject?.forkInherit !== false, path: "inject.forkInherit" },
+  { id: "mem.nameLinks", group: "memory", sub: "보이는 것", type: "switch", title: "캐릭터 상태창 (본문 이름 링크)", desc: "본문의 인물 이름을 누르면 그 인물 상태창이 떠요.", def: true, get: (S) => S.inject?.nameLinks !== false, path: "inject.nameLinks" },
+  { id: "mem.scenePanel", group: "memory", sub: "보이는 것", type: "switch", title: "장면 상태창 (응답 아래)", desc: "응답 아래에 날짜·시간·장소·날씨·등장인물 상태창을 보여 줘요.", def: true, get: (S) => S.inject?.scenePanel !== false, path: "inject.scenePanel" },
+  { id: "mem.skipOoc", group: "memory", sub: "기억·기록", type: "switch", title: "OOC 상담은 기록하지 않기", desc: "켜 두면(기본) (OOC: …)·[OOC: …]·((…)) 같은 OOC 내용은 기억과 위키에서 빼요. RP와 섞여 있으면 실제 이야기만 기록돼요.", def: true, get: (S) => S.skipOoc !== false, path: "skipOoc" },
+  { id: "mem.backfillExtras", group: "memory", sub: "지난 대화 분석", type: "switch", title: "지난 대화 분석에 함께 기록", desc: "지난 대화 분석 때 인물 위키도 함께 채워요. 묶음마다 AI 호출이 1번쯤 더 들어요.", def: true, get: (S) => S.backfillExtras !== false, path: "backfillExtras" },
+  { id: "cache.trimOld", group: "cache", sub: "옛 대화 자르기", type: "switch", title: "옛 대화 자르기", desc: "대화 기록이 한도를 넘으면 이미 정리된 옛 대화를 한꺼번에 잘라 최근 20%만 보내요. 캐시 효율이 높아 비용이 줄어요.", def: true, get: (S) => S.inject?.trimOld !== false, path: "inject.trimOld" },
   // ---- AI 모델
   { id: "model.mode", group: "model", tier: "common", type: "select", title: "분석 모델", desc: "기억을 정리할 때 쓰는 모델",
     options: "aiModes", def: "memory", get: (S) => S.model?.mode ?? "memory",
@@ -89,7 +124,7 @@ export const DEFS = [
 
 for (const d of DEFS) if (SUBS[d.group]) { d.sub = SUBS[d.group]; d.group = "memory"; }
 // 묶음을 쓰려면 장기 기억 애드온이 있어야 하는지(값을 장기 기억 저장소에 둔다)
-export const NEEDS_MEMORY = new Set(["model", "memory"]);
+export const NEEDS_MEMORY = new Set(["model", "memory", "cache", "devices"]);
 
 export const readDef = (d, S) => d.get ? d.get(S) : at(S, d.path);
 export function writeDef(d, s, v) {

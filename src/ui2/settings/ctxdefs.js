@@ -14,6 +14,7 @@ import { openMenuOrder } from '../../ui/screens/menuorder.js';
 import { watchDefaults } from '../../ui/watch.js';
 import { fpsOn, toggleFps } from '../../ui/fpsmeter.js';
 import { USES, FIXED, RISU_SLOTS, loadUses, saveUse } from '../../data/modeluse.js';
+import { cacheData, CACHE_TEXT } from '../../ui/screens/memory/cachedata.js';
 import { getCfg, saveCfg } from '../../data/modelhub.js';
 import { STAGES, STAGE_LABEL } from '../../engine/modelcfg.js';
 
@@ -96,6 +97,7 @@ export function ctxDefs(ctx) {
     { id: "app.fps", group: "app", sub: "고급", type: "switch", title: "화면 속도 재기", desc: "창 오른쪽 위에 1초에 화면을 몇 번 그리는지와 끊긴 횟수를 보여요. 창을 닫으면 꺼져요.", load: async () => fpsOn(),
       save: async (v) => { toggleFps(ctx.win, v); return v ? "화면 속도를 재요." : "화면 속도 재기를 껐어요."; } },
     ...modelDefs(ctx),
+    ...cacheDefs(ctx),
   ].filter(Boolean);
 }
 
@@ -137,3 +139,22 @@ function modelDefs(ctx) {
   return [defRow, ...useRows, ...wikiRows, ...fixedRows];
 }
 
+
+// 12-20 3단계 '캐시·비용': 홈 캐시·PDF 상자와 같은 함수(cachedata.js)로 읽고 바꾼다. 하나를 바꾸면 같이 바뀌는 칸이 있어(캐싱 켜기·자동 맞춤) 다 다시 읽는다(reload)
+function cacheDefs(ctx) {
+  let C = null;
+  const cd = () => (C ??= cacheData(ctx, ctx.ext?.get?.("svc", "memory") ?? ctx.memory));
+  let rd = null;
+  const read = () => (rd ??= Promise.resolve(cd()?.read?.()).finally(() => setTimeout(() => { rd = null; }, 50)));
+  const T = (k) => CACHE_TEXT[k] ?? ["", ""];
+  const row = (k, sub, extra = {}) => ({ id: `cache.${k}`, group: "cache", sub, type: "switch", title: T(k)[0] || k, desc: T(k)[1], reload: true,
+    load: async () => { const r = await read(); if (!r) throw new Error("장기 기억이 없어요"); return !!r[k]; },
+    save: async (v) => { const c = cd(); if (!c) throw new Error("장기 기억 애드온이 켜져 있어야 해요"); return (await c.set(k, v)).join(" "); }, ...extra });
+  const make = () => [
+    row("all", "캐싱"),
+    ...["fit", "autoFit", "append", "fixedFront", "liftPost"].map((k) => row(k, "캐싱 · 하나씩 정하기")),
+    row("box", "응답 아래 ⚡ 상자"), row("fx", "응답 아래 ⚡ 상자"),
+    row("geminiPdf", "PDF"), row("wikiPdf", "PDF"),
+  ];
+  return make();
+}

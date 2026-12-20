@@ -46,7 +46,7 @@ export function SettingsScreen({ ctx, actions }) {
   };
   const saveCx = async (d, v) => {
     const was = X?.[d.id]; setX((o) => ({ ...o, [d.id]: v }));
-    try { const msg = await d.save(v); if (msg) toast(msg); }
+    try { const msg = await d.save(v); if (msg) toast(msg); if (d.reload) loadX(); }
     catch (e) { setX((o) => ({ ...o, [d.id]: was })); toast.error(`저장하지 못했어요: ${e?.message ?? e}`); }
   };
   const openCx = async (d) => {
@@ -74,7 +74,7 @@ export function SettingsScreen({ ctx, actions }) {
   useEffect(() => setAct(0), [key]);
   const [flash, setFlash] = useState(null);
   const [openSubs, setOpenSubs] = useState({});   // 접힌 작은 묶음 중 펼친 것 { "묶음|작은 묶음": true }
-  const foldable = (sub, list) => !!sub && (list.length > 6 || list.some((d) => d.type === "note") || (list.some((d) => d.type === "model") && list.length > 1));
+  const foldable = (sub, list) => !!sub && (list.length > 6 || /하나씩/.test(sub) || list.some((d) => d.type === "note") || (list.some((d) => d.type === "model") && list.length > 1));
   const summary = (list) => {
     if (list.some((d) => d.type === "note")) return `${list.length}곳 · 눌러서 까닭 보기`;
     if (list.some((d) => d.type === "model")) { const own = list.filter((d) => X?.[d.id]); return own.length ? `따로 고른 곳 ${own.length} (${own.slice(0, 2).map((d) => d.title).join(", ")}${own.length > 2 ? " …" : ""}) · 나머지 ${list.length - own.length}곳은 기본 따름` : `${list.length}곳 모두 기본 따름`; }
@@ -162,7 +162,8 @@ export function SettingsScreen({ ctx, actions }) {
   const body = () => {
     if (!usable(g)) return <EmptyState icon={<Brain />} title="장기 기억이 꺼져 있어요" desc="장기 기억 애드온을 켜면 이 묶음을 바꿀 수 있어요." />;
     const mine = ALL.filter((d) => d.group === g && ok(d));
-    const subs = [...new Set(mine.map((d) => d.sub ?? ""))];
+    const order = group.subOrder ?? [];   // 묶음이 정한 작은 묶음 차례(없으면 나온 차례)
+    const subs = [...new Set(mine.map((d) => d.sub ?? ""))].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
     const memDefs = mine.filter((d) => !isCx(d));
     return <>
       {subs.map((sub) => { const list = mine.filter((d) => (d.sub ?? "") === sub), common = list.filter((d) => d.tier !== "more"), more = list.filter((d) => d.tier === "more");

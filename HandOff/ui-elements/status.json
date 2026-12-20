@@ -181,5 +181,86 @@
  },
  "base/home|스위치||장기기억 PDF (보조 모델)": {
   "to": "home2:cache"
+ },
+ "memory/memory/설정|스위치|비용·속도|자른 자리에 줄거리 남기기": {
+  "to": "settings2:cache.trimStory"
+ },
+ "memory/memory/설정|숫자 칸|비용·속도|인물 기억": {
+  "to": "settings2:cache.targetTokens"
+ },
+ "memory/memory/설정|숫자 칸|비용·속도|전체 상한": {
+  "to": "settings2:cache.capTokens"
+ },
+ "memory/memory/설정|스위치|기록|옛 대화 자르기": {
+  "to": "settings2:cache.trimOld"
+ },
+ "memory/memory/설정|스위치|목표·전개|세계 탭 (장소·물건·세력·목표·소문)": {
+  "to": "settings2:dev.world"
+ },
+ "memory/memory/설정|스위치|목표·전개|사건의 여파": {
+  "to": "settings2:dev.ripple"
+ },
+ "memory/memory/설정|스위치|목표·전개|인물의 하루": {
+  "to": "settings2:dev.routine"
+ },
+ "memory/memory/설정|스위치|목표·전개|좌절과 전환점": {
+  "to": "settings2:dev.arc"
+ },
+ "memory/memory/설정|스위치|목표·전개|화면 밖 계획": {
+  "to": "settings2:dev.offscreen"
+ },
+ "memory/memory/설정|스위치|목표·전개|뒷이야기를 복선으로 넣기": {
+  "to": "settings2:dev.behindHint"
+ },
+ "memory/memory/설정|스위치|목표·전개|목표 주사위": {
+  "to": "settings2:dev.dice"
+ },
+ "memory/memory/설정|스위치|기억할 것|사람다운 기억": {
+  "to": "settings2:dev.human"
+ },
+ "memory/memory/설정|스위치|관계·감정|감정이 시간이 지나면 식어요": {
+  "to": "settings2:dev.cool"
+ },
+ "memory/memory/설정|스위치|기억할 것|거짓말·오해 추적": {
+  "to": "settings2:dev.beliefs"
+ },
+ "memory/memory/설정|스위치|기억할 것|사람다움 더하기": {
+  "to": "settings2:dev.human2"
+ },
+ "memory/memory/설정|스위치|기억할 것|상태이상": {
+  "to": "settings2:dev.status"
+ },
+ "memory/memory/설정|스위치|기억할 것|옷차림·액세서리": {
+  "to": "settings2:dev.outfit"
+ },
+ "memory/memory/설정|스위치|기억할 것|종족": {
+  "to": "settings2:dev.race"
+ },
+ "memory/memory/설정|스위치|관계·감정|연애·모순 쓰기": {
+  "to": "settings2:dev.contra"
+ },
+ "memory/memory/설정|고르기|관계·감정|속도": {
+  "to": "settings2:dev.contra.pace"
+ },
+ "memory/memory/설정|스위치|관계·감정|성인 장면에도 적용": {
+  "to": "settings2:dev.contra.adult"
+ },
+ "memory/memory/설정|스위치|기억할 것|나 위키 문서 자동 만들기": {
+  "to": "settings2:mem.meDoc"
+ },
+ "memory/memory/설정|스위치|기억할 것|바꾼 페르소나를 로어북에": {
+  "to": "settings2:mem.personaLore"
+ },
+ "memory/memory/설정|스위치|기록|분기한 채팅에 기억 이어받기": {
+  "to": "settings2:mem.forkInherit"
+ },
+ "memory/memory/설정|스위치|보이는 것|캐릭터 상태창 (본문 이름 링크)": {
+  "to": "settings2:mem.nameLinks"
+ },
+ "memory/memory/설정|스위치|보이는 것|장면 상태창 (응답 아래)": {
+  "to": "settings2:mem.scenePanel"
+ },
+ "memory/memory/설정|스위치|기록|지난 대화 분석에 함께 기록": {
+  "to": "settings2:mem.backfillExtras"
  }
 }

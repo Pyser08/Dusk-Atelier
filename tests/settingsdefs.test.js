@@ -36,6 +36,7 @@ test("상태표: 'settings2:…'로 옮긴 곳은 정의 표에 있고, 정의 �
   const ids = new Set(DEFS.map((d) => d.id)), to = Object.values(ST).map((s) => s.to).filter((t) => t?.startsWith("settings2:")).map((t) => t.slice(10));
   assert.deepEqual(to.filter((t) => !ids.has(t)), []);
   // 모델 ID 칸 둘은 '직접 입력'을 고를 때만 보여서 기록에 안 잡힌다. 변경 이력은 접이식 설정 머리에만 있다
-  const hiddenInOld = ["model.staticModel", "censorFallback.staticModel", "tool.history"];
+  // 12-20: 캐시 유지 3칸·대화 기록 한도·OOC 칸은 main에서 온 칸이라 elements.json(브랜치 기록) 뒤에 생겼다
+  const hiddenInOld = ["model.staticModel", "censorFallback.staticModel", "tool.history", "cache.keepAlive", "cache.keepAlive.every", "cache.keepAlive.idle", "cache.trimLimit", "mem.skipOoc"];
   assert.deepEqual(DEFS.map((d) => d.id).filter((id) => !to.includes(id) && !hiddenInOld.includes(id)), []);
 });
