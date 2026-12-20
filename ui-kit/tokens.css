@@ -215,11 +215,27 @@
   78%, 100% { transform: translateZ(-120px) rotateY(48deg) scale(.94); }
 }
 @keyframes dk-cf-dim { 0%, 22% { opacity: .22; } 50% { opacity: 0; } 78%, 100% { opacity: .22; } }
+/* 폰 2.5D(12-20 3차): 평평한 카드를 가운데 쪽으로 밀어 넣고(겹침)·줄이고·살짝 비스듬히. 2D 변형만이라 스크롤이 GPU에 그대로 맡겨진다 */
+@keyframes dk-cf-flat {
+  0%, 22% { transform: translateX(-16%) scale(.84) skewY(4deg); }
+  50% { transform: none; }
+  78%, 100% { transform: translateX(16%) scale(.84) skewY(-4deg); }
+}
 @supports (animation-timeline: view()) {
-  .dk-cf-sd { animation: dk-cf-tilt linear both; animation-timeline: view(inline); }
+  .dk-cf-sd { animation: dk-cf-flat linear both; animation-timeline: view(inline); }
+  :host-context(html[data-dk-try~="real3d"]) .dk-cf-sd { animation-name: dk-cf-tilt; }
   .dk-cf-dim { animation: dk-cf-dim linear both; animation-timeline: view(inline); }
 }
 @media (prefers-reduced-motion: reduce) { .dk-cf-sd, .dk-cf-dim { animation: none !important; } }
+:host-context(html[data-dk-try~="real3d"]) .dk-cf-track { perspective: 900px; transform-style: preserve-3d; }
+/* 원인 가려내기(12-20, 작업실 → 설정 '화면 속도 재기' 표의 단추): html[data-dk-off]에 적힌 효과만 끈다. 폰에서 무엇이 화면을 느리게 하는지 찾는 용도 */
+:host-context(html[data-dk-off~="3d"]) .dk-cf-sd, :host-context(html[data-dk-off~="3d"]) .dk-cf-dim, :host-context(html[data-dk-off~="3d"]) .dk-cover { animation: none !important; transform: none !important; }
+:host-context(html[data-dk-off~="glow"]) .dk-glow-spin, :host-context(html[data-dk-off~="glow"]) .dk-beam-dot { display: none !important; }
+:host-context(html[data-dk-off~="ping"]) .dk-ping::after { display: none !important; }
+:host-context(html[data-dk-off~="shadow"]) .shadow-card, :host-context(html[data-dk-off~="shadow"]) .shadow-pop, :host-context(html[data-dk-off~="shadow"]) .dk-depth, :host-context(html[data-dk-off~="shadow"]) .dk-cover-lite, :host-context(html[data-dk-off~="shadow"]) [data-slot="switch"] { box-shadow: none !important; }
+:host-context(html[data-dk-off~="touch"]) .dk-spot::before, :host-context(html[data-dk-off~="touch"]) .dk-spot::after { display: none !important; }
+:host-context(html[data-dk-off~="motion"]) *, :host-context(html[data-dk-off~="motion"]) *::before, :host-context(html[data-dk-off~="motion"]) *::after { animation-play-state: paused !important; transition: none !important; }
+:host-context(html[data-dk-off~="widgets"]) [data-w] { visibility: hidden !important; }
 @keyframes dk-glow-spin { to { rotate: 360deg; } }
 .dk-glow-spin { animation: dk-glow-spin 6s linear infinite; will-change: rotate; }
 [data-scrolling] .dk-glow-spin, [data-scrolling] .dk-ping::after { animation-play-state: paused; }

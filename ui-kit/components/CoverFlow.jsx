@@ -14,6 +14,10 @@ import { calm } from "../motion.js";
 // 폰 3D(12-20 2차): 브라우저가 스크롤에 맞춰 카드 기울기를 직접 돌리는 '스크롤 연동 애니메이션'(animation-timeline: view)을 쓴다.
 //   매 프레임 자바스크립트가 끼지 않고 GPU 합성만 일한다(안드로이드 크롬 115+). 안 되는 브라우저는 위의 '멈추면 한 번' 방식.
 //   카드 안쪽은 둥근 모서리로 자르지 않는다(3D로 기운 카드를 둥글게 자르면 폰이 따로 가림판을 만들어 무겁다).
+// 폰 2.5D(12-20 3차, 실기기 21fps): 스크롤 상자에 진짜 3D(perspective·preserve-3d)를 걸면 안드로이드가 스크롤을 GPU에 못 맡기고
+//   매 프레임 다시 그린다. 폰은 평평한 카드를 옆으로 밀어 넣고·줄이고·살짝 비스듬히(skew) 해서 3D처럼 보이게 한다(2D 변형만 → 합성만).
+//   겹치는 순서(z-index)는 CSS 애니메이션으로 돌리면 매 프레임 계산이 생기니, 가운데가 바뀔 때만 자바스크립트가 한 번 쓴다.
+//   비교용: 화면 속도 재기 표의 '진짜 3D' 단추를 누르면(html[data-dk-try~="real3d"]) 폰도 예전 진짜 3D로 돈다.
 const SD = typeof CSS !== "undefined" && !!CSS.supports?.("animation-timeline: view()");
 export function CoverFlow({ items, label = "바로가기", start = 0, className, lite = false, ...p }) {
   const sd = lite && SD;
@@ -36,7 +40,8 @@ export function CoverFlow({ items, label = "바로가기", start = 0, className,
       kids.forEach((el, i) => {
         const d = ds[i], a = Math.max(-1, Math.min(1, d));
         if (Math.abs(d) < bestD) { bestD = Math.abs(d); best = i; }
-        if (!write || sd) return;   // 스크롤 연동이면 기울기는 CSS가 한다
+        if (sd) { const z = String(100 - Math.round(Math.abs(d) * 10)); if (el.style.zIndex !== z) el.style.zIndex = z; return; }   // 기울기는 CSS, 겹침 순서만
+        if (!write) return;
         el.style.setProperty("--ry", flat ? "0deg" : `${-a * 48}deg`);
         el.style.setProperty("--tz", flat ? "0px" : `${-Math.abs(a) * 120}px`);
         el.style.setProperty("--sc", flat ? "1" : `${1 - Math.min(Math.abs(d), 2) * 0.06}`);
@@ -50,7 +55,7 @@ export function CoverFlow({ items, label = "바로가기", start = 0, className,
     let peek = 0;
     const on = () => {
       // 스크롤 연동(sd): 기울기는 CSS가 하니 가운데 번호만 0.1초에 한 번 읽는다(매 프레임 읽지 않음)
-      if (sd) { if (!peek) peek = setTimeout(() => { peek = 0; paint(false); }, 100); return; }
+      if (sd) { if (!peek) peek = setTimeout(() => { peek = 0; paint(false); }, 80); return; }
       if (!raf) raf = requestAnimationFrame(() => paint(!lite));
       if (lite && !sd) { clearTimeout(settle); settle = setTimeout(done, 120); }
     };
@@ -69,11 +74,11 @@ export function CoverFlow({ items, label = "바로가기", start = 0, className,
   };
   return (
     <section {...p} aria-label={label} aria-roledescription="커버 플로우" onKeyDown={key} className={cn("@container relative", !lite && "[perspective:1100px]", className)}>
-      <div ref={track} className={cn("flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain px-[calc(50%-80px)] @md:px-[calc(50%-96px)] pt-3 pb-12 @md:pt-4 @md:pb-16 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", "[perspective:900px] [transform-style:preserve-3d]")}>
+      <div ref={track} className={cn("flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain px-[calc(50%-80px)] @md:px-[calc(50%-96px)] pt-3 pb-12 @md:pt-4 @md:pb-16 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", sd ? "dk-cf-track" : "[perspective:900px] [transform-style:preserve-3d]")}>
         {items.map((it, i) => (
           <button key={it.id ?? i} type="button" id={it.id} aria-current={i === cur ? "true" : undefined}
             onClick={() => (i === cur ? it.onClick?.() : go(i))}
-            className={cn("dk-cover group relative -mx-3 w-40 @md:-mx-4 @md:w-48 shrink-0 snap-center first:ml-0 last:mr-0 outline-none [transform:translateZ(var(--tz,0))_rotateY(var(--ry,0))_scale(var(--sc,1))]",
+            className={cn("dk-cover group relative -mx-3 w-40 @md:-mx-4 @md:w-48 shrink-0 snap-center first:ml-0 last:mr-0 outline-none", !sd && "[transform:translateZ(var(--tz,0))_rotateY(var(--ry,0))_scale(var(--sc,1))]",
               sd ? "dk-cf-sd" : lite && "[will-change:transform] transition-transform duration-[460ms] [transition-timing-function:var(--ease-pop)]")}>
             <span className={cn("relative flex aspect-[4/5] flex-col justify-between rounded-xl border border-line bg-surface p-4 text-left", lite ? "dk-cover-lite" : "dk-spot shadow-pop overflow-hidden transition-colors",
               i === cur && "border-faint/40 group-focus-visible:ring-2 group-focus-visible:ring-accent")}>
