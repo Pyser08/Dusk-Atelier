@@ -103,6 +103,7 @@
 @keyframes dk-pop-in { from { opacity: 0; scale: .85; translate: 0 -6px; } }
 @keyframes dk-pop-out { to { opacity: 0; scale: .94; } }
 @keyframes dk-fade-in { from { opacity: 0; } }
+@keyframes dk-push { from { opacity: 0; translate: 28px 0; } }   /* 12-20 한 단계 안 화면이 옆에서 밀려 들어옴(장기 기억 홈) */
 @keyframes dk-fade-out { to { opacity: 0; } }
 @keyframes dk-sheet-up { from { translate: 0 100%; } }
 @keyframes dk-sheet-down { to { translate: 0 100%; } }
