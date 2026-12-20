@@ -2101,7 +2101,7 @@ export async function openEditorCore(ctx, cfg) {
       foldCard("rx-basic", "기본", typeLabel, true,
         h("div", { class: "rb-form" },
           field("이름", text(r, "comment")),
-          field("적용 시점", typeSeg, true, "입력=내가 보낼 때, 출력=AI 답이 올 때, 요청 데이터=AI에게 보낼 데이터, 화면 표시=보이는 글만 바꿈(저장된 글은 그대로)예요."))),
+          field("적용 시점", typeSeg, true, "입력은 내가 보낼 때, 출력은 AI 답이 올 때, 요청 데이터는 AI에게 보낼 데이터에 적용해요. 화면 표시는 보이는 글만 바꾸고 저장된 글은 그대로 둬요."))),
       foldCard("rx-find", "찾아서 바꾸기", "패턴 → 바꿀 내용", true,
         h("div", { class: "rb-form" },
           field("찾을 패턴 (IN)", codeArea(r, "in", { lang: "regex" }), true),

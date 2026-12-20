@@ -127,7 +127,7 @@ export async function renderSettingsTab(ctx, { reuse = false } = {}) {
     void rerollSeg; void logSeg; void btnSeg; void bdSeg; void memBtnSeg;
     advBlocks = [
       card("이야기 도우미",
-        valRow("캐시 깨짐 알림", "앞부분이 절반도 안 같아 캐시가 깨지면 화면 구석에 잠깐 알려요", [["on", "켜짐"], ["off", "꺼짐"]], ctx.turnInfo?.isCacheAlert?.() === false ? "off" : "on", async (v) => {
+        valRow("캐시 깨짐 알림", "캐시가 깨지면 화면 구석에 잠깐 알려요.", [["on", "켜짐"], ["off", "꺼짐"]], ctx.turnInfo?.isCacheAlert?.() === false ? "off" : "on", async (v) => {
           try { await ctx.turnInfo?.setCacheAlert(v === "on"); ctx.toast(v === "on" ? "캐시 깨짐 알림을 켰어요" : "캐시 깨짐 알림을 껐어요"); } catch (e) { fail(e); }
         }, "rb-set-cachealert"),
         linkRow("이야기 시간", "응답 첫 줄 상태 줄을 읽어 이어 가요", () => explain("이야기 시간", ["응답 첫 줄 ‘[2026-10-28 15:30 | 교실]’ 같은 상태 줄을 읽어 이어 가요.", "실제 현재 시각이 아니라 이야기 속 시각이에요. 홈의 빠른 설정에서 켜고 꺼요."]), "rb-set-storytime", "설명")),
@@ -135,15 +135,15 @@ export async function renderSettingsTab(ctx, { reuse = false } = {}) {
         valRow("다시 생성(리롤) 때 로어북", "확률로 켜지는 로어북을 다시 굴릴지", [["new", "새로 굴리기"], ["keep", "이전 결과 유지"]], lore.reroll === "keep" ? "keep" : "new", (v) => setLore({ reroll: v }), "rb-set-reroll"),
         valRow("이름 경계", "키가 다른 낱말 속에 끼어 잘못 켜지는 걸 막아요", [["short", "짧은 이름만 (추천)"], ["all", "모든 키"], ["off", "끄기"]], ["off", "all"].includes(lore.boundary) ? lore.boundary : "short", (v) => setLore({ boundary: v }), "rb-set-boundary"),
         valRow("로어북 로그", "응답마다 들어간 로어북을 남겨요", [["on", "켜짐"], ["off", "꺼짐"]], lore.log === false ? "off" : "on", (v) => setLore({ log: v === "on" }), "rb-set-lorelog"),
-        valRow("응답 아래 로어북 버튼", "응답 아래 [📖 로어북] 버튼", [["on", "보임"], ["off", "숨김"]], lore.button === false ? "off" : "on", (v) => setLore({ button: v === "on" }), "rb-set-lorebtn"),
-        valRow("채팅 메뉴의 [관계도] 버튼", "누르면 인물 관계도가 열려요. 기억 기능 자체는 그대로예요", [["on", "보임"], ["off", "숨김"]], memBtnOn ? "on" : "off", async (v) => {
+        valRow("응답 아래 로어북 버튼", "", [["on", "보임"], ["off", "숨김"]], lore.button === false ? "off" : "on", (v) => setLore({ button: v === "on" }), "rb-set-lorebtn"),
+        valRow("채팅 메뉴의 [관계도] 버튼", "누르면 인물 관계도가 열려요.", [["on", "보임"], ["off", "숨김"]], memBtnOn ? "on" : "off", async (v) => {
           const ok = await ctx.memoryButton?.set(v === "on"); if (advData) advData[0] = v === "on";
           ctx.toast(ok === false ? "저장했어요. 이 화면에선 바로 안 바뀌어서 리스를 새로 고치면 적용돼요." : v === "on" ? "채팅 메뉴에 관계도 버튼을 보여요" : "채팅 메뉴의 관계도 버튼을 숨겼어요");
         }, "rb-set-membtn"),
         valRow("채팅 메뉴의 빠른 설정", "입력창 옆 메뉴에 공정한 전개·유저 편향·주사위 결과 표시", [["on", "보임"], ["off", "숨김"]], chatQuickOn ? "on" : "off", async (v) => {
           try { await ctx.chatMenu?.setOn(v === "on"); if (advData) advData[2] = v === "on"; ctx.toast(v === "on" ? "채팅 메뉴에 빠른 설정을 보여요" : "채팅 메뉴의 빠른 설정을 숨겼어요"); } catch (e) { fail(e); }
         }, "rb-set-chatquick"),
-        valRow("리스 화면의 ‘생성 중지’ 막대", "Dusk 창을 닫았을 때 기억 자동 기록 같은 AI 작업이 돌면 오른쪽 아래에 떠요. 숨겨도 작업은 그대로 돌아요", [["on", "보임"], ["off", "숨김"]], ctx.prefs.ui?.aiStopFloat === false ? "off" : "on", async (v) => {
+        valRow("리스 화면의 ‘생성 중지’ 막대", "Dusk 창을 닫았을 때 기억 자동 기록 같은 AI 작업이 돌면 오른쪽 아래에 떠요.", [["on", "보임"], ["off", "숨김"]], ctx.prefs.ui?.aiStopFloat === false ? "off" : "on", async (v) => {
           await ctx.prefs.saveUi({ aiStopFloat: v === "on" }); ctx.aiStop?.sync?.(); ctx.toast(v === "on" ? "AI 작업 중에 생성 중지 막대를 보여요" : "리스 화면에는 생성 중지 막대를 띄우지 않아요");
         }, "rb-set-aistopfloat"),
         ...(ctx.menuOrder ? [linkRow("채팅 메뉴 순서·숨기기", "입력창 ☰ 메뉴 항목을 옮기거나 숨겨요(리스·플러그인 항목 모두)", () => openMenuOrder(ctx, ctx.menuOrder), "rb-set-menuorder")] : []),

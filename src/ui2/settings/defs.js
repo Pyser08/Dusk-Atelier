@@ -34,17 +34,16 @@ export const DEFS = [
   { id: "censorFallback.staticModel", group: "model", tier: "common", type: "text", title: "검열 대체 모델 ID", def: "", show: (S) => S.censorFallback?.mode === "static",
     get: (S) => S.censorFallback?.staticModel ?? "", set: (s, v) => { s.censorFallback = { ...s.censorFallback, staticModel: v.trim() }; } },
   { id: "modelTimeoutSec", group: "model", tier: "more", type: "number", title: "보조 모델 제한시간", desc: "이보다 오래 걸리면 멈춰요", unit: "초", min: 10, max: 3600, step: 10, def: 600, path: "modelTimeoutSec", clamp: (v) => Math.max(10, v) },
-  { id: "groupPeople", group: "model", tier: "more", type: "switch", title: "인물 여러 명 한 번에 묻기", desc: "호출·토큰 절약. 못 맞추면 그 묶음만 한 명씩", def: true, get: (S) => S.groupPeople !== false, path: "groupPeople" },
+  { id: "groupPeople", group: "model", tier: "more", type: "switch", title: "인물 여러 명 한 번에 묻기", desc: "켜 두면(기본) 인물 2~3명을 한 번에 물어 AI 호출과 토큰을 줄여요.", def: true, get: (S) => S.groupPeople !== false, path: "groupPeople" },
   { id: "light", group: "model", tier: "more", type: "switch", title: "가벼운 모델 모드", desc: "flash·mini 같은 모델이 형식을 못 맞출 때", help: "세부 분석을 최대 3명으로 줄이고 속마음·갈등·추억은 요구하지 않아요.", def: false, get: (S) => S.light === true, path: "light" },
-  { id: "staged", group: "model", tier: "more", type: "switch", title: "단계별 분석", desc: "안정적, 호출은 늘어요", help: "먼저 누가 나오는지 파악하고, 중요한 인물마다 한 번씩(최대 6명) 세부를 분석해요. 한 인물이 실패해도 나머지는 기록돼요.", def: true, get: (S) => S.staged !== false, path: "staged" },
+  { id: "staged", group: "model", tier: "more", type: "switch", title: "단계별 분석", desc: "상황을 먼저 파악한 뒤 중요한 인물마다 나눠서 분석해요(최대 6명). 응답이 길어져 형식이 깨지는 일을 줄여요.", def: true, get: (S) => S.staged !== false, path: "staged" },
 
   // ---- 기억·기록
   { id: "autoRecord", group: "memory", tier: "common", type: "switch", title: "전체 자동 기록", desc: "응답마다 인물·장면을 자동으로 기록", def: true, get: (S) => S.autoRecord !== false, path: "autoRecord" },
   { id: "confirm", group: "memory", tier: "common", type: "select", title: "자동 기록 시점", options: opts([["next", "다음 입력을 보낼 때 (권장)"], ["now", "응답을 받은 직후"]]), def: "next",
     help: "‘다음 입력을 보낼 때’는 내가 다음 말을 보내는 순간 직전 응답을 확정해서 기록해요. 리롤하거나 고치는 중인 응답은 기록하지 않아요. 대신 마지막 응답은 다음 말을 보낼 때까지 기록되지 않아요.",
     get: (S) => S.confirm ?? "next", set: (s, v) => { s.confirm = v; s.potStore = { ...(s.potStore ?? {}), confirm: v }; } },
-  { id: "loreOnly", group: "memory", tier: "common", type: "switch", title: "로어북에 있는 인물만 새로 기록", desc: "지나가는 엑스트라는 만들지 않아요", def: true, get: (S) => S.loreOnly !== false, path: "loreOnly",
-    help: "봇 이름·설명이나 로어북(캐릭터·채팅·모듈)에 이름이 나오는 인물만 새로 만들어요. 이미 있는 인물은 그대로 기록하고, 로어북이 비어 있는 봇에서는 막지 않아요." },
+  { id: "loreOnly", group: "memory", tier: "common", type: "switch", title: "로어북에 있는 인물만 새로 기록", desc: "켜 두면 봇 설명이나 로어북에 이름이 있는 인물만 위키에 새로 만들어요. 로어북이 비어 있으면 제한하지 않아요.", def: true, get: (S) => S.loreOnly !== false, path: "loreOnly" },
   { id: "startTurn", group: "memory", tier: "more", type: "number", title: "기록 시작 턴", desc: "1이면 첫 응답부터", min: 1, max: 50, def: 1, path: "startTurn", clamp: (v) => Math.max(1, v) },
   { id: "everyN", group: "memory", tier: "more", type: "number", title: "N턴마다 분석", min: 1, max: 20, def: 1, path: "everyN", clamp: (v) => Math.max(1, v) },
   { id: "minChars", group: "memory", tier: "more", type: "number", title: "짧은 응답 기준", desc: "이보다 짧은 응답은 기록 안 함", unit: "글자", min: 0, max: 2000, step: 10, def: 120, path: "minChars" },
@@ -58,15 +57,15 @@ export const DEFS = [
   { id: "inject.eventTokens", group: "inject", tier: "more", type: "number", title: "이야기 요약 토큰", unit: "토큰", min: 0, max: 4000, step: 100, def: 2000, path: "inject.eventTokens" },
   { id: "inject.recentSkip", group: "inject", tier: "more", type: "number", title: "최근 메시지 겹침 제외", desc: "최근 대화와 겹치는 기억은 빼요", unit: "개", min: 0, max: 40, def: 8, path: "inject.recentSkip" },
   { id: "inject.wikiPosition", group: "inject", tier: "more", type: "select", title: "인물 위키·디렉터 노트 위치", options: opts([["end", "맨 뒤 (기본·권장)"], ...POS.slice(1)]), def: "end", get: (S) => S.inject?.wikiPosition ?? "end", path: "inject.wikiPosition",
-    help: "프롬프트에 [Dusk.wiki]를 적어 두면 위치·역할 설정 대신 그 자리에 들어가요.",
-    warn: (v) => v === "afterSystem" ? "위키가 바뀌는 턴마다 그 뒤 대화의 프롬프트 캐시가 깨져요. 캐시를 쓴다면 ‘마지막 사용자 메시지 앞’이나 ‘맨 뒤’로 두세요." : "" },
+    help: "위키가 대화보다 앞에 오면 내용이 바뀔 때마다 캐시가 깨져요. 캐시를 쓴다면 ‘마지막 사용자 메시지 앞’을 권해요.",
+    warn: (v) => v === "afterSystem" ? "지금 위치에서는 위키가 바뀔 때마다 캐시가 깨져요." : "" },
   { id: "inject.wikiRole", group: "inject", tier: "more", type: "select", title: "인물 위키·디렉터 노트 역할", options: opts([["system", "system (기본)"], ["user", "user"]]), def: "system", get: (S) => S.inject?.wikiRole ?? "system", path: "inject.wikiRole" },
 
   // ---- 서버·저장소
   { id: "backend", group: "server", tier: "common", type: "select", title: "기억 저장소", options: opts([["auto", "자동"], ["local", "플러그인"], ["bardwiki", "BardWiki"], ["off", "끔"]]), def: "auto", path: "backend", after: "refresh" },
-  { id: "serverAnalysis", group: "server", tier: "common", type: "switch", title: "서버에서 지난 대화 분석", desc: "Dusk Cellar가 대신 계산(기기 배터리 절약)", def: true, get: (S) => S.serverAnalysis !== false, path: "serverAnalysis" },
+  { id: "serverAnalysis", group: "server", tier: "common", type: "switch", title: "서버에서 지난 대화 분석", desc: "Dusk Cellar가 연결돼 있고 기억이 서버에 저장될 때 ‘지난 대화 분석’을 서버에서 처리해요. 끄면 기기에서 분석해요.", def: true, get: (S) => S.serverAnalysis !== false, path: "serverAnalysis" },
   { id: "serverModel", group: "server", tier: "common", type: "select", title: "서버 분석에 쓸 모델", options: "serverPresets", def: "", get: (S) => S.serverModel?.presetId ?? "", set: (s, v) => { s.serverModel = { presetId: v }; },
-    help: "'내 API' 모델을 고르면 리스 화면을 닫아도 서버가 끝까지 돌려요. 리스 쪽 모델이면 리스 화면이 켜져 있을 때만 진행돼요." },
+    help: "‘내 API’ 모델을 고르면 화면을 닫아도 끝까지 진행돼요. 리스 모델을 쓰면 리스 화면이 켜져 있을 때만 진행돼요." },
 
   // ---- 도구(옛 창을 그대로 연다)
   { id: "tool.embed", group: "tools", type: "action", title: "임베딩(의미 검색)", desc: "뜻이 비슷한 기억을 찾아 넣어요", action: "embed", label: "임베딩 설정" },

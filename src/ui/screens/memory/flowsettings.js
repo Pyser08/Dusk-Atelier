@@ -144,7 +144,7 @@ export async function flowSections(ctx, host, { redraw, part = "all" }) {
       }, "AI 모델"),
       !apiOpen ? h("p", { class: "rb-muted" }, "RisuAI 설정의 모델을 그대로 써요. 따로 키를 넣을 필요가 없어요.") : null,
       !apiOpen ? h("label", { class: "rb-mem-field" }, h("span", null, "리스 모델 칸"), risuSlot) : null,
-      !apiOpen ? h("p", { class: "rb-muted" }, "리스 설정의 어느 모델 칸으로 보낼지 골라요(기본 메모리 모델). 리스에서 ‘보조 모델 분리’를 안 쓰면 어느 칸이든 보조 모델로 가요. 그 칸에 키가 없으면 보조 모델로 다시 보내요. 성인 항목과, 루네를 ‘Dusk 설정’으로 둔 루네도 같은 칸을 써요.") : null,
+      !apiOpen ? h("p", { class: "rb-muted" }, "리스 설정에서 쓸 모델 칸을 골라요(기본: 메모리 모델). 보조 모델 분리를 안 쓰거나 키가 비면 보조 모델로 보내요.") : null,
       apiOpen && h("div", { class: "rb-mem-apiform" }, h("label", { class: "rb-mem-field" }, h("span", null, "공급자"), prov), h("label", { class: "rb-mem-field" }, h("span", null, "모델"), model), urlRow, h("label", { class: "rb-mem-field" }, h("span", null, "API 키"), key),
         h("p", { class: "rb-muted" }, "키는 이 기기의 플러그인 저장소에만 두고, 설정 내보내기·백업·공유 코드에는 넣지 않아요."), h("div", { class: "rb-mem-sact" }, useApi, test), out),
       h("details", { class: "rb-mem-man rb-mem-advfold" }, h("summary", null, "고급: 단계별 모델"), h("p", { class: "rb-muted" }, "단계마다 다른 모델을 쓸 수 있어요. 비워 두면 위 설정을 같이 써요."), stageRows,

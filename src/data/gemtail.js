@@ -377,7 +377,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
         if (st.moved && st.pdfAt !== sentAt && st.n >= 3 && r.input > 0 && (r.info?.hasCacheField || r.info?.geminiUsage) && Number.isFinite(r.cached) && sentAt !== st.judged && !(st.prevSentAt && sentAt - st.prevSentAt > 5 * 60e3)) {   // 12-06 5분 넘게 쉰 턴은 시간 탓이라 세지 않음
           st.judged = sentAt;
           st.miss = r.cached / r.input < MISS_RATIO ? (st.miss ?? 0) + 1 : 0;
-          if (st.miss >= MISS_RUN) { st.miss = 0; st.lowRuns = (st.lowRuns ?? 0) + 1; log("캐시가 계속 낮아요(순서는 그대로 둠 — 되돌리면 그 턴과 돌아오는 턴에 캐시가 또 깨진다)", key); } /* 12-09 캐시 불안정: 예전엔 15턴 원래 순서로 되돌렸다가 다시 옮겨 전환마다 통째로 깨졌다 */ } }
+          if (st.miss >= MISS_RUN) { st.miss = 0; st.lowRuns = (st.lowRuns ?? 0) + 1; log("캐시가 계속 낮아요. 되돌리면 캐시가 또 깨져서 순서는 그대로 둬요", key); } /* 12-09 캐시 불안정: 예전엔 15턴 원래 순서로 되돌렸다가 다시 옮겨 전환마다 통째로 깨졌다 */ } }
       // 지난 요청들과 비교(글은 이 기기 메모리에만, 채팅마다 최근 4개). 어디서 달라졌는지 캐시 상자에 보여 준다
       const { body, at: _at, ...out } = r;
       if (r.input > 0) {

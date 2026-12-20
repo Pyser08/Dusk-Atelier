@@ -331,7 +331,7 @@ function bodyCard0(env, card, doc, { side: side0 = null } = {}) {
       h("div", { class: "rb-body-fig" },
         h("div", { class: ["rb-bseg", side === "b" && "b"], role: "group", "aria-label": "앞뒤" }, h("i", { class: "pill" }), segBtn("f", "앞"), segBtn("b", "뒤")),
         // 성별 고르기: 직접 고르면 잠겨서 이야기 보고로 바뀌지 않음. '자동'은 잠금을 풀고 이야기·Erosync 값을 따른다
-        h("div", { class: "rb-bseg rb-bsex", role: "group", "aria-label": "성별", style: "margin-top:6px" }, ...[["f", "여"], ["m", "남"], [null, "자동"]].map(([g, l]) => h("button", { type: "button", class: (g === null ? !gLock : gLock && gx === g) ? "on" : "", "aria-pressed": (g === null ? !gLock : gLock && gx === g) ? "true" : "false", title: g === null ? `자동${gx ? ` (지금 ${gx === "m" ? "남성" : "여성"})` : " (모름)"} — 이야기에서 몸이 바뀌면 따라가요` : "직접 정하기 — 이야기 보고로 바뀌지 않아요",
+        h("div", { class: "rb-bseg rb-bsex", role: "group", "aria-label": "성별", style: "margin-top:6px" }, ...[["f", "여"], ["m", "남"], [null, "자동"]].map(([g, l]) => h("button", { type: "button", class: (g === null ? !gLock : gLock && gx === g) ? "on" : "", "aria-pressed": (g === null ? !gLock : gLock && gx === g) ? "true" : "false", title: g === null ? `자동${gx ? ` (지금 ${gx === "m" ? "남성" : "여성"})` : " (모름)"} — 이야기에서 몸이 바뀌면 따라가요` : "직접 정하기 — 이야기에서 몸이 바뀌어도 따라가지 않아요",
           onClick: () => Promise.resolve().then(() => memStore(env.ctx).updateFolder(env.bot.id, env.chatItem.id, (f) => { setGender(f, doc.id, g, { by: g === null ? "story" : "user" }); const g2 = genderOf(f, doc); if (g2) fillSexZones(f, doc.id, g2); })).then(() => repaint(env, doc)).catch((e) => env.ctx.toast?.(e?.message ?? String(e), { error: true })) }, l))),
         svg),
       h("div", { class: "rb-body-list" },
