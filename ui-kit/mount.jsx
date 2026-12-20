@@ -58,17 +58,25 @@ export function mountKit(host, node, { theme = "dark", vars, fill = false } = {}
     sr.__duskPress = true; bindPress(sr);   // 누르면 통(모든 버튼·탭·스위치)
     // 빛자리(.dk-spot): 마우스 자리를 CSS 값으로만 넘긴다(다시 그리기 없음)
     sr.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; const el = e.target.closest?.(".dk-spot"); if (!el) return; const r = el.getBoundingClientRect(); el.style.setProperty("--mx", `${e.clientX - r.left}px`); el.style.setProperty("--my", `${e.clientY - r.top}px`); }, { passive: true });
-    // 손가락: 누른 자리에 빛자리(테두리 빛)를 켜고, 떼면 0.35초 뒤 끈다. 스크롤로 바뀌면(pointercancel) 바로 끈다 — 미는 동안엔 칠할 일이 없다
-    let lit = null, fade = null, litT = 0;
+    // 손가락: 누른 자리에 빛자리(테두리 빛)를 켜고, 떼면 0.35초 뒤 끈다.
+    // 12-20 폰 스크롤 21fps: 손가락을 대자마자 켜면 스크롤을 시작할 때마다 카드 한 장을 통째로 다시 칠한다(그리고 곧 끈다).
+    //   그래서 0.12초 기다렸다가, 그 사이 손가락이 8px 넘게 움직이거나 스크롤로 바뀌면(pointercancel) 아예 켜지 않는다 — 누르기만 빛난다.
+    let lit = null, fade = null, litT = 0, waitT = 0, at = null;
     const off = (el) => el?.removeAttribute("data-lit");
+    const drop = () => { clearTimeout(waitT); waitT = 0; at = null; };
     sr.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "mouse") return; const el = e.target.closest?.(".dk-spot"); if (!el) return;
-      clearTimeout(litT); off(fade); off(lit); fade = null;
-      const r = el.getBoundingClientRect(); el.style.setProperty("--mx", `${e.clientX - r.left}px`); el.style.setProperty("--my", `${e.clientY - r.top}px`);
-      el.setAttribute("data-lit", ""); lit = el;
+      clearTimeout(litT); off(fade); off(lit); fade = null; lit = null; drop();
+      at = { el, x: e.clientX, y: e.clientY };
+      waitT = setTimeout(() => {
+        waitT = 0; if (!at) return;
+        const r = el.getBoundingClientRect(); el.style.setProperty("--mx", `${at.x - r.left}px`); el.style.setProperty("--my", `${at.y - r.top}px`);
+        el.setAttribute("data-lit", ""); lit = el; at = null;
+      }, 120);
     }, { passive: true });
-    sr.addEventListener("pointerup", () => { if (!lit) return; fade = lit; lit = null; litT = setTimeout(() => { off(fade); fade = null; }, 350); }, { passive: true });
-    sr.addEventListener("pointercancel", () => { clearTimeout(litT); off(lit); off(fade); lit = fade = null; }, { passive: true });
+    sr.addEventListener("pointermove", (e) => { if (at && e.pointerType !== "mouse" && Math.hypot(e.clientX - at.x, e.clientY - at.y) > 8) drop(); }, { passive: true });
+    sr.addEventListener("pointerup", () => { drop(); if (!lit) return; fade = lit; lit = null; litT = setTimeout(() => { off(fade); fade = null; }, 350); }, { passive: true });
+    sr.addEventListener("pointercancel", () => { drop(); clearTimeout(litT); off(lit); off(fade); lit = fade = null; }, { passive: true });
   }
   const root = createRoot(box);
   root.render(<Shell theme={theme} vars={vars} fill={fill}>{node}</Shell>);

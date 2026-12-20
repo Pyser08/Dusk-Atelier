@@ -66,6 +66,7 @@ export function Home({ ctx, act }) {
   const lite = narrow || touch;
   // 스크롤하는 동안만 data-scrolling(빛·맥박 멈춤). 다시 그리지 않고 속성만 붙였다 뗀다
   const scrollT = useRef(0);
+  // 스크롤 상자는 contain:strict(12-20 폰 스크롤 21fps): 안에서 바뀐 것이 바깥(리스 화면)까지 다시 계산·칠하게 하지 않는다
   const onScroll = () => { const el = frame.current; if (!el) return; if (!scrollT.current) el.setAttribute("data-scrolling", ""); clearTimeout(scrollT.current); scrollT.current = setTimeout(() => { scrollT.current = 0; el.removeAttribute("data-scrolling"); }, 160); };
   const panelOpen = (open) => setPanel((p) => ({ ...p, open }));
   const tabs = [
@@ -78,7 +79,7 @@ export function Home({ ctx, act }) {
   useStagger(box, [!!d], { step: 30, max: 12, kf: [{ opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1 }] });   // 정보가 채워질 때 숫자·목록
 
   return (
-    <div ref={frame} data-lite={lite ? "" : undefined} onScroll={lite ? onScroll : undefined} className="absolute inset-0 overflow-y-auto overscroll-contain">
+    <div ref={frame} data-lite={lite ? "" : undefined} onScroll={lite ? onScroll : undefined} className="absolute inset-0 overflow-y-auto overscroll-contain [contain:strict]">
     <div ref={box} className="@container mx-auto w-full max-w-6xl p-4 md:p-8">
       <div>
       <div className="flex min-w-0 flex-col gap-6">
