@@ -13,6 +13,9 @@ import { loadMemoryButtonOn } from '../../data/memorybuttonkey.js';
 import { openMenuOrder } from '../../ui/screens/menuorder.js';
 import { watchDefaults } from '../../ui/watch.js';
 import { fpsOn, toggleFps } from '../../ui/fpsmeter.js';
+import { USES, FIXED, RISU_SLOTS, loadUses, saveUse } from '../../data/modeluse.js';
+import { getCfg, saveCfg } from '../../data/modelhub.js';
+import { STAGES, STAGE_LABEL } from '../../engine/modelcfg.js';
 
 const opts = (list) => list.map(([value, label]) => ({ value, label }));
 const onOff = (v, name) => `${name}을 ${v ? "켰어요" : "껐어요"}.`;
@@ -92,5 +95,45 @@ export function ctxDefs(ctx) {
       save: async (v) => { await ctx.prefs.saveUi({ devMode: v }); ctx.refreshTabs?.(); return onOff(v, "개발자 모드"); } },
     { id: "app.fps", group: "app", sub: "고급", type: "switch", title: "화면 속도 재기", desc: "창 오른쪽 위에 1초에 화면을 몇 번 그리는지와 끊긴 횟수를 보여요. 창을 닫으면 꺼져요.", load: async () => fpsOn(),
       save: async (v) => { toggleFps(ctx.win, v); return v ? "화면 속도를 재요." : "화면 속도 재기를 껐어요."; } },
+    ...modelDefs(ctx),
   ].filter(Boolean);
 }
+
+// 12-20 'AI 모델'(사용자: 모델을 부르는 모든 곳을 각각): 맨 위 기본 모델 + 부르는 곳마다(기본 따르기/따로) + 위키 단계 + 따로 못 고르는 곳 안내.
+// type "model": 고르기 + '모델 ID 직접'이면 옆에 글 칸. 값은 data/modeluse.js의 문자열. 내 API 프리셋은 열 때 읽어 같은 배열에 채운다.
+function modelDefs(ctx) {
+  const api = ctx.api;
+  let cfgP = null;
+  const cfg = () => (cfgP ??= getCfg(api).catch(() => null));
+  const presetOpts = [];   // 열 때 채운다(모든 줄이 같은 배열을 본다)
+  let filling = null;
+  const fillPresets = () => (filling ??= cfg().then((c) => { for (const p of c?.presets ?? []) presetOpts.push({ value: `preset:${p.id}`, label: `내 API · ${p.name}` }); }));
+  const base = [...RISU_SLOTS.map(([m, l]) => ({ value: `risu:${m}`, label: l })), { value: "static", label: "모델 ID 직접 적기" }];
+  const options = (first) => () => [{ value: "", label: first }, ...base, ...presetOpts];
+  const name = (v) => (v ? [...base, ...presetOpts].find((o) => o.value === v || (o.value === "static" && String(v).startsWith("static:")))?.label ?? "" : "");
+  const said = (v, what) => (v ? `${what}: ${String(v).startsWith("static:") ? String(v).slice(7) : name(v)}(으)로 보내요.` : `${what}: 기본을 따라요.`);
+  const defRow = { id: "model.use.def", group: "model", sub: "부르는 곳마다", type: "model", title: "기본 모델",
+    desc: "아래에서 '기본 따르기'인 곳이 이 모델로 보내요. '지금처럼'이면 기능마다 원래 고르던 대로 보내요(예전 설정 그대로).",
+    options: options("지금처럼 (기능마다 원래 설정)"),
+    load: async () => { await fillPresets(); return (await loadUses(api)).def; },
+    save: async (v) => { await saveUse(api, "def", v); return v ? said(v, "기본 모델") : "기본 모델: 기능마다 원래 설정대로 보내요."; } };
+  const useRows = USES.map((u) => ({ id: `model.use.${u.id}`, group: "model", sub: `부르는 곳 · ${u.sub}`, type: "model", title: u.title,
+    desc: `${u.desc}.${u.note ? " 정하면 그 화면 안의 모델 고르기보다 앞서요." : ""}`,
+    options: options("기본 따르기"),
+    load: async () => { await fillPresets(); return (await loadUses(api)).by[u.id] ?? ""; },
+    save: async (v) => { await saveUse(api, u.id, v); return said(v, u.title); } }));
+  // 인물 위키 단계: 모델 허브(내 API 프리셋)의 공용·단계별 칸과 같은 값
+  const wikiRows = [
+    { id: "model.wiki.shared", group: "model", sub: "인물 위키 단계", type: "select", title: "위키 공용 모델", desc: "인물 위키 단계가 '공용 따르기'일 때 쓰는 모델이에요.",
+      options: () => [{ value: "", label: "리스 모델 (분석 모델 칸 따름)" }, ...presetOpts],
+      load: async () => { await fillPresets(); const c = await cfg(); return c?.easy?.kind === "api" ? `preset:${c.easy.presetId}` : ""; },
+      save: async (v) => { const c = await cfg(); const next = await saveCfg(api, { ...c, easy: v ? { kind: "api", presetId: v.slice(7) } : { kind: "risuai", presetId: "" } }); cfgP = Promise.resolve(next); return v ? `위키 공용 모델: ${name(v)}` : "위키 공용 모델: 리스 모델"; } },
+    ...STAGES.map((st) => ({ id: `model.wiki.${st}`, group: "model", sub: "인물 위키 단계", type: "select", title: `위키 · ${STAGE_LABEL[st]}`, desc: "내 API 모델에 저장한 프리셋만 고를 수 있어요.",
+      options: () => [{ value: "", label: "위키 공용 모델 따르기" }, ...presetOpts],
+      load: async () => { await fillPresets(); const c = await cfg(); const s = c?.stages?.[st]; return s?.mode === "dedicated" ? `preset:${s.presetId}` : ""; },
+      save: async (v) => { const c = await cfg(); const next = await saveCfg(api, { ...c, stages: { ...c.stages, [st]: v ? { mode: "dedicated", presetId: v.slice(7) } : { mode: "shared", presetId: "" } } }); cfgP = Promise.resolve(next); return v ? `${STAGE_LABEL[st]}: ${name(v)}` : `${STAGE_LABEL[st]}: 공용 모델을 따라요.`; } })),
+  ];
+  const fixedRows = FIXED.map(([title, why], i) => ({ id: `model.fixed.${i}`, group: "model", sub: "따로 못 고르는 곳", type: "note", title, desc: why, load: async () => null, save: async () => "" }));
+  return [defRow, ...useRows, ...wikiRows, ...fixedRows];
+}
+

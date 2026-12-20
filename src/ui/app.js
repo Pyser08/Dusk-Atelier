@@ -74,9 +74,8 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     clearTimeout(searchTimer);
     // 2.2.4: 목록 탭(캐릭터·모듈·플러그인)은 다시 그리기가 무거워, 음절 사이에 그리면 모바일 키보드(천지인 등)의 조합이 끊겨 'ㅇㅣㅁ'처럼 갈라졌다
     //   → 입력이 멈춘 뒤에만 그린다(홈 기능 찾기는 가벼워 그대로 빠르게)
-    const wait = state.tab === "home" && main.querySelector(".rb-hfind-top") ? 120 : 380;   // 칸을 옮겨 붙이는 첫 전환은 입력이 멈춘 뒤에
+    const wait = 150;   // 12-20: 적는 대로(목록 다시 그리기만 0.15초 모아서)   // 칸을 옮겨 붙이는 첫 전환은 입력이 멈춘 뒤에
     const fire = () => {
-      if (composing) return;
       const left = wait - (Date.now() - lastTyped);
       if (left > 20) { searchTimer = setTimeout(fire, left); return; }
       // 기능 찾기 칸(목록 검색이 없는 탭)에서 적으면 홈의 기능 찾기 목록으로 간다. 신고 #11: 입력이 멈춘 뒤에 옮기고, 검색어를 들고 가서 칸을 비웠다 채우지 않는다
@@ -85,10 +84,11 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     };
     searchTimer = setTimeout(fire, wait);
   };
+  // 12-20 사용자(안드로이드): 엔터를 치거나 기다려야 결과가 떴다 → 한글 조합 중에도 적는 대로 찾는다(칸은 그대로 두고 목록만 다시 그린다)
+  searchInput.dataset.ime = "live";
   searchInput.addEventListener("input", (e) => {
     lastTyped = Date.now();
     state.search = e.target.value;
-    if (composing || e.isComposing) return;
     runSearch(e.target.value);
   });
   searchInput.addEventListener("compositionstart", () => { composing = true; lastTyped = Date.now(); });

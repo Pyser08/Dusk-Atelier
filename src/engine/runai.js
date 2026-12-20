@@ -82,8 +82,20 @@ function withTimeout(promise, sec) {
   let t; return Promise.race([promise, new Promise((_, rej) => { t = setTimeout(() => rej(new Error(`보조 모델 응답이 ${sec}초 제한시간을 넘었어요.`)), sec * 1000); })]).finally(() => clearTimeout(t));
 }
 // 모든 AI 작업은 생성 중지 버튼(engine/aistop.js)에 잡힌다: 누르면 바로 '생성을 중지했어요.' 오류
+// 12-20 설정 'AI 모델': 부르는 곳(쓰임)마다 고른 모델(data/modeluse.js). 쓰임은 작업 이름(runAITask)·pick.useKey·stage로 알아낸다
+let useResolver = null;
+export function setUseResolver(fn) { useResolver = typeof fn === "function" ? fn : null; }
+async function withUse(pick) {
+  const key = pick?.useKey ?? pick?.stage ?? pick?.label;
+  if (!useResolver || !key || pick?.mode === "dusk") return pick;
+  let ov = null; try { ov = await useResolver(key); } catch { ov = null; }
+  if (!ov) return pick;
+  const { staticModel, presetId, explicit, ...rest } = pick ?? {};   // 고른 모델로 바꾼다(앞의 모델 정보는 버림)
+  return { ...rest, ...ov, explicit: ov.explicit ?? true, noDusk: true };
+}
 export async function runAI(api, messages, pick, signal) {
   if (justStopped()) throw stopError();
+  pick = await withUse(pick);
   const t = trackAi(pick?.label ?? pick?.stage ?? "", signal);
   try {
     // 12-17 #252·#247: 검열(거절 문장·안전 차단)이면 '검열되면 다시 보낼 모델'(장기기억 설정)로 한 번 더
@@ -102,7 +114,7 @@ export async function runAI(api, messages, pick, signal) {
 let censorFallbackSource = null;
 export function setCensorFallbackSource(fn) { censorFallbackSource = typeof fn === "function" ? fn : null; }
 async function censorFallbackPick() { try { const f = await censorFallbackSource?.(); return f?.mode && (f.mode !== "static" || f.staticModel) ? { mode: f.mode, ...(f.mode === "static" ? { staticModel: f.staticModel } : {}) } : null; } catch { return null; } }
-export const runAITask = (label, api, messages, pick, signal) => aiTask(label, () => runAI(api, messages, pick, signal));
+export const runAITask = (label, api, messages, pick, signal) => aiTask(label, () => runAI(api, messages, { ...(pick ?? {}), useKey: pick?.useKey ?? label }, signal));
 // 12-12: PDF에 넣을 글. 예전엔 메시지 배열을 그대로 넘겨 PDF 안에 '[object Object]'만 들어갔다(12-06~2.4.22, 새 기능 채우기가 자료 없이 답함)
 const pdfText = (messages) => messages.map((m) => `# ${String(m?.role ?? "user").toUpperCase()}\n${typeof m?.content === "string" ? m.content : msgsText([m])}`).join("\n\n");
 async function runAIInner(api, messages, pick, signal) {

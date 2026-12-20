@@ -19,6 +19,6 @@ export async function renderBotList(ctx, host, { open, redraw }) {
         st.records ? badge(`기록 ${st.records}`, "acc") : null);
     }) : h("div", { class: "rb-empty" }, "검색 결과가 없어요."));
   };
-  replace(host, h("label", { class: "rb-search" }, icon("search", 16), h("input", { type: "search", placeholder: "봇 검색", value: m.search, "aria-label": "봇 검색", onInput: (e) => paint(e.target.value) })), list);
+  replace(host, h("label", { class: "rb-search" }, icon("search", 16), h("input", { "data-ime": "live", type: "search", placeholder: "봇 검색", value: m.search, "aria-label": "봇 검색", onInput: (e) => paint(e.target.value) })), list);
   paint();
 }

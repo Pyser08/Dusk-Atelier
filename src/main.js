@@ -38,6 +38,7 @@ import { createOutLen } from './data/outlen.js';
 import { createImgTagFix } from './data/imgtagfix.js';
 import './data/modelhub.js';
 import { setDuskRoute, runAI } from './engine/runai.js';
+import { installModelUses } from './data/modeluse.js';
 import { setDuskServerModel } from './data/modelhub.js';
 import { setSkillBlockProvider } from './engine/skillhook.js';
 import { createSkillStore } from './data/skillstore.js';
@@ -128,6 +129,7 @@ async function start() {
       return v;
     }
   });
+  installModelUses(() => api);   // 12-20 설정 'AI 모델': 부르는 곳마다 고른 모델(data/modeluse.js)
   console.log(`[${TITLE}] 진입 경로`, globalThis.__RBM_ENTRY__ ?? "normal");
   const memoryRef = { toast: null };
   const storyTime = createStoryTime(api);

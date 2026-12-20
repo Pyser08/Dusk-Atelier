@@ -128,7 +128,7 @@ export async function renderPatchMaker(ctx, { backTo = "dev", backLabel = "개�
   } });
   const pickBox = h("div", { class: "rb-list", style: "max-height:260px;overflow:auto;border:1px solid var(--rb-line);border-radius:14px;padding:6px" });
   const work = h("div", { style: "display:flex;flex-direction:column;gap:14px" });
-  const search = h("input", { class: "rb-input", type: "search", placeholder: "이름으로 찾기", value: pm.q, "aria-label": "대상 찾기" });
+  const search = h("input", { "data-ime": "live", class: "rb-input", type: "search", placeholder: "이름으로 찾기", value: pm.q, "aria-label": "대상 찾기" });
   const pickWrap = h("div", { style: "display:flex;flex-direction:column;gap:14px" }, search, pickBox);
   const kindKo = () => pm.kind === "module" ? "모듈" : "봇";
   const paintList = () => {

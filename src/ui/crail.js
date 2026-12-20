@@ -46,7 +46,7 @@ export function createCRail({ getCtx, go, prefs, state, onOpen }) {
   const title = h("b", { class: "rb-cpanel-title", id: "rb-cpanel-title" });
   const count = h("small", { class: "rb-cpanel-n" });
   const body = h("div", { class: "rb-cpanel-body", id: "rb-cpanel-list", role: "listbox", "aria-labelledby": "rb-cpanel-title" });
-  const input = h("input", { type: "search", class: "rb-cpanel-input", id: "rb-cpanel-find", placeholder: "화면이나 설정 찾기 (예: 로어북, 테마)", autocomplete: "off",
+  const input = h("input", { type: "search", class: "rb-cpanel-input", id: "rb-cpanel-find", "data-ime": "live", placeholder: "화면이나 설정 찾기 (예: 로어북, 테마)", autocomplete: "off",
     role: "combobox", "aria-expanded": "true", "aria-controls": "rb-cpanel-list", "aria-autocomplete": "list" });
   const find = h("label", { class: "rb-cpanel-find" }, icon("search", 17), input);
   const card = h("div", { class: "rb-cpanel-card", role: "dialog", "aria-modal": "true", "aria-labelledby": "rb-cpanel-title", tabindex: "-1" },
@@ -111,11 +111,14 @@ export function createCRail({ getCtx, go, prefs, state, onOpen }) {
     go(it.id);
   }
   const move = (d) => { if (!items.length) return; act = act < 0 ? 0 : Math.max(0, Math.min(items.length - 1, act + d)); paintAct(); body.querySelector(`#rb-cp-${act}`)?.scrollIntoView({ block: "nearest" }); };
-  input.addEventListener("input", () => { act = input.value.trim() ? 0 : -1; fill(); });
+  // 한글 조합 중에도 적는 대로 바로(data-ime="live": 창 전체의 조합 보호에서 뺌). 칸은 그대로라 조합이 끊기지 않는다
+  const live = () => { act = input.value.trim() ? 0 : -1; fill(); };
+  input.addEventListener("input", live);
+  input.addEventListener("compositionupdate", () => setTimeout(live, 0));
   input.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
     else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
-    else if (e.key === "Enter") { e.preventDefault(); pick(items[Math.max(0, act)]); }
+    else if (e.key === "Enter" || (e.keyCode === 13)) { e.preventDefault(); live(); pick(items[Math.max(0, act)]); }
   });
   // Esc: 문서 잡기 단계에서 받는다(다른 창의 잡기 단계 Esc 처리가 먼저 전파를 끊어도 같은 문서 단계라 우리 것도 돈다). 판이 열렸을 때만 걸어 둔다
   const onEsc = (e) => { if (e.key !== "Escape" || panel.hidden) return; e.preventDefault(); e.stopPropagation(); close(); };

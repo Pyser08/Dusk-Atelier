@@ -109,7 +109,20 @@ export function SettingsScreen({ ctx, actions }) {
       const v = X?.[d.id];
       if (!X) return <Skeleton className="h-6 w-11" />;
       if (d.type === "switch") return <Switch checked={!!v} onCheckedChange={(x) => saveCx(d, x)} aria-label={d.title} />;
-      if (d.type === "select") return <Select value={v ?? d.options[0].value} onValueChange={(x) => saveCx(d, x)} options={d.options} aria-label={d.title} className="w-full @lg:w-60" />;
+      const opts = typeof d.options === "function" ? d.options() : d.options;
+      if (d.type === "note") return null;   // 따로 못 고르는 곳 안내(까닭은 설명 줄에)
+      // 빈 값("")은 Select가 못 받아서 NONE으로 바꿔 넘긴다
+      const sel = (val, on) => <Select value={val || NONE} onValueChange={(x) => on(x === NONE ? "" : x)} options={opts.map((o) => ({ ...o, value: o.value || NONE }))} aria-label={d.title} className="w-full @lg:w-60" />;
+      if (d.type === "select") return sel(v ?? opts[0].value, (x) => saveCx(d, x));
+      // 모델 고르기: '모델 ID 직접 적기'면 아래에 글 칸(값은 "static:<ID>")
+      if (d.type === "model") {
+        const isStatic = String(v ?? "").startsWith("static");
+        return (<div className="flex w-full flex-col gap-2 @lg:w-60">
+          {sel(isStatic ? "static" : v, (x) => saveCx(d, x === "static" ? (isStatic ? v : "static:") : x))}
+          {isStatic ? <TextField defaultValue={String(v).slice(7)} placeholder="모델 ID (예: gemini-3-flash)" aria-label={`${d.title} 모델 ID`}
+            onBlur={(e) => { const id = e.target.value.trim(); if (`static:${id}` !== v) saveCx(d, `static:${id}`); }} /> : null}
+        </div>);
+      }
       const label = d.value?.(v) ?? "";
       return <Button size="sm" variant="secondary" onClick={() => openCx(d)}>{label || "열기"}<ChevronRight /></Button>;
     }
@@ -122,7 +135,7 @@ export function SettingsScreen({ ctx, actions }) {
     const options = (named[d.options] ?? d.options).map((o) => ({ ...o, value: o.value || NONE }));
     return <Select value={v || NONE} onValueChange={(x) => save(d, x === NONE ? "" : x)} options={options} aria-label={d.title} className="w-full @lg:w-60" />;
   };
-  const row = (d) => <div key={d.id} data-enter=""><SettingRow id={d.id} title={d.title} desc={d.desc} help={d.help} stack={d.type === "select" || d.type === "text"} control={control(d)}
+  const row = (d) => <div key={d.id} data-enter=""><SettingRow id={d.id} title={d.title} desc={d.desc} help={d.help} stack={d.type === "select" || d.type === "text" || d.type === "model"} control={control(d)}
     changed={!isCx(d) && isChanged(d, S)} onReset={isCx(d) ? undefined : () => save(d, d.def)} error={(!isCx(d) && d.warn && d.warn(readDef(d, S))) || undefined} /></div>;
   // 아직 옛 자리에 있는 칸: 이름 · 지금 자리 · 그 화면 열기
   const soonRow = ([title, where, tab]) => (
@@ -160,14 +173,14 @@ export function SettingsScreen({ ctx, actions }) {
     if (!key) return;
     if (e.key === "ArrowDown") { e.preventDefault(); setAct((a) => Math.min(hits.length - 1, a + 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setAct((a) => Math.max(0, a - 1)); }
-    else if (e.key === "Enter") { e.preventDefault(); pickHit(hits[act]); }
+    else if (e.key === "Enter" || e.keyCode === 13) { e.preventDefault(); pickHit(hits[act] ?? hits[0]); }
     else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setQ(""); }
   };
   const shown = hits.slice(0, 8);
   const searchBox = (
     <div className="relative w-full">
       <label className="flex h-10 w-full items-center gap-2 rounded-full border border-line bg-raised px-4 text-sm focus-within:border-accent">
-        <Search className="size-4 shrink-0 text-faint" /><input id="rb-set2-find" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} placeholder="설정 찾기 (예: 캐시, 로어북)" aria-label="설정 찾기"
+        <Search className="size-4 shrink-0 text-faint" /><input id="rb-set2-find" value={q} onChange={(e) => setQ(e.target.value)} onCompositionUpdate={(e) => setQ(e.currentTarget.value)} onKeyDown={onKey} placeholder="설정 찾기 (예: 캐시, 로어북)" aria-label="설정 찾기"
           role="combobox" aria-expanded={!!key} aria-controls="rb-set2-hits" aria-activedescendant={key && shown[act] ? `rb-hit-${act}` : undefined} autoComplete="off" className="w-full bg-transparent outline-none placeholder:text-faint" />
       </label>
       {key ? (

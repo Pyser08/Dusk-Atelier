@@ -131,7 +131,7 @@ export async function renderProvider(ctx) {
       if (models.length) {
         const chips = h("div", { class: "rb-pvchips" }), cnt = h("small", { class: "rb-muted" });
         const paint = (q) => { const w = q.trim().toLowerCase().split(/\s+/).filter(Boolean), list = models.filter((m) => w.every((x) => m.toLowerCase().includes(x))); cnt.textContent = q.trim() ? `찾은 모델 ${list.length}개` : ""; replace(chips, ...(list.length ? list.slice(0, 300).map((m) => h("button", { type: "button", class: "rb-chip", onClick: () => newProfile(c, m) }, m)) : [h("small", { class: "rb-muted" }, "맞는 모델이 없어요. 아래 ‘빈 프로필 추가’로 만든 뒤 모델 이름을 적을 수 있어요.")])); };
-        const q = h("input", { class: "rb-input", type: "search", placeholder: "모델 검색 (예: claude opus, gpt-5, flash)", "aria-label": "모델 검색", value: st.modelQ?.[c.id] ?? "", autocomplete: "off", spellcheck: "false" });
+        const q = h("input", { "data-ime": "live", class: "rb-input", type: "search", placeholder: "모델 검색 (예: claude opus, gpt-5, flash)", "aria-label": "모델 검색", value: st.modelQ?.[c.id] ?? "", autocomplete: "off", spellcheck: "false" });
         q.addEventListener("input", () => { (st.modelQ ??= {})[c.id] = q.value; paint(q.value); });
         paint(q.value);
         modelSec.append(q, cnt, chips);

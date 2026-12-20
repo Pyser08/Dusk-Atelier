@@ -41,7 +41,7 @@ export function searchBox(root) {
     }
     if (q) for (const d of root.querySelectorAll("details")) if (!d.hidden && d.querySelector("section:not([hidden])")) d.open = true;
   };
-  const input = h("input", { class: "rb-input rb-mem-search", type: "search", placeholder: "설정 찾기 (예: 프롬프트, 토큰)", "aria-label": "설정 검색", onInput: (e) => { q = e.target.value; apply(); } });
+  const input = h("input", { "data-ime": "live", class: "rb-input rb-mem-search", type: "search", placeholder: "설정 찾기 (예: 프롬프트, 토큰)", "aria-label": "설정 검색", onInput: (e) => { q = e.target.value; apply(); } });
   const MO = root.ownerDocument?.defaultView?.MutationObserver;
   if (MO) { let t = 0; new MO(() => { clearTimeout(t); t = setTimeout(apply, 60); }).observe(root, { childList: true, subtree: true }); }
   return input;

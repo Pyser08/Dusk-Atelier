@@ -16,8 +16,7 @@ export const GROUPS = [
   { id: "cache", icon: "zap", label: "캐시·비용", desc: "캐싱·⚡상자·PDF·토큰 상한", soon: [
     ["캐싱 켜기 (+하나씩 5)", HOME, "home"], ["⚡ 상자 · 적중 이펙트", HOME, "home"], ["Gemini 3 PDF · 장기기억 PDF", HOME, "home"],
     ["캐시 유지 (Gemini)", MEM, "memory"], ["옛 대화 자르는 한도 · 줄거리 남기기", MEM, "memory"], ["토큰 상한 4개 (인물 기억·전체 상한·입력 예산·토큰)", MEM, "memory"]] },
-  { id: "model", icon: "cpu", label: "AI 모델", desc: "분석·검열 대체·제한시간·보조 모델", soon: [
-    ["인물 위키 리스 모델 칸 · 단계별 모델 3", MEM, "memory"], ["페르소나 빌더 기본 모델", "작업실 → AI로 페르소나 만들기", "personabuilder"], ["루네 모델", WORK, "settings"]] },
+  { id: "model", icon: "cpu", label: "AI 모델", desc: "분석·기본 모델·부르는 곳마다·위키 단계", soon: [] },
   { id: "memory", icon: "brain", label: "장기 기억", desc: "기록·기억 넣기·서버·도구", soon: [
     ["모든 채팅에서 켜기", "홈 → 장기 기억 상태", "home"], ["OOC 상담은 기록하지 않기", MEM, "memory"], ["지난 대화 분석 4칸 · 정규식 3 · 대화에 넣기 3", MEM, "memory"],
     ["주입 로어 · 나 위키 자동 · 바꾼 페르소나를 로어북에", MEM, "memory"], ["Jev·추가 프롬프트 창", WORK, "settings"]] },

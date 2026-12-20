@@ -83,7 +83,7 @@ function buildView(ctx, win, cur, key, data, uname, folder0 = null) {
   const helpPop = h("div", { class: "rb-rm-pop", role: "dialog", "aria-label": "관계도 읽는 법", hidden: true }, h("h3", null, "관계도 읽는 법"), h("ul", null, ...HELP.map(([a, b]) => h("li", null, h("b", null, a), b))));
   const helpBtn = h("button", { type: "button", class: "rb-rm-help", "aria-label": "관계도 읽는 법", "aria-expanded": "false", onClick: (e) => { e.stopPropagation(); setHelp(helpPop.hidden); } }, "?");
   const stage = h("div", { class: "rb-rm-stage" }, canvas, ctrlsEl, legendEl, helpBtn, helpPop, tipEl, toastEl);
-  const panelBody = h("div", { "aria-live": "polite" }), qEl = h("input", { type: "search", placeholder: "인물 이름 검색", autocomplete: "off", "aria-label": "인물 이름 검색" }), qres = h("div", { class: "rb-rm-qres", hidden: true });
+  const panelBody = h("div", { "aria-live": "polite" }), qEl = h("input", { "data-ime": "live", type: "search", placeholder: "인물 이름 검색", autocomplete: "off", "aria-label": "인물 이름 검색" }), qres = h("div", { class: "rb-rm-qres", hidden: true });
   const filters = h("div", { class: "rb-rm-filters" }, qEl, qres);
   const panel = h("aside", { class: "rb-rm-panel" }, filters, panelBody);
   const root = h("div", { class: "rb-rm rb-scroll", "data-page": "relmap" }, pageHead("인물 관계도", { sub: `${cur.botName ?? ""}${cur.chatName ? " · " + cur.chatName : ""}` }), h("div", { class: "rb-rm-app" }, stage, panel));

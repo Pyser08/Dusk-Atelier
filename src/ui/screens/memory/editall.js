@@ -222,7 +222,7 @@ export async function openEditAll(ctx, M, cur, opts = {}) {
     undoBtn.disabled = !st.undo;
   }
   paint();
-  const search = h("input", { type: "search", class: "rb-ea-search", placeholder: "모든 기록에서 찾기", "aria-label": "기록 찾기", onInput: (e) => { st.q = e.target.value.trim(); paint(); } });
+  const search = h("input", { "data-ime": "live", type: "search", class: "rb-ea-search", placeholder: "모든 기록에서 찾기", "aria-label": "기록 찾기", onInput: (e) => { st.q = e.target.value.trim(); paint(); } });
   return modal(ctx.win, (done) => h("div", { class: "rb-dialog rb-ea", role: "dialog", "aria-modal": "true", "aria-label": "기록 고치기" },
     h("style", null, CSS),
     h("div", { class: "rb-ea-head" }, h("h3", null, opts.title ?? "기록 고치기"), seg, search, btn("닫기", { size: "sm", onClick: () => done(true) }),

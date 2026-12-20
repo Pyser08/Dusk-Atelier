@@ -35,7 +35,7 @@ export async function renderMemoryBots(ctx, host, { redraw }) {
   };
   replace(host,
     h("div", { class: "rb-mem2-head" }, btn("‹ 장기 기억", { size: "sm", onClick: () => { m.page = "home"; redraw(); } }), h("h2", { class: "rb-h2" }, "봇별 기억"), h("span", { class: "rb-muted" }, "봇마다 기억을 켜고 끄고, 눌러서 기록을 봐요.")),
-    h("label", { class: "rb-search" }, icon("search", 16), h("input", { type: "search", placeholder: "봇 검색", value: m.search, "aria-label": "봇 검색", onInput: (e) => paint(e.target.value) })), summary, list,
+    h("label", { class: "rb-search" }, icon("search", 16), h("input", { "data-ime": "live", type: "search", placeholder: "봇 검색", value: m.search, "aria-label": "봇 검색", onInput: (e) => paint(e.target.value) })), summary, list,
     h("p", { class: "rb-muted", style: "font-size:12.5px;margin:0" }, "봇을 누르면 그 봇의 기록 보기로 가요. 스위치는 봇마다 기억을 켜고 꺼요."));
   paintSum();
   paint();

@@ -167,7 +167,7 @@ export function folderDialog(host, { title, name = "", items, checked = [], ok =
   let others = othersMode === "hide" ? "hide" : "show";
   return modal(host, (done) => {
     const nameInput = withName ? h("input", { class: "rb-input", value: name, placeholder: "폴더 이름", "aria-label": "폴더 이름", "data-autofocus": "1" }) : null;
-    const q = h("input", { class: "rb-input", type: "search", placeholder: `${noun} 찾기`, "aria-label": `${noun} 찾기`, style: "height:38px" });
+    const q = h("input", { "data-ime": "live", class: "rb-input", type: "search", placeholder: `${noun} 찾기`, "aria-label": `${noun} 찾기`, style: "height:38px" });
     const count = h("span", { class: "rb-muted" });
     const list = h("div", { class: "rb-scroll rb-pick", role: "group", "aria-label": `넣을 ${noun}`, style: "max-height:min(46vh,380px);overflow:auto;border:1px solid var(--rb-line);border-radius:12px;padding:4px;overscroll-behavior:contain" });
     const rows = items.map((it) => {
