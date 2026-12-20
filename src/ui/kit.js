@@ -2,10 +2,13 @@ import { h, motion, EASE_IN } from './dom.js';
 import { runeFace, moodFor } from './mascot.js';
 import { icon } from './icons.js';
 
+import { morphWhile } from "../../ui-kit/busymorph.js";
 export function btn(label, { kind = "", size = "", icon: ic, onClick, title, disabled, id, labelClass } = {}) {
   return h(
     "button",
-    { type: "button", class: ["rb-btn", kind, size], onClick, title, disabled, id },
+    { type: "button", class: ["rb-btn", kind, size], title, disabled, id,
+      // 12-20: 일을 돌리는(약속을 돌려주는) 단추는 누르면 원으로 바뀌어 돌다가 끝나면 돌아온다(ui-kit/busymorph.js)
+      onClick: onClick && ((e) => { const el = e.currentTarget, r = onClick(e); morphWhile(el, r); return r; }) },
     ic ? icon(ic, 16) : null,
     label ? h("span", { class: labelClass }, label) : null
   );

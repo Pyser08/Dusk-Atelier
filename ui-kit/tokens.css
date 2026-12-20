@@ -242,3 +242,17 @@
 @keyframes dk-load { from { translate: -100% 0; } to { translate: 300% 0; } }
 .dk-twinkle-text { animation: dk-twinkle 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .dk-load > span, .dk-twinkle-text { animation: none; } }
+
+/* 12-20 누르면 원으로 바뀌어 도는 단추(busymorph.js, 같은 규칙) */
+[data-morph]{position:relative;transition:clip-path .36s cubic-bezier(.2,.9,.25,1),scale .3s cubic-bezier(.2,1.4,.4,1),translate .3s ease;clip-path:inset(0 0 round var(--mr,999px))}
+[data-morph=on]{clip-path:inset(0 max(0px,calc(50% - var(--bh,36px) / 2)) round 999px);pointer-events:none}
+[data-morph]>*:not(.mo-ring){transition:opacity .18s ease}
+[data-morph=on]>*:not(.mo-ring){opacity:0}
+[data-morph] .mo-ring{position:absolute;left:50%;top:50%;width:calc(var(--bh,36px) * .46);height:calc(var(--bh,36px) * .46);margin:calc(var(--bh,36px) * -.23) 0 0 calc(var(--bh,36px) * -.23);border-radius:50%;border:2px solid currentColor;border-right-color:transparent;opacity:0;transition:opacity .18s ease;pointer-events:none}
+[data-morph=on] .mo-ring{opacity:1;animation:mo-spin .7s linear infinite}
+[data-morph=ok]{animation:mo-pop .38s cubic-bezier(.2,1.4,.4,1)}
+[data-morph=bad]{animation:mo-shake .38s ease}
+@keyframes mo-spin{to{rotate:360deg}}
+@keyframes mo-pop{40%{scale:1.06}}
+@keyframes mo-shake{20%,60%{translate:-3px 0}40%,80%{translate:3px 0}}
+@media (prefers-reduced-motion:reduce){[data-morph]{transition:none}[data-morph=on] .mo-ring{animation-duration:2s}[data-morph=ok],[data-morph=bad]{animation:none}}
