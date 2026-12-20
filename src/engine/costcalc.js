@@ -41,9 +41,13 @@ export function priceFor(prices, model) {
 
 // r: { input, cached, cacheWrite, out, think, outHasThink, cost }. 가격을 모르면 null.
 // reported: OpenRouter가 알려 준 실제 값이면 true(합계는 그 값). saved: 캐시 읽기 가격을 모르면 null.
+// 12-18 신고 #269: 플렉스(Gemini·Vertex·OpenAI 'flex' 등급)는 표준가의 절반이다(유미 가격표와 같다). 가격표(OpenRouter)에는 플렉스 값이 없어 표준가로 보였다
+export const FLEX_RATE = 0.5;
+export const isFlex = (tier) => /flex/i.test(String(tier ?? ""));
 export function costOf(r, price) {
   if (!price && !Number.isFinite(r?.cost)) return null;
-  const P = price ?? { prompt: null, completion: null, cacheRead: null, cacheWrite: null };
+  const P0 = price ?? { prompt: null, completion: null, cacheRead: null, cacheWrite: null }, fx = isFlex(r?.tier) ? FLEX_RATE : 1;
+  const P = fx === 1 ? P0 : { ...P0, prompt: P0.prompt != null ? P0.prompt * fx : null, completion: P0.completion != null ? P0.completion * fx : null, cacheRead: P0.cacheRead != null ? P0.cacheRead * fx : null, cacheWrite: P0.cacheWrite != null ? P0.cacheWrite * fx : null };
   const input = Number(r?.input) || 0, cached = Number(r?.cached) || 0, cw = Number(r?.cacheWrite) || 0;
   const plain = Math.max(0, input - cached - cw), outTok = (Number(r?.out) || 0) + (r?.outHasThink ? 0 : Number(r?.think) || 0);
   const est = P.prompt != null ? {
@@ -57,7 +61,7 @@ export function costOf(r, price) {
   // 12-09 신고 #120: 실제 값(OpenRouter)이 있는데 내역은 가격표 어림이라 합이 안 맞았다(내부 이름 gemini-4-hydrogen 등은 가격표가 틀리기 쉬움)
   // → 내역·아낀 값을 실제 합계에 맞춰 같은 비율로 줄이거나 늘린다(비율은 가격표, 합계는 실제)
   const f = reported && sum > 0 ? r.cost / sum : 1;
-  return { input: est.input != null ? est.input * f : null, output: est.output != null ? est.output * f : null, total: reported ? r.cost : sum, estimate: sum, saved: saved != null ? saved * f : null, reported, model: P.id ?? null, outTok };
+  return { input: est.input != null ? est.input * f : null, output: est.output != null ? est.output * f : null, total: reported ? r.cost : sum, estimate: sum, saved: saved != null ? saved * f : null, reported, model: P.id ?? null, outTok, ...(fx !== 1 ? { flex: true } : {}) };
 }
 export function money(v) {
   if (!Number.isFinite(v)) return "-";

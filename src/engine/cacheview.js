@@ -48,6 +48,9 @@ export function verdict(r, x) {
   const pv = x.info?.provider, viaOR = HOIST_HOST.test(x.info?.host ?? "");
   // OpenRouter·GitHub Copilot은 system을 앞으로 모으는 것으로 보이므로 모은 기준으로 판정한다
   const H = viaOR && x.hoist ? x.hoist : null, same = Math.round((H ? H.tokRatio : x.diff.tokRatio) * r.input), where = H ? H.where : x.diff.where, min = minTokens(r.model, x?.info?.provider);
+  // 12-18 신고 #261: 턴마다 보낸 주소가 달랐다(Vertex 직결 ↔ 유미 프록시 두 곳). 주소마다 캐시가 따로고 앞부분 모양도 달라 깨진다 — Dusk가 고칠 수 없다
+  const host = x.info?.host ?? "", ph = x.prevHost ?? "";
+  if (host && ph && host !== ph && r.cached < same * 0.6) return ["route", `이번 요청은 앞 요청과 다른 주소로 갔어요(${ph} → ${host}). 캐시는 주소(서버·키)마다 따로라 이어지지 않아요 → 프로바이더(유미 등)의 여러 경로 돌려 쓰기·자동 전환을 끄고 한 곳으로 고정해 주세요`];
   if (pv && x.prevProvider && pv !== x.prevProvider && r.cached < same * 0.6) return ["provider", `처리한 제공자가 바뀌었어요(${x.prevProvider} → ${pv}). 캐시는 제공자끼리 안 이어져요 → 프리셋에서 제공자를 하나로 고정해 주세요`];
   if (r.cached > same * 1.15 + 1000) return ["older", `앞 요청과는 약 ${n(same)}토큰만 같은데 ${n(r.cached)}토큰이 캐시됐어요 → 더 전에 보낸 비슷한 요청의 캐시를 쓴 것 같아요`];
   const hs = !H && x.hoist ? Math.round(x.hoist.tokRatio * r.input) : null;
@@ -120,7 +123,7 @@ export function costLines(r) {
   else if (r?.pdfOff) out.push(`PDF 모드: 켜져 있지만 이번엔 글로 보냈어요 — ${r.pdfOff}`);
   out.push(`출력 ${r?.out != null ? `${n(r.out)}토큰` : "-"}${r?.think ? ` (생각 ${n(r.think)}${r.outHasThink ? " 포함" : " 따로"})` : ""}`);
   if (p) {
-    out.push(`이번 응답 ${money(p.total)}${p.reported ? " (OpenRouter가 알려 준 실제 값)" : " (가격표로 계산)"}${p.input != null ? ` · 입력 ${money(p.input)} · 출력 ${money(p.output)}` : ""}`);
+    out.push(`이번 응답 ${money(p.total)}${p.reported ? (r?.hook ? " (프로바이더가 알려 준 실제 값)" : " (OpenRouter가 알려 준 실제 값)") : p.flex ? " (가격표의 플렉스 값 — 표준가의 절반)" : " (가격표로 계산)"}${p.input != null ? ` · 입력 ${money(p.input)} · 출력 ${money(p.output)}` : ""}`);
     out.push(p.saved < 0 ? `캐시 쓰기 값 때문에 오히려 ${money(-p.saved)} 더 들었어요(읽은 캐시가 적고 새로 쓴 캐시가 많음)` : `캐시로 아낀 값 ${p.saved != null ? money(p.saved) : "- (이 모델의 캐시 가격을 몰라요)"}${p.saved > 0 && p.total > 0 ? ` · 캐시가 없었다면 ${money(p.total + p.saved)}` : ""}`);
     if (p.model) out.push(`가격 기준 ${p.model} (OpenRouter 가격표, 달러)`);
   } else out.push("가격: 이 모델의 가격을 찾지 못했어요(토큰만 보여 드려요)");
@@ -128,7 +131,7 @@ export function costLines(r) {
 }
 // 복사용 글: 요약 + 상세
 export const recReport = (r, d = null) => [`Dusk 응답 비용·캐시 · ${new Date(r.at).toLocaleString()} · 모델 ${r.model || "알 수 없음"}`, cacheText(r), ...costLines(r), cacheNote(r), ...(d ? ["── 상세", ...diffLines(r, d)] : [])].join("\n");
-const summaryOf = (r) => `⚡ ${cacheText(r)}${r?.pdf ? ` · PDF ${r.pdf.pages}쪽` : ""}${r?.price ? ` · 이번 ${money(r.price.total)}${r.price.saved > 0 ? ` · 아낌 ${money(r.price.saved)}` : ""}` : ""}`;   // 글(접근성 이름·복사용)
+const summaryOf = (r) => `⚡ ${cacheText(r)}${r?.pdf ? ` · PDF ${r.pdf.pages}쪽` : ""}${r?.price ? ` · 이번 ${money(r.price.total)}${r.tier === "flex" ? "(플렉스)" : ""}${r.price.saved > 0 ? ` · 아낌 ${money(r.price.saved)}` : ""}` : ""}`;   // 글(접근성 이름·복사용)
 // 12-01 디자인: 닫힘 = 한 줄 칩(캐시 배지 · 입력 · 이번 값 · 아낀 값) / 열림 = 구성 막대 · 카드 3칸 · 아낀 값 · 복사·상세 버튼. 인라인 스타일만(메시지 HTML)
 const inner = (r, d = null, { noClick = false } = {}) => {
   if (r?.unread) return unreadInner(r);
@@ -142,7 +145,7 @@ const inner = (r, d = null, { noClick = false } = {}) => {
     + pill(`⚡ ${pc}%`, `rgba(${rgb},.18)`, c)
     + (r?.pdf ? pill(`📄 PDF ${n(r.pdf.pages)}쪽`, "rgba(91,156,240,.18)", "#5b9cf0") : "")
     + `<span style="font-size:12.5px;${MUTE};flex:1 1 auto;min-width:120px">캐시 ${n(cached)} / 입력 ${n(input)}토큰</span>`
-    + (pr ? `<span style="font-size:13px;font-weight:800;white-space:nowrap">${esc(money(pr.total))}</span>${pr.saved > 0 ? pill(`−${esc(money(pr.saved))} 아낌`, "rgba(72,187,120,.16)", GREEN) : ""}` : "")
+    + (pr ? `${r?.tier === "flex" ? pill("플렉스", "rgba(91,156,240,.16)", "#5b9cf0") : ""}<span style="font-size:13px;font-weight:800;white-space:nowrap">${esc(money(pr.total))}</span>${pr.saved > 0 ? pill(`−${esc(money(pr.saved))} 아낌`, "rgba(72,187,120,.16)", GREEN) : ""}` : "")
     + `</summary>`;
   const bar = `<div style="margin:2px 0 4px"><div style="display:flex;height:8px;border-radius:999px;overflow:hidden;background:${LINE}">`
     + `<span style="width:${w(cached)}%;background:${GREEN}"></span><span style="width:${w(cw)}%;background:${AMBER}"></span><span style="width:${w(fresh)}%;background:rgba(160,160,176,.55)"></span></div>`
@@ -175,7 +178,7 @@ function unreadInner(r) {
   const pdf = r.pdf ? ` · 📄 PDF ${n(r.pdf.pages)}쪽으로 보냈어요(프롬프트·대화 ${n(r.pdf.cells)}칸)` : r.pdfOff ? ` · 📄 PDF 안 붙음: ${r.pdfOff}` : "";
   return `<details style="margin-top:10px;font-size:13px;line-height:1.5;border:1px solid rgba(157,153,193,.35);border-radius:14px;padding:0 10px;background:rgba(157,153,193,.06)"><summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 2px"><span style="display:inline-flex;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:800;background:rgba(157,153,193,.18);color:#9d99c1">⚡ ?</span><span style="font-size:12.5px;${MUTE}">이번 응답의 실제 토큰을 못 읽었어요${esc(pdf)}</span></summary><div style="padding:4px 2px 9px;font-size:12px;${MUTE};word-break:keep-all">${esc(r.why || "요청 기록에서 이 응답을 찾지 못했어요.")}<br>이 표시는 숫자를 못 읽었다는 뜻이에요. 캐시가 깨졌다는 뜻은 아니에요.</div></details>`;
 }
-export const UNREAD_WHY = { pmOff: "유미(Provider Manager)로 보낸 요청이에요. 유미 설정 → 훅 탭에서 ‘Dusk 캐시 상자 사용량’을 켜면 실제 입력·캐시 토큰이 여기 보여요(요청은 바꾸지 않고 숫자만 받아요).", plugin: "프로바이더 플러그인(유미·컵케이크 등)으로 보낸 요청은 리스 요청 기록에 남지 않아요. 그 프로바이더가 실제로 보낸 글·토큰·캐시를 Dusk가 볼 수 없으니, 캐시는 프로바이더 쪽 표시로 확인해 주세요.", denied: "‘요청 기록 보기’ 권한이 꺼져 있어 캐시·비용을 못 읽어요. 플러그인 권한에서 켜 주세요.", gone: "리스는 요청 기록을 최근 20개만 보여 줘요. 응답 뒤 위키 기록·임베딩 같은 보조 호출이 많이 나가 이 응답 기록이 밀려났거나, 기록에 응답 토큰이 안 남았어요." };
+export const UNREAD_WHY = { cpmOff: "컵케이크 프로바이더 매니저로 보낸 요청이에요. CPM 설정 → 글로벌 탭 → ‘플러그인 요청 정보 공유’에서 ‘요청이 끝나면 구독한 플러그인에 정보 보내기’를 켜면 실제 입력·캐시 토큰이 여기 보여요(요청은 바꾸지 않고 숫자만 받아요).", pmOff: "유미(Provider Manager)로 보낸 요청이에요. 유미 설정 → 훅 탭에서 ‘Dusk 캐시 상자 사용량’을 켜면 실제 입력·캐시 토큰이 여기 보여요(요청은 바꾸지 않고 숫자만 받아요).", plugin: "프로바이더 플러그인(유미·컵케이크 등)으로 보낸 요청은 리스 요청 기록에 남지 않아요. 그 프로바이더가 실제로 보낸 글·토큰·캐시를 Dusk가 볼 수 없으니, 캐시는 프로바이더 쪽 표시로 확인해 주세요.", denied: "‘요청 기록 보기’ 권한이 꺼져 있어 캐시·비용을 못 읽어요. 플러그인 권한에서 켜 주세요.", gone: "리스는 요청 기록을 최근 20개만 보여 줘요. 응답 뒤 위키 기록·임베딩 같은 보조 호출이 많이 나가 이 응답 기록이 밀려났거나, 기록에 응답 토큰이 안 남았어요." };
 export const holderClass = (id) => `dusk-cache-${String(id).replace(/[^a-z0-9]/gi, "")}`;
 // 12-12 신고 #165: 리스 화면 권한이 없으면 버튼에 클릭을 달 수 없는데 버튼은 그대로 보여 '안 눌린다'고 했다 → 버튼 대신 이유를 적는다
 export const NO_CLICK = "리스 화면 권한이 없어 ‘복사’와 ‘루네에게 이유 묻기’ 버튼을 쓸 수 없어요. 플러그인 권한에서 Dusk의 메인 화면 접근을 켜고 새로고침해 주세요. 내용은 ‘상세 정보’ 맨 아래 글을 선택해 복사할 수 있어요.";

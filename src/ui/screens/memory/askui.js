@@ -6,7 +6,7 @@ import { runeFace } from "../../mascot.js";
 import { searchMemory, askMessages, splitMood, mentionedDocs, wikiDigest, parseEdits, stripEdits, parseFixes, stripFixes, applyFix } from "../../../engine/runeask.js";
 import { runAITask } from "../../../engine/runai.js";
 import { isStopError } from "../../../engine/aistop.js";
-import { pickForDusk } from "../../../data/modelhub.js";
+import { pickForDusk, runeDefaultPick } from "../../../data/modelhub.js";
 import { folderIdOf } from "../../../data/memorystore.js";
 import { editCycleDoc } from "../../../data/cyclesync.js";
 import { editCycleDay } from "../../../engine/pregedit.js";
@@ -28,8 +28,9 @@ export async function openAsk(ctx, { question = "", host = null } = {}) {
   const history = []; let mode = "memory", busy = false, ac = null;
   // 2.2.73 묻는 모델: 보조 모델(기본) · 메인 모델 · Dusk 설정(정리 노트 모델). 이 기기에 기억
   const MODEL_KEY = "dusk.rune.model";
-  let model = "submodel"; try { const v = await api.pluginStorage?.getItem?.(MODEL_KEY); if (["submodel", "model", "dusk"].includes(v)) model = v; } catch { /* 기본 */ }
-  const pickOf = async () => (model === "dusk" ? pickForDusk(api, "director") : { mode: model, stage: "기억 묻기" });
+  let model = "submodel", chosen = false; try { const v = await api.pluginStorage?.getItem?.(MODEL_KEY); if (["submodel", "model", "dusk"].includes(v)) { model = v; chosen = true; } } catch { /* 기본 */ }
+  // 12-18 신고 #267: 고르지 않았으면 장기기억 분석 모델 칸(메모리 등)을 따른다
+  const pickOf = async () => (!chosen ? runeDefaultPick("기억 묻기") : model === "dusk" ? pickForDusk(api, "director") : { mode: model, stage: "기억 묻기" });
   const log = h("div", { class: "rb-ask-log", "aria-live": "polite" });
   const face = (mood) => runeFace(mood, 40);
   const add = (who, text, { mood = "smile", src = null } = {}) => {
@@ -117,7 +118,8 @@ export async function openAsk(ctx, { question = "", host = null } = {}) {
   return modal(H, (done) => h("div", { class: "rb-dialog rb-ask", role: "dialog", "aria-modal": "true", "aria-label": "루네에게 기억 묻기" },
     h("div", { style: "display:flex;align-items:center;gap:10px" }, runeFace("basic", 34), h("h3", { style: "margin:0;flex:1" }, "루네에게 묻기"), btn("닫기", { size: "sm", onClick: () => { ac?.abort?.(); done(null); } })),
     modeSeg, log, h("div", { class: "rb-ask-in" }, input, sendBtn),
-    h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, h("small", { class: "rb-muted" }, "묻는 모델"),
-      segmented([["submodel", "보조 모델"], ["model", "메인 모델"], ["dusk", "Dusk 설정"]], model, (v) => { model = v; try { api.pluginStorage?.setItem?.(MODEL_KEY, v); } catch { /* 이번만 */ } }, "묻는 모델"),
+    h("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, h("small", { class: "rb-muted" }, "루네 모델(점검·캐시 진단도 같이)"),
+      // 12-19 신고 #287: 고르지 않았는데도 '보조 모델'이 켜져 보였고, 한 번 누르면 점검·캐시 진단까지 보조 모델로 굳었다 → '기억 모델 따라감'을 기본 칸으로 보이고, 누르면 고른 값을 지운다
+      segmented([["auto", "기억 모델 따라감"], ["submodel", "보조 모델"], ["model", "메인 모델"], ["dusk", "Dusk 설정"]], chosen ? model : "auto", (v) => { chosen = v !== "auto"; if (chosen) model = v; try { if (chosen) api.pluginStorage?.setItem?.(MODEL_KEY, v); else if (api.pluginStorage?.removeItem) api.pluginStorage.removeItem(MODEL_KEY); else api.pluginStorage?.setItem?.(MODEL_KEY, "auto"); } catch { /* 이번만 */ } }, "루네 모델"),
       h("small", { class: "rb-muted" }, "질문마다 1번 호출 · ‘기억에서 찾기’는 이 채팅의 기록·위키를 보고, 부탁하면 위키·기록·장면·월경 주기도 고쳐요(반영을 눌러야 저장)."))));
 }

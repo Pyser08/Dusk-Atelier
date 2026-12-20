@@ -184,12 +184,29 @@ function splitHead(content) {
   while (i < lines.length && (!lines[i].trim() || DECO_LINE.test(lines[i].trim()))) i++;
   return { head: lines.slice(0, i).map((l) => l.trim()).filter(Boolean), rest: lines.slice(i) };
 }
+// 12-19 로어북 이름 겹침 막기 신고: 다른 도구(SGU 등)·리스바드 업데이트로 Dusk 문 앞뒤에 글이 붙으면 문을 못 알아봐 본문으로 여기고 한 겹 더 감쌌다
+//   (안에 @@activate가 글로 들어가거나 문이 두 겹) → 짝이 맞는 닫힘을 세어 찾고, 문 밖에 붙은 글은 본문에 넣고, 안쪽에 겹친 Dusk 문은 벗긴다
+const ifDepth = (line) => (line.match(/\{\{#if[\s:]/g) ?? []).length - (line.match(/\{\{\/if\}\}/g) ?? []).length;
 function unwrap(rest) {
   const r = [...rest];
   while (r.length && !r[r.length - 1].trim()) r.pop();
-  if (r.length >= 2 && GATE_OPEN.test(r[0].trim()) && r[r.length - 1].trim() === GATE_CLOSE) return { gated: true, body: r.slice(1, -1).join("\n") };
-  return { gated: false, body: r.join("\n") };
+  if (r.length >= 2 && GATE_OPEN.test(r[0].trim()) && r[r.length - 1].trim() === GATE_CLOSE && (closeOf(r, 0) === r.length - 1 || closeOf(r, 0) < 0)) {
+    const inner = r.slice(1, -1);
+    return { gated: true, body: inner.length && GATE_OPEN.test(inner[0].trim()) ? unwrap(inner).body : inner.join("\n") };   // 두 겹으로 감싼 것은 안쪽 문도 벗긴다
+  }
+  const o = r.findIndex((l) => GATE_OPEN.test(l.trim()));
+  const c = o >= 0 ? closeOf(r, o) : -1;
+  if (o < 0 || c < 0 || r[c].trim() !== GATE_CLOSE) return { gated: false, body: r.join("\n") };
+  const pre = r.slice(0, o).filter((l) => !OWNED_DECO.test(l.trim())), post = r.slice(c + 1);
+  return { gated: true, body: [...pre, unwrap(r.slice(o + 1, c)).body, ...post].join("\n").replace(/^\n+|\n+$/g, "") };
 }
+// 문 줄(o)과 짝이 맞는 {{/if}} 줄 번호. 못 찾으면 -1
+function closeOf(r, o) {
+  let d = 0;
+  for (let i = o; i < r.length; i++) { d += ifDepth(r[i]); if (d <= 0) return i > o ? i : -1; }
+  return -1;
+}
+export const isWrapped = (content) => unwrap(splitHead(content).rest).gated;
 export function bodyOf(content) {
   return unwrap(splitHead(content).rest).body.trim();
 }

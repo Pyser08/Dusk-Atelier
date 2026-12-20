@@ -28,7 +28,7 @@ import { openEmbedModal } from "./embedmodal.js";
 import { embedBanner } from "./embedbanner.js";
 import { maybeAskBardWiki } from "./modebar.js";
 import { gaugeMultCard } from "./gaugemultui.js";
-import { guidesRow, heartRow, quirkRow, romanceRow, recordKoRow, appendRow, liftPostRow, cacheFitRow, cacheBoxRow, cacheFxRow, cacheAllRow, autoFitRow, fixedFrontRow } from "./guidesui.js";
+import { guidesRow, heartRow, quirkRow, romanceRow, recordKoRow, appendRow, liftPostRow, cacheFitRow, cacheBoxRow, cacheFxRow, cacheAllRow, autoFitRow, fixedFrontRow, keepAliveRow } from "./guidesui.js";
 import { aiTag, aiLegend } from "./aicost.js";
 import { ensureMemAddonCss } from "./memaddoncss.js";
 import { adultSeedRow } from "./adultseedmodal.js";
@@ -132,6 +132,7 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
   memOptions.append(romanceRow(idx, save));
   memOptions.append(recordKoRow(idx, save));
   memOptions.append(cacheAllRow(idx, save, ctx, { details: [cacheFitRow(ctx), autoFitRow(idx, save, ctx), appendRow(idx, save, ctx), fixedFrontRow(idx, save, ctx), liftPostRow(idx, save, ctx)] }));   // 12-16 캐싱 토글 하나로
+  memOptions.append(keepAliveRow(idx, save, ctx));   // 12-18 캐시 유지
   { const boxRow = cacheBoxRow(ctx); if (boxRow) memOptions.append(boxRow); }
   { const fxRow = cacheFxRow(ctx); if (fxRow) memOptions.append(fxRow); }   // 12-16 캐시 적중 이펙트
   memOptions.append(orow("상태이상", "취함·부상·감기·최음제·수면 부족처럼 인물에게 생긴 상태를 기록하고, 나을 때까지(또는 정한 날만큼) 행동에 반영해요. 인물 위키와 이름 상태창에 보여요.", inj.status !== false, (o, v) => { o.status = v; }, "status"));

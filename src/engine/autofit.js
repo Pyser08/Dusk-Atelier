@@ -16,6 +16,10 @@ const isOwn = (m) => typeof m?.content === "string" && m.content.startsWith(AF_M
 const duskUnit = (u) => /^\s*\[(?:Dusk|System · Dusk)/.test(u);   // 사라진 Dusk 칸은 '이제 적용 안 됨'으로 알리지 않는다(지난 턴 기억 칸은 장부가 맡고, 새 기억은 뒤에 따로 온다)
 const keyCell = (m) => `${m?.role}\u0001${strOf(m)}`;
 const head = (t, n = 70) => { const l = String(t).split("\n").map((x) => x.trim()).find((x) => x.length >= 4) ?? String(t).trim(); return l.length > n ? l.slice(0, n) + "…" : l; };
+// 12-18 알림에 쓰는 첫머리: 태그만 있는 줄(<lore> 등)은 건너뛰고 그 태그를 앞에 붙인다 — 예전엔 “<lore>”만 적혀 어느 글인지 몰랐다
+const label = (t, n = 70) => { const ls = String(t).split("\n").map((x) => x.trim()).filter(Boolean), tags = [];
+  for (const l of ls) { if (/^<[A-Za-z][^<>]{0,60}>$/.test(l)) { tags.push(l); continue; } if (l.length < 4) continue; return head(tags.join(" ") + (tags.length ? " " : "") + l, n); }
+  return head(t, n); };
 const clone = (l) => l.map((m) => ({ ...m }));
 
 export function createAutoFit() { return { prev: null, sent: new Set(), chars: 0, turn: 0, carry: new Set() }; }
@@ -120,10 +124,13 @@ function autoFit0(S, list, { cold = false, maxChars = null } = {}) {
   S.gone ??= new Set(); S.repl ??= new Map();
   const here = (u) => unitsC.has(u) || within(u, LC);
   const back = [...S.gone].filter((u) => here(u) && !D.includes(u));
+  // 12-18 다시 켜짐은 앞에 본문이 그대로 남아 있으면 첫머리만 다시 가리킨다(Jevcache 로어북 보관소 참고 — 다시 켤 때마다 본문을 또 붙여 쌓이던 것).
+  // 고정해 보내는 앞부분(지난 바뀐 글 칸 포함)에 줄이 다 있고, 같은 첫머리를 가진 다른 덩어리가 없을 때만. 아니면(자르기로 사라짐 등) 예전처럼 본문째
+  const backRef = new Set(back.filter((u) => within(u, LP) && ![...unitsP].some((x) => x !== u && label(x) === label(u))));
   const rev = [...S.repl].filter(([now, was]) => here(was) && !here(now)).map(([now, was]) => ({ was: now, now: was }));
   for (const r of rev) R.push(r);
   // 한 번에 거의 다 바뀜 판정은 앞에 남는 옛 글(대신함·사라짐)로만 — 새로 생긴 글은 어차피 한 번은 보내야 해서 새로 시작해도 싸지 않다(허브 #324·#335 큰 로어 켜짐)
-  const frozenLen = FP.reduce((n, m) => n + strOf(m).length, 0), stale = R.reduce((n, r) => n + r.was.length, 0) + D.reduce((n, u) => n + u.length, 0), burst = [...R.map((r) => r.now), ...A, ...back].reduce((n, u) => n + u.length, 0) + D.length * 80;
+  const frozenLen = FP.reduce((n, m) => n + strOf(m).length, 0), stale = R.reduce((n, r) => n + r.was.length, 0) + D.reduce((n, u) => n + u.length, 0), burst = [...R.map((r) => r.now), ...A, ...back.filter((u) => !backRef.has(u))].reduce((n, u) => n + u.length, 0) + (D.length + backRef.size) * 80;
   const cap = maxChars ?? Math.max(AF_MIN_CHARS, Math.round(total * AF_SHARE));
   if (globalThis.process?.env?.AF_DEBUG && burst > frozenLen * AF_BURST) console.log("[AF burst]", frozenLen, burst, JSON.stringify({ R: R.map((r) => [head(r.was, 50), head(r.now, 50), r.now.length]), A: A.map((u) => [head(u, 60), u.length]), D: D.map((u) => head(u, 60)) }).slice(0, 1500));
   if (stale > frozenLen * AF_BURST) return pass("burst");   // 거의 다 바뀜(프리셋 교체 등) — 쌓아 보내느니 새로 시작
@@ -134,8 +141,9 @@ function autoFit0(S, list, { cold = false, maxChars = null } = {}) {
     const parts = [HEAD];
     for (const r of R) parts.push(`### Updated (replaces earlier: “${head(r.was)}”)\n${r.now}`);
     for (const u of A) parts.push(`### Added\n${u}`);
-    for (const u of back) parts.push(`### Applies again (cancels the earlier “No longer applies”)\n${u}`);
-    if (D.length) parts.push(`### No longer applies\n${D.map((u) => `- “${head(u)}”`).join("\n")}`);
+    for (const u of back) if (!backRef.has(u)) parts.push(`### Applies again (cancels the earlier “No longer applies”)\n${u}`);
+    if (backRef.size) parts.push(`### Applies again (cancels the earlier “No longer applies” — the full text is still above)\n${[...backRef].map((u) => `- “${label(u)}”`).join("\n")}`);
+    if (D.length) parts.push(`### No longer applies\n${D.map((u) => `- “${label(u)}”`).join("\n")}`);
     upd = { role: "user", content: parts.join("\n\n") };
     for (const r of R) { S.sent.add("r:" + r.now); S.sent.add("w:" + r.was); S.sent.delete("r:" + r.was); S.repl.delete(r.was); S.repl.set(r.now, r.was); }
     for (const u of A) { S.sent.add("a:" + u); S.gone.delete(u); } for (const u of D) { S.sent.add("d:" + u); S.sent.delete("a:" + u); S.gone.add(u); }

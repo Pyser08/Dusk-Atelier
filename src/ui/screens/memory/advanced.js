@@ -134,7 +134,9 @@ function customPrompts(ctx, s, ed, bot, live) {
   };
   return sec(["추가 프롬프트", null], "기본 규칙 뒤에 덧붙는 내 규칙이에요. 출력 형식은 바꾸지 못해요. 단계마다 켜고 끌 수 있어요.",
     list.map(row), list.length ? null : h("p", { class: "rb-muted" }, "아직 없어요."),
-    h("div", { class: "rb-mem-sact" }, btn("모든 곳에 추가", { onClick: () => add("all") }), btn("이 봇에만 추가", { onClick: () => add("bot") }), btn("이 채팅에만 추가", { disabled: !live, title: live ? "" : "이 채팅을 연 상태에서 쓸 수 있어요", onClick: () => add("chat") })));
+    h("div", { class: "rb-mem-sact" }, btn("모든 곳에 추가", { onClick: () => add("all") }), btn("이 봇에만 추가", { onClick: () => add("bot") }), btn("이 채팅에만 추가", { disabled: !live, title: live ? "" : "이 채팅을 연 상태에서 쓸 수 있어요", onClick: () => add("chat") }),
+      // 12-18 신고 #259: 잘못 고친 규칙을 한 번에 처음 상태(추가 프롬프트 없음)로 — 기본 규칙은 원래 고칠 수 없어 그대로다
+      list.length ? btn("모두 지우고 처음으로", { onClick: async () => { if (await confirmDialog(ctx.win, { title: `추가 프롬프트 ${list.length}개를 모두 지울까요?`, body: "기본 기억 규칙만 남아요(기본 규칙은 바뀌지 않아요). 되돌릴 수 없어요.", ok: "모두 지우기", danger: true })) { ed((x) => { x.customPrompts = []; }); ctx.toast("추가 프롬프트를 모두 지웠어요. 이제 기본 규칙만 써요"); } } }) : null));
 }
 
 const nameOk = (v) => { const t = String(v ?? "").normalize("NFC").trim(); if (!t || t.length > 160 || /[\u0000-\u001f\u007f]|\{\{|\}\}/.test(t)) throw new Error("이름은 160자 이내, 제어 문자와 {{ }} 없이 적어 주세요."); return t; };

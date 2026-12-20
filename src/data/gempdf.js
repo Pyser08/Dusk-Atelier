@@ -6,7 +6,7 @@ export function createGemPdf({ log = () => {}, now = () => Date.now() } = {}) {
   let lastText = "", lastV = null;
   async function convert(messages) {
     try {
-      const plan = planWhole(messages); if (!plan) return { messages, info: { used: 0, off: wholeWhy(messages) } };
+      const o = globalThis.__duskPdfGate === true ? {} : { minTok: 0 }, plan = planWhole(messages, o); if (!plan) return { messages, info: { used: 0, off: wholeWhy(messages, o) } };   // 12-18 켜면 늘 PDF(짧아도)
       const t0 = now();
       if (plan.text !== lastText) { const r = buildTextPdf(plan.text); lastV = { data: toBase64(r.bytes), pages: r.pages }; lastText = plan.text; }
       if (lastV.data.length > MAX_BYTES) return { messages, info: { used: 0, off: "PDF가 너무 커요" } };

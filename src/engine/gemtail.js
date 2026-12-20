@@ -3,7 +3,15 @@
 // 프리셋·봇·모듈·로어북의 system(출력 형식 지시 등)은 건드리지 않는다 — 지시가 약해져 상태창 태그 등이 깨질 수 있다.
 import { MARKER } from "./memoryinject.js";
 import { usageExtra } from "./costcalc.js";
-export const TAIL_MARK = "[System · Dusk]\n";
+import { dropPingLogs } from "./keepalive.js";
+
+// 12-18 신고 #269: 요금 등급 — 응답(trafficType·serviceTier)에 플렉스가 있으면 그것, 없으면 보낸 본문의 service_tier·serviceTier(플렉스만 본다)
+export function tierOf(response, body) {
+  const r = String(response ?? "").match(/"(?:trafficType|serviceTier|service_tier)"\s*:\s*"([^"]+)"/)?.[1] ?? "";
+  if (/flex/i.test(r)) return r;
+  const b = String(body ?? "").match(/"(?:service_tier|serviceTier)"\s*:\s*"(flex)"/i)?.[1];
+  return b ? "flex" : r;
+}export const TAIL_MARK = "[System · Dusk]\n";
 const isTail = (m) => m?.role === "user" && typeof m.content === "string" && m.content.startsWith(TAIL_MARK.trim());
 // 순서 보강(12-01, 사용자 결정): 캐시 때문에 옮긴 글에 원래 자리(§번호)·성격을 붙이고, 맨 앞에 매 턴 같은 목차를 둔다(캐시에 그대로 걸림).
 // §1 원래 시스템 프롬프트 바로 뒤(위키·정리 노트·모듈 안내) · §2 앞쪽에서 옮긴 프롬프트·로어북 system · §3 Dusk 이야기 기록(제자리, 역할만 user)
@@ -24,6 +32,18 @@ export function addLayout(messages) {
   const base = list.some(isLayout) ? list.filter((m) => !isLayout(m)) : list;
   const i = base.findIndex(isTail); if (i < 0 || base[i].content.endsWith(LAYOUT_TAIL)) return base;
   return base.map((m, k) => (k === i ? { ...m, content: m.content + LAYOUT_TAIL } : m));
+}
+// 12-18 신고 #257: 보내기 직전 안전장치 — 똑같은 Dusk 블럭(노트·기억 등, 1천 자 이상)이 두 번 들어 있으면 뒤의 것을 뺀다(앞부분은 그대로라 캐시가 안 깨진다).
+// 신고에서는 10만 자 노트 블럭이 두 번 들어가 토큰이 두 배가 됐다. 어느 단계에서 복제됐는지는 아직 재현 못 함 → 뺀 수를 진단에 남긴다
+export function dropDupDusk(list) {
+  if (!Array.isArray(list)) return { messages: list, dropped: 0 };
+  const seen = new Set(), out = []; let dropped = 0;
+  for (const m of list) {
+    const c = typeof m?.content === "string" ? m.content : null;
+    if (c && c.length >= 1000 && /^\s*\[(?:Dusk|System · Dusk)/.test(c) && !m.memo) { const k = `${m.role}\u0001${c}`; if (seen.has(k)) { dropped++; continue; } seen.add(k); }
+    out.push(m);
+  }
+  return { messages: dropped ? out : list, dropped };
 }
 // 인물 위키·정리 노트(pot replaceWikiMarker)는 맨 앞 system 묶음 바로 뒤에 들어가고 매 턴 바뀐다 → 마지막 유저 말 바로 앞으로 옮긴다.
 // 유저 말 앞이라 모델이 마지막에 읽는 것은 여전히 유저의 입력이다(뒤에 두면 입력을 건너뛰는 문제가 있었다). 글은 그대로.
@@ -116,7 +136,8 @@ export function noteDuskSent(url, body, status = null) {
   list.push({ timestamp: Date.now(), url: String(url ?? "").split("?")[0], body: typeof body === "string" ? body : JSON.stringify(body ?? ""), status, response: "" });
   if (list.length > 4) list.splice(0, list.length - 4);
 }
-export const withDuskSent = (logs) => (logs == null ? logs : [...(Array.isArray(logs) ? logs : []), ...(globalThis.__duskSentLog ?? [])]);
+// 12-18 캐시 유지 핑 요청은 뺀다(본 요청과 본문이 같아 그 턴 값으로 읽힐 수 있다)
+export const withDuskSent = (logs) => (logs == null ? logs : [...dropPingLogs(Array.isArray(logs) ? logs : []), ...(globalThis.__duskSentLog ?? [])]);
 function modelIn(body) { try { const b = JSON.parse(body); return String(b?.model ?? b?.modelId ?? b?.model_id ?? ""); } catch { return ""; } }
 // 신고 #109: 주소에서 모델 이름 — Gemini·Vertex /models/<이름>, Bedrock(유미 프로바이더 등) /model/<id>/invoke·converse, Azure /deployments/<이름>/
 export function urlModel(url) {
@@ -209,7 +230,7 @@ export function readLogs(logs, since = 0, until = Infinity, needle = "", first =
   if (!best) return null;
   const bodyModel = modelIn(best.body);
   const docTok = docTokens(best.response);
-  return { at: Number.isFinite(Number(best.timestamp)) ? Number(best.timestamp) : null, marked: String(best.body ?? "").includes(MARKER), model: bodyModel || urlModel(best.url) || respModel(best.response), ...(docTok != null ? { docTok } : {}), router: OPENROUTER.test(String(best.url ?? "")), native: GEM_CALL.test(String(best.url ?? "")) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), gemini: GEM_CALL.test(String(best.url ?? "")) || (/gemini/i.test(bodyModel) && !/gemma/i.test(bodyModel)) || GEN4_NAME.test(bodyModel) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), ...usageExtra(best.response), ...usageIn(best.response), body: best.body, info: { host: String(best.url ?? "").match(/^https?:\/\/([^/:?]+)/)?.[1] ?? "", provider: String(best.response ?? "").match(/"provider"\s*:\s*"([^"\\]{1,60})"/)?.[1] ?? "", ...bodyOpts(best.body), seen, at: Number(best.timestamp), status: best.status ?? null, model: (urlModel(best.url) || bodyModel || respModel(best.response)), think: lastNum(best.response, "thoughtsTokenCount"), out: lastNum(best.response, "candidatesTokenCount"), tier: String(best.response ?? "").match(/"(?:trafficType|serviceTier)"\s*:\s*"([^"]+)"/)?.[1] ?? "", hasCacheField: /"cachedContentTokenCount"|"cached_tokens"|"cache_read_input_tokens"/.test(String(best.response ?? "")), geminiUsage: /"promptTokenCount"/.test(String(best.response ?? "")) } };
+  return { at: Number.isFinite(Number(best.timestamp)) ? Number(best.timestamp) : null, marked: String(best.body ?? "").includes(MARKER), model: bodyModel || urlModel(best.url) || respModel(best.response), ...(docTok != null ? { docTok } : {}), router: OPENROUTER.test(String(best.url ?? "")), native: GEM_CALL.test(String(best.url ?? "")) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), gemini: GEM_CALL.test(String(best.url ?? "")) || (/gemini/i.test(bodyModel) && !/gemma/i.test(bodyModel)) || GEN4_NAME.test(bodyModel) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), ...usageExtra(best.response), ...usageIn(best.response), body: best.body, info: { host: String(best.url ?? "").match(/^https?:\/\/([^/:?]+)/)?.[1] ?? "", provider: String(best.response ?? "").match(/"provider"\s*:\s*"([^"\\]{1,60})"/)?.[1] ?? "", ...bodyOpts(best.body), seen, at: Number(best.timestamp), status: best.status ?? null, model: (urlModel(best.url) || bodyModel || respModel(best.response)), think: lastNum(best.response, "thoughtsTokenCount"), out: lastNum(best.response, "candidatesTokenCount"), tier: tierOf(best.response, best.body), hasCacheField: /"cachedContentTokenCount"|"cached_tokens"|"cache_read_input_tokens"/.test(String(best.response ?? "")), geminiUsage: /"promptTokenCount"/.test(String(best.response ?? "")) } };
 }
 // 12-09 신고 #124·#131: 리스는 응답 메시지마다 만든 모델을 generationInfo.model에 적는다(플러그인이 읽을 수 있는 채팅 데이터).
 // 플러그인 프로바이더는 모델마다 리스 모델을 따로 등록한다 — 유미 "[PM] gemini-3.8-flash (Vertex AI …)", 컵케이크 "🧁 [그룹] 모델". aiModel 아이디면 "pluginmodel:::이름"·"custom".

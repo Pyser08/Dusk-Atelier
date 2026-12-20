@@ -39,19 +39,17 @@ test("대조값과 '이미 기록한 응답' 판단용 글은 그대로, 기록 
 const pdfWord = (url) => { const raw = Buffer.from(url.split(",")[1], "base64").toString("latin1"), map = new Map([...raw.matchAll(/<([0-9A-F]{4})><([0-9A-F]{4})>/g)].map((x) => [x[1], String.fromCharCode(parseInt(x[2], 16))])); const text = [...raw.matchAll(/<((?:[0-9A-F]{4})+)> ?Tj|<((?:[0-9A-F]{4})+)>'/g)].map((x) => (x[1] ?? x[2]).match(/.{4}/g).map((c) => map.get(c) ?? "").join("")).join(""); return text; };
 const fake = (sees, real = "race|A|인간") => { const calls = []; return { calls, runLLMModel: async (o) => { const att = o.messages.at(-1).multimodals?.[0]; calls.push({ pdf: !!att, o }); const w = att && sees ? pdfWord(att.base64).match(/DUSK\d{6}/)?.[0] ?? "" : ""; return { type: "success", result: w || (att && !sees ? "알겠습니다." : real) }; } }; };
 const msgs = [{ role: "system", content: "지침 ".repeat(400) }, { role: "user", content: "최근 대화 ".repeat(800) }];
-test("첨부를 버리면 글로, 전달되면 PDF로. 확인은 한 번만", async () => {
+test("12-18 장기기억 PDF를 켜면 전달 확인 없이 늘 PDF로(첨부를 버리는 연결이어도)", async () => {
   resetPdfProbe(); const no = fake(false);
   await runAI(no, msgs, { mode: "submodel", pdf: true, noUserPrompts: true }); await runAI(no, msgs, { mode: "submodel", pdf: true, noUserPrompts: true });
-  assert.deepEqual(no.calls.map((c) => c.pdf), [true, false, false]); assert.deepEqual(no.calls[1].o.messages, msgs);
-  resetPdfProbe(); const yes = fake(true);
-  await runAI(yes, msgs, { mode: "submodel", pdf: true, noUserPrompts: true }); await runAI(yes, msgs, { mode: "submodel", pdf: true, noUserPrompts: true });
-  assert.deepEqual(yes.calls.map((c) => c.pdf), [true, true, true]); const inside = pdfWord(yes.calls[1].o.messages.at(-1).multimodals[0].base64);
+  assert.deepEqual(no.calls.map((c) => c.pdf), [true, true]);
+  const inside = pdfWord(no.calls[1].o.messages.at(-1).multimodals[0].base64);
   assert.ok(inside.includes("지침") && inside.split("최근").length > 700 && !inside.includes("[object"), "PDF 안에 요청 글이 실제로 들어 있다");
 });
-test("위키 기록도 같다. 동시에 불러도 확인은 한 번, PDF를 안 켰으면 확인도 안 한다", async () => {
-  resetPdfProbe(); setRisuSubPdf(true); const no = fake(false, '{"ok":true}');
+test("12-18 위키 기록도 켜면 늘 PDF, 안 켰으면 글", async () => {
+  resetPdfProbe(); setRisuSubPdf(true); const no = fake(true, '{"ok":true}');
   const run = () => callWriterModel(no, null, { provider: "risuai" }, "기록 ".repeat(3000), { stageLabel: "Writer" });
-  assert.deepEqual(await Promise.all([run(), run()]), ['{"ok":true}', '{"ok":true}']); assert.deepEqual(no.calls.map((c) => c.pdf), [true, false, false]);
+  assert.deepEqual(await Promise.all([run(), run()]), ['{"ok":true}', '{"ok":true}']); assert.deepEqual(no.calls.map((c) => c.pdf), [true, true]);
   resetPdfProbe(); setRisuSubPdf(false); const off = fake(true, '{"ok":true}'); await callWriterModel(off, null, { provider: "risuai" }, "기록", { stageLabel: "Writer" }); assert.deepEqual(off.calls.map((c) => c.pdf), [false]);
 });
 test("확인 호출이 실패하면 글로 보내고 5분 뒤 다시 확인한다", async () => {

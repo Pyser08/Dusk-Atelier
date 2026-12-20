@@ -1,7 +1,7 @@
 // 회귀 창 (v1.9.2): 인물을 골라, 그 인물의 기억만 들고 새 채팅을 시작한다.
 // 이 창만 따로 신비한 분위기(밤하늘·금빛 시계)로 꾸민다. 다른 화면 스타일에는 영향을 주지 않는다(.rb-rg 안에서만).
 import { h, replace } from "../dom.js";
-import { modal } from "../kit.js";
+import { modal, switchEl } from "../kit.js";
 import { regressCandidates } from "../../engine/regress.js";
 import { createRegressChat } from "../../data/regress.js";
 import { isGenerating, Busy } from "../../engine/safety.js";
@@ -39,6 +39,9 @@ const CSS = `
 .rb-rg-field{position:relative;display:flex;flex-direction:column;gap:6px;margin-bottom:12px;font-size:12px;color:var(--rb-sub)}
 .rb-rg-field input{min-height:42px;padding:0 14px;border-radius:var(--rb-r2,12px);border:var(--rb-bw,1px) solid var(--rb-line2);background:var(--rb-ctl,var(--rb-surf));color:var(--rb-text);font:inherit;font-size:15px}
 .rb-rg-field input:focus{outline:none;border-color:var(--rb-acc);box-shadow:0 0 0 3px var(--rb-acc-soft)}
+.rb-rg-opt{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:10px 12px;border-radius:var(--rb-r2,12px);border:var(--rb-bw,1px) solid var(--rb-line2);background:var(--rb-surf)}
+.rb-rg-opt b{display:block;font-size:13.5px;color:var(--rb-text)}
+.rb-rg-opt small{display:block;margin-top:2px;font-size:11.5px;line-height:1.5;color:var(--rb-mute)}
 .rb-rg-note{position:relative;margin:0 0 14px;padding:10px 12px;border-left:3px solid var(--rb-acc);font-size:12.5px;line-height:1.6;color:var(--rb-sub);background:var(--rb-surf2,var(--rb-surf));border-radius:0 var(--rb-r2,10px) var(--rb-r2,10px) 0}
 .rb-rg button.rb-rg-go{position:relative;display:block;width:100%;min-height:48px;border-radius:999px;border:0;cursor:pointer;font:inherit;font-size:16px;font-weight:700;letter-spacing:.12em;color:var(--rb-on-acc,#fff);
   background:var(--rb-acc-grad,var(--rb-acc));box-shadow:var(--rb-shadow-sm,none)}
@@ -269,6 +272,12 @@ export async function openRegress(ctx, src) {
     const NOTE_ALL = "모두 골랐어요. 회귀 대신 지금까지 기록된 전부(상황·장면·열린 항목·관계도·인물 위키·게이지·나에 대한 기억)를 새 채팅으로 가져가 이어서 해요. 긴 대화를 새 채팅에서 기억만 들고 이어 가면 토큰을 아낄 수 있어요. 원래 채팅의 마지막 응답이 새 채팅 첫 메시지로 들어가요. 지금 채팅은 그대로 남아요.";
     const note = h("p", { class: "rb-rg-note" }, NOTE_REG);
     const allBtn = h("button", { type: "button", class: "rb-rg-all" }, "전체 선택");
+    // 12-18 원래 채팅 변수 가져오기(기본 꺼짐): 같은 봇의 새 채팅이라 변수 이름이 그대로 맞는다
+    let copyVars = false;
+    const varsSw = switchEl(false, { label: "원래 채팅 변수 가져오기", onChange: (v, el) => { copyVars = v; el.setAttribute("aria-checked", v ? "true" : "false"); } });
+    const varsRow = h("div", { class: "rb-rg-opt" },
+      h("div", null, h("b", null, "원래 채팅 변수 가져오기"), h("small", null, "지금 채팅의 변수를 새 채팅에 그대로 복사해요. 장면·진행도 같은 값을 든 변수라면 옛 진행도 함께 따라와요.")),
+      varsSw);
     const eyebrow = h("span", { class: "rb-rg-eyebrow" }, "Regression"), title = h("h3", { id: "rb-rg-title" }, "회귀 / 채팅 옮기기");
     const sync = () => {
       eyebrow.textContent = isAll() ? "Continue" : "Regression"; title.textContent = isAll() ? "이어서 하기" : "회귀 / 채팅 옮기기";
@@ -308,7 +317,7 @@ export async function openRegress(ctx, src) {
       const tick = setInterval(() => { i = (i + 1) % STAGES.length; stage.textContent = fstage.textContent = STAGES[i]; }, 900);
       try {
         const [res] = await Promise.all([
-          createRegressChat(ctx.api, src.ci, { store: M.store, folder, who: [...pick], mode: cont ? "continue" : "regress", name: nm.value.trim(), isGenerating, Busy }),
+          createRegressChat(ctx.api, src.ci, { store: M.store, folder, who: [...pick], mode: cont ? "continue" : "regress", name: nm.value.trim(), copyVars, isGenerating, Busy }),
           sleep(2800)   // 연출: 시계가 충분히 돌아가게
         ]);
         clearInterval(tick); fstage.textContent = "XII…";
@@ -331,6 +340,7 @@ export async function openRegress(ctx, src) {
         h("div", { class: "rb-rg-bar" }, h("span", null, `인물 ${people.length}명`), allBtn),
         list,
         h("label", { class: "rb-rg-field" }, "새 채팅 이름", nm),
+        varsRow,
         note,
         go, stage
       ] : [h("div", { class: "rb-rg-empty" }, "이 채팅에는 아직 기억된 인물이 없어요.", h("br"), "대화가 조금 쌓인 뒤에 다시 와 주세요.")])
@@ -339,11 +349,14 @@ export async function openRegress(ctx, src) {
   });
 }
 
+/** 변수를 가져왔으면 알림 끝에 붙일 말 */
+export const varsNote = (res) => res?.counts?.vars == null ? "" : res.counts.vars ? ` 변수 ${res.counts.vars}개도 가져왔어요.` : " 원래 채팅에 변수가 없어 가져온 변수는 없어요.";
+
 /** 지금 열린 채팅에서 회귀 창 열기(채팅 메뉴용). 결과가 있으면 안내 토스트 */
 export async function openRegressHere(ctx) {
   const cur = await ctx.memory.switches.currentChat({ fresh: true });
   if (!cur) { ctx.toast("먼저 채팅을 열어 주세요."); return null; }
   const res = await openRegress(ctx, { ci: cur.ci, chaId: cur.chaId, chatId: cur.chatId, chatName: cur.chatName });
-  if (res) ctx.toast(`‘${res.chat.name}’ 채팅을 만들었어요.${res.counts.wiki ? "" : " (인물 위키 문서는 없어서 기억만 옮겼어요)"}`);
+  if (res) ctx.toast(`‘${res.chat.name}’ 채팅을 만들었어요.${res.counts.wiki ? "" : " (인물 위키 문서는 없어서 기억만 옮겼어요)"}${varsNote(res)}`);
   return res;
 }

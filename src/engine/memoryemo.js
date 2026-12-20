@@ -47,6 +47,7 @@ export function applyEmo(folder, emos, anchor, now = Date.now(), { smooth = fals
   const src = srcOf(anchor);
   let changed = 0;
   for (const e of emos ?? []) {
+    if (!e?.from || !e?.to || key(e.from) === key(e.to)) continue;   // 12-18 신고 #256: 자기 자신을 향한 감정({{user}} → {{user}})은 버린다
     const k = key(e.from) + ">" + key(e.to), pair = folder.emo[k] ??= { from: e.from, to: e.to, tags: {}, log: [] };
     const prev = {}, next = {};
     const lover = !!isLover?.(e.from, e.to);

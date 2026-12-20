@@ -13,7 +13,7 @@
 //@allowed-ipc dusk_atelier
 ```
 
-그리고 프로바이더의 `//@name` 값을 Dusk에 알려 주세요. Dusk 허용 목록에 넣어야 받을 수 있어요(지금: `maru-provider-hub`).
+그리고 프로바이더의 `//@name` 값을 Dusk에 알려 주세요. Dusk 허용 목록에 넣어야 받을 수 있어요(지금: `maru-provider-hub`. 유미·컵케이크는 아래 자기 규격으로 받아요).
 
 ## 2. 보내기
 리스가 프로바이더를 부른 요청이 끝나면(스트리밍은 **끝까지 받은 뒤**) 한 번 보내요.
@@ -33,6 +33,8 @@ async function reportUsage(u) {
       cacheWriteTokens: u.cacheWrite ?? null,
       outputTokens: u.outputTokens ?? null,
       ok: u.ok !== false,                 // 실패·중단이면 false
+      serviceTier: u.serviceTier ?? null, // (선택, 12-18) 요금 등급. "flex"면 Dusk가 표준가의 절반으로 계산
+      costUsd: u.costUsd ?? null,         // (선택, 12-18) 프로바이더가 계산한 실제 값(달러). 있으면 이 값을 그대로 보여 줌
     });
   } catch { /* 예전 리스거나 Dusk가 없음 — 무시 */ }
 }
@@ -55,6 +57,31 @@ Dusk가 처음 받으면 콘솔에 `○○에서 사용량을 받고 있어요`�
 유미는 자기 훅 규격(hook-ipc v1)을 써요. Dusk가 시작할 때 유미에 **메타데이터 훅** `dusk_cache_usage`를 등록해요(`src/data/providerhook.js` `startPmHook`).
 
 - 사용자가 유미 설정 → 훅 탭에서 ‘Dusk 캐시 상자 사용량’을 켜야 이벤트가 와요(새 훅은 기본 꺼짐).
-- 받는 것: 요청 종류(main·auxiliary·ipc), 모델 이름, 입력·캐시·출력 토큰, 성공 여부. 프롬프트·응답 글·키는 오지 않아요. 요청·응답은 바꾸지 않아요.
+- 받는 것: 요청 종류(main·auxiliary·ipc), 모델 이름, 입력·캐시·출력 토큰, 성공 여부, 요금 등급(`pricing.serviceTier`·`serviceTier`·`pricingTier` — 12-18 플렉스 표시)과 `usage.costUsd`(있으면). 프롬프트·응답 글·키는 오지 않아요. 요청·응답은 바꾸지 않아요.
 - 메인 채팅 요청(`kind: "main"`)만 캐시 상자의 본 답변 값으로 써요.
 - 양쪽 `//@allowed-ipc`에 서로의 이름이 있어야 해요. Dusk 헤더에는 `provider-manager`와 자기 이름 `dusk_atelier`(리스 v2026.4.181 이하 버그 대응)를 넣었어요.
+
+
+## 컵케이크 프로바이더 매니저(CPM) — CPM 규격으로 받기 (12-19)
+
+CPM은 자기 규격(`cpm:metadata-subscribe` 구독 → `cpm:request-metadata` 알림, CPM 1.102.110 이상)을 써요. 안내: github.com/ruyari-cupcake/cupcake-provider-manager-ipc. Dusk가 시작할 때 구독하고(`src/data/providerhook.js` `startCpmHook`), 첫 답까지 3초마다, 그 뒤엔 1분마다 다시 신청해요(CPM을 다시 불러오면 구독이 풀려서). Dusk를 끌 때 구독을 풀어요.
+
+- 사용자가 CPM 설정 → 글로벌 탭 → ‘플러그인 요청 정보 공유’에서 ‘요청이 끝나면 구독한 플러그인에 정보 보내기’를 켜야 알림이 와요(처음엔 꺼짐). 구독 답의 `enabled`가 false면 캐시 상자에 켜는 곳을 안내해요.
+- 받는 것: `kind`(main·aux), `model.apiModelId`, `usage.input`(캐시 포함 전체)·`cacheRead`·`cacheWrite`·`output`·`reasoning`, `cost.usd`, `status`, `startedAt`·`durationMs`, `serviceTier`. 출력은 `output + reasoning`으로 셈해요(핑 출력 과다 판정이 추론까지 보게). 메인 채팅(`kind: "main"`)만 본 답변 값으로 쓰고, 답으로 안 쓴 동시 보조 요청(`selected: false`)은 버려요.
+- CPM은 제공 업체가 알려 주지 않은 토큰 칸을 빼고 보내요. 캐시 칸이 없으면 Dusk는 그 요청을 표시하지 않아요(추측 안 함).
+- 헤더 `//@allowed-ipc`에 `Cupcake_Provider_Manager`를 넣었어요. CPM 쪽 허용 목록에는 이미 `dusk_atelier`가 있어요.
+- `dusk-keepalive` 알림도 `Cupcake_Provider_Manager`에 보내지만, 지금 CPM은 이 채널을 받지 않아 핑은 CPM의 평소 최대 출력·추론으로 나가요.
+
+## 부록. 캐시 유지 핑 알림 `dusk-keepalive` (12-18, 선택)
+Dusk의 ‘캐시 유지’를 켜면, 쉬는 동안 정한 분마다 직전 본 요청의 최종 메시지를 `runLLMModel({ mode: "model", allowPlugins: true })`로 **그대로 다시** 보내 Gemini 캐시를 데워요.
+리스는 이 호출에 출력 길이를 따로 넘기지 않으므로, 바로 앞에 이 알림을 보내요.
+
+```js
+// Dusk → 프로바이더 (보내는 곳: maru-provider-hub, provider-manager, Cupcake_Provider_Manager, "*")
+{ type: "ping", maxTokens: 10, thinking: "least", at: 1766000000000 }   // at: Dusk가 호출하기 직전 시각(밀리초)
+```
+
+- 받으면 **at 뒤 몇 초 안에 들어오는 mode "model" 요청 한 번만** 최대 출력 토큰을 `maxTokens`로 줄여 주세요. 다른 것(메시지·도구·온도·안전 설정)은 그대로 두어야 캐시가 이어져요.
+- `thinking: "least"`(12-19)는 이 요청의 추론을 가장 낮게 해 달라는 뜻이에요. Gemini 4는 `thinkingLevel: "low"`(minimal은 오류), 2.5는 `thinkingBudget: 128`, 생각 글(`includeThoughts`)은 끄면 돼요. 추론을 끌 수 없는 모델이라 최대 출력 토큰이 추론까지 묶어 줘야 비용이 작아요.
+- 따르지 않아도 핑은 나가요. 그때는 평소 최대 응답 길이로 나가 비용이 더 들어요.
+- 이 요청의 `provider-usage` 알림도 평소처럼 보내 주세요. Dusk가 그 값으로 캐시가 이어졌는지 보고, 안 이어졌으면 핑을 멈춰요. 출력(추론 포함)이 200토큰을 넘으면 제한이 안 걸린 것으로 보고, 쉬는 동안 그런 핑은 세 번까지만 보내요(12-19).

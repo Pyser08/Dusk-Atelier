@@ -33,7 +33,7 @@ export function importanceOf(records, nowAt) {
 }
 
 // mode: "affinity"(기본, 호감도) | "romance"(2.2.6 이성적 감정: 거리=그 인물이 {{user}}에게 느끼는 이성적 호감, 선=인물끼리의 끌림·애인)
-export function buildRelMap(folder, { max = RM.MAX_NODES, mode = "affinity" } = {}) {
+export function buildRelMap(folder, { max = RM.MAX_NODES, mode = "affinity", ignore = [] } = {}) {
   // addon-rebuild: 위키에서 대표 이름을 고친 인물(장기기억 이름이 그 문서의 별칭)은 관계도에 위키 대표 이름으로 보인다. 계산·연결은 원래 이름(id)으로.
   const wikiDocs = Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character");
   const shownName = (n) => { const kk = key(n); const d = wikiDocs.filter((x) => key(x.title) === kk || (x.aliases ?? []).some((a) => key(a) === kk)); return d.length === 1 ? String(d[0].title) : n; };
@@ -42,15 +42,21 @@ export function buildRelMap(folder, { max = RM.MAX_NODES, mode = "affinity" } = 
   const uk = key(USER);
   // 1) 후보 이름: 기록 있는 인물 · 관계 선 양끝 · {{user}}와 감정이 오간 인물 (counterparts는 인물 수 × 장면 수만큼 돌아서 쓰지 않는다)
   const names = new Map();
-  const add = (n) => { const k = key(n); if (k && k !== uk && !names.has(k)) names.set(k, String(n)); };
+  const ign = new Set((ignore ?? []).map(key).filter(Boolean));   // 12-18 신고 #275: 기록하지 않을 이름은 그리지 않는다
+  const add = (n) => { const k = key(n); if (k && k !== uk && !ign.has(k) && !names.has(k)) names.set(k, String(n)); };
   const peopleByKey = {};
   for (const [pk, p] of Object.entries(folder?.people ?? {})) {
     if (!p) continue;
     peopleByKey[key(p.name ?? pk)] = p; peopleByKey[pk] = p;
     if (key(p.name) !== uk && (p.records ?? []).some(live)) add(p.name);
   }
-  for (const x of Object.values(folder?.rels ?? {})) { add(x?.from); add(x?.to); }
-  for (const x of Object.values(folder?.emo ?? {})) { if (key(x?.to) === uk) add(x?.from); else if (key(x?.from) === uk) add(x?.to); }
+  // 12-18 신고 #274: 기억·위키를 지우거나 인물을 합친 뒤에도 관계·감정 기록의 옛 이름이 점으로 남았다 → 별칭이면 그 인물로 잇고,
+  // 인물에도 없고 장면에도 안 나오는 이름(기록이 다 지워진 이름)은 그리지 않는다. 장면에 나오는 '이름만 남은 점'은 관계도에서 합칠 수 있게 그대로(12-12)
+  const aliasOf = new Map(); for (const p of Object.values(folder?.people ?? {})) { if (!p?.name) continue; for (const a of [p.name, ...(p.aliases ?? [])]) { const k = key(a); if (k && !aliasOf.has(k)) aliasOf.set(k, p.name); } }
+  const inScene = new Set((folder?.scenes ?? []).flatMap((sc) => (Array.isArray(sc?.who) ? sc.who : []).map(key)));
+  const addRel = (n) => { const k = key(n); if (!k) return; const c = aliasOf.get(k); if (c) add(c); else if (inScene.has(k)) add(n); };
+  for (const x of Object.values(folder?.rels ?? {})) { addRel(x?.from); addRel(x?.to); }
+  for (const x of Object.values(folder?.emo ?? {})) { if (key(x?.to) === uk) addRel(x?.from); else if (key(x?.from) === uk) addRel(x?.to); }
   // 11-23 채팅 도중 바뀐 옛 페르소나: 늘 관계도에 넣고(가운데서 나와 함께 돈다) 표시
   // 11-23 성별(위키 문서 기준: 직접 고름·이야기·성적 지향) → 관계도 색(여 분홍·남 파랑)
   const charDocs = Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character");

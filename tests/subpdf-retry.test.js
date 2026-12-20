@@ -5,7 +5,7 @@ import { callWriterModel } from "../src/data/pot/llm-client.js";
 import { setRisuSubPdf } from "../src/data/wikipdf.js";
 import { assumePdf } from "../src/engine/pdfprobe.js";
 assumePdf(true);   // 12-12 전달 확인은 provider-traces-1212 시험에서 따로 본다
-test("보조 모델이 PDF를 못 받았다고 답하면 PDF 없이 다시", async () => {
+test("12-18 보조 모델이 PDF를 못 받았다고 답해도 글로 다시 보내지 않는다(켜면 늘 PDF)", async () => {
   setRisuSubPdf(true);
   const calls = [];
   const api = { runLLMModel: async ({ messages }) => { const pdf = messages.some((m) => m.multimodals?.length); calls.push(pdf); return { type: "success", result: pdf ? "I'm sorry, but no PDF file was attached to your message." : '{"ok":true}' }; }, getDatabase: async () => ({}), pluginStorage: { getItem: async () => null } };
@@ -13,5 +13,5 @@ test("보조 모델이 PDF를 못 받았다고 답하면 PDF 없이 다시", asy
   const out = await callWriterModel(api, null, { provider: "risuai" }, prompt, { stageLabel: "시험" }).catch((e) => `ERR ${e.message}`);
   setRisuSubPdf(false);
   if (calls[0] !== true) return;   // 이 크기에선 PDF를 안 만드는 설정이면 건너뜀(재시도 길만 시험)
-  assert.deepEqual(calls, [true, false]); assert.equal(String(out).trim(), '{"ok":true}');
+  assert.deepEqual(calls, [true]);
 });

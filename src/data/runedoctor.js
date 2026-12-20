@@ -2,8 +2,9 @@
 // 제안한 동작을 '적용'·'되돌리기'한다. 리스 데이터는 적용 직전에 다시 읽어 점검 때와 같은 항목인지 확인하고 쓴다(그사이 바뀌었으면 안 씀).
 import { buildSnapshot, doctorMessages, parseDoctor, describeAction, loreApply, regexToggle, fingerprint, redact, DUSK_SETTINGS, RISU_SETTINGS } from "../engine/runedoctor.js";
 import { runAITask } from "../engine/runai.js";
-import { pickForDusk } from "./modelhub.js";
+import { pickForDusk, runeDefaultPick } from "./modelhub.js";
 import { logModel, usageIn } from "../engine/gemtail.js";
+import { dropPingLogs } from "../engine/keepalive.js";
 // memlog.js를 가져오면 공유 모듈이 되어 옛 본체에서 장기기억이 깨진다 → 전역 기록 통로를 직접 쓴다(장기기억이 없으면 조용히 넘어감)
 const logEvent = (e) => { try { return globalThis.__duskMemLogAll?.instance?.add?.(e) ?? null; } catch { return null; } };
 
@@ -27,7 +28,8 @@ export function requestCells(body) {
 export function createRuneDoctor(api, { env = () => ({}), log = () => {}, run = runAITask } = {}) {
   let refs = {}, labels = {}, ctxIds = null;
   async function pick() {
-    let m = "submodel"; try { const v = await api.pluginStorage?.getItem?.("dusk.rune.model"); if (["submodel", "model", "dusk"].includes(v)) m = v; } catch { /* 기본 */ }
+    let m = ""; try { const v = await api.pluginStorage?.getItem?.("dusk.rune.model"); if (["submodel", "model", "dusk"].includes(v)) m = v; } catch { /* 기본 */ }
+    if (!m) return runeDefaultPick("루네 점검");   // 12-18 신고 #267: 고르지 않았으면 장기기억 분석 모델 칸을 따른다
     return m === "dusk" ? pickForDusk(api, "director") : { mode: m, stage: "루네 점검" };
   }
   // ── 모으기(볼 수 있는 만큼 넓게, 실패한 칸은 빼고 계속) ──
@@ -47,7 +49,8 @@ export function createRuneDoctor(api, { env = () => ({}), log = () => {}, run = 
     }
     raw.gen = (raw.chat?.message ?? []).map((m, i) => (m?.generationInfo ? { at: i, ...m.generationInfo } : null)).filter(Boolean).slice(-6).map(({ at, model, inputTokens, outputTokens, maxContext }) => ({ at, model, inputTokens, outputTokens, maxContext }));
     try {
-      const logs = await api.getFetchLogs?.();
+      // 12-18 캐시 유지 핑은 직전 본 요청과 같은 본문이라 '메인(기억 있음)'으로 잘못 세인다 → 빼고 본다
+      const logs = dropPingLogs(await api.getFetchLogs?.());
       if (Array.isArray(logs)) {
         raw.fetch = logs.slice(0, 10).map((l) => { const body = typeof l?.body === "string" ? l.body : JSON.stringify(l?.body ?? l?.requestBody ?? ""), u = usageIn(String(l?.response ?? "")), st = Number(l?.status) || null;
           return { kind: body.includes("[Dusk Memory") ? "메인(기억 있음)" : body.includes("Return one JSON object only") ? "Dusk 보조" : "기타", host: hostOf(l?.url), model: logModel(l), status: st, bytes: body.length, usage: u.input != null ? u : null, err: st >= 400 ? String(l?.response ?? "").slice(0, 300) : "" }; });

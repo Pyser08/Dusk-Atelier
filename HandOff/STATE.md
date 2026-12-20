@@ -35,6 +35,91 @@
 - [ ] 2단계 계속: 위 '아직 안 옮긴 것'을 표로 옮기기 → 옛 설정과 나란히 쓰다가 바꾸기.
 - 사용자는 React 등 모름 → 쉽게 설명. 이름은 리뉴얼하면서 정하고, 자주 찾는 기능도 천천히.
 
+## [v2.4.73 · 장기기억 1.5.5 · 캐싱 0.2.17 — 브랜치 fix/rune-vns-merge(PR #29, fix/append-stuck PR #28 합침), main v2.4.72 71f1c6b에서] 12-19 신고 #293·#287·#292·#290
+- #293 data/gemtail.js stuckLearn: 이어붙이기 켜짐·Gemini 4 아님·5분 안 이어진 턴에서 캐시 토큰이 같고 입력만 느는 게 STUCK_RUN(3)턴 → appendStuck 6시간(APPEND_STUCK_TTL), 장부 비움, 채팅 저장에 appendStuckAt. 플러그인 경로는 fromHook 값으로도 판정.
+- #287 askui.js 루네 모델 ['auto' 기억 모델 따라감 | 보조 | 메인 | Dusk 설정], auto면 dusk.rune.model 지움(removeItem 없으면 "auto" 저장 — 읽는 쪽은 목록 밖이라 안 고른 것).
+- #292 namecard.js linkNames 보호 구간에 [..|..]·【..】 추가. #290-2 cardoverlay.js 켜질 때마다 hk 앞글자(INST), namelinks.js busy 중 재시도 안 셈. #290-3 legacy.js 메뉴 전체 합치기 결과에 '가져온 봇은 그대로' 안내, updsettings 설명.
+- 시험 tests/report-293-stuck(4)·report-290-292(2). 전체 3301 통과. 남은 신고: #282(시간선 2000년=연도 모름 표시), #284(무한 로딩 화면 모름), #286(이슈 #24), #290-4(신고 글 잘림).
+- 유미 추론문 질문({"thoughts":[...],"content":...}이 최신 요청에): Dusk 코드엔 그 모양 없음. keepsent·sendguard가 예전 보낸 글을 붙잡았을 가능성만 — 캐시 맞춤 끄고 한 턴 시험 요청함.
+
+## [v2.4.72 · 장기기억 1.5.4 · 캐싱 0.2.16 — 브랜치 feat/cupcake-ipc, main v2.4.71 a2cc90c에서] 12-19 컵케이크 프로바이더 매니저(CPM) 사용량 알림 연결
+- 사용자 요청: 다른 프로바이더 답 기다리는 동안 github.com/ruyari-cupcake/cupcake-provider-manager-ipc 연결. 그 저장소는 안내서+예제(cpm-ipc-client.js)뿐, CPM 소스 없음. CPM 쪽 허용 목록에 이미 dusk_atelier가 있음.
+- CPM 규격: 이름 Cupcake_Provider_Manager. 조회 cpm:request-usage(최근 메인 20건, requestId·끝난 시각 없음 — 안 씀), 구독 cpm:metadata-subscribe(_reqId 필수) → cpm:metadata-subscribe-response {ok, enabled}, 알림 cpm:request-metadata {v:1, requestId, kind main|aux, selected, status, model{apiModelId…}, startedAt, durationMs, durationKind, usage{input(캐시 포함)·cacheRead·cacheWrite·output·reasoning}, cost{usd}|{unknown}, serviceTier}. 사용자가 CPM 글로벌 탭 '플러그인 요청 정보 공유'를 켜야 옴(기본 꺼짐). dusk-keepalive 같은 핑 알림 채널은 없음.
+- engine/providerusage.js: CPM_NAME, IPC_PLUGINS에 추가(헤더 //@allowed-ipc), usageFromCpm(출력=output+reasoning, selected false·v≠1 버림, ttfb면 끝난 시각 없음). data/providerhook.js startCpmHook: 첫 답까지 3초마다(최대 20번), 답 오면 1분마다 재구독, onUnload에 구독 해제, sender로만 거름, globalThis.__duskCpmHook {ok, enabled}. main.js에서 시작. cacheview: 구독됐는데 enabled false·사용량 없음이면 UNREAD_WHY.cpmOff(켜는 곳 안내). keepalive 핑 알림도 CPM에 보냄(지금은 CPM이 무시).
+- 문서: docs/interop/provider-usage.md CPM 절, 안내서 memory.html 캐시 상자 목록 한 줄.
+- 시험 tests/cpmhook-1219.test.js, keepalive.test.js 보낸 곳 목록. 전체 3295 통과 0 실패, check·애드온 check 동일함. 버전·CHANGELOG 안 올림.
+- 영향: 본체 + 애드온 dist 장기기억·캐싱 달라짐(providerusage·cacheview 품음) → 본체 2.4.72·장기기억 1.5.4·캐싱 0.2.16으로 올림(minCore 그대로). 사용자 "배포" 12-19 10:10 KST.
+- [ ] 실기기: CPM 1.102.110 이상 + 알림 켜기 → 콘솔 '컵케이크 프로바이더 매니저에서 사용량을 받고 있어요', ⚡ 상자 값. Gemini 캐시 0일 때 CPM이 cacheRead를 0으로 주는지(빼면 상자 안 뜸).
+- [ ] CPM 제작자에게 부탁할 것(사용자 몫): dusk-keepalive 받기, 캐시 0이면 cacheRead 0, output에 reasoning이 들어가는지 밝히기.
+
+## [v2.4.71 · 장기기억 1.5.3 · 캐싱 0.2.15 · 쉬운 로어북 0.1.3 · AI 만들기 0.1.17 — 브랜치 fix/oom-wiki-lore, main v2.4.70에서] 12-19 OOM·멈춤(#291)·빈 인물 위키·다른 봇 정보(PDF)·로어북 이름 겹침 막기 문
+- 사용자 요청: 신고 다 보고 OOM(장기기억 켤 때만), 열린 채팅 내보내기→불러오기 뒤 인물 위키 빔, 다른 봇 정보를 읽음(PDF 끄면 정상), 이름 겹침 막기 문구가 외부 도구·리스바드 부분 업데이트를 깸. 허브 처리 전 14건은 읽기만 함(상태 안 바꿈).
+- OOM·멈춤: memoryinject beforeRequest·finalRequest 전체 상한(hookWait, 기본 max(composeWait×4, 30초)) 넘으면 받은 요청 그대로(#291: 1MB 폴더 _setPluginStorage 뒤 영구 정지, Dusk 끄면 즉시 전송). memorystore3 getItem·setItem 30초 상한(timed), raws 원문 TTL 뒤 놓기, parsed 2개. sigOf는 요청 통째 JSON 대신 칸별 지문(PDF 턴 15MB 문자열 보관 없앰). reqdiff txt: 4KB 넘는 비글 칸은 [blob 길이:지문](gemtail hist에 PDF 통째 남던 것). gemtail noteStages 채팅 3→2. dbcache put TTL 뒤 놓기. embed persist 조각별 Object.entries 반복 없앰(#20). turninfo 실패 확인 getFetchLogs 처음 세 번 뒤엔 60틱마다.
+- 다른 봇 정보: 12-18 '늘 PDF'가 #131 막음(플러그인 프로바이더는 PDF를 버림 → 안내+마지막 말만 감)까지 꺼서 되살아남. pdfDecide: 마지막 응답이 플러그인 모델이거나 readRoute().plugin, 또는 새 채팅+provider면 늘 PDF여도 글로. 보조 PDF: 지시문에 'PDF 없으면 DUSK_NO_PDF만' 표시, runai·llm-client가 그 답이면 글로 한 번 더(검사 호출 없음). 사용자 12-18 결정 일부를 되돌림 — 12-19 사용자 확인함(되살리기).
+- 빈 인물 위키: applyMemoryFile이 같은 자리 불러오기 때 wiki.scope를 안 맞춰 런타임이 '저장 키와 범위 다름'으로 잠김 → 늘 폴더 키에 맞춤. 불러온 뒤 기록 보기 선택을 열린 채팅으로, m.bots·chatCache 비움. 원인 하나로 확정 못 함(화면이 다른 채팅을 보던 가능성도 같이 막음).
+- 로어북 문: lorerules unwrap이 짝 맞는 닫힘을 세고 문 밖 글은 본문으로·두 겹 문은 벗김(isWrapped 추가). easylore revertEntry는 본문이 같을 때만 원본, 아니면 지금 글에서 문만 벗김(옛 원본으로 덮어 새 업데이트를 지우던 것). convertEntry 원본은 문 벗긴 글. tideplan 합치기는 문 벗긴 본문끼리, 내 항목에 규칙 있으면 다시 감쌈. tide/characterUpdate.ts(loreBody 비교)는 안 건드림 — 감싼 항목은 여전히 '바뀜'으로 보임.
+- 시험: report-1219-hang·pdf-plugin·wiki-import·lorewrap. 전체 3288 통과 0 실패, check·애드온 check 동일함. 버전·CHANGELOG 안 올림.
+- [ ] 실기기: #291 신고자 환경에서 정지가 사라지는지(상한 뒤 '기억 넣기가 N초 넘게 걸려…' 기록), 유미+PDF 채팅이 글로 가는지.
+- [x] 버전 올림(네 애드온 minCore 2.4.71 — 공유 코어 모듈 lorerules·pdf-reference에 새 이름). 사용자 "배포해" 12-19 08:57 KST.
+- [ ] main HandOff/README.md 작업 브랜치 표에 이 브랜치 추가.
+- 처리 전 허브 신고 중 안 한 것: #292(VN Studio 마커 안 이름 링크), #290(펼침 상태창 줄바꿈·x-dusk-hk 남음·메뉴 합치기 뒤 사본), #287(루네 모델 칸), #288·#289(페르소나 버튼 문의, 스스로 찾음), #279~#285(고치는 중 표시 — v2.4.68에서 고쳐짐, 허브 상태만 남음), #286=이슈 #24(사용자 '나중에').
+
+## [v2.4.70 · 장기기억 1.5.2 · 캐싱 0.2.14 — 브랜치 feat/cache-keepalive, main v2.4.69 위] 12-19 캐시 유지 핑 추론 최소화
+- 사용자 보고: 유미(프로바이더) 경로에서 핑마다 추론이 4천 가까이. 원인: 프로바이더가 dusk-keepalive 알림(maxTokens)을 안 따르면 평소 최대 출력·추론으로 나감. 기본 경로는 maxOutputTokens 10이 추론까지 묶음.
+- engine/keepalive.js patchBody → leastThinking: thinkingConfig/thinking_config가 있으면 thinkingLevel "low"(Gemini 4는 minimal 오류), thinkingBudget ≤128(PING_BUDGET, 2.5 Pro 최솟값), includeThoughts false. 설정이 없으면 새로 안 넣음. 프로바이더 알림에 thinking: "least" 추가(docs/interop/provider-usage.md).
+- 사용자 결정: 출력 제한이 안 걸린 핑(out > PING_OUT_MAX 200)은 쉬는 동안 COSTLY_PINGS 3번까지만 → stop("costly"). noteSent가 costlyRun을 0으로. stats.costly, last.costly, 상태 줄 '출력 과다'. 요청했다 취소하는 방식은 안 씀(추론이 첫 글자 전에 끝나고, 끊긴 요청의 캐시·과금이 문서에 없음).
+- [ ] 실기기: 유미 경로에서 핑 세 번 뒤 '출력 제한이 안 걸려 세 번 보내고 멈춤' 표시, 기본 경로 핑 출력 10 이하.
+
+## [미배포 — 브랜치 feat/regress-copy-vars, main v2.4.68에서] 12-18 회귀 변수 가져오기 + 캐시 유지 핑 두 가지
+- 사용자 요청: 회귀 / 채팅 옮기기에 토글 — 켜면 원래 채팅 변수(chat.scriptstate, '$이름')를 새 채팅에 깊은 복사. 기본 꺼짐, 저장 안 함(창 열 때마다 꺼짐). data/regress.js createRegressChat opts.copyVars → chat.scriptstate, 결과 counts.vars(꺼지면 null). 원래 채팅을 못 찾으면 아무것도 쓰기 전에 오류. ui/screens/regress.js 스위치 줄(.rb-rg-opt)+안내 문구, varsNote를 토스트에(people.js·openRegressHere). 안내서 memory.html 회귀 절에 한 문단.
+- 사용자 요청(캐시 유지 스레드에서 이리로): (1) 루네 점검(data/runedoctor.js collect)이 요청 기록을 dropPingLogs로 거름 → 핑이 '메인(기억 있음)'으로 안 세임. engine/keepalive isPingLog가 표시 글 '[Dusk keepalive '이 든 기록도 핑으로 봄(본문 못 바꾼 핑), dropPingLogs는 장부가 비어도 거름. (2) data/keepalive.js: 핑이 나가는 사이 noteSent(실제 메시지)가 오면(sent 카운터) 그 핑 결과는 세지 않고 멈추지 않고 schedule() — 전에는 noswap·stopped로 멈추며 drop()이 막 잡을 본 요청 본문까지 놓았다.
+- 영향: 본체(runedoctor·keepalive 공유 모듈) + 애드온 dist 장기기억·캐싱 둘 다 달라짐(build-addons 반영해 커밋). 배포 때 본체 v2.4.69 + 장기기억·캐싱 버전 올림 필요(addonlib.gen.js는 그대로라 minCore는 안 올려도 됨). 12-19 배포 준비로 본체 2.4.69 · 장기기억 1.5.1 · 캐싱 0.2.13으로 올리고 CHANGELOG 적음(사용자가 3시 반 배포 지시).
+- [ ] 실기기: 회귀 창 스위치 켜고 회귀/이어서 하기 → 새 채팅 변수 확인, 스위치 모양(유리 테마). 캐시 유지 켠 채 핑 도중 메시지 보내기 → 상태 줄이 멈춤 없이 다음 핑. e2e 스모크는 브라우저가 없어 못 돌림.
+
+## [v2.4.68 · 장기기억 1.5.0 · 캐싱 0.2.12 — **배포 12-19 00:20 KST**(deploy.yml, main·태그·릴리스·addons)] 12-18 캐시 유지 핑 + fix/report-279-285(#279·#281·#283·#285) 합침 12-18 캐시 유지 핑 + fix/report-279-285(#279·#281·#283·#285) 합침
+- 사용자 요청: 쉬는 동안 N분마다 같은 요청을 출력 10토큰으로 다시 보내 Gemini 4 자동 캐시(최소 5분)를 데운다. 사용자 결정: 리스 기본 경로(플러그인이 메인 모델 호출) + 프로바이더 플러그인 경로도. 더스크 프로바이더는 개발 중지라 안 씀.
+- engine/keepalive.js(순수: 설정 every 1~55·idle 5~240 기본 4·30, nextAction, patchBody, usageFromMeta, judgePing, 핑 본문 길이 기록 dropPingLogs, keepAliveLine) · data/keepalive.js createKeepAlive(타이머·인터셉터·aiTask '캐시 유지').
+- 기본 경로: onSent 때 body 인터셉터를 걸고 본 요청 본문(내 말 needle·MARKER, 없으면 15초 안 gemini_base_stream)을 한 장 잡음 → 핑은 runLLMModel(model, allowPlugins)로 표시 글만 보내고 인터셉터가 잡아 둔 본문(maxOutputTokens만 10)으로 바꿈 → meta_gemini 사용량으로 판정. 못 바꾸면 표시 글만 나가고 noswap으로 멈춤.
+- 프로바이더 경로(gemtail viaPlugin): memoryinject keepFinal로 맨 뒤 훅 결과를 받아 그대로 다시 보냄. 출력 제한은 'dusk-keepalive' 채널 알림을 프로바이더가 따를 때만(docs/interop/provider-usage.md 부록). 판정은 pickUsage.
+- OOM: 잡아 둔 본 요청 본문·최종 메시지는 켜져 있을 때만, 하나만 들고 멈추거나 끄면 바로 놓음(PDF 턴이면 본문이 몇 MB). 최종 메시지는 프로바이더 경로일 때만.
+- 멈춤: idle·다른 채팅·첫 핑 캐시 안 맞음(입력 50% 미만)·실패·생성 중지. 생성 중이면 30초 뒤 다시. 다음 본 요청이 오면 다시 시작. engine/gemtail withDuskSent가 핑 요청 기록을 뺌(⚡ 상자에 안 섞이게).
+- 붙인 곳: data/cachekit.js createGemTail 감싸기(KIT_API 1 그대로, 선택 멤버 keepAlive·setKeepAlive·noteFinal). 설정 idx.settings.inject.keepAlive {on,every,idle} — 저장 형식 새 키 하나(기본 꺼짐).
+- UI: guidesui keepAliveRow(스위치 + 분 칸 2개 + 상태 줄) → 장기 기억 홈 기억 옵션, 홈 캐시·PDF 상자(cacherows).
+- 사용자 요청(같은 브랜치): 옛 대화 자르는 한도(inject.trimLimit, 기존 값)를 홈 캐시·PDF 상자에서도 고르게 — guidesui trimLimitRow(8천~200만, 기본 12만). 장기 기억 옵션 맨 아래 '대화 기록 한도'와 같은 값. 리스 최대 컨텍스트가 작으면 여전히 그쪽에 맞춰 더 일찍 자름.
+- [x] 캐싱 애드온 0.2.12·장기기억 1.5.0(사용자: 장기기억 중간 자리 올림), 둘 다 minCore 2.4.68(addonlib에 keepalive 모듈이 새로 들어감). 아카 글 docs/arca/cache-0.2.12.html(애드온 글).
+- [ ] 실기기 확인: (1) 본문 바꾸기가 실제로 되는지(첫 핑 결과 줄) (2) generation_config만 바꿔도 Gemini 4 캐시가 이어지는지 (3) 생각 토큰이 10을 넘는지 (4) 유미 등 프로바이더 출력 제한. e2e 스모크는 이 환경에 브라우저가 없어 못 돌림.
+
+## [v2.4.67 · 장기기억 1.4.44 · 캐싱 0.2.11] 12-18 #275 · PDF 강제
+- 사용자 결정: 본 요청 PDF(gemtail pdfDecide)·장기기억 보조 PDF(runai pick.pdf, llm-client __duskRisuSubPdf)는 켜면 무조건 PDF. 모델·플러그인·Risu64·pdfArrives·pdfUnseen 막힘·MIN_TOK·‘PDF 못 받음’ 글 재시도 모두 건너뜀. 예전 판정은 globalThis.__duskPdfGate=true(시험 전용)일 때만.
+- #275 memoryprompt validate → scrubIgnored: ignore 이름이 name/from/to/a/b/who 등에 든 기록 통째 제거, scene.who·facts에서도 제거(줄글 sum은 그대로). relmap buildRelMap({ignore}) — UI가 bots[chaId].ignore 넘김.
+
+## [v2.4.66 · 장기기억 1.4.43 · 캐싱 0.2.10] 12-18 #273·#274
+- #273 runecache cacheFacts: rec.cause는 객체({o,…})라 /^server\./ 검사가 늘 빗나갔다 → co(이름)로. chat이면 normal, server면 normal, 주소가 429|killer|rotat|balanc|pool이면 setting(키 돌려 쓰기).
+- #274 relmap: rels·emo 이름은 인물 이름·별칭이면 그 인물로, 아니면 장면(who)에 나올 때만 이름만 남은 점(12-12 관계도 합치기용은 그대로). editor.js folder null 처리(기억 지운 뒤 null.undo).
+
+## [v2.4.65 · 장기기억 1.4.42 · 캐싱 0.2.9] 12-18 #271·#272·#160
+- #272 memoryapply normalizeKnownNames: canonName으로 못 찾은 새 이름은 soundAlike가 맞는 기존 인물이 딱 한 명이면 그 사람으로(사용자 결정 — #182 '따로 적힌 이름은 제안만'을 좁힘). soundname-1213 시험 고침.
+- #160·#272 turninfo chipRun: 추론 중(firstAt 없음) 약 4초마다 failedOf — 내 말 든 요청 기록 중 마지막이 4xx·5xx이고 4초 지났으면 '실패(HTTP n)'로 멈춤. 권한 없으면 예전대로 5분.
+- #271 runecache cacheFacts: append.reset 또는 af full·burst·chat-moved면 normal 사실 → 루네가 버그라 해도 신고 안 함.
+
+## [v2.4.64 · 장기기억 1.4.41 · 캐싱 0.2.8] 12-18 OOM 읽기 사본·플렉스·#256·#257·#259·#261·#262·#264·#266·#267·#269 (브랜치 fix/report-256-270, feat/af-reapply 포함)
+- OOM: data/apiread.js read·readCharNow가 다 읽은 값을 TTL 뒤에도 Map에 남겨(최대 8+4) 봇 통째 사본을 붙잡음 → TTL 뒤 drop. perfstat 행마다 heapMaxMB(performance.memory). 실기기 확인 없음 — 다음 신고 perf heapMaxMB로 단계 확인.
+- 플렉스(#269): costcalc FLEX_RATE 0.5·isFlex, engine/gemtail tierOf(응답 trafficType·serviceTier, 본문 service_tier), providerusage usageFromPm이 pricing.serviceTier·serviceTier·pricingTier·usage.costUsd를 읽음(유미 메타데이터 칸 이름은 실물 미확인 — 1.21.0엔 메타 훅이 없음). 규격 문서 provider-usage.md에 serviceTier·costUsd(선택).
+- #261 verdict route: 앞 요청과 info.host가 다르면. breakcause OWNER route, 허브 C_WHY·WHY·CAUSE에 route(서버 저장소 server/dusk-hub만 — 실행 중 허브(~/dusk-hub, 직접 띄운 node)는 안 바꿈·재시작 안 함).
+- #257 engine/gemtail dropDupDusk: 1천 자 이상 같은 Dusk 칸(memo 없음) 두 번이면 뒤를 뺌, appendInfo.dup. 복제 원인은 재현 못 함.
+- #264 runai createPacer(PACE_MAX 2, GAP 1.2s, globalThis.__duskAuxPacer): model 모드 말고 모두. 자동 기록 시점(다음 입력)은 설정 그대로(#145 결정).
+- #267 modelhub runeDefaultPick: dusk.rune.model이 없으면 risuSlotSrc. memorybridge 기억 묻기는 pickForDusk.
+- #262 namecard linkNames: 줄 맨 앞이면 U+200B를 앞에(마크다운 HTML 덩어리 방지). 처음엔 건너뛰기로 했다가 이름이 줄 맨 앞에만 있으면 링크가 사라져(report5-phase3) 바꿈.
+- #256 applyEmo 자기 자신 쌍 버림. #259 advanced 추가 프롬프트 모두 지우기. #266 aistopbtn 시작 직후 rbm:ui:v1에서 aiStopFloat 먼저 읽음.
+- 자동 맞춤(feat/af-reapply): 다시 켜짐은 앞에 줄이 다 있고 첫머리가 안 겹치면 첫머리만, label()은 태그 줄 건너뜀.
+- 안 한 것: #258(Risu64 + 성인 프로필)은 하지 않음. #245·#268 건의(정보 필요), #235·#270은 서버 쪽·옛 버전, #242 관리 페이지 튕김은 OOM 수정 효과를 봐야 함.
+
+## [v2.4.63 · 장기기억 1.4.40 · 캐싱 0.2.7] 12-17 #253·#255 OOC·{{char}}·빈 기록, #249·#254 플러그인 경로 자동 맞춤 끔
+- engine/ooc.js dropOoc: 기억 읽는 사본(memoryrunner clean, recorder run)에서만. settings.skipOoc(기본 켬). 표시 없는 상담은 OOC_RULE 한 줄에만 기댐. 리수폿이 따로 읽는 경로는 안 걸림.
+- canonName: {{char}}·char → "". recorder oneshot: isNoneReply면 none(전엔 single tries 1이라 실패).
+- gemtail afOn: msgModelOf(chat).plugin이면 끔. 근거 허브 1.4.38+0.2.5 plugin 이어질 턴 29 중 22 깨짐 vs 1.4.38 7 중 0. 원인 추정 — 배포 뒤 허브 plugin 줄로 확인.
+- [ ] #254 표시: Dusk 23%·$0.59 vs OpenRouter 실제 $0.293(가격표로 거꾸로 계산하면 캐시 약 11만). 입력이 유미 토큰세이버 전 숫자일 가능성 — 유미 쪽 값 확인 필요.
+
 ## [v2.4.62 · 장기기억 1.4.39 외] 12-17 #248·#251 리스바드 메모리 칸, #252 검열 대체 모델
 - api.bardWiki 있으면 __duskNoMemorySlot: wikiRisuMode(memory→submodel), runai mode0도. 실기기 확인 없음.
 - runAI: settings.censorFallback({mode,staticModel})이면 refusalText·blockedError 때 한 번 더(__duskCensorFallbackNote 30분 1회 알림). 리수폿 Writer(llm-client)·erosync에는 아직 없음.

@@ -72,9 +72,11 @@ export function createEmbedder(api, { log = (...a) => console.log("[Dusk 임베�
         let w; while ((w = busy(fid)).length) await Promise.allSettled(w);   // 임베딩 묶음 사이에 끼어들지 않게
         const dirty = [...(b.dirty ?? [])]; b.dirty = new Set();
         let ok = true;
+        // 12-19 이슈 #20: 조각마다 벡터 전체(수천 개)를 Object.entries로 다시 펼쳤다 → 한 번만 훑어 조각별로 나눈다
+        const want = new Set(dirty), parts = new Map();
+        for (const h in b.v) { const x = shardOf(h); if (!want.has(x)) continue; let p = parts.get(x); if (!p) parts.set(x, p = {}); p[h] = b.v[h]; }
         for (const x of dirty) {
-          const part = {}; for (const [h, v] of Object.entries(b.v)) if (shardOf(h) === x) part[h] = v;
-          if (!(await wr(SHARD(fid, x), part))) { ok = false; b.dirty.add(x); }
+          if (!(await wr(SHARD(fid, x), parts.get(x) ?? {}))) { ok = false; b.dirty.add(x); }
         }
         const shards = [...new Set(Object.keys(b.v).map(shardOf))].sort();
         if (ok && (await wr(META(fid), { model: b.model, shards }))) { if (b.legacy) { try { await del(VEC_PREFIX + fid); b.legacy = false; } catch (e) { log("예전 캐시 지우기 실패", e?.message ?? e); } } }

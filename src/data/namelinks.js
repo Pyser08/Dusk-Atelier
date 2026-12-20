@@ -52,6 +52,7 @@ export function createNameLinks(memory, api = null, { thoughts = null } = {}) { 
     probe = setTimeout(async () => {
       probe = null; try { await overlay.hook(); } catch { /* 아래서 판단 */ }
       if (overlay.total() > 0 || !spanMode) { tries = 0; return; }
+      if (recentlyStreamed(1500)) return checkSpans();   // 12-19 신고 #290-2: 답이 나오는 중엔 hook()이 세지 않고 0을 준다 → 못 찾은 번으로 세지 않고 다시 본다
       if (++tries < 3) return checkSpans();
       toInline("리스 화면에서 이름을 찾지 못해 상태창을 이름 아래 펼침으로 바꿨어요(이름을 다시 누르면 닫혀요)");
     }, 5000 * 2 ** tries);
@@ -140,7 +141,8 @@ export function createNameLinks(memory, api = null, { thoughts = null } = {}) { 
     },
     // 본문 글에만 링크(뒤에 붙는 게이지·일기·로어북 상자는 호출하는 쪽이 따로 붙인다)
     async link(text) {
-      try { if (typeof text !== "string" || !text) return text; const c = await ready(); if (!(c?.links && c.people.length)) return text; const ov = await decided(); if (!ov) await c.thumbAll(); const out = linkNames(text, c.people, { overlay: ov }); if (out !== text) { if (ov) { overlay.soon(); checkSpans(); } else inlineSoon(); } return out; } catch { return text; }
+      try { if (typeof text !== "string" || !text) return text; const c = await ready(); if (!(c?.links && c.people.length)) return text; const ov = await decided(); if (!ov) return text;   // 신고 #283·#285: 펼침(<details>)은 문단을 끊어 본문엔 달지 않는다
+      const out = linkNames(text, c.people, { overlay: ov }); if (out !== text) { overlay.soon(); checkSpans(); } return out; } catch { return text; }
     },
     // 장면 상태창 HTML(없으면 ""). 상태 줄이 있는 응답, 또는 등장인물이 나온 긴 응답에만
     async scene(text) {

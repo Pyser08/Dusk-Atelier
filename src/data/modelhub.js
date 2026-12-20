@@ -43,6 +43,11 @@ export async function pickForDusk(api, stage) {
   return m === "submodel" ? null : { mode: m, ...(m === "memory" ? { explicit: true } : {}) };
 }
 
+// 12-18 신고 #267: 루네(점검·캐시 진단·묻기)에서 모델을 따로 고르지 않았으면 보조 모델 대신 장기기억 분석이 쓰는 리스 모델 칸(메모리 등)을 따른다
+export async function runeDefaultPick(stage) {
+  let m = "submodel"; try { m = (await risuSlotSrc?.()) || "submodel"; } catch { /* 기본 */ }
+  return { mode: m, stage, ...(m === "memory" ? { explicit: true } : {}) };
+}
 export async function getUsage(api) { return (await hub(api)).usage; }
 export async function resetUsage(api) {
   const s = await hub(api); s.usage = emptyUsage();

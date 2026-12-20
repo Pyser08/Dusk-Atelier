@@ -6,7 +6,7 @@ import { kvStatus } from "./kvstatus.js";
 import { sceneWhen, clockOf } from "./scenenow.js";
 import { weatherOf, nk } from "./memextra.js";
 import { linkHtml, nameSpan, TAB_CSS, PC_OPEN_CSS } from "./namecard.js";
-import { forecast, climateOf, anchorOf, weekday, parseIso, ZONES, STATES } from "./weather.js";
+import { forecast, climateOf, anchorOf, weekday, dayIndex, parseIso, ZONES, STATES } from "./weather.js";
 import { extraOf } from "./memextra.js";
 import { upcoming, dLabel } from "./storycal.js";
 import { hangulReadings } from "./useralias.js";
@@ -31,7 +31,8 @@ export function sceneOf(text, folder, { seed = "", hint = "" } = {}) {
   let fc = null; try { fc = date ? forecast(cl, date, time || "12:00", seed || "dusk", { anchor: anchorOf(e, cl) }) : null; } catch { fc = null; }
   if (fc && STATES.includes(now) && fc.days[0]) { const h = fc.days[0].half.find((x) => x?.now); if (h) { h.w = now; h.rain = /비|눈|천둥/.test(now) ? 100 : 0; } fc.now = { ...fc.now, w: now }; }
   let days = []; try { days = date ? upcoming(e, date, cl, 14) : []; } catch { days = []; }   // 다가오는 날(달력)
-  return { date, time, place, weather: now || fc?.now?.w || told || e.weather?.w || "", fromLine: !!(s.date || s.time), forecast: fc, climate: cl, days };
+  const wd = weekdayOf(date, cl, [String(text ?? ""), ...sc.slice(0, 30).map(sceneWhen)]);
+  return { date, time, place, wd, weather: now || fc?.now?.w || told || e.weather?.w || "", fromLine: !!(s.date || s.time), forecast: fc, climate: cl, days };
 }
 // 유저가 정한 날씨만 예보를 덮는다: 위키에서 고친 값(날짜 없음 → 계속) 또는 유저 입력으로 바뀐 값(그날만)
 export function keptWeather(w, date) {
@@ -62,10 +63,26 @@ export function peopleIn(text, folder, botName = "") {
   if (botName && !out.some(same) && low.includes(nk(botName))) out.push({ name: botName, doc: null });
   return out.slice(0, 10);
 }
-export function dateLabel(date, cal = null) {
+// 12-18 신고 #281: 가상 연호(신력 65년 등)는 실제 달력과 요일이 다르다 → 글·장면에 '날짜 + 요일'이 적힌 곳이 있으면
+//   그 차이만큼 맞춘다. 적힌 요일이 없고 연호가 붙은 해면 요일을 빼고, 서기 해(연호 없음)만 계산한 요일을 쓴다.
+const KD = "일월화수목금토";
+const DW_RE = /(?:([가-힣一-龥ぁ-んァ-ン]{1,6})\s*)?(\d{1,5})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*일?[\s,·(（\[]*([일월화수목금토])(?:요일|曜日|\b|[)）\]])/g;
+const ERA_RE = /([가-힣一-龥]{1,6})\s*\d{1,5}\s*년/;
+export function weekdayOf(date, cal, texts = []) {
+  const p = parseIso(date); if (!p || p.y === 2000) return "";
+  const n = dayIndex(p, cal); if (!Number.isFinite(n)) return "";
+  for (const t of texts) for (const m of String(t ?? "").matchAll(DW_RE)) {
+    const a = dayIndex({ y: +m[2], m: +m[3], d: +m[4] }, cal); if (!Number.isFinite(a)) continue;
+    return KD[(((KD.indexOf(m[5]) + (n - a)) % 7) + 7) % 7];   // 적힌 날짜·요일을 기준으로 지금 날짜까지 센다
+  }
+  const era = texts.map((t) => ERA_RE.exec(String(t ?? ""))?.[1]).find(Boolean);
+  if (era && !/^(서기|기원후|AD)$/.test(era)) return "-";   // 연호가 붙었는데 기준 요일이 없으면 모른다
+  return "";
+}
+export function dateLabel(date, cal = null, given = "") {
   const p = parseIso(date); if (!p) return String(date ?? "");
   if (p.y === 2000) return `${p.m}월 ${p.d}일`;   // 신고 #52: 2000년 = 연도 모름(상태창이 20XX년처럼 적음, cycle-tracking 기본 연도) → 연도·요일 빼기
-  const wd = weekday(p, cal);
+  const wd = given === "-" ? "" : given || weekday(p, cal);
   return `${p.y}년 ${p.m}월 ${p.d}일${wd ? ` (${wd})` : ""}`;
 }
 // 날씨 → [바탕 그라데이션, (옛) 무늬, 움직임 이름, 아이콘, 글자색]. 무늬·움직임은 fxLayers가 겹겹이 그린다
@@ -207,7 +224,7 @@ function forecastHtml(fc, cal, fg) {
   return `<span style="display:grid;grid-template-columns:repeat(${fc.days.length},minmax(0,1fr));gap:5px">${cols}</span>`;
 }
 // 패널 HTML. people = [{name, card?: 상태창 안쪽 HTML}], forecast = 엔진 예보, climate = 기후(달력·이름)
-export function scenePanelHtml({ date = "", time = "", place = "", weather = "", people = [], forecast: fc = null, climate: cl = null, force = false, days = [] } = {}) {
+export function scenePanelHtml({ date = "", wd = "", time = "", place = "", weather = "", people = [], forecast: fc = null, climate: cl = null, force = false, days = [] } = {}) {
   if (!force && !date && !time && !place && !people.length) return "";
   const w = WX[weather] ? weather : "";
   const part = dayPart(time), night = part === "밤";
@@ -238,7 +255,7 @@ export function scenePanelHtml({ date = "", time = "", place = "", weather = "",
     + L(`top:0;bottom:0;left:0;width:35%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent);animation:dkSheen 1.6s cubic-bezier(.4,0,.2,1) .35s both`)
     + L(`inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.22))`) + `</div>`
     + `<div style="position:relative;z-index:1;padding:16px 96px 12px 18px;min-height:74px">`
-    + `<div style="font-size:11.5px;letter-spacing:.08em;opacity:.88;${up(.1)}">${esc(dateLabel(date, cl) || "날짜 미정")}${part ? ` · ${part}` : ""}</div>`
+    + `<div style="font-size:11.5px;letter-spacing:.08em;opacity:.88;${up(.1)}">${esc(dateLabel(date, cl, wd) || "날짜 미정")}${part ? ` · ${part}` : ""}</div>`
     + `<div style="font-size:36px;font-weight:800;letter-spacing:.01em;line-height:1.05;margin-top:3px;font-variant-numeric:tabular-nums;text-shadow:0 2px 14px rgba(0,0,0,.25);${up(.18)}">${esc(time || "--:--")}</div>`
     + `${place ? `<div style="display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:3px 10px 3px 8px;border-radius:999px;font-size:12.5px;max-width:100%;${glass};${up(.26)}"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" style="flex:none"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(place)}</span></div>` : ""}</div>`
     + wxDetails + `</div>`
