@@ -96,6 +96,14 @@ export function SettingsScreen({ ctx, actions }) {
     if (h.kind === "set") setFlash(h.id);
   };
 
+  // 메뉴의 찾기 판(crail.js)에서 설정 칸을 골라 들어왔으면 그 칸으로 간다(한 번만)
+  useEffect(() => {
+    const id = ctx.state?.set2Pick; if (!id || !X) return;
+    ctx.state.set2Pick = null;
+    const d = ALL.find((x) => x.id === id);
+    if (d) pickHit({ kind: "set", id, d });
+  }, [X]);   // eslint-disable-line
+
   const control = (d) => {
     if (isCx(d)) {
       const v = X?.[d.id];

@@ -73,7 +73,7 @@ export function ctxDefs(ctx) {
     // ── 화면·앱
     { id: "app.uiMode", group: "app", sub: "화면", type: "select", title: "화면 모드", desc: "고급을 켜면 각 화면에 세부 설정이 더 보여요.", options: opts([["simple", "간단"], ["advanced", "고급"]]),
       load: async () => (ctx.prefs.uiMode === "advanced" ? "advanced" : "simple"), save: async (v) => { await ctx.setUiMode(v); return v === "advanced" ? "고급 화면으로 바꿨어요." : "간단 화면으로 바꿨어요."; } },
-    { id: "app.layout", group: "app", sub: "화면", type: "select", title: "메뉴 위치", desc: "PC에서 메뉴를 왼쪽 또는 위쪽에 둬요.", options: opts([["left", "왼쪽"], ["top", "위쪽"]]),
+    { id: "app.layout", group: "app", sub: "화면", type: "select", title: "메뉴 위치", desc: "PC에서 메뉴를 왼쪽 아이콘 줄(누르면 가운데에 세부 판) 또는 위쪽 줄에 둬요. 폰은 늘 아래 탭이에요.", options: opts([["left", "왼쪽 아이콘 줄"], ["top", "위쪽 줄"]]),
       load: async () => (ctx.prefs.ui?.theme?.layout === "top" ? "top" : "left"), save: async (v) => { await ctx.setLayout(v); return v === "top" ? "메뉴를 위쪽에 둬요." : "메뉴를 왼쪽에 둬요."; } },
     { id: "app.look", group: "app", sub: "화면", type: "open", title: "플러그인 꾸미기", desc: "밝기(라이트·다크)·포인트 색·글자 크기", load: async () => null, value: () => "", open: async () => ctx.go("look") },
     { id: "app.updateNotice", group: "app", sub: "업데이트", type: "switch", title: "업데이트 알림", desc: "Dusk나 애드온에 새 버전이 나오면 화면 오른쪽 위에 알려요. 알림을 꺼도 애드온 자동 업데이트는 유지돼요.", load: ui("updateNotice"), save: saveUi("updateNotice", "업데이트 알림") },

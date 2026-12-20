@@ -37,6 +37,7 @@ import { checkWorkshopReturn } from './screens/workshoplink.js';
 import { scopeCtx } from './staleguard.js';
 import { renderHome } from './screens/home.js';
 import { installScrollGuard } from './scrollguard.js';
+import { createCRail } from './crail.js';
 import { createExt } from './ext.js';
 import { createPlacer } from './placer.js';
 import { renderSectionHome } from './screens/sectionhome.js';
@@ -169,7 +170,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     updBtn,
     btn("가져오기", { icon: "upload", labelClass: "lbl", onClick: () => legacy.open(), id: "rb-import" }),
     iconBtn("palette", "플러그인 꾸미기", { onClick: () => go("look"), id: "rb-look" }),
-    iconBtn("cog", "설정", { onClick: () => go("settings"), id: "rb-settings" }),
+    iconBtn("cog", "설정", { onClick: () => go("settings2"), id: "rb-settings" }),   // 12-20: 설정은 새 설정 화면(옛 화면은 아직 옮기지 않은 칸의 '옛 자리'로)
     iconBtn("x", "닫기", { onClick: () => close(), id: "rb-close" })
   );
   // 메뉴: 왼쪽(left) · 위쪽(top) · 모바일 아래 탭. 어떤 걸 보일지는 win 클래스(rb-lay-*)가 정한다
@@ -316,14 +317,16 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
   );
   const col = h("div", { class: "rb-col" }, moreHost, pagehead, main);
   navWrap.append(nav);
-  const body = h("div", { class: "rb-body" }, navWrap, col, sheetBack, detail3);
+  // 12-20 사이드바 C안: 아이콘 줄(PC)·아래 탭(폰)·가운데 세부 판. 옛 메뉴 DOM은 남기고 CSS로 숨긴다(crail.js)
+  const crail = createCRail({ getCtx: () => ctx, go: (id) => go(id), prefs, state });
+  const body = h("div", { class: "rb-body" }, crail.rail, navWrap, col, sheetBack, detail3);
   let wasLoading = false;
   new MutationObserver(() => {
     const now = !!main.querySelector(":scope > .rb-loading");
     if (wasLoading && !now) for (const el of main.children) motion(el, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 240 });
     wasLoading = now;
   }).observe(main, { childList: true });
-  win.append(head, topnav, body, tabbar);
+  win.append(head, topnav, body, tabbar, crail.bar, crail.panel);
   installScrollGuard(win, main);   // 다시 그리기·불러오기 때 스크롤이 맨 위로 튀지 않게
   setAddonCheck((id) => !!ctx.ext.get("svc", id));   // 애드온 탭은 그 애드온이 켜졌을 때만
   // ? 버튼: 팝업 대신 처음 둘러보기와 같은 하이라이트 방식으로 지금 화면을 짚어 준다(ui/screentours.js)
@@ -391,7 +394,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     }
     if (e.key === "/" && doc.activeElement?.tagName !== "INPUT" && doc.activeElement?.tagName !== "TEXTAREA") {
       e.preventDefault();
-      searchInput.focus();
+      if (state.layout !== "top") crail.open("find"); else searchInput.focus();
     }
   });
   function applyTheme() {
@@ -408,6 +411,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     for (const [k, v] of Object.entries(glassExtraVars(glassOn ? th0 : { gtheme: "mine" }, scheme))) { if (v) root.style.setProperty(k, v); else root.style.removeProperty(k); }
     doc.documentElement.style.colorScheme = state.risuScheme;
     win.style.colorScheme = scheme;
+    win.dataset.scheme = scheme;
     const th = th0;
     state.layout = th.layout;
     for (const c of [...win.classList]) if (c.startsWith("rb-lay-") || c.startsWith("rb-den-")) win.classList.remove(c);
@@ -555,6 +559,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
       if (on) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
+    crail.paint();
     // 아래 칸: 한 줄(끌어다 놓기 · 버전) + ⋯ 메뉴(메뉴 위치·변경 기록·늘 펼침)
     const closeMenu = shutNavMenu;
     const menu = h("div", { class: "rb-nav-menu", role: "menu", hidden: !navMenuOpen },

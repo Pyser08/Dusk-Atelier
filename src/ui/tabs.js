@@ -92,7 +92,7 @@ export var TABS = [
     help: ["줄을 누르면 그 도구가 열려요.", "돌아올 때는 위쪽 줄의 이름을 누르거나 ‘홈’을 눌러요."]
   },
   {
-    id: "settings", label: "설정", icon: "sliders", group: "more", section: "work",
+    id: "settings", label: "설정 (옛 화면)", icon: "sliders", group: "more", section: "work",
     desc: "화면 모드·테마·업데이트·백업을 한곳에서 바꿔요.",
     card: "화면 모드, 테마, 백업, 업데이트 설정.",
     help: ["‘화면 모드’에서 간단·고급을 골라요.", "바꾸면 바로 적용되고 자동으로 저장돼요.", "색·글자 크기는 [플러그인 꾸미기], 복구는 [기록·되돌리기], 기기 이동은 [백업 만들기], 새 봇 감지는 [업데이트 설정]을 이용하세요.", "세부 설정(이야기 도우미·로어북·정리)은 고급 모드에서 보여요."]
@@ -110,9 +110,9 @@ export var TABS = [
     help: ["UI 리뉴얼 1단계 부품이에요. 아직 다른 화면엔 안 쓰여요."]
   },
   {
-    id: "settings2", label: "새 설정", icon: "sliders", group: "more", section: "work", dev: true,
-    desc: "UI 리뉴얼 2단계 새 설정 화면(개발자 모드). 진짜 설정을 바꿔요.",
-    card: "새 설정 화면 미리 쓰기 (개발자 모드).",
+    id: "settings2", label: "설정", icon: "cog", group: "more", section: "work",
+    desc: "이야기 연출·채팅·화면 같은 설정을 묶음별로 보고 바로 찾아 바꿔요.",
+    card: "설정을 묶음별로 보고 찾아 바꿔요.",
     help: ["장기 기억 전체 설정을 새 화면으로 옮겼어요. 옛 설정 화면과 같은 값을 바꿔요."]
   },
   {
