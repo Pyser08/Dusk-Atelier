@@ -76,7 +76,6 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
   const { S, save, saveQuiet, num } = builders(ctx, idx, redraw, "");
   const inj = S.inject ?? {};
   // 2.2.22: 누른 줄만 바꾼다(전체 다시 그리기 X). 화면 구성이 바뀌는 것(세계 탭)만 cost 뒤 full=true로 다시 그린다
-  const goSet = (id) => { ctx.state.set2Pick = id; ctx.go("settings2"); };
   const orow = (title, text, v0, set, cost, full = false) => h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, title, cost ? aiTag(cost) : null), h("small", null, text)),
     switchEl(v0, { label: title, onChange: (v, el) => { setSwitch(el, v); const fn = (st) => { st.inject ??= {}; set(st.inject, v); }; full ? save(fn) : saveQuiet(fn, el, v); } }));
   const orowS = (title, text, v0, set, cost, full = false) => h("div", { class: "rb-srow" }, h("span", { class: "t" }, h("span", null, title, cost ? aiTag(cost) : null), h("small", null, text)),
@@ -132,14 +131,15 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
   memOptions.append(quirkRow(idx, save));
   memOptions.append(romanceRow(idx, save));
   memOptions.append(recordKoRow(idx, save));
-  // 12-20 설정 4단계(중복 정리): 캐싱·캐시 유지·자르기 한도·줄거리·토큰 상한은 설정 > 캐시·비용 한 곳에서. 여기는 바로가기만
-  memOptions.append(h("button", { type: "button", class: "rb-srow rb-mem-moved", style: "width:100%;text-align:left;cursor:pointer;background:none;border:0;font:inherit;color:inherit", onClick: () => goSet("cache.all") }, h("span", { class: "t" }, h("span", null, "캐시·비용"), h("small", null, "캐싱 켜기·캐시 유지·옛 대화 자르는 한도·기억 넣기 토큰")), h("span", { "aria-hidden": "true", style: "color:var(--rb-mute)" }, "설정에서 바꾸기 ›")));
+  memOptions.append(cacheAllRow(idx, save, ctx, { details: [cacheFitRow(ctx), autoFitRow(idx, save, ctx), appendRow(idx, save, ctx), fixedFrontRow(idx, save, ctx), liftPostRow(idx, save, ctx)] }));   // 12-16 캐싱 토글 하나로
+  memOptions.append(keepAliveRow(idx, save, ctx));   // 12-18 캐시 유지
   { const boxRow = cacheBoxRow(ctx); if (boxRow) memOptions.append(boxRow); }
   { const fxRow = cacheFxRow(ctx); if (fxRow) memOptions.append(fxRow); }   // 12-16 캐시 적중 이펙트
   memOptions.append(orow("상태이상", "취함·부상·감기·최음제·수면 부족처럼 인물에게 생긴 상태를 기록하고, 나을 때까지(또는 정한 날만큼) 행동에 반영해요. 인물 위키와 이름 상태창에 보여요.", inj.status !== false, (o, v) => { o.status = v; }, "status"));
   memOptions.append(orow("옷차림·액세서리", "인물이 부위별로 입은 옷과 액세서리를 기록해요(간단히 + 삽화용 상세). 장면에 넣고 캐릭터 상태창·인물 위키에서 봐요.", inj.outfit !== false, (o, v) => { o.outfit = v; }, "outfit"));
   memOptions.append(orow("종족", "인물의 종족(엘프·수인 등)을 기록해 체질·발정기·임신·성감대에 반영해요.", inj.race !== false, (o, v) => { o.race = v; }, "race"));
-  memOptions.append(h("button", { type: "button", class: "rb-srow rb-mem-moved", style: "width:100%;text-align:left;cursor:pointer;background:none;border:0;font:inherit;color:inherit", onClick: () => goSet("mem.nameLinks") }, h("span", { class: "t" }, h("span", null, "캐릭터 상태창 · 장면 상태창"), h("small", null, "채팅에 보이는 상태창 두 가지")), h("span", { "aria-hidden": "true", style: "color:var(--rb-mute)" }, "설정에서 바꾸기 ›")));   // 12-20 4단계: 설정 > 장기 기억 '보이는 것' 한 곳
+  memOptions.append(orow("캐릭터 상태창 (본문 이름 링크)", "응답 본문에 나온 인물 이름을 누르면 그 인물의 캐릭터 상태창(사진·수치·상태·옷차림·요약·NSFW)이 떠요. 끄면 이름이 그대로 보여요.", inj.nameLinks !== false, (o, v) => { o.nameLinks = v; }, "namelinks"));
+  memOptions.append(orow("장면 상태창 (응답 아래)", "응답 아래에 날짜·시간·장소·날씨·등장인물 상태창을 움직이는 배경으로 보여 줘요.", inj.scenePanel !== false, (o, v) => { o.scenePanel = v; }, "scenepanel"));
   memOptions.append(orow("분기한 채팅에 기억 이어받기", "채팅을 분기·복사하면 갈라지기 전까지의 기억을 자동으로 이어받아요.", inj.forkInherit !== false, (o, v) => { o.forkInherit = v; }, "fork"));
   // 요약된 옛 대화 빼고 보내기(2.0.1): 하이파처럼 전체 문맥을 줄인다. 기본 켜짐(끈 사람만 false)
   memOptions.append(orow("옛 대화 자르기", "대화 기록이 한도를 넘으면 이미 정리된 옛 대화를 한꺼번에 잘라 최근 20%만 보내요. 조금씩 자를 때보다 캐시 효율이 높아 비용이 줄어요.", inj.trimOld !== false, (o, v) => { o.trimOld = v; }, "trim"));
@@ -166,6 +166,10 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
   memOptions.append(adultSeedRow(ctx));   // 2.2.6 처음 등장 때 성인 항목 무작위로(누르면 설정 창, 기본 꺼짐)
   memOptions.append(genreLoreRow(ctx));   // 0.4.0 성적 취향 장르 로어
   // 숫자 칸(기억 넣기 토큰·대화 기록 한도)은 맨 아래(2.1.5). 리수폿 일괄 사용은 리수폿 화면에 있어 여기선 뺐다.
+  memOptions.append(h("div", { class: "rb-srow rb-mem-tokens", id: "rb-mem-tokens" }, h("span", { class: "t" }, "기억 넣기 토큰", h("small", null, "응답마다 넣는 기억의 양이에요. ‘인물 기억’은 등장인물 몫, ‘전체 상한’은 부가 정보까지 합친 최대치예요. 너무 크면 비용이 늘고 앞내용을 놓칠 수 있어요.")),
+    h("div", { class: "rb-mem-tokpair", style: "display:flex;gap:8px;flex-wrap:wrap" },
+      num("인물 기억", () => inj.targetTokens ?? 2000, (s, v) => { s.inject ??= {}; s.inject.targetTokens = v; if ((s.inject.capTokens ?? 0) < v) s.inject.capTokens = v; }, { min: 200, max: 100000, step: 100, def: 2000 }),
+      num("전체 상한", () => inj.capTokens ?? 8000, (s, v) => { s.inject ??= {}; s.inject.capTokens = Math.max(v, s.inject.targetTokens ?? 0); }, { min: 200, max: 100000, step: 100, def: 8000 }))));
   // 2.2.0 자동 기록 입력 예산(인물 위키 설정 값 writerInputBudgetTokens)은 ‘기억 넣기 토큰’ 바로 밑. 인물 위키 설정을 읽을 수 있을 때만 보인다.
   const budgetRow = h("div", { class: "rb-srow rb-mem-wbudget", id: "rb-mem-wbudget", hidden: true });
   memOptions.append(budgetRow);
@@ -177,6 +181,9 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
     replace(budgetRow, h("span", { class: "t" }, "자동 기록 입력 예산", defHint(96000, "토큰"), h("small", null, "인물 위키 자동 기록이 한 번에 읽는 글의 양(토큰)이에요. 기본값이면 충분해요.")), inp);
     budgetRow.hidden = false;
   })().catch(() => {});
+  memOptions.append(h("div", { class: "rb-srow rb-mem-trimlimit", id: "rb-mem-trimlimit" }, h("span", { class: "t" }, "대화 기록 한도", h("small", null, "‘옛 대화 자르기’가 작동하는 기준(토큰)이에요. 리스 최대 컨텍스트가 더 작으면 리스 한도를 따라요.")),
+    num("토큰", () => inj.trimLimit ?? 120000, (s, v) => { s.inject ??= {}; s.inject.trimLimit = v; }, { min: 8000, max: 2000000, step: 1000, def: 120000 })));
+  memOptions.append(    orow("자른 자리에 줄거리 남기기", "자른 옛 대화 자리에 장면 요약을 시간순으로 넣어 줄거리를 이어 줘요.", inj.trimStory !== false, (i, v) => { i.trimStory = v; }));
 
   return { memorySettings, memOptions };
 }
@@ -396,10 +403,14 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     h("span", { class: "rb-mh-gb", role: "img", "aria-label": `호감 ${n.aff}` }, h("i", { style: `width:${Math.max(0, Math.min(100, n.aff))}%` })));
   const peopleCards = (list) => list.length ? h("div", { class: "rb-mh-ppl" }, list.map(pcard)) : h("p", { class: "rb-muted rb-mh-empty" }, "인물이 쌓이면 여기에 보여요.");
   // 이 채팅 빠른 설정(전체 설정 값) — 자주 바꾸는 세 개
-  // 12-20 설정 4단계: 상태창 2칸·세계 탭은 설정 한 곳에서(홈 판에도 있음). 여기는 바로가기만
+  const { S: QS, save: qSave, saveQuiet: qQuiet } = builders(ctx, idx, redraw, "");
+  const qi = QS.inject ?? {};
+  const qrow = (title, v0, set, full = false) => h("div", { class: "rb-mh-q" }, h("span", { class: "t" }, title),
+    switchEl(v0, { label: title, onChange: (v, el) => { setSwitch(el, v); const fn = (st) => { st.inject ??= {}; set(st.inject, v); }; full ? qSave(fn) : qQuiet(fn, el, v); } }));
   const quick = h("section", { class: "rb-card bordered rb-mh-card rb-mh-qs" }, h("h3", null, "빠른 설정"),
-    h("p", { class: "rb-muted", style: "margin:0 0 8px;font-size:12.5px;line-height:1.5" }, "상태창·세계 탭 같은 설정은 이제 설정 화면 한 곳에서 바꿔요."),
-    h("button", { type: "button", class: "rb-btn sm", onClick: () => { ctx.state.set2Pick = "dev.world"; ctx.go("settings2"); } }, "설정 열기"));
+    qrow("장면 상태창 (응답 아래)", qi.scenePanel !== false, (o, v) => { o.scenePanel = v; }),
+    qrow("캐릭터 상태창 (이름 누르기)", qi.nameLinks !== false, (o, v) => { o.nameLinks = v; }),
+    qrow("세계 탭", qi.world === true, (o, v) => { o.world = v; }, true));
 
   // 2.4.0: 위키 칸 입구 — 인물 위키는 크게(강조색), 나머지는 아이콘 단추
   const wgo = (ic, k, name, sub, onClick, id, off = false) => h("button", { type: "button", class: ["rb-card", "bordered", "rb-mh-wbtn", off && "is-off"], style: `--k:${k}`, onClick, id },

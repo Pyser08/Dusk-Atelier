@@ -2,12 +2,14 @@
 // 새 홈(UI 리뉴얼). 정보·동작은 src/ui/homedata.js(옛 홈과 같이 씀), 팝업은 옛 창을 그대로 연다(actions).
 // 옮긴 차례는 HandOff/ui-elements/home.md. 1~4차 끝, 5차(위젯 격자) 진행 중: 머리·안내 카드 아래는 모두 위젯(WidgetGrid), '홈 꾸미기'로 끌어 옮기기(2부). 빠른 설정·애드온·캐시·PDF는 홈 위젯이 아니라 꺼내는 판(Drawer)으로만 연다(12-20).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Brain, Bug, Check, ChevronRight, FileText, LayoutGrid, Package, PanelRight, SlidersHorizontal, CircleAlert, CircleHelp, Database, History, Layers, Network, Send, Upload, Users, Wrench } from "lucide-react";
+import { Brain, Bug, Check, ChevronRight, FileText, LayoutGrid, Package, PanelRight, Pin, SlidersHorizontal, CircleAlert, CircleHelp, Database, History, Layers, Network, Send, Upload, Users, Wrench } from "lucide-react";
 import { QuickSettings } from "./QuickSettings.jsx";
 import { CacheBox } from "./CacheBox.jsx";
 import { DomCard } from "./DomCard.jsx";
 import { AddonBox } from "./AddonBox.jsx";
 import { WidgetGrid } from "./WidgetGrid.jsx";
+import { PinnedSettings } from "../../settings/PinnedSettings.jsx";
+import { getPins } from "../../settings/useSettings.jsx";
 import { Badge, Button, Card, EmptyState, NumberTicker, Skeleton, Switch, cn, useStagger, CoverFlow, BorderGlow, Drawer, PullTab, Tabs, TabPanel } from "../../../../ui-kit/index.js";
 
 const TONE = { on: "ok", prep: "accent", off: "neutral", err: "bad" };
@@ -49,7 +51,8 @@ export function Home({ ctx, act }) {
   const box = useRef(null);
   const [editing, setEditing] = useState(false);   // 홈 꾸미기(5차 2부: 끌어 옮기기)
   // 꺼내는 판(12-20): 빠른 설정·애드온·캐시·PDF(홈에는 없고 여기서만). PC는 머리 버튼, 폰은 아래 손잡이
-  const [panel, setPanel] = useState({ open: false, tab: "qs" });
+  // 12-20 5단계: 맨 앞 '즐겨찾기'(📌 꽂은 설정). 꽂은 게 있으면 처음 열 때 즐겨찾기부터
+  const [panel, setPanel] = useState(() => ({ open: false, tab: getPins(ctx).length ? "pin" : "qs" }));
   const openPanel = (tab) => setPanel((p) => ({ ...p, open: true, tab: tab ?? p.tab }));
   // 폰인지(이 화면 너비가 640px 미만): 화면 크기가 아니라 플러그인 창 안 너비로 본다
   const frame = useRef(null);
@@ -70,11 +73,12 @@ export function Home({ ctx, act }) {
   const onScroll = () => { const el = frame.current; if (!el) return; if (!scrollT.current) el.setAttribute("data-scrolling", ""); clearTimeout(scrollT.current); scrollT.current = setTimeout(() => { scrollT.current = 0; el.removeAttribute("data-scrolling"); }, 160); };
   const panelOpen = (open) => setPanel((p) => ({ ...p, open }));
   const tabs = [
+    ...(act.settings ? [{ value: "pin", label: "즐겨찾기", title: "즐겨찾기", icon: <Pin />, node: <PinnedSettings ctx={ctx} actions={act.settings} /> }] : []),
     { value: "qs", label: "빠른 설정", title: "빠른 설정", icon: <SlidersHorizontal />, node: <QuickSettings ctx={ctx} q={act.quick} bare /> },
     ...(act.addons ? [{ value: "add", label: "애드온", title: "애드온", icon: <Package />, node: <AddonBox ctx={ctx} x={act.addons} /> }] : []),
     ...(act.cache ? [{ value: "cache", label: "캐시·PDF", title: "캐시·PDF", icon: <FileText />, node: <CacheBox api={act.cache} /> }] : []),
   ];
-  const panelName = tabs.map((t) => t.label).join(" · ");
+  const panelName = tabs.map((t) => t.label).join(" · ");   // 읽어 주기·도움말용(보이는 글은 짧게: 12-20 사용자 'PC 사이드바 글자가 너무 많다')
   useStagger(box, []);                       // 처음 열 때 차례로
   useStagger(box, [!!d], { step: 30, max: 12, kf: [{ opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1 }] });   // 정보가 채워질 때 숫자·목록
 
@@ -91,7 +95,7 @@ export function Home({ ctx, act }) {
             {d ? <h1 className="truncate text-xl font-extrabold tracking-[-0.03em]">{d.title}</h1> : <Skeleton className="mt-1 h-8 w-60" />}
           </div>
           <div className="flex gap-2">
-          <Button variant="secondary" size="sm" id="rb-home-panel" aria-haspopup="dialog" className={narrow ? "hidden" : ""} onClick={() => openPanel()}><PanelRight />{panelName}</Button>
+          <Button variant="secondary" size="sm" id="rb-home-panel" aria-haspopup="dialog" aria-label={`${panelName} 판 열기`} title={panelName} className={narrow ? "hidden" : ""} onClick={() => openPanel()}><PanelRight />빠른 판</Button>
           <Button variant={editing ? "primary" : "secondary"} size="sm" id="rb-home-edit" aria-pressed={editing} onClick={() => setEditing((v) => !v)}>
             {editing ? <><Check />다 했어요</> : <><LayoutGrid />홈 꾸미기</>}
           </Button>
@@ -164,12 +168,12 @@ export function Home({ ctx, act }) {
           </Card>) },
       ]} /></div>
 
-      {/* 꺼내는 판: 빠른 설정 | 애드온 */}
-      {editing || panel.open ? null : <PullTab id="rb-home-pull" side={narrow ? "bottom" : "right"} label={panelName} onOpen={() => openPanel()} />}
+      {/* 꺼내는 판: 즐겨찾기 | 빠른 설정 | 애드온 | 캐시·PDF — 탭은 아이콘만, 고른 탭만 이름(글자 줄이기) */}
+      {editing || panel.open ? null : <PullTab id="rb-home-pull" side={narrow ? "bottom" : "right"} label={panelName} short={narrow ? "빠른 판" : ""} onOpen={() => openPanel()} />}
       <Drawer side={narrow ? "bottom" : "right"} open={panel.open} onOpenChange={panelOpen} title={tabs.find((t) => t.value === panel.tab)?.title ?? "빠른 설정"}>
         {tabs.length > 1 ? (
           <Tabs value={panel.tab} onValueChange={(tab) => setPanel((p) => ({ ...p, tab }))} className="flex flex-col [&>[role=tablist]]:sticky [&>[role=tablist]]:top-0 [&>[role=tablist]]:z-10 [&>[role=tablist]]:shadow-card"
-            items={tabs.map((t) => ({ value: t.value, label: <span className="flex items-center gap-1.5 [&_svg]:size-4">{t.icon}{t.label}</span> }))}>
+            items={tabs.map((t) => ({ value: t.value, title: t.label, label: <span className="flex items-center justify-center gap-1.5 [&_svg]:size-4">{t.icon}{panel.tab === t.value ? t.label : <span className="sr-only">{t.label}</span>}</span> }))}>
             {tabs.map((t) => <TabPanel key={t.value} value={t.value}>{t.node}</TabPanel>)}
           </Tabs>
         ) : tabs[0].node}

@@ -18,14 +18,18 @@ export var CRAIL_CSS = `
 
 @media (min-width:761px){
   .rb-win.rb-lay-left .rb-navwrap,.rb-win.rb-lay-left .rb-morehost{display:none}
-  .rb-win.rb-lay-left .rb-crail{display:flex;flex-direction:column;align-items:center;gap:4px;width:72px;flex:none;padding:12px 0;background:var(--rb-win);border-right:1px solid var(--rb-line2)}
-  .rb-win .rb-crail .rb-crail-btn{width:60px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 0 6px;border-radius:12px}
-  .rb-win .rb-crail .rb-crail-btn .ci{width:42px;height:34px}
-  .rb-win .rb-crail .rb-crail-btn[aria-current=page]::before{content:"";position:absolute;left:-6px;top:12px;width:3px;height:18px;border-radius:0 3px 3px 0;background:var(--rb-acc-text)}
+  /* 12-20 사용자 'PC 사이드바 글자가 너무 많다': 아이콘만, 이름은 올리거나 키보드로 고를 때 옆 말풍선으로 */
+  .rb-win.rb-lay-left .rb-crail{display:flex;flex-direction:column;align-items:center;gap:6px;width:60px;flex:none;padding:12px 0;background:var(--rb-win);border-right:1px solid var(--rb-line2);position:relative;z-index:6}
+  .rb-win .rb-crail .rb-crail-btn{width:60px;display:flex;justify-content:center;padding:2px 0}
+  .rb-win .rb-crail .rb-crail-btn .ci{width:42px;height:42px}
+  .rb-win .rb-crail .rb-crail-btn .t{position:absolute;left:calc(100% - 4px);top:50%;transform:translate(-4px,-50%);padding:5px 9px;border-radius:8px;background:var(--rb-text);color:var(--rb-win);font-size:12px;box-shadow:0 6px 18px -8px rgba(0,0,0,.45);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .14s ease,transform .14s ease,visibility 0s linear .14s;z-index:70}
+  .rb-win .rb-crail .rb-crail-btn:focus-visible .t{opacity:1;visibility:visible;transform:translate(0,-50%);transition-delay:0s}
+  .rb-win .rb-crail .rb-crail-btn[aria-current=page]::before{content:"";position:absolute;left:0;top:13px;width:3px;height:18px;border-radius:0 3px 3px 0;background:var(--rb-acc-text)}
   .rb-win .rb-crail-sp{flex:1}
 }
 @media (min-width:761px) and (hover:hover){
   .rb-win .rb-crail .rb-crail-btn:hover{color:var(--rb-text)}
+  .rb-win .rb-crail .rb-crail-btn:hover .t{opacity:1;visibility:visible;transform:translate(0,-50%);transition-delay:.25s}
   .rb-win .rb-crail .rb-crail-btn:hover .ci{background:var(--rb-hover)}
   .rb-win .rb-crail .rb-crail-btn[aria-current=page]:hover .ci{background:color-mix(in srgb,var(--rb-acc-text) 20%,transparent)}
 }

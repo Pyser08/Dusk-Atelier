@@ -1,6 +1,7 @@
 /** @jsxRuntime automatic */
 // 새 홈을 옛 틀(app.js)에 붙이는 다리. 팝업은 옛 창을 그대로 연다.
 import { cacheData } from "../../../ui/screens/memory/cachedata.js";
+import { settingsActions } from '../../settings/actions.js';
 import { mountKit } from "../../../../ui-kit/index.js";
 import { kitLook } from "../../../ui/theme.js";
 import { Home } from "./Home.jsx";
@@ -64,6 +65,7 @@ export function renderHome2(ctx) {
       openOutLen: (o) => openOutLen(ctx, o), openFab: (o) => openFab(ctx, o),
       openDice: (st, setOn) => openDiceDetail(ctx, st, { setOn, fail: () => {} }),
     },
+    settings: settingsActions(ctx),   // 12-20 5단계: 꺼내는 판 '즐겨찾기'(📌 꽂은 설정)
   };
   mountKit(host, <Home ctx={ctx} act={act} />, { ...kitLook(ctx.prefs?.ui?.theme, ctx.state?.mode), fill: true });   // 꾸미기의 라이트·다크와 포인트 색
   // 12-20: 머리의 기능 찾기 칸은 뺐다(사용자: 메뉴의 찾기와 같은 일). 찾기는 아이콘 줄·아래 탭의 찾기 판(crail.js)

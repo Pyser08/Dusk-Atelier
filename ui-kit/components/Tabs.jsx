@@ -12,7 +12,7 @@ export function Tabs({ value, onValueChange, items, children, className }) {
     <T.Root value={value} onValueChange={onValueChange} className={className}>
       <T.List className="flex gap-1 overflow-x-auto rounded-full border border-line bg-raised p-1 [scrollbar-width:none]">
         {items.map((it) => (
-          <T.Trigger key={it.value} value={it.value} className="relative h-8 shrink-0 grow rounded-full px-4 font-medium text-sm text-sub outline-none transition-colors duration-150 hover:text-text focus-visible:ring-[3px] focus-visible:ring-accent/40 data-[state=active]:text-text max-sm:h-10">
+          <T.Trigger key={it.value} value={it.value} title={it.title} className="relative h-8 shrink-0 grow rounded-full px-4 font-medium text-sm text-sub outline-none transition-colors duration-150 hover:text-text focus-visible:ring-[3px] focus-visible:ring-accent/40 data-[state=active]:text-text max-sm:h-10">
             {value === it.value ? <motion.span layoutId={id} transition={spring} className="absolute inset-0 rounded-full bg-solid shadow-card ring-1 ring-inset ring-line" /> : null}
             <span className="relative">{it.label}</span>
           </T.Trigger>

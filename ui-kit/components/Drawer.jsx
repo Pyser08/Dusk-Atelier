@@ -62,7 +62,8 @@ export function Drawer({ open, onOpenChange, title, desc, children, className, s
 }
 
 // side="bottom"(폰): 아래 가운데, 누르거나 위로 끌면. side="right"(PC): 오른쪽 가장자리 가운데, 누르거나 왼쪽으로 끌면(올리면 살짝 나온다)
-export function PullTab({ label, onOpen, className, side = "bottom", id }) {
+// short: 보이는 글(없으면 PC는 화살표만 — 12-20 글자 줄이기). label은 읽어 주기·말풍선용 전체 이름
+export function PullTab({ label, short, onOpen, className, side = "bottom", id }) {
   const container = usePortal();
   const s = useRef(null);
   const right = side === "right";
@@ -75,13 +76,13 @@ export function PullTab({ label, onOpen, className, side = "bottom", id }) {
       className={cn("group absolute top-1/2 right-0 z-30 flex -translate-y-1/2 translate-x-1.5 items-center gap-1.5 rounded-l-2xl border border-r-0 border-line bg-solid py-3 pr-2.5 pl-1.5 shadow-pop transition-transform duration-300 [transition-timing-function:var(--ease-pop)] hover:translate-x-0 active:scale-95 [touch-action:none] animate-[dk-pop-in_360ms_var(--ease-pop)_backwards]", className)}>
       <span aria-hidden="true" className="h-9 w-1 rounded-full bg-line transition-colors group-hover:bg-accent" />
       <span className="flex flex-col items-center gap-1.5 text-xs font-semibold text-text"><ChevronLeft className="size-4 text-accent transition-transform duration-300 [transition-timing-function:var(--ease-pop)] group-hover:-translate-x-0.5" />
-        <span className="max-h-48 overflow-hidden [writing-mode:vertical-rl]">{label}</span></span>
+        {short ? <span className="max-h-48 overflow-hidden [writing-mode:vertical-rl]">{short}</span> : null}</span>
     </button>
   ) : (
-    <button type="button" id={id} aria-haspopup="dialog" onClick={onOpen} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+    <button type="button" id={id} aria-haspopup="dialog" aria-label={short && short !== label ? label : undefined} onClick={onOpen} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       className={cn("dk-press group absolute bottom-4 left-1/2 z-30 flex max-w-[calc(100%-32px)] -translate-x-1/2 flex-col items-center gap-1 rounded-2xl border border-line bg-solid px-4 pt-1.5 pb-2 shadow-pop [touch-action:none] animate-[dk-pop-in_360ms_var(--ease-pop)_backwards]", className)}>
       <span aria-hidden="true" className="h-1 w-9 rounded-full bg-line transition-colors group-active:bg-accent" />
-      <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-text"><ChevronUp className="size-4 shrink-0 text-accent transition-transform duration-300 [transition-timing-function:var(--ease-pop)] group-active:-translate-y-0.5" /><span className="truncate">{label}</span></span>
+      <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-text"><ChevronUp className="size-4 shrink-0 text-accent transition-transform duration-300 [transition-timing-function:var(--ease-pop)] group-active:-translate-y-0.5" /><span className="truncate">{short || label}</span></span>
     </button>
   ), container);
 }

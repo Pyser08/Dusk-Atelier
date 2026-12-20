@@ -6,26 +6,17 @@
 // 2단계(12-20): 이야기 연출·채팅에 보이는 것·화면·앱 칸(ctxdefs.js, 옛 자리와 같은 저장). 찾기는 적는 대로 칸 바로 아래에 맞는 설정이 뜨고, 누르면 그 줄로 가서 반짝인다.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowUpRight, Brain, ChevronDown, ChevronRight, CornerDownLeft, Cpu, Dices, MessageSquare, Monitor, RotateCcw, Search, Sparkles, Zap } from "lucide-react";
-import { Badge, Button, EmptyState, NumberField, Select, SettingGroup, SettingRow, Skeleton, Switch, TextField, cn, toast, useStagger } from "../../../../ui-kit/index.js";
-import { DEFS, GROUPS, NEEDS_MEMORY, readDef, writeDef, isChanged } from "../../settings/defs.js";
-import { ctxDefs } from "../../settings/ctxdefs.js";
-import { noteEdits, DUSK_FOLLOW } from "../../../engine/defaultfollow.js";
-import { pushHist } from "../../../engine/settingsutil.js";
+import { Badge, Button, EmptyState, SettingGroup, SettingRow, Skeleton, cn, useStagger } from "../../../../ui-kit/index.js";
+import { DEFS, GROUPS, readDef, isChanged } from "../../settings/defs.js";
+import { useSettings, usePins, isCx } from "../../settings/useSettings.jsx";
 
 const ICONS = { sparkles: <Sparkles />, message: <MessageSquare />, zap: <Zap />, cpu: <Cpu />, brain: <Brain />, dice: <Dices />, monitor: <Monitor /> };
-const NONE = "__none";   // Radix Select는 빈 값("")을 못 쓴다 → 화면에서만 바꿔 부름
 
 export function SettingsScreen({ ctx, actions }) {
-  const M = ctx.memory, hasMem = !!M?.store;
-  const [S, setS] = useState(hasMem ? null : {}), [presets, setPresets] = useState([]), [g, setG] = useState(GROUPS[0].id), [q, setQ] = useState("");
+  const { S, X, ALL, hasMem, save, usable, ok, control } = useSettings(ctx, actions);
+  const [pins, togglePin] = usePins(ctx);
+  const [g, setG] = useState(GROUPS[0].id), [q, setQ] = useState("");
   const [opened, setOpened] = useState(false);   // 폰: 묶음 하나를 열었는지
-  const queue = useRef({ list: [], timer: null });
-  const load = () => (hasMem ? M.store.getIndex().then((i) => setS(i.settings)) : Promise.resolve());
-  // 2단계 칸(ctxdefs): 열 때 한 번에 읽는다. X = { 칸 id: 값 }
-  const CX = useMemo(() => ctxDefs(ctx), []);   // eslint-disable-line
-  const [X, setX] = useState(null);
-  const loadX = () => Promise.all(CX.map((d) => Promise.resolve().then(() => d.load()).catch(() => undefined))).then((vs) => setX(Object.fromEntries(CX.map((d, i) => [d.id, vs[i]]))));
-  useEffect(() => { load(); loadX(); actions.serverPresets?.().then(setPresets).catch(() => {}); }, []);
   // 폰인지: 화면 크기가 아니라 이 화면(플러그인 창 안) 너비로
   const root = useRef(null), [narrow, setNarrow] = useState(false);
   useLayoutEffect(() => {
@@ -34,30 +25,6 @@ export function SettingsScreen({ ctx, actions }) {
     read(); const ro = new ResizeObserver(read); ro.observe(el); return () => ro.disconnect();
   }, []);
 
-  const save = (d, v) => {
-    const next = structuredClone(S); writeDef(d, next, v); setS(next);   // 화면은 바로 바뀌고 저장은 뒤에서
-    const b = queue.current; b.list.push((s) => writeDef(d, s, v)); clearTimeout(b.timer);
-    b.timer = setTimeout(() => {
-      const list = b.list.splice(0);
-      M.store.updateIndex((i) => { const before = structuredClone(i.settings); for (const fn of list) fn(i.settings); i.settings.edited = noteEdits(before, i.settings, i.settings.edited, DUSK_FOLLOW); i.settingsHistory = pushHist(i.settingsHistory, "dusk", before, i.settings); })
-        .then(() => { if (d.after === "refresh") actions.refresh?.(); })
-        .catch((e) => { toast.error(`저장하지 못했어요: ${e?.message ?? e}`); load(); });
-    }, 250);
-  };
-  const saveCx = async (d, v) => {
-    const was = X?.[d.id]; setX((o) => ({ ...o, [d.id]: v }));
-    try { const msg = await d.save(v); if (msg) toast(msg); if (d.reload) loadX(); }
-    catch (e) { setX((o) => ({ ...o, [d.id]: was })); toast.error(`저장하지 못했어요: ${e?.message ?? e}`); }
-  };
-  const openCx = async (d) => {
-    try { await d.open?.(X?.[d.id]); const v = await d.load(); setX((o) => ({ ...o, [d.id]: v })); }
-    catch (e) { toast.error(String(e?.message ?? e)); }
-  };
-
-  const usable = (gid) => hasMem || !NEEDS_MEMORY.has(gid);
-  const isCx = (d) => typeof d.load === "function";
-  const ok = (d) => (isCx(d) ? true : S && usable(d.group) && (!d.show || d.show(S)));
-  const ALL = useMemo(() => [...DEFS, ...CX], [CX]);
   const key = q.trim().toLowerCase();
   // 실시간 찾기: 이름·설명·작은 제목에 낱말이 든 칸, 아직 옛 자리인 칸, 묶음 이름. 위에서 8개까지
   const hits = useMemo(() => {
@@ -113,39 +80,10 @@ export function SettingsScreen({ ctx, actions }) {
     if (d) pickHit({ kind: "set", id, d });
   }, [X]);   // eslint-disable-line
 
-  const control = (d) => {
-    if (isCx(d)) {
-      const v = X?.[d.id];
-      if (!X) return <Skeleton className="h-6 w-11" />;
-      if (d.type === "switch") return <Switch checked={!!v} onCheckedChange={(x) => saveCx(d, x)} aria-label={d.title} />;
-      const opts = typeof d.options === "function" ? d.options() : d.options;
-      if (d.type === "note") return null;   // 따로 못 고르는 곳 안내(까닭은 설명 줄에)
-      // 빈 값("")은 Select가 못 받아서 NONE으로 바꿔 넘긴다
-      const sel = (val, on) => <Select value={val || NONE} onValueChange={(x) => on(x === NONE ? "" : x)} options={opts.map((o) => ({ ...o, value: o.value || NONE }))} aria-label={d.title} className="w-full @lg:w-60" />;
-      if (d.type === "select") return sel(v ?? opts[0].value, (x) => saveCx(d, x));
-      // 모델 고르기: '모델 ID 직접 적기'면 아래에 글 칸(값은 "static:<ID>")
-      if (d.type === "model") {
-        const isStatic = String(v ?? "").startsWith("static");
-        return (<div className="flex w-full flex-col gap-2 @lg:w-60">
-          {sel(isStatic ? "static" : v, (x) => saveCx(d, x === "static" ? (isStatic ? v : "static:") : x))}
-          {isStatic ? <TextField defaultValue={String(v).slice(7)} placeholder="모델 ID (예: gemini-3-flash)" aria-label={`${d.title} 모델 ID`}
-            onBlur={(e) => { const id = e.target.value.trim(); if (`static:${id}` !== v) saveCx(d, `static:${id}`); }} /> : null}
-        </div>);
-      }
-      const label = d.value?.(v) ?? "";
-      return <Button size="sm" variant="secondary" onClick={() => openCx(d)}>{label || "열기"}<ChevronRight /></Button>;
-    }
-    if (d.type === "action") return <Button size="sm" onClick={() => actions[d.action]?.()}>{d.label}</Button>;
-    const v = readDef(d, S);
-    if (d.type === "switch") return <Switch checked={!!v} onCheckedChange={(x) => save(d, x)} aria-label={d.title} />;
-    if (d.type === "number") return <NumberField value={v} onChange={(x) => save(d, x)} min={d.min} max={d.max} step={d.step} unit={d.unit} aria-label={d.title} />;
-    if (d.type === "text") return <TextField defaultValue={v} onBlur={(e) => e.target.value !== v && save(d, e.target.value)} aria-label={d.title} placeholder="모델 ID" className="w-full @lg:w-60" />;
-    const named = { serverPresets: [{ value: "", label: "지금 분석 모델 그대로" }, ...presets], aiModes: actions.aiModes, aiModesOrNone: [{ value: "", label: "안 함" }, ...actions.aiModes] };
-    const options = (named[d.options] ?? d.options).map((o) => ({ ...o, value: o.value || NONE }));
-    return <Select value={v || NONE} onValueChange={(x) => save(d, x === NONE ? "" : x)} options={options} aria-label={d.title} className="w-full @lg:w-60" />;
-  };
+  // 📌(5단계): 칸마다 꽂기 단추. 꽂은 칸은 홈 꺼내는 판의 '즐겨찾기'에 뜬다(같은 값을 바로 바꿈). 안내(note)·창 열기(action)는 못 꽂음
+  const pinOf = (d) => (d.type === "note" || d.type === "action" ? undefined : { on: pins.includes(d.id), toggle: () => togglePin(d.id, d.title) });
   const row = (d) => <div key={d.id} data-enter=""><SettingRow id={d.id} title={d.title} desc={d.desc} help={d.help} stack={d.type === "select" || d.type === "text" || d.type === "model"} control={control(d)}
-    changed={!isCx(d) && isChanged(d, S)} onReset={isCx(d) ? undefined : () => save(d, d.def)} error={(!isCx(d) && d.warn && d.warn(readDef(d, S))) || undefined} /></div>;
+    changed={!isCx(d) && isChanged(d, S)} onReset={isCx(d) ? undefined : () => save(d, d.def)} error={(!isCx(d) && d.warn && d.warn(readDef(d, S))) || undefined} pin={pinOf(d)} /></div>;
   // 아직 옛 자리에 있는 칸: 이름 · 지금 자리 · 그 화면 열기
   const soonRow = ([title, where, tab]) => (
     <button key={title} type="button" data-enter="" data-soon={tab} onClick={() => ctx.go(tab)}
@@ -216,11 +154,11 @@ export function SettingsScreen({ ctx, actions }) {
       ) : null}
     </div>);
   const navItem = (x, big) => { const on = g === x.id, n = changedIn(x.id), moved = movedIn(x.id); return (
-    <button key={x.id} type="button" data-group={x.id} onClick={() => pick(x.id)} aria-current={on && !big ? "page" : undefined}
-      className={cn("dk-press flex w-full items-center gap-3 text-left text-sm", big ? "px-4 py-3.5 hover:bg-raised/60" : "min-h-10 rounded-lg px-3 py-2.5",
+    <button key={x.id} type="button" data-group={x.id} onClick={() => pick(x.id)} aria-current={on && !big ? "page" : undefined} title={big ? undefined : x.desc}
+      className={cn("dk-press flex w-full items-center gap-3 text-left text-sm", big ? "px-4 py-3.5 hover:bg-raised/60" : "min-h-9 rounded-lg px-3 py-2",
         !big && (on ? "bg-raised text-text ring-1 ring-line [&_svg]:text-accent" : "text-sub hover:bg-raised/60 hover:text-text"))}>
       <span className={cn("grid shrink-0 place-items-center [&_svg]:size-4", big && "size-9 rounded-lg bg-raised text-sub ring-1 ring-inset ring-line")}>{ICONS[x.icon]}</span>
-      <span className="min-w-0 flex-1"><b className="block font-semibold">{x.label}</b><span className="block truncate text-xs text-faint">{x.desc}</span></span>
+      <span className="min-w-0 flex-1"><b className="block font-semibold">{x.label}</b>{big ? <span className="block truncate text-xs text-faint">{x.desc}</span> : null}</span>
       {n ? <span className="rounded-full bg-accent-soft px-1.5 text-xs text-accent tabular-nums" title="기본값에서 바뀐 칸">{n}</span> : null}
       {big ? <span className="flex items-center gap-1 text-xs text-faint">{moved ? `${moved}칸` : "준비 중"}<ChevronRight className="size-4" /></span> : null}
     </button>); };
@@ -254,7 +192,7 @@ export function SettingsScreen({ ctx, actions }) {
         <div className="w-full sm:w-80">{searchBox}</div>
       </header>
       <div className="flex gap-6">
-        <nav aria-label="설정 묶음" className="flex w-60 shrink-0 flex-col gap-1">{GROUPS.map((x) => navItem(x, false))}</nav>
+        <nav aria-label="설정 묶음" className="flex w-48 shrink-0 flex-col gap-0.5">{GROUPS.map((x) => navItem(x, false))}</nav>
         <section ref={box} className="flex min-w-0 flex-1 flex-col gap-5" aria-live="polite">{title}{content}</section>
       </div>
     </div>

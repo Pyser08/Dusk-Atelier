@@ -18,7 +18,7 @@ export function createCRail({ getCtx, go, prefs, state, onOpen }) {
   const tabsOf = (sec) => TABS.filter((t) => t.section === sec && shown(t) && t.id !== "settings2" && t.id !== "settings");
   const btns = [];   // [{ el, key }] — key: home | section:x | find | settings
   const mk = (key, ic, label, onClick, cls = "") => {
-    const el = h("button", { type: "button", class: `rb-crail-btn ${cls}`.trim(), dataset: { key }, title: label, "aria-label": label, onClick },
+    const el = h("button", { type: "button", class: `rb-crail-btn ${cls}`.trim(), dataset: { key }, "aria-label": label, onClick },
       h("span", { class: "ci", "aria-hidden": "true" }, icon(ic, 20)), h("span", { class: "t" }, label));
     btns.push({ el, key });
     return el;
