@@ -5,7 +5,7 @@
 //   아직 옮기지 않은 칸은 묶음마다 '아직 옛 자리' 목록으로 보여 주고, 누르면 그 화면으로 간다(찾기에도 나온다).
 // 2단계(12-20): 이야기 연출·채팅에 보이는 것·화면·앱 칸(ctxdefs.js, 옛 자리와 같은 저장). 찾기는 적는 대로 칸 바로 아래에 맞는 설정이 뜨고, 누르면 그 줄로 가서 반짝인다.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowUpRight, Brain, ChevronRight, CornerDownLeft, Cpu, Dices, MessageSquare, Monitor, RotateCcw, Search, Sparkles, Zap } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Brain, ChevronDown, ChevronRight, CornerDownLeft, Cpu, Dices, MessageSquare, Monitor, RotateCcw, Search, Sparkles, Zap } from "lucide-react";
 import { Badge, Button, EmptyState, NumberField, Select, SettingGroup, SettingRow, Skeleton, Switch, TextField, cn, toast, useStagger } from "../../../../ui-kit/index.js";
 import { DEFS, GROUPS, NEEDS_MEMORY, readDef, writeDef, isChanged } from "../../settings/defs.js";
 import { ctxDefs } from "../../settings/ctxdefs.js";
@@ -73,6 +73,14 @@ export function SettingsScreen({ ctx, actions }) {
   const [act, setAct] = useState(0);
   useEffect(() => setAct(0), [key]);
   const [flash, setFlash] = useState(null);
+  const [openSubs, setOpenSubs] = useState({});   // 접힌 작은 묶음 중 펼친 것 { "묶음|작은 묶음": true }
+  const foldable = (sub, list) => !!sub && (list.length > 6 || list.some((d) => d.type === "note") || (list.some((d) => d.type === "model") && list.length > 1));
+  const summary = (list) => {
+    if (list.some((d) => d.type === "note")) return `${list.length}곳 · 눌러서 까닭 보기`;
+    if (list.some((d) => d.type === "model")) { const own = list.filter((d) => X?.[d.id]); return own.length ? `따로 고른 곳 ${own.length} (${own.slice(0, 2).map((d) => d.title).join(", ")}${own.length > 2 ? " …" : ""}) · 나머지 ${list.length - own.length}곳은 기본 따름` : `${list.length}곳 모두 기본 따름`; }
+    const ch = S ? list.filter((d) => !isCx(d) && isChanged(d, S)).length : 0;
+    return `${list.length}칸${ch ? ` · 바꾼 것 ${ch}` : ""} · 눌러서 펼치기`;
+  };
   const changedIn = (gid) => (S && usable(gid) ? DEFS.filter((d) => d.group === gid && isChanged(d, S)).length : 0);
   const movedIn = (gid) => ALL.filter((d) => d.group === gid).length;
 
@@ -90,6 +98,7 @@ export function SettingsScreen({ ctx, actions }) {
   }, [flash, g, opened]);
   const pickHit = (h) => {
     if (!h) return;
+    if (h.kind === "set" && h.d?.sub !== undefined) setOpenSubs((o) => ({ ...o, [`${h.d.group}|${h.d.sub}`]: true }));   // 접힌 묶음 안 칸이면 펼쳐서 보여 준다
     if (h.kind === "soon") return ctx.go(h.tab);
     const gid = h.kind === "group" ? h.gid : h.d.group;
     setG(gid); setQ(""); setOpened(true);
@@ -156,9 +165,19 @@ export function SettingsScreen({ ctx, actions }) {
     const subs = [...new Set(mine.map((d) => d.sub ?? ""))];
     const memDefs = mine.filter((d) => !isCx(d));
     return <>
-      {subs.map((sub) => { const list = mine.filter((d) => (d.sub ?? "") === sub), common = list.filter((d) => d.tier !== "more"), more = list.filter((d) => d.tier === "more"); return (
+      {subs.map((sub) => { const list = mine.filter((d) => (d.sub ?? "") === sub), common = list.filter((d) => d.tier !== "more"), more = list.filter((d) => d.tier === "more");
+        // 12-20 사용자(정보 과다·UI 포화 주의): 긴 작은 묶음(6칸 넘음)·'부르는 곳'·'따로 못 고르는 곳'은 접어 두고 요약 한 줄만. 누르면 펼침
+        const fold = foldable(sub, list);
+        if (fold && !openSubs[`${g}|${sub}`]) return (
+          <button key={sub || "_"} type="button" data-fold={sub} aria-expanded="false" onClick={() => setOpenSubs((o) => ({ ...o, [`${g}|${sub}`]: true }))}
+            className="dk-press flex w-full items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-left hover:bg-raised/60">
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{sub}</span><span className="block text-xs text-faint">{summary(list)}</span></span>
+            <ChevronDown className="size-4 shrink-0 text-faint" />
+          </button>);
+        return (
         <div key={sub || "_"} className="flex flex-col gap-3">
-          {common.length ? <SettingGroup title={sub || (more.length ? "자주 쓰는 것" : undefined)}>{common.map(row)}</SettingGroup> : null}
+          {fold ? <button type="button" data-fold={sub} aria-expanded="true" onClick={() => setOpenSubs((o) => ({ ...o, [`${g}|${sub}`]: false }))} className="flex items-center gap-1 self-start px-1 text-xs font-semibold text-sub hover:text-text">{sub}<ChevronDown className="size-3.5 rotate-180" /></button> : null}
+          {common.length ? <SettingGroup title={fold ? undefined : sub || (more.length ? "자주 쓰는 것" : undefined)}>{common.map(row)}</SettingGroup> : null}
           {more.length ? <SettingGroup title={sub ? `${sub} · 더 보기` : "더 보기"}>{more.map(row)}</SettingGroup> : null}
         </div>); })}
       {group.soon?.length ? <SettingGroup title="아직 옛 자리에 있는 설정 · 차례로 여기로 옮겨요">{group.soon.map(soonRow)}</SettingGroup> : null}
