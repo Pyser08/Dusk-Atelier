@@ -431,9 +431,82 @@ export const MEM_ADDON_CSS = `.rb-wk-auto{flex-wrap:wrap;min-width:0}.rb-wk-auto
 export function ensureMemAddonCss(ctx) {
   try {
     const docs = new Set([ctx?.win?.ownerDocument, typeof document !== "undefined" ? document : null].filter(Boolean));
-    for (const d of docs) if (!d.getElementById("rb-memaddon-css")) d.head.appendChild(h("style", { id: "rb-memaddon-css" }, MEM_ADDON_CSS + SUBTABS_CSS + LIFE_CSS + EXTRA_CSS + WORLD_CSS + RELMAP_CSS + MHOME_CSS + LINK_CSS + PERSONB_CSS + AXESBOX_CSS + ROMANCEUI_CSS + PLUS_CSS + PORTRAIT_CSS));
+    for (const d of docs) if (!d.getElementById("rb-memaddon-css")) d.head.appendChild(h("style", { id: "rb-memaddon-css" }, MEM_ADDON_CSS + SUBTABS_CSS + LIFE_CSS + EXTRA_CSS + WORLD_CSS + RELMAP_CSS + MHOME_CSS + LINK_CSS + PERSONB_CSS + AXESBOX_CSS + ROMANCEUI_CSS + PLUS_CSS + PORTRAIT_CSS + WIKI_SKIN_CSS));
   } catch { /* 문서 없음 */ }
 }
 
 // 2.2.6 인물 위키 배치: 기본은 B4(왼쪽 프로필 열 + 오른쪽 탭). "" 이면 예전 화면(미리보기 시험용). 코어 common.js는 v2.2.5와 같게 두려고 여기에 둔다.
 export const wkLayoutOf = (m) => (m?.wkLayout ?? "B4");
+
+// 12-20 위키 새 겉모양(시안 4, 사용자: '원래 말하고자 했던 바·정보가 축소된 느낌'): 원래 위키의 칸·글·그래프·배치는 그대로 두고
+//   겉모양만 새 UI(메인 홈) 결로 — 카드(흰 면·가는 선·옅은 그림자·큰 둥글기), 알약 탭, 목차, 글씨 위계, 그리고 움직임(카드 차례로 들어오기,
+//   막대 차오르기, 고리 그려지기, 레이더 퍼지기, 사다리 칸 차례로 켜지기). 새 UI가 켜져 있을 때만(기록 보기 host에 data-dk-skin="2").
+//   위치·크기·투명도만 움직이고, 움직임 줄이기면 멈춘다.
+export const WIKI_SKIN_CSS = `
+[data-dk-skin="2"]{--sk-sh:0 1px 2px color-mix(in srgb,var(--rb-text) 6%,transparent),0 18px 36px -26px color-mix(in srgb,var(--rb-text) 40%,transparent);--sk-ease:cubic-bezier(.2,.8,.2,1);--sk-pop:cubic-bezier(.34,1.56,.64,1)}
+[data-dk-skin="2"] .rb-mem-dhead h2{font-size:22px;font-weight:800;letter-spacing:-.03em}
+[data-dk-skin="2"] .rb-mem-sectabs{gap:6px;border-bottom:0!important;padding:2px 0 6px}
+[data-dk-skin="2"] .rb-mem-sectab{border-radius:999px!important;border:1px solid var(--rb-line)!important;background:var(--rb-surf)!important;color:var(--rb-sub)!important;padding:7px 14px!important;font-weight:600;box-shadow:none!important;transition:background-color .2s,color .2s,scale .16s}
+[data-dk-skin="2"] .rb-mem-sectab[aria-pressed="true"]{background:var(--rb-acc)!important;color:var(--rb-on-acc)!important;border-color:transparent!important;box-shadow:0 8px 18px -10px var(--rb-acc)!important}
+[data-dk-skin="2"] .rb-mem-sectab::after{display:none!important}
+[data-dk-skin="2"] .rb-mem-sectab .n{background:color-mix(in srgb,currentColor 14%,transparent);border-radius:999px;padding:0 7px;margin-left:6px;font-size:11px}
+[data-dk-skin="2"] .rb-mem-sectab:active{scale:.95}
+[data-dk-skin="2"] .rb-wk2-card,[data-dk-skin="2"] .rb-wk3-card,[data-dk-skin="2"] .rb-pb-hero,[data-dk-skin="2"] .rb-wk4-bar,[data-dk-skin="2"] .rb-wk4-status,[data-dk-skin="2"] .rb-card.bordered{border-radius:20px!important;border:1px solid var(--rb-line)!important;background:var(--rb-surf)!important;box-shadow:var(--sk-sh)!important}
+[data-dk-skin="2"] .rb-wk2-card::before{display:none}
+[data-dk-skin="2"] .rb-wk2-card,[data-dk-skin="2"] .rb-wk3-card{background-image:linear-gradient(180deg,color-mix(in srgb,var(--k,var(--rb-acc)) 5%,transparent),transparent 90px)!important}
+[data-dk-skin="2"] .rb-wk2-card{padding:18px 20px;gap:12px;transition:border-color .25s}
+@media (hover:hover){[data-dk-skin="2"] .rb-wk2-card:hover{border-color:color-mix(in srgb,var(--k,var(--rb-acc)) 35%,var(--rb-line))!important}}
+[data-dk-skin="2"] .rb-wk2-ch{align-items:center;gap:10px}
+[data-dk-skin="2"] .rb-wk2-ch>b{font-size:16px;font-weight:800;letter-spacing:-.02em}
+[data-dk-skin="2"] .rb-wk2-ch>b:has(>.rb-pb-ic){display:grid;grid-template-columns:32px minmax(0,1fr);column-gap:10px;align-items:center}
+[data-dk-skin="2"] .rb-wk2-ch>b>small.sub{display:block;font-size:12px;font-weight:500;color:var(--rb-mute);letter-spacing:0;margin:1px 0 0!important;padding:0!important}
+[data-dk-skin="2"] .rb-wk2-ch>b:has(>.rb-pb-ic)>small.sub{grid-column:2}
+[data-dk-skin="2"] .rb-pb-ic{grid-row:span 2;display:inline-grid;place-items:center;width:32px;height:32px;margin:0!important;border-radius:10px;font-size:15px;background:color-mix(in srgb,var(--k,var(--rb-acc)) 15%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--k,var(--rb-acc)) 22%,transparent);transition:rotate .42s var(--sk-pop),scale .42s var(--sk-pop)}
+@media (hover:hover){[data-dk-skin="2"] .rb-wk2-card:hover .rb-pb-ic{rotate:-8deg;scale:1.08}}
+[data-dk-skin="2"] .rb-btn{border-radius:999px!important}
+[data-dk-skin="2"] .rb-wk2-chip,[data-dk-skin="2"] .rb-chip{border-radius:999px}
+[data-dk-skin="2"] .rb-pb-hero{background:radial-gradient(70% 130% at 0% 0%,hsl(var(--h) 70% 60% / .14),transparent 62%),var(--rb-surf)!important;gap:22px!important}
+[data-dk-skin="2"] .rb-pb-por{margin:14px 0 14px 14px;border-radius:18px!important;border:0!important;min-height:210px;box-shadow:0 18px 34px -20px hsl(var(--h) 60% 30% / .75)!important}
+[data-dk-skin="2"] .rb-pb-info{padding:20px 22px 20px 0!important;gap:9px!important}
+[data-dk-skin="2"] .rb-pb-name{font-size:28px!important;font-weight:800;letter-spacing:-.035em!important}
+[data-dk-skin="2"] .rb-pb-tags .rb-wk2-chip{background:var(--rb-surf2);border:0;font-weight:600}
+[data-dk-skin="2"] .rb-pb-kpi{gap:10px}
+[data-dk-skin="2"] .rb-pb-k .bar,[data-dk-skin="2"] .rb-wk3-num .track{height:7px;border-radius:99px;overflow:hidden}
+[data-dk-skin="2"] .rb-pb-k .bar i{background:linear-gradient(90deg,hsl(var(--h) 70% 62%),var(--rb-acc))!important;border-radius:99px}
+[data-dk-skin="2"] .rb-pb-tabs{border-radius:22px!important;padding:5px!important;background:color-mix(in srgb,var(--rb-surf) 94%,transparent)!important;border:1px solid var(--rb-line)!important;box-shadow:var(--sk-sh)!important}
+[data-dk-skin="2"] .rb-pb-tabs .rb-wk2-tab{border-radius:16px!important;background:transparent!important;color:var(--rb-sub)!important;box-shadow:none!important;transition:background-color .25s,color .25s,scale .16s}
+[data-dk-skin="2"] .rb-pb-tabs .rb-wk2-tab:hover{background:var(--rb-surf2)!important;color:var(--rb-text)!important}
+[data-dk-skin="2"] .rb-pb-tabs .rb-wk2-tab.pane-sel{background:var(--rb-acc-soft)!important;color:var(--rb-acc)!important}
+[data-dk-skin="2"] .rb-pb-tabs .rb-wk2-tab.pane-sel .i{animation:skPop .45s var(--sk-pop)}
+[data-dk-skin="2"] .rb-pb-tabs .rb-wk2-tab:active{scale:.95}
+[data-dk-skin="2"] .rb-sub-nav.dock{border-radius:20px!important;background:color-mix(in srgb,var(--rb-surf) 94%,transparent)!important;border:1px solid var(--rb-line)!important;box-shadow:var(--sk-sh)!important}
+[data-dk-skin="2"] .rb-sub-nav .rb-sub-k{position:relative;border-radius:12px!important;transition:background-color .2s,color .2s}
+[data-dk-skin="2"] .rb-sub-nav .rb-sub-k:hover{background:var(--rb-surf2)!important}
+[data-dk-skin="2"] .rb-sub-nav .rb-sub-k.sel{background:var(--rb-acc-soft)!important;color:var(--rb-acc)!important;box-shadow:none!important}
+[data-dk-skin="2"] .rb-sub-nav .rb-sub-k.sel::before{content:"";position:absolute;left:3px;top:9px;bottom:9px;width:3px;border-radius:3px;background:var(--rb-acc);animation:skPop .35s var(--sk-pop)}
+[data-dk-skin="2"] .rb-wk3-num{border-radius:14px;transition:background-color .2s}
+[data-dk-skin="2"] .rb-wk3-num:hover{background:var(--rb-surf2)}
+[data-dk-skin="2"] .rb-wk3-num .track i,[data-dk-skin="2"] .rb-pb-k .bar i{background:var(--rb-acc)}
+@keyframes skIn{from{opacity:0;translate:0 14px}}
+@keyframes skPop{from{opacity:0;scale:.6}}
+@keyframes skGrow{from{scale:0 1}}
+@keyframes skRing{from{stroke-dashoffset:213.63}}
+@keyframes skRadar{from{opacity:0;scale:.2}}
+@keyframes skDrop{from{opacity:0;translate:0 -10px}}
+[data-dk-skin="2"] .rb-pb-hero{animation:skIn .5s var(--sk-ease) both}
+[data-dk-skin="2"] .rb-wk2-card,[data-dk-skin="2"] .rb-wk3-card{animation:skIn .5s var(--sk-ease) both}
+[data-dk-skin="2"] .rb-wk2-card:nth-child(2),[data-dk-skin="2"] .rb-wk3-card:nth-child(2){animation-delay:.06s}
+[data-dk-skin="2"] .rb-wk2-card:nth-child(3),[data-dk-skin="2"] .rb-wk3-card:nth-child(3){animation-delay:.12s}
+[data-dk-skin="2"] .rb-wk2-card:nth-child(4),[data-dk-skin="2"] .rb-wk3-card:nth-child(4){animation-delay:.18s}
+[data-dk-skin="2"] .rb-wk2-card:nth-child(5),[data-dk-skin="2"] .rb-wk3-card:nth-child(5){animation-delay:.24s}
+[data-dk-skin="2"] .rb-wk2-card:nth-child(n+6),[data-dk-skin="2"] .rb-wk3-card:nth-child(n+6){animation-delay:.3s}
+[data-dk-skin="2"] .bar>i,[data-dk-skin="2"] .track>i{transform-origin:left center;animation:skGrow .9s var(--sk-ease) .2s both}
+[data-dk-skin="2"] .rb-gx-ring .fg{animation:skRing 1.1s var(--sk-ease) .25s both}
+[data-dk-skin="2"] .rb-gx-ring{animation:skPop .5s var(--sk-pop) both}
+[data-dk-skin="2"] .rb-axb-radar polygon.me{transform-box:view-box;transform-origin:50% 50%;animation:skRadar .8s var(--sk-pop) .15s both}
+[data-dk-skin="2"] .rb-rc-cells>i.me{animation:skPop .35s var(--sk-pop) both}
+[data-dk-skin="2"] .rb-rc-cells>i:nth-child(2){animation-delay:.05s}[data-dk-skin="2"] .rb-rc-cells>i:nth-child(3){animation-delay:.1s}[data-dk-skin="2"] .rb-rc-cells>i:nth-child(4){animation-delay:.15s}[data-dk-skin="2"] .rb-rc-cells>i:nth-child(5){animation-delay:.2s}[data-dk-skin="2"] .rb-rc-cells>i:nth-child(6){animation-delay:.25s}[data-dk-skin="2"] .rb-rc-cells>i:nth-child(7){animation-delay:.3s}[data-dk-skin="2"] .rb-rc-cells>i:nth-child(8){animation-delay:.35s}[data-dk-skin="2"] .rb-rc-cells>i:nth-child(9){animation-delay:.4s}[data-dk-skin="2"] .rb-rc-cells>i:nth-child(10){animation-delay:.45s}
+[data-dk-skin="2"] .rb-rc-mk{animation:skDrop .5s var(--sk-pop) .45s both}
+[data-dk-skin="2"] .rb-bodymap circle{transition:r .25s var(--sk-pop)}
+@media (prefers-reduced-motion:reduce){[data-dk-skin="2"] *,[data-dk-skin="2"] *::before{animation:none!important;transition:none!important}}
+`;

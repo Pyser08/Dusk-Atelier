@@ -2983,3 +2983,4 @@ HypaPlus v1.0.9에서 쓸 만한 것만 우리 방식으로 새로 구현(코드
 - 애드온 빌드물은 바뀌었지만 버전은 그대로(사용자 지시 없음) → 기기에서 받으려면 애드온 버전 올림 + 배포 필요.
 - 시험: npm test 1614/0, build·check 동일함, e2e home-fair·memed·erosync·featurefind 통과(erosync-ui 더보기 메뉴 2개는 원래 실패).
 - 12-20 장기 기억 인물 위키 시안 2(MemHome.jsx WikiPage·Fold, 미리보기 "위키 시안" 단추로만 열림): 카드 하나 = 묶음 하나, 겉면 그래프 하나(방사형·고리·양쪽 막대·연표·별점·몸 지도) + 펼치면 칸 전부. 칸 안 값은 예시(SAMPLE). 사용자 OK 뒤 wikiview·personv2 실제 값·고치기로 잇기 · 시안 3(12-20): 관계·성인 탭은 그림이 곧 정보인 칸을 접지 않고 크게(한 쌍·마음 온도·호감 사다리·나 앞 성격·착각·모순·몸 지도), 글 목록만 더 보기, 탭 아래 목차 칩, 인물별 관계 줄 목록(눌러 바꿈)
+- 12-20 위키 시안 4: 시안 1~3(새로 그린 위키, MemHome.jsx WikiPage)은 정보가 줄어 보인다는 의견 → 원래 위키(personv2 등) 내용·배치 그대로 두고 겉모양만 WIKI_SKIN_CSS(memaddoncss.js, mdetail host data-dk-skin="2", 새 UI일 때만)로 새 UI 결 + 움직임

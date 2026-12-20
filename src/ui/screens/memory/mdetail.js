@@ -67,6 +67,7 @@ export async function renderMemoryDetail(ctx, host, { redraw }) {
     : h("span", { class: "rb-muted" }, chatItem.name ?? "");
 
   ensureMemAddonCss(ctx);   // 구역 탭 가로 줄 등 개편 CSS(애드온이 붙임)
+  if (ctx.ui2) host.setAttribute("data-dk-skin", "2"); else host.removeAttribute("data-dk-skin");   // 12-20 새 UI면 위키도 새 겉모양(WIKI_SKIN_CSS, 내용·배치는 그대로)
   const more = ctx.prefs.advanced ? h("details", { class: "rb-mem-man" }, h("summary", null, "이 봇의 세부 설정"), renderBotSettings(env)) : null;
   replace(host,
     h("div", { class: "rb-mem2-head rb-mem-dhead" }, btn("‹ 장기 기억", { size: "sm", onClick: back }), h("h2", { class: "rb-h2" }, bot.character.name || "이름 없는 캐릭터", h("span", { class: "rb-muted", style: "font-weight:500;font-size:14px;margin-left:6px" }, "기록 보기")), chatPick),
