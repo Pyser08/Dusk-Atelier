@@ -3,8 +3,8 @@
 //   첫 화면 = 제목 + 바로가기(위키·이야기·도구·설정) + 상태 카드 + 인물 카드 줄 + 이야기 조각·노리는 것. 겉모양은 메인 홈과 같은 결.
 //   숫자·뒤에서·전체 기록·도구 목록·설정은 한 단계 안(밀려 들어오는 화면). 설정은 SetPage('자주 바꾸는 것' 없음).
 // 데이터·동작은 장기기억 애드온(mhome.js)이 만든 model 그대로 → 저장 값·동작은 옛 화면과 같다. 폰·PC 함께.
-import { useEffect, useRef, useState } from "react";
-import { BookOpen, Brain, ChevronLeft, ChevronRight, CircleAlert, CircleHelp, Clock, Database, Send, Users, GitBranch, Globe, Image, List, MessageSquare, Network, Pencil, Search, Settings2, Sparkles, TriangleAlert, UserRound, Wrench } from "lucide-react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { BookOpen, Brain, ChevronLeft, ChevronRight, CircleAlert, CircleHelp, Clock, Compass, Database, Ellipsis, Flame, Link2, MessageCircle, Plus, Send, SquarePen, Star, Target, Users, GitBranch, Globe, Image, List, MessageSquare, Network, Pencil, Search, Settings2, Sparkles, TriangleAlert, UserRound, Wrench } from "lucide-react";
 import { Badge, BorderGlow, Button, Card, NumberTicker, Switch, cn, useStagger } from "../../../../ui-kit/index.js";
 import { SettingsScreen } from "../settings/SettingsScreen.jsx";
 
@@ -40,7 +40,7 @@ const Person = ({ p }) => <Item lead={<Avatar name={p.name} hue={p.hue} />} titl
 export function MemHome({ ctx, model: M, settingsActions }) {
   const [page, setPage] = useState(null);   // null = 첫 화면, 아니면 { id, title }
   // 미리보기 위 단추가 globalThis.__duskMemPage를 바꾸고 'dusk:memvariant'를 쏘면 그 안쪽 화면을 연다(미리보기 전용)
-  useEffect(() => { const f = () => { const pg = globalThis.__duskMemPage; setPage(pg ? { id: pg, title: { settings: "설정", tools: "도구", story: "이야기와 기록" }[pg] ?? "" } : null); }; addEventListener("dusk:memvariant", f); return () => removeEventListener("dusk:memvariant", f); }, []);
+  useEffect(() => { const f = () => { const pg = globalThis.__duskMemPage; setPage(pg ? { id: pg, title: { settings: "설정", tools: "도구", story: "이야기와 기록", wiki: "인물 위키" }[pg] ?? "" } : null); }; addEventListener("dusk:memvariant", f); return () => removeEventListener("dusk:memvariant", f); }, []);
   const box = useRef(null);
   useStagger(box, [page?.id], { step: 22, max: 10, duration: 260 });
   const [on, setOn] = useState(M.on);
@@ -83,7 +83,7 @@ export function MemHome({ ctx, model: M, settingsActions }) {
     const body = {
       people: <Group>{M.people.length ? M.people.map((p) => <Person key={p.name} p={p} />) : <p className="px-4 py-3 text-sm text-faint">인물이 쌓이면 여기에 보여요.</p>}</Group>,
     }[page.id];
-    const NEW = { settings: <SetPage M={M} settings={settings} back={back} />, story: <StoryPage M={M} back={back} />, tools: <ToolsPage M={M} back={back} /> }[page.id];
+    const NEW = { settings: <SetPage M={M} settings={settings} back={back} />, story: <StoryPage M={M} back={back} />, tools: <ToolsPage M={M} back={back} />, wiki: <WikiPage M={M} back={back} /> }[page.id];
     if (NEW) return <div ref={box} key={page.id} {...liteAttr} className="animate-[dk-push_260ms_var(--ease-out)]">{NEW}</div>;
     return <div ref={box} key={page.id} className="animate-[dk-push_260ms_var(--ease-out)]">{shell(page.title, body, back)}</div>;
   }
@@ -267,4 +267,138 @@ function StoryPage({ M, back }) {
           <ul className="flex flex-col">{M.behind.map((b, i) => <li key={i} data-enter="" className="border-t border-line py-2 text-sm text-sub first:border-t-0 first:pt-0">{b}</li>)}</ul></Card> : null}
       </div>
     </Frame>);
+}
+
+// ── 인물 위키 시안(12-20 '위키로 넘어가자'): 메인 홈·무대와 같은 결. 지금은 겉모양 시안이라 인물 이름·색·호감·한 줄은 진짜 값,
+//   성향·수치·신상 같은 칸 안 값은 예시(SAMPLE). OK가 나면 wikiview/personv2의 실제 값으로 잇는다.
+//   정리: 단추 9개 → '고치기' + '편집 모드' + ⋯ 한 개(나머지는 ⋯ 안), 위 탭 6개 → 작은 칩 줄, 인물 탭은 붙어 다니는 알약 줄,
+//   칸은 카드 넷(성격·성향·수치·신상)으로 묶고 긴 목록(옷차림 부위·종족 고르기)은 한 단계 안으로.
+const SAMPLE = {
+  kind: "숨기는 순정파", kindText: "티는 안 나는데, 한번 마음 주면 안 떠나는 타입. 할 말은 바로 해요.",
+  traits: ["성실함", "조심스러움", "다정함"],
+  axes: [["관계 지속성", "끝까지 붙듦", 86], ["표현 직접성", "직설", 78], ["다정함", "잘 챙김", 74], ["충동성", "약간 확 저지름", 66], ["감정 표현", "티 안 남", 22], ["장난기", "진지함", 30]],
+  gauges: [["호감도", "나 · 인식", 62, 300]], unset: ["첫인상", "음란도", "의심도"],
+  facts: [["종족", "인간"], ["상태이상", "없음"], ["옷차림", "아직 기록 없음"], ["별칭", "—"]],
+  feel: [["걱정", 3], ["신뢰", 4], ["설렘", 1]],
+  areas: [["인물", "people"], ["세계", 0], ["상황", 1], ["시간선", 0], ["뒤에서", 0], ["열린 항목", 0]],
+};
+const PTABS = [["basic", "기본", <Compass key="i" />], ["heart", "마음", <MessageCircle key="i" />], ["rel", "관계", <Link2 key="i" />], ["goal", "목표", <Target key="i" />], ["mem", "기억", <BookOpen key="i" />], ["adult", "성인", <Flame key="i" />]];
+
+function WikiPage({ M, back }) {
+  const [sel, setSel] = useState(M.people[0]?.name ?? "");
+  const [tab, setTab] = useState("basic");
+  const p = M.people.find((x) => x.name === sel) ?? M.people[0];
+  if (!p) return <Frame><Back back={back} /><Hero kicker="장기 기억" title="인물 위키" /><Card className="px-4 py-10 text-center text-sm text-faint">대화가 쌓이면 인물 문서가 생겨요</Card></Frame>;
+  const mine = M.recent.filter((r) => r.who === p.name), others = M.people.filter((x) => x.name !== p.name);
+  return (
+    <Frame>
+      <Back back={back} />
+      <Hero kicker={`장기 기억${M.bot ? ` · ${M.bot}` : ""}`} title="인물 위키" right={
+        <nav aria-label="위키 갈래" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">{SAMPLE.areas.map(([label, n]) => {
+          const on = n === "people";
+          return <button key={label} type="button" className={cn("dk-press flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold transition-colors", on ? "border-transparent bg-accent text-accent-ink shadow-card" : "border-line bg-[var(--d-surface)] text-sub hover:text-text")}>
+            {label}<span className={cn("rounded-full px-1.5 text-[11px] tabular-nums", on ? "bg-white/25" : "bg-raised text-faint")}>{on ? M.people.length : n}</span></button>;
+        })}</nav>} />
+
+      <div className="grid gap-5 @4xl:grid-cols-[240px_minmax(0,1fr)]">
+        {/* 인물 고르기: PC는 왼쪽 붙어 다니는 목록, 폰은 위 가로 줄 */}
+        <aside aria-label="인물" className="@4xl:sticky @4xl:top-4 @4xl:self-start">
+          <Card className="hidden flex-col gap-1 p-2 @4xl:flex" data-enter="">
+            <label className="mb-1 flex items-center gap-2 rounded-full bg-raised px-3 py-2 text-sm text-faint"><Search className="size-4" /><input className="min-w-0 flex-1 bg-transparent text-text outline-none placeholder:text-faint" placeholder="인물 찾기" /></label>
+            {M.people.map((x) => <PersonRow key={x.name} x={x} on={x.name === p.name} pick={() => setSel(x.name)} />)}
+            <button type="button" className="dk-press mt-1 flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-dashed border-line text-sm text-sub hover:border-accent/50 hover:text-accent"><Plus className="size-4" />인물 추가</button>
+          </Card>
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] @4xl:hidden">{M.people.map((x) => (
+            <button key={x.name} type="button" onClick={() => setSel(x.name)} className={cn("dk-press flex shrink-0 items-center gap-2 rounded-full border py-1 pr-3.5 pl-1 text-sm font-semibold transition-colors", x.name === p.name ? "border-[color-mix(in_srgb,var(--d-accent)_45%,var(--d-line))] bg-accent-soft text-text" : "border-line bg-[var(--d-surface)] text-sub")}>
+              <Face name={x.name} hue={x.hue} cls="size-8 rounded-full text-xs" />{x.name}</button>))}
+            <button type="button" aria-label="인물 추가" className="dk-press grid size-10 shrink-0 place-items-center rounded-full border border-dashed border-line text-sub"><Plus className="size-4" /></button>
+          </div>
+        </aside>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          {/* 인물 머리 카드: 얼굴·이름·한 줄·호감. 단추는 둘 + ⋯ */}
+          <Card key={p.name} className="dk-spot relative isolate overflow-hidden p-4 animate-[dk-rise_360ms_var(--ease-out)] @xl:p-5" data-enter="">
+            <span aria-hidden="true" className="pointer-events-none absolute -top-24 -left-16 -z-10 size-72 rounded-full" style={{ background: `radial-gradient(closest-side, hsl(${p.hue} 75% 60% / .22), transparent)` }} />
+            <div className="flex flex-col gap-4 @2xl:flex-row @2xl:items-start">
+              <div className="flex min-w-0 flex-1 gap-4">
+                <Face name={p.name} hue={p.hue} cls="size-20 rounded-2xl text-3xl @xl:size-24" />
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <h2 className="truncate text-2xl font-extrabold tracking-[-0.03em]">{p.name}</h2>
+                  <p className="line-clamp-2 text-sm text-sub">{p.sum || "아직 정리된 이야기가 없어요"}</p>
+                  <div className="flex flex-wrap gap-1.5">{[p.label || "관계 기록 중", `기억 ${mine.length}`, SAMPLE.kind].map((c, i) => (
+                    <span key={i} className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", i === 2 ? "bg-accent-soft text-accent" : "bg-raised text-sub")}>{c}</span>))}</div>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-3 rounded-xl bg-raised/60 px-3 py-2.5 ring-1 ring-inset ring-line @2xl:w-56 @2xl:flex-col @2xl:items-stretch @2xl:gap-2 @2xl:p-3">
+                <span className="flex shrink-0 items-baseline justify-between text-xs text-faint @2xl:order-1"><span>호감 · 나</span><span className="hidden @2xl:inline">인식</span></span>
+                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--d-surface)] @2xl:order-3 @2xl:flex-none"><i className="dk-grow block h-full rounded-full" style={{ width: pct(p.aff), background: `linear-gradient(90deg, hsl(${p.hue} 70% 60%), var(--d-accent))` }} /></span>
+                <NumberTicker value={p.aff ?? 0} className="text-2xl leading-none font-bold tracking-[-0.04em] @2xl:order-2 @2xl:text-[32px]" />
+              </div>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
+              <Button size="sm" variant="primary" className="dk-sheen"><Pencil />고치기</Button>
+              <Button size="sm" variant="secondary"><SquarePen />편집 모드</Button>
+              <Button size="sm" variant="secondary" aria-label="중요 인물로"><Star /><span className="@max-xl:hidden">중요 인물</span></Button>
+              <Button size="sm" variant="ghost" aria-label="더 보기" className="ml-auto"><Ellipsis /><span className="@max-xl:hidden">더 보기</span></Button>
+            </div>
+          </Card>
+
+          {/* 인물 탭: 붙어 다니는 알약 줄 */}
+          <div role="tablist" aria-label="인물 문서" className="sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto rounded-full border border-line bg-[color-mix(in_srgb,var(--d-surface)_94%,transparent)] p-1 px-1 shadow-card [scrollbar-width:none]" data-enter="">
+            {PTABS.map(([id, label, ic]) => (
+              <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => setTab(id)}
+                className={cn("dk-press flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-semibold whitespace-nowrap transition-colors [&_svg]:size-4", tab === id ? "bg-accent-soft text-accent" : "text-sub hover:text-text")}>{ic}{label}</button>))}
+          </div>
+
+          <div key={`${p.name}-${tab}`} className="grid items-start gap-4 animate-[dk-rise_320ms_var(--ease-out)] @3xl:grid-cols-2">
+            {tab === "basic" ? <>
+              <Card className="dk-spot p-4"><Head right={<More>고치기</More>}>성격</Head>
+                <p className="text-sm leading-relaxed">{p.sum || "아직 정리된 이야기가 없어요"}</p>
+                <div className="mt-3 flex flex-wrap gap-1.5">{SAMPLE.traits.map((t) => <span key={t} className="rounded-full bg-raised px-2.5 py-1 text-xs font-medium">{t}</span>)}</div>
+                <div className="mt-3 rounded-lg border-l-2 border-accent bg-accent-soft/50 px-3 py-2"><b className="text-sm text-accent">{SAMPLE.kind}</b><p className="text-xs text-sub">{SAMPLE.kindText}</p></div>
+              </Card>
+              <Card className="dk-spot p-4"><Head right={<More>모두</More>}>성향</Head>
+                <ul className="flex flex-col gap-2.5">{SAMPLE.axes.map(([name, word, v], i) => (
+                  <li key={name} className="grid grid-cols-[6.5rem_minmax(0,1fr)_2rem] items-center gap-3 text-sm">
+                    <span className="min-w-0"><span className="block truncate">{name}</span><span className="block truncate text-[11px] text-faint">{word}</span></span>
+                    <span className="relative h-1.5 rounded-full bg-raised"><i className="dk-grow absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: `${v}%`, "--dl": `${120 + i * 70}ms`, opacity: 0.35 + (Math.abs(v - 50) / 50) * 0.65 }} />
+                      <i className="absolute top-1/2 size-3 -translate-y-1/2 rounded-full border-2 border-[var(--d-surface)] bg-accent shadow-card" style={{ left: `calc(${v}% - 6px)` }} /></span>
+                    <b className="text-right tabular-nums">{v}</b>
+                  </li>))}</ul>
+              </Card>
+              <Card className="dk-spot p-4"><Head right={<More>게이지 관리</More>}>수치</Head>
+                {SAMPLE.gauges.map(([name, sub, v, max]) => (
+                  <div key={name} className="flex flex-col gap-1.5"><span className="flex items-baseline justify-between text-sm"><b>{name} <small className="font-normal text-faint">{sub}</small></b><span className="tabular-nums"><b>{v}</b><small className="text-faint">/{max}</small></span></span>
+                    <span className="h-1.5 overflow-hidden rounded-full bg-raised"><i className="dk-grow block h-full rounded-full bg-accent" style={{ width: `${(v / max) * 100}%` }} /></span></div>))}
+                <div className="mt-3 flex flex-wrap gap-1.5">{SAMPLE.unset.map((u) => <button key={u} type="button" className="dk-press rounded-full border border-dashed border-line px-2.5 py-1 text-xs text-sub hover:border-accent/50 hover:text-accent">+ {u}</button>)}</div>
+              </Card>
+              <Card className="dk-spot p-4"><Head right={<More>자세히</More>}>신상</Head>
+                <dl className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">{SAMPLE.facts.map(([k, v]) => <Fragment key={k}><dt className="text-faint">{k}</dt><dd className="truncate">{v}</dd></Fragment>)}</dl>
+              </Card>
+            </> : tab === "heart" ? <>
+              <Card className="dk-spot p-4"><Head>지금 마음</Head>
+                <div className="flex flex-wrap gap-2">{SAMPLE.feel.map(([f, n]) => <span key={f} className="flex items-center gap-1.5 rounded-full bg-raised px-3 py-1.5 text-sm">{f}<span className="flex gap-0.5">{[1, 2, 3, 4, 5].map((k) => <i key={k} className={cn("size-1.5 rounded-full", k <= n ? "bg-accent" : "bg-line")} />)}</span></span>)}</div></Card>
+              <Card className="dk-spot p-4"><Head>요즘 신경 쓰는 것</Head><Dots items={mine.slice(0, 3).map((r) => ({ who: r.who, text: r.act, at: r.at }))} /></Card>
+            </> : tab === "rel" ? <Card className="dk-spot p-4 @3xl:col-span-2"><Head right={<More>관계도</More>}>관계</Head>
+              <ul className="flex flex-col">{others.map((o) => (
+                <li key={o.name} className="flex items-center gap-3 border-t border-line py-2.5 first:border-t-0 first:pt-0"><Face name={o.name} hue={o.hue} cls="size-9 text-sm" />
+                  <span className="min-w-0 flex-1"><b className="block text-sm">{o.name}</b><span className="block truncate text-xs text-faint">{o.label || "관계 기록 중"}</span></span>
+                  <span className="w-28 shrink-0"><span className="block h-1.5 overflow-hidden rounded-full bg-raised"><i className="dk-grow block h-full rounded-full bg-accent" style={{ width: pct(o.aff) }} /></span></span></li>))}</ul></Card>
+            : tab === "goal" ? <Card className="dk-spot p-4 @3xl:col-span-2"><Head>노리는 것</Head>{M.goals?.filter((g) => g.who === p.name).length ? <Dots items={M.goals.filter((g) => g.who === p.name).map((g) => ({ who: "", text: g.text }))} /> : <p className="text-sm text-faint">아직 정해진 목표가 없어요</p>}</Card>
+            : tab === "mem" ? <Card className="dk-spot p-4 @3xl:col-span-2"><Head right={<More>전체 기록</More>}>기억</Head>{mine.length ? <Dots live items={mine.map((r) => ({ who: "", text: r.act, at: r.at }))} /> : <p className="text-sm text-faint">아직 쌓인 기억이 없어요</p>}</Card>
+            : <Card className="p-4 @3xl:col-span-2"><Head>성인</Head><p className="text-sm text-faint">성인 칸을 켜 둔 경우에만 보여요</p></Card>}
+          </div>
+        </div>
+      </div>
+    </Frame>);
+}
+function PersonRow({ x, on, pick }) {
+  return (
+    <button type="button" onClick={pick} aria-current={on ? "true" : undefined}
+      className={cn("dk-press group relative flex min-h-12 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors", on ? "bg-accent-soft" : "hover:bg-raised")}>
+      {on ? <i aria-hidden="true" className="absolute top-2 bottom-2 left-0 w-0.5 rounded-full bg-accent" /> : null}
+      <Face name={x.name} hue={x.hue} cls="size-9 text-sm" />
+      <span className="min-w-0 flex-1"><b className="block truncate text-sm">{x.name}</b><span className="block truncate text-[11px] text-faint">{x.label || "관계 기록 중"}</span></span>
+      <b className={cn("text-sm tabular-nums", on ? "text-accent" : "text-sub")}>{x.aff}</b>
+    </button>);
 }

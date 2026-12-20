@@ -277,3 +277,6 @@
   .group:hover .dk-face { rotate: -4deg; scale: 1.06; }
 }
 @media (prefers-reduced-motion: reduce) { .dk-grow, .dk-aura { animation: none; } .dk-ico, .dk-face { transition: none; } .group:hover .dk-ico, .group:hover .dk-face { rotate: none; scale: none; } }
+/* 12-20 탭·인물 바꿀 때 내용이 살짝 떠오르며 바뀐다(위키 시안) */
+@keyframes dk-rise { from { opacity: 0; translate: 0 8px; } }
+@media (prefers-reduced-motion: reduce) { .dk-root [class*="dk-rise"] { animation: none !important; } }
