@@ -1,5 +1,5 @@
 /** @jsxRuntime automatic */
-// 새 홈 '빠른 설정'(12-18 홈 2차). 줄·저장은 src/ui/quickdata.js(옛 홈과 같음), 창(출력량·플로팅 버튼·유저 편향)은 옛 창을 연다.
+// 새 홈 '빠른 설정'(12-18 홈 2차). 12-20: 줄을 촘촘하게(설명은 한 줄, 길면 … 뒤는 올리면 보임). 줄·저장은 src/ui/quickdata.js(옛 홈과 같음), 창(출력량·플로팅 버튼·유저 편향)은 옛 창을 연다.
 // 애드온 줄은 ext "data"/"home.quick"으로 받는다(장기기억: 캐릭터·장면 상태창).
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, SlidersHorizontal } from "lucide-react";
@@ -9,14 +9,14 @@ function Row({ title, desc, children, onClick, id }) {
   const Tag = onClick ? "button" : "div";
   return (
     <Tag type={onClick ? "button" : undefined} id={id} onClick={onClick} aria-haspopup={onClick ? "dialog" : undefined} data-enter=""
-      className={cn("group flex w-full items-center gap-3 px-4 py-3 text-left", onClick && "dk-press hover:bg-raised/60")}>
-      <span className="min-w-0 flex-1"><b className="block text-sm font-semibold">{title}</b><span className="line-clamp-2 block text-xs text-sub">{desc}</span></span>
+      className={cn("group flex w-full items-center gap-3 px-4 py-2.5 text-left", onClick && "dk-press hover:bg-raised/60")}>
+      <span className="min-w-0 flex-1" title={desc}><b className="block text-sm leading-5 font-semibold">{title}</b><span className="block truncate text-xs leading-4 text-sub">{desc}</span></span>
       {children}
     </Tag>
   );
 }
 
-export function QuickSettings({ ctx, q }) {
+export function QuickSettings({ ctx, q, bare = false }) {   // bare: 제목 없이(꺼내는 판 안)
   const [v, setV] = useState(null);       // { id: 값 }
   const [extra, setExtra] = useState([]); // 애드온 줄
   const fairRef = useRef(false);
@@ -70,11 +70,11 @@ export function QuickSettings({ ctx, q }) {
   const all = [...q.defs.map((r) => [r, false]), ...extra.map((r) => [r, true])];
   const groupOf = (r) => (r.addon ? "addon" : GROUP_OF[r.id] ?? "show");
   return (
-    <section aria-label="빠른 설정" className="flex flex-col gap-3">
-      <div className="flex items-center gap-2 px-1"><SlidersHorizontal className="size-4 text-accent" /><h2 className="text-base font-bold">빠른 설정</h2></div>
+    <section aria-label="빠른 설정" className="flex flex-col gap-2">
+      {bare ? null : <div className="flex items-center gap-2 px-1"><SlidersHorizontal className="size-4 text-accent" /><h2 className="text-base font-bold">빠른 설정</h2></div>}
       {!v ? <div className="dk-glass dk-depth flex flex-col gap-3 rounded-xl border border-line p-4"><Skeleton className="h-5 w-3/5" /><Skeleton className="h-5 w-2/5" /><Skeleton className="h-5 w-1/2" /></div>
         : GROUPS.map(([g, label]) => { const rows = all.filter(([r]) => groupOf(r) === g); return rows.length ? (
-          <div key={g} className="flex flex-col gap-1.5">
+          <div key={g} className="flex flex-col gap-1">
             <span className="px-1 text-xs font-semibold text-faint">{label}</span>
             <div className="dk-glass dk-depth dk-spot divide-y divide-line overflow-hidden rounded-xl border border-line">{rows.map(([r, x]) => line(r, x))}</div>
           </div>) : null; })}

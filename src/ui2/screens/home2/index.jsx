@@ -17,10 +17,13 @@ import { rowState, groupByCategory } from "../../../engine/addons.js";
 import { cacheConsentCard } from "../../../ui/screens/cacheconsent.js";
 import { discoverCard } from "../../../ui/discovercard.js";
 import { simpleNotice } from "../../../ui/screens/home.js";
+import { keepUnseen, defaultLayout } from "../../../ui/homegrid.js";
+
+let gridSaveT = 0;
 
 export function renderHome2(ctx) {
   const host = document.createElement("div");
-  host.style.cssText = "display:block;flex:1 1 auto;min-height:0;height:100%;overflow-y:auto;overscroll-behavior:contain;border-radius:14px";
+  host.style.cssText = "display:block;flex:1 1 auto;min-height:0;height:100%;overflow:hidden;position:relative;border-radius:14px";   // 12-20: 스크롤은 새 홈 안에서(꺼내는 판·손잡이가 플러그인 창 안에 머물게)
   ctx.main.replaceChildren(host);
   const act = {
     data: () => homeData(ctx), setAll: (s, v) => setMemoryEverywhere(ctx, s, v), openWiki: (d, n) => openWiki(ctx, d, n), openMemHome: () => openMemHome(ctx),
@@ -36,6 +39,19 @@ export function renderHome2(ctx) {
       const disc = await discoverCard(ctx, { onChange: redraw }).catch(() => null);
       return { top, disc };
     },
+    // 위젯 격자(5차): 옛 홈과 같은 저장 칸. done = 새 홈에서 꾸며 저장한 칸 수(그 전에는 옛 홈 배치를 옮겨 읽기만)
+    grid: {
+      saved: () => ctx.prefs.ui?.homeGrid ?? {}, done: () => ctx.prefs.ui?.home2Grid ?? {},
+      // 꾸며서 놓으면: 지금 못 보이는 위젯(옛 홈 위젯 등)의 자리는 남기고 이 칸 수 배치만 바꾼다. 처음 저장하면 home2Grid[칸 수] = true
+      save: (cols, list, avail) => {
+        const ui = ctx.prefs.ui ?? {};
+        const homeGrid = { ...(ui.homeGrid ?? {}), [cols]: keepUnseen(list, ui.homeGrid?.[cols] ?? defaultLayout(cols), avail) };
+        const home2Grid = { ...(ui.home2Grid ?? {}), [cols]: true };
+        if (ctx.prefs.ui) Object.assign(ctx.prefs.ui, { homeGrid, home2Grid });
+        clearTimeout(gridSaveT);
+        gridSaveT = setTimeout(() => ctx.prefs.saveUi?.({ homeGrid, home2Grid })?.catch?.((e) => ctx.toast?.(`배치를 저장하지 못했어요: ${e?.message ?? e}`, { error: true })), 300);
+      },
+    },
     quick: {
       defs: quickRowDefs(ctx), values: () => quickValues(ctx), diceLevel: () => loadDiceLevel(ctx.api).catch(() => "normal"),
       addonRows: () => (ctx.ext?.list?.("data", "home.quick") ?? []).flatMap((f) => { try { return f(ctx) ?? []; } catch { return []; } }),
@@ -44,5 +60,5 @@ export function renderHome2(ctx) {
       openDice: (st, setOn) => openDiceDetail(ctx, st, { setOn, fail: () => {} }),
     },
   };
-  mountKit(host, <Home ctx={ctx} act={act} />, { theme: "dark" });
+  mountKit(host, <Home ctx={ctx} act={act} />, { theme: "dark", fill: true });
 }

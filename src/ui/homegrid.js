@@ -33,8 +33,9 @@ var clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 var hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 // 크기를 위젯 범위·칸 수 안으로 맞춘다
-export function fitSize(it, cols) {
-  const s = WIDGET_SIZES[it.id] ?? { min: [1, 1], max: [cols, 6] };
+// sizes: 위젯 크기 표(기본 = 옛 홈 WIDGET_SIZES, 새 홈은 homegrid2.js HOME2_SIZES)
+export function fitSize(it, cols, sizes = WIDGET_SIZES) {
+  const s = sizes[it.id] ?? { min: [1, 1], max: [cols, 6] };
   const w = clamp(Math.round(it.w) || s.min[0], Math.min(s.min[0], cols), Math.min(s.max[0], cols));
   const h = clamp(Math.round(it.h) || s.min[1], s.min[1], s.max[1]);
   return { ...it, w, h, x: clamp(Math.round(it.x) || 0, 0, cols - w), y: Math.max(0, Math.round(it.y) || 0) };
@@ -55,14 +56,14 @@ export function settle(list, fixed = null) {
 
 // 저장값을 읽어 정리한다: 모르는 위젯·중복은 빼고, 크기를 맞추고, 겹침을 푼다.
 // avail = 지금 보일 수 있는 위젯 id 목록(없는 위젯은 숨김 취급하되 저장값은 지우지 않는다)
-export function normalizeLayout(saved, cols, avail) {
+export function normalizeLayout(saved, cols, avail, sizes = WIDGET_SIZES, fallback = defaultLayout) {
   const ok = new Set(avail);
-  const src = Array.isArray(saved) && saved.length ? saved : defaultLayout(cols);
+  const src = Array.isArray(saved) && saved.length ? saved : fallback(cols);
   const seen = new Set(), out = [];
   for (const it of src) {
     if (!it || !ok.has(it.id) || seen.has(it.id)) continue;
     seen.add(it.id);
-    out.push(fitSize(it, cols));
+    out.push(fitSize(it, cols, sizes));
   }
   return settle(out);
 }
@@ -79,10 +80,10 @@ export function insertBelow(saved, id, anchors, cols) {
 }
 
 // 숨긴 위젯을 맨 아래에 다시 넣는다
-export function addWidget(list, id, cols) {
-  const s = WIDGET_SIZES[id] ?? { min: [1, 1] };
+export function addWidget(list, id, cols, sizes = WIDGET_SIZES) {
+  const s = sizes[id] ?? { min: [1, 1] };
   const bottom = list.reduce((m, i) => Math.max(m, i.y + i.h), 0);
-  list.push(fitSize({ id, x: 0, y: bottom, w: s.min[0], h: s.min[1] }, cols));
+  list.push(fitSize({ id, x: 0, y: bottom, w: s.min[0], h: s.min[1] }, cols, sizes));
   return settle(list);
 }
 
@@ -90,8 +91,8 @@ export function addWidget(list, id, cols) {
 export function snapMove(orig, dx, dy, unitX, unitY, cols) {
   return { ...orig, x: clamp(Math.round(orig.x + dx / unitX), 0, cols - orig.w), y: Math.max(0, Math.round(orig.y + dy / unitY)) };
 }
-export function snapResize(orig, dx, dy, unitX, unitY, cols) {
-  const s = WIDGET_SIZES[orig.id] ?? { min: [1, 1], max: [cols, 6] };
+export function snapResize(orig, dx, dy, unitX, unitY, cols, sizes = WIDGET_SIZES) {
+  const s = sizes[orig.id] ?? { min: [1, 1], max: [cols, 6] };
   return {
     ...orig,
     w: clamp(Math.round(orig.w + dx / unitX), Math.min(s.min[0], cols), Math.min(s.max[0], cols - orig.x)),
@@ -101,3 +102,9 @@ export function snapResize(orig, dx, dy, unitX, unitY, cols) {
 
 export var gridHeight = (list) => list.reduce((m, i) => Math.max(m, i.y + i.h), 0);
 export var overlaps = (list) => list.some((a, i) => list.some((b, j) => j > i && hit(a, b)));
+
+// 저장할 배치: 지금 놓인 위젯 + 지금 못 보이는 위젯(열린 채팅 없음·다른 홈의 위젯 등)의 예전 자리. 옛 홈·새 홈이 같은 칸(prefs.ui.homeGrid)을 함께 쓴다
+export function keepUnseen(list, prev, avail) {
+  const pick = ({ id, x, y, w, h }) => ({ id, x, y, w, h });
+  return [...list.map(pick), ...(Array.isArray(prev) ? prev : []).filter((i) => i && !avail.includes(i.id))];
+}

@@ -32,7 +32,7 @@ export function RelStars({ maps, turns, romance, onRomance, className }) {
     <div className={cn("flex flex-col gap-3", className)}>
       <div className="flex flex-wrap items-center gap-2">
         <Tabs value={romance ? "r" : "a"} onValueChange={(v) => { onRomance(v === "r"); setSel(null); setPathFrom(null); }} items={[{ value: "a", label: "호감도" }, { value: "r", label: "이성적 감정" }]} className="w-56" />
-        <label className="ml-auto flex h-10 items-center gap-2 rounded-full border border-line bg-raised px-3 text-sm backdrop-blur-md">
+        <label className="ml-auto flex h-10 items-center gap-2 rounded-full border border-line bg-raised px-3 text-sm">
           <Search className="size-4 text-faint" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="인물 찾기" aria-label="인물 이름 검색" className="w-24 bg-transparent outline-none placeholder:text-faint" />
         </label>
         <label className="flex items-center gap-2 text-sm text-sub"><Switch checked={weak} onCheckedChange={setWeak} aria-label="약한 관계 숨기기" />약한 관계 숨기기</label>

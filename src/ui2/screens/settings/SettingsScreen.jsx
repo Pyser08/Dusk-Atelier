@@ -60,7 +60,7 @@ export function SettingsScreen({ ctx, actions }) {
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 p-4 md:p-8">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div><h1 className="text-xl font-extrabold tracking-[-0.03em]">설정</h1><p className="text-sm text-sub">모든 봇에 공통으로 적용돼요. 바꾸면 바로 저장돼요.</p></div>
-        <label className="flex h-10 w-full items-center gap-2 rounded-full border border-line bg-raised px-4 text-sm backdrop-blur-md focus-within:border-accent sm:w-72">
+        <label className="flex h-10 w-full items-center gap-2 rounded-full border border-line bg-raised px-4 text-sm focus-within:border-accent sm:w-72">
           <Search className="size-4 shrink-0 text-faint" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="설정 찾기 (예: 캐시, 언어)" aria-label="설정 찾기" className="w-full bg-transparent outline-none placeholder:text-faint" />
         </label>
       </header>

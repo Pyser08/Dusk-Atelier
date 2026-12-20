@@ -1,0 +1,31 @@
+// 새 홈(home2) 미리보기 페이지: 가짜 리스 api(시험용 app.entry.js, 예시 봇·채팅)로 진짜 앱을 띄우고 새 홈을 연다.
+// 사용자가 폰에서 단계마다 눌러 보는 용도(12-18 홈 5차). 실제 사용자 데이터는 없다.
+// 실행: node tools/home2-preview.mjs [출력 폴더=tools/home2-preview/out] [단계 이름]
+import fs from "node:fs";
+import path from "node:path";
+import { build } from "esbuild";
+import { buildKitCss } from "../ui-kit/build-css.mjs";
+const OUT = process.argv[2] ?? "tools/home2-preview/out", STEP = process.argv[3] ?? "";
+fs.mkdirSync(OUT, { recursive: true });
+await buildKitCss();
+const r = await build({ entryPoints: ["tests/e2e/app.entry.js"], bundle: true, write: false, format: "iife", platform: "browser", minify: true, logLevel: "error",
+  define: { __VERSION__: '"preview"', __CHANGELOG__: '""', "process.env.NODE_ENV": '"production"' }, alias: { fflate: path.resolve("src/vendor/fflate.js") }, loader: { ".json": "json" } });
+fs.writeFileSync(path.join(OUT, "app.js"), r.outputFiles[0].text);
+const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+fs.writeFileSync(path.join(OUT, "index.html"), `<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dusk 새 홈 미리보기</title>
+<meta name="claude:search" content="Dusk Atelier 플러그인의 새 홈 화면을 예시 데이터로 띄운 미리보기. 위젯 격자로 놓인 바로가기·숫자·최근 기록·빠른 설정을 눌러 보고 홈 꾸미기를 시험한다. 어두운 무채색 바탕에 산호색 포인트.">
+<style>html,body{margin:0;background:#0f0f11;color:#e8e8ea;font:14px/1.5 system-ui,sans-serif}
+#bar{position:sticky;top:0;z-index:2147483000;display:flex;gap:8px;align-items:center;padding:8px 12px;background:#18181b;border-bottom:1px solid #2a2a2f;font-size:13px}
+#bar b{color:#ff8a6b}#bar span{color:#a1a1aa}#wait{padding:40px;text-align:center;color:#a1a1aa}</style></head>
+<body><div id="bar"><b>미리보기</b><span>${esc(STEP || "새 홈")} · 예시 데이터</span></div><div id="wait">불러오는 중…</div>
+<script src="app.js"></script>
+<script>{
+  const ui = { promptIntroDone: true, tourDone: true, tourVer: 99, onboardDone: true, uiMode: "advanced", devMode: true, simpleNoticeDone: true };
+  window.bootApp({ "rbm:seenVersion:v1": "9.9.9", "rbm:ui:v1": JSON.stringify(ui) }, { memory: true, story: true, onboard: true })
+    .then(() => { document.getElementById("wait").remove(); window.__app.ctx.go("home2"); })
+    .catch((e) => { document.getElementById("wait").textContent = "열지 못했어요: " + (e && e.message || e); });
+}</script></body></html>
+`);
+console.log(`미리보기: ${OUT}/index.html (${(r.outputFiles[0].text.length / 1024).toFixed(0)} KB)`);

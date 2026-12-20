@@ -9,7 +9,10 @@ export async function buildKitCss() {
   const file = path.join(dir, "tokens.css");
   const c = await compile(fs.readFileSync(file, "utf8"), { base: dir, onDependency() {} });
   const scanner = new Scanner({ sources: c.sources });
-  const css = optimize(c.build(scanner.scan()), { minify: true }).code;
+  // sonner(알림)는 자기 CSS를 document.head에 넣는데, 우리 화면은 Shadow DOM이라 거기 CSS가 닿지 않아
+  // 리스 안에서 알림이 모양 없이 글자만 떴다(12-20) → 그림자 안 CSS에 함께 싣는다.
+  const sonner = fs.readFileSync(path.join(dir, "../node_modules/sonner/dist/styles.css"), "utf8");
+  const css = optimize(c.build(scanner.scan()) + "\n" + sonner, { minify: true }).code;
   const out = `// 자동 생성(ui-kit/build-css.mjs) — 고치지 말고 tokens.css를 고치세요.\nexport default ${JSON.stringify(css)};\n`;
   const dst = path.join(dir, "tokens.gen.js");
   if (!fs.existsSync(dst) || fs.readFileSync(dst, "utf8") !== out) fs.writeFileSync(dst, out);

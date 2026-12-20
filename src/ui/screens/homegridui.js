@@ -1,7 +1,7 @@
 // 홈 위젯 격자 화면(2.2.0). 배치 계산은 ../homegrid.js, 여기는 그리기·끌기·크기 바꾸기만.
 // '홈 꾸미기' 중에만 끌 수 있다(모바일 스크롤과 안 부딪히게). 키보드: 화살표 = 옮기기, Shift+화살표 = 크기.
 import { h } from '../dom.js';
-import { GRID_COLS, WIDGET_SIZES, normalizeLayout, settle, snapMove, snapResize, addWidget, defaultLayout, gridHeight } from '../homegrid.js';
+import { GRID_COLS, WIDGET_SIZES, normalizeLayout, settle, snapMove, snapResize, addWidget, defaultLayout, gridHeight, keepUnseen } from '../homegrid.js';
 
 var NARROW = 640;   // 이보다 좁으면 2칸
 
@@ -21,7 +21,7 @@ export function homeGrid({ widgets, saved = {}, onSave = () => {}, onTray = () =
     left: `${it.x * u.ux}px`, top: `${it.y * u.uy}px`, width: `${it.w * u.cw + (it.w - 1) * u.gap}px`, height: `${it.h * u.ch + (it.h - 1) * u.gap}px`
   });
   // 지금 못 보이는 위젯(열린 채팅 없음 등)의 저장 자리는 지우지 않고 남긴다
-  const save = () => { const l = [...list.map(({ id, x, y, w, h: hh }) => ({ id, x, y, w, h: hh })), ...(saved[cols] ?? defaultLayout(cols)).filter((i) => !avail.includes(i.id))]; saved = { ...saved, [cols]: l }; onSave(cols, l); };
+  const save = () => { const l = keepUnseen(list, saved[cols] ?? defaultLayout(cols), avail); saved = { ...saved, [cols]: l }; onSave(cols, l); };
   const hidden = () => avail.filter((id) => !list.some((i) => i.id === id));
 
   function boxOf(id) {

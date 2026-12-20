@@ -11,6 +11,7 @@ export { Slider } from "./components/Slider.jsx";
 export { Card, CardHeader, CardBody, ListRow, List, Badge, EmptyState } from "./components/Card.jsx";
 export { Tabs, TabPanel } from "./components/Tabs.jsx";
 export { Dialog, DialogClose } from "./components/Dialog.jsx";
+export { Drawer, PullTab } from "./components/Drawer.jsx";
 export { Tooltip, Help } from "./components/Tip.jsx";
 export { Toaster, toast } from "./components/Toast.jsx";
 export { SettingRow, SettingGroup } from "./components/SettingRow.jsx";
