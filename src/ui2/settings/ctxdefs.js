@@ -1,0 +1,96 @@
+// 설정 2단계(12-20): 장기 기억 저장소가 아닌 곳에 사는 설정(홈 빠른 설정·작업실 설정·애드온 줄)을 새 설정 화면에 옮긴 표.
+// 값은 옛 화면과 같은 함수로 읽고 같은 곳에 저장한다(옛 자리와 늘 같은 값). 옛 자리는 4단계에서 바로가기로 바꾼다.
+// 줄 하나 = { id, group, sub, title, desc, type: "switch"|"select"|"open", options?, load(): Promise<값>, save(v): Promise<알림 글>, open?(), value?(v) }
+//  - open: 누르면 옛 창(출력량·플로팅 버튼·유저 편향 자세히 등)을 열고, 닫은 뒤 load()로 다시 읽는다. value(v)는 오른쪽에 보일 글.
+// ctx가 있어야 하는 것만 여기. 순수 표(defs.js)는 시험에서 바로 불러 쓴다.
+import { quickValues, setFair, setDice, setDiceShow, setCallShow, setImgFix, setImgHint, setStory, setPersonaFab, outLenText } from '../../ui/quickdata.js';
+import { isBardHost } from '../../data/turninfo.js';
+import { openFab, openOutLen } from '../../ui/quickset.js';
+import { openDiceDetail, LEVEL_LABEL } from '../../ui/dicedetail.js';
+import { loadDiceLevel } from '../../data/fairplay.js';
+import { LORE_DEFAULTS, loadLoreSettings, saveLoreSettings } from '../../data/lorerules.js';
+import { loadMemoryButtonOn } from '../../data/memorybuttonkey.js';
+import { openMenuOrder } from '../../ui/screens/menuorder.js';
+import { watchDefaults } from '../../ui/watch.js';
+import { fpsOn, toggleFps } from '../../ui/fpsmeter.js';
+
+const opts = (list) => list.map(([value, label]) => ({ value, label }));
+const onOff = (v, name) => `${name}을 ${v ? "켰어요" : "껐어요"}.`;
+
+export function ctxDefs(ctx) {
+  const api = ctx.api;
+  // 여러 줄이 같이 쓰는 값은 한 번만 읽는다(화면을 열 때마다 새로)
+  let qv = null, lore = null;
+  const quick = () => (qv ??= quickValues(ctx));
+  const lr = () => (lore ??= loadLoreSettings(api).catch(() => ({ ...LORE_DEFAULTS })));
+  const saveLore = async (patch) => {
+    const cur = { ...(await lr()), ...patch }; lore = Promise.resolve(cur);
+    await saveLoreSettings(api, cur); ctx.loreRuntime?.setSettings?.(cur); ctx.loreLog?.setSettings?.(cur);
+  };
+  const q = (k) => async () => (await quick())[k];
+  const ui = (k) => async () => watchDefaults(ctx.prefs.ui)[k];
+  const saveUi = (k, name, after) => async (v) => { await ctx.prefs.saveUi({ [k]: v }); after?.(v); return onOff(v, name); };
+  const dice = { id: "story.dice", group: "story", sub: "전개", type: "open", title: "유저 편향 없애기", desc: "캐릭터가 나만 편들지 않게 해요. 누르면 세기를 고르는 창이 열려요.",
+    load: async () => ({ on: !!(await quick()).dice, level: await loadDiceLevel(api).catch(() => "normal") }),
+    value: (v) => (v?.on ? LEVEL_LABEL[v.level] ?? "보통" : "꺼짐"),
+    open: async (v) => { await openDiceDetail(ctx, { on: !!v?.on, level: v?.level ?? "normal" }, { setOn: async (on) => { const fair = (await quick()).fair; const r = await setDice(ctx, on, fair); qv = null; ctx.toast?.(r.msg); } }); qv = null; } };
+
+  return [
+    // ── 이야기 연출
+    { id: "story.fair", group: "story", sub: "전개", type: "switch", title: "공정한 전개", desc: "내 뜻대로만 흐르지 않게 해요.", load: q("fair"), save: (v) => { qv = null; return setFair(ctx, v); } },
+    dice,
+    { id: "story.time", group: "story", sub: "전개", type: "switch", title: "이야기 시간 자동 삽입", desc: "이야기 속 시각을 AI에게 알려줘요.", load: q("story"), save: (v) => setStory(ctx, v) },
+    ctx.outLen ? { id: "story.outLen", group: "story", sub: "전개", type: "open", title: "출력량", desc: "응답 본문 글자 수를 몇 자 이상·이하로(추론 제외)", load: q("outLen"), value: outLenText,
+      open: () => openOutLen(ctx, {}).then(() => { qv = null; }) } : null,
+    ctx.imgFix ? { id: "story.imgFix", group: "story", sub: "이미지 태그", type: "switch", title: "이미지 태그 자동 교정", desc: "AI가 틀리게 쓴 에셋 이미지 태그를 이 봇의 실제 에셋 이름으로 고쳐요.", load: q("imgFix"), save: (v) => setImgFix(ctx, v) } : null,
+    ctx.imgFix ? { id: "story.imgHint", group: "story", sub: "이미지 태그", type: "switch", title: "이미지 태그 상황 알림", desc: "직전 옷·동작과 쓸 수 있는 태그를 AI에게 다시 알려줘요.", load: q("imgHint"), save: (v) => setImgHint(ctx, v) } : null,
+    ctx.skills ? { id: "story.cocoa", group: "story", sub: "코코아", type: "switch", title: "코코아 기능 켜기", desc: "고른 스킬 지침을 AI 요청에 붙여요. 스킬은 기억 → 코코아에서 골라요.",
+      load: async () => !!(await ctx.skills.getCfg()).on, save: async (v) => { const cfg = await ctx.skills.getCfg(); await ctx.skills.saveCfg({ ...cfg, on: v }); return v ? "스킬 주입을 켰어요." : "스킬 주입을 껐어요."; } } : null,
+    { id: "story.reroll", group: "story", sub: "로어북", type: "select", title: "다시 생성(리롤) 때 로어북", desc: "확률로 켜지는 로어북을 다시 굴릴지", options: opts([["new", "새로 굴리기"], ["keep", "이전 결과 유지"]]),
+      load: async () => ((await lr()).reroll === "keep" ? "keep" : "new"), save: async (v) => { await saveLore({ reroll: v }); return "저장했어요."; } },
+    { id: "story.boundary", group: "story", sub: "로어북", type: "select", title: "이름 경계", desc: "키가 다른 낱말 속에 끼어 잘못 켜지는 걸 막아요", options: opts([["short", "짧은 이름만 (추천)"], ["all", "모든 키"], ["off", "끄기"]]),
+      load: async () => { const b = (await lr()).boundary; return ["off", "all"].includes(b) ? b : "short"; }, save: async (v) => { await saveLore({ boundary: v }); return "저장했어요."; } },
+    { id: "story.lorelog", group: "story", sub: "로어북", type: "switch", title: "로어북 로그", desc: "응답마다 들어간 로어북을 남겨요", load: async () => (await lr()).log !== false, save: async (v) => { await saveLore({ log: v }); return onOff(v, "로어북 로그"); } },
+
+    // ── 채팅에 보이는 것
+    { id: "chat.diceShow", group: "chat", sub: "응답 아래", type: "switch", title: "주사위 결과 표시", desc: "응답 아래에 굴린 값과 판정을 보여줘요.", load: q("diceShow"), save: (v) => setDiceShow(ctx, v) },
+    isBardHost(api) ? null : { id: "chat.callShow", group: "chat", sub: "응답 아래", type: "switch", title: "모델 호출 표시", desc: "모델·걸린 시간·토큰·들어간 로어북을 보여줘요.", load: q("callShow"), save: (v) => setCallShow(ctx, v) },
+    { id: "chat.lorebtn", group: "chat", sub: "응답 아래", type: "switch", title: "응답 아래 로어북 버튼", desc: "📖 버튼을 누르면 그 응답에 들어간 로어북을 봐요.", load: async () => (await lr()).button !== false, save: async (v) => { await saveLore({ button: v }); return v ? "로어북 버튼을 보여요." : "로어북 버튼을 숨겼어요."; } },
+    ctx.turnInfo ? { id: "chat.cacheAlert", group: "chat", sub: "응답 아래", type: "switch", title: "캐시 깨짐 알림", desc: "캐시가 깨지면 화면 구석에 잠깐 알려요.", load: async () => ctx.turnInfo.isCacheAlert?.() !== false, save: async (v) => { await ctx.turnInfo.setCacheAlert(v); return onOff(v, "캐시 깨짐 알림"); } } : null,
+    { id: "chat.fab", group: "chat", sub: "떠 있는 버튼", type: "open", title: "플로팅 버튼 설정", desc: "채팅 위 동그란 관계도 버튼 · 켜기·크기·불투명도", load: q("fab"), value: (v) => (v ? "켜짐" : "꺼짐"), open: () => openFab(ctx, {}).then(() => { qv = null; }) },
+    ctx.personaFab ? { id: "chat.personaFab", group: "chat", sub: "떠 있는 버튼", type: "switch", title: "플로팅 버튼 페르소나 칸", desc: "떠 있는 막대에 ‘페르소나(봇 맞춤)’ 칸을 보여줘요.", load: q("personaFab"), save: (v) => setPersonaFab(ctx, v) } : null,
+    { id: "chat.aiStop", group: "chat", sub: "떠 있는 버튼", type: "switch", title: "리스 화면의 ‘생성 중지’ 막대", desc: "Dusk 창을 닫았을 때 기억 자동 기록 같은 AI 작업이 돌면 오른쪽 아래에 떠요.",
+      load: async () => ctx.prefs.ui?.aiStopFloat !== false, save: async (v) => { await ctx.prefs.saveUi({ aiStopFloat: v }); ctx.aiStop?.sync?.(); return v ? "AI 작업 중에 생성 중지 막대를 보여요." : "리스 화면에는 생성 중지 막대를 띄우지 않아요."; } },
+    ctx.chatMenu ? { id: "chat.menuQuick", group: "chat", sub: "채팅 메뉴", type: "switch", title: "채팅 메뉴의 빠른 설정", desc: "입력창 옆 메뉴에 공정한 전개·유저 편향·주사위 결과 표시", load: () => ctx.chatMenu.isOn().catch(() => true), save: async (v) => { await ctx.chatMenu.setOn(v); return v ? "채팅 메뉴에 빠른 설정을 보여요." : "채팅 메뉴의 빠른 설정을 숨겼어요."; } } : null,
+    { id: "chat.memBtn", group: "chat", sub: "채팅 메뉴", type: "switch", title: "채팅 메뉴의 [관계도] 버튼", desc: "누르면 인물 관계도가 열려요.", load: () => loadMemoryButtonOn(api),
+      save: async (v) => { const ok = await ctx.memoryButton?.set(v); return ok === false ? "저장했어요. 리스를 새로 고치면 적용돼요." : v ? "채팅 메뉴에 관계도 버튼을 보여요." : "채팅 메뉴의 관계도 버튼을 숨겼어요."; } },
+    ctx.menuOrder ? { id: "chat.menuOrder", group: "chat", sub: "채팅 메뉴", type: "open", title: "채팅 메뉴 순서·숨기기", desc: "입력창 ☰ 메뉴 항목을 옮기거나 숨겨요(리스·플러그인 항목 모두)", load: async () => null, value: () => "", open: () => openMenuOrder(ctx, ctx.menuOrder) } : null,
+    // 애드온이 홈 빠른 설정에 내준 줄(캐릭터 상태창·장면 상태창·인물 속마음·오토 스크롤 등) — 같은 값
+    ...(ctx.ext?.list?.("data", "home.quick") ?? []).flatMap((f) => { try { return f(ctx) ?? []; } catch { return []; } }).map((r) => ({
+      id: `chat.addon.${r.id}`, group: "chat", sub: "애드온", type: r.kind === "open" ? "open" : "switch", title: r.title, desc: r.desc,
+      load: r.kind === "open" ? async () => null : () => r.get(), save: (v) => r.set(ctx, v), value: () => { try { return String(r.value?.() ?? ""); } catch { return ""; } }, open: () => r.open?.() })),
+
+    // ── 화면·앱
+    { id: "app.uiMode", group: "app", sub: "화면", type: "select", title: "화면 모드", desc: "고급을 켜면 각 화면에 세부 설정이 더 보여요.", options: opts([["simple", "간단"], ["advanced", "고급"]]),
+      load: async () => (ctx.prefs.uiMode === "advanced" ? "advanced" : "simple"), save: async (v) => { await ctx.setUiMode(v); return v === "advanced" ? "고급 화면으로 바꿨어요." : "간단 화면으로 바꿨어요."; } },
+    { id: "app.layout", group: "app", sub: "화면", type: "select", title: "메뉴 위치", desc: "PC에서 메뉴를 왼쪽 또는 위쪽에 둬요.", options: opts([["left", "왼쪽"], ["top", "위쪽"]]),
+      load: async () => (ctx.prefs.ui?.theme?.layout === "top" ? "top" : "left"), save: async (v) => { await ctx.setLayout(v); return v === "top" ? "메뉴를 위쪽에 둬요." : "메뉴를 왼쪽에 둬요."; } },
+    { id: "app.look", group: "app", sub: "화면", type: "open", title: "플러그인 꾸미기", desc: "밝기(라이트·다크)·포인트 색·글자 크기", load: async () => null, value: () => "", open: async () => ctx.go("look") },
+    { id: "app.updateNotice", group: "app", sub: "업데이트", type: "switch", title: "업데이트 알림", desc: "Dusk나 애드온에 새 버전이 나오면 화면 오른쪽 위에 알려요. 알림을 꺼도 애드온 자동 업데이트는 유지돼요.", load: ui("updateNotice"), save: saveUi("updateNotice", "업데이트 알림") },
+    { id: "app.autoDetect", group: "app", sub: "업데이트", type: "switch", title: "새로 가져온 봇 자동 감지", desc: "봇이나 모듈을 새로 가져오면 기존 항목의 새 버전인지 확인해 이어 붙일지 물어요.", load: ui("autoDetect"), save: saveUi("autoDetect", "자동 감지", (v) => ctx.watcher?.setEnabled(v)) },
+    { id: "app.trashCopies", group: "app", sub: "업데이트", type: "switch", title: "이어 붙인 뒤 받은 사본을 휴지통으로", desc: "새 버전을 이어 붙인 뒤, 대화가 없는 사본 봇은 자동으로 휴지통으로 옮겨요.", load: ui("trashCopies"), save: saveUi("trashCopies", "사본 정리") },
+    { id: "app.chatBackup", group: "app", sub: "업데이트", type: "switch", title: "업데이트 전 백업에 채팅도 넣기", desc: "업데이트 전 백업에 채팅도 함께 담아요. 채팅이 많으면 백업 용량이 커져요.", load: ui("chatBackup"), save: saveUi("chatBackup", "채팅 백업") },
+    ctx.hub?.setStats ? { id: "app.stats", group: "app", sub: "개발자에게 보내기", type: "switch", title: "익명 사용 통계", desc: "하루 한 번 무작위 ID·버전·애드온 목록만 보내요. 대화·봇·키는 보내지 않아요.",
+      load: async () => (await ctx.hub.statsOn?.().catch?.(() => true)) ?? true, save: async (v) => { await ctx.hub.setStats(v); return v ? "익명 사용 통계를 보내요. 고마워요!" : "사용 통계를 보내지 않아요."; } } : null,
+    ctx.hub?.setCacheStats ? { id: "app.cacheStats", group: "app", sub: "개발자에게 보내기", type: "switch", title: "캐시 통계 보내기", desc: "캐시가 깨지는 버그를 찾는 데 도움이 돼요. 보낼 내용은 작업실 → 설정에서 먼저 볼 수 있어요.",
+      load: async () => (await ctx.hub.cacheAnswer?.()) === "on", save: async (v) => { await ctx.hub.setCacheStats(v); return v ? "캐시 통계를 보내요. 고마워요!" : "캐시 통계를 보내지 않아요."; } } : null,
+    ctx.hub?.setBreaks ? { id: "app.breaks", group: "app", sub: "개발자에게 보내기", type: "select", title: "깨진 순간의 정보 보내기", desc: "캐시가 깨진 순간의 요청 정보를 보내요. ‘글 빼고’는 대화 글은 빼고 보내요.", options: opts([["all", "글까지"], ["notext", "글 빼고"], ["off", "보내지 않기"]]),
+      load: async () => (await ctx.hub.breakAnswer?.()) || "off", save: async (v) => { await ctx.hub.setBreaks(v); return v === "off" ? "깨짐 정보를 보내지 않아요." : "깨짐 정보를 보내요. 고마워요!"; } } : null,
+    { id: "app.experimental", group: "app", sub: "고급", type: "switch", title: "실험 기능", desc: "아직 다듬는 중인 기능을 메뉴에 보여요.", load: async () => !!ctx.prefs.ui?.experimental,
+      save: async (v) => { await ctx.prefs.saveUi({ experimental: v }); ctx.refreshTabs?.(); ctx.provider?.sync?.().catch(() => {}); return onOff(v, "실험 기능"); } },
+    { id: "app.devMode", group: "app", sub: "고급", type: "switch", title: "개발자 모드", desc: "캐릭터·모듈 화면에 상세 패널과 패치·개발 목록 기능, 메뉴에 개발 탭이 생겨요.", load: async () => !!ctx.prefs.ui?.devMode,
+      save: async (v) => { await ctx.prefs.saveUi({ devMode: v }); ctx.refreshTabs?.(); return onOff(v, "개발자 모드"); } },
+    { id: "app.fps", group: "app", sub: "고급", type: "switch", title: "화면 속도 재기", desc: "창 오른쪽 위에 1초에 화면을 몇 번 그리는지와 끊긴 횟수를 보여요. 창을 닫으면 꺼져요.", load: async () => fpsOn(),
+      save: async (v) => { toggleFps(ctx.win, v); return v ? "화면 속도를 재요." : "화면 속도 재기를 껐어요."; } },
+  ].filter(Boolean);
+}
