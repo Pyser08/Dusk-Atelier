@@ -28,7 +28,7 @@ export function SettingRow({ title, desc, help, changed, onReset, control, stack
 }
 export const SettingGroup = ({ title, children }) => (
   <div className="flex flex-col gap-2">
-    {title ? <h4 className="px-1 text-xs font-semibold text-sub">{title}</h4> : null}
+    {title ? <h4 className="flex items-center gap-2 px-1 text-xs font-semibold text-sub"><span aria-hidden="true" className="h-3 w-[3px] rounded-full bg-accent opacity-80" />{title}</h4> : null}
     <div className="dk-glass dk-depth dk-spot divide-y divide-line overflow-hidden rounded-xl border border-line">{children}</div>
   </div>
 );

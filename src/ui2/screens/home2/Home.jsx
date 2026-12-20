@@ -100,7 +100,7 @@ export function Home({ ctx, act }) {
         <Card role="button" tabIndex={0} aria-label="장기 기억 상태" id="rb-home-status" onClick={(e) => { if (!e.target.closest("button,[role=switch]")) ctx.go("memory"); }}
           onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button,[role=switch]")) { e.preventDefault(); ctx.go("memory"); } }}
           className="dk-spot flex cursor-pointer flex-wrap items-center gap-3 p-4 hover:border-faint/40">
-          {d?.status.kind === "on" ? (lite ? <BorderGlow duration={6} width={1.5} /> : <BorderBeam size={90} duration={6} width={1.5} />) : null}
+          {d?.status.kind === "on" ? <BorderGlow width={1.5} /> : null}
           <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-raised text-accent ring-1 ring-inset ring-line"><Brain className="size-6" /></span>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2"><b className="text-sm">장기 기억</b>{d?.status.kind === "on" ? <i className="dk-ping" aria-hidden="true" /> : null}{d ? <Badge tone={TONE[d.status.kind]}>{TONE_LABEL[d.status.kind]}</Badge> : null}</div>

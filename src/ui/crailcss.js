@@ -102,4 +102,21 @@ export var CRAIL_CSS = `
 @media (hover:hover){.rb-win .rb-cpanel-x:hover{background:var(--rb-hover);color:var(--rb-text)}.rb-win .rb-cp-tile:hover{background:var(--rb-hover)}.rb-win .rb-cp-row:hover{background:var(--rb-hover)}}
 @media (prefers-reduced-motion:reduce){.rb-win .rb-cpanel-card,.rb-win .rb-cpanel-back{animation:none}}
 .rb-win.rb-calm .rb-cpanel-card,.rb-win.rb-calm .rb-cpanel-back{animation:none}
+/* 12-20 은은한 효과(사용자: 과하지 않지만 이쁘게): 아이콘 살짝 뜨기·누르면 오므림·지금 자리가 되면 한 번 톡, 판 칸이 차례로 떠오름 */
+.rb-win .rb-crail-btn .ci svg{transition:transform .22s cubic-bezier(.2,1.4,.4,1)}
+@media (hover:hover){.rb-win .rb-crail-btn:hover .ci svg{transform:translateY(-1px) scale(1.06)}}
+.rb-win .rb-crail-btn:active .ci{transform:scale(.9)}
+.rb-win .rb-crail-btn .ci{transition:background .18s cubic-bezier(.2,.8,.2,1),color .18s cubic-bezier(.2,.8,.2,1),transform .16s ease}
+.rb-win .rb-crail-btn[aria-current=page] .ci svg{animation:rb-ci-pop .42s cubic-bezier(.2,1.5,.4,1)}
+@keyframes rb-ci-pop{0%{transform:scale(.82)}60%{transform:scale(1.1)}100%{transform:none}}
+.rb-win .rb-cpanel:not([hidden]) .rb-cp-tile,.rb-win .rb-cpanel:not([hidden]) .rb-cp-row{animation:rb-cp-rise .32s cubic-bezier(.2,.9,.25,1) both}
+.rb-win .rb-cp-grid>:nth-child(2),.rb-win .rb-cp-rows>:nth-child(2){animation-delay:20ms}
+.rb-win .rb-cp-grid>:nth-child(3),.rb-win .rb-cp-rows>:nth-child(3){animation-delay:40ms}
+.rb-win .rb-cp-grid>:nth-child(4),.rb-win .rb-cp-rows>:nth-child(4){animation-delay:60ms}
+.rb-win .rb-cp-grid>:nth-child(5),.rb-win .rb-cp-rows>:nth-child(5){animation-delay:80ms}
+.rb-win .rb-cp-grid>:nth-child(6),.rb-win .rb-cp-rows>:nth-child(6){animation-delay:100ms}
+.rb-win .rb-cp-grid>:nth-child(n+7),.rb-win .rb-cp-rows>:nth-child(n+7){animation-delay:120ms}
+@keyframes rb-cp-rise{from{opacity:0;transform:translateY(6px) scale(.97)}}
+@media (prefers-reduced-motion:reduce){.rb-win .rb-crail-btn .ci svg,.rb-win .rb-cp-tile,.rb-win .rb-cp-row{animation:none!important;transition:none}}
+.rb-win.rb-calm .rb-crail-btn .ci svg,.rb-win.rb-calm .rb-cp-tile,.rb-win.rb-calm .rb-cp-row{animation:none!important}
 `;

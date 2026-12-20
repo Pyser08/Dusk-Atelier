@@ -221,16 +221,19 @@
 /* 원인 가려내기(12-20, 작업실 → 설정 '화면 속도 재기' 표의 단추): html[data-dk-off]에 적힌 효과만 끈다. 폰에서 무엇이 화면을 느리게 하는지 찾는 용도 */
 :host-context(html[data-dk-off~="3d"]) .dk-cf-dim { opacity: 0 !important; }
 :host-context(html[data-dk-off~="3d"]) .dk-cover { animation: none !important; transform: none !important; }
-:host-context(html[data-dk-off~="glow"]) .dk-glow-spin, :host-context(html[data-dk-off~="glow"]) .dk-beam-dot { display: none !important; }
+:host-context(html[data-dk-off~="glow"]) .dk-edge, :host-context(html[data-dk-off~="glow"]) .dk-beam-dot { display: none !important; }
 :host-context(html[data-dk-off~="ping"]) .dk-ping::after { display: none !important; }
 :host-context(html[data-dk-off~="shadow"]) .shadow-card, :host-context(html[data-dk-off~="shadow"]) .shadow-pop, :host-context(html[data-dk-off~="shadow"]) .dk-depth, :host-context(html[data-dk-off~="shadow"]) .dk-cover-lite, :host-context(html[data-dk-off~="shadow"]) [data-slot="switch"] { box-shadow: none !important; }
 :host-context(html[data-dk-off~="touch"]) .dk-spot::before, :host-context(html[data-dk-off~="touch"]) .dk-spot::after { display: none !important; }
 :host-context(html[data-dk-off~="motion"]) *, :host-context(html[data-dk-off~="motion"]) *::before, :host-context(html[data-dk-off~="motion"]) *::after { animation-play-state: paused !important; transition: none !important; }
 :host-context(html[data-dk-off~="widgets"]) [data-w] { visibility: hidden !important; }
-@keyframes dk-glow-spin { to { rotate: 360deg; } }
-.dk-glow-spin { animation: dk-glow-spin 6s linear infinite; will-change: rotate; }
-[data-scrolling] .dk-glow-spin, [data-scrolling] .dk-ping::after { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) { .dk-glow-spin { animation: none; opacity: 0; } }
+/* 테두리 빛(12-20 3차): 돌지 않고 숨 쉬는 위쪽 빛 + 가끔 한 번 스치는 빛(BorderGlow) */
+.dk-edge-breath { background: linear-gradient(180deg, var(--d-accent), color-mix(in oklab, var(--d-accent) 35%, transparent) 45%, transparent 85%); opacity: .55; animation: dk-edge-breath 5.5s ease-in-out infinite; }
+.dk-edge-sweep { background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--d-accent) 70%, white 30%), transparent); opacity: 0; animation: dk-edge-sweep 9s cubic-bezier(.45,.05,.35,1) infinite 1.5s; }
+@keyframes dk-edge-breath { 0%, 100% { opacity: .38; } 50% { opacity: .85; } }
+@keyframes dk-edge-sweep { 0% { translate: 0 0; opacity: 0; } 4% { opacity: .9; } 26% { translate: 300% 0; opacity: .6; } 27%, 100% { translate: 300% 0; opacity: 0; } }
+.dk-edge:not([data-seen]) > *, [data-scrolling] .dk-edge > *, [data-scrolling] .dk-ping::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .dk-edge-breath, .dk-edge-sweep { animation: none; } .dk-edge-sweep { display: none; } }
 .dk-root:has([data-lite]) > .dk-top { display: none; }
 /* 작동 중 테두리: 포인트 색 빛이 테두리를 따라 돈다(BorderBeam). 움직임 줄이기면 위 맥박도 같이 멈춤 */
 /* 깊이(커버 플로우와 같은 결): 큰 둥글기, 위에서 떨어지는 옅은 빛, 바닥에 깔리는 부드러운 그림자 */

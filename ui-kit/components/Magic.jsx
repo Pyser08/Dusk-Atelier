@@ -46,9 +46,10 @@ export function BorderBeam({ size = 70, duration = 5, width = 1.5, className }) 
   );
 }
 
-// 가벼운 테두리 빛(12-20 폰): 포인트 색 쐐기를 한 번 그려 둔 큰 원판(conic)을 돌리기만 한다(rotate = 화면 합성만, 다시 칠하기 없음).
-// 테두리 모양은 멈춰 있는 가림(mask)이 만든다. 화면 밖이면 멈추고, 스크롤 중([data-scrolling])·움직임 줄이기면 CSS가 멈춘다.
-export function BorderGlow({ duration = 6, width = 1.5, className }) {
+// 테두리 빛(12-20 3차, 사용자: 돌아가는 빛이 '로딩 중' 같다): 돌지 않는다. 테두리 위쪽이 포인트 색으로 은은하게 숨 쉬고(밝아졌다 흐려짐),
+// 가끔 옅은 빛 한 줄기가 테두리를 따라 천천히 한 번 스친다(왕복·회전 아님 → 진행 표시처럼 안 보임). transform·opacity만 움직인다.
+// 테두리 모양은 멈춰 있는 가림(mask)이 만든다. 화면 밖·스크롤 중·움직임 줄이기면 멈춘다.
+export function BorderGlow({ width = 1.5, className }) {
   const ref = useRef(null);
   const [seen, setSeen] = useState(true);
   useEffect(() => {
@@ -58,10 +59,10 @@ export function BorderGlow({ duration = 6, width = 1.5, className }) {
     return () => io.disconnect();
   }, []);
   return (
-    <div ref={ref} aria-hidden="true" className={cn("pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]", className)}
+    <div ref={ref} aria-hidden="true" data-seen={seen ? "" : undefined} className={cn("dk-edge pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]", className)}
       style={{ border: `${width}px solid transparent`, mask: "linear-gradient(transparent,transparent) padding-box, linear-gradient(#000,#000) border-box", maskComposite: "intersect", WebkitMask: "linear-gradient(transparent,transparent) padding-box, linear-gradient(#000,#000) border-box", WebkitMaskComposite: "source-in" }}>
-      <div className="dk-glow-spin absolute top-1/2 left-1/2 aspect-square w-[160%] min-w-[400px]"
-        style={{ translate: "-50% -50%", background: "conic-gradient(from 0deg, transparent 0 72%, color-mix(in oklab, var(--d-accent) 40%, transparent) 84%, var(--d-accent) 92%, transparent 97%)", animationDuration: `${duration}s`, animationPlayState: seen ? undefined : "paused" }} />
+      <div className="dk-edge-breath absolute inset-0" />
+      <div className="dk-edge-sweep absolute inset-y-0 -left-1/2 w-1/2" />
     </div>
   );
 }
