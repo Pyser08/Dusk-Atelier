@@ -1,11 +1,11 @@
 /** @jsxRuntime automatic */
 // 장기 기억 홈 새 UI(12-20 애드온 리뉴얼 1번). 콘셉트 셋 중 사용자가 ① 무대(등장인물이 주인공)를 골랐다:
-//   첫 화면 = 제목 + 바로가기(위키·이야기·도구·설정) + 상태 카드 + 인물 카드 줄 + 이야기 조각·노리는 것. 겉모양(skin)만 셋 중 고르는 중.
-//   숫자·뒤에서·전체 기록·도구 목록·설정은 한 단계 안(밀려 들어오는 화면). 설정은 무대와 같은 결의 SetPage.
+//   첫 화면 = 제목 + 바로가기(위키·이야기·도구·설정) + 상태 카드 + 인물 카드 줄 + 이야기 조각·노리는 것. 겉모양은 메인 홈과 같은 결.
+//   숫자·뒤에서·전체 기록·도구 목록·설정은 한 단계 안(밀려 들어오는 화면). 설정은 SetPage('자주 바꾸는 것' 없음).
 // 데이터·동작은 장기기억 애드온(mhome.js)이 만든 model 그대로 → 저장 값·동작은 옛 화면과 같다. 폰·PC 함께.
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, Brain, ChevronLeft, ChevronRight, CircleHelp, Clock, GitBranch, Globe, Image, List, MessageSquare, Network, Pencil, Search, Settings2, Sparkles, TriangleAlert, UserRound, Wrench } from "lucide-react";
-import { BorderGlow, Button, Switch, cn, useStagger } from "../../../../ui-kit/index.js";
+import { Badge, BorderGlow, Button, Card, Switch, cn, useStagger } from "../../../../ui-kit/index.js";
 import { SettingsScreen } from "../settings/SettingsScreen.jsx";
 
 const ICON = { list: <List />, edit: <Pencil />, split: <GitBranch />, image: <Image />, message: <MessageSquare />, sparkle: <Sparkles />, search: <Search />, alert: <TriangleAlert />,
@@ -39,9 +39,8 @@ const Person = ({ p }) => <Item lead={<Avatar name={p.name} hue={p.hue} />} titl
 
 export function MemHome({ ctx, model: M, settingsActions }) {
   const [page, setPage] = useState(null);   // null = 첫 화면, 아니면 { id, title }
-  // 무대(12-20 사용자 1번) 겉모양 고르기: 미리보기 위 단추가 globalThis.__duskMemVariant(soft·poster·ink)와 __duskMemPage를 바꾸고 'dusk:memvariant'를 쏜다. 정해지면 하나만 남긴다
-  const [skin, setSkin] = useState(() => globalThis.__duskMemVariant ?? "soft");
-  useEffect(() => { const f = () => { setSkin(globalThis.__duskMemVariant ?? "soft"); const pg = globalThis.__duskMemPage; setPage(pg ? { id: pg, title: { settings: "설정", tools: "도구", story: "이야기와 기록" }[pg] ?? "" } : null); }; addEventListener("dusk:memvariant", f); return () => removeEventListener("dusk:memvariant", f); }, []);
+  // 미리보기 위 단추가 globalThis.__duskMemPage를 바꾸고 'dusk:memvariant'를 쏘면 그 안쪽 화면을 연다(미리보기 전용)
+  useEffect(() => { const f = () => { const pg = globalThis.__duskMemPage; setPage(pg ? { id: pg, title: { settings: "설정", tools: "도구", story: "이야기와 기록" }[pg] ?? "" } : null); }; addEventListener("dusk:memvariant", f); return () => removeEventListener("dusk:memvariant", f); }, []);
   const box = useRef(null);
   useStagger(box, [page?.id], { step: 22, max: 10, duration: 260 });
   const [on, setOn] = useState(M.on);
@@ -95,169 +94,113 @@ export function MemHome({ ctx, model: M, settingsActions }) {
   }
 
   // ── 첫 화면: 콘셉트 셋(12-20 사용자 '기존과 완전 다르면서 효율적이고 이쁘게') — 미리보기 위 단추로 바꿔 본다. 정해지면 하나만 남긴다
-  return <div ref={box} data-skin={skin}><Stage {...{ M, on, flip, prog, go, skin }} /></div>;
+  return <div ref={box}><Stage {...{ M, on, flip, prog, go }} /></div>;
 }
 
-// ── 콘셉트 공통 ──
+// ── 첫 화면: ① 무대(12-20 사용자 결정) — 메인 홈과 같은 결(12-20 사용자 '메인화면 홈과 통일감있게')
+//   메인 홈 말씨 그대로: 작은 윗글 + 굵은 제목 + 둥근 보조 단추, Card(dk-glass·dk-depth·rounded-xl), 아이콘 칸(rounded-md bg-raised ring),
+//   32px 숫자 + 흐린 무늬(오른쪽 아래), 사용 중이면 테두리 빛·맥박 점, 목록은 점 + 가는 줄. 색은 포인트 색 하나 + 인물 얼굴색
 const hueOf = (M, name) => M.people.find((p) => p.name === name)?.hue ?? ([...String(name)].reduce((x, c) => (x * 31 + c.codePointAt(0)) % 360, 7));
-function Ring({ aff, size = 44, children }) {
-  return <span className="grid shrink-0 place-items-center rounded-full p-[3px]" style={{ width: size, height: size, background: `conic-gradient(var(--d-accent) ${Math.max(0, Math.min(100, aff ?? 0)) * 3.6}deg, color-mix(in srgb, var(--d-text) 10%, transparent) 0)` }}>
-    <span className="grid size-full place-items-center rounded-full bg-[var(--d-solid)] p-[2px]">{children}</span></span>;
-}
-const Face = ({ name, hue, cls = "size-full text-sm" }) => <span aria-hidden="true" className={cn("grid place-items-center rounded-full font-bold text-white", cls)}
-  style={{ background: `linear-gradient(140deg, hsl(${hue} 66% 64%), hsl(${(hue + 30) % 360} 60% 46%))` }}>{[...String(name)][0] ?? "?"}</span>;
-// 바로가기: 제목 옆(PC) · 제목 아래 한 줄(폰). 탭 한 번으로 위키·이야기·도구·설정. 떠 있는 막대는 글을 가려서 뺐다
-function Jump({ M, go }) {
-  const items = [["book", "위키", M.wiki.open, "rb-mem-go-wiki"], ["list", "이야기", () => go("story", "이야기와 기록")], ["tool", "도구", () => go("tools", "도구")], ["set", "설정", () => go("settings", "설정")]];
-  return (
-    <nav aria-label="장기 기억 바로가기" className="grid grid-cols-4 gap-1 rounded-2xl border border-line bg-[var(--d-surface)] p-1 @3xl:flex @3xl:rounded-full" data-enter="">
-      {items.map(([ic, label, fn, id]) => (
-        <button key={label} type="button" id={id} onClick={fn} className="dk-press flex flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-xl px-2 py-1.5 text-[11px] font-semibold text-sub hover:bg-raised hover:text-text @3xl:flex-row @3xl:gap-1.5 @3xl:rounded-full @3xl:px-3 @3xl:py-2 @3xl:text-[13px]">
-          <span className="text-accent [&_svg]:size-4">{ICON[ic]}</span>{label}
-        </button>))}
-    </nav>);
-}
-const Head = ({ M, go }) => <div className="flex flex-col gap-3 @3xl:flex-row @3xl:items-end @3xl:justify-between"><Title M={M} /><Jump M={M} go={go} /></div>;
-function NowPill({ M, on, flip, prog, big }) {
-  const s = M.status, t = M.todo;
-  return (
-    <div className={cn("relative overflow-hidden rounded-2xl border border-line", big ? "p-4" : "px-3.5 py-2.5")} style={{ background: "radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--d-accent) 14%, transparent), transparent 60%), var(--d-surface)" }}>
-      <BorderGlow width={1.5} />
-      <div className="flex items-center gap-3">
-        <span className={cn("size-2 shrink-0 rounded-full", DOT[s.kind])} aria-hidden="true" />
-        <span className="min-w-0 flex-1"><b className="block truncate text-sm">{STATE[s.kind]} <span className="font-normal text-sub">· {s.text.replace(/^(사용 중|준비 중|준비|꺼짐|멈춤|문제)\s*/, "")}</span></b></span>
-        <Switch checked={on} onCheckedChange={flip} aria-label="이 채팅에서 사용" />
-      </div>
-      {prog ? <p className="mt-2 text-xs text-accent" aria-live="polite">{prog}</p>
-        : t.act && t.kind !== "ok" ? <div className="mt-2.5 flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 basis-40 text-xs text-sub">{t.text}</span>
-            <Button size="sm" variant="primary" id="rb-mem-analyze" onClick={t.act.run}><Sparkles />{t.act.label}</Button></div> : null}
-    </div>);
-}
-const Title = ({ M, kicker = "장기 기억" }) => (
-  <header className="min-w-0" data-enter=""><p className="text-xs font-semibold tracking-wide text-accent">{kicker}</p>
-    <h1 className="truncate text-[26px] leading-tight font-extrabold tracking-[-0.035em]">{M.bot}</h1><p className="truncate text-sm text-sub">{M.chat}</p></header>);
-const Wrap = ({ children }) => <div className="@container mx-auto flex w-full max-w-[1360px] flex-col gap-5 px-1 pt-2 md:px-8 md:pt-8">{children}</div>;
-
-// ① 무대(12-20 사용자 결정): 등장인물이 주인공. 구조는 그대로, 겉모양만 셋(skin) 중 고른다
-//   soft  파스텔 — 인물 색이 위에서 은은히 번지는 카드
-//   poster 포스터 — 인물 색으로 꽉 찬 카드, 큰 첫 글자 무늬, 흰 글씨
-//   ink   잉크 — 하얀 카드·가는 선, 색은 호감 고리와 숫자에만
 const initial = (name) => [...String(name)][0] ?? "?";
 const pct = (n) => `${Math.max(0, Math.min(100, n ?? 0))}%`;
-const cardBase = "dk-press group relative flex w-40 shrink-0 snap-start flex-col overflow-hidden text-left transition-transform duration-200 hover:-translate-y-1 @3xl:w-auto";
-function CastCard({ p, skin }) {
-  const h = p.hue, sum = p.sum || "아직 정리된 이야기가 없어요", label = p.label || "관계 기록 중";
-  if (skin === "poster") return (
-    <button type="button" onClick={p.open} className={cn(cardBase, "min-h-56 rounded-[26px] text-white shadow-card")}
-      style={{ background: `radial-gradient(110% 70% at 100% 0%, hsl(${(h + 30) % 360} 85% 70% / .5), transparent 60%), linear-gradient(165deg, hsl(${h} 66% 56%), color-mix(in srgb, hsl(${h} 60% 38%) 62%, var(--d-accent)))` }}>
-      <span aria-hidden="true" className="pointer-events-none absolute -right-2 -bottom-10 text-[132px] leading-none font-black opacity-[.14]">{initial(p.name)}</span>
-      <span className="flex items-start justify-between gap-2 p-3.5">
-        <span className="min-w-0 truncate rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold">{label}</span>
-        <b className="shrink-0 text-right text-2xl leading-none font-black tabular-nums">{p.aff}<small className="block text-[10px] font-semibold opacity-80">호감</small></b></span>
-      <span className="relative mt-auto flex flex-col gap-1.5 p-3.5">
-        <b className="truncate text-xl font-extrabold tracking-[-0.02em]">{p.name}</b>
-        <span className="h-1 overflow-hidden rounded-full bg-white/25"><i className="block h-full rounded-full bg-white" style={{ width: pct(p.aff) }} /></span>
-        <span className="line-clamp-2 min-h-8 text-xs leading-snug opacity-90">{sum}</span>
-      </span>
-    </button>);
-  if (skin === "ink") return (
-    <button type="button" onClick={p.open} className={cn(cardBase, "gap-3 rounded-2xl border border-line bg-[var(--d-surface)] p-4 hover:border-[color-mix(in_srgb,var(--d-accent)_45%,var(--d-line))]")}>
-      <span className="flex items-center gap-3"><Ring aff={p.aff} size={50}><Face name={p.name} hue={h} cls="size-full text-base" /></Ring>
-        <span className="min-w-0"><b className="block truncate text-base font-bold">{p.name}</b><span className="block truncate text-[11px] text-faint">{label}</span></span></span>
-      <span className="line-clamp-2 min-h-9 border-l-2 border-accent/60 pl-2.5 text-xs leading-snug text-sub">{sum}</span>
-      <span className="mt-auto flex items-baseline justify-between border-t border-line pt-2 text-[11px] text-faint"><span>호감</span><b className="text-base font-extrabold text-accent tabular-nums">{p.aff}</b></span>
-    </button>);
+const TONE = { on: "ok", prep: "accent", off: "neutral", err: "bad" };
+const Face = ({ name, hue, cls = "size-11 text-base" }) => <span aria-hidden="true" className={cn("grid shrink-0 place-items-center rounded-md font-bold text-white ring-1 ring-inset ring-white/20", cls)}
+  style={{ background: `linear-gradient(140deg, hsl(${hue} 66% 62%), hsl(${(hue + 30) % 360} 58% 46%))` }}>{initial(name)}</span>;
+const Head = ({ children, right }) => <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-base font-bold">{children}</h2>{right}</div>;
+const More = ({ onClick, children = "모두 보기" }) => onClick ? <button type="button" onClick={onClick} className="flex items-center gap-0.5 text-xs font-medium text-sub hover:text-accent">{children}<ChevronRight className="size-3.5" /></button> : null;
+
+// 등장인물 카드: 메인 홈 숫자 칸과 같은 짜임(얼굴 칸 · 큰 숫자 · 이름 · 한 줄 · 흐린 첫 글자 무늬)
+function CastCard({ p }) {
   return (
-    <button type="button" onClick={p.open} className={cn(cardBase, "rounded-3xl border border-line")}
-      style={{ background: `linear-gradient(180deg, hsl(${h} 70% 62% / .30), transparent 62%), var(--d-surface)` }}>
-      <span className="flex justify-between p-3"><Face name={p.name} hue={h} cls="size-12 text-lg shadow-card" />
-        <span className="flex flex-col items-end"><b className="text-lg leading-none font-extrabold tabular-nums">{p.aff}</b><small className="text-[10px] text-faint">호감</small></span></span>
-      <span className="mt-auto flex flex-col gap-1 p-3 pt-6">
-        <b className="truncate text-base font-bold">{p.name}</b>
-        <span className="truncate text-[11px] text-faint">{label}</span>
-        <span className="mt-1 h-1 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--d-text)_10%,transparent)]"><i className="block h-full rounded-full bg-accent" style={{ width: pct(p.aff) }} /></span>
-        <span className="mt-1 line-clamp-2 min-h-8 text-xs leading-snug text-sub">{sum}</span>
+    <button type="button" onClick={p.open} data-enter=""
+      className="dk-press dk-lift dk-spot dk-glass group relative flex w-44 shrink-0 snap-start flex-col gap-3 overflow-hidden rounded-xl border border-line p-4 text-left shadow-card hover:border-faint/40 @3xl:w-auto">
+      <span className="flex items-start justify-between gap-2"><Face name={p.name} hue={p.hue} />
+        <span className="text-right"><b className="block text-[32px] leading-none font-bold tracking-[-0.04em] tabular-nums">{p.aff}</b><small className="text-[11px] text-faint">호감</small></span></span>
+      <span className="relative flex flex-col">
+        <b className="truncate text-[15px] font-bold">{p.name}</b>
+        <span className="truncate text-xs text-faint">{p.label || "관계 기록 중"}</span>
       </span>
+      <span className="relative h-1 overflow-hidden rounded-full bg-raised"><i className="block h-full rounded-full bg-accent" style={{ width: pct(p.aff) }} /></span>
+      <span className="relative line-clamp-2 min-h-8 text-xs leading-snug text-sub">{p.sum || "아직 정리된 이야기가 없어요"}</span>
+      <span aria-hidden="true" className="pointer-events-none absolute -right-2 -bottom-7 text-[96px] leading-none font-black text-line transition-transform duration-500 [transition-timing-function:var(--ease-pop)] group-hover:-translate-y-1 group-hover:scale-110">{initial(p.name)}</span>
     </button>);
 }
-// 이야기 조각 한 줄
-function Piece({ M, r, skin }) {
-  if (skin === "poster") return (
-    <div className="flex items-center gap-3 overflow-hidden rounded-2xl bg-[var(--d-surface)] py-2.5 pr-3.5 shadow-card">
-      <i aria-hidden="true" className="w-1.5 self-stretch rounded-r-full" style={{ background: `hsl(${hueOf(M, r.who)} 62% 52%)` }} />
-      <span className="min-w-0 flex-1 truncate text-sm"><b>{r.who}</b> <span className="text-sub">{r.act}</span></span>
-      <small className="shrink-0 text-[11px] font-bold tabular-nums text-faint">{r.at}</small>
-    </div>);
-  if (skin === "ink") return (
-    <div className="flex items-baseline gap-3 px-1 py-2.5">
-      <small className="w-8 shrink-0 font-mono text-[11px] font-bold text-accent tabular-nums">{r.at}</small>
-      <span className="min-w-0 flex-1 truncate text-sm"><b>{r.who}</b> <span className="text-sub">{r.act}</span></span>
-    </div>);
+// 점 + 가는 줄 목록(메인 홈 '최근 기록'과 같은 모양)
+const Dots = ({ items }) => (
+  <ul className="flex flex-col">{items.map((x, i) => (
+    <li key={i} className="flex items-baseline gap-2 border-t border-line py-2 first:border-t-0 first:pt-0">
+      <i className="size-1.5 shrink-0 translate-y-[-2px] rounded-full bg-accent" aria-hidden="true" />
+      <span className="min-w-0 flex-1 text-sm"><b>{x.who}</b> <span className="text-sub">{x.text}</span></span>
+      {x.at ? <small className="shrink-0 text-xs tabular-nums text-faint">{x.at}</small> : null}
+    </li>))}</ul>);
+
+function Stage({ M, on, flip, prog, go }) {
+  const s = M.status, t = M.todo, cast = M.people.slice(0, 8);
+  const jumps = [["book", "위키", M.wiki.open, "rb-mem-go-wiki"], ["list", "이야기", () => go("story", "이야기와 기록")], ["tool", "도구", () => go("tools", "도구")], ["set", "설정", () => go("settings", "설정")]];
   return (
-    <div className="dk-glass flex items-center gap-3 rounded-2xl border border-line px-3.5 py-2.5">
-      <span className="rounded-full bg-accent/12 px-2 py-0.5 text-[11px] font-bold tabular-nums text-accent">{r.at}</span>
-      <span className="min-w-0 flex-1 truncate text-sm"><b>{r.who}</b> <span className="text-sub">{r.act}</span></span>
-    </div>);
-}
-const SecHead = ({ title, n, more, onMore }) => (
-  <div className="flex items-baseline justify-between px-1"><h3 className="text-[15px] font-bold">{title}{n != null ? <span className="ml-1 text-sm font-medium text-faint">{n}</span> : null}</h3>
-    {onMore ? <button type="button" onClick={onMore} className="text-xs font-medium text-accent">{more} ›</button> : null}</div>);
-function Stage({ M, on, flip, prog, go, skin }) {
-  const cast = M.people.slice(0, 8), ink = skin === "ink";
-  const list = (items, render) => ink ? <div className="divide-y divide-line rounded-2xl border border-line bg-[var(--d-surface)] px-3">{items.map(render)}</div> : <div className="flex flex-col gap-2">{items.map(render)}</div>;
-  return <Wrap>
-    <Head M={M} go={go} />
-    <NowPill {...{ M, on, flip, prog }} />
-    <div className="grid gap-5 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
-      <section className="flex flex-col gap-2" data-enter="">
-        <SecHead title="등장인물" n={M.people.length} more="관계도" onMore={M.openRelmap} />
-        {cast.length ? (
-          <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2 [scrollbar-width:none] @3xl:grid @3xl:grid-cols-3 @3xl:overflow-visible @5xl:grid-cols-2 @6xl:grid-cols-3">
-            {cast.map((p) => <CastCard key={p.name} p={p} skin={skin} />)}
-          </div>) : <p className="rounded-3xl border border-dashed border-line px-4 py-8 text-center text-sm text-faint">대화가 쌓이면 등장인물이 여기에 서요</p>}
-      </section>
-      <div className="grid content-start gap-5 @3xl:@max-5xl:grid-cols-2">
-        <section className="flex flex-col gap-2" data-enter="">
-          <SecHead title="이야기 조각" more="모두" onMore={() => go("story", "이야기와 기록")} />
-          {M.recent.length ? list(M.recent.slice(0, 4), (r, i) => <Piece key={r.id ?? i} M={M} r={r} skin={skin} />) : <p className="px-1 text-sm text-faint">아직 쌓인 기록이 없어요</p>}
+    <div className="@container mx-auto flex w-full max-w-6xl flex-col gap-6 px-1 pt-2 pb-6 md:p-8">
+      <header className="flex flex-col gap-3 @3xl:flex-row @3xl:items-end @3xl:justify-between" data-enter="">
+        <div className="min-w-0"><p className="text-sm text-sub">장기 기억</p>
+          <h1 className="truncate text-xl font-extrabold tracking-[-0.03em]">{M.bot}{M.chat ? <span className="text-sub"> · {M.chat}</span> : null}</h1></div>
+        <nav aria-label="장기 기억 바로가기" className="grid grid-cols-4 gap-2 @3xl:flex">{jumps.map(([ic, label, fn, id]) => (
+          <Button key={label} id={id} variant="secondary" size="sm" className="min-w-0 justify-center whitespace-nowrap @max-3xl:px-2" onClick={fn}>{ICON[ic]}{label}</Button>))}</nav>
+      </header>
+
+      <Card className="dk-spot flex flex-col gap-3 p-4" data-enter="">
+        {s.kind === "on" ? <BorderGlow width={1.5} /> : null}
+        <div className="flex items-center gap-3">
+          <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-raised text-accent ring-1 ring-inset ring-line"><Brain className="size-6" /></span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 whitespace-nowrap"><b className="text-sm">이 채팅</b>{s.kind === "on" ? <i className="dk-ping" aria-hidden="true" /> : null}<Badge tone={TONE[s.kind]}>{STATE[s.kind]}</Badge></div>
+            <p className="truncate text-sm text-sub">{s.text.replace(/^(사용 중|준비 중|준비|꺼짐|멈춤|문제)\s*·?\s*/, "")}</p>
+          </div>
+          <label className="flex shrink-0 items-center gap-2 text-sm"><span className="@max-xl:sr-only">이 채팅에서</span><Switch checked={on} onCheckedChange={flip} aria-label="이 채팅에서 사용" /></label>
+        </div>
+        {prog ? <p className="text-xs text-accent" aria-live="polite">{prog}</p>
+          : t.act && t.kind !== "ok" ? <div className="flex flex-wrap items-center gap-3 border-t border-line pt-3"><span className="min-w-0 flex-1 basis-48 text-sm text-sub">{t.text}</span>
+              <Button size="sm" variant="primary" id="rb-mem-analyze" onClick={t.act.run}><Sparkles />{t.act.label}</Button></div> : null}
+      </Card>
+
+      <div className="grid gap-6 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
+        <section aria-label="등장인물">
+          <Head right={<More onClick={M.openRelmap}>관계도</More>}>등장인물 <span className="text-sm font-medium text-faint">{M.people.length}</span></Head>
+          {cast.length ? (
+            <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2 [scrollbar-width:none] @3xl:grid @3xl:grid-cols-3 @3xl:overflow-visible @5xl:grid-cols-2 @6xl:grid-cols-3">
+              {cast.map((p) => <CastCard key={p.name} p={p} />)}
+            </div>) : <Card className="px-4 py-8 text-center text-sm text-faint">대화가 쌓이면 등장인물이 여기에 서요</Card>}
         </section>
-        {M.goals?.length ? <section className="flex flex-col gap-2" data-enter="">
-          <SecHead title="노리는 것" more="모두" onMore={M.openGoals} />
-          {list(M.goals.slice(0, 3), (g, i) => <div key={i} className={cn("truncate text-sm", ink ? "px-1 py-2.5" : "dk-glass rounded-2xl border border-line px-3.5 py-2.5")}><b>{g.who}</b> <span className="text-sub">{g.text}</span></div>)}
-        </section> : null}
+        <div className="grid content-start gap-4 @3xl:@max-5xl:grid-cols-2">
+          <Card className="dk-spot p-4" aria-label="이야기 조각" data-enter="">
+            <Head right={<More onClick={() => go("story", "이야기와 기록")} />}>이야기 조각</Head>
+            {M.recent.length ? <Dots items={M.recent.slice(0, 5).map((r) => ({ who: r.who, text: r.act, at: r.at }))} /> : <p className="text-sm text-faint">아직 쌓인 기록이 없어요</p>}
+          </Card>
+          {M.goals?.length ? <Card className="dk-spot p-4" aria-label="노리는 것" data-enter="">
+            <Head right={<More onClick={M.openGoals} />}>노리는 것</Head>
+            <Dots items={M.goals.slice(0, 3).map((g) => ({ who: g.who, text: g.text }))} />
+          </Card> : null}
+        </div>
       </div>
-    </div>
-  </Wrap>;
+    </div>);
 }
 
-// 설정 화면(12-20 사용자 '설정도 좀 바꾸고'): 무대와 같은 결. 위에 자주 바꾸는 것 = 켜고 끄는 타일, 장기 기억에만 있는 창 = 칩, 아래에 자세한 설정(새 설정 화면 그대로)
-function QuickTile({ q }) {
-  const [v, setV] = useState(q.on);
-  const set = (x) => { setV(x); Promise.resolve(q.set(x)).catch(() => setV(!x)); };
-  return (
-    <label className={cn("dk-press flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-3 transition-colors",
-      v ? "border-[color-mix(in_srgb,var(--d-accent)_40%,var(--d-line))] bg-[color-mix(in_srgb,var(--d-accent)_9%,var(--d-surface))]" : "border-line bg-[var(--d-surface)]")}>
-      <span className="min-w-0 flex-1 text-sm leading-snug font-semibold">{q.title}</span>
-      <Switch checked={v} onCheckedChange={set} aria-label={q.title} />
-    </label>);
-}
+// 설정 화면(12-20 사용자: '자주 바꾸는 것'은 없애고, 메인 홈과 같은 결). 위 = 장기 기억에만 있는 창(메인 홈 바로가기 타일 모양), 아래 = 자세한 설정
 function SetPage({ M, settings, back }) {
   return (
-    <div className="@container mx-auto flex w-full max-w-[1360px] flex-col gap-6 px-1 pt-2 pb-10 md:px-8 md:pt-6">
-      <nav className="-mx-1 flex items-center" data-enter="">
-        <button type="button" onClick={back} className="dk-press flex items-center gap-0.5 rounded-lg px-1 py-1 text-[15px] text-accent"><ChevronLeft className="size-5" />장기 기억</button>
+    <div className="@container mx-auto flex w-full max-w-6xl flex-col gap-6 px-1 pt-2 pb-6 md:p-8">
+      <nav className="-mx-1 -mb-2 flex items-center" data-enter="">
+        <button type="button" onClick={back} className="dk-press flex items-center gap-0.5 rounded-lg px-1 py-1 text-sm text-sub hover:text-accent"><ChevronLeft className="size-4" />장기 기억</button>
       </nav>
-      <header className="flex flex-col gap-1" data-enter=""><p className="text-xs font-semibold tracking-wide text-accent">{M.bot ? `${M.bot} · ` : ""}장기 기억</p>
-        <h1 className="text-[26px] leading-tight font-extrabold tracking-[-0.035em]">설정</h1><p className="text-sm text-sub">바꾸면 바로 저장돼요.</p></header>
-      {M.quick?.length || M.onlyHere?.length ? <div className="grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        {M.quick?.length ? <section className="flex flex-col gap-2" data-enter=""><h3 className="px-1 text-[15px] font-bold">자주 바꾸는 것</h3>
-          <div className="grid gap-2 @xl:grid-cols-2 @4xl:grid-cols-1 @6xl:grid-cols-2">{M.quick.map((q) => <QuickTile key={q.title} q={q} />)}</div></section> : null}
-        {M.onlyHere?.length ? <section className="flex flex-col gap-2" data-enter=""><h3 className="px-1 text-[15px] font-bold">장기 기억에만 있는 창</h3>
-          <div className="flex flex-wrap gap-2">{M.onlyHere.map((r) => (
-            <button key={r.name} type="button" onClick={r.open} className="dk-press flex items-center gap-2 rounded-full border border-line bg-[var(--d-surface)] py-2 pr-4 pl-2 text-sm font-semibold hover:border-[color-mix(in_srgb,var(--d-accent)_45%,var(--d-line))]">
-              <span className="grid size-7 place-items-center rounded-full bg-accent/12 text-accent [&_svg]:size-3.5">{ICON[r.icon] ?? <Sparkles />}</span>{r.name}<ChevronRight className="size-4 text-faint" /></button>))}</div></section> : null}
-      </div> : null}
-      <section className="flex flex-col gap-2" data-enter=""><h3 className="px-1 text-[15px] font-bold">자세한 설정</h3>
-        <div className="rounded-3xl border border-line bg-[var(--d-surface)] px-2 md:px-4">{settings}</div></section>
+      <header data-enter=""><p className="text-sm text-sub">장기 기억{M.bot ? ` · ${M.bot}` : ""}</p>
+        <h1 className="text-xl font-extrabold tracking-[-0.03em]">설정</h1></header>
+      {M.onlyHere?.length ? <section aria-label="장기 기억에만 있는 창"><Head>장기 기억에만 있는 창</Head>
+        <div className="grid gap-2 @xl:grid-cols-2 @xl:gap-3 @5xl:grid-cols-3">{M.onlyHere.map((r) => (
+          <button key={r.name} type="button" onClick={r.open} data-enter=""
+            className="dk-press dk-lift dk-spot dk-glass group flex items-center gap-3 rounded-lg border border-line p-3 text-left shadow-card hover:border-faint/40 @xl:p-4">
+            <span className="grid size-9 shrink-0 @xl:size-11 place-items-center rounded-md bg-raised text-sub ring-1 ring-inset ring-line transition-colors group-hover:text-accent [&_svg]:size-5">{ICON[r.icon] ?? <Sparkles />}</span>
+            <b className="min-w-0 flex-1 text-[15px] font-bold">{r.name}</b>
+            <ChevronRight className="size-4 shrink-0 text-faint transition-transform duration-150 group-hover:translate-x-0.5" />
+          </button>))}</div></section> : null}
+      <section aria-label="자세한 설정"><Head>자세한 설정</Head>
+        <Card className="px-2 md:px-4">{settings}</Card></section>
     </div>);
 }
