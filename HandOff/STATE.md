@@ -1,4 +1,5 @@
 ## [UI 리뉴얼] 브랜치 feat/ui-renewal (worktree Dusk-Atelier-ui) — 버그 수정은 다른 브랜치에서, 여기는 리뉴얼만
+- 12-20 실기기: 3D 끄기 단추로 평평하게 하면 위아래 스크롤이 나아짐(진짜 3D·2.5D 둘 다 같음). 폰 바로가기를 애니메이션 없는 2D 인라인 모양으로(CoverFlow lite: 미는 동안만 data-moving → will-change, 멈추면 내림). 스크롤 연동 view 타임라인·real3d 시험 단추 걷어 냄. 화면 속도 재기에 '카드 가볍게'(data-dk-try=lightcard) 비교 단추.
 - 12-20 홈 21fps는 위아래 스크롤 중(사용자). 손가락 '누르면 빛'을 0.12초 늦추고 8px 넘게 움직이거나 스크롤로 바뀌면 켜지 않음(mount.jsx: 스크롤 시작마다 카드 한 장 다시 칠하던 것). 홈 스크롤 상자에 contain:strict. 사용자 재측정 대기.
 - 12-20 홈 21fps(실기기 안드로이드): 폰 바로가기를 2.5D(평평한 카드 밀어 넣기·줄이기·skew, 스크롤 연동 CSS)로. 스크롤 상자의 perspective·preserve-3d가 합성 스크롤을 막는 것으로 의심. 겹침 순서는 가운데가 바뀔 때만 JS. 화면 속도 재기 표에 효과 끄기 단추(html[data-dk-off]: 3d·glow·ping·shadow·touch·motion·widgets)와 '진짜 3D로 비교'(data-dk-try=real3d), 긴 작업·화면 바뀜 세기 추가. 사용자 측정 결과 대기.
 - **클라우드에서 이어갈 때 먼저: HandOff/ui-elements/CLOUD-RULES.md** (규칙·진행·금지), 레퍼런스 목록 REFERENCES.md.

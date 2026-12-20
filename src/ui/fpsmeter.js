@@ -21,10 +21,13 @@ export function toggleFps(win, on = !meter) {
   const TOGGLES = [["3d", "3D"], ["glow", "테두리 빛"], ["ping", "맥박"], ["shadow", "그림자·빛줄"], ["touch", "누르면 빛"], ["motion", "모든 움직임"], ["widgets", "홈 위젯"]];
   const chips = TOGGLES.map(([k, label]) => { const b = h("button", { type: "button", "aria-pressed": off.has(k) ? "true" : "false", onClick: () => { if (off.has(k)) off.delete(k); else off.add(k); paintOff(); b.setAttribute("aria-pressed", off.has(k) ? "true" : "false"); b.style.textDecoration = off.has(k) ? "line-through" : "none"; b.style.opacity = off.has(k) ? ".6" : "1"; },
     style: `pointer-events:auto;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;border-radius:99px;padding:3px 8px;font:600 11px/1.3 system-ui,sans-serif;cursor:pointer;text-decoration:${off.has(k) ? "line-through" : "none"};opacity:${off.has(k) ? ".6" : "1"}` }, label); return b; });
-  // 켜서 비교하는 단추: 폰 바로가기를 예전 진짜 3D로(평소엔 2.5D)
-  const real = h("button", { type: "button", "aria-pressed": tryOn.has("real3d") ? "true" : "false", onClick: () => { if (tryOn.has("real3d")) tryOn.delete("real3d"); else tryOn.add("real3d"); paintTry(); real.setAttribute("aria-pressed", tryOn.has("real3d") ? "true" : "false"); real.style.background = tryOn.has("real3d") ? "rgba(255,255,255,.25)" : "transparent"; },
-    style: `pointer-events:auto;border:1px dashed rgba(255,255,255,.45);background:${tryOn.has("real3d") ? "rgba(255,255,255,.25)" : "transparent"};color:#fff;border-radius:99px;padding:3px 8px;font:600 11px/1.3 system-ui,sans-serif;cursor:pointer` }, "진짜 3D로 비교");
-  chips.push(real);
+  // 켜서 비교하는 단추: 카드를 가볍게(겹·그림자·광택 뺌)
+  const TRY = [["lightcard", "카드 가볍게"]];
+  for (const [k, label] of TRY) {
+    const b = h("button", { type: "button", "aria-pressed": tryOn.has(k) ? "true" : "false", onClick: () => { if (tryOn.has(k)) tryOn.delete(k); else tryOn.add(k); paintTry(); b.setAttribute("aria-pressed", tryOn.has(k) ? "true" : "false"); b.style.background = tryOn.has(k) ? "rgba(255,255,255,.25)" : "transparent"; },
+      style: `pointer-events:auto;border:1px dashed rgba(255,255,255,.45);background:${tryOn.has(k) ? "rgba(255,255,255,.25)" : "transparent"};color:#fff;border-radius:99px;padding:3px 8px;font:600 11px/1.3 system-ui,sans-serif;cursor:pointer` }, label);
+    chips.push(b);
+  }
   // 원인 가르기: 긴 작업(자바스크립트)·DOM 바뀜(다시 그리기) 세기. 새 화면(그림자 DOM) 안도 따로 지켜본다
   let longN = 0, longMax = 0, muts = 0;
   const W = doc.defaultView;
@@ -37,7 +40,7 @@ export function toggleFps(win, on = !meter) {
   let tickN = 0;
   const box = h("div", { class: "rb-fps", role: "status", "aria-live": "off",
     style: "position:absolute;top:58px;right:10px;z-index:2147483000;pointer-events:none;width:214px;padding:8px 10px;border-radius:12px;background:rgba(0,0,0,.78);color:#fff;font:600 12px/1.4 ui-monospace,monospace;display:flex;flex-direction:column;gap:6px" },
-    stat, h("div", { style: "font:500 11px/1.3 system-ui,sans-serif;opacity:.8" }, "누르면 그 효과를 꺼요(줄 그어짐)"), h("div", { style: "display:flex;flex-wrap:wrap;gap:4px" }, ...chips));
+    stat, h("div", { style: "font:500 11px/1.3 system-ui,sans-serif;opacity:.8" }, "실선 단추는 그 효과를 꺼요(줄 그어짐), 점선 단추는 켜서 비교해요"), h("div", { style: "display:flex;flex-wrap:wrap;gap:4px" }, ...chips));
   win.append(box);
   const times = [];
   let raf = 0, timer = 0, last = performance.now();

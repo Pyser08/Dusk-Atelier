@@ -207,29 +207,20 @@
 .dk-cover-lite { box-shadow: 0 1px 0 var(--d-hi) inset, 0 12px 24px -16px rgb(0 0 0 / .6); }
 .dk-root[data-theme="light"] .dk-cover-lite { box-shadow: 0 1px 0 var(--d-hi) inset, 0 12px 24px -16px rgb(0 0 0 / .22); }
 [data-lite] .dk-ping::after { will-change: scale, opacity; }
-/* 폰 3D 바로가기(12-20 2차): 스크롤 위치에 맞춰 브라우저가 직접(GPU) 기울인다. 카드가 오른쪽에서 들어올 때 0%, 가운데 50%, 왼쪽으로 나갈 때 100%.
-   한 장 거리(약 22%)부터 끝까지 기운다(자바스크립트 판과 같은 각도: 48도, 뒤로 120px, 0.94배). 안 되는 브라우저는 CoverFlow가 '멈추면 한 번'으로 */
-@keyframes dk-cf-tilt {
-  0%, 22% { transform: translateZ(-120px) rotateY(-48deg) scale(.94); }
-  50% { transform: translateZ(0) rotateY(0deg) scale(1); }
-  78%, 100% { transform: translateZ(-120px) rotateY(48deg) scale(.94); }
-}
-@keyframes dk-cf-dim { 0%, 22% { opacity: .22; } 50% { opacity: 0; } 78%, 100% { opacity: .22; } }
-/* 폰 2.5D(12-20 3차): 평평한 카드를 가운데 쪽으로 밀어 넣고(겹침)·줄이고·살짝 비스듬히. 2D 변형만이라 스크롤이 GPU에 그대로 맡겨진다 */
-@keyframes dk-cf-flat {
-  0%, 22% { transform: translateX(-16%) scale(.84) skewY(4deg); }
-  50% { transform: none; }
-  78%, 100% { transform: translateX(16%) scale(.84) skewY(-4deg); }
-}
-@supports (animation-timeline: view()) {
-  .dk-cf-sd { animation: dk-cf-flat linear both; animation-timeline: view(inline); }
-  :host-context(html[data-dk-try~="real3d"]) .dk-cf-sd { animation-name: dk-cf-tilt; }
-  .dk-cf-dim { animation: dk-cf-dim linear both; animation-timeline: view(inline); }
-}
-@media (prefers-reduced-motion: reduce) { .dk-cf-sd, .dk-cf-dim { animation: none !important; } }
-:host-context(html[data-dk-try~="real3d"]) .dk-cf-track { perspective: 900px; transform-style: preserve-3d; }
+/* 폰 바로가기(12-20 4차): 애니메이션 없이 CoverFlow가 2D 모양을 인라인으로 써 둔다. 옆으로 미는 동안([data-moving])만 카드·덮개를 겹으로 올린다.
+   (2차의 스크롤 연동 view 타임라인과 3차 2.5D는 카드마다 늘 겹을 만들고 위아래 스크롤에도 다시 살펴, 실기기에서 3D 끄기만 해도 나아졌다) */
+[data-moving] > .dk-cf-2d { will-change: transform; }
+[data-moving] .dk-cf-dim { will-change: opacity; }
+/* 가벼운 카드(12-20 시험, 화면 속도 재기 '카드 가볍게'): 카드마다 붙은 겹(빛자리 ::before/::after·isolation), 그림자, 위쪽 광택, 바로가기 어둡게 덮개를 뺀다.
+   모양(테두리·둥글기·바탕색)만 남긴다. 폰에서 카드가 무겁다는 측정이 나와 비교용으로 먼저 단다 */
+:host-context(html[data-dk-try~="lightcard"]) .dk-spot { isolation: auto; }
+:host-context(html[data-dk-try~="lightcard"]) .dk-spot::before, :host-context(html[data-dk-try~="lightcard"]) .dk-spot::after { display: none !important; }
+:host-context(html[data-dk-try~="lightcard"]) .dk-depth, :host-context(html[data-dk-try~="lightcard"]) .dk-glass, :host-context(html[data-dk-try~="lightcard"]) .dk-cover-lite, :host-context(html[data-dk-try~="lightcard"]) .shadow-card, :host-context(html[data-dk-try~="lightcard"]) .shadow-pop { box-shadow: none !important; background-image: none !important; }
+:host-context(html[data-dk-try~="lightcard"]) .dk-cf-dim { display: none !important; }
+:host-context(html[data-dk-try~="lightcard"]) [data-enter] { animation: none !important; }
 /* 원인 가려내기(12-20, 작업실 → 설정 '화면 속도 재기' 표의 단추): html[data-dk-off]에 적힌 효과만 끈다. 폰에서 무엇이 화면을 느리게 하는지 찾는 용도 */
-:host-context(html[data-dk-off~="3d"]) .dk-cf-sd, :host-context(html[data-dk-off~="3d"]) .dk-cf-dim, :host-context(html[data-dk-off~="3d"]) .dk-cover { animation: none !important; transform: none !important; }
+:host-context(html[data-dk-off~="3d"]) .dk-cf-dim { opacity: 0 !important; }
+:host-context(html[data-dk-off~="3d"]) .dk-cover { animation: none !important; transform: none !important; }
 :host-context(html[data-dk-off~="glow"]) .dk-glow-spin, :host-context(html[data-dk-off~="glow"]) .dk-beam-dot { display: none !important; }
 :host-context(html[data-dk-off~="ping"]) .dk-ping::after { display: none !important; }
 :host-context(html[data-dk-off~="shadow"]) .shadow-card, :host-context(html[data-dk-off~="shadow"]) .shadow-pop, :host-context(html[data-dk-off~="shadow"]) .dk-depth, :host-context(html[data-dk-off~="shadow"]) .dk-cover-lite, :host-context(html[data-dk-off~="shadow"]) [data-slot="switch"] { box-shadow: none !important; }
