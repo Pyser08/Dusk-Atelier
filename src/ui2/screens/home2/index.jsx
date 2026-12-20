@@ -1,6 +1,7 @@
 /** @jsxRuntime automatic */
 // 새 홈을 옛 틀(app.js)에 붙이는 다리. 팝업은 옛 창을 그대로 연다.
 import { mountKit } from "../../../../ui-kit/index.js";
+import { kitLook } from "../../../ui/theme.js";
 import { Home } from "./Home.jsx";
 import { homeData, setMemoryEverywhere, openWiki, openMemHome, hhmm, CACHE_HINT } from "../../../ui/homedata.js";
 import { openBugReport } from "../../../ui/screens/bugreport.js";
@@ -60,7 +61,7 @@ export function renderHome2(ctx) {
       openDice: (st, setOn) => openDiceDetail(ctx, st, { setOn, fail: () => {} }),
     },
   };
-  mountKit(host, <Home ctx={ctx} act={act} />, { theme: "dark", fill: true });
+  mountKit(host, <Home ctx={ctx} act={act} />, { ...kitLook(ctx.prefs?.ui?.theme, ctx.state?.mode), fill: true });   // 꾸미기의 라이트·다크와 포인트 색
   // 기능 찾기 칸(앱의 검색 칸)은 옛 화면 것이라 옛 CSS로 그려야 한다 → 그림자 안으로 옮기지 않고 host의 바깥(light) 자식으로 두고,
   // 새 홈 머리의 <slot name="find">에 끼워 보인다. 적기 시작하면 앱이 옛 홈의 '기능 찾기 결과' 화면으로 바꾸고, 지우면 새 홈으로 돌아온다.
   const find = document.createElement("div");

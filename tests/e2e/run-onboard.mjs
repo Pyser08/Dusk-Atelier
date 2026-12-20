@@ -36,10 +36,10 @@ const ui = (page) => page.evaluate(() => JSON.parse(__api.store["rbm:ui:v1"] ?? 
   ok("[기존 사용자] 1단계: 지금 화면 모드(고급)가 골라져 있다", (await page.locator(".rb-onb [aria-label='화면 모드'] [aria-pressed=true], .rb-onb [aria-label='화면 모드'] .is-active, .rb-onb [aria-label='화면 모드'] [aria-checked=true]").first().textContent()).includes("고급"));
   ok("[PC] 왼쪽 단계 목록 7개", (await page.locator(".rb-onb-steps li").count()) === 7);
   await page.locator("#rb-onb-next").click(); await page.waitForTimeout(500);
-  ok("[기존 사용자] 2단계: 지금 강조 색(청록)이 골라져 있다", (await page.locator(".rb-onb .rb-accpick[aria-pressed=true]").first().textContent()) === "청록");
-  ok("[PC] 2단계 오른쪽: 미리보기·밝기·그라데이션 방향", (await page.locator(".rb-onb-side .rb-onb-prev").count()) === 1 && (await page.locator(".rb-onb-side [aria-label='그라데이션 방향']").count()) === 1);
-  await page.locator(".rb-onb .rb-setpick", { hasText: "벚꽃" }).click(); await page.waitForTimeout(500);
-  ok("[2단계] 테마 묶음을 누르면 창이 바로 바뀌고 저장", (await ui(page)).theme?.set === "sakura" && (await page.evaluate(() => getComputedStyle(document.querySelector(".rb-win")).getPropertyValue("--rb-win").trim())) === "#fbf1f3");
+  ok("[기존 사용자] 2단계: 기본 글래스 화면을 쓰던 사람은 새 기본 포인트 색(노을 산호)이 골라져 있다", (await page.locator(".rb-onb .rb-points .rb-accpick[aria-pressed=true]").first().textContent()) === "노을 산호");
+  ok("[PC] 2단계 오른쪽: 미리보기", (await page.locator(".rb-onb-side .rb-onb-prev").count()) === 1);
+  await page.locator(".rb-onb .rb-points .rb-accpick", { hasText: "분홍" }).click(); await page.waitForTimeout(500);
+  ok("[2단계] 포인트 색을 누르면 바로 저장", (await ui(page)).theme?.point === "#f472b6");
   await page.locator("#rb-onb-next").click(); await page.waitForTimeout(700);
   ok("[3단계] 장기 기억 · 임베딩 기본 주소·모델이 채워져 있다", (await page.locator(".rb-onb input[aria-label='임베딩 API 주소']").inputValue()) === "https://api.voyageai.com/v1/embeddings" && (await page.locator(".rb-onb input[aria-label='임베딩 모델']").inputValue()) === "voyage-4-large");
   await page.locator("#rb-onb-next").click(); await page.waitForTimeout(600);

@@ -3,7 +3,7 @@
 import { h } from './dom.js';
 import { segmented, toggleRow } from './kit.js';
 import { ACCENT_GROUPS, DIRECTIONS, EDGES, FONTS, GRADIENTS, ICONWS, LINEHS, MODES, PATTERNS, ROUNDS, SHADOWS, THEME_SETS, WEIGHTS, GLASS_BACKS } from './themekit.js';
-import { PRESETS, applySet, randomSet } from './theme.js';
+import { POINTS, PRESETS, applySet, randomSet } from './theme.js';
 import { GLASS_THEMES, glassSwatch } from './glassthemes.js';
 
 // 글자 크기 빠른 선택(퍼센트). 세밀한 값은 고급의 '확대율' 막대로.
@@ -128,4 +128,34 @@ export function lookParts({ get, set: rawSet }) {
     modeNote.textContent = modeNotes[t.mode] ?? "";
   }
   return { glass, sets, accents, grads, dirSeg, modeSeg, modeNote, sizeSeg, shape, paint, field };
+}
+
+// 12-20 새 꾸미기(새 홈과 같은 모습): 밝기(라이트·다크) · 포인트 색 · 글자 크기만. 꾸미기 화면과 시작 안내가 같이 쓴다.
+// risuMode()는 지금 RisuAI 밝기 — 예전 저장값 '자동'·'시간 따라'인 사람에게 지금 보이는 쪽을 눌린 것으로 보여 준다.
+export function simpleParts({ get, set, risuMode = () => "dark" }) {
+  const modeNote = h("small", { class: "rb-muted" });
+  const modeSeg = segmented([["light", "라이트"], ["dark", "다크"]], "", (v) => set({ mode: v }), "밝기");
+  const ptBtns = POINTS.map(([id, name, c]) => h("button", { type: "button", class: "rb-accpick", dataset: { id, c }, "aria-label": `${name} 포인트 색`, onClick: () => set({ point: c }) }, h("i", { style: { background: c } }), name));
+  const custom = h("input", { type: "color", "aria-label": "포인트 색 직접 고르기", id: "rb-point-custom" });
+  const code = h("small");
+  custom.addEventListener("input", () => set({ point: custom.value }));
+  const points = h("div", { class: "rb-lfield" },
+    h("div", { class: "rb-points", role: "group", "aria-label": "포인트 색" }, ptBtns),
+    h("label", { class: "rb-color" }, custom, h("span", null, "직접 고르기"), code));
+  const sizeSeg = segmented(SIZE_CHOICES, "", (v) => set({ zoom: Number(v), size: sizeOf(Number(v)) }), "글자 크기");
+  const field = (title, ...kids) => h("div", { class: "rb-lfield" }, h("b", null, title), ...kids);
+  function paint() {
+    const t = get();
+    const fixed = t.mode === "light" || t.mode === "dark";
+    const shown = fixed ? t.mode : t.mode === "time" ? ((new Date().getHours() >= 7 && new Date().getHours() < 19) ? "light" : "dark") : risuMode();
+    modeSeg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", b.dataset.v === shown ? "true" : "false"));
+    modeNote.textContent = fixed ? "" : t.mode === "time" ? "지금은 시간에 따라 바뀌어요(낮엔 라이트, 밤엔 다크). 하나를 누르면 그쪽으로 정해져요." : "지금은 RisuAI 밝기를 따라가요. 하나를 누르면 그쪽으로 정해져요.";
+    modeNote.hidden = fixed;
+    const pt = String(t.point ?? "").toLowerCase();
+    ptBtns.forEach((b) => b.setAttribute("aria-pressed", b.dataset.c === pt ? "true" : "false"));
+    if (/^#[0-9a-f]{6}$/i.test(pt)) custom.value = pt;
+    code.textContent = POINTS.some((x) => x[2] === pt) ? "" : pt;
+    sizeSeg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", Math.abs(Number(b.dataset.v) - t.zoom) <= 2 ? "true" : "false"));
+  }
+  return { modeSeg, modeNote, points, sizeSeg, paint, field };
 }

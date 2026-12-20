@@ -171,6 +171,8 @@ html,body{margin:0;height:100%;background:transparent}
 .rb-accpicks{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .rb-accpick{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;padding:4px 2px;height:auto;min-height:44px;cursor:pointer;font-size:12px;color:var(--rb-sub);font-family:inherit;min-width:48px}
 .rb-accpick i{width:40px;height:40px;flex:none;border-radius:50%;display:block}
+.rb-points{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:10px 4px}
+.rb-points .rb-accpick{min-width:0}
 .rb-accpick[aria-pressed=true]{color:var(--rb-text);font-weight:700}
 .rb-accpick[aria-pressed=true] i{outline:3px solid var(--rb-text);outline-offset:2px}
 .rb-lfield{display:flex;flex-direction:column;gap:6px}.rb-lfield>b{font-size:14px}.rb-lfield>small{font-size:12.5px;color:var(--rb-sub);line-height:1.5;word-break:keep-all}

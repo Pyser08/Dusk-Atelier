@@ -11,7 +11,7 @@ import { installTooltips } from './tooltip.js';
 import { maybeShowWhatsNew, maybeShowAddonNotes, openChangelog, CHANGELOG } from './whatsnew.js';
 import { btn, iconBtn, moreNav, openMenu, toast, emptyState, confirmDialog } from './kit.js';
 import { CSS2, FONT_LINK } from './styles.js';
-import { normalizeTheme, resolveMode, themeVars } from './theme.js';
+import { effectiveTheme, normalizeTheme, resolveMode, themeVars } from './theme.js';
 import { GLASS_BACKS } from './themekit.js';
 import { glassThemeInput, glassExtraVars } from './glassthemes.js';
 import { createPrefs } from './prefs.js';
@@ -398,16 +398,17 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     const theme = prefs.ui?.theme;
     state.mode = resolveMode(theme ?? { mode: "auto" }, state.risuScheme);
     // 2.2.0 글래스 화면: 고른 글래스 테마의 바탕·강조로 토큰을 계산(밝은·어두운 모드 모두). 고대비에선 예전 모양
-    const th0 = normalizeTheme(theme);
+    // 12-20: 새 홈과 같은 라이트·다크 판 + 포인트 색 하나. 예전 글래스·묶음·모양 값은 저장만 남고 화면엔 안 쓴다(effectiveTheme)
+    const th0 = effectiveTheme(theme, state.mode);
     const glassOn = th0.skin === "glass" && th0.contrast !== "high";
-    const { vars, scheme } = themeVars(glassOn ? glassThemeInput(th0, state.mode) : theme, state.mode);
+    const { vars, scheme } = themeVars(glassOn ? glassThemeInput(th0, state.mode) : th0, state.mode);
     for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
     // 창 투명도: 창 바탕(--rb-win)만 비치게. 글래스 화면의 바탕(--rb-gbg)도 이 값을 따른다
-    { const a = normalizeTheme(theme).winAlpha ?? 0; if (a > 0 && vars["--rb-win"]) root.style.setProperty("--rb-win", `color-mix(in srgb, ${vars["--rb-win"]} ${100 - a}%, transparent)`); if (a > 0 && vars["--rb-backdrop"]) root.style.setProperty("--rb-backdrop", `color-mix(in srgb, ${vars["--rb-backdrop"]} ${100 - a}%, transparent)`); win.classList.toggle("rb-see", a > 0); }
+    { const a = th0.winAlpha ?? 0; if (a > 0 && vars["--rb-win"]) root.style.setProperty("--rb-win", `color-mix(in srgb, ${vars["--rb-win"]} ${100 - a}%, transparent)`); if (a > 0 && vars["--rb-backdrop"]) root.style.setProperty("--rb-backdrop", `color-mix(in srgb, ${vars["--rb-backdrop"]} ${100 - a}%, transparent)`); win.classList.toggle("rb-see", a > 0); }
     for (const [k, v] of Object.entries(glassExtraVars(glassOn ? th0 : { gtheme: "mine" }, scheme))) { if (v) root.style.setProperty(k, v); else root.style.removeProperty(k); }
     doc.documentElement.style.colorScheme = state.risuScheme;
     win.style.colorScheme = scheme;
-    const th = normalizeTheme(theme);
+    const th = th0;
     state.layout = th.layout;
     for (const c of [...win.classList]) if (c.startsWith("rb-lay-") || c.startsWith("rb-den-")) win.classList.remove(c);
     win.classList.add(`rb-lay-${th.layout}`, `rb-den-${th.density}`);

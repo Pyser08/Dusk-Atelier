@@ -73,8 +73,8 @@ export var TABS = [
   },
   {
     id: "look", label: "플러그인 꾸미기", icon: "palette", group: "more", section: "work", hideWhenExp: true,
-    desc: "색·밝기·글자 크기를 골라요. 바로 바뀌어요.",
-    card: "색·밝기·글자 크기를 골라요.",
+    desc: "라이트·다크와 포인트 색, 글자 크기를 골라요. 바로 바뀌어요.",
+    card: "밝기·포인트 색·글자 크기를 골라요.",
     help: ["누르면 바로 바뀌고 자동으로 저장돼요.", "‘고급 모드’에서 메뉴 위치·밀도·확대율을 더 바꿔요."]
   },
   {

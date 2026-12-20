@@ -17,14 +17,14 @@ function hoistProps() {
 }
 const shadowCss = css.replace(PROP_RE, "").replaceAll(":root", ":host");
 
-function Shell({ theme, fill, children }) {
+function Shell({ theme, vars, fill, children }) {
   const [portal, setPortal] = useState(null);
   return (
-    <div className={fill ? "dk-root dk-fill absolute inset-0 isolate" : "dk-root relative isolate min-h-full"} data-theme={theme}>
+    <div className={fill ? "dk-root dk-fill absolute inset-0 isolate" : "dk-root relative isolate min-h-full"} data-theme={theme} style={vars}>
       <div className="dk-top" aria-hidden="true" />
       <PortalCtx.Provider value={portal}>{portal ? children : null}</PortalCtx.Provider>
       <Toaster theme={theme} />
-      <div ref={setPortal} className="dk-root contents" data-theme={theme} />
+      <div ref={setPortal} className="dk-root contents" data-theme={theme} style={vars} />
     </div>
   );
 }
@@ -45,7 +45,8 @@ function hookEsc() {
 
 // fill: 화면 틀(host, position:relative)에 딱 맞게 깔고 스크롤은 화면 안에서 한다(새 홈: 꺼내는 판·손잡이가 창 안에 머물게).
 //   퍼센트 높이(min-h-full)에 기대지 않아 폰에서도 높이가 늘 잡힌다(12-20 폰 스크롤 안 됨).
-export function mountKit(host, node, { theme = "dark", fill = false } = {}) {
+// vars: 꾸미기에서 고른 포인트 색(--d-accent·--d-accent-ink·--d-accent-soft). 칸마다 inline으로 줘서 Shadow DOM 안에서만 먹는다.
+export function mountKit(host, node, { theme = "dark", vars, fill = false } = {}) {
   hoistProps(); hookEsc();
   host.dataset.duskKit = "";
   const sr = host.shadowRoot ?? host.attachShadow({ mode: "open" });
@@ -59,7 +60,7 @@ export function mountKit(host, node, { theme = "dark", fill = false } = {}) {
     sr.addEventListener("pointermove", (e) => { if (e.pointerType !== "mouse") return; const el = e.target.closest?.(".dk-spot"); if (!el) return; const r = el.getBoundingClientRect(); el.style.setProperty("--mx", `${e.clientX - r.left}px`); el.style.setProperty("--my", `${e.clientY - r.top}px`); }, { passive: true });
   }
   const root = createRoot(box);
-  root.render(<Shell theme={theme} fill={fill}>{node}</Shell>);
+  root.render(<Shell theme={theme} vars={vars} fill={fill}>{node}</Shell>);
   let done = false;
   const stop = () => { if (done) return; done = true; mo.disconnect(); queueMicrotask(() => root.unmount()); };
   const mo = new MutationObserver(() => { if (!host.isConnected) stop(); });

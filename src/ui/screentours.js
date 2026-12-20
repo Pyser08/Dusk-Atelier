@@ -83,7 +83,7 @@ export const SCREEN_TOURS = {
   ],
   settings: [
     st("sliders", "화면 모드", "‘간단’은 꼭 필요한 것만, ‘고급’은 세부 설정까지 보여요. 처음엔 간단을 권해요.", ".rb-scard .has-seg"),
-    st("palette", "꾸미기", "강조 색·밝기·글자 크기를 바꿔요. 누르면 바로 적용돼요.", ".rb-set-look"),
+    st("palette", "꾸미기", "밝기·포인트 색·글자 크기를 바꿔요. 누르면 바로 적용돼요.", ".rb-set-look"),
     st("download", "백업", "모듈·에셋·설정을 zip 한 파일로 저장해요. 큰 작업 전에 만들어 두면 안심이에요.", ".rb-set-fullbackup"),
     st("help", "처음 둘러보기", "앱 전체 안내를 다시 보고 싶을 때 눌러요.", ".rb-set-tour"),
   ],

@@ -5,8 +5,8 @@ import { h, replace } from './dom.js';
 import { runeWave, runeFace } from './mascot.js';
 import { btn, optionCards, segmented, switchEl, setSwitch, note } from './kit.js';
 import { icon } from './icons.js';
-import { normalizeTheme, themeVars, THEME_SETS, ACCENTS } from './theme.js';
-import { lookParts } from './lookparts.js';
+import { POINTS, effectiveTheme, simpleTheme, themeVars } from './theme.js';
+import { simpleParts } from './lookparts.js';
 import { TOUR_VER } from './tour.js';
 import { memoryGlobalOn } from '../engine/memoryswitch.js';
 import { LEVELS } from '../engine/trackpreset.js';
@@ -56,9 +56,9 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
     const wide = () => (ctx.win.ownerDocument.defaultView?.innerWidth ?? 1280) >= 1000;
 
     // ── 테마: 꾸미기 화면과 같은 저장 방식(즉시 적용, 잠깐 뒤 저장) ──
-    let theme = normalizeTheme(ctx.prefs.ui?.theme), tTimer = null;
+    let theme = simpleTheme(ctx.prefs.ui?.theme), tTimer = null;
     const setTheme = (patch) => {
-      theme = normalizeTheme({ ...theme, ...patch });
+      theme = simpleTheme({ ...theme, ...patch });
       ctx.prefs.ui.theme = theme;
       ctx.applyTheme?.();
       clearTimeout(tTimer);
@@ -69,7 +69,7 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
     let parts = null;
     const preview = h("div", { class: "rb-card bordered rb-look-prev rb-onb-prev", "aria-label": "미리보기" }, h("span", { class: "cap" }, "미리보기"), h("div", { class: "rb-bub o" }, "오늘 회의 자료는 준비됐어요."), h("div", { class: "rb-bub m" }, "고마워요, 바로 확인할게요."),
       h("div", { class: "rb-prev-sample" }, h("span", { class: "rb-prev-btn" }, "버튼"), h("span", { class: "rb-prev-chip" }, "칩"), h("span", { class: "rb-prev-sw", "aria-hidden": "true" })));
-    const paintPreview = () => { const r = themeVars(theme, ctx.state?.mode ?? "light"); for (const [k, v] of Object.entries(r.vars)) preview.style.setProperty(k, v); preview.classList.add("is-scoped"); };
+    const paintPreview = () => { const m = ctx.state?.mode ?? "light", r = themeVars(effectiveTheme(theme, m), m); for (const [k, v] of Object.entries(r.vars)) preview.style.setProperty(k, v); preview.classList.add("is-scoped"); };
 
     // ── 지금 값 읽기(이미 쓰던 사람은 지금 설정이 미리 골라진다) ──
     async function loadMem() {
@@ -160,7 +160,7 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
     async function stepBody(i) {
       if (i === 1) return addonStep();
       if (i === 2) {
-        const size = lookParts({ get: () => theme, set: setTheme });
+        const size = simpleParts({ get: () => theme, set: setTheme, risuMode: () => (ctx.state?.risuScheme === "light" ? "light" : "dark") });
         parts = size;
         return [
           sec("화면 모드", optionCards([{ value: "simple", label: "간단 (추천)", text: "꼭 필요한 것만 보여요. 처음이라면 이걸로." }, { value: "advanced", label: "고급", text: "세부 설정과 개발 도구까지 모두 보여요." }], ctx.prefs.uiMode, (v) => { s.saving = Promise.resolve(ctx.setUiMode?.(v)).catch(fail); }, "화면 모드")),
@@ -168,14 +168,11 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
         ];
       }
       if (i === 3) {
-        parts = lookParts({ get: () => theme, set: setTheme });
+        parts = simpleParts({ get: () => theme, set: setTheme, risuMode: () => (ctx.state?.risuScheme === "light" ? "light" : "dark") });
         paintPreview();
-        const more = h("details", { class: "rb-morefold rb-onb-more" }, h("summary", null, "모양·글꼴 더 고르기", h("small", { class: "rb-muted" }, " 모서리·그림자·글꼴·바탕 무늬")), parts.shape({ full: false }));
-        const dice = h("div", { class: "rb-onb-sethead" }, h("span", { class: "h" }, "테마 묶음 · 바탕과 강조 색을 한 번에"));
-        const center = [sec(null, dice, parts.sets), sec("강조 색 · 테마 묶음 위에 덧씌워요", parts.accents), sec("그라데이션", parts.grads)];
-        // PC: 미리보기 아래에 밝기 → 그라데이션 방향 → 모양·글꼴 더 고르기(목업 6)
-        const side = [preview, sec("밝기", parts.modeSeg, parts.modeNote), sec("그라데이션 방향", parts.dirSeg), more];
-        return wide() ? { center, side } : [preview, ...center, sec("밝기", parts.modeSeg, parts.modeNote), more];
+        // 12-20: 새 홈과 같은 모습 — 밝기(라이트·다크)와 포인트 색만 고른다
+        const center = [sec("밝기", parts.modeSeg, parts.modeNote), sec("포인트 색 · 주요 버튼과 고른 것에만 써요", parts.points)];
+        return wide() ? { center, side: [preview] } : [preview, ...center];
       }
       if (i === 4) {
         if (!M) return [note("info", "기억 기능이 아직 준비되지 않았어요. 이 단계는 건너뛰어요.")];
@@ -254,7 +251,7 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
       null,
       ["1단계 · 기능", "쓸 기능을 골라요", "켜는 기능은 바로 받아서 켜요(인터넷 필요). 나중에 홈 → 애드온에서 언제든 바꿀 수 있어요."],
       ["2단계 · 화면", "화면을 골라요", "언제든 설정에서 바꿀 수 있어요."],
-      ["3단계 · 꾸미기", "분위기를 골라요", "누르면 이 화면이 바로 바뀌어요. ‘플러그인 꾸미기’와 같은 선택지예요."],
+      ["3단계 · 꾸미기", "밝기와 포인트 색을 골라요", "누르면 이 화면이 바로 바뀌어요. 나중에 ‘플러그인 꾸미기’에서 바꿀 수 있어요."],
       ["4단계 · 장기 기억", "장기 기억을 켤까요?", "AI 응답마다 인물의 상태와 있었던 일을 기억해서, 다음 대화에 알맞게 넣어 줘요."],
       ["5단계 · 이야기 도우미", "이야기를 어떻게 이어 갈까요", "모두 나중에 홈에서 켜고 끌 수 있어요."],
       ["6단계 · 가져오기", "이미 쓰던 게 있나요?", "이 기기에서 찾은 것만 보여요."],
@@ -262,8 +259,8 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
     ];
     async function summary() {
       const m = s.mem ?? (M ? await loadMem().catch(() => null) : null), st = s.story ?? await loadStory(), f = s.found ?? await loadFound();
-      const setName = THEME_SETS.find((x) => x.id === theme.set)?.name ?? ACCENTS.find((x) => x.id === theme.preset)?.name ?? "직접 고른 색";
-      const modeName = { auto: "자동", light: "밝게", dark: "어둡게", time: "시간 따라" }[theme.mode];
+      const setName = POINTS.find((x) => x[2] === theme.point)?.[1] ?? "직접 고른 색";
+      const modeName = { auto: "RisuAI 따라", light: "라이트", dark: "다크", time: "시간 따라" }[theme.mode];
       const sizeName = theme.zoom >= 125 ? "아주 크게" : theme.zoom >= 105 ? "크게" : theme.zoom <= 92 ? "작게" : "보통";
       const story = [st.fair && "공정한 전개", st.dice && "유저 편향 없애기", st.time && "이야기 시간", st.img && "태그 교정"].filter(Boolean);
       const imp = [f.hypa && "HypaPlus", f.cocoa && `스킬 ${f.cocoa.library.sets.length}`].filter(Boolean);
@@ -272,7 +269,7 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
         sec(null,
           row("기능", await addonSummary(), 1),
           row("화면", `${ctx.prefs.uiMode === "advanced" ? "고급" : "간단"} · 글자 ${sizeName}`, 2),
-          row("분위기", `${setName} · 밝기 ${modeName}`, 3),
+          row("꾸미기", `${modeName} · 포인트 색 ${setName}`, 3),
           m ? row("장기 기억", m.on ? `켜짐 · ${m.kind === "api" ? "내 API" : "리스 보조 모델"} · ${LEVELS.find((l) => l.id === m.level)?.label ?? "기본"} · 임베딩 ${m.emb.on ? "켜짐" : "꺼짐"}` : "꺼짐", 4) : null,
           row("이야기", story.length ? story.join(" · ") : "모두 꺼짐", 5),
           row("가져오기", imp.length ? imp.join(" · ") : "찾은 것 없음", 6)),
