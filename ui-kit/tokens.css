@@ -291,3 +291,6 @@
   background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, white 30%, transparent) 50%, transparent 70%); animation: dk-glint 1500ms var(--ease-out) 450ms both; }
 @keyframes dk-glint { to { translate: 130% 0; } }
 @media (prefers-reduced-motion: reduce) { .dk-glint::after { animation: none; opacity: 0; } .dk-root [class*="dk-pop-in"], .dk-root [class*="dk-draw"], .dk-root [class*="dk-fade-in"] { animation: none !important; } }
+/* 12-20 위키 시안 5 관계 탭: 호감 사다리 칸이 아래에서 차오른다 */
+@keyframes dk-grow-y { from { scale: 1 0; } }
+@media (prefers-reduced-motion: reduce) { .dk-root [class*="dk-grow-y"] { animation: none !important; } }
