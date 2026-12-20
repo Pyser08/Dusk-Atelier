@@ -40,19 +40,22 @@ export function createCRail({ getCtx, go, prefs, state, onOpen }) {
     mk("section:manage", SEC_ICON.manage, SECTION_NAMES.manage, () => toggle("manage")),
     mk("section:work", SEC_ICON.work, SECTION_NAMES.work, () => toggle("work")));
 
-  // 가운데 판
+  // 가운데 판(12-20 2차 다듬기, 사용자 '안 이쁘게 뜬다'): 긴 흰 줄 목록 → 아이콘 격자. 이름은 짧게, 설명은 찾기 결과 줄에서만.
+  //   아이콘은 포인트 색 옅은 바탕, 지금 화면은 포인트 색으로 채움. 개발자용 화면은 맨 아래 '개발자' 묶음으로.
+  //   찾기 칸은 찾기 판에만(묶음 판엔 없음 — 아래 둥근 찾기 단추와 두 번 겹치지 않게). 판 높이는 내용만큼.
   const title = h("b", { class: "rb-cpanel-title", id: "rb-cpanel-title" });
-  const list = h("div", { class: "rb-cpanel-list", role: "listbox", id: "rb-cpanel-list", "aria-labelledby": "rb-cpanel-title" });
+  const count = h("small", { class: "rb-cpanel-n" });
+  const body = h("div", { class: "rb-cpanel-body", id: "rb-cpanel-list", role: "listbox", "aria-labelledby": "rb-cpanel-title" });
   const input = h("input", { type: "search", class: "rb-cpanel-input", id: "rb-cpanel-find", placeholder: "화면이나 설정 찾기 (예: 로어북, 테마)", autocomplete: "off",
     role: "combobox", "aria-expanded": "true", "aria-controls": "rb-cpanel-list", "aria-autocomplete": "list" });
-  const find = h("label", { class: "rb-cpanel-find" }, icon("search", 16), input);
-  const card = h("div", { class: "rb-cpanel-card", role: "dialog", "aria-modal": "true", "aria-labelledby": "rb-cpanel-title" },
-    h("div", { class: "rb-cpanel-head" }, title,
+  const find = h("label", { class: "rb-cpanel-find" }, icon("search", 17), input);
+  const card = h("div", { class: "rb-cpanel-card", role: "dialog", "aria-modal": "true", "aria-labelledby": "rb-cpanel-title", tabindex: "-1" },
+    h("div", { class: "rb-cpanel-head" }, h("span", { class: "rb-cpanel-mk", "aria-hidden": "true" }), title, count,
       h("button", { type: "button", class: "rb-cpanel-x", "aria-label": "닫기", onClick: () => close() }, icon("x", 18))),
-    list, find);
+    find, body);
   const panel = h("div", { class: "rb-cpanel", hidden: true }, h("div", { class: "rb-cpanel-back", onClick: () => close() }), card);
 
-  let mode = null, items = [], act = 0, setIdx = null;
+  let mode = null, items = [], act = -1, setIdx = null;
   const settingIndex = () => {
     if (setIdx) return setIdx;
     let cx = [];
@@ -61,35 +64,44 @@ export function createCRail({ getCtx, go, prefs, state, onOpen }) {
     setIdx = [...DEFS, ...cx].filter((d) => d.title).map((d) => ({ kind: "set", id: d.id, title: d.title, desc: d.desc ?? "", where: `설정 · ${gname[d.group] ?? ""}${d.sub ? ` · ${d.sub}` : ""}` }));
     return setIdx;
   };
-  const tile = (it, i) => {
+  const tabItem = (t) => ({ kind: "tab", id: t.id, title: t.label, desc: t.desc ?? "", icon: t.icon, dev: !!t.dev, where: t.section ? SECTION_NAMES[t.section] : "" });
+  // 격자 칸(묶음·찾기 첫 화면) / 줄(찾기 결과)
+  const cell = (it, i, row) => {
     const cur = it.kind === "tab" && it.id === state.tab;
-    const el = h("button", { type: "button", role: "option", id: `rb-cp-${i}`, class: "rb-cp-item", "aria-selected": i === act ? "true" : "false", "aria-current": cur ? "page" : null,
-      dataset: { kind: it.kind, id: it.id }, onClick: () => pick(it), onMouseenter: () => { act = i; paintAct(); } },
-      h("span", { class: "ci", "aria-hidden": "true" }, icon(it.icon ?? (it.kind === "set" ? "sliders" : "grid"), 18)),
-      h("span", { class: "tx" }, h("b", null, it.title), it.desc ? h("small", null, it.desc) : null),
-      it.where ? h("span", { class: "wh" }, it.where) : null);
-    return el;
+    return h("button", { type: "button", role: "option", id: `rb-cp-${i}`, class: row ? "rb-cp-row" : "rb-cp-tile", "aria-selected": i === act ? "true" : "false", "aria-current": cur ? "page" : null,
+      title: row ? null : it.desc || null, dataset: { kind: it.kind, id: it.id }, onClick: () => pick(it), onMouseenter: () => { act = i; paintAct(); } },
+      h("span", { class: "ci", "aria-hidden": "true" }, icon(it.icon ?? (it.kind === "set" ? "sliders" : "grid"), row ? 18 : 22)),
+      row ? h("span", { class: "tx" }, h("b", null, it.title), h("small", null, it.where || it.desc)) : h("span", { class: "lb" }, it.title));
   };
-  const paintAct = () => { list.querySelectorAll(".rb-cp-item").forEach((el, i) => el.setAttribute("aria-selected", i === act ? "true" : "false")); input.setAttribute("aria-activedescendant", items[act] ? `rb-cp-${act}` : ""); };
-  const tabItem = (t) => ({ kind: "tab", id: t.id, title: t.label, desc: t.desc ?? "", icon: t.icon, where: t.section ? SECTION_NAMES[t.section] : "" });
+  const paintAct = () => { body.querySelectorAll("[role=option]").forEach((el, i) => el.setAttribute("aria-selected", i === act ? "true" : "false")); input.setAttribute("aria-activedescendant", act >= 0 && items[act] ? `rb-cp-${act}` : ""); };
   function fill() {
     const q = norm(input.value);
+    let groups;   // [{ head, items, row, dev }]
     if (q) {
       const tabs = TABS.filter((t) => shown(t) && t.id !== "settings").filter((t) => norm(`${t.label}${t.desc ?? ""}${(t.help ?? []).join("")}`).includes(q)).map(tabItem);
       const sets = settingIndex().filter((s) => norm(`${s.title}${s.desc}`).includes(q));
-      items = [...tabs.slice(0, 6), ...sets.slice(0, 10)];
+      groups = [{ head: tabs.length ? "화면" : "", items: tabs.slice(0, 6), row: true }, { head: sets.length ? "설정" : "", items: sets.slice(0, 10), row: true }];
       title.textContent = "찾기";
     } else if (mode === "find") {
-      items = [tabItem(TABS.find((t) => t.id === "home")), ...SECTION_IDS.flatMap((s) => tabsOf(s).map(tabItem)), tabItem(TABS.find((t) => t.id === "settings2"))].filter(Boolean);
+      const top = ["home", "settings2"].map((id) => TABS.find((t) => t.id === id)).filter(Boolean).map(tabItem);
+      groups = [{ head: "", items: top }, ...SECTION_IDS.map((sec) => ({ head: SECTION_NAMES[sec], items: tabsOf(sec).filter((t) => !t.dev).map(tabItem) }))];
       title.textContent = "어디로 갈까요?";
     } else {
-      items = tabsOf(mode).map((t) => ({ ...tabItem(t), where: "" }));
-      if (mode === "work") items.push({ ...tabItem(TABS.find((t) => t.id === "settings2")), where: "" });
+      const all = tabsOf(mode).map(tabItem);
+      if (mode === "work") all.push(tabItem(TABS.find((t) => t.id === "settings2")));
+      groups = [{ head: "", items: all.filter((x) => !x.dev) }, { head: "개발자", items: all.filter((x) => x.dev), dev: true }];
       title.textContent = SECTION_NAMES[mode] ?? "";
     }
-    if (act >= items.length) act = 0;
-    list.replaceChildren(...(items.length ? items.map(tile) : [h("p", { class: "rb-cp-empty" }, "맞는 화면이나 설정이 없어요. 다른 말로 찾아 보세요.")]));
-    panel.dataset.mode = q ? "find" : mode;
+    groups = groups.filter((g) => g.items.length);
+    items = groups.flatMap((g) => g.items);
+    count.textContent = q ? `${items.length}개` : "";
+    if (act >= items.length) act = items.length ? 0 : -1;
+    let i = 0;
+    body.replaceChildren(...(items.length ? groups.map((g) => h("div", { class: `rb-cp-group${g.dev ? " dev" : ""}`, role: "group", "aria-label": g.head || title.textContent },
+      g.head ? h("p", { class: "rb-cp-gh" }, g.head) : null,
+      h("div", { class: g.row ? "rb-cp-rows" : "rb-cp-grid" }, ...g.items.map((it) => cell(it, i++, g.row))))) : [h("p", { class: "rb-cp-empty" }, "맞는 화면이나 설정이 없어요. 다른 말로 찾아 보세요.")]));
+    panel.dataset.mode = q || mode === "find" ? "find" : mode;
+    find.hidden = mode !== "find";
     paintAct();
   }
   function pick(it) {
@@ -98,26 +110,28 @@ export function createCRail({ getCtx, go, prefs, state, onOpen }) {
     if (it.kind === "set") { state.set2Pick = it.id; go("settings2"); return; }
     go(it.id);
   }
-  input.addEventListener("input", () => { act = 0; fill(); });
+  const move = (d) => { if (!items.length) return; act = act < 0 ? 0 : Math.max(0, Math.min(items.length - 1, act + d)); paintAct(); body.querySelector(`#rb-cp-${act}`)?.scrollIntoView({ block: "nearest" }); };
+  input.addEventListener("input", () => { act = input.value.trim() ? 0 : -1; fill(); });
   input.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowDown") { e.preventDefault(); act = Math.min(items.length - 1, act + 1); paintAct(); list.querySelector(`#rb-cp-${act}`)?.scrollIntoView({ block: "nearest" }); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); act = Math.max(0, act - 1); paintAct(); list.querySelector(`#rb-cp-${act}`)?.scrollIntoView({ block: "nearest" }); }
-    else if (e.key === "Enter") { e.preventDefault(); pick(items[act]); }
+    if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
+    else if (e.key === "Enter") { e.preventDefault(); pick(items[Math.max(0, act)]); }
   });
   // Esc: 문서 잡기 단계에서 받는다(다른 창의 잡기 단계 Esc 처리가 먼저 전파를 끊어도 같은 문서 단계라 우리 것도 돈다). 판이 열렸을 때만 걸어 둔다
   const onEsc = (e) => { if (e.key !== "Escape" || panel.hidden) return; e.preventDefault(); e.stopPropagation(); close(); };
 
   let opener = null;
   function open(m) {
-    mode = m; input.value = ""; act = 0; setIdx = null;
+    mode = m; input.value = ""; act = -1; setIdx = null;
     opener = card.ownerDocument.activeElement;
     fill();
     panel.hidden = false;
     card.ownerDocument.addEventListener("keydown", onEsc, true);
     paint();
     onOpen?.();
-    // 찾기는 칸에 바로 커서. 묶음 판은 첫 줄에(폰 키보드가 저절로 올라오지 않게)
-    setTimeout(() => (m === "find" ? input : list.querySelector(".rb-cp-item"))?.focus?.({ preventScroll: true }), 30);
+    body.scrollTop = 0;
+    // 찾기는 칸에 바로 커서. 묶음 판은 판 자체에(첫 칸에 주면 폰에서 회색으로 골라진 듯 보이고 스크롤이 움직였다)
+    setTimeout(() => (m === "find" ? input : card)?.focus?.({ preventScroll: true }), 30);
   }
   function close() {
     if (panel.hidden) return;

@@ -295,7 +295,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
   const phDesc = h("div", { class: "rb-ph-desc" });
   const helpBtn = iconBtn("help", "이 화면 설명", { boxed: true, id: "rb-help-btn", onClick: () => toggleHelp() });
   // 목록 검색이 있는 탭에서도 기능 찾기는 ? 옆 단추로(누르면 홈의 기능 찾기 칸)
-  const findBtn = iconBtn("sparkle", "기능 찾기", { boxed: true, id: "rb-find-btn", onClick: () => { go("home"); setTimeout(() => searchInput.focus(), 0); } });
+  const findBtn = iconBtn("sparkle", "기능 찾기", { boxed: true, id: "rb-find-btn", onClick: () => crail.open("find") });   // 12-20: 메뉴의 찾기 판
   // 검색 칸 하나를 홈(가운데 '기능 찾기')과 다른 탭(오른쪽 위 ? 옆)이 함께 쓴다 — 옮겨 붙일 때 입력 중이면 포커스·커서 유지
   const searchLabel = h("label", { class: "rb-search" }, icon("search", 16), searchInput, h("span", { class: "rb-kbd", "aria-hidden": "true" }, "/"));
   const phTools = h("div", { class: "rb-ph-tools" }, searchLabel, findBtn, helpBtn);
@@ -394,7 +394,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     }
     if (e.key === "/" && doc.activeElement?.tagName !== "INPUT" && doc.activeElement?.tagName !== "TEXTAREA") {
       e.preventDefault();
-      if (state.layout !== "top") crail.open("find"); else searchInput.focus();
+      if (state.findMode) crail.open("find"); else searchInput.focus();   // 목록 화면은 그 목록 검색, 나머지는 찾기 판
     }
   });
   function applyTheme() {

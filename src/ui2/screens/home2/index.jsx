@@ -62,10 +62,5 @@ export function renderHome2(ctx) {
     },
   };
   mountKit(host, <Home ctx={ctx} act={act} />, { ...kitLook(ctx.prefs?.ui?.theme, ctx.state?.mode), fill: true });   // 꾸미기의 라이트·다크와 포인트 색
-  // 기능 찾기 칸(앱의 검색 칸)은 옛 화면 것이라 옛 CSS로 그려야 한다 → 그림자 안으로 옮기지 않고 host의 바깥(light) 자식으로 두고,
-  // 새 홈 머리의 <slot name="find">에 끼워 보인다. 적기 시작하면 앱이 옛 홈의 '기능 찾기 결과' 화면으로 바꾸고, 지우면 새 홈으로 돌아온다.
-  const find = document.createElement("div");
-  find.className = "rb-hfind"; find.id = "rb-home-find"; find.slot = "find";
-  host.append(find);
-  ctx.mountSearch?.(find);
+  // 12-20: 머리의 기능 찾기 칸은 뺐다(사용자: 메뉴의 찾기와 같은 일). 찾기는 아이콘 줄·아래 탭의 찾기 판(crail.js)
 }

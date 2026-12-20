@@ -9,7 +9,7 @@ const st = (icon, title, text, ...target) => ({ icon, title, text, target });
 export const SCREEN_TOURS = {
   home: [
     st("brain", "지금 상태", "지금 열린 채팅의 장기 기억 상태예요. 켜져 있는지, 기록이 쌓이고 있는지 보여 줘요.", "#rb-home-status", ".rb-hstats"),
-    st("search", "기능 찾기", "하고 싶은 일을 적으면 그 기능이 있는 곳을 찾아 줘요. 다른 화면에서는 오른쪽 위 ? 옆에 있어요. 키보드에서는 / 를 눌러도 돼요.", "#rb-home-find"),
+    st("search", "찾기", "하고 싶은 일이나 설정 이름을 적으면 그 화면·설정으로 바로 데려다줘요. PC는 왼쪽 아이콘 줄, 폰은 아래 가운데 둥근 단추예요. 키보드에서는 / 를 눌러도 돼요.", ".rb-crail-btn[data-key=find]"),
     st("upload", "바로가기", "하고 싶은 일을 골라요. 옆으로 밀어 넘기고 가운데 카드를 누르면 열려요. ‘가져오기’는 봇·모듈 파일을 불러오고, 기억·관리·작업실은 기능을 모아 둔 곳이에요.", "[data-w=sc]", ".rb-hw[data-w=imp]", ".rb-hw[data-w=mem]"),
     st("history", "최근 기록", "최근에 쌓인 인물 기록이에요. 누가 무엇을 했는지 한눈에 볼 수 있어요.", "[data-w=rec]", ".rb-hrecent"),
     st("sliders", "빠른 설정·애드온·캐시", "자주 바꾸는 설정과 애드온, 캐시·PDF는 이 판에 모아 뒀어요. PC는 오른쪽 가장자리 손잡이나 위 버튼, 폰은 아래 손잡이를 누르거나 끌어요.", "#rb-home-panel", "#rb-home-pull"),

@@ -97,7 +97,6 @@ export function Home({ ctx, act }) {
           </Button>
           </div>
         </div>
-        <slot name="find" />
         <Card role="button" tabIndex={0} aria-label="장기 기억 상태" id="rb-home-status" onClick={(e) => { if (!e.target.closest("button,[role=switch]")) ctx.go("memory"); }}
           onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button,[role=switch]")) { e.preventDefault(); ctx.go("memory"); } }}
           className="dk-spot flex cursor-pointer flex-wrap items-center gap-3 p-4 hover:border-faint/40">
