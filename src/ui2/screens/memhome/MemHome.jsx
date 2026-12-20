@@ -678,13 +678,15 @@ const AX5 = [
   ["경계심", "쉽게 믿음", "벽이 높음", 52, 1], ["충동성", "신중", "확 저지름", 66, 1], ["관계 지속성", "쉽게 놓음", "끝까지 붙듦", 86, 1], ["자신감", "‘날 싫어하나’", "‘날 좋아하네’", 38, 1], ["눈치", "끝까지 모름", "금방 알아챔", null, 1]];
 const ME5 = [70, 80, 40, 44, 82, 40, 60, 88, 50, null];   // '나 앞에서' 겹쳐 보기 예시 값
 const pole5 = ([, lo, hi, v]) => v == null ? "아직 몰라요" : v >= 70 ? hi : v <= 30 ? lo : v >= 60 ? `약간 ${hi}` : v <= 40 ? `약간 ${lo}` : "보통";
-const GC5 = ["var(--d-accent)", "hsl(192 70% 46%)"];   // 묶음 색: 관계·표현 / 마음·태도
+const GC5 = ["var(--d-accent)", "color-mix(in srgb, var(--d-text) 58%, var(--d-surface))"];   // 묶음 색: 관계·표현 / 마음·태도
 const SLOTS5 = ["머리", "얼굴", "겉옷", "상의", "속옷(위)", "하의", "속옷(아래)", "다리", "신발"];
 const RACES5 = "인간,하이엘프,다크엘프,우드엘프,엘프,하프엘프,드워프,하플링,노움,거인,하프거인,오우거,고양이 수인,개 수인,늑대 수인,여우 수인,토끼 수인,너구리 수인,곰 수인,사자 수인,호랑이 수인,표범 수인,소 수인,양 수인,염소 수인,사슴 수인,말 수인,쥐 수인,다람쥐 수인,햄스터 수인,새 수인,판다 수인,수달 수인,박쥐 수인,하이에나 수인,족제비 수인,펭귄 수인,하피,리자드맨,라미아,나가,인어,세이렌,상어 수인,스킬라,벌 수인,나비 수인,아라크네,개미 수인,사마귀 수인,켄타우로스,용족,봉황,유니콘,천사,타락천사,발키리,신,반신,불의 정령,물의 정령,바람의 정령,땅의 정령,픽시,드라이어드,님프,서큐버스,인큐버스,악마,흡혈귀,담피르,늑대인간,언데드,오크,고블린,홉고블린,트롤,오니,구미호,설녀,갓파,텐구,네코마타,이무기,선인,안드로이드,사이보그,골렘,호문쿨루스,슬라임,알라우네,유령".split(",");
 const TOC5 = [["id", "신상", 212, IdCard], ["core", "기본 성격", 268, UserRound], ["axes", "성향", null, SlidersHorizontal], ["nums", "수치", 32, Gauge], ["cond", "상태이상", 350, Thermometer], ["outfit", "옷차림·액세서리", 176, Shirt], ["race", "종족", 142, Dna]];
 const TOCS5 = { base: TOC5 };
-const tint5 = (h, a = 0.15) => h == null ? `color-mix(in srgb, var(--d-accent) ${a * 100}%, transparent)` : `hsl(${h} 80% 60% / ${a})`;
-const ink5 = (h) => h == null ? "var(--d-accent)" : `hsl(${h} 62% 50%)`;
+// 12-20 메인 홈과 같은 결: 묶음마다 다른 색을 쓰지 않고 회색 바탕 + 포인트 색 하나(hue 인자는 자리만 남김)
+const tint5 = (h, a = 0.15) => `color-mix(in srgb, var(--d-text) ${Math.round(a * 40)}%, transparent)`;
+const ink5 = () => "var(--d-accent)";
+const SLATE5 = "color-mix(in srgb, var(--d-text) 58%, var(--d-surface))";
 
 const Ed5 = createContext(false);   // 편집 켜짐: 칸마다 고치기·추가 단추가 보인다(보기 상태엔 정보만)
 const EdOnly = ({ children }) => { const e = useContext(Ed5); return e ? children : null; };
@@ -698,12 +700,12 @@ const Note5 = ({ children }) => <p className="flex items-start gap-1.5 text-xs l
 function Sec5({ id, i = 0, right, children }) {
   const [, title, hue, Ic] = Object.values(TOCS5).flat().find((t) => t[0] === id), kids = [].concat(children);
   return (
-    <Card id={`wk5-${id}`} className="@container dk-spot relative isolate scroll-mt-20 overflow-hidden rounded-[22px] p-4 animate-[dk-rise_480ms_var(--ease-out)_both] @xl:p-5" style={{ animationDelay: `${80 + i * 70}ms` }}>
-      <span aria-hidden="true" className="pointer-events-none absolute -top-24 -right-20 -z-10 size-64 rounded-full" style={{ background: `radial-gradient(closest-side, ${tint5(hue, 0.18)}, transparent)` }} />
+    <Card id={`wk5-${id}`} className="@container dk-spot relative isolate scroll-mt-20 overflow-hidden rounded-[24px] p-4 animate-[dk-rise_480ms_var(--ease-out)_both] @xl:p-5" style={{ animationDelay: `${80 + i * 70}ms` }}>
+      <span aria-hidden="true" className="pointer-events-none absolute -right-5 -bottom-7 -z-10 text-[color-mix(in_srgb,var(--d-text)_5%,transparent)] [&_svg]:size-36 [&_svg]:stroke-[1.1]"><Ic /></span>
       <header className="mb-4 flex flex-wrap items-start gap-x-3 gap-y-2">
-        <span className="dk-ico grid size-10 shrink-0 place-items-center rounded-[13px] [&_svg]:size-5" style={{ background: tint5(hue), color: ink5(hue) }}><Ic /></span>
-        <div className={cn("min-w-0 flex-1 basis-32", right && "@max-md:basis-[calc(100%-52px)]")}><h3 className="text-[17px] leading-tight font-bold tracking-[-0.02em]">{title}</h3>{kids[0]}</div>
-        {right ? <div className="flex flex-wrap gap-1.5 @max-md:pl-[52px]">{right}</div> : null}
+        <span className="dk-ico grid size-11 shrink-0 place-items-center rounded-[14px] bg-raised text-sub ring-1 ring-inset ring-line [&_svg]:size-5"><Ic /></span>
+        <div className={cn("min-w-0 flex-1 basis-32", right && "@max-md:basis-[calc(100%-56px)]")}><h3 className="text-[17px] leading-tight font-bold tracking-[-0.02em]">{title}</h3>{kids[0]}</div>
+        {right ? <div className="flex flex-wrap gap-1.5 @max-md:pl-[56px]">{right}</div> : null}
       </header>
       {kids.slice(1)}
     </Card>);
@@ -721,7 +723,7 @@ function Radar5({ me }) {
       <polygon points={AX5.map((_, i) => pt(i, 1).join(",")).join(" ")} fill="url(#wk5-rg)" />
       {[0.25, 0.5, 0.75, 1].map((r) => <polygon key={r} points={AX5.map((_, i) => pt(i, r).join(",")).join(" ")} fill="none" stroke="var(--d-line)" strokeWidth={r === 1 ? 1.2 : 1} strokeDasharray={r === 0.5 ? "4 4" : undefined} />)}
       {AX5.map((a, i) => { const [x, y] = pt(i, 1); return <line key={i} x1={c} y1={c} x2={x} y2={y} stroke="var(--d-line)" />; })}
-      {me ? <polygon points={poly(ME5)} fill="color-mix(in srgb, hsl(330 80% 60%) 14%, transparent)" stroke="hsl(330 75% 58%)" strokeWidth="1.6" strokeDasharray="5 4" strokeLinejoin="round" className="animate-[dk-radar_600ms_var(--ease-pop)_both]" style={{ transformOrigin: `${c}px ${c}px`, transformBox: "view-box" }} /> : null}
+      {me ? <polygon points={poly(ME5)} fill="color-mix(in srgb, var(--d-text) 7%, transparent)" stroke="var(--d-text)" strokeWidth="1.6" strokeDasharray="5 4" strokeLinejoin="round" className="animate-[dk-radar_600ms_var(--ease-pop)_both]" style={{ transformOrigin: `${c}px ${c}px`, transformBox: "view-box" }} /> : null}
       <g className="animate-[dk-radar_850ms_var(--ease-pop)_both]" style={{ transformOrigin: `${c}px ${c}px`, transformBox: "view-box", animationDelay: "200ms" }}>
         <polygon points={poly(AX5.map((a) => a[3]))} fill="color-mix(in srgb, var(--d-accent) 24%, transparent)" stroke="var(--d-accent)" strokeWidth="2.2" strokeLinejoin="round" />
       </g>
@@ -768,7 +770,7 @@ function Ring5({ v, max, size = 84, hue }) {
     <span className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }}>
       <svg viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 -rotate-90"><circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--d-line)" strokeWidth={size > 70 ? 7 : 6} strokeDasharray={v == null ? "3 4" : undefined} />
         {v != null ? <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={`url(#${gid})`} strokeWidth={size > 70 ? 7 : 6} strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - f)} className="animate-[dk-draw_1100ms_var(--ease-out)_both]" style={{ "--len": C, animationDelay: "350ms" }} /> : null}
-        <defs><linearGradient id={gid}><stop offset="0" stopColor={hue == null ? "hsl(32 90% 58%)" : `hsl(${hue} 85% 68%)`} /><stop offset="1" stopColor={hue == null ? "var(--d-accent)" : `hsl(${hue} 70% 50%)`} /></linearGradient></defs></svg>
+        <defs><linearGradient id={gid}><stop offset="0" stopColor="color-mix(in srgb, var(--d-accent) 55%, var(--d-surface))" /><stop offset="1" stopColor="var(--d-accent)" /></linearGradient></defs></svg>
       <span className="relative flex flex-col items-center leading-none">{v == null ? <b className="text-lg text-faint">—</b> : <NumberTicker value={v} className={cn("font-extrabold tracking-[-0.04em]", size > 70 ? "text-xl" : "text-lg")} />}<small className="mt-0.5 text-[10px] text-faint">/{max}</small></span>
     </span>);
 }
@@ -803,7 +805,7 @@ function WikiPage5({ M, back }) {
     <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => { setTab(id); setToc(false); }}
       className={cn("dk-press flex min-h-10 flex-1 shrink-0 items-center justify-center gap-1.5 rounded-xl px-1 text-sm font-semibold whitespace-nowrap transition-colors [&_svg]:size-4 @max-2xl:[&_svg]:hidden @2xl:px-3", tab === id ? "bg-[var(--d-surface)] text-accent shadow-card" : "text-faint hover:text-sub")}><Ic />{label}</button>));
   const tocList = <nav aria-label="이 탭 목차" className="grid grid-cols-2 gap-1 rounded-2xl bg-[var(--d-surface)] p-1.5 shadow-card ring-1 ring-inset ring-line animate-[dk-rise_220ms_var(--ease-out)]">{TOCS5[tab].map(([id, label, hue, Ic]) => (
-    <button key={id} type="button" onClick={() => jump(id)} className={cn("dk-press flex min-h-10 items-center gap-2 rounded-xl px-2.5 text-left text-[13px] leading-tight [&_svg]:size-4", act === id ? "bg-raised font-semibold text-text" : "text-sub")}><span className="shrink-0" style={{ color: ink5(hue) }}><Ic /></span>{label}</button>))}</nav>;
+    <button key={id} type="button" onClick={() => jump(id)} className={cn("dk-press flex min-h-10 items-center gap-2 rounded-xl px-2.5 text-left text-[13px] leading-tight [&_svg]:size-4", act === id ? "bg-raised font-semibold text-text" : "text-sub")}><span className={cn("shrink-0", act === id ? "text-accent" : "text-faint")}><Ic /></span>{label}</button>))}</nav>;
   const editBar = edit ? <div className="flex items-center gap-3 rounded-2xl bg-accent px-4 py-2 text-sm text-accent-ink shadow-card animate-[dk-rise_260ms_var(--ease-out)]"><SquarePen className="size-4 shrink-0" /><span className="min-w-0 flex-1">편집 중 · 칸마다 고치기·추가 단추가 보여요</span><button type="button" onClick={() => setEdit(false)} className="dk-press shrink-0 rounded-full bg-white/20 px-3 py-1 text-xs font-bold">끝내기</button></div> : null;
   return (
     <Frame>
@@ -834,7 +836,7 @@ function WikiPage5({ M, back }) {
 
       {/* 프로필 표지: 퍼스널 컬러 띠 + 얼굴 + 이름·한 줄·태그 + 호감 고리 + 단추 10개 전부 */}
       <Card key={p.name} className="relative isolate overflow-hidden rounded-[24px] p-0 animate-[dk-rise_460ms_var(--ease-out)_both]" style={{ animationDelay: "100ms" }}>
-        <div className="dk-glint h-24 @xl:h-28" style={{ background: `linear-gradient(115deg, hsl(${p.hue} 70% 74%), hsl(${(p.hue + 24) % 360} 62% 82%) 50%, color-mix(in srgb, var(--d-accent) 38%, hsl(${p.hue} 60% 86%)))` }}>
+        <div className="dk-glint h-24 @xl:h-28" style={{ background: `linear-gradient(115deg, color-mix(in srgb, hsl(${p.hue} 70% 68%) 42%, var(--d-surface)), color-mix(in srgb, var(--d-accent) 14%, var(--d-surface)) 70%, var(--d-surface))` }}>
           <span aria-hidden="true" className="absolute inset-0 opacity-40" style={{ background: "radial-gradient(60% 120% at 85% 0%, rgba(255,255,255,.55), transparent 60%)" }} />
         </div>
         <div className="relative flex flex-col gap-4 px-4 pb-4 @xl:px-6 @xl:pb-5">
@@ -901,7 +903,7 @@ function WikiPage5({ M, back }) {
               <button key={k} type="button" onClick={() => setView(k)} aria-pressed={view === k} className={cn("dk-press min-h-7 rounded-full px-2.5 whitespace-nowrap transition-colors", view === k ? "bg-[var(--d-surface)] text-text shadow-card" : "text-faint")}>{l}</button>))}</div>}>
             <Sub5>끝으로 갈수록 뚜렷해요 · 축이나 칩을 누르면 설명 · 값은 ‘고치기’에서</Sub5>
             {/* 성격 유형 띠 */}
-            <div className="dk-glint relative flex flex-wrap items-start gap-3 rounded-2xl p-4 ring-1 ring-inset ring-[color-mix(in_srgb,var(--d-accent)_25%,transparent)]" style={{ background: "linear-gradient(120deg, color-mix(in srgb, var(--d-accent) 16%, transparent), color-mix(in srgb, hsl(192 70% 46%) 10%, transparent))" }}>
+            <div className="dk-glint relative flex flex-wrap items-start gap-3 rounded-2xl p-4 ring-1 ring-inset ring-[color-mix(in_srgb,var(--d-accent)_25%,transparent)]" style={{ background: "linear-gradient(120deg, color-mix(in srgb, var(--d-accent) 13%, var(--d-surface)), var(--d-surface) 75%)" }}>
               <div className="min-w-0 flex-1 basis-56"><p className="text-[11px] font-semibold tracking-wide text-accent">성격 유형</p><b className="block text-xl tracking-[-0.03em]">숨기는 순정파</b><p className="mt-1 text-sm leading-relaxed text-sub">티는 안 나는데, 한번 마음 주면 안 떠나는 타입. 할 말은 바로 해요.</p></div>
               <EdOnly><div className="flex gap-1"><button type="button" aria-label="성격 유형 고치기" className="dk-press grid size-9 place-items-center rounded-full bg-[var(--d-surface)] text-sub shadow-card hover:text-accent"><Pencil className="size-4" /></button><button type="button" aria-label="성격 유형 고정" className="dk-press grid size-9 place-items-center rounded-full bg-[var(--d-surface)] text-sub shadow-card hover:text-accent"><Pin className="size-4" /></button></div></EdOnly>
             </div>
@@ -910,10 +912,10 @@ function WikiPage5({ M, back }) {
             <div className="mt-4 grid items-start gap-5">
               {view !== "bar" ? <div className="flex flex-col items-center gap-3">
                 <Radar5 me={me} />
-                <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs">{["관계·표현", "마음·태도"].map((g, k) => <span key={g} className="flex items-center gap-1.5 text-sub"><i className="size-2 rounded-full" style={{ background: GC5[k] }} />{g}</span>)}{me ? <span className="flex items-center gap-1.5 text-sub"><i className="h-0 w-4 border-t-2 border-dashed" style={{ borderColor: "hsl(330 75% 58%)" }} />나 앞</span> : null}</div>
+                <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs">{["관계·표현", "마음·태도"].map((g, k) => <span key={g} className="flex items-center gap-1.5 text-sub"><i className="size-2 rounded-full" style={{ background: GC5[k] }} />{g}</span>)}{me ? <span className="flex items-center gap-1.5 text-sub"><i className="h-0 w-4 border-t-2 border-dashed" style={{ borderColor: "var(--d-text)" }} />나 앞</span> : null}</div>
                 <p className="text-center text-[11px] text-faint">가운데 = 낮은 쪽 · 바깥 = 높은 쪽 · 점선 = 보통 · 이름을 누르면 설명</p>
-                <button type="button" aria-pressed={me} onClick={() => setMe(!me)} className={cn("dk-press flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm transition-colors", me ? "border-transparent bg-[hsl(330_80%_60%/.14)] text-[hsl(330_70%_50%)]" : "border-line text-sub hover:text-text")}>
-                  <span className="text-xs text-faint">이 사람 앞에서</span><b className="font-semibold">나 앞 겹쳐 보기</b><span className={cn("relative h-5 w-9 rounded-full transition-colors", me ? "bg-[hsl(330_75%_58%)]" : "bg-raised")}><i className={cn("absolute top-0.5 size-4 rounded-full bg-white shadow-card transition-[left] duration-300 [transition-timing-function:var(--ease-pop)]", me ? "left-[18px]" : "left-0.5")} /></span></button>
+                <button type="button" aria-pressed={me} onClick={() => setMe(!me)} className={cn("dk-press flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm transition-colors", me ? "border-transparent bg-raised text-text" : "border-line text-sub hover:text-text")}>
+                  <span className="text-xs text-faint">이 사람 앞에서</span><b className="font-semibold">나 앞 겹쳐 보기</b><span className={cn("relative h-5 w-9 rounded-full transition-colors", me ? "bg-accent" : "bg-raised")}><i className={cn("absolute top-0.5 size-4 rounded-full bg-white shadow-card transition-[left] duration-300 [transition-timing-function:var(--ease-pop)]", me ? "left-[18px]" : "left-0.5")} /></span></button>
               </div> : null}
               {view !== "radar" ? <ul className="list-none grid gap-0.5 @2xl:grid-cols-2 @2xl:gap-x-5">{AX5.map((a, i) => <Axis5 key={a[0]} a={a} i={i} open={openAx === i} toggle={() => setOpenAx(openAx === i ? -1 : i)} />)}</ul> : null}
             </div>
@@ -944,7 +946,7 @@ function WikiPage5({ M, back }) {
             </Sec5>
             <Sec5 id="cond" i={4} right={<Pill5><Plus />상태이상 추가</Pill5>}><Sub5>취함·부상·감기·최음제·수면 부족처럼 인물에게 생긴 상태예요. 기록기가 응답에서 찾아 넣고, 정한 날이 지나거나 나으면 사라져요. 남아 있는 동안 행동에 반영돼요.</Sub5>
               <div className="flex flex-col items-center gap-2 rounded-2xl px-4 py-7 text-center" style={{ background: tint5(350, 0.07) }}>
-                <span className="relative grid size-12 place-items-center rounded-full" style={{ background: tint5(150, 0.16), color: "hsl(150 55% 40%)" }}><Sparkles className="relative size-5" /></span>
+                <span className="relative grid size-12 place-items-center rounded-full" style={{ background: "var(--d-surface)", color: "var(--d-sub)" }}><Sparkles className="relative size-5" /></span>
                 <b className="text-sm">지금은 아무 상태이상도 없어요.</b>
                 <div className="flex flex-wrap justify-center gap-1.5">{["취함", "부상", "감기", "최음제", "수면 부족"].map((t) => <span key={t} className="rounded-full bg-[var(--d-surface)] px-2.5 py-0.5 text-[11px] text-faint ring-1 ring-inset ring-line">{t}</span>)}</div>
               </div>
@@ -984,7 +986,7 @@ function WikiPage5({ M, back }) {
           {TOCS5[tab].map(([id, label, hue, Ic]) => (
             <button key={id} type="button" onClick={() => jump(id)} aria-current={act === id ? "true" : undefined} className={cn("dk-press relative flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-left text-[13px] transition-colors [&_svg]:size-4", act === id ? "bg-raised font-semibold text-text" : "text-sub hover:text-text")}>
               <i className={cn("absolute top-2 bottom-2 left-0 w-[3px] rounded-full transition-opacity duration-300", act === id ? "opacity-100" : "opacity-0")} style={{ background: ink5(hue) }} />
-              <span style={{ color: ink5(hue) }}><Ic /></span>{label}</button>))}
+              <span className={act === id ? "text-accent" : "text-faint"}><Ic /></span>{label}</button>))}
         </nav>
       </div>
       </Ed5.Provider>
@@ -1005,8 +1007,8 @@ Object.assign(TOCS5, {
 });
 // 비어 있을 때: 옅은 색 바탕 + 아이콘 + 원래 안내 글 + 원래 단추
 const Empty5 = ({ hue, icon, text, children }) => (
-  <div className="flex flex-col items-center gap-2.5 rounded-2xl px-4 py-6 text-center" style={{ background: tint5(hue, 0.07) }}>
-    <span className="grid size-11 place-items-center rounded-full [&_svg]:size-5" style={{ background: tint5(hue, 0.16), color: ink5(hue) }}>{icon}</span>
+  <div className="flex flex-col items-center gap-2.5 rounded-2xl bg-raised/50 px-4 py-6 text-center ring-1 ring-inset ring-line">
+    <span className="grid size-11 place-items-center rounded-[14px] bg-[var(--d-surface)] text-faint shadow-card ring-1 ring-inset ring-line [&_svg]:size-5">{icon}</span>
     <p className="max-w-md text-sm leading-relaxed text-sub">{text}</p>{children ? <div className="flex flex-wrap justify-center gap-1.5">{children}</div> : null}
   </div>);
 // 빈 칸 목록: 보기 상태엔 이름표만(무엇이 채워질지), 편집을 켜면 눌러서 채우는 + 칸
@@ -1014,7 +1016,7 @@ function Slots5({ items, hue }) {
   const e = useContext(Ed5);
   return <div className="grid grid-cols-2 gap-2 @xl:grid-cols-4">{items.map(([label, Ic], k) => { const In = e ? "button" : "div";
     return <In key={label} {...(e ? { type: "button" } : {})} className={cn("flex min-h-12 items-center gap-2.5 rounded-2xl px-3 py-2 text-left text-sm animate-[dk-rise_360ms_var(--ease-out)_both]", e ? "dk-press border border-dashed border-line text-sub hover:border-accent/50 hover:text-accent" : "bg-raised/40 text-faint")} style={{ animationDelay: `${300 + k * 35}ms` }}>
-      <span className="grid size-8 shrink-0 place-items-center rounded-[10px] [&_svg]:size-4" style={{ background: tint5(hue, e ? 0.12 : 0.07), color: ink5(hue) }}><Ic /></span><span className="min-w-0 flex-1 leading-tight">{label}</span>{e ? <Plus className="size-4 shrink-0 opacity-50" /> : null}</In>; })}</div>;
+      <span className="grid size-8 shrink-0 place-items-center rounded-[10px] [&_svg]:size-4" style={{ background: "var(--d-surface)", color: e ? "var(--d-accent)" : "var(--d-faint)" }}><Ic /></span><span className="min-w-0 flex-1 leading-tight">{label}</span>{e ? <Plus className="size-4 shrink-0 opacity-50" /> : null}</In>; })}</div>;
 }
 function Unset5({ label, k }) {
   const e = useContext(Ed5);
@@ -1063,8 +1065,8 @@ function MemTab5() {
     <Sec5 id="moments" i={0}><Sub5>등급이 높을수록 자주 떠올려요</Sub5>
       <ol className="list-none relative flex flex-col gap-2 before:absolute before:top-5 before:bottom-5 before:left-[22px] before:w-px before:bg-line">{GRADE5.map(([g, t, h], k) => (
         <li key={g} className="relative flex items-center gap-3 animate-[dk-rise_400ms_var(--ease-out)_both]" style={{ animationDelay: `${300 + k * 70}ms` }}>
-          <span className={cn("relative grid shrink-0 place-items-center rounded-full font-black text-white shadow-card", k === 0 ? "size-11 text-lg" : "size-11 text-sm opacity-90")} style={{ background: k === 3 ? "hsl(220 8% 62%)" : `linear-gradient(140deg, hsl(${h} 85% 66%), hsl(${h} 70% 48%))`, scale: `${1 - k * 0.08}` }}>{g}</span>
-          <span className={cn("min-w-0 flex-1 rounded-2xl px-3.5 py-2.5 ring-1 ring-inset ring-line", k === 0 ? "bg-[hsl(42_90%_60%/.1)]" : "bg-raised/40")}><b className={cn("block leading-snug", k === 0 ? "text-[15px]" : "text-sm font-medium")}>{t}</b>
+          <span className={cn("relative grid shrink-0 place-items-center rounded-full font-black text-white shadow-card", k === 0 ? "size-11 text-lg" : "size-11 text-sm opacity-90")} style={{ background: k === 3 ? "var(--d-faint)" : `color-mix(in srgb, var(--d-accent) ${100 - k * 28}%, var(--d-surface))`, scale: `${1 - k * 0.08}` }}>{g}</span>
+          <span className={cn("min-w-0 flex-1 rounded-2xl px-3.5 py-2.5 ring-1 ring-inset ring-line", k === 0 ? "bg-accent-soft/60" : "bg-raised/40")}><b className={cn("block leading-snug", k === 0 ? "text-[15px]" : "text-sm font-medium")}>{t}</b>
             <span className="mt-1.5 flex gap-0.5" aria-hidden="true">{[0, 1, 2, 3].map((d) => <i key={d} className="h-1 w-5 rounded-full" style={{ background: d < 4 - k ? ink5(42) : "var(--d-line)" }} />)}</span></span>
         </li>))}</ol>
     </Sec5>
@@ -1106,14 +1108,14 @@ function RelTab5({ p }) {
       <div className="mt-4 grid grid-cols-10 items-end gap-1 @xl:gap-1.5">{LADDER5.map((l, k) => { const n = k + 1, ha = n <= a, hb = n <= b;
         return <div key={l} className="flex flex-col items-center gap-1">
           <span className="relative flex w-full flex-col justify-end overflow-hidden rounded-t-lg rounded-b-md bg-raised" style={{ height: `${26 + n * 9}px` }}>
-            {ha ? <i className="absolute bottom-0 left-0 top-0 w-1/2 origin-bottom animate-[dk-grow-y_700ms_var(--ease-out)_both]" style={{ background: "hsl(345 80% 62%)", animationDelay: `${300 + k * 50}ms` }} /> : null}
-            {hb ? <i className="absolute right-0 bottom-0 top-0 w-1/2 origin-bottom animate-[dk-grow-y_700ms_var(--ease-out)_both]" style={{ background: "hsl(212 80% 60%)", animationDelay: `${360 + k * 50}ms` }} /> : null}
+            {ha ? <i className="absolute bottom-0 left-0 top-0 w-1/2 origin-bottom animate-[dk-grow-y_700ms_var(--ease-out)_both]" style={{ background: "var(--d-accent)", animationDelay: `${300 + k * 50}ms` }} /> : null}
+            {hb ? <i className="absolute right-0 bottom-0 top-0 w-1/2 origin-bottom animate-[dk-grow-y_700ms_var(--ease-out)_both]" style={{ background: SLATE5, animationDelay: `${360 + k * 50}ms` }} /> : null}
             {n === a || n === b ? <b className="relative mx-auto mb-1 grid size-5 place-items-center rounded-full bg-[var(--d-surface)] text-[10px] shadow-card">{n}</b> : <small className="relative mx-auto mb-1 text-[10px] text-faint">{n}</small>}
           </span>
           <small className={cn("text-center text-[9.5px] leading-tight break-keep @xl:text-[11px]", n === a || n === b ? "font-bold text-text" : "text-faint")}>{l}</small></div>; })}</div>
       <div className="mt-3 grid gap-2 @xl:grid-cols-2">
-        <div className="flex items-center gap-2 rounded-2xl px-3 py-2.5" style={{ background: "hsl(345 80% 62% / .1)" }}><i className="size-2.5 rounded-full bg-[hsl(345_80%_62%)]" /><span className="text-sm"><b>{nm} → 나</b> <b className="text-[hsl(345_70%_52%)]">{a} 좋아함</b></span></div>
-        <div className="flex items-center gap-2 rounded-2xl px-3 py-2.5" style={{ background: "hsl(212 80% 60% / .1)" }}><i className="size-2.5 rounded-full bg-[hsl(212_80%_60%)]" /><span className="text-sm"><b>나 → {nm}</b> <b className="text-[hsl(212_70%_50%)]">{b} 끌림</b></span></div>
+        <div className="flex items-center gap-2 rounded-2xl px-3 py-2.5" style={{ background: "color-mix(in srgb, var(--d-accent) 9%, transparent)" }}><i className="size-2.5 rounded-full bg-accent" /><span className="text-sm"><b>{nm} → 나</b> <b className="text-accent">{a} 좋아함</b></span></div>
+        <div className="flex items-center gap-2 rounded-2xl px-3 py-2.5" style={{ background: "color-mix(in srgb, var(--d-text) 6%, transparent)" }}><i className="size-2.5 rounded-full bg-[color-mix(in_srgb,var(--d-text)_58%,var(--d-surface))]" /><span className="text-sm"><b>나 → {nm}</b> <b className="text-sub">{b} 끌림</b></span></div>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2"><span className="flex items-center gap-1.5 rounded-full bg-raised px-3 py-1.5 text-xs text-sub"><Activity className="size-3.5" />온도차 1칸 · {nm} 쪽이 더 앞서요</span><Pill5 keep>이번 응답에 넣는 지침<ChevronDown /></Pill5></div>
     </Sec5>
@@ -1153,7 +1155,7 @@ function RelTab5({ p }) {
           {foot ? <small className="mt-2 block text-xs text-faint">{foot}</small> : null}</div>))}</div>
       <ol className="list-none mt-4 grid grid-cols-5 gap-1">{STAGE5.map((st, k) => (
         <li key={st} className="flex flex-col items-center gap-1.5 text-center"><span className="relative flex w-full items-center"><i className={cn("h-0.5 flex-1", k === 0 ? "opacity-0" : k <= 1 ? "" : "bg-line")} style={k <= 1 && k > 0 ? { background: ink5(290) } : undefined} />
-          <b className={cn("grid size-6 shrink-0 place-items-center rounded-full text-[11px]", k === 1 ? "text-white shadow-card ring-4 ring-[hsl(290_80%_60%/.18)]" : k < 1 ? "text-white" : "bg-raised text-faint")} style={k <= 1 ? { background: ink5(290) } : undefined}>{k + 1}</b>
+          <b className={cn("grid size-6 shrink-0 place-items-center rounded-full text-[11px]", k === 1 ? "text-white shadow-card ring-4 ring-accent/20" : k < 1 ? "text-white" : "bg-raised text-faint")} style={k <= 1 ? { background: ink5(290) } : undefined}>{k + 1}</b>
           <i className={cn("h-0.5 flex-1", k === 4 ? "opacity-0" : k < 1 ? "" : "bg-line")} style={k < 1 ? { background: ink5(290) } : undefined} /></span>
           <small className={cn("text-[10px] leading-tight break-keep @xl:text-[11px]", k === 1 ? "font-bold text-text" : "text-faint")}>{st}</small></li>))}</ol>
       <p className="mt-3 rounded-2xl bg-raised/60 px-3.5 py-2.5 text-sm"><b>장면 방향</b> <span className="text-sub">· 살짝 새어 나와도 돼요 · 아직 들키면 안 돼요</span></p>
@@ -1161,9 +1163,9 @@ function RelTab5({ p }) {
     </Sec5>
     <div className="grid gap-4 @3xl:grid-cols-2">
       <Sec5 id="onlyme" i={8}><Sub5>자기 성향과 반대로 한 일 · 3번째 · 본인도 의식하기 시작</Sub5>
-        <ol className="list-none relative flex flex-col gap-3 before:absolute before:top-3 before:bottom-3 before:left-[13px] before:w-0.5 before:rounded-full before:bg-[hsl(40_90%_60%/.35)]">{[[3, "순찰 중 손을 먼저 잡음", "…길 미끄러워.", "먼저 손 안 내밂", 6], [2, "오늘 있었던 일을 길게 말함", "그리고 또… 아, 미안.", "말수 적음", 5], [1, "커피에 시럽 두 번을 미리 넣어 둠", null, "남의 물건 안 챙김", 3]].map(([n, t, q, usual, at], k) => (
+        <ol className="list-none relative flex flex-col gap-3 before:absolute before:top-3 before:bottom-3 before:left-[13px] before:w-0.5 before:rounded-full before:bg-line">{[[3, "순찰 중 손을 먼저 잡음", "…길 미끄러워.", "먼저 손 안 내밂", 6], [2, "오늘 있었던 일을 길게 말함", "그리고 또… 아, 미안.", "말수 적음", 5], [1, "커피에 시럽 두 번을 미리 넣어 둠", null, "남의 물건 안 챙김", 3]].map(([n, t, q, usual, at], k) => (
           <li key={n} className="relative flex gap-3 animate-[dk-rise_400ms_var(--ease-out)_both]" style={{ animationDelay: `${300 + k * 80}ms` }}>
-            <b className="relative z-10 grid size-7 shrink-0 place-items-center rounded-full text-xs text-white shadow-card" style={{ background: `linear-gradient(140deg, hsl(45 95% 62%), hsl(30 90% 52%))` }}>{n}</b>
+            <b className="relative z-10 grid size-7 shrink-0 place-items-center rounded-full text-xs text-white shadow-card" style={{ background: "linear-gradient(140deg, color-mix(in srgb, var(--d-accent) 70%, white), var(--d-accent))" }}>{n}</b>
             <span className="min-w-0 flex-1"><span className="flex items-baseline gap-2"><b className="flex-1 text-sm leading-snug">{t}</b><small className="text-[11px] text-faint tabular-nums">#{at}</small></span>
               {q ? <span className="mt-1 block rounded-xl bg-raised/60 px-2.5 py-1.5 text-xs text-sub italic">“{q}”</span> : null}
               <small className="mt-1 block text-[11px] text-faint">평소: {usual}</small></span></li>))}</ol>
