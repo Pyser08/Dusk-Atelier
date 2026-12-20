@@ -2982,4 +2982,4 @@ HypaPlus v1.0.9에서 쓸 만한 것만 우리 방식으로 새로 구현(코드
 - 조절 수치 옆 ‘기본 N’: `src/ui/defhint.js`(+`.rb-def`), sliderField `def`. 장기기억 설정·고급·인물 위키 흐름, 프로바이더, AI 제작 설정, 테마 스튜디오, Erosync 동작·집착 방지에 적용. 못 한 곳: 모델 세부(온도 등)·스테이블 디퓨전 스튜디오 슬라이더·모듈/로어북 편집 칸(애드온 설정 아님).
 - 애드온 빌드물은 바뀌었지만 버전은 그대로(사용자 지시 없음) → 기기에서 받으려면 애드온 버전 올림 + 배포 필요.
 - 시험: npm test 1614/0, build·check 동일함, e2e home-fair·memed·erosync·featurefind 통과(erosync-ui 더보기 메뉴 2개는 원래 실패).
-- 12-20 장기 기억 인물 위키 시안(MemHome.jsx WikiPage, 미리보기 '위키 시안' 단추로만 열림): 메인 홈 결, 칸 안 값은 예시(SAMPLE). 사용자 OK 뒤 wikiview·personv2 실제 값으로 잇기
+- 12-20 장기 기억 인물 위키 시안 2(MemHome.jsx WikiPage·Fold, 미리보기 "위키 시안" 단추로만 열림): 카드 하나 = 묶음 하나, 겉면 그래프 하나(방사형·고리·양쪽 막대·연표·별점·몸 지도) + 펼치면 칸 전부. 칸 안 값은 예시(SAMPLE). 사용자 OK 뒤 wikiview·personv2 실제 값·고치기로 잇기

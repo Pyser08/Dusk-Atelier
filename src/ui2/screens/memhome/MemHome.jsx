@@ -4,7 +4,7 @@
 //   숫자·뒤에서·전체 기록·도구 목록·설정은 한 단계 안(밀려 들어오는 화면). 설정은 SetPage('자주 바꾸는 것' 없음).
 // 데이터·동작은 장기기억 애드온(mhome.js)이 만든 model 그대로 → 저장 값·동작은 옛 화면과 같다. 폰·PC 함께.
 import { Fragment, useEffect, useRef, useState } from "react";
-import { BookOpen, Brain, ChevronLeft, ChevronRight, CircleAlert, CircleHelp, Clock, Compass, Database, Ellipsis, Flame, Link2, MessageCircle, Plus, Send, SquarePen, Star, Target, Users, GitBranch, Globe, Image, List, MessageSquare, Network, Pencil, Search, Settings2, Sparkles, TriangleAlert, UserRound, Wrench } from "lucide-react";
+import { BookOpen, Brain, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleHelp, Clock, Compass, Database, Ellipsis, Flame, Link2, MessageCircle, Plus, Send, SquarePen, Star, Target, Users, GitBranch, Globe, Image, List, MessageSquare, Network, Pencil, Search, Settings2, Sparkles, TriangleAlert, UserRound, Wrench } from "lucide-react";
 import { Badge, BorderGlow, Button, Card, NumberTicker, Switch, cn, useStagger } from "../../../../ui-kit/index.js";
 import { SettingsScreen } from "../settings/SettingsScreen.jsx";
 
@@ -269,44 +269,108 @@ function StoryPage({ M, back }) {
     </Frame>);
 }
 
-// ── 인물 위키 시안(12-20 '위키로 넘어가자'): 메인 홈·무대와 같은 결. 지금은 겉모양 시안이라 인물 이름·색·호감·한 줄은 진짜 값,
-//   성향·수치·신상 같은 칸 안 값은 예시(SAMPLE). OK가 나면 wikiview/personv2의 실제 값으로 잇는다.
-//   정리: 단추 9개 → '고치기' + '편집 모드' + ⋯ 한 개(나머지는 ⋯ 안), 위 탭 6개 → 작은 칩 줄, 인물 탭은 붙어 다니는 알약 줄,
-//   칸은 카드 넷(성격·성향·수치·신상)으로 묶고 긴 목록(옷차림 부위·종족 고르기)은 한 단계 안으로.
+// ── 인물 위키 시안 2(12-20 사용자: '만들어 놓은 그래프는? 다 필요한 정보인데 다 넣으면 보기 불편… 깔끔함은 유지하면서 그래프·이쁜 UI').
+//   규칙: 카드 하나 = 묶음 하나. 카드 겉면은 그 묶음 전체를 보여 주는 그래프 하나(방사형·고리·양쪽 막대·연표·별점·몸 지도),
+//   '펼치기'를 누르면 그 자리에서 열려 칸 전부와 고치기가 나온다(지금 위키의 칸이 하나도 빠지지 않게 — 아래 FOLDS가 대조표).
+//   이름·색·호감·한 줄·기록은 진짜 값, 칸 안 값은 예시(SAMPLE). OK가 나면 wikiview·personv2의 실제 값과 고치기 동작으로 잇는다.
 const SAMPLE = {
   kind: "숨기는 순정파", kindText: "티는 안 나는데, 한번 마음 주면 안 떠나는 타입. 할 말은 바로 해요.",
   traits: ["성실함", "조심스러움", "다정함"],
-  axes: [["관계 지속성", "끝까지 붙듦", 86], ["표현 직접성", "직설", 78], ["다정함", "잘 챙김", 74], ["충동성", "약간 확 저지름", 66], ["감정 표현", "티 안 남", 22], ["장난기", "진지함", 30]],
-  gauges: [["호감도", "나 · 인식", 62, 300]], unset: ["첫인상", "음란도", "의심도"],
-  facts: [["종족", "인간"], ["상태이상", "없음"], ["옷차림", "아직 기록 없음"], ["별칭", "—"]],
-  feel: [["걱정", 3], ["신뢰", 4], ["설렘", 1]],
-  areas: [["인물", "people"], ["세계", 0], ["상황", 1], ["시간선", 0], ["뒤에서", 0], ["열린 항목", 0]],
+  axes: [["관계 주도성", "약간 이끎", 62, "a"], ["표현 직접성", "직설", 78, "a"], ["감정 표현", "티 안 남", 22, "a"], ["장난기", "진지함", 30, "a"], ["다정함", "잘 챙김", 74, "b"],
+    ["경계심", "보통", 52, "b"], ["충동성", "약간 확 저지름", 66, "b"], ["관계 지속성", "끝까지 붙듦", 86, "a"], ["자신감", "약간 '날 싫어하나'", 38, "b"], ["눈치", "아직 몰라요", null, "b"]],
+  gauges: [["호감도", 62, 300, "인식"], ["첫인상", 40, 100, "보통"], ["의심도", 12, 100, "낮음"]], unset: ["음란도"],
+  facts: [["이름", "시로코"], ["종족", "인간"], ["상태이상", "없음"], ["옷차림", "교복 · 머리띠"]],
+  outfit: [["머리", "머리띠"], ["겉옷", "교복 재킷"], ["상의", "블라우스"], ["하의", "체크 치마"], ["신발", "로퍼"], ["액세서리", "없음"]],
+  feel: [["인간적 호감", 6, null], ["이성적 호감", 7, 6]],
+  human: [["착각", 1], ["모순", 2], ["처음들", 3], ["몸의 신호", 1], ["하지 못한 말", 2]],
+  ladder: ["처음 봄", "알아감", "친함", "아주 가까움", "연인"], step: 1, call: "선생님", tone: "존댓말",
+  tl: [["#2", "첫 인사"], ["#5", "순찰을 같이 감"], ["#7", "걱정해 줌"]],
+  relSubs: [["호감 사다리", "알아감"], ["나 앞에서의 성격", "조금 더 솔직"], ["‘나한테만’", "1개"], ["상황과의 모순", "없음"], ["둘만의 추억", "2개"], ["마음 흐름", "올라가는 중"], ["갈등", "없음"], ["기대 차이", "1개"], ["사람 앞 태도", "남 앞에선 조용"], ["오해", "없음"]],
+  goals: [["선생님에게 인정받기", 60], ["호시노를 챙기기", 35]], turn: "이번 판: 조심스럽게 다가감", links: 1,
+  moments: [["교실에서 선생님을 기다림", 3], ["첫 인사", 2], ["순찰", 2]], diary: 2, docs: 3, empty: 8,
+  body: [["몸 상태", "보통"], ["체온", "평온"]], adult: [["성인 프로필", "기록 3칸"], ["잠자리에서", "아직 없음"], ["성적 욕망 · 이상성향", "기록 1개"], ["선호·금기 태그", "4개"], ["몸 흔적", "없음"], ["궁합", "아직 몰라요"]],
+  zones: ["귀", "목", "허리"], areas: [["인물", "people"], ["세계", 0], ["상황", 1], ["시간선", 0], ["뒤에서", 0], ["열린 항목", 0]],
 };
 const PTABS = [["basic", "기본", <Compass key="i" />], ["heart", "마음", <MessageCircle key="i" />], ["rel", "관계", <Link2 key="i" />], ["goal", "목표", <Target key="i" />], ["mem", "기억", <BookOpen key="i" />], ["adult", "성인", <Flame key="i" />]];
+
+// 펼치는 카드: 겉면(그래프 하나) + 펼치면 칸 전부
+function Fold({ title, hint, face, children, wide, count }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Card className={cn("dk-spot flex flex-col p-4", (wide || open) && "@3xl:col-span-2")} data-enter="">
+      <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-base font-bold">{title}{hint ? <small className="ml-1.5 text-xs font-medium text-faint">{hint}</small> : null}</h3>
+        {children ? <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="dk-press group flex min-h-8 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-medium text-sub hover:bg-raised hover:text-accent">
+          {open ? "접기" : `펼치기${count ? ` · ${count}` : ""}`}<ChevronDown className={cn("size-3.5 transition-transform duration-300 [transition-timing-function:var(--ease-pop)]", open && "rotate-180")} /></button> : null}</div>
+      {face}
+      {open ? <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4 animate-[dk-rise_320ms_var(--ease-out)]">{children}</div> : null}
+    </Card>);
+}
+const Row = ({ k, v, edit = true }) => (
+  <div className="group flex min-h-9 items-center gap-3 text-sm"><span className="w-28 shrink-0 text-faint">{k}</span><span className="min-w-0 flex-1 truncate">{v}</span>
+    {edit ? <button type="button" aria-label={`${k} 고치기`} className="dk-press grid size-8 place-items-center rounded-full text-faint opacity-60 hover:bg-raised hover:text-accent group-hover:opacity-100"><Pencil className="size-3.5" /></button> : null}</div>);
+
+// 방사형(성향): 가운데 = 낮은 쪽, 바깥 = 높은 쪽, 점선 = 보통. 처음 보일 때 가운데서 퍼진다
+function Radar({ axes, size = 280 }) {
+  const c = size / 2, R = size / 2 - 62, n = axes.length, ang = (i) => -Math.PI / 2 + (i / n) * Math.PI * 2;
+  const pt = (i, v) => [c + Math.cos(ang(i)) * R * v, c + Math.sin(ang(i)) * R * v];
+  const poly = axes.map(([, , v], i) => pt(i, (v ?? 50) / 100).join(",")).join(" ");
+  return (
+    <svg viewBox={`0 0 ${size} ${size}`} className="mx-auto block w-full max-w-[340px] overflow-visible select-none" role="img" aria-label="성향 방사형 그래프">
+      {[0.25, 0.5, 0.75, 1].map((r) => <polygon key={r} points={axes.map((_, i) => pt(i, r).join(",")).join(" ")} fill="none" stroke="var(--d-line)" strokeDasharray={r === 0.5 ? "3 4" : undefined} />)}
+      {axes.map((_, i) => { const [x, y] = pt(i, 1); return <line key={i} x1={c} y1={c} x2={x} y2={y} stroke="var(--d-line)" />; })}
+      <g className="animate-[dk-radar_800ms_var(--ease-pop)_both]" style={{ transformOrigin: `${c}px ${c}px`, transformBox: "view-box" }}>
+        <polygon points={poly} fill="color-mix(in srgb, var(--d-accent) 22%, transparent)" stroke="var(--d-accent)" strokeWidth="2" strokeLinejoin="round" />
+        {axes.map(([, , v], i) => { const [x, y] = pt(i, (v ?? 50) / 100), strong = v != null && Math.abs(v - 50) >= 20; return <circle key={i} cx={x} cy={y} r={strong ? 4.5 : 3} fill={v == null ? "var(--d-surface)" : strong ? "var(--d-accent)" : "var(--d-text)"} stroke={v == null ? "var(--d-faint)" : "var(--d-surface)"} strokeWidth="1.5" strokeDasharray={v == null ? "2 2" : undefined} />; })}
+      </g>
+      {axes.map(([name, , v], i) => { const [x, y] = pt(i, 1.16), strong = v != null && Math.abs(v - 50) >= 20;
+        return <text key={name} x={x} y={y} textAnchor={Math.abs(x - c) < 8 ? "middle" : x > c ? "start" : "end"} dominantBaseline="middle" fontSize="10.5" fontWeight={strong ? 700 : 500} fill={v == null ? "var(--d-faint)" : strong ? "var(--d-accent)" : "var(--d-sub)"}>{name}</text>; })}
+    </svg>);
+}
+// 고리 게이지(수치·친밀도)
+const Dial = ({ v, max = 100, label, sub, size = 76, hue }) => (
+  <div className="flex flex-col items-center gap-1.5">
+    <span className="relative grid place-items-center rounded-full" style={{ width: size, height: size, background: `conic-gradient(${hue != null ? `hsl(${hue} 70% 58%)` : "var(--d-accent)"} ${(Math.max(0, Math.min(1, v / max)) * 360).toFixed(1)}deg, color-mix(in srgb, var(--d-text) 9%, transparent) 0)` }}>
+      <span className="absolute inset-[6px] rounded-full bg-[var(--d-surface)]" />
+      <span className="relative flex flex-col items-center leading-none"><NumberTicker value={v} className="text-lg font-bold tracking-[-0.03em]" />{max !== 100 ? <small className="mt-0.5 text-[10px] text-faint">/{max}</small> : null}</span>
+    </span>
+    <b className="text-xs">{label}</b>{sub ? <small className="-mt-1 text-[11px] text-faint">{sub}</small> : null}
+  </div>);
+// 양쪽 막대(관계): 왼쪽 = 상대가 나에게, 오른쪽 = 내가 상대에게
+const TwoBar = ({ label, a, b, max = 10 }) => (
+  <div className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto_minmax(0,1fr)_1.25rem] items-center gap-2 text-xs">
+    <b className="text-right tabular-nums text-accent">{a ?? "–"}</b>
+    <span className="flex h-1.5 justify-end overflow-hidden rounded-full bg-raised">{a != null ? <i className="dk-grow block h-full rounded-full bg-accent" style={{ width: `${(a / max) * 100}%`, transformOrigin: "right center" }} /> : null}</span>
+    <span className="rounded-full bg-accent-soft px-2 py-0.5 font-semibold whitespace-nowrap text-accent">{label}</span>
+    <span className="h-1.5 overflow-hidden rounded-full bg-raised">{b != null ? <i className="dk-grow block h-full rounded-full bg-[color-mix(in_srgb,var(--d-accent)_70%,var(--d-text))]" style={{ width: `${(b / max) * 100}%` }} /> : null}</span>
+    <b className="tabular-nums text-sub">{b ?? "–"}</b>
+  </div>);
+const Chips = ({ items, accent }) => <div className="flex flex-wrap gap-1.5">{items.map((t, i) => <span key={i} className={cn("rounded-full px-2.5 py-1 text-xs font-medium", accent ? "bg-accent-soft text-accent" : "bg-raised")}>{t}</span>)}</div>;
+const Stars = ({ n }) => <span className="flex gap-0.5 text-accent" aria-label={`${n}등급`}>{[1, 2, 3].map((k) => <Star key={k} className={cn("size-3.5", k <= n ? "fill-current" : "opacity-25")} />)}</span>;
 
 function WikiPage({ M, back }) {
   const [sel, setSel] = useState(M.people[0]?.name ?? "");
   const [tab, setTab] = useState("basic");
   const p = M.people.find((x) => x.name === sel) ?? M.people[0];
   if (!p) return <Frame><Back back={back} /><Hero kicker="장기 기억" title="인물 위키" /><Card className="px-4 py-10 text-center text-sm text-faint">대화가 쌓이면 인물 문서가 생겨요</Card></Frame>;
-  const mine = M.recent.filter((r) => r.who === p.name), others = M.people.filter((x) => x.name !== p.name);
+  const mine = M.recent.filter((r) => r.who === p.name), others = M.people.filter((x) => x.name !== p.name), S = SAMPLE;
+  const strong = S.axes.filter(([, , v]) => v != null).sort((a, b) => Math.abs(b[2] - 50) - Math.abs(a[2] - 50));
   return (
     <Frame>
       <Back back={back} />
       <Hero kicker={`장기 기억${M.bot ? ` · ${M.bot}` : ""}`} title="인물 위키" right={
-        <nav aria-label="위키 갈래" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">{SAMPLE.areas.map(([label, n]) => {
+        <nav aria-label="위키 갈래" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">{S.areas.map(([label, n]) => {
           const on = n === "people";
           return <button key={label} type="button" className={cn("dk-press flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold transition-colors", on ? "border-transparent bg-accent text-accent-ink shadow-card" : "border-line bg-[var(--d-surface)] text-sub hover:text-text")}>
             {label}<span className={cn("rounded-full px-1.5 text-[11px] tabular-nums", on ? "bg-white/25" : "bg-raised text-faint")}>{on ? M.people.length : n}</span></button>;
         })}</nav>} />
 
       <div className="grid gap-5 @4xl:grid-cols-[240px_minmax(0,1fr)]">
-        {/* 인물 고르기: PC는 왼쪽 붙어 다니는 목록, 폰은 위 가로 줄 */}
         <aside aria-label="인물" className="@4xl:sticky @4xl:top-4 @4xl:self-start">
           <Card className="hidden flex-col gap-1 p-2 @4xl:flex" data-enter="">
             <label className="mb-1 flex items-center gap-2 rounded-full bg-raised px-3 py-2 text-sm text-faint"><Search className="size-4" /><input className="min-w-0 flex-1 bg-transparent text-text outline-none placeholder:text-faint" placeholder="인물 찾기" /></label>
             {M.people.map((x) => <PersonRow key={x.name} x={x} on={x.name === p.name} pick={() => setSel(x.name)} />)}
             <button type="button" className="dk-press mt-1 flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-dashed border-line text-sm text-sub hover:border-accent/50 hover:text-accent"><Plus className="size-4" />인물 추가</button>
+            <p className="mt-1 flex items-center gap-1.5 rounded-lg bg-raised/70 px-2.5 py-2 text-[11px] text-sub"><i className="size-1.5 rounded-full bg-accent" />자동 정리 멈춤 · 빈칸 {S.empty > 2 ? 2 : S.empty}명</p>
           </Card>
           <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] @4xl:hidden">{M.people.map((x) => (
             <button key={x.name} type="button" onClick={() => setSel(x.name)} className={cn("dk-press flex shrink-0 items-center gap-2 rounded-full border py-1 pr-3.5 pl-1 text-sm font-semibold transition-colors", x.name === p.name ? "border-[color-mix(in_srgb,var(--d-accent)_45%,var(--d-line))] bg-accent-soft text-text" : "border-line bg-[var(--d-surface)] text-sub")}>
@@ -316,17 +380,16 @@ function WikiPage({ M, back }) {
         </aside>
 
         <div className="flex min-w-0 flex-col gap-4">
-          {/* 인물 머리 카드: 얼굴·이름·한 줄·호감. 단추는 둘 + ⋯ */}
           <Card key={p.name} className="dk-spot relative isolate overflow-hidden p-4 animate-[dk-rise_360ms_var(--ease-out)] @xl:p-5" data-enter="">
             <span aria-hidden="true" className="pointer-events-none absolute -top-24 -left-16 -z-10 size-72 rounded-full" style={{ background: `radial-gradient(closest-side, hsl(${p.hue} 75% 60% / .22), transparent)` }} />
             <div className="flex flex-col gap-4 @2xl:flex-row @2xl:items-start">
               <div className="flex min-w-0 flex-1 gap-4">
                 <Face name={p.name} hue={p.hue} cls="size-20 rounded-2xl text-3xl @xl:size-24" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <h2 className="truncate text-2xl font-extrabold tracking-[-0.03em]">{p.name}</h2>
+                  <p className="text-xs text-faint">인간 · 학생</p>
+                  <h2 className="truncate text-2xl font-extrabold tracking-[-0.03em]">{p.name} <small className="text-sm font-medium text-faint">“{S.call}”</small></h2>
                   <p className="line-clamp-2 text-sm text-sub">{p.sum || "아직 정리된 이야기가 없어요"}</p>
-                  <div className="flex flex-wrap gap-1.5">{[p.label || "관계 기록 중", `기억 ${mine.length}`, SAMPLE.kind].map((c, i) => (
-                    <span key={i} className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", i === 2 ? "bg-accent-soft text-accent" : "bg-raised text-sub")}>{c}</span>))}</div>
+                  <Chips items={[p.label || "관계 기록 중", `기억 ${mine.length}`, `일기 ${S.diary}`]} />
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-3 rounded-xl bg-raised/60 px-3 py-2.5 ring-1 ring-inset ring-line @2xl:w-56 @2xl:flex-col @2xl:items-stretch @2xl:gap-2 @2xl:p-3">
@@ -343,7 +406,6 @@ function WikiPage({ M, back }) {
             </div>
           </Card>
 
-          {/* 인물 탭: 붙어 다니는 알약 줄 */}
           <div role="tablist" aria-label="인물 문서" className="sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto rounded-full border border-line bg-[color-mix(in_srgb,var(--d-surface)_94%,transparent)] p-1 px-1 shadow-card [scrollbar-width:none]" data-enter="">
             {PTABS.map(([id, label, ic]) => (
               <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => setTab(id)}
@@ -352,46 +414,95 @@ function WikiPage({ M, back }) {
 
           <div key={`${p.name}-${tab}`} className="grid items-start gap-4 animate-[dk-rise_320ms_var(--ease-out)] @3xl:grid-cols-2">
             {tab === "basic" ? <>
-              <Card className="dk-spot p-4"><Head right={<More>고치기</More>}>성격</Head>
-                <p className="text-sm leading-relaxed">{p.sum || "아직 정리된 이야기가 없어요"}</p>
-                <div className="mt-3 flex flex-wrap gap-1.5">{SAMPLE.traits.map((t) => <span key={t} className="rounded-full bg-raised px-2.5 py-1 text-xs font-medium">{t}</span>)}</div>
-                <div className="mt-3 rounded-lg border-l-2 border-accent bg-accent-soft/50 px-3 py-2"><b className="text-sm text-accent">{SAMPLE.kind}</b><p className="text-xs text-sub">{SAMPLE.kindText}</p></div>
-              </Card>
-              <Card className="dk-spot p-4"><Head right={<More>모두</More>}>성향</Head>
-                <ul className="flex flex-col gap-2.5">{SAMPLE.axes.map(([name, word, v], i) => (
+              <Fold title="성격" hint="AI가 정리 · 고치면 우선" face={<>
+                <div className="rounded-lg border-l-2 border-accent bg-accent-soft/50 px-3 py-2"><b className="text-sm text-accent">{S.kind}</b><p className="text-xs text-sub">{S.kindText}</p></div>
+                <p className="mt-3 text-sm leading-relaxed">{p.sum || "아직 정리된 이야기가 없어요"}</p><div className="mt-3"><Chips items={S.traits} /></div></>}>
+                <Row k="기본 성격" v={p.sum} /><Row k="성격 유형" v={S.kind} /><Row k="고정 · 갱신" v="자동 갱신 중 · 고정 없음" />
+              </Fold>
+              <Fold title="성향" hint={`뚜렷한 축 ${strong.filter(([, , v]) => Math.abs(v - 50) >= 20).length}`} count={`${S.axes.length}축`} face={<Radar axes={S.axes} />}>
+                <ul className="flex flex-col gap-2.5">{S.axes.map(([name, word, v], i) => (
                   <li key={name} className="grid grid-cols-[6.5rem_minmax(0,1fr)_2rem] items-center gap-3 text-sm">
                     <span className="min-w-0"><span className="block truncate">{name}</span><span className="block truncate text-[11px] text-faint">{word}</span></span>
-                    <span className="relative h-1.5 rounded-full bg-raised"><i className="dk-grow absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: `${v}%`, "--dl": `${120 + i * 70}ms`, opacity: 0.35 + (Math.abs(v - 50) / 50) * 0.65 }} />
-                      <i className="absolute top-1/2 size-3 -translate-y-1/2 rounded-full border-2 border-[var(--d-surface)] bg-accent shadow-card" style={{ left: `calc(${v}% - 6px)` }} /></span>
-                    <b className="text-right tabular-nums">{v}</b>
-                  </li>))}</ul>
-              </Card>
-              <Card className="dk-spot p-4"><Head right={<More>게이지 관리</More>}>수치</Head>
-                {SAMPLE.gauges.map(([name, sub, v, max]) => (
-                  <div key={name} className="flex flex-col gap-1.5"><span className="flex items-baseline justify-between text-sm"><b>{name} <small className="font-normal text-faint">{sub}</small></b><span className="tabular-nums"><b>{v}</b><small className="text-faint">/{max}</small></span></span>
-                    <span className="h-1.5 overflow-hidden rounded-full bg-raised"><i className="dk-grow block h-full rounded-full bg-accent" style={{ width: `${(v / max) * 100}%` }} /></span></div>))}
-                <div className="mt-3 flex flex-wrap gap-1.5">{SAMPLE.unset.map((u) => <button key={u} type="button" className="dk-press rounded-full border border-dashed border-line px-2.5 py-1 text-xs text-sub hover:border-accent/50 hover:text-accent">+ {u}</button>)}</div>
-              </Card>
-              <Card className="dk-spot p-4"><Head right={<More>자세히</More>}>신상</Head>
-                <dl className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">{SAMPLE.facts.map(([k, v]) => <Fragment key={k}><dt className="text-faint">{k}</dt><dd className="truncate">{v}</dd></Fragment>)}</dl>
-              </Card>
+                    <span className="relative h-1.5 rounded-full bg-raised">{v != null ? <><i className="dk-grow absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: `${v}%`, "--dl": `${80 + i * 40}ms`, opacity: 0.35 + (Math.abs(v - 50) / 50) * 0.65 }} />
+                      <i className="absolute top-1/2 size-3 -translate-y-1/2 rounded-full border-2 border-[var(--d-surface)] bg-accent shadow-card" style={{ left: `calc(${v}% - 6px)` }} /></> : <i className="absolute inset-0 rounded-full border border-dashed border-line" />}</span>
+                    <b className="text-right tabular-nums">{v ?? "–"}</b></li>))}</ul>
+                <div className="flex flex-wrap gap-2"><Button size="sm" variant="secondary">나 앞 겹쳐 보기</Button><Button size="sm" variant="secondary"><Sparkles />빈 칸 지금 채우기</Button></div>
+              </Fold>
+              <Fold title="수치" hint="누르면 고치기·고정" count={`${S.gauges.length + S.unset.length}개`} face={
+                <div className="flex justify-around gap-2">{S.gauges.map(([name, v, max, st]) => <Dial key={name} v={v} max={max} label={name} sub={st} />)}</div>}>
+                {S.gauges.map(([name, v, max, st]) => <Row key={name} k={name} v={`${v} / ${max} · ${st}`} />)}
+                <div className="flex flex-wrap gap-1.5">{S.unset.map((u) => <button key={u} type="button" className="dk-press rounded-full border border-dashed border-line px-2.5 py-1 text-xs text-sub hover:border-accent/50 hover:text-accent">+ {u}</button>)}
+                  <button type="button" className="dk-press rounded-full border border-dashed border-line px-2.5 py-1 text-xs text-sub">+ 게이지</button><button type="button" className="dk-press rounded-full px-2.5 py-1 text-xs text-sub underline-offset-2 hover:underline">게이지 관리</button></div>
+              </Fold>
+              <Fold title="신상 · 몸" hint="기록된 것만" count="종족·옷차림·상태" face={
+                <dl className="grid grid-cols-2 gap-2">{S.facts.map(([k, v]) => <div key={k} className="rounded-lg bg-raised/60 px-3 py-2 ring-1 ring-inset ring-line"><dt className="text-[11px] text-faint">{k}</dt><dd className="truncate text-sm font-semibold">{v}</dd></div>)}</dl>}>
+                <b className="text-sm">옷차림·액세서리</b><div className="grid grid-cols-2 gap-x-4 @xl:grid-cols-3">{S.outfit.map(([k, v]) => <Row key={k} k={k} v={v} />)}</div>
+                <Row k="종족" v="인간 · 일반수명 70~90년" /><Row k="상태이상" v="없음 · + 추가" />
+              </Fold>
             </> : tab === "heart" ? <>
-              <Card className="dk-spot p-4"><Head>지금 마음</Head>
-                <div className="flex flex-wrap gap-2">{SAMPLE.feel.map(([f, n]) => <span key={f} className="flex items-center gap-1.5 rounded-full bg-raised px-3 py-1.5 text-sm">{f}<span className="flex gap-0.5">{[1, 2, 3, 4, 5].map((k) => <i key={k} className={cn("size-1.5 rounded-full", k <= n ? "bg-accent" : "bg-line")} />)}</span></span>)}</div></Card>
-              <Card className="dk-spot p-4"><Head>요즘 신경 쓰는 것</Head><Dots items={mine.slice(0, 3).map((r) => ({ who: r.who, text: r.act, at: r.at }))} /></Card>
-            </> : tab === "rel" ? <Card className="dk-spot p-4 @3xl:col-span-2"><Head right={<More>관계도</More>}>관계</Head>
-              <ul className="flex flex-col">{others.map((o) => (
-                <li key={o.name} className="flex items-center gap-3 border-t border-line py-2.5 first:border-t-0 first:pt-0"><Face name={o.name} hue={o.hue} cls="size-9 text-sm" />
-                  <span className="min-w-0 flex-1"><b className="block text-sm">{o.name}</b><span className="block truncate text-xs text-faint">{o.label || "관계 기록 중"}</span></span>
-                  <span className="w-28 shrink-0"><span className="block h-1.5 overflow-hidden rounded-full bg-raised"><i className="dk-grow block h-full rounded-full bg-accent" style={{ width: pct(o.aff) }} /></span></span></li>))}</ul></Card>
-            : tab === "goal" ? <Card className="dk-spot p-4 @3xl:col-span-2"><Head>노리는 것</Head>{M.goals?.filter((g) => g.who === p.name).length ? <Dots items={M.goals.filter((g) => g.who === p.name).map((g) => ({ who: "", text: g.text }))} /> : <p className="text-sm text-faint">아직 정해진 목표가 없어요</p>}</Card>
-            : tab === "mem" ? <Card className="dk-spot p-4 @3xl:col-span-2"><Head right={<More>전체 기록</More>}>기억</Head>{mine.length ? <Dots live items={mine.map((r) => ({ who: "", text: r.act, at: r.at }))} /> : <p className="text-sm text-faint">아직 쌓인 기억이 없어요</p>}</Card>
-            : <Card className="p-4 @3xl:col-span-2"><Head>성인</Head><p className="text-sm text-faint">성인 칸을 켜 둔 경우에만 보여요</p></Card>}
+              <Fold title="감정" hint="나에게" face={<div className="flex flex-col gap-3">{S.feel.map(([l, a, b]) => <TwoBar key={l} label={l} a={a} b={b} />)}<p className="flex justify-between text-[11px] text-faint"><span>← {p.name} 쪽 마음</span><span>내 쪽 마음 →</span></p></div>}>
+                {S.feel.map(([l, a, b]) => <Row key={l} k={l} v={`${p.name} ${a} · 나 ${b ?? "–"}`} />)}</Fold>
+              <Fold title="사람다움" count={`${S.human.reduce((s, [, n]) => s + n, 0)}개`} face={
+                <div className="flex flex-wrap gap-2">{S.human.map(([k, n]) => <span key={k} className="flex items-center gap-1.5 rounded-full bg-raised px-3 py-1.5 text-sm">{k}<b className="grid size-5 place-items-center rounded-full bg-accent text-[11px] text-accent-ink">{n}</b></span>)}</div>}>
+                {S.human.map(([k, n]) => <Row key={k} k={k} v={`${n}개 · 눌러서 보기`} />)}</Fold>
+            </> : tab === "rel" ? <>
+              <Fold wide title={`${p.name} ↔ 나`} hint={S.ladder[S.step]} count={`${S.relSubs.length}칸`} face={
+                <div className="flex flex-col gap-4">
+                  <div className="flex items-center justify-center gap-4 @xl:gap-10">
+                    <span className="flex flex-col items-center gap-1"><Face name={p.name} hue={p.hue} cls="size-12 rounded-full text-base" /><b className="text-xs">{p.name}</b></span>
+                    <span className="h-px w-8 bg-gradient-to-r from-transparent to-[var(--d-accent)] @xl:w-20" />
+                    <Dial v={3} max={10} label="친밀도" sub={S.ladder[S.step]} size={88} />
+                    <span className="h-px w-8 bg-gradient-to-l from-transparent to-[var(--d-accent)] @xl:w-20" />
+                    <span className="flex flex-col items-center gap-1"><Face name="나" hue={220} cls="size-12 rounded-full text-base" /><b className="text-xs">나</b></span>
+                  </div>
+                  <div className="flex flex-col gap-2.5">{S.feel.map(([l, a, b]) => <TwoBar key={l} label={l} a={a} b={b} />)}</div>
+                  <ol className="flex list-none items-center gap-1" aria-label="호감 사다리">{S.ladder.map((s, i) => <li key={s} className={cn("flex-1 rounded-full py-1 text-center text-[11px] font-semibold", i < S.step ? "bg-accent/25 text-accent" : i === S.step ? "bg-accent text-accent-ink" : "bg-raised text-faint")}>{s}</li>)}</ol>
+                </div>}>
+                <Row k="호칭 · 말투" v={`“${S.call}” · ${S.tone}`} />
+                <div className="grid gap-x-6 @xl:grid-cols-2">{S.relSubs.map(([k, v]) => <Row key={k} k={k} v={v} />)}</div>
+              </Fold>
+              <Fold title="관계 연표" hint="전환점만" count={`${S.tl.length}개`} face={
+                <div className="relative px-2 pt-2 pb-1"><span className="absolute top-[13px] right-2 left-2 h-px bg-line" />
+                  <ol className="relative flex list-none justify-between">{S.tl.map(([at, t], i) => <li key={at} className="flex w-20 flex-col items-center gap-1.5 text-center"><i className={cn("size-3 rounded-full ring-4 ring-[var(--d-surface)]", i === S.tl.length - 1 ? "bg-accent" : "bg-[color-mix(in_srgb,var(--d-accent)_45%,var(--d-surface))]")} /><small className="text-[10px] font-bold text-accent">{at}</small><span className="text-[11px] leading-tight text-sub">{t}</span></li>)}</ol></div>}>
+                {S.tl.map(([at, t]) => <Row key={at} k={at} v={t} />)}<Button size="sm" variant="secondary"><Plus />전환점</Button></Fold>
+              <Fold title="다른 인물과" count={`${others.length}명`} face={
+                <ul className="flex flex-col">{others.map((o) => <li key={o.name} className="flex items-center gap-3 border-t border-line py-2 first:border-t-0 first:pt-0"><Face name={o.name} hue={o.hue} cls="size-8 rounded-full text-xs" />
+                  <span className="min-w-0 flex-1"><b className="block text-sm">{o.name}</b><span className="block truncate text-[11px] text-faint">{o.label || "관계 기록 중"}</span></span>
+                  <span className="w-20 shrink-0"><span className="block h-1.5 overflow-hidden rounded-full bg-raised"><i className="dk-grow block h-full rounded-full bg-accent" style={{ width: pct(o.aff) }} /></span></span></li>)}</ul>}>
+                <Row k="애인" v="없음" /><Row k="짝사랑" v="없음" /><Row k="관계 종류" v="같은 반 · 고치기" /></Fold>
+            </> : tab === "goal" ? <>
+              <Fold wide title="노리는 것" count={`${S.goals.length}개`} face={
+                <ul className="flex flex-col gap-3">{S.goals.map(([g, v], i) => <li key={g} className="flex flex-col gap-1.5"><span className="flex justify-between text-sm"><b>{g}</b><small className="tabular-nums text-faint">{v}%</small></span>
+                  <span className="h-1.5 overflow-hidden rounded-full bg-raised"><i className="dk-grow block h-full rounded-full bg-accent" style={{ width: `${v}%`, "--dl": `${150 + i * 120}ms` }} /></span></li>)}</ul>}>
+                <Row k="이번 판의 결" v={S.turn} /><Row k="주사위 · 모순" v="이번 판 주사위 보통" /><Row k="연결된 항목" v={`인물·장소·물건·목표·소문 ${S.links}개`} /></Fold>
+            </> : tab === "mem" ? <>
+              <Fold title="기억에 남은 순간" hint="별이 많을수록 자주 떠올림" count={`${S.moments.length}개`} face={
+                <ul className="flex flex-col">{S.moments.map(([t, n]) => <li key={t} className="flex items-center gap-2 border-t border-line py-2 text-sm first:border-t-0 first:pt-0"><Stars n={n} /><span className="min-w-0 flex-1 truncate">{t}</span></li>)}</ul>}>
+                {S.moments.map(([t, n]) => <Row key={t} k={`${"★".repeat(n)}`} v={t} />)}</Fold>
+              <Fold title="이야기 기록" count={`기록 ${mine.length} · 일기 ${S.diary} · 문서 ${S.docs}`} face={
+                mine.length ? <Dots live items={mine.slice(0, 4).map((r) => ({ who: "", text: r.act, at: r.at }))} /> : <p className="text-sm text-faint">아직 쌓인 기억이 없어요</p>}>
+                <Row k="기록 묶음" v={`${mine.length}개 · 비어 있는 항목 ${S.empty}`} /><Row k="일기" v={`${S.diary}편`} /><Row k="문서 관리" v={`이름 · 문서 ${S.docs}개`} /></Fold>
+            </> : <>
+              <Fold title="지금 상태" face={<dl className="grid grid-cols-2 gap-2">{S.body.map(([k, v]) => <div key={k} className="rounded-lg bg-raised/60 px-3 py-2 ring-1 ring-inset ring-line"><dt className="text-[11px] text-faint">{k}</dt><dd className="text-sm font-semibold">{v}</dd></div>)}</dl>}>
+                {S.body.map(([k, v]) => <Row key={k} k={k} v={v} />)}</Fold>
+              <Fold title="성감대" hint="몸 지도" count={`${S.zones.length}곳`} face={<div className="flex items-center gap-4"><BodyMini zones={S.zones.length} /><Chips accent items={S.zones} /></div>}>
+                <p className="text-sm text-sub">지금 위키의 몸 지도(앞·뒤, 여·남)를 그대로 이 안에 넣어요.</p></Fold>
+              <Fold wide title="성인 프로필" count={`${S.adult.length}칸`} face={<div className="grid gap-2 @xl:grid-cols-3">{S.adult.slice(0, 3).map(([k, v]) => <div key={k} className="rounded-lg bg-raised/60 px-3 py-2 ring-1 ring-inset ring-line"><dt className="text-[11px] text-faint">{k}</dt><dd className="truncate text-sm font-semibold">{v}</dd></div>)}</div>}>
+                {S.adult.map(([k, v]) => <Row key={k} k={k} v={v} />)}</Fold>
+            </>}
           </div>
         </div>
       </div>
     </Frame>);
 }
+// 몸 지도 작은 그림(겉면용): 윤곽 + 점. 펼치면 지금 위키의 몸 지도를 그대로 쓴다
+const BodyMini = ({ zones }) => (
+  <svg viewBox="0 0 60 120" className="h-28 w-14 shrink-0" aria-hidden="true">
+    <g fill="color-mix(in srgb, var(--d-accent) 10%, transparent)" stroke="color-mix(in srgb, var(--d-accent) 45%, transparent)" strokeWidth="1.2">
+      <circle cx="30" cy="14" r="9" /><path d="M18 28 Q30 24 42 28 L45 62 Q38 66 36 64 L37 112 L32 112 L30 72 L28 112 L23 112 L24 64 Q22 66 15 62 Z" />
+    </g>
+    {[[24, 15], [30, 26], [37, 52]].slice(0, zones).map(([x, y], i) => <circle key={i} cx={x} cy={y} r="2.6" fill="var(--d-accent)" className="dk-twinkle" style={{ animationDuration: `${2.4 + i * 0.4}s` }} />)}
+  </svg>);
 function PersonRow({ x, on, pick }) {
   return (
     <button type="button" onClick={pick} aria-current={on ? "true" : undefined}
