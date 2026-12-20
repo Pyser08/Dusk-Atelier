@@ -29,7 +29,7 @@ import { createAssetLoader } from './assets.js';
 import { openAssets } from './screens/assetmgr.js';
 import { renderDev } from './screens/dev.js';
 import { renderKitView } from '../ui2/screens/kitview/index.jsx';
-import { renderSettings2 } from '../ui2/screens/settings/index.jsx';
+import { renderSettings2, mountSettingsPanel } from '../ui2/screens/settings/index.jsx';
 import { renderHome2 } from '../ui2/screens/home2/index.jsx';
 import { renderSettingsTab } from './screens/settingstab.js';
 import { renderCocoaTab } from './screens/cocoa.js';
@@ -465,6 +465,8 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     }
     // 1.7.0: 테마 빌더·스튜디오는 도구 → 채팅 테마 빌더로 옮겼다 (예전 settings 호출도 그대로 동작)
     if (tab === "settings" && ["chattheme", "themebuilder", "themestudio"].includes(sub)) tab = "tools";
+    // 12-20 6단계: 옛 설정 화면은 새 설정으로 갈아끼웠다. 하위 화면(기록·업데이트 설정·정리·꾸미기·프롬프트)은 그대로 옛 탭에서 연다
+    if (tab === "settings" && !sub) tab = "settings2";
     const leaving = tab !== state.tab || sub !== state.sub;
     if (leaving) stashPane();
     if (tab !== state.tab || (sub === "history") !== (state.sub === "history") || (tab === "home" && state.search)) {   // 홈 기능 찾기에서 홈 안 기능(애드온)으로 갈 때도 검색을 비운다
@@ -508,7 +510,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
       const a = links.get("dev");
       if (a) a.hidden = !on;
     }
-    for (const t of TABS) for (const links of [navLinks, topLinks]) { const a = links.get(t.id); if (a && (t.exp || t.hideWhenExp || t.addon)) a.hidden = tabHidden(t, prefs.ui); }
+    for (const t of TABS) for (const links of [navLinks, topLinks]) { const a = links.get(t.id); if (a && (t.exp || t.hideWhenExp || t.addon || t.retired)) a.hidden = tabHidden(t, prefs.ui); }
     // 모바일 아래 탭바: 보일 탭이 하나도 없는 묶음(예: 관리 애드온·ProtLink+가 다 없을 때 '관리')은 숨긴다
     for (const section of SECTION_IDS) { const live = TABS.some((t) => t.section === section && !t.mobileOnly && !tabHidden(t, prefs.ui) && (!t.dev || prefs.ui?.devMode)); const tb = topLinks.get(`section:${section}`); if (tb) tb.hidden = !live; }
     for (const section of SECTION_IDS) { const b = barLinks.get(`section:${section}`); if (b) b.hidden = !TABS.some((t) => t.section === section && !t.mobileOnly && !tabHidden(t, prefs.ui) && (!t.dev || prefs.ui?.devMode)); }
@@ -695,6 +697,8 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     dialogAnywhere,
     // 홈이 검색 칸(기능 찾기)을 자기 자리에 붙인다
     mountSearch: (slot) => placeSearch(slot),
+    // 12-20 애드온 화면 안 새 설정 모양: settingsPanel(host, { groups, only }) → 멈추는 함수. 애드온 칸은 addonOnly(애드온 id)로 고른다
+    ui2: { settingsPanel: (host, o) => mountSettingsPanel(ctx, host, o), addonOnly: (id) => (d) => d.addonId === id },
     prefs,
     svc,
     assets,

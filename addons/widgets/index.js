@@ -18,7 +18,14 @@ export async function activate(api, ctx) {
     ext.add("svc", "widgethome", wh),
     ext.add("row", "tools.frequent", { id: "rb-tool-widgethome", icon: "grid", title: "위젯 홈", desc: "음악·사진·시계·메모를 한 화면에 모은 홈 열기", order: -1, when: () => wh.on(),
       onClick: (c) => c.openWidgetHome().then((ok) => { if (!ok) c.toast(wh.lastError() || "위젯 홈을 열지 못했어요", { error: true }); }) }),
-    ext.add("slot", "settings.cards", card)
+    // 12-20 새 코어(새 설정 화면)면 설정 › 애드온 묶음에 같은 모양의 칸으로(옛 카드는 옛 코어에서만)
+    ctx.app?.ui2 ? ext.add("data", "settings.defs", (c) => ({ id: "widgets", addon: "위젯 홈", rows: [
+      { key: "on", type: "switch", title: "위젯 홈 켜기", desc: "음악·사진·시계·메모·D-day·타이머를 한 화면에. 켜면 리스 메뉴에 ‘위젯 홈’ 버튼이 생겨요.", load: () => wh.on(),
+        save: async (v) => { const ok = await wh.set(v); c.dropPanes?.(); if (v && !ok) throw new Error(wh.lastError() || "위젯 홈을 켜지 못했어요"); return v ? "위젯 홈을 켰어요" : "위젯 홈을 껐어요. 메뉴 버튼은 리스를 새로 열면 사라질 수 있어요"; } },
+      { key: "onload", type: "switch", title: "리스를 켜면 바로 열기", load: () => wh.openOnLoad(), save: async (v) => { await wh.setOpenOnLoad(v); return ""; } },
+      { key: "open", type: "open", title: "위젯 홈 열기", load: async () => null, value: () => "열기",
+        open: async () => { if (!wh.on()) throw new Error("먼저 위젯 홈을 켜 주세요"); const ok = await (c.openWidgetHome ? c.openWidgetHome() : wh.open()); if (!ok) throw new Error(wh.lastError() || "위젯 홈을 열지 못했어요"); } },
+    ] })) : ext.add("slot", "settings.cards", card)
   ];
   wh.boot().catch((e) => console.log(`[Dusk Atelier] 위젯 홈 시작 실패 ${e?.message ?? e}`));
   return { async deactivate() { off.forEach((f) => f()); await wh.shutdown().catch(() => {}); } };

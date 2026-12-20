@@ -139,8 +139,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "baa0e5ad1d2d4125a82b7ce4d3d0065c202119ca797132c4191114e48be73a92",
-      "size": 3005865
+      "sha256": "d67aeafacd6c534d58e0261a133b903f02d7f273f2caa0c2eb0d144ad88cc3ba",
+      "size": 3006625
     },
     {
       "id": "cache",
@@ -266,8 +266,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/widgets.js",
-      "sha256": "23d093a0bc3b6036ecd4bf47b53fcd526dc77789c6f994cced43a8315b3f717e",
-      "size": 254462
+      "sha256": "5c803a561a4976e6b8625976a96add53189c5cb6098eec10f32d99b7f4c810dd",
+      "size": 255439
     },
     {
       "id": "modcompat",
@@ -353,8 +353,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/autoscroll.js",
-      "sha256": "569e727509d20bb172193ae3bcd377a224793b5722ecdab8a82cfebf82c7125e",
-      "size": 17358
+      "sha256": "4e07ef79001b99d59e2b5693a6f28908b58a4b17c4a174bdc5b0c2aae6225cc1",
+      "size": 18596
     },
     {
       "id": "easylore",
@@ -406,8 +406,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/innerthought.js",
-      "sha256": "96622759d739ead594889b60f50721685a4135cdd0493a0aa2810a13c260d5f7",
-      "size": 20441
+      "sha256": "693f1fa4ab12c4c9a6f5f9b3c8e173ef388170c6a2531a93d17f7dbb146e2c70",
+      "size": 21636
     }
   ]
 }

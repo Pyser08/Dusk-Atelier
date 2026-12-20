@@ -37,7 +37,8 @@ export var CRAIL_CSS = `
 /* 폰 아래 탭 */
 @media (max-width:760px){
   .rb-win .rb-tabbar,.rb-win .rb-morehost{display:none}
-  .rb-win .rb-cbar{display:flex;align-items:stretch;flex:none;height:62px;padding:0 6px env(safe-area-inset-bottom,0px);background:var(--rb-win);border-top:1px solid var(--rb-line2);position:relative;z-index:5}
+  .rb-win .rb-cbar{display:flex;align-items:stretch;flex:none;height:62px;padding:0 6px env(safe-area-inset-bottom,0px);background:var(--rb-win);border-top:1px solid var(--rb-line2);position:relative;z-index:65}
+  /* 12-20 사용자: 판이 열리면 가운데 둥근 찾기 단추가 판에 덮여 반으로 잘렸다 → 아래 탭을 판(z 60)보다 위로. 판 아래쪽은 단추가 올라오는 만큼 비워 둔다 */
   .rb-win .rb-cbar .rb-crail-btn{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0}
   .rb-win .rb-cbar .rb-crail-btn .ci{width:46px;height:28px;border-radius:999px}
   .rb-win .rb-cbar .rb-crail-btn .t{font-size:11px}
@@ -98,7 +99,7 @@ export var CRAIL_CSS = `
   .rb-win .rb-cpanel-card{width:100%;max-height:78%;border-radius:24px 24px 0 0;border-width:1px 0 0;box-shadow:0 -16px 40px -20px rgba(0,0,0,.45);animation:rb-cp-up .26s cubic-bezier(.2,.9,.25,1)}
   .rb-win .rb-cpanel-card::before{content:"";position:absolute;top:8px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:99px;background:var(--rb-line)}
   .rb-win .rb-cpanel-head{padding:22px 10px 10px 20px}
-  .rb-win .rb-cpanel-body{padding:2px 12px 22px}
+  .rb-win .rb-cpanel-body{padding:2px 12px 36px}
   .rb-win .rb-cp-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
   .rb-win .rb-cpanel-input{font-size:16px}
 }

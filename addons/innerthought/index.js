@@ -121,7 +121,20 @@ export async function activate(api, ctx) {
       h("small", { class: "rb-muted", style: "padding:8px 0;white-space:normal" }, "모은 속마음은 본문 인물 이름을 눌러 여는 캐릭터 상태창의 ‘속마음’ 탭에서 봐요(장기기억·관계도 애드온)."));
   };
   if (typeof dusk.addQuickSetting === "function") dusk.addQuickSetting({ id: "rb-qs-innerthought", title: "인물 속마음 보기", desc: "본문 사이에 인물 속마음을 생각 풍선으로", value: () => summary(st), settings: (el) => el.append(body()) });
-  if (typeof dusk.addSettingsCard === "function") dusk.addSettingsCard({ title: "인물 속마음 보기", render: (el) => el.append(body()) });
-  dusk.addPage({ title: "인물 속마음 보기", render(el) { dusk.ui.replace(el, dusk.ui.card("인물 속마음 보기", body())); } });
+  if (!ctx.app?.ui2 && typeof dusk.addSettingsCard === "function") dusk.addSettingsCard({ title: "인물 속마음 보기", render: (el) => el.append(body()) });
+  // 12-20 새 설정 모양(사용자 '애드온 설정도 메인 설정처럼'): 칸을 데이터로 내놓아 설정 › 애드온 묶음과 이 화면이 같은 모양(📌 포함)으로 그린다
+  const ID = "innerthought", n05 = [0, 1, 2, 3, 4, 5].map((v) => ({ value: String(v), label: v ? `${v}번` : "0 (어울릴 때만)" }));
+  const offDefs = ext?.add?.("data", "settings.defs", () => ({ id: ID, addon: "인물 속마음 보기", rows: [
+    { key: "on", type: "switch", title: "사용하기", desc: "메인 모델이 본문과 함께 인물 속마음을 써요. 생각 풍선으로 보여요.", load: () => !!st.on, save: (v) => save({ on: v }).then(() => "") },
+    { key: "min", type: "select", title: "인물당 최소", desc: "한 응답에서 인물마다 적어도 이만큼.", options: n05, load: () => String(st.min), save: (v) => save({ min: Number(v) }).then(() => "") },
+    { key: "max", type: "select", title: "인물당 최대", desc: "한 응답에서 인물마다 많아도 이만큼.", options: n05.map((o) => (o.value === "0" ? { ...o, label: "0" } : o)), load: () => String(st.max), save: (v) => save({ max: Number(v) }).then(() => "") },
+    { key: "image", type: "switch", title: "감정 이미지 함께", desc: "속마음 감정에 맞는 봇 이미지를 풍선에 넣어요.", load: () => !!st.image, save: (v) => save({ image: v }).then(() => "") },
+  ] }));
+  if (offDefs) dusk.onCleanup(offDefs);
+  dusk.addPage({ title: "인물 속마음 보기", render(el) {
+    const a = ctx.app;
+    if (a?.ui2?.settingsPanel) { try { const host = h("div", { style: "display:block" }); dusk.ui.replace(el, host); a.ui2.settingsPanel(host, { groups: ["addons"], only: a.ui2.addonOnly(ID) }); return; } catch { /* 옛 카드로 */ } }
+    dusk.ui.replace(el, dusk.ui.card("인물 속마음 보기", body()));
+  } });
   return { deactivate() {} };
 }

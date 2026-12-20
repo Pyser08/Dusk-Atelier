@@ -199,6 +199,15 @@ function paintToc(shell, toc) {
 
 // ── Dusk Cellar (선택 서버) ── 줄 하나: 오른쪽에 상태(확인 중 → 연결됨 vX / 없음). 누르면 상태·주소·다시 확인.
 const cellarText = (st, newV) => (!st ? "확인 중…" : st.ok ? `연결됨 v${st.version}${newV ? ` · 새 버전 v${newV}` : ""}` : st.off ? "꺼짐" : "없음");
+// 12-20 6단계: 새 설정 화면의 'Dusk Cellar' 줄이 같은 창을 연다
+export function openCellarSettings(ctx) {
+  const cel = (ctx.cellar ??= ctx.memory?.cellar ?? createCellar(ctx.api));
+  return openCellar(ctx, cel, () => {});
+}
+export function cellarLine(ctx) {
+  const cel = (ctx.cellar ??= ctx.memory?.cellar ?? createCellar(ctx.api));
+  return cel.status().then((st) => cellarText(st, ctx.cellarNew)).catch(() => cellarText({ ok: false }, ctx.cellarNew));
+}
 function cellarCard(ctx, linkRow, card) {
   const cel = (ctx.cellar ??= ctx.memory?.cellar ?? createCellar(ctx.api));
   const row = linkRow("Dusk Cellar", "리스와 따로 늘 켜져 있는 선택 서버예요. 없어도 모든 기능이 그대로 돼요.", () => openCellar(ctx, cel, paint), "rb-set-cellar", cellarText(cel.peek(), ctx.cellarNew));

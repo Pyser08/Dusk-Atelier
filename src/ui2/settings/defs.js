@@ -9,20 +9,19 @@
 
 // 7묶음(12-20, 배치안 '새 설정 묶음' 표). sub: 한 묶음 안의 작은 제목. soon: 아직 옛 자리에 있는 칸 — [이름, 지금 자리, 열 화면(ctx.go)]
 // 1단계: 장기 기억 '전체 설정' 25칸. 2단계(12-20): 이야기 연출·채팅에 보이는 것·화면·앱은 ctxdefs.js(옛 자리와 같은 저장). 나머지는 '아직 옛 자리' 목록에서 그 화면으로.
-const HOME = "홈 → 꺼내는 판", MEM = "장기 기억 → 설정", WORK = "작업실 → 설정";
+const HOME = "홈 → 꺼내는 판", MEM = "장기 기억 → 설정";
 export const GROUPS = [
   { id: "story", icon: "sparkles", label: "이야기 연출", desc: "공정한 전개·유저 편향·출력량·로어북", soon: [] },
   { id: "chat", icon: "message", label: "채팅에 보이는 것", desc: "주사위·상태창·플로팅 버튼·속마음", soon: [] },
-  { id: "cache", icon: "zap", label: "캐시·비용", desc: "캐싱·⚡상자·PDF·캐시 유지·토큰 상한", subOrder: ["캐싱", "캐싱 · 하나씩 정하기", "PDF", "응답 아래 ⚡ 상자", "캐시 유지 (Gemini)", "옛 대화 자르기", "기억 넣기 토큰"], soon: [["자동 기록 입력 예산", MEM, "memory"]] },
+  { id: "cache", icon: "zap", label: "캐시·비용", desc: "캐싱·⚡상자·PDF·캐시 유지·토큰 상한", subOrder: ["캐싱", "캐싱 · 하나씩 정하기", "PDF", "응답 아래 ⚡ 상자", "캐시 유지 (Gemini)", "옛 대화 자르기", "기억 넣기 토큰"], soon: [] },
   { id: "model", icon: "cpu", label: "AI 모델", desc: "분석·기본 모델·부르는 곳마다·위키 단계", soon: [] },
   { id: "memory", icon: "brain", label: "장기 기억", desc: "기록·기억 넣기·서버·도구", soon: [
-    ["모든 채팅에서 켜기", "홈 → 장기 기억 상태", "home"], ["지난 대화 분석 속도 · 정규식 3 · 대화에 넣기 3", MEM, "memory"],
-    ["주입 로어", MEM, "memory"], ["Jev·추가 프롬프트 창", WORK, "settings"]] },
+    ["모든 채팅에서 켜기", "홈 → 장기 기억 상태", "home"], ["주입 로어 편집", MEM, "memory"]] },
   { id: "devices", icon: "dice", label: "이야기 장치", desc: "목표·관계·감정·연애·성인", soon: [
-    ["목표·전개 세부 칸", MEM, "memory"], ["기억할 것 7칸", MEM, "memory"], ["연애·모순 '하필 그때' 방해 · 세부 장치 7", MEM, "memory"],
-    ["연애 범위 3칸 · 마음·버릇 지침", MEM, "memory"], ["성인: 달아오르는 속도·월경·임신 켜기·성인 장면 연출 9칸", MEM, "memory"]], subOrder: ["세계", "인물", "관계·감정", "연애·모순", "몸·차림"] },
-  { id: "app", icon: "monitor", label: "화면·앱", desc: "화면 모드·꾸미기·업데이트·개발자", soon: [
-    ["더스크 스텔스 켜기", "작업실 → 더스크 스텔스", "stealth"], ["ProtLink+ 켜기 · 시작할 때 확인", "관리 → ProtLink+", "protlink"], ["위젯 홈 · 바로 열기", WORK, "settings"]] },
+    ["처음 등장 때 성인 항목 · 성적 취향 장르 로어", MEM, "memory"], ["성인 장면 연출 세부 칸", MEM, "memory"]], folded: ["목표·전개", "인물", "연애 범위", "묘사·지침", "성인"], subOrder: ["목표·전개", "세계", "인물", "관계·감정", "연애·모순", "연애·모순 · 세부 장치", "연애 범위", "묘사·지침", "몸·차림", "성인"] },
+  { id: "addons", icon: "package", label: "애드온", desc: "켜 둔 애드온의 설정", soon: [] },
+  { id: "app", icon: "monitor", label: "화면·앱", desc: "화면 모드·꾸미기·업데이트·개발자", folded: ["서버·백업", "정리·기록", "도움말", "개발자에게 보내기"], subOrder: ["화면", "업데이트", "고급", "서버·백업", "정리·기록", "개발자에게 보내기", "도움말"], soon: [
+    ["더스크 스텔스 켜기", "작업실 → 더스크 스텔스", "stealth"], ["ProtLink+ 켜기 · 시작할 때 확인", "관리 → ProtLink+", "protlink"]] },
 ];
 // 예전 5묶음(AI 모델·기억·기록·기억 넣기·서버·저장소·도구) → 장기 기억 안의 작은 제목으로(AI 모델은 그대로 묶음)
 const SUBS = { memory: "기억·기록", inject: "기억 넣기", server: "서버·저장소", tools: "도구" };
@@ -121,6 +120,44 @@ export const DEFS = [
   { id: "tool.hypa", group: "tools", type: "action", title: "HypaPlus에서 가져오기", desc: "HypaPlus 기억을 장면·인물 기록으로 옮겨요", action: "hypa", label: "가져오기" },
   { id: "tool.history", group: "tools", type: "action", title: "설정 변경 이력", desc: "언제 무엇을 바꿨는지 보고 되돌려요", action: "history", label: "이력 보기" },
 ];
+
+// 12-20 남은 옛 자리(장기 기억 '기억 옵션'에만 있던 칸). 값·기본값·저장 자리는 mhome.js·guidesui.js와 같다(애드온 화면에도 그대로 남음)
+const O = (a) => a.map(([value, label]) => ({ value, label }));
+const selD = (id, group, sub, title, desc, path, def, opts, extra = {}) => ({ id, group, sub, type: "select", title, desc, options: O(opts), def, get: (S) => at(S, path) ?? def, path, ...extra });
+const swD = (id, group, sub, title, desc, path, def, extra = {}) => ({ id, group, sub, type: "switch", title, desc, def, get: def ? (S) => at(S, path) !== false : (S) => at(S, path) === true, path, ...extra });
+const numSel = (id, group, sub, title, desc, path, def, opts) => ({ id, group, sub, type: "select", title, desc, options: O(opts.map(([v, l]) => [String(v), l])), def: String(def), get: (S) => String(Number(at(S, path)) || def), set: (s, v) => put(s, path, Number(v)), path });
+const contraOn = (S) => S.inject?.contra?.on !== false;
+const CONTRA_DEV = [["guess", "마음 온도차·착각"], ["tell", "몸의 신호"], ["unsaid", "하지 못한 말·다음 날 어색함"], ["firsts", "처음들·속도"], ["noted", "사소한 기억·우리끼리"], ["eyes", "주변의 눈"], ["world", "세계의 방해·장면의 긴장"]];
+const interruptOf = (S) => { const i = S.inject?.contra?.interrupt; return i?.mode === "off" ? "off" : i?.mode === "manual" ? `m${i.pct ?? 15}` : "auto"; };
+DEFS.push(
+  selD("dev.behind", "devices", "목표·전개", "이야기 뒤에서 (뒷이야기)", "유저가 없는 자리에서 인물이 한 일·속마음을 기록해요.", "inject.behind", "some", [["off", "끔"], ["some", "가끔"], ["often", "자주"]]),
+  selD("dev.goalAct", "devices", "목표·전개", "목표대로 행동하기", "인물이 품은 목표와 다음 행동을 대화에 반영해요.", "inject.goalAct", "normal", [["off", "끔"], ["weak", "약하게"], ["normal", "보통"], ["strong", "강하게"]]),
+  selD("dev.chance", "devices", "목표·전개", "우연한 일", "유저와 상관없는 작은 일이 가끔 배경에서 일어나요.", "inject.chance", "weak", [["off", "끄기"], ["weak", "드물게"], ["normal", "가끔"], ["strong", "자주"]]),
+  selD("dev.grain", "devices", "목표·전개", "이번 판의 결", "새 채팅마다 인물의 작은 성향 차이·고민·초반 사건을 정해 그 채팅 내내 유지해요.", "inject.grain", "normal", [["off", "끔"], ["weak", "약하게"], ["normal", "보통"], ["strong", "강하게"]]),
+  selD("dev.conflict", "devices", "목표·전개", "이야기 모순 풀기", "앞뒤가 안 맞는 기록이 생기면 어떻게 할지 골라요.", "inject.conflict", "character", [["character", "성격대로 풀기"], ["fix", "기록 고치기(확신 높은 쪽)"], ["keep", "그냥 두기"], ["ask", "물어보기"]]),
+  selD("dev.diceLevel", "devices", "인물", "주사위 난이도", "후하게일수록 잘 성공해요.", "inject.diceLevel", "normal", [["weak", "후하게"], ["normal", "보통"], ["strong", "엄격하게"]], { show: (S) => S.inject?.dice !== false }),
+  { id: "dev.contra.interrupt", group: "devices", sub: "연애·모순", type: "select", title: "‘하필 그때’ 세계 방해", desc: "분위기가 무르익었을 때 제3자나 전화 같은 방해를 넣어요.",
+    options: O([["auto", "자동 (긴장·단계로)"], ["m5", "드물게 5%"], ["m15", "가끔 15%"], ["m30", "자주 30%"], ["off", "끔"]]), def: "auto", get: interruptOf, path: "inject.contra.interrupt", show: contraOn,
+    set: (s, v) => { s.inject ??= {}; s.inject.contra = { ...(s.inject.contra ?? {}), interrupt: v === "auto" ? { mode: "auto" } : v === "off" ? { mode: "off" } : { mode: "manual", pct: Number(v.slice(1)) } }; } },
+  ...CONTRA_DEV.map(([k, title]) => ({ id: `dev.contra.dev.${k}`, group: "devices", sub: "연애·모순 · 세부 장치", type: "switch", title, def: true, show: contraOn, path: "inject.contra.off",
+    get: (S) => !(S.inject?.contra?.off ?? []).includes(k),
+    set: (s, v) => { s.inject ??= {}; const c = s.inject.contra = { ...(s.inject.contra ?? {}) }; const o = new Set(c.off ?? []); if (v) o.delete(k); else o.add(k); c.off = [...o]; } })),
+  ...[["hetero", "이성애", true], ["gl", "GL (여-여)", true], ["bl", "BL (남-남)", false]].map(([k, title, def]) => ({ id: `dev.romance.${k}`, group: "devices", sub: "연애 범위", type: "switch", title, def, path: `inject.romance.${k}`,
+    desc: k === "hetero" ? "이성적 호감·질투가 생길 조합이에요. 끈 조합은 우정·존중으로만 이어져요." : undefined,
+    get: (S) => (def ? S.inject?.romance?.[k] !== false : S.inject?.romance?.[k] === true) })),
+  swD("dev.guides", "devices", "묘사·지침", "묘사 지침 (심리학·해부학)", "장면에 맞는 감정·몸 묘사 지침을 2개까지 넣어요. 조각 고치기는 장기 기억 화면에서.", "inject.guides", true),
+  swD("dev.heart", "devices", "묘사·지침", "섞인 마음 (겉과 속)", "상반된 감정이 클 때 성격에 맞는 겉행동 지침을 넣어요.", "inject.heart", true),
+  swD("dev.quirks", "devices", "묘사·지침", "버릇 교정", "최근 응답에 반복된 클리셰·문장 패턴을 다음 응답에서 피하게 해요.", "inject.quirks", true),
+  selD("dev.lustMax", "devices", "성인", "성욕이 가득 찼을 때", "성욕 게이지가 90을 넘었을 때 어떻게 할지예요.", "inject.lustMax", "hint", [["off", "끄기"], ["hint", "간접적으로 전달"], ["event", "이벤트 발생"]],
+    { get: (S) => { const v = S.inject?.lustMax; return v === "off" || v === "event" ? v : "hint"; } }),
+  swD("mem.recordKo", "memory", "기억·기록", "기록은 한국어로", "영어로 대화해도 기억과 인물 위키를 한국어로 기록해요.", "inject.recordKo", true),
+  numSel("mem.profileBatch", "memory", "기억·기록", "인물 프로필 묶음", "프로필 호출 한 번에 처리할 인물 수예요. 크면 빠르지만 잘릴 수 있어요.", "profileBatch", 5, [[1, "1명씩"], [2, "2명씩"], [3, "3명씩"], [4, "4명씩"], [5, "5명씩(기본)"], [6, "6명씩"], [8, "8명씩"], [10, "10명씩"]]),
+  numSel("mem.backfillBatch", "memory", "지난 대화 분석", "묶음 크기", "크게 하면 호출 수가 줄어요.", "backfillBatch", 3, [[1, "1개씩"], [2, "2개씩"], [3, "3개씩(기본)"], [5, "5개씩"], [8, "8개씩"]]),
+  numSel("mem.backfillParallel", "memory", "지난 대화 분석", "동시 처리", "2~3개를 함께 보내면 빨라져요. 요청 한도가 나면 저절로 줄여요.", "backfillParallel", 1, [[1, "하나씩(기본)"], [2, "2개 동시"], [3, "3개 동시"]]),
+  swD("mem.inject.on", "memory", "대화에 넣기", "기억을 대화에 넣기", "끄면 기록만 하고 응답에는 넣지 않아요.", "inject.on", true),
+  swD("mem.inject.plus", "memory", "대화에 넣기", "장부 넣기", "열린 항목·관계 변화·지식 경계를 함께 넣어요.", "inject.plus", true),
+  swD("mem.inject.stage3", "memory", "대화에 넣기", "인물 관점·내면 넣기", "관점·내면·기대 불일치를 넣어요. 토큰이 늘 수 있어요.", "inject.stage3", true),
+);
 
 for (const d of DEFS) if (SUBS[d.group]) { d.sub = SUBS[d.group]; d.group = "memory"; }
 // 묶음을 쓰려면 장기 기억 애드온이 있어야 하는지(값을 장기 기억 저장소에 둔다)

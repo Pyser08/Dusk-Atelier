@@ -13,6 +13,7 @@ import { loadMemoryButtonOn } from '../../data/memorybuttonkey.js';
 import { openMenuOrder } from '../../ui/screens/menuorder.js';
 import { watchDefaults } from '../../ui/watch.js';
 import { fpsOn, toggleFps } from '../../ui/fpsmeter.js';
+import { pushHist } from '../../engine/settingsutil.js';
 import { USES, FIXED, RISU_SLOTS, loadUses, saveUse } from '../../data/modeluse.js';
 import { cacheData, CACHE_TEXT } from '../../ui/screens/memory/cachedata.js';
 import { getCfg, saveCfg } from '../../data/modelhub.js';
@@ -98,6 +99,10 @@ export function ctxDefs(ctx) {
       save: async (v) => { toggleFps(ctx.win, v); return v ? "화면 속도를 재요." : "화면 속도 재기를 껐어요."; } },
     ...modelDefs(ctx),
     ...cacheDefs(ctx),
+    ...flowDefs(ctx),
+    ...addonDefs(ctx),
+    ...toolDefs(ctx),
+    ...addonCardDefs(ctx),
   ].filter(Boolean);
 }
 
@@ -157,4 +162,77 @@ function cacheDefs(ctx) {
     row("geminiPdf", "PDF"), row("wikiPdf", "PDF"),
   ];
   return make();
+}
+
+// 12-20 남은 옛 자리: 인물 위키(자동 기록) 설정 값 — 장기 기억 화면 '기억 옵션'과 같은 값(flow.settings), 바꾸면 변경 이력에도 남긴다
+function flowDefs(ctx) {
+  const M = ctx.ext?.get?.("svc", "memory") ?? ctx.memory;
+  if (!M?.flow?.settings) return [];
+  let stP = null;
+  const st = () => (stP ??= Promise.resolve(M.flow.settings()).then((s) => { if (!s || s.status?.().blocked) throw new Error("인물 위키 설정을 읽지 못했어요"); return s; }));
+  const upd = async (fn) => {
+    const s = await st(), before = s.rawSnapshot(); s.update(fn);
+    try { const after = s.rawSnapshot(); await M.store?.updateIndex?.((i) => { i.settingsHistory = pushHist(i.settingsHistory, "flow", before, after); }); } catch { /* 이력은 부가 기능 */ }
+  };
+  return [
+    { id: "cache.writerBudget", group: "cache", sub: "기억 넣기 토큰", type: "number", title: "자동 기록 입력 예산", desc: "인물 위키 자동 기록이 한 번에 읽는 글의 양이에요. 기본값이면 충분해요.", unit: "토큰", min: 1000, max: 1000000, step: 1000,
+      load: async () => (await st()).rawSnapshot().writerInputBudgetTokens ?? 48000,
+      save: async (v) => { const n = Math.min(1000000, Math.max(1000, Math.round(Number(v) || 48000))); await upd((x) => { x.writerInputBudgetTokens = n; }); return ""; } },
+    { id: "dev.cycle", group: "devices", sub: "성인", type: "switch", title: "월경·임신 기록", desc: "여성 인물의 월경 주기를 이야기 날짜로 따라가고, 임신 여부를 성인 탭에 기록해요.",
+      load: async () => { const r = (await st()).rawSnapshot(); return r?.sexualDesireEnabled === true && r?.features?.openness?.cycle === true; },
+      save: async (v) => { await upd((x) => { x.features ??= {}; x.features.openness ??= {}; x.features.openness.cycle = v; if (v) x.sexualDesireEnabled = true; }); return v ? "월경·임신 기록을 켰어요. 다음 응답부터 따라가요." : "월경·임신 기록을 껐어요."; } },
+  ];
+}
+
+// 12-20 애드온 설정(사용자 '애드온 설정도 메인 설정처럼'): 애드온이 ext "data"/"settings.defs"로 칸을 내놓으면
+// 새 설정 '애드온' 묶음(작은 제목 = 애드온 이름)과 그 애드온 화면(ctx.ui2.settingsPanel, only)에서 같은 칸을 그린다. 값·저장은 애드온 것.
+//   내놓는 꼴: (ctx) => ({ addon: "이름", rows: [{ key, type: switch|select|number|open, title, desc, options, min, max, step, unit, load, save, open, value }] })
+export function addonDefs(ctx) {
+  return (ctx.ext?.list?.("data", "settings.defs") ?? []).flatMap((f) => {
+    let pack; try { pack = f(ctx); } catch { return []; }
+    if (!pack?.rows?.length) return [];
+    const aid = pack.id ?? pack.addon;
+    return pack.rows.filter((r) => r?.key && typeof r.load === "function").map((r) => ({ ...r, id: `addon.${aid}.${r.key}`, group: "addons", sub: r.sub ? `${pack.addon} · ${r.sub}` : pack.addon, addonId: aid }));
+  });
+}
+
+// 12-20 6단계(옛 설정 화면 갈아끼우기): 옛 설정에만 있던 줄 — 서버·백업·정리·도움말·보낼 내용 보기. 누르면 옛 창을 그대로 연다(필요할 때만 불러옴)
+function toolDefs(ctx) {
+  const ui = () => import('../../ui/screens/settingstab.js');
+  const tools = () => import('../../ui/screens/tools.js');
+  const fail = (e) => ctx.toast?.(String(e?.message ?? e), { error: true });
+  const o = (id, sub, title, desc, open, extra = {}) => ({ id, group: "app", sub, type: "open", title, desc, load: async () => null, value: () => "", open: () => Promise.resolve().then(open).catch(fail), ...extra });
+  return [
+    o("app.cellar", "서버·백업", "Dusk Cellar", "리스와 따로 늘 켜져 있는 선택 서버예요. 없어도 모든 기능이 그대로 돼요.", () => ui().then((m) => m.openCellarSettings(ctx)),
+      { load: () => ui().then((m) => m.cellarLine(ctx)).catch(() => ""), value: (v) => v || "" }),
+    o("app.backup", "서버·백업", "백업 만들기", "모듈·에셋·설정을 zip 한 파일로", () => tools().then((m) => m.fullBackup(ctx))),
+    o("app.restore", "서버·백업", "백업에서 복원", "전체 백업 zip으로 되살리기", () => tools().then((m) => m.fullRestore(ctx))),
+    o("app.history", "정리·기록", "기록 · 되돌리기", "편집·삭제 전 상태 보기", () => ctx.go("settings", "history")),
+    o("app.updset", "정리·기록", "업데이트 설정 자세히", "새로 가져온 봇 자동 감지·채팅 백업", () => ctx.go("settings", "updset")),
+    o("app.cleanup", "정리·기록", "설정 정리", "저장한 순서·폴더·프리셋 골라 지우기", () => ctx.go("settings", "cleanup")),
+    ctx.hub?.setCacheStats ? o("app.cachePreview", "개발자에게 보내기", "캐시 통계 · 보낼 내용 보기", "실제로 나가는 숫자를 그대로 보여 드려요", () => import('../../ui/screens/cacheconsent.js').then((m) => m.showCachePreview(ctx))) : null,
+    ctx.hub?.setBreaks ? o("app.breakPreview", "개발자에게 보내기", "깨짐 정보 · 보낼 내용 보기", "실제로 나가는 내용을 그대로 보여 드려요", () => import('../../ui/screens/cacheconsent.js').then((m) => m.showBreakPreview(ctx))) : null,
+    o("app.bug", "도움말", "버그 신고 · 기능 건의", "문제나 바라는 기능을 개발자에게 바로 보내요. 보낼 내용은 먼저 보여 드려요", () => import('../../ui/screens/bugreport.js').then((m) => m.openBugReport(ctx))),
+    ctx.openOnboarding ? o("app.onboard", "도움말", "시작 안내 다시 보기", "처음 설정을 단계별로 다시 해요", () => ctx.openOnboarding()) : null,
+    o("app.discover", "도움말", "기능 맛보기 다시 켜기", "홈에서 다음에 써 볼 기능을 하나씩 다시 권해요", async () => { await ctx.prefs.saveUi({ discover: {} }); ctx.toast?.("홈에서 다시 권해 드릴게요."); }),
+    o("app.tour", "도움말", "처음 둘러보기", "버튼을 하나씩 짚어 드려요", () => import('../../ui/tour.js').then((m) => m.openTour(ctx))),
+    o("app.whatsnew", "도움말", "새로 바뀐 점", "", () => import('../../ui/whatsnew.js').then((m) => m.openChangelog(ctx, m.CHANGELOG.slice(0, 4), "변경 기록")), { value: () => `v${ctx.version ?? ""}` }),
+    { ...o("mem.prompts", "도구", "기억·인물 위키 프롬프트", "기억·인물 위키를 쓸 때 덧붙는 프롬프트(Jev·추가 프롬프트)", () => ctx.go("settings", "prompts")), group: "memory" },
+    o("app.about", "도움말", "정보 · 라이선스", "버전·AGPL-3.0·소스 위치", () => import('../../ui/screens/about.js').then((m) => m.openAbout(ctx))),
+  ].filter(Boolean);
+}
+
+// 옛 모양 애드온 카드(커스텀 애드온의 addSettingsCard 등 slot "settings.cards")는 '애드온' 묶음에 한 줄씩: 누르면 그 카드를 창으로 연다
+function addonCardDefs(ctx) {
+  const list = ctx.ext?.list?.("slot", "settings.cards") ?? [];
+  return list.map((f, i) => {
+    let title = "애드온 설정";
+    try { const el = f(ctx); title = (el?.querySelector?.(".h, b, h3, h4")?.textContent ?? el?.getAttribute?.("aria-label") ?? title).trim() || title; } catch { /* 제목 없이 */ }
+    return { id: `addon.card.${i}`, group: "addons", sub: "옛 모양 카드", type: "open", title, desc: "이 애드온이 아직 옛 모양으로 내놓은 설정이에요.", load: async () => null, value: () => "열기",
+      open: () => import('../../ui/kit.js').then(({ modal }) => modal(ctx.win, (done) => { let el = null; try { el = f(ctx); } catch { /* 없음 */ }
+        const close = document.createElement("button"); close.type = "button"; close.className = "rb-btn"; close.textContent = "닫기"; close.onclick = () => done();
+        const box = document.createElement("div"); box.className = "rb-dialog"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", title);
+        const foot = document.createElement("div"); foot.style.cssText = "display:flex;justify-content:flex-end;margin-top:12px"; foot.append(close);
+        if (el) box.append(el); box.append(foot); return box; })) };
+  });
 }

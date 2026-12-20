@@ -262,5 +262,86 @@
  },
  "memory/memory/설정|스위치|기록|지난 대화 분석에 함께 기록": {
   "to": "settings2:mem.backfillExtras"
+ },
+ "memory/memory/설정|스위치|기록|기록은 한국어로": {
+  "to": "settings2:mem.recordKo"
+ },
+ "memory/memory/설정|고르기|기록|묶음 크기": {
+  "to": "settings2:mem.backfillBatch"
+ },
+ "memory/memory/설정|고르기|기록|동시 처리": {
+  "to": "settings2:mem.backfillParallel"
+ },
+ "memory/memory/설정|고르기|기록|인물 프로필 묶음": {
+  "to": "settings2:mem.profileBatch"
+ },
+ "memory/memory/설정|고르기|목표·전개|이야기 뒤에서 (뒷이야기)": {
+  "to": "settings2:dev.behind"
+ },
+ "memory/memory/설정|고르기|목표·전개|목표대로 행동하기": {
+  "to": "settings2:dev.goalAct"
+ },
+ "memory/memory/설정|고르기|목표·전개|우연한 일": {
+  "to": "settings2:dev.chance"
+ },
+ "memory/memory/설정|고르기|목표·전개|이번 판의 결": {
+  "to": "settings2:dev.grain"
+ },
+ "memory/memory/설정|고르기|목표·전개|주사위 난이도": {
+  "to": "settings2:dev.diceLevel"
+ },
+ "memory/memory/설정|고르기|목표·전개|이야기 모순 풀기": {
+  "to": "settings2:dev.conflict"
+ },
+ "memory/memory/설정|스위치|목표·전개|묘사 지침": {
+  "to": "settings2:dev.guides"
+ },
+ "memory/memory/설정|스위치|목표·전개|버릇 교정": {
+  "to": "settings2:dev.quirks"
+ },
+ "memory/memory/설정|스위치|기억할 것|섞인 마음": {
+  "to": "settings2:dev.heart"
+ },
+ "memory/memory/설정|고르기|관계·감정|‘하필 그때’ 세계 방해": {
+  "to": "settings2:dev.contra.interrupt"
+ },
+ "memory/memory/설정|스위치|세부 장치 N개|마음 온도차·착각": {
+  "to": "settings2:dev.contra.dev.guess"
+ },
+ "memory/memory/설정|스위치|세부 장치 N개|몸의 신호": {
+  "to": "settings2:dev.contra.dev.tell"
+ },
+ "memory/memory/설정|스위치|세부 장치 N개|하지 못한 말·다음 날 어색함": {
+  "to": "settings2:dev.contra.dev.unsaid"
+ },
+ "memory/memory/설정|스위치|세부 장치 N개|처음들·속도": {
+  "to": "settings2:dev.contra.dev.firsts"
+ },
+ "memory/memory/설정|스위치|세부 장치 N개|사소한 기억·우리끼리": {
+  "to": "settings2:dev.contra.dev.noted"
+ },
+ "memory/memory/설정|스위치|세부 장치 N개|주변의 눈": {
+  "to": "settings2:dev.contra.dev.eyes"
+ },
+ "memory/memory/설정|스위치|세부 장치 N개|세계의 방해·장면의 긴장": {
+  "to": "settings2:dev.contra.dev.world"
+ },
+ "memory/memory/설정|스위치|관계·감정|이성애": {
+  "to": "settings2:dev.romance.hetero"
+ },
+ "memory/memory/설정|스위치|관계·감정|GL (여-여)": {
+  "to": "settings2:dev.romance.gl"
+ },
+ "memory/memory/설정|스위치|관계·감정|BL (남-남)": {
+  "to": "settings2:dev.romance.bl"
+ },
+ "memory/memory/설정|스위치|대화에 넣기|기억을 대화에 넣기": {
+  "to": "settings2:mem.inject.on"
+ },
+ "memory/memory/설정|스위치|대화에 넣기|장부 넣기 (열린 항목·관계 변화·지식 경계)": {
+  "to": "settings2:mem.inject.plus"
+ },
+ "memory/memory/설정|스위치|대화에 넣기|인물 관점·내면·기대 불일치 넣기 (토큰이 늘 수 있어요)": {
+  "to": "settings2:mem.inject.stage3"
  }
 }

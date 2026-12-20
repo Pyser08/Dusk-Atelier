@@ -5,18 +5,23 @@
 //   아직 옮기지 않은 칸은 묶음마다 '아직 옛 자리' 목록으로 보여 주고, 누르면 그 화면으로 간다(찾기에도 나온다).
 // 2단계(12-20): 이야기 연출·채팅에 보이는 것·화면·앱 칸(ctxdefs.js, 옛 자리와 같은 저장). 찾기는 적는 대로 칸 바로 아래에 맞는 설정이 뜨고, 누르면 그 줄로 가서 반짝인다.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowUpRight, Brain, ChevronDown, ChevronRight, CornerDownLeft, Cpu, Dices, MessageSquare, Monitor, RotateCcw, Search, Sparkles, Zap } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Brain, Package, ChevronDown, ChevronRight, CornerDownLeft, Cpu, Dices, MessageSquare, Monitor, RotateCcw, Search, Sparkles, Zap } from "lucide-react";
 import { Badge, Button, EmptyState, SettingGroup, SettingRow, Skeleton, cn, useStagger } from "../../../../ui-kit/index.js";
-import { DEFS, GROUPS, readDef, isChanged } from "../../settings/defs.js";
+import { DEFS, GROUPS as ALL_GROUPS, readDef, isChanged } from "../../settings/defs.js";
 import { useSettings, usePins, isCx } from "../../settings/useSettings.jsx";
 
-const ICONS = { sparkles: <Sparkles />, message: <MessageSquare />, zap: <Zap />, cpu: <Cpu />, brain: <Brain />, dice: <Dices />, monitor: <Monitor /> };
+const ICONS = { sparkles: <Sparkles />, message: <MessageSquare />, zap: <Zap />, cpu: <Cpu />, brain: <Brain />, dice: <Dices />, monitor: <Monitor />, package: <Package /> };
 
-export function SettingsScreen({ ctx, actions }) {
-  const { S, X, ALL, hasMem, save, usable, ok, control } = useSettings(ctx, actions);
+// groups: 이 묶음만(애드온 화면 안에 넣을 때 — 12-20 '애드온 설정도 메인 설정처럼'), embedded: 큰 제목 없이(남의 화면 안), only(d): 칸 고르기, foot: 맨 아래 덧붙일 것
+export function SettingsScreen({ ctx, actions, groups, embedded = false, only, foot }) {
+  const { S, X, ALL: ALL0, hasMem, save, usable, ok, control } = useSettings(ctx, actions);
+  // 애드온 묶음은 칸을 내놓은 애드온이 있을 때만
+  const GROUPS = useMemo(() => (groups ? groups.map((id) => ALL_GROUPS.find((x) => x.id === id)).filter(Boolean) : ALL_GROUPS).filter((x) => x.id !== "addons" || ALL0.some((d) => d.group === "addons")), [groups, ALL0]);
+  const ALL = useMemo(() => ALL0.filter((d) => GROUPS.some((x) => x.id === d.group) && (!only || only(d))), [ALL0, GROUPS]);   // eslint-disable-line
   const [pins, togglePin] = usePins(ctx);
-  const [g, setG] = useState(GROUPS[0].id), [q, setQ] = useState("");
-  const [opened, setOpened] = useState(false);   // 폰: 묶음 하나를 열었는지
+  const [g, setG] = useState(GROUPS[0]?.id), [q, setQ] = useState("");
+  const single = GROUPS.length === 1;   // 묶음 하나뿐(애드온 설정)이면 목차 없이 바로 내용
+  const [opened, setOpened] = useState(single);   // 폰: 묶음 하나를 열었는지
   // 폰인지: 화면 크기가 아니라 이 화면(플러그인 창 안) 너비로
   const root = useRef(null), [narrow, setNarrow] = useState(false);
   useLayoutEffect(() => {
@@ -41,14 +46,14 @@ export function SettingsScreen({ ctx, actions }) {
   useEffect(() => setAct(0), [key]);
   const [flash, setFlash] = useState(null);
   const [openSubs, setOpenSubs] = useState({});   // 접힌 작은 묶음 중 펼친 것 { "묶음|작은 묶음": true }
-  const foldable = (sub, list) => !!sub && (list.length > 6 || /하나씩/.test(sub) || list.some((d) => d.type === "note") || (list.some((d) => d.type === "model") && list.length > 1));
+  const foldable = (sub, list) => !!sub && ((GROUPS.find((x) => x.id === g)?.folded ?? []).includes(sub) || list.length > 6 || /하나씩/.test(sub) || list.some((d) => d.type === "note") || (list.some((d) => d.type === "model") && list.length > 1));
   const summary = (list) => {
     if (list.some((d) => d.type === "note")) return `${list.length}곳 · 눌러서 까닭 보기`;
     if (list.some((d) => d.type === "model")) { const own = list.filter((d) => X?.[d.id]); return own.length ? `따로 고른 곳 ${own.length} (${own.slice(0, 2).map((d) => d.title).join(", ")}${own.length > 2 ? " …" : ""}) · 나머지 ${list.length - own.length}곳은 기본 따름` : `${list.length}곳 모두 기본 따름`; }
     const ch = S ? list.filter((d) => !isCx(d) && isChanged(d, S)).length : 0;
     return `${list.length}칸${ch ? ` · 바꾼 것 ${ch}` : ""} · 눌러서 펼치기`;
   };
-  const changedIn = (gid) => (S && usable(gid) ? DEFS.filter((d) => d.group === gid && isChanged(d, S)).length : 0);
+  const changedIn = (gid) => (S && usable(gid) ? DEFS.filter((d) => !only || only(d)).filter((d) => d.group === gid && isChanged(d, S)).length : 0);
   const movedIn = (gid) => ALL.filter((d) => d.group === gid).length;
 
   const box = useRef(null);
@@ -92,8 +97,9 @@ export function SettingsScreen({ ctx, actions }) {
       <ArrowUpRight className="size-4 shrink-0 text-faint" />
     </button>);
 
-  const group = GROUPS.find((x) => x.id === g);
-  const total = S ? DEFS.filter((d) => ok(d) && isChanged(d, S)).length : 0;
+  const group = GROUPS.find((x) => x.id === g) ?? GROUPS[0];
+  if (!group) return null;
+  const total = S ? DEFS.filter((d) => GROUPS.some((x) => x.id === d.group) && (!only || only(d))).filter((d) => ok(d) && isChanged(d, S)).length : 0;
   const pick = (id) => { setG(id); setQ(""); setOpened(true); };
 
   // 묶음 하나의 내용
@@ -171,30 +177,32 @@ export function SettingsScreen({ ctx, actions }) {
 
   // 폰: 묶음 목록 → 눌러서 들어가기(뒤로 단추). 찾기는 목록 위에서
   if (narrow) return (
-    <div ref={root} className="@container mx-auto flex w-full flex-col gap-4 p-4" data-narrow="">
+    <div ref={root} className={cn("@container mx-auto flex w-full flex-col gap-4", embedded ? "py-2" : "p-4")} data-narrow="">
       {opened ? <>
-        <div className="flex items-center gap-2">
+        {single ? null : <div className="flex items-center gap-2">
           <Button variant="ghost" size="sm" id="rb-set2-back" onClick={() => setOpened(false)}><ArrowLeft />설정</Button>
-        </div>
+        </div>}
         <section ref={box} className="flex min-w-0 flex-col gap-4" aria-live="polite">{title}{content}</section>
       </> : <>
-        <header className="flex flex-col gap-3"><div><h1 className="text-xl font-extrabold tracking-[-0.03em]">설정</h1><p className="text-sm text-sub">모든 봇에 공통으로 적용돼요. 바꾸면 바로 저장돼요.</p></div>{searchBox}</header>
+        <header className="flex flex-col gap-3">{embedded ? null : <div><h1 className="text-xl font-extrabold tracking-[-0.03em]">설정</h1><p className="text-sm text-sub">모든 봇에 공통으로 적용돼요. 바꾸면 바로 저장돼요.</p></div>}{searchBox}</header>
         <section ref={box} className="flex min-w-0 flex-col gap-4" aria-live="polite">
           <nav aria-label="설정 묶음" className="dk-glass divide-y divide-line overflow-hidden rounded-xl border border-line">{GROUPS.map((x) => navItem(x, true))}</nav>
         </section>
       </>}
+      {foot && (!opened || single) ? foot : null}
     </div>);
 
   return (
-    <div ref={root} className="@container mx-auto flex w-full max-w-5xl flex-col gap-5 p-4 md:p-8">
+    <div ref={root} className={cn("@container mx-auto flex w-full max-w-5xl flex-col gap-5", embedded ? "py-2" : "p-4 md:p-8")}>
       <header className="relative z-20 flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="text-xl font-extrabold tracking-[-0.03em]">설정</h1><p className="text-sm text-sub">모든 봇에 공통으로 적용돼요. 바꾸면 바로 저장돼요.</p></div>
+        {embedded ? <span /> : <div><h1 className="text-xl font-extrabold tracking-[-0.03em]">설정</h1><p className="text-sm text-sub">모든 봇에 공통으로 적용돼요. 바꾸면 바로 저장돼요.</p></div>}
         <div className="w-full sm:w-80">{searchBox}</div>
       </header>
       <div className="flex gap-6">
-        <nav aria-label="설정 묶음" className="flex w-48 shrink-0 flex-col gap-0.5">{GROUPS.map((x) => navItem(x, false))}</nav>
+        {single ? null : <nav aria-label="설정 묶음" className="flex w-48 shrink-0 flex-col gap-0.5">{GROUPS.map((x) => navItem(x, false))}</nav>}
         <section ref={box} className="flex min-w-0 flex-1 flex-col gap-5" aria-live="polite">{title}{content}</section>
       </div>
+      {foot ?? null}
     </div>
   );
 }

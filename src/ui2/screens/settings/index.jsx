@@ -15,3 +15,13 @@ export function renderSettings2(ctx) {
   const actions = settingsActions(ctx, () => go());
   go();
 }
+
+// 12-20 애드온 화면 안에 새 설정 모양을 그대로(사용자 '애드온 설정도 메인 설정처럼 깔끔하게'). ctx.ui2.settingsPanel로 애드온에 넘긴다.
+//   groups: 묶음들(예: 장기 기억 ["memory","devices","cache"]), only(d): 칸 고르기(예: 이 애드온이 내놓은 칸만). 돌려주는 함수로 내린다.
+export function mountSettingsPanel(ctx, host, { groups, only } = {}) {
+  let stop;
+  const go = () => { stop?.(); stop = mountKit(host, <SettingsScreen ctx={ctx} actions={actions} groups={groups} only={only} embedded />, kitLook(ctx.prefs?.ui?.theme, ctx.state?.mode)); };
+  const actions = settingsActions(ctx, () => go());
+  go();
+  return () => stop?.();
+}

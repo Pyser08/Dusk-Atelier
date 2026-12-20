@@ -50,7 +50,20 @@ export function usageCard(u) {
 }
 
 // 2.4.0 설정 칸: 줄들을 9개 묶음 상자로
-function setPanel(memOptions, memorySettings, extra, adv) {
+function setPanel(memOptions, memorySettings, extra, adv, ctx = null) {
+  // 12-20 사용자 '애드온 설정도 메인 설정처럼 깔끔하게': 새 코어(ctx.ui2.settingsPanel)면 새 설정과 같은 모양(묶음·접힌 요약·📌)으로 그린다.
+  //   칸 정의·저장은 코어 설정 표(defs.js)와 같은 값이라 여기서 바꾸든 설정에서 바꾸든 같다. 장기 기억에만 있는 창(묘사 지침 조각·성인 항목 무작위·
+  //   장르 로어·인물 위키·게이지 배수·고급)은 아래 '장기 기억에만 있는 것'에 짧게 둔다. 옛 코어면 아래 옛 상자 그대로.
+  if (ctx?.ui2?.settingsPanel) {
+    const host = h("div", { class: "rb-mem-set2", style: "display:block" });
+    try { ctx.ui2.settingsPanel(host, { groups: ["memory", "devices", "cache"] }); } catch { return setPanel(memOptions, memorySettings, extra, adv); }
+    const only = [...memOptions.querySelectorAll("[data-mem-only]")];
+    for (const el of only) el.querySelectorAll('[role="switch"]').forEach((x) => { if (el.dataset.memOnly === "nosw") x.remove(); });
+    const more = h("section", { class: "rb-card bordered rb-mem-onlyhere", "aria-label": "장기 기억 화면에만 있는 것" },
+      h("h3", { class: "rb-h3", style: "margin:0 0 6px;font-size:14px" }, "장기 기억 화면에만 있는 것"),
+      ...only, ...extra.filter(Boolean), adv);
+    return h("div", { class: "rb-mem4-col rb-mem4-set rb-mem-options" }, host, more);
+  }
   const pick = (sec) => [...(sec?.children ?? [])].filter((el) => !el.classList.contains("h") && !el.classList.contains("rb-ailegend"));
   const legend = memOptions.querySelector(".rb-ailegend");
   const el = settingsGroups([...pick(memOptions), ...pick(memorySettings), ...extra], { legend, adv });
@@ -126,7 +139,7 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
     const draw = () => host.replaceChildren(segmented(LUST_MODES, now, (v) => { const old = now; now = v; saveQuiet((st) => { st.inject ??= {}; st.inject.lustMax = v; }, null, v, () => { now = old; draw(); }); }, "성욕이 가득 찼을 때")); draw();
     memOptions.append(h("div", { class: "rb-srow", id: "rb-mem-lustmax", style: "flex-direction:column;align-items:stretch;gap:8px" }, h("span", { class: "t" }, h("span", null, "성욕이 가득 찼을 때", aiTag("lustmax")),
       h("small", null, "인물의 성욕 게이지가 90을 넘었을 때예요. 끄기: 게이지만 기록하고 응답에는 안 알려요. 간접적으로 전달(기본): 시선·말투 같은 작은 신호로만 비쳐요. 이벤트 발생: 인물이 먼저 다가가요.")), host)); }
-  memOptions.append(guidesRow(ctx, idx, save));
+  { const g = guidesRow(ctx, idx, save); g.dataset.memOnly = "nosw"; memOptions.append(g); }   // 새 모양에선 켜기는 위 표에, 조각 고치기만 아래에
   memOptions.append(heartRow(idx, save));
   memOptions.append(quirkRow(idx, save));
   memOptions.append(romanceRow(idx, save));
@@ -163,8 +176,8 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
         switchEl(on0, { label: "월경·임신 기록", onChange: (v, el) => { setSwitch(el, v); try { st.update((x) => { x.features ??= {}; x.features.openness ??= {}; x.features.openness.cycle = v; if (v) x.sexualDesireEnabled = true; }); ctx.toast(v ? "월경·임신 기록을 켰어요. 다음 응답부터 따라가요." : "월경·임신 기록을 껐어요."); } catch (e) { fail(ctx)(e); } } }));
       cycRow.hidden = false;
     })().catch(() => {}); }
-  memOptions.append(adultSeedRow(ctx));   // 2.2.6 처음 등장 때 성인 항목 무작위로(누르면 설정 창, 기본 꺼짐)
-  memOptions.append(genreLoreRow(ctx));   // 0.4.0 성적 취향 장르 로어
+  { const r = adultSeedRow(ctx); if (r) r.dataset.memOnly = "1"; memOptions.append(r); }   // 2.2.6 처음 등장 때 성인 항목 무작위로(누르면 설정 창, 기본 꺼짐)
+  { const r = genreLoreRow(ctx); if (r) r.dataset.memOnly = "1"; memOptions.append(r); }   // 0.4.0 성적 취향 장르 로어
   // 숫자 칸(기억 넣기 토큰·대화 기록 한도)은 맨 아래(2.1.5). 리수폿 일괄 사용은 리수폿 화면에 있어 여기선 뺐다.
   memOptions.append(h("div", { class: "rb-srow rb-mem-tokens", id: "rb-mem-tokens" }, h("span", { class: "t" }, "기억 넣기 토큰", h("small", null, "응답마다 넣는 기억의 양이에요. ‘인물 기억’은 등장인물 몫, ‘전체 상한’은 부가 정보까지 합친 최대치예요. 너무 크면 비용이 늘고 앞내용을 놓칠 수 있어요.")),
     h("div", { class: "rb-mem-tokpair", style: "display:flex;gap:8px;flex-wrap:wrap" },
@@ -245,7 +258,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
       actions: [{ label: "다른 채팅 보기", icon: "list", onClick: () => { m.page = "bots"; redraw(); } }] });
     const { tabs: tabRow, panels: panelEls } = memTabs(m, [["glance", "한눈에"], ["opt", "설정"]], {
       glance: h("div", { class: "rb-mem4-col" }, empty),
-      opt: setPanel(memOptions, memorySettings, [potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx)], ctx.prefs.advanced ? gHost : advFold(ctx, "memory", true)),
+      opt: setPanel(memOptions, memorySettings, [potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx)], ctx.prefs.advanced ? gHost : advFold(ctx, "memory", true), ctx),
     });
     return replace(host, h("div", { class: "rb-mem3 rb-mem4-wrap" }, h("div", { class: "rb-mem2-main rb-mem4" }, memHead(ctx, redraw), embedBar, tabRow, ...panelEls)));
   }
@@ -481,7 +494,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
         wgo("clock", "#f5c451", "시간선", "이야기 속 날짜 순서", () => openDetail("timeline"), "rb-mem-go-timeline"),
         mapRow, meRow),
       h("div", { class: "rb-mh-h" }, h("span", null, `인물 ${rel.length}명`)), peopleCards(rel)),
-    opt: setPanel(memOptions, memorySettings, [potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx)], advEl),
+    opt: setPanel(memOptions, memorySettings, [potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx)], advEl, ctx),
   };
   const { tabs: tabRow, panels: panelEls } = memTabs(m, TABS4, panels);
   const main = h("div", { class: "rb-mem2-main rb-mem4" },
