@@ -137,7 +137,7 @@ export function keepAliveRow(idx, save, ctx) {
   const fields = h("div", { style: "display:flex;gap:10px;flex-wrap:wrap", hidden: !cfg.on }, num("몇 분마다", "every", 1, 55), num("쉬면 멈출 때(분)", "idle", 5, 240));
   return h("div", { class: "rb-srow", id: "rb-mem-keepalive", style: "flex-direction:column;align-items:stretch;gap:8px" },
     h("div", { style: "display:flex;align-items:center;gap:10px" }, h("span", { class: "t", style: "flex:1" }, h("span", null, "캐시 유지 (Gemini)"),
-      h("small", null, "Gemini 캐시는 몇 분만 쉬어도 식어요. 켜면 메시지가 없는 동안 정한 분마다 직전 요청을 출력 10토큰 정도로 다시 보내 캐시를 데워 둬요. 핑마다 캐시된 입력 요금(정가의 약 5%)과 마지막 2천여 토큰 정가가 들고, 요청 횟수 한도에도 들어가요. 정한 시간만큼 쉬거나 다른 채팅으로 옮기면 멈추고, 첫 핑에서 캐시가 안 맞으면 바로 멈춰요. 생성 중지 버튼으로도 멈춰요.")),
+      h("small", null, "대화가 쉬는 동안 정한 간격으로 짧은 요청을 보내 캐시가 식지 않게 해요. 매번 소액의 요금이 들고, 설정 시간이 지나거나 다른 채팅으로 옮기면 멈춰요.")),
       switchEl(cfg.on, { label: "캐시 유지", onChange: (v, el) => { setSwitch(el, v); fields.hidden = !v; put({ on: v }); } })),
     fields, stat);
 }
@@ -154,7 +154,8 @@ export function trimLimitRow(idx, save) {
 // 12-16 사용자 결정: 캐싱 토글 하나로 — 최대 효율은 '다 켬'이니 '캐싱 켜기' 하나만 누르면 캐시 맞춤·자동 맞춤·이어붙이기·학습식 유동 지침·
 //   내 말 뒤 바뀌는 글 앞으로·옛 대화 자르기를 모두 켠다. 끄면 글 자리 바꾸기(맞춤 계열)만 끄고 옛 대화 자르기는 그대로 둔다(토큰 절약 기능이라).
 //   하나씩 정하는 스위치는 '하나씩 정하기'에 접어 둔다(시험·문제 확인용).
-export const cacheAllOn = (inj, fitOn) => fitOn !== false && autoFitDefault(inj) && liftPostDefault(inj) && inj?.trimOld !== false;
+export { cacheAllOn } from "../../../engine/cachedefaults.js";   // 12-20: 코어(새 홈 캐시 상자 대체 경로)도 쓰게 엔진으로 옮김
+import { cacheAllOn } from "../../../engine/cachedefaults.js";
 export function cacheAllRow(idx, save, ctx, { details = [] } = {}) {
   const V = () => ctx?.memory?.cacheView;
   const on = cacheAllOn(idx.settings?.inject, V()?.fitOn?.());

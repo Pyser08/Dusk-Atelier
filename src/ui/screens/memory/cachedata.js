@@ -4,7 +4,7 @@
 // 애드온 안에 둔다(코어는 ext "data"/"home.cache"로만 받는다).
 import { autoFitDefault, liftPostDefault } from "../../../engine/cachedefaults.js";
 import { setRisuSubPdf } from "../../../data/wikipdf.js";
-import { cacheAllOn } from "./guidesui.js";
+import { cacheAllOn } from "../../../engine/cachedefaults.js";
 
 export const CACHE_TEXT = {
   warn: "캐시 맞춤이 꺼져 있어요. 매 턴 바뀌는 Dusk 글(기억·위키)이 통째로 맨 뒤에 붙어 캐시가 덜 걸려요. 시험 중이 아니면 켜 두세요.",

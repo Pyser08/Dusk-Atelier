@@ -88,7 +88,7 @@ export async function renderGlobalSettings(ctx, host, { redraw, panel = false, b
       num("기록 시작 턴(1=첫 응답부터)", () => S.startTurn ?? 1, (s, v) => { s.startTurn = Math.max(1, v); }, { min: 1, max: 50, def: 1 }), num("N턴마다 분석", () => S.everyN, (s, v) => { s.everyN = Math.max(1, v); }, { min: 1, max: 20, def: 1 }),
       num("짧은 응답 기준(글자)", () => S.minChars, (s, v) => { s.minChars = v; }, { max: 2000, def: 120 }), num("인물당 기록 상한", () => S.personCap, (s, v) => { s.personCap = Math.max(20, v); }, { min: 20, max: 2000, def: 300 }),
       sw("OOC 상담은 기록하지 않기", S.skipOoc !== false, (s, v) => { s.skipOoc = v; }),
-      h("p", { class: "rb-muted" }, "켜 두면(기본) (OOC: …)·[OOC: …]·((…))·‘OOC:’로 시작하는 줄을 기억·인물 위키 분석에서 빼요. 연출 지시와 RP가 섞인 말은 OOC 부분만 빠지고, 실제 이야기에서 일어난 일은 그대로 기록돼요. 상담 중 나온 제안·기각된 전개도 사실로 적지 않게 기록 모델에 알려요. 채팅 원문은 바뀌지 않아요."),
+      h("p", { class: "rb-muted" }, "켜 두면(기본) (OOC: …)·[OOC: …]·((…)) 같은 OOC 내용은 기억과 위키에서 빼요. RP와 섞여 있으면 실제 이야기만 기록돼요."),
       sw("로어북에 있는 인물만 새로 기록", S.loreOnly !== false, (s, v) => { s.loreOnly = v; }),
       h("p", { class: "rb-muted" }, "켜 두면 봇 설명이나 로어북에 이름이 있는 인물만 위키에 새로 만들어요. 로어북이 비어 있으면 제한하지 않아요."),
       sw("가벼운 모델 모드", S.light === true, (s, v) => { s.light = v; }),

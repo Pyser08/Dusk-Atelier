@@ -1,5 +1,6 @@
 /** @jsxRuntime automatic */
 // 새 홈을 옛 틀(app.js)에 붙이는 다리. 팝업은 옛 창을 그대로 연다.
+import { cacheData } from "../../../ui/screens/memory/cachedata.js";
 import { mountKit } from "../../../../ui-kit/index.js";
 import { kitLook } from "../../../ui/theme.js";
 import { Home } from "./Home.jsx";
@@ -31,7 +32,10 @@ export function renderHome2(ctx) {
     hhmm, hint: CACHE_HINT, bug: () => openBugReport(ctx), tour: () => openTour(ctx), changelog: () => openChangelog(ctx, CHANGELOG.slice(0, 4), "변경 기록"),
     manageLive: TABS.some((t) => t.section === "manage" && !t.mobileOnly && !tabHidden(t, ctx.prefs.ui)),
     provider: !!(ctx.provider && ctx.prefs.ui?.experimental),
-    cache: (ctx.ext?.list?.("data", "home.cache") ?? []).map((f) => { try { return f(ctx); } catch { return null; } }).find(Boolean) ?? null,
+    // 12-20 사용자 신고(PC 꺼내는 판에 캐시·PDF 없음): 배포된 장기기억 애드온(main)엔 아직 새 홈용 'data home.cache'가 없다(이 브랜치에서 더함).
+    //   그 애드온이 없으면 코어가 같은 cacheData로 직접 만든다(장기기억 서비스 'svc memory'만 있으면 됨). 애드온 쪽이 있으면 그쪽이 먼저
+    cache: (ctx.ext?.list?.("data", "home.cache") ?? []).map((f) => { try { return f(ctx); } catch { return null; } }).find(Boolean)
+      ?? (() => { try { return cacheData(ctx, ctx.ext?.get?.("svc", "memory") ?? ctx.memory); } catch { return null; } })() ?? null,
     addons: ctx.addons ? { STATE, CHIP: ADDON_CHIP, SHORT: ADDON_SHORT, CUSTOM_NOTE, rowState, groupByCategory, importFile: importAddonFile, confirmRemoveOfficial, confirmRemoveCustom, exportCustom: exportCustomAddon, openTarget: addonOpenTarget, openMaker: openAddonMaker } : null,
     // 안내 카드: 옛 카드를 만들어 글·버튼을 읽는다(한 번에 하나만, 옛 홈과 같은 순서). onChange면 다시 고른다
     notices: async (redraw) => {
