@@ -697,8 +697,8 @@ function Sec5({ id, i = 0, right, children }) {
       <span aria-hidden="true" className="pointer-events-none absolute -top-24 -right-20 -z-10 size-64 rounded-full" style={{ background: `radial-gradient(closest-side, ${tint5(hue, 0.18)}, transparent)` }} />
       <header className="mb-4 flex flex-wrap items-start gap-x-3 gap-y-2">
         <span className="dk-ico grid size-10 shrink-0 place-items-center rounded-[13px] [&_svg]:size-5" style={{ background: tint5(hue), color: ink5(hue) }}><Ic /></span>
-        <div className="min-w-0 flex-1 basis-32"><h3 className="text-[17px] leading-tight font-bold tracking-[-0.02em]">{title}</h3>{kids[0]}</div>
-        {right ? <div className="flex flex-wrap gap-1.5">{right}</div> : null}
+        <div className={cn("min-w-0 flex-1 basis-32", right && "@max-md:basis-[calc(100%-52px)]")}><h3 className="text-[17px] leading-tight font-bold tracking-[-0.02em]">{title}</h3>{kids[0]}</div>
+        {right ? <div className="flex flex-wrap gap-1.5 @max-md:pl-[52px]">{right}</div> : null}
       </header>
       {kids.slice(1)}
     </Card>);
