@@ -39,6 +39,9 @@ const Person = ({ p }) => <Item lead={<Avatar name={p.name} hue={p.hue} />} titl
 
 export function MemHome({ ctx, model: M, settingsActions }) {
   const [page, setPage] = useState(null);   // null = 첫 화면, 아니면 { id, title }
+  // 넓은 화면(창 안 너비 1024px 이상)이면 인물 카드를 6장까지(12-20 사용자: PC 양옆이 휑하다)
+  const [wide, setWide] = useState(false);
+  useEffect(() => { const el = box.current; if (!el) return; const read = () => setWide(el.clientWidth >= 1024); read(); const ro = new ResizeObserver(read); ro.observe(el); return () => ro.disconnect(); }, [page?.id]);
   const box = useRef(null);
   useStagger(box, [page?.id], { step: 22, max: 10, duration: 260 });
   const [on, setOn] = useState(M.on);
@@ -136,8 +139,8 @@ export function MemHome({ ctx, model: M, settingsActions }) {
     </div>);
   const peopleSec = (
     <div className="@3xl:col-start-1 @3xl:row-span-3 @3xl:row-start-1">
-      <Sec title="인물" more={people > 4 ? `${people}명 모두` : "관계도"} onMore={people > 4 ? () => go("people", "인물") : M.openRelmap}>
-        {people ? <div className="grid grid-cols-2 gap-2">{M.people.slice(0, 4).map((p) => <PersonCard key={p.name} p={p} />)}</div>
+      <Sec title="인물" more={people > (wide ? 6 : 4) ? `${people}명 모두` : "관계도"} onMore={people > (wide ? 6 : 4) ? () => go("people", "인물") : M.openRelmap}>
+        {people ? <div className={cn("grid grid-cols-2 gap-2", people >= 3 && "@5xl:grid-cols-3")}>{M.people.slice(0, wide ? 6 : 4).map((p) => <PersonCard key={p.name} p={p} />)}</div>
           : <p className="rounded-2xl border border-dashed border-line px-4 py-5 text-center text-sm text-faint">대화가 쌓이면 인물이 여기에 모여요</p>}
       </Sec>
     </div>);
@@ -159,7 +162,7 @@ export function MemHome({ ctx, model: M, settingsActions }) {
       </Sec>
     </div>) : null;
   return (
-    <div ref={box} className="@container mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 pt-4 pb-10 md:px-8 md:pt-8">
+    <div ref={box} className="@container mx-auto flex w-full max-w-[1360px] flex-col gap-5 px-1 pt-2 pb-10 md:px-8 md:pt-8">
       <header className="flex items-end justify-between gap-3" data-enter="">
         <div className="min-w-0"><p className="text-xs font-semibold tracking-wide text-accent">장기 기억</p>
           <h1 className="truncate text-[26px] font-extrabold tracking-[-0.035em]">{M.bot}</h1><p className="truncate text-sm text-sub">{M.chat}</p></div>
@@ -173,7 +176,7 @@ export function MemHome({ ctx, model: M, settingsActions }) {
         {action ? <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-3"><span className="min-w-0 flex-1 basis-40 text-xs leading-relaxed text-sub">{prog ? "" : todo.text}</span>{action}</div> : null}
         {M.notice ? <p className="mt-3 text-xs text-warn">{M.notice}</p> : null}
       </div>
-      <div className="grid content-start gap-5 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,340px)] @3xl:items-start">{tiles}{peopleSec}{recentSec}{goalSec}</div>
+      <div className="grid content-start gap-5 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,340px)] @5xl:grid-cols-[minmax(0,1fr)_minmax(0,400px)] @3xl:items-start">{tiles}{peopleSec}{recentSec}{goalSec}</div>
     </div>);
 }
 
