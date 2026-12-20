@@ -256,6 +256,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     // 2.2.0: 채팅이 없어도 같은 칸 나누기(한눈에·옵션·설정). 기록 칸은 채팅이 있어야 해서 뺀다.
     const empty = emptyState({ icon: "brain", title: "열린 채팅이 없어요", text: "채팅을 열면 그 채팅의 기억을 보여 줘요. 설정은 채팅 없이도 바꿀 수 있어요.",
       actions: [{ label: "다른 채팅 보기", icon: "list", onClick: () => { m.page = "bots"; redraw(); } }] });
+    if (ctx.ui2?.memoryHome) { const kit = h("div", { class: "rb-mem-kit" }); replace(host, kit); ctx.ui2.memoryHome(kit, { empty: true, otherChats: () => { m.page = "bots"; redraw(); } }); return; }
     const { tabs: tabRow, panels: panelEls } = memTabs(m, [["glance", "한눈에"], ["opt", "설정"]], {
       glance: h("div", { class: "rb-mem4-col" }, empty),
       opt: setPanel(memOptions, memorySettings, [potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx)], ctx.prefs.advanced ? gHost : advFold(ctx, "memory", true), ctx),
@@ -388,11 +389,12 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
   let failCount = 0, failLast = "";
   try { const fl = M.failLog ? await M.failLog.list() : []; failCount = fl.length; failLast = fl[0] ? `${fl[0].area} · ${fl[0].title}` : ""; } catch { /* 목록 없이 */ }
   // 도구 6개(2.4.0): 흩어진 버튼을 한곳에. 실패·전체 기록은 '기록 로그' 하나로(메뉴에서 고름)
-  const tool = (ic, k, name, sub, onClick, id, badge) => h("button", { type: "button", class: "rb-card bordered rb-mh-tool", style: `--k:${k}`, onClick, id }, h("span", { class: "ico", "aria-hidden": "true" }, icon(ic, 18)), h("span", { class: "t" }, h("b", null, name), h("small", null, sub)), badge ? h("span", { class: "rb-mem-failn" }, String(badge)) : null);
+  const toolList = [], entList = [];   // 12-20 새 UI(ctx.ui2.memoryHome)에 넘길 데이터
+  const tool = (ic, k, name, sub, onClick, id, badge) => (toolList.push({ icon: ic, name, sub, open: onClick, id, badge }), h("button", { type: "button", class: "rb-card bordered rb-mh-tool", style: `--k:${k}`, onClick, id }, h("span", { class: "ico", "aria-hidden": "true" }, icon(ic, 18)), h("span", { class: "t" }, h("b", null, name), h("small", null, sub)), badge ? h("span", { class: "rb-mem-failn" }, String(badge)) : null));
   let logsBtn = null;
-  const openLogs = () => {
+  const openLogs = (e) => {
     if (!M.eventLog) return openFailLog(ctx).then(() => redraw()).catch(fail(ctx));
-    openMenu(ctx.win, logsBtn, [
+    openMenu(ctx.win, (e?.currentTarget?.isConnected ? e.currentTarget : null) ?? logsBtn, [
       { label: `실패 기록${failCount ? ` · ${failCount}건` : ""}`, icon: "alert", onClick: () => openFailLog(ctx).then(() => redraw()).catch(fail(ctx)) },
       { label: "전체 기록 (디버깅)", icon: "list", onClick: () => openEventLog(ctx).catch(fail(ctx)) }]);
   };
@@ -426,8 +428,8 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     qrow("세계 탭", qi.world === true, (o, v) => { o.world = v; }, true));
 
   // 2.4.0: 위키 칸 입구 — 인물 위키는 크게(강조색), 나머지는 아이콘 단추
-  const wgo = (ic, k, name, sub, onClick, id, off = false) => h("button", { type: "button", class: ["rb-card", "bordered", "rb-mh-wbtn", off && "is-off"], style: `--k:${k}`, onClick, id },
-    h("span", { class: "ico", "aria-hidden": "true" }, icon(ic, 20)), h("span", { class: "t" }, h("b", null, name), h("small", null, off ? "설정에서 ‘세계 탭’을 켜면 모여요" : sub)), h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 16)));
+  const wgo = (ic, k, name, sub, onClick, id, off = false) => (entList.push({ icon: ic, name, sub: off ? "설정에서 ‘세계 탭’을 켜면 모여요" : sub, open: onClick, id, off }), h("button", { type: "button", class: ["rb-card", "bordered", "rb-mh-wbtn", off && "is-off"], style: `--k:${k}`, onClick, id },
+    h("span", { class: "ico", "aria-hidden": "true" }, icon(ic, 20)), h("span", { class: "t" }, h("b", null, name), h("small", null, off ? "설정에서 ‘세계 탭’을 켜면 모여요" : sub)), h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 16))));
   // '나' 한 줄 카드 (1.8.3): 다른 인물들이 나를 어떻게 기억하는지
   const meRow = wgo("character", "#ff8a5c", "나에 대한 기억", "다른 인물이 나를 보고 부르는 법", () => { m.page = "me"; redraw(); }, "rb-mem-go-me");
 
@@ -472,6 +474,52 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
             try { await M.store.updateFolder(cur.chaId, cur.chatId, (f) => { const p = Object.values(f.people ?? {}).find((x) => (x.key ?? x.name) === r.key); const x = p?.records?.find((y) => y.id === r.id); if (x) { x.act = String(v).slice(0, 80); x.user = true; } }); ctx.toast("고쳤어요."); } catch (e) { fail(ctx)(e); }
             redraw(); } }, "수정") : null))
       : h("li", { class: "rb-muted" }, "아직 쌓인 기록이 없어요.")));
+  // 12-20 애드온 리뉴얼(시안): 새 코어면 장기 기억 홈을 새 UI(ctx.ui2.memoryHome)로 그린다. 데이터·동작은 위에서 만든 것 그대로
+  if (ctx.ui2?.memoryHome) {
+    const gl = glanceStory(folder ?? {}, { seenAt: m.plusSeen?.[cacheKey] ?? null, onAll: () => {} });
+    const goalSec = gl.find((x) => /노리는/.test(x.querySelector("h3")?.textContent ?? "")), behindSec = gl.find((x) => x !== goalSec);
+    const goals = [...(goalSec?.querySelectorAll(".row") ?? [])].map((r) => ({ who: r.querySelector("b")?.textContent ?? "", text: [...r.children].slice(1).map((c) => c.textContent).join(" · ") }));
+    const behind = [...(behindSec?.querySelectorAll(".rb-bh-row") ?? [])].map((r) => r.textContent.replace(/\s+/g, " ").trim());
+    const editRec = (r) => async () => {
+      const v = await promptDialog(ctx.win, { title: "기록 수정", label: "행동 (80자)", value: r.act, ok: "저장" }); if (!v) return;
+      try { await M.store.updateFolder(cur.chaId, cur.chatId, (f) => { const p = Object.values(f.people ?? {}).find((x) => (x.key ?? x.name) === r.key); const x = p?.records?.find((y) => y.id === r.id); if (x) { x.act = String(v).slice(0, 80); x.manual = true; } }); } catch (e) { fail(ctx)(e); }
+      redraw();
+    };
+    const dummy = () => h("button");
+    const qset = (set, full) => (v) => { const fn = (st) => { st.inject ??= {}; set(st.inject, v); }; return full ? qSave(fn) : qQuiet(fn, dummy(), v); };
+    const ENT = ["rb-mem-go-world", "rb-mem-go-scenes", "rb-mem-go-timeline", "rb-mem-go-relmap-row", "rb-mem-go-me"];
+    const rowOf = (el, icon, fallback) => el ? { name: (el.querySelector(".t")?.firstChild?.textContent ?? fallback).trim() || fallback, sub: el.querySelector("small")?.textContent ?? "", icon, open: () => el.querySelector("button#rb-guides-open")?.click() ?? el.click() } : null;
+    const inModal = (title, el) => () => modal(ctx.win, (done) => h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", "aria-label": title, style: "width:min(640px,94vw);max-height:86vh;overflow:auto" }, h("h3", { class: "rb-h3" }, title), el, h("div", { class: "btns" }, btn("닫기", { kind: "primary", onClick: () => done(null) }))));
+    const onlyEls = [...memOptions.querySelectorAll("[data-mem-only]")];
+    const gauge = gaugeMultCard(ctx);
+    const model = {
+      bot: cur.botName || "이름 없는 캐릭터", chat: cur.chatName || "이 채팅", on, setOn,
+      status: { kind: !on ? "off" : botCfg.paused ? "err" : last?.injected ? "on" : "prep", text: status.textContent.replace(/\s+/g, " ").trim() },
+      nums: [{ key: "people", label: "인물", n: rel.length }, { key: "rec", label: "저장된 기록", n: u.total }, { key: "used", label: "이번에 넣음", n: last?.injected ? u.used : 0 }, { key: "todo", label: "미처리", n: plan ? plan.todo : 0 }],
+      usage: USAGE_KINDS.filter(([k]) => u[k]).map(([key, label]) => ({ key, label, n: u[key] })),
+      todo: { kind: todoKind, text: todoText[todoKind] ?? "", act: todoAct ? { label: todoAct.textContent.trim(), run: () => todoAct.click(), primary: true } : null },
+      progressEl: prog, notice: !caps.analyze ? "이 저장소에서는 분석을 BardWiki가 해요. 기록 보기만 쓸 수 있어요." : null,
+      people: rel.map((n) => ({ name: n.name, hue: hue(n.name), label: String(n.uLabel || "").split(" · ")[0], aff: n.aff, sum: n.sum, open: () => openPerson(n.name) })),
+      goals, behind, behindTitle: behindSec?.querySelector("h3")?.textContent?.replace(/^\S+\s/, "") ?? null,
+      openGoals: () => { m.worldSec = "goals"; openDetail("world"); }, openBehind: () => openDetail("behind"), openRelmap: () => ctx.go("relmap"), openRecords: () => openDetail("scenes"),
+      recent: recAll.map((r) => ({ id: r.id, who: r.who, act: r.act, at: at(r.at), grade: gradeBadge(r.g)?.textContent ?? "", edit: r.id ? editRec(r) : null })),
+      tools: toolList,
+      quick: [{ title: "장면 상태창 (응답 아래)", on: qi.scenePanel !== false, set: qset((o, v) => { o.scenePanel = v; }) }, { title: "캐릭터 상태창 (이름 누르기)", on: qi.nameLinks !== false, set: qset((o, v) => { o.nameLinks = v; }) }, { title: "세계 탭", on: qi.world === true, set: qset((o, v) => { o.world = v; }, true) }],
+      wiki: { open: () => openDetail("people"), sub: `인물 ${rel.length}명 · 성격·마음·관계·목표·기억을 문서로 봐요` },
+      entrances: [{ icon: "globe", name: "세계", sub: idx.settings?.inject?.world === true ? "장소·물건·세력·목표·소문" : "설정에서 ‘세계 탭’을 켜면 모여요", open: () => openDetail(idx.settings?.inject?.world === true ? "world" : "people"), id: "rb-mem-go-world", off: idx.settings?.inject?.world !== true },
+        { icon: "list", name: "상황", sub: "장면마다 누가·어디서", open: () => openDetail("scenes"), id: "rb-mem-go-scenes" }, { icon: "clock", name: "시간선", sub: "이야기 속 날짜 순서", open: () => openDetail("timeline"), id: "rb-mem-go-timeline" },
+        ...entList].sort((a, b) => ENT.indexOf(a.id) - ENT.indexOf(b.id)),
+      onlyHere: [rowOf(potRow(ctx, m, redraw), "book", "인물 위키 설정"), rowOf(erosyncRow(ctx, m, redraw), "alert", "NSFW 설정"), ...onlyEls.map((el) => rowOf(el, "sparkle", "설정")),
+        gauge ? { name: "게이지 배수", sub: "호감·성욕 같은 게이지가 오르내리는 빠르기", icon: "sparkle", open: inModal("게이지 배수", gauge) } : null,
+        advEl ? { name: "고급: 기록·기억 넣기 세부", sub: "분석 시점·넣는 항목·로어·진단·위험 구역", icon: "brain", open: inModal("고급 설정", advEl) } : null].filter(Boolean),
+      tab: { glance: "glance", people: "wiki", opt: "set" }[m.memTab] ?? "glance", onTab: (t) => { m.memTab = { glance: "glance", wiki: "people", set: "opt" }[t]; },
+    };
+    const kit = h("div", { class: "rb-mem-kit" });
+    replace(host, kit);
+    ctx.ui2.memoryHome(kit, model);
+    (m.plusSeen ??= {})[cacheKey] = Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : null;
+    return;
+  }
   const TABS4 = [["glance", "한눈에"], ["people", "위키"], ["opt", "설정"]];
   const panels = {
     // 기록 칸은 없앰: 한눈에 위쪽 = 바로가기 | 나·관계도, 아래 = 최근 기록(12건) 전체 폭

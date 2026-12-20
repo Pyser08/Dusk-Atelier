@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { build } from "esbuild";
 import { buildKitCss } from "../ui-kit/build-css.mjs";
-const OUT = process.argv[2] ?? "tools/home2-preview/out", STEP = process.argv[3] ?? "";
+const OUT = process.argv[2] ?? "tools/home2-preview/out", STEP = process.argv[3] ?? "", START = process.argv[4] ?? "home";   // 처음 열 화면(예: memory)
 fs.mkdirSync(OUT, { recursive: true });
 await buildKitCss();
 const r = await build({ entryPoints: ["tests/e2e/app.entry.js"], bundle: true, write: false, format: "iife", platform: "browser", minify: true, logLevel: "error",
@@ -24,7 +24,7 @@ fs.writeFileSync(path.join(OUT, "index.html"), `<!DOCTYPE html>
 <script>{
   const ui = { promptIntroDone: true, tourDone: true, tourVer: 99, onboardDone: true, uiMode: "advanced", devMode: true, simpleNoticeDone: true };
   window.bootApp({ "rbm:seenVersion:v1": "9.9.9", "rbm:ui:v1": JSON.stringify(ui) }, { memory: true, story: true, onboard: true })
-    .then(() => { document.getElementById("wait").remove(); window.__app.ctx.go("home"); })
+    .then(() => { document.getElementById("wait").remove(); window.__app.ctx.go(${JSON.stringify(START)}); })
     .catch((e) => { document.getElementById("wait").textContent = "열지 못했어요: " + (e && e.message || e); });
 }</script></body></html>
 `);

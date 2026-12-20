@@ -30,6 +30,7 @@ import { openAssets } from './screens/assetmgr.js';
 import { renderDev } from './screens/dev.js';
 import { renderKitView } from '../ui2/screens/kitview/index.jsx';
 import { renderSettings2, mountSettingsPanel } from '../ui2/screens/settings/index.jsx';
+import { mountMemoryHome } from '../ui2/screens/memhome/index.jsx';
 import { renderHome2 } from '../ui2/screens/home2/index.jsx';
 import { renderSettingsTab } from './screens/settingstab.js';
 import { renderCocoaTab } from './screens/cocoa.js';
@@ -698,7 +699,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     // 홈이 검색 칸(기능 찾기)을 자기 자리에 붙인다
     mountSearch: (slot) => placeSearch(slot),
     // 12-20 애드온 화면 안 새 설정 모양: settingsPanel(host, { groups, only }) → 멈추는 함수. 애드온 칸은 addonOnly(애드온 id)로 고른다
-    ui2: { settingsPanel: (host, o) => mountSettingsPanel(ctx, host, o), addonOnly: (id) => (d) => d.addonId === id },
+    ui2: { settingsPanel: (host, o) => mountSettingsPanel(ctx, host, o), addonOnly: (id) => (d) => d.addonId === id, memoryHome: (host, model) => mountMemoryHome(ctx, host, model) },   // 12-20 애드온 리뉴얼: 장기 기억 홈
     prefs,
     svc,
     assets,
