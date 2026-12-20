@@ -47,7 +47,10 @@ export function CoverFlow({ items, label = "바로가기", start = 0, className,
     };
     const done = () => { clearTimeout(settle); settle = 0; cancelAnimationFrame(raf); raf = 0; paint(true); };
     // lite: 미는 동안은 읽기만, 멈추면(scrollend, 없으면 마지막 움직임 120ms 뒤) 한 번 쓰기
+    let peek = 0;
     const on = () => {
+      // 스크롤 연동(sd): 기울기는 CSS가 하니 가운데 번호만 0.1초에 한 번 읽는다(매 프레임 읽지 않음)
+      if (sd) { if (!peek) peek = setTimeout(() => { peek = 0; paint(false); }, 100); return; }
       if (!raf) raf = requestAnimationFrame(() => paint(!lite));
       if (lite && !sd) { clearTimeout(settle); settle = setTimeout(done, 120); }
     };
@@ -56,9 +59,9 @@ export function CoverFlow({ items, label = "바로가기", start = 0, className,
     curRef.current = first; setCur(first);
     go(first, false); paint(true);
     t.addEventListener("scroll", on, { passive: true });
-    if (lite && !sd) t.addEventListener("scrollend", done);
+    if (lite) t.addEventListener("scrollend", done);
     const ro = new ResizeObserver(() => { go(curRef.current, false); done(); }); ro.observe(t);
-    return () => { t.removeEventListener("scroll", on); t.removeEventListener("scrollend", done); ro.disconnect(); cancelAnimationFrame(raf); clearTimeout(settle); };
+    return () => { t.removeEventListener("scroll", on); t.removeEventListener("scrollend", done); ro.disconnect(); cancelAnimationFrame(raf); clearTimeout(settle); clearTimeout(peek); };
   }, [items.length, lite, sd]);   // eslint-disable-line
   const key = (e) => {
     if (e.key === "ArrowRight") { e.preventDefault(); go(Math.min(items.length - 1, curRef.current + 1)); }

@@ -1,4 +1,5 @@
 import { buildPatch, changedAssetPaths, planPatch, viewKeys } from '../../engine/patch.js';
+import { fpsOn, toggleFps } from '../fpsmeter.js';
 import { nextVersion } from '../../engine/devcheck.js';
 import { findProject, recordRelease } from './dev.js';
 import { pickView } from '../../engine/merge3.js';
@@ -36,6 +37,21 @@ export function devToggleCard(ctx, onChange) {
       ctx.toast(v ? "개발자 모드를 켰어요" : "개발자 모드를 껐어요");
       onChange?.();
     } })
+  );
+}
+// 화면 속도 재기(폰 버벅임 찾기): 켜면 플러그인 창 오른쪽 위에 초당 화면 수·끊김을 띄운다. 창을 닫으면 꺼진다
+export function fpsCard(ctx) {
+  return h(
+    "div",
+    { class: "rb-card pad bordered", style: "display:flex;gap:14px;align-items:center;margin-bottom:14px", id: "rb-fpsmeter" },
+    h("span", { style: "width:40px;height:40px;border-radius:12px;background:var(--rb-acc-soft);color:var(--rb-acc-text);display:flex;align-items:center;justify-content:center;flex-shrink:0" }, icon("zap", 20)),
+    h(
+      "div",
+      { style: "flex:1;min-width:0;display:flex;flex-direction:column;gap:2px" },
+      h("b", null, "화면 속도 재기"),
+      h("span", { class: "rb-muted", style: "white-space:normal" }, "창 오른쪽 위에 1초에 화면을 몇 번 그리는지와 끊긴 횟수를 보여 줘요. 끊기면 빨갛게 바뀌어요. 창을 닫으면 꺼져요.")
+    ),
+    switchEl(fpsOn(), { label: "화면 속도 재기", onChange: (v, el) => { setSwitch(el, toggleFps(ctx.win, v)); } })
   );
 }
 export function experimentalCard(ctx, onChange) {

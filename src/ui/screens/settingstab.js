@@ -7,7 +7,7 @@ import { icon } from '../icons.js';
 import { openTour } from '../tour.js';
 import { CHANGELOG, openChangelog } from '../whatsnew.js';
 import { LORE_DEFAULTS, loadLoreSettings, saveLoreSettings } from '../../data/lorerules.js';
-import { devToggleCard, experimentalCard } from './devtools.js';
+import { devToggleCard, experimentalCard, fpsCard } from './devtools.js';
 import { renderCleanup, fullBackup, fullRestore } from './tools.js';
 import { renderSettings } from './settings.js';
 import { renderUpdateSettings } from './updsettings.js';
@@ -166,7 +166,8 @@ export async function renderSettingsTab(ctx, { reuse = false } = {}) {
       devToggleCard(ctx, () => {
         ctx.refreshTabs();
         renderSettingsTab(ctx, { reuse: true });
-      })
+      }),
+      fpsCard(ctx)
     ];
   }
   // 고급은 점선 '고급' 칸 없이 묶음 카드를 그대로 오른쪽 열에 둔다
