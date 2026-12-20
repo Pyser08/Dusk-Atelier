@@ -771,7 +771,7 @@ function Ring5({ v, max, size = 84, hue }) {
       <svg viewBox={`0 0 ${size} ${size}`} className="absolute inset-0 -rotate-90"><circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--d-line)" strokeWidth={size > 70 ? 7 : 6} strokeDasharray={v == null ? "3 4" : undefined} />
         {v != null ? <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={`url(#${gid})`} strokeWidth={size > 70 ? 7 : 6} strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - f)} className="animate-[dk-draw_1100ms_var(--ease-out)_both]" style={{ "--len": C, animationDelay: "350ms" }} /> : null}
         <defs><linearGradient id={gid}><stop offset="0" stopColor="color-mix(in srgb, var(--d-accent) 55%, var(--d-surface))" /><stop offset="1" stopColor="var(--d-accent)" /></linearGradient></defs></svg>
-      <span className="relative flex flex-col items-center leading-none">{v == null ? <b className="text-lg text-faint">—</b> : <NumberTicker value={v} className={cn("font-extrabold tracking-[-0.04em]", size > 70 ? "text-xl" : "text-lg")} />}<small className="mt-0.5 text-[10px] text-faint">/{max}</small></span>
+      <span className="relative flex flex-col items-center leading-none">{v == null ? <b className="text-lg text-faint">—</b> : <NumberTicker value={v} className={cn("font-extrabold tracking-[-0.04em]", size > 70 ? "text-xl" : size < 60 ? "text-[13px]" : "text-lg")} />}{size < 60 ? null : <small className="mt-0.5 text-[10px] text-faint">/{max}</small>}</span>
     </span>);
 }
 function WikiPage5({ M, back }) {
@@ -1196,7 +1196,7 @@ function RelTab5({ p }) {
         <Rec5 icon={<Heart />} title="애인" text="애인으로 볼 만한 명확한 근거가 아직 없어요. 대화에서 연인·배우자 관계가 분명히 드러나면 자동으로 표시돼요." act={<Pill5><Heart />애인으로 표시</Pill5>} />
         <Rec5 icon={<History />} title="관계 연표" text="중요한 전환점만 모았어요 · 아직 전환점이 없어요." act={<Pill5><Plus />전환점</Pill5>} />
         <Rec5 icon={<Quote />} title="호칭 · 말투" text={<>{nm}가 나를 · 아직 기록이 없어요.<br />내가 {nm}를 · 아직 기록이 없어요.</>} act={<><Pill5><Pencil />{nm}가 나를</Pill5><Pill5><Pencil />내가 {nm}를</Pill5></>} />
-        <Rec5 icon={<Gauge />} title="수치" text={<span className="flex items-center gap-2.5"><Ring5 v={p.aff ?? 62} max={300} size={48} /><span><b className="text-text">호감도 상태 · 나</b> <b className="text-accent">인식</b><br />이 상대가 대상인 수치만 보여요.</span></span>} />
+        <Rec5 icon={<Gauge />} title="수치" text={<span className="flex items-center gap-2.5"><Ring5 v={p.aff ?? 62} max={300} size={48} /><span><b className="text-text">호감도 상태 · 나</b> <b className="tabular-nums text-text">{p.aff ?? 62}/300</b> <b className="text-accent">인식</b><br />이 상대가 대상인 수치만 보여요.</span></span>} />
         <Rec5 icon={<Camera />} title="둘만의 추억" text="아직 없어요. 둘에게 의미 있는 순간이 생기면 쌓여요." act={<Pill5><Plus />추가</Pill5>} />
         <Rec5 icon={<Waves />} title="마음 흐름" text="아직 계산 전이에요. 응답이 쌓이면 관계 온도·보고 싶음·질투·기념일이 자동으로 나와요." meta={<span className="flex flex-wrap gap-1">{["관계 온도", "보고 싶음", "질투", "기념일"].map((t) => <span key={t} className="rounded-full border border-dashed border-line px-2 py-0.5">{t} · 계산 전</span>)}</span>} />
       </ul>
