@@ -26,11 +26,17 @@ export function visibleTour(ctx, steps = TOUR) {
 var shown = (el) => !!el && el.getClientRects().length > 0 && el.getBoundingClientRect().width > 0;
 
 // 이 단계에서 강조할 버튼 찾기: 지금 보이는 메뉴(왼쪽·위쪽·아래 탭) → 홈 카드 → 더보기 순
+// 새 화면(React, Shadow DOM) 안까지 찾는다(12-20 새 홈이 홈이 됨 — 바로가기·꾸미기 버튼이 그림자 안에 있다)
+function qsa(win, q) {
+  const out = [...win.querySelectorAll(q)];
+  for (const host of win.querySelectorAll("[data-dusk-kit]")) { try { out.push(...(host.shadowRoot?.querySelectorAll(q) ?? [])); } catch { /* 잘못된 선택자 */ } }
+  return out;
+}
 export function findTarget(win, s) {
   if (s.el && shown(s.el)) return s.el;   // 호출한 쪽이 직접 넘긴 요소(예: ? 버튼이 있는 카드)
   const cands = [];
-  if (s.tab) cands.push(...win.querySelectorAll(`[data-tab="${s.tab}"]`), ...win.querySelectorAll(`#rb-home-${s.tab}`), ...(win.querySelector("#rb-more") ? [win.querySelector("#rb-more")] : []));
-  for (const q of s.target ?? []) cands.push(...win.querySelectorAll(q));
+  if (s.tab) cands.push(...qsa(win, `[data-tab="${s.tab}"]`), ...qsa(win, `#rb-home-${s.tab}`), ...(win.querySelector("#rb-more") ? [win.querySelector("#rb-more")] : []));
+  for (const q of s.target ?? []) cands.push(...qsa(win, q));
   return cands.find(shown) ?? null;
 }
 

@@ -24,7 +24,7 @@ fs.writeFileSync(path.join(OUT, "index.html"), `<!DOCTYPE html>
 <script>{
   const ui = { promptIntroDone: true, tourDone: true, tourVer: 99, onboardDone: true, uiMode: "advanced", devMode: true, simpleNoticeDone: true };
   window.bootApp({ "rbm:seenVersion:v1": "9.9.9", "rbm:ui:v1": JSON.stringify(ui) }, { memory: true, story: true, onboard: true })
-    .then(() => { document.getElementById("wait").remove(); window.__app.ctx.go("home2"); })
+    .then(() => { document.getElementById("wait").remove(); window.__app.ctx.go("home"); })
     .catch((e) => { document.getElementById("wait").textContent = "열지 못했어요: " + (e && e.message || e); });
 }</script></body></html>
 `);

@@ -90,7 +90,8 @@ export function Home({ ctx, act }) {
           </Button>
           </div>
         </div>
-        <Card role="button" tabIndex={0} aria-label="장기 기억 상태" onClick={(e) => { if (!e.target.closest("button,[role=switch]")) ctx.go("memory"); }}
+        <slot name="find" />
+        <Card role="button" tabIndex={0} aria-label="장기 기억 상태" id="rb-home-status" onClick={(e) => { if (!e.target.closest("button,[role=switch]")) ctx.go("memory"); }}
           onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button,[role=switch]")) { e.preventDefault(); ctx.go("memory"); } }}
           className="dk-spot flex cursor-pointer flex-wrap items-center gap-3 p-4 hover:border-faint/40">
           {d?.status.kind === "on" ? <BorderBeam size={90} duration={6} width={1.5} /> : null}
@@ -158,7 +159,7 @@ export function Home({ ctx, act }) {
       ]} /></div>
 
       {/* 꺼내는 판: 빠른 설정 | 애드온 */}
-      {editing || panel.open ? null : <PullTab side={narrow ? "bottom" : "right"} label={panelName} onOpen={() => openPanel()} />}
+      {editing || panel.open ? null : <PullTab id="rb-home-pull" side={narrow ? "bottom" : "right"} label={panelName} onOpen={() => openPanel()} />}
       <Drawer side={narrow ? "bottom" : "right"} open={panel.open} onOpenChange={panelOpen} title={tabs.find((t) => t.value === panel.tab)?.title ?? "빠른 설정"}>
         {tabs.length > 1 ? (
           <Tabs value={panel.tab} onValueChange={(tab) => setPanel((p) => ({ ...p, tab }))} className="flex flex-col [&>[role=tablist]]:sticky [&>[role=tablist]]:top-0 [&>[role=tablist]]:z-10 [&>[role=tablist]]:shadow-card"
