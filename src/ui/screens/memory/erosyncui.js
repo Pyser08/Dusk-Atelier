@@ -24,7 +24,7 @@ export function erosyncSection(ctx, onChange = () => {}) {
       const r = (await ctx.memory?.flow?.settings?.())?.rawSnapshot?.();
       const both = er.on() && r?.features?.openness?.cycle === true && r?.sexualDesireEnabled === true;
       overlap.hidden = !both;
-      overlap.textContent = both ? "월경 주기는 Dusk의 ‘월경·임신 기록’(성인 항목)이 이야기 속 날짜로 계산해요. 켜져 있는 동안 Erosync의 자체 주기는 쉬어서 몸 상태가 두 번 들어가지 않아요. Dusk 쪽을 끄면 Erosync의 주기가 다시 일해요." : "";
+      overlap.textContent = both ? "월경 주기는 Dusk의 ‘월경·임신 기록’(성인 항목)이 이야기 속 날짜로 계산해요. 켜져 있는 동안 성인 기능의 자체 주기는 쉬어서 몸 상태가 두 번 들어가지 않아요. Dusk 쪽을 끄면 성인 기능의 주기가 다시 일해요." : "";
     } catch { overlap.hidden = true; }
   };
   const paint = async () => {
@@ -36,18 +36,18 @@ export function erosyncSection(ctx, onChange = () => {}) {
     note.textContent = "";
     onChange();
   };
-  const sw = switchEl(er.on(), { label: "Erosync", onChange: async (v, el) => {
+  const sw = switchEl(er.on(), { label: "성인 기능", onChange: async (v, el) => {
     setSwitch(el, v);
     const ok = await er.set(v);
-    if (v && !ok) { await er.set(false); setSwitch(el, false); ctx.toast(er.lastError() || "Erosync를 켜지 못했어요", { error: true }); await paint(); note.textContent = er.lastError(); return; }
-    ctx.toast(v ? "Erosync를 켰어요" : "Erosync를 껐어요. 메뉴 버튼은 리스를 새로 열면 사라질 수 있어요");
+    if (v && !ok) { await er.set(false); setSwitch(el, false); ctx.toast(er.lastError() || "성인 기능을 켜지 못했어요", { error: true }); await paint(); note.textContent = er.lastError(); return; }
+    ctx.toast(v ? "성인 기능을 켰어요" : "성인 기능을 껐어요. 메뉴 버튼은 리스를 새로 열면 사라질 수 있어요");
     await paint();
   } });
   void paint();
   return h("section", { class: "rb-card rb-mem-sec", id: "rb-erosync", style: "display:grid;gap:10px" },
-    h("h3", null, "Erosync (NSFW 장면 강화)"),
+    h("h3", null, "성인 기능 (장면 연출)"),
     stateBox,
-    h("div", { class: "rb-toggle" }, h("div", { class: "t" }, h("b", null, "Erosync 켜기"), h("small", null, "켜면 다음 응답부터 장면 계획이 요청에 들어가요")), sw),
+    h("div", { class: "rb-toggle" }, h("div", { class: "t" }, h("b", null, "성인 기능 켜기"), h("small", null, "켜면 다음 응답부터 장면 계획이 요청에 들어가요")), sw),
     userToggle(er),
     h("p", { class: "rb-muted", style: "white-space:normal;margin:0" }, "인물마다 성향·관계를 따로 읽어 두고, 다음 응답에서 누가 무엇을 향해 움직일지 계획해 요청에 넣어요. 성적인 내용을 다루는 기능이라 기본은 꺼짐이에요."),
     h("p", { class: "rb-muted", style: "white-space:normal;margin:0" }, EROSYNC_COST_NOTE),

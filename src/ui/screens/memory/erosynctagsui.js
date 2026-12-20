@@ -24,5 +24,5 @@ export function eroTagsCard(ctx, card, person) {
   const field = (f) => h("div", { class: "rb-mem-field", style: "display:grid;gap:4px" }, h("span", null, f.label), f.el);
   return card("선호·금기 태그", [
     h("small", { class: "rb-muted" }, `직접 적은 글만 쓰고 AI는 부르지 않아요. 태그는 ${MAX_TAGS}개, ${MAX_TAG_LEN}자까지예요. 같은 태그가 둘 다 있으면 금기가 우선이에요.`),
-    field(likes), field(limits), chips, h("div", { class: "rb-mem-sact" }, save)], h("small", { class: "rb-wk2-badge" }, "Erosync"), "rb-wk2-ero");
+    field(likes), field(limits), chips, h("div", { class: "rb-mem-sact" }, save)], h("small", { class: "rb-wk2-badge" }, "성인 기능"), "rb-wk2-ero");
 }

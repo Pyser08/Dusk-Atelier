@@ -405,7 +405,7 @@ export function personTabs(env, parts) {
       acc("state", "관계 상태", [loverWith(other) ? "💗 애인" : null, tieText(other) || null, P.unreq ? "짝사랑" : null, P.tl ? `연표 ${P.tl.querySelectorAll("li").length}` : null], [P.stage, P.lover, P.tl, P.unreq]),
       acc("talk", "말과 태도", [talkTxt || null], [P.talk, P.faceEmpty ? null : P.face]),
       acc("story", "추억 · 갈등 · 오해", [v.bonds.length ? `추억 ${v.bonds.length}` : null, v.rifts?.length ? `갈등 ${v.rifts.length}` : null, v.beliefs.length ? `오해 ${v.beliefs.length}` : null], [P.nums, P.bonds, P.rifts, P.exp, P.beliefs]),
-      acc("ero", "Erosync", [], [P.ero])];
+      acc("ero", "성인 기능", [], [P.ero])];
     return h("div", { class: ["rb-wk2-pane", "lay-b", `lay-b${sub}`] }, chips, h("div", { class: ["rb-wk2-bmain", sub === "2" && "panels"] }, groups, emptyRow(P)), relDel(other), hint());
   };
   // C안: 상대마다 한 줄 → 누르면 그 자리에서 펼침(마주 보기 + 나머지)

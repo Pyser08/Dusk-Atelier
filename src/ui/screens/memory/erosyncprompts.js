@@ -24,7 +24,7 @@ export function erosyncPromptsCard(ctx) {
       h("summary", null, `${sec.title}${changed ? " · 고침" : ""}`), h("p", { class: "rb-muted", style: "white-space:normal" }, sec.desc), ...rows);
   }
   function paint(r) {
-    if (!r?.ok) { replace(body, h("p", { class: "rb-muted", style: "white-space:normal" }, "Erosync를 켜면 여기서 지시문을 볼 수 있어요.")); return; }
+    if (!r?.ok) { replace(body, h("p", { class: "rb-muted", style: "white-space:normal" }, "성인 기능을 켜면 여기서 지시문을 볼 수 있어요.")); return; }
     st.page ||= r.pages[0]?.id;
     const page = r.pages.find((p) => p.id === st.page) ?? r.pages[0];
     replace(body,

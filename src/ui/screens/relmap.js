@@ -18,7 +18,7 @@ import { mem } from "./memory/common.js";
 import { createRelMapCanvas } from "./relmap/canvas.js";
 
 const sigOf = (m) => `${m.nowAt}|${m.nodes.map((n) => `${n.id}:${n.aff}:${n.imp}:${n.records}`).join(",")}|${m.edges.map((e) => `${e.id}:${e.w}:${e.items.length}`).join(",")}`;
-const HELP = [["가운데", "{{user}}"], ["점 색", "호박색 = 페르소나(나·옛 페르소나), 분홍 = 여성, 파랑 = 남성. 성별을 모르면 소속·호감 색이에요(이성적 감정 관계도에서는 끌림 색)"], ["거리", "호감도가 높을수록 가까이 (이성적 감정 관계도에서는 나에게 끌릴수록)"], ["오른쪽 단추", "호감도 ↔ 이성적 감정 관계도 바꾸기"], ["아래 막대", "끌어서 지난 응답 시점의 관계도 보기"], ["높이", "지금 대화에서 중요할수록 위로"], ["방향", "같은 소속끼리 한쪽으로 (소속이 없으면 고르게)"], ["선 색", "따뜻한 관계는 붉게, 차가운 관계는 파랗게"], ["굵기", "관계의 강도"], ["점선", "풀리지 않은 갈등·오해가 있는 관계"], ["빛남", "최근에 바뀐 관계"], ["모양", "점선 빈 원은 실종, ?는 정체 불명"], ["조작", "누르면 확대, 두 번 누르면 위키로, 끌면 회전, 휠·두 손가락으로 확대·축소"]];
+const HELP = [["가운데", "나"], ["점 색", "호박색 = 페르소나(나·옛 페르소나), 분홍 = 여성, 파랑 = 남성. 성별을 모르면 소속·호감 색이에요(이성적 감정 관계도에서는 끌림 색)"], ["거리", "호감도가 높을수록 가까이 (이성적 감정 관계도에서는 나에게 끌릴수록)"], ["오른쪽 단추", "호감도 ↔ 이성적 감정 관계도 바꾸기"], ["아래 막대", "끌어서 지난 응답 시점의 관계도 보기"], ["높이", "지금 대화에서 중요할수록 위로"], ["방향", "같은 소속끼리 한쪽으로 (소속이 없으면 고르게)"], ["선 색", "따뜻한 관계는 붉게, 차가운 관계는 파랗게"], ["굵기", "관계의 강도"], ["점선", "풀리지 않은 갈등·오해가 있는 관계"], ["빛남", "최근에 바뀐 관계"], ["모양", "점선 빈 원은 실종, ?는 정체 불명"], ["조작", "누르면 확대, 두 번 누르면 위키로, 끌면 회전, 휠·두 손가락으로 확대·축소"]];
 
 export async function renderRelMap(ctx) {
   const M = ctx.memory, st = (ctx.state.relmap ??= {});
@@ -234,7 +234,7 @@ function buildView(ctx, win, cur, key, data, uname, folder0 = null) {
       h("p", null, n.faction ? h("span", { class: "rb-rm-badge" }, n.faction) : null, n.thisTurn ? h("span", { class: "rb-rm-badge new" }, "이번 턴 등장") : null, n.status ? h("span", { class: "rb-rm-badge" }, STATUS_LABEL[n.status]) : null),
       n.sum ? h("p", null, n.sum) : null,
       meter(mode === "romance" ? "끌림" : "호감도", n.aff), meter("중요도", n.imp),
-      ...(ue ? [h("h3", null, "{{user}}와의 관계"),
+      ...(ue ? [h("h3", null, "나와의 관계"),
       h("ul", { class: "rb-rm-list" }, li(rowBtn(h("span", null, dot(ctrl.warmth(ue.w)), `${ue.label}${ue.sp ? " · 갈등 중" : ""}`), `${ue.rc ? "최근 변화 · " : ""}자세히`, () => goEdge(ue.id))))] : []),
       h("h3", null, "NPC 간 관계"),
       h("ul", { class: "rb-rm-list" }, ...(rel.length ? rel.map((e) => { const o = e.a.id === n.id ? e.b : e.a; return li(rowBtn(h("span", null, dot(ctrl.warmth(e.w)), dn(o)), `${e.label}${e.rc ? " · 최근" : ""}`, () => goEdge(e.id))); }) : [h("li", { style: "color:var(--rb-muted)" }, "기록된 관계가 없어요.")])),
@@ -251,8 +251,8 @@ function buildView(ctx, win, cur, key, data, uname, folder0 = null) {
   function edgeView(e) {
     if (e.user) {
       const n = e.b;
-      return [h("h2", null, `{{user}} · ${n.name}`), h("p", null, h("span", { class: "rb-rm-badge" }, e.label), e.rc ? h("span", { class: "rb-rm-badge new" }, "최근 변화") : null, e.sp ? h("span", { class: "rb-rm-badge new" }, "풀리지 않은 갈등") : null),
-        h("p", null, `${n.name}이(가) {{user}}에게 느끼는 ${mode === "romance" ? "이성적 끌림" : "호감도"}예요. 거리와 선 색에 그대로 반영돼요.`), meter(mode === "romance" ? "끌림" : "호감도", n.aff),
+      return [h("h2", null, `나 · ${n.name}`), h("p", null, h("span", { class: "rb-rm-badge" }, e.label), e.rc ? h("span", { class: "rb-rm-badge new" }, "최근 변화") : null, e.sp ? h("span", { class: "rb-rm-badge new" }, "풀리지 않은 갈등") : null),
+        h("p", null, `${n.name}이(가) 나에게 느끼는 ${mode === "romance" ? "이성적 끌림" : "호감도"}예요. 거리와 선 색에 그대로 반영돼요.`), meter(mode === "romance" ? "끌림" : "호감도", n.aff),
         n.rec.length ? h("h3", null, "최근 기록") : null, ...recs(n.rec),
         h("div", { class: "rb-rm-act" }, h("button", { type: "button", class: "rb-btn primary", onClick: () => goNode(n.id) }, h("span", null, `${n.name} 보기`)))];
     }
@@ -264,7 +264,7 @@ function buildView(ctx, win, cur, key, data, uname, folder0 = null) {
   function pathView(res) {
     const A = ctrl.nodeById(res.ids[0]), B = ctrl.nodeById(res.ids.at(-1));
     const head = h("h2", null, `${dn(A)} → ${dn(B)}`);
-    if (!res.ok) return [head, h("p", null, "두 사람을 잇는 관계 경로가 없어요. {{user}}와의 관계와 숨긴 약한 관계는 경로에 넣지 않아요.")];
+    if (!res.ok) return [head, h("p", null, "두 사람을 잇는 관계 경로가 없어요. 나와의 관계와 숨긴 약한 관계는 경로에 넣지 않아요.")];
     const steps = [];
     res.ids.forEach((id, k) => {
       const n = ctrl.nodeById(id);

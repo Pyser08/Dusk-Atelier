@@ -25,7 +25,7 @@ test("응답별 보조 호출 요약: 작업 이름별로 횟수·토큰을 더�
   assert.deepEqual(side.map((x) => [x.label, x.n]), [["Erosync·애드온", 1], ["장기기억 · 기억 기록", 2]]);
   assert.equal(side[1].inTok, 2000); assert.equal(side[1].est, false); assert.equal(side[0].est, true);
 });
-test("리스 보조 모델 호출(api.runLLMModel)은 열린 작업 이름으로, otherAx는 Erosync·애드온으로 장부에 적힌다", async () => {
+test("리스 보조 모델 호출(api.runLLMModel)은 열린 작업 이름으로, otherAx는 성인 기능·애드온으로 장부에 적힌다", async () => {
   __resetAiStop(); const { got, off } = grab();
   const run = trackedRunLLM(async (o) => ({ type: "success", result: "응답 글".repeat(10) }));
   await aiTask("장기기억 · 기억 기록", () => run({ mode: "submodel", messages: [{ role: "user", content: "x".repeat(400) }] }));
@@ -33,7 +33,7 @@ test("리스 보조 모델 호출(api.runLLMModel)은 열린 작업 이름으로
   off();
   assert.equal(got.length, 2);
   assert.equal(got[0].label, "장기기억 · 기억 기록"); assert.ok(got[0].inTok >= 100 && got[0].outTok > 0);
-  assert.equal(got[1].label, "Erosync·애드온");
+  assert.equal(got[1].label, "성인 기능·애드온");
 });
 test("내 API 모델(runAI custom)도 한 번만 장부에 적힌다", async () => {
   __resetAiStop(); const { got, off } = grab();

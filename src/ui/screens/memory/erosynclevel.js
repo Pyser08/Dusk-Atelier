@@ -13,7 +13,7 @@ export function erosyncLevelCard(ctx) {
   const card = h("section", { class: "rb-card rb-mem-sec", id: "rb-erosync-level" }, h("h3", null, "수위"), body);
   const save = async (patch) => { const r = typeof er.content === "function" ? await er.content(patch) : { ok: false, reason: "off" }; if (!r.ok) ctx.toast(r.reason || "수위를 바꾸지 못했어요", { error: true }); return paint(r); };
   function paint(c) {
-    if (!c?.ok) { replace(body, h("p", { class: "rb-muted", style: "white-space:normal" }, c?.reason === "off" ? "Erosync를 켜면 여기서 수위를 정할 수 있어요." : "채팅을 열면 수위를 정할 수 있어요.")); return; }
+    if (!c?.ok) { replace(body, h("p", { class: "rb-muted", style: "white-space:normal" }, c?.reason === "off" ? "성인 기능을 켜면 여기서 수위를 정할 수 있어요." : "채팅을 열면 수위를 정할 수 있어요.")); return; }
     const mode = modeOf(c), sfw = mode === "sfw";
     replace(body,
       h("p", { class: "rb-muted", style: "white-space:normal" }, "모든 봇과 채팅에 한꺼번에 적용돼요. SFW는 성적인 내용을 읽지도 넣지도 않고, NSFW+는 극단 행동 수위가 ‘제한 없음’일 때만 켜져요."),

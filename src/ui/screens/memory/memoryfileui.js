@@ -35,7 +35,7 @@ export function memoryFileItems(ctx, redraw) {
       try {
         const d = await buildMemoryFile(ctx.api, M.store), s = summarize(d);
         save(`dusk-memory-${stamp()}.json`, JSON.stringify(d));
-        ctx.toast(`내보냈어요 — 채팅 ${s.chats}개 · 인물 ${s.people}명${d.erosync ? ` · Erosync 값 ${s.ero}개` : ""}${d.erosync && !d.erosync.listable ? " (이 환경은 채팅별 Erosync 기록을 찾지 못해요)" : ""}`);
+        ctx.toast(`내보냈어요 — 채팅 ${s.chats}개 · 인물 ${s.people}명${d.erosync ? ` · Erosync 값 ${s.ero}개` : ""}${d.erosync && !d.erosync.listable ? " (이 환경은 채팅별 성인 기능 기록을 찾지 못해요)" : ""}`);
       } catch (e) { fail(ctx)(e); }
     } },
     { label: "열린 채팅만 내보내기", onClick: async () => {
@@ -86,7 +86,7 @@ export function memoryFileItems(ctx, redraw) {
 
 // 위험 구역 버튼: Erosync 저장 값 지우기(원래 Erosync 플러그인이 쓰던 기록도 같은 키라 함께 지워진다)
 export async function clearErosyncFlow(ctx, redraw) {
-  const ok = await confirmDialog(ctx.win, { title: "Erosync 값을 지울까요?", body: "인물 프로필·채팅 기록·봇별 설정 등 Erosync가 저장한 값을 모두 지워요. 원래 Erosync 플러그인이 쓰던 기록도 같은 곳이라 함께 지워져요. 장기 기억 기록은 그대로예요.", ok: "지우기", danger: true });
+  const ok = await confirmDialog(ctx.win, { title: "성인 기능 값을 지울까요?", body: "인물 프로필·채팅 기록·봇별 설정 등 성인 기능이 저장한 값을 모두 지워요. 원래 Erosync 플러그인이 쓰던 기록도 같은 곳이라 함께 지워져요. 장기 기억 기록은 그대로예요.", ok: "지우기", danger: true });
   if (!ok) return;
-  try { const n = await paused(ctx, () => clearErosyncData(ctx.api)); ctx.toast(`Erosync 값 ${n}개를 지웠어요.`); redraw(); } catch (e) { fail(ctx)(e); }
+  try { const n = await paused(ctx, () => clearErosyncData(ctx.api)); ctx.toast(`성인 기능 값 ${n}개를 지웠어요.`); redraw(); } catch (e) { fail(ctx)(e); }
 }

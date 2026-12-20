@@ -5,7 +5,7 @@ import { btn, confirmDialog, switchEl, setSwitch } from "../../kit.js";
 export function erosyncBehindCard(ctx) {
   const er = ctx.erosync, body = h("div"), card = h("section", { class: "rb-card rb-mem-sec", id: "rb-erosync-behind" }, h("h3", null, "비하인드"), body);
   async function paint() {
-    if (!(er.on() && er.isRunning())) { replace(body, h("p", { class: "rb-muted" }, "Erosync를 켜면 장면의 뒷이야기를 모아 볼 수 있어요.")); return; }
+    if (!(er.on() && er.isRunning())) { replace(body, h("p", { class: "rb-muted" }, "성인 기능을 켜면 장면의 뒷이야기를 모아 볼 수 있어요.")); return; }
     const [cfg, list] = await Promise.all([er.config?.() ?? { ok: false }, er.behind("list")]);
     const on = cfg?.values?.behindEnabled === true;
     const sw = switchEl(on, { label: "비하인드 기록", onChange: async (v, el) => { setSwitch(el, v); const r = await er.config({ behindEnabled: v }); if (!r.ok) ctx.toast(r.reason || "바꾸지 못했어요", { error: true }); } });

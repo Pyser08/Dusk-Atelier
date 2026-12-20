@@ -54,7 +54,7 @@ export function createErosync(api, { log = () => {}, boot = null, load = loadEro
   async function startNow() {
     if (inst) return true;
     try {
-      if (typeof api.addRisuReplacer !== "function") throw new Error("이 환경에서는 Erosync를 쓸 수 없어요(요청 훅 없음).");
+      if (typeof api.addRisuReplacer !== "function") throw new Error("이 환경에서는 성인 기능을 쓸 수 없어요(요청 훅 없음).");
       // 원본 Erosync 플러그인이 같이 켜져 있으면 같은 요청에 두 번 들어가고 같은 저장 키를 같이 써서 꼬인다 → 이쪽을 시작하지 않는다.
       if (await originalOn()) throw new Error("원래 ‘Erosync’ 플러그인이 켜져 있어요. 둘이 같이 돌면 같은 요청에 두 번 들어가니, 원래 플러그인을 끄고 다시 켜 주세요.");
       const run = boot ?? (await loadBoot());
@@ -74,7 +74,7 @@ export function createErosync(api, { log = () => {}, boot = null, load = loadEro
     } catch (e) {
       inst = null;
       error = String(e?.message ?? e);
-      log(`Erosync 시작 실패 ${error}`);
+      log(`성인 기능 시작 실패 ${error}`);
       return false;
     }
   }
@@ -85,7 +85,7 @@ export function createErosync(api, { log = () => {}, boot = null, load = loadEro
     const cur = inst;
     inst = null;
     if (!cur) return true;
-    try { await cur.dispose(); } catch (e) { log(`Erosync 정리 실패 ${e?.message ?? e}`); }
+    try { await cur.dispose(); } catch (e) { log(`성인 기능 정리 실패 ${e?.message ?? e}`); }
     return true;
   }
   return {

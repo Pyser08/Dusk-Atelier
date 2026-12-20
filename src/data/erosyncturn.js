@@ -51,7 +51,7 @@ export function createErosyncTurn(api, { erosync, log = () => {}, now = () => Da
       const msg = !r.analyzed ? (r.reason === "busy" ? "" : r.reason === "no_sources" ? "문제: 이 인물의 근거 자료(카드·로어북·장기기억 기록)가 없어요" : r.reason || (r.ok ? "문제: 분석 없이 임시값만 남았어요" : "문제: 이유를 받지 못했어요")) : r.note || "";
       if (!msg) continue;
       const censored = /^\s*검열[:：]/.test(msg);
-      logFailure({ area: "Erosync 출발값", title: `‘${r.name}’ ${kind} ${censored ? "— 검열" : "— 문제"}`, error: msg, fallback: r.analyzed ? "다른 항목은 저장했어요" : "다음 턴에 다시 시도해요(최대 몇 번)" });
+      logFailure({ area: "성인 기능 출발값", title: `‘${r.name}’ ${kind} ${censored ? "— 검열" : "— 문제"}`, error: msg, fallback: r.analyzed ? "다른 항목은 저장했어요" : "다음 턴에 다시 시도해요(최대 몇 번)" });
     }
   }
   async function autoState() { const v = await read(AUTO_KEY); return v && typeof v === "object" ? v : {}; }
@@ -69,12 +69,12 @@ export function createErosyncTurn(api, { erosync, log = () => {}, now = () => Da
       const failed = results.filter((r) => !r.ok || !r.analyzed).map((r) => keyOf(r.name));
       // 같은 이름이 SEED_RETRY번 실패하면 더 시도하지 않는다(계속 실패하는 호출이 쌓이지 않게). busy(다른 분석 중)는 시도로 안 셈
       if (failed.length) { const st2 = await autoState(), sc2 = st2[scope] ?? { counts: {}, done: {} }; sc2.fails ??= {}; const busy = new Set(results.filter((r) => r.reason === "busy").map((r) => keyOf(r.name))); for (const k of failed) { if (!busy.has(k)) sc2.fails[k] = (sc2.fails[k] ?? 0) + 1; if ((sc2.fails[k] ?? 0) < SEED_RETRY) delete sc2.done[k]; } st2[scope] = sc2; await write(AUTO_KEY, st2); }
-      log(`Erosync 출발값 만들기(${why === "empty" ? "출발값 없음" : "새 인물"}): ${results.map((r) => `${r.name}${r.analyzed ? " 분석" : r.ok ? " 임시값" : " 실패"}`).join(", ")}`);
-      logEvent({ kind: results.some((r) => !r.analyzed || r.note) ? "fail" : "ok", area: "Erosync 출발값", title: `${why === "empty" ? "출발값 없음" : "새 인물"} · ${results.map((r) => `${r.name} ${why1(r)}`).join(" · ")}`, detail: results });
+      log(`성인 기능 출발값 만들기(${why === "empty" ? "출발값 없음" : "새 인물"}): ${results.map((r) => `${r.name}${r.analyzed ? " 분석" : r.ok ? " 임시값" : " 실패"}`).join(", ")}`);
+      logEvent({ kind: results.some((r) => !r.analyzed || r.note) ? "fail" : "ok", area: "성인 기능 출발값", title: `${why === "empty" ? "출발값 없음" : "새 인물"} · ${results.map((r) => `${r.name} ${why1(r)}`).join(" · ")}`, detail: results });
       failNote("출발값", results);
       await write(AUTO_LOG_KEY, [{ at: now(), why, scope, names: todo.map((p) => p.name), results }, ...(await autoHistory())].slice(0, TURN_LOG_MAX));
       return results;
-    }).catch((e) => { log(`Erosync 출발값 만들기 실패 ${e?.message ?? e}`); logEvent({ kind: "fail", area: "Erosync 출발값", title: "출발값 만들기 실패", detail: String(e?.message ?? e) }); return null; });
+    }).catch((e) => { log(`성인 기능 출발값 만들기 실패 ${e?.message ?? e}`); logEvent({ kind: "fail", area: "성인 기능 출발값", title: "출발값 만들기 실패", detail: String(e?.message ?? e) }); return null; });
     return true;
   }
   // addon-rebuild: 이미 Erosync에 있지만 체위·장소가 비어 있는 인물(예전에 임시값으로만 만들어진 인물 등)을 한 턴에 한 묶음(4명)씩 채운다.
@@ -94,11 +94,11 @@ export function createErosyncTurn(api, { erosync, log = () => {}, now = () => Da
       // 다른 분석 중(busy)이라 손도 못 댄 인물은 시도 횟수에서 뺀다
       const busy = results.filter((r) => r.reason === "busy").map((r) => keyOf(r.name));
       if (busy.length) { const st2 = await autoState(), sc2 = st2[scope] ?? { counts: {}, done: {} }; sc2.fill ??= {}; for (const k of busy) sc2.fill[k] = Math.max(0, (sc2.fill[k] ?? 1) - 1); st2[scope] = sc2; await write(AUTO_KEY, st2); }
-      log(`Erosync 체위·장소 채우기: ${results.map((r) => `${r.name}${r.analyzed ? " 분석" : ` 못 함(${r.reason || "?"})`}`).join(", ")}`);
-      logEvent({ kind: results.some((r) => !r.analyzed || r.note) ? "fail" : "ok", area: "Erosync 출발값", title: `체위·장소 채우기 · ${results.map((r) => `${r.name} ${why1(r)}`).join(" · ")}`, detail: results });
+      log(`성인 기능 체위·장소 채우기: ${results.map((r) => `${r.name}${r.analyzed ? " 분석" : ` 못 함(${r.reason || "?"})`}`).join(", ")}`);
+      logEvent({ kind: results.some((r) => !r.analyzed || r.note) ? "fail" : "ok", area: "성인 기능 출발값", title: `체위·장소 채우기 · ${results.map((r) => `${r.name} ${why1(r)}`).join(" · ")}`, detail: results });
       failNote("체위·장소", results);
       return results;
-    }).catch((e) => { log(`Erosync 체위·장소 채우기 실패 ${e?.message ?? e}`); return null; }).finally(() => { for (const p of todo) filling.delete(keyOf(p.name)); });
+    }).catch((e) => { log(`성인 기능 체위·장소 채우기 실패 ${e?.message ?? e}`); return null; }).finally(() => { for (const p of todo) filling.delete(keyOf(p.name)); });
     return true;
   }
   async function countNew(scope, names, people) {
@@ -141,7 +141,7 @@ export function createErosyncTurn(api, { erosync, log = () => {}, now = () => Da
         await write(TURN_LOG_KEY, [...r.changed.map((c) => ({ at: now(), id: c.id, name: c.name, before: c.before, after: c.after, reason: c.reason || "" })), ...log0].slice(0, TURN_LOG_MAX));
       }
       return r;
-    })().catch((e) => { last = { at: now(), phase: "error", message: String(e?.message ?? e) }; log(`Erosync 턴 계산 실패 ${e?.message ?? e}`); return null; });
+    })().catch((e) => { last = { at: now(), phase: "error", message: String(e?.message ?? e) }; log(`성인 기능 턴 계산 실패 ${e?.message ?? e}`); return null; });
     running = { ctrl, job };
     try { return await job; } finally { if (running?.job === job) running = null; }
   }

@@ -65,7 +65,7 @@ import { aiTask, activeTasks, describeAi } from "../src/engine/aistop.js";
 test("이름표: 알려진 단계 id는 한국어로, 모르는 영문 id·모델 호출은 비우고, 한국어는 그대로", () => {
   assert.equal(describeAi("writer"), "기억 기록");
   assert.equal(describeAi("analysis"), "기억 분석");
-  assert.equal(describeAi("erosync-director"), "Erosync");
+  assert.equal(describeAi("erosync-director"), "성인 기능");
   assert.equal(describeAi("sdstudio"), "NAI 이미지 생성");
   assert.equal(describeAi("sdstudio:upscale"), "NAI 업스케일");
   assert.equal(describeAi("애드온 만들기"), "애드온 만들기");

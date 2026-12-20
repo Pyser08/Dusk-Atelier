@@ -18,7 +18,7 @@ export function describeAi(raw) {
   const s = String(raw ?? "").trim();
   if (!s) return "";
   if (NAMES[s]) return NAMES[s];
-  if (/^erosync\b/i.test(s)) return "Erosync";
+  if (/^erosync\b/i.test(s)) return "성인 기능";
   if (/^sdstudio\b/i.test(s)) return "NAI 이미지 생성";
   if (/^model\b/i.test(s) || /^[\x00-\x7f]*$/.test(s)) return "";
   return s.slice(0, 40);
@@ -85,7 +85,7 @@ export function trackedRunLLM(run) {
     if (justStopped()) throw stopError();
     const t = trackAi(opts?.mode ? `model:${opts.mode}` : "model");
     // 보조 호출 장부(2.1.4): 이름은 지금 열린 작업(기억 기록 등), otherAx(Erosync·애드온이 쓰는 칸)는 그 이름으로
-    const label = opts?.mode === "otherAx" ? "Erosync·애드온" : opts?.mode === "model" ? "플러그인의 메인 모델 호출" : (activeTasks().find((n) => n !== "AI 작업") ?? "보조 호출");
+    const label = opts?.mode === "otherAx" ? "성인 기능·애드온" : opts?.mode === "model" ? "플러그인의 메인 모델 호출" : (activeTasks().find((n) => n !== "AI 작업") ?? "보조 호출");
     let res;
     try { res = await t.race(Promise.resolve().then(() => run(opts, ...rest))); return res; }
     finally {

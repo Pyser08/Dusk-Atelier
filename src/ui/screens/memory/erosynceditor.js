@@ -28,7 +28,7 @@ export async function openProfileEditor(ctx, person, onDone) {
     inputs[`pref.${k}`] = { el, orig: pf[k] ?? "" };
     return h("label", { class: "rb-mem-field" }, h("span", null, `끌리는 상대 · ${lab} %`, h("small", { class: "rb-muted" }, ` 분석값 ${got.pref.base[k] ?? 0}`)), el); });
   const res = await modal(ctx.win, (done) => h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", id: "rb-ero-editor", style: "width:min(560px,96vw);max-height:88vh;overflow:auto" },
-    h("h3", null, `${got.name} · Erosync 값 고치기`),
+    h("h3", null, `${got.name} · 성인 기능 값 고치기`),
     h("p", { class: "rb-muted", style: "white-space:normal" }, "칸을 비워 두면 AI가 분석한 값을 써요. 고친 값은 다음 응답부터 반영돼요."),
     sel("gender", "성별", GENDER_OPTS, got.gender.override, `분석값 ${got.gender.analysed}`),
     sel("cycle", "생리 주기 적용", CYCLE_OPTS, got.cycle.override),

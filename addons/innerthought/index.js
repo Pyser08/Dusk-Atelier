@@ -115,7 +115,7 @@ export async function activate(api, ctx) {
   const body = () => {
     nums = [num("인물당 최소", "min", "한 응답에서 인물마다 적어도 이만큼(0이면 어울릴 때만)."), num("인물당 최대", "max", "한 응답에서 인물마다 많아도 이만큼(0~5).")];
     return h("div", { class: "rb-it-set", style: "display:flex;flex-direction:column" },
-      sw("사용하기", "메인 모델이 본문과 함께 인물의 속마음을 써요(AI 호출은 늘지 않아요). 본문 사이에 반투명 생각 풍선으로 보여요.", "on"),
+      sw("사용하기", "메인 모델이 본문과 함께 인물의 속마음을 써요. 본문 사이에 반투명 생각 풍선으로 보여요.", "on"),
       ...nums,
       sw("감정 이미지 함께", "속마음의 감정에 맞는 봇 이미지를 풍선 안에 봇이 이미지를 내보내는 방식대로 넣어요.", "image"),
       h("small", { class: "rb-muted", style: "padding:8px 0;white-space:normal" }, "모은 속마음은 본문 인물 이름을 눌러 여는 캐릭터 상태창의 ‘속마음’ 탭에서 봐요(장기기억·관계도 애드온)."));
