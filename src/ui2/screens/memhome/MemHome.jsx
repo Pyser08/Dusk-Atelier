@@ -1,10 +1,9 @@
 /** @jsxRuntime automatic */
-// 장기 기억 홈 새 UI(12-20 애드온 리뉴얼 1번). 시안 2(사용자: '너무 복잡, iOS처럼 필요한 것만'):
-//   첫 화면 = 큰 제목 + 상태 카드 한 장(한 줄 요약·사용 스위치·할 일 있을 때만 단추 하나) + 줄 목록 세 묶음(인물 · 보기 · 설정·도구).
-//   숫자 칸·기록 막대·노리는 것·뒤에서·최근 기록·도구 격자·빠른 설정은 한 단계 안(줄을 누르면 밀려 들어오는 화면)으로 옮겼다.
-// 데이터·동작은 장기기억 애드온(mhome.js)이 만든 model 그대로 → 저장 값·동작은 옛 화면과 같다. 폰·PC 함께(PC는 가운데 좁은 기둥).
-import { useEffect, useMemo, useRef, useState } from "react";
-import { layoutNodes } from "../../../engine/relmap.js";
+// 장기 기억 홈 새 UI(12-20 애드온 리뉴얼 1번). 콘셉트 셋 중 사용자가 ① 무대(등장인물이 주인공)를 골랐다:
+//   첫 화면 = 제목 + 바로가기(위키·이야기·도구·설정) + 상태 카드 + 인물 카드 줄 + 이야기 조각·노리는 것. 겉모양(skin)만 셋 중 고르는 중.
+//   숫자·뒤에서·전체 기록·도구 목록·설정은 한 단계 안(밀려 들어오는 화면). 설정은 무대와 같은 결의 SetPage.
+// 데이터·동작은 장기기억 애드온(mhome.js)이 만든 model 그대로 → 저장 값·동작은 옛 화면과 같다. 폰·PC 함께.
+import { useEffect, useRef, useState } from "react";
 import { BookOpen, Brain, ChevronLeft, ChevronRight, CircleHelp, Clock, GitBranch, Globe, Image, List, MessageSquare, Network, Pencil, Search, Settings2, Sparkles, TriangleAlert, UserRound, Wrench } from "lucide-react";
 import { BorderGlow, Button, Switch, cn, useStagger } from "../../../../ui-kit/index.js";
 import { SettingsScreen } from "../settings/SettingsScreen.jsx";
@@ -40,12 +39,9 @@ const Person = ({ p }) => <Item lead={<Avatar name={p.name} hue={p.hue} />} titl
 
 export function MemHome({ ctx, model: M, settingsActions }) {
   const [page, setPage] = useState(null);   // null = 첫 화면, 아니면 { id, title }
-  // 콘셉트 고르기(미리보기 위 단추가 globalThis.__duskMemVariant를 바꾸고 'dusk:memvariant'를 쏜다). 정해지면 하나만 남긴다
-  const [concept, setConcept] = useState(() => globalThis.__duskMemVariant ?? "stage");
-  useEffect(() => { const f = () => setConcept(globalThis.__duskMemVariant ?? "stage"); addEventListener("dusk:memvariant", f); return () => removeEventListener("dusk:memvariant", f); }, []);
-  // 넓은 화면(창 안 너비 1024px 이상)이면 인물 카드를 6장까지(12-20 사용자: PC 양옆이 휑하다)
-  const [wide, setWide] = useState(false);
-  useEffect(() => { const el = box.current; if (!el) return; const read = () => setWide(el.clientWidth >= 1024); read(); const ro = new ResizeObserver(read); ro.observe(el); return () => ro.disconnect(); }, [page?.id]);
+  // 무대(12-20 사용자 1번) 겉모양 고르기: 미리보기 위 단추가 globalThis.__duskMemVariant(soft·poster·ink)와 __duskMemPage를 바꾸고 'dusk:memvariant'를 쏜다. 정해지면 하나만 남긴다
+  const [skin, setSkin] = useState(() => globalThis.__duskMemVariant ?? "soft");
+  useEffect(() => { const f = () => { setSkin(globalThis.__duskMemVariant ?? "soft"); const pg = globalThis.__duskMemPage; setPage(pg ? { id: pg, title: { settings: "설정", tools: "도구", story: "이야기와 기록" }[pg] ?? "" } : null); }; addEventListener("dusk:memvariant", f); return () => removeEventListener("dusk:memvariant", f); }, []);
   const box = useRef(null);
   useStagger(box, [page?.id], { step: 22, max: 10, duration: 260 });
   const [on, setOn] = useState(M.on);
@@ -93,21 +89,17 @@ export function MemHome({ ctx, model: M, settingsActions }) {
         <Group title="둘러보기">{M.entrances.map((t) => <Item key={t.id} id={t.id} lead={<Ico i={t.icon} />} title={t.name} sub={t.sub} onClick={t.open} off={t.off} />)}</Group>
         <Group title="도구">{M.tools.map((t) => <Item key={t.id ?? t.name} id={t.id} lead={<Ico i={t.icon} />} title={t.name} sub={t.sub} onClick={t.open} badge={t.badge} />)}</Group>
       </>,
-      settings: <>{M.quick?.length ? <Group title="자주 바꾸는 것">{M.quick.map((q) => <QuickRow key={q.title} q={q} />)}</Group> : null}
-        {settings}
-        {M.onlyHere?.length ? <Group title="장기 기억에만 있는 창">{M.onlyHere.map((r) => <Item key={r.name} lead={<Ico i={r.icon} />} title={r.name} onClick={r.open} />)}</Group> : null}</>,
     }[page.id];
+    if (page.id === "settings") return <div ref={box} key="settings" className="animate-[dk-push_260ms_var(--ease-out)]"><SetPage M={M} settings={settings} back={back} /></div>;
     return <div ref={box} key={page.id} className="animate-[dk-push_260ms_var(--ease-out)]">{shell(page.title, body, back)}</div>;
   }
 
   // ── 첫 화면: 콘셉트 셋(12-20 사용자 '기존과 완전 다르면서 효율적이고 이쁘게') — 미리보기 위 단추로 바꿔 본다. 정해지면 하나만 남긴다
-  const P = { M, on, flip, prog, go, wide };
-  return <div ref={box} data-concept={concept}>{concept === "stars" ? <Stars {...P} /> : concept === "flow" ? <Flow {...P} /> : <Stage {...P} />}</div>;
+  return <div ref={box} data-skin={skin}><Stage {...{ M, on, flip, prog, go, skin }} /></div>;
 }
 
 // ── 콘셉트 공통 ──
 const hueOf = (M, name) => M.people.find((p) => p.name === name)?.hue ?? ([...String(name)].reduce((x, c) => (x * 31 + c.codePointAt(0)) % 360, 7));
-const affOf = (M, name) => M.people.find((p) => p.name === name)?.aff;
 function Ring({ aff, size = 44, children }) {
   return <span className="grid shrink-0 place-items-center rounded-full p-[3px]" style={{ width: size, height: size, background: `conic-gradient(var(--d-accent) ${Math.max(0, Math.min(100, aff ?? 0)) * 3.6}deg, color-mix(in srgb, var(--d-text) 10%, transparent) 0)` }}>
     <span className="grid size-full place-items-center rounded-full bg-[var(--d-solid)] p-[2px]">{children}</span></span>;
@@ -146,144 +138,126 @@ const Title = ({ M, kicker = "장기 기억" }) => (
     <h1 className="truncate text-[26px] leading-tight font-extrabold tracking-[-0.035em]">{M.bot}</h1><p className="truncate text-sm text-sub">{M.chat}</p></header>);
 const Wrap = ({ children }) => <div className="@container mx-auto flex w-full max-w-[1360px] flex-col gap-5 px-1 pt-2 md:px-8 md:pt-8">{children}</div>;
 
-// ① 무대: 등장인물이 주인공. 세로로 긴 인물 카드(색·호감 고리·지금 일) 줄 + 이야기 조각 + 떠 있는 바로가기
-function Stage({ M, on, flip, prog, go }) {
-  const cast = M.people.slice(0, 8);
+// ① 무대(12-20 사용자 결정): 등장인물이 주인공. 구조는 그대로, 겉모양만 셋(skin) 중 고른다
+//   soft  파스텔 — 인물 색이 위에서 은은히 번지는 카드
+//   poster 포스터 — 인물 색으로 꽉 찬 카드, 큰 첫 글자 무늬, 흰 글씨
+//   ink   잉크 — 하얀 카드·가는 선, 색은 호감 고리와 숫자에만
+const initial = (name) => [...String(name)][0] ?? "?";
+const pct = (n) => `${Math.max(0, Math.min(100, n ?? 0))}%`;
+const cardBase = "dk-press group relative flex w-40 shrink-0 snap-start flex-col overflow-hidden text-left transition-transform duration-200 hover:-translate-y-1 @3xl:w-auto";
+function CastCard({ p, skin }) {
+  const h = p.hue, sum = p.sum || "아직 정리된 이야기가 없어요", label = p.label || "관계 기록 중";
+  if (skin === "poster") return (
+    <button type="button" onClick={p.open} className={cn(cardBase, "min-h-56 rounded-[26px] text-white shadow-card")}
+      style={{ background: `radial-gradient(110% 70% at 100% 0%, hsl(${(h + 30) % 360} 85% 70% / .5), transparent 60%), linear-gradient(165deg, hsl(${h} 66% 56%), color-mix(in srgb, hsl(${h} 60% 38%) 62%, var(--d-accent)))` }}>
+      <span aria-hidden="true" className="pointer-events-none absolute -right-2 -bottom-10 text-[132px] leading-none font-black opacity-[.14]">{initial(p.name)}</span>
+      <span className="flex items-start justify-between gap-2 p-3.5">
+        <span className="min-w-0 truncate rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold">{label}</span>
+        <b className="shrink-0 text-right text-2xl leading-none font-black tabular-nums">{p.aff}<small className="block text-[10px] font-semibold opacity-80">호감</small></b></span>
+      <span className="relative mt-auto flex flex-col gap-1.5 p-3.5">
+        <b className="truncate text-xl font-extrabold tracking-[-0.02em]">{p.name}</b>
+        <span className="h-1 overflow-hidden rounded-full bg-white/25"><i className="block h-full rounded-full bg-white" style={{ width: pct(p.aff) }} /></span>
+        <span className="line-clamp-2 min-h-8 text-xs leading-snug opacity-90">{sum}</span>
+      </span>
+    </button>);
+  if (skin === "ink") return (
+    <button type="button" onClick={p.open} className={cn(cardBase, "gap-3 rounded-2xl border border-line bg-[var(--d-surface)] p-4 hover:border-[color-mix(in_srgb,var(--d-accent)_45%,var(--d-line))]")}>
+      <span className="flex items-center gap-3"><Ring aff={p.aff} size={50}><Face name={p.name} hue={h} cls="size-full text-base" /></Ring>
+        <span className="min-w-0"><b className="block truncate text-base font-bold">{p.name}</b><span className="block truncate text-[11px] text-faint">{label}</span></span></span>
+      <span className="line-clamp-2 min-h-9 border-l-2 border-accent/60 pl-2.5 text-xs leading-snug text-sub">{sum}</span>
+      <span className="mt-auto flex items-baseline justify-between border-t border-line pt-2 text-[11px] text-faint"><span>호감</span><b className="text-base font-extrabold text-accent tabular-nums">{p.aff}</b></span>
+    </button>);
+  return (
+    <button type="button" onClick={p.open} className={cn(cardBase, "rounded-3xl border border-line")}
+      style={{ background: `linear-gradient(180deg, hsl(${h} 70% 62% / .30), transparent 62%), var(--d-surface)` }}>
+      <span className="flex justify-between p-3"><Face name={p.name} hue={h} cls="size-12 text-lg shadow-card" />
+        <span className="flex flex-col items-end"><b className="text-lg leading-none font-extrabold tabular-nums">{p.aff}</b><small className="text-[10px] text-faint">호감</small></span></span>
+      <span className="mt-auto flex flex-col gap-1 p-3 pt-6">
+        <b className="truncate text-base font-bold">{p.name}</b>
+        <span className="truncate text-[11px] text-faint">{label}</span>
+        <span className="mt-1 h-1 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--d-text)_10%,transparent)]"><i className="block h-full rounded-full bg-accent" style={{ width: pct(p.aff) }} /></span>
+        <span className="mt-1 line-clamp-2 min-h-8 text-xs leading-snug text-sub">{sum}</span>
+      </span>
+    </button>);
+}
+// 이야기 조각 한 줄
+function Piece({ M, r, skin }) {
+  if (skin === "poster") return (
+    <div className="flex items-center gap-3 overflow-hidden rounded-2xl bg-[var(--d-surface)] py-2.5 pr-3.5 shadow-card">
+      <i aria-hidden="true" className="w-1.5 self-stretch rounded-r-full" style={{ background: `hsl(${hueOf(M, r.who)} 62% 52%)` }} />
+      <span className="min-w-0 flex-1 truncate text-sm"><b>{r.who}</b> <span className="text-sub">{r.act}</span></span>
+      <small className="shrink-0 text-[11px] font-bold tabular-nums text-faint">{r.at}</small>
+    </div>);
+  if (skin === "ink") return (
+    <div className="flex items-baseline gap-3 px-1 py-2.5">
+      <small className="w-8 shrink-0 font-mono text-[11px] font-bold text-accent tabular-nums">{r.at}</small>
+      <span className="min-w-0 flex-1 truncate text-sm"><b>{r.who}</b> <span className="text-sub">{r.act}</span></span>
+    </div>);
+  return (
+    <div className="dk-glass flex items-center gap-3 rounded-2xl border border-line px-3.5 py-2.5">
+      <span className="rounded-full bg-accent/12 px-2 py-0.5 text-[11px] font-bold tabular-nums text-accent">{r.at}</span>
+      <span className="min-w-0 flex-1 truncate text-sm"><b>{r.who}</b> <span className="text-sub">{r.act}</span></span>
+    </div>);
+}
+const SecHead = ({ title, n, more, onMore }) => (
+  <div className="flex items-baseline justify-between px-1"><h3 className="text-[15px] font-bold">{title}{n != null ? <span className="ml-1 text-sm font-medium text-faint">{n}</span> : null}</h3>
+    {onMore ? <button type="button" onClick={onMore} className="text-xs font-medium text-accent">{more} ›</button> : null}</div>);
+function Stage({ M, on, flip, prog, go, skin }) {
+  const cast = M.people.slice(0, 8), ink = skin === "ink";
+  const list = (items, render) => ink ? <div className="divide-y divide-line rounded-2xl border border-line bg-[var(--d-surface)] px-3">{items.map(render)}</div> : <div className="flex flex-col gap-2">{items.map(render)}</div>;
   return <Wrap>
     <Head M={M} go={go} />
     <NowPill {...{ M, on, flip, prog }} />
     <div className="grid gap-5 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
-    <section className="flex flex-col gap-2" data-enter="">
-      <div className="flex items-baseline justify-between px-1"><h3 className="text-[15px] font-bold">등장인물 <span className="text-sm font-medium text-faint">{M.people.length}</span></h3>
-        {M.openRelmap ? <button type="button" onClick={M.openRelmap} className="text-xs font-medium text-accent">관계도 ›</button> : null}</div>
-      {cast.length ? (
-        <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2 [scrollbar-width:none] @3xl:grid @3xl:grid-cols-3 @3xl:overflow-visible @5xl:grid-cols-2 @6xl:grid-cols-3">
-          {cast.map((p) => (
-            <button key={p.name} type="button" onClick={p.open} className="dk-press group relative flex w-40 shrink-0 snap-start flex-col overflow-hidden rounded-3xl border border-line text-left transition-transform duration-200 hover:-translate-y-1 @4xl:w-auto"
-              style={{ background: `linear-gradient(180deg, hsl(${p.hue} 70% 62% / .30), transparent 62%), var(--d-surface)` }}>
-              <span className="flex justify-between p-3"><Face name={p.name} hue={p.hue} cls="size-12 text-lg shadow-card" />
-                <span className="flex flex-col items-end"><b className="text-lg leading-none font-extrabold tabular-nums">{p.aff}</b><small className="text-[10px] text-faint">호감</small></span></span>
-              <span className="mt-auto flex flex-col gap-1 p-3 pt-6">
-                <b className="truncate text-base font-bold">{p.name}</b>
-                <span className="truncate text-[11px] text-faint">{p.label || "관계 기록 중"}</span>
-                <span className="mt-1 h-1 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--d-text)_10%,transparent)]"><i className="block h-full rounded-full bg-accent" style={{ width: `${p.aff}%` }} /></span>
-                <span className="mt-1 line-clamp-2 min-h-8 text-xs leading-snug text-sub">{p.sum || "아직 정리된 이야기가 없어요"}</span>
-              </span>
-            </button>))}
-        </div>) : <p className="rounded-3xl border border-dashed border-line px-4 py-8 text-center text-sm text-faint">대화가 쌓이면 등장인물이 여기에 서요</p>}
-    </section>
-    <div className="grid content-start gap-5 @3xl:@max-5xl:grid-cols-2">
       <section className="flex flex-col gap-2" data-enter="">
-        <div className="flex items-baseline justify-between px-1"><h3 className="text-[15px] font-bold">이야기 조각</h3><button type="button" onClick={() => go("story", "이야기와 기록")} className="text-xs font-medium text-accent">모두 ›</button></div>
-        <div className="flex flex-col gap-2">{M.recent.slice(0, 4).map((r, i) => (
-          <div key={r.id ?? i} className="dk-glass flex items-center gap-3 rounded-2xl border border-line px-3.5 py-2.5">
-            <span className="rounded-full bg-accent/12 px-2 py-0.5 text-[11px] font-bold tabular-nums text-accent">{r.at}</span>
-            <span className="min-w-0 flex-1 truncate text-sm"><b>{r.who}</b> <span className="text-sub">{r.act}</span></span>
-          </div>))}{M.recent.length ? null : <p className="px-1 text-sm text-faint">아직 쌓인 기록이 없어요</p>}</div>
+        <SecHead title="등장인물" n={M.people.length} more="관계도" onMore={M.openRelmap} />
+        {cast.length ? (
+          <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2 [scrollbar-width:none] @3xl:grid @3xl:grid-cols-3 @3xl:overflow-visible @5xl:grid-cols-2 @6xl:grid-cols-3">
+            {cast.map((p) => <CastCard key={p.name} p={p} skin={skin} />)}
+          </div>) : <p className="rounded-3xl border border-dashed border-line px-4 py-8 text-center text-sm text-faint">대화가 쌓이면 등장인물이 여기에 서요</p>}
       </section>
-      {M.goals?.length ? <section className="flex flex-col gap-2" data-enter="">
-        <div className="flex items-baseline justify-between px-1"><h3 className="text-[15px] font-bold">노리는 것</h3><button type="button" onClick={M.openGoals} className="text-xs font-medium text-accent">모두 ›</button></div>
-        <div className="flex flex-col gap-2">{M.goals.slice(0, 4).map((g, i) => <div key={i} className="dk-glass truncate rounded-2xl border border-line px-3.5 py-2.5 text-sm"><b>{g.who}</b> <span className="text-sub">{g.text}</span></div>)}</div>
-      </section> : null}
-    </div>
-    </div>
-  </Wrap>;
-}
-
-// ② 별자리: 관계 자체가 홈. 나를 가운데 두고 인물이 호감만큼 가까이 뜬다. 별을 누르면 아래 카드에 그 인물
-function Stars({ M, on, flip, prog, go }) {
-  const { nodes, edges } = useMemo(() => { const ns = (M.relmap?.nodes ?? []).map((n) => ({ ...n })); try { layoutNodes(ns); } catch { /* 자리 없이 */ } return { nodes: ns, edges: M.relmap?.edges ?? [] }; }, [M.relmap]);
-  const by = Object.fromEntries(nodes.map((n) => [n.id, n]));
-  const [sel, setSel] = useState(() => nodes.slice().sort((a, b) => (b.imp ?? 0) - (a.imp ?? 0))[0]?.id ?? null);
-  const S = sel ? by[sel] : null, R = 330;
-  const pos = (n) => [Number.isFinite(n.tx) ? n.tx : 0, Number.isFinite(n.tz) ? n.tz : 0];
-  const person = S ? M.people.find((p) => p.name === S.name) : null;
-  return <Wrap>
-    <Head M={M} go={go} />
-    <NowPill {...{ M, on, flip, prog }} />
-    <div className="grid gap-4 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
-      <div className="relative overflow-hidden rounded-[28px] border border-line" data-enter=""
-        style={{ background: "radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--d-accent) 16%, transparent), transparent 62%), radial-gradient(circle at 80% 10%, color-mix(in srgb, var(--d-accent) 8%, transparent), transparent 40%), var(--d-surface)" }}>
-        <svg viewBox={`${-R - 30} ${-R - 30} ${2 * R + 60} ${2 * R + 60}`} className="mx-auto block aspect-square max-h-[460px] w-full select-none" role="group" aria-label="관계 별자리">
-          {[100, 200, 300].map((r, i) => <circle key={r} r={r} fill="none" stroke="var(--d-line)" strokeDasharray={i === 2 ? "2 7" : undefined} />)}
-          {nodes.map((n) => { const [x, y] = pos(n); return <line key={`u${n.id}`} x1="0" y1="0" x2={x} y2={y} stroke={n.id === sel ? "var(--d-accent)" : "var(--d-line)"} strokeWidth={n.id === sel ? 2 : 1} />; })}
-          {edges.filter((e) => by[e.a] && by[e.b]).map((e) => { const [x1, y1] = pos(by[e.a]), [x2, y2] = pos(by[e.b]); return <line key={e.id} x1={x1} y1={y1} x2={x2} y2={y2} stroke={e.w <= -0.15 ? "#5aa9ff" : "var(--d-accent)"} strokeOpacity={sel && e.a !== sel && e.b !== sel ? 0.12 : 0.45} strokeWidth={1 + (e.s ?? 0.3) * 2} />; })}
-          <g><circle r="26" fill="var(--d-accent)" opacity=".18" /><circle r="14" fill="var(--d-accent)" /><text y="44" textAnchor="middle" fontSize="20" fontWeight="700" fill="var(--d-text)">나</text></g>
-          {nodes.map((n) => { const [x, y] = pos(n), h = hueOf(M, n.name), r = 13 + ((n.imp ?? 50) / 100) * 12, on2 = n.id === sel; return (
-            <g key={n.id} transform={`translate(${x} ${y})`} onClick={() => setSel(n.id)} style={{ cursor: "pointer" }} role="button" aria-label={`${n.name} 호감 ${n.aff ?? ""}`}>
-              {on2 ? <circle r={r + 10} fill={`hsl(${h} 70% 60%)`} opacity=".22" /> : null}
-              <circle r={r} fill={`hsl(${h} 66% 58%)`} stroke="var(--d-solid)" strokeWidth="3" />
-              <text y={r + 22} textAnchor="middle" fontSize="19" fontWeight={on2 ? 800 : 600} fill="var(--d-text)">{n.name}</text>
-            </g>); })}
-        </svg>
-        {!nodes.length ? <p className="absolute inset-x-0 bottom-6 text-center text-sm text-faint">대화가 쌓이면 별이 떠요</p> : null}
-      </div>
-      <div className="flex min-w-0 flex-col gap-4">
-        {S ? <div className="dk-glass flex flex-col gap-3 rounded-3xl border border-line p-4" data-enter="">
-          <div className="flex items-center gap-3"><Ring aff={S.aff} size={52}><Face name={S.name} hue={hueOf(M, S.name)} cls="size-full text-base" /></Ring>
-            <span className="min-w-0 flex-1"><b className="block truncate text-lg font-bold">{S.name}</b><span className="block truncate text-xs text-faint">{(S.uLabel || person?.label || "").split(" · ")[0] || "관계 기록 중"} · 호감 {S.aff ?? person?.aff ?? "-"}</span></span></div>
-          <p className="text-sm leading-relaxed text-sub">{S.sum || person?.sum || "아직 정리된 이야기가 없어요"}</p>
-          <div className="flex gap-2"><Button size="sm" variant="primary" onClick={() => M.personOpen(S.name)}><BookOpen />위키 보기</Button>{M.openRelmap ? <Button size="sm" variant="secondary" onClick={M.openRelmap}><Network />관계도</Button> : null}</div>
-        </div> : null}
+      <div className="grid content-start gap-5 @3xl:@max-5xl:grid-cols-2">
         <section className="flex flex-col gap-2" data-enter="">
-          <div className="flex items-baseline justify-between px-1"><h3 className="text-[15px] font-bold">방금 있었던 일</h3><button type="button" onClick={() => go("story", "이야기와 기록")} className="text-xs font-medium text-accent">모두 ›</button></div>
-          <div className="dk-glass divide-y divide-line overflow-hidden rounded-2xl border border-line">{M.recent.slice(0, 3).map((r, i) => (
-            <div key={r.id ?? i} className="flex items-baseline gap-2 px-4 py-2.5 text-sm"><b className="shrink-0">{r.who}</b><span className="min-w-0 flex-1 truncate text-sub">{r.act}</span><small className="text-[11px] text-faint">{r.at}</small></div>))}</div>
+          <SecHead title="이야기 조각" more="모두" onMore={() => go("story", "이야기와 기록")} />
+          {M.recent.length ? list(M.recent.slice(0, 4), (r, i) => <Piece key={r.id ?? i} M={M} r={r} skin={skin} />) : <p className="px-1 text-sm text-faint">아직 쌓인 기록이 없어요</p>}
         </section>
+        {M.goals?.length ? <section className="flex flex-col gap-2" data-enter="">
+          <SecHead title="노리는 것" more="모두" onMore={M.openGoals} />
+          {list(M.goals.slice(0, 3), (g, i) => <div key={i} className={cn("truncate text-sm", ink ? "px-1 py-2.5" : "dk-glass rounded-2xl border border-line px-3.5 py-2.5")}><b>{g.who}</b> <span className="text-sub">{g.text}</span></div>)}
+        </section> : null}
       </div>
     </div>
   </Wrap>;
 }
 
-// ③ 흐름: 이야기가 시간 순서로 흐른다. 응답 번호마다 마디, 그 마디에 있었던 일. 위에 등장인물 얼굴 줄
-function Flow({ M, on, flip, prog, go }) {
-  const groups = [];
-  for (const r of M.recent.slice(0, 10)) { const g = groups.at(-1); if (g && g.turn === r.turn) g.list.push(r); else groups.push({ turn: r.turn, at: r.at, list: [r] }); }
-  return <Wrap>
-    <div className="grid gap-6 @4xl:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
-      <div className="flex min-w-0 flex-col gap-4 @4xl:sticky @4xl:top-4 @4xl:self-start">
-        <Title M={M} />
-        <Jump M={M} go={go} />
-        <NowPill {...{ M, on, flip, prog }} big />
-        <section className="flex flex-col gap-2" data-enter="">
-          <h3 className="px-1 text-xs font-semibold text-faint">등장인물</h3>
-          <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1 [scrollbar-width:none] @4xl:flex-wrap">
-            {M.people.slice(0, 12).map((p) => (
-              <button key={p.name} type="button" onClick={p.open} className="dk-press flex w-14 shrink-0 flex-col items-center gap-1">
-                <Ring aff={p.aff} size={52}><Face name={p.name} hue={p.hue} cls="size-full text-base" /></Ring>
-                <span className="w-full truncate text-center text-[11px]">{p.name}</span>
-              </button>))}
-            {M.people.length ? null : <p className="text-sm text-faint">대화가 쌓이면 여기에 모여요</p>}
-          </div>
-        </section>
-      </div>
-      <section className="flex min-w-0 flex-col gap-2" data-enter="">
-        <div className="flex items-baseline justify-between px-1"><h3 className="text-[15px] font-bold">이야기 흐름</h3><button type="button" onClick={() => go("story", "이야기와 기록")} className="text-xs font-medium text-accent">전체 ›</button></div>
-        <ol className="relative ml-3 list-none border-l-2 border-[color-mix(in_srgb,var(--d-accent)_30%,transparent)] pl-5">
-          {groups.map((g, gi) => (
-            <li key={gi} className="relative pb-5 last:pb-1">
-              <span className={cn("absolute top-1 -left-[29px] grid size-4 place-items-center rounded-full ring-4 ring-[var(--d-bg)]", gi ? "bg-[color-mix(in_srgb,var(--d-accent)_45%,var(--d-surface))]" : "bg-accent")} aria-hidden="true" />
-              <p className="mb-1.5 text-xs font-bold text-accent">{gi ? g.at : `지금 · ${g.at}`}</p>
-              <div className="flex flex-col gap-1.5">{g.list.map((r, i) => (
-                <div key={r.id ?? i} className="dk-glass flex items-center gap-2.5 rounded-2xl border border-line px-3 py-2">
-                  <Face name={r.who} hue={hueOf(M, r.who)} cls="size-7 text-xs" />
-                  <span className="min-w-0 flex-1 text-sm"><b>{r.who}</b> <span className="text-sub">{r.act}</span></span>
-                  {affOf(M, r.who) != null ? <small className="shrink-0 text-[11px] tabular-nums text-faint">호감 {affOf(M, r.who)}</small> : null}
-                </div>))}</div>
-            </li>))}
-          {groups.length ? null : <li className="text-sm text-faint">아직 흐른 이야기가 없어요</li>}
-        </ol>
-        {M.goals?.length ? <div className="mt-2 rounded-2xl border border-dashed border-[color-mix(in_srgb,var(--d-accent)_40%,transparent)] px-4 py-3 text-sm"><b className="text-accent">다음에 올 일</b> <span className="text-sub">{M.goals.slice(0, 2).map((g) => `${g.who} — ${g.text}`).join(" · ")}</span></div> : null}
-      </section>
-    </div>
-  </Wrap>;
-}
-
-function QuickRow({ q }) {
+// 설정 화면(12-20 사용자 '설정도 좀 바꾸고'): 무대와 같은 결. 위에 자주 바꾸는 것 = 켜고 끄는 타일, 장기 기억에만 있는 창 = 칩, 아래에 자세한 설정(새 설정 화면 그대로)
+function QuickTile({ q }) {
   const [v, setV] = useState(q.on);
+  const set = (x) => { setV(x); Promise.resolve(q.set(x)).catch(() => setV(!x)); };
   return (
-    <div className="flex min-h-12 items-center gap-3 px-4">
-      <span className="min-w-0 flex-1 text-[15px]">{q.title}</span>
-      <Switch checked={v} onCheckedChange={(x) => { setV(x); Promise.resolve(q.set(x)).catch(() => setV(!x)); }} aria-label={q.title} />
+    <label className={cn("dk-press flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-3 transition-colors",
+      v ? "border-[color-mix(in_srgb,var(--d-accent)_40%,var(--d-line))] bg-[color-mix(in_srgb,var(--d-accent)_9%,var(--d-surface))]" : "border-line bg-[var(--d-surface)]")}>
+      <span className="min-w-0 flex-1 text-sm leading-snug font-semibold">{q.title}</span>
+      <Switch checked={v} onCheckedChange={set} aria-label={q.title} />
+    </label>);
+}
+function SetPage({ M, settings, back }) {
+  return (
+    <div className="@container mx-auto flex w-full max-w-[1360px] flex-col gap-6 px-1 pt-2 pb-10 md:px-8 md:pt-6">
+      <nav className="-mx-1 flex items-center" data-enter="">
+        <button type="button" onClick={back} className="dk-press flex items-center gap-0.5 rounded-lg px-1 py-1 text-[15px] text-accent"><ChevronLeft className="size-5" />장기 기억</button>
+      </nav>
+      <header className="flex flex-col gap-1" data-enter=""><p className="text-xs font-semibold tracking-wide text-accent">{M.bot ? `${M.bot} · ` : ""}장기 기억</p>
+        <h1 className="text-[26px] leading-tight font-extrabold tracking-[-0.035em]">설정</h1><p className="text-sm text-sub">바꾸면 바로 저장돼요.</p></header>
+      {M.quick?.length || M.onlyHere?.length ? <div className="grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        {M.quick?.length ? <section className="flex flex-col gap-2" data-enter=""><h3 className="px-1 text-[15px] font-bold">자주 바꾸는 것</h3>
+          <div className="grid gap-2 @xl:grid-cols-2 @4xl:grid-cols-1 @6xl:grid-cols-2">{M.quick.map((q) => <QuickTile key={q.title} q={q} />)}</div></section> : null}
+        {M.onlyHere?.length ? <section className="flex flex-col gap-2" data-enter=""><h3 className="px-1 text-[15px] font-bold">장기 기억에만 있는 창</h3>
+          <div className="flex flex-wrap gap-2">{M.onlyHere.map((r) => (
+            <button key={r.name} type="button" onClick={r.open} className="dk-press flex items-center gap-2 rounded-full border border-line bg-[var(--d-surface)] py-2 pr-4 pl-2 text-sm font-semibold hover:border-[color-mix(in_srgb,var(--d-accent)_45%,var(--d-line))]">
+              <span className="grid size-7 place-items-center rounded-full bg-accent/12 text-accent [&_svg]:size-3.5">{ICON[r.icon] ?? <Sparkles />}</span>{r.name}<ChevronRight className="size-4 text-faint" /></button>))}</div></section> : null}
+      </div> : null}
+      <section className="flex flex-col gap-2" data-enter=""><h3 className="px-1 text-[15px] font-bold">자세한 설정</h3>
+        <div className="rounded-3xl border border-line bg-[var(--d-surface)] px-2 md:px-4">{settings}</div></section>
     </div>);
 }
