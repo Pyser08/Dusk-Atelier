@@ -260,3 +260,20 @@
 @keyframes mo-pop{40%{scale:1.06}}
 @keyframes mo-shake{20%,60%{translate:-3px 0}40%,80%{translate:3px 0}}
 @media (prefers-reduced-motion:reduce){[data-morph]{transition:none}[data-morph=on] .mo-ring{animation-duration:2s}[data-morph=ok],[data-morph=bad]{animation:none}}
+
+/* 12-20 은은한 움직임·빛(사용자: '애니메이션이랑 라이트 과하지 않게 풍부히, 모든 탭·앞으로 만드는 화면에도'). 전부 위치·크기·투명도만 움직여 화면 합성만 일한다.
+   막대 채움 · 제목 뒤 빛무리 · 아이콘 칸 물들기 · 얼굴 광택. 움직임 줄이기면 멈추고, 가벼운 모습(폰)·스크롤 중엔 빛무리를 멈춘다 */
+@keyframes dk-grow { from { scale: 0 1; } }
+.dk-grow { transform-origin: left center; animation: dk-grow 900ms var(--ease-out) both; animation-delay: var(--dl, 150ms); }
+.dk-aura { position: absolute; z-index: -1; pointer-events: none; top: -56px; left: 0; width: min(440px, 88%); height: 260px; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--d-accent) 15%, transparent), transparent); animation: dk-aura 16s ease-in-out infinite alternate; }
+@keyframes dk-aura { to { translate: 64px 16px; scale: 1.12; } }
+[data-lite] .dk-aura, [data-scrolling] .dk-aura { animation-play-state: paused; }
+.dk-ico { transition: color 200ms var(--ease-out), background-color 200ms var(--ease-out), rotate 420ms var(--ease-pop), scale 420ms var(--ease-pop); }
+.dk-face { position: relative; overflow: hidden; transition: rotate 420ms var(--ease-pop), scale 420ms var(--ease-pop); }
+.dk-face::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(160deg, rgb(255 255 255 / .38), transparent 46%); }
+@media (hover: hover) {
+  .group:hover .dk-ico { color: var(--d-accent); background-color: var(--d-accent-soft); rotate: -6deg; scale: 1.06; }
+  .group:hover .dk-face { rotate: -4deg; scale: 1.06; }
+}
+@media (prefers-reduced-motion: reduce) { .dk-grow, .dk-aura { animation: none; } .dk-ico, .dk-face { transition: none; } .group:hover .dk-ico, .group:hover .dk-face { rotate: none; scale: none; } }
