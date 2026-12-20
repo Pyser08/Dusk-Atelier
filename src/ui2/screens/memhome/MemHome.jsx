@@ -39,6 +39,9 @@ const Person = ({ p }) => <Item lead={<Avatar name={p.name} hue={p.hue} />} titl
 
 export function MemHome({ ctx, model: M, settingsActions }) {
   const [page, setPage] = useState(null);   // null = 첫 화면, 아니면 { id, title }
+  // 시안 고르기(미리보기 위 A·B·C 단추가 globalThis.__duskMemVariant를 바꾸고 'dusk:memvariant'를 쏜다). 정해지면 하나만 남긴다
+  const [variant, setVariant] = useState(() => globalThis.__duskMemVariant ?? "a");
+  useEffect(() => { const on = () => setVariant(globalThis.__duskMemVariant ?? "a"); addEventListener("dusk:memvariant", on); return () => removeEventListener("dusk:memvariant", on); }, []);
   const box = useRef(null);
   useStagger(box, [page?.id], { step: 22, max: 10, duration: 260 });
   const [on, setOn] = useState(M.on);
@@ -59,7 +62,7 @@ export function MemHome({ ctx, model: M, settingsActions }) {
         <nav className="-mx-1 flex items-center" data-enter="">
           <button type="button" onClick={back} className="dk-press flex items-center gap-0.5 rounded-lg px-1 py-1 text-[15px] text-accent"><ChevronLeft className="size-5" />장기 기억</button>
         </nav>) : null}
-      <h1 className="px-1 text-[28px] font-extrabold tracking-[-0.03em]" data-enter="">{title}</h1>
+      {title ? <h1 className="px-1 text-[28px] font-extrabold tracking-[-0.03em]" data-enter="">{title}</h1> : null}
       {body}
     </div>);
 
@@ -93,48 +96,134 @@ export function MemHome({ ctx, model: M, settingsActions }) {
     return <div ref={box} key={page.id} className="animate-[dk-push_260ms_var(--ease-out)]">{shell(page.title, body, back)}</div>;
   }
 
-  // ── 첫 화면 ──
+  // ── 첫 화면: 결이 다른 안 셋(12-20 사용자 '못생겼다' → 골라 보기). 구조는 같다: 상태 + 네 입구(위키·관계도·이야기와 기록·도구) + 설정
   const s = M.status, people = M.people.length, recs = M.nums.find((n) => n.key === "rec")?.n ?? 0, todo = M.todo;
-  const line = s.kind === "off" ? "이 채팅에서는 꺼져 있어요" : s.kind === "err" ? "연속으로 실패해 멈췄어요" : `인물 ${people}명 · 기록 ${recs}개`;
-  return (
-    <div ref={box}>{shell("장기 기억", <>
-      {/* 상태 카드: 한 줄 요약 + 스위치. 할 일이 있을 때만 단추 하나 */}
-      <div className="dk-glass relative overflow-hidden rounded-2xl border border-line" data-enter="">
-        <BorderGlow width={1.5} />
-        <div className="flex items-center gap-3 px-4 py-3.5">
-          <span className={cn("size-2.5 shrink-0 rounded-full", DOT[s.kind])} aria-hidden="true" />
-          <span className="min-w-0 flex-1">
-            <b className="block truncate text-[15px]">{M.bot} · {M.chat}</b>
-            <span className="block truncate text-xs text-sub">{STATE[s.kind]} · {line}</span>
-          </span>
-          <Switch checked={on} onCheckedChange={flip} aria-label="이 채팅에서 사용" />
-        </div>
-        {prog ? <p className="border-t border-line px-4 py-2.5 text-xs text-accent" aria-live="polite">{prog}</p>
-          : todo.act && todo.kind !== "ok" ? (
-          <div className="flex items-center gap-3 border-t border-line px-4 py-2.5">
-            <span className="min-w-0 flex-1 truncate text-xs text-sub">{todo.text}</span>
-            <Button size="sm" id="rb-mem-analyze" onClick={todo.act.run}><Sparkles />{todo.act.label}</Button>
-          </div>) : null}
-        {M.notice ? <p className="border-t border-line px-4 py-2.5 text-xs text-warn">{M.notice}</p> : null}
-      </div>
-
-      <Group title="인물">
-        {M.people.slice(0, 3).map((p) => <Person key={p.name} p={p} />)}
-        {people > 3 || !people ? <Item title={people ? `모두 보기` : "아직 인물이 없어요"} value={people > 3 ? people : null} onClick={() => go("people", "인물")} /> : null}
-      </Group>
-
-      <Group>
-        <Item id="rb-mem-go-wiki" lead={<Ico i="book" />} title="인물 위키" onClick={M.wiki.open} />
-        {M.openRelmap ? <Item lead={<Ico i="network" />} title="관계도" onClick={M.openRelmap} /> : null}
-        <Item lead={<Ico i="list" />} title="이야기와 기록" sub="숫자·노리는 것·최근 기록" onClick={() => go("story", "이야기와 기록")} />
-      </Group>
-
-      <Group>
-        <Item lead={<Ico i="set" />} title="설정" onClick={() => go("settings", "설정")} />
-        <Item lead={<Ico i="tool" />} title="도구" sub="기록 고치기·갈래·카드·점검" onClick={() => go("tools", "도구")} badge={M.tools.find((t) => t.badge)?.badge} />
-      </Group>
-    </>)}</div>);
+  const summary = s.kind === "off" ? "이 채팅에서는 꺼져 있어요" : s.kind === "err" ? "연속으로 실패해 멈췄어요" : `인물 ${people}명 · 기록 ${recs}개`;
+  const doors = [
+    { k: "wiki", icon: "book", title: "인물 위키", sub: people ? `${people}명의 문서` : "아직 비어 있어요", open: M.wiki.open, id: "rb-mem-go-wiki", hue: 268 },
+    M.openRelmap ? { k: "rel", icon: "network", title: "관계도", sub: "거리와 관계", open: M.openRelmap, hue: 330 } : null,
+    { k: "story", icon: "list", title: "이야기와 기록", sub: `기록 ${recs}개`, open: () => go("story", "이야기와 기록"), hue: 212 },
+    { k: "tools", icon: "tool", title: "도구", sub: "고치기·갈래·카드", open: () => go("tools", "도구"), hue: 28, badge: M.tools.find((t) => t.badge)?.badge },
+  ].filter(Boolean);
+  const action = prog ? <p className="rounded-xl bg-accent/12 px-3 py-2 text-xs text-accent" aria-live="polite">{prog}</p>
+    : todo.act && todo.kind !== "ok" ? <Button size="sm" id="rb-mem-analyze" className="w-full" onClick={todo.act.run}><Sparkles />{todo.act.label}</Button> : null;
+  const v = variant;
+  const body = v === "b" ? <VariantB {...{ M, s, on, flip, summary, doors, action, people, recs, go }} /> : v === "c" ? <VariantC {...{ M, s, on, flip, summary, doors, action, people, go }} /> : <VariantA {...{ M, s, on, flip, summary, doors, action, people, go }} />;
+  return <div ref={box} data-variant={v}>{v === "c" ? body : shell("장기 기억", body)}</div>;
 }
+
+const tint = (h, a = 16) => `color-mix(in srgb, hsl(${h} 70% 58%) ${a}%, transparent)`;
+function Stack({ list, max = 5 }) {
+  return (
+    <span className="flex items-center">
+      {list.slice(0, max).map((p, i) => (
+        <span key={p.name} className="-ml-2 first:ml-0 rounded-full ring-2 ring-[var(--color-solid)]" style={{ zIndex: max - i }}><Avatar name={p.name} hue={p.hue} /></span>))}
+      {list.length > max ? <span className="-ml-2 grid size-8 place-items-center rounded-full bg-raised text-xs font-semibold text-sub ring-2 ring-[var(--color-solid)]">+{list.length - max}</span> : null}
+    </span>);
+}
+const StateChip = ({ s }) => (
+  <span className="inline-flex items-center gap-1.5 rounded-full bg-raised/80 px-2.5 py-1 text-xs font-medium">
+    <span className={cn("size-1.5 rounded-full", DOT[s.kind])} aria-hidden="true" />{STATE[s.kind]}
+  </span>);
+
+// A: 히어로 카드 + 큰 타일 2칸
+function VariantA({ M, s, on, flip, summary, doors, action, people, go }) {
+  return <>
+    <div className="relative overflow-hidden rounded-[28px] border border-line p-5 shadow-card" data-enter=""
+      style={{ background: `radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--color-accent) 26%, transparent), transparent 60%), radial-gradient(80% 70% at 0% 100%, color-mix(in srgb, var(--color-accent) 10%, transparent), transparent 70%), var(--color-surface)` }}>
+      <BorderGlow width={1.5} />
+      <div className="flex items-center justify-between gap-3"><StateChip s={s} /><Switch checked={on} onCheckedChange={flip} aria-label="이 채팅에서 사용" /></div>
+      <p className="mt-5 text-xs font-medium tracking-wide text-accent">지금 채팅</p>
+      <h2 className="mt-0.5 truncate text-2xl font-extrabold tracking-[-0.03em]">{M.bot}</h2>
+      <p className="truncate text-sm text-sub">{M.chat}</p>
+      <div className="mt-4 flex items-center gap-3">{people ? <Stack list={M.people} /> : null}<span className="text-sm text-sub">{summary}</span></div>
+      {action ? <div className="mt-4">{action}</div> : null}
+    </div>
+    <div className="grid grid-cols-2 gap-3">
+      {doors.map((d) => (
+        <button key={d.k} type="button" id={d.id} onClick={d.open} data-enter=""
+          className="dk-press dk-glass group relative flex min-h-28 flex-col justify-between gap-3 rounded-[22px] border border-line p-4 text-left transition-transform duration-200 hover:-translate-y-0.5">
+          <span className="grid size-10 place-items-center rounded-2xl bg-accent/14 text-accent [&_svg]:size-5">{ICON[d.icon]}</span>
+          <span><b className="block text-[15px] font-bold">{d.title}</b><span className="block text-xs text-faint">{d.sub}</span></span>
+          {d.badge ? <span className="absolute top-3 right-3 min-w-5 rounded-full bg-bad px-1.5 text-center text-[11px] font-bold leading-5 text-white">{d.badge}</span> : null}
+        </button>))}
+    </div>
+    <Group><Item lead={<Ico i="set" />} title="설정" sub="기록·기억 넣기·이야기 장치" onClick={() => go("settings", "설정")} /></Group>
+  </>;
+}
+
+// B: 위젯 쌓기(아이폰 위젯 결) — 상태 위젯 · 인물 위젯 · 작은 위젯
+function VariantB({ M, s, on, flip, summary, doors, action, people, recs, go }) {
+  const W = ({ children, className, onClick, id, wide }) => onClick
+    ? <button type="button" id={id} onClick={onClick} data-enter="" className={cn("dk-press dk-glass relative flex flex-col rounded-[24px] border border-line p-4 text-left transition-transform duration-200 hover:-translate-y-0.5", wide && "col-span-2", className)}>{children}</button>
+    : <div data-enter="" className={cn("dk-glass relative flex flex-col rounded-[24px] border border-line p-4", wide && "col-span-2", className)}>{children}</div>;
+  return (
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <W wide className="overflow-hidden md:row-span-2">
+        <BorderGlow width={1.5} />
+        <div className="flex items-center justify-between"><StateChip s={s} /><Switch checked={on} onCheckedChange={flip} aria-label="이 채팅에서 사용" /></div>
+        <h2 className="mt-auto truncate pt-6 text-xl font-extrabold tracking-[-0.03em]">{M.bot}</h2>
+        <p className="truncate text-sm text-sub">{M.chat} · {summary}</p>
+        {action ? <div className="mt-3">{action}</div> : null}
+      </W>
+      <W wide onClick={() => go("people", "인물")}>
+        <span className="text-xs font-medium text-faint">인물</span>
+        <span className="mt-3 flex gap-3 overflow-hidden">
+          {people ? M.people.slice(0, 5).map((p) => (
+            <span key={p.name} className="flex w-12 flex-col items-center gap-1">
+              <span className="grid size-12 place-items-center rounded-full p-[3px]" style={{ background: `conic-gradient(var(--color-accent) ${p.aff * 3.6}deg, var(--color-raised) 0)` }}>
+                <span className="grid size-full place-items-center rounded-full bg-[var(--color-solid)] p-[2px]"><Avatar name={p.name} hue={p.hue} /></span></span>
+              <span className="w-full truncate text-center text-[11px] text-sub">{p.name}</span>
+            </span>)) : <span className="text-sm text-faint">아직 인물이 없어요</span>}
+        </span>
+      </W>
+      {doors.map((d) => (
+        <W key={d.k} id={d.id} onClick={d.open}>
+          <span className="grid size-9 place-items-center rounded-xl bg-accent/14 text-accent [&_svg]:size-[18px]">{ICON[d.icon]}</span>
+          <b className="mt-4 text-sm font-bold">{d.title}</b>
+          <span className="text-xs text-faint">{d.k === "story" ? <><b className="text-lg font-extrabold text-text tabular-nums">{recs}</b> 기록</> : d.sub}</span>
+          {d.badge ? <span className="absolute top-3 right-3 min-w-5 rounded-full bg-bad px-1.5 text-center text-[11px] font-bold leading-5 text-white">{d.badge}</span> : null}
+        </W>))}
+      <W wide onClick={() => go("settings", "설정")} className="flex-row items-center gap-3 md:col-span-4">
+        <Ico i="set" /><span className="flex-1"><b className="block text-sm">설정</b><span className="text-xs text-faint">기록·기억 넣기·이야기 장치</span></span><ChevronRight className="size-4 text-faint" />
+      </W>
+    </div>);
+}
+
+// C: 은은한 색 머리 + 떠 있는 상태 카드 + 색 아이콘 목록(iOS 결, 줄마다 다른 고운 색)
+function VariantC({ M, s, on, flip, summary, doors, action, people, go }) {
+  const Colored = ({ hue, icon }) => <span className="grid size-[30px] shrink-0 place-items-center rounded-[9px] text-white shadow-sm [&_svg]:size-4" style={{ background: `linear-gradient(160deg, hsl(${hue} 72% 64%), hsl(${hue} 64% 50%))` }}>{ICON[icon]}</span>;
+  return (
+    <div className="relative">
+      <div aria-hidden="true" className="absolute inset-x-0 top-0 h-56" style={{ background: "linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 22%, transparent), transparent)" }} />
+      <div className="relative mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 pt-8 pb-10 md:pt-12">
+        <div data-enter=""><p className="text-sm font-medium text-accent">장기 기억</p><h1 className="truncate text-[30px] font-extrabold tracking-[-0.035em]">{M.bot}</h1><p className="text-sm text-sub">{M.chat}</p></div>
+        <div className="relative overflow-hidden rounded-[22px] border border-line bg-[var(--color-solid)] shadow-pop" data-enter="">
+          <BorderGlow width={1.5} />
+          <div className="flex items-center gap-3 px-4 py-3.5">
+            <span className={cn("size-2.5 shrink-0 rounded-full", DOT[s.kind])} aria-hidden="true" />
+            <span className="min-w-0 flex-1"><b className="block text-[15px]">{STATE[s.kind]}</b><span className="block truncate text-xs text-sub">{summary}</span></span>
+            <Switch checked={on} onCheckedChange={flip} aria-label="이 채팅에서 사용" />
+          </div>
+          {action ? <div className="border-t border-line px-4 py-3">{action}</div> : null}
+        </div>
+        {people ? (
+          <section className="flex flex-col gap-2" data-enter="">
+            <div className="flex items-baseline justify-between px-1"><h3 className="text-[15px] font-bold">인물</h3><button type="button" onClick={() => go("people", "인물")} className="text-sm text-accent">모두 보기</button></div>
+            <div className="-mx-4 flex gap-4 overflow-x-auto px-5 pb-1 [scrollbar-width:none]">
+              {M.people.slice(0, 10).map((p) => (
+                <button key={p.name} type="button" onClick={p.open} className="dk-press flex w-14 shrink-0 flex-col items-center gap-1.5">
+                  <span className="scale-[1.4] py-2"><Avatar name={p.name} hue={p.hue} /></span>
+                  <span className="w-full truncate text-center text-xs">{p.name}</span>
+                </button>))}
+            </div>
+          </section>) : null}
+        <Group>{doors.map((d) => <Item key={d.k} id={d.id} lead={<Colored hue={d.hue} icon={d.icon} />} title={d.title} value={d.k === "story" ? d.sub.replace("기록 ", "") : null} onClick={d.open} badge={d.badge} />)}</Group>
+        <Group><Item lead={<Colored hue={220} icon="set" />} title="설정" onClick={() => go("settings", "설정")} /></Group>
+      </div>
+    </div>);
+}
+
 function QuickRow({ q }) {
   const [v, setV] = useState(q.on);
   return (
