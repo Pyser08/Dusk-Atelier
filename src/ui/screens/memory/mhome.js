@@ -497,7 +497,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
       status: { kind: !on ? "off" : botCfg.paused ? "err" : last?.injected ? "on" : "prep", text: status.textContent.replace(/\s+/g, " ").trim() },
       nums: [{ key: "people", label: "인물", n: rel.length }, { key: "rec", label: "저장된 기록", n: u.total }, { key: "used", label: "이번에 넣음", n: last?.injected ? u.used : 0 }, { key: "todo", label: "미처리", n: plan ? plan.todo : 0 }],
       usage: USAGE_KINDS.filter(([k]) => u[k]).map(([key, label]) => ({ key, label, n: u[key] })),
-      todo: { kind: todoKind, text: todoText[todoKind] ?? "", act: todoAct ? { label: todoAct.textContent.trim(), run: () => todoAct.click(), primary: true } : null },
+      todo: { kind: todoKind, text: todoText ?? "", act: todoAct ? { label: todoAct.textContent.trim(), run: () => todoAct.click(), primary: true } : null },
       progressEl: prog, notice: !caps.analyze ? "이 저장소에서는 분석을 BardWiki가 해요. 기록 보기만 쓸 수 있어요." : null,
       people: rel.map((n) => ({ name: n.name, hue: hue(n.name), label: String(n.uLabel || "").split(" · ")[0], aff: n.aff, sum: n.sum, open: () => openPerson(n.name) })),
       goals, behind, behindTitle: behindSec?.querySelector("h3")?.textContent?.replace(/^\S+\s/, "") ?? null,

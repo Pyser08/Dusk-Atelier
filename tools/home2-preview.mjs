@@ -19,11 +19,10 @@ fs.writeFileSync(path.join(OUT, "index.html"), `<!DOCTYPE html>
 <style>html,body{margin:0;background:#0f0f11;color:#e8e8ea;font:14px/1.5 system-ui,sans-serif}
 #bar{position:sticky;top:0;z-index:2147483000;display:flex;gap:8px;align-items:center;padding:8px 12px;background:#18181b;border-bottom:1px solid #2a2a2f;font-size:13px}
 #bar b{color:#ff8a6b}#bar span{color:#a1a1aa}#wait{padding:40px;text-align:center;color:#a1a1aa}</style></head>
-<body><div id="bar"><b>미리보기</b><span>${esc(STEP || "새 홈")} · 예시 데이터</span>${START === "memory" ? '<span style="margin-left:auto;display:flex;gap:6px" id="vsel">' + [["a", "A 히어로"], ["b", "B 위젯"], ["c", "C 색 아이콘"]].map(([v, l]) => `<button data-v="${v}" style="border:1px solid #3a3a40;background:${v === "a" ? "#ff8a6b" : "#232328"};color:${v === "a" ? "#111" : "#e8e8ea"};border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer">${l}</button>`).join("") + "</span>" : ""}</div><div id="wait">불러오는 중…</div>
+<body><div id="bar"><b>미리보기</b><span>${esc(STEP || "새 홈")} · 예시 데이터</span></div><div id="wait">불러오는 중…</div>
 <script src="app.js"></script>
-<script>document.getElementById("vsel")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; window.__duskMemVariant = b.dataset.v; window.dispatchEvent(new Event("dusk:memvariant")); for (const x of document.querySelectorAll("#vsel button")) { const on = x === b; x.style.background = on ? "#ff8a6b" : "#232328"; x.style.color = on ? "#111" : "#e8e8ea"; } });</script>
 <script>{
-  const ui = { promptIntroDone: true, tourDone: true, tourVer: 99, onboardDone: true, uiMode: "advanced", devMode: true, simpleNoticeDone: true };
+  const ui = { promptIntroDone: true, tourDone: true, tourVer: 99, onboardDone: true, onboardVer: 99, uiMode: "advanced", devMode: true, simpleNoticeDone: true };
   window.bootApp({ "rbm:seenVersion:v1": "9.9.9", "rbm:ui:v1": JSON.stringify(ui) }, { memory: true, story: true, onboard: true })
     .then(() => { document.getElementById("wait").remove(); window.__app.ctx.go(${JSON.stringify(START)}); })
     .catch((e) => { document.getElementById("wait").textContent = "열지 못했어요: " + (e && e.message || e); });
