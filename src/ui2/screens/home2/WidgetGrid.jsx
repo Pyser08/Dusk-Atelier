@@ -252,6 +252,30 @@ export function WidgetGrid({ widgets, grid, editing = false }) {
   };
 
   const ph = dragId ? layout.boxes[dragId] : null;   // 놓일 자리
+  // 폰에서 꾸미기가 아닐 때(12-20 실기기: 위젯이 있으면 스크롤이 버벅임): 끌기 장치 없는 평범한 세로 흐름으로 그린다.
+  //   자리 계산·절대 위치·transform·위젯마다 높이 재기(ResizeObserver)가 다 빠지고, 브라우저가 보통 글처럼 쌓는다.
+  //   모양은 같다: 온 칸은 한 줄을 다 쓰고, 반 칸끼리는 왼쪽·오른쪽 기둥에 따로 쌓인다(flowLayout과 같은 규칙). 사이 간격도 GAP.
+  const plain = flow && !editing && !!width;
+  const plainRows = () => {
+    const rows = [];
+    for (const it of [...list].sort((a, b) => a.y - b.y || a.x - b.x)) {
+      const w = widgets.find((x) => x.id === it.id); if (!w) continue;
+      if (it.w >= 2) { rows.push({ full: it, w }); continue; }
+      let last = rows[rows.length - 1];
+      if (!last || last.full) rows.push(last = { cols: [[], []] });
+      last.cols[Math.min(1, Math.max(0, it.x))].push({ it, w });
+    }
+    const cell = ({ it, w }) => (
+      <div key={it.id} role="listitem" aria-label={w.name} data-w={it.id} data-size={`${it.w}x자동`} data-enter="" className="relative min-w-0 rounded-xl [contain:layout_style]">
+        <div className="min-w-0">{w.node}</div>
+      </div>
+    );
+    return rows.map((r, i) => (r.full ? cell({ it: r.full, w: r.w }) : (
+      <div key={`r${i}`} role="none" className="grid grid-cols-2 items-start" style={{ columnGap: GAP }}>
+        {r.cols.map((c, k) => <div key={k} role="none" className="flex min-w-0 flex-col" style={{ gap: GAP }}>{c.map(cell)}</div>)}
+      </div>
+    )));
+  };
   return (
     <>
     {editing ? (
@@ -266,12 +290,13 @@ export function WidgetGrid({ widgets, grid, editing = false }) {
     ) : null}
     <span role="status" aria-live="polite" className="sr-only">{editing ? said : ""}</span>
     <div ref={box} role="list" aria-label="홈 위젯" data-cols={cols} data-flow={flow ? "" : undefined} data-editing={editing ? "" : undefined}
-      className={cn("relative w-full", editing && "transition-[height] duration-300 [transition-timing-function:var(--ease-out)]")}
-      style={{ height }}>
+      className={cn("relative w-full", plain && "flex flex-col", editing && "transition-[height] duration-300 [transition-timing-function:var(--ease-out)]")}
+      style={plain ? { gap: GAP } : { height }}>
+      {plain ? plainRows() : null}
       {ph ? <div aria-hidden="true" data-ph=""
         className="absolute top-0 left-0 rounded-xl border-2 border-dashed border-accent/60 bg-accent-soft transition-[transform,width,height] duration-[420ms] [transition-timing-function:var(--ease-pop)]"
         style={{ transform: `translate(${ph.left}px,${ph.top}px)`, width: ph.width, height: ph.height }} /> : null}
-      {width ? layout.items.map((it) => {
+      {width && !plain ? layout.items.map((it) => {
         const w = widgets.find((x) => x.id === it.id);
         const b = layout.boxes[it.id];
         if (!w || !b) return null;
