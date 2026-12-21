@@ -30,6 +30,8 @@ export function nsfwGauges(n) {
 // keep: { sexual } — 다시 뽑기로 정한 성적 수치처럼 새로 만든 뒤에도 남길 값. 태그는 늘 남긴다
 export async function regenerate(env, doc, { keep = null, quiet = false } = {}) {
   const { ctx } = env, flow = ctx.memory?.flow, imp = flow?.tools?.()?.importer, rt = flow?.runtime?.();
+  // 신고 #297: 창이 바뀌는 사이 인물이 사라지면 doc이 null로 와서 "can't access property id" 오류가 났다
+  if (!doc?.id) { ctx.toast("이 인물을 찾지 못했어요. 인물 창을 다시 열어 주세요.", { error: true }); return false; }
   if (!imp?.runNsfw || !rt?.wiki) return ctx.toast("장기 기억 위키가 켜져 있어야 만들 수 있어요.", { error: true });
   // 방금 바뀐 성적 욕망·이상성향(다시 뽑기 등)이 들어 있는 저장본을 먼저 본다
   const stored = await memStore(ctx).getFolder(env.bot.id, env.chatItem.id).catch(() => null);
