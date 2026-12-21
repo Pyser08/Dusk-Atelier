@@ -38,7 +38,7 @@ test("같은 응답을 두 번 읽어도 자기 자신이 아니라 앞 요청�
 test("보낸 순서로 큰 글이 남으면 '서버 쪽'이라고 단정하지 않는다", () => {
   const r = { n: 16, model: "google/gemini-4-carbon", input: 109172, cached: 0, gap: 290134 };
   const x = { info: { host: "openrouter.ai", provider: "Google" }, diff: { cfgSame: true, msgs: [67, 70], tokRatio: 0.75, restRatio: 0.09, where: "대화 43번째(user)" }, hoist: { tokRatio: 0.856, where: "대화 43번째(user)", kind: "모은 뒤 대화 40번째", tail: [{ tok: 0.002 }] } };
-  assert.equal(verdict(r, x)[0], "gen4sys"); assert.equal(verdict(r, { ...x, diff: { ...x.diff, restRatio: 0.01 } })[0], "model");
+  assert.equal(verdict(r, x)[0], "gen4sys"); assert.equal(verdict({ ...r, gap: 100e3 }, { ...x, diff: { ...x.diff, restRatio: 0.01 } })[0], "model"); assert.equal(verdict(r, { ...x, diff: { ...x.diff, restRatio: 0.01 } })[0], "time", "2.5.0: 3분 넘게 쉰 턴은 시간");
 });
 
 const SYS = [982, 937, 335, 324, 2587, 557, 16].map((n, k) => ({ role: "system", content: `지침${k} ` + "규".repeat(n) }));

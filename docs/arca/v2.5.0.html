@@ -110,6 +110,7 @@
 		<div style="display:flex;gap:8px;padding:7px 0;border-bottom:1px solid #3b3659;"><span style="flex:1;min-width:0;">한 턴 리스 호출</span><span style="flex:none;width:58px;text-align:right;color:#9d99c1;">44번</span><span style="flex:none;width:58px;text-align:right;font-weight:800;color:#7ff0d4;">28번</span></div>
 		<div style="display:flex;gap:8px;padding:7px 0;border-bottom:1px solid #3b3659;"><span style="flex:1;min-width:0;">장기기억 한 턴 계산 (인물 80명 시험)</span><span style="flex:none;width:58px;text-align:right;color:#9d99c1;">9.1초</span><span style="flex:none;width:58px;text-align:right;font-weight:800;color:#7ff0d4;">6.2초</span></div>
 		<div style="display:flex;gap:8px;padding:7px 0;border-bottom:1px solid #3b3659;"><span style="flex:1;min-width:0;">게이지 없는 봇, 채팅 열 때 (메시지 100개)</span><span style="flex:none;width:58px;text-align:right;color:#9d99c1;">215번</span><span style="flex:none;width:58px;text-align:right;font-weight:800;color:#7ff0d4;">2번</span></div>
+		<div style="display:flex;gap:8px;padding:7px 0;border-bottom:1px solid #3b3659;"><span style="flex:1;min-width:0;">본체 파일 크기 (새 기억 화면은 장기기억 애드온으로)</span><span style="flex:none;width:58px;text-align:right;color:#9d99c1;">4,275KB</span><span style="flex:none;width:58px;text-align:right;font-weight:800;color:#7ff0d4;">3,995KB</span></div>
 		<div style="margin-top:8px;font-size:12.5px;color:#9d99c1;">가짜 리스 환경에서 잰 값이에요. 실제 기기·봇 크기에 따라 달라요. 기록 결과는 전과 같았어요.</div></div>
 	<div style="margin:34px 8px 0;padding:18px 16px;border-radius:18px;background:linear-gradient(135deg,#7a5a2f,#e8c27a);text-align:left;">
 		<div style="font-size:12px;font-weight:800;letter-spacing:2px;color:#ffffff;">PART 3</div>
@@ -121,6 +122,12 @@
 		<br>&middot; 오픈라우터처럼 OpenAI 형식으로 보내는 채팅에서도 캐시 유지 핑의 출력 한도가 걸려요 (#298)
 		<br>&middot; 리스 최대 컨텍스트가 넉넉한데도 매 턴 옛 대화를 잘라 캐시가 9%대로 떨어지던 것을 고쳤어요 (#295)
 		<br>&middot; 제미나이 4 이어붙이기에서 인물 위키 자리 때문에 매 턴 뒤쪽이 새로 읽히던 것을 고쳤어요 (#314)</div>
+	<div style="margin:10px 8px 0;padding:12px 15px;border-radius:12px;background:#221f3a;border:1px solid #3b3659;font-size:13.5px;line-height:1.85;color:#c9c6e3;word-break:keep-all;"><b style="color:#e8c27a;font-size:14.5px;">캐싱 &middot; 깨진 까닭을 더 정확히</b>
+		<br>&middot; <strong>제공자 쪽(추정)</strong>으로 나오던 깨짐을 다시 가려요. 3분 넘게 쉰 턴은 <strong>시간이 지나 사라짐</strong>으로, 앞쪽 글이 바뀐 턴은 바뀐 자리로 나와요
+		<br>&middot; 캐시 알림이 무엇이 깼는지와 <strong>무엇을 바꾸면 되는지</strong>(주소 고정·프리셋 칸·정규식·생각 설정·대화 합치기)를 같이 알려 줘요
+		<br>&middot; 캐시 유지 핑 기본 간격을 <strong>3분</strong>으로 줄였어요 (이미 정한 간격은 그대로)
+		<br>&middot; 리스가 옛 대화를 자르던 채팅은 앱을 다시 켜도 배운 한도를 기억해, 리스보다 먼저 잘라요
+		<br>&middot; 응답에 캐시 숫자가 없는 연결은 깨짐으로 세지 않아요</div>
 	<div style="margin:10px 8px 0;padding:12px 15px;border-radius:12px;background:#221f3a;border:1px solid #3b3659;font-size:13.5px;line-height:1.85;color:#c9c6e3;word-break:keep-all;"><b style="color:#e8c27a;font-size:14.5px;">장기기억 &middot; 기록</b>
 		<br>&middot; 보조 모델이 생각 글 뒤에 <strong>PDF 없음</strong>을 적어도 알아채고 글로 다시 보내요. 실패·재시도가 쌓이지 않아요 (#302 #308)
 		<br>&middot; <strong>다음 입력 때</strong> 기록이 본 답변과 겹쳐 메모리가 크게 늘던 것을 고쳤어요. 본 답변이 끝날 때까지 기다려요 (#307)
