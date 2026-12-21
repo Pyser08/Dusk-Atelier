@@ -37,6 +37,7 @@ export const minTokens = (model, provider = "") => (/^google$/i.test(provider) &
 const minBase = (model) => (/gemini-2(\.|-)/i.test(String(model ?? "")) ? 2048 : 4096);
 // 판정: 같은 앞부분이 얼마나 되는지(글)와 실제 적중(모델)을 견줘 어느 쪽 문제인지 가른다
 export const COLD_MS = 5 * 60e3;
+export const TTL_MS = 3 * 60e3;   // 2.5.0 이보다 오래 쉰 턴은 자동 캐시가 사라졌을 수 있다(허브 표본)
 export function verdict(r, x) {
   if (x?.layout?.explicit) return ["explicit", "리스의 명시적 캐시가 쓰였어요. 자동 캐시 시험을 하려면 프리셋의 프롬프트 캐싱을 꺼 주세요"];
   // 신고 #118: 앞부분 비교(diff)가 있어도 식은 턴이면 먼저 '식음' — 옛 대화를 한꺼번에 뺀 턴이라 '너무 일찍 달라짐'으로 나와 버그로 오해했다
@@ -70,6 +71,10 @@ export function verdict(r, x) {
   // 12-12 #164: system을 앞으로 모으는 건 추정이다. 모으지 않고 보낸 순서대로 처리한다면 대화 뒤 system 지침이 남아 Gemini 4 캐시가 0이 된다 → '서버 쪽'으로 단정하지 않는다
   const sentRest = H && isGen4(r.model) && Number.isFinite(x.diff.restRatio) ? Math.round(x.diff.restRatio * r.input) : 0;
   if (sentRest > GEN4_SLACK) return ["gen4sys", `약 ${n(same)}토큰이 앞 요청과 같은데 ${n(r.cached)}토큰만 캐시됐어요. 보낸 순서로 보면 직전 요청 중 갈라진 뒤 약 ${n(sentRest)}토큰이 남아요(끝 약 ${n(GEN4_SLACK)}토큰까지만 봐줘요) → 프리셋·로어북이 대화 뒤에 두는 지침 글이 원인일 수 있어요. 서버 쪽 문제인지는 이 기록만으로 알 수 없어요`];
+  // 2.5.0 '서버 쪽' 다시 가리기(허브 깨짐 표본): ① Gemini(4 말고)는 앞부분 일부만 같을 땐 캐시를 거의 안 썼다 — 앞쪽에서 글이 바뀐 턴을 서버 탓으로 몰지 않는다
+  if (where && /gemini/i.test(String(r.model ?? "")) && !isGen4(r.model) && same < (Number(r.input) || 0) * 0.85) return ["text", `앞 요청과 앞부분 약 ${n(same)}토큰은 같지만 ${where}부터 달라졌어요. Gemini는 앞부분 일부만 같을 땐 캐시를 거의 안 써서, 글이 바뀐 자리가 원인이에요`];
+  // ② 앞 요청과 3분 넘게 떨어진 턴: 표본 대부분이 3~5분 간격이었다 — 자동 캐시가 5분보다 일찍 사라진 것으로 본다(추정)
+  if (r.gap >= TTL_MS) return ["time", `약 ${n(same)}토큰이 앞 요청과 같은데 ${n(r.cached)}토큰만 캐시됐어요. 앞 요청과 ${sec(r.gap)} 떨어졌어요 — 자동 캐시는 5분보다 일찍(3분쯤) 사라지기도 해요. 쉬는 동안엔 캐시 유지 핑을 3분 간격으로 켜 두면 이어져요`];
   return ["model", `약 ${n(same)}토큰이 앞 요청과 같은데 ${n(r.cached)}토큰만 캐시됐어요 → 보낸 글은 이어졌으니 서버 쪽일 가능성이 커요: API 키를 여러 개 돌려 쓰기(캐시는 키마다 따로), 제공자·지역이 바뀜, 자동 캐시는 보장이 아님`];
 }
 export const GEN4_SLACK = 2050;

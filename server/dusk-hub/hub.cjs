@@ -27,7 +27,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const VERSION = "0.8.12";
+const VERSION = "0.8.13";
 // 캐시 깨짐을 마지막으로 고친 버전(장기기억+캐싱 애드온). 이보다 옛 버전에서 온 깨진 모양은 이미 고친 것으로 보고 '새 모양'으로 치지 않는다.
 // 캐시 깨짐을 고쳐 배포할 때마다 같이 올린다. 모양 이름은 원인을 하나로 못 가리므로(같은 모양, 다른 원인) 모양별로 '고침'을 달지 않는다
 const SHAPE_FIXED = "1.4.12+0.1.9";
@@ -289,7 +289,9 @@ function createHub(cfg) {
   const cnt = (v, max) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0; };
   const cSum = (o, maxT) => { const t = cnt(o?.t, maxT), i = t ? cnt(o?.i, t * 4e6) : 0; return { t, i, c: Math.min(i, cnt(o?.c, i)) }; };
   // 0.8.3 자세한 항목(따로 동의한 사람만): 캐싱 상태별 [턴, 깨진 턴] · 적중률 구간별 턴 · 못 읽은 이유별 턴 · 가능했던 캐시 · 평가에서 빠진 이유 · 엔진이 물러난 이유. 정해진 이름만
-  const C_FIT = ["append", "fit", "idle", "off"], C_UNREAD = ["plugin", "denied", "gone", "other"], xNew = () => ({ f: {}, b: [0, 0, 0, 0], y: {}, p: [0, 0, 0, 0, 0], e: {}, z: {} });
+  const C_FIT = ["append", "fit", "idle", "off"], C_UNREAD = ["plugin", "denied", "gone", "other"], xNew = () => ({ f: {}, b: [0, 0, 0, 0], y: {}, p: [0, 0, 0, 0, 0], e: {}, z: {}, g: {} });
+  // 0.8.13(Dusk 2.5.0): 이어져야 정상인 턴을 앞 요청과 떨어진 시간별로 [턴, 깨진 턴] — 자동 캐시가 5분보다 일찍 사라지는지 본다
+  const C_GAP = ["s1", "s3", "s5"];
   const C_SKIP = ["pdf", "first", "trim", "long", "nogap", "small"], C_BACK = ["fallback", "rest", "head", "lost", "blocks", "lore", "reset", "drop", "guard", "guarddrop", "stuck"];
   const xClean = (x, row) => { const warm = row.w.t, unread = row.u;
     if (!x || typeof x !== "object") return null; const o = xNew(); let left = warm, lb = warm, ly = unread;
@@ -298,10 +300,11 @@ function createHub(cfg) {
     for (const k of C_UNREAD) { const n = cnt(x.y?.[k], ly); if (n) { o.y[k] = n; ly -= n; } }
     let le = row.t - warm; for (const k of C_SKIP) { const t = cnt(x.e?.[k]?.[0], le); if (t) { o.e[k] = [t, cnt(x.e[k][1], t)]; le -= t; } }
     for (const k of C_BACK) { const t = cnt(x.z?.[k]?.[0], row.t); if (t) o.z[k] = [t, cnt(x.z[k][1], t)]; }
+    let lg = warm; for (const k of C_GAP) { const t = cnt(x.g?.[k]?.[0], lg); if (t) { o.g[k] = [t, cnt(x.g[k][1], t)]; lg -= t; } }
     const pt = cnt(x.p?.[0], warm); if (pt) { const pi = cnt(x.p[1], row.w.i); o.p = [pt, pi, cnt(x.p[2], pi), cnt(x.p[3], Math.min(pi, row.w.c)), cnt(x.p[4], Math.min(pt, row.w.m))]; }
     return JSON.stringify(o) === JSON.stringify(xNew()) ? null : o;
   };
-  const xAdd = (a, b) => { for (const g of ["f", "e", "z"]) for (const [k, [t, m]] of Object.entries(b[g])) { const f = (a[g][k] ??= [0, 0]); f[0] += t; f[1] += m; } for (const g of ["b", "p"]) b[g].forEach((n, i) => { a[g][i] += n; }); for (const [k, n] of Object.entries(b.y)) a.y[k] = (a.y[k] ?? 0) + n; };
+  const xAdd = (a, b) => { for (const g of ["f", "e", "z", "g"]) for (const [k, [t, m]] of Object.entries(b[g] ?? {})) { a[g] ??= {}; const f = (a[g][k] ??= [0, 0]); f[0] += t; f[1] += m; } for (const g of ["b", "p"]) b[g].forEach((n, i) => { a[g][i] += n; }); for (const [k, n] of Object.entries(b.y)) a.y[k] = (a.y[k] ?? 0) + n; };
   const cNew = () => ({ t: 0, i: 0, c: 0, w: { t: 0, i: 0, c: 0, m: 0 }, v: {}, r: { t: 0, i: 0, c: 0 }, d: 0, u: 0, ids: [] });
   const cAdd = (a, b) => { for (const k of ["t", "i", "c"]) { a[k] += b[k]; a.w[k] += b.w[k]; a.r[k] += b.r[k]; } a.w.m += b.w.m; a.d += b.d; a.u += b.u; for (const [k, n] of Object.entries(b.v)) a.v[k] = (a.v[k] ?? 0) + n; if (b.x) xAdd(a.x ??= xNew(), b.x); };
   const SHAPE = [{ sys: "시스템 글", front: "맨 앞", early: "앞쪽", mid: "중간", tail: "끝쪽", none: "안 깨짐" }, { system: "system", user: "내 말", assistant: "AI 응답", none: "-" }, { swap: "칸이 바뀜", shorter: "짧아짐", longer: "길어짐", edited: "고쳐짐", same: "글은 같음" },
@@ -311,7 +314,7 @@ function createHub(cfg) {
   const shapeFixed = cfg.shapeFixed ?? SHAPE_FIXED;
   const afterFix = (mv) => { const [m, c] = String(mv).split("+"), [fm, fc] = shapeFixed.split("+"); return m !== "?" && vcmp(m, fm) >= 0 && (!c || !fc || vcmp(c, fc) >= 0); };
   // 0.8.5 캐시를 깬 원인(따로 동의한 사람만): "원인.바뀐 방식.연속.자리.기억 분석.옛 대화 자르기". 정해진 이름만(src/engine/breakcause.js와 같은 이름)
-  const CAUSE = [{ lorebot: "봇 로어북", lorechat: "채팅 로어북", loremod: "모듈 로어북", rxbot: "봇 정규식", rxmod: "모듈 정규식", rxpreset: "프리셋 정규식(추정)", preset: "프리셋(추정)", card: "봇 설명·페르소나", hypa: "리스 요약·위키", cut: "리스가 옛 대화를 자름", chat: "지난 대화를 고치거나 지움", dusk: "Dusk", plug: "다른 플러그인", packed: "대화가 한 칸으로 합쳐짐", cfg: "요청 설정", prov: "제공자가 바뀜", route: "보낸 주소가 바뀜", explicit: "리스의 명시적 캐시", nofield: "응답에 캐시 수치가 없음", server: "제공자 쪽(추정)", unk: "모름" },
+  const CAUSE = [{ lorebot: "봇 로어북", lorechat: "채팅 로어북", loremod: "모듈 로어북", rxbot: "봇 정규식", rxmod: "모듈 정규식", rxpreset: "프리셋 정규식(추정)", preset: "프리셋(추정)", card: "봇 설명·페르소나", hypa: "리스 요약·위키", cut: "리스가 옛 대화를 자름", chat: "지난 대화를 고치거나 지움", dusk: "Dusk", plug: "다른 플러그인", packed: "대화가 한 칸으로 합쳐짐", cfg: "요청 설정", prov: "제공자가 바뀜", route: "보낸 주소가 바뀜", explicit: "리스의 명시적 캐시", nofield: "응답에 캐시 수치가 없음", server: "제공자 쪽(추정)", ttl: "시간이 지나 사라짐(추정)", unk: "모름" },
     { on: "새로 켜짐", off: "꺼짐", edit: "내용 바뀜", move: "자리 이동", temp: "온도", think: "생각", maxout: "최대 출력", sample: "샘플링 값", safety: "안전 설정", format: "출력 형식", model: "모델", other: "그 밖의 설정", none: "-" }, { once: "이번만", cont: "연속" }, { front: "맨 앞", early: "앞쪽", mid: "중간", tail: "끝쪽", none: "-" }, { ok: "분석 정상", late: "분석 밀림", none: "-" }, { on: "자르기 켜짐", off: "자르기 꺼짐", none: "-" }];
   const causeOk = (k) => { const p = k.split("."); return p.length === CAUSE.length && p.every((x, i) => Object.hasOwn(CAUSE[i], x)); }, causeText = (k) => k.split(".").map((x, i) => CAUSE[i][x]);
   function onCacheStats(b) {
@@ -983,7 +986,7 @@ $$("[data-i]").forEach(el=>el.onclick=()=>openIssue(+el.dataset.i));const d=$("#
 let cDays=+(localStorage.getItem("hub.cdays")||14),cVer=localStorage.getItem("hub.cver")||"last",CX=null,CB=[];
 const MDN={"gemini-4":"Gemini 4","gemini-3":"Gemini 3",gemini:"Gemini",claude:"Claude",gpt:"GPT",deepseek:"DeepSeek",other:"기타 모델",unknown:"모델 모름"},RTN={google:"구글 직접",vertex:"Vertex",openrouter:"OpenRouter",copilot:"코파일럿",anthropic:"Anthropic",openai:"OpenAI",plugin:"플러그인",other:"기타 연결",unknown:"연결 모름"};
 const WHY={gen4tail:"직전 요청과 안 이어짐",gen4sys:"대화 뒤 지침 글",packed:"대화가 한 칸으로 합쳐짐",text:"앞부분이 일찍 바뀜",hoist:"앞으로 모인 글이 바뀜",provider:"제공자가 바뀜",route:"보낸 주소가 바뀜",config:"설정이 바뀜",shape:"대화 칸 수가 크게 바뀜",model:"서버 쪽 추정",time:"시간이 지남",cold:"시간이 지남",older:"더 전 요청의 캐시",first:"비교할 요청 없음",explicit:"명시적 캐시",ok:"일부만 이어짐",none:"이유 모름"};
-const FITN={append:"이어붙이기",fit:"캐시 맞춤만",idle:"적용 안 됨",off:"꺼 둠"},UNR={plugin:"플러그인",denied:"권한 꺼짐",gone:"기록 밀림",other:"기타"},SKP={pdf:"PDF",first:"첫 두 턴",trim:"옛 대화 잘림",long:"5분 넘게 쉼",nogap:"간격 모름",small:"짧은 요청"},BCK={fallback:"원래 순서로 돌아감",rest:"오래 쉬어 새로 시작",head:"첫 대화가 바뀜",lost:"지난 말을 못 찾음",blocks:"기억 글 한도",lore:"로어북 글 한도",reset:"그 밖의 새로 시작",drop:"지난 턴 글을 뺌",guard:"안전장치가 글을 고침",guarddrop:"안전장치가 글을 뺌",stuck:"뒤쪽 지침을 못 옮김"};
+const FITN={append:"이어붙이기",fit:"캐시 맞춤만",idle:"적용 안 됨",off:"꺼 둠"},UNR={plugin:"플러그인",denied:"권한 꺼짐",gone:"기록 밀림",other:"기타"},SKP={pdf:"PDF",first:"첫 두 턴",trim:"옛 대화 잘림",long:"5분 넘게 쉼",nogap:"간격 모름",small:"짧은 요청"},GAPN={s1:"1분 안",s3:"1~3분",s5:"3~5분"},BCK={fallback:"원래 순서로 돌아감",rest:"오래 쉬어 새로 시작",head:"첫 대화가 바뀜",lost:"지난 말을 못 찾음",blocks:"기억 글 한도",lore:"로어북 글 한도",reset:"그 밖의 새로 시작",drop:"지난 턴 글을 뺌",guard:"안전장치가 글을 고침",guarddrop:"안전장치가 글을 뺌",stuck:"뒤쪽 지침을 못 옮김"};
 const nf=(n)=>Number(n||0).toLocaleString("ko-KR"),vnum=(v)=>String(v).split(/[+.]/).map(x=>+x||0),vsort=(a,b)=>{const p=vnum(a),q=vnum(b);for(let i=0;i<8;i++)if((p[i]||0)!==(q[i]||0))return(q[i]||0)-(p[i]||0);return 0};
 const vname=(v)=>{if(v==="?")return"버전 모름";const [m,c]=String(v).split("+");return"v"+m+(c?" · 캐싱 "+c:"")};
 const pct=(a,b)=>b?Math.round(a/b*100):null,cls=(p)=>p>=60?"good":p>=30?"mid":"bad",chips=(a)=>a.map(t=>'<span class="chip">'+esc(t)+"</span>").join("");
@@ -1011,7 +1014,7 @@ return'<details class="bk" data-k="bk'+r.no+'"><summary><strong class="'+(d.pct=
 '<details class="more" data-k="bj'+r.no+'"><summary>원본 자료 보기</summary>'+pre(JSON.stringify({diag:r.diag,shape:r.shape},null,1))+'</details><button class="btn danger" data-bdel="'+r.no+'">이 기록 지우기</button></details>'}
 const cat=(title,small,desc,body,extra)=>'<section class="glass card '+(extra||"")+'"><h2>'+title+(small?" <small>"+small+"</small>":"")+"</h2>"+(desc?'<p class="desc">'+desc+"</p>":"")+body+"</section>";
 const two=(o,N)=>chips(Object.entries(o||{}).map(([k,[t,m]])=>(N[k]||k)+" "+m+"/"+t)),line=(k,v)=>v?'<div class="ln"><span>'+k+"</span><div>"+v+"</div></div>":"";
-const moreRows=(rows)=>rows.filter(r=>r.x).map(r=>{const x=r.x,p=x.p;return'<div class="hr"><div class="hh"><b>'+esc(vname(r.mv))+'</b><span class="hsb">'+esc(MDN[r.model]||r.model)+" · "+esc(RTN[r.route]||r.route)+"</span></div>"+line("캐싱 상태",two(x.f,FITN))+line("가능했던 → 실제",p[0]?pct(p[2],p[1])+"% → "+pct(p[3],p[1])+"%"+(p[4]?" · 75% 같은데 깨짐 "+p[4]+"/"+p[0]:""):"")+line("적중률 구간",x.b.some(Boolean)?"30% 미만 "+x.b[0]+" · 60% 미만 "+x.b[1]+" · 85% 미만 "+x.b[2]+" · 그 이상 "+x.b[3]:"")+line("평가에서 빠짐",two(x.e,SKP))+line("캐싱이 물러남",two(x.z,BCK))+line("못 읽은 이유",chips(Object.entries(x.y).map(([k,n])=>(UNR[k]||k)+" "+n)))+"</div>"});
+const moreRows=(rows)=>rows.filter(r=>r.x).map(r=>{const x=r.x,p=x.p;return'<div class="hr"><div class="hh"><b>'+esc(vname(r.mv))+'</b><span class="hsb">'+esc(MDN[r.model]||r.model)+" · "+esc(RTN[r.route]||r.route)+"</span></div>"+line("캐싱 상태",two(x.f,FITN))+line("가능했던 → 실제",p[0]?pct(p[2],p[1])+"% → "+pct(p[3],p[1])+"%"+(p[4]?" · 75% 같은데 깨짐 "+p[4]+"/"+p[0]:""):"")+line("적중률 구간",x.b.some(Boolean)?"30% 미만 "+x.b[0]+" · 60% 미만 "+x.b[1]+" · 85% 미만 "+x.b[2]+" · 그 이상 "+x.b[3]:"")+line("쉰 시간별(깨짐/턴)",two(x.g,GAPN))+line("평가에서 빠짐",two(x.e,SKP))+line("캐싱이 물러남",two(x.z,BCK))+line("못 읽은 이유",chips(Object.entries(x.y).map(([k,n])=>(UNR[k]||k)+" "+n)))+"</div>"});
 function cacheView(){const x=CX,vers=byKey(x.rows,r=>r.mv).map(([k,l])=>[k,sumRows(l)]).sort((a,b)=>vsort(a[0],b[0])),judged=vers.filter(([,o])=>o.w.t),lastV=(judged.find(([v,o])=>v!=="?"&&o.w.t>=10)||judged[0]||[""])[0];
 const pick=x.rows.filter(r=>cVer==="all"||r.mv===lastV),combos=byKey(pick,r=>r.model+"|"+r.route).map(([k,l])=>[k,sumRows(l)]).filter(([,o])=>o.w.t).sort((a,b)=>b[1].w.m-a[1].w.m||b[1].w.t-a[1].w.t);
 const cs=x.causeSum||[],csum=cs.reduce((a,r)=>a+r.n,0),sh=x.shapes||[],cur=sh.filter(r=>r.now),old=sh.filter(r=>!r.now),mr=moreRows(x.rows);

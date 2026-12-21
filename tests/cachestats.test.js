@@ -86,9 +86,14 @@ const X = [{ ...T, at: 10, append: { on: true }, moved: true }, { ...T, at: 11, 
 test("자세한 항목: 동의한 뒤의 기록만, 정해진 이름과 숫자로만", () => {
   assert.ok(cacheStats(X).every((r) => !("x" in r)), "동의 전엔 안 붙음");
   const [a, b] = ["gemini-4", "unknown"].map((m) => cacheStats(X, 0).find((r) => r.model === m));
-  assert.deepEqual(a.x, { f: { append: [2, 1], fit: [1, 1], off: [1, 0], idle: [1, 1] }, b: [3, 0, 1, 1],   /* 12-17: 40%는 깨짐 */ y: {}, p: [0, 0, 0, 0, 0], e: { first: [1, 1] }, z: {} }); assert.equal(a.x.b.reduce((p, c) => p + c), a.w.t);
+  assert.deepEqual(a.x, { f: { append: [2, 1], fit: [1, 1], off: [1, 0], idle: [1, 1] }, b: [3, 0, 1, 1],   /* 12-17: 40%는 깨짐 */ y: {}, p: [0, 0, 0, 0, 0], e: { first: [1, 1] }, z: {}, g: { s3: [5, 3] } }); assert.equal(a.x.b.reduce((p, c) => p + c), a.w.t);
   assert.deepEqual(b.x.y, { plugin: 1, denied: 1, other: 1 }); assert.ok(!/비밀/.test(JSON.stringify(b)));
   assert.equal(cacheStats(X, 12).find((r) => r.model === "gemini-4").x.b.reduce((p, c) => p + c), 2, "동의 전 기록은 자세한 항목에서 빠짐");
+});
+test("2.5.0 이어져야 정상인 턴을 쉰 시간별로(1분 안·1~3분·3~5분) 센다", () => {
+  const g = (gap, cached = 0) => cacheStats([{ ...T, at: 5, gap, cached }], 0)[0].x.g;
+  assert.deepEqual(g(30e3), { s1: [1, 1] }); assert.deepEqual(g(120e3, 9000), { s3: [1, 0] }); assert.deepEqual(g(250e3), { s5: [1, 1] });
+  assert.deepEqual(cacheStats([{ ...T, at: 5, gap: 9e6 }], 0)[0].x.g, {}, "5분 넘게 쉰 턴은 평가에서 빠짐");
 });
 test("가능했던 캐시 · 평가에서 빠진 이유 · 엔진이 물러난 이유", () => {
   const one = (o) => cacheStats([{ ...T, at: 5, ...o }], 0)[0].x, A = (why, more = {}) => ({ append: { on: true, reset: true, why, ...more } });

@@ -34,6 +34,8 @@ export function backKinds(r) {
   if (a.reset) out.push(/분 쉬어/.test(w) ? "rest" : /첫 대화가 바뀜/.test(w) ? "head" : /말을 못 찾음/.test(w) ? "lost" : /기억 글이 한도/.test(w) ? "blocks" : /로어북 글이 한도/.test(w) ? "lore" : "reset"); else if (/그 턴 글을 뺌/.test(w)) out.push("drop");
   if (a.guard) out.push("guard"); if (a.guardDrop) out.push("guarddrop"); if (a.postStuck) out.push("stuck"); return out;
 }
+// 2.5.0 이어져야 정상인 턴을 앞 요청과 떨어진 시간별로(1분 안 · 1~3분 · 3~5분): 자동 캐시가 5분보다 일찍 사라지는지 본다
+export const GAP = ["s1", "s3", "s5"], gapKind = (ms) => (ms < 60e3 ? "s1" : ms < 180e3 ? "s3" : "s5");
 const pair = (o, k, miss) => { const x = (o[k] ??= [0, 0]); x[0]++; if (miss) x[1]++; };
 const band = (p) => (p < MISS_PCT ? 0 : p < 60 ? 1 : p < 85 ? 2 : 3);
 // moreFrom: 자세한 항목을 붙일 기록의 시작 시각(null이면 안 붙인다)
@@ -45,7 +47,7 @@ export function cacheStats(recs, moreFrom = null) {
     if (!r) continue;
     const mv = /^\d+(\.\d+){1,3}(\+\d+(\.\d+){1,3})?$/.test(String(r.mv ?? "")) ? String(r.mv) : "?", model = modelKind(r.model), route = r.route || "unknown", k = `${mv}|${model}|${route}`;
     let x = rows.get(k); if (!x) rows.set(k, x = { mv, model, route, ...sum(), w: { ...sum(), m: 0 }, v: {}, r: sum(), d: 0, u: 0 });
-    const more = moreFrom !== null && (r.at ?? 0) > moreFrom ? (x.x ??= { f: {}, b: [0, 0, 0, 0], y: {}, p: [0, 0, 0, 0, 0], e: {}, z: {} }) : null;
+    const more = moreFrom !== null && (r.at ?? 0) > moreFrom ? (x.x ??= { f: {}, b: [0, 0, 0, 0], y: {}, p: [0, 0, 0, 0, 0], e: {}, z: {}, g: {} }) : null;
     if (r.unread) { x.u++; if (more) { const y = unreadKind(r); more.y[y] = (more.y[y] ?? 0) + 1; } continue; }
     const i = num(r.input), c = Math.min(i, num(r.cached)); if (!i) continue;
     add(x, i, c); if (r.append?.reviveDrop) x.d++;
@@ -53,7 +55,7 @@ export function cacheStats(recs, moreFrom = null) {
     if (!isWarm(r)) { if (more) pair(more.e, skipKind(r), miss); continue; }
     add(x.w, i, c); if ((r.append?.revive || r.append?.reviveAi) && !r.append.reviveDrop) add(x.r, i, c);
     if (more) {
-      pair(more.f, fitKind(r), miss); more.b[band((c / i) * 100)]++;
+      pair(more.f, fitKind(r), miss); more.b[band((c / i) * 100)]++; pair(more.g, gapKind(r.gap), miss);
       if (r.canTok != null) { const can = Math.min(i, num(r.canTok)), p = more.p; p[0]++; p[1] += i; p[2] += can; p[3] += c; if (miss && can >= i * 0.75) p[4]++; }
     }
     if (miss) { x.w.m++; const v = /^[a-z0-9]{1,12}$/.test(String(r.vd ?? "")) ? r.vd : "none"; x.v[v] = (x.v[v] ?? 0) + 1; }

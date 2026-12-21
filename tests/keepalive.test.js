@@ -7,7 +7,7 @@ import { noteUsage } from "../src/engine/providerusage.js";
 
 const MIN = 60e3;
 test("설정: 기본 꺼짐, 분 값은 범위 안으로", () => {
-  assert.deepEqual(keepAliveCfg(undefined), { on: false, every: 4, idle: 30, maxOut: 10 });
+  assert.deepEqual(keepAliveCfg(undefined), { on: false, every: 3, idle: 30, maxOut: 10 });
   assert.deepEqual(keepAliveCfg({ on: true, every: 0, idle: 999 }), { on: true, every: 1, idle: 240, maxOut: 10 });
   assert.equal(keepAliveCfg({ on: "true" }).on, false, "글자 true는 켬이 아님");
 });
