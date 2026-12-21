@@ -26,14 +26,14 @@
     const proposed=luminance(ink)<.1?'#254e9c':'#abc6ff',accent=contrast(surface,proposed)>=4.5?proposed:ink;
     return{surface,ink,muted,accent,line:blend(surface,ink,.25),soft:blend(surface,ink,.085),button:blend(surface,ink,.14),bg:blend(surface,ink,.035)};
   }
-  const DEFAULTS=Object.freeze({followTheme:true,title:'오늘은 어떤 이야기를 해볼까요?',includeLegacy:true,catalogFilterVersion:1,autoHome:true,subtitle:'나만의 속도로, 좋아하는 이야기와 함께',clock:'analog',photoShape:'landscape',colors:BLOCK_DEFAULTS,layouts:Object.freeze({desktop:null,mobile:null}),musicWidthRevision:1,photoSlotsRevision:1,hiddenWidgets:Object.freeze(['photo2','photo3']),surface:'navy'});
+  const DEFAULTS=Object.freeze({followTheme:true,title:'오늘은 어떤 이야기를 해볼까요?',includeLegacy:true,catalogFilterVersion:1,autoHome:true,subtitle:'나만의 속도로, 좋아하는 이야기와 함께',clock:'analog',photoShape:'landscape',colors:BLOCK_DEFAULTS,layouts:Object.freeze({desktop:null,mobile:null}),musicWidthRevision:1,photoSlotsRevision:1,hiddenWidgets:Object.freeze(['photo2','photo3']),surface:'home'});
   const normalize=v=>String(v??'').replace(/\s+/g,' ').trim();
   function settings(value){const v=value&&typeof value==='object'?value:{};const layouts=Layout.profiles(v.layouts);if(v.musicWidthRevision!==1&&layouts.desktop?.items.music.w>6)layouts.desktop.items.music.w=6;return{
     followTheme:v.followTheme!==false,title:typeof v.title==='string'?normalize(v.title).slice(0,80)||DEFAULTS.title:DEFAULTS.title,
     subtitle:typeof v.subtitle==='string'?normalize(v.subtitle).slice(0,120):DEFAULTS.subtitle,
     clock:['analog','calendar','digital'].includes(v.clock)?v.clock:DEFAULTS.clock,
     photoShape:['landscape','square'].includes(v.photoShape)?v.photoShape:DEFAULTS.photoShape,
-    includeLegacy:v.catalogFilterVersion===1?v.includeLegacy!==false:true,catalogFilterVersion:1,autoHome:v.autoHome!==false,colors:blockColors(v.colors),layouts,themePreset:typeof v.themePreset==='string'?v.themePreset.slice(0,30):'',musicWidthRevision:1,photoSlotsRevision:1,hiddenWidgets:Layout.hidden(v.photoSlotsRevision===1?v.hiddenWidgets:[...(Array.isArray(v.hiddenWidgets)?v.hiddenWidgets:[]),'photo2','photo3']),surface:['glass','dusk'].includes(v.surface)?v.surface:'navy'};}
+    includeLegacy:v.catalogFilterVersion===1?v.includeLegacy!==false:true,catalogFilterVersion:1,autoHome:v.autoHome!==false,colors:blockColors(v.colors),layouts,themePreset:typeof v.themePreset==='string'?v.themePreset.slice(0,30):'',musicWidthRevision:1,photoSlotsRevision:1,hiddenWidgets:Layout.hidden(v.photoSlotsRevision===1?v.hiddenWidgets:[...(Array.isArray(v.hiddenWidgets)?v.hiddenWidgets:[]),'photo2','photo3']),surface:['glass','dusk','home','navy'].includes(v.surface)?v.surface:'home'};}
   function imageError(file){
     if(!file||!Number.isFinite(file.size)||file.size<=0||file.size>20*1024*1024)return '20MB 이하의 사진을 선택해 주세요.';
     const type=String(file.type||'').toLowerCase().split(';')[0].trim();
