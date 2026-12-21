@@ -21,7 +21,7 @@ const DRAW = { people: renderPeopleTab, world: renderWorld, scenes: renderScenes
 export async function renderMemoryDetail(ctx, host, { redraw }) {
   const m = mem(ctx), M = ctx.memory;
   const back = () => { m.page = "home"; redraw(); };
-  const keepKit = ctx.ui2?.memoryWiki && m.tab !== "people" && host.querySelector(":scope > .rb-mem-kit[data-wiki]");   // 12-21 새 위키를 다시 그릴 땐 화면을 비우지 않는다(보던 칸·스크롤 유지)
+  const keepKit = ctx.ui2?.memoryWiki && host.querySelector(":scope > .rb-mem-kit[data-wiki]");   // 12-21 새 위키를 다시 그릴 땐 화면을 비우지 않는다(보던 칸·스크롤 유지)
   if (!keepKit) replace(host, loading("불러오는 중", { rows: 4 }));
   await loadUserName(ctx);   // {{user}}를 페르소나 이름으로 보여 주려고(표시만)
   if (!host.__duskUser) host.__duskUser = watchUserName(host);
@@ -69,12 +69,13 @@ export async function renderMemoryDetail(ctx, host, { redraw }) {
     : h("span", { class: "rb-muted" }, chatItem.name ?? "");
 
   // 12-21 새 코어면 위키(인물 말고 다섯 구역)를 새 UI(ctx.ui2.memoryWiki)로 그린다. 값·동작은 옛 구역과 같다(wikimodel.js). 인물 구역은 아직 아래 옛 위키
-  if (ctx.ui2?.memoryWiki && m.tab !== "people") {
+  if (ctx.ui2?.memoryWiki) {
+    ensureMemAddonCss(ctx);
     const bs = ctx.prefs.advanced ? h("details", { class: "rb-mem-man", open: "", slot: "dk-botset" }, h("summary", { style: "display:none" }, "이 봇의 세부 설정"), renderBotSettings(env)) : null;
     const model = {
       bot: bot.character.name || "이름 없는 캐릭터", chat: chatItem.name ?? "", back,
       chats: chats.map((c) => ({ index: c.index, name: `${c.name}${countOf(c)}` })), chatIndex: m.chatIndex, pickChat: (i) => { m.chatIndex = i; m.personKey = ""; redraw(); },
-      area: NEW_TAB[m.tab] ?? "world", setArea: (a) => { m.tab = OLD_TAB[a] ?? "people"; m.wikiEdit = false; (m.wikiScroll ??= {})[a] = 0; redraw(); },
+      area: NEW_TAB[m.tab] ?? "people", setArea: (a) => { m.tab = OLD_TAB[a] ?? "people"; m.wikiEdit = false; (m.wikiScroll ??= {})[a] = 0; redraw(); },
       edit: !!m.wikiEdit, setEdit: (v) => { m.wikiEdit = v; },   // 저장하면 화면을 다시 그리므로 편집 상태·보던 칸·스크롤은 m에 둔다
       counts: { people: counts.people, world: counts.world, scene: counts.scenes, timeline: counts.timeline, behind: counts.behind, open: counts.open },
       notices: [view.snapshot ? `스냅샷 ${new Date(folder.at_ms ?? 0).toLocaleString()} — 그 채팅을 열고 새로고침하면 갱신돼요.` : "", view.missing ? "이 채팅을 열면 볼 수 있어요." : ""].filter(Boolean),
@@ -88,8 +89,10 @@ export async function renderMemoryDetail(ctx, host, { redraw }) {
     const ak = model.area, y = m.wikiScroll?.[ak] ?? 0;
     kit.onscroll = () => { (m.wikiScroll ??= {})[ak] = kit.scrollTop; };
     if (y > 0) for (const t of [30, 120, 400]) setTimeout(() => { if (kit.isConnected && kit.scrollTop < y - 4) kit.scrollTop = y; }, t);
-    for (const old of kit.querySelectorAll(':scope > [slot="dk-botset"]')) old.remove();
+    for (const old of kit.querySelectorAll(':scope > [slot="dk-botset"], :scope > [slot="dk-people"]')) old.remove();
     if (bs) kit.append(bs);
+    // 인물 구역: 새 화면 틀(구역 탭·머리) 안에 원래 인물 위키를 그대로 비춘다(옛 CSS가 닿게 host 자식 + slot). 탭마다 새 화면으로 옮겨 가는 중
+    if (m.tab === "people") { const pbox = h("div", { slot: "dk-people", class: "rb-mem-anchor", "data-sec": "people", "data-dk-skin": "2" }); kit.append(pbox); try { await DRAW.people(env, pbox); } catch (e) { fail(ctx)(e); } }
     return;
   }
   ensureMemAddonCss(ctx);   // 구역 탭 가로 줄 등 개편 CSS(애드온이 붙임)

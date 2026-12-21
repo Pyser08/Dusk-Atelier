@@ -1773,7 +1773,7 @@ export function MemWiki({ model: W }) {
           <Ic />{label}<span className={cn("text-[11px] tabular-nums", on ? "text-accent" : "")}>{c}</span>
           {on ? <i className="absolute inset-x-2 -bottom-px h-[3px] rounded-t-full bg-accent" /> : null}</button>); })}</nav>
       <Ed5.Provider value={edit}>
-        <div key={W.area} className="flex min-w-0 flex-col gap-4"><AreaBody5 area={W.area} M={M} D={W} edit={edit} setEdit={setEdit} /></div>
+        <div key={W.area} className="flex min-w-0 flex-col gap-4">{W.area === "people" ? <div className="min-w-0 rounded-[24px] bg-[var(--d-surface)] p-3 shadow-card ring-1 ring-inset ring-line @xl:p-4"><slot name="dk-people" /></div> : <AreaBody5 area={W.area} M={M} D={W} edit={edit} setEdit={setEdit} />}</div>
       </Ed5.Provider>
       <BotFold5 slot={!!W.botSettings} />
     </Frame>);

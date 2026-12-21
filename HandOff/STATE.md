@@ -3012,3 +3012,4 @@ HypaPlus v1.0.9에서 쓸 만한 것만 우리 방식으로 새로 구현(코드
 - 미리보기 확인: 장소 추가·이름 고치기·생일 추가·열린 항목 추가·해결·날짜 넣기·시간선→상황 보기·여기서 새 채팅 창 — 모두 동작, 칸·편집 유지.
 - 옛 worldtab.js(renderWorld)는 옛 UI용으로 그대로 둠 → 새 UI만 남길 때 정리(값·동작이 wikimodel.js와 겹침).
 - 배포 때: 장기 기억 애드온 minCore를 이번 코어로 올려야 함(ctx.ui2.memoryWiki·bodyshape). 없으면 옛 위키로 그려짐(기능 감지).
+- 12-21 인물 구역(임시): 새 위키 틀(머리·구역 탭) 안에 원래 인물 위키(renderPeopleTab)를 slot="dk-people"로 그대로 비춤(옛 CSS·동작 그대로, data-dk-skin=2). 이제 위키 전체가 새 틀로 열림. 다음: 인물 탭을 기본→마음→관계→목표→기억→성인 순서로 새 화면(시안 5)으로 하나씩 바꾸기(personv2.js·infotab.js·lifecards.js 등의 값·동작을 wikimodel 쪽으로).
