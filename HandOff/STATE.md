@@ -1,3 +1,9 @@
+## [2.5.0 준비] 브랜치 fix/report-294-313 (feat/ui-renewal 95879889에서 분기, 12-21) — 미배포·main 안 합침
+- 사용자 '고칠거 다 고치고 버전 2.5.0으로 html 만들자'. 리뉴얼 위에 신고 수정을 얹고 버전 2.5.0·애드온 13개 버전(장기기억 1.6.0 등)·minCore 2.5.0·CHANGELOG·docs/arca/v2.5.0.html.
+- 고친 신고: #304·#303·#313(유미 ⚡상자: 늦게 온 숫자 기다림·uncachedInput·없으면 연결 안 기다림) #302·#308(생각 글 뒤 DUSK_NO_PDF, 슬롯 30분 PDF 끔) #307(다음 입력 기록이 본 답 첫 출력·스트림 끝까지 기다림, genstate replyWaitMs 90초) #305(호출 표시가 맨 뒤 훅 뒤로) #311(Cellar 같은 키 쓰기 묶기·크기만큼 기다림) #295(리스 컨텍스트 넉넉하면 작은 자르기 한도 안 배움) #298(OpenAI 형식 keepalive) #309(.rb-modal 안 창 max-height 100%) #282(연도 없는 날짜 2000년 숨김 storydate shownWhen) #297(위키 기록 실패해도 주기 날짜만 이야기 날짜로 advanceCycleDates, 성인 프로필 다시 만들기 doc null 막음).
+- 안 고친 것: #280·#284(옛 버전, 다시 확인 필요) #299(정보 부족) · 건의 #286·#296·#310·#312는 안 건드림. #295 전용 시험 없음.
+- 배포는 사용자가 말할 때: npm run release(이 브랜치에서) — main 합침·태그·애드온 배포까지 한 번에.
+
 ## [UI 리뉴얼] 브랜치 feat/ui-renewal (worktree Dusk-Atelier-ui) — 버그 수정은 다른 브랜치에서, 여기는 리뉴얼만
 - 12-21 가볍게 1(장기기억, 커밋 85a504f8): 시험대(tests/memoryturn.test.js 앞부분 + 인물 80명·기록 200개·폴더 2.7MB, 10턴)에서 CPU 9.1→6.2초(약 32%↓), 저장 쓰기 29~42→24번, 끝 상태 같음.
   memorystore3 pendBody(모인 쓰기 JSON 한 번만)·peekWiki/updateWiki, potstorage peekItem, wiki-store 상태 JSON 캐시·정규화 WeakMap, memoryrunner/settlescope peekFolder, wiki-retrieval 이름 정규식 캐시, chattext hashText 앞부분만 정규화(3천 개 대조), storeguard 같은 목록이면 건너뜀.
