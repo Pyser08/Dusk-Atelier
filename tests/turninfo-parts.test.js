@@ -1,4 +1,5 @@
 // 2.1.4: 모델 호출 정보에 '입력 내역' — 메인 프롬프트를 출처별로 나눠 어림하고, Dusk 요청 훅이 나중에 붙어도 마지막에 본다.
+import { createLastHook } from "../src/data/lasthook.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { promptParts, estimateTokens, callHtml } from "../src/engine/turninfo.js";
@@ -59,4 +60,20 @@ test("요청 훅 순서: 다른 beforeRequest가 나중에 붙으면 호출 표�
   assert.equal(order.at(-1), t.beforeRequest, "호출 표시가 마지막");
   assert.ok(order.includes(memory));
   assert.equal(order.filter((f) => f === t.beforeRequest).length, 1, "두 번 붙지 않는다");
+});
+
+test("신고 #305: 장기 기억의 맨 뒤 훅(캐시 맞춤·자르기)이 다시 붙어도 호출 표시가 그 뒤에 남고, 서로 밀어내지 않는다", async () => {
+  const order = [];
+  const raw = { addRisuReplacer: async (type, fn) => { if (type === "beforeRequest") order.push(fn); }, removeRisuReplacer: async (type, fn) => { const i = order.indexOf(fn); if (i >= 0) order.splice(i, 1); } };
+  const watch = createReplacerWatch(raw);
+  const api = { ...mem().api, addRisuReplacer: watch.add, removeRisuReplacer: (...a) => raw.removeRisuReplacer(...a), addRisuScriptHandler: async () => {} };
+  const t = createTurnInfo(api, { chip: false, watchReplacers: watch.onAdded, relastMs: 0 });
+  await t.start(); await t.setCallShow(true);
+  const last = createLastHook(api, async (m) => m, { watch: watch.onAdded, delays: [], relastMs: 0 }); await last.start();
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(order.at(-1), t.beforeRequest, "호출 표시가 맨 뒤 훅보다 뒤");
+  await last.relast(); await new Promise((r) => setTimeout(r, 30));
+  assert.equal(order.at(-1), t.beforeRequest, "맨 뒤 훅이 다시 붙어도");
+  assert.equal(order.length, 2, "두 훅 모두 한 번씩만");
+  await last.stop();
 });
