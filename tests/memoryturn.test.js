@@ -444,9 +444,10 @@ test("settle: 사용자가 다른 채팅을 열어도 그 채팅의 감정으로
 });
 test("settle: 폴더를 읽는 사이 위키 범위가 바뀌면 쓰지 않는다", async () => {
   const { h, rt, aff, before } = await settleSetup(); const real = rt.wiki.snapshot.bind(rt.wiki); let moved = false;
-  const g = h.mem.store.getFolder; h.mem.store.getFolder = async (...a) => { const r = await g(...a); moved = true; return r; };
+  // 12-21: settle은 폴더를 읽기 전용(peekFolder)으로 읽는다 — 두 길 다 가로챈다
+  const g = h.mem.store.getFolder, pk = h.mem.store.peekFolder; h.mem.store.getFolder = async (...a) => { const r = await g(...a); moved = true; return r; }; h.mem.store.peekFolder = async (...a) => { const r = await pk(...a); moved = true; return r; };
   rt.wiki.snapshot = () => { const s = real(); return moved && s ? { ...s, scope: { ...s.scope, chatKey: "t9" } } : s; };
-  await h.mem.link.settle(0, 0); rt.wiki.snapshot = real; h.mem.store.getFolder = g;
+  await h.mem.link.settle(0, 0); rt.wiki.snapshot = real; h.mem.store.getFolder = g; h.mem.store.peekFolder = pk;
   assert.equal(moved, true); assert.equal(aff(), before);
 });
 test("settle: 동거 인물의 월경 주기 동기화 기록이 그 채팅 폴더에 남는다", async () => {

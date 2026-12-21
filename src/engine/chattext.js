@@ -1,7 +1,9 @@
 // 채팅 메시지 텍스트 공통 처리 (장기기억용).
 const txt = (v) => typeof v === "string" ? v : Array.isArray(v) ? v.map((p) => typeof p === "string" ? p : txt(p?.text ?? p?.data ?? p?.content ?? "")).join("\n") : v && typeof v === "object" ? txt(v.text ?? v.data ?? v.content ?? v.mes ?? v.message ?? "") : String(v ?? "");
 
-export const extractMessageText = (m) => [m?.data, m?.content, m?.text, m?.mes, m?.message].map(txt).find((v) => v.trim()) ?? "";
+// 12-21 가볍게: 다섯 칸을 모두 글로 바꾼 뒤 고르던 것을 앞에서부터 보다가 첫 글에서 멈춘다(긴 채팅에서 메시지마다 불림 · 결과 같음)
+const NONBLANK = /\S/;
+export const extractMessageText = (m) => { if (!m) return ""; for (const x of [m.data, m.content, m.text, m.mes, m.message]) { if (x == null) continue; const v = txt(x); if (NONBLANK.test(v)) return v; } return ""; };
 export const isUserMessage = (m) => m?.role === "user" || m?.isUser === true || m?.is_user === true || m?.type === "user" || m?.role === "human";
 
 // 확정된 AI 응답의 위치: 마지막 사용자 메시지 바로 앞의 (비어 있지 않은) AI 응답. 없으면 -1.
@@ -15,7 +17,11 @@ export function confirmedAiIndex(messages) {
 
 // 예전 데이터 호환용 해시: 기존 버전은 정규화한 본문 앞 200자만 사용했다.
 export function hashText(text, len = 200) {
-  const s = String(text ?? "").replace(/\s+/g, " ").trim().slice(0, len);
+  // 12-21 가볍게: 앞 len자만 쓰는데 긴 글 전체를 정리하고 있었다 → 넉넉한 앞부분만 정리해 보고, 모자라면 전체로(결과 같음)
+  const raw = String(text ?? ""), cut = Math.max(len * 8, 1024);
+  let s = null;
+  if (raw.length > cut) { const p = raw.slice(0, cut).replace(/\s+/g, " ").trimStart(); if (p.length > len) s = p.slice(0, len); }
+  if (s === null) s = raw.replace(/\s+/g, " ").trim().slice(0, len);
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return h.toString(16).padStart(8, "0");

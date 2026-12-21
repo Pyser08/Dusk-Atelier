@@ -80,7 +80,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
   const modelOf = async (s) => followHubPick(baseModelOf(s), call ? null : await hubPick());
   const run = call ?? (async (msgs, pick, signal) => runAI(api, appendToMessages(msgs, await skillBlock("analysis")), pick, signal));   // 스킬 주입(꺼짐이면 원문 그대로, v1.8.1)
 
-  const aiIndexes = (messages) => messages.map((m, i) => (!isUserMessage(m) && extractMessageText(m).trim() ? i : -1)).filter((i) => i >= 0);
+  const aiIndexes = (messages) => { const out = []; for (let i = 0; i < messages.length; i++) { const m = messages[i]; if (!isUserMessage(m) && /\S/.test(extractMessageText(m))) out.push(i); } return out; };   // 12-21 가볍게: 배열 두 번 만들지 않고 trim 사본 없이
   const noRoll = (t) => String(t ?? "").replace(/<!--\s*dusk-roll:[\s\S]*?-->\s*/g, "");   // 주사위 판정 표식은 기억 분석에 안 보낸다(1.8.3)
   const clean = (m, rx, ooc = false) => { const raw0 = isUserMessage(m) ? saidOnly(extractMessageText(m)) : stripProviderTraces(extractMessageText(m)), raw = ooc ? dropOoc(raw0) : raw0; return cleanForMemory(noRoll(rx?.length ? applyRegex(raw, rx) : raw)); };   // 신고 #253·#255 OOC는 읽는 사본에서만 뺀다   // 2.2.4 HTML 태그·생각 글 정리  // v1.8.1 정규식 전처리(읽는 글 사본에만)
   const line = (m, i, n = 1500, rx = null, ooc = false) => `[${i}] ${isUserMessage(m) ? "{{user}}" : "{{char}}"}: ${clean(m, rx, ooc).trim().slice(0, n)}`;
@@ -256,7 +256,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
 
   // 지연 압축: 조건이 맞는 인물 1명만, 호출은 큐 밖에서 하고 결과만 큐 안에서 반영. 실패하면 다음 분석 때 재시도.
   async function digestIfNeeded(chaId, chatId, model) {
-    const f = await store.getFolder(chaId, chatId); if (!f) return false;
+    const f = await (store.peekFolder ?? store.getFolder)(chaId, chatId); if (!f) return false;   // 12-21 가볍게: 읽기만(반영은 아래 updateFolder가 새로 읽음) → 폴더 통째 복사 없이
     const pk = Object.keys(f.people).find((k) => needsDigest(f.people[k], f.runs ?? 0)); if (!pk) return false;
     const targets = digestTargets(f.people[pk]); if (!targets.length) return false;
     if (!auxSlots().take("digest")) return false;   // 12-11 보조 호출 3번 안
@@ -310,7 +310,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
   async function fillGaps(ci, ti, i) {
     const chat = await api.getChatFromIndex(ci, ti), messages = chat?.message ?? []; if (!messages.length) return;
     const ais = aiIndexes(messages).filter((k) => k < i).slice(-GAP_LOOK); if (!ais.length) return;
-    const folder = await store.getFolder(String((await api.getCharacterFromIndex(ci))?.chaId ?? ci), chatKeyOf(chat, ti)).catch(() => null);
+    const folder = await (store.peekFolder ?? store.getFolder)(String((await api.getCharacterFromIndex(ci))?.chaId ?? ci), chatKeyOf(chat, ti)).catch(() => null);   // 12-21 가볍게: planBackfill이 따로 복사하므로 읽기 전용으로
     if (!folder) return;
     const todo = planBackfill(messages, { from: ais[0], to: i - 1, size: 1 }, folder).groups.flat().slice(-GAP_MAX);
     for (const k of todo) { const r = await aiTask("장기기억 자동 기록(놓친 턴)", () => analyzeAt(ci, ti, [k])); log(`놓친 턴 기록: ${k}번 → ${typeof r === "string" ? r : "ok"}`); if (typeof r === "string") break; }

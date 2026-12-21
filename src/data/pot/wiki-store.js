@@ -29,7 +29,11 @@ class WikiScopeStore {
     this.blocked = false; this.worker = null; this.listeners = new Set();
     this.canPersist = () => true;
   }
-  snapshot() { return cloneStoredWiki(this.state); }
+  // 12-21 가볍게: 위키 사본·비교에 쓰는 JSON 글을 상태마다 한 번만 만든다(상태는 늘 통째로 바뀌고 제자리에서 고치지 않는다 — 이 파일 안에서만 대입)
+  get state() { return this._state; }
+  set state(v) { this._state = v; this._json = null; }
+  stateJson() { return this._json ??= JSON.stringify(this._state); }
+  snapshot() { return JSON.parse(this.stateJson()); }
   status() { return { phase: this.phase, error: this.error, blocked: this.blocked, dirty: this.persistedRevision !== this.state.revision, persisted: this.persisted, revision: this.state.revision, persistedRevision: this.persistedRevision, storageKey: wikiScopeStorageKey(this.metadata.characterId, this.metadata.chatKey) }; }
   subscribe(listener) { this.listeners.add(listener); listener(this.status()); return () => this.listeners.delete(listener); }
   emit() { for (const listener of this.listeners) { try { listener(this.status()); } catch { /* UI diagnostics only. */ } } }
@@ -38,8 +42,9 @@ class WikiScopeStore {
     const proposed=mutator(this.snapshot());
     const normalized=normalizeWikiScope(ignorePins?proposed:preservePeoplePins(this.state,proposed,{allowPinChanges})),compacted=compactWikiRecords(normalized),next=compacted.scope;
     if(compacted.changed&&next.revision<=this.state.revision){next.revision=this.state.revision+1;next.scope={...next.scope,updatedAt:new Date().toISOString()};}
-    if (JSON.stringify(next) === JSON.stringify(this.state)) return this.snapshot();
-    this.state = next;
+    const nextJson = JSON.stringify(next);
+    if (nextJson === this.stateJson()) return this.snapshot();
+    this.state = next; this._json = nextJson;
     this.canPersist = canPersist;
     if (this.phase !== 'save-error') this.startSave();
     this.emit(); return this.snapshot();
@@ -68,7 +73,7 @@ class WikiScopeStore {
 }
 
 export class WikiRepository {
-  constructor(storage) { this.storage = storage; this.catalog = null; this.catalogBlocked = false; this.catalogError = ''; this.writeTail = Promise.resolve(); this.scopeStores = new Map(); }
+  constructor(storage) { this.storage = storage; this.normalized = new WeakMap(); this.catalog = null; this.catalogBlocked = false; this.catalogError = ''; this.writeTail = Promise.resolve(); this.scopeStores = new Map(); }
   async loadCatalog() {
     if (this.catalog) return this.catalog;
     try { this.catalog = normalizeCatalog(await this.storage.getItem(WIKI_CATALOG_KEY)); this.catalogBlocked = false; this.catalogError = ''; return this.catalog; }
@@ -76,9 +81,13 @@ export class WikiRepository {
   }
   async readScope(metadata) {
     await this.loadCatalog();
-    const key = wikiScopeStorageKey(metadata.characterId, metadata.chatKey), raw = await this.storage.getItem(key);
+    // 12-21 가볍게: 저장소가 읽기 전용 읽기(peekItem)를 주면 복사 없이 읽고, 같은 원본이면 검사·정리(normalizeWikiScope)를 다시 하지 않는다.
+    //   정리된 상태는 이 파일 안에서 통째로만 바뀌고(제자리 수정 없음) 사본은 snapshot이 따로 만든다.
+    const key = wikiScopeStorageKey(metadata.characterId, metadata.chatKey), raw = await (typeof this.storage.peekItem === 'function' ? this.storage.peekItem(key) : this.storage.getItem(key));
     if (raw === null || raw === undefined) return { state: createEmptyWikiScope(metadata), persisted: false };
-    const state = normalizeWikiScope(raw);
+    const hit = raw && typeof raw === 'object' ? this.normalized.get(raw) : null;
+    const state = hit ?? normalizeWikiScope(raw);
+    if (!hit && raw && typeof raw === 'object') this.normalized.set(raw, state);
     if (state.scope.characterId !== metadata.characterId || state.scope.chatKey !== metadata.chatKey) throw new WikiValidationError('저장 키와 Wiki 범위 정보가 일치하지 않습니다.');
     return { state, persisted: true };
   }
