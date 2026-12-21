@@ -800,7 +800,7 @@ function WikiPage5({ M, back }) {
   const mid = AX5.filter((a) => !strong.includes(a));
   const mine = M.recent.filter((r) => r.who === p.name).length;
   const MORE = [[Pencil, "기록 고치기"], [UserPen, "이름·별칭 고치기"], [History, "회귀"], [ArrowUpRight, "다른 봇으로"], [FileText, "요약 정리"], [MessageSquareText, "직접 지시하기"], [Trash2, "인물 삭제", true]];
-  const AREAS = [["people", "인물", M.people.length, Users], ["world", "세계", W5.count, Globe], ["scene", "상황", 1, Compass], ["timeline", "시간선", 0, Clock], ["behind", "뒤에서", 0, Eye], ["open", "열린 항목", 0, CircleHelp]];
+  const AREAS = [["people", "인물", M.people.length, Users], ["world", "세계", W5.count, Globe], ["scene", "상황", S5.length, Compass], ["timeline", "시간선", 0, Clock], ["behind", "뒤에서", 0, Eye], ["open", "열린 항목", 0, CircleHelp]];
   const TABS = [["base", "기본", Compass], ["mind", "마음", MessageCircle], ["rel", "관계", Link2], ["goal", "목표", Target], ["mem", "기억", BookOpen], ["nsfw", "성인", Flame]];
   const tabBtns = TABS.map(([id, label, Ic]) => (
     <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => { setTab(id); setToc(false); }}
@@ -819,7 +819,7 @@ function WikiPage5({ M, back }) {
           <Ic />{label}<span className={cn("text-[11px] tabular-nums", on ? "text-accent" : "")}>{n}</span>
           {on ? <i className="absolute inset-x-2 -bottom-px h-[3px] rounded-t-full bg-accent" /> : null}</button>); })}</nav>
 
-      {area === "world" ? <WorldArea5 M={M} edit={edit} setEdit={setEdit} /> : area !== "people" ? <Card className="flex flex-col items-center gap-2 px-4 py-12 text-center animate-[dk-rise_320ms_var(--ease-out)]"><Sparkles className="size-6 text-accent" /><b>이 구역은 다음 차례에 새로 그려요</b><p className="text-sm text-faint">지금은 인물·세계 구역만 시안이에요</p></Card> : <>
+      {area === "world" ? <WorldArea5 M={M} edit={edit} setEdit={setEdit} /> : area === "scene" ? <SceneArea5 M={M} edit={edit} setEdit={setEdit} back={() => setArea("people")} /> : area !== "people" ? <Card className="flex flex-col items-center gap-2 px-4 py-12 text-center animate-[dk-rise_320ms_var(--ease-out)]"><Sparkles className="size-6 text-accent" /><b>이 구역은 다음 차례에 새로 그려요</b><p className="text-sm text-faint">지금은 인물·세계·상황 구역만 시안이에요</p></Card> : <>
       {/* 2층 · 인물 고르기: 얼굴 동그라미 줄(옅은 판 위) */}
       <section aria-label="인물 고르기" className="flex flex-col gap-3 rounded-[24px] bg-raised/45 p-3 ring-1 ring-inset ring-line animate-[dk-rise_400ms_var(--ease-out)_both] @xl:p-4" style={{ animationDelay: "80ms" }}>
         <div className="flex flex-wrap items-center gap-2">
@@ -1553,4 +1553,91 @@ function RacePick5({ races = [], cur = "인간" }) {
       </div>
     </div>
   </div>;
+}
+
+// ── 상황 구역(12-21 시안). 원래 scenes.js의 장면 카드 글·값을 빠짐없이: 차례·장소·이야기 속 날짜·현재 상황·위키 표시·기록 수와 가장 높은 등급·요약·사실(3줄까지)·
+//   지금 장면엔 인물별 '지금 상태'·나온 사람(누르면 인물 위키)·날짜 넣기/고치기·여기서 새 채팅·여기까지로 새 봇 만들기, 최근순/오래된순, 빈 칸 안내. 미리보기 기록이 적어 예시 자료.
+const S5 = [
+  { at: 0, place: "대책위원회 교실", when: "", sum: "선생님이 처음 학교에 왔다", facts: ["대책위원회가 선생님을 맞았다", "학교 빚 이야기가 나왔다"], who: ["시로코", "호시노", "나"], recs: 4, top: "A" },
+  { at: 3, place: "아비도스 거리", when: "4월 2일 저녁", sum: "문 닫은 상점가를 함께 걸었다", facts: ["상점 셔터가 반쯤 내려가 있었다", "시로코가 단골 가게가 문을 닫았다고 말했다"], who: ["시로코", "나"], recs: 2, top: "C", wiki: true },
+  { at: 6, place: "아비도스 고등학교 교실", when: "4월 3일 아침", sum: "교실에서 순찰 준비", facts: ["시로코가 자전거 바퀴에 바람을 넣었다", "호시노는 책상에 엎드려 있다", "오늘은 학교 둘레를 돌기로 했다"], who: ["시로코", "나", "호시노"], recs: 3, top: "B",
+    now: [["시로코", "순찰 나갈 생각에 들떠 있음"], ["호시노", "졸려서 눈을 반쯤 감음"]] },
+];
+const Grade5 = ({ g }) => <span title={g ? `등급 ${g}` : "등급 없음"} className={cn("inline-grid h-5 min-w-5 place-items-center rounded-md px-1 text-[11px] font-extrabold", ["A", "S", "EX"].includes(g) ? "bg-accent-soft text-accent" : "bg-raised text-sub ring-1 ring-inset ring-line")}>{g || "–"}</span>;
+function SceneMore5({ s }) {
+  const [open, setOpen] = useState(false);
+  return <div className="relative">
+    <button type="button" aria-expanded={open} aria-label="이 장면에서 더 하기" onClick={() => setOpen(!open)} className="dk-press grid size-8 place-items-center rounded-full text-faint hover:bg-raised hover:text-text"><Ellipsis className="size-4" /></button>
+    {open ? <div className="absolute top-9 right-0 z-10 flex w-56 flex-col gap-0.5 rounded-2xl bg-[var(--d-surface)] p-1.5 shadow-card ring-1 ring-inset ring-line animate-[dk-rise_200ms_var(--ease-out)]">
+      {[[MessageCircle, "여기서 새 채팅"], [UserRound, "여기까지로 새 봇 만들기"]].map(([I, l]) => <button key={l} type="button" onClick={() => setOpen(false)} className="dk-press flex min-h-10 items-center gap-2 rounded-xl px-3 text-left text-sm text-sub hover:bg-raised hover:text-text [&_svg]:size-4"><I />{l}</button>)}
+    </div> : null}
+  </div>;
+}
+function SceneArea5({ M, edit, setEdit }) {
+  const [desc, setDesc] = useState(true);
+  if (!S5.length) return <Empty5 icon={<Compass />} text="아직 기록된 상황이 없어요. 대화하면 AI 응답마다 쌓여요."><Pill5b primary>지난 대화 분석하기</Pill5b></Empty5>;
+  const cur = S5.at(-1), past = S5.slice(0, -1), list = desc ? [...past].reverse() : past;
+  const recs = S5.reduce((n, x) => n + x.recs, 0);
+  const DateBtn = ({ s }) => <EdOnly><Pill5b><CalendarHeart />{s.when ? "날짜 고치기" : "날짜 넣기"}</Pill5b></EdOnly>;
+  return (<>
+    {/* 표지: 메인 홈 상태 카드 결 */}
+    <Card className="dk-spot relative isolate overflow-hidden rounded-[24px] p-4 animate-[dk-rise_460ms_var(--ease-out)_both] @xl:p-5" style={{ animationDelay: "80ms" }}>
+      <span aria-hidden="true" className="pointer-events-none absolute -right-6 -bottom-10 -z-10 text-[color-mix(in_srgb,var(--d-text)_3.5%,transparent)] @max-md:hidden [&_svg]:size-40 [&_svg]:stroke-[1.1]"><Compass /></span>
+      <div className="flex flex-wrap items-start gap-3">
+        <span className="dk-ico grid size-12 shrink-0 place-items-center rounded-lg bg-raised text-accent ring-1 ring-inset ring-line"><Compass className="size-6" /></span>
+        <div className="min-w-0 flex-1 basis-60">
+          <div className="flex flex-wrap items-center gap-2"><h2 className="text-[20px] leading-tight font-bold tracking-[-0.03em]">상황</h2><Badge tone="neutral">장면 {S5.length}개 · 기록 {recs}</Badge><Badge tone="neutral">예시 자료</Badge></div>
+          <p className="mt-1 text-sm leading-relaxed text-sub">대화하면 AI 응답마다 장면이 한 장씩 쌓여요. 어디서 누가 무엇을 했는지와, 그 장면에서 남은 기록이에요.</p>
+        </div>
+        <Button size="sm" variant={edit ? "secondary" : "primary"} aria-pressed={edit} onClick={() => setEdit(!edit)} className={cn("@max-md:w-full", !edit && "dk-sheen")}>{edit ? <X /> : <SquarePen />}{edit ? "편집 끝내기" : "편집"}</Button>
+      </div>
+    </Card>
+
+    {/* 지금 장면: 큰 카드. 왼쪽 무슨 일, 오른쪽 지금 각자 상태·나온 사람 */}
+    <Card className="dk-spot relative isolate overflow-hidden rounded-[24px] p-0 animate-[dk-rise_480ms_var(--ease-out)_both]" style={{ animationDelay: "140ms" }}>
+      <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 @xl:px-5">
+        <span className="dk-ping shrink-0" aria-hidden="true" /><b className="text-sm text-accent">현재 상황</b>
+        <span className="text-sm font-semibold">{cur.at + 1}번째 응답</span>
+        <span className="text-sm text-faint">· {cur.place}{cur.when ? ` · ${cur.when}` : ""}</span>
+        {cur.wiki ? <Badge tone="neutral">위키에서 가져옴</Badge> : null}
+        <span className="ml-auto flex items-center gap-1.5 text-xs text-faint">기록 {cur.recs}개 · 가장 높은 등급<Grade5 g={cur.top} /><SceneMore5 s={cur} /></span>
+      </div>
+      <div className="grid gap-0 @3xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-3 p-4 @xl:p-5">
+          <small className="text-xs font-semibold text-faint">무슨 일이 있나</small>
+          <p className="text-[22px] leading-snug font-bold tracking-[-0.03em]">{cur.sum}</p>
+          <ul className="flex flex-col gap-1.5">{cur.facts.slice(0, 3).map((f, k) => <li key={f} className="flex list-none items-start gap-2 text-sm leading-relaxed text-sub animate-[dk-rise_360ms_var(--ease-out)_both]" style={{ animationDelay: `${260 + k * 60}ms` }}><i className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />{f}</li>)}</ul>
+          <div className="mt-auto flex flex-wrap gap-1.5 pt-1"><Pill5b keep><MessageCircle />여기서 새 채팅</Pill5b><Pill5b><UserRound />여기까지로 새 봇 만들기</Pill5b><DateBtn s={cur} /></div>
+        </div>
+        <div className="flex flex-col gap-3 border-line bg-raised/35 p-4 @max-3xl:border-t @3xl:border-l @xl:p-5">
+          <small className="text-xs font-semibold text-faint">지금 각자 상태 <span className="font-normal">· 인물 위키의 ‘지금 상태’</span></small>
+          <ul className="flex flex-col gap-2">{(cur.now ?? []).map(([n, t], k) => (
+            <li key={n} className="flex list-none items-start gap-2.5 rounded-2xl bg-[var(--d-surface)] p-2.5 ring-1 ring-inset ring-line animate-[dk-rise_360ms_var(--ease-out)_both]" style={{ animationDelay: `${300 + k * 60}ms` }}><Who5 M={M} name={n} size="size-8 text-sm" /><span className="min-w-0 flex-1"><b className="block text-sm">{n}</b><span className="text-sm text-sub">{t}</span></span></li>))}</ul>
+          <small className="mt-1 text-xs font-semibold text-faint">나온 사람 <span className="font-normal">· 누르면 그 인물 위키</span></small>
+          <div className="flex flex-wrap gap-1.5">{cur.who.map((n) => <button key={n} type="button" className="dk-press flex items-center gap-1.5 rounded-full bg-[var(--d-surface)] py-1 pr-3 pl-1 text-sm ring-1 ring-inset ring-line hover:ring-accent/50"><Who5 M={M} name={n} size="size-6 text-[11px]" />{n}</button>)}</div>
+        </div>
+      </div>
+    </Card>
+
+    {/* 지난 장면: 세로 줄에 점, 한 장면 한 줄 카드 */}
+    <div className="mt-2 flex flex-wrap items-end gap-3 px-1">
+      <div className="min-w-0"><h3 className="text-lg font-extrabold tracking-[-0.03em]">지난 장면</h3><p className="text-xs text-faint">{past.length}개 · {desc ? "최근 것부터" : "처음 것부터"}</p></div>
+      <div role="radiogroup" aria-label="장면 순서" className="ml-auto flex gap-0.5 rounded-xl bg-raised p-1">{[[true, "최근순"], [false, "오래된순"]].map(([v, l]) => <button key={l} type="button" role="radio" aria-checked={desc === v} onClick={() => setDesc(v)} className={cn("dk-press min-h-8 rounded-lg px-3 text-xs font-semibold transition-colors", desc === v ? "bg-[var(--d-surface)] text-accent shadow-card" : "text-faint hover:text-sub")}>{l}</button>)}</div>
+    </div>
+    <ol key={String(desc)} className="relative flex flex-col gap-3 pl-6 before:absolute before:top-3 before:bottom-3 before:left-[9px] before:w-px before:bg-line">{list.map((s, k) => (
+      <li key={s.at} className="relative list-none animate-[dk-rise_420ms_var(--ease-out)_both]" style={{ animationDelay: `${200 + k * 70}ms` }}>
+        <i className="absolute top-5 -left-[21px] size-3 rounded-full bg-[var(--d-surface)] ring-2 ring-line" aria-hidden="true" />
+        <Card className="dk-spot rounded-[20px] p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold">{s.at + 1}번째 응답</span><span className="text-sm text-faint">· {s.place}{s.when ? ` · ${s.when}` : ""}</span>{s.wiki ? <Badge tone="neutral">위키에서 가져옴</Badge> : null}
+            <span className="ml-auto flex items-center gap-1.5 text-xs text-faint"><span className="@max-md:hidden">기록 {s.recs}개 · 등급</span><span className="@md:hidden">기록 {s.recs}</span><Grade5 g={s.top} /><SceneMore5 s={s} /></span>
+          </div>
+          <div className="mt-2 grid gap-3 @3xl:grid-cols-[minmax(0,1fr)_auto] @3xl:items-end">
+            <div className="min-w-0"><p className="text-[15px] font-bold leading-snug">{s.sum}</p>
+              <ul className="mt-1.5 flex flex-col gap-1">{s.facts.slice(0, 3).map((f) => <li key={f} className="flex list-none items-start gap-2 text-[13px] leading-relaxed text-sub"><i className="mt-[7px] size-1 shrink-0 rounded-full bg-faint" />{f}</li>)}</ul></div>
+            <div className="flex flex-wrap items-center gap-1.5"><span className="flex -space-x-1.5">{s.who.map((n) => <Who5 key={n} M={M} name={n} size="size-7 text-xs ring-2 !ring-[var(--d-surface)]" />)}</span><span className="text-xs text-faint">{s.who.join(", ")}</span><DateBtn s={s} /></div>
+          </div>
+        </Card>
+      </li>))}</ol>
+  </>);
 }
