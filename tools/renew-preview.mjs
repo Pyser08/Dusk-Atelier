@@ -31,7 +31,7 @@ fs.writeFileSync(path.join(OUT, "index.html"), `<!DOCTYPE html>
 <script>{
   let tab = ${JSON.stringify(GROUPS[0][1][0][0])}, old = /[?&]old/.test(location.search);
   const paint = () => { for (const b of document.querySelectorAll("#tabs button")) b.classList.toggle("on", b.dataset.t === tab); for (const b of document.querySelectorAll("#ui button")) b.classList.toggle("on", (b.dataset.t === "old") === old); };
-  const show = () => { const ctx = window.__app?.ctx; if (!ctx) return; window.__duskOldUI = old; window.__duskMemHubDraft = !old; if (ctx.state._intro) ctx.state._intro = {}; ctx.win?.toggleAttribute?.("data-dk-old", old); ctx.go(tab === ctx.state.tab ? tab : tab); if (tab === ctx.state.tab) ctx.go(tab); paint(); };
+  const show = () => { const ctx = window.__app?.ctx; if (!ctx) return; window.__duskOldUI = old; window.__duskMemHubDraft = !old; if (ctx.state._intro) ctx.state._intro = {}; ctx.win?.toggleAttribute?.("data-dk-old", old); const [t, sub] = tab.split("/"); ctx.go(t, sub ?? null); paint(); };
   window.__duskShow = (t, o) => { if (t) tab = t; if (o !== undefined) old = !!o; show(); };
   document.getElementById("tabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-t]"); if (b) { tab = b.dataset.t; show(); } });
   document.getElementById("ui").addEventListener("click", (e) => { const b = e.target.closest("button[data-t]"); if (b) { old = b.dataset.t === "old"; show(); } });

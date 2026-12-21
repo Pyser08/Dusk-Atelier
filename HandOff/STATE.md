@@ -3036,3 +3036,4 @@ HypaPlus v1.0.9에서 쓸 만한 것만 우리 방식으로 새로 구현(코드
 - 미리보기: `node tools/renew-preview.mjs <폴더>`(위 막대: 새 UI/원래 UI + 화면 단추, 탭 목록은 tools/renew-tabs.json). 사진: /home/user/shotkit/rn.mjs.
 - 배포 때: 관리 애드온 minCore 올리기(새 코어 모듈 intro.js 사용).
 - 2. AI 제작: AI로 봇 만들기(aibot.js)·AI로 페르소나 만들기(personabuilder.js)에 새 머리(introOf, 사용법 세 줄)와 RENEW_CSS 카드 모양(왼쪽 색 막대 없앰, 고른 시작 방식 체크). 편집기 'AI로 제작' 탭은 이미 단계·사용 안내가 있어 그대로. 배포 때 AI 제작 애드온 minCore 올리기(intro.js).
+- 3. 채팅 테마: 채팅 테마 빌더(chattheme.js) 새 머리·'어느 리스용' 한 줄·테마 없을 때 세 갈래 카드(빌더로 쉽게/스튜디오/받은 테마 넣기)·테마 카드 모양. 빌더·스튜디오 작업 화면은 그대로. 배포 때 채팅 테마 애드온 minCore 올리기.

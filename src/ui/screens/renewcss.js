@@ -145,5 +145,32 @@ ${W} .rb-pb-foot .rb-btn{border-radius:999px}
 ${W} .rb-pb-tabs button,${W} .rb-pb-nav button{transition:background .2s,color .2s,transform .16s}
 ${W} .rb-pb-tabs button:active,${W} .rb-pb-nav button:active{transform:scale(.96)}
 
-@media (prefers-reduced-motion:reduce){${W} .rb-row,${W} .rb-detail > *,${W} .rb-detail .rb-stat,${W} .rb-plug-upd,${W} .rb-io-steps li,${W} .rb-folder-body > *,${W} .rb-aib-card,${W} .rb-aib-step,${W} .rb-pb-mainc > *,${W} .rb-pb-sidec > *{animation:none !important}${W} .rb-ping::after{animation:none}${W} .rb-row,${W} .rb-row > img,${W} .rb-cface{transition:none !important}${W} .rb-chargal .rb-row:hover{transform:none}}
+/* ── 채팅 테마: 어느 리스용인지 한 줄, 테마가 없으면 세 갈래 카드, 테마 줄은 흰 카드 ── */
+${W} .rb-ct-top{margin-top:-4px}
+${W} .rb-ct-tg{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+${W} .rb-ct-tg small{font-size:11px;color:var(--rb-mute)}
+${W} .rb-ct-ways{display:flex;flex-direction:column;gap:12px;padding:18px;border-radius:24px;border:1px solid var(--rb-line);background:var(--rb-surf);box-shadow:var(--rb-shadow-card,0 1px 2px rgba(0,0,0,.05));animation:rbr-rise .4s cubic-bezier(.2,.8,.2,1) both}
+${W} .rb-ct-ways .hd b{display:block;font-size:15px}
+${W} .rb-ct-ways .hd small{color:var(--rb-sub);font-size:12.5px}
+${W} .rb-ct-ways .g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:720px){${W} .rb-ct-ways .g{grid-template-columns:minmax(0,1fr)}}
+${W} .rb-ct-way{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;border-radius:18px;border:1px solid var(--rb-line);background:color-mix(in srgb,var(--rb-surf2) 45%,var(--rb-surf));color:var(--rb-text);font:inherit;text-align:left;cursor:pointer;transition:transform .3s cubic-bezier(.34,1.56,.64,1),border-color .2s,box-shadow .2s,background .2s;animation:rbr-rise .38s cubic-bezier(.2,.8,.2,1) both}
+${stagger(`${W} .rb-ct-ways .g > .rb-ct-way`, 3, 60, 100)}
+${W} .rb-ct-way:hover{transform:translateY(-3px);background:var(--rb-surf);border-color:color-mix(in srgb,var(--rb-sub) 35%,var(--rb-line));box-shadow:0 12px 26px -16px rgba(0,0,0,.35)}
+${W} .rb-ct-way:active{transform:scale(.97)}
+${W} .rb-ct-way .ico{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;margin-bottom:4px;color:var(--rb-sub);background:var(--rb-surf);border:1px solid var(--rb-line);transition:color .2s,transform .35s cubic-bezier(.34,1.56,.64,1)}
+${W} .rb-ct-way:hover .ico{color:var(--rb-acc);transform:rotate(-6deg) scale(1.06)}
+${W} .rb-ct-way small{color:var(--rb-sub);font-size:12.5px;line-height:1.45}
+${W} .rb-ct-way.main{border-color:color-mix(in srgb,var(--rb-acc) 40%,var(--rb-line));background:color-mix(in srgb,var(--rb-acc) 6%,var(--rb-surf))}
+${W} .rb-ct-way.main .ico{color:#fff;background:var(--rb-acc);border-color:transparent}
+${W} .rb-ct-way em{position:absolute;top:12px;right:12px;font-style:normal;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--rb-acc);color:#fff}
+${W} .rb-ct-card{border-radius:22px;transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .2s,border-color .2s;animation:rbr-rise .36s cubic-bezier(.2,.8,.2,1) both}
+${stagger(`${W} .rb-ct-list > .rb-ct-card`, 10, 40, 40)}
+${W} .rb-ct-card:hover{transform:translateY(-2px);box-shadow:0 12px 26px -18px rgba(0,0,0,.35)}
+${W} .rb-ct-card.on{border-color:var(--rb-acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--rb-acc) 16%,transparent)}
+${W} .rb-ct-card .sw{transition:transform .4s cubic-bezier(.34,1.56,.64,1)}
+${W} .rb-ct-card:hover .sw{transform:rotate(25deg) scale(1.08)}
+${W} .rb-ct-card .rb-btn{border-radius:999px}
+
+@media (prefers-reduced-motion:reduce){${W} .rb-row,${W} .rb-detail > *,${W} .rb-detail .rb-stat,${W} .rb-plug-upd,${W} .rb-io-steps li,${W} .rb-folder-body > *,${W} .rb-aib-card,${W} .rb-aib-step,${W} .rb-pb-mainc > *,${W} .rb-pb-sidec > *,${W} .rb-ct-ways,${W} .rb-ct-way,${W} .rb-ct-card{animation:none !important}${W} .rb-ping::after{animation:none}${W} .rb-row,${W} .rb-row > img,${W} .rb-cface{transition:none !important}${W} .rb-chargal .rb-row:hover{transform:none}}
 `;
