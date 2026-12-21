@@ -5,6 +5,8 @@ import { openCare } from "./careui.js";
 import { openEditAll } from "./editall.js";
 import { openAsk } from "./askui.js";
 import { maybePromptIntro } from '../promptstab.js';
+// 2.5.0 새 장기 기억 홈 화면은 이 애드온 안에 든다(예전엔 코어가 ctx.ui2.memoryHome으로 넘겨 줌)
+import { mountMemoryHome } from "../../../ui2/screens/memhome/index.jsx";
 // 오른쪽(PC)·아래(모바일): (PC 고급) 기억 방식 바로 보임 → 설정 한 줄 목록 → 고급 묶음(한 줄씩 접음).
 import { h, replace } from "../../dom.js";
 import { icon } from "../../icons.js";
@@ -257,7 +259,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     // 2.2.0: 채팅이 없어도 같은 칸 나누기(한눈에·옵션·설정). 기록 칸은 채팅이 있어야 해서 뺀다.
     const empty = emptyState({ icon: "brain", title: "열린 채팅이 없어요", text: "채팅을 열면 그 채팅의 기억을 보여 줘요. 설정은 채팅 없이도 바꿀 수 있어요.",
       actions: [{ label: "다른 채팅 보기", icon: "list", onClick: () => { m.page = "bots"; redraw(); } }] });
-    if (ctx.ui2?.memoryHome) { const kit = h("div", { class: "rb-mem-kit" }); replace(host, kit); ctx.ui2.memoryHome(kit, { empty: true, otherChats: () => { m.page = "bots"; redraw(); } }); return; }
+    if (ctx.ui2) { const kit = h("div", { class: "rb-mem-kit" }); replace(host, kit); mountMemoryHome(ctx, kit, { empty: true, otherChats: () => { m.page = "bots"; redraw(); } }); return; }
     const { tabs: tabRow, panels: panelEls } = memTabs(m, [["glance", "한눈에"], ["opt", "설정"]], {
       glance: h("div", { class: "rb-mem4-col" }, empty),
       opt: setPanel(memOptions, memorySettings, [potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx)], ctx.prefs.advanced ? gHost : advFold(ctx, "memory", true), ctx),
@@ -476,7 +478,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
             redraw(); } }, "수정") : null))
       : h("li", { class: "rb-muted" }, "아직 쌓인 기록이 없어요.")));
   // 12-20 애드온 리뉴얼(시안): 새 코어면 장기 기억 홈을 새 UI(ctx.ui2.memoryHome)로 그린다. 데이터·동작은 위에서 만든 것 그대로
-  if (ctx.ui2?.memoryHome) {
+  if (ctx.ui2) {
     const gl = glanceStory(folder ?? {}, { seenAt: m.plusSeen?.[cacheKey] ?? null, onAll: () => {} });
     const goalSec = gl.find((x) => /노리는/.test(x.querySelector("h3")?.textContent ?? "")), behindSec = gl.find((x) => x !== goalSec);
     const goals = [...(goalSec?.querySelectorAll(".row") ?? [])].map((r) => ({ who: r.querySelector("b")?.textContent ?? "", text: [...r.children].slice(1).map((c) => c.textContent).join(" · ") }));
@@ -525,7 +527,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     };
     const kit = h("div", { class: "rb-mem-kit" });
     replace(host, kit);
-    ctx.ui2.memoryHome(kit, model);
+    mountMemoryHome(ctx, kit, model);
     (m.plusSeen ??= {})[cacheKey] = Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : null;
     return;
   }

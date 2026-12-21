@@ -10,6 +10,8 @@ import { renderScenes } from "./scenes.js";
 import { renderOpen, renderTimeline } from "./ledger.js";
 import { openItems, timelineOf } from "../../../engine/memoryplus.js";
 import { renderBotSettings } from "./settings.js";
+// 2.5.0 새 위키 화면은 이 애드온 안에 든다(예전엔 코어가 ctx.ui2.memoryWiki로 넘겨 줌)
+import { mountMemoryWiki } from "../../../ui2/screens/memhome/index.jsx";
 import { loadUserName, watchUserName } from "./username.js";
 import { renderWorld, worldCount } from "./worldtab.js";
 import { wikiAreas, wikiPeople, NEW_TAB, OLD_TAB } from "./wikimodel.js";
@@ -21,7 +23,7 @@ const DRAW = { people: renderPeopleTab, world: renderWorld, scenes: renderScenes
 export async function renderMemoryDetail(ctx, host, { redraw }) {
   const m = mem(ctx), M = ctx.memory;
   const back = () => { m.page = "home"; redraw(); };
-  const keepKit = ctx.ui2?.memoryWiki && host.querySelector(":scope > .rb-mem-kit[data-wiki]");   // 12-21 새 위키를 다시 그릴 땐 화면을 비우지 않는다(보던 칸·스크롤 유지)
+  const keepKit = !!ctx.ui2 && host.querySelector(":scope > .rb-mem-kit[data-wiki]");   // 12-21 새 위키를 다시 그릴 땐 화면을 비우지 않는다(보던 칸·스크롤 유지)
   if (!keepKit) replace(host, loading("불러오는 중", { rows: 4 }));
   await loadUserName(ctx);   // {{user}}를 페르소나 이름으로 보여 주려고(표시만)
   if (!host.__duskUser) host.__duskUser = watchUserName(host);
@@ -69,7 +71,7 @@ export async function renderMemoryDetail(ctx, host, { redraw }) {
     : h("span", { class: "rb-muted" }, chatItem.name ?? "");
 
   // 12-21 새 코어면 위키(인물 말고 다섯 구역)를 새 UI(ctx.ui2.memoryWiki)로 그린다. 값·동작은 옛 구역과 같다(wikimodel.js). 인물 구역은 아직 아래 옛 위키
-  if (ctx.ui2?.memoryWiki) {
+  if (ctx.ui2) {
     ensureMemAddonCss(ctx);
     const bs = ctx.prefs.advanced ? h("details", { class: "rb-mem-man", open: "", slot: "dk-botset" }, h("summary", { style: "display:none" }, "이 봇의 세부 설정"), renderBotSettings(env)) : null;
     const model = {
@@ -85,7 +87,7 @@ export async function renderMemoryDetail(ctx, host, { redraw }) {
     let kit = host.querySelector(":scope > .rb-mem-kit[data-wiki]");
     if (!kit) { kit = h("div", { class: "rb-mem-kit", "data-wiki": "" }); replace(host, kit); }
     host.removeAttribute("data-dk-skin");
-    ctx.ui2.memoryWiki(kit, model);
+    mountMemoryWiki(ctx, kit, model);
     const ak = model.area, y = m.wikiScroll?.[ak] ?? 0;
     kit.onscroll = () => { (m.wikiScroll ??= {})[ak] = kit.scrollTop; };
     if (y > 0) for (const t of [30, 120, 400]) setTimeout(() => { if (kit.isConnected && kit.scrollTop < y - 4) kit.scrollTop = y; }, t);
@@ -97,7 +99,7 @@ export async function renderMemoryDetail(ctx, host, { redraw }) {
       // 12-21 인물 위키도 새 화면으로: 인물 고르기 줄·표지·탭 줄은 새 코어가 그리고(wikiview·personv2가 값·동작을 넘김), 탭 안 칸은 원래 그대로 slot에
       if (ctx.ui2.wikiPeople) {
         let pw = null, ph = null;
-        const push = () => kit.isConnected !== false && ctx.ui2.memoryWiki(kit, { ...model, pw, ph });
+        const push = () => kit.isConnected !== false && mountMemoryWiki(ctx, kit, { ...model, pw, ph });
         env.wikiNative = { people: (x) => { pw = x; push(); }, person: (x) => {
           // 시안 5 배치: 탭 안 칸(구역)마다 kit 바로 아래 slot="wk-n"으로 붙인다(옛 CSS가 닿게 data-dk-skin·rb-wk2를 감싼 채)
           if (x.secEls) { for (const o of kit.querySelectorAll(":scope > [data-wk-sec]")) o.remove(); kit.append(...x.secEls); }

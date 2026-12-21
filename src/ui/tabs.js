@@ -104,12 +104,6 @@ export var TABS = [
     help: ["설정 → 개발자 모드를 켠 사람에게만 보여요."]
   },
   {
-    id: "uikit", label: "부품 보기", icon: "palette", group: "more", section: "work", dev: true,
-    desc: "UI 리뉴얼 새 부품 세트를 미리 봐요(개발자 모드).",
-    card: "새 화면 부품 미리 보기 (개발자 모드).",
-    help: ["UI 리뉴얼 1단계 부품이에요. 아직 다른 화면엔 안 쓰여요."]
-  },
-  {
     id: "settings2", label: "설정", icon: "cog", group: "more", section: "work",
     desc: "이야기 연출·채팅·화면 같은 설정을 묶음별로 보고 바로 찾아 바꿔요.",
     card: "설정을 묶음별로 보고 찾아 바꿔요.",
