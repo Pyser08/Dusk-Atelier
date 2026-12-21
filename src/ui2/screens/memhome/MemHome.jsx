@@ -344,7 +344,7 @@ const TwoBar = ({ label, a, b, max = 10 }) => (
     <b className="text-right tabular-nums text-accent">{a ?? "–"}</b>
     <span className="flex h-1.5 justify-end overflow-hidden rounded-full bg-raised">{a != null ? <i className="dk-grow block h-full rounded-full bg-accent" style={{ width: `${(a / max) * 100}%`, transformOrigin: "right center" }} /> : null}</span>
     <span className="rounded-full bg-accent-soft px-2 py-0.5 font-semibold whitespace-nowrap text-accent">{label}</span>
-    <span className="h-1.5 overflow-hidden rounded-full bg-raised">{b != null ? <i className="dk-grow block h-full rounded-full bg-[color-mix(in_srgb,var(--d-accent)_70%,var(--d-text))]" style={{ width: `${(b / max) * 100}%` }} /> : null}</span>
+    <span className="h-1.5 overflow-hidden rounded-full bg-raised">{b != null ? <i className="dk-grow block h-full rounded-full bg-[color-mix(in_srgb,var(--d-text)_58%,var(--d-surface))]" style={{ width: `${(b / max) * 100}%` }} /> : null}</span>
     <b className="tabular-nums text-sub">{b ?? "–"}</b>
   </div>);
 const Chips = ({ items, accent }) => <div className="flex flex-wrap gap-1.5">{items.map((t, i) => <span key={i} className={cn("rounded-full px-2.5 py-1 text-xs font-medium", accent ? "bg-accent-soft text-accent" : "bg-raised")}>{t}</span>)}</div>;
@@ -701,7 +701,7 @@ function Sec5({ id, i = 0, right, bare, children }) {
   const [, title, hue, Ic] = Object.values(TOCS5).flat().find((t) => t[0] === id), kids = [].concat(children);
   return (
     <Card id={`wk5-${id}`} className="@container dk-spot relative isolate scroll-mt-20 overflow-hidden rounded-[24px] p-4 animate-[dk-rise_480ms_var(--ease-out)_both] @xl:p-5" style={{ animationDelay: `${80 + i * 70}ms` }}>
-      <span aria-hidden="true" className="pointer-events-none absolute -right-5 -bottom-7 -z-10 text-[color-mix(in_srgb,var(--d-text)_5%,transparent)] [&_svg]:size-36 [&_svg]:stroke-[1.1]"><Ic /></span>
+      <span aria-hidden="true" className="pointer-events-none absolute -right-5 -bottom-7 -z-10 text-[color-mix(in_srgb,var(--d-text)_3.5%,transparent)] @max-md:hidden [&_svg]:size-32 [&_svg]:stroke-[1.1]"><Ic /></span>
       {bare ? null : <header className="mb-4 flex flex-wrap items-start gap-x-3 gap-y-2">
         <span className="dk-ico grid size-11 shrink-0 place-items-center rounded-[14px] bg-raised text-sub ring-1 ring-inset ring-line [&_svg]:size-5"><Ic /></span>
         <div className={cn("min-w-0 flex-1 basis-32", right && "@max-md:basis-[calc(100%-56px)]")}><h3 className="text-[17px] leading-tight font-bold tracking-[-0.02em]">{title}</h3>{kids[0]}</div>
@@ -806,7 +806,7 @@ function WikiPage5({ M, back }) {
       className={cn("dk-press flex min-h-10 flex-1 shrink-0 items-center justify-center gap-1.5 rounded-xl px-1 text-sm font-semibold whitespace-nowrap transition-colors [&_svg]:size-4 @max-2xl:[&_svg]:hidden @2xl:px-3", tab === id ? "bg-[var(--d-surface)] text-accent shadow-card" : "text-faint hover:text-sub")}><Ic />{label}</button>));
   const tocList = <nav aria-label="이 탭 목차" className="grid grid-cols-2 gap-1 rounded-2xl bg-[var(--d-surface)] p-1.5 shadow-card ring-1 ring-inset ring-line animate-[dk-rise_220ms_var(--ease-out)]">{TOCS5[tab].map(([id, label, hue, Ic]) => (
     <button key={id} type="button" onClick={() => jump(id)} className={cn("dk-press flex min-h-10 items-center gap-2 rounded-xl px-2.5 text-left text-[13px] leading-tight [&_svg]:size-4", act === id ? "bg-raised font-semibold text-text" : "text-sub")}><span className={cn("shrink-0", act === id ? "text-accent" : "text-faint")}><Ic /></span>{label}</button>))}</nav>;
-  const editBar = edit ? <div className="flex items-center gap-3 rounded-2xl bg-accent px-4 py-2 text-sm text-accent-ink shadow-card animate-[dk-rise_260ms_var(--ease-out)]"><SquarePen className="size-4 shrink-0" /><span className="min-w-0 flex-1">편집 중 · 칸마다 고치기·추가 단추가 보여요</span><button type="button" onClick={() => setEdit(false)} className="dk-press shrink-0 rounded-full bg-white/20 px-3 py-1 text-xs font-bold">끝내기</button></div> : null;
+  const editBar = edit ? <div className="flex items-center gap-3 rounded-2xl bg-accent px-4 py-2 text-sm text-accent-ink shadow-card animate-[dk-rise_260ms_var(--ease-out)]"><SquarePen className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate">편집 중<span className="@max-xl:hidden"> · 칸마다 고치기·추가 단추가 보여요</span></span><button type="button" onClick={() => setEdit(false)} className="dk-press shrink-0 rounded-full bg-white/20 px-3 py-1 text-xs font-bold">끝내기</button></div> : null;
   return (
     <Frame>
       <Back back={back} />
@@ -861,7 +861,7 @@ function WikiPage5({ M, back }) {
             <Button size="sm" variant={edit ? "secondary" : "primary"} aria-pressed={edit} onClick={() => setEdit(!edit)} className={cn(!edit && "dk-sheen")}>{edit ? <X /> : <SquarePen />}{edit ? "편집 끝내기" : "편집"}</Button>
             <Button size="sm" variant="secondary"><Star />중요 인물로</Button>
             <Button size="sm" variant="secondary"><Notebook />일기</Button>
-            <Button size="sm" variant="ghost" aria-expanded={more} onClick={() => setMore(!more)} className="ml-auto"><Ellipsis />더 보기<ChevronDown className={cn("transition-transform duration-300", more && "rotate-180")} /></Button>
+            <Button size="sm" variant="ghost" aria-expanded={more} onClick={() => setMore(!more)} className="ml-auto"><Ellipsis /><span className="@max-md:sr-only">더 보기</span><ChevronDown className={cn("transition-transform duration-300", more && "rotate-180")} /></Button>
           </div>
           {more ? <div className="-mt-1 grid grid-cols-2 gap-1.5 rounded-2xl bg-raised/50 p-1.5 ring-1 ring-inset ring-line animate-[dk-rise_260ms_var(--ease-out)] @xl:grid-cols-4">{MORE.map(([Ic, label, danger]) => (
             <button key={label} type="button" className={cn("dk-press flex min-h-10 items-center gap-2 rounded-xl px-3 text-left text-sm [&_svg]:size-4 hover:bg-[var(--d-surface)]", danger ? "text-bad" : "text-sub hover:text-text")}><Ic />{label}</button>))}</div> : null}
@@ -1226,7 +1226,7 @@ function AdultTab5() {
           <div className="rounded-2xl bg-raised/50 px-3.5 py-3 ring-1 ring-inset ring-line"><small className="flex items-center gap-1 text-[11px] text-faint">달아오르는 속도<Info className="size-3" /></small><b className="text-2xl tracking-[-0.03em] tabular-nums" style={{ color: ink5(350) }}>×1.0</b></div>
           <div className="rounded-2xl bg-raised/50 px-3.5 py-3 ring-1 ring-inset ring-line"><small className="flex items-center gap-1 text-[11px] text-faint">관련 상황에 더 빨리<Info className="size-3" /></small><span className="mt-1.5 flex flex-wrap gap-1">{["성적 욕망", "이상성향"].map((t) => <span key={t} className="rounded-full bg-[var(--d-surface)] px-2 py-0.5 text-[11px] text-sub ring-1 ring-inset ring-line">{t}</span>)}</span></div>
         </div>
-        <div className="mt-3 h-2 overflow-hidden rounded-full border border-dashed border-line" aria-label="성욕 게이지 · 계산 전" />
+        <div className="mt-3 flex items-center gap-2 text-[11px] text-faint"><span className="shrink-0">성욕 게이지</span><i className="h-2 flex-1 rounded-full border border-dashed border-line" /><span className="shrink-0">계산 전</span></div>
       </Sec5>
     </div>
     <div className="grid gap-4 @3xl:grid-cols-2">
