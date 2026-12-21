@@ -10,7 +10,7 @@ import { logFailure, logEvent } from "./memlog.js";
 import { extractMessageText, isUserMessage, messageIdentity, messageIdOf, confirmedAiIndex, isChatGenerating as isGenerating, isChatStreaming } from "../engine/chattext.js";
 import { skillBlock } from "../engine/skillhook.js";
 import { appendToMessages } from "../engine/skillcfg.js";
-import { noteStreamChunk } from "./genstate.js";
+import { noteStreamChunk, recentlyStreamed, lastChunk } from "./genstate.js";
 import { analyze } from "../engine/memoryprompt.js";
 import { isLightModel } from "../engine/memorylines.js";
 import { gaugeMessages, parseGaugeLines } from "../engine/recorder.js";
@@ -295,6 +295,12 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
         if (Date.now() - since < WAIT_MS) { note("generating"); running = false; timer = setTimeout(() => tick(since), retryMs); } else note("generating-timeout");
         return;
       }
+      // 신고 #307: '다음 입력 때' 기록은 내가 말을 보낸 4초 뒤 시작해 본 답변(요청 만들기·PDF·스트리밍)과 겹쳐 메모리가 2GB를 넘었다(지난 대화 분석 버튼은 겹치지 않아 괜찮았다)
+      //   → 본 답변이 끝날 때까지(출력이 오다가 3초 조용해지거나, 출력 없이 90초) 기다린다. 채팅을 읽지 않고 출력 훅 시각만 본다
+      if (mode === "next" && confirmAt && Date.now() - since < WAIT_MS) {
+        const waitingReply = lastChunk() < confirmAt && Date.now() - confirmAt < 90e3;
+        if (waitingReply || recentlyStreamed(3000)) { note("generating"); running = false; timer = setTimeout(() => tick(since), retryMs); return; }
+      }
       const i = await targetIndex(ci, ti, mode);
       if (i < 0) { note(mode === "next" ? "noconfirmed" : "noai"); return; }
       if (link?.settle) await link.settle(ci, ti).catch(() => {});  // 리수폿 Writer가 같은 응답을 처리 중이면 끝날 때까지 기다려 호출을 합친다
@@ -330,7 +336,8 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
   }
   const onOutput = (text) => { noteStreamChunk(); session.hooks++; session.hookAt = Date.now(); schedule("output").catch(() => {}); return text; };  // 본문은 그대로 반환
   // 사용자가 다음 말을 보내는 순간(요청 직전 훅)에 부른다: 직전 응답을 확정해 기록하기 시작한다.
-  const confirmNext = () => schedule("confirm");
+  let confirmAt = 0;
+  const confirmNext = () => { confirmAt = Date.now(); return schedule("confirm"); };
   // 출력 훅이 안 불리는 환경 대비: 화면 갱신 때 30초에 한 번, 현재 채팅의 마지막 AI 응답이 최근 것이면 점검한다(같은 응답은 해시로 중복 방지).
   const onDisplay = (text) => {
     session.displays++;

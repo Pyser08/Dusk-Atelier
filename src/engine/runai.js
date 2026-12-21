@@ -3,7 +3,7 @@ import { noteAux, auxTok, msgsText } from "./auxlog.js";
 import { extractRunAIText } from './airesponse.js';
 import { applyUserPrompts } from './customprompt.js';
 import { r64Messages } from '../data/risu64link.js';
-import { preparePdfReference, saysNoPdf } from './pot/pdf-reference.js';
+import { preparePdfReference, saysNoPdf, markNoPdf, noPdfRecent } from './pot/pdf-reference.js';
 import { refusalText, blockedError } from './refusal.js';
 // 12-18 신고 #264: 자동 기록·압축·위키·놓친 턴 채우기가 응답 직후 한꺼번에 보조 모델을 불러 429가 났다 → 보조 호출은 동시에 2개까지, 출발 간격 1.2초
 // (메인 모델 호출은 그대로). 코어·애드온이 같은 줄을 쓰게 globalThis에 둔다
@@ -137,7 +137,7 @@ async function runAIInner(api, messages, pick, signal) {
   // 12-06 장기기억 PDF(보조 모델): pick.pdf면 리스 보조 모델 경로에서 지침까지 통째로 PDF 한 장으로(위키 기록과 같은 full 방식). 만들기 실패면 텍스트 그대로
   // 12-12 PDF가 실제로 전달되는 연결인지 먼저 본다(첨부를 버리는 프로바이더면 자료 없이 지어낸 답이 왔다)
   let plain = null;   // 12-19: PDF로 보냈는데 '첨부 없음' 표시만 돌아오면 이 글로 다시 보낸다
-  if (pick?.pdf === true) {   // 12-18 사용자 결정: 켜면 Risu64·전달 확인과 상관없이 늘 PDF
+  if (pick?.pdf === true && !noPdfRecent(mode0 && mode0 !== "static" ? mode0 : "submodel")) {   // 12-18 사용자 결정: 켜면 Risu64·전달 확인과 상관없이 늘 PDF · 신고 #302: 첨부를 버린 칸은 30분 동안 처음부터 글로
     try { const pr = preparePdfReference(pdfText(messages), { receiveContextAsPdf: false, pdfMode: "full" }); if (pr?.pdf?.dataUrl) { plain = messages; messages = [{ role: "system", content: "Follow the attached PDF. It holds the full request. If no PDF is attached, reply exactly DUSK_NO_PDF." }, { role: "user", content: pr.controlText, multimodals: [{ type: "image", base64: pr.pdf.dataUrl }] }]; } } catch { /* 텍스트로 */ } }
   const opts = { messages, mode: mode0 && mode0 !== "static" ? mode0 : "submodel", allowPlugins: true };
   if (pick?.mode === "static" && pick.staticModel) opts.staticModel = pick.staticModel;
@@ -171,7 +171,7 @@ async function runAIInner(api, messages, pick, signal) {
   };
   const run = async (o) => { const t = await tryMode(o); if (!plain || !saysNoPdf(t)) return t;
     // 12-19 다른 봇 정보 신고: 프로바이더가 PDF 첨부를 버렸다(모델이 '첨부 없음'이라고 답함) → 지어낸 기록이 쌓이지 않게 같은 요청을 글로 한 번 더
-    try { globalThis.__duskNoPdf?.(o.mode); } catch { /* 알림만 */ }
+    markNoPdf(o.mode); try { globalThis.__duskNoPdf?.(o.mode); } catch { /* 알림만 */ }
     return tryMode({ ...o, messages: plain }); };
   try { return await run(opts); } catch (e) {
     // 12-17: 리스 메모리·기타 보조 작업 등 칸이 키·인증 오류면(분리 칸에 키 없는 모델) 보조 모델로 한 번 더. 알림은 부르는 쪽 훅(__duskSlotFallback)

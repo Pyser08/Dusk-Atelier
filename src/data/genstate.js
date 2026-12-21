@@ -5,4 +5,5 @@ let lastChunkAt = 0, prevChunkAt = 0;
 export const noteStreamChunk = () => { prevChunkAt = lastChunkAt; lastChunkAt = Date.now(); };
 // 최근 ms 안에 청크가 들어왔고, 그 직전 청크도 가까웠으면(= 이어지는 스트림) 아직 생성 중으로 본다.
 export const recentlyStreamed = (ms = 3000) => Date.now() - lastChunkAt < ms && lastChunkAt - prevChunkAt < ms;
+export const lastChunk = () => lastChunkAt;
 export const resetStreamSignal = () => { lastChunkAt = 0; prevChunkAt = 0; };

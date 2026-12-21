@@ -11,7 +11,7 @@ import { picksOf, matchPicks } from "../engine/boxmatch.js";
 import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cachePct, recReport, pdfSavedTok, UNREAD_WHY, runeOutHtml, diffLines, verdict, HOIST_HOST } from "../engine/cacheview.js";
 import { priceFor, costOf } from "../engine/costcalc.js";
 import { pluginModel, msgModelOf } from "../engine/gemtail.js";
-import { usageSeen } from "../engine/providerusage.js";
+import { usageSeen, PM_NAME } from "../engine/providerusage.js";
 export const CACHE_LOG_KEY = "dusk-cache-log", ALERT_KEY = "dusk.ui.cacheAlert", FIT_KEY = "dusk-cache-fit", BOX_KEY = "dusk.ui.cacheBox";   // 12-10 신고 #146: 응답 아래 상자 보이기(기본 켬)
 const MAX = 200, RETRY = [0, 1500, 3500, 7000, 12000, 20000];   // 12-06 리스 기록은 최근 20개뿐 → 보조 호출에 밀리기 전에 일찍·자주
 export function createCacheView(api, { version = "", tail, ensureDoc = async () => null, notify = () => {}, onRecord = null, quietMs = 2000, retry = RETRY, wireRetry = [0, 600, 1500, 3000, 6000], docWait = 400, log = () => {}, openDoctor = null, prices = null, copy = null, say = null, diagnose = null } = {}) {   // diagnose(rec, diff): 12-07 루네 이유 정리 · prices(): 가격표(12-01 비용 표시), copy(text): 복사
@@ -51,12 +51,14 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     { const q = pending; if (q && !q.started && q.head) { q.started = true; finish(q).catch((e) => log("캐시 확인 실패", e?.message ?? e)); } }
     pending = { id: `${sentAt.toString(36)}${Math.random().toString(36).slice(2, 6)}`, key, at: sentAt, n, moved, forcedOff, fallback, wikiKept, newVol, volN, needle, append, gap: before ? sentAt - before : 0, trim: !!p && dropped > p.dropped, head: "", started: false };
   }
+  // 신고 #304: 유미·CPM에 사용량 훅이 걸려 있으면 숫자는 요청이 '끝날 때' 온다 → 답이 이어지는 동안 확정하지 않고, 다시 출력이 오면 기다림을 처음부터
+  const usageHooked = () => !!(globalThis.__duskPmHook?.ok || globalThis.__duskCpmHook?.ok);
   async function finish(p) {
-    picked(p); before = { key: p.key, text: p.text ?? "" };
+    picked(p); before = { key: p.key, text: p.text ?? "" }; const gen = p.gen = (p.gen ?? 0) + 1;
     // 12-13 플러그인 프로바이더로 보낸 요청은 리스 기록에 안 남는다 → 44초를 다 기다리지 않고 몇 번만 본다(Dusk 프로바이더는 응답과 함께 기록됨)
-    for (const ms of tail.viaPlugin?.(p.key) && !usageSeen() ? retry.slice(0, 3) : retry) {   // 12-14 사용량을 보내 주는 프로바이더면 끝까지 기다린다
-      if (ms && !p.early) await sleep(ms); if (!on) return;
-      const r = p.early ?? await tail.read(p.key, p.at, p.needle); p.early = null; if (tail.denied?.() && !r?.hook) break;
+    for (const ms of tail.viaPlugin?.(p.key) && !usageSeen() && !usageHooked() ? retry.slice(0, 3) : retry) {   // 12-14 사용량을 보내 주는 프로바이더면 끝까지 기다린다
+      if (ms && !p.early) await sleep(ms); if (!on || p.gen !== gen) return;
+      const r = p.early ?? await tail.read(p.key, p.at, p.needle); p.early = null; if (p.gen !== gen) return; if (tail.denied?.() && !r?.hook) break;
       if (!(r?.input > 0)) continue;
       const rec = { id: p.id, append: p.append ?? null, key: p.key, at: p.at, n: p.n, gap: p.gap, trim: p.trim, gemini: !!r.gemini, ...(r.hook ? { hook: true } : {}), input: r.input, cached: r.cached, out: r.out ?? null, think: r.think ?? null, cacheWrite: r.cacheWrite ?? 0, cost: r.cost ?? null, outHasThink: !!r.outHasThink, ...(/flex/i.test(r.tier ?? r.info?.tier ?? "") ? { tier: "flex" } : {}), moved: p.moved, off: p.forcedOff, fb: p.fallback || 0, wk: !!p.wikiKept, newVol: p.newVol, volN: p.volN, sameTok: r.diff ? Math.round(r.diff.tokRatio * r.input) : null, canTok: r.diff ? Math.round((HOIST_HOST.test(r.info?.host ?? "") && r.hoist ? r.hoist.tokRatio : r.diff.tokRatio) * r.input) : null, model: r.info?.model ?? "", same: r.diff ? Math.round(r.diff.ratio * 100) : null, head: p.head, tail: p.tail, mid: p.mid, picks: p.picks ?? [] };
       if (!rec.model && !r.model) { try { const db = await api.getDatabase?.(["aiModel", "plugins"]); let gm = null; try { const ci = await api.getCurrentCharacterIndex?.(), ti = await api.getCurrentChatIndex?.(); if (ci >= 0 && ti >= 0) gm = msgModelOf(await api.getChatFromIndex(ci, ti)); } catch { gm = null; } rec.model = gm?.model || pluginModel(db, String(db?.aiModel ?? "")); } catch { /* 모름 */ } }   // 12-08 신고 #124: 플러그인 프로바이더 모델
@@ -82,7 +84,10 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     // 신고 #69: 요청 기록에서 이 응답을 못 찾으면 ⚡ 상자가 조용히 안 떴다 → 3번 연속이면 이유를 전체 기록에 한 번 남긴다
     // 신고 #99: 못 찾은 경우는 권한 문제가 아니면 사용자가 할 일이 없어(호스트 기록 20칸이 다른 요청으로 밀림·스트리밍 응답 미기록) 화면 안내 대신 기록에만 남긴다
     // 12-06 상자를 숨기지 않는다: 못 읽은 이유를 적은 작은 상자(같은 응답에 다시 그려질 때도 보이게 기록에 남김, 비용 합계·보고서에서는 뺌)
-    if (on) { const rec = { id: p.id, key: p.key, at: p.at, n: p.n, unread: true, mv: version, route: tail.viaPlugin?.(p.key) ? "plugin" : "unknown", why: tail.denied?.() ? UNREAD_WHY.denied : tail.viaPlugin?.(p.key) ? (globalThis.__duskPmHook?.ok && !usageSeen() ? UNREAD_WHY.pmOff : globalThis.__duskCpmHook?.ok && !globalThis.__duskCpmHook.enabled && !usageSeen() ? UNREAD_WHY.cpmOff : UNREAD_WHY.plugin) : UNREAD_WHY.gone, head: p.head, tail: p.tail, mid: p.mid, picks: p.picks ?? [] };
+    if (p.gen !== gen) return;   // 신고 #304: 확인 도중 답이 이어져 다시 시작됨 → 새 차례가 끝을 낸다
+    // 신고 #304: 이번 실행에서 유미의 본 답변 숫자를 받은 적이 있는데 이번만 못 읽었으면 '켜 주세요'·'볼 수 없어요' 대신 '늦게 옴'
+    const pmLate = !!globalThis.__duskPmHook?.ok && (globalThis.__duskProviderUsage ?? []).some((u) => u.sender === PM_NAME && u.mode === "model" && u.ok);
+    if (on) { const rec = { id: p.id, key: p.key, at: p.at, n: p.n, unread: true, mv: version, route: tail.viaPlugin?.(p.key) ? "plugin" : "unknown", why: tail.denied?.() ? UNREAD_WHY.denied : tail.viaPlugin?.(p.key) ? (pmLate ? UNREAD_WHY.late : globalThis.__duskPmHook?.ok && !usageSeen() ? UNREAD_WHY.pmOff : globalThis.__duskCpmHook?.ok && !globalThis.__duskCpmHook.enabled && !usageSeen() ? UNREAD_WHY.cpmOff : UNREAD_WHY.plugin) : UNREAD_WHY.gone, head: p.head, tail: p.tail, mid: p.mid, picks: p.picks ?? [] };
       const pdf = tail.pdfOf?.(p.key, p.at); if (pdf) rec.pdf = { cells: pdf.cells ?? 0, pages: pdf.pages, textTok: pdf.textTok ?? 0 };
       else { const off = tail.pdfOffOf?.(p.key, p.at); if (off) rec.pdfOff = off; }
       p.done = true; recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save(); await fill(rec); }
@@ -190,7 +195,10 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   }
   async function onOutput(text) {
     try {
-      const p = pending, head = headKey(text); if (!p || p.started || head.length < 4) return text;
+      const p = pending, head = headKey(text);
+      // 신고 #304: 확인을 시작한 뒤에도 답이 이어지면(스트림이 2초 멈췄던 것) 사용량 훅이 걸린 경우 앞 확인을 무효로 하고 다시 2초 조용히 기다린다
+      if (p?.started && !p.done && usageHooked() && head.length >= 4 && text !== p.text) { p.gen = (p.gen ?? 0) + 1; p.started = false; p.early = null; }
+      if (!p || p.started || head.length < 4) return text;
       p.head = head; p.tail = tailKey(text); p.mid = midKey(text); p.text = text;
       // 12-06 응답이 끝나 기록에 막 남았을 때 한 번 미리 읽어 둔다(보조 호출이 이어 나가 최근 20개 밖으로 밀리기 전에)
       const tNow = Date.now(); if (!p.early && !(tNow - (p.peeked ?? 0) < 500)) { p.peeked = tNow; Promise.resolve(tail.read(p.key, p.at, p.needle)).then((r) => { if (r?.input > 0 && !p.started) p.early = r; }).catch(() => {}); }
