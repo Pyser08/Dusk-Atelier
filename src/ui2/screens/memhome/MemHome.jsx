@@ -6,7 +6,7 @@
 import { Fragment, createContext, useContext, useEffect, useRef, useState } from "react";
 import { Heart, Puzzle, Sprout, HeartHandshake, Drama, Glasses, Split, Sparkle, CloudRain, Flag, MessageCircleMore, Ear, Quote, Camera, Waves, CloudSun, Activity, BedDouble, Tags, Fingerprint, Bandage, Repeat, ShieldAlert, Lock, Moon, Shuffle, Eye, Calendar, Zap, Ban, ArrowRight, Coffee } from "lucide-react";
 import { X, BookOpen, Brain, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleHelp, Clock, Compass, Database, Ellipsis, Flame, Link2, MessageCircle, Plus, Send, SquarePen, Star, Target, Users, GitBranch, Globe, Image, List, MessageSquare, Network, Pencil, Search, Settings2, Sparkles, IdCard, SlidersHorizontal, Gauge, Thermometer, Shirt, Dna, Pin, History, Notebook, ArrowUpRight, FileText, MessageSquareText, Trash2, UserPen, Layers, TrendingUp, Info, TriangleAlert, UserRound, Wrench } from "lucide-react";
-import { MapPin, Package, Cake, Sunrise, Sunset, CalendarHeart, Wind, Shield, Sun } from "lucide-react";
+import { MapPin, Package, Cake, Sunrise, Sunset, CalendarHeart, Wind, Shield, Sun, Check } from "lucide-react";
 import { Badge, BorderGlow, Button, Card, NumberTicker, Switch, cn, useStagger } from "../../../../ui-kit/index.js";
 import { SettingsScreen } from "../settings/SettingsScreen.jsx";
 import { BODY_PARTS } from "../../../engine/humanitems.js";
@@ -681,7 +681,6 @@ const ME5 = [70, 80, 40, 44, 82, 40, 60, 88, 50, null];   // '나 앞에서' 겹
 const pole5 = ([, lo, hi, v]) => v == null ? "아직 몰라요" : v >= 70 ? hi : v <= 30 ? lo : v >= 60 ? `약간 ${hi}` : v <= 40 ? `약간 ${lo}` : "보통";
 const GC5 = ["var(--d-accent)", "color-mix(in srgb, var(--d-text) 58%, var(--d-surface))"];   // 묶음 색: 관계·표현 / 마음·태도
 const SLOTS5 = ["머리", "얼굴", "겉옷", "상의", "속옷(위)", "하의", "속옷(아래)", "다리", "신발"];
-const RACES5 = "인간,하이엘프,다크엘프,우드엘프,엘프,하프엘프,드워프,하플링,노움,거인,하프거인,오우거,고양이 수인,개 수인,늑대 수인,여우 수인,토끼 수인,너구리 수인,곰 수인,사자 수인,호랑이 수인,표범 수인,소 수인,양 수인,염소 수인,사슴 수인,말 수인,쥐 수인,다람쥐 수인,햄스터 수인,새 수인,판다 수인,수달 수인,박쥐 수인,하이에나 수인,족제비 수인,펭귄 수인,하피,리자드맨,라미아,나가,인어,세이렌,상어 수인,스킬라,벌 수인,나비 수인,아라크네,개미 수인,사마귀 수인,켄타우로스,용족,봉황,유니콘,천사,타락천사,발키리,신,반신,불의 정령,물의 정령,바람의 정령,땅의 정령,픽시,드라이어드,님프,서큐버스,인큐버스,악마,흡혈귀,담피르,늑대인간,언데드,오크,고블린,홉고블린,트롤,오니,구미호,설녀,갓파,텐구,네코마타,이무기,선인,안드로이드,사이보그,골렘,호문쿨루스,슬라임,알라우네,유령".split(",");
 const TOC5 = [["id", "신상", 212, IdCard], ["core", "기본 성격", 268, UserRound], ["axes", "성향", null, SlidersHorizontal], ["nums", "수치", 32, Gauge], ["cond", "상태이상", 350, Thermometer], ["outfit", "옷차림·액세서리", 176, Shirt], ["race", "종족", 142, Dna]];
 const TOCS5 = { base: TOC5 };
 // 12-20 메인 홈과 같은 결: 묶음마다 다른 색을 쓰지 않고 회색 바탕 + 포인트 색 하나(hue 인자는 자리만 남김)
@@ -974,11 +973,7 @@ function WikiPage5({ M, back }) {
               <span className="rounded-2xl bg-[var(--d-surface)] px-4 py-2.5 shadow-card"><small className="block text-[11px] text-faint">일반수명</small><b className="text-lg tabular-nums">70~90년</b><small className="block text-[11px] text-faint">모든 값의 기준이에요.</small></span>
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5">{["날씨", "발정기", "임신", "성감대"].map((t) => <span key={t} className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ background: tint5(142, 0.12), color: ink5(142) }}><ArrowUpRight className="size-3" />{t} 계산</span>)}</div>
-            <p className="mt-4 mb-2 flex items-center justify-between text-xs font-semibold text-sub">종족 고르기<span className="font-medium text-faint tabular-nums">{RACES5.length}가지</span></p>
-            <div className="flex max-h-44 flex-wrap gap-1.5 overflow-y-auto overscroll-contain rounded-2xl bg-raised/40 p-2.5 ring-1 ring-inset ring-line">
-              {RACES5.map((r, k) => <button key={r} type="button" className={cn("dk-press rounded-full px-2.5 py-1 text-xs transition-colors", k === 0 ? "bg-accent font-semibold text-accent-ink shadow-card" : "bg-[var(--d-surface)] text-sub ring-1 ring-inset ring-line hover:text-text")}>{r}</button>)}
-              <EdOnly><button type="button" className="dk-press flex items-center gap-1 rounded-full border border-dashed border-line px-2.5 py-1 text-xs text-sub hover:text-accent"><Pencil className="size-3" />이름 직접</button></EdOnly>
-            </div>
+            <RacePick5 races={M.races} />
           </Sec5>
           </>}
         </div>
@@ -1527,4 +1522,35 @@ function BotFold5() {
       <div><small className="text-xs font-semibold text-faint">상태</small><p className="mt-1 text-sm text-sub">연결: 정상 · 처리 12회 · 마지막 성공 방금</p></div>
     </div> : null}
   </Card>;
+}
+
+// 종족 고르기(12-21): 92가지를 한꺼번에 늘어놓지 않고, 원래 종족 표(engine/races.js)의 일곱 묶음으로 나눠 한 묶음씩 + 찾기.
+//   묶음 이름·개수는 늘 보이고, 고른 종족은 한 줄 설명(gen)까지. 종족은 하나도 빠지지 않는다.
+const RGROUP5 = [["인간형", "인간,하이엘프,다크엘프,우드엘프,엘프,하프엘프,드워프,하플링,노움,거인,하프거인,오우거,오니"], ["수인", "고양이 수인,개 수인,늑대 수인,여우 수인,토끼 수인,너구리 수인,곰 수인,사자 수인,호랑이 수인,표범 수인,소 수인,양 수인,염소 수인,사슴 수인,말 수인,쥐 수인,다람쥐 수인,햄스터 수인,새 수인,판다 수인,수달 수인,박쥐 수인,하이에나 수인,족제비 수인,펭귄 수인"],
+  ["비인간 몸", "하피,리자드맨,라미아,나가,인어,세이렌,상어 수인,스킬라,벌 수인,나비 수인,아라크네,개미 수인,사마귀 수인,켄타우로스"], ["용·신비", "용족,봉황,유니콘,천사,타락천사,발키리,신,반신,불의 정령,물의 정령,바람의 정령,땅의 정령,픽시,드라이어드,님프"],
+  ["마족·어둠", "서큐버스,인큐버스,악마,흡혈귀,담피르,늑대인간,언데드,오크,고블린,홉고블린,트롤"], ["동양 요괴", "구미호,설녀,갓파,텐구,네코마타,이무기,선인"], ["인공·기타", "안드로이드,사이보그,골렘,호문쿨루스,슬라임,알라우네,유령"]].map(([g, l]) => [g, l.split(",")]);
+function RacePick5({ races = [], cur = "인간" }) {
+  const [grp, setGrp] = useState(0);
+  const [q, setQ] = useState("");
+  const [pick, setPick] = useState("인간");
+  const total = RGROUP5.reduce((n, [, l]) => n + l.length, 0);
+  const hits = q.trim() ? RGROUP5.flatMap(([g, l]) => l.filter((r) => r.includes(q.trim())).map((r) => [r, g])) : RGROUP5[grp][1].map((r) => [r, null]);
+  const gen = races.find((r) => r.label === pick)?.gen;   // 종족 표는 장기기억 애드온 것 → 모델(M.races)로 받는다
+  const Chip = ([r, g], k) => <button key={r} type="button" aria-pressed={r === pick} onClick={() => setPick(r)} className={cn("dk-press flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] transition-colors animate-[dk-pop-in_300ms_var(--ease-pop)_both]", r === pick ? "bg-accent font-semibold text-accent-ink shadow-card" : "bg-[var(--d-surface)] text-sub ring-1 ring-inset ring-line hover:text-text")} style={{ animationDelay: `${Math.min(k, 14) * 18}ms` }}>{r}{g ? <small className={cn("text-[10px]", r === pick ? "text-accent-ink/80" : "text-faint")}>· {g}</small> : null}</button>;
+  return <div className="mt-4 rounded-2xl bg-raised/40 p-3 ring-1 ring-inset ring-line">
+    <div className="mb-3 flex flex-wrap items-center gap-2">
+      <b className="text-sm">종족 고르기</b><span className="text-xs text-faint tabular-nums">일곱 묶음 · {total}가지</span>
+      <label className="ml-auto flex min-h-9 min-w-0 basis-48 items-center gap-2 rounded-xl bg-[var(--d-surface)] px-3 ring-1 ring-inset ring-line focus-within:ring-accent/60 @max-md:basis-full"><Search className="size-4 shrink-0 text-faint" /><input value={q} onChange={(e) => setQ(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-faint" placeholder="종족 이름으로 찾기" aria-label="종족 찾기" />{q ? <button type="button" aria-label="지우기" onClick={() => setQ("")} className="text-faint hover:text-text"><X className="size-4" /></button> : null}</label>
+    </div>
+    <div className="grid gap-3 @2xl:grid-cols-[168px_minmax(0,1fr)]">
+      <div role="tablist" aria-label="종족 묶음" className={cn("flex gap-1 overflow-x-auto [scrollbar-width:none] @2xl:flex-col", q && "opacity-50")}>{RGROUP5.map(([g, l], k) => (
+        <button key={g} role="tab" type="button" aria-selected={!q && grp === k} onClick={() => { setGrp(k); setQ(""); }} className={cn("dk-press flex min-h-9 shrink-0 items-center gap-2 rounded-xl px-3 text-left text-[13px] transition-colors", !q && grp === k ? "bg-[var(--d-surface)] font-semibold text-text shadow-card" : "text-sub hover:text-text")}>
+          <span className="min-w-0 flex-1 whitespace-nowrap">{g}</span><span className={cn("text-[11px] tabular-nums", !q && grp === k ? "text-accent" : "text-faint")}>{l.length}</span>{l.includes(pick) ? <i className="size-1.5 shrink-0 rounded-full bg-accent" aria-label="고른 종족이 있는 묶음" /> : null}</button>))}</div>
+      <div className="flex min-h-24 flex-col gap-2.5">
+        <div key={q ? "q" : grp} className="flex flex-wrap content-start gap-1.5">{hits.length ? hits.map(Chip) : <p className="px-1 py-3 text-sm text-faint">‘{q}’이(가) 들어간 종족이 없어요. 편집을 켜면 이름을 직접 적을 수 있어요.</p>}
+          <EdOnly><button type="button" className="dk-press flex items-center gap-1 rounded-full border border-dashed border-line px-3 py-1.5 text-[13px] text-sub hover:text-accent"><Pencil className="size-3" />이름 직접</button></EdOnly></div>
+        {gen ? <div key={pick} className="mt-auto flex flex-wrap items-center gap-2 rounded-xl bg-[var(--d-surface)] px-3 py-2.5 text-xs leading-relaxed text-sub ring-1 ring-inset ring-line animate-[dk-rise_240ms_var(--ease-out)]"><span className="min-w-0 flex-1 basis-60"><small className="mr-1.5 text-[11px] text-faint">{pick === cur ? "지금 종족" : "살펴보는 중"}</small><b className="mr-1.5 text-text">{pick}</b>{gen}</span>{pick !== cur ? <Pill5 primary><Check />이 종족으로 정하기</Pill5> : null}</div> : null}
+      </div>
+    </div>
+  </div>;
 }
