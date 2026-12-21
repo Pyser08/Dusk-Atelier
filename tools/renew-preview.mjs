@@ -46,7 +46,7 @@ fs.writeFileSync(path.join(OUT, "index.html"), `<!DOCTYPE html>
     ctx.bridge ??= { perms: async () => perms, setPerm: async (id, v) => { if (v == null) delete perms[id]; else perms[id] = { allow: v, at: Date.now() }; } };
   };
   const ui = { promptIntroDone: true, tourDone: true, tourVer: 99, onboardDone: true, onboardVer: 99, uiMode: "advanced", devMode: true, simpleNoticeDone: true };
-  window.bootApp({ "rbm:seenVersion:v1": "9.9.9", "rbm:ui:v1": JSON.stringify(ui) }, { memory: true, story: true, onboard: true, mods: true, widgetHome: true })
+  window.bootApp({ "rbm:seenVersion:v1": "9.9.9", "rbm:ui:v1": JSON.stringify(ui) }, { memory: true, story: true, onboard: true, mods: true, widgetHome: true, easylore: true, modcompat: true, innerthought: true, protlink: true, protlinkKeepDb: true, stealth: true })
     .then(async () => { document.getElementById("wait").remove(); await seed(); show(); })
     .catch((e) => { document.getElementById("wait").textContent = "열지 못했어요: " + (e && e.message || e); });
 }</script></body></html>

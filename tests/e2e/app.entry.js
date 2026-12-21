@@ -133,7 +133,7 @@ window.bootApp = async (seed, opts = {}) => {
     window.__pl = { opened: [], imported: [], saved: [], files: [{ uid: "a", name: "시로코.risum", size: 2048, modifiedAt: 1, path: [] }], state: "ready" };
     const base = api.pluginStorage;
     api.pluginStorage = { ...base };
-    api.getDatabase = async () => ({ characters: [{ chaId: "c1", name: "시로코" }, { chaId: "c2", name: "호시노" }], modules: [{ id: "m1", name: "시로코 모듈" }, { id: "m2", name: "다른 모듈" }], plugins: [{ name: "plug_a", displayName: "내 플러그인", versionOfPlugin: "1.0.0" }] });
+    if (!opts.protlinkKeepDb) api.getDatabase = async () => ({ characters: [{ chaId: "c1", name: "시로코" }, { chaId: "c2", name: "호시노" }], modules: [{ id: "m1", name: "시로코 모듈" }, { id: "m2", name: "다른 모듈" }], plugins: [{ name: "plug_a", displayName: "내 플러그인", versionOfPlugin: "1.0.0" }] });
     api.showContainer = api.showContainer ?? (async () => {}); api.hideContainer = api.hideContainer ?? (async () => {});
     const driver = { PZ: () => ({}), Ln: (e) => String(e?.message ?? e), G3: () => ({ open: async () => (__pl.state === "ready" ? { kind: "ready", share: { root: { name: "시로코 모음" }, download: async (f) => new Uint8Array([1, 2, 3]) } } : { kind: __pl.state }), drop() {} }), Sp: async () => ({ files: __pl.files.slice(), folders: 0, partial: false }) };
     app.ctx.protlink = createProtLink(api, { driver, originalProbe: async () => !!window.__plOriginal, startDelay: 1e9, hooks: { importFiles: async (f, t) => { __pl.imported.push([f.map((x) => x.name), t]); }, saveFile: async (n) => { __pl.saved.push(n); } } });

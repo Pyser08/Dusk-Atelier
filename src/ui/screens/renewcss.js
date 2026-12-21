@@ -172,5 +172,30 @@ ${W} .rb-ct-card .sw{transition:transform .4s cubic-bezier(.34,1.56,.64,1)}
 ${W} .rb-ct-card:hover .sw{transform:rotate(25deg) scale(1.08)}
 ${W} .rb-ct-card .rb-btn{border-radius:999px}
 
-@media (prefers-reduced-motion:reduce){${W} .rb-row,${W} .rb-detail > *,${W} .rb-detail .rb-stat,${W} .rb-plug-upd,${W} .rb-io-steps li,${W} .rb-folder-body > *,${W} .rb-aib-card,${W} .rb-aib-step,${W} .rb-pb-mainc > *,${W} .rb-pb-sidec > *,${W} .rb-ct-ways,${W} .rb-ct-way,${W} .rb-ct-card{animation:none !important}${W} .rb-ping::after{animation:none}${W} .rb-row,${W} .rb-row > img,${W} .rb-cface{transition:none !important}${W} .rb-chargal .rb-row:hover{transform:none}}
+/* ── 쉬운 로어북: 책·책장 그림은 그대로, 바깥 칸만 메인 홈 결(흰 카드·둥근 알약) ── */
+${W} .rb-el-body{display:block;min-width:0}
+${W} .rb-el-body .el-search{border-radius:999px;background-color:var(--rb-surf);border-color:var(--rb-line);box-shadow:var(--rb-shadow-card,0 1px 2px rgba(0,0,0,.05))}
+${W} .rb-el-body .el-bar .rb-btn{border-radius:999px}
+${W} .rb-el-body .el-bulk{border-radius:22px}
+${W} .rb-el-body .el-tile{border-radius:20px;transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .2s}
+${W} .rb-el-body .el-tile:hover{transform:translateY(-3px)}
+${W} .rb-el-body .el-case{border-radius:24px}
+${W} .rb-el-body .el-shelves > *{animation:rbr-rise .38s cubic-bezier(.2,.8,.2,1) both}
+${stagger(`${W} .rb-el-body .el-shelves > *`, 8, 50, 60)}
+
+/* ── 작은 화면들: 더스크 스텔스·ProtLink+ — 왼쪽 색 막대 대신 흰 카드 24px ── */
+${W} .rb-stx{padding:18px 20px 16px;border-radius:24px;border-color:var(--rb-line);background:var(--rb-surf);box-shadow:var(--rb-shadow-card,0 1px 2px rgba(0,0,0,.05));animation:rbr-rise .4s cubic-bezier(.2,.8,.2,1) both}
+${W} .rb-stx::before{display:none}
+${W} .rb-stx-nav{transition:transform .3s cubic-bezier(.34,1.56,.64,1),background .2s,color .2s}
+${W} .rb-stx-nav:hover{transform:scale(1.08);color:var(--rb-acc)}
+${W} .rb-stx-nav:active{transform:scale(.94)}
+${W} .rb-stx-prev{transition:opacity .25s,transform .35s cubic-bezier(.34,1.56,.64,1)}
+${W} .rb-stx-chips .rb-chip{border-radius:999px}
+${W} .rb-pl-onrow{border-radius:22px;margin:0 0 4px}
+${W} #rb-protlink-body .rb-scard{border-radius:22px;transition:box-shadow .2s,transform .3s cubic-bezier(.34,1.56,.64,1)}
+${W} #rb-protlink-body .rb-scard:hover{transform:translateY(-2px);box-shadow:0 12px 26px -18px rgba(0,0,0,.35)}
+${W} .rb-pl-tl{border-radius:22px}
+${W} .rb-pl-tl::before{display:none}
+
+@media (prefers-reduced-motion:reduce){${W} .rb-row,${W} .rb-detail > *,${W} .rb-detail .rb-stat,${W} .rb-plug-upd,${W} .rb-io-steps li,${W} .rb-folder-body > *,${W} .rb-aib-card,${W} .rb-aib-step,${W} .rb-pb-mainc > *,${W} .rb-pb-sidec > *,${W} .rb-ct-ways,${W} .rb-ct-way,${W} .rb-ct-card,${W} .rb-el-body .el-shelves > *{animation:none !important}${W} .rb-ping::after{animation:none}${W} .rb-row,${W} .rb-row > img,${W} .rb-cface{transition:none !important}${W} .rb-chargal .rb-row:hover{transform:none}}
 `;

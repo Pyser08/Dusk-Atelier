@@ -4,6 +4,7 @@ import { h, replace } from "../dom.js";
 import { showRealmLinks } from "../realmlink.js";
 import { icon } from "../icons.js";
 import { btn, confirmDialog, emptyState, iconBtn, modal, openMenu, pageHead, promptDialog, segmented, statusCard, toggleRow } from "../kit.js";
+import { introOf } from "./intro.js";
 
 const ago = (t) => {
   const d = Date.now() - t;
@@ -125,7 +126,10 @@ export async function renderProtLink(ctx) {
   async function paint() {
     const on = pl.on(), running = pl.isRunning();
     const original = on ? await pl.originalInstalled().catch(() => false) : false;
-    replace(head, pageHead("ProtLink+", { sub: "Proton Drive 링크로 업데이트 받기", sw: { on, label: "ProtLink+", text: "사용", onChange: async (v) => { await pl.set(v); await paint(); } } }));
+    // 12-21 새 UI: 새 머리(이럴 때·처음이라면) + 켜고 끄는 줄. 옛 코어·'원래 UI'면 원래 머리(스위치 포함)
+    const intro = introOf(ctx, "protlink");
+    if (intro) replace(head, intro, h("section", { class: "rb-card bordered rb-scard rb-pl-onrow" }, toggleRow("ProtLink+ 사용", on ? "켜져 있어요. 연결한 링크에 새 파일이 올라오면 알려 드려요." : "켜면 Proton Drive 링크를 봇·모듈·플러그인에 이어 두고 새 파일을 받을 수 있어요.", on, async (v) => { await pl.set(v); await paint(); })));
+    else replace(head, pageHead("ProtLink+", { sub: "Proton Drive 링크로 업데이트 받기", sw: { on, label: "ProtLink+", text: "사용", onChange: async (v) => { await pl.set(v); await paint(); } } }));
     const kids = [];
     if (original) kids.push(statusCard("err", "원래 ‘ProtLink+’ 플러그인이 같이 켜져 있어요. 업데이트 알림이 두 번 떠서, 원래 플러그인을 끄면 여기서 쓸 수 있어요."));
     else if (!on) kids.push(statusCard("off", "꺼져 있어요. 위 스위치를 켜면 링크를 연결하고 업데이트를 받을 수 있어요."));

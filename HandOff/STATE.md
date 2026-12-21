@@ -3037,3 +3037,6 @@ HypaPlus v1.0.9에서 쓸 만한 것만 우리 방식으로 새로 구현(코드
 - 배포 때: 관리 애드온 minCore 올리기(새 코어 모듈 intro.js 사용).
 - 2. AI 제작: AI로 봇 만들기(aibot.js)·AI로 페르소나 만들기(personabuilder.js)에 새 머리(introOf, 사용법 세 줄)와 RENEW_CSS 카드 모양(왼쪽 색 막대 없앰, 고른 시작 방식 체크). 편집기 'AI로 제작' 탭은 이미 단계·사용 안내가 있어 그대로. 배포 때 AI 제작 애드온 minCore 올리기(intro.js).
 - 3. 채팅 테마: 채팅 테마 빌더(chattheme.js) 새 머리·'어느 리스용' 한 줄·테마 없을 때 세 갈래 카드(빌더로 쉽게/스튜디오/받은 테마 넣기)·테마 카드 모양. 빌더·스튜디오 작업 화면은 그대로. 배포 때 채팅 테마 애드온 minCore 올리기.
+- 4. 쉬운 로어북: addons/easylore/index.js가 새 코어면 c.ui2.memIntro 머리(책 위 숫자 뜻 포함)를 위에 두고 책장은 .rb-el-body 안에. 책·책장 그림은 그대로, 바깥 칸만 RENEW_CSS. 관리 개요 칸에 아이콘·설명 추가.
+- 5. 작은 화면들: SDK addPage(src/data/addonsdk.js) 머리를 새 코어면 memIntro(홈으로 뒤로)로 → 인물 속마음 보기·모듈 호환 등 애드온 화면 모두. ProtLink+(protlink.js) 새 머리 + '사용' 줄(toggleRow), 더스크 스텔스(stealth.js) 새 머리. 카드 모양은 RENEW_CSS. WHEN에 easylore·modcompat·innerthought·stealth.
+- 미리보기 tests/e2e/app.entry.js: opts.protlinkKeepDb(ProtLink+ 켜도 예시 DB 유지).

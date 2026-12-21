@@ -5,6 +5,7 @@ import { btn, segmented, note, toggleRow, confirmDialog } from "../kit.js";
 import { PRESETS, PRESET_IDS, mergeLabels } from "../../data/stealth.js";
 import { loadStealth, saveStealth, enableStealth, disableStealth, runDiagnosis } from "../../data/stealth-apply.js";
 import { syncShell, setDuskOpen } from "../../data/stealth-shell.js";
+import { introOf } from './intro.js';
 
 // 진단 결과는 화면 밖에 둔다: '5초 뒤 진단'은 창을 닫았다 다시 여는데, 다시 열면 이 화면을 새로 그려 결과가 사라졌다
 let diag = "", redraw = null;
@@ -83,9 +84,11 @@ export async function renderStealth(ctx) {
       inp.addEventListener("change", () => { st.labels = { ...st.labels, [pick]: { ...st.labels?.[pick], [k]: inp.value } }; persist(); if (st.active === pick) refresh(); });
       return h("label", { class: "rb-lfield" }, h("b", null, name), inp);
     });
+    // 12-21 새 UI: 새 머리(이럴 때·처음이라면). 옛 코어·'원래 UI'면 원래 제목·설명
+    const head = introOf(ctx, "stealth", { help: ["양옆 화살표나 아래 이름(클로드·GPT 등)으로 모양을 골라요. 위 그림이 바로 바뀌어요.", "'더스크 스텔스 켜기'를 켜면 리스 채팅에 그 모양이 입혀져요. 리스의 커스텀 CSS·채팅 HTML 칸을 써요.", "끄면 켜기 전 값으로 되돌려요. 이상하면 '원래 테마로 되돌리기'를 눌러요."] });
     replace(wrap,
-      h("h3", { class: "rb-h3" }, "더스크 스텔스"),
-      h("p", { class: "rb-muted" }, "리스 채팅을 다른 AI 채팅 앱처럼 보이게 해요. 켜면 리스의 커스텀 CSS·채팅 HTML 칸을 쓰고, 끄면 원래 값으로 되돌려요."),
+      head ?? h("h3", { class: "rb-h3" }, "더스크 스텔스"),
+      head ? null : h("p", { class: "rb-muted" }, "리스 채팅을 다른 AI 채팅 앱처럼 보이게 해요. 켜면 리스의 커스텀 CSS·채팅 HTML 칸을 쓰고, 끄면 원래 값으로 되돌려요."),
       stage,
       toggleRow("더스크 스텔스 켜기", st.active ? `지금 ${PRESETS[st.active].label} 모양이에요. 위에서 다른 모양을 누르면 바로 바뀌어요` : "켜면 위에서 고른 모양이 바로 적용돼요", !!st.active, (v) => v ? turnOn(pick) : turnOff()),
       toggleRow("홈 화면도 바꾸기", "끄면 채팅 화면만 바꾸고 리스 홈(채팅 밖)은 원래대로 둬요", !!st.changeHome, (v) => { st.changeHome = v; persist(); refresh(); }),
