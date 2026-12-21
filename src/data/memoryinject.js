@@ -432,9 +432,13 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       if (c.trim) { try {
         const tk = `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`, msgs = cur.chat.message ?? [], held = heldUntil.get(tk) ?? -1;
         // 리스가 최대 컨텍스트로 이미 자르고 있으면(남긴 첫 대화가 요청에 없음) 리스가 보낸 만큼을 이 채팅의 한도로(매 턴 조금씩 잘려 캐시가 깨지지 않게)
+        // 신고 #295: 리스 최대 컨텍스트가 넉넉한데도(30만, 남는 자리 20만) '리스가 자른다'고 잘못 보아 한도를 3천 토큰대로 배워 매 턴 잘랐다(첫 대화가 바뀌는 봇)
+        //   → 리스 최대 컨텍스트를 알고 대화 기록이 그 안에 넉넉히 들어가면 리스가 자른 게 아니다: 배우지 않고, 이미 배운 값도 버린다
+        const rMax0 = risuMaxOf(msgs), roomy = !!rMax0 && rMax0 < 1e6 && chatTokens(msgs, held + 1) + fixedTokens(messages) < rMax0 * 0.8;
+        if (roomy && learnedLim.has(tk)) learnedLim.delete(tk);
         let lim = Math.min(c.limit, learnedLim.get(tk) ?? Infinity); const first = firstInRequest(messages, msgs, held + 1);
         // 12-10 신고 #138: 오탐으로 한도를 3천 토큰대로 배워 2~3턴마다 잘랐다 → 판정은 firstInRequest가 표본으로 확인. 최소값은 예전 그대로(2천) — 정말 작은 최대 컨텍스트(리스가 매 턴 밀어 자름)에선 배워야 캐시가 산다(시뮬 risuCut)
-        if (first > held + 1) { const sent = Math.floor(chatTokens(msgs, first) * 0.95); if (sent >= LEARN_MIN && sent < lim) { lim = sent; learnedLim.set(tk, sent); cap30(learnedLim); logEvent({ area: "기억 넣기", title: `리스가 최대 컨텍스트로 옛 대화를 자르고 있어서, 이 채팅은 대화 기록 약 ${sent.toLocaleString()}토큰을 한도로 20%만 남기고 잘라요` }); } }
+        if (first > held + 1 && !roomy) { const sent = Math.floor(chatTokens(msgs, first) * 0.95); if (sent >= LEARN_MIN && sent < lim) { lim = sent; learnedLim.set(tk, sent); cap30(learnedLim); logEvent({ area: "기억 넣기", title: `리스가 최대 컨텍스트로 옛 대화를 자르고 있어서, 이 채팅은 대화 기록 약 ${sent.toLocaleString()}토큰을 한도로 20%만 남기고 잘라요` }); } }
         // 12-16 (캐시 로그 #799·#812): 리스 최대 컨텍스트(9만)가 Dusk 한도(12만)보다 작으면 리스가 먼저 매 턴 조금씩 잘라 캐시가 깨졌다
         //   → 리스 최대 컨텍스트에서 고정 몫(system 칸·기억 블록)을 뺀 만큼(오차 여유 10%)을 이 채팅의 한도로. 리스를 아주 크게(100만 이상) 둔 사람은 그대로
         const rMax = risuMaxOf(msgs); let room = null;
