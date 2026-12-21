@@ -6,4 +6,8 @@ export const noteStreamChunk = () => { prevChunkAt = lastChunkAt; lastChunkAt = 
 // 최근 ms 안에 청크가 들어왔고, 그 직전 청크도 가까웠으면(= 이어지는 스트림) 아직 생성 중으로 본다.
 export const recentlyStreamed = (ms = 3000) => Date.now() - lastChunkAt < ms && lastChunkAt - prevChunkAt < ms;
 export const lastChunk = () => lastChunkAt;
+// 신고 #307: '다음 입력 때' 기록이 본 답변 첫 출력을 기다리는 최대 시간(시험에서는 0으로 끈다)
+let replyWait = 90e3;
+export const replyWaitMs = () => replyWait;
+export const setReplyWaitMs = (ms) => { replyWait = Math.max(0, Number(ms) || 0); };
 export const resetStreamSignal = () => { lastChunkAt = 0; prevChunkAt = 0; };

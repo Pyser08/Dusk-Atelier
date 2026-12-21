@@ -9,6 +9,8 @@ import { personKey } from "../src/data/memorystore.js";
 import { createPotStorage, scopeIdsOf } from "../src/data/potstorage.js";
 import { stageOf, promptKeysOf } from "../src/data/memoryturn.js";
 import { SECTION_MARK } from "../src/engine/duskwriter.js";
+import { setReplyWaitMs } from "../src/data/genstate.js";
+setReplyWaitMs(0);   // 신고 #307 대기(본 답변 첫 출력)는 tests/memoryrunner.test.js에서 따로 본다
 const legacy = (st) => { st.updateIndex((i) => { i.settings.staged = false; }); return st; };   // 이 시험은 한 번 호출(예전 방식)을 전제로 한다
 
 const LIB = JSON.parse(fs.readFileSync(new URL("../src/data/pot/prompts.json", import.meta.url), "utf8"));
