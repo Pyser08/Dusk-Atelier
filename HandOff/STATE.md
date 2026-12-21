@@ -1,5 +1,6 @@
 ## [2.5.0 준비] 브랜치 fix/report-294-313 (feat/ui-renewal 95879889에서 분기, 12-21) — 미배포·main 안 합침
 - 사용자 '고칠거 다 고치고 버전 2.5.0으로 html 만들자'. 리뉴얼 위에 신고 수정을 얹고 버전 2.5.0·애드온 13개 버전(장기기억 1.6.0 등)·minCore 2.5.0·CHANGELOG·docs/arca/v2.5.0.html.
+- #314(캐싱 로그): 인물 위키(RISUPOT_WIKI_REFERENCE/DIRECTOR_NOTE user 칸)가 프리셋 끝 system·프리필 뒤에 붙고 다음 턴엔 유저 메시지 바로 뒤로 다시 들어가 매 턴 약 3.4k 토큰이 접두 밖으로 밀림. appendledger.js wikiUp()로 이번 턴에도 위키를 마지막 유저 메시지 바로 뒤로 올림(마지막 비시스템 칸이 assistant가 되면 원래대로). tests/report-314.test.js. #315(크롬 계열에서 전체 getDatabase() 뒤 플러그인 iframe 종료, 2.4.73)는 읽기만 함, 미수정.
 - 고친 신고: #304·#303·#313(유미 ⚡상자: 늦게 온 숫자 기다림·uncachedInput·없으면 연결 안 기다림) #302·#308(생각 글 뒤 DUSK_NO_PDF, 슬롯 30분 PDF 끔) #307(다음 입력 기록이 본 답 첫 출력·스트림 끝까지 기다림, genstate replyWaitMs 90초) #305(호출 표시가 맨 뒤 훅 뒤로) #311(Cellar 같은 키 쓰기 묶기·크기만큼 기다림) #295(리스 컨텍스트 넉넉하면 작은 자르기 한도 안 배움) #298(OpenAI 형식 keepalive) #309(.rb-modal 안 창 max-height 100%) #282(연도 없는 날짜 2000년 숨김 storydate shownWhen) #297(위키 기록 실패해도 주기 날짜만 이야기 날짜로 advanceCycleDates, 성인 프로필 다시 만들기 doc null 막음).
 - 안 고친 것: #280·#284(옛 버전, 다시 확인 필요) #299(정보 부족) · 건의 #286·#296·#310·#312는 안 건드림. #295 전용 시험 없음.
 - 배포는 사용자가 말할 때: npm run release(이 브랜치에서) — main 합침·태그·애드온 배포까지 한 번에.
