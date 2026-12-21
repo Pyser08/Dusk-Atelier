@@ -201,3 +201,16 @@ test("서버가 받지 않는 대기열 항목은 플러그인 사본으로 남�
   assert.deepEqual(ids(JSON.parse(s.ps.m.get(keyOf("b", "c")))), ["r1", "big"], "잃지 않고 플러그인에 남음");
   assert.ok(s.server.data.has(keyOf("b", "d")));
 });
+
+test("신고 #311: 같은 키 쓰기가 동시에 여러 번 와도 한 줄로 보내 자기들끼리 부딪치지 않고, 마지막 값이 남는다", async () => {
+  const s = setup();
+  await s.remote.init(); await s.remote.detect();
+  const k = keyOf("b", "c"); s.server.log.length = 0;
+  const vals = [1, 2, 3, 4].map((n) => JSON.stringify({ v: 1, n }));
+  await Promise.all(vals.map((v) => s.remote.storage.setItem(k, v)));
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(JSON.parse(s.server.data.get(k).value).n, 4, "가장 새 값");
+  const gets = s.server.log.filter(([m, p]) => m === "GET" && p.startsWith("/cellar/mem/"));
+  assert.ok(gets.length <= 1, "처음 한 번(서버 값을 모를 때)만 받고, 충돌로 다시 받지 않는다");
+  assert.ok(s.server.log.filter(([m, p]) => m === "POST" && p === "/cellar/mem/batch").length <= 2, "중간 값은 건너뛴다");
+});

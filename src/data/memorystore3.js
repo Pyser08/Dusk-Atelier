@@ -20,7 +20,8 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
   // 12-19 신고 #291: 1MB 가까운 폴더를 쓰는 호출이 끝나지 않자(호스트가 답을 안 줌) 직렬 쓰기 줄 전체가 멈추고, 그걸 기다리던 기억 넣기 훅 때문에 본 요청도 안 나갔다
   //   → 저장소 호출에 상한을 둔다. 넘기면 실패로 보고(모인 쓰기는 남겨 두어 다음에 다시 쓴다) 줄을 풀어 준다
   const IO_WAIT = 30000;
-  const timed = (p, what) => { let t = null; const late = new Promise((_, rej) => { t = (timers.setTimeout ?? setTimeout)(() => rej(new Error(`${what}: 저장소가 ${IO_WAIT / 1000}초 동안 답하지 않았어요`)), IO_WAIT); t?.unref?.(); }); return Promise.race([Promise.resolve(p), late]).finally(() => (timers.clearTimeout ?? clearTimeout)(t)); };
+  // 신고 #311: Dusk Cellar 모드는 큰 폴더(수 MB)를 올리는 데만 10초 넘게 걸린다 → 쓰기 상한은 크기에 맞춰 늘린다(1MB마다 10초, 최대 2분)
+  const timed = (p, what, wait = IO_WAIT) => { let t = null; const late = new Promise((_, rej) => { t = (timers.setTimeout ?? setTimeout)(() => rej(new Error(`${what}: 저장소가 ${Math.round(wait / 1000)}초 동안 답하지 않았어요`)), wait); t?.unref?.(); }); return Promise.race([Promise.resolve(p), late]).finally(() => (timers.clearTimeout ?? clearTimeout)(t)); };
   // 웹 리스는 막 켰을 때 'Failed to load plugin storage index'로 읽기가 잠깐 실패할 수 있다. 잠깐 쉬고 두 번 더 읽어 본다.
   const readRetry = async (k) => {
     for (let n = 0; ; n++) {
@@ -85,7 +86,9 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
   const schedule = () => { if (flushT || !deferMs) return; flushT = (timers.setTimeout ?? setTimeout)(() => { flushT = null; flush().catch(() => {}); }, deferMs); flushT?.unref?.(); };
   try { globalThis.document?.addEventListener?.("visibilitychange", () => { if (globalThis.document.visibilityState === "hidden") flush().catch(() => {}); }); } catch { /* 문서 없음 */ }
   const takeErr = () => { const e = lastErr; lastErr = null; if (e) throw e; };
-  const sizeMB = (str) => (str.length * 2 / 1048576).toFixed(2);  // 브라우저 저장소 기준(UTF-16) 대략값
+  // 신고 #311: 글자 수×2(UTF-16)로 적어 실제(7.6MB)보다 크게(12.15MB) 보였다 → 알림엔 실제 바이트(UTF-8). 실패할 때만 센다
+  const sizeMB = (str) => { try { return (new TextEncoder().encode(str).length / 1048576).toFixed(2); } catch { return (str.length * 2 / 1048576).toFixed(2); } };
+  const writeWait = (body) => Math.min(120e3, IO_WAIT + Math.floor(String(body ?? "").length * 2 / 1048576) * 10e3);
   const set = async (k, v, { defer = false } = {}) => {
     if (defer && deferMs > 0) { raws.delete(k); parsed.delete(k); pendBody.delete(k); pend.set(k, v); schedule(); return true; }
     pend.delete(k); pendBody.delete(k);
@@ -98,7 +101,7 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
     const body = typeof pre === "string" ? pre : JSON.stringify(v);
     const sized = (why) => Object.assign(new Error(`${why} — ${k} 약 ${sizeMB(body)}MB`), { key: k, bytes: body.length * 2 });
     try {
-      let r; try { r = await timed(ps.setItem(k, body), "쓰기"); } catch (e) { throw sized(`저장소에 쓰지 못했어요: ${e?.message ?? e}`); }
+      let r; try { r = await timed(ps.setItem(k, body), "쓰기", writeWait(body)); } catch (e) { throw sized(`저장소에 쓰지 못했어요: ${e?.message ?? e}`); }
       if (r === false) throw sized("저장소에 쓰지 못했어요(용량 부족 또는 권한)");
       return r;
     } finally { raws.delete(k); }
