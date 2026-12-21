@@ -51,6 +51,7 @@ import { createAiStopButton } from './ui/aistopbtn.js';
 import { restoreActiveTheme } from './data/themes.js';
 import { createStartGate } from './data/startgate.js';
 import { createHub, startLogCapture, envInfo } from './data/hub.js';
+import { createReadShare, scopedReplacer } from './data/hostreads.js';
 import { createRuneDoctor } from './data/runedoctor.js';
 import { hasPersonaLinks, loadPersonaMap, resetPersonaSyncCache, syncPersonaModules } from './data/persona.js';
 
@@ -87,20 +88,29 @@ async function start() {
   // dbWrite 권한(2.2.68, PocketRisu 1.18.0 임시 대응): 첫 쓰기 전에 한 번 묻고, 같은 대상은 차례대로, 거절되면 한 번 다시 쓴다(data/dbwrite.js)
   const dbw = createDbWriteGuard(raw);
   const wrapped = {};
+  const reads = createReadShare();   // 12-21 같은 읽기 나누기(동시에 같은 것·본 요청 훅 동안): data/hostreads.js
   for (const name of DBWRITE_FNS) if (typeof raw[name] === "function") wrapped[name] = friendly(dbw.wrapWrite(name, (...a) => raw[name](...a)));
   for (const name of DBREAD_FNS) if (typeof raw[name] === "function") wrapped[name] = dbw.wrapRead((...a) => raw[name](...a));
+  for (const [name, o] of [["getChatFromIndex", { copy: true }], ["getCharacterFromIndex", { copy: true, scope: false }], ["getCurrentCharacterIndex", {}], ["getCurrentChatIndex", {}]]) {
+    const f = wrapped[name] ?? (typeof raw[name] === "function" ? (...a) => raw[name](...a) : null);
+    if (f) wrapped[name] = reads.wrap(name, f, o);
+  }
   // 생성 중지(2.1.0): 플러그인·애드온이 직접 부르는 모델 호출도 세어 '생성 중지' 버튼으로 끊을 수 있게
   // Risu64 연동(2.2.11): Risu64가 DA Interop 'obfuscate' 동작을 등록해 두면 보내기 전에 메시지를 난독화(data/risu64link.js)
   if (typeof raw.runLLMModel === "function") wrapped.runLLMModel = trackedRunLLM(async (opts, ...a) => raw.runLLMModel(await r64Opts(raw, opts), ...a));
   // 스크립트 훅(input·output·display)은 종류마다 하나만 호스트에 달고 안에서 나눠 부른다(호스트 왕복 감소, v1.8.1)
   if (typeof raw.addRisuScriptHandler === "function" && typeof raw.removeRisuScriptHandler === "function") {
-    const bus = createHookBus(raw);
+    const bus = createHookBus(raw, { onRun: () => { reads.invalidate(); reads.begin(); }, onEnd: () => reads.end(0) });
     wrapped.addRisuScriptHandler = (...a) => bus.add(...a);
     wrapped.removeRisuScriptHandler = (...a) => bus.remove(...a);
   }
   // 요청 훅 등록 알림(2.1.4): 모델 호출 표시가 나중에 붙은 훅(애드온)보다 뒤에서 최종 프롬프트를 세도록
   let replacerWatch = null;
-  if (typeof raw.addRisuReplacer === "function") { replacerWatch = createReplacerWatch(raw); wrapped.addRisuReplacer = (...a) => replacerWatch.add(...a); }
+  if (typeof raw.addRisuReplacer === "function") {
+    replacerWatch = createReplacerWatch(raw, { wrapBefore: (fn) => scopedReplacer(reads, fn) });
+    wrapped.addRisuReplacer = (...a) => replacerWatch.add(...a);
+    if (typeof raw.removeRisuReplacer === "function") wrapped.removeRisuReplacer = async (...a) => { dbc.invalidate(); reads.invalidate(); try { return await replacerWatch.remove(...a); } finally { dbc.invalidate(); } };
+  }
   // 화면 목록용 getDatabase 짧은 캐시(getDatabaseCached): 쓰기 계열 호출이 있으면 바로 비운다. Dusk 창을 열 때도 비운다.
   const dbc = createDbCache(raw);
   wrapped.getDatabaseCached = (keys, opts) => dbc.get(keys, opts);
@@ -111,7 +121,7 @@ async function start() {
   for (const name of DBWRITE_FNS) {
     const f = wrapped[name];
     if (!f) continue;
-    wrapped[name] = async (...a) => { dbc.invalidate(); try { return await f(...a); } finally { dbc.invalidate(); } };
+    wrapped[name] = async (...a) => { dbc.invalidate(); reads.invalidate(); try { return await f(...a); } finally { dbc.invalidate(); reads.invalidate(); } };
   }
   // 12-15 신고 #200: 웹·모바일 리스는 막 켰을 때 저장소 읽기가 'Failed to load plugin storage index'로 잠깐 실패한다. 장기기억 저장소만 다시 읽어서
   // 다른 곳(캐싱 옵션 등)은 그 오류로 화면을 못 그렸다 → 모든 읽기를 같은 방식으로(잠깐 쉬고 두 번 더)
@@ -124,7 +134,7 @@ async function start() {
       if (k in wrapped) return wrapped[k];
       const v = t[k];
       if (typeof v === "function" && typeof k === "string" && WRITE_RE.test(k)) {
-        return async (...a) => { dbc.invalidate(); try { return await v.apply(t, a); } finally { dbc.invalidate(); } };
+        return async (...a) => { dbc.invalidate(); reads.invalidate(); try { return await v.apply(t, a); } finally { dbc.invalidate(); reads.invalidate(); } };
       }
       return v;
     }

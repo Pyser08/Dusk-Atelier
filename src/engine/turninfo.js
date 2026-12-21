@@ -19,7 +19,13 @@ export function judgeRoll(roll, cutoff) {
 }
 export function estimateTokens(text) {
   const s = String(text ?? ""); let n = 0;
-  for (const ch of s) n += ch.charCodeAt(0) < 128 ? 0.27 : 0.8;
+  // 12-21 가볍게: 글자(코드 포인트)마다 이터레이터를 만들지 않고 번호로 돈다. 짝 맞은 서로게이트는 예전처럼 한 글자(0.8)
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 128) { n += 0.27; continue; }
+    n += 0.8;
+    if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) { const d = s.charCodeAt(i + 1); if (d >= 0xdc00 && d <= 0xdfff) i++; }
+  }
   return Math.ceil(n);
 }
 export const fmtTokens = (n) => n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(n);

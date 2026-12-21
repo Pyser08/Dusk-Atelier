@@ -1,4 +1,15 @@
 ## [UI 리뉴얼] 브랜치 feat/ui-renewal (worktree Dusk-Atelier-ui) — 버그 수정은 다른 브랜치에서, 여기는 리뉴얼만
+- 12-21 가볍게 1(장기기억, 커밋 85a504f8): 시험대(tests/memoryturn.test.js 앞부분 + 인물 80명·기록 200개·폴더 2.7MB, 10턴)에서 CPU 9.1→6.2초(약 32%↓), 저장 쓰기 29~42→24번, 끝 상태 같음.
+  memorystore3 pendBody(모인 쓰기 JSON 한 번만)·peekWiki/updateWiki, potstorage peekItem, wiki-store 상태 JSON 캐시·정규화 WeakMap, memoryrunner/settlescope peekFolder, wiki-retrieval 이름 정규식 캐시, chattext hashText 앞부분만 정규화(3천 개 대조), storeguard 같은 목록이면 건너뜀.
+  남은 후보: updateFolder/flush마다 폴더 JSON 해석·직렬화, loadReconciled 한 턴 3번, planBackfill structuredClone.
+- 12-21 가볍게 2(사용자 '장기기억뿐 아니라 전체적으로 최대한 가볍게'): 실제 빌드(dusk_atelier.js)+addons/dist 전부를 가짜 리스 v3 api에 올려 켜기·턴·채팅 열기·쉬는 60초를 잼(리스 호출 수·호출 위치·CPU 프로필·타이머).
+  찾은 것: 무게는 대부분 리스와 주고받는 호출. 본 요청 한 번에 기능 10여 개가 각자 '지금 봇·채팅 번호'를 15쌍, 같은 채팅을 통째 3번 읽었음.
+  고침: src/data/hostreads.js(createReadShare) — ① 같은 읽기를 동시에 하면 한 번만(객체는 사본) ② 본 요청(type model) 요청 훅 동안+끝나고 300ms(sidecheck가 이미 쓰던 300ms를 api 전체로) ③ 입력·출력·표시 훅 한 바퀴 안. 쓰기·새 훅 바퀴에서 버림.
+  main.js가 getChatFromIndex(사본)·getCharacterFromIndex(동시만)·getCurrentCharacterIndex·getCurrentChatIndex를 감쌈, replacerorder가 beforeRequest를 scopedReplacer로 감싸 달고(같은 fn=같은 감싼 함수, 알림은 원래 fn), hookbus onRun/onEnd.
+  그 밖: turninfo estimateTokens·auxlog auxTok(for…of → 번호, 값 같음 2만 개 대조, 2.5배), fairplay turnKey(이어 붙이기 없이 섞기, 값 같음 5천 개 대조), lorelog detectInPrompt 줄 다듬기 한 번만.
+  잰 값(6턴, 리스 왕복 4ms로 칠 때): 턴마다 리스 호출 44→28번, 채팅 통째 읽기 3.5→1.7번, 요청 훅 106→33ms. 켜기·쉬는 동안은 그대로(쉬는 동안 호출 대부분은 가짜 리스의 빈 요청 기록 때문).
+  남은 후보: 메시지 하나 그릴 때마다 장기기억 게이지가 번호 2번(순서대로 그리면 100줄=200번, 채팅 바뀜을 알 방법이 없어 시간 캐시는 안 함), 켜기 때 설정 키 65개 따로 읽기, 본체 4MB·장기기억 애드온 2.9MB 해석.
+  addonlib.gen.js에 hostreads.js가 늘었지만 애드온은 안 씀 → minCore 그대로.
 - 12-21 2차(사용자 '장기설정·고급 설정, 인물위키+nsfw 하나로'): 새 화면 장기 기억 설정 = 장기설정(큰 카드 ‘인물 위키 · NSFW 설정’ = potpage settings 한 장, 탭 없음: 인물 위키 basic + eroSettingsNodes(성인 기능 있으면 켜기·수위… / 없어도 성인 항목) + 장기 기억에만 있는 창) · 고급 설정(인물 위키 고급 = potTab adv, NSFW 고급 = erosync manage만, 기록·기억 넣기 세부, 자세한 설정). 들어갔다 돌아오면 m.homeSub로 설정 화면부터. 위젯 홈 2차 시안 D 옆 패널/E 인사 배너/F 폰 홈(짜임이 다름, tools/wh-drafts.mjs) — 고르면 옮김.
 - 12-21 도구 화면(새 머리·흰 카드 두 묶음·한 색 아이콘 줄, tools.js neo + renewcss) · 인물 위키 설정/NSFW 설정은 새 화면에서 설정·고급만(개요·상태 카드 뺌, 지금 기록·캐릭터별 사용은 고급 autoTrackingBox lean) · 캐릭터 폰 목록형 기본(charViewM) · 위젯 홈 시안 A 밝은 홈/B 포근한 노트/C 밤하늘은 tools/wh-drafts.mjs 미리보기에만 — 사용자가 고르면 src/widgethome에 surface로 옮기고 카드별 색(인라인 변수) 처리 정할 것. 참고: 본체는 2.2.9부터 ctx.erosync를 잇지 않아 NSFW 설정 줄은 실제로는 안 보임(둘러보기는 시험용 가짜로 띄움).
 - 12-20 애드온 리뉴얼(사용자: 애드온 화면도 전부 새로, 하나씩 시안 보고): 순서 장기기억 → 관리 → AI 제작 → 채팅 테마 → 쉬운 로어북 → 작은 화면(카드·ProtLink+·스텔스·모듈 호환) → 위젯 홈. 시험판: 개발자 설정 '애드온 시험판 받기'(ADDON_TEST_URL = 브랜치 addons/test.json, build-addons가 만듦; 시험판은 버전 같아도 sha 다르면 받음, 끄면 배포판으로). 장기 기억 홈 시안: src/ui2/screens/memhome(MemHome.jsx, ctx.ui2.memoryHome) — mhome.js가 model(데이터·동작)을 만들어 넘김, 옛 화면은 옛 코어용으로 남음. 미리보기: node tools/home2-preview.mjs <폴더> <이름> memory.

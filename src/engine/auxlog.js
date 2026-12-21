@@ -5,7 +5,8 @@ const BUS = (globalThis.__duskAux ??= { subs: new Set(), note: null });
 BUS.note = (e) => { if (!e) return; for (const f of [...BUS.subs]) { try { f(e); } catch { /* 표시 쪽 오류는 무시 */ } } };
 export const noteAux = (e) => BUS.note(e);
 export function onAux(f) { BUS.subs.add(f); return () => BUS.subs.delete(f); }
-export const auxTok = (text) => { const s = String(text ?? ""); let n = 0; for (const ch of s) n += ch.charCodeAt(0) < 128 ? 0.27 : 0.8; return Math.ceil(n); };
+// 12-21 가볍게: 이터레이터 없이 번호로 돈다(결과는 예전 for…of와 같음, turninfo.js estimateTokens와 같은 셈)
+export const auxTok = (text) => { const s = String(text ?? ""); let n = 0; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); if (c < 128) { n += 0.27; continue; } n += 0.8; if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) { const d = s.charCodeAt(i + 1); if (d >= 0xdc00 && d <= 0xdfff) i++; } } return Math.ceil(n); };
 export const msgsText = (messages) => (Array.isArray(messages) ? messages : []).map((m) => typeof m?.content === "string" ? m.content : Array.isArray(m?.content) ? m.content.map((p) => typeof p === "string" ? p : p?.text ?? "").join("") : "").join("\n");
 // 공급자 사용량 → {inTok, outTok}. OpenAI·Anthropic·Gemini 꼴과 리수폿 normalizeTokenUsage 꼴을 받는다. 못 읽으면 null.
 export function usageTokens(u) {

@@ -99,7 +99,8 @@ const reasonOf = (e, duskWhy) => {
 export function detectInPrompt(tagged, promptText, { names, duskFired = {}, vars = null, scan = "" } = {}) {
   const hay = ws(promptText), haySq = squash(promptText);
   // 글자 그대로 있거나, 공백·기호를 뺀 모양이 같으면(리스·정규식이 띄어쓰기·따옴표를 조금 바꿔도) 있는 것으로 본다. 너무 짧은 줄은 그대로만
-  const has = (l) => hay.includes(l) || (squash(l).length >= 10 && haySq.includes(squash(l)));
+  const sq = new Map();   // 12-21 가볍게: 같은 줄을 여러 번 다듬지 않는다
+  const has = (l) => { if (hay.includes(l)) return true; let q = sq.get(l); if (q === undefined) { q = squash(l); sq.set(l, q); } return q.length >= 10 && haySq.includes(q); };
   const out = [];
   const seen = new Set();
   // 줄이 몇 개 항목에 들어 있는지: 겹치는 줄(예: SFW/NSFW 두 로어북의 공통 줄)만으로는 어느 항목이 들어갔는지 알 수 없다
