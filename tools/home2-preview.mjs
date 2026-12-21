@@ -23,6 +23,7 @@ fs.writeFileSync(path.join(OUT, "index.html"), `<!DOCTYPE html>
 <script src="app.js"></script>
 <script>document.getElementById("vsel")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (!b) return; const v = b.dataset.v; window.__duskMemPage = v === "wiki4" ? "" : v; window.dispatchEvent(new Event("dusk:memvariant")); if (v === "wiki4") setTimeout(() => { const find = (r) => { const e = r.querySelector?.("#rb-mem-go-wiki"); if (e) return e; for (const x of r.querySelectorAll?.("*") ?? []) if (x.shadowRoot) { const f = find(x.shadowRoot); if (f) return f; } return null; }; find(document)?.click(); }, 350); for (const x of document.querySelectorAll("#vsel button")) { const on = x === b; x.style.background = on ? "#ff8a6b" : "#232328"; x.style.color = on ? "#111" : "#e8e8ea"; } });</script>
 <script>{
+  window.__duskMemHubDraft = !/[?&]old/.test(location.search);   // 12-21 기억 개요 새 UI 시안(주소 끝에 ?old면 원래 화면)
   const ui = { promptIntroDone: true, tourDone: true, tourVer: 99, onboardDone: true, onboardVer: 99, uiMode: "advanced", devMode: true, simpleNoticeDone: true };
   window.bootApp({ "rbm:seenVersion:v1": "9.9.9", "rbm:ui:v1": JSON.stringify(ui) }, { memory: true, story: true, onboard: true })
     .then(() => { document.getElementById("wait").remove(); window.__app.ctx.go(${JSON.stringify(START)}); })

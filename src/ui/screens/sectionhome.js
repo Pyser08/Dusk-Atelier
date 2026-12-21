@@ -7,6 +7,7 @@ import { TABS, SECTION_NAMES, tabHidden } from '../tabs.js';
 import { usageOf, recentOf } from '../../engine/memoryusage.js';
 import { dbRead } from '../../data/dbcache.js';
 import { drawWork } from './workhome.js';
+import { mountMemHub } from '../../ui2/screens/memhub/index.jsx';
 
 // 목록 줄의 한 줄 요약 (개수는 읽을 수 있을 때만 붙인다)
 var LINE = {
@@ -50,6 +51,8 @@ async function readCounts(ctx, section) {
 export async function renderSectionHome(ctx) {
   const section = TABS.find((t) => t.id === ctx.state.tab)?.section;
   const tabs = TABS.filter((t) => t.section === section && !t.id.endsWith('-home') && !tabHidden(t, ctx.prefs.ui) && (!t.dev || ctx.prefs.ui?.devMode));
+  // 12-21 기억 개요 새 UI 시안: 미리보기에서만(globalThis.__duskMemHubDraft). 사용자 OK가 나면 새 코어에서 늘 쓰게 바꾼다
+  if (section === 'memory' && globalThis.__duskMemHubDraft) return renderMemHub(ctx, tabs);
   const listHost = h('div', { class: 'rb-hub-body' });
   const host = h('div', { class: 'rb-section rb-scroll rb-hub', 'data-section': section ?? '' },
     h('div', { class: 'rb-section-head' },
@@ -81,6 +84,19 @@ export async function renderSectionHome(ctx) {
   draw({});
   const counts = await readCounts(ctx, section);
   if (ctx.state.tab === token && host.isConnected) draw(counts);
+}
+
+async function renderMemHub(ctx, tabs) {
+  const host = document.createElement('div');
+  ctx.main.replaceChildren(host);
+  const goAnalyze = () => { ctx.go('memory'); setTimeout(() => ctx.win?.querySelector?.('#rb-mem-analyze')?.scrollIntoView?.({ block: 'center' }), 600); };
+  const hhmm = (ms) => { const d = new Date(ms); return Number.isFinite(d.getTime()) ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : ''; };
+  const base = { m: null, tabs: tabs.map((t) => ({ id: t.id, label: t.label, desc: t.card })), counts: {}, go: (id) => ctx.go(id), analyze: goAnalyze,
+    otherChats: () => { if (ctx.state.mem) ctx.state.mem.page = 'bots'; ctx.go('memory'); }, hhmm };
+  const ui = mountMemHub(ctx, host, base);
+  const token = ctx.state.tab;
+  const counts = await readCounts(ctx, 'memory');
+  if (ctx.state.tab === token && host.isConnected) ui.update({ ...base, m: counts._mem ?? { cur: null }, counts: { memory: counts.memory, relmap: counts.relmap } });
 }
 
 // 2.2.0 기억 개요(6번 안): 상태 줄 → 기능 타일 2×2 → 최근 기록. 타일은 .rb-hubrow를 유지(바로가기·시험 호환).
