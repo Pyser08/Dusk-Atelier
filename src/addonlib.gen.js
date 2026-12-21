@@ -364,15 +364,16 @@ import * as m361 from "./ui/tour.js";
 import * as m362 from "./ui/undo.js";
 import * as m363 from "./ui/watch.js";
 import * as m364 from "./ui/whatsnew.js";
-import * as m365 from "./ui2/screens/relstars/demo.js";
-import * as m366 from "./ui2/settings/actions.js";
-import * as m367 from "./ui2/settings/ctxdefs.js";
-import * as m368 from "./ui2/settings/defs.js";
-import * as m369 from "./vendor/fflate-full.js";
-import * as m370 from "./vendor/fflate.js";
-import * as m371 from "./vendor/msgpackr.js";
-import * as m372 from "./vendor/noble.js";
-import * as m373 from "./vendor/re2js.js";
+import * as m365 from "./ui2/screens/memhub/when.js";
+import * as m366 from "./ui2/screens/relstars/demo.js";
+import * as m367 from "./ui2/settings/actions.js";
+import * as m368 from "./ui2/settings/ctxdefs.js";
+import * as m369 from "./ui2/settings/defs.js";
+import * as m370 from "./vendor/fflate-full.js";
+import * as m371 from "./vendor/fflate.js";
+import * as m372 from "./vendor/msgpackr.js";
+import * as m373 from "./vendor/noble.js";
+import * as m374 from "./vendor/re2js.js";
 export const LIB = {
   "src/data/addcharacter.js": m0,
   "src/data/addons.js": m1,
@@ -739,13 +740,14 @@ export const LIB = {
   "src/ui/undo.js": m362,
   "src/ui/watch.js": m363,
   "src/ui/whatsnew.js": m364,
-  "src/ui2/screens/relstars/demo.js": m365,
-  "src/ui2/settings/actions.js": m366,
-  "src/ui2/settings/ctxdefs.js": m367,
-  "src/ui2/settings/defs.js": m368,
-  "src/vendor/fflate-full.js": m369,
-  "src/vendor/fflate.js": m370,
-  "src/vendor/msgpackr.js": m371,
-  "src/vendor/noble.js": m372,
-  "src/vendor/re2js.js": m373
+  "src/ui2/screens/memhub/when.js": m365,
+  "src/ui2/screens/relstars/demo.js": m366,
+  "src/ui2/settings/actions.js": m367,
+  "src/ui2/settings/ctxdefs.js": m368,
+  "src/ui2/settings/defs.js": m369,
+  "src/vendor/fflate-full.js": m370,
+  "src/vendor/fflate.js": m371,
+  "src/vendor/msgpackr.js": m372,
+  "src/vendor/noble.js": m373,
+  "src/vendor/re2js.js": m374
 };

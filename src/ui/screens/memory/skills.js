@@ -24,14 +24,16 @@ const pickFile = (ctx, accept, onFile) => { const inp = h("input", { type: "file
 export async function renderMemorySkills(ctx, host, { redraw, standalone = false, openAi = null }) {
   const S = ctx.skills, m = mem(ctx), st = m.skills ??= { open: "", file: "" };
   const back = standalone ? undefined : { onClick: () => { m.page = "home"; redraw(); }, label: "기억으로" };
-  if (!S) return replace(host, pageHead("코코아", { back }), emptyState({ icon: "info", title: "스킬 기능이 아직 준비되지 않았어요", text: "플러그인을 다시 불러와 주세요." }));
+  // 12-21 코코아 탭(따로 연 화면)은 새 머리(이럴 때·사용법). 장기 기억 안에서 연 코코아는 뒤로 단추가 있는 원래 머리
+  const head = () => (standalone && ctx.ui2?.memIntro?.("cocoa")) || pageHead("코코아", { back });
+  if (!S) return replace(host, head(), emptyState({ icon: "info", title: "스킬 기능이 아직 준비되지 않았어요", text: "플러그인을 다시 불러와 주세요." }));
   const dt = (k) => h("div", { "data-tour": k }), topH = dt("sk-toggle"), stagesH = dt("sk-stages"), libH = dt("sk-lib"), cocoaH = dt("sk-cocoa"), webH = dt("sk-web"), callsH = dt("sk-calls");
   // 고급 묶음: 한 줄씩 접어 둔다(목업 2). 요약 줄은 그릴 때 채운다.
   const grp = (id, title, body) => { const sub = h("small"); const d = h("details", { class: "rb-card bordered rb-mem-grp", dataset: { g: id } }, h("summary", null, h("span", { class: "t" }, h("b", null, title), sub), h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 16))), h("div", { class: "rb-mem-foldbody" }, body)); d.sub = sub; return d; };
   const gCocoa = grp("cocoa", "코코아전트에서 옮겨오기", cocoaH), gWeb = grp("web", "웹 도구 (검색·페이지 읽기)", webH), gCalls = grp("calls", "최근 호출 기록", callsH);
   gCocoa.sub.textContent = "같은 기기에 남은 스킬·설정을 읽어 와요";
   const adv = ctx.prefs.advanced ? h("section", { class: "rb-mem-folds", "aria-label": "고급" }, h("h3", { class: "rb-h3" }, "고급"), gCocoa, ctx.web ? gWeb : null, gCalls) : advFold(ctx, "memory", true);
-  replace(host, h("div", { class: "rb-mem2-grid has-adv rb-sk3" }, h("div", { class: "rb-mem2-main" }, pageHead("코코아", { back }), topH, libH), h("div", { class: "rb-mem2-side" }, adv)));
+  replace(host, h("div", { class: "rb-mem2-grid has-adv rb-sk3" }, h("div", { class: "rb-mem2-main" }, head(), topH, libH), h("div", { class: "rb-mem2-side" }, adv)));
   const run = (p) => p.catch(fail(ctx));
 
   const usedIds = (cfg) => new Set(SKILL_STAGES.flatMap((g) => cfg.stages[g].map((r) => r.id)));

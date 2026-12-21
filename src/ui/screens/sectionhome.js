@@ -52,7 +52,7 @@ export async function renderSectionHome(ctx) {
   const section = TABS.find((t) => t.id === ctx.state.tab)?.section;
   const tabs = TABS.filter((t) => t.section === section && !t.id.endsWith('-home') && !tabHidden(t, ctx.prefs.ui) && (!t.dev || ctx.prefs.ui?.devMode));
   // 12-21 기억 개요 새 UI 시안: 미리보기에서만(globalThis.__duskMemHubDraft). 사용자 OK가 나면 새 코어에서 늘 쓰게 바꾼다
-  if (section === 'memory' && globalThis.__duskMemHubDraft) return renderMemHub(ctx, tabs);
+  if (section === 'memory' && globalThis.__duskMemHubDraft !== false) return renderMemHub(ctx, tabs);   // 12-21 4안 승인: 새 기억 개요가 기본(미리보기 ?old만 원래 화면)
   const listHost = h('div', { class: 'rb-hub-body' });
   const host = h('div', { class: 'rb-section rb-scroll rb-hub', 'data-section': section ?? '' },
     h('div', { class: 'rb-section-head' },

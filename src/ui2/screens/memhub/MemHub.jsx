@@ -4,13 +4,12 @@
 //   왼쪽 '이 채팅' 한 장(이름·숫자 두 개·최근 기록 줄기·지난 대화 분석) | 오른쪽 '기억 기능'(장기 기억 큰 칸 + 나머지 넷을 한 묶음 목록). 폰은 위아래로.
 import { Brain, ChevronRight, Network, Split, SlidersHorizontal, Sparkles, LayoutGrid, History, ArrowUpRight, Power, MessageCircle, BookOpen, Check } from "lucide-react";
 import { Badge, Button, Card, NumberTicker, Skeleton, cn } from "../../../../ui-kit/index.js";
+import { WHEN } from "./when.js";
 
 const ICON = { memory: Brain, relmap: Network, branches: Split, cocoa: SlidersHorizontal, cards: Sparkles };
 // 칸마다 무엇을 하는 곳인지 한 줄(원래 MDESC 그대로) + 개수 칩이 무엇을 센 것인지
 const DESC = { memory: "응답마다 인물별 기억을 쌓고 필요할 때 꺼내요.", relmap: "인물 사이 거리·관계를 한눈에 봐요.", branches: "분기한 채팅을 나무로 보고 호감을 비교해요.", cocoa: "AI에게 줄 추가 지침(스킬)을 켜고, 코코아전트 스킬을 그대로 가져와요.", cards: "기억을 카드로 만들어 새 봇으로 이어 가요." };
 
-// 처음 보는 사람용: 칸마다 '이럴 때 열어요' 한 줄(원래 도움말·둘러보기 글에서 뽑음)
-const WHEN = { memory: "봇이 예전 일을 잊을 때, 인물·세계 정보를 보거나 고칠 때", relmap: "등장인물이 많아 누가 누구와 가까운지 헷갈릴 때", branches: "채팅을 분기해 여러 갈래로 진행했을 때 · AI를 부르지 않아요", cocoa: "AI 응답의 방향을 지침으로 잡고 싶을 때 · 별도 AI 호출 없음", cards: "마음에 드는 인물·이야기를 새 봇으로 이어 가고 싶을 때 · 장기 기억이 필요해요" };
 
 // 처음이라면: 세 걸음. 이 채팅에서 이미 된 걸음은 체크로 보여 준다
 function Steps({ m, go, col }) {
