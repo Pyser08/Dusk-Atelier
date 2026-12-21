@@ -430,7 +430,7 @@ button.rb-srow{width:100%;background:none;border-top:0;border-left:0;border-righ
 .rb-modal{position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--rb-backdrop);animation:rb-fade .2s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1))}
 .rb-dialog{width:100%;max-width:440px;border-radius:var(--rb-r4);background:var(--rb-win);border:var(--rb-bw,1px) solid var(--rb-line3);box-shadow:var(--rb-shadow);padding:24px;display:flex;flex-direction:column;gap:14px;animation:rb-in .26s var(--rb-ease,cubic-bezier(.22,1.12,.36,1))}
 .rb-dialog .btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-.rb-dialog>*{flex-shrink:0}.rb-modal>.rb-dialog{max-height:100%;overflow-y:auto;overscroll-behavior:contain}   /* 신고 #108: 창이 낮아지면 입력칸이 0으로 줄지 않고 창이 스크롤 */
+.rb-dialog>*{flex-shrink:0}.rb-modal>.rb-dialog,.rb-modal>.rb-card-dialog,.rb-modal>.rb-seed-dlg{max-height:100%!important;overflow-y:auto;overscroll-behavior:contain}   /* 신고 #108: 창이 낮아지면 입력칸이 0으로 줄지 않고 창이 스크롤 · 신고 #309: 창 안 인라인 max-height:90vh(화면 기준)가 Dusk 창보다 커서 아래가 잘렸다 → 늘 Dusk 창 높이 안으로 */
 .rb-menu{position:absolute;z-index:60;min-width:210px;padding:6px;border-radius:var(--rb-r3);background:var(--rb-surf);border:var(--rb-bw,1px) solid var(--rb-line3);box-shadow:var(--rb-shadow-sm);display:flex;flex-direction:column;animation:rb-pop .24s var(--rb-ease,cubic-bezier(.22,1.12,.36,1));transform-origin:top right}
 .rb-menu button{height:var(--rb-ctl);display:flex;align-items:center;gap:10px;padding:0 12px;border:0;border-radius:var(--rb-r1);background:transparent;color:var(--rb-text);font-size:13px;cursor:pointer;text-align:left}
 .rb-menu button:focus-visible{background:var(--rb-hover);outline:none}
