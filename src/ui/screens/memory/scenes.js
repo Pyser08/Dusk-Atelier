@@ -6,6 +6,7 @@ import { GRADES } from "../../../engine/memorygrade.js";
 import { newChatFrom } from "./people.js";
 import { editSceneWhen } from "./ledger.js";
 import { wikiNote } from "../../../engine/personview.js";
+import { shownWhen } from "../../../engine/storydate.js";
 
 export async function renderScenes(env, host) {
   const m = mem(env.ctx), { folder, caps } = env;
@@ -23,7 +24,7 @@ export async function renderScenes(env, host) {
   const cards = ordered.map((s) => {
     const rs = recsOf(s), top = rs.reduce((b, r) => GRADES.indexOf(r.g) > GRADES.indexOf(b) ? r.g : b, "");
     const card = h("article", { class: ["rb-card", "rb-mem-scene", m.focusScene === s.id && "is-focus"], id: "scene-" + s.id },
-      h("div", { class: "rb-mem-shead" }, h("b", null, `${s.at != null ? at(s.at) : "—"}${s.place ? " · " + s.place : ""}`), s.when ? h("span", { class: "rb-muted" }, ` ${s.when}`) : null, s.id === latest ? badge("현재 상황", "acc") : null, s.wiki ? badge("위키", "mute") : null, h("span", { style: "flex:1" }), rs.length ? h("span", { class: "rb-muted" }, `기록 ${rs.length} `, gradeBadge(top)) : null),
+      h("div", { class: "rb-mem-shead" }, h("b", null, `${s.at != null ? at(s.at) : "—"}${s.place ? " · " + s.place : ""}`), s.when ? h("span", { class: "rb-muted" }, ` ${shownWhen(s.when)}`) : null, s.id === latest ? badge("현재 상황", "acc") : null, s.wiki ? badge("위키", "mute") : null, h("span", { style: "flex:1" }), rs.length ? h("span", { class: "rb-muted" }, `기록 ${rs.length} `, gradeBadge(top)) : null),
       h("p", null, s.sum), (s.facts ?? []).length ? h("ul", { class: "rb-mem-facts" }, s.facts.slice(0, 3).map((f) => h("li", null, f))) : null,
       s.id === latest ? h("ul", { class: "rb-mem-facts rb-mem-wikinow" }, (s.who ?? []).map((n) => [n, wikiNote(folder.wiki, n, "core.current_state", 90)]).filter(([, t]) => t).map(([n, t]) => h("li", null, h("b", null, `${n} `), t))) : null,
       (s.who ?? []).length ? h("div", { class: "rb-mem-who" }, s.who.map((n) => h("button", { type: "button", class: "rb-mem-link", onClick: () => goPerson(n), "aria-label": `${n} 폴더 열기` }, avatar(n), n))) : null,

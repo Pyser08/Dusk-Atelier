@@ -16,6 +16,7 @@ import { ZONES } from "../../../engine/weather.js";
 import { GRADES } from "../../../engine/memorygrade.js";
 import { wikiNote } from "../../../engine/personview.js";
 import { openItems, timelineOf } from "../../../engine/memoryplus.js";
+import { shownWhen } from "../../../engine/storydate.js";
 import { CLOSE_HOW } from "../../../engine/memorylines.js";
 import { LINK_KINDS } from "../../../engine/wikilinks.js";
 import { plusOf } from "../../../engine/storyplus.js";
@@ -109,7 +110,7 @@ function sceneModel(env) {
   const latest = scenes.at(-1)?.id;
   const list = scenes.map((s) => {
     const rs = bySit.get(s.id) ?? [], top = rs.reduce((b, r) => GRADES.indexOf(r.g) > GRADES.indexOf(b) ? r.g : b, "");
-    return { id: s.id, at: s.at ?? null, place: s.place ?? "", when: s.when ?? "", sum: s.sum ?? "", facts: (s.facts ?? []).slice(0, 3), wiki: !!s.wiki, recs: rs.length, top,
+    return { id: s.id, at: s.at ?? null, place: s.place ?? "", when: shownWhen(s.when ?? ""), sum: s.sum ?? "", facts: (s.facts ?? []).slice(0, 3), wiki: !!s.wiki, recs: rs.length, top,
       who: (s.who ?? []).map(shownName),
       now: s.id === latest ? (s.who ?? []).map((n) => [shownName(n), safe(() => wikiNote(folder.wiki, n, "core.current_state", 90), "")]).filter(([, t]) => t) : null,
       editWhen: local ? () => editSceneWhen(env, s.id, s.when) : null,
