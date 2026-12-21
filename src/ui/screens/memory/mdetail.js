@@ -89,7 +89,7 @@ export async function renderMemoryDetail(ctx, host, { redraw }) {
     const ak = model.area, y = m.wikiScroll?.[ak] ?? 0;
     kit.onscroll = () => { (m.wikiScroll ??= {})[ak] = kit.scrollTop; };
     if (y > 0) for (const t of [30, 120, 400]) setTimeout(() => { if (kit.isConnected && kit.scrollTop < y - 4) kit.scrollTop = y; }, t);
-    for (const old of kit.querySelectorAll(':scope > [slot="dk-botset"], :scope > [slot="dk-people"]')) old.remove();
+    for (const old of kit.querySelectorAll(':scope > [slot="dk-botset"], :scope > [slot="dk-people"], :scope > [data-wk-sec]')) old.remove();
     if (bs) kit.append(bs);
     // 인물 구역: 새 화면 틀(구역 탭·머리) 안에 원래 인물 위키를 그대로 비춘다(옛 CSS가 닿게 host 자식 + slot). 탭마다 새 화면으로 옮겨 가는 중
     if (m.tab === "people") {
@@ -98,7 +98,10 @@ export async function renderMemoryDetail(ctx, host, { redraw }) {
       if (ctx.ui2.wikiPeople) {
         let pw = null, ph = null;
         const push = () => kit.isConnected !== false && ctx.ui2.memoryWiki(kit, { ...model, pw, ph });
-        env.wikiNative = { people: (x) => { pw = x; push(); }, person: (x) => { ph = x; push(); } };
+        env.wikiNative = { people: (x) => { pw = x; push(); }, person: (x) => {
+          // 시안 5 배치: 탭 안 칸(구역)마다 kit 바로 아래 slot="wk-n"으로 붙인다(옛 CSS가 닿게 data-dk-skin·rb-wk2를 감싼 채)
+          if (x.secEls) { for (const o of kit.querySelectorAll(":scope > [data-wk-sec]")) o.remove(); kit.append(...x.secEls); }
+          const { secEls, ...rest } = x; ph = rest; push(); } };
       }
       kit.append(pbox); try { await DRAW.people(env, pbox); } catch (e) { fail(ctx)(e); }
     }

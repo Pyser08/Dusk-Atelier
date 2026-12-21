@@ -1844,6 +1844,67 @@ function PersonCover5({ H }) {
       </div>
     </Card>);
 }
+
+// ── 12-21 인물 위키 탭 안(실제 값): 시안 5 배치. 칸(구역)은 원래 인물 위키 칸 그대로(slot) → 고치기·추가·지우기 동작이 같다.
+//   탭마다 묶음 제목·두 칸 나란히·순서를 시안 5대로, 오른쪽(폰은 단추) '이 탭에서' 목차.
+//   L5: 탭별 줄 목록. 줄 = { g: 묶음 제목, sub } | [제목 조각들] (한 줄에 나란히) . 맞는 칸이 없으면 건너뛰고, 어디에도 안 맞은 칸은 끝에 한 칸씩.
+const L5 = {
+  base: [["신상", "기본 성격"], ["나"], ["성향"], ["수치", "상태이상"], ["옷차림"], ["종족"]],
+  mind: [["감정"], ["사람다움"]],
+  rel: [{ g: "둘의 마음", sub: "서로 얼마나 가깝고, 무엇을 느끼는지" }, ["↔"], ["나에게 느끼는 감정", "에게 느끼는 감정"], ["호감 사다리"], ["나 앞에서의 성격"],
+    { g: "숨은 속마음", sub: "겉으로 안 드러나는 마음과 그 흔적" }, ["모순"], ["나한테만", "착각"], ["상황과의 모순"], ["처음들", "하지 못한 말", "몸의 신호"],
+    { g: "둘의 기록", sub: "이야기에 드러나며 채워지는 것들" }, ["관계", "애인"], ["관계 연표", "호칭"], ["수치", "둘만의 추억"], ["마음 흐름"]],
+  goal: [],
+  mem: [["기억에 남은 순간"], ["비어 있는", "일기"], ["문서"], ["이야기"]],
+  nsfw: [{ g: "지금", sub: "몸과 마음의 지금 상태" }, ["지금 상태", "몸 상태"], ["월경"], { g: "취향", sub: "좋아하는 것과 싫어하는 것" }, ["성인 프로필"], ["잠자리에서", "성적 욕망"], ["선호·금기"],
+    { g: "몸", sub: "몸에 남은 것과 느끼는 곳" }, ["성감대"], ["몸 흔적", "궁합"], ["장면"]],
+};
+const T5ICON = { 신상: IdCard, "기본 성격": UserRound, 성향: SlidersHorizontal, 수치: Gauge, 상태이상: Thermometer, 옷차림: Shirt, 종족: Dna, 감정: Heart, 사람다움: Puzzle, 관계: Link2, "호감 사다리": TrendingUp,
+  "나 앞에서의 성격": Drama, 모순: Split, 나한테만: Sparkle, 착각: Glasses, "상황과의 모순": CloudRain, 처음들: Flag, "하지 못한 말": MessageCircleMore, "몸의 신호": Ear, 애인: Heart, "관계 연표": TrendingUp, 호칭: Quote,
+  "둘만의 추억": Camera, "마음 흐름": Waves, "기억에 남은 순간": Star, 일기: Notebook, 문서: FileText, 이야기: BookOpen, "지금 상태": CloudSun, "몸 상태": Activity, 월경: Moon, "성인 프로필": Flame, 잠자리에서: BedDouble,
+  "성적 욕망": Zap, "선호·금기": Tags, 성감대: Fingerprint, "몸 흔적": Bandage, 궁합: HeartHandshake, 장면: Clock, "비어 있는": CircleHelp, "↔": Users };
+const icon5 = (t) => { const k = Object.keys(T5ICON).find((x) => t.includes(x)); return k ? T5ICON[k] : Info; };
+function layout5(tab, secs) {
+  const used = new Set(), rows = [];
+  const take = (frag) => { const i = secs.findIndex((s, k) => !used.has(k) && s.title.includes(frag)); if (i < 0) return null; used.add(i); return i; };
+  for (const r of L5[tab] ?? []) {
+    if (!Array.isArray(r)) { rows.push({ g: r.g, sub: r.sub }); continue; }
+    const xs = r.map(take).filter((x) => x != null); if (xs.length) rows.push({ xs });
+  }
+  secs.forEach((s, k) => { if (!used.has(k)) rows.push({ xs: [k] }); });
+  // 내용 없는 묶음 제목은 뺀다
+  return rows.filter((r, i) => !r.g || rows.slice(i + 1).find((x) => x.g || x.xs)?.xs);
+}
+function TabBody5({ H }) {
+  const secs = H.secs ?? [], rows = layout5(H.tab, secs);
+  const [act, setAct] = useState(0), [toc, setToc] = useState(false);
+  const boxRef = useRef(null);
+  useEffect(() => {   // 지금 보이는 칸에 목차 불(slot에 붙은 원래 칸을 본다)
+    const root = boxRef.current; if (!root || typeof IntersectionObserver !== "function") return;
+    const els = [...root.querySelectorAll("slot")].map((sl) => [Number(sl.dataset.i), sl.assignedElements()[0]]).filter(([, e]) => e);
+    const io = new IntersectionObserver((es) => { const v = es.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]; if (v) { const hit = els.find(([, e]) => e === v.target); if (hit) setAct(hit[0]); } }, { rootMargin: "-15% 0px -60% 0px" });
+    els.forEach(([, e]) => io.observe(e)); return () => io.disconnect();
+  }, [H.key, H.tab, secs.length]);
+  const go = (i) => { setToc(false); setAct(i); H.jump?.(i); };
+  const tocItems = secs.map((s, i) => { const Ic = icon5(s.title); return (
+    <button key={i} type="button" onClick={() => go(i)} aria-current={act === i ? "true" : undefined} className={cn("dk-press relative flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-left text-[13px] transition-colors [&_svg]:size-4", act === i ? "bg-raised font-semibold text-text" : "text-sub hover:text-text")}>
+      <i className={cn("absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-accent transition-opacity duration-300", act === i ? "opacity-100" : "opacity-0")} /><span className={act === i ? "text-accent" : "text-faint"}><Ic /></span><span className="min-w-0 truncate">{s.title || "기록"}</span></button>); });
+  let gi = 0;
+  return (
+    <div className={cn("grid items-start gap-5", secs.length > 2 && "@5xl:grid-cols-[minmax(0,1fr)_200px]")}>
+      <div ref={boxRef} className="flex min-w-0 flex-col gap-4">
+        {secs.length > 2 ? <div className="@5xl:hidden">
+          <button type="button" aria-expanded={toc} onClick={() => setToc(!toc)} className="dk-press flex min-h-10 w-full items-center gap-2 rounded-2xl bg-raised px-3.5 text-sm text-sub ring-1 ring-inset ring-line"><List className="size-4" /><span className="min-w-0 flex-1 truncate text-left">이 탭에서 · <b className="text-text">{secs[act]?.title || "기록"}</b></span><ChevronDown className={cn("size-4 transition-transform duration-300", toc && "rotate-180")} /></button>
+          {toc ? <nav aria-label="이 탭 목차" className="mt-2 grid grid-cols-2 gap-1 rounded-2xl bg-[var(--d-surface)] p-1.5 shadow-card ring-1 ring-inset ring-line animate-[dk-rise_220ms_var(--ease-out)]">{tocItems}</nav> : null}</div> : null}
+        {rows.map((r, k) => r.g ? <Group5 key={`g${k}`} i={gi++} sub={r.sub}>{r.g}</Group5> : (
+          <div key={k} className={cn("grid min-w-0 items-start gap-4 animate-[dk-rise_420ms_var(--ease-out)_both]", r.xs.length === 2 && "@3xl:grid-cols-2", r.xs.length >= 3 && "@3xl:grid-cols-3")} style={{ animationDelay: `${Math.min(k, 8) * 60}ms` }}>
+            {r.xs.map((i) => <div key={i} className="min-w-0"><slot name={secs[i].slot} data-i={i} /></div>)}</div>))}
+      </div>
+      {secs.length > 2 ? <nav aria-label="탭 목차" className="sticky top-24 hidden max-h-[calc(100vh-8rem)] flex-col gap-0.5 overflow-y-auto rounded-2xl border border-line bg-[var(--d-surface)] p-2 shadow-card [scrollbar-width:none] animate-[dk-rise_420ms_var(--ease-out)_both] @5xl:flex" style={{ animationDelay: "240ms" }}>
+        <p className="px-2.5 pt-1 pb-1.5 text-[11px] font-semibold text-faint">이 탭에서</p>{tocItems}</nav> : null}
+    </div>);
+}
+
 function PeopleArea5({ W }) {
   const P = W.pw, H = W.ph;
   return (
@@ -1856,7 +1917,7 @@ function PeopleArea5({ W }) {
             <span className="flex items-center gap-1.5 text-sm font-semibold [&_svg]:size-4 @max-2xl:[&_svg]:hidden"><Ic />{t.label}</span><small className="text-[10px] font-medium opacity-80 @max-3xl:hidden">{t.sub}</small></button>; })}</div>
         {H.edit ? <div className="flex items-center gap-3 rounded-2xl bg-accent px-4 py-2 text-sm text-accent-ink shadow-card animate-[dk-rise_260ms_var(--ease-out)]"><SquarePen className="size-4 shrink-0" /><span className="min-w-0 flex-1 truncate">편집 중<span className="@max-xl:hidden"> · 카드마다 ‘기록 고치기’ 단추가 보여요</span></span><button type="button" onClick={H.setEdit} className="dk-press shrink-0 rounded-full bg-white/20 px-3 py-1 text-xs font-bold">끝내기</button></div> : null}
       </div> : null}
-      <div key={H ? `${H.key}-${H.tab}` : "x"} className="min-w-0 animate-[dk-rise_360ms_var(--ease-out)_both]"><slot name="dk-people" /></div>
+      <div key={H ? `${H.key}-${H.tab}` : "x"} className="min-w-0 animate-[dk-rise_360ms_var(--ease-out)_both]">{H?.secs ? <TabBody5 H={H} /> : <slot name="dk-people" />}</div>
     </div>);
 }
 

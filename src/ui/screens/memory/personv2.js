@@ -696,9 +696,27 @@ export function personTabs(env, parts) {
       const t = tab === "sum" || tab === "sum2" ? "base" : tab;
       heroB();   // 고르기 동작(퍼스널 컬러·초상)을 heroActs에 채운다(그린 DOM은 쓰지 않음)
       root.setAttribute("data-tab", "one"); root.setAttribute("data-lay", lay || "now"); root.setAttribute("data-native", "");
-      replace(root, h("div", { class: "rb-wk2-ibox rb-pb one" }, h("div", { class: "rb-wk2-imain" }, tabBody(t))));
-      decorateBoxes(root); queueMicrotask?.(() => decorateBoxes(root));
-      nat(heroModel(t));
+      const body = tabBody(t);
+      replace(root, h("div", { class: "rb-wk2-ibox rb-pb one" }, h("div", { class: "rb-wk2-imain" }, body)));
+      decorateBoxes(root);
+      // 시안 5 배치: 칸(구역)마다 떼어 새 화면 slot으로 넘긴다. 칸 DOM은 그대로라 고치기·추가·지우기 동작이 같다.
+      //   편집 모드 '기록 고치기' 단추(MutationObserver)가 먼저 붙도록 한 박자 뒤에 뗀다
+      const tok = (paint.tok = (paint.tok ?? 0) + 1);
+      queueMicrotask(() => { if (tok !== paint.tok) return;
+        decorateBoxes(root);
+        const secs = [...root.querySelectorAll(".rb-sub-sec")];
+        const parts2 = secs.length ? secs.map((sec, i) => ({ sid: sec.dataset.sid ?? String(i), kids: [...sec.children].filter((c) => !c.classList.contains("rb-sub-h")), head: sec.querySelector(":scope > .rb-sub-h")?.textContent ?? "" }))
+          : [{ sid: "all", kids: [...(root.querySelector(".rb-wk2-imain")?.children ?? [])], head: "" }];
+        const out = parts2.filter((x) => x.kids.length).map((x, i) => {
+          const tb = x.kids.map((k) => k.querySelector?.(".rb-wk2-ch > b, .rb-life .rb-wk2-ch b") ?? (k.matches?.(".rb-wk2-card") ? k.querySelector("b") : null)).find(Boolean);
+          const raw = (tb ? [...tb.childNodes].filter((n) => !(n.nodeType === 1 && /sub|rb-pb-ic/.test(n.className))).map((n) => n.textContent).join("") : x.head).replace(/\s+/g, " ").trim();
+          const emoji = (/^\p{Extended_Pictographic}/u.exec(raw)?.[0]) ?? tb?.querySelector?.(".rb-pb-ic")?.textContent ?? "";
+          const title = raw.replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, "").trim() || x.head || "";
+          const wrap = h("div", { slot: `wk-${i}`, "data-wk-sec": "", "data-dk-skin": "2", class: "rb-wk-slot" }, h("div", { class: "rb-wk2", "data-native": "", "data-tab": "one" }, h("div", { class: "rb-wk2-imain" }, x.kids)));
+          return { slot: `wk-${i}`, sid: x.sid, title, emoji, el: wrap };
+        });
+        nat({ ...heroModel(t), secs: out.map(({ el, ...r }) => r), secEls: out.map((x) => x.el), jump: (i) => out[i]?.el.scrollIntoView({ block: "start", behavior: "smooth" }) });
+      });
       return;
     }
     root.setAttribute("data-tab", lay === "C" || lay === "B3" || lay === "B4" ? "one" : tab);

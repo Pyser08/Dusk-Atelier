@@ -512,4 +512,8 @@ export const WIKI_SKIN_CSS = `
 /* 12-21 새 위키 인물 구역(.rb-wk2[data-native]): 위에 새 탭 줄이 붙어 있으니 오른쪽 이동 막대·칸 이동 위치를 그만큼 내린다 */
 [data-dk-skin="2"] .rb-wk2[data-native] .rb-sub-nav.dock{top:76px}
 [data-dk-skin="2"] .rb-wk2[data-native] .rb-sub-sec,[data-dk-skin="2"] .rb-wk2[data-native] [data-sec]{scroll-margin-top:80px}
+/* 시안 5 배치: 칸마다 떼어 새 화면 slot에 붙인 상자 */
+.rb-wk-slot{display:block;min-width:0;scroll-margin-top:96px}
+.rb-wk-slot>.rb-wk2,.rb-wk-slot .rb-wk2-imain{display:flex;flex-direction:column;gap:12px;min-width:0}
+.rb-wk-slot .rb-wk2-card{margin:0}
 `;
