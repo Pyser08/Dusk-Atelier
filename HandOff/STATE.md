@@ -3004,3 +3004,11 @@ HypaPlus v1.0.9에서 쓸 만한 것만 우리 방식으로 새로 구현(코드
 - 사용자: 모바일 최적화는 나중에 한 번에 몰아서. 지금부터 PC 기준(폰은 망가지지만 않게).
 - 12-21 위키 남은 구역 시안: 상황 `SceneArea5`(지금 장면 큰 카드: 요약·사실 3·인물별 지금 상태·나온 사람 / 지난 장면 세로 줄·최근순/오래된순 / 새 채팅·새 봇은 ⋯, 날짜 넣기는 편집), 시간선 `TimeArea5`(지금 이야기 속 시각 + 날짜 기둥 줄), 뒤에서 `BehindArea5`(숫자 판 3·인물 거르기·갈래 범례·흐림+엿보기, 복선/들켰어요/지우기는 편집), 열린 항목 `OpenArea5`(약속·복선·의문 세 카드 + 해결된 항목 접기). 공통 `AreaCover5`·`Stats5`. 모두 예시 자료(S5·T5·B5·O5) — 진짜 연결 때 모델 값으로.
 - 사용자(12-21): 폰 '확인'은 매번, 세밀한 모바일 '최적화'만 나중에 몰아서.
+
+### 12-21 위키 새 화면을 실제로(1단계: 인물 말고 다섯 구역)
+- 다리: 코어 `ctx.ui2.memoryWiki(host, model)` (app.js · memhome/index.jsx `mountMemoryWiki`, 같은 host면 값만 바꿈). 애드온 `memory/wikimodel.js`가 기록에서 model(값 + 동작 함수)을 만든다 — 옛 worldtab·scenes·ledger·plusui와 같은 저장(editFolder)·확인창·무시 목록. editrows.js에 `rowActions`(고치기·지우기·추가·되돌리기만 꺼냄)를 두고 editRows가 그걸 씀.
+- mdetail.js: 새 코어 + 구역이 인물이 아니면 새 화면. 옛 구역 탭에서 다른 구역을 누르면 redraw. 저장하면 화면 전체를 다시 그리므로 편집 상태(m.wikiEdit)·세계 칸(m.worldSec)·스크롤(m.wikiScroll)을 m에 둔다. '이 봇의 세부 설정'은 옛 DOM을 host 자식(slot="dk-botset")으로 붙여 Shadow DOM 안 <slot>으로 비춘다(옛 CSS 그대로).
+- React(MemHome.jsx): 구역 컴포넌트는 모델 모양 하나로 받음. 미리보기는 SAMPLE5(같은 모양, 가짜 동작). 동작 함수가 없으면(BardWiki) 단추 안 그림.
+- 미리보기 확인: 장소 추가·이름 고치기·생일 추가·열린 항목 추가·해결·날짜 넣기·시간선→상황 보기·여기서 새 채팅 창 — 모두 동작, 칸·편집 유지.
+- 옛 worldtab.js(renderWorld)는 옛 UI용으로 그대로 둠 → 새 UI만 남길 때 정리(값·동작이 wikimodel.js와 겹침).
+- 배포 때: 장기 기억 애드온 minCore를 이번 코어로 올려야 함(ctx.ui2.memoryWiki·bodyshape). 없으면 옛 위키로 그려짐(기능 감지).

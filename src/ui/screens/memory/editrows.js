@@ -39,12 +39,9 @@ export function editForm(win, title, fields, cur = {}) {
 
 // opt: { kind, id(되돌리기 구분), title(창 제목), rows:[{x, i}](보일 항목과 전체 목록 위치), get(f)→배열, set(f, 배열),
 //        fields, row(x)→자식들, make?(vals, f)→새 항목(없으면 추가 버튼 없음), ttl?(무시 턴, 0=계속), addLabel?, base?(무시 키에 붙일 값), cls?(행 class) }
-export function editRows(env, opt) {
-  const local = env.backend?.id === "local", m = mem(env.ctx), undo = (m.erUndo ??= {});
-  const li = (x, i) => h("li", { class: ["rb-er-row", opt.cls] }, ...[].concat(opt.row(x)),
-    local ? h("span", { class: "rb-er-acts" },
-      h("button", { type: "button", class: "rb-bzb", title: "고치기", "aria-label": "고치기", onClick: () => edit(x, i) }, "✎"),
-      h("button", { type: "button", class: "rb-bzb", title: "지우기", "aria-label": "지우기", onClick: () => del(x, i) }, "✕")) : null);
+// 12-21 새 위키(ctx.ui2.memoryWiki)도 같은 고치기·지우기·추가·되돌리기를 쓴다: 동작만 따로 꺼낸 것
+export function rowActions(env, opt) {
+  const m = mem(env.ctx), undo = (m.erUndo ??= {});
   const remember = (f, key = null) => { undo[opt.id] = { prev: JSON.stringify(opt.get(f) ?? []), key }; };
   const edit = async (x, i) => {
     const v = await editForm(env.ctx.win, `${opt.title} 고치기`, opt.fields, x); if (!v) return;
@@ -61,9 +58,19 @@ export function editRows(env, opt) {
     store(env, (f) => { remember(f); const item = opt.make(v, f); dropIgnore(f, ignoreKeyOf({ ...(opt.base ?? {}), ...item, kind: opt.kind })); opt.set(f, addTo(opt.get(f) ?? [], item)); });
   };
   const back = () => store(env, (f) => { const u = undo[opt.id]; if (!u) return; opt.set(f, JSON.parse(u.prev)); if (u.key) dropIgnore(f, u.key); delete undo[opt.id]; });
-  const foot = local && (opt.make || undo[opt.id]) ? h("div", { class: "rb-mem-rowact rb-er-foot" },
-    opt.make ? btn(opt.addLabel ?? "+ 추가", { size: "sm", onClick: () => add().catch(fail(env.ctx)) }) : null,
-    undo[opt.id] ? btn("↶ 되돌리기", { size: "sm", title: "마지막으로 고치거나 지운 것을 되돌려요", onClick: back }) : null) : null;
+  return { edit, del, add: opt.make ? add : null, back, canUndo: !!undo[opt.id] };
+}
+
+export function editRows(env, opt) {
+  const local = env.backend?.id === "local";
+  const { edit, del, add, back, canUndo } = rowActions(env, opt);
+  const li = (x, i) => h("li", { class: ["rb-er-row", opt.cls] }, ...[].concat(opt.row(x)),
+    local ? h("span", { class: "rb-er-acts" },
+      h("button", { type: "button", class: "rb-bzb", title: "고치기", "aria-label": "고치기", onClick: () => edit(x, i) }, "✎"),
+      h("button", { type: "button", class: "rb-bzb", title: "지우기", "aria-label": "지우기", onClick: () => del(x, i) }, "✕")) : null);
+  const foot = local && (add || canUndo) ? h("div", { class: "rb-mem-rowact rb-er-foot" },
+    add ? btn(opt.addLabel ?? "+ 추가", { size: "sm", onClick: () => add().catch(fail(env.ctx)) }) : null,
+    canUndo ? btn("↶ 되돌리기", { size: "sm", title: "마지막으로 고치거나 지운 것을 되돌려요", onClick: back }) : null) : null;
   return { rows: opt.rows.map(({ x, i }) => li(x, i)), foot };
 }
 
