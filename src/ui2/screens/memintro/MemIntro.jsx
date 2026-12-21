@@ -2,14 +2,14 @@
 // 기억 창(인물 관계도·갈래 보기·코코아·기억 카드) 머리(12-21): 메인 홈 결로 제목 + 이 채팅 + '이럴 때 열어요' + '처음이라면 이렇게 써요'(원래 tabs.js 도움말 그대로).
 //   처음 보는 사람이 화면을 열자마자 무엇을 하는 곳이고 어떻게 쓰는지 알게. 사용법은 접어 둘 수 있고 접은 상태는 기기에 기억한다.
 import { useState } from "react";
-import { Brain, Network, Split, SlidersHorizontal, Sparkles, LayoutGrid, ChevronDown, Lightbulb } from "lucide-react";
+import { Brain, Network, Split, SlidersHorizontal, Sparkles, LayoutGrid, ChevronDown, ChevronLeft, Lightbulb, MessagesSquare, UserRound, BookUser, Flame } from "lucide-react";
 import { cn } from "../../../../ui-kit/index.js";
 
-const ICON = { memory: Brain, relmap: Network, branches: Split, cocoa: SlidersHorizontal, cards: Sparkles };
+const ICON = { memory: Brain, relmap: Network, branches: Split, cocoa: SlidersHorizontal, cards: Sparkles, bots: MessagesSquare, me: UserRound, pot: BookUser, erosync: Flame };
 const KEY = (id) => `dusk:intro-fold:${id}`;
 const readOpen = (id) => { try { return globalThis.localStorage?.getItem(KEY(id)) !== "0"; } catch { return true; } };
 
-// d: { id, label, sub, when, help: [] }
+// d: { id, label, sub, when, help: [], back?: { label, run } }
 export function MemIntro({ d }) {
   const I = ICON[d.id] ?? LayoutGrid, help = d.help ?? [];
   const [open, setOpen] = useState(() => readOpen(d.id));
@@ -17,6 +17,7 @@ export function MemIntro({ d }) {
   return (
     <header className="@container relative isolate flex flex-col gap-3 px-1 pt-1 pb-3" data-enter="">
       <span className="dk-aura" aria-hidden="true" />
+      {d.back ? <button type="button" onClick={d.back.run} className="dk-press -mb-1 flex min-h-8 w-fit items-center gap-0.5 text-sm text-sub hover:text-accent"><ChevronLeft className="size-4" />{d.back.label ?? "뒤로"}</button> : null}
       <div className="flex flex-wrap items-center gap-3">
         <span className="dk-ico grid size-12 shrink-0 place-items-center rounded-xl bg-[var(--d-surface)] text-accent shadow-card ring-1 ring-inset ring-accent/25 [&_svg]:size-6"><I /></span>
         <div className="min-w-0 flex-1">

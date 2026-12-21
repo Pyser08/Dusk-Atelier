@@ -3017,3 +3017,5 @@ HypaPlus v1.0.9에서 쓸 만한 것만 우리 방식으로 새로 구현(코드
 - 12-21 기억 개요(홈 › 기억) 시안 3안: src/ui2/screens/memhub, sectionhome.js renderMemHub(__duskMemHubDraft 미리보기 전용). 사용자 기준 "처음 보는 사람이 보기 쉽게가 주 목적" → 앞으로 모든 화면에 같은 기준(무슨 화면인지·언제 쓰는지·숫자 뜻·어디서 시작). 승인 뒤 게이트 풀고 실제 연결.
 - 12-21 기억 개요 4안 실제 연결(sectionhome.js renderMemHub가 기본, 미리보기 ?old만 원래 drawMemory). e2e run-hubs.mjs 모바일 기억 개요 확인을 새 화면 기준으로 바꿈(여기서 못 돌림).
 - 12-21 인물 관계도·갈래 보기·코코아(따로 연 탭)·기억 카드: 머리를 ctx.ui2.memIntro(id,{sub})로(제목·이 채팅·이럴 때 열어요·처음이라면 이렇게 써요=tabs.js help, 접기는 localStorage dusk:intro-fold:id). 옛 코어면 pageHead 그대로. memthemecss.js 끝에 메인 홈 결 덮어쓰기(색 막대 없앰·흰 카드 24px·강조색 하나). 배포 때 memory·cards 애드온 minCore를 이 코어로 올릴지 확인(없어도 옛 머리로 돌아감).
+- 12-21 인물 위키 새 화면: mdetail이 env.wikiNative(people/person) 연결(ctx.ui2.wikiPeople 있을 때만) → wikiview가 고르기 줄 값, personv2 heroModel이 표지 값을 넘김. 탭 안은 원래 tabBody(+data-dk-skin=2 겉모양). 표지 단추는 원래 header 단추를 눌러 주는 방식(같은 창·같은 저장). 탭별로 완전히 새로 그리는 건 남은 일(시안 5 칸 모양).
+- 12-21 남은 기억 화면 4곳(봇별 기억·나에 대한 기억·인물 위키 설정·NSFW 설정) 머리를 ctx.ui2.memIntro(id,{label,sub,when,help,back})로, memthemecss 끝에 카드·창(.rb-dialog 둥글기 24px·제목) 덮어쓰기. '채팅 옮기기' → '채팅 이사' 전부 통일(아카 옛 글 제외).

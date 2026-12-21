@@ -34,7 +34,10 @@ export async function renderMemoryBots(ctx, host, { redraw }) {
     }) : h("div", { class: "rb-empty" }, "검색 결과가 없어요."));
   };
   replace(host,
-    h("div", { class: "rb-mem2-head" }, btn("‹ 장기 기억", { size: "sm", onClick: () => { m.page = "home"; redraw(); } }), h("h2", { class: "rb-h2" }, "봇별 기억"), h("span", { class: "rb-muted" }, "봇마다 기억을 켜고 끄고, 눌러서 기록을 봐요.")),
+    ctx.ui2?.memIntro?.("bots", { label: "봇별 기억", sub: "봇마다 기억을 켜고 끄고, 눌러서 기록을 봐요.", back: { label: "장기 기억", run: () => { m.page = "home"; redraw(); } },   // 12-21 새 머리(이럴 때·사용법)
+      when: "다른 봇이나 다른 채팅에 쌓인 기억을 보고 싶을 때 · 봇마다 기억을 켜고 끌 때",
+      help: ["봇을 누르면 그 봇의 기록 보기(위키)로 가요.", "오른쪽 스위치로 봇마다 기억을 켜고 꺼요.", "봇이 많으면 위 검색 칸에 이름을 적어 찾아요."] })
+      ?? h("div", { class: "rb-mem2-head" }, btn("‹ 장기 기억", { size: "sm", onClick: () => { m.page = "home"; redraw(); } }), h("h2", { class: "rb-h2" }, "봇별 기억"), h("span", { class: "rb-muted" }, "봇마다 기억을 켜고 끄고, 눌러서 기록을 봐요.")),
     h("label", { class: "rb-search" }, icon("search", 16), h("input", { "data-ime": "live", type: "search", placeholder: "봇 검색", value: m.search, "aria-label": "봇 검색", onInput: (e) => paint(e.target.value) })), summary, list,
     h("p", { class: "rb-muted", style: "font-size:12.5px;margin:0" }, "봇을 누르면 그 봇의 기록 보기로 가요. 스위치는 봇마다 기억을 켜고 꺼요."));
   paintSum();

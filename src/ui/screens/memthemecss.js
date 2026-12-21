@@ -45,4 +45,17 @@ export var MEMTHEME_CSS = `
 .rb-cards2>*,.rb-cards2>.rb-mem-wrap{flex-shrink:0}
 .rb-cards2>.rb-mem-wrap{flex:1 0 auto}
 .rb-br[data-page]{padding:4px 22px 24px}
+/* 12-21 남은 기억 화면(봇별 기억·나에 대한 기억·인물 위키 설정·NSFW 설정): 새 머리 + 색 막대 없앤 흰 카드, 강조색 하나 */
+:is(.rb-pot-page,.rb-ero-page,.rb-me){--k:var(--rb-acc)}
+:is(.rb-pot-page,.rb-ero-page)>.rb-card::before,:is(.rb-pot-page,.rb-ero-page)>div>.rb-card::before,#rb-erosync-adult>.rb-card::before{display:none}
+:is(.rb-pot-page,.rb-ero-page,.rb-me) .rb-card{border-radius:24px;background:var(--rb-surf);border:1px solid var(--rb-line2);box-shadow:var(--rb-shadow-card)}
+:is(.rb-pot-page,.rb-ero-page,.rb-me) .rb-card .rb-card{box-shadow:none}
+:is(.rb-pot-page,.rb-ero-page)>.rb-card,:is(.rb-pot-page,.rb-ero-page)>div>.rb-card{padding-left:18px!important}
+:is(.rb-pot-page,.rb-ero-page,.rb-me) .rb-seg{border-radius:999px;padding:4px;gap:2px;border:1px solid var(--rb-line2);background:var(--rb-card,transparent)}
+:is(.rb-pot-page,.rb-ero-page,.rb-me) .rb-seg button{border-radius:999px;border:0;background:none;color:var(--rb-sub)}
+:is(.rb-pot-page,.rb-ero-page,.rb-me) .rb-seg button[aria-checked=true]{color:var(--rb-text);font-weight:700;background:color-mix(in srgb,var(--rb-acc) 12%,var(--rb-surf));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rb-acc) 40%,transparent)}
+:is(.rb-pot-page,.rb-ero-page,.rb-me)>.rb-memintro,.rb-mem2>.rb-memintro{margin:0 0 4px}
+/* 12-21 기억 창(확인·AI 작성·가져오기·퍼스널 컬러 등 .rb-dialog): 메인 홈 카드와 같은 둥글기, 제목 위계만 맞춘다(배치·글은 그대로) */
+.rb-dialog{border-radius:24px}
+.rb-dialog>h3:first-child,.rb-dialog>b:first-child{font-size:17px;font-weight:800;letter-spacing:-.02em;margin:0}
 `;

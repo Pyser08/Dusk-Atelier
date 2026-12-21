@@ -126,5 +126,7 @@ export async function renderMemoryMe(ctx, host, { redraw }) {
   const list = v.others.length
     ? h("div", { class: "rb-me-grid" }, ...v.others.map((o) => otherCard(o, openWiki, onEdit)))
     : emptyState({ icon: "character", title: "아직 나를 기억하는 인물이 없어요", text: "대화가 이어지면 인물들이 나에게 느끼는 감정·호칭이 여기에 쌓여요." });
-  replace(host, h("div", { class: "rb-me" }, pageHead("나", { back, sub: "다른 인물들이 나를 어떻게 보고 부르는지 모아 봐요." }), merge, head, aliasCard, moments, list));
+  replace(host, h("div", { class: "rb-me" }, (ctx.ui2?.memIntro?.("me", { label: "나에 대한 기억", sub: "다른 인물들이 나를 어떻게 보고 부르는지 모아 봐요.", back: { label: "장기 기억", run: back.onClick },
+      when: "인물들이 나를 어떻게 생각하고 부르는지 한눈에 보고 싶을 때",
+      help: ["‘나의 다른 이름’에 페르소나의 다른 표기(영문 이름 등)를 적으면 따로 쌓인 기록이 ‘나’로 모여요.", "인물마다 나에게 느끼는 감정이 보이고, ‘고치기’로 바꿀 수 있어요.", "‘인물 위키’를 누르면 그 인물 문서로 가요."] }) ?? pageHead("나", { back, sub: "다른 인물들이 나를 어떻게 보고 부르는지 모아 봐요." })), merge, head, aliasCard, moments, list));
 }
