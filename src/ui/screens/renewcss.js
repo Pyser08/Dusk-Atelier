@@ -113,5 +113,37 @@ ${W} .rb-io-can span{padding:3px 10px;border-radius:999px;font-size:12px;font-we
 ${W} .rb-io-can small{flex-basis:100%;font-size:11.5px;color:var(--rb-mute)}
 ${W} #rb-bridge-perms .rb-srow{border-radius:14px;padding:8px 10px;background:color-mix(in srgb,var(--rb-surf2) 50%,transparent);border:1px solid var(--rb-line)}
 
-@media (prefers-reduced-motion:reduce){${W} .rb-row,${W} .rb-detail > *,${W} .rb-detail .rb-stat,${W} .rb-plug-upd,${W} .rb-io-steps li,${W} .rb-folder-body > *{animation:none !important}${W} .rb-ping::after{animation:none}${W} .rb-row,${W} .rb-row > img,${W} .rb-cface{transition:none !important}${W} .rb-chargal .rb-row:hover{transform:none}}
+/* ── AI 제작 › AI로 봇 만들기: 세 단계 카드 — 왼쪽 색 막대 없이 흰 카드, 고른 시작 방식은 포인트 테두리 + 체크 ── */
+${W} .rb-aib{padding-bottom:28px}
+${W} .rb-aib-lead{margin:-2px 4px 2px;font-size:13px;color:var(--rb-sub)}
+${W} .rb-aib-card{padding:20px 22px 12px;border-radius:24px;border:1px solid var(--rb-line);background:var(--rb-surf);box-shadow:var(--rb-shadow-card,0 1px 2px rgba(0,0,0,.05));max-width:900px;animation:rbr-rise .4s cubic-bezier(.2,.8,.2,1) both}
+${W} .rb-aib-card::before{display:none}
+${W} .rb-aib-bar i{height:6px;transition:background .45s cubic-bezier(.2,.8,.2,1)}
+${W} .rb-aib-bar i.on{background:var(--rb-acc);box-shadow:none}
+${W} .rb-aib-step .num{transition:background .3s,color .3s,transform .35s cubic-bezier(.34,1.56,.64,1)}
+${W} .rb-aib-step .num.on{background:var(--rb-acc);color:#fff;transform:scale(1.08);box-shadow:0 0 0 4px color-mix(in srgb,var(--rb-acc) 16%,transparent)}
+${W} .rb-aib-step .num.ok{background:color-mix(in srgb,#22c55e 16%,transparent);color:#16a34a}
+${W} .rb-aib-step{animation:rbr-rise .38s cubic-bezier(.2,.8,.2,1) both}
+${stagger(`${W} .rb-aib-card > .rb-aib-step`, 4, 60, 80)}
+${W} .rb-aib-way{position:relative;border-radius:18px;border:1px solid var(--rb-line);background:color-mix(in srgb,var(--rb-surf2) 45%,var(--rb-surf));transition:transform .3s cubic-bezier(.34,1.56,.64,1),border-color .2s,box-shadow .2s,background .2s}
+${W} .rb-aib-way:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--rb-sub) 35%,var(--rb-line));background:var(--rb-surf)}
+${W} .rb-aib-way:active{transform:scale(.97)}
+${W} .rb-aib-way .ico{color:var(--rb-sub);background:var(--rb-surf);border:1px solid var(--rb-line);transition:color .2s,transform .35s cubic-bezier(.34,1.56,.64,1)}
+${W} .rb-aib-way:hover .ico{color:var(--rb-acc);transform:rotate(-6deg) scale(1.06)}
+${W} .rb-aib-way[aria-pressed=true]{border-color:var(--rb-acc);background:color-mix(in srgb,var(--rb-acc) 6%,var(--rb-surf));box-shadow:0 0 0 3px color-mix(in srgb,var(--rb-acc) 16%,transparent)}
+${W} .rb-aib-way[aria-pressed=true] .ico{color:#fff;background:var(--rb-acc);border-color:transparent}
+${W} .rb-aib-way[aria-pressed=true]::after{content:"✓";position:absolute;top:10px;right:12px;width:20px;height:20px;border-radius:99px;display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff;background:var(--rb-acc);animation:rbr-pop .3s cubic-bezier(.34,1.56,.64,1) both}
+${W} .rb-aib-step .go .rb-btn{border-radius:999px}
+
+/* ── AI 제작 › AI로 페르소나 만들기: 왼쪽 색 막대 대신 흰 카드 24px + 포인트 한 색 ── */
+${W} .rb-pb-card,${W} .rb-pb-box{padding-left:18px;border-radius:22px;border-color:var(--rb-line);background:var(--rb-surf);box-shadow:var(--rb-shadow-card,0 1px 2px rgba(0,0,0,.05))}
+${W} .rb-pb-card::before,${W} .rb-pb-box::before{display:none}
+${W} .rb-pb-mainc > *,${W} .rb-pb-sidec > *{animation:rbr-rise .4s cubic-bezier(.2,.8,.2,1) both}
+${stagger(`${W} .rb-pb-mainc > *`, 5, 60, 60)}${stagger(`${W} .rb-pb-sidec > *`, 4, 60, 120)}
+${W} .rb-pb-foot{border-radius:999px;box-shadow:0 10px 30px -16px rgba(0,0,0,.35)}
+${W} .rb-pb-foot .rb-btn{border-radius:999px}
+${W} .rb-pb-tabs button,${W} .rb-pb-nav button{transition:background .2s,color .2s,transform .16s}
+${W} .rb-pb-tabs button:active,${W} .rb-pb-nav button:active{transform:scale(.96)}
+
+@media (prefers-reduced-motion:reduce){${W} .rb-row,${W} .rb-detail > *,${W} .rb-detail .rb-stat,${W} .rb-plug-upd,${W} .rb-io-steps li,${W} .rb-folder-body > *,${W} .rb-aib-card,${W} .rb-aib-step,${W} .rb-pb-mainc > *,${W} .rb-pb-sidec > *{animation:none !important}${W} .rb-ping::after{animation:none}${W} .rb-row,${W} .rb-row > img,${W} .rb-cface{transition:none !important}${W} .rb-chargal .rb-row:hover{transform:none}}
 `;

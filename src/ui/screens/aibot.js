@@ -8,6 +8,7 @@ import { createWorkshopLink } from '../../data/workshop.js';
 import { createBotAndEdit } from './newbot.js';
 import { openCharEditor } from './chareditor.js';
 import { startWorkshop } from './workshoplink.js';
+import { introOf } from './intro.js';
 
 import { AIBOT_WAYS, aibotStep } from "./aibotsteps.js";
 export { AIBOT_WAYS, aibotStep };
@@ -49,8 +50,10 @@ export async function renderAiBot(ctx) {
     const bar = h("div", { class: "rb-aib-bar", "aria-hidden": "true" });
     const paintBar = () => { const s = aibotStep(st); replace(bar, ...[0, 1, 2].map((i) => h("i", { class: i <= s ? "on" : "" }))); };
     paintBar();
+    const head = introOf(ctx, "aibot", { help: ["봇 이름을 적어요. 나중에 바꿀 수 있어요.", "새 봇으로 시작할지, 이미 있는 봇을 고칠지 골라요.", "AI 제작 화면에서 설명·첫 메시지·로어북을 AI와 이야기하며 채우고 저장해요."] });
     replace(host,
-      h("div", { class: "rb-section-head" }, h("h1", { class: "rb-h2" }, "AI로 봇 만들기"), h("p", { class: "rb-muted" }, "세 단계면 돼요. 설명·첫 메시지·로어북은 제작 화면에서 AI와 함께 채워요.")),
+      head ?? h("div", { class: "rb-section-head" }, h("h1", { class: "rb-h2" }, "AI로 봇 만들기"), h("p", { class: "rb-muted" }, "세 단계면 돼요. 설명·첫 메시지·로어북은 제작 화면에서 AI와 함께 채워요.")),
+      head ? h("p", { class: "rb-aib-lead" }, "세 단계면 돼요. 설명·첫 메시지·로어북은 제작 화면에서 AI와 함께 채워요.") : null,
       h("section", { class: "rb-aib-card" },
         bar,
         h("div", { class: "rb-aib-step" }, num(0), h("div", { class: "t" }, h("b", null, "봇 이름"), st.way === "edit" ? h("small", { class: "rb-muted" }, "기존 봇을 고칠 때는 그 봇 이름을 써요.") : nameIn)),
