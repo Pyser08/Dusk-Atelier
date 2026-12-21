@@ -509,4 +509,7 @@ export const WIKI_SKIN_CSS = `
 [data-dk-skin="2"] .rb-rc-mk{animation:skDrop .5s var(--sk-pop) .45s both}
 [data-dk-skin="2"] .rb-bodymap circle{transition:r .25s var(--sk-pop)}
 @media (prefers-reduced-motion:reduce){[data-dk-skin="2"] *,[data-dk-skin="2"] *::before{animation:none!important;transition:none!important}}
+/* 12-21 새 위키 인물 구역(.rb-wk2[data-native]): 위에 새 탭 줄이 붙어 있으니 오른쪽 이동 막대·칸 이동 위치를 그만큼 내린다 */
+[data-dk-skin="2"] .rb-wk2[data-native] .rb-sub-nav.dock{top:76px}
+[data-dk-skin="2"] .rb-wk2[data-native] .rb-sub-sec,[data-dk-skin="2"] .rb-wk2[data-native] [data-sec]{scroll-margin-top:80px}
 `;

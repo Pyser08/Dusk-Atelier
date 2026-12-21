@@ -278,9 +278,9 @@ export async function openRegress(ctx, src) {
     const varsRow = h("div", { class: "rb-rg-opt" },
       h("div", null, h("b", null, "원래 채팅 변수 가져오기"), h("small", null, "지금 채팅의 변수를 새 채팅에 그대로 복사해요. 장면·진행도 같은 값을 든 변수라면 옛 진행도 함께 따라와요.")),
       varsSw);
-    const eyebrow = h("span", { class: "rb-rg-eyebrow" }, "Regression"), title = h("h3", { id: "rb-rg-title" }, "회귀 / 채팅 옮기기");
+    const eyebrow = h("span", { class: "rb-rg-eyebrow" }, "Regression"), title = h("h3", { id: "rb-rg-title" }, "회귀 / 채팅 이사");
     const sync = () => {
-      eyebrow.textContent = isAll() ? "Continue" : "Regression"; title.textContent = isAll() ? "이어서 하기" : "회귀 / 채팅 옮기기";
+      eyebrow.textContent = isAll() ? "Continue" : "Regression"; title.textContent = isAll() ? "이어서 하기" : "회귀 / 채팅 이사";
       const all = isAll();
       go.textContent = all ? "이어서 하기" : "회귀한다"; go.disabled = !pick.size;
       note.textContent = all ? NOTE_ALL : NOTE_REG;

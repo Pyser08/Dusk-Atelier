@@ -180,7 +180,7 @@ export async function activate(api, ctx) {
     menuOff.push(await app.chatMenu.addLink([
       { id: "dusk-qt-dusk", key: "dusk", title: "Dusk 열기", open: () => openTab() },   // 0.3.22 Dusk 창 바로 열기
       { id: "dusk-qt-memory", key: "memory", title: "장기 기억", open: () => openTab("memory") },
-      { id: "dusk-qt-regress", key: "regress", title: "회귀 / 채팅 옮기기", open: regress },
+      { id: "dusk-qt-regress", key: "regress", title: "회귀 / 채팅 이사", open: regress },
       { id: "dusk-qt-diary", key: "diary", title: "인물 일기", open: () => openTab("memory").then(() => import("../../src/ui/screens/memory/extracards.js")).then((x) => x.openDiaryHere(app)).catch((e) => log(`일기 창 열기 실패: ${e?.message ?? e}`)) }
     ]));
   })().catch((e) => log(`채팅 메뉴 바로가기 실패 ${e?.message ?? e}`));

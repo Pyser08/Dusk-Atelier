@@ -23,7 +23,7 @@ test("권한이 없으면 add는 null(부른 쪽이 리스 버튼으로)", async
   const hub = createFabHub({ getRootDocument: async () => null, requestPluginPermission: async () => false, pluginStorage: { getItem: async () => null } });
   assert.equal(await hub.add({ key: "gen", title: "전투", open: () => {} }), null);
 });
-test("장기기억 버튼은 막대가 있으면 관계도·채팅 옮기기 칸으로", async () => {
+test("장기기억 버튼은 막대가 있으면 관계도·채팅 이사 칸으로", async () => {
   const doc = fakeDoc(), hub = createFabHub(api0(doc)); globalThis.__duskFab = hub;
   try {
     const b = createMemoryButton(api0(doc), { name: "인물 관계도", icon: "", open: () => {}, ensureDoc: async () => doc });

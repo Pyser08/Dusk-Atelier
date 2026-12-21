@@ -92,7 +92,16 @@ export async function renderMemoryDetail(ctx, host, { redraw }) {
     for (const old of kit.querySelectorAll(':scope > [slot="dk-botset"], :scope > [slot="dk-people"]')) old.remove();
     if (bs) kit.append(bs);
     // 인물 구역: 새 화면 틀(구역 탭·머리) 안에 원래 인물 위키를 그대로 비춘다(옛 CSS가 닿게 host 자식 + slot). 탭마다 새 화면으로 옮겨 가는 중
-    if (m.tab === "people") { const pbox = h("div", { slot: "dk-people", class: "rb-mem-anchor", "data-sec": "people", "data-dk-skin": "2" }); kit.append(pbox); try { await DRAW.people(env, pbox); } catch (e) { fail(ctx)(e); } }
+    if (m.tab === "people") {
+      const pbox = h("div", { slot: "dk-people", class: "rb-mem-anchor", "data-sec": "people", "data-dk-skin": "2" });
+      // 12-21 인물 위키도 새 화면으로: 인물 고르기 줄·표지·탭 줄은 새 코어가 그리고(wikiview·personv2가 값·동작을 넘김), 탭 안 칸은 원래 그대로 slot에
+      if (ctx.ui2.wikiPeople) {
+        let pw = null, ph = null;
+        const push = () => kit.isConnected !== false && ctx.ui2.memoryWiki(kit, { ...model, pw, ph });
+        env.wikiNative = { people: (x) => { pw = x; push(); }, person: (x) => { ph = x; push(); } };
+      }
+      kit.append(pbox); try { await DRAW.people(env, pbox); } catch (e) { fail(ctx)(e); }
+    }
     return;
   }
   ensureMemAddonCss(ctx);   // 구역 탭 가로 줄 등 개편 CSS(애드온이 붙임)

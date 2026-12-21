@@ -6,9 +6,9 @@ import { createFloatButton } from "./floatbtn.js";
 export function createMemoryButton(api, { name, icon, open, log, ensureDoc = null, more = [] }) {
   let part = null, on = false, hubOff = null;
   const fab = ensureDoc ? createFloatButton(api, { ensureDoc, icon, title: name, open, log }) : null;
-  // 2.2.66: 코어 막대(fabhub)가 있으면 동그란 버튼 대신 막대에 '인물 관계도'·'채팅 옮기기' 칸을 붙인다(Dusk Saga 칸과 한 막대)
+  // 2.2.66: 코어 막대(fabhub)가 있으면 동그란 버튼 대신 막대에 '인물 관계도'·'채팅 이사' 칸을 붙인다(Dusk Saga 칸과 한 막대)
   const hub = () => globalThis.__duskFab;
-  const hubShow = async () => { const H = hub(); if (!H) return false; const a = await H.add({ key: "relmap", title: name, open, order: 10 }); if (!a) return false; const b = await H.add({ key: "regress", title: "회귀 / 채팅 옮기기", order: 20, open: () => globalThis.__duskChatLinks?.regress?.() });
+  const hubShow = async () => { const H = hub(); if (!H) return false; const a = await H.add({ key: "relmap", title: name, open, order: 10 }); if (!a) return false; const b = await H.add({ key: "regress", title: "회귀 / 채팅 이사", order: 20, open: () => globalThis.__duskChatLinks?.regress?.() });
     // 0.3.75: 기억 묻기 등 애드온이 더 붙이는 칸(order 25~)
     const extra = []; for (const it of more) { const off = await H.add({ order: 25, ...it }).catch(() => null); if (off) extra.push(off); }
     hubOff = async () => { await a(); await b?.(); for (const f of extra) await f(); }; return true; };

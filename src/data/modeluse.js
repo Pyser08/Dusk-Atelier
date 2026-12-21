@@ -16,7 +16,7 @@ export const USES = [
   { id: "ask", sub: "장기 기억", title: "기억 묻기", desc: "루네·채팅 메뉴에서 지난 기억을 물을 때", match: ["기억 묻기"], note: true },
   { id: "cards", sub: "장기 기억", title: "인물 카드 만들기", desc: "기억 카드의 글·태그·등급을 쓸 때", match: ["인물 카드 만들기"] },
   { id: "grade", sub: "장기 기억", title: "기억 중요도 매기기", desc: "리스바드 위키에 넣을 기억의 중요도를 매길 때", match: ["기억 중요도 매기기"] },
-  { id: "rewind", sub: "장기 기억", title: "되감기 첫 메시지", desc: "회귀·채팅 옮기기의 새 첫 메시지를 쓸 때", match: ["되감기 첫 메시지"] },
+  { id: "rewind", sub: "장기 기억", title: "되감기 첫 메시지", desc: "회귀·채팅 이사의 새 첫 메시지를 쓸 때", match: ["되감기 첫 메시지"] },
   { id: "diary", sub: "장기 기억", title: "인물 일기", desc: "인물 일기를 쓸 때", match: ["인물 일기"] },
   { id: "gauge", sub: "장기 기억", title: "인물 게이지", desc: "상태창 게이지 값을 정할 때", match: ["인물 게이지"] },
   { id: "affhud", sub: "장기 기억", title: "호감도 HUD", desc: "호감도 변화를 읽을 때", match: ["호감도 HUD"] },

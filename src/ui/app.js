@@ -700,7 +700,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     // 홈이 검색 칸(기능 찾기)을 자기 자리에 붙인다
     mountSearch: (slot) => placeSearch(slot),
     // 12-20 애드온 화면 안 새 설정 모양: settingsPanel(host, { groups, only }) → 멈추는 함수. 애드온 칸은 addonOnly(애드온 id)로 고른다
-    ui2: { settingsPanel: (host, o) => mountSettingsPanel(ctx, host, o), addonOnly: (id) => (d) => d.addonId === id, memoryHome: (host, model) => mountMemoryHome(ctx, host, model), memoryWiki: (host, model) => mountMemoryWiki(ctx, host, model), memIntro: (id, o) => memIntro(ctx, id, o) },   // 12-20 애드온 리뉴얼: 장기 기억 홈
+    ui2: { settingsPanel: (host, o) => mountSettingsPanel(ctx, host, o), addonOnly: (id) => (d) => d.addonId === id, memoryHome: (host, model) => mountMemoryHome(ctx, host, model), memoryWiki: (host, model) => mountMemoryWiki(ctx, host, model), memIntro: (id, o) => memIntro(ctx, id, o), wikiPeople: 1 },   // 12-20 애드온 리뉴얼: 장기 기억 홈
     prefs,
     svc,
     assets,
