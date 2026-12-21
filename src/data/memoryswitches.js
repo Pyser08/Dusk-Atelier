@@ -12,7 +12,7 @@ const RAW_CUR_TTL = 5000;
 let curMemo = null;   // { api, g, key, at, p }
 export async function currentChat(api) {
   try {
-    const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex();
+    const [ci, ti] = await Promise.all([Promise.resolve().then(() => api.getCurrentCharacterIndex()), Promise.resolve().then(() => api.getCurrentChatIndex())]);   // 12-21 둘을 같이 물어 기다림 절반
     if (!(ci >= 0) || !(ti >= 0)) return null;
     const key = `${ci}:${ti}`, g = cacheGen(), m = curMemo;
     if (m && m.api === api && m.g === g && m.key === key && Date.now() - m.at < RAW_CUR_TTL) return m.p;
@@ -44,7 +44,7 @@ export function createSwitches({ api, store, flow = null, now = () => Date.now()
   let curMemo = null, curByPos = null;
   async function cachedCurrent(fresh = false) {
     let ci, ti;
-    try { ci = await api.getCurrentCharacterIndex(); ti = await api.getCurrentChatIndex(); } catch { return null; }
+    try { [ci, ti] = await Promise.all([Promise.resolve().then(() => api.getCurrentCharacterIndex()), Promise.resolve().then(() => api.getCurrentChatIndex())]); } catch { return null; }   // 12-21 같이 물음
     if (!(ci >= 0) || !(ti >= 0)) return null;
     const pos = `${ci}:${ti}`, g = cacheGen();
     if (!fresh && curByPos && curByPos.pos === pos && curByPos.g === g && now() - curByPos.t < CUR_TTL) return curByPos.v;
@@ -62,7 +62,7 @@ export function createSwitches({ api, store, flow = null, now = () => Date.now()
     // 뒤에서 새로 확인해 봇/채팅이 달라졌으면 onChange(새 값)을 부른다(순서가 바뀌어 위치가 같은 다른 봇인 경우 대비). 직전 값이 없으면 평소처럼 읽는다.
     async peekCurrent({ onChange } = {}) {
       let ci, ti;
-      try { ci = await api.getCurrentCharacterIndex(); ti = await api.getCurrentChatIndex(); } catch { return null; }
+      try { [ci, ti] = await Promise.all([Promise.resolve().then(() => api.getCurrentCharacterIndex()), Promise.resolve().then(() => api.getCurrentChatIndex())]); } catch { return null; }   // 12-21 같이 물음
       if (!(ci >= 0) || !(ti >= 0)) return null;
       const last = curByPos?.pos === `${ci}:${ti}` ? curByPos.v : null;
       if (!last) return this.currentChat();

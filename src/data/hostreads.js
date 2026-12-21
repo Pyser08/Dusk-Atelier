@@ -59,3 +59,21 @@ export function scopedReplacer(share, fn) {
     finally { if (main) share.end(); }
   };
 }
+
+// 저장소 읽기: 같은 키를 동시에 읽으면 한 번만(켤 때 여러 기능이 같은 설정을 함께 읽는다). 쓰기·지우기가 오면 그 키는 새로 읽는다.
+// 끝난 읽기는 기억하지 않는다(다른 기기·연동 플러그인이 바꾼 값을 늦게 보지 않게).
+export function createGetShare(get, { clone = (v) => (v == null || typeof v !== "object" ? v : structuredClone(v)) } = {}) {
+  const inflight = new Map();
+  let joined = 0;
+  const getItem = (k) => {
+    const hit = inflight.get(k);
+    if (hit) { joined++; return hit.then(clone); }
+    let p;
+    try { p = Promise.resolve(get(k)); } catch (e) { return Promise.reject(e); }
+    inflight.set(k, p);
+    const done = () => { if (inflight.get(k) === p) inflight.delete(k); };
+    p.then(done, done);
+    return p.then((v) => v);   // 같이 기다린 쪽이 사본을 뜬 뒤에 받는다
+  };
+  return { getItem, forget: (k) => { inflight.delete(k); }, stats: () => ({ joined, inflight: inflight.size }) };
+}

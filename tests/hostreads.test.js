@@ -121,3 +121,15 @@ test("스크립트 훅 한 바퀴 안에서는 번호를 나누고, 바퀴가 �
   h.setIdx(3); assert.equal(await raw.h("b"), "b12");   // 새 바퀴는 처음부터 다시 읽는다
   assert.equal(h.calls.length, 3);
 });
+
+test("저장소: 같은 키를 동시에 읽으면 한 번, 쓰고 나면 새로, 다 읽은 값은 기억하지 않음", async () => {
+  const { createGetShare } = await import("../src/data/hostreads.js");
+  let n = 0, val = "a"; const s = createGetShare(async (k) => { n++; const v = val; await tick(); return k === "o" ? { v } : v; });
+  const [a, b] = await Promise.all([s.getItem("x"), s.getItem("x")]);
+  assert.equal(a, "a"); assert.equal(b, "a"); assert.equal(n, 1);
+  val = "b"; assert.equal(await s.getItem("x"), "b"); assert.equal(n, 2);
+  const p1 = s.getItem("x"); s.forget("x"); val = "c"; const p2 = s.getItem("x");
+  assert.equal(await p1, "b"); assert.equal(await p2, "c");
+  const [o1, o2] = await Promise.all([s.getItem("o"), s.getItem("o")]);
+  assert.deepEqual(o1, o2); assert.notEqual(o1, o2);
+});

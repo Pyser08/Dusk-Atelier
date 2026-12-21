@@ -10,6 +10,10 @@
   잰 값(6턴, 리스 왕복 4ms로 칠 때): 턴마다 리스 호출 44→28번, 채팅 통째 읽기 3.5→1.7번, 요청 훅 106→33ms. 켜기·쉬는 동안은 그대로(쉬는 동안 호출 대부분은 가짜 리스의 빈 요청 기록 때문).
   남은 후보: 메시지 하나 그릴 때마다 장기기억 게이지가 번호 2번(순서대로 그리면 100줄=200번, 채팅 바뀜을 알 방법이 없어 시간 캐시는 안 함), 켜기 때 설정 키 65개 따로 읽기, 본체 4MB·장기기억 애드온 2.9MB 해석.
   addonlib.gen.js에 hostreads.js가 늘었지만 애드온은 안 씀 → minCore 그대로.
+- 12-21 가볍게 3(사용자 '남은 무게도 줄여 줘'): gauge.js onDisplay — 게이지 정의가 어느 봇에도 없으면 지금 채팅을 묻지 않음(5초 기억, setDefs·invalidate에서 버림, 결과 같음) → 채팅 열기 100줄 리스 호출 215→2.
+  memoryswitches·sidecheck 번호 두 개를 Promise.all로(기다림 절반). main.js pluginStorage getItem 동시 같은 키 묶기(createGetShare, set/remove 때 잊음, 끝난 값은 기억 안 함) — 켜기 147→140번 남짓.
+  6턴 합계 리스 호출 267→97번. 배포 때: memory·provider 애드온 코드가 바뀜(gauge·memoryswitches·sidecheck) → 두 애드온 버전 올리기.
+  안 한 것: 본체 4MB 중 화면 코드 2.6MB(src/ui 1.4MB·ui2·react·motion·radix)를 창 열 때 싣기 — addonlib.gen.js가 코어 모듈 378개를 켤 때 다 넘겨 주는 구조라 애드온 공유 방식부터 바꿔야 함(사용자 결정 대기).
 - 12-21 2차(사용자 '장기설정·고급 설정, 인물위키+nsfw 하나로'): 새 화면 장기 기억 설정 = 장기설정(큰 카드 ‘인물 위키 · NSFW 설정’ = potpage settings 한 장, 탭 없음: 인물 위키 basic + eroSettingsNodes(성인 기능 있으면 켜기·수위… / 없어도 성인 항목) + 장기 기억에만 있는 창) · 고급 설정(인물 위키 고급 = potTab adv, NSFW 고급 = erosync manage만, 기록·기억 넣기 세부, 자세한 설정). 들어갔다 돌아오면 m.homeSub로 설정 화면부터. 위젯 홈 2차 시안 D 옆 패널/E 인사 배너/F 폰 홈(짜임이 다름, tools/wh-drafts.mjs) — 고르면 옮김.
 - 12-21 도구 화면(새 머리·흰 카드 두 묶음·한 색 아이콘 줄, tools.js neo + renewcss) · 인물 위키 설정/NSFW 설정은 새 화면에서 설정·고급만(개요·상태 카드 뺌, 지금 기록·캐릭터별 사용은 고급 autoTrackingBox lean) · 캐릭터 폰 목록형 기본(charViewM) · 위젯 홈 시안 A 밝은 홈/B 포근한 노트/C 밤하늘은 tools/wh-drafts.mjs 미리보기에만 — 사용자가 고르면 src/widgethome에 surface로 옮기고 카드별 색(인라인 변수) 처리 정할 것. 참고: 본체는 2.2.9부터 ctx.erosync를 잇지 않아 NSFW 설정 줄은 실제로는 안 보임(둘러보기는 시험용 가짜로 띄움).
 - 12-20 애드온 리뉴얼(사용자: 애드온 화면도 전부 새로, 하나씩 시안 보고): 순서 장기기억 → 관리 → AI 제작 → 채팅 테마 → 쉬운 로어북 → 작은 화면(카드·ProtLink+·스텔스·모듈 호환) → 위젯 홈. 시험판: 개발자 설정 '애드온 시험판 받기'(ADDON_TEST_URL = 브랜치 addons/test.json, build-addons가 만듦; 시험판은 버전 같아도 sha 다르면 받음, 끄면 배포판으로). 장기 기억 홈 시안: src/ui2/screens/memhome(MemHome.jsx, ctx.ui2.memoryHome) — mhome.js가 model(데이터·동작)을 만들어 넘김, 옛 화면은 옛 코어용으로 남음. 미리보기: node tools/home2-preview.mjs <폴더> <이름> memory.

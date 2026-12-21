@@ -51,7 +51,7 @@ import { createAiStopButton } from './ui/aistopbtn.js';
 import { restoreActiveTheme } from './data/themes.js';
 import { createStartGate } from './data/startgate.js';
 import { createHub, startLogCapture, envInfo } from './data/hub.js';
-import { createReadShare, scopedReplacer } from './data/hostreads.js';
+import { createReadShare, createGetShare, scopedReplacer } from './data/hostreads.js';
 import { createRuneDoctor } from './data/runedoctor.js';
 import { hasPersonaLinks, loadPersonaMap, resetPersonaSyncCache, syncPersonaModules } from './data/persona.js';
 
@@ -127,7 +127,9 @@ async function start() {
   // 다른 곳(캐싱 옵션 등)은 그 오류로 화면을 못 그렸다 → 모든 읽기를 같은 방식으로(잠깐 쉬고 두 번 더)
   if (raw.pluginStorage && typeof raw.pluginStorage.getItem === "function") {
     const ps = raw.pluginStorage, retry = async (k) => { for (let n = 0; ; n++) { try { return await ps.getItem(k); } catch (e) { if (n >= 2 || !/storage index|not (yet )?(loaded|ready)/i.test(String(e?.message ?? e))) throw e; await new Promise((r) => setTimeout(r, n ? 1200 : 400)); } } };
-    wrapped.pluginStorage = new Proxy(ps, { get: (t, k) => (k === "getItem" ? retry : typeof t[k] === "function" ? t[k].bind(t) : t[k]) });
+    const gets = createGetShare(retry);   // 12-21 같은 키를 동시에 읽으면 한 번만(data/hostreads.js)
+    const forgetting = (f) => (key, ...a) => { gets.forget(key); return f(key, ...a); };
+    wrapped.pluginStorage = new Proxy(ps, { get: (t, k) => (k === "getItem" ? gets.getItem : (k === "setItem" || k === "removeItem") && typeof t[k] === "function" ? forgetting(t[k].bind(t)) : typeof t[k] === "function" ? t[k].bind(t) : t[k]) });
   }
   const api = new Proxy(raw, {
     get: (t, k) => {
