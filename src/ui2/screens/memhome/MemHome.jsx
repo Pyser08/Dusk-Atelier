@@ -800,7 +800,7 @@ function WikiPage5({ M, back }) {
   const mid = AX5.filter((a) => !strong.includes(a));
   const mine = M.recent.filter((r) => r.who === p.name).length;
   const MORE = [[Pencil, "기록 고치기"], [UserPen, "이름·별칭 고치기"], [History, "회귀"], [ArrowUpRight, "다른 봇으로"], [FileText, "요약 정리"], [MessageSquareText, "직접 지시하기"], [Trash2, "인물 삭제", true]];
-  const AREAS = [["people", "인물", M.people.length, Users], ["world", "세계", W5.count, Globe], ["scene", "상황", S5.length, Compass], ["timeline", "시간선", 0, Clock], ["behind", "뒤에서", 0, Eye], ["open", "열린 항목", 0, CircleHelp]];
+  const AREAS = [["people", "인물", M.people.length, Users], ["world", "세계", W5.count, Globe], ["scene", "상황", S5.length, Compass], ["timeline", "시간선", T5.length, Clock], ["behind", "뒤에서", B5.length, Eye], ["open", "열린 항목", O5.filter((x) => !x.closed).length, CircleHelp]];
   const TABS = [["base", "기본", Compass], ["mind", "마음", MessageCircle], ["rel", "관계", Link2], ["goal", "목표", Target], ["mem", "기억", BookOpen], ["nsfw", "성인", Flame]];
   const tabBtns = TABS.map(([id, label, Ic]) => (
     <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => { setTab(id); setToc(false); }}
@@ -819,7 +819,7 @@ function WikiPage5({ M, back }) {
           <Ic />{label}<span className={cn("text-[11px] tabular-nums", on ? "text-accent" : "")}>{n}</span>
           {on ? <i className="absolute inset-x-2 -bottom-px h-[3px] rounded-t-full bg-accent" /> : null}</button>); })}</nav>
 
-      {area === "world" ? <WorldArea5 M={M} edit={edit} setEdit={setEdit} /> : area === "scene" ? <SceneArea5 M={M} edit={edit} setEdit={setEdit} back={() => setArea("people")} /> : area !== "people" ? <Card className="flex flex-col items-center gap-2 px-4 py-12 text-center animate-[dk-rise_320ms_var(--ease-out)]"><Sparkles className="size-6 text-accent" /><b>이 구역은 다음 차례에 새로 그려요</b><p className="text-sm text-faint">지금은 인물·세계·상황 구역만 시안이에요</p></Card> : <>
+      {area === "world" ? <WorldArea5 M={M} edit={edit} setEdit={setEdit} /> : area === "scene" ? <SceneArea5 M={M} edit={edit} setEdit={setEdit} back={() => setArea("people")} /> : area === "timeline" ? <TimeArea5 edit={edit} setEdit={setEdit} goScene={() => setArea("scene")} /> : area === "behind" ? <BehindArea5 M={M} edit={edit} setEdit={setEdit} /> : area === "open" ? <OpenArea5 M={M} edit={edit} setEdit={setEdit} /> : area !== "people" ? <Card className="flex flex-col items-center gap-2 px-4 py-12 text-center animate-[dk-rise_320ms_var(--ease-out)]"><Sparkles className="size-6 text-accent" /><b>이 구역은 다음 차례에 새로 그려요</b><p className="text-sm text-faint">지금은 인물·세계·상황 구역만 시안이에요</p></Card> : <>
       {/* 2층 · 인물 고르기: 얼굴 동그라미 줄(옅은 판 위) */}
       <section aria-label="인물 고르기" className="flex flex-col gap-3 rounded-[24px] bg-raised/45 p-3 ring-1 ring-inset ring-line animate-[dk-rise_400ms_var(--ease-out)_both] @xl:p-4" style={{ animationDelay: "80ms" }}>
         <div className="flex flex-wrap items-center gap-2">
@@ -1640,4 +1640,143 @@ function SceneArea5({ M, edit, setEdit }) {
         </Card>
       </li>))}</ol>
   </>);
+}
+
+// ── 남은 세 구역(12-21 시안): 시간선·뒤에서·열린 항목. 원래 ledger.js·plusui.js의 글·값을 빠짐없이, 메인 홈 결(상태 카드·숫자 판·흰 카드)로.
+//   미리보기 기록이 비어 예시 자료. 고치기·지우기·추가는 편집을 켰을 때만.
+const BARD5 = false, BEHIND_ON5 = true;   // BEHIND_ON5: 설정 inject.behind가 꺼졌으면 빈 칸 안내가 달라진다
+const _BARD5 = BARD5;   // BardWiki 모드면 원래 안내 한 줄(고칠 수 없음)
+function AreaCover5({ icon: I, title, badges = [], text, edit, setEdit, children, i = 0 }) {
+  return <Card className="dk-spot relative isolate overflow-hidden rounded-[24px] p-4 animate-[dk-rise_460ms_var(--ease-out)_both] @xl:p-5" style={{ animationDelay: `${80 + i * 40}ms` }}>
+    <span aria-hidden="true" className="pointer-events-none absolute -right-6 -bottom-10 -z-10 text-[color-mix(in_srgb,var(--d-text)_3.5%,transparent)] @max-md:hidden [&_svg]:size-40 [&_svg]:stroke-[1.1]"><I /></span>
+    <div className="flex flex-wrap items-start gap-3">
+      <span className="dk-ico grid size-12 shrink-0 place-items-center rounded-lg bg-raised text-accent ring-1 ring-inset ring-line"><I className="size-6" /></span>
+      <div className="min-w-0 flex-1 basis-60">
+        <div className="flex flex-wrap items-center gap-2"><h2 className="text-[20px] leading-tight font-bold tracking-[-0.03em]">{title}</h2>{badges.map((b) => <Badge key={b} tone="neutral">{b}</Badge>)}<Badge tone="neutral">예시 자료</Badge></div>
+        <p className="mt-1 text-sm leading-relaxed text-sub">{text}</p>
+      </div>
+      {setEdit ? <Button size="sm" variant={edit ? "secondary" : "primary"} aria-pressed={edit} onClick={() => setEdit(!edit)} className={cn("@max-md:w-full", !edit && "dk-sheen")}>{edit ? <X /> : <SquarePen />}{edit ? "편집 끝내기" : "편집"}</Button> : null}
+    </div>
+    {BARD5 ? <div className="mt-3"><Note5>BardWiki 모드에서는 위키에 없는 항목이라 비어 있을 수 있고, 고칠 수도 없어요.</Note5></div> : null}
+    {children}
+  </Card>;
+}
+const Stats5 = ({ items, i = 1 }) => (
+  <section className="@container dk-spot dk-depth overflow-hidden rounded-[24px] border border-line bg-line animate-[dk-rise_460ms_var(--ease-out)_both]" style={{ animationDelay: `${80 + i * 40}ms` }}>
+    <div className={cn("grid grid-cols-2 gap-px [&>*]:bg-surface", items.length === 3 ? "@xl:grid-cols-3" : items.length === 5 ? "@xl:grid-cols-5" : "@xl:grid-cols-4")}>{items.map(([l, n, I, note, hot, on]) => (
+      <button key={l} type="button" onClick={on} className={cn("dk-press group relative flex flex-col items-start gap-2 overflow-hidden p-4 text-left", items.length % 2 && "last:col-span-2 @xl:last:col-span-1")}>
+        <span className={cn("grid size-8 place-items-center rounded-md ring-1 ring-inset ring-line [&_svg]:size-4", hot ? "bg-accent-soft text-accent" : "bg-raised text-sub")}><I /></span>
+        <NumberTicker value={n} className={cn("text-[32px] leading-none font-bold tracking-[-0.04em] tabular-nums", hot && "text-accent")} />
+        <span className="flex flex-col"><b className="text-sm font-semibold">{l}</b><span className="text-xs text-faint">{note}</span></span>
+        <span aria-hidden="true" className="pointer-events-none absolute -right-3 -bottom-4 text-line transition-transform duration-500 [transition-timing-function:var(--ease-pop)] group-hover:-translate-y-1 group-hover:scale-110 [&_svg]:size-20"><I /></span>
+      </button>))}</div>
+  </section>);
+
+// ── 시간선: 이야기 속 날짜·시각이 적힌 장면만, 처음부터 지금까지
+const T5 = [
+  { when: "4월 1일 오후", at: 1, place: "대책위원회 교실", sum: "학교 빚 이야기를 처음 들었다" },
+  { when: "4월 2일 저녁", at: 3, place: "아비도스 거리", sum: "문 닫은 상점가를 함께 걸었다" },
+  { when: "4월 3일 아침", at: 6, place: "아비도스 고등학교 교실", sum: "교실에서 순찰 준비" },
+];
+function TimeArea5({ edit, setEdit, goScene }) {
+  const now = T5.at(-1);
+  return <>
+    <AreaCover5 icon={Clock} title="시간선" badges={[`날짜 있는 장면 ${T5.length}개`]} edit={edit} setEdit={setEdit} text="본문에 적힌(또는 분명히 알 수 있는) 이야기 속 시각만 기록해요. 지금 시각은 다음 응답에 넣는 기억에 함께 들어가요.">
+      {now ? <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-raised/55 px-4 py-3 ring-1 ring-inset ring-line">
+        <span className="dk-ping shrink-0" aria-hidden="true" /><small className="text-xs font-semibold text-faint">지금 이야기 속 시각</small>
+        <b className="text-lg tracking-[-0.02em]">{now.when}</b><span className="text-sm text-faint">{now.at + 1}번째 응답 · {now.place}</span>
+      </div> : null}
+    </AreaCover5>
+    {T5.length ? <>
+      <div className="mt-2 flex items-end gap-3 px-1"><div><h3 className="text-lg font-extrabold tracking-[-0.03em]">흘러온 시간</h3><p className="text-xs text-faint">처음부터 지금까지 · 날짜가 없는 장면은 빠져요</p></div></div>
+      <ol className="relative flex flex-col gap-3">{T5.map((x, k) => { const last = k === T5.length - 1; const [d, ...rest] = x.when.split(" ");
+        return <li key={x.at} className="grid list-none grid-cols-[76px_20px_minmax(0,1fr)] items-start gap-2 animate-[dk-rise_420ms_var(--ease-out)_both] @xl:grid-cols-[120px_24px_minmax(0,1fr)]" style={{ animationDelay: `${160 + k * 70}ms` }}>
+          <div className="pt-3 text-right"><b className={cn("block text-[15px] leading-tight @xl:text-lg", last && "text-accent")}>{d}</b><small className="text-xs text-faint">{rest.join(" ")}</small></div>
+          <div className="relative flex h-full justify-center"><i className={cn("absolute top-0 w-px bg-line", k === 0 ? "top-5" : "", last ? "h-5" : "bottom-[-12px]")} /><i className={cn("relative mt-4 size-3 rounded-full ring-2", last ? "bg-accent ring-accent/30" : "bg-[var(--d-surface)] ring-line")} /></div>
+          <Card className={cn("dk-spot rounded-[20px] p-4", last && "ring-1 ring-accent/30")}>
+            <div className="flex flex-wrap items-center gap-2">{last ? <Badge tone="accent">지금</Badge> : null}<span className="text-xs text-faint">{x.at + 1}번째 응답 · {x.place}</span></div>
+            <p className="mt-1.5 text-[15px] font-bold leading-snug">{x.sum}</p>
+            <div className="mt-3 flex flex-wrap gap-1.5"><Pill5b onClick={goScene}><Compass />상황 보기</Pill5b><EdOnly><Pill5b><CalendarHeart />날짜 고치기</Pill5b></EdOnly></div>
+          </Card>
+        </li>; })}</ol>
+    </> : <Empty5 icon={<Clock />} text="이야기 속 날짜·시간이 적힌 상황이 아직 없어요." />}
+  </>;
+}
+
+// ── 뒤에서: 유저가 없는 자리에서 인물들이 한 일·계획·속마음
+const BKIND5 = { secret: ["비밀", "유저가 모를 일"], plan: ["계획", "유저가 모를 일"], inner: ["속마음", "드러내지 않은 마음"], daily: ["일상", "혼자 있을 때 하는 일"], rumor: ["소문", "다른 데서 들은 말"] };
+const B5 = [
+  { id: 1, type: "plan", name: "시로코", what: "선생님 몰래 은행을 털 계획을 세웠다", hidden: true, at: 6 },
+  { id: 2, type: "secret", name: "호시노", what: "밤마다 혼자 학교 빚 장부를 다시 계산한다", hidden: true, at: 5 },
+  { id: 3, type: "inner", name: "시로코", what: "선생님이 칭찬해 주길 은근히 바란다", at: 4 },
+  { id: 4, type: "daily", name: "호시노", what: "후배들이 없을 때 교실 화분에 물을 준다", at: 3, revealed: 5 },
+  { id: 5, type: "rumor", name: "시로코", what: "시내에 새 편의점이 생겼다는 말을 들었다", at: 2, hint: true },
+];
+function BehindRow5({ M, b, k }) {
+  const [peek, setPeek] = useState(false);
+  const blur = b.hidden && !peek;
+  return <li className="flex list-none flex-col gap-2 rounded-2xl bg-raised/45 p-3.5 ring-1 ring-inset ring-line animate-[dk-rise_380ms_var(--ease-out)_both] @xl:flex-row @xl:items-center @xl:gap-3" style={{ animationDelay: `${180 + k * 60}ms` }}>
+    <div className="flex shrink-0 items-center gap-2 @xl:w-44"><Who5 M={M} name={b.name} size="size-8 text-sm" /><span className="flex flex-col leading-tight"><b className="text-sm">{b.name}</b><small className="text-[11px] text-faint">{BKIND5[b.type][0]}</small></span></div>
+    <div className="min-w-0 flex-1">
+      <p className={cn("text-[15px] leading-relaxed transition-[filter] duration-300", blur && "blur-[5px] select-none")}>{b.what}</p>
+      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-faint">
+        <span>{b.at + 1}번째 응답</span>
+        {b.hidden ? <span className="flex items-center gap-1 rounded-full bg-[var(--d-surface)] px-2 py-0.5 ring-1 ring-inset ring-line"><Eye className="size-3" />유저가 모름</span> : null}
+        {b.revealed != null ? <span className="rounded-full bg-[var(--d-surface)] px-2 py-0.5 ring-1 ring-inset ring-line">{b.revealed + 1}번째 응답에 드러남</span> : null}
+        {b.hint ? <span className="rounded-full bg-accent-soft px-2 py-0.5 font-semibold text-accent">복선으로 쓰는 중</span> : null}
+      </div>
+    </div>
+    <div className="flex flex-wrap gap-1.5">
+      {b.hidden ? <Pill5b onClick={() => setPeek(!peek)}><Eye />{peek ? "가리기" : "엿보기"}</Pill5b> : null}
+      <EdOnly><Pill5b><Sparkles />{b.hint ? "복선 ✓" : "복선으로"}</Pill5b>{b.hidden ? <Pill5b>들켰어요</Pill5b> : null}<Pill5b danger><Trash2 />지우기</Pill5b></EdOnly>
+    </div>
+  </li>;
+}
+function BehindArea5({ M, edit, setEdit }) {
+  const [who, setWho] = useState("");
+  const names = [...new Set(B5.map((b) => b.name))];
+  const list = who ? B5.filter((b) => b.name === who) : B5;
+  const hidden = B5.filter((b) => b.hidden).length;
+  return <>
+    <AreaCover5 icon={Eye} title="뒤에서" badges={[`${B5.length}개`]} edit={edit} setEdit={setEdit} text="유저가 없는 자리에서 인물들이 한 일·계획·속마음이에요. 기록할 때 같이 써요. 비밀·계획은 유저가 모를 일이라 흐리게 보여요." />
+    <Stats5 items={[["유저가 모르는 일", hidden, Eye, "비밀·계획 · 흐리게 보여요", hidden > 0], ["복선으로 쓰는 중", B5.filter((b) => b.hint).length, Sparkles, "요청에 넣어 은근히 비춰요"], ["드러난 일", B5.filter((b) => b.revealed != null).length, Flag, "유저가 알게 된 것"]]} />
+    {B5.length ? <Sec5 id="behind" i={2} title="뒷이야기" icon={Eye}><Sub5>최근 것부터 · 흐린 글은 「엿보기」로 잠깐 볼 수 있어요</Sub5>
+      {names.length > 1 ? <div role="radiogroup" aria-label="인물" className="mb-3 flex flex-wrap gap-1.5">{[["", "전체"], ...names.map((n) => [n, n])].map(([v, l]) => <button key={l} type="button" role="radio" aria-checked={who === v} onClick={() => setWho(v)} className={cn("dk-press flex min-h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors", who === v ? "bg-accent text-accent-ink shadow-card" : "bg-raised text-sub hover:text-text")}>{v ? <Who5 M={M} name={v} size="size-5 text-[10px]" /> : null}{l}<span className="tabular-nums opacity-70">{v ? B5.filter((b) => b.name === v).length : B5.length}</span></button>)}</div> : null}
+      <div className="mb-3 flex flex-wrap items-center gap-1.5 text-[11px] text-faint"><span className="rounded-full bg-raised px-2 py-0.5">갈래</span>{Object.values(BKIND5).map(([l, d]) => <span key={l}><b className="font-semibold text-sub">{l}</b> {d}</span>).reduce((a, x, k) => k ? [...a, <span key={`d${k}`}>·</span>, x] : [x], [])}</div>
+      <ul key={who} className="flex flex-col gap-2">{list.map((b, k) => <BehindRow5 key={b.id} M={M} b={b} k={k} />)}</ul>
+    </Sec5> : <Empty5 icon={<Eye />} text={BEHIND_ON5 ? "아직 뒷이야기가 없어요. 이야기가 이어지면 가끔 쌓여요." : "‘이야기 뒤에서’가 꺼져 있어요. 장기기억 › 설정 › 목표·전개에서 켜요."} />}
+  </>;
+}
+
+// ── 열린 항목: 아직 풀리지 않은 약속·복선·의문
+const OKIND5 = [["promise", "약속", Handshake5, "인물이 하기로 한 일"], ["foreshadow", "복선", Sparkles, "나중에 이어질 낌새"], ["question", "의문", CircleHelp, "아직 답이 안 나온 물음"]];
+function Handshake5(p) { return <HeartHandshake {...p} />; }
+const HOW5 = { kept: ["지킴", "bg-ok/12 text-ok"], broken: ["어김", "bg-bad/10 text-bad"], partial: ["일부만", "bg-raised text-sub"], cancelled: ["취소", "bg-raised text-faint"], resolved: ["해결", "bg-raised text-sub"] };
+const O5 = [
+  { id: 1, kind: "promise", text: "주말에 함께 순찰 돌기로 했다", at: 6, who: ["시로코", "나"] },
+  { id: 2, kind: "foreshadow", text: "호시노가 밤에 어딘가 다녀오는 것 같다", at: 5, who: ["호시노"] },
+  { id: 3, kind: "question", text: "학교 빚은 누구에게 진 것일까", at: 1, who: [] },
+  { id: 4, kind: "promise", text: "자전거 수리 도와주기", at: 2, who: ["시로코", "나"], closed: true, how: "kept", closedAt: 4 },
+  { id: 5, kind: "promise", text: "늦지 않고 오기", at: 3, who: ["호시노"], closed: true, how: "broken", closedAt: 5, why: "늦잠을 잤다" },
+];
+function OpenArea5({ M, edit, setEdit }) {
+  const [done, setDone] = useState(false);
+  const open = O5.filter((x) => !x.closed), closed = O5.filter((x) => x.closed);
+  const Meta = ({ x }) => <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-faint"><span>{x.at + 1}번째 응답</span>{x.who.length ? <><span>·</span><span className="flex -space-x-1">{x.who.map((n) => <Who5 key={n} M={M} name={n} size="size-4 text-[9px] ring-1 !ring-[var(--d-surface)]" />)}</span><span>{x.who.join(", ")}</span></> : null}</div>;
+  return <>
+    <AreaCover5 icon={CircleHelp} title="열린 항목" badges={[`열림 ${open.length} · 해결 ${closed.length}`]} edit={edit} setEdit={setEdit} text="AI 응답에서 아직 풀리지 않은 약속·복선·의문을 모아요. 해결되면 자동으로 닫히고, 열린 항목은 다음 응답에 넣는 기억에 함께 들어가요." />
+    {open.length ? <div className="grid items-start gap-4 @3xl:grid-cols-3">{OKIND5.map(([k, l, I, d], ci) => { const xs = open.filter((x) => x.kind === k).reverse();
+      return <Sec5 key={k} id={`o-${k}`} i={ci + 2} title={l} icon={I} right={ci === 0 ? <Pill5><Plus />항목 추가</Pill5> : null}><Sub5>{d} · {xs.length}개</Sub5>
+        {xs.length ? <ul className="flex flex-col gap-2">{xs.map((x, j) => <Row5 key={x.id} i={ci * 2 + j}><p className="text-[15px] font-semibold leading-snug">{x.text}</p><Meta x={x} /><Acts5 items={[["해결", Check], ["지우기", Trash2, true]]} /></Row5>)}</ul>
+          : <p className="rounded-2xl border border-dashed border-line px-3 py-4 text-center text-sm text-faint">열린 {l}이 없어요.</p>}
+      </Sec5>; })}</div> : <Empty5 icon={<CircleHelp />} text="열린 항목이 없어요."><Pill5><Plus />항목 추가</Pill5></Empty5>}
+    {closed.length ? <Card className="overflow-hidden rounded-[24px] p-0">
+      <button type="button" aria-expanded={done} onClick={() => setDone(!done)} className="dk-press flex min-h-14 w-full items-center gap-3 px-4 text-left @xl:px-5">
+        <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-raised text-sub ring-1 ring-inset ring-line [&_svg]:size-4"><Check /></span>
+        <b className="min-w-0 flex-1 text-[15px]">해결된 항목 {closed.length}개</b><span className="text-xs text-faint @max-md:hidden">지킴·어김·일부만·취소·해결</span><ChevronDown className={cn("size-4 text-faint transition-transform duration-300", done && "rotate-180")} /></button>
+      {done ? <ul className="flex flex-col gap-2 border-t border-line p-4 animate-[dk-rise_240ms_var(--ease-out)] @xl:p-5">{[...closed].reverse().map((x, j) => (
+        <Row5 key={x.id} i={j}><div className="flex items-start gap-2"><span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold", HOW5[x.how][1])}>{HOW5[x.how][0]}</span><span className="shrink-0 rounded-full bg-[var(--d-surface)] px-2 py-0.5 text-[11px] text-faint ring-1 ring-inset ring-line">{OKIND5.find((o) => o[0] === x.kind)[1]}</span><p className="min-w-0 flex-1 text-[15px] leading-snug">{x.text}</p></div>
+          <Meta x={x} /><p className="mt-1 text-xs text-sub">{x.closedAt + 1}번째 응답에 닫힘{x.why ? ` — ${x.why}` : ""}</p><Acts5 items={[["다시 열기", Repeat], ["지우기", Trash2, true]]} /></Row5>))}</ul> : null}
+    </Card> : null}
+  </>;
 }
