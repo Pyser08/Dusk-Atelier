@@ -3,7 +3,7 @@
 import { createCacheFx } from "../ui/cachefx.js";
 import { breakShape, shapeRows } from "./breakshape.js";
 import { cacheStats, routeKind, isWarm } from "../engine/cachestats.js";
-import { causeKey, causeRows, memState } from "../engine/breakcause.js";
+import { causeKey, causeRows, memState, causeLine } from "../engine/breakcause.js";
 import { namesDetail } from "../engine/breakdetail.js";
 import { createBoxPlacer } from "./boxplace.js";
 import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
@@ -20,7 +20,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   const diffs = new Map();   // 달라진 글 조각은 저장하지 않고 켜 둔 동안만
   let recs = [], pending = null, timer = null, saving = null, saveNow = null, on = false, show = true, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set(), lastBrk = new Map(), lastCause = new Map();
   // 12-14 깨진 순간의 정보(모양·이름·글): 이 기기 메모리에만 최근 12번. 저장하지 않고, 따로 동의한 사람의 것만 본체 data/hub.js가 가져가 보낸다
-  const breaks = [], perChat = new Map();
+  const breaks = [], perChat = new Map(), said = new Map();
   // 12-15 허브 기록 #101~#268: '비교할 앞 요청 없음'(first)·'정상'(ok)이 21건 섞여 왔다 — 깨진 게 아니므로 보내지 않는다(이 채팅의 3번 몫도 쓰지 않는다)
   const NOT_BREAK = new Set(["first", "ok", "plugin"]);   // plugin: 신고 #237 프로바이더 플러그인 요청이라 글 비교 불가
   async function noteBreak(rec, r) {
@@ -60,7 +60,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
       if (ms && !p.early) await sleep(ms); if (!on || p.gen !== gen) return;
       const r = p.early ?? await tail.read(p.key, p.at, p.needle); p.early = null; if (p.gen !== gen) return; if (tail.denied?.() && !r?.hook) break;
       if (!(r?.input > 0)) continue;
-      const rec = { id: p.id, append: p.append ?? null, key: p.key, at: p.at, n: p.n, gap: p.gap, trim: p.trim, gemini: !!r.gemini, ...(r.hook ? { hook: true } : {}), input: r.input, cached: r.cached, out: r.out ?? null, think: r.think ?? null, cacheWrite: r.cacheWrite ?? 0, cost: r.cost ?? null, outHasThink: !!r.outHasThink, ...(/flex/i.test(r.tier ?? r.info?.tier ?? "") ? { tier: "flex" } : {}), moved: p.moved, off: p.forcedOff, fb: p.fallback || 0, wk: !!p.wikiKept, newVol: p.newVol, volN: p.volN, sameTok: r.diff ? Math.round(r.diff.tokRatio * r.input) : null, canTok: r.diff ? Math.round((HOIST_HOST.test(r.info?.host ?? "") && r.hoist ? r.hoist.tokRatio : r.diff.tokRatio) * r.input) : null, model: r.info?.model ?? "", same: r.diff ? Math.round(r.diff.ratio * 100) : null, head: p.head, tail: p.tail, mid: p.mid, picks: p.picks ?? [] };
+      const rec = { id: p.id, append: p.append ?? null, key: p.key, at: p.at, n: p.n, gap: p.gap, trim: p.trim, gemini: !!r.gemini, ...(r.hook ? { hook: true } : {}), input: r.input, cached: r.cached, out: r.out ?? null, think: r.think ?? null, cacheWrite: r.cacheWrite ?? 0, cost: r.cost ?? null, outHasThink: !!r.outHasThink, ...(r.info && !r.info.hasCacheField && !r.info.geminiUsage && !(r.cached > 0) ? { nf: 1 } : {}),   /* 2.5.0 응답에 캐시 숫자가 없음: 깨짐으로 세지 않는다 */ ...(/flex/i.test(r.tier ?? r.info?.tier ?? "") ? { tier: "flex" } : {}), moved: p.moved, off: p.forcedOff, fb: p.fallback || 0, wk: !!p.wikiKept, newVol: p.newVol, volN: p.volN, sameTok: r.diff ? Math.round(r.diff.tokRatio * r.input) : null, canTok: r.diff ? Math.round((HOIST_HOST.test(r.info?.host ?? "") && r.hoist ? r.hoist.tokRatio : r.diff.tokRatio) * r.input) : null, model: r.info?.model ?? "", same: r.diff ? Math.round(r.diff.ratio * 100) : null, head: p.head, tail: p.tail, mid: p.mid, picks: p.picks ?? [] };
       if (!rec.model && !r.model) { try { const db = await api.getDatabase?.(["aiModel", "plugins"]); let gm = null; try { const ci = await api.getCurrentCharacterIndex?.(), ti = await api.getCurrentChatIndex?.(); if (ci >= 0 && ti >= 0) gm = msgModelOf(await api.getChatFromIndex(ci, ti)); } catch { gm = null; } rec.model = gm?.model || pluginModel(db, String(db?.aiModel ?? "")); } catch { /* 모름 */ } }   // 12-08 신고 #124: 플러그인 프로바이더 모델
       const pdf = tail.pdfOf?.(p.key, p.at); if (pdf) rec.pdf = { cells: pdf.cells ?? 0, pages: pdf.pages, textTok: pdf.textTok ?? 0, ...(Number.isFinite(r.docTok) ? { docTok: r.docTok } : {}) };
       else { const off = tail.pdfOffOf?.(p.key, p.at); if (off) rec.pdfOff = off; }   // 12-07 PDF 모드를 켰는데 이번엔 글로 보낸 이유   // 12-06 Gemini 3 이미지 PDF로 보낸 턴
@@ -77,7 +77,9 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
       p.done = true; recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save();
       try { onRecord?.(rec, cacheText(rec)); } catch { /* 기록만 실패 */ }
       await fill(rec);
-      if (show && isMiss(rec) && (await alertOn())) Promise.resolve(notify(`이번 응답은 ${cachePct(rec)}%만 캐시에서 왔어요. 장기 기억 → 전체 기록에서 볼 수 있어요.`)).catch((e) => log("캐시 알림 실패", e?.message ?? e));
+      // 2.5.0 사용자가 고칠 수 있는 원인이면 알림에 무엇이 깼는지와 바꿀 것을 바로(같은 채팅에서 같은 원인은 30분에 한 번만 자세히)
+      if (show && isMiss(rec) && (await alertOn())) { const line = causeLine(rec.cause), tk = `${rec.key}|${rec.cause?.o ?? ""}`, again = line && Date.now() - (said.get(tk) ?? 0) < 30 * 60e3; if (line && !again) { said.delete(tk); said.set(tk, Date.now()); if (said.size > 40) said.delete(said.keys().next().value); }
+        Promise.resolve(notify(line && !again ? `이번 응답은 ${cachePct(rec)}%만 캐시에서 왔어요. ${line.replace(/^캐시를 깬 것: /, "깬 것: ")}` : `이번 응답은 ${cachePct(rec)}%만 캐시에서 왔어요. 장기 기억 → 전체 기록에서 볼 수 있어요.`)).catch((e) => log("캐시 알림 실패", e?.message ?? e)); }
       noRead = 0;
       return;
     }

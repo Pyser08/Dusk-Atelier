@@ -292,7 +292,7 @@ function createHub(cfg) {
   const C_FIT = ["append", "fit", "idle", "off"], C_UNREAD = ["plugin", "denied", "gone", "other"], xNew = () => ({ f: {}, b: [0, 0, 0, 0], y: {}, p: [0, 0, 0, 0, 0], e: {}, z: {}, g: {} });
   // 0.8.13(Dusk 2.5.0): 이어져야 정상인 턴을 앞 요청과 떨어진 시간별로 [턴, 깨진 턴] — 자동 캐시가 5분보다 일찍 사라지는지 본다
   const C_GAP = ["s1", "s3", "s5"];
-  const C_SKIP = ["pdf", "first", "trim", "long", "nogap", "small"], C_BACK = ["fallback", "rest", "head", "lost", "blocks", "lore", "reset", "drop", "guard", "guarddrop", "stuck"];
+  const C_SKIP = ["pdf", "first", "trim", "long", "nogap", "small", "nofield"], C_BACK = ["fallback", "rest", "head", "lost", "blocks", "lore", "reset", "drop", "guard", "guarddrop", "stuck"];
   const xClean = (x, row) => { const warm = row.w.t, unread = row.u;
     if (!x || typeof x !== "object") return null; const o = xNew(); let left = warm, lb = warm, ly = unread;
     for (const k of C_FIT) { const t = cnt(x.f?.[k]?.[0], left); if (t) { o.f[k] = [t, cnt(x.f[k][1], t)]; left -= t; } }
@@ -986,7 +986,7 @@ $$("[data-i]").forEach(el=>el.onclick=()=>openIssue(+el.dataset.i));const d=$("#
 let cDays=+(localStorage.getItem("hub.cdays")||14),cVer=localStorage.getItem("hub.cver")||"last",CX=null,CB=[];
 const MDN={"gemini-4":"Gemini 4","gemini-3":"Gemini 3",gemini:"Gemini",claude:"Claude",gpt:"GPT",deepseek:"DeepSeek",other:"기타 모델",unknown:"모델 모름"},RTN={google:"구글 직접",vertex:"Vertex",openrouter:"OpenRouter",copilot:"코파일럿",anthropic:"Anthropic",openai:"OpenAI",plugin:"플러그인",other:"기타 연결",unknown:"연결 모름"};
 const WHY={gen4tail:"직전 요청과 안 이어짐",gen4sys:"대화 뒤 지침 글",packed:"대화가 한 칸으로 합쳐짐",text:"앞부분이 일찍 바뀜",hoist:"앞으로 모인 글이 바뀜",provider:"제공자가 바뀜",route:"보낸 주소가 바뀜",config:"설정이 바뀜",shape:"대화 칸 수가 크게 바뀜",model:"서버 쪽 추정",time:"시간이 지남",cold:"시간이 지남",older:"더 전 요청의 캐시",first:"비교할 요청 없음",explicit:"명시적 캐시",ok:"일부만 이어짐",none:"이유 모름"};
-const FITN={append:"이어붙이기",fit:"캐시 맞춤만",idle:"적용 안 됨",off:"꺼 둠"},UNR={plugin:"플러그인",denied:"권한 꺼짐",gone:"기록 밀림",other:"기타"},SKP={pdf:"PDF",first:"첫 두 턴",trim:"옛 대화 잘림",long:"5분 넘게 쉼",nogap:"간격 모름",small:"짧은 요청"},GAPN={s1:"1분 안",s3:"1~3분",s5:"3~5분"},BCK={fallback:"원래 순서로 돌아감",rest:"오래 쉬어 새로 시작",head:"첫 대화가 바뀜",lost:"지난 말을 못 찾음",blocks:"기억 글 한도",lore:"로어북 글 한도",reset:"그 밖의 새로 시작",drop:"지난 턴 글을 뺌",guard:"안전장치가 글을 고침",guarddrop:"안전장치가 글을 뺌",stuck:"뒤쪽 지침을 못 옮김"};
+const FITN={append:"이어붙이기",fit:"캐시 맞춤만",idle:"적용 안 됨",off:"꺼 둠"},UNR={plugin:"플러그인",denied:"권한 꺼짐",gone:"기록 밀림",other:"기타"},SKP={pdf:"PDF",first:"첫 두 턴",trim:"옛 대화 잘림",long:"5분 넘게 쉼",nogap:"간격 모름",small:"짧은 요청",nofield:"캐시 숫자 없음"},GAPN={s1:"1분 안",s3:"1~3분",s5:"3~5분"},BCK={fallback:"원래 순서로 돌아감",rest:"오래 쉬어 새로 시작",head:"첫 대화가 바뀜",lost:"지난 말을 못 찾음",blocks:"기억 글 한도",lore:"로어북 글 한도",reset:"그 밖의 새로 시작",drop:"지난 턴 글을 뺌",guard:"안전장치가 글을 고침",guarddrop:"안전장치가 글을 뺌",stuck:"뒤쪽 지침을 못 옮김"};
 const nf=(n)=>Number(n||0).toLocaleString("ko-KR"),vnum=(v)=>String(v).split(/[+.]/).map(x=>+x||0),vsort=(a,b)=>{const p=vnum(a),q=vnum(b);for(let i=0;i<8;i++)if((p[i]||0)!==(q[i]||0))return(q[i]||0)-(p[i]||0);return 0};
 const vname=(v)=>{if(v==="?")return"버전 모름";const [m,c]=String(v).split("+");return"v"+m+(c?" · 캐싱 "+c:"")};
 const pct=(a,b)=>b?Math.round(a/b*100):null,cls=(p)=>p>=60?"good":p>=30?"mid":"bad",chips=(a)=>a.map(t=>'<span class="chip">'+esc(t)+"</span>").join("");

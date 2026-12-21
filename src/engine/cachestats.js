@@ -17,7 +17,7 @@ export function routeKind(host, plugin = false) {
   return "other";
 }
 // 캐시가 이어져야 정상인 턴: 세 번째 요청부터, 앞 턴과 5분 안, 5천 토큰 이상, 옛 대화를 자르거나 PDF로 보낸 턴이 아님
-export const isWarm = (r) => !r.pdf && !r.unread && r.n > 2 && !r.trim && r.gap > 0 && r.gap <= WARM_GAP && r.input >= 5000;
+export const isWarm = (r) => !r.pdf && !r.nf && !r.unread && r.n > 2 && !r.trim && r.gap > 0 && r.gap <= WARM_GAP && r.input >= 5000;
 const num = (v) => Math.max(0, Math.round(Number(v) || 0)), sum = () => ({ t: 0, i: 0, c: 0 });
 const add = (o, i, c) => { o.t++; o.i += i; o.c += c; };
 // 12-13 자세한 항목(사용자 결정, 따로 동의한 사람만): x = { f: 캐싱 상태별 [이어져야 정상인 턴, 그중 깨진 턴], b: 그 턴들의 적중률 구간별 수[0~30·30~60·60~85·85+], y: 못 읽은 이유별 턴 수,
@@ -26,8 +26,8 @@ export const FIT = ["append", "fit", "idle", "off"], UNREAD = ["plugin", "denied
 // append 이어붙이기까지 · fit 캐시 맞춤만 · idle 켰지만 이 턴엔 적용 안 됨 · off 꺼 둠
 export const fitKind = (r) => (r.off ? "off" : r.append?.on ? "append" : r.moved ? "fit" : "idle");
 export const unreadKind = (r) => Object.keys(UNREAD_WHY).find((k) => UNREAD_WHY[k] === r.why) ?? "other";
-export const SKIP = ["pdf", "first", "trim", "long", "nogap", "small"], BACK = ["fallback", "rest", "head", "lost", "blocks", "lore", "reset", "drop", "guard", "guarddrop", "stuck"];
-export const skipKind = (r) => (r.pdf ? "pdf" : !(r.n > 2) ? "first" : r.trim ? "trim" : !(r.gap > 0) ? "nogap" : r.gap > WARM_GAP ? "long" : "small");
+export const SKIP = ["pdf", "first", "trim", "long", "nogap", "small", "nofield"], BACK = ["fallback", "rest", "head", "lost", "blocks", "lore", "reset", "drop", "guard", "guarddrop", "stuck"];
+export const skipKind = (r) => (r.nf ? "nofield" : r.pdf ? "pdf" : !(r.n > 2) ? "first" : r.trim ? "trim" : !(r.gap > 0) ? "nogap" : r.gap > WARM_GAP ? "long" : "small");
 // fallback 효과가 없어 원래 순서로 · rest 오래 쉬어 새로 시작 · head 첫 대화가 바뀜 · lost 지난 말을 못 찾음 · blocks/lore 쌓인 글 한도 · reset 그 밖의 새로 시작 · drop 지난 턴 글을 뺌 · guard/guarddrop 안전장치가 글을 고침/뺌 · stuck 뒤쪽 지침을 못 옮김
 export function backKinds(r) {
   const a = r.append ?? {}, w = String(a.why ?? ""), out = []; if (r.fb > 0) out.push("fallback");
