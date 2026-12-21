@@ -1,6 +1,8 @@
 import { LIB as ADDON_LIB } from "../../src/addonlib.gen.js";
 import { openCharEditor } from "../../src/ui/screens/chareditor.js";
 globalThis.__duskLib = ADDON_LIB;   // 배포용 애드온 파일(addons/dist) 시험용
+import { mountManageDraft } from "../../src/ui2/screens/manage/index.jsx";
+globalThis.__duskDrafts = { manage: mountManageDraft };   // 12-21 관리 시안: 미리보기 전용
 import { activate as chatthemeAddon } from "../../addons/chattheme/index.js";
 import { activate as aibuildAddon } from "../../addons/aibuild/index.js";
 import { activate as widgetsAddon } from "../../addons/widgets/index.js";

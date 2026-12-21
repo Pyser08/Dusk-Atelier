@@ -3020,3 +3020,9 @@ HypaPlus v1.0.9에서 쓸 만한 것만 우리 방식으로 새로 구현(코드
 - 12-21 인물 위키 새 화면: mdetail이 env.wikiNative(people/person) 연결(ctx.ui2.wikiPeople 있을 때만) → wikiview가 고르기 줄 값, personv2 heroModel이 표지 값을 넘김. 탭 안은 원래 tabBody(+data-dk-skin=2 겉모양). 표지 단추는 원래 header 단추를 눌러 주는 방식(같은 창·같은 저장). 탭별로 완전히 새로 그리는 건 남은 일(시안 5 칸 모양).
 - 12-21 남은 기억 화면 4곳(봇별 기억·나에 대한 기억·인물 위키 설정·NSFW 설정) 머리를 ctx.ui2.memIntro(id,{label,sub,when,help,back})로, memthemecss 끝에 카드·창(.rb-dialog 둥글기 24px·제목) 덮어쓰기. '채팅 옮기기' → '채팅 이사' 전부 통일(아카 옛 글 제외).
 - 12-21 인물 위키 탭 안 시안 5 배치: personv2 native paint가 tabBody의 .rb-sub-sec마다 칸을 떼어 slot="wk-n" 상자로(data-dk-skin·rb-wk2 감싸서) 넘기고, mdetail이 kit 바로 아래 붙임. MemHome TabBody5가 L5(탭별 줄·묶음 제목, 칸 제목 조각으로 맞춤)대로 배치 + '이 탭에서' 목차(PC 오른쪽, 폰 단추). 칸 속 생김새는 원래 칸(시안 4 겉모양).
+
+## 12-21 관리 애드온 시안 (미리보기 전용)
+- src/ui2/screens/manage/ManageDraft.jsx·index.jsx: 관리 개요·캐릭터·모듈·플러그인 시안(예시 값, 단추는 알림만). 코어 화면에는 아직 안 붙음.
+- 미리보기: `node tools/home2-preview.mjs <폴더> "관리 시안" manage-home` → 위 줄에 화면별 (새)/원래 단추. tests/e2e/app.entry.js가 globalThis.__duskDrafts.manage로 연다.
+- 시안에선 화면 안 검색칸을 빼고 위 막대 검색을 그대로 쓴다. 폰 자세히는 ui-kit Drawer(아래 판).
+- 사용자 OK 뒤: 실제 값(characters.js·modules.js·plugins.js 동작)에 잇기, 모듈 병합은 모듈 호환 애드온 차례에.
