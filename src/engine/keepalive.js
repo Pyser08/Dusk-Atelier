@@ -23,7 +23,15 @@ export const nonceMessages = (id) => [{ role: "user", content: `${pingTag(id)} �
 // 직전 본 요청 본문(JSON 글) → 출력만 줄인 핑 본문. 대화·시스템·도구·안전 설정은 손대지 않는다. 못 읽으면 null
 export function patchBody(body, maxOut = KEEPALIVE_DEFAULTS.maxOut) {
   let b; try { b = JSON.parse(String(body ?? "")); } catch { return null; }
-  if (!b || typeof b !== "object" || !Array.isArray(b.contents)) return null;
+  if (!b || typeof b !== "object") return null;
+  // 신고 #298: OpenRouter 같은 OpenAI 형식 본문(messages)도 — 앞부분은 그대로 두고 출력 한도만 10, 추론은 가장 낮게(설정이 있을 때만)
+  if (Array.isArray(b.messages) && !Array.isArray(b.contents)) {
+    if (b.max_completion_tokens != null) b.max_completion_tokens = maxOut; else b.max_tokens = maxOut;
+    if (b.reasoning && typeof b.reasoning === "object") { if (b.reasoning.effort != null) b.reasoning.effort = "low"; if (Number(b.reasoning.max_tokens) > PING_BUDGET) b.reasoning.max_tokens = PING_BUDGET; }
+    if (typeof b.reasoning_effort === "string") b.reasoning_effort = "low";
+    return JSON.stringify(b);
+  }
+  if (!Array.isArray(b.contents)) return null;
   const k = b.generation_config ? "generation_config" : b.generationConfig ? "generationConfig" : "generation_config";
   b[k] = { ...(b[k] && typeof b[k] === "object" ? b[k] : {}), maxOutputTokens: maxOut };
   leastThinking(b[k]);
