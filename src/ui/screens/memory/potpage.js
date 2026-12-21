@@ -26,9 +26,7 @@ export async function renderMemoryPot(ctx, host, { redraw }) {
   const seg = segmented(POT_TABS, tab, (v) => { m.potTab = v; redraw(); }, "인물 위키 항목");
   const tabs = h("div", { style: "overflow-x:auto;padding-bottom:2px", id: "rb-pot-tabs" }, seg);
   const pane = h("div", { class: "rb-pot-pane", style: "display:grid;gap:12px", "data-pot-tab": tab }, loading("불러오는 중", { rows: 3 }));
-  replace(host, h("div", { class: "rb-me rb-pot-page", id: "rb-mem-pot", style: "display:grid;gap:12px" }, (ctx.ui2?.memIntro?.("pot", { label: "인물 위키 설정", back: { label: "장기 기억", run: back.onClick },
-      when: "인물 위키가 어떻게 자동으로 쌓이는지 보고, 무엇을 얼마나 자세히 기억할지 바꿀 때",
-      help: ["개요 탭에서 지금 상태를 보고 캐릭터마다 위키를 켜고 꺼요.", "설정 탭에서 무엇을 얼마나 자세히 기억할지 정해요.", "고급 탭에서 AI 모델·세부 기능·저장 위치·되돌리기를 다뤄요."] }) ?? pageHead("인물 위키 설정", { back })), hero, tabs, pane));
+  replace(host, h("div", { class: "rb-me rb-pot-page", id: "rb-mem-pot", style: "display:grid;gap:12px" }, (ctx.ui2?.memIntro?.("pot", { label: "인물 위키 설정", back: { label: "장기 기억", run: back.onClick }, when: "", help: [] })   /* 12-21 사용자: 설정 화면엔 안내 칸 없이 제목만(상태 카드·설명이 이미 있음) */ ?? pageHead("인물 위키 설정", { back })), hero, tabs, pane));
   let ov = { nodes: [] };
   try { ov = await potOverview(ctx, redraw); }
   catch (e) { console.log("[Dusk Atelier] 인물 위키 개요 오류", e); if (tab !== "settings") return replace(pane, note("err", `인물 위키 개요를 그리지 못했어요: ${e?.message ?? e}`)); }

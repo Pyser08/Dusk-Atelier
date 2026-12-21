@@ -94,9 +94,7 @@ export async function renderMemoryErosync(ctx, host, { redraw }) {
   const tabs = h("div", { style: "overflow-x:auto;padding-bottom:2px", id: "rb-erosync-tabs" }, seg);
   const hero = erosyncSection(ctx, () => {});
   replace(host, h("div", { class: "rb-me rb-ero-page", style: "display:grid;gap:12px" },
-    (ctx.ui2?.memIntro?.("erosync", { label: "NSFW 설정", back: { label: "장기 기억", run: back.onClick },
-      when: "성인 장면을 기록하고 표현 수위·분석을 정하고 싶을 때",
-      help: ["개요 탭에서 성인 기록을 어디서 보는지 확인해요.", "장면·수위 탭에서 장면 기록과 표현 수위를 정해요.", "분석·관리 탭에서 지난 대화를 다시 분석하고 기록을 다뤄요."] }) ?? pageHead("NSFW 설정", { back })),
+    (ctx.ui2?.memIntro?.("erosync", { label: "NSFW 설정", back: { label: "장기 기억", run: back.onClick }, when: "", help: [] })   /* 12-21 사용자: 설정 화면엔 안내 칸 없이 제목만(상태 카드·설명이 이미 있음) */ ?? pageHead("NSFW 설정", { back })),
     scan?.found && tab === "home" ? p(scanLine(scan), "rb-erosync-found-top") : null,
     hero, tabs, paneHost));
   show(tab);
