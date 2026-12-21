@@ -17,6 +17,7 @@ import { reload } from './modules.js';
 import { renderPresets } from './presets.js';
 import { renderLoreLog } from './lorelog.js';
 import { renderSizeMeter } from './sizemeter.js';
+import { introOf } from './intro.js';
 
 export function tile(ic, title, desc, onClick, id) {
   return h(
@@ -41,17 +42,20 @@ export function renderTools(ctx) {
 
   // 1.8.3(목업 5): 같은 크기 타일 7개 → '자주 쓰는 도구 3' + '확인·복구 4' 목록. 도움 주신 분들은 이름·한 줄 설명만(원문 글 링크 없음).
   // 2.2.0 3번 목업 A: 큰 아이콘 타일. 묶음 이름(자주 쓰는 도구 · 확인·복구)은 타일 줄 위 작은 제목으로 남긴다.
+  const neo = !globalThis.__duskOldUI && !!ctx.ui2;   // 12-21 새 화면: 메인 홈 결(흰 카드·한 색 아이콘·오른쪽 화살표)
   const TK = { palette: "look", preset: "fix", image: "make", book: "fix", size: "pin", info: "link", download: "fix", history: "look" };
   const row = (ic, title, desc, onClick, id) => h(
     "button",
     { type: "button", class: ["rb-toolrow", "rb-tooltile", `k-${TK[ic] ?? "fix"}`], onClick, id },
     h("span", { class: "ico", "aria-hidden": "true" }, icon(ic, 20)),
-    h("b", null, title), h("small", null, desc)
+    neo ? h("span", { class: "rb-tt-txt" }, h("b", null, title), h("small", null, desc)) : h("b", null, title), neo ? null : h("small", null, desc),
+    neo ? h("span", { class: "rb-tt-go", "aria-hidden": "true" }, icon("chevron", 16)) : null
   );
-  const group = (title, ...rows) => h("section", { class: "rb-toolgrp rb-tooltiles" }, h("span", { class: "h" }, title), h("div", { class: "grid" }, ...rows.filter(Boolean)));
+  const group = (title, ...rows) => { const list = rows.filter(Boolean); return h("section", { class: "rb-toolgrp rb-tooltiles" }, h("span", { class: "h" }, title, neo ? h("em", { class: "rb-tt-n" }, String(list.length)) : null), h("div", { class: "grid" }, ...list)); };
   const content = h(
     "div",
     { class: "rb-section rb-tools3", style: "flex:1;min-width:0" },
+    introOf(ctx, "tools", { label: "도구", help: ["위 칸은 자주 쓰는 도구예요. 프리셋으로 모듈 조합을 저장해 두면 한 번에 바꿀 수 있어요.", "무언가 이상하면 아래 ‘확인 · 복구’ 칸에서 로어북 로그·용량 측정부터 봐요.", "큰 작업 전에는 ‘전체 백업·복원’으로 백업을 만들어 두면 안전해요."] }),
     h("div", { class: "rb-tools3-grid" },
       h("div", { class: "rb-tools3-col" },
         group("자주 쓰는 도구",

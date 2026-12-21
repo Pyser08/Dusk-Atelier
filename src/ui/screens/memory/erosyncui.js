@@ -13,7 +13,7 @@ function userToggle(er) {
   return h("div", { class: "rb-toggle", id: "rb-ero-user" }, h("div", { class: "t" }, h("b", null, "user에게도 적용"), h("small", null, "내 캐릭터(user)의 상태·성향·개방도도 관찰해서, 인물들이 나를 어떻게 대할지 판단할 때 참고해요. user의 행동을 대신 정하지는 않아요.")), sw);
 }
 
-export function erosyncSection(ctx, onChange = () => {}) {
+export function erosyncSection(ctx, onChange = () => {}, { lean = false } = {}) {
   const er = ctx.erosync;
   if (!er) return null;
   const stateBox = h("div", { id: "rb-erosync-state" });
@@ -44,6 +44,11 @@ export function erosyncSection(ctx, onChange = () => {}) {
     await paint();
   } });
   void paint();
+  // 12-21(사용자): 새 화면은 상태·설명 없이 켜기 스위치들만(꺼지는 이유·겹침 안내는 그대로)
+  if (lean) return h("section", { class: "rb-card rb-mem-sec", id: "rb-erosync", style: "display:grid;gap:10px" },
+    h("h3", null, "성인 기능"),
+    h("div", { class: "rb-toggle" }, h("div", { class: "t" }, h("b", null, "성인 기능 켜기"), h("small", null, "기본은 꺼짐 · 켜면 다음 응답부터 반영")), sw),
+    userToggle(er), overlap, note);
   return h("section", { class: "rb-card rb-mem-sec", id: "rb-erosync", style: "display:grid;gap:10px" },
     h("h3", null, "성인 기능 (장면 연출)"),
     stateBox,

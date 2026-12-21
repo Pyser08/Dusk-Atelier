@@ -156,7 +156,9 @@ async function drawCharacters(ctx) {
   ctx.setNavCount("characters", st.chars.length);
   if (!st.charSel || !st.chars.some((c) => c.chaId === st.charSel)) st.charSel = list[0]?.chaId ?? null;
   // 2.2.0(4번 B): 기본은 카드 갤러리(게이지로 카드 크기), 옆 버튼으로 목록 보기. 줄 DOM은 같고 모양만 CSS로 바꾼다(끌기·폴더·여러 개 고르기 그대로).
-  const gallery = (ctx.prefs.ui?.charView ?? "grid") !== "list";
+  // 12-21(사용자): 폰은 목록형이 기본. 폰·PC 보기는 따로 기억한다(폰: charViewM)
+  const vKey = ctx.isMobile() ? "charViewM" : "charView";
+  const gallery = (ctx.prefs.ui?.[vKey] ?? (ctx.isMobile() ? "list" : "grid")) !== "list";
   const cardPx = Math.min(260, Math.max(110, Number(ctx.prefs.ui?.charCard) || 160));
   const box = h("div", { class: ["rb-list rb-scroll", gallery && "rb-chargal"], role: "listbox", "aria-label": "캐릭터 목록", style: `padding-top:12px;--cg:${cardPx}px` });
   const lazy = ctx.assets.lazy(box);
@@ -338,8 +340,8 @@ async function drawCharacters(ctx) {
   sizeIn?.addEventListener("input", () => box.style.setProperty("--cg", `${sizeIn.value}px`));
   sizeIn?.addEventListener("change", () => ctx.prefs.saveUi({ charCard: Number(sizeIn.value) }).catch(() => {}));
   const viewBtn = iconBtn(gallery ? "list" : "grid", gallery ? "목록으로 보기" : "카드로 보기", { id: "rb-char-view", onClick: () => {
-    ctx.prefs.saveUi({ charView: gallery ? "list" : "grid" }).catch(() => {});
-    if (ctx.prefs.ui) ctx.prefs.ui.charView = gallery ? "list" : "grid";
+    ctx.prefs.saveUi({ [vKey]: gallery ? "list" : "grid" }).catch(() => {});
+    if (ctx.prefs.ui) ctx.prefs.ui[vKey] = gallery ? "list" : "grid";
     renderCharacters(ctx);
   } });
   const viewBox = h("div", { class: "rb-charview" }, sizeIn, viewBtn);

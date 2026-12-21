@@ -35,6 +35,45 @@ const inner = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta 
     await J("da_interop:reg:sum", { spec: 1, id: "sum", name: "자동 요약", pluginName: "risupot", version: "0.9.2", appliedRev: 1, values: { len: "짧게" }, fields: [{ key: "len", label: "요약 길이", type: "text" }], presets: [] });
     await J("da_interop:patch:sum", { rev: 2, values: { len: "길게" }, updatedAt: Date.now() });
     const perms = { tts_helper: { allow: true, at: Date.now() - 36e5 }, "unknown-tool": { allow: false, at: Date.now() - 864e5 } };
+    // 12-21: 본체는 ctx.erosync를 더는 잇지 않는다 — 미리보기에서 NSFW 설정 화면을 보이려고 시험용 가짜를 붙인다
+    {     const snap = { ok: true, scope: {}, turnIndex: 5, contentMode: "nsfw", people: [
+      { id: "p1", name: "리안", aliases: [], role: "메인", axes: [{ axis: "initiative", base: 60, value: 80 }, { axis: "extremity", base: 30, value: 30 }], interest: 70, sexual: { eroticInterest: 70, sexualOpenness: 55 }, pref: { f: 40, m: 60, x: 0, total: 100 }, nonPerson: false, sfw: false },
+      { id: "p2", name: "카엘", aliases: [], role: "주요", axes: [{ axis: "initiative", base: 40, value: 40 }], sexual: null, nonPerson: false, sfw: false },
+      { id: "p3", name: "시로코", aliases: [], role: "메인", axes: [{ axis: "initiative", base: 60, value: 80 }, { axis: "extremity", base: 30, value: 30 }], sexual: { eroticInterest: 70, sexualOpenness: 55 }, pref: { f: 40, m: 60, x: 0, total: 100 }, nonPerson: false, sfw: false },
+      { id: "p4", name: "호시노", aliases: [], role: "주요", axes: [{ axis: "initiative", base: 40, value: 40 }], sexual: null, nonPerson: false, sfw: false },
+      { id: "p5", name: "엑스트라", aliases: [], axes: [], sexual: null }
+    ], goals: [{ id: "g2", actor: "p3", actorName: "시로코", target: "p4", targetName: "호시노", type: "flirt", typeLabel: "플러팅", status: "active", priority: 55, objective: "순찰 끝나고 둘이 남기", nextMove: "" },{ id: "g1", actor: "p1", actorName: "리안", target: "p2", targetName: "카엘", type: "sexual_intercourse", typeLabel: "성관계 목표", status: "active", priority: 70, objective: "단둘이 되기", nextMove: "자리를 옮기자고 한다" }],
+    rivalries: [{ actor: "p2", actorName: "카엘", rival: "p1", rivalName: "리안", intensity: 40, reason: "" }],
+    relations: [{ from: "p3", fromName: "시로코", to: "p4", toName: "호시노", affection: 70, eroticAttraction: 60, hatred: 0 }],
+    rests: [{ actor: "p3", actorName: "시로코", target: "p4", targetName: "호시노", until: 8, left: 3 }],
+    temp: [{ from: "p3", fromName: "시로코", to: "p4", toName: "호시노", points: [{ turn: 1, a: 50, e: 40, h: 0 }, { turn: 3, a: 60, e: 50, h: 5 }, { turn: 5, a: 70, e: 60, h: 0 }] }] };
+    window.__opened = 0;
+    ctx.erosync ??= { isRunning: () => true, on: () => true, read: async () => snap, open: async () => true,
+      config: async (patch) => { const st = (window.__cf ??= { mode: "normal", frequency: 55, autonomy: 70, goalPersistence: 70, cooldownTurns: 2, maxActorsPerTurn: 2, recentMessages: 14, progressiveFollowUp: true, autoVerifyCharacters: true, autoRefreshProfiles: false, developmentMode: "review" }); if (patch) Object.assign(st, patch); return { ok: true, maxActors: 10, values: { ...st } }; },
+      prompts: async (patch) => { const st = (window.__pr ??= { changed: false, text: "기본 글" }); if (patch) { st.changed = !!patch.text; st.text = patch.text || "기본 글"; window.__prLast = patch; } return { ok: true, pages: [{ id: "director", name: "장면 판단", use: "", branchy: true, sections: [{ id: "director.role", title: "역할", desc: "", kind: "common", branches: ["common"], texts: { common: { text: st.text, base: "기본 글", changed: st.changed, missing: [] } } }] }] }; },
+      profile: async (op, ...a) => { const w = window; w.__pf ??= { ov: {}, calls: [] }; w.__pf.calls.push([op, ...a]);
+        if (op === "get") return { ok: true, id: a[0], name: "시로코", sfw: false, scalars: [{ key: "initiative", label: "주도성", base: 40, override: w.__pf.ov.initiative ?? null, sexual: false }, { key: "sexualOpenness", label: "성적 개방성", base: 55, override: null, sexual: true }],
+          eroticInterest: { base: 50, override: null }, gender: { analysed: "여자", override: "" }, cycle: { override: "" }, pref: { base: { female: 10, male: 80, genderless: 10 }, override: null }, changed: false };
+        if (op === "edit") { Object.assign(w.__pf.ov, a[1]); return { ok: true }; }
+        if (op === "reset") { w.__pf.ov = {}; return { ok: true }; }
+        if (op === "status") return { ok: true, running: false, message: "" };
+        if (op === "start") return { ok: true, running: true };
+        return { ok: true }; },
+      guard: () => window.__gd ?? { on: false, obsessionCap: 20, sameTargetTurns: 3, restTurns: 4 }, loadGuard: async () => {}, setGuard: async (v) => { window.__gd = { ...(window.__gd ?? { on: false, obsessionCap: 20, sameTargetTurns: 3, restTurns: 4 }), ...v }; },
+      presets: async () => (window.__ps ??= []).slice(),
+      savePreset: async (name) => { if (!name.trim()) return { ok: false, reason: "이름을 적어 주세요" }; (window.__ps ??= []).push({ id: "x" + window.__ps.length, name, level: { contentMode: "nsfw" }, config: {}, guard: null }); return { ok: true, replaced: false, list: window.__ps.slice() }; },
+      applyPreset: async (id) => { window.__psApplied = id; return { ok: true, name: id }; },
+      deletePreset: async (id) => { window.__ps = (window.__ps ?? []).filter((p) => p.id !== id); return window.__ps.slice(); },
+      tags: async (id) => (window.__tg ??= {})[id] ?? { likes: [], limits: [] },
+      setTags: async (id, v) => { (window.__tg ??= {})[id] = v; window.__tgCalls = (window.__tgCalls ?? 0) + 1; return { ok: true, value: v }; },
+      tempTrend: async (v) => { if (typeof v === "boolean") window.__tt = v; return window.__tt ?? true; },
+      userTrack: async (v) => { if (typeof v === "boolean") window.__ut = v; return window.__ut ?? false; },
+      review: async (op, id) => { const w = window; w.__rv ??= [{ id: "c1", actor: "p3", actorName: "시로코", target: "", targetName: "", scope: "global", trait: "initiative", label: "주도성", direction: "increase", pattern: "", motive: "", stage: "", confidence: 82, evidenceCount: 4, scenes: 3, step: 5, reasons: ["먼저 말을 걸었다"], status: "pending_review" }, { id: "c2", actor: "p3", actorName: "시로코", target: "p4", targetName: "호시노", scope: "relation", trait: "qualitative", label: "행동 경향", direction: "increase", pattern: "둘만 있을 때 말수가 늘어난다", motive: "", stage: "", confidence: 70, evidenceCount: 4, scenes: 3, step: 0, reasons: [], status: "pending_review" }];
+        if (op === "list") return { ok: true, items: w.__rv.slice(), mode: "standard_auto" };
+        w.__rvCalls = [...(w.__rvCalls ?? []), [op, id]]; w.__rv = w.__rv.filter((x) => x.id !== id); return { ok: true }; },
+      undoScene: async () => { window.__undo = (window.__undo ?? 0) + 1; return { ok: true, left: 2, turnIndex: 4 }; },
+      content: async (patch) => { const st = (window.__lv ??= { ok: true, contentMode: "nsfw", extremityLimit: "unlimited", nsfwPlus: false, recheck: false, limits: [{ key: "moderate", cap: 20, label: "대화 안에서만" }, { key: "unlimited", cap: 100, label: "제한 없음" }] }); if (patch) Object.assign(st, patch); return { ...st }; } };
+    __app.ctx.openErosync = async () => { window.__opened++; return true; }; }
     ctx.bridge ??= { perms: async () => perms, setPerm: async (id, v) => { if (v == null) delete perms[id]; else perms[id] = { allow: v, at: Date.now() }; } }; };
   const ui = { promptIntroDone: true, tourDone: true, tourVer: 99, onboardDone: true, onboardVer: 99, uiMode: "advanced", devMode: true, simpleNoticeDone: true };
   window.bootApp({ "rbm:seenVersion:v1": "9.9.9", "rbm:ui:v1": JSON.stringify(ui) }, { memory: true, story: true, onboard: true, mods: true, widgetHome: true, easylore: true, modcompat: true, innerthought: true, protlink: true, protlinkKeepDb: true, stealth: true })

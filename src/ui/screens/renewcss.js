@@ -197,5 +197,32 @@ ${W} #rb-protlink-body .rb-scard:hover{transform:translateY(-2px);box-shadow:0 1
 ${W} .rb-pl-tl{border-radius:22px}
 ${W} .rb-pl-tl::before{display:none}
 
-@media (prefers-reduced-motion:reduce){${W} .rb-row,${W} .rb-detail > *,${W} .rb-detail .rb-stat,${W} .rb-plug-upd,${W} .rb-io-steps li,${W} .rb-folder-body > *,${W} .rb-aib-card,${W} .rb-aib-step,${W} .rb-pb-mainc > *,${W} .rb-pb-sidec > *,${W} .rb-ct-ways,${W} .rb-ct-way,${W} .rb-ct-card,${W} .rb-el-body .el-shelves > *{animation:none !important}${W} .rb-ping::after{animation:none}${W} .rb-row,${W} .rb-row > img,${W} .rb-cface{transition:none !important}${W} .rb-chargal .rb-row:hover{transform:none}}
+/* 메인 홈 › 도구(12-21): 묶음마다 흰 카드 하나, 안은 한 색 아이콘 줄(왼쪽 색 막대·여러 색 없음) */
+${W} .rb-tools3{padding-top:8px}
+${W} .rb-tooltiles{gap:0;padding:16px 14px 12px;border-radius:24px;background:var(--rb-surf);border:1px solid var(--rb-line);box-shadow:var(--rb-shadow-card,0 1px 2px rgba(0,0,0,.05))}
+${W} .rb-tooltiles > .h{display:flex;align-items:center;gap:8px;padding:0 6px 10px;font-size:14px;font-weight:700;color:var(--rb-text)}
+${W} .rb-tt-n{font-style:normal;font-size:11.5px;font-weight:700;min-width:22px;height:20px;padding:0 7px;border-radius:999px;display:inline-grid;place-items:center;background:var(--rb-acc-soft);color:var(--rb-acc-text)}
+${W} .rb-tooltiles .grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:4px}
+${W} .rb-tooltile{flex-direction:row;align-items:center;gap:12px;min-height:0;padding:12px;border:0;border-radius:16px;background:transparent;box-shadow:none;transition:background .2s,transform .3s cubic-bezier(.34,1.56,.64,1)}
+${W} .rb-tooltile::before{display:none}
+${W} .rb-tooltile .ico{width:42px;height:42px;margin:0;border-radius:14px;flex:none;background:var(--rb-acc-soft);border:0;color:var(--rb-acc-text);box-shadow:none;transition:background .25s,color .25s,transform .3s cubic-bezier(.34,1.56,.64,1)}
+${W} .rb-tt-txt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+${W} .rb-tt-txt b{font-size:14px;color:var(--rb-text)}
+${W} .rb-tt-txt small{font-size:12.5px;color:var(--rb-sub);line-height:1.45}
+${W} .rb-tt-go{display:flex;color:var(--rb-mute);flex:none;transition:transform .25s,color .2s}
+@media (hover:hover){${W} .rb-tooltile:hover{background:color-mix(in srgb,var(--rb-surf2) 70%,transparent);border-color:transparent;box-shadow:none}${W} .rb-tooltile:hover .ico{background:var(--rb-acc);color:#fff;transform:scale(1.06)}${W} .rb-tooltile:hover .rb-tt-go{transform:translateX(3px);color:var(--rb-acc)}}
+${W} .rb-tooltile:active{transform:scale(.985)}
+${W} .rb-tooltile:focus-visible{outline:2px solid var(--rb-acc);outline-offset:1px}
+${W} .rb-sthanks{border-radius:24px;border:1px solid var(--rb-line);background:var(--rb-surf);box-shadow:var(--rb-shadow-card,0 1px 2px rgba(0,0,0,.05))}
+${W} .rb-sthanks-head{background:none;border-bottom:1px solid var(--rb-line2);padding:18px 108px 14px 20px}
+${W} .rb-sthanks-grid{gap:2px 10px;padding:10px 12px 14px}
+${W} .rb-sthanks-item{background:transparent;border:0;border-radius:14px;padding:8px;transition:background .2s}
+${W} .rb-sthanks-item .emo{background:var(--rb-surf2);box-shadow:none;border-radius:12px}
+@media (hover:hover){${W} .rb-sthanks-item:hover{background:color-mix(in srgb,var(--rb-surf2) 70%,transparent)}}
+${E} .rb-tools3-grid > *,${E} .rb-tools3-col > *{animation:rbr-rise .4s cubic-bezier(.2,.8,.2,1) both}
+${stagger(`${E} .rb-tools3-col > *`, 3, 70, 40)}${E} .rb-tools3-grid > .rb-sthanks{animation-delay:200ms}
+${E} .rb-tooltiles .grid > *{animation:rbr-rise .36s cubic-bezier(.2,.8,.2,1) both}${stagger(`${E} .rb-tooltiles .grid > *`, 8, 30, 120)}
+@media (max-width:760px){${W} .rb-tooltiles .grid{grid-template-columns:minmax(0,1fr);gap:2px}${W} .rb-tooltile{padding:10px 8px}${W} .rb-tooltile small{-webkit-line-clamp:unset;display:block}${W} .rb-tooltiles{padding:14px 10px 8px;border-radius:22px}${W} .rb-sthanks-head{padding-right:92px}}
+
+@media (prefers-reduced-motion:reduce){${W} .rb-tooltile,${W} .rb-tooltile .ico,${W} .rb-tools3-col > *,${W} .rb-tools3-grid > *,${W} .rb-tooltiles .grid > *,${W} .rb-row,${W} .rb-detail > *,${W} .rb-detail .rb-stat,${W} .rb-plug-upd,${W} .rb-io-steps li,${W} .rb-folder-body > *,${W} .rb-aib-card,${W} .rb-aib-step,${W} .rb-pb-mainc > *,${W} .rb-pb-sidec > *,${W} .rb-ct-ways,${W} .rb-ct-way,${W} .rb-ct-card,${W} .rb-el-body .el-shelves > *{animation:none !important}${W} .rb-ping::after{animation:none}${W} .rb-row,${W} .rb-row > img,${W} .rb-cface{transition:none !important}${W} .rb-chargal .rb-row:hover{transform:none}}
 `;
