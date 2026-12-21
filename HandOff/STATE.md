@@ -3026,3 +3026,12 @@ HypaPlus v1.0.9에서 쓸 만한 것만 우리 방식으로 새로 구현(코드
 - 미리보기: `node tools/home2-preview.mjs <폴더> "관리 시안" manage-home` → 위 줄에 화면별 (새)/원래 단추. tests/e2e/app.entry.js가 globalThis.__duskDrafts.manage로 연다.
 - 시안에선 화면 안 검색칸을 빼고 위 막대 검색을 그대로 쓴다. 폰 자세히는 ui-kit Drawer(아래 판).
 - 사용자 OK 뒤: 실제 값(characters.js·modules.js·plugins.js 동작)에 잇기, 모듈 병합은 모듈 호환 애드온 차례에.
+
+## 12-21 애드온 리뉴얼 일괄(사용자 "6번까지 싹", 애드온마다 승인 없이) — 1. 관리
+- 관리 개요: src/ui2/screens/manage/ManHub.jsx(실제 값: sectionhome readCounts·통합 검색·자주 하는 일). 시안 ManageDraft.jsx는 지움.
+- 캐릭터·모듈·플러그인: 화면 머리 = src/ui/screens/intro.js introOf(ctx,id)(ctx.ui2.memIntro, 탭마다 한 번 만들어 재사용). 몸통은 옛 DOM 그대로, 모양·움직임은 src/ui/screens/renewcss.js(RENEW_CSS, styles.js 맨 끝).
+- 플러그인 연동 설정 다시 짬(viewInterop: 세 걸음 안내·상태 뜻 글·허용 목록 설명), 옛 화면은 viewInteropOld. 새 버전 띠(.rb-plug-upd), 개요 '플러그인 업데이트 확인' → state.pluginCheckNext.
+- 캐릭터: 그림 없는 봇은 첫 글자 그라데이션(.rb-cface), 자세히 단추 묶음(고치기/새 버전 받기·제작자용/맨 아래 삭제).
+- '원래 UI' 스위치: globalThis.__duskOldUI + .rb-win[data-dk-old] → 새 코드·CSS가 닿지 않는다(미리보기 전용). app.js go()가 탭을 막 열면 .rb-main[data-r2-enter] 1.5초(목록 들어오기 움직임).
+- 미리보기: `node tools/renew-preview.mjs <폴더>`(위 막대: 새 UI/원래 UI + 화면 단추, 탭 목록은 tools/renew-tabs.json). 사진: /home/user/shotkit/rn.mjs.
+- 배포 때: 관리 애드온 minCore 올리기(새 코어 모듈 intro.js 사용).

@@ -1,0 +1,117 @@
+// 12-21 애드온 리뉴얼(관리부터): 옛 화면(빛 DOM)을 메인 홈 결(회색 바탕 + 흰 카드 22~24px + 포인트 한 색)로 덮어쓴다.
+//   배치·기능은 그대로, 모양과 움직임만. 미리보기 '원래 UI'(.rb-win[data-dk-old])와 옛 코어에서는 닿지 않는다.
+//   리스 호환: 중첩·@container·:has 없이 평범한 선택자만. 움직임은 짧고 한 번만(탭을 막 연 뒤 data-r2-enter 동안), 움직임 줄이기 설정이면 끈다.
+const W = ".rb-win:not([data-dk-old])";
+const E = `${W} .rb-main[data-r2-enter]`;
+const stagger = (sel, n = 12, step = 35, base = 40) => Array.from({ length: n }, (_, i) => `${sel}:nth-child(${i + 1}){animation-delay:${base + i * step}ms}`).join("");
+export var RENEW_CSS = `
+@keyframes rbr-rise{from{opacity:0;transform:translateY(10px)}}
+@keyframes rbr-pop{from{opacity:0;transform:scale(.92)}}
+@keyframes rbr-push{from{opacity:0;transform:translateX(14px)}}
+@keyframes rbr-ping{0%{transform:scale(1);opacity:.7}80%,100%{transform:scale(2.6);opacity:0}}
+${W} .rb-memintro{margin:0 0 4px}
+${W} .rb-ping{position:relative;display:inline-block;width:8px;height:8px;border-radius:99px;background:var(--rb-acc);flex:none}
+${W} .rb-ping::after{content:"";position:absolute;inset:0;border-radius:inherit;background:inherit;animation:rbr-ping 1.8s cubic-bezier(.2,.8,.2,1) infinite}
+
+/* ── 공통: 위 칸 고르기(모듈/모듈 병합, 플러그인 네 칸) — 회색 통 안 흰 알약, 칸 이름 아래 한 줄 뜻 ── */
+${W} .rb-modsw .rb-seg,${W} .rb-plugins .rb-seg{display:flex;gap:4px;padding:4px;border-radius:20px;background:color-mix(in srgb,var(--rb-surf2) 70%,transparent);border:1px solid var(--rb-line);box-shadow:none;max-width:none;width:100%}
+${W} .rb-modsw .rb-seg button,${W} .rb-plugins .rb-seg button{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;border-radius:16px;padding:8px 10px;min-height:44px;font-weight:700;font-size:13.5px;color:var(--rb-sub);background:transparent;border:0;transition:background .3s cubic-bezier(.2,.8,.2,1),color .2s,box-shadow .3s,transform .16s}
+${W} .rb-modsw .rb-seg button[data-sub]::after,${W} .rb-plugins .rb-seg button[data-sub]::after{content:attr(data-sub);font-size:11px;font-weight:500;color:var(--rb-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+${W} .rb-modsw .rb-seg button[aria-checked=true],${W} .rb-plugins .rb-seg button[aria-checked=true]{background:var(--rb-surf);color:var(--rb-acc-text,var(--rb-acc));box-shadow:var(--rb-shadow-card,0 1px 3px rgba(0,0,0,.08))}
+${W} .rb-modsw .rb-seg button:hover:not([aria-checked=true]),${W} .rb-plugins .rb-seg button:hover:not([aria-checked=true]){background:color-mix(in srgb,var(--rb-surf) 45%,transparent);color:var(--rb-text)}
+${W} .rb-modsw .rb-seg button:active,${W} .rb-plugins .rb-seg button:active{transform:scale(.97)}
+${W} .rb-plugins .rb-plug-seg{margin:2px 0 4px}
+${W} .rb-modsw{padding:4px 16px 6px}
+@media (max-width:560px){${W} .rb-modsw .rb-seg button[data-sub]::after,${W} .rb-plugins .rb-seg button[data-sub]::after{display:none}}
+
+/* ── 공통: 목록 줄(모듈·플러그인·연동) — 흰 카드 22px, 손이 닿으면 살짝 뜸 ── */
+${W} .rb-modsw-body .rb-list .rb-row,${W} .rb-plugins .rb-row{border-radius:18px;border:1px solid var(--rb-line);background:var(--rb-surf);box-shadow:var(--rb-shadow-card,0 1px 2px rgba(0,0,0,.05));margin:0 0 8px;transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .2s,border-color .2s,background .2s,opacity .3s}
+${W} .rb-modsw-body .rb-list .rb-row:hover,${W} .rb-plugins .rb-row:hover{border-color:color-mix(in srgb,var(--rb-sub) 35%,var(--rb-line));box-shadow:0 8px 22px -14px rgba(0,0,0,.35)}
+${W} .rb-modsw-body .rb-list .rb-row[aria-selected=true]{border-color:var(--rb-acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--rb-acc) 18%,transparent);background:color-mix(in srgb,var(--rb-acc) 4%,var(--rb-surf))}
+${W} .rb-modsw-body .rb-list .rb-row.off,${W} .rb-plugins .rb-row.off{opacity:.72}
+${W} .rb-modsw-body .rb-list .rb-row .grip{transition:color .2s,transform .2s;cursor:grab}
+${W} .rb-modsw-body .rb-list .rb-row:hover .grip{color:var(--rb-sub);transform:translateX(-2px)}
+${W} .rb-onlab{transition:color .25s}
+${W} .rb-switch{transition:background .25s,box-shadow .25s}
+${W} .rb-switch[aria-checked=true]{box-shadow:0 0 0 4px color-mix(in srgb,var(--rb-acc) 14%,transparent)}
+${E} .rb-modsw-body .rb-list > .rb-row,${E} .rb-plugins .rb-plcat-b > .rb-row,${E} .rb-io-list > .rb-row{animation:rbr-rise .38s cubic-bezier(.2,.8,.2,1) both}
+${stagger(`${E} .rb-modsw-body .rb-list > .rb-row`)}${stagger(`${E} .rb-plugins .rb-plcat-b > .rb-row`)}
+${W} .rb-modbar{padding:2px 16px 4px}
+${W} .rb-modbar .rb-chip{border-radius:999px;transition:background .2s,color .2s,transform .16s}
+${W} .rb-modbar .rb-chip:active{transform:scale(.95)}
+
+/* ── 캐릭터: 카드 갤러리 ── */
+${W} .rb-chargal .rb-row{border-radius:22px;padding:9px 9px 8px;background:var(--rb-surf);border:1px solid var(--rb-line);box-shadow:var(--rb-shadow-card,0 1px 2px rgba(0,0,0,.05));transition:transform .3s cubic-bezier(.34,1.56,.64,1),box-shadow .2s,border-color .2s}
+${W} .rb-chargal .rb-row:hover{transform:translateY(-3px);box-shadow:0 14px 30px -18px rgba(0,0,0,.4);border-color:color-mix(in srgb,var(--rb-sub) 30%,var(--rb-line))}
+${W} .rb-chargal .rb-row[aria-selected=true]{border-color:var(--rb-acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--rb-acc) 20%,transparent),0 14px 30px -18px rgba(0,0,0,.35)}
+${W} .rb-chargal .rb-row > img,${W} .rb-chargal .rb-row > span:not(.grip):not(.rb-mcb){aspect-ratio:5/4;border-radius:16px !important;transition:transform .5s cubic-bezier(.34,1.56,.64,1),filter .3s}
+${W} .rb-chargal .rb-row:hover > img,${W} .rb-chargal .rb-row:hover > .rb-cface{transform:scale(1.03);filter:brightness(1.05)}
+${W} .rb-chargal .rb-row .name{font-weight:800;font-size:14.5px}
+${W} .rb-chargal .rb-row .rb-rowedit{border-radius:999px}
+${W} .rb-chargal .rb-row > .grip{opacity:0;transition:opacity .2s}
+${W} .rb-chargal .rb-row:hover > .grip,${W} .rb-chargal .rb-row:focus-within > .grip{opacity:1}
+@media (hover:none){${W} .rb-chargal .rb-row > .grip{opacity:1}}
+${W} .rb-cface{display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;color:#fff;background:linear-gradient(150deg,hsl(var(--h,210) 70% 72%),hsl(calc(var(--h,210) + 40) 60% 52%));text-shadow:0 1px 2px rgba(0,0,0,.15)}
+${W} .rb-chargal .rb-cface{font-size:30px}
+${E} .rb-chargal > .rb-row,${E} .rb-chargal .rb-folder-body > .rb-row{animation:rbr-rise .4s cubic-bezier(.2,.8,.2,1) both}
+${stagger(`${E} .rb-chargal > .rb-row`, 16, 30)}${stagger(`${E} .rb-chargal .rb-folder-body > .rb-row`, 12, 30)}
+${W} .rb-list:not(.rb-chargal) .rb-row{border-radius:16px;transition:background .2s}
+${W} .rb-folder{border-radius:12px;transition:background .2s}
+${W} .rb-folder .chev svg{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+${W} .rb-folder-body.just-opened > *{animation:rbr-rise .32s cubic-bezier(.2,.8,.2,1) both}
+${W} .rb-main > .rb-chips{padding-top:2px}
+/* 오른쪽 자세히(캐릭터·모듈 공통 패널) */
+${W} .rb-detail .rb-stats{gap:8px}
+${W} .rb-detail .rb-stat{border-radius:16px;border:1px solid var(--rb-line);background:color-mix(in srgb,var(--rb-surf2) 60%,transparent);transition:background .2s,box-shadow .2s;animation:rbr-rise .36s cubic-bezier(.2,.8,.2,1) both}
+${W} .rb-detail .rb-stat:hover{background:var(--rb-surf);box-shadow:var(--rb-shadow-card,0 2px 8px rgba(0,0,0,.08))}
+${stagger(`${W} .rb-detail .rb-stats > .rb-stat`, 4, 50, 80)}
+${W} .rb-detail .rb-stat b{font-size:22px;font-weight:800;letter-spacing:-.03em}
+${W} .rb-detail .rb-field .rb-card{border-radius:16px}
+${W} .rb-detail > *{animation:rbr-push .3s cubic-bezier(.2,.8,.2,1) both}
+${W} .rb-detail .rb-actlbl{display:block;font-size:11.5px;font-weight:700;color:var(--rb-mute);margin:6px 2px -2px}
+${W} .rb-detail .rb-actrow .rb-btn{border-radius:999px}
+${W} .rb-detail .rb-actdanger{border-top:1px solid var(--rb-line);padding-top:12px;margin-top:4px}
+
+/* ── 플러그인: 새 버전 띠 · 카테고리 묶음 ── */
+${W} .rb-plug-upd{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:22px;border:1px solid color-mix(in srgb,var(--rb-acc) 35%,transparent);background:color-mix(in srgb,var(--rb-acc) 7%,var(--rb-surf));box-shadow:var(--rb-shadow-card,0 1px 2px rgba(0,0,0,.05));animation:rbr-rise .36s cubic-bezier(.2,.8,.2,1) both}
+${W} .rb-plug-upd .ico{display:grid;place-items:center;width:34px;height:34px;border-radius:99px;background:var(--rb-acc);color:#fff;flex:none}
+${W} .rb-plug-upd .t{display:flex;flex-direction:column;min-width:0;flex:1}
+${W} .rb-plug-upd .t small{color:var(--rb-sub);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+${W} .rb-plcat{border-radius:22px;transition:box-shadow .2s}
+${W} .rb-plcat .hd .chev svg{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+${W} .rb-plcat:not([open]) .hd .chev svg{transform:rotate(-90deg)}
+
+/* ── 플러그인 › 연동 설정(12-21 다시 짬) ── */
+${W} .rb-io-intro{border-radius:24px;display:flex;flex-direction:column;gap:10px}
+${W} .rb-io-intro .hd p{margin:2px 0 0}
+${W} .rb-io-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+${W} .rb-io-steps li{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:16px;background:color-mix(in srgb,var(--rb-surf2) 55%,transparent);border:1px solid var(--rb-line);animation:rbr-rise .36s cubic-bezier(.2,.8,.2,1) both}
+${W} .rb-io-steps .n{display:grid;place-items:center;width:22px;height:22px;border-radius:99px;flex:none;font-size:11.5px;font-weight:800;background:color-mix(in srgb,var(--rb-acc) 16%,transparent);color:var(--rb-acc-text,var(--rb-acc))}
+${W} .rb-io-steps b{display:block;font-size:13px}
+${W} .rb-io-steps small{display:block;font-size:12px;color:var(--rb-sub);line-height:1.45}
+${W} .rb-io-maker{margin:0;font-size:12.5px;color:var(--rb-sub)}
+${W} .rb-io-maker .rb-textlink{color:var(--rb-acc-text,var(--rb-acc));font-size:12.5px;font-weight:700}
+@media (max-width:700px){${W} .rb-io-steps{grid-template-columns:minmax(0,1fr)}}
+${W} .rb-io-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:2px 2px 8px}
+${W} .rb-io-head .rb-h3{margin:0}
+${W} .rb-io-row{width:100%;text-align:left;align-items:center;gap:12px;padding:12px 14px}
+${W} .rb-io-row .ico{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;flex:none;background:color-mix(in srgb,var(--rb-acc) 12%,transparent);color:var(--rb-acc-text,var(--rb-acc));transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+${W} .rb-io-row:hover .ico{transform:rotate(-6deg) scale(1.06)}
+${W} .rb-io-row.k-wait .ico{background:color-mix(in srgb,#f59e0b 16%,transparent);color:#b45309}
+${W} .rb-io-row.k-err .ico{background:color-mix(in srgb,#ef4444 14%,transparent);color:#dc2626}
+${W} .rb-io-row.k-off .ico{background:var(--rb-surf2);color:var(--rb-mute)}
+${W} .rb-io-row{flex-wrap:wrap}${W} .rb-io-row .txt{flex:1 1 200px;min-width:0}${W} .rb-io-row .why{display:block;margin-top:3px;font-size:12px;color:var(--rb-sub);line-height:1.4}
+${W} .rb-io-row .go{display:inline-flex;align-items:center;gap:2px;flex:none;padding:6px 10px 6px 12px;border-radius:999px;font-size:12.5px;font-weight:700;background:var(--rb-surf2);color:var(--rb-text);transition:background .2s,color .2s}
+${W} .rb-io-row:hover .go{background:var(--rb-acc);color:#fff}
+${W} .rb-io-row .go svg{transition:transform .2s}
+${W} .rb-io-row:hover .go svg{transform:translateX(2px)}
+@media (max-width:560px){${W} .rb-io-row .go{margin-left:50px}}
+${W} .rb-io-empty{border-radius:22px}
+${W} #rb-bridge-perms{border-radius:24px}
+${W} .rb-io-can{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+${W} .rb-io-can span{padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:color-mix(in srgb,var(--rb-acc) 10%,transparent);color:var(--rb-acc-text,var(--rb-acc))}
+${W} .rb-io-can small{flex-basis:100%;font-size:11.5px;color:var(--rb-mute)}
+${W} #rb-bridge-perms .rb-srow{border-radius:14px;padding:8px 10px;background:color-mix(in srgb,var(--rb-surf2) 50%,transparent);border:1px solid var(--rb-line)}
+
+@media (prefers-reduced-motion:reduce){${W} .rb-row,${W} .rb-detail > *,${W} .rb-detail .rb-stat,${W} .rb-plug-upd,${W} .rb-io-steps li,${W} .rb-folder-body > *{animation:none !important}${W} .rb-ping::after{animation:none}${W} .rb-row,${W} .rb-row > img,${W} .rb-cface{transition:none !important}${W} .rb-chargal .rb-row:hover{transform:none}}
+`;

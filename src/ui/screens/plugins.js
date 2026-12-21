@@ -9,6 +9,7 @@ import { createCellar } from '../../data/cellar.js';
 import { hasPluginEdit } from '../../data/cellarplugins.js';
 import { openPluginEdit } from './pluginedit.js';
 import * as MG from './pluginmgr.js';
+import { introOf } from './intro.js';
 import * as M from '../../data/pluginmgr.js';
 import * as SM from '../../data/storagemgr.js';
 import { openStorageNew, openStorageImport, editStorageItem } from './storageedit.js';
@@ -72,14 +73,18 @@ export async function renderPlugins(ctx, { fresh = false } = {}) {
       ctx.closeSheet();
       renderPlugins(ctx);
     }, "보기");
+    const SUB = { list: "설치한 플러그인", interop: "다른 플러그인 설정 바꾸기", create: "내 플러그인 만들기", storage: "플러그인이 저장한 값" };
+    seg.querySelectorAll("button[data-v]").forEach((b) => { if (SUB[b.dataset.v]) b.dataset.sub = SUB[b.dataset.v]; });
+    const head = introOf(ctx, "plugins");
     shell = h(
       "div",
       { class: "rb-section rb-scroll rb-plugins", style: "flex:1" },
+      head,
       h(
         "div",
-        { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap" },
-        // 설명은 위쪽 도움말 줄에 이미 있어서 제목만 둔다(1.8.3 목업 4)
-        h("div", { style: "flex:1;min-width:120px" }, h("h2", { class: "rb-h2" }, "플러그인")),
+        { class: "rb-plug-seg", style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap" },
+        // 설명은 위쪽 도움말 줄에 이미 있어서 제목만 둔다(1.8.3 목업 4). 12-21 새 머리가 있으면 제목은 머리가 맡는다
+        head ? null : h("div", { style: "flex:1;min-width:120px" }, h("h2", { class: "rb-h2" }, "플러그인")),
         seg
       ),
       h("div", { class: "rb-plugins-body", style: "display:flex;flex-direction:column;gap:14px;transition:opacity .12s" })
@@ -157,21 +162,31 @@ async function viewList(ctx, { fresh }) {
       } })
     );
   };
+  async function checkUpd() {
+    ctx.toast("업데이트를 확인하고 있어요");
+    ctx.state.pluginUpd = await P.checkUpdates(ctx.api, plugins).catch(() => ({}));
+    const n = Object.values(ctx.state.pluginUpd).filter((x) => x.hasUpdate).length;
+    ctx.toast(n ? `새 버전이 있는 플러그인 ${n}개` : "모두 최신이에요 (업데이트 주소가 있는 것만 확인)");
+    renderPlugins(ctx);
+  }
+  // 관리 개요 '플러그인 업데이트 확인'에서 왔으면 바로 확인한다(12-21)
+  if (ctx.state.pluginCheckNext) { ctx.state.pluginCheckNext = false; setTimeout(checkUpd, 0); }
+  // 12-21 새 버전 띠: 새 버전이 있는 플러그인을 맨 위에 모아 이름·버전을 보여 준다(설치는 줄 메뉴 그대로)
+  const updList = plugins.filter((p) => upd[p.name]?.hasUpdate);
+  const updBand = updList.length && ctx.ui2 && !globalThis.__duskOldUI ? h("section", { class: "rb-plug-upd", role: "status" },
+    h("span", { class: "ico", "aria-hidden": "true" }, icon("download", 16)),
+    h("span", { class: "t" }, h("b", null, `새 버전이 있는 플러그인 ${updList.length}개`), h("small", null, updList.map((p) => `${p.displayName} v${p.version || "?"} → v${upd[p.name].latest}`).join(" · "))),
+    h("span", { class: "rb-ping", "aria-hidden": "true" })) : null;
   return h(
     "div",
     { style: "display:flex;flex-direction:column;gap:14px" },
+    updBand,
     h(
       "div",
       { class: "rb-plug-tools", style: "display:flex;gap:8px;align-items:center" },
       h("span", { class: "rb-muted", style: "font-size:12.5px;white-space:nowrap" }, `설치된 플러그인 ${plugins.length}개`),
       h("div", { class: "rb-spacer" }),
-      btn(updCount ? `업데이트 ${updCount}개` : "업데이트 확인", { size: "sm", icon: "download", onClick: async () => {
-        ctx.toast("업데이트를 확인하고 있어요");
-        ctx.state.pluginUpd = await P.checkUpdates(ctx.api, plugins).catch(() => ({}));
-        const n = Object.values(ctx.state.pluginUpd).filter((x) => x.hasUpdate).length;
-        ctx.toast(n ? `새 버전이 있는 플러그인 ${n}개` : "모두 최신이에요 (업데이트 주소가 있는 것만 확인)");
-        renderPlugins(ctx);
-      } }),
+      Object.assign(btn(updCount ? `업데이트 ${updCount}개` : "업데이트 확인", { size: "sm", icon: "download", onClick: checkUpd }), { id: "rb-plug-upd" }),
       // 드물게 쓰는 새로고침·내보내기는 ··· 메뉴로
       iconBtn("more", "플러그인 더 보기", { id: "rb-plug-more", onClick: (ev) => openMenu(ctx.win, ev.currentTarget, [
         { label: "새로고침", icon: "refresh", onClick: () => refresh(ctx) },
@@ -220,7 +235,47 @@ function rowMenu(ctx, p, entry, anchor, cellar, all = []) {
 }
 
 // ── 연동 설정 ──
+// 12-21 처음 보는 사람용으로 다시 짰다: ① 이곳이 무엇인지 세 걸음 ② 연동한 플러그인(상태 뜻을 글로) ③ Dusk 기능 허용(무엇을 허용하는지).
+//   기능·값은 그대로(설정 창 showInterop, 허용 스위치·지우기).
+var ISTATE = (e) => e.lastError ? ["err", "오류", `마지막 적용 오류: ${e.lastError}`] : e.installed === false ? ["off", "설치 안 됨", "플러그인을 지운 것 같아요. 설정 창 아래 '연동 정보 지우기'로 정리할 수 있어요."]
+  : e.pendingRev ? ["wait", "적용 대기", "보낸 설정을 아직 적용하지 않았어요. 해당 플러그인이 켜져 있어야 적용돼요."] : ["ok", "적용됨", "지금 설정이 플러그인에 들어가 있어요."];
 async function viewInterop(ctx, { fresh }) {
+  if (globalThis.__duskOldUI || !ctx.ui2) return viewInteropOld(ctx, { fresh });
+  if (!memo(ctx).plugins) await getPlugins(ctx).catch(() => []);
+  const interop = await getInterop(ctx, true);
+  const open = ctx.state.pluginOpen && interop.find((e) => e.id === ctx.state.pluginOpen);
+  if (open) setTimeout(() => showInterop(ctx, open), 0);
+  ctx.state.pluginOpen = null;
+  const perms = await bridgePerms(ctx);
+  const toMake = () => { ctx.state.pluginView = "create"; renderPlugins(ctx); };
+  const steps = h("section", { class: "rb-card pad bordered rb-io-intro" },
+    h("div", { class: "hd" }, h("h3", { class: "rb-h3" }, "연동 설정은 이런 곳이에요"), h("p", { class: "rb-muted" }, "다른 플러그인의 설정을 Dusk 화면에서 바꾸는 곳이에요. 플러그인을 쓰기만 한다면 아래 목록만 보면 돼요.")),
+    h("ol", { class: "rb-io-steps" },
+      [["플러그인이 연동을 지원하면", "DA Interop 스니펫이 들어 있는 플러그인은 켜면 저절로 아래 목록에 나타나요."], ["눌러서 설정을 바꾸고", "줄을 누르면 그 플러그인의 설정 칸이 열려요. 미리 맞춰 둔 프리셋도 한 번에 고를 수 있어요."], ["적용하면 플러그인이 받아요", "플러그인이 켜져 있으면 바로, 꺼져 있으면 다음에 켤 때 적용돼요."]]
+        .map(([t, x], k) => h("li", { style: { animationDelay: `${60 + k * 60}ms` } }, h("span", { class: "n" }, String(k + 1)), h("span", null, h("b", null, t), h("small", null, x))))),
+    h("p", { class: "rb-io-maker" }, "플러그인을 만드는 분이라면 ", h("button", { type: "button", class: "rb-textlink", onClick: toMake }, "만들기"), "에서 스니펫이 들어간 플러그인을 바로 만들 수 있어요."));
+  const counts = interop.reduce((a, e) => { const k = ISTATE(e)[0]; a[k] = (a[k] ?? 0) + 1; return a; }, {});
+  const list = h("section", { class: "rb-io-list" },
+    h("div", { class: "rb-io-head" }, h("h3", { class: "rb-h3" }, `연동한 플러그인 ${interop.length}개`),
+      interop.length ? h("span", { class: "rb-muted" }, [counts.ok && `적용됨 ${counts.ok}`, counts.wait && `적용 대기 ${counts.wait}`, counts.err && `오류 ${counts.err}`, counts.off && `설치 안 됨 ${counts.off}`].filter(Boolean).join(" · ")) : null),
+    interop.length ? interop.map((e, k) => {
+      const [kind, label, why] = ISTATE(e);
+      return h("button", { type: "button", class: ["rb-row", "rb-io-row", `k-${kind}`], style: { animationDelay: `${k * 45}ms` }, onClick: () => showInterop(ctx, e) },
+        h("span", { class: "ico", "aria-hidden": "true" }, icon("sliders", 18)),
+        h("div", { class: "txt" },
+          h("div", { class: "ttl" }, h("span", { class: "name" }, e.name), badge(label, kind === "ok" ? "acc2" : kind === "wait" ? "warn" : kind === "err" ? "danger" : "mute")),
+          h("span", { class: "meta" }, [e.version && `v${e.version}`, `설정 칸 ${e.fields.length}개`, e.presets.length && `프리셋 ${e.presets.length}개`, e.updatedAt && `${fmtWhen(e.updatedAt)} 바꿈`].filter(Boolean).join(" · ")),
+          h("small", { class: "why" }, why)),
+        h("span", { class: "go" }, "설정 열기", icon("chevron", 16)));
+    }) : h("div", { class: "rb-card pad bordered rb-io-empty" },
+      h("b", null, "연동한 플러그인이 아직 없어요"),
+      h("p", { class: "rb-muted" }, "DA Interop 스니펫을 넣은 플러그인은 여기에 설정 화면이 자동으로 생겨요. 플러그인 제작자라면 생성기에서 스니펫을 만들 수 있어요."),
+      h("p", { class: "rb-muted", style: "user-select:all;word-break:break-all" }, INTEROP_URL)));
+  return h("div", { class: "rb-io", style: "display:flex;flex-direction:column;gap:14px" }, steps, list, permsCard(ctx, perms));
+}
+
+// 옛 연동 설정(미리보기 '원래 UI'·옛 모양)
+async function viewInteropOld(ctx, { fresh }) {
   if (!memo(ctx).plugins) await getPlugins(ctx).catch(() => []);
   const interop = await getInterop(ctx, true);
   const open = ctx.state.pluginOpen && interop.find((e) => e.id === ctx.state.pluginOpen);
@@ -274,8 +329,9 @@ function permsCard(ctx, perms) {
   return h(
     "section",
     { class: "rb-card pad bordered", id: "rb-bridge-perms", style: "display:flex;flex-direction:column;gap:8px" },
-    h("h3", { class: "rb-h3" }, "Dusk 기능 허용"),
+    h("h3", { class: "rb-h3" }, ctx.ui2 && !globalThis.__duskOldUI ? "Dusk 기능을 쓰게 허용한 플러그인" : "Dusk 기능 허용"),
     h("p", { class: "rb-muted" }, "다른 플러그인이 Dusk의 기억·위키·AI 기능을 쓰도록 허용한 목록이에요. 처음 부를 때 리스 화면 알림으로 허용하고, 기억을 바꾸는 요청은 매번 물어요."),
+    ctx.ui2 && !globalThis.__duskOldUI && h("div", { class: "rb-io-can" }, ["기억 읽기", "위키 보기", "AI 부르기"].map((t) => h("span", null, t)), h("small", null, "스위치를 끄면 막음, 휴지통은 허용 기록을 지워 다음에 다시 물어요")),
     ids.length ? ids.map((id) => {
       const p = perms[id] ?? {};
       return h(

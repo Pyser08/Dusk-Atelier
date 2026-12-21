@@ -13,6 +13,7 @@ import { MANAGEHUB_CSS } from './screens/managehubcss.js';
 import { GLANCE_CSS } from './screens/provider/glance.js';
 import { AIBOT_CSS } from './screens/aibot.js';
 import { MEMTHEME_CSS } from './screens/memthemecss.js';
+import { RENEW_CSS } from './screens/renewcss.js';
 export var FONT_LINK = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap";
 export var CSS2 = `:root,.rb-root{--rb-ease:cubic-bezier(.22,1.12,.36,1);--rb-ease-out:cubic-bezier(.2,.8,.2,1);--rb-ease-in:cubic-bezier(.4,0,.7,.2)}
 
@@ -1530,4 +1531,4 @@ button,a,[role=option],.rb-tile{touch-action:manipulation;-webkit-tap-highlight-
 .rb-wk2-tab:active,.rb-tab:active{transform:scale(.97);transition-duration:.08s}
 .rb-modal>.rb-dialog,.rb-modal>.rb-wk3-sheet{animation:rb-pop .3s var(--rb-ease,cubic-bezier(.22,1.12,.36,1))}
 @media (prefers-reduced-motion:reduce){.rb-btn:active,.rb-chip:active,.rb-tab:active,.rb-wk2-tab:active,.rb-iconbtn:active{transform:none}.rb-modal>.rb-dialog,.rb-modal>.rb-wk3-sheet{animation:none}}
-`+PROB_CSS+PROVIDER_CSS+SIZE_CSS+GLASS_CSS+NAV_CSS+HOMEGRID_CSS+MEMHUB_CSS+MEMTHEME_CSS+WORKHUB_CSS+MANAGEHUB_CSS+GLANCE_CSS+AIBOT_CSS+CHROME_CSS+CRAIL_CSS+MORPH_CSS(".rb-win ");
+`+PROB_CSS+PROVIDER_CSS+SIZE_CSS+GLASS_CSS+NAV_CSS+HOMEGRID_CSS+MEMHUB_CSS+MEMTHEME_CSS+WORKHUB_CSS+MANAGEHUB_CSS+GLANCE_CSS+AIBOT_CSS+CHROME_CSS+CRAIL_CSS+MORPH_CSS(".rb-win ")+RENEW_CSS;

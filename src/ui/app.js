@@ -492,6 +492,8 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     ctx.closeSheet();
     render({ reuse: changed });
     if (changed) fadeUp(main, { duration: 260 });
+    // 12-21 새 UI: 탭을 막 연 뒤 잠깐만 목록 줄·카드가 차례로 들어온다(그 뒤 다시 그리기는 그대로 — 스위치 하나 눌렀다고 다시 들어오지 않게)
+    if (changed) { main.setAttribute("data-r2-enter", ""); clearTimeout(main.__r2e); main.__r2e = setTimeout(() => main.removeAttribute("data-r2-enter"), 1500); }
   }
   // 1.6.3: 한 번 그린 탭은 DOM을 보존했다가 돌아오면 그대로 붙인다 (재렌더 생략)
   const paneCache = new Map();

@@ -2,10 +2,11 @@
 // 기억 창(인물 관계도·갈래 보기·코코아·기억 카드) 머리(12-21): 메인 홈 결로 제목 + 이 채팅 + '이럴 때 열어요' + '처음이라면 이렇게 써요'(원래 tabs.js 도움말 그대로).
 //   처음 보는 사람이 화면을 열자마자 무엇을 하는 곳이고 어떻게 쓰는지 알게. 사용법은 접어 둘 수 있고 접은 상태는 기기에 기억한다.
 import { useState } from "react";
-import { Brain, Network, Split, SlidersHorizontal, Sparkles, LayoutGrid, ChevronDown, ChevronLeft, Lightbulb, MessagesSquare, UserRound, BookUser, Flame } from "lucide-react";
+import { Brain, Network, Split, SlidersHorizontal, Sparkles, LayoutGrid, ChevronDown, ChevronLeft, Lightbulb, MessagesSquare, UserRound, BookUser, Flame, Users, Package, Puzzle, CloudDownload } from "lucide-react";
 import { cn } from "../../../../ui-kit/index.js";
 
-const ICON = { memory: Brain, relmap: Network, branches: Split, cocoa: SlidersHorizontal, cards: Sparkles, bots: MessagesSquare, me: UserRound, pot: BookUser, erosync: Flame };
+const ICON = { memory: Brain, relmap: Network, branches: Split, cocoa: SlidersHorizontal, cards: Sparkles, bots: MessagesSquare, me: UserRound, pot: BookUser, erosync: Flame, characters: Users, modules: Package, plugins: Puzzle, protlink: CloudDownload };
+export const INTRO_ICON = ICON;   // 12-21 다른 애드온 머리도 여기에 아이콘을 더한다
 const KEY = (id) => `dusk:intro-fold:${id}`;
 const readOpen = (id) => { try { return globalThis.localStorage?.getItem(KEY(id)) !== "0"; } catch { return true; } };
 
