@@ -3041,3 +3041,4 @@ HypaPlus v1.0.9에서 쓸 만한 것만 우리 방식으로 새로 구현(코드
 - 5. 작은 화면들: SDK addPage(src/data/addonsdk.js) 머리를 새 코어면 memIntro(홈으로 뒤로)로 → 인물 속마음 보기·모듈 호환 등 애드온 화면 모두. ProtLink+(protlink.js) 새 머리 + '사용' 줄(toggleRow), 더스크 스텔스(stealth.js) 새 머리. 카드 모양은 RENEW_CSS. WHEN에 easylore·modcompat·innerthought·stealth.
 - 미리보기 tests/e2e/app.entry.js: opts.protlinkKeepDb(ProtLink+ 켜도 예시 DB 유지).
 - 6. 위젯 홈(src/widgethome): 새 디자인 'Dusk 홈'(data-surface="home", home-style.js HOME_CSS) — 평평한 바탕·둥근 카드 24px·차례로 들어오기·손 닿으면 뜸, 색은 리스 테마 그대로. 새 사용자 기본(core.cjs DEFAULTS surface 'home', 이미 고른 사람은 그대로, '디자인 되돌리기'도 home). 모든 디자인 공통 '처음이라면' 띠(.wh-intro: 배치 편집·홈 꾸미기·위젯 보관함, × 누르면 localStorage dusk:wh-intro-done). 미리보기 `node tools/wh-preview.mjs <폴더>`. 배포 때 위젯 애드온 다시 빌드(코어 모듈 widgethome 바뀜).
+- 둘러보기: `node tools/walk-preview.mjs <폴더> <리뉴얼 전 커밋 작업 폴더>`(옛 폴더는 `git worktree add --detach <폴더> b32e607c` + node_modules 링크, app.entry에 protlinkKeepDb 한 줄). 단계 목록 tools/walk-steps.json(42단계). 아티팩트 'Dusk 리뉴얼 둘러보기'.
