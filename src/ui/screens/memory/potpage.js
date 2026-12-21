@@ -6,6 +6,7 @@ import { mem, fail } from "./common.js";
 import { potOverview, advancedPot } from "../pot.js";
 import { flowSections } from "./flowsettings.js";
 import { autoTrackingBox } from "./autotrackingbox.js";
+import { eroSettingsNodes } from "./erosyncpage.js";
 
 export const POT_TABS = [["home", "개요"], ["settings", "설정"], ["adv", "고급"]];   // 2.2.0: 예전 자동 기록·고급 칸은 ‘고급’ 하나로(사용자)
 
@@ -14,6 +15,9 @@ export async function renderMemoryPot(ctx, host, { redraw }) {
   const back = { label: "장기 기억으로", onClick: () => { m.page = "home"; redraw(); } };
   // 12-21(사용자): 새 화면은 ‘개요’ 없이 설정·고급만. 개요에 있던 것: 지금 기록·캐릭터별 사용 → 고급(자동 기록 · 인물 추적 칸), AI로 빈칸 채우기 → 인물 위키 화면, 위키 보기 → 장기 기억 홈
   const lean = !globalThis.__duskOldUI && !!ctx.ui2?.memIntro;
+  // 12-21(사용자 '인물위키랑 nsfw 설정은 하나로 · 고급은 장기설정의 고급 설정쪽으로'): 새 화면은 탭 없이
+  //   설정 = ‘인물 위키 · NSFW 설정’ 한 장(인물 위키 + NSFW), 고급 = ‘인물 위키 고급 설정’(장기 기억 설정 › 고급 설정에서 연다). 뒤로 = 장기 기억 설정
+  if (lean) { back.label = "설정"; back.onClick = () => { m.homeSub = "settings"; m.page = "home"; redraw(); }; }
   const TABS_NOW = lean ? POT_TABS.slice(1) : POT_TABS;
   const tab = TABS_NOW.some(([k]) => k === m.potTab) ? m.potTab : TABS_NOW[0][0];
   const M = ctx.memory;
@@ -29,7 +33,7 @@ export async function renderMemoryPot(ctx, host, { redraw }) {
   const seg = segmented(TABS_NOW, tab, (v) => { m.potTab = v; redraw(); }, "인물 위키 항목");
   const tabs = h("div", { style: "overflow-x:auto;padding-bottom:2px", id: "rb-pot-tabs" }, seg);
   const pane = h("div", { class: "rb-pot-pane", style: "display:grid;gap:12px", "data-pot-tab": tab }, loading("불러오는 중", { rows: 3 }));
-  replace(host, h("div", { class: "rb-me rb-pot-page", id: "rb-mem-pot", style: "display:grid;gap:12px" }, (ctx.ui2?.memIntro?.("pot", { label: "인물 위키 설정", back: { label: "장기 기억", run: back.onClick }, when: "", help: [] })   /* 12-21 사용자: 설정 화면엔 안내 칸 없이 제목만 */ ?? pageHead("인물 위키 설정", { back })), lean ? null : hero, tabs, pane));
+  replace(host, h("div", { class: "rb-me rb-pot-page", id: "rb-mem-pot", style: "display:grid;gap:12px" }, (ctx.ui2?.memIntro?.("pot", { label: !lean ? "인물 위키 설정" : tab === "adv" ? "인물 위키 고급 설정" : "인물 위키 · NSFW 설정", back: { label: lean ? "설정" : "장기 기억", run: back.onClick }, when: "", help: [] })   /* 12-21 사용자: 설정 화면엔 안내 칸 없이 제목만 */ ?? pageHead("인물 위키 설정", { back })), lean ? null : hero, lean ? null : tabs, pane));
   let ov = { nodes: [] };
   try { ov = await potOverview(ctx, redraw); }
   catch (e) { console.log("[Dusk Atelier] 인물 위키 개요 오류", e); if (tab !== "settings") return replace(pane, note("err", `인물 위키 개요를 그리지 못했어요: ${e?.message ?? e}`)); }
@@ -47,6 +51,12 @@ export async function renderMemoryPot(ctx, host, { redraw }) {
       h("li", null, "고급 탭: AI 모델 · 세부 기능(추가 프롬프트·실행 기록) · 새 인물 자동 추적 · 저장 위치 · 되돌리기")));
   if (tab === "home") return replace(pane, ...(ov.nodes ?? []), guide);
   // 설정(무엇을 기억할지·AI 모델 등)은 전체 설정이라 채팅이 없어도 바꾼다
+  if (tab === "settings" && lean) {
+    const grp = (title, id) => h("div", { class: "rb-setgrp-h", id }, h("b", null, title));
+    const wiki = h("div", { class: "rb-pot-wikiset", style: "display:grid;gap:12px" }, loading("불러오는 중", { rows: 3 }));
+    replace(pane, grp("인물 위키", "rb-pot-h-wiki"), wiki, grp("NSFW", "rb-pot-h-nsfw"), ...eroSettingsNodes(ctx, redraw));
+    return flowSections(ctx, wiki, { redraw, part: "basic" }).catch(fail(ctx));
+  }
   if (tab === "settings") {
     replace(pane, loading("불러오는 중", { rows: 3 }));
     return flowSections(ctx, pane, { redraw, part: "basic" }).catch(fail(ctx));

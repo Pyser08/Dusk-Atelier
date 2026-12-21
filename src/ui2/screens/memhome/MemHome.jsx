@@ -6,7 +6,7 @@
 import { Fragment, createContext, useContext, useEffect, useRef, useState } from "react";
 import { Heart, Puzzle, Sprout, HeartHandshake, Drama, Glasses, Split, Sparkle, CloudRain, Flag, MessageCircleMore, Ear, Quote, Camera, Waves, CloudSun, Activity, BedDouble, Tags, Fingerprint, Bandage, Repeat, ShieldAlert, Lock, Moon, Shuffle, Eye, Calendar, Zap, Ban, ArrowRight, Coffee } from "lucide-react";
 import { X, BookOpen, Brain, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleHelp, Clock, Compass, Database, Ellipsis, Flame, Link2, MessageCircle, Plus, Send, SquarePen, Star, Target, Users, GitBranch, Globe, Image, List, MessageSquare, Network, Pencil, Search, Settings2, Sparkles, IdCard, SlidersHorizontal, Gauge, Thermometer, Shirt, Dna, Pin, History, Notebook, ArrowUpRight, FileText, MessageSquareText, Trash2, UserPen, Layers, TrendingUp, Info, TriangleAlert, UserRound, Wrench } from "lucide-react";
-import { MapPin, Package, Cake, Sunrise, Sunset, CalendarHeart, Wind, Shield, Sun, Check } from "lucide-react";
+import { MapPin, Package, Cake, Sunrise, Sunset, CalendarHeart, Wind, Shield, Sun, Check, BookUser } from "lucide-react";
 import { Badge, BorderGlow, Button, Card, NumberTicker, Switch, cn, useStagger } from "../../../../ui-kit/index.js";
 import { SettingsScreen } from "../settings/SettingsScreen.jsx";
 import { BODY_PARTS } from "../../../engine/humanitems.js";
@@ -42,7 +42,7 @@ function Item({ lead, title, sub, value, onClick, id, off, badge }) {
 const Person = ({ p }) => <Item lead={<Avatar name={p.name} hue={p.hue} />} title={p.name} sub={p.label} value={`호감 ${p.aff}`} onClick={p.open} />;
 
 export function MemHome({ ctx, model: M, settingsActions }) {
-  const [page, setPage] = useState(null);   // null = 첫 화면, 아니면 { id, title }
+  const [page, setPage] = useState(M.startPage === "settings" ? { id: "settings", title: "설정" } : null);   // null = 첫 화면, 아니면 { id, title }. 설정에서 들어간 화면에서 돌아오면 설정부터(12-21)
   // 미리보기 위 단추가 globalThis.__duskMemPage를 바꾸고 'dusk:memvariant'를 쏘면 그 안쪽 화면을 연다(미리보기 전용)
   useEffect(() => { const f = () => { const pg = globalThis.__duskMemPage; setPage(pg ? { id: pg, title: { settings: "설정", tools: "도구", story: "이야기와 기록", wiki: "인물 위키", wiki5: "인물 위키" }[pg] ?? "" } : null); }; addEventListener("dusk:memvariant", f); return () => removeEventListener("dusk:memvariant", f); }, []);
   const box = useRef(null);
@@ -211,15 +211,29 @@ function Tile({ icon, title, sub, onClick, id, off, badge, accent }) {
 }
 const Tiles = ({ children }) => <div className="grid gap-2 @xl:grid-cols-2 @xl:gap-3 @5xl:grid-cols-3">{children}</div>;
 
-// 설정 화면(12-20 사용자: '자주 바꾸는 것'은 없애고, 메인 홈과 같은 결). 위 = 장기 기억에만 있는 창, 아래 = 자세한 설정
+// 설정 화면(12-20 사용자: '자주 바꾸는 것'은 없애고, 메인 홈과 같은 결). 12-21 사용자: 위 = 장기설정(인물 위키 · NSFW 설정을 하나로, 눈에 띄게 + 장기 기억에만 있는 창),
+//   아래 = 고급 설정(인물 위키·NSFW 고급 + 기록·기억 넣기 세부 + 자세한 설정)
+function Feature({ f }) {
+  return (
+    <button type="button" id="rb-mem-go-pot" onClick={f.open} data-enter=""
+      style={{ background: "color-mix(in srgb, var(--d-accent) 7%, var(--d-surface))" }}
+      className="dk-press dk-lift dk-spot group relative flex w-full items-center gap-4 overflow-hidden rounded-xl border border-accent/35 p-4 text-left text-text shadow-card hover:border-accent/60 @xl:p-5">
+      <BorderGlow width={1.5} />
+      <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-accent text-white shadow-[0_6px_16px_-6px_var(--color-accent)] transition-transform duration-300 [transition-timing-function:var(--ease-pop)] group-hover:-rotate-6 group-hover:scale-105 [&_svg]:size-6"><BookUser /></span>
+      <span className="min-w-0 flex-1"><b className="block text-[17px] font-bold tracking-[-0.02em]">{f.name}</b><span className="block text-sm text-sub">{f.sub}</span></span>
+      <ChevronRight className="size-5 shrink-0 text-accent transition-transform duration-150 group-hover:translate-x-1" />
+    </button>);
+}
 function SetPage({ M, settings, back }) {
   return (
     <Frame>
       <Back back={back} />
       <Hero kicker={`장기 기억${M.bot ? ` · ${M.bot}` : ""}`} title="설정" />
-      {M.onlyHere?.length ? <section aria-label="장기 기억에만 있는 창"><Head>장기 기억에만 있는 창</Head>
-        <Tiles>{M.onlyHere.map((r) => <Tile key={r.name} icon={r.icon} title={r.name} onClick={r.open} />)}</Tiles></section> : null}
-      <section aria-label="자세한 설정"><Head>자세한 설정</Head>
+      <section aria-label="장기설정" className="flex flex-col gap-3"><Head>장기설정</Head>
+        {M.feature ? <Feature f={M.feature} /> : null}
+        {M.onlyHere?.length ? <Tiles>{M.onlyHere.map((r) => <Tile key={r.name} icon={r.icon} title={r.name} onClick={r.open} />)}</Tiles> : null}</section>
+      <section aria-label="고급 설정" className="flex flex-col gap-3"><Head>고급 설정</Head>
+        {M.advHere?.length ? <Tiles>{M.advHere.map((r) => <Tile key={r.name} id={r.id} icon={r.icon} title={r.name} sub={r.sub} onClick={r.open} />)}</Tiles> : null}
         <Card className="px-2 md:px-4" data-enter="">{settings}</Card></section>
     </Frame>);
 }

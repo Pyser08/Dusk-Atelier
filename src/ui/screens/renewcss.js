@@ -224,5 +224,10 @@ ${stagger(`${E} .rb-tools3-col > *`, 3, 70, 40)}${E} .rb-tools3-grid > .rb-sthan
 ${E} .rb-tooltiles .grid > *{animation:rbr-rise .36s cubic-bezier(.2,.8,.2,1) both}${stagger(`${E} .rb-tooltiles .grid > *`, 8, 30, 120)}
 @media (max-width:760px){${W} .rb-tooltiles .grid{grid-template-columns:minmax(0,1fr);gap:2px}${W} .rb-tooltile{padding:10px 8px}${W} .rb-tooltile small{-webkit-line-clamp:unset;display:block}${W} .rb-tooltiles{padding:14px 10px 8px;border-radius:22px}${W} .rb-sthanks-head{padding-right:92px}}
 
+/* 12-21 인물 위키 · NSFW 설정 한 장: 묶음 제목 */
+${W} .rb-setgrp-h{display:flex;align-items:center;gap:8px;margin:14px 2px 0;font-size:17px;letter-spacing:-.02em;color:var(--rb-text)}
+${W} .rb-setgrp-h::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--rb-acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--rb-acc) 16%,transparent)}
+${W} .rb-setgrp-h:first-child{margin-top:0}
+
 @media (prefers-reduced-motion:reduce){${W} .rb-tooltile,${W} .rb-tooltile .ico,${W} .rb-tools3-col > *,${W} .rb-tools3-grid > *,${W} .rb-tooltiles .grid > *,${W} .rb-row,${W} .rb-detail > *,${W} .rb-detail .rb-stat,${W} .rb-plug-upd,${W} .rb-io-steps li,${W} .rb-folder-body > *,${W} .rb-aib-card,${W} .rb-aib-step,${W} .rb-pb-mainc > *,${W} .rb-pb-sidec > *,${W} .rb-ct-ways,${W} .rb-ct-way,${W} .rb-ct-card,${W} .rb-el-body .el-shelves > *{animation:none !important}${W} .rb-ping::after{animation:none}${W} .rb-row,${W} .rb-row > img,${W} .rb-cface{transition:none !important}${W} .rb-chargal .rb-row:hover{transform:none}}
 `;

@@ -34,15 +34,28 @@ async function confirmFull(ctx) {
 }
 const p = (t, id) => h("p", { class: "rb-muted", style: "white-space:normal;margin:0", id }, t);
 
+// 12-21(사용자 '인물위키랑 nsfw 설정은 하나로'): 새 화면에서 ‘인물 위키 · NSFW 설정’ 한 장의 NSFW 묶음. 예전 장면·수위 탭 내용.
+//   성인 항목(장기기억 자체 기능)은 성인 기능(Erosync)이 없어도 보인다.
+export function eroSettingsNodes(ctx, redraw) {
+  const er = ctx.erosync;
+  const adult = h("div", { id: "rb-erosync-adult", style: "display:contents" });
+  if (ctx.memory?.flow) flowSections(ctx, adult, { redraw, part: "adult" }).catch(() => {});
+  if (!er) return [adult];
+  return [erosyncSection(ctx, () => {}, { lean: true }), erosyncLevelCard(ctx), typeof er?.setGuard === "function" ? erosyncGuardCard(ctx) : null, adult,
+    erosyncConfigCard(ctx, "act"), typeof er?.behind === "function" ? erosyncBehindCard(ctx) : null,
+    typeof er?.undoScene === "function" ? erosyncUndoCard(ctx) : null, typeof er?.presets === "function" ? erosyncPresetCard(ctx, redraw) : null].filter(Boolean);
+}
+
 export async function renderMemoryErosync(ctx, host, { redraw }) {
   const m = mem(ctx), er = ctx.erosync;
   const back = { label: "장기 기억으로", onClick: () => { m.page = "home"; redraw(); } };
   await er?.loadGuard?.().catch(() => {});
   const scan = await scanOriginalErosync(ctx.api).catch(() => null);
   if (OLD_TAB[m.eroTab]) m.eroTab = OLD_TAB[m.eroTab];
-  // 12-21(사용자): 새 화면은 ‘개요’ 없이 설정(예전 장면·수위 + 켜기)·고급(예전 분석·관리)만. 개요의 ‘어디서 봐요?’ 안내는 뺌, 원래 Erosync 기록 안내는 고급의 데이터 칸에 있음
+  // 12-21(사용자): 새 화면에서 설정(장면·수위 + 켜기)은 ‘인물 위키 · NSFW 설정’ 한 장으로 옮겼고, 이 화면은 ‘NSFW 고급 설정’(예전 분석·관리)만 — 장기 기억 설정의 ‘고급 설정’에서 연다
   const lean = !globalThis.__duskOldUI && !!ctx.ui2?.memIntro;
-  const TABS_NOW = lean ? [["scene", "설정"], ["manage", "고급"]] : TABS;
+  if (lean) { m.eroTab = "manage"; back.label = "설정"; back.onClick = () => { m.homeSub = "settings"; m.page = "home"; redraw(); }; }
+  const TABS_NOW = lean ? [["manage", "고급"]] : TABS;
   const tab = TABS_NOW.some(([k]) => k === m.eroTab) ? m.eroTab : TABS_NOW[0][0];
   const live = !!(er?.on() && er?.isRunning());
   const paneHost = h("div", { class: "rb-ero-pane", style: "display:grid;gap:12px" });
@@ -85,7 +98,7 @@ export async function renderMemoryErosync(ctx, host, { redraw }) {
     scene: () => {
       const adult = h("div", { id: "rb-erosync-adult", style: "display:contents" });
       if (ctx.memory?.flow) flowSections(ctx, adult, { redraw, part: "adult" }).catch(() => {});
-      return [lean ? hero : null, erosyncLevelCard(ctx), typeof er?.setGuard === "function" ? erosyncGuardCard(ctx) : null, adult,
+      return [erosyncLevelCard(ctx), typeof er?.setGuard === "function" ? erosyncGuardCard(ctx) : null, adult,
         erosyncConfigCard(ctx, "act"), typeof er?.behind === "function" ? erosyncBehindCard(ctx) : null,
         typeof er?.undoScene === "function" ? erosyncUndoCard(ctx) : null, typeof er?.presets === "function" ? erosyncPresetCard(ctx, redraw) : null];
     },
@@ -94,12 +107,12 @@ export async function renderMemoryErosync(ctx, host, { redraw }) {
   };
   // 성인 기능 애드온이 없으면(불러오기 실패 등) 카드들이 그릴 대상이 없다 → 안내만
   const show = (k) => { m.eroTab = k; if (!er && k !== "home") return replace(paneHost, h("div", { class: "rb-card rb-mem-sec" }, p("성인 기능을 아직 불러오지 못했어요. Dusk를 다시 열면 여기서 켜고 설정할 수 있어요."))); replace(paneHost, ...(panes[k]?.() ?? []).filter(Boolean)); };
-  const hero = erosyncSection(ctx, () => {}, { lean });
+  const hero = erosyncSection(ctx, () => {});
   const seg = segmented(TABS_NOW, tab, show, "성인 기능 항목");
   const tabs = h("div", { style: "overflow-x:auto;padding-bottom:2px", id: "rb-erosync-tabs" }, seg);
   replace(host, h("div", { class: "rb-me rb-ero-page", style: "display:grid;gap:12px" },
-    (ctx.ui2?.memIntro?.("erosync", { label: "NSFW 설정", back: { label: "장기 기억", run: back.onClick }, when: "", help: [] })   /* 12-21 사용자: 설정 화면엔 안내 칸 없이 제목만(상태 카드·설명이 이미 있음) */ ?? pageHead("NSFW 설정", { back })),
+    (ctx.ui2?.memIntro?.("erosync", { label: lean ? "NSFW 고급 설정" : "NSFW 설정", back: { label: lean ? "설정" : "장기 기억", run: back.onClick }, when: "", help: [] })   /* 12-21 사용자: 설정 화면엔 안내 칸 없이 제목만(상태 카드·설명이 이미 있음) */ ?? pageHead("NSFW 설정", { back })),
     scan?.found && tab === "home" ? p(scanLine(scan), "rb-erosync-found-top") : null,
-    lean ? null : hero, tabs, paneHost));
+    lean ? null : hero, lean ? null : tabs, paneHost));
   show(tab);
 }

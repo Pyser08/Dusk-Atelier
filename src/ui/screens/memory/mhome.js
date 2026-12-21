@@ -513,9 +513,14 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
       entrances: [{ icon: "globe", name: "세계", sub: idx.settings?.inject?.world === true ? "장소·물건·세력·목표·소문" : "설정에서 ‘세계 탭’을 켜면 모여요", open: () => openDetail(idx.settings?.inject?.world === true ? "world" : "people"), id: "rb-mem-go-world", off: idx.settings?.inject?.world !== true },
         { icon: "list", name: "상황", sub: "장면마다 누가·어디서", open: () => openDetail("scenes"), id: "rb-mem-go-scenes" }, { icon: "clock", name: "시간선", sub: "이야기 속 날짜 순서", open: () => openDetail("timeline"), id: "rb-mem-go-timeline" },
         ...entList].sort((a, b) => ENT.indexOf(a.id) - ENT.indexOf(b.id)),
-      onlyHere: [rowOf(potRow(ctx, m, redraw), "book", "인물 위키 설정"), rowOf(erosyncRow(ctx, m, redraw), "alert", "NSFW 설정"), ...onlyEls.map((el) => rowOf(el, "sparkle", "설정")),
-        gauge ? { name: "게이지 배수", sub: "호감·성욕 같은 게이지가 오르내리는 빠르기", icon: "sparkle", open: inModal("게이지 배수", gauge) } : null,
-        advEl ? { name: "고급: 기록·기억 넣기 세부", sub: "분석 시점·넣는 항목·로어·진단·위험 구역", icon: "brain", open: inModal("고급 설정", advEl) } : null].filter(Boolean),
+      // 12-21(사용자): 설정 화면 = ‘장기설정’(인물 위키 · NSFW 설정을 하나로 크게 + 장기 기억에만 있는 창) · ‘고급 설정’(인물 위키·NSFW 고급 + 기록·기억 넣기 세부 + 자세한 설정)
+      feature: { name: "인물 위키 · NSFW 설정", sub: "무엇을 얼마나 자세히 기억할지 · 성인 항목과 수위", open: () => { m.homeSub = "settings"; m.page = "pot"; m.potTab = "settings"; redraw(); } },
+      onlyHere: [...onlyEls.map((el) => rowOf(el, "sparkle", "설정")),
+        gauge ? { name: "게이지 배수", sub: "호감·성욕 같은 게이지가 오르내리는 빠르기", icon: "sparkle", open: inModal("게이지 배수", gauge) } : null].filter(Boolean),
+      advHere: [{ name: "인물 위키 고급", sub: "AI 모델 · 인물 추적 · 직접 기록 · 저장 위치 · 되돌리기", icon: "book", id: "rb-mem-go-potadv", open: () => { m.homeSub = "settings"; m.page = "pot"; m.potTab = "adv"; redraw(); } },
+        ctx.erosync ? { name: "NSFW 고급", sub: "매 턴 계산 · 출발값 만들기 · 결과 검토 · 프롬프트 · 데이터", icon: "alert", id: "rb-mem-go-eroadv", open: () => { m.homeSub = "settings"; m.page = "erosync"; m.eroTab = "manage"; redraw(); } } : null,
+        advEl ? { name: "기록·기억 넣기 세부", sub: "분석 시점 · 넣는 항목 · 로어 · 진단 · 위험 구역", icon: "brain", open: inModal("고급 설정", advEl) } : null].filter(Boolean),
+      startPage: (() => { const v = m.homeSub ?? null; m.homeSub = null; return v; })(),
       tab: { glance: "glance", people: "wiki", opt: "set" }[m.memTab] ?? "glance", onTab: (t) => { m.memTab = { glance: "glance", wiki: "people", set: "opt" }[t]; },
     };
     const kit = h("div", { class: "rb-mem-kit" });
