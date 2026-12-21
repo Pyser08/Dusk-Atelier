@@ -1335,36 +1335,36 @@ const Acts5 = ({ items }) => <EdOnly><div className="mt-2.5 flex flex-wrap gap-1
 function WorldArea5({ M, edit, setEdit }) {
   const [sec, setSec] = useState("doc");
   const cur = WSEC5.find((x) => x[0] === sec);
-  const nums = [["장소", W5.docs.place.length, MapPin, "doc"], ["물건", W5.docs.item.length, Package, "doc"], ["세력", W5.docs.faction.length, Shield, "doc"], ["목표", W5.goals.reduce((s, [, g]) => s + g.length, 0), Target, "goal"], ["소문", W5.rumors.length, MessageCircle, "rumor"]];
+  const nums = [["장소", W5.docs.place.length, MapPin, "doc", "이야기에 나온 곳"], ["물건", W5.docs.item.length, Package, "doc", "누가 가진 물건"], ["세력", W5.docs.faction.length, Shield, "doc", "무리·조직"], ["목표", W5.goals.reduce((s, [, g]) => s + g.length, 0), Target, "goal", "인물이 이루려는 일"], ["소문", W5.rumors.length, MessageCircle, "rumor", "오간 말"]];
   return (<>
-    {/* 표지: 원래 머리말 + 꺼짐 알림 + 한눈 숫자 + 편집 */}
-    <Card className="relative isolate overflow-hidden rounded-[24px] p-0 animate-[dk-rise_460ms_var(--ease-out)_both]" style={{ animationDelay: "80ms" }}>
-      <div className="dk-glint h-16 @xl:h-20" style={{ background: "linear-gradient(115deg, color-mix(in srgb, var(--d-accent) 22%, var(--d-surface)), color-mix(in srgb, var(--d-accent) 8%, var(--d-surface)) 60%, var(--d-surface))" }}>
-        <span aria-hidden="true" className="absolute inset-0 opacity-40" style={{ background: "radial-gradient(60% 120% at 85% 0%, rgba(255,255,255,.55), transparent 60%)" }} />
-        <Globe aria-hidden="true" className="absolute -top-6 right-4 size-36 stroke-[1] text-[color-mix(in_srgb,var(--d-accent)_16%,transparent)] @max-md:right-0" />
-      </div>
-      <div className="relative flex flex-col gap-4 px-4 pb-4 @xl:px-6 @xl:pb-5">
-        <div className="flex items-end gap-3">
-          <span className="-mt-8 grid size-16 shrink-0 place-items-center rounded-[20px] bg-[var(--d-surface)] text-accent shadow-card ring-1 ring-inset ring-line [&_svg]:size-7"><Globe /></span>
-          <div className="min-w-0 flex-1"><h2 className="text-[24px] leading-tight font-extrabold tracking-[-0.04em]">세계</h2></div>
-          <span className="mb-1 rounded-full bg-raised px-2.5 py-1 text-[11px] font-medium text-faint">예시 자료</span>
+    {/* 표지: 메인 홈 '장기 기억' 상태 카드 결(회색 칸 + 포인트 아이콘) + 원래 머리말·꺼짐 알림 + 편집 */}
+    <Card className="dk-spot relative isolate overflow-hidden rounded-[24px] p-4 animate-[dk-rise_460ms_var(--ease-out)_both] @xl:p-5" style={{ animationDelay: "80ms" }}>
+      <span aria-hidden="true" className="pointer-events-none absolute -right-6 -bottom-10 -z-10 text-[color-mix(in_srgb,var(--d-text)_3.5%,transparent)] @max-md:hidden [&_svg]:size-40 [&_svg]:stroke-[1.1]"><Globe /></span>
+      <div className="flex flex-wrap items-start gap-3">
+        <span className="dk-ico grid size-12 shrink-0 place-items-center rounded-lg bg-raised text-accent ring-1 ring-inset ring-line"><Globe className="size-6" /></span>
+        <div className="min-w-0 flex-1 basis-60">
+          <div className="flex flex-wrap items-center gap-2"><h2 className="text-[20px] leading-tight font-bold tracking-[-0.03em]">세계</h2>{W5.on ? <><i className="dk-ping" aria-hidden="true" /><Badge tone="ok">기록 중</Badge></> : <Badge tone="neutral">기록 꺼짐</Badge>}<Badge tone="neutral">예시 자료</Badge></div>
+          <p className="mt-1 text-sm leading-relaxed text-sub">응답에 나온 장소·물건·세력, 인물이 이루려는 목표, 누가 누구에게 무엇을 들었는지 모아요. 지금 장면에 나온 것만 요청에 넣어요.</p>
         </div>
-        <p className="text-[15px] leading-relaxed text-sub">응답에 나온 장소·물건·세력, 인물이 이루려는 목표, 누가 누구에게 무엇을 들었는지 모아요. 지금 장면에 나온 것만 요청에 넣어요.</p>
-        {W5.on ? null : <div className="flex flex-wrap items-start gap-3 rounded-2xl bg-warn/10 px-3.5 py-3 ring-1 ring-inset ring-warn/25">
-          <span className="dk-ping mt-1.5 shrink-0" style={{ background: "var(--d-warn)" }} />
-          <p className="min-w-0 flex-1 basis-52 text-sm leading-relaxed text-sub">장소·물건·세력·목표·소문 기록이 꺼져 있어요. <b className="font-semibold text-text">장기기억 › 설정 › 목표·전개 › ‘세계 탭’</b>을 켜면 응답마다 모아요. 캘린더·여파·일과는 꺼져 있어도 보여요.</p>
-          <Pill5b cls="@max-md:ml-auto"><Settings2 />설정 열기</Pill5b>
-        </div>}
-        <div><small className="mb-1.5 block text-xs font-semibold text-faint">지금까지 모은 것 <span className="font-normal">· 누르면 그 칸으로</span></small>
-        <div className="grid grid-cols-5 gap-1.5 @xl:gap-2">{nums.map(([l, n, Ic, to], k) => (
-          <button key={l} type="button" onClick={() => setSec(to)} className="dk-press flex flex-col items-center gap-0.5 rounded-2xl bg-raised/55 px-1 py-2.5 ring-1 ring-inset ring-line animate-[dk-pop-in_360ms_var(--ease-pop)_both] hover:ring-accent/40 @xl:flex-row @xl:gap-2.5 @xl:px-3.5" style={{ animationDelay: `${200 + k * 50}ms` }}>
-            <Ic className="size-4 text-faint @max-xl:hidden" /><b className="text-xl leading-none font-extrabold tabular-nums @xl:order-last @xl:ml-auto">{n}</b><small className="text-[11px] text-faint @xl:text-sm @xl:text-sub">{l}</small></button>))}</div></div>
-        <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
-          <Button size="sm" variant={edit ? "secondary" : "primary"} aria-pressed={edit} onClick={() => setEdit(!edit)} className={cn(!edit && "dk-sheen")}>{edit ? <X /> : <SquarePen />}{edit ? "편집 끝내기" : "편집"}</Button>
-          <span className="text-xs text-faint">보기 상태엔 기록만, 편집을 켜면 고치기·추가·지우기가 보여요</span>
-        </div>
+        <Button size="sm" variant={edit ? "secondary" : "primary"} aria-pressed={edit} onClick={() => setEdit(!edit)} className={cn("@max-md:w-full", !edit && "dk-sheen")}>{edit ? <X /> : <SquarePen />}{edit ? "편집 끝내기" : "편집"}</Button>
       </div>
+      {W5.on ? null : <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-3.5">
+        <span className="dk-ping shrink-0" style={{ background: "var(--d-warn)" }} />
+        <p className="min-w-0 flex-1 basis-52 text-[13px] leading-relaxed text-sub">장소·물건·세력·목표·소문 기록이 꺼져 있어요. <b className="font-semibold text-text">장기기억 › 설정 › 목표·전개 › ‘세계 탭’</b>을 켜면 응답마다 모아요. 캘린더·여파·일과는 꺼져 있어도 보여요.</p>
+        <Pill5b><Settings2 />설정 열기</Pill5b>
+      </div>}
     </Card>
+
+    {/* 숫자: 메인 홈 '이 채팅 숫자' 판과 같은 결(한 판을 가는 줄로 나눈 칸, 구석 큰 아이콘). 누르면 그 칸으로 */}
+    <section aria-label="지금까지 모은 것" className="@container dk-spot dk-depth overflow-hidden rounded-[24px] border border-line bg-line animate-[dk-rise_460ms_var(--ease-out)_both]" style={{ animationDelay: "120ms" }}>
+      <div className="grid grid-cols-2 gap-px @xl:grid-cols-5 [&>*]:bg-surface">{nums.map(([l, n, Ic, to, note]) => (
+        <button key={l} type="button" onClick={() => setSec(to)} className="dk-press group relative flex flex-col items-start gap-2 overflow-hidden p-4 text-left last:col-span-2 @xl:last:col-span-1">
+          <span className="grid size-8 place-items-center rounded-md bg-raised text-sub ring-1 ring-inset ring-line [&_svg]:size-4"><Ic /></span>
+          <NumberTicker value={n} className="text-[32px] leading-none font-bold tracking-[-0.04em] tabular-nums" />
+          <span className="flex flex-col"><b className="text-sm font-semibold">{l}</b><span className="text-xs text-faint">{note}</span></span>
+          <span aria-hidden="true" className="pointer-events-none absolute -right-3 -bottom-4 text-line transition-transform duration-500 [transition-timing-function:var(--ease-pop)] group-hover:-translate-y-1 group-hover:scale-110 [&_svg]:size-20"><Ic /></span>
+        </button>))}</div>
+    </section>
 
     {/* 여섯 칸: 흰 손잡이 막대(폰은 위에 얇게 붙는다) */}
     <div className="sticky top-0 z-20 -mx-1 -my-2 flex flex-col gap-2 bg-[var(--d-bg)] px-1 py-2">
@@ -1411,7 +1411,8 @@ const GST5 = { active: ["진행 중", "bg-accent-soft text-accent"], done: ["이
 function WGoals5({ M }) {
   if (!W5.goals.length) return <Empty5 icon={<Target />} text="아직 기록된 목표가 없어요. 인물이 이루려는 일이 응답에 드러나면 기록기가 채워요." />;
   return <div className="grid items-start gap-4 @3xl:grid-cols-2">{W5.goals.map(([name, list], ci) => (
-    <Card key={name} className="@container relative isolate overflow-hidden rounded-[24px] p-4 animate-[dk-rise_480ms_var(--ease-out)_both] @xl:p-5" style={{ animationDelay: `${80 + ci * 70}ms` }}>
+    <Card key={name} className="@container dk-spot relative isolate overflow-hidden rounded-[24px] p-4 animate-[dk-rise_480ms_var(--ease-out)_both] @xl:p-5" style={{ animationDelay: `${80 + ci * 70}ms` }}>
+      <span aria-hidden="true" className="pointer-events-none absolute -right-5 -bottom-7 -z-10 text-[color-mix(in_srgb,var(--d-text)_3.5%,transparent)] @max-md:hidden [&_svg]:size-32 [&_svg]:stroke-[1.1]"><Target /></span>
       <header className="mb-4 flex flex-wrap items-center gap-3">
         <Who5 M={M} name={name} size="size-11 text-base" />
         <div className="min-w-0 flex-1"><h3 className="text-[17px] leading-tight font-bold tracking-[-0.02em]">{name}</h3><p className="text-xs text-faint">목표 {list.length}개 · 이룸 {list.filter((g) => g[2] === "done").length}</p></div>
@@ -1444,7 +1445,7 @@ function WRumors5({ M }) {
 
 // 캘린더: 생일·연인·약속·특별한 날 + 날씨·기후
 const Date5 = ({ md, i = 0 }) => { const [m, d] = String(md).split("/");
-  return <span className="flex w-12 shrink-0 flex-col items-center overflow-hidden rounded-xl bg-[var(--d-surface)] shadow-card ring-1 ring-inset ring-line animate-[dk-pop-in_340ms_var(--ease-pop)_both]" style={{ animationDelay: `${200 + i * 60}ms` }}><small className="w-full bg-accent/90 py-0.5 text-center text-[10px] font-bold text-accent-ink">{m}월</small><b className="py-1 text-lg leading-none font-extrabold tabular-nums">{d}</b></span>; };
+  return <span className="flex w-12 shrink-0 flex-col items-center overflow-hidden rounded-xl bg-[var(--d-surface)] shadow-card ring-1 ring-inset ring-line animate-[dk-pop-in_340ms_var(--ease-pop)_both]" style={{ animationDelay: `${200 + i * 60}ms` }}><small className="w-full border-b border-line bg-raised py-0.5 text-center text-[10px] font-bold text-accent">{m}월</small><b className="py-1 text-lg leading-none font-extrabold tabular-nums">{d}</b></span>; };
 function CalBox5({ id, i, title, icon, add, empty, items, about }) {
   return <Sec5 id={id} i={i} title={title} icon={icon} right={<Pill5><Plus />{add}</Pill5>}><Sub5>{about} · {items.length ? `${items.length}개` : "비어 있어요"}</Sub5>
     {items.length ? <ul className="flex flex-col gap-2">{items.map(([md, name, note], j) => (
@@ -1501,7 +1502,8 @@ function WRipple5() {
 function WRoutine5({ M }) {
   if (!W5.routine.length) return <Empty5 icon={<Clock />} text="아직 기록된 일과가 없어요. 인물의 습관이나 하는 일이 응답에 드러나면 기록돼요." />;
   return <div className="grid items-start gap-4 @3xl:grid-cols-2">{W5.routine.map(([name, list], ci) => (
-    <Card key={name} className="@container relative isolate overflow-hidden rounded-[24px] p-4 animate-[dk-rise_480ms_var(--ease-out)_both] @xl:p-5" style={{ animationDelay: `${80 + ci * 70}ms` }}>
+    <Card key={name} className="@container dk-spot relative isolate overflow-hidden rounded-[24px] p-4 animate-[dk-rise_480ms_var(--ease-out)_both] @xl:p-5" style={{ animationDelay: `${80 + ci * 70}ms` }}>
+      <span aria-hidden="true" className="pointer-events-none absolute -right-5 -bottom-7 -z-10 text-[color-mix(in_srgb,var(--d-text)_3.5%,transparent)] @max-md:hidden [&_svg]:size-32 [&_svg]:stroke-[1.1]"><Clock /></span>
       <header className="mb-3.5 flex items-center gap-3"><Who5 M={M} name={name} size="size-11 text-base" /><div className="min-w-0 flex-1"><h3 className="text-[17px] leading-tight font-bold tracking-[-0.02em]">{name}의 하루</h3><p className="text-xs text-faint">늘 하는 일 {list.length}개 · 때마다 나눠 보여요</p></div></header>
       <ol className="grid grid-cols-2 gap-2 @md:grid-cols-4">{DAY5.map(([k, label, Ic], j) => { const hit = list.filter((x) => x[0] === k);
         return <li key={k} className={cn("flex min-h-24 list-none flex-col gap-1.5 rounded-2xl p-3 ring-1 ring-inset animate-[dk-rise_380ms_var(--ease-out)_both]", hit.length ? "bg-raised/55 ring-line" : "border border-dashed border-line ring-transparent")} style={{ animationDelay: `${180 + j * 55}ms` }}>
