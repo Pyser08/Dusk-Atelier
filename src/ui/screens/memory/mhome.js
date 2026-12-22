@@ -20,6 +20,7 @@ import { mem, fail, gradeBadge, at } from "./common.js";
 import { renderModeBar } from "./modebar.js";
 import { advancedGroups } from "./madv.js";
 import { organizeAdv } from "./advorganize.js";
+import { loreEditor } from "./loreeditor.js";
 import { defHint } from "../../defhint.js";
 import { builders, renderGlobalSettings } from "./settings.js";
 import { tracked, scopeChip } from "./settingstools.js";
@@ -245,6 +246,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
   const cur = await curP;
   const embedBar = await embedBanner(ctx, redraw).catch(() => null);
   if (!cur) {
+    if (m.openLore) { m.openLore = false; ctx.toast("주입 로어는 채팅마다 따로예요. 고칠 채팅을 먼저 열어 주세요."); }
     m.detailJump = null; m.homeSub = null;   // 채팅이 없으면 찾기에서 고른 안쪽 화면은 버린다(나중에 엉뚱하게 열리지 않게)
     // 열린 채팅이 없어도 전체 설정(기억 옵션·임베딩·프롬프트·고급)은 바꿀 수 있다
     const idx0 = await M.store.getIndex();
@@ -538,6 +540,8 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     const kit = h("div", { class: "rb-mem-kit" });
     replace(host, kit);
     mountMemoryHome(ctx, kit, model);
+    // 신고 #317: 간단 모드에서도 바로 열리게 접힌 고급 설정을 거치지 않고 편집 칸만 창으로 띄운다
+    if (m.openLore) { m.openLore = false; (ctx.state.loreEd ??= { open: true }).openBox = true; inModal("주입 로어 편집", loreEditor(ctx, cur))(); }
     (m.plusSeen ??= {})[cacheKey] = Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : null;
     return;
   }

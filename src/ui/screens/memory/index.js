@@ -23,6 +23,7 @@ export async function renderMemory(ctx) {
     if (j === "pot") { m.page = "pot"; m.potTab = "settings"; }
     else if (j === "me") m.page = "me";
     else if (j === "settings" || j === "story" || j === "tools") { m.page = "home"; m.homeSub = j; }
+    else if (j === "lore") { m.page = "home"; m.homeSub = "settings"; m.openLore = true; }   // 신고 #317: 설정의 ‘주입 로어 편집’ → 편집 창을 바로
     else if (["people", "world", "scenes", "timeline", "behind", "open"].includes(j)) { m.page = "home"; m.detailJump = j; }
   }
   const page = PAGES[m.page] ? m.page : "home";
