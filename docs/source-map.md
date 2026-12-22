@@ -41,7 +41,7 @@
 - `cachelayout.js` (37줄) 캐시용 프롬프트 배치 런타임 (2.2.6): 설정(dusk.cachelayout)과 지금 채팅의 하이… — LAYOUT_KEY, LAYOUT_DEFAULT, createCacheLayout
 - `cachepopup.js` (40줄) 12-13 사용자 결정: 리스 화면 한가운데에 '캐싱 애드온을 설치해 주세요' 창을 한 번 띄운다. … — CACHE_POPUP_KEY, needCachePopup, showCachePopup
 - `cacheslot.js` (44줄) 12-13 캐시 엔진을 갈아 끼우는 자리(장기기억 쪽). 캐싱 애드온이 켜지면 use(kit), 꺼지… — createCacheSlot
-- `cacheview.js` (269줄) 응답 아래 캐시 상자 런타임 (11-30, 장기기억 애드온): 기억이 들어간 요청마다 응답이 끝난 뒤… — CACHE_LOG_KEY, createCacheView, trimFor, cacheDiagOf
+- `cacheview.js` (274줄) 응답 아래 캐시 상자 런타임 (11-30, 장기기억 애드온): 기억이 들어간 요청마다 응답이 끝난 뒤… — CACHE_LOG_KEY, createCacheView, trimFor, cacheDiagOf
 - `cardassets.js` (6줄) 카드 에셋(자동 생성): 기본 프레임 1장(글자 제거·투명 처리, 1024x1536 WebP)과 Gi… — CARD_FRAME_DATA, CARD_FONT_DATA, CARD_FRAME_SIZE
 - `cardbot.js` (34줄) 카드로 새 봇 객체 만들기. 원본 봇은 수정하지 않고 새 객체만 반환한다. — buildCardCharacter
 - `cardflow.js` (79줄) 카드 만들기 흐름(AI 호출 3회: 카드·연결·첫 메시지)과 에셋 고르기. 화면 코드 없이 api만 … — roleNamesOf, generateCard, generateLink, listBotImages, pickIllustrations
@@ -81,7 +81,7 @@
 - `gauge.js` (184줄) 게이지 서비스: 정의(idx.gauges[chaId]) · 값/이력(folder.gauge) 저장, … — createGaugeService
 - `gaugemult.js` (19줄) 게이지 배수 저장(pluginStorage 한 키). 장기 기억 기록기·위키 기록기·Erosync 매… — readGauge, saveGauge, peekGauge
 - `gempdf.js` (18줄) Gemini 3 PDF 모드 런타임 (12-06): 요청 사본 → 통째로 글자 층 PDF(engine… — createGemPdf
-- `gemtail.js` (458줄) Gemini 캐시 맞춤 런타임 (11-30): 플러그인은 모델 이름을 볼 수 없어, 호스트 요청 기록… — isGeminiName, COLD_RESET_MS, MISS_RATIO, STUCK_RUN, routeOf
+- `gemtail.js` (478줄) Gemini 캐시 맞춤 런타임 (11-30): 플러그인은 모델 이름을 볼 수 없어, 호스트 요청 기록… — isGeminiName, COLD_RESET_MS, MISS_RATIO, STUCK_RUN, routeOf
 - `genrelore.js` (21줄) 장기기억 0.4.0 성적 취향 장르 로어 설정(pluginStorage, 모든 채팅 공용) + AI로… — readGenreOpt, saveGenreOpt, writeGenreWithAI
 - `genstate.js` (14줄) 응답 스트리밍 신호. output 훅이 불릴 때마다 시각을 남겨, 생성 중인지 알아보려고 캐릭터·채팅… — noteStreamChunk, recentlyStreamed, lastChunk, replyWaitMs, setReplyWaitMs
 - `grain.js` (21줄) 이번 판의 결 저장: 새 채팅에서 한 번 뽑아 folder.grain에. 봇마다 최근 조합을 기억해(… — GRAIN_KEY, drawGrain, ensureGrain
@@ -266,7 +266,7 @@
 - `cachedefaults.js` (8줄) 12-15 사용자 결정: 자동 맞춤은 기본 켬. 토글 연동(자동 맞춤 ↔ 캐시 맞춤·이어붙이기·학습식… — autoFitDefault, liftPostDefault, cacheAllOn
 - `cachelayout.js` (57줄) 캐시용 프롬프트 배치 (순수, 2.2.6): 매 턴 바뀌는 글을 캐시 앞부분 밖(마지막 사용자 말 근… — PES, HYPA_MARK, dynamicHypa, splitHypa, appendLayout
 - `cachestats.js` (65줄) 캐시 결과 요약(순수, 12-12 사용자 결정): 버전·모델 종류·연결별로 턴 수와 토큰 합계만 낸다… — WARM_GAP, modelKind, routeKind, isWarm, FIT
-- `cacheview.js` (200줄) 응답 아래 캐시 상자 (순수, 11-30): 모델이 알려 준 실제 토큰(요청 기록)만 보여 준다. 어… — cachePct, cacheText, PDF_PAGE_TOK, pdfPageTok, pdfSavedTok
+- `cacheview.js` (206줄) 응답 아래 캐시 상자 (순수, 11-30): 모델이 알려 준 실제 토큰(요청 기록)만 보여 준다. 어… — cachePct, cacheText, PDF_PAGE_TOK, pdfPageTok, pdfSavedTok
 - `castfilter.js` (68줄) 로어북에 있는 인물만 위키에 새로 만들기 (장기기억 애드온 전용 — 코어가 import하지 않는다: … — loreCast, inCast, dropCreates, strangers
 - `celldiff.js` (21줄) 시험(12-12, 기본 꺼짐 — 설정 inject.cellDiff, 홈 캐시·PDF 상자): 이어붙이… — DIFF_MIN, DIFF_HEAD, DIFF_GONE, diffCell, firstLine
 - `chance.js` (36줄) 우연한 일(순수, 저장·호출 없음): 드물게, 유저와 상관없는 작은 일 하나. 채팅 씨앗과 메시지 수… — CHANCE_LEVELS, chanceLevel, ANY, isTense, chanceAt
@@ -436,6 +436,7 @@
 - `relmap.js` (251줄) 인물 관계도(반3D) 데이터 계산 (v1.9.3, 순수 함수). 화면 코드 없음. — RM, STATUS_LABEL, affinityOf, importanceOf, buildRelMap
 - `relremove.js` (37줄) addon-rebuild 관계 지우기(수동): 두 사람 사이 관계를 장기기억·위키 양쪽에서 지운다. … — removePairMemory, removePairWiki, promoteAlias
 - `reqdiff.js` (63줄) 실제로 보낸 요청 본문 비교·요약 (순수, 12-01): 모델이 읽는 순서(서버 캐시 → 도구 → 시… — MARKS, segmentsOf, parseRequest, diffParsed, hoisted
+- `reqprobe.js` (58줄) 12-22 프로바이더 끝단 확인(순수): Dusk가 넘긴 글이 프로바이더(유미 등)를 지나 실제로 나… — probeKeys, bodyText, bodyHash, probeLogs, probeState
 - `retrycache.js` (41줄) 다시 요청(메인 모델이 검열·오류로 끊겨 같은 말을 다시 보냄)할 때 보조 모델을 또 부르지 않게 하… — routerKey, castKey, swapRequestRef, directionKey, boundedSet
 - `revive.js` (77줄) 12-12 신고 #169 (사용자 결정: 감지되면 알리고 자동으로, 같은 프롬프트를 쓰는 동안 계속)… — BATCH, lostCount, reviveUsers, holdSent, heldToJSON
 - `ripple.js` (63줄) 사건의 여파(순수, 호출 추가 없음): 큰 사건이 장소·집단·일상에 남긴 변화가 이야기 날짜를 따라 … — RIPPLE_KINDS, RIPPLE_MAX, RIPPLE_LABEL, RIPPLE_STAGE1, RIPPLE_DAYS
@@ -891,7 +892,7 @@
 - `style.js` (4줄) 주의: :host에 overflow:hidden/auto나 overscroll-behavior를 주면… — WH_CSS
 
 ## Risu 플러그인 API (우리 코드가 쓰는 호출, 횟수순)
-`getCharacterFromIndex`(80), `getChatFromIndex`(47), `getDatabase`(46), `getCurrentCharacterIndex`(42), `getCurrentChatIndex`(40), `setCharacterToIndex`(27), `setDatabaseLite`(23), `addRisuScriptHandler`(16), `setChatToIndex`(14), `getRootDocument`(13), `addRisuReplacer`(13), `nativeFetch`(12), `requestPluginPermission`(11), `saveAsset`(8), `getLocalPluginStorage`(7), `hideContainer`(7), `registerButton`(6), `addPluginChannelListener`(6), `readImage`(6), `getFetchLogs`(5), `postPluginChannelMessage`(5), `showContainer`(5), `toggle`(5), `runLLMModel`(4), `removeRisuReplacer`(4), `risuFetch`(3), `unregisterUIPart`(3), `addProvider`(2), `getDatabaseCached`(2), `getCurrentLorebookEntries`(2)
+`getCharacterFromIndex`(80), `getChatFromIndex`(47), `getDatabase`(46), `getCurrentCharacterIndex`(42), `getCurrentChatIndex`(40), `setCharacterToIndex`(27), `setDatabaseLite`(23), `addRisuScriptHandler`(16), `setChatToIndex`(14), `getRootDocument`(13), `addRisuReplacer`(13), `nativeFetch`(12), `requestPluginPermission`(11), `saveAsset`(8), `getLocalPluginStorage`(7), `hideContainer`(7), `registerButton`(6), `getFetchLogs`(6), `addPluginChannelListener`(6), `readImage`(6), `postPluginChannelMessage`(5), `showContainer`(5), `toggle`(5), `runLLMModel`(4), `removeRisuReplacer`(4), `risuFetch`(3), `unregisterUIPart`(3), `addProvider`(2), `getDatabaseCached`(2), `getCurrentLorebookEntries`(2)
 
 ## RisuAI 본체 구조 (kwaroran/RisuAI, 2026.10.220 기준)
 읽기 전용 클론: `GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 https://github.com/kwaroran/risuai` (add_repo로 읽기만 가능, 쓰기 불가). 전체를 읽지 말고 아래 위치만 grep한다.

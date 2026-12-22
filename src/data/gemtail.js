@@ -27,6 +27,7 @@ import { createGuard, guardSend, guardSent, guardToJSON, guardFromJSON } from ".
 import { restoreRoles } from "./rolecells.js";   // 신고 #174
 import { isGem3 } from "../engine/gempdf.js";
 import { pickUsage } from "../engine/providerusage.js";
+import { probeKeys, probeLogs } from "../engine/reqprobe.js";
 import { createGemPdf } from "./gempdf.js";
 const WAIT = 1500, FRESH = 3 * 60e3, SLACK = 1000;
 // 12-06 오래 쉬면 캐시는 이미 사라졌다 → 그 턴에 이어붙이기 장부를 새로 시작한다(쌓인 지난 턴 글·로어북을 정가로 다시 보내지 않게)
@@ -327,7 +328,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       st.prevSentAt = st.lastAt || 0; st.sentAt = st.lastAt = now(); st.n = (st.n ?? 0) + 1; st.needle = needleOf(messages);   // 신고 #54: 다음 턴 판정용
       const on = fitNow(st); let sendOut = on ? fitted() : fit && st.everMoved ? addLayout(messages) : messages; if (on) st.everMoved = true;
       sendOut = afStep(st, sendOut, on && autoFit, afCold, key); { const d = dropDupDusk(sendOut); if (d.dropped) { sendOut = d.messages; if (st.appendInfo) st.appendInfo.dup = d.dropped; log(`같은 Dusk 블럭 ${d.dropped}개가 두 번 들어 있어 뒤의 것을 뺐어요`); } }   // 12-18 신고 #257   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
-      st.moved = !!on; recordSent(sendOut, st.sentMap); if (st.guard) { guardSent(sendOut, chat, st.guard); st.guardChat = chat; st.savedGuard = null; } if (st.revive) holdSent(sendOut, chat, st.revive.held); persist(st, key);
+      st.moved = !!on; recordSent(sendOut, st.sentMap); st.probeKeys = probeKeys(sendOut); st.probed = null; st.probeSkip = null; if (st.guard) { guardSent(sendOut, chat, st.guard); st.guardChat = chat; st.savedGuard = null; } if (st.revive) holdSent(sendOut, chat, st.revive.held); persist(st, key);
       pdfReset(pdf); await pdfUnseen(st, key); const why = await pdfDecide(st, pdf, chat); if (why === "") sendOut = await withPdf(st, sendOut); else if (why) pdfSkip(st, why);   // 보낸 글 기록(keepSent)은 PDF로 바꾸기 전 글로
       try { onSent?.({ key, sentAt: st.sentAt, prevAt: st.prevSentAt || st.savedSent || 0, n: st.n, dropped, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, append: on ? st.appendInfo : null, ...(st.pdfAt === st.sentAt && st.needle ? { needle: st.needle } : {}) }); } catch { /* 표시만 실패 */ }   // 12-06 PDF 턴은 기억 블록이 PDF 안에 들어가 표식으로 못 찾는다 → 글로 남는 내 마지막 말로 찾는다
       return sendOut;
@@ -347,7 +348,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       const afCold = !!(st.lastAt && now() - st.lastAt > COLD_RESET_MS);
       const on = fitNow(st); let sendOut = on ? fitted() : fit && st.everMoved ? addLayout(messages) : messages; if (on) st.everMoved = true;
       sendOut = afStep(st, sendOut, on && autoFit, afCold, key); { const d = dropDupDusk(sendOut); if (d.dropped) { sendOut = d.messages; if (st.appendInfo) st.appendInfo.dup = d.dropped; log(`같은 Dusk 블럭 ${d.dropped}개가 두 번 들어 있어 뒤의 것을 뺐어요`); } }   // 12-18 신고 #257   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
-      st.moved = !!on; recordSent(sendOut, st.sentMap); if (st.guard) { guardSent(sendOut, chat, st.guard); st.guardChat = chat; st.savedGuard = null; } if (st.revive) holdSent(sendOut, chat, st.revive.held); persist(st, key);
+      st.moved = !!on; recordSent(sendOut, st.sentMap); st.probeKeys = probeKeys(sendOut); st.probed = null; st.probeSkip = null; if (st.guard) { guardSent(sendOut, chat, st.guard); st.guardChat = chat; st.savedGuard = null; } if (st.revive) holdSent(sendOut, chat, st.revive.held); persist(st, key);
       st.prevSentAt = st.lastAt || 0; st.sentAt = st.lastAt = now(); st.needle = needle; st.n = (st.n ?? 0) + 1; onSent?.({ key, sentAt: st.lastAt, prevAt: st.prevSentAt || st.savedSent || 0, n: st.n, dropped: 0, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, needle, append: on ? st.appendInfo : null });
       pdfReset(pdf); if (!pdf) return sendOut;
       return pdfUnseen(st, key).then(() => pdfDecide(st, pdf, chat)).then((why) => { if (why === "") return withPdf(st, sendOut); pdfSkip(st, why); return sendOut; }).catch(() => sendOut);   // PDF 토글이 켜졌을 때만 Promise(부르는 쪽 runFit은 await)
@@ -360,18 +361,37 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     const u = pickUsage(sentAt, st.lastAt > sentAt ? st.lastAt : Infinity); if (!u) return null;
     return { at: u.startedAt, model: u.model, gemini: isGeminiName(u.model), input: u.input, cached: u.cached, cacheWrite: u.write ?? 0, out: u.out, think: null, hook: true, ...(u.cost != null ? { cost: u.cost } : {}), ...(u.tier ? { tier: u.tier } : {}), info: { host: "", provider: u.sender, model: u.model, status: 200, out: u.out, hasCacheField: true, seen: 1, keys: [], tier: u.tier ?? "" } };
   }
+  // 12-22 프로바이더 끝단 확인: 이번 요청이 실제로 나간 본문을 기록에서 찾아 기억이 남아 있는지 센다(engine/reqprobe). 못 가려내면 null
+  function noteProbe(st, sentAt, logs) {
+    if (!st?.probeKeys || st.sentAt !== sentAt) return null;
+    try {
+      const r = probeLogs(logs, st.pdfAt === sentAt ? { ...st.probeKeys, mem: [] } : st.probeKeys, { since: sentAt, skip: (st.probeSkip ??= new Set()) });
+      // 시각 없는 기록(원본 리스): 앞 턴에 본 것과 똑같으면 이번 요청이 아닐 수 있다(다시 생성 등) → 모름
+      if (r && !r.timed && st.probeSig?.sig === r.sig && st.probeSig.at !== sentAt) return null;
+      if (r) { st.probeSig = { sig: r.sig, at: sentAt }; const { sig, log: hit, ...rest } = r; st.probed = { at: sentAt, r: { ...rest, pdf: st.pdfAt === sentAt } }; return hit; }
+    } catch (e) { log("보낸 글 확인 건너뜀", e?.message ?? e); }
+    return null;
+  }
+  async function probe(key, sentAt) {
+    const st = chats.get(key); if (!st || st.sentAt !== sentAt || !usable() || allowed === false) return null;
+    if (!st.probed?.r) { try { const logs = await api.getFetchLogs(); if (logs !== null) noteProbe(st, sentAt, withDuskSent(logs)); } catch { return null; } }
+    return st.probed?.at === sentAt ? st.probed.r : null;
+  }
   async function read(key, sentAt, needle = "") {
     const told = fromHook(chats.get(key), sentAt); if (told) { const s0 = chats.get(key); if (s0.lastAt === sentAt) stuckLearn(s0, key, sentAt, told); return told; }   // 신고 #293: 플러그인 경로는 이 값만 안다(본 답변 값만 오니 멈춤 판정엔 쓴다)
     if (allowed === null) await ask();   // 12-06 첫 턴: 권한 확인이 아직 안 끝났으면 기다린다(예전엔 바로 null → 1턴 상자 없음)
     const st = chats.get(key); if (!allowed || !st) return null;
     try {
       const logs = withDuskSent(await api.getFetchLogs()); if (logs === null) { allowed = false; return null; }
-      const r = readLogs(st.pdfAt && st.pdfAt === sentAt ? pdfPool(logs) : logs, needle ? sentAt : sentAt - SLACK, st.lastAt > sentAt ? st.lastAt - SLACK : Infinity, needle, true); if (!r) return null;   // 12-07 PDF 턴: 원본 리스 기록엔 시각이 없어 내 마지막 말이 든 가장 새 기록(응답 뒤 기억 기록 같은 보조 호출)을 골라 "PDF가 안 실림"으로 PDF를 껐다 → Dusk PDF 요청 글이 든 기록만
+      let r = readLogs(st.pdfAt && st.pdfAt === sentAt ? pdfPool(logs) : logs, needle ? sentAt : sentAt - SLACK, st.lastAt > sentAt ? st.lastAt - SLACK : Infinity, needle, true);   // 12-07 PDF 턴: 원본 리스 기록엔 시각이 없어 내 마지막 말이 든 가장 새 기록(응답 뒤 기억 기록 같은 보조 호출)을 골라 "PDF가 안 실림"으로 PDF를 껐다 → Dusk PDF 요청 글이 든 기록만
       // 12-06 신고 #104: 시각 없는 요청 기록(원본 리스)에 플러그인 프로바이더(유미 등)를 거친 요청은 안 남는다 → 예전 턴의 같은 기록을 매번 다시 읽어
       // 상자가 옛 숫자에 멈추고, 그 숫자로 '효과 없음'을 판정해 캐시 맞춤이 3턴마다 꺼졌다. 앞 턴과 똑같은 기록이면 이번 턴 값은 모르는 것으로 본다
-      const sig = `${r.at ?? ""}|${String(r.body ?? "").length}|${r.input}|${r.cached}|${r.output ?? ""}|${String(r.body ?? "").slice(-200)}`;
-      if (st.readSig?.sig === sig && st.readSig.at !== sentAt) return null;
-      st.readSig = { sig, at: sentAt };
+      const sigOf = (r) => `${r.at ?? ""}|${String(r.body ?? "").length}|${r.input}|${r.cached}|${r.output ?? ""}|${String(r.body ?? "").slice(-200)}`;
+      const old = (r) => st.readSig?.sig === sigOf(r) && st.readSig.at !== sentAt;
+      // 12-22 못 찾았거나 앞 턴 기록이 잡혔으면(프로바이더가 기억을 빼 표식이 없음·바로 이어진 요청) 내 말과 지침으로 가려낸 이번 요청의 기록에서 읽는다
+      if ((!r || old(r)) && st.pdfAt !== sentAt) { const hit = noteProbe(st, sentAt, logs); r = hit && st.needle ? readLogs([hit], 0, Infinity, st.needle, true) : null; }
+      if (!r || old(r)) return null;
+      st.readSig = { sig: sigOf(r), at: sentAt };
       // 12-06 PDF를 붙여 보냈는데 실제 본문에 없으면(모델에 이미지 입력 표시가 없어 리스가 첨부를 버림 등) 옛 대화가 빠진 것 → 이 채팅은 PDF를 끈다
       const pdfTurn = st.pdfAt && st.pdfAt === sentAt && st.pdfJudged !== sentAt, status = Number(r.info?.status) || 0;
       const block = (why) => { st.pdfBlocked = true; st.pdfBlockedAt = now(); st.pdfBlockWhy = why; st.pdfFail = 0; persist(st, key); log(why, key); };
@@ -453,5 +473,5 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     clearTimeout(saving); clearTimeout(fixedTimer); await Promise.all([saveVol?.(), saveFixed?.(), sChain]);
   }
   const retire = () => { closed = true; for (const x of sTimers.values()) clearTimeout(x.t); sTimers.clear(); clearTimeout(saving); clearTimeout(fixedTimer); chats.clear(); };
-  return { noteStages, flush, retire, handOver, takeOver, setFit(v) { fit = v !== false; }, fitOn: () => fit, viaPlugin: (key) => { const st = chats.get(key); return !!(st?.viaPlugin || (st?.nameless && !st.readSig)); }, geminiFor(key, chat) { const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); fromMsg(st, chat); return (st.gemini === true || (st.viaPlugin && isGeminiName(st.logModel))) && !fellBack(st); }, pdfOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && st.pdfInfo?.used ? st.pdfInfo : null; }, pdfOffOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && !st.pdfInfo?.used && st.pdfInfo?.off ? String(st.pdfInfo.off) : ""; }, ready, apply, track, read, setOnSent(f) { onSent = f; }, denied: () => allowed === false };
+  return { noteStages, flush, retire, handOver, takeOver, setFit(v) { fit = v !== false; }, fitOn: () => fit, viaPlugin: (key) => { const st = chats.get(key); return !!(st?.viaPlugin || (st?.nameless && !st.readSig)); }, geminiFor(key, chat) { const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); fromMsg(st, chat); return (st.gemini === true || (st.viaPlugin && isGeminiName(st.logModel))) && !fellBack(st); }, pdfOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && st.pdfInfo?.used ? st.pdfInfo : null; }, pdfOffOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && !st.pdfInfo?.used && st.pdfInfo?.off ? String(st.pdfInfo.off) : ""; }, ready, apply, track, read, probe, setOnSent(f) { onSent = f; }, denied: () => allowed === false };
 }
