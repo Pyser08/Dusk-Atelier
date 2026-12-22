@@ -35,6 +35,13 @@ test("끝내 시작하지 않으면 열지 않고 새로고침을 안내한다",
 });
 test("홈 바로가기: 3D 카드가 기본이고, 위의 버튼으로 바꾼 2D 모습은 저장된다", () => {
   const src = fs.readFileSync(new URL("../src/ui2/screens/home2/Home.jsx", import.meta.url), "utf8");
-  assert.match(src, /useState\(\(\) => !!ctx\.prefs\?\.ui\?\.homeFlat\)/); assert.match(src, /saveUi\?\.\(\{ homeFlat: v \}\)/);
+  assert.match(src, /useState\(\(\) => ctx\.prefs\?\.ui\?\.homeFlat\)/); assert.match(src, /saveUi\?\.\(\{ homeFlat: v \}\)/);
   assert.ok(src.indexOf('id="rb-home-flat"') > 0 && src.indexOf('id="rb-home-flat"') < src.indexOf("<CoverFlow className"));
+});
+test("신고 #317: 설정의 옛 자리 줄은 기억 탭 안쪽 자리까지 넘긴다", async () => {
+  const { GROUPS } = await import("../src/ui2/settings/defs.js");
+  const rows = GROUPS.flatMap((g) => g.soon ?? []).filter((r) => r[2] === "memory");
+  assert.ok(rows.length); for (const r of rows) assert.ok(r[3], r[0]);
+  assert.equal(rows.find((r) => r[0] === "주입 로어 편집")[3], "lore");
+  assert.match(fs.readFileSync(new URL("../src/ui/screens/memory/index.js", import.meta.url), "utf8"), /j === "lore"/);
 });

@@ -53,11 +53,12 @@ const Head = ({ children, right }) => <div className="mb-3 flex items-center jus
 
 // 바로가기: 3D 카드(기본)와 2D 카드(12-22 느린 폰용)를 위의 버튼으로 바꾼다. 2D는 기울기·옆으로 밀기·그림자 없이 한 번에 다 보인다.
 //   고른 모습은 prefs.ui.homeFlat에 남는다. 카드 id는 둘이 같다(둘러보기·시험이 찾는다).
-function Shortcuts({ items, flat, onFlat, lite }) {
+//   hint: 아직 한 번도 안 바꿔 본 폰이면 ‘느리면 2D로 보기’로 깜빡여 알려 준다(12-22 사용자). 한 번 누르면 다시 안 깜빡인다.
+function Shortcuts({ items, flat, onFlat, lite, hint }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex justify-end">
-        <Button size="sm" variant="ghost" id="rb-home-flat" title={flat ? "입체 카드로 바꿔요" : "움직임 없는 가벼운 카드로 바꿔요. 폰이 느릴 때 좋아요"} onClick={() => onFlat(!flat)}>{flat ? <><Layers />3D로 보기</> : <><LayoutGrid />2D로 보기</>}</Button>
+        <Button size="sm" variant={hint ? "secondary" : "ghost"} id="rb-home-flat" className={hint ? "dk-nudge" : ""} title={flat ? "입체 카드로 바꿔요" : "움직임 없는 가벼운 카드로 바꿔요. 폰이 느릴 때 좋아요"} onClick={() => onFlat(!flat)}>{flat ? <><Layers />3D로 보기</> : <><LayoutGrid />{hint ? "느리면 2D로 보기" : "2D로 보기"}</>}</Button>
       </div>
       {flat ? (
         <div role="group" aria-label="바로가기" className="@container flex flex-1 flex-col pt-2"><div className="grid flex-1 auto-rows-fr grid-cols-2 gap-2 @xl:grid-cols-3">
@@ -73,7 +74,7 @@ function Shortcuts({ items, flat, onFlat, lite }) {
 }
 
 export function Home({ ctx, act }) {
-  const [flat, setFlat] = useState(() => !!ctx.prefs?.ui?.homeFlat);   // 바로가기 2D로 보기
+  const [flat, setFlat] = useState(() => ctx.prefs?.ui?.homeFlat);   // 바로가기 2D로 보기(undefined = 아직 안 골라 봄)
   const setFlatSave = (v) => { setFlat(v); ctx.prefs?.saveUi?.({ homeFlat: v })?.catch?.((e) => ctx.toast?.(`카드 모양을 저장하지 못했어요: ${e?.message ?? e}`, { error: true })); };
   const [d, setD] = useState(null), [allOn, setAllOn] = useState(null);
   const load = () => act.data().then((x) => { setD(x); setAllOn(x.globalOn); });
@@ -165,7 +166,7 @@ export function Home({ ctx, act }) {
       {editing ? <p role="status" className="mt-4 flex items-center gap-2 rounded-xl border border-accent/30 bg-accent-soft px-4 py-3 text-sm animate-[dk-pop-in_260ms_var(--ease-pop)]">
         <LayoutGrid className="size-4 shrink-0 text-accent" /><span>위젯 위 손잡이를 끌어 자리를 옮겨요. 마우스로는 위젯 아무 데나 끌어도 돼요. 놓으면 바로 저장돼요.</span></p> : null}
       <div className="mt-6"><WidgetGrid grid={act.grid} editing={editing} widgets={[
-        { id: "sc", name: "바로가기", node: <Shortcuts flat={flat} onFlat={setFlatSave} lite={lite} items={[
+        { id: "sc", name: "바로가기", node: <Shortcuts flat={!!flat} onFlat={setFlatSave} lite={lite} hint={lite && flat === undefined} items={[
           { id: "rb-home-import", icon: <Upload />, title: "가져오기", desc: "봇·모듈·파일 가져오기", onClick: () => ctx.legacy.open() },
           { id: "rb-home-memory", icon: <Brain />, title: "기억", desc: "장기 기억·기억 카드·코코아", onClick: () => act.openSection("memory") },
           ...(act.manageLive ? [{ id: "rb-home-manage", icon: <Layers />, title: "관리", desc: "캐릭터·모듈·플러그인", onClick: () => act.openSection("manage") }] : []),

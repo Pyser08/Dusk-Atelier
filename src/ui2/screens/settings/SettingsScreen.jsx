@@ -38,7 +38,7 @@ export function SettingsScreen({ ctx, actions, groups, embedded = false, only, f
     const glabel = (id) => GROUPS.find((x) => x.id === id)?.label ?? "";
     return [
       ...ALL.filter((d) => ok(d) && has(d.title, d.desc, d.help, d.sub)).map((d) => ({ kind: "set", id: d.id, title: d.title, where: [glabel(d.group), d.sub].filter(Boolean).join(" · "), d })),
-      ...GROUPS.flatMap((x) => (x.soon ?? []).filter(([t]) => has(t)).map(([t, w, tab]) => ({ kind: "soon", id: `soon:${t}`, title: t, where: `아직 옛 자리 · ${w}`, tab }))),
+      ...GROUPS.flatMap((x) => (x.soon ?? []).filter(([t]) => has(t)).map(([t, w, tab, jump]) => ({ kind: "soon", id: `soon:${t}`, title: t, where: `아직 옛 자리 · ${w}`, tab, jump }))),
       ...GROUPS.filter((x) => has(x.label, x.desc)).map((x) => ({ kind: "group", id: `group:${x.id}`, title: x.label, where: "설정 묶음", gid: x.id })),
     ];
   }, [key, ALL, S]);   // eslint-disable-line
@@ -68,10 +68,12 @@ export function SettingsScreen({ ctx, actions, groups, embedded = false, only, f
     }, 80);
     return () => clearTimeout(t);
   }, [flash, g, opened]);
+  // 신고 #317: 기억 탭은 마지막에 보던 화면(인물 창 등)을 기억해서, 탭만 열면 엉뚱한 화면이 떴다 → 안쪽 자리까지 넘긴다
+  const goSoon = (tab, jump) => { if (jump) { const m = (ctx.state.mem ??= {}); m.jump = jump; m.page = "home"; } return ctx.go(tab); };
   const pickHit = (h) => {
     if (!h) return;
     if (h.kind === "set" && h.d?.sub !== undefined) setOpenSubs((o) => ({ ...o, [`${h.d.group}|${h.d.sub}`]: true }));   // 접힌 묶음 안 칸이면 펼쳐서 보여 준다
-    if (h.kind === "soon") return ctx.go(h.tab);
+    if (h.kind === "soon") return goSoon(h.tab, h.jump);
     const gid = h.kind === "group" ? h.gid : h.d.group;
     setG(gid); setQ(""); setOpened(true);
     if (h.kind === "set") setFlash(h.id);
@@ -90,8 +92,8 @@ export function SettingsScreen({ ctx, actions, groups, embedded = false, only, f
   const row = (d) => <div key={d.id} data-enter=""><SettingRow id={d.id} title={d.title} desc={d.desc} help={d.help} stack={d.type === "select" || d.type === "text" || d.type === "model"} control={control(d)}
     changed={!isCx(d) && isChanged(d, S)} onReset={isCx(d) ? undefined : () => save(d, d.def)} error={(!isCx(d) && d.warn && d.warn(readDef(d, S))) || undefined} pin={pinOf(d)} /></div>;
   // 아직 옛 자리에 있는 칸: 이름 · 지금 자리 · 그 화면 열기
-  const soonRow = ([title, where, tab]) => (
-    <button key={title} type="button" data-enter="" data-soon={tab} onClick={() => ctx.go(tab)}
+  const soonRow = ([title, where, tab, jump]) => (
+    <button key={title} type="button" data-enter="" data-soon={tab} onClick={() => goSoon(tab, jump)}
       className="dk-press flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-raised/60">
       <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{title}</span><span className="block text-xs text-faint">지금은 {where}</span></span>
       <ArrowUpRight className="size-4 shrink-0 text-faint" />

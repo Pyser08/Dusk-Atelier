@@ -283,6 +283,10 @@
 /* 12-20 방사형 그래프가 가운데서 퍼진다(위키 성향) · 몸 지도 점이 숨 쉰다 */
 @keyframes dk-radar { from { opacity: 0; scale: .35; } }
 .dk-twinkle { animation: dk-twinkle 2.4s ease-in-out infinite; }
+/* 눈에 띄게 깜빡여 알려 주기(12-22 홈 '느리면 2D로 보기'): 투명도만 바꿔 느린 폰에서도 가볍게, 8번 깜빡이고 멈춤 */
+.dk-nudge { color: var(--d-accent); border-color: var(--d-accent); animation: dk-twinkle 1.2s ease-in-out 8; }
+[data-scrolling] .dk-nudge { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .dk-root .dk-nudge { animation: none !important; } }
 [data-scrolling] .dk-twinkle { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .dk-root [class*="dk-radar"] { animation: none !important; } }
 /* 12-20 위키 시안 5: 들어올 때 한 번만 지나가는 빛줄기(프로필 띠·성격 유형) */
