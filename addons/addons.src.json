@@ -11,6 +11,6 @@
   ,{ "id": "modcompat", "name": "모듈 호환", "category": "manage", "version": "0.1.13", "minCore": "2.2.3", "hooks": true, "desc": "봇이 어떻게 만들어졌든 켜 둔 모듈의 이미지가 그 봇 이미지와 같은 모양으로 나오게 해요. 봇 정규식이 모듈 이미지를 지우지 못하게 지키고, 모델에게 모듈 인물·표정 이름을 알려 줘요." }
   ,{ "id": "stealth", "name": "더스크 스텔스", "category": "look", "version": "0.3.62", "minCore": "2.5.0", "hooks": false, "desc": "리스 채팅을 클로드·GPT·코덱스·제미나이·딥시크 같은 다른 AI 채팅 앱처럼 보이게 꾸며요. 끄면 원래 모양으로 되돌려요." }
   ,{ "id": "autoscroll", "name": "오토 스크롤", "category": "manage", "version": "0.3.2", "minCore": "2.5.0", "hooks": false, "desc": "마지막 AI 응답 위에 ‘오토 스크롤’ 버튼을 달아 정한 속도로 부드럽게 내려가요. 떠 있는 버튼으로 끝까지 내리거나 좌우 스크롤을 막을 수도 있어요." }
-  ,{ "id": "easylore", "name": "폴더 관리/쉬운 로어북", "category": "manage", "version": "0.1.4", "minCore": "2.5.0", "hooks": false, "desc": "‘마리’가 ‘히마리’에 걸리는 로어북 이름 겹침을 버튼 하나로 막아요. 봇을 장르·종류별 폴더로 자동 정리할 수도 있어요." }
+  ,{ "id": "easylore", "name": "폴더 관리/쉬운 로어북", "category": "manage", "version": "0.1.5", "minCore": "2.5.2", "hooks": false, "desc": "‘마리’가 ‘히마리’에 걸리는 로어북 이름 겹침을 버튼 하나로 막아요. 봇을 장르·종류별 폴더로 자동 정리할 수도 있어요." }
   ,{ "id": "innerthought", "name": "인물 속마음 보기", "category": "memory", "version": "0.1.13", "minCore": "2.5.0", "hooks": true, "desc": "본문 속 인물 옆에 생각 풍선 아이콘을 띄워 속마음과 감정 이미지를 보여 줘요. 모은 속마음은 캐릭터 상태창 ‘속마음’ 탭에서도 봐요." }
 ] }

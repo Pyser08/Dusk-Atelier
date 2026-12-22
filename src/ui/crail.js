@@ -83,7 +83,7 @@ export function createCRail({ getCtx, go, prefs, state, onOpen }) {
   // '기억' 묶음 판에 바로 놓는 안쪽 화면(12-22): 제일 많이 찾는 인물 위키가 메뉴에 없었다. 나머지는 찾기에서
   const MEM_SHORT = { people: "인물별 성격·관계를 보고 고쳐요", open: "아직 안 풀린 약속·복선을 봐요", settings: "무엇을 얼마나 기억할지 정해요" };
   const memItems = () => { const t = TABS.find((x) => x.id === "memory"); return t && shown(t) ? MEM_PAGES.map(([jump, title, ic, desc, keys]) => ({ kind: "mem", id: `mem:${jump}`, jump, title, desc, keys, short: MEM_SHORT[jump] ?? "", icon: ic, where: "기억 · 장기 기억" })) : []; };
-  const tabItem = (t) => ({ kind: "tab", id: t.id, title: t.label, desc: t.desc ?? "", short: t.short ?? "", icon: t.icon, dev: !!t.dev, get: tabMissing(t, prefs.ui), where: t.section ? SECTION_NAMES[t.section] : "" });
+  const tabItem = (t) => ({ kind: "tab", id: t.id, title: t.menu ?? t.label,   /* menu: 모르는 사람용 쉬운 이름(괄호 안이 원래 이름) */ desc: t.desc ?? "", short: t.short ?? "", icon: t.icon, dev: !!t.dev, get: tabMissing(t, prefs.ui), where: t.section ? SECTION_NAMES[t.section] : "" });
   // 격자 칸(묶음·찾기 첫 화면) / 줄(찾기 결과)
   const cell = (it, i, row) => {
     const cur = it.kind === "tab" && it.id === state.tab;
@@ -107,7 +107,7 @@ export function createCRail({ getCtx, go, prefs, state, onOpen }) {
     const q = norm(input.value);
     let groups;   // [{ head, items, row, dev }]
     if (q) {
-      const tabs = [...TABS.filter((t) => shown(t) && t.id !== "settings"), ...missOf()].filter((t) => norm(`${t.label}${t.desc ?? ""}${t.keys ?? ""}${(t.help ?? []).join("")}`).includes(q)).map(tabItem);
+      const tabs = [...TABS.filter((t) => shown(t) && t.id !== "settings"), ...missOf()].filter((t) => norm(`${t.menu ?? ""}${t.label}${t.desc ?? ""}${t.keys ?? ""}${(t.help ?? []).join("")}`).includes(q)).map(tabItem);
       // 이름이 맞는 것을 먼저: 기억 탭 안쪽 화면 이름이 맞으면 화면 목록 앞에 둔다
       const mems = memItems().filter((x) => norm(`${x.title}${x.desc}${x.keys}`).includes(q));
       const named = (x) => norm(x.title).includes(q);

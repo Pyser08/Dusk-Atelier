@@ -2,7 +2,7 @@
 // 새 홈(UI 리뉴얼). 정보·동작은 src/ui/homedata.js(옛 홈과 같이 씀), 팝업은 옛 창을 그대로 연다(actions).
 // 옮긴 차례는 HandOff/ui-elements/home.md. 1~4차 끝, 5차(위젯 격자) 진행 중: 머리·안내 카드 아래는 모두 위젯(WidgetGrid), '홈 꾸미기'로 끌어 옮기기(2부). 빠른 설정·애드온·캐시·PDF는 홈 위젯이 아니라 꺼내는 판(Drawer)으로만 연다(12-20).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Brain, Bug, Check, ChevronRight, FileText, LayoutGrid, Package, PanelRight, Pin, SlidersHorizontal, BookOpen, CircleHelp, Database, History, Network, Send, Upload, Users, Sparkles, Coins } from "lucide-react";
+import { Brain, Bug, Check, ChevronRight, FileText, LayoutGrid, Package, PanelRight, Pin, SlidersHorizontal, BookOpen, CircleHelp, Database, History, Layers, Network, Send, Upload, Users, Wrench } from "lucide-react";
 import { QuickSettings } from "./QuickSettings.jsx";
 import { CacheBox } from "./CacheBox.jsx";
 import { DomCard } from "./DomCard.jsx";
@@ -10,7 +10,7 @@ import { AddonBox } from "./AddonBox.jsx";
 import { WidgetGrid } from "./WidgetGrid.jsx";
 import { PinnedSettings } from "../../settings/PinnedSettings.jsx";
 import { getPins } from "../../settings/useSettings.jsx";
-import { Badge, Button, Card, EmptyState, NumberTicker, Skeleton, Switch, cn, useStagger, BorderGlow, Drawer, PullTab, Tabs, TabPanel } from "../../../../ui-kit/index.js";
+import { Badge, Button, Card, EmptyState, NumberTicker, Skeleton, Switch, cn, useStagger, CoverFlow, BorderGlow, Drawer, PullTab, Tabs, TabPanel } from "../../../../ui-kit/index.js";
 
 const TONE = { on: "ok", prep: "accent", off: "neutral", err: "bad" };
 const TONE_LABEL = { on: "사용 중", prep: "켜짐", off: "꺼짐", err: "멈춤" };
@@ -46,24 +46,6 @@ function FirstSteps({ get }) {
       <ol className="flex flex-col gap-3">{L.map((t, i) => (
         <li key={i} data-enter="" className="flex items-center gap-3 text-sm"><span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-extrabold text-accent">{i + 1}</span><span className="[word-break:keep-all]">{t}</span></li>))}
       </ol>
-    </section>
-  );
-}
-// 하고 싶은 일로 고르는 바로가기(12-22). 전에는 묶음 이름(기억·관리·작업실)만 적힌 겹친 카드라, 처음 온 사람은 무엇을 할 수 있는지 알 수 없었다.
-//   큰 글 = 하고 싶은 일, 작은 글 = 기능 이름. 아직 안 받은 기능도 보이고, 누르면 받아서 연다(ui/opentab.js).
-const GOAL_ICON = { memory: <Brain />, wiki: <BookOpen />, relmap: <Network />, import: <Upload />, characters: <Users />, aibot: <Sparkles />, cost: <Coins />, bug: <Bug /> };
-function Goals({ act, onPanel }) {
-  return (
-    <section aria-label="무엇을 해 볼까요?" className="@container flex h-full flex-col px-0.5">
-      <Head right={act.openFind ? <Button size="sm" variant="ghost" id="rb-home-all" onClick={() => act.openFind()}>모든 기능 보기<ChevronRight /></Button> : null}>무엇을 해 볼까요?</Head>
-      <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-1 gap-2 overflow-y-auto @[18rem]:grid-cols-2">
-        {act.goals.map((g) => (
-          <button key={g.id} type="button" id={`rb-home-go-${g.id}`} data-enter="" onClick={() => (g.panel ? onPanel(g.panel) : g.run())}
-            className="dk-press dk-lift dk-spot group flex min-h-14 min-w-0 items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2 text-left hover:border-faint/40">
-            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-md bg-accent-soft text-accent transition-transform duration-300 [transition-timing-function:var(--ease-pop)] group-hover:scale-110 [&_svg]:size-[18px]">{GOAL_ICON[g.id]}</span>
-            <span className="min-w-0 flex-1"><b className="block text-sm font-bold leading-snug [word-break:keep-all]">{g.title}</b><small className="block text-xs text-sub">{g.name}{g.get ? " · 받기" : ""}</small></span>
-          </button>))}
-      </div>
     </section>
   );
 }
@@ -160,7 +142,13 @@ export function Home({ ctx, act }) {
       {editing ? <p role="status" className="mt-4 flex items-center gap-2 rounded-xl border border-accent/30 bg-accent-soft px-4 py-3 text-sm animate-[dk-pop-in_260ms_var(--ease-pop)]">
         <LayoutGrid className="size-4 shrink-0 text-accent" /><span>위젯 위 손잡이를 끌어 자리를 옮겨요. 마우스로는 위젯 아무 데나 끌어도 돼요. 놓으면 바로 저장돼요.</span></p> : null}
       <div className="mt-6"><WidgetGrid grid={act.grid} editing={editing} widgets={[
-        { id: "sc", name: "무엇을 해 볼까요?", node: <Goals act={act} onPanel={openPanel} /> },
+        { id: "sc", name: "바로가기", node: <div className="grid h-full place-items-center"><CoverFlow className="w-full" items={[
+          { id: "rb-home-import", icon: <Upload />, title: "가져오기", desc: "봇·모듈·파일 가져오기", onClick: () => ctx.legacy.open() },
+          { id: "rb-home-memory", icon: <Brain />, title: "기억", desc: "장기 기억·기억 카드·코코아", onClick: () => act.openSection("memory") },
+          ...(act.manageLive ? [{ id: "rb-home-manage", icon: <Layers />, title: "관리", desc: "캐릭터·모듈·플러그인", onClick: () => act.openSection("manage") }] : []),
+          { id: "rb-home-work", icon: <Wrench />, title: "작업실", desc: "프로바이더·AI 봇 제작·도구", onClick: () => act.openSection("work") },
+          { id: "rb-home-bug", icon: <Bug />, title: "버그 신고 · 기능 건의", desc: "문제나 바라는 기능을 바로 알려 주세요 · 보낼 내용은 먼저 보여 드려요", onClick: () => act.bug() },
+        ]} start={1} lite={lite} /></div> },
         ...(d?.nums ? [{ id: "nums", name: "이 채팅 숫자", node: !(d.nums.n1 || d.nums.n2 || d.nums.n3 || d.nums.n4) ? <FirstSteps get={!!act.getMemory} /> : (
           <section aria-label="이 채팅 숫자" className="@container dk-spot dk-depth h-full overflow-hidden rounded-xl border border-line bg-line">
             <div className="grid h-full grid-cols-2 gap-px @xl:grid-cols-4 [&>*]:bg-surface">

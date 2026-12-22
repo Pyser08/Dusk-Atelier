@@ -79,7 +79,6 @@ export function SettingsScreen({ ctx, actions, groups, embedded = false, only, f
 
   // 메뉴의 찾기 판(crail.js)에서 설정 칸을 골라 들어왔으면 그 칸으로 간다(한 번만)
   useEffect(() => {
-    const grp = ctx.state?.set2Group; if (grp) { ctx.state.set2Group = null; setG(grp); setOpened(true); }   // 홈에서 묶음 하나를 바로 열 때(12-22)
     const id = ctx.state?.set2Pick; if (!id || !X) return;
     ctx.state.set2Pick = null;
     const d = ALL.find((x) => x.id === id);

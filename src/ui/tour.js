@@ -8,7 +8,7 @@ import { TABS } from './tabs.js';
 // 12-22: 10장은 모르는 사람에게 너무 길다 → 꼭 필요한 5장만(메뉴 하나하나는 메뉴 판의 한 줄 설명과 화면마다 ?가 맡는다)
 export var TOUR = [
   { icon: "home", title: "준비 끝!", text: "이제 이 창을 닫고 평소처럼 채팅하면 돼요. 네 가지만 짧게 알려 드릴게요." },
-  { icon: "home", title: "하고 싶은 일을 눌러요", text: "여기서 하고 싶은 일을 누르면 바로 열려요. 길을 잃으면 ‘홈’을 눌러 여기로 돌아오세요.", target: ["[data-w=sc]", '.rb-crail-btn[data-key="home"]'] },
+  { icon: "home", title: "카드를 눌러요", text: "옆으로 넘기고 가운데 카드를 누르면 열려요. 길을 잃으면 ‘홈’을 눌러 여기로 돌아오세요.", target: ["[data-w=sc]", '.rb-crail-btn[data-key="home"]'] },
   { icon: "search", title: "못 찾겠으면 ‘찾기’", text: "하고 싶은 일을 적어 보세요. 예: 기억, 색, 봇 정리. 그 화면으로 바로 데려다줘요.", target: ['.rb-crail-btn[data-key="find"]'] },
   // 직접 열어 보여 준다(panel). 새 홈이 떠 있을 때만(ctx.homePanel)
   { icon: "sliders", title: "오른쪽 사이드바", home: true, panel: true, text: "자주 켜고 끄는 것을 모아 둔 곳이에요. 홈 오른쪽 가장자리의 손잡이를 누르면 이렇게 열려요.",

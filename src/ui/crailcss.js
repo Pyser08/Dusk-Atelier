@@ -107,7 +107,10 @@ export var CRAIL_CSS = `
   .rb-win .rb-cp-tile .ci{width:36px;height:36px;border-radius:11px}
   .rb-win .rb-cp-tile .ci svg{width:19px;height:19px}
   .rb-win .rb-cp-tile small{font-size:11.5px}
-  .rb-win .rb-cp-tile:has(.rb-cp-get){flex-wrap:wrap}
+  .rb-win .rb-cp-tile:has(.rb-cp-get){display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 10px;align-content:center}
+  .rb-win .rb-cp-tile .rb-cp-get{grid-column:1;grid-row:2;justify-self:center;padding:2px 7px;font-size:11px}
+  .rb-win .rb-cp-tile:has(.rb-cp-get) .ci{grid-row:1;justify-self:center}
+  .rb-win .rb-cp-tile:has(.rb-cp-get) .tx{grid-column:2;grid-row:1/3;align-self:center}
   .rb-win .rb-cpanel-input{font-size:16px}
 }
 @media (max-width:340px){.rb-win .rb-cp-grid{grid-template-columns:minmax(0,1fr)}}

@@ -16,13 +16,13 @@ export var TABS = [
     help: ["가까울수록 호감이 높고, 위에 있을수록 지금 중요한 인물이에요.", "인물이나 선을 누르면 오른쪽에 위키 요약이 나와요. 두 번 누르면 인물 위키로 가요.", "오른쪽 위 ? 버튼에서 읽는 법을 볼 수 있어요."]
   },
   {
-    id: "branches", short: "나눠진 채팅을 비교해요", addon: "memory", label: "갈래 보기", icon: "split", group: "more", section: "memory",
+    id: "branches", menu: "나눠진 채팅 비교 (갈래 보기)", short: "어디서 달라졌는지 봐요", addon: "memory", label: "갈래 보기", icon: "split", group: "more", section: "memory",
     desc: "분기한 채팅들을 나무로 보고 갈래마다 호감을 비교해요.",
     card: "분기한 채팅을 나무로 보고 호감을 비교해요.",
     help: ["리스에서 분기·복사한 채팅이 나무로 이어져요.", "채팅 두 개를 누르면 A·B로 골라져 인물별 호감을 나란히 비교해요.", "보기 전용이고 AI를 부르지 않아요."]
   },
   {
-    id: "cocoa", short: "AI에게 줄 지침을 켜고 꺼요", label: "코코아", icon: "sliders", group: "more", section: "memory",
+    id: "cocoa", menu: "AI 지침 (코코아)", short: "AI에게 줄 지침을 켜고 꺼요", label: "코코아", icon: "sliders", group: "more", section: "memory",
     desc: "AI에게 줄 추가 지침(스킬)을 켜고, 코코아전트 스킬을 그대로 가져와요.",
     card: "스킬 지침을 켜고 코코아전트 스킬을 가져와요.",
     help: ["위쪽 스위치로 코코아 기능을 켜고 꺼요.", "스킬 ZIP·JSON을 가져오거나 새로 만들고, 목록에서 눌러 고쳐요.", "단계별 붙이기·웹 도구 같은 세부 설정은 고급 모드에서 보여요."]
@@ -59,7 +59,7 @@ export var TABS = [
     help: ["책(봇)을 끌어 위 책장(폴더)에 놓으면 꽂혀요. ‘자동 정리’로 장르·종류별로 한 번에 나눠요.", "책을 누르면 펼쳐져요. ‘이름 겹침 막기’를 켜면 ‘마리’ 키가 ‘히마리’에 걸리지 않고, 인물 항목에만 적용돼요.", "‘너무 자주 켜지는 항목’에서 ‘덜 켜지게’를 누르면 방금 메시지에 키가 나올 때만 켜져요. 언제든 되돌릴 수 있어요."]
   },
   {
-    id: "protlink", short: "공유 링크로 새 파일을 받아요", addon: "protlink", label: "ProtLink+", icon: "link", group: "more", section: "manage",
+    id: "protlink", menu: "공유 링크 업데이트 (ProtLink+)", short: "공유 링크로 새 파일을 받아요", addon: "protlink", label: "ProtLink+", icon: "link", group: "more", section: "manage",
     desc: "Proton Drive 링크를 캐릭터·모듈·플러그인에 연결해 두고, 새 파일이 올라오면 받아서 업데이트해요.",
     card: "Proton Drive 링크를 항목에 연결해 새 파일을 받아요.",
     help: ["링크를 붙여 넣으면 안의 파일을 확인하고, 어느 캐릭터·모듈·플러그인에 연결할지 물어봐요.", "연결하면 다음부터 새 파일이 올라올 때 알려 주고, 받으면 그 항목의 업데이트(영향 미리보기 → 백업 → 적용)로 넘어가요.", "플러그인은 리스가 목록을 바꾸지 못하게 막혀 있어서 파일로 저장돼요. 시작 확인은 이 화면 설정에서 끌 수 있고, 위젯 홈에도 ProtLink+ 위젯이 있어요."]
