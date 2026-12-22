@@ -1,11 +1,15 @@
 // 봇의 채팅 목록. 이름·개수는 이미 읽은 캐릭터 정보에서 바로 만들고, 본문은 '지금 볼 채팅 하나'만 읽는다(v1.8.1 속도).
 // 예전에는 채팅 전부를 getChatFromIndex로 다시 읽어 채팅이 많은 봇에서 탭 진입이 느렸다.
 import { readChat } from "../../../data/apiread.js";
-import { chatKeyOf, legacyChatKeyOf } from "../../../engine/chatkey.js";
+import { chatKeyOf, legacyChatKeyOf, SCOPE_FIELD } from "../../../engine/chatkey.js";
 const metaItem = (bot, index) => {
   const meta = bot.character.chats?.[index];
   return { index, chat: null, loaded: false, id: chatKeyOf(meta, index), name: String(meta?.name ?? `채팅 ${index + 1}`), count: Array.isArray(meta?.message) ? meta.message.length : null };
 };
+// 12-22 튕김: 화면이 들고 있는 봇 정보에서 채팅 본문을 뺀다. 목록에 필요한 것은 이름·키·개수뿐인데, 모든 봇의 모든 채팅을 창을 닫은 뒤에도 붙잡고 있었다.
+// 길이만 같은 빈 배열을 넣어 개수는 그대로 나온다. 본문은 loadChats가 볼 채팅 하나만 따로 읽는다. 원본은 고치지 않는다.
+export const slimBot = (c) => (Array.isArray(c?.chats) ? { ...c, chats: c.chats.map((x) => (x && typeof x === "object"
+  ? { id: x.id, name: x.name, [SCOPE_FIELD]: x[SCOPE_FIELD], message: Array.isArray(x.message) ? new Array(x.message.length) : undefined } : x)) } : c);
 export const countOf = (c) => (c.count == null ? "" : ` (${c.count})`);
 
 export async function loadChats(ctx, bot, force = false, want = null) {

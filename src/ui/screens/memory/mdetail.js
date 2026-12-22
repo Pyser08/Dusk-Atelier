@@ -4,7 +4,7 @@ import { renderBehind, behindCount } from "./plusui.js";
 import { wkLayoutOf, ensureMemAddonCss } from "./memaddoncss.js";
 import { h, replace } from "../../dom.js";
 import { btn, loading, note } from "../../kit.js";
-import { mem, loadBots, loadChats, countOf, loadFolder, fail, potOn } from "./common.js";
+import { mem, loadBot, loadChats, countOf, loadFolder, fail, potOn } from "./common.js";
 import { renderPeopleTab } from "./wikiview.js";
 import { renderScenes } from "./scenes.js";
 import { renderOpen, renderTimeline } from "./ledger.js";
@@ -27,7 +27,7 @@ export async function renderMemoryDetail(ctx, host, { redraw }) {
   if (!keepKit) replace(host, loading("불러오는 중", { rows: 4 }));
   await loadUserName(ctx);   // {{user}}를 페르소나 이름으로 보여 주려고(표시만)
   if (!host.__duskUser) host.__duskUser = watchUserName(host);
-  const bots = await loadBots(ctx), bot = bots.find((b) => b.id === m.botId);
+  const bot = await loadBot(ctx, m.botId);
   if (!bot) { m.botId = ""; m.page = "home"; return redraw(); }
   const chats = await loadChats(ctx, bot);
   if (m.chatIndex >= chats.length) m.chatIndex = 0;
