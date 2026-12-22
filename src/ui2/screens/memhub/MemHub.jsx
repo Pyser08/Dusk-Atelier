@@ -4,11 +4,10 @@
 //   왼쪽 '이 채팅' 한 장(이름·숫자 두 개·최근 기록 줄기·지난 대화 분석) | 오른쪽 '기억 기능'(장기 기억 큰 칸 + 나머지 넷을 한 묶음 목록). 폰은 위아래로.
 import { Brain, ChevronRight, Network, Split, SlidersHorizontal, Sparkles, LayoutGrid, History, ArrowUpRight, Power, MessageCircle, BookOpen, Check } from "lucide-react";
 import { Badge, Button, Card, NumberTicker, Skeleton, cn } from "../../../../ui-kit/index.js";
-import { WHEN } from "./when.js";
 
 const ICON = { memory: Brain, relmap: Network, branches: Split, cocoa: SlidersHorizontal, cards: Sparkles };
 // 칸마다 무엇을 하는 곳인지 한 줄(원래 MDESC 그대로) + 개수 칩이 무엇을 센 것인지
-const DESC = { memory: "응답마다 인물별 기억을 쌓고 필요할 때 꺼내요.", relmap: "인물 사이 거리·관계를 한눈에 봐요.", branches: "분기한 채팅을 나무로 보고 호감을 비교해요.", cocoa: "AI에게 줄 추가 지침(스킬)을 켜고, 코코아전트 스킬을 그대로 가져와요.", cards: "기억을 카드로 만들어 새 봇으로 이어 가요." };
+const DESC = { memory: "지난 대화를 기억했다가 알아서 떠올려요.", relmap: "누가 누구와 가까운지 그림으로 봐요.", branches: "나눠진 채팅끼리 무엇이 다른지 비교해요.", cocoa: "‘이렇게 써 줘’ 하고 AI에게 부탁해 둬요.", cards: "지난 이야기를 기억하는 새 봇을 만들어요." };
 
 
 // 처음이라면: 세 걸음. 이 채팅에서 이미 된 걸음은 체크로 보여 준다
@@ -32,7 +31,6 @@ function Steps({ m, go, col }) {
 function Features({ d }) {
   return (
     <section aria-label="기억 기능" className="flex flex-col gap-3">
-      <div className="flex items-end gap-3 px-1"><div><h2 className="text-lg font-extrabold tracking-[-0.03em]">어디로 갈까요?</h2><p className="text-xs text-faint">칸을 누르면 그 기능으로 들어가요 · {d.tabs.length}가지</p></div><i className="mb-2 h-px flex-1 bg-line" /></div>
       <div className="grid gap-2.5 @2xl:grid-cols-2 @4xl:grid-cols-5">{d.tabs.map((t, k) => { const I = ICON[t.id] ?? LayoutGrid, n = d.counts?.[t.id], main = t.id === "memory";
         return <button key={t.id} type="button" data-tab={t.id} aria-label={`${t.label} 열기`} onClick={() => d.go(t.id)}
           className={cn("rb-hubrow dk-press dk-lift dk-spot group relative isolate flex items-center gap-3 overflow-hidden rounded-[22px] border p-3.5 text-left shadow-card animate-[dk-rise_420ms_var(--ease-out)_both] @4xl:flex-col @4xl:items-stretch @4xl:gap-2.5 @4xl:p-4",
@@ -40,14 +38,13 @@ function Features({ d }) {
           <span aria-hidden="true" className={cn("pointer-events-none absolute -right-5 -bottom-6 -z-10 @4xl:-top-5 @4xl:bottom-auto transition-transform duration-500 [transition-timing-function:var(--ease-pop)] group-hover:-translate-y-1 group-hover:scale-110 [&_svg]:size-24 [&_svg]:stroke-[1.2]", main ? "text-accent/10" : "text-line")}><I /></span>
           <span className="flex shrink-0 items-center justify-between gap-2">
             <span className={cn("dk-ico grid size-11 place-items-center rounded-xl ring-1 ring-inset transition-colors [&_svg]:size-5", main ? "bg-[var(--d-surface)] text-accent ring-accent/25" : "bg-raised text-sub ring-line group-hover:text-accent")}><I /></span>
-            {main ? <span className="hidden rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-[var(--d-accent-ink)] @4xl:inline">여기서 시작</span> : null}
+            {main ? <span className="hidden rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-bold text-accent @4xl:inline">여기서 시작</span> : null}
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-1.5"><b className="text-[16px] font-extrabold tracking-[-0.02em]">{t.label}</b>
-              {main ? <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-[var(--d-accent-ink)] @4xl:hidden">여기서 시작</span> : null}
+              {main ? <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-bold text-accent @4xl:hidden">여기서 시작</span> : null}
               {n !== undefined ? <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums", main ? "bg-[var(--d-surface)] text-accent" : "bg-raised text-sub")}>{String(n)}</span> : null}</span>
             <span className="mt-0.5 block text-[13px] leading-snug text-sub">{DESC[t.id] ?? t.desc ?? ""}</span>
-            {WHEN[t.id] ? <span className="mt-1 block text-[12px] leading-snug text-faint"><b className="font-semibold text-sub">이럴 때</b> · {WHEN[t.id]}</span> : null}
           </span>
           <span className={cn("inline-flex shrink-0 items-center justify-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-bold transition-colors @4xl:mt-auto @4xl:w-full",
             main ? "bg-accent text-[var(--d-accent-ink)]" : "bg-raised text-[var(--d-text)] ring-1 ring-inset ring-line group-hover:bg-accent group-hover:text-[var(--d-accent-ink)] group-hover:ring-transparent")}>열기<ChevronRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" /></span>
@@ -55,7 +52,7 @@ function Features({ d }) {
     </section>);
 }
 
-const Frame = ({ children }) => <div className="@container mx-auto flex w-full max-w-6xl flex-col gap-6 overflow-x-clip px-1 pt-2 pb-8 md:p-8">{children}</div>;
+const Frame = ({ children }) => <div className="@container mx-auto flex w-full max-w-6xl flex-col gap-6 overflow-x-clip px-3 pt-2 pb-8 md:p-8">{children}</div>;
 
 // d: { m: 원래 counts._mem(없으면 읽는 중) · tabs: [{id,label}] · counts: {memory:"저장 n건", relmap:"인물 n명"} · go(id) · analyze() · otherChats() · hhmm(ms) }
 export function MemHub({ d }) {
@@ -67,8 +64,7 @@ export function MemHub({ d }) {
       <header className="relative isolate flex items-end justify-between gap-3 px-1" data-enter="">
         <span className="dk-aura" aria-hidden="true" />
         <div><h1 className="text-xl font-extrabold tracking-[-0.03em]">기억</h1>
-          <p className="mt-1 text-sm text-sub">봇이 지난 대화를 잊지 않게 돕는 기능을 모아 둔 곳이에요.</p></div>
-        <p className="shrink-0 text-xs text-faint">기능 {d.tabs.length}가지</p>
+          <p className="mt-1 text-sm text-sub">봇이 지난 대화를 잊지 않게 해 줘요.</p></div>
       </header>
 
 
@@ -83,8 +79,8 @@ export function MemHub({ d }) {
               <b className="text-[22px] font-extrabold tracking-[-0.03em]">{bot || "지금 채팅"}</b>{chat ? <span className="text-sm text-sub">{chat}</span> : null}
               <Badge tone={on ? "ok" : "neutral"} className="self-center">{on ? "사용 중" : "꺼짐"}</Badge></div>
             : m ? <b className="mt-1 text-lg font-bold">장기 기억</b> : <Skeleton className="mt-2 h-6 w-48" />}
-          <p className="mt-1 text-sm text-sub">{line}</p>
-          {m?.cur ? <p className="mt-0.5 text-xs text-faint">{on ? "응답할 때마다 새 기억이 쌓이고 있어요." : "꺼져 있어서 새 기억이 쌓이지 않아요. 장기 기억 화면에서 켤 수 있어요."}</p> : null}
+          {m?.cur ? null : <p className="mt-1 text-sm text-sub">{line}</p>}
+          {m?.cur ? <p className="mt-1 text-sm text-sub">{on ? "대화할 때마다 기억이 저절로 쌓여요." : "꺼져 있어서 새 기억이 쌓이지 않아요. 장기 기억 화면에서 켤 수 있어요."}</p> : null}
 
           {m?.cur ? <div className="mt-5 grid grid-cols-2 divide-x divide-line rounded-2xl bg-raised/60 py-3 ring-1 ring-inset ring-line">
             {[["쌓인 기억", m.total, "건", "봇이 기억해 둔 일"], ["기억하는 인물", m.people ?? 0, "명", "기억이 있는 등장인물"]].map(([k, n, u, x]) => (

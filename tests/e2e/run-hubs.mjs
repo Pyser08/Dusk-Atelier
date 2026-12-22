@@ -25,10 +25,13 @@ for (const [tag, vp] of [["PC", { width: 1280, height: 800 }], ["모바일", { w
   if (tag === "모바일") {
     await nav("기억");
     // 12-21 4안(새 UI, 그림자 DOM 안): 기능 다섯 칸(칸마다 열기) + 이 채팅 카드 + 처음이라면 세 걸음. playwright 로케이터는 열린 그림자 DOM을 뚫는다
-    const hubN = await page.locator("button.rb-hubrow[data-tab]").count(), hubT = await page.locator("text=어디로 갈까요?").count(), hubS = await page.locator("text=처음이라면 이렇게 시작해요").count();
+    const hubN = await page.locator("button.rb-hubrow[data-tab]").count(), hubT = await page.locator("text=봇이 지난 대화를 잊지 않게 해 줘요.").count(), hubS = await page.locator("text=처음이라면 이렇게 시작해요").count();
     ok(`[모바일] 기억 개요(12-21 4안): 기능 5칸 + 처음이라면, 위 칩 줄 숨김`, hubN === 5 && hubT === 1 && hubS === 1 && (await vis(".rb-morenav")) === 0, `칸 ${hubN} 제목 ${hubT} 걸음 ${hubS} chip ${await vis(".rb-morenav")}`);
     await nav("작업실");
-    ok(`[모바일] 작업실 개요(2.2.0): 하는 일별 묶음 + 최근·고정`, (await vis(".rb-wgroups .rb-wgroup")) >= 3 && (await vis(".rb-wgroups .rb-hubrow")) >= 5 && (await vis(".rb-wgroup.k-recent")) === 1 && (await vis(".rb-wgroup.k-pin")) === 1);
+    // 2.5.7 작업실 새 UI(그림자 DOM 안): 기능 칸 + 자주 하는 일 4 + 고정(고르기 → 누르면 고정 → 완료)
+    { const n = await page.locator("button.rb-hubrow[data-tab]").count(), acts = await page.locator("[data-act]").count();
+      await page.locator(".rb-wpinbox button", { hasText: "고르기" }).click(); await page.locator(".rb-wpin", { hasText: "도구" }).click(); await page.locator(".rb-wpinbox button", { hasText: "완료" }).click(); await page.waitForTimeout(200);
+      const pins = await page.locator(".rb-wpinbox [data-pin]").allTextContents(); ok(`[모바일] 작업실 개요(2.5.7): 기능 칸 + 자주 하는 일 + 고정`, n >= 5 && acts === 4 && pins.join() === "도구", `칸 ${n} 일 ${acts} 고정 ${pins}`); }
     await nav("관리");
     ok(`[모바일] 관리 개요: 개수 표시`, /\d+\s*명/.test(await page.locator(".rb-mantile.k-characters .big").textContent()));
     await page.locator(".rb-hubrow", { hasText: /^모듈/ }).first().click(); await page.waitForTimeout(500);

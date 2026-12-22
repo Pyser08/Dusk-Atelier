@@ -18,17 +18,20 @@ export function createDock(api, { ensureDoc, items, log = () => {}, posKey = POS
   const POS_KEY = posKey;
   let el = null, pos = null, view = { w: 390, h: 800 }, look = { size: 42, opacity: 0.55 }, release = null, list = items.slice();
   const W = () => Math.round(look.size * 0.74), H = () => Math.round(look.size * 0.82) * list.length + 8;
-  const style = () => `position:fixed;left:${Math.round(pos[0])}px;top:${Math.round(pos[1])}px;width:${W()}px;padding:4px 0;border-radius:${W() / 2}px;z-index:2147482000;display:flex;flex-direction:column;align-items:stretch;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;`
+  const style = () => `position:fixed;left:${Math.round(pos[0])}px;top:${Math.round(pos[1])}px;width:${W()}px;padding:4px 0;border-radius:${W() / 2}px;z-index:${below ? 999 : 2147482000};display:flex;flex-direction:column;align-items:stretch;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;`
     + `background:linear-gradient(90deg,rgba(255,255,255,.30),rgba(255,255,255,0) 60%),color-mix(in srgb,${THEME} 48%,transparent);color:#fff;border:1px solid rgba(255,255,255,.28);box-shadow:0 4px 12px rgba(0,0,0,.22),inset 0 1px 3px rgba(255,255,255,.22);backdrop-filter:blur(10px) saturate(1.3);-webkit-backdrop-filter:blur(10px) saturate(1.3);opacity:${look.opacity};transition:opacity .2s;`;
   const itemStyle = (i) => `height:${Math.round(look.size * 0.82)}px;display:flex;align-items:center;justify-content:center;${i ? "border-top:1px solid rgba(255,255,255,.22);" : ""}`;
   const icoCss = () => `width:${Math.round(look.size * 0.42)}px;height:${Math.round(look.size * 0.42)}px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));pointer-events:none`;
+  // 신고 #320-11: Dusk 창(리스가 1000에 둔다)이 열려 있는 동안엔 그 아래로. 없애지 않으므로 창이 다른 길로 닫혀도 막대가 사라지지 않는다
+  let below = false;
+  const under = async (v) => { if (below === !!v) return; below = !!v; await place(); };
   const save = () => { try { api.pluginStorage?.setItem?.(POS_KEY, JSON.stringify(pos)); } catch { /* 위치만 못 기억 */ } };
   const load = async () => { try { const v = JSON.parse((await api.pluginStorage?.getItem?.(POS_KEY)) ?? "null"); return Array.isArray(v) && v.every(Number.isFinite) ? v : null; } catch { return null; } };
   const fit = (x, y) => { const p = clampPos(x, y, view.w, view.h - H() + look.size, look.size); return [Math.max(MARGIN, Math.min(view.w - W() - MARGIN, p[0])), Math.max(MARGIN, Math.min(view.h - H() - MARGIN, p[1]))]; };
   const place = async () => { if (el) await el.setStyleAttribute(style()); };
   const spots = () => { const r = view.w - W() - MARGIN, l = MARGIN, mid = Math.round((view.h - H()) / 2), b = view.h - H() - 96, t = 96; return [[r, b], [r, mid], [r, t], [l, t], [l, mid], [l, b]]; };
   // 신고 #99: 플러그인을 끌 때(리스는 1초만 기다림) — 이벤트 해제를 기다리지 않고 들고 있는 요소부터 곧바로 지우고, 다시 그리지 않게 막는다
-  let closing = false;
+  let closing = false; const opening = new Map();
   function killNow() { closing = true; const e = el, off = release; el = null; release = null; const p = e ? Promise.resolve().then(() => e.remove()).catch(() => {}) : Promise.resolve(); if (off) off().catch(() => {}); return p; }
   async function show() {
     if (closing) return false;
@@ -43,7 +46,8 @@ export function createDock(api, { ensureDoc, items, log = () => {}, posKey = POS
     const xy = (ev) => { const t = ev?.touches?.[0] ?? ev?.changedTouches?.[0] ?? ev; return Number.isFinite(t?.clientX) && Number.isFinite(t?.clientY) ? [t.clientX, t.clientY] : null; };
     const which = (p) => { if (!p) return -1; const k = Math.floor((p[1] - pos[1] - 4) / Math.round(look.size * 0.82)); return k >= 0 && k < list.length ? k : -1; };
     let t0 = 0, drag = null, moved = false, handled = false, longT = null, lastStart = 0, hit = -1, last = -1;
-    const fire = (i) => { const it = list[i]; if (it) Promise.resolve().then(it.open).catch((e) => log("열기 실패", e?.message ?? e)); };
+    // 여는 중에 또 누르면 창이 두 개 겹쳤다(#320-5) → 끝날 때까지(길어도 8초) 한 번만
+    const fire = (i) => { const it = list[i]; if (!it || Date.now() < (opening.get(it.key) ?? 0)) return; opening.set(it.key, Date.now() + 8000); Promise.resolve().then(it.open).catch((e) => log("열기 실패", e?.message ?? e)).finally(() => opening.delete(it.key)); };
     const cycle = () => { const s = spots(), i = s.findIndex(([x, y]) => Math.abs(x - pos[0]) < 8 && Math.abs(y - pos[1]) < 8); pos = s[(i + 1) % s.length]; place().catch(() => {}); save(); };
     const start = (ev, i) => { const now = Date.now(); if (now - lastStart < 350) return; lastStart = now; arm(); t0 = now; moved = false; handled = false; const p = xy(ev); hit = i ?? which(p); last = hit; drag = p ? { sx: p[0], sy: p[1], ox: pos[0], oy: pos[1] } : null; clearTimeout(longT); longT = setTimeout(() => { if (t0 && !moved) { handled = true; t0 = 0; drag = null; cycle(); } }, LONG); };
     const move = (ev) => { if (!t0 || !drag) return; const p = xy(ev); if (!p) return; const dx = p[0] - drag.sx, dy = p[1] - drag.sy; if (!moved && Math.hypot(dx, dy) < MOVE) return; moved = true; clearTimeout(longT); pos = fit(drag.ox + dx, drag.oy + dy); place().catch(() => {}); };
@@ -67,5 +71,5 @@ export function createDock(api, { ensureDoc, items, log = () => {}, posKey = POS
   /** 칸 목록을 바꾼다(장기기억이 늦게 켜졌을 때 등) */
   async function setItems(next) { const same = next.map((x) => x.key).join() === list.map((x) => x.key).join(); list = next.slice(); if (!same && el) { await hide(); await show(); } }
   async function setLook(next) { look = cleanLook(next); if (el) { pos = fit(pos[0], pos[1]); await hide(); await show(); } return true; }
-  return { show, hide, killNow, setItems, setLook, isOn: () => !!el, items: () => list.slice() };
+  return { show, hide, killNow, under, setItems, setLook, isOn: () => !!el, items: () => list.slice() };
 }

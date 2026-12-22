@@ -9,6 +9,7 @@ import { DISABLED_KEY, ORDER_KEY, commit, readDb } from '../../data/modules.js';
 import { download, fmtBytes, h, pickFiles, replace } from '../dom.js';
 import { icon } from '../icons.js';
 import { btn, confirmDialog, note, openMenu, progressBar } from '../kit.js';
+import { backHead } from '../backhead.js';
 import { defaultsMeta } from '../prefs.js';
 import { PRESET_KEY, loadPresets, savePresets } from '../../data/presets.js';
 import { INJECTED_KEY, loadPersonaMap, savePersonaMap } from '../../data/persona.js';
@@ -18,6 +19,7 @@ import { renderPresets } from './presets.js';
 import { renderLoreLog } from './lorelog.js';
 import { renderSizeMeter } from './sizemeter.js';
 import { introOf } from './intro.js';
+import { pressRow } from '../../../ui-kit/busymorph.js';
 
 export function tile(ic, title, desc, onClick, id) {
   return h(
@@ -46,7 +48,7 @@ export function renderTools(ctx) {
   const TK = { palette: "look", preset: "fix", image: "make", book: "fix", size: "pin", info: "link", download: "fix", history: "look" };
   const row = (ic, title, desc, onClick, id) => h(
     "button",
-    { type: "button", class: ["rb-toolrow", "rb-tooltile", `k-${TK[ic] ?? "fix"}`], onClick, id },
+    { type: "button", class: ["rb-toolrow", "rb-tooltile", `k-${TK[ic] ?? "fix"}`], onClick: (e) => pressRow(e, onClick), id },
     h("span", { class: "ico", "aria-hidden": "true" }, icon(ic, 20)),
     neo ? h("span", { class: "rb-tt-txt" }, h("b", null, title), h("small", null, desc)) : h("b", null, title), neo ? null : h("small", null, desc),
     neo ? h("span", { class: "rb-tt-go", "aria-hidden": "true" }, icon("chevron", 16)) : null
@@ -66,7 +68,7 @@ export function renderTools(ctx) {
         group("확인 · 복구",
           row("book", "로어북 로그", "응답에 들어간 로어북 보기", () => ctx.go("tools", "lorelog"), "rb-tool-lorelog"),
           row("size", "용량 측정", "봇·모듈·플러그인 용량과 느려지는 원인 찾기", () => ctx.go("tools", "sizemeter"), "rb-tool-sizemeter"),
-          row("info", ".risum 인스펙터", "모듈 파일 안을 열어 봐요", () => ctx.go("tools", "inspector"), "rb-tool-inspector"),
+          row("info", "모듈 파일 들여다보기", ".risum 파일 안에 뭐가 들었는지 봐요", () => ctx.go("tools", "inspector"), "rb-tool-inspector"),
           row("download", "전체 백업·복원", "설정과 데이터를 저장·복원", (ev) => openMenu(ctx.win, ev.currentTarget, [
             { label: "백업 만들기", icon: "download", onClick: () => fullBackup(ctx) },
             { label: "백업에서 복원", icon: "upload", onClick: () => fullRestore(ctx) }
@@ -278,8 +280,7 @@ async function renderInspector(ctx) {
     }
     renderInspector(ctx);
   };
-  const back = h("div", { style: "display:flex;align-items:center;gap:10px" }, btn("", { kind: "ghost", icon: "back", onClick: () => ctx.go("tools") }), h("div", null, h("span", { class: "rb-muted" }, "도구"), h("h2", { class: "rb-h2" }, ".risum 인스펙터")));
-  back.querySelector("button").setAttribute("aria-label", "도구로 돌아가기");
+  const back = backHead("도구", "모듈 파일 들여다보기", () => ctx.go("tools"));
   if (!st.insp) {
     replace(ctx.main, h(
       "div",
@@ -357,8 +358,7 @@ export async function renderCleanup(ctx) {
     ["settings", "Dusk 설정값 초기화", "화면·캐싱·주사위·장기기억 설정 같은 스위치와 숫자를 처음 값으로 돌려요. 기억·위키·인물 데이터, API 키·모델 연결, 성인 프로필, 애드온, 프리셋은 남아요"]
   ];
   const checks = /* @__PURE__ */ new Map();
-  const back = h("div", { style: "display:flex;align-items:center;gap:10px" }, btn("", { kind: "ghost", icon: "back", onClick: () => ctx.go("settings") }), h("div", null, h("span", { class: "rb-muted" }, "설정"), h("h2", { class: "rb-h2" }, "설정 정리")));
-  back.querySelector("button").setAttribute("aria-label", "도구로 돌아가기");
+  const back = backHead("설정", "설정 정리", () => ctx.go("settings"));
   replace(ctx.main, h(
     "div",
     { class: "rb-section rb-scroll", style: "flex:1" },

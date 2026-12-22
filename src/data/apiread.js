@@ -5,6 +5,7 @@
 // 받은 값은 여럿이 같이 쓰므로 고치면 안 된다(고쳐서 다시 저장하는 곳은 api를 직접 부를 것).
 import { cacheGen } from "./dbcache.js";
 import { baseApi } from "./addonscope.js";
+import { slimBot } from "../engine/slimbot.js";
 
 const TTL = 3000, MAX = 8;
 const memo = new Map();   // key → { api, g, done, t, p }
@@ -23,7 +24,9 @@ function read(api, key, fn, ttl = TTL, fresh = false) {
   return ent.p;
 }
 // tag: 열린 채팅 위치 등 — 채팅을 바꾸면(새 채팅을 만들었을 수도 있으니) 다시 읽게 키에 넣는다
-export const readChar = (api, ci, tag = "", { fresh = false } = {}) => read(api, `c:${ci}:${tag}`, () => api.getCharacterFromIndex(ci), TTL, fresh);
+// 12-22 신고 #320-19: 지금 채팅(chatPage·tag)만 글까지 두고 다른 채팅은 이름표만 남긴다 — 읽은 뒤 3초씩 봇 통째 사본을 붙잡지 않게. 다른 채팅의 글이 필요하면 readChat
+const turnOf = (tag) => (tag !== "" && Number.isInteger(Number(tag)) ? [Number(tag)] : []);
+export const readChar = (api, ci, tag = "", { fresh = false } = {}) => read(api, `c:${ci}:${tag}`, () => Promise.resolve(api.getCharacterFromIndex(ci)).then((c) => slimBot(c, turnOf(tag))), TTL, fresh);
 export const readChat = (api, ci, ti, { fresh = false } = {}) => read(api, `t:${ci}:${ti}`, () => api.getChatFromIndex(ci, ti), TTL, fresh);
 export const dropReads = () => memo.clear();
 // 12-15 성능: 한 턴 안의 통째 읽기 합치기. 보낼 때 로어북 로그·로어북 규칙·캐시 배치·이야기 시간 등 10곳 넘게 각자
@@ -36,9 +39,11 @@ export function readCharNow(api, ci) {
   const base = baseApi(api), g = cacheGen(), hit = nowMemo.get(ci), t = Date.now();
   if (hit && hit.api === base && hit.g === g && t - hit.start < NOW_WINDOW) return hit.p;
   const ent = { api: base, g, start: t, p: null };
-  ent.p = Promise.resolve().then(() => api.getCharacterFromIndex(ci)).then((v) => { drop(ci, ent, Math.max(0, NOW_WINDOW - (Date.now() - ent.start)), nowMemo); return v; }, (e) => { if (nowMemo.get(ci) === ent) nowMemo.delete(ci); throw e; });
+  ent.p = Promise.resolve().then(() => api.getCharacterFromIndex(ci)).then((v) => { drop(ci, ent, Math.max(0, NOW_WINDOW - (Date.now() - ent.start)), nowMemo); return slimBot(v); }, (e) => { if (nowMemo.get(ci) === ent) nowMemo.delete(ci); throw e; });
   nowMemo.set(ci, ent);
   while (nowMemo.size > 4) nowMemo.delete(nowMemo.keys().next().value);
   return ent.p;
 }
 export const dropNowReads = () => nowMemo.clear();
+// 얇은 봇에서 채팅 하나를 글까지 꺼낸다. 지금 채팅이면 이미 들어 있고, 아니면 그 채팅만 읽는다
+export const fullChat = async (api, ch, ci, ti) => { const c = ch?.chats?.[ti]; return c && !c.slim ? c : ((await api.getChatFromIndex?.(ci, ti)) ?? null); };

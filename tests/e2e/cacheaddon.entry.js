@@ -2,7 +2,7 @@
 import { LIB } from "../../src/addonlib.gen.js";
 import { createAddons } from "../../src/data/addons.js";
 import { needCachePopup, showCachePopup, CACHE_POPUP_KEY } from "../../src/data/cachepopup.js";
-globalThis.__duskLib = LIB; globalThis.__duskVersion = "2.4.31";
+globalThis.__duskLib = LIB; globalThis.__duskVersion = __VERSION__;   // 지금 본체 버전(애드온 minCore와 맞게)
 let skew = 0; const realNow = Date.now.bind(Date); Date.now = () => realNow() + skew;   // 턴 사이에 30초가 흐른 것처럼(채팅 사본은 3초 동안 다시 쓴다)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // 리스 SafeElement 흉내: 이 메서드들만 있다
@@ -19,7 +19,7 @@ window.boot = async ({ files, manifest, perm = true, oldMemory = null, seed = nu
     addRisuReplacer: async (n, f) => add(n, f), removeRisuReplacer: async (n, f) => del(n, f), addRisuScriptHandler: async (n, f) => add(n, f), removeRisuScriptHandler: async (n, f) => del(n, f), runLLMModel: async () => ({ type: "fail", result: "" }),
     nativeFetch: async (u0) => { const u = u0.split("?")[0], b = u.endsWith("addons.json") ? (use?.manifest ?? manifest) : files[u]; return b == null ? { ok: false, status: 404, text: async () => "" } : { ok: true, status: 200, text: async () => b }; } };
   const bag = new Map(), ext = { add: (k, n, v) => { bag.set(`${k}:${n}`, v); return () => { if (bag.get(`${k}:${n}`) === v) bag.delete(`${k}:${n}`); }; }, get: (k, n) => bag.get(`${k}:${n}`) ?? null, list: () => [] };
-  const A = createAddons(api, { core: "2.4.31", ctx: { ext, app: { ext, toast: () => {} }, toast: () => {}, openDusk: async () => {} }, log: (m) => logs.push("로더: " + m), moduleText: async () => null,
+  const A = createAddons(api, { core: __VERSION__, ctx: { ext, app: { ext, toast: () => {} }, toast: () => {}, openDusk: async () => {} }, log: (m) => logs.push("로더: " + m), moduleText: async () => null,
     fetcher: async (_api, u0) => { const u = u0.split("?")[0]; return u.endsWith("addons.json") ? (use?.manifest ?? manifest) : files[u] ?? null; } });
   const mem = () => ext.get("svc", "memory");
   let k = 0, prev = null;

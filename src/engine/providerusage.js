@@ -63,6 +63,7 @@ export const usageSeen = () => book().length > 0;
 export function noteUsage(u) {
   if (!u) return; const l = book(), i = l.findIndex((x) => x.sender === u.sender && x.requestId === u.requestId && x.step === u.step && (x.attempt ?? 0) === (u.attempt ?? 0));
   if (i >= 0) l.splice(i, 1); l.push(u); if (l.length > KEEP) l.splice(0, l.length - KEEP);
+  for (const f of globalThis.__duskUsageNews ?? []) { try { f(u); } catch { /* 표시만 */ } }   // 12-22 늦게 온 숫자로 상자를 바꾸게
 }
 // since(Dusk가 요청을 넘긴 시각)에 나간 채팅 본 답변의 값. 어느 요청인지 가릴 수 없거나 캐시 값을 모르면 null(추측하지 않는다)
 // near: 요청을 넘긴 뒤 이만큼 안에 시작한 것만. doneAt: 답이 화면에 다 온 시각(알면) — 아래 표식 없는 요청을 가릴 때만 쓴다
@@ -71,7 +72,7 @@ export function pickUsage(since, until = Infinity, { near = NEAR, doneAt = 0 } =
   const first = new Map(); for (const u of book()) { const k = `${u.sender}\u0001${u.requestId}`, f = first.get(k); if (f == null || u.startedAt < f) first.set(k, u.startedAt); }
   const t0 = (u) => first.get(`${u.sender}\u0001${u.requestId}`) ?? u.startedAt;
   const l = book().filter((u) => u.mode === "model" && u.ok && t0(u) >= since && u.startedAt < until && t0(u) - since <= near).sort((a, b) => t0(a) - t0(b) || a.step - b.step || (a.attempt ?? 0) - (b.attempt ?? 0));
-  const u = l[0] ?? unmarked(since, until, near, doneAt); if (!u || u.step !== 1) return null;   // 도구를 쓴 턴은 첫 요청 값만 뜻이 있다
+  const u = l[0] ?? unmarked(since, until, near, doneAt) ?? stoppedOne(since, until, doneAt); if (!u || u.step !== 1) return null;   // 도구를 쓴 턴은 첫 요청 값만 뜻이 있다
   if (l.some((x) => x !== u && (x.sender !== u.sender || x.requestId !== u.requestId) && x.startedAt < (u.endedAt ?? Infinity))) return null;   // 겹쳐 나간 다른 본 답변
   return u.input > 0 && u.cached != null && u.cached <= u.input ? u : null;
 }
@@ -82,6 +83,12 @@ const FIT_MS = 5000;
 function unmarked(since, until, near, doneAt) {
   if (!(doneAt > since)) return null;
   const l = book().filter((u) => u.sender === PM_NAME && u.mode.startsWith("auxiliary:") && u.ok && u.endedAt != null && u.startedAt >= since && u.startedAt < Math.min(until, doneAt) && u.startedAt - since <= near && u.endedAt >= doneAt - FIT_MS && u.endedAt <= doneAt + FIT_MS);
+  return l.length === 1 ? l[0] : null;
+}
+// 12-22 사용자가 답을 멈추면 유미는 '취소'로 알린다. 그때까지의 숫자가 와 있고 답이 멈춘 때와 맞으면 그 값을 보여 준다(하나뿐일 때만)
+function stoppedOne(since, until, doneAt) {
+  if (!(doneAt > since)) return null;
+  const l = book().filter((u) => u.mode === "model" && !u.ok && u.input > 0 && u.startedAt >= since && u.startedAt < Math.min(until, doneAt) && u.endedAt != null && Math.abs(u.endedAt - doneAt) <= FIT_MS);
   return l.length === 1 ? l[0] : null;
 }
 // 이번 요청에 대해 유미가 무엇을 보냈나(못 읽은 까닭 안내용): "none" 아무것도 · "empty" 본 답변 알림은 왔는데 토큰 숫자가 없음 · "some" 그 밖

@@ -11,7 +11,7 @@ import { detectInPrompt, estimateUsed, headKey, tailKey, midKey, loreButtonHtml,
 import { loadLoreSettings } from './lorerules.js';
 import { noteStreamChunk } from './genstate.js';
 import { sharedPerf } from './perf.js';
-import { readCharNow } from "./apiread.js";
+import { readCharNow, fullChat } from "./apiread.js";
 
 export const LORE_LOG_KEY = "dusk-lore-log";
 const MAX_RECS = 300;
@@ -53,7 +53,7 @@ export function createLoreLog(api, { loreRuntime, above = null, quietMs = 1500, 
     const chatIdx = await api.getCurrentChatIndex();
     if (!(charIdx >= 0) || !(chatIdx >= 0)) return null;
     const ch = await readCharNow(api, charIdx);
-    const chat = ch?.chats?.[chatIdx] ?? await api.getChatFromIndex(charIdx, chatIdx);
+    const chat = await fullChat(api, ch, charIdx, chatIdx);
     const tagged = [];
     for (const e of ch?.globalLore ?? []) tagged.push({ entry: e, src: "캐릭터" });
     for (const e of chat?.localLore ?? []) tagged.push({ entry: e, src: "채팅" });

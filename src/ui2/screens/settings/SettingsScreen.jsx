@@ -5,8 +5,8 @@
 //   아직 옮기지 않은 칸은 묶음마다 '아직 옛 자리' 목록으로 보여 주고, 누르면 그 화면으로 간다(찾기에도 나온다).
 // 2단계(12-20): 이야기 연출·채팅에 보이는 것·화면·앱 칸(ctxdefs.js, 옛 자리와 같은 저장). 찾기는 적는 대로 칸 바로 아래에 맞는 설정이 뜨고, 누르면 그 줄로 가서 반짝인다.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowUpRight, Brain, Package, ChevronDown, ChevronRight, CornerDownLeft, Cpu, Dices, MessageSquare, Monitor, RotateCcw, Search, Sparkles, Zap } from "lucide-react";
-import { Badge, Button, EmptyState, SettingGroup, SettingRow, Skeleton, cn, useStagger } from "../../../../ui-kit/index.js";
+import { ArrowUpRight, Brain, Package, ChevronDown, ChevronRight, CornerDownLeft, Cpu, Dices, MessageSquare, Monitor, RotateCcw, Search, Sparkles, Zap } from "lucide-react";
+import { BackLink, Badge, Button, EmptyState, SettingGroup, SettingRow, Skeleton, cn, useStagger } from "../../../../ui-kit/index.js";
 import { DEFS, GROUPS as ALL_GROUPS, readDef, isChanged } from "../../settings/defs.js";
 import { useSettings, usePins, isCx } from "../../settings/useSettings.jsx";
 
@@ -51,7 +51,7 @@ export function SettingsScreen({ ctx, actions, groups, embedded = false, only, f
     if (list.some((d) => d.type === "note")) return `${list.length}곳 · 눌러서 까닭 보기`;
     if (list.some((d) => d.type === "model")) { const own = list.filter((d) => X?.[d.id]); return own.length ? `따로 고른 곳 ${own.length} (${own.slice(0, 2).map((d) => d.title).join(", ")}${own.length > 2 ? " …" : ""}) · 나머지 ${list.length - own.length}곳은 기본 따름` : `${list.length}곳 모두 기본 따름`; }
     const ch = S ? list.filter((d) => !isCx(d) && isChanged(d, S)).length : 0;
-    return `${list.length}칸${ch ? ` · 바꾼 것 ${ch}` : ""} · 눌러서 펼치기`;
+    return `${list.slice(0, 3).map((d) => String(d.title).replace(/\s*\(.*?\)\s*/g, " ").trim()).join(" · ")}${list.length > 3 ? " 등" : ""}${ch ? ` · 바꾼 것 ${ch}` : ""}`;   // 2.5.7: '21칸'은 뜻이 없다 → 안에 무엇이 있는지
   };
   const changedIn = (gid) => (S && usable(gid) ? DEFS.filter((d) => !only || only(d)).filter((d) => d.group === gid && isChanged(d, S)).length : 0);
   const movedIn = (gid) => ALL.filter((d) => d.group === gid).length;
@@ -123,11 +123,11 @@ export function SettingsScreen({ ctx, actions, groups, embedded = false, only, f
           </button>);
         return (
         <div key={sub || "_"} className="flex flex-col gap-3">
-          {fold ? <button type="button" data-fold={sub} aria-expanded="true" onClick={() => setOpenSubs((o) => ({ ...o, [`${g}|${sub}`]: false }))} className="flex items-center gap-1 self-start px-1 text-xs font-semibold text-sub hover:text-text">{sub}<ChevronDown className="size-3.5 rotate-180" /></button> : null}
+          {fold ? <button type="button" data-fold={sub} aria-expanded="true" onClick={() => setOpenSubs((o) => ({ ...o, [`${g}|${sub}`]: false }))} className="dk-press flex min-h-9 items-center gap-1 self-start rounded-full px-2 text-xs font-semibold text-sub hover:text-text">{sub}<ChevronDown className="size-3.5 rotate-180" /></button> : null}
           {common.length ? <SettingGroup title={fold ? undefined : sub || (more.length ? "자주 쓰는 것" : undefined)}>{common.map(row)}</SettingGroup> : null}
           {more.length ? <SettingGroup title={sub ? `${sub} · 더 보기` : "더 보기"}>{more.map(row)}</SettingGroup> : null}
         </div>); })}
-      {group.soon?.length ? <SettingGroup title="아직 옛 자리에 있는 설정 · 차례로 여기로 옮겨요">{group.soon.map(soonRow)}</SettingGroup> : null}
+      {group.soon?.length ? <SettingGroup title="다른 화면에 있는 설정 · 누르면 그 화면이 열려요">{group.soon.map(soonRow)}</SettingGroup> : null}
       {memDefs.some((d) => isChanged(d, S)) ? (
         <div className="flex justify-end"><Button variant="ghost" size="sm" onClick={() => memDefs.filter((d) => isChanged(d, S)).forEach((d) => save(d, d.def))}><RotateCcw />이 묶음 모두 기본값으로</Button></div>
       ) : null}
@@ -168,7 +168,7 @@ export function SettingsScreen({ ctx, actions, groups, embedded = false, only, f
       <span className={cn("grid shrink-0 place-items-center [&_svg]:size-4", big && "size-9 rounded-lg bg-raised text-sub ring-1 ring-inset ring-line")}>{ICONS[x.icon]}</span>
       <span className="min-w-0 flex-1"><b className="block font-semibold">{x.label}</b>{big ? <span className="block truncate text-xs text-faint">{x.desc}</span> : null}</span>
       {n ? <span className="rounded-full bg-accent-soft px-1.5 text-xs text-accent tabular-nums" title="기본값에서 바뀐 칸">{n}</span> : null}
-      {big ? <span className="flex items-center gap-1 text-xs text-faint">{moved ? `${moved}칸` : "준비 중"}<ChevronRight className="size-4" /></span> : null}
+      {big ? <span className="flex items-center gap-1 text-xs text-faint">{moved ? null : "준비 중"}<ChevronRight className="size-4" /></span> : null}
     </button>); };
   const title = (
     <div className="flex items-end justify-between gap-2">
@@ -181,9 +181,7 @@ export function SettingsScreen({ ctx, actions, groups, embedded = false, only, f
   if (narrow) return (
     <div ref={root} className={cn("@container mx-auto flex w-full flex-col gap-4", embedded ? "py-2" : "p-4")} data-narrow="">
       {opened ? <>
-        {single ? null : <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" id="rb-set2-back" onClick={() => setOpened(false)}><ArrowLeft />설정</Button>
-        </div>}
+        {single ? null : <BackLink id="rb-set2-back" label="설정" onClick={() => setOpened(false)} className="-mb-3" />}
         <section ref={box} className="flex min-w-0 flex-col gap-4" aria-live="polite">{title}{content}</section>
       </> : <>
         <header className="flex flex-col gap-3">{embedded ? null : <div><h1 className="text-xl font-extrabold tracking-[-0.03em]">설정</h1><p className="text-sm text-sub">모든 봇에 공통으로 적용돼요. 바꾸면 바로 저장돼요.</p></div>}{searchBox}</header>

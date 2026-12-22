@@ -111,8 +111,8 @@ export const DEFS = [
 
   // ---- 서버·저장소
   { id: "backend", group: "server", tier: "common", type: "select", title: "기억 저장소", options: opts([["auto", "자동"], ["local", "플러그인"], ["bardwiki", "BardWiki"], ["off", "끔"]]), def: "auto", path: "backend", after: "refresh" },
-  { id: "serverAnalysis", group: "server", tier: "common", type: "switch", title: "서버에서 지난 대화 분석", desc: "Dusk Cellar가 연결돼 있고 기억이 서버에 저장될 때 ‘지난 대화 분석’을 서버에서 처리해요. 끄면 기기에서 분석해요.", def: true, get: (S) => S.serverAnalysis !== false, path: "serverAnalysis" },
-  { id: "serverModel", group: "server", tier: "common", type: "select", title: "서버 분석에 쓸 모델", options: "serverPresets", def: "", get: (S) => S.serverModel?.presetId ?? "", set: (s, v) => { s.serverModel = { presetId: v }; },
+  { id: "serverAnalysis", group: "server", tier: "more", type: "switch", title: "서버에서 지난 대화 분석", desc: "따로 서버(Dusk Cellar)를 연결해 쓰는 분만 해당돼요. ‘지난 대화 분석’을 서버가 대신 처리해요.", def: true, get: (S) => S.serverAnalysis !== false, path: "serverAnalysis" },
+  { id: "serverModel", group: "server", tier: "more", type: "select", title: "서버 분석에 쓸 모델", options: "serverPresets", def: "", get: (S) => S.serverModel?.presetId ?? "", set: (s, v) => { s.serverModel = { presetId: v }; },
     help: "‘내 API’ 모델을 고르면 화면을 닫아도 끝까지 진행돼요. 리스 모델을 쓰면 리스 화면이 켜져 있을 때만 진행돼요." },
 
   // ---- 도구(옛 창을 그대로 연다)

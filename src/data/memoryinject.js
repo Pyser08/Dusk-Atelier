@@ -66,7 +66,7 @@ import { loadPrimaryUserName } from "./usernames.js";
 import { parseDay, annotateDates, annotateBlock } from "../engine/reldate.js";
 import { storyDateFromText } from "../engine/pot/cycle-tracking.js";
 import { buildChunks, lexScores, rrf, mixRank, timeBoost, asksTime, sceneDates, assemble, RAW_TITLE } from "../engine/rawrecall.js";
-import { readChar, readChat } from "./apiread.js";
+import { readChar, readChat, readCharNow } from "./apiread.js";
 import { restoreCuts, hasNoteTag } from "../engine/loreguard.js";
 import { autoFitDefault, liftPostDefault } from "../engine/cachedefaults.js";
 import { collectCbsReferenceContext } from "../engine/pot/cbs-source.js";
@@ -128,7 +128,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   // 기억 강화: 이번 요청에 실제로 들어간 기록의 사용 횟수(u)와 마지막 사용 위치(lu)를 올린다. 요청을 막지 않게 기다리지 않는다.
   function markUsed(character, chat, ids, count) {
     const set = new Set(ids);
-    store.updateFolder(String(character.chaId), chatKeyOf(chat), (f) => {
+    // 신고 #320-25: 이 횟수만으로 폴더를 통째로 저장하지 않는다 → 답이 온 뒤 기록을 저장할 때 함께(memorystore3 touchFolder)
+    (store.touchFolder ?? store.updateFolder)(String(character.chaId), chatKeyOf(chat), (f) => {
       for (const p of Object.values(f.people ?? {})) for (const r of p.records ?? []) if (set.has(r.id) && (r.lu ?? -99) < count - 2) { r.u = (r.u ?? 0) + 1; r.lu = count; }
     }).catch((e) => log("사용 기록 실패", e?.message ?? e));
   }
@@ -496,7 +497,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   }
   // 훅이 없는 환경: 분석 뒤 채팅 localLore의 [Dusk 기억] 항목을 갱신.
   async function syncLore(ci, ti) {
-    const cur = { character: await api.getCharacterFromIndex(ci), chat: await api.getChatFromIndex(ci, ti) };
+    const cur = { character: await readCharNow(api, ci), chat: await api.getChatFromIndex(ci, ti) };
     if (!cur.chat) return false;
     const c = await compose(cur);
     const next = upsertLoreEntry(cur.chat.localLore, c?.text ?? "");
@@ -566,7 +567,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (preparing) return preparing;
     preparing = (async () => {
       try {
-        const character = await api.getCharacterFromIndex(ci), chat = character ? await api.getChatFromIndex(ci, ti) : null; if (!chat) return false;
+        const character = await readCharNow(api, ci), chat = character ? await api.getChatFromIndex(ci, ti) : null; if (!chat) return false;
         const c = await compose({ character, chat }, { mark: false, prebuild: true }); if (!c?.text) return false;
         keepBlock(`${character.chaId ?? ""}|${chatKeyOf(chat)}`, chat, c); return true;
       } catch (e) { log("기억 블록 미리 만들기 건너뜀", e?.message ?? e); return false; } finally { preparing = null; }

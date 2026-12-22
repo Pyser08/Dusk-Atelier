@@ -2,6 +2,7 @@ import { createStore } from '../../engine/store.js';
 import { fmtBytes, fmtWhen, h, replace } from '../dom.js';
 import { icon } from '../icons.js';
 import { badge, btn, chip, confirmDialog, segmented } from '../kit.js';
+import { backHead } from '../backhead.js';
 import { diffSummary } from './editor.js';
 
 export async function renderHistory(ctx) {
@@ -52,7 +53,7 @@ export async function renderHistory(ctx) {
       h(
         "div",
         { style: "flex:1;min-width:200px" },
-        h("div", { style: "display:flex;align-items:center;gap:10px" }, btn("", { kind: "ghost", icon: "back", title: "설정으로 돌아가기", onClick: () => ctx.go("settings") }), h("div", null, h("span", { class: "rb-muted" }, "설정 › 기록"), h("h2", { class: "rb-h2" }, cur ? cur.name : "버전 타임라인"))),
+        backHead("설정", cur ? cur.name : "기록 · 되돌리기", () => ctx.go("settings")),
         h("p", { class: "rb-p" }, cur ? "이 항목을 업데이트·편집하기 전 상태들이에요. 되돌려도 채팅은 그대로예요." : "업데이트·편집·삭제 전에 자동으로 저장한 상태들이에요.")
       ),
       h(

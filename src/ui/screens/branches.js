@@ -43,7 +43,7 @@ export async function renderBranches(ctx) {
   const tree = buildBranchTree(folders, { names: { [String(cur.chatId)]: cur.chatName }, current: String(cur.chatId) });
   const head = ctx.ui2?.memIntro?.("branches", { sub: `${cur.botName ?? ""} · 채팅 ${folders.length}개` }) ?? pageHead("갈래 보기", { sub: `${cur.botName ?? ""} · 채팅 ${folders.length}개` });
   if (!tree.branched) {
-    return replace(ctx.main, h("div", { class: "rb-br", "data-page": "branches" }, head, emptyState({ icon: "split", title: "아직 갈라진 채팅이 없어요", text: "리스에서 채팅을 분기·복사하면 여기에 갈래 나무가 생겨요. 분기 기억 이어받기가 켜져 있어야 이어진 갈래로 알아봐요.", actions: [{ label: "장기 기억 열기", icon: "brain", onClick: () => ctx.go("memory") }] })));
+    return replace(ctx.main, h("div", { class: "rb-br rb-scroll", "data-page": "branches" }, head, emptyState({ icon: "split", title: "아직 갈라진 채팅이 없어요", text: "리스에서 채팅을 분기·복사하면 여기에 갈래 나무가 생겨요. 분기 기억 이어받기가 켜져 있어야 이어진 갈래로 알아봐요.", actions: [{ label: "장기 기억 열기", icon: "brain", onClick: () => ctx.go("memory") }] })));
   }
   // 처음 고르기: 지금 채팅(B)과 그 부모(A). 부모가 없으면 첫 자식과 비교.
   const me = tree.byId[String(cur.chatId)];

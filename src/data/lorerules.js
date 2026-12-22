@@ -12,7 +12,7 @@ import { dbLite } from "./dbcache.js";
 import { STATE_VAR, MAX_HIST, affOf, applySets, applyAffinity, hasRandom, collectManaged, evaluate, gateValues, setTargets, setBoundaryMode } from '../engine/lorerules.js';
 import { noteStreamChunk, recentlyStreamed } from './genstate.js';
 import { luaCoveredRids, syncLoreTrigger, fixRegexKeys } from '../engine/lorelua.js';
-import { readCharNow } from "./apiread.js";
+import { readCharNow, fullChat } from "./apiread.js";
 
 const sv = (k) => "$" + k;
 
@@ -64,7 +64,7 @@ export function createLoreRuntime(api, { log = (...a) => console.log("[Dusk 규�
     try {
       const db = await dbLite(api, ["modules", "enabledModules"], { modules: ["id", "lorebook"] });
       const ch = await readCharNow(api, charIdx);
-      const chat = ch?.chats?.[chatIdx];
+      const chat = await fullChat(api, ch, charIdx, chatIdx);
       const ids = new Set([...(db?.enabledModules ?? []), ...(ch?.modules ?? []), ...(chat?.modules ?? [])]);
       const lore = (db?.modules ?? []).filter((m) => ids.has(m.id)).flatMap((m) => m.lorebook ?? []);
       return { ch, lore: [...(ch?.globalLore ?? []), ...(chat?.localLore ?? []), ...lore] };
@@ -93,7 +93,7 @@ export function createLoreRuntime(api, { log = (...a) => console.log("[Dusk 규�
       const ch = await readCharNow(api, charIdx);
       // 그룹 채팅에서는 리스가 Lua 입력 트리거를 돌리지 않으므로 Dusk가 계속 계산한다
       if (ch?.type === "group") throw new Error("group");
-      const chat = ch?.chats?.[chatIdx];
+      const chat = await fullChat(api, ch, charIdx, chatIdx);
       let mods = [];
       try {
         const db = await dbLite(api, ["modules", "enabledModules"], { modules: ["id", "trigger"] });

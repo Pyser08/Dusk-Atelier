@@ -3,6 +3,7 @@
 // 그 페르소나 설명을 넣는다. 설명은 요청 때마다 리스 페르소나에서 읽으므로 페르소나를 고치면 바로 따라간다(자동 갱신).
 // 저장된 채팅·봇·페르소나는 바꾸지 않는다(HOST-COMPAT 4). 이름표·이미지는 그대로.
 import { createSideCheck } from "./sidecheck.js";
+import { readCharNow } from "./apiread.js";
 export var BOTDEF_KEY = "dusk.personaBotDefaults";
 export var MARK = "[Dusk · bot default persona]";
 
@@ -37,7 +38,7 @@ export function createBotDefaults(api, { log = (...a) => console.log("[Dusk Atel
     if (!chat) return null;
     if (bot.ci !== ci) {
       let c = null;
-      try { c = await api.getCharacterFromIndex(ci); } catch { /* 봇 정보 없이 */ }
+      try { c = await readCharNow(api, ci); } catch { /* 봇 정보 없이 */ }
       bot.ci = ci; bot.id = c?.chaId ? String(c.chaId) : ""; bot.name = c?.name ?? "";
     }
     return { ci, chi, chat, botId: bot.id, botName: bot.name };

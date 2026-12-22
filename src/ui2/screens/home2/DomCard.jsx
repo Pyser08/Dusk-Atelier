@@ -11,9 +11,9 @@ const read = (el) => {
   const texts = [...el.querySelectorAll("b, span:not(:has(*)), small")].filter((n) => !n.closest("button")).map((n) => n.textContent.trim()).filter(Boolean);
   return {
     id: el.id, kind: el.dataset.discover ? "discover" : "note",
-    kicker: el.dataset.discover ? "다음에 맛볼 기능" : "",
+    kicker: el.dataset.discover ? "이런 기능도 있어요" : "",
     title: el.querySelector("b")?.textContent.trim() ?? "",
-    text: texts.filter((s) => s !== el.querySelector("b")?.textContent.trim() && s !== "다음에 맛볼 기능").join(" "),
+    text: texts.filter((s) => s !== el.querySelector("b")?.textContent.trim() && s !== "이런 기능도 있어요").join(" "),
     actions: btns.map((b, i) => ({ i, label: b.textContent.trim(), id: b.id || undefined, title: b.title || undefined,
       primary: b.classList.contains("primary") || /primary/.test(b.className), ghost: /ghost/.test(b.className) })),
   };
@@ -37,7 +37,7 @@ export function DomCard({ el }) {
         <b className="text-[15px] font-bold">{d.title}</b>
         <p className="text-xs leading-5 text-sub">{d.text}</p>
         <div className="mt-2 flex flex-wrap gap-2">
-          {d.actions.map((a) => <Button key={a.i} id={a.id} title={a.title} size="sm" variant={a.primary || (a.i === 0 && !disc) ? "primary" : a.ghost ? "ghost" : "secondary"} onClick={() => press(a)}>{a.label}</Button>)}
+          {d.actions.map((a) => <Button key={a.i} id={a.id} title={a.title} size="sm" variant={a.primary || (a.i === 0 && !disc) ? "tinted" : a.ghost ? "ghost" : "secondary"} onClick={() => press(a)}>{a.label}</Button>)}
         </div>
       </div>
     </section>

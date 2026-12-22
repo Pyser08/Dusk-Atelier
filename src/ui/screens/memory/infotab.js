@@ -84,7 +84,7 @@ export function infoTab(env, B) {
         h("summary", null, "고정 · 갱신 정보"),
         h("div", { class: "rb-wk3-morebody" },
           pins,
-          profile.updatedAt ? h("small", { class: "rb-muted" }, `마지막 갱신 ${new Date(Date.parse(profile.updatedAt)).toLocaleString()}`) : null))],
+          profile.updatedAt ? h("small", { class: "rb-muted" }, `마지막 갱신 ${new Date(Date.parse(profile.updatedAt)).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" })}`) : null))],
       ed ? h("span", { class: "rb-mem-rowact" }, btn("고치기", { size: "sm", onClick: () => run(B.editProfileAll()) }), btn("AI 작성", { size: "sm", onClick: () => run(openFieldAI(env, doc, "profile:personality", "기본 성격 AI 작성")) })) : null,
       ["rb-wk3-prof", open && "more"]);
   };

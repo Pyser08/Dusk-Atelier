@@ -5,7 +5,7 @@
       "id": "manage",
       "name": "캐릭터·모듈·플러그인 관리",
       "category": "manage",
-      "version": "0.1.8",
+      "version": "0.1.9",
       "minCore": "2.5.1",
       "hooks": false,
       "desc": "캐릭터를 폴더로 정리하고 에셋·로어북을 다듬고, 모듈을 켜고 끄고 연결하고, 플러그인 새 버전을 확인해요.",
@@ -17,15 +17,15 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/manage.js",
-      "sha256": "31aa445722f101074a5af4e73a9791c62a1df08bb5ba5857101b2b2af99fddae",
-      "size": 85990
+      "sha256": "1f5bf76819b93338d42e70b5375b3273c0343027be3a2e2cebb06e77c88f6cf1",
+      "size": 86008
     },
     {
       "id": "provider",
       "name": "프로바이더 (개발 중단)",
       "category": "lab",
-      "version": "0.2.20",
-      "minCore": "2.5.4",
+      "version": "0.2.21",
+      "minCore": "2.5.7",
       "hooks": true,
       "retired": true,
       "desc": "개발이 중단된 애드온이에요. 관련 기능은 자동으로 동작하도록 바뀌었어요.",
@@ -52,8 +52,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/provider.js",
-      "sha256": "2614b58a89cd9389f36b182972242cd5a72ac8dcce65301cc216cb75aea8c204",
-      "size": 165739
+      "sha256": "9233a6297365bbf74112215e1a0bea391372c12be60fbbee189a815aba7c9d85",
+      "size": 165771
     },
     {
       "id": "chattheme",
@@ -105,8 +105,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/aibuild.js",
-      "sha256": "de26ba8e82a25514cf029d8f1e12df25944aec8b37da30a1f4a13015d6199213",
-      "size": 230841
+      "sha256": "822c1b9f391943a940027598a1ac3c7d3ac596160686ec3c0b5b1b7cc61afea0",
+      "size": 230949
     },
     {
       "id": "memory",
@@ -139,15 +139,15 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/memory.js",
-      "sha256": "e07ebdad024007ce600b0347f8ddbd307c2397dbe77190a3fef94cb5ce415912",
-      "size": 3348855
+      "sha256": "cfda00f8a22c3f1cb3cdcadf008f4f73302675b9d5aec32e7e73e5cc5d8523af",
+      "size": 3363856
     },
     {
       "id": "cache",
       "name": "캐싱",
       "category": "memory",
-      "version": "0.2.22",
-      "minCore": "2.5.4",
+      "version": "0.2.23",
+      "minCore": "2.5.7",
       "hooks": true,
       "requires": [
         "memory"
@@ -176,15 +176,15 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/cache.js",
-      "sha256": "19767b17e7cf4915d27af8f2847010679619bf4a9bfa5a3cb25aaceda76e0ed7",
-      "size": 211969
+      "sha256": "44e53f5ed8dc8808e81afba630154fd6d251765b662e4aec60abe792084ca21e",
+      "size": 218699
     },
     {
       "id": "cards",
       "name": "기억카드",
       "category": "memory",
-      "version": "0.1.24",
-      "minCore": "2.5.4",
+      "version": "0.1.25",
+      "minCore": "2.5.7",
       "hooks": false,
       "requires": [
         "memory"
@@ -213,8 +213,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/cards.js",
-      "sha256": "5d63c8e27657993c91dc27844bf76958fbd0f890d70fa5a61ec2ea30d7a353ab",
-      "size": 683206
+      "sha256": "246350821b64505830778cc3397c5efbc11d7f62f1648b56dcf0e77987507421",
+      "size": 683229
     },
     {
       "id": "protlink",
@@ -273,8 +273,8 @@
       "id": "modcompat",
       "name": "모듈 호환",
       "category": "manage",
-      "version": "0.1.13",
-      "minCore": "2.2.3",
+      "version": "0.1.14",
+      "minCore": "2.5.7",
       "hooks": true,
       "desc": "봇이 어떻게 만들어졌든 켜 둔 모듈의 이미지가 그 봇 이미지와 같은 모양으로 나오게 해요. 봇 정규식이 모듈 이미지를 지우지 못하게 지키고, 모델에게 모듈 인물·표정 이름을 알려 줘요.",
       "notes": [
@@ -300,8 +300,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/modcompat.js",
-      "sha256": "de707b69a37064d429c2a2588e4c97cb6d53a91123c65f520638323c6cd662a9",
-      "size": 41690
+      "sha256": "19a4ca7ee39440a8b83ebb0afd8de887c45f350006e1dcb4d27ed87890889eb2",
+      "size": 42216
     },
     {
       "id": "stealth",
@@ -379,8 +379,8 @@
       "id": "innerthought",
       "name": "인물 속마음 보기",
       "category": "memory",
-      "version": "0.1.13",
-      "minCore": "2.5.0",
+      "version": "0.1.14",
+      "minCore": "2.5.7",
       "hooks": true,
       "desc": "본문 속 인물 옆에 생각 풍선 아이콘을 띄워 속마음과 감정 이미지를 보여 줘요. 모은 속마음은 캐릭터 상태창 ‘속마음’ 탭에서도 봐요.",
       "notes": [
@@ -406,8 +406,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/innerthought.js",
-      "sha256": "9d939a44fdd6ad183e3de3de797228b75a3e7cb4d2c3d341a399b1eca38b8b0d",
-      "size": 21636
+      "sha256": "86999142860b066221826bd151fc365d8a2e45bb3a95ebe5c5d19594b3ca0e0c",
+      "size": 21659
     }
   ]
 }

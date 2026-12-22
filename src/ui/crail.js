@@ -9,6 +9,8 @@ import { TABS, SECTION_IDS, SECTION_NAMES, tabHidden, tabMissing } from './tabs.
 import { openTab } from './opentab.js';
 import { DEFS, GROUPS } from '../ui2/settings/defs.js';
 import { ctxDefs } from '../ui2/settings/ctxdefs.js';
+import { findByWords, wordHit } from '../engine/featurefind.js';
+import { openFeature } from './screens/featurefind.js';
 
 const SEC_ICON = { memory: "brain", manage: "module", work: "tools" };
 const SETTINGS_TABS = new Set(["settings2", "settings", "look"]);
@@ -64,7 +66,7 @@ export function createCRail({ getCtx, go, prefs, state, onOpen }) {
     let cx = [];
     try { cx = ctxDefs(getCtx()); } catch { cx = []; }
     const gname = Object.fromEntries(GROUPS.map((g) => [g.id, g.title ?? g.label ?? g.id]));
-    setIdx = [...DEFS, ...cx].filter((d) => d.title).map((d) => ({ kind: "set", id: d.id, title: d.title, desc: d.desc ?? "", where: `설정 · ${gname[d.group] ?? ""}${d.sub ? ` · ${d.sub}` : ""}` }));
+    setIdx = [...DEFS, ...cx].filter((d) => d.title).map((d) => ({ kind: "set", id: d.id, title: d.title, desc: d.desc ?? "", sub: d.sub ?? "", where: `설정 · ${gname[d.group] ?? ""}${d.sub ? ` · ${d.sub}` : ""}` }));
     return setIdx;
   };
   // 기억 탭 안쪽 화면(2.5.0): 장기기억 애드온이 켜져 있을 때만 찾기에 나온다. 고르면 기억 탭의 그 화면으로 바로 간다(screens/memory/index.js m.jump)
@@ -107,13 +109,24 @@ export function createCRail({ getCtx, go, prefs, state, onOpen }) {
     const q = norm(input.value);
     let groups;   // [{ head, items, row, dev }]
     if (q) {
-      const tabs = [...TABS.filter((t) => shown(t) && t.id !== "settings"), ...missOf()].filter((t) => norm(`${t.menu ?? ""}${t.label}${t.desc ?? ""}${t.keys ?? ""}${(t.help ?? []).join("")}`).includes(q)).map(tabItem);
+      const tabs = [...TABS.filter((t) => shown(t) && t.id !== "settings"), ...missOf()].filter((t) => wordHit(`${t.menu ?? ""} ${t.label} ${t.desc ?? ""} ${t.keys ?? ""} ${(t.help ?? []).join(" ")}`, input.value)).map(tabItem);
       // 이름이 맞는 것을 먼저: 기억 탭 안쪽 화면 이름이 맞으면 화면 목록 앞에 둔다
-      const mems = memItems().filter((x) => norm(`${x.title}${x.desc}${x.keys}`).includes(q));
+      const mems = memItems().filter((x) => wordHit(`${x.title} ${x.desc} ${x.keys}`, input.value));
       const named = (x) => norm(x.title).includes(q);
       tabs.unshift(...mems.filter(named)); tabs.push(...mems.filter((x) => !named(x)));
-      const sets = settingIndex().filter((s) => norm(`${s.title}${s.desc}`).includes(q));
-      groups = [{ head: tabs.length ? "화면" : "", items: tabs.slice(0, 6), row: true }, { head: sets.length ? "설정" : "", items: sets.slice(0, 10), row: true }];
+      const sets = settingIndex().filter((s) => wordHit(`${s.title} ${s.desc} ${s.sub}`, input.value));
+      // 2.5.7 다른 말로 찾기: 화면 글과 다른 말(생리·백필·수위…)도 지금 있는 자리로 잇는다(engine/featurefind.js)
+      const memOn = memItems(), onTab = (id) => { const t = TABS.find((x) => x.id === id); return !!t && shown(t); };
+      const alias = [];
+      for (const r of findByWords(input.value, settingIndex(), { has: (f) => (f.tab === "memory" ? memOn.length > 0 : f.tab === "settings" || onTab(f.tab)) })) {
+        if (r.set) { const s = settingIndex().find((x) => x.id === r.set); if (s && !sets.includes(s)) sets.push(s); continue; }
+        const m = r.jump && memOn.find((x) => x.jump === r.jump); if (m) { alias.push({ ...m, id: `${m.id}:${r.f.t}`, title: r.f.t, where: `기억 · ${m.title}` }); continue; }
+        if ((r.f.tab === "settings" || onTab(r.f.tab)) && !tabs.some((x) => x.kind === "tab" && x.id === r.f.tab && !r.f.sub)) alias.push({ kind: "feat", id: `feat:${r.f.t}`, title: r.f.t, icon: TABS.find((x) => x.id === r.f.tab)?.icon ?? "grid", where: r.f.path, f: r.f });
+      }
+      tabs.push(...alias.filter((x) => !tabs.some((y) => norm(y.title) === norm(x.title))));
+      const near = (x) => (norm(x.title) === q ? 0 : norm(x.title).startsWith(q) ? 1 : named(x) ? 2 : 3); tabs.sort((a, b) => near(a) - near(b)); sets.sort((a, b) => near(a) - near(b));   // 이름이 맞는 것부터(같으면 원래 차례)
+      groups = [{ head: tabs.length ? "화면" : "", items: tabs.slice(0, 8), row: true }, { head: sets.length ? "설정" : "", items: sets.slice(0, 10), row: true }];
+      if (sets.length && tabs.length && near(sets[0]) < near(tabs[0])) groups.reverse();   // 이름이 맞는 묶음이 위로
       title.textContent = "찾기";
     } else if (mode === "find") {
       const top = ["home", "settings2"].map((id) => TABS.find((t) => t.id === id)).filter(Boolean).map(tabItem);
@@ -142,6 +155,7 @@ export function createCRail({ getCtx, go, prefs, state, onOpen }) {
     close();
     if (it.kind === "set") { state.set2Pick = it.id; go("settings2"); return; }
     if (it.kind === "mem") { const m = (state.mem ??= {}); m.jump = it.jump; m.page = "home"; go("memory"); return; }
+    if (it.kind === "feat") { openFeature(getCtx(), it.f); return; }
     if (it.get) { openTab(getCtx(), it.id); return; }
     go(it.id);
   }

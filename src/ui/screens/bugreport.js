@@ -25,7 +25,7 @@ export async function openBugReport(ctx, { text: preset = "" } = {}) {
     const kb = (n) => `${Math.max(1, Math.round(n / 1024))}KB`;
     const paint = () => thumbs.replaceChildren(...shots.map((s, i) => h("span", { style: "position:relative;display:inline-block" },
       h("img", { src: `data:${s.type};base64,${s.data}`, alt: `사진 ${i + 1}`, style: "width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid rgba(127,127,127,.3)" }),
-      h("small", { class: "rb-muted", style: "display:block;text-align:center;font-size:10px" }, kb(s.size)),
+      h("small", { class: "rb-muted", style: "display:block;text-align:center;font-size:11px" }, kb(s.size)),
       h("button", { type: "button", class: "rb-btn sm", "aria-label": `사진 ${i + 1} 빼기`, style: "position:absolute;top:2px;right:2px;padding:0 6px", onClick: () => { shots.splice(i, 1); paint(); } }, "✕"))));
     const addFiles = async (files) => {
       for (const f of [...files].filter((x) => /^image\//.test(x.type))) {

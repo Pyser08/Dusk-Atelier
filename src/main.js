@@ -97,7 +97,7 @@ async function start() {
   }
   // 생성 중지(2.1.0): 플러그인·애드온이 직접 부르는 모델 호출도 세어 '생성 중지' 버튼으로 끊을 수 있게
   // Risu64 연동(2.2.11): Risu64가 DA Interop 'obfuscate' 동작을 등록해 두면 보내기 전에 메시지를 난독화(data/risu64link.js)
-  if (typeof raw.runLLMModel === "function") wrapped.runLLMModel = trackedRunLLM(async (opts, ...a) => raw.runLLMModel(await r64Opts(raw, opts), ...a));
+  if (typeof raw.runLLMModel === "function") wrapped.runLLMModel = trackedRunLLM(async (opts, ...a) => { try { return await raw.runLLMModel(await r64Opts(raw, opts), ...a); } finally { reads.invalidate(); } });
   // 스크립트 훅(input·output·display)은 종류마다 하나만 호스트에 달고 안에서 나눠 부른다(호스트 왕복 감소, v1.8.1)
   if (typeof raw.addRisuScriptHandler === "function" && typeof raw.removeRisuScriptHandler === "function") {
     const bus = createHookBus(raw, { onRun: () => { reads.invalidate(); reads.begin(); }, onEnd: () => reads.end(0) });
@@ -107,7 +107,12 @@ async function start() {
   // 요청 훅 등록 알림(2.1.4): 모델 호출 표시가 나중에 붙은 훅(애드온)보다 뒤에서 최종 프롬프트를 세도록
   let replacerWatch = null;
   if (typeof raw.addRisuReplacer === "function") {
-    replacerWatch = createReplacerWatch(raw, { wrapBefore: (fn) => scopedReplacer(reads, fn) });
+    replacerWatch = createReplacerWatch(raw, { wrapBefore: (fn) => scopedReplacer(reads, fn), join: typeof raw.removeRisuReplacer === "function" ? 1500 : 0 });
+    // 본 요청이 시작되면 번호 둘을 같이 묻고, 지난번에 채팅을 읽었으면 채팅도 바로 읽기 시작한다(신고 #320-24)
+    reads.warmWith(async (used, quiet) => {
+      const [ci, ti] = await Promise.all(quiet(() => [wrapped.getCurrentCharacterIndex?.(), wrapped.getCurrentChatIndex?.()]));
+      if (ci >= 0 && ti >= 0 && used.has("getChatFromIndex")) await quiet(() => wrapped.getChatFromIndex(ci, ti));
+    });
     wrapped.addRisuReplacer = (...a) => replacerWatch.add(...a);
     if (typeof raw.removeRisuReplacer === "function") wrapped.removeRisuReplacer = async (...a) => { dbc.invalidate(); reads.invalidate(); try { return await replacerWatch.remove(...a); } finally { dbc.invalidate(); } };
   }
@@ -118,11 +123,13 @@ async function start() {
   wrapped.hasDbCache = (keys) => dbc.has(keys);
   wrapped.storeDbCache = (keys, value) => dbc.store(keys, value);
   wrapped.invalidateDbCache = (opts) => (opts?.soft ? dbc.soften(opts.maxAge) : dbc.invalidate());
+  let writing = 0;
   for (const name of DBWRITE_FNS) {
     const f = wrapped[name];
     if (!f) continue;
-    wrapped[name] = async (...a) => { dbc.invalidate(); reads.invalidate(); try { return await f(...a); } finally { dbc.invalidate(); reads.invalidate(); } };
+    wrapped[name] = async (...a) => { dbc.invalidate(); reads.invalidate(); writing++; try { return await f(...a); } finally { writing--; dbc.invalidate(); reads.invalidate(); } };
   }
+  wrapped.isWriting = () => writing > 0;   // 신고 #320-21: 저장하는 동안 뒤 새로 고침이 쉬게
   // 12-15 신고 #200: 웹·모바일 리스는 막 켰을 때 저장소 읽기가 'Failed to load plugin storage index'로 잠깐 실패한다. 장기기억 저장소만 다시 읽어서
   // 다른 곳(캐싱 옵션 등)은 그 오류로 화면을 못 그렸다 → 모든 읽기를 같은 방식으로(잠깐 쉬고 두 번 더)
   if (raw.pluginStorage && typeof raw.pluginStorage.getItem === "function") {

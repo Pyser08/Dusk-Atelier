@@ -5,7 +5,7 @@ export var TABS = [
   { id: "memory-home", label: "개요", icon: "grid", mobileOnly: true, group: "more", section: "memory", desc: "기억 기능을 골라 열어요.", card: "장기 기억·기억 카드·코코아로 이동해요.", help: ["원하는 기억 기능을 눌러 바로 이동해요."] },
   {
     id: "memory", short: "AI가 지난 일을 기억하게 해요", addon: "memory", label: "장기 기억", icon: "brain", group: "more", section: "memory",
-    desc: "응답마다 인물별 기억을 쌓고, 등장인물·이야기 조각·인물 위키로 봐요.",
+    desc: "평소처럼 대화하면 기억이 저절로 쌓여요. 여기서 보고 고쳐요.",
     card: "응답마다 기억을 쌓고 필요할 때 꺼내 써요.",
     help: ["맨 위 ‘이 채팅’ 스위치만 켜면 바로 작동해요.", "‘지난 대화 분석’을 누르면 지난 대화를 기억으로 만들어요.", "위키·이야기·도구·설정 단추로 안쪽 화면을 열어요. 오른쪽 위 ? 버튼이 화면마다 짚어 드려요."]
   },
@@ -13,7 +13,7 @@ export var TABS = [
     id: "relmap", short: "누가 누구와 친한지 봐요", addon: "memory", label: "인물 관계도", icon: "network", group: "more", section: "memory",
     desc: "나를 가운데 두고 인물들의 거리·관계를 한눈에 봐요.",
     card: "인물들의 거리·관계를 한눈에 봐요.",
-    help: ["가까울수록 호감이 높고, 위에 있을수록 지금 중요한 인물이에요.", "인물이나 선을 누르면 오른쪽에 위키 요약이 나와요. 두 번 누르면 인물 위키로 가요.", "오른쪽 위 ? 버튼에서 읽는 법을 볼 수 있어요."]
+    help: ["가까울수록 호감이 높고, 위에 있을수록 지금 중요한 인물이에요.", "인물이나 선을 누르면 위키 요약이 나와요(PC는 오른쪽, 폰은 아래). 두 번 누르면 인물 위키로 가요.", "오른쪽 위 ? 버튼에서 읽는 법을 볼 수 있어요."]
   },
   {
     id: "branches", menu: "나눠진 채팅 비교 (갈래 보기)", short: "어디서 달라졌는지 봐요", addon: "memory", label: "갈래 보기", icon: "split", group: "more", section: "memory",
@@ -25,32 +25,32 @@ export var TABS = [
     id: "cocoa", menu: "AI 지침 (코코아)", short: "AI에게 줄 지침을 켜고 꺼요", label: "코코아", icon: "sliders", group: "more", section: "memory",
     desc: "AI에게 줄 추가 지침(스킬)을 켜고, 코코아전트 스킬을 그대로 가져와요.",
     card: "스킬 지침을 켜고 코코아전트 스킬을 가져와요.",
-    help: ["위쪽 스위치로 코코아 기능을 켜고 꺼요.", "스킬 ZIP·JSON을 가져오거나 새로 만들고, 목록에서 눌러 고쳐요.", "단계별 붙이기·웹 도구 같은 세부 설정은 고급 모드에서 보여요."]
+    help: ["위쪽 스위치로 코코아 기능을 켜고 꺼요.", "스킬은 ‘이렇게 써 줘’ 하고 AI에게 주는 지침 글이에요. 받은 파일을 ‘가져오기’로 넣거나 AI로 만들어요.", "단계별 붙이기·웹 도구 같은 세부 설정은 고급 모드에서 보여요."]
   },
   {
     id: "cards", short: "기억을 담아 새 봇을 만들어요", addon: "cards", label: "기억 카드", icon: "sparkle", group: "more", section: "memory",
     desc: "기억을 카드 한 장으로 만들고, 그 카드로 새 봇을 이어 가요.",
     card: "기억을 카드로 만들고 새 봇으로 이어 가요.",
-    help: ["봇을 고르면 그 봇에서 만든 카드가 보여요.", "‘새 카드·새 봇 만들기’에서 인물과 범위를 골라요.", "카드 설정에서 태그와 기본 언어를 바꿀 수 있어요."]
+    help: ["봇을 고르면 그 봇에서 만든 카드가 보여요.", "‘새로 만들기’를 누르고 담을 인물과 이야기 범위를 골라요.", "다 만든 카드로 새 봇을 만들면, 그 인물이 지난 이야기를 기억한 채 시작해요."]
   },
   { id: "manage-home", label: "개요", icon: "character", mobileOnly: true, group: "more", section: "manage", desc: "캐릭터·모듈·플러그인을 관리해요.", card: "관리 기능을 골라 열어요.", help: ["원하는 관리 기능을 눌러 바로 이동해요."] },
   {
     id: "characters", short: "봇을 폴더로 정리하고 고쳐요", addon: "manage", label: "캐릭터", icon: "character", group: "more", section: "manage",
     desc: "캐릭터를 폴더로 정리하고 에셋·로어북을 다듬어요.",
     card: "캐릭터를 폴더로 정리하고 에셋·로어북을 다듬어요.",
-    help: ["폴더를 만들어 캐릭터를 묶고, 줄을 끌어 옮겨요.", "캐릭터를 누르면 에셋 관리·편집 메뉴가 열려요.", "이름이나 제작자로 검색할 수 있어요."]
+    help: ["캐릭터를 누르면 그림(에셋) 관리·편집 메뉴가 열려요.", "봇이 많으면 ‘폴더’를 만들어 끌어 넣어요.", "찾는 봇이 안 보이면 위 검색칸에 이름이나 제작자를 적어요."]
   },
   {
     id: "modules", short: "모듈을 켜고 끄고 고쳐요", addon: "manage", label: "모듈", icon: "module", group: "more", section: "manage",
     desc: "모듈을 켜고 끄고, 순서를 정하고, 로어북·정규식을 고쳐요.",
     card: "모듈을 켜고 끄고 순서를 정해요. 로어북·정규식도 여기서 고쳐요.",
-    help: ["줄 어디를 잡아도 끌어서 순서를 바꿀 수 있어요.", "오른쪽 스위치로 모듈을 켜고 꺼요. 켜짐·꺼짐 글자로도 보여요.", "줄을 누르면 자세한 내용과 편집 버튼이 나와요.", "검색창에 모듈 이름이나 로어북 키워드를 넣어 찾아요."]
+    help: ["스위치로 모듈을 켜고 꺼요.", "‘연결’을 누르면 어느 봇·채팅에서 켤지 정해요. ‘전역’이 붙은 모듈은 모든 봇에서 켜져요.", "이름을 누르면 자세한 내용과 편집 버튼이 나와요.", "줄을 잡고 끌면 순서가 바뀌어요."]
   },
   {
     id: "plugins", short: "플러그인 새 버전을 확인해요", addon: "manage", label: "플러그인", icon: "plugin", group: "more", section: "manage",
     desc: "설치된 플러그인을 모아 보고 새 버전이 있는지 확인해요.",
     card: "플러그인을 모아 보고 업데이트를 확인해요.",
-    help: ["플러그인마다 카테고리를 붙여 정리할 수 있어요.", "‘플러그인 만들기’에서 템플릿으로 내 플러그인을 시작해요.", "지원하는 다른 플러그인과 설정을 주고받을 수 있어요."]
+    help: ["‘업데이트 확인’을 누르면 새 버전이 있는지 찾아 줘요.", "많아지면 ··· 에서 카테고리를 붙여 나눠요.", "지원하는 다른 플러그인과 설정을 주고받을 수 있어요."]
   },
   {
     id: "easylore", short: "로어북이 잘못 켜지는 걸 막아요", addon: "easylore", label: "폴더 관리/쉬운 로어북", icon: "book", group: "more", section: "manage",
@@ -64,7 +64,7 @@ export var TABS = [
     card: "Proton Drive 링크를 항목에 연결해 새 파일을 받아요.",
     help: ["링크를 붙여 넣으면 안의 파일을 확인하고, 어느 캐릭터·모듈·플러그인에 연결할지 물어봐요.", "연결하면 다음부터 새 파일이 올라올 때 알려 주고, 받으면 그 항목의 업데이트(영향 미리보기 → 백업 → 적용)로 넘어가요.", "플러그인은 리스가 목록을 바꾸지 못하게 막혀 있어서 파일로 저장돼요. 시작 확인은 이 화면 설정에서 끌 수 있고, 위젯 홈에도 ProtLink+ 위젯이 있어요."]
   },
-  { id: "work-home", label: "개요", icon: "tools", mobileOnly: true, group: "more", section: "work", desc: "프로바이더·AI 봇 제작·도구·설정을 모았어요.", card: "작업실 기능을 골라 열어요.", help: ["원하는 작업 기능을 눌러 바로 이동해요."] },
+  { id: "work-home", label: "개요", icon: "tools", mobileOnly: true, group: "more", section: "work", desc: "AI로 만들기·꾸미기·도구·설정을 모았어요.", card: "작업실 기능을 골라 열어요.", help: ["원하는 작업 기능을 눌러 바로 이동해요."] },
   {
     id: "provider", addon: "provider", label: "프로바이더", icon: "network", group: "more", section: "work", exp: true,
     desc: "리스의 모델 목록에 Dusk를 더해요. 키·모델·용도별 설정을 한곳에서 관리해요.",
@@ -123,7 +123,7 @@ export var SECTION_IDS = ["memory", "manage", "work"];
 export var MORE_IDS = TABS.filter((t) => t.group === "more").map((t) => t.id);
 export var SUBNAMES = {
   settings: { prompts: "기억·인물 위키 프롬프트", theme: "플러그인 꾸미기", updset: "업데이트 설정", cleanup: "설정 정리", history: "기록 · 되돌리기" },
-  tools: { presets: "프리셋", chattheme: "채팅 테마 빌더", themebuilder: "테마 빌더", themestudio: "테마 스튜디오", lorelog: "로어북 로그", inspector: "검사기", history: "기록 · 되돌리기" },
+  tools: { presets: "프리셋", chattheme: "채팅 테마 빌더", themebuilder: "테마 빌더", themestudio: "테마 스튜디오", lorelog: "로어북 로그", inspector: "모듈 파일 들여다보기", sizemeter: "용량 측정", history: "기록 · 되돌리기" },
   dev: { patchmaker: "패치 만들기" },
   plugins: { interop: "연동 설정" }
 };

@@ -11,7 +11,7 @@ export var TOUR = [
   { icon: "home", title: "카드를 눌러요", text: "옆으로 넘기고 가운데 카드를 누르면 열려요. 길을 잃으면 ‘홈’을 눌러 여기로 돌아오세요.", target: ["[data-w=sc]", '.rb-crail-btn[data-key="home"]'] },
   { icon: "search", title: "못 찾겠으면 ‘찾기’", text: "하고 싶은 일을 적어 보세요. 예: 기억, 색, 봇 정리. 그 화면으로 바로 데려다줘요.", target: ['.rb-crail-btn[data-key="find"]'] },
   // 직접 열어 보여 준다(panel). 새 홈이 떠 있을 때만(ctx.homePanel)
-  { icon: "sliders", title: "오른쪽 사이드바", home: true, panel: true, text: "자주 켜고 끄는 것을 모아 둔 곳이에요. 홈 오른쪽 가장자리의 손잡이를 누르면 이렇게 열려요.",
+  { icon: "sliders", title: "빠른 판", home: true, panel: true, text: "자주 켜고 끄는 것을 모아 둔 오른쪽 사이드바예요. 홈의 ‘빠른 판’ 단추나 오른쪽 가장자리 손잡이를 누르면 이렇게 열려요.",
     narrow: { title: "빠른 판", text: "자주 켜고 끄는 것을 모아 둔 곳이에요. 홈 아래의 ‘빠른 판’ 손잡이를 누르면 이렇게 올라와요." }, target: ['.dk-drawer[data-side]', "#rb-home-pull"] },
   { icon: "help", title: "막히면 ? 버튼", text: "다른 화면에서는 오른쪽 위에 ? 버튼이 있어요. 누르면 그 화면을 이렇게 짚어 드려요.", target: ["#rb-help-btn"] }
 ];
@@ -139,7 +139,7 @@ export async function runTour(ctx, steps, opts = {}) {
       );
       place();
       (win.ownerDocument.defaultView?.requestAnimationFrame ?? setTimeout)(() => place());   // 스크롤이 끝난 자리로 다시 맞춤
-      card.querySelector("button.primary")?.focus();
+      card.querySelector("button.primary")?.focus({ preventScroll: true });
       if (s.panel || wasOpen) follow(s);
     };
     doc.addEventListener("keydown", onKey, true);

@@ -78,11 +78,27 @@ export function mountKit(host, node, { theme = "dark", vars, fill = false } = {}
     sr.addEventListener("pointerup", () => { drop(); if (!lit) return; fade = lit; lit = null; litT = setTimeout(() => { off(fade); fade = null; }, 350); }, { passive: true });
     sr.addEventListener("pointercancel", () => { drop(); clearTimeout(litT); off(lit); off(fade); lit = fade = null; }, { passive: true });
   }
-  const root = createRoot(box);
-  root.render(<Shell theme={theme} vars={vars} fill={fill}>{node}</Shell>);
-  let done = false;
-  const stop = () => { if (done) return; done = true; mo.disconnect(); queueMicrotask(() => root.unmount()); };
-  const mo = new MutationObserver(() => { if (!host.isConnected) stop(); });
-  mo.observe(document.body, { childList: true, subtree: true });
-  return stop;
+  // 신고 #320-9: 문서에서 빠지면 정리하는데, 옛 화면이 만들어 둔 화면을 그대로 다시 붙이면(도구·관계도) 빈 칸만 남았다 → 다시 붙으면 다시 그린다
+  let root = null, over = false;
+  const draw = () => { root = createRoot(box); root.render(<Shell theme={theme} vars={vars} fill={fill}>{node}</Shell>); live.set(host, sleep); };
+  const drop = () => { const r = root; root = null; live.delete(host); if (r) queueMicrotask(() => r.unmount()); };
+  const sleep = () => { if (!root) return; drop(); host.setAttribute("data-dusk-asleep", ""); };
+  host.__duskWake = () => { if (over || root) return; host.removeAttribute("data-dusk-asleep"); draw(); };
+  watch(); draw();
+  return () => { if (over) return; over = true; host.removeAttribute("data-dusk-asleep"); delete host.__duskWake; drop(); };
+}
+// 화면마다 지켜보는 눈을 따로 두지 않고 하나로: 빠진 화면은 재우고, 다시 붙은 화면은 깨운다. 잠든 화면은 붙잡지 않아 버려지면 메모리에서 사라진다
+const live = new Map();
+let eye = null;
+function watch() {
+  if (eye) return;
+  eye = new MutationObserver((list) => {
+    for (const [host, sleep] of [...live]) if (!host.isConnected) sleep();
+    for (const m of list) for (const n of m.addedNodes) {
+      if (n.nodeType !== 1 || !n.isConnected) continue;
+      if (n.hasAttribute("data-dusk-asleep")) n.__duskWake?.();
+      for (const el of n.querySelectorAll("[data-dusk-asleep]")) el.__duskWake?.();
+    }
+  });
+  eye.observe(document.body, { childList: true, subtree: true });
 }

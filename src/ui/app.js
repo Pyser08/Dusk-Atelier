@@ -21,6 +21,7 @@ import { renderPlaceholder } from './screens/placeholder.js';
 import { renderPresets } from './screens/presets.js';
 import { renderHistory } from './screens/history.js';
 import { onNotice } from '../data/modules.js';
+import { WHEN } from '../ui2/screens/memhub/when.js';
 import { fadeUp, h, motion, replace, installImeGuard, EASE_OUT, EASE_IN } from './dom.js';
 import { icon } from './icons.js';
 import { createService } from '../data/service.js';
@@ -100,8 +101,8 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
   const UPDATE_URL = "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/main/dusk_atelier.js";
   const UPDATE_HOW = "RisuAI 설정 → 플러그인에서 Dusk Atelier 옆 초록색 + 버튼을 누르면 업데이트돼요.";
   let latest = null, updAt = 0;
-  const updBtn = btn("업데이트", { size: "sm", kind: "primary", icon: "download", labelClass: "lbl", onClick: () => ctx.toast(`새 버전 v${latest}이 있어요. ${UPDATE_HOW}`, { seconds: 12 }) });
-  updBtn.hidden = true;
+  const updBtn = btn("업데이트", { size: "sm", kind: "soft", icon: "download", labelClass: "lbl", onClick: () => ctx.toast(`새 버전 v${latest}이 있어요. ${UPDATE_HOW}`, { seconds: 12 }) });
+  updBtn.hidden = true; updBtn.classList.add("rb-updbtn");
   const newer = (a, b) => {
     const x = String(a).split(".").map((n) => parseInt(n, 10) || 0), y = String(b).split(".").map((n) => parseInt(n, 10) || 0);
     for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
@@ -151,7 +152,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     if (!v || !newer(v, version)) return;
     const first = latest !== v;
     latest = v;
-    updBtn.querySelector("span").textContent = `v${v} 업데이트`;
+    replace(updBtn.querySelector("span"), h("i", { class: "v" }, `v${v} `), "업데이트");
     updBtn.title = `새 버전 v${v}`;
     updBtn.hidden = false;
     if (first) ctx.toast(`새 버전 v${v}이 나왔어요. ${UPDATE_HOW}`, { seconds: 12 });
@@ -333,6 +334,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
   // ? 버튼: 팝업 대신 처음 둘러보기와 같은 하이라이트 방식으로 지금 화면을 짚어 준다(ui/screentours.js)
   function toggleHelp() { runScreenTour(ctx).catch(() => {}); }
   const sep = () => h("span", { class: "sep", "aria-hidden": "true" }, icon("chevron", 14));
+  const OWN_HEAD = new Set(["memory-home", "manage-home", "work-home", "settings2"]);
   function paintHead() {
     const t = TABS.find((x) => x.id === state.tab) ?? TABS[0];
     const sl = subLabel(state.tab, state.sub);
@@ -345,11 +347,15 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
       ...inMore ? [h("button", { type: "button", id: "rb-crumb-more", onClick: () => go(TABS.find((x) => x.section === t.section)?.id ?? "home") }, SECTION_NAMES[t.section]), sep()] : [],
       h("button", { type: "button", class: sl ? "" : "cur", "aria-haspopup": "menu", id: "rb-tabmenu", onClick: (e) => {
         const dev = !!prefs.ui?.devMode;
-        openMenu(win, e.currentTarget, TABS.filter((x) => x.id !== "home" && !tabHidden(x, prefs.ui) && (!x.dev || dev)).map((x) => ({ icon: x.icon, label: x.label, onClick: () => go(x.id) })));
+        const list = TABS.filter((x) => x.id !== "home" && !tabHidden(x, prefs.ui) && (!x.dev || dev)), out = [];
+        // 2.5.7: '개요'가 이름 구분 없이 세 번 나오던 것 → 묶음 이름을 붙이고 묶음 사이에 줄을 긋는다
+        for (const [i, x] of list.entries()) { if (i && x.section !== list[i - 1].section) out.push("sep"); out.push({ icon: x.icon, label: x.label === "개요" ? `${SECTION_NAMES[x.section]} 개요` : x.label, onClick: () => go(x.id) }); }
+        openMenu(win, e.currentTarget, out);
       } }, t.label, icon("down", 14)),
       ...sl ? [sep(), h("button", { type: "button", class: "cur", onClick: () => go(state.tab) }, sl)] : []
     );
-    phDesc.textContent = t.desc;
+    phDesc.hidden = false;
+    phDesc.textContent = OWN_HEAD.has(t.id) || sl || (WHEN[t.id] && t.id !== "memory") ? "" : t.desc;   // '이럴 때' 줄이 있는 화면도(같은 말을 두 번 읽지 않게). 2.5.7: 화면 안에 큰 제목과 한 줄이 따로 있으면 위에서 또 말하지 않는다
   }
   let dragDepth = 0, dropEl = null;
   const hasFiles = (e) => [...e.dataTransfer?.types ?? []].includes("Files");
@@ -388,10 +394,14 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     if (patches.length) runPatches(patches);
   });
   doc.addEventListener("keydown", (e) => {
-    if (root.hidden) return;
+    if (root.hidden || !mainOpen) return;
     if (e.key === "Escape" && !e.duskKitEsc && !win.querySelector(".rb-modal, .rb-menu, .rb-full, .rb-lightbox")) {   // duskKitEsc: 새 화면 팝업이 먹은 Esc
       if (detail3.classList.contains("open")) ctx.closeSheet();
       else close();
+    } else if (e.key === "Escape" && !e.duskKitEsc && !win.querySelector(".rb-menu, .rb-lightbox")) {
+      // 2.5.7: 직접 만든 창(편집기 CBS 사전·검증 결과·에셋 일괄 교체 등)은 Esc가 없었다 → 맨 위 창의 닫기·취소를 누른 것과 같게
+      const top = [...win.querySelectorAll(":scope > .rb-modal")].at(-1);
+      [...(top?.querySelectorAll("button") ?? [])].filter((b) => !b.disabled && /^(닫기|취소)$/.test(b.textContent.trim())).at(-1)?.click();
     }
     if (e.key === "/" && doc.activeElement?.tagName !== "INPUT" && doc.activeElement?.tagName !== "TEXTAREA") {
       e.preventDefault();
@@ -642,6 +652,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     dropPanes();
     svc.invalidate();
     applyTheme();
+    mainOpen = true; win.style.visibility = ""; under(true);
     root.hidden = false;
     await api.showContainer("fullscreen");
     render();
@@ -661,6 +672,9 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     state.opened = true;
     setTimeout(() => (win.querySelector(".rb-row") ?? searchInput).focus?.(), 50);
   }
+  // 본창이 열려 있는가 / 본창 없이 띄운 임시 창 수(신고 #320-5). 떠 있는 버튼 막대는 창이 떠 있는 동안 창 아래로(#320-11)
+  let mainOpen = false, temps = 0;
+  const under = (v) => { try { globalThis.__duskFab?.under?.(v)?.catch?.(() => {}); } catch { /* 막대 없음 */ } };
   let closing = false;
   async function close() {
     if (legacy.busy || closing) return;
@@ -670,29 +684,32 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
       motion(root, [{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: "forwards", easing: EASE_IN });
       // 애니메이션이 끝났다는 신호가 안 오는 환경(백그라운드 탭 등)에서도 창이 닫히도록 시간 제한을 둔다.
       if (out) await Promise.race([out.finished.catch(() => {}), new Promise((r) => setTimeout(r, 400))]);
-      root.hidden = true;
+      mainOpen = false;
+      if (temps) win.style.visibility = "hidden"; else root.hidden = true;
       for (const a of [...win.getAnimations(), ...root.getAnimations()]) a.cancel();
     } finally { closing = false; }
     prefs.flushUi?.().catch?.(() => {});   // 닫기가 어차피 표시를 새로 하므로 통계 저장을 여기에 겹친다
-    await api.hideContainer();
+    if (!temps) { under(false); await api.hideContainer(); }
     if (state.mem) { state.mem.bots = null; state.mem.oneBot = null; } state.chatCache = {};   // 12-22 튕김: 닫힌 창이 봇·채팅 사본을 붙잡지 않게(다시 열면 필요한 것만 읽는다)
     try { await ctx.onClosed?.(); } catch { /* 닫힌 뒤 알림은 실패해도 무시 */ }
   }
   let lastDetail = "";
   // 프로바이더 쓰기 도구의 확인창: Dusk 창이 닫혀 있어도(채팅 중) 확인창만 잠깐 띄운다. 띄울 수 없으면 허락하지 않은 것으로 본다.
   async function confirmAnywhere(opts) {
-    if (!root.hidden) return confirmDialog(win, opts);
-    const prev = win.style.visibility; win.style.visibility = "hidden"; root.hidden = false;
-    try { await api.showContainer("fullscreen"); return await confirmDialog(root, opts); }
+    try { return await dialogAnywhere((host) => confirmDialog(host, opts)); }
     catch { return false; }
-    finally { root.hidden = true; win.style.visibility = prev; try { await api.hideContainer(); } catch { /* 이미 닫힘 */ } }
   }
   // 2.2.73 Dusk 창을 열지 않고 리스 화면 위에 창 하나만(루네에게 묻기 등). Dusk 창이 열려 있으면 그 위에. fn(host) → 결과
+  //   신고 #320-5: 임시 창이 떠 있는 동안 또 부르면 '창이 열려 있다'고 보고 안 보이는 본창에 그려 화면이 먹통이 됐다 → 본창 열림(mainOpen)과 임시 창 수(temps)를 따로 센다
   async function dialogAnywhere(fn) {
-    if (!root.hidden) return fn(win);
-    const prev = win.style.visibility; win.style.visibility = "hidden"; root.hidden = false;
-    try { await api.showContainer("fullscreen"); return await fn(root); }
-    finally { root.hidden = true; win.style.visibility = prev; try { await api.hideContainer(); } catch { /* 이미 닫힘 */ } }
+    if (mainOpen && !root.hidden) return fn(win);
+    temps++;
+    win.style.visibility = "hidden"; root.hidden = false;
+    try { under(true); await api.showContainer("fullscreen"); return await fn(root); }
+    finally {
+      temps--;
+      if (!temps && !mainOpen) { root.hidden = true; win.style.visibility = ""; under(false); try { await api.hideContainer(); } catch { /* 이미 닫힘 */ } }
+    }
   }
   const ctx = {
     api,
@@ -757,7 +774,8 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
         if (!ctx.isMobile()) motion(detail3, [{ opacity: 0, transform: "translateX(12px)" }, { opacity: 1, transform: "none" }], { duration: 170 });
       }
     },
-    toast: (text, opts) => toast(win, text, opts),
+    toast: (text, opts) => toast(!mainOpen && temps > 0 ? root : win, text, opts),   // 2.5.7: 본창 없이 창만 띄웠을 때는 숨은 본창에 그려져 알림(되돌리기)이 안 보였다
+    headDesc: (show) => { phDesc.hidden = !show; },   // 안쪽 화면에서는 위 설명 줄을 되풀이하지 않는다(2.5.7)
     isMobile: () => (root.clientWidth || 1e3) <= 760
   };
   onNotice((msg) => ctx.toast(msg, { seconds: 8 }));

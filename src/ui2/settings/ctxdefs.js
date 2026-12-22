@@ -215,7 +215,7 @@ function toolDefs(ctx) {
     ctx.hub?.setBreaks ? o("app.breakPreview", "개발자에게 보내기", "깨짐 정보 · 보낼 내용 보기", "실제로 나가는 내용을 그대로 보여 드려요", () => import('../../ui/screens/cacheconsent.js').then((m) => m.showBreakPreview(ctx))) : null,
     o("app.bug", "도움말", "버그 신고 · 기능 건의", "문제나 바라는 기능을 개발자에게 바로 보내요. 보낼 내용은 먼저 보여 드려요", () => import('../../ui/screens/bugreport.js').then((m) => m.openBugReport(ctx))),
     ctx.openOnboarding ? o("app.onboard", "도움말", "시작 안내 다시 보기", "처음 설정을 단계별로 다시 해요", () => ctx.openOnboarding()) : null,
-    o("app.discover", "도움말", "기능 맛보기 다시 켜기", "홈에서 다음에 써 볼 기능을 하나씩 다시 권해요", async () => { await ctx.prefs.saveUi({ discover: {} }); ctx.toast?.("홈에서 다시 권해 드릴게요."); }),
+    o("app.discover", "도움말", "기능 추천 다시 켜기", "홈에서 다음에 써 볼 기능을 하나씩 다시 권해요", async () => { await ctx.prefs.saveUi({ discover: {} }); ctx.toast?.("홈에서 다시 권해 드릴게요."); }),
     o("app.tour", "도움말", "처음 둘러보기", "버튼을 하나씩 짚어 드려요", () => import('../../ui/tour.js').then((m) => m.openTour(ctx))),
     o("app.whatsnew", "도움말", "새로 바뀐 점", "", () => import('../../ui/whatsnew.js').then((m) => m.openChangelog(ctx, m.CHANGELOG.slice(0, 4), "변경 기록")), { value: () => `v${ctx.version ?? ""}` }),
     { ...o("mem.prompts", "도구", "기억·인물 위키 프롬프트", "기억·인물 위키를 쓸 때 덧붙는 프롬프트(Jev·추가 프롬프트)", () => ctx.go("settings", "prompts")), group: "memory" },

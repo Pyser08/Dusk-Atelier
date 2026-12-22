@@ -114,15 +114,19 @@ export async function openPersonaFit(ctx, { fit, host = null } = {}) {
     const sw = switchEl(f.on !== false, { label: "이 봇용 설명 쓰기", onChange: async (v, el) => { el.setAttribute("aria-checked", v ? "true" : "false"); await fit.setOn(st.cur.botId, persona.id, v); await refresh(); toast(v ? "이 봇용 설명을 켰어요." : "꺼서 원래 설명이 들어가요."); } });
     const ta = h("textarea", { class: "rb-input", "aria-label": "이 봇용 설명" }); ta.value = f.text;
     const orig = h("pre", { class: "rb-pfit-pre", hidden: true }, String(persona.personaPrompt ?? "") || "(비어 있음)");
-    box.append(
+    box.append(...[
       h("div", { class: "rb-pfit-bar" }, h("span", { style: "flex:1" }, "이 봇에서 쓰기"), sw),
       st.stale(persona.id) ? h("div", { class: "rb-pfit-warn" }, "맞춘 뒤에 원래 페르소나 설명이 바뀌었어요. 바뀐 내용을 반영하려면 다시 물어보거나 시키세요.") : null,
       ta,
       h("div", { class: "rb-pfit-bar" },
         btn("고친 내용 저장", { kind: "primary", size: "sm", onClick: () => { if (!ta.value.trim()) return say("비어 있으면 저장하지 않아요. 지우려면 '지우기'를 누르세요."); save(persona, ta.value, "edit").catch((e) => say(`저장 실패: ${e?.message ?? e}`)); } }),
         btn("원래 설명 보기", { size: "sm", onClick: (ev) => { orig.hidden = !orig.hidden; ev.currentTarget.textContent = orig.hidden ? "원래 설명 보기" : "원래 설명 숨기기"; } }),
-        btn("지우기", { size: "sm", kind: "danger", onClick: async () => { await fit.removeFit(st.cur.botId, persona.id); await refresh(); toast("이 봇용 설명을 지웠어요. 원래 설명이 들어가요."); } })),
-      orig, aiBtns(true));
+        btn("지우기", { size: "sm", kind: "danger", onClick: async () => {
+          const old = st.fits?.[persona.id], bot = st.cur.botId;
+          await fit.removeFit(bot, persona.id); await refresh();
+          toast("이 봇용 설명을 지웠어요. 원래 설명이 들어가요.", old ? { action: { label: "되돌리기", run: async () => { await fit.saveFit(bot, persona.id, { text: old.text, how: old.how, base: old.base, bot: old.bot }); if (old.on === false) await fit.setOn(bot, persona.id, false); await refresh(); } } } : {});
+        } })),
+      orig, aiBtns(true)].filter(Boolean));
     return box;
   }
 

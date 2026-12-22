@@ -1,5 +1,6 @@
 import { openAssetsCore } from './assetmgr.js';
 import { stableJson } from '../../engine/util.js';
+import { guardEdit, openOnce } from '../../engine/editguard.js';
 import { USER_KEYS } from '../../engine/merge3.js';
 import { createStore } from '../../engine/store.js';
 import { Busy, backupSnapshot, isGenerating } from '../../engine/safety.js';
@@ -80,7 +81,11 @@ async function freshChar(ctx, index, chaId) {
   return cur;
 }
 // draftChar를 주면 아직 DB에 없는 초안으로 연다: 사용자가 [저장]하기 전에는 봇을 만들지 않고(자동 저장도 꺼짐), 첫 저장에서 한 번 추가한다.
-export async function openCharEditor(ctx, index, chaId, { startTab, draftChar = null, onCreated } = {}) {
+// 같은 봇을 두 번 열면(두 번 누름·다른 메뉴) 편집기가 겹쳐 서로 덮어썼다 → 하나만 두고 앞으로 가져온다(신고 #320-1)
+export function openCharEditor(ctx, index, chaId, opts = {}) {
+  return openOnce(`character:${chaId}`, opts.startTab, () => openCharEditorNow(ctx, index, chaId, opts));
+}
+async function openCharEditorNow(ctx, index, chaId, { startTab, draftChar = null, onCreated } = {}) {
   const ch = draftChar ? structuredClone(draftChar) : await freshChar(ctx, index, chaId);
   const draftBot = draftChar ? createBotDraft(ctx.api, {
     base: draftChar, getCharacters: async () => { const db = await ctx.api.getDatabase(["characters"]); return Array.isArray(db?.characters) ? db.characters : []; },
@@ -189,17 +194,18 @@ export async function openCharEditor(ctx, index, chaId, { startTab, draftChar = 
       if (!document.getElementById("rb-info-style")) document.head.appendChild(h("style", { id: "rb-info-style" }, INFO_CSS));
       return [wrap];
     },
-    async save(draft, original) {
-      if (draftBot) return draftBot.save(draft, original, (i) => saveExisting(draft, original, i, chaId));
-      return saveExisting(draft, original, index, chaId);
+    async save(draft, original, { force = false } = {}) {
+      if (draftBot) return draftBot.save(draft, original, (i) => saveExisting(draft, original, i, chaId, force));
+      return saveExisting(draft, original, index, chaId, force);
     }
   });
-  async function saveExisting(draft, original, index, chaId) {
+  async function saveExisting(draft, original, index, chaId, force) {
     {
       // 빠른 저장: 봇을 한 번만 읽고 곧바로 쓴다 (읽기와 쓰기 사이에 기다리는 일이 없어 두 번 읽어 확인할 필요가 없다).
       // 편집 전 백업은 읽은 그 상태로 뒤에서 남긴다.
       const fresh = await freshChar(ctx, index, chaId);
       if (isGenerating(fresh)) throw new Busy();
+      if (!force) guardEdit(original, draft, charToView(fresh), { labels: CHAR_INFO_LABELS });   // 여는 사이 같은 칸이 바뀌었으면 덮지 않고 멈춘다
       const snap = backupSnapshot("character", fresh);
       const merged = viewToChar(fresh, draft, original);
       await ctx.api.setCharacterToIndex(index, merged);

@@ -51,6 +51,7 @@ function charSummary(c, i) {
 export function patchSavedChar(ctx, index, saved) {
   const st = ctx.state;
   st.charSizeDirty = true;
+  st.charsAt = Date.now();   // 신고 #320-21: 저장 전에 시작한 뒤 새로 고침이 늦게 끝나 방금 저장한 이름을 옛것으로 되돌렸다 → 그 읽기는 버린다
   if (!st.chars || !saved || saved.trashTime) {
     st.charsDirty = true;
   } else {
@@ -71,10 +72,13 @@ export async function renderCharacters(ctx) {
     const at = st.charsAt;
     setTimeout(async () => {
       try {
-        const { lc, db } = await fetchChars(ctx);
-        // 그 사이 다른 곳에서 새로 읽었으면 버린다
-        if (st.charsAt !== at || st.charsDirty) return;
-        applyChars(ctx, db, lc);
+        // 신고 #320-20: 창을 다시 열 때마다 뒤에서 모든 봇을 채팅까지 한꺼번에 읽어 그동안 리스가 멈췄다 → 12개씩, 사이사이 쉬면서, 읽자마자 목록에 쓸 것만 남긴다
+        // 저장하는 동안은 쉬고(#320-21), 탭을 옮기거나 다른 곳에서 새로 읽었으면 그만둔다(다음에 이 탭을 열 때 다시)
+        const stale = () => st.charsAt !== at || st.charsDirty;
+        const got = await fetchCharsQuiet(ctx, async () => { do { await new Promise((r) => setTimeout(r, ctx.api.isWriting?.() ? 150 : 24)); } while (ctx.api.isWriting?.()); return !stale() && ctx.state.tab === "characters"; });
+        if (stale()) return;
+        if (!got) { st.charsBg = true; return; }
+        applyChars(ctx, got.db, got.lc);
         if (ctx.state.tab === "characters" && sig(st.chars) !== before) renderCharacters(ctx);
       } catch {
       }
@@ -111,6 +115,14 @@ async function fetchCharsStaged(ctx) {
   api.storeDbCache?.(["characters"], { characters: lc.list });
   return { lc, db: { characters: lc.list, modules, characterOrder: order } };
 }
+async function fetchCharsQuiet(ctx, rest) {
+  const api = ctx.api;
+  if (api.hasDbCache?.(["characters"])) return fetchChars(ctx);   // 다른 탭이 이미 읽어 둔 것이 있으면 그것으로
+  const order = (await api.getDatabase(["characterOrder"]))?.characterOrder ?? [];
+  const modules = (await dbRead(api, ["modules"], { modules: ["id", "name"] }))?.modules ?? [];
+  const lc = await loadCharacters(api, undefined, { map: (c, i) => (c.trashTime ? { chaId: c.chaId, gone: true } : charSummary(c, i)), rest });
+  return lc && { lc: { list: [], unloaded: lc.unloaded }, db: { modules, characterOrder: order, summaries: lc.list.filter((c) => c && !c.gone) } };
+}
 async function fetchChars(ctx) {
   const db = await dbRead(ctx.api, ["characters", "modules", "characterOrder"], { modules: ["id", "name"] });
   const lc = await loadCharacters(ctx.api, db?.characters);
@@ -122,7 +134,7 @@ function applyChars(ctx, db, lc) {
     st.charOrder = Array.isArray(db?.characterOrder) ? db.characterOrder : [];
     db.characters = lc.list;
     st.charsUnloaded = lc.unloaded;
-    st.chars = (db?.characters ?? []).map((c, i) => c && !c.trashTime ? charSummary(c, i) : null).filter(Boolean);
+    st.chars = db.summaries ?? (db?.characters ?? []).map((c, i) => c && !c.trashTime ? charSummary(c, i) : null).filter(Boolean);
     st.charModNames = new Map((db?.modules ?? []).map((m) => [m.id, m.name]));
     st.charsDirty = false;
     st.charSizeDirty = true;
@@ -169,7 +181,7 @@ async function drawCharacters(ctx) {
   const rowBtn = (label, ic, run) => {
     const b = btn(label, { size: "sm", icon: ic, onClick: (ev) => {
       ev.stopPropagation();
-      Promise.resolve(run()).catch((e) => ctx.toast(e?.message ?? String(e), { error: true }));
+      return Promise.resolve(run()).catch((e) => ctx.toast(e?.message ?? String(e), { error: true }));   // 약속을 돌려줘야 여는 동안 단추가 잠긴다(#320-4)
     } });
     b.classList.add("rb-rowedit");
     return b;

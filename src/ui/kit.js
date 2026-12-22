@@ -2,13 +2,13 @@ import { h, motion, EASE_IN } from './dom.js';
 import { runeFace, moodFor } from './mascot.js';
 import { icon } from './icons.js';
 
-import { morphWhile } from "../../ui-kit/busymorph.js";
+import { hold, isHeld, morphWhile } from "../../ui-kit/busymorph.js";
 export function btn(label, { kind = "", size = "", icon: ic, onClick, title, disabled, id, labelClass } = {}) {
   return h(
     "button",
     { type: "button", class: ["rb-btn", kind, size], title, disabled, id,
       // 12-20: 일을 돌리는(약속을 돌려주는) 단추는 누르면 원으로 바뀌어 돌다가 끝나면 돌아온다(ui-kit/busymorph.js)
-      onClick: onClick && ((e) => { const el = e.currentTarget, r = onClick(e); morphWhile(el, r); return r; }) },
+      onClick: onClick && ((e) => { const el = e.currentTarget; if (isHeld(el)) { e.stopPropagation(); return; } const r = onClick(e); hold(el, r); morphWhile(el, r); return r; }) },
     ic ? icon(ic, 16) : null,
     label ? h("span", { class: labelClass }, label) : null
   );
@@ -57,7 +57,8 @@ export function toast(host, text, { action, seconds = 4, error = false } = {}) {
     box = h("div", { class: "rb-toasts", "aria-live": "polite" });
     host.appendChild(box);
   }
-  let left = action ? seconds : 0;
+  if (!action) for (const old of box.children) if (!old.querySelector(".act") && old.querySelector("span")?.textContent === String(text)) old.remove();   // 같은 알림이 두 개 쌓이지 않게(#320-4)
+  let left = action ? Math.max(seconds, 8) : 0;   // 2.5.7: 되돌리기는 읽고 누를 시간이 있게 적어도 8초
   const actBtn = action ? h("button", { type: "button", class: "act" }) : null;
   const el = h(
     "div",
@@ -120,6 +121,10 @@ export function modal(host, build) {
       }
     };
     const box = build(done);
+    // 신고 #320-4: 창이 뜨기 전에 한 번 더 눌러 같은 창이 두 겹으로 뜨던 것 — 방금 연 똑같은 창이 맨 위에 있으면 새로 띄우지 않는다
+    const top = [...host.querySelectorAll(":scope > .rb-modal")].at(-1), name = (b) => b?.getAttribute?.("aria-label") || "", sig = (b) => (b?.getAttribute?.("role") === "alertdialog" ? b.textContent : "");
+    if (top && name(box) && Date.now() - (top.__at ?? 0) < 1e4 && name(top.firstElementChild) === name(box) && sig(top.firstElementChild) === sig(box)) { resolve(null); return; }
+    back.__at = Date.now();
     back.appendChild(box);
     back.addEventListener("mousedown", (e) => {
       if (e.target === back) done(null);

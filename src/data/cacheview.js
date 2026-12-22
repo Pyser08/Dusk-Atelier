@@ -54,17 +54,19 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     pending = { id: `${sentAt.toString(36)}${Math.random().toString(36).slice(2, 6)}`, key, at: sentAt, n, moved, forcedOff, fallback, wikiKept, newVol, volN, needle, append, gap: before ? sentAt - before : 0, trim: !!p && dropped > p.dropped, head: "", started: false };
   }
   // 신고 #304: 유미·CPM에 사용량 훅이 걸려 있으면 숫자는 요청이 '끝날 때' 온다 → 답이 이어지는 동안 확정하지 않고, 다시 출력이 오면 기다림을 처음부터
+  // 12-22 유미가 깔려 있으면(훅이 꺼져 있어도) 유미의 사용량 통계에서 읽어 볼 수 있다. 유미는 답이 끝나고 2초 뒤에 저장한다
+  const pmStats = () => { const w = globalThis.__duskPmHook; return !!w && w.why !== "absent" && !!tail.learn; };
+  // 첫 턴·리스 모델에서 막 프로바이더로 바꾼 턴은 앞 답만 보고는 플러그인인 줄 모른다 → 못 읽었을 때 이번 답에 적힌 모델을 한 번 본다
+  async function learnModel(p) {
+    if (p.learned || !tail.learn || tail.viaPlugin?.(p.key)) return; p.learned = true;
+    try { const ci = await api.getCurrentCharacterIndex?.(), ti = await api.getCurrentChatIndex?.(); if (!(ci >= 0 && ti >= 0)) return; const c = await api.getChatFromIndex(ci, ti); if (c?.id && String(p.key).includes(String(c.id))) tail.learn(p.key, p.at, msgModelOf(c)); } catch { /* 모름 */ }
+  }
   const usageHooked = () => !!(globalThis.__duskPmHook?.ok || globalThis.__duskCpmHook?.ok);
   // 12-22 보낸 글 확인 결과(숫자만). 예전 엔진(probe 없음)이면 null
   async function sentOf(p) { try { if (!tail.probe) return null; const r = await tail.probe(p.key, p.at); if (r?.pdf) return null; return { s: probeState(r), need: r?.mem?.need ?? 0, got: r?.mem?.got ?? 0, res: r?.res ?? "" }; } catch { return null; } }
-  async function finish(p) {
-    picked(p); before = { key: p.key, text: p.text ?? "" }; const gen = p.gen = (p.gen ?? 0) + 1;
-    // 12-13 플러그인 프로바이더로 보낸 요청은 리스 기록에 안 남는다 → 44초를 다 기다리지 않고 몇 번만 본다(Dusk 프로바이더는 응답과 함께 기록됨)
-    for (const ms of tail.viaPlugin?.(p.key) && !usageSeen() && !usageHooked() ? retry.slice(0, 3) : retry) {   // 12-14 사용량을 보내 주는 프로바이더면 끝까지 기다린다
-      if (ms && !p.early) await sleep(ms); if (!on || p.gen !== gen) return;
-      const r = p.early ?? await tail.read(p.key, p.at, p.needle, p.outAt); p.early = null; if (p.gen !== gen) return; if (tail.denied?.() && !r?.hook) break;
-      if (!(r?.input > 0)) continue;
-      const rec = { id: p.id, append: p.append ?? null, key: p.key, at: p.at, n: p.n, gap: p.gap, trim: p.trim, gemini: !!r.gemini, ...(r.hook ? { hook: true } : {}), input: r.input, cached: r.cached, out: r.out ?? null, think: r.think ?? null, cacheWrite: r.cacheWrite ?? 0, cost: r.cost ?? null, outHasThink: !!r.outHasThink, ...(r.info && !r.info.hasCacheField && !r.info.geminiUsage && !(r.cached > 0) ? { nf: 1 } : {}),   /* 2.5.0 응답에 캐시 숫자가 없음: 깨짐으로 세지 않는다 */ ...(/flex/i.test(r.tier ?? r.info?.tier ?? "") ? { tier: "flex" } : {}), moved: p.moved, off: p.forcedOff, fb: p.fallback || 0, wk: !!p.wikiKept, newVol: p.newVol, volN: p.volN, sameTok: r.diff ? Math.round(r.diff.tokRatio * r.input) : null, canTok: r.diff ? Math.round((HOIST_HOST.test(r.info?.host ?? "") && r.hoist ? r.hoist.tokRatio : r.diff.tokRatio) * r.input) : null, model: r.info?.model ?? "", same: r.diff ? Math.round(r.diff.ratio * 100) : null, head: p.head, tail: p.tail, mid: p.mid, picks: p.picks ?? [] };
+  // 읽은 숫자로 이 응답의 기록을 만들고 상자를 채운다. at: 못 읽음으로 적어 둔 자리(늦게 온 숫자로 바꿀 때)
+  async function accept(p, r, gen, at = -1) {
+      const rec = { id: p.id, append: p.append ?? null, key: p.key, at: p.at, n: p.n, gap: p.gap, trim: p.trim, gemini: !!r.gemini, ...(r.hook ? { hook: true } : {}), ...(r.from === "stats" ? { stat: 1 } : {}), input: r.input, cached: r.cached, out: r.out ?? null, think: r.think ?? null, cacheWrite: r.cacheWrite ?? 0, cost: r.cost ?? null, outHasThink: !!r.outHasThink, ...(r.info && !r.info.hasCacheField && !r.info.geminiUsage && !(r.cached > 0) ? { nf: 1 } : {}),   /* 2.5.0 응답에 캐시 숫자가 없음: 깨짐으로 세지 않는다 */ ...(/flex/i.test(r.tier ?? r.info?.tier ?? "") ? { tier: "flex" } : {}), moved: p.moved, off: p.forcedOff, fb: p.fallback || 0, wk: !!p.wikiKept, newVol: p.newVol, volN: p.volN, sameTok: r.diff ? Math.round(r.diff.tokRatio * r.input) : null, canTok: r.diff ? Math.round((HOIST_HOST.test(r.info?.host ?? "") && r.hoist ? r.hoist.tokRatio : r.diff.tokRatio) * r.input) : null, model: r.info?.model ?? "", same: r.diff ? Math.round(r.diff.ratio * 100) : null, head: p.head, tail: p.tail, mid: p.mid, picks: p.picks ?? [] };
       if (!rec.model && !r.model) { try { const db = await api.getDatabase?.(["aiModel", "plugins"]); let gm = null; try { const ci = await api.getCurrentCharacterIndex?.(), ti = await api.getCurrentChatIndex?.(); if (ci >= 0 && ti >= 0) gm = msgModelOf(await api.getChatFromIndex(ci, ti)); } catch { gm = null; } rec.model = gm?.model || pluginModel(db, String(db?.aiModel ?? "")); } catch { /* 모름 */ } }   // 12-08 신고 #124: 플러그인 프로바이더 모델
       const pdf = tail.pdfOf?.(p.key, p.at); if (pdf) rec.pdf = { cells: pdf.cells ?? 0, pages: pdf.pages, textTok: pdf.textTok ?? 0, ...(Number.isFinite(r.docTok) ? { docTok: r.docTok } : {}) };
       else { const off = tail.pdfOffOf?.(p.key, p.at); if (off) rec.pdfOff = off; }   // 12-07 PDF 모드를 켰는데 이번엔 글로 보낸 이유   // 12-06 Gemini 3 이미지 PDF로 보낸 턴
@@ -79,14 +81,22 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
       if (isWarm(rec) && cachePct(rec) <= 40) noteBreak(rec, r).catch((e) => log("깨진 정보 건너뜀", e?.message ?? e));
       try { fx.play({ pct: cachePct(rec), warm: isWarm(rec), cached: rec.cached }); } catch (e) { log("캐시 이펙트 건너뜀", e?.message ?? e); }   // 12-16 캐시 적중 이펙트(기본 꺼짐)
       { const s = await sentOf(p); if (s) rec.sent = s; if (p.gen !== gen) return; }
-      p.done = true; recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save();
+      p.done = true; if (at >= 0) recs.splice(at, 0, rec); else recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save();
       try { onRecord?.(rec, cacheText(rec)); } catch { /* 기록만 실패 */ }
       await fill(rec);
       // 2.5.0 사용자가 고칠 수 있는 원인이면 알림에 무엇이 깼는지와 바꿀 것을 바로(같은 채팅에서 같은 원인은 30분에 한 번만 자세히)
       if (show && isMiss(rec) && (await alertOn())) { const line = causeLine(rec.cause), tk = `${rec.key}|${rec.cause?.o ?? ""}`, again = line && Date.now() - (said.get(tk) ?? 0) < 30 * 60e3; if (line && !again) { said.delete(tk); said.set(tk, Date.now()); if (said.size > 40) said.delete(said.keys().next().value); }
         Promise.resolve(notify(line && !again ? `이번 응답은 ${cachePct(rec)}%만 캐시에서 왔어요. ${line.replace(/^캐시를 깬 것: /, "깬 것: ")}` : `이번 응답은 ${cachePct(rec)}%만 캐시에서 왔어요. 장기 기억 → 도구 → 기록 로그에서 볼 수 있어요.`)).catch((e) => log("캐시 알림 실패", e?.message ?? e)); }
       noRead = 0;
-      return;
+  }
+  async function finish(p) {
+    picked(p); before = { key: p.key, text: p.text ?? "" }; const gen = p.gen = (p.gen ?? 0) + 1;
+    // 12-13 플러그인 프로바이더로 보낸 요청은 리스 기록에 안 남는다 → 44초를 다 기다리지 않고 몇 번만 본다(Dusk 프로바이더는 응답과 함께 기록됨)
+    for (const ms of tail.viaPlugin?.(p.key) && !usageSeen() && !usageHooked() ? retry.slice(0, pmStats() ? 4 : 3) : retry) {   // 12-14 사용량을 보내 주는 프로바이더면 끝까지 기다린다
+      if (ms && !p.early) await sleep(ms); if (!on || p.gen !== gen) return;
+      const r = p.early ?? await tail.read(p.key, p.at, p.needle, p.outAt); p.early = null; if (p.gen !== gen) return; if (tail.denied?.() && !r?.hook && !pmStats()) break;
+      if (!(r?.input > 0)) { await learnModel(p); continue; }
+      return accept(p, r, gen);
     }
     // 신고 #69: 요청 기록에서 이 응답을 못 찾으면 ⚡ 상자가 조용히 안 떴다 → 3번 연속이면 이유를 전체 기록에 한 번 남긴다
     // 신고 #99: 못 찾은 경우는 권한 문제가 아니면 사용자가 할 일이 없어(호스트 기록 20칸이 다른 요청으로 밀림·스트리밍 응답 미기록) 화면 안내 대신 기록에만 남긴다
@@ -101,11 +111,23 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
       const pdf = tail.pdfOf?.(p.key, p.at); if (pdf) rec.pdf = { cells: pdf.cells ?? 0, pages: pdf.pages, textTok: pdf.textTok ?? 0 };
       else { const off = tail.pdfOffOf?.(p.key, p.at); if (off) rec.pdfOff = off; }
       { const s = await sentOf(p); if (p.gen !== gen) return; if (s) { rec.sent = s; if (s.res === "hidden" && rec.why === UNREAD_WHY.plugin) rec.why = UNREAD_WHY.hidden; } }
-      p.done = true; recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save(); await fill(rec); }
+      p.done = true; recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save(); await fill(rec); if (rec.route === "plugin") waitLate(p); }
     if (on && show) hintOnce(recs.at(-1)).catch(() => {});
     if (++noRead === 3 && !noReadSaid && !tail.denied?.()) { noReadSaid = true; log("⚡ 상자: 요청 기록에서 이 응답을 3번 연속 못 찾았어요(호스트 기록이 다른 요청으로 밀렸거나 스트리밍 응답이 기록되지 않음). 상자만 숨겨요."); }
     if (tail.denied?.() && !noReadSaid) { noReadSaid = true; try { (say ?? notify)?.("⚡ 상자: ‘요청 기록 보기’ 권한이 꺼져 있어 캐시·비용을 못 읽어요. 플러그인 권한에서 켜 주세요."); } catch { /* 안내만 */ } }
   }
+  // 12-22 숫자가 확인을 마친 뒤에 오면(답을 받은 뒤 프로바이더가 하는 일이 길 때) '못 읽음'으로 굳어 버렸다 → 숫자가 도착하거나 조금 뒤에 다시 읽어 상자를 바꿔 준다
+  const lates = [];
+  function waitLate(p) { lates.push(p); if (lates.length > 3) lates.shift(); (async () => { for (const ms of [15e3, 45e3]) { await sleep(ms); if (!on || !lates.includes(p)) return; await tryLate(p); } })().catch(() => {}); }
+  async function tryLate(p) {
+    if (!on || p.lateBusy || !lates.includes(p)) return; p.lateBusy = true;
+    try {
+      const r = await tail.read(p.key, p.at, p.needle, p.outAt); if (!on || !(r?.input > 0) || !lates.includes(p)) return;
+      lates.splice(lates.indexOf(p), 1); const i = recs.findIndex((x) => x.id === p.id); if (i >= 0) recs.splice(i, 1);
+      p.gen = (p.gen ?? 0) + 1; await accept(p, r, p.gen, i);
+    } catch (e) { log("늦은 숫자 채우기 실패", e?.message ?? e); } finally { p.lateBusy = false; }
+  }
+  const onNews = () => { for (const p of [...lates]) setTimeout(() => tryLate(p), 50); };
   // 2.5.6 유미 쪽에서 켜거나 업데이트해야 하는 것은 상자를 펼치지 않아도 알게 한 번만(까닭마다 평생 한 번) 알린다
   async function hintOnce(rec) {
     const k = rec?.why === UNREAD_WHY.pmOff ? "off" : rec?.why === UNREAD_WHY.pmOld ? "old" : ""; if (!k) return;
@@ -239,12 +261,12 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     try { tail.setFit?.((await api.pluginStorage.getItem(FIT_KEY)) !== "off"); } catch { /* 켜진 채로 */ }
     try { show = (await api.pluginStorage.getItem(BOX_KEY)) !== "off"; } catch { /* 보이는 채로 */ }
     await fx.load();
-    tail.setOnSent(sent);
+    tail.setOnSent(sent); (globalThis.__duskUsageNews ??= new Set()).add(onNews);
     onOutput.duskTag = onDisplay.duskTag = "cacheview";
     await api.addRisuScriptHandler("output", onOutput); await api.addRisuScriptHandler("display", onDisplay);   // 코어의 로어북·주사위보다 늦게 달려 그 아래에 붙는다
   }
   async function stop() {
-    on = false; clearTimeout(timer); if (docWired?.d) { try { await docWired.d.removeEventListener("click", docWired.id); } catch { /* 이미 없음 */ } } docWired = null; for (const t of waits) clearTimeout(t); waits.clear(); tail.setOnSent(null); pending = null; clearTimeout(saving); await saveNow?.();   // 12-13 미뤄 둔 기록을 먼저 저장(다음 표시가 옛 목록을 읽지 않게)
+    on = false; lates.length = 0; globalThis.__duskUsageNews?.delete(onNews); clearTimeout(timer); if (docWired?.d) { try { await docWired.d.removeEventListener("click", docWired.id); } catch { /* 이미 없음 */ } } docWired = null; for (const t of waits) clearTimeout(t); waits.clear(); tail.setOnSent(null); pending = null; clearTimeout(saving); await saveNow?.();   // 12-13 미뤄 둔 기록을 먼저 저장(다음 표시가 옛 목록을 읽지 않게)
     for (const [k, f] of [["output", onOutput], ["display", onDisplay]]) { try { await api.removeRisuScriptHandler?.(k, f); } catch { /* 이미 없음 */ } }
   }
   // 12-10 신고 진단: '여전히 캐시가 안 된다'는 신고에 깨진 자리가 없어 원인을 못 찾았다 → 최근 캐시 기록의 구조만(대화·프롬프트 글은 빼고) 본체 신고 진단에 싣는다

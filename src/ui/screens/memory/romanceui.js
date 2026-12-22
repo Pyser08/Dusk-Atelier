@@ -123,7 +123,7 @@ export const ROMANCEUI_CSS = `
 .rb-rc-cells i.me{background:linear-gradient(90deg,#ff9ac9,#ff6b9d)}
 .rb-rc-cells i.both{box-shadow:inset 0 -4px 0 #7fb8ff}
 .rb-rc-cells i.now{outline:2px solid var(--rb-text);outline-offset:1px}
-.rb-rc-nums{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:5px;font-size:10.5px;color:var(--rb-mute);text-align:center}
+.rb-rc-nums{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:5px;font-size:11px;color:var(--rb-mute);text-align:center}
 .rb-rc-nums span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rb-rc-nums em{font-style:normal}
 .rb-rc-nums .cur{color:var(--rb-text);font-weight:700}
@@ -140,16 +140,16 @@ export const ROMANCEUI_CSS = `
 .rb-rc-mod .tr i.adj{background:var(--rb-acc);box-shadow:0 0 8px var(--rb-acc)}
 .rb-rc-mod .tr s{position:absolute;top:0;height:6px;background:var(--rb-acc-soft);border-radius:4px}
 .rb-rc-mod em{font-style:normal;font-size:11.5px;color:var(--rb-sub);line-height:1.35}
-.rb-rc-mod em span{display:block;font-size:10.5px;color:var(--rb-mute)}
+.rb-rc-mod em span{display:block;font-size:11px;color:var(--rb-mute)}
 .rb-rc-vs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:6px}
 .rb-rc-vs>div{position:relative;padding:12px 14px;border-radius:10px;border:1px solid var(--rb-line);background:var(--rb-surf2,transparent)}
-.rb-rc-vs small{display:block;font-size:10.5px;color:var(--rb-mute)}
+.rb-rc-vs small{display:block;font-size:11px;color:var(--rb-mute)}
 .rb-rc-vs .real{border-color:color-mix(in srgb,#7fb8ff 50%,var(--rb-line))}
 .rb-rc-pairbox{margin-top:8px}
-.rb-rc-type{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--rb-surf2,transparent);border:1px solid var(--rb-line);color:var(--rb-sub)}
+.rb-rc-type{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--rb-surf2,transparent);border:1px solid var(--rb-line);color:var(--rb-sub)}
 .rb-rc-pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:stretch;margin-top:6px}
 .rb-rc-pair>div{padding:10px 12px;border-radius:10px;background:var(--rb-surf2,transparent);border:1px solid var(--rb-line);font-size:13px;min-width:0}
-.rb-rc-pair small{display:block;font-size:10.5px;color:var(--rb-mute)}
+.rb-rc-pair small{display:block;font-size:11px;color:var(--rb-mute)}
 .rb-rc-pair>i{align-self:center;font-style:normal;color:var(--rb-mute)}
 .rb-rc-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:12px 0 4px}
 .rb-rc-steps span{position:relative;text-align:center;font-size:11.5px;padding:18px 2px 0;color:var(--rb-mute)}
@@ -172,13 +172,13 @@ export const ROMANCEUI_CSS = `
 .rb-rc-tl small{color:var(--rb-mute);font-size:11px;margin-left:6px}
 .rb-rc-tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
 .rb-rc-tag{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:10px;font-size:12.5px;background:var(--rb-surf2,transparent);border:1px solid var(--rb-line)}
-.rb-rc-tag small{color:var(--rb-mute);font-size:10.5px}
+.rb-rc-tag small{color:var(--rb-mute);font-size:11px}
 .rb-rc-world{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px;padding:12px 14px;border-radius:10px;border:1px dashed var(--rb-line2)}
 .rb-rc-world .t{flex:1;min-width:200px;font-size:13px}
 .rb-rc-world small{display:block;color:var(--rb-mute);font-size:11.5px}
 .rb-rc-pct{font-size:22px;font-weight:800}
 .rb-rc-pct small{font-size:11px;color:var(--rb-mute);font-weight:400}
-.rb-rc-x{flex:none;border:0;background:none;color:var(--rb-mute);cursor:pointer;font-size:12px;padding:0 4px;min-width:24px;min-height:24px}
+.rb-rc-x{flex:none;border:0;background:none;color:var(--rb-mute);cursor:pointer;font-size:13px;padding:0 4px;min-width:32px;min-height:32px}
 .rb-rc-x::before{content:"✕"}
 @media (hover:hover){.rb-rc-x:hover{color:var(--rb-danger)}}
 .rb-rc-vs .rb-rc-x{position:absolute;top:6px;right:6px}

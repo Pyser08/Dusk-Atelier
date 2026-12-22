@@ -2,7 +2,7 @@
 // 관계 탭은 상대를 고르면 그 둘 사이의 관계 진도·감정·호칭과 말투·둘만의 추억·기대 차이·오해를 카드로 모아 보여 주고 고치게 한다.
 // 기존 위키 블록(기본 성격·수치·항목 묶음·위키 패널)은 '상세 정보', 문서 관리·이야기 기록은 '기록' 탭으로 옮긴다(기능은 그대로).
 import { h, replace } from "../../dom.js";
-import { userLabel } from "./username.js";
+import { userLabel, userText } from "./username.js";
 import { userNsfwDoc, setUserNsfwNames } from "../../../engine/usernsfw.js";
 import { userKeySet } from "../../../engine/memoryuser.js";
 import { btn, modal, confirmDialog } from "../../kit.js";
@@ -647,9 +647,9 @@ export function personTabs(env, parts) {
       colorName: pc?.name || (pc ? pc.c : "임시 색"), colorBy: pc ? (pc.by === "user" ? "직접 고름" : `AI가 정함${pc.why ? ` · ${pc.why}` : ""}`) : "인물이 처음 기록될 때 AI가 정해요",
       pickColor: local ? () => heroActs.pickColor() : null, pickPortrait: ch && local ? () => heroActs.pick() : null, srcLabel,
       portrait: ch ? () => charPortrait(ctx.api, ch, picNames, chosen) : null,
-      lovers: lv, call: vu?.talk?.ab?.call ?? "", tone: vu?.talk?.ab?.tone ? TONE[vu.talk.ab.tone] ?? "" : "", gender: g === "f" ? "여" : g === "m" ? "남" : "",
+      lovers: lv, call: userText(vu?.talk?.ab?.call ?? ""), tone: vu?.talk?.ab?.tone ? TONE[vu.talk.ab.tone] ?? "" : "", gender: g === "f" ? "여" : g === "m" ? "남" : "",
       attrs: attrs.slice(0, 2).map((a) => a.v), rel: people.length, recs: (person.records ?? []).length, diary: diaryN, gap: gap || 0,
-      kpi: metrics.slice(0, 4).map((x) => ({ label: x.label, value: x.value, min: x.min ?? 0, max: x.max ?? 100, stage: x.stage ?? "", targets: (x.targets ?? []).map(shown), slot: x.slot ?? "" })),
+      kpi: metrics.slice(0, 4).map((x) => ({ label: userText(x.label), value: x.value, min: x.min ?? 0, max: x.max ?? 100, stage: x.stage ?? "", targets: (x.targets ?? []).map(shown), slot: x.slot ?? "" })),
       gauges: metrics.length < 4 && parts.gauges ? () => Promise.resolve(parts.gauges()).then((gs) => (gs ?? []).slice(0, 4 - metrics.length).map((g2) => ({ label: g2.name, value: g2.v, min: g2.min, max: g2.max }))) : null,
       acts: acts.filter((a) => a !== editAct), edit: editAct ? /끄기/.test(editAct.label) : false, setEdit: editAct ? editAct.run : null,
       tab: t, tabs: TABS.filter(([k]) => k !== "sum").map(([k]) => { const [, nm, sub0] = TAB_SUB[k] ?? ["", k, ""]; return { id: k, label: nm, sub: sub0 }; }),

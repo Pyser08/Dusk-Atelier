@@ -27,6 +27,7 @@ import { createGuard, guardSend, guardSent, guardToJSON, guardFromJSON } from ".
 import { restoreRoles } from "./rolecells.js";   // 신고 #174
 import { isGem3 } from "../engine/gempdf.js";
 import { pickUsage } from "../engine/providerusage.js";
+import { createPmStats } from "./pmstats.js";
 import { probeKeys, probeLogs } from "../engine/reqprobe.js";
 import { createGemPdf } from "./gempdf.js";
 const WAIT = 1500, FRESH = 3 * 60e3, SLACK = 1000;
@@ -164,6 +165,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     // 모델을 모르니 캐시 맞춤 판정은 그대로 두고 상자의 기다림·이유에만 쓴다. 기록이 실제로 읽히는 채팅(readSig)은 플러그인으로 치지 않는다
     if (gm) { const x = gm.plugin && !gm.model; if (x && !st.nameless) st.readSig = null; st.nameless = x; }
     if (!gm?.model) return;
+    st.msgRaw = gm.raw;
     if (gm.plugin) st.viaPlugin = true;
     else if (st.viaPlugin) { st.viaPlugin = false; st.logModel = null; st.native = st.router = null; st.fromMsg = true; }   // 12-13 신고 #179: 플러그인 모델을 쓰다 리스 기본 모델로 바꿔도 표시가 안 풀렸다
     if (st.gemini !== null && !st.viaPlugin && !st.fromMsg) return;   // 리스 직결은 요청 기록 판정이 우선
@@ -330,7 +332,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       sendOut = afStep(st, sendOut, on && autoFit, afCold, key); { const d = dropDupDusk(sendOut); if (d.dropped) { sendOut = d.messages; if (st.appendInfo) st.appendInfo.dup = d.dropped; log(`같은 Dusk 블럭 ${d.dropped}개가 두 번 들어 있어 뒤의 것을 뺐어요`); } }   // 12-18 신고 #257   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
       st.moved = !!on; recordSent(sendOut, st.sentMap); st.probeKeys = probeKeys(sendOut); st.probed = null; st.probeSkip = null; if (st.guard) { guardSent(sendOut, chat, st.guard); st.guardChat = chat; st.savedGuard = null; } if (st.revive) holdSent(sendOut, chat, st.revive.held); persist(st, key);
       pdfReset(pdf); await pdfUnseen(st, key); const why = await pdfDecide(st, pdf, chat); if (why === "") sendOut = await withPdf(st, sendOut); else if (why) pdfSkip(st, why);   // 보낸 글 기록(keepSent)은 PDF로 바꾸기 전 글로
-      try { onSent?.({ key, sentAt: st.sentAt, prevAt: st.prevSentAt || st.savedSent || 0, n: st.n, dropped, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, append: on ? st.appendInfo : null, ...(st.pdfAt === st.sentAt && st.needle ? { needle: st.needle } : {}) }); } catch { /* 표시만 실패 */ }   // 12-06 PDF 턴은 기억 블록이 PDF 안에 들어가 표식으로 못 찾는다 → 글로 남는 내 마지막 말로 찾는다
+      stats.mark(st.sentAt); try { onSent?.({ key, sentAt: st.sentAt, prevAt: st.prevSentAt || st.savedSent || 0, n: st.n, dropped, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, append: on ? st.appendInfo : null, ...(st.pdfAt === st.sentAt && st.needle ? { needle: st.needle } : {}) }); } catch { /* 표시만 실패 */ }   // 12-06 PDF 턴은 기억 블록이 PDF 안에 들어가 표식으로 못 찾는다 → 글로 남는 내 마지막 말로 찾는다
       return sendOut;
     } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); failed(e); return messages; }
   }
@@ -349,7 +351,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       const on = fitNow(st); let sendOut = on ? fitted() : fit && st.everMoved ? addLayout(messages) : messages; if (on) st.everMoved = true;
       sendOut = afStep(st, sendOut, on && autoFit, afCold, key); { const d = dropDupDusk(sendOut); if (d.dropped) { sendOut = d.messages; if (st.appendInfo) st.appendInfo.dup = d.dropped; log(`같은 Dusk 블럭 ${d.dropped}개가 두 번 들어 있어 뒤의 것을 뺐어요`); } }   // 12-18 신고 #257   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
       st.moved = !!on; recordSent(sendOut, st.sentMap); st.probeKeys = probeKeys(sendOut); st.probed = null; st.probeSkip = null; if (st.guard) { guardSent(sendOut, chat, st.guard); st.guardChat = chat; st.savedGuard = null; } if (st.revive) holdSent(sendOut, chat, st.revive.held); persist(st, key);
-      st.prevSentAt = st.lastAt || 0; st.sentAt = st.lastAt = now(); st.needle = needle; st.n = (st.n ?? 0) + 1; onSent?.({ key, sentAt: st.lastAt, prevAt: st.prevSentAt || st.savedSent || 0, n: st.n, dropped: 0, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, needle, append: on ? st.appendInfo : null });
+      st.prevSentAt = st.lastAt || 0; st.sentAt = st.lastAt = now(); st.needle = needle; st.n = (st.n ?? 0) + 1; stats.mark(st.sentAt); onSent?.({ key, sentAt: st.lastAt, prevAt: st.prevSentAt || st.savedSent || 0, n: st.n, dropped: 0, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, needle, append: on ? st.appendInfo : null });
       pdfReset(pdf); if (!pdf) return sendOut;
       return pdfUnseen(st, key).then(() => pdfDecide(st, pdf, chat)).then((why) => { if (why === "") return withPdf(st, sendOut); pdfSkip(st, why); return sendOut; }).catch(() => sendOut);   // PDF 토글이 켜졌을 때만 Promise(부르는 쪽 runFit은 await)
     } catch (e) { log("캐시 표시 건너뜀", e?.message ?? e); failed(e); return messages; }
@@ -357,9 +359,19 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   // 응답이 끝난 뒤 그 턴의 실제 토큰을 읽는다(표시용, 요청과 무관). 아직 기록에 없으면 null
   // 12-14 프로바이더가 직접 알려 준 값(표시용 — 효과 판정·경로 판정에는 쓰지 않는다. 12-19 #293 이어붙이기 멈춤 판정만 예외). 리스 직결로 아는 채팅에서는 보조 호출 값일 수 있어 쓰지 않는다
   function fromHook(st, sentAt, doneAt = 0) {
-    if (!st || (!st.viaPlugin && !st.nameless && st.model)) return null;
+    if (!plug(st, sentAt)) return null;
     const u = pickUsage(sentAt, st.lastAt > sentAt ? st.lastAt : Infinity, { near: 120e3, doneAt }); if (!u) return null;   // 2.5.6 near: 다른 플러그인·트리거가 요청 직전에 오래 걸리면 15초를 넘겨 시작한다
     return { at: u.startedAt, model: u.model, gemini: isGeminiName(u.model), input: u.input, cached: u.cached, cacheWrite: u.write ?? 0, out: u.out, think: null, hook: true, ...(u.cost != null ? { cost: u.cost } : {}), ...(u.tier ? { tier: u.tier } : {}), info: { host: "", provider: u.sender, model: u.model, status: 200, out: u.out, hasCacheField: true, seen: 1, keys: [], tier: u.tier ?? "" } };
+  }
+  // 12-22 프로바이더로 보낸 턴인가. 앞 답에 적힌 모델로만 알면 첫 턴·리스 모델에서 막 바꾼 턴은 놓친다 → 이번 답에 적힌 모델(learn)도 본다
+  const plug = (st, sentAt) => !!st && !!(st.viaPlugin || st.nameless || !st.model || st.answerAt === sentAt);
+  function learn(key, sentAt, gm) { const st = chats.get(key); if (!st || st.sentAt !== sentAt || !gm) return; st.msgRaw = gm.raw; if (gm.plugin) st.answerAt = sentAt; }
+  // 12-22 훅이 꺼진 유미: 유미가 스스로 저장하는 사용량 통계의 앞뒤 차이로 읽는다(engine/pmstats.js). 훅·요청 기록에서 못 읽었을 때만
+  const stats = createPmStats(api, { now, log });
+  async function fromStats(key, sentAt, doneAt) {
+    const st = chats.get(key); if (!doneAt || !plug(st, sentAt)) return null;
+    const u = await stats.take(sentAt, doneAt, st.msgRaw ?? ""); if (!u) return null;
+    return { at: u.startedAt, model: u.model, gemini: isGeminiName(u.model), input: u.input, cached: u.cached, cacheWrite: u.write, out: u.out, think: null, hook: true, from: "stats", ...(u.cost != null ? { cost: u.cost } : {}), info: { host: "", provider: "provider-manager", model: u.model, status: 200, out: u.out, hasCacheField: u.hasCache, seen: 1, keys: [], tier: "" } };
   }
   // 12-22 프로바이더 끝단 확인: 이번 요청이 실제로 나간 본문을 기록에서 찾아 기억이 남아 있는지 센다(engine/reqprobe). 못 가려내면 null
   function noteProbe(st, sentAt, logs) {
@@ -377,7 +389,8 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     if (!st.probed?.r) { try { const logs = await api.getFetchLogs(); if (logs !== null) noteProbe(st, sentAt, withDuskSent(logs)); } catch { return null; } }
     return st.probed?.at === sentAt ? st.probed.r : null;
   }
-  async function read(key, sentAt, needle = "", doneAt = 0) {
+  async function read(key, sentAt, needle = "", doneAt = 0) { return (await readOne(key, sentAt, needle, doneAt)) ?? (await fromStats(key, sentAt, doneAt)); }
+  async function readOne(key, sentAt, needle, doneAt) {
     const told = fromHook(chats.get(key), sentAt, doneAt); if (told) { const s0 = chats.get(key); if (s0.lastAt === sentAt) stuckLearn(s0, key, sentAt, told); return told; }   // 신고 #293: 플러그인 경로는 이 값만 안다(본 답변 값만 오니 멈춤 판정엔 쓴다)
     if (allowed === null) await ask();   // 12-06 첫 턴: 권한 확인이 아직 안 끝났으면 기다린다(예전엔 바로 null → 1턴 상자 없음)
     const st = chats.get(key); if (!allowed || !st) return null;
@@ -472,6 +485,6 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     for (const x of [...sTimers.values()]) { clearTimeout(x.t); x.run(); }
     clearTimeout(saving); clearTimeout(fixedTimer); await Promise.all([saveVol?.(), saveFixed?.(), sChain]);
   }
-  const retire = () => { closed = true; for (const x of sTimers.values()) clearTimeout(x.t); sTimers.clear(); clearTimeout(saving); clearTimeout(fixedTimer); chats.clear(); };
-  return { noteStages, flush, retire, handOver, takeOver, setFit(v) { fit = v !== false; }, fitOn: () => fit, viaPlugin: (key) => { const st = chats.get(key); return !!(st?.viaPlugin || (st?.nameless && !st.readSig)); }, geminiFor(key, chat) { const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); fromMsg(st, chat); return (st.gemini === true || (st.viaPlugin && isGeminiName(st.logModel))) && !fellBack(st); }, pdfOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && st.pdfInfo?.used ? st.pdfInfo : null; }, pdfOffOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && !st.pdfInfo?.used && st.pdfInfo?.off ? String(st.pdfInfo.off) : ""; }, ready, apply, track, read, probe, setOnSent(f) { onSent = f; }, denied: () => allowed === false };
+  const retire = () => { closed = true; stats.stop(); for (const x of sTimers.values()) clearTimeout(x.t); sTimers.clear(); clearTimeout(saving); clearTimeout(fixedTimer); chats.clear(); };
+  return { noteStages, flush, retire, handOver, takeOver, setFit(v) { fit = v !== false; }, fitOn: () => fit, viaPlugin: (key) => { const st = chats.get(key); return !!(st?.viaPlugin || (st?.nameless && !st.readSig) || (st?.answerAt && st.answerAt === st.sentAt)); }, learn, geminiFor(key, chat) { const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); fromMsg(st, chat); return (st.gemini === true || (st.viaPlugin && isGeminiName(st.logModel))) && !fellBack(st); }, pdfOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && st.pdfInfo?.used ? st.pdfInfo : null; }, pdfOffOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && !st.pdfInfo?.used && st.pdfInfo?.off ? String(st.pdfInfo.off) : ""; }, ready, apply, track, read, probe, setOnSent(f) { onSent = f; }, denied: () => allowed === false };
 }

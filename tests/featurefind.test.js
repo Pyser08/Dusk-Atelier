@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FEATURES, findFeatures } from "../src/engine/featurefind.js";
+import { FEATURES, findByWords, findFeatures, resolveFeature, wordHit } from "../src/engine/featurefind.js";
+import { DEFS } from "../src/ui2/settings/defs.js";
 import { TABS, SUBNAMES } from "../src/ui/tabs.js";
 
 test("‘생리’로 찾으면 월경·임신 기록과 그 위치가 나온다", () => {
@@ -77,4 +78,18 @@ test("인간다움: ‘묘사 지침’·‘캘린더’로 찾는다", () => {
   assert.ok(findFeatures("BL").some((f) => /연애 범위/.test(f.t)));
   assert.ok(findFeatures("영어").some((f) => /기록은 한국어로/.test(f.t)));
   assert.ok(findFeatures("제미나이 4 캐시").some((f) => /이어붙이기/.test(f.t)));
+});
+
+test("찾기 판(2.5.7): 화면 글과 다른 말로 쳐도 지금 있는 자리로 잇는다", () => {
+  const sets = DEFS.map((d) => ({ id: d.id, title: d.title, sub: d.sub ?? "" })), at = (q) => findByWords(q, sets);
+  assert.ok(at("생리").some((r) => r.jump === "pot")); assert.ok(at("백필").some((r) => r.jump === "tools" && r.f.t === "지난 대화 분석"));
+  assert.ok(at("취함").some((r) => sets.find((s) => s.id === r.set)?.title === "상태이상")); assert.ok(at("이성애").some((r) => /^dev\.romance/.test(r.set ?? "")));
+  assert.ok(at("느려").some((r) => r.f.sub === "sizemeter")); assert.ok(at("어둡게").some((r) => r.f.tab === "settings" && r.f.sub === "theme")); assert.ok(at("토큰 아끼기").length);
+  assert.deepEqual(at("가"), []); assert.deepEqual(at("장기설정화면"), []); assert.deepEqual(findByWords("생리", sets, { has: () => false }), []);
+});
+test("찾기 판: 옛 설정 항목은 모두 새 설정 칸이나 기억 탭 안쪽으로 이어진다", () => {
+  const sets = DEFS.map((d) => ({ id: d.id, title: d.title, sub: d.sub ?? "" }));
+  for (const f of FEATURES.filter((x) => x.mem && x.mem.homeSub)) { const r = resolveFeature(f, sets); assert.ok(r.set || r.jump, f.t); }
+  assert.ok(FEATURES.filter((f) => resolveFeature(f, sets).set).length >= 30);
+  assert.ok(wordHit("옛 대화 자르기", "대화 옛")); assert.ok(!wordHit("옛 대화", "옛 기억"));
 });

@@ -48,10 +48,12 @@ export function rowActions(env, opt) {
     store(env, (f) => { const arr = opt.get(f) ?? [], j = findSame(arr, x, i); if (j < 0) return; remember(f); opt.set(f, editAt(arr, j, v)); });
   };
   const del = async (x, i) => {
-    if (!(await confirmDialog(env.ctx.win, { title: "이 항목을 지울까요?", body: "기록기가 같은 내용을 바로 다시 적지 않게 막아요. ↶ 되돌리기로 살릴 수 있어요.", ok: "지우기", danger: true }))) return;
-    store(env, (f) => { const arr = opt.get(f) ?? [], j = findSame(arr, x, i); if (j < 0) return;
-      const key = ignoreKeyOf({ ...(opt.base ?? {}), ...x, kind: opt.kind }); remember(f, key);
+    if (!(await confirmDialog(env.ctx.win, { title: "이 항목을 지울까요?", body: "지운 뒤에도 바로 되돌릴 수 있어요.", ok: "지우기", danger: true }))) return;
+    let gone = null;
+    await store(env, (f) => { const arr = opt.get(f) ?? [], j = findSame(arr, x, i); if (j < 0) return;
+      const key = ignoreKeyOf({ ...(opt.base ?? {}), ...x, kind: opt.kind }); remember(f, key); gone = undo[opt.id];
       opt.set(f, removeAt(arr, j)); addIgnore(f, key, { turn: turnOf(f), ttl: opt.ttl ?? 0 }); });
+    if (gone) env.ctx.toast?.("지웠어요", { action: { label: "되돌리기", run: () => (undo[opt.id] === gone ? back() : env.ctx.toast?.("그 뒤에 다른 것을 고쳐서 여기서는 되돌리지 못해요.", { error: true })) } });
   };
   const add = async () => {
     const v = await editForm(env.ctx.win, `${opt.title} 추가`, opt.fields); if (!v) return;

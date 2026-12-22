@@ -1,6 +1,6 @@
 // v1.7.0 2단계: 화면이 쓰는 '기억 · 리수폿' 스위치 묶음. 저장은 인덱스(store.updateIndex)에, 흐름 반영은 flow.apply()로.
 // 화면은 지금 열린 채팅을 기본으로 쓴다(currentChat). 다른 봇은 chaId를 직접 넘기면 된다.
-import { readChar } from "./apiread.js";
+import { readChar, readCharNow } from "./apiread.js";
 import { cacheGen } from "./dbcache.js";
 import { comboOf, memoryState, potCharOn, potState, scopeKeyOf, setMemoryForBot, setMemoryForChat, setMemoryGlobal, setPotChar, setPotForBot, setPotGlobal } from "../engine/memoryswitch.js";
 import { chatKeyOf, legacyChatKeyOf } from "../engine/chatkey.js";
@@ -26,7 +26,8 @@ export async function currentChat(api) {
 }
 async function readCur(api, ci, ti) {
   try {
-    const c = await api.getCharacterFromIndex(ci);
+    let c = await readCharNow(api, ci);   // #320-19: 이름표만 필요하다 — 같은 순간의 다른 읽기와 나눈다
+    if (c && !c.chats?.[ti]) c = await api.getCharacterFromIndex(ci);   // 그 사이 새로 만든 채팅이면 바로 다시
     if (!c?.chaId) return null;
     const chat = c.chats?.[ti];
     const out = { ci, ti, chaId: String(c.chaId), botName: c.name ?? "", chatId: chatKeyOf(chat, ti), chatName: chat?.name ?? "" };

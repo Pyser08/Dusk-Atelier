@@ -51,6 +51,7 @@ import { loadLiveUserNames } from "./liveusernames.js";
 import { withoutPast } from "../engine/pastpersona.js";
 import { memoryState, potState } from "../engine/memoryswitch.js";
 import { chatKeyOf, legacyChatKeyOf, SCOPE_FIELD } from "../engine/chatkey.js";
+import { readCharNow } from "./apiread.js";
 import { ChatScopeManager } from "../engine/pot/chat-scope.js";
 
 const MAX_FAILS = 5;
@@ -116,7 +117,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
   // 분석 대상 한 묶음의 공통 자료(채팅·앵커·설정). 모델 호출 없음.
   // shared: 일괄 분석이 한 번만 읽어 둔 {character, chat}. 묶음마다 캐릭터·채팅을 통째로 다시 복사하면 큰 봇에서 메모리가 폭증한다(아이폰 OOM).
   async function gather(charIndex, chatIndex, group, shared = null) {
-    const character = shared?.character ?? await api.getCharacterFromIndex(charIndex), chat = shared?.chat ?? await api.getChatFromIndex(charIndex, chatIndex);
+    const character = shared?.character ?? await readCharNow(api, charIndex), chat = shared?.chat ?? await api.getChatFromIndex(charIndex, chatIndex);
     if (!character || !chat) throw new Error("캐릭터 또는 채팅을 찾지 못했어요.");
     await splitCopy(character, chat, charIndex, chatIndex);
     const chaId = String(character.chaId ?? charIndex), chatId = chatKeyOf(chat, chatIndex);
@@ -332,7 +333,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
   async function fillGaps(ci, ti, i) {
     const chat = await api.getChatFromIndex(ci, ti), messages = chat?.message ?? []; if (!messages.length) return;
     const ais = aiIndexes(messages).filter((k) => k < i).slice(-GAP_LOOK); if (!ais.length) return;
-    const folder = await (store.peekFolder ?? store.getFolder)(String((await api.getCharacterFromIndex(ci))?.chaId ?? ci), chatKeyOf(chat, ti)).catch(() => null);   // 12-21 가볍게: planBackfill이 따로 복사하므로 읽기 전용으로
+    const folder = await (store.peekFolder ?? store.getFolder)(String((await readCharNow(api, ci))?.chaId ?? ci), chatKeyOf(chat, ti)).catch(() => null);   // 12-21 가볍게: planBackfill이 따로 복사하므로 읽기 전용으로
     if (!folder) return;
     const todo = planBackfill(messages, { from: ais[0], to: i - 1, size: 1 }, folder).groups.flat().filter((k) => !stoppedH.has(messageIdentity(messages[k]))).slice(-GAP_MAX);
     for (const k of todo) { const r = await aiTask("장기기억 자동 기록(놓친 턴)", () => analyzeAt(ci, ti, [k], { keepAhead: true })); log(`놓친 턴 기록: ${k}번 → ${typeof r === "string" ? r : "ok"}`); if (typeof r === "string") break; }
@@ -426,7 +427,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
   }
   async function backfillRun(charIndex, chatIndex, range, { signal, onProgress, redo = false, control = null } = {}) {
     // 캐릭터·채팅·폴더는 처음에 한 번만 읽는다(묶음마다 읽으면 수백 번 통째 복사 → 모바일 메모리 부족).
-    const chat = await api.getChatFromIndex(charIndex, chatIndex), character = await api.getCharacterFromIndex(charIndex);
+    const chat = await api.getChatFromIndex(charIndex, chatIndex), character = await readCharNow(api, charIndex);   // 이어지는 분석 내내 붙잡으므로 다른 채팅의 글은 뺀 사본(#320-19)
     const folder = await store.getFolder(String(character.chaId), chatKeyOf(chat, chatIndex));
     const s0 = (await store.getIndex()).settings ?? {};
     const { groups } = planBackfill(chat.message ?? [], { ...range, all: redo, size: s0.backfillBatch }, folder);

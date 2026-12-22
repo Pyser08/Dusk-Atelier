@@ -23,12 +23,12 @@ export function togglePin(list, id) {
   const have = Array.isArray(list) ? list : [];
   return have.includes(id) ? have.filter((x) => x !== id) : [...have, id].slice(-8);
 }
-var ago = (t, now = Date.now()) => {
+export var ago = (t, now = Date.now()) => {
   const m = Math.round((now - t) / 6e4);
   return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.round(m / 60)}시간 전` : `${Math.round(m / 1440)}일 전`;
 };
 
-async function readStatus(ctx) {
+export async function readStatus(ctx) {
   const st = {};
   const lk = simpleTheme(ctx.prefs.ui?.theme);
   st.look = { line: `${{ light: '라이트', dark: '다크' }[lk.mode] ?? 'RisuAI 밝기 따라'} · ${POINTS.find((x) => x[2] === lk.point)?.[1] ?? '직접 고른 색'}`, dot: lk.point };
@@ -47,6 +47,11 @@ async function readStatus(ctx) {
   return st;
 }
 
+// 2.5.7 작업실 개요 새 UI(기억·관리와 같은 결). 보이는 순서는 하는 일 묶음 그대로(만들기 → 꾸미기 → 연결 → 손보기), 묶음에 없는 탭은 뒤에
+export function workOrder(tabs) {
+  const rank = new Map([...WORK_GROUPS.flatMap((g) => g.ids).filter((id) => id !== 'dev'), 'settings2'].map((id, i) => [id, i]));
+  return tabs.map((t, i) => [t, t.id === 'dev' ? 999 : rank.get(t.id) ?? 100 + i]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+}
 export function drawWork(ctx, listHost, tabs) {
   const byId = Object.fromEntries(tabs.map((t) => [t.id, t]));
   listHost.closest?.('.rb-hub')?.classList.add('rb-whub');

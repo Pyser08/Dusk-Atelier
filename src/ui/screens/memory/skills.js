@@ -112,9 +112,9 @@ export async function renderMemorySkills(ctx, host, { redraw, standalone = false
       h("div", { class: "rb-sk-bar" }, h("b", null, `내 스킬 ${lib.sets.length}개`), h("span", { class: "rb-spacer" }),
         openAi ? btn("AI로 만들기", { size: "sm", icon: "sparkle", onClick: openAi, id: "rb-sk-ai" }) : null,
         btn("가져오기", { size: "sm", kind: "primary", icon: "upload", onClick: imp, id: "rb-sk-import" }), headMore),
-      lib.sets.length ? h("ul", { class: "rb-sk-list" }, lib.sets.map(row)) : emptyState({ icon: "info", title: "아직 스킬 세트가 없어요", text: "ZIP/JSON을 가져오거나 AI로 만들거나 코코아전트에서 옮겨 올 수 있어요." }),
+      lib.sets.length ? h("ul", { class: "rb-sk-list" }, lib.sets.map(row)) : emptyState({ icon: "info", title: "아직 스킬 세트가 없어요", text: "스킬은 AI에게 주는 지침 글이에요. 받은 파일(ZIP·JSON)을 가져오거나 AI로 만들 수 있어요." }),
       cfg.on ? null : note("warn", "코코아 기능이 꺼져 있어서 지금은 아무것도 붙지 않아요."),
-      h("p", { class: "rb-muted rb-sk-hint" }, ctx.prefs.advanced ? "줄을 누르면 열어서 고쳐요. ··· 에 ZIP·JSON 내보내기, 삭제가 있어요. 칩으로 붙일 호출을 골라요." : "줄을 누르면 열어서 고쳐요. ··· 에 ZIP·JSON 내보내기, 삭제가 있어요. 켜면 정리 노트·기록하기에 붙어요.")));
+      h("p", { class: "rb-muted rb-sk-hint" }, ctx.prefs.advanced ? "줄을 누르면 열어서 고쳐요. ··· 에 ZIP·JSON 내보내기, 삭제가 있어요. 칩으로 붙일 호출을 골라요." : !lib.sets.length ? "가져온 스킬은 여기에 줄로 보이고, 스위치를 켜면 AI가 답을 쓸 때 그 지침을 따라요." : "줄을 누르면 열어서 고쳐요. ··· 에 내보내기·삭제가 있어요. 스위치를 켜면 AI가 답을 쓸 때 그 지침을 따라요.")));
   }
 
   function drawEditor(set) {

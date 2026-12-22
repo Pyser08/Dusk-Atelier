@@ -175,13 +175,15 @@ export function applyEdit(folder, catKey, id, values, now = Date.now()) {
   if (!changed.length) return { ok: true, changed };
   if (l.plist) { l.holder[l.k] = item.value; return { ok: true, changed }; }
   if (WIKI(catKey)) { const why = wikiInvalid(folder); return why ? { ok: false, why } : { ok: true, changed }; }   // 위키는 잠금·시각 없이(리수폿 규칙)
-  if (!l.single) { lockItem(catKey, item, changed); item.edited_ms = now; }
+  if (!l.single) { lockItem(catKey, item, changed); item.edited_ms = now; if (catKey === "people.records") item.user = true; }   // 신고 #320-6: 정리·망각은 user만 본다
   return { ok: true, changed };
 }
 export function toggleLock(folder, catKey, id) {
   const l = locate(folder, catKey, id); if (!l || l.single || l.plist) return false;
   const item = l.holder[l.k]; if (!isObj(item) || WIKI(catKey)) return false;   // 위키 문서는 잠그지 않는다(리수폿 고정은 인물 위키 화면의 고정 버튼)
-  if (isLocked(item)) { delete item.lock; return false; }
+  const rec = catKey === "people.records";
+  if (isLocked(item)) { delete item.lock; if (rec) { item.user = false; delete item.manual; } return false; }
+  if (rec) item.user = true;
   lockItem(catKey, item, fieldsOf(item, catKey).filter((f) => !f.ro).map((f) => f.path)); return true;
 }
 export function deleteRow(folder, catKey, id) {
@@ -205,7 +207,7 @@ export function addRow(folder, catKey, values, { key = "", person = "", now = Da
   item.id = rid("u"); item.edited_ms = now; lockItem(catKey, item, fields.map((f) => f.path));
   if (catKey === "people.records") {
     const pk = Object.keys(folder.people ?? {}).find((k) => folder.people[k]?.name === person); if (!pk) return { ok: false, why: "어느 인물의 기록인지 골라 주세요." };
-    item.at ??= folder.cursor?.at ?? 0; item.user ??= false; folder.people[pk].records = [...(folder.people[pk].records ?? []), item]; return { ok: true, id: `${pk}#${item.id}` };
+    item.at ??= folder.cursor?.at ?? 0; item.user = true; folder.people[pk].records = [...(folder.people[pk].records ?? []), item]; return { ok: true, id: `${pk}#${item.id}` };
   }
   if (TEMPLATES[catKey] && getPath(folder, catKey) == null) setPath(folder, catKey, TEMPLATES[catKey].shape === "list" ? [] : {});
   const v = getPath(folder, catKey), shape = shapeAt(folder, catKey);

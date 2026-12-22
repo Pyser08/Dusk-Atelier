@@ -20,7 +20,7 @@ const CSS = `
 .rb-ea-body{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:0;border-top:1px solid var(--rb-line,#ffffff14)}
 .rb-ea-body.solo{grid-template-columns:minmax(0,1fr)}
 .rb-ea-nav{border-right:1px solid var(--rb-line,#ffffff14);overflow:auto;padding:8px 8px 30px}
-.rb-ea-nav h6{margin:14px 10px 5px;font-size:10.5px;color:var(--rb-mute,#999);font-weight:800;letter-spacing:.04em}
+.rb-ea-nav h6{margin:14px 10px 5px;font-size:11px;color:var(--rb-mute,#999);font-weight:800;letter-spacing:.04em}
 .rb-ea-nav button{display:flex;width:100%;align-items:center;gap:8px;text-align:left;border:0;background:none;color:var(--rb-sub,#ccc);font:inherit;font-size:12.5px;padding:7px 10px;border-radius:10px;cursor:pointer;min-height:34px}
 .rb-ea-nav button:hover{background:#ffffff0a}
 .rb-ea-nav button.on{background:var(--rb-acc-soft,#8f7cff26);color:var(--rb-text,#fff);font-weight:700}
@@ -69,7 +69,7 @@ const CSS = `
 .rb-ea-sec h5{margin:0 0 8px;font-size:13px;display:flex;align-items:center;gap:6px}
 .rb-ea-sec h5 em{font-style:normal;font-size:11px;color:var(--rb-mute,#999);font-weight:400}
 .rb-ea-sec h5 .sp{flex:1}
-.rb-ea-sec h5 button{border:0;background:none;color:var(--rb-acc,#b3a6ff);font:inherit;font-size:11.5px;cursor:pointer}
+.rb-ea-sec h5 button{border:0;background:none;color:var(--rb-acc,#b3a6ff);font:inherit;font-size:12px;cursor:pointer;padding:7px 8px;margin:-7px -8px -7px 0;border-radius:999px}
 .rb-ea-gh{margin:16px 2px 8px;font-size:13.5px}
 .rb-ea-foot{display:flex;gap:8px;align-items:center;padding:10px 18px;border-top:1px solid var(--rb-line,#ffffff14);font-size:12px;color:var(--rb-mute,#999)}
 .rb-ea-foot .sp{flex:1}
@@ -80,7 +80,7 @@ const CSS = `
   .rb-ea-nav{display:none}
   .rb-ea-chips{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;border-top:1px solid var(--rb-line,#ffffff14)}
   .rb-ea-chips button{flex:none;border:1px solid var(--rb-line2,#ffffff26);background:none;color:var(--rb-sub,#ccc);font:inherit;font-size:12px;padding:5px 11px;border-radius:999px;min-height:32px}
-  .rb-ea-chips button.on{background:var(--rb-text,#fff);color:#111;font-weight:700}
+  .rb-ea-chips button.on{background:var(--rb-text,#fff);color:var(--rb-win,#111);font-weight:700}
   .rb-ea-main{padding:12px}
   .rb-ea-form{grid-template-columns:minmax(0,1fr)}
   .rb-ea-grid{grid-template-columns:minmax(0,1fr)}

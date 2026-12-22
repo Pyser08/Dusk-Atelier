@@ -51,7 +51,9 @@ export function createRelMapCanvas({ stage, canvas, ctrlsEl, legendEl, tipEl, wi
   let hotId = null, pathRes = null, curTS = {}, running = false, destroyed = false, lastTap = {};
 
   const PINK = "#ff4f9a";
-  let romance = false, ringLabel = "호감";
+  let romance = false, ringLabel = "호감", ringK = 0;
+  // 2.5.7: 눈금 글자(호감 80·60…)가 아래쪽 인물 이름과 겹치던 것 → 인물이 없는 방향을 골라 적는다(안 겹치면 그대로 둬 흔들리지 않게)
+  const RING_ANG = [0.5, 0.36, 0.64, 0.3, 0.7, 0.24, 0.76].map((x) => Math.PI * x + 0.05);
   // 11-23 페르소나(나·옛 페르소나)는 호박색, 다른 인물은 성별로 분홍·파랑(모르면 예전처럼 소속·호감 색)
   const PERSONA = ["#ffc24d", "#f08a24"], PERSONA_OLD = ["#ffd98a", "#e0a040"], FEMALE = "#ff6fae", MALE = "#4f8dff";
   const nodeColor = (n) => n.persona ? PERSONA_OLD[1] : !romance && n.g === "f" ? FEMALE : !romance && n.g === "m" ? MALE : (romance ? mix(TH.cool, PINK, n.aff / 100) : n.faction && facAng[n.faction] != null ? TH.pal[facAng[n.faction] % TH.pal.length] : mix(TH.cool, TH.warm, n.aff / 100));
@@ -157,7 +159,7 @@ export function createRelMapCanvas({ stage, canvas, ctrlsEl, legendEl, tipEl, wi
     ctx.save(); ctx.translate(s.x, s.y); ctx.scale(s.r * k, s.r * k); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1, 0, TAU); ctx.fill(); ctx.restore();
   }
   let rects = null, rectsAt = -1e9;
-  function edgeRects() { const now = performance.now(); if (!rects || now - rectsAt > 500) { rects = { sr: stage.getBoundingClientRect(), cr: ctrlsEl?.getBoundingClientRect(), lr: legendEl?.getBoundingClientRect() }; rectsAt = now; } return rects; }
+  function edgeRects() { const now = performance.now(); if (!rects || now - rectsAt > 500) { rects = { sr: stage.getBoundingClientRect(), cr: ctrlsEl?.getBoundingClientRect(), lr: legendEl && stage.contains(legendEl) ? legendEl.getBoundingClientRect() : undefined }; rectsAt = now; } return rects; }
   // 다음 프레임이 필요한가: "move" 움직이는 중 · "pulse" 은은한 깜빡임만(초당 약 15번) · "idle" 멈춤(1초에 한 번만 크기·테마 확인)
   function activity() {
     const now = performance.now(), off = (a, b, e = 0.05) => Math.abs(a - b) > e;
@@ -242,13 +244,16 @@ export function createRelMapCanvas({ stage, canvas, ctrlsEl, legendEl, tipEl, wi
         ctx.closePath(); ctx.fillStyle = rgba(facColor(fa), 0.08); ctx.fill();
       });
     }
+    const ringAt = (a, k) => { const r = RMIN + (100 - a) / 100 * (RMAX - RMIN), g = RING_ANG[k]; return proj({ x: r * Math.cos(g), y: 0, z: r * Math.sin(g) }, f, S, yaw, pitch); };
+    const hits = (k) => { let c = 0, pv = null; for (const a of [80, 60, 40, 20]) { const q = ringAt(a, k); if (pv && Math.abs(q.y - pv.y) < 13 && Math.abs(q.x - pv.x) < 54) c += 0.6; pv = q; for (const s of Object.values(screen)) if (s && Math.abs(q.x + 28 - s.x) < 62 && q.y - 3 > s.y - 16 && q.y - 15 < s.y + 34) c++; } return c; };
+    if (hits(ringK)) { let best = hits(ringK); for (let k = 0; k < RING_ANG.length && best; k++) { const c = hits(k); if (c < best) { best = c; ringK = k; } } }
     ctx.lineWidth = 1;
     for (const a of [80, 60, 40, 20]) {
       const r = RMIN + (100 - a) / 100 * (RMAX - RMIN);
       ctx.beginPath();
       for (let i = 0; i <= 72; i++) { const q = proj({ x: r * Math.cos(i / 72 * TAU), y: 0, z: r * Math.sin(i / 72 * TAU) }, f, S, yaw, pitch); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }
       ctx.strokeStyle = rgba(TH.text, 0.17); ctx.stroke();
-      const lp = proj({ x: r * Math.cos(Math.PI * 0.5 + 0.05), y: 0, z: r * Math.sin(Math.PI * 0.5 + 0.05) }, f, S, yaw, pitch);
+      const lp = ringAt(a, ringK);
       ctx.fillStyle = TH.mute; ctx.font = `12px ${FONT}`; ctx.textAlign = "left"; halo(ringLabel + " " + a, lp.x + 4, lp.y - 3);
     }
     if (factions.length) {

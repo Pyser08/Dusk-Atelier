@@ -1,4 +1,16 @@
 ## [2.5.0 준비] 브랜치 fix/report-294-313 (feat/ui-renewal 95879889에서 분기, 12-21) — 미배포·main 안 합침
+- **신고 #318·#319·#320 + 유미 통계 + 화면 전체 다듬기(12-22, v2.5.7에 같이, 미배포 — 배포는 사용자가 정함)**
+  - 화면 기준(사용자 12-22): "초보의 관점" → "사람들이 생각하기를 싫어한다" → "ios의 개발 철학처럼 하되 쉽게, 버튼을 진짜 줄이라는 말이 아니고" → "사용자 친화적으로". **버튼·기능은 빼지 않는다.**
+    - 꽉 찬 강조색 버튼은 한 화면에 하나, 나머지는 연한 색(ui-kit Button `tinted`, 옛 화면 `rb-btn soft`). 뒤로 가기는 ui-kit `BackLink` / kit.js `backHead` 하나로(왼쪽 위 ‘‹ 이름’, 44px).
+    - 화면 안에 큰 제목이 있으면 위 설명 줄을 비움(app.js OWN_HEAD, `ctx.headDesc`). 폰의 타일 목록은 한 묶음 줄(MemHome Tiles `@max-xl:`). 새 Tailwind 클래스는 미리보기에서 `node ui-kit/build-css.mjs`를 따로 돌려야 보임.
+    - 작업실 개요도 새 UI(`src/ui2/screens/work/WorkHub.jsx`, 값은 sectionhome.js renderWorkHub + workhome.js readStatus·workOrder). 옛 drawWork는 `__duskOldUI`에서만. 화면을 붙이는 코드는 workhome.js에 넣지 말 것(단위 시험이 jsx를 못 읽음).
+    - 찾기 판(crail.js): 화면 글과 다른 말도 찾음 — `engine/featurefind.js` FEATURES의 `k`(다른 말)·`findByWords`. 기능을 더하거나 옮기면 FEATURES도 고칠 것.
+    - 뒤로 가기 부품은 `src/ui/backhead.js`(kit.js에 넣지 말 것: kit.js의 이름이 늘면 안 바뀐 애드온까지 새 본체를 요구함). 애드온이 새 본체를 요구하는지는 빌드된 파일의 이름 목록을 v2.5.6 것과 견줘 확인함.
+    - 지운 뒤 되돌리기 알림(적어도 8초): 편집기 항목·판정 기록·봇별 페르소나 설명·위키 항목. 꺼진 ‘세계’는 누른 자리에서 켬.
+    - 장기 기억이 잇달아 두 번 그려질 때 첫 화면으로 튕기던 것 → index.js가 그릴 때 `startSub`을 정해 넘김.
+  - 유미: 훅이 꺼져 있어도 `pm_usage_stats`(모델별 하루 합계) 앞뒤 차이로 이번 답 토큰을 읽음(engine·data/pmstats.js). 같은 모델 요청이 끼면 모름. 유미 1.22.3·1.22.0 가짜 서버 7/7, 실기기·유료 API는 안 해 봄.
+  - #318·#319: 보낸 글 조각이 봇·모듈 표시 정규식에 걸려 ⚡ 상자가 안 닫힘 → `engine/hardtext.js`.
+  - #320(점검 보고문 25가지): 편집기 덮어쓰기(editguard), 분석 진행 단추(bfprogress), 고친 기록 표시(markedited), 창 겹침·떠 있는 버튼(fabdock 등), 훅마다 채팅 통째 읽기 묶기(hostreads·apiread·slimbot), ‘쓴 횟수’ 저장 미루기(memorystore3 touchFolder). 큰 채팅에서 빨라진 정도는 실기기에서 안 잼.
 - **보조 모델 PDF + ‘지난 대화 분석’ 버튼(12-22, v2.5.7·장기기억 1.6.6, 미배포)**: 포켓리스·리스바드의 모델 프리셋은 프로필에 'vision'이 없고 imageInput(‘이미지 입력’)이 꺼져 있으면 첨부를 말없이 버림(openai-compatible·nanogpt·deepinfra 등 기본 꺼짐, google·openrouter·vertex는 켜짐). 리스 소스 코드로 확인, 실기기·실제 API는 안 해 봄.
   - 버려짐(DUSK_NO_PDF)은 원래 글로 다시 보냈고 이제 까닭을 알림. 서비스가 거절(400 등, `pdfRefused`)하면 기록이 실패하던 것도 글로 한 번 더. `globalThis.__duskNoPdf(칸, "dropped"|"refused")`는 memory.js. 장기기억 PDF를 끄면 30분 기억을 지움.
   - 12-18 결정(‘PDF 없음’이라는 말만으로는 글로 안 보냄)은 그대로 둠.

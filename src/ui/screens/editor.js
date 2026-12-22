@@ -4,6 +4,7 @@ import { codeEditor } from '../codeedit.js';
 import { explainIssue, issueKey, splitIssues } from '../../engine/issuehelp.js';
 import { regexRun } from '../../engine/devcheck.js';
 import { newId, stableJson } from '../../engine/util.js';
+import { EditConflict, guardEdit, openOnce } from '../../engine/editguard.js';
 import { createStore } from '../../engine/store.js';
 import { copyText, h, replace } from '../dom.js';
 import { icon } from '../icons.js';
@@ -160,7 +161,8 @@ export function diffSummary(a, b, { infoLabels = MOD_INFO_LABELS, infoTitle = "�
   }
   return lines;
 }
-export async function openEditor(ctx, id) {
+export function openEditor(ctx, id) { return openOnce(`module:${id}`, undefined, () => openEditorNow(ctx, id)); }   // 신고 #320-1: 같은 모듈 편집기는 하나만
+async function openEditorNow(ctx, id) {
   // 목록에서 이미 읽어 둔 것을 쓴다 (저장할 때는 어차피 봇·모듈을 새로 읽어 확인한다)
   let data = await ctx.svc.load();
   let entry2 = data.entries.find((e) => e.module.id === id);
@@ -232,15 +234,13 @@ export async function openEditor(ctx, id) {
       ensureInfoStyle();
       return [wrap];
     },
-    async save(draft, original) {
-      // 백업은 저장과 함께 진행 (편집 전 상태는 이미 메모리에 있다)
-      const backup = createStore(ctx.api).addBackup({ kind: "module", target: original.id, name: original.name, snapshot: structuredClone(original), note: "편집 전" }).catch(() => null);
+    async save(draft, original, { force = false } = {}) {
       const patch = {};
       for (const k of /* @__PURE__ */ new Set([...Object.keys(original), ...Object.keys(draft)])) if (k !== "id" && stableJson(original[k] ?? null) !== stableJson(draft[k] ?? null)) patch[k] = draft[k];
-      await ctx.svc.run("update", original.id, patch);
+      let before = null;   // 백업은 저장 직전에 다시 읽은 상태로(다른 곳에서 바뀐 것까지 되돌릴 수 있게)
+      await ctx.svc.run("update", original.id, patch, (cur) => { if (!force) guardEdit(original, draft, cur, { labels: MOD_INFO_LABELS }); before = structuredClone(cur); });
+      createStore(ctx.api).addBackup({ kind: "module", target: original.id, name: original.name, snapshot: before ?? structuredClone(original), note: "편집 전" }).catch(() => {});
       reload(ctx).catch(() => {
-      });
-      backup.catch(() => {
       });
     }
   });
@@ -277,7 +277,7 @@ const HELP = {
 };
 export async function openEditorCore(ctx, cfg) {
   const E7_CSS = `
-.rb-ibtn{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:6px;border-radius:50%;border:1px solid var(--rb-line3);background:var(--rb-surf2);color:var(--rb-sub);font-weight:800;font-size:11px;line-height:1;cursor:pointer;padding:0;vertical-align:middle}
+.rb-ibtn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:6px;border-radius:50%;border:1px solid var(--rb-line3);background:var(--rb-surf2);color:var(--rb-sub);font-weight:800;font-size:11px;line-height:1;cursor:pointer;padding:0;vertical-align:middle}
 .rb-ibtn[aria-expanded=true]{background:var(--rb-sel-bg);color:var(--rb-acc-text);border-color:var(--rb-sel-ring)}
 .rb-tipbox{display:none;margin-top:4px;padding:8px 10px;border-radius:10px;background:var(--rb-sel-bg);color:var(--rb-text);font-size:12.5px;line-height:1.55;font-weight:400}
 .rb-tipbox.show{display:block}
@@ -352,7 +352,7 @@ export async function openEditorCore(ctx, cfg) {
   const helpBtn = btn("?", { size: "sm", title: "도움말 (이 화면 설명)", onClick: () => toggleHelp() });
   helpBtn.classList.add("rb-helpbtn");
   helpBtn.setAttribute("aria-pressed", "false");
-  const statusEl = h("div", { class: "rb-statusbar" }, h("span", { class: "dot", "aria-hidden": "true" }, "●"), saveState, h("span", { class: "rb-autosave-note" }, cfg.unsavedDraft?.() ? "아직 만들어지지 않았어요 · [저장]하면 봇이 생겨요" : "자동 저장 2분"));
+  const statusEl = h("div", { class: "rb-statusbar" }, h("span", { class: "dot", "aria-hidden": "true" }, "●"), saveState, h("span", { class: "rb-autosave-note" }, cfg.unsavedDraft?.() ? "아직 만들어지지 않았어요 · 위 [적용]을 누르면 봇이 생겨요" : "자동 저장 2분"));
   // 2.2.0(편집 B안): 바뀐 곳·검증 결과는 아래 상태 줄 오른쪽으로(머리 줄은 CBS 사전·?·적용만)
   statusEl.append(h("span", { class: "rb-spacer", style: "flex:1" }), chgChip, issuesBtn);
   const helpEl = h("aside", { class: "rb-help", "aria-label": "도움말" });
@@ -448,7 +448,7 @@ export async function openEditorCore(ctx, cfg) {
     : btn("규칙 시험", { kind: "primary", icon: "zap", title: "가상 대화로 Dusk 규칙이 어떻게 켜지는지 시험", onClick: () => ruleTester() });
   fabMain.style.cssText = "box-shadow:0 6px 20px rgba(0,0,0,.4);border-radius:999px";
   if (hasAi) fabMain.setAttribute("aria-haspopup", "true");
-  const testFab = h("div", { id: "rb-rule-test-fab", style: "position:absolute;right:16px;bottom:48px;z-index:30;display:flex;flex-direction:column;align-items:flex-end;gap:8px" }, hasAi ? dialItems : null, fabMain);
+  const testFab = h("div", { id: "rb-rule-test-fab", style: "position:absolute;right:16px;bottom:var(--rb-fab-b,48px);z-index:30;display:flex;flex-direction:column;align-items:flex-end;gap:8px" }, hasAi ? dialItems : null, fabMain);
   // 버튼 표시: 대기 중이면 깜빡이는 점, 수정안이 도착하면 숫자 배지 (창이 닫혀 있어도 보임)
   if (!document.getElementById("rb-fab-style")) document.head.appendChild(h("style", { id: "rb-fab-style" }, "@keyframes rb-fab-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}@media (prefers-reduced-motion:reduce){.rb-fab-dot{animation:none!important}}"));
   const fabMark = (host) => {
@@ -476,6 +476,8 @@ export async function openEditorCore(ctx, cfg) {
     fabMain.setAttribute("aria-label", "도구" + (label ? ` (${label})` : ""));
   }
   panel.append(head, tabsRow, toolEl, body, statusEl, testFab, helpEl);
+  // 2.5.7: 폰에서 상태 줄이 두 줄이 되면 떠 있는 단추가 글을 덮었다 → 상태 줄 높이만큼 올린다
+  { const RO = panel.ownerDocument?.defaultView?.ResizeObserver, fit = () => { const n = statusEl.offsetHeight; if (n) panel.style.setProperty("--rb-fab-b", `${n + 12}px`); }; if (RO) new RO(fit).observe(statusEl); }
   if (hasAi) {
     for (const ev of ["pointerenter", "focus", "touchstart"]) fabMain.addEventListener(ev, () => warmAi(), { once: true });
     setTimeout(() => { if (panel.isConnected) warmAi(); }, 1500);
@@ -1312,11 +1314,20 @@ export async function openEditorCore(ctx, cfg) {
       h("div", { class: "rb-spacer" }),
       btn("삭제", { size: "sm", kind: "danger", icon: "trash", onClick: async () => {
         if (isLore && isFolder(it) && kidsOf(folderIdOf(it)).length && !await confirmDialog(ctx.win, { title: "폴더를 지울까요?", body: "안의 항목은 한 단계 위로 나와요.", ok: "삭제", danger: true })) return;
+        const kept = list.slice();   // 되돌리기: 지우기 직전의 목록 그대로
+        const parents = isLore ? kept.map((x) => [x, x.folder, x.extentions]) : [];
         if (isLore) removeEntry(it);
         else list.splice(i, 1);
         es.sel[kind] = Math.min(i, list.length - 1);
         changed();
         render();
+        const after = list.slice();
+        ctx.toast(`‘${it.comment || it.name || "항목"}’을(를) 지웠어요`, { action: { label: "되돌리기", run: () => {
+          if (!body.isConnected || draft[kind] !== list) { ctx.toast("편집기를 닫거나 새로 읽은 뒤라 되돌리지 못했어요. 저장했다면 도구 → 기록·되돌리기에서 되돌릴 수 있어요.", { error: true, seconds: 8 }); return; }
+          if (list.length !== after.length || list.some((x, k) => x !== after[k])) { list.splice(Math.min(i, list.length), 0, it); }   // 그새 목록이 바뀌었으면 지운 것만 제자리에
+          else { list.splice(0, list.length, ...kept); for (const [x, f, ext] of parents) { if (f === undefined) delete x.folder; else x.folder = f; if (ext === undefined) delete x.extentions; else x.extentions = ext; } }
+          es.sel[kind] = list.indexOf(it); changed(); render();
+        } } });
       } })
     ) : null;
     const pane = h("div", { class: "pane" });
@@ -2448,12 +2459,12 @@ export async function openEditorCore(ctx, cfg) {
     ]);
     fIn.focus();
   }
-  async function commit() {
+  async function commit(opt) {
     luaToast(syncLoreLua());
-    await cfg.save(draft, original);
+    await cfg.save(draft, original, opt);
     Object.assign(original, structuredClone(draft));
     for (const k of Object.keys(original)) if (!(k in draft)) delete original[k];
-    es.savedAt = Date.now();
+    es.savedAt = Date.now(); es.conflict = null; es.autoFail = false;
     const an = statusEl.querySelector(".rb-autosave-note");
     if (an && !cfg.unsavedDraft?.()) an.textContent = "자동 저장 2분";  // 첫 저장으로 봇이 생긴 뒤부터 자동 저장
     paintHead();
@@ -2469,7 +2480,16 @@ export async function openEditorCore(ctx, cfg) {
     if (!ok) return;
     applyBtn.disabled = true;
     try {
-      await commit();
+      try { await commit(); }
+      catch (err) {
+        if (!(err instanceof EditConflict)) throw err;
+        es.conflict = err.list; paintSaveState();
+        const names = err.list.map((x) => x.label).join(", ");
+        const over = await confirmDialog(ctx.win, { title: "편집하는 사이 다른 곳에서 바뀌었어요", danger: true, ok: "내 내용으로 덮어쓰기", cancel: "저장 안 함",
+          body: `바뀐 곳: ${names}\n\n그대로 저장하면 다른 곳에서 바뀐 ${names} 내용이 지워져요. 두 내용을 모두 살리려면 ‘저장 안 함’을 누르고, 여기서 고친 글을 복사해 둔 뒤 편집기를 닫았다가 다시 열어 붙여 넣어 주세요.\n\n덮어써도 바로 전 상태는 백업돼서 도구 → 기록에서 되돌릴 수 있어요.` });
+        if (!over) { applyBtn.disabled = false; return; }
+        await commit({ force: true });
+      }
       ctx.toast("저장했어요");
     } catch (err) {
       ctx.toast(`저장하지 못했어요: ${err?.message ?? err}`, { error: true });
@@ -2574,12 +2594,12 @@ export async function openEditorCore(ctx, cfg) {
     if (!panel.isConnected) return;
     const d = dirty();
     const ago = es.savedAt ? Math.max(0, Math.round((Date.now() - es.savedAt) / 1e3)) : null;
-    saveState.textContent = d ? es.autoFail ? "자동 저장 실패 · 다시 시도해요" : "저장 안 된 변경" : ago === null ? "" : ago < 60 ? `저장됨 · ${ago}초 전` : `저장됨 · ${Math.round(ago / 60)}분 전`;
+    saveState.textContent = d ? es.conflict ? "다른 곳에서도 바뀌어 자동 저장을 멈췄어요 · 직접 저장해 주세요" : es.autoFail ? "자동 저장 실패 · 다시 시도해요" : "저장 안 된 변경" : ago === null ? "" : ago < 60 ? `저장됨 · ${ago}초 전` : `저장됨 · ${Math.round(ago / 60)}분 전`;
     saveState.style.color = d ? "var(--rb-warn)" : "";
     statusEl.firstChild.style.color = d ? "var(--rb-warn)" : "";
   }
   async function autoSave() {
-    if (autoBusy || !panel.isConnected || !dirty() || cfg.unsavedDraft?.()) return;  // 아직 DB에 없는 초안(AI로 제작)은 직접 저장하기 전엔 만들지 않는다
+    if (autoBusy || !panel.isConnected || !dirty() || es.conflict || cfg.unsavedDraft?.()) return;  // 아직 DB에 없는 초안(AI로 제작)은 직접 저장하기 전엔 만들지 않는다
     if (Date.now() - lastInput < 4e3) return;
     autoBusy = true;
     try {
@@ -2587,6 +2607,7 @@ export async function openEditorCore(ctx, cfg) {
       await commit();
       es.autoFail = false;
     } catch (err) {
+      if (err instanceof EditConflict) { es.conflict = err.list; return; }   // 자동 저장은 창을 띄우지 않고 아래 상태 줄에만 알린다
       if (!es.autoFail) ctx.toast(`자동 저장하지 못했어요: ${err?.message ?? err}`, { error: true });
       es.autoFail = true;
     } finally {
@@ -2612,7 +2633,13 @@ export async function openEditorCore(ctx, cfg) {
   if (cfg.startTab && TABS2.some(([t]) => t === cfg.startTab)) es.tab = cfg.startTab;
   render();
   panel.querySelector(".rb-tabs button[aria-selected=true]")?.focus();
-  const handle = { panel, close, get draft() {
+  // 이미 열린 편집기를 다시 부르면 맨 앞으로(신고 #320-1)
+  const front = (tab) => {
+    let later = false; for (let n = panel.nextElementSibling; n; n = n.nextElementSibling) if (n.classList?.contains("rb-full")) later = true;
+    if (later) panel.parentNode.appendChild(panel);
+    if (tab && tab !== es.tab) goTab(tab);
+  };
+  const handle = { panel, close, front, get draft() {
     return draft;
   }, apply, replaceDraft, undoAi, canUndoAi: () => aiHist.length > 0 };
   return handle;

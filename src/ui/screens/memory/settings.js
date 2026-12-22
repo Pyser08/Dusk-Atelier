@@ -3,7 +3,7 @@ import { openEmbedModal } from "./embedmodal.js";
 import { regexSection } from "./regexui.js";
 import { openHypaModal } from "./hypamodal.js";
 import { defHint } from "../../defhint.js";
-import { bfAttach, bfKey, bfRun } from "./bfprogress.js";
+import { bfAttach, bfKey, bfRun, bfRunning } from "./bfprogress.js";
 import { btn, switchEl, setSwitch, confirmDialog, progressBar, loading } from "../../kit.js";
 import { AI_MODES } from "../../../engine/merge.js";
 import { getCfg as getModelCfg } from "../../../data/modelhub.js";
@@ -185,6 +185,7 @@ export function renderBotAnalysis(env) {
   from.addEventListener("input", paintEst); to.addEventListener("input", paintEst); if (caps.analyze) paintEst();
   let ctrl = null, failed = [];
   const run = async (only, manualStep = false) => {
+    if (bfRunning(bfKey(bot.index, chatItem.index))) return ctx.toast("이미 분석하고 있어요. 아래 진행 칸에서 일시정지하거나 취소할 수 있어요.");   // 신고 #320-3
     const pl = M.runner.planBackfill(msgs, { ...range(), size: idx.settings?.backfillBatch, holdLast: holdOf(idx) }, env.folder);
     const redo = !pl.todo && pl.total > 0;   // 미분석이 없으면 전체를 다시 분석한다
     if (!pl.total) return ctx.toast("분석할 AI 응답이 없어요.");

@@ -1,6 +1,7 @@
 // 캐시가 깨진 자리 보기 (순수, 12-09): 직전 요청과 이번 요청을 모델이 읽는 순서로 펴서
 // ① 캐시가 이어지는 선(같은 앞부분)까지 칸을 늘어놓고 ② 처음 달라진 줄을 그 자리에서 바로 보여 주고(이전 줄 / 이번 줄, 갈라진 글자부터 표시)
 // ③ 칸마다 직전 턴과 어떻게 달라졌는지(같음·바뀜·새로·빠짐, 길이 변화)를 적는다. 글 조각은 짧게 잘라 기억에만 둔다(저장 안 함).
+import { hard, hardName } from "./hardtext.js";
 const est = (s) => { let n = 0; for (const c of String(s ?? "")) n += c.charCodeAt(0) > 0x2e80 ? 1 : 0.28; return n; };
 const CTX = 2, LINE_MAX = 220, CELL_MAX = 60;
 const clip = (t, at, max = LINE_MAX) => {   // at 근처가 보이게 자른다 → { t, from }
@@ -66,20 +67,20 @@ const C = { same: "72,187,120", break: "224,108,117", changed: "224,176,80", new
 export function breakHtml(m, input = 0) {
   if (!m) return "";
   const n = (v) => Math.round(v * (input || 1)).toLocaleString(), MUTE = "opacity:.62", MONO = "font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px";
-  const mark = (t, [s, e], rgb, strike) => `${esc(t.slice(0, s))}<span style="background:rgba(${rgb},.32);border-radius:3px;${strike ? "text-decoration:line-through;" : ""}outline:1px solid rgba(${rgb},.6)">${esc(t.slice(s, e)) || "&#8203;"}</span>${esc(t.slice(e))}`;
+  const mark = (t, [s, e], rgb, strike) => `${hard(t.slice(0, s))}<span style="background:rgba(${rgb},.32);border-radius:3px;${strike ? "text-decoration:line-through;" : ""}outline:1px solid rgba(${rgb},.6)">${hard(t.slice(s, e)) || "&#8203;"}</span>${hard(t.slice(e))}`;
   // ① 이어지는 선: 칸 막대(같음 초록 → 깨진 칸 빨강 → 그 뒤 회색), 깨진 자리에 세로선
   const seg = (c) => c.state === "break" && c.keep > 0 ? seg({ ...c, state: "same", tok: c.keep }) + seg({ ...c, keep: 0, tok: Math.max(0, c.tok - c.keep) }) : `<span title="${esc(`${c.k} · ${LABEL[c.state]} · 약 ${n(c.tok)}토큰`)}" style="flex:${Math.max(0.004, c.tok)} 0 0;min-width:2px;background:rgba(${C[c.state]},${c.state === "same" ? ".75" : c.state === "break" ? ".9" : ".45"})"></span>`;
   const bar = `<div style="position:relative;display:flex;gap:1px;height:12px;border-radius:6px;overflow:hidden;background:rgba(157,153,193,.18)">${m.cells.map(seg).join("")}</div>`;
   const pct = Math.round(m.keepTok * 100);
-  const ruler = `<div style="margin:4px 0 8px"><div style="display:flex;justify-content:space-between;font-size:11.5px;${MUTE};margin-bottom:3px"><span>이어지는 선 약 ${n(m.keepTok)}토큰(${pct}%)</span><span>${m.brk < 0 ? "끝까지 같음" : `✂ ${esc(m.cells[m.brk].k)}`}</span></div>${bar}</div>`;
+  const ruler = `<div style="margin:4px 0 8px"><div style="display:flex;justify-content:space-between;font-size:11.5px;${MUTE};margin-bottom:3px"><span>이어지는 선 약 ${n(m.keepTok)}토큰(${pct}%)</span><span>${m.brk < 0 ? "끝까지 같음" : `✂ ${hardName(m.cells[m.brk].k)}`}</span></div>${bar}</div>`;
   // ② 깨진 줄 바로 보기
   const l = m.brk < 0 ? null : m.line, row = (lab, t, rgb) => `<div style="display:flex;gap:6px;align-items:flex-start;padding:3px 6px;border-radius:6px;background:rgba(${rgb},.1)"><b style="flex:0 0 auto;width:34px;color:rgb(${rgb});font-size:11px">${lab}</b><span style="${MONO};white-space:pre-wrap;word-break:break-all;min-width:0">${t}</span></div>`;
-  const ctx = (t) => `<div style="${MONO};${MUTE};padding:1px 6px 1px 46px;white-space:pre-wrap;word-break:break-all">${esc(t) || "&nbsp;"}</div>`;
+  const ctx = (t) => `<div style="${MONO};${MUTE};padding:1px 6px 1px 46px;white-space:pre-wrap;word-break:break-all">${hard(t) || "&nbsp;"}</div>`;
   const lineBox = m.brk < 0 || !l ? "" : `<div style="margin:6px 0 10px;padding:8px;border-radius:10px;border:1px solid rgba(224,108,117,.4);background:rgba(224,108,117,.05)">`
-    + `<div style="font-size:12px;font-weight:800;color:#e06c75;margin-bottom:5px">✂ 여기서 깨졌어요 · ${esc(l.k)}${l.swap ? ` (직전엔 ${esc(l.swap)})` : ` · ${l.n}번째 줄 ${l.col + 1}자째`}</div>`
+    + `<div style="font-size:12px;font-weight:800;color:#e06c75;margin-bottom:5px">✂ 여기서 깨졌어요 · ${hardName(l.k)}${l.swap ? ` (직전엔 ${hardName(l.swap)})` : ` · ${l.n}번째 줄 ${l.col + 1}자째`}</div>`
     + (l.before ?? []).map(ctx).join("")
     + (l.prev != null ? row("이전", mark(l.prev, l.prevMark, C.break, true), C.break) : "")
-    + row("이번", l.curMark ? mark(l.cur, l.curMark, C.same, false) : esc(l.cur), C.same)
+    + row("이번", l.curMark ? mark(l.cur, l.curMark, C.same, false) : hard(l.cur), C.same)
     + (l.after?.cur ?? []).map(ctx).join("") + `</div>`;
   // ③ 직전 턴과 칸별 비교
   const list = [];
@@ -91,7 +92,7 @@ export function breakHtml(m, input = 0) {
   const sameN = m.cells.filter((c) => c.state === "same").length;
   const table = `<div style="font-size:12px;font-weight:800;margin:2px 0 4px">직전 턴과 비교</div>`
     + `<div style="font-size:11.5px;${MUTE};margin-bottom:4px">앞 ${sameN}칸은 그대로(캐시) · 아래는 직전 요청과 다른 칸이에요</div>`
-    + list.slice(0, 14).map((c) => `<div style="display:flex;gap:6px;align-items:center;padding:3px 0;border-top:1px solid rgba(157,153,193,.18);font-size:12px">${chip(c.state)}<span style="flex:0 0 auto;font-weight:700">${esc(c.k)}</span>${delta(c.d)}<span style="flex:1 1 auto;min-width:0;${MUTE};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.head)}</span><span style="flex:0 0 auto;${MUTE};font-size:11px">≈${n(c.tok)}</span></div>`).join("")
+    + list.slice(0, 14).map((c) => `<div style="display:flex;gap:6px;align-items:center;padding:3px 0;border-top:1px solid rgba(157,153,193,.18);font-size:12px">${chip(c.state)}<span style="flex:0 0 auto;font-weight:700">${hardName(c.k)}</span>${delta(c.d)}<span style="flex:1 1 auto;min-width:0;${MUTE};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${hard(c.head)}</span><span style="flex:0 0 auto;${MUTE};font-size:11px">≈${n(c.tok)}</span></div>`).join("")
     + (list.length > 14 ? `<div style="font-size:11.5px;${MUTE};padding-top:3px">… ${list.length - 14}칸 더</div>` : "");
   return `<div x-dusk-break="1">${ruler}${lineBox}${list.length ? table : ""}</div>`;
 }

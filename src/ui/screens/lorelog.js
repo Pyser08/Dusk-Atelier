@@ -2,6 +2,7 @@
 import { h, replace } from '../dom.js';
 import { isToggleEntry } from '../../engine/lorelog.js';
 import { btn, confirmDialog, segmented } from '../kit.js';
+import { backHead } from '../backhead.js';
 
 const fmt = (t) => {
   const d = new Date(t);
@@ -34,8 +35,7 @@ export async function renderLoreLog(ctx) {
     .filter((r) => !q || (r.entries ?? []).some((x) => x.n.toLowerCase().includes(q)) || String(r.input ?? "").toLowerCase().includes(q) || String(r.char ?? "").toLowerCase().includes(q))
     .reverse();
 
-  const back = h("div", { style: "display:flex;align-items:center;gap:10px" }, btn("", { kind: "ghost", icon: "back", onClick: () => ctx.go("tools") }), h("div", null, h("span", { class: "rb-muted" }, "도구"), h("h2", { class: "rb-h2" }, "로어북 로그")));
-  back.querySelector("button").setAttribute("aria-label", "도구로 돌아가기");
+  const back = backHead("도구", "로어북 로그", () => ctx.go("tools"));
 
   const search = h("input", { class: "rb-input", type: "search", placeholder: "로어북 이름·입력으로 찾기", value: ui.q, style: "flex:1;min-width:180px" });
   let t = null;

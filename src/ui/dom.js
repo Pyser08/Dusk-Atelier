@@ -133,10 +133,14 @@ export function pickFiles({ accept = "", multiple = false } = {}) {
     input.accept = fileAccept(accept);
     input.multiple = multiple;
     input.style.display = "none";
-    input.addEventListener("change", () => {
-      resolve([...input.files ?? []]);
-      input.remove();
-    });
+    // 신고 #320-4-1: 고르지 않고 닫으면 change가 안 와 버튼이 영영 돌았다 → cancel도 듣는다(예전 브라우저는 창으로 돌아온 뒤 5초)
+    let done = false;
+    const end = (files) => { if (done) return; done = true; globalThis.__duskPicking = Math.max(0, (globalThis.__duskPicking ?? 1) - 1); window.removeEventListener("focus", back); input.remove(); resolve(files); };
+    const back = () => setTimeout(() => { if (!input.files?.length) end([]); }, 5e3);
+    globalThis.__duskPicking = (globalThis.__duskPicking ?? 0) + 1;   // 고르는 동안은 버튼을 돌리지 않는다(ui-kit/busymorph.js)
+    input.addEventListener("change", () => end([...input.files ?? []]));
+    input.addEventListener("cancel", () => end([]));
+    if (!("oncancel" in input)) window.addEventListener("focus", back);
     document.body.appendChild(input);
     input.click();
   });

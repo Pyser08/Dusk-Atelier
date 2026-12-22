@@ -5,6 +5,7 @@ import { cachePct, cacheNote, isMiss } from "../src/engine/cacheview.js";
 import { readLogs } from "../src/engine/gemtail.js";
 import { loreButtonHtml } from "../src/engine/lorelog.js";
 const wait = (ms = 12) => new Promise((r) => setTimeout(r, ms));
+const until = async (f) => { for (let i = 0; i < 200 && !f(); i++) await wait(10); await wait(30); };   // 컴퓨터가 바빠도 흔들리지 않게: 될 때까지(최대 2초) 기다린 뒤 조금 더 본다
 const T = "유우카는 서류를 정리하다가 고개를 들었다. 선생님, 또 늦으셨네요. 오늘은 정말 일이 많아요.";
 function setup({ reads = [{ gemini: true, input: 20000, cached: 16000 }], doc = true, alert = null } = {}) {
   const kv = new Map(alert ? [["dusk.ui.cacheAlert", alert]] : []), h = { kv, sel: [], html: null, notes: [], recs: [], reads: 0, deny: false, hooks: {} };
@@ -23,8 +24,8 @@ test("응답 뒤 실제 값을 로어북 상자 아래에 붙이고, 이미 그�
   assert.equal(await h.hooks.display(out), out, "두 번 붙이지 않음"); assert.equal(await h.hooks.display("전혀 다른 예전 응답 글이에요 길게"), "전혀 다른 예전 응답 글이에요 길게");
 });
 test("기록이 늦으면 다시 읽고, 끝내 없으면 이유를 적은 작은 상자(기록 목록·보고서엔 안 넣음)", async () => {
-  const h = setup({ reads: [null, null, { input: null, cached: 0 }, { gemini: true, input: 100, cached: 0 }] }); await h.v.start(); await turn(h); await wait(30); assert.equal(h.reads, 4, "미리 읽기 1 + 다시 읽기 3"); assert.equal(h.v.list().length, 1);
-  const no = setup({ reads: [null] }); await no.v.start(); await turn(no); await wait(30); assert.equal(no.v.list().length, 0); assert.match(no.html, /실제 토큰을 못 읽었어요/); assert.match(no.html, /최근 20개/);
+  const h = setup({ reads: [null, null, { input: null, cached: 0 }, { gemini: true, input: 100, cached: 0 }] }); await h.v.start(); await turn(h); await until(() => h.reads >= 4 && h.v.list().length); assert.equal(h.reads, 4, "미리 읽기 1 + 다시 읽기 3"); assert.equal(h.v.list().length, 1);
+  const no = setup({ reads: [null] }); await no.v.start(); await turn(no); await until(() => /못 읽었어요/.test(no.html ?? "")); assert.equal(no.v.list().length, 0); assert.match(no.html, /실제 토큰을 못 읽었어요/); assert.match(no.html, /최근 20개/);
   assert.match(await no.hooks.display(T), /실제 토큰을 못 읽었어요/, "다시 그려져도 보임"); assert.doesNotMatch(no.v.report(), /undefined/);
   const deny = setup(); deny.deny = true; await deny.v.start(); await turn(deny); await wait(30); assert.equal(deny.v.list().length, 0); assert.match(deny.html, /권한/);
 });
