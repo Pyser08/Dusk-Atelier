@@ -64,6 +64,18 @@ export function createCRail({ getCtx, go, prefs, state, onOpen }) {
     setIdx = [...DEFS, ...cx].filter((d) => d.title).map((d) => ({ kind: "set", id: d.id, title: d.title, desc: d.desc ?? "", where: `설정 · ${gname[d.group] ?? ""}${d.sub ? ` · ${d.sub}` : ""}` }));
     return setIdx;
   };
+  // 기억 탭 안쪽 화면(2.5.0): 장기기억 애드온이 켜져 있을 때만 찾기에 나온다. 고르면 기억 탭의 그 화면으로 바로 간다(screens/memory/index.js m.jump)
+  const MEM_PAGES = [
+    ["people", "인물 위키", "book", "인물마다 성격·마음·관계·목표·기억을 문서로 봐요.", "위키 인물 문서 성격 관계 호감 초상"],
+    ["world", "세계", "globe", "장소·물건·세력·목표·소문을 모아 봐요.", "위키 세계 장소 물건 세력 소문"],
+    ["scenes", "상황", "list", "장면마다 누가 어디서 무엇을 했는지 봐요.", "위키 상황 장면"],
+    ["timeline", "시간선", "clock", "이야기 속 날짜 순서로 봐요.", "위키 시간선 날짜 캘린더"],
+    ["story", "이야기와 기록", "history", "쌓인 기록·숫자·노리는 것·뒤에서 있었던 일을 봐요.", "기록 이야기 노리는 것 뒤에서"],
+    ["tools", "장기 기억 도구", "tools", "세계·상황·시간선 둘러보기와 정리·되돌리기 도구예요.", "도구 정리 되돌리기 내보내기"],
+    ["settings", "장기설정", "sliders", "장기 기억 설정 · 고급 설정을 열어요.", "장기 기억 설정 장기설정 고급 설정"],
+    ["pot", "인물 위키 · NSFW 설정", "shield", "무엇을 얼마나 자세히 기억할지, 성인 항목과 수위를 정해요.", "인물 위키 설정 NSFW 성인 수위 erosync"],
+  ];
+  const memItems = () => { const t = TABS.find((x) => x.id === "memory"); return t && shown(t) ? MEM_PAGES.map(([jump, title, ic, desc, keys]) => ({ kind: "mem", id: `mem:${jump}`, jump, title, desc, keys, icon: ic, where: "기억 · 장기 기억" })) : []; };
   const tabItem = (t) => ({ kind: "tab", id: t.id, title: t.label, desc: t.desc ?? "", icon: t.icon, dev: !!t.dev, where: t.section ? SECTION_NAMES[t.section] : "" });
   // 격자 칸(묶음·찾기 첫 화면) / 줄(찾기 결과)
   const cell = (it, i, row) => {
@@ -78,7 +90,11 @@ export function createCRail({ getCtx, go, prefs, state, onOpen }) {
     const q = norm(input.value);
     let groups;   // [{ head, items, row, dev }]
     if (q) {
-      const tabs = TABS.filter((t) => shown(t) && t.id !== "settings").filter((t) => norm(`${t.label}${t.desc ?? ""}${(t.help ?? []).join("")}`).includes(q)).map(tabItem);
+      const tabs = TABS.filter((t) => shown(t) && t.id !== "settings").filter((t) => norm(`${t.label}${t.desc ?? ""}${t.keys ?? ""}${(t.help ?? []).join("")}`).includes(q)).map(tabItem);
+      // 이름이 맞는 것을 먼저: 기억 탭 안쪽 화면 이름이 맞으면 화면 목록 앞에 둔다
+      const mems = memItems().filter((x) => norm(`${x.title}${x.desc}${x.keys}`).includes(q));
+      const named = (x) => norm(x.title).includes(q);
+      tabs.unshift(...mems.filter(named)); tabs.push(...mems.filter((x) => !named(x)));
       const sets = settingIndex().filter((s) => norm(`${s.title}${s.desc}`).includes(q));
       groups = [{ head: tabs.length ? "화면" : "", items: tabs.slice(0, 6), row: true }, { head: sets.length ? "설정" : "", items: sets.slice(0, 10), row: true }];
       title.textContent = "찾기";
@@ -108,6 +124,7 @@ export function createCRail({ getCtx, go, prefs, state, onOpen }) {
     if (!it) return;
     close();
     if (it.kind === "set") { state.set2Pick = it.id; go("settings2"); return; }
+    if (it.kind === "mem") { const m = (state.mem ??= {}); m.jump = it.jump; m.page = "home"; go("memory"); return; }
     go(it.id);
   }
   const move = (d) => { if (!items.length) return; act = act < 0 ? 0 : Math.max(0, Math.min(items.length - 1, act + d)); paintAct(); body.querySelector(`#rb-cp-${act}`)?.scrollIntoView({ block: "nearest" }); };

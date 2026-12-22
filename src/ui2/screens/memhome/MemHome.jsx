@@ -41,8 +41,9 @@ function Item({ lead, title, sub, value, onClick, id, off, badge }) {
 }
 const Person = ({ p }) => <Item lead={<Avatar name={p.name} hue={p.hue} />} title={p.name} sub={p.label} value={`호감 ${p.aff}`} onClick={p.open} />;
 
+const START = { settings: "설정", story: "이야기와 기록", tools: "도구" };   // 바로 열 수 있는 안쪽 화면(찾기·설정에서 돌아오기)
 export function MemHome({ ctx, model: M, settingsActions }) {
-  const [page, setPage] = useState(M.startPage === "settings" ? { id: "settings", title: "설정" } : null);   // null = 첫 화면, 아니면 { id, title }. 설정에서 들어간 화면에서 돌아오면 설정부터(12-21)
+  const [page, setPage] = useState(START[M.startPage] ? { id: M.startPage, title: START[M.startPage] } : null);   // null = 첫 화면, 아니면 { id, title }. 설정에서 들어간 화면에서 돌아오면 설정부터(12-21)
   // 미리보기 위 단추가 globalThis.__duskMemPage를 바꾸고 'dusk:memvariant'를 쏘면 그 안쪽 화면을 연다(미리보기 전용)
   useEffect(() => { const f = () => { const pg = globalThis.__duskMemPage; setPage(pg ? { id: pg, title: { settings: "설정", tools: "도구", story: "이야기와 기록", wiki: "인물 위키", wiki5: "인물 위키" }[pg] ?? "" } : null); }; addEventListener("dusk:memvariant", f); return () => removeEventListener("dusk:memvariant", f); }, []);
   const box = useRef(null);
@@ -56,6 +57,7 @@ export function MemHome({ ctx, model: M, settingsActions }) {
     read(); const mo = new MutationObserver(read); mo.observe(el, { subtree: true, childList: true, characterData: true, attributes: true }); return () => mo.disconnect();
   }, [M.progressEl]);
   const go = (id, title) => setPage({ id, title });
+  useEffect(() => { M.onPage?.(page?.id ?? null); }, [page?.id]);   // ? 버튼이 지금 안쪽 화면(설정·도구·이야기)에 맞는 안내를 고르게(2.5.0)
   useEffect(() => { if (page !== undefined) box.current?.scrollIntoView?.({ block: "start" }); }, [page?.id]);   // 들어가고 나올 때 맨 위부터
   const settings = <SettingsScreen ctx={ctx} actions={settingsActions} groups={["memory", "devices", "cache"]} embedded />;
 
@@ -157,7 +159,7 @@ function Stage({ M, on, flip, prog, go }) {
         <nav aria-label="장기 기억 바로가기" className="grid grid-cols-4 gap-2 @3xl:flex">{jumps.map(([ic, label, fn, id]) => (
           <Button key={label} id={id} variant="secondary" size="sm" className="group min-w-0 justify-center whitespace-nowrap @max-3xl:h-10 @max-3xl:px-2 [&_svg]:transition-transform [&_svg]:duration-300 hover:[&_svg]:-rotate-6" onClick={fn}>{ICON[ic]}{label}</Button>))}</nav>} />
 
-      <Card className="dk-spot flex flex-col gap-3 p-4" data-enter="">
+      <Card className="dk-spot flex flex-col gap-3 p-4" data-enter="" data-tour="mem-chat">
         {s.kind === "on" ? <BorderGlow width={1.5} /> : null}
         <div className="flex items-center gap-3">
           <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-raised text-accent ring-1 ring-inset ring-line"><Brain className="size-6" /></span>
@@ -1818,7 +1820,7 @@ function PersonCover5({ H }) {
     ...H.attrs.map((a) => [Sparkle, a]), [Users, `관계 ${H.rel}명`], [BookOpen, `기억 ${H.recs}`], H.diary ? [Notebook, `일기 ${H.diary}`] : null, H.gap ? [History, `응답 ${H.gap}개 만에 다시 나옴`] : null].filter(Boolean);
   const Por = H.pickPortrait ? "button" : "span";
   return (
-    <Card key={H.key} className="relative isolate overflow-hidden rounded-[24px] p-0 animate-[dk-rise_460ms_var(--ease-out)_both]" style={{ animationDelay: "100ms" }}>
+    <Card key={H.key} data-tour="wk-cover" className="relative isolate overflow-hidden rounded-[24px] p-0 animate-[dk-rise_460ms_var(--ease-out)_both]" style={{ animationDelay: "100ms" }}>
       <div className="dk-glint relative h-24 @xl:h-28" style={{ background: `linear-gradient(115deg, color-mix(in srgb, ${tint} 42%, var(--d-surface)), color-mix(in srgb, var(--d-accent) 14%, var(--d-surface)) 70%, var(--d-surface))` }}>
         <span aria-hidden="true" className="absolute inset-0 opacity-40" style={{ background: "radial-gradient(60% 120% at 85% 0%, rgba(255,255,255,.55), transparent 60%)" }} /></div>
       <div className="relative flex flex-col gap-4 px-4 pb-4 @xl:px-6 @xl:pb-5">
@@ -1848,7 +1850,7 @@ function PersonCover5({ H }) {
           {H.pickColor ? <Pill5b onClick={H.pickColor}>바꾸기</Pill5b> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
-          {H.setEdit ? <Button size="sm" variant={H.edit ? "secondary" : "primary"} aria-pressed={H.edit} onClick={H.setEdit} className={cn(!H.edit && "dk-sheen")}>{H.edit ? <X /> : <SquarePen />}{H.edit ? "편집 끝내기" : "편집"}</Button> : null}
+          {H.setEdit ? <Button size="sm" data-tour="wk-edit" variant={H.edit ? "secondary" : "primary"} aria-pressed={H.edit} onClick={H.setEdit} className={cn(!H.edit && "dk-sheen")}>{H.edit ? <X /> : <SquarePen />}{H.edit ? "편집 끝내기" : "편집"}</Button> : null}
           {imp ? <Button size="sm" variant={imp.on ? "primary" : "secondary"} title={imp.title} onClick={imp.run}><Star className={imp.on ? "fill-current" : ""} />{imp.on ? "중요 인물" : "중요 인물로"}</Button> : null}
           {diary ? <Button size="sm" variant="secondary" title={diary.title} onClick={diary.run}><Notebook />일기</Button> : null}
           {rest.length ? <Button size="sm" variant="ghost" aria-expanded={more} onClick={() => setMore(!more)} className="ml-auto"><Ellipsis /><span>더 보기</span><ChevronDown className={cn("transition-transform duration-300", more && "rotate-180")} /></Button> : null}

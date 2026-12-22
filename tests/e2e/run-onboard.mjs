@@ -24,7 +24,7 @@ const ui = (page) => page.evaluate(() => JSON.parse(__api.store["rbm:ui:v1"] ?? 
   ok("[새 사람] 다른 자동 안내(임베딩·AI 제작) 키도 본 것으로", await page.evaluate(() => __api.store["rbm:memoryEmbeddingGuide:shown:v1"] === "1" && __api.store["da_aibuild:intro"] === "1"));
   await page.close(); }
 // 2) 이미 쓰던 사람(테마·고급 모드): 지금 설정이 골라진 채로 시작, 단계 진행·즉시 적용
-{ const page = await boot({ width: 1280, height: 800 }, { uiMode: "advanced", tourDone: true, tourVer: 3, theme: { preset: "teal", a: "#0f766e", b: "#0b5f59", mode: "dark" } });
+{ const page = await boot({ width: 1280, height: 800 }, { uiMode: "advanced", tourDone: true, tourVer: 4, theme: { preset: "teal", a: "#0f766e", b: "#0b5f59", mode: "dark" } });
   ok("[기존 사용자] 이 버전 처음 열면 한 번 뜬다", (await page.locator(".rb-onb").count()) === 1);
   await page.locator("#rb-onb-start").click(); await page.waitForTimeout(400);
   ok("[기능] 1단계: 애드온 목록", (await page.locator(".rb-onb-addon").count()) === 2 && (await page.locator(".rb-onb-head h2").textContent()) === "쓸 기능을 골라요");
@@ -65,15 +65,15 @@ const ui = (page) => page.evaluate(() => JSON.parse(__api.store["rbm:ui:v1"] ?? 
   ok("[설정] 시작 안내 다시 보기", (await page.locator(".rb-onb").count()) === 1);
   await page.close(); }
 // 3-0) 예전 버전(1)에서 본 사람: 2.0.0에서 한 번 더 뜬다
-{ const page = await boot({ width: 1280, height: 800 }, { onboardDone: true, onboardVer: 1, tourDone: true, tourVer: 3 });
+{ const page = await boot({ width: 1280, height: 800 }, { onboardDone: true, onboardVer: 1, tourDone: true, tourVer: 4 });
   ok("[예전에 본 사람] 2.0.0에서 다시 뜬다", (await page.locator(".rb-onb").count()) === 1);
   await page.close(); }
 // 3-0b) 2.0.0 시험판(2)에서 본 사람도 한 번 더 뜬다
-{ const page = await boot({ width: 1280, height: 800 }, { onboardDone: true, onboardVer: 2, tourDone: true, tourVer: 3 });
+{ const page = await boot({ width: 1280, height: 800 }, { onboardDone: true, onboardVer: 2, tourDone: true, tourVer: 4 });
   ok("[시험판에서 본 사람] 다시 뜬다", (await page.locator(".rb-onb").count()) === 1);
   await page.close(); }
 // 3) 이미 본 사람: 안 뜬다
-{ const page = await boot({ width: 1280, height: 800 }, { onboardDone: true, onboardVer: 3, tourDone: true, tourVer: 3 });
+{ const page = await boot({ width: 1280, height: 800 }, { onboardDone: true, onboardVer: 3, tourDone: true, tourVer: 4 });
   ok("[본 사람] 다시 안 뜬다", (await page.locator(".rb-onb").count()) === 0);
   await page.close(); }
 ok("오류 없음", !errs.length, errs.join(";"));
