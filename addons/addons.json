@@ -5,10 +5,10 @@
       "id": "manage",
       "name": "캐릭터·모듈·플러그인 관리",
       "category": "manage",
-      "version": "0.1.6",
-      "minCore": "2.2.3",
+      "version": "0.1.7",
+      "minCore": "2.5.0",
       "hooks": false,
-      "desc": "캐릭터를 폴더로 정리하고 에셋·로어북을 다듬고, 모듈을 켜고 끄고 연결하고, 플러그인 새 버전을 확인해요. 가져오기는 이 애드온 없이도 돼요.",
+      "desc": "캐릭터를 폴더로 정리하고 에셋·로어북을 다듬고, 모듈을 켜고 끄고 연결하고, 플러그인 새 버전을 확인해요.",
       "notes": [
         {
           "v": "0.1.6",
@@ -17,18 +17,18 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/manage.js",
-      "sha256": "056313dca2073efb41d8d315b03e7624171fdcbd4074388fb530d39d5c43a403",
-      "size": 80689
+      "sha256": "2f80af035810b0a92d334a5288befef933015e33cb33a76ba77d77826da075e5",
+      "size": 85983
     },
     {
       "id": "provider",
       "name": "프로바이더 (개발 중단)",
       "category": "lab",
-      "version": "0.2.18",
-      "minCore": "2.4.0",
+      "version": "0.2.19",
+      "minCore": "2.5.0",
       "hooks": true,
       "retired": true,
-      "desc": "더스크 프로바이더는 개발이 중단됩니다. 만들고자 하는 기능을 다 자동화했어요.",
+      "desc": "개발이 중단된 애드온이에요. 관련 기능은 자동으로 동작하도록 바뀌었어요.",
       "notes": [
         {
           "v": "0.2.15",
@@ -52,17 +52,17 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/provider.js",
-      "sha256": "13062937ce08a09b0d6f09c1e73e0df213429f4cab2b29afaf44b60bfad00c50",
-      "size": 165382
+      "sha256": "4980a4c701e0363eac03a4c32c67f96368d375d53bc975d12447bd623becf639",
+      "size": 165659
     },
     {
       "id": "chattheme",
       "name": "채팅 테마 만들기",
       "category": "make",
-      "version": "0.1.8",
-      "minCore": "2.2.3",
+      "version": "0.1.9",
+      "minCore": "2.5.0",
       "hooks": false,
-      "desc": "채팅 테마 빌더·테마 스튜디오로 내 채팅 테마를 만들고 주고받아요. 만든 테마는 이 애드온이 없어도 계속 적용돼요.",
+      "desc": "채팅 테마 빌더·테마 스튜디오로 내 채팅 테마를 만들고 주고받아요.",
       "notes": [
         {
           "v": "0.1.6",
@@ -71,15 +71,15 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/chattheme.js",
-      "sha256": "12d2f94d19ef737e09b2091638f54ad19054810b2a5dd4fa1395c643ad5d275a",
-      "size": 90216
+      "sha256": "abbb59daaa4bae46891e261d5e194510686d057f84c5f99279d5b7135301e126",
+      "size": 92386
     },
     {
       "id": "aibuild",
       "name": "AI로 봇·페르소나 만들기",
       "category": "make",
-      "version": "0.1.17",
-      "minCore": "2.4.71",
+      "version": "0.1.18",
+      "minCore": "2.5.0",
       "hooks": true,
       "desc": "말로 요청해 봇·모듈을 만들고 고치는 AI 창·AI로 제작 탭, AI로 페르소나 만들기를 써요.",
       "notes": [
@@ -105,17 +105,17 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/aibuild.js",
-      "sha256": "d179fd86543b7f1879bbc0cb8eaf1692a3c01a1597eb6e005f968bc9c61ff2cc",
-      "size": 229947
+      "sha256": "b2fbb8cb5583c08d0f8bc058a42bc2e8d6f799a32f8c6a9f7997ebfb0087369c",
+      "size": 230788
     },
     {
       "id": "memory",
       "name": "장기기억·관계도",
       "category": "memory",
-      "version": "1.5.5",
-      "minCore": "2.4.71",
+      "version": "1.6.0",
+      "minCore": "2.5.0",
       "hooks": true,
-      "desc": "응답마다 인물별 기억을 쌓아 다음 응답에 넣고, 리수폿 인물 위키·인물 관계도·회귀·호감도 HUD를 써요. 기억 데이터는 애드온을 지워도 남아요.",
+      "desc": "응답마다 인물별 기억을 쌓아 다음 응답에 넣고, 리수폿 인물 위키·인물 관계도·회귀·호감도 HUD를 써요.",
       "notes": [
         {
           "v": "1.4.21",
@@ -139,20 +139,20 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "64ab7e459e489d0339c5191974729a7010e400c9effb646b4f59a750495a0dda",
-      "size": 3027176
+      "sha256": "17d5a2eedc3efa93eff9f5104bcb9d40f8104ca4da5f0ff383f813f7a8ddd1ee",
+      "size": 3332875
     },
     {
       "id": "cache",
       "name": "캐싱",
       "category": "memory",
-      "version": "0.2.17",
-      "minCore": "2.4.71",
+      "version": "0.2.18",
+      "minCore": "2.5.0",
       "hooks": true,
       "requires": [
         "memory"
       ],
-      "desc": "지난 요청과 이어지게 보내 캐시가 덜 깨지게 하고, 응답 아래 ⚡ 상자에 캐시와 비용을 보여 줘요. 장기기억에 든 캐싱 대신 이 애드온이 맡아서, 캐싱만 따로 업데이트하거나 끌 수 있어요. 끄면 장기기억에 든 캐싱으로 돌아가요.",
+      "desc": "지난 요청과 이어지게 보내 캐시가 덜 깨지게 하고, 응답 아래 ⚡ 상자에 캐시와 비용을 보여 줘요. 장기기억의 캐싱 기능만 따로 업데이트하거나 끌 수 있어요.",
       "notes": [
         {
           "v": "0.1.18",
@@ -176,15 +176,15 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/cache.js",
-      "sha256": "aa31991ab02d320a005798121d18a2149ee7a849b2116616726d6fe2902fe18d",
-      "size": 200282
+      "sha256": "a7ae02d028719cca1d3dbd06c8c7ef05ac1e613b4d90de63cccdf904d88b0e6b",
+      "size": 204524
     },
     {
       "id": "cards",
       "name": "기억카드",
       "category": "memory",
-      "version": "0.1.21",
-      "minCore": "2.4.23",
+      "version": "0.1.22",
+      "minCore": "2.5.0",
       "hooks": false,
       "requires": [
         "memory"
@@ -213,15 +213,15 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/cards.js",
-      "sha256": "bb433404e0bbcd89baa27e4d787dc069b4a34eab2d5b555e4ee695e3fab33683",
-      "size": 682934
+      "sha256": "7a142e1de165e1616b6513b90ad650b76c880c499edfce17e7c299745b02aed7",
+      "size": 682350
     },
     {
       "id": "protlink",
       "name": "ProtLink+",
       "category": "manage",
-      "version": "0.1.11",
-      "minCore": "2.2.3",
+      "version": "0.1.12",
+      "minCore": "2.5.0",
       "hooks": false,
       "desc": "Proton Drive 공유 링크를 캐릭터·모듈·플러그인에 연결해 두고, 새 파일이 올라오면 알려 주고 받아서 업데이트로 넘겨요.",
       "notes": [
@@ -247,15 +247,15 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/protlink.js",
-      "sha256": "cf8e52f039d448b9e3eb12d46c6ac3253804f55f020622cb998bed65f181c27c",
-      "size": 978397
+      "sha256": "02e610da7d36874b6dae4bd1da55332a2ece6a0cf23cda280d269d06128faa2d",
+      "size": 979178
     },
     {
       "id": "widgets",
       "name": "위젯",
       "category": "look",
-      "version": "0.1.5",
-      "minCore": "2.2.3",
+      "version": "0.1.6",
+      "minCore": "2.5.0",
       "hooks": false,
       "desc": "음악·사진·시계·최근 대화·메모·D-day·타이머 등을 한 화면에 모은 위젯 홈을 써요.",
       "notes": [
@@ -266,8 +266,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/widgets.js",
-      "sha256": "23d093a0bc3b6036ecd4bf47b53fcd526dc77789c6f994cced43a8315b3f717e",
-      "size": 254462
+      "sha256": "74094612cc94f156a2c89e3a450985769c88886913174523c74bc248a41bd761",
+      "size": 264166
     },
     {
       "id": "modcompat",
@@ -307,8 +307,8 @@
       "id": "stealth",
       "name": "더스크 스텔스",
       "category": "look",
-      "version": "0.3.61",
-      "minCore": "2.4.6",
+      "version": "0.3.62",
+      "minCore": "2.5.0",
       "hooks": false,
       "desc": "리스 채팅을 클로드·GPT·코덱스·제미나이·딥시크 같은 다른 AI 채팅 앱처럼 보이게 꾸며요. 끄면 원래 모양으로 되돌려요.",
       "notes": [
@@ -329,17 +329,17 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/stealth.js",
-      "sha256": "96f79e6840f44ef6c6780abf64acdee8c415d6e5a5b741e2ff786aa72bfd7cf5",
-      "size": 15204
+      "sha256": "bb49183374edc79fa7d7761ffa62b9d8b17b5344d0a76fee3ec91ab3894a6bcb",
+      "size": 16024
     },
     {
       "id": "autoscroll",
       "name": "오토 스크롤",
       "category": "manage",
-      "version": "0.3.1",
-      "minCore": "2.2.4",
+      "version": "0.3.2",
+      "minCore": "2.5.0",
       "hooks": false,
-      "desc": "홈 빠른 설정에서 켜면 채팅의 마지막 AI 응답 맨 위에 ‘오토 스크롤’ 버튼이 생겨요. 누르면 정한 속도로 부드럽게 내려가요. 떠 있는 버튼을 켜면 읽던 곳에서 끝까지 내려가요. 속도·버튼·좌우 스크롤 막기는 빠른 설정의 ‘설정’에서 바꿔요.",
+      "desc": "마지막 AI 응답 위에 ‘오토 스크롤’ 버튼을 달아 정한 속도로 부드럽게 내려가요. 떠 있는 버튼으로 끝까지 내리거나 좌우 스크롤을 막을 수도 있어요.",
       "notes": [
         {
           "v": "0.3.1",
@@ -353,17 +353,17 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/autoscroll.js",
-      "sha256": "569e727509d20bb172193ae3bcd377a224793b5722ecdab8a82cfebf82c7125e",
-      "size": 17358
+      "sha256": "ce4e0cab5347e4655dff0cdb969bdb44a5795739ca9e9a62e3fc8c68b1b97e36",
+      "size": 18596
     },
     {
       "id": "easylore",
       "name": "폴더 관리/쉬운 로어북",
       "category": "manage",
-      "version": "0.1.3",
-      "minCore": "2.4.71",
+      "version": "0.1.4",
+      "minCore": "2.5.0",
       "hooks": false,
-      "desc": "버튼 하나로 ‘마리’ 키가 ‘히마리’에도 걸리는 이름 겹침을 막아요. 겹치는 항목만 이름이 제대로 나올 때 켜지고, 흔한 낱말 이름은 부르거나 그 인물만의 단어가 나올 때만 켜져요. 언제든 원래대로 되돌릴 수 있어요. 봇을 장르·시뮬봇/단일봇별 폴더로 자동 정리하고, 폴더 만들기·옮기기도 해요.",
+      "desc": "‘마리’가 ‘히마리’에 걸리는 로어북 이름 겹침을 버튼 하나로 막아요. 봇을 장르·종류별 폴더로 자동 정리할 수도 있어요.",
       "notes": [
         {
           "v": "0.1.0",
@@ -372,17 +372,17 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/easylore.js",
-      "sha256": "ce91d735dd03428791234d79ad189c952cec1251f5fc8bab10f2f178f07ab763",
-      "size": 65231
+      "sha256": "da01745c5baec18a8267c562e5a239ca909f2e5c2ad0811d3cd6b70bc3114d48",
+      "size": 65970
     },
     {
       "id": "innerthought",
       "name": "인물 속마음 보기",
       "category": "memory",
-      "version": "0.1.12",
-      "minCore": "2.4.4",
+      "version": "0.1.13",
+      "minCore": "2.5.0",
       "hooks": true,
-      "desc": "메인 모델이 본문과 함께 인물의 속마음을 써요. 그 인물의 행동·대사 옆에 생각풍선 아이콘이 뜨고, 누르면 본문 옆에 반투명 생각 풍선과 그 감정의 봇 이미지가 펼쳐져요. 인물당 최소·최대 횟수를 정하고, 모은 속마음은 캐릭터 상태창(장기기억)의 ‘속마음’ 탭에서 봐요. AI 호출은 늘지 않아요.",
+      "desc": "본문 속 인물 옆에 생각 풍선 아이콘을 띄워 속마음과 감정 이미지를 보여 줘요. 모은 속마음은 캐릭터 상태창 ‘속마음’ 탭에서도 봐요.",
       "notes": [
         {
           "v": "0.1.11",
@@ -406,8 +406,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/innerthought.js",
-      "sha256": "d97b44341a02ca5d8a70dc92bf1759c3d16e4bfd14b64d5faea50d7364462c8c",
-      "size": 20472
+      "sha256": "9d939a44fdd6ad183e3de3de797228b75a3e7cb4d2c3d341a399b1eca38b8b0d",
+      "size": 21636
     }
   ]
 }

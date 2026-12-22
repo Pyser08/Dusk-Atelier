@@ -1,48 +1,48 @@
 {
  "manage": [
+  "manage.2f80af035810.mjs",
   "manage.056313dca207.mjs",
-  "manage.7330a98d80e2.mjs",
-  "manage.81605a11bd54.mjs"
+  "manage.7330a98d80e2.mjs"
  ],
  "provider": [
+  "provider.4980a4c701e0.mjs",
   "provider.13062937ce08.mjs",
-  "provider.4d64491670fa.mjs",
-  "provider.4a7280a01036.mjs"
+  "provider.4d64491670fa.mjs"
  ],
  "chattheme": [
+  "chattheme.abbb59daaa4b.mjs",
   "chattheme.12d2f94d19ef.mjs",
-  "chattheme.b42643cc6583.mjs",
-  "chattheme.083f1674910f.mjs"
+  "chattheme.b42643cc6583.mjs"
  ],
  "aibuild": [
+  "aibuild.b2fbb8cb5583.mjs",
   "aibuild.d179fd86543b.mjs",
-  "aibuild.3f2cb92212b5.mjs",
-  "aibuild.510fc2e59792.mjs"
+  "aibuild.3f2cb92212b5.mjs"
  ],
  "memory": [
+  "memory.17d5a2eedc3e.mjs",
   "memory.64ab7e459e48.mjs",
-  "memory.da6e9921bb3d.mjs",
-  "memory.605fd87f4c81.mjs"
+  "memory.da6e9921bb3d.mjs"
  ],
  "cache": [
+  "cache.a7ae02d02871.mjs",
   "cache.aa31991ab02d.mjs",
-  "cache.41cd46178738.mjs",
-  "cache.929a42706e5a.mjs"
+  "cache.41cd46178738.mjs"
  ],
  "cards": [
+  "cards.7a142e1de165.mjs",
   "cards.bb433404e0bb.mjs",
-  "cards.93075e080ac7.mjs",
-  "cards.69b306f600f1.mjs"
+  "cards.93075e080ac7.mjs"
  ],
  "protlink": [
+  "protlink.02e610da7d36.mjs",
   "protlink.cf8e52f039d4.mjs",
-  "protlink.2b1834e73cbc.mjs",
-  "protlink.86180f005474.mjs"
+  "protlink.2b1834e73cbc.mjs"
  ],
  "widgets": [
+  "widgets.74094612cc94.mjs",
   "widgets.23d093a0bc3b.mjs",
-  "widgets.9da55588c3d5.mjs",
-  "widgets.6f595d458947.mjs"
+  "widgets.9da55588c3d5.mjs"
  ],
  "modcompat": [
   "modcompat.de707b69a370.mjs",
@@ -50,24 +50,24 @@
   "modcompat.48e5d37bcb7c.mjs"
  ],
  "stealth": [
+  "stealth.bb49183374ed.mjs",
   "stealth.96f79e6840f4.mjs",
-  "stealth.116071f7b30f.mjs",
-  "stealth.852602cb0f08.mjs"
+  "stealth.116071f7b30f.mjs"
  ],
  "autoscroll": [
+  "autoscroll.ce4e0cab5347.mjs",
   "autoscroll.569e727509d2.mjs",
-  "autoscroll.846c4559cffb.mjs",
-  "autoscroll.849e00b6c36b.mjs"
+  "autoscroll.846c4559cffb.mjs"
  ],
  "easylore": [
+  "easylore.da01745c5bae.mjs",
   "easylore.ce91d735dd03.mjs",
-  "easylore.a2912890c72c.mjs",
-  "easylore.5d322c138b1b.mjs"
+  "easylore.a2912890c72c.mjs"
  ],
  "innerthought": [
+  "innerthought.9d939a44fdd6.mjs",
   "innerthought.d97b44341a02.mjs",
-  "innerthought.6eb5b1218c10.mjs",
-  "innerthought.b7f342c34153.mjs"
+  "innerthought.6eb5b1218c10.mjs"
  ],
  "erosync": [
   "erosync.01a150628e4e.mjs",
