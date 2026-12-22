@@ -302,7 +302,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     // 2.4.0: 할 일 줄이 '다 됨'인데 미처리가 나오면(또는 그 반대) 줄 전체가 바뀌어야 해서 다시 그린다
     const okLine = ctx.win?.querySelector?.(".rb-mh-todo.is-ok, .rb-mh-todo.is-info");
     if (okLine && okLine.classList.contains("is-ok") === !!nextPlan?.todo) return redraw();
-    if (nb && ab && nextPlan) { nb.textContent = String(nextPlan.todo); if (!ab.closest(".rb-mem-fill")) ab.textContent = nextPlan.todo ? `분석하기 · ${nextPlan.todo}개` : "다시 분석"; } else redraw();
+    if (nb && ab && nextPlan) { nb.textContent = String(nextPlan.todo); if (!ab.closest(".rb-mem-fill")) ab.textContent = nextPlan.todo ? `지난 대화 분석 · ${nextPlan.todo}개` : "다시 분석"; } else redraw();
   }).catch(() => {});
   const botCfg = idx.bots[cur.chaId] ?? {}, last = M.injector?.lastRequest?.() ?? null;
   const on = sw.memory.on;
@@ -380,7 +380,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
   const bigAct = caps.analyze && M.runner && gaps.length
     ? (() => { const b = btn(plan?.todo ? `빈칸 채우고 분석 · ${plan.todo}개` : "빈칸 채우기", { kind: "primary", icon: "sparkle", onClick: fillGaps, id: "rb-mem-analyze", title: "이 채팅을 기록한 뒤에 생긴 기능의 빈칸을 지금까지의 이야기로 채워요(AI 1번)" }); b.classList.add("rb-mem-fill"); return b; })()
     : caps.analyze && M.runner
-    ? btn(plan?.todo ? `분석하기 · ${plan.todo}개` : "다시 분석", { kind: "primary", icon: "sparkle", onClick: analyze, id: "rb-mem-analyze" })
+    ? btn(plan?.todo ? `지난 대화 분석 · ${plan.todo}개` : "다시 분석", { kind: "primary", icon: "sparkle", onClick: analyze, id: "rb-mem-analyze" })
     : btn("기록 보기", { kind: "primary", icon: "brain", onClick: () => openDetail(), id: "rb-mem-analyze" });
   bigAct.classList.add("rb-mh-act");
   // 할 일 줄: 꺼짐 > 멈춤 > 새 기능 빈칸 > 미처리 > 다 됨
@@ -511,6 +511,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
       nums: [{ key: "people", label: "인물", n: castCount(folder) }, { key: "rec", label: "저장된 기록", n: u.total }, { key: "used", label: "이번에 넣음", n: injectedCount(last) }, { key: "todo", label: "분석 안 한 응답", n: plan ? plan.todo : null }],
       usage: USAGE_KINDS.filter(([k]) => u[k]).map(([key, label]) => ({ key, label, n: u[key] })),
       todo: { kind: todoKind, text: todoText ?? "", act: todoAct ? { label: todoAct.textContent.trim(), run: () => todoAct.click(), primary: true } : null },
+      analyze: caps.analyze && M.runner ? { run: analyze, inAct: todoKind === "info", todo: plan?.todo ?? 0 } : null,   // 2.5.7 첫 화면에 늘 보이는 ‘지난 대화 분석’(할 일 단추가 바로 그 분석일 때만 숨김)
       progressEl: prog, notice: !caps.analyze ? "이 저장소에서는 분석을 BardWiki가 해요. 기록 보기만 쓸 수 있어요." : null,
       races: RACES.map((r) => ({ label: r.label, gen: r.gen })),   // 12-21 새 위키 종족 고르기(한 줄 설명)
       castN: castCount(folder),

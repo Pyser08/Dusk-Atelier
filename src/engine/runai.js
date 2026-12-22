@@ -3,7 +3,7 @@ import { noteAux, auxTok, msgsText } from "./auxlog.js";
 import { extractRunAIText } from './airesponse.js';
 import { applyUserPrompts } from './customprompt.js';
 import { r64Messages } from '../data/risu64link.js';
-import { preparePdfReference, saysNoPdf, markNoPdf, noPdfRecent } from './pot/pdf-reference.js';
+import { preparePdfReference, saysNoPdf, markNoPdf, noPdfRecent, pdfRefused } from './pot/pdf-reference.js';
 import { refusalText, blockedError } from './refusal.js';
 // 12-18 신고 #264: 자동 기록·압축·위키·놓친 턴 채우기가 응답 직후 한꺼번에 보조 모델을 불러 429가 났다 → 보조 호출은 동시에 2개까지, 출발 간격 1.2초
 // (메인 모델 호출은 그대로). 코어·애드온이 같은 줄을 쓰게 globalThis에 둔다
@@ -163,15 +163,17 @@ async function runAIInner(api, messages, pick, signal) {
     const msg = String(last?.message ?? "");
     if (/\b(401|403|404)\b|api key|unauthori[sz]ed|forbidden|permission|invalid[_ ](request|argument|model)|not supported|unsupported|does not exist|no such model|safety|blocked|refus|content.?policy/i.test(msg)) break;
     if (/시간|timeout|timed out/i.test(msg)) break;
+    if (plain && opts.messages !== plain && pdfRefused(msg)) break;   // 2.5.7 PDF 거절은 되풀이하지 않고 아래에서 글로
     if (attempt < 3) await new Promise((r) => setTimeout(r, /\b429\b|rate|quota|overload|\b5\d\d\b/i.test(msg) ? 4000 * attempt : 1200 * attempt));
   }
   // 제보(11-18): 기본 경로는 리스 ‘보조 모델’이라, 메인 프로바이더만 설정했으면 키 없음 오류가 난다 → 고칠 곳을 알려 준다
   if (last && opts.mode === "submodel" && /api key|authorization|unauthorized|401/i.test(String(last.message ?? ""))) last = new Error(`${last.message} · 이 작업은 리스의 ‘보조 모델’로 보내요. 리스 설정에서 보조 모델의 키를 넣거나, Dusk 모델 고르기에서 메인 모델·내 API를 골라 주세요.`);
   throw last ?? new Error("AI 응답을 받지 못했어요.");
   };
-  const run = async (o) => { const t = await tryMode(o); if (!plain || !saysNoPdf(t)) return t;
+  const run = async (o) => { let t, why = "dropped"; try { t = await tryMode(o); } catch (e) { if (!plain || o.messages === plain || signal?.aborted || !pdfRefused(e?.message)) throw e; why = "refused"; }
+    if (why === "dropped" && (!plain || !saysNoPdf(t))) return t;
     // 12-19 다른 봇 정보 신고: 프로바이더가 PDF 첨부를 버렸다(모델이 '첨부 없음'이라고 답함) → 지어낸 기록이 쌓이지 않게 같은 요청을 글로 한 번 더
-    markNoPdf(o.mode); try { globalThis.__duskNoPdf?.(o.mode); } catch { /* 알림만 */ }
+    markNoPdf(o.mode); try { globalThis.__duskNoPdf?.(o.mode, why); } catch { /* 알림만 */ }
     return tryMode({ ...o, messages: plain }); };
   try { return await run(opts); } catch (e) {
     // 12-17: 리스 메모리·기타 보조 작업 등 칸이 키·인증 오류면(분리 칸에 키 없는 모델) 보조 모델로 한 번 더. 알림은 부르는 쪽 훅(__duskSlotFallback)

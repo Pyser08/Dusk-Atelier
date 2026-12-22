@@ -1,4 +1,8 @@
 ## [2.5.0 준비] 브랜치 fix/report-294-313 (feat/ui-renewal 95879889에서 분기, 12-21) — 미배포·main 안 합침
+- **보조 모델 PDF + ‘지난 대화 분석’ 버튼(12-22, v2.5.7·장기기억 1.6.6, 미배포)**: 포켓리스·리스바드의 모델 프리셋은 프로필에 'vision'이 없고 imageInput(‘이미지 입력’)이 꺼져 있으면 첨부를 말없이 버림(openai-compatible·nanogpt·deepinfra 등 기본 꺼짐, google·openrouter·vertex는 켜짐). 리스 소스 코드로 확인, 실기기·실제 API는 안 해 봄.
+  - 버려짐(DUSK_NO_PDF)은 원래 글로 다시 보냈고 이제 까닭을 알림. 서비스가 거절(400 등, `pdfRefused`)하면 기록이 실패하던 것도 글로 한 번 더. `globalThis.__duskNoPdf(칸, "dropped"|"refused")`는 memory.js. 장기기억 PDF를 끄면 30분 기억을 지움.
+  - 12-18 결정(‘PDF 없음’이라는 말만으로는 글로 안 보냄)은 그대로 둠.
+  - 버튼: MemHome 첫 화면에 `rb-mem-analyze-all`을 늘 표시. 빈 위키의 죽은 settingsOpen 버튼 3개 → m.jump="tools".
 - **유미 1.22.3 호환(12-22 "아직 못잡는다", v2.5.6·장기기억 1.6.5·캐싱 0.2.22, 12-22 배포)**: 진짜 유미를 원본 리스 화면에 띄워 재현. 훅만으로(요청 기록 막고) 3형식×스트리밍 켬/끔은 원래도 읽혔고, 못 읽는 경우가 넷이었음.
   - ① 유미가 10초 넘게 늦게 뜨면 등록 포기 → startPmHook이 뒤에서 4분쯤 더, 그 뒤엔 요청을 보낼 때마다 `__duskPmHook.again()`(20초에 한 번). ② 유미 1.22.0 머리말엔 dusk_atelier가 없어 리스가 메시지를 버림 → why "old". ③ 유미 훅은 기본 꺼짐(우리가 켤 수 없음) → 까닭마다 평생 한 번 알림(`dusk.ui.pmHint.*`). ④ 대화 말의 memo가 지워지면 본 답변도 kind "auxiliary", mode "v3"로 옴 → 답이 끝난 때에 맞는 것이 하나뿐일 때만 사용(pickUsage doneAt).
   - 유미 메타데이터 칸: usage {input, uncachedInput, cacheRead, cacheWrite, output, thinking}, turns(여러 요청일 때만), cost {usd, tier}. tier "reported"만 실제 값으로 씀.

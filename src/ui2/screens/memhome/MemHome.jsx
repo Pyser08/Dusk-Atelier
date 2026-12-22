@@ -172,6 +172,8 @@ function Stage({ M, on, flip, prog, go }) {
         {prog ? <p className="text-xs text-accent" aria-live="polite"><span className="dk-twinkle-text">{prog}</span></p>
           : t.act && t.kind !== "ok" ? <div className="flex flex-wrap items-center gap-3 border-t border-line pt-3"><span className="min-w-0 flex-1 basis-48 text-sm text-sub">{t.text}</span>
               <Button size="sm" variant="primary" id="rb-mem-analyze" className="dk-sheen @max-xl:h-10" onClick={t.act.run}><Sparkles />{t.act.label}</Button></div> : null}
+        {!prog && M.analyze && !M.analyze.inAct ? <div className="flex flex-wrap items-center gap-3 border-t border-line pt-3"><span className="min-w-0 flex-1 basis-48 text-sm text-sub">{t.kind === "ok" ? t.text : "지난 응답을 읽어 기억으로 만들어요."}</span>
+          <Button size="sm" variant="secondary" id="rb-mem-analyze-all" className="@max-xl:h-10" onClick={M.analyze.run}><Sparkles />지난 대화 분석</Button></div> : null}
       </Card>
 
       <div className="grid gap-6 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
