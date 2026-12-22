@@ -1,4 +1,4 @@
-# Dusk Atelier 소스 구조 지도 (v2.5.4 기준, tools/source-map.mjs로 자동 생성)
+# Dusk Atelier 소스 구조 지도 (v2.5.5 기준, tools/source-map.mjs로 자동 생성)
 
 > **다른 AI/새 세션 인계:** 먼저 `HandOff/README.md` → `HandOff/STATE.md` → `HandOff/TASK-MAP.md` 순서로 읽는다.
 
@@ -122,7 +122,7 @@
 - `memorystore3.js` (276줄) 장기기억 v3 저장소: v2와 같은 메서드 + 채팅별 인물 위키(wiki) + 리수폿 가져오기. 직렬… — INDEX_KEY, FOLDER_PREFIX, createMemoryStoreV3
 - `memoryswitches.js` (97줄) v1.7.0 2단계: 화면이 쓰는 '기억 · 리수폿' 스위치 묶음. 저장은 인덱스(store.upda… — currentChat, createSwitches
 - `memorytools.js` (33줄) 인물 AI 도구(7단계 B): 리수폿 컨트롤러를 한 묶음으로 만든다. 턴 흐름이 켜져 있고 그 채팅이… — makeTools
-- `memoryturn.js` (685줄) 턴 흐름 (v1.6.4 4단계): 리수폿 인물 위키(고르기·정리 노트·기록하기)와 Dusk 기록을 한… — cutByLimit, promptKeysOf, stageOf, createTurnFlow
+- `memoryturn.js` (687줄) 턴 흐름 (v1.6.4 4단계): 리수폿 인물 위키(고르기·정리 노트·기록하기)와 Dusk 기록을 한… — cutByLimit, promptKeysOf, stageOf, createTurnFlow
 - `menuorder.js` (111줄) 채팅 메뉴 정리(본체): 리스 채팅 입력창 ☰ 메뉴(.risu-chat-menu)가 열리면 항목마다 … — MENU_ORDER_KEY, createMenuRunner, createMenuOrder
 - `modcompat.js` (271줄) 모듈 호환(애드온 modcompat 전용): 리스 훅 셋(output·display·process) … — DEFAULTS, createModCompat, stripOwnSetvars, overlaps
 - `modelhub.js` (112줄) 모델 허브 (v1.6.4 3단계): 모델 프리셋 저장·키 보관·내 API 호출·토큰 사용량. 화면은 … — getCfg, saveCfg, keyStore, pickForStage, setRisuSlotSource
@@ -260,7 +260,7 @@
 - `boxmatch.js` (17줄) 12-13 ⚡ 상자 자리 찾기: 리스는 출력 정규식(생각·상태창 지우기)을 돌리기 전 글을 출력 훅에… — picksOf, matchPicks
 - `boxplace.js` (58줄) 12-09 신고 #119(순수): 응답 아래 Dusk 상자(⚡ 캐시·로어북 버튼·주사위·호출·게이지·… — BOX_ANCHOR, END_LINE, displayRules, swallowed, boxSpot
 - `branchtree.js` (83줄) 갈래 보기(장기기억 애드온 전용, 순수): 같은 봇의 채팅 기억 폴더들을 분기 관계로 이어 나무로 만… — parentIdOf, forkPointOf, buildBranchTree, flattenTree, compareBranches
-- `breakcause.js` (186줄) 12-13 캐시를 깬 원인(사용자 결정: 깨졌을 때 무엇이 바꿨는지 받아온다). 순수 함수만 — 모두… — OWNER, HOW, REP, ANA, LATE
+- `breakcause.js` (189줄) 12-13 캐시를 깬 원인(사용자 결정: 깨졌을 때 무엇이 바꿨는지 받아온다). 순수 함수만 — 모두… — OWNER, HOW, REP, ANA, LATE
 - `breakdetail.js` (42줄) 12-14 캐시가 깨진 순간의 정보(사용자 결정: 모양·이름·깨진 자리의 글을 받는다. 따로 동의한 … — gluedTo, shapeDetail, textDetail, namesDetail
 - `cachebreak.js` (98줄) 캐시가 깨진 자리 보기 (순수, 12-09): 직전 요청과 이번 요청을 모델이 읽는 순서로 펴서 — breakMap, breakText, LABEL, breakHtml
 - `cachedefaults.js` (8줄) 12-15 사용자 결정: 자동 맞춤은 기본 켬. 토글 연동(자동 맞춤 ↔ 캐시 맞춤·이어붙이기·학습식… — autoFitDefault, liftPostDefault, cacheAllOn
@@ -425,7 +425,7 @@
 - `realmopen.js` (21줄) #219(12-16) 릴름에서 열기: 리스는 플러그인의 risuai.net·risuai.xyz 요청을… — realmIdOf, appOrigin, realmLinks
 - `reasonfix.js` (21줄) 2.4.0 딥시크 '추론 끔'이 실제로 꺼지게(순수). 기록 쪽 기본 코드(engine/pot, 자동… — alwaysThinks, fixReasoning
 - `recall.js` (107줄) v1.6.4 회상(Recall, 순수): 리수폿이 고른 인물의 Dusk 기록을 골라 Director에… — RECALL_DEFAULTS, keywordBoost, scoreRecord, pickPeople, unknownFor
-- `recorder.js` (838줄) Dusk 기록기 (2.0.0) — 리수폿 '기록하기(Writer)'를 대신하는 짧은 단계별 기록. 순… — isNoneReply, RECENT_MAX, AXIS_ORDER, parseAxes, parseWriterRun
+- `recorder.js` (831줄) Dusk 기록기 (2.0.0) — 리수폿 '기록하기(Writer)'를 대신하는 짧은 단계별 기록. 순… — isNoneReply, RECENT_MAX, AXIS_ORDER, parseAxes, parseWriterRun
 - `recordlang.js` (15줄) 기록 언어(순수, 12-01): 본문이 영어여도 보조 모델이 쓰는 기억·위키 글은 한국어로. 설정 i… — RECORD_KO, recordKoOn, withRecordLang, customWithLang
 - `refusal.js` (25줄) addon-rebuild: 모델 답이 '검열(거절)'인지 판별. 확실할 때만 검열이라 한다 — 근거는… — refusalText, blockedError, isCensored, censorMessage, problemMessage
 - `regexprep.js` (46줄) v1.8.1 정규식 전처리(순수): 기억 분석 입력과 임베딩 질의에서 상태창·HTML 같은 군더더기를… — DEFAULT_REGEX, normEntry, normEntries, parseRegexFile, collectEntries
@@ -813,7 +813,7 @@
 - `modebar.js` (49줄) 기억 탭 맨 위: 장기기억 방식(저장소). 간단·고급 모드 모두에서 선택을 유지하고 바꿀 수 있다.
 - `modeladv.js` (66줄) 고급 모델 설정(고급 모드): 공급자 전체 · 모델 목록 불러오기 · 온도/최대 출력/문맥/제한시간 …
 - `nsfwcard.js` (244줄) addon-rebuild: 인물 위키 NSFW 탭의 성인 프로필 카드 — 이 채팅 장기기억(folde…
-- `people.js` (318줄) 
+- `people.js` (332줄) 
 - `personbcss.js` (124줄) 2.4.0 인물 위키 B안 '캐릭터 카드'(HandOff/NEWUI-2.4.0.md 4): 위 전체 …
 - `personv2.js` (753줄) v1.8.3 인물 위키 개편: 머리 + 탭(요약 / 관계 / 상세 정보 / 기록). 넓은 화면(@co…
 - `plusui.js` (156줄) 2.4.0 새 기능 화면(HandOff/NEWUI-2.4.0.md A·B·C·E·F): 🎭 뒤에서 …
@@ -839,7 +839,7 @@
 - `wikilog.js` (66줄) 위키 기록 관리(고급 모드): 변경 이력 되돌리기 · 자동 기록 재시도/활동 기록 삭제 · 요약 정리…
 - `wikimodel.js` (167줄) 12-21 새 위키 화면(ctx.ui2.memoryWiki)에 넘길 모델: 세계·상황·시간선·뒤에서·…
 - `wikipanel.js` (50줄) 인물 페이지 ‘위키 항목 전체’(고급 모드): 위키 문서의 모든 항목(감정·관계·행동 경향·비밀 …)…
-- `wikiview.js` (393줄) 인물 위키 화면: 리수폿의 배치(왼쪽 인물 목록 + 오른쪽 인물 문서)와 기능에 Dusk의 이야기 기…
+- `wikiview.js` (394줄) 인물 위키 화면: 리수폿의 배치(왼쪽 인물 목록 + 오른쪽 인물 문서)와 기능에 Dusk의 이야기 기…
 - `worldtab.js` (161줄) 장기기억 애드온(0.3.22): 기록 보기 '세계' 구역 — 장소·물건·세력 문서, 인물 목표, 소문…
 - `writerui.js` (66줄) 수동 Writer(리수폿 writer-ui 대응): RP 본문을 붙여넣거나 최근 응답을 불러와 AI로…
 

@@ -43,7 +43,7 @@ export const AI_COST = Object.freeze({
   desire: ["call", "성인 프로필을 기본 성격 만드는 호출에 같이 실어요. 이미 성격이 있는 인물은 4명당 1번 더(처음 한 번만). 기록 호출엔 줄만 더해요. 성욕·기분·장면 판단은 엔진이 계산해요."],
   cycle: ["line", "기록 호출에 월경·관계 줄을 더하고, 날짜 계산은 프로그램이 해요. 호출 수는 그대로예요."],
   explicit: ["none", "기록 문장의 말투만 바뀌어요. 호출 없음."],
-  accurate: ["call", "응답 전에 관련 인물 찾기·장면 정리 호출이 1~2번 더 들어요(빠르게는 0번)."],
+  accurate: ["call", "응답 전에 관련 인물 찾기·장면 정리를 한 번에 묻는 호출이 1번 더 들어요(빠르게는 0번)."],
   embed: ["ext", "임베딩 API를 불러요: 응답마다 1번(의미 검색) + 기록이 늘 때 조금씩. 보조 모델 호출은 아니에요."],
   jev: ["ext", "응답마다 오픈라우터 재정렬 호출이 1번 들어요. 보조 모델 호출은 아니에요."],
 });
@@ -60,5 +60,5 @@ export function aiLegend() {
   return h("div", { class: "rb-ailegend", style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px", padding: "8px 10px", borderRadius: "12px", background: "var(--rb-surf2)", margin: "4px 0 8px" } },
     dot("none"), dot("line"), dot("call"), dot("ext"),
     h("span", { style: { fontSize: "12px", color: "var(--rb-sub)", display: "inline-flex", alignItems: "center" } }, "한 채팅에서 몇 번?",
-      infoBtn("인물 8명이 다 나오는 새 채팅 기준(대략): 처음 2턴은 턴마다 4번(기록 1 + 인물 기록 2 + 기본 성격·성인 프로필 1), 그 뒤엔 턴마다 3번. 나온 인물이 3명 이하면 2번. 기록이 20개 넘게 쌓인 인물은 10턴마다 정리 호출 1번. ‘더 정확하게’면 응답 전 1~2번 더.")));
+      infoBtn("자동 보조 호출은 응답 하나에 3번까지예요. 응답 뒤 기록 1번(기억·인물 위키·성인 기록까지 한 번에), ‘더 정확하게’면 응답 전 1번 더. 새 인물 성격·게이지·정리처럼 밀린 일이 있으면 남는 자리에서 해요. 성인 내용을 거절당하면 그 응답만 1번 더 물어요. ‘인물 여러 명 한 번에 묻기’를 끄면 인물 수만큼 늘어요.")));
 }

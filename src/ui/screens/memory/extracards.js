@@ -240,7 +240,7 @@ export function diaryCard(env, card, doc) {
     rows: all.reverse(), get: (g) => extraOf(g).diary, set: (g, arr) => { const e = extraOf(g); e.diary = arr; g.extra = e; },
     fields: [{ k: "text", label: "일기", type: "area", len: 1200 }],
     row: (d) => h("div", { class: "txt" }, h("small", { class: "rb-muted" }, d.at != null ? `#${d.at + 1} 응답` : ""), h("p", { style: "margin:2px 0;white-space:pre-wrap" }, d.text)) });
-  return card("📔 일기", [rows.length ? h("ul", { class: "rb-mem-reclist" }, rows) : note("아직 쓴 일기가 없어요. 인물 머리의 ‘📔 일기’로 써요."), foot], null, "rb-life");
+  return card("📔 일기", [rows.length ? h("ul", { class: "rb-mem-reclist" }, rows) : note("아직 쓴 일기가 없어요. 인물 머리의 ‘더 보기 › 일기’로 써요."), foot], null, "rb-life");
 }
 
 // 다른 봇으로 옮기기: 문서·기본 성격·성인 프로필·몸과 마음·기억 기록·목표를 복사(원본은 그대로, 관계는 옮기지 않음)

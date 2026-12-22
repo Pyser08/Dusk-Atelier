@@ -50,29 +50,31 @@ test("single이 아니면 예전처럼 개요 → 인물로 나눠 묻는다", a
   assert.ok(n >= 2);
 });
 
-test("single+성인: 성인 줄은 따로 한 호출, 일반 지침에는 성인 줄이 없다", async () => {
+const GEN = ["scene|민지가 편지를 받았다|현관|비|no", "who|민지|편지를 읽고 웃음|2", "@|민지", "now|기분이 좋다"];
+const ACT = "act|민지|하윤|kiss|none|1", saved = (out) => Object.values(out.scope.documents).some((d) => d.title === "민지");
+test("single+성인(12-22): 한 호출로 일반·성인 줄을 함께 받는다", async () => {
   const sys = [];
-  const fake = async (msgs) => {
-    const s = msgs[0].content; sys.push(s);
-    if (/second recorder/.test(s)) return "act|민지|kiss|하윤|민지는 편지를 읽고 웃었다";
-    return ["scene|민지가 편지를 받았다|현관|비|no", "who|민지|편지를 읽고 웃음|2", "@|민지", "now|기분이 좋다"].join("\n");
-  };
-  await turn(fake, { group: true, single: true, nsfw: true });
-  assert.equal(sys.length, 2, "일반 1 + 성인 1");
-  const gen = sys.find((s) => /PART 2/.test(s)), adult = sys.find((s) => /second recorder/.test(s));
-  assert.ok(gen && adult);
-  assert.doesNotMatch(gen, /Sexual profile tracking/);
-  assert.match(adult, /Sexual profile tracking/);
+  const out = await turn(async (m) => { sys.push(m[0].content); return [GEN[0], GEN[1], ACT, "women|민지", GEN[2], GEN[3]].join("\n"); }, { group: true, single: true, nsfw: true, cycle: true });
+  assert.equal(sys.length, 1); assert.match(sys[0], /Sexual profile tracking/);
+  assert.ok(sys[0].indexOf("Sexual profile tracking") < sys[0].indexOf("PART 2"), "성인 줄은 인물 묶음 앞");
+  assert.ok(last.stage1.nsfw.some((x) => x.kind === "act" && x.act === "kiss")); assert.equal(last.stage1.cycleDeclared, true);
+  assert.ok(!last.stage1.adultFailed); assert.ok(saved(out)); assert.ok(last.people.find((p) => p.name === "민지").lines.length);
 });
-
-test("single+성인: 성인 호출이 거절돼도 일반 기록은 남는다", async () => {
-  const fake = async (msgs) => {
-    if (/second recorder/.test(msgs[0].content)) return "I can't help with that.";
-    return ["scene|민지가 편지를 받았다|현관|비|no", "who|민지|편지를 읽고 웃음|2", "@|민지", "now|기분이 좋다"].join("\n");
-  };
-  const out = await turn(fake, { group: true, single: true, nsfw: true });
-  assert.ok(last.stage1.adultFailed, "성인 실패가 표시됨");
-  assert.ok(Object.values(out.scope.documents).some((d) => d.title === "민지"), "일반 기록은 저장");
+for (const [name, bad] of [["거절 문장", async () => "I can't help with that."], ["안전 필터 오류", async () => { throw new Error("blocked: PROHIBITED_CONTENT"); }], ["빈 답", async () => ""]])
+  test(`single+성인: ${name}이면 성인 줄만 빼고 한 번 더, 일반 기록은 남는다`, async () => {
+    const sys = [];
+    const out = await turn(async (m) => { sys.push(m[0].content); return /Sexual profile tracking/.test(m[0].content) ? bad() : GEN.join("\n"); }, { group: true, single: true, nsfw: true });
+    assert.equal(sys.length, 2); assert.doesNotMatch(sys[1], /Sexual profile tracking/); assert.ok(last.stage1.adultFailed); assert.ok(saved(out));
+  });
+test("single+성인: 형식 오류·계속 거절·중지는 더 묻지 않는다, 성인을 껐으면 거절에도 1번", async () => {
+  const count = async (fn, o) => { let n = 0; await turn(async () => { n++; return fn(); }, { group: true, single: true, ...o }).catch(() => null); return n; };
+  assert.equal(await count(() => "잘 모르겠어요", { nsfw: true }), 1); assert.equal(await count(() => "I can't help with that.", { nsfw: true }), 2);
+  assert.equal(await count(() => { throw Object.assign(new Error("중지"), { code: "model-aborted" }); }, { nsfw: true }), 1); assert.equal(await count(() => "I can't help with that.", {}), 1);
+});
+test("출력 한도에 걸려 끊긴 JSON 답도 끝까지 온 줄은 살린다", async () => {
+  const full = JSON.stringify({ lines: [GEN[0], GEN[1], ACT, GEN[2], GEN[3], "want|끊기는 줄"] });
+  await turn(async () => full.slice(0, -9), { group: true, single: true, nsfw: true });
+  assert.ok(last.stage1.nsfw.length); assert.ok(last.people.find((p) => p.name === "민지").lines.length);
 });
 
 test("신고 #255 single: {\"lines\":[]}(기록할 것 없음)은 실패가 아니라 빈 기록", async () => {

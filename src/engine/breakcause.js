@@ -148,7 +148,10 @@ const chatCells = (S) => (S?.raw ?? []).filter((c) => c?.memo && c.memo !== "dus
 export function risuCut(P, N) {
   if (!P || !N || P.empty || N.empty) return false;
   const a = chatCells(P), b = chatCells(N); if (a.length < 2 || !b.length) return false;
-  return a[0].memo !== b[0].memo && !b.some((c) => c.memo === a[0].memo);
+  if (a[0].memo === b[0].memo || b.some((c) => c.memo === a[0].memo)) return false;
+  // 12-22 허브 95건: Dusk가 앞을 이미 잘라 둔 채팅은 리스가 그 앞쪽을 더 빼도 실제로 보낸 글은 그대로다. 실제로 보낸 글(out)의 첫 대화 말이 이번에도 나갔으면 리스 자르기가 깬 게 아니다
+  const sent = (S) => (S.out ?? []).filter((c) => c?.memo && c.memo !== "dusk-lore"), x = sent(P), y = sent(N);
+  return !(x.length && y.some((c) => c.memo === x[0].memo));
 }
 // 판정(vd)까지 합쳐 최종 원인. info: 응답 정보, keep: 이어진 비율 0~1
 export function causeOf({ vd, a, b, P, N, info = null, keep = null, brk = -1, hoist = false, alone = false }) {

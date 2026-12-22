@@ -880,7 +880,7 @@ function WikiPage5({ M, back }) {
           <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
             <Button size="sm" variant={edit ? "secondary" : "primary"} aria-pressed={edit} onClick={() => setEdit(!edit)} className={cn(!edit && "dk-sheen")}>{edit ? <X /> : <SquarePen />}{edit ? "편집 끝내기" : "편집"}</Button>
             <Button size="sm" variant="secondary"><Star />중요 인물로</Button>
-            <Button size="sm" variant="secondary"><Notebook />일기</Button>
+            <Button size="sm" variant="secondary"><Users />인물 합치기</Button>
             <Button size="sm" variant="ghost" aria-expanded={more} onClick={() => setMore(!more)} className="ml-auto"><Ellipsis /><span className="@max-md:sr-only">더 보기</span><ChevronDown className={cn("transition-transform duration-300", more && "rotate-180")} /></Button>
           </div>
           {more ? <div className="-mt-1 grid grid-cols-2 gap-1.5 rounded-2xl bg-raised/50 p-1.5 ring-1 ring-inset ring-line animate-[dk-rise_260ms_var(--ease-out)] @xl:grid-cols-4">{MORE.map(([Ic, label, danger]) => (
@@ -1090,7 +1090,7 @@ function MemTab5() {
         </li>))}</ol>
     </Sec5>
     <Sec5 id="diary" i={1}>{null}
-      <Empty5 hue={28} icon={<Notebook />} text="아직 쓴 일기가 없어요. 인물 머리의 ‘📔 일기’로 써요." />
+      <Empty5 hue={28} icon={<Notebook />} text="아직 쓴 일기가 없어요. 인물 머리의 ‘더 보기 › 일기’로 써요." />
     </Sec5>
   </div>;
 }
@@ -1815,7 +1815,7 @@ function PersonCover5({ H }) {
   useEffect(() => { let on = true; setImg(null); H.portrait?.().then((u) => on && u && setImg(u)).catch(() => {}); return () => { on = false; }; }, [H.key, H.srcLabel]);
   useEffect(() => { let on = true; setExtra([]); H.gauges?.().then((g) => on && setExtra(g ?? [])).catch(() => {}); return () => { on = false; }; }, [H.key]);
   const kpi = [...(H.kpi ?? []), ...extra].slice(0, 4), top = kpi[0];
-  const imp = H.acts.find((a) => /중요 인물/.test(a.label)), diary = H.acts.find((a) => /일기/.test(a.label)), rest = H.acts.filter((a) => a !== imp && a !== diary);
+  const imp = H.acts.find((a) => /중요 인물/.test(a.label)), merge = H.acts.find((a) => a.id === "rb-wk-merge"), rest = H.acts.filter((a) => a !== imp && a !== merge);
   const tint = H.color ? H.color.light : `hsl(${H.hue} 70% 68%)`;
   const chips = [...H.lovers.map((n) => [Heart, `애인 · ${n}`, true]), H.call ? [Quote, `“${H.call}”`] : null, H.tone ? [MessageCircle, H.tone] : null, H.gender ? [UserRound, H.gender] : null,
     ...H.attrs.map((a) => [Sparkle, a]), [Users, `관계 ${H.rel}명`], [BookOpen, `기억 ${H.recs}`], H.diary ? [Notebook, `일기 ${H.diary}`] : null, H.gap ? [History, `응답 ${H.gap}개 만에 다시 나옴`] : null].filter(Boolean);
@@ -1853,7 +1853,7 @@ function PersonCover5({ H }) {
         <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
           {H.setEdit ? <Button size="sm" data-tour="wk-edit" variant={H.edit ? "secondary" : "primary"} aria-pressed={H.edit} onClick={H.setEdit} className={cn(!H.edit && "dk-sheen")}>{H.edit ? <X /> : <SquarePen />}{H.edit ? "편집 끝내기" : "편집"}</Button> : null}
           {imp ? <Button size="sm" variant={imp.on ? "primary" : "secondary"} title={imp.title} onClick={imp.run}><Star className={imp.on ? "fill-current" : ""} />{imp.on ? "중요 인물" : "중요 인물로"}</Button> : null}
-          {diary ? <Button size="sm" variant="secondary" title={diary.title} onClick={diary.run}><Notebook />일기</Button> : null}
+          {merge ? <Button size="sm" variant="secondary" title={merge.title} onClick={merge.run}><Users />인물 합치기</Button> : null}
           {rest.length ? <Button size="sm" variant="ghost" aria-expanded={more} onClick={() => setMore(!more)} className="ml-auto"><Ellipsis /><span>더 보기</span><ChevronDown className={cn("transition-transform duration-300", more && "rotate-180")} /></Button> : null}
         </div>
         {more ? <div className="-mt-1 grid grid-cols-2 gap-1.5 rounded-2xl bg-raised/50 p-1.5 ring-1 ring-inset ring-line animate-[dk-rise_260ms_var(--ease-out)] @xl:grid-cols-4">{rest.map((a, i) => (

@@ -77,7 +77,7 @@ export const FEATURES = [
   { t: "종족", k: "종족 엘프 수인 케모미미 서큐버스 흡혈귀 용족 인어 발정기 체질 몸 모형 꼬리 날개 뿔", path: `${M} › 설정 › 기억할 것 · 인물 위키 › 기본 › 종족`, tab: "memory", mem: MSET, find: "종족", addon: "memory" },
   { t: "옷차림·액세서리", k: "옷 옷차림 복장 의상 액세서리 속옷 신발 삽화 상세 코디", path: `${M} › 설정 › 기억할 것 · 인물 위키 › 기본 › 옷차림`, tab: "memory", mem: MSET, find: "옷차림·액세서리", addon: "memory" },
   { t: "임신·피임 · 강제 피임 · 체내 정액량", k: "임신 피임 강제 피임 콘돔 피임약 체내 정액 정액량 포화도 체형 출산 유산 임신 확률 nsfw", path: `${M} › 기록 보기 › 인물 위키 › 성인 › 상태 › 임신·피임`, tab: "memory", mem: { page: "home" }, addon: "memory" },
-  { t: "인물 일기", k: "일기 diary 인물 시점 회고 독백 속마음 응답 아래", path: `${M} › 기록 보기 › 인물 위키 › 기억 › 일기 · 📔 일기 (채팅 메뉴 ≡ › 인물 일기)`, tab: "memory", mem: { page: "home" }, addon: "memory" },
+  { t: "인물 일기", k: "일기 diary 인물 시점 회고 독백 속마음 응답 아래", path: `${M} › 기록 보기 › 인물 위키 › 더 보기 › 일기 (채팅 메뉴 ≡ › 인물 일기)`, tab: "memory", mem: { page: "home" }, addon: "memory" },
   { t: "다른 봇으로 인물 옮기기", k: "인물 옮기기 이식 복사 다른 봇 다른 캐릭터 가져가기", path: `${M} › 기록 보기 › 인물 위키 › ↗ 다른 봇으로`, tab: "memory", mem: { page: "home" }, addon: "memory" },
   { t: "궁합 · 몸 흔적 · 성감대", k: "궁합 취향 겹침 엇갈림 몸 흔적 키스마크 멍 자국 성감대 약점 정확한 자리 무작위 nsfw", path: `${M} › 기록 보기 › 인물 위키 › 성인 › 몸·궁합`, tab: "memory", mem: { page: "home" }, addon: "memory" },
   { t: "인물 관계도", k: "관계도 relationship map 관계 그래프 연결 누가 누구 남매 연인 애인 이전 턴 지난 턴 되돌려 보기", path: "장기 기억 › 인물 관계도", tab: "relmap", addon: "memory" },
