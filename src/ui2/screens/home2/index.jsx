@@ -9,7 +9,7 @@ import { homeData, setMemoryEverywhere, openWiki, openMem, openAnalyze, hhmm, CA
 import { openBugReport } from "../../../ui/screens/bugreport.js";
 import { openTour } from "../../../ui/tour.js";
 import { CHANGELOG, openChangelog } from "../../../ui/whatsnew.js";
-import { TABS, tabHidden } from "../../../ui/tabs.js";
+import { TABS, tabHidden, tabMissing } from "../../../ui/tabs.js";
 import { quickValues, quickRowDefs, outLenText, setDice } from "../../../ui/quickdata.js";
 import { openFab, openOutLen } from "../../../ui/quickset.js";
 import { openDiceDetail, LEVEL_LABEL } from "../../../ui/dicedetail.js";
@@ -24,6 +24,7 @@ import { keepUnseen, defaultLayout } from "../../../ui/homegrid.js";
 
 let gridSaveT = 0;
 
+const missing = (ctx, t) => !!ctx.addons && tabMissing(t, ctx.prefs.ui);
 export function renderHome2(ctx) {
   const host = document.createElement("div");
   host.style.cssText = "display:block;flex:1 1 auto;min-height:0;height:100%;overflow:hidden;position:relative;border-radius:14px";   // 12-20: 스크롤은 새 홈 안에서(꺼내는 판·손잡이가 플러그인 창 안에 머물게)
@@ -31,7 +32,10 @@ export function renderHome2(ctx) {
   const act = {
     data: () => homeData(ctx), setAll: (s, v) => setMemoryEverywhere(ctx, s, v), openWiki: (d, n) => openWiki(ctx, d, n), openMem: (j) => openMem(ctx, j), openAnalyze: () => openAnalyze(ctx),
     hhmm, hint: CACHE_HINT, bug: () => openBugReport(ctx), tour: () => openTour(ctx), changelog: () => openChangelog(ctx, CHANGELOG.slice(0, 4), "변경 기록"),
-    manageLive: TABS.some((t) => t.section === "manage" && !t.mobileOnly && !tabHidden(t, ctx.prefs.ui)),
+    manageLive: TABS.some((t) => t.section === "manage" && !t.mobileOnly && (!tabHidden(t, ctx.prefs.ui) || missing(ctx, t))),
+    // 묶음 카드(12-22): 안 받은 기능이 남아 있으면 '받기'까지 보이는 메뉴 판을, 다 있으면 예전 묶음 화면을 연다
+    openSection: (sec) => (ctx.openMenu && TABS.some((t) => t.section === sec && missing(ctx, t)) ? ctx.openMenu(sec) : ctx.go(`${sec}-home`)),
+    getMemory: missing(ctx, TABS.find((t) => t.id === "memory")) ? () => ctx.go("memory") : null,
     provider: !!(ctx.provider && ctx.prefs.ui?.experimental),
     // 12-20 사용자 신고(PC 꺼내는 판에 캐시·PDF 없음): 배포된 장기기억 애드온(main)엔 아직 새 홈용 'data home.cache'가 없다(이 브랜치에서 더함).
     //   그 애드온이 없으면 코어가 같은 cacheData로 직접 만든다(장기기억 서비스 'svc memory'만 있으면 됨). 애드온 쪽이 있으면 그쪽이 먼저

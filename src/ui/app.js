@@ -42,7 +42,8 @@ import { createExt } from './ext.js';
 import { createPlacer } from './placer.js';
 import { renderSectionHome } from './screens/sectionhome.js';
 import { renderAiBot } from './screens/aibot.js';
-import { BASE_IDS, SEARCH, SECTION_IDS, SECTION_NAMES, TABS, subLabel, tabHidden, setAddonCheck } from './tabs.js';
+import { BASE_IDS, SEARCH, SECTION_IDS, SECTION_NAMES, TABS, subLabel, tabHidden, tabMissing, setAddonCheck } from './tabs.js';
+import { openTab } from './opentab.js';
 import { pushRecent } from './screens/workhome.js';
 
 export function createApp(api, { legacy, version, onPersonaChanged }) {
@@ -446,6 +447,8 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     }
   }
   function go(tab, sub = null) {
+    // 12-22: 애드온을 안 받은 화면이면 '준비 중' 막다른 화면 대신 받을지 묻고, 받으면 바로 연다
+    if (ctx.addons && tabMissing(TABS.find((t) => t.id === tab) ?? {}, prefs.ui)) { openTab(ctx, tab, () => go(tab, sub)); return; }
     if (tab !== "home") state.findFrom = null;   // 기능 찾기에서 고른 곳으로 가거나 다른 데로 옮기면 ‘원래 탭으로’는 잊는다
     if (tab !== state.tab || sub !== state.sub) win.__scrollGuard?.markNav();   // 화면 이동만 맨 위에서 시작(다시 그리기는 위치 유지)
     if (tab === "tools" && sub === "personabuilder") { tab = "personabuilder"; sub = null; }
@@ -718,6 +721,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     tabs: TABS,
     navLinks,
     go,
+    openMenu: (sec) => crail.open(sec),   // 홈 묶음 카드: 메뉴 판(안 받은 기능까지)
     refresh: () => render(),
     placer: createPlacer({ root: () => win, ctx: () => ctx, log: (m) => console.log(`[Dusk Atelier] ${m}`) }),   // 애드온이 코어 수정 없이 화면 어디든 부품을 넣는 자리(ui/placer.js)
     ext: createExt((keys) => { if (keys.every((k) => k.startsWith("tab|") || k.startsWith("svc|"))) { refreshTabs(); if (MORE.has(state.tab)) render({ reuse: true }); } else render(); }),   // 애드온이 끼어드는 자리(ui/ext.js) — 탭만 바뀌면 메뉴만 고친다

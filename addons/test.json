@@ -360,8 +360,8 @@
       "id": "easylore",
       "name": "폴더 관리/쉬운 로어북",
       "category": "manage",
-      "version": "0.1.4",
-      "minCore": "2.5.0",
+      "version": "0.1.5",
+      "minCore": "2.5.2",
       "hooks": false,
       "desc": "‘마리’가 ‘히마리’에 걸리는 로어북 이름 겹침을 버튼 하나로 막아요. 봇을 장르·종류별 폴더로 자동 정리할 수도 있어요.",
       "notes": [
@@ -372,8 +372,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/easylore.js",
-      "sha256": "da01745c5baec18a8267c562e5a239ca909f2e5c2ad0811d3cd6b70bc3114d48",
-      "size": 65970
+      "sha256": "3f26b5d2fa9a74bd1ade02087ce96e4a5dcb0d12a51f0b7f98a6bd596778b4ca",
+      "size": 65997
     },
     {
       "id": "innerthought",

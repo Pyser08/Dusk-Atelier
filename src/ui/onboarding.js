@@ -122,10 +122,30 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
     async function addonState() {
       const A = ctx.addons; if (!A) return null;
       const [list, idx] = await Promise.all([A.loadManifest().catch(() => null), A.getIndex().catch(() => ({}))]);
-      return { list: (list ?? []).filter((a) => a.id !== "hello"), idx, offline: !list };
+      return { list: (list ?? []).filter((a) => a.id !== "hello" && (!a.retired || idx[a.id])), idx, offline: !list };
     }
     async function addonSummary() {
       try { const st = await addonState(); if (!st) return "애드온을 쓸 수 없는 환경이에요"; const on = Object.entries(st.idx).filter(([id, v]) => v.on !== false && id !== "hello").map(([id]) => st.list.find((a) => a.id === id)?.name ?? id); return on.length ? on.join(" · ") : "고른 기능 없음"; } catch { return "확인하지 못했어요"; }
+    }
+    const RECOMMENDED = ["memory", "manage"];
+    const nextLabel = () => (s.step === 1 && s.pick?.size ? "받고 다음" : "다음");
+    const paintNext = () => { const b = host.querySelector("#rb-onb-next"); if (b) b.textContent = nextLabel(); };
+    // 고른 기능을 받는다. 못 받은 것이 있으면 false(까닭을 보여 주고 이 단계에 머문다. 다시 누르면 다시 받고, '건너뛰기'로 넘어갈 수 있다)
+    async function getPicked() {
+      if (!s.pick?.size) return true;
+      const A = ctx.addons, ids = [...s.pick], bad = [];
+      if (s.pickMsg) s.pickMsg.textContent = "고른 기능을 받는 중이에요. 조금만 기다려 주세요…";
+      for (const id of ids) { try { if (!(await A.getIndex())[id]) await A.install(id); s.pick.delete(id); } catch (e) { bad.push(e?.message ?? String(e)); } }
+      if (bad.length) { if (s.pickMsg) s.pickMsg.textContent = `받지 못했어요: ${bad[0]} — ‘받고 다음’을 다시 누르거나 ‘건너뛰기’로 넘어가 주세요.`; return false; }
+      return true;
+    }
+    async function onNext(i) {
+      if (i !== 1 || !s.pick?.size) return go(i + 1);
+      const b = host.querySelector("#rb-onb-next"); if (b) { b.disabled = true; b.textContent = "받는 중…"; }
+      const ok = await getPicked();
+      if (!host.isConnected || s.step !== i) return;
+      if (ok) return go(i + 1);
+      if (b) b.disabled = false; paintNext();
     }
     async function addonStep() {
       const A = ctx.addons;
@@ -138,7 +158,12 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
       const isOn = (id, idx) => !!idx[id] && idx[id].on !== false;
       const repaint = async () => { const idx = await A.getIndex().catch(() => ({})); for (const [id, el] of sws) setSwitch(el, isOn(id, idx)); };
       let busyN = 0;
+      // 12-22 처음 온 사람(받은 애드온 없음): 추천 기능을 미리 골라 두고 '받고 다음'에서 받는다. 전에는 '다음'만 누르면 아무 기능도 없이 끝나 메뉴가 비었다
+      const fresh = !Object.keys(st.idx).some((id) => id !== "hello");
+      if (fresh) s.pick ??= new Set(list.filter((a) => RECOMMENDED.includes(a.id)).map((a) => a.id)); else s.pick = null;
+      s.pickMsg = msg;
       const toggle = async (a, v) => {
+        if (s.pick) { if (v) { s.pick.add(a.id); for (const r of a.requires ?? []) s.pick.add(r); } else { s.pick.delete(a.id); for (const o of list) if (o.requires?.includes(a.id)) s.pick.delete(o.id); } for (const [id, el] of sws) setSwitch(el, s.pick.has(id)); paintNext(); return; }
         busyN++; msg.textContent = v ? `${a.name} 받는 중…` : `${a.name} 끄는 중…`;
         try {
           const idx = await A.getIndex();
@@ -148,14 +173,17 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
         } catch (e) { msg.textContent = `${a.name}: ${e?.message ?? e}`; }
         finally { busyN--; await repaint(); }
       };
-      const rows = list.map((a) => {
-        const sw = switchEl(isOn(a.id, st.idx), { label: a.name, onChange: (v, el) => { setSwitch(el, v); toggle(a, v); } });
+      const rowOf = (a) => {
+        const sw = switchEl(s.pick ? s.pick.has(a.id) : isOn(a.id, st.idx), { label: a.name, onChange: (v, el) => { setSwitch(el, v); toggle(a, v); } });
         sws.set(a.id, sw);
         const tip = ADDON_TIPS[a.id];
         return h("div", { class: "rb-srow rb-onb-addon", "data-addon": a.id }, h("span", { class: "t" }, h("b", null, a.name, tip ? h("small", { class: "rb-chip", style: "margin-left:6px" }, tip) : null), a.desc ? h("small", null, a.desc) : null), sw);
-      });
+      };
+      // 추천을 위에, 나머지는 접어 둔다(이미 켠 것은 위에)
+      const main = list.filter((a) => RECOMMENDED.includes(a.id) || isOn(a.id, st.idx)), more = list.filter((a) => !main.includes(a));
+      const fold = more.length ? h("details", { class: "rb-mem-fold", id: "rb-onb-more" }, h("summary", null, `다른 기능 ${more.length}개 더 보기`), h("div", { class: "rb-mem-foldbody" }, ...more.map(rowOf))) : null;
       s.addonBusy = () => busyN > 0;
-      return [sec("기능 애드온", ...rows), msg, note("info", "애드온을 꺼도 쌓아 둔 기억·카드·설정은 지워지지 않아요. 다시 켜면 이어서 써요.")];
+      return [sec(main.length ? "추천 기능" : null, ...main.map(rowOf)), fold, msg, note("info", s.pick ? "잘 모르겠으면 그대로 ‘받고 다음’을 누르면 돼요. 안 받은 기능도 나중에 메뉴에서 바로 받을 수 있어요." : "애드온을 꺼도 쌓아 둔 기억·카드·설정은 지워지지 않아요. 다시 켜면 이어서 써요.")];
     }
 
     // ── 단계별 내용 ──
@@ -177,7 +205,7 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
         return wide() ? { center, side: [preview] } : [preview, ...center];
       }
       if (i === 4) {
-        if (!M) return [note("info", "기억 기능이 아직 준비되지 않았어요. 이 단계는 건너뛰어요.")];
+        if (!M) return [note("info", "장기 기억을 아직 받지 않았어요. 쓰려면 ‘이전’으로 돌아가 받고, 아니면 ‘다음’을 눌러 주세요.")];
         const m = await loadMem();
         const apiBox = h("div", { class: "rb-onb-api" });
         const drawApi = async () => {
@@ -201,11 +229,11 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
           sec(null, srow("장기 기억 켜기", "모든 채팅에서 켜요. 봇마다 끌 수도 있어요.", m.on, (v) => { m.on = v; m.onTouched = true; if (v) m.touched = true; })),
           sec("기록을 맡길 AI", optionCards([{ value: "risuai", label: "리스 보조 모델 (추천)", text: "RisuAI에 정해 둔 보조 모델을 그대로 써요." }, { value: "api", label: "내 API", text: "주소·키·모델을 직접 넣어요(이 기기에만 저장)." }], m.kind, (v) => { m.kind = v; m.touched = true; drawApi(); }, "기록을 맡길 AI"), apiBox),
           sec("무엇을 기억할까요", segmented(LEVELS.map((l) => [l.id, l.label]), m.level, (v) => { m.level = v; m.touched = true; lvNote.textContent = LEVELS.find((l) => l.id === v)?.text ?? ""; }, "무엇을 기억할까요"), lvNote),
-          sec("임베딩 (의미 검색) · 선택",
+          h("details", { class: "rb-mem-fold" }, h("summary", null, "고급: 임베딩 (뜻이 비슷한 기억 찾기) · 몰라도 돼요"), h("div", { class: "rb-mem-foldbody" },
             srow("임베딩 쓰기", "단어가 달라도 뜻이 비슷한 기억까지 찾아요. 키를 넣으면 켤 수 있어요.", m.emb.on, (v) => { m.emb.on = v; m.embTouched = true; }),
             embIn("API 주소", "url", { placeholder: DEFAULT_EMBED.url }), embIn("모델", "model", { placeholder: DEFAULT_EMBED.model }),
             field("키", h("input", { class: "rb-input", type: "password", autocomplete: "off", placeholder: m.emb.hasKey ? "저장된 키가 있어요" : "비어 있음 · 이 기기에만 저장", "aria-label": "임베딩 키", onInput: (e) => { m.emb.key = e.target.value; m.embTouched = true; } })),
-            h("div", { class: "rb-onb-row" }, test), embMsg)
+            h("div", { class: "rb-onb-row" }, test), embMsg))
         ];
       }
       if (i === 5) {
@@ -251,7 +279,7 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
     }
     const TITLES = [
       null,
-      ["1단계 · 기능", "쓸 기능을 골라요", "켜는 기능은 바로 받아서 켜요(인터넷 필요). 나중에 설정 → 애드온이나 홈의 빠른 판에서 언제든 바꿀 수 있어요."],
+      ["1단계 · 기능", "쓸 기능을 골라요", "처음이라면 추천 기능만으로 충분해요. 나중에 언제든 더 받거나 끌 수 있어요."],
       ["2단계 · 화면", "화면을 골라요", "언제든 설정에서 바꿀 수 있어요."],
       ["3단계 · 꾸미기", "밝기와 포인트 색을 골라요", "누르면 이 화면이 바로 바뀌어요. 나중에 ‘플러그인 꾸미기’에서 바꿀 수 있어요."],
       ["4단계 · 장기 기억", "장기 기억을 켤까요?", "AI 응답마다 인물의 상태와 있었던 일을 기억해서, 다음 대화에 알맞게 넣어 줘요."],
@@ -291,6 +319,19 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
       if (nx) { nx.disabled = true; nx.textContent = "불러오는 중…"; }
       await draw();
     }
+    // 12-22 '아예 모르는 사람': 버튼 하나로 끝. 받은 기능이 없으면 추천만 받고, 이미 쓰던 사람은 아무것도 바꾸지 않는다
+    const autoMsg = h("p", { class: "rb-muted", role: "status" }, "장기 기억은 대화를 적을 때 리스의 보조 모델을 써요. 유료 모델이면 요금이 조금 들 수 있고, 홈에서 언제든 끌 수 있어요.");
+    async function autoStart() {
+      const b = host.querySelector("#rb-onb-auto"); if (b) { b.disabled = true; b.textContent = "준비하는 중…"; }
+      const A = ctx.addons; let err = "";
+      if (A) try {
+        if (!Object.keys(await A.getIndex()).some((id) => id !== "hello")) { const man = await A.loadManifest(); for (const id of RECOMMENDED) if (man.some((a) => a.id === id) && !(await A.getIndex())[id]) await A.install(id); }
+      } catch (e) { err = e?.message ?? String(e); }
+      if (!host.isConnected || s.step !== 0) return;
+      if (!err) return close(true);
+      autoMsg.textContent = `기능을 받지 못했어요: ${err} 인터넷을 확인하고 다시 눌러 주세요. 급하면 오른쪽 위 ‘나중에 하기’로 닫아도 돼요.`;
+      if (b) { b.disabled = false; b.textContent = "다시 하기"; }
+    }
     async function draw() {
       const tok = ++drawTok, i = s.step;
       parts = null; M = ctx.memory;
@@ -298,14 +339,17 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
         return replace(host, h("div", { class: "rb-onb-welcome" },
           h("div", { class: "rb-onb-top" }, h("span", null), btn("나중에 하기", { kind: "ghost", size: "sm", id: "rb-onb-later", onClick: close })),
           h("div", { class: "rb-onb-hero" },
-            h("div", { class: "rb-onb-rune" }, runeWave(), h("div", { class: "rb-rune-bubble" }, "안녕하세요, 저는 루네예요! 같이 설정해 볼까요?")),
+            h("div", { class: "rb-onb-rune" }, runeWave(), h("div", { class: "rb-rune-bubble" }, "안녕하세요, 저는 루네예요! 제가 다 준비해 둘게요.")),
             h("h2", null, "Dusk Atelier에 오신 걸 환영해요"),
-            h("p", null, "1분이면 끝나요. 지금 몇 가지만 골라 두면, 화면마다 따로 뜨는 안내 없이 바로 쓸 수 있어요."),
+            h("p", null, "잘 몰라도 괜찮아요. ‘바로 시작하기’만 누르면 필요한 것을 알아서 준비해요. 쓰던 설정은 그대로예요."),
             h("div", { class: "rb-onb-feats" },
               h("div", null, icon("brain", 20), h("span", null, h("b", null, "장기 기억"), h("small", null, "인물마다 있었던 일·관계를 기억해요"))),
               h("div", null, icon("module", 20), h("span", null, h("b", null, "봇·모듈 정리"), h("small", null, "폴더·연결·가져오기를 한곳에서"))),
               ctx.ext?.get("svc", "aibuild") ? h("div", null, icon("sparkle", 20), h("span", null, h("b", null, "AI로 만들기"), h("small", null, "봇·페르소나를 말로 만들어요"))) : null),   // AI 제작 애드온이 있을 때만
-            btn("설정하고 시작하기", { kind: "primary", id: "rb-onb-start", onClick: () => go(1) }))));
+            autoMsg,
+            h("div", { class: "rb-onb-row", style: "justify-content:center" },
+              btn("바로 시작하기", { kind: "primary", id: "rb-onb-auto", onClick: autoStart }),
+              btn("하나씩 고르기", { kind: "ghost", id: "rb-onb-start", onClick: () => go(1) })))));
       }
       const [kicker, title, sub] = TITLES[i];
       // 단계 내용을 못 그리면(웹에서 저장소 읽기 실패·지연 등) 예전엔 조용히 멈춰 ‘다음’이 안 먹었다. 이제 알림을 띄우고 넘어갈 수 있게 한다.
@@ -315,10 +359,10 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
       if (tok !== drawTok) return;
       const split = body && !Array.isArray(body);
       const steps = h("ol", { class: "rb-onb-steps", "aria-label": "단계" }, STEPS.map((t, k) => h("li", { class: k + 1 < i ? "done" : k + 1 === i ? "on" : "", "aria-current": k + 1 === i ? "step" : null },
-        h("button", { type: "button", onClick: () => go(k + 1) }, h("i", { "aria-hidden": "true" }, k + 1 < i ? "✓" : String(k + 1)), t))));
+        h("button", { type: "button", onClick: () => (i === 1 && k > 0 ? onNext(1) : go(k + 1)) }, h("i", { "aria-hidden": "true" }, k + 1 < i ? "✓" : String(k + 1)), t))));
       const nav = h("div", { class: "rb-onb-nav" },
         btn("이전", { onClick: () => go(i - 1), id: "rb-onb-prev" }),
-        i < 7 ? btn("다음", { kind: "primary", onClick: () => go(i + 1), id: "rb-onb-next" }) : btn("시작하기", { kind: "primary", icon: "check", onClick: () => close(true), id: "rb-onb-done" }));
+        i < 7 ? btn(nextLabel(), { kind: "primary", onClick: () => onNext(i), id: "rb-onb-next" }) : btn("시작하기", { kind: "primary", icon: "check", onClick: () => close(true), id: "rb-onb-done" }));
       const head = h("div", { class: ["rb-onb-head", i === 7 && "has-rune"] }, i === 7 ? runeFace("wink", 64) : null, h("div", null, h("small", { class: "kicker" }, kicker), h("h2", null, title), h("p", null, sub)));
       replace(host, h("div", { class: ["rb-onb-frame", split && "has-side"] },
         h("div", { class: "rb-onb-top" }, h("b", { class: "brand" }, "Dusk Atelier · 시작 안내"), h("span", { class: "count" }, `${i}/7`), i < 7 ? btn("건너뛰기", { kind: "ghost", size: "sm", id: "rb-onb-skip", title: "이 단계는 지금 설정 그대로 두고 넘어가요", onClick: () => go(i + 1) }) : null, btn("나중에 하기", { kind: "ghost", size: "sm", id: "rb-onb-later", onClick: close })),
