@@ -18,7 +18,7 @@ import { sectionPinKey, metricPinKey, scopeKeyOf, isPaused, isPinned } from "../
 import { deletePersonItem } from "../../../engine/pot/people-records.js";
 import { createEmptyWikiScope } from "../../../engine/pot/wiki-schema.js";
 import { createBlankPerson, editDocMeta, removePerson, ensureProfile, editProfile, addMetric, listOf, PROFILE_AXES } from "../../../engine/wikiedit.js";
-import { renderPeople, personDetail, wikiEditable, editMetric, editWikiText, pinBtn, policyOf, editFolder, pausePerson, peopleMenuItems, regressFrom } from "./people.js";
+import { renderPeople, personDetail, wikiEditable, editMetric, editWikiText, pinBtn, policyOf, editFolder, pausePerson, peopleMenuItems, regressFrom, mergePerson } from "./people.js";
 import { openRecords } from "./recordsui.js";
 import { openAITools, openFieldAI, openImport, fillEmptyPeople, hookWhy } from "./aitools.js";
 import { EMO_TAGS, EMO_LABEL, GAUGE_MAX } from "../../../engine/memoryemo.js";
@@ -377,6 +377,7 @@ function personPage(env, r, docs, commit) {
   const editBtns = env.backend?.id === "local" ? [btn("✎ 기록 고치기", { size: "sm", id: "rb-wk-editall", title: "이 인물이 들어간 모든 기록(감정·호칭·추억·갈등·목표·몸 상태·위키 문서…)을 한 창에서 고쳐요", onClick: () => openEdit(null) }),
     btn(editOn ? "편집 모드 끄기" : "편집 모드", { size: "sm", kind: editOn ? "primary" : undefined, id: "rb-wk-editmode", title: "켜면 카드마다 ‘기록 고치기’ 버튼이 생겨 그 카드에 쓰인 기록을 바로 고쳐요", onClick: () => { mm.wkEdit = !editOn; (env.redrawView ?? env.redraw)(); } })] : [];
   const page = h("div", { class: "rb-wk-page" }, editOn ? h("style", null, WIKI_EDIT_CSS) : null, links, personTabs(env, { r, doc, p, removeRelation, header: h("span", { class: "rb-mem-rowact" }, ...editBtns, doc && ed ? importantBtn() : null, ed ? btn("이름·별칭 고치기", { size: "sm", id: "rb-wk-rename", title: "대표 이름을 풀네임으로 바꾸거나 별칭을 고쳐요", onClick: () => renameDialog().catch(fail(ctx)) }) : null, p && env.backend?.id === "local" ? btn("⏳ 회귀·채팅 이사", { size: "sm", title: "이 인물만 기억을 안고 처음으로 돌아가거나, 기억만 들고 새 채팅으로 옮겨요(새 채팅을 만들어요)", onClick: () => regressFrom(env, r.pk).catch(fail(ctx)) }) : null,
+      env.caps?.analyze && env.backend?.id === "local" ? btn("인물 합치기", { size: "sm", id: "rb-wk-merge", title: "이름이 달라 둘로 나뉜 같은 사람을 하나로 합쳐요. 합치기 전에 바뀔 내용을 보여 줘요", onClick: () => mergePerson(env, { pk: r.pk, docId: doc?.id ?? null, name: r.name }).catch(fail(ctx)) }) : null,
       doc && env.backend?.id === "local" ? btn("📔 일기", { size: "sm", title: "이 인물의 시점으로 최근 일을 한 단락 써서 마지막 응답 맨 아래에 붙여요(AI 1번)", onClick: () => import("./extracards.js").then((x) => x.diaryFromWiki(env, doc)).catch(fail(ctx)) }) : null,
       doc && env.backend?.id === "local" ? btn("↗ 다른 봇으로", { size: "sm", title: "이 인물을 다른 봇의 채팅 기억으로 복사해요", onClick: () => import("./extracards.js").then((x) => x.openMovePerson(env, doc)).catch(fail(ctx)) }) : null, actions), metrics, gauges: () => gaugeRows(env, doc, p),
     info: (go) => infoTab(env, { doc, p, r, ed, profile, groups, commit, nameOf, aiNew, addMetricFlow, editProfileAll, go,

@@ -67,8 +67,8 @@ export async function regressFrom(env, who = null) {
 }
 
 // 12-15 신고 #201: 나와 같은 사람인데 따로 생긴 인물을 골라 나(페르소나)에게 합친다
-async function pickForPersona(env, people) {
-  const shown = new Set(people.map(([, p]) => p)), items = mergeEntries(env.folder, { visible: (p) => shown.has(p) && !/^\{\{user\}\}$/i.test(String(p?.name ?? "").trim()) });
+async function pickForPersona(env, people, skip = () => false) {
+  const shown = new Set(people.map(([, p]) => p)), items = mergeEntries(env.folder, { visible: (p) => shown.has(p) && !/^\{\{user\}\}$/i.test(String(p?.name ?? "").trim()) }).filter((i) => !skip(i));
   if (!items.length) return env.ctx.toast("합칠 인물이 없어요.");
   const id = await modal(env.ctx.win, (done) => { let v = items[0].id;
     return h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true" }, h("h3", null, "나(페르소나)와 합치기"),
@@ -76,6 +76,20 @@ async function pickForPersona(env, people) {
       h("select", { class: "rb-input", "aria-label": "합칠 인물", onChange: (e) => { v = e.target.value; } }, items.map((i) => h("option", { value: i.id }, i.name + (i.pk ? "" : " (위키 문서만)")))),
       h("div", { class: "rb-dialog-actions" }, btn("취소", { onClick: () => done(null) }), btn("다음", { kind: "primary", onClick: () => done(v) }))); });
   const e = id && items.find((i) => i.id === id); if (e) await mergeWithPersona(env, e);
+}
+
+// 12-22 사용자 요청: 인물 위키 머리에서 바로 합치기. 지금 보는 인물은 정해 두고 상대만 고른다(관계도와 같은 창). 나(페르소나)를 보고 있으면 나와 합칠 인물 고르기
+export async function mergePerson(env, { pk = null, docId = null, name = "" }) {
+  const people = Object.entries(env.folder.people ?? {}).filter(([k, p]) => k === pk || visibleRecords(p).length || p.digest);
+  // 나: {{user}}이거나, 지금 페르소나 이름·별칭({{user}})으로 기록된 인물. 나는 일반 합치기의 상대로도 내놓지 않는다(나와 합치기는 따로)
+  const meItem = (i) => [i.name, ...((i.pk && env.folder.people?.[i.pk]?.aliases) || []), ...(env.folder.wiki?.documents?.[i.docId]?.aliases ?? [])].some(isMe) || String(i.name).trim() === String(shownName("{{user}}")).trim();
+  if (meItem({ pk, docId, name: (pk && env.folder.people?.[pk]?.name) || name })) return pickForPersona(env, people, meItem);
+  const shown = new Set(people.map(([, p]) => p)), items = mergeEntries(env.folder, { visible: (p) => shown.has(p) }).filter((i) => !meItem(i));
+  const a = items.find((i) => (pk && i.pk === pk) || (docId && i.docId === docId));
+  if (!a || items.length < 2) return env.ctx.toast("합칠 다른 인물이 없어요.");
+  mem(env.ctx).personKey = "";
+  const kept = await openMerge(env, people, { items, a: a.id, b: null });
+  if (kept) { mem(env.ctx).wkSel = kept.docId ?? `p:${kept.pk}`; env.redraw(); }   // 남은 인물을 이어서 보여 준다
 }
 
 // 인물 목록 ‘더보기’ 메뉴: 합치기·폴더·추적·정리 등. 위키 화면에서도 같이 쓴다.
