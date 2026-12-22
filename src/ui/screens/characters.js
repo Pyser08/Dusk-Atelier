@@ -99,7 +99,7 @@ async function fetchCharsStaged(ctx) {
   const count = (o) => (Array.isArray(o) ? o.reduce((n, x) => n + (typeof x === "string" ? 1 : x && Array.isArray(x.data) ? count(x.data) : 0), 0) : 0);
   if (count(order) < STAGE_MIN) return fetchChars(ctx);
   const tick = () => new Promise((r) => setTimeout(r, 0));
-  const modules = (await dbRead(api, ["modules"]))?.modules ?? [];
+  const modules = (await dbRead(api, ["modules"], { modules: ["id", "name"] }))?.modules ?? [];
   await tick();
   let shown = false;
   const lc = await loadCharacters(api, undefined, { onBatch: (list) => {
@@ -112,7 +112,7 @@ async function fetchCharsStaged(ctx) {
   return { lc, db: { characters: lc.list, modules, characterOrder: order } };
 }
 async function fetchChars(ctx) {
-  const db = await dbRead(ctx.api, ["characters", "modules", "characterOrder"]);
+  const db = await dbRead(ctx.api, ["characters", "modules", "characterOrder"], { modules: ["id", "name"] });
   const lc = await loadCharacters(ctx.api, db?.characters);
   return { lc, db };
 }

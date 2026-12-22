@@ -34,7 +34,7 @@ async function readCounts(ctx, section) {
     if (out._mem?.cur) { out.memory = `저장 ${out._mem.total}건`; out.relmap = `인물 ${out._mem.people}명`; }
   }
   if (section === "manage") {
-    await safe("_db", () => dbRead(ctx.api, ["characters", "modules", "plugins"]));
+    await safe("_db", () => dbRead(ctx.api, ["characters", "modules", "plugins"], { characters: ["name", "creator", "trashTime"], modules: ["name", "description"], plugins: ["name", "displayName", "version"] }));
     const db = out._db;
     delete out._db;
     if (Array.isArray(db?.characters)) out.characters = db.characters.length;

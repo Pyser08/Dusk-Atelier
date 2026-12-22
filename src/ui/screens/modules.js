@@ -372,9 +372,10 @@ async function linkUseCounts(ctx) {
     const pm = await loadPersonaMap(api);
     for (const ids of Object.values(pm.map ?? {})) for (const id of ids) n.set(id, (n.get(id) ?? 0) + 1);
     const cached = typeof api.hasDbCache === "function" && api.hasDbCache(["characters"]);
-    const db = await dbRead(api, ["characters"]);
+    const db = await dbRead(api, ["characters"], { characters: ["trashTime", "type", "modules"] });
     const lc = await loadCharacters(api, db?.characters);
-    if (!cached && !lc.unloaded) api.storeDbCache?.(["characters"], { characters: lc.list });
+    // 봇을 하나씩 온전히 읽었을 때만 담는다(일부 칸만 받은 목록을 담으면 다른 화면이 채팅 없는 봇을 받는다)
+    if (!cached && !Array.isArray(db?.characters) && !lc.unloaded) api.storeDbCache?.(["characters"], { characters: lc.list });
     for (const ch of lc.list) if (ch && !ch.trashTime && ch.type !== "group") for (const id of ch.modules ?? []) n.set(id, (n.get(id) ?? 0) + 1);
     return n;
   })();

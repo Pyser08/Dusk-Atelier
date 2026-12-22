@@ -12,6 +12,7 @@ import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cac
 import { priceFor, costOf } from "../engine/costcalc.js";
 import { pluginModel, msgModelOf } from "../engine/gemtail.js";
 import { usageSeen, PM_NAME } from "../engine/providerusage.js";
+import { probeState } from "../engine/reqprobe.js";
 export const CACHE_LOG_KEY = "dusk-cache-log", ALERT_KEY = "dusk.ui.cacheAlert", FIT_KEY = "dusk-cache-fit", BOX_KEY = "dusk.ui.cacheBox";   // 12-10 신고 #146: 응답 아래 상자 보이기(기본 켬)
 const MAX = 200, RETRY = [0, 1500, 3500, 7000, 12000, 20000];   // 12-06 리스 기록은 최근 20개뿐 → 보조 호출에 밀리기 전에 일찍·자주
 export function createCacheView(api, { version = "", tail, ensureDoc = async () => null, notify = () => {}, onRecord = null, quietMs = 2000, retry = RETRY, wireRetry = [0, 600, 1500, 3000, 6000], docWait = 400, log = () => {}, openDoctor = null, prices = null, copy = null, say = null, diagnose = null } = {}) {   // diagnose(rec, diff): 12-07 루네 이유 정리 · prices(): 가격표(12-01 비용 표시), copy(text): 복사
@@ -53,6 +54,8 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   }
   // 신고 #304: 유미·CPM에 사용량 훅이 걸려 있으면 숫자는 요청이 '끝날 때' 온다 → 답이 이어지는 동안 확정하지 않고, 다시 출력이 오면 기다림을 처음부터
   const usageHooked = () => !!(globalThis.__duskPmHook?.ok || globalThis.__duskCpmHook?.ok);
+  // 12-22 보낸 글 확인 결과(숫자만). 예전 엔진(probe 없음)이면 null
+  async function sentOf(p) { try { if (!tail.probe) return null; const r = await tail.probe(p.key, p.at); if (r?.pdf) return null; return { s: probeState(r), need: r?.mem?.need ?? 0, got: r?.mem?.got ?? 0, res: r?.res ?? "" }; } catch { return null; } }
   async function finish(p) {
     picked(p); before = { key: p.key, text: p.text ?? "" }; const gen = p.gen = (p.gen ?? 0) + 1;
     // 12-13 플러그인 프로바이더로 보낸 요청은 리스 기록에 안 남는다 → 44초를 다 기다리지 않고 몇 번만 본다(Dusk 프로바이더는 응답과 함께 기록됨)
@@ -74,6 +77,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
         lastCause.set(p.key, c?.o ?? ""); if (lastCause.size > 30) lastCause.delete(lastCause.keys().next().value); } catch (e) { log("원인 판정 건너뜀", e?.message ?? e); }
       if (isWarm(rec) && cachePct(rec) <= 40) noteBreak(rec, r).catch((e) => log("깨진 정보 건너뜀", e?.message ?? e));
       try { fx.play({ pct: cachePct(rec), warm: isWarm(rec), cached: rec.cached }); } catch (e) { log("캐시 이펙트 건너뜀", e?.message ?? e); }   // 12-16 캐시 적중 이펙트(기본 꺼짐)
+      { const s = await sentOf(p); if (s) rec.sent = s; if (p.gen !== gen) return; }
       p.done = true; recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save();
       try { onRecord?.(rec, cacheText(rec)); } catch { /* 기록만 실패 */ }
       await fill(rec);
@@ -92,6 +96,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     if (on) { const rec = { id: p.id, key: p.key, at: p.at, n: p.n, unread: true, mv: version, route: tail.viaPlugin?.(p.key) ? "plugin" : "unknown", why: tail.denied?.() ? UNREAD_WHY.denied : tail.viaPlugin?.(p.key) ? (pmLate ? UNREAD_WHY.late : globalThis.__duskPmHook?.ok && !usageSeen() ? UNREAD_WHY.pmOff : globalThis.__duskCpmHook?.ok && !globalThis.__duskCpmHook.enabled && !usageSeen() ? UNREAD_WHY.cpmOff : UNREAD_WHY.plugin) : UNREAD_WHY.gone, head: p.head, tail: p.tail, mid: p.mid, picks: p.picks ?? [] };
       const pdf = tail.pdfOf?.(p.key, p.at); if (pdf) rec.pdf = { cells: pdf.cells ?? 0, pages: pdf.pages, textTok: pdf.textTok ?? 0 };
       else { const off = tail.pdfOffOf?.(p.key, p.at); if (off) rec.pdfOff = off; }
+      { const s = await sentOf(p); if (p.gen !== gen) return; if (s) { rec.sent = s; if (s.res === "hidden" && rec.why === UNREAD_WHY.plugin) rec.why = UNREAD_WHY.hidden; } }
       p.done = true; recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save(); await fill(rec); }
     if (++noRead === 3 && !noReadSaid && !tail.denied?.()) { noReadSaid = true; log("⚡ 상자: 요청 기록에서 이 응답을 3번 연속 못 찾았어요(호스트 기록이 다른 요청으로 밀렸거나 스트리밍 응답이 기록되지 않음). 상자만 숨겨요."); }
     if (tail.denied?.() && !noReadSaid) { noReadSaid = true; try { (say ?? notify)?.("⚡ 상자: ‘요청 기록 보기’ 권한이 꺼져 있어 캐시·비용을 못 읽어요. 플러그인 권한에서 켜 주세요."); } catch { /* 안내만 */ } }

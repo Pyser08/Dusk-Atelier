@@ -1,3 +1,4 @@
+import { dbLite } from "../../data/dbcache.js";
 import { withFreshLoreLua } from '../../data/lorerules.js';
 import { validateModule } from './editor.js';
 import { openCharEditor } from './chareditor.js';
@@ -51,7 +52,7 @@ async function loadAll(ctx, fresh) {
   const st = ctx.state;
   if (!fresh && st.devAll && Date.now() - st.devAll.t < 3e4) return st.devAll;
   const { entries } = await ctx.svc.load(fresh ? { fresh: true } : void 0);
-  const db = await ctx.api.getDatabase(["characters"]);
+  const db = await dbLite(ctx.api, ["characters"], { characters: ["chaId", "name", "type", "trashTime", "image", "creator"] });
   const lc = await loadCharacters(ctx.api, db?.characters);
   const mods = new Map(entries.map((e) => [e.module.id, { kind: "module", id: e.module.id, name: e.module.name ?? "", enabled: e.enabled, module: e.module }]));
   const chars = /* @__PURE__ */ new Map();

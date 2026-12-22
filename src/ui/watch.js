@@ -8,6 +8,7 @@
 // - 모듈 목록도 무거워서 평소 5분마다, 가져오기 직후 몇 분만 20초마다 본다. 켠 직후 1분은 안 본다.
 // - 화면이 안 보일 때는 멈추고, 다시 보이면 가볍게 확인한다.
 // - 확인한 봇 ID를 저장해 두어, 플러그인이 꺼져 있던 동안 생긴 봇도 다음에 켤 때 확인한다.
+import { dbLite } from "../data/dbcache.js";
 import { listen, runOffs } from "../data/domlisten.js";
 import { listUpdateCandidates } from '../tide/characterUpdateTargets.ts';
 import { charFields } from '../engine/tideplan.js';
@@ -60,7 +61,7 @@ export function hasConversation(ch) {
  */
 export async function trashCopy(api, chaId) {
   if (!await persistentWrites(api)) return { ok: false, reason: "unsupported" };
-  const db = await api.getDatabase(["characters", "characterOrder"]);
+  const db = await dbLite(api, ["characters", "characterOrder"], { characters: ["chaId"] });
   const idx = (db?.characters ?? []).findIndex((c) => c?.chaId === chaId);
   if (idx < 0) return { ok: true, reason: "missing" };
   let cur = -1;
@@ -391,7 +392,7 @@ export function createWatcher(api, { onDetected, onModules, onOpenUpdater, onNew
     /** Dusk가 모듈 목록을 바꾼 뒤: 지금 목록을 "본 것"으로 */
     async snapshotModules() {
       try {
-        const ids = ((await api.getDatabase(["modules"]))?.modules ?? []).map((m) => m?.id).filter(Boolean);
+        const ids = ((await dbLite(api, ["modules"], { modules: ["id"] }))?.modules ?? []).map((m) => m?.id).filter(Boolean);
         knownMods = new Set(ids);
         await api.pluginStorage.setItem(KNOWN_MOD_KEY, JSON.stringify({ v: 1, ids }));
       } catch {
