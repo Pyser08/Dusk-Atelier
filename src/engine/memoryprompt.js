@@ -153,15 +153,15 @@ async function analyzeStagedJson(call, input, { onWarn = () => {}, maxDetail = M
 // ── 한 줄 형식 단계별 분석(1.9.1) ──
 const headOf = (raw) => String(raw ?? "").replace(/\s+/g, " ").slice(0, 160);
 // call → 줄 해석 → ok(결과) 이면 반환. 안 되면 형식을 다시 알려 주고, 마지막엔 더 작은 요청으로 묻는다. 끝내 안 되면 원문 앞부분을 담아 던진다.
-async function askLines(call0, msgs, parse, { minimal = null } = {}) {
+async function askLines(call0, msgs, parse, { minimal = null, tries = 3 } = {}) {
   // 3.0.8: 내 API 호출층은 빈 응답을 예외(empty-model-response)로 던진다 — 빈 답으로 받아 다시 묻는다
   // 2.2.4: 사고 출력 모델은 답 앞에 <Thoughts>…</Thoughts>가 붙는다 — 지우지 않으면 'none' 같은 정상 답을 형식 오류로 보고 두 번 더 물었다
   const call = async (m) => { try { return stripThoughts(await call0(m)); } catch (e) { if (e?.code === "empty-model-response") return ""; throw e; } };
   let raw = await call(msgs), last = raw;
-  for (let k = 0; k < 3; k++) {
+  for (let k = 0; k < tries; k++) {
     const got = parse(raw);
     if (got) return got;
-    if (k === 2) break;
+    if (k === tries - 1) break;
     last = raw;
     const kind = failureKind(raw);   // 잘림이면 바로 가장 작은 요청으로, 비었으면 최종 답을 요구, 아니면 형식을 다시 안내
     const next = (k === 1 || kind === "truncated") && minimal ? [{ role: "system", content: minimal + (kind === "truncated" ? "\n" + RETRY_NOTE.truncated : "") }, msgs[1]] : [...msgs, ...(kind === "empty" ? [] : [{ role: "assistant", content: String(raw ?? "").slice(0, 1500) }]), { role: "user", content: RETRY_NOTE[kind] }];
@@ -174,7 +174,8 @@ const sourceOf = (input) => [...(input.recent ?? []), input.newest?.text ?? ""].
 import { pool } from "./pool.js";
 const SHORT = 200;   // 이보다 짧은 응답은 세부 호출을 건너뛴다
 const GROUP_SIZE = 3;   // 2.2.4 일괄 처리에서 한 번에 묻는 인물 수(인물 위키 기록기와 같은 값)
-async function analyzeLines(call, input, { onWarn = () => {}, light = false, maxDetail, group = false } = {}) {
+async function analyzeLines(call, input, { onWarn = () => {}, light = false, maxDetail, group = false, once = false } = {}) {   // once(2.5.7): 호출 한 번만 — 다시 묻지 않고 인물별로도 안 묻는다
+  if (once) maxDetail = 0;
   const cap = maxDetail ?? (light ? 3 : MAX_DETAIL);
   const source = sourceOf(input), newest = input.newest?.text ?? "";
   const known = knownInText(input.known, source);
@@ -191,7 +192,7 @@ async function analyzeLines(call, input, { onWarn = () => {}, light = false, max
     if (failureKind(raw) === "truncated") return null;   // 잘린 JSON을 고쳐 읽으면 인물이 빈 '성공'이 된다 — 다시 묻는다
     const j = jsonFrom(raw);   // 강한 모델이 JSON으로 답해도 받는다
     return j && (Array.isArray(j.people) || j.scene) ? j : null;
-  }, { minimal: LINES_STAGE1_MIN });
+  }, { minimal: LINES_STAGE1_MIN, ...(once ? { tries: 1 } : {}) });
   const merged = { ...overview, people: (overview.people ?? []).map((e) => ({ ...e })), emo: [], talk: [], rift: [], bond: [], belief: [], start: [] };
   const targets = merged.people.filter((e) => e.name && !e.extra && Math.max(Number(e.p) || 0, Number(e.s) || 0, Number(e.r) || 0) >= 1).slice(0, cap);
   let lite = light;
@@ -250,7 +251,8 @@ export async function analyzeStaged(call, input, opts = {}) {
 }
 
 // 형식이 틀리면 최대 2번 다시 요청한다(추론이 약한 모델은 군말·잘림이 잦다). call(messages) → 원문 문자열.
-export async function analyze(call, input, { staged = false, onWarn, light = false, format, group = false } = {}) {
+export async function analyze(call, input, { staged = false, onWarn, light = false, format, group = false, once = false } = {}) {
+  if (once) return analyzeLines(call, input, { onWarn, light, once });
   if (staged) return analyzeStaged(call, input, { onWarn, light, format, group });
   const msgs = buildMessages(input);
   let raw = await call(msgs), parsed, err;

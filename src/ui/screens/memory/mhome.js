@@ -1,6 +1,6 @@
 // 기억 화면 (1.8.3 목업 3): 상태 카드 하나(스위치·숫자 3·막대·범례) → 지난 대화 분석(큰 버튼) → 바로가기 4칸 → 기억 옵션 → 최근 기록.
 import { readChat, readChar } from "../../../data/apiread.js";
-import { featureGaps, fillFeatures, botContext } from "../../../data/featurefill.js";
+import { featureGaps, needsManualFill, fillFeatures, botContext } from "../../../data/featurefill.js";
 import { openCare } from "./careui.js";
 import { openEditAll } from "./editall.js";
 import { openAsk } from "./askui.js";
@@ -366,10 +366,10 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
 
   // ── 큰 버튼 하나 + 바로가기 4칸 ──
   // 2.2.25: 새 기능(종족·기후·옷차림 등)이 생기기 전에 기록한 채팅이면 버튼을 노랗게 — 누르면 AI 한 번으로 빈칸을 채우고, 미처리 기록이 있으면 이어서 분석
-  const gaps = folder ? featureGaps(folder, idx.settings?.inject ?? {}) : [];
+  const gaps = folder && needsManualFill(cur.chaId, cur.chatId, idx.settings?.inject ?? {}) ? featureGaps(folder, idx.settings?.inject ?? {}) : [];   // 2.5.7 저절로 채우니, 그게 실패했거나 꺼졌을 때만 할 일로 띄운다
   const fillGaps = async () => {
     try {
-      ctx.toast(`새 기능 채우는 중 · ${gaps.map((g) => g.label).join("·")}`);
+      ctx.toast(`빈칸 채우는 중 · ${gaps.map((g) => g.label).join("·")}`);
       const chat = await readChat(ctx.api, cur.ci, cur.ti).catch(() => null), ch = await readChar(ctx.api, cur.ci, cur.ti).catch(() => null);
       const changed = await fillFeatures(ctx.api, M.store, { chaId: cur.chaId, chatId: cur.chatId, chat, folder, gaps, bot: botContext(ch, Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character")) });
       ctx.toast(changed.length ? `채웠어요 · ${changed.slice(0, 6).join(", ")}${changed.length > 6 ? " …" : ""}` : "이야기에서 찾을 만한 게 없었어요. 다음 응답부터 기록돼요.");
@@ -378,14 +378,14 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     } catch (e) { fail(ctx)(e); }
   };
   const bigAct = caps.analyze && M.runner && gaps.length
-    ? (() => { const b = btn(plan?.todo ? `빈칸 채우고 분석 · ${plan.todo}개` : "빈칸 채우기", { kind: "primary", icon: "sparkle", onClick: fillGaps, id: "rb-mem-analyze", title: "이 채팅을 기록한 뒤에 생긴 기능의 빈칸을 지금까지의 이야기로 채워요(AI 1번)" }); b.classList.add("rb-mem-fill"); return b; })()
+    ? (() => { const b = btn(plan?.todo ? `빈칸 채우고 분석 · ${plan.todo}개` : "빈칸 채우기", { kind: "primary", icon: "sparkle", onClick: fillGaps, id: "rb-mem-analyze", title: "비어 있는 칸을 지금까지의 이야기로 채워요(AI 1번)" }); b.classList.add("rb-mem-fill"); return b; })()
     : caps.analyze && M.runner
     ? btn(plan?.todo ? `지난 대화 분석 · ${plan.todo}개` : "다시 분석", { kind: "primary", icon: "sparkle", onClick: analyze, id: "rb-mem-analyze" })
     : btn("기록 보기", { kind: "primary", icon: "brain", onClick: () => openDetail(), id: "rb-mem-analyze" });
   bigAct.classList.add("rb-mh-act");
   // 할 일 줄: 꺼짐 > 멈춤 > 새 기능 빈칸 > 미처리 > 다 됨
   const todoKind = !on ? "off" : botCfg.paused ? "err" : gaps.length ? "warn" : plan?.todo ? "info" : "ok";
-  const todoText = { off: "기억이 꺼져 있어요. 켜면 다음 응답부터 기록해요.", err: "연속으로 실패해서 자동 기록이 멈췄어요.", warn: `이 채팅을 기록한 뒤에 생긴 기능(${gaps.map((g) => g.label).join("·")})이 비어 있어요.`, info: `아직 분석 안 한 응답이 ${plan?.todo ?? 0}개 있어요.`, ok: plan ? "모든 응답이 분석됐어요." : "응답마다 자동으로 기록해요." }[todoKind];
+  const todoText = { off: "기억이 꺼져 있어요. 켜면 다음 응답부터 기록해요.", err: "연속으로 실패해서 자동 기록이 멈췄어요.", warn: `${gaps.map((g) => g.label).join("·")} 칸을 저절로 채우지 못했어요. 눌러서 채울 수 있어요.`, info: `아직 분석 안 한 응답이 ${plan?.todo ?? 0}개 있어요.`, ok: plan ? "모든 응답이 분석됐어요." : "응답마다 자동으로 기록해요." }[todoKind];
   const todoAct = todoKind === "err" ? btn("다시 켜기", { kind: "primary", onClick: () => setOn(true) }) : todoKind === "off" ? null : bigAct;
   const statusBox = h("section", { class: "rb-card bordered rb-mem-statuscard rb-mh" },
     h("div", { class: "rb-mh-l" },

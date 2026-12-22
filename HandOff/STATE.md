@@ -2,6 +2,11 @@
 - **보조 모델 PDF + ‘지난 대화 분석’ 버튼(12-22, v2.5.7·장기기억 1.6.6, 미배포)**: 포켓리스·리스바드의 모델 프리셋은 프로필에 'vision'이 없고 imageInput(‘이미지 입력’)이 꺼져 있으면 첨부를 말없이 버림(openai-compatible·nanogpt·deepinfra 등 기본 꺼짐, google·openrouter·vertex는 켜짐). 리스 소스 코드로 확인, 실기기·실제 API는 안 해 봄.
   - 버려짐(DUSK_NO_PDF)은 원래 글로 다시 보냈고 이제 까닭을 알림. 서비스가 거절(400 등, `pdfRefused`)하면 기록이 실패하던 것도 글로 한 번 더. `globalThis.__duskNoPdf(칸, "dropped"|"refused")`는 memory.js. 장기기억 PDF를 끄면 30분 기억을 지움.
   - 12-18 결정(‘PDF 없음’이라는 말만으로는 글로 안 보냄)은 그대로 둠.
+  - 빈칸 안내(종족·기후·관계 종류·옷차림): 새 채팅은 늘 비어 시작해 매번 떴음 → 홈에는 autoFill이 실패·꺼짐일 때만(`needsManualFill`). confirm="now"면 autoFill이 안 불리던 것도 `fillLater`로 고침. 돌보기 화면의 ‘지금 채우기’는 그대로.
+  - 호출 한도 AUX_MAX 3→2(기록 1 + 정리 노트 또는 밀린 일 1, 성인 자리 없앰). 위키 기록이 실패하면 러너가 같은 응답을 따로 4번까지 부르던 것 → `once`(1번, 자리 있을 때만, 실패는 세지 않고 "later"). 가짜 모델 시험: 실패 턴 4번 → 2번 이하. 인물 위키를 끈 채팅은 예전대로 인물마다 물어서 2번을 넘을 수 있음(안 바꿈).
+  - 끝난 분석이 다시 돌던 것: 러너가 커서만 봄 → doneHashes도 봄, fillGaps keepAhead, `plainOf`(삽화 표식 뺀 글)로도 대조, ‘마지막 응답만 분석’이 위키까지 같이(호출 1번).
+  - **미해결 기록 재시도가 늘 죽던 버그**: auto-wiki가 records에 적던 turnTry·autoTry·refused를 wiki-schema가 거부('record 손상') → 모델 호출 전 실패. 저장 형식은 안 넓히고 횟수는 메모리(autoretry TRIES), 거절·중지는 errorCode "refused"·"stopped". prepareLatest(…, rp)가 글로 응답을 찾아 재시도 결과를 제 응답에 넣음.
+  - 생성 중지: stopAll → `__duskStopAt` + auxSlots.halt()(다음 턴까지 뒷일 안 시작). 리스에 이미 나간 요청은 플러그인이 끊을 수 없음(결과만 버림). 시험 tests/memoryredo.test.js, 공용 틀 tests/turn-harness.mjs.
   - 버튼: MemHome 첫 화면에 `rb-mem-analyze-all`을 늘 표시. 빈 위키의 죽은 settingsOpen 버튼 3개 → m.jump="tools".
 - **유미 1.22.3 호환(12-22 "아직 못잡는다", v2.5.6·장기기억 1.6.5·캐싱 0.2.22, 12-22 배포)**: 진짜 유미를 원본 리스 화면에 띄워 재현. 훅만으로(요청 기록 막고) 3형식×스트리밍 켬/끔은 원래도 읽혔고, 못 읽는 경우가 넷이었음.
   - ① 유미가 10초 넘게 늦게 뜨면 등록 포기 → startPmHook이 뒤에서 4분쯤 더, 그 뒤엔 요청을 보낼 때마다 `__duskPmHook.again()`(20초에 한 번). ② 유미 1.22.0 머리말엔 dusk_atelier가 없어 리스가 메시지를 버림 → why "old". ③ 유미 훅은 기본 꺼짐(우리가 켤 수 없음) → 까닭마다 평생 한 번 알림(`dusk.ui.pmHint.*`). ④ 대화 말의 memo가 지워지면 본 답변도 kind "auxiliary", mode "v3"로 옴 → 답이 끝난 때에 맞는 것이 하나뿐일 때만 사용(pickUsage doneAt).

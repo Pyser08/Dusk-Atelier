@@ -20,3 +20,16 @@ test("채우기 지시문: 빈칸 기능 줄만, 인물 이름·최근 이야기
   assert.match(sys.content, /race\|Name/); assert.doesNotMatch(sys.content, /climate\|/);
   assert.match(user.content, /세라: 숲의 궁수/); assert.match(user.content, /귀를 쫑긋/); assert.match(user.content, /엘프 왕국/);
 });
+import { autoFill, needsManualFill } from "../src/data/featurefill.js";
+test("2.5.7 새 채팅의 빈칸은 할 일로 안 띄우고, 저절로 채우기가 실패했을 때만 띄운다", async () => {
+  const f = { v: 2, wiki: { documents: { a: doc("a", "세라") } } };
+  const store = { peekFolder: async () => f, updateFolder: async (_a, _b, fn) => fn(f) };
+  const chat = { message: [{ role: "char", data: "세라가 웃었다" }] };
+  const mk = (r) => ({ runLLMModel: async () => r, getDatabase: async () => ({}), pluginStorage: { getItem: async () => null } });
+  assert.equal(needsManualFill("c", "t"), false);
+  assert.equal(needsManualFill("c", "t", { autoFill: false }), true, "저절로 채우기를 껐으면 띄운다");
+  await assert.rejects(autoFill(mk({ type: "fail", result: "HTTP 401 invalid api key" }), store, { chaId: "c", chatId: "t", chat }));
+  assert.equal(needsManualFill("c", "t"), true); assert.equal(needsManualFill("c", "다른 채팅"), false);
+  await autoFill(mk({ type: "success", result: "race|세라|인간" }), store, { chaId: "c", chatId: "t", chat, force: true });
+  assert.equal(needsManualFill("c", "t"), false); assert.deepEqual(featureGaps(f), []);
+});

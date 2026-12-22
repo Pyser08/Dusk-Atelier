@@ -2,7 +2,7 @@
 // 코어 memoryreconcile은 본문 전체 해시(h)로 대조해서 꾸밈만 바꿔도 기억을 고아로 만들었다.
 // rescueAnchors를 reconcile 바로 앞에 부르면, 같은 메시지(같은 chatId 또는 id 없는 같은 자리)의 읽는 글(c)이 그대로일 때 옛 h를 새 h로 바꿔 둔다.
 import { extractMessageText, messageIdOf, messageIdentity, fullTextHash } from "./chattext.js";
-import { cleanForMemory } from "./cleantext.js";
+import { cleanForMemory, plainOf } from "./cleantext.js";
 
 const CH = new Map(), CH_MAX = 20000;
 export function contentHash(m) {
@@ -20,14 +20,14 @@ export function rescueAnchors(folder, messages, index = null) {
   if (!folder || !Array.isArray(messages) || !messages.length) return 0;
   const cur = index?.list ?? messages.map((m) => ({ mid: messageIdOf(m), h: messageIdentity(m) })), byMid = index?.byMid ?? new Map(cur.map((x, i) => [x.mid, i]).filter(([k]) => k));
   const present = new Set(cur.map((x) => x.h)), moved = new Map();
-  const cOf = (i) => contentHash(messages[i]);
+  const cOf = (i) => contentHash(messages[i]), cPlain = (i) => fullTextHash(plainOf(cleanForMemory(extractMessageText(messages[i]))).replace(/\s+/g, ""));
   // 1) c를 가진 앵커(기록·장면·커서)로 옛 h → 새 h 짝을 찾는다
   const anchors = [...Object.values(folder.people ?? {}).flatMap((p) => p.records ?? []), ...(folder.scenes ?? []), ...(folder.cursor ? [folder.cursor] : [])];
   for (const a of anchors) {
     if (!a?.c || !isId(a.h) || present.has(a.h) || moved.has(a.h)) continue;
     let i = a.mid && byMid.has(a.mid) ? byMid.get(a.mid) : -1;
     if (i < 0 && !a.mid && Number.isInteger(a.at) && cur[a.at] && !cur[a.at].mid) i = a.at;   // id 없는 옛 메시지는 같은 자리일 때만
-    if (i >= 0 && cOf(i) === a.c) moved.set(a.h, cur[i].h);
+    if (i >= 0 && (cOf(i) === a.c || cPlain(i) === a.c)) moved.set(a.h, cur[i].h);
   }
   if (!moved.size) return 0;
   // 2) 같은 옛 h를 쓰는 곳(기록·장면·커서·출처 src.hash·완료 목록)을 모두 새 h로

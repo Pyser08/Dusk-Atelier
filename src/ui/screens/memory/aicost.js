@@ -60,5 +60,5 @@ export function aiLegend() {
   return h("div", { class: "rb-ailegend", style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px", padding: "8px 10px", borderRadius: "12px", background: "var(--rb-surf2)", margin: "4px 0 8px" } },
     dot("none"), dot("line"), dot("call"), dot("ext"),
     h("span", { style: { fontSize: "12px", color: "var(--rb-sub)", display: "inline-flex", alignItems: "center" } }, "한 채팅에서 몇 번?",
-      infoBtn("자동 보조 호출은 응답 하나에 3번까지예요. 응답 뒤 기록 1번(기억·인물 위키·성인 기록까지 한 번에), ‘더 정확하게’면 응답 전 1번 더. 새 인물 성격·게이지·정리처럼 밀린 일이 있으면 남는 자리에서 해요. 성인 내용을 거절당하면 그 응답만 1번 더 물어요. ‘인물 여러 명 한 번에 묻기’를 끄면 인물 수만큼 늘어요.")));
+      infoBtn("자동 보조 호출은 응답 하나에 2번까지예요. 응답 뒤 기록 1번(기억·인물 위키·성인 기록까지 한 번에)에, 응답 전 정리(‘더 정확하게’)나 새 인물 성격·게이지·정리처럼 밀린 일 중 하나가 더 들어가요. 성인 내용을 거절당하면 그 응답만 1번 더 물어요. ‘인물 여러 명 한 번에 묻기’를 끄면 인물 수만큼 늘어요.")));
 }

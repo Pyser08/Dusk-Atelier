@@ -73,6 +73,8 @@ export function trackAi(label = "", signal = null) {
 }
 export function stopAll() {
   stoppedAt = Date.now();
+  // 2.5.7 중지 뒤에 뒷일(새 인물 성격·게이지·빈칸 채우기 등)이 몇 초 뒤 새로 시작해 안 멈춘 것처럼 보였다 → 이 턴의 자리를 닫고, 줄 선 기록도 건너뛰게 시각을 남긴다
+  try { globalThis.__duskStopAt = stoppedAt; globalThis.__duskAuxSlots?.halt?.(); } catch { /* 장부 없음 */ }
   for (const t of tasks.values()) { t.stopped = true; try { t.ctrl?.abort(); } catch { /* 이미 끊김 */ } }
   const list = [...active.values()];
   for (const a of list) { try { a.ctrl.abort(); } catch { /* 이미 끝남 */ } }
