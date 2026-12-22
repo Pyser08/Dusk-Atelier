@@ -18,7 +18,7 @@ export async function renderAiBot(ctx) {
   replace(ctx.main, host);
   if (!ctx.ext?.get?.("svc", "aibuild")) { replace(host, emptyState({ icon: "sparkle", title: "AI 봇 만들기 애드온이 꺼져 있어요", text: "설정 → 애드온에서 ‘AI 제작’을 켜면 쓸 수 있어요." })); return; }
   const st = (ctx.state.aibot ??= { name: "", way: "blank", botId: "" });
-  const [db, ws] = await Promise.all([dbRead(ctx.api, ["characters"]).catch(() => null), (ctx.workshop ??= createWorkshopLink(ctx.api)).status().catch(() => null)]);
+  const [db, ws] = await Promise.all([dbRead(ctx.api, ["characters"], { characters: ["chaId", "name"] }).catch(() => null), (ctx.workshop ??= createWorkshopLink(ctx.api)).status().catch(() => null)]);
   const chars = (Array.isArray(db?.characters) ? db.characters : []).map((c, i) => ({ id: c.chaId, name: c.name || "이름 없는 봇", i })).filter((c) => c.id);
   const ways = AIBOT_WAYS.filter((w) => w.id !== "workshop" || (ws?.installed && ws.enabled));
   if (!ways.some((w) => w.id === st.way)) st.way = "blank";

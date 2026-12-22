@@ -1,6 +1,7 @@
 // ProtLink+ (v1.9.2): Proton Drive 공유 링크를 캐릭터·모듈·플러그인에 연결해 두고, 새 파일이 올라오면 알려 주고 받아서 Dusk 업데이트로 넘긴다.
 // Proton에 연결하는 부분(링크 열기·비밀번호·폴더 훑기·파일 받기)은 src/protlink/의 원본 그대로이고, 나머지는 Dusk 방식으로 새로 만들었다.
 // 기본 켜짐, 키 dusk.protlink.on. 링크 목록 dusk.protlink.links.v1, 설정 dusk.protlink.settings.v1.
+import { dbLite } from "./dbcache.js";
 import { realmIdOf } from "../engine/realmopen.js";
 import { diffSnapshots, fitFiles, fitsKind, pendingOf, snapshotOf } from "../engine/protlink.js";
 import { listPlugins } from "./plugins.js";
@@ -115,10 +116,10 @@ export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, dri
     },
     // 연결 후보: 캐릭터·모듈·플러그인 목록(휴지통 제외)
     // #219 릴름에서 열기: 연결한 캐릭터의 릴름 번호
-    async realmOf(chaId) { try { const db = await api.getDatabase(["characters"]); return realmIdOf((db?.characters ?? []).find((c) => String(c?.chaId) === String(chaId))); } catch { return ""; } },
+    async realmOf(chaId) { try { const db = await dbLite(api, ["characters"], { characters: ["chaId", "realmId", "source"] }); return realmIdOf((db?.characters ?? []).find((c) => String(c?.chaId) === String(chaId))); } catch { return ""; } },
     async targets(kind) {
       if (kind === "plugin") return (await listPlugins(api)).filter((p) => !p.self).map((p) => ({ id: p.name, name: p.displayName, extra: p.version ? `v${p.version}` : "" }));
-      const db = await api.getDatabase(["characters", "modules"]);
+      const db = await (kind === "module" ? dbLite(api, ["modules"], { modules: ["id", "name"] }) : dbLite(api, ["characters"], { characters: ["chaId", "name", "type", "trashTime"] }));
       if (kind === "module") return (db?.modules ?? []).filter((m) => m && m.id).map((m) => ({ id: String(m.id), name: String(m.name ?? "(이름 없음)"), extra: "" }));
       return (db?.characters ?? []).filter((c) => c && c.chaId && c.type !== "group" && !c.trashTime).map((c) => ({ id: String(c.chaId), name: String(c.name ?? "(이름 없음)"), extra: "" }));
     },

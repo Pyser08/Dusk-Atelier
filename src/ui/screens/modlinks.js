@@ -1,5 +1,6 @@
 // 모듈 연결 (v1.7.0 5단계): 전역 · 페르소나 · 캐릭터 · 지금 채팅.
 // 개발자 모드의 오른쪽 패널, 일반 모드의 PC 팝오버, 모바일 시트가 같은 내용을 쓴다.
+import { dbLite } from "../../data/dbcache.js";
 import { loadCharacters, moduleFlags } from '../../data/modules.js';
 import { loadPersonaMap, setPersonaLink } from '../../data/persona.js';
 import { h, replace } from '../dom.js';
@@ -59,7 +60,7 @@ export function moduleLinks(ctx, e, { refresh, refreshDetail } = {}) {
   })().catch(() => replace(personaBox, muted("페르소나를 읽지 못했어요")));
   const loadChars = async () => {
     replace(charBox, loadingRow("캐릭터 불러오는 중"));
-    const db = await ctx.api.getDatabase(["characters"]);
+    const db = await dbLite(ctx.api, ["characters"], { characters: ["chaId", "name", "type", "trashTime", "modules"] });
     db.characters = (await loadCharacters(ctx.api, db?.characters)).list;
     const chars = (db?.characters ?? []).map((ch, i) => ({ ch, i })).filter((x) => x.ch && !x.ch.trashTime && x.ch.type !== "group");
     const linked = chars.filter((x) => x.ch.modules?.includes(m.id));

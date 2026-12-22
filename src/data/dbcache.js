@@ -8,7 +8,14 @@ const clone = (v) => (typeof structuredClone === "function" ? structuredClone(v)
 // 화면 목록·상태처럼 '읽기 전용'으로 쓰는 곳이 부른다. 캐시가 없는 환경(시험 등)에서는 그냥 getDatabase.
 // shared:true — 읽기 전용으로 쓰는 호출이라 복사본을 만들지 않는다(v1.8.3: 봇·모듈이 많을 때 통째 복사가 화면을 멈추던 원인).
 // 받은 값을 고치면 안 된다(최상위 객체는 새로 만들어 줘서 db.characters = … 같은 교체는 괜찮다).
-export const dbRead = (api, keys) => (typeof api.getDatabaseCached === "function" ? api.getDatabaseCached(keys, { shared: true }) : api.getDatabase(keys));
+// include(신고 #312): 필요한 칸만 받는다({characters: ["name"]}). 2026-12-20 이후 리스만 알아듣고, 옛 리스는 둘째 인자를 무시하고 전부 준다.
+// ⚠️ 이렇게 받은 봇·모듈은 칸이 빠져 있다. 보여 주기만 하고 setCharacter*·setDatabase*로 돌려보내지 말 것(빠진 칸이 지워진다).
+export const dbRead = (api, keys, include) => (typeof api.getDatabaseCached === "function" ? api.getDatabaseCached(keys, include ? { shared: true, include } : { shared: true }) : include ? dbLite(api, keys, include) : api.getDatabase(keys));
+// 캐시 없이 필요한 칸만 새로 읽기
+export const dbLite = (api, keys, include) => api.getDatabase(keys, { include });
+// 받은 목록에 빠진 칸이 없다고 확실할 때만 true: 리스가 '일부' 표시(__partialKeys)를 안 달았고, 부탁하지 않은 칸도 들어 있다(= 옛 리스가 전부 준 것)
+const KEPT = ["chaId", "id", "coldstorage"];
+export const isWhole = (res, key, fields) => { if (res?.__partialKeys?.includes?.(key)) return false; const list = res?.[key]; return Array.isArray(list) && list.some((x) => x && typeof x === "object" && Object.keys(x).some((f) => !fields.includes(f) && !KEPT.includes(f))); };
 // 화면용 짧은 캐시 전체의 세대 번호. 쓰기 계열 호출·invalidate 때 올라가고, 다른 캐시(열린 채팅 등)는 이 값이 바뀌면 버린다.
 let GEN = 0;
 export const cacheGen = () => GEN;
@@ -29,7 +36,35 @@ export function createDbCache(raw, { ttl = 45000, max = 12, now = () => Date.now
   // 12-19 OOM: TTL이 지난 값(봇 전체 + 딸린 채팅, 큰 사용자는 수백 MB)도 다음 읽기 전까지 붙잡고 있었다 → TTL이 지나면 놓는다
   const put = (keys, value) => { if (!value || typeof value !== "object") return; const t = now(); for (const k of keys) if (k in value) { const e = { t, value: value[k] }; map.delete(k); map.set(k, e); try { const d = setTimeout(() => { if (map.get(k) === e) map.delete(k); }, ttl + 50); d?.unref?.(); } catch { /* 타이머 없음 */ } } while (map.size > max) map.delete(map.keys().next().value); };
 
-  async function get(keys, { shared = false } = {}) {
+  // 필요한 칸만 읽기(#312): 온전한 값이 이미 있으면 그걸 쓰고, 일부만 받은 값은 'characters#name' 같은 다른 칸에 담는다.
+  // 일부 값을 'characters' 칸에 담으면 채팅까지 필요한 화면이 채팅 없는 봇을 받게 된다.
+  async function getLite(keys, include, shared) {
+    const slot = (k) => (include[k] ? `${k}#${[...include[k]].sort().join(",")}` : k);
+    const t = now(), src = {}, missing = [], wait = [];
+    for (const k of keys) {
+      const e = [map.get(k), map.get(slot(k))].find((x) => x && t - x.t < ttl);
+      if (e) src[k] = e.value;
+      else if (pend.has(k) || pend.has(slot(k))) wait.push([k, pend.get(k) ?? pend.get(slot(k))]);
+      else missing.push(k);
+    }
+    let first;
+    if (missing.length) {
+      const g = gen, inc = Object.fromEntries(missing.filter((k) => include[k]).map((k) => [k, include[k]]));
+      const p = Promise.resolve(Object.keys(inc).length ? raw.getDatabase(missing, { include: inc }) : raw.getDatabase(missing));
+      for (const k of missing) pend.set(slot(k), p);
+      try {
+        first = await p;
+        if (g === gen && first && typeof first === "object") for (const k of missing) if (k in first) { const s = !include[k] || isWhole(first, k, include[k]) ? k : slot(k); put([s], { [s]: first[k] }); }
+      } finally { for (const k of missing) if (pend.get(slot(k)) === p) pend.delete(slot(k)); }
+      for (const k of missing) if (first && k in first) src[k] = first[k];
+    }
+    for (const [k, p] of wait) { const v = await p; if (v && k in v) src[k] = v[k]; }
+    if (!Object.keys(src).length && missing.length && !first) return first;   // 읽기 권한 없음
+    return out(keys, src, shared);
+  }
+
+  async function get(keys, { shared = false, include = null } = {}) {
+    if (include && isList(keys)) return getLite(keys, include, shared);
     if (!isList(keys)) {   // 전체 읽기("*")는 캐시하지 않는다
       return raw.getDatabase(keys);
     }

@@ -1,3 +1,4 @@
+import { dbLite } from "./dbcache.js";
 import { PRESETS, mergeLabels } from "./stealth.js";
 import { setFoldOn } from "./stealth-fold.js";
 // 더스크 스텔스 '껍데기': 클로드·클로드 코드 모양의 왼쪽 사이드바와 위쪽 제목 줄을 플러그인이 리스 화면 문서에 직접 그린다.
@@ -347,7 +348,7 @@ export function createShell(api, opts = {}) {
   async function popModel() {
     const ci = await api.getCurrentCharacterIndex?.();
     const char = Number.isInteger(ci) && ci >= 0 ? await api.getCharacterFromIndex(ci) : null;
-    const db = await api.getDatabase(["modules", "enabledModules", "globalChatVariables"]);
+    const db = await dbLite(api, ["modules", "enabledModules", "globalChatVariables"], { modules: ["id", "customModuleToggle"] });
     const enabled = new Set([...(db?.enabledModules ?? []), ...(char?.modules ?? [])]);
     const mods = (db?.modules ?? []).filter((m) => enabled.has(m?.id));
     const toggles = collectToggles([char?.customModuleToggle, ...mods.map((m) => m.customModuleToggle)]);

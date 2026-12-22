@@ -1,5 +1,6 @@
 // 캐시용 프롬프트 배치 런타임 (2.2.6): 설정(dusk.cachelayout)과 지금 채팅의 하이파 V3·키워드 로어북을 모아 engine/cachelayout.js로 옮긴다.
 // 요청 직전 훅의 맨 뒤(turninfo)에서 Gemini(리스 자체)·Dusk 프로바이더 요청에만 쓴다. 실패하면 원래 요청 그대로.
+import { dbLite } from "./dbcache.js";
 import { splitHypa, appendLayout } from "../engine/cachelayout.js";
 import { readCharNow } from "./apiread.js";
 export const LAYOUT_KEY = "dusk.cachelayout";
@@ -16,7 +17,7 @@ export function createCacheLayout(api, { log = () => {} } = {}) {
     const lore = [];
     if (wantLore) {
       for (const e of [...(ch?.globalLore ?? []), ...(chat?.localLore ?? [])]) if (!isConstant(e)) lore.push(e.content);
-      try { const db = await api.getDatabase(["modules", "enabledModules"]); const ids = new Set([...(db?.enabledModules ?? []), ...(ch?.modules ?? []), ...(chat?.modules ?? [])]);
+      try { const db = await dbLite(api, ["modules", "enabledModules"], { modules: ["id", "lorebook"] }); const ids = new Set([...(db?.enabledModules ?? []), ...(ch?.modules ?? []), ...(chat?.modules ?? [])]);
         for (const m of db?.modules ?? []) if (ids.has(m.id)) for (const e of m.lorebook ?? []) if (!isConstant(e)) lore.push(e.content); } catch { /* 모듈 없음 */ }
     }
     return { hypa: chat?.hypaV3Data ?? null, lore };

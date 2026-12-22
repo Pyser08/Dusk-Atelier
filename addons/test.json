@@ -24,8 +24,8 @@
       "id": "provider",
       "name": "프로바이더 (개발 중단)",
       "category": "lab",
-      "version": "0.2.19",
-      "minCore": "2.5.0",
+      "version": "0.2.20",
+      "minCore": "2.5.4",
       "hooks": true,
       "retired": true,
       "desc": "개발이 중단된 애드온이에요. 관련 기능은 자동으로 동작하도록 바뀌었어요.",
@@ -52,8 +52,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/provider.js",
-      "sha256": "4980a4c701e0363eac03a4c32c67f96368d375d53bc975d12447bd623becf639",
-      "size": 165659
+      "sha256": "2614b58a89cd9389f36b182972242cd5a72ac8dcce65301cc216cb75aea8c204",
+      "size": 165739
     },
     {
       "id": "chattheme",
@@ -112,8 +112,8 @@
       "id": "memory",
       "name": "장기기억·관계도",
       "category": "memory",
-      "version": "1.6.2",
-      "minCore": "2.5.1",
+      "version": "1.6.3",
+      "minCore": "2.5.4",
       "hooks": true,
       "desc": "응답마다 인물별 기억을 쌓아 다음 응답에 넣고, 리수폿 인물 위키·인물 관계도·회귀·호감도 HUD를 써요.",
       "notes": [
@@ -139,8 +139,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/memory.js",
-      "sha256": "694fe15e8ee4be27df0dcc49a2ee5c5a2b5efb16c9c9a66d454de2b85a857c10",
-      "size": 3336792
+      "sha256": "15a0895fc3fb23fa743380528c1c0f2f1a7ac6706886d2430cd7af2308febdf7",
+      "size": 3336927
     },
     {
       "id": "cache",
@@ -183,8 +183,8 @@
       "id": "cards",
       "name": "기억카드",
       "category": "memory",
-      "version": "0.1.23",
-      "minCore": "2.5.1",
+      "version": "0.1.24",
+      "minCore": "2.5.4",
       "hooks": false,
       "requires": [
         "memory"
@@ -213,15 +213,15 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/cards.js",
-      "sha256": "878e597417a2a0db82725e5a738845bc0c1c71fccf65ff2ce52f44d5da8c119f",
-      "size": 683142
+      "sha256": "5d63c8e27657993c91dc27844bf76958fbd0f890d70fa5a61ec2ea30d7a353ab",
+      "size": 683206
     },
     {
       "id": "protlink",
       "name": "ProtLink+",
       "category": "manage",
-      "version": "0.1.12",
-      "minCore": "2.5.0",
+      "version": "0.1.13",
+      "minCore": "2.5.4",
       "hooks": false,
       "desc": "Proton Drive 공유 링크를 캐릭터·모듈·플러그인에 연결해 두고, 새 파일이 올라오면 알려 주고 받아서 업데이트로 넘겨요.",
       "notes": [
@@ -247,8 +247,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/protlink.js",
-      "sha256": "02e610da7d36874b6dae4bd1da55332a2ece6a0cf23cda280d269d06128faa2d",
-      "size": 979178
+      "sha256": "39a741ecf87d0b2ec54bc4a36959f7e5e4b78157284347fe15e71d29679797ef",
+      "size": 979858
     },
     {
       "id": "widgets",

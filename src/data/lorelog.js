@@ -3,6 +3,7 @@
 //   (리스 버전에 따라 이 훅이 없으면 출력 때 키·Dusk 규칙으로 추정한다)
 // · 응답이 나오면(output): 응답 앞부분을 열쇠로 기록에 붙여 저장한다
 // · 화면에 그릴 때(display): 열쇠가 맞는 응답 아래에 '📖 로어북 N개' 접는 버튼을 붙인다 (저장된 채팅은 건드리지 않음)
+import { dbLite } from "./dbcache.js";
 import { createSideCheck } from "./sidecheck.js";
 import { createBoxPlacer } from "./boxplace.js";
 import { primaryUserName } from "./usernames.js";
@@ -58,7 +59,7 @@ export function createLoreLog(api, { loreRuntime, above = null, quietMs = 1500, 
     for (const e of chat?.localLore ?? []) tagged.push({ entry: e, src: "채팅" });
     let user = "", vars = null;
     try {
-      const db = await api.getDatabase(["modules", "enabledModules", "username", "personas", "selectedPersona", "globalChatVariables"]);
+      const db = await dbLite(api, ["modules", "enabledModules", "username", "personas", "selectedPersona", "globalChatVariables"], { modules: ["id", "name", "lorebook"] });
       vars = db?.globalChatVariables ?? null;   // 12-06 신고 #100: 토글 값(꺼진 토글 로어북은 들어간 것으로 치지 않음)
       // 리스는 프롬프트의 {{user}}를 활성 페르소나(채팅에 묶인 것이 먼저) 이름으로 렌더한다 — 전역 username만 쓰면 이름이 다를 때 그 줄을 못 찾는다
       user = primaryUserName(db, chat);

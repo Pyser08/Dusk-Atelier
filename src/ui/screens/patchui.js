@@ -1,3 +1,4 @@
+import { dbLite } from "../../data/dbcache.js";
 import { characterImpact, impactText, moduleImpact } from '../../engine/impact.js';
 import { loadPersonaMap } from '../../data/persona.js';
 import { loadCharacters } from '../../data/modules.js';
@@ -47,7 +48,7 @@ async function impactOf(ctx, kind, target) {
       const chars = (await loadCharacters(ctx.api, db?.characters)).list;
       return impactText(moduleImpact(target.id, { characters: chars, enabledModules: db?.enabledModules ?? [], personaMap: pm.map, personas: db?.personas ?? [], enabled: (db?.modules ?? []).some((m) => m?.id === target.id) }));
     }
-    const db = await ctx.api.getDatabase(["characters", "modules"]);
+    const db = await dbLite(ctx.api, ["characters", "modules"], { characters: ["chaId", "name", "type", "trashTime", "characters"], modules: ["id", "name"] });
     return impactText(characterImpact(target, { characters: db?.characters ?? [], modules: db?.modules ?? [] }));
   } catch {
     return "";
@@ -112,7 +113,7 @@ export async function applyDroppedPatch(ctx, file) {
   let cands;
   try {
     if (isMod) cands = ((await ctx.svc.load()).entries ?? []).map((x) => ({ id: x.module.id, name: x.module.name ?? "", ns: x.module.namespace ?? "" })).filter((x) => x.name === patch.name);
-    else cands = ((await ctx.api.getDatabase(["characters"]))?.characters ?? []).map((c, i) => ({ i, chaId: c.chaId, name: c.name ?? "" })).filter((x) => x.name === patch.name);
+    else cands = ((await dbLite(ctx.api, ["characters"], { characters: ["chaId", "name"] }))?.characters ?? []).map((c, i) => ({ i, chaId: c.chaId, name: c.name ?? "" })).filter((x) => x.name === patch.name);
   } catch (e) { return ctx.toast(`대상을 찾지 못했어요: ${e?.message ?? e}`, { error: true }); }
   if (isMod && patch.namespace && cands.some((x) => x.ns === patch.namespace)) cands = cands.filter((x) => x.ns === patch.namespace);
   if (!cands.length) return ctx.toast(`'${patch.name}' 이름의 ${isMod ? "모듈" : "캐릭터"}를 찾지 못했어요. 목록에서 대상의 ⋯ 메뉴 → 패치 적용으로 골라 주세요.`, { error: true });

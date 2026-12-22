@@ -1,3 +1,4 @@
+import { dbLite } from "../../data/dbcache.js";
 import { buildPatch, changedAssetPaths, planPatch, viewKeys } from '../../engine/patch.js';
 import { fpsOn, toggleFps } from '../fpsmeter.js';
 import { nextVersion } from '../../engine/devcheck.js';
@@ -76,7 +77,7 @@ export function experimentalCard(ctx, onChange) {
 async function loadTargets(ctx) {
   const { entries } = await ctx.svc.load();
   const mods = entries.map((e) => ({ kind: "module", key: `m:${e.module.id}`, id: e.module.id, name: e.module.name ?? "", sub: e.module.namespace || "" }));
-  const db = await ctx.api.getDatabase(["characters"]);
+  const db = await dbLite(ctx.api, ["characters"], { characters: ["chaId", "name", "type", "trashTime", "creator"] });
   db.characters = (await loadCharacters(ctx.api, db?.characters)).list;
   const chars = (db?.characters ?? []).map((c, i) => c && !c.trashTime && c.type !== "group" ? { kind: "character", key: `c:${c.chaId}`, i, chaId: c.chaId, name: c.name ?? "", sub: c.creator ? `제작자 ${c.creator}` : "" } : null).filter(Boolean);
   return { mods, chars };

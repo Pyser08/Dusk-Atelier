@@ -3,6 +3,7 @@
 // - 알림(beforeRequest): 요청 사본 끝에 지금 장면 캐릭터의 직전 옷·태그와 쓸 수 있는 키워드를 짧게 붙인다.
 // - 직전 상황: 요청 기록에서 캐릭터별 마지막 옷·태그를 읽어(저장 안 함, 리롤 안전) 교정 때 빠진 옷을 채운다.
 // 에셋 목록은 봇·채팅별로 5분 캐시. 응답이 나오는 중(스트리밍)에는 새로 읽지 않는다(getCharacterFromIndex는 채팅 전체를 복사해 무겁다).
+import { dbLite } from "./dbcache.js";
 import { createSideCheck } from "./sidecheck.js";
 import { regexAppendsExt, buildAssetIndex, fixImgTags } from "../engine/imgtagfix.js";
 import { hintForMessages, insertHint } from "../engine/imghint.js";
@@ -41,7 +42,7 @@ export function createImgTagFix(api, { log = (...a) => console.log("[Dusk 이미
       if (Array.isArray(chat?.modules)) pinned.push(...chat.modules);
     }
     try {   // 켜진 모듈의 에셋(읽기만, 실패하면 봇 에셋만 쓴다)
-      const db = typeof api.getDatabase === "function" ? await api.getDatabase(["modules", "enabledModules"]) : null;
+      const db = typeof api.getDatabase === "function" ? await dbLite(api, ["modules", "enabledModules"], { modules: ["id", "assets", "regex"] }) : null;
       // 전역·봇 고정·채팅 지정을 모두 합친다. 모자라면 멀쩡한 태그를 지우게 되므로 넉넉하게 잡는 쪽이 안전하다.
       const enabled = new Set([...(Array.isArray(db?.enabledModules) ? db.enabledModules : []), ...pinned]);
       for (const m of Array.isArray(db?.modules) ? db.modules : []) {
