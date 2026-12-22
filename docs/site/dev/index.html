@@ -1,12 +1,12 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>개발자 가이드 · Dusk Atelier</title><link rel="icon" href="../assets/img/icon.webp"><link rel="stylesheet" href="../assets/site.css?v=20261122"></head>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>개발자 가이드 · Dusk Atelier</title><link rel="icon" href="../assets/img/icon.webp"><link rel="stylesheet" href="../assets/site.css?v=20261222"></head>
 <body data-root="../" data-page="dev/">
 <div class="wrap"><nav class="side"></nav><main>
 <span class="eyebrow">개발자</span><h1>개발자 가이드</h1>
 <p class="lead">모듈·봇 제작자는 패치 배포를, 플러그인 개발자는 연동과 빌드를 여기서 찾아요.</p>
 <h2 id="devmode">개발자 모드</h2>
-<p>도구 탭 맨 위 스위치로 켜요(고급 모드에서 켜면 캐릭터·모듈 오른쪽 상세 패널과 개발 탭이 생겨요). 수정한 부분만 담은 업데이트 패치를 쉽게 만들어 배포할 수 있어요.</p>
+<p><b>설정 → 화면·앱 → 고급 → 개발자 모드</b>로 켜요(고급 모드에서만 보여요). 켜면 캐릭터·모듈 오른쪽 상세 패널과 작업실의 개발 화면이 생겨요. 수정한 부분만 담은 업데이트 패치를 쉽게 만들어 배포할 수 있어요.</p>
 <h2 id="patch">패치(.rbupatch) 만들기</h2>
-<div class="demo" id="patch-steps"><h4>체험 · 패치 만드는 3단계</h4><p class="cap">단계를 눌러 보세요. 도구 탭, 모듈 메뉴, 봇 상세에서 열어요.</p><div class="stage"><button>1 기준</button><button>2 바뀐 내용</button><button>3 파일</button></div><p class="pp" style="margin:6px 0 0"></p></div>
+<div class="demo" id="patch-steps"><h4>체험 · 패치 만드는 3단계</h4><p class="cap">단계를 눌러 보세요. 개발 화면(작업실 → 개발), 모듈 메뉴, 봇 상세에서 열어요.</p><div class="stage"><button>1 기준</button><button>2 바뀐 내용</button><button>3 파일</button></div><p class="pp" style="margin:6px 0 0"></p></div>
 <p>만든 뒤 지금 상태를 새 기준으로 옮길 수 있어요. 그러면 다음 패치에는 그 뒤에 고친 것만 들어가요. 바꾼 에셋도 함께 넣을 수 있어요.</p>
 <div class="note"><span class="ico">📦</span><div>바뀐 필드와 바뀐 목록 항목만 담아서 대형 봇·모듈도 패치가 작아요. 예: 276MB 모듈에서 로어 5개 수정 → 약 20KB.</div></div>
 <h3>받는 사람 쪽</h3>
@@ -43,4 +43,4 @@ node tools/build.mjs --check   # 빌드 결과가 저장소의 dusk_atelier.js�
 <div class="pager"><a href="../guide/faq.html"><small>← 이전</small>자주 묻는 질문</a><a class="n" href="host.html"><small>다음 →</small>호스트 호환 규칙</a></div>
 <footer>AGPL-3.0 · <a href="https://github.com/Pyser08/Dusk-Atelier">GitHub</a></footer>
 </main><aside class="toc"></aside></div>
-<script src="../assets/site.js?v=20261122"></script></body></html>
+<script src="../assets/site.js?v=20261222"></script></body></html>
