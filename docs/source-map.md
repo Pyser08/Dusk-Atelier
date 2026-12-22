@@ -1,4 +1,4 @@
-# Dusk Atelier 소스 구조 지도 (v2.5.5 기준, tools/source-map.mjs로 자동 생성)
+# Dusk Atelier 소스 구조 지도 (v2.5.6 기준, tools/source-map.mjs로 자동 생성)
 
 > **다른 AI/새 세션 인계:** 먼저 `HandOff/README.md` → `HandOff/STATE.md` → `HandOff/TASK-MAP.md` 순서로 읽는다.
 
@@ -41,7 +41,7 @@
 - `cachelayout.js` (37줄) 캐시용 프롬프트 배치 런타임 (2.2.6): 설정(dusk.cachelayout)과 지금 채팅의 하이… — LAYOUT_KEY, LAYOUT_DEFAULT, createCacheLayout
 - `cachepopup.js` (40줄) 12-13 사용자 결정: 리스 화면 한가운데에 '캐싱 애드온을 설치해 주세요' 창을 한 번 띄운다. … — CACHE_POPUP_KEY, needCachePopup, showCachePopup
 - `cacheslot.js` (44줄) 12-13 캐시 엔진을 갈아 끼우는 자리(장기기억 쪽). 캐싱 애드온이 켜지면 use(kit), 꺼지… — createCacheSlot
-- `cacheview.js` (274줄) 응답 아래 캐시 상자 런타임 (11-30, 장기기억 애드온): 기억이 들어간 요청마다 응답이 끝난 뒤… — CACHE_LOG_KEY, createCacheView, trimFor, cacheDiagOf
+- `cacheview.js` (285줄) 응답 아래 캐시 상자 런타임 (11-30, 장기기억 애드온): 기억이 들어간 요청마다 응답이 끝난 뒤… — CACHE_LOG_KEY, createCacheView, trimFor, cacheDiagOf
 - `cardassets.js` (6줄) 카드 에셋(자동 생성): 기본 프레임 1장(글자 제거·투명 처리, 1024x1536 WebP)과 Gi… — CARD_FRAME_DATA, CARD_FONT_DATA, CARD_FRAME_SIZE
 - `cardbot.js` (34줄) 카드로 새 봇 객체 만들기. 원본 봇은 수정하지 않고 새 객체만 반환한다. — buildCardCharacter
 - `cardflow.js` (79줄) 카드 만들기 흐름(AI 호출 3회: 카드·연결·첫 메시지)과 에셋 고르기. 화면 코드 없이 api만 … — roleNamesOf, generateCard, generateLink, listBotImages, pickIllustrations
@@ -147,7 +147,7 @@
 - `prices.js` (34줄) 모델 가격표(12-01, 장기기억 애드온): OpenRouter 공개 모델 목록(키 없이 GET)을 … — PRICE_KEY, createPrices
 - `profileseed.js` (211줄) addon-rebuild: 인물 기본 성격 + 채팅별 NSFW 값을 미리 만들어 둔다. — personaInfo, currentChatObj, userNsfwNeed, missingAxes, fillAxes
 - `protlink.js` (224줄) ProtLink+ (v1.9.2): Proton Drive 공유 링크를 캐릭터·모듈·플러그인에 연결해… — PL_KEY, PL_LINKS, REALM_BLOCKED, PL_SET, PL_ORIGINAL
-- `providerhook.js` (99줄) 프로바이더 사용량 훅 받기(12-14). 리스는 양쪽 헤더가 서로를 허락한 플러그인의 메시지만 전달하… — startProviderHook, pluginPresent, PM_HOOK_ID, pmEnvelope, PM_HOOK_DEF
+- `providerhook.js` (117줄) 프로바이더 사용량 훅 받기(12-14). 리스는 양쪽 헤더가 서로를 허락한 플러그인의 메시지만 전달하… — startProviderHook, pluginPresent, PM_HOOK_ID, pmEnvelope, PM_HOOK_DEF
 - `quietmemory.js` (18줄) 12-14 캐싱 애드온은 장기기억에 끼워 쓰므로 켜면 장기기억도 켜진다. 사용자가 고른 건 캐싱뿐이니… — QUIET_KEY, QUIET_TEXT, quietMemory
 - `regexprep.js` (26줄) v1.8.1 정규식 전처리 공급자: 이 채팅에 적용할 정규식 목록을 모아 준다. 읽기만 하며 실패하면… — createRegexPrep
 - `regrade.js` (20줄) 12-14 등급 다시 매기기 실행: AI 호출은 저장 잠금 밖에서 하고, 받은 만큼만 한 번에 저장한… — regradeFolder
@@ -418,7 +418,7 @@
 - `pregedit.js` (54줄) 12-05 임신 상태 직접 바꾸기(순수). 위키 '월경·임신' 칸(cycle.state)과 나의 주기… — PREG_MAX_WEEKS, pregWeeks, editPregnancy, editCycleDay, cycleDayNow
 - `promptimport.js` (46줄) 기억·리수폿 프롬프트 불러오기 (순수): JSON·리스 프리셋(.risup)에서 '프롬프트 후보'를 … — PROMPT_MAX, toJson, fromPreset, fromJson, fit
 - `protlink.js` (77줄) ProtLink+ 순수 로직: 파일 종류 분류 · 연결 후보 순위 · 변경 비교. api·화면 없음. — KIND_LABEL, KINDS, fileKinds, fitsKind, guessKind
-- `providerusage.js` (77줄) 프로바이더 사용량 훅 (12-14, 사용자 결정): 유미·마루 같은 프로바이더 플러그인이 요청을 끝낼… — USAGE_CHANNEL, PM_NAME, CPM_NAME, IPC_PLUGINS, usageFromPm
+- `providerusage.js` (93줄) 프로바이더 사용량 훅 (12-14, 사용자 결정): 유미·마루 같은 프로바이더 플러그인이 요청을 끝낼… — USAGE_CHANNEL, PM_NAME, CPM_NAME, IPC_PLUGINS, usageFromPm
 - `quirks.js` (128줄) 장기기억 '버릇 교정' 1단계: 감지기(순수, AI 호출 없음). — WINDOW, MIN_HITS, MIN_SPREAD, ECHO_LEN, ECHO_COVER
 - `races.js` (304줄) 장기기억 애드온(0.3.22): 종족 표·계산(순수). 기록기 AI가 인물의 종족을 한 줄로 알려 주… — RACES, RACE_BY_ID, FRAMES, raceIdOf, RACE_STAGE1
 - `rawrecall.js` (99줄) 2.2.2 원문 회상(순수 함수): 지난 대화 원문을 조각내고, 의미 순위와 글자 순위를 합쳐(RRF… — splitText, stripStatus, buildChunks, sceneDates, lexScores

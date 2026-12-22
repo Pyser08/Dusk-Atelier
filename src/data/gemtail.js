@@ -356,9 +356,9 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   }
   // 응답이 끝난 뒤 그 턴의 실제 토큰을 읽는다(표시용, 요청과 무관). 아직 기록에 없으면 null
   // 12-14 프로바이더가 직접 알려 준 값(표시용 — 효과 판정·경로 판정에는 쓰지 않는다. 12-19 #293 이어붙이기 멈춤 판정만 예외). 리스 직결로 아는 채팅에서는 보조 호출 값일 수 있어 쓰지 않는다
-  function fromHook(st, sentAt) {
+  function fromHook(st, sentAt, doneAt = 0) {
     if (!st || (!st.viaPlugin && !st.nameless && st.model)) return null;
-    const u = pickUsage(sentAt, st.lastAt > sentAt ? st.lastAt : Infinity); if (!u) return null;
+    const u = pickUsage(sentAt, st.lastAt > sentAt ? st.lastAt : Infinity, { near: 120e3, doneAt }); if (!u) return null;   // 2.5.6 near: 다른 플러그인·트리거가 요청 직전에 오래 걸리면 15초를 넘겨 시작한다
     return { at: u.startedAt, model: u.model, gemini: isGeminiName(u.model), input: u.input, cached: u.cached, cacheWrite: u.write ?? 0, out: u.out, think: null, hook: true, ...(u.cost != null ? { cost: u.cost } : {}), ...(u.tier ? { tier: u.tier } : {}), info: { host: "", provider: u.sender, model: u.model, status: 200, out: u.out, hasCacheField: true, seen: 1, keys: [], tier: u.tier ?? "" } };
   }
   // 12-22 프로바이더 끝단 확인: 이번 요청이 실제로 나간 본문을 기록에서 찾아 기억이 남아 있는지 센다(engine/reqprobe). 못 가려내면 null
@@ -377,8 +377,8 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     if (!st.probed?.r) { try { const logs = await api.getFetchLogs(); if (logs !== null) noteProbe(st, sentAt, withDuskSent(logs)); } catch { return null; } }
     return st.probed?.at === sentAt ? st.probed.r : null;
   }
-  async function read(key, sentAt, needle = "") {
-    const told = fromHook(chats.get(key), sentAt); if (told) { const s0 = chats.get(key); if (s0.lastAt === sentAt) stuckLearn(s0, key, sentAt, told); return told; }   // 신고 #293: 플러그인 경로는 이 값만 안다(본 답변 값만 오니 멈춤 판정엔 쓴다)
+  async function read(key, sentAt, needle = "", doneAt = 0) {
+    const told = fromHook(chats.get(key), sentAt, doneAt); if (told) { const s0 = chats.get(key); if (s0.lastAt === sentAt) stuckLearn(s0, key, sentAt, told); return told; }   // 신고 #293: 플러그인 경로는 이 값만 안다(본 답변 값만 오니 멈춤 판정엔 쓴다)
     if (allowed === null) await ask();   // 12-06 첫 턴: 권한 확인이 아직 안 끝났으면 기다린다(예전엔 바로 null → 1턴 상자 없음)
     const st = chats.get(key); if (!allowed || !st) return null;
     try {
