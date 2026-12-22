@@ -1,9 +1,9 @@
 ## [2.5.0 준비] 브랜치 fix/report-294-313 (feat/ui-renewal 95879889에서 분기, 12-21) — 미배포·main 안 합침
-- **프로바이더 끝단 확인(12-22 "후킹 만들어봐", v2.5.4에 합침, 캐싱 0.2.20, 미배포)**: 옵션 없는 프로바이더가 실제로 보낸 본문을 getFetchLogs에서 찾아 읽기만 함. `engine/reqprobe.js`(열쇠=내 마지막 말+맨 앞 지침, 기억 줄 수 세기) → `data/gemtail.js` probe() → `cacheview` 상자 ‘기억 전달’. 못 가려내면 '모름'(추측 안 함).
+- **프로바이더 끝단 확인(12-22 "후킹 만들어봐", v2.5.4에 합침, 캐싱 0.2.20, 12-22 배포)**: 옵션 없는 프로바이더가 실제로 보낸 본문을 getFetchLogs에서 찾아 읽기만 함. `engine/reqprobe.js`(열쇠=내 마지막 말+맨 앞 지침, 기억 줄 수 세기) → `data/gemtail.js` probe() → `cacheview` 상자 ‘기억 전달’. 못 가려내면 '모름'(추측 안 함).
   - 순서: 협조 훅 값 → 요청 기록 → 모름. 표식([Dusk Memory)이 빠졌거나 앞 턴 기록이 잡히면 가려낸 이번 기록에서 토큰을 읽음. 저장은 줄 수·상태뿐, 글은 안 남김.
   - 진짜 유미 1.22.0 + 가짜 서버(옵션·훅 끔, 3형식×스트리밍 켬/끔 + 기억 뺀 턴): RisuBard 7/7 토큰·캐시·기억 전달, 원본 리스 웹 7/7 기억 전달(답은 "Streamed Fetch"라 토큰 모름). PocketRisu·폰·실제 유료 API는 안 해 봄. 빌드한 전체 플러그인이 아니라 엔진(gemtail+cacheview)만 묶어 시험.
   - Gemini 본문 끝 200자는 안전 설정이라 늘 같음 → 같은 기록인지는 본문 전체 지문으로. 컵케이크는 라이선스가 AI 분석을 막아 열지 말 것.
-- **v2.5.4 준비(12-22, #312 "312부터 진행", 미배포)**: 리스 PR #1309(12-20 합쳐짐, 정식판 v2026.10.295엔 없음)의 getDatabase(keys, {include}) 사용. `dbcache.js` dbRead(api, keys, include)·dbLite·isWhole.
+- **v2.5.4(12-22 배포, #312 "312부터 진행")**: 리스 PR #1309(12-20 합쳐짐, 정식판 v2026.10.295엔 없음)의 getDatabase(keys, {include}) 사용. `dbcache.js` dbRead(api, keys, include)·dbLite·isWhole.
   - 옛 리스는 둘째 인자를 무시하고 전부 줌(그대로 작동). 일부만 받은 값은 캐시 'characters#칸들'에 따로 담음 — 'characters'에 담으면 다른 화면이 채팅 없는 봇을 받는다. 보여 주기만 하는 곳만 바꿈, **받은 봇을 되쓰는 곳은 안 바꿈**.
   - 새로 dbLite를 쓸 땐 끝까지 따라가 볼 것: castlore modulesOf는 breakcause stageOf가 regex도 씀. dbcache는 애드온이 나눠 쓰는 코어 모듈이라 내보내는 이름이 늘면 minCore도 올려야 함(memory·cards·protlink·provider 2.5.4).
   - 화면 비교(봇 60·채팅 8×60·모듈 12, 리스 실제 필터 코드): 6화면 글자 같음, 관리 홈 7844→883KB, 모듈 6966→138KB, 개발 6832→5KB. 실제 새 리스·실기기는 안 재 봄.
