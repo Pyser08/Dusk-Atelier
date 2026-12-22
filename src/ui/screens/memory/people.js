@@ -186,7 +186,7 @@ async function deleteWithCascade(env, key, r) {
   await editFolder(env, (f) => { deleteRecord(f, key, r.id, { alsoRelated: !!also }); });
 }
 async function cleanOrphans(env) {
-  const ok = await confirmDialog(env.ctx.win, { title: "고아 기록 정리", body: "다시 생성되거나 삭제된 응답에 연결된 기록·장면·관계 변화·열린 항목을 지워요. 그 응답이 닫았던 열린 항목은 다시 열려요.", ok: "정리", danger: true }); if (!ok) return;
+  const ok = await confirmDialog(env.ctx.win, { title: "고아 기록 정리", body: "다시 생성되거나 삭제된 응답에 연결된 기록·장면·관계 변화·안 풀린 이야기를 지워요. 그 응답이 닫았던 안 풀린 이야기는 다시 열려요.", ok: "정리", danger: true }); if (!ok) return;
   await editFolder(env, (f) => { const ms = env.chatItem.chat?.message ?? []; rescueAnchors(f, ms); cleanOrphansIn(f, ms); });
 }
 export function personDetail(env, host, key, embedded = false) {
@@ -257,7 +257,7 @@ const storyItem = (env, x) => {
     { label: "수정", onClick: async () => { const v = await ask("관계 변화 수정", "내용 (80자)", x.raw ?? ""); if (v?.trim()) editFolder(env, (f) => { const it = f.rels?.[x.relKey]?.items?.[x.relIdx]; if (it) it.d = v.trim().slice(0, 80); }); } },
     { label: "삭제", danger: true, onClick: async () => { if (await confirmDialog(ctx.win, { title: "이 관계 변화를 지울까요?", body: "지운 항목은 되돌릴 수 없어요.", ok: "삭제", danger: true })) editFolder(env, (f) => { f.rels?.[x.relKey]?.items?.splice(x.relIdx, 1); }); } });
   if (local && x.kind === "open") items.push(
-    { label: "수정", onClick: async () => { const v = await ask("약속·열린 항목 수정", "내용 (80자)", x.text); if (v?.trim()) editFolder(env, (f) => { const o = f.open?.find((y) => y.id === x.id); if (o) o.text = v.trim().slice(0, 80); }); } },
+    { label: "수정", onClick: async () => { const v = await ask("약속·안 풀린 이야기 수정", "내용 (80자)", x.text); if (v?.trim()) editFolder(env, (f) => { const o = f.open?.find((y) => y.id === x.id); if (o) o.text = v.trim().slice(0, 80); }); } },
     { label: "해결로 표시", onClick: () => editFolder(env, (f) => { const o = f.open?.find((y) => y.id === x.id); if (o) { o.closed = true; delete o.closedBy; delete o.closedOrphan; o.closedAt = f.cursor?.at ?? null; } }) },
     { label: "삭제", danger: true, onClick: async () => { if (await confirmDialog(ctx.win, { title: "이 항목을 지울까요?", body: "해결된 일이라면 지우지 말고 ‘해결로 표시’를 써 보세요.", ok: "삭제", danger: true })) editFolder(env, (f) => { f.open = (f.open ?? []).filter((y) => y.id !== x.id); }); } });
   if (local && x.kind === "state" && x.histId) items.push(

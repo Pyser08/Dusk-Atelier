@@ -172,7 +172,7 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
   function alertCache(pi, cause = null) {
     try { onCacheAlert?.(pi); } catch { /* 알림만 실패 */ }
     if (!chip || callShow) return;   // 호출 표시가 켜져 있으면 그 칩에 이미 캐시 %가 나온다
-    chipSet(`⚠ 캐시가 깨졌어요 · ${cacheLine(pi)}`, `<div style='opacity:.75'>앞부분이 바뀌면 그 뒤 전체를 새로 읽어서 비용·시간이 늘어요. 옛 메시지를 고쳤다면 자연스러운 일이에요.</div>${cause ? `<div style='margin-top:2px'>${esc(cause.text)}</div>` : ""}<div style='opacity:.6;margin-top:2px'>자세히: 장기 기억 → 고급 → 캐시 진단</div>`);
+    chipSet(`⚠ 캐시가 깨졌어요 · ${cacheLine(pi)}`, `<div style='opacity:.75'>앞부분이 바뀌면 그 뒤 전체를 새로 읽어서 비용·시간이 늘어요. 옛 메시지를 고쳤다면 자연스러운 일이에요.</div>${cause ? `<div style='margin-top:2px'>${esc(cause.text)}</div>` : ""}<div style='opacity:.6;margin-top:2px'>자세히: 장기 기억 → 설정 → 인물 위키 고급 → 캐시 진단</div>`);
     clearTimeout(ui.hide); ui.hide = setTimeout(chipRemove, 9e3);
   }
   // ── 훅 ──

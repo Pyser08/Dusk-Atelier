@@ -755,7 +755,7 @@ async function viewCreate(ctx) {
 async function installDraft(ctx, code, meta, runCheck) {
   const r = runCheck();
   if (r.some((x) => x.level === "err")) return ctx.toast("오류를 먼저 고쳐 주세요", { error: true });
-  if (typeof ctx.api.setDatabase !== "function") return ctx.toast("이 RisuAI에서는 플러그인 안에서 설치할 수 없어요. 내려받아서 설정 → 플러그인에서 가져와 주세요.", { error: true, seconds: 8 });
+  if (typeof ctx.api.setDatabase !== "function") return ctx.toast("이 RisuAI에서는 플러그인 안에서 설치할 수 없어요. 내려받아서 리스 설정 → 플러그인에서 가져와 주세요.", { error: true, seconds: 8 });
   const obj = T.toPluginObject(code);
   const before = (await ctx.api.getDatabase(["plugins"]).catch(() => null))?.plugins ?? [];
   const exists = before.some((p) => p.name === obj.name);

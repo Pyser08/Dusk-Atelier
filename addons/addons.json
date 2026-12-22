@@ -5,8 +5,8 @@
       "id": "manage",
       "name": "캐릭터·모듈·플러그인 관리",
       "category": "manage",
-      "version": "0.1.7",
-      "minCore": "2.5.0",
+      "version": "0.1.8",
+      "minCore": "2.5.1",
       "hooks": false,
       "desc": "캐릭터를 폴더로 정리하고 에셋·로어북을 다듬고, 모듈을 켜고 끄고 연결하고, 플러그인 새 버전을 확인해요.",
       "notes": [
@@ -17,8 +17,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/manage.js",
-      "sha256": "2f80af035810b0a92d334a5288befef933015e33cb33a76ba77d77826da075e5",
-      "size": 85983
+      "sha256": "31aa445722f101074a5af4e73a9791c62a1df08bb5ba5857101b2b2af99fddae",
+      "size": 85990
     },
     {
       "id": "provider",
@@ -112,8 +112,8 @@
       "id": "memory",
       "name": "장기기억·관계도",
       "category": "memory",
-      "version": "1.6.0",
-      "minCore": "2.5.0",
+      "version": "1.6.1",
+      "minCore": "2.5.1",
       "hooks": true,
       "desc": "응답마다 인물별 기억을 쌓아 다음 응답에 넣고, 리수폿 인물 위키·인물 관계도·회귀·호감도 HUD를 써요.",
       "notes": [
@@ -139,15 +139,15 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "17d5a2eedc3efa93eff9f5104bcb9d40f8104ca4da5f0ff383f813f7a8ddd1ee",
-      "size": 3332875
+      "sha256": "d43c06bdf272ee385023be8330bb9120ee7f23dcad00f291c694b424f518830a",
+      "size": 3336500
     },
     {
       "id": "cache",
       "name": "캐싱",
       "category": "memory",
-      "version": "0.2.18",
-      "minCore": "2.5.0",
+      "version": "0.2.19",
+      "minCore": "2.5.1",
       "hooks": true,
       "requires": [
         "memory"
@@ -176,15 +176,15 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/cache.js",
-      "sha256": "a7ae02d028719cca1d3dbd06c8c7ef05ac1e613b4d90de63cccdf904d88b0e6b",
-      "size": 204524
+      "sha256": "a301c133bb15f9fb656775496e3820dc81eefca0672a0368bd1604d1dac2ff0e",
+      "size": 204571
     },
     {
       "id": "cards",
       "name": "기억카드",
       "category": "memory",
-      "version": "0.1.22",
-      "minCore": "2.5.0",
+      "version": "0.1.23",
+      "minCore": "2.5.1",
       "hooks": false,
       "requires": [
         "memory"
@@ -213,8 +213,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/cards.js",
-      "sha256": "7a142e1de165e1616b6513b90ad650b76c880c499edfce17e7c299745b02aed7",
-      "size": 682350
+      "sha256": "878e597417a2a0db82725e5a738845bc0c1c71fccf65ff2ce52f44d5da8c119f",
+      "size": 683142
     },
     {
       "id": "protlink",

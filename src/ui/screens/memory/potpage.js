@@ -55,7 +55,7 @@ export async function renderMemoryPot(ctx, host, { redraw }) {
     const grp = (title, id) => h("div", { class: "rb-setgrp-h", id }, h("b", null, title));
     const wiki = h("div", { class: "rb-pot-wikiset", style: "display:grid;gap:12px" }, loading("불러오는 중", { rows: 3 }));
     replace(pane, grp("인물 위키", "rb-pot-h-wiki"), wiki, grp("NSFW", "rb-pot-h-nsfw"), ...eroSettingsNodes(ctx, redraw));
-    return flowSections(ctx, wiki, { redraw, part: "basic" }).catch(fail(ctx));
+    return flowSections(ctx, wiki, { redraw, part: "basic", noAdult: true }).catch(fail(ctx));
   }
   if (tab === "settings") {
     replace(pane, loading("불러오는 중", { rows: 3 }));

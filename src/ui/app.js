@@ -672,6 +672,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     } finally { closing = false; }
     prefs.flushUi?.().catch?.(() => {});   // 닫기가 어차피 표시를 새로 하므로 통계 저장을 여기에 겹친다
     await api.hideContainer();
+    if (state.mem) { state.mem.bots = null; state.mem.oneBot = null; } state.chatCache = {};   // 12-22 튕김: 닫힌 창이 봇·채팅 사본을 붙잡지 않게(다시 열면 필요한 것만 읽는다)
     try { await ctx.onClosed?.(); } catch { /* 닫힌 뒤 알림은 실패해도 무시 */ }
   }
   let lastDetail = "";

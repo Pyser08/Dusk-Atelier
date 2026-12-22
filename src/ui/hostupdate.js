@@ -51,7 +51,7 @@ export async function showHostUpdateToast(api, v, { version }) {
   await t.setTextContent(`Dusk 새 버전 v${v}`);
   await t.setStyleAttribute("font-size:13px;font-weight:800;line-height:1.3;");
   const d = await root.createElement("div");
-  await d.setTextContent(`지금 v${version} · 설정 → 플러그인에서 Dusk 옆 + 로 업데이트`);
+  await d.setTextContent(`지금 v${version} · 리스 설정 → 플러그인에서 Dusk 옆 + 로 업데이트`);
   await d.setStyleAttribute("margin-top:1px;font-size:11.5px;line-height:1.4;color:#c9c6e3;word-break:keep-all;");
   const x = await root.createElement("button");
   await x.setTextContent("✕");

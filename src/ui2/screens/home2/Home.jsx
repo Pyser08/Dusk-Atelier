@@ -2,7 +2,7 @@
 // 새 홈(UI 리뉴얼). 정보·동작은 src/ui/homedata.js(옛 홈과 같이 씀), 팝업은 옛 창을 그대로 연다(actions).
 // 옮긴 차례는 HandOff/ui-elements/home.md. 1~4차 끝, 5차(위젯 격자) 진행 중: 머리·안내 카드 아래는 모두 위젯(WidgetGrid), '홈 꾸미기'로 끌어 옮기기(2부). 빠른 설정·애드온·캐시·PDF는 홈 위젯이 아니라 꺼내는 판(Drawer)으로만 연다(12-20).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Brain, Bug, Check, ChevronRight, FileText, LayoutGrid, Package, PanelRight, Pin, SlidersHorizontal, CircleAlert, CircleHelp, Database, History, Layers, Network, Send, Upload, Users, Wrench } from "lucide-react";
+import { Brain, Bug, Check, ChevronRight, FileText, LayoutGrid, Package, PanelRight, Pin, SlidersHorizontal, BookOpen, CircleHelp, Database, History, Layers, Network, Send, Upload, Users, Wrench } from "lucide-react";
 import { QuickSettings } from "./QuickSettings.jsx";
 import { CacheBox } from "./CacheBox.jsx";
 import { DomCard } from "./DomCard.jsx";
@@ -25,18 +25,16 @@ function Tile({ icon, title, desc, onClick, id, wide }) {
     </button>
   );
 }
-// 숫자 한 칸: 아이콘·큰 숫자·이름·한 줄 풀이. '확인할 것'이 있으면 그 칸만 포인트 색.
-function Num({ label, value, icon, note, hot }) {
+// 숫자 한 칸: 아이콘·큰 숫자·이름·한 줄 풀이. 누르면 그 숫자가 가리키는 화면으로 간다(어디서 봐야 하는지 모르겠다는 제보 12-22).
+//   경고처럼 보이는 색·맥박은 쓰지 않는다: 네 칸 모두 쌓인 양일 뿐 처리할 일이 아니다.
+function Num({ id, label, value, icon, note, onClick }) {
   return (
-    <div className="group relative flex flex-col gap-2 overflow-hidden p-4">
-      <span className={cn("grid size-8 place-items-center rounded-md ring-1 ring-inset ring-line [&_svg]:size-4", hot ? "bg-accent-soft text-accent" : "bg-raised text-sub")}>{icon}</span>
-      <div className="flex items-baseline gap-1.5">
-        <NumberTicker value={value} className={cn("text-[32px] leading-none font-bold tracking-[-0.04em] tabular-nums", hot && "text-accent")} />
-        {hot ? <i className="dk-ping" aria-hidden="true" /> : null}
-      </div>
+    <button type="button" id={id} onClick={onClick} className="dk-press group relative flex flex-col gap-2 overflow-hidden p-4 text-left">
+      <span className="grid size-8 place-items-center rounded-md bg-raised text-sub ring-1 ring-inset ring-line transition-colors group-hover:text-accent [&_svg]:size-4">{icon}</span>
+      <NumberTicker value={value} className="text-[32px] leading-none font-bold tracking-[-0.04em] tabular-nums" />
       <div className="flex flex-col"><b className="text-sm font-semibold">{label}</b><span className="text-xs text-faint">{note}</span></div>
       <span aria-hidden="true" className="pointer-events-none absolute -right-3 -bottom-4 text-line transition-transform duration-500 [transition-timing-function:var(--ease-pop)] group-hover:-translate-y-1 group-hover:scale-110 [&_svg]:size-20">{icon}</span>
-    </div>
+    </button>
   );
 }
 const Head = ({ children, right }) => <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-base font-bold">{children}</h2>{right}</div>;
@@ -71,6 +69,8 @@ export function Home({ ctx, act }) {
   const scrollT = useRef(0);
   // 스크롤 상자는 contain:strict(12-20 폰 스크롤 21fps): 안에서 바뀐 것이 바깥(리스 화면)까지 다시 계산·칠하게 하지 않는다
   const onScroll = () => { const el = frame.current; if (!el) return; if (!scrollT.current) el.setAttribute("data-scrolling", ""); clearTimeout(scrollT.current); scrollT.current = setTimeout(() => { scrollT.current = 0; el.removeAttribute("data-scrolling"); }, 160); };
+  // 처음 둘러보기(tour.js)가 오른쪽 사이드바를 직접 열어 보여 줄 때 쓴다: true = 열기, false = 닫기
+  useEffect(() => { const f = (open, tab) => setPanel((p) => ({ open, tab: tab ?? p.tab })); ctx.homePanel = f; return () => { if (ctx.homePanel === f) ctx.homePanel = null; }; }, [ctx]);
   const panelOpen = (open) => setPanel((p) => ({ ...p, open }));
   const tabs = [
     ...(act.settings ? [{ value: "pin", label: "즐겨찾기", title: "즐겨찾기", icon: <Pin />, node: <PinnedSettings ctx={ctx} actions={act.settings} /> }] : []),
@@ -138,13 +138,16 @@ export function Home({ ctx, act }) {
         ...(d?.nums ? [{ id: "nums", name: "이 채팅 숫자", node: (
           <section aria-label="이 채팅 숫자" className="@container dk-spot dk-depth h-full overflow-hidden rounded-xl border border-line bg-line">
             <div className="grid h-full grid-cols-2 gap-px @xl:grid-cols-4 [&>*]:bg-surface">
-              <Num label="저장된 기억" value={d.nums.n1} icon={<Database />} note="이 채팅에 쌓인 기억" /><Num label="이번에 넣음" value={d.nums.n2} icon={<Send />} note="마지막 요청에 넣은 기억" /><Num label="인물" value={d.nums.n3} icon={<Users />} note="기억하고 있는 사람" /><Num label="확인할 것" value={d.nums.n4} icon={<CircleAlert />} note={d.nums.n4 ? "살펴볼 게 있어요" : "모두 확인했어요"} hot={d.nums.n4 > 0} />
+              <Num id="rb-home-n1" label="저장된 기억" value={d.nums.n1} icon={<Database />} note="이 채팅에 쌓인 기억" onClick={() => act.openMem("story")} />
+              <Num id="rb-home-n2" label="이번에 넣음" value={d.nums.n2} icon={<Send />} note="마지막 요청에 넣은 기억" onClick={() => act.openMem("story")} />
+              <Num id="rb-home-n3" label="인물" value={d.nums.n3} icon={<Users />} note="기억하고 있는 사람" onClick={() => act.openMem("people")} />
+              <Num id="rb-home-n4" label="안 풀린 이야기" value={d.nums.n4} icon={<BookOpen />} note="약속·복선·의문" onClick={() => act.openMem("open")} />
             </div>
           </section>) }] : []),
         ...(cards.disc ? [{ id: "disc", name: "추천", node: <DomCard key={cards.disc.dataset.discover} el={cards.disc} /> }] : []),
         { id: "rec", name: "최근 기록", node: (
           <Card className="dk-spot h-full p-4" aria-label="최근 기록">
-            <Head right={d?.recent.length ? <Button size="sm" variant="ghost" id="rb-home-recall" onClick={() => act.openWiki(d, "")}>전체 보기</Button> : null}>최근 기록</Head>
+            <Head right={d?.recent.length ? <Button size="sm" variant="ghost" id="rb-home-recall" onClick={() => act.openMem("story")}>전체 보기</Button> : null}>최근 기록</Head>
             {!d ? <div className="flex flex-col gap-2"><Skeleton className="h-4 w-4/5" /><Skeleton className="h-4 w-3/5" /></div>
               : d.recent.length ? (
                 <ul className="flex flex-col">{d.recent.map((r, i) => (
@@ -161,7 +164,7 @@ export function Home({ ctx, act }) {
             <Head>이어서 하기</Head>
             <div className="flex flex-wrap gap-2">
               {(d?.whoRecent ?? []).map((n) => <Button key={n} size="sm" onClick={() => act.openWiki(d, n)}>{n} 인물 위키</Button>)}
-              {d?.canAnalyze ? <Button size="sm" id="rb-home-analyze" onClick={() => act.openMemHome()}>지난 대화 분석</Button> : null}
+              {d?.canAnalyze ? <Button size="sm" id="rb-home-analyze" onClick={() => act.openAnalyze()}>지난 대화 분석</Button> : null}
               <Button size="sm" id="rb-home-import2" onClick={() => ctx.legacy.open()}>봇·모듈 가져오기</Button>
               {act.provider ? <Button size="sm" variant="ghost" id="rb-home-prov" onClick={() => ctx.go("provider")}><Network />AI 연결·캐시 설정</Button> : null}
             </div>

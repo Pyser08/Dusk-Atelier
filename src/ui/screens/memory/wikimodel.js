@@ -96,7 +96,7 @@ function worldModel(env) {
     del: local ? () => editFolder(env, (f) => { const o = f.routine?.[key]; if (!o) return; o.list = o.list.filter((x) => x.part !== r.part); if (!o.list.length) delete f.routine[key]; }) : null })) }));
   const focus = m.worldFocus || null; if (focus) m.worldFocus = "";
   return { setSec: (v) => { m.worldSec = { doc: "docs", goal: "goals", rumor: "rumors", cal: "cal", ripple: "ripple", routine: "routine" }[v] ?? "docs"; }, on: env.idx?.settings?.inject?.world === true, canEdit: local, sec: { docs: "doc", goals: "goal", rumors: "rumor", cal: "cal", ripple: "ripple", routine: "routine" }[m.worldSec] ?? "doc", focus,
-    openSettings: () => { m.page = "home"; m.memTab = "opt"; env.redraw(); },
+    openSettings: () => { m.page = "home"; m.memTab = "opt"; m.homeSub = "settings"; env.redraw(); },
     docs, addDoc, goals, rumors: rum, cal, climate: cl ? { zone: ZONES[cl.zone]?.label ?? cl.zone, hemi: cl.hemi === "S" ? "남반구" : "북반구", region: cl.region ?? "", months: cl.months ?? 12, mdays: cl.mdays ?? 0 } : null,
     weather: w?.w ?? "", editClimate, editWeather, ripple, routine };
 }
@@ -153,7 +153,7 @@ function openModel(env) {
     } : {}) });
   const list = [...safe(() => openItems(folder), []).map((x) => one(x, false)), ...safe(() => openItems(folder, { closed: true }), []).map((x) => one(x, true))];
   const add = local ? async () => {
-    const v = await promptDialog(ctx.win, { title: "열린 항목 추가", label: "약속·복선·의문 (80자)", ok: "추가" }); if (!v?.trim()) return;
+    const v = await promptDialog(ctx.win, { title: "안 풀린 이야기 추가", label: "약속·복선·의문 (80자)", ok: "추가" }); if (!v?.trim()) return;
     editFolder(env, (f) => { (f.open ??= []).push({ id: "o_" + Date.now().toString(36), text: v.trim().slice(0, 80), kind: "question", who: [], at: f.cursor?.at ?? null, at_ms: Date.now(), closed: false }); });
   } : null;
   return { list, add, bard: !local, doneOpen: !!m.openDone, setDoneOpen: (v) => { m.openDone = v; } };

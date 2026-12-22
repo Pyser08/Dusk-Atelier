@@ -487,7 +487,7 @@ export function personTabs(env, parts) {
       h("span", { class: "rb-pb-gbar", style: `--c:${ST[x.status]?.[1] ?? "#6f9dff"}` }, h("i", { style: `width:${Math.max(4, Math.min(100, x.prog ?? 0))}%` })), h("em", null, `${x.prog ?? 0}%`));
     const worldOn = env.idx?.settings?.inject?.world === true;
     return h("div", { class: "rb-wk2-pane" },
-      card("🎯 이 인물이 노리는 것", mine.length ? h("ul", { class: "rb-pb-goals" }, mine.map(row)) : h("p", { class: "rb-muted" }, worldOn || (env.idx?.settings?.inject?.goalAct ?? "normal") !== "off" ? "아직 드러난 목표가 없어요. 이야기에서 인물이 이루려는 일이 나오면 기록돼요." : "목표 기록이 꺼져 있어요. 장기기억 › 설정 › 목표·전개 › ‘목표대로 행동하기’나 ‘세계 탭’을 켜면 응답마다 모아요."),
+      card("🎯 이 인물이 노리는 것", mine.length ? h("ul", { class: "rb-pb-goals" }, mine.map(row)) : h("p", { class: "rb-muted" }, worldOn || (env.idx?.settings?.inject?.goalAct ?? "normal") !== "off" ? "아직 드러난 목표가 없어요. 이야기에서 인물이 이루려는 일이 나오면 기록돼요." : "목표 기록이 꺼져 있어요. 장기 기억 › 설정 › 이야기 장치에서 ‘목표대로 행동하기’나 ‘세계 탭’을 켜면 응답마다 모아요."),
         btn("세계 › 목표에서 고치기", { size: "sm", onClick: () => { m.tab = "world"; m.worldSec = "goals"; env.redraw(); } })),
       ...goalBoxes(env, card, selfNames, { local }),
       linkBox(f, "person", me, (x) => goLink(ctx, x, { redraw: env.redraw }), { title: "🔗 연결된 항목 · 인물·장소·물건·목표·소문" }));

@@ -155,7 +155,7 @@ DEFS.push(
   numSel("mem.backfillBatch", "memory", "지난 대화 분석", "묶음 크기", "크게 하면 호출 수가 줄어요.", "backfillBatch", 3, [[1, "1개씩"], [2, "2개씩"], [3, "3개씩(기본)"], [5, "5개씩"], [8, "8개씩"]]),
   numSel("mem.backfillParallel", "memory", "지난 대화 분석", "동시 처리", "2~3개를 함께 보내면 빨라져요. 요청 한도가 나면 저절로 줄여요.", "backfillParallel", 1, [[1, "하나씩(기본)"], [2, "2개 동시"], [3, "3개 동시"]]),
   swD("mem.inject.on", "memory", "대화에 넣기", "기억을 대화에 넣기", "끄면 기록만 하고 응답에는 넣지 않아요.", "inject.on", true),
-  swD("mem.inject.plus", "memory", "대화에 넣기", "장부 넣기", "열린 항목·관계 변화·지식 경계를 함께 넣어요.", "inject.plus", true),
+  swD("mem.inject.plus", "memory", "대화에 넣기", "장부 넣기", "안 풀린 이야기·관계 변화·지식 경계를 함께 넣어요.", "inject.plus", true),
   swD("mem.inject.stage3", "memory", "대화에 넣기", "인물 관점·내면 넣기", "관점·내면·기대 불일치를 넣어요. 토큰이 늘 수 있어요.", "inject.stage3", true),
 );
 

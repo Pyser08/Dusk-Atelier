@@ -20,11 +20,11 @@ export async function renderOpen(env, host) {
     local ? btn(closed ? "다시 열기" : "해결", { size: "sm", onClick: () => editFolder(env, (f) => { const o = f.open.find((y) => y.id === x.id); if (o) { o.closed = !closed; delete o.closedBy; delete o.closedOrphan; delete o.how; delete o.why; if (!closed) { o.closedAt = f.cursor?.at ?? null; o.closed_ms = Date.now(); } } }) }) : null,
     local ? iconBtn("more", "더 보기", { onClick: (ev) => openMenu(env.ctx.win, ev.currentTarget, [{ label: "삭제", icon: "trash", danger: true, onClick: async () => { if (!(await confirmDialog(env.ctx.win, { title: "이 항목을 지울까요?", body: "지운 항목은 되돌릴 수 없어요. 해결된 일이라면 지우지 말고 '해결'을 눌러 두세요.", ok: "삭제", danger: true }))) return; editFolder(env, (f) => { f.open = f.open.filter((y) => y.id !== x.id); }); } }]) }) : null);
   const add = local ? btn("항목 추가", { size: "sm", icon: "plus", onClick: async () => {
-    const v = await promptDialog(env.ctx.win, { title: "열린 항목 추가", label: "약속·복선·의문 (80자)", ok: "추가" }); if (!v?.trim()) return;
+    const v = await promptDialog(env.ctx.win, { title: "안 풀린 이야기 추가", label: "약속·복선·의문 (80자)", ok: "추가" }); if (!v?.trim()) return;
     editFolder(env, (f) => { (f.open ??= []).push({ id: "o_" + Date.now().toString(36), text: v.trim().slice(0, 80), kind: "question", who: [], at: f.cursor?.at ?? null, at_ms: Date.now(), closed: false }); });
   } }) : null;
-  replace(host, readonlyNote(env), h("p", { class: "rb-muted" }, "AI 응답에서 아직 풀리지 않은 약속·복선·의문을 모아요. 해결되면 자동으로 닫히고, 열린 항목은 다음 응답에 넣는 기억에 함께 들어가요."), h("div", { class: "rb-mem-tools" }, add),
-    open.length ? h("ul", { class: "rb-mem-reclist" }, open.slice().reverse().map((x) => row(x, false))) : empty("list", "열린 항목이 없어요."),
+  replace(host, readonlyNote(env), h("p", { class: "rb-muted" }, "AI 응답에서 아직 풀리지 않은 약속·복선·의문을 모아요. 해결되면 자동으로 닫히고, 안 풀린 이야기는 다음 응답에 넣는 기억에 함께 들어가요."), h("div", { class: "rb-mem-tools" }, add),
+    open.length ? h("ul", { class: "rb-mem-reclist" }, open.slice().reverse().map((x) => row(x, false))) : empty("list", "안 풀린 이야기가 없어요."),
     done.length ? h("details", { class: "rb-mem-man", open: !!m.openDone, onToggle: (e) => { m.openDone = e.target.open; } }, h("summary", null, `해결된 항목 ${done.length}개`), h("ul", { class: "rb-mem-reclist" }, done.slice().reverse().map((x) => row(x, true)))) : null);
 }
 

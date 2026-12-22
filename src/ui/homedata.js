@@ -1,6 +1,6 @@
 // 홈이 보여 주는 정보(화면과 분리): 옛 홈(screens/home.js)과 새 홈(ui2/screens/home2)이 함께 쓴다 → 같은 글·같은 숫자.
 import { readState } from "./screens/homestate.js";
-import { injectLine, usageOf } from "../engine/memoryusage.js";
+import { castCount, injectLine, injectedCount, usageOf } from "../engine/memoryusage.js";
 import { openItems } from "../engine/openitems.js";
 import { memoryGlobalOn } from "../engine/memoryswitch.js";
 import { injectReasonText } from "../engine/tokens.js";
@@ -31,7 +31,7 @@ export async function homeData(ctx) {
   if (s.M?.switches) { try { globalOn = memoryGlobalOn(s.idx ?? await s.M.store.getIndex()); } catch { globalOn = null; } }
   const people = Object.entries(s.folder?.people ?? {}).filter(([, p]) => !p.orphan);
   const nums = s.cur ? {
-    n1: usageOf(s.folder).total, n2: s.last?.injected ? s.last.manifest?.recordIds?.length ?? 0 : 0, n3: people.length,
+    n1: usageOf(s.folder).total, n2: injectedCount(s.last), n3: castCount(s.folder),
     n4: (() => { try { return openItems(s.folder ?? {}).length; } catch { return 0; } })(),
   } : null;
   return {
@@ -58,4 +58,7 @@ export function openWiki(ctx, d, name) {
   m.personKey = name ? (d.people.find(([, p]) => p.name === name)?.[0] ?? "") : ""; m.page = "detail";
   ctx.go("memory");
 }
-export const openMemHome = (ctx) => { mem(ctx).page = "home"; ctx.go("memory"); };
+// 홈 숫자·'전체 보기'에서 기억 탭 안쪽 화면으로 바로(memory/index.js의 m.jump). jump: story | open | people …
+export const openMem = (ctx, jump) => { mem(ctx).jump = jump; ctx.go("memory"); };
+// '지난 대화 분석': 다 분석된 채팅이면 첫 화면엔 단추가 없어서, 늘 분석 칸이 있는 도구 화면으로 보낸다
+export const openAnalyze = (ctx) => openMem(ctx, "tools");

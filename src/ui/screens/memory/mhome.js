@@ -15,7 +15,7 @@ import { advFold, btn, confirmDialog, emptyState, modal, note, openMenu, pageHea
 import { LUST_MODES, lustMode } from "../../../engine/nsfwlife.js";
 import { RACES } from "../../../engine/races.js";
 import { injectReasonText } from "../../../engine/memoryinject.js";
-import { USAGE_KINDS, injectLine, usageOf, recentOf } from "../../../engine/memoryusage.js";
+import { USAGE_KINDS, castCount, injectLine, injectedCount, usageOf, recentOf } from "../../../engine/memoryusage.js";
 import { mem, fail, gradeBadge, at } from "./common.js";
 import { renderModeBar } from "./modebar.js";
 import { advancedGroups } from "./madv.js";
@@ -269,8 +269,8 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
   }
   // 찾기에서 위키·세계·상황·시간선을 골랐으면(crail.js → index.js가 m.detailJump로 넘김) 지금 채팅의 그 칸으로 바로 간다(2.5.0)
   if (m.detailJump) {
-    let tab = m.detailJump; m.detailJump = null;
-    if (tab === "world") { const ix = await M.store.getIndex().catch(() => null); if (ix?.settings?.inject?.world !== true) tab = "people"; }
+    // 세계 기록이 꺼져 있어도 세계로 간다: 캘린더·여파·일과는 그대로 보이고, 켜는 곳(설정 열기)도 거기 있다. 예전엔 말없이 인물로 보냈다
+    const tab = m.detailJump; m.detailJump = null;
     m.botId = cur.chaId; m.chatIndex = cur.ti; m.tab = tab; m.personKey = ""; m.page = "detail";
     return redraw();
   }
@@ -411,7 +411,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
   };
   logsBtn = M.failLog ? tool("alert", "#ff6b81", "기록 로그", failCount ? `실패 ${failCount}건 · ${failLast}` : "실패 · 전체(디버깅)", openLogs, "rb-mem-failbtn", failCount) : null;
   const shortcuts = h("section", { class: "rb-mem-short rb-mh-tools", "aria-label": "도구" },
-    tool("list", "#6f9dff", "기록 보기", "인물별 전체 기록", () => openDetail("scenes"), "rb-mem-go-detail"),
+    tool("list", "#6f9dff", "기록 보기", "장면마다 있었던 일", () => openDetail("scenes"), "rb-mem-go-detail"),
     tool("edit", "#b48cff", "기록 고치기", "인물별·칸별로 전부", () => openEditAll(ctx, M, cur).then(redraw).catch(fail(ctx)), "rb-mem-go-editall"),
     tool("split", "#3fcfa6", "갈래 보기", "분기마다 호감 비교", () => ctx.go("branches"), "rb-mem-go-branches"),
     tool("image", "#e98bd6", "카드로 만들기", "기억 카드로 내보내기", () => ctx.go("cards"), "rb-mem-go-cards"),
@@ -506,21 +506,22 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     const model = {
       bot: cur.botName || "이름 없는 캐릭터", chat: cur.chatName || "이 채팅", on, setOn,
       status: { kind: !on ? "off" : botCfg.paused ? "err" : last?.injected ? "on" : "prep", text: status.textContent.replace(/\s+/g, " ").trim() },
-      nums: [{ key: "people", label: "인물", n: rel.length }, { key: "rec", label: "저장된 기록", n: u.total }, { key: "used", label: "이번에 넣음", n: last?.injected ? u.used : 0 }, { key: "todo", label: "미처리", n: plan ? plan.todo : 0 }],
+      nums: [{ key: "people", label: "인물", n: castCount(folder) }, { key: "rec", label: "저장된 기록", n: u.total }, { key: "used", label: "이번에 넣음", n: injectedCount(last) }, { key: "todo", label: "분석 안 한 응답", n: plan ? plan.todo : null }],
       usage: USAGE_KINDS.filter(([k]) => u[k]).map(([key, label]) => ({ key, label, n: u[key] })),
       todo: { kind: todoKind, text: todoText ?? "", act: todoAct ? { label: todoAct.textContent.trim(), run: () => todoAct.click(), primary: true } : null },
       progressEl: prog, notice: !caps.analyze ? "이 저장소에서는 분석을 BardWiki가 해요. 기록 보기만 쓸 수 있어요." : null,
       races: RACES.map((r) => ({ label: r.label, gen: r.gen })),   // 12-21 새 위키 종족 고르기(한 줄 설명)
+      castN: castCount(folder),
       people: rel.map((n) => ({ name: n.name, hue: hue(n.name), label: String(n.uLabel || "").split(" · ")[0], aff: n.aff, sum: n.sum, open: () => openPerson(n.name) })),
       goals, behind, behindTitle: behindSec?.querySelector("h3")?.textContent?.replace(/^\S+\s/, "") ?? null,
       openGoals: () => { m.worldSec = "goals"; openDetail("world"); }, openBehind: () => openDetail("behind"), openRelmap: () => ctx.go("relmap"), openRecords: () => openDetail("scenes"),
       recent: recAll.map((r) => ({ id: r.id, who: r.who, act: r.act, at: at(r.at), turn: r.at, grade: gradeBadge(r.g)?.textContent ?? "", edit: r.id ? editRec(r) : null })),
       relmap: (() => { try { const mp = buildRelMap(folder ?? {}, { max: 12 }); return { nodes: mp.nodes.filter((n) => !n.persona), edges: mp.edges }; } catch { return { nodes: [], edges: [] }; } })(),
       personOpen: (name) => openPerson(name),
-      tools: toolList,
+      tools: [...(caps.analyze && M.runner ? [{ icon: "sparkle", id: "rb-mem-go-analyze", name: "지난 대화 분석", sub: !plan ? "지난 응답을 읽어 기억으로" : plan.todo ? `아직 분석 안 한 응답 ${plan.todo}개` : "모두 분석했어요 · 다시 할 수도 있어요", open: analyze }] : []), ...toolList],
       quick: [{ title: "장면 상태창 (응답 아래)", on: qi.scenePanel !== false, set: qset((o, v) => { o.scenePanel = v; }) }, { title: "캐릭터 상태창 (이름 누르기)", on: qi.nameLinks !== false, set: qset((o, v) => { o.nameLinks = v; }) }, { title: "세계 탭", on: qi.world === true, set: qset((o, v) => { o.world = v; }, true) }],
       wiki: { open: () => openDetail("people"), sub: `인물 ${rel.length}명 · 성격·마음·관계·목표·기억을 문서로 봐요` },
-      entrances: [{ icon: "globe", name: "세계", sub: idx.settings?.inject?.world === true ? "장소·물건·세력·목표·소문" : "설정에서 ‘세계 탭’을 켜면 모여요", open: () => openDetail(idx.settings?.inject?.world === true ? "world" : "people"), id: "rb-mem-go-world", off: idx.settings?.inject?.world !== true },
+      entrances: [{ icon: "globe", name: "세계", sub: idx.settings?.inject?.world === true ? "장소·물건·세력·목표·소문" : "설정에서 ‘세계 탭’을 켜면 모여요", open: () => openDetail("world"), id: "rb-mem-go-world", off: idx.settings?.inject?.world !== true },
         { icon: "list", name: "상황", sub: "장면마다 누가·어디서", open: () => openDetail("scenes"), id: "rb-mem-go-scenes" }, { icon: "clock", name: "시간선", sub: "이야기 속 날짜 순서", open: () => openDetail("timeline"), id: "rb-mem-go-timeline" },
         ...entList].sort((a, b) => ENT.indexOf(a.id) - ENT.indexOf(b.id)),
       // 12-21(사용자): 설정 화면 = ‘장기설정’(인물 위키 · NSFW 설정을 하나로 크게 + 장기 기억에만 있는 창) · ‘고급 설정’(인물 위키·NSFW 고급 + 기록·기억 넣기 세부 + 자세한 설정)
@@ -530,8 +531,8 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
       advHere: [{ name: "인물 위키 고급", sub: "AI 모델 · 인물 추적 · 직접 기록 · 저장 위치 · 되돌리기", icon: "book", id: "rb-mem-go-potadv", open: () => { m.homeSub = "settings"; m.page = "pot"; m.potTab = "adv"; redraw(); } },
         ctx.erosync ? { name: "NSFW 고급", sub: "매 턴 계산 · 출발값 만들기 · 결과 검토 · 프롬프트 · 데이터", icon: "alert", id: "rb-mem-go-eroadv", open: () => { m.homeSub = "settings"; m.page = "erosync"; m.eroTab = "manage"; redraw(); } } : null,
         advEl ? { name: "기록·기억 넣기 세부", sub: "분석 시점 · 넣는 항목 · 로어 · 진단 · 위험 구역", icon: "brain", open: inModal("고급 설정", advEl) } : null].filter(Boolean),
-      startPage: (() => { const v = m.homeSub ?? null; m.homeSub = null; return v; })(),
-      onPage: (id) => { m.inner = id; },   // ? 안내가 지금 안쪽 화면을 알게(screentours.js)
+      startPage: m.homeSub ?? null,
+      onPage: (id) => { m.inner = id; m.homeSub = null; },   // 화면이 실제로 뜬 뒤에 비운다(잇달아 두 번 그리면 첫 번째가 지워 버려 첫 화면으로 갔다)   // ? 안내가 지금 안쪽 화면을 알게(screentours.js)
       tab: { glance: "glance", people: "wiki", opt: "set" }[m.memTab] ?? "glance", onTab: (t) => { m.memTab = { glance: "glance", wiki: "people", set: "opt" }[t]; },
     };
     const kit = h("div", { class: "rb-mem-kit" });

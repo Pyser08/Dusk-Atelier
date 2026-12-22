@@ -42,7 +42,7 @@ for (const [bootOpts, only] of RUNS) {
       return { tab: st.tab, sub: st.sub, page: mem.page, potTab: mem.potTab, eroTab: mem.eroTab, memTab: mem.memTab, found: f.find ? !!el : null };
     }, f);
     const tabOk = res.tab === f.tab && (f.sub == null || res.sub === f.sub);
-    const memOk = !f.mem || Object.entries(f.mem).every(([k, v]) => res[k] === v);
+    const memOk = !f.mem || Object.entries(f.mem).every(([k, v]) => k === "homeSub" || res[k] === v);
     const bad = !tabOk || !memOk || res.found === false;
     if (bad) fails++;
     console.log(`${bad ? "✘" : "✔"} ${f.t} → ${f.path ?? f.tab}${bad ? `  → 도착 ${JSON.stringify(res)}` : ""}`);

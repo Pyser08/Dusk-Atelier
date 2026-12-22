@@ -5,7 +5,7 @@ import { h, replace } from "../../dom.js";
 import { icon } from "../../icons.js";
 import { advFold, btn, loading, modal, segmented } from "../../kit.js";
 import { runScreenTour } from "../../screentours.js";
-import { mem, fail, loadBots, loadChats, countOf, loadFolder } from "../memory/common.js";
+import { mem, fail, loadBot, loadBots, loadChats, countOf, loadFolder } from "../memory/common.js";
 import { renderCards } from "../memory/cards.js";
 import { renderCompose } from "../memory/compose.js";
 
@@ -23,8 +23,7 @@ export async function renderCardsTab(ctx) {
     const cur = await ctx.memory.switches?.currentChat?.().catch(() => null);
     if (cur) { m.botId = cur.chaId; m.chatIndex = cur.ti; m.view = "bot"; m.compose = null; }
   }
-  const bots = await loadBots(ctx);
-  const choose = () => openPicker(ctx, bots, (botId, chatIndex) => { m.botId = botId; m.chatIndex = chatIndex; m.personKey = ""; m.view = "bot"; m.compose = null; m.ctab = "list"; redraw(); });
+  const choose = async () => openPicker(ctx, await loadBots(ctx).catch((e) => { fail(ctx)(e); return []; }), (botId, chatIndex) => { m.botId = botId; m.chatIndex = chatIndex; m.personKey = ""; m.view = "bot"; m.compose = null; m.ctab = "list"; redraw(); });
   const top = h("div", { class: "rb-cards2-top" });
   if (!m.botId) replace(top, h("div", { class: "rb-card bordered rb-cards3-pick" }, h("span", { class: "t" }, h("b", null, "카드를 만들 봇을 골라요"), h("small", null, "봇과 채팅을 고르면 그 기억으로 카드를 만들어요")), btn("고르기", { kind: "primary", size: "sm", onClick: choose })));
   const viewHost = h("div", { class: "rb-mem-col view" }), advHost = h("div");
@@ -68,7 +67,7 @@ function openPicker(ctx, bots, onPick) {
 async function renderBotCards(ctx, host, { redraw, redrawView, back, quiet, top, choose }) {
   const m = mem(ctx), M = ctx.memory;
   if (!quiet) replace(host, loading("불러오는 중", { rows: 4 }));
-  const bots = await loadBots(ctx), bot = bots.find((b) => b.id === m.botId);
+  const bot = await loadBot(ctx, m.botId);
   if (!bot) { m.botId = ""; return replace(host, h("div", { class: "rb-empty" }, "봇을 찾지 못했어요. 목록을 새로고침해 주세요.")); }
   const chats = await loadChats(ctx, bot);
   if (m.chatIndex >= chats.length) m.chatIndex = 0;
