@@ -2,7 +2,7 @@
 // 새 홈(UI 리뉴얼). 정보·동작은 src/ui/homedata.js(옛 홈과 같이 씀), 팝업은 옛 창을 그대로 연다(actions).
 // 옮긴 차례는 HandOff/ui-elements/home.md. 1~4차 끝, 5차(위젯 격자) 진행 중: 머리·안내 카드 아래는 모두 위젯(WidgetGrid), '홈 꾸미기'로 끌어 옮기기(2부). 빠른 설정·애드온·캐시·PDF는 홈 위젯이 아니라 꺼내는 판(Drawer)으로만 연다(12-20).
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Brain, Bug, Check, ChevronRight, FileText, LayoutGrid, Package, PanelRight, Pin, SlidersHorizontal, BookOpen, CircleHelp, Database, History, Layers, Network, Send, Upload, Users, Wrench } from "lucide-react";
+import { Brain, Bug, Check, ChevronRight, FileText, LayoutGrid, Package, PanelRight, Pin, SlidersHorizontal, BookOpen, CircleHelp, Database, History, Network, Send, Upload, Users, Sparkles, Coins } from "lucide-react";
 import { QuickSettings } from "./QuickSettings.jsx";
 import { CacheBox } from "./CacheBox.jsx";
 import { DomCard } from "./DomCard.jsx";
@@ -10,10 +10,10 @@ import { AddonBox } from "./AddonBox.jsx";
 import { WidgetGrid } from "./WidgetGrid.jsx";
 import { PinnedSettings } from "../../settings/PinnedSettings.jsx";
 import { getPins } from "../../settings/useSettings.jsx";
-import { Badge, Button, Card, EmptyState, NumberTicker, Skeleton, Switch, cn, useStagger, CoverFlow, BorderGlow, Drawer, PullTab, Tabs, TabPanel } from "../../../../ui-kit/index.js";
+import { Badge, Button, Card, EmptyState, NumberTicker, Skeleton, Switch, cn, useStagger, BorderGlow, Drawer, PullTab, Tabs, TabPanel } from "../../../../ui-kit/index.js";
 
 const TONE = { on: "ok", prep: "accent", off: "neutral", err: "bad" };
-const TONE_LABEL = { on: "사용 중", prep: "준비", off: "꺼짐", err: "멈춤" };
+const TONE_LABEL = { on: "사용 중", prep: "켜짐", off: "꺼짐", err: "멈춤" };
 
 function Tile({ icon, title, desc, onClick, id, wide }) {
   return (
@@ -35,6 +35,36 @@ function Num({ id, label, value, icon, note, onClick }) {
       <div className="flex flex-col"><b className="text-sm font-semibold">{label}</b><span className="text-xs text-faint">{note}</span></div>
       <span aria-hidden="true" className="pointer-events-none absolute -right-3 -bottom-4 text-line transition-transform duration-500 [transition-timing-function:var(--ease-pop)] group-hover:-translate-y-1 group-hover:scale-110 [&_svg]:size-20">{icon}</span>
     </button>
+  );
+}
+// 아직 쌓인 기억이 없을 때: 0만 네 개 보이는 대신 쓰는 법 세 줄(12-22). 기억이 하나라도 쌓이면 숫자로 바뀐다
+function FirstSteps({ get }) {
+  const L = [get ? "위의 ‘받고 켜기’를 눌러요" : "이 창을 닫고 평소처럼 채팅해요", get ? "평소처럼 채팅해요" : "AI가 답하면 알아서 기억해요", "여기로 돌아오면 기억한 내용이 보여요"];
+  return (
+    <section aria-label="쓰는 법" className="h-full overflow-y-auto rounded-xl border border-line bg-surface p-4">
+      <Head>이렇게 쓰면 돼요</Head>
+      <ol className="flex flex-col gap-3">{L.map((t, i) => (
+        <li key={i} data-enter="" className="flex items-center gap-3 text-sm"><span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-extrabold text-accent">{i + 1}</span><span className="[word-break:keep-all]">{t}</span></li>))}
+      </ol>
+    </section>
+  );
+}
+// 하고 싶은 일로 고르는 바로가기(12-22). 전에는 묶음 이름(기억·관리·작업실)만 적힌 겹친 카드라, 처음 온 사람은 무엇을 할 수 있는지 알 수 없었다.
+//   큰 글 = 하고 싶은 일, 작은 글 = 기능 이름. 아직 안 받은 기능도 보이고, 누르면 받아서 연다(ui/opentab.js).
+const GOAL_ICON = { memory: <Brain />, wiki: <BookOpen />, relmap: <Network />, import: <Upload />, characters: <Users />, aibot: <Sparkles />, cost: <Coins />, bug: <Bug /> };
+function Goals({ act, onPanel }) {
+  return (
+    <section aria-label="무엇을 해 볼까요?" className="@container flex h-full flex-col px-0.5">
+      <Head right={act.openFind ? <Button size="sm" variant="ghost" id="rb-home-all" onClick={() => act.openFind()}>모든 기능 보기<ChevronRight /></Button> : null}>무엇을 해 볼까요?</Head>
+      <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-1 gap-2 overflow-y-auto @[18rem]:grid-cols-2">
+        {act.goals.map((g) => (
+          <button key={g.id} type="button" id={`rb-home-go-${g.id}`} data-enter="" onClick={() => (g.panel ? onPanel(g.panel) : g.run())}
+            className="dk-press dk-lift dk-spot group flex min-h-14 min-w-0 items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2 text-left hover:border-faint/40">
+            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-md bg-accent-soft text-accent transition-transform duration-300 [transition-timing-function:var(--ease-pop)] group-hover:scale-110 [&_svg]:size-[18px]">{GOAL_ICON[g.id]}</span>
+            <span className="min-w-0 flex-1"><b className="block text-sm font-bold leading-snug [word-break:keep-all]">{g.title}</b><small className="block text-xs text-sub">{g.name}{g.get ? " · 받기" : ""}</small></span>
+          </button>))}
+      </div>
+    </section>
   );
 }
 const Head = ({ children, right }) => <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-base font-bold">{children}</h2>{right}</div>;
@@ -107,14 +137,16 @@ export function Home({ ctx, act }) {
           {d?.status.kind === "on" ? <BorderGlow width={1.5} /> : null}
           <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-raised text-accent ring-1 ring-inset ring-line"><Brain className="size-6" /></span>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2"><b className="text-sm">장기 기억</b>{d?.status.kind === "on" ? <i className="dk-ping" aria-hidden="true" /> : null}{d ? <Badge tone={TONE[d.status.kind]}>{TONE_LABEL[d.status.kind]}</Badge> : null}</div>
-            {d ? <p className="text-sm text-sub">{d.status.text}</p> : <Skeleton className="mt-1 h-4 w-72" />}
+            <div className="flex items-center gap-2"><b className="text-sm">장기 기억</b>{d?.status.kind === "on" ? <i className="dk-ping" aria-hidden="true" /> : null}{act.getMemory ? <Badge tone="neutral">안 받음</Badge> : d ? <Badge tone={TONE[d.status.kind]}>{TONE_LABEL[d.status.kind]}</Badge> : null}</div>
+            {act.getMemory ? <p className="text-sm text-sub">켜면 AI가 지난 일과 인물 관계를 기억해요.</p> : d ? <p className="text-sm text-sub">{d.status.text}</p> : <Skeleton className="mt-1 h-4 w-72" />}
           </div>
-          {allOn !== null && allOn !== undefined ? (
+          {act.getMemory ? <Button variant="primary" size="sm" id="rb-home-getmem" onClick={act.getMemory}>받고 켜기</Button> : null}
+          {!act.getMemory && d && (d.status.kind === "on" || d.status.kind === "prep") ? <Button variant="primary" size="sm" id="rb-home-chat" onClick={() => ctx.close()}>채팅하러 가기</Button> : null}
+          {!act.getMemory && allOn !== null && allOn !== undefined ? (
             <div className="flex flex-col items-end gap-1 max-sm:w-full max-sm:items-start">
               <label className="flex items-center gap-2 text-sm">모든 채팅<Switch checked={allOn} aria-label="장기 기억 (모든 채팅)"
                 onCheckedChange={async (v) => { setAllOn(v); const ok = await act.setAll(d.s, v); if (!ok) setAllOn(!v); load(); }} /></label>
-              <small className="max-w-72 text-xs text-faint sm:text-right">{allOn ? act.hint.on : act.hint.off}</small>
+              {!allOn || ctx.prefs?.advanced ? <small className="max-w-72 text-xs text-faint sm:text-right">{allOn ? act.hint.on : act.hint.off}</small> : null}
             </div>
           ) : null}
         </Card>
@@ -128,18 +160,12 @@ export function Home({ ctx, act }) {
       {editing ? <p role="status" className="mt-4 flex items-center gap-2 rounded-xl border border-accent/30 bg-accent-soft px-4 py-3 text-sm animate-[dk-pop-in_260ms_var(--ease-pop)]">
         <LayoutGrid className="size-4 shrink-0 text-accent" /><span>위젯 위 손잡이를 끌어 자리를 옮겨요. 마우스로는 위젯 아무 데나 끌어도 돼요. 놓으면 바로 저장돼요.</span></p> : null}
       <div className="mt-6"><WidgetGrid grid={act.grid} editing={editing} widgets={[
-        { id: "sc", name: "바로가기", node: <div className="grid h-full place-items-center"><CoverFlow className="w-full" items={[
-          { id: "rb-home-import", icon: <Upload />, title: "가져오기", desc: "봇·모듈·파일 가져오기", onClick: () => ctx.legacy.open() },
-          { id: "rb-home-memory", icon: <Brain />, title: "기억", desc: "장기 기억·기억 카드·코코아", onClick: () => ctx.go("memory-home") },
-          ...(act.manageLive ? [{ id: "rb-home-manage", icon: <Layers />, title: "관리", desc: "캐릭터·모듈·플러그인", onClick: () => ctx.go("manage-home") }] : []),
-          { id: "rb-home-work", icon: <Wrench />, title: "작업실", desc: "프로바이더·AI 봇 제작·도구", onClick: () => ctx.go("work-home") },
-          { id: "rb-home-bug", icon: <Bug />, title: "버그 신고 · 기능 건의", desc: "문제나 바라는 기능을 바로 알려 주세요 · 보낼 내용은 먼저 보여 드려요", onClick: () => act.bug() },
-        ]} start={1} lite={lite} /></div> },
-        ...(d?.nums ? [{ id: "nums", name: "이 채팅 숫자", node: (
+        { id: "sc", name: "무엇을 해 볼까요?", node: <Goals act={act} onPanel={openPanel} /> },
+        ...(d?.nums ? [{ id: "nums", name: "이 채팅 숫자", node: !(d.nums.n1 || d.nums.n2 || d.nums.n3 || d.nums.n4) ? <FirstSteps get={!!act.getMemory} /> : (
           <section aria-label="이 채팅 숫자" className="@container dk-spot dk-depth h-full overflow-hidden rounded-xl border border-line bg-line">
             <div className="grid h-full grid-cols-2 gap-px @xl:grid-cols-4 [&>*]:bg-surface">
               <Num id="rb-home-n1" label="저장된 기억" value={d.nums.n1} icon={<Database />} note="이 채팅에 쌓인 기억" onClick={() => act.openMem("story")} />
-              <Num id="rb-home-n2" label="이번에 넣음" value={d.nums.n2} icon={<Send />} note="마지막 요청에 넣은 기억" onClick={() => act.openMem("story")} />
+              <Num id="rb-home-n2" label="AI에게 알려 줌" value={d.nums.n2} icon={<Send />} note="방금 채팅에서 보낸 기억" onClick={() => act.openMem("story")} />
               <Num id="rb-home-n3" label="인물" value={d.nums.n3} icon={<Users />} note="기억하고 있는 사람" onClick={() => act.openMem("people")} />
               <Num id="rb-home-n4" label="안 풀린 이야기" value={d.nums.n4} icon={<BookOpen />} note="약속·복선·의문" onClick={() => act.openMem("open")} />
             </div>

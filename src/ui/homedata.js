@@ -19,6 +19,7 @@ export function memoryStatus(s) {
   const { sw, idx, last } = s;
   if (!sw?.memory?.on) return { kind: "off", text: sw?.memory?.reason === "global-off" ? "모든 채팅에서 꺼져 있어요." : "이 채팅에서는 꺼져 있어요." };
   if (idx?.bots?.[s.cur.chaId]?.paused) return { kind: "err", text: "연속으로 실패해서 자동 기록이 멈췄어요." };
+  if (!last) return { kind: "prep", text: "켜져 있어요. 평소처럼 채팅하면 AI가 지난 일을 알아서 기억해요." };
   return { kind: last?.injected ? "on" : "prep", text: injectLine(last, last ? hhmm(last.at) : "", injectReasonText(last?.reason)) };
 }
 export const CACHE_HINT = { on: "캐싱만 쓰려면 이 스위치만 꺼 주세요. 장기기억 애드온을 지우면 캐싱도 꺼져요.", off: "기억 기능만 꺼졌고 캐싱은 그대로예요. 장기기억 애드온은 지우지 마세요." };

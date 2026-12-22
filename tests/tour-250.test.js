@@ -4,16 +4,15 @@ import assert from "node:assert/strict";
 import { TOUR, TOUR_VER, visibleTour } from "../src/ui/tour.js";
 import { SCREEN_TOURS, screenTourKey, screenTourSteps } from "../src/ui/screentours.js";
 
-test("첫 둘러보기는 새 메뉴 순서(홈·오른쪽 사이드바 2장·기억·관리·작업실·찾기·설정·?)로 10장", () => {
-  assert.equal(TOUR.length, 10);
-  assert.deepEqual([TOUR[2].target[0], TOUR[3].panel], ["#rb-home-pull", true]);
-  assert.equal(visibleTour({}).length, 8, "새 홈이 없으면 사이드바 두 장은 뺀다");
-  assert.equal(visibleTour({ homePanel() {} }).length, 10);
+test("첫 둘러보기는 짧게 5장(홈·찾기·오른쪽 사이드바·?)", () => {
+  assert.equal(TOUR.length, 5);
+  assert.equal(TOUR.filter((s) => s.panel).length, 1, "사이드바는 직접 열어 보여 준다");
+  assert.equal(visibleTour({}).length, 4, "새 홈이 없으면 사이드바 장은 뺀다");
+  assert.equal(visibleTour({ homePanel() {} }).length, 5);
   assert.ok(TOUR_VER >= 4);
   const keys = TOUR.flatMap((s) => s.target ?? []).join(" ");
-  for (const k of ["home", "section:memory", "section:manage", "section:work", "find", "settings"]) assert.ok(keys.includes(`data-key="${k}"`), k);
+  for (const k of ["home", "find"]) assert.ok(keys.includes(`data-key="${k}"`), k);
   assert.ok(!TOUR.some((s) => s.tab), "옛 탭 단추(data-tab)를 가리키지 않는다");
-  assert.ok(!TOUR.some((s) => /더보기/.test(s.title)));
 });
 
 test("기억 탭 안쪽 화면마다 ? 안내가 따로 있다", () => {

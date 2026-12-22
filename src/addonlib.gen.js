@@ -284,103 +284,104 @@ import * as m281 from "./ui/memstate.js";
 import * as m282 from "./ui/multiselect.js";
 import * as m283 from "./ui/navcss.js";
 import * as m284 from "./ui/onboarding.js";
-import * as m285 from "./ui/placer.js";
-import * as m286 from "./ui/prefs.js";
-import * as m287 from "./ui/probpick.js";
-import * as m288 from "./ui/quickdata.js";
-import * as m289 from "./ui/quickset.js";
-import * as m290 from "./ui/screens/about.js";
-import * as m291 from "./ui/screens/addonmaker.js";
-import * as m292 from "./ui/screens/addonsui.js";
-import * as m293 from "./ui/screens/aibot.js";
-import * as m294 from "./ui/screens/aibotsteps.js";
-import * as m295 from "./ui/screens/assetdupes.js";
-import * as m296 from "./ui/screens/assetfix.js";
-import * as m297 from "./ui/screens/assetmgr.js";
-import * as m298 from "./ui/screens/bugreport.js";
-import * as m299 from "./ui/screens/cacheconsent.js";
-import * as m300 from "./ui/screens/characters.js";
-import * as m301 from "./ui/screens/chareditor.js";
-import * as m302 from "./ui/screens/cocoa.js";
-import * as m303 from "./ui/screens/dev.js";
-import * as m304 from "./ui/screens/devaff.js";
-import * as m305 from "./ui/screens/devtools.js";
-import * as m306 from "./ui/screens/editor.js";
-import * as m307 from "./ui/screens/featurefind.js";
-import * as m308 from "./ui/screens/greetings.js";
-import * as m309 from "./ui/screens/history.js";
-import * as m310 from "./ui/screens/home.js";
-import * as m311 from "./ui/screens/homegridcss.js";
-import * as m312 from "./ui/screens/homegridui.js";
-import * as m313 from "./ui/screens/homestate.js";
-import * as m314 from "./ui/screens/infocard.js";
-import * as m315 from "./ui/screens/intro.js";
-import * as m316 from "./ui/screens/lorebulk.js";
-import * as m317 from "./ui/screens/loredusk.js";
-import * as m318 from "./ui/screens/lorelog.js";
-import * as m319 from "./ui/screens/managehubcss.js";
-import * as m320 from "./ui/screens/memhubcss.js";
-import * as m321 from "./ui/screens/memory/cachedata.js";
-import * as m322 from "./ui/screens/memory/chatload.js";
-import * as m323 from "./ui/screens/memory/common.js";
-import * as m324 from "./ui/screens/memory/hypamodal.js";
-import * as m325 from "./ui/screens/memory/setup.js";
-import * as m326 from "./ui/screens/memory/skillchat.js";
-import * as m327 from "./ui/screens/memory/skills.js";
-import * as m328 from "./ui/screens/memory/username.js";
-import * as m329 from "./ui/screens/memthemecss.js";
-import * as m330 from "./ui/screens/menuorder.js";
-import * as m331 from "./ui/screens/modlinks.js";
-import * as m332 from "./ui/screens/modules.js";
-import * as m333 from "./ui/screens/newbot.js";
-import * as m334 from "./ui/screens/patchui.js";
-import * as m335 from "./ui/screens/personafit.js";
-import * as m336 from "./ui/screens/placeholder.js";
-import * as m337 from "./ui/screens/presets.js";
-import * as m338 from "./ui/screens/promptstab.js";
-import * as m339 from "./ui/screens/provider/css.js";
-import * as m340 from "./ui/screens/provider/glance.js";
-import * as m341 from "./ui/screens/provider/ui.js";
-import * as m342 from "./ui/screens/renewcss.js";
-import * as m343 from "./ui/screens/reportbell.js";
-import * as m344 from "./ui/screens/roulettepop.js";
-import * as m345 from "./ui/screens/runedoctor.js";
-import * as m346 from "./ui/screens/sectionhome.js";
-import * as m347 from "./ui/screens/settings.js";
-import * as m348 from "./ui/screens/settingstab.js";
-import * as m349 from "./ui/screens/sizemeter.js";
-import * as m350 from "./ui/screens/sizemeter/css.js";
-import * as m351 from "./ui/screens/tools.js";
-import * as m352 from "./ui/screens/updsettings.js";
-import * as m353 from "./ui/screens/workhome.js";
-import * as m354 from "./ui/screens/workhubcss.js";
-import * as m355 from "./ui/screens/workshoplink.js";
-import * as m356 from "./ui/screentours.js";
-import * as m357 from "./ui/scrollguard.js";
-import * as m358 from "./ui/shotpack.js";
-import * as m359 from "./ui/sortable.js";
-import * as m360 from "./ui/staleguard.js";
-import * as m361 from "./ui/styles.js";
-import * as m362 from "./ui/tabs.js";
-import * as m363 from "./ui/theme.js";
-import * as m364 from "./ui/themekit.js";
-import * as m365 from "./ui/toast.js";
-import * as m366 from "./ui/tooltip.js";
-import * as m367 from "./ui/tour.js";
-import * as m368 from "./ui/undo.js";
-import * as m369 from "./ui/watch.js";
-import * as m370 from "./ui/whatsnew.js";
-import * as m371 from "./ui2/screens/memhub/when.js";
-import * as m372 from "./ui2/screens/settings/SettingsScreen.jsx";
-import * as m373 from "./ui2/settings/actions.js";
-import * as m374 from "./ui2/settings/ctxdefs.js";
-import * as m375 from "./ui2/settings/defs.js";
-import * as m376 from "./vendor/fflate-full.js";
-import * as m377 from "./vendor/fflate.js";
-import * as m378 from "./vendor/msgpackr.js";
-import * as m379 from "./vendor/noble.js";
-import * as m380 from "./vendor/re2js.js";
-import * as m381 from "../ui-kit/index.js";
+import * as m285 from "./ui/opentab.js";
+import * as m286 from "./ui/placer.js";
+import * as m287 from "./ui/prefs.js";
+import * as m288 from "./ui/probpick.js";
+import * as m289 from "./ui/quickdata.js";
+import * as m290 from "./ui/quickset.js";
+import * as m291 from "./ui/screens/about.js";
+import * as m292 from "./ui/screens/addonmaker.js";
+import * as m293 from "./ui/screens/addonsui.js";
+import * as m294 from "./ui/screens/aibot.js";
+import * as m295 from "./ui/screens/aibotsteps.js";
+import * as m296 from "./ui/screens/assetdupes.js";
+import * as m297 from "./ui/screens/assetfix.js";
+import * as m298 from "./ui/screens/assetmgr.js";
+import * as m299 from "./ui/screens/bugreport.js";
+import * as m300 from "./ui/screens/cacheconsent.js";
+import * as m301 from "./ui/screens/characters.js";
+import * as m302 from "./ui/screens/chareditor.js";
+import * as m303 from "./ui/screens/cocoa.js";
+import * as m304 from "./ui/screens/dev.js";
+import * as m305 from "./ui/screens/devaff.js";
+import * as m306 from "./ui/screens/devtools.js";
+import * as m307 from "./ui/screens/editor.js";
+import * as m308 from "./ui/screens/featurefind.js";
+import * as m309 from "./ui/screens/greetings.js";
+import * as m310 from "./ui/screens/history.js";
+import * as m311 from "./ui/screens/home.js";
+import * as m312 from "./ui/screens/homegridcss.js";
+import * as m313 from "./ui/screens/homegridui.js";
+import * as m314 from "./ui/screens/homestate.js";
+import * as m315 from "./ui/screens/infocard.js";
+import * as m316 from "./ui/screens/intro.js";
+import * as m317 from "./ui/screens/lorebulk.js";
+import * as m318 from "./ui/screens/loredusk.js";
+import * as m319 from "./ui/screens/lorelog.js";
+import * as m320 from "./ui/screens/managehubcss.js";
+import * as m321 from "./ui/screens/memhubcss.js";
+import * as m322 from "./ui/screens/memory/cachedata.js";
+import * as m323 from "./ui/screens/memory/chatload.js";
+import * as m324 from "./ui/screens/memory/common.js";
+import * as m325 from "./ui/screens/memory/hypamodal.js";
+import * as m326 from "./ui/screens/memory/setup.js";
+import * as m327 from "./ui/screens/memory/skillchat.js";
+import * as m328 from "./ui/screens/memory/skills.js";
+import * as m329 from "./ui/screens/memory/username.js";
+import * as m330 from "./ui/screens/memthemecss.js";
+import * as m331 from "./ui/screens/menuorder.js";
+import * as m332 from "./ui/screens/modlinks.js";
+import * as m333 from "./ui/screens/modules.js";
+import * as m334 from "./ui/screens/newbot.js";
+import * as m335 from "./ui/screens/patchui.js";
+import * as m336 from "./ui/screens/personafit.js";
+import * as m337 from "./ui/screens/placeholder.js";
+import * as m338 from "./ui/screens/presets.js";
+import * as m339 from "./ui/screens/promptstab.js";
+import * as m340 from "./ui/screens/provider/css.js";
+import * as m341 from "./ui/screens/provider/glance.js";
+import * as m342 from "./ui/screens/provider/ui.js";
+import * as m343 from "./ui/screens/renewcss.js";
+import * as m344 from "./ui/screens/reportbell.js";
+import * as m345 from "./ui/screens/roulettepop.js";
+import * as m346 from "./ui/screens/runedoctor.js";
+import * as m347 from "./ui/screens/sectionhome.js";
+import * as m348 from "./ui/screens/settings.js";
+import * as m349 from "./ui/screens/settingstab.js";
+import * as m350 from "./ui/screens/sizemeter.js";
+import * as m351 from "./ui/screens/sizemeter/css.js";
+import * as m352 from "./ui/screens/tools.js";
+import * as m353 from "./ui/screens/updsettings.js";
+import * as m354 from "./ui/screens/workhome.js";
+import * as m355 from "./ui/screens/workhubcss.js";
+import * as m356 from "./ui/screens/workshoplink.js";
+import * as m357 from "./ui/screentours.js";
+import * as m358 from "./ui/scrollguard.js";
+import * as m359 from "./ui/shotpack.js";
+import * as m360 from "./ui/sortable.js";
+import * as m361 from "./ui/staleguard.js";
+import * as m362 from "./ui/styles.js";
+import * as m363 from "./ui/tabs.js";
+import * as m364 from "./ui/theme.js";
+import * as m365 from "./ui/themekit.js";
+import * as m366 from "./ui/toast.js";
+import * as m367 from "./ui/tooltip.js";
+import * as m368 from "./ui/tour.js";
+import * as m369 from "./ui/undo.js";
+import * as m370 from "./ui/watch.js";
+import * as m371 from "./ui/whatsnew.js";
+import * as m372 from "./ui2/screens/memhub/when.js";
+import * as m373 from "./ui2/screens/settings/SettingsScreen.jsx";
+import * as m374 from "./ui2/settings/actions.js";
+import * as m375 from "./ui2/settings/ctxdefs.js";
+import * as m376 from "./ui2/settings/defs.js";
+import * as m377 from "./vendor/fflate-full.js";
+import * as m378 from "./vendor/fflate.js";
+import * as m379 from "./vendor/msgpackr.js";
+import * as m380 from "./vendor/noble.js";
+import * as m381 from "./vendor/re2js.js";
+import * as m382 from "../ui-kit/index.js";
 export const LIB = {
   "node_modules/react/index.js": m0,
   "node_modules/react/jsx-runtime.js": m1,
@@ -667,101 +668,102 @@ export const LIB = {
   "src/ui/multiselect.js": m282,
   "src/ui/navcss.js": m283,
   "src/ui/onboarding.js": m284,
-  "src/ui/placer.js": m285,
-  "src/ui/prefs.js": m286,
-  "src/ui/probpick.js": m287,
-  "src/ui/quickdata.js": m288,
-  "src/ui/quickset.js": m289,
-  "src/ui/screens/about.js": m290,
-  "src/ui/screens/addonmaker.js": m291,
-  "src/ui/screens/addonsui.js": m292,
-  "src/ui/screens/aibot.js": m293,
-  "src/ui/screens/aibotsteps.js": m294,
-  "src/ui/screens/assetdupes.js": m295,
-  "src/ui/screens/assetfix.js": m296,
-  "src/ui/screens/assetmgr.js": m297,
-  "src/ui/screens/bugreport.js": m298,
-  "src/ui/screens/cacheconsent.js": m299,
-  "src/ui/screens/characters.js": m300,
-  "src/ui/screens/chareditor.js": m301,
-  "src/ui/screens/cocoa.js": m302,
-  "src/ui/screens/dev.js": m303,
-  "src/ui/screens/devaff.js": m304,
-  "src/ui/screens/devtools.js": m305,
-  "src/ui/screens/editor.js": m306,
-  "src/ui/screens/featurefind.js": m307,
-  "src/ui/screens/greetings.js": m308,
-  "src/ui/screens/history.js": m309,
-  "src/ui/screens/home.js": m310,
-  "src/ui/screens/homegridcss.js": m311,
-  "src/ui/screens/homegridui.js": m312,
-  "src/ui/screens/homestate.js": m313,
-  "src/ui/screens/infocard.js": m314,
-  "src/ui/screens/intro.js": m315,
-  "src/ui/screens/lorebulk.js": m316,
-  "src/ui/screens/loredusk.js": m317,
-  "src/ui/screens/lorelog.js": m318,
-  "src/ui/screens/managehubcss.js": m319,
-  "src/ui/screens/memhubcss.js": m320,
-  "src/ui/screens/memory/cachedata.js": m321,
-  "src/ui/screens/memory/chatload.js": m322,
-  "src/ui/screens/memory/common.js": m323,
-  "src/ui/screens/memory/hypamodal.js": m324,
-  "src/ui/screens/memory/setup.js": m325,
-  "src/ui/screens/memory/skillchat.js": m326,
-  "src/ui/screens/memory/skills.js": m327,
-  "src/ui/screens/memory/username.js": m328,
-  "src/ui/screens/memthemecss.js": m329,
-  "src/ui/screens/menuorder.js": m330,
-  "src/ui/screens/modlinks.js": m331,
-  "src/ui/screens/modules.js": m332,
-  "src/ui/screens/newbot.js": m333,
-  "src/ui/screens/patchui.js": m334,
-  "src/ui/screens/personafit.js": m335,
-  "src/ui/screens/placeholder.js": m336,
-  "src/ui/screens/presets.js": m337,
-  "src/ui/screens/promptstab.js": m338,
-  "src/ui/screens/provider/css.js": m339,
-  "src/ui/screens/provider/glance.js": m340,
-  "src/ui/screens/provider/ui.js": m341,
-  "src/ui/screens/renewcss.js": m342,
-  "src/ui/screens/reportbell.js": m343,
-  "src/ui/screens/roulettepop.js": m344,
-  "src/ui/screens/runedoctor.js": m345,
-  "src/ui/screens/sectionhome.js": m346,
-  "src/ui/screens/settings.js": m347,
-  "src/ui/screens/settingstab.js": m348,
-  "src/ui/screens/sizemeter.js": m349,
-  "src/ui/screens/sizemeter/css.js": m350,
-  "src/ui/screens/tools.js": m351,
-  "src/ui/screens/updsettings.js": m352,
-  "src/ui/screens/workhome.js": m353,
-  "src/ui/screens/workhubcss.js": m354,
-  "src/ui/screens/workshoplink.js": m355,
-  "src/ui/screentours.js": m356,
-  "src/ui/scrollguard.js": m357,
-  "src/ui/shotpack.js": m358,
-  "src/ui/sortable.js": m359,
-  "src/ui/staleguard.js": m360,
-  "src/ui/styles.js": m361,
-  "src/ui/tabs.js": m362,
-  "src/ui/theme.js": m363,
-  "src/ui/themekit.js": m364,
-  "src/ui/toast.js": m365,
-  "src/ui/tooltip.js": m366,
-  "src/ui/tour.js": m367,
-  "src/ui/undo.js": m368,
-  "src/ui/watch.js": m369,
-  "src/ui/whatsnew.js": m370,
-  "src/ui2/screens/memhub/when.js": m371,
-  "src/ui2/screens/settings/SettingsScreen.jsx": m372,
-  "src/ui2/settings/actions.js": m373,
-  "src/ui2/settings/ctxdefs.js": m374,
-  "src/ui2/settings/defs.js": m375,
-  "src/vendor/fflate-full.js": m376,
-  "src/vendor/fflate.js": m377,
-  "src/vendor/msgpackr.js": m378,
-  "src/vendor/noble.js": m379,
-  "src/vendor/re2js.js": m380,
-  "ui-kit/index.js": m381
+  "src/ui/opentab.js": m285,
+  "src/ui/placer.js": m286,
+  "src/ui/prefs.js": m287,
+  "src/ui/probpick.js": m288,
+  "src/ui/quickdata.js": m289,
+  "src/ui/quickset.js": m290,
+  "src/ui/screens/about.js": m291,
+  "src/ui/screens/addonmaker.js": m292,
+  "src/ui/screens/addonsui.js": m293,
+  "src/ui/screens/aibot.js": m294,
+  "src/ui/screens/aibotsteps.js": m295,
+  "src/ui/screens/assetdupes.js": m296,
+  "src/ui/screens/assetfix.js": m297,
+  "src/ui/screens/assetmgr.js": m298,
+  "src/ui/screens/bugreport.js": m299,
+  "src/ui/screens/cacheconsent.js": m300,
+  "src/ui/screens/characters.js": m301,
+  "src/ui/screens/chareditor.js": m302,
+  "src/ui/screens/cocoa.js": m303,
+  "src/ui/screens/dev.js": m304,
+  "src/ui/screens/devaff.js": m305,
+  "src/ui/screens/devtools.js": m306,
+  "src/ui/screens/editor.js": m307,
+  "src/ui/screens/featurefind.js": m308,
+  "src/ui/screens/greetings.js": m309,
+  "src/ui/screens/history.js": m310,
+  "src/ui/screens/home.js": m311,
+  "src/ui/screens/homegridcss.js": m312,
+  "src/ui/screens/homegridui.js": m313,
+  "src/ui/screens/homestate.js": m314,
+  "src/ui/screens/infocard.js": m315,
+  "src/ui/screens/intro.js": m316,
+  "src/ui/screens/lorebulk.js": m317,
+  "src/ui/screens/loredusk.js": m318,
+  "src/ui/screens/lorelog.js": m319,
+  "src/ui/screens/managehubcss.js": m320,
+  "src/ui/screens/memhubcss.js": m321,
+  "src/ui/screens/memory/cachedata.js": m322,
+  "src/ui/screens/memory/chatload.js": m323,
+  "src/ui/screens/memory/common.js": m324,
+  "src/ui/screens/memory/hypamodal.js": m325,
+  "src/ui/screens/memory/setup.js": m326,
+  "src/ui/screens/memory/skillchat.js": m327,
+  "src/ui/screens/memory/skills.js": m328,
+  "src/ui/screens/memory/username.js": m329,
+  "src/ui/screens/memthemecss.js": m330,
+  "src/ui/screens/menuorder.js": m331,
+  "src/ui/screens/modlinks.js": m332,
+  "src/ui/screens/modules.js": m333,
+  "src/ui/screens/newbot.js": m334,
+  "src/ui/screens/patchui.js": m335,
+  "src/ui/screens/personafit.js": m336,
+  "src/ui/screens/placeholder.js": m337,
+  "src/ui/screens/presets.js": m338,
+  "src/ui/screens/promptstab.js": m339,
+  "src/ui/screens/provider/css.js": m340,
+  "src/ui/screens/provider/glance.js": m341,
+  "src/ui/screens/provider/ui.js": m342,
+  "src/ui/screens/renewcss.js": m343,
+  "src/ui/screens/reportbell.js": m344,
+  "src/ui/screens/roulettepop.js": m345,
+  "src/ui/screens/runedoctor.js": m346,
+  "src/ui/screens/sectionhome.js": m347,
+  "src/ui/screens/settings.js": m348,
+  "src/ui/screens/settingstab.js": m349,
+  "src/ui/screens/sizemeter.js": m350,
+  "src/ui/screens/sizemeter/css.js": m351,
+  "src/ui/screens/tools.js": m352,
+  "src/ui/screens/updsettings.js": m353,
+  "src/ui/screens/workhome.js": m354,
+  "src/ui/screens/workhubcss.js": m355,
+  "src/ui/screens/workshoplink.js": m356,
+  "src/ui/screentours.js": m357,
+  "src/ui/scrollguard.js": m358,
+  "src/ui/shotpack.js": m359,
+  "src/ui/sortable.js": m360,
+  "src/ui/staleguard.js": m361,
+  "src/ui/styles.js": m362,
+  "src/ui/tabs.js": m363,
+  "src/ui/theme.js": m364,
+  "src/ui/themekit.js": m365,
+  "src/ui/toast.js": m366,
+  "src/ui/tooltip.js": m367,
+  "src/ui/tour.js": m368,
+  "src/ui/undo.js": m369,
+  "src/ui/watch.js": m370,
+  "src/ui/whatsnew.js": m371,
+  "src/ui2/screens/memhub/when.js": m372,
+  "src/ui2/screens/settings/SettingsScreen.jsx": m373,
+  "src/ui2/settings/actions.js": m374,
+  "src/ui2/settings/ctxdefs.js": m375,
+  "src/ui2/settings/defs.js": m376,
+  "src/vendor/fflate-full.js": m377,
+  "src/vendor/fflate.js": m378,
+  "src/vendor/msgpackr.js": m379,
+  "src/vendor/noble.js": m380,
+  "src/vendor/re2js.js": m381,
+  "ui-kit/index.js": m382
 };
