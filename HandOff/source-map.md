@@ -1,4 +1,4 @@
-# Dusk Atelier 소스 구조 지도 (v2.5.4 기준, tools/source-map.mjs로 자동 생성)
+# Dusk Atelier 소스 구조 지도 (v2.5.5 기준, tools/source-map.mjs로 자동 생성)
 
 > **다른 AI/새 세션 인계:** 먼저 `HandOff/README.md` → `HandOff/STATE.md` → `HandOff/TASK-MAP.md` 순서로 읽는다.
 
@@ -122,7 +122,7 @@
 - `memorystore3.js` (276줄) 장기기억 v3 저장소: v2와 같은 메서드 + 채팅별 인물 위키(wiki) + 리수폿 가져오기. 직렬… — INDEX_KEY, FOLDER_PREFIX, createMemoryStoreV3
 - `memoryswitches.js` (97줄) v1.7.0 2단계: 화면이 쓰는 '기억 · 리수폿' 스위치 묶음. 저장은 인덱스(store.upda… — currentChat, createSwitches
 - `memorytools.js` (33줄) 인물 AI 도구(7단계 B): 리수폿 컨트롤러를 한 묶음으로 만든다. 턴 흐름이 켜져 있고 그 채팅이… — makeTools
-- `memoryturn.js` (685줄) 턴 흐름 (v1.6.4 4단계): 리수폿 인물 위키(고르기·정리 노트·기록하기)와 Dusk 기록을 한… — cutByLimit, promptKeysOf, stageOf, createTurnFlow
+- `memoryturn.js` (687줄) 턴 흐름 (v1.6.4 4단계): 리수폿 인물 위키(고르기·정리 노트·기록하기)와 Dusk 기록을 한… — cutByLimit, promptKeysOf, stageOf, createTurnFlow
 - `menuorder.js` (111줄) 채팅 메뉴 정리(본체): 리스 채팅 입력창 ☰ 메뉴(.risu-chat-menu)가 열리면 항목마다 … — MENU_ORDER_KEY, createMenuRunner, createMenuOrder
 - `modcompat.js` (271줄) 모듈 호환(애드온 modcompat 전용): 리스 훅 셋(output·display·process) … — DEFAULTS, createModCompat, stripOwnSetvars, overlaps
 - `modelhub.js` (112줄) 모델 허브 (v1.6.4 3단계): 모델 프리셋 저장·키 보관·내 API 호출·토큰 사용량. 화면은 … — getCfg, saveCfg, keyStore, pickForStage, setRisuSlotSource
@@ -425,7 +425,7 @@
 - `realmopen.js` (21줄) #219(12-16) 릴름에서 열기: 리스는 플러그인의 risuai.net·risuai.xyz 요청을… — realmIdOf, appOrigin, realmLinks
 - `reasonfix.js` (21줄) 2.4.0 딥시크 '추론 끔'이 실제로 꺼지게(순수). 기록 쪽 기본 코드(engine/pot, 자동… — alwaysThinks, fixReasoning
 - `recall.js` (107줄) v1.6.4 회상(Recall, 순수): 리수폿이 고른 인물의 Dusk 기록을 골라 Director에… — RECALL_DEFAULTS, keywordBoost, scoreRecord, pickPeople, unknownFor
-- `recorder.js` (838줄) Dusk 기록기 (2.0.0) — 리수폿 '기록하기(Writer)'를 대신하는 짧은 단계별 기록. 순… — isNoneReply, RECENT_MAX, AXIS_ORDER, parseAxes, parseWriterRun
+- `recorder.js` (831줄) Dusk 기록기 (2.0.0) — 리수폿 '기록하기(Writer)'를 대신하는 짧은 단계별 기록. 순… — isNoneReply, RECENT_MAX, AXIS_ORDER, parseAxes, parseWriterRun
 - `recordlang.js` (15줄) 기록 언어(순수, 12-01): 본문이 영어여도 보조 모델이 쓰는 기억·위키 글은 한국어로. 설정 i… — RECORD_KO, recordKoOn, withRecordLang, customWithLang
 - `refusal.js` (25줄) addon-rebuild: 모델 답이 '검열(거절)'인지 판별. 확실할 때만 검열이라 한다 — 근거는… — refusalText, blockedError, isCensored, censorMessage, problemMessage
 - `regexprep.js` (46줄) v1.8.1 정규식 전처리(순수): 기억 분석 입력과 임베딩 질의에서 상태창·HTML 같은 군더더기를… — DEFAULT_REGEX, normEntry, normEntries, parseRegexFile, collectEntries

@@ -233,12 +233,14 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       let boost = false; const roomy0 = preset && Number(preset.maxTokens) > 0 ? { ...preset, maxTokens: Math.min(16384, Math.max(Number(preset.maxTokens), Math.round(Number(preset.maxTokens) * 1.5))) } : preset;
       const base = capTok(preset, WRITER_MAX_OUT), roomy = capTok(roomy0, WRITER_MAX_OUT_BOOST);
       const call = async (msgs) => {
-        const m2 = withOutputRule(msgs);
+        let m2 = withOutputRule(msgs);
         try {
           const one = String(m2?.[0]?.content ?? "").includes("PART 2 — continue in the SAME reply");   // 12-06 한 번에(개요+인물): 줄이 많아 출력 한도를 넓힌다(recorder ONESHOT_BRIDGE — 예전 코어에 없는 export라 글로 맞춤)
-          const out = await stageCall(a, k, boost || one ? roomy : base, recorderText(m2, { front, back }), { ...opts, stageLabel: "Writer Dusk" });
+          const adult = one && String(m2[0].content).includes("MORE PART-1 LINES (adult record)");   // 12-22 성인 줄까지 한 호출 → 한도와 줄 수 안내를 더 넓힌다
+          if (adult) m2 = m2.map((m, i) => (i ? m : { ...m, content: m.content.replace("at most about 40 lines in all", "at most about 60 lines in all") }));
+          const out = await stageCall(a, k, adult ? capTok(roomy0, 8192) : boost || one ? roomy : base, recorderText(m2, { front, back }), { ...opts, stageLabel: "Writer Dusk" });
           const n = estimateTokens(typeof out === "string" ? out : JSON.stringify(out ?? ""));
-          if (n > WRITER_LONG_OUT) logEvent({ kind: "info", area: "기록", title: `기록 AI 출력이 길어요(약 ${n.toLocaleString()}토큰) — 줄 말고 다른 글을 쓰고 있을 수 있어요`, detail: { 앞부분: String(out).slice(0, 400), 끝부분: String(out).slice(-200) } });
+          if (n > (adult ? 5000 : WRITER_LONG_OUT)) logEvent({ kind: "info", area: "기록", title: `기록 AI 출력이 길어요(약 ${n.toLocaleString()}토큰) — 줄 말고 다른 글을 쓰고 있을 수 있어요`, detail: { 앞부분: String(out).slice(0, 400), 끝부분: String(out).slice(-200) } });
           return out;
         } catch (e) { if (e?.code === "empty-model-response" && cutByLimit(e)) boost = true; throw e; }
       };
@@ -265,7 +267,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
         rec = await recordTurn(call, run, { ooc: s0.skipOoc !== false, dusk: prep?.input ?? null, light, beliefs, cache: recCache, auto: autoLight, cast, important, colored, raced, plus: plusOpts(s0.inject ?? {}), group: s0.groupPeople !== false, wide: s0.groupPeople !== false && s0.inject?.wikiPdf === true, single: s0.groupPeople !== false,   /* 12-11 보조 호출 3번 안: PDF와 상관없이 일반 기록은 한 호출 */ world: s0.inject?.world === true, status: s0.inject?.status !== false, outfit: s0.inject?.outfit !== false, weather: s0.inject?.scenePanel !== false, race: s0.inject?.race !== false, cycle: cyc, userWoman: cyc && await userWomanNow(), nsfw: !opts?.catchUp && (() => { try { return settings.snapshot()?.sexualDesireEnabled === true || settings.rawSnapshot?.()?.sexualDesireEnabled === true; } catch { return false; } })()   /* 11-24: 화면은 전체 설정(rawSnapshot)만 보여 주고 바꾼다 — 봇별 공통 설정(commonByBot, 화면 없음·리수폿에서 가져온 값)이 꺼져 있으면 켜 둬도 성인 기록이 하나도 안 됐다 */, onWarn: (n, e) => log(`기록기: ${n} 세부 실패(개요만)`, String(e?.message ?? e).slice(0, 120)) });
         if (!rec.people.some((p) => p.failed)) boundedSet(recDone, fullKey, rec, 4);
         // 12-06 한 번에 기록(장기기억 PDF): 빠진 인물·예전 길로 돌아간 경우를 전체 기록에
-        if (rec.stage1?.adultFailed) logEvent({ kind: "info", area: "성인 기록", title: "성인 기록이 이번 응답엔 빠졌어요(일반 기록은 저장됨)", detail: { 이유: rec.stage1.adultFailed } });   // 12-11 성인 호출 따로
+        if (rec.stage1?.adultFailed) logEvent({ kind: "info", area: "성인 기록", title: "성인 기록이 이번 응답엔 빠졌어요(일반 기록은 저장됨)", detail: { 이유: rec.stage1.adultFailed, 할일: "자주 그러면 장기 기억 보조 모델을 성인 내용을 덜 막는 모델로 바꿔 주세요. 거절될 때마다 일반 기록을 한 번 더 불러요." } });
         if (rec.oneshot?.failed) logEvent({ kind: "info", area: "기록", title: "한 번에 기록이 형식 오류라 예전처럼 나눠서 기록했어요", detail: { 이유: rec.oneshot.why ?? "" } });
         else if (rec.oneshot?.missing?.length) logEvent({ kind: "info", area: "기록", title: `한 번에 기록: 답에 없던 인물 ${rec.oneshot.missing.join(", ")} — 이번엔 새로 확인된 것 없음으로 봤어요`, detail: { 물은인물: rec.oneshot.asked } });
       }
@@ -553,7 +555,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     // 예전 0.3.75 자동 복구(1·5·20분 타이머)와 형식 오류 즉시 재시도(2번)는 없앴다 — 실패 하나에 Writer가 최대 12번 돌던 과호출(신고 #83·#89).
     // 대기열은 채팅마다 하나라 schedule 순서대로 끝난다. 응답마다 다음 턴 재시도는 TURN_RETRY_MAX번까지(autoretry.js).
     const failedRecords = () => Object.values(wiki.snapshot()?.automation?.records ?? {}).filter((r) => r && !r.hidden && r.status === "failed");
-    // 12-11 보조 호출 3번 안: 응답이 끝나면 턴을 열어 예약 자리(일반·성인)를 잡는다(auxslots.js)
+    // 12-11 보조 호출 3번 안: 응답이 끝나면 턴을 열어 예약 자리(일반·성인)를 잡는다(auxslots.js). 12-22부터 성인은 일반과 한 호출 — 성인 자리는 거절됐을 때 다시 묻는 몫으로 비워 둔다
     const adultOn = () => { try { return settings.snapshot()?.sexualDesireEnabled === true || settings.rawSnapshot?.()?.sexualDesireEnabled === true; } catch { return false; } };
     function openTurn(general = true) { auxSlots().begin({ general, adult: general && adultOn() }); }
     function catchUp({ chat, char, characterIndex, chatIndex, except = -1 }, { manual = false } = {}) {
