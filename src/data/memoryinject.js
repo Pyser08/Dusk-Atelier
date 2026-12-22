@@ -599,8 +599,9 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   const fixedTokens = (list) => { let n = 0; for (const m of Array.isArray(list) ? list : []) if (m?.role === "system") n += estimateTokens(typeof m?.content === "string" ? m.content : JSON.stringify(m?.content ?? "")); return n; };
   const HARD_OVER = 1.3;
   // 리스 '최대 응답' 토큰(리스는 최대 컨텍스트에서 이만큼 비워 두고 자른다). 요청을 기다리게 하지 않게 1분 기억, 모르면 4천
+  // 신고 #315: 인자 없이 불러 봇 전체(수십 MB)를 통째로 받아, 크롬 계열에서 플러그인이 죽고 입력이 멈췄다 → 이 칸 하나만 읽는다
   let respMemo = { at: -Infinity, v: 4000 };
-  const respNow = () => { if (Date.now() - respMemo.at >= 60e3) { respMemo = { ...respMemo, at: Date.now() }; Promise.resolve(api.getDatabase?.()).then((db) => { const v = Number(db?.maxResponse); if (Number.isFinite(v) && v > 0 && v < 1e6) respMemo = { at: Date.now(), v }; }).catch(() => {}); } return respMemo.v; };
+  const respNow = () => { if (Date.now() - respMemo.at >= 60e3) { respMemo = { ...respMemo, at: Date.now() }; Promise.resolve(api.getDatabase?.(["maxResponse"])).then((db) => { const v = Number(db?.maxResponse); if (Number.isFinite(v) && v > 0 && v < 1e6) respMemo = { at: Date.now(), v }; }).catch(() => {}); } return respMemo.v; };
   const lastReqAt = new Map(), EARLY_CUT_MS = 7 * 60e3;   // 12-15 채팅별 마지막 본 요청 시각(메모리에만) — 오래 쉰 턴에 미리 자르기   // 주입기마다(채팅별) 잘라 둔 경계·리스가 정한 한도·줄거리
   // 12-10 경계는 지난 턴에 따라 정해져서(새로 계산하면 다른 자리) 새로고침·앱 재시작(포켓리스 백그라운드) 뒤 처음부터 다시 재면 경계가 옮겨져
   // 그 턴 캐시가 통째로 깨졌다 → 채팅별 경계를 저장해 둔다(최근 30개 채팅). 줄거리 블록도 같이: 새로 만들면 그사이 바뀐 장면 요약(고치기·정리)이 들어가

@@ -323,7 +323,7 @@ export async function applyToDocument(doc, theme) {
 // 리스 설정에 영구 저장 (커스텀 CSS / HTML). 바꾸기 전 값을 돌려줘 되돌릴 수 있게 한다.
 export async function writeToDatabase(api, theme) {
   const A = TARGETS[theme.target];
-  const db = await api.getDatabase();
+  const db = await api.getDatabase([A.dbCss, A.dbHtml, "theme"]);   // 신고 #315: 필요한 칸만(전체를 받으면 큰 사용자는 메모리가 넘친다)
   const before = { css: db?.[A.dbCss] ?? "", html: db?.[A.dbHtml] ?? "", theme: db?.theme };
   const patch = { [A.dbCss]: compileCss(theme) };
   if (theme.html.trim()) {
