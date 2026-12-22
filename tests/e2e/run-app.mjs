@@ -269,11 +269,11 @@ for (const [tag, vp, extra] of [["PC", { width: 1280, height: 860 }, {}], ["모�
   // 꾸미기 (간단)
   await openTab("꾸미기");
   const look = ".rb-mem2[data-page=look]";
-  ok(`[7단계 ${tag}] 꾸미기: 미리보기 말풍선 2 · 강조 색 18개(이름)`, (await page.locator(`${look} .rb-bub`).count()) === 2 && (await page.locator(`${look} .rb-accgroup .rb-accpick`).count()) === 18);
-  ok(`[7단계 ${tag}] 꾸미기: 밝기 4칸 · 글자 크기 4칸 · 테마 만들기 버튼 · 고급 영역 대신 링크`, (await page.locator(`${look} .rb-seg[aria-label=밝기] button`).allTextContents()).join("|") === "자동|밝게|어둡게|시간 따라" && (await page.locator(`${look} .rb-seg[aria-label='글자 크기'] button`).allTextContents()).join("|") === "작게|보통|크게|아주 크게" && (await page.locator(`${look} #rb-look-themebuilder`).textContent()).includes("내 채팅 테마 만들기") && (await page.locator(`${look} .rb-adv`).count()) === 0 && (await page.locator("#rb-adv-look").count()) === 1);
+  ok(`[7단계 ${tag}] 꾸미기: 미리보기 말풍선 2 · 포인트 색 12개(이름)`, (await page.locator(`${look} .rb-bub`).count()) === 2 && (await page.locator(`${look} .rb-points .rb-accpick`).count()) === 12);
+  ok(`[7단계 ${tag}] 꾸미기: 밝기 2칸 · 글자 크기 4칸 · 테마 만들기 버튼 · 고급 영역 대신 링크`, (await page.locator(`${look} .rb-seg[aria-label=밝기] button`).allTextContents()).join("|") === "라이트|다크" && (await page.locator(`${look} .rb-seg[aria-label='글자 크기'] button`).allTextContents()).join("|") === "작게|보통|크게|아주 크게" && (await page.locator(`${look} #rb-look-themebuilder`).textContent()).includes("내 채팅 테마 만들기") && (await page.locator(`${look} .rb-adv`).count()) === 0 && (await page.locator("#rb-adv-look").count()) === 1);
   await shot(page, `s7-${t}-1-look`);
-  await page.locator(`${look} .rb-accgroup .rb-accpick`, { hasText: "청록" }).click(); await page.waitForTimeout(500);
-  ok(`[7단계 ${tag}] 강조 색을 누르면 바로 적용·저장`, (await page.evaluate(() => getComputedStyle(document.querySelector(".rb-bub.m")).backgroundImage)).includes("rgb(15, 118, 110)") && (await ui()).theme?.preset === "teal" && (await page.locator(`${look} .rb-accgroup .rb-accpick[aria-pressed=true]`).textContent()) === "청록");
+  await page.locator(`${look} .rb-points .rb-accpick`, { hasText: "청록" }).click(); await page.waitForTimeout(500);
+  ok(`[7단계 ${tag}] 포인트 색을 누르면 바로 저장·눌림 표시`, (await ui()).theme?.point === "#2dd4bf" && (await page.locator(`${look} .rb-points .rb-accpick[aria-pressed=true]`).textContent()) === "청록");
   await page.locator(`${look} .rb-seg[aria-label=밝기] button`, { hasText: "어둡게" }).click();
   await page.locator(`${look} .rb-seg[aria-label='글자 크기'] button`, { hasText: "크게" }).click(); await page.waitForTimeout(500);
   const th = (await ui()).theme;
@@ -295,12 +295,12 @@ for (const [tag, vp, extra] of [["PC", { width: 1280, height: 860 }, {}], ["모�
   // 처음 둘러보기
   await openTab("설정");
   await page.locator(`${set} #rb-set-tour`).click(); await page.waitForTimeout(400);
-  ok(`[7단계 ${tag}] 처음 둘러보기: 12장 · 첫 장 환영해요`, (await page.locator(".rb-tour-card h2").textContent()) === "환영해요!" && (await page.locator(".rb-tour-card .dots i").count()) === 12);
+  ok(`[7단계 ${tag}] 처음 둘러보기: 8장 · 첫 장 환영해요`, (await page.locator(".rb-tour-card h2").textContent()) === "환영해요!" && (await page.locator(".rb-tour-card .dots i").count()) === 8);
   for (let i = 0; i < 2; i++) { await page.locator(".rb-tour-card button.primary").click(); await page.waitForTimeout(150); }
   ok(`[7단계 ${tag}] 둘러보기 3번째 장 = 기억, 메뉴 버튼 강조`, (await page.locator(".rb-tour-card h2").textContent()) === "기억" && (await page.locator(".rb-tour-hl").count()) === 1);
   await shot(page, `s7-${t}-3-tour`);
-  for (let i = 0; i < 7; i++) { await page.locator(".rb-tour-card button.primary").click(); await page.waitForTimeout(150); }
-  ok(`[7단계 ${tag}] 둘러보기 10번째 장 = 꾸미기${pc ? "(사이드바 강조)" : "(더보기 강조)"}`, (await page.locator(".rb-tour-card h2").textContent()) === "꾸미기 (더보기)" && (await page.locator(".rb-tour-hl").count()) === 1);
+  for (let i = 0; i < 4; i++) { await page.locator(".rb-tour-card button.primary").click(); await page.waitForTimeout(150); }
+  ok(`[7단계 ${tag}] 둘러보기 7번째 장 = 설정${pc ? "(왼쪽 아이콘 줄 강조)" : "(아래 탭 강조)"}`, (await page.locator(".rb-tour-card h2").textContent()) === "설정" && (await page.locator(".rb-tour-hl").count()) === 1 && !(await page.locator(".rb-tour-ring").getAttribute("hidden")));
   await page.keyboard.press("Escape"); await page.waitForTimeout(200);
   // 고급
   await page.locator(`${set} .rb-seg[aria-label='화면 모드'] button`, { hasText: "고급" }).click(); await page.waitForTimeout(500);
@@ -337,7 +337,7 @@ for (const [tag, vp, extra] of [["PC", { width: 1280, height: 860 }, {}], ["모�
 for (const [tag, vp, extra] of [["PC", { width: 1280, height: 860 }, {}], ["모바일", { width: 390, height: 844 }, { hasTouch: true, isMobile: true }]]) {
   const t = tag === "PC" ? "pc" : "m";
   const ctx = await browser.newContext({ viewport: vp, ...extra });
-  const page = await boot(ctx, { "rbm:ui:v1": JSON.stringify({ tourDone: true, tourVer: 3 }) }, { memory: true, story: true });
+  const page = await boot(ctx, { "rbm:ui:v1": JSON.stringify({ tourDone: true, tourVer: 4 }) }, { memory: true, story: true });
   await go(page, "홈"); await page.waitForTimeout(600);
   ok(`[7단계 ${tag}] 홈: 첫 안내 카드(세부 설정 위치) 보임`, (await page.locator("#rb-simple-note").count()) === 1 && (await page.locator("#rb-simple-note").textContent()).includes("설정 → 화면 모드 → 고급"));
   await shot(page, `s7-${t}-6-home-notice`);
@@ -348,7 +348,7 @@ for (const [tag, vp, extra] of [["PC", { width: 1280, height: 860 }, {}], ["모�
   await ctx.close();
 }
 { const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
-  const page = await boot(ctx, { "rbm:ui:v1": JSON.stringify({ tourDone: true, tourVer: 3 }) }, { memory: true });
+  const page = await boot(ctx, { "rbm:ui:v1": JSON.stringify({ tourDone: true, tourVer: 4 }) }, { memory: true });
   await go(page, "홈"); await page.waitForTimeout(500);
   await page.locator("#rb-simple-note .rb-btn", { hasText: "고급 모드로 보기" }).click(); await page.waitForTimeout(600);
   const u = JSON.parse(await page.evaluate(() => __api.store["rbm:ui:v1"]));

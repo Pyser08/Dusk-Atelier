@@ -11,7 +11,7 @@ export function createSideCheck(api) {
   return async (messages, type) => {
     if ((type && type !== "model") || !Array.isArray(messages)) return false;
     try {
-      const ci = await api.getCurrentCharacterIndex(), ti = await api.getCurrentChatIndex(); if (!(ci >= 0) || !(ti >= 0)) return false;
+      const [ci, ti] = await Promise.all([Promise.resolve().then(() => api.getCurrentCharacterIndex()), Promise.resolve().then(() => api.getCurrentChatIndex())]); if (!(ci >= 0) || !(ti >= 0)) return false;   // 12-21 같이 물음
       return gate(messages, hasMemo(messages) ? null : await chatNow(api, ci, ti), `${ci}|${ti}`) === "side";
     } catch { return false; }
   };

@@ -3,7 +3,7 @@ import { noteAux, auxTok, msgsText } from "./auxlog.js";
 import { extractRunAIText } from './airesponse.js';
 import { applyUserPrompts } from './customprompt.js';
 import { r64Messages } from '../data/risu64link.js';
-import { preparePdfReference, saysNoPdf } from './pot/pdf-reference.js';
+import { preparePdfReference, saysNoPdf, markNoPdf, noPdfRecent } from './pot/pdf-reference.js';
 import { refusalText, blockedError } from './refusal.js';
 // 12-18 신고 #264: 자동 기록·압축·위키·놓친 턴 채우기가 응답 직후 한꺼번에 보조 모델을 불러 429가 났다 → 보조 호출은 동시에 2개까지, 출발 간격 1.2초
 // (메인 모델 호출은 그대로). 코어·애드온이 같은 줄을 쓰게 globalThis에 둔다
@@ -82,8 +82,20 @@ function withTimeout(promise, sec) {
   let t; return Promise.race([promise, new Promise((_, rej) => { t = setTimeout(() => rej(new Error(`보조 모델 응답이 ${sec}초 제한시간을 넘었어요.`)), sec * 1000); })]).finally(() => clearTimeout(t));
 }
 // 모든 AI 작업은 생성 중지 버튼(engine/aistop.js)에 잡힌다: 누르면 바로 '생성을 중지했어요.' 오류
+// 12-20 설정 'AI 모델': 부르는 곳(쓰임)마다 고른 모델(data/modeluse.js). 쓰임은 작업 이름(runAITask)·pick.useKey·stage로 알아낸다
+let useResolver = null;
+export function setUseResolver(fn) { useResolver = typeof fn === "function" ? fn : null; }
+async function withUse(pick) {
+  const key = pick?.useKey ?? pick?.stage ?? pick?.label;
+  if (!useResolver || !key || pick?.mode === "dusk") return pick;
+  let ov = null; try { ov = await useResolver(key); } catch { ov = null; }
+  if (!ov) return pick;
+  const { staticModel, presetId, explicit, ...rest } = pick ?? {};   // 고른 모델로 바꾼다(앞의 모델 정보는 버림)
+  return { ...rest, ...ov, explicit: ov.explicit ?? true, noDusk: true };
+}
 export async function runAI(api, messages, pick, signal) {
   if (justStopped()) throw stopError();
+  pick = await withUse(pick);
   const t = trackAi(pick?.label ?? pick?.stage ?? "", signal);
   try {
     // 12-17 #252·#247: 검열(거절 문장·안전 차단)이면 '검열되면 다시 보낼 모델'(장기기억 설정)로 한 번 더
@@ -102,7 +114,7 @@ export async function runAI(api, messages, pick, signal) {
 let censorFallbackSource = null;
 export function setCensorFallbackSource(fn) { censorFallbackSource = typeof fn === "function" ? fn : null; }
 async function censorFallbackPick() { try { const f = await censorFallbackSource?.(); return f?.mode && (f.mode !== "static" || f.staticModel) ? { mode: f.mode, ...(f.mode === "static" ? { staticModel: f.staticModel } : {}) } : null; } catch { return null; } }
-export const runAITask = (label, api, messages, pick, signal) => aiTask(label, () => runAI(api, messages, pick, signal));
+export const runAITask = (label, api, messages, pick, signal) => aiTask(label, () => runAI(api, messages, { ...(pick ?? {}), useKey: pick?.useKey ?? label }, signal));
 // 12-12: PDF에 넣을 글. 예전엔 메시지 배열을 그대로 넘겨 PDF 안에 '[object Object]'만 들어갔다(12-06~2.4.22, 새 기능 채우기가 자료 없이 답함)
 const pdfText = (messages) => messages.map((m) => `# ${String(m?.role ?? "user").toUpperCase()}\n${typeof m?.content === "string" ? m.content : msgsText([m])}`).join("\n\n");
 async function runAIInner(api, messages, pick, signal) {
@@ -125,7 +137,7 @@ async function runAIInner(api, messages, pick, signal) {
   // 12-06 장기기억 PDF(보조 모델): pick.pdf면 리스 보조 모델 경로에서 지침까지 통째로 PDF 한 장으로(위키 기록과 같은 full 방식). 만들기 실패면 텍스트 그대로
   // 12-12 PDF가 실제로 전달되는 연결인지 먼저 본다(첨부를 버리는 프로바이더면 자료 없이 지어낸 답이 왔다)
   let plain = null;   // 12-19: PDF로 보냈는데 '첨부 없음' 표시만 돌아오면 이 글로 다시 보낸다
-  if (pick?.pdf === true) {   // 12-18 사용자 결정: 켜면 Risu64·전달 확인과 상관없이 늘 PDF
+  if (pick?.pdf === true && !noPdfRecent(mode0 && mode0 !== "static" ? mode0 : "submodel")) {   // 12-18 사용자 결정: 켜면 Risu64·전달 확인과 상관없이 늘 PDF · 신고 #302: 첨부를 버린 칸은 30분 동안 처음부터 글로
     try { const pr = preparePdfReference(pdfText(messages), { receiveContextAsPdf: false, pdfMode: "full" }); if (pr?.pdf?.dataUrl) { plain = messages; messages = [{ role: "system", content: "Follow the attached PDF. It holds the full request. If no PDF is attached, reply exactly DUSK_NO_PDF." }, { role: "user", content: pr.controlText, multimodals: [{ type: "image", base64: pr.pdf.dataUrl }] }]; } } catch { /* 텍스트로 */ } }
   const opts = { messages, mode: mode0 && mode0 !== "static" ? mode0 : "submodel", allowPlugins: true };
   if (pick?.mode === "static" && pick.staticModel) opts.staticModel = pick.staticModel;
@@ -159,7 +171,7 @@ async function runAIInner(api, messages, pick, signal) {
   };
   const run = async (o) => { const t = await tryMode(o); if (!plain || !saysNoPdf(t)) return t;
     // 12-19 다른 봇 정보 신고: 프로바이더가 PDF 첨부를 버렸다(모델이 '첨부 없음'이라고 답함) → 지어낸 기록이 쌓이지 않게 같은 요청을 글로 한 번 더
-    try { globalThis.__duskNoPdf?.(o.mode); } catch { /* 알림만 */ }
+    markNoPdf(o.mode); try { globalThis.__duskNoPdf?.(o.mode); } catch { /* 알림만 */ }
     return tryMode({ ...o, messages: plain }); };
   try { return await run(opts); } catch (e) {
     // 12-17: 리스 메모리·기타 보조 작업 등 칸이 키·인증 오류면(분리 칸에 키 없는 모델) 보조 모델로 한 번 더. 알림은 부르는 쪽 훅(__duskSlotFallback)

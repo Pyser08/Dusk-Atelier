@@ -26,14 +26,14 @@ export async function ext({ P, cfg, mutate, draw, toast }) {
   out.push(h("section", { class: "rb-pvcard" }, h("div", { class: "top" }, h("div", { class: "t" }, h("b", null, "MCP 서버"))), ...srvCards, h("div", { class: "rb-actions" }, btn("서버 추가", { icon: "plus", onClick: async () => { await mutate((x) => { x.mcp.servers.push(normalizeMcpServer({ name: "새 서버" })); }); draw(); } }))));
   // ── 훅 ──
   const hooks = cfg.hooks ?? [], setHk = (i, fn) => mutate((x) => { fn(x.hooks[i]); });
-  out.push(h("section", { class: "rb-pvcard" }, h("div", { class: "top" }, h("div", { class: "t" }, h("b", null, "훅(앞·뒤 처리)"), h("small", { class: "rb-muted" }, "모델별로 보내기 전 글과 받은 글을 정규식으로 찾아 바꿔요. 코드는 실행하지 않아요. 뒤 처리가 있으면 그 모델의 응답은 한번에 받아서 고쳐요(스트림 불가)."))),
+  out.push(h("section", { class: "rb-pvcard" }, h("div", { class: "top" }, h("div", { class: "t" }, h("b", null, "앞·뒤 처리"), h("small", { class: "rb-muted" }, "모델별로 보내기 전 글과 받은 글을 정규식으로 찾아 바꿔요. 코드는 실행하지 않아요. 뒤 처리가 있으면 그 모델의 응답은 한번에 받아서 고쳐요(스트림 불가)."))),
     ...hooks.map((k, i) => h("div", { class: "rb-pvcard", dataset: { hook: k.id } },
       h("div", { class: "top" }, h("div", { class: "t" }, h("b", null, k.name)), btn("", { icon: "trash", size: "sm", title: "지우기", onClick: async () => { await mutate((x) => { x.hooks.splice(i, 1); }); draw(); } })),
       grid(field("이름", text(k.name, (v) => setHk(i, (q) => { q.name = v || "훅"; }))), field("모델 조건", text(k.modelRegex, (v) => setHk(i, (q) => { q.modelRegex = v; }), { ph: "예: gpt (비우면 전부)" })),
         field("보내기 전: 찾기", text(k.pre.find, (v) => setHk(i, (q) => { q.pre.find = v; }))), field("보내기 전: 바꾸기", text(k.pre.replace, (v) => setHk(i, (q) => { q.pre.replace = v; }))),
         field("받은 뒤: 찾기", text(k.post.find, (v) => setHk(i, (q) => { q.post.find = v; }))), field("받은 뒤: 바꾸기", text(k.post.replace, (v) => setHk(i, (q) => { q.post.replace = v; })))),
       toggleRow("사용", "", k.enabled, (v) => setHk(i, (q) => { q.enabled = v; })))),
-    h("div", { class: "rb-actions" }, btn("훅 추가", { icon: "plus", onClick: async () => { await mutate((x) => { x.hooks.push(normalizeHook({ name: "새 훅" })); }); draw(); } }))));
+    h("div", { class: "rb-actions" }, btn("처리 추가", { icon: "plus", onClick: async () => { await mutate((x) => { x.hooks.push(normalizeHook({ name: "새 훅" })); }); draw(); } }))));
   // ── 다른 플러그인 창구(11단계) ──
   const ipc = cfg.ipc, setIpc = (fn) => mutate((x) => { fn(x.ipc); }), mb = P.mailbox?.status?.() ?? { inflight: 0, queued: 0, plugins: [] };
   const names = [...new Set([...Object.keys(ipc.plugins), ...(mb.plugins ?? [])])];

@@ -2,7 +2,7 @@
 // 줄은 .rb-hubrow[data-tab]을 유지(바로가기·시험 호환). 상태는 읽을 수 있을 때만 붙인다.
 import { h, replace } from '../dom.js';
 import { icon } from '../icons.js';
-import { glassTheme } from '../glassthemes.js';
+import { POINTS, simpleTheme } from '../theme.js';
 import { summarize, budgetState } from '../../engine/provider/cost.js';
 
 export var WORK_GROUPS = [
@@ -30,8 +30,8 @@ var ago = (t, now = Date.now()) => {
 
 async function readStatus(ctx) {
   const st = {};
-  const g = glassTheme(ctx.prefs.ui?.theme?.gtheme);
-  st.look = { line: g ? g.name : '내 강조색', dot: g ? `linear-gradient(135deg,${g.acc},${g.acc2})` : null };
+  const lk = simpleTheme(ctx.prefs.ui?.theme);
+  st.look = { line: `${{ light: '라이트', dark: '다크' }[lk.mode] ?? 'RisuAI 밝기 따라'} · ${POINTS.find((x) => x[2] === lk.point)?.[1] ?? '직접 고른 색'}`, dot: lk.point };
   const p = ctx.provider;
   if (p?.store) {
     try {

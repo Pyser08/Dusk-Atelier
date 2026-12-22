@@ -25,7 +25,8 @@ import { isUserNameLike } from "../engine/recorder.js";
 import { USER_NSFW_ID } from "../engine/usernsfw.js";
 import { cycleByGender } from "../engine/cyclegender.js";
 import { logFailure, logEvent } from "./memlog.js";
-import { applyCycleEvents, syncCycles } from "./cyclesync.js";
+import { applyCycleEvents, syncCycles, advanceCycleDates } from "./cyclesync.js";
+import { latestStoryIso } from "../engine/storydate.js";
 import { extraOf } from "../engine/memextra.js";
 import { raceFor } from "../engine/races.js";
 import { potState } from "../engine/memoryswitch.js";
@@ -608,6 +609,11 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
             if (res && JSON.stringify(res.last) !== JSON.stringify(e.cycleSync)) await store.updateFolder(chaId, ck, (f) => { const x = extraOf(f); x.cycleSync = res.last; f.extra = x; });
             if (res?.changed.length) { log(`월경 주기 동기화: ${res.changed.join(", ")}`); logEvent({ area: "월경·임신", title: `함께 사는 사람끼리 주기가 조금 가까워졌어요 · ${res.changed.join(", ")}` }); } }
         } catch (e) { log("월경 주기 동기화 실패", e?.message ?? e); } }
+        // 신고 #297: 인물 위키 기록이 실패해도 주기 날짜는 이야기 날짜를 따라간다(날짜만)
+        if (ok && target?.folder) { try {
+          const ps = r.settings.snapshot(), date = ps?.sexualDesireEnabled === true && ps?.features?.openness?.cycle === true ? latestStoryIso(target.folder) : "";
+          if (date) { let changed = []; const st = r.wiki.requireStore(); st.replace((v) => { const o = advanceCycleDates(v, date); changed = o.changed; return o.scope; }); await st.flush(); if (changed.length) logEvent({ area: "월경·임신", title: `이야기 날짜(${date})로 주기 날짜를 옮겼어요 · ${changed.join(", ")}` }); }
+        } catch (e) { log("월경 날짜 맞춤 실패", e?.message ?? e); } }
         // 2.2.30 호감도 = 감정(인간적·이성적 호감·신뢰, 적대·두려움) + 친밀도 + 첫인상(엔진 계산, 호출 없음)
         if (ok) { try { await syncAffinityNow(r, target); } catch (e) { log("호감도 계산 실패", e?.message ?? e); } }
         return ok;

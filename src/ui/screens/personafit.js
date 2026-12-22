@@ -142,7 +142,7 @@ export async function openPersonaFit(ctx, { fit, host = null } = {}) {
       h("div", { class: "rb-pfit-box" },
         h("div", null, h("b", null, "지금 들어가는 페르소나: "), used ? `${nameOf(used)} · ${srcText}` : "없음", used && st.plan?.fit ? h("span", null, " · ", badge("이 봇 맞춤 설명", "acc")) : null),
         st.bound ? h("small", { class: "rb-muted" }, "이 채팅은 리스에서 페르소나가 연결돼 있어 연결된 페르소나가 먼저예요(할당은 연결 안 된 채팅에 들어가요).") : null,
-        st.hooked === false && (st.assigned || Object.keys(st.fits ?? {}).length) ? h("div", { class: "rb-pfit-warn" }, "리스가 요청 훅을 허락하지 않아 아직 바꿔 넣지 못해요. 권한 창이 뜨면 허락해 주세요.") : null),
+        st.hooked === false && (st.assigned || Object.keys(st.fits ?? {}).length) ? h("div", { class: "rb-pfit-warn" }, "리스가 요청을 바꾸는 연결을 허락하지 않아 아직 바꿔 넣지 못해요. 권한 창이 뜨면 허락해 주세요.") : null),
       h("h4", null, "페르소나 고르기"), personaRows(), assignBar,
       fp ? fitBox(fp) : null);
   }

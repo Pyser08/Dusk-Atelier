@@ -21,7 +21,7 @@ export function createGaugeService(api, { store, log = () => {}, call = null, cu
 
   const getDefs = async (chaId) => gx(await store.getIndex(), chaId).defs;
   const getSuggest = async (chaId) => gx(await store.getIndex(), chaId).sug;
-  const setDefs = (chaId, fn) => store.updateIndex((idx) => { const g = ensure(idx, chaId); g.defs = fn(g.defs) ?? g.defs; view = null; return g.defs; });
+  const setDefs = (chaId, fn) => store.updateIndex((idx) => { const g = ensure(idx, chaId); g.defs = fn(g.defs) ?? g.defs; view = null; defsAny = null; return g.defs; });
 
   async function addDef(chaId, raw) {
     return setDefs(chaId, (defs) => {
@@ -143,11 +143,20 @@ export function createGaugeService(api, { store, log = () => {}, call = null, cu
     }
     return firstP;
   }
-  const invalidate = () => { view = null; viewP = null; viewGen++; firstP = null; };
+  const invalidate = () => { view = null; viewP = null; viewGen++; firstP = null; defsAny = null; };
+  // 게이지 정의가 어느 봇에든 있는가(5초 기억, 정의를 바꾸면 바로 버림 — 인덱스가 아직 없을 때 메시지마다 저장소를 읽지 않게)
+  let defsAny = null;
+  const anyDefs = () => {
+    if (defsAny && Date.now() - defsAny.at < 5000) return defsAny.p;
+    const ent = { at: Date.now(), p: Promise.resolve(store.peekIndex()).then((idx) => Object.values(idx?.gauges ?? {}).some((g) => g?.defs?.length > 0), () => { if (defsAny === ent) defsAny = null; return true; }) };
+    defsAny = ent; return ent.p;
+  };
   const boxes = createBoxPlacer(api);
   async function onDisplay(text) {
     try {
       if (typeof text !== "string" || text.includes('x-dusk="gauge"')) return text;
+      // 12-21 가볍게: 게이지를 만든 봇이 하나도 없으면 지금 채팅을 묻지 않는다(메시지마다 리스에 번호 두 번 → 0번). 결과는 예전과 같다(정의가 없으면 그대로)
+      if (store.peekIndex && !(await anyDefs())) return text;
       // 12-17 OOM 신고: 전엔 지금 채팅을 그린 뒤 뒤에서 게이지 있는 봇의 '모든 채팅 폴더'를 읽었다(턴마다 비워 다시). 화면엔 지금 채팅만 보이므로 지금 채팅 폴더만 읽는다
       if (current) {
         const fv = await firstView();

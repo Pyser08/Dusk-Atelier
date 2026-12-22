@@ -1,15 +1,15 @@
 // 오토 스크롤 — 커스텀 애드온 한 파일판(홈 → 애드온 → 불러오기). 빌드: node tools/build-autoscroll-custom.mjs
 // 공식 애드온(index.js)과 같은 런타임(runner.js)·설정 조각(settingsui.js)을 쓰고, 화면은 ctx.dusk.ui만 쓴다(코어 모듈 import 없음).
 // 홈 '빠른 설정' 맨 아래 줄: SDK 2(코어가 자리를 알아서 넣어 줌)면 dusk.addQuickSetting, 예전 코어면 카드가 그려질 때 직접 붙인다.
-import { clampSpeed, SPEED_DEF } from "../../src/engine/autoscroll.js";
+import { clampSpeed, SPEED_DEF, SPEED_MIN, SPEED_MAX } from "../../src/engine/autoscroll.js";
 import { createAutoScroll } from "./runner.js";
-import { settingsBody, QS_TITLE, QS_DESC, summary } from "./settingsui.js";
+import { settingsBody, QS_TITLE, QS_DESC, summary, FLOAT_POS_LABELS } from "./settingsui.js";
 
 export const meta = {
   id: "auto-scroll",
   name: "오토 스크롤",
   version: "0.3.1",
-  desc: "홈 빠른 설정에서 켜면 채팅의 마지막 AI 응답 맨 위에 ‘오토 스크롤’ 버튼이 생겨요. 누르면 정한 속도로 부드럽게 내려가요. 떠 있는 버튼을 켜면 읽던 곳에서 끝까지 내려가요. 속도·버튼·좌우 스크롤 막기는 빠른 설정의 ‘설정’에서 바꿔요.",
+  desc: "마지막 AI 응답 위에 ‘오토 스크롤’ 버튼을 달아 정한 속도로 부드럽게 내려가요. 떠 있는 버튼으로 끝까지 내리거나 좌우 스크롤을 막을 수도 있어요.",
   author: "Dusk Atelier",
   minCore: "2.1.0"
 };
@@ -69,11 +69,26 @@ export async function activate(api, ctx) {
 
   // 2) 설정 탭 카드
   const card = () => h("section", { class: "rb-card bordered rb-scard", id: "rb-autoscroll" }, h("span", { class: "h" }, "오토 스크롤"), body(true));
-  if (typeof dusk.addSettingsCard === "function") dusk.addSettingsCard({ title: "오토 스크롤", render: (el) => el.append(body(true)) });
+  if (ctx.app?.ui2) { /* 새 코어: 설정 › 애드온 묶음(settings.defs)으로 */ } else if (typeof dusk.addSettingsCard === "function") dusk.addSettingsCard({ title: "오토 스크롤", render: (el) => el.append(body(true)) });
   else if (ext) offs.push(ext.add("slot", "settings.cards", card));
 
-  // 3) 홈 애드온 상자의 ‘열기’
-  dusk.addPage({ title: "오토 스크롤", render(el) { ui.replace(el, ui.card("오토 스크롤", body(true))); } });
+  // 12-20 새 설정 모양(사용자 '애드온 설정도 메인 설정처럼'): 칸을 데이터로 내놓으면 설정 › 애드온 묶음과 이 애드온 화면이 같은 모양(📌 포함)으로 그린다
+  const ID = "auto-scroll";
+  if (ext?.add) offs.push(ext.add("data", "settings.defs", () => ({ id: ID, addon: "오토 스크롤", rows: [
+    { key: "on", type: "switch", title: "사용하기", desc: "마지막 AI 응답 맨 위에 ‘▼ 오토 스크롤’ 버튼이 생겨요.", load: () => st.on, save: (v) => act.setOn(v).then(() => "") },
+    { key: "speed", type: "number", title: "내려가는 속도", desc: "초당 픽셀. 내려가는 동안 −/+ 로도 바꿀 수 있어요.", unit: "px/초", min: SPEED_MIN, max: SPEED_MAX, step: 5, load: () => st.speed, save: (v) => act.setSpeed(v).then(() => "") },
+    { key: "float", type: "switch", title: "떠 있는 버튼", desc: "채팅 가장자리에 ‘▼’ 버튼을 늘 띄워요.", load: () => st.float, save: (v) => act.setFloat(v).then(() => "") },
+    { key: "floatPos", type: "select", title: "떠 있는 버튼 자리", options: FLOAT_POS_LABELS.map(([label, value]) => ({ value, label })), load: () => st.floatPos || "br", save: (v) => act.setFloatPos(v).then(() => "") },
+    { key: "noX", type: "switch", title: "좌우 스크롤 막기", desc: "채팅이 옆으로 밀리거나 흔들리지 않게 해요.", load: () => st.noX, save: (v) => act.setNoX(v).then(() => "") },
+  ] })));
+  const appCtx = () => ctx.app ?? null;
+
+  // 3) 홈 애드온 상자의 ‘열기’: 새 코어면 새 설정 모양, 아니면 옛 카드
+  dusk.addPage({ title: "오토 스크롤", render(el) {
+    const a = appCtx();
+    if (a?.ui2?.settingsPanel) { try { const host = h("div", { style: "display:block" }); ui.replace(el, host); a.ui2.settingsPanel(host, { groups: ["addons"], only: a.ui2.addonOnly(ID) }); return; } catch { /* 옛 카드로 */ } }
+    ui.replace(el, ui.card("오토 스크롤", body(true)));
+  } });
 
   if (st.on) R.setEnabled(true).catch(() => {});
   return {

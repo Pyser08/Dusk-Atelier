@@ -39,7 +39,8 @@ export function installImeGuard(root) {
     composing.delete(t);
     setTimeout(() => { try { t.dispatchEvent(new Event("input", { bubbles: true })); } catch { /* 이미 사라진 칸 */ } }, 0);
   }, true);
-  root.addEventListener("input", (e) => { if (editable(e.target) && (e.isComposing || composing.has(e.target))) e.stopImmediatePropagation(); }, true);
+  // 12-20 사용자(안드로이드): 찾기 칸은 적는 대로 바로 결과가 떠야 한다 → data-ime="live" 칸은 조합 중에도 그대로 내려보낸다(그 칸은 값만 읽고 칸을 다시 그리지 않음)
+  root.addEventListener("input", (e) => { if (editable(e.target) && e.target.dataset?.ime !== "live" && (e.isComposing || composing.has(e.target))) e.stopImmediatePropagation(); }, true);
 }
 function append(el, children) {
   for (const c of children.flat(Infinity)) {

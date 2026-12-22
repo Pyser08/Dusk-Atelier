@@ -6,8 +6,11 @@ import { renderModules } from "../../src/ui/screens/modules.js";
 import { renderPlugins } from "../../src/ui/screens/plugins.js";
 import { h, replace } from "../../src/ui/dom.js";
 import { segmented, btn, emptyState } from "../../src/ui/kit.js";
+import { introOf } from "../../src/ui/screens/intro.js";
 
 const VIEWS = [["list", "📦 모듈"], ["merge", "🧩 모듈 병합"]];
+// 12-21: 새 코어에서는 칸 이름 아래 한 줄 뜻(CSS가 data-sub를 보여 줌)
+const SUBS = { list: "켜고 끄고 순서 정하기", merge: "여러 모듈 이미지를 봇처럼 맞추기" };
 const CSS = `.rb-modsw{padding:12px 16px 4px;flex:none}
 .rb-modsw .rb-seg{width:100%;max-width:520px}
 .rb-modsw .rb-seg button{flex:1;font-size:15px;font-weight:700;padding:11px 14px;min-height:44px}
@@ -18,8 +21,10 @@ export function renderModulesTab(ctx) {
   const st = ctx.state;
   st.modView ??= "list";
   const body = h("div", { class: "rb-modsw-body" });
-  const bar = h("div", { class: "rb-modsw" }, segmented(VIEWS, st.modView, (v) => { st.modView = v; renderModulesTab(ctx); }, "모듈 보기"));
-  replace(ctx.main, h("style", {}, CSS), bar, body);
+  const seg = segmented(VIEWS, st.modView, (v) => { st.modView = v; renderModulesTab(ctx); }, "모듈 보기");
+  seg.querySelectorAll("button[data-v]").forEach((b) => { if (SUBS[b.dataset.v]) b.dataset.sub = SUBS[b.dataset.v]; });
+  const bar = h("div", { class: "rb-modsw" }, seg);
+  replace(ctx.main, h("style", {}, CSS), introOf(ctx, "modules"), bar, body);   // 12-21 새 머리(새 코어만)
   if (st.modView === "merge") {
     const merge = ctx.ext?.get?.("svc", "modcompat");
     if (merge?.render) return merge.render(body);

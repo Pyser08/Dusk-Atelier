@@ -1,0 +1,296 @@
+/* Dusk 부품 세트 토큰 — 색·간격·글꼴·둥글기·그림자는 여기 한 곳에서만 정한다.
+   Shadow DOM 안에서 쓰므로 :host 기준. 밝은/어두운 모드는 data-theme로 고른다. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "./";
+@source "../src/ui2/";
+
+/* 색 이름 → 모드별 실제 값. inline이라 클래스가 var(--d-…)를 바로 가리켜 밝은/어두운 모드가 칸마다 따라간다. */
+@theme inline {
+  --color-bg: var(--d-bg);
+  --color-surface: var(--d-surface);
+  --color-raised: var(--d-raised);
+  --color-line: var(--d-line);
+  --color-text: var(--d-text);
+  --color-sub: var(--d-sub);
+  --color-faint: var(--d-faint);
+  --color-accent: var(--d-accent);
+  --color-accent-ink: var(--d-accent-ink);
+  --color-accent-soft: var(--d-accent-soft);
+  --color-ok: var(--d-ok);
+  --color-warn: var(--d-warn);
+  --color-bad: var(--d-bad);
+  --color-solid: var(--d-solid);
+  --color-glow-1: var(--d-glow-1);
+  --color-glow-2: var(--d-glow-2);
+  --color-glow-3: var(--d-glow-3);
+  --color-glow-4: var(--d-glow-4);
+}
+
+@theme {
+  --font-sans: "Pretendard Variable", "Pretendard", -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* 글꼴 크기 4단계 */
+  --text-xs: 12px;  --text-xs--line-height: 16px;
+  --text-sm: 13px;  --text-sm--line-height: 20px;
+  --text-base: 15px; --text-base--line-height: 22px;
+  --text-lg: 19px;  --text-lg--line-height: 26px;
+  --text-xl: 28px;  --text-xl--line-height: 34px;   /* 화면 제목 하나만 */
+  --text-num: 40px; --text-num--line-height: 44px;  /* 큰 숫자 */
+
+  /* 간격은 4의 배수만: 1=4px 2=8px 3=12px 4=16px 6=24px */
+  --spacing: 4px;
+
+  --radius-sm: 8px; --radius-md: 12px; --radius-lg: 18px; --radius-xl: 26px;
+
+
+  --shadow-card: 0 1px 0 var(--d-hi) inset, 0 1px 2px rgb(0 0 0 / .12);
+  --shadow-pop: 0 1px 0 var(--d-hi) inset, 0 16px 40px -12px rgb(0 0 0 / .45);
+  --shadow-glow: 0 1px 2px rgb(0 0 0 / .18);
+
+  /* 움직임 곡선 (Emil Kowalski 기준값). ease-in은 UI에 안 쓴다. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);       /* 나타나고 사라질 때 */
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);   /* 화면 안에서 옮겨 갈 때 */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);    /* 아래에서 올라오는 시트 */
+  --ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-pop: cubic-bezier(.2, 1.45, .4, 1);         /* 통통 튀기(Dusk Studio와 같음) — 나타나기·누르기·스위치 */
+  --ease-soft: cubic-bezier(.2, .85, .25, 1);
+}
+
+/* 세계(12-18 사용자): 색을 따로 칠하지 않는다. 바탕·글은 무채색, 포인트(주요 버튼·켜진 스위치·고른 것·상태 점)에만 노을 산호 한 가지.
+   예쁨은 색 대신 여백·글 굵기·얇은 선·부드러운 그림자·움직임으로. glow-1~3은 옛 이름 호환용으로 포인트 색과 같다. */
+:host, .dk-root {
+  --d-bg: #0f0f11; --d-surface: #161619; --d-raised: #1e1e22; --d-solid: #19191c;
+  --d-line: rgb(255 255 255 / .075); --d-hi: rgb(255 255 255 / .04);
+  --d-text: #ededf0; --d-sub: #a1a1aa; --d-faint: #8a8a94;
+  --d-accent: #ff7a59; --d-accent-ink: #1a0a05; --d-accent-soft: rgb(255 122 89 / .13);
+  --d-glow-1: var(--d-accent); --d-glow-2: var(--d-accent); --d-glow-3: var(--d-accent); --d-glow-4: #a1a1aa;
+  --d-ok: #4ade80; --d-warn: #fbbf24; --d-bad: #f87171;
+  color-scheme: dark;
+}
+.dk-root[data-theme="light"] {
+  --d-bg: #f7f7f8; --d-surface: #ffffff; --d-raised: #f1f1f3; --d-solid: #ffffff;
+  --d-line: rgb(0 0 0 / .08); --d-hi: rgb(255 255 255 / .9);
+  --d-text: #18181b; --d-sub: #52525b; --d-faint: #6b6b74;
+  --d-accent: #c2410c; --d-accent-ink: #ffffff; --d-accent-soft: rgb(194 65 12 / .08);
+  --d-glow-4: #52525b;
+  --d-ok: #15803d; --d-warn: #a16207; --d-bad: #be123c;
+  color-scheme: light;
+}
+
+@layer base {
+.dk-root { font-family: var(--font-sans); font-size: var(--text-base); line-height: var(--text-base--line-height);
+  color: var(--d-text); background: var(--d-bg); -webkit-font-smoothing: antialiased; }
+/* 줄바꿈(12-20): 한국어는 낱말(어절) 단위로 끊고, 너무 긴 낱말·주소만 아무 데서나 끊는다.
+   제목은 줄 길이를 고르게, 글은 마지막 줄에 한두 글자만 남지 않게. */
+.dk-root { word-break: keep-all; overflow-wrap: anywhere; text-wrap: pretty; }
+.dk-root :is(h1, h2, h3, b, strong, [role=heading]) { text-wrap: balance; }
+.dk-root *, .dk-root *::before, .dk-root *::after { box-sizing: border-box; border: 0 solid var(--d-line); margin: 0; padding: 0; }
+.dk-root button, .dk-root input, .dk-root textarea, .dk-root select { font: inherit; color: inherit; background: none; }
+.dk-root :focus-visible { outline: 2px solid var(--d-accent); outline-offset: 2px; }
+.dk-root ::selection { background: var(--d-accent-soft); color: var(--d-text); }
+.dk-root input, .dk-root textarea { caret-color: var(--d-accent); }
+.dk-root * { scrollbar-width: thin; scrollbar-color: var(--d-line) transparent; }
+.dk-root button, .dk-root [role=switch], .dk-root [role=tab], .dk-root [role=option] { cursor: pointer; touch-action: manipulation; }
+.dk-root button:disabled { cursor: default; }
+}
+/* 움직임 줄이기: 0으로 끄지 않고 위치 이동만 빼서 투명도로만 보인다(아래 팝업 규칙 참고). */
+
+/* 팝업 등장 — 시간·곡선은 Emil 표: 작은 팝업 180ms, 창 240ms, 시트 400ms. 나갈 때도 ease-out, 더 짧게. */
+/* 나타날 때 통 튀어나온다(scale·translate 속성 — Radix의 transform 자리 잡기와 따로 논다) */
+@keyframes dk-pop-in { from { opacity: 0; scale: .85; translate: 0 -6px; } }
+@keyframes dk-pop-out { to { opacity: 0; scale: .94; } }
+@keyframes dk-fade-in { from { opacity: 0; } }
+@keyframes dk-push { from { opacity: 0; translate: 28px 0; } }   /* 12-20 한 단계 안 화면이 옆에서 밀려 들어옴(장기 기억 홈) */
+@keyframes dk-fade-out { to { opacity: 0; } }
+@keyframes dk-sheet-up { from { translate: 0 100%; } }
+@keyframes dk-sheet-down { to { translate: 0 100%; } }
+@keyframes dk-modal-in { from { opacity: 0; scale: .88; translate: 0 22px; } }
+@keyframes dk-modal-out { to { opacity: 0; scale: .96; translate: 0 8px; } }
+@keyframes dk-toast-in { from { opacity: 0; scale: .8; translate: 0 26px; } }
+@keyframes dk-thumb-on { 0% { scale: 1 1; } 40% { scale: 1.4 .9; } 100% { scale: 1 1; } }
+@keyframes dk-thumb-off { 0% { scale: 1 1; } 40% { scale: 1.4 .9; } 100% { scale: 1 1; } }
+.dk-pop { transform-origin: var(--radix-popper-transform-origin); }
+.dk-pop[data-state="open"], .dk-pop[data-state="delayed-open"], .dk-pop[data-state="instant-open"] { animation: dk-pop-in 240ms var(--ease-pop); }
+.dk-pop[data-state="closed"] { animation: dk-pop-out 130ms var(--ease-out); }
+.dk-fade[data-state="open"] { animation: dk-fade-in 200ms var(--ease-out); }
+.dk-fade[data-state="closed"] { animation: dk-fade-out 150ms var(--ease-out); }
+.dk-sheet[data-state="open"] { animation: dk-sheet-up 420ms var(--ease-pop); }
+.dk-sheet[data-state="closed"] { animation: dk-sheet-down 250ms var(--ease-drawer); }
+/* 꺼내는 판(Drawer): 폰은 아래에서 통 올라오고, 넓으면 오른쪽에서 미끄러져 나온다(튀면 오른쪽 끝이 비어 보여 튀지 않게) */
+@keyframes dk-drawer-in { from { translate: 100% 0; } }
+@keyframes dk-drawer-out { to { translate: 100% 0; } }
+.dk-drawer[data-side="bottom"][data-state="open"] { animation: dk-sheet-up 420ms var(--ease-pop); }
+.dk-drawer[data-side="bottom"][data-state="closed"] { animation: dk-sheet-down 250ms var(--ease-drawer); }
+.dk-drawer[data-side="right"][data-state="open"] { animation: dk-drawer-in 380ms var(--ease-drawer); }
+.dk-drawer[data-side="right"][data-state="closed"] { animation: dk-drawer-out 220ms var(--ease-out); }
+@media (min-width: 640px) {
+  .dk-sheet[data-state="open"] { animation: dk-modal-in 320ms var(--ease-pop); }
+  .dk-sheet[data-state="closed"] { animation: dk-modal-out 160ms var(--ease-out); }
+}
+.dk-root [data-sonner-toast][data-mounted="true"] { animation: dk-toast-in 360ms var(--ease-pop); }
+/* 화면에 딱 맞춘 틀(dk-fill, 새 홈)에서는 알림도 플러그인 창 안 아래에 뜬다(브라우저 화면 기준이면 창을 뚫고 나감) */
+.dk-fill [data-sonner-toaster] { position: absolute !important; }
+/* 스위치 손잡이: 늘어났다 붙는다 */
+[data-slot="switch-thumb"][data-state="checked"] { animation: dk-thumb-on 300ms var(--ease-soft); }
+[data-slot="switch-thumb"][data-state="unchecked"] { animation: dk-thumb-off 300ms var(--ease-soft); }
+@media (prefers-reduced-motion: reduce) {
+  .dk-pop[data-state], .dk-sheet[data-state], .dk-drawer[data-state][data-side] { animation-name: dk-fade-in; }
+  .dk-pop[data-state="closed"], .dk-sheet[data-state="closed"], .dk-drawer[data-state="closed"][data-side] { animation-name: dk-fade-out; }
+  .dk-root [data-sonner-toast], [data-slot="switch-thumb"] { animation: none !important; }
+  .dk-root .dk-lift:hover { translate: none; }
+}
+/* 누를 때: 누르는 동안은 살짝 눌리고(160ms), 뗀 뒤 통 튀는 건 motion.js bindPress가 한다 */
+.dk-press { transition-property: transform, translate, background-color, border-color, color, filter, box-shadow; transition-duration: 160ms, 300ms, 160ms, 160ms, 160ms, 160ms, 160ms; transition-timing-function: var(--ease-out), var(--ease-pop), var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-out), var(--ease-out); }
+.dk-press:active:not(:disabled) { transform: scale(.95); }
+/* 올리면 살짝 떠오른다(카드·타일) */
+.dk-lift { transition: translate 300ms var(--ease-pop), box-shadow 200ms var(--ease-out), border-color 200ms var(--ease-out); }
+@media (hover: hover) { .dk-lift:hover { translate: 0 -3px; } }
+
+/* ── 바탕 ── 무늬·빛 없이 깨끗하게(12-18). 옛 이름(dk-sky·dk-grain·dk-glass·dk-dusk)은 부품 호환용으로 남김 */
+.dk-sky, .dk-grain { display: none; }
+.dk-glass { background: var(--d-surface); }
+.dk-dusk { background: var(--d-accent); color: var(--d-accent-ink); }
+@keyframes dk-shimmer-slide { to { transform: translate(calc(100cqw - 100%), 0); } }
+@keyframes dk-spin-around { 0% { transform: translateZ(0) rotate(0); } 15%, 35% { transform: translateZ(0) rotate(90deg); } 65%, 85% { transform: translateZ(0) rotate(270deg); } 100% { transform: translateZ(0) rotate(360deg); } }
+@keyframes dk-beam { to { offset-distance: 100%; } }
+@keyframes dk-twinkle { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@keyframes dk-draw { from { stroke-dashoffset: var(--len, 300); } }
+@media (prefers-reduced-motion: reduce) {
+  .dk-beam-dot, .dk-shimmer, .dk-twinkle { animation: none !important; }
+  .dk-draw { animation: none !important; stroke-dashoffset: 0 !important; }
+}
+@keyframes dk-flow { to { stroke-dashoffset: -21; } }
+@keyframes dk-pulse { 0% { transform: scale(.8); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .dk-root .dk-twinkle { animation: none !important; } }
+
+/* ── 이펙트(12-18 사용자: 색은 포인트만, 이펙트는 넣어도 됨) — 가만히 있을 땐 무채색, 손이 닿을 때만 살아난다 ── */
+/* 빛자리: 마우스를 따라 카드 안이 살짝 밝아지고, 가까운 테두리만 포인트 색으로 빛난다(--mx·--my는 mount.jsx가 넣음) */
+.dk-spot { position: relative; isolation: isolate; }
+.dk-spot::before, .dk-spot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 300ms var(--ease-out); }
+.dk-spot::before { z-index: -1; background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklab, var(--d-text) 6%, transparent), transparent 70%); }
+.dk-spot::after { padding: 1px; background: radial-gradient(180px circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklab, var(--d-accent) 75%, transparent), transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+@media (hover: hover) { .dk-spot:hover::before, .dk-spot:hover::after { opacity: 1; } }
+/* 손가락(12-20): 누른 자리에서 테두리 빛이 켜졌다가 손을 떼면 스르르 꺼진다(mount.jsx가 data-lit를 붙였다 뗌). 미는(스크롤) 순간엔 바로 꺼진다 */
+.dk-spot[data-lit]::before, .dk-spot[data-lit]::after { opacity: 1; transition-duration: 90ms; }
+/* 찾은 설정으로 갔을 때 그 줄이 잠깐 반짝인다(설정 찾기, 12-20) */
+@keyframes dk-flash { 0%, 60% { background: var(--d-accent-soft); box-shadow: inset 2px 0 0 var(--d-accent); } 100% { background: transparent; box-shadow: inset 2px 0 0 transparent; } }
+[data-flash] { animation: dk-flash 1.6s var(--ease-out); }
+/* 쓸기: 주요 버튼에 올리면 빛줄 하나가 지나간다 */
+.dk-sheen { position: relative; overflow: hidden; }
+.dk-sheen::after { content: ""; position: absolute; inset: 0; pointer-events: none; translate: -120% 0;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / .38) 50%, transparent 70%); }
+@media (hover: hover) { .dk-sheen:hover::after { translate: 120% 0; transition: translate 700ms var(--ease-soft); } }
+/* 맥박: '사용 중' 같은 살아 있는 상태 점 */
+.dk-ping { position: relative; display: inline-block; width: 8px; height: 8px; border-radius: 99px; background: var(--d-accent); }
+.dk-ping::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: dk-ping 1.8s var(--ease-out) infinite; }
+@keyframes dk-ping { 0% { scale: 1; opacity: .7; } 80%, 100% { scale: 2.6; opacity: 0; } }
+/* 켜진 스위치·고른 것: 포인트 색이 은은하게 번진다 */
+.dk-root [data-slot="switch"][data-state="checked"] { box-shadow: 0 0 0 1px color-mix(in oklab, var(--d-accent) 40%, transparent), 0 0 16px -2px color-mix(in oklab, var(--d-accent) 55%, transparent); }
+/* 바탕: 위쪽에서 아주 옅은 빛 한 줄기(무채색) */
+.dk-root > .dk-top { position: absolute; inset: 0 0 auto; height: 340px; pointer-events: none; z-index: 0;
+  background: radial-gradient(60% 100% at 50% 0%, color-mix(in oklab, var(--d-text) 5%, transparent), transparent 70%); }
+@media (prefers-reduced-motion: reduce) { .dk-ping::after { animation: none; } .dk-sheen::after { display: none; } }
+/* 커버 플로우 카드 아래 반사(정면 카드가 바닥에 비친 듯) */
+.dk-cover { -webkit-box-reflect: below 6px linear-gradient(transparent 62%, rgb(0 0 0 / .16)); }
+/* 손가락 화면(폰)에서는 반사를 끈다: 밀 때마다 카드 5장의 반사를 새로 그려 버벅인다(12-19) */
+@media (hover: none) { .dk-cover { -webkit-box-reflect: none; } }
+/* 가벼운 모습(12-20 폰 버벅임 3차): 새 홈이 좁은 창·손가락 화면이면 data-lite. 스크롤·밀기 중에 다시 칠할 것을 뺀다 —
+   번지는 그림자(blur가 큰 box-shadow), 위쪽 빛 그라데이션, 마우스 빛자리(::before/::after 겹). 모양(테두리·둥글기·색)은 그대로.
+   시그니처(3D 바로가기·테두리 빛·맥박 점)는 남기되 transform·opacity·rotate만 움직여 화면 합성(GPU)만 일하게(CoverFlow lite·BorderGlow).
+   스크롤하는 동안([data-scrolling], Home이 잠깐 붙임)엔 빛·맥박을 멈춘다. */
+/* 12-20 테두리 라이트도 되살림: 카드 위쪽 가는 빛줄(inset 1px)과 옅은 위쪽 광택은 그대로 두고, 크게 번지는 바닥 그림자만 작게 */
+[data-lite] .shadow-pop, [data-lite] .dk-depth { box-shadow: 0 1px 0 var(--d-hi) inset, 0 1px 2px rgb(0 0 0 / .14) !important; }
+[data-lite] .dk-cover { -webkit-box-reflect: none; }
+.dk-cover-lite { box-shadow: 0 1px 0 var(--d-hi) inset, 0 12px 24px -16px rgb(0 0 0 / .6); }
+.dk-root[data-theme="light"] .dk-cover-lite { box-shadow: 0 1px 0 var(--d-hi) inset, 0 12px 24px -16px rgb(0 0 0 / .22); }
+[data-lite] .dk-ping::after { will-change: scale, opacity; }
+/* 폰 바로가기(12-20 4차): 애니메이션 없이 CoverFlow가 2D 모양을 인라인으로 써 둔다. 옆으로 미는 동안([data-moving])만 카드·덮개를 겹으로 올린다.
+   (2차의 스크롤 연동 view 타임라인과 3차 2.5D는 카드마다 늘 겹을 만들고 위아래 스크롤에도 다시 살펴, 실기기에서 3D 끄기만 해도 나아졌다) */
+[data-moving] > .dk-cf-2d { will-change: transform; }
+[data-moving] .dk-cf-dim { will-change: opacity; }
+/* 가벼운 카드(12-20 시험, 화면 속도 재기 '카드 가볍게'): 카드마다 붙은 겹(빛자리 ::before/::after·isolation), 그림자, 위쪽 광택, 바로가기 어둡게 덮개를 뺀다.
+   모양(테두리·둥글기·바탕색)만 남긴다. 폰에서 카드가 무겁다는 측정이 나와 비교용으로 먼저 단다 */
+:host-context(html[data-dk-try~="lightcard"]) .dk-spot { isolation: auto; }
+:host-context(html[data-dk-try~="lightcard"]) .dk-spot::before, :host-context(html[data-dk-try~="lightcard"]) .dk-spot::after { display: none !important; }
+:host-context(html[data-dk-try~="lightcard"]) .dk-depth, :host-context(html[data-dk-try~="lightcard"]) .dk-glass, :host-context(html[data-dk-try~="lightcard"]) .dk-cover-lite, :host-context(html[data-dk-try~="lightcard"]) .shadow-card, :host-context(html[data-dk-try~="lightcard"]) .shadow-pop { box-shadow: none !important; background-image: none !important; }
+:host-context(html[data-dk-try~="lightcard"]) .dk-cf-dim { display: none !important; }
+:host-context(html[data-dk-try~="lightcard"]) [data-enter] { animation: none !important; }
+/* 원인 가려내기(12-20, 작업실 → 설정 '화면 속도 재기' 표의 단추): html[data-dk-off]에 적힌 효과만 끈다. 폰에서 무엇이 화면을 느리게 하는지 찾는 용도 */
+:host-context(html[data-dk-off~="3d"]) .dk-cf-dim { opacity: 0 !important; }
+:host-context(html[data-dk-off~="3d"]) .dk-cover { animation: none !important; transform: none !important; }
+:host-context(html[data-dk-off~="glow"]) .dk-edge, :host-context(html[data-dk-off~="glow"]) .dk-beam-dot { display: none !important; }
+:host-context(html[data-dk-off~="ping"]) .dk-ping::after { display: none !important; }
+:host-context(html[data-dk-off~="shadow"]) .shadow-card, :host-context(html[data-dk-off~="shadow"]) .shadow-pop, :host-context(html[data-dk-off~="shadow"]) .dk-depth, :host-context(html[data-dk-off~="shadow"]) .dk-cover-lite, :host-context(html[data-dk-off~="shadow"]) [data-slot="switch"] { box-shadow: none !important; }
+:host-context(html[data-dk-off~="touch"]) .dk-spot::before, :host-context(html[data-dk-off~="touch"]) .dk-spot::after { display: none !important; }
+:host-context(html[data-dk-off~="motion"]) *, :host-context(html[data-dk-off~="motion"]) *::before, :host-context(html[data-dk-off~="motion"]) *::after { animation-play-state: paused !important; transition: none !important; }
+:host-context(html[data-dk-off~="widgets"]) [data-w] { visibility: hidden !important; }
+/* 테두리 빛(12-20 3차): 돌지 않고 숨 쉬는 위쪽 빛 + 가끔 한 번 스치는 빛(BorderGlow) */
+.dk-edge-breath { background: linear-gradient(180deg, var(--d-accent), color-mix(in oklab, var(--d-accent) 35%, transparent) 45%, transparent 85%); opacity: .55; animation: dk-edge-breath 5.5s ease-in-out infinite; }
+.dk-edge-sweep { background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--d-accent) 70%, white 30%), transparent); opacity: 0; animation: dk-edge-sweep 9s cubic-bezier(.45,.05,.35,1) infinite 1.5s; }
+@keyframes dk-edge-breath { 0%, 100% { opacity: .38; } 50% { opacity: .85; } }
+@keyframes dk-edge-sweep { 0% { translate: 0 0; opacity: 0; } 4% { opacity: .9; } 26% { translate: 300% 0; opacity: .6; } 27%, 100% { translate: 300% 0; opacity: 0; } }
+.dk-edge:not([data-seen]) > *, [data-scrolling] .dk-edge > *, [data-scrolling] .dk-ping::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .dk-edge-breath, .dk-edge-sweep { animation: none; } .dk-edge-sweep { display: none; } }
+.dk-root:has([data-lite]) > .dk-top { display: none; }
+/* 작동 중 테두리: 포인트 색 빛이 테두리를 따라 돈다(BorderBeam). 움직임 줄이기면 위 맥박도 같이 멈춤 */
+/* 깊이(커버 플로우와 같은 결): 큰 둥글기, 위에서 떨어지는 옅은 빛, 바닥에 깔리는 부드러운 그림자 */
+.dk-depth { background-image: linear-gradient(180deg, rgb(255 255 255 / .035), transparent 46%); box-shadow: 0 1px 0 var(--d-hi) inset, 0 1px 2px rgb(0 0 0 / .14), 0 18px 36px -22px rgb(0 0 0 / .55); }
+.dk-root[data-theme="light"] .dk-depth { background-image: linear-gradient(180deg, #fff, transparent 46%); box-shadow: 0 1px 2px rgb(0 0 0 / .05), 0 18px 36px -24px rgb(0 0 0 / .22); }
+
+/* 받는 중 줄(왼→오 흐름)·글 깜빡임 — 애드온 카드 등 */
+.dk-load > span { animation: dk-load 1.1s var(--ease-soft) infinite; }
+@keyframes dk-load { from { translate: -100% 0; } to { translate: 300% 0; } }
+.dk-twinkle-text { animation: dk-twinkle 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .dk-load > span, .dk-twinkle-text { animation: none; } }
+
+/* 12-20 누르면 원으로 바뀌어 도는 단추(busymorph.js, 같은 규칙) */
+[data-morph]{position:relative;transition:clip-path .36s cubic-bezier(.2,.9,.25,1),scale .3s cubic-bezier(.2,1.4,.4,1),translate .3s ease;clip-path:inset(0 0 round var(--mr,999px))}
+[data-morph=on]{clip-path:inset(0 max(0px,calc(50% - var(--bh,36px) / 2)) round 999px);pointer-events:none}
+[data-morph]>*:not(.mo-ring){transition:opacity .18s ease}
+[data-morph=on]>*:not(.mo-ring){opacity:0}
+[data-morph] .mo-ring{position:absolute;left:50%;top:50%;width:calc(var(--bh,36px) * .46);height:calc(var(--bh,36px) * .46);margin:calc(var(--bh,36px) * -.23) 0 0 calc(var(--bh,36px) * -.23);border-radius:50%;border:2px solid currentColor;border-right-color:transparent;opacity:0;transition:opacity .18s ease;pointer-events:none}
+[data-morph=on] .mo-ring{opacity:1;animation:mo-spin .7s linear infinite}
+[data-morph=ok]{animation:mo-pop .38s cubic-bezier(.2,1.4,.4,1)}
+[data-morph=bad]{animation:mo-shake .38s ease}
+@keyframes mo-spin{to{rotate:360deg}}
+@keyframes mo-pop{40%{scale:1.06}}
+@keyframes mo-shake{20%,60%{translate:-3px 0}40%,80%{translate:3px 0}}
+@media (prefers-reduced-motion:reduce){[data-morph]{transition:none}[data-morph=on] .mo-ring{animation-duration:2s}[data-morph=ok],[data-morph=bad]{animation:none}}
+
+/* 12-20 은은한 움직임·빛(사용자: '애니메이션이랑 라이트 과하지 않게 풍부히, 모든 탭·앞으로 만드는 화면에도'). 전부 위치·크기·투명도만 움직여 화면 합성만 일한다.
+   막대 채움 · 제목 뒤 빛무리 · 아이콘 칸 물들기 · 얼굴 광택. 움직임 줄이기면 멈추고, 가벼운 모습(폰)·스크롤 중엔 빛무리를 멈춘다 */
+@keyframes dk-grow { from { scale: 0 1; } }
+.dk-grow { transform-origin: left center; animation: dk-grow 900ms var(--ease-out) both; animation-delay: var(--dl, 150ms); }
+.dk-aura { position: absolute; z-index: -1; pointer-events: none; top: -56px; left: 0; width: min(440px, 88%); height: 260px; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--d-accent) 15%, transparent), transparent); animation: dk-aura 16s ease-in-out infinite alternate; }
+@keyframes dk-aura { to { translate: 64px 16px; scale: 1.12; } }
+[data-lite] .dk-aura, [data-scrolling] .dk-aura { animation-play-state: paused; }
+.dk-ico { transition: color 200ms var(--ease-out), background-color 200ms var(--ease-out), rotate 420ms var(--ease-pop), scale 420ms var(--ease-pop); }
+.dk-face { position: relative; overflow: hidden; transition: rotate 420ms var(--ease-pop), scale 420ms var(--ease-pop); }
+.dk-face::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(160deg, rgb(255 255 255 / .38), transparent 46%); }
+@media (hover: hover) {
+  .group:hover .dk-ico { color: var(--d-accent); background-color: var(--d-accent-soft); rotate: -6deg; scale: 1.06; }
+  .group:hover .dk-face { rotate: -4deg; scale: 1.06; }
+}
+@media (prefers-reduced-motion: reduce) { .dk-grow, .dk-aura { animation: none; } .dk-ico, .dk-face { transition: none; } .group:hover .dk-ico, .group:hover .dk-face { rotate: none; scale: none; } }
+/* 12-20 탭·인물 바꿀 때 내용이 살짝 떠오르며 바뀐다(위키 시안) */
+@keyframes dk-rise { from { opacity: 0; translate: 0 8px; } }
+@media (prefers-reduced-motion: reduce) { .dk-root [class*="dk-rise"] { animation: none !important; } }
+/* 12-20 방사형 그래프가 가운데서 퍼진다(위키 성향) · 몸 지도 점이 숨 쉰다 */
+@keyframes dk-radar { from { opacity: 0; scale: .35; } }
+.dk-twinkle { animation: dk-twinkle 2.4s ease-in-out infinite; }
+[data-scrolling] .dk-twinkle { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .dk-root [class*="dk-radar"] { animation: none !important; } }
+/* 12-20 위키 시안 5: 들어올 때 한 번만 지나가는 빛줄기(프로필 띠·성격 유형) */
+.dk-glint { position: relative; overflow: hidden; }
+.dk-glint::after { content: ""; position: absolute; inset: 0; pointer-events: none; translate: -130% 0;
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, white 30%, transparent) 50%, transparent 70%); animation: dk-glint 1500ms var(--ease-out) 450ms both; }
+@keyframes dk-glint { to { translate: 130% 0; } }
+@media (prefers-reduced-motion: reduce) { .dk-glint::after { animation: none; opacity: 0; } .dk-root [class*="dk-pop-in"], .dk-root [class*="dk-draw"], .dk-root [class*="dk-fade-in"] { animation: none !important; } }
+/* 12-20 위키 시안 5 관계 탭: 호감 사다리 칸이 아래에서 차오른다 */
+@keyframes dk-grow-y { from { scale: 1 0; } }
+@media (prefers-reduced-motion: reduce) { .dk-root [class*="dk-grow-y"] { animation: none !important; } }

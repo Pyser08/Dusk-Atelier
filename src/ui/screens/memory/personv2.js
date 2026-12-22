@@ -405,7 +405,7 @@ export function personTabs(env, parts) {
       acc("state", "관계 상태", [loverWith(other) ? "💗 애인" : null, tieText(other) || null, P.unreq ? "짝사랑" : null, P.tl ? `연표 ${P.tl.querySelectorAll("li").length}` : null], [P.stage, P.lover, P.tl, P.unreq]),
       acc("talk", "말과 태도", [talkTxt || null], [P.talk, P.faceEmpty ? null : P.face]),
       acc("story", "추억 · 갈등 · 오해", [v.bonds.length ? `추억 ${v.bonds.length}` : null, v.rifts?.length ? `갈등 ${v.rifts.length}` : null, v.beliefs.length ? `오해 ${v.beliefs.length}` : null], [P.nums, P.bonds, P.rifts, P.exp, P.beliefs]),
-      acc("ero", "Erosync", [], [P.ero])];
+      acc("ero", "성인 기능", [], [P.ero])];
     return h("div", { class: ["rb-wk2-pane", "lay-b", `lay-b${sub}`] }, chips, h("div", { class: ["rb-wk2-bmain", sub === "2" && "panels"] }, groups, emptyRow(P)), relDel(other), hint());
   };
   // C안: 상대마다 한 줄 → 누르면 그 자리에서 펼침(마주 보기 + 나머지)
@@ -587,6 +587,7 @@ export function personTabs(env, parts) {
       return h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", style: "width:min(380px,94vw)" }, h("h3", null, `${shown(me)}의 퍼스널 컬러`), h("p", { class: "rb-muted" }, "인물 화면의 강조색·관계도·인물 카드에 써요. 직접 고르면 AI가 바꾸지 않아요."),
         h("div", { style: "display:flex;gap:10px;align-items:center" }, inp, nm), h("div", { class: "rb-dialog-actions" }, btn("취소", { onClick: () => done(null) }), btn("저장", { kind: "primary", onClick: () => done({ c: inp.value, label: nm.value.trim() }) })));
     }).then((v) => v && save((fo) => { setColor(fo, me, { c: v.c, label: v.label, by: "user" }); }, "색을 바꿨어요.")));
+    heroActs.pickColor = pickColor;
     const pcRow = h("div", { class: "rb-pb-pc" }, h("i", { style: `background:linear-gradient(135deg,${tones?.light ?? `hsl(${hue} 70% 70%)`},${tones?.dark ?? `hsl(${hue} 60% 48%)`})`, "aria-hidden": "true" }),
       h("b", null, pc?.name || (pc ? pc.c : "임시 색")), h("small", { class: "rb-muted" }, pc ? (pc.by === "user" ? "직접 고름" : `AI가 정함${pc.why ? ` · ${pc.why}` : ""}`) : "인물이 처음 기록될 때 AI가 정해요"),
       local ? btn("바꾸기", { size: "sm", onClick: pickColor }) : null);
@@ -596,6 +597,7 @@ export function personTabs(env, parts) {
     const picNames = ch ? [...selfNames, ...hiddenNames(selfNames, loreAndLabels(ch, env.chatItem?.chat))] : selfNames;
     const auto = ch ? autoPortrait(ch, picNames) : null, srcLabel = chosen ? `직접 고름 · ${chosen.n ?? ""}` : auto ? (auto.by === "bot" ? "🖼️ 봇 대표 이미지" : `자동 · ${auto.n}`) : "";
     const pick = () => ch && run(openPortraitPicker(ctx, ch, [shown(me), ...picNames], chosen).then((v) => v && save((fo) => { fo.extra ??= {}; fo.extra.portrait ??= {}; for (const n of selfNames) delete fo.extra.portrait[nk(n)]; if (v !== "auto") fo.extra.portrait[nk(me)] = { p: v.p, n: v.n, at: Date.now() }; }, v === "auto" ? "자동으로 되돌렸어요." : "초상을 바꿨어요.")));
+    heroActs.pick = pick;
     const por = h(ch && local ? "button" : "div", { ...(ch && local ? { type: "button", onClick: pick, title: "눌러서 봇 이미지 중에서 고르기", "aria-label": `${shown(me)} 초상 바꾸기` } : {}), class: "rb-pb-por", style: `--h:${hue}` },
       h("span", { class: "ini", "aria-hidden": "true" }, [...String(shown(me) || "?")][0]), srcLabel ? h("span", { class: "src" }, srcLabel) : null, ch && local ? h("span", { class: "chg", "aria-hidden": "true" }, "이미지 바꾸기") : null);
     if (ch) charPortrait(ctx.api, ch, picNames, chosen).then((u) => { if (u && por.isConnected !== false) { por.classList.add("has-img"); por.prepend(h("img", { src: u, alt: `${shown(me)} 초상` })); } }).catch(() => {});
@@ -622,6 +624,40 @@ export function personTabs(env, parts) {
         parts.header ? h("div", { class: "rb-pb-acts" }, parts.header) : null,
         kpi));
   };
+  // 12-21 새 위키(새 코어 ctx.ui2): 머리(인물 표지)·탭 줄은 새 화면이 그리고, 여기선 값과 동작만 넘긴다(heroB와 같은 값). 탭 안 칸은 아래 tabBody 그대로
+  const nat = env.wikiNative?.person ?? null;
+  const headerActs = () => [...(parts.header?.querySelectorAll?.("button") ?? [])].map((b) => ({ id: b.id || "", label: b.textContent.replace(/\s+/g, " ").trim(), title: b.title || "",
+    danger: b.classList.contains("danger"), on: b.classList.contains("primary"), run: () => b.click() }));
+  const heroModel = (t) => {
+    const lv = people.filter((x) => loverWith(x.name)).map((x) => shown(x.name));
+    const pc = colorOf(f, selfNames), tones = pc ? tonesOf(pc.c) : null;
+    let hue = tones?.hue ?? 0; if (!tones) for (const c of String(me)) hue = (hue * 31 + c.codePointAt(0)) % 360;
+    const ch = env.bot?.character, chosen = Object.entries(extraOf(f).portrait ?? {}).find(([k]) => selfNames.some((n) => nk(n) === k))?.[1] ?? null;
+    const picNames = ch ? [...selfNames, ...hiddenNames(selfNames, loreAndLabels(ch, env.chatItem?.chat))] : selfNames;
+    const auto = ch ? autoPortrait(ch, picNames) : null, srcLabel = chosen ? `직접 고름 · ${chosen.n ?? ""}` : auto ? (auto.by === "bot" ? "봇 대표 이미지" : `자동 · ${auto.n}`) : "";
+    const ex = extraOf(f), race = Object.entries(ex.race ?? {}).find(([k]) => selfNames.some((n) => nk(n) === k))?.[1];
+    const vu = (() => { try { return pairView(f, selfNames, "{{user}}", now); } catch { return null; } })();
+    const g = f.gender?.[doc?.id]?.g ?? f.orient?.[nk(me)]?.g;
+    const diaryN = (ex.diary ?? []).filter((d) => selfNames.some((n) => nk(n) === nk(d.name ?? d.who))).length;
+    const faction = String(person.faction ?? "").trim();
+    const acts = headerActs(), editAct = acts.find((a) => a.id === "rb-wk-editmode");
+    return {
+      key: pk, name: shown(me), aliases: (doc?.aliases ?? []).slice(0, 2), kicker: [faction, race?.label || race?.custom, ...(doc?.tags ?? []).slice(0, 2)].filter(Boolean).join(" · "),
+      bio: (profileText || subline || "아직 소개가 없어요.").slice(0, 160), hue, color: tones ? { light: tones.light, dark: tones.dark } : null,
+      colorName: pc?.name || (pc ? pc.c : "임시 색"), colorBy: pc ? (pc.by === "user" ? "직접 고름" : `AI가 정함${pc.why ? ` · ${pc.why}` : ""}`) : "인물이 처음 기록될 때 AI가 정해요",
+      pickColor: local ? () => heroActs.pickColor() : null, pickPortrait: ch && local ? () => heroActs.pick() : null, srcLabel,
+      portrait: ch ? () => charPortrait(ctx.api, ch, picNames, chosen) : null,
+      lovers: lv, call: vu?.talk?.ab?.call ?? "", tone: vu?.talk?.ab?.tone ? TONE[vu.talk.ab.tone] ?? "" : "", gender: g === "f" ? "여" : g === "m" ? "남" : "",
+      attrs: attrs.slice(0, 2).map((a) => a.v), rel: people.length, recs: (person.records ?? []).length, diary: diaryN, gap: gap || 0,
+      kpi: metrics.slice(0, 4).map((x) => ({ label: x.label, value: x.value, min: x.min ?? 0, max: x.max ?? 100, stage: x.stage ?? "", targets: (x.targets ?? []).map(shown), slot: x.slot ?? "" })),
+      gauges: metrics.length < 4 && parts.gauges ? () => Promise.resolve(parts.gauges()).then((gs) => (gs ?? []).slice(0, 4 - metrics.length).map((g2) => ({ label: g2.name, value: g2.v, min: g2.min, max: g2.max }))) : null,
+      acts: acts.filter((a) => a !== editAct), edit: editAct ? /끄기/.test(editAct.label) : false, setEdit: editAct ? editAct.run : null,
+      tab: t, tabs: TABS.filter(([k]) => k !== "sum").map(([k]) => { const [, nm, sub0] = TAB_SUB[k] ?? ["", k, ""]; return { id: k, label: nm, sub: sub0 }; }),
+      setTab: (k) => { tabs[pk] = k; paint(); },
+    };
+  };
+  // heroB 안의 고르기 동작을 새 머리에서도 쓰도록(같은 창·같은 저장)
+  const heroActs = { pickColor: () => {}, pick: () => {} };
   const hero = () => {
     if (lay === "B4") return heroB();
     const lv = people.filter((x) => loverWith(x.name)).map((x) => shown(x.name));
@@ -656,6 +692,33 @@ export function personTabs(env, parts) {
   };
   function paint() {
     const tab = OLD_TAB[tabs[pk]] ?? tabs[pk] ?? "sum", paneTab = tab === "sum" ? "rel" : tab;
+    if (nat) {   // 새 위키: 탭 안 칸만 그리고, 머리·탭 줄 값은 새 화면으로
+      const t = tab === "sum" || tab === "sum2" ? "base" : tab;
+      heroB();   // 고르기 동작(퍼스널 컬러·초상)을 heroActs에 채운다(그린 DOM은 쓰지 않음)
+      root.setAttribute("data-tab", "one"); root.setAttribute("data-lay", lay || "now"); root.setAttribute("data-native", "");
+      const body = tabBody(t);
+      replace(root, h("div", { class: "rb-wk2-ibox rb-pb one" }, h("div", { class: "rb-wk2-imain" }, body)));
+      decorateBoxes(root);
+      // 시안 5 배치: 칸(구역)마다 떼어 새 화면 slot으로 넘긴다. 칸 DOM은 그대로라 고치기·추가·지우기 동작이 같다.
+      //   편집 모드 '기록 고치기' 단추(MutationObserver)가 먼저 붙도록 한 박자 뒤에 뗀다
+      const tok = (paint.tok = (paint.tok ?? 0) + 1);
+      queueMicrotask(() => { if (tok !== paint.tok) return;
+        decorateBoxes(root);
+        const secs = [...root.querySelectorAll(".rb-sub-sec")];
+        const parts2 = secs.length ? secs.map((sec, i) => ({ sid: sec.dataset.sid ?? String(i), kids: [...sec.children].filter((c) => !c.classList.contains("rb-sub-h")), head: sec.querySelector(":scope > .rb-sub-h")?.textContent ?? "" }))
+          : [{ sid: "all", kids: [...(root.querySelector(".rb-wk2-imain")?.children ?? [])], head: "" }];
+        const out = parts2.filter((x) => x.kids.length).map((x, i) => {
+          const tb = x.kids.map((k) => k.querySelector?.(".rb-wk2-ch > b, .rb-life .rb-wk2-ch b") ?? (k.matches?.(".rb-wk2-card") ? k.querySelector("b") : null)).find(Boolean);
+          const raw = (tb ? [...tb.childNodes].filter((n) => !(n.nodeType === 1 && /sub|rb-pb-ic/.test(n.className))).map((n) => n.textContent).join("") : x.head).replace(/\s+/g, " ").trim();
+          const emoji = (/^\p{Extended_Pictographic}/u.exec(raw)?.[0]) ?? tb?.querySelector?.(".rb-pb-ic")?.textContent ?? "";
+          const title = raw.replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, "").trim() || x.head || "";
+          const wrap = h("div", { slot: `wk-${i}`, "data-wk-sec": "", "data-dk-skin": "2", class: "rb-wk-slot" }, h("div", { class: "rb-wk2", "data-native": "", "data-tab": "one" }, h("div", { class: "rb-wk2-imain" }, x.kids)));
+          return { slot: `wk-${i}`, sid: x.sid, title, emoji, el: wrap };
+        });
+        nat({ ...heroModel(t), secs: out.map(({ el, ...r }) => r), secEls: out.map((x) => x.el), jump: (i) => out[i]?.el.scrollIntoView({ block: "start", behavior: "smooth" }) });
+      });
+      return;
+    }
     root.setAttribute("data-tab", lay === "C" || lay === "B3" || lay === "B4" ? "one" : tab);
     root.setAttribute("data-lay", lay || "now");
     { const t = lay === "B4" ? tonesOf(colorOf(f, selfNames)?.c) : null;   // 2.4.0 인물 화면 강조색 = 퍼스널 컬러(칸·이동 막대·점)

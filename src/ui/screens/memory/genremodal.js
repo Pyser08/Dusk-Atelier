@@ -65,7 +65,7 @@ export async function openGenreModal(ctx, { onSaved = null } = {}) {
   return modal(ctx.win, (done) => h("div", { class: "rb-dialog rb-seed-dlg", role: "dialog", "aria-modal": "true", "aria-label": "성적 취향 장르 로어", id: "rb-genre-dlg" },
     h("h3", { class: "rb-h3" }, "성적 취향 장르 로어"),
     h("p", { class: "rb-muted" }, "장면에 나온 인물의 성적 욕망·이상성향에 맞는 장르 로어를 기억 블록에 넣어, 친밀한 장면을 그 장르로 풀어 가게 해요. 맞는 장르가 없으면 넣지 않아요. 키워드나 기본 항목 문장이 인물 위키의 성적 욕망·이상성향 글에 나오면 맞는 것으로 봐요."),
-    h("div", { class: "rb-srow rb-seed-sw" }, h("span", { class: "t" }, "사용", h("small", null, "AI 호출은 늘지 않아요(넣는 글만 늘어요)")), switchEl(top.on, { label: "사용", onChange: (v, el) => { setSwitch(el, v); o.on = v; } })),
+    h("div", { class: "rb-srow rb-seed-sw" }, h("span", { class: "t" }, "사용", h("small", null, "켜면 맞는 장르 로어를 기억 블록에 넣어요")), switchEl(top.on, { label: "사용", onChange: (v, el) => { setSwitch(el, v); o.on = v; } })),
     h("div", { class: "rb-srow rb-seed-sw" }, h("span", { class: "t" }, "AI로 쓰기에 쓸 모델", h("small", null, "‘AI로 쓰기’를 누를 때만 불러요")), modelSeg),
     listEl, msg,
     h("div", { class: "rb-mem-edrow", style: "justify-content:flex-end;flex-wrap:wrap" },

@@ -83,7 +83,7 @@ export function peopleMenuItems(env, people) {
   const m = mem(env.ctx), { caps } = env;
   return [
     ...memoryFileItems(env.ctx, env.redraw),
-    env.backend.id === "local" && { label: "회귀 / 채팅 옮기기 (인물 골라 새 채팅)", onClick: () => regressFrom(env).catch(fail(env.ctx)) },
+    env.backend.id === "local" && { label: "회귀 / 채팅 이사 (인물 골라 새 채팅)", onClick: () => regressFrom(env).catch(fail(env.ctx)) },
     caps.analyze && { label: "인물 합치기", onClick: () => openMerge(env, people).catch(fail(env.ctx)) },
     caps.analyze && { label: "나(페르소나)와 합치기", onClick: () => pickForPersona(env, people).catch(fail(env.ctx)) },
     caps.analyze && { label: "같은 이름 한 번에 합치기", onClick: () => mergeSameNames(env, people).catch(fail(env.ctx)) },
@@ -234,14 +234,14 @@ export function personDetail(env, host, key, embedded = false) {
       local && btn("별칭", { size: "sm", onClick: async () => { const v = await promptDialog(env.ctx.win, { title: "별칭 편집", label: "쉼표로 구분", value: (p.aliases ?? []).join(", "), ok: "저장" }); if (v != null) editFolder(env, (f) => { f.people[key].aliases = v.split(",").map((s) => s.trim()).filter(Boolean); }); } }),
       local && doc && wikiEditable(env) && btn("항목 관리", { size: "sm", title: "항목 직접 추가·고치기·지우기 · NPC 감정", onClick: () => openRecords(env, doc).catch(fail(env.ctx)) }),
       env.advanced && local && doc && btn("AI 도구", { size: "sm", title: "전체 다시 정리 · 직접 지시 · 항목 AI 작성 · 수치 제안", onClick: () => openAITools(env, doc, p).catch(fail(env.ctx)) }),
-      local && btn("⏳ 회귀", { size: "sm", title: "이 인물만 기억을 안고 처음으로 돌아간 새 채팅을 만들어요", onClick: () => regressFrom(env, key).catch(fail(env.ctx)) }),
+      local && btn("⏳ 회귀·채팅 이사", { size: "sm", title: "이 인물만 기억을 안고 처음으로 돌아가거나, 기억만 들고 새 채팅으로 옮겨요(새 채팅을 만들어요)", onClick: () => regressFrom(env, key).catch(fail(env.ctx)) }),
       btn("이 인물로 새 봇 만들기", { kind: "primary", size: "sm", onClick: () => { m.compose = { keys: [key] }; m.ctab = "compose"; env.ctx.go("cards"); } })),
     p.digest ? h("div", { class: "rb-card rb-mem-digest" }, h("b", null, "요약 "), p.digest) : null,
     !embedded && state ? stateCard(env, state, env.cycleOn ? cycleOf(doc) : null) : null,
     !embedded && env.advanced && doc && wikiEditable(env) ? wikiPanel(env, doc) : null,
     embedded ? null : h("div", { class: "rb-mem-chats rb-mem-tlchips", role: "tablist", "aria-label": "이야기 걸러 보기" }, TL_FILTERS.map(([id, label]) => chip(label, { pressed: m.tlFilter === id && m.sort !== "grade", count: id === "all" ? counts.all : counts[id] ?? 0, onClick: () => { m.tlFilter = id; m.sort = m.sort === "grade" ? "time" : m.sort; m.spage = 1; env.redraw(); } }))),
     h("div", { class: "rb-mem-tools" }, embedded || m.tlFilter === "all" || m.tlFilter === "event" ? h("div", { class: "rb-mem-chats" }, GRADES.map((g) => chip(g, { pressed: m.grades.includes(g), onClick: () => { m.grades = m.grades.includes(g) ? m.grades.filter((x) => x !== g) : [...m.grades, g]; m.spage = 1; refresh(); } }))) : null,
-      h("label", { class: "rb-search" }, icon("search", 16), h("input", { type: "search", placeholder: "기록 검색", value: m.search, "aria-label": "기록 검색", onInput: (e) => { m.search = e.target.value; m.spage = 1; paintList(); } })),
+      h("label", { class: "rb-search" }, icon("search", 16), h("input", { "data-ime": "live", type: "search", placeholder: "기록 검색", value: m.search, "aria-label": "기록 검색", onInput: (e) => { m.search = e.target.value; m.spage = 1; paintList(); } })),
       h("select", { class: "rb-input", style: "width:auto;height:36px", "aria-label": "정렬", onChange: (e) => { m.sort = e.target.value; env.redraw(); } }, [["time", "시간순"], ["grade", "등급순"]].map(([v, l]) => h("option", { value: v, selected: m.sort === v }, l)))),
     listHost);
   paintList();

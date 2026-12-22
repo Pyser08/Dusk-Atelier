@@ -11,7 +11,7 @@ const parse = (raw) => { try { return typeof raw === "string" ? (raw ? JSON.pars
 const asText = (v) => (v == null || v === "" ? null : typeof v === "string" ? v : JSON.stringify(v));
 
 export function createStoreGuard(api, { addons = null, ask = null, toast = null, log = (...a) => console.log("[Dusk 비상 사본]", ...a), every = 20 * 60e3 } = {}) {
-  let localP = null, timer = null, busy = false;
+  let localP = null, timer = null, busy = false, lastSeen = null;   // 12-21 가볍게: 지난 사본 때와 목록(기억 인덱스·애드온 목록)이 같으면 수 MB를 다시 읽고 비교하지 않는다
   const local = () => localP ??= (async () => { try { const s = await api.getLocalPluginStorage?.(); if (usable(s)) return s; } catch { /* 아래로 */ } return usable(api.safeLocalStorage) ? api.safeLocalStorage : null; })();
   const synced = () => (usable(api.pluginStorage) ? api.pluginStorage : null);
   // 실패는 undefined(모름), 없으면 null
@@ -29,6 +29,8 @@ export function createStoreGuard(api, { addons = null, ask = null, toast = null,
       const S = synced(), L = await local(); if (!S || !L) return false;
       const memIndex = await read(S, MEM_INDEX), addonIndex = await read(L, ADDON_INDEX);
       if (memIndex === undefined || addonIndex === undefined) return false;
+      const seen = `${memIndex ?? ""}\u0000${addonIndex ?? ""}`;
+      if (seen === lastSeen) return true;   // 기억 폴더를 쓰면 인덱스(updatedAt)가 늘 바뀐다 → 같으면 사본도 그대로
       const raws = new Map();
       for (const id of recentFolders(memIndex)) { const r = await read(S, MEM_FOLDER + id); if (typeof r === "string") raws.set(id, r); }
       const at = Date.now();
@@ -38,6 +40,7 @@ export function createStoreGuard(api, { addons = null, ask = null, toast = null,
       const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
       if (!(prev && same(prev.mem, merged.mem) && same(prev.addons, merged.addons) && (prev.asked ?? 0) === (merged.asked ?? 0))) await L.setItem(GUARD_KEY, JSON.stringify(merged));   // 같으면 안 씀(수 MB)
       if (addonIds(addonIndex).length) await S.setItem(GUARD_ADDONS_KEY, JSON.stringify({ at, index: addonIndex })).catch?.(() => {});
+      lastSeen = seen;
       return true;
     } catch (e) { log("사본 저장 실패", e?.message ?? e); return false; } finally { busy = false; }
   }

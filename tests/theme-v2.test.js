@@ -29,7 +29,7 @@ test('예전 저장 테마(v2)는 그대로 열리고 새 값은 기본으로 �
   assert.deepEqual(t.mine, []);
   const same = themeVars(old, "dark").vars;
   assert.equal(same["--rb-acc-a"], "#0f766e");
-  assert.equal(same["--rb-win"], "#171615");
+  assert.equal(same["--rb-win"], "#0f0f11", "12-20: 다크 바탕은 새 홈과 같은 색");
 });
 
 test('알 수 없는 값은 기본값으로, 잘못된 직접 색은 버린다', () => {

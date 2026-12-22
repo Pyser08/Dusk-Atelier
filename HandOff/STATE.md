@@ -1,3 +1,90 @@
+## [2.5.0 준비] 브랜치 fix/report-294-313 (feat/ui-renewal 95879889에서 분기, 12-21) — 미배포·main 안 합침
+- 12-22 사용자 '배포해' → 바로 '배포 멈추고 튜토리얼좀 다듬자'(나간 것 없음: main·태그·addons 그대로). 이어서 '검색 기능이 UI·배치와 다른 게 없는지, 가이드 사이트까지 전부'. 고친 것: 첫 둘러보기 8장(새 레일·폰 아래 탭, TOUR_VER 4, 강조는 rb-tour-ring 덧그림 — 그림자 뿌리 안도 보임), 시작 안내를 '시작하기'로 끝내면 둘러보기가 이어서(나중에 하기는 둘 다 본 것으로), ? 안내 memory:home·memory:home:<settings|tools|story>(MemHome이 M.onPage로 알림)·memory:detail·pot·erosync·settings2, 찾기에 기억 탭 안쪽 8곳(crail MEM_PAGES → state.mem.jump → index.js/mhome detailJump), tabs.js 낡은 도움말. 안내서 docs/site 전부 2.5.0 기준(사진 assets/img/v250 27장). 확인 못 한 것: Jev 재정렬은 고급 모드 기록·기억 넣기 세부 안(mhome.js 89줄)으로 보임, 실기기 폰 확인은 아직.
+- 12-22 아카 글 `docs/arca/v2.5.0.html`을 v2.2.0 때 틀(FEATURE 카드·테두리 제목·번호 접이식 항목)로 다시 씀. 사진은 지금 빌드로 새로 찍은 21쌍(`docs/arca/v2.5.0-shots/번호-이름-pc|phone.jpg`, 예시 이야기). 글의 사진 주소는 사진 커밋 번호로 고정한 raw.githubusercontent.com. [ ] 아카가 외부 이미지 주소를 받아 주는지 미확인 — 막히면 같은 번호 순서로 직접 올려 바꾼다.
+- 사용자 '고칠거 다 고치고 버전 2.5.0으로 html 만들자'. 리뉴얼 위에 신고 수정을 얹고 버전 2.5.0·애드온 13개 버전(장기기억 1.6.0 등)·minCore 2.5.0·CHANGELOG·docs/arca/v2.5.0.html.
+- #314(캐싱 로그): 인물 위키(RISUPOT_WIKI_REFERENCE/DIRECTOR_NOTE user 칸)가 프리셋 끝 system·프리필 뒤에 붙고 다음 턴엔 유저 메시지 바로 뒤로 다시 들어가 매 턴 약 3.4k 토큰이 접두 밖으로 밀림. appendledger.js wikiUp()로 이번 턴에도 위키를 마지막 유저 메시지 바로 뒤로 올림(마지막 비시스템 칸이 assistant가 되면 원래대로). tests/report-314.test.js. #315(크롬 계열에서 전체 getDatabase() 뒤 플러그인 iframe 종료, 2.4.73)는 읽기만 함, 미수정.
+- 12-21 사용자 '새화면 전부 애드온으로 넘기고 59%(서버 쪽)를 제외한 것들 다' + '서버로 통계된 것도 진짜 서버 문제인지':
+  - 기억 홈·위키(ui2/screens/memhome)는 장기기억 애드온이 직접 품는다(ctx.ui2.memoryHome/memoryWiki 없앰). 애드온이 React를 품으면 훅이 깨지므로 tools/build-addons.mjs가 react·react/jsx-runtime·ui-kit을 코어에서 나눠 받게 했다(SHARED_PKG, CJS는 module.exports 다리). 본체 4,275→3,995KB, 장기기억 애드온 약 +290KB. 코어에 남긴 새 화면: 메인 홈(home2)·설정(ui2/settings)·기억/관리 개요(memhub·ManHub, 여러 애드온 탭을 묶는 길잡이)·애드온 머리(memintro, 커스텀 애드온도 씀). 부품 견본(kitview·relstars demo)은 'uikit' 탭과 함께 배포본에서 뺌(파일은 도구용으로 남김). 안 쓰던 botlist.js·erosynctagsui.js 지움. 시험판 장기기억 1.5.5가 찾는 engine 4개는 LEGACY_LIB_FULL로 당분간 넘김.
+  - '서버 쪽' 다시 가리기(허브 표본 11건: 8건 3분 넘게 쉼, 1건 Gemini 앞쪽 글 바뀜): verdict에 TTL_MS(3분) → time(원인 ttl, 새 이름), Gemini(4 말고) 앞부분 절반도 안 같은데 갈라지면 text. reqdiff는 글 칸의 다른 값(thoughtSignature 등)을 지문으로 비교. 캐시 통계 x.g(쉰 시간별)·e.nofield 추가, 허브 0.8.13(CAUSE에 ttl, C_GAP, C_SKIP nofield) — 허브는 사용자가 따로 올려야 보임. 캐시 유지 핑 기본 4→3분.
+  - 리스 자르기: learnedLim을 dusk-trim-held에 l로 저장(새로 켜도 유지). 캐시 알림에 원인별 바꿀 것(TIP, breakcause.js). 응답에 캐시 숫자가 없는 턴(nf)은 깨짐에서 뺌.
+- 고친 신고: #304·#303·#313(유미 ⚡상자: 늦게 온 숫자 기다림·uncachedInput·없으면 연결 안 기다림) #302·#308(생각 글 뒤 DUSK_NO_PDF, 슬롯 30분 PDF 끔) #307(다음 입력 기록이 본 답 첫 출력·스트림 끝까지 기다림, genstate replyWaitMs 90초) #305(호출 표시가 맨 뒤 훅 뒤로) #311(Cellar 같은 키 쓰기 묶기·크기만큼 기다림) #295(리스 컨텍스트 넉넉하면 작은 자르기 한도 안 배움) #298(OpenAI 형식 keepalive) #309(.rb-modal 안 창 max-height 100%) #282(연도 없는 날짜 2000년 숨김 storydate shownWhen) #297(위키 기록 실패해도 주기 날짜만 이야기 날짜로 advanceCycleDates, 성인 프로필 다시 만들기 doc null 막음).
+- 안 고친 것: #280·#284(옛 버전, 다시 확인 필요) #299(정보 부족) · 건의 #286·#296·#310·#312는 안 건드림. #295 전용 시험 없음.
+- 배포는 사용자가 말할 때: npm run release(이 브랜치에서) — main 합침·태그·애드온 배포까지 한 번에.
+
+## [UI 리뉴얼] 브랜치 feat/ui-renewal (worktree Dusk-Atelier-ui) — 버그 수정은 다른 브랜치에서, 여기는 리뉴얼만
+- 12-21 가볍게 1(장기기억, 커밋 85a504f8): 시험대(tests/memoryturn.test.js 앞부분 + 인물 80명·기록 200개·폴더 2.7MB, 10턴)에서 CPU 9.1→6.2초(약 32%↓), 저장 쓰기 29~42→24번, 끝 상태 같음.
+  memorystore3 pendBody(모인 쓰기 JSON 한 번만)·peekWiki/updateWiki, potstorage peekItem, wiki-store 상태 JSON 캐시·정규화 WeakMap, memoryrunner/settlescope peekFolder, wiki-retrieval 이름 정규식 캐시, chattext hashText 앞부분만 정규화(3천 개 대조), storeguard 같은 목록이면 건너뜀.
+  남은 후보: updateFolder/flush마다 폴더 JSON 해석·직렬화, loadReconciled 한 턴 3번, planBackfill structuredClone.
+- 12-21 가볍게 2(사용자 '장기기억뿐 아니라 전체적으로 최대한 가볍게'): 실제 빌드(dusk_atelier.js)+addons/dist 전부를 가짜 리스 v3 api에 올려 켜기·턴·채팅 열기·쉬는 60초를 잼(리스 호출 수·호출 위치·CPU 프로필·타이머).
+  찾은 것: 무게는 대부분 리스와 주고받는 호출. 본 요청 한 번에 기능 10여 개가 각자 '지금 봇·채팅 번호'를 15쌍, 같은 채팅을 통째 3번 읽었음.
+  고침: src/data/hostreads.js(createReadShare) — ① 같은 읽기를 동시에 하면 한 번만(객체는 사본) ② 본 요청(type model) 요청 훅 동안+끝나고 300ms(sidecheck가 이미 쓰던 300ms를 api 전체로) ③ 입력·출력·표시 훅 한 바퀴 안. 쓰기·새 훅 바퀴에서 버림.
+  main.js가 getChatFromIndex(사본)·getCharacterFromIndex(동시만)·getCurrentCharacterIndex·getCurrentChatIndex를 감쌈, replacerorder가 beforeRequest를 scopedReplacer로 감싸 달고(같은 fn=같은 감싼 함수, 알림은 원래 fn), hookbus onRun/onEnd.
+  그 밖: turninfo estimateTokens·auxlog auxTok(for…of → 번호, 값 같음 2만 개 대조, 2.5배), fairplay turnKey(이어 붙이기 없이 섞기, 값 같음 5천 개 대조), lorelog detectInPrompt 줄 다듬기 한 번만.
+  잰 값(6턴, 리스 왕복 4ms로 칠 때): 턴마다 리스 호출 44→28번, 채팅 통째 읽기 3.5→1.7번, 요청 훅 106→33ms. 켜기·쉬는 동안은 그대로(쉬는 동안 호출 대부분은 가짜 리스의 빈 요청 기록 때문).
+  남은 후보: 메시지 하나 그릴 때마다 장기기억 게이지가 번호 2번(순서대로 그리면 100줄=200번, 채팅 바뀜을 알 방법이 없어 시간 캐시는 안 함), 켜기 때 설정 키 65개 따로 읽기, 본체 4MB·장기기억 애드온 2.9MB 해석.
+  addonlib.gen.js에 hostreads.js가 늘었지만 애드온은 안 씀 → minCore 그대로.
+- 12-21 가볍게 3(사용자 '남은 무게도 줄여 줘'): gauge.js onDisplay — 게이지 정의가 어느 봇에도 없으면 지금 채팅을 묻지 않음(5초 기억, setDefs·invalidate에서 버림, 결과 같음) → 채팅 열기 100줄 리스 호출 215→2.
+  memoryswitches·sidecheck 번호 두 개를 Promise.all로(기다림 절반). main.js pluginStorage getItem 동시 같은 키 묶기(createGetShare, set/remove 때 잊음, 끝난 값은 기억 안 함) — 켜기 147→140번 남짓.
+  6턴 합계 리스 호출 267→97번. 배포 때: memory·provider 애드온 코드가 바뀜(gauge·memoryswitches·sidecheck) → 두 애드온 버전 올리기.
+  안 한 것: 본체 4MB 중 화면 코드 2.6MB(src/ui 1.4MB·ui2·react·motion·radix)를 창 열 때 싣기 — addonlib.gen.js가 코어 모듈 378개를 켤 때 다 넘겨 주는 구조라 애드온 공유 방식부터 바꿔야 함(사용자 결정 대기).
+- 12-21 2차(사용자 '장기설정·고급 설정, 인물위키+nsfw 하나로'): 새 화면 장기 기억 설정 = 장기설정(큰 카드 ‘인물 위키 · NSFW 설정’ = potpage settings 한 장, 탭 없음: 인물 위키 basic + eroSettingsNodes(성인 기능 있으면 켜기·수위… / 없어도 성인 항목) + 장기 기억에만 있는 창) · 고급 설정(인물 위키 고급 = potTab adv, NSFW 고급 = erosync manage만, 기록·기억 넣기 세부, 자세한 설정). 들어갔다 돌아오면 m.homeSub로 설정 화면부터. 위젯 홈 2차 시안 D 옆 패널/E 인사 배너/F 폰 홈(짜임이 다름, tools/wh-drafts.mjs) — 고르면 옮김.
+- 12-21 도구 화면(새 머리·흰 카드 두 묶음·한 색 아이콘 줄, tools.js neo + renewcss) · 인물 위키 설정/NSFW 설정은 새 화면에서 설정·고급만(개요·상태 카드 뺌, 지금 기록·캐릭터별 사용은 고급 autoTrackingBox lean) · 캐릭터 폰 목록형 기본(charViewM) · 위젯 홈 시안 A 밝은 홈/B 포근한 노트/C 밤하늘은 tools/wh-drafts.mjs 미리보기에만 — 사용자가 고르면 src/widgethome에 surface로 옮기고 카드별 색(인라인 변수) 처리 정할 것. 참고: 본체는 2.2.9부터 ctx.erosync를 잇지 않아 NSFW 설정 줄은 실제로는 안 보임(둘러보기는 시험용 가짜로 띄움).
+- 12-20 애드온 리뉴얼(사용자: 애드온 화면도 전부 새로, 하나씩 시안 보고): 순서 장기기억 → 관리 → AI 제작 → 채팅 테마 → 쉬운 로어북 → 작은 화면(카드·ProtLink+·스텔스·모듈 호환) → 위젯 홈. 시험판: 개발자 설정 '애드온 시험판 받기'(ADDON_TEST_URL = 브랜치 addons/test.json, build-addons가 만듦; 시험판은 버전 같아도 sha 다르면 받음, 끄면 배포판으로). 장기 기억 홈 시안: src/ui2/screens/memhome(MemHome.jsx, ctx.ui2.memoryHome) — mhome.js가 model(데이터·동작)을 만들어 넘김, 옛 화면은 옛 코어용으로 남음. 미리보기: node tools/home2-preview.mjs <폴더> <이름> memory.
+- 12-20 남은 옛 자리·애드온 설정·6단계: defs.js에 목표·전개 5·주사위 난이도·'하필 그때'·세부 장치 7·연애 범위 3·묘사 지침·섞인 마음·버릇 교정·성욕 가득·기록 한국어·프로필 묶음·지난 대화 분석 묶음/동시·대화에 넣기 3 추가, ctxdefs flowDefs(자동 기록 입력 예산·월경·임신, 인물 위키 설정 값). 새 '애드온' 묶음: 애드온이 ext data "settings.defs"로 칸을 내놓으면 설정과 그 애드온 화면(ctx.ui2.settingsPanel, only=addonOnly(id))이 같은 모양으로 그림 — 오토 스크롤·속마음·위젯 홈 옮김(새 코어면 옛 settings.cards 카드 안 냄), 남은 옛 카드는 '옛 모양 카드' 줄(창으로 열기). 장기 기억 애드온 '설정' 탭: 새 코어면 SettingsScreen(groups memory/devices/cache, embedded) + '장기 기억 화면에만 있는 것'(묘사 지침 조각·성인 항목 무작위·장르 로어·인물 위키·게이지 배수·고급). 6단계: 옛 설정 탭 retired(메뉴에서 숨김, go('settings')는 settings2로, 하위 화면 history·updset·cleanup·prompts·theme은 그대로), 옛 화면에만 있던 줄(Cellar·백업·복원·기록·정리·도움말·버그 신고·보낼 내용 보기·프롬프트)은 ctxdefs toolDefs. 묶음 folded 목록으로 긴 묶음 접기. 폰 아래 탭 z-index 65(판 위로, 찾기 단추가 안 잘림). e2e(run-mem-trim 등 옛 장기 기억 설정 DOM)는 새 판에 맞게 고쳐야 함.
+- 12-20 애드온 설정 자리 규칙(사용자 '각 애드온 설정에 있어야 하는건 거기에 있지?'): 애드온 전용 칸은 애드온 화면에 늘 그대로 두고, 새 설정은 그 애드온이 켜져 있을 때만 같은 값을 함께 보여 준다(묶음 NEEDS_MEMORY). 코어 전체 칸(테마·메뉴 위치·부르는 곳마다 모델 등)만 새 설정 한 곳. 그래서 4단계에서 장기 기억 애드온 mhome.js에서 뺐던 캐시·캐시 유지·토큰·자르기 한도·줄거리·상태창 2칸·'빠른 설정' 3칸을 되돌림(바로가기 없앰). 5단계: 설정 줄마다 📌(SettingRow pin, PC는 올리거나 꽂혀 있을 때만 보임) → prefs.ui.pins, 홈 꺼내는 판 맨 앞 '즐겨찾기' 탭(src/ui2/settings/PinnedSettings.jsx, 같은 값을 바로 바꿈). 설정 칸 몸통은 src/ui2/settings/useSettings.jsx(새 설정 화면과 같이 씀), 창 열기는 settings/actions.js. 글자 줄이기: PC 아이콘 줄은 아이콘만(이름은 올리면 말풍선), 꺼내는 판 탭은 고른 것만 이름, 열기 단추·손잡이는 '빠른 판'/화살표만, 새 설정 PC 목차는 설명 줄 뺌(말풍선).
+- 12-20 설정 3단계: 캐시·비용(defs inject.keepAlive·trimLimit·trimStory·trimOld·targetTokens·capTokens + ctxdefs cacheDefs=cachedata.js 10칸, subOrder), 이야기 장치 17칸(inject.world·ripple·routine·arc·offscreen·behindHint·dice·human·cool·beliefs·human2·status·outfit·race·contra.on/pace/adult), 장기 기억 +8칸(meDoc·personaLore·forkInherit·nameLinks·scenePanel·skipOoc·backfillExtras). 남은 옛 자리: 목표·전개 세부·기억할 것 7·'하필 그때'·세부 장치 7·연애 범위·마음·버릇 지침·성인 9·지난 대화 분석 속도·정규식·대화에 넣기·주입 로어·자동 기록 입력 예산. 4단계(중복 정리): 장기 기억 애드온 화면(mhome.js)의 캐시 줄·캐시 유지·토큰·자르기 한도·줄거리·상태창 2칸·'한눈에' 빠른 설정 3칸을 빼고 '설정에서 바꾸기 ›' 바로가기로(애드온 쪽이라 애드온을 내놓아야 보임, minCore 확인). 애드온 칸 테두리 빛도 BorderGlow(BorderBeam은 같은 모양 이름만). 숨긴 애드온 3개(Erosync·에셋 제작·애드온 시험)는 새 화면 목록에 원래 없음.
+- 12-20 효과 손봄(사용자: 테두리 빛이 로딩 같다, 과하지 않게 이쁘게): BorderGlow = 위쪽이 숨 쉬는 포인트 빛 + 9초마다 한 번 스치는 빛(회전 없음, PC·폰 같이, BorderBeam은 홈에서 안 씀). 단추 = ui-kit/busymorph.js(약속을 돌려주는 onClick은 0.12초 넘으면 clip-path로 원 → 고리 회전 → 펴짐 톡/흔들림, 확인 창을 기다리는 동안은 안 돎). 메뉴 아이콘 뜨기·지금 자리 톡·판 칸 차례로 떠오름, 설정 묶음 제목 포인트 막대. 설정 화면: 6칸 넘는 작은 묶음·'부르는 곳'·'따로 못 고르는 곳'은 접고 요약 한 줄.
+- 12-20 설정 'AI 모델'(사용자: 모델 부르는 모든 곳을 각각): src/data/modeluse.js(쓰임 20곳 USES·따로 못 고르는 곳 FIXED·저장 dusk.modeluse.v1) + runai.js setUseResolver(runAITask 작업 이름·pick.useKey·stage로 쓰임을 찾아 고른 값이면 모델을 바꿔 보냄) + ctxdefs modelDefs(맨 위 기본 모델·부르는 곳마다·위키 단계 4칸=모델 허브 cfg). 값이 비면 예전 그대로. 찾기: 한글 조합 중에도 적는 대로(dom.js 조합 보호에서 data-ime=live 칸 뺌: 메뉴 찾기·목록 검색·제자리 거르기 칸 12곳, 새 설정 찾기는 onCompositionUpdate). 화면을 통째로 다시 그리는 찾기 칸(인물 화면·위키 보기·로어북 로그)은 조합 끝날 때 반영 그대로.
+- 12-20 메뉴 판 2차(사용자 '안 이쁘게 뜬다' 폰 스크린숏): 판을 아이콘 격자(포인트 색 옅은 아이콘 바탕, 지금 화면은 포인트 색으로 채움, 이름만)로, 찾기 칸은 찾기 판에만, 개발자 화면은 맨 아래 '개발자' 묶음, 판 높이는 내용만큼, 열 때 첫 칸에 포커스 안 줌. 홈 머리의 기능 찾기 칸(#rb-home-find)과 다른 화면 머리의 기능 찾기 칸을 뺌(사용자: 메뉴 찾기와 같은 일). 목록 화면 검색은 그대로. ✦ 단추·/ 키 = 찾기 판. e2e run-nav.mjs 73~86줄·run-home-grid.mjs 21~22줄은 옛 찾기 칸을 봐서 고쳐야 함(브라우저 없는 환경이라 못 돌림).
+- 12-20 실기기: 3D 꺼도 홈 위젯이 있으면 스크롤 버벅임 → 폰(좁은 창)에서 꾸미기가 아닐 땐 WidgetGrid가 평범한 세로 흐름(plainRows: 온 칸 = 한 줄, 반 칸 = 왼·오 기둥에 따로 쌓기, flowLayout과 같은 규칙)으로 그린다. 절대 위치·transform·위젯별 높이 재기 없음. 꾸미기를 켜면 예전 끌기 격자로(위젯 내용이 한 번 다시 그려짐). content-visibility는 카드 그림자가 잘려 모양이 바뀌어 안 씀.
+- 12-20 사이드바 C안(사용자 선택): src/ui/crail.js·crailcss.js. PC 메뉴 위치 '왼쪽' = 아이콘 줄(홈·기억·관리·작업실·찾기·설정), 묶음 아이콘을 누르면 가운데 세부 판. 폰은 늘 아래 탭 + 가운데 둥근 찾기(판이 아래에서 올라오고 찾기 칸은 아래). 찾기는 화면 + 새 설정 칸(고르면 settings2가 그 줄로, ctx.state.set2Pick). 옛 사이드바·탭바·칩 줄 DOM은 남기고 CSS로 숨김. 설정 단추 = settings2(이름 '설정'), 옛 settings는 '설정 (옛 화면)'으로 아직 안 옮긴 칸의 옛 자리. '/' 키 = 찾기 판.
+- 12-20 실기기: 3D 끄기 단추로 평평하게 하면 위아래 스크롤이 나아짐(진짜 3D·2.5D 둘 다 같음). 폰 바로가기를 애니메이션 없는 2D 인라인 모양으로(CoverFlow lite: 미는 동안만 data-moving → will-change, 멈추면 내림). 스크롤 연동 view 타임라인·real3d 시험 단추 걷어 냄. 화면 속도 재기에 '카드 가볍게'(data-dk-try=lightcard) 비교 단추.
+- 12-20 홈 21fps는 위아래 스크롤 중(사용자). 손가락 '누르면 빛'을 0.12초 늦추고 8px 넘게 움직이거나 스크롤로 바뀌면 켜지 않음(mount.jsx: 스크롤 시작마다 카드 한 장 다시 칠하던 것). 홈 스크롤 상자에 contain:strict. 사용자 재측정 대기.
+- 12-20 홈 21fps(실기기 안드로이드): 폰 바로가기를 2.5D(평평한 카드 밀어 넣기·줄이기·skew, 스크롤 연동 CSS)로. 스크롤 상자의 perspective·preserve-3d가 합성 스크롤을 막는 것으로 의심. 겹침 순서는 가운데가 바뀔 때만 JS. 화면 속도 재기 표에 효과 끄기 단추(html[data-dk-off]: 3d·glow·ping·shadow·touch·motion·widgets)와 '진짜 3D로 비교'(data-dk-try=real3d), 긴 작업·화면 바뀜 세기 추가. 사용자 측정 결과 대기.
+- **클라우드에서 이어갈 때 먼저: HandOff/ui-elements/CLOUD-RULES.md** (규칙·진행·금지), 레퍼런스 목록 REFERENCES.md.
+- 계획서: HandOff/UI-RENEWAL-PLAN.md (React, Shadow DOM 격리, ui-kit 본체·Studio 공용, 디자인 완전 새로).
+- 0단계 끝(12-17): `node tools/ui-snapshot.mjs` → HandOff/ui-baseline. 화면 32·칸 297, 소스 470칸 대조(source-fields.txt), 팝업 창은 4단계에서 찍음.
+- 1단계 끝(12-17): `ui-kit/`(tokens.css → build-css.mjs → tokens.gen.js, 부품 14종, mountKit=Shadow DOM+팝업 자리+@property는 문서로), 부품 보기 = 작업실 '부품 보기'(uikit, 개발자 모드). 시험 `node tools/ui-kit-shots.mjs` 26/26(폰·PC, 밝음·어두움, 팝업이 Shadow 안, Esc 충돌 없음).
+  - 주의: JSX 파일 맨 위 `/** @jsxRuntime automatic */` 필수(시험 빌드들이 설정 없이 묶음). 색은 `@theme inline`이어야 밝은 모드가 따라감. Esc는 e.duskKitEsc로 옛 창 닫기와 갈라 둠.
+  - 번들 2873KB → 3342KB(+469KB, 예상 150KB보다 큼: react-dom·motion·radix). 안드로이드 실측 전. 줄이기 후보: motion 빼고 CSS 움직임만.
+- 1단계 보강(12-17): 받은 도구 다 반영. 스킬은 ~/.claude/skills에 설치(impeccable, ui-ux-pro-max, taste-skill, emil-animate·review-animations·improve-animations·animation-performance·fix-layout-shift·break-ui).
+  - Impeccable 실행기는 처음에 바이너리를 내려받아 실행 → 안 씀. 규칙 문서(reference/*.md)만 읽어 적용. Taste는 회사 홈페이지용이라 좌우 여백·은은한 hover만.
+  - 움직임: Emil 값(--ease-out 0.23,1,0.32,1 / 팝업 180·창 240·시트 400ms / 누름 0.97·160ms CSS dk-press). Motion은 탭 바탕(스프링 0.35s·bounce 0.2)만. 움직임 줄이기는 끄지 않고 흐려지기만.
+  - Impeccable 반영: 제목 위 작은 머리글 삭제, 흐린 글자 대비 4.5 이상(#8f88a0 / 밝음 #756d82, 밝음 강조 #c04d27), 선택·커서·스크롤바 색, 틀린 칸(aria-invalid+한 줄 안내), 폰 누름 면 40px+(스위치·(?)는 투명 면 확장), 화면 열 때 줄줄이 등장 삭제.
+  - shadcn new-york-v4 원본 구조(data-slot, 포커스 고리, aria-invalid, Slot)로 다시 씀. Magic UI shine-border → Shine(드문 순간만). Floating UI는 Radix가 안에서 씀(직접 의존은 지움). 출처: ui-kit/THIRD_PARTY.md.
+  - 고친 버그: 새 화면이 창 높이에서 잘려 스크롤 안 됨 → 새 화면 상자가 스스로 스크롤. 시험 30/30.
+- 디자인 새로(12-17, 사용자 '이전과 비슷하고 심심'): 세계 '황혼 관측소' — 밤하늘 오로라(dk-sky)+별 점무늬+고운 잡음, 밤유리 패널(dk-glass), 노을 빛(dk-dusk 산호→자홍→보라), 둥근 알약 버튼, 제목 28px 800.
+  - Magic UI 옮김: MagicCard(마우스 빛), BorderBeam(작업 중), ShimmerButton(화면당 하나), NumberTicker, AnimatedList. Dusk만의 Constellation(인물=별, 관계=선).
+  - 실시간 서버: `node tools/ui-dev.mjs` → localhost:5182 (상위 .claude/launch.json 'dusk-ui-dev').
+- 예시 화면(12-17): 부품 보기에 탭 — 관계 별자리 · 홈 · 설정 · 기억 기록 · 부품. 시험 36/36.
+  - 관계 별자리(src/ui2/screens/relstars): 지금 관계도와 같은 데이터(buildRelMap 결과)·같은 자리 계산(layoutNodes)·findPath 그대로. 나=가운데 별, 호감도/끌림=거리(궤도), 중요도=별 크기, 소속=하늘 구역, 성별=별빛 색, 실종·정체불명·사망, 이번 턴 맥박, 선 따뜻/차가움·연인·짝사랑·최근 변화(흐르는 빛)·갈등, 시점 막대, 경로 찾기, 호감도↔이성적 감정. 예시 데이터 demo.js. 아직 진짜 폴더에 안 붙임(4단계).
+- 2단계 시작(12-17): 설정 정의 표 src/ui2/settings/defs.js + 새 화면 src/ui2/screens/settings(개발자 탭 '새 설정'). 진짜 값(memory index.settings)에 옛 화면과 같은 방식(noteEdits·pushHist·0.25초 모아 저장·특수 저장)으로 씀. 시험 tests/settingsdefs.test.js + ui-kit-shots 44/44.
+  - 옮긴 것: 장기 기억 '전체 설정' 칸 25개(모델·검열 대체·제한시간·묶어 묻기·가벼운·단계별 / 자동 기록·시점·로어북 인물만·시작 턴·N턴·짧은 응답·상한 / 넣기 시작 턴·언어·위치·요약 토큰·겹침 제외·위키 위치·역할 / 저장소·서버 분석·서버 모델) + 옛 창 열기(임베딩·HypaPlus·변경 이력).
+  - 아직 안 옮긴 것: 정규식 전처리 칸(regexSection), 최근 기록 결과·마지막 요청 기억 보기·미리보기(정보 표시), 인물 위키 설정 바로가기·프리셋 공유, 봇별(제외 이름·초기화·상태·지난 대화 분석), 카드 설정, 다른 화면 설정(꾸미기·프로바이더·캐시·성인 등).
+  - 옛 창(임베딩·HypaPlus·변경 이력)은 장기기억 애드온 svc memoryui로 빌림(코어에 기억 화면을 묶으면 +380KB). 애드온 버전은 아직 안 올림 — 배포 때 memory 버전 올리기.
+  - tests/e2e/app.entry.js: 가짜 memoryui 자리가 erosync if의 else에 붙어 진짜 애드온을 덮던 것 고침. e2e 중 14개(run-hubs·relmap·memed 등)는 이 변경 전에도 실패(새 화면과 무관, 따로 볼 것).
+- 12-18 화면 요소 전체 기록: HandOff/ui-elements(README·ELEMENTS.md·status.json). 화면 38 · 요소 1,113 · 팝업 함수 83. 옮김 25. 한 화면씩 README의 순서대로(뺄 것은 사용자에게 먼저).
+- 12-18 홈(메인)부터(사용자). 분류표 HandOff/ui-elements/home.md, 6차로 나눔. 1차 끝: 개발자 탭 '새 홈'(home2) — 머리·장기 기억 상태·모든 채팅 스위치·바로가기 5·숫자 4·최근 기록·이어서 하기·발. 정보 함수는 src/ui/homedata.js로 떼어 옛 홈도 같이 씀. 시험: 옛 홈과 제목·상태 글·숫자·최근 기록 같음(ui-kit-shots 64/64). 다음 2차 빠른 설정.
+- 12-18 디자인 방향 바꿈(사용자): 색 따로 안 칠함 — 무채색 바탕·글, 포인트(주요 버튼·켜진 스위치·고른 것·상태 점)에만 산호색 하나. 하늘·잡음·유리·노을 그라데이션은 뺌(이름만 호환용). 움직임은 그대로.
+- 12-20 홈 5차 끝(위젯 격자 꾸미기·꺼내는 판·폰 버벅임·리스 CSS): HandOff/ui-elements/home.md '5차 끝'. 미리보기 도구 tools/home2-preview.mjs. 다음은 새 홈으로 옛 홈 대체.
+- 12-20 설명 마무리: 화면에서 Erosync → ‘성인 기능’(원래 외부 플러그인 이름·로그 [Erosync]·영어 프롬프트·featurefind 키는 그대로), 묻지 않은 안심 문구(‘AI 호출은 늘지 않아요’·‘호출 추가 없음’) 삭제, 훅→연결/처리, {{user}} 표시→‘나’(편집기·정규식처럼 CBS를 쓰는 칸은 그대로). 시험 2개 기대값 바꿈(aistop·aux-saving).
+- 12-20 꾸미기를 새 홈에 맞춤: 색은 **라이트·다크 두 판 + 포인트 색 하나**(theme.js simpleTheme·effectiveTheme·kitLook·POINTS 12). BASE 다크·라이트를 ui-kit --d-* 무채색으로. 글래스 화면·테마 묶음·그라데이션·모양·글꼴·내 테마·직접 색은 화면에서 뺌(코드는 남김, addonlib 공유 모듈 깨지지 않게).
+  - 예전 저장값: 지우지 않음. 처음 꾸미기를 바꿀 때 예전 theme 객체를 통째로 `theme.legacy`에 넣고 v:3으로 저장. 바꾸기 전엔 저장값을 건드리지 않고 그릴 때만 simpleTheme으로 바꿔 그린다.
+  - 색 옮기기(pointOf): 글래스 테마를 쓰던 사람은 그 테마 강조색(기본 Dusk 황혼이면 새 기본 노을 산호 #ff7a59), 내 강조색·옛 화면은 고른 강조 색/그라데이션 첫 색, 기본값이면 새 기본색. 밝기 auto·time은 그대로 두고 꾸미기에서 ‘지금은 RisuAI 밝기를 따라가요’ 안내, 라이트·다크를 누르면 고정.
+  - 새 화면(ui-kit)은 mountKit의 vars로 --d-accent·ink·soft를 받는다(home2·settings2). 라이트 포인트 색은 흰 바탕 4.5:1, 다크는 카드 바탕 4.5:1로 자동 맞춤(pointFor).
+  - 시험: tests/theme-simple.test.js 새로. e2e run-look·run-onboard·run-app 새 화면에 맞춰 고침(브라우저 없어 못 돌림), run-glass-theme.mjs는 기능이 빠져 지움.
+- 12-20 창 틀을 새 UI에 맞춤: `src/ui/chromecss.js`(CSS2 맨 끝에 붙어 덮음). 머리줄 52px·창 바탕색·얇은 선, 사이드바·위쪽 메뉴·폰 아래 탭바에서 섹션 색·네온 빛·그라데이션을 빼고 지금 자리만 포인트 색. 자리·순서·항목은 안 바꿈. 사이드바 레일을 펼칠 때 바탕이 비치던 것(--rb-side 투명)도 창 바탕으로 막음. 브라우저가 없어 눈으로 확인 못 함 — 미리보기로 사용자 확인.
+- 12-20 main(v2.4.73)을 이 브랜치로 합침(사용자 허락). 충돌: 설명 문구는 리뉴얼 쪽, 버전·minCore·새 코드는 main 쪽(addons.src.json은 칸별로), gemtail은 main의 stuckLearn 줄 + 새 로그 문구. 만든 파일(dist·addonlib·번들·source-map)은 다시 빌드. **build-addons가 '코어가 넘겨 줄 모듈이 바뀌었다'고 함 → 배포할 때 새 모듈을 쓰는 애드온 minCore 확인.**
+- 12-20 새 홈 폰 버벅임 3차: 좁은 창(<640)이거나 손가락 화면(hover:none)이면 Home 틀에 data-lite. 커버 플로우는 flat(3D·깊이·어둡게·반사 없음, 밀 때 읽기만), 테두리 빛(BorderBeam) 안 그림, tokens.css [data-lite]로 번지는 그림자·dk-depth·빛자리 ::before/::after·맥박·위쪽 빛 끔. 앞선 글래스 화면(뒤 블러)은 꾸미기 개편으로 이미 꺼짐. 실기기 확인 필요.
+  - 12-20 사용자: 부드러워졌지만 시그니처가 없다 → 가볍게 되살림. CoverFlow lite = 3D 그대로, 미는 동안 읽기만·멈추면(scrollend/120ms) 한 번 기울기 쓰고 transform·opacity CSS 전환(460ms). 테두리 빛은 BorderGlow(conic 원판을 rotate로만 돌림, 테두리는 멈춘 mask, 화면 밖·스크롤 중 멈춤). 맥박 점 되살림(scale·opacity). Home이 스크롤 중 data-scrolling을 잠깐 붙여 빛·맥박 멈춤. 평평한 모습은 OS '움직임 줄이기'일 때만.
+  - 12-20 사용자(안드로이드): 버벅임은 3D였다 → 폰 3D를 스크롤 연동 애니메이션으로(animation-timeline: view(inline), tokens.css dk-cf-tilt·dk-cf-dim, 22%·78%에서 끝까지 기움). JS는 가운데 번호만 읽음. 지원 안 하면 '멈추면 한 번'. 폰 카드 안쪽 overflow-hidden(3D+둥근 자르기 = 가림판) 뺌, 바깥 perspective 한 겹 뺌. 실기기 확인 필요.
+  - 12-20 화면 속도 재기(src/ui/fpsmeter.js, 작업실 → 설정 고급 '화면 속도 재기' 카드): 창 오른쪽 위에 fps·2초간 끊김(50ms 넘는 프레임)·가장 긴 멈춤. 저장 안 함. sd 모드 CoverFlow는 가운데 번호를 0.1초에 한 번만 읽음. 사용자에게 브랜치 빌드(raw dusk_atelier.js)로 리스에서 직접 재 보게 안내함.
+  - 12-20 폰 테두리 라이트도 되살림: data-lite에서 shadow-card·dk-depth 광택은 그대로, shadow-pop·dk-depth는 위쪽 1px 빛줄 + 작은 그림자만(크게 번지는 바닥 그림자만 뺌). 빛자리(dk-spot) 테두리 빛은 손가락으로 누른 자리에서 켜졌다가 떼면 0.35초 뒤 꺼짐(mount.jsx pointerdown → data-lit, pointercancel=스크롤이면 바로 끔). 커버 카드는 빛자리 대신 위쪽 빛줄(3D 가림판 걱정).
+- 12-20 설정 1단계(틀): defs.js GROUPS 7묶음(이야기 연출·채팅에 보이는 것·캐시·비용·AI 모델·장기 기억·이야기 장치·화면·앱), 예전 4묶음은 장기 기억 안 sub(작은 제목). 묶음마다 soon=[이름, 지금 자리, 열 탭] — '아직 옛 자리' 목록·찾기에 나오고 누르면 그 화면으로. 폰(화면 너비<640)은 묶음 목록→들어가기(뒤로), PC는 왼쪽 목차. 장기 기억이 꺼져도 AI 모델·장기 기억 묶음만 비고 나머지는 열림. 다음: 2단계(이야기 연출부터 진짜 칸 옮기기).
+- 12-20 설정 2단계: src/ui2/settings/ctxdefs.js(ctx가 필요한 칸 — 옛 자리와 같은 함수·같은 저장: quickdata·lorerules·turninfo·chatMenu·memoryButton·watchDefaults·hub·prefs). 이야기 연출 7(전개·코코아·로어북 3), 채팅에 보이는 것 8+애드온 home.quick 줄, 화면·앱 10(화면·업데이트 4·개발자에게 보내기·고급+화면 속도 재기). '열기' 칸은 옛 창(출력량·플로팅 버튼·유저 편향 자세히·메뉴 순서). 남은 soon: 화면·앱의 스텔스·ProtLink·위젯 홈. 찾기는 적는 대로 칸 아래 목록(8개, 화살표·Enter·Esc), 고르면 그 묶음을 열고 줄로 스크롤 + data-flash. 옛 자리는 아직 그대로(4단계에서 바로가기로).
+- [ ] 2단계 계속: 위 '아직 안 옮긴 것'을 표로 옮기기 → 옛 설정과 나란히 쓰다가 바꾸기.
+- 사용자는 React 등 모름 → 쉽게 설명. 이름은 리뉴얼하면서 정하고, 자주 찾는 기능도 천천히.
+
 ## [v2.4.73 · 장기기억 1.5.5 · 캐싱 0.2.17 — 브랜치 fix/rune-vns-merge(PR #29, fix/append-stuck PR #28 합침), main v2.4.72 71f1c6b에서] 12-19 신고 #293·#287·#292·#290
 - #293 data/gemtail.js stuckLearn: 이어붙이기 켜짐·Gemini 4 아님·5분 안 이어진 턴에서 캐시 토큰이 같고 입력만 느는 게 STUCK_RUN(3)턴 → appendStuck 6시간(APPEND_STUCK_TTL), 장부 비움, 채팅 저장에 appendStuckAt. 플러그인 경로는 fromHook 값으로도 판정.
 - #287 askui.js 루네 모델 ['auto' 기억 모델 따라감 | 보조 | 메인 | Dusk 설정], auto면 dusk.rune.model 지움(removeItem 없으면 "auto" 저장 — 읽는 쪽은 목록 밖이라 안 고른 것).
@@ -2925,3 +3012,63 @@ HypaPlus v1.0.9에서 쓸 만한 것만 우리 방식으로 새로 구현(코드
 - 조절 수치 옆 ‘기본 N’: `src/ui/defhint.js`(+`.rb-def`), sliderField `def`. 장기기억 설정·고급·인물 위키 흐름, 프로바이더, AI 제작 설정, 테마 스튜디오, Erosync 동작·집착 방지에 적용. 못 한 곳: 모델 세부(온도 등)·스테이블 디퓨전 스튜디오 슬라이더·모듈/로어북 편집 칸(애드온 설정 아님).
 - 애드온 빌드물은 바뀌었지만 버전은 그대로(사용자 지시 없음) → 기기에서 받으려면 애드온 버전 올림 + 배포 필요.
 - 시험: npm test 1614/0, build·check 동일함, e2e home-fair·memed·erosync·featurefind 통과(erosync-ui 더보기 메뉴 2개는 원래 실패).
+- 12-20 장기 기억 인물 위키 시안 2(MemHome.jsx WikiPage·Fold, 미리보기 "위키 시안" 단추로만 열림): 카드 하나 = 묶음 하나, 겉면 그래프 하나(방사형·고리·양쪽 막대·연표·별점·몸 지도) + 펼치면 칸 전부. 칸 안 값은 예시(SAMPLE). 사용자 OK 뒤 wikiview·personv2 실제 값·고치기로 잇기 · 시안 3(12-20): 관계·성인 탭은 그림이 곧 정보인 칸을 접지 않고 크게(한 쌍·마음 온도·호감 사다리·나 앞 성격·착각·모순·몸 지도), 글 목록만 더 보기, 탭 아래 목차 칩, 인물별 관계 줄 목록(눌러 바꿈)
+- 12-20 위키 시안 4: 시안 1~3(새로 그린 위키, MemHome.jsx WikiPage)은 정보가 줄어 보인다는 의견 → 원래 위키(personv2 등) 내용·배치 그대로 두고 겉모양만 WIKI_SKIN_CSS(memaddoncss.js, mdetail host data-dk-skin="2", 새 UI일 때만)로 새 UI 결 + 움직임
+- 12-20 인물 위키 시안 5: '기본' 탭만 시범 — 원래 칸·글·값 전부 첫 화면에, 배치·그림 새로(프로필 띠·성향 큰 방사형+양끝 막대·고리 수치·부위 칸·종족 칩). MemHome.jsx WikiPage5, 미리보기 '위키 시안 5'. 예시 값, OK 나면 실제 값·동작 연결.
+- 남은 일(사용자 12-20 '일단 나중에 고치고'): 위키 시안 5 기본 탭 종족 칩 92개 나열이 너무 많음 → 첫 화면엔 현재 종족 카드만, '바꾸기'로 찾기 칸 있는 고르기 창.
+- 12-20 위키 시안 5 나머지 탭(마음·관계·목표·기억·성인): 원래 칸·글 전부 첫 화면, 관계는 '둘의 마음·숨은 속마음·둘의 기록' 세 갈래 제목. 묶음 카드는 @container(카드 너비 기준 배치).
+- 12-20 위키 시안 5 손질: 보기/편집 나눔(편집 켜야 칸별 단추), 머리 단추 편집·중요 인물·일기+더 보기, 층 구분(구역=밑줄 탭, 인물=얼굴 판, 인물 탭=흰 손잡이), 폰 인물 탭은 위에 얇게 붙어 따라옴(아래 고정 안은 앱 아래 줄과 겹쳐 버림), 성감대 모형은 원래 모형 도형을 engine/bodyshape.js로 떼어 옛·새 위키가 같이 씀.
+- 배포 때 확인: bodyshape.js가 코어로 들어가 '코어가 넘겨 줄 모듈'이 바뀜 → memory 애드온 minCore 올리기(build-addons 안내).
+- 12-20 위키 시안 5 겉모양을 메인 홈 결로: 묶음별 무지개 색 → 회색 아이콘 칸 + 포인트 색 하나, 카드 귀퉁이 옅은 큰 아이콘 무늬(홈 숫자 카드와 같은 결), 빈 칸·고리·메달·사다리도 포인트 색/회색으로.
+- 12-20 위키 시안 5 관계 탭 덜 빽빽하게(사용자 '포화'): 값은 그대로, 카드 19→9(↔+감정 둘=한 카드, 착각+상황, 처음들+하지 못한 말+몸의 신호, 둘의 기록 7개=줄 목록 한 카드), 세 갈래 제목 키움, 사다리 범례 한 줄.
+- 12-20 위키 시안 5 전 탭 검토(폰·PC, 보기·편집): 관계 '나' 막대 색을 사다리와 같은 회색으로, 카드 귀퉁이 무늬 더 옅게·좁은 카드에선 숨김, 몸 상태 빈 게이지 줄에 이름표, 폰 편집 띠 한 줄로, 폰 '더 보기' 글자 숨김.
+
+### 12-21 위키 세계 구역 시안 (시안 5 결)
+- MemHome.jsx: WikiPage5에 `area` 상태 + 1층 밑줄 탭 onClick. 세계 = `WorldArea5`(표지: 원래 머리말·꺼짐 알림·숫자 5칸·편집 / 여섯 칸 흰 손잡이 막대 / WDocs5·WGoals5·WRumors5·WCal5·WRipple5·WRoutine5). 상황 등 나머지 구역은 "다음 차례" 자리표시.
+- 원래 worldtab.js 글·빈 칸 문구 그대로. 미리보기 세계 기록이 비어 예시 자료 `W5`(표지에 '예시 자료' 표시). 실제 연결 때 W5 → 모델 값.
+- 위키 맨 아래 공통 `BotFold5`('이 봇의 세부 설정' 접기: 제외 이름·초기화 3·상태) — 원래 mdetail.js 공통 접기를 옮김.
+- Sec5가 title/icon을 직접 받을 수 있게 함.
+- 12-21 세계 '알아보기 쉽게'(사용자: "뭐가 뭔지 파악하기 힘들거같은데"): 칸 고르기 아이콘+이름(폰은 위아래), 고른 칸 한 줄 설명, 숫자 칸 '지금까지 모은 것'·누르면 그 칸, '#n' → 'n번째 응답', 연결 → '엮인 것', 진척 이름표, 소문 '보는 법'+전함/들음, 여파 '지금 단계 · n/5', 누구에게·남을 기간, 일과 '기록 없음', 칸마다 한 줄 설명.
+- 12-21 세계 홈 결: 표지 = 메인 홈 '장기 기억' 상태 카드 결(회색 칸·Badge·편집), 숫자 = 홈 '이 채팅 숫자' 판(gap-px 칸·구석 큰 아이콘·NumberTicker). 날짜 쪽지 머리 회색.
+- 12-21 종족 칸(사용자 "너무 많이 나열"): `RacePick5` — races.js 일곱 묶음(인간형13·수인25·비인간 몸14·용·신비15·마족·어둠11·동양 요괴7·인공·기타7=92) 왼쪽 목록 + 한 묶음 칩 + 찾기 + 고른 종족 한 줄 설명(gen). gen은 애드온 모델 `M.races`(mhome.js)로 받는다(코어가 종족 표를 직접 import하지 않게). 묶음 목록은 지금 MemHome의 RGROUP5에 적어 둠 — 진짜 연결 때 races.js 묶음으로.
+- 사용자: 모바일 최적화는 나중에 한 번에 몰아서. 지금부터 PC 기준(폰은 망가지지만 않게).
+- 12-21 위키 남은 구역 시안: 상황 `SceneArea5`(지금 장면 큰 카드: 요약·사실 3·인물별 지금 상태·나온 사람 / 지난 장면 세로 줄·최근순/오래된순 / 새 채팅·새 봇은 ⋯, 날짜 넣기는 편집), 시간선 `TimeArea5`(지금 이야기 속 시각 + 날짜 기둥 줄), 뒤에서 `BehindArea5`(숫자 판 3·인물 거르기·갈래 범례·흐림+엿보기, 복선/들켰어요/지우기는 편집), 열린 항목 `OpenArea5`(약속·복선·의문 세 카드 + 해결된 항목 접기). 공통 `AreaCover5`·`Stats5`. 모두 예시 자료(S5·T5·B5·O5) — 진짜 연결 때 모델 값으로.
+- 사용자(12-21): 폰 '확인'은 매번, 세밀한 모바일 '최적화'만 나중에 몰아서.
+
+### 12-21 위키 새 화면을 실제로(1단계: 인물 말고 다섯 구역)
+- 다리: 코어 `ctx.ui2.memoryWiki(host, model)` (app.js · memhome/index.jsx `mountMemoryWiki`, 같은 host면 값만 바꿈). 애드온 `memory/wikimodel.js`가 기록에서 model(값 + 동작 함수)을 만든다 — 옛 worldtab·scenes·ledger·plusui와 같은 저장(editFolder)·확인창·무시 목록. editrows.js에 `rowActions`(고치기·지우기·추가·되돌리기만 꺼냄)를 두고 editRows가 그걸 씀.
+- mdetail.js: 새 코어 + 구역이 인물이 아니면 새 화면. 옛 구역 탭에서 다른 구역을 누르면 redraw. 저장하면 화면 전체를 다시 그리므로 편집 상태(m.wikiEdit)·세계 칸(m.worldSec)·스크롤(m.wikiScroll)을 m에 둔다. '이 봇의 세부 설정'은 옛 DOM을 host 자식(slot="dk-botset")으로 붙여 Shadow DOM 안 <slot>으로 비춘다(옛 CSS 그대로).
+- React(MemHome.jsx): 구역 컴포넌트는 모델 모양 하나로 받음. 미리보기는 SAMPLE5(같은 모양, 가짜 동작). 동작 함수가 없으면(BardWiki) 단추 안 그림.
+- 미리보기 확인: 장소 추가·이름 고치기·생일 추가·열린 항목 추가·해결·날짜 넣기·시간선→상황 보기·여기서 새 채팅 창 — 모두 동작, 칸·편집 유지.
+- 옛 worldtab.js(renderWorld)는 옛 UI용으로 그대로 둠 → 새 UI만 남길 때 정리(값·동작이 wikimodel.js와 겹침).
+- 배포 때: 장기 기억 애드온 minCore를 이번 코어로 올려야 함(ctx.ui2.memoryWiki·bodyshape). 없으면 옛 위키로 그려짐(기능 감지).
+- 12-21 인물 구역(임시): 새 위키 틀(머리·구역 탭) 안에 원래 인물 위키(renderPeopleTab)를 slot="dk-people"로 그대로 비춤(옛 CSS·동작 그대로, data-dk-skin=2). 이제 위키 전체가 새 틀로 열림. 다음: 인물 탭을 기본→마음→관계→목표→기억→성인 순서로 새 화면(시안 5)으로 하나씩 바꾸기(personv2.js·infotab.js·lifecards.js 등의 값·동작을 wikimodel 쪽으로).
+
+- 12-21 기억 개요(홈 › 기억) 시안 3안: src/ui2/screens/memhub, sectionhome.js renderMemHub(__duskMemHubDraft 미리보기 전용). 사용자 기준 "처음 보는 사람이 보기 쉽게가 주 목적" → 앞으로 모든 화면에 같은 기준(무슨 화면인지·언제 쓰는지·숫자 뜻·어디서 시작). 승인 뒤 게이트 풀고 실제 연결.
+- 12-21 기억 개요 4안 실제 연결(sectionhome.js renderMemHub가 기본, 미리보기 ?old만 원래 drawMemory). e2e run-hubs.mjs 모바일 기억 개요 확인을 새 화면 기준으로 바꿈(여기서 못 돌림).
+- 12-21 인물 관계도·갈래 보기·코코아(따로 연 탭)·기억 카드: 머리를 ctx.ui2.memIntro(id,{sub})로(제목·이 채팅·이럴 때 열어요·처음이라면 이렇게 써요=tabs.js help, 접기는 localStorage dusk:intro-fold:id). 옛 코어면 pageHead 그대로. memthemecss.js 끝에 메인 홈 결 덮어쓰기(색 막대 없앰·흰 카드 24px·강조색 하나). 배포 때 memory·cards 애드온 minCore를 이 코어로 올릴지 확인(없어도 옛 머리로 돌아감).
+- 12-21 인물 위키 새 화면: mdetail이 env.wikiNative(people/person) 연결(ctx.ui2.wikiPeople 있을 때만) → wikiview가 고르기 줄 값, personv2 heroModel이 표지 값을 넘김. 탭 안은 원래 tabBody(+data-dk-skin=2 겉모양). 표지 단추는 원래 header 단추를 눌러 주는 방식(같은 창·같은 저장). 탭별로 완전히 새로 그리는 건 남은 일(시안 5 칸 모양).
+- 12-21 남은 기억 화면 4곳(봇별 기억·나에 대한 기억·인물 위키 설정·NSFW 설정) 머리를 ctx.ui2.memIntro(id,{label,sub,when,help,back})로, memthemecss 끝에 카드·창(.rb-dialog 둥글기 24px·제목) 덮어쓰기. '채팅 옮기기' → '채팅 이사' 전부 통일(아카 옛 글 제외).
+- 12-21 인물 위키 탭 안 시안 5 배치: personv2 native paint가 tabBody의 .rb-sub-sec마다 칸을 떼어 slot="wk-n" 상자로(data-dk-skin·rb-wk2 감싸서) 넘기고, mdetail이 kit 바로 아래 붙임. MemHome TabBody5가 L5(탭별 줄·묶음 제목, 칸 제목 조각으로 맞춤)대로 배치 + '이 탭에서' 목차(PC 오른쪽, 폰 단추). 칸 속 생김새는 원래 칸(시안 4 겉모양).
+
+## 12-21 관리 애드온 시안 (미리보기 전용)
+- src/ui2/screens/manage/ManageDraft.jsx·index.jsx: 관리 개요·캐릭터·모듈·플러그인 시안(예시 값, 단추는 알림만). 코어 화면에는 아직 안 붙음.
+- 미리보기: `node tools/home2-preview.mjs <폴더> "관리 시안" manage-home` → 위 줄에 화면별 (새)/원래 단추. tests/e2e/app.entry.js가 globalThis.__duskDrafts.manage로 연다.
+- 시안에선 화면 안 검색칸을 빼고 위 막대 검색을 그대로 쓴다. 폰 자세히는 ui-kit Drawer(아래 판).
+- 사용자 OK 뒤: 실제 값(characters.js·modules.js·plugins.js 동작)에 잇기, 모듈 병합은 모듈 호환 애드온 차례에.
+
+## 12-21 애드온 리뉴얼 일괄(사용자 "6번까지 싹", 애드온마다 승인 없이) — 1. 관리
+- 관리 개요: src/ui2/screens/manage/ManHub.jsx(실제 값: sectionhome readCounts·통합 검색·자주 하는 일). 시안 ManageDraft.jsx는 지움.
+- 캐릭터·모듈·플러그인: 화면 머리 = src/ui/screens/intro.js introOf(ctx,id)(ctx.ui2.memIntro, 탭마다 한 번 만들어 재사용). 몸통은 옛 DOM 그대로, 모양·움직임은 src/ui/screens/renewcss.js(RENEW_CSS, styles.js 맨 끝).
+- 플러그인 연동 설정 다시 짬(viewInterop: 세 걸음 안내·상태 뜻 글·허용 목록 설명), 옛 화면은 viewInteropOld. 새 버전 띠(.rb-plug-upd), 개요 '플러그인 업데이트 확인' → state.pluginCheckNext.
+- 캐릭터: 그림 없는 봇은 첫 글자 그라데이션(.rb-cface), 자세히 단추 묶음(고치기/새 버전 받기·제작자용/맨 아래 삭제).
+- '원래 UI' 스위치: globalThis.__duskOldUI + .rb-win[data-dk-old] → 새 코드·CSS가 닿지 않는다(미리보기 전용). app.js go()가 탭을 막 열면 .rb-main[data-r2-enter] 1.5초(목록 들어오기 움직임).
+- 미리보기: `node tools/renew-preview.mjs <폴더>`(위 막대: 새 UI/원래 UI + 화면 단추, 탭 목록은 tools/renew-tabs.json). 사진: /home/user/shotkit/rn.mjs.
+- 배포 때: 관리 애드온 minCore 올리기(새 코어 모듈 intro.js 사용).
+- 2. AI 제작: AI로 봇 만들기(aibot.js)·AI로 페르소나 만들기(personabuilder.js)에 새 머리(introOf, 사용법 세 줄)와 RENEW_CSS 카드 모양(왼쪽 색 막대 없앰, 고른 시작 방식 체크). 편집기 'AI로 제작' 탭은 이미 단계·사용 안내가 있어 그대로. 배포 때 AI 제작 애드온 minCore 올리기(intro.js).
+- 3. 채팅 테마: 채팅 테마 빌더(chattheme.js) 새 머리·'어느 리스용' 한 줄·테마 없을 때 세 갈래 카드(빌더로 쉽게/스튜디오/받은 테마 넣기)·테마 카드 모양. 빌더·스튜디오 작업 화면은 그대로. 배포 때 채팅 테마 애드온 minCore 올리기.
+- 4. 쉬운 로어북: addons/easylore/index.js가 새 코어면 c.ui2.memIntro 머리(책 위 숫자 뜻 포함)를 위에 두고 책장은 .rb-el-body 안에. 책·책장 그림은 그대로, 바깥 칸만 RENEW_CSS. 관리 개요 칸에 아이콘·설명 추가.
+- 5. 작은 화면들: SDK addPage(src/data/addonsdk.js) 머리를 새 코어면 memIntro(홈으로 뒤로)로 → 인물 속마음 보기·모듈 호환 등 애드온 화면 모두. ProtLink+(protlink.js) 새 머리 + '사용' 줄(toggleRow), 더스크 스텔스(stealth.js) 새 머리. 카드 모양은 RENEW_CSS. WHEN에 easylore·modcompat·innerthought·stealth.
+- 미리보기 tests/e2e/app.entry.js: opts.protlinkKeepDb(ProtLink+ 켜도 예시 DB 유지).
+- 6. 위젯 홈(src/widgethome): 새 디자인 'Dusk 홈'(data-surface="home", home-style.js HOME_CSS) — 평평한 바탕·둥근 카드 24px·차례로 들어오기·손 닿으면 뜸, 색은 리스 테마 그대로. 새 사용자 기본(core.cjs DEFAULTS surface 'home', 이미 고른 사람은 그대로, '디자인 되돌리기'도 home). 모든 디자인 공통 '처음이라면' 띠(.wh-intro: 배치 편집·홈 꾸미기·위젯 보관함, × 누르면 localStorage dusk:wh-intro-done). 미리보기 `node tools/wh-preview.mjs <폴더>`. 배포 때 위젯 애드온 다시 빌드(코어 모듈 widgethome 바뀜).
+- 둘러보기: `node tools/walk-preview.mjs <폴더> <리뉴얼 전 커밋 작업 폴더>`(옛 폴더는 `git worktree add --detach <폴더> b32e607c` + node_modules 링크, app.entry에 protlinkKeepDb 한 줄). 단계 목록 tools/walk-steps.json(42단계). 아티팩트 'Dusk 리뉴얼 둘러보기'.

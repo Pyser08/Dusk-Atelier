@@ -1,0 +1,6 @@
+// 12-21 위젯 홈 미리보기 전용: 리스 테마가 밝을 때를 흉내 내는 색(미리보기의 가짜 리스는 어두운 기본 테마만 준다).
+//   사용자가 고른 시안 D '옆 패널'은 src/widgethome/home-style.js의 'home' 디자인으로 옮겼다. 색은 리스 테마를 따른다.
+const LIGHT = { bg: "#f3f3f5", surface: "#ffffff", soft: "#f4f4f6", button: "#f1f1f4", line: "#e6e6eb", ink: "#18181b", muted: "#71717a", accent: "#e5552e" };
+const S = ".page.pv-light";
+export const DRAFT_CSS = `${S},${S} *{${Object.entries(LIGHT).map(([k, x]) => `--${k}:${x}!important`).join(";")}}${S}{color:var(--ink);color-scheme:light}
+${S} .clock-face{background:var(--soft);border-color:var(--line);box-shadow:inset 0 0 0 5px var(--surface),inset 0 0 0 6px var(--line)}${S} .clock-face,${S} .clock-face *{color:var(--ink)}${S} .hour-hand,${S} .clock-face .hour-hand{background:var(--ink)}${S} .clock-face .minute-hand{background:var(--accent)}${S} .clock-pin{background:var(--accent);box-shadow:0 0 0 2px var(--surface)}${S} .music-disc{background:#fdebe5;color:var(--accent)}${S} .music-controls .music-play{background:var(--accent)}${S} .primary{background:var(--accent);border-color:var(--accent);color:#fff}${S} .photo-select{background:#ffffffd9;color:var(--ink);border-color:var(--line)}${S} .layout-grid .card.photo-card{border-color:var(--line)!important}`;

@@ -5,6 +5,6 @@ export async function settleTarget(wiki, store) {
   const ids = () => { const s = wiki.snapshot()?.scope; return s?.characterId && s?.chatKey ? [String(s.characterId), String(s.chatKey)] : null; };
   const at = ids(); if (!at) return null;
   const [chaId, ck] = at, same = () => { const n = ids(); return !!n && n[0] === chaId && n[1] === ck; };
-  const folder = await store.getFolder(chaId, ck);
+  const folder = await (store.peekFolder ?? store.getFolder)(chaId, ck);   // 12-21 가볍게: 동기화(월경 주기·호감도)는 읽기만 한다 → 통째 복사 없이 읽기 전용으로(고치지 말 것)
   return folder && same() ? { chaId, ck, folder, same } : null;
 }

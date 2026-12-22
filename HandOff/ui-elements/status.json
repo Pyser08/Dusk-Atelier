@@ -1,0 +1,347 @@
+{
+ "memory/memory/설정|고르기|분석|분석 모델": {
+  "to": "settings2:model.mode"
+ },
+ "memory/memory/설정|고르기|분석|검열되면 다시 보낼 모델": {
+  "to": "settings2:censorFallback"
+ },
+ "memory/memory/설정|스위치|분석|인물 여러 명 한 번에 묻기 (호출·토큰 절약)": {
+  "to": "settings2:groupPeople"
+ },
+ "memory/memory/설정|숫자 칸|분석|보조 모델 제한시간(초)": {
+  "to": "settings2:modelTimeoutSec"
+ },
+ "memory/memory/설정|고르기|분석|자동 기록 시점": {
+  "to": "settings2:confirm"
+ },
+ "memory/memory/설정|숫자 칸|분석|기록 시작 턴(1=첫 응답부터)": {
+  "to": "settings2:startTurn"
+ },
+ "memory/memory/설정|숫자 칸|분석|N턴마다 분석": {
+  "to": "settings2:everyN"
+ },
+ "memory/memory/설정|숫자 칸|분석|짧은 응답 기준(글자)": {
+  "to": "settings2:minChars"
+ },
+ "memory/memory/설정|숫자 칸|분석|인물당 기록 상한": {
+  "to": "settings2:personCap"
+ },
+ "memory/memory/설정|스위치|분석|로어북에 있는 인물만 새로 기록": {
+  "to": "settings2:loreOnly"
+ },
+ "memory/memory/설정|스위치|분석|가벼운 모델 모드": {
+  "to": "settings2:light"
+ },
+ "memory/memory/설정|스위치|분석|단계별 분석 (안정적, 호출은 늘어요)": {
+  "to": "settings2:staged"
+ },
+ "memory/memory/설정|스위치|분석|서버에서 지난 대화 분석 (Dusk Cellar)": {
+  "to": "settings2:serverAnalysis"
+ },
+ "memory/memory/설정|고르기|분석|서버 분석에 쓸 모델": {
+  "to": "settings2:serverModel"
+ },
+ "memory/memory/설정|스위치|분석|전체 자동 기록": {
+  "to": "settings2:autoRecord"
+ },
+ "memory/memory/설정|숫자 칸|기억 넣기|기억 넣기 시작 턴": {
+  "to": "settings2:inject.fromTurn"
+ },
+ "memory/memory/설정|숫자 칸|기억 넣기|이야기 요약 토큰": {
+  "to": "settings2:inject.eventTokens"
+ },
+ "memory/memory/설정|숫자 칸|기억 넣기|최근 메시지 겹침 제외(개)": {
+  "to": "settings2:inject.recentSkip"
+ },
+ "memory/memory/설정|고르기|기억 넣기|응답 언어": {
+  "to": "settings2:inject.lang"
+ },
+ "memory/memory/설정|고르기|기억 넣기|삽입 위치": {
+  "to": "settings2:inject.position"
+ },
+ "memory/memory/설정|고르기|기억 넣기|인물 위키·디렉터 노트 위치": {
+  "to": "settings2:inject.wikiPosition"
+ },
+ "memory/memory/설정|고르기|기억 넣기|인물 위키·디렉터 노트 역할": {
+  "to": "settings2:inject.wikiRole"
+ },
+ "memory/memory/설정|고르기|기억 저장소|저장소": {
+  "to": "settings2:backend"
+ },
+ "memory/memory/설정|버튼|임베딩(의미 검색)|임베딩 설정": {
+  "to": "settings2:tool.embed"
+ },
+ "memory/memory/설정|버튼|HypaPlus에서 가져오기|HypaPlus 가져오기": {
+  "to": "settings2:tool.hypa"
+ },
+ "base/home|제목|최근 기록|시로코": {
+  "to": "home2:머리 제목"
+ },
+ "base/home|버튼||장기 기억 — 사용 중 마지막 요청 {시각}· 기억 3건을 넣었어요 캐싱만 쓰려면 이 스위치만 꺼 주세요. 장기기억 애드온을 지우면 캐싱도 꺼져": {
+  "to": "home2:장기 기억 상태 카드"
+ },
+ "base/home|스위치||장기 기억 (모든 채팅)": {
+  "to": "home2:모든 채팅 스위치"
+ },
+ "base/home|제목||최근 기록": {
+  "to": "home2:최근 기록"
+ },
+ "base/home|버튼|최근 기록|가져오기": {
+  "to": "home2:바로가기"
+ },
+ "base/home|버튼|최근 기록|기억": {
+  "to": "home2:바로가기"
+ },
+ "base/home|버튼|최근 기록|관리": {
+  "to": "home2:바로가기"
+ },
+ "base/home|버튼|최근 기록|작업실": {
+  "to": "home2:바로가기"
+ },
+ "base/home|버튼|최근 기록|버그 신고 · 기능 건의 — 문제나 바라는 기능을 바로 알려 주세요 · 보낼 내용은 먼저 보여 드려요": {
+  "to": "home2:바로가기(넓게)"
+ },
+ "base/home|제목||이어서 하기": {
+  "to": "home2:이어서 하기"
+ },
+ "base/home|버튼|이어서 하기|지난 대화 분석": {
+  "to": "home2:이어서 하기"
+ },
+ "base/home|버튼|이어서 하기|봇·모듈 가져오기": {
+  "to": "home2:이어서 하기"
+ },
+ "base/home|버튼|이어서 하기|AI 연결·캐시 설정": {
+  "to": "home2:이어서 하기"
+ },
+ "base/home|버튼|최근 기록|처음 둘러보기": {
+  "to": "home2:발"
+ },
+ "base/home|버튼|최근 기록|v1.7.0-dev · 새로 바뀐 점": {
+  "to": "home2:발"
+ },
+ "base/home|버튼||플로팅 버튼 설정 — 채팅 위 동그란 관계도 버튼 · 켜기·크기·불투명도 켜짐 ›": {
+  "to": "home2:quick"
+ },
+ "base/home|스위치||공정한 전개": {
+  "to": "home2:quick"
+ },
+ "base/home|버튼||유저 편향 없애기 — 캐릭터가 나만 편들지 않게 해요. 꺼짐": {
+  "to": "home2:quick"
+ },
+ "base/home|스위치||주사위 결과 표시": {
+  "to": "home2:quick"
+ },
+ "base/home|스위치||모델 호출 표시": {
+  "to": "home2:quick"
+ },
+ "base/home|스위치||이야기 시간 자동 삽입": {
+  "to": "home2:quick"
+ },
+ "base/home|스위치||캐릭터 상태창": {
+  "to": "home2:quick"
+ },
+ "base/home|스위치||장면 상태창": {
+  "to": "home2:quick"
+ },
+ "base/home|제목|최근 기록|캐시·PDF": {
+  "to": "home2:cache"
+ },
+ "base/home|스위치||캐싱 켜기": {
+  "to": "home2:cache"
+ },
+ "base/home|접이식||하나씩 정하기 (문제 확인용)": {
+  "to": "home2:cache"
+ },
+ "base/home|스위치|하나씩 정하기 (문제 확인용)|Gemini 캐시 맞춤": {
+  "to": "home2:cache"
+ },
+ "base/home|스위치|하나씩 정하기 (문제 확인용)|자동 맞춤": {
+  "to": "home2:cache"
+ },
+ "base/home|스위치|하나씩 정하기 (문제 확인용)|Gemini 4 캐시 이어붙이기": {
+  "to": "home2:cache"
+ },
+ "base/home|스위치|하나씩 정하기 (문제 확인용)|학습식 유동 지침": {
+  "to": "home2:cache"
+ },
+ "base/home|스위치|하나씩 정하기 (문제 확인용)|Gemini 4: 내 말 뒤 바뀌는 글 앞으로": {
+  "to": "home2:cache"
+ },
+ "base/home|스위치||응답 아래 캐시·비용 상자": {
+  "to": "home2:cache"
+ },
+ "base/home|버튼||미리 보기": {
+  "to": "home2:cache"
+ },
+ "base/home|스위치||캐시 적중 이펙트": {
+  "to": "home2:cache"
+ },
+ "base/home|스위치||Gemini 3 PDF 모드": {
+  "to": "home2:cache"
+ },
+ "base/home|스위치||장기기억 PDF (보조 모델)": {
+  "to": "home2:cache"
+ },
+ "memory/memory/설정|스위치|비용·속도|자른 자리에 줄거리 남기기": {
+  "to": "settings2:cache.trimStory"
+ },
+ "memory/memory/설정|숫자 칸|비용·속도|인물 기억": {
+  "to": "settings2:cache.targetTokens"
+ },
+ "memory/memory/설정|숫자 칸|비용·속도|전체 상한": {
+  "to": "settings2:cache.capTokens"
+ },
+ "memory/memory/설정|스위치|기록|옛 대화 자르기": {
+  "to": "settings2:cache.trimOld"
+ },
+ "memory/memory/설정|스위치|목표·전개|세계 탭 (장소·물건·세력·목표·소문)": {
+  "to": "settings2:dev.world"
+ },
+ "memory/memory/설정|스위치|목표·전개|사건의 여파": {
+  "to": "settings2:dev.ripple"
+ },
+ "memory/memory/설정|스위치|목표·전개|인물의 하루": {
+  "to": "settings2:dev.routine"
+ },
+ "memory/memory/설정|스위치|목표·전개|좌절과 전환점": {
+  "to": "settings2:dev.arc"
+ },
+ "memory/memory/설정|스위치|목표·전개|화면 밖 계획": {
+  "to": "settings2:dev.offscreen"
+ },
+ "memory/memory/설정|스위치|목표·전개|뒷이야기를 복선으로 넣기": {
+  "to": "settings2:dev.behindHint"
+ },
+ "memory/memory/설정|스위치|목표·전개|목표 주사위": {
+  "to": "settings2:dev.dice"
+ },
+ "memory/memory/설정|스위치|기억할 것|사람다운 기억": {
+  "to": "settings2:dev.human"
+ },
+ "memory/memory/설정|스위치|관계·감정|감정이 시간이 지나면 식어요": {
+  "to": "settings2:dev.cool"
+ },
+ "memory/memory/설정|스위치|기억할 것|거짓말·오해 추적": {
+  "to": "settings2:dev.beliefs"
+ },
+ "memory/memory/설정|스위치|기억할 것|사람다움 더하기": {
+  "to": "settings2:dev.human2"
+ },
+ "memory/memory/설정|스위치|기억할 것|상태이상": {
+  "to": "settings2:dev.status"
+ },
+ "memory/memory/설정|스위치|기억할 것|옷차림·액세서리": {
+  "to": "settings2:dev.outfit"
+ },
+ "memory/memory/설정|스위치|기억할 것|종족": {
+  "to": "settings2:dev.race"
+ },
+ "memory/memory/설정|스위치|관계·감정|연애·모순 쓰기": {
+  "to": "settings2:dev.contra"
+ },
+ "memory/memory/설정|고르기|관계·감정|속도": {
+  "to": "settings2:dev.contra.pace"
+ },
+ "memory/memory/설정|스위치|관계·감정|성인 장면에도 적용": {
+  "to": "settings2:dev.contra.adult"
+ },
+ "memory/memory/설정|스위치|기억할 것|나 위키 문서 자동 만들기": {
+  "to": "settings2:mem.meDoc"
+ },
+ "memory/memory/설정|스위치|기억할 것|바꾼 페르소나를 로어북에": {
+  "to": "settings2:mem.personaLore"
+ },
+ "memory/memory/설정|스위치|기록|분기한 채팅에 기억 이어받기": {
+  "to": "settings2:mem.forkInherit"
+ },
+ "memory/memory/설정|스위치|보이는 것|캐릭터 상태창 (본문 이름 링크)": {
+  "to": "settings2:mem.nameLinks"
+ },
+ "memory/memory/설정|스위치|보이는 것|장면 상태창 (응답 아래)": {
+  "to": "settings2:mem.scenePanel"
+ },
+ "memory/memory/설정|스위치|기록|지난 대화 분석에 함께 기록": {
+  "to": "settings2:mem.backfillExtras"
+ },
+ "memory/memory/설정|스위치|기록|기록은 한국어로": {
+  "to": "settings2:mem.recordKo"
+ },
+ "memory/memory/설정|고르기|기록|묶음 크기": {
+  "to": "settings2:mem.backfillBatch"
+ },
+ "memory/memory/설정|고르기|기록|동시 처리": {
+  "to": "settings2:mem.backfillParallel"
+ },
+ "memory/memory/설정|고르기|기록|인물 프로필 묶음": {
+  "to": "settings2:mem.profileBatch"
+ },
+ "memory/memory/설정|고르기|목표·전개|이야기 뒤에서 (뒷이야기)": {
+  "to": "settings2:dev.behind"
+ },
+ "memory/memory/설정|고르기|목표·전개|목표대로 행동하기": {
+  "to": "settings2:dev.goalAct"
+ },
+ "memory/memory/설정|고르기|목표·전개|우연한 일": {
+  "to": "settings2:dev.chance"
+ },
+ "memory/memory/설정|고르기|목표·전개|이번 판의 결": {
+  "to": "settings2:dev.grain"
+ },
+ "memory/memory/설정|고르기|목표·전개|주사위 난이도": {
+  "to": "settings2:dev.diceLevel"
+ },
+ "memory/memory/설정|고르기|목표·전개|이야기 모순 풀기": {
+  "to": "settings2:dev.conflict"
+ },
+ "memory/memory/설정|스위치|목표·전개|묘사 지침": {
+  "to": "settings2:dev.guides"
+ },
+ "memory/memory/설정|스위치|목표·전개|버릇 교정": {
+  "to": "settings2:dev.quirks"
+ },
+ "memory/memory/설정|스위치|기억할 것|섞인 마음": {
+  "to": "settings2:dev.heart"
+ },
+ "memory/memory/설정|고르기|관계·감정|‘하필 그때’ 세계 방해": {
+  "to": "settings2:dev.contra.interrupt"
+ },
+ "memory/memory/설정|스위치|세부 장치 N개|마음 온도차·착각": {
+  "to": "settings2:dev.contra.dev.guess"
+ },
+ "memory/memory/설정|스위치|세부 장치 N개|몸의 신호": {
+  "to": "settings2:dev.contra.dev.tell"
+ },
+ "memory/memory/설정|스위치|세부 장치 N개|하지 못한 말·다음 날 어색함": {
+  "to": "settings2:dev.contra.dev.unsaid"
+ },
+ "memory/memory/설정|스위치|세부 장치 N개|처음들·속도": {
+  "to": "settings2:dev.contra.dev.firsts"
+ },
+ "memory/memory/설정|스위치|세부 장치 N개|사소한 기억·우리끼리": {
+  "to": "settings2:dev.contra.dev.noted"
+ },
+ "memory/memory/설정|스위치|세부 장치 N개|주변의 눈": {
+  "to": "settings2:dev.contra.dev.eyes"
+ },
+ "memory/memory/설정|스위치|세부 장치 N개|세계의 방해·장면의 긴장": {
+  "to": "settings2:dev.contra.dev.world"
+ },
+ "memory/memory/설정|스위치|관계·감정|이성애": {
+  "to": "settings2:dev.romance.hetero"
+ },
+ "memory/memory/설정|스위치|관계·감정|GL (여-여)": {
+  "to": "settings2:dev.romance.gl"
+ },
+ "memory/memory/설정|스위치|관계·감정|BL (남-남)": {
+  "to": "settings2:dev.romance.bl"
+ },
+ "memory/memory/설정|스위치|대화에 넣기|기억을 대화에 넣기": {
+  "to": "settings2:mem.inject.on"
+ },
+ "memory/memory/설정|스위치|대화에 넣기|장부 넣기 (열린 항목·관계 변화·지식 경계)": {
+  "to": "settings2:mem.inject.plus"
+ },
+ "memory/memory/설정|스위치|대화에 넣기|인물 관점·내면·기대 불일치 넣기 (토큰이 늘 수 있어요)": {
+  "to": "settings2:mem.inject.stage3"
+ }
+}

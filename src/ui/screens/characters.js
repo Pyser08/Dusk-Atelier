@@ -15,7 +15,10 @@ import { addProjects, findProject } from './dev.js';
 import { isDev, openPatchMaker } from './devtools.js';
 import { applyPatchFile, exportMyChanges } from './patchui.js';
 import { createBotAndEdit } from './newbot.js';
+import { introOf } from './intro.js';
 
+var r2 = (ctx) => !globalThis.__duskOldUI && !!ctx.ui2;   // 12-21 새 UI(옛 코어·미리보기 '원래'면 옛 모양)
+var hueOf = (s) => { let x = 7; for (const ch of String(s ?? "")) x = (x * 131 + ch.codePointAt(0) * 17) % 997; return (x * 137) % 360; };
 var COARSE = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 // 카드 크기: 채팅 기록을 뺀 캐릭터 데이터의 크기 (에셋 파일 자체는 포함하지 않음)
 function cardSize(c) {
@@ -153,7 +156,9 @@ async function drawCharacters(ctx) {
   ctx.setNavCount("characters", st.chars.length);
   if (!st.charSel || !st.chars.some((c) => c.chaId === st.charSel)) st.charSel = list[0]?.chaId ?? null;
   // 2.2.0(4번 B): 기본은 카드 갤러리(게이지로 카드 크기), 옆 버튼으로 목록 보기. 줄 DOM은 같고 모양만 CSS로 바꾼다(끌기·폴더·여러 개 고르기 그대로).
-  const gallery = (ctx.prefs.ui?.charView ?? "grid") !== "list";
+  // 12-21(사용자): 폰은 목록형이 기본. 폰·PC 보기는 따로 기억한다(폰: charViewM)
+  const vKey = ctx.isMobile() ? "charViewM" : "charView";
+  const gallery = (ctx.prefs.ui?.[vKey] ?? (ctx.isMobile() ? "list" : "grid")) !== "list";
   const cardPx = Math.min(260, Math.max(110, Number(ctx.prefs.ui?.charCard) || 160));
   const box = h("div", { class: ["rb-list rb-scroll", gallery && "rb-chargal"], role: "listbox", "aria-label": "캐릭터 목록", style: `padding-top:12px;--cg:${cardPx}px` });
   const lazy = ctx.assets.lazy(box);
@@ -170,7 +175,10 @@ async function drawCharacters(ctx) {
     return b;
   };
   const rowOf = (c) => {
-    const img = c.image ? h("img", { alt: "", dataset: { path: c.image, ext: "png" }, style: "width:40px;height:40px;border-radius:12px;object-fit:cover;background:var(--rb-surf2);flex-shrink:0" }) : h("span", { style: "width:40px;height:40px;border-radius:12px;background:var(--rb-surf2);display:flex;align-items:center;justify-content:center;color:var(--rb-mute);flex-shrink:0" }, icon("character", 18));
+    const img = c.image ? h("img", { alt: "", dataset: { path: c.image, ext: "png" }, style: "width:40px;height:40px;border-radius:12px;object-fit:cover;background:var(--rb-surf2);flex-shrink:0" })
+      // 12-21 새 UI: 그림 없는 봇은 이름 첫 글자 + 이름에서 고른 색 그라데이션(옛 UI는 사람 아이콘)
+      : r2(ctx) ? h("span", { class: "rb-cface", style: `--h:${hueOf(c.name)};width:40px;height:40px;border-radius:12px;flex-shrink:0`, "aria-hidden": "true" }, (c.name || "?").trim().slice(0, 1))
+      : h("span", { style: "width:40px;height:40px;border-radius:12px;background:var(--rb-surf2);display:flex;align-items:center;justify-content:center;color:var(--rb-mute);flex-shrink:0" }, icon("character", 18));
     const grip = filtering ? null : h("span", { class: "grip", title: "끌어서 순서 바꾸기·폴더에 넣기 · Ctrl/⌘·Shift+클릭으로 여러 개", "aria-hidden": "true" }, icon("grip", 14));
     const mcb = filtering ? null : h("span", { class: "rb-mcb", role: "checkbox", "aria-checked": "false", "aria-label": `${c.name} 고르기` });
     const row2 = h(
@@ -332,13 +340,13 @@ async function drawCharacters(ctx) {
   sizeIn?.addEventListener("input", () => box.style.setProperty("--cg", `${sizeIn.value}px`));
   sizeIn?.addEventListener("change", () => ctx.prefs.saveUi({ charCard: Number(sizeIn.value) }).catch(() => {}));
   const viewBtn = iconBtn(gallery ? "list" : "grid", gallery ? "목록으로 보기" : "카드로 보기", { id: "rb-char-view", onClick: () => {
-    ctx.prefs.saveUi({ charView: gallery ? "list" : "grid" }).catch(() => {});
-    if (ctx.prefs.ui) ctx.prefs.ui.charView = gallery ? "list" : "grid";
+    ctx.prefs.saveUi({ [vKey]: gallery ? "list" : "grid" }).catch(() => {});
+    if (ctx.prefs.ui) ctx.prefs.ui[vKey] = gallery ? "list" : "grid";
     renderCharacters(ctx);
   } });
   const viewBox = h("div", { class: "rb-charview" }, sizeIn, viewBtn);
   const makeRow = ctx.isMobile() ? h("div", { class: "rb-chips", style: "flex-wrap:nowrap;overflow:visible" }, aiBot, newBot, h("div", { class: "rb-spacer" }), toolMore) : null;
-  replace(ctx.main, h(
+  replace(ctx.main, introOf(ctx, "characters"), h(
     "div",
     { class: "rb-chips" },
     trayBtn("정렬", { icon: "preset", value: sortShort(sort), title: sortLabel(sort), open: !!st.charTray, active: !!sort, onClick: openTray }),
@@ -517,16 +525,18 @@ function detail2(ctx, c) {
       } }, "전체 보기")
     ), timeline),
     h("div", { style: "flex:1" }),
+    r2(ctx) ? h("span", { class: "rb-actlbl" }, "고치기") : null,
     h(
       "div",
-      { style: "display:flex;gap:8px;flex-wrap:wrap" },
+      { class: "rb-actrow", style: "display:flex;gap:8px;flex-wrap:wrap" },
       btn("편집", { kind: "primary", size: "lg", icon: "edit", onClick: () => openCharEditor(ctx, c.i, c.chaId).catch((e) => ctx.toast(e?.message ?? String(e), { error: true })) }),
       btn("에셋", { size: "lg", icon: "image", onClick: () => openCharAssets(ctx, c.i, c.chaId).catch((e) => ctx.toast(e?.message ?? String(e), { error: true })) }),
-      btn("삭제", { kind: "danger", size: "lg", icon: "trash", onClick: () => removeCharacter(ctx, c) })
+      r2(ctx) ? null : btn("삭제", { kind: "danger", size: "lg", icon: "trash", onClick: () => removeCharacter(ctx, c) })
     ),
+    r2(ctx) ? h("span", { class: "rb-actlbl" }, "새 버전 받기 · 제작자용") : null,
     h(
       "div",
-      { style: "display:flex;gap:8px;flex-wrap:wrap" },
+      { class: "rb-actrow", style: "display:flex;gap:8px;flex-wrap:wrap" },
       btn("업데이트 가져오기", { size: "lg", icon: "upload", onClick: () => ctx.legacy.open() }),
       isDev(ctx) ? btn(findProject(ctx, "character", c.chaId) ? "개발 탭에서 보기" : "개발 목록에 넣기", { size: "lg", icon: "code", onClick: async () => {
         await addProjects(ctx, [{ kind: "character", id: c.chaId }]);
@@ -547,7 +557,9 @@ function detail2(ctx, c) {
         st.charsDirty = true;
         renderCharacters(ctx);
       }) })
-    )
+    ),
+    // 12-21 새 UI: 지우기는 맨 아래 따로(실수로 누르지 않게)
+    r2(ctx) ? h("div", { class: "rb-actdanger" }, btn("이 봇 삭제", { kind: "danger", size: "lg", icon: "trash", onClick: () => removeCharacter(ctx, c) })) : null
   );
   (async () => {
     const list = (await createStore(ctx.api).listBackups()).filter((b) => b.target === c.chaId).slice(0, 3);

@@ -17,6 +17,14 @@ export async function renderMemory(ctx) {
   ensureMemAddonCss(ctx);   // 장기기억 창들: 긴 창이 낮은 화면에서 잘리지 않게(창 안 스크롤)
   const m = mem(ctx);
   if (!ctx.memory) return replace(ctx.main, h("div", { class: "rb-empty" }, "기억 기능이 아직 준비되지 않았어요. 플러그인을 다시 불러와 주세요."));
+  // 찾기(crail.js)에서 기억 탭 안쪽 화면을 골랐을 때(2.5.0): m.jump 하나를 받아 알맞은 페이지로 바꾼다
+  if (m.jump) {
+    const j = m.jump; m.jump = null;
+    if (j === "pot") { m.page = "pot"; m.potTab = "settings"; }
+    else if (j === "me") m.page = "me";
+    else if (j === "settings" || j === "story" || j === "tools") { m.page = "home"; m.homeSub = j; }
+    else if (["people", "world", "scenes", "timeline"].includes(j)) { m.page = "home"; m.detailJump = j; }
+  }
   const page = PAGES[m.page] ? m.page : "home";
   const host = h("div", { class: "rb-mem2 rb-scroll", "data-page": page });
   replace(ctx.main, host);

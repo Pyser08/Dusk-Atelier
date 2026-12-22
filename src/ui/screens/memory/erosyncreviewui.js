@@ -16,9 +16,9 @@ export function erosyncReviewCard(ctx) {
   const card = h("section", { class: "rb-card rb-mem-sec", id: "rb-erosync-review", style: "display:grid;gap:12px" }, h("h3", null, "성격 변화 검토"), sub, list);
   const empty = (t) => replace(list, h("p", { class: "rb-muted", id: "rb-erosync-review-empty", style: "margin:0" }, t));
   async function load() {
-    if (!live) { empty("Erosync를 켜면 여기서 검토할 수 있어요."); return; }
+    if (!live) { empty("성인 기능을 켜면 여기서 검토할 수 있어요."); return; }
     const r = await er.review("list");
-    if (!r.ok) { empty(r.reason === "off" ? "Erosync를 켜면 여기서 검토할 수 있어요." : (r.reason || "후보를 읽지 못했어요")); return; }
+    if (!r.ok) { empty(r.reason === "off" ? "성인 기능을 켜면 여기서 검토할 수 있어요." : (r.reason || "후보를 읽지 못했어요")); return; }
     if (!r.items.length) { empty("검토를 기다리는 변화가 없어요."); return; }
     replace(list, ...r.items.map((it) => {
       const act = async (op) => { const x = await er.review(op, it.id); if (!x.ok) { ctx.toast(x.reason || "처리하지 못했어요", { error: true }); return; } ctx.toast(op === "apply" ? "반영했어요" : "무시했어요"); load(); };

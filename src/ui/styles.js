@@ -3,6 +3,9 @@ import { SIZE_CSS } from './screens/sizemeter/css.js';
 import { PROVIDER_CSS } from './screens/provider/css.js';
 import { GLASS_CSS } from './glasscss.js';
 import { NAV_CSS } from './navcss.js';
+import { CHROME_CSS } from './chromecss.js';
+import { CRAIL_CSS } from './crailcss.js';
+import { MORPH_CSS } from '../../ui-kit/busymorph.js';
 import { HOMEGRID_CSS } from './screens/homegridcss.js';
 import { MEMHUB_CSS } from './screens/memhubcss.js';
 import { WORKHUB_CSS } from './screens/workhubcss.js';
@@ -10,6 +13,7 @@ import { MANAGEHUB_CSS } from './screens/managehubcss.js';
 import { GLANCE_CSS } from './screens/provider/glance.js';
 import { AIBOT_CSS } from './screens/aibot.js';
 import { MEMTHEME_CSS } from './screens/memthemecss.js';
+import { RENEW_CSS } from './screens/renewcss.js';
 export var FONT_LINK = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap";
 export var CSS2 = `:root,.rb-root{--rb-ease:cubic-bezier(.22,1.12,.36,1);--rb-ease-out:cubic-bezier(.2,.8,.2,1);--rb-ease-in:cubic-bezier(.4,0,.7,.2)}
 
@@ -171,6 +175,8 @@ html,body{margin:0;height:100%;background:transparent}
 .rb-accpicks{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
 .rb-accpick{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;padding:4px 2px;height:auto;min-height:44px;cursor:pointer;font-size:12px;color:var(--rb-sub);font-family:inherit;min-width:48px}
 .rb-accpick i{width:40px;height:40px;flex:none;border-radius:50%;display:block}
+.rb-points{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:10px 4px}
+.rb-points .rb-accpick{min-width:0}
 .rb-accpick[aria-pressed=true]{color:var(--rb-text);font-weight:700}
 .rb-accpick[aria-pressed=true] i{outline:3px solid var(--rb-text);outline-offset:2px}
 .rb-lfield{display:flex;flex-direction:column;gap:6px}.rb-lfield>b{font-size:14px}.rb-lfield>small{font-size:12.5px;color:var(--rb-sub);line-height:1.5;word-break:keep-all}
@@ -380,7 +386,7 @@ button.rb-srow{width:100%;background:none;border-top:0;border-left:0;border-righ
 .rb-tour-card .dots i.on{background:var(--rb-acc-text);width:20px}
 .rb-tour-card .acts{display:flex;gap:8px;width:100%;justify-content:space-between;align-items:center}
 .rb-tour-card .acts .r{display:flex;gap:8px}
-.rb-tour-hl{position:relative;z-index:60;outline:3px solid var(--rb-acc-text);outline-offset:3px;border-radius:var(--rb-r3);animation:rb-tour-pulse 1.4s ease-in-out infinite}
+.rb-tour-ring{position:absolute;z-index:79;pointer-events:none;border-radius:var(--rb-r3);outline:3px solid var(--rb-acc-text);outline-offset:0;animation:rb-tour-pulse 1.4s ease-in-out infinite;transition:left .22s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1)),top .22s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1)),width .22s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1)),height .22s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1))}.rb-tour-ring[hidden]{display:none}
 @keyframes rb-tour-pulse{0%,100%{box-shadow:0 0 0 0 var(--rb-acc-soft)}50%{box-shadow:0 0 0 10px var(--rb-acc-soft)}}
 .rb-tour{align-items:center;text-align:center;gap:10px}.rb-tour .ico{width:68px;height:68px;border-radius:22px;background:var(--rb-acc-soft);color:var(--rb-acc-text);display:flex;align-items:center;justify-content:center}.rb-tour h2{margin:6px 0 0;font-size:19px}.rb-tour p{margin:0;font-size:14px;line-height:1.7;word-break:keep-all;color:var(--rb-mute)}.rb-tour .dots{display:flex;gap:6px;margin:6px 0}.rb-tour .dots i{width:7px;height:7px;border-radius:4px;background:var(--rb-line3);transition:width .18s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1))}.rb-tour .dots i.on{background:var(--rb-acc-text);width:20px}.rb-tour .acts{display:flex;gap:8px;width:100%;justify-content:space-between;align-items:center}.rb-tour .acts .r{display:flex;gap:8px}.rb-tip{position:fixed;z-index:99999;max-width:260px;padding:7px 11px;border-radius:10px;background:var(--rb-text);color:var(--rb-win);font-size:12.5px;line-height:1.5;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.25);word-break:keep-all}.rb-empty-card .acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}
 .rb-section{padding:20px 22px;display:flex;flex-direction:column;gap:20px}
@@ -424,7 +430,7 @@ button.rb-srow{width:100%;background:none;border-top:0;border-left:0;border-righ
 .rb-modal{position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--rb-backdrop);animation:rb-fade .2s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1))}
 .rb-dialog{width:100%;max-width:440px;border-radius:var(--rb-r4);background:var(--rb-win);border:var(--rb-bw,1px) solid var(--rb-line3);box-shadow:var(--rb-shadow);padding:24px;display:flex;flex-direction:column;gap:14px;animation:rb-in .26s var(--rb-ease,cubic-bezier(.22,1.12,.36,1))}
 .rb-dialog .btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-.rb-dialog>*{flex-shrink:0}.rb-modal>.rb-dialog{max-height:100%;overflow-y:auto;overscroll-behavior:contain}   /* 신고 #108: 창이 낮아지면 입력칸이 0으로 줄지 않고 창이 스크롤 */
+.rb-dialog>*{flex-shrink:0}.rb-modal>.rb-dialog,.rb-modal>.rb-card-dialog,.rb-modal>.rb-seed-dlg{max-height:100%!important;overflow-y:auto;overscroll-behavior:contain}   /* 신고 #108: 창이 낮아지면 입력칸이 0으로 줄지 않고 창이 스크롤 · 신고 #309: 창 안 인라인 max-height:90vh(화면 기준)가 Dusk 창보다 커서 아래가 잘렸다 → 늘 Dusk 창 높이 안으로 */
 .rb-menu{position:absolute;z-index:60;min-width:210px;padding:6px;border-radius:var(--rb-r3);background:var(--rb-surf);border:var(--rb-bw,1px) solid var(--rb-line3);box-shadow:var(--rb-shadow-sm);display:flex;flex-direction:column;animation:rb-pop .24s var(--rb-ease,cubic-bezier(.22,1.12,.36,1));transform-origin:top right}
 .rb-menu button{height:var(--rb-ctl);display:flex;align-items:center;gap:10px;padding:0 12px;border:0;border-radius:var(--rb-r1);background:transparent;color:var(--rb-text);font-size:13px;cursor:pointer;text-align:left}
 .rb-menu button:focus-visible{background:var(--rb-hover);outline:none}
@@ -1525,4 +1531,4 @@ button,a,[role=option],.rb-tile{touch-action:manipulation;-webkit-tap-highlight-
 .rb-wk2-tab:active,.rb-tab:active{transform:scale(.97);transition-duration:.08s}
 .rb-modal>.rb-dialog,.rb-modal>.rb-wk3-sheet{animation:rb-pop .3s var(--rb-ease,cubic-bezier(.22,1.12,.36,1))}
 @media (prefers-reduced-motion:reduce){.rb-btn:active,.rb-chip:active,.rb-tab:active,.rb-wk2-tab:active,.rb-iconbtn:active{transform:none}.rb-modal>.rb-dialog,.rb-modal>.rb-wk3-sheet{animation:none}}
-`+PROB_CSS+PROVIDER_CSS+SIZE_CSS+GLASS_CSS+NAV_CSS+HOMEGRID_CSS+MEMHUB_CSS+MEMTHEME_CSS+WORKHUB_CSS+MANAGEHUB_CSS+GLANCE_CSS+AIBOT_CSS;
+`+PROB_CSS+PROVIDER_CSS+SIZE_CSS+GLASS_CSS+NAV_CSS+HOMEGRID_CSS+MEMHUB_CSS+MEMTHEME_CSS+WORKHUB_CSS+MANAGEHUB_CSS+GLANCE_CSS+AIBOT_CSS+CHROME_CSS+CRAIL_CSS+MORPH_CSS(".rb-win ")+RENEW_CSS;

@@ -11,11 +11,25 @@ const WIKI_REFERENCE_HARD_CAP=16000;
 function metricActive(metric,features){const feature=metric.slotId.split('.')[0],setting=features[feature];return Boolean(setting?.enabled&&(!Object.hasOwn(setting,'numbers')||setting.numbers===true));}
 function referenceRecord(d,features={},npcRelationshipEnabled=true,relationshipOnly=false,identityDocuments={}){const perceptionMode=perceptionModeFor({features});return{type:d.type,title:d.title,aliases:d.aliases,tags:d.tags,links:relationshipOnly?[]:d.links,sections:d.sections.filter(section=>relationshipVisibleSection(section,relationshipOnly,perceptionMode)&&npcRelationshipAllowed(section.provenance?.slotId,section.provenance?.targetRefs||[],npcRelationshipEnabled)).map(s=>npcEmotionReference(s,identityDocuments)),metric_state:(d.metrics||[]).filter(metric=>relationshipVisibleMetric(metric,relationshipOnly,perceptionMode)&&metricActive(metric,features)&&npcRelationshipAllowed(metric.slotId,metric.targetRefs,npcRelationshipEnabled)).map(metric=>({slot_id:metric.slotId,target_refs:metric.targetRefs,context_key:metric.contextKey,value:metric.value,minimum:metric.minimum,maximum:metric.maximum,stage:metric.stageLabel,status:metric.status,last_delta:metric.lastDelta}))}}
 const norm=s=>String(s||'').normalize('NFC').toLocaleLowerCase().replace(/[^\p{L}\p{N}_]+/gu,' ').trim();
+// 12-21 가볍게: 인물이 많으면 이름마다 같은 대화 글을 다시 정리하고 같은 정규식을 다시 만들었다(인물 수 × 이름 수 × 대화 수).
+//   이름 → 정규식, 글 → 정리한 글을 조금씩 기억해 둔다(결과는 그대로).
+const MENTION_PARTICLES='(?:에게서|한테서|으로부터|에서|에게|에|한테|이랑|이라면|이라고|이라는|이란|이며|와|과|은|는|이|가|을|를|의|도|만|랑|께|로|부터|까지)(?:는|도|만|부터|까지|조차|마저)*';
+const mentionRx=new Map(),normText=new Map();
+function mentionRegex(value){
+  let rx=mentionRx.get(value);if(rx)return rx;
+  const escaped=value.split(/\s+/).map(part=>part.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s+');
+  rx=new RegExp('(?:^|[^\\p{L}\\p{N}_])'+escaped+'(?=$|[^\\p{L}\\p{N}_]|'+MENTION_PARTICLES+'(?:$|[^\\p{L}\\p{N}_]))','iu');
+  if(mentionRx.size>=600)mentionRx.delete(mentionRx.keys().next().value);
+  mentionRx.set(value,rx);return rx;
+}
+function normCached(text){
+  const key=String(text||'');let v=normText.get(key);if(v!==undefined)return v;
+  v=norm(key);if(normText.size>=64)normText.delete(normText.keys().next().value);normText.set(key,v);return v;
+}
 export function namedCharacterMention(text,name){
   const value=norm(name);if(!value)return false;
-  const escaped=value.split(/\s+/).map(part=>part.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s+');
-  const particles='(?:에게서|한테서|으로부터|에서|에게|에|한테|이랑|이라면|이라고|이라는|이란|이며|와|과|은|는|이|가|을|를|의|도|만|랑|께|로|부터|까지)(?:는|도|만|부터|까지|조차|마저)*';
-  return new RegExp('(?:^|[^\\p{L}\\p{N}_])'+escaped+'(?=$|[^\\p{L}\\p{N}_]|'+particles+'(?:$|[^\\p{L}\\p{N}_]))','iu').test(norm(text));
+  const t=normCached(text);if(!t.includes(value))return false;   // 정리한 글에 이름이 그대로 없으면 정규식도 맞을 수 없다(빠른 거절)
+  return mentionRegex(value).test(t);
 }
 export function includeMentionedCharacters(scope,selected,currentUser,recentChat=[],{features={},npcRelationshipEnabled=true,relationshipOnly=false,maxDocs=6,maxMentioned=24}={}){
   const all=projectWikiDocuments(scope,features,npcRelationshipEnabled,relationshipOnly).filter(document=>document.type==='Character'),owners=new Map();

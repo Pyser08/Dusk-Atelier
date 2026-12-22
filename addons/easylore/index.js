@@ -8,6 +8,9 @@ import { createShelfStore } from "./store.js";
 import { renderShelf } from "./shelf.js";
 import { TABS } from "../../src/ui/tabs.js";
 
+// 12-21 새 머리 '처음이라면' — 책 위 숫자 뜻까지(주황 = 겹치는 이름 수, 초록 = 막아 둠)
+const HELP = ["봇은 책, 폴더는 책장이에요. 아래 책을 끌어 위 책장에 놓으면 그 폴더로 들어가요. '자동 정리'는 장르·종류별로 한 번에 나눠요.", "책 위 주황 숫자는 이름이 겹치는 로어북 항목 수예요. 책을 누르면 펼쳐져서 어떤 이름이 겹치는지 보여요.", "펼친 책에서 '이름 겹침 막기'를 켜면 '마리' 키가 '히마리'에 걸리지 않아요. 막아 둔 책은 초록 표시가 붙고, 끄면 원래대로 돌아가요."];
+
 export async function activate(api, ctx) {
   const dusk = ctx.dusk;
   const log = (...a) => console.log("[Dusk 폴더 관리/쉬운 로어북]", ...a);
@@ -23,8 +26,12 @@ export async function activate(api, ctx) {
     const offT = ext.add("tab", "easylore", (c) => {
       if (!c?.main) return;
       const host = dusk.ui.h("div", { class: "rb-section rb-scroll rb-addon-page", style: "flex:1;min-height:0" });
+      // 12-21 새 코어: 위에 새 머리(이럴 때·처음이라면). 옛 코어·미리보기 '원래 UI'면 없음
+      const head = !globalThis.__duskOldUI && c.ui2?.memIntro ? ((c.state._intro ??= {}).easylore ??= c.ui2.memIntro("easylore", { label: "폴더 관리 · 쉬운 로어북", help: HELP })) : null;
+      const inner = head ? dusk.ui.h("div", { class: "rb-el-body" }) : host;
+      if (head) dusk.ui.replace(host, head, inner);
       dusk.ui.replace(c.main, host);
-      page(host);
+      page(inner);
     });
     offTab = () => { offT?.(); offSvc?.(); };
   } else dusk.addPage({ title: "폴더 관리/쉬운 로어북", render: page });

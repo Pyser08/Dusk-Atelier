@@ -49,3 +49,13 @@
 
 ## 6. 확인
 `node tests/e2e/run-smoke.mjs`(또는 해당 `run-*.mjs`)로 오류 없는지, 가능하면 스크린샷으로 다크/라이트·좁은 폭 확인.
+
+## 새 UI(ui2) 움직임·빛 규칙 (12-20 사용자: "애니메이션이랑 라이트같은거 과하지 않게 풍부히 넣어줘. 모든 탭 대상이니까 앞으로 만드는거에도 적용하고. 너무 짜지게 과하면 안돼. 모바일 화면 최적화도")
+모든 새 화면(애드온 화면 포함)에 아래를 기본으로 단다. 기준 화면: 새 홈(`src/ui2/screens/home2/Home.jsx`), 장기 기억 홈(`src/ui2/screens/memhome/MemHome.jsx`).
+- 들어올 때: 카드·줄에 `data-enter` + `useStagger`(차례로), 안쪽 화면은 `dk-push`로 옆에서 밀려 들어옴
+- 카드: `dk-spot`(마우스 빛자리) · `dk-lift`(떠오름) · `dk-press`(눌림) · `dk-glass`/`Card`(`dk-depth`) — 켜진·살아 있는 것은 `BorderGlow`(테두리 빛) + `dk-ping`(맥박 점)
+- 숫자: `NumberTicker`(굴러 오름), 막대: `dk-grow`(채워짐, `--dl`로 차례), 제목 묶음 뒤: `dk-aura`(옅은 빛무리, 부모에 `relative isolate`)
+- 아이콘 칸 `dk-ico`·얼굴 칸 `dk-face`(올리면 물들고 살짝 기욺, 부모 `group`), 주요 단추 `dk-sheen`(빛줄), 진행 글 `dk-twinkle-text`
+- 전부 위치·크기·투명도만 움직인다(화면 합성만). 흐림 필터·큰 번짐 그림자를 움직이지 않는다. `prefers-reduced-motion`이면 멈춘다(tokens.css에 규칙 있음)
+- 폰: 좁은 화면·손가락 화면이면 뿌리에 `data-lite`(번지는 그림자 줄임·빛무리 멈춤), 스크롤 중엔 `data-scrolling`(빛·맥박 잠깐 멈춤). 탭 목표 높이 40px 이상, 가로로 넘치지 않게(`overflow-x-clip`)
+- 과하면 안 된다: 한 화면에 계속 움직이는 것(맥박·테두리 빛·빛무리)은 2~3개까지

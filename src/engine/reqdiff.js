@@ -2,7 +2,11 @@
 const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 // 12-19 OOM: 글이 아닌 칸(PDF·그림 inlineData, 최대 15MB)을 통째 문자열로 남기면 채팅마다 지난 요청 몇 개분이 메모리에 쌓였다 → 길면 길이·지문만 남긴다
 const blob = (x) => { const s = JSON.stringify(x) ?? ""; return s.length > 4096 ? `[blob ${s.length}:${hash(s)}]` : s; };
-const txt = (p) => (Array.isArray(p) ? p.map((x) => (typeof x === "string" ? x : x?.text ?? blob(x))).join("") : String(p ?? ""));
+// 2.5.0 '서버 쪽' 다시 가리기: 글 칸의 글 말고 다른 값(Gemini thoughtSignature 같은 것)이 바뀌면 화면엔 안 보여도 서버 입장에선 앞부분이 달라진다
+//   → 글 뒤에 짧은 지문을 붙여 비교에 넣는다(type·cache_control은 모양 표시라 뺌)
+const PART_PLAIN = new Set(["text", "type", "cache_control"]);
+const partMark = (x) => { const keys = Object.keys(x).filter((k) => !PART_PLAIN.has(k)); if (!keys.length) return ""; const o = {}; for (const k of keys) o[k] = x[k]; return `⟨${keys.join(",")}:${hash(JSON.stringify(o))}⟩`; };
+const txt = (p) => (Array.isArray(p) ? p.map((x) => (typeof x === "string" ? x : x?.text != null ? x.text + partMark(x) : blob(x))).join("") : String(p ?? ""));
 const est = (s) => { let n = 0; for (const c of s) n += c.charCodeAt(0) > 0x2e80 ? 1 : 0.28; return n; };   // 비율만 쓴다(실제 입력 토큰에 맞춰 나눔)
 // 어느 글이 어디에 들어갔나. 로어북·프리셋은 표식이 없어 못 가린다
 export const MARKS = [["기억", "[Dusk Memory"], ["이야기 시간", "[Dusk Time]"], ["주사위", "[Dusk Dice]\nDice (1-100)"], ["공정한 전개", "[Dusk Fairness]"], ["이미지 태그 알림", "[Dusk · image tag"], ["모듈 호환 안내", "[Dusk · module images]"], ["봇 기본 페르소나", "[Dusk · bot default persona"], ["인물 위키", "<!-- RISUPOT_WIKI_REFERENCE_START"], ["정리 노트", "<!-- RISUPOT_DIRECTOR_NOTE_START"], ["리스바드 BardWiki", "Narrative continuity:"], ["하이파 요약", "<Past Events Summary>"], ["줄거리", "[Dusk Story So Far]"]];

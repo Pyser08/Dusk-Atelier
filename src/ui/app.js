@@ -11,7 +11,7 @@ import { installTooltips } from './tooltip.js';
 import { maybeShowWhatsNew, maybeShowAddonNotes, openChangelog, CHANGELOG } from './whatsnew.js';
 import { btn, iconBtn, moreNav, openMenu, toast, emptyState, confirmDialog } from './kit.js';
 import { CSS2, FONT_LINK } from './styles.js';
-import { normalizeTheme, resolveMode, themeVars } from './theme.js';
+import { effectiveTheme, normalizeTheme, resolveMode, themeVars } from './theme.js';
 import { GLASS_BACKS } from './themekit.js';
 import { glassThemeInput, glassExtraVars } from './glassthemes.js';
 import { createPrefs } from './prefs.js';
@@ -28,12 +28,16 @@ import { openEditor } from './screens/editor.js';
 import { createAssetLoader } from './assets.js';
 import { openAssets } from './screens/assetmgr.js';
 import { renderDev } from './screens/dev.js';
+import { renderSettings2, mountSettingsPanel } from '../ui2/screens/settings/index.jsx';
+import { memIntro } from '../ui2/screens/memintro/index.jsx';
+import { renderHome2 } from '../ui2/screens/home2/index.jsx';
 import { renderSettingsTab } from './screens/settingstab.js';
 import { renderCocoaTab } from './screens/cocoa.js';
 import { checkWorkshopReturn } from './screens/workshoplink.js';
 import { scopeCtx } from './staleguard.js';
 import { renderHome } from './screens/home.js';
 import { installScrollGuard } from './scrollguard.js';
+import { createCRail } from './crail.js';
 import { createExt } from './ext.js';
 import { createPlacer } from './placer.js';
 import { renderSectionHome } from './screens/sectionhome.js';
@@ -70,9 +74,8 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     clearTimeout(searchTimer);
     // 2.2.4: 목록 탭(캐릭터·모듈·플러그인)은 다시 그리기가 무거워, 음절 사이에 그리면 모바일 키보드(천지인 등)의 조합이 끊겨 'ㅇㅣㅁ'처럼 갈라졌다
     //   → 입력이 멈춘 뒤에만 그린다(홈 기능 찾기는 가벼워 그대로 빠르게)
-    const wait = state.tab === "home" && main.querySelector(".rb-hfind-top") ? 120 : 380;   // 칸을 옮겨 붙이는 첫 전환은 입력이 멈춘 뒤에
+    const wait = 150;   // 12-20: 적는 대로(목록 다시 그리기만 0.15초 모아서)   // 칸을 옮겨 붙이는 첫 전환은 입력이 멈춘 뒤에
     const fire = () => {
-      if (composing) return;
       const left = wait - (Date.now() - lastTyped);
       if (left > 20) { searchTimer = setTimeout(fire, left); return; }
       // 기능 찾기 칸(목록 검색이 없는 탭)에서 적으면 홈의 기능 찾기 목록으로 간다. 신고 #11: 입력이 멈춘 뒤에 옮기고, 검색어를 들고 가서 칸을 비웠다 채우지 않는다
@@ -81,10 +84,11 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     };
     searchTimer = setTimeout(fire, wait);
   };
+  // 12-20 사용자(안드로이드): 엔터를 치거나 기다려야 결과가 떴다 → 한글 조합 중에도 적는 대로 찾는다(칸은 그대로 두고 목록만 다시 그린다)
+  searchInput.dataset.ime = "live";
   searchInput.addEventListener("input", (e) => {
     lastTyped = Date.now();
     state.search = e.target.value;
-    if (composing || e.isComposing) return;
     runSearch(e.target.value);
   });
   searchInput.addEventListener("compositionstart", () => { composing = true; lastTyped = Date.now(); });
@@ -166,7 +170,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     updBtn,
     btn("가져오기", { icon: "upload", labelClass: "lbl", onClick: () => legacy.open(), id: "rb-import" }),
     iconBtn("palette", "플러그인 꾸미기", { onClick: () => go("look"), id: "rb-look" }),
-    iconBtn("cog", "설정", { onClick: () => go("settings"), id: "rb-settings" }),
+    iconBtn("cog", "설정", { onClick: () => go("settings2"), id: "rb-settings" }),   // 12-20: 설정은 새 설정 화면(옛 화면은 아직 옮기지 않은 칸의 '옛 자리'로)
     iconBtn("x", "닫기", { onClick: () => close(), id: "rb-close" })
   );
   // 메뉴: 왼쪽(left) · 위쪽(top) · 모바일 아래 탭. 어떤 걸 보일지는 win 클래스(rb-lay-*)가 정한다
@@ -291,7 +295,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
   const phDesc = h("div", { class: "rb-ph-desc" });
   const helpBtn = iconBtn("help", "이 화면 설명", { boxed: true, id: "rb-help-btn", onClick: () => toggleHelp() });
   // 목록 검색이 있는 탭에서도 기능 찾기는 ? 옆 단추로(누르면 홈의 기능 찾기 칸)
-  const findBtn = iconBtn("sparkle", "기능 찾기", { boxed: true, id: "rb-find-btn", onClick: () => { go("home"); setTimeout(() => searchInput.focus(), 0); } });
+  const findBtn = iconBtn("sparkle", "기능 찾기", { boxed: true, id: "rb-find-btn", onClick: () => crail.open("find") });   // 12-20: 메뉴의 찾기 판
   // 검색 칸 하나를 홈(가운데 '기능 찾기')과 다른 탭(오른쪽 위 ? 옆)이 함께 쓴다 — 옮겨 붙일 때 입력 중이면 포커스·커서 유지
   const searchLabel = h("label", { class: "rb-search" }, icon("search", 16), searchInput, h("span", { class: "rb-kbd", "aria-hidden": "true" }, "/"));
   const phTools = h("div", { class: "rb-ph-tools" }, searchLabel, findBtn, helpBtn);
@@ -313,14 +317,16 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
   );
   const col = h("div", { class: "rb-col" }, moreHost, pagehead, main);
   navWrap.append(nav);
-  const body = h("div", { class: "rb-body" }, navWrap, col, sheetBack, detail3);
+  // 12-20 사이드바 C안: 아이콘 줄(PC)·아래 탭(폰)·가운데 세부 판. 옛 메뉴 DOM은 남기고 CSS로 숨긴다(crail.js)
+  const crail = createCRail({ getCtx: () => ctx, go: (id) => go(id), prefs, state });
+  const body = h("div", { class: "rb-body" }, crail.rail, navWrap, col, sheetBack, detail3);
   let wasLoading = false;
   new MutationObserver(() => {
     const now = !!main.querySelector(":scope > .rb-loading");
     if (wasLoading && !now) for (const el of main.children) motion(el, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 240 });
     wasLoading = now;
   }).observe(main, { childList: true });
-  win.append(head, topnav, body, tabbar);
+  win.append(head, topnav, body, tabbar, crail.bar, crail.panel);
   installScrollGuard(win, main);   // 다시 그리기·불러오기 때 스크롤이 맨 위로 튀지 않게
   setAddonCheck((id) => !!ctx.ext.get("svc", id));   // 애드온 탭은 그 애드온이 켜졌을 때만
   // ? 버튼: 팝업 대신 처음 둘러보기와 같은 하이라이트 방식으로 지금 화면을 짚어 준다(ui/screentours.js)
@@ -382,29 +388,31 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
   });
   doc.addEventListener("keydown", (e) => {
     if (root.hidden) return;
-    if (e.key === "Escape" && !win.querySelector(".rb-modal, .rb-menu, .rb-full, .rb-lightbox")) {
+    if (e.key === "Escape" && !e.duskKitEsc && !win.querySelector(".rb-modal, .rb-menu, .rb-full, .rb-lightbox")) {   // duskKitEsc: 새 화면 팝업이 먹은 Esc
       if (detail3.classList.contains("open")) ctx.closeSheet();
       else close();
     }
     if (e.key === "/" && doc.activeElement?.tagName !== "INPUT" && doc.activeElement?.tagName !== "TEXTAREA") {
       e.preventDefault();
-      searchInput.focus();
+      if (state.findMode) crail.open("find"); else searchInput.focus();   // 목록 화면은 그 목록 검색, 나머지는 찾기 판
     }
   });
   function applyTheme() {
     const theme = prefs.ui?.theme;
     state.mode = resolveMode(theme ?? { mode: "auto" }, state.risuScheme);
     // 2.2.0 글래스 화면: 고른 글래스 테마의 바탕·강조로 토큰을 계산(밝은·어두운 모드 모두). 고대비에선 예전 모양
-    const th0 = normalizeTheme(theme);
+    // 12-20: 새 홈과 같은 라이트·다크 판 + 포인트 색 하나. 예전 글래스·묶음·모양 값은 저장만 남고 화면엔 안 쓴다(effectiveTheme)
+    const th0 = effectiveTheme(theme, state.mode);
     const glassOn = th0.skin === "glass" && th0.contrast !== "high";
-    const { vars, scheme } = themeVars(glassOn ? glassThemeInput(th0, state.mode) : theme, state.mode);
+    const { vars, scheme } = themeVars(glassOn ? glassThemeInput(th0, state.mode) : th0, state.mode);
     for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
     // 창 투명도: 창 바탕(--rb-win)만 비치게. 글래스 화면의 바탕(--rb-gbg)도 이 값을 따른다
-    { const a = normalizeTheme(theme).winAlpha ?? 0; if (a > 0 && vars["--rb-win"]) root.style.setProperty("--rb-win", `color-mix(in srgb, ${vars["--rb-win"]} ${100 - a}%, transparent)`); if (a > 0 && vars["--rb-backdrop"]) root.style.setProperty("--rb-backdrop", `color-mix(in srgb, ${vars["--rb-backdrop"]} ${100 - a}%, transparent)`); win.classList.toggle("rb-see", a > 0); }
+    { const a = th0.winAlpha ?? 0; if (a > 0 && vars["--rb-win"]) root.style.setProperty("--rb-win", `color-mix(in srgb, ${vars["--rb-win"]} ${100 - a}%, transparent)`); if (a > 0 && vars["--rb-backdrop"]) root.style.setProperty("--rb-backdrop", `color-mix(in srgb, ${vars["--rb-backdrop"]} ${100 - a}%, transparent)`); win.classList.toggle("rb-see", a > 0); }
     for (const [k, v] of Object.entries(glassExtraVars(glassOn ? th0 : { gtheme: "mine" }, scheme))) { if (v) root.style.setProperty(k, v); else root.style.removeProperty(k); }
     doc.documentElement.style.colorScheme = state.risuScheme;
     win.style.colorScheme = scheme;
-    const th = normalizeTheme(theme);
+    win.dataset.scheme = scheme;
+    const th = th0;
     state.layout = th.layout;
     for (const c of [...win.classList]) if (c.startsWith("rb-lay-") || c.startsWith("rb-den-")) win.classList.remove(c);
     win.classList.add(`rb-lay-${th.layout}`, `rb-den-${th.density}`);
@@ -457,6 +465,8 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     }
     // 1.7.0: 테마 빌더·스튜디오는 도구 → 채팅 테마 빌더로 옮겼다 (예전 settings 호출도 그대로 동작)
     if (tab === "settings" && ["chattheme", "themebuilder", "themestudio"].includes(sub)) tab = "tools";
+    // 12-20 6단계: 옛 설정 화면은 새 설정으로 갈아끼웠다. 하위 화면(기록·업데이트 설정·정리·꾸미기·프롬프트)은 그대로 옛 탭에서 연다
+    if (tab === "settings" && !sub) tab = "settings2";
     const leaving = tab !== state.tab || sub !== state.sub;
     if (leaving) stashPane();
     if (tab !== state.tab || (sub === "history") !== (state.sub === "history") || (tab === "home" && state.search)) {   // 홈 기능 찾기에서 홈 안 기능(애드온)으로 갈 때도 검색을 비운다
@@ -480,6 +490,8 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     ctx.closeSheet();
     render({ reuse: changed });
     if (changed) fadeUp(main, { duration: 260 });
+    // 12-21 새 UI: 탭을 막 연 뒤 잠깐만 목록 줄·카드가 차례로 들어온다(그 뒤 다시 그리기는 그대로 — 스위치 하나 눌렀다고 다시 들어오지 않게)
+    if (changed) { main.setAttribute("data-r2-enter", ""); clearTimeout(main.__r2e); main.__r2e = setTimeout(() => main.removeAttribute("data-r2-enter"), 1500); }
   }
   // 1.6.3: 한 번 그린 탭은 DOM을 보존했다가 돌아오면 그대로 붙인다 (재렌더 생략)
   const paneCache = new Map();
@@ -500,7 +512,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
       const a = links.get("dev");
       if (a) a.hidden = !on;
     }
-    for (const t of TABS) for (const links of [navLinks, topLinks]) { const a = links.get(t.id); if (a && (t.exp || t.hideWhenExp || t.addon)) a.hidden = tabHidden(t, prefs.ui); }
+    for (const t of TABS) for (const links of [navLinks, topLinks]) { const a = links.get(t.id); if (a && (t.exp || t.hideWhenExp || t.addon || t.retired)) a.hidden = tabHidden(t, prefs.ui); }
     // 모바일 아래 탭바: 보일 탭이 하나도 없는 묶음(예: 관리 애드온·ProtLink+가 다 없을 때 '관리')은 숨긴다
     for (const section of SECTION_IDS) { const live = TABS.some((t) => t.section === section && !t.mobileOnly && !tabHidden(t, prefs.ui) && (!t.dev || prefs.ui?.devMode)); const tb = topLinks.get(`section:${section}`); if (tb) tb.hidden = !live; }
     for (const section of SECTION_IDS) { const b = barLinks.get(`section:${section}`); if (b) b.hidden = !TABS.some((t) => t.section === section && !t.mobileOnly && !tabHidden(t, prefs.ui) && (!t.dev || prefs.ui?.devMode)); }
@@ -551,6 +563,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
       if (on) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
+    crail.paint();
     // 아래 칸: 한 줄(끌어다 놓기 · 버전) + ⋯ 메뉴(메뉴 위치·변경 기록·늘 펼침)
     const closeMenu = shutNavMenu;
     const menu = h("div", { class: "rb-nav-menu", role: "menu", hidden: !navMenuOpen },
@@ -589,7 +602,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
       return;
     }
     paneReady = false;
-    const screen = { home: renderHome, "memory-home": renderSectionHome, "manage-home": renderSectionHome, "work-home": renderSectionHome, aibot: renderAiBot,      cocoa: renderCocoaTab, look: renderSettings,   presets: renderPresets, tools: renderTools, settings: state.sub === "history" ? renderHistory : renderSettingsTab, dev: renderDev }[state.tab] ?? ctx.ext.get("tab", state.tab) ?? renderPlaceholder;   // 애드온 탭(AI로 페르소나 만들기 등)
+    const screen = { home: String(state.search ?? "").trim() ? renderHome : renderHome2, home1: renderHome, "memory-home": renderSectionHome, "manage-home": renderSectionHome, "work-home": renderSectionHome, aibot: renderAiBot,      cocoa: renderCocoaTab, look: renderSettings,   presets: renderPresets, tools: renderTools, settings: state.sub === "history" ? renderHistory : renderSettingsTab, dev: renderDev, settings2: renderSettings2, home2: renderHome2 }[state.tab] ?? ctx.ext.get("tab", state.tab) ?? renderPlaceholder;   // 애드온 탭(AI로 페르소나 만들기 등)
     // 장기기억을 쓰는 화면은 기억 시작이 끝난 뒤 그린다(새로고침 직후 먹통 방지). 최대 20초, 넘으면 그냥 그린다.
     const needsMem = ["memory-home"].includes(state.tab) || ctx.ext.get("needsMemory", state.tab);
     const waitMem = needsMem && ctx.memory?.isReady && !ctx.memory.isReady()
@@ -686,6 +699,8 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     dialogAnywhere,
     // 홈이 검색 칸(기능 찾기)을 자기 자리에 붙인다
     mountSearch: (slot) => placeSearch(slot),
+    // 12-20 애드온 화면 안 새 설정 모양: settingsPanel(host, { groups, only }) → 멈추는 함수. 애드온 칸은 addonOnly(애드온 id)로 고른다
+    ui2: { settingsPanel: (host, o) => mountSettingsPanel(ctx, host, o), addonOnly: (id) => (d) => d.addonId === id, memIntro: (id, o) => memIntro(ctx, id, o), wikiPeople: 1 },   // 12-20 애드온 리뉴얼: 장기 기억 홈
     prefs,
     svc,
     assets,

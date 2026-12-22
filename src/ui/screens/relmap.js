@@ -21,7 +21,7 @@ import { createRelMapCanvas } from "./relmap/canvas.js";
 let ignoreNow = [];
 const buildRelMap = (f, o = {}) => buildRelMapRaw(f, { ...o, ignore: ignoreNow });
 const sigOf = (m) => `${m.nowAt}|${m.nodes.map((n) => `${n.id}:${n.aff}:${n.imp}:${n.records}`).join(",")}|${m.edges.map((e) => `${e.id}:${e.w}:${e.items.length}`).join(",")}`;
-const HELP = [["가운데", "{{user}}"], ["점 색", "호박색 = 페르소나(나·옛 페르소나), 분홍 = 여성, 파랑 = 남성. 성별을 모르면 소속·호감 색이에요(이성적 감정 관계도에서는 끌림 색)"], ["거리", "호감도가 높을수록 가까이 (이성적 감정 관계도에서는 나에게 끌릴수록)"], ["오른쪽 단추", "호감도 ↔ 이성적 감정 관계도 바꾸기"], ["아래 막대", "끌어서 지난 응답 시점의 관계도 보기"], ["높이", "지금 대화에서 중요할수록 위로"], ["방향", "같은 소속끼리 한쪽으로 (소속이 없으면 고르게)"], ["선 색", "따뜻한 관계는 붉게, 차가운 관계는 파랗게"], ["굵기", "관계의 강도"], ["점선", "풀리지 않은 갈등·오해가 있는 관계"], ["빛남", "최근에 바뀐 관계"], ["모양", "점선 빈 원은 실종, ?는 정체 불명"], ["조작", "누르면 확대, 두 번 누르면 위키로, 끌면 회전, 휠·두 손가락으로 확대·축소"]];
+const HELP = [["가운데", "나"], ["점 색", "호박색 = 페르소나(나·옛 페르소나), 분홍 = 여성, 파랑 = 남성. 성별을 모르면 소속·호감 색이에요(이성적 감정 관계도에서는 끌림 색)"], ["거리", "호감도가 높을수록 가까이 (이성적 감정 관계도에서는 나에게 끌릴수록)"], ["오른쪽 단추", "호감도 ↔ 이성적 감정 관계도 바꾸기"], ["아래 막대", "끌어서 지난 응답 시점의 관계도 보기"], ["높이", "지금 대화에서 중요할수록 위로"], ["방향", "같은 소속끼리 한쪽으로 (소속이 없으면 고르게)"], ["선 색", "따뜻한 관계는 붉게, 차가운 관계는 파랗게"], ["굵기", "관계의 강도"], ["점선", "풀리지 않은 갈등·오해가 있는 관계"], ["빛남", "최근에 바뀐 관계"], ["모양", "점선 빈 원은 실종, ?는 정체 불명"], ["조작", "누르면 확대, 두 번 누르면 위키로, 끌면 회전, 휠·두 손가락으로 확대·축소"]];
 
 export async function renderRelMap(ctx) {
   const M = ctx.memory, st = (ctx.state.relmap ??= {});
@@ -32,7 +32,7 @@ export async function renderRelMap(ctx) {
 
   const cur = await (M.switches.peekCurrent ? M.switches.peekCurrent({ onChange: () => { if (ctx.state.tab === "relmap") { st.view = null; redraw(); } } }) : M.switches.currentChat());
   try { const idx = await M.store.getIndex(); ignoreNow = [...(idx?.bots?.[cur?.chaId]?.ignore ?? [])]; } catch { ignoreNow = []; }
-  if (!cur) return replace(ctx.main, h("div", { class: "rb-rm" }, pageHead("인물 관계도"), emptyState({ icon: "users", title: "열린 채팅이 없어요", text: "채팅을 열면 그 채팅의 인물 관계를 보여 줘요." })));
+  if (!cur) return replace(ctx.main, h("div", { class: "rb-rm" }, (ctx.ui2?.memIntro?.("relmap") ?? pageHead("인물 관계도")), emptyState({ icon: "users", title: "열린 채팅이 없어요", text: "채팅을 열면 그 채팅의 인물 관계를 보여 줘요." })));
   // 가운데 이름(페르소나)도 화면 키에 넣는다 — 페르소나가 바뀌면 만든 화면을 버리고 다시 그린다(버그 3).
   // 신고 #11: 같은 채팅이면 전체 채팅을 읽기 전에 만든 화면부터 붙인다(페르소나가 바뀌었으면 아래에서 새로 만든다)
   const early = !!st.view?.key?.startsWith(`${cur.chaId}:${cur.chatId}:${ctx.prefs.advanced ? 1 : 0}:`);
@@ -62,7 +62,7 @@ export async function renderRelMap(ctx) {
   const data = buildRelMap(folder);
   if (ctx.state.tab !== "relmap") return;
   if (data.empty) {
-    return replace(ctx.main, h("div", { class: "rb-rm" }, pageHead("인물 관계도"), emptyState({ icon: "users", title: "아직 그릴 인물이 없어요", text: "대화가 쌓이고 장기 기억이 인물을 기록하면 여기에 관계도가 그려져요.", actions: [{ label: "장기 기억 열기", icon: "brain", onClick: () => ctx.go("memory") }] })));
+    return replace(ctx.main, h("div", { class: "rb-rm" }, (ctx.ui2?.memIntro?.("relmap") ?? pageHead("인물 관계도")), emptyState({ icon: "users", title: "아직 그릴 인물이 없어요", text: "대화가 쌓이고 장기 기억이 인물을 기록하면 여기에 관계도가 그려져요.", actions: [{ label: "장기 기억 열기", icon: "brain", onClick: () => ctx.go("memory") }] })));
   }
   st.view?.dispose();
   st.view = buildView(ctx, win, cur, key, data, uname, folder);
@@ -83,10 +83,10 @@ function buildView(ctx, win, cur, key, data, uname, folder0 = null) {
   const helpPop = h("div", { class: "rb-rm-pop", role: "dialog", "aria-label": "관계도 읽는 법", hidden: true }, h("h3", null, "관계도 읽는 법"), h("ul", null, ...HELP.map(([a, b]) => h("li", null, h("b", null, a), b))));
   const helpBtn = h("button", { type: "button", class: "rb-rm-help", "aria-label": "관계도 읽는 법", "aria-expanded": "false", onClick: (e) => { e.stopPropagation(); setHelp(helpPop.hidden); } }, "?");
   const stage = h("div", { class: "rb-rm-stage" }, canvas, ctrlsEl, legendEl, helpBtn, helpPop, tipEl, toastEl);
-  const panelBody = h("div", { "aria-live": "polite" }), qEl = h("input", { type: "search", placeholder: "인물 이름 검색", autocomplete: "off", "aria-label": "인물 이름 검색" }), qres = h("div", { class: "rb-rm-qres", hidden: true });
+  const panelBody = h("div", { "aria-live": "polite" }), qEl = h("input", { "data-ime": "live", type: "search", placeholder: "인물 이름 검색", autocomplete: "off", "aria-label": "인물 이름 검색" }), qres = h("div", { class: "rb-rm-qres", hidden: true });
   const filters = h("div", { class: "rb-rm-filters" }, qEl, qres);
   const panel = h("aside", { class: "rb-rm-panel" }, filters, panelBody);
-  const root = h("div", { class: "rb-rm rb-scroll", "data-page": "relmap" }, pageHead("인물 관계도", { sub: `${cur.botName ?? ""}${cur.chatName ? " · " + cur.chatName : ""}` }), h("div", { class: "rb-rm-app" }, stage, panel));
+  const root = h("div", { class: "rb-rm rb-scroll", "data-page": "relmap" }, (ctx.ui2?.memIntro?.("relmap", { sub: `${cur.botName ?? ""}${cur.chatName ? " · " + cur.chatName : ""}` }) ?? pageHead("인물 관계도", { sub: `${cur.botName ?? ""}${cur.chatName ? " · " + cur.chatName : ""}` })), h("div", { class: "rb-rm-app" }, stage, panel));
 
   let toastT = 0, pathFrom = "", data0 = data, pathNote = null;
   const toast = (m) => { toastEl.textContent = m; toastEl.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, 1800); };
@@ -238,7 +238,7 @@ function buildView(ctx, win, cur, key, data, uname, folder0 = null) {
       h("p", null, n.faction ? h("span", { class: "rb-rm-badge" }, n.faction) : null, n.thisTurn ? h("span", { class: "rb-rm-badge new" }, "이번 턴 등장") : null, n.status ? h("span", { class: "rb-rm-badge" }, STATUS_LABEL[n.status]) : null),
       n.sum ? h("p", null, n.sum) : null,
       meter(mode === "romance" ? "끌림" : "호감도", n.aff), meter("중요도", n.imp),
-      ...(ue ? [h("h3", null, "{{user}}와의 관계"),
+      ...(ue ? [h("h3", null, "나와의 관계"),
       h("ul", { class: "rb-rm-list" }, li(rowBtn(h("span", null, dot(ctrl.warmth(ue.w)), `${ue.label}${ue.sp ? " · 갈등 중" : ""}`), `${ue.rc ? "최근 변화 · " : ""}자세히`, () => goEdge(ue.id))))] : []),
       h("h3", null, "NPC 간 관계"),
       h("ul", { class: "rb-rm-list" }, ...(rel.length ? rel.map((e) => { const o = e.a.id === n.id ? e.b : e.a; return li(rowBtn(h("span", null, dot(ctrl.warmth(e.w)), dn(o)), `${e.label}${e.rc ? " · 최근" : ""}`, () => goEdge(e.id))); }) : [h("li", { style: "color:var(--rb-muted)" }, "기록된 관계가 없어요.")])),
@@ -255,8 +255,8 @@ function buildView(ctx, win, cur, key, data, uname, folder0 = null) {
   function edgeView(e) {
     if (e.user) {
       const n = e.b;
-      return [h("h2", null, `{{user}} · ${n.name}`), h("p", null, h("span", { class: "rb-rm-badge" }, e.label), e.rc ? h("span", { class: "rb-rm-badge new" }, "최근 변화") : null, e.sp ? h("span", { class: "rb-rm-badge new" }, "풀리지 않은 갈등") : null),
-        h("p", null, `${n.name}이(가) {{user}}에게 느끼는 ${mode === "romance" ? "이성적 끌림" : "호감도"}예요. 거리와 선 색에 그대로 반영돼요.`), meter(mode === "romance" ? "끌림" : "호감도", n.aff),
+      return [h("h2", null, `나 · ${n.name}`), h("p", null, h("span", { class: "rb-rm-badge" }, e.label), e.rc ? h("span", { class: "rb-rm-badge new" }, "최근 변화") : null, e.sp ? h("span", { class: "rb-rm-badge new" }, "풀리지 않은 갈등") : null),
+        h("p", null, `${n.name}이(가) 나에게 느끼는 ${mode === "romance" ? "이성적 끌림" : "호감도"}예요. 거리와 선 색에 그대로 반영돼요.`), meter(mode === "romance" ? "끌림" : "호감도", n.aff),
         n.rec.length ? h("h3", null, "최근 기록") : null, ...recs(n.rec),
         h("div", { class: "rb-rm-act" }, h("button", { type: "button", class: "rb-btn primary", onClick: () => goNode(n.id) }, h("span", null, `${n.name} 보기`)))];
     }
@@ -268,7 +268,7 @@ function buildView(ctx, win, cur, key, data, uname, folder0 = null) {
   function pathView(res) {
     const A = ctrl.nodeById(res.ids[0]), B = ctrl.nodeById(res.ids.at(-1));
     const head = h("h2", null, `${dn(A)} → ${dn(B)}`);
-    if (!res.ok) return [head, h("p", null, "두 사람을 잇는 관계 경로가 없어요. {{user}}와의 관계와 숨긴 약한 관계는 경로에 넣지 않아요.")];
+    if (!res.ok) return [head, h("p", null, "두 사람을 잇는 관계 경로가 없어요. 나와의 관계와 숨긴 약한 관계는 경로에 넣지 않아요.")];
     const steps = [];
     res.ids.forEach((id, k) => {
       const n = ctrl.nodeById(id);

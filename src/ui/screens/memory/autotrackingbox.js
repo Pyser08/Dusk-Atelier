@@ -8,7 +8,7 @@ import { conflictBox } from "./conflictui.js";
 import { tracked } from "./settingstools.js";
 import { advancedPot } from "../pot.js";
 
-export async function autoTrackingBox(env, { noAdvanced = false } = {}) {
+export async function autoTrackingBox(env, { noAdvanced = false, lean = false } = {}) {
   const { ctx } = env, M = ctx.memory;
   const docs = Object.values(env.folder.wiki?.documents ?? {}).filter((d) => d?.type === "Character");
   const trackingStore = M.flow?.settings ? tracked(ctx, await M.flow.settings().catch(() => null)) : null;
@@ -31,11 +31,11 @@ export async function autoTrackingBox(env, { noAdvanced = false } = {}) {
     if (e.target.open && !loaded) { loaded = true; Promise.resolve(advancedPot(ctx, env, cur, env.idx, () => env.redraw?.())).then((nodes) => adv.replaceChildren(...nodes)).catch(fail(ctx)); }
   } }, h("summary", null, "인물 위키 고급 설정"), adv);
   return h("section", { class: "rb-card rb-mem-sec rb-wk-integrated" },
-    h("h3", null, "자동 기록 · 인물 추적"),
-    h("p", { class: "rb-muted" }, `새 인물 자동 추적: ${trackOn ? "켜짐" : "꺼짐"} (인물 화면 위쪽 스위치에서 바꿔요)`),   // 2.2.2 같은 스위치가 두 곳에 있어 하나로
+    h("h3", null, lean ? "인물 추적 · 직접 기록" : "자동 기록 · 인물 추적"),
+    lean ? null : h("p", { class: "rb-muted" }, `새 인물 자동 추적: ${trackOn ? "켜짐" : "꺼짐"} (인물 화면 위쪽 스위치에서 바꿔요)`),   // 2.2.2 같은 스위치가 두 곳에 있어 하나로
     h("div", { class: "rb-mem-sact" }, btn("지금 기록", { onClick: () => openWriter(env).catch(fail(ctx)) }), btn("추적 인물 고르기", { onClick: () => openTracking(env).catch(fail(ctx)) })),
     conflictBox(env),
-    h("details", { class: "rb-mem-man" }, h("summary", null, `캐릭터별 위키 사용 · ${docs.length}명`),
+    h("details", { class: "rb-mem-man", open: lean || undefined }, h("summary", null, `캐릭터별 위키 사용 · ${docs.length}명`),
       docs.length ? h("div", { class: "rb-pot-charlist" }, charList) : h("p", { class: "rb-muted" }, "아직 위키 인물이 없어요.")),
     noAdvanced ? null : advanced);
 }

@@ -14,6 +14,7 @@ export function cacheFacts(r, x = null) {
   const co = typeof r.cause === "string" ? r.cause.split(".")[0] : r.cause?.o ?? "";
   if (co === "chat") add("normal", "지난 대화 글이 바뀐 턴(직접 고치거나 다른 플러그인·정규식이 고침) — 바뀐 자리부터 깨지는 게 정상");
   if (co === "server") add("normal", "보낸 글은 앞 요청과 이어졌는데 서버가 캐시를 안 씀(키 돌려 쓰기·서버 사정)");
+  if (co === "ttl") add("setting", "보낸 글은 이어졌는데 앞 요청과 3분 넘게 떨어져 자동 캐시가 사라진 것 같음 — 쉬는 동안엔 ‘캐시 유지 핑’을 3분 간격으로 켜 두면 이어짐");
   if (/429|killer|rotat|balanc|pool/i.test(i.host ?? "")) add("setting", `키를 돌려 쓰는 중계(${i.host})로 보낸 것 같음 — 캐시는 키마다 따로라 자주 0%가 됨, 키 하나로 고정하면 이어짐`);
   // 12-18 신고 #271: 이어붙이기·자동 맞춤이 일부러 새로 시작한 턴은 고정해 두던 옛 글을 지금 원본으로 바꿔 보내므로 첫 칸부터 갈라지는 게 정상(그 한 턴만 깨짐)
   if (r.append?.reset) add("normal", `이어붙이기를 일부러 새로 시작한 턴${r.append.why ? `(${String(r.append.why).slice(0, 60)})` : ""} — 쌓아 둔 글을 지금 원본으로 바꿔 보내 앞부분부터 달라지는 게 정상, 이 한 턴만 깨짐`);

@@ -32,7 +32,7 @@ test("유저 줄은 켰을 때만 읽는다", () => { assert.equal(cycleFrom("wo
 
 // 12-09 신고 #122: 채팅을 옮기거나 회귀하면 나의 월경이 주기 초반(2일째)으로 돌아갔다
 import { continueSlice, carryUserCycle } from "../src/engine/regress.js";
-test("채팅 옮기기·회귀: 월경 상태는 이어 가고, 옛 채팅 번호 기록 때문에 되돌아가지 않는다", () => {
+test("채팅 이사·회귀: 월경 상태는 이어 가고, 옛 채팅 번호 기록 때문에 되돌아가지 않는다", () => {
   const f = g("f");
   for (let i = 1; i <= 12; i++) stepUserCycle(f, { text: D(i) + "x" + i, at: 100 + i * 2 });
   const day = JSON.stringify(f.userCycle.state);

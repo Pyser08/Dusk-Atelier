@@ -56,7 +56,7 @@ export async function seedErosyncNow(api, erosync, snap, log = () => {}, { fresh
     if (!pend.has(p.id) || !known(p.gender)) continue;
     pend.delete(p.id);
     if (!isF(p.gender) || p.overridden) continue;
-    try { await erosync.profile("edit", p.id, { cycle: "on" }); n++; } catch (e) { log(`Erosync 월경 켜기 실패 ${e?.message ?? e}`); }
+    try { await erosync.profile("edit", p.id, { cycle: "on" }); n++; } catch (e) { log(`성인 기능 월경 켜기 실패 ${e?.message ?? e}`); }
   }
   for (const p of people) {
     if (done.has(p.id)) continue;
@@ -67,13 +67,13 @@ export async function seedErosyncNow(api, erosync, snap, log = () => {}, { fresh
     if (!onlyMissing && opt.cycle && isF(p.gender)) patch.cycle = "on";   // 월경: 여성 인물은 Erosync 월경 추적을 켠다(주기·날짜는 무작위로 정해짐)
     else if (!onlyMissing && opt.cycle && !known(p.gender)) pend.add(p.id);   // 성별을 아직 모름(막 만든 프로필) → 정해지면 위에서 켠다
     if (!Object.keys(patch).length) continue;
-    try { await erosync.profile("edit", p.id, patch); n++; } catch (e) { log(`Erosync 성적 수치 넣기 실패 ${e?.message ?? e}`); }
+    try { await erosync.profile("edit", p.id, patch); n++; } catch (e) { log(`성인 기능 성적 수치 넣기 실패 ${e?.message ?? e}`); }
   }
   all[scope] = [...done].slice(-300);
   await api.pluginStorage.setItem(EROS_KEY, JSON.stringify(all));
   pendAll[scope] = [...pend].slice(-300); if (!pendAll[scope].length) delete pendAll[scope];
   await api.pluginStorage.setItem(EROS_PEND_KEY, JSON.stringify(pendAll));
-  if (n) log(`Erosync: 새 인물 ${n}명의 성적 수치를 무작위 출발값으로 넣었어요`);
+  if (n) log(`성인 기능: 새 인물 ${n}명의 성적 수치를 무작위 출발값으로 넣었어요`);
   return n;
 }
 

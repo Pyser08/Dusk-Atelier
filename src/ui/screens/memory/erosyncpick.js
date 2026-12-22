@@ -30,7 +30,7 @@ export async function pickLoreEntries(ctx) {
         h("span", { style: "flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere" }, h("b", null, e.title), h("small", { class: "rb-muted" }, `${Number(e.chars ?? 0).toLocaleString()}자`)),
         e.analysed ? badge("분석됨") : null)) : h("p", { class: "rb-muted" }, "맞는 항목이 없어요."));
     };
-    const search = h("input", { class: "rb-input", type: "search", placeholder: "이름으로 찾기", "aria-label": "인물 찾기", onInput: (ev) => { q = ev.target.value; paint(); } });
+    const search = h("input", { "data-ime": "live", class: "rb-input", type: "search", placeholder: "이름으로 찾기", "aria-label": "인물 찾기", onInput: (ev) => { q = ev.target.value; paint(); } });
     const all = btn("보이는 것 모두", { size: "sm", onClick: () => { for (const e of filterEntries(entries, q)) picked.add(e.id); paint(); sync(); } });
     const none = btn("모두 해제", { size: "sm", onClick: () => { picked.clear(); paint(); sync(); } });
     paint(); sync();

@@ -1,0 +1,89 @@
+/** @jsxRuntime automatic */
+// Magic UI에서 옮긴 효과들(MIT). 쓰는 곳 원칙(Impeccable delight·Emil 빈도표):
+//  MagicCard   — 마우스 따라 비치는 빛. 마우스 있는 기기에서만, 고를 수 있는 카드에.
+//  BorderBeam  — 테두리를 도는 빛 한 점. '지금 일하는 중'인 카드에만(작업이 끝나면 사라짐).
+//  ShimmerButton — 화면에 하나뿐인 가장 중요한 버튼에만.
+//  NumberTicker — 숫자가 바뀔 때 굴러 올라감(처음 한 번 + 값이 바뀔 때).
+//  AnimatedList — 새로 생긴 기억이 위에 쌓일 때.
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useInView, useMotionTemplate, useMotionValue, useReducedMotion, useSpring } from "motion/react";
+import { cn } from "../cn.js";
+import { spring } from "../motion.js";
+
+export function MagicCard({ children, className, size = 220, ...p }) {
+  const x = useMotionValue(-size), y = useMotionValue(-size);
+  const bg = useMotionTemplate`radial-gradient(${size}px circle at ${x}px ${y}px, color-mix(in oklab, var(--d-text) 4%, transparent), transparent 70%)`;
+  const ring = useMotionTemplate`radial-gradient(${size}px circle at ${x}px ${y}px, color-mix(in oklab, var(--d-accent) 70%, transparent), var(--d-line) 60%)`;
+  const move = (e) => { if (e.pointerType !== "mouse") return; const r = e.currentTarget.getBoundingClientRect(); x.set(e.clientX - r.left); y.set(e.clientY - r.top); };
+  const leave = () => { x.set(-size); y.set(-size); };
+  return (
+    <div {...p} onPointerMove={move} onPointerLeave={leave} data-slot="magic-card" className={cn("group relative rounded-lg", className)}>
+      <motion.div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] p-px [mask:linear-gradient(#fff_0_0)_content-box_exclude,linear-gradient(#fff_0_0)]" style={{ background: ring }} />
+      <div className="dk-glass relative h-full rounded-[inherit] border border-line shadow-card">
+        <motion.div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 transition-opacity duration-300 group-hover:opacity-100" style={{ background: bg }} />
+        <div className="relative">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+// BorderBeam(테두리를 도는 빛)은 12-20 사용자 의견(로딩 같다)으로 BorderGlow(숨 쉬는 빛 + 가끔 스침)와 같은 모양으로 바꿨다. 이름만 남김
+export function BorderBeam({ width = 1.5, className }) { return <BorderGlow width={width} className={className} />; }
+
+// 테두리 빛(12-20 3차, 사용자: 돌아가는 빛이 '로딩 중' 같다): 돌지 않는다. 테두리 위쪽이 포인트 색으로 은은하게 숨 쉬고(밝아졌다 흐려짐),
+// 가끔 옅은 빛 한 줄기가 테두리를 따라 천천히 한 번 스친다(왕복·회전 아님 → 진행 표시처럼 안 보임). transform·opacity만 움직인다.
+// 테두리 모양은 멈춰 있는 가림(mask)이 만든다. 화면 밖·스크롤 중·움직임 줄이기면 멈춘다.
+export function BorderGlow({ width = 1.5, className }) {
+  const ref = useRef(null);
+  const [seen, setSeen] = useState(true);
+  useEffect(() => {
+    const el = ref.current; if (!el || typeof IntersectionObserver !== "function") return;
+    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <div ref={ref} aria-hidden="true" data-seen={seen ? "" : undefined} className={cn("dk-edge pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]", className)}
+      style={{ border: `${width}px solid transparent`, mask: "linear-gradient(transparent,transparent) padding-box, linear-gradient(#000,#000) border-box", maskComposite: "intersect", WebkitMask: "linear-gradient(transparent,transparent) padding-box, linear-gradient(#000,#000) border-box", WebkitMaskComposite: "source-in" }}>
+      <div className="dk-edge-breath absolute inset-0" />
+      <div className="dk-edge-sweep absolute inset-y-0 -left-1/2 w-1/2" />
+    </div>
+  );
+}
+
+export function ShimmerButton({ children, className, ...p }) {
+  return (
+    <button type="button" data-slot="shimmer-button" className={cn("dk-press group relative isolate inline-flex h-12 items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-full px-6 text-base font-bold text-accent-ink outline-none focus-visible:ring-[3px] focus-visible:ring-glow-2/50 [&_svg]:size-[18px]", className)} {...p}>
+      <span aria-hidden="true" className="absolute inset-0 -z-30 overflow-visible blur-[2px] [container-type:size]">
+        <span className="dk-shimmer absolute inset-0 aspect-square h-[100cqh]" style={{ animation: "dk-shimmer-slide 3s ease-in-out infinite alternate" }}>
+          <span className="dk-shimmer absolute -inset-full w-auto [background:conic-gradient(from_225deg,transparent_0,#fff_90deg,transparent_90deg)]" style={{ animation: "dk-spin-around 6s infinite linear" }} />
+        </span>
+      </span>
+      <span aria-hidden="true" className="dk-dusk absolute inset-[1.5px] -z-20 rounded-full" />
+      <span aria-hidden="true" className="absolute inset-0 -z-10 rounded-full shadow-[inset_0_-8px_12px_rgb(255_255_255/.18)] transition-shadow duration-200 group-hover:shadow-[inset_0_-6px_12px_rgb(255_255_255/.32)]" />
+      {children}
+    </button>
+  );
+}
+
+export function NumberTicker({ value, className, decimals = 0 }) {
+  const ref = useRef(null), reduce = useReducedMotion();
+  const mv = useMotionValue(reduce ? value : 0), sp = useSpring(mv, { damping: 60, stiffness: 140 });
+  const seen = useInView(ref, { once: true });
+  useEffect(() => { if (seen) mv.set(value); }, [seen, value, mv]);
+  useEffect(() => sp.on("change", (v) => { if (ref.current) ref.current.textContent = Intl.NumberFormat("ko-KR", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(+v.toFixed(decimals)); }), [sp, decimals]);
+  return <span ref={ref} className={cn("inline-block tabular-nums", className)} aria-label={String(value)}>{reduce ? value.toLocaleString("ko-KR") : 0}</span>;
+}
+
+// items: [{ id, node }] — 새 것이 위로 들어오며 아래를 밀어낸다(스프링).
+export function AnimatedList({ items, className }) {
+  return (
+    <ul className={cn("flex list-none flex-col gap-2", className)}>
+      <AnimatePresence initial={false}>
+        {items.map((it) => (
+          <motion.li key={it.id} layout initial={{ opacity: 0, scale: 0.96, y: -8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }} transition={spring}>{it.node}</motion.li>
+        ))}
+      </AnimatePresence>
+    </ul>
+  );
+}

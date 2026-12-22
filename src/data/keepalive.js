@@ -32,13 +32,15 @@ export function createKeepAlive(api, { now = () => Date.now(), timers = globalTh
     try {
       const t = String(type ?? "");
       if (t === "meta_gemini") { if (ping?.native && ping.swapped && !ping.usage) ping.usage = usageFromMeta(body); return body; }
-      if (typeof body !== "string" || !/^gemini/.test(t)) return body;
+      if (typeof body !== "string") return body;
+      // 신고 #298: OpenRouter 같은 OpenAI 형식 본문도 — 핑 바꾸기와, 내 마지막 말이 든 본 요청 잡기만(스트리밍 추측은 Gemini만)
+      if (!/^gemini/.test(t) && !(ping?.native && body.includes(ping.tag)) && !(arm && body.includes('"messages"'))) return body;
       if (ping?.native && body.includes(ping.tag)) {
         const out = main ? patchBody(main.body, cfg.maxOut) : null; if (!out) return body;   // 못 바꾸면 짧은 표시 글만 나간다
         ping.swapped = true; notePingBody(out, cfg.maxOut); return out;
       }
       // 본 요청 알아보기: 내 마지막 말(또는 기억 블록 표시)이 든 본문. 그 표시가 없으면 15초 안의 스트리밍 요청(보조 호출은 runLLMModel이라 스트리밍이 아니다)
-      if (arm && t !== "gemini_tool" && now() - arm.at < captureMs && (hasNeedle(body, arm.needle) || (t === "gemini_base_stream" && now() - arm.at < 15e3))) { main = { body, at: arm.at }; arm = null; }
+      if (arm && t !== "gemini_tool" && now() - arm.at < captureMs && (hasNeedle(body, arm.needle) || (t === "gemini_base_stream" && now() - arm.at < 15e3))) { if (patchBody(body, cfg.maxOut)) { main = { body, at: arm.at }; arm = null; } }
     } catch (e) { log("캐시 유지 본문 보기 실패", e?.message ?? e); }
     return body;
   }

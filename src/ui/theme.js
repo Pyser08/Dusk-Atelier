@@ -1,4 +1,4 @@
-import { GLASS_IDS } from './glassthemes.js';
+import { GLASS_IDS, GLASS_THEMES } from './glassthemes.js';
 import { alpha, contrast, ensureContrast, isHex, lightnessOf, mixHex, onAccent, withLightness } from './color.js';
 import { ACCENTS, DIRECTIONS, EDGE_V, FONTS, GRADIENTS, ICONW_V, LINEH_V, ROUND_PX, THEME_SETS, VISUAL_KEYS, GLASS_BACKS } from './themekit.js';
 
@@ -24,61 +24,62 @@ export var zoomOf = (t) => (Number.isFinite(t?.zoom) ? t.zoom / 100 : (ZOOM[t?.s
 export var NAME_SWATCHES = ["#f2b8d6", "#f58ea3", "#f5c26b", "#e8e27a", "#9be3c8", "#8fd3ff", "#8ea2ff", "#c4b1ff", "#d7a6ff", "#c9cbe4"];
 export var FOLDER_SWATCHES = ["#8ea2ff", "#c4b1ff", "#f2b8d6", "#f5c26b", "#9be3c8", "#8fd3ff", "#f58ea3", "#a4a7c9"];
 var BASE = {
+  // 12-20: 새 홈(ui-kit 토큰 --d-*)과 같은 무채색 판. 색은 포인트 하나만 쓴다.
   dark: {
     scheme: "dark",
-    backdrop: "rgba(10, 9, 8, 0.6)",
-    win: "#171615",
-    surf: "#211f1d",
-    surf2: "#2b2926",
-    hover: "#272522",
-    line: "#37332f",
-    line2: "#2d2a27",
-    line3: "#47423c",
-    text: "#f3f0eb",
-    sub: "#b9b3aa",
-    mute: "#9d978d",
-    grip: "#6f6960",
-    trackOff: "#403c37",
-    knobOff: "#a8a299",
+    backdrop: "rgba(6, 6, 8, 0.62)",
+    win: "#0f0f11",
+    surf: "#161619",
+    surf2: "#1e1e22",
+    hover: "#1b1b1f",
+    line: "#2a2a2f",
+    line2: "#212125",
+    line3: "#3a3a41",
+    text: "#ededf0",
+    sub: "#a1a1aa",
+    mute: "#8a8a94",
+    grip: "#5c5c66",
+    trackOff: "#34343b",
+    knobOff: "#a1a1aa",
     knobOn: "#ffffff",
     shadow: "0 24px 64px rgba(0, 0, 0, 0.5)",
     shadowSm: "0 10px 28px rgba(0, 0, 0, 0.42)",
     card: "0 1px 2px rgba(0, 0, 0, 0.28), 0 6px 18px rgba(0, 0, 0, 0.18)",
-    ok: "#5fd3a5",
-    warn: "#f2c066",
-    danger: "#f4867a",
-    teal: "#6fd8c4",
-    blue: "#6fa8f2",
-    rose: "#f28fa8",
+    ok: "#4ade80",
+    warn: "#fbbf24",
+    danger: "#f87171",
+    teal: "#5eead4",
+    blue: "#60a5fa",
+    rose: "#fb7185",
     border: "1px",
-    toast: "#2b2926"
+    toast: "#1e1e22"
   },
   light: {
     scheme: "light",
-    backdrop: "rgba(40, 34, 28, 0.32)",
-    win: "#f4f2ef",
+    backdrop: "rgba(24, 24, 27, 0.3)",
+    win: "#f7f7f8",
     surf: "#ffffff",
-    surf2: "#ebe8e3",
-    hover: "#efece8",
-    line: "#e3dfd9",
-    line2: "#e9e5e0",
-    line3: "#d4cec6",
-    text: "#211f1c",
-    sub: "#5a554e",
-    mute: "#6c665e",
-    grip: "#b9b2a8",
-    trackOff: "#cfc9c0",
+    surf2: "#f1f1f3",
+    hover: "#f4f4f5",
+    line: "#e4e4e7",
+    line2: "#ececef",
+    line3: "#d4d4d8",
+    text: "#18181b",
+    sub: "#52525b",
+    mute: "#6b6b74",
+    grip: "#a1a1aa",
+    trackOff: "#d4d4d8",
     knobOff: "#ffffff",
     knobOn: "#ffffff",
-    shadow: "0 24px 64px rgba(50, 38, 28, 0.2)",
-    shadowSm: "0 10px 28px rgba(50, 38, 28, 0.16)",
-    card: "0 1px 2px rgba(50, 38, 28, 0.05), 0 6px 18px rgba(50, 38, 28, 0.06)",
-    ok: "#12775a",
-    warn: "#8a5a00",
-    danger: "#bd2a4a",
-    teal: "#0e7466",
-    blue: "#2a62b8",
-    rose: "#ad2347",
+    shadow: "0 24px 64px rgba(24, 24, 27, 0.18)",
+    shadowSm: "0 10px 28px rgba(24, 24, 27, 0.14)",
+    card: "0 1px 2px rgba(24, 24, 27, 0.05), 0 6px 18px rgba(24, 24, 27, 0.06)",
+    ok: "#15803d",
+    warn: "#a16207",
+    danger: "#be123c",
+    teal: "#0f766e",
+    blue: "#1d4ed8",
+    rose: "#be123c",
     border: "1px",
     toast: "#ffffff"
   },
@@ -411,4 +412,58 @@ export function folderTint(hex, mode) {
   if (!isHex(hex)) return null;
   const c = readableName(hex, mode);
   return { stroke: c, fill: alpha(c, 0.2) };
+}
+
+// ── 12-20 새 꾸미기: 라이트·다크 두 판 + 포인트 색 하나 (새 홈과 같은 모습) ──
+// 예전 꾸미기(테마 묶음·그라데이션·글래스 테마·모양·내 테마)는 화면에서 뺐다. 저장값은 지우지 않고 처음 바꿀 때 legacy에 통째로 남긴다.
+export var POINT_DEFAULT = "#ff7a59";   // 새 홈의 노을 산호
+export var POINTS = [
+  ["coral", "노을 산호", "#ff7a59"], ["rose", "장미", "#f0567a"], ["pink", "분홍", "#f472b6"], ["amber", "호박", "#f5a524"],
+  ["lemon", "레몬", "#e3c341"], ["mint", "민트", "#34d399"], ["teal", "청록", "#2dd4bf"], ["sky", "하늘", "#38bdf8"],
+  ["blue", "파랑", "#3b82f6"], ["indigo", "남색", "#6366f1"], ["lilac", "라일락", "#a78bfa"], ["mono", "회색", "#a1a1aa"]
+];
+var FLAT = { set: "", grad: "", dir: "d", round: "normal", shadowLv: "soft", edge: "normal", font: "base", weight: "normal", lineH: "normal", iconW: "normal",
+  pattern: "none", bgGrad: false, glass: false, cBg: "", cCard: "", cText: "", cSide: "", accUse: "all", mine: [], useLight: "", useDark: "", skin: "classic", gtheme: "mine", gback: "charcoal", winAlpha: 0 };
+var hex6 = (v) => (isHex(v) ? hexOr(v) : "");
+// 예전 저장값에서 그 사람이 보던 포인트 색 하나를 고른다. 아무것도 안 고른 기본 모습이면 새 기본색.
+export function pointOf(themeIn) {
+  const raw = themeIn && typeof themeIn === "object" ? themeIn : {};
+  if (hex6(raw.point)) return hex6(raw.point);
+  const n = normalizeTheme(raw);
+  const glassOn = n.skin === "glass" && n.contrast !== "high";
+  if (glassOn && n.gtheme !== "mine") {
+    const g = GLASS_THEMES.find((x) => x.id === n.gtheme);
+    return g && n.gtheme !== "dusk" ? hex6(g.acc) || POINT_DEFAULT : POINT_DEFAULT;   // 기본 글래스(Dusk 황혼)는 새 기본색으로
+  }
+  const gr = GRADIENTS.find((x) => x.id === n.grad);
+  if (gr) return hex6(gr.a);
+  if (n.set || (n.a && n.a.toLowerCase() !== DEFAULT_THEME.a)) return hex6(n.a) || POINT_DEFAULT;
+  return POINT_DEFAULT;
+}
+// 저장할 모양: 밝기·포인트 색·글자 크기·메뉴 위치·줄 간격·고대비·움직임만 남기고 나머지는 새 홈 모습으로 고정
+export function simpleTheme(themeIn) {
+  const raw = themeIn && typeof themeIn === "object" ? themeIn : {};
+  const n = normalizeTheme(raw);
+  const point = pointOf(raw);
+  const out = { ...n, ...FLAT, v: 3, point, preset: "point", a: point, b: mixHex(point, "#000000", 0.14) };
+  if (raw.legacy && typeof raw.legacy === "object") out.legacy = raw.legacy;
+  else if (raw.v !== 3 && Object.keys(raw).length) { try { out.legacy = JSON.parse(JSON.stringify(raw)); } catch { /* 저장값이 이상하면 남기지 않음 */ } }
+  return out;
+}
+// 밝기마다 읽을 수 있게 맞춘 포인트 색(라이트는 흰 바탕, 다크는 카드 바탕 기준)
+export function pointFor(point, mode) {
+  const p = hex6(point) || POINT_DEFAULT;
+  return mode === "light" ? ensureContrast(p, "#ffffff", 4.5) : ensureContrast(p, "#161619", 4.5);
+}
+// 화면에 칠할 테마: simpleTheme + 밝기에 맞춘 포인트 색
+export function effectiveTheme(themeIn, mode) {
+  const t = simpleTheme(themeIn);
+  const a = pointFor(t.point, mode);
+  return { ...t, a, b: mixHex(a, "#000000", 0.14) };
+}
+// 새 화면(ui-kit)의 밝기·포인트 색 변수
+export function kitLook(themeIn, mode) {
+  const m = mode === "light" ? "light" : "dark";
+  const acc = pointFor(simpleTheme(themeIn).point, m);
+  return { theme: m, vars: { "--d-accent": acc, "--d-accent-ink": onAccent(acc, acc, m === "light" ? "#18181b" : "#1a0a05").fg, "--d-accent-soft": alpha(acc, m === "light" ? 0.09 : 0.13) } };
 }

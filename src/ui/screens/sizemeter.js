@@ -90,7 +90,7 @@ export function renderSizeMeter(ctx) {
   const paintTools = () => {
     if (!st.scan) { replace(toolBox); return; }
     const { canFilter } = pool(st);
-    const search = h("input", { class: "rb-input", type: "search", placeholder: "이름으로 찾기", value: st.q, "aria-label": "이름으로 찾기" });
+    const search = h("input", { "data-ime": "live", class: "rb-input", type: "search", placeholder: "이름으로 찾기", value: st.q, "aria-label": "이름으로 찾기" });
     let t = null;
     search.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { st.q = search.value; st.shown = PAGE; paintList(); }, 200); });
     replace(toolBox, h("div", { class: "rb-sz-tools" },

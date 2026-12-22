@@ -17,8 +17,11 @@ export function usageFromPm(ev) {
   if (!ev || typeof ev !== "object") return null; const md = ev.metadata ?? {}, u = md.usage ?? {};
   const startedAt = Number(md.startedAt), dur = Number(md.durationMs);
   let input = num(u, "inputTokens", "promptTokens", "input_tokens", "prompt_tokens", "input");
-  const cached = num(u, "cachedInputTokens", "cachedTokens", "cacheReadTokens", "cacheReadInputTokens", "cache_read_input_tokens", "cached_tokens", "cacheRead");
+  let cached = num(u, "cachedInputTokens", "cachedTokens", "cacheReadTokens", "cacheReadInputTokens", "cache_read_input_tokens", "cached_tokens", "cacheRead");
   const write = num(u, "cacheWriteTokens", "cacheCreationTokens", "cacheCreationInputTokens", "cache_creation_input_tokens", "cacheWrite");
+  // 신고 #304: 구글이 캐시 칸을 안 주면(캐시 0) 유미는 cacheRead를 빼고 uncachedInput만 보낸다 → 그때만 입력 − 새 입력 − 캐시 쓰기로 읽는다(못 읽음 대신 0%)
+  const uncached = num(u, "uncachedInput", "uncachedInputTokens", "uncached_input_tokens");
+  if (cached == null && input != null && uncached != null && uncached <= input) cached = Math.max(0, input - uncached - (write ?? 0));
   const out = num(u, "outputTokens", "completionTokens", "output_tokens", "completion_tokens", "output");
   if (input != null && cached != null && input < cached) input += cached + (write ?? 0);
   // 12-18 신고 #269: 요금 등급(플렉스)과 유미가 계산한 값 — 칸 이름이 버전마다 달라 흔한 이름을 함께 본다

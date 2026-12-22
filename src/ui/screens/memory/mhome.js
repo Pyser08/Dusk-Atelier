@@ -5,12 +5,15 @@ import { openCare } from "./careui.js";
 import { openEditAll } from "./editall.js";
 import { openAsk } from "./askui.js";
 import { maybePromptIntro } from '../promptstab.js';
+// 2.5.0 새 장기 기억 홈 화면은 이 애드온 안에 든다(예전엔 코어가 ctx.ui2.memoryHome으로 넘겨 줌)
+import { mountMemoryHome } from "../../../ui2/screens/memhome/index.jsx";
 // 오른쪽(PC)·아래(모바일): (PC 고급) 기억 방식 바로 보임 → 설정 한 줄 목록 → 고급 묶음(한 줄씩 접음).
 import { h, replace } from "../../dom.js";
 import { icon } from "../../icons.js";
 import { bfAttach, bfKey, bfRun } from "./bfprogress.js";
 import { advFold, btn, confirmDialog, emptyState, modal, note, openMenu, pageHead, progressBar, promptDialog, segmented, statusCard, switchEl, setSwitch } from "../../kit.js";
 import { LUST_MODES, lustMode } from "../../../engine/nsfwlife.js";
+import { RACES } from "../../../engine/races.js";
 import { injectReasonText } from "../../../engine/memoryinject.js";
 import { USAGE_KINDS, injectLine, usageOf, recentOf } from "../../../engine/memoryusage.js";
 import { mem, fail, gradeBadge, at } from "./common.js";
@@ -50,7 +53,20 @@ export function usageCard(u) {
 }
 
 // 2.4.0 설정 칸: 줄들을 9개 묶음 상자로
-function setPanel(memOptions, memorySettings, extra, adv) {
+function setPanel(memOptions, memorySettings, extra, adv, ctx = null) {
+  // 12-20 사용자 '애드온 설정도 메인 설정처럼 깔끔하게': 새 코어(ctx.ui2.settingsPanel)면 새 설정과 같은 모양(묶음·접힌 요약·📌)으로 그린다.
+  //   칸 정의·저장은 코어 설정 표(defs.js)와 같은 값이라 여기서 바꾸든 설정에서 바꾸든 같다. 장기 기억에만 있는 창(묘사 지침 조각·성인 항목 무작위·
+  //   장르 로어·인물 위키·게이지 배수·고급)은 아래 '장기 기억에만 있는 것'에 짧게 둔다. 옛 코어면 아래 옛 상자 그대로.
+  if (ctx?.ui2?.settingsPanel) {
+    const host = h("div", { class: "rb-mem-set2", style: "display:block" });
+    try { ctx.ui2.settingsPanel(host, { groups: ["memory", "devices", "cache"] }); } catch { return setPanel(memOptions, memorySettings, extra, adv); }
+    const only = [...memOptions.querySelectorAll("[data-mem-only]")];
+    for (const el of only) el.querySelectorAll('[role="switch"]').forEach((x) => { if (el.dataset.memOnly === "nosw") x.remove(); });
+    const more = h("section", { class: "rb-card bordered rb-mem-onlyhere", "aria-label": "장기 기억 화면에만 있는 것" },
+      h("h3", { class: "rb-h3", style: "margin:0 0 6px;font-size:14px" }, "장기 기억 화면에만 있는 것"),
+      ...only, ...extra.filter(Boolean), adv);
+    return h("div", { class: "rb-mem4-col rb-mem4-set rb-mem-options" }, host, more);
+  }
   const pick = (sec) => [...(sec?.children ?? [])].filter((el) => !el.classList.contains("h") && !el.classList.contains("rb-ailegend"));
   const legend = memOptions.querySelector(".rb-ailegend");
   const el = settingsGroups([...pick(memOptions), ...pick(memorySettings), ...extra], { legend, adv });
@@ -85,23 +101,23 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
     orow("사람다운 기억", "관계 종류·호칭·말투·둘만의 추억 등을 기억해요.", inj.human !== false, (o, v) => { o.human = v; }, "human"),
     orow("감정이 시간이 지나면 식어요", "적대·두려움은 빨리, 애정은 천천히 누그러져요.", inj.cool !== false, (o, v) => { o.cool = v; }, "cool"),
     orow("거짓말·오해 추적", "누가 무엇을 잘못 믿는지 기억해요. 분석 모델이 약하면 틀릴 수 있어요.", inj.beliefs === true, (o, v) => { o.beliefs = v; }, "beliefs"));
-  memOptions.append(orow("나 위키 문서 자동 만들기", "모든 채팅의 인물 위키에 ‘나’(페르소나) 문서를 자동으로 만들어요. 켜면 기록 AI가 다른 인물처럼 나의 기본 성격·수치·감정·개요도 채워요(대화에서 드러난 것만, 내 행동·말은 지어내지 않아요). 페르소나 이름·설명은 ‘나’ 칸에 보이고 바뀌면 따라 고쳐요.", inj.meDoc === true, (o, v) => { o.meDoc = v; if (v) setTimeout(() => ctx.memory?.meDoc?.sync?.({ force: true }).catch?.(() => {}), 300); }, "meDoc"));
-  memOptions.append(orow("바꾼 페르소나를 로어북에", "채팅 도중 페르소나를 바꾸면 옛 페르소나 설명을 이 봇의 로어북에 그 이름의 인물 항목으로 넣어요(이름이 나올 때 켜짐). 설명 안의 {{user}}는 옛 페르소나 이름으로 바꿔요. 같은 페르소나는 다시 바꿔도 그 항목만 고쳐요.", inj.personaLore === true, (o, v) => { o.personaLore = v; }, "personaLore"));
+  memOptions.append(orow("나 위키 문서 자동 만들기", "모든 채팅의 인물 위키에 ‘나’ 문서를 자동으로 만들고, 대화에서 드러난 성격·수치·감정을 기록해요.", inj.meDoc === true, (o, v) => { o.meDoc = v; if (v) setTimeout(() => ctx.memory?.meDoc?.sync?.({ force: true }).catch?.(() => {}), 300); }, "meDoc"));
+  memOptions.append(orow("바꾼 페르소나를 로어북에", "채팅 도중 페르소나를 바꾸면 이전 페르소나 설명을 이 봇의 로어북에 인물 항목으로 저장해요.", inj.personaLore === true, (o, v) => { o.personaLore = v; }, "personaLore"));
   memOptions.append(orow("세계 탭 (장소·물건·세력·목표·소문)", "응답에 나온 장소·물건·세력, 인물 목표, 누가 누구에게 무엇을 들었는지 기록해 ‘세계’ 탭에 모으고 장면에 맞는 것만 넣어요.", inj.world === true, (o, v) => { o.world = v; }, "world", true));
   // 2.4.0 새 기능(목표·전개 묶음): 이야기 뒤에서 · 목표대로 행동 · 주사위 · 모순 풀기 · 사람다움 더하기
   { const segRow = (title, text, v0, opts, set, cost) => h("div", { class: "rb-srow rb-sg-seg" }, h("span", { class: "t" }, h("span", null, title, cost ? aiTag(cost) : null), h("small", null, text)),
       h("select", { class: "rb-input", "aria-label": title, style: "width:auto", onChange: (e) => saveQuiet((st) => { st.inject ??= {}; set(st.inject, e.target.value); }, e.target, e.target.value) }, opts.map(([v, l]) => h("option", { value: v, selected: v === v0 }, l))));
     memOptions.append(
-      segRow("이야기 뒤에서 (뒷이야기)", "유저가 없는 자리에서 인물이 한 일·속마음을 기록해요(기록할 때 같이, 호출 추가 없음). 유저가 모를 일은 흐리게 보여요.", inj.behind ?? "some", [["off", "끔"], ["some", "가끔"], ["often", "자주"]], (o, v) => { o.behind = v; }, "behind"),
+      segRow("이야기 뒤에서 (뒷이야기)", "유저가 없는 자리에서 인물이 한 일·속마음을 기록해요. 유저가 모를 일은 흐리게 보여요.", inj.behind ?? "some", [["off", "끔"], ["some", "가끔"], ["often", "자주"]], (o, v) => { o.behind = v; }, "behind"),
       orow("뒷이야기를 복선으로 넣기", "켜면 장면 인물의 뒷이야기를 요청에 넣어 은근히 복선으로 써요. 끄면 화면에서 ‘복선으로’ 켠 것만 넣어요.", inj.behindHint === true, (o, v) => { o.behindHint = v; }, "behind"),
-      segRow("목표대로 행동하기", "인물이 품은 목표와 다음 행동을 요청에 넣어 스스로 움직이게 해요. 유저가 상대인 행동은 주사위 없이 관계·페르소나로 정해요.", inj.goalAct ?? "normal", [["off", "끔"], ["weak", "약하게"], ["normal", "보통"], ["strong", "강하게"]], (o, v) => { o.goalAct = v; }, "plusgoal"),
-      orow("좌절과 전환점", "크게 진 인물이 겁만 먹지 않고 성격대로 되갚거나 숨어서 다시 계획해요. 큰 사건을 겪으면 성격이 ‘전 → 지금’으로 바뀌고 요청에도 반영돼요. 인물 위키 › 목표 탭에서 보고 지울 수 있어요.", inj.arc !== false, (o, v) => { o.arc = v; }, "arc"),
+      segRow("목표대로 행동하기", "인물이 품은 목표와 다음 행동을 대화에 반영해 스스로 움직이게 해요.", inj.goalAct ?? "normal", [["off", "끔"], ["weak", "약하게"], ["normal", "보통"], ["strong", "강하게"]], (o, v) => { o.goalAct = v; }, "plusgoal"),
+      orow("좌절과 전환점", "큰 좌절이나 사건을 겪은 인물이 성격대로 대응하거나 성향이 변하고, 그 변화가 대화에 반영돼요.", inj.arc !== false, (o, v) => { o.arc = v; }, "arc"),
       orow("화면 밖 계획", "장면에 없는 적대 인물 한 명이 뒤에서 움직이고, 유저에게는 가끔 흔적만 보여요. ‘좌절과 전환점’이 켜져 있어야 해요.", inj.offscreen !== false, (o, v) => { o.offscreen = v; }, "offscreen"),
       orow("사건의 여파", "불탄 가게, 오른 물가, 바뀐 분위기처럼 사건이 세상에 남긴 변화를 기억하고 이야기 날짜를 따라 서서히 회복시켜요. 장기기억 › 세계 › 여파에서 보고 지울 수 있어요.", inj.ripple !== false, (o, v) => { o.ripple = v; }, "ripple"),
       orow("인물의 하루", "인물이 시간대마다 하던 일을 기억해요. 새로 만나거나 시간이 건너뛰면 하던 일이 있는 모습으로 나와요. 장기기억 › 세계 › 일과에서 보고 지울 수 있어요.", inj.routine !== false, (o, v) => { o.routine = v; }, "routine"),
       segRow("우연한 일", "유저와 상관없는 작은 일이 가끔 배경에서 일어나요. 싸움·고백·성인 장면과 큰 사건 직후에는 쉬어요.", inj.chance ?? "weak", [["off", "끄기"], ["weak", "드물게"], ["normal", "가끔"], ["strong", "자주"]], (o, v) => { o.chance = v; }, "chance"),
-      segRow("이번 판의 결", "새 채팅마다 인물의 작은 성향 차이·남모를 고민·초반 사건을 한 번 뽑아 그 채팅 내내 유지해요. 봇 설정이 늘 먼저예요. 하던 채팅에는 자동으로 넣지 않아요.", inj.grain ?? "normal", [["off", "끔"], ["weak", "약하게"], ["normal", "보통"], ["strong", "강하게"]], (o, v) => { o.grain = v; }, "grain"),
-      orow("목표 주사위", "유저와 상관없는 인물 행동(인물끼리·상황 속)의 성패를 코드 주사위로 정해요. 주사위 줄은 요청 맨 끝이라 캐시에 영향이 거의 없어요.", inj.dice !== false, (o, v) => { o.dice = v; }),
+      segRow("이번 판의 결", "새 채팅마다 인물의 작은 성향 차이·고민·초반 사건을 무작위로 정해 그 채팅 내내 유지해요(봇 설정 우선).", inj.grain ?? "normal", [["off", "끔"], ["weak", "약하게"], ["normal", "보통"], ["strong", "강하게"]], (o, v) => { o.grain = v; }, "grain"),
+      orow("목표 주사위", "유저와 무관한 인물 행동의 성패를 무작위 주사위로 정해요.", inj.dice !== false, (o, v) => { o.dice = v; }),
       segRow("주사위 난이도", "후하게일수록 잘 성공해요.", inj.diceLevel ?? "normal", [["weak", "후하게"], ["normal", "보통"], ["strong", "엄격하게"]], (o, v) => { o.diceLevel = v; }),
       segRow("이야기 모순 풀기", "앞뒤가 안 맞는 기록이 생기면 어떻게 할지 골라요. 기본은 기록을 몰래 고치지 않고 인물 성격에 맞는 이유로 이야기 안에서 풀어요.", inj.conflict ?? "character", [["character", "성격대로 풀기"], ["fix", "기록 고치기(확신 높은 쪽)"], ["keep", "그냥 두기"], ["ask", "물어보기"]], (o, v) => { o.conflict = v; }, "conflict"),
       orow("사람다움 더하기", "기분·피로, 말과 속마음, 약속, 곱씹기, 취향 변화, 넘지 않는 선을 기록해 장면 인물에게 반영해요. 피로가 쌓이면 ‘탈진’ 상태이상이 생겨요.", inj.human2 !== false, (o, v) => { o.human2 = v; }, "human2"));
@@ -114,10 +130,10 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
     const DEV = [["guess", "마음 온도차·착각"], ["tell", "몸의 신호"], ["unsaid", "하지 못한 말·다음 날 어색함"], ["firsts", "처음들·속도"], ["noted", "사소한 기억·우리끼리"], ["eyes", "주변의 눈"], ["world", "세계의 방해·장면의 긴장"]];
     const off = new Set(C.off ?? []);
     // 줄 묶음 하나(id rb-mem-contra)로 넣어 설정 칸 '관계·감정' 상자로 함께 옮겨지게(mhomeset BY_ID)
-    memOptions.append(h("div", { class: "rb-mem-contra", id: "rb-mem-contra" }, h("div", { class: "rb-srow rb-mem-contra-h" }, h("span", { class: "t" }, h("b", null, "💘 연애·모순"), h("small", null, "‘평소엔 안 그런데 너한테만’ — 성격·관계·상황이 어긋나는 곳을 장면에 살려요. 기록할 때 같이(호출 추가 없음), 요청엔 바뀔 때만 글이 바뀌어요."))),
+    memOptions.append(h("div", { class: "rb-mem-contra", id: "rb-mem-contra" }, h("div", { class: "rb-srow rb-mem-contra-h" }, h("span", { class: "t" }, h("b", null, "💘 연애·모순"), h("small", null, "‘평소엔 안 그런데 너한테만’처럼 성격·관계·상황의 어긋남을 장면에 살려요."))),
       orow("연애·모순 쓰기", "끄면 예전 호감 지침만 써요. 저장된 기록은 그대로 남아요.", C.on !== false, setC((c, v) => { c.on = v; })),
       sel("속도", "단계를 건너뛰지는 않아요. 한 단계에 머무는 시간만 달라져요.", C.pace ?? "slow", [["slow", "느리게 (기본)"], ["normal", "보통"], ["fast", "빠르게"]], setC((c, v) => { c.pace = v; })),
-      sel("‘하필 그때’ 세계 방해", "무르익었을 때 누가 들어오거나 전화가 오는 일. 세계·다른 인물에게만 일어나요(내 행동은 정하지 않아요). 다시 요청해도 같은 결과.", intNow, [["auto", "자동 (긴장·단계로)"], ["m5", "드물게 5%"], ["m15", "가끔 15%"], ["m30", "자주 30%"], ["off", "끔"]], setC((c, v) => { c.interrupt = v === "auto" ? { mode: "auto" } : v === "off" ? { mode: "off" } : { mode: "manual", pct: Number(v.slice(1)) }; })),
+      sel("‘하필 그때’ 세계 방해", "분위기가 무르익었을 때 제3자가 들어오거나 전화가 오는 방해 이벤트를 넣어요(내 행동은 정하지 않아요).", intNow, [["auto", "자동 (긴장·단계로)"], ["m5", "드물게 5%"], ["m15", "가끔 15%"], ["m30", "자주 30%"], ["off", "끔"]], setC((c, v) => { c.interrupt = v === "auto" ? { mode: "auto" } : v === "off" ? { mode: "off" } : { mode: "manual", pct: Number(v.slice(1)) }; })),
       orow("성인 장면에도 적용", "수줍은데 대담함 · 처음의 서투름 · 다음 날 아침. 이 채팅에 성인 프로필이 있을 때만 넣어요.", C.adult !== false, setC((c, v) => { c.adult = v; })),
       h("details", { class: "rb-srow rb-mem-contra-dev" }, h("summary", null, "세부 장치 7개"), h("div", { class: "rb-mem-contra-devs" }, DEV.map(([k, l]) => orow(l, "", !off.has(k), setC((c, v) => { const o = new Set(c.off ?? []); if (v) o.delete(k); else o.add(k); c.off = [...o]; })))))));
   }
@@ -126,7 +142,7 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
     const draw = () => host.replaceChildren(segmented(LUST_MODES, now, (v) => { const old = now; now = v; saveQuiet((st) => { st.inject ??= {}; st.inject.lustMax = v; }, null, v, () => { now = old; draw(); }); }, "성욕이 가득 찼을 때")); draw();
     memOptions.append(h("div", { class: "rb-srow", id: "rb-mem-lustmax", style: "flex-direction:column;align-items:stretch;gap:8px" }, h("span", { class: "t" }, h("span", null, "성욕이 가득 찼을 때", aiTag("lustmax")),
       h("small", null, "인물의 성욕 게이지가 90을 넘었을 때예요. 끄기: 게이지만 기록하고 응답에는 안 알려요. 간접적으로 전달(기본): 시선·말투 같은 작은 신호로만 비쳐요. 이벤트 발생: 인물이 먼저 다가가요.")), host)); }
-  memOptions.append(guidesRow(ctx, idx, save));
+  { const g = guidesRow(ctx, idx, save); g.dataset.memOnly = "nosw"; memOptions.append(g); }   // 새 모양에선 켜기는 위 표에, 조각 고치기만 아래에
   memOptions.append(heartRow(idx, save));
   memOptions.append(quirkRow(idx, save));
   memOptions.append(romanceRow(idx, save));
@@ -137,12 +153,12 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
   { const fxRow = cacheFxRow(ctx); if (fxRow) memOptions.append(fxRow); }   // 12-16 캐시 적중 이펙트
   memOptions.append(orow("상태이상", "취함·부상·감기·최음제·수면 부족처럼 인물에게 생긴 상태를 기록하고, 나을 때까지(또는 정한 날만큼) 행동에 반영해요. 인물 위키와 이름 상태창에 보여요.", inj.status !== false, (o, v) => { o.status = v; }, "status"));
   memOptions.append(orow("옷차림·액세서리", "인물이 부위별로 입은 옷과 액세서리를 기록해요(간단히 + 삽화용 상세). 장면에 넣고 캐릭터 상태창·인물 위키에서 봐요.", inj.outfit !== false, (o, v) => { o.outfit = v; }, "outfit"));
-  memOptions.append(orow("종족", "인물의 종족(엘프·수인·서큐버스 등)을 기록해 체질·발정기·임신·성감대·몸 모형에 반영해요. 성격·말투는 바꾸지 않아요. 인물 위키 › 관계 › 종족에서 고칠 수 있어요.", inj.race !== false, (o, v) => { o.race = v; }, "race"));
+  memOptions.append(orow("종족", "인물의 종족(엘프·수인 등)을 기록해 체질·발정기·임신·성감대에 반영해요.", inj.race !== false, (o, v) => { o.race = v; }, "race"));
   memOptions.append(orow("캐릭터 상태창 (본문 이름 링크)", "응답 본문에 나온 인물 이름을 누르면 그 인물의 캐릭터 상태창(사진·수치·상태·옷차림·요약·NSFW)이 떠요. 끄면 이름이 그대로 보여요.", inj.nameLinks !== false, (o, v) => { o.nameLinks = v; }, "namelinks"));
-  memOptions.append(orow("장면 상태창 (응답 아래)", "응답 아래 로어북 버튼 위에 날짜·시간·장소·날씨·등장인물을 날씨에 맞게 움직이는 배경으로 보여 줘요. 날씨 줄을 기록기에 더해요.", inj.scenePanel !== false, (o, v) => { o.scenePanel = v; }, "scenepanel"));
-  memOptions.append(orow("분기한 채팅에 기억 이어받기", "채팅을 분기·복사하면 갈라지기 전까지의 기억을 원래 채팅에서 이어받아요(기억이 빈 채팅만). 갈라진 뒤의 기록은 들어오지 않아요.", inj.forkInherit !== false, (o, v) => { o.forkInherit = v; }, "fork"));
+  memOptions.append(orow("장면 상태창 (응답 아래)", "응답 아래에 날짜·시간·장소·날씨·등장인물 상태창을 움직이는 배경으로 보여 줘요.", inj.scenePanel !== false, (o, v) => { o.scenePanel = v; }, "scenepanel"));
+  memOptions.append(orow("분기한 채팅에 기억 이어받기", "채팅을 분기·복사하면 갈라지기 전까지의 기억을 자동으로 이어받아요.", inj.forkInherit !== false, (o, v) => { o.forkInherit = v; }, "fork"));
   // 요약된 옛 대화 빼고 보내기(2.0.1): 하이파처럼 전체 문맥을 줄인다. 기본 켜짐(끈 사람만 false)
-  memOptions.append(orow("옛 대화 자르기", "대화 기록이 한도를 넘으면 장기 기억이 정리한 옛 대화를 잘라 최근 20%만 보내고, 다시 한도에 찰 때까지 그대로 둬요. 자르는 턴만 프롬프트 캐시가 다시 시작돼서, 리스가 매 턴 조금씩 자를 때보다 훨씬 싸요. 아직 정리 안 된 대화는 자르지 않아요. 기억 기능을 끈 채 캐싱만 쓸 때는, 리스가 이미 매 턴 자르고 있는 채팅에서만 최근 절반을 남기고 잘라요(요약은 안 들어가요).", inj.trimOld !== false, (o, v) => { o.trimOld = v; }, "trim"));
+  memOptions.append(orow("옛 대화 자르기", "대화 기록이 한도를 넘으면 이미 정리된 옛 대화를 한꺼번에 잘라 최근 20%만 보내요. 조금씩 자를 때보다 캐시 효율이 높아 비용이 줄어요.", inj.trimOld !== false, (o, v) => { o.trimOld = v; }, "trim"));
   memOptions.append(orowS("지난 대화 분석에 함께 기록", "지난 대화 분석 때 인물 위키도 함께 채워요. 묶음마다 AI 호출이 1번쯤 더 들어요.", S.backfillExtras !== false, (st, v) => { st.backfillExtras = v; }, "backfill"));
   // 2.2.11 지난 대화 분석 속도: 묶음 크기(한 번에 묻는 AI 응답 수)·동시 처리(요청 한도가 나면 자동으로 줄임)
   const selS = (label, v0, opts, set) => h("select", { class: "rb-input", "aria-label": label, style: "width:auto", onChange: (e) => save((st) => set(st, Number(e.target.value))) }, opts.map(([v, l]) => h("option", { value: v, selected: v === v0 }, l)));
@@ -151,7 +167,7 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
       selS("묶음 크기", Number(S.backfillBatch) || 3, [[1, "1개씩"], [2, "2개씩"], [3, "3개씩(기본)"], [5, "5개씩"], [8, "8개씩"]], (st, v) => { st.backfillBatch = v; }),
       selS("동시 처리", Number(S.backfillParallel) || 1, [[1, "하나씩(기본)"], [2, "2개 동시"], [3, "3개 동시"]], (st, v) => { st.backfillParallel = v; }))));
   // 12-11 인물 프로필(기본 성격·일반 칸·성인 칸) 호출 하나에 넣는 인물 수(사용자, 기본 5). 호출은 턴마다 종류별 1번이라 남은 인물은 다음 턴에
-  memOptions.append(h("div", { class: "rb-srow", id: "rb-mem-profbatch" }, h("span", { class: "t" }, "인물 프로필 묶음", h("small", null, "기본 성격·일반 칸·성인 칸을 만들 때 호출 하나에 넣는 인물 수예요. 호출은 턴마다 종류별 1번(합쳐서 3번 안)이고, 남은 인물은 다음 턴에 이어서 만들어요. 크게 하면 빨리 채워지지만 답이 길어져 잘리거나 거절될 수 있어요.")),
+  memOptions.append(h("div", { class: "rb-srow", id: "rb-mem-profbatch" }, h("span", { class: "t" }, "인물 프로필 묶음", h("small", null, "프로필을 만들 때 한 번의 호출로 처리할 인물 수예요. 크게 하면 빨리 채워지지만 응답이 잘리거나 거절될 수 있어요.")),
     selS("인물 프로필 묶음", Number(S.profileBatch) || 5, [[1, "1명씩"], [2, "2명씩"], [3, "3명씩"], [4, "4명씩"], [5, "5명씩(기본)"], [6, "6명씩"], [8, "8명씩"], [10, "10명씩"]], (st, v) => { st.profileBatch = v; })));
   // addon-rebuild: ‘지난 대화 분석에 Erosync도’는 뺐다 — 성인 프로필은 장기기억이 기본 성격과 함께 만든다
   // 신고 #71: '월경·임신 기록'이 인물 위키 설정 깊숙이 있어 꺼진 줄 몰랐다 → 성인 묶음에 바로(인물 위키 설정 값을 그대로 바꿈)
@@ -159,14 +175,14 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
     if (M.flow) (async () => {
       const st = tracked(ctx, await M.flow.settings()); if (st.status().blocked) return;
       const raw = st.rawSnapshot(), on0 = raw?.sexualDesireEnabled === true && raw?.features?.openness?.cycle === true;
-      replace(cycRow, h("span", { class: "t" }, h("span", null, "월경·임신 기록", aiTag("cycle")), h("small", null, "여성 인물의 월경 주기를 이야기 날짜로 따라가고, 피임 없이 관계하면 배란일 확률로 임신을 굴려요. 결과는 인물 위키 › 성인 탭에(본인이 아는지까지). 끄면 체내 정액만 기록하고 임신은 굴리지 않아요.")),
+      replace(cycRow, h("span", { class: "t" }, h("span", null, "월경·임신 기록", aiTag("cycle")), h("small", null, "여성 인물의 월경 주기를 이야기 날짜로 추적하고, 피임 없는 관계 시 임신 여부를 계산해 인물 위키 성인 탭에 기록해요.")),
         switchEl(on0, { label: "월경·임신 기록", onChange: (v, el) => { setSwitch(el, v); try { st.update((x) => { x.features ??= {}; x.features.openness ??= {}; x.features.openness.cycle = v; if (v) x.sexualDesireEnabled = true; }); ctx.toast(v ? "월경·임신 기록을 켰어요. 다음 응답부터 따라가요." : "월경·임신 기록을 껐어요."); } catch (e) { fail(ctx)(e); } } }));
       cycRow.hidden = false;
     })().catch(() => {}); }
-  memOptions.append(adultSeedRow(ctx));   // 2.2.6 처음 등장 때 성인 항목 무작위로(누르면 설정 창, 기본 꺼짐)
-  memOptions.append(genreLoreRow(ctx));   // 0.4.0 성적 취향 장르 로어
+  { const r = adultSeedRow(ctx); if (r) r.dataset.memOnly = "1"; memOptions.append(r); }   // 2.2.6 처음 등장 때 성인 항목 무작위로(누르면 설정 창, 기본 꺼짐)
+  { const r = genreLoreRow(ctx); if (r) r.dataset.memOnly = "1"; memOptions.append(r); }   // 0.4.0 성적 취향 장르 로어
   // 숫자 칸(기억 넣기 토큰·대화 기록 한도)은 맨 아래(2.1.5). 리수폿 일괄 사용은 리수폿 화면에 있어 여기선 뺐다.
-  memOptions.append(h("div", { class: "rb-srow rb-mem-tokens", id: "rb-mem-tokens" }, h("span", { class: "t" }, "기억 넣기 토큰", h("small", null, "응답마다 넣는 기억의 양이에요. ‘인물 기억’은 장면에 나온 인물들의 기억을 넣는 몫이라, 기억이 적게 들어가면 이걸 올리세요(인물당 기억 수와 비슷한 기억 칸도 같이 늘어요). ‘전체 상한’은 항상 넣는 인물·비슷한 기억·성인 프로필·몸 상태·장면 계획 같은 부가 칸까지 합친 양이라, 넘치면 덜 중요한 칸부터 빠져요. 1~2만이면 충분하고, 너무 크면 비용이 늘고 모델이 앞부분을 놓쳐요.")),
+  memOptions.append(h("div", { class: "rb-srow rb-mem-tokens", id: "rb-mem-tokens" }, h("span", { class: "t" }, "기억 넣기 토큰", h("small", null, "응답마다 넣는 기억의 양이에요. ‘인물 기억’은 등장인물 몫, ‘전체 상한’은 부가 정보까지 합친 최대치예요. 너무 크면 비용이 늘고 앞내용을 놓칠 수 있어요.")),
     h("div", { class: "rb-mem-tokpair", style: "display:flex;gap:8px;flex-wrap:wrap" },
       num("인물 기억", () => inj.targetTokens ?? 2000, (s, v) => { s.inject ??= {}; s.inject.targetTokens = v; if ((s.inject.capTokens ?? 0) < v) s.inject.capTokens = v; }, { min: 200, max: 100000, step: 100, def: 2000 }),
       num("전체 상한", () => inj.capTokens ?? 8000, (s, v) => { s.inject ??= {}; s.inject.capTokens = Math.max(v, s.inject.targetTokens ?? 0); }, { min: 200, max: 100000, step: 100, def: 8000 }))));
@@ -181,9 +197,9 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
     replace(budgetRow, h("span", { class: "t" }, "자동 기록 입력 예산", defHint(96000, "토큰"), h("small", null, "인물 위키 자동 기록이 한 번에 읽는 글의 양(토큰)이에요. 기본값이면 충분해요.")), inp);
     budgetRow.hidden = false;
   })().catch(() => {});
-  memOptions.append(h("div", { class: "rb-srow rb-mem-trimlimit", id: "rb-mem-trimlimit" }, h("span", { class: "t" }, "대화 기록 한도", h("small", null, "‘옛 대화 자르기’가 자르기 시작하는 대화 기록 양(토큰)이에요. 리스 최대 컨텍스트가 이보다 작으면 리스가 보내는 만큼을 한도로 써요. 리스 정보창의 ‘입력 토큰’은 자르기 전 숫자예요. 실제로 줄인 양은 기록에 보여요.")),
+  memOptions.append(h("div", { class: "rb-srow rb-mem-trimlimit", id: "rb-mem-trimlimit" }, h("span", { class: "t" }, "대화 기록 한도", h("small", null, "‘옛 대화 자르기’가 작동하는 기준(토큰)이에요. 리스 최대 컨텍스트가 더 작으면 리스 한도를 따라요.")),
     num("토큰", () => inj.trimLimit ?? 120000, (s, v) => { s.inject ??= {}; s.inject.trimLimit = v; }, { min: 8000, max: 2000000, step: 1000, def: 120000 })));
-  memOptions.append(    orow("자른 자리에 줄거리 남기기", "자른 옛 대화 대신 장면 요약을 시간순으로 한 덩어리 넣어요(하이파처럼). 자르는 순간에만 바뀌어 캐시를 깨지 않아요. AI 호출은 없어요.", inj.trimStory !== false, (i, v) => { i.trimStory = v; }));
+  memOptions.append(    orow("자른 자리에 줄거리 남기기", "자른 옛 대화 자리에 장면 요약을 시간순으로 넣어 줄거리를 이어 줘요.", inj.trimStory !== false, (i, v) => { i.trimStory = v; }));
 
   return { memorySettings, memOptions };
 }
@@ -205,7 +221,7 @@ function erosyncRow(ctx, m, redraw) {
   if (!ctx.erosync) return null;
   return h("button", { type: "button", class: "rb-card bordered rb-srow rb-me-entry", id: "rb-mem-go-erosync", onClick: () => { m.page = "erosync"; redraw(); } },
     h("span", { class: "rb-mem-av rb-me-av sm", "aria-hidden": "true" }, icon("shield", 18)),
-    h("span", { class: "t" }, "NSFW 설정", h("small", null, `${ctx.erosync.on() ? "켜져 있어요." : "꺼져 있어요."} Erosync가 인물마다 성향·관계·목표를 읽어 두고, 다음 응답의 장면 계획을 요청에 넣어요. 켜기·user에게도 적용은 위에서, 수위·동작은 ‘장면·수위’, 인물 분석·프롬프트는 ‘분석·관리’ 탭에서 바꿔요.`)),
+    h("span", { class: "t" }, "NSFW 설정", h("small", null, `${ctx.erosync.on() ? "켜져 있어요." : "꺼져 있어요."} 인물의 성향·관계·목표를 분석해 다음 응답의 장면 계획을 세워요.`)),
     h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 16)));
 }
 
@@ -229,6 +245,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
   const cur = await curP;
   const embedBar = await embedBanner(ctx, redraw).catch(() => null);
   if (!cur) {
+    m.detailJump = null; m.homeSub = null;   // 채팅이 없으면 찾기에서 고른 안쪽 화면은 버린다(나중에 엉뚱하게 열리지 않게)
     // 열린 채팅이 없어도 전체 설정(기억 옵션·임베딩·프롬프트·고급)은 바꿀 수 있다
     const idx0 = await M.store.getIndex();
   const { memorySettings, memOptions } = await settingsCards(ctx, M, idx0, redraw);
@@ -243,11 +260,19 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     // 2.2.0: 채팅이 없어도 같은 칸 나누기(한눈에·옵션·설정). 기록 칸은 채팅이 있어야 해서 뺀다.
     const empty = emptyState({ icon: "brain", title: "열린 채팅이 없어요", text: "채팅을 열면 그 채팅의 기억을 보여 줘요. 설정은 채팅 없이도 바꿀 수 있어요.",
       actions: [{ label: "다른 채팅 보기", icon: "list", onClick: () => { m.page = "bots"; redraw(); } }] });
+    if (ctx.ui2) { const kit = h("div", { class: "rb-mem-kit" }); replace(host, kit); mountMemoryHome(ctx, kit, { empty: true, otherChats: () => { m.page = "bots"; redraw(); } }); return; }
     const { tabs: tabRow, panels: panelEls } = memTabs(m, [["glance", "한눈에"], ["opt", "설정"]], {
       glance: h("div", { class: "rb-mem4-col" }, empty),
-      opt: setPanel(memOptions, memorySettings, [potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx)], ctx.prefs.advanced ? gHost : advFold(ctx, "memory", true)),
+      opt: setPanel(memOptions, memorySettings, [potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx)], ctx.prefs.advanced ? gHost : advFold(ctx, "memory", true), ctx),
     });
     return replace(host, h("div", { class: "rb-mem3 rb-mem4-wrap" }, h("div", { class: "rb-mem2-main rb-mem4" }, memHead(ctx, redraw), embedBar, tabRow, ...panelEls)));
+  }
+  // 찾기에서 위키·세계·상황·시간선을 골랐으면(crail.js → index.js가 m.detailJump로 넘김) 지금 채팅의 그 칸으로 바로 간다(2.5.0)
+  if (m.detailJump) {
+    let tab = m.detailJump; m.detailJump = null;
+    if (tab === "world") { const ix = await M.store.getIndex().catch(() => null); if (ix?.settings?.inject?.world !== true) tab = "people"; }
+    m.botId = cur.chaId; m.chatIndex = cur.ti; m.tab = tab; m.personKey = ""; m.page = "detail";
+    return redraw();
   }
   // 채팅 본문은 느릴 수 있으므로 화면을 먼저 그리고, 백필 분석용 데이터는 백그라운드에서 읽는다.
   const cacheKey = `${cur.chaId}:${cur.chatId}:${cur.ci}:${cur.ti}`;
@@ -375,11 +400,12 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
   let failCount = 0, failLast = "";
   try { const fl = M.failLog ? await M.failLog.list() : []; failCount = fl.length; failLast = fl[0] ? `${fl[0].area} · ${fl[0].title}` : ""; } catch { /* 목록 없이 */ }
   // 도구 6개(2.4.0): 흩어진 버튼을 한곳에. 실패·전체 기록은 '기록 로그' 하나로(메뉴에서 고름)
-  const tool = (ic, k, name, sub, onClick, id, badge) => h("button", { type: "button", class: "rb-card bordered rb-mh-tool", style: `--k:${k}`, onClick, id }, h("span", { class: "ico", "aria-hidden": "true" }, icon(ic, 18)), h("span", { class: "t" }, h("b", null, name), h("small", null, sub)), badge ? h("span", { class: "rb-mem-failn" }, String(badge)) : null);
+  const toolList = [], entList = [];   // 12-20 새 UI(ctx.ui2.memoryHome)에 넘길 데이터
+  const tool = (ic, k, name, sub, onClick, id, badge) => (toolList.push({ icon: ic, name, sub, open: onClick, id, badge }), h("button", { type: "button", class: "rb-card bordered rb-mh-tool", style: `--k:${k}`, onClick, id }, h("span", { class: "ico", "aria-hidden": "true" }, icon(ic, 18)), h("span", { class: "t" }, h("b", null, name), h("small", null, sub)), badge ? h("span", { class: "rb-mem-failn" }, String(badge)) : null));
   let logsBtn = null;
-  const openLogs = () => {
+  const openLogs = (e) => {
     if (!M.eventLog) return openFailLog(ctx).then(() => redraw()).catch(fail(ctx));
-    openMenu(ctx.win, logsBtn, [
+    openMenu(ctx.win, (e?.currentTarget?.isConnected ? e.currentTarget : null) ?? logsBtn, [
       { label: `실패 기록${failCount ? ` · ${failCount}건` : ""}`, icon: "alert", onClick: () => openFailLog(ctx).then(() => redraw()).catch(fail(ctx)) },
       { label: "전체 기록 (디버깅)", icon: "list", onClick: () => openEventLog(ctx).catch(fail(ctx)) }]);
   };
@@ -413,8 +439,8 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     qrow("세계 탭", qi.world === true, (o, v) => { o.world = v; }, true));
 
   // 2.4.0: 위키 칸 입구 — 인물 위키는 크게(강조색), 나머지는 아이콘 단추
-  const wgo = (ic, k, name, sub, onClick, id, off = false) => h("button", { type: "button", class: ["rb-card", "bordered", "rb-mh-wbtn", off && "is-off"], style: `--k:${k}`, onClick, id },
-    h("span", { class: "ico", "aria-hidden": "true" }, icon(ic, 20)), h("span", { class: "t" }, h("b", null, name), h("small", null, off ? "설정에서 ‘세계 탭’을 켜면 모여요" : sub)), h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 16)));
+  const wgo = (ic, k, name, sub, onClick, id, off = false) => (entList.push({ icon: ic, name, sub: off ? "설정에서 ‘세계 탭’을 켜면 모여요" : sub, open: onClick, id, off }), h("button", { type: "button", class: ["rb-card", "bordered", "rb-mh-wbtn", off && "is-off"], style: `--k:${k}`, onClick, id },
+    h("span", { class: "ico", "aria-hidden": "true" }, icon(ic, 20)), h("span", { class: "t" }, h("b", null, name), h("small", null, off ? "설정에서 ‘세계 탭’을 켜면 모여요" : sub)), h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 16))));
   // '나' 한 줄 카드 (1.8.3): 다른 인물들이 나를 어떻게 기억하는지
   const meRow = wgo("character", "#ff8a5c", "나에 대한 기억", "다른 인물이 나를 보고 부르는 법", () => { m.page = "me"; redraw(); }, "rb-mem-go-me");
 
@@ -459,6 +485,61 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
             try { await M.store.updateFolder(cur.chaId, cur.chatId, (f) => { const p = Object.values(f.people ?? {}).find((x) => (x.key ?? x.name) === r.key); const x = p?.records?.find((y) => y.id === r.id); if (x) { x.act = String(v).slice(0, 80); x.user = true; } }); ctx.toast("고쳤어요."); } catch (e) { fail(ctx)(e); }
             redraw(); } }, "수정") : null))
       : h("li", { class: "rb-muted" }, "아직 쌓인 기록이 없어요.")));
+  // 12-20 애드온 리뉴얼(시안): 새 코어면 장기 기억 홈을 새 UI(ctx.ui2.memoryHome)로 그린다. 데이터·동작은 위에서 만든 것 그대로
+  if (ctx.ui2) {
+    const gl = glanceStory(folder ?? {}, { seenAt: m.plusSeen?.[cacheKey] ?? null, onAll: () => {} });
+    const goalSec = gl.find((x) => /노리는/.test(x.querySelector("h3")?.textContent ?? "")), behindSec = gl.find((x) => x !== goalSec);
+    const goals = [...(goalSec?.querySelectorAll(".row") ?? [])].map((r) => ({ who: r.querySelector("b")?.textContent ?? "", text: [...r.children].slice(1).map((c) => c.textContent).join(" · ") }));
+    const behind = [...(behindSec?.querySelectorAll(".rb-bh-row") ?? [])].map((r) => r.textContent.replace(/\s+/g, " ").trim());
+    const editRec = (r) => async () => {
+      const v = await promptDialog(ctx.win, { title: "기록 수정", label: "행동 (80자)", value: r.act, ok: "저장" }); if (!v) return;
+      try { await M.store.updateFolder(cur.chaId, cur.chatId, (f) => { const p = Object.values(f.people ?? {}).find((x) => (x.key ?? x.name) === r.key); const x = p?.records?.find((y) => y.id === r.id); if (x) { x.act = String(v).slice(0, 80); x.manual = true; } }); } catch (e) { fail(ctx)(e); }
+      redraw();
+    };
+    const dummy = () => h("button");
+    const qset = (set, full) => (v) => { const fn = (st) => { st.inject ??= {}; set(st.inject, v); }; return full ? qSave(fn) : qQuiet(fn, dummy(), v); };
+    const ENT = ["rb-mem-go-world", "rb-mem-go-scenes", "rb-mem-go-timeline", "rb-mem-go-relmap-row", "rb-mem-go-me"];
+    const rowOf = (el, icon, fallback) => el ? { name: (el.querySelector(".t")?.firstChild?.textContent ?? fallback).trim() || fallback, sub: el.querySelector("small")?.textContent ?? "", icon, open: () => el.querySelector("button#rb-guides-open")?.click() ?? el.click() } : null;
+    const inModal = (title, el) => () => modal(ctx.win, (done) => h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", "aria-label": title, style: "width:min(640px,94vw);max-height:86vh;overflow:auto" }, h("h3", { class: "rb-h3" }, title), el, h("div", { class: "btns" }, btn("닫기", { kind: "primary", onClick: () => done(null) }))));
+    const onlyEls = [...memOptions.querySelectorAll("[data-mem-only]")];
+    const gauge = gaugeMultCard(ctx);
+    const model = {
+      bot: cur.botName || "이름 없는 캐릭터", chat: cur.chatName || "이 채팅", on, setOn,
+      status: { kind: !on ? "off" : botCfg.paused ? "err" : last?.injected ? "on" : "prep", text: status.textContent.replace(/\s+/g, " ").trim() },
+      nums: [{ key: "people", label: "인물", n: rel.length }, { key: "rec", label: "저장된 기록", n: u.total }, { key: "used", label: "이번에 넣음", n: last?.injected ? u.used : 0 }, { key: "todo", label: "미처리", n: plan ? plan.todo : 0 }],
+      usage: USAGE_KINDS.filter(([k]) => u[k]).map(([key, label]) => ({ key, label, n: u[key] })),
+      todo: { kind: todoKind, text: todoText ?? "", act: todoAct ? { label: todoAct.textContent.trim(), run: () => todoAct.click(), primary: true } : null },
+      progressEl: prog, notice: !caps.analyze ? "이 저장소에서는 분석을 BardWiki가 해요. 기록 보기만 쓸 수 있어요." : null,
+      races: RACES.map((r) => ({ label: r.label, gen: r.gen })),   // 12-21 새 위키 종족 고르기(한 줄 설명)
+      people: rel.map((n) => ({ name: n.name, hue: hue(n.name), label: String(n.uLabel || "").split(" · ")[0], aff: n.aff, sum: n.sum, open: () => openPerson(n.name) })),
+      goals, behind, behindTitle: behindSec?.querySelector("h3")?.textContent?.replace(/^\S+\s/, "") ?? null,
+      openGoals: () => { m.worldSec = "goals"; openDetail("world"); }, openBehind: () => openDetail("behind"), openRelmap: () => ctx.go("relmap"), openRecords: () => openDetail("scenes"),
+      recent: recAll.map((r) => ({ id: r.id, who: r.who, act: r.act, at: at(r.at), turn: r.at, grade: gradeBadge(r.g)?.textContent ?? "", edit: r.id ? editRec(r) : null })),
+      relmap: (() => { try { const mp = buildRelMap(folder ?? {}, { max: 12 }); return { nodes: mp.nodes.filter((n) => !n.persona), edges: mp.edges }; } catch { return { nodes: [], edges: [] }; } })(),
+      personOpen: (name) => openPerson(name),
+      tools: toolList,
+      quick: [{ title: "장면 상태창 (응답 아래)", on: qi.scenePanel !== false, set: qset((o, v) => { o.scenePanel = v; }) }, { title: "캐릭터 상태창 (이름 누르기)", on: qi.nameLinks !== false, set: qset((o, v) => { o.nameLinks = v; }) }, { title: "세계 탭", on: qi.world === true, set: qset((o, v) => { o.world = v; }, true) }],
+      wiki: { open: () => openDetail("people"), sub: `인물 ${rel.length}명 · 성격·마음·관계·목표·기억을 문서로 봐요` },
+      entrances: [{ icon: "globe", name: "세계", sub: idx.settings?.inject?.world === true ? "장소·물건·세력·목표·소문" : "설정에서 ‘세계 탭’을 켜면 모여요", open: () => openDetail(idx.settings?.inject?.world === true ? "world" : "people"), id: "rb-mem-go-world", off: idx.settings?.inject?.world !== true },
+        { icon: "list", name: "상황", sub: "장면마다 누가·어디서", open: () => openDetail("scenes"), id: "rb-mem-go-scenes" }, { icon: "clock", name: "시간선", sub: "이야기 속 날짜 순서", open: () => openDetail("timeline"), id: "rb-mem-go-timeline" },
+        ...entList].sort((a, b) => ENT.indexOf(a.id) - ENT.indexOf(b.id)),
+      // 12-21(사용자): 설정 화면 = ‘장기설정’(인물 위키 · NSFW 설정을 하나로 크게 + 장기 기억에만 있는 창) · ‘고급 설정’(인물 위키·NSFW 고급 + 기록·기억 넣기 세부 + 자세한 설정)
+      feature: { name: "인물 위키 · NSFW 설정", sub: "무엇을 얼마나 자세히 기억할지 · 성인 항목과 수위", open: () => { m.homeSub = "settings"; m.page = "pot"; m.potTab = "settings"; redraw(); } },
+      onlyHere: [...onlyEls.map((el) => rowOf(el, "sparkle", "설정")),
+        gauge ? { name: "게이지 배수", sub: "호감·성욕 같은 게이지가 오르내리는 빠르기", icon: "sparkle", open: inModal("게이지 배수", gauge) } : null].filter(Boolean),
+      advHere: [{ name: "인물 위키 고급", sub: "AI 모델 · 인물 추적 · 직접 기록 · 저장 위치 · 되돌리기", icon: "book", id: "rb-mem-go-potadv", open: () => { m.homeSub = "settings"; m.page = "pot"; m.potTab = "adv"; redraw(); } },
+        ctx.erosync ? { name: "NSFW 고급", sub: "매 턴 계산 · 출발값 만들기 · 결과 검토 · 프롬프트 · 데이터", icon: "alert", id: "rb-mem-go-eroadv", open: () => { m.homeSub = "settings"; m.page = "erosync"; m.eroTab = "manage"; redraw(); } } : null,
+        advEl ? { name: "기록·기억 넣기 세부", sub: "분석 시점 · 넣는 항목 · 로어 · 진단 · 위험 구역", icon: "brain", open: inModal("고급 설정", advEl) } : null].filter(Boolean),
+      startPage: (() => { const v = m.homeSub ?? null; m.homeSub = null; return v; })(),
+      onPage: (id) => { m.inner = id; },   // ? 안내가 지금 안쪽 화면을 알게(screentours.js)
+      tab: { glance: "glance", people: "wiki", opt: "set" }[m.memTab] ?? "glance", onTab: (t) => { m.memTab = { glance: "glance", wiki: "people", set: "opt" }[t]; },
+    };
+    const kit = h("div", { class: "rb-mem-kit" });
+    replace(host, kit);
+    mountMemoryHome(ctx, kit, model);
+    (m.plusSeen ??= {})[cacheKey] = Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : null;
+    return;
+  }
   const TABS4 = [["glance", "한눈에"], ["people", "위키"], ["opt", "설정"]];
   const panels = {
     // 기록 칸은 없앰: 한눈에 위쪽 = 바로가기 | 나·관계도, 아래 = 최근 기록(12건) 전체 폭
@@ -481,7 +562,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
         wgo("clock", "#f5c451", "시간선", "이야기 속 날짜 순서", () => openDetail("timeline"), "rb-mem-go-timeline"),
         mapRow, meRow),
       h("div", { class: "rb-mh-h" }, h("span", null, `인물 ${rel.length}명`)), peopleCards(rel)),
-    opt: setPanel(memOptions, memorySettings, [potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx)], advEl),
+    opt: setPanel(memOptions, memorySettings, [potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx)], advEl, ctx),
   };
   const { tabs: tabRow, panels: panelEls } = memTabs(m, TABS4, panels);
   const main = h("div", { class: "rb-mem2-main rb-mem4" },

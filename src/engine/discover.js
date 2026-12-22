@@ -18,11 +18,11 @@ export const DISCOVER = [
     when: (s) => s.opens >= 5, go: { tab: "home" } },
   { id: "cards", icon: "sparkle", title: "기억 카드 만들기", text: "쌓인 기억을 카드 한 장으로 꾸며 두고, 그 카드로 새 봇을 이어 갈 수 있어요.",
     when: (s) => s.records >= 15, needs: "cards", go: { tab: "cards" }, done: (s) => s.visited.has("cards") },
-  { id: "regress", icon: "history", title: "회귀 / 채팅 옮기기", text: "고른 인물만 기억을 안고 처음부터 다시 시작하거나, 긴 대화를 기억만 들고 새 채팅에서 이어 가요. 채팅 입력창 옆 메뉴의 ⏳에서 열어요.",
+  { id: "regress", icon: "history", title: "회귀 / 채팅 이사", text: "고른 인물만 기억을 안고 처음부터 다시 시작하거나, 긴 대화를 기억만 들고 새 채팅에서 이어 가요. 채팅 입력창 옆 메뉴의 ⏳에서 열어요.",
     when: (s) => s.addons.has("memory") && s.records >= 30, go: { tab: "memory" } },
   { id: "advanced", icon: "tools", title: "고급 모드", text: "세부 설정과 개발 도구까지 모두 보여요. 기능에 익숙해졌다면 설정 → 화면 모드에서 켜 보세요.",
     when: (s) => !s.advanced && s.opens >= 10, go: { tab: "settings" } },
-  { id: "erosync", icon: "shield", title: "Erosync (성인용)", text: "인물 성향·목표를 읽어 다음 장면을 계획해 넣어요. 성인용이고 AI 호출이 늘어요.",
+  { id: "erosync", icon: "shield", title: "성인 기능", text: "인물 성향·목표를 읽어 다음 장면을 계획해 넣어요. 성인용이고 AI 호출이 늘어요.",
     when: (s) => s.records >= 20 && s.opens >= 8, needs: "erosync", go: { tab: "memory", page: "erosync" }, done: (s) => s.visited.has("memory:erosync") },
   { id: "protlink", icon: "link", title: "ProtLink+로 업데이트 받기", text: "제작자가 Proton Drive에 올린 새 버전을 알려 주고 받아서 업데이트로 넘겨요.",
     when: (s) => s.opens >= 12, needs: "protlink", go: { tab: "protlink" }, done: (s) => s.visited.has("protlink") }

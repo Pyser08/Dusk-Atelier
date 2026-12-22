@@ -2,10 +2,13 @@ import { h, motion, EASE_IN } from './dom.js';
 import { runeFace, moodFor } from './mascot.js';
 import { icon } from './icons.js';
 
+import { morphWhile } from "../../ui-kit/busymorph.js";
 export function btn(label, { kind = "", size = "", icon: ic, onClick, title, disabled, id, labelClass } = {}) {
   return h(
     "button",
-    { type: "button", class: ["rb-btn", kind, size], onClick, title, disabled, id },
+    { type: "button", class: ["rb-btn", kind, size], title, disabled, id,
+      // 12-20: 일을 돌리는(약속을 돌려주는) 단추는 누르면 원으로 바뀌어 돌다가 끝나면 돌아온다(ui-kit/busymorph.js)
+      onClick: onClick && ((e) => { const el = e.currentTarget, r = onClick(e); morphWhile(el, r); return r; }) },
     ic ? icon(ic, 16) : null,
     label ? h("span", { class: labelClass }, label) : null
   );
@@ -167,7 +170,7 @@ export function folderDialog(host, { title, name = "", items, checked = [], ok =
   let others = othersMode === "hide" ? "hide" : "show";
   return modal(host, (done) => {
     const nameInput = withName ? h("input", { class: "rb-input", value: name, placeholder: "폴더 이름", "aria-label": "폴더 이름", "data-autofocus": "1" }) : null;
-    const q = h("input", { class: "rb-input", type: "search", placeholder: `${noun} 찾기`, "aria-label": `${noun} 찾기`, style: "height:38px" });
+    const q = h("input", { "data-ime": "live", class: "rb-input", type: "search", placeholder: `${noun} 찾기`, "aria-label": `${noun} 찾기`, style: "height:38px" });
     const count = h("span", { class: "rb-muted" });
     const list = h("div", { class: "rb-scroll rb-pick", role: "group", "aria-label": `넣을 ${noun}`, style: "max-height:min(46vh,380px);overflow:auto;border:1px solid var(--rb-line);border-radius:12px;padding:4px;overscroll-behavior:contain" });
     const rows = items.map((it) => {

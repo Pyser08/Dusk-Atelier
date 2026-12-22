@@ -13,6 +13,11 @@ export async function startProviderHook(api, { allow = IPC_PLUGINS, log = () => 
   return true;
 }
 
+// 신고 #304: 설치 안 된 프로바이더에 계속 보내면 리스가 보낼 때마다 콘솔에 '없는 플러그인' 경고를 남긴다 → 플러그인 목록에서 그 이름이 켜져 있을 때만 시작.
+//   목록을 못 읽으면(권한·예전 리스) 예전처럼 시도한다(false만 '없음'으로 본다)
+export async function pluginPresent(api, name) {
+  try { const db = await api?.getDatabase?.(["plugins"]); const l = db?.plugins; if (!Array.isArray(l)) return null; return l.some((p) => p?.name === name && p?.enabled !== false); } catch { return null; }
+}
 // ── 12-16 유미(Provider Manager) 메타데이터 훅 ──
 // 유미가 정한 규격(hook-ipc v1): 우리가 'metadata' 훅을 등록하면, 사용자가 유미 훅 탭에서 켰을 때 모델 시도가 끝날 때마다 메타데이터(모델·토큰·결과만, 글 없음)를 보내 준다.
 // 요청·응답은 바꾸지 않는다. 등록 응답이 없으면 2초마다 새 ID로 다시(최대 5번 — 유미 공식 클라이언트와 같게). 리스는 아직 리스너가 없는 채널로 온 메시지를 버리므로 리스너를 먼저 단다
@@ -24,6 +29,7 @@ export function pmEnvelope(type, method, params, instanceId, extra = {}) {
 export const PM_HOOK_DEF = { id: PM_HOOK_ID, name: "Dusk 캐시 상자 사용량", description: "Dusk 캐시 상자에 실제 입력·캐시 토큰을 보여 줘요. 요청과 응답은 바꾸지 않아요(모델·토큰·결과만 받아요).", type: "metadata" };
 export async function startPmHook(api, { log = () => {}, tries = 5, gapMs = 2000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   if (typeof api?.addPluginChannelListener !== "function" || typeof api?.postPluginChannelMessage !== "function") return { ok: false, why: "no-channel" };
+  if (await pluginPresent(api, PM_NAME) === false) return (globalThis.__duskPmHook = { ok: false, why: "absent" });
   const inst = rid(), waits = new Map(); let said = false, state = { ok: false, why: "no-answer" };
   const fromPm = (env, info) => { const s = info?.sender; return env?.protocol === "hook-ipc" && env?.version === 1 && (s ? s === PM_NAME : env?.sender?.pluginName === PM_NAME); };
   await api.addPluginChannelListener(HOOK_RES, (env, info) => { try { if (!fromPm(env, info)) return; const w = waits.get(env.id); if (w) { waits.delete(env.id); w(env); } } catch { /* 무시 */ } });
@@ -58,6 +64,7 @@ export async function startPmHook(api, { log = () => {}, tries = 5, gapMs = 2000
 export const CPM_CH = { SUB: "cpm:metadata-subscribe", SUB_RES: "cpm:metadata-subscribe-response", UNSUB: "cpm:metadata-unsubscribe", EVENT: "cpm:request-metadata" };
 export async function startCpmHook(api, { log = () => {}, retryMs = 3000, everyMs = 60000, maxTries = 20, timers = globalThis } = {}) {
   if (typeof api?.addPluginChannelListener !== "function" || typeof api?.postPluginChannelMessage !== "function") return { ok: false, why: "no-channel" };
+  if (await pluginPresent(api, CPM_NAME) === false) return { state: (globalThis.__duskCpmHook = { ok: false, enabled: false, why: "absent" }), stop: () => {} };
   const state = (globalThis.__duskCpmHook = { ok: false, enabled: false, why: "no-answer" });
   let n = 0, tries = 0, timer = null, stopped = false, said = false, saidOn = null;
   const fromCpm = (info) => info?.sender === CPM_NAME;
@@ -84,7 +91,8 @@ export async function startCpmHook(api, { log = () => {}, retryMs = 3000, everyM
     timer = timers.setTimeout(loop, state.ok ? everyMs : retryMs);
   };
   loop();
-  const stop = () => { if (stopped) return; stopped = true; timers.clearTimeout(timer); Promise.resolve().then(() => api.postPluginChannelMessage(CPM_NAME, CPM_CH.UNSUB, {})).catch(() => {}); };
+  // 신고 #304: 해제는 구독에 성공했을 때만(구독한 적 없으면 보낼 곳도 없다)
+  const stop = () => { if (stopped) return; stopped = true; timers.clearTimeout(timer); if (state.ok) Promise.resolve().then(() => api.postPluginChannelMessage(CPM_NAME, CPM_CH.UNSUB, {})).catch(() => {}); };
   try { api.onUnload?.(stop); } catch { /* 없음 */ }
   return { state, stop };
 }

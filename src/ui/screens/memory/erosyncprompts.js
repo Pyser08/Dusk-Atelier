@@ -24,11 +24,11 @@ export function erosyncPromptsCard(ctx) {
       h("summary", null, `${sec.title}${changed ? " · 고침" : ""}`), h("p", { class: "rb-muted", style: "white-space:normal" }, sec.desc), ...rows);
   }
   function paint(r) {
-    if (!r?.ok) { replace(body, h("p", { class: "rb-muted", style: "white-space:normal" }, "Erosync를 켜면 여기서 지시문을 볼 수 있어요.")); return; }
+    if (!r?.ok) { replace(body, h("p", { class: "rb-muted", style: "white-space:normal" }, "성인 기능을 켜면 여기서 지시문을 볼 수 있어요.")); return; }
     st.page ||= r.pages[0]?.id;
     const page = r.pages.find((p) => p.id === st.page) ?? r.pages[0];
     replace(body,
-      h("p", { class: "rb-muted", style: "white-space:normal" }, "Erosync가 쓰는 보조 모델용 지시문이에요. 잘못 고치면 장면 판단이 어긋날 수 있으니, 고친 칸은 ‘기본으로’로 되돌릴 수 있어요. 이 기기에 저장돼요."),
+      h("p", { class: "rb-muted", style: "white-space:normal" }, "성인 기능이 보조 모델에게 보내는 지시문이에요. 고친 칸은 ‘기본으로’를 눌러 되돌릴 수 있어요. 잘못 고치면 장면 판단이 어긋날 수 있어요."),
       h("div", { class: "rb-mem-field" }, h("span", null, "지시문 종류"),
         h("select", { class: "rb-input", id: "rb-erosync-prompt-page", onChange: (e) => { st.page = e.target.value; st.open = ""; paint(r); } }, ...r.pages.map((p) => h("option", { value: p.id, selected: p.id === page.id }, p.name)))),
       page?.use ? h("p", { class: "rb-muted", style: "white-space:normal" }, page.use) : null,

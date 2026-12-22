@@ -7,12 +7,16 @@ const TYPES = new Set(["input", "output", "display"]);
 // 12-11 성능 진단: 처리기마다 걸린 시간을 센다. 이름은 fn.duskTag(없으면 함수 이름)
 const tagOf = (fn, i) => fn.duskTag || fn.name || `#${i}`;
 
-export function createHookBus(raw, { log = (...a) => console.log("[Dusk Atelier]", ...a) } = {}) {
+export function createHookBus(raw, { log = (...a) => console.log("[Dusk Atelier]", ...a), onRun = null, onEnd = null } = {}) {
   const lists = { input: [], output: [], display: [] };
   const real = { input: null, output: null, display: null };   // 호스트에 실제로 단 처리기(없으면 null)
   const pending = {};                                          // 첫 등록 진행 중인 약속
 
   const makeReal = (type) => async (text, ...rest) => {
+    try { onRun?.(type); } catch { /* 알림 오류는 훅을 막지 않는다 */ }   // 12-21 hostreads: 훅이 돌면 나눠 쓰던 읽기를 버리고 이 바퀴 동안 새로 나눈다
+    try { return await runChain(type, text, rest); } finally { try { onEnd?.(type); } catch { /* 무시 */ } }
+  };
+  const runChain = async (type, text, rest) => {
     let cur = text;
     const perf = sharedPerf(), t0 = globalThis.performance?.now?.() ?? Date.now();
     const list = [...lists[type]];

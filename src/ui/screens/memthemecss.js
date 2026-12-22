@@ -28,4 +28,34 @@ export var MEMTHEME_CSS = `
 :is(.rb-cards2,.rb-skills,.rb-rm) .rb-seg button[aria-checked=true]{color:var(--rb-text);font-weight:700;background:color-mix(in srgb,var(--k) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--k) 60%,transparent),0 0 10px color-mix(in srgb,var(--k) 28%,transparent)}
 :is(.rb-cards2,.rb-skills) .rb-btn.primary{color:var(--rb-text);background:color-mix(in srgb,var(--rb-acc) 14%,transparent);border:1px solid color-mix(in srgb,var(--rb-acc) 60%,transparent);box-shadow:0 0 10px color-mix(in srgb,var(--rb-acc) 30%,transparent)}
 .rb-lite :is(.rb-rm,.rb-skills,.rb-cards2) *::before,.rb-lite :is(.rb-rm,.rb-skills,.rb-cards2) .rb-seg button,.rb-lite .rb-cards2 .rb-cards3-av{box-shadow:none!important}
+/* 12-21 메인 홈 결(인물 관계도·갈래 보기·코코아·기억 카드): 회색 + 강조색 하나. 칸마다 다른 색 막대를 없애고 흰 카드·24px 둥근 모서리·은은한 그림자로 맞춘다. 새 머리(.rb-memintro)가 있으면 옛 머리 여백만 정리 */
+:is(.rb-rm,.rb-skills,.rb-cards2,.rb-br){--k:var(--rb-acc)}
+.rb-rm .rb-rm-panel::before,.rb-rm .rb-rm-stage::before,.rb-skills .rb-mem2-main>div>.rb-card::before,.rb-skills .rb-mem2-main>.rb-card::before,.rb-cards2 .rb-cards3-pick::before,.rb-cards2 .rb-mem-root .rb-card.bordered::before{display:none}
+.rb-rm .rb-rm-stage,.rb-rm .rb-rm-panel,.rb-skills .rb-mem2-main>div>.rb-card,.rb-skills .rb-mem2-main>.rb-card,.rb-skills .rb-mem-grp,.rb-cards2 .rb-cards3-pick,.rb-cards2 .rb-mem-root .rb-card.bordered,.rb-br .rb-br-app>*{border-radius:24px;background:var(--rb-surf);border:1px solid var(--rb-line2);box-shadow:var(--rb-shadow-card)}
+.rb-rm .rb-rm-panel,.rb-skills .rb-mem2-main>div>.rb-card,.rb-skills .rb-mem2-main>.rb-card,.rb-cards2 .rb-cards3-pick,.rb-cards2 .rb-mem-root .rb-card.bordered{padding-left:18px}
+.rb-rm .rb-rm-panel h3::before{width:6px;height:6px;border-radius:50%;box-shadow:none}
+.rb-rm .rb-rm-ctrls .rb-chip:is([aria-pressed=true],.on),:is(.rb-cards2,.rb-skills,.rb-rm) .rb-seg button[aria-checked=true]{background:color-mix(in srgb,var(--rb-acc) 12%,var(--rb-surf));border-color:color-mix(in srgb,var(--rb-acc) 45%,transparent);box-shadow:none}
+.rb-rm .rb-rm-help{border-color:var(--rb-line2);box-shadow:none}
+.rb-cards2 .rb-cards3-av{background:color-mix(in srgb,var(--rb-acc) 14%,var(--rb-surf))!important;border-color:color-mix(in srgb,var(--rb-acc) 30%,transparent)!important;box-shadow:none!important}
+:is(.rb-cards2,.rb-skills) .rb-btn.primary{background:var(--rb-acc);color:#fff;border-color:transparent;box-shadow:0 4px 14px color-mix(in srgb,var(--rb-acc) 30%,transparent)}
+:is(.rb-rm,.rb-skills,.rb-cards2,.rb-br) .rb-memintro{margin:0 0 6px}
+.rb-br>.rb-memintro,.rb-cards2>.rb-memintro{padding:0 2px}
+.rb-sk3 .rb-mem2-main>.rb-memintro{margin-bottom:4px}
+.rb-cards2 .rb-mem-adv,.rb-cards2>.rb-card.bordered:last-child{border-radius:24px}
+.rb-cards2>*,.rb-cards2>.rb-mem-wrap{flex-shrink:0}
+.rb-cards2>.rb-mem-wrap{flex:1 0 auto}
+.rb-br[data-page]{padding:4px 22px 24px}
+/* 12-21 남은 기억 화면(봇별 기억·나에 대한 기억·인물 위키 설정·NSFW 설정): 새 머리 + 색 막대 없앤 흰 카드, 강조색 하나 */
+:is(.rb-pot-page,.rb-ero-page,.rb-me){--k:var(--rb-acc)}
+:is(.rb-pot-page,.rb-ero-page)>.rb-card::before,:is(.rb-pot-page,.rb-ero-page)>div>.rb-card::before,#rb-erosync-adult>.rb-card::before{display:none}
+:is(.rb-pot-page,.rb-ero-page,.rb-me) .rb-card{border-radius:24px;background:var(--rb-surf);border:1px solid var(--rb-line2);box-shadow:var(--rb-shadow-card)}
+:is(.rb-pot-page,.rb-ero-page,.rb-me) .rb-card .rb-card{box-shadow:none}
+:is(.rb-pot-page,.rb-ero-page)>.rb-card,:is(.rb-pot-page,.rb-ero-page)>div>.rb-card{padding-left:18px!important}
+:is(.rb-pot-page,.rb-ero-page,.rb-me) .rb-seg{border-radius:999px;padding:4px;gap:2px;border:1px solid var(--rb-line2);background:var(--rb-card,transparent)}
+:is(.rb-pot-page,.rb-ero-page,.rb-me) .rb-seg button{border-radius:999px;border:0;background:none;color:var(--rb-sub)}
+:is(.rb-pot-page,.rb-ero-page,.rb-me) .rb-seg button[aria-checked=true]{color:var(--rb-text);font-weight:700;background:color-mix(in srgb,var(--rb-acc) 12%,var(--rb-surf));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rb-acc) 40%,transparent)}
+:is(.rb-pot-page,.rb-ero-page,.rb-me)>.rb-memintro,.rb-mem2>.rb-memintro{margin:0 0 4px}
+/* 12-21 기억 창(확인·AI 작성·가져오기·퍼스널 컬러 등 .rb-dialog): 메인 홈 카드와 같은 둥글기, 제목 위계만 맞춘다(배치·글은 그대로) */
+.rb-dialog{border-radius:24px}
+.rb-dialog>h3:first-child,.rb-dialog>b:first-child{font-size:17px;font-weight:800;letter-spacing:-.02em;margin:0}
 `;

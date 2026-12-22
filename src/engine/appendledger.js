@@ -268,15 +268,28 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
     const la = list.findLastIndex((m) => m?.role === "assistant"), tailCopy = [...moving].filter((j) => j > la && list[j].role === "user").sort((a, b) => a - b).map((j) => ({ role: "user", content: split.get(j)[1] }));
     if (tailCopy.length) { const fixed = [...out, ...tailCopy]; if (cells) { keepCells(L, cur, fixed, list[end], list[lu], block); keepPost(L, cur, fixed, list[lu], plainTail); } return { messages: fixed, reset, why, postStuck }; }
     L.statics = prevStatics; L.moved = new Set();
-    const safe = build(new Set());
+    const safe = wikiUp(build(new Set()), list[lu]);
     if (cells) { keepCells(L, cur, safe, list[end], list[lu], block); keepPost(L, cur, safe, list[lu], plainTail); }
     return { messages: safe, reset, why, postStuck, add: L.lastAdd };
   }
   let wide = false;
+  out = wikiUp(out, list[lu]);
   if (cells) { keepCells(L, cur, out, list[end], list[lu], block); keepPost(L, cur, out, list[lu], plainTail); // 고정 지침이 대화 앞으로 옮겨지기 전(첫 STATIC_RUN턴, 이번 턴까지 모인 칸이 아직 후보일 때)은 어차피 깨지므로 쌓지 않는다
     const waiting = [...split].some(([i, p]) => !moving.has(i) && demote < STATIC_FLAP && L.order.length <= staticRun && (runs.get(p[1]) ?? 0) === L.order.length - (L.order.length > 1 ? 1 : 0));
     if (!waiting) wide = keepWide(L, cur, out, list[end], list[lu], block); }
   return { messages: out, reset, why, add: L.lastAdd, postStuck: wide ? 0 : postStuck, ...(wide ? { wide } : {}), left: leftCells(L, cur, out, list[end], list[lu], block) };
+}
+// 신고 #314: 내 말 뒤 위키(인물 위키·디렉터 노트, 매 턴 바뀌는 큰 user 칸)가 프리셋의 뒤 지침(system·프리필) 다음에 있으면,
+// 다음 턴엔 keepPost가 그 위키만 내 말 바로 뒤에 다시 넣어 '내 말 → 뒤 지침' 자리부터 갈라졌다(뒤 지침 + 위키 3~4천 토큰이 봐주는 끝 약 2,050을 넘어 매 턴 캐시 2%).
+// → 이번 요청에서도 그 위키를 내 말 바로 뒤로 올려, 다음 턴 다시 넣는 자리와 같게 한다. 글·역할은 그대로, 끝이 assistant가 되면 하지 않는다
+const WIKI_CELL = /^\s*<!-- RISUPOT_(WIKI_REFERENCE|DIRECTOR_NOTE)_START -->/;
+export function wikiUp(out, luMsg) {
+  const u = out.indexOf(luMsg); if (u < 0) return out;
+  const isW = (m) => m?.role === "user" && typeof m.content === "string" && WIKI_CELL.test(m.content) && !isChat(m);
+  const after = out.slice(u + 1), first = after.findIndex(isW); if (first <= 0) return out;   // 위키가 없거나 이미 내 말 바로 뒤
+  const wiki = after.filter(isW), rest = after.filter((m) => !isW(m)); if (!rest.length) return out;
+  const next = [...out.slice(0, u + 1), ...wiki, ...rest];
+  return next.filter((m) => m?.role !== "system").at(-1)?.role === "assistant" ? out : next;
 }
 // 진단(글 없이 모양만): 다음 턴에 자리가 밀려 새로 처리될 칸들 — 역할 · 대략 토큰 · 태그 모양(tag=태그만, wrap=한쪽 태그, box=스스로 닫힘) · 내 말 앞(<)/뒤(>)
 function leftCells(L, cur, out, endMsg, luMsg, block) {

@@ -28,7 +28,7 @@ export async function renderCardsTab(ctx) {
   const top = h("div", { class: "rb-cards2-top" });
   if (!m.botId) replace(top, h("div", { class: "rb-card bordered rb-cards3-pick" }, h("span", { class: "t" }, h("b", null, "카드를 만들 봇을 골라요"), h("small", null, "봇과 채팅을 고르면 그 기억으로 카드를 만들어요")), btn("고르기", { kind: "primary", size: "sm", onClick: choose })));
   const viewHost = h("div", { class: "rb-mem-col view" }), advHost = h("div");
-  replace(ctx.main, h("div", { class: "rb-cards2 rb-scroll" }, top, h("div", { class: "rb-mem-wrap" }, h("div", { class: "rb-mem-root", "data-view": "bot" }, viewHost)), advHost));
+  replace(ctx.main, h("div", { class: "rb-cards2 rb-scroll" }, ctx.ui2?.memIntro?.("cards") ?? null, top, h("div", { class: "rb-mem-wrap" }, h("div", { class: "rb-mem-root", "data-view": "bot" }, viewHost)), advHost));
   const drawView = (first) => m.botId ? renderBotCards(ctx, viewHost, { redraw, redrawView: () => drawView(false).catch(fail(ctx)), back: () => {}, quiet: !first, top, choose })
     : Promise.resolve(replace(viewHost, h("div", { class: "rb-empty rb-mem-empty" }, icon("sparkle", 28), h("div", { style: "font-weight:700;color:var(--rb-text);font-size:15px" }, "위에서 봇을 골라 주세요."),
       h("p", { class: "rb-muted", style: "margin:0" }, "처음이라면 어떻게 만드는지 하나씩 짚어 드릴게요."), btn("카드 만드는 법 둘러보기", { kind: "primary", icon: "help", onClick: () => runScreenTour(ctx) }))));

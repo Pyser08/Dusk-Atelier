@@ -202,6 +202,24 @@ export async function renderPeopleTab(env, host) {
     rowButtons.set(r.id, el);
     return el;
   }));
+  // 12-21 새 위키(새 코어): 인물 고르기 줄·도구·자동 정리 알림은 새 화면이 그린다. 여기선 값과 동작만 넘기고 고른 인물 문서만 그린다
+  const NP = env.wikiNative?.people;
+  if (NP) {
+    const domActs = (el) => [...(el?.querySelectorAll?.("button") ?? [])].map((b) => ({ label: b.textContent.replace(/\s+/g, " ").trim(), title: b.title || "", primary: b.classList.contains("primary"), run: () => b.click() }));
+    const warn = autoSt.kind === "warn" || autoSt.kind === "danger", fillN = plan.total && wikiEditable(env) ? plan.total : 0;
+    const isMe = (r) => isUser(r.name) || (r.doc?.aliases ?? []).some(isUser) || String(r.name).trim() === String(userLabel()).trim();
+    NP({
+      n: rows.length, q: m.personSearch ?? "", search: (v) => { m.personSearch = v; again(); },
+      sort: m.wkSort || "default", sorts: WIKI_SORTS.map(([v, l]) => ({ v, l })), setSort: (v) => { m.wkSort = v; again(); },
+      rows: ordered.map((r) => { const gk = (r.doc && env.folder.gender?.[r.doc.id]?.g) || env.folder.orient?.[String(r.name).toLowerCase().replace(/\s+/g, "")]?.g;
+        return { id: r.id, name: r.name, me: isMe(r), lover: isLoverOf(r.name), g: gk === "f" || gk === "m" ? gk : "", doc: !!r.doc, sel: r.id === sel.id, pick: () => { m.wkSel = r.id; again(); } }; }),
+      add: () => openImport(env).catch(fail(ctx)),
+      tools: [{ label: "빈 인물 직접 추가", run: addBlank }, docs.length && wikiEditable(env) ? { label: "로어북에 없는 인물 지우기", run: () => askStrangers().catch(fail(ctx)) } : null,
+        ...peopleMenuItems(env, Object.entries(people).filter(([, p]) => visibleRecords(p).length || p.digest)).filter(Boolean).map((x) => ({ label: x.label, run: x.onClick }))].filter(Boolean),
+      status: warn || fillN ? { warn, text: autoSt.text, fillN, acts: domActs(strip()) } : null,
+    });
+    return replace(host, h("div", { class: "rb-wk rb-wk-native", style: "display:block" }, personPage(env, sel, docs, commit)));
+  }
   const side = h("aside", { class: "rb-wk-side" },
     h("label", { class: "rb-search" }, icon("search", 16), h("input", { type: "search", placeholder: "이름·별칭·태그·본문", value: m.personSearch ?? "", "aria-label": "인물 검색", onChange: (e) => { m.personSearch = e.target.value; again(); } })),
     h("div", { class: "rb-wk-count" }, "등록 인물 ", h("b", null, String(rows.length))), sortPick, list);
@@ -358,7 +376,7 @@ function personPage(env, r, docs, commit) {
   const mm = mem(ctx), editOn = !!mm.wkEdit && env.backend?.id === "local";
   const editBtns = env.backend?.id === "local" ? [btn("✎ 기록 고치기", { size: "sm", id: "rb-wk-editall", title: "이 인물이 들어간 모든 기록(감정·호칭·추억·갈등·목표·몸 상태·위키 문서…)을 한 창에서 고쳐요", onClick: () => openEdit(null) }),
     btn(editOn ? "편집 모드 끄기" : "편집 모드", { size: "sm", kind: editOn ? "primary" : undefined, id: "rb-wk-editmode", title: "켜면 카드마다 ‘기록 고치기’ 버튼이 생겨 그 카드에 쓰인 기록을 바로 고쳐요", onClick: () => { mm.wkEdit = !editOn; (env.redrawView ?? env.redraw)(); } })] : [];
-  const page = h("div", { class: "rb-wk-page" }, editOn ? h("style", null, WIKI_EDIT_CSS) : null, links, personTabs(env, { r, doc, p, removeRelation, header: h("span", { class: "rb-mem-rowact" }, ...editBtns, doc && ed ? importantBtn() : null, ed ? btn("이름·별칭 고치기", { size: "sm", id: "rb-wk-rename", title: "대표 이름을 풀네임으로 바꾸거나 별칭을 고쳐요", onClick: () => renameDialog().catch(fail(ctx)) }) : null, p && env.backend?.id === "local" ? btn("⏳ 회귀", { size: "sm", title: "이 인물만 기억을 안고 처음으로 돌아간 새 채팅을 만들어요", onClick: () => regressFrom(env, r.pk).catch(fail(ctx)) }) : null,
+  const page = h("div", { class: "rb-wk-page" }, editOn ? h("style", null, WIKI_EDIT_CSS) : null, links, personTabs(env, { r, doc, p, removeRelation, header: h("span", { class: "rb-mem-rowact" }, ...editBtns, doc && ed ? importantBtn() : null, ed ? btn("이름·별칭 고치기", { size: "sm", id: "rb-wk-rename", title: "대표 이름을 풀네임으로 바꾸거나 별칭을 고쳐요", onClick: () => renameDialog().catch(fail(ctx)) }) : null, p && env.backend?.id === "local" ? btn("⏳ 회귀·채팅 이사", { size: "sm", title: "이 인물만 기억을 안고 처음으로 돌아가거나, 기억만 들고 새 채팅으로 옮겨요(새 채팅을 만들어요)", onClick: () => regressFrom(env, r.pk).catch(fail(ctx)) }) : null,
       doc && env.backend?.id === "local" ? btn("📔 일기", { size: "sm", title: "이 인물의 시점으로 최근 일을 한 단락 써서 마지막 응답 맨 아래에 붙여요(AI 1번)", onClick: () => import("./extracards.js").then((x) => x.diaryFromWiki(env, doc)).catch(fail(ctx)) }) : null,
       doc && env.backend?.id === "local" ? btn("↗ 다른 봇으로", { size: "sm", title: "이 인물을 다른 봇의 채팅 기억으로 복사해요", onClick: () => import("./extracards.js").then((x) => x.openMovePerson(env, doc)).catch(fail(ctx)) }) : null, actions), metrics, gauges: () => gaugeRows(env, doc, p),
     info: (go) => infoTab(env, { doc, p, r, ed, profile, groups, commit, nameOf, aiNew, addMetricFlow, editProfileAll, go,

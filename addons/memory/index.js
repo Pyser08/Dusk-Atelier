@@ -21,13 +21,17 @@ import { iconMarkup } from "../../src/ui/icons.js";
 import { renderMemory } from "../../src/ui/screens/memory/index.js";
 import { renderRelMap } from "../../src/ui/screens/relmap.js";
 import { renderBranches } from "../../src/ui/screens/branches.js";
-import { tracked } from "../../src/ui/screens/memory/settingstools.js";
+import { tracked, openSettingsHistory } from "../../src/ui/screens/memory/settingstools.js";
+import { openEmbedModal } from "../../src/ui/screens/memory/embedmodal.js";
+import { openHypaModal } from "../../src/ui/screens/memory/hypamodal.js";
+import { askRefresh } from "../../src/ui/screens/memory/common.js";
 import { STAGE_NAMES } from "../../src/ui/screens/memory/advanced.js";
 import { cardSettings } from "../../src/ui/screens/memory/settings.js";
 import { createDiaryDisplay } from "../../src/data/diary.js";
 import { syncMeDoc } from "../../src/data/medoc.js";
 import { createNameLinks } from "../../src/data/namelinks.js";
-import { quickRows } from "../../src/ui/screens/memory/quickrows.js";
+import { quickRows, quickRowData } from "../../src/ui/screens/memory/quickrows.js";
+import { cacheData } from "../../src/ui/screens/memory/cachedata.js";
 import { cacheRows } from "../../src/ui/screens/memory/cacherows.js";
 import { duplicateGroups, mergeExactDuplicates } from "../../src/engine/peopledupe.js";
 import { assignTemps, settleTemps, isPlaceholderName, parseTag } from "../../src/engine/tempname.js";
@@ -157,9 +161,11 @@ export async function activate(api, ctx) {
     registerMemoryMethods(globalThis.__duskBridge, memory, { api, log }),   // 0.3.75 외부 플러그인용 memory.* (DA Interop, 코어 2.2.72+)
     ext.add("svc", "affhud", affhud),
     ext.add("svc", "memoryButton", memBtn),
-    ext.add("svc", "memoryui", { tracked, STAGE_NAMES, cardSettings }),
-    ext.add("slot", "home.quick", (c) => quickRows(c, memory)),   // 0.3.22 홈 빠른 설정: 캐릭터 상태창·장면 상태창
-    ext.add("slot", "home.cache", (c) => cacheRows(c, memory)),   // 12-11 홈 캐시·PDF 상자(캐시 맞춤·이어붙이기·⚡ 상자·PDF 두 가지 — PDF는 빠른 설정 맨 위에서 옮김)
+    ext.add("svc", "memoryui", { tracked, STAGE_NAMES, cardSettings, openEmbedModal, openHypaModal, openSettingsHistory, askRefresh }),   // 12-17 새 설정 화면(코어)이 옛 창을 빌려 연다
+    ext.add("slot", "home.quick", (c) => quickRows(c, memory)),
+    ext.add("data", "home.quick", (c) => quickRowData(c, memory)),   // 12-18 새 홈 빠른 설정(같은 줄을 데이터로)   // 0.3.22 홈 빠른 설정: 캐릭터 상태창·장면 상태창
+    ext.add("slot", "home.cache", (c) => cacheRows(c, memory)),
+    ext.add("data", "home.cache", (c) => cacheData(c, memory)),   // 12-18 새 홈 캐시·PDF(같은 저장값·같은 연동)   // 12-11 홈 캐시·PDF 상자(캐시 맞춤·이어붙이기·⚡ 상자·PDF 두 가지 — PDF는 빠른 설정 맨 위에서 옮김)
     ext.add("tab", "memory", renderMemory),
     ext.add("tab", "relmap", renderRelMap),
     ext.add("tab", "branches", renderBranches),
@@ -174,7 +180,7 @@ export async function activate(api, ctx) {
     menuOff.push(await app.chatMenu.addLink([
       { id: "dusk-qt-dusk", key: "dusk", title: "Dusk 열기", open: () => openTab() },   // 0.3.22 Dusk 창 바로 열기
       { id: "dusk-qt-memory", key: "memory", title: "장기 기억", open: () => openTab("memory") },
-      { id: "dusk-qt-regress", key: "regress", title: "회귀 / 채팅 옮기기", open: regress },
+      { id: "dusk-qt-regress", key: "regress", title: "회귀 / 채팅 이사", open: regress },
       { id: "dusk-qt-diary", key: "diary", title: "인물 일기", open: () => openTab("memory").then(() => import("../../src/ui/screens/memory/extracards.js")).then((x) => x.openDiaryHere(app)).catch((e) => log(`일기 창 열기 실패: ${e?.message ?? e}`)) }
     ]));
   })().catch((e) => log(`채팅 메뉴 바로가기 실패 ${e?.message ?? e}`));

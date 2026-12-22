@@ -76,7 +76,7 @@ export async function openEventLog(ctx) {
   const copy = async () => { const ok = await copyText(shown().map(eventText).join("\n\n")).then(() => true, () => false); ctx.toast(ok ? "전체 기록을 복사했어요" : "복사하지 못했어요.", ok ? undefined : { error: true }); };
   return modal(ctx.win, (done) => h("div", { class: "rb-dialog rb-flog", id: "rb-elog", role: "dialog", "aria-modal": "true", "aria-label": "전체 기록", style: "width:min(640px,94vw);max-height:86vh;display:flex;flex-direction:column;gap:10px" },
     h("h3", { class: "rb-h3" }, "전체 기록"),
-    note("info", "장기 기억 기록·인물 위키·기억 넣기·Erosync 출발값의 성공과 실패를 최근 300개까지 모았어요(디버깅용). 이 기기에만 저장되고 키 같은 값은 가려요."),
+    note("info", "장기 기억 기록·인물 위키·기억 넣기·성인 기능 출발값의 성공과 실패를 최근 300개까지 모았어요(디버깅용). 이 기기에만 저장되고 키 같은 값은 가려요."),
     filt, h("div", { style: "overflow:auto;min-height:0;flex:1" }, body),
     h("div", { class: "rb-mem-edrow", style: "justify-content:flex-end;flex-wrap:wrap" },
       items.length ? btn("복사", { size: "sm", onClick: copy }) : null,

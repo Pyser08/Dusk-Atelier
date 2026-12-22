@@ -20,7 +20,8 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
   // 12-19 신고 #291: 1MB 가까운 폴더를 쓰는 호출이 끝나지 않자(호스트가 답을 안 줌) 직렬 쓰기 줄 전체가 멈추고, 그걸 기다리던 기억 넣기 훅 때문에 본 요청도 안 나갔다
   //   → 저장소 호출에 상한을 둔다. 넘기면 실패로 보고(모인 쓰기는 남겨 두어 다음에 다시 쓴다) 줄을 풀어 준다
   const IO_WAIT = 30000;
-  const timed = (p, what) => { let t = null; const late = new Promise((_, rej) => { t = (timers.setTimeout ?? setTimeout)(() => rej(new Error(`${what}: 저장소가 ${IO_WAIT / 1000}초 동안 답하지 않았어요`)), IO_WAIT); t?.unref?.(); }); return Promise.race([Promise.resolve(p), late]).finally(() => (timers.clearTimeout ?? clearTimeout)(t)); };
+  // 신고 #311: Dusk Cellar 모드는 큰 폴더(수 MB)를 올리는 데만 10초 넘게 걸린다 → 쓰기 상한은 크기에 맞춰 늘린다(1MB마다 10초, 최대 2분)
+  const timed = (p, what, wait = IO_WAIT) => { let t = null; const late = new Promise((_, rej) => { t = (timers.setTimeout ?? setTimeout)(() => rej(new Error(`${what}: 저장소가 ${Math.round(wait / 1000)}초 동안 답하지 않았어요`)), wait); t?.unref?.(); }); return Promise.race([Promise.resolve(p), late]).finally(() => (timers.clearTimeout ?? clearTimeout)(t)); };
   // 웹 리스는 막 켰을 때 'Failed to load plugin storage index'로 읽기가 잠깐 실패할 수 있다. 잠깐 쉬고 두 번 더 읽어 본다.
   const readRetry = async (k) => {
     for (let n = 0; ; n++) {
@@ -45,7 +46,7 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
     while (raws.size > RAW_MAX) raws.delete(raws.keys().next().value);
     return ent.p;
   };
-  const get = async (k) => (pend.has(k) ? own(pend.get(k)) : parse(await rawGet(k)));
+  const get = async (k) => (pend.has(k) ? ownPend(k) : parse(await rawGet(k)));
   // 11-24 성능: 읽기 전용 공유 파싱(같은 원문이면 다시 파싱하지 않음). 받은 값은 여럿이 같이 쓰므로 고치면 안 된다
   const parsed = new Map();   // key → { raw, v }
   const peek = async (k) => {
@@ -60,6 +61,11 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
   // deferMs > 0이면 폴더·인덱스 쓰기를 메모리에 모았다가 잠시 뒤 키마다 한 번만 쓴다. 모이는 동안 읽기는 모인 값을 본다.
   // 쓰기 실패는 다음 updateFolder/updateIndex에서 한 번 알린다(예전처럼 용량 부족을 사용자에게 보이게).
   const pend = new Map();   // key → 저장할 값(저장소가 가진 객체)
+  // 12-21 가볍게: 모인 값의 JSON 글을 처음 필요할 때 한 번만 만들어 둔다 → 모인 값을 읽을 때 통째 복사(structuredClone, 수 MB면 수십 ms) 대신 글을 풀고,
+  //   저장할 때 다시 글로 바꾸지 않는다. 모인 값은 고치지 않는다(고칠 사본은 늘 이 글에서 새로 푼다).
+  const pendBody = new Map();   // key → JSON 글
+  const bodyOf = (k) => { let b = pendBody.get(k); if (typeof b !== "string") { b = JSON.stringify(pend.get(k)); pendBody.set(k, b); } return b; };
+  const ownPend = (k) => JSON.parse(bodyOf(k));
   let flushT = null, flushing = null, lastErr = null;
   const own = (v) => (v && typeof v === "object" ? structuredClone(v) : v);
   async function flush() {
@@ -71,8 +77,8 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
       for (const k of keys) {
         if (!pend.has(k)) continue;
         // 신고 #211 3-6: 다 쓸 때까지 pend에 남겨 둔다(쓰는 사이 읽기가 디스크의 옛 값을 보지 않게). 그 사이 새 값이 들어왔으면 그대로 둔다.
-        const v = pend.get(k);
-        try { await setNow(k, v); if (pend.get(k) === v) pend.delete(k); } catch (e) { lastErr = e; }
+        const v = pend.get(k), body = bodyOf(k);
+        try { await setNow(k, v, body); if (pend.get(k) === v) { pend.delete(k); pendBody.delete(k); } } catch (e) { lastErr = e; }
       }
     })().finally(() => { flushing = null; });
     await flushing;
@@ -80,31 +86,33 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
   const schedule = () => { if (flushT || !deferMs) return; flushT = (timers.setTimeout ?? setTimeout)(() => { flushT = null; flush().catch(() => {}); }, deferMs); flushT?.unref?.(); };
   try { globalThis.document?.addEventListener?.("visibilitychange", () => { if (globalThis.document.visibilityState === "hidden") flush().catch(() => {}); }); } catch { /* 문서 없음 */ }
   const takeErr = () => { const e = lastErr; lastErr = null; if (e) throw e; };
-  const sizeMB = (str) => (str.length * 2 / 1048576).toFixed(2);  // 브라우저 저장소 기준(UTF-16) 대략값
+  // 신고 #311: 글자 수×2(UTF-16)로 적어 실제(7.6MB)보다 크게(12.15MB) 보였다 → 알림엔 실제 바이트(UTF-8). 실패할 때만 센다
+  const sizeMB = (str) => { try { return (new TextEncoder().encode(str).length / 1048576).toFixed(2); } catch { return (str.length * 2 / 1048576).toFixed(2); } };
+  const writeWait = (body) => Math.min(120e3, IO_WAIT + Math.floor(String(body ?? "").length * 2 / 1048576) * 10e3);
   const set = async (k, v, { defer = false } = {}) => {
-    if (defer && deferMs > 0) { raws.delete(k); parsed.delete(k); pend.set(k, v); schedule(); return true; }
-    pend.delete(k);
+    if (defer && deferMs > 0) { raws.delete(k); parsed.delete(k); pendBody.delete(k); pend.set(k, v); schedule(); return true; }
+    pend.delete(k); pendBody.delete(k);
     return setNow(k, v);
   };
-  const setNow = async (k, v) => {
+  const setNow = async (k, v, pre = null) => {
     raws.delete(k); parsed.delete(k);
     // 일부 호스트는 실패를 throw 대신 false로 알린다 → 저장 실패로 처리(버그 1: 실패를 성공으로 보고 계속 진행하던 문제)
     // 실패하면 어떤 키가 얼마나 컸는지 같이 알린다(장편에서 용량 한도 제보를 바로 판단하려고).
-    const body = JSON.stringify(v);
+    const body = typeof pre === "string" ? pre : JSON.stringify(v);
     const sized = (why) => Object.assign(new Error(`${why} — ${k} 약 ${sizeMB(body)}MB`), { key: k, bytes: body.length * 2 });
     try {
-      let r; try { r = await timed(ps.setItem(k, body), "쓰기"); } catch (e) { throw sized(`저장소에 쓰지 못했어요: ${e?.message ?? e}`); }
+      let r; try { r = await timed(ps.setItem(k, body), "쓰기", writeWait(body)); } catch (e) { throw sized(`저장소에 쓰지 못했어요: ${e?.message ?? e}`); }
       if (r === false) throw sized("저장소에 쓰지 못했어요(용량 부족 또는 권한)");
       return r;
     } finally { raws.delete(k); }
   };
-  const rm = (k) => { pend.delete(k); raws.delete(k); parsed.delete(k); return ps.removeItem(k); };
+  const rm = (k) => { pend.delete(k); pendBody.delete(k); raws.delete(k); parsed.delete(k); return ps.removeItem(k); };
 
   // 직접 바꾸지 않은 기억 넣기 토큰은 기본값을 따라간다(settings.edited = 직접 바꾼 키)
   const withFollow = (idx) => { idx.settings.edited = followDefaults(idx.settings, DEFAULT_SETTINGS, idx.settings.edited, DUSK_FOLLOW); return idx; };
   let idxPeek = null;
   const readIndex = async () => indexOf(await get(INDEX_KEY));
-  const readIndexOwn = async () => (pend.has(INDEX_KEY) ? own(pend.get(INDEX_KEY)) : readIndex());   // 모인 값의 사본(fn이 중간에 실패해도 모인 값은 그대로)
+  const readIndexOwn = async () => (pend.has(INDEX_KEY) ? ownPend(INDEX_KEY) : readIndex());   // 모인 값의 사본(fn이 중간에 실패해도 모인 값은 그대로)
   const indexOf = (raw) => {
     if (!raw || raw.v !== V3) return withFollow(migrateIndex(newIndex()));
     const base = newIndex();
@@ -141,12 +149,26 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
     updateFolder: (chaId, chatId, fn, init = {}, opts = {}) => serial(async () => {
       takeErr();
       const idx = await readIndexOwn(), fk = FOLDER_PREFIX + folderIdOf(chaId, chatId);
-      const folder = (pend.has(fk) ? own(pend.get(fk)) : await readFolder(chaId, chatId)) ?? blank(chaId, chatId, init);
+      const folder = (pend.has(fk) ? ownPend(fk) : await readFolder(chaId, chatId)) ?? blank(chaId, chatId, init);
       const wiki0 = folder.wiki, rev0 = wiki0?.revision;
       const r = await fn(folder, idx);
       await writeFolder(idx, folder, true);
       if (!opts.fromRuntime && folder.wiki && (folder.wiki !== wiki0 || folder.wiki.revision !== rev0)) for (const l of wikiListeners) { try { l(String(chaId), String(chatId)); } catch { /* 알림 실패는 저장에 영향 없음 */ } }
       return r;
+    }),
+    // 12-21 가볍게: 위키 런타임이 위키만 바꿔 저장할 때(턴마다 2~3번) 폴더 전체(수 MB)를 풀어 사본을 만들지 않는다.
+    //   모인 값·읽기 전용 값을 얕게 복사해 wiki만 바꿔 끼운다(다른 칸은 그대로 공유 — 모인 값은 고치지 않으므로 안전). 기록 정리(prune)는 저장된 값이 이미 정리돼 있어 건너뛴다.
+    updateWiki: (chaId, chatId, wiki, init = {}) => serial(async () => {
+      takeErr();
+      const idx = await readIndexOwn(), fk = FOLDER_PREFIX + folderIdOf(chaId, chatId);
+      const cur = pend.has(fk) ? pend.get(fk) : await peek(fk);
+      const folder = cur?.v === V3 ? { ...cur, wiki } : { ...blank(chaId, chatId, init), wiki };
+      if (wiki?.scope?.characterName) folder.botName ||= wiki.scope.characterName;
+      if (wiki?.scope?.chatName) folder.chatName ||= wiki.scope.chatName;
+      const id = folderIdOf(folder.chaId, folder.chatId);
+      await set(fk, folder, { defer: true });
+      idx.folders[id] = { chaId: folder.chaId, chatId: folder.chatId, updatedAt: Date.now(), counts: { ...countsOf(folder), wiki: wikiDocs(folder.wiki) } };
+      await set(INDEX_KEY, idx, { defer: true });
     }),
     // 예전 키(chat.id)로 쌓인 기억을 지금 범위 키 폴더로 옮긴다(engine/chatkey.js). 비어 있는 칸만 채우고 원래 폴더는 둔다.
     // 예전 키(chat.id)로 쌓인 기억을 지금 범위 키 폴더로 옮긴다(engine/chatkey.js). 모든 칸을 보고, 비어 있는 칸·없는 항목만 채운다.
@@ -191,6 +213,8 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
 
     // 인물 위키(채팅별)
     getWiki: async (chaId, chatId) => (await readFolder(chaId, chatId))?.wiki ?? null,
+    // 12-21 가볍게: 읽기 전용 위키(같은 원문이면 다시 풀지 않음, 모인 값이면 그 객체). 고치면 안 된다
+    peekWiki: async (chaId, chatId) => { const f = await peek(FOLDER_PREFIX + folderIdOf(chaId, chatId)); return f?.v === V3 ? f.wiki ?? null : null; },
     // 봇 전체 보기: 채팅 폴더 목록 / 인물 합치기(기록마다 chatId 포함)
     botFolders: async (chaId) => Object.values((await readIndex()).folders).filter((f) => f.chaId === String(chaId)),
     botPeople: async (chaId) => {

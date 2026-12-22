@@ -13,6 +13,8 @@ import { createAddonSdk } from "./addonsdk.js";
 // 애드온 목록은 배포 전용 브랜치 addons에서 읽는다(작업 브랜치에 푸시해도 사용자에게 바로 퍼지지 않게). 올리기: node tools/publish-addons.mjs
 export const ADDON_MANIFEST_URL = "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/addons.json";
 export const ADDON_URL_KEY = "dusk.addon.manifestUrl";
+// 12-20 애드온 시험판(개발자 설정 '애드온 시험판 받기'): 리뉴얼 브랜치에서 빌드한 애드온 목록. 버전이 같아도 확인값이 다르면 받는다
+export const ADDON_TEST_URL = "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/test.json";
 export const ADOPT_KEY = "dusk.addon.adopted.v2";
 // 11-24: 기능마다 따로 이전 표시(나중에 애드온으로 옮기는 기능은 기존 사용자에게도 자동 설치 검사가 돈다).
 // 옛 전체 표시(ADOPT_KEY)가 있으면 그때 목록에 있던 기능만 끝난 것으로 본다.
@@ -230,8 +232,10 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
     } catch { return null; }
   }
   const pinned = (u) => (pin && u.startsWith(pin.from) ? pin.to + u.slice(pin.from.length) : u);
+  let testCh = false;
   async function loadManifest(fresh = false) {
     const url0 = await manifestUrl();
+    testCh = url0 === ADDON_TEST_URL;
     pin = fresh ? await pinFresh(url0) : null;
     let text = await fetcher(api, pin ? pinned(url0) : bust(url0, `t=${now()}`));
     let m = text == null ? { addons: [], errors: ["목록을 받지 못했어요"] } : parseManifest(text);
@@ -322,7 +326,7 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
     const idx = await getIndex(), cur = idx[id];
     if (cur) { const old = await store.getItem(CODE(id)).catch(() => null); if (typeof old === "string") { await store.setItem(PREV(id), old).catch(() => {}); } }
     if (!await saveCode(id, code)) log(`${id}: 기기 저장 공간이 부족해 코드를 저장하지 못했어요(다음 시작 때 다시 받아요)`);
-    idx[id] = { version: a.version, sha256: a.sha256, on: cur?.on ?? true, at: now(), prev: cur ? { version: cur.version, sha256: cur.sha256 } : undefined, requires: a.requires?.length ? a.requires : undefined };
+    idx[id] = { version: a.version, sha256: a.sha256, on: cur?.on ?? true, at: now(), prev: cur ? { version: cur.version, sha256: cur.sha256 } : undefined, requires: a.requires?.length ? a.requires : undefined, ch: testCh ? "test" : undefined };
     await setIndex(idx, [id]);
     if (cur?.version && cmpVer(a.version, cur.version) > 0) { const notes = notesBetween(a.notes, cur.version, a.version); if (notes.length) await addNotes({ id, name: a.name, from: cur.version, to: a.version, notes }).catch(() => {}); }
     const now_ = applyNow ?? true;   // 훅 애드온도 바로(addonscope가 예전 훅을 떼 준다)
@@ -390,7 +394,12 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
     lastCheck = now();
     try {
       const list = await loadManifest(fresh);
-      const res = pickUpdates(await getIndex(), list, core);
+      const idx0 = await getIndex(), res = pickUpdates(idx0, list, core);
+      // 시험판: 같은 버전이라도 확인값이 다르면 받는다. 시험판을 끄면 시험판으로 받은 것을 배포판으로 되돌린다
+      for (const a of list) {
+        const cur = idx0[a.id]; if (!cur || res.updates.some((x) => x.id === a.id) || !fitsCore(a, core)) continue;
+        if ((testCh && cur.sha256 !== a.sha256) || (!testCh && cur.ch === "test" && cur.sha256 !== a.sha256)) res.updates.push(a);
+      }
       await noticeNew(list).catch(() => {});
       for (const r of await installMany(res.updates.map((a) => a.id))) log(r.ok ? `${r.id} 업데이트했어요` : `${r.id} 업데이트 실패 ${r.error}`);   // 동시에 받는다
       lastError = ""; emit();

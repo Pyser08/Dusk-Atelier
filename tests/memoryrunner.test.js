@@ -1,4 +1,5 @@
 import test from "node:test";
+import { resetStreamSignal } from "../src/data/genstate.js";
 import assert from "node:assert/strict";
 import { createMemoryStore } from "../src/data/memorystore.js";
 import { createMemoryRunner } from "../src/data/memoryrunner.js";
@@ -205,7 +206,7 @@ test("default timing (next input): output hook alone never analyzes; the next in
   api.hooks.output("x"); api.hooks.display("x"); await wait(80);
   assert.equal(calls, 0, "응답 직후에는 기록하지 않는다");
   chat.message.push({ role: "user", data: "다음 말" });  // 다음 입력을 보냄
-  await runner.confirmNext(); await wait(120);
+  await runner.confirmNext(); resetStreamSignal(); api.hooks.output("본 답변"); await wait(120);   // 신고 #307: 본 답변이 온 뒤에 기록
   assert.equal(calls, 1);
   const f1 = await store.getFolder("c1", "t1"); assert.equal(f1.cursor.at, 1); assert.equal(f1.scenes.length, 1);
   // 새 응답 → 리롤 두 번: 다음 입력 전에는 아무것도 하지 않는다
@@ -213,7 +214,7 @@ test("default timing (next input): output hook alone never analyzes; the next in
   chat.message[3] = { role: "char", data: LONG + " 리롤된 응답", chatId: "m3" }; api.hooks.output("x"); await wait(60);
   assert.equal(calls, 1, "리롤되는 응답은 기록하지 않는다");
   chat.message.push({ role: "user", data: "또 다음 말" });
-  await runner.confirmNext(); await wait(120);
+  await runner.confirmNext(); resetStreamSignal(); api.hooks.output("본 답변"); await wait(120);
   assert.equal(calls, 2); const f2 = await store.getFolder("c1", "t1"); assert.equal(f2.cursor.at, 3);
   await runner.confirmNext(); await wait(120);
   assert.equal(calls, 2, "같은 응답은 다시 분석하지 않는다");
@@ -281,4 +282,16 @@ test("#145 '다음 입력 때 기록'이면 맨 끝 응답은 미분석으로 �
   const p = runner.planBackfill(msgs, { holdLast: true }, done); assert.equal(p.todo, 0); assert.equal(p.held, 1);
   assert.equal(runner.planBackfill([...msgs, { role: "user", data: "다음" }], { holdLast: true }, done).todo, 1, "내 말이 뒤에 오면 확정된 응답이라 센다");
   assert.equal(runner.planBackfill(msgs, { holdLast: true, all: true }, done).todo, 2);
+});
+
+test("신고 #307: '다음 입력 때' 기록은 본 답변이 오기 전에는 시작하지 않는다(요청·스트리밍과 겹치지 않게)", async () => {
+  const { api, store, chat } = setup(); let calls = 0;
+  const runner = createMemoryRunner(api, { store, retryMs: 20, call: async () => { calls++; return good; } });
+  await store.updateIndex((i) => { i.settings.debounceSec = 0.01; });
+  await runner.start();
+  chat.message.push({ role: "user", data: "다음 말" });
+  await runner.confirmNext(); await wait(120);
+  assert.equal(calls, 0, "본 답변이 아직 안 왔다");
+  resetStreamSignal(); api.hooks.output("본 답변"); await wait(120);
+  assert.equal(calls, 1, "답이 온 뒤 기록");
 });

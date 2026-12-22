@@ -1,6 +1,6 @@
 {
   "name": "dusk-atelier",
-  "version": "2.4.73",
+  "version": "2.5.0",
   "description": "RisuAI 플러그인 Dusk Atelier — 모듈·봇 관리와 인물별 장기기억",
   "private": true,
   "type": "module",
@@ -12,9 +12,23 @@
     "release": "node tools/release.mjs"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2",
+    "@tailwindcss/node": "^4.3.5",
+    "@tailwindcss/oxide": "^4.3.5",
     "acorn": "^8.18.0",
-    "eslint-scope": "^9.1.2"
+    "esbuild": "^0.28.2",
+    "eslint-scope": "^9.1.2",
+    "tailwindcss": "^4.3.5"
   },
-  "license": "SEE LICENSE IN LICENSE"
+  "license": "SEE LICENSE IN LICENSE",
+  "dependencies": {
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.94.0",
+    "motion": "^15.0.3",
+    "radix-ui": "^1.9.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3"
+  }
 }

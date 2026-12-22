@@ -23,6 +23,13 @@ const coreMeta = (await build({ ...common, entryPoints: [path.join(root, "src/ma
 const PRIVATE = new Set(["src/engine/maincall.js", "src/data/sidecheck.js", "src/engine/importance.js", "src/engine/providerusage.js"]);
 const coreSet = new Set(Object.keys(coreMeta.inputs).filter((f) => !PRIVATE.has(f)));
 
+// 코어와 같이 써야 하는 바깥 패키지(React와 그 위 부품). 그 밖의 패키지는 예전처럼 애드온이 저마다 품는다.
+const SHARED_PKG = /^(react|react-dom|motion|radix-ui|@radix-ui\/[^/]+|sonner|clsx|tailwind-merge|class-variance-authority)(\/.*)?$/;
+const cjsCache = new Map();
+function isCjs(file) {
+  if (!cjsCache.has(file)) { const t = fs.readFileSync(path.join(root, file), "utf8"); cjsCache.set(file, !/^\s*(export|import)\s/m.test(t) && /\bmodule\.exports\b|\bexports\.[\w$]+\s*=/.test(t)); }
+  return cjsCache.get(file);
+}
 const exportsCache = new Map();
 async function exportsOf(file) {
   if (!exportsCache.has(file)) {
@@ -46,10 +53,21 @@ for (const a of src.addons) {
   const lib = { name: "dusk-lib", setup(b) {
     b.onResolve({ filter: /^\.\.?\// }, (args) => {
       const r = rel(path.resolve(args.resolveDir, args.path));
+      // 바깥 패키지 안쪽 파일(아이콘 하나하나 등)은 나눠 쓰지 않는다 — 코어가 수천 개를 통째로 넘기게 되므로. 필요한 것만 애드온이 품는다
+      return coreSet.has(r) && !r.startsWith("node_modules/") ? { path: r, namespace: "dusklib" } : undefined;
+    });
+    // 2.5.0 새 화면(React)을 애드온이 품게 되면서: React·아이콘 같은 바깥 패키지도 코어에 든 것은 코어 것을 쓴다.
+    //   애드온이 React를 따로 품으면 코어가 그리는 화면 안에서 훅이 '다른 React'를 봐서 깨진다.
+    b.onResolve({ filter: SHARED_PKG }, async (args) => {
+      if (args.pluginData?.duskBare) return undefined;
+      const res = await b.resolve(args.path, { resolveDir: args.resolveDir, kind: args.kind, importer: args.importer, pluginData: { duskBare: true } });
+      if (res.errors.length || !res.path) return undefined;
+      const r = rel(res.path);
       return coreSet.has(r) ? { path: r, namespace: "dusklib" } : undefined;
     });
     b.onLoad({ filter: /.*/, namespace: "dusklib" }, async (args) => {
       shared.add(args.path);
+      if (isCjs(args.path)) return { loader: "js", contents: `const m = globalThis.__duskLib?.[${JSON.stringify(args.path)}];\nif (!m) throw new Error(${JSON.stringify(`Dusk 코어에 ${args.path}가 없어요 — Dusk를 업데이트해 주세요`)});\nmodule.exports = m.default ?? m;\n` };
       const names = await exportsOf(args.path), named = names.filter((n) => n !== "default");
       // 예전 코어에 이름이 빠져 있으면 'f0 is not a function'처럼 엉뚱하게 터지므로, 켤 때 먼저 확인해 업데이트 안내로 멈춘다
       const need = JSON.stringify(named);
@@ -74,16 +92,24 @@ for (const a of src.addons) {
 //   새 코어에서 자동 업데이트되기 전 한 번 켜질 때 이 모듈들을 코어에서 찾으므로, 당분간 코어도 계속 넘겨 준다(새 애드온은 쓰지 않음).
 const LEGACY_LIB = ["collective", "gauge", "memoryemo", "memoryhuman", "memoryinject", "memoryinner", "memorykeys", "memorylines", "memoryplus", "memoryprompt", "memoryreconcile", "memorytrust", "regress", "embed"].map((n) => `src/engine/${n}.js`);
 // 11-23 장기기억 화면 공통 등을 코어에서 뺐다 — 이미 배포된 장기기억(0.3.50 이하)이 새 코어에서도 켜지게 계속 넘겨 준다(코어 화면은 쓰지 않음)
-const LEGACY_LIB_FULL = ["src/ui/screens/memory/common.js", "src/ui/screens/memory/username.js", "src/ui/screens/memory/chatload.js", "src/data/memorystore.js", "src/data/memorybutton.js"];
+const LEGACY_LIB_FULL = ["src/ui/screens/memory/common.js", "src/ui/screens/memory/username.js", "src/ui/screens/memory/chatload.js", "src/data/memorystore.js", "src/data/memorybutton.js",
+  // 2.5.0 새 기억 홈·위키 화면을 장기기억 애드온으로 옮기며 코어에서 빠진 것들 — 시험판 장기기억(1.5.5)이 새 코어에서 한 번 켜질 때 찾으므로 당분간 넘겨 준다
+  "src/engine/bodyshape.js", "src/engine/humanitems.js", "src/engine/memoryuser.js", "src/engine/relmap.js"];
+// src 밖(ui-kit·node_modules)도 넘길 수 있게: src/addonlib.gen.js 기준 상대 경로
+const libPath = (f) => { const r = path.posix.relative("src", f); return r.startsWith(".") ? r : "./" + r; };
 const libs = [...new Set([...LEGACY_LIB, ...LEGACY_LIB_FULL, ...usedLib, ...[...coreSet].filter((f) => /^src\//.test(f) && /\.(js|ts)$/.test(f) && !/^src\/(main\.js|addonlib\.gen\.js)$/.test(f))])].sort();
-const libCode = `// 자동 생성(node tools/build-addons.mjs) — 고치지 마세요. 애드온이 쓰는 코어 모듈을 이름으로 넘겨 준다.\n${libs.map((f, i) => `import * as m${i} from ${JSON.stringify("./" + f.replace(/^src\//, ""))};`).join("\n")}\nexport const LIB = {\n${libs.map((f, i) => `  ${JSON.stringify(f)}: m${i}`).join(",\n")}\n};\n`;
+const libCode = `// 자동 생성(node tools/build-addons.mjs) — 고치지 마세요. 애드온이 쓰는 코어 모듈을 이름으로 넘겨 준다.\n${libs.map((f, i) => `import * as m${i} from ${JSON.stringify(libPath(f))};`).join("\n")}\nexport const LIB = {\n${libs.map((f, i) => `  ${JSON.stringify(f)}: m${i}`).join(",\n")}\n};\n`;
 const json = JSON.stringify(out, null, 2) + "\n", mf = path.join(root, "addons/addons.json");
+// 12-20 애드온 시험판 목록(개발자 설정 '애드온 시험판 받기'): 같은 빌드를 리뉴얼 브랜치 주소로. 배포 목록(addons.json)은 그대로
+const TEST_BRANCH = process.env.TEST_BRANCH || "feat/ui-renewal";
+const testJson = JSON.stringify({ ...out, addons: out.addons.map((a) => ({ ...a, url: a.url.replace(`/${branch}/addons/dist/`, `/${TEST_BRANCH}/addons/dist/`) })) }, null, 2) + "\n", tf = path.join(root, "addons/test.json");
 if (check) {
-  same &&= fs.existsSync(mf) && fs.readFileSync(mf, "utf8") === json && fs.existsSync(LIB_FILE) && fs.readFileSync(LIB_FILE, "utf8") === libCode;
+  same &&= fs.existsSync(mf) && fs.readFileSync(mf, "utf8") === json && fs.existsSync(tf) && fs.readFileSync(tf, "utf8") === testJson && fs.existsSync(LIB_FILE) && fs.readFileSync(LIB_FILE, "utf8") === libCode;
   console.log(same ? "애드온 동일함" : "애드온 다름 — node tools/build-addons.mjs 후 npm run build");
   process.exit(same ? 0 : 1);
 }
 const libChanged = !fs.existsSync(LIB_FILE) || fs.readFileSync(LIB_FILE, "utf8") !== libCode;
 fs.writeFileSync(mf, json);
+fs.writeFileSync(tf, testJson);
 fs.writeFileSync(LIB_FILE, libCode);
 if (libChanged) console.log(`코어가 넘겨 줄 모듈이 바뀌었어요(${libs.length}개) → npm run build로 코어도 다시 빌드하고, 새 모듈을 쓰는 애드온의 minCore를 올려 주세요.`);

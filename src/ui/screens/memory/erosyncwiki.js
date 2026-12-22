@@ -17,7 +17,7 @@ export const bar = (label, v, hint, ghost) => h("div", { class: "rb-wk2-num g" }
   h("span", { class: "track", role: "progressbar", "aria-label": label, "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": v },
     ghost != null && ghost !== v ? h("i", { class: "ghost", style: { width: `${ghost}%`, opacity: 0.35 } }) : null, h("i", { style: { width: `${v}%` } })),
   h("small", { class: "v" }, `${v}/100`));
-const tag = () => h("small", { class: "rb-wk2-badge" }, "Erosync");
+const tag = () => h("small", { class: "rb-wk2-badge" }, "성인 기능");
 const fix = () => null;   // 값 고치기는 NSFW 탭에서 바로 한다(원본 창을 열지 않는다)
 
 // 상세 정보: 8축
@@ -25,7 +25,7 @@ export function eroInfoCard(ctx, card, person) {
   const ax = eroAxes(person);
   if (!ax.length) return null;
   const rows = ax.map((a) => bar(a.label + (a.changed ? " ·바뀜" : ""), a.value, a.hint, a.changed ? a.base : null));
-  return card("Erosync 성향", [h("div", { class: "rb-wk2-nums" }, rows), h("small", { class: "rb-muted" }, "AI가 읽은 값에서 고친 곳은 옅은 막대로 원래 값을 보여 줘요. 성적 항목은 NSFW 탭에 있어요.")], fix(ctx), "rb-wk2-ero");
+  return card("성인 기능 성향", [h("div", { class: "rb-wk2-nums" }, rows), h("small", { class: "rb-muted" }, "AI가 읽은 값에서 고친 곳은 옅은 막대로 원래 값을 보여 줘요. 성적 항목은 NSFW 탭에 있어요.")], fix(ctx), "rb-wk2-ero");
 }
 
 // 2.2.4 세부 항목: 선호·좋아하는/싫어하는 체위·유혹 방식·성적 농담·최근 행동(값이 있는 것만)
@@ -104,7 +104,7 @@ export function eroNsfwCard(ctx, card, person, redraw, snap = null) {
   rows.push(...eroDetailRows(person.detail));
   if (koLater(ctx, person, redraw)) rows.push(h("small", { class: "rb-muted", id: "rb-ero-ko" }, "영어로 적힌 항목을 한국어로 옮기는 중이에요. 끝나면 바로 바뀌어요."));
   const toward = eroTowardRows(snap, person); if (toward) rows.push(toward);
-  return card("🔥 Erosync 성적 항목", [...rows, person.overridden ? h("small", { class: "rb-muted" }, "직접 고친 값이 있어요. AI가 다시 분석해도 고친 값이 우선이에요.") : null, act, line.el], null, "rb-wk2-ero");
+  return card("🔥 성적 항목", [...rows, person.overridden ? h("small", { class: "rb-muted" }, "직접 고친 값이 있어요. AI가 다시 분석해도 고친 값이 우선이에요.") : null, act, line.el], null, "rb-wk2-ero");
 }
 
 // 요약: 지금 노리는 것
@@ -127,7 +127,7 @@ export function eroPairCard(ctx, card, snap, self, other) {
   if (!pr.goals.length && !pr.rivals.length && !pr.relations.length) return null;
   const rel = (r) => h("div", { class: "rb-wk2-bar" }, h("span", null, `${r.fromName} → ${r.toName}`),
     h("small", { class: "rb-muted" }, `호감 ${r.affection} · 끌림 ${r.eroticAttraction}${r.hatred > 0 ? ` · 증오 ${r.hatred}` : ""}`));
-  return card("Erosync 목표·경쟁", [
+  return card("성인 기능 목표·경쟁", [
     ...pr.goals.map((x) => h("div", { class: "rb-wk2-bond" }, h("span", { class: "t" }, `${x.actorName} → ${x.targetName} · ${x.typeLabel}`), x.nextMove ? h("small", { class: "rb-muted" }, `다음 수 · ${x.nextMove}`) : null)),
     ...pr.rivals.map((x) => h("small", { class: "rb-muted" }, `경쟁 · ${x.actorName} ↔ ${x.rivalName} (세기 ${x.intensity})${x.reason ? ` — ${x.reason}` : ""}`)),
     ...pr.relations.map(rel)

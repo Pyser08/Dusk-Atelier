@@ -432,9 +432,13 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       if (c.trim) { try {
         const tk = `${cur.character?.chaId ?? ""}|${chatKeyOf(cur.chat)}`, msgs = cur.chat.message ?? [], held = heldUntil.get(tk) ?? -1;
         // 리스가 최대 컨텍스트로 이미 자르고 있으면(남긴 첫 대화가 요청에 없음) 리스가 보낸 만큼을 이 채팅의 한도로(매 턴 조금씩 잘려 캐시가 깨지지 않게)
+        // 신고 #295: 리스 최대 컨텍스트가 넉넉한데도(30만, 남는 자리 20만) '리스가 자른다'고 잘못 보아 한도를 3천 토큰대로 배워 매 턴 잘랐다(첫 대화가 바뀌는 봇)
+        //   → 리스 최대 컨텍스트를 알고 대화 기록이 그 안에 넉넉히 들어가면 리스가 자른 게 아니다: 배우지 않고, 이미 배운 값도 버린다
+        const rMax0 = risuMaxOf(msgs), roomy = !!rMax0 && rMax0 < 1e6 && chatTokens(msgs, held + 1) + fixedTokens(messages) < rMax0 * 0.8;
+        if (roomy && learnedLim.has(tk)) { learnedLim.delete(tk); saveHeld(); }
         let lim = Math.min(c.limit, learnedLim.get(tk) ?? Infinity); const first = firstInRequest(messages, msgs, held + 1);
         // 12-10 신고 #138: 오탐으로 한도를 3천 토큰대로 배워 2~3턴마다 잘랐다 → 판정은 firstInRequest가 표본으로 확인. 최소값은 예전 그대로(2천) — 정말 작은 최대 컨텍스트(리스가 매 턴 밀어 자름)에선 배워야 캐시가 산다(시뮬 risuCut)
-        if (first > held + 1) { const sent = Math.floor(chatTokens(msgs, first) * 0.95); if (sent >= LEARN_MIN && sent < lim) { lim = sent; learnedLim.set(tk, sent); cap30(learnedLim); logEvent({ area: "기억 넣기", title: `리스가 최대 컨텍스트로 옛 대화를 자르고 있어서, 이 채팅은 대화 기록 약 ${sent.toLocaleString()}토큰을 한도로 20%만 남기고 잘라요` }); } }
+        if (first > held + 1 && !roomy) { const sent = Math.floor(chatTokens(msgs, first) * 0.95); if (sent >= LEARN_MIN && sent < lim) { lim = sent; learnedLim.set(tk, sent); cap30(learnedLim); saveHeld(); logEvent({ area: "기억 넣기", title: `리스가 최대 컨텍스트로 옛 대화를 자르고 있어서, 이 채팅은 대화 기록 약 ${sent.toLocaleString()}토큰을 한도로 20%만 남기고 잘라요` }); } }
         // 12-16 (캐시 로그 #799·#812): 리스 최대 컨텍스트(9만)가 Dusk 한도(12만)보다 작으면 리스가 먼저 매 턴 조금씩 잘라 캐시가 깨졌다
         //   → 리스 최대 컨텍스트에서 고정 몫(system 칸·기억 블록)을 뺀 만큼(오차 여유 10%)을 이 채팅의 한도로. 리스를 아주 크게(100만 이상) 둔 사람은 그대로
         const rMax = risuMaxOf(msgs); let room = null;
@@ -603,10 +607,13 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   // 대화 앞쪽 글이 바뀌어 통째로 깨졌다(최근 채팅부터 STORY_SAVE_MAX자까지). 배운 한도는 저장하지 않는다(리스 최대 컨텍스트를 늘린 뒤에도 옛 한도가 남지 않게)
   let heldLoad = null, heldTimer = null;
   const loadHeld = () => heldLoad ??= (async () => { try { const raw = await api.pluginStorage?.getItem?.(HELD_KEY), v = typeof raw === "string" ? JSON.parse(raw) : raw;
-    for (const [k, e] of Object.entries(v?.chats ?? {})) { if (!heldUntil.has(k) && Number.isInteger(e?.u) && e.u >= -1) heldUntil.set(k, e.u); if (!storyMemo.has(k) && typeof e?.s === "string" && e.u === heldUntil.get(k)) storyMemo.set(k, { until: e.u, text: e.s }); }
+    for (const [k, e] of Object.entries(v?.chats ?? {})) { if (!heldUntil.has(k) && Number.isInteger(e?.u) && e.u >= -1) heldUntil.set(k, e.u); if (!storyMemo.has(k) && typeof e?.s === "string" && e.u === heldUntil.get(k)) storyMemo.set(k, { until: e.u, text: e.s });
+      if (!learnedLim.has(k) && Number.isFinite(e?.l) && e.l >= LEARN_MIN) learnedLim.set(k, Math.floor(e.l)); }   // 2.5.0 배운 한도도(앱을 다시 켤 때마다 리스가 또 먼저 잘라 캐시가 깨졌다)
+    cap30(learnedLim);
     cap30(heldUntil); } catch { /* 처음 */ } })();
   const saveHeld = () => { clearTimeout(heldTimer); heldTimer = setTimeout(() => { try { const chats = {}; let room = STORY_SAVE_MAX; const withStory = new Set(); for (const [k, u] of [...heldUntil].reverse()) { const st = storyMemo.get(k); if (st && st.until === u && st.text.length <= room) { room -= st.text.length; withStory.add(k); } }   // 최근 채팅부터 줄거리도(글자 수 한도 안에서)
-    for (const [k, u] of heldUntil) chats[k] = { u, ...(withStory.has(k) ? { s: storyMemo.get(k).text } : {}) };   // 저장 순서 = 오래된 것부터(읽을 때 30개를 넘으면 오래된 것부터 버림)
+    for (const [k, u] of heldUntil) chats[k] = { u, ...(withStory.has(k) ? { s: storyMemo.get(k).text } : {}), ...(learnedLim.has(k) ? { l: learnedLim.get(k) } : {}) };
+    for (const [k, l] of learnedLim) if (!chats[k]) chats[k] = { u: -1, l };   // 2.5.0 리스가 자르던 채팅의 배운 한도(경계가 아직 없어도)   // 저장 순서 = 오래된 것부터(읽을 때 30개를 넘으면 오래된 것부터 버림)
     Promise.resolve(api.pluginStorage?.setItem?.(HELD_KEY, JSON.stringify({ v: 1, chats }))).catch((e) => log("자른 경계 저장 실패", e?.message ?? e)); } catch (e) { log("자른 경계 저장 실패", e?.message ?? e); } }, 600); };
   async function storyFor(cur, key, until, inj) {
     if (inj.trimStory === false || !(until >= 0)) return "";

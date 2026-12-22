@@ -1,0 +1,1743 @@
+[
+ {
+  "screen": "base-home",
+  "tab": "홈",
+  "sub": "",
+  "count": 18,
+  "fields": [
+   {
+    "kind": "switch",
+    "label": "장기 기억 (모든 채팅)",
+    "section": ""
+   },
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "공정한 전개",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "주사위 결과 표시",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "모델 호출 표시",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "이야기 시간 자동 삽입",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "캐릭터 상태창",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "장면 상태창",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "캐싱 켜기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "Gemini 캐시 맞춤",
+    "section": "하나씩 정하기 (문제 확인용)"
+   },
+   {
+    "kind": "switch",
+    "label": "자동 맞춤",
+    "section": "하나씩 정하기 (문제 확인용)"
+   },
+   {
+    "kind": "switch",
+    "label": "Gemini 4 캐시 이어붙이기",
+    "section": "하나씩 정하기 (문제 확인용)"
+   },
+   {
+    "kind": "switch",
+    "label": "학습식 유동 지침",
+    "section": "하나씩 정하기 (문제 확인용)"
+   },
+   {
+    "kind": "switch",
+    "label": "Gemini 4: 내 말 뒤 바뀌는 글 앞으로",
+    "section": "하나씩 정하기 (문제 확인용)"
+   },
+   {
+    "kind": "switch",
+    "label": "응답 아래 캐시·비용 상자",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "캐시 적중 이펙트",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "Gemini 3 PDF 모드",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "장기기억 PDF (보조 모델)",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "memory-memory-home",
+  "tab": "개요",
+  "sub": "",
+  "count": 1,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "memory-memory-한눈에",
+  "tab": "장기 기억",
+  "sub": "한눈에",
+  "count": 5,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "이 채팅에서 사용",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "장면 상태창 (응답 아래)",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "캐릭터 상태창 (이름 누르기)",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "세계 탭",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "memory-memory-위키",
+  "tab": "장기 기억",
+  "sub": "위키",
+  "count": 2,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "이 채팅에서 사용",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "memory-memory-설정",
+  "tab": "장기 기억",
+  "sub": "설정",
+  "count": 149,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "이 채팅에서 사용",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "기록은 한국어로",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "캐싱 켜기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "Gemini 캐시 맞춤",
+    "section": "하나씩 정하기 (문제 확인용)"
+   },
+   {
+    "kind": "switch",
+    "label": "자동 맞춤",
+    "section": "하나씩 정하기 (문제 확인용)"
+   },
+   {
+    "kind": "switch",
+    "label": "Gemini 4 캐시 이어붙이기",
+    "section": "하나씩 정하기 (문제 확인용)"
+   },
+   {
+    "kind": "switch",
+    "label": "학습식 유동 지침",
+    "section": "하나씩 정하기 (문제 확인용)"
+   },
+   {
+    "kind": "switch",
+    "label": "Gemini 4: 내 말 뒤 바뀌는 글 앞으로",
+    "section": "하나씩 정하기 (문제 확인용)"
+   },
+   {
+    "kind": "switch",
+    "label": "응답 아래 캐시·비용 상자",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "캐시 적중 이펙트",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "분기한 채팅에 기억 이어받기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "옛 대화 자르기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "지난 대화 분석에 함께 기록",
+    "section": ""
+   },
+   {
+    "kind": "select",
+    "label": "묶음 크기",
+    "section": ""
+   },
+   {
+    "kind": "select",
+    "label": "동시 처리",
+    "section": ""
+   },
+   {
+    "kind": "select",
+    "label": "인물 프로필 묶음",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "세계 탭 (장소·물건·세력·목표·소문)",
+    "section": ""
+   },
+   {
+    "kind": "select",
+    "label": "이야기 뒤에서 (뒷이야기)",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "뒷이야기를 복선으로 넣기",
+    "section": ""
+   },
+   {
+    "kind": "select",
+    "label": "목표대로 행동하기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "좌절과 전환점",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "화면 밖 계획",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "사건의 여파",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "인물의 하루",
+    "section": ""
+   },
+   {
+    "kind": "select",
+    "label": "우연한 일",
+    "section": ""
+   },
+   {
+    "kind": "select",
+    "label": "이번 판의 결",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "목표 주사위",
+    "section": ""
+   },
+   {
+    "kind": "select",
+    "label": "주사위 난이도",
+    "section": ""
+   },
+   {
+    "kind": "select",
+    "label": "이야기 모순 풀기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "묘사 지침",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "버릇 교정",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "사람다운 기억",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "거짓말·오해 추적",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "나 위키 문서 자동 만들기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "바꾼 페르소나를 로어북에",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "사람다움 더하기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "섞인 마음",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "상태이상",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "옷차림·액세서리",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "종족",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "캐릭터 상태창 (본문 이름 링크)",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "장면 상태창 (응답 아래)",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "감정이 시간이 지나면 식어요",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "연애·모순 쓰기",
+    "section": ""
+   },
+   {
+    "kind": "select",
+    "label": "속도",
+    "section": ""
+   },
+   {
+    "kind": "select",
+    "label": "‘하필 그때’ 세계 방해",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "성인 장면에도 적용",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "마음 온도차·착각",
+    "section": "세부 장치 7개"
+   },
+   {
+    "kind": "switch",
+    "label": "몸의 신호",
+    "section": "세부 장치 7개"
+   },
+   {
+    "kind": "switch",
+    "label": "하지 못한 말·다음 날 어색함",
+    "section": "세부 장치 7개"
+   },
+   {
+    "kind": "switch",
+    "label": "처음들·속도",
+    "section": "세부 장치 7개"
+   },
+   {
+    "kind": "switch",
+    "label": "사소한 기억·우리끼리",
+    "section": "세부 장치 7개"
+   },
+   {
+    "kind": "switch",
+    "label": "주변의 눈",
+    "section": "세부 장치 7개"
+   },
+   {
+    "kind": "switch",
+    "label": "세계의 방해·장면의 긴장",
+    "section": "세부 장치 7개"
+   },
+   {
+    "kind": "switch",
+    "label": "이성애",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "GL (여-여)",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "BL (남-남)",
+    "section": ""
+   },
+   {
+    "kind": "range",
+    "label": "오를 때",
+    "section": ""
+   },
+   {
+    "kind": "range",
+    "label": "내릴 때",
+    "section": ""
+   },
+   {
+    "kind": "range",
+    "label": "오를 때",
+    "section": ""
+   },
+   {
+    "kind": "range",
+    "label": "내릴 때",
+    "section": ""
+   },
+   {
+    "kind": "checkbox",
+    "label": "적대감 끄기켜면 적대감이 쌓이지 않고, 쌓인 값도 0으로 — 호감도가 적대감 때문에 떨어지지 않아요(두려움은",
+    "section": ""
+   },
+   {
+    "kind": "range",
+    "label": "오를 때",
+    "section": ""
+   },
+   {
+    "kind": "range",
+    "label": "내릴 때",
+    "section": ""
+   },
+   {
+    "kind": "range",
+    "label": "달아오르는 속도",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "월경·임신 기록",
+    "section": ""
+   },
+   {
+    "kind": "number",
+    "label": "인물 기억기본 2,000",
+    "section": ""
+   },
+   {
+    "kind": "number",
+    "label": "전체 상한기본 8,000",
+    "section": ""
+   },
+   {
+    "kind": "number",
+    "label": "자동 기록 입력 예산(토큰)",
+    "section": ""
+   },
+   {
+    "kind": "number",
+    "label": "토큰기본 120,000",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "자른 자리에 줄거리 남기기",
+    "section": ""
+   },
+   {
+    "kind": "select",
+    "label": "분석 모델",
+    "section": "분석분석 모델 · 자동 기록 시점 · 기록 방식 · 단계별 설정"
+   },
+   {
+    "kind": "select",
+    "label": "검열되면 다시 보낼 모델",
+    "section": "분석분석 모델 · 자동 기록 시점 · 기록 방식 · 단계별 설정"
+   },
+   {
+    "kind": "switch",
+    "label": "인물 여러 명 한 번에 묻기 (호출·토큰 절약)",
+    "section": "분석분석 모델 · 자동 기록 시점 · 기록 방식 · 단계별 설정"
+   },
+   {
+    "kind": "number",
+    "label": "보조 모델 제한시간(초)기본 600",
+    "section": "분석분석 모델 · 자동 기록 시점 · 기록 방식 · 단계별 설정"
+   },
+   {
+    "kind": "select",
+    "label": "자동 기록 시점",
+    "section": "분석분석 모델 · 자동 기록 시점 · 기록 방식 · 단계별 설정"
+   },
+   {
+    "kind": "number",
+    "label": "기록 시작 턴(1=첫 응답부터)기본 1",
+    "section": "분석분석 모델 · 자동 기록 시점 · 기록 방식 · 단계별 설정"
+   },
+   {
+    "kind": "number",
+    "label": "N턴마다 분석기본 1",
+    "section": "분석분석 모델 · 자동 기록 시점 · 기록 방식 · 단계별 설정"
+   },
+   {
+    "kind": "number",
+    "label": "짧은 응답 기준(글자)기본 120",
+    "section": "분석분석 모델 · 자동 기록 시점 · 기록 방식 · 단계별 설정"
+   },
+   {
+    "kind": "number",
+    "label": "인물당 기록 상한기본 300",
+    "section": "분석분석 모델 · 자동 기록 시점 · 기록 방식 · 단계별 설정"
+   },
+   {
+    "kind": "switch",
+    "label": "로어북에 있는 인물만 새로 기록",
+    "section": "분석분석 모델 · 자동 기록 시점 · 기록 방식 · 단계별 설정"
+   },
+   {
+    "kind": "switch",
+    "label": "가벼운 모델 모드",
+    "section": "분석분석 모델 · 자동 기록 시점 · 기록 방식 · 단계별 설정"
+   },
+   {
+    "kind": "switch",
+    "label": "단계별 분석 (안정적, 호출은 늘어요)",
+    "section": "분석분석 모델 · 자동 기록 시점 · 기록 방식 · 단계별 설정"
+   },
+   {
+    "kind": "switch",
+    "label": "서버에서 지난 대화 분석 (Dusk Cellar)",
+    "section": "분석분석 모델 · 자동 기록 시점 · 기록 방식 · 단계별 설정"
+   },
+   {
+    "kind": "select",
+    "label": "서버 분석에 쓸 모델",
+    "section": "분석분석 모델 · 자동 기록 시점 · 기록 방식 · 단계별 설정"
+   },
+   {
+    "kind": "switch",
+    "label": "전체 자동 기록",
+    "section": "분석분석 모델 · 자동 기록 시점 · 기록 방식 · 단계별 설정"
+   },
+   {
+    "kind": "switch",
+    "label": "정규식 전처리 켜기",
+    "section": "정규식 전처리분석 전에 글을 다듬는 규칙"
+   },
+   {
+    "kind": "switch",
+    "label": "이 봇의 정규식 포함",
+    "section": "정규식 전처리분석 전에 글을 다듬는 규칙"
+   },
+   {
+    "kind": "switch",
+    "label": "켜진 모듈의 정규식 포함",
+    "section": "정규식 전처리분석 전에 글을 다듬는 규칙"
+   },
+   {
+    "kind": "file",
+    "label": "정규식 파일 올리기",
+    "section": "정규식 전처리분석 전에 글을 다듬는 규칙"
+   },
+   {
+    "kind": "switch",
+    "label": "기억을 대화에 넣기",
+    "section": "대화에 넣기기억·장부·인물 관점을 넣을지"
+   },
+   {
+    "kind": "switch",
+    "label": "장부 넣기 (열린 항목·관계 변화·지식 경계)",
+    "section": "대화에 넣기기억·장부·인물 관점을 넣을지"
+   },
+   {
+    "kind": "switch",
+    "label": "인물 관점·내면·기대 불일치 넣기 (토큰이 늘 수 있어요)",
+    "section": "대화에 넣기기억·장부·인물 관점을 넣을지"
+   },
+   {
+    "kind": "number",
+    "label": "기억 넣기 시작 턴기본 1",
+    "section": "기억 넣기넣는 양과 방식"
+   },
+   {
+    "kind": "number",
+    "label": "이야기 요약 토큰기본 2,000",
+    "section": "기억 넣기넣는 양과 방식"
+   },
+   {
+    "kind": "number",
+    "label": "최근 메시지 겹침 제외(개)기본 8",
+    "section": "기억 넣기넣는 양과 방식"
+   },
+   {
+    "kind": "select",
+    "label": "응답 언어",
+    "section": "기억 넣기넣는 양과 방식"
+   },
+   {
+    "kind": "select",
+    "label": "삽입 위치",
+    "section": "기억 넣기넣는 양과 방식"
+   },
+   {
+    "kind": "select",
+    "label": "인물 위키·디렉터 노트 위치",
+    "section": "기억 넣기넣는 양과 방식"
+   },
+   {
+    "kind": "select",
+    "label": "인물 위키·디렉터 노트 역할",
+    "section": "기억 넣기넣는 양과 방식"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "로어 줄",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "text",
+    "label": "내 로어 추가",
+    "section": "주입 로어 편집 대화에 들어가는 기억을 줄 단위로 고쳐요"
+   },
+   {
+    "kind": "select",
+    "label": "저장소",
+    "section": "기억 저장소플러그인 · BardWiki · 끔"
+   },
+   {
+    "kind": "text",
+    "label": "기록 검색",
+    "section": "기억 데이터 편집 (상세) 저장된 기록·감정·기대 자체를 고쳐요"
+   },
+   {
+    "kind": "textarea",
+    "label": "기록 본문",
+    "section": "시로코 · 4건"
+   },
+   {
+    "kind": "select",
+    "label": "구분",
+    "section": "시로코 · 4건"
+   },
+   {
+    "kind": "select",
+    "label": "사실확실성",
+    "section": "시로코 · 4건"
+   },
+   {
+    "kind": "checkbox",
+    "label": "현재 적용",
+    "section": "시로코 · 4건"
+   },
+   {
+    "kind": "textarea",
+    "label": "기록 본문",
+    "section": "시로코 · 4건"
+   },
+   {
+    "kind": "select",
+    "label": "구분",
+    "section": "시로코 · 4건"
+   },
+   {
+    "kind": "select",
+    "label": "사실확실성",
+    "section": "시로코 · 4건"
+   },
+   {
+    "kind": "checkbox",
+    "label": "현재 적용",
+    "section": "시로코 · 4건"
+   },
+   {
+    "kind": "textarea",
+    "label": "기록 본문",
+    "section": "시로코 · 4건"
+   },
+   {
+    "kind": "select",
+    "label": "구분",
+    "section": "시로코 · 4건"
+   },
+   {
+    "kind": "select",
+    "label": "사실확실성",
+    "section": "시로코 · 4건"
+   },
+   {
+    "kind": "checkbox",
+    "label": "현재 적용",
+    "section": "시로코 · 4건"
+   },
+   {
+    "kind": "textarea",
+    "label": "기록 본문",
+    "section": "시로코 · 4건"
+   },
+   {
+    "kind": "select",
+    "label": "구분",
+    "section": "시로코 · 4건"
+   },
+   {
+    "kind": "select",
+    "label": "사실확실성",
+    "section": "시로코 · 4건"
+   },
+   {
+    "kind": "checkbox",
+    "label": "현재 적용",
+    "section": "시로코 · 4건"
+   },
+   {
+    "kind": "textarea",
+    "label": "기록 본문",
+    "section": "호시노 · 2건"
+   },
+   {
+    "kind": "select",
+    "label": "구분",
+    "section": "호시노 · 2건"
+   },
+   {
+    "kind": "select",
+    "label": "사실확실성",
+    "section": "호시노 · 2건"
+   },
+   {
+    "kind": "checkbox",
+    "label": "현재 적용",
+    "section": "호시노 · 2건"
+   },
+   {
+    "kind": "textarea",
+    "label": "기록 본문",
+    "section": "호시노 · 2건"
+   },
+   {
+    "kind": "select",
+    "label": "구분",
+    "section": "호시노 · 2건"
+   },
+   {
+    "kind": "select",
+    "label": "사실확실성",
+    "section": "호시노 · 2건"
+   },
+   {
+    "kind": "checkbox",
+    "label": "현재 적용",
+    "section": "호시노 · 2건"
+   }
+  ]
+ },
+ {
+  "screen": "memory-relmap",
+  "tab": "인물 관계도",
+  "sub": "",
+  "count": 4,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "range",
+    "label": "볼 응답 시점",
+    "section": ""
+   },
+   {
+    "kind": "search",
+    "label": "인물 이름 검색",
+    "section": ""
+   },
+   {
+    "kind": "range",
+    "label": "약한 관계 숨기기",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "memory-branches",
+  "tab": "갈래 보기",
+  "sub": "",
+  "count": 1,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "memory-cocoa",
+  "tab": "코코아",
+  "sub": "",
+  "count": 2,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "코코아 기능 켜기",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "memory-cards",
+  "tab": "기억 카드",
+  "sub": "",
+  "count": 6,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "textarea",
+    "label": "태그 정의",
+    "section": "카드 설정"
+   },
+   {
+    "kind": "select",
+    "label": "카드·연결 기본 언어",
+    "section": "카드 설정"
+   },
+   {
+    "kind": "select",
+    "label": "새 봇 이미지 기본값",
+    "section": "카드 설정"
+   },
+   {
+    "kind": "textarea",
+    "label": "카드 추가 지시(항상 적용)",
+    "section": "카드 설정"
+   },
+   {
+    "kind": "textarea",
+    "label": "연결 추가 지시(항상 적용)",
+    "section": "카드 설정"
+   }
+  ]
+ },
+ {
+  "screen": "manage-manage-home",
+  "tab": "개요",
+  "sub": "",
+  "count": 2,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "search",
+    "label": "관리 통합 검색",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "manage-characters",
+  "tab": "캐릭터",
+  "sub": "",
+  "count": 2,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "검색",
+    "section": ""
+   },
+   {
+    "kind": "range",
+    "label": "카드 크기",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "manage-modules",
+  "tab": "모듈",
+  "sub": "",
+  "count": 4,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "검색",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "더 많은 헌터들 끄기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "오방융합 끄기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "글로벌 활성화",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "manage-plugins",
+  "tab": "플러그인",
+  "sub": "",
+  "count": 1,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "검색",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "manage-easylore",
+  "tab": "폴더 관리/쉬운 로어북",
+  "sub": "",
+  "count": 3,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "search",
+    "label": "책 이름 찾기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "자동 정리",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "manage-protlink",
+  "tab": "ProtLink+",
+  "sub": "",
+  "count": 3,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "ProtLink+",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "시작할 때 새 파일 확인",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "work-work-home",
+  "tab": "개요",
+  "sub": "",
+  "count": 1,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "work-provider-한눈에",
+  "tab": "프로바이더",
+  "sub": "한눈에",
+  "count": 2,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "프로바이더 사용",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "work-provider-연결",
+  "tab": "프로바이더",
+  "sub": "연결",
+  "count": 2,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "프로바이더 사용",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "work-provider-프로필",
+  "tab": "프로바이더",
+  "sub": "프로필",
+  "count": 2,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "프로바이더 사용",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "work-provider-용도",
+  "tab": "프로바이더",
+  "sub": "용도",
+  "count": 2,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "프로바이더 사용",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "work-provider-규칙",
+  "tab": "프로바이더",
+  "sub": "규칙",
+  "count": 3,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "프로바이더 사용",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "캐시에 맞게 앞부분 고정",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "work-provider-사용량",
+  "tab": "프로바이더",
+  "sub": "사용량",
+  "count": 3,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "프로바이더 사용",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "요청 미리보기 알림",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "work-provider-확장",
+  "tab": "프로바이더",
+  "sub": "확장",
+  "count": 7,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "프로바이더 사용",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "창구 켜기",
+    "section": ""
+   },
+   {
+    "kind": "number",
+    "label": "2",
+    "section": ""
+   },
+   {
+    "kind": "number",
+    "label": "3",
+    "section": ""
+   },
+   {
+    "kind": "select",
+    "label": "창구 기본 프로필",
+    "section": ""
+   },
+   {
+    "kind": "text",
+    "label": "허용할 플러그인 이름",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "work-provider-로그",
+  "tab": "프로바이더",
+  "sub": "로그",
+  "count": 3,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "프로바이더 사용",
+    "section": ""
+   },
+   {
+    "kind": "select",
+    "label": "로그 보관 개수",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "work-provider-비교",
+  "tab": "프로바이더",
+  "sub": "비교",
+  "count": 2,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "프로바이더 사용",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "work-look",
+  "tab": "플러그인 꾸미기",
+  "sub": "",
+  "count": 17,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "바탕 그라데이션",
+    "section": "모양 · 글꼴글꼴 기본"
+   },
+   {
+    "kind": "switch",
+    "label": "카드 유리 효과",
+    "section": "모양 · 글꼴글꼴 기본"
+   },
+   {
+    "kind": "switch",
+    "label": "움직임 줄이기",
+    "section": "모양 · 글꼴글꼴 기본"
+   },
+   {
+    "kind": "switch",
+    "label": "글래스 화면",
+    "section": "모양 · 글꼴글꼴 기본"
+   },
+   {
+    "kind": "range",
+    "label": "창 투명도",
+    "section": "모양 · 글꼴글꼴 기본"
+   },
+   {
+    "kind": "switch",
+    "label": "가벼운 화면",
+    "section": "모양 · 글꼴글꼴 기본"
+   },
+   {
+    "kind": "text",
+    "label": "내 테마 이름",
+    "section": "내 테마없음"
+   },
+   {
+    "kind": "textarea",
+    "label": "테마 코드",
+    "section": "내 테마없음"
+   },
+   {
+    "kind": "color",
+    "label": "시작 색",
+    "section": ""
+   },
+   {
+    "kind": "color",
+    "label": "끝 색",
+    "section": ""
+   },
+   {
+    "kind": "color",
+    "label": "바탕",
+    "section": ""
+   },
+   {
+    "kind": "color",
+    "label": "카드",
+    "section": ""
+   },
+   {
+    "kind": "color",
+    "label": "글자",
+    "section": ""
+   },
+   {
+    "kind": "color",
+    "label": "사이드바",
+    "section": ""
+   },
+   {
+    "kind": "range",
+    "label": "확대율 (퍼센트)",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "고대비",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "work-stealth",
+  "tab": "더스크 스텔스",
+  "sub": "",
+  "count": 16,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "더스크 스텔스 켜기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "홈 화면도 바꾸기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "이미지 접기",
+    "section": "세부 설정이미지 접기·사이드바·아이콘·문구"
+   },
+   {
+    "kind": "switch",
+    "label": "사이드바 아바타 흐리게",
+    "section": "세부 설정이미지 접기·사이드바·아이콘·문구"
+   },
+   {
+    "kind": "switch",
+    "label": "사이드바 숨기기",
+    "section": "세부 설정이미지 접기·사이드바·아이콘·문구"
+   },
+   {
+    "kind": "text",
+    "label": "상단 제목 (비우면 봇 이름)",
+    "section": "세부 설정이미지 접기·사이드바·아이콘·문구"
+   },
+   {
+    "kind": "text",
+    "label": "상단 제목 뒤 글",
+    "section": "세부 설정이미지 접기·사이드바·아이콘·문구"
+   },
+   {
+    "kind": "text",
+    "label": "입력창 옆 문구",
+    "section": "세부 설정이미지 접기·사이드바·아이콘·문구"
+   },
+   {
+    "kind": "text",
+    "label": "입력창 왼쪽 아래 문구",
+    "section": "세부 설정이미지 접기·사이드바·아이콘·문구"
+   },
+   {
+    "kind": "text",
+    "label": "화면 아래 안내 글",
+    "section": "세부 설정이미지 접기·사이드바·아이콘·문구"
+   },
+   {
+    "kind": "text",
+    "label": "답변 앞 작업 줄",
+    "section": "세부 설정이미지 접기·사이드바·아이콘·문구"
+   },
+   {
+    "kind": "text",
+    "label": "생성 중 문구",
+    "section": "세부 설정이미지 접기·사이드바·아이콘·문구"
+   },
+   {
+    "kind": "text",
+    "label": "사이드바 사용자 이름 (비우면 페르소나)",
+    "section": "세부 설정이미지 접기·사이드바·아이콘·문구"
+   },
+   {
+    "kind": "text",
+    "label": "사이드바 요금제 글",
+    "section": "세부 설정이미지 접기·사이드바·아이콘·문구"
+   },
+   {
+    "kind": "switch",
+    "label": "최소 모드 (스크롤 문제 점검용)",
+    "section": "진단화면이 이상할 때 원인 찾기"
+   }
+  ]
+ },
+ {
+  "screen": "work-aibot",
+  "tab": "AI로 봇 만들기",
+  "sub": "",
+  "count": 2,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "text",
+    "label": "봇 이름",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "work-personabuilder",
+  "tab": "AI로 페르소나 만들기",
+  "sub": "",
+  "count": 23,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "text",
+    "label": "페르소나 이름",
+    "section": ""
+   },
+   {
+    "kind": "select",
+    "label": "편집할 페르소나",
+    "section": ""
+   },
+   {
+    "kind": "select",
+    "label": "설명 양식",
+    "section": ""
+   },
+   {
+    "kind": "select",
+    "label": "AI 모델",
+    "section": "보조 모델 · 기본 ▾"
+   },
+   {
+    "kind": "select",
+    "label": "AI 프리셋",
+    "section": "보조 모델 · 기본 ▾"
+   },
+   {
+    "kind": "textarea",
+    "label": "캐릭터 콘셉트",
+    "section": "✦SOP로 AI 전체 생성Sort Of Persona · 초안 → 검토 "
+   },
+   {
+    "kind": "switch",
+    "label": "기본 정보 포함",
+    "section": ""
+   },
+   {
+    "kind": "textarea",
+    "label": "이름",
+    "section": ""
+   },
+   {
+    "kind": "textarea",
+    "label": "나이 / 성별",
+    "section": ""
+   },
+   {
+    "kind": "textarea",
+    "label": "종족",
+    "section": ""
+   },
+   {
+    "kind": "textarea",
+    "label": "국적 / 민족 / 문화",
+    "section": ""
+   },
+   {
+    "kind": "textarea",
+    "label": "언어",
+    "section": ""
+   },
+   {
+    "kind": "textarea",
+    "label": "법적 · 사회적 지위",
+    "section": ""
+   },
+   {
+    "kind": "textarea",
+    "label": "직업 / 소속",
+    "section": ""
+   },
+   {
+    "kind": "textarea",
+    "label": "거주지",
+    "section": ""
+   },
+   {
+    "kind": "text",
+    "label": "기본 정보 요청",
+    "section": ""
+   },
+   {
+    "kind": "select",
+    "label": "1번 릴 범주",
+    "section": "🎰 슬롯머신으로 아이디어 뽑기릴마다 범주를 골라 레버를 당겨요 · 성격"
+   },
+   {
+    "kind": "select",
+    "label": "2번 릴 범주",
+    "section": "🎰 슬롯머신으로 아이디어 뽑기릴마다 범주를 골라 레버를 당겨요 · 성격"
+   },
+   {
+    "kind": "select",
+    "label": "3번 릴 범주",
+    "section": "🎰 슬롯머신으로 아이디어 뽑기릴마다 범주를 골라 레버를 당겨요 · 성격"
+   },
+   {
+    "kind": "select",
+    "label": "4번 릴 범주",
+    "section": "🎰 슬롯머신으로 아이디어 뽑기릴마다 범주를 골라 레버를 당겨요 · 성격"
+   },
+   {
+    "kind": "select",
+    "label": "5번 릴 범주",
+    "section": "🎰 슬롯머신으로 아이디어 뽑기릴마다 범주를 골라 레버를 당겨요 · 성격"
+   },
+   {
+    "kind": "select",
+    "label": "이 봇 기본 페르소나",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "work-tools",
+  "tab": "도구",
+  "sub": "",
+  "count": 1,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "work-settings",
+  "tab": "설정",
+  "sub": "",
+  "count": 7,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "리스를 켜면 바로 열기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "위젯 홈",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "사용하기",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "감정 이미지 함께",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "실험 기능",
+    "section": ""
+   },
+   {
+    "kind": "switch",
+    "label": "개발자 모드",
+    "section": ""
+   }
+  ]
+ },
+ {
+  "screen": "work-dev",
+  "tab": "개발",
+  "sub": "",
+  "count": 1,
+  "fields": [
+   {
+    "kind": "search",
+    "label": "기능 찾기",
+    "section": ""
+   }
+  ]
+ }
+]

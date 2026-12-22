@@ -28,7 +28,7 @@ export function erosyncConfigCard(ctx, group = "") {
   const card = h("section", { class: "rb-card rb-mem-sec", id: group ? `rb-erosync-config-${group}` : "rb-erosync-config" }, h("h3", null, group === "act" ? "동작" : group === "ana" ? "분석" : "동작 · 분석"), body);
   const save = async (patch) => { const r = typeof er.config === "function" ? await er.config(patch) : { ok: false, reason: "off" }; if (!r.ok) ctx.toast(r.reason || "설정을 바꾸지 못했어요", { error: true }); return paint(r); };
   function paint(c) {
-    if (!c?.ok) { replace(body, h("p", { class: "rb-muted", style: "white-space:normal" }, "Erosync를 켜면 여기서 동작과 분석 방식을 정할 수 있어요.")); return; }
+    if (!c?.ok) { replace(body, h("p", { class: "rb-muted", style: "white-space:normal" }, "성인 기능을 켜면 여기서 동작과 분석 방식을 정할 수 있어요.")); return; }
     const v = c.values, max = c.maxActors || 10;
     replace(body,
       h("p", { class: "rb-muted", style: "white-space:normal;margin:0" }, "이 기기에만 저장돼요. 값을 바꾸면 다음 응답부터 반영돼요."),

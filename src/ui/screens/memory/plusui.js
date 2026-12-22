@@ -40,7 +40,7 @@ export function renderBehind(env, host) {
     const all = [...(p.behind ?? [])].reverse(), who = [...new Set(all.map((b) => b.name))];
     const list = m.bhWho ? all.filter((b) => nk(b.name) === nk(m.bhWho)) : all;
     replace(host,
-      h("p", { class: "rb-muted" }, "유저가 없는 자리에서 인물들이 한 일·계획·속마음이에요. 기록할 때 같이 써요(호출 추가 없음). 비밀·계획은 유저가 모를 일이라 흐리게 보여요."),
+      h("p", { class: "rb-muted" }, "유저가 없는 자리에서 인물들이 한 일·계획·속마음이에요. 기록할 때 같이 써요. 비밀·계획은 유저가 모를 일이라 흐리게 보여요."),
       who.length > 1 ? segmented([["", "전체"], ...who.slice(0, 12).map((n) => [n, shownName(n)])], m.bhWho, (v) => { m.bhWho = v; draw(); }, "인물") : null,
       list.length ? h("ul", { class: "rb-bh-feed" }, list.map((b) => behindRow(b, local ? {
         onHint: () => set(b.id, { hint: !b.hint }), onReveal: () => set(b.id, { hidden: false, revealed: f.cursor?.at ?? b.at, hint: false }),

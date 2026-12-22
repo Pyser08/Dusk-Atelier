@@ -2,7 +2,7 @@
 // 쉬는 동안 정한 분마다 직전 본 요청과 똑같은 요청을 출력 아주 짧게 다시 보내 캐시를 살려 둔다. 여기는 순수 계산만(data/keepalive.js가 쓴다)
 //  - 리스 기본 경로: 플러그인이 메인 모델을 부르고(runLLMModel), 바디 인터셉터가 그 요청 본문을 직전 본 요청 본문으로 바꾸되 출력 길이만 줄인다
 //  - 프로바이더 플러그인 경로: 직전 본 요청의 최종 메시지를 그대로 넘긴다(출력 길이는 프로바이더가 'dusk-keepalive' 알림을 따를 때만 줄어든다)
-export const KEEPALIVE_DEFAULTS = Object.freeze({ on: false, every: 4, idle: 30, maxOut: 10 });
+export const KEEPALIVE_DEFAULTS = Object.freeze({ on: false, every: 3, idle: 30, maxOut: 10 });   // 2.5.0 기본 4→3분: 허브 깨짐 표본 대부분이 3~5분 간격(자동 캐시가 5분보다 일찍 사라짐)
 export const KEEPALIVE_CHANNEL = "dusk-keepalive";
 const clamp = (v, lo, hi, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 // 저장값(idx.settings.inject.keepAlive) → 쓸 값. every: 몇 분마다(1~55), idle: 실제 메시지 없이 몇 분 지나면 멈출지(5~240)
@@ -23,7 +23,15 @@ export const nonceMessages = (id) => [{ role: "user", content: `${pingTag(id)} �
 // 직전 본 요청 본문(JSON 글) → 출력만 줄인 핑 본문. 대화·시스템·도구·안전 설정은 손대지 않는다. 못 읽으면 null
 export function patchBody(body, maxOut = KEEPALIVE_DEFAULTS.maxOut) {
   let b; try { b = JSON.parse(String(body ?? "")); } catch { return null; }
-  if (!b || typeof b !== "object" || !Array.isArray(b.contents)) return null;
+  if (!b || typeof b !== "object") return null;
+  // 신고 #298: OpenRouter 같은 OpenAI 형식 본문(messages)도 — 앞부분은 그대로 두고 출력 한도만 10, 추론은 가장 낮게(설정이 있을 때만)
+  if (Array.isArray(b.messages) && !Array.isArray(b.contents)) {
+    if (b.max_completion_tokens != null) b.max_completion_tokens = maxOut; else b.max_tokens = maxOut;
+    if (b.reasoning && typeof b.reasoning === "object") { if (b.reasoning.effort != null) b.reasoning.effort = "low"; if (Number(b.reasoning.max_tokens) > PING_BUDGET) b.reasoning.max_tokens = PING_BUDGET; }
+    if (typeof b.reasoning_effort === "string") b.reasoning_effort = "low";
+    return JSON.stringify(b);
+  }
+  if (!Array.isArray(b.contents)) return null;
   const k = b.generation_config ? "generation_config" : b.generationConfig ? "generationConfig" : "generation_config";
   b[k] = { ...(b[k] && typeof b[k] === "object" ? b[k] : {}), maxOutputTokens: maxOut };
   leastThinking(b[k]);

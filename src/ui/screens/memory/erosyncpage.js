@@ -34,13 +34,29 @@ async function confirmFull(ctx) {
 }
 const p = (t, id) => h("p", { class: "rb-muted", style: "white-space:normal;margin:0", id }, t);
 
+// 12-21(사용자 '인물위키랑 nsfw 설정은 하나로'): 새 화면에서 ‘인물 위키 · NSFW 설정’ 한 장의 NSFW 묶음. 예전 장면·수위 탭 내용.
+//   성인 항목(장기기억 자체 기능)은 성인 기능(Erosync)이 없어도 보인다.
+export function eroSettingsNodes(ctx, redraw) {
+  const er = ctx.erosync;
+  const adult = h("div", { id: "rb-erosync-adult", style: "display:contents" });
+  if (ctx.memory?.flow) flowSections(ctx, adult, { redraw, part: "adult" }).catch(() => {});
+  if (!er) return [adult];
+  return [erosyncSection(ctx, () => {}, { lean: true }), erosyncLevelCard(ctx), typeof er?.setGuard === "function" ? erosyncGuardCard(ctx) : null, adult,
+    erosyncConfigCard(ctx, "act"), typeof er?.behind === "function" ? erosyncBehindCard(ctx) : null,
+    typeof er?.undoScene === "function" ? erosyncUndoCard(ctx) : null, typeof er?.presets === "function" ? erosyncPresetCard(ctx, redraw) : null].filter(Boolean);
+}
+
 export async function renderMemoryErosync(ctx, host, { redraw }) {
   const m = mem(ctx), er = ctx.erosync;
   const back = { label: "장기 기억으로", onClick: () => { m.page = "home"; redraw(); } };
   await er?.loadGuard?.().catch(() => {});
   const scan = await scanOriginalErosync(ctx.api).catch(() => null);
   if (OLD_TAB[m.eroTab]) m.eroTab = OLD_TAB[m.eroTab];
-  const tab = TABS.some(([k]) => k === m.eroTab) ? m.eroTab : "home";
+  // 12-21(사용자): 새 화면에서 설정(장면·수위 + 켜기)은 ‘인물 위키 · NSFW 설정’ 한 장으로 옮겼고, 이 화면은 ‘NSFW 고급 설정’(예전 분석·관리)만 — 장기 기억 설정의 ‘고급 설정’에서 연다
+  const lean = !globalThis.__duskOldUI && !!ctx.ui2?.memIntro;
+  if (lean) { m.eroTab = "manage"; back.label = "설정"; back.onClick = () => { m.homeSub = "settings"; m.page = "home"; redraw(); }; }
+  const TABS_NOW = lean ? [["manage", "고급"]] : TABS;
+  const tab = TABS_NOW.some(([k]) => k === m.eroTab) ? m.eroTab : TABS_NOW[0][0];
   const live = !!(er?.on() && er?.isRunning());
   const paneHost = h("div", { class: "rb-ero-pane", style: "display:grid;gap:12px" });
 
@@ -51,7 +67,7 @@ export async function renderMemoryErosync(ctx, host, { redraw }) {
     const chatStatus = h("p", { class: "rb-muted", style: "white-space:normal;margin:0", id: "rb-erosync-chat-status", role: "status" });
     const chat = btn("대화 속 인물로 만들기", { id: "rb-erosync-analyze-chat", disabled: !live, onClick: async () => {
       const list = await chatPeopleList(ctx).catch(() => []);
-      if (!list.length) { chatStatus.textContent = "이 채팅 장기기억의 인물은 모두 Erosync 값이 있어요."; return; }
+      if (!list.length) { chatStatus.textContent = "이 채팅 장기기억의 인물은 모두 성인 기능 값이 있어요."; return; }
       if (!(await confirmDialog(ctx.win, { title: `${list.length}명 출발값을 만들까요?`, body: `${list.map((p) => p.name).join(", ")} — 여러 명을 묶어 분석해요(4명에 AI 호출 약 6~7번). 카드·로어북에 없는 인물은 장기기억 기록으로 분석해요.`, ok: "만들기" }))) return;
       chat.disabled = true;
       const res = await seedAllChatPeople(ctx, { list, onProgress: ({ index, total, name }) => { chatStatus.textContent = `${index + 1}~ / ${total} · ${name} 만드는 중…`; } });
@@ -63,19 +79,19 @@ export async function renderMemoryErosync(ctx, host, { redraw }) {
     line.watch();
     return h("section", { class: "rb-card rb-mem-sec", id: "rb-erosync-analysis" }, h("h3", null, "출발값 만들기"),
       p("대화에 처음 나온 인물은 ‘매 턴 계산’이 그 인물만 출발값을 만들어요(‘출발값 자동으로 만들기’). 빠진 인물은 ‘대화 속 인물로 만들기’로 한 번에 만들 수 있고, 로어북·캐릭터 카드로 직접 만들 수도 있어요. ‘전체’는 자료 전체를 훑어 AI 호출이 많이 들어가니(시작 전에 규모를 보여 줘요), 필요한 인물만 골라서 만드는 걸 권해요. 한 명만 다시 하려면 인물 위키의 성인 탭을 쓰세요."),
-      live ? h("div", { class: "rb-mem-sact" }, chat, run, pick) : p("Erosync를 켜면 분석할 수 있어요."), live ? chatStatus : null, line.el);
+      live ? h("div", { class: "rb-mem-sact" }, chat, run, pick) : p("성인 기능을 켜면 분석할 수 있어요."), live ? chatStatus : null, line.el);
   };
   const dataCard = () => {
     return h("section", { class: "rb-card rb-mem-sec", id: "rb-erosync-data" }, h("h3", null, "데이터"),
-      p("Erosync가 저장한 값(인물 프로필·채팅 기록·봇별 설정)은 장기 기억 파일에 함께 담겨요. Erosync를 꺼 두었어도 저장된 값은 같이 옮겨져요. 파일 내보내기·불러오기는 인물 위키의 ‘더보기’에 있어요."),
+      p("성인 기능이 저장한 값(인물 프로필·채팅 기록·봇별 설정)은 장기 기억 파일에 함께 담겨요. 성인 기능을 꺼 두었어도 저장된 값은 같이 옮겨져요. 파일 내보내기·불러오기는 인물 위키의 ‘더보기’에 있어요."),
       scan?.found ? p(scanLine(scan), "rb-erosync-found") : p("원래 Erosync 플러그인에서 쓰던 기록은 찾지 못했어요.", "rb-erosync-found"),
-      h("div", { class: "rb-mem-sact" }, btn("Erosync 값 지우기", { id: "rb-erosync-clear", onClick: () => clearErosyncFlow(ctx, redraw) })));
+      h("div", { class: "rb-mem-sact" }, btn("성인 기능 값 지우기", { id: "rb-erosync-clear", onClick: () => clearErosyncFlow(ctx, redraw) })));
   };
   const homeExtra = () => h("section", { class: "rb-card rb-mem-sec", id: "rb-erosync-guide" }, h("h3", null, "어디서 봐요?"),
     h("ul", { class: "rb-muted", style: "white-space:normal;padding-left:18px;margin:0" },
       h("li", null, "인물 위키 → 성인 탭: 성적 항목·직접 고치기·다시 분석"),
       h("li", null, "인물 위키 → 요약·관계·상세 정보: 노리는 목표, 경쟁, 8가지 성향"),
-      h("li", null, "인물 관계도 → ‘Erosync 목표·경쟁만 보기’: 목표 화살표와 경쟁선")));
+      h("li", null, "인물 관계도 → ‘성인 기능 목표·경쟁만 보기’: 목표 화살표와 경쟁선")));
   const panes = {
     home: () => [homeExtra()],
     // 장면·수위(사용자 순서): 수위(+집착 방지) → 성인 항목(인물 위키 설정에서 옮김) → 동작 → 비하인드 → 장면 되돌리기 → 프리셋
@@ -89,13 +105,14 @@ export async function renderMemoryErosync(ctx, host, { redraw }) {
     // 분석·관리: 매 턴 계산 → 출발값 만들기(분석 설정) → 결과 검토 → 프롬프트 → 저장된 값
     manage: () => [erosyncTurnCard(ctx), analysisCard(), erosyncConfigCard(ctx, "ana"), typeof er?.review === "function" ? erosyncReviewCard(ctx) : null, erosyncPromptsCard(ctx), dataCard()]
   };
-  const show = (k) => { m.eroTab = k; replace(paneHost, ...(panes[k]?.() ?? []).filter(Boolean)); };
-  const seg = segmented(TABS, tab, show, "Erosync 항목");
-  const tabs = h("div", { style: "overflow-x:auto;padding-bottom:2px", id: "rb-erosync-tabs" }, seg);
+  // 성인 기능 애드온이 없으면(불러오기 실패 등) 카드들이 그릴 대상이 없다 → 안내만
+  const show = (k) => { m.eroTab = k; if (!er && k !== "home") return replace(paneHost, h("div", { class: "rb-card rb-mem-sec" }, p("성인 기능을 아직 불러오지 못했어요. Dusk를 다시 열면 여기서 켜고 설정할 수 있어요."))); replace(paneHost, ...(panes[k]?.() ?? []).filter(Boolean)); };
   const hero = erosyncSection(ctx, () => {});
+  const seg = segmented(TABS_NOW, tab, show, "성인 기능 항목");
+  const tabs = h("div", { style: "overflow-x:auto;padding-bottom:2px", id: "rb-erosync-tabs" }, seg);
   replace(host, h("div", { class: "rb-me rb-ero-page", style: "display:grid;gap:12px" },
-    pageHead("NSFW 설정", { back }),
+    (ctx.ui2?.memIntro?.("erosync", { label: lean ? "NSFW 고급 설정" : "NSFW 설정", back: { label: lean ? "설정" : "장기 기억", run: back.onClick }, when: "", help: [] })   /* 12-21 사용자: 설정 화면엔 안내 칸 없이 제목만(상태 카드·설명이 이미 있음) */ ?? pageHead("NSFW 설정", { back })),
     scan?.found && tab === "home" ? p(scanLine(scan), "rb-erosync-found-top") : null,
-    hero, tabs, paneHost));
+    lean ? null : hero, lean ? null : tabs, paneHost));
   show(tab);
 }

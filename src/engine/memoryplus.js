@@ -6,6 +6,7 @@ import { extractMessageText, hashText } from "./chattext.js";
 import { srcOf } from "./memoryreconcile.js";
 import { addSource } from "./memorytrust.js";
 import { isClosed, openItems } from "./openitems.js";
+import { shownWhen } from "./storydate.js";
 export { isClosed, openItems };
 
 const cut = (v, n) => String(v ?? "").trim().slice(0, n);
@@ -111,7 +112,7 @@ export function reinforce(record, anchor) {
 
 // ── 세계 시간선: 이야기 속 시각이 적힌 상황만, 메시지 순서대로 ──
 export function timelineOf(folder) {
-  return (folder.scenes ?? []).filter((s) => !s.orphan && s.when).map((s) => ({ id: s.id, at: s.at, when: s.when, place: s.place ?? "", sum: s.sum }))
+  return (folder.scenes ?? []).filter((s) => !s.orphan && s.when).map((s) => ({ id: s.id, at: s.at, when: shownWhen(s.when), place: s.place ?? "", sum: s.sum }))
     .sort((a, b) => (a.at ?? -1) - (b.at ?? -1));
 }
 export const currentStoryTime = (folder) => timelineOf(folder).at(-1)?.when ?? "";

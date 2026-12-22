@@ -29,6 +29,14 @@ export function createPotStorage(api, store) {
         return w; }
       return raw.getItem(key);
     },
+    // 12-21 가볍게: 위키 범위를 읽기 전용으로(복사 없이). 받은 값은 고치면 안 된다. lock·edited_ms가 붙은 옛 문서가 있으면 고친 사본을 준다
+    async peekItem(key) {
+      const ids = scopeIdsOf(key);
+      if (!ids || typeof store.peekWiki !== "function") return this.getItem(key);
+      const w = await store.peekWiki(ids[0], ids[1]);
+      if (Object.values(w?.documents ?? {}).some((d) => d && typeof d === "object" && ("lock" in d || "edited_ms" in d))) return this.getItem(key);
+      return w;
+    },
     async setItem(key, value) {
       if (key === SETTINGS_KEY) {
         await store.updateIndex((idx) => {
@@ -43,6 +51,7 @@ export function createPotStorage(api, store) {
       const ids = scopeIdsOf(key);
       if (ids) {
         const sc = isObj(value) ? value.scope : null;
+        if (typeof store.updateWiki === "function") { await store.updateWiki(ids[0], ids[1], clone(value), { botName: sc?.characterName ?? "", chatName: sc?.chatName ?? "" }); return; }   // 12-21 가볍게(같은 결과)
         await store.updateFolder(ids[0], ids[1], (f) => {
           f.wiki = clone(value);
           if (sc?.characterName) f.botName ||= sc.characterName;

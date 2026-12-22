@@ -76,3 +76,11 @@ test("streamMemo: 스트리밍으로 글이 늘어나는 동안은 다시 계산
   assert.equal(await m("완전히 다른 응답", calc("F")), "F");
   assert.equal(n, 4);
 });
+
+test("신고 #282: 연도 없는 날짜는 2000년을 보이지 않는다", async () => {
+  const { shownWhen } = await import("../src/engine/storydate.js");
+  assert.equal(mergeWhen("[10:43]", "2000-05-12"), "5월 12일 [10:43]");
+  assert.equal(mergeWhen("", "2000-05-12"), "5월 12일");
+  assert.equal(shownWhen("2000-05-12 밤"), "5월 12일 밤");
+  assert.equal(mergeWhen("[10:43]", "1214-11-29"), "1214-11-29 [10:43]");
+});

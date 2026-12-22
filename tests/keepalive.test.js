@@ -7,7 +7,7 @@ import { noteUsage } from "../src/engine/providerusage.js";
 
 const MIN = 60e3;
 test("설정: 기본 꺼짐, 분 값은 범위 안으로", () => {
-  assert.deepEqual(keepAliveCfg(undefined), { on: false, every: 4, idle: 30, maxOut: 10 });
+  assert.deepEqual(keepAliveCfg(undefined), { on: false, every: 3, idle: 30, maxOut: 10 });
   assert.deepEqual(keepAliveCfg({ on: true, every: 0, idle: 999 }), { on: true, every: 1, idle: 240, maxOut: 10 });
   assert.equal(keepAliveCfg({ on: "true" }).on, false, "글자 true는 켬이 아님");
 });
@@ -188,4 +188,14 @@ test("핑이 나가는 사이 실제 메시지가 나가면 그 핑 결과는 �
   mode = "stop"; await r.send();   // 그 실제 메시지의 본문은 평소처럼 잡힌다(멈추지 않았으니 놓지 않음)
   await r.advance(4 * MIN); assert.equal(runs(r.calls).length, 2); assert.equal(r.ka.status().stopWhy, "", "생성 중지에 함께 끊겨도 멈추지 않음");
   r.ka.retire(); globalThis.__duskPingBodies = [];
+});
+
+import { patchBody as __pb } from "../src/engine/keepalive.js";
+test("신고 #298: OpenRouter(OpenAI 형식) 본문도 출력 한도 10·추론 최소로 바꾸고 앞부분은 그대로", () => {
+  const body = JSON.stringify({ model: "google/gemini-4-carbon", messages: [{ role: "system", content: "s" }, { role: "user", content: "u" }], max_tokens: 8000, reasoning: { effort: "high", max_tokens: 4000 }, provider: { order: ["Google"] } });
+  const o = JSON.parse(__pb(body, 10));
+  assert.equal(o.max_tokens, 10); assert.equal(o.reasoning.effort, "low"); assert.equal(o.reasoning.max_tokens, 128);
+  assert.deepEqual(o.messages, JSON.parse(body).messages); assert.deepEqual(o.provider, { order: ["Google"] });
+  assert.equal(JSON.parse(__pb(JSON.stringify({ messages: [], max_completion_tokens: 900 }), 10)).max_completion_tokens, 10);
+  assert.equal(__pb("글", 10), null);
 });

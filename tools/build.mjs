@@ -38,6 +38,9 @@ const changelog = (() => {
     return [];
   }
 })();
+// 새 화면(ui-kit) CSS를 먼저 만든다(Tailwind). 쓰인 클래스만 담긴다.
+const { buildKitCss } = await import('../ui-kit/build-css.mjs');
+await buildKitCss();
 const result = await build({
   entryPoints: [path.join(root, 'src/main.js')],
   bundle: true,
@@ -48,7 +51,7 @@ const result = await build({
   // minifySyntax는 쓰지 않는다: 줄바꿈 든 문자열을 템플릿 문자열로 바꿔 줄 맨 앞에 //@ 가 생길 수 있다.
   minifyWhitespace: true,
   minifyIdentifiers: true,
-  define: { __VERSION__: JSON.stringify(version), __CHANGELOG__: JSON.stringify(changelog) },
+  define: { __VERSION__: JSON.stringify(version), __CHANGELOG__: JSON.stringify(changelog), 'process.env.NODE_ENV': '"production"' },
   alias: { fflate: path.join(root, 'src/vendor/fflate.js') },
   banner: { js: banner },
   write: false,

@@ -37,6 +37,7 @@ export const minTokens = (model, provider = "") => (/^google$/i.test(provider) &
 const minBase = (model) => (/gemini-2(\.|-)/i.test(String(model ?? "")) ? 2048 : 4096);
 // 판정: 같은 앞부분이 얼마나 되는지(글)와 실제 적중(모델)을 견줘 어느 쪽 문제인지 가른다
 export const COLD_MS = 5 * 60e3;
+export const TTL_MS = 3 * 60e3;   // 2.5.0 이보다 오래 쉰 턴은 자동 캐시가 사라졌을 수 있다(허브 표본)
 export function verdict(r, x) {
   if (x?.layout?.explicit) return ["explicit", "리스의 명시적 캐시가 쓰였어요. 자동 캐시 시험을 하려면 프리셋의 프롬프트 캐싱을 꺼 주세요"];
   // 신고 #118: 앞부분 비교(diff)가 있어도 식은 턴이면 먼저 '식음' — 옛 대화를 한꺼번에 뺀 턴이라 '너무 일찍 달라짐'으로 나와 버그로 오해했다
@@ -70,6 +71,10 @@ export function verdict(r, x) {
   // 12-12 #164: system을 앞으로 모으는 건 추정이다. 모으지 않고 보낸 순서대로 처리한다면 대화 뒤 system 지침이 남아 Gemini 4 캐시가 0이 된다 → '서버 쪽'으로 단정하지 않는다
   const sentRest = H && isGen4(r.model) && Number.isFinite(x.diff.restRatio) ? Math.round(x.diff.restRatio * r.input) : 0;
   if (sentRest > GEN4_SLACK) return ["gen4sys", `약 ${n(same)}토큰이 앞 요청과 같은데 ${n(r.cached)}토큰만 캐시됐어요. 보낸 순서로 보면 직전 요청 중 갈라진 뒤 약 ${n(sentRest)}토큰이 남아요(끝 약 ${n(GEN4_SLACK)}토큰까지만 봐줘요) → 프리셋·로어북이 대화 뒤에 두는 지침 글이 원인일 수 있어요. 서버 쪽 문제인지는 이 기록만으로 알 수 없어요`];
+  // 2.5.0 '서버 쪽' 다시 가리기(허브 깨짐 표본): ① Gemini(4 말고)는 앞부분 절반도 안 같을 땐 캐시를 거의 안 썼다 — 앞쪽에서 글이 바뀐 턴을 서버 탓으로 몰지 않는다
+  if (where && /gemini/i.test(String(r.model ?? "")) && !isGen4(r.model) && same < (Number(r.input) || 0) * 0.5) return ["text", `앞 요청과 앞부분 약 ${n(same)}토큰은 같지만 ${where}부터 달라졌어요. Gemini는 앞부분 일부만 같을 땐 캐시를 거의 안 써서, 글이 바뀐 자리가 원인이에요`];
+  // ② 앞 요청과 3분 넘게 떨어진 턴: 표본 대부분이 3~5분 간격이었다 — 자동 캐시가 5분보다 일찍 사라진 것으로 본다(추정)
+  if (r.gap >= TTL_MS) return ["time", `약 ${n(same)}토큰이 앞 요청과 같은데 ${n(r.cached)}토큰만 캐시됐어요. 앞 요청과 ${sec(r.gap)} 떨어졌어요 — 자동 캐시는 5분보다 일찍(3분쯤) 사라지기도 해요. 쉬는 동안엔 캐시 유지 핑을 3분 간격으로 켜 두면 이어져요`];
   return ["model", `약 ${n(same)}토큰이 앞 요청과 같은데 ${n(r.cached)}토큰만 캐시됐어요 → 보낸 글은 이어졌으니 서버 쪽일 가능성이 커요: API 키를 여러 개 돌려 쓰기(캐시는 키마다 따로), 제공자·지역이 바뀜, 자동 캐시는 보장이 아님`];
 }
 export const GEN4_SLACK = 2050;
@@ -178,7 +183,7 @@ function unreadInner(r) {
   const pdf = r.pdf ? ` · 📄 PDF ${n(r.pdf.pages)}쪽으로 보냈어요(프롬프트·대화 ${n(r.pdf.cells)}칸)` : r.pdfOff ? ` · 📄 PDF 안 붙음: ${r.pdfOff}` : "";
   return `<details style="margin-top:10px;font-size:13px;line-height:1.5;border:1px solid rgba(157,153,193,.35);border-radius:14px;padding:0 10px;background:rgba(157,153,193,.06)"><summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 2px"><span style="display:inline-flex;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:800;background:rgba(157,153,193,.18);color:#9d99c1">⚡ ?</span><span style="font-size:12.5px;${MUTE}">이번 응답의 실제 토큰을 못 읽었어요${esc(pdf)}</span></summary><div style="padding:4px 2px 9px;font-size:12px;${MUTE};word-break:keep-all">${esc(r.why || "요청 기록에서 이 응답을 찾지 못했어요.")}<br>이 표시는 숫자를 못 읽었다는 뜻이에요. 캐시가 깨졌다는 뜻은 아니에요.</div></details>`;
 }
-export const UNREAD_WHY = { cpmOff: "컵케이크 프로바이더 매니저로 보낸 요청이에요. CPM 설정 → 글로벌 탭 → ‘플러그인 요청 정보 공유’에서 ‘요청이 끝나면 구독한 플러그인에 정보 보내기’를 켜면 실제 입력·캐시 토큰이 여기 보여요(요청은 바꾸지 않고 숫자만 받아요).", pmOff: "유미(Provider Manager)로 보낸 요청이에요. 유미 설정 → 훅 탭에서 ‘Dusk 캐시 상자 사용량’을 켜면 실제 입력·캐시 토큰이 여기 보여요(요청은 바꾸지 않고 숫자만 받아요).", plugin: "프로바이더 플러그인(유미·컵케이크 등)으로 보낸 요청은 리스 요청 기록에 남지 않아요. 그 프로바이더가 실제로 보낸 글·토큰·캐시를 Dusk가 볼 수 없으니, 캐시는 프로바이더 쪽 표시로 확인해 주세요.", denied: "‘요청 기록 보기’ 권한이 꺼져 있어 캐시·비용을 못 읽어요. 플러그인 권한에서 켜 주세요.", gone: "리스는 요청 기록을 최근 20개만 보여 줘요. 응답 뒤 위키 기록·임베딩 같은 보조 호출이 많이 나가 이 응답 기록이 밀려났거나, 기록에 응답 토큰이 안 남았어요." };
+export const UNREAD_WHY = { cpmOff: "컵케이크 프로바이더 매니저로 보낸 요청이에요. CPM 설정 → 글로벌 탭 → ‘플러그인 요청 정보 공유’에서 ‘요청이 끝나면 구독한 플러그인에 정보 보내기’를 켜면 실제 입력·캐시 토큰이 여기 보여요(요청은 바꾸지 않고 숫자만 받아요).", pmOff: "유미(Provider Manager)로 보낸 요청이에요. 유미 설정 → 훅 탭에서 ‘Dusk 캐시 상자 사용량’을 켜면 실제 입력·캐시 토큰이 여기 보여요(요청은 바꾸지 않고 숫자만 받아요).", plugin: "프로바이더 플러그인(유미·컵케이크 등)으로 보낸 요청은 리스 요청 기록에 남지 않아요. 그 프로바이더가 실제로 보낸 글·토큰·캐시를 Dusk가 볼 수 없으니, 캐시는 프로바이더 쪽 표시로 확인해 주세요.", late: "유미(Provider Manager)가 이번 답의 숫자를 아직 보내지 않았어요. 답이 길거나 생각이 오래 걸리면 숫자가 답이 끝난 뒤에 와서 늦게 채워지기도 해요. 다음 답에서도 그러면 유미 훅 탭의 ‘Dusk 캐시 상자 사용량’이 켜져 있는지 봐 주세요.", denied: "‘요청 기록 보기’ 권한이 꺼져 있어 캐시·비용을 못 읽어요. 플러그인 권한에서 켜 주세요.", gone: "리스는 요청 기록을 최근 20개만 보여 줘요. 응답 뒤 위키 기록·임베딩 같은 보조 호출이 많이 나가 이 응답 기록이 밀려났거나, 기록에 응답 토큰이 안 남았어요." };
 export const holderClass = (id) => `dusk-cache-${String(id).replace(/[^a-z0-9]/gi, "")}`;
 // 12-12 신고 #165: 리스 화면 권한이 없으면 버튼에 클릭을 달 수 없는데 버튼은 그대로 보여 '안 눌린다'고 했다 → 버튼 대신 이유를 적는다
 export const NO_CLICK = "리스 화면 권한이 없어 ‘복사’와 ‘루네에게 이유 묻기’ 버튼을 쓸 수 없어요. 플러그인 권한에서 Dusk의 메인 화면 접근을 켜고 새로고침해 주세요. 내용은 ‘상세 정보’ 맨 아래 글을 선택해 복사할 수 있어요.";

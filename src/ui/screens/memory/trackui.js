@@ -27,7 +27,7 @@ export async function openTracking(env) {
   const sel = new Set(trackingSelectionIds(snap, scope));
   await modal(ctx.win, (done) => {
     const list = h("div", { class: "rb-mem-checks" }), cnt = h("small", { class: "rb-muted" });
-    const q = h("input", { class: "rb-input", type: "search", placeholder: "인물 검색", "aria-label": "인물 검색", onInput: () => paint() });
+    const q = h("input", { "data-ime": "live", class: "rb-input", type: "search", placeholder: "인물 검색", "aria-label": "인물 검색", onInput: () => paint() });
     const paint = () => {
       const t = q.value.trim().toLowerCase();
       const rows = docs.filter((d) => !t || String(d.title ?? "").toLowerCase().includes(t));

@@ -27,12 +27,7 @@ import { addonBox } from './addonsui.js';
 import { homeGrid } from './homegridui.js';
 const sectionLive = (ctx, section) => TABS.some((t) => t.section === section && !t.mobileOnly && !tabHidden(t, ctx.prefs.ui));
 
-var hhmm = (ms) => ms ? new Date(ms).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
-var recentOf = (folder, n = 3) => {
-  const rows = [];
-  for (const p of Object.values(folder?.people ?? {})) for (const r of p.records ?? []) if (!r.orphan) rows.push({ who: p.name, ms: r.at_ms ?? 0, act: r.act, g: r.g });
-  return rows.sort((a, b) => b.ms - a.ms).slice(0, n);
-};
+import { hhmm, recentOf, memoryStatus, CACHE_HINT } from "../homedata.js";   // 12-18 새 홈과 같이 쓰는 정보
 const bar = (w, hgt = 14) => h("i", { class: "rb-skel", style: `display:block;height:${hgt}px;width:${w}`, "aria-hidden": "true" });
 
 export async function renderHome(ctx) {
@@ -149,13 +144,7 @@ export async function renderHome(ctx) {
   // ── 장기 기억 줄(전체 스위치 포함) ──
   let globalOn = null;
   if (s.M?.switches) { try { globalOn = memoryGlobalOn(s.idx ?? await s.M.store.getIndex()); } catch { globalOn = null; } }
-  const statusOf = () => {
-    if (!s.cur) return statusCard("off", "채팅을 열면 여기에 기억 상태가 보여요.");
-    const { sw, idx, last } = s;
-    return !sw?.memory?.on ? statusCard("off", sw?.memory?.reason === "global-off" ? "모든 채팅에서 꺼져 있어요." : "이 채팅에서는 꺼져 있어요.")
-      : idx?.bots?.[s.cur.chaId]?.paused ? statusCard("err", "연속으로 실패해서 자동 기록이 멈췄어요.")
-      : statusCard(last?.injected ? "on" : "prep", injectLine(last, last ? hhmm(last.at) : "", injectReasonText(last?.reason)));
-  };
+  const statusOf = () => { const st = memoryStatus(s); return statusCard(st.kind, st.text); };
   const setMemAll = async (v, el) => {
     el?.setAttribute("aria-checked", v ? "true" : "false");
     try {
@@ -166,7 +155,7 @@ export async function renderHome(ctx) {
   };
   const withAll = (card) => { if (globalOn !== null) card.append(h("span", { class: "rb-hall", title: "모든 채팅에서 사용" }, switchEl(globalOn, { label: "장기 기억 (모든 채팅)", onChange: (v, el) => setMemAll(v, el) }))); return card; };
   // 12-14 사용자 결정: 캐싱은 장기기억과 나누지 않는다. 캐싱만 쓸 사람은 이 스위치만 끄고 애드온은 두라고 알린다(지우면 캐싱도 꺼진다)
-  const cacheHint = () => globalOn === null ? null : h("small", { class: "rb-muted", id: "rb-home-cachehint", style: "padding:0 4px;line-height:1.5;word-break:keep-all" }, globalOn ? "캐싱만 쓰려면 이 스위치만 꺼 주세요. 장기기억 애드온을 지우면 캐싱도 꺼져요." : "기억 기능만 꺼졌고 캐싱은 그대로예요. 장기기억 애드온은 지우지 마세요.");
+  const cacheHint = () => globalOn === null ? null : h("small", { class: "rb-muted", id: "rb-home-cachehint", style: "padding:0 4px;line-height:1.5;word-break:keep-all" }, globalOn ? CACHE_HINT.on : CACHE_HINT.off);
   const line = (status) => h("div", { class: "rb-hstat rb-hstat-memory", role: "button", tabindex: "0", onClick: (e) => { if (e.target.closest("button")) return; ctx.go("memory"); }, onKeydown: (e) => { if (e.target.closest("button,[role=switch]")) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ctx.go("memory"); } } }, h("span", { class: "lab" }, h("b", null, "장기 기억"), icon("chevron", 14)), withAll(status), cacheHint());
   const refreshStatus = async () => {
     try { s = await readState(ctx); } catch { /* keep last state */ }
@@ -212,7 +201,7 @@ export async function renderHome(ctx) {
 }
 
 // 처음 한 번: 화면이 간단해졌다는 안내(숨은 세부 설정이 어디 있는지). 간단 모드이고, 둘러보기를 마친 사람에게만.
-function simpleNotice(ctx, redraw) {
+export function simpleNotice(ctx, redraw) {
   const done = async () => { try { await ctx.prefs.saveUi({ simpleNoticeDone: true }); } catch { /* 다음에 다시 보임 */ } };
   return h("div", { class: "rb-simple-note", id: "rb-simple-note", role: "note" }, icon("info", 20), h("div", { class: "t" },
     h("b", null, "필요한 것만 먼저 보여 드려요"),

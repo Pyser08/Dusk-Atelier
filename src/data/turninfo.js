@@ -318,7 +318,9 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
       // 요청 훅은 등록 순서대로 불린다. Dusk의 다른 훅(장기 기억 등)이 나중에 붙어도 최종 프롬프트를 보도록 잠시 뒤 맨 뒤로 다시 단다.
       setTimeout(() => relast(), 5000);
       // 2.1.4: 애드온(장기 기억 등)은 5초보다 늦게 붙을 수 있다 → 다른 beforeRequest 훅이 붙을 때마다 다시 맨 뒤로(입력 내역이 최종 프롬프트를 세게)
-      if (typeof watchReplacers === "function" && !unwatch) unwatch = watchReplacers((type, fn) => { if (type === "beforeRequest" && fn !== beforeRequest && !fn?.[Symbol.for("dusk.lastHook")]) { clearTimeout(relastTimer); relastTimer = setTimeout(() => relast(), relastMs); } });
+      // 신고 #305: 장기 기억의 맨 뒤 훅(캐시 맞춤·옛 대화 자르기)도 LAST 표시라 예전엔 무시했다 → 어느 쪽이 마지막인지 정해지지 않아 자르기 전 글로 '앞부분 같음'을 셌다.
+      //   이제 그 훅이 다시 붙어도 호출 표시가 그 뒤로 간다(맨 뒤 훅은 LAST 표시인 이 훅을 무시하므로 서로 밀어내지 않는다)
+      if (typeof watchReplacers === "function" && !unwatch) unwatch = watchReplacers((type, fn) => { if (type === "beforeRequest" && fn !== beforeRequest) { clearTimeout(relastTimer); relastTimer = setTimeout(() => relast(), relastMs); } });
     } catch (e) { log("훅 등록 실패", e?.message ?? e); }
     return hooked;
   }

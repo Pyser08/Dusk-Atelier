@@ -76,9 +76,17 @@ export function turnKey(messages) {
   for (const m of list) {
     const t = textOf(m?.content);
     if (talk ? m?.role !== "user" && m?.role !== "assistant" : t.startsWith(FAIR_MARK) || t.startsWith(DICE_MARK)) continue;
-    for (const ch of `${m?.role}\u0001${t}\u0002`) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+    h = fnvMix(fnvMix(fnvMix(h, String(m?.role)), "\u0001"), t); h = fnvMix(h, "\u0002");
   }
   return (h >>> 0).toString(36);
+}
+// 12-21 가볍게: 글 전체를 이어 붙이지 않고 조각마다, 이터레이터 없이 섞는다(예전 for…of와 같은 값: 짝 맞은 서로게이트는 앞 반쪽만)
+function fnvMix(h, s) {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i); h ^= c; h = Math.imul(h, 16777619);
+    if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) { const d = s.charCodeAt(i + 1); if (d >= 0xdc00 && d <= 0xdfff) i++; }
+  }
+  return h;
 }
 // 주사위 규칙(고정): 굴림값·힌트가 없어서 요청마다 똑같다 → 앞쪽 시스템 지침에 둬도 캐시가 유지된다.
 export function diceRules({ mode, cuts = DEFAULT_CUTS }) {

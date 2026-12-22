@@ -37,6 +37,6 @@ export function gaugeMultCard(ctx) {
   sync();
   return h("section", { class: "rb-card bordered rb-gauge-card", id: "rb-gauge-mult" },
     h("div", { class: "rb-gauge-head" }, h("span", { class: "rb-mem-av rb-me-av sm", "aria-hidden": "true" }, icon("sliders", 18)),
-      h("span", { class: "t" }, "게이지 배수", h("small", null, "모든 채팅에서 호감도 등 계산되는 게이지(감정·인간적/이성적 호감·소유욕·독점욕, 위키 호감도, 성격 막대, Erosync 매 턴 계산)가 움직이는 폭이에요. ×1이 원래대로, ×0이면 그 방향으로 움직이지 않아요."))),
+      h("span", { class: "t" }, "게이지 배수", h("small", null, "모든 채팅에서 호감도 등 계산되는 게이지(감정·인간적/이성적 호감·소유욕·독점욕, 위키 호감도, 성격 막대, 성인 기능 매 턴 계산)가 움직이는 폭이에요. ×1이 원래대로, ×0이면 그 방향으로 움직이지 않아요."))),
     grp("인간적 호감 · 그 밖의 감정", up, down), grp("이성적 호감", romUp, romDown), grp("부정적 감정 (적대감·두려움)", hostRow, negUp, negDown), grp("성욕", lust), h("div", { class: "rb-mem-sact" }, reset));
 }

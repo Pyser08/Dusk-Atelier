@@ -13,6 +13,7 @@ import { stepPrompt, SOP_ID, SOP_TEMPLATE, STEP_KEYS, STEP_DEFAULT, ensureSop, r
 import { makeBackup, backupName, parseBackup, planImport, restoreImages } from '../../data/personafile.js';
 import { createBotDefaults, loadBotDefaults } from '../../data/personabotdef.js';
 import { ROULETTE, DEFAULT_SLOTS, catById, spin, rouletteText } from '../../data/personaroulette.js';
+import { introOf } from './intro.js';
 
 var CSS = `
 .rb-pb{display:flex;flex-direction:column;gap:14px}
@@ -1419,6 +1420,7 @@ export async function renderPersonaBuilder(ctx) {
   replace(ctx.main, h(
     "div",
     { class: "rb-section rb-scroll", style: "flex:1" },
+    introOf(ctx, "personabuilder", { help: ["페르소나 이름을 적고, 고칠 페르소나(또는 새 페르소나)와 양식을 골라요.", "'SOP로 AI 전체 생성'에 짧은 설명을 쓰고 1 초안 → 2 검토 → 3 다듬기를 차례로 눌러요. 직접 칸을 채워도 돼요.", "다 되면 아래 '이 페르소나에 저장' 또는 '새 페르소나로 저장'을 눌러요."] }),
     h("div", { class: "rb-pb" },
       h("div", { class: "rb-pb-cols" },
         h("div", { class: "rb-pb-mainc" },
