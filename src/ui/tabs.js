@@ -5,9 +5,9 @@ export var TABS = [
   { id: "memory-home", label: "개요", icon: "grid", mobileOnly: true, group: "more", section: "memory", desc: "기억 기능을 골라 열어요.", card: "장기 기억·기억 카드·코코아로 이동해요.", help: ["원하는 기억 기능을 눌러 바로 이동해요."] },
   {
     id: "memory", addon: "memory", label: "장기 기억", icon: "brain", group: "more", section: "memory",
-    desc: "응답마다 인물별 기억을 쌓고, 필요할 때 꺼내 써요.",
+    desc: "응답마다 인물별 기억을 쌓고, 등장인물·이야기 조각·인물 위키로 봐요.",
     card: "응답마다 기억을 쌓고 필요할 때 꺼내 써요.",
-    help: ["스위치만 켜면 바로 작동해요. ‘처음 설정하기’는 3단계로 끝나요.", "봇을 고르면 그 채팅에서 만든 기억이 인물별로 보여요.", "카드의 작은 ? 버튼에서 그 자리 설명과 ‘처음 설정 다시 보기’를 볼 수 있어요."]
+    help: ["맨 위 ‘이 채팅’ 스위치만 켜면 바로 작동해요.", "‘빈칸 채우고 분석’이 보이면 눌러서 지난 대화를 기억으로 만들어요.", "위키·이야기·도구·설정 단추로 안쪽 화면을 열어요. 오른쪽 위 ? 버튼이 화면마다 짚어 드려요."]
   },
   {
     id: "relmap", addon: "memory", label: "인물 관계도", icon: "network", group: "more", section: "memory",
@@ -89,7 +89,7 @@ export var TABS = [
     id: "tools", label: "도구", icon: "tools", group: "more", section: "work",
     desc: "프리셋·로어북 로그·용량 측정 같은 도구 모음이에요.",
     card: "프리셋·로어북 로그·용량 측정 같은 도구 모음.",
-    help: ["줄을 누르면 그 도구가 열려요.", "돌아올 때는 위쪽 줄의 이름을 누르거나 ‘홈’을 눌러요."]
+    help: ["줄을 누르면 그 도구가 열려요.", "돌아올 때는 왼쪽 아이콘 줄(폰은 아래 탭)의 작업실이나 홈을 눌러요."]
   },
   {
     id: "settings", label: "설정 (옛 화면)", icon: "sliders", group: "more", section: "work", retired: true,   // 12-20 6단계: 새 설정(settings2)으로 갈아끼움. 기록·업데이트 설정·정리·프롬프트 같은 하위 화면만 이 탭으로 연다
@@ -107,7 +107,8 @@ export var TABS = [
     id: "settings2", label: "설정", icon: "cog", group: "more", section: "work",
     desc: "이야기 연출·채팅·화면 같은 설정을 묶음별로 보고 바로 찾아 바꿔요.",
     card: "설정을 묶음별로 보고 찾아 바꿔요.",
-    help: ["장기 기억 전체 설정을 새 화면으로 옮겼어요. 옛 설정 화면과 같은 값을 바꿔요."]
+    keys: "설정 찾기 즐겨찾기 꽂기 핀 화면 모드 둘러보기 시작 안내 애드온",
+    help: ["위 찾기 칸에 설정 이름을 적거나, 묶음을 눌러 들어가요.", "줄 오른쪽 📌를 누르면 홈 ‘즐겨찾기’에 꽂혀서 홈에서 바로 바꿔요.", "장기 기억 설정은 여기와 장기 기억 → 설정에 같이 있어요(같은 값)."]
   },
   {
     id: "home1", label: "옛 홈", icon: "home", group: "more", section: "work", dev: true,

@@ -1,13 +1,13 @@
 // 시작 안내 (1.8.3 목업 6, 2.0.0 기능 고르기 추가): 0 환영 → 1 기능(애드온) → 2 화면 → 3 꾸미기 → 4 장기 기억 → 5 이야기 도우미 → 6 가져오기 → 7 끝.
 // 새로 받은 사람·이미 쓰던 사람 상관없이 이 버전을 처음 열 때 한 번 자동으로 뜬다(지금 설정이 미리 골라진 채, 아무것도 초기화하지 않음).
-// 고르는 즉시 적용. 끝내거나 '나중에 하기'를 누르면 다시 자동으로 뜨지 않고, 화면마다 자동으로 뜨던 안내(처음 둘러보기·임베딩·프롬프트·AI 제작 안내)도 띄우지 않는다.
+// 고르는 즉시 적용. 끝내거나 '나중에 하기'를 누르면 다시 자동으로 뜨지 않고, 화면마다 자동으로 뜨던 안내(처음 둘러보기·임베딩·프롬프트·AI 제작 안내)도 띄우지 않는다. 2.5.0: 끝까지 보고 '시작하기'를 누르면 메뉴 둘러보기(tour.js)가 이어서 한 번 뜬다.
 import { h, replace } from './dom.js';
+import { TOUR_VER } from './tour.js';
 import { runeWave, runeFace } from './mascot.js';
 import { btn, optionCards, segmented, switchEl, setSwitch, note } from './kit.js';
 import { icon } from './icons.js';
 import { POINTS, effectiveTheme, simpleTheme, themeVars } from './theme.js';
 import { simpleParts } from './lookparts.js';
-import { TOUR_VER } from './tour.js';
 import { memoryGlobalOn } from '../engine/memoryswitch.js';
 import { LEVELS } from '../engine/trackpreset.js';
 import { DEFAULT_EMBED } from '../engine/tokens.js';
@@ -30,8 +30,10 @@ export async function maybeOnboarding(ctx) {
   return true;
 }
 
-async function markDone(ctx) {
-  try { await ctx.prefs.saveUi({ onboardDone: true, onboardVer: ONBOARD_VER, tourDone: true, tourVer: Math.max(TOUR_VER, ctx.prefs.ui?.tourVer ?? 0), promptIntroDone: true, simpleNoticeDone: true }); } catch { /* 저장 못 해도 닫는다 */ }
+// done: 끝까지 와서 '시작하기'를 눌렀으면 메뉴 둘러보기가 이어서 한 번 뜬다(2.5.0). '나중에 하기'·Esc로 닫으면 둘러보기도 본 것으로 쳐서 더 띄우지 않는다.
+async function markDone(ctx, done = false) {
+  const tour = done ? {} : { tourDone: true, tourVer: Math.max(TOUR_VER, ctx.prefs.ui?.tourVer ?? 0) };
+  try { await ctx.prefs.saveUi({ onboardDone: true, onboardVer: ONBOARD_VER, ...tour, promptIntroDone: true, simpleNoticeDone: true }); } catch { /* 저장 못 해도 닫는다 */ }
   for (const k of AUTO_KEYS) { try { await ctx.api.pluginStorage.setItem(k, "1"); } catch { /* 무시 */ } }
 }
 
@@ -41,9 +43,9 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
     const s = { step, mem: null, story: null, found: null, saving: Promise.resolve() };
     let M = ctx.memory;   // 기능 단계에서 장기기억 애드온을 받으면 생긴다(그릴 때마다 다시 읽음)
     const host = h("div", { class: "rb-onb", role: "dialog", "aria-modal": "true", "aria-label": "시작 안내" });
-    const close = async () => {
+    const close = async (done = false) => {
       await s.saving.catch(() => {});
-      await markDone(ctx);
+      await markDone(ctx, done === true);
       host.remove();
       ctx.win.ownerDocument.removeEventListener("keydown", onKey, true);
       try { ctx.refresh?.(); } catch { /* 화면 다시 그리기는 선택 */ }
@@ -129,7 +131,7 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
       const A = ctx.addons;
       if (!A) return [note("info", "이 환경에서는 애드온을 받을 수 없어요. 이 단계는 건너뛰어요.")];
       const st = await addonState();
-      if (st.offline && !Object.keys(st.idx).length) return [note("err", "애드온 목록을 받지 못했어요. 인터넷 연결을 확인하고 ‘이전’→‘다음’으로 다시 열거나, 나중에 홈 → 애드온에서 받아 주세요.")];
+      if (st.offline && !Object.keys(st.idx).length) return [note("err", "애드온 목록을 받지 못했어요. 인터넷 연결을 확인하고 ‘이전’→‘다음’으로 다시 열거나, 나중에 설정 → 애드온에서 받아 주세요.")];
       const list = st.list.length ? st.list : Object.entries(st.idx).map(([id, v]) => ({ id, name: id, version: v.version, desc: "", requires: v.requires ?? [] }));
       const msg = h("small", { class: "rb-muted", "aria-live": "polite", id: "rb-onb-addon-msg" }, "");
       const sws = new Map();
@@ -249,11 +251,11 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
     }
     const TITLES = [
       null,
-      ["1단계 · 기능", "쓸 기능을 골라요", "켜는 기능은 바로 받아서 켜요(인터넷 필요). 나중에 홈 → 애드온에서 언제든 바꿀 수 있어요."],
+      ["1단계 · 기능", "쓸 기능을 골라요", "켜는 기능은 바로 받아서 켜요(인터넷 필요). 나중에 설정 → 애드온이나 홈의 빠른 판에서 언제든 바꿀 수 있어요."],
       ["2단계 · 화면", "화면을 골라요", "언제든 설정에서 바꿀 수 있어요."],
       ["3단계 · 꾸미기", "밝기와 포인트 색을 골라요", "누르면 이 화면이 바로 바뀌어요. 나중에 ‘플러그인 꾸미기’에서 바꿀 수 있어요."],
       ["4단계 · 장기 기억", "장기 기억을 켤까요?", "AI 응답마다 인물의 상태와 있었던 일을 기억해서, 다음 대화에 알맞게 넣어 줘요."],
-      ["5단계 · 이야기 도우미", "이야기를 어떻게 이어 갈까요", "모두 나중에 홈에서 켜고 끌 수 있어요."],
+      ["5단계 · 이야기 도우미", "이야기를 어떻게 이어 갈까요", "모두 나중에 설정 → 이야기 연출에서 켜고 끌 수 있어요. 📌로 홈에 꽂아 두면 홈에서 바로 바꿔요."],
       ["6단계 · 가져오기", "이미 쓰던 게 있나요?", "이 기기에서 찾은 것만 보여요."],
       ["7단계 · 끝", "준비됐어요!", "고른 내용이에요. ‘바꾸기’를 누르면 그 단계로 돌아가요."]
     ];
@@ -316,7 +318,7 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
         h("button", { type: "button", onClick: () => go(k + 1) }, h("i", { "aria-hidden": "true" }, k + 1 < i ? "✓" : String(k + 1)), t))));
       const nav = h("div", { class: "rb-onb-nav" },
         btn("이전", { onClick: () => go(i - 1), id: "rb-onb-prev" }),
-        i < 7 ? btn("다음", { kind: "primary", onClick: () => go(i + 1), id: "rb-onb-next" }) : btn("시작하기", { kind: "primary", icon: "check", onClick: close, id: "rb-onb-done" }));
+        i < 7 ? btn("다음", { kind: "primary", onClick: () => go(i + 1), id: "rb-onb-next" }) : btn("시작하기", { kind: "primary", icon: "check", onClick: () => close(true), id: "rb-onb-done" }));
       const head = h("div", { class: ["rb-onb-head", i === 7 && "has-rune"] }, i === 7 ? runeFace("wink", 64) : null, h("div", null, h("small", { class: "kicker" }, kicker), h("h2", null, title), h("p", null, sub)));
       replace(host, h("div", { class: ["rb-onb-frame", split && "has-side"] },
         h("div", { class: "rb-onb-top" }, h("b", { class: "brand" }, "Dusk Atelier · 시작 안내"), h("span", { class: "count" }, `${i}/7`), i < 7 ? btn("건너뛰기", { kind: "ghost", size: "sm", id: "rb-onb-skip", title: "이 단계는 지금 설정 그대로 두고 넘어가요", onClick: () => go(i + 1) }) : null, btn("나중에 하기", { kind: "ghost", size: "sm", id: "rb-onb-later", onClick: close })),

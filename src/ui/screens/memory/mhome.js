@@ -245,6 +245,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
   const cur = await curP;
   const embedBar = await embedBanner(ctx, redraw).catch(() => null);
   if (!cur) {
+    m.detailJump = null; m.homeSub = null;   // 채팅이 없으면 찾기에서 고른 안쪽 화면은 버린다(나중에 엉뚱하게 열리지 않게)
     // 열린 채팅이 없어도 전체 설정(기억 옵션·임베딩·프롬프트·고급)은 바꿀 수 있다
     const idx0 = await M.store.getIndex();
   const { memorySettings, memOptions } = await settingsCards(ctx, M, idx0, redraw);
@@ -265,6 +266,13 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
       opt: setPanel(memOptions, memorySettings, [potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx)], ctx.prefs.advanced ? gHost : advFold(ctx, "memory", true), ctx),
     });
     return replace(host, h("div", { class: "rb-mem3 rb-mem4-wrap" }, h("div", { class: "rb-mem2-main rb-mem4" }, memHead(ctx, redraw), embedBar, tabRow, ...panelEls)));
+  }
+  // 찾기에서 위키·세계·상황·시간선을 골랐으면(crail.js → index.js가 m.detailJump로 넘김) 지금 채팅의 그 칸으로 바로 간다(2.5.0)
+  if (m.detailJump) {
+    let tab = m.detailJump; m.detailJump = null;
+    if (tab === "world") { const ix = await M.store.getIndex().catch(() => null); if (ix?.settings?.inject?.world !== true) tab = "people"; }
+    m.botId = cur.chaId; m.chatIndex = cur.ti; m.tab = tab; m.personKey = ""; m.page = "detail";
+    return redraw();
   }
   // 채팅 본문은 느릴 수 있으므로 화면을 먼저 그리고, 백필 분석용 데이터는 백그라운드에서 읽는다.
   const cacheKey = `${cur.chaId}:${cur.chatId}:${cur.ci}:${cur.ti}`;
@@ -523,6 +531,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
         ctx.erosync ? { name: "NSFW 고급", sub: "매 턴 계산 · 출발값 만들기 · 결과 검토 · 프롬프트 · 데이터", icon: "alert", id: "rb-mem-go-eroadv", open: () => { m.homeSub = "settings"; m.page = "erosync"; m.eroTab = "manage"; redraw(); } } : null,
         advEl ? { name: "기록·기억 넣기 세부", sub: "분석 시점 · 넣는 항목 · 로어 · 진단 · 위험 구역", icon: "brain", open: inModal("고급 설정", advEl) } : null].filter(Boolean),
       startPage: (() => { const v = m.homeSub ?? null; m.homeSub = null; return v; })(),
+      onPage: (id) => { m.inner = id; },   // ? 안내가 지금 안쪽 화면을 알게(screentours.js)
       tab: { glance: "glance", people: "wiki", opt: "set" }[m.memTab] ?? "glance", onTab: (t) => { m.memTab = { glance: "glance", wiki: "people", set: "opt" }[t]; },
     };
     const kit = h("div", { class: "rb-mem-kit" });
