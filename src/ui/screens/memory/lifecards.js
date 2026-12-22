@@ -89,7 +89,7 @@ export function infoBtn(text) {
   return wrapEl;
 }
 export const LIFE_INFO = Object.freeze({
-  lust: "성욕 게이지(0~100). 저절로 오르지 않고, 응답에서 자극·진정이 드러날 때 AI(기록기)가 판단해 올리거나 내려요. 오르는 폭엔 성적 관심 × 달아오르는 속도 × 주기·끌림·애인 여부가 곱해지고, 관계·절정 뒤 크게 내려가요. 90을 넘었을 때 어떻게 할지는 설정 › 성인 › ‘성욕이 가득 찼을 때’에서 골라요.",
+  lust: "성욕 게이지(0~100). 저절로 오르지 않고, 응답에서 자극·진정이 드러날 때 AI(기록기)가 판단해 올리거나 내려요. 오르는 폭엔 성적 관심 × 달아오르는 속도 × 주기·끌림·애인 여부가 곱해지고, 관계·절정 뒤 크게 내려가요. 90을 넘었을 때 어떻게 할지는 장기 기억 › 설정 › 이야기 장치 › 성인 › ‘성욕이 가득 찼을 때’에서 골라요.",
   mult: "달아오르는 속도(0.5~2배). 성인 프로필을 만들 때 AI가 적극성·즉흥성·성격을 보고 정해요. 전체 속도는 장기 기억 → 설정 → 게이지 배수의 ‘달아오르는 속도’로 조절해요.",
   fat: "피로(0~100). 관계 뒤 오르고 시간이 지나면 천천히, 잠을 자면 바로 풀려요. 70 이상이면 성욕이 덜 올라요.",
   since: "마지막으로 관계한 뒤 지난 응답 수예요. 40턴이 넘으면 자극받을 때 성욕이 더 크게 올라요.",
@@ -119,6 +119,7 @@ const ring = (v, cool) => {
     h("circle", { svg: true, class: "fg", cx: 50, cy: 50, r: R, stroke: `url(#${id})`, "stroke-dasharray": C.toFixed(1), "stroke-dashoffset": off.toFixed(1) }));
 };
 const dots = (n, max = 5) => h("span", { class: "rb-fam", "aria-hidden": "true" }, Array.from({ length: max }, (_, i) => h("i", { class: i < n ? "on" : "" })));
+const openFolds = new Set();   // 몸 상태에서 펼쳐 둔 칸(인물:칸)
 function lustCard0(env, card, doc, { cycle = null, after = null } = {}) {
   const v = viewOf(env, doc), n = env.folder?.nsfw?.[doc.id] ?? null, pr = env.folder?.wiki?.people?.profiles?.[doc.id];
   // 0.3.22 임신·피임 카드는 월경 바로 아래
@@ -132,32 +133,34 @@ function lustCard0(env, card, doc, { cycle = null, after = null } = {}) {
     h("div", { class: "rb-lsws" }, h("small", null, "관련 상황에 더 빨리", infoBtn(LIFE_INFO.boost)), h("div", { class: "row" }, sw("desire", "성적 욕망", !!pr?.sexualDesire?.text), sw("para", "이상성향", !!pr?.paraphilia?.text), h("span", { style: "flex:1" }), btn("직접 고치기", { size: "sm", onClick: () => openLifeEditor(env, doc) }))));
   if (!v) return card("🌡️ 몸 상태", [note("성욕 게이지는 아직 계산 전이에요. 이 인물이 나오는 응답이 기록되면 매 턴 자동으로 계산돼요(모델 호출 없음)."), ctl, cyc], null, "rb-life");
   const stepIdx = LUST_STEPS.reduce((k, [at], i) => (v.lust >= at ? i : k), 0);
-  const tile = (cls, big, small, key, bar) => h("div", { class: ["rb-ltile", cls] }, h("small", null, small, infoBtn(LIFE_INFO[key])), h("b", null, big), bar != null ? h("i", { class: "mini" }, h("i", { style: { width: `${bar}%` } })) : null);
+  // 12-22 제보: 길어서 보기 힘들다 → 맨 위엔 지금 상태(게이지·오늘·피로·마지막·경험)만, 나머지는 요약 한 줄짜리 접힌 칸으로. 펼친 칸은 다시 그려도 유지
+  const fold = (key, title, sum, info, ...body) => {
+    const id = `${doc.id}:${key}`, kids = body.flat().filter(Boolean); if (!kids.length) return null;
+    return h("details", { class: "rb-ltrace rb-lfold", open: openFolds.has(id), onToggle: (e) => { if (e.currentTarget.open) openFolds.add(id); else openFolds.delete(id); } },
+      h("summary", null, h("span", null, title), info ? infoBtn(LIFE_INFO[info]) : null, h("small", null, sum)), h("div", { class: "in" }, ...kids));
+  };
+  const nameOf = (p) => (p.name === "{{user}}" ? "나" : p.name), boosts = [pr?.sexualDesire?.text && n?.boost?.desire !== false && "성적 욕망", pr?.paraphilia?.text && n?.boost?.para !== false && "이상성향"].filter(Boolean);
+  const stat = (big, small, key) => h("span", { class: "rb-lstat" }, h("small", null, small, infoBtn(LIFE_INFO[key])), h("b", null, big));
   return card("🌡️ 몸 상태", [
-    h("div", { class: ["rb-lhero", v.refractory && "cool", stepIdx >= 4 && "hot"], role: "img", "aria-label": `성욕 ${v.lust}/100 · ${v.lustStep}` },
-      h("div", { class: "rb-lring-wrap" }, ring(v.lust, v.refractory), h("div", { class: "mid" }, h("b", null, String(v.lust)), h("small", null, v.lustStep))),
-      h("ol", { class: "rb-lsteps" }, [...LUST_STEPS].reverse().map(([at, l], ri) => { const i = LUST_STEPS.length - 1 - ri;
-        return h("li", { class: [i === stepIdx && "now", i < stepIdx && "past"] }, h("i", null), h("span", null, l), h("small", null, String(at))); })),
-      h("span", { class: "rb-lhi" }, infoBtn(LIFE_INFO.lust)),
-      v.refractory ? h("span", { class: "rb-lbadge" }, "막 끝나서 잠잠") : v.lust >= 90 ? h("span", { class: "rb-lbadge hot" }, { off: "한계 · 응답에 안 알림", hint: "한계 · 간접적으로 전달", event: "한계 · 장면 계획 확정" }[lustMode(env.idx?.settings?.inject?.lustMax)]) : null),
-    h("div", { class: "rb-ltoday" }, h("small", null, "오늘"), h("b", null, v.today)),
-    v.phaseMood ? h("div", { class: "rb-ltoday" }, h("small", null, "주기"), h("b", null, v.phaseMood.label)) : null,
-    v.mood.length ? h("div", { class: "rb-lmood" }, hd("기분", "mood"), h("div", { class: "bars" }, v.mood.map((m) => h("div", { class: ["mb", m.key] }, h("span", null, m.label), h("i", null, h("i", { style: { width: `${m.v}%` } })), h("small", null, String(m.v)))))) : null,
-    ctl,
-    h("div", { class: "rb-ltiles" },
-      tile("fat", v.fatStep, "피로", "fat", v.fat),
-      tile("since", v.sinceSex == null ? "—" : `${v.sinceSex}턴`, "마지막 관계 뒤", "since"),
-      tile("cnt", `${v.sexN}번`, "경험", "cnt"),
-      v.preg ? tile(`preg ${v.preg[1]}`, v.preg[0], "임신 가능성", "preg") : null),
-    cyc,
-    v.partners.length ? h("div", { class: "rb-lpart" }, hd("상대별 익숙함", "fam"),
-      ...v.partners.slice(0, 6).map((p) => h("div", { class: "rb-lprow" }, h("b", null, p.name === "{{user}}" ? "나" : p.name), dots(p.total >= 15 ? 5 : p.total >= 5 ? 4 : p.total >= 2 ? 3 : p.total), h("span", { class: "fam" }, p.fam), h("span", { style: "flex:1" }),
+    h("div", { class: ["rb-lhero", v.refractory && "cool", stepIdx >= 4 && "hot"] },
+      h("div", { class: "rb-lring-wrap", role: "img", "aria-label": `성욕 ${v.lust}/100 · ${v.lustStep}` }, ring(v.lust, v.refractory), h("div", { class: "mid" }, h("b", null, String(v.lust)), h("small", null, "성욕"))),
+      h("div", { class: "rb-lnow" },
+        h("div", { class: "t" }, h("b", null, v.lustStep), infoBtn(LIFE_INFO.lust),
+          v.refractory ? h("span", { class: "rb-lbadge" }, "막 끝나서 잠잠") : v.lust >= 90 ? h("span", { class: "rb-lbadge hot" }, { off: "한계 · 응답에 안 알림", hint: "한계 · 간접적으로 전달", event: "한계 · 장면 계획 확정" }[lustMode(env.idx?.settings?.inject?.lustMax)]) : null),
+        h("p", null, v.today),
+        h("div", { class: "rb-lstats" }, stat(v.fatStep, "피로", "fat"), stat(v.sinceSex == null ? "—" : `${v.sinceSex}턴`, "마지막 관계 뒤", "since"), stat(`${v.sexN}번`, "경험", "cnt")))),
+    v.mood.length ? fold("mood", "기분", v.mood.slice(0, 2).map((m) => `${m.label} ${m.v}`).join(" · "), "mood",
+      h("div", { class: "rb-lmood" }, h("div", { class: "bars" }, v.mood.map((m) => h("div", { class: ["mb", m.key] }, h("span", null, m.label), h("i", null, h("i", { style: { width: `${m.v}%` } })), h("small", null, String(m.v))))))) : null,
+    cycle || after ? fold("cyc", "월경·임신", [v.phaseMood?.label, v.preg ? `임신 가능성 ${v.preg[0]}` : null].filter(Boolean).join(" · "), v.preg ? "preg" : null, h("div", { class: "rb-lcyc" }, cycle, after)) : null,
+    v.partners.length ? fold("fam", "상대별 익숙함", `${nameOf(v.partners[0])} · ${v.partners[0].fam}${v.partners.length > 1 ? ` 외 ${v.partners.length - 1}명` : ""}`, "fam",
+      h("div", { class: "rb-lpart" }, ...v.partners.slice(0, 6).map((p) => h("div", { class: "rb-lprow" }, h("b", null, nameOf(p)), dots(p.total >= 15 ? 5 : p.total >= 5 ? 4 : p.total >= 2 ? 3 : p.total), h("span", { class: "fam" }, p.fam), h("span", { style: "flex:1" }),
         p.prior ? h("small", { class: ["prior", p.est && "est"] }, p.est ? `이야기 전 약 ${p.prior}번 · 밝혀지지 않음` : `이야기 전 ${p.prior}번`) : null,
         p.sat != null ? h("small", { class: ["sat", p.sat > 0.3 ? "good" : p.sat < -0.2 ? "bad" : ""], title: "만족도" }, p.sat > 0.3 ? "만족" : p.sat < -0.2 ? "아쉬움" : "보통") : null,
-        h("small", null, `이야기 속 ${p.n}번`)))) : null,
-    v.trace.length ? h("details", { class: "rb-ltrace" }, h("summary", null, "왜 이렇게 됐나요?", infoBtn(LIFE_INFO.trace), h("small", null, ` 최근 ${v.trace.length}개`)),
+        h("small", null, `이야기 속 ${p.n}번`))))) : null,
+    v.uses.length ? fold("use", "자주 한 것", v.uses.slice(0, 2).map(([l]) => l).join(" · "), null, h("div", { class: "rb-ltags" }, v.uses.map(([l, c]) => h("span", { class: "rb-ltag" }, l, h("b", null, String(c)))))) : null,
+    v.trace.length ? fold("trace", "왜 이렇게 됐나요?", `최근 ${v.trace.length}개`, "trace",
       h("ol", null, v.trace.map((t) => h("li", null, h("small", null, `${t.turn}턴`), h("span", null, t.text))))) : null,
-    v.uses.length ? h("div", { class: "rb-luse" }, h("small", { class: "rb-lh" }, "자주 한 것"), h("div", { class: "rb-ltags" }, v.uses.map(([l, c]) => h("span", { class: "rb-ltag" }, l, h("b", null, String(c)))))) : null,
+    fold("ctl", "달아오르는 속도 · 고치기", `×${mult.toFixed(1)}${boosts.length ? ` · ${boosts.join("·")}에 더 빨리` : ""}`, null, ctl),
   ], null, "rb-life");
 }
 // 인물 비교: 이 채팅 인물들의 성욕·피로·기분 한눈에(지금 인물 강조)
@@ -355,7 +358,11 @@ export const LIFE_CSS = `
 .rb-lsteps li.past{color:var(--rb-sub)}.rb-lsteps li.past i{background:#f39ab8}
 .rb-lsteps li.now{color:var(--rb-text);font-weight:700;background:color-mix(in srgb,#ec4f86 14%,transparent)}.rb-lsteps li.now i{background:#ec4f86;box-shadow:0 0 0 3px color-mix(in srgb,#ec4f86 25%,transparent)}
 .rb-lbadge{position:absolute;top:10px;right:12px;font-size:11px;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,#5c8bd6 18%,var(--rb-surf));color:#4a76c0}
-@media (max-width:520px){.rb-lhero{grid-template-columns:104px minmax(0,1fr);gap:10px;padding:12px}.rb-lring-wrap{width:104px;height:104px}.rb-lring-wrap .mid b{font-size:26px}.rb-lsteps li{padding:1px 6px;font-size:11px}.rb-lsteps li small{display:none}}
+.rb-lhero{grid-template-columns:104px minmax(0,1fr)}.rb-lring-wrap{width:104px;height:104px}.rb-lring-wrap .mid b{font-size:28px}
+.rb-lnow{display:flex;flex-direction:column;gap:7px;min-width:0}.rb-lnow .t{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.rb-lnow .t>b{font-size:16px}.rb-lnow p{margin:0;font-size:13px;line-height:1.5;color:var(--rb-sub);word-break:keep-all}.rb-lnow .rb-lbadge{position:static}
+.rb-lstats{display:flex;flex-wrap:wrap;gap:6px 16px}.rb-lstat{display:flex;flex-direction:column;gap:1px}.rb-lstat small{display:flex;align-items:center;font-size:11px;color:var(--rb-mute);white-space:nowrap}.rb-lstat b{font-size:13.5px}
+.rb-lfold summary{min-height:28px;min-width:0}.rb-lfold summary>span:first-child{flex:none}.rb-lfold summary>small{margin-left:auto;padding-left:10px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;color:var(--rb-mute)}.rb-lfold>.in{padding-top:10px;display:flex;flex-direction:column;gap:8px}.rb-lfold>.in .rb-lcyc,.rb-lfold>.in .rb-lctl>div{padding:0;background:none}.rb-lfold ol{margin-top:0}
+@media (max-width:520px){.rb-lhero{grid-template-columns:88px minmax(0,1fr);gap:10px;padding:12px}.rb-lring-wrap{width:88px;height:88px}.rb-lring-wrap .mid b{font-size:24px}}
 /* 2.2.30: 칸이 overflow:hidden이라 (i) 말풍선이 잘렸다 → 말풍선은 칸 줄 전체 기준으로 띄우고(가로로도 안 잘림), 왼쪽 색 띠는 안쪽 그림자로 */
 .rb-ltiles{position:relative;display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
 .rb-ltile{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:14px;background:var(--rb-surf2);box-shadow:inset 3px 0 0 var(--c,var(--rb-acc));min-width:0}

@@ -22,7 +22,7 @@ export function cacheFacts(r, x = null) {
   if (r.gap > 5 * 60e3) add("normal", `앞 요청과 ${Math.round(r.gap / 60e3)}분 간격 — 업체 캐시가 이미 사라졌을 수 있음`);
   const min = minTokens(r.model, i.provider);
   if (r.input > 0 && r.input < min) add("normal", `입력 ${r.input}토큰이 이 모델의 최소 캐시 크기(약 ${min})보다 작음`);
-  if (r.off) add("setting", "캐시 맞춤이 시험용 스위치로 꺼져 있음(인물 위키 설정 → 고급 → 캐시 진단에서 켜기)");
+  if (r.off) add("setting", "캐시 맞춤이 시험용 스위치로 꺼져 있음(장기 기억 → 설정 → 인물 위키 고급 → 캐시 진단에서 켜기)");
   if (!i.hasCacheField && !i.geminiUsage) add("unknown", "응답에 캐시 항목이 없어 실제 캐시를 알 수 없음(중계·프록시가 안 알려 줌)");
   if (r.gemini === false && /claude|anthropic/i.test(r.model ?? "")) add("setting", "Claude는 프리셋에서 캐시(cache_control)를 켜야 캐시됨");
   if (/openrouter\.ai$/i.test(i.host ?? "") && !/^있음\(정상\)/.test(i.sid ?? "")) add("setting", "OpenRouter 요청에 session_id가 없음 — 프리셋 추가 파라미터에 session_id=dusk");

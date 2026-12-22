@@ -38,6 +38,8 @@ export async function discoverCard(ctx, { onChange = () => {} } = {}) {
       }
       await save({ seen: [...new Set([...(st.seen ?? []), f.id])] });
       if (f.go.page) { const m = ctx.state.mem ??= {}; m.page = f.go.page; }
+      if (f.go.jump) { const m = ctx.state.mem ??= {}; m.jump = f.go.jump; }   // 기억 탭 안쪽 화면은 memory/index.js가 골라 연다(지금 채팅으로)
+      if (f.go.panel && ctx.homePanel) { ctx.homePanel(true, f.go.panel); return; }   // 이미 홈이면 다시 가지 않고 오른쪽 사이드바를 연다
       ctx.go(f.go.tab);
       setTimeout(() => { try { runScreenTour(ctx); } catch { /* 안내 없이 */ } }, 900);
     } catch (e) { msg.textContent = `열지 못했어요: ${e?.message ?? e}`; }

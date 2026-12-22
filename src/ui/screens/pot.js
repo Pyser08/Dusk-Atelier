@@ -49,7 +49,7 @@ async function draw(ctx, host, redraw, { bare = false } = {}) {
 
   const plan = gapPlanOf(env);
   const actions = actionRow([
-    { label: "위키 보기", icon: "book", onClick: () => ctx.go("people") },
+    { label: "위키 보기", icon: "book", onClick: () => { (ctx.state.mem ??= {}).jump = "people"; ctx.go("memory"); } },
     { label: "지금 기록", icon: "edit", onClick: () => openWriter(env).catch(fail(ctx)) },
     { label: `AI로 빈칸 채우기 · ${plan.total}명`, icon: "sparkle", onClick: () => askFillGaps(env, plan).catch(fail(ctx)) }
   ]);

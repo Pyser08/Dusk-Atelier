@@ -1,7 +1,7 @@
 // 기능 찾기(순수): "이 기능 어디 있지?"를 낱말로 찾는다. 홈 화면 검색창이 쓴다.
 // 항목 하나 = { t: 이름, k: 찾을 때 쓰는 다른 말, path: 사람이 읽는 위치, tab, sub?, mem?: 장기 기억 안쪽 화면, find?: 그 화면에서 찾아 갈 제목 글, adv?: 고급 모드에서만 보임, addon?: 필요한 애드온 }
 // 화면 이름이 바뀌면 여기 path·find도 같이 고친다(tests/featurefind.test.js가 모양을 검사).
-const POT = { page: "pot", potTab: "settings" }, POTA = { page: "pot", potTab: "adv" }, MSET = { page: "home", memTab: "opt" };
+const POT = { page: "pot", potTab: "settings" }, POTA = { page: "pot", potTab: "adv" }, MSET = { page: "home", memTab: "opt", homeSub: "settings" };
 const M = "장기 기억", P = "장기 기억 › 인물 위키 설정 › 설정", PA = "장기 기억 › 인물 위키 설정 › 고급", E = "장기 기억 › NSFW 설정";
 
 export const FEATURES = [
@@ -37,7 +37,7 @@ export const FEATURES = [
   { t: "리스 기본 메모리 참고 (Hypa)", k: "hypa hypaplus 하이파 요약 supa", path: `${PA} › 리스 기본 메모리 참고 (Hypa)`, tab: "memory", mem: POTA, find: "리스 기본 메모리 참고", addon: "memory" },
   { t: "기억 설정 내보내기·가져오기", k: "설정 파일 백업 옮기기 export import", path: `${PA} › 설정 내보내기·가져오기`, tab: "memory", mem: POTA, find: "설정 내보내기·가져오기", addon: "memory" },
   // 장기 기억 홈
-  { t: "지난 대화 분석", k: "백필 backfill 이전 대화 한꺼번에 분석 범위 일시정지 한 단계씩 수동 실패만 다시", path: `${M} › 지난 대화 분석`, tab: "memory", mem: { page: "home" }, find: "지난 대화", addon: "memory" },
+  { t: "지난 대화 분석", k: "백필 backfill 이전 대화 한꺼번에 분석 범위 일시정지 한 단계씩 수동 실패만 다시", path: `${M} › 도구 › 지난 대화 분석`, tab: "memory", mem: { page: "home", homeSub: "tools" }, find: "지난 대화", addon: "memory" },
   { t: "처음 등장 때 성인 항목 무작위로", k: "랜덤 무작위 성적 욕망 이상성향 이상성욕 성욕 확률 남자 여자 성별 남녀 후보 성적 관심 성적 항목 월경 처음 등장 random 취향 맛 커스텀 항목 분류", path: `${M} › 설정 › 성인`, tab: "memory", mem: MSET, find: "처음 등장 때 성인 항목 무작위로", addon: "memory" },
   { t: "성적 취향 장르 로어", k: "장르 로어 성적 욕망 이상성향 페티시 페티쉬 취향 kink fetish genre 장르 방향 AI로 쓰기 메인 보조", path: `${M} › 설정 › 성인`, tab: "memory", mem: MSET, find: "성적 취향 장르 로어", addon: "memory" },
   { t: "게이지 배수 (오를 때 · 내릴 때)", k: "호감도 배수 감정 게이지 속도 올라가는 내려가는 배율 multiplier 성격 막대 소유욕 독점욕 달아오름 성욕 게이지 달아오르는 속도", path: `${M} › 설정 › 게이지 배수`, tab: "memory", mem: MSET, find: "게이지 배수", addon: "memory" },

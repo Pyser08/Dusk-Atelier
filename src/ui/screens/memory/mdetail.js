@@ -17,7 +17,7 @@ import { renderWorld, worldCount } from "./worldtab.js";
 import { wikiAreas, wikiPeople, NEW_TAB, OLD_TAB } from "./wikimodel.js";
 
 // 2.4.0: 👤 인물 위키 · 🌍 세계 · 🎬 상황 · 🕰️ 시간선 · 🎭 뒤에서 · 📌 열린 항목 (관계 칸은 인물 위키 › 관계로 옮겨 뺌)
-export const DETAIL_TABS = [["people", "👤 인물 위키"], ["world", "🌍 세계"], ["scenes", "🎬 상황"], ["timeline", "🕰️ 시간선"], ["behind", "🎭 뒤에서"], ["open", "📌 열린 항목"]];
+export const DETAIL_TABS = [["people", "👤 인물 위키"], ["world", "🌍 세계"], ["scenes", "🎬 상황"], ["timeline", "🕰️ 시간선"], ["behind", "🎭 뒤에서"], ["open", "📌 안 풀린 이야기"]];
 const DRAW = { people: renderPeopleTab, world: renderWorld, scenes: renderScenes, timeline: renderTimeline, behind: renderBehind, open: renderOpen };
 
 export async function renderMemoryDetail(ctx, host, { redraw }) {

@@ -89,7 +89,7 @@ export function MemHome({ ctx, model: M, settingsActions }) {
     const body = {
       people: <Group>{M.people.length ? M.people.map((p) => <Person key={p.name} p={p} />) : <p className="px-4 py-3 text-sm text-faint">인물이 쌓이면 여기에 보여요.</p>}</Group>,
     }[page.id];
-    const NEW = { settings: <SetPage M={M} settings={settings} back={back} />, story: <StoryPage M={M} back={back} />, tools: <ToolsPage M={M} back={back} />, wiki: <WikiPage M={M} back={back} />, wiki5: <WikiPage5 M={M} back={back} /> }[page.id];
+    const NEW = { settings: <SetPage M={M} settings={settings} back={back} />, story: <StoryPage M={M} back={back} />, tools: <ToolsPage M={M} back={back} prog={prog} />, wiki: <WikiPage M={M} back={back} />, wiki5: <WikiPage5 M={M} back={back} /> }[page.id];
     if (NEW) return <div ref={box} key={page.id} {...liteAttr} className="animate-[dk-push_260ms_var(--ease-out)]">{NEW}</div>;
     return <div ref={box} key={page.id} className="animate-[dk-push_260ms_var(--ease-out)]">{shell(page.title, body, back)}</div>;
   }
@@ -176,7 +176,7 @@ function Stage({ M, on, flip, prog, go }) {
 
       <div className="grid gap-6 @5xl:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
         <section aria-label="등장인물">
-          <Head right={<More onClick={M.openRelmap}>관계도</More>}>등장인물 <span className="text-sm font-medium text-faint">{M.people.length}</span></Head>
+          <Head right={<span className="flex items-center gap-3">{(M.castN ?? M.people.length) > cast.length ? <More onClick={M.wiki.open} /> : null}<More onClick={M.openRelmap}>관계도</More></span>}>등장인물 <span className="text-sm font-medium text-faint">{M.castN ?? M.people.length}</span></Head>
           {cast.length ? (
             <div className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-1 pb-2 [scrollbar-width:none] @3xl:grid @3xl:grid-cols-3 @3xl:overflow-visible @5xl:grid-cols-2 @6xl:grid-cols-3">
               {cast.map((p, i) => <CastCard key={p.name} p={p} i={i} />)}
@@ -241,11 +241,12 @@ function SetPage({ M, settings, back }) {
 }
 
 // 도구 화면(12-20 사용자 '도구 부분도 설정처럼 이쁘게'): 둘러보기(세계·상황·시간선·관계도·나에 대한 기억) + 도구, 둘 다 타일
-function ToolsPage({ M, back }) {
+function ToolsPage({ M, back, prog }) {
   return (
     <Frame>
       <Back back={back} />
       <Hero kicker={`장기 기억${M.bot ? ` · ${M.bot}` : ""}`} title="도구" />
+      {prog ? <Card className="p-4"><p className="text-sm text-accent" aria-live="polite">{prog}</p></Card> : null}
       {M.entrances?.length ? <section aria-label="둘러보기"><Head>둘러보기</Head>
         <Tiles>{M.entrances.map((t) => <Tile key={t.id} id={t.id} icon={t.icon} title={t.name} sub={t.sub} onClick={t.open} off={t.off} accent />)}</Tiles></section> : null}
       {M.tools?.length ? <section aria-label="도구"><Head>도구</Head>
@@ -266,7 +267,7 @@ function StoryPage({ M, back }) {
           return (
             <div key={n.key} data-num={n.key} className="group relative flex flex-col gap-2 overflow-hidden p-4">
               <IcoTile accent={hot}>{NUM_ICON[n.key] ?? <Sparkles />}</IcoTile>
-              <span className="flex items-baseline gap-1.5"><NumberTicker value={+n.n || 0} className={cn("text-[28px] leading-none font-bold tracking-[-0.04em] @xl:text-[32px]", hot && "text-accent")} />{hot ? <i className="dk-ping" aria-hidden="true" /> : null}</span>
+              <span className="flex items-baseline gap-1.5">{n.n == null ? <span className="text-[28px] leading-none font-bold text-faint @xl:text-[32px]" title="세는 중이에요">–</span> : <NumberTicker value={+n.n || 0} className={cn("text-[28px] leading-none font-bold tracking-[-0.04em] @xl:text-[32px]", hot && "text-accent")} />}{hot ? <i className="dk-ping" aria-hidden="true" /> : null}</span>
               <b className="text-sm font-semibold">{n.label}</b>
               <span aria-hidden="true" className="pointer-events-none absolute -right-3 -bottom-4 text-line transition-transform duration-500 [transition-timing-function:var(--ease-pop)] group-hover:-translate-y-1 group-hover:scale-110 [&_svg]:size-20">{NUM_ICON[n.key]}</span>
             </div>);
@@ -309,7 +310,7 @@ const SAMPLE = {
   goals: [["선생님에게 인정받기", 60], ["호시노를 챙기기", 35]], turn: "이번 판: 조심스럽게 다가감", links: 1,
   moments: [["교실에서 선생님을 기다림", 3], ["첫 인사", 2], ["순찰", 2]], diary: 2, docs: 3, empty: 8,
   body: [["몸 상태", "보통"], ["체온", "평온"]], adult: [["성인 프로필", "기록 3칸"], ["잠자리에서", "아직 없음"], ["성적 욕망 · 이상성향", "기록 1개"], ["선호·금기 태그", "4개"], ["몸 흔적", "없음"], ["궁합", "아직 몰라요"]],
-  zones: ["귀", "목", "허리"], areas: [["인물", "people"], ["세계", 0], ["상황", 1], ["시간선", 0], ["뒤에서", 0], ["열린 항목", 0]],
+  zones: ["귀", "목", "허리"], areas: [["인물", "people"], ["세계", 0], ["상황", 1], ["시간선", 0], ["뒤에서", 0], ["안 풀린 이야기", 0]],
 };
 const PTABS = [["basic", "기본", <Compass key="i" />], ["heart", "마음", <MessageCircle key="i" />], ["rel", "관계", <Link2 key="i" />], ["goal", "목표", <Target key="i" />], ["mem", "기억", <BookOpen key="i" />], ["adult", "성인", <Flame key="i" />]];
 
@@ -817,7 +818,7 @@ function WikiPage5({ M, back }) {
   const mine = M.recent.filter((r) => r.who === p.name).length;
   const MORE = [[Pencil, "기록 고치기"], [UserPen, "이름·별칭 고치기"], [History, "회귀"], [ArrowUpRight, "다른 봇으로"], [FileText, "요약 정리"], [MessageSquareText, "직접 지시하기"], [Trash2, "인물 삭제", true]];
   const C5 = areaCounts5(SAMPLE5);
-  const AREAS = [["people", "인물", M.people.length, Users], ["world", "세계", C5.world, Globe], ["scene", "상황", C5.scene, Compass], ["timeline", "시간선", C5.timeline, Clock], ["behind", "뒤에서", C5.behind, Eye], ["open", "열린 항목", C5.open, CircleHelp]];
+  const AREAS = [["people", "인물", M.people.length, Users], ["world", "세계", C5.world, Globe], ["scene", "상황", C5.scene, Compass], ["timeline", "시간선", C5.timeline, Clock], ["behind", "뒤에서", C5.behind, Eye], ["open", "안 풀린 이야기", C5.open, CircleHelp]];
   const TABS = [["base", "기본", Compass], ["mind", "마음", MessageCircle], ["rel", "관계", Link2], ["goal", "목표", Target], ["mem", "기억", BookOpen], ["nsfw", "성인", Flame]];
   const tabBtns = TABS.map(([id, label, Ic]) => (
     <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => { setTab(id); setToc(false); }}
@@ -1376,7 +1377,7 @@ function WorldArea5({ M, d, edit, setEdit, sample, sec0 }) {
     <AreaCover5 icon={Globe} title="세계" badges={[d.on ? "기록 중" : "기록 꺼짐"]} sample={sample} edit={edit} setEdit={d.canEdit ? setEdit : null} text="응답에 나온 장소·물건·세력, 인물이 이루려는 목표, 누가 누구에게 무엇을 들었는지 모아요. 지금 장면에 나온 것만 요청에 넣어요.">
       {d.on ? null : <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-3.5">
         <span className="dk-ping shrink-0" style={{ background: "var(--d-warn)" }} />
-        <p className="min-w-0 flex-1 basis-52 text-[13px] leading-relaxed text-sub">장소·물건·세력·목표·소문 기록이 꺼져 있어요. <b className="font-semibold text-text">장기기억 › 설정 › 목표·전개 › ‘세계 탭’</b>을 켜면 응답마다 모아요. 캘린더·여파·일과는 꺼져 있어도 보여요.</p>
+        <p className="min-w-0 flex-1 basis-52 text-[13px] leading-relaxed text-sub">장소·물건·세력·목표·소문 기록이 꺼져 있어요. <b className="font-semibold text-text">장기 기억 › 설정 › 이야기 장치 › 세계 › ‘세계 탭’</b>을 켜면 응답마다 모아요. 캘린더·여파·일과는 꺼져 있어도 보여요.</p>
         {d.openSettings ? <Pill5b onClick={d.openSettings}><Settings2 />설정 열기</Pill5b> : null}
       </div>}
     </AreaCover5>
@@ -1668,7 +1669,7 @@ function BehindArea5({ M, d, edit, setEdit, sample }) {
       {names.length > 1 ? <div role="radiogroup" aria-label="인물" className="mb-3 flex flex-wrap gap-1.5">{[["", "전체"], ...names.slice(0, 12).map((n) => [n, n])].map(([v, l]) => <button key={l} type="button" role="radio" aria-checked={who === v} onClick={() => setWho(v)} className={cn("dk-press flex min-h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors", who === v ? "bg-accent text-accent-ink shadow-card" : "bg-raised text-sub hover:text-text")}>{v ? <Who5 M={M} name={v} size="size-5 text-[10px]" /> : null}{l}<span className="tabular-nums opacity-70">{v ? d.list.filter((b) => b.name === v).length : d.list.length}</span></button>)}</div> : null}
       <div className="mb-3 flex flex-wrap items-center gap-1.5 text-[11px] text-faint"><span className="rounded-full bg-raised px-2 py-0.5">갈래</span>{Object.values(BKIND5).map(([l, x], k) => <span key={l}>{k ? "· " : ""}<b className="font-semibold text-sub">{l}</b> {x}</span>)}</div>
       <ul key={who} className="flex flex-col gap-2">{list.map((b, k) => <BehindRow5 key={b.id ?? k} M={M} b={b} k={k} />)}</ul>
-    </Sec5> : <Empty5 icon={<Eye />} text={d.off ? "‘이야기 뒤에서’가 꺼져 있어요. 장기기억 › 설정 › 목표·전개에서 켜요." : "아직 뒷이야기가 없어요. 이야기가 이어지면 가끔 쌓여요."} />}
+    </Sec5> : <Empty5 icon={<Eye />} text={d.off ? "‘이야기 뒤에서’가 꺼져 있어요. 장기 기억 › 설정 › 이야기 장치 › 목표·전개에서 켜요." : "아직 뒷이야기가 없어요. 이야기가 이어지면 가끔 쌓여요."} />}
   </>;
 }
 
@@ -1681,13 +1682,13 @@ function OpenArea5({ M, d, edit, setEdit, sample }) {
   const canEdit = !!d.add || d.list.some((x) => x.toggle);
   const Meta = ({ x }) => <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-faint">{x.at != null ? <span>{x.at + 1}번째 응답</span> : null}{x.who?.length ? <>{x.at != null ? <span>·</span> : null}<span className="flex -space-x-1">{x.who.slice(0, 5).map((n) => <Who5 key={n} M={M} name={n} size="size-4 text-[9px] ring-1 !ring-[var(--d-surface)]" />)}</span><span>{x.who.join(", ")}</span></> : null}</div>;
   return <>
-    <AreaCover5 icon={CircleHelp} title="열린 항목" badges={[`열림 ${open.length} · 해결 ${closed.length}`]} sample={sample} bard={d.bard} edit={edit} setEdit={canEdit ? setEdit : null} text="AI 응답에서 아직 풀리지 않은 약속·복선·의문을 모아요. 해결되면 자동으로 닫히고, 열린 항목은 다음 응답에 넣는 기억에 함께 들어가요." />
+    <AreaCover5 icon={CircleHelp} title="안 풀린 이야기" badges={[`열림 ${open.length} · 해결 ${closed.length}`]} sample={sample} bard={d.bard} edit={edit} setEdit={canEdit ? setEdit : null} text="아직 풀리지 않은 약속·복선·의문이에요. 다음 응답에 넣는 기억에 함께 들어가고, 이야기에서 해결되면 자동으로 닫혀요. 꼭 처리할 일은 아니에요. 이미 끝난 일이 남아 있으면 ‘해결’을 눌러 주세요." />
     <EditBar5 edit={edit} setEdit={setEdit} />
     {open.length ? <div className="grid items-start gap-4 @3xl:grid-cols-3">{OKIND5.map(([k, l, I, x0], ci) => { const xs = open.filter((x) => (x.kind in { promise: 1, foreshadow: 1 } ? x.kind : "question") === k).reverse();
       return <Sec5 key={k} id={`o-${k}`} i={ci + 1} title={l} icon={I} right={ci === 0 ? <Add5 run={d.add}>항목 추가</Add5> : null}><Sub5>{x0} · {xs.length}개</Sub5>
-        {xs.length ? <ul className="flex flex-col gap-2">{xs.map((x, j) => <Row5 key={x.id ?? j} i={ci * 2 + j}><p className="text-[15px] font-semibold leading-snug">{x.text}</p><Meta x={x} /><Acts5 items={[["해결", Check, x.toggle], ["지우기", Trash2, x.del, true]]} /></Row5>)}</ul>
+        {xs.length ? <ul className="flex flex-col gap-2">{xs.map((x, j) => <Row5 key={x.id ?? j} i={ci * 2 + j}><p className="text-[15px] font-semibold leading-snug">{x.text}</p><Meta x={x} />{x.toggle ? <div className="mt-2.5 flex flex-wrap gap-1.5"><Pill5b onClick={x.toggle}><Check />해결</Pill5b>{edit && x.del ? <Pill5b danger onClick={x.del}><Trash2 />지우기</Pill5b> : null}</div> : null}</Row5>)}</ul>
           : <p className="rounded-2xl border border-dashed border-line px-3 py-4 text-center text-sm text-faint">열린 {l}이 없어요.</p>}
-      </Sec5>; })}</div> : <Empty5 icon={<CircleHelp />} text="열린 항목이 없어요.">{d.add ? <Pill5b onClick={d.add}><Plus />항목 추가</Pill5b> : null}</Empty5>}
+      </Sec5>; })}</div> : <Empty5 icon={<CircleHelp />} text="안 풀린 이야기가 없어요.">{d.add ? <Pill5b onClick={d.add}><Plus />항목 추가</Pill5b> : null}</Empty5>}
     {closed.length ? <Card className="overflow-hidden rounded-[24px] p-0">
       <button type="button" aria-expanded={done} onClick={() => { setDone(!done); d.setDoneOpen?.(!done); }} className="dk-press flex min-h-14 w-full items-center gap-3 px-4 text-left @xl:px-5">
         <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-raised text-sub ring-1 ring-inset ring-line [&_svg]:size-4"><Check /></span>
@@ -1942,7 +1943,7 @@ export function MemWiki({ model: W }) {
   const setEdit = (v) => { setEdit0(v); W.setEdit?.(v); };
   const M = { people: W.people ?? [] };
   const n = W.counts ?? {};
-  const AREAS = [["people", "인물", n.people ?? 0, Users], ["world", "세계", n.world ?? 0, Globe], ["scene", "상황", n.scene ?? 0, Compass], ["timeline", "시간선", n.timeline ?? 0, Clock], ["behind", "뒤에서", n.behind ?? 0, Eye], ["open", "열린 항목", n.open ?? 0, CircleHelp]];
+  const AREAS = [["people", "인물", n.people ?? 0, Users], ["world", "세계", n.world ?? 0, Globe], ["scene", "상황", n.scene ?? 0, Compass], ["timeline", "시간선", n.timeline ?? 0, Clock], ["behind", "뒤에서", n.behind ?? 0, Eye], ["open", "안 풀린 이야기", n.open ?? 0, CircleHelp]];
   return (
     <Frame>
       <Back back={W.back} />

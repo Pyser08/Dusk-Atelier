@@ -55,7 +55,7 @@ export function statusCard(env, card, doc) {
       return [h("b", { style: { color: COL[lv] } }, x.effect), h("span", null, STATUS_LV[lv]), h("small", { class: "rb-muted" }, `${age + 1}일째 · ${left == null ? "나을 때까지" : left ? `${left}일 더` : "곧 나음"}`),
         h("i", { class: "fade", style: { width: left == null ? "100%" : `${Math.round((left / (x.days || 1)) * 100)}%`, background: COL[lv] } })]; } });
   return card("🤒 상태이상", [
-    off ? note("장기 기억 → 설정 → 기억 옵션의 ‘상태이상’이 꺼져 있어서 새로 기록하지 않고 장면에도 넣지 않아요.") : note("취함·부상·감기·최음제·수면 부족처럼 인물에게 생긴 상태예요. 기록기가 응답에서 찾아 넣고, 정한 날이 지나거나 나으면 사라져요. 남아 있는 동안 행동에 반영돼요."),
+    off ? note("장기 기억 › 설정 › 이야기 장치 › 몸·차림의 ‘상태이상’이 꺼져 있어서 새로 기록하지 않고 장면에도 넣지 않아요.") : note("취함·부상·감기·최음제·수면 부족처럼 인물에게 생긴 상태예요. 기록기가 응답에서 찾아 넣고, 정한 날이 지나거나 나으면 사라져요. 남아 있는 동안 행동에 반영돼요."),
     rows.length ? h("ul", { class: "rb-marks" }, rows) : note("지금은 아무 상태이상도 없어요."),
     foot,
   ], null, "rb-life");

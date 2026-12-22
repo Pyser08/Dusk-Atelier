@@ -5,7 +5,7 @@ import { settingsActions } from '../../settings/actions.js';
 import { mountKit } from "../../../../ui-kit/index.js";
 import { kitLook } from "../../../ui/theme.js";
 import { Home } from "./Home.jsx";
-import { homeData, setMemoryEverywhere, openWiki, openMemHome, hhmm, CACHE_HINT } from "../../../ui/homedata.js";
+import { homeData, setMemoryEverywhere, openWiki, openMem, openAnalyze, hhmm, CACHE_HINT } from "../../../ui/homedata.js";
 import { openBugReport } from "../../../ui/screens/bugreport.js";
 import { openTour } from "../../../ui/tour.js";
 import { CHANGELOG, openChangelog } from "../../../ui/whatsnew.js";
@@ -29,7 +29,7 @@ export function renderHome2(ctx) {
   host.style.cssText = "display:block;flex:1 1 auto;min-height:0;height:100%;overflow:hidden;position:relative;border-radius:14px";   // 12-20: 스크롤은 새 홈 안에서(꺼내는 판·손잡이가 플러그인 창 안에 머물게)
   ctx.main.replaceChildren(host);
   const act = {
-    data: () => homeData(ctx), setAll: (s, v) => setMemoryEverywhere(ctx, s, v), openWiki: (d, n) => openWiki(ctx, d, n), openMemHome: () => openMemHome(ctx),
+    data: () => homeData(ctx), setAll: (s, v) => setMemoryEverywhere(ctx, s, v), openWiki: (d, n) => openWiki(ctx, d, n), openMem: (j) => openMem(ctx, j), openAnalyze: () => openAnalyze(ctx),
     hhmm, hint: CACHE_HINT, bug: () => openBugReport(ctx), tour: () => openTour(ctx), changelog: () => openChangelog(ctx, CHANGELOG.slice(0, 4), "변경 기록"),
     manageLive: TABS.some((t) => t.section === "manage" && !t.mobileOnly && !tabHidden(t, ctx.prefs.ui)),
     provider: !!(ctx.provider && ctx.prefs.ui?.experimental),
