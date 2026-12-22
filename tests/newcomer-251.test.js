@@ -1,6 +1,7 @@
 // 12-22 처음 쓰는 사람: 안 받은 기능도 메뉴에 보이고, 누르면 받아서 열린다
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { TABS, setAddonCheck, tabHidden, tabMissing } from "../src/ui/tabs.js";
 import { openTab } from "../src/ui/opentab.js";
 
@@ -31,4 +32,9 @@ test("켜져 있는데 아직 시작 전이면 다시 받지 않고 기다렸다
 test("끝내 시작하지 않으면 열지 않고 새로고침을 안내한다", async () => {
   const { ctx, log } = setup({ memory: { on: true } });
   assert.equal(await openTab(ctx, "memory", null, { wait: 20, step: 5 }), false); assert.match(log.at(-1)[1], /새로고침/);
+});
+test("홈 바로가기: 3D 카드가 기본이고, 위의 버튼으로 바꾼 2D 모습은 저장된다", () => {
+  const src = fs.readFileSync(new URL("../src/ui2/screens/home2/Home.jsx", import.meta.url), "utf8");
+  assert.match(src, /useState\(\(\) => !!ctx\.prefs\?\.ui\?\.homeFlat\)/); assert.match(src, /saveUi\?\.\(\{ homeFlat: v \}\)/);
+  assert.ok(src.indexOf('id="rb-home-flat"') > 0 && src.indexOf('id="rb-home-flat"') < src.indexOf("<CoverFlow className"));
 });

@@ -51,7 +51,30 @@ function FirstSteps({ get }) {
 }
 const Head = ({ children, right }) => <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-base font-bold">{children}</h2>{right}</div>;
 
+// 바로가기: 3D 카드(기본)와 2D 카드(12-22 느린 폰용)를 위의 버튼으로 바꾼다. 2D는 기울기·옆으로 밀기·그림자 없이 한 번에 다 보인다.
+//   고른 모습은 prefs.ui.homeFlat에 남는다. 카드 id는 둘이 같다(둘러보기·시험이 찾는다).
+function Shortcuts({ items, flat, onFlat, lite }) {
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex justify-end">
+        <Button size="sm" variant="ghost" id="rb-home-flat" title={flat ? "입체 카드로 바꿔요" : "움직임 없는 가벼운 카드로 바꿔요. 폰이 느릴 때 좋아요"} onClick={() => onFlat(!flat)}>{flat ? <><Layers />3D로 보기</> : <><LayoutGrid />2D로 보기</>}</Button>
+      </div>
+      {flat ? (
+        <div role="group" aria-label="바로가기" className="@container flex flex-1 flex-col pt-2"><div className="grid flex-1 auto-rows-fr grid-cols-2 gap-2 @xl:grid-cols-3">
+          {items.map((it, i) => (
+            <button key={it.id} type="button" id={it.id} onClick={it.onClick} className={cn("flex min-w-0 items-center gap-3 rounded-xl border border-line bg-surface p-3 text-left outline-none hover:border-faint/40 focus-visible:ring-2 focus-visible:ring-accent", i === items.length - 1 && items.length % 2 && "col-span-2")}>
+              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-raised text-accent ring-1 ring-inset ring-line [&_svg]:size-5">{it.icon}</span>
+              <span className="min-w-0 [word-break:keep-all]"><b className="block text-sm font-bold">{it.title}</b><span className="line-clamp-2 text-xs text-sub">{it.desc}</span></span>
+            </button>))}
+        </div></div>
+      ) : <div className="grid flex-1 place-items-center"><CoverFlow className="w-full" items={items} start={1} lite={lite} /></div>}
+    </div>
+  );
+}
+
 export function Home({ ctx, act }) {
+  const [flat, setFlat] = useState(() => !!ctx.prefs?.ui?.homeFlat);   // 바로가기 2D로 보기
+  const setFlatSave = (v) => { setFlat(v); ctx.prefs?.saveUi?.({ homeFlat: v })?.catch?.((e) => ctx.toast?.(`카드 모양을 저장하지 못했어요: ${e?.message ?? e}`, { error: true })); };
   const [d, setD] = useState(null), [allOn, setAllOn] = useState(null);
   const load = () => act.data().then((x) => { setD(x); setAllOn(x.globalOn); });
   useEffect(() => { load(); }, []);
@@ -142,13 +165,13 @@ export function Home({ ctx, act }) {
       {editing ? <p role="status" className="mt-4 flex items-center gap-2 rounded-xl border border-accent/30 bg-accent-soft px-4 py-3 text-sm animate-[dk-pop-in_260ms_var(--ease-pop)]">
         <LayoutGrid className="size-4 shrink-0 text-accent" /><span>위젯 위 손잡이를 끌어 자리를 옮겨요. 마우스로는 위젯 아무 데나 끌어도 돼요. 놓으면 바로 저장돼요.</span></p> : null}
       <div className="mt-6"><WidgetGrid grid={act.grid} editing={editing} widgets={[
-        { id: "sc", name: "바로가기", node: <div className="grid h-full place-items-center"><CoverFlow className="w-full" items={[
+        { id: "sc", name: "바로가기", node: <Shortcuts flat={flat} onFlat={setFlatSave} lite={lite} items={[
           { id: "rb-home-import", icon: <Upload />, title: "가져오기", desc: "봇·모듈·파일 가져오기", onClick: () => ctx.legacy.open() },
           { id: "rb-home-memory", icon: <Brain />, title: "기억", desc: "장기 기억·기억 카드·코코아", onClick: () => act.openSection("memory") },
           ...(act.manageLive ? [{ id: "rb-home-manage", icon: <Layers />, title: "관리", desc: "캐릭터·모듈·플러그인", onClick: () => act.openSection("manage") }] : []),
           { id: "rb-home-work", icon: <Wrench />, title: "작업실", desc: "프로바이더·AI 봇 제작·도구", onClick: () => act.openSection("work") },
           { id: "rb-home-bug", icon: <Bug />, title: "버그 신고 · 기능 건의", desc: "문제나 바라는 기능을 바로 알려 주세요 · 보낼 내용은 먼저 보여 드려요", onClick: () => act.bug() },
-        ]} start={1} lite={lite} /></div> },
+        ]} /> },
         ...(d?.nums ? [{ id: "nums", name: "이 채팅 숫자", node: !(d.nums.n1 || d.nums.n2 || d.nums.n3 || d.nums.n4) ? <FirstSteps get={!!act.getMemory} /> : (
           <section aria-label="이 채팅 숫자" className="@container dk-spot dk-depth h-full overflow-hidden rounded-xl border border-line bg-line">
             <div className="grid h-full grid-cols-2 gap-px @xl:grid-cols-4 [&>*]:bg-surface">
