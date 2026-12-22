@@ -78,8 +78,8 @@
       "id": "aibuild",
       "name": "AI로 봇·페르소나 만들기",
       "category": "make",
-      "version": "0.1.18",
-      "minCore": "2.5.0",
+      "version": "0.1.19",
+      "minCore": "2.5.7",
       "hooks": true,
       "desc": "말로 요청해 봇·모듈을 만들고 고치는 AI 창·AI로 제작 탭, AI로 페르소나 만들기를 써요.",
       "notes": [
@@ -105,8 +105,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/aibuild.js",
-      "sha256": "b2fbb8cb5583c08d0f8bc058a42bc2e8d6f799a32f8c6a9f7997ebfb0087369c",
-      "size": 230788
+      "sha256": "de26ba8e82a25514cf029d8f1e12df25944aec8b37da30a1f4a13015d6199213",
+      "size": 230841
     },
     {
       "id": "memory",

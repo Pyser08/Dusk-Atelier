@@ -142,6 +142,7 @@ async function runAIInner(api, messages, pick, signal) {
   const opts = { messages, mode: mode0 && mode0 !== "static" ? mode0 : "submodel", allowPlugins: true };
   if (pick?.mode === "static" && pick.staticModel) opts.staticModel = pick.staticModel;
 
+  if (signal) opts.abortSignal = signal;   // 2.5.7 중지하면 이미 나간 요청도 끊는다(aistop의 래퍼가 리스에 넘긴다)
   const tryMode = async (opts) => {
   let last = null;
   for (let attempt = 1; attempt <= 3; attempt++) {

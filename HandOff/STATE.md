@@ -6,7 +6,7 @@
   - 호출 한도 AUX_MAX 3→2(기록 1 + 정리 노트 또는 밀린 일 1, 성인 자리 없앰). 위키 기록이 실패하면 러너가 같은 응답을 따로 4번까지 부르던 것 → `once`(1번, 자리 있을 때만, 실패는 세지 않고 "later"). 가짜 모델 시험: 실패 턴 4번 → 2번 이하. 인물 위키를 끈 채팅은 예전대로 인물마다 물어서 2번을 넘을 수 있음(안 바꿈).
   - 끝난 분석이 다시 돌던 것: 러너가 커서만 봄 → doneHashes도 봄, fillGaps keepAhead, `plainOf`(삽화 표식 뺀 글)로도 대조, ‘마지막 응답만 분석’이 위키까지 같이(호출 1번).
   - **미해결 기록 재시도가 늘 죽던 버그**: auto-wiki가 records에 적던 turnTry·autoTry·refused를 wiki-schema가 거부('record 손상') → 모델 호출 전 실패. 저장 형식은 안 넓히고 횟수는 메모리(autoretry TRIES), 거절·중지는 errorCode "refused"·"stopped". prepareLatest(…, rp)가 글로 응답을 찾아 재시도 결과를 제 응답에 넣음.
-  - 생성 중지: stopAll → `__duskStopAt` + auxSlots.halt()(다음 턴까지 뒷일 안 시작). 리스에 이미 나간 요청은 플러그인이 끊을 수 없음(결과만 버림). 시험 tests/memoryredo.test.js, 공용 틀 tests/turn-harness.mjs.
+  - 생성 중지: stopAll → `__duskStopAt` + auxSlots.halt()(다음 턴까지 뒷일 안 시작). 이미 나간 요청: 본가 리스가 12-20 #1677부터 runLLMModel `abortSignal`을 받음 → aistop 래퍼가 신호를 넘김(옛 틀이 DataCloneError를 던지면 신호 없이 다시). 포켓리스·리스바드는 12-22 최신도 안 받음(그쪽이 받아들이면 저절로 됨). 스트림 답은 다 읽을 때까지 세고 중지하면 끊음. 시험 tests/memoryredo.test.js, 공용 틀 tests/turn-harness.mjs.
   - 버튼: MemHome 첫 화면에 `rb-mem-analyze-all`을 늘 표시. 빈 위키의 죽은 settingsOpen 버튼 3개 → m.jump="tools".
 - **유미 1.22.3 호환(12-22 "아직 못잡는다", v2.5.6·장기기억 1.6.5·캐싱 0.2.22, 12-22 배포)**: 진짜 유미를 원본 리스 화면에 띄워 재현. 훅만으로(요청 기록 막고) 3형식×스트리밍 켬/끔은 원래도 읽혔고, 못 읽는 경우가 넷이었음.
   - ① 유미가 10초 넘게 늦게 뜨면 등록 포기 → startPmHook이 뒤에서 4분쯤 더, 그 뒤엔 요청을 보낼 때마다 `__duskPmHook.again()`(20초에 한 번). ② 유미 1.22.0 머리말엔 dusk_atelier가 없어 리스가 메시지를 버림 → why "old". ③ 유미 훅은 기본 꺼짐(우리가 켤 수 없음) → 까닭마다 평생 한 번 알림(`dusk.ui.pmHint.*`). ④ 대화 말의 memo가 지워지면 본 답변도 kind "auxiliary", mode "v3"로 옴 → 답이 끝난 때에 맞는 것이 하나뿐일 때만 사용(pickUsage doneAt).

@@ -240,7 +240,7 @@
 - `affprompts.js` (54줄) 호감도 HUD가 보조모델에 보내는 기본 프롬프트. 문구만 고치면 되도록 한곳에 모았다. (로직은 af… — JUDGE_SYSTEM, JUDGE_USER, DESIGN_SYSTEM, DESIGN_USER, DESIGN_RETRY
 - `affwords.js` (5줄) 감정 낱말 (장기기억 affinityderive.js의 WARM·COLD와 같은 목록 — tests/… — WARM_WORDS, COLD_WORDS
 - `airesponse.js` (30줄) — extractRunAIText
-- `aistop.js` (101줄) AI 생성 중지 (2.1.0): 플러그인·애드온의 모든 AI 호출을 한곳에서 센다. 하나라도 돌고 있… — describeAi, activeTasks, aiTask, onAiChange, trackAi
+- `aistop.js` (131줄) AI 생성 중지 (2.1.0): 플러그인·애드온의 모든 AI 호출을 한곳에서 센다. 하나라도 돌고 있… — describeAi, activeTasks, aiTask, onAiChange, trackAi
 - `altnames.js` (40줄) 2.4.0 숨은 영어 이름: 위키 이름이 한글(시로코)이고 에셋·로어북이 영어(Shiroko)일 때 … — hiddenNames, loreAndLabels
 - `appendledger.js` (413줄) 이어붙이기 기록 (12-01, Gemini 4 전용, 유저 지시): Gemini 4 자동 캐시는 '직… — LEDGER_HEAD, LEDGER_SHORT, isGen4, addKinds, createLedger
 - `arc.js` (160줄) 사건이 사람을 바꾸는 엔진(순수, 호출 추가 없음 — 기록기 1단계 줄로 받는다). 저장: folde… — ARC_KINDS, SET_MAX, REGROUP_AT, REACT_LABEL, STAGE_LABEL
@@ -447,7 +447,7 @@
 - `romancestyle.js` (161줄) 12-04 실제 같은 로맨스 지침표(순수) — 설계 HandOff/ROMANCE-CONTRA.md 2… — FAST_RULE, CONTRA_RULE, ADULT_RULE, STAGE10, stage10
 - `routine.js` (57줄) 인물의 하루(순수, 호출 추가 없음): 유저가 오기 전에도 인물은 자기 일을 하고 있다. — PARTS, ROUTINE_KINDS, ROUTINE_STAGE1, isRepeated, routineFrom
 - `rpack.js` (13줄) — rpackDecode
-- `runai.js` (185줄) 12-18 신고 #264: 자동 기록·압축·위키·놓친 턴 채우기가 응답 직후 한꺼번에 보조 모델을 불… — PACE_MAX, createPacer, SLOT_FALLBACK, AUTH_ERR, drainStream
+- `runai.js` (186줄) 12-18 신고 #264: 자동 기록·압축·위키·놓친 턴 채우기가 응답 직후 한꺼번에 보조 모델을 불… — PACE_MAX, createPacer, SLOT_FALLBACK, AUTH_ERR, drainStream
 - `runeask.js` (148줄) 장기기억 0.3.75 '기억 묻기'(순수): 마스코트 루네가 이 채팅의 기억을 찾아 대답한다. 그냥 … — RUNE_LORE, RUNE_MOODS, splitMood, runeLore, searchMemory
 - `runecache.js` (68줄) 12-07 ⚡ 상자 '루네에게 물어보기'(순수): 이번 응답 캐시가 왜 그런지 보조 모델(루네)이 정… — cacheFacts, reportBody, runeCacheMessages, parseRuneCache, AUTO_REPORT_GAP
 - `runedoctor.js` (194줄) 12-10 루네 점검(사용자 요청, 순수): 플러그인이 볼 수 있는 리스·Dusk 상태를 넓게 모아 … — redact, fingerprint, DUSK_SETTINGS, RISU_SETTINGS, buildSnapshot
