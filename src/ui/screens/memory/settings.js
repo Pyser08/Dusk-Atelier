@@ -19,7 +19,7 @@ const Q = new WeakMap();   // store → 모아 둔 스위치 저장
 export function builders(ctx, idx, redraw, kind = "all") {
   const M = ctx.memory, S = idx.settings;
   const save = (fn) => M.store.updateIndex((i) => { const before = structuredClone(i.settings); fn(i.settings, i); i.settings.edited = noteEdits(before, i.settings, i.settings.edited, DUSK_FOLLOW); i.settingsHistory = pushHist(i.settingsHistory, "dusk", before, i.settings); }).then(() => redraw()).catch(fail(ctx));
-  const num = (label, get, set, { min = 0, max = 99999, step = 1, def } = {}) => h("label", { class: "rb-mem-field" }, h("span", null, label, defHint(def)), h("input", { class: "rb-input", type: "number", min, max, step, value: get(), onChange: (e) => { const v = Math.min(max, Math.max(min, Number(e.target.value) || 0)), el = e.target, was = el.dataset.was ?? String(get()); el.value = String(v); el.dataset.was = String(v); saveQuiet((s) => set(s, v), el, v, () => { el.value = was; el.dataset.was = was; }); } }));   // 신고 #11: 숫자도 누른 칸만(화면 전체를 다시 그리지 않음)
+  const num = (label, get, set, { min = 0, max = 99999, step = 1, def } = {}) => h("label", { class: "rb-mem-field" }, h("span", null, label, defHint(def)), h("input", { class: "rb-input", type: "number", min, max: Number.isFinite(max) ? max : null, step, value: get(), onChange: (e) => { const v = Math.min(max, Math.max(min, Number(e.target.value) || 0)), el = e.target, was = el.dataset.was ?? String(get()); el.value = String(v); el.dataset.was = String(v); saveQuiet((s) => set(s, v), el, v, () => { el.value = was; el.dataset.was = was; }); } }));   // 신고 #11: 숫자도 누른 칸만(화면 전체를 다시 그리지 않음)
   // 2.2.22: 스위치는 누른 줄만 바꾸고 화면 전체를 다시 그리지 않는다(누를 때마다 설정 카드가 ‘불러오는 중’으로 깜빡였다). 실패하면 되돌리고 알린다
   // 2.2.23: 연달아 누른 스위치는 0.25초 동안 모아 index를 한 번만 읽고 쓴다(누른 순서대로 반영). 실패하면 모은 스위치를 모두 되돌린다
   const saveQuiet = (fn, el, v, undo = null) => {
@@ -86,7 +86,7 @@ export async function renderGlobalSettings(ctx, host, { redraw, panel = false, b
       h("label", { class: "rb-mem-field" }, h("span", null, "자동 기록 시점"), h("select", { class: "rb-input", "aria-label": "자동 기록 시점", onChange: (e) => save((s) => { s.confirm = e.target.value; s.potStore = { ...(s.potStore ?? {}), confirm: e.target.value }; }) }, [["next", "다음 입력을 보낼 때 (권장)"], ["now", "응답을 받은 직후"]].map(([v, l]) => h("option", { value: v, selected: (S.confirm === "now" ? "now" : "next") === v }, l)))),
       h("p", { class: "rb-muted" }, "‘다음 입력을 보낼 때’는 내가 다음 말을 보내는 순간 직전 응답을 확정해서 기록해요. 리롤하거나 고치는 중인 응답은 기록하지 않아서 되돌릴 일이 거의 없어요. 대신 마지막 응답은 다음 말을 보낼 때까지 기록되지 않아요."),
       num("기록 시작 턴(1=첫 응답부터)", () => S.startTurn ?? 1, (s, v) => { s.startTurn = Math.max(1, v); }, { min: 1, max: 50, def: 1 }), num("N턴마다 분석", () => S.everyN, (s, v) => { s.everyN = Math.max(1, v); }, { min: 1, max: 20, def: 1 }),
-      num("짧은 응답 기준(글자)", () => S.minChars, (s, v) => { s.minChars = v; }, { max: 2000, def: 120 }), num("인물당 기록 상한", () => S.personCap, (s, v) => { s.personCap = Math.max(20, v); }, { min: 20, max: 2000, def: 300 }),
+      num("짧은 응답 기준(글자)", () => S.minChars, (s, v) => { s.minChars = v; }, { max: 2000, def: 120 }), num("인물당 기록 상한", () => S.personCap, (s, v) => { s.personCap = Math.max(20, v); }, { min: 20, max: Infinity, def: 300 }),
       sw("OOC 상담은 기록하지 않기", S.skipOoc !== false, (s, v) => { s.skipOoc = v; }),
       h("p", { class: "rb-muted" }, "켜 두면(기본) (OOC: …)·[OOC: …]·((…)) 같은 OOC 내용은 기억과 위키에서 빼요. RP와 섞여 있으면 실제 이야기만 기록돼요."),
       sw("로어북에 있는 인물만 새로 기록", S.loreOnly !== false, (s, v) => { s.loreOnly = v; }),
@@ -106,7 +106,7 @@ export async function renderGlobalSettings(ctx, host, { redraw, panel = false, b
     caps.analyze ? section("HypaPlus에서 가져오기", h("p", { class: "rb-muted" }, "HypaPlus에 쌓은 기억을 장면·인물 기록으로 옮겨요. HypaPlus와는 동시에 쓸 수 없어요."), btn("HypaPlus 가져오기", { onClick: () => openHypaModal(ctx, {}) })) : null,
     caps.inject || caps.analyze ? section("기억 넣기",   // 켜기·확장 넣기 스위치는 고급 '대화에 넣기'에만 둔다
       h("p", { class: "rb-muted" }, "목표·상한 토큰은 장기 기억 → 설정 칸의 ‘기억 옵션’에 있어요."),
-      num("기억 넣기 시작 턴", () => S.inject.fromTurn, (s, v) => { s.inject.fromTurn = Math.max(1, v); }, { min: 1, max: 50, def: 1 }), num("이야기 요약 토큰", () => S.inject.eventTokens, (s, v) => { s.inject.eventTokens = v; }, { min: 0, max: 4000, def: 2000 }),
+      num("기억 넣기 시작 턴", () => S.inject.fromTurn, (s, v) => { s.inject.fromTurn = Math.max(1, v); }, { min: 1, max: 50, def: 1 }), num("이야기 요약 토큰", () => S.inject.eventTokens, (s, v) => { s.inject.eventTokens = v; }, { min: 0, max: Infinity, def: 2000 }),
       num("최근 메시지 겹침 제외(개)", () => S.inject.recentSkip, (s, v) => { s.inject.recentSkip = v; }, { max: 40, def: 8 }),
       h("label", { class: "rb-mem-field" }, h("span", null, "응답 언어"), h("select", { class: "rb-input", "aria-label": "응답 언어", onChange: (e) => save((s) => { s.inject.lang = e.target.value; }) }, [["ko", "한국어 (기본)"], ["en", "English — 기억은 한국어로 쌓고 응답은 영어로"]].map(([v, l]) => h("option", { value: v, selected: (S.inject.lang ?? "ko") === v }, l)))),
       h("label", { class: "rb-mem-field" }, h("span", null, "삽입 위치"), h("select", { class: "rb-input", onChange: (e) => save((s) => { s.inject.position = e.target.value; }) }, [["end", "맨 뒤 (권장)"], ["beforeLastUser", "마지막 사용자 메시지 앞"], ["afterSystem", "시스템 프롬프트 뒤"]].map(([v, l]) => h("option", { value: v, selected: S.inject.position === v }, l)))),

@@ -26,8 +26,8 @@ const LOVE = "dev.contra", WHEN = (id) => id === "send.cache" ? () => send() ===
 const num = (v) => v >= 1e8 && v % 1e6 === 0 ? `${+(v / 1e8).toFixed(2)}억` : v >= 10000 && v % 1000 === 0 ? `${+(v / 10000).toFixed(1)}만` : Number(v).toLocaleString("ko");
 /* 적은 글자를 숫자로: 12만, 1.5만, 3천, 120,000 모두 */
 const toNum = (t) => { t = String(t).replace(/[,\s]/g, ""); const U = { "억": 1e8, "만": 1e4, "천": 1e3, "백": 100, k: 1e3, K: 1e3, m: 1e6, M: 1e6 }; let n = 0, hit = false; for (const m of t.matchAll(/(\d+(?:\.\d+)?|\.\d+)?([억만천백kKmM])?/g)) { if (!m[0]) continue; hit ||= !!m[1]; n += (m[1] ? +m[1] : 1) * (U[m[2]] ?? 1); } return hit ? Math.round(n) : NaN; };
-/* 토큰은 위쪽 한계가 없다. 나머지는 정해 둔 범위 안에서 */
-const lim = (r, v) => Math.max(r.min ?? 0, r.u === "토큰" ? v : Math.min(r.max ?? Infinity, v));
+/* 토큰과 기록 개수(free)는 위쪽 한계가 없다. 나머지는 정해 둔 범위 안에서 */
+const lim = (r, v) => Math.max(r.min ?? 0, r.free || r.u === "토큰" ? v : Math.min(r.max ?? Infinity, v));
 const plain = (s) => s.replace(/ \((?:기본|권장|추천)[^)]*\)|\(기본\)/g, "").trim();
 const own = (r) => r.t === "model" && /^static(:|$)/.test(String(cfg[r.id])), okey = (r) => own(r) ? "static" : String(cfg[r.id]);
 const val = (r) => ((s) => s.replace(/ \([^)]*\)$/, "") || s)((opts(r).find((o) => o[0] === okey(r)) ?? opts(r)[0] ?? ["", ""])[1]);

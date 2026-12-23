@@ -11,7 +11,7 @@ import { installTooltips } from './tooltip.js';
 import { maybeShowWhatsNew, maybeShowAddonNotes, openChangelog, CHANGELOG } from './whatsnew.js';
 import { btn, iconBtn, moreNav, openMenu, toast, emptyState, confirmDialog } from './kit.js';
 import { CSS2, FONT_LINK } from './styles.js';
-import { effectiveTheme, normalizeTheme, resolveMode, themeVars } from './theme.js';
+import { effectiveTheme, normalizeTheme, resolveMode, simpleTheme, themeVars } from './theme.js';
 import { GLASS_BACKS } from './themekit.js';
 import { glassThemeInput, glassExtraVars } from './glassthemes.js';
 import { createPrefs } from './prefs.js';
@@ -47,7 +47,7 @@ import { BASE_IDS, SEARCH, SECTION_IDS, SECTION_NAMES, TABS, subLabel, tabHidden
 import { openTab } from './opentab.js';
 import { createMoonNav } from './moon/nav.js';
 import { createMoonHost } from './moonui/host.js';
-import { isMoon, moonRb } from './moon/look.js';
+import { isMoon, moonPoint, moonRb } from './moon/look.js';
 import { toneFrom } from '../data/boxtone.js';
 import { pushRecent } from './screens/workhome.js';
 
@@ -439,7 +439,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     const moonOn = isMoon(theme);
     if (moonOn) Object.assign(vars, moonRb(theme, state.mode));
     for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
-    win.classList.toggle("rb-moon", moonOn); dk.set(moonOn, tabbar); dk.look(); toneFrom(prefs.ui);   // 채팅에 붙는 상자도 같은 색으로
+    win.classList.toggle("rb-moon", moonOn); dk.set(moonOn, tabbar); dk.look(); toneFrom(prefs.ui); if (prefs.ui) ctx.fab?.setStyle?.(moonOn ? "moon" : "bar").then(() => ctx.fab.repaint()).catch(() => {});   // 채팅에 붙는 상자도 같은 색으로
     // 창 투명도: 창 바탕(--rb-win)만 비치게. 글래스 화면의 바탕(--rb-gbg)도 이 값을 따른다
     { const a = th0.winAlpha ?? 0; if (a > 0 && vars["--rb-win"]) root.style.setProperty("--rb-win", `color-mix(in srgb, ${vars["--rb-win"]} ${100 - a}%, transparent)`); if (a > 0 && vars["--rb-backdrop"]) root.style.setProperty("--rb-backdrop", `color-mix(in srgb, ${vars["--rb-backdrop"]} ${100 - a}%, transparent)`); win.classList.toggle("rb-see", a > 0); }
     for (const [k, v] of Object.entries(glassExtraVars(glassOn ? th0 : { gtheme: "mine" }, scheme))) { if (v) root.style.setProperty(k, v); else root.style.removeProperty(k); }
@@ -735,6 +735,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
       if (!temps && !mainOpen) { root.hidden = true; win.style.visibility = ""; under(false); try { await api.hideContainer(); } catch { /* 이미 닫힘 */ } }
     }
   }
+  let lookT = null;
   const ctx = {
     api,
     reportBell: bell,
@@ -775,6 +776,14 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     setUiMode,
     setLayout,
     openOnboarding: (opts) => openOnboarding(ctx, opts),
+    // 12-24 새 화면의 꾸미기: 고른 포인트 색·밝기를 저장한다(바꾼 것만. '리스 따라가기'였던 밝기는 직접 고를 때만 굳는다)
+    setLookFrom(c, dark) {
+      const t0 = prefs.ui?.theme ?? {}, t = { ...t0 };
+      if (c && c.toLowerCase() !== moonPoint(t0).toLowerCase()) Object.assign(t, { point: c.toLowerCase(), pointSet: true });
+      if (dark !== (state.mode !== "light")) t.mode = dark ? "dark" : "light";
+      prefs.noteUi({ theme: simpleTheme(t) }); applyTheme();
+      clearTimeout(lookT); lookT = setTimeout(() => prefs.saveUi({ theme: prefs.ui.theme }).catch((e) => ctx.toast(`꾸미기를 저장하지 못했어요: ${e?.message ?? e}`, { error: true })), 300);
+    },
     setNavCount(tab, n) {
       for (const links of [navLinks, topLinks]) {
         const s = links.get(tab)?.querySelector("small");

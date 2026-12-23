@@ -7,7 +7,7 @@ import { settingsActions } from "../../ui2/settings/actions.js";
 import { noteEdits, DUSK_FOLLOW } from "../../engine/defaultfollow.js";
 import { pushHist } from "../../engine/settingsutil.js";
 import { loadDiceLevel, DICE_LEVEL_KEY } from "../../data/fairplay.js";
-import { loadFabLook, saveFabLook } from "../../data/floatbtn.js";
+import { loadFabLook, saveFabLook, FAB_LOOK_MOON } from "../../data/floatbtn.js";
 import { setDice, setFabShown, quickValues } from "../quickdata.js";
 
 // 묶음과 작은 제목의 이름(견본 그대로). 저장과는 상관없다
@@ -23,7 +23,7 @@ export function createSetRows(ctx, { toast }) {
   let S = null, presets = [], onValues = () => {};
   const byId = new Map();
   const rowOf = (d) => {
-    const r = { id: d.id, g: d.group, s: sub(d.sub), more: d.tier === "more", t: T[d.type] ?? d.type, n: d.title, d: d.desc ?? "", help: d.help, u: d.unit, min: d.min, max: d.max, step: d.step, def: d.def };
+    const r = { id: d.id, g: d.group, s: sub(d.sub), more: d.tier === "more", t: T[d.type] ?? d.type, n: d.title, d: d.desc ?? "", help: d.help, u: d.unit, min: d.min, max: d.max, step: d.step, def: d.def, free: d.free };
     if (d.type === "action") r.v = d.label;
     if (d.options) r.o = typeof d.options === "string" ? d.options : typeof d.options === "function" ? optsOf(d.options()) : optsOf(d.options);
     if (d.id === "chat.fab") Object.assign(r, { t: "switch", n: "떠 있는 버튼", d: "채팅 위 동그란 버튼" });
@@ -42,12 +42,12 @@ export function createSetRows(ctx, { toast }) {
     if (hasMem) { try { S = (await M.store.getIndex()).settings; } catch { /* 아직 준비 전 */ } }
     if (S) for (const d of DEFS) if ((!want || want.has(d.id)) && d.type !== "action") out[d.id] = readDef(d, S);
     await Promise.all(CX.filter((d) => !want || want.has(d.id)).map(async (d) => {
-      try { const v = await d.load(); byId.get(d.id).last = v; out[d.id] = d.id === "chat.fab" ? !!v : d.type === "open" ? undefined : v ?? ""; if (d.value) { const t = d.value(v); if (t) byId.get(d.id).r.v = t; else delete byId.get(d.id).r.v; } if (typeof d.options === "function") byId.get(d.id).r.o = optsOf(d.options()); } catch { byId.get(d.id).bad = true; }
+      try { const v = await d.load(); byId.get(d.id).last = v; out[d.id] = d.id === "chat.fab" ? (ctx.fab?.choice ? (await ctx.fab.choice()).shown : !!v) : d.type === "open" ? undefined : v ?? ""; if (d.value) { const t = d.value(v); if (t) byId.get(d.id).r.v = t; else delete byId.get(d.id).r.v; } if (typeof d.options === "function") byId.get(d.id).r.o = optsOf(d.options()); } catch { byId.get(d.id).bad = true; }
     }));
     // 이야기 전개의 두 칸은 막대로 고른다: 유저 편향 없애기(꺼짐~강하게), 답변 길이(최소·최대)
     if (!want || want.has("story.dice")) { const q = await quickValues(ctx).catch(() => ({})), lv = await loadDiceLevel(ctx.api).catch(() => "normal"); out["story.dice"] = q.dice ? lv : "off"; fair = !!q.fair; }
     if (ctx.outLen && (!want || want.has("story.outLen"))) { const c = ctx.outLen.get(); out["story.outMin"] = c.on ? c.min || 0 : 0; out["story.outMax"] = c.on ? c.max || 0 : 0; out["story.outLen"] = `${out["story.outMin"]}|${out["story.outMax"]}`; }
-    if (!want || want.has("chat.fab")) { const l = await loadFabLook(ctx.api); look = l; out["chat.fabSize"] = l.size; out["chat.fabOp"] = Math.round(l.opacity * 100); }
+    if (!want || want.has("chat.fab")) { const l = await loadFabLook(ctx.api, FAB_LOOK_MOON); look = l; out["chat.fabSize"] = l.size; out["chat.fabOp"] = Math.round(l.opacity * 100); }
     if (!presets.length) acts.serverPresets?.().then((p) => { presets = p; aim.serverPresets.splice(1, 9e9, ...p.map((x) => [x.value, x.label])); }).catch(() => {});
     return out;
   }
@@ -71,8 +71,8 @@ export function createSetRows(ctx, { toast }) {
       if (v !== "off") { if (ctx.fairPlay?.setDiceLevel) await ctx.fairPlay.setDiceLevel(v); else await ctx.api.pluginStorage.setItem(DICE_LEVEL_KEY, v); }
       return void await setDice(ctx, v !== "off", fair);
     }
-    if (id === "chat.fab") return void await setFabShown(ctx, !!v);
-    if (id === "chat.fabSize" || id === "chat.fabOp") { look = await saveFabLook(ctx.api, { ...look, ...(id === "chat.fabSize" ? { size: v } : { opacity: v / 100 }) }); return void await ctx.memoryButton?.setLook?.(look); }
+    if (id === "chat.fab") { await setFabShown(ctx, !!v); if (await ctx.fab?.setShown?.(!!v) === false && v) throw new Error("리스 화면 접근을 허락해야 띄울 수 있어요. 다시 켜면 다시 물어봐요."); return; }
+    if (id === "chat.fabSize" || id === "chat.fabOp") { look = await saveFabLook(ctx.api, { ...look, ...(id === "chat.fabSize" ? { size: v } : { opacity: v / 100 }) }); return void await (ctx.fab ? ctx.fab.setLook(look) : ctx.memoryButton?.setLook?.(look)); }
     const x = byId.get(id); if (!x) return;
     if (id === "story.fair") fair = !!v;
     if (CX.includes(x.d)) { const msg = await x.d.save(v); if (x.d.reload && !id.startsWith("cache.")) reload(CX.filter((d) => d.reload).map((d) => d.id)); return msg; }

@@ -1,5 +1,6 @@
 import { quietMemory } from "./data/quietmemory.js";
 import { createFabHub } from "./data/fabhub.js";
+import { fabCore, fabGo, firstStyle, moonPaint } from "./ui/fabcore.js";
 import { createPersonaFit, loadFabPersonaOn, FAB_PERSONA_KEY } from "./data/personafit.js";
 import { openPersonaFit } from "./ui/screens/personafit.js";
 import { createUnloadCleaner } from './data/unloadclean.js';
@@ -340,7 +341,9 @@ async function start() {
       toast.show({ title: "새 애드온이 나왔어요", text, action: "눌러서 보기", icon: "🧩", onClick: go, ms: 30e3, compact: true }).then((ok) => { if (!ok) app?.ctx?.toast?.(text, { seconds: 10 }); }).catch(() => app?.ctx?.toast?.(text, { seconds: 10 })); });
   };
   // 2.2.66 떠 있는 버튼 막대: 애드온(장기기억·Dusk Saga)이 칸을 붙인다
-  const fabHub = createFabHub(api, { log: (...m) => console.log(`[${TITLE}]`, ...m) }); globalThis.__duskFab = fabHub; app.ctx.fab = fabHub;
+  // 12-24 새 화면이면 막대 대신 달 하나. 누르면 고른 버튼이 펼쳐진다(무엇을 넣을지는 '떠 있는 버튼 꾸미기'에서)
+  const fabHub = createFabHub(api, { log: (...m) => console.log(`[${TITLE}]`, ...m), paint: moonPaint, onEdit: () => fabGo(app, (a) => a.fab()) }); globalThis.__duskFab = fabHub; app.ctx.fab = fabHub;
+  fabHub.setCore(fabCore(app)); firstStyle(api).then((s) => (app.ctx.prefs.ui ? null : fabHub.setStyle(s))).catch(() => {});
   // 12-05 봇 맞춤 페르소나(코어): 봇마다 페르소나 할당 + 그 봇 세계에 맞춘 설명을 요청 사본에만 바꿔 넣는다. 막대 '페르소나' 칸에서 연다
   const personaFit = createPersonaFit(api, { addonBotDef: () => app.ctx.ext?.get?.("svc", "aibuild")?.botDefaults ?? null });
   globalThis.__duskPersonaFit = personaFit; app.ctx.personaFit = personaFit;
@@ -361,7 +364,7 @@ async function start() {
       if (part) { const id = part?.id ?? part; part = null; try { await api.unregisterUIPart(id); } catch { /* 이미 없음 */ } }
       return true;
     };
-    return { open: openPersona, isOn: () => wanted || !!(off || part), async set(on) { touched = true; wanted = !!on; try { await api.pluginStorage.setItem(FAB_PERSONA_KEY, on ? "on" : "off"); } catch { /* 이번만 */ } return on ? show() : hide(); }, start: async () => ((wanted = await loadFabPersonaOn(api)) ? show() : false) };
+    return { open: openPersona, isOn: () => wanted || !!(off || part), async set(on) { touched = true; wanted = !!on; try { await api.pluginStorage.setItem(FAB_PERSONA_KEY, on ? "on" : "off"); } catch { /* 이번만 */ } if (on) await fabHub.want("persona").catch(() => {}); return on ? show() : hide(); }, start: async () => ((wanted = await loadFabPersonaOn(api)) ? show() : false) };
   })();
   app.ctx.personaFab = personaFab;
   setTimeout(() => { personaFab.start().catch((e) => console.log(`[${TITLE}] 페르소나 칸 붙이기 실패: ${e?.message ?? e}`)); }, 1500);

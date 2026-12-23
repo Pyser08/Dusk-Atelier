@@ -6,9 +6,10 @@ export const FAB_POS_KEY = "dusk.ui.fabPos";
 // 2.2.50: 크기·투명도는 빠른 설정 → 플로팅 버튼 설정에서 고른다
 export const FAB_LOOK_KEY = "dusk.ui.fabLook";
 export const FAB_LOOK_DEFAULT = { size: 42, opacity: 0.55 };
+export const FAB_LOOK_MOON = { size: 52, opacity: 1 };   // 새 화면의 달
 export const FAB_SIZES = [[34, "작게"], [42, "보통"], [52, "크게"], [60, "아주 크게"]];
-export function cleanLook(v) { const size = Math.round(Number(v?.size)), op = Number(v?.opacity); return { size: size >= 28 && size <= 72 ? size : FAB_LOOK_DEFAULT.size, opacity: op >= 0.2 && op <= 1 ? Math.round(op * 100) / 100 : FAB_LOOK_DEFAULT.opacity }; }
-export async function loadFabLook(api) { try { const v = await api.pluginStorage?.getItem?.(FAB_LOOK_KEY); return cleanLook(typeof v === "string" ? JSON.parse(v) : v); } catch { return { ...FAB_LOOK_DEFAULT }; } }
+export function cleanLook(v) { const size = Math.round(Number(v?.size)), op = Number(v?.opacity); return { size: size >= 28 && size <= 76 ? size : FAB_LOOK_DEFAULT.size, opacity: op >= 0.2 && op <= 1 ? Math.round(op * 100) / 100 : FAB_LOOK_DEFAULT.opacity }; }
+export async function loadFabLook(api, def) { try { const v = await api.pluginStorage?.getItem?.(FAB_LOOK_KEY); const o = typeof v === "string" ? JSON.parse(v) : v; return o ? cleanLook(o) : { ...FAB_LOOK_DEFAULT, ...def }; } catch { return { ...FAB_LOOK_DEFAULT, ...def }; } }
 export async function saveFabLook(api, look) { const l = cleanLook(look); try { await api.pluginStorage?.setItem?.(FAB_LOOK_KEY, JSON.stringify(l)); } catch { /* 다음에 */ } return l; }
 const SIZE = 42, MARGIN = 12, LONG = 600, MOVE = 6;
 // 리스 테마 색(--risu-theme-*)을 따라간다. 없으면 보라

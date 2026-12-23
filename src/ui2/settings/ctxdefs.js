@@ -176,9 +176,9 @@ function flowDefs(ctx) {
     try { const after = s.rawSnapshot(); await M.store?.updateIndex?.((i) => { i.settingsHistory = pushHist(i.settingsHistory, "flow", before, after); }); } catch { /* 이력은 부가 기능 */ }
   };
   return [
-    { id: "cache.writerBudget", group: "cache", sub: "기억 넣기 토큰", type: "number", title: "자동 기록 입력 예산", desc: "인물 위키 자동 기록이 한 번에 읽는 글의 양이에요. 기본값이면 충분해요.", unit: "토큰", min: 1000, max: 1000000, step: 1000,
+    { id: "cache.writerBudget", group: "cache", sub: "기억 넣기 토큰", type: "number", title: "자동 기록 입력 예산", desc: "인물 위키 자동 기록이 한 번에 읽는 글의 양이에요. 기본값이면 충분해요.", unit: "토큰", min: 1000, max: 1000000, free: true, step: 1000,
       load: async () => (await st()).rawSnapshot().writerInputBudgetTokens ?? 48000,
-      save: async (v) => { const n = Math.min(1000000, Math.max(1000, Math.round(Number(v) || 48000))); await upd((x) => { x.writerInputBudgetTokens = n; }); return ""; } },
+      save: async (v) => { const n = Math.max(1000, Math.round(Number(v) || 48000)); await upd((x) => { x.writerInputBudgetTokens = n; }); return ""; } },
     { id: "dev.cycle", group: "devices", sub: "성인", type: "switch", title: "월경·임신 기록", desc: "여성 인물의 월경 주기를 이야기 날짜로 따라가고, 임신 여부를 성인 탭에 기록해요.",
       load: async () => { const r = (await st()).rawSnapshot(); return r?.sexualDesireEnabled === true && r?.features?.openness?.cycle === true; },
       save: async (v) => { await upd((x) => { x.features ??= {}; x.features.openness ??= {}; x.features.openness.cycle = v; if (v) x.sexualDesireEnabled = true; }); return v ? "월경·임신 기록을 켰어요. 다음 응답부터 따라가요." : "월경·임신 기록을 껐어요."; } },
