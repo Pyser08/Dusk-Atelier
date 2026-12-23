@@ -1,8 +1,8 @@
 // 로어북 로그: 이번 응답에 어떤 로어북 항목이 들어갔는지 알아낸다 (순수 함수)
 // 1) 프롬프트를 볼 수 있으면(beforeRequest) 각 항목 본문이 실제 프롬프트에 들어 있는지로 판단한다 → 정확
 // 2) 못 보면 키·항상 켜짐·Dusk 규칙 결과로 추정한다
+import { lorePill } from "./lorebox.js";
 import { bodyOf, cbsLite, collectManaged, ruleOf } from './lorerules.js';
-import { hardName } from './hardtext.js';
 
 export const TOGGLE = "토글";
 const ws = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
@@ -212,10 +212,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 // 응답 아래에 붙일 접는 버튼 (리스 메시지 안이라 인라인 style만 쓴다)
 export const isToggleEntry = (x) => x?.w === TOGGLE;
 // 로어북과 토글 로어북을 따로 센다. 토글은 청록색으로 아래에 모으고, 항상 켜짐 같은 분류를 붙이지 않는다.
-export function loreButtonHtml(rec) {
-  const list = rec.entries ?? [], tog = list.filter(isToggleEntry), normal = list.filter((x) => !isToggleEntry(x));
-  const row = (x, t) => `<div style="display:flex;gap:8px;align-items:baseline;padding:4px 0;border-top:1px solid rgba(157,153,193,.18)"><b style="flex:1;min-width:0;word-break:keep-all;color:${t ? "#4fd1c5" : "inherit"}">${hardName(x.n)}</b><span style="flex:none;font-size:11px;opacity:.7">${esc(x.s)}</span><span style="flex:none;font-size:11px;padding:1px 7px;border-radius:999px;background:${t ? "rgba(56,178,172,.18);color:#4fd1c5" : "rgba(124,92,240,.18);color:#c4b1ff"}">${esc(x.w)}</span></div>`;
-  const rows = list.length ? normal.map((x) => row(x, false)).join("") + (tog.length ? `<div style="padding:6px 0 2px;font-size:11px;font-weight:700;color:#4fd1c5">토글 로어북 ${tog.length}개</div>${tog.map((x) => row(x, true)).join("")}` : "") : `<div style="padding:4px 0;opacity:.7">들어간 로어북이 없어요</div>`;
-  const how = rec.method === "prompt" ? "보낸 프롬프트 기준" : "추정 (키·규칙 기준)";
-  return `\n\n<details x-dusk="lore" style="margin-top:8px;font-size:13px;line-height:1.5;border:1px solid rgba(124,92,240,.35);border-radius:10px;padding:2px 10px;background:rgba(124,92,240,.06)"><summary style="cursor:pointer;padding:5px 0;font-weight:700;color:#b8acff;list-style:none">📖 로어북 ${normal.length}개${tog.length ? ` <span style="color:#4fd1c5">· 토글 ${tog.length}개</span>` : ""}</summary>${rows}<div style="padding:6px 0 4px;font-size:11px;opacity:.6">${how} · 더 보기: Dusk → 도구 → 로어북 로그</div></details>`;
+export function loreButtonHtml(rec) {   // 모양은 engine/lorebox.js
+  const list = rec.entries ?? [];
+  return lorePill(list.filter((x) => !isToggleEntry(x)), list.filter(isToggleEntry), rec.method === "prompt" ? "보낸 프롬프트 기준" : "추정 (키·규칙 기준)");
 }

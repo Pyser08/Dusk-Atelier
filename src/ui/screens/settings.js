@@ -4,7 +4,9 @@
 // 고급(고급 모드): 메뉴 위치 · 줄 간격 · 확대율 · 고대비 · 움직임 줄이기 · 테마 스튜디오(애드온).
 import { h, replace } from '../dom.js';
 import { advFold, btn, confirmDialog, optionCards, pageHead, segmented, toggleRow } from '../kit.js';
-import { DENSITIES, LAYOUTS, POINT_DEFAULT, ZOOM_MIN, ZOOM_MAX, effectiveTheme, simpleTheme, themeVars } from '../theme.js';
+import { DENSITIES, LAYOUTS, POINT_DEFAULT, ZOOM_MIN, ZOOM_MAX, simpleTheme } from '../theme.js';
+import { isMoon } from '../moon/look.js';
+import { lookCards, pickPatch, previewVars, shownTheme } from '../moon/pick.js';
 import { simpleParts, sizeOf, SIZE_CHOICES } from '../lookparts.js';
 
 export { SIZE_CHOICES };
@@ -31,13 +33,13 @@ export function renderSettings(ctx) {
     }, 300);
   };
   const update = (patch) => {
-    theme = simpleTheme({ ...theme, ...patch });
+    theme = simpleTheme({ ...theme, ...pickPatch(patch) });
     prefs.ui.theme = theme;
     ctx.applyTheme();
     paint();
     persist();
   };
-  const parts = simpleParts({ get: () => theme, set: update, risuMode: () => (ctx.state.risuScheme === "light" ? "light" : "dark") });
+  const parts = simpleParts({ get: () => shownTheme(theme), set: update, risuMode: () => (ctx.state.risuScheme === "light" ? "light" : "dark") });
 
   // ── 미리보기 (라이트/다크로 바꿔 볼 수 있음) ──
   const bubbles = [h("div", { class: "rb-bub o" }, "오늘 회의 자료는 준비됐어요."), h("div", { class: "rb-bub m" }, "고마워요, 바로 확인할게요.")];
@@ -46,7 +48,7 @@ export function renderSettings(ctx) {
   const prev = h("div", { class: "rb-card bordered rb-look-prev", "aria-label": "미리보기" }, h("span", { class: "cap" }, "미리보기"), ...bubbles, sample, prevSeg);
   const paintPreview = () => {
     const m = prevMode ?? ctx.state.mode;
-    const r = themeVars(effectiveTheme(theme, m), m);
+    const r = previewVars(theme, m);
     for (const [k, v] of Object.entries(r.vars)) prev.style.setProperty(k, v);
     prev.style.colorScheme = r.scheme;
     prev.classList.add("is-scoped");
@@ -75,10 +77,11 @@ export function renderSettings(ctx) {
     "div",
     { class: "rb-mem2-main rb-look-pick" },
     pageHead("플러그인 꾸미기", { sub: "누르면 바로 바뀌고 저장돼요.", back: fromSettings ? { label: "설정으로 돌아가기", onClick: () => ctx.go("settings") } : ctx.prefs.ui?.experimental ? { label: "도구로 돌아가기", onClick: () => ctx.go("tools") } : void 0 }),
+    card("rb-look-style", "화면 모양", null, lookCards(() => theme, (v) => { update({ look: v === "classic" ? "classic" : "moon" }); clearTimeout(saveTimer); prefs.saveUi({ theme }).catch(() => {}); ctx.refresh?.(); })),
     card("rb-look-light", "밝기", null, parts.modeSeg, parts.modeNote),
     card("rb-look-color", "포인트 색", "주요 버튼·켜진 스위치·고른 것에만 써요. 바탕과 글자는 무채색이에요.", parts.points),
     card("rb-look-size", "글자 크기", null, parts.sizeSeg),
-    h("div", { class: "rb-look-reset" }, h("span", { class: "rb-muted" }, "처음 값으로 되돌리기"), btn("되돌리기", { size: "sm", onClick: async () => { if (await confirmDialog(ctx.win, { title: "꾸미기를 처음 값으로 되돌릴까요?", body: "밝기는 RisuAI를 따라가고, 포인트 색은 노을 산호, 글자 크기는 보통이 돼요.", ok: "되돌리기" })) update({ mode: "auto", point: POINT_DEFAULT, zoom: 100, size: "m" }); } })),
+    h("div", { class: "rb-look-reset" }, h("span", { class: "rb-muted" }, "처음 값으로 되돌리기"), btn("되돌리기", { size: "sm", onClick: async () => { if (await confirmDialog(ctx.win, { title: "꾸미기를 처음 값으로 되돌릴까요?", body: `밝기는 RisuAI를 따라가고, 포인트 색은 ${isMoon(theme) ? "파랑" : "노을 산호"}, 글자 크기는 보통이 돼요.`, ok: "되돌리기" })) update({ mode: "auto", point: POINT_DEFAULT, pointSet: false, zoom: 100, size: "m" }); } })),
     ...(ctx.ext?.render("slot", "look.mine", ctx) ?? []),   // 애드온: 내 채팅 테마 만들기
     saved
   );

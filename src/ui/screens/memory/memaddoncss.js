@@ -1,5 +1,6 @@
 // 2.2.6 장기기억 애드온이 직접 넣는 CSS(애인 분홍·새 감정 색, 게이지 배수 카드, 관계도 시점 막대·관계도 바꾸기 단추).
 // 코어 styles.js에 두면 애드온만 올려서는 반영되지 않으므로, 화면을 그릴 때 한 번 <style>로 붙인다.
+import { WIKI_MOON_CSS } from "./wikimoon.js";
 import { SUBTABS_CSS } from "./subtabs.js";
 import { LIFE_CSS } from "./lifecards.js";
 import { EXTRA_CSS } from "./extracards.js";
@@ -431,7 +432,7 @@ export const MEM_ADDON_CSS = `.rb-wk-auto{flex-wrap:wrap;min-width:0}.rb-wk-auto
 export function ensureMemAddonCss(ctx) {
   try {
     const docs = new Set([ctx?.win?.ownerDocument, typeof document !== "undefined" ? document : null].filter(Boolean));
-    for (const d of docs) if (!d.getElementById("rb-memaddon-css")) d.head.appendChild(h("style", { id: "rb-memaddon-css" }, MEM_ADDON_CSS + SUBTABS_CSS + LIFE_CSS + EXTRA_CSS + WORLD_CSS + RELMAP_CSS + MHOME_CSS + LINK_CSS + PERSONB_CSS + AXESBOX_CSS + ROMANCEUI_CSS + PLUS_CSS + PORTRAIT_CSS + WIKI_SKIN_CSS));
+    for (const d of docs) if (!d.getElementById("rb-memaddon-css")) d.head.appendChild(h("style", { id: "rb-memaddon-css" }, MEM_ADDON_CSS + SUBTABS_CSS + LIFE_CSS + EXTRA_CSS + WORLD_CSS + RELMAP_CSS + MHOME_CSS + LINK_CSS + PERSONB_CSS + AXESBOX_CSS + ROMANCEUI_CSS + PLUS_CSS + PORTRAIT_CSS + WIKI_SKIN_CSS + WIKI_MOON_CSS));
   } catch { /* 문서 없음 */ }
 }
 

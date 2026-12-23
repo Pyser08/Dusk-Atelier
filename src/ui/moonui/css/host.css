@@ -1,0 +1,15 @@
+/* 앱에 붙이며 더한 것: 옛 화면을 담는 종이, 리스 창 안에서의 자리 */
+.scr.host { overflow: hidden auto; }
+.scr.host > .sheet { height: calc(100% - var(--top)); padding: 0; overflow: hidden; }
+.scr.host > .sheet > .in { max-width: none; height: 100%; padding: 0; margin: 0; display: flex; min-height: 0; }
+.adtop { margin-top: 0; }
+.adtop .btn { height: 44px; }
+.set .txt1[hidden] { display: none; }
+.pickb + .txt1 { margin-top: 8px; }
+
+#hmn:not(:empty) { margin-bottom: 28px; }
+.spin1 .i { animation: spin1 .9s linear infinite; }
+@keyframes spin1 { to { transform: rotate(1turn); } }
+.said>.whn { display: inline; font-weight: 600; }
+.req .tno { padding: 6px 0 4px; }
+.req .tno b { display: block; font-size: 17px; }

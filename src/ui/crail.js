@@ -208,5 +208,7 @@ export function createCRail({ getCtx, go, prefs, state, onOpen }) {
       }
     }
   }
-  return { rail, bar, panel, paint, open, close, isOpen: () => !panel.hidden };
+  // '달' 메뉴(moon/nav.js)와 묶음 첫 화면이 쓰는 한 묶음의 모든 화면(안 받은 기능·개발자 화면까지)
+  const itemsOf = (sec) => [...secItems(sec), ...tabsOf(sec).filter((t) => t.dev).map(tabItem), ...missOf(sec).map(tabItem)];
+  return { rail, bar, panel, paint, open, close, isOpen: () => !panel.hidden, itemsOf, pick };
 }

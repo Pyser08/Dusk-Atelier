@@ -2,17 +2,32 @@
 // 기억 창(인물 관계도·갈래 보기·코코아·기억 카드) 머리(12-21): 메인 홈 결로 제목 + 이 채팅 + '이럴 때 열어요' + '처음이라면 이렇게 써요'(원래 tabs.js 도움말 그대로).
 //   처음 보는 사람이 화면을 열자마자 무엇을 하는 곳이고 어떻게 쓰는지 알게. 사용법은 접어 둘 수 있고 접은 상태는 설정에 기억한다.
 import { useState } from "react";
-import { Brain, Network, Split, SlidersHorizontal, Sparkles, LayoutGrid, ChevronDown, Lightbulb, MessagesSquare, UserRound, BookUser, Flame, Users, Package, Puzzle, CloudDownload, WandSparkles, UserPen, Palette, BookMarked, Merge, LayoutDashboard, MessageSquareText, EyeOff, Gauge, Bot, Wrench } from "lucide-react";
+import { CircleHelp, Brain, Network, Split, SlidersHorizontal, Sparkles, LayoutGrid, ChevronDown, Lightbulb, MessagesSquare, UserRound, BookUser, Flame, Users, Package, Puzzle, CloudDownload, WandSparkles, UserPen, Palette, BookMarked, Merge, LayoutDashboard, MessageSquareText, EyeOff, Gauge, Bot, Wrench } from "lucide-react";
 import { BackLink, cn } from "../../../../ui-kit/index.js";
 
 const ICON = { memory: Brain, relmap: Network, branches: Split, cocoa: SlidersHorizontal, cards: Sparkles, bots: MessagesSquare, me: UserRound, pot: BookUser, erosync: Flame, characters: Users, modules: Package, plugins: Puzzle, protlink: CloudDownload, aibot: WandSparkles, personabuilder: UserPen, chattheme: Palette, easylore: BookMarked, modcompat: Merge, widgets: LayoutDashboard, innerthought: MessageSquareText, stealth: EyeOff, cache: Gauge, provider: Bot, tools: Wrench };
 export const INTRO_ICON = ICON;   // 12-21 다른 애드온 머리도 여기에 아이콘을 더한다
+
+// '달' 화면: 제목은 하늘 머리에 있으니 설명만. 처음엔 접혀 있고 누르면 그 자리에서 펼친다
+function MoonIntro({ d, help }) {
+  const [open, setOpen] = useState(false);
+  if (!help.length && !d.when) return null;
+  return (
+    <div className="flex flex-col px-1 pb-1">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="dk-press inline-flex min-h-11 items-center gap-1.5 self-start rounded-full text-sm text-sub hover:text-accent"><CircleHelp className="size-4" />이 화면 설명<ChevronDown className={cn("size-4 transition-transform duration-300", open && "rotate-180")} /></button>
+      {open ? <div className="mb-2 rounded-[22px] bg-raised/70 p-5 text-sm animate-[dk-rise_320ms_var(--ease-out)_both]">
+        {d.when ? <p><b className="font-semibold">이럴 때 열어요</b><span className="block text-sub">{d.when}</span></p> : null}
+        {help.length ? <ol className={cn("flex flex-col gap-2", d.when && "mt-4")}>{help.map((t, i) => <li key={i} className="flex list-none gap-3"><span className="w-4 shrink-0 font-medium text-accent tabular-nums">{i + 1}</span><span className="min-w-0 text-sub">{t}</span></li>)}</ol> : null}
+      </div> : null}
+    </div>);
+}
 
 // d: { id, label, sub, when, help: [], back?: { label, run } }
 export function MemIntro({ d }) {
   const I = ICON[d.id] ?? LayoutGrid, help = d.help ?? [];
   const [open, setOpen] = useState(() => d.fold?.open() ?? true);
   const toggle = () => { setOpen(!open); d.fold?.save(!open); };
+  if (d.moon) return <MoonIntro d={d} help={help} />;
   return (
     <header className="@container relative isolate flex flex-col gap-3 px-1 pt-1 pb-3" data-enter="">
       <span className="dk-aura" aria-hidden="true" />

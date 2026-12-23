@@ -31,7 +31,7 @@ import { openAssets } from './screens/assetmgr.js';
 import { renderDev } from './screens/dev.js';
 import { renderSettings2, mountSettingsPanel } from '../ui2/screens/settings/index.jsx';
 import { memIntro } from '../ui2/screens/memintro/index.jsx';
-import { renderHome2 } from '../ui2/screens/home2/index.jsx';
+import { renderHome2, openQuickPanel } from '../ui2/screens/home2/index.jsx';
 import { renderSettingsTab } from './screens/settingstab.js';
 import { renderCocoaTab } from './screens/cocoa.js';
 import { checkWorkshopReturn } from './screens/workshoplink.js';
@@ -45,6 +45,10 @@ import { renderSectionHome } from './screens/sectionhome.js';
 import { renderAiBot } from './screens/aibot.js';
 import { BASE_IDS, SEARCH, SECTION_IDS, SECTION_NAMES, TABS, subLabel, tabHidden, tabMissing, setAddonCheck } from './tabs.js';
 import { openTab } from './opentab.js';
+import { createMoonNav } from './moon/nav.js';
+import { createMoonHost } from './moonui/host.js';
+import { isMoon, moonRb } from './moon/look.js';
+import { toneFrom } from '../data/boxtone.js';
 import { pushRecent } from './screens/workhome.js';
 
 export function createApp(api, { legacy, version, onPersonaChanged }) {
@@ -154,7 +158,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     latest = v;
     replace(updBtn.querySelector("span"), h("i", { class: "v" }, `v${v} `), "업데이트");
     updBtn.title = `새 버전 v${v}`;
-    updBtn.hidden = false;
+    updBtn.hidden = false; dk.updated?.(v);
     if (first) ctx.toast(`새 버전 v${v}이 나왔어요. ${UPDATE_HOW}`, { seconds: 12 });
   }
   const bell = reportBell(() => ctx);   // ctx·hub는 나중에 생긴다 → main.js가 hub를 만든 뒤 ctx.reportBell.attach(hub)
@@ -172,6 +176,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     updBtn,
     btn("가져오기", { icon: "upload", labelClass: "lbl", onClick: () => legacy.open(), id: "rb-import" }),
     iconBtn("palette", "플러그인 꾸미기", { onClick: () => go("look"), id: "rb-look" }),
+    iconBtn("sliders", "빠른 설정", { onClick: () => ctx.openQuick(), id: "rb-quick" }),
     iconBtn("cog", "설정", { onClick: () => go("settings2"), id: "rb-settings" }),   // 12-20: 설정은 새 설정 화면(옛 화면은 아직 옮기지 않은 칸의 '옛 자리'로)
     iconBtn("x", "닫기", { onClick: () => close(), id: "rb-close" })
   );
@@ -321,14 +326,23 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
   navWrap.append(nav);
   // 12-20 사이드바 C안: 아이콘 줄(PC)·아래 탭(폰)·가운데 세부 판. 옛 메뉴 DOM은 남기고 CSS로 숨긴다(crail.js)
   const crail = createCRail({ getCtx: () => ctx, go: (id) => go(id), prefs, state });
-  const body = h("div", { class: "rb-body" }, crail.rail, navWrap, col, sheetBack, detail3);
+  // 12-23 '달' 디자인: 새 메뉴와 머리(moon/). 이전 화면을 고르면 CSS가 숨긴다
+  const moon = createMoonNav({ go: (id, sub) => go(id, sub), prefs, state, crail });
+  pagehead.prepend(moon.heroEl); head.querySelector(".rb-brand").after(moon.fold);
+  const shutOn = (el, y = el.scrollTop) => { const on = win.classList.contains("rb-mshut"); if (!on && y > 36 && el.scrollHeight - el.clientHeight > 220 && el.clientWidth > main.clientWidth * .7) win.classList.add("rb-mshut"); else if (on && y < 4) win.classList.remove("rb-mshut"); };   // 내려 읽으면 머리를 접는다(짧은 화면은 접었다 폈다 하지 않게)
+  const shut = (e) => { const el = e.target; if (win.classList.contains("rb-moon") && main.contains(el) && !el.closest?.("[data-noshut]")) shutOn(el); };
+  main.addEventListener("scroll", shut, { capture: true, passive: true });
+  let absT = 0; new MutationObserver(() => { if (absT || !win.classList.contains("rb-moon")) return; absT = 1; queueMicrotask(() => { absT = 0; moon.absorb(main); }); }).observe(main, { childList: true, subtree: true });
+  const body = h("div", { class: "rb-body" }, crail.rail, moon.side, navWrap, col, sheetBack, detail3);
   let wasLoading = false;
   new MutationObserver(() => {
     const now = !!main.querySelector(":scope > .rb-loading");
     if (wasLoading && !now) for (const el of main.children) motion(el, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 240 });
     wasLoading = now;
   }).observe(main, { childList: true });
-  win.append(head, topnav, body, tabbar, crail.bar, crail.panel);
+  win.append(head, topnav, body, tabbar, crail.bar, moon.bar, crail.panel);
+  // 새 화면(moonui/): 창 안을 통째로 그리고, 아직 옮기지 않은 화면은 body를 종이 안에 담는다. 이전 화면을 고르면 비켜난다
+  const dk = createMoonHost({ win, body, state, prefs, go: (t, s) => go(t, s), close: () => close(), getCtx: () => ctx, moved: (t) => { if (state.tab === t) return; stashPane(); renderToken++; state.tab = t; state.sub = null; noteVisit(); replace(main); } });
   installScrollGuard(win, main);   // 다시 그리기·불러오기 때 스크롤이 맨 위로 튀지 않게
   setAddonCheck((id) => !!ctx.ext.get("svc", id));   // 애드온 탭은 그 애드온이 켜졌을 때만
   // ? 버튼: 팝업 대신 처음 둘러보기와 같은 하이라이트 방식으로 지금 화면을 짚어 준다(ui/screentours.js)
@@ -355,6 +369,10 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
       ...sl ? [sep(), h("button", { type: "button", class: "cur", onClick: () => go(state.tab) }, sl)] : []
     );
     phDesc.hidden = false;
+    const secHome = t.section ? `${t.section}-home` : "home", hub = t.id === secHome;
+    moon.base({ title: sl || (hub && t.section ? SECTION_NAMES[t.section] : t.label), sub: sl ? "" : t.desc, phase: { home: 0.75, memory: 0.75, manage: 0.5, work: 0.25 }[t.section ?? "home"],
+      back: sl ? { label: t.label, run: () => go(state.tab) } : t.section && !hub && t.id !== "settings2" ? { label: SECTION_NAMES[t.section], run: () => go(secHome) } : null });
+    dk.base(moon.heroEl.__base ?? {});
     phDesc.textContent = OWN_HEAD.has(t.id) || sl || (WHEN[t.id] && t.id !== "memory") ? "" : t.desc;   // '이럴 때' 줄이 있는 화면도(같은 말을 두 번 읽지 않게). 2.5.7: 화면 안에 큰 제목과 한 줄이 따로 있으면 위에서 또 말하지 않는다
   }
   let dragDepth = 0, dropEl = null;
@@ -395,6 +413,8 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
   });
   doc.addEventListener("keydown", (e) => {
     if (root.hidden || !mainOpen) return;
+    if (e.key === "Escape" && !e.duskKitEsc && !win.querySelector(".rb-modal, .rb-menu, .rb-full, .rb-lightbox") && dk.esc()) return;
+    if (e.key === "/" && isMoon(prefs.ui?.theme) && !/^(INPUT|TEXTAREA|SELECT)$/.test(doc.activeElement?.tagName ?? "") && !doc.activeElement?.isContentEditable) { e.preventDefault(); dk.find(); return; }
     if (e.key === "Escape" && !e.duskKitEsc && !win.querySelector(".rb-modal, .rb-menu, .rb-full, .rb-lightbox")) {   // duskKitEsc: 새 화면 팝업이 먹은 Esc
       if (detail3.classList.contains("open")) ctx.closeSheet();
       else close();
@@ -416,7 +436,10 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     const th0 = effectiveTheme(theme, state.mode);
     const glassOn = th0.skin === "glass" && th0.contrast !== "high";
     const { vars, scheme } = themeVars(glassOn ? glassThemeInput(th0, state.mode) : th0, state.mode);
+    const moonOn = isMoon(theme);
+    if (moonOn) Object.assign(vars, moonRb(theme, state.mode));
     for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+    win.classList.toggle("rb-moon", moonOn); dk.set(moonOn, tabbar); dk.look(); toneFrom(prefs.ui);   // 채팅에 붙는 상자도 같은 색으로
     // 창 투명도: 창 바탕(--rb-win)만 비치게. 글래스 화면의 바탕(--rb-gbg)도 이 값을 따른다
     { const a = th0.winAlpha ?? 0; if (a > 0 && vars["--rb-win"]) root.style.setProperty("--rb-win", `color-mix(in srgb, ${vars["--rb-win"]} ${100 - a}%, transparent)`); if (a > 0 && vars["--rb-backdrop"]) root.style.setProperty("--rb-backdrop", `color-mix(in srgb, ${vars["--rb-backdrop"]} ${100 - a}%, transparent)`); win.classList.toggle("rb-see", a > 0); }
     for (const [k, v] of Object.entries(glassExtraVars(glassOn ? th0 : { gtheme: "mine" }, scheme))) { if (v) root.style.setProperty(k, v); else root.style.removeProperty(k); }
@@ -576,7 +599,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
       if (on) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
-    crail.paint();
+    crail.paint(); moon.paint(); win.classList.remove("rb-mshut");
     // 아래 칸: 한 줄(끌어다 놓기 · 버전) + ⋯ 메뉴(메뉴 위치·변경 기록·늘 펼침)
     const closeMenu = shutNavMenu;
     const menu = h("div", { class: "rb-nav-menu", role: "menu", hidden: !navMenuOpen },
@@ -606,6 +629,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     paintHead();
     replace(detail3);
     detail3.hidden = true;
+    if (dk.show(reuse)) { replace(main); paneReady = false; return; }   // 새 화면이 다 그리는 탭
     main.setAttribute("data-view", String(paneKey()));   // 같은 화면 다시 그리기면 replace가 스크롤을 지킨다
     const hit = reuse ? paneCache.get(paneKey()) : null;
     if (hit) {
@@ -738,6 +762,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     tabs: TABS,
     navLinks,
     go,
+    updateInfo: () => updBtn.click(), newVersion: () => latest, heroBase: () => moon.heroEl.__base, openQuick: (open = true, tab) => isMoon(prefs.ui?.theme) ? dk.quick(open) : openQuickPanel(ctx, open, tab), hero: (o) => { moon.hero(o); dk.hero(o); }, moonui: dk, headScroll: (el) => shutOn(el), itemsOf: (sec) => crail.itemsOf(sec), pickItem: (it) => crail.pick(it),   // '달' 머리·묶음 화면 목록
     openMenu: (sec) => crail.open(sec),   // 홈 묶음 카드: 메뉴 판(안 받은 기능까지)
     refresh: () => render(),
     placer: createPlacer({ root: () => win, ctx: () => ctx, log: (m) => console.log(`[Dusk Atelier] ${m}`) }),   // 애드온이 코어 수정 없이 화면 어디든 부품을 넣는 자리(ui/placer.js)

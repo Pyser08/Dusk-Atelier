@@ -6,7 +6,8 @@ import { TOUR_VER } from './tour.js';
 import { runeWave, runeFace } from './mascot.js';
 import { btn, optionCards, segmented, switchEl, setSwitch, note } from './kit.js';
 import { icon } from './icons.js';
-import { POINTS, effectiveTheme, simpleTheme, themeVars } from './theme.js';
+import { POINTS, simpleTheme } from './theme.js';
+import { lookCards, pickPatch, previewVars, shownTheme } from './moon/pick.js';
 import { simpleParts } from './lookparts.js';
 import { memoryGlobalOn } from '../engine/memoryswitch.js';
 import { LEVELS } from '../engine/trackpreset.js';
@@ -60,7 +61,7 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
     // ── 테마: 꾸미기 화면과 같은 저장 방식(즉시 적용, 잠깐 뒤 저장) ──
     let theme = simpleTheme(ctx.prefs.ui?.theme), tTimer = null;
     const setTheme = (patch) => {
-      theme = simpleTheme({ ...theme, ...patch });
+      theme = simpleTheme({ ...theme, ...pickPatch(patch) });
       ctx.prefs.ui.theme = theme;
       ctx.applyTheme?.();
       clearTimeout(tTimer);
@@ -71,7 +72,7 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
     let parts = null;
     const preview = h("div", { class: "rb-card bordered rb-look-prev rb-onb-prev", "aria-label": "미리보기" }, h("span", { class: "cap" }, "미리보기"), h("div", { class: "rb-bub o" }, "오늘 회의 자료는 준비됐어요."), h("div", { class: "rb-bub m" }, "고마워요, 바로 확인할게요."),
       h("div", { class: "rb-prev-sample" }, h("span", { class: "rb-prev-btn" }, "버튼"), h("span", { class: "rb-prev-chip" }, "칩"), h("span", { class: "rb-prev-sw", "aria-hidden": "true" })));
-    const paintPreview = () => { const m = ctx.state?.mode ?? "light", r = themeVars(effectiveTheme(theme, m), m); for (const [k, v] of Object.entries(r.vars)) preview.style.setProperty(k, v); preview.classList.add("is-scoped"); };
+    const paintPreview = () => { const m = ctx.state?.mode ?? "light", r = previewVars(theme, m); for (const [k, v] of Object.entries(r.vars)) preview.style.setProperty(k, v); preview.classList.add("is-scoped"); };
 
     // ── 지금 값 읽기(이미 쓰던 사람은 지금 설정이 미리 골라진다) ──
     async function loadMem() {
@@ -190,15 +191,16 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
     async function stepBody(i) {
       if (i === 1) return addonStep();
       if (i === 2) {
-        const size = simpleParts({ get: () => theme, set: setTheme, risuMode: () => (ctx.state?.risuScheme === "light" ? "light" : "dark") });
+        const size = simpleParts({ get: () => shownTheme(theme), set: setTheme, risuMode: () => (ctx.state?.risuScheme === "light" ? "light" : "dark") });
         parts = size;
         return [
+          sec("화면 모양", lookCards(() => theme, (v) => setTheme({ look: v === "classic" ? "classic" : "moon" }))),
           sec("화면 모드", optionCards([{ value: "simple", label: "간단 (추천)", text: "꼭 필요한 것만 보여요. 처음이라면 이걸로." }, { value: "advanced", label: "고급", text: "세부 설정과 개발 도구까지 모두 보여요." }], ctx.prefs.uiMode, (v) => { s.saving = Promise.resolve(ctx.setUiMode?.(v)).catch(fail); }, "화면 모드")),
           sec("글자 크기", size.sizeSeg)
         ];
       }
       if (i === 3) {
-        parts = simpleParts({ get: () => theme, set: setTheme, risuMode: () => (ctx.state?.risuScheme === "light" ? "light" : "dark") });
+        parts = simpleParts({ get: () => shownTheme(theme), set: setTheme, risuMode: () => (ctx.state?.risuScheme === "light" ? "light" : "dark") });
         paintPreview();
         // 12-20: 새 홈과 같은 모습 — 밝기(라이트·다크)와 포인트 색만 고른다
         const center = [sec("밝기", parts.modeSeg, parts.modeNote), sec("포인트 색 · 주요 버튼과 고른 것에만 써요", parts.points)];
@@ -289,7 +291,7 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
     ];
     async function summary() {
       const m = s.mem ?? (M ? await loadMem().catch(() => null) : null), st = s.story ?? await loadStory(), f = s.found ?? await loadFound();
-      const setName = POINTS.find((x) => x[2] === theme.point)?.[1] ?? "직접 고른 색";
+      const setName = POINTS.find((x) => x[2] === shownTheme(theme).point)?.[1] ?? "직접 고른 색";
       const modeName = { auto: "RisuAI 따라", light: "라이트", dark: "다크", time: "시간 따라" }[theme.mode];
       const sizeName = theme.zoom >= 125 ? "아주 크게" : theme.zoom >= 105 ? "크게" : theme.zoom <= 92 ? "작게" : "보통";
       const story = [st.fair && "공정한 전개", st.dice && "유저 편향 없애기", st.time && "이야기 시간", st.img && "태그 교정"].filter(Boolean);

@@ -3,6 +3,7 @@
 // · 응답(output): 응답 앞부분 열쇠를 붙여 저장, 첫 글자·마지막 글자 시각으로 시간을 잰다
 // · 화면(display): 열쇠가 맞는 응답 아래에 접는 블록을 붙인다 (저장된 채팅은 건드리지 않음)
 // RisuBard(bardWiki 있음)에서는 쓰지 않는다. 훅 안에서는 오래 기다리지 않는다(HOST-COMPAT 3-3).
+import { loadBoxTone } from "./boxtone.js";
 import { createSideCheck } from "./sidecheck.js";
 import { createBoxPlacer } from "./boxplace.js";
 import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
@@ -324,7 +325,7 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
     } catch (e) { log("훅 등록 실패", e?.message ?? e); }
     return hooked;
   }
-  async function start() { diceShow = await loadDiceShow(api); callShow = await loadCallShow(api); cacheAlert = await loadCacheAlert(api); if (supported() && (diceShow || callShow || cacheAlert || layout)) await hook(); return supported(); }
+  async function start() { await loadBoxTone(api); diceShow = await loadDiceShow(api); callShow = await loadCallShow(api); cacheAlert = await loadCacheAlert(api); if (supported() && (diceShow || callShow || cacheAlert || layout)) await hook(); return supported(); }
   async function setCacheAlert(v) { cacheAlert = !!v; await api.pluginStorage.setItem(CACHE_ALERT_KEY, cacheAlert ? "on" : "off"); if (cacheAlert) await hook(); return cacheAlert; }
   async function setDiceShow(v) { diceShow = !!v; await api.pluginStorage.setItem(DICE_SHOW_KEY, diceShow ? "on" : "off"); if (diceShow) await hook(); return diceShow; }
   async function setCallShow(v) { callShow = !!v; await api.pluginStorage.setItem(CALL_SHOW_KEY, callShow ? "on" : "off"); if (callShow) await hook(); else { stopTick(); chipRemove(); } return callShow; }

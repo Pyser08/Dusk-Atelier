@@ -7,6 +7,7 @@ import { openAsk } from "./askui.js";
 import { maybePromptIntro } from '../promptstab.js';
 // 2.5.0 새 장기 기억 홈 화면은 이 애드온 안에 든다(예전엔 코어가 ctx.ui2.memoryHome으로 넘겨 줌)
 import { mountMemoryHome } from "../../../ui2/screens/memhome/index.jsx";
+import { moonExtra } from "./moonextra.js";
 // 오른쪽(PC)·아래(모바일): (PC 고급) 기억 방식 바로 보임 → 설정 한 줄 목록 → 고급 묶음(한 줄씩 접음).
 import { h, replace } from "../../dom.js";
 import { icon } from "../../icons.js";
@@ -38,6 +39,7 @@ import { ensureMemAddonCss } from "./memaddoncss.js";
 import { adultSeedRow } from "./adultseedmodal.js";
 import { genreLoreRow } from "./genremodal.js";
 import { buildRelMap } from "../../../engine/relmap.js";
+import { castAll } from "../../../engine/castall.js";
 import { settingsGroups } from "./mhomeset.js";
 import { colorOf, tonesOf } from "../../../engine/pcolor.js";
 import { glanceStory } from "./plusui.js";
@@ -364,7 +366,7 @@ export async function renderMemoryHome(ctx, host, { redraw, startSub = null }) {
 
   // ── 2.4.0 머리 카드: 채팅 이름·사용 스위치·숫자 4개(인물·저장된 기록·이번에 넣음·미처리)·할 일 줄 ──
   const onSw = switchEl(on, { label: "이 채팅에서 사용", onChange: (v, el) => { setSwitch(el, v); setOn(v); } });
-  const rel = (() => { try { return buildRelMap(folder ?? {}, { max: 12 }).nodes.filter((n) => !n.persona); } catch { return []; } })();
+  const rel = castAll(folder ?? {});   // 12-23: 12명에서 자르지 않고 전부
   const num = (n, lab, key) => h("div", { class: "rb-hnum", "data-num": key }, h("small", null, lab), h("b", null, String(n)));
   const uSum = USAGE_KINDS.reduce((n, [k]) => n + u[k], 0);
   const bar = uSum ? h("div", { class: "rb-mbar", role: "img", title: USAGE_KINDS.filter(([k]) => u[k]).map(([k, l]) => `${l} ${u[k]}`).join(" · "), "aria-label": USAGE_KINDS.map(([k, l]) => `${l} ${u[k]}건`).join(", ") }, USAGE_KINDS.filter(([k]) => u[k]).map(([k]) => h("i", { class: `u-${k}`, style: `flex:${u[k]}` }))) : null;
@@ -525,6 +527,7 @@ export async function renderMemoryHome(ctx, host, { redraw, startSub = null }) {
       races: RACES.map((r) => ({ label: r.label, gen: r.gen })),   // 12-21 새 위키 종족 고르기(한 줄 설명)
       castN: castCount(folder),
       people: rel.map((n) => ({ name: n.name, hue: hue(n.name), label: String(n.uLabel || "").split(" · ")[0], aff: n.aff, sum: n.sum, open: () => openPerson(n.name) })),
+      ...moonExtra(ctx, { cur, folder, last, openDetail, redraw }),   // 12-23 '달' 첫 화면: 지금 장면·안 풀린 이야기·채팅 이사
       goals, behind, behindTitle: behindSec?.querySelector("h3")?.textContent?.replace(/^\S+\s/, "") ?? null,
       openGoals: () => { m.worldSec = "goals"; openDetail("world"); }, openBehind: () => openDetail("behind"), openRelmap: () => ctx.go("relmap"), openRecords: () => openDetail("scenes"),
       recent: recAll.map((r) => ({ id: r.id, who: r.who, act: r.act, at: at(r.at), turn: r.at, grade: gradeBadge(r.g)?.textContent ?? "", edit: r.id ? editRec(r) : null })),

@@ -80,7 +80,8 @@ export function CoverFlow({ items, label = "바로가기", start = 0, className,
 )}>
             <span className={cn("relative flex aspect-[4/5] flex-col justify-between rounded-xl border border-line bg-surface p-4 text-left", lite ? "dk-cover-lite" : "dk-spot shadow-pop overflow-hidden transition-colors",
               i === cur && "border-faint/40 group-focus-visible:ring-2 group-focus-visible:ring-accent")}>
-              <span className={cn("grid size-10 place-items-center rounded-lg bg-raised ring-1 ring-inset ring-line transition-colors duration-300 @md:size-12 [&_svg]:size-5 @md:[&_svg]:size-6", i === cur ? "text-accent" : "text-sub")}>{it.icon}</span>
+              {it.art ?? null}
+              <span className={cn("dk-cf-ico grid size-10 place-items-center rounded-lg bg-raised ring-1 ring-inset ring-line transition-colors duration-300 @md:size-12 [&_svg]:size-5 @md:[&_svg]:size-6", i === cur ? "text-accent" : "text-sub")}>{it.icon}</span>
               <span className="flex flex-col gap-1"><b className="text-base font-bold leading-tight">{it.title}</b><span className="line-clamp-3 text-xs text-sub">{it.desc}</span></span>
               <span aria-hidden="true" className={cn("pointer-events-none absolute inset-0 rounded-[inherit] bg-bg opacity-[var(--dim,0)]", lite && "dk-cf-dim")} />
             </span>

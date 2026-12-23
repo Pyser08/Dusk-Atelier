@@ -31,6 +31,6 @@ import { callHtml } from "../src/engine/turninfo.js";
 test("응답 아래 표시: 요약 줄에 캐시 %, 캐시 칸에 원인과 바뀐 글", () => {
   const rec = { at: 0, startAt: 0, lastAt: 1000, model: "m", inTok: 10, outTok: 5, cache: { ratio: 0.12, same: 100, total: 900, breakAt: 0, at: 0, of: 4, dusk: "이야기 시간", cause: { kind: "dusk", text: "Dusk ‘이야기 시간’ 블록이 앞쪽에서 바뀌었어요.", prev: "Now: 10:00", cur: "Now: 11:00" } } };
   const html = callHtml(rec);
-  assert.match(html, /<summary[^>]*>[^<]*앞부분 같음 12%/);
+  assert.match(html.slice(html.indexOf("</summary>"), html.indexOf("구분")), /앞부분 같음 12%/);
   assert.match(html, /이야기 시간’ 블록이 앞쪽에서/); assert.match(html.replace(/&#x([0-9a-f]+);/g, (_, x) => String.fromCodePoint(parseInt(x, 16))), /이번: Now: 11:00/);   // 프롬프트 글은 글자마다 바꿔 적는다(#318)
 });

@@ -1,0 +1,58 @@
+/* ═══ 누를 수 있다는 티 ═══ 줄·카드 = 옅은 꺾쇠, 고치는 값 = 점선 밑줄, 막대 = 달 손잡이, 그림의 부분 = 떠 있는 조각과 달 */
+#app{--cue:color-mix(in srgb,currentColor 36%,transparent);--cueN:rgba(255,255,255,.5);--rowh:color-mix(in srgb,var(--ink) 4.5%,transparent)}
+/* 1. 줄: 오른쪽 끝에 옅은 꺾쇠 */
+.wl>li>button.wi:not(:has(>svg:last-child)),.wf:not(.g2)>li>button,.tl>li>button,.gols>li>button.gol:not(:has(>svg:last-child)),.dif>li>button,.mz-lt,.mz-rel,button.axs1,button.qt,.rec>li>button{position:relative;padding-right:24px}
+.wl>li>button.wi:not(:has(>svg:last-child))::after,.wf:not(.g2)>li>button::after,.tl>li>button::after,.gols>li>button.gol:not(:has(>svg:last-child))::after,.dif>li>button::after,.mz-lt::after,.mz-rel::after,button.axs1::after,button.qt::after,.rec>li>button::after{content:"";position:absolute;right:4px;top:50%;width:7px;height:7px;margin-top:-4px;border:solid var(--cue);border-width:1.6px 1.6px 0 0;transform:rotate(45deg);transition:transform .35s var(--pop),border-color .2s}
+/* 2. 스위치가 붙은 줄: 이름 옆 꺾쇠(이름을 누르면 안으로, 스위치는 켜고 끄기) */
+.row:not(:has(>svg:last-child))>button.tx>b::after,.ad>button.tx b::after,.fc>button.tx>b::after,.nums>button[data-go]>span::after,.hdt>button>i.cv9{content:"";display:inline-block;width:6px;height:6px;margin:0 0 .14em 9px;border:solid var(--cue);border-width:1.6px 1.6px 0 0;transform:rotate(45deg);transition:transform .35s var(--pop)}
+.fc.night>button.tx>b::after{border-color:var(--cueN)}
+/* 3. 그 자리에서 고치는 값: 점선 밑줄 */
+.wf.g2>li>button>b,.nums>button[data-ed]:not(:has(.nb))>b,.w3n>button[data-ed]:not(:has(.nb))>b,.axl>small,.mood>b,button.adc>b,button.cy5 b,.adbl b{text-decoration:underline dotted var(--cue);text-decoration-thickness:1.5px;text-underline-offset:.3em;text-decoration-skip-ink:none}
+.nums>button[data-ed]:not(:has(.nb))>b,.mood>b,button.adc>b,button.cy5 b{text-underline-offset:.2em}
+.wf.g2>li>button{padding-bottom:13px}
+.axl>small,.mood>b,button.adc>b{text-decoration-color:var(--cueN)}
+/* 4. 막대: 값 자리에 작은 달 손잡이 */
+button[data-ed] .nb,.emo button>i,.adv button>i{position:relative}
+button[data-ed] .nb::after,.emo button>i::after,.adv button>i::before{content:"";position:absolute;top:50%;left:clamp(0px,calc(100%*var(--p) - 6px),calc(100% - 12px));width:12px;height:12px;margin-top:-6px;border-radius:50%;background:var(--pearl);box-shadow:0 0 0 1.5px var(--paper),0 0 0 2.5px color-mix(in srgb,var(--fill) 55%,transparent);transition:transform .35s var(--pop)}
+.emo button.l>i::after{left:auto;right:clamp(0px,calc(100%*var(--p) - 6px),calc(100% - 12px))}
+.tir .nb::after{box-shadow:0 0 10px rgba(240,220,174,.55)}
+/* 5. 통째로 눌리는 카드와 말풍선 */
+.lens::after,.scn::after,.wday::after,.pvm::after,.nx2>button:not(:has(>svg.i:last-child))::after,.md1>.bub::after,.dia>button::after{content:"";position:absolute;right:20px;top:50%;width:8px;height:8px;margin-top:-4px;border:solid var(--cueN);border-width:1.8px 1.8px 0 0;transform:rotate(45deg);z-index:2;transition:transform .35s var(--pop)}
+.scn::after,.lens::after{top:auto;bottom:26px}.scn .bt0{padding-right:46px}
+.pvm,.md1>.bub,.dia>button,.nx2>button{position:relative}.md1>.bub,.dia>button{padding-right:38px}.nx2>button:not(:has(>svg.i:last-child)){padding-right:44px}
+.md1>.bub::after,.dia>button::after{right:16px;width:6px;height:6px;margin-top:-3px}.dia>button::after{border-color:var(--cue)}.md1>.bub.inn::after{border-color:rgba(42,36,19,.42)}
+/* 6. 막대그래프: 고른 날 위의 점 */
+.qbar button{position:relative}.qbar button.on>i::before{content:"";position:absolute;left:50%;bottom:calc(100% + 5px);width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--fill)}.qbar button>i{position:relative}
+/* 7. 누름과 올림 */
+.wl>li>button.wi,.wf>li>button,.tl>li>button,.gols>li>button.gol,.dif>li>button,.mz-lt,.mz-rel,.rec>li>button,.rows>li>button.go,.row>button.tx{transition:background .35s,box-shadow .35s,transform .35s var(--pop)}
+:is(.wl>li>button.wi,.wf>li>button,.tl>li>button,.gols>li>button.gol,.dif>li>button,.mz-lt,.mz-rel,.rec>li>button,.rows>li>button.go,.row>button.tx):active{background:var(--rowh);box-shadow:-8px 0 0 var(--rowh),8px 0 0 var(--rowh);transition-duration:0s}
+:is(.wl>li>button.wi,.wf>li>button,.tl>li>button,.mz-lt,.mz-rel,.rec>li>button,.lens,.scn,.wday,.md1>.bub,.dia>button,.nx2>button):active::after{transform:translateX(4px) rotate(45deg);transition-duration:.06s}
+:is(button[data-ed] .nb,.emo button>i):active::after{transform:scale(1.3)}
+@media(hover:hover){:is(.wl>li>button.wi,.wf>li>button,.tl>li>button,.gols>li>button.gol,.dif>li>button,.mz-lt,.mz-rel,.rec>li>button,.rows>li>button.go,.row>button.tx):hover{background:var(--rowh);box-shadow:-8px 0 0 var(--rowh),8px 0 0 var(--rowh)}:is(.wl>li>button.wi,.wf>li>button,.tl>li>button,.mz-lt,.mz-rel,.rec>li>button,.lens,.scn,.wday,.pvm,.md1>.bub,.dia>button,.nx2>button):hover::after{transform:translateX(3px) rotate(45deg)}button[data-ed]:hover .nb::after,.emo button:hover>i::after,.adv button:hover>i::before{transform:scale(1.25)}}
+.rec>li{display:block;padding:0}.rec>li>button{width:100%;display:flex;align-items:baseline;justify-content:space-between;gap:16px;text-align:left;min-height:52px;padding-top:12px;padding-bottom:12px}
+/* 8. 빠른 설정 ‘채팅에 보이는 것’: 눌리는 부분만 한 겹 떠 있고 귀퉁이에 달이 찬다. 못 누르는 글은 뒤로 물러난다 */
+.mc>p,.mc .in0,.mc .mcr>.av{opacity:.55}
+.mpt .on{box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 9%,transparent),0 1px 0 rgba(255,255,255,.7) inset,0 8px 16px -10px rgba(20,24,60,.5)}
+.mpt.mcn .on{background:var(--low);padding:0 12px}.mpt.mcn .on small{background:none;padding:0}
+.mpt.mcf .on{box-shadow:0 8px 16px -8px rgba(4,6,18,.8)}
+.mpt::after{content:"";position:absolute;right:-5px;top:-5px;width:17px;height:17px;border-radius:50%;background:radial-gradient(circle at 36% 32%,#fffaf0,#f0dcae 78%);box-shadow:inset 0 0 0 1px rgba(140,110,50,.38),0 0 0 2.5px var(--paper),0 0 12px 2px rgba(236,217,174,.75);transform:scale(0);transition:transform .4s var(--pop);pointer-events:none;z-index:3}
+.mpt[aria-checked=true]::after{transform:none}
+.mpt.mcf::after{right:-3px;top:-3px}
+.mpt .off{border-color:color-mix(in srgb,var(--blue) 45%,transparent);color:var(--blue)}
+@media(hover:hover){.mpt:hover{transform:translateY(-2px)}}
+.mpt .on::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.95) 50%,transparent 65%) 130% 0/260% 100% no-repeat;opacity:0;z-index:2}
+.mpt .on{position:relative}.mc.mcglow .mpt .on::before{animation:gl9 .85s var(--gd,0s) cubic-bezier(.4,0,.3,1) both}.mc.mcglow .mwx{--gd:.12s}.mc.mcglow .mc2 .mpt:first-child{--gd:.24s}.mc.mcglow .mc2 .mpt:last-child{--gd:.32s}.mc.mcglow>.mpt:not(.mwx){--gd:.44s}.mc.mcglow .mcp{--gd:.56s}.mc.mcglow .mcf{--gd:.62s}
+@keyframes gl9{0%{opacity:1;background-position:130% 0}100%{opacity:1;background-position:-40% 0}}
+@media(prefers-reduced-motion:reduce){.mc.mcglow .mpt .on::before{animation:none}}
+/* 꺾쇠가 줄 끝에 따로 있는 줄은 그 끝까지 눌린다 */
+.row:has(>svg:last-child){position:relative}.row:has(>svg:last-child)>button.tx::after{content:"";position:absolute;inset:0 0 0 44px}.row:has(>svg:last-child)>.hdl{z-index:1}
+
+.adv button>i::before{z-index:1}
+/* 옆에 다른 버튼이 있는 줄은 이름 옆 꺾쇠, 비교할 채팅은 고를 자리를 점선 동그라미로 */
+:is(.mz-lo,.chl)>li>button.wi:not(:has(>svg:last-child)){padding-right:0}:is(.mz-lo,.chl)>li>button.wi:not(:has(>svg:last-child))::after{content:none}
+:is(.mz-lo,.chl)>li>button.wi .wx>b::after,.mz-lk2>span>b::after{content:"";display:inline-block;width:6px;height:6px;margin:0 0 .14em 9px;border:solid var(--cue);border-width:1.6px 1.6px 0 0;transform:rotate(45deg);transition:transform .35s var(--pop)}
+.mz-bn[aria-pressed=false]::after{content:"";flex:none;width:24px;height:24px;margin-left:auto;border-radius:50%;border:1.5px dashed var(--cue)}
+.wday::after{top:auto;bottom:22px}
+:is(.row,.chl,.mz-lo) button:active :is(b,.wx>b)::after{transform:translateX(4px) rotate(45deg);transition-duration:.06s}
+.nums>button[data-go]>span::after{border-color:color-mix(in srgb,currentColor 58%,transparent)}
+@media(max-width:339px){#app[data-w=s] .mz-tb .fl{gap:0}#app[data-w=s] .mz-tb .fl button{padding:0 11px}}

@@ -2,6 +2,7 @@ import { GLASS_IDS, GLASS_THEMES } from './glassthemes.js';
 import { alpha, contrast, ensureContrast, isHex, lightnessOf, mixHex, onAccent, withLightness } from './color.js';
 import { ACCENTS, DIRECTIONS, EDGE_V, FONTS, GRADIENTS, ICONW_V, LINEH_V, ROUND_PX, THEME_SETS, VISUAL_KEYS, GLASS_BACKS } from './themekit.js';
 
+import { isMoon, moonKit } from './moon/look.js';
 export { ACCENTS, GRADIENTS, THEME_SETS, FONTS } from './themekit.js';
 export var contrastOf = contrast;
 // v1.6.3 UI 리뉴얼: 밝은 회백 + 코랄 포인트가 기본. 색은 전부 여기 토큰에서만 나온다.
@@ -464,6 +465,7 @@ export function effectiveTheme(themeIn, mode) {
 // 새 화면(ui-kit)의 밝기·포인트 색 변수
 export function kitLook(themeIn, mode) {
   const m = mode === "light" ? "light" : "dark";
+  if (isMoon(themeIn)) return { theme: m, moon: true, vars: moonKit(themeIn, m) };
   const acc = pointFor(simpleTheme(themeIn).point, m);
   return { theme: m, vars: { "--d-accent": acc, "--d-accent-ink": onAccent(acc, acc, m === "light" ? "#18181b" : "#1a0a05").fg, "--d-accent-soft": alpha(acc, m === "light" ? 0.09 : 0.13) } };
 }

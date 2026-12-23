@@ -10,6 +10,10 @@ import { Play, Pause, StepForward, MapPin, Package, Cake, Sunrise, Sunset, Calen
 import { BackLink, Badge, BorderGlow, Button, Card, NumberTicker, Progress, Switch, cn, useStagger } from "../../../../ui-kit/index.js";
 import { pressRow } from "../../../../ui-kit/busymorph.js";
 import { SettingsScreen } from "../settings/SettingsScreen.jsx";
+import { MoonHead, MoonHelpSet, useHeadPart, useMoonHead } from "../../moon/head.jsx";
+import { MemStage } from "../../moon/MemStage.jsx";
+import { MoonHelp, MoonPerson, MoonPick, MoonStats, MoonTabs } from "../../moon/Wiki.jsx";
+import { isMoon } from "../../../ui/moon/look.js";
 import { BODY_PARTS } from "../../../engine/humanitems.js";
 import { HEAD, DETAIL, NAVEL, LAB_L, LAB_R, EARS, silPath, labelRows } from "../../../engine/bodyshape.js";   // 12-20 원래 위키의 성감대 인체 모형을 그대로
 // 2.5.7: 옆으로 미는 탭 줄. 뒤에 더 있으면 끝을 흐리게 하고 화살표를 띄운다(폰에서 '뒤에서·안 풀린 이야기'가 있는 줄 몰랐다)
@@ -59,7 +63,11 @@ function Item({ lead, title, sub, value, onClick, id, off, badge }) {
 const Person = ({ p }) => <Item lead={<Avatar name={p.name} hue={p.hue} />} title={p.name} sub={p.label} value={`호감 ${p.aff}`} onClick={p.open} />;
 
 const START = { settings: "설정", story: "이야기와 기록", tools: "도구" };   // 바로 열 수 있는 안쪽 화면(찾기·설정에서 돌아오기)
-export function MemHome({ ctx, model: M, settingsActions }) {
+export function MemHome(p) {
+  const H = useMoonHead(p.ctx, isMoon(p.ctx.prefs?.ui?.theme));
+  return <MoonHead.Provider value={H}><MemHomeIn {...p} moon={!!H} /></MoonHead.Provider>;
+}
+function MemHomeIn({ ctx, model: M, settingsActions, moon }) {
   const [page, setPage] = useState(START[M.startPage] ? { id: M.startPage, title: START[M.startPage] } : null);   // null = 첫 화면, 아니면 { id, title }. 설정에서 들어간 화면에서 돌아오면 설정부터(12-21)
   // 미리보기 위 단추가 globalThis.__duskMemPage를 바꾸고 'dusk:memvariant'를 쏘면 그 안쪽 화면을 연다(미리보기 전용)
   useEffect(() => { const f = () => { const pg = globalThis.__duskMemPage; setPage(pg ? { id: pg, title: { settings: "설정", tools: "도구", story: "이야기와 기록", wiki: "인물 위키", wiki5: "인물 위키" }[pg] ?? "" } : null); }; addEventListener("dusk:memvariant", f); return () => removeEventListener("dusk:memvariant", f); }, []);
@@ -109,7 +117,7 @@ export function MemHome({ ctx, model: M, settingsActions }) {
   }
 
   // ── 첫 화면: 무대
-  return <div ref={box} {...liteAttr}><Stage {...{ M, on, flip, prog, go }} /></div>;
+  return <div ref={box} {...liteAttr}>{moon ? <MemStage {...{ M, on, flip, prog, go, RunBox, hueOf: (n) => hueOf(M, n) }} /> : <Stage {...{ M, on, flip, prog, go }} />}</div>;
 }
 
 // ── 첫 화면: ① 무대(12-20 사용자 결정) — 메인 홈과 같은 결(12-20 사용자 '메인화면 홈과 통일감있게')
@@ -154,7 +162,11 @@ const Dots = ({ items, live }) => (
     </li>))}</ul>);
 
 // 제목 묶음(첫 화면·안쪽 화면 공통): 작은 윗글 + 굵은 제목 + 뒤에 옅은 빛무리
-const Hero = ({ kicker, title, sub, right }) => (
+const Hero = (p) => {
+  const moon = useHeadPart({ title: p.title, sub: [p.kicker?.replace(/^장기 기억( · )?/, ""), p.sub].filter(Boolean).join(", ") }, [p.title, p.sub, p.kicker]);
+  return moon ? (p.right ? <div className="flex flex-wrap gap-2">{p.right}</div> : null) : <Hero0 {...p} />;
+};
+const Hero0 = ({ kicker, title, sub, right }) => (
   <header className="relative isolate flex flex-col gap-3 @3xl:flex-row @3xl:items-end @3xl:justify-between" data-enter="">
     <span className="dk-aura" aria-hidden="true" />
     <div className="min-w-0"><p className="text-sm text-sub">{kicker}</p>
@@ -162,7 +174,7 @@ const Hero = ({ kicker, title, sub, right }) => (
     {right}
   </header>);
 // overflow-x-clip: 제목 뒤 빛무리가 좁은 폰 화면 밖으로 넘쳐 옆으로 밀리지 않게(잘라 내기만, 스크롤 상자는 안 만든다)
-const Frame = ({ children }) => <div className="@container mx-auto flex w-full max-w-6xl flex-col gap-6 overflow-x-clip px-1 pt-2 pb-8 md:p-8">{children}</div>;
+const Frame = ({ children }) => <div className="dk-mframe @container mx-auto flex w-full max-w-6xl flex-col gap-6 overflow-x-clip px-1 pt-2 pb-8 md:p-8">{children}</div>;
 
 // 지난 대화 분석 진행 칸(첫 화면·도구 화면 같이 씀): 막대 + 일시정지·계속·한 단계·취소
 function RunBox({ p, className }) {
@@ -180,7 +192,7 @@ function RunBox({ p, className }) {
     </div>);
 }
 function Stage({ M, on, flip, prog, go }) {
-  const s = M.status, t = M.todo, cast = M.people.slice(0, 8);
+  const s = M.status, t = M.todo, cast = M.people;   // 12-23: 여덟 명에서 자르지 않는다. 폰은 옆으로 밀고, PC는 아래로 이어진다
   const jumps = [["book", "위키", M.wiki.open, "rb-mem-go-wiki"], ["list", "이야기", () => go("story", "이야기와 기록")], ["tool", "도구", () => go("tools", "도구")], ["set", "설정", () => go("settings", "설정")]];
   return (
     <Frame>
@@ -209,7 +221,7 @@ function Stage({ M, on, flip, prog, go }) {
         <section aria-label="등장인물">
           <Head right={<span className="flex items-center gap-3">{(M.castN ?? M.people.length) > cast.length ? <More onClick={M.wiki.open} /> : null}<More onClick={M.openRelmap}>관계도</More></span>}>등장인물 <span className="text-sm font-medium text-faint">{M.castN ?? M.people.length}</span></Head>
           {cast.length ? (
-            <div className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-1 pb-2 [scrollbar-width:none] @3xl:grid @3xl:grid-cols-3 @3xl:overflow-visible @5xl:grid-cols-2 @6xl:grid-cols-3">
+            <div className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain px-1 pb-2 [scrollbar-width:none] @3xl:grid @3xl:max-h-[560px] @3xl:grid-cols-3 @3xl:overflow-y-auto @5xl:grid-cols-2 @6xl:grid-cols-3">
               {cast.map((p, i) => <CastCard key={p.name} p={p} i={i} />)}
             </div>) : <Card className="px-4 py-8 text-center text-sm text-faint">대화가 쌓이면 등장인물이 여기에 서요</Card>}
         </section>
@@ -228,7 +240,11 @@ function Stage({ M, on, flip, prog, go }) {
 }
 
 // ── 안쪽 화면 공통: 뒤로 + 제목 묶음. 타일은 메인 홈 바로가기 타일과 같은 모양
-const Back = ({ back }) => (
+const Back = ({ back }) => {
+  const moon = useHeadPart({ back: { label: "장기 기억", run: () => back() } }, [back]);
+  return moon ? null : <Back0 back={back} />;
+};
+const Back0 = ({ back }) => (
   <nav className="-mx-1 -mb-2 flex items-center" data-enter="">
     <BackLink label="장기 기억" onClick={back} />
   </nav>);
@@ -865,7 +881,7 @@ function WikiPage5({ M, back }) {
 
       {/* 1층 · 위키 구역: 밑줄 탭(위키 전체를 바꾼다) */}
       <ScrollNav5 label="위키 구역">{AREAS.map(([key, label, n, Ic]) => { const on = area === key; return (
-        <button key={label} type="button" onClick={() => { setArea(key); setEdit(false); }} aria-current={on ? "page" : undefined} className={cn("dk-press relative flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-sm font-semibold transition-colors [&_svg]:size-4", on ? "text-text" : "text-faint hover:text-sub")}>
+        <button key={label} type="button" onClick={() => { setArea(key); setEdit(false); }} aria-current={on ? "page" : undefined} className={cn("dk-area dk-press relative flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-sm font-semibold transition-colors [&_svg]:size-4", on ? "text-text" : "text-faint hover:text-sub")}>
           <Ic />{label}<span className={cn("text-[11px] tabular-nums", on ? "text-accent" : "")}>{n}</span>
           {on ? <i className="absolute inset-x-2 -bottom-px h-[3px] rounded-t-full bg-accent" /> : null}</button>); })}</ScrollNav5>
 
@@ -1357,7 +1373,7 @@ function BodyModel5({ side, sex }) {
 
 const At5 = ({ n }) => n == null ? null : <span className="shrink-0 rounded-full bg-raised px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-faint tabular-nums">{n + 1}번째 응답</span>;
 const Who5 = ({ M, name, size = "size-7 text-xs", go }) => { const f = <Face name={name} hue={name === "나" ? 220 : hueOf(M, name)} cls={cn("rounded-full", size)} />; return go ? <button type="button" onClick={go} aria-label={`${name} 인물 위키`} className="dk-press rounded-full">{f}</button> : f; };
-const Row5 = ({ i = 0, children, cls, doc }) => <li data-doc={doc} className={cn("list-none rounded-2xl bg-raised/45 p-3 ring-1 ring-inset ring-line animate-[dk-rise_380ms_var(--ease-out)_both] @xl:p-3.5", cls)} style={{ animationDelay: `${160 + Math.min(i, 10) * 60}ms` }}>{children}</li>;
+const Row5 = ({ i = 0, children, cls, doc }) => <li data-doc={doc} className={cn("dk-r5 list-none rounded-2xl bg-raised/45 p-3 ring-1 ring-inset ring-line animate-[dk-rise_380ms_var(--ease-out)_both] @xl:p-3.5", cls)} style={{ animationDelay: `${160 + Math.min(i, 10) * 60}ms` }}>{children}</li>;
 // 줄마다 편집 단추(편집 켜짐 + 동작이 있을 때만)
 const Acts5 = ({ items }) => { const xs = items.filter((x) => x && x[2]); return xs.length ? <EdOnly><div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-line pt-2.5">{xs.map(([l, Ic, run, danger]) => <Pill5b key={l} danger={danger} onClick={run}><Ic />{l}</Pill5b>)}</div></EdOnly> : null; };
 const Add5 = ({ run, children }) => run ? <Pill5 onClick={run}><Plus />{children}</Pill5> : null;
@@ -1365,7 +1381,13 @@ const Undo5 = ({ run }) => run ? <Pill5 onClick={run}><Repeat />되돌리기</Pi
 const run5 = (fn, ...a) => fn ? () => fn(...a) : null;
 
 // 표지(메인 홈 '장기 기억' 상태 카드 결) · 숫자 판(메인 홈 '이 채팅 숫자' 결)
-function AreaCover5({ icon: I, title, badges = [], text, edit, setEdit, children, sample, bard, i = 0 }) {
+function AreaCover5(p) {
+  const { title, badges = [], text, edit, setEdit, bard, sample, children } = p, setHelp = useContext(MoonHelpSet);
+  const moon = useHeadPart({ title, sub: badges.filter(Boolean).join(", "), actions: setEdit && !bard ? [{ id: "rb-wk-area-edit", label: edit ? "편집 끝내기" : "편집", icon: "edit", ghost: !edit, run: () => setEdit(!edit) }] : [] }, [title, badges.join(), edit, !!setEdit]);
+  useEffect(() => { if (!sample) setHelp?.({ title, help: text }); }, [title, text, setHelp]);   // eslint-disable-line
+  return moon && !sample ? <>{bard ? <Note5>BardWiki 모드에서는 위키에 없는 항목이라 비어 있을 수 있고, 고칠 수도 없어요.</Note5> : null}{children}</> : <AreaCover50 {...p} />;
+}
+function AreaCover50({ icon: I, title, badges = [], text, edit, setEdit, children, sample, bard, i = 0 }) {
   return <Card className="dk-spot relative isolate overflow-hidden rounded-[24px] p-4 animate-[dk-rise_460ms_var(--ease-out)_both] @xl:p-5" style={{ animationDelay: `${80 + i * 40}ms` }}>
     <span aria-hidden="true" className="pointer-events-none absolute -right-6 -bottom-10 -z-10 text-[color-mix(in_srgb,var(--d-text)_3.5%,transparent)] @max-md:hidden [&_svg]:size-40 [&_svg]:stroke-[1.1]"><I /></span>
     <div className="flex flex-wrap items-start gap-3">
@@ -1380,7 +1402,8 @@ function AreaCover5({ icon: I, title, badges = [], text, edit, setEdit, children
     {children}
   </Card>;
 }
-const Stats5 = ({ items, i = 1, label }) => (
+const Stats5 = (p) => (useContext(MoonHead) ? <MoonStats {...p} /> : <Stats50 {...p} />);
+const Stats50 = ({ items, i = 1, label }) => (
   <section aria-label={label} className="@container dk-spot dk-depth overflow-hidden rounded-[24px] border border-line bg-line animate-[dk-rise_460ms_var(--ease-out)_both]" style={{ animationDelay: `${80 + i * 40}ms` }}>
     <div className={cn("grid grid-cols-2 gap-px [&>*]:bg-surface", items.length === 3 ? "@xl:grid-cols-3" : items.length === 5 ? "@xl:grid-cols-5" : "@xl:grid-cols-4")}>{items.map(([l, n, I, note, hot, on]) => { const T = on ? "button" : "div";
       return <T key={l} {...(on ? { type: "button", onClick: on } : {})} className={cn("group relative flex flex-col items-start gap-2 overflow-hidden p-4 text-left", on && "dk-press", items.length % 2 && "last:col-span-2 @xl:last:col-span-1")}>
@@ -1698,7 +1721,7 @@ function BehindArea5({ M, d, edit, setEdit, sample }) {
     {d.list.length ? <Stats5 label="뒷이야기 숫자" items={[["유저가 모르는 일", hidden, Eye, "비밀·계획 · 흐리게 보여요", hidden > 0], ["복선으로 쓰는 중", d.list.filter((b) => b.hint).length, Sparkles, "요청에 넣어 은근히 비춰요"], ["드러난 일", d.list.filter((b) => b.revealed != null).length, Flag, "유저가 알게 된 것"]]} /> : null}
     <EditBar5 edit={edit} setEdit={setEdit} />
     {d.list.length ? <Sec5 id="behind" i={2} title="뒷이야기" icon={Eye}><Sub5>최근 것부터 · 흐린 글은 「엿보기」로 잠깐 볼 수 있어요</Sub5>
-      {names.length > 1 ? <div role="radiogroup" aria-label="인물" className="mb-3 flex flex-wrap gap-1.5">{[["", "전체"], ...names.slice(0, 12).map((n) => [n, n])].map(([v, l]) => <button key={l} type="button" role="radio" aria-checked={who === v} onClick={() => setWho(v)} className={cn("dk-press flex min-h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors", who === v ? "bg-accent text-accent-ink shadow-card" : "bg-raised text-sub hover:text-text")}>{v ? <Who5 M={M} name={v} size="size-5 text-[11px]" /> : null}{l}<span className="tabular-nums opacity-70">{v ? d.list.filter((b) => b.name === v).length : d.list.length}</span></button>)}</div> : null}
+      {names.length > 1 ? <div role="radiogroup" aria-label="인물" className="mb-3 flex flex-wrap gap-1.5">{[["", "전체"], ...names.map((n) => [n, n])].map(([v, l]) => <button key={l} type="button" role="radio" aria-checked={who === v} onClick={() => setWho(v)} className={cn("dk-press flex min-h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors", who === v ? "bg-accent text-accent-ink shadow-card" : "bg-raised text-sub hover:text-text")}>{v ? <Who5 M={M} name={v} size="size-5 text-[11px]" /> : null}{l}<span className="tabular-nums opacity-70">{v ? d.list.filter((b) => b.name === v).length : d.list.length}</span></button>)}</div> : null}
       <div className="mb-3 flex flex-wrap items-center gap-1.5 text-[11px] text-faint"><span className="rounded-full bg-raised px-2 py-0.5">갈래</span>{Object.values(BKIND5).map(([l, x], k) => <span key={l}>{k ? "· " : ""}<b className="font-semibold text-sub">{l}</b> {x}</span>)}</div>
       <ul key={who} className="flex flex-col gap-2">{list.map((b, k) => <BehindRow5 key={b.id ?? k} M={M} b={b} k={k} />)}</ul>
     </Sec5> : <Empty5 icon={<Eye />} text={d.off ? "‘이야기 뒤에서’가 꺼져 있어요. 장기 기억 › 설정 › 이야기 장치 › 목표·전개에서 켜요." : "아직 뒷이야기가 없어요. 이야기가 이어지면 가끔 쌓여요."} />}
@@ -1924,7 +1947,7 @@ function layout5(tab, secs) {
   // 내용 없는 묶음 제목은 뺀다
   return rows.filter((r, i) => !r.g || rows.slice(i + 1).find((x) => x.g || x.xs)?.xs);
 }
-function TabBody5({ H }) {
+function TabBody5({ H, moon }) {
   const secs = H.secs ?? [], rows = layout5(H.tab, secs);
   const [act, setAct] = useState(0), [toc, setToc] = useState(false);
   const boxRef = useRef(null);
@@ -1940,22 +1963,28 @@ function TabBody5({ H }) {
       <i className={cn("absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-accent transition-opacity duration-300", act === i ? "opacity-100" : "opacity-0")} /><span className={act === i ? "text-accent" : "text-faint"}><Ic /></span><span className="min-w-0 truncate">{s.title || "기록"}</span></button>); });
   let gi = 0;
   return (
-    <div className={cn("grid items-start gap-5", secs.length > 2 && "@5xl:grid-cols-[minmax(0,1fr)_200px]")}>
-      <div ref={boxRef} className="flex min-w-0 flex-col gap-4">
-        {secs.length > 2 ? <div className="@5xl:hidden">
+    <div className={cn("grid items-start gap-5", secs.length > 2 && !moon && "@5xl:grid-cols-[minmax(0,1fr)_200px]", moon && "dk-wkbody")}>
+      <div ref={boxRef} className={cn("flex min-w-0 flex-col", moon ? "gap-11" : "gap-4")}>
+        {secs.length > 2 && !moon ? <div className="@5xl:hidden">
           <button type="button" aria-expanded={toc} onClick={() => setToc(!toc)} className="dk-press flex min-h-10 w-full items-center gap-2 rounded-2xl bg-raised px-3.5 text-sm text-sub ring-1 ring-inset ring-line"><List className="size-4" /><span className="min-w-0 flex-1 truncate text-left">이 탭에서 · <b className="text-text">{secs[act]?.title || "기록"}</b></span><ChevronDown className={cn("size-4 transition-transform duration-300", toc && "rotate-180")} /></button>
           {toc ? <nav aria-label="이 탭 목차" className="mt-2 grid grid-cols-2 gap-1 rounded-2xl bg-[var(--d-surface)] p-1.5 shadow-card ring-1 ring-inset ring-line animate-[dk-rise_220ms_var(--ease-out)]">{tocItems}</nav> : null}</div> : null}
         {rows.map((r, k) => r.g ? <Group5 key={`g${k}`} i={gi++} sub={r.sub}>{r.g}</Group5> : (
-          <div key={k} className={cn("grid min-w-0 items-start gap-4 animate-[dk-rise_420ms_var(--ease-out)_both]", r.xs.length === 2 && "@3xl:grid-cols-2", r.xs.length >= 3 && "@3xl:grid-cols-3")} style={{ animationDelay: `${Math.min(k, 8) * 60}ms` }}>
+          <div key={k} className={cn("grid min-w-0 items-start animate-[dk-rise_420ms_var(--ease-out)_both]", moon ? "gap-x-12 gap-y-11" : "gap-4", r.xs.length === 2 && "@3xl:grid-cols-2", r.xs.length >= 3 && "@3xl:grid-cols-3")} style={{ animationDelay: `${Math.min(k, 8) * 60}ms` }}>
             {r.xs.map((i) => <div key={i} className="min-w-0"><slot name={secs[i].slot} data-i={i} /></div>)}</div>))}
       </div>
-      {secs.length > 2 ? <nav aria-label="탭 목차" className="sticky top-24 hidden max-h-[calc(100vh-8rem)] flex-col gap-0.5 overflow-y-auto rounded-2xl border border-line bg-[var(--d-surface)] p-2 shadow-card [scrollbar-width:none] animate-[dk-rise_420ms_var(--ease-out)_both] @5xl:flex" style={{ animationDelay: "240ms" }}>
+      {secs.length > 2 && !moon ? <nav aria-label="탭 목차" className="sticky top-24 hidden max-h-[calc(100vh-8rem)] flex-col gap-0.5 overflow-y-auto rounded-2xl border border-line bg-[var(--d-surface)] p-2 shadow-card [scrollbar-width:none] animate-[dk-rise_420ms_var(--ease-out)_both] @5xl:flex" style={{ animationDelay: "240ms" }}>
         <p className="px-2.5 pt-1 pb-1.5 text-[11px] font-semibold text-faint">이 탭에서</p>{tocItems}</nav> : null}
     </div>);
 }
 
 function PeopleArea5({ W }) {
-  const P = W.pw, H = W.ph;
+  const P = W.pw, H = W.ph, moon = !!useContext(MoonHead);
+  if (moon) return (
+    <div className="flex min-w-0 flex-col gap-6">
+      <MoonPick P={P} people={W.people ?? []} hueOf={(n) => hueOf({ people: W.people ?? [] }, n)} />
+      {H ? <><MoonPerson H={H} /><MoonTabs H={H} /></> : null}
+      <div key={H ? `${H.key}-${H.tab}` : "x"} className="min-w-0 animate-[dk-rise_360ms_var(--ease-out)_both]">{H?.secs ? <><TabBody5 H={H} moon /><MoonHelp secs={H.secs} /></> : <slot name="dk-people" />}</div>
+    </div>);
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <PeoplePick5 P={P} people={W.people ?? []} />
@@ -1970,8 +1999,12 @@ function PeopleArea5({ W }) {
     </div>);
 }
 
-export function MemWiki({ model: W }) {
-  const [edit, setEdit0] = useState(!!W.edit);
+export function MemWiki({ model, ctx }) {
+  const H = useMoonHead(ctx, isMoon(ctx?.prefs?.ui?.theme));
+  return <MoonHead.Provider value={H}><MemWikiIn model={model} /></MoonHead.Provider>;
+}
+function MemWikiIn({ model: W }) {
+  const [edit, setEdit0] = useState(!!W.edit), [help, setHelp] = useState(null), moon = !!useContext(MoonHead);
   const setEdit = (v) => { setEdit0(v); W.setEdit?.(v); };
   const M = { people: W.people ?? [] };
   const n = W.counts ?? {};
@@ -1982,12 +2015,13 @@ export function MemWiki({ model: W }) {
       <Hero kicker={`장기 기억 · ${W.bot}${W.chat ? ` · ${W.chat}` : ""}`} title="위키" right={W.chats?.length > 1 ? <select aria-label="채팅 선택" value={W.chatIndex} onChange={(e) => W.pickChat(+e.target.value)} className="min-h-9 max-w-56 rounded-xl bg-raised px-3 text-sm ring-1 ring-inset ring-line">{W.chats.map((c) => <option key={c.index} value={c.index}>{c.name}</option>)}</select> : null} />
       {W.notices?.map((t) => <Note5 key={t}>{t}</Note5>)}
       <ScrollNav5 label="위키 구역">{AREAS.map(([key, label, c, Ic]) => { const on = W.area === key; return (
-        <button key={key} type="button" onClick={() => { setEdit(false); W.setArea(key); }} aria-current={on ? "page" : undefined} className={cn("dk-press relative flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-sm font-semibold transition-colors [&_svg]:size-4", on ? "text-text" : "text-faint hover:text-sub")}>
+        <button key={key} type="button" onClick={() => { setEdit(false); W.setArea(key); }} aria-current={on ? "page" : undefined} className={cn("dk-area dk-press relative flex min-h-11 shrink-0 items-center gap-1.5 px-3 text-sm font-semibold transition-colors [&_svg]:size-4", on ? "text-text" : "text-faint hover:text-sub")}>
           <Ic />{label}<span className={cn("text-[11px] tabular-nums", on ? "text-accent" : "")}>{c}</span>
           {on ? <i className="absolute inset-x-2 -bottom-px h-[3px] rounded-t-full bg-accent" /> : null}</button>); })}</ScrollNav5>
-      <Ed5.Provider value={edit}>
+      <MoonHelpSet.Provider value={setHelp}><Ed5.Provider value={edit}>
         <div key={W.area} className="flex min-w-0 flex-col gap-4">{W.area === "people" ? (W.pw ? <PeopleArea5 W={W} /> : <div className="min-w-0 rounded-[24px] bg-[var(--d-surface)] p-3 shadow-card ring-1 ring-inset ring-line @xl:p-4"><slot name="dk-people" /></div>) : <AreaBody5 area={W.area} M={M} D={W} edit={edit} setEdit={setEdit} />}</div>
-      </Ed5.Provider>
+      </Ed5.Provider></MoonHelpSet.Provider>
+      {moon && help && W.area !== "people" ? <MoonHelp secs={[{ slot: "a", ...help }]} /> : null}
       <BotFold5 slot={!!W.botSettings} />
     </Frame>);
 }

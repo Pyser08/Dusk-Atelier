@@ -47,8 +47,8 @@ async function run({ drop = false, orig = false, none = false } = {}) {
   await hook.output("안개가 걷히고 등대 불빛이 부두를 길게 비췄다. 세린이 고개를 들었다."); await new Promise((r) => setTimeout(r, 80)); return html;
 }
 test("옵션 없는 프로바이더: 리스바드처럼 답이 남으면 토큰과 기억 전달을 상자에 보여 준다", async () => {
-  const h = await run(); assert.match(h, /캐시 900 \/ 입력 1,000토큰/); assert.match(h, /넣은 기억이 AI에게 보낸 글에 들어 있어요/); assert.doesNotMatch(h, /덜 갔어요/);
-  const d = await run({ drop: true }); assert.match(d, /기억이 덜 갔어요[\s\S]*찾지 못했어요/); assert.match(d, /캐시 900 \/ 입력 1,000토큰/, "기억이 빠져도 토큰은 읽는다");
+  const h = await run(); assert.match(h, /캐시 90% \(입력 1,000 중 900토큰\)/); assert.match(h, /넣은 기억이 AI에게 보낸 글에 들어 있어요/); assert.doesNotMatch(h, /덜 갔어요/);
+  const d = await run({ drop: true }); assert.match(d, /기억이 덜 갔어요[\s\S]*찾지 못했어요/); assert.match(d, /캐시 90% \(입력 1,000 중 900토큰\)/, "기억이 빠져도 토큰은 읽는다");
 });
 test("원본 리스처럼 답이 안 남으면 토큰은 모름, 기억 전달은 확인. 아무것도 없으면 모름", async () => {
   const h = await run({ orig: true }); assert.match(h, /실제 토큰을 못 읽었어요/); assert.match(h, /들어 있어요/); assert.match(h, /답과 토큰 수를 기록에 남기지 않아요/);

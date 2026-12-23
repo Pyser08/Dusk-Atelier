@@ -49,7 +49,9 @@ test('포인트 색은 밝기마다 읽을 수 있게 맞춘다', () => {
 });
 
 test('새 화면(ui-kit)도 같은 밝기·포인트 색', () => {
-  const k = kitLook({ v: 3, point: "#3b82f6", mode: "light" }, "light");
+  const m = kitLook({ v: 3, point: "#3b82f6", mode: "light" }, "light");   // 달 화면
+  assert.ok(m.moon && contrastOf(m.vars["--d-accent-ink"], m.vars["--d-accent"]) >= 4.5);
+  const k = kitLook({ v: 3, point: "#3b82f6", mode: "light", look: "classic" }, "light");
   assert.equal(k.theme, "light");
   assert.equal(k.vars["--d-accent"], pointFor("#3b82f6", "light"));
   assert.ok(contrastOf(k.vars["--d-accent-ink"], k.vars["--d-accent"]) >= 4.5);

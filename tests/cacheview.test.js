@@ -15,12 +15,12 @@ function setup({ reads = [{ gemini: true, input: 20000, cached: 16000 }], doc = 
   return h;
 }
 const turn = async (h, o = {}, text = T) => { h.sent({ key: "c", sentAt: 1e6, n: 3, dropped: 0, ...o }); await h.hooks.output(text); await wait(); };
-test("응답 뒤 실제 값을 로어북 상자 아래에 붙이고, 이미 그려진 빈 자리도 채운다", async () => {
+test("응답 뒤 실제 값을 글 아래, 로어북 알약 위에 붙이고, 이미 그려진 빈 자리도 채운다", async () => {
   const h = setup(); await h.v.start(); h.sent({ key: "c", sentAt: 1e6, n: 3 }); await h.hooks.output(T.slice(0, 30)); await h.hooks.output(T);
   const early = await h.hooks.display(T); assert.match(early, /class="dusk-cache-[a-z0-9]+" x-dusk="cache"><\/div>$/, "읽기 전에는 빈 자리");
   await wait(); assert.equal(h.reads, 1, "응답이 끝난 뒤 한 번만"); assert.match(h.html, /캐시 80% \(입력 20,000 중 16,000토큰\)/); assert.match(h.sel[0], /\.x-risu-dusk-cache-/);
   const withLore = T + loreButtonHtml({ entries: [], method: "prompt" }), out = await h.hooks.display(withLore);
-  assert.ok(out.startsWith(withLore)); assert.ok(out.indexOf('x-dusk="cache"') > out.indexOf('x-dusk="lore"')); assert.match(out, /⚡ 캐시 80%/);
+  assert.ok(out.startsWith(T)); assert.ok(out.endsWith(withLore.slice(T.length)), "알약은 그대로"); assert.ok(out.indexOf('x-dusk="cache"') < out.indexOf('x-dusk="lore"'), "캐시 상자가 알약 줄보다 위"); assert.match(out, /⚡ 캐시 80%/);
   assert.equal(await h.hooks.display(out), out, "두 번 붙이지 않음"); assert.equal(await h.hooks.display("전혀 다른 예전 응답 글이에요 길게"), "전혀 다른 예전 응답 글이에요 길게");
 });
 test("기록이 늦으면 다시 읽고, 끝내 없으면 이유를 적은 작은 상자(기록 목록·보고서엔 안 넣음)", async () => {
@@ -113,9 +113,9 @@ test("12-01 비용: 가격표로 이번 값·아낀 값을 붙이고, 누르면 
   await v.start(); tail.sent({ key: "c", sentAt: 1e6, n: 3 }); await hooks.output(T); await wait(30);
   const r = v.list()[0]; assert.ok(Math.abs(r.price.total - 0.00245) < 1e-9); assert.ok(r.price.saved > 0);
   assert.match(html, /<summary aria-label="⚡ 캐시 80% \(입력 10,000 중 8,000토큰\) · 이번 \$0\.0025 · 아낌 \$0\.0018"/);
-  assert.match(html.slice(0, html.indexOf("</summary>")), /⚡ 80%.*\$0\.0025.*−\$0\.0018 아낌/s, "닫힌 칩에 배지·값·아낌");
+  assert.match(html.slice(0, html.indexOf("</summary>")), /캐시 80%.*\$0\.0025.*\$0\.0018 아낌/s, "닫힌 줄에 배지·값·아낌");
   const top = html.slice(0, html.indexOf("상세 정보"));
-  assert.match(top, /출력 400토큰/); assert.ok(!top.includes("판정"), "진단은 상세 안에만");
+  assert.match(top, /출력 400토큰/); assert.match(top, />400<\/span>토큰/); assert.ok(!top.includes("판정"), "진단은 상세 안에만");
   assert.match(html, /data-dusk-copy=/);
   assert.ok(clickFn, "복사 버튼에 클릭 연결"); await clickFn(); assert.match(copied[0], /이번 응답 \$0\.0025/); assert.match(said[0], /복사했어요/);
   await v.stop();

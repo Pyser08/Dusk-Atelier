@@ -7,6 +7,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Brain, Package, ChevronDown, ChevronRight, CornerDownLeft, Cpu, Dices, MessageSquare, Monitor, RotateCcw, Search, Sparkles, Zap } from "lucide-react";
 import { BackLink, Badge, Button, EmptyState, SettingGroup, SettingRow, Skeleton, cn, useStagger } from "../../../../ui-kit/index.js";
+import { isMoon } from "../../../ui/moon/look.js";
+import { SetCards } from "../../moon/SetCards.jsx";
+import { Row, Sec } from "../../moon/kit.jsx";
+import { homeAct } from "../home2/index.jsx";
 import { DEFS, GROUPS as ALL_GROUPS, readDef, isChanged } from "../../settings/defs.js";
 import { useSettings, usePins, isCx } from "../../settings/useSettings.jsx";
 
@@ -22,6 +26,7 @@ export function SettingsScreen({ ctx, actions, groups, embedded = false, only, f
   const [g, setG] = useState(GROUPS[0]?.id), [q, setQ] = useState("");
   const single = GROUPS.length === 1;   // 묶음 하나뿐(애드온 설정)이면 목차 없이 바로 내용
   const [opened, setOpened] = useState(single);   // 폰: 묶음 하나를 열었는지
+  const moon = !embedded && isMoon(ctx.prefs?.ui?.theme), hAct = useMemo(() => (moon ? homeAct(ctx) : null), []);   // eslint-disable-line
   // 폰인지: 화면 크기가 아니라 이 화면(플러그인 창 안) 너비로
   const root = useRef(null), [narrow, setNarrow] = useState(false);
   useLayoutEffect(() => {
@@ -57,6 +62,11 @@ export function SettingsScreen({ ctx, actions, groups, embedded = false, only, f
   const movedIn = (gid) => ALL.filter((d) => d.group === gid).length;
 
   const box = useRef(null);
+  // '달': 제목은 밤하늘 머리에 하나만. 폰에서 묶음을 열면 머리가 그 묶음 이름으로 바뀐다
+  useEffect(() => {
+    if (!moon || single) return; const x = narrow && opened ? GROUPS.find((y) => y.id === g) : null;
+    ctx.hero?.(x ? { back: { label: "설정", run: () => setOpened(false) }, title: x.label, phase: 0.75 } : { title: "설정", sub: "찾아서 바로 바꿔요.", phase: 0.75 });
+  }, [moon, narrow, opened, g]);   // eslint-disable-line
   useStagger(box, [g, opened, !!S, !!X], { step: 22, max: 16, duration: 300 });   // 묶음을 바꾸면 줄이 차례로
   // 찾은 칸으로 가기: 묶음을 열고 그 줄로 스크롤해 잠깐 반짝인다
   useEffect(() => {
@@ -145,7 +155,7 @@ export function SettingsScreen({ ctx, actions, groups, embedded = false, only, f
   const shown = hits.slice(0, 8);
   const searchBox = (
     <div className="relative w-full">
-      <label className="flex h-10 w-full items-center gap-2 rounded-full border border-line bg-raised px-4 text-sm focus-within:border-accent">
+      <label className="dk-find flex h-10 w-full items-center gap-2 rounded-full border border-line bg-raised px-4 text-sm focus-within:border-accent">
         <Search className="size-4 shrink-0 text-faint" /><input id="rb-set2-find" value={q} onChange={(e) => setQ(e.target.value)} onCompositionUpdate={(e) => setQ(e.currentTarget.value)} onKeyDown={onKey} placeholder="설정 찾기 (예: 캐시, 로어북)" aria-label="설정 찾기"
           role="combobox" aria-expanded={!!key} aria-controls="rb-set2-hits" aria-activedescendant={key && shown[act] ? `rb-hit-${act}` : undefined} autoComplete="off" className="w-full bg-transparent outline-none placeholder:text-faint" />
       </label>
@@ -179,25 +189,27 @@ export function SettingsScreen({ ctx, actions, groups, embedded = false, only, f
 
   // 폰: 묶음 목록 → 눌러서 들어가기(뒤로 단추). 찾기는 목록 위에서
   if (narrow) return (
-    <div ref={root} className={cn("@container mx-auto flex w-full flex-col gap-4", embedded ? "py-2" : "p-4")} data-narrow="">
+    <div ref={root} className={cn("@container mx-auto flex w-full flex-col gap-4", embedded ? "py-2" : moon ? "px-[22px] pt-5 pb-8" : "p-4")} data-narrow="">
       {opened ? <>
-        {single ? null : <BackLink id="rb-set2-back" label="설정" onClick={() => setOpened(false)} className="-mb-3" />}
-        <section ref={box} className="flex min-w-0 flex-col gap-4" aria-live="polite">{title}{content}</section>
+        {single || moon ? null : <BackLink id="rb-set2-back" label="설정" onClick={() => setOpened(false)} className="-mb-3" />}
+        <section ref={box} className="flex min-w-0 flex-col gap-4" aria-live="polite">{moon ? null : title}{content}</section>
       </> : <>
-        <header className="flex flex-col gap-3">{embedded ? null : <div><h1 className="text-xl font-extrabold tracking-[-0.03em]">설정</h1><p className="text-sm text-sub">모든 봇에 공통으로 적용돼요. 바꾸면 바로 저장돼요.</p></div>}{searchBox}</header>
+        <header className="flex flex-col gap-3">{embedded || moon ? null : <div><h1 className="text-xl font-extrabold tracking-[-0.03em]">설정</h1><p className="text-sm text-sub">모든 봇에 공통으로 적용돼요. 바꾸면 바로 저장돼요.</p></div>}{searchBox}</header>
         <section ref={box} className="flex min-w-0 flex-col gap-4" aria-live="polite">
-          <nav aria-label="설정 묶음" className="dk-glass divide-y divide-line overflow-hidden rounded-xl border border-line">{GROUPS.map((x) => navItem(x, true))}</nav>
+          {moon ? <><SetCards ctx={ctx} act={hAct} /><Sec title="모두 보기" className="mt-5"><nav aria-label="설정 묶음" className="flex flex-col">{GROUPS.map((x) => <Row key={x.id} data-group={x.id} icon={ICONS[x.icon]} title={x.label} sub={x.desc.replaceAll("·", ", ").replaceAll("⚡", "")} badge={changedIn(x.id) ? `바꾼 것 ${changedIn(x.id)}` : null} onClick={() => pick(x.id)} />)}</nav></Sec></>
+            : <nav aria-label="설정 묶음" className="dk-glass divide-y divide-line overflow-hidden rounded-xl border border-line">{GROUPS.map((x) => navItem(x, true))}</nav>}
         </section>
       </>}
       {foot && (!opened || single) ? foot : null}
     </div>);
 
   return (
-    <div ref={root} className={cn("@container mx-auto flex w-full max-w-5xl flex-col gap-5", embedded ? "py-2" : "p-4 md:p-8")}>
+    <div ref={root} className={cn("@container mx-auto flex w-full max-w-5xl flex-col gap-5", embedded ? "py-2" : moon ? "px-10 py-8" : "p-4 md:p-8")}>
       <header className="relative z-20 flex flex-wrap items-end justify-between gap-3">
-        {embedded ? <span /> : <div><h1 className="text-xl font-extrabold tracking-[-0.03em]">설정</h1><p className="text-sm text-sub">모든 봇에 공통으로 적용돼요. 바꾸면 바로 저장돼요.</p></div>}
-        <div className="w-full sm:w-80">{searchBox}</div>
+        {embedded || moon ? <span hidden={moon} /> : <div><h1 className="text-xl font-extrabold tracking-[-0.03em]">설정</h1><p className="text-sm text-sub">모든 봇에 공통으로 적용돼요. 바꾸면 바로 저장돼요.</p></div>}
+        <div className={cn("w-full", moon ? "max-w-xl" : "sm:w-80")}>{searchBox}</div>
       </header>
+      {moon ? <SetCards ctx={ctx} act={hAct} /> : null}
       <div className="flex gap-6">
         {single ? null : <nav aria-label="설정 묶음" className="flex w-48 shrink-0 flex-col gap-0.5">{GROUPS.map((x) => navItem(x, false))}</nav>}
         <section ref={box} className="flex min-w-0 flex-1 flex-col gap-5" aria-live="polite">{title}{content}</section>
