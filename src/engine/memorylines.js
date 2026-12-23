@@ -67,8 +67,10 @@ const SUBJ = "the focus character";
 function stage2Rules(N, { light, beliefs, wiki, extraLines, fillLines = [] }) {
   const r = ["Check first:"];
   // 2.2.30: like 줄(호감 +n)은 묻지 않는다 — 호감도는 감정·친밀도·첫인상으로 엔진이 계산(affinityderive.js)
-  r.push(`to|Other|warm or cold or same|deed|exact quote      how ${N} treated Other (max 3 lines). deed: help attack confess refuse promise apologize touch flirt jealous none (touch/flirt = romantic or sexual; jealous only between lovers)`);
-  r.push(`   Other can be ANY character, not only {{user}} — write romantic pull between other characters too. Judge it by ${N}'s own taste and the real chemistry: {{user}} is not special; never mark flirt/confess/touch toward {{user}} unless newest clearly shows ${N} doing it for a reason that fits ${N}.`);
+  r.push(`to|Other|warm or cold or prickly or same|deed|exact quote      how ${N} treated Other (max 3 lines). deed: help attack scorn confess refuse promise apologize touch flirt jealous none (touch/flirt = romantic or sexual; jealous only between lovers)`);
+  // 12-23 말투를 적대감으로 읽던 것: 까칠한 말투를 고를 칸(prickly)을 따로 주고, 적대감은 해치거나(attack) 진심으로 미워할 때(scorn)만
+  r.push(`   Judge deeds, not tone. prickly = rough words, no ill will (tsundere, blunt, teasing, embarrassed). cold = really shuts Other out. attack = harms or betrays on purpose; scorn = sincere hate.`);
+  r.push(`   Other can be ANY character, not only {{user}} — write romantic pull between other characters too. Judge it by their own taste and the real chemistry: {{user}} is not special; never mark flirt/confess/touch toward {{user}} unless newest clearly shows it, for a reason that fits them.`);
   if (wiki) r.push(`now|${N}'s relationship with {{user}} right now, one sentence      only if it changed; it replaces card.relationship`);
   r.push("Quotes: 4-30 characters copied EXACTLY from newest. A line whose quote is not in the text is thrown away.");
   r.push("", "Only if newest shows it:");
@@ -388,13 +390,15 @@ export function fromStage1(lines, { known = [], source = "", openIds = null } = 
 
 // ── 2단계: 줄 → 그 인물의 세부 ──
 const DEED = {
-  help: { trust: 1, affection: 1 }, attack: { hostility: 2, trust: -2 }, confess: { affection: 1, attraction: 2 }, refuse: { affection: -1, attraction: -1 },
+  help: { trust: 1, affection: 1 }, attack: { hostility: 2, trust: -2 }, scorn: { hostility: 1 }, confess: { affection: 1, attraction: 2 }, refuse: { affection: -1, attraction: -1 },
   promise: { trust: 1 }, apologize: { hostility: -1, trust: 1 }, touch: { attraction: 1 }, flirt: { attraction: 1 }, jealous: { possess: 1, exclusive: 1 }, none: {},
 };
-const ATT = { warm: { affection: 1 }, cold: { affection: -1, hostility: 1 }, same: {} };
-const DEED_ALIAS = { 도움: "help", 공격: "attack", 고백: "confess", 거절: "refuse", 약속: "promise", 사과: "apologize", 스킨십: "touch", 유혹: "flirt", 질투: "jealous", 없음: "none" };
+// 12-23 cold는 거리를 두는 것일 뿐 적대감이 아니다(예전엔 +1이라 까칠한 말투만으로 쌓였다). 적대감은 attack·scorn만 올린다
+const ATT = { warm: { affection: 1 }, cold: { affection: -1 }, prickly: {}, same: {} };
+const KIND = new Set(["help", "confess", "promise", "apologize", "touch", "flirt", "jealous"]);
+const DEED_ALIAS = { 도움: "help", 공격: "attack", 경멸: "scorn", 증오: "scorn", 고백: "confess", 거절: "refuse", 약속: "promise", 사과: "apologize", 스킨십: "touch", 유혹: "flirt", 질투: "jealous", 없음: "none" };
 const START_ALIAS = { 친함: "close", 친한: "close", 가까움: "close", 가족: "close", 연인: "close", 아는: "friendly", 지인: "friendly", 안면: "friendly" };
-const ATT_ALIAS = { 따뜻: "warm", 따뜻함: "warm", 차가움: "cold", 차갑: "cold", 같음: "same", 보통: "same" };
+const ATT_ALIAS = { 따뜻: "warm", 따뜻함: "warm", 차가움: "cold", 차갑: "cold", 까칠: "prickly", 까칠함: "prickly", 츤데레: "prickly", tsundere: "prickly", 퉁명: "prickly", 같음: "same", 보통: "same" };
 const ATTR_CATS = new Set(["pref", "rel", "job", "home", "belief", "look", "trait", "status"]);
 
 // 반환: { entry: 인물 항목에 덧붙일 필드, emo, talk, rift, bond, belief }
@@ -428,7 +432,9 @@ export function fromStage2(lines, name, { known = [], source = "", light = false
     } else if (tag === "to" && emo.length < 3) {
       const to = targetName(f[0], known, source);
       if (!to || nk(to) === nk(name)) continue;
-      const att = ATT_ALIAS[f[1]] ?? YN3(f[1], Object.keys(ATT), "same"), deed = DEED_ALIAS[f[2]] ?? YN3(f[2], Object.keys(DEED), "none"), q = (f[3] ?? "").trim();
+      let att = ATT_ALIAS[f[1]] ?? YN3(f[1], Object.keys(ATT), "same"), deed = DEED_ALIAS[f[2]] ?? YN3(f[2], Object.keys(DEED), "none"); const q = (f[3] ?? "").trim();
+      if (att === "cold" && KIND.has(deed)) att = "prickly";   // 차갑다면서 돕거나 고백했다 = 말투만 까칠한 것
+      if (att === "prickly" && (deed === "scorn" || deed === "refuse")) deed = "none";   // 까칠하다고 봤으면 미움·거절로 세지 않는다
       if (q && source && !quoteOk(q, source)) continue;   // 본문에 없는 근거 = 지어낸 판단
       const t = {};
       for (const src of [ATT[att], DEED[deed]]) for (const [tag2, d] of Object.entries(src)) t[tag2] = (t[tag2] ?? 0) + d;
