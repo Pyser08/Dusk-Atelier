@@ -47,6 +47,7 @@ import { isGenerating } from "../../src/engine/safety.js";
 import { dbRead } from "../../src/data/dbcache.js";
 import { loadPrimaryUserName } from "../../src/data/usernames.js";
 import { setPastPersonas } from "../../src/engine/pastpersona.js";
+import { createWikiFeed } from "../../src/ui/screens/memory/wikifeed.js";
 
 const log = (m) => console.log(`[Dusk Atelier] ${m}`);
 
@@ -161,7 +162,7 @@ export async function activate(api, ctx) {
     registerMemoryMethods(globalThis.__duskBridge, memory, { api, log }),   // 0.3.75 외부 플러그인용 memory.* (DA Interop, 코어 2.2.72+)
     ext.add("svc", "affhud", affhud),
     ext.add("svc", "memoryButton", memBtn),
-    ext.add("svc", "memoryui", { tracked, STAGE_NAMES, cardSettings, openEmbedModal, openHypaModal, openSettingsHistory, askRefresh }),   // 12-17 새 설정 화면(코어)이 옛 창을 빌려 연다
+    ext.add("svc", "memoryui", { tracked, STAGE_NAMES, cardSettings, openEmbedModal, openHypaModal, openSettingsHistory, askRefresh, wikiFeed: createWikiFeed }),   // 12-17 새 설정 화면(코어)이 옛 창을 빌려 연다
     ext.add("slot", "home.quick", (c) => quickRows(c, memory)),
     ext.add("data", "home.quick", (c) => quickRowData(c, memory)),   // 12-18 새 홈 빠른 설정(같은 줄을 데이터로)   // 0.3.22 홈 빠른 설정: 캐릭터 상태창·장면 상태창
     ext.add("slot", "home.cache", (c) => cacheRows(c, memory)),
