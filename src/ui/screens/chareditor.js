@@ -44,7 +44,7 @@ var CHAR_INFO_LABELS = {
   utilityBot: "도구 봇",
   moduleNamespace: "모듈 네임스페이스"
 };
-function charToView(ch) {
+export function charToView(ch) {
   const v = {};
   for (const [k, val] of Object.entries(ch)) if (!SKIP.has(k)) v[k] = val;
   v.chaId = ch.chaId;
@@ -54,7 +54,7 @@ function charToView(ch) {
   }
   return v;
 }
-function viewToChar(fresh, view, original) {
+export function viewToChar(fresh, view, original) {
   const out = { ...fresh };
   const unmap = (v) => {
     const o = { ...v };

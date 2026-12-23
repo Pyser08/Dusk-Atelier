@@ -5,13 +5,13 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",Pretenda
 button,input{font:inherit;color:inherit;border:0;background:none;padding:0;border-radius:0}
 button{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 img{display:block}ul,ol{list-style:none;padding:0}
-svg.i{width:1.5em;height:1.5em;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.i{width:1.5em;height:1.5em;fill:none;stroke:currentColor;stroke-width:var(--iw,1.6);stroke-linecap:round;stroke-linejoin:round;flex:none}
 
 /* 바깥(하늘) = 메뉴와 조작, 안쪽(종이) = 내용 */
 #app{--gold:#ecd9ae;--pearl:radial-gradient(circle at 34% 28%,#fffdf7 0,#f3e8cf 46%,#d9c597 100%);
  --t1:12px;--t2:14px;--t3:17px;--t4:21px;--t5:40px;--pad:22px;--top:56px;--nav:78px;--rail:0px;
  --pop:cubic-bezier(.3,1.5,.5,1);--out:cubic-bezier(.2,.8,.2,1);--hair:rgba(255,255,255,.1);
- --night:radial-gradient(130% 90% at 88% 108%,var(--sky3),#0000 72%),linear-gradient(180deg,var(--sky1),var(--sky0));
+ --night:radial-gradient(130% 90% at 88% 108%,var(--sky3),#0000 72%),linear-gradient(var(--nd,180deg),var(--sky1),var(--sky0));
  --edge:inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 1px rgba(255,255,255,.07);
  position:relative;width:100%;height:100%;overflow:hidden;overflow:clip;background:var(--sky0);color:var(--ink);font-size:var(--t3);line-height:1.5;letter-spacing:-.012em;word-break:keep-all;overflow-wrap:anywhere;isolation:isolate;
  transition:--sky4 .4s var(--out),--sky3 .4s var(--out) .06s,--sky2 .4s var(--out) .12s,--sky1 .4s var(--out) .18s,--sky0 .45s var(--out) .24s,--paper .3s,--low .3s,--low2 .3s,--fill .3s,--trk .3s}

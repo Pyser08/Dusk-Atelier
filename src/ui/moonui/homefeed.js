@@ -18,7 +18,7 @@ export function createHomeFeed(ctx, { changed }) {
     };
     changed(x);
     if (c) faceUrl(ctx, c.chaId, c.ci).then((u) => { if (my === run) changed({ face: u ?? null }); }).catch(() => {});
-    A().notices(() => load()).then((n) => { if (my === run) changed({ cards: [n.top, n.disc].filter(Boolean) }); }).catch(() => {});
+    A().notices(() => load()).then((n) => { if (my === run) changed({ cards: [n.top, n.disc] }); }).catch(() => {});
   }
   return {
     load, wiki: (n) => d && openWiki(ctx, d, n), mem: (j) => openMem(ctx, j), analyze: () => openAnalyze(ctx),

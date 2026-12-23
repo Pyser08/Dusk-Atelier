@@ -1,15 +1,47 @@
 /* 앱에 붙이며 더한 것: 옛 화면을 담는 종이, 리스 창 안에서의 자리 */
 .scr.host { overflow: hidden auto; }
-.scr.host > .sheet { height: calc(100% - var(--top)); padding: 0; overflow: hidden; }
+.scr.host > .sheet { height: calc(100% - var(--top)); padding: 0 !important; overflow: hidden; }
+.scr.host .hero .txt p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.scr.host .hero:has(h1.long) .txt p { -webkit-line-clamp: 1; }
 .scr.host > .sheet > .in { max-width: none; height: 100%; padding: 0; margin: 0; display: flex; min-height: 0; }
-.adtop { margin-top: 0; }
+.adtop { margin-top: 20px; }
 .adtop .btn { height: 44px; }
 .set .txt1[hidden] { display: none; }
 .pickb + .txt1 { margin-top: 8px; }
 
 #hmn:not(:empty) { margin-bottom: 28px; }
+#hmd:not(:empty) { margin-top: 32px; }
 .spin1 .i { animation: spin1 .9s linear infinite; }
 @keyframes spin1 { to { transform: rotate(1turn); } }
 .said>.whn { display: inline; font-weight: 600; }
-.req .tno { padding: 6px 0 4px; }
+.req .tno { padding: 6px 20px 4px; }
 .req .tno b { display: block; font-size: 17px; }
+.ct8f{width:100%;height:320px;border:0;border-radius:22px;display:block;background:var(--low)}.ctg .ct8f{height:180px;pointer-events:none}
+.ctx8 label{grid-template-columns:minmax(0,7em) minmax(0,1fr) 4em}
+.elb small.hot{background:#fff;color:#1b1a26;border-radius:10px;min-width:22px;padding:1px 6px;text-align:center;font-weight:600}
+/* 꾸미기: 고른 값만 덮는다 */
+.top::before{background:color-mix(in srgb,var(--sky0) min(100%,calc(82%*var(--ok,1))),transparent)}.nav{background:color-mix(in srgb,var(--sky0) min(100%,calc(90%*var(--ok,1))),transparent)}
+.b3{opacity:min(1,var(--gk,1))}.band:not(.b3){opacity:min(1,var(--gk,1))}
+#app[data-lk-den=촘촘하게] .go{min-height:56px;padding:6px 0}#app[data-lk-den=넉넉하게] .go{min-height:84px;padding:16px 0}
+#app[data-lk-hc] .sheet,#app[data-lk-hc] .pan:not(.qp){--sub:color-mix(in srgb,var(--ink) 88%,var(--paper));--line:color-mix(in srgb,var(--ink) 34%,transparent)}
+#app[data-lk-edge=none] .sheet,#app[data-lk-edge=none] .pan{--line:transparent}#app[data-lk-edge=bold] .sheet,#app[data-lk-edge=bold] .pan{--line:color-mix(in srgb,var(--ink) 30%,transparent)}
+#app[data-lk-tint] .sheet{background-image:linear-gradient(180deg,color-mix(in srgb,var(--sky4) 16%,transparent),transparent 420px)}
+#app[data-lk-pt=점] .sheet{background-image:radial-gradient(color-mix(in srgb,var(--ink) 12%,transparent) 1.2px,transparent 1.5px);background-size:18px 18px}
+#app[data-lk-pt=모눈] .sheet{background-image:linear-gradient(color-mix(in srgb,var(--ink) 6%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--ink) 6%,transparent) 1px,transparent 1px);background-size:22px 22px}
+#app[data-lk-pt=종이] .sheet{background-image:repeating-linear-gradient(4deg,color-mix(in srgb,var(--ink) 3%,transparent) 0 1px,transparent 1px 4px)}
+#app[data-lk-pt] .rows>li{background:none}#app[data-lk-tint] .rows>li{background:none}
+#app[data-lk-clear]{background:none}#app[data-lk-clear] .cel{opacity:var(--wo)}#app[data-lk-clear] .sheet{background-color:color-mix(in srgb,var(--paper) var(--wo),transparent);box-shadow:none}
+#app[data-lk-rm] *,#app[data-lk-rm] *::before,#app[data-lk-rm] *::after{animation-duration:.01ms!important;transition-duration:0s!important;transition-delay:0s!important}
+#app[data-lk-lite] .grain{display:none}
+.lkr{display:flex;align-items:center;gap:8px}.lkr .go{flex:1;min-width:0;width:auto}.lkr .mz-ub{flex:none}
+.pxb{aspect-ratio:auto;max-height:56vh;display:grid;place-items:center;background:var(--low)}.pxb img{height:auto;max-height:56vh;object-fit:contain}
+img[data-px]:not([src]){visibility:hidden}.sdv button{background:var(--low)}.sdt img,.sdv img,.sdc img{width:100%;height:100%;object-fit:cover}
+.dvfr{width:100%;height:170px;border:0;border-radius:18px;margin-top:14px;background:var(--low)}
+.mz-cv{display:block;width:min(240px,64%);height:auto;aspect-ratio:2/3;margin:16px auto 4px;border-radius:14px;box-shadow:0 18px 40px -18px rgba(10,14,40,.55)}.mz-fg button em{display:grid;place-items:center;height:100%;padding:8px;font-style:normal;font-size:var(--t2);background:var(--low)}#pwb>ul.rows:first-child{margin-top:10px}
+.mz-non{position:absolute;left:0;right:0;top:44%;transform:translateY(-50%);display:grid;justify-items:center;gap:12px;padding:0 28px;text-align:center;color:#fff}.mz-non b{font-size:18px;font-weight:600}.mz-non span:not(.lm){color:rgba(255,255,255,.78);font-size:var(--t2)}.mz-rec{list-style:none;margin:0;padding:0}.mz-rec li{padding:10px 0;border-top:1px solid var(--line);line-height:1.55}.mz-rec li:first-child{border-top:0}.mz-rec small{display:block;color:var(--sub);font-size:13px;margin-bottom:2px}
+.mz-p.many:not(.on) em{display:none}.mz-p.many:not(.on) b{font-size:11.5px}.mz-p.vast.dimm b{opacity:0}
+/* 창 안에서 읽기: 짧은 상태 글은 제 폭만, 고르는 칸은 잘리지 않게 줄을 바꾸고, 첫 설명은 제목 그늘에 가리지 않게 */
+.mz-un li>span:not(.av):not(.mz-ok)+span.sub:not(.av):not(.mz-ok){flex:none}#pwb>.sub:first-child{padding-top:10px}
+.pan .tfl.rfl{flex-wrap:wrap;overflow:visible;margin-left:0;margin-right:0;padding:2px 0;-webkit-mask-image:none}
+.pan:not(.qp):not(.findp) .bd>h3:first-child+:is(.tfl,.mz-s,.mz-f,label,.srch){margin-top:12px}#pwb>:is(.mz-s,.srch,label):first-child{margin-top:14px}
+.mz-p b{transition:opacity .2s}

@@ -1,7 +1,7 @@
 /* ── 앱에 붙기 ── 앱(app.js)이 부르는 것은 API 하나뿐이다 */
 
 /* 아직 옛 화면인 곳: 하늘과 머리는 여기서, 종이 안은 앱이 그린다. 안쪽을 굴리면 머리가 접힌다 */
-addScr0("old", { h: [204, 204, 224], m: mR([190, 130, 48], [44, 102, 25]), t: () => oldO.title, v: () => heroT(esc(oldO.title), esc(oldO.sub ?? ""), oldO.back ?? ["home", "홈"], { mw: [96, 240], b: (oldO.acts ?? []).map((a, i) => `<button class="wbtn wad" data-fx="oldact:${i}">${a.icon ? ic(a.icon) : ""}${esc(a.label ?? a.title ?? "")}</button>`).join("") }) });
+addScr0("old", { h: [204, 204, 224], m: mR([190, 130, 48], [44, 102, 25]), t: () => oldO.title, v: () => heroT(esc(oldO.title), esc(oldO.sub ?? ""), oldO.back ?? ["home", "홈"], { mw: [96, 240], long: oldO.title.length > 9, b: (oldO.acts ?? []).map((a, i) => `<button class="wbtn wad" data-fx="oldact:${i}">${a.icon ? ic(a.icon) : ""}${esc(a.label ?? a.title ?? "")}</button>`).join("") }) });
 Object.defineProperty(PARENT, "old", { get: () => oldO.nav ?? "home", enumerable: true }); Object.defineProperty(KOF, "old", { get: () => oldO.kid ?? "", enumerable: true });
 FX.oldact = (i, b) => oldO.acts?.[+i]?.run?.(b);
 { const e = scr("old"), box = $(".olds>.in", e); let was = 0; box.addEventListener("scroll", (v) => { const s = v.target, y = s.scrollTop; if (s.clientHeight < e.clientHeight * .3) return; const fold = y > 36 && y >= was || e.scrollTop > 8 && y > 4; was = y; const to = fold ? heroH() - parseInt(getComputedStyle(app).getPropertyValue("--top") || 56) : 0; if (fold !== (e._f ?? false)) { e._f = fold; e.scrollTo({ top: to, behavior: calm.matches ? "auto" : "smooth" }); } }, { capture: true, passive: true }); }

@@ -151,7 +151,8 @@ export async function runTour(ctx, steps, opts = {}) {
   });
 }
 
-export async function openTour(ctx) {
+export async function openTour(ctx, { ask = false } = {}) {
+  if (ctx.moonGuide?.on()) { if (ask) return ctx.moonGuide.pick(); await ctx.moonGuide.tour(); return ctx.prefs.saveUi({ tourDone: true, tourVer: TOUR_VER }).catch(() => {}); }   // 새 화면은 자기 둘러보기를 쓴다
   // 홈의 단추(오른쪽 사이드바)도 짚으므로 다른 화면(설정 등)에서 열었으면 홈으로 먼저 간다
   if (ctx.go && ctx.state && ctx.state.tab !== "home") ctx.go("home");
   for (let k = 0; k < 25 && !(ctx.homePanel && findTarget(ctx.win, { target: ["#rb-home-pull"] })); k++) await new Promise((r) => setTimeout(r, 60));

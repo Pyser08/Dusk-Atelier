@@ -18,7 +18,8 @@ import { diceRow } from './dicedetail.js';
 import { loadStoryTimeOn } from '../data/storytime.js';
 import { readCocoa } from '../engine/cocoamigrate.js';
 
-export var ONBOARD_VER = 3;   // 2.0.0: 애드온 고르기가 생겨 시작 안내를 본 모든 사람(이전 2.0.0 시험판에서 본 사람 포함)에게 한 번 더 띄운다
+export var ONBOARD_VER = 4;   // 2.5.7: 새 화면과 이전 화면 고르기. 3을 이미 본 사람에게는 고르는 화면만 띄운다
+//   // 2.0.0: 애드온 고르기가 생겨 시작 안내를 본 모든 사람(이전 2.0.0 시험판에서 본 사람 포함)에게 한 번 더 띄운다
 var STEPS = ["기능", "화면", "꾸미기", "장기 기억", "이야기 도우미", "가져오기", "끝"];
 // 시작 안내를 마치면 화면마다 자동으로 뜨던 안내는 더 띄우지 않는다(각 화면의 ?로는 언제든 볼 수 있다)
 var AUTO_KEYS = ["rbm:memoryEmbeddingGuide:shown:v1", "da_aibuild:intro"];
@@ -27,18 +28,22 @@ export var onboardPending = (ui) => !(ui?.onboardDone && (ui?.onboardVer ?? 0) >
 
 export async function maybeOnboarding(ctx) {
   if (!onboardPending(ctx.prefs.ui)) return false;
-  await openOnboarding(ctx);
+  // 이미 시작 안내를 본 사람: 새 화면을 쓰면 '어떤 화면으로 쓸지'만 한 번 묻고, 이전 화면을 쓰면 아무것도 띄우지 않는다
+  const ui = ctx.prefs.ui, was = ui?.onboardDone && (ui?.onboardVer ?? 0) >= 3, g = ctx.moonGuide?.on() ? ctx.moonGuide : null;
+  if (was && !g) { await markDone(ctx, true); return false; }
+  await (g ? g.start({ pick: was }) : openOnboarding(ctx));
   return true;
 }
 
 // done: 끝까지 와서 '시작하기'를 눌렀으면 메뉴 둘러보기가 이어서 한 번 뜬다(2.5.0). '나중에 하기'·Esc로 닫으면 둘러보기도 본 것으로 쳐서 더 띄우지 않는다.
-async function markDone(ctx, done = false) {
+export async function markDone(ctx, done = false) {
   const tour = done ? {} : { tourDone: true, tourVer: Math.max(TOUR_VER, ctx.prefs.ui?.tourVer ?? 0) };
   try { await ctx.prefs.saveUi({ onboardDone: true, onboardVer: ONBOARD_VER, ...tour, promptIntroDone: true, simpleNoticeDone: true }); } catch { /* 저장 못 해도 닫는다 */ }
   for (const k of AUTO_KEYS) { try { await ctx.api.pluginStorage.setItem(k, "1"); } catch { /* 무시 */ } }
 }
 
 export function openOnboarding(ctx, { step = 0 } = {}) {
+  if (ctx.moonGuide?.on()) return ctx.moonGuide.start({});   // 새 화면은 자기 첫 설정을 쓴다(moonui/parts/start.js)
   ctx.win.querySelector(":scope > .rb-onb")?.remove();
   return new Promise((resolve) => {
     const s = { step, mem: null, story: null, found: null, saving: Promise.resolve() };

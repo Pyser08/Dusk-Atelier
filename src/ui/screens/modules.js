@@ -682,7 +682,7 @@ async function removeModule(ctx, m) {
   await reload(ctx);
   ctx.toast(`'${m.name}'을(를) 지웠어요`);
 }
-async function exportRisum(ctx, m) {
+export async function exportRisum(ctx, m) {
   const t = ctx.toast(`'${m.name}' 내보내는 중…`, { seconds: 60 });
   try {
     const blob = await buildRisum(await withFreshLoreLua(ctx.api, m, "module"), (p) => ctx.assets.read(p));

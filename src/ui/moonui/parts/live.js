@@ -107,4 +107,6 @@ FX.cdel = (v) => { const [m, d, i] = v.split("."), z = cdL(m, d)[+i]; if (!z) re
   const fabIn = async () => { const c = await H.fab.choice(); if (!c) return; const have = new Set(["me"]); for (const x of c.have) { const k = OF[x.key] ?? x.key; have.add(k); FBA[k] = ALL[k] ?? [x.title, XIC[k] ?? "sparkles", x.toggle ? 1 : 0]; } for (const k of Object.keys(FBA)) if (!have.has(k)) delete FBA[k]; L = c.items.map((k) => OF[k] ?? k); if (c.shown !== !!cfg["chat.fab"]) { cfg0["chat.fab"] = c.shown; syncCfg("chat.fab"); } };
   FX.fabset = async (_, b) => { await fabIn().catch(() => {}); fbP(b); };
   FX.fbt = (k) => { const A = fbL(), on = A.includes(k); if (!on && A.length >= FB.max) return toast("일곱 개까지 넣을 수 있어요"); if (k === "me") setCfg("chat.personaFab", !on); FB.items = on ? A.filter((x) => x !== k) : [...A, k]; fbR(); $(`.fbr[data-k="${k}"] .fba`, pan)?.focus({ preventScroll: true }); };
+  API.start = (o = {}) => { OBS.up = !!o.pick; return obOpen(o.pick ? OBP.length - 1 : 0); }; API.tour = (k) => (k ? tgRun(k === "all" ? NEWT : tgPart(k)) : FX.tourp("", $("#quick"))); API.busy = () => !ob.hidden || !!TG;
+  { const e0 = API.esc; API.esc = () => { if (!ob.hidden) { if (OBS.i && !OBS.up) FX.obb(); return true; } if (TG && !pan.classList.contains("on")) { tgEnd(); return true; } return e0(); }; }
   API.fab = () => FX.fabset("", $("#quick")); }

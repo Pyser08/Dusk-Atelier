@@ -28,3 +28,15 @@ tap.js
 start.js
 api.js
 live.js
+botlive.js
+managelive.js
+worklive.js
+craftlive.js
+themelive.js
+shelflive.js
+looklive.js
+pixlive.js
+devlive.js
+makelive.js
+memlive.js
+toolslive.js

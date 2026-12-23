@@ -31,15 +31,16 @@ import { gunzipSync } from "../../../vendor/fflate.js";
 var MODES = [["scene", "씬 모드"], ["gallery", "갤러리 모드"], ["search", "검색 모드"], ["compare", "비교 모드"], ["bulk", "동시편집"]];
 var KIND_KO = { outfit: "캐릭터", group: "소속" };
 // '감정 세트' — 봇 감정 이미지로 자주 쓰는 씬(이름 = 감정 이미지 이름)
-var EMOTION_SET = [["default", ""], ["smile", "smile"], ["happy", "happy, smile, open mouth"], ["laughing", "laughing, closed eyes"], ["angry", "angry, v-shaped eyebrows"], ["sad", "sad, frown"], ["crying", "crying, tears"], ["surprised", "surprised, open mouth, wide-eyed"], ["shy", "shy, blush, looking away"], ["embarrassed", "embarrassed, blush, sweat"], ["confused", "confused, head tilt"], ["thinking", "thinking, hand on own chin"], ["sleepy", "sleepy, half-closed eyes"], ["smug", "smug, smirk"], ["scared", "scared, trembling"], ["disgusted", "disgusted"], ["determined", "determined, clenched hand"], ["bored", "bored, half-closed eyes"], ["excited", "excited, sparkle"], ["love", "heart-shaped pupils, blush"]];
+export var EMOTION_SET = [["default", ""], ["smile", "smile"], ["happy", "happy, smile, open mouth"], ["laughing", "laughing, closed eyes"], ["angry", "angry, v-shaped eyebrows"], ["sad", "sad, frown"], ["crying", "crying, tears"], ["surprised", "surprised, open mouth, wide-eyed"], ["shy", "shy, blush, looking away"], ["embarrassed", "embarrassed, blush, sweat"], ["confused", "confused, head tilt"], ["thinking", "thinking, hand on own chin"], ["sleepy", "sleepy, half-closed eyes"], ["smug", "smug, smirk"], ["scared", "scared, trembling"], ["disgusted", "disgusted"], ["determined", "determined, clenched hand"], ["bored", "bored, half-closed eyes"], ["excited", "excited, sparkle"], ["love", "heart-shaped pupils, blush"]];
 
 // 닫아도 그리는 중이면 살려 둔 화면(대상별). 다시 열면 그대로 붙인다.
 var LIVE = new Map();
-export async function openAssetStudio(ctx, target, sd) {
+// opt.quiet: 화면 없이 켠다('달' 그림 만들기 화면이 자료와 그리기를 같이 쓴다). reopen()을 부르면 원래 화면이 보인다. opt.onChange: 자료나 진행이 바뀔 때
+export async function openAssetStudio(ctx, target, sd, opt = {}) {
   if (!target?.id || (target.kind !== "module" && target.kind !== "character")) return;
   ensureStyle();
   const liveKey = `${target.kind}:${target.id}`;
-  if (LIVE.has(liveKey)) { const L = LIVE.get(liveKey); L.reopen(); return L; }
+  if (LIVE.has(liveKey)) { const L = LIVE.get(liveKey); if (opt.quiet) L.S.hook = opt.onChange; else L.reopen(); return L; }
   let title = "";
   if (target.kind === "module") title = (await ctx.svc.load({ fresh: true })).entries.find((e) => e.module.id === target.id)?.module?.name ?? "";
   else { const c = await ctx.api.getCharacterFromIndex(target.index); if (!c || c.chaId !== target.id) throw new Error("봇을 찾지 못했어요. 목록을 새로 고친 뒤 다시 해 주세요"); title = c.name; }
@@ -71,18 +72,21 @@ export async function openAssetStudio(ctx, target, sd) {
 
   // ── 플러그인 창을 화면 가득(닫으면 되돌림) ──
   const prev = { root: ctx.root?.getAttribute("style") ?? null, win: ctx.win.getAttribute("style") ?? null };
-  if (ctx.root) ctx.root.style.padding = "0";
-  Object.assign(ctx.win.style, { maxWidth: "none", maxHeight: "none", width: "100%", height: "100%", borderRadius: "0", border: "0" });
-  ctx.api.showContainer?.("fullscreen")?.catch?.(() => {});
+  if (!opt.quiet) {
+    if (ctx.root) ctx.root.style.padding = "0";
+    Object.assign(ctx.win.style, { maxWidth: "none", maxHeight: "none", width: "100%", height: "100%", borderRadius: "0", border: "0" });
+    ctx.api.showContainer?.("fullscreen")?.catch?.(() => {});
+  }
 
   const S = {
+    hook: opt.onChange, quiet: !!opt.quiet,
     ctx, target, sd, st, sel, title,
     P, prefs, keys: prefs.keys2 ? normalizeKeys(prefs.keys2) : normalizeKeys(prefs.keys, { v: 1 }),
     keyLabel: (a) => keyLabel(S.keys[a]) || "단축키 없음",
     get proj() { return proj; },
     // undo: false = 되돌리기 기록에 안 남김(그리기 결과·예약 줄이기·바이브 캐시)
     // 글자 입력(input 이벤트) 중에 잇단 바꿈만 하나로 묶고, 버튼 동작은 하나씩
-    set(next, { undo = true } = {}) { if (undo && next !== proj) { hist.push(proj, { typing: globalThis.event?.type === "input" }); } proj = next; clearTimeout(saveT); saveT = setTimeout(() => S.persist(), 500); },
+    set(next, { undo = true } = {}) { if (undo && next !== proj) { hist.push(proj, { typing: globalThis.event?.type === "input" }); } proj = next; clearTimeout(saveT); saveT = setTimeout(() => S.persist(), 500); S.hook?.(); },
     undo() { const prev = hist.undo(proj); if (!prev) { S.toast("되돌릴 것이 없어요"); return; } proj = prev; afterJump(); },
     redo() { const nx = hist.redo(proj); if (!nx) { S.toast("다시 할 것이 없어요"); return; } proj = nx; afterJump(); },
     persist() { clearTimeout(saveT); botDirty = true; return sd.saveProject(target, proj).catch((e) => { if (Date.now() - (S._saveErrAt ?? 0) < 30000) return; S._saveErrAt = Date.now(); ctx.toast(`저장하지 못했어요: ${e?.message ?? e}`, { error: true }); }); },
@@ -139,10 +143,12 @@ export async function openAssetStudio(ctx, target, sd) {
   const paintQErr = () => { const m = q.running && q.retry && q.lastErr; qErrEl.hidden = !m; if (m) qErrEl.textContent = `다시 시도 ${q.retry}번째 — ${q.lastErr}`; };
   const mainEl = h("div", { class: "sds-main" }, topEl, qErrEl, toolsEl, setsEl, bodyEl);
   el.append(rail, leftEl, mainEl);
+  el.hidden = !!opt.quiet;
   ctx.win.appendChild(el);
 
   // ── 위 줄: 제목·알약·모드·생성·도움말 ──
   function paintTop() {
+    S.hook?.();
     const c = S.curChar();
     const sum = P.reserveSummary(proj, c?.id ?? null);
     const runBtn = q.running
@@ -1378,7 +1384,7 @@ export async function openAssetStudio(ctx, target, sd) {
     await S.persist();
     paintQErr(); paintTop(); paintTools(); paintBody();
     ctx.toast(msg, error ? { error: true, seconds: 15 } : undefined);
-    if (el.hidden) finish();
+    if (el.hidden && !S.quiet) finish();
   }
   async function runQueue() {
     if (q.running || q.stopping) return;
@@ -1433,7 +1439,7 @@ export async function openAssetStudio(ctx, target, sd) {
     paintTop(); paintTools(); paintBody();
     if (err && !isStopError(err)) { ctx.toast(`그리다 멈췄어요(${done}장 완료): ${err?.message ?? err}`, { error: true, seconds: 15, ...(err.at ? { action: { label: "그 씬 열기", run: () => { st.charId = err.at.cid; st.sceneId = err.at.sid; st.mode = "scene"; S.paint(); } } } : {}) }); if (/토큰/.test(err?.message ?? "")) S.dlg.token({ force: true }); }
     else ctx.toast(err ? `멈췄어요. ${done}장 만들었어요` : `${done}장 다 그렸어요${lanes.length > 1 ? ` (부스트 ${lanes.length}줄)` : ""}`);
-    if (el.hidden) finish();   // 닫아 둔 채 다 그렸으면 이제 정리
+    if (el.hidden && !S.quiet) finish();   // 닫아 둔 채 다 그렸으면 이제 정리
   }
   function stopQueue() {
     if (q.cellar) { const c = q.cellar; ctx.toast("Cellar에 멈추라고 했어요 — 지금 그리는 장만 끝나면 멈춰요"); cs.stop(c).then(() => setTimeout(() => endFollow(`멈췄어요. ${q.done}장 만들었어요`), 3000)).catch((e) => ctx.toast(`멈추지 못했어요: ${e?.message ?? e}`, { error: true })); return; }
@@ -1513,7 +1519,8 @@ export async function openAssetStudio(ctx, target, sd) {
   function close() {
     S.persist(); saveToBot();
     restoreWin();
-    if (q.running) { el.hidden = true; ctx.toast(`창을 닫아도 계속 그려요(${q.done}/${q.total}). 다시 ‘에셋 제작’을 누르면 이어서 보여요`, { seconds: 8 }); return; }
+    if (q.running) { el.hidden = true; ctx.toast(`창을 닫아도 계속 그려요(${q.done}/${q.total}). 다시 ‘에셋 제작’을 누르면 이어서 보여요`, { seconds: 8 }); S.hook?.(); return; }
+    if (S.quiet) { el.hidden = true; S.hook?.(); return; }
     finish();
   }
   function restoreWin() {
@@ -1585,13 +1592,13 @@ export async function openAssetStudio(ctx, target, sd) {
   // 메뉴를 닫거나 빈 곳을 누른 뒤 포커스가 body로 빠져도 단축키(⌘A 등)가 듣게
   const docKey = (e) => { if (el.hidden || !el.isConnected || el.contains(e.target)) return; const t = e.target; if (t && t !== document.body && t !== document.documentElement) return; onKey(e); };
   document.addEventListener("keydown", docKey);
-  S.paint();
-  el.focus();
-  if (prefs.tutorialDone) setTimeout(() => syncLoreNow({ ask: !prefs.loreSync }), 300);   // 열 때 로어북에 새 폴더가 있으면 물어보고 가져옴(처음이면 튜토리얼 1단계에서)
+  if (!opt.quiet) { S.paint(); el.focus(); }
+  if (opt.quiet) { /* 묻는 창은 원래 화면을 열 때만 */ }
+  else if (prefs.tutorialDone) setTimeout(() => syncLoreNow({ ask: !prefs.loreSync }), 300);   // 열 때 로어북에 새 폴더가 있으면 물어보고 가져옴(처음이면 튜토리얼 1단계에서)
   S.tut = { importBackup: () => importBackup(), importTemplate: () => importTemplate(), pickSetTpl: (a, id) => pickSetTpl(a, id) };
-  if (!prefs.tutorialDone) setTimeout(() => S.dlg.tutorial?.(), 400);   // 처음 한 번
+  if (!prefs.tutorialDone && !opt.quiet) setTimeout(() => S.dlg.tutorial?.(), 400);   // 처음 한 번
    // 열 때 로어북에서 새로 만든 폴더 가져오기
-  const live = { el, close, S, reopen };
+  const live = { el, close, S, reopen, q, run: runQueue, stop: stopQueue, put: quickPut, derive, end: () => { if (q.running || !el.hidden) return; S.persist(); saveToBot(); finish(); } };
   LIVE.set(liveKey, live);
   addEventListener?.("pagehide", () => S.persist());
   document.addEventListener?.("visibilitychange", () => { if (document.visibilityState === "hidden") S.persist(); });

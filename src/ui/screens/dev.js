@@ -21,7 +21,7 @@ var KIND_KO = { module: "모듈", character: "봇" };
 var keyOf = (p) => p.kind === "module" ? `m:${p.id}` : `c:${p.id}`;
 var projects = (ctx) => ctx.prefs.meta.devProjects ?? [];
 export var findProject = (ctx, kind, id) => projects(ctx).find((p) => p.kind === kind && p.id === id) ?? null;
-function saveProjects(ctx, fn) {
+export function saveProjects(ctx, fn) {
   return ctx.svc.meta((m) => {
     m.devProjects ??= [];
     return fn(m.devProjects, m);
@@ -48,7 +48,7 @@ export function recordRelease(ctx, kind, id, rel) {
     if (rel.version) p.version = rel.version;
   });
 }
-async function loadAll(ctx, fresh) {
+export async function loadAll(ctx, fresh) {
   const st = ctx.state;
   if (!fresh && st.devAll && Date.now() - st.devAll.t < 3e4) return st.devAll;
   const { entries } = await ctx.svc.load(fresh ? { fresh: true } : void 0);
@@ -63,7 +63,7 @@ async function loadAll(ctx, fresh) {
   return st.devAll;
 }
 var targetOf = (all, p) => (p.kind === "module" ? all.mods.get(p.id) : all.chars.get(p.id)) ?? null;
-async function fullOf(ctx, all, p) {
+export async function fullOf(ctx, all, p) {
   const t = targetOf(all, p);
   if (!t) throw new Error("찾을 수 없어요. 지워졌거나 아직 불러오는 중이에요.");
   if (p.kind === "module") return (await ctx.svc.load({ fresh: true })).entries.find((e) => e.module.id === p.id)?.module ?? t.module;

@@ -7,7 +7,7 @@ import { moonOf } from "./nav.js";
 
 const pic = (moon) => h("div", { class: `rb-lookpic ${moon ? "n" : "o"}`, "aria-hidden": "true" }, moon ? [h("img", { src: moonOf(0.75), alt: "" }), h("i", { class: "p" })] : [h("i", { class: "s" }), h("i", { class: "c" }), h("i", { class: "c" }), h("i", { class: "c" })]);
 export const lookCards = (get, onPick) => optionCards([
-  { value: "moon", label: "새 화면", text: "밤하늘과 달. 큰 글씨로 간단하게 보여요.", pic: pic(true) },
+  { value: "moon", label: "새 화면 (추천)", text: "밤하늘과 달. 큰 글씨로 간단하게 보여요.", pic: pic(true) },
   { value: "classic", label: "이전 화면", text: "지금까지 쓰던 모양 그대로예요.", pic: pic(false) },
 ], get()?.look === "classic" ? "classic" : "moon", onPick, "화면 모양");
 // 고른 색 표시: 새 화면에서 색을 고른 적이 없으면 파랑이 눌린 것으로 보인다
