@@ -45,7 +45,7 @@ export function morphWhile(el, promise) {
   if (!el || !promise || typeof promise.then !== "function") return promise;
   let started = false;
   // 누른 뒤 확인 창·파일 고르기 같은 걸 띄우고 기다리는 단추는 돌리지 않는다(사람을 기다리는 중이지 일하는 중이 아니라서)
-  const waitingOnPerson = () => globalThis.__duskPicking > 0 || !!document.querySelector(".rb-modal, .rb-bsheet-back, .rb-pop, .rb-cpanel:not([hidden])") || [...document.querySelectorAll("[data-dusk-kit]")].some((h) => h.shadowRoot?.querySelector('[role="dialog"], [role="alertdialog"]'));
+  const waitingOnPerson = () => globalThis.__duskPicking > 0 || [...document.querySelectorAll(".rb-modal, .rb-bsheet-back, .rb-pop, .rb-cpanel:not([hidden])")].some((m) => !m.contains(el) && !m.contains(el.getRootNode?.()?.host ?? null)) || [...document.querySelectorAll("[data-dusk-kit]")].some((h) => h.shadowRoot?.querySelector('[role="dialog"], [role="alertdialog"]'));
   const t = setTimeout(() => { if (el.isConnected && !waitingOnPerson()) { started = true; morphStart(el); } }, DELAY);
   const done = (ok) => { clearTimeout(t); if (started) morphEnd(el, ok); };
   promise.then(() => done(true), () => done(false));

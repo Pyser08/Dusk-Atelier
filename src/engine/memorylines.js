@@ -91,7 +91,7 @@ function stage2Rules(N, { light, beliefs, wiki, extraLines, fillLines = [] }) {
     r.push(`feel|what ${N} really feels|probable reason|H or M or L      only if it differs from what they show`);
     r.push("rift|Other|what about|open or apologized or resolved|none or some or deep      fight, apology, making up");
     r.push("bond|Other|shared moment (<=60)|cue word      important moments only");
-    r.push(`start|Other|close or friendly|exact quote      ONLY if the text states ${N} and Other knew each other BEFORE this scene`);
+    r.push(`start|Other|close or friendly|exact quote      ONLY if the text shows ${N} and Other knew each other BEFORE this scene`);
     if (beliefs) r.push("belief|what they now falsely believe|the truth|who misled (or empty)");
   }
   return r;
@@ -177,7 +177,7 @@ function targetName(raw, known, source) {
 
 // ── 줄 해석 ──
 const SEP = /[|｜¦]/;
-const TAGS = new Set(["scene", "who", "rel", "open", "trust", "attr", "keys", "to", "call", "feel", "rift", "bond", "belief", "start", "state", "close", "new", "like", "now", "know", "view", "secret", "habit", "npc", "id", "first", "profile", "deep", "suspect", "clue", "react", "lewd", "taste", "tie", "trait", "fact", "axes", "except", "contra", "guess", "unsaid", "firstact", "noted", "joke", "tell"])   // 2.2.4: tie(오래가는 관계)·trait(성격 관찰) — 목록에 없으면 줄이 버려진다;
+const TAGS = new Set(["scene", "who", "rel", "open", "trust", "attr", "keys", "to", "call", "feel", "rift", "bond", "belief", "start", "state", "close", "new", "like", "now", "know", "view", "secret", "habit", "npc", "id", "first", "profile", "deep", "suspect", "clue", "react", "lewd", "taste", "tie", "trait", "fact", "axes", "except", "contra", "guess", "unsaid", "firstact", "noted", "joke", "tell", "knew"])   // 2.2.4: tie(오래가는 관계)·trait(성격 관찰) — 목록에 없으면 줄이 버려진다;
 const ALIAS = { 장면: "scene", 인물: "who", 사람: "who", 관계변화: "rel", 관계: "rel", 떡밥: "open", 확신: "trust", 속성: "attr", 키워드: "keys", 태도: "to", 호칭: "call", 속마음: "feel", 갈등: "rift", 추억: "bond", 오해: "belief", 사전관계: "start", person: "who", scene_summary: "scene", 상태: "state", 해결: "close", 새인물: "new", 호감: "like", 지금관계: "now", 알게됨: "know", 평가: "view", 비밀: "secret", 습관: "habit", 첫인상: "first" };
 // 원문 → [{tag, f:[필드…]}]. 코드펜스·번호·글머리표·"tag:" 꼴을 너그럽게 받는다.
 // JSON만 내도록 묶인 모델(예: DeepSeek 생각 끔 = json_object 강제)이 {"lines":["scene|…"]}처럼 보내도 줄로 풀어 쓴다.
@@ -454,7 +454,7 @@ export function fromStage2(lines, name, { known = [], source = "", light = false
       const b = targetName(f[0], known, source), moment = (f[1] ?? "").slice(0, 60), hook = (f[2] ?? "").slice(0, 30);
       if (b && realText(moment) && nk(b) !== nk(name)) bond.push({ a: name, b, moment, ...(realText(hook) && hook ? { hook } : {}) });
     } else if (tag === "start" && !light && !start.length) {
-      const b = targetName(f[0], known, source), q = (f[2] ?? "").trim(), level = START_ALIAS[(f[1] ?? "").trim()] ?? YN3(f[1], ["close", "friendly"], "");
+      const b = targetName(f[0], known, source), q = (f[2] ?? "").trim(), level = START_ALIAS[(f[1] ?? "").trim()] ?? YN3(f[1], ["close", "friendly", "known"], "");
       if (b && level && q && source && quoteOk(q, source) && nk(b) !== nk(name)) start.push({ a: name, b, level, q: q.slice(0, 60) });   // 본문 인용이 있어야만(추측 금지)
     } else if (tag === "belief" && !light && belief.length < 2) {
       const thinks = (f[0] ?? "").slice(0, 60), truth = (f[1] ?? "").slice(0, 60), by = (f[2] ?? "").slice(0, 60);

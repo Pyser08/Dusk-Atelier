@@ -216,7 +216,7 @@ export async function openEditAll(ctx, M, cur, opts = {}) {
       for (const c of cs) { if (c.group !== g) { g = c.group; items.push(h("h6", null, g)); } items.push(h("button", { type: "button", class: c.key === st.cat ? "on" : "", onClick: () => { st.cat = c.key; st.editing = null; paint(); main.scrollTop = 0; } }, c.label, h("em", null, String(counts(c))))); }
       nav.replaceChildren(...items);
       chips.replaceChildren(...cs.map((c) => h("button", { type: "button", class: c.key === st.cat ? "on" : "", onClick: () => { st.cat = c.key; st.editing = null; paint(); } }, `${c.label} ${counts(c)}`)));
-      main.replaceChildren(...catPage());
+      main.replaceChildren(...catPage().filter(Boolean));
     }
     foot.textContent = st.last ? `마지막: ${st.last}` : "고친 항목은 바로 저장돼요.";
     undoBtn.disabled = !st.undo;

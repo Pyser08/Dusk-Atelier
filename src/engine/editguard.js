@@ -10,7 +10,7 @@ const lean = (v) => {
   if (!v || typeof v !== "object") return v;
   const o = {};
   for (const [k, x] of Object.entries(v)) {
-    if (SELF.has(k) || x == null || x === "" || x === false || (k === "activationPercent" && Number(x) === 100) || (k === "mode" && x === "normal")) continue;
+    if (SELF.has(k) || x == null || x === "" || (x === false && k !== "enabled") || (k === "activationPercent" && Number(x) === 100) || (k === "mode" && x === "normal")) continue;
     const y = lean(x); if (y && typeof y === "object" && !Array.isArray(y) && !Object.keys(y).length) continue;
     o[k] = y;
   }
@@ -33,7 +33,8 @@ export class EditConflict extends Error {
 export function guardEdit(original, draft, fresh, opt) { const l = editConflicts(original, draft, fresh, opt); if (l.length) throw new EditConflict(l); }
 
 // 같은 봇·모듈의 편집기는 하나만: 여는 중이면 그것을 기다리고, 열려 있으면 앞으로 가져온다
-const OPEN = new Map();
+// 신고 #323-13: 닫은 편집기(편집하던 내용·원본)를 계속 붙잡았다 → 다 열린 뒤엔 창에 매달아 두고 약하게만 기억한다(창이 화면에 있는 동안은 창이 붙잡는다)
+const OPEN = new Map(), HANDLE = Symbol("handle"), weak = (hd) => { if (typeof WeakRef !== "function") return Promise.resolve(hd); try { hd.panel[HANDLE] = hd; } catch { return Promise.resolve(hd); } const w = new WeakRef(hd.panel); return { catch: () => Promise.resolve(w.deref()?.[HANDLE] ?? null) }; };
 export async function openOnce(key, startTab, open) {
   const cur = OPEN.get(key);
   if (cur) {
@@ -42,6 +43,6 @@ export async function openOnce(key, startTab, open) {
     if (OPEN.get(key) !== cur) return openOnce(key, startTab, open);   // 기다리는 사이 다른 누름이 새로 열었다
   }
   const p = Promise.resolve().then(open); OPEN.set(key, p);
-  try { const hd = await p; if (!hd?.panel && OPEN.get(key) === p) OPEN.delete(key); return hd; }
+  try { const hd = await p; if (OPEN.get(key) === p) { if (hd?.panel) OPEN.set(key, weak(hd)); else OPEN.delete(key); } return hd; }
   catch (e) { if (OPEN.get(key) === p) OPEN.delete(key); throw e; }
 }

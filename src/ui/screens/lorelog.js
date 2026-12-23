@@ -1,6 +1,6 @@
 // 도구 → 로어북 로그: 응답마다 어떤 로어북이 들어갔는지
 import { h, replace } from '../dom.js';
-import { isToggleEntry } from '../../engine/lorelog.js';
+import { isToggleEntry, whyText } from '../../engine/lorelog.js';
 import { btn, confirmDialog, segmented } from '../kit.js';
 import { backHead } from '../backhead.js';
 
@@ -88,7 +88,7 @@ export async function renderLoreLog(ctx) {
         { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-top:1px dashed var(--rb-line)" },
         h("b", { style: "flex:1;min-width:140px;font-size:13.5px;word-break:keep-all" }, x.n),
         h("span", { class: "rb-muted", style: "font-size:12px" }, x.s),
-        h("span", { class: "rb-badge", style: `background:${isToggleEntry(x) ? "rgba(56,178,172,.18);color:#2c9f96" : "var(--rb-surf2,var(--rb-surf));color:var(--rb-acc-text)"}` }, x.w)
+        h("span", { class: "rb-badge", style: `white-space:normal;overflow-wrap:anywhere;flex-shrink:1;min-width:0;background:${isToggleEntry(x) ? "rgba(56,178,172,.18);color:#2c9f96" : "var(--rb-surf2,var(--rb-surf));color:var(--rb-acc-text)"}` }, whyText(x.w))
       )) : h("div", { class: "rb-muted", style: "padding:6px 0" }, "들어간 로어북이 없어요"),
       h("div", { class: "rb-muted", style: "font-size:12px;margin-top:6px" }, r.method === "prompt" ? "보낸 프롬프트에서 직접 확인했어요." : "이 리스에서는 프롬프트를 볼 수 없어 키·규칙으로 추정했어요. 실제와 조금 다를 수 있어요.")
     );

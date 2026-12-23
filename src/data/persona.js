@@ -100,15 +100,18 @@ export async function syncPersonaModules(api, { force = false } = {}) {
   }
   for (const chaId of Object.keys(data.chatInjected)) if (chaId !== ch.chaId) await dropFromChat(chaId);
   const prev = injected[ch.chaId] ?? [];
-  const mods = Array.isArray(ch.modules) ? [...ch.modules] : [];
+  let mods = Array.isArray(ch.modules) ? [...ch.modules] : [];
   const drop = prev.filter((x) => !want.includes(x));
-  let next = mods.filter((x) => !drop.includes(x));
+  const nextOf = (l) => { const n = l.filter((x) => !drop.includes(x)); for (const id of want) if (!n.includes(id)) n.push(id); return n; };
   let viaChat = false;
-  for (const id of want) if (!next.includes(id)) next.push(id);
-  if (JSON.stringify(next) !== JSON.stringify(mods)) {
+  if (JSON.stringify(nextOf(mods)) !== JSON.stringify(mods)) {
     try {
-      ch.modules = next;
-      await api.setCharacterToIndex(ci, ch);
+      // 신고 #323-0: ch는 다른 채팅의 글을 뺀 얇은 사본이라 그대로 저장하면 그 채팅들이 비워진다 → 저장 직전에 봇을 통째로 새로 읽어 모듈만 바꾼다
+      const full = await api.getCharacterFromIndex(ci);
+      if (full?.chaId !== ch.chaId) return { changed };   // 그 사이 봇 순서가 바뀜 — 다음에 다시 한다
+      mods = Array.isArray(full.modules) ? [...full.modules] : [];
+      full.modules = nextOf(mods);
+      await api.setCharacterToIndex(ci, full);
       changed = true;
     } catch (e) {
       if (!isBlocked(e)) throw e;

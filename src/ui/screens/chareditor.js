@@ -214,7 +214,8 @@ async function openCharEditorNow(ctx, index, chaId, { startTab, draftChar = null
     }
   }
 }
-export async function openCharAssets(ctx, index, chaId) {
+export function openCharAssets(ctx, index, chaId) { return openOnce(`assets:char:${chaId}`, undefined, () => openCharAssetsNow(ctx, index, chaId)); }   // 신고 #323-7: 같은 봇의 에셋 창은 하나만(겹쳐 열면 먼저 저장한 목록이 덮였다)
+async function openCharAssetsNow(ctx, index, chaId) {
   const ch = await freshChar(ctx, index, chaId);
   const list = (ch.additionalAssets ?? []).map((a) => [String(a?.[0] ?? ""), String(a?.[1] ?? ""), String(a?.[2] ?? "")]);
   const folderKey = `${chaId}:additional`;

@@ -34,7 +34,7 @@ export async function renderBranches(ctx) {
   if (!M) return replace(ctx.main, h("div", { class: "rb-empty" }, "기억 기능이 아직 준비되지 않았어요. 플러그인을 다시 불러와 주세요."));
   ensureCss(ctx);
   const cur = await (M.switches.peekCurrent ? M.switches.peekCurrent({}) : M.switches.currentChat());
-  if (!cur) return replace(ctx.main, h("div", { class: "rb-br" }, (ctx.ui2?.memIntro?.("branches") ?? pageHead("갈래 보기")), emptyState({ icon: "users", title: "열린 채팅이 없어요", text: "채팅을 열면 그 봇의 채팅 갈래를 보여 줘요." })));
+  if (!cur) return replace(ctx.main, h("div", { class: "rb-br rb-scroll" }, (ctx.ui2?.memIntro?.("branches") ?? pageHead("갈래 보기")), emptyState({ icon: "users", title: "열린 채팅이 없어요", text: "채팅을 열면 그 봇의 채팅 갈래를 보여 줘요." })));
   replace(ctx.main, h("div", { class: "rb-br" }, loading("갈래를 불러오는 중")));
   const uname = await loadUserName(ctx).catch(() => "") || "나";
   const list = (await M.store.botFolders(cur.chaId).catch(() => [])).sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)).slice(0, MAX_CHATS);

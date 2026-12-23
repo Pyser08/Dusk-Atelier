@@ -93,7 +93,7 @@ export async function openAssetStudio(ctx, target, sd, opt = {}) {
     toast: (t, o) => ctx.toast(t, o),
     curChar: () => (st.charId ? P.charOf(proj, st.charId) : null),
     curScene: () => (st.charId && st.sceneId ? P.sceneOf(proj, st.charId, st.sceneId) : null),
-    remember(path, data) { bytesCache.set(path, data); if (!thumbUrls.has(path)) thumbUrls.set(path, URL.createObjectURL(new Blob([data], { type: "image/png" }))); },
+    remember(path, data) { bytesCache.delete(path); if (bytesCache.size > 24) bytesCache.delete(bytesCache.keys().next().value); bytesCache.set(path, data); if (!thumbUrls.has(path)) thumbUrls.set(path, URL.createObjectURL(new Blob([data], { type: "image/png" }))); },
     async bytes(path) {
       if (bytesCache.has(path)) return bytesCache.get(path);
       let d = await ctx.assets.read(path, { prio: 100 }).catch(() => null);
@@ -642,7 +642,7 @@ export async function openAssetStudio(ctx, target, sd, opt = {}) {
     const out = [sec("비교", items.length, items.length ? btn("비우기", { size: "sm", kind: "ghost", onClick: () => { st.compare = []; paintBody(); } }) : null)];
     if (items.length < 2) out.push(h("span", { class: "rb-muted", style: "white-space:normal" }, "그림을 2~4장 넣으면 나란히 보여요. 아래 그림을 누르거나, 크게 보기에서 ‘비교에 넣기’를 눌러요."));
     if (items.length) out.push(h("div", { class: "sds-cmp", id: "sds-cmp" }, ...items.map((it) => {
-      const img = h("img", { alt: "" }); S.url(it.path).then((u) => { img.src = u; }).catch(() => {});
+      const img = h("img", { alt: "" }); S.url(it.path).then((u) => { img.onload = img.onerror = () => URL.revokeObjectURL(u); img.src = u; }).catch(() => {});
       const sc = P.sceneOf(proj, it.cid, it.sid), im = sc.images.find((x) => x.path === it.path);
       return h("figure", null, img, h("figcaption", null, h("span", { style: "flex:1" }, `${P.charOf(proj, it.cid).name} › ${sc.name}${im?.seed ? ` · ${im.seed}` : ""}`), h("button", { type: "button", class: "rb-icon-btn", "aria-label": "비교에서 빼기", onClick: () => { st.compare = st.compare.filter((x) => x.path !== it.path); paintBody(); } }, ico("x", 14))));
     })));

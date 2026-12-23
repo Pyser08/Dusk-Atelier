@@ -13,7 +13,7 @@ const PARTS = [OWNER, HOW, REP, POS, ANA, CUT];
 export const causeKey = (c) => { const k = [c?.o, c?.h ?? "none", c?.r ?? "once", c?.p ?? "none", c?.a ?? "none", c?.t ?? "none"]; return k.every((x, i) => Object.hasOwn(PARTS[i], x)) ? k.join(".") : ""; };
 export const causeRows = (recs) => {
   const m = new Map(), mvOk = /^\d+(\.\d+){1,3}(\+\d+(\.\d+){1,3})?$/;
-  for (const r of recs) { const k = r?.cause ? causeKey(r.cause) : ""; if (!k) continue; const x = { mv: mvOk.test(String(r.mv ?? "")) ? String(r.mv) : "?", model: modelKind(r.model), route: r.route || "unknown", k }, id = `${x.mv}|${x.model}|${x.route}|${k}`; (m.get(id) ?? m.set(id, { ...x, n: 0 }).get(id)).n++; }
+  for (const r of recs) { const k = r?.cause ? causeKey(r.cause) : ""; if (!k) continue; const x = { mv: mvOk.test(String(r.mv ?? "")) ? String(r.mv) : "?", model: modelKind(r.model, r.gemini === true), route: r.route || "unknown", k }, id = `${x.mv}|${x.model}|${x.route}|${k}`; (m.get(id) ?? m.set(id, { ...x, n: 0 }).get(id)).n++; }
   return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 40);
 };
 

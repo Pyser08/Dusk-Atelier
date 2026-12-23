@@ -49,13 +49,14 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
   };
   const get = async (k) => (pend.has(k) ? ownPend(k) : parse(await rawGet(k)));
   // 11-24 성능: 읽기 전용 공유 파싱(같은 원문이면 다시 파싱하지 않음). 받은 값은 여럿이 같이 쓰므로 고치면 안 된다
-  const parsed = new Map();   // key → { raw, v }
+  const parsed = new Map(), PARSED_MS = 60e3; let parsedT = null;   // key → { raw, v }
   const peek = async (k) => {
     if (pend.has(k)) return pend.get(k);   // 읽기 전용 약속(고치지 말 것)
     const raw = await rawGet(k), hit = parsed.get(k);
     if (hit && hit.raw === raw) return hit.v;
     const v = parse(raw); parsed.delete(k); if (typeof raw === "string") parsed.set(k, { raw, v });
     while (parsed.size > 2) parsed.delete(parsed.keys().next().value);   // 12-19 OOM: 해석한 폴더 사본은 둘까지
+    if (deferMs > 0) { (timers.clearTimeout ?? clearTimeout)(parsedT); parsedT = (timers.setTimeout ?? setTimeout)(() => parsed.clear(), PARSED_MS); parsedT?.unref?.(); }   // 신고 #323-13: 안 쓰는 동안 붙잡지 않는다
     return v;
   };
   // 점검 보고(#83) 2-1: 한 턴에 여러 기능이 각자 updateFolder를 불러 폴더(수 MB)와 인덱스를 통째로 8번씩 썼다.
@@ -69,21 +70,37 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
   const ownPend = (k) => JSON.parse(bodyOf(k));
   let flushT = null, flushing = null, lastErr = null;
   const own = (v) => (v && typeof v === "object" ? structuredClone(v) : v);
+  // 신고 #323-6: 지우는 동안(hold)엔 새로 쓰지 않는다. 느린 저장소에서 이미 쓰던 것이 지우기보다 늦게 끝나 지운 기억이 되살아났다
+  let hold = null, retryT = null, retryN = 0; const RETRY = [5e3, 20e3, 60e3];
   async function flush() {
     if (flushT) { (timers.clearTimeout ?? clearTimeout)(flushT); flushT = null; }
-    if (flushing) await flushing;
+    while (hold || flushing) await (hold ?? flushing);
     if (!pend.size) return;
+    let failed = false;
     flushing = (async () => {
       const keys = [...pend.keys()].sort((a, b) => (a === INDEX_KEY) - (b === INDEX_KEY));   // 인덱스는 마지막에(중간에 끊겨도 폴더가 먼저)
       for (const k of keys) {
         if (!pend.has(k)) continue;
+        if (k === INDEX_KEY && failed) continue;   // 신고 #323-6: 폴더를 못 썼으면 목록도 미룬다(목록에만 있고 내용이 없는 기억이 생기지 않게)
         // 신고 #211 3-6: 다 쓸 때까지 pend에 남겨 둔다(쓰는 사이 읽기가 디스크의 옛 값을 보지 않게). 그 사이 새 값이 들어왔으면 그대로 둔다.
         const v = pend.get(k), body = bodyOf(k);
-        try { await setNow(k, v, body); if (pend.get(k) === v) { pend.delete(k); pendBody.delete(k); } } catch (e) { lastErr = e; }
+        try { await setNow(k, v, body); if (pend.get(k) === v) { pend.delete(k); pendBody.delete(k); } } catch (e) { lastErr = e; failed = true; }
       }
     })().finally(() => { flushing = null; });
     await flushing;
+    if (!failed) { retryN = 0; return; }
+    if (retryT || !deferMs || retryN >= RETRY.length) return;   // 못 쓴 것은 잠시 뒤 다시(세 번까지. 그 뒤엔 다음에 쓸 때)
+    retryT = (timers.setTimeout ?? setTimeout)(() => { retryT = null; flush().catch(() => {}); }, RETRY[retryN++]); retryT?.unref?.();
   }
+  // 지우기: 지울 폴더의 모아 둔 쓰기를 먼저 버리고, 이미 쓰는 중인 것이 끝난 다음에 지운다
+  const removing = (keys, fn) => serial(async () => {
+    let done; hold = new Promise((r) => { done = r; });
+    try {
+      const drop = async () => { for (const k of await keys()) { pend.delete(k); pendBody.delete(k); touches.delete(k); } };
+      await drop(); while (flushing) await flushing; await drop();
+      return await fn();
+    } finally { hold = null; done(); if (pend.size) schedule(); }
+  });
   // 신고 #320-25: 보낼 때마다 '쓴 기록 횟수'만 올리려고 폴더(수 MB)를 통째로 한 번 더 저장했다 → 가벼운 고치기는 모아 두었다가 다음에 그 폴더를 저장할 때 함께 넣는다.
   // 저장할 일이 없으면(기록 끔) TOUCH_MAX번 모이거나 TOUCH_MS가 지났을 때, 다른 채팅 것이 들어올 때, 화면을 숨기거나 flush할 때 저장한다. 읽을 때는 overlay로 겹쳐 본다.
   const TOUCH_MAX = 6, TOUCH_MS = 180e3, touches = new Map();   // 폴더 키 → { chaId, chatId, fns }
@@ -219,18 +236,18 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
       await writeFolder(idx, cur);
       return moved;
     }),
-    deleteFolder: (chaId, chatId) => serial(async () => {
+    deleteFolder: (chaId, chatId) => removing(() => [FOLDER_PREFIX + folderIdOf(chaId, chatId)], async () => {
       const idx = await readIndex(); const id = folderIdOf(chaId, chatId);
       touches.delete(FOLDER_PREFIX + id); await rm(FOLDER_PREFIX + id); delete idx.folders[id];
       idx.noInherit = { ...(idx.noInherit ?? {}), [`${chaId}|${chatId}`]: true };   // 2.2.4 사용자가 지운 채팅 기억은 분기 원본에서 다시 가져오지 않는다
       await set(INDEX_KEY, idx);
     }),
-    deleteBot: (chaId) => serial(async () => {
+    deleteBot: (chaId) => removing(async () => Object.entries((await readIndex()).folders).filter(([, f]) => f.chaId === String(chaId)).map(([id]) => FOLDER_PREFIX + id), async () => {
       const idx = await readIndex();
       for (const [id, f] of Object.entries(idx.folders)) if (f.chaId === String(chaId)) { touches.delete(FOLDER_PREFIX + id); await rm(FOLDER_PREFIX + id); delete idx.folders[id]; }
       delete idx.bots[String(chaId)]; await set(INDEX_KEY, idx);
     }),
-    resetAll: () => serial(async () => {
+    resetAll: () => removing(async () => Object.keys((await readIndex()).folders).map((id) => FOLDER_PREFIX + id), async () => {
       const idx = await readIndex();
       touches.clear();
       for (const id of Object.keys(idx.folders)) await rm(FOLDER_PREFIX + id);

@@ -46,7 +46,7 @@ export function createReadShare({ now = () => Date.now(), grace = SCOPE_GRACE, t
       return copy ? base.then((v) => v) : base;
     };
   }
-  const invalidate = () => { gen++; cache.clear(); };
+  const invalidate = () => { gen++; cache.clear(); inflight.clear(); };   // 신고 #323-13: 쓰기 앞에 시작한 읽기에 쓰기 뒤의 읽기가 붙어 옛 글을 받았다
   // warm: 본 요청이 시작될 때 한 번. 지난 요청에서 실제로 쓴 읽기만 미리 시작한다(names에 이름이 있는지로 가린다)
   const begin = ({ warm = false } = {}) => {
     const fresh = !scopeOn(); depth++;

@@ -1,6 +1,6 @@
 /** @jsxRuntime automatic */
 // 커버 플로우: 가운데 카드는 정면, 양옆은 비스듬히 기울어 뒤로 물러난다. 아래에 옅은 반사.
-// 밀거나(손가락·휠) 화살표 키로 넘기고, 옆 카드를 누르면 가운데로 오고, 가운데 카드를 누르면 연다.
+// 밀거나(손가락·휠·마우스로 끌기) 화살표 키로 넘기고, 옆 카드를 누르면 가운데로 오고, 가운데 카드를 누르면 연다.
 // 기울기는 스크롤 위치에서 바로 계산해 CSS 값으로만 넣는다(React 다시 그리기 없음). 움직임 줄이기면 기울지 않고 평평하게.
 import { useEffect, useRef, useState } from "react";
 import { cn } from "../cn.js";
@@ -25,7 +25,10 @@ export function CoverFlow({ items, label = "바로가기", start = 0, className,
   };
   useEffect(() => {
     const t = track.current; if (!t) return;
-    let raf = 0, settle = 0;
+    let raf = 0, settle = 0, rest = 0;
+    // 신고 #323-10: 카드를 넘기는 동안에도 홈의 테두리 빛·맥박을 멈춘다(tokens.css [data-cf-moving]). 위아래 스크롤 표시(data-scrolling)와는 따로 둔다
+    const home = t.closest(".dk-root"), still = () => { clearTimeout(rest); rest = 0; if (home) delete home.dataset.cfMoving; };
+    const moving = () => { if (home && !("cfMoving" in home.dataset)) home.dataset.cfMoving = ""; clearTimeout(rest); rest = setTimeout(still, 180); };
     const paint = (write) => {
       raf = 0;
       const mid = t.scrollLeft + t.clientWidth / 2, flat = calm();
@@ -50,9 +53,10 @@ export function CoverFlow({ items, label = "바로가기", start = 0, className,
       });
       if (best !== curRef.current) { curRef.current = best; setCur(best); }
     };
-    const done = () => { clearTimeout(settle); settle = 0; cancelAnimationFrame(raf); raf = 0; paint(true); delete t.dataset.moving; };
+    const done = () => { clearTimeout(settle); settle = 0; cancelAnimationFrame(raf); raf = 0; paint(true); delete t.dataset.moving; still(); };
     // lite: 미는 동안은 읽기만, 멈추면(scrollend, 없으면 마지막 움직임 120ms 뒤) 한 번 쓰기
     const on = () => {
+      moving();
       if (lite && !t.dataset.moving) t.dataset.moving = "";   // 미는 동안만 카드를 겹으로
       if (!raf) raf = requestAnimationFrame(() => paint(true));
       if (lite) { clearTimeout(settle); settle = setTimeout(done, 140); }
@@ -63,8 +67,36 @@ export function CoverFlow({ items, label = "바로가기", start = 0, className,
     go(first, false); paint(true);
     t.addEventListener("scroll", on, { passive: true });
     if (lite) t.addEventListener("scrollend", done);
+    // 12-23 신고 #326: PC는 마우스로 끌어도 안 넘어가고, 가운데 카드를 살짝 끌었다 놓으면 열려 버렸다 → 마우스만 여기서 끈다(손가락·펜은 브라우저 스크롤 그대로).
+    // 손을 그대로 따라오고, 놓으면 던진 빠르기까지 보고 가까운 카드로 간다. 가는 중에 다시 잡으면 그 자리에서 이어진다.
+    let drag = null, snapT = 0;
+    const snapBack = () => { clearTimeout(snapT); t.style.scrollSnapType = ""; t.removeEventListener("scrollend", snapBack); };
+    const down = (e) => { if (e.pointerType !== "mouse" || e.button !== 0) return; drag = { id: e.pointerId, x0: e.clientX, x: e.clientX, left: t.scrollLeft, from: curRef.current, moved: false, v: 0, lx: e.clientX, lt: e.timeStamp }; };
+    const move = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x;
+      if (!drag.moved) {
+        if (Math.abs(dx) < 6) return;   // 이만큼은 누르기
+        drag.moved = true; clearTimeout(snapT); t.removeEventListener("scrollend", snapBack);
+        t.style.scrollSnapType = "none"; t.dataset.grab = ""; drag.left = t.scrollLeft; drag.x = e.clientX; try { t.setPointerCapture(drag.id); } catch { /* 창 밖에서만 놓침 */ }
+        return;
+      }
+      const dt = e.timeStamp - drag.lt; if (dt > 0) { drag.v = drag.v * 0.6 + ((e.clientX - drag.lx) / dt) * 0.4; drag.lx = e.clientX; drag.lt = e.timeStamp; }
+      t.scrollLeft = drag.left - dx;
+    };
+    const up = (e) => {
+      const g = drag; if (!g || e.pointerId !== g.id) return; drag = null; if (!g.moved) return;
+      delete t.dataset.grab;
+      const eat = (ev) => { ev.stopPropagation(); ev.preventDefault(); }; t.addEventListener("click", eat, { capture: true, once: true }); setTimeout(() => t.removeEventListener("click", eat, true), 60);   // 끈 직후의 클릭이 카드를 열지 않게
+      const dx = e.clientX - g.x0, v = e.timeStamp - g.lt > 80 ? 0 : g.v, mid = t.scrollLeft - v * 160 + t.clientWidth / 2;
+      let to = 0, best = Infinity; [...t.children].forEach((el, i) => { const d = Math.abs(el.offsetLeft + el.offsetWidth / 2 - mid); if (d < best) { best = d; to = i; } });
+      if (to === g.from && Math.abs(dx) >= 40 && e.type === "pointerup") to = Math.max(0, Math.min(items.length - 1, g.from - Math.sign(dx)));
+      go(to); t.addEventListener("scrollend", snapBack); snapT = setTimeout(snapBack, 700);   // 자리 맞춤을 바로 켜면 툭 튄다
+    };
+    const noDrag = (e) => e.preventDefault();
+    t.addEventListener("pointerdown", down); t.addEventListener("pointermove", move); t.addEventListener("pointerup", up); t.addEventListener("pointercancel", up); t.addEventListener("dragstart", noDrag);
     const ro = new ResizeObserver(() => { go(curRef.current, false); done(); }); ro.observe(t);
-    return () => { t.removeEventListener("scroll", on); t.removeEventListener("scrollend", done); ro.disconnect(); cancelAnimationFrame(raf); clearTimeout(settle); };
+    return () => { clearTimeout(snapT); t.removeEventListener("scrollend", snapBack); t.removeEventListener("pointerdown", down); t.removeEventListener("pointermove", move); t.removeEventListener("pointerup", up); t.removeEventListener("pointercancel", up); t.removeEventListener("dragstart", noDrag); t.removeEventListener("scroll", on); t.removeEventListener("scrollend", done); ro.disconnect(); cancelAnimationFrame(raf); clearTimeout(settle); still(); };
   }, [items.length, lite]);   // eslint-disable-line
   const key = (e) => {
     if (e.key === "ArrowRight") { e.preventDefault(); go(Math.min(items.length - 1, curRef.current + 1)); }
@@ -72,7 +104,7 @@ export function CoverFlow({ items, label = "바로가기", start = 0, className,
   };
   return (
     <section {...p} aria-label={label} aria-roledescription="커버 플로우" onKeyDown={key} className={cn("@container relative", !lite && "[perspective:1100px]", className)}>
-      <div ref={track} className={cn("flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain px-[calc(50%-80px)] @md:px-[calc(50%-96px)] pt-3 pb-12 @md:pt-4 @md:pb-16 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", !lite && "[perspective:900px] [transform-style:preserve-3d]")}>
+      <div ref={track} className={cn("flex [@media(hover:hover)]:cursor-grab data-[grab]:cursor-grabbing data-[grab]:[&_*]:cursor-grabbing snap-x snap-mandatory overflow-x-auto overscroll-x-contain px-[calc(50%-80px)] @md:px-[calc(50%-96px)] pt-3 pb-12 @md:pt-4 @md:pb-16 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", !lite && "[perspective:900px] [transform-style:preserve-3d]")}>
         {items.map((it, i) => (
           <button key={it.id ?? i} type="button" id={it.id} aria-current={i === cur ? "true" : undefined}
             onClick={() => (i === cur ? it.onClick?.() : go(i))}

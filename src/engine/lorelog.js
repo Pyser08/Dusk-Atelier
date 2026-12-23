@@ -142,15 +142,17 @@ export function detectInPrompt(tagged, promptText, { names, duskFired = {}, vars
   return out;
 }
 // 최근 대화(스캔 범위)에 실제로 나온 키(1차·2차). 정규식 키는 그대로 시험, 못 읽으면 건너뜀. 최대 3개
+const shortText = (s, n) => { const a = [...String(s ?? "").replace(/\s+/g, " ").trim()]; return a.length > n ? `${a.slice(0, n).join("")}…` : a.join(""); };
+// 이유 글: 예전 기록엔 정규식 원문이 통째로 남아 있어 보여 줄 때도 줄인다(신고 #325)
+export const whyText = (w) => shortText(w, 48);
 export function matchedKeys(e, scan) {
   const hay = String(scan ?? "").toLowerCase(), out = [];
   for (const raw of [e?.key, e?.secondkey]) for (const k0 of String(raw ?? "").split(",")) {
     const k = k0.trim(); if (!k || out.includes(k)) continue;
-    let hit = false;
     const re = /^\/(.+)\/([a-z]*)$/i.exec(k);
-    if (re || e?.useRegex) { try { hit = new RegExp(re ? re[1] : k, re ? re[2].replace(/[^gimsuy]/g, "") : "i").test(scan); } catch { hit = false; } }
-    else hit = hay.includes(k.toLowerCase());
-    if (hit) out.push(k);
+    // 12-23 신고 #325: 정규식 키는 원문(수백 자)이 아니라 실제로 걸린 낱말을 남긴다
+    if (re || e?.useRegex) { let m = null; try { m = new RegExp(re ? re[1] : k, re ? re[2].replace(/[^imsu]/g, "") : "i").exec(String(scan ?? "")); } catch { m = null; } if (m) { const w = shortText(m[0], 24) || "정규식"; if (!out.includes(w)) out.push(w); } }
+    else if (hay.includes(k.toLowerCase())) out.push(k);
     if (out.length >= 3) return out;
   }
   return out;
@@ -183,7 +185,7 @@ const plain = (t) => String(t ?? "").replace(/<[^>]*>/g, "").replace(/&(?:nbsp|a
 // 3.0.8(채팅 속도): 같은 글을 로어북 로그·호출 표시·게이지가 저마다 걷고 눌러 쓰던 것(스트리밍 조각마다 4~5번, 화면 메시지마다 3번)을
 // 마지막 몇 개만 기억해 한 번으로. 글이 같으면 결과도 같으니 안전하다.
 const KEY_MAX = 8, keyMemo = new Map();
-function squashedOf(text) {   // (export 안 함: 애드온이 코어 export 이름을 검사하므로, 2.0.7 코어에서도 애드온이 켜지게)
+function squashedOf(text) {
   const s = String(text ?? "");
   const hit = keyMemo.get(s);
   if (hit !== undefined) { keyMemo.delete(s); keyMemo.set(s, hit); return hit; }
@@ -192,20 +194,25 @@ function squashedOf(text) {   // (export 안 함: 애드온이 코어 export 이
   while (keyMemo.size > KEY_MAX) keyMemo.delete(keyMemo.keys().next().value);
   return out;
 }
+export const squashed = (text) => squashedOf(text);   // 12-23 ⚡ 상자 짝짓기(engine/boxmatch.js)
 export const headKey = (text) => squashedOf(text).slice(0, 60);
 export const tailKey = (text) => { const t = squashedOf(text); return t.length > 40 ? t.slice(-40) : ""; };
 // 가운데 열쇠(2.2.0): 다른 플러그인(이매진 동시 생성 등)이 응답 끝에 붙인 데이터를 화면에선 지우고, 앞부분도 표시 정규식이 바꾸면
 // 머리·꼬리 둘 다 못 맞춘다. 글의 30% 지점 32자를 하나 더 둬서 찾는다.
 export const midKey = (text) => { const t = squashedOf(text); if (t.length < 160) return ""; const at = Math.floor(t.length * 0.3); return t.slice(at, at + 32); };
+// 신고 #323-3: 답마다 똑같이 붙는 머리말·상태창이 열쇠가 되면 옛 답에 다른 턴의 것이 붙었다 → 다른 기록에는 없는 열쇠로 맞은 기록을 먼저 고른다(그런 게 없으면 예전처럼 가장 새 기록)
 export function matchRecord(recs, text) {
-  const t = squashedOf(text);
+  const t = squashedOf(text), found = [];
   if (t.length < 4) return null;
   for (let i = recs.length - 1; i >= 0; i--) {
     const r = recs[i];
     if (!r.head || r.head.length < 4) continue;
-    if (t.includes(r.head) || (r.tail && t.includes(r.tail)) || (r.mid && t.includes(r.mid)) || (r.head.length > 24 && t.includes(r.head.slice(0, 24)))) return r;
+    const hit = [t.includes(r.head) ? r.head : r.head.length > 24 && t.includes(r.head.slice(0, 24)) ? r.head.slice(0, 24) : "", r.tail && t.includes(r.tail) ? r.tail : "", r.mid && t.includes(r.mid) ? r.mid : ""].filter(Boolean);
+    if (hit.length) found.push({ r, hit });
   }
-  return null;
+  if (found.length < 2) return found[0]?.r ?? null;
+  const own = found.map(({ r, hit }) => ({ r, n: hit.filter((k) => !found.some((x) => x.r !== r && x.hit.includes(k))).length }));
+  return own.reduce((a, b) => (b.n > a.n ? b : a)).r;
 }
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -213,6 +220,6 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 export const isToggleEntry = (x) => x?.w === TOGGLE;
 // 로어북과 토글 로어북을 따로 센다. 토글은 청록색으로 아래에 모으고, 항상 켜짐 같은 분류를 붙이지 않는다.
 export function loreButtonHtml(rec) {   // 모양은 engine/lorebox.js
-  const list = rec.entries ?? [];
+  const list = (rec.entries ?? []).map((x) => ({ ...x, w: whyText(x.w) }));
   return lorePill(list.filter((x) => !isToggleEntry(x)), list.filter(isToggleEntry), rec.method === "prompt" ? "보낸 프롬프트 기준" : "추정 (키·규칙 기준)");
 }

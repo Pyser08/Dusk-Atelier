@@ -1,5 +1,6 @@
 // 장기기억 애드온(0.3.22): 인물 일기 — 고른 인물의 시점으로 최근 일을 한 단락 회고한다(누를 때만 AI 1번).
 // 결과는 이 채팅 기억 폴더(folder.extra.diary)에 두고, 가장 최근 AI 응답 맨 아래(게이지 박스 자리 = 로어북·주사위 위)에 보여 준다.
+import { pushBox } from "./latebox.js";
 import { runAITask } from "../engine/runai.js";
 import { pickForStage } from "./modelhub.js";
 import { extraOf, nk } from "../engine/memextra.js";
@@ -61,13 +62,13 @@ export function createDiaryDisplay(memory) {
   };
   return {
     invalidate() { cache = null; key = ""; checked = 0; },
-    async onDisplay(text) {
+    async onDisplay(text, ctx = null) {
       try {
         if (typeof text !== "string" || text.includes('x-dusk="diary"')) return text;
         loading ??= load().finally(() => { loading = null; }); await loading;
         if (!cache?.length) return text;
         const s = nk(cleanForMemory(text)), hit = cache.filter((d) => d.snip && s.includes(d.snip));
-        return hit.length ? text + diaryHtml(hit) : text;
+        return hit.length ? text + pushBox(ctx, diaryHtml(hit)) : text;
       } catch { return text; }
     },
   };

@@ -6,9 +6,10 @@ import { cacheStats, routeKind, isWarm } from "../engine/cachestats.js";
 import { causeKey, causeRows, memState, causeLine } from "../engine/breakcause.js";
 import { namesDetail } from "../engine/breakdetail.js";
 import { createBoxPlacer } from "./boxplace.js";
-import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
-import { picksOf, matchPicks } from "../engine/boxmatch.js";
+import { headKey, tailKey, midKey } from "../engine/lorelog.js";
+import { picksOf, prunePicks, matchBox } from "../engine/boxmatch.js";
 import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cachePct, recReport, pdfSavedTok, UNREAD_WHY, runeOutHtml, diffLines, verdict, HOIST_HOST } from "../engine/cacheview.js";
+import { keepSummary, lostWhy } from "../engine/cachescore.js";
 import { priceFor, costOf } from "../engine/costcalc.js";
 import { pluginModel, msgModelOf } from "../engine/gemtail.js";
 import { usageSeen, pmHeard, pmEver } from "../engine/providerusage.js";
@@ -19,7 +20,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   const fx = createCacheFx(api);   // 12-16 캐시 적중 이펙트
   const boxes = createBoxPlacer(api);   // 12-09 신고 #119: 봇 패널 안으로 들어가지 않게
   const diffs = new Map();   // 달라진 글 조각은 저장하지 않고 켜 둔 동안만
-  let recs = [], pending = null, timer = null, saving = null, saveNow = null, on = false, show = true, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set(), lastBrk = new Map(), lastCause = new Map();
+  let recs = [], pending = null, timer = null, peekT = null, saving = null, saveNow = null, on = false, show = true, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set(), lastBrk = new Map(), lastCause = new Map();
   // 12-14 깨진 순간의 정보(모양·이름·글): 이 기기 메모리에만 최근 12번. 저장하지 않고, 따로 동의한 사람의 것만 본체 data/hub.js가 가져가 보낸다
   const breaks = [], perChat = new Map(), said = new Map();
   // 12-15 허브 기록 #101~#268: '비교할 앞 요청 없음'(first)·'정상'(ok)이 21건 섞여 왔다 — 깨진 게 아니므로 보내지 않는다(이 채팅의 3번 몫도 쓰지 않는다)
@@ -36,11 +37,12 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     try { globalThis.__duskOnCacheBreak?.(); } catch { /* 알림만 */ }
   }
   const save = () => { clearTimeout(saving); saving = setTimeout(saveNow = () => { saveNow = null; return Promise.resolve(api.pluginStorage.setItem(CACHE_LOG_KEY, JSON.stringify({ v: 1, recs }))).catch((e) => log("캐시 기록 저장 실패", e?.message ?? e)); }, 600); };
-  let before = { key: "", text: "" };   // 바로 앞 응답(뽑은 조각에서 되풀이되는 글을 빼는 데만, 저장 안 함)
-  const picked = (p) => { if (p.text != null && p.pickedOf !== p.text) { p.pickedOf = p.text; p.picks = picksOf(p.text, before.key === p.key ? before.text : ""); } return p; };
-  // 확인이 끝난 응답(done)은 기록에서 찾는다. 아직 확인 중인 응답이면 옛 기록과 어림으로 짝짓지 않는다
-  const isPending = (text) => !!pending?.head && !pending.done && !!(matchRecord([pending], text) || matchPicks([picked(pending)], text));
-  const findRec = (text) => matchRecord(recs, text) ?? (isPending(text) ? null : matchPicks(recs.slice(-60), text));
+  let before = { key: "", text: "", prev: "" };   // 바로 앞 응답과 그 앞 응답(뽑은 조각에서 되풀이되는 글을 빼는 데만, 저장 안 함)
+  // 앞 답에 글을 덧붙이는 중이면(이어쓰기) 앞 답이 곧 제 글이다 → 그보다 앞의 답과 견준다(신고 #323-3)
+  const prevOf = (p) => (before.key !== p.key ? "" : before.text && p.text.startsWith(before.text.trimEnd()) ? before.prev : before.text);
+  const picked = (p) => { if (p.text != null && p.pickedOf !== p.text) { p.pickedOf = p.text; p.picks = picksOf(p.text, prevOf(p)); const o = recs.filter((x) => x.key === p.key && x.at < p.at).at(-1); if (o?.picks?.length) { const l = prunePicks(o.picks, p.text); if (l.length >= 4) o.picks = l; } } return p; };
+  // 지금 나오는 응답(아직 확인 전)도 옛 기록과 나란히 견줘 가장 많이 맞는 쪽을 고른다(신고 #323-3: 새 답에 옛 상자가, 옛 답에 빈자리가 붙었다)
+  const findBox = (text) => { const live = pending?.head && !pending.done ? picked(pending) : null; return matchBox(live ? [...recs.filter((r) => r.id !== live.id), live] : recs, text); };
   const sleep = (ms) => new Promise((r) => { const t = setTimeout(() => { waits.delete(t); r(); }, ms); waits.add(t); });
   function sent({ key, sentAt, n, dropped = 0, moved = false, forcedOff = false, fallback = 0, wikiKept = false, newVol = 0, volN = 0, needle = "", append = null, prevAt = 0 }) {
     // 신고 #67·#68: 앱이 다시 켜진 뒤(모바일에서 탭이 다시 로드됨)엔 메모리 기록이 없어 간격을 몰랐다 → 저장된 마지막 기록의 시각으로
@@ -67,12 +69,16 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   // 읽은 숫자로 이 응답의 기록을 만들고 상자를 채운다. at: 못 읽음으로 적어 둔 자리(늦게 온 숫자로 바꿀 때)
   async function accept(p, r, gen, at = -1) {
       const rec = { id: p.id, append: p.append ?? null, key: p.key, at: p.at, n: p.n, gap: p.gap, trim: p.trim, gemini: !!r.gemini, ...(r.hook ? { hook: true } : {}), ...(r.from === "stats" ? { stat: 1 } : {}), input: r.input, cached: r.cached, out: r.out ?? null, think: r.think ?? null, cacheWrite: r.cacheWrite ?? 0, cost: r.cost ?? null, outHasThink: !!r.outHasThink, ...(r.info && !r.info.hasCacheField && !r.info.geminiUsage && !(r.cached > 0) ? { nf: 1 } : {}),   /* 2.5.0 응답에 캐시 숫자가 없음: 깨짐으로 세지 않는다 */ ...(/flex/i.test(r.tier ?? r.info?.tier ?? "") ? { tier: "flex" } : {}), moved: p.moved, off: p.forcedOff, fb: p.fallback || 0, wk: !!p.wikiKept, newVol: p.newVol, volN: p.volN, sameTok: r.diff ? Math.round(r.diff.tokRatio * r.input) : null, canTok: r.diff ? Math.round((HOIST_HOST.test(r.info?.host ?? "") && r.hoist ? r.hoist.tokRatio : r.diff.tokRatio) * r.input) : null, model: r.info?.model ?? "", same: r.diff ? Math.round(r.diff.ratio * 100) : null, head: p.head, tail: p.tail, mid: p.mid, picks: p.picks ?? [] };
+      // 12-23 이어진 비율(engine/cachescore.js): 바로 앞 요청의 입력 토큰(사이에 못 읽은 턴이 끼면 재지 않는다)·우리가 낸 글의 비교·이번 턴에 옛 대화를 잘랐는지. 이 기기에만 남는다(허브로 보내지 않음)
+      { const pr = recs.filter((x) => x.key === p.key && x.at < p.at).at(-1); if (pr && !pr.unread && !pr.pdf && pr.input > 0 && p.gap > 0 && Math.abs(p.at - pr.at - p.gap) < 2000) rec.prevIn = pr.input; }
+      if (r.own) rec.own = r.own; try { if (trimFor(globalThis.__duskTrimDiag?.() ?? [], p.at)?.moved) rec.cut = 1; const w = rec.cut ? globalThis.__duskCtxNeed?.(p.at) : null; if (w) rec.ctx = w; } catch { /* 모름 */ }
       if (!rec.model && !r.model) { try { const db = await api.getDatabase?.(["aiModel", "plugins"]); let gm = null; try { const ci = await api.getCurrentCharacterIndex?.(), ti = await api.getCurrentChatIndex?.(); if (ci >= 0 && ti >= 0) gm = msgModelOf(await api.getChatFromIndex(ci, ti)); } catch { gm = null; } rec.model = gm?.model || pluginModel(db, String(db?.aiModel ?? "")); } catch { /* 모름 */ } }   // 12-08 신고 #124: 플러그인 프로바이더 모델
       const pdf = tail.pdfOf?.(p.key, p.at); if (pdf) rec.pdf = { cells: pdf.cells ?? 0, pages: pdf.pages, textTok: pdf.textTok ?? 0, ...(Number.isFinite(r.docTok) ? { docTok: r.docTok } : {}) };
       else { const off = tail.pdfOffOf?.(p.key, p.at); if (off) rec.pdfOff = off; }   // 12-07 PDF 모드를 켰는데 이번엔 글로 보낸 이유   // 12-06 Gemini 3 이미지 PDF로 보낸 턴
       try { const P = prices ? await prices() : null, pp = priceFor(P, rec.model || r.model), c = costOf(rec, pp); if (c) rec.price = c; if (rec.pdf && pp?.prompt != null) rec.pdf.saved = pdfSavedTok(rec.pdf) * pp.prompt; } catch (e) { log("가격 계산 건너뜀", e?.message ?? e); }   // 12-01: 이번 응답 값·캐시로 아낀 값(표시만)
-      diffs.set(rec.id, { prevProvider: r.prevProvider ?? "", prevHost: r.prevHost ?? "", diff: r.diff ?? null, hoist: r.hoist ?? null, layout: r.layout ?? null, brk: r.brk ?? null, older: r.older ?? [], info: r.info ?? null }); if (diffs.size > 20) diffs.delete(diffs.keys().next().value);
-      rec.mv = version; rec.route = routeKind(r.info?.host, !!tail.viaPlugin?.(p.key)); try { rec.vd = verdict(rec, diffs.get(rec.id))[0]; } catch { /* 판정 없음 */ }   // 12-12 버전별 캐시 통계용(종류만, 글 없음)
+      diffs.set(rec.id, { prevProvider: r.prevProvider ?? "", prevHost: r.prevHost ?? "", diff: r.diff ?? null, hoist: r.hoist ?? null, layout: r.layout ?? null, brk: r.brk ?? null, older: r.older ?? [], info: r.info ?? null, ownHead: r.ownHead ?? "" }); if (diffs.size > 20) diffs.delete(diffs.keys().next().value);
+      rec.mv = version; rec.route = routeKind(r.info?.host, !!tail.viaPlugin?.(p.key)); try { rec.vd = verdict(rec, diffs.get(rec.id))[0]; } catch { /* 판정 없음 */ }
+      try { const w = lostWhy(rec); if (w) rec.lost = w; diffs.get(rec.id).keep = keepSummary([...recs.filter((x) => x.key === p.key && x.at < p.at), rec]); } catch { /* 재기만 */ }   // 12-12 버전별 캐시 통계용(종류만, 글 없음)
       try { const d = cacheDiagOf(rec, diffs.get(rec.id)), s = breakShape(rec, d, lastBrk.get(p.key) ?? null); if (s) rec.shape = s; lastBrk.set(p.key, d?.brk ? d.brk.at : null); } catch { /* 모양 없음 */ }   // 12-13 깨진 모양(정해진 이름만)
       // 12-13 무엇이 캐시를 깼는지: 이어져야 할 턴이 깨졌을 때만 이 기기에서 가린다(이름은 이 기기에만 남고 통계에는 정해진 종류만)
       try { const miss = isWarm(rec) && cachePct(rec) <= 40, c = miss ? r.cause?.(rec.vd) : null;
@@ -90,11 +96,11 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
       noRead = 0;
   }
   async function finish(p) {
-    picked(p); before = { key: p.key, text: p.text ?? "" }; const gen = p.gen = (p.gen ?? 0) + 1;
+    picked(p); before = { key: p.key, text: p.text ?? "", prev: p.text == null ? "" : prevOf(p) }; const gen = p.gen = (p.gen ?? 0) + 1;
     // 12-13 플러그인 프로바이더로 보낸 요청은 리스 기록에 안 남는다 → 44초를 다 기다리지 않고 몇 번만 본다(Dusk 프로바이더는 응답과 함께 기록됨)
     for (const ms of tail.viaPlugin?.(p.key) && !usageSeen() && !usageHooked() ? retry.slice(0, pmStats() ? 4 : 3) : retry) {   // 12-14 사용량을 보내 주는 프로바이더면 끝까지 기다린다
       if (ms && !p.early) await sleep(ms); if (!on || p.gen !== gen) return;
-      const r = p.early ?? await tail.read(p.key, p.at, p.needle, p.outAt); p.early = null; if (p.gen !== gen) return; if (tail.denied?.() && !r?.hook && !pmStats()) break;
+      const r = p.early ?? await tail.read(p.key, p.at, p.needle, p.outAt, p.firstAt); p.early = null; if (p.gen !== gen) return; if (tail.denied?.() && !r?.hook && !pmStats()) break;
       if (!(r?.input > 0)) { await learnModel(p); continue; }
       return accept(p, r, gen);
     }
@@ -122,7 +128,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   async function tryLate(p) {
     if (!on || p.lateBusy || !lates.includes(p)) return; p.lateBusy = true;
     try {
-      const r = await tail.read(p.key, p.at, p.needle, p.outAt); if (!on || !(r?.input > 0) || !lates.includes(p)) return;
+      const r = await tail.read(p.key, p.at, p.needle, p.outAt, p.firstAt); if (!on || !(r?.input > 0) || !lates.includes(p)) return;
       lates.splice(lates.indexOf(p), 1); const i = recs.findIndex((x) => x.id === p.id); if (i >= 0) recs.splice(i, 1);
       p.gen = (p.gen ?? 0) + 1; await accept(p, r, p.gen, i);
     } catch (e) { log("늦은 숫자 채우기 실패", e?.message ?? e); } finally { p.lateBusy = false; }
@@ -214,7 +220,9 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
       if (!on || !Number.isFinite(ev?.clientX) || !Number.isFinite(ev?.clientY)) return;
       const d = await ensureDoc(); if (!d) return;
       for (const [attr, act] of KINDS) {
-        const list = await d.querySelectorAll(`[${attr}]`), n = await lenOf(list);
+        // 신고 #324-1: 접힌 상자 안의 단추도 펼쳤을 때의 자리를 돌려줘, 그 자리를 누르면 루네 요청이 나갔다 → 접힌 것 안에 있으면 뺀다
+        let list; try { list = await d.querySelectorAll(`[${attr}]:not(details:not([open]) *)`); } catch { list = await d.querySelectorAll(`[${attr}]`); }
+        const n = await lenOf(list);
         for (let i = 0; i < n; i++) {
           const el = await at(list, i), r = await el?.getBoundingClientRect?.();
           if (!r || ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) continue;
@@ -241,7 +249,10 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
       if (!p || p.started || head.length < 4) return text;
       p.head = head; p.tail = tailKey(text); p.mid = midKey(text); p.text = text; p.outAt = Date.now();
       // 12-06 응답이 끝나 기록에 막 남았을 때 한 번 미리 읽어 둔다(보조 호출이 이어 나가 최근 20개 밖으로 밀리기 전에)
-      const tNow = Date.now(); if (!p.early && !(tNow - (p.peeked ?? 0) < 500)) { p.peeked = tNow; Promise.resolve(tail.read(p.key, p.at, p.needle)).then((r) => { if (r?.input > 0 && !p.started) p.early = r; }).catch(() => {}); }
+      // 신고 #323-12: 답이 나오는 내내 0.5초마다 요청 기록(본문까지 통째)을 읽었다 → 글이 잠깐 멎었을 때만, 앞의 읽기가 끝난 뒤 3초에 한 번까지. 사용량을 직접 알려 주는 프로바이더면 읽지 않는다
+      p.firstAt ??= p.outAt; clearTimeout(peekT);
+      if (!p.early && !p.peeking && !(p.outAt - (p.peeked ?? 0) < 3000) && !(usageHooked() && tail.viaPlugin?.(p.key))) peekT = setTimeout(() => { if (!on || p.started || p.done) return; p.peeked = Date.now(); p.peeking = true;
+        Promise.resolve(tail.read(p.key, p.at, p.needle)).then((r) => { if (r?.input > 0 && !p.started) p.early = r; }).catch(() => {}).finally(() => { p.peeking = false; }); }, Math.min(400, quietMs / 4));
       clearTimeout(timer); timer = setTimeout(() => { p.started = true; finish(p).catch((e) => log("캐시 확인 실패", e?.message ?? e)); }, quietMs);
     } catch { /* 표시만 실패 */ }
     return text;
@@ -249,8 +260,8 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   async function onDisplay(text) {
     try {
       if (!show || typeof text !== "string" || text.includes('x-dusk="cache"')) return text;
-      const rec = findRec(text); if (rec) { setTimeout(() => { if (on) { wire(rec); wireDoc(); } }, 400); return boxes.place(text, holderHtml(rec.id, rec, diffs.get(rec.id), { noClick: !(await clickable()) })); }
-      if (!isPending(text)) return text;
+      const got = findBox(text), rec = got === pending ? null : got; if (rec) { setTimeout(() => { if (on) { wire(rec); wireDoc(); } }, 400); return boxes.place(text, holderHtml(rec.id, rec, diffs.get(rec.id), { noClick: !(await clickable()) })); }
+      if (!got) return text;
       const html = holderHtml(pending.id);   // 화면 권한이 없으면 나중에 못 채운다 → 빈칸 대신 언제 보이는지 적는다
       return boxes.place(text, (await clickable()) ? html : html.replace("></div>", `><div style="margin-top:8px;font-size:12px;opacity:.6">⚡ 캐시 정보는 채팅을 다시 열면 보여요(Dusk가 리스 화면에 접근할 수 없어서 지금은 못 채워요)</div></div>`));
     } catch { return text; }
@@ -266,7 +277,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     await api.addRisuScriptHandler("output", onOutput); await api.addRisuScriptHandler("display", onDisplay);   // 코어의 로어북·주사위보다 늦게 달려 그 아래에 붙는다
   }
   async function stop() {
-    on = false; lates.length = 0; globalThis.__duskUsageNews?.delete(onNews); clearTimeout(timer); if (docWired?.d) { try { await docWired.d.removeEventListener("click", docWired.id); } catch { /* 이미 없음 */ } } docWired = null; for (const t of waits) clearTimeout(t); waits.clear(); tail.setOnSent(null); pending = null; clearTimeout(saving); await saveNow?.();   // 12-13 미뤄 둔 기록을 먼저 저장(다음 표시가 옛 목록을 읽지 않게)
+    on = false; lates.length = 0; globalThis.__duskUsageNews?.delete(onNews); clearTimeout(timer); clearTimeout(peekT); if (docWired?.d) { try { await docWired.d.removeEventListener("click", docWired.id); } catch { /* 이미 없음 */ } } docWired = null; for (const t of waits) clearTimeout(t); waits.clear(); tail.setOnSent(null); pending = null; clearTimeout(saving); await saveNow?.();   // 12-13 미뤄 둔 기록을 먼저 저장(다음 표시가 옛 목록을 읽지 않게)
     for (const [k, f] of [["output", onOutput], ["display", onDisplay]]) { try { await api.removeRisuScriptHandler?.(k, f); } catch { /* 이미 없음 */ } }
   }
   // 12-10 신고 진단: '여전히 캐시가 안 된다'는 신고에 깨진 자리가 없어 원인을 못 찾았다 → 최근 캐시 기록의 구조만(대화·프롬프트 글은 빼고) 본체 신고 진단에 싣는다
@@ -301,6 +312,6 @@ export function cacheDiagOf(r, d) {
     ...(d?.hoist && r.input > 0 ? { hoist: { tok: Math.round((d.hoist.tokRatio ?? 0) * r.input), where: String(d.hoist.where ?? "").slice(0, 40), kind: String(d.hoist.kind ?? "").slice(0, 30) } } : {}),   // 12-12 #161: 업체가 system을 앞으로 모은다면 같은 토큰(캐시 값과 비교해 모으는지 가린다)
     ...(b ? { brk: { at: b.brk, keep: Math.round((b.keepTok ?? 0) * 100), ...(l ? { cell: l.k, swap: l.swap || "", line: l.n ?? 0, col: l.col ?? 0, kind: `${lineKind(l.prev)}→${lineKind(l.cur)}`, digitsOnly: !!(l.prev && l.cur && String(l.prev).replace(/\d+/g, "#") === String(l.cur).replace(/\d+/g, "#")) } : {}),
       cells: (b.cells ?? []).filter((c) => c.state !== "same").slice(0, 30).map((c) => `${c.k}:${c.state}${c.d ? `(${c.d > 0 ? "+" : ""}${c.d})` : ""}`), gone: (b.gone ?? []).length } } : {}),
-    ...(!r.unread && r.input > 0 ? (() => { try { let [k, t] = verdict(r, d ?? null); if (k === "first" && !d && r.vd && r.vd !== "first") { k = r.vd; t = "그때 판정(비교 글은 이 기기 메모리에서 이미 지워짐)"; } return { verdict: k, why: String(t ?? "").slice(0, 160) }; } catch { return {}; } })() : {}),   // 12-10 #147: 루네·신고가 같은 판정을 보게
+    ...(!r.unread && r.input > 0 ? (() => { try { let [k, t] = verdict(r, d ? { ...d, ownHead: "" } : null);   /* 밖으로 나가는 보고라 글 조각은 뺀다 */ if (k === "first" && !d && r.vd && r.vd !== "first") { k = r.vd; t = "그때 판정(비교 글은 이 기기 메모리에서 이미 지워짐)"; } return { verdict: k, why: String(t ?? "").slice(0, 160) }; } catch { return {}; } })() : {}),   // 12-10 #147: 루네·신고가 같은 판정을 보게
     ...(d?.info ? { info: { host: d.info.host, provider: d.info.provider, sid: d.info.sid, status: d.info.status, tier: d.info.tier, cacheField: !!d.info.hasCacheField } } : {}) };
 }

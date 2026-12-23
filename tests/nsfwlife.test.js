@@ -71,7 +71,7 @@ test("기념일·경험·주입 줄(성인 프로필 없는 인물은 성욕 줄
   tickLife(f, { turn: 1, present: ["유나", "민호"] });
   tickLife(f, { turn: 5, present: ["유나", "민호"], events: [{ kind: "act", name: "유나", partner: "민호", act: "sex" }, { kind: "act", name: "민호", partner: "유나", act: "sex" }] });
   const v = lifeView(f, f.wiki.documents.a, 5);
-  assert.ok(v.ann.some((x) => x.label === "민호와 처음 만남")); assert.ok(v.ann.some((x) => x.label === "민호와 첫 관계"));
+  assert.ok(v.ann.some((x) => x.label === "민호와 처음 함께 나온 날" && x.quiet), "12-23 처음 만났다는 근거가 없으면 단정하지 않는다"); assert.ok(v.ann.some((x) => x.label === "민호와 첫 관계"));
   f.life.p.a.lust = 95; f.life.p.b.lust = 95;
   const s = lifeSection(f, ["유나", "민호"], 20);
   assert.match(s, /유나: 오늘 [^\n]*달아오름/); assert.match(s, /민호: 오늘/); assert.doesNotMatch(s, /민호: [^\n]*달아오름/);

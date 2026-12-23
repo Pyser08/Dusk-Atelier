@@ -98,7 +98,10 @@ async function start() {
   }
   // 생성 중지(2.1.0): 플러그인·애드온이 직접 부르는 모델 호출도 세어 '생성 중지' 버튼으로 끊을 수 있게
   // Risu64 연동(2.2.11): Risu64가 DA Interop 'obfuscate' 동작을 등록해 두면 보내기 전에 메시지를 난독화(data/risu64link.js)
-  if (typeof raw.runLLMModel === "function") wrapped.runLLMModel = trackedRunLLM(async (opts, ...a) => { try { return await raw.runLLMModel(await r64Opts(raw, opts), ...a); } finally { reads.invalidate(); } });
+  if (typeof raw.runLLMModel === "function") wrapped.runLLMModel = trackedRunLLM(async (opts, ...a) => { try {
+    // 12-23 캐시 유지 핑(duskRaw): 이미 다 거친 글이라 다시 난독화하지 않고, 부른 순간을 알려 준다(그때 '최대 응답'을 되돌린다 — data/keepalive.js withCap)
+    if (opts?.duskRaw) { const { duskRaw, ...o } = opts, p = raw.runLLMModel(o, ...a); try { globalThis.__duskLLMSent?.(duskRaw); } catch { /* 알림만 */ } return await p; }
+    return await raw.runLLMModel(await r64Opts(raw, opts), ...a); } finally { reads.invalidate(); } });
   // 스크립트 훅(input·output·display)은 종류마다 하나만 호스트에 달고 안에서 나눠 부른다(호스트 왕복 감소, v1.8.1)
   if (typeof raw.addRisuScriptHandler === "function" && typeof raw.removeRisuScriptHandler === "function") {
     const bus = createHookBus(raw, { onRun: () => { reads.invalidate(); reads.begin(); }, onEnd: () => reads.end(0) });
@@ -237,9 +240,11 @@ async function start() {
   loreRuntime.start().catch((e) => console.log(`[${TITLE}] 로어북 규칙 시작 실패: ${e?.message ?? e}`));
   // 로어북 로그: 응답마다 들어간 로어북을 남기고, 응답 아래에 버튼을 붙인다
   const memGate = createStartGate(3000);   // 신고 #5: 새로고침 직후 장기기억 애드온이 켜지기 전에 그려진 줄은 기억 표시가 빠졌다 → 최대 3초 기다린다
-  const loreLog = createLoreLog(api, { loreRuntime, above: async (t) => { const w = memGate.wait(); if (w) { const t0 = Date.now(); await w; sharedPerf().add?.("display:lorelog·시작 대기", Date.now() - t0); } return mem()?.gauge?.onDisplay?.(t) ?? t; } });   // 12-15: 시작 대기(최대 3초)도 따로 잰다
+  // 12-23 신고 #327: 늦은 상자를 채울 길. 장기기억이 아직 켜지는 중이면 켜질 때까지 기다렸다가 찾는다(없는 사람은 null → 예전처럼 상자를 기다림)
+  const lateDoc = () => mem()?.nameLinks?.lateDoc ?? (memGate.opened ? null : { denied: () => false, wait: async (ms) => { await memGate.wait(); return mem()?.nameLinks?.lateDoc?.wait(ms) ?? null; } });
+  const loreLog = createLoreLog(api, { loreRuntime, lateDoc, above: async (t, x) => { const w = memGate.wait(); if (w) { const t0 = Date.now(); await w; sharedPerf().add?.("display:lorelog·시작 대기", Date.now() - t0); } return mem()?.gauge?.onDisplay?.(t, x) ?? t; } });   // 12-15: 시작 대기(최대 3초)도 따로 잰다
   loreLog.start().catch((e) => console.log(`[${TITLE}] 로어북 로그 시작 실패: ${e?.message ?? e}`));
-  const turnInfo = createTurnInfo(api, { layout: () => app?.ctx?.ext?.get?.("svc", "cachelayout") ?? null,   // 하이파 분리·이어붙이기는 프로바이더 애드온이 단다
+  const turnInfo = createTurnInfo(api, { lateDoc, layout: () => app?.ctx?.ext?.get?.("svc", "cachelayout") ?? null,   // 하이파 분리·이어붙이기는 프로바이더 애드온이 단다
  watchReplacers: replacerWatch?.onAdded ?? null, diceSource: () => fairPlay.lastDice(), loreFor: (t) => loreLog.recordFor(t), loreLast: () => loreLog.last() });   // 주사위 결과·모델 호출 표시 (1.8.3)
   startProviderHook(api, { log: (...m) => console.log(`[${TITLE}]`, ...m) }).catch((e) => console.log(`[${TITLE}] 프로바이더 사용량 훅 실패: ${e?.message ?? e}`));
   startInteropBridge(api, { log: (...m) => console.log(`[${TITLE}]`, ...m) }).catch((e) => console.log(`[${TITLE}] RisuNest 연동 다리 실패: ${e?.message ?? e}`));   // 12-16 RisuNest: 플러그인별 저장소 → 연동을 채널로

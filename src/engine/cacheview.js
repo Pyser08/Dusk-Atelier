@@ -1,6 +1,8 @@
 // 응답 아래 캐시 상자 (순수, 11-30): 모델이 알려 준 실제 토큰(요청 기록)만 보여 준다. 어림하지 않는다.
 import { causeLine } from "./breakcause.js";
-import { isGen4 } from "./appendledger.js";
+import { probeLine } from "./reqprobe.js";
+import { isGen4, wholePrefix } from "./cachemodel.js";
+import { SLACK, keepLine, summaryLine, keepOf, keepSummary } from "./cachescore.js";
 import { money } from "./costcalc.js";
 import { cacheBox, unreadBox, runeBox } from "./cachebox.js";
 const n = (v) => Math.round(Number(v) || 0).toLocaleString();
@@ -16,15 +18,17 @@ export function pdfLine(r) {
   return `PDF 모드: 프롬프트·대화 ${n(f.cells)}칸을 ${f.pages}쪽 PDF로 보냈어요 · 쪽 토큰 ${n(pdfPageTok(f))}${Number.isFinite(f.docTok) ? "" : "(어림)"} · 글이었다면 약 ${n(f.textTok)}토큰${money0}. 이번 응답 값은 모델이 알려 준 실제 입력 토큰으로 계산했어요`;
 }
 // 낮아도 자연스러운 턴
+export const ctxLine = (r) => (r?.ctx?.need > 0 ? `리스 최대 컨텍스트(${n(r.ctx.max)})가 작아 약 ${n(r.ctx.turns)}턴마다 옛 대화를 잘라요. ${n(r.ctx.need)} 이상으로 올리면 캐시가 더 오래 이어져요(모델이 그만큼 받을 수 있을 때만)` : "");
 export function cacheNote(r) {
   if (r.pdf) return "PDF 모드는 매 턴 통째로 PDF로 보내요. 캐시 대신 쪽 값으로 아껴서 캐시가 낮은 게 정상이에요";
   if (r.n <= 1) return "첫 요청은 앞 요청이 없어 낮을 수 있어요";
   if (r.n === 2) return "두 번째 요청부터 캐시에 맞춰 보내요. 이번까지는 낮을 수 있어요";
+  if (ctxLine(r)) return ctxLine(r);   // 12-23
   if (r.trim) return "옛 대화를 묶어 뺀 턴이라 낮은 게 정상이에요";
   if (r.append?.reviveDrop) return `프롬프트가 빼거나 바꾸려던 지난 글 ${n(r.append.reviveDrop)}개를 이번에 한꺼번에 적용했어요. 이번 턴만 캐시가 낮고 다음부터 다시 이어져요`;
   if (r.append?.revive || r.append?.reviveAi) return REVIVED(r.append);   // 신고 #169
   if (r.append?.postStuck) return `내 말 뒤에 매 턴 바뀌는 큰 글(약 ${n(r.append.postStuck)}토큰)이 있어 Gemini 4 캐시가 안 맞아요. 장기 기억 홈 옵션 ‘Gemini 4: 내 말 뒤 바뀌는 글 앞으로’를 켜거나 그 로어북을 내 말 앞으로 옮겨 주세요`;   // 12-10
-  if (r.append?.packed && isGen4(r.model) && cachePct(r) < 30) return PACKED;
+  if (r.append?.packed && isGen4(r.model, r.gemini) && cachePct(r) < 30) return PACKED;
   if (r.gap > 5 * 60e3) return "앞 턴과 5분 넘게 떨어져 캐시가 사라졌을 수 있어요";
   const p = cachePct(r), q = r.canTok > 0 ? r.cached / r.canTok : null;
   return (q != null && q >= 0.8 && r.cached > 0) || p >= 60 ? "이어질 수 있는 만큼 이어졌어요" : p > 40 ? "일부만 이어졌어요" : "거의 이어지지 않았어요";
@@ -43,7 +47,8 @@ export function verdict(r, x) {
   // 신고 #67·#68: 앞 요청과 몇 분 넘게 떨어지면 자동 캐시는 이미 사라진다(Gemini·Claude 기본 약 5분) — 0%가 정상
   if (r?.gap >= COLD_MS && !(r.cached > (r.input ?? 0) * 0.1)) return ["cold", `앞 요청이 ${Math.round(r.gap / 60000)}분 전이에요. 자동 캐시는 보통 몇 분(Gemini·Claude 기본 약 5분)만 남아서 이미 식었을 시간이에요 — 응답 사이가 길면 캐시가 안 맞는 게 정상이에요${coldSame(r, x)}`];
   // 신고 #237: 프로바이더 플러그인(유미 등)으로 보낸 요청은 리스 기록에 글이 없어 늘 '첫 요청'으로 나왔다 → 비교할 수 없는 까닭을 그대로 말한다
-  if (!x?.diff && r?.hook) return ["plugin", "프로바이더 플러그인(유미 등)으로 보낸 요청이라 보낸 글을 읽을 수 없어요. 토큰 수만 알고, 앞 요청과 글을 비교해 원인을 가릴 수는 없어요"];
+  if (!x?.diff && r?.hook && r.own) return ["plugin", r.own.rest > GEN4_SLACK ? `Dusk가 내보낸 글부터 앞 요청과 달랐어요: 앞에서 ${n(r.own.at + 1)}번째 칸${x?.ownHead ? `(‘${x.ownHead}’)` : ""}부터 달라졌고, 앞 요청에서 그 뒤로 약 ${n(r.own.rest)}토큰이 남아요(끝 약 ${n(GEN4_SLACK)}토큰까지만 봐줘요)` : r.cached >= r.own.same * 0.6 ? `Dusk가 내보낸 글은 앞 요청과 약 ${n(r.own.same)}토큰(어림)까지 이어졌고 캐시도 이어졌어요` : `Dusk가 내보낸 글은 앞 요청과 약 ${n(r.own.same)}토큰(어림)까지 이어졌는데 ${n(r.cached)}토큰만 캐시됐어요 → 프로바이더나 다른 플러그인이 그 뒤에 글을 바꿨거나, 서버 쪽이에요(키·지역 돌려 쓰기 포함)`];
+  if (!x?.diff && r?.hook) return ["plugin", "이번이 비교할 첫 요청이에요(앱을 새로 열거나 새로고침한 뒤 첫 턴 포함). 다음 턴부터는 Dusk가 내보낸 글끼리 비교해 어디부터 달라졌는지 알려 줘요"];   // 신고 #321·#323-4
   if (!x?.diff) return ["first", "비교할 앞 요청이 없어 아직 판단할 수 없어요"];
   const pv = x.info?.provider, viaOR = HOIST_HOST.test(x.info?.host ?? "");
   // OpenRouter·GitHub Copilot은 system을 앞으로 모으는 것으로 보이므로 모은 기준으로 판정한다
@@ -61,22 +66,22 @@ export function verdict(r, x) {
   // 12-09: Gemini 4는 직전 요청 전체가 이어져야 캐시(끝 약 2,050토큰만 봐줌) — 앞부분 %가 높아도 남은 끝이 크면 안 된다
   const rest = gen4Rest(r, x);
   if (rest != null && rest > GEN4_SLACK && r.cached < same * 0.6 && r.append?.packed) return ["packed", PACKED];   // 12-12 #168
-  if (rest != null && rest > GEN4_SLACK && r.cached < same * 0.6) return ["gen4tail", `Gemini 4는 직전 요청이 통째로 이어져야 캐시가 돼요(끝 약 ${n(GEN4_SLACK)}토큰까지만 봐줘요). 이번엔 직전 요청 중 갈라진 뒤 약 ${n(rest)}토큰이 남았어요${where ? ` → ${where}부터 달라짐` : ""}`];
+  if (rest != null && rest > GEN4_SLACK && r.cached < same * 0.6) return ["gen4tail", `${isGen4(r.model, r.gemini) ? "이 모델은" : "이 모델은(이름을 몰라 최신 Gemini와 같다고 보면)"} 직전 요청이 통째로 이어져야 캐시가 돼요(끝 약 ${n(GEN4_SLACK)}토큰까지만 봐줘요). 이번엔 직전 요청 중 갈라진 뒤 약 ${n(rest)}토큰이 남았어요${where ? ` → ${where}부터 달라짐` : ""}`];
   if (same < min) return ["text", `같은 앞부분이 약 ${n(same)}토큰이라 최소 ${n(min)}토큰에 못 미쳐요 → 글이 일찍 바뀐 탓(${where})`];
   if (r.cached >= same * 0.6) return ["ok", `이어질 수 있는 약 ${n(same)}토큰 중 ${n(r.cached)}토큰이 캐시됐어요. 정상이에요${where ? `(그 뒤는 ${where}부터 새 글)` : ""}`];
   if (H && x.hoist.kind?.startsWith("모은 system")) return ["hoist", `앞으로 모인 system 글이 바뀌었어요(${where}). ${r.newVol ? `바뀐 글 ${r.newVol}개를 기억해 이번부터 뒤로 보내요. 앞 요청에 들어 있던 자리라 이번 한 번은 낮을 수 있어요` : "이 글은 옮기지 못했어요"}`];
   if (r.gap > 5 * 60e3) return ["time", `약 ${n(same)}토큰이 같은데 덜 캐시됐어요. 앞 요청과 ${Math.round(r.gap / 60e3)}분 떨어져 사라졌을 수 있어요`];
   if (hs != null && hs < min) return ["hoist", `보낸 순서로는 약 ${n(same)}토큰이 같지만, 업체가 system을 앞으로 모은다면 약 ${n(hs)}토큰뿐이에요 → 매 턴 바뀌는 system 글(${x.hoist.where})이 원인일 수 있어요`];
   // 12-12 #164: system을 앞으로 모으는 건 추정이다. 모으지 않고 보낸 순서대로 처리한다면 대화 뒤 system 지침이 남아 Gemini 4 캐시가 0이 된다 → '서버 쪽'으로 단정하지 않는다
-  const sentRest = H && isGen4(r.model) && Number.isFinite(x.diff.restRatio) ? Math.round(x.diff.restRatio * r.input) : 0;
+  const sentRest = H && isGen4(r.model, r.gemini) && Number.isFinite(x.diff.restRatio) ? Math.round(x.diff.restRatio * r.input) : 0;
   if (sentRest > GEN4_SLACK) return ["gen4sys", `약 ${n(same)}토큰이 앞 요청과 같은데 ${n(r.cached)}토큰만 캐시됐어요. 보낸 순서로 보면 직전 요청 중 갈라진 뒤 약 ${n(sentRest)}토큰이 남아요(끝 약 ${n(GEN4_SLACK)}토큰까지만 봐줘요) → 프리셋·로어북이 대화 뒤에 두는 지침 글이 원인일 수 있어요. 서버 쪽 문제인지는 이 기록만으로 알 수 없어요`];
   // 2.5.0 '서버 쪽' 다시 가리기(허브 깨짐 표본): ① Gemini(4 말고)는 앞부분 절반도 안 같을 땐 캐시를 거의 안 썼다 — 앞쪽에서 글이 바뀐 턴을 서버 탓으로 몰지 않는다
-  if (where && /gemini/i.test(String(r.model ?? "")) && !isGen4(r.model) && same < (Number(r.input) || 0) * 0.5) return ["text", `앞 요청과 앞부분 약 ${n(same)}토큰은 같지만 ${where}부터 달라졌어요. Gemini는 앞부분 일부만 같을 땐 캐시를 거의 안 써서, 글이 바뀐 자리가 원인이에요`];
+  if (where && /gemini/i.test(String(r.model ?? "")) && !isGen4(r.model, r.gemini) && same < (Number(r.input) || 0) * 0.5) return ["text", `앞 요청과 앞부분 약 ${n(same)}토큰은 같지만 ${where}부터 달라졌어요. Gemini는 앞부분 일부만 같을 땐 캐시를 거의 안 써서, 글이 바뀐 자리가 원인이에요`];
   // ② 앞 요청과 3분 넘게 떨어진 턴: 표본 대부분이 3~5분 간격이었다 — 자동 캐시가 5분보다 일찍 사라진 것으로 본다(추정)
   if (r.gap >= TTL_MS) return ["time", `약 ${n(same)}토큰이 앞 요청과 같은데 ${n(r.cached)}토큰만 캐시됐어요. 앞 요청과 ${sec(r.gap)} 떨어졌어요 — 자동 캐시는 5분보다 일찍(3분쯤) 사라지기도 해요. 쉬는 동안엔 캐시 유지 핑을 3분 간격으로 켜 두면 이어져요`];
   return ["model", `약 ${n(same)}토큰이 앞 요청과 같은데 ${n(r.cached)}토큰만 캐시됐어요 → 보낸 글은 이어졌으니 서버 쪽일 가능성이 커요: API 키를 여러 개 돌려 쓰기(캐시는 키마다 따로), 제공자·지역이 바뀜, 자동 캐시는 보장이 아님`];
 }
-export const GEN4_SLACK = 2050;
+export const GEN4_SLACK = SLACK;
 // 신고 #233: 식은 턴이어도 앞 요청과 같은 앞부분(프리픽스율)은 보여 준다
 function coldSame(r, x) {
   const d = x?.diff; if (!d || !Number.isFinite(d.tokRatio) || !(r?.input > 0)) return " (앞 요청과 글을 비교할 기록은 없어요)";
@@ -90,16 +95,20 @@ const PACKED = "옛 대화가 메시지 하나로 합쳐져 나가고 있어요.
 export const HOIST_HOST = /(^|\.)openrouter\.ai$|(^|\.)githubcopilot\.com$/i;
 // Gemini 4일 때 직전 요청 중 갈라진 뒤 남은 토큰(어림). OpenRouter는 system을 앞으로 모은 기준
 export function gen4Rest(r, x) {
-  if (!isGen4(r?.model) || !x?.diff) return null;
+  if (!wholePrefix(r?.model) || !x?.diff) return null;   // 모르는 이름도 센다(판정은 실제로 캐시가 덜 됐을 때만 쓴다)
   const viaOR = HOIST_HOST.test(x.info?.host ?? ""), H = viaOR && x.hoist?.tail ? x.hoist : null;
   const ratio = H ? H.tail.reduce((a, t) => a + (Number(t.tok) || 0), 0) : Number(x.diff.restRatio);
   return Number.isFinite(ratio) ? Math.round(ratio * (Number(r.input) || 0)) : null;
 }
 const sec = (ms) => (ms >= 60e3 ? `${Math.floor(ms / 60e3)}분 ${Math.round((ms % 60e3) / 1000)}초` : `${Math.round(ms / 1000)}초`);
-export function diffLines(r, x, { withText = true } = {}) {
+// hub: 자동 신고에 넣는 글 — 12-23에 새로 생긴 항목(최대 컨텍스트 값·이어진 비율·Dusk가 낸 글의 갈라진 자리)은 따로 동의받지 않았으므로 뺀다
+export function diffLines(r, x, { withText = true, hub = false } = {}) {
+  if (hub) { r = { ...r, own: undefined, ctx: undefined }; }
   const d = x?.diff, L = x?.layout, i = x?.info;
-  const out = [`판정: ${verdict(r, x)[1]}`, `캐시 맞춤: ${r.off ? "시험용으로 끔" : r.fb ? `효과가 없어 원래 순서로 보냄(${r.fb}턴 뒤 다시 시도)` : r.moved ? `적용함${r.wk ? " · 안 바뀌는 위키는 원래 자리" : ""}` : "적용 안 함(Gemini로 확인되지 않음)"} · ${r.n}번째 요청${r.gap > 0 ? ` · 앞 요청과 ${sec(r.gap)} 간격` : ""}${r.trim ? " · 옛 대화를 뺀 턴" : ""}${r.append?.on ? ` · 이어붙이기(Gemini 4) 블럭 ${r.append.blocks}개${r.append.reset ? ` · 이번에 새로 시작${r.append.why ? `(${r.append.why})` : ""}` : r.append.why ? ` · ${r.append.why}` : ""}` : ""}${r.append?.roleBack ? ` · system으로 바뀐 지난 대화 ${n(r.append.roleBack)}개를 원래 역할로 보냄` : ""}${r.append?.guard ? ` · 저절로 바뀐 지난 글 ${n(r.append.guard)}개를 전에 보낸 그대로 보냄` : ""}${r.append?.guardDrop ? ` · 모인 지난 글 ${n(r.append.guardDrop)}개를 이번에 한꺼번에 적용` : ""}${r.append?.lift ? ` · ${r.append.lift}` : ""}`, `뒤로 보내는 글: ${r.volN ?? 0}개 기억함${r.newVol ? ` · 이번에 새로 ${r.newVol}개` : ""}`];
+  const out = [`판정: ${verdict(r, withText || !x ? x : { ...x, ownHead: "" })[1]}`, `캐시 맞춤: ${r.off ? "시험용으로 끔" : r.fb ? `효과가 없어 원래 순서로 보냄(${r.fb}턴 뒤 다시 시도)` : r.moved ? `적용함${r.wk ? " · 안 바뀌는 위키는 원래 자리" : ""}` : "적용 안 함(Gemini로 확인되지 않음)"} · ${r.n}번째 요청${r.gap > 0 ? ` · 앞 요청과 ${sec(r.gap)} 간격` : ""}${r.trim ? " · 옛 대화를 뺀 턴" : ""}${r.append?.on ? ` · 이어붙이기(Gemini 4) 블럭 ${r.append.blocks}개${r.append.reset ? ` · 이번에 새로 시작${r.append.why ? `(${r.append.why})` : ""}` : r.append.why ? ` · ${r.append.why}` : ""}` : ""}${r.append?.roleBack ? ` · system으로 바뀐 지난 대화 ${n(r.append.roleBack)}개를 원래 역할로 보냄` : ""}${r.append?.guard ? ` · 저절로 바뀐 지난 글 ${n(r.append.guard)}개를 전에 보낸 그대로 보냄` : ""}${r.append?.guardDrop ? ` · 모인 지난 글 ${n(r.append.guardDrop)}개를 이번에 한꺼번에 적용` : ""}${r.append?.lift ? ` · ${r.append.lift}` : ""}`, `뒤로 보내는 글: ${r.volN ?? 0}개 기억함${r.newVol ? ` · 이번에 새로 ${r.newVol}개` : ""}`];
   if (/openrouter\.ai$/i.test(i?.host ?? "") && r.gemini !== false && !/^있음\(정상\)/.test(i.sid ?? "")) out.push("설정 안내: OpenRouter는 session_id가 없어도 캐시가 되지만, 넣으면 첫 요청부터 같은 제공자로 보내 효과가 확실해요. 모델 프리셋(또는 커스텀 모델)의 추가 파라미터 칸에 session_id=dusk 한 줄을 넣어 주세요. 여러 채팅에 같은 값을 써도 돼요. 제공자 고정은 선택이에요");   // 12-01 OpenRouter 문서: sticky routing은 자동, provider.order는 오히려 끔
+  if (ctxLine(r)) out.push(ctxLine(r));
+  if (!hub) { const k = keepLine(r); if (k) out.unshift(k); if (x?.keep) out.push(summaryLine(x.keep)); }   // 12-23 이어진 비율(이 턴·이 채팅)
   { const c = causeLine(withText ? r.cause : r.cause && { ...r.cause, name: "" }); if (c) out.splice(1, 0, c); }
   if (d) {
     out.push(`앞 요청과 같은 앞부분: ${Math.round(d.ratio * 100)}%(약 ${n(d.tokRatio * r.input)}토큰) · 시스템 글 ${d.sysSame ? "같음" : "다름"} · 설정 ${d.cfgSame ? "같음" : "다름"} · 칸 ${d.msgs[0]}→${d.msgs[1]}`);
@@ -116,7 +125,7 @@ export function diffLines(r, x, { withText = true } = {}) {
   return out.map((l) => String(l).replace(/</g, "‹").replace(/>/g, "›"));   // 12-01: 원문 태그(<AOS> 등)가 봇 화면 정규식·HTML로 바뀌어 패널이 깨지던 문제
 }
 export function reportText(list, { withText = false, fit = true } = {}) {
-  return [`Dusk 캐시 진단 · 캐시 맞춤 ${fit ? "켬" : "끔"} · ${withText ? "글 조각 포함" : "글 없음"}`, ...list.map(([r, x]) => [`── ${new Date(r.at).toLocaleTimeString()} · ${cacheText(r)}`, ...(x ? diffLines(r, x, { withText }) : ["(새로고침 전 기록이라 자세한 내용이 없어요)"])].join("\n"))].join("\n\n");
+  return [summaryLine(keepSummary(list.map(([r]) => r).sort((a, b) => a.at - b.at), 200), "보고한 기록"), `Dusk 캐시 진단 · 캐시 맞춤 ${fit ? "켬" : "끔"} · ${withText ? "글 조각 포함" : "글 없음"}`, ...list.map(([r, x]) => [`── ${new Date(r.at).toLocaleTimeString()} · ${cacheText(r)}`, ...(x ? diffLines(r, x, { withText }) : ["(새로고침 전 기록이라 자세한 내용이 없어요)"])].join("\n"))].filter(Boolean).join("\n\n");
 }
 // 12-01 비용 줄: 토큰(입력·캐시·출력)과 이번 응답 값·캐시로 아낀 값. 값이 없는 칸은 '-'
 export function costLines(r) {
@@ -145,6 +154,6 @@ export const NO_CLICK = "리스 화면 권한이 없어 ‘복사’와 ‘루�
 export const holderHtml = (id, rec = null, diff = null, opt = {}) => `\n\n<div class="${holderClass(id)}" x-dusk="cache">${rec ? inner(rec, diff, opt) : ""}</div>`;
 export { inner as cacheInner };
 
-const H = { n, esc, cachePct, cacheNote, costLines, diffLines, recReport, summaryOf, pdfPageTok, keepPct: null, noClickText: NO_CLICK };
+const H = { n, esc, cachePct, cacheNote, costLines, diffLines, recReport, summaryOf, pdfPageTok, keepPct: (r) => { const k = keepOf(r); return k ? Math.floor(k.pct * 100) : null; }, noClickText: NO_CLICK, hardPre: true };
 // 12-07 루네 답 칸(판정별 색). verdict: normal·setting·unknown·bug, sent: 신고 번호
 export const runeOutHtml = (o = {}) => runeBox(o, esc);

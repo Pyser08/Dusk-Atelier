@@ -725,8 +725,15 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
   }
   // 2.2.73 Dusk 창을 열지 않고 리스 화면 위에 창 하나만(루네에게 묻기 등). Dusk 창이 열려 있으면 그 위에. fn(host) → 결과
   //   신고 #320-5: 임시 창이 떠 있는 동안 또 부르면 '창이 열려 있다'고 보고 안 보이는 본창에 그려 화면이 먹통이 됐다 → 본창 열림(mainOpen)과 임시 창 수(temps)를 따로 센다
+  // 신고 #324-2: 본창을 한 번도 안 연 채 띄우면 색(테마)이 정해지지 않아 창 바탕이 비쳤다
+  async function readyTheme() {
+    if (!prefs.ui) await prefs.load();
+    try { const cs = await api.getColorScheme(); state.risuScheme = cs?.scheme?.type === "light" ? "light" : "dark"; } catch { state.risuScheme ??= "dark"; }
+    applyTheme();
+  }
   async function dialogAnywhere(fn) {
-    if (mainOpen && !root.hidden) return fn(win);
+    if (mainOpen && !root.hidden && !closing) return fn(win);   // 신고 #323-13: 닫히는 중인 본창에 그리면 숨겨진 채 답을 기다렸다
+    if (root.hidden) await readyTheme().catch(() => {});
     temps++;
     win.style.visibility = "hidden"; root.hidden = false;
     try { under(true); await api.showContainer("fullscreen"); return await fn(root); }

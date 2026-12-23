@@ -33,7 +33,7 @@ export function cacheFacts(r, x = null) {
   return out;
 }
 // 신고에 넣는 글: 대화 글 조각은 빼고(withText false) 숫자·자리만
-export const reportBody = (r, x) => [cacheText(r), `모델 ${r.model || "알 수 없음"} · ${r.n}번째 · 간격 ${Math.round((r.gap || 0) / 1000)}초`, ...diffLines(r, x, { withText: false })].join("\n");
+export const reportBody = (r, x, { hub = false } = {}) => [cacheText(r), `모델 ${r.model || "알 수 없음"} · ${r.n}번째 · 간격 ${Math.round((r.gap || 0) / 1000)}초`, ...diffLines(r, x, { withText: false, hub })].join("\n");
 export function runeCacheMessages(r, x, facts = cacheFacts(r, x)) {
   const sys = [
     "너는 '루네'야. Dusk Atelier(리스 플러그인)의 작은 기록 요정. 지금은 응답 아래 ⚡ 캐시 상자를 보고 이번 응답의 프롬프트 캐시가 왜 이렇게 나왔는지 사용자에게 알려 줘.",

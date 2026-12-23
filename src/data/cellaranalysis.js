@@ -18,11 +18,13 @@ const chatPrefix = (chaId, chatId) => `${chaId}|${chatId}|`;
 // 같은 채팅을 사용자가 새로 분석하면 그 채팅의 '멈춘 작업' 표시를 지운다
 export function clearStoppedChat(chaId, chatId) { const pre = chatPrefix(chaId, chatId);
   for (const k of [...stoppedMem]) if (k.startsWith(pre)) stoppedMem.delete(k);
-  try { globalThis.localStorage?.setItem(STOPPED_KEY, JSON.stringify(readStopped().filter((k) => !k.startsWith(pre)))); } catch { /* 없음 */ } }
-function readStopped() { try { return JSON.parse(globalThis.localStorage?.getItem(STOPPED_KEY) ?? "[]"); } catch { return []; } }
-export function isStoppedJob(j) { const k = jobKey(j); return !!k && (stoppedMem.has(k) || readStopped().includes(k)); }
-export function markStoppedJob(j) { const k = jobKey(j); if (!k) return; stoppedMem.add(k);
-  try { globalThis.localStorage?.setItem(STOPPED_KEY, JSON.stringify([...readStopped().filter((x) => x !== k), k].slice(-20))); } catch { /* 이 실행 동안만 */ } }
+  saveStopped(); }
+// 신고 #323-13: localStorage는 플러그인 안에서 새로고침하면 사라져, 멈춘 분석을 저절로 이어받을 수 있었다 → 플러그인 저장소에 둔다
+let stopStore = null, stopLoad = null;
+const loadStopped = (store) => { if (store && store !== stopStore) { stopStore = store; stopLoad = (async () => { try { const v = await store.getItem(STOPPED_KEY), l = typeof v === "string" ? JSON.parse(v) : v; if (Array.isArray(l)) for (const k of l) stoppedMem.add(String(k)); } catch { /* 이 실행 동안만 */ } })(); } return stopLoad; };
+const saveStopped = () => { const l = [...stoppedMem].slice(-20); try { Promise.resolve(stopStore?.setItem(STOPPED_KEY, JSON.stringify(l))).catch(() => {}); } catch { /* 이 실행 동안만 */ } };
+export function isStoppedJob(j) { const k = jobKey(j); return !!k && stoppedMem.has(k); }
+export function markStoppedJob(j) { const k = jobKey(j); if (!k) return; stoppedMem.delete(k); stoppedMem.add(k); saveStopped(); }
 // 지금 나와 있는 최신 Cellar(v0.1.0)에 든 분석 엔진 버전. Cellar를 새로 내면 올린다
 export const ENGINE_MIN = "2.2.41";
 const verCmp = (a, b) => { const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number);
@@ -37,6 +39,7 @@ export function engineNotice(pluginVer, status) {
 }
 
 export function createServerAnalysis(api, { cellar, remote, pollMs = POLL_MS, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), version = PLUGIN_VERSION }) {
+  loadStopped(api?.pluginStorage);
   let noticed = false;   // 버전 알림은 한 세션에 한 번
   const noticeOf = (c) => { if (noticed) return null; const t = engineNotice(version, c); if (t) noticed = true; return t; };
   // 서버로 보낼 수 있으면 { conn, model, why:null }, 아니면 null (기기에서 분석)
@@ -91,6 +94,7 @@ export function createServerAnalysis(api, { cellar, remote, pollMs = POLL_MS, sl
   // payload: Cellar start 입력(model 제외). 시작 전 실패(연결·미지원)는 null → 기기 방식. 시작한 뒤의 문제는 오류로 알린다.
   async function run(prep, payload, { signal, onProgress, relay = null } = {}) {
     if (prep.relay && !relay) return null;
+    await loadStopped(api?.pluginStorage);
     if (payload?.chaId != null) clearStoppedChat(payload.chaId, payload.chatId);
     let started;
     try { started = await reqOf(prep.conn)({ action: "start", ...payload, model: prep.model }, 120e3); }
@@ -114,6 +118,7 @@ export function createServerAnalysis(api, { cellar, remote, pollMs = POLL_MS, sl
       const conn = { url: c.url, via: c.via };
       const r = await reqOf(conn)({ action: "status" }, 15000);
       const j = r.json?.job;
+      await loadStopped(api?.pluginStorage);
       if (!j || j.state !== "running" || !j.relay || isStoppedJob(j)) return null;
       return { conn, job: j };
     } catch { return null; }

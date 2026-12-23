@@ -52,7 +52,7 @@ const FIELD_LABEL = {
   ae: "A의 기대", be: "B의 기대", as: "A가 말로 함", bs: "B가 말로 함", moments: "순간", log: "변화 기록", stage: "단계", hp: "체력", mood: "기분", d: "자세히", s: "짧게",
 };
 export const labelOfField = (k) => FIELD_LABEL[k] ?? k;
-const HIDE = new Set(["id", "at_ms", "orphan", "lock", "h", "v", "edited_ms", "key", "pk", "digested"]);
+const HIDE = new Set(["id", "at_ms", "orphan", "lock", "h", "v", "edited_ms", "key", "pk", "digested", "user"]);
 const READONLY = new Set(["at"]);
 const MAIN_KEYS = ["sum", "act", "text", "moment", "about", "thinks", "call", "note", "val", "value", "change", "goal", "pat", "title", "name", "content", "body", "desc", "label", "s", "d"];
 const PERSON_KEYS = ["who", "from", "to", "a", "b", "name", "title", "owner", "target", "with", "by"];
@@ -192,9 +192,11 @@ export function deleteRow(folder, catKey, id) {
   if (Array.isArray(l.holder)) l.holder.splice(l.k, 1); else delete l.holder[l.k];
   return true;
 }
+const RECORD_ITEM = { act: "", g: "B" };   // 인물별 한 일·한 말의 모양(내용 act · 등급 g)
 // 새 줄: 같은 칸의 마지막 줄 모양(값은 비움)을 본뜬다. 빈 칸이면 {text}. map은 키가 필요하다
 export function blankOf(folder, catKey) {
   const rows = rowsOf(folder, catKey), last = rows.at(-1)?.item ?? clone(TEMPLATES[catKey]?.item);
+  if (catKey === "people.records" && !rows.length) return { ...RECORD_ITEM };   // 신고 #323-8: 첫 기록이 { text }로 들어가 기록으로 못 읽혔다
   if (!isObj(last)) return { text: "" };
   const b = {}; for (const [k, v] of Object.entries(last)) { if ((catKey === "people" && k === "records") || HIDE.has(k) || k.endsWith("_ms") || READONLY.has(k)) continue; b[k] = typeof v === "string" ? "" : typeof v === "number" ? 0 : typeof v === "boolean" ? false : Array.isArray(v) ? [] : isObj(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => isPrim(x)).map(([k2, x]) => [k2, typeof x === "number" ? 0 : typeof x === "boolean" ? false : ""])) : null; }
   return b;
@@ -207,7 +209,7 @@ export function addRow(folder, catKey, values, { key = "", person = "", now = Da
   item.id = rid("u"); item.edited_ms = now; lockItem(catKey, item, fields.map((f) => f.path));
   if (catKey === "people.records") {
     const pk = Object.keys(folder.people ?? {}).find((k) => folder.people[k]?.name === person); if (!pk) return { ok: false, why: "어느 인물의 기록인지 골라 주세요." };
-    item.at ??= folder.cursor?.at ?? 0; item.user = true; folder.people[pk].records = [...(folder.people[pk].records ?? []), item]; return { ok: true, id: `${pk}#${item.id}` };
+    item.at ??= folder.cursor?.at ?? 0; item.user = true; if (!String(item.g ?? "").trim()) item.g = RECORD_ITEM.g; folder.people[pk].records = [...(folder.people[pk].records ?? []), item]; return { ok: true, id: `${pk}#${item.id}` };
   }
   if (TEMPLATES[catKey] && getPath(folder, catKey) == null) setPath(folder, catKey, TEMPLATES[catKey].shape === "list" ? [] : {});
   const v = getPath(folder, catKey), shape = shapeAt(folder, catKey);

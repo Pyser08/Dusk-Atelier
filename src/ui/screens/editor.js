@@ -2478,7 +2478,9 @@ export async function openEditorCore(ctx, cfg) {
     const lines = diffSummary(original, draft, { infoLabels: cfg.infoLabels, infoTitle: cfg.infoTitle });
     const ok = await confirmDialog(ctx.win, { title: "바뀐 내용을 저장할까요?", body: [...lines, "", errs.length ? `⚠ 오류 ${errs.length}개가 있어요. 그대로 저장할 수도 있어요.` : "", '저장하기 전 상태는 백업해서 도구 → 기록에서 되돌릴 수 있어요.'].filter((x, i, a) => x || i && a[i - 1]).join("\n"), ok: "저장" });
     if (!ok) return;
-    applyBtn.disabled = true;
+    if (autoBusy) for (let i = 0; i < 100 && autoBusy; i++) await new Promise((r) => setTimeout(r, 100));   // 신고 #323-13: 자동 저장과 겹쳐 두 번 저장하지 않게
+    if (!dirty()) return;
+    applyBtn.disabled = true; autoBusy = true;
     try {
       try { await commit(); }
       catch (err) {
@@ -2494,7 +2496,7 @@ export async function openEditorCore(ctx, cfg) {
     } catch (err) {
       ctx.toast(`저장하지 못했어요: ${err?.message ?? err}`, { error: true });
       applyBtn.disabled = false;
-    }
+    } finally { autoBusy = false; }
   }
   // 자동 저장: 2분마다, 바뀐 게 있을 때만. 입력 중이면 잠깐 미룬다. 확인 창 없이 저장하고 백업은 cfg.save가 남긴다.
   // AI 수정안 적용(v1.6.7 2단계): 작업본을 통째로 바꾸고 모든 탭을 다시 그린다. 적용 1회 = 되돌리기 1단계.

@@ -565,7 +565,7 @@ function detail2(ctx, c) {
       btn("패치 적용", { size: "lg", icon: "refresh", onClick: () => applyPatchFile(ctx, "character", full, async (res) => {
         const last2 = await full();
         if (isGenerating(last2)) throw new Busy();
-        await ctx.api.setCharacterToIndex(c.i, res);
+        await ctx.api.setCharacterToIndex(c.i, { ...res, chats: last2.chats });   // 신고 #323-5: 채팅은 늘 방금 읽은 것
         st.charsDirty = true;
         renderCharacters(ctx);
       }) })
@@ -674,8 +674,8 @@ function charMenu(ctx, c, anchor) {
       }
     } },
     { label: "패치 적용…", icon: "refresh", onClick: () => applyPatchFile(ctx, "character", () => fullChar(ctx, c), async (res) => {
-      if (isGenerating(await fullChar(ctx, c))) throw new Busy();
-      await ctx.api.setCharacterToIndex(c.i, res);
+      const last = await fullChar(ctx, c); if (isGenerating(last)) throw new Busy();
+      await ctx.api.setCharacterToIndex(c.i, { ...res, chats: last.chats });
       ctx.state.charsDirty = true;
       renderCharacters(ctx);
     }) },

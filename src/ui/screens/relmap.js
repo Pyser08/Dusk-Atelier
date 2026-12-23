@@ -30,7 +30,7 @@ export async function renderRelMap(ctx) {
   const win = ctx.win?.ownerDocument?.defaultView ?? window;
   const redraw = () => renderRelMap(ctx).catch((e) => ctx.toast?.(String(e?.message ?? e), { error: true }));
 
-  const cur = await (M.switches.peekCurrent ? M.switches.peekCurrent({ onChange: () => { if (ctx.state.tab === "relmap") { st.view = null; redraw(); } } }) : M.switches.currentChat());
+  const cur = await (M.switches.peekCurrent ? M.switches.peekCurrent({ onChange: () => { if (ctx.state.tab === "relmap") { st.view?.dispose?.(); st.view = null; redraw(); } } }) : M.switches.currentChat());
   try { const idx = await M.store.getIndex(); ignoreNow = [...(idx?.bots?.[cur?.chaId]?.ignore ?? [])]; } catch { ignoreNow = []; }
   if (!cur) return replace(ctx.main, h("div", { class: "rb-rm" }, (ctx.ui2?.memIntro?.("relmap") ?? pageHead("인물 관계도")), emptyState({ icon: "users", title: "열린 채팅이 없어요", text: "채팅을 열면 그 채팅의 인물 관계를 보여 줘요." })));
   // 가운데 이름(페르소나)도 화면 키에 넣는다 — 페르소나가 바뀌면 만든 화면을 버리고 다시 그린다(버그 3).

@@ -73,6 +73,7 @@ import { cleanJsonReply } from "../engine/jsonreply.js";
 import { routerKey, castKey, swapRequestRef, directionKey, boundedSet } from "../engine/retrycache.js";
 import { parseDirectorRun, factSheet, directionMessages, parseDirection, renderDirection, directorEnvelope, pickCatalog, pickedSheet, stateOf } from "../engine/director.js";
 import { createCastReader } from "./castlore.js";
+import { missingTies } from "../engine/ties.js";
 import { dropCreates } from "../engine/castfilter.js";
 import { parseWriterRun, recordTurn, buildEnvelope, buildDusk, summarize, recorderText, attemptDuskRecord } from "../engine/recorder.js";
 import { customPromptPlain } from "../engine/pot/custom-prompts.js";
@@ -262,9 +263,11 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
         const spot = await userSpot(own).catch(() => null);
         const colored = spot ? Object.keys(spot.folder?.extra?.pcolor ?? {}) : null;
         const raced = spot ? Object.keys(spot.folder?.extra?.race ?? {}) : null;   // 12-06 종족이 이미 있는 인물 키(없는 인물만 1단계에 꼭 묻는다)
+        // 12-23 이번 글에 함께 나오는데 관계 종류가 비어 있는 쌍을 알려 준다(추가 호출 없음)
+        const noTieOf = (r, f) => { if (!f) return null; const names = r.docs.filter((d) => [d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").trim().length >= 2 && r.rp.includes(String(n).trim()))).map((d) => d.title).slice(0, 4); return missingTies(f.extra?.ties, ["{{user}}", ...names], keyOfH(f)); };
         // 신고 #81: 인물 위키에서 ‘⭐ 중요 인물’로 고른 인물(문서 id → 지금 이름)
         const important = Object.keys(spot?.folder?.important ?? {}).map((id) => spot.folder.wiki?.documents?.[id]?.title).filter(Boolean);
-        rec = await recordTurn(call, run, { ooc: s0.skipOoc !== false, dusk: prep?.input ?? null, light, beliefs, cache: recCache, auto: autoLight, cast, important, colored, raced, plus: plusOpts(s0.inject ?? {}), group: s0.groupPeople !== false, wide: s0.groupPeople !== false && s0.inject?.wikiPdf === true, single: s0.groupPeople !== false,   /* 12-11 보조 호출 3번 안: PDF와 상관없이 일반 기록은 한 호출 */ world: s0.inject?.world === true, status: s0.inject?.status !== false, outfit: s0.inject?.outfit !== false, weather: s0.inject?.scenePanel !== false, race: s0.inject?.race !== false, cycle: cyc, userWoman: cyc && await userWomanNow(), nsfw: !opts?.catchUp && (() => { try { return settings.snapshot()?.sexualDesireEnabled === true || settings.rawSnapshot?.()?.sexualDesireEnabled === true; } catch { return false; } })()   /* 11-24: 화면은 전체 설정(rawSnapshot)만 보여 주고 바꾼다 — 봇별 공통 설정(commonByBot, 화면 없음·리수폿에서 가져온 값)이 꺼져 있으면 켜 둬도 성인 기록이 하나도 안 됐다 */, onWarn: (n, e) => log(`기록기: ${n} 세부 실패(개요만)`, String(e?.message ?? e).slice(0, 120)) });
+        rec = await recordTurn(call, run, { ooc: s0.skipOoc !== false, dusk: prep?.input ?? null, light, beliefs, cache: recCache, auto: autoLight, cast, important, colored, raced, noTie: noTieOf(run, spot?.folder), plus: plusOpts(s0.inject ?? {}), group: s0.groupPeople !== false, wide: s0.groupPeople !== false && s0.inject?.wikiPdf === true, single: s0.groupPeople !== false,   /* 12-11 보조 호출 3번 안: PDF와 상관없이 일반 기록은 한 호출 */ world: s0.inject?.world === true, status: s0.inject?.status !== false, outfit: s0.inject?.outfit !== false, weather: s0.inject?.scenePanel !== false, race: s0.inject?.race !== false, cycle: cyc, userWoman: cyc && await userWomanNow(), nsfw: !opts?.catchUp && (() => { try { return settings.snapshot()?.sexualDesireEnabled === true || settings.rawSnapshot?.()?.sexualDesireEnabled === true; } catch { return false; } })()   /* 11-24: 화면은 전체 설정(rawSnapshot)만 보여 주고 바꾼다 — 봇별 공통 설정(commonByBot, 화면 없음·리수폿에서 가져온 값)이 꺼져 있으면 켜 둬도 성인 기록이 하나도 안 됐다 */, onWarn: (n, e) => log(`기록기: ${n} 세부 실패(개요만)`, String(e?.message ?? e).slice(0, 120)) });
         if (!rec.people.some((p) => p.failed)) boundedSet(recDone, fullKey, rec, 4);
         // 12-06 한 번에 기록(장기기억 PDF): 빠진 인물·예전 길로 돌아간 경우를 전체 기록에
         if (rec.stage1?.adultFailed) logEvent({ kind: "info", area: "성인 기록", title: "성인 기록이 이번 응답엔 빠졌어요(일반 기록은 저장됨)", detail: { 이유: rec.stage1.adultFailed, 할일: "자주 그러면 장기 기억 보조 모델을 성인 내용을 덜 막는 모델로 바꿔 주세요. 거절될 때마다 일반 기록을 한 번 더 불러요." } });

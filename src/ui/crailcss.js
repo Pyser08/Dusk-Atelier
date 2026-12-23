@@ -49,7 +49,7 @@ export var CRAIL_CSS = `
   .rb-win .rb-cbar .rb-cbar-find .t{color:var(--rb-text)}
   /* 신고 #320-8: 창·편집기가 뜨면 아래 탭이 그 위에 남아 창 아래쪽 단추를 가렸다 → 떠 있는 동안 숨긴다 */
   .rb-win:has(>.rb-modal) .rb-cbar,.rb-win:has(>.rb-full) .rb-cbar,.rb-win:has(>.rb-lightbox) .rb-cbar,.rb-win:has(>.rb-bsheet-back) .rb-cbar{visibility:hidden}
-  .rb-win>.rb-menu{z-index:70}
+  .rb-win>.rb-menu,.rb-win .rb-pop{z-index:70}
 }
 
 /* 가운데 판(2차): 설명 있는 칸(12-22). 바탕은 깔끔하게, 포인트 색은 표시 막대·아이콘 바탕·지금 화면에만 */

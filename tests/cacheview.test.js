@@ -66,7 +66,7 @@ test("두 요청 비교: 달라진 자리를 모델이 읽는 순서로 찾는�
 });
 test("상자에 비교가 나오고, 글 조각은 저장하지 않으며 태그·CBS로 읽히지 않는다", async () => {
   const diff = diffRequests(G("가나다<b>{{char}}[x]", ["user", "1"]), G("가나라<b>{{char}}[x]", ["user", "1"])), h = setup({ reads: [{ gemini: true, input: 20000, cached: 0, diff }] }); await h.v.start(); await turn(h, { moved: true });
-  assert.match(h.html, /캐시 맞춤: 적용함/); assert.match(h.html, /판정:/); assert.match(h.html, /처음 달라진 곳: 시스템 글/); assert.ok(!/<b>|\{\{|\[x\]/.test(h.html)); assert.match(await h.hooks.display(T), /가나라/);
+  assert.match(h.html, /캐시 맞춤: 적용함/); assert.match(h.html, /판정:/); assert.match(h.html, /처음 달라진 곳: 시스템 글/); assert.ok(!/<b>|\{\{|\[x\]/.test(h.html)); const shown = (await h.hooks.display(T)).replace(/&#x([0-9a-f]+);/g, (_, x) => String.fromCodePoint(parseInt(x, 16))); assert.match(shown, /가나라/);
   await wait(650); assert.ok(!h.kv.get(CACHE_LOG_KEY).includes("가나라"), "저장하지 않음");
   assert.match(diffLines({ moved: false, gap: 0, n: 1 }, null).join(), /비교할 앞 요청이 없어/); assert.match(holderHtml("a", { input: 10, cached: 0, n: 1 }), /캐시 0%/);
 });

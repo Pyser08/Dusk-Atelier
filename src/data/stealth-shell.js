@@ -320,7 +320,7 @@ export function createShell(api, opts = {}) {
       const more = await d.querySelector(`[x-dusk="${TOP}"] [x-st-more]`);
       if (more) await more.addEventListener("click", async () => { plain = !plain; try { const t = await d.querySelector(`[x-dusk="${TOP}"]`); await t?.setAttribute("x-plain", plain ? "1" : "0"); } catch (e) { log("상단 줄 접기 실패", e?.message ?? e); } });
       const bd = await d.querySelector("body");   // 한 번만 단다(body는 다시 그려도 그대로)
-      try { if (bd?.addEventListener && await bd.getAttribute?.("x-st-hc") !== "1") { await bd.setAttribute?.("x-st-hc", "1"); await bd.addEventListener("pointerdown", () => { noteHostClick(); setTimeout(() => { recheckNative().catch(() => {}); }, 350); }); } } catch (e) { log("바깥 클릭 감지 실패", e?.message ?? e); }
+      try { if (bd?.addEventListener && await bd.getAttribute?.("x-st-hc") !== "1") { await bd.setAttribute?.("x-st-hc", "1"); bodyTap = await bd.addEventListener("pointerdown", () => { noteHostClick(); setTimeout(() => { recheckNative().catch(() => {}); }, 350); }); } } catch (e) { log("바깥 클릭 감지 실패", e?.message ?? e); }
       shellInfo.draws++; shellInfo.error = "";
       if (g) await g.addEventListener("click", () => togglePop().catch((e) => log("설정 열기 실패", e?.message ?? e)));
     } catch (e) { shellInfo.error = String(e?.message ?? e); log("스텔스 사이드바 그리기 실패", e?.message ?? e); }
@@ -383,11 +383,12 @@ export function createShell(api, opts = {}) {
     }
     return el;
   }
+  let bodyTap = null;   // 신고 #323-13: body에 단 듣기. 끌 때 표시와 함께 떼야 다시 켠 쪽이 새로 단다
   async function closePop() { popOpen = false; try { const d = await ensureDoc(); await put(d, POP, "div", ""); } catch { /* 이미 없음 */ } }
   async function destroy() {
     dead = true; clearInterval(timer);
     await inflight.catch(() => {});   // 그리던 중이면 끝난 뒤에 지운다(지운 뒤 다시 붙는 것 방지)
-    try { const d = await ensureDoc(); const b = await d?.querySelector("body"); if (b) { await b.removeAttribute?.("x-dusk-st"); await b.removeAttribute?.("x-dusk-chat"); } for (const id of [ROOT, NOTE, TOP, POP, STY]) { const el = await d?.querySelector(`[x-dusk="${id}"]`); if (el) await el.remove(); } } catch { /* 화면이 이미 없음 */ }
+    try { const d = await ensureDoc(); const b = await d?.querySelector("body"); if (b) { await b.removeAttribute?.("x-st-hc"); if (bodyTap != null) { const id = bodyTap; bodyTap = null; await b.removeEventListener?.("pointerdown", id); } await b.removeAttribute?.("x-dusk-st"); await b.removeAttribute?.("x-dusk-chat"); } for (const id of [ROOT, NOTE, TOP, POP, STY]) { const el = await d?.querySelector(`[x-dusk="${id}"]`); if (el) await el.remove(); } } catch { /* 화면이 이미 없음 */ }
   }
   // 점검 보고(#83) 2-6: 탭이 숨겨져 있으면 6초마다 캐릭터·채팅을 읽지 않는다
   timer = setInterval(() => { if (globalThis.document?.visibilityState === "hidden") return; render(false); }, opts.poll ?? 6000);   // 0.3.43: 4초→6초(채팅 중 브리지 호출 줄이기). 화면을 누르면 바로 다시 본다

@@ -90,6 +90,27 @@ export function firstInRequest(reqMsgs, chatMsgs, from = 0, { textOf = extractMe
   const okAfter = after.filter(at).length / after.length, okBefore = before.length ? before.filter(at).length / before.length : 0;
   return okAfter >= 0.85 && okBefore <= 0.1 ? probe[lo][0] : from;
 }
+// 12-23 (신고 #295 안전장치가 만든 '매 턴 깨짐' 고침): 리스가 앞을 잘랐는지를 어림(최대 컨텍스트·글 비교)이 아니라 사실로 본다 —
+// 직전 요청에 있던 맨 앞 말이, 채팅에는 그대로 있는데 이번 요청에서 빠졌는가(말 번호로). 인사말이 매 턴 바뀌는 봇은 번호가 그대로라 걸리지 않는다.
+// 잘렸으면 이번 요청에 남은 첫 말의 자리, 아니면 -1. 말 번호가 없는 요청은 -1(예전 판정에 맡긴다)
+export const memoIds = (reqMsgs) => new Set((Array.isArray(reqMsgs) ? reqMsgs : []).map((m) => m?.memo).filter((x) => typeof x === "string" && x && x !== "dusk-lore"));
+export const CUT_GOAL = 20;   // 옛 대화를 한 번 자르고 이만큼은 가야 95%를 넘는다
+// 12-23 허브 5d91: 리스 최대 컨텍스트가 작으면(4만 중 고정 글이 3.7만) 자를 자리가 금방 차서 몇 턴마다 깨진다 — 코드로는 못 살리니, 얼마로 올리면 되는지 알려 준다
+// risuMax 리스 최대 컨텍스트 · lim 지금 한도 · set 사용자가 정한 Dusk 한도 · per 한 턴에 늘어나는 토큰 · over 대화가 아닌 몫(응답·고정 글·기억)
+export function needContext({ risuMax, lim, set, per, over }) {
+  if (!(risuMax > 0 && risuMax < 1e6) || !(per > 0) || !(lim > 0) || !(lim < set)) return null;   // 모르거나, 리스가 아니라 Dusk 한도가 정하는 채팅
+  const room = 1 - CUT_KEEP, turns = (lim * room) / per; if (turns >= CUT_GOAL * 0.75) return null;
+  const need = Math.ceil((Math.min(set, (CUT_GOAL * per) / room) / 0.9 + Math.max(0, over || 0)) / 5000) * 5000;
+  return need > risuMax * 1.05 ? { need, turns: Math.max(1, Math.round(turns)), max: risuMax } : null;
+}
+export function slidFront(chatMsgs, from, prevIds, nowIds, { textOf = extractMessageText } = {}) {
+  if (!Array.isArray(chatMsgs) || !prevIds?.size || !nowIds?.size) return -1;
+  let lost = 0, at = -1, live = 0, hit = 0;
+  for (let i = Math.max(0, from); i < chatMsgs.length; i++) { const m = chatMsgs[i]; if (!m?.chatId || m.disabled || !norm(textOf(m))) continue;
+    const now = nowIds.has(m.chatId); if (at < 0) { if (!now) { if (prevIds.has(m.chatId)) lost++; continue; } at = i; }
+    live++; if (now) hit++; }
+  return lost > 0 && at >= 0 && hit >= 2 && hit >= live * 0.85 ? at : -1;
+}
 // 12-14 기억이 꺼진 채팅(캐싱만 쓰는 사람, 사용자 결정): 리스가 최대 컨텍스트로 매 턴 앞을 조금씩 잘라 Gemini 4 캐시가 매 턴 깨졌다 → 리스가 이미 자르고 있을 때만 한꺼번에 잘라 둔다.
 // 요약이 없어 자른 만큼 모델이 못 보므로 30%가 아니라 절반을 남긴다(모의: 12→83%, 21→91%). 하이파처럼 몇 턴에 한 번 묶어 빼는 것과 헷갈리지 않게, 잘린 자리가 최근 3턴 중 2번 이상 옮겨졌을 때부터.
 // first: 리스가 보낸 첫 말 번호, base: 원래 보낼 첫 말 번호, held: 지난번 경계(-1 없음), seen: 지난 턴들의 기록. 반환 { until, moved, seen }

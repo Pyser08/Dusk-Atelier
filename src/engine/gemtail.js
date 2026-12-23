@@ -4,6 +4,7 @@
 import { MARKER } from "./memoryinject.js";
 import { usageExtra } from "./costcalc.js";
 import { dropPingLogs } from "./keepalive.js";
+import { isGeminiName } from "./cachemodel.js";
 
 // 12-18 신고 #269: 요금 등급 — 응답(trafficType·serviceTier)에 플렉스가 있으면 그것, 없으면 보낸 본문의 service_tier·serviceTier(플렉스만 본다)
 export function tierOf(response, body) {
@@ -68,6 +69,22 @@ export function moveWiki(messages) {
 // 위키 훅이 글만 지우고 남긴 빈 system 칸(한 칸만 밀려도 그 뒤 캐시가 모두 깨진다)
 const hollow = (m) => m?.role === "system" && typeof m.content === "string" && !m.content.trim() && !m.multimodals?.length;
 const dropHollow = (list) => (Array.isArray(list) && list.some(hollow) ? list.filter((m) => !hollow(m)) : list);
+// 12-23 사용자 제보(안 보이는 한 글자 차이로 [Dusk Fairness] 자리부터 깨짐): 프리셋·로어북의 조건문이 꺼지고 켜지며 빈 줄만 남기거나 없앤 칸은
+// 지난번에 보낸 글자 그대로 보낸다. 빈 줄과 줄 끝 공백만 본다 — 줄 안의 띄어쓰기는 뜻이 있을 수 있어(글자로 그린 지도) 다르면 새 글이다
+const BLANK_KEEP = 150, BLANK_MAX = 200000;
+const blankKey = (t) => t.split("\n").map((l) => l.trimEnd()).filter(Boolean).join("\n");
+const blankHash = (k) => { let h = 2166136261; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ":" + k.length; };
+export function steadyBlanks(list, seen) {
+  if (!Array.isArray(list) || !seen) return list; let ch = false;
+  const out = list.map((m) => {
+    if (typeof m?.content !== "string" || m.memo || m.content.length < 4 || m.content.length > BLANK_MAX) return m;
+    const k = blankKey(m.content); if (!k) return m;
+    const h = blankHash(k), was = seen.get(h), keep = was !== undefined && was !== m.content && blankKey(was) === k ? was : m.content;
+    seen.delete(h); seen.set(h, keep); if (seen.size > BLANK_KEEP) seen.delete(seen.keys().next().value);
+    if (keep === m.content) return m; ch = true; return { ...m, content: keep };
+  });
+  return ch ? out : list;
+}
 export const fitGemini = (messages, { label = true, keepWiki = false } = {}) => { const d = dropHollow(messages), out = tailToUser(keepWiki ? d : moveWiki(d)); return label ? addLayout(out) : out; };
 // 위키·모듈 안내 글 전체(같은지 비교용)
 export const wikiSig = (messages) => (Array.isArray(messages) ? messages : []).filter(isWiki).map((m) => m.content).join("\u0000");
@@ -101,7 +118,7 @@ export function untail(messages) {
 const OPENROUTER = /^https?:\/\/(?:www\.)?openrouter\.ai\//i;
 const GEM_CALL = /\/models\/gemini[^/:?]*:(streamGenerateContent|generateContent)(\?|$)/i;
 // 신고 #70·#67: Gemini 4 내부 이름(carbon·argon·neon·hydrogen)으로 부르면(OpenAI 호환 프록시 등) Gemini로 못 알아봐 캐시 맞춤이 꺼졌다 — appendledger.isGen4와 같은 이름
-const GEN4_NAME = /gemini[-_ ]?4|hydrogen|argon|carbon|neon/i;   // 개인 프록시도 알아보게 경로로 판정. gemma는 캐시 이득을 확인하지 못해 뺌
+// 12-23 이름 목록은 engine/cachemodel.js 한 곳에. 모르는 이름이어도 요청·응답 모양이 Gemini면 Gemini로 본다. gemma는 캐시 이득을 확인하지 못해 뺌
 const lastNum = (s, k) => { const all = [...String(s ?? "").matchAll(new RegExp(`"${k}"\\s*:\\s*(\\d+)`, "g"))]; return all.length ? Number(all.at(-1)[1]) : null; };
 // 응답에 적힌 실제 토큰: Gemini · Anthropic(읽기·쓰기가 따로) · OpenAI 호환
 export function usageIn(res) {
@@ -230,7 +247,7 @@ export function readLogs(logs, since = 0, until = Infinity, needle = "", first =
   if (!best) return null;
   const bodyModel = modelIn(best.body);
   const docTok = docTokens(best.response);
-  return { at: Number.isFinite(Number(best.timestamp)) ? Number(best.timestamp) : null, marked: String(best.body ?? "").includes(MARKER), model: bodyModel || urlModel(best.url) || respModel(best.response), ...(docTok != null ? { docTok } : {}), router: OPENROUTER.test(String(best.url ?? "")), native: GEM_CALL.test(String(best.url ?? "")) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), gemini: GEM_CALL.test(String(best.url ?? "")) || (/gemini/i.test(bodyModel) && !/gemma/i.test(bodyModel)) || GEN4_NAME.test(bodyModel) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), ...usageExtra(best.response), ...usageIn(best.response), body: best.body, info: { host: String(best.url ?? "").match(/^https?:\/\/([^/:?]+)/)?.[1] ?? "", provider: String(best.response ?? "").match(/"provider"\s*:\s*"([^"\\]{1,60})"/)?.[1] ?? "", ...bodyOpts(best.body), seen, at: Number(best.timestamp), status: best.status ?? null, model: (urlModel(best.url) || bodyModel || respModel(best.response)), think: lastNum(best.response, "thoughtsTokenCount"), out: lastNum(best.response, "candidatesTokenCount"), tier: tierOf(best.response, best.body), hasCacheField: /"cachedContentTokenCount"|"cached_tokens"|"cache_read_input_tokens"/.test(String(best.response ?? "")), geminiUsage: /"promptTokenCount"/.test(String(best.response ?? "")) } };
+  return { at: Number.isFinite(Number(best.timestamp)) ? Number(best.timestamp) : null, marked: String(best.body ?? "").includes(MARKER), model: bodyModel || urlModel(best.url) || respModel(best.response), ...(docTok != null ? { docTok } : {}), router: OPENROUTER.test(String(best.url ?? "")), native: GEM_CALL.test(String(best.url ?? "")) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), gemini: GEM_CALL.test(String(best.url ?? "")) || isGeminiName(bodyModel) || (/"promptTokenCount"/.test(String(best.response ?? "")) && !/gemma/i.test(`${bodyModel} ${best.url ?? ""}`)) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), ...usageExtra(best.response), ...usageIn(best.response), body: best.body, info: { host: String(best.url ?? "").match(/^https?:\/\/([^/:?]+)/)?.[1] ?? "", provider: String(best.response ?? "").match(/"provider"\s*:\s*"([^"\\]{1,60})"/)?.[1] ?? "", ...bodyOpts(best.body), seen, at: Number(best.timestamp), status: best.status ?? null, model: (urlModel(best.url) || bodyModel || respModel(best.response)), think: lastNum(best.response, "thoughtsTokenCount"), out: lastNum(best.response, "candidatesTokenCount"), tier: tierOf(best.response, best.body), hasCacheField: /"cachedContentTokenCount"|"cached_tokens"|"cache_read_input_tokens"/.test(String(best.response ?? "")), geminiUsage: /"promptTokenCount"/.test(String(best.response ?? "")) } };
 }
 // 12-09 신고 #124·#131: 리스는 응답 메시지마다 만든 모델을 generationInfo.model에 적는다(플러그인이 읽을 수 있는 채팅 데이터).
 // 플러그인 프로바이더는 모델마다 리스 모델을 따로 등록한다 — 유미 "[PM] gemini-3.8-flash (Vertex AI …)", 컵케이크 "🧁 [그룹] 모델". aiModel 아이디면 "pluginmodel:::이름"·"custom".

@@ -4,6 +4,7 @@ import { regressSlice, continueSlice } from "../engine/regress.js";
 import { normalizeWikiScope } from "../engine/pot/wiki-schema.js";
 import { CHAT_SCOPE_FIELD } from "../engine/pot/chat-scope.js";
 import { isUserMessage, messageIdentity, messageIdOf } from "../engine/chattext.js";
+import { chatKeyOf } from "../engine/chatkey.js";
 import { stripVirtualContext } from "../engine/bardwikiadapt.js";
 
 // opts: { store, folder, who, name, mode, carryLast, copyVars, isGenerating(ch), Busy }
@@ -28,7 +29,7 @@ export async function createRegressChat(api, charIndex, opts) {
   // 이어서 하기: 원래 채팅의 마지막 봇 응답을 새 채팅 첫 메시지로 옮겨, 방금 출력된 것처럼 이어 간다.
   // 이미 기억에 반영된 응답이므로 분석 위치(cursor)를 그 메시지로 맞춰 다시 분석하지 않게 한다.
   let carryMsg = null;
-  const srcChat = (ch.chats ?? []).find((c) => String(c?.id) === String(folder.chatId));
+  const srcChat = (ch.chats ?? []).find((c, i) => chatKeyOf(c, i) === String(folder.chatId)) ?? (ch.chats ?? []).find((c) => String(c?.id) === String(folder.chatId));   // 신고 #323-9: 갈라졌거나 id가 겹쳐 기억 열쇠가 따로인 채팅은 id로 못 찾았다
   // 12-18 원래 채팅 변수 가져오기(기본 꺼짐): 같은 봇 안의 새 채팅이라 변수 이름이 그대로 맞는다. 리스 채팅 변수는 scriptstate('$이름')에 있다.
   // 장면·진행도 같은 값을 든 변수면 옛 진행이 새 채팅에 따라온다(화면 안내 문구).
   let vars = null;
