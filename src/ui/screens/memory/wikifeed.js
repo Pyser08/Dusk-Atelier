@@ -34,6 +34,10 @@ import { isLover, setLover } from "../../../engine/lover.js";
 import { isSecret, setSecret, timeline, eventText } from "../../../engine/romance.js";
 import { romPair, romPerson, interruptChance } from "../../../engine/romancerec.js";
 import { pairState, towardMods } from "../../../engine/romancestyle.js";
+import { readAdult, adultSlots, putAdult, candAct } from "./adultfeed.js";
+import { adultStatuses, ageBlockText } from "../../../data/adultgate.js";
+import { personaInfo } from "../../../data/profileseed.js";
+import { characterDocs, USER_NSFW_ID, setUserNsfwNames } from "../../../engine/usernsfw.js";
 import { keyOf, nowOf, setUserNames, counterparts, pairView, intimacyOf, setIntimacy, setTalk, deleteTalk, setFace, deleteFace, changesOf } from "../../../engine/memoryhuman.js";
 
 const USER = "{{user}}", J = JSON.stringify, rid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -221,7 +225,7 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
   const meta = (g, e, patch) => { const id = needDoc(g, e), d = g.wiki.documents[id]; g.wiki = editDocMeta(g.wiki, id, { title: d.title, ...patch }); };
   const box = (e, m, make) => { const k = keyIn(e, m); return (m[k] ??= make()); };
   const secPut = (re, slotId, heading) => (g, v, _o, e) => { const id = needDoc(g, e), d = g.wiki.documents[id], S = d.sections, i = S.findIndex((s) => re.test(String(s?.provenance?.slotId ?? "")) && s.body?.trim()), body = Array.isArray(v) ? v.map((x) => `- ${x}`).join("\n") : v; let L;
-    if (i >= 0 && body.trim()) { let n = 0; L = S.map((s) => re.test(String(s?.provenance?.slotId ?? "")) && s.body?.trim() ? (n++ ? null : { ...s, body }) : s).filter(Boolean); } else if (i >= 0) L = S.filter((s) => !re.test(String(s?.provenance?.slotId ?? ""))); else if (body.trim()) L = [...S, { id: rid("sec_"), heading, body, provenance: { slotId, source: "user" } }]; else return;
+    if (i >= 0 && body.trim()) { let n = 0; L = S.map((s) => re.test(String(s?.provenance?.slotId ?? "")) && s.body?.trim() ? (n++ ? null : { ...s, body }) : s).filter(Boolean); } else if (i >= 0) L = S.filter((s) => !re.test(String(s?.provenance?.slotId ?? ""))); else if (body.trim()) L = [...S, { id: rid("sec_"), heading, body, provenance: { kind: "writer", entryRef: rid("entry:"), slotId, featureId: "core", mode: "core", targetRefs: [], contextKey: null, assertion: "fact", evidenceRefs: [], links: [], reason: "직접 적음", requestRef: "request:manual", manualEdited: true } }]; else return;
     g.wiki = updateWikiDocument(g.wiki, id, { type: d.type, title: d.title, aliases: d.aliases, tags: d.tags, links: d.links, sections: L, metrics: d.metrics }); };
   const str = (v) => String(v ?? "").trim(), arr = (v) => (v ?? []).map(str).filter(Boolean);
   // [칸, 읽기(p), 적기(폴더, 새 값, 앞 값, 사람, 화면의 p, 칸 열쇠)]
@@ -362,7 +366,60 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
   const peopleOf = (env) => Object.entries(env.folder.people ?? {}).filter(([, p]) => visibleRecords(p).length || p.digest);
   async function envOf() { const { memoryEnv } = await import("./menv.js"); const r = await memoryEnv(ctx, { botId: cur.chaId, chatIndex: cur.ti ?? 0, redraw: () => again().catch(() => {}) }); if (!r.env) throw new Error("채팅을 읽지 못했어요."); return r.env; }
 
+  /* ── 성인 탭 ── 나이가 성인으로 확인된 인물만 읽고 적는다. 적기 직전에 한 번 더 확인한다 */
+  const AD = { on: false, cyc: false, st: new Map(), base: null, seen: null, chat: null };
+  const adDoc = (g, id) => { const e = E.get(id); if (!e) return null; if (e.me) return characterDocs(g).find((d) => d.id === USER_NSFW_ID) ?? null; return e.doc ? g.wiki?.documents?.[e.doc.id] ?? null : null; };
+  const flowSet = async () => (await ctx.memory?.flow?.settings?.()) ?? null;
+  async function ages(g) { const docs = characterDocs(g), [mine, set] = await Promise.all([personaInfo(ctx.api, AD.chat).catch(() => null), flowSet().catch(() => null)]), st = await adultStatuses(ctx.api, docs, { userAge: mine?.desc ?? "" }); AD.st = new Map(Object.entries(st)); const r = safe(() => set?.rawSnapshot(), null); AD.on = r?.sexualDesireEnabled === true; AD.cyc = AD.on && r?.features?.openness?.cycle === true; return AD.st; }
+  const mustAdult = async (g, doc) => { const s = (await ages(g)).get(doc?.id) ?? "unknown"; if (s !== "adult") throw new Error(`${ageBlockText(s)}.`); };
+  const adPut = async (id, fn) => { const doc = adDoc(f, id); if (!doc) throw new Error("위키 문서가 생기면 쓸 수 있어요."); await mustAdult(f, doc); await write((g) => { prep(g); const d = adDoc(g, id); if (!d) throw new Error("이 인물을 찾지 못했어요."); fn(g, d); }); }, adWrite = async (id, fn) => { await adPut(id, fn); await again(); };
+  const adult = {
+    // 이 인물의 나이 상태: adult 열림 · unknown 나이를 적으면 열림 · minor 탭이 없음 · none 위키 문서 없음
+    async state(id) { const g = f, doc = g && adDoc(g, id); if (!doc) return "none"; if (AD.seen !== g) { await ages(g); AD.seen = g; } return AD.st.get(doc.id) ?? "unknown"; },
+    get on() { return AD.on; }, peek(id) { const doc = f && adDoc(f, id); return doc ? AD.st.get(doc.id) ?? null : "none"; },
+    read(id) { const doc = f && adDoc(f, id); if (!doc || AD.st.get(doc.id) !== "adult") return null; const d = readAdult(f, doc, { cycleOn: AD.cyc, lustMax: idx?.settings?.inject?.lustMax, shown, adults: new Set([...AD.st].filter(([, s]) => s === "adult").map(([k]) => k)) }); AD.base = new Map(adultSlots(d).map(([k, v]) => [k, J(v)])); d.pid = id; d.at = cur?.chatId; return d; },
+    get old() { return AD.seen !== f; },
+    sync(d) {
+      if (!d || !AD.base || d.at !== cur?.chatId) return null;
+      const dirty = []; for (const [k, v] of adultSlots(d)) { const j = J(v), o = AD.base.get(k); if (j === o) continue; dirty.push([k, v, JSON.parse(o ?? "null")]); AD.base.set(k, j); }
+      if (!dirty.length) return null;
+      busy++; const at = cur.chatId, x = structuredClone(d), lewd = (g, doc, v) => { const m = doc.metrics?.find((y) => y.slotId === "openness.score"); if (m) g.wiki = editMetricValue(g.wiki, doc.id, m.id, v, "직접 고침", policy("openness.score")); };
+      return chain = chain.then(async () => { if (at === cur?.chatId) await adPut(d.pid, (g, doc) => putAdult(g, doc, x, dirty, { lewd })); }).catch((e) => toast(e?.message ?? String(e))).then(async () => { busy--; if (!busy && at === cur?.chatId) await again().catch(() => {}); AD.seen = f; });
+    },
+    // 이 기기의 성인 기록 설정(모든 채팅에 함께 쓰인다)
+    async cfg() { const s = await flowSet(), r = s?.rawSnapshot(), [{ readSeedOpt }, { poolOf }] = await Promise.all([import("../../../data/adultseed.js"), import("../../../engine/adultseed.js")]), seed = await readSeedOpt(ctx.api), i = await store().getIndex(), l = i?.settings?.inject?.lustMax; if (!r) throw new Error("인물 위키 설정을 읽지 못했어요.");
+      return { desire: r.sexualDesireEnabled === true ? 1 : 0, cycle: r.sexualDesireEnabled === true && r.features?.openness?.cycle === true ? 1 : 0, explicit: r.explicitSexualStyleEnabled === true ? 1 : 0, rate: Math.round((r.features?.openness?.cycleRate ?? 1) * 10), lust: l === "off" || l === "event" ? l : "hint", seed, pool: Object.fromEntries(["f", "m"].map((g) => [g, Object.fromEntries(["desire", "kink"].map((k) => [k, poolOf(seed, k, g).map((x) => ({ id: x.id, label: x.label, items: x.items.map((t) => [t, x.on.includes(t) ? seed.by[g].rate?.[t] ?? 100 : 0, seed.custom.some((c) => c.kind === k && c.text === t) ? 1 : 0]) }))]))])) }; },
+    async setCfg(k, v) {
+      if (k === "seed") return (await import("../../../data/adultseed.js")).saveSeedOpt(ctx.api, v);
+      if (k === "lust") { await store().updateIndex((i) => { i.settings.inject ??= {}; i.settings.inject.lustMax = v; }); idx = await store().getIndex(); return; }
+      if (k === "desire") return adult.turn(!!v); if (k === "cycle" && v) return adult.cycle();
+      const s = await flowSet(); if (!s) throw new Error("인물 위키 설정을 읽지 못했어요."); s.update((x) => { if (k === "explicit") { x.explicitSexualStyleEnabled = !!v; return; } x.features ??= {}; const op = x.features.openness ??= {}; if (k === "cycle") op.cycle = false; if (k === "rate") op.cycleRate = Math.min(3, Math.max(.5, v / 10)); }); if (k === "cycle") AD.cyc = false;
+    },
+    async turn(v, cyc = false) { const s = await flowSet(); if (!s) throw new Error("인물 위키 설정을 읽지 못했어요."); const was = AD.cyc; s.update((x) => { x.sexualDesireEnabled = v; x.paraphiliaEnabled = v; if (!v || cyc) { x.features ??= {}; x.features.openness ??= {}; x.features.openness.cycle = v && cyc; } }); AD.on = v; AD.cyc = v && cyc; return was; },
+    async cycle() { const s = await flowSet(); if (!s) throw new Error("인물 위키 설정을 읽지 못했어요."); s.update((x) => { x.features ??= {}; x.features.openness ??= {}; x.features.openness.enabled = true; x.features.openness.cycle = true; x.sexualDesireEnabled = true; }); AD.on = AD.cyc = true; await again(); },
+    // 나이를 모르는 인물: 위키 문서에 ‘나이’ 칸으로 적는다(카드나 로어북에 미성년으로 적혀 있으면 그쪽이 먼저다)
+    async age(id, n) { const v = Math.round(Number(n)); if (!(v > 0 && v < 10000)) throw new Error("나이를 숫자로 적어 주세요."); if (E.get(id)?.me) throw new Error("내 나이는 리스의 페르소나 설명에 적어 주세요."); await write((g) => { prep(g); const did = needDoc(g, E.get(id)), d = g.wiki.documents[did], i = d.sections.findIndex((x) => /^(?:나이|age)$/i.test(String(x.heading ?? "").trim())), body = `나이: ${v}`; g.wiki = updateWikiDocument(g.wiki, did, { type: d.type, title: d.title, aliases: d.aliases, tags: d.tags, links: d.links, metrics: d.metrics, sections: i >= 0 ? d.sections.map((x, j) => j === i ? { ...x, body } : x) : [...d.sections, { id: rid("sec_"), heading: "나이", body, provenance: { kind: "manual" } }] }); }); await again(); AD.seen = null; return adult.state(id); },
+    async act(k, id, x = {}) {
+      if (["lock", "ok"].includes(k)) return adWrite(id, (g, doc) => candAct(g, doc, k, x.id));
+      const env0 = await envOf(), env = { ...env0, ctx: { ...env0.ctx, toast: (t) => toast(t) } }, doc = adDoc(env.folder, id); if (!doc) throw new Error("위키 문서가 생기면 쓸 수 있어요."); prep(env.folder);
+      await mustAdult(env.folder, doc);
+      if (k === "make") { const { regenerate } = await import("./nsfwcard.js"), was = structuredClone(env.folder.nsfw?.[doc.id] ?? null), ok = await regenerate(env, doc, { quiet: true, keep: x.keep && was?.sexual ? { sexual: was.sexual } : null }); if (ok && x.keep && was) await write((g) => { const n = g.nsfw?.[doc.id]; if (!n) return; const has1 = new Set((was.positions ?? []).map((p) => p.label)), zs = new Set((was.zones ?? []).map((z) => z.part)); g.nsfw[doc.id] = { ...was, ...n, axes: { ...n.axes, ...was.axes }, pref: was.pref ?? n.pref, seduction: was.seduction ?? n.seduction, humor: was.humor ?? n.humor, ext: { ...(n.ext ?? {}), ...(was.ext ?? {}) }, positions: [...(was.positions ?? []), ...(n.positions ?? []).filter((p) => !has1.has(p.label))].slice(0, 30), zones: [...(was.zones ?? []), ...(n.zones ?? []).filter((z) => !zs.has(z.part))], lustMult: was.lustMult ?? n.lustMult, by: was.by }; }); await again(); return ok === true; }
+      if (k === "out" || k === "in") { const M = await import("./nsfwcard.js"); await M[k === "out" ? "exportNsfw" : "importNsfw"](env, doc); if (k === "in") await again(); return; }
+      if (k === "roll") {
+        if (doc.id === USER_NSFW_ID) { const [{ rerollUserAdult }, { readSeedOpt }, { normalizeSeedOpt }] = await Promise.all([import("../../../engine/useradult.js"), import("../../../data/adultseed.js"), import("../../../engine/adultseed.js")]), opt = normalizeSeedOpt({ ...(await readSeedOpt(ctx.api)), on: true, desires: true, kinks: true }); await write((g) => { rerollUserAdult(g, doc.title, opt); }); }
+        else { const { rerollAdult } = await import("./adultreroll.js"); await rerollAdult(env, doc, null, { pick: { desires: x.want, kinks: x.want, sexual: x.num, lewd: x.lewd }, profile: !!x.profile }); }
+        await again(); return;
+      }
+      if (k === "zones") { const { randomZones } = await import("../../../engine/zonegen.js"); return adWrite(id, (g, d) => { const n = g.nsfw?.[d.id] ?? { sexual: {}, axes: {}, pref: null, positions: [], seduction: null, humor: null, by: "ai", at: new Date().toISOString(), log: [] }; g.nsfw ??= {}; g.nsfw[d.id] = { ...n, zones: randomZones(`${d.id}|${Date.now()}`, { keep: (n.zones ?? []).filter((z) => z.src !== "random"), sex: genderOf(g, d) ?? "f" }), zonesSeeded: true }; }); }
+      if (k === "sex") { const { fillSexZones } = await import("../../../data/nsfwturn.js"); return adWrite(id, (g, d) => { const v = x.g === "auto" ? null : x.g; setGender(g, d.id, v, { by: v ? "user" : "story" }); const s = genderOf(g, d); if (s) fillSexZones(g, d.id, s); }); }
+      if (k === "end") { const [{ editPregnancy }, { editCycleDoc }] = await Promise.all([import("../../../engine/pregedit.js"), import("../../../data/cyclesync.js")]); return adWrite(id, (g, d) => { const fn = (s) => editPregnancy(s, x.how); if (d.id === USER_NSFW_ID) { const n = g.userCycle?.state && fn(g.userCycle.state); if (!n) throw new Error("바꿀 수 없어요."); g.userCycle = { ...g.userCycle, state: n }; } else { const r = editCycleDoc(g.wiki, d.id, fn); if (!r.changed.length) throw new Error("바꿀 수 없어요."); g.wiki = r.scope; } }); }
+    },
+    // 앱에 원래 있던 인체 모형을 그대로 꺼내 준다(새로 그리지 않는다). 누르면 원래처럼 단계가 바뀐다
+    async figure(id, side) { const env0 = await envOf(), doc = adDoc(env0.folder, id); if (!doc || AD.st.get(doc.id) !== "adult") return null; const { bodyCard, LIFE_CSS } = await import("./lifecards.js"); const box = bodyCard({ ...env0, redraw: () => again().catch(() => {}) }, (_t, kids) => { const w = document.createElement("div"); w.append(...kids.filter(Boolean)); return w; }, doc, { side }); const svg = box?.querySelector?.(".rb-bodymap"); if (!svg) return null; const w = document.createElement("div"), css = document.createElement("style"); css.textContent = (LIFE_CSS.match(/@media \(hover:hover\)\{(?:\.rb-bodymap[^{}]*\{[^{}]*\})+\}|@keyframes rbPulse\{(?:[^{}]*\{[^{}]*\})+\}|\.rb-bodymap[^{}]*\{[^{}]*\}/g) ?? []).join("\n"); w.append(css, svg); return w; },
+  };
+
   return {
+    adult,
     // 지금 채팅의 기록을 읽는다. 이 기기 저장소가 아니면(BardWiki) null → 화면은 옛 위키로 넘긴다
     async load(c) {
       const n = ++seq, M = ctx.memory; if (!c || !M) { cur = f = null; return null; }
@@ -371,11 +428,11 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
       gaugeDefs = await Promise.resolve(M.gauge?.getDefs?.(c.chaId)).catch(() => []) ?? []; if (n !== seq) return null;
       // 이 채팅의 답변 가운데 몇 개를 기억했나(‘지난 대화 분석’과 같은 계산)
       const msgs = chat?.message ?? [], plan = msgs.length ? safe(() => M.runner?.planBackfill(msgs, { from: 0, to: msgs.length - 1, size: idx.settings?.backfillBatch, holdLast: holdOf(idx) }, g0), null) : null, all = plan && safe(() => M.runner.planBackfill(msgs, { from: 0, to: msgs.length - 1, all: true, size: idx.settings?.backfillBatch }, g0), null); progress({ total: Math.max(all?.total ?? 0, plan?.todo ?? 0), left: plan?.todo ?? 0 });
-      const g = g0 ? structuredClone(g0) : null; if (!g) { cur = c; f = null; changed({ people: [], lock: [], none: true }); return null; }
+      AD.chat = chat; const g = g0 ? structuredClone(g0) : null; if (!g) { cur = c; f = null; changed({ people: [], lock: [], none: true }); return null; }
       const sig = J([c.chaId, c.chatId, g.updatedAt ?? 0, Object.values(idx.folders ?? {}).find((x) => x.chaId === c.chaId && x.chatId === c.chatId)?.updatedAt ?? 0, chat?.message?.length ?? 0, userLabel(), gaugeDefs.length]);
       if (sig === lastSig && f && cur?.chatId === c.chatId) { cur = c; return f; } lastSig = sig;   // 그대로면 화면을 다시 그리지 않는다
       if (chat?.message) M.reconcile?.(g, chat.message);
-      const id = M.flow?.runtime?.()?.wiki?.userIdentity; me = uniq([userLabel(), id?.title, ...(id?.aliases ?? [])]); prep(g); cur = c; f = g; changed(build(g)); return g;
+      const id = M.flow?.runtime?.()?.wiki?.userIdentity; me = uniq([userLabel(), id?.title, ...(id?.aliases ?? [])]); setUserNsfwNames(me); prep(g); cur = c; f = g; changed(build(g)); return g;
     },
     mark, sync, get times() { return times; },
     async undo() { await chain; const l = last; if (!l || l.chat !== cur?.chatId) throw new Error("되돌릴 것이 없어요."); await store().updateFolder(cur.chaId, cur.chatId, (g) => { if (plain(g) !== l.after) throw new Error("그 사이에 새 기록이 쌓여서 되돌릴 수 없어요."); const r = g.wiki?.revision; for (const k of Object.keys(g)) delete g[k]; Object.assign(g, l.before); if (g.wiki && Number.isFinite(r)) g.wiki = { ...g.wiki, revision: r + 1 }; }); last = null; await again(); },

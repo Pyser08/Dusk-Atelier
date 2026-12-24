@@ -25,15 +25,14 @@ API.prog = ({ total, left }) => { if (st.total === total && st.left === left) re
 const faceW = () => { const w = HW(); if (!w?.faces || !W.people.length) return; let t = 0; w.faces((id, u) => { if (WL.face.get(id) === u) return; WL.face.set(id, u); const p = wp(id); if (p) p.img = u; clearTimeout(t); t = setTimeout(() => { if (evOn() || !isW()) return; wPaint(); if (st.tab === "who") eface.src = faceURI(WP()); }, 260); }).catch((e) => console.log("[Dusk 달] 얼굴", e?.message ?? e)); };
 
 /* 저장: 화면이 값을 고친 뒤 조금 있다가 바뀐 칸만 적는다 */
-const flush = () => { clearTimeout(WL.t); if (evOn() || !W.people.length) return; try { HW()?.sync(W); } catch (e) { console.log("[Dusk 달] 저장", e?.stack ?? e); toast(esc(e?.message ?? e)); } }, soon = () => { clearTimeout(WL.t); WL.t = setTimeout(flush, 160); };
+const flush = () => { clearTimeout(WL.t); if (evOn() || !W.people.length) return; try { HW()?.sync(W); HW()?.adult?.sync(W.adp); } catch (e) { console.log("[Dusk 달] 저장", e?.stack ?? e); toast(esc(e?.message ?? e)); } }, soon = () => { clearTimeout(WL.t); WL.t = setTimeout(flush, 160); };
 app.addEventListener("click", () => { if (isW() && !evOn()) soon(); }); app.addEventListener("change", () => { if (isW() && !evOn()) soon(); });
 { const c0 = closeEd; closeEd = (del) => { const r = c0(del); if (r) { flush(); const o = WL.wait; WL.wait = null; if (o) setTimeout(() => { if (!HW()?.busy) API.wiki(o); }, 300); } return r; }; }
 const go1 = async (f, b) => { closePan(); try { await f(); } catch (e) { toast(esc(e?.message ?? e)); } }, runW = (k, id, x) => go1(() => HW().run(k, id, x));
 
 /* ── 화면 열기 ── */
-{ const v0 = V.who; V.who = () => { if (st.wt === "adult") st.wt = "basic"; openW(WP().id); return v0(); }; const w0 = wPaint; wPaint = () => { if (st.tab === "who") openW(WP().id); w0(); }; }
-{ const s0 = setWt; setWt = (t) => t === "adult" ? H.wikiOld(WP().id, "nsfw") : s0(t); }   // 성인 기록은 앱에 원래 있던 화면 그대로
-TB.adult = () => ""; adSkin = () => {};
+{ const v0 = V.who; V.who = () => { openW(WP().id); return v0(); }; const w0 = wPaint; wPaint = () => { if (st.tab === "who") openW(WP().id); w0(); }; }
+adSkin = () => {};   // 성인 탭도 머리글은 진짜 인물 그대로
 
 /* ── 탭 아래 목록: 실제로 기록되는 것만 ── */
 DL.basic = ["stat", "core2", "over", "way", "toward", "day", "grain", "own"]; DL.mind = ["said", "feel", "taste", "arc"]; DL.rel = ["temp", "deep", "talk", "miss", "ours"]; DL.goal = ["links"]; DL.mem = ["know", "act", "links", "clash", "doc"];

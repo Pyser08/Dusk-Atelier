@@ -1,6 +1,6 @@
 # 성인 칸 나이 확인 · 모델 거절 처리
 
-2026-12-12, 커밋 `9ccd704e`(브랜치 `fix/memory-block-cap`). 줄 번호는 바뀌니 함수 이름으로 찾을 것.
+2026-12-12, 커밋 `9ccd704e`(브랜치 `fix/memory-block-cap`). 같은 날 뺐다가(986780d6) **2026-12-24 사용자 결정으로 되살림**(v2.5.7). 줄 번호는 바뀌니 함수 이름으로 찾을 것.
 
 ## 규칙 (고칠 때 지킬 것)
 - 성적인 칸은 **성인으로 확인된 인물만** 만든다. `minor`(미성년)와 `unknown`(모름)은 만들지 않는다.
@@ -36,10 +36,15 @@
 | 화면 | `nsfwcard.js`·`adultcands.js`·`adultreroll.js`·`lifecards.js` | 버튼을 누를 때 `adultAllowed` |
 | AI 새로고침 | `src/data/pot/person-refresh.js` `refreshAdult` | 원래 있던 연결. 함수가 살아나 다시 작동 |
 
-시험: `tests/adult-age-gate.test.js`
+| 답변에 넣기 전 | `src/data/memoryinject.js` → `nsfwturn.js` `hideMinors` | 미성년 인물의 이미 저장된 성인 값은 답변 AI에게 안 보냄(지우지는 않음). 확인에 실패하면 모두 숨김 |
+| 달 화면 | `src/ui/screens/memory/wikifeed.js` `adult` | 읽기·저장·동작 직전마다 `adultStatuses`. 미성년은 탭이 없고, 모름은 나이 적는 칸만 |
+
+글로 적은 나이('스물일곱 살')도 읽는다(`koAges`).
+
+시험: `tests/adult-age-gate.test.js`, `tests/adult-feed.test.js`
 
 ## 아직 안 막은 곳
-- 이미 저장된 프로필(`folder.nsfw`, 위키 성적 욕망·이상성향). 그대로 남고 계속 쓰인다(사용자 결정 12-12: 건드리지 않음).
+- 이미 저장된 프로필(`folder.nsfw`, 위키 성적 욕망·이상성향). 저장된 값은 지우지 않는다. 미성년으로 확인된 인물의 값만 답변에 안 들어간다. 나이 모름 인물의 옛 값은 계속 쓰인다.
 - 매 턴 성인 기록 **요청**(`src/engine/recorder.js` `recordTurn`). 답만 저장 전에 거른다.
 - Erosync 자체 수치(`src/data/adultseed.js` `seedErosyncNow`).
 

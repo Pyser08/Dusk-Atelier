@@ -28,6 +28,7 @@ tap.js
 start.js
 api.js
 live.js
+adultlive.js
 botlive.js
 managelive.js
 worklive.js
