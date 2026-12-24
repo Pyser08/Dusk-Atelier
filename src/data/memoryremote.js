@@ -21,6 +21,15 @@ const BATCH_BYTES = 2 * 1024 * 1024;
 const parse = (raw) => { try { return typeof raw === "string" ? JSON.parse(raw) : raw ?? null; } catch { return null; } };
 const opId = () => Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
 const enc = (k) => encodeURIComponent(k);
+// 신고 #336: 새로고침 뒤 기억(수 MB)을 통째로 받느라 폰 데이터에서 오래 걸렸다 → Cellar가 gzip+base64로 담아 보내면(pack=1) 여기서 푼다.
+// 옛 Cellar는 pack을 모르고 value를 그대로 보내므로 그대로 쓴다. 못 푸는 기기에서는 부탁하지 않는다.
+const canUnpack = () => typeof DecompressionStream === "function" && typeof atob === "function" && typeof Response === "function";
+async function unpack(gz, len) {
+  const bin = atob(gz), u = new Uint8Array(bin.length); for (let i = 0; i < u.length; i++) u[i] = bin.charCodeAt(i);
+  const text = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+  if (text.length !== len) throw new Error("푼 길이가 달라요");
+  return text;
+}
 
 // id로 합치기: a 순서 유지, b에만 있는 것은 뒤에. 같은 id면 b(이 기기에서 바꾼 것)를 쓴다.
 // base(둘이 갈라지기 전 값)가 있으면 그때 있었는데 한쪽에서 없어진 id는 지운 것으로 본다(신고 #211 3-4: 지운 항목 부활).
@@ -80,7 +89,7 @@ export function createMemoryRemote(api, { cellar, log = (...a) => console.log("[
   let conn = null;           // { url, via } — health를 통과한 길
   let fails = 0, offlineUntil = 0, lastError = "";
   let queue = null;          // [{ key, value(null=삭제), baseRev(null=모름), opId, at }]
-  let warned = false, flushing = null, timer = null;
+  let warned = false, flushing = null, timer = null, packOk = true;
   let attach = { serial: (fn) => fn(), folderKeys: async () => [], dropCache: () => {} };
   const cache = new Map();   // key → { rev, value } (이번 세션에 서버에서 받은 것. value null = 서버에 없음)
 
@@ -115,11 +124,16 @@ export function createMemoryRemote(api, { cellar, log = (...a) => console.log("[
 
   async function fetchKey(key) {
     const c = cache.get(key);
-    const q = c && c.value !== null ? `?ifRev=${c.rev}` : "";
-    const { status, json } = await req(`/cellar/mem/${enc(key)}${q}`, { timeout: READ_TIMEOUT });
+    const q = [c && c.value !== null ? `ifRev=${c.rev}` : "", packOk && canUnpack() ? "pack=1" : ""].filter(Boolean).join("&");
+    const { status, json } = await req(`/cellar/mem/${enc(key)}${q ? "?" + q : ""}`, { timeout: READ_TIMEOUT });
     if (status === 404) { cache.set(key, { rev: 0, value: null }); return null; }
     if (status !== 200 || !json.ok) throw new Error(json.error ?? `응답 ${status}`);
     if (json.same && c) return c.value;
+    if (typeof json.gz === "string") {
+      try { json.value = await unpack(json.gz, json.len); }
+      catch (e) { log("눌러 담은 기억을 풀지 못해 그대로 다시 받아요", e?.message ?? e); packOk = false; return fetchKey(key); }   // 이번 세션에는 더 부탁하지 않는다
+    }
+    if (typeof json.value !== "string") throw new Error("서버가 보낸 기억이 비어 있어요");
     cache.set(key, { rev: json.rev, value: json.value });
     return json.value;
   }

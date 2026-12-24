@@ -33,7 +33,7 @@ export function autoRetryDue(record, now = Date.now()) {
 export const TURN_RETRY_MAX = 3;
 const STALE_PENDING = 15 * 60_000;   // 저장 중 끊겨 'pending'으로 남은 기록(기기 꺼짐 등)
 // refused: 거절, stopped: 사용자가 '생성 중지'를 누름 → 전송·리롤 때 저절로 다시 하지 않는다(‘다시 시도’·‘지난 대화 분석’으로만)
-const NO_RETRY = new Set(["source-changed", "source-replaced", "refused", "stopped"]);
+const GONE = new Set(["source-changed", "source-replaced"]), NO_RETRY = new Set([...GONE, "refused", "stopped"]);
 export const msgIdOf = (m, i) => String(m?.chatId || m?.id || `index:${i}`);
 // 다시 같은 결과가 나올 실패(검열·거절)는 다음 턴에 되풀이하지 않는다
 export const refusedText = (t) => /거절|막았어요|검열|refus|content.?filter|SAFETY|PROHIBITED|blocked/i.test(String(t ?? ""));
@@ -49,7 +49,7 @@ export function catchUpRecords(scope, { characterIndex = null, chatIndex = null,
     if (!manual && (tries.get(r.identity) ?? 0) >= TURN_RETRY_MAX) continue;
     const at = Date.parse(r.at ?? "") || 0;
     if (!(r.status === "failed" || (r.status === "pending" && now - at >= STALE_PENDING))) continue;
-    if (NO_RETRY.has(r.errorCode) || r.refused) continue;
+    if ((manual ? GONE : NO_RETRY).has(r.errorCode) || r.refused) continue;   // 직접 누른 다시 정리는 거절·중지된 것도 다시 한다
     if (!manual && (r.turnTry ?? 0) >= TURN_RETRY_MAX) continue;
     if (characterIndex != null && r.characterIndex != null && r.characterIndex !== characterIndex) continue;
     if (chatIndex != null && r.chatIndex != null && r.chatIndex !== chatIndex) continue;

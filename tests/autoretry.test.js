@@ -53,3 +53,10 @@ test("#157: 같은 응답의 실패 기록이 여러 개면 횟수가 가장 많
   assert.equal(failedAutoRecord(scope, "s1").turnTry, TURN_RETRY_MAX);
   assert.equal(catchUpRecords(scope, { messages: [{}, { chatId: "m1" }] }).length, 0, "3번 채우면 더 다시 하지 않음");
 });
+
+test("직접 누른 '다시 정리'는 거절·중지된 기록도 다시 하고, 바뀌거나 사라진 답변은 세지 않는다(12-24)", () => {
+  const messages = [{ chatId: "a0" }, { chatId: "a1" }, { chatId: "a2" }, { chatId: "a3" }], r = (i, errorCode, messageId = "a" + i) => [`r${i}`, { identity: `r${i}`, status: "failed", at: "2026-12-24T10:00:00.000Z", messageIndex: i, messageId, errorCode }];
+  const scope = { automation: { records: Object.fromEntries([r(0, "refused"), r(1, "stopped"), r(2, "source-changed"), r(3, "timeout", "old")]) } };
+  assert.deepEqual(catchUpRecords(scope, { messages, manual: true }).map((x) => x.identity), ["r0", "r1"]);
+  assert.deepEqual(catchUpRecords(scope, { messages }), [], "저절로는 다시 하지 않는다");
+});

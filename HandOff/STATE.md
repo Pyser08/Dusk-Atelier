@@ -1,3 +1,13 @@
+## [v2.6.4] 포켓리스 댓글 3건·신고 #336·#337·다시 정리 버튼 (12-24, 브랜치 fix/report-329-331) · 장기기억 1.7.4 · Cellar 0.1.4
+- **창 여는 줄이 안 눌림**: `wiki.js` `wikiClick`(먼저 가로챔)과 `set.js` `setClick`이 같은 `data-open`을 다른 뜻으로 썼다 → 위키 쪽을 `data-opn`으로. `tests/moon-clicks.test.js`가 겹침을 잡는다.
+- **끌면 맨 위로**: `code.js` `oy`가 창 안 스크롤 칸(`.bd`, position 없음)을 건너뛰어 창 밖까지 더했다. `src.js`의 `removeEventListener`는 감싼 함수를 못 떼던 것도 같이.
+- **#336 폰 끊김**: 하늘(`.cel`)이 종이 뒤까지 화면 전체를 그렸다 → `celFit`(폰·태블릿은 머리 높이+150, 관계도·투명 종이·넓은 화면은 전체), 종이가 덮으면 opacity 0. 폰은 뒤 흐림을 뺌(유리 값을 바꾼 사람은 `data-lk-glass`로 그대로). `slowWatch`가 메뉴 이동 때 1초 45장 아래를 두 번 이어 보면 `data-slow` → `easy()`면 `sky()`가 바로 놓는다.
+- **#336 기억 받기**: `?pack=1`이면 Cellar 0.1.4가 `{ gz, len }`(gzip+base64)로 보내고 `memoryremote.js`가 푼다. HTTP gzip은 쓰지 않는다: 리스 서버 `/proxy2`가 풀어 버리고, 리스 본가는 옛 content-length를 넘겨 잘릴 수 있다. **`wiki.history`는 떼지 않는다**(리롤 되돌리기·주기 맞춤·인물 기록이 쓴다, #337).
+- **다시 정리**: `parts/redolive.js` + `wikifeed.js` `redo`(plan·run·state·stop). 위키 실패(`care.due`)를 먼저, 그다음 지난 대화 분석. 직접 누른 것은 거절·중지된 기록도 다시(`autoretry.js` `GONE`).
+- 시험: `run-moonopen.mjs`, `run-smooth.mjs`, `run-redo.mjs`(가짜 AI 응답).
+- 못 해 본 것: 실제 폰·실제 리스·실제 AI, 파이어폭스 실측.
+- [ ] 허브에서 #332~#337을 done으로 바꾸기(토큰으로는 안 됨)
+
 ## [v2.6.3] 신고 #333·#334·#335 (12-24, 브랜치 fix/report-329-331) · 장기기억 1.7.3 · 기억카드 0.2.1 · 스텔스 0.4.1
 - **#335 새 화면 일기**: 본체가 `ctx.memory`를 열거되지 않는 getter로 붙이는데 `wikifeed.js`가 `{ ...ctx }`로 복사해 memory가 빠졌다 → `Object.create(ctx)`. `main.js` getter도 열거되게. **ctx는 펼쳐서 복사하지 않는다.** 시험 `tests/e2e/run-report-335.mjs`(고치기 전 코드에서 신고 문구 그대로 재현).
 - **#334 스텔스**: 리스 2026.12.240부터 `.risu-chat-menu`가 입력줄 상자 안에 있다 → 버튼 규칙에서 빼고 입력줄 위에 띄움. 옆 목록 바탕은 `.sidebar-layout-slot .setting-area`도. 옛 리스 구조도 같이 확인.

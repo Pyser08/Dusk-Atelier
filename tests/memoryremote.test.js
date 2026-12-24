@@ -89,7 +89,7 @@ test("rev가 같으면 값을 다시 받지 않는다(ifRev)", async () => {
   const s = setup(); await addRecord(s.store, "b", "c", "r1"); await s.remote.init(); await s.remote.detect();
   s.store.dropCache(); s.server.log.length = 0;
   await s.store.getFolder("b", "c");
-  assert.match(s.server.log[0][1], /ifRev=1$/);
+  assert.match(s.server.log[0][1], /[?&]ifRev=1(&|$)/);
 });
 
 test("끊기면 변경을 대기열에 모으고, 읽기는 대기열 값을 쓰고, 다시 연결되면 올린 뒤 비운다", async () => {
@@ -213,4 +213,18 @@ test("신고 #311: 같은 키 쓰기가 동시에 여러 번 와도 한 줄로 �
   const gets = s.server.log.filter(([m, p]) => m === "GET" && p.startsWith("/cellar/mem/"));
   assert.ok(gets.length <= 1, "처음 한 번(서버 값을 모를 때)만 받고, 충돌로 다시 받지 않는다");
   assert.ok(s.server.log.filter(([m, p]) => m === "POST" && p === "/cellar/mem/batch").length <= 2, "중간 값은 건너뛴다");
+});
+
+// 신고 #336: 새 Cellar는 pack=1이면 기억을 눌러 담아 보낸다. 옛 Cellar(value 그대로)도, 풀지 못한 경우도 값은 같아야 한다
+test("눌러 담은 기억을 풀어 쓰고, 깨졌으면 그대로 다시 받는다(신고 #336)", async () => {
+  const { gzipSync } = await import("node:zlib"), text = JSON.stringify({ a: "기억 😀 ".repeat(5000) }), key = REMOTE_PREFIX + "x";
+  for (const mode of ["새", "옛", "깨짐"]) {
+    const log = [], ps = storage(); await ps.setItem(FLAG_KEY, JSON.stringify({ on: true, url: "http://127.0.0.1:6011", via: "native" }));
+    const nativeFetch = async (u) => { const q = new URL(u); log.push(q.search); const pack = q.searchParams.get("pack") === "1" && mode !== "옛"; const gz = gzipSync(Buffer.from(text)).toString("base64");
+      const body = { ok: true, key, rev: 3, ...(pack ? { gz: mode === "깨짐" ? gz.slice(0, 200) : gz, len: text.length } : { value: text }) }; return { status: 200, json: async () => body, text: async () => JSON.stringify(body) }; };
+    const r = createMemoryRemote({ pluginStorage: ps, nativeFetch }, { cellar: null, log: () => {} }); await r.init();
+    assert.equal(await r.storage.getItem(key), text, mode);
+    assert.deepEqual(log, mode === "깨짐" ? ["?pack=1", ""] : ["?pack=1"], mode);
+    await r.storage.getItem(key); assert.equal(log.at(-1), mode === "깨짐" ? "?ifRev=3" : "?ifRev=3&pack=1", mode);
+  }
 });
