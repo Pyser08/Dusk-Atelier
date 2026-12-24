@@ -13,14 +13,14 @@ export function createManageFeed(ctx, { toast, changed }) {
   const at = (cur, id) => cur?.id === id;
   async function load(cur) {
     const my = ++run, S = ctx.state; let db = {};
-    try { db = await dbRead(ctx.api, ["characters", "plugins", "characterOrder"], { characters: ["chaId", "name", "image", "chats", "creator", "characterVersion", "trashTime", "modules"], plugins: ["name", "displayName", "version", "enabled", "updateURL"] }); } catch (e) { console.log("[Dusk 달] 관리", e?.message ?? e); }
+    try { db = await dbRead(ctx.api, ["characters", "plugins", "characterOrder"], { characters: ["chaId", "name", "image", "chats", "creator", "characterVersion", "trashTime", "modules"], plugins: ["name", "displayName", "versionOfPlugin", "enabled", "updateURL"] }); } catch (e) { console.log("[Dusk 달] 관리", e?.message ?? e); }
     if (my !== run) return;
     // 폴더: 이름으로 묶어 보여 준다(같은 이름이면 번호를 붙인다)
     const fold = new Map(), bfold = []; for (const o of db.characterOrder ?? []) if (o && typeof o === "object") { let n = o.name || "이름 없는 폴더", k = 2; while (bfold.some((f) => f.n === n)) n = `${o.name || "이름 없는 폴더"} ${k++}`; bfold.push({ id: o.id, n, col: FOLDER_COLOR_CSS[o.color] ?? "" }); for (const id of o.data ?? []) fold.set(id, n); }
     links = new Map(); for (const c of db.characters ?? []) if (c?.chaId && !c.trashTime) for (const m of c.modules ?? []) links.set(m, [...(links.get(m) ?? []), c.chaId]);
     const rank = new Map(); for (const o of db.characterOrder ?? []) for (const id of typeof o === "string" ? [o] : o?.data ?? []) rank.set(id, rank.size);
     const bots = (db.characters ?? []).filter((c) => c && !c.trashTime && c.chaId).map((c) => ({ id: c.chaId, n: c.name || "이름 없는 봇", col: hue(c.chaId), chat: c.chats?.length ? `채팅 ${c.chats.length}개` : c.creator || "", now: at(cur, c.chaId), ver: c.characterVersion || "", at: Math.max(0, ...(c.chats ?? []).map((x) => Number(x?.lastDate) || Number(x?.message?.at?.(-1)?.time) || 0)), fo: fold.get(c.chaId) ?? "", img: faces.get(c.chaId) ?? null, path: c.image })).sort((a, b) => (rank.get(a.id) ?? 1e6) - (rank.get(b.id) ?? 1e6));
-    const plugs = (db.plugins ?? []).map((p) => ({ n: p.displayName || p.name || "", v: p.version ?? "", on: p.enabled !== false }));
+    const plugs = (db.plugins ?? []).map((p) => ({ n: p.displayName || p.name || "", v: p.versionOfPlugin ?? "", on: p.enabled !== false }));
     faces = new Map([...faces].filter(([id]) => bots.some((b) => b.id === id && b.path === paths.get(id)))); for (const b of bots) { paths.set(b.id, b.path); b.img = faces.get(b.id) ?? null; }
     changed({ bots, bfold, plugs });
     try { if (!S.modData || S.modDirty) { S.modData = await ctx.svc.load(); S.modDirty = false; S.modIndex = null; } } catch (e) { console.log("[Dusk 달] 모듈", e?.message ?? e); }

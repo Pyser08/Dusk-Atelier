@@ -1,13 +1,15 @@
 /* ── 앱에 붙기 ── 앱(app.js)이 부르는 것은 API 하나뿐이다 */
 
 /* 아직 옛 화면인 곳: 하늘과 머리는 여기서, 종이 안은 앱이 그린다. 안쪽을 굴리면 머리가 접힌다 */
-addScr0("old", { h: [204, 204, 224], m: mR([190, 130, 48], [44, 102, 25]), t: () => oldO.title, v: () => heroT(esc(oldO.title), esc(oldO.sub ?? ""), oldO.back ?? ["home", "홈"], { mw: [96, 240], long: oldO.title.length > 9, b: (oldO.acts ?? []).map((a, i) => `<button class="wbtn wad" data-fx="oldact:${i}">${a.icon ? ic(a.icon) : ""}${esc(a.label ?? a.title ?? "")}</button>`).join("") }) });
+/* 머리의 버튼: 여럿이면 한 줄로 나란히(겹치지 않게), 폰에서는 그림만 남기고 이름은 읽어 주기로 (신고 #334) */
+const oldActs = (A) => { const many = A.length > 1, L = A.map((a, i) => { const t = a.label || a.title || "", bare = a.html && (!a.label || many && size() === "s"); return `<button class="wbtn wad" data-fx="oldact:${i}" title="${esc(a.title || t)}" aria-label="${esc(t)}">${a.html ?? ""}${bare ? "" : esc(t)}</button>`; }).join(""); return many ? `<div class="oacts">${L}</div>` : L; };
+addScr0("old", { h: [204, 204, 224], m: mR([190, 130, 48], [44, 102, 25]), t: () => oldO.title, v: () => heroT(esc(oldO.title), esc(oldO.sub ?? ""), oldO.back ?? ["home", "홈"], { mw: oldO.acts?.length > 1 ? [204, 440] : [96, 240], long: oldO.title.length > 9, b: oldActs(oldO.acts ?? []) }) });
 Object.defineProperty(PARENT, "old", { get: () => oldO.nav ?? "home", enumerable: true }); Object.defineProperty(KOF, "old", { get: () => oldO.kid ?? "", enumerable: true });
 FX.oldact = (i, b) => oldO.acts?.[+i]?.run?.(b);
 { const e = scr("old"), box = $(".olds>.in", e); let was = 0; box.addEventListener("scroll", (v) => { const s = v.target, y = s.scrollTop; if (s.clientHeight < e.clientHeight * .3) return; const fold = y > 36 && y >= was || e.scrollTop > 8 && y > 4; was = y; const to = fold ? heroH() - parseInt(getComputedStyle(app).getPropertyValue("--top") || 56) : 0; if (fold !== (e._f ?? false)) { e._f = fold; e.scrollTo({ top: to, behavior: calm.matches ? "auto" : "smooth" }); } }, { capture: true, passive: true }); }
 /* 홈의 큰 달 앞에 서는 얼굴: 지금 봇의 그림. 그림이 없으면 달만 둔다 */
 const faceSet = () => { if (LIVE.face) { eface.src = LIVE.face; eface.hidden = false; } else { eface.removeAttribute("src"); eface.hidden = true; } };
-$$("[data-img]").forEach((e) => { e.src = IMG[e.dataset.img]; });
+$$("[data-img]").forEach((e) => { e.src = IMG[e.dataset.img]; }); faceSet();   // 열린 채팅이 없으면 얼굴 소식이 오지 않는다: 처음부터 숨겨 둔다 (신고 #334)
 /* 견본 이름은 지우고 앱이 읽어 온 것으로 채운다 */
 BOTS.length = 0; st.mods.length = 0; PLUG.length = 0; st.recs = []; st.left = st.total = st.saved = 0;
 const swapL = (A, L) => { A.splice(0, A.length, ...L); };

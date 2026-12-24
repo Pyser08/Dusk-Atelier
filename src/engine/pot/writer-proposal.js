@@ -186,7 +186,7 @@ export function parseAndValidateWriterProposal(rawText, contract) {
     validationUnit=unit('document',document);
     if (document.operation === 'create') {
       const profileOnly=Boolean(contract.relationshipOnlyMode&&document.type==='character'&&value.people_ops.some(operation=>record(operation)&&operation.operation==='init'&&operation.document_ref===document.document_ref));proposalAssert(aliasesRemove.length === 0 && tagsRemove.length === 0 && (entries.length > 0||profileOnly) && entries.every(entry => entry.operation === 'upsert' && entry.entry_ref === null), '새 문서는 제거 동작 없이 새 entry 또는 허용된 인물 프로필을 포함해야 합니다.');
-      if (document.type === 'character'&&!contract.relationshipOnlyMode) proposalAssert(entries.some(entry => entry.slot_id === 'core.current_state'), '새 Character에는 core.current_state가 필요합니다.');
+      if (document.type === 'character'&&!contract.relationshipOnlyMode) proposalAssert(entries.some(entry => entry.slot_id === 'core.current_state' || entry.slot_id === 'core.identity'), '새 Character에는 core.current_state 또는 core.identity가 필요합니다.');   // 신고 #333: Dusk 기록기는 상태를 core.identity 끝의 '현재 상태:'에 적는다 — current_state만 받으면 서사관계 전용 모드를 끈 사람은 새 인물이 하나도 저장되지 않았다
       if (document.type === 'event') proposalAssert(entries.some(entry => entry.slot_id === 'core.event_summary'), '새 Event에는 core.event_summary가 필요합니다.');
     }
     normalizedDocuments.push({ ...document, aliases_add: aliasesAdd, aliases_remove: aliasesRemove, tags_add: tagsAdd, tags_remove: tagsRemove, entries });

@@ -13,6 +13,8 @@ const DB_KEYS = ["modules", "enabledModules", "personas", "plugins", "temperatur
 const textOf = (c) => (typeof c === "string" ? c : Array.isArray(c) ? c.map((p) => (typeof p === "string" ? p : p?.text ?? "")).join("") : "");
 const hostOf = (u) => String(u ?? "").match(/^https?:\/\/([^/:?]+)/)?.[1] ?? (String(u ?? "").startsWith("plugin://") ? String(u).slice(0, 40) : "?");
 
+// 신고 #333: Cellar(선택 저장 서버)가 있는지 찾는 신호는 안 쓰는 사람에겐 늘 실패(127.0.0.1 · 500)라, 루네가 보조 모델이 끊긴 줄 알았다 → 뺀다
+export const dropCellarProbe = (logs) => (Array.isArray(logs) ? logs.filter((l) => !/\/cellar\/health(?:[?#]|$)/.test(String(l?.url ?? ""))) : logs);
 // 요청 본문 → 칸 목록(OpenAI messages · Gemini contents · Anthropic system+messages)
 export function requestCells(body) {
   let b = null; try { b = typeof body === "string" ? JSON.parse(body) : body; } catch { return []; }
@@ -50,10 +52,10 @@ export function createRuneDoctor(api, { env = () => ({}), log = () => {}, run = 
     raw.gen = (raw.chat?.message ?? []).map((m, i) => (m?.generationInfo ? { at: i, ...m.generationInfo } : null)).filter(Boolean).slice(-6).map(({ at, model, inputTokens, outputTokens, maxContext }) => ({ at, model, inputTokens, outputTokens, maxContext }));
     try {
       // 12-18 캐시 유지 핑은 직전 본 요청과 같은 본문이라 '메인(기억 있음)'으로 잘못 세인다 → 빼고 본다
-      const logs = dropPingLogs(await api.getFetchLogs?.());
+      const logs = dropCellarProbe(dropPingLogs(await api.getFetchLogs?.()));
       if (Array.isArray(logs)) {
         raw.fetch = logs.slice(0, 10).map((l) => { const body = typeof l?.body === "string" ? l.body : JSON.stringify(l?.body ?? l?.requestBody ?? ""), u = usageIn(String(l?.response ?? "")), st = Number(l?.status) || null;
-          return { kind: body.includes("[Dusk Memory") ? "메인(기억 있음)" : body.includes("Return one JSON object only") ? "Dusk 보조" : "기타", host: hostOf(l?.url), model: logModel(l), status: st, bytes: body.length, usage: u.input != null ? u : null, err: st >= 400 ? String(l?.response ?? "").slice(0, 300) : "" }; });
+          return { kind: /\/cellar\//.test(String(l?.url ?? "")) ? "Cellar 저장(모델 아님)" : body.includes("[Dusk Memory") ? "메인(기억 있음)" : body.includes("Return one JSON object only") ? "Dusk 보조" : "기타", host: hostOf(l?.url), model: logModel(l), status: st, bytes: body.length, usage: u.input != null ? u : null, err: st >= 400 ? String(l?.response ?? "").slice(0, 300) : "" }; });
         const main = logs.find((l) => String(l?.body ?? "").includes("[Dusk Memory")) ?? logs.find((l) => /"(messages|contents)"\s*:/.test(String(l?.body ?? "")));
         if (main) { const cells = requestCells(main.body), keep = cells.length > 50 ? [...cells.slice(0, 25), { role: "…", text: `(가운데 ${cells.length - 45}칸 생략)` }, ...cells.slice(-20)] : cells;
           const chatTexts = new Set((raw.chat?.message ?? []).slice(-80).map((m) => String(m?.data ?? "").replace(/\s+/g, "").slice(0, 40)).filter((t) => t.length >= 10));

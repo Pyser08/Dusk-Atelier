@@ -27,7 +27,7 @@
 .cld .scr:not([data-s=rmap]) .crumb{color:var(--blue);font-size:15px;font-weight:600;margin:-8px 0 -8px -6px}
 .cld .hero .wbtn{height:52px;border-radius:var(--r1);background:var(--fill);color:var(--onf);box-shadow:none;font-size:17px;letter-spacing:-.015em}.cld .hero .wbtn[disabled]{background:var(--low);color:var(--sub);box-shadow:none}
 .cld #mbtn .wbtn{width:100%}.cld#app[data-w=l] #mbtn .wbtn{width:auto;padding:0 28px}
-.cld .hero .in>.wbtn{bottom:2px!important}
+.cld .hero .in>:is(.wbtn,.oacts){bottom:2px!important}
 .cld .sheet{border-radius:0!important;box-shadow:0 500px 0 var(--paper)!important;padding-top:26px;margin-right:0!important}.cld#app[data-w=l] .sheet{padding-top:34px}
 .cld .hero :focus-visible{outline-color:var(--blue)}
 /* 위 막대 */
@@ -95,11 +95,11 @@
 .cld[data-lk-clear] .hero::before{opacity:var(--wo)}.cld[data-lk-clear] .sheet{box-shadow:none!important}
 .cld#app[data-sd=d][data-w=l] :is(.nav,.logo){--ink:#fff;--sub:rgba(255,255,255,.76);--line:rgba(255,255,255,.16);--paper:rgba(255,255,255,.15);--low:rgba(255,255,255,.12);--low2:rgba(255,255,255,.2)}
 /* 큰 버튼이 있는 머리에서는 설명이 버튼 앞에서 줄을 바꾼다 */
-.cld .hero .in:has(>.wbtn) .txt p{padding-right:136px;white-space:normal}
+.cld .hero .in:has(>.wbtn) .txt p{padding-right:136px;white-space:normal}.cld .hero .in:has(>.oacts) .txt p{padding-right:min(440px,calc(100% - 120px));white-space:normal}
 .cld#app .top.solid :is(.tg,.tb.up){background:var(--low);box-shadow:none}.cld#app .top.solid .tb{color:var(--ink)}
 .dzp{margin-bottom:26px}
 /* 태블릿: 설정 카드의 그림이 글을 가리지 않게 아래로 */
-.cld#app[data-w=m] .feat .fc{min-height:216px}.cld#app[data-w=m] .feat .fc .cm{width:64px;height:64px;right:16px;top:auto;bottom:62px}.cld#app[data-w=m] .feat .pages{width:44px;height:56px;right:22px;top:auto;bottom:64px}.cld#app[data-w=m] .feat .pages i:nth-child(3){padding:5px;font-size:11px;background-image:none}.cld#app[data-w=m] .feat .dcs{right:16px;top:auto;bottom:62px}
+#app[data-w=m] .feat .fc{min-height:216px}#app[data-w=m] .feat .fc .cm{width:64px;height:64px;right:16px;top:auto;bottom:62px}#app[data-w=m] .feat .pages{width:44px;height:56px;right:22px;top:auto;bottom:64px}#app[data-w=m] .feat .pages i:nth-child(3){padding:5px;font-size:11px;background-image:none}#app[data-w=m] .feat .dcs{right:16px;top:auto;bottom:62px}
 /* 디자인 고르기(두 디자인에서 같은 모양) */
 .dzp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .dzp button{text-align:left;border-radius:20px;padding:6px 6px 12px;background:var(--low);transition:transform .4s var(--pop),box-shadow .2s}.dzp button:active{transform:scale(.96);transition-duration:.08s}
@@ -108,3 +108,5 @@
 .dzp b{display:flex;align-items:center;gap:8px;margin:11px 8px 0;font-size:var(--t3);font-weight:600}.dzp b .i{width:18px;height:18px;color:var(--blue);margin-left:auto;transform:scale(0);transition:transform .4s var(--pop)}.dzp [aria-checked=true] b .i{transform:none}
 .pan .dzp{margin-bottom:0}
 .dzp.hi{animation:hi 2s var(--out);border-radius:20px}
+/* 비어 있는 목록은 상자 테두리만 가는 줄로 남는다 (신고 #334) */
+.cld .sheet :is(ul.rows,.rec,ul.wl,ul.tls,ul.ads,ul.sets):empty{display:none}

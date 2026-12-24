@@ -88,7 +88,7 @@ export function createLinkFeed(ctx, { changed }) {
   async function load() {
     const L = pl(); if (!L) return changed({ lks: [], lkc: { none: true } });
     const on = L.on(), dup = on && await L.originalInstalled().catch(() => false), r = on ? await L.list() : { items: [] };
-    changed({ lks: r.items.map((x) => ({ id: x.id, n: x.name, k: BACK[x.kind], to: x.target?.id ?? "", tn: x.target?.name ?? "", f: x.pending.join(", "), nw: x.update ? 1 : 0, w: when(x.checkedAt), err: x.error ?? "" })), lkc: { on, ready: true, run: L.isRunning(), err: dup ? "원래 ‘ProtLink+’ 플러그인이 켜져 있어요. 그쪽을 끄면 여기서 쓸 수 있어요." : on && !L.isRunning() ? L.lastError() : "", chk: L.settings().check } });
+    changed({ lks: r.items.map((x) => ({ id: x.id, n: x.name, k: BACK[x.kind], to: x.target?.id ?? "", tn: x.target?.name ?? "", f: x.pending.join(", "), nw: x.update ? 1 : 0, w: when(x.checkedAt), err: x.error ?? "" })), lkc: { none: false, on, ready: true, run: L.isRunning(), err: dup ? "원래 ‘ProtLink+’ 플러그인이 켜져 있어요. 그쪽을 끄면 여기서 쓸 수 있어요." : on && !L.isRunning() ? L.lastError() : "", chk: L.settings().check } });
   }
   const say = (r) => (r.kind === "plugin" ? (r.pluginUpdated ? "새 파일로 바꿨어요. 리스를 새로고침하면 적용돼요" : `${r.names.join(", ")} 파일로 저장했어요. 리스에서 플러그인으로 넣어 주세요`) : "받았어요. 열린 창에서 이어서 해 주세요");
   return {

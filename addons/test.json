@@ -112,8 +112,8 @@
       "id": "memory",
       "name": "장기기억·관계도",
       "category": "memory",
-      "version": "1.7.2",
-      "minCore": "2.6.1",
+      "version": "1.7.3",
+      "minCore": "2.6.3",
       "hooks": true,
       "desc": "응답마다 인물별 기억을 쌓아 다음 응답에 넣고, 리수폿 인물 위키·인물 관계도·회귀·호감도 HUD를 써요.",
       "notes": [
@@ -139,8 +139,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/memory.js",
-      "sha256": "c44baa397603d3fb65192e35a8278bb983702f52a4966776efe9cb67d3399435",
-      "size": 2929207
+      "sha256": "a43311f6ff92ab19b6fc27d994cc588e01b9ecb3c58363aa93e86ae576c574a5",
+      "size": 2928249
     },
     {
       "id": "cache",
@@ -183,8 +183,8 @@
       "id": "cards",
       "name": "기억카드",
       "category": "memory",
-      "version": "0.2.0",
-      "minCore": "2.5.7",
+      "version": "0.2.1",
+      "minCore": "2.6.3",
       "hooks": false,
       "requires": [
         "memory"
@@ -213,7 +213,7 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/cards.js",
-      "sha256": "d7162c6af48619f0fabbdea46b063380e1bd939bbd6e2baeb9ae77f2aa884563",
+      "sha256": "5fc7921e09d5fac700086870f2eea4aa27c8553c82cd8d9f43fefb2a1ccbfbf9",
       "size": 673903
     },
     {
@@ -307,7 +307,7 @@
       "id": "stealth",
       "name": "더스크 스텔스",
       "category": "look",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "minCore": "2.5.0",
       "hooks": false,
       "desc": "리스 채팅을 클로드·GPT·코덱스·제미나이·딥시크 같은 다른 AI 채팅 앱처럼 보이게 꾸며요. 끄면 원래 모양으로 되돌려요.",
@@ -329,7 +329,7 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/stealth.js",
-      "sha256": "38f3936c0fae0876916512eef3dafd66060a237f483153e5e0301080fa3bf7c7",
+      "sha256": "d9ca935af5cc7d05f68f67923b6288b28ff38d2b2812f6e16ff1b1286284cb3e",
       "size": 16046
     },
     {

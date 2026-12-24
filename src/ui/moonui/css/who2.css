@@ -24,5 +24,5 @@
 .xs .wtabs button{white-space:normal;word-break:keep-all;line-height:1.25;font-size:15px!important;padding:0 2px}.xs .top.solid #look{display:none}
 @container pg (max-width:840px){#app[data-w=l] .side2{grid-template-columns:minmax(0,1fr);gap:0}#app[data-w=l] .side2 aside{position:static;order:-1;margin:0 0 44px}}
 .npill{transition:opacity .2s}#app.inset .npill{opacity:0}.top [data-go=set][aria-current]{background:var(--pearl);color:#2a2413;border-radius:50%}.xs .wtabs button{text-wrap:balance}
-.xs .hero:has(.wad) .txt p{font-size:14px;white-space:nowrap}.xs .ctitle{font-size:16px}.mgd .mb>:not(.mo):not(i){padding-inline:3px}
+.xs .hero:has(.wad) .txt p{font-size:14px}.xs .ctitle{font-size:16px}.mgd .mb>:not(.mo):not(i){padding-inline:3px}
 #app[data-w=s][data-tab=world] .wtabs button{font-size:15px}
