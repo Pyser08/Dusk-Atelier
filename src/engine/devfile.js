@@ -228,7 +228,8 @@ export async function buildCharx(ch0, readAsset, { onProgress } = {}) {
     prebuiltAssetExclude: ch.prebuiltAssetExclude ?? [],
     prebuiltAssetStyle: ch.prebuiltAssetStyle ?? "",
     toggles: ch.customModuleToggle ?? "",
-    sdData: ch.sdData
+    sdData: ch.sdData,
+    onboarding: ch.onboarding
   });
   const card = {
     spec: "chara_card_v3",

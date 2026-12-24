@@ -188,7 +188,8 @@ export var CHAR_LABELS = {
   lowLevelAccess: "저수준 접근",
   replaceGlobalNote: "글로벌 노트 교체",
   defaultVariables: "기본 변수",
-  customModuleToggle: "모듈 토글"
+  customModuleToggle: "모듈 토글",
+  onboarding: "온보딩"
 };
 export function characterFieldChanges(existing, incomingChar) {
   const all = { ...incomingChar.fields, ...incomingChar.risuFields };

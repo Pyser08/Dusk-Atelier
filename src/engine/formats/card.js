@@ -190,6 +190,34 @@ export async function readCharx(blob, onProgress, shouldStop) {
   };
 }
 var nullish = (v) => v === null || v === void 0;
+// 리스 온보딩(채팅을 시작할 때 뜨는 질문·HTML 화면, 2026-10부터). 리스의 normalizeOnboarding과 같은 모양으로 다듬되,
+// 리스가 나중에 더한 칸(fullCustomHTML·floatingButtonHTML처럼)은 지우지 않고 그대로 둔다. id가 없으면 순서로 정한다(가져올 때마다 '바뀜'으로 보이지 않게).
+export function normOnboarding(raw) {
+  const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v), str = (v) => typeof v === "string" ? v : "", list = (v) => Array.isArray(v) ? v.filter(isObj) : [];
+  if (!isObj(raw)) return void 0;
+  return {
+    ...raw,
+    enabled: raw.enabled === true,
+    mode: raw.mode === "html" ? "html" : "form",
+    title: str(raw.title),
+    description: str(raw.description),
+    html: str(raw.html),
+    fullCustomHTML: raw.fullCustomHTML === true,
+    floatingButton: raw.floatingButton === true,
+    floatingButtonHTML: str(raw.floatingButtonHTML),
+    questions: list(raw.questions).map((q, i) => ({
+      ...q,
+      id: str(q.id) || `q${i + 1}`,
+      title: str(q.title),
+      description: str(q.description),
+      type: q.type === "multiple" || q.type === "text" ? q.type : "single",
+      varName: str(q.varName),
+      required: q.required === true,
+      placeholder: str(q.placeholder),
+      options: list(q.options).map((o) => ({ ...o, label: str(o.label), value: str(o.value) }))
+    }))
+  };
+}
 export function cardToCharacter(card2, md, assetRef, mainRef) {
   const data = card2.data ?? {};
   const risuext = data.extensions?.risuai ? JSON.parse(JSON.stringify(data.extensions.risuai)) : void 0;
@@ -274,6 +302,7 @@ export function cardToCharacter(card2, md, assetRef, mainRef) {
     loreSettings,
     loreExt
   };
+  const onboarding = normOnboarding(risuext?.onboarding);   // 없으면 칸을 만들지 않는다: 업데이트할 때 이미 있는 온보딩을 지우지 않게
   const risuFields = risuext ? {
     bias: risuext.bias ?? [],
     viewScreen: risuext.viewScreen ?? "none",
@@ -296,7 +325,8 @@ export function cardToCharacter(card2, md, assetRef, mainRef) {
     prebuiltAssetExclude: risuext.prebuiltAssetExclude ?? [],
     prebuiltAssetStyle: risuext.prebuiltAssetStyle ?? "",
     customModuleToggle: risuext.toggles ?? "",
-    ...risuext.sdData ? { sdData: risuext.sdData } : {}
+    ...risuext.sdData ? { sdData: risuext.sdData } : {},
+    ...onboarding ? { onboarding } : {}
   } : {};
   return { fields, risuFields, refs, hasRisuExt: !!risuext, largePortraitDefault: !risuext };
 }

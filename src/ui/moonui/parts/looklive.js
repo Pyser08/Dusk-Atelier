@@ -19,7 +19,7 @@ const lkPut = (t) => { const V = (k, v) => v == null || v === "" ? app.style.rem
 /* 메뉴 자리: 넓은 화면에서 왼쪽과 아래를 고른다 */
 const lkMn = (first) => { const w = app.clientWidth, a = W.q.lkmn; if (w < 640) return; const s = a === "bottom" ? "m" : a === "left" ? "l" : w < 1000 ? "m" : "l"; if (app.dataset.w === s) return; app.dataset.w = s; $$(".scr").forEach((e) => { e.style.setProperty("--hh", HERO[s][e.dataset.s] + "px"); }); if (!first) paint(st.tab); sky(false); navMoon(false); };
 let lkT1 = 0; const lkSv = () => { lkPut(); lkPv(); clearTimeout(lkT1); lkT1 = setTimeout(() => H.deco.set({ ...(NW.on ? { ds: "cloud" } : {}), now: lkS2(), my: (W.lkMy ?? []).map(([n, v]) => ({ n, v })) }).catch((e) => say1(e, "저장하지 못했어요")), 300); };
-FX.ds = (k, b) => { const on = k === "cloud"; if (on === NW.on) return; NW.set(on); lkSv(); popIn($(`.dzp [data-fx="ds:${k}"] .dzi`)); };
+FX.ds = (k, b) => { const on = k === "cloud"; if (on === NW.on) return; NW.set(on); lkSv(); $$(".dzp [data-fx^='ds:']").forEach((x) => x.setAttribute("aria-checked", x.dataset.fx === "ds:" + k)); popIn($(".dzi", b?.isConnected ? b : $(`.dzp [data-fx="ds:${k}"]`))); };
 for (const k of LKK) QH[k] = () => { if (k === "lkmn") fit(); lkSv(); };
 QH.lkth = (t) => { const [a, b] = [hue(t), hue(t, 1)], sat = (h) => { const [r, g, c] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return Math.max(r, g, c) - Math.min(r, g, c); }; look(sat(a) >= sat(b) ? a : b, isDark()); lkSv(); }; QH.lkm = (v) => { H.deco.mode(v); look(pick, H.look()[1]); lkPv(); }; QH.lkzm = (v) => { W.q.lkzm = H.deco.zoom(v); if (W.q.lkzm !== v) RE.lookx(); };
 EDH.push([/^w\.q\.lk\w+$/, () => {}]);

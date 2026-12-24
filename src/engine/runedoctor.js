@@ -127,6 +127,7 @@ export function doctorMessages(snapshot, { question = "", focus = "general", con
     "- 캐시 문제는 '최근 캐시 기록'의 판정을 먼저 근거로 삼아. 판정이 model(보낸 글은 이어졌는데 캐시 안 됨)·provider(제공자 바뀜)·cold(시간이 떨어져 식음)면 Dusk·리스 설정으로 못 고쳐: 설정 고치기(actions)를 내지 말고 그 이유를 summary와 manual에 적어.",
     "- 캐시가 되는지는 '메인 요청 캐시 집계'로 판단해. 높은 기록 한두 번만 보고 정상이라고 하지 마. 그 기록은 모두 메인 요청이니, 낮은 값을 보조 모델 탓으로 돌리지 마.",
     "- 요약에 없는 일반 지식(어떤 주소·업체는 캐시가 안 된다 등)은 sure를 high로 하지 마. 캐시 기록에 그 연결로 캐시된 적(캐시 % > 0)이 있으면 '그 연결은 캐시가 안 된다'고 말하지 마.",
+    "- PDF: Dusk의 'Gemini 3 PDF 모드'는 리스가 직접 보내는 채팅에만 쓰여. 프로바이더 플러그인(유미 등)으로 보내는 채팅은 그 플러그인의 PDF 설정을 따르는데, 그 설정이 켜졌는지는 이 요약에 없어. 꺼져 있다고 말하거나 켜라고 하지 말고, '프로바이더에서 이미 켰다면 그대로 두면 된다'고만 알려 줘.",   // 신고 #332
     '답은 JSON 하나만: {"summary":"한두 문장","causes":[{"text":"원인","sure":"high|mid|low"}],"actions":[{...,"why":"..."}],"manual":["사용자가 직접 할 일"],"report":false}',
   ].join("\n");
   const user = [`[무엇을 볼지] ${FOCUS[focus] ?? FOCUS.general}`, question ? `[사용자 질문]\n${cut(question, 1500)}` : "", context ? `[이번 일의 자세한 정보]\n${String(context).slice(0, 6000)}` : "", `[리스·Dusk 상태 요약]\n${snapshot}`].filter(Boolean).join("\n\n");

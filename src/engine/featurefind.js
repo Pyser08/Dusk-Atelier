@@ -121,7 +121,7 @@ const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
 const choOf = (s) => [...s].map((c) => { const n = c.charCodeAt(0) - 0xac00; return n >= 0 && n < 11172 ? CHO[Math.floor(n / 588)] : c; }).join("");
 const isCho = (w) => /^[ㄱ-ㅎ]+$/.test(w);
 const openSyl = (c) => { const n = c.charCodeAt(0) - 0xac00; return n >= 0 && n < 11172 && n % 28 === 0; };   // 받침 없는 음절(뒤에 받침이 붙을 수 있음)
-function hit(text, w) {
+export function hit(text, w) {
   w = w.replace(/[\u1100-\u1112]/g, (c) => CHO[c.charCodeAt(0) - 0x1100]);   // NFKC가 바꾼 초성(ᄋ)을 다시 ㅇ으로
   if (text.includes(w)) return true;
   if (isCho(w)) return choOf(text).includes(w);

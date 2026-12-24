@@ -106,3 +106,5 @@
 .dzp button[aria-checked=true]{box-shadow:0 0 0 2.5px var(--fill)}
 .dzp .dzi{display:block;position:relative;overflow:hidden;border-radius:15px;aspect-ratio:16/11;box-shadow:inset 0 0 0 1px var(--line)}.dzp .dzi svg{display:block;width:100%;height:100%}
 .dzp b{display:flex;align-items:center;gap:8px;margin:11px 8px 0;font-size:var(--t3);font-weight:600}.dzp b .i{width:18px;height:18px;color:var(--blue);margin-left:auto;transform:scale(0);transition:transform .4s var(--pop)}.dzp [aria-checked=true] b .i{transform:none}
+.pan .dzp{margin-bottom:0}
+.dzp.hi{animation:hi 2s var(--out);border-radius:20px}
