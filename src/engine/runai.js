@@ -5,6 +5,7 @@ import { applyUserPrompts } from './customprompt.js';
 import { r64Messages } from '../data/risu64link.js';
 import { preparePdfReference, saysNoPdf, markNoPdf, noPdfRecent, pdfRefused } from './pot/pdf-reference.js';
 import { refusalText, blockedError } from './refusal.js';
+import { HOST_NET_RE } from './hosterr.js';
 // 12-18 신고 #264: 자동 기록·압축·위키·놓친 턴 채우기가 응답 직후 한꺼번에 보조 모델을 불러 429가 났다 → 보조 호출은 동시에 2개까지, 출발 간격 1.2초
 // (메인 모델 호출은 그대로). 코어·애드온이 같은 줄을 쓰게 globalThis에 둔다
 export const PACE_MAX = 2, PACE_GAP = 1200;
@@ -163,6 +164,7 @@ async function runAIInner(api, messages, pick, signal) {
     // 점검 보고(#83) 1-5: 다시 해도 같은 오류(키·권한·설정·지원 안 함·거절)는 바로 멈춘다. 시간 초과는 앞 요청이 아직 돌 수 있어 겹쳐 보내지 않는다.
     const msg = String(last?.message ?? "");
     if (/\b(401|403|404)\b|api key|unauthori[sz]ed|forbidden|permission|invalid[_ ](request|argument|model)|not supported|unsupported|does not exist|no such model|safety|blocked|refus|content.?policy/i.test(msg)) break;
+    if (HOST_NET_RE.test(msg)) break;   // 신고 #331
     if (/시간|timeout|timed out/i.test(msg)) break;
     if (plain && opts.messages !== plain && pdfRefused(msg)) break;   // 2.5.7 PDF 거절은 되풀이하지 않고 아래에서 글로
     if (attempt < 3) await new Promise((r) => setTimeout(r, /\b429\b|rate|quota|overload|\b5\d\d\b/i.test(msg) ? 4000 * attempt : 1200 * attempt));

@@ -12,10 +12,13 @@ export function redact(s) {
     .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, "$1••••")
     .replace(/((?:api[_-]?key|key|token|secret|password|authorization)["']?\s*[:=]\s*["']?)[^\s"',}]{6,}/gi, "$1••••");
 }
+import { HOST_NET_RE } from "../engine/hosterr.js";
 // 오류 원문 → 사용자용 이유·할 일(모르면 일반 문구)
 export function explain(raw) {
   const m = String(raw ?? "");
   const rules = [
+    // 신고 #331: 리스 PC 설치판 2026.12.240의 통신 부품 고장(앱 안 두 조각의 버전이 안 맞음). 모델·키와 상관없이 리스를 거치는 요청이 모두 실패한다
+    [HOST_NET_RE, "리스 PC 설치판의 통신 고장이에요(2026.12.240에서 확인). 모델이나 키 문제가 아니에요.", "이 기능의 AI 모델을 ‘내 API’로 바꾸면 바로 쓸 수 있어요. 또는 리스 설정 → 고급 설정에서 ‘비권장 설정 보이기’를 켠 뒤 ‘직접 요청 보내기’를 켜 주세요(z.ai 등 일부 회사는 안 될 수 있어요). 리스가 고친 판을 내면 업데이트하고 다시 꺼 주세요."],
     // 신고 #50 B4: 자동 기록 실패 글은 앞에 다른 말이 붙어 오고, 거절 원문만 오기도 한다 → 글 어디든 + 거절 문장도
     [/(?:^|[\s(\[·|:：,])검열[:：]|I can(?:'|’|no)t fulfil|unable to generate (?:sexually|explicit|nsfw)|sexually explicit content|blockReason|PROHIBITED_CONTENT/i, "모델(또는 제공자)이 성인 내용을 거절했어요(검열).", "이 기능에 쓰는 모델을 성인 내용을 받는 모델로 바꾸거나, 제공자의 안전 설정을 낮춰 주세요."],
     // 신고 #45: 리스 보조 모델에 키를 안 넣은 경우(거절이 아니라 비어 있음)

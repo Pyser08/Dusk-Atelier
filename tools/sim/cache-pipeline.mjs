@@ -156,6 +156,8 @@ const HUB = {
   hubPresetFlip4: { model: G4, turns: 14, edit: hubEdit((r, t) => { r[0].content += `\n- 문체: ${Math.floor(t / 3) % 2 ? "건조하게" : "섬세하게"} 쓴다.`; }) },
   hubLoreOnOff4: { model: G4, turns: 14, edit: hubEdit((r, t) => { if (t >= 6 && t < 10) r.splice(Math.max(1, firstChat(r)), 0, { role: "system", content: HUB_LORE }); }) },
   hubWrapShrink4: { model: G4, turns: 12, edit: hubEdit((r, t) => { r.push({ role: "user", content: HUB_WRAP(t % 3 ? 900 : 700) }); }) },
+  // 신고 #329: 내 말 뒤에 system 감싸개 + 매 턴 바뀌는 큰 assistant 상자 + system 감싸개 + 짧은 프리필
+  hubBoxMix4: { model: G4, turns: 14, liftPost: true, edit: hubEdit((r, t) => { const S = (c) => ({ role: "system", content: c }); r.push(S("</Past>\n"), S("<Guide>\n지침을 따른다"), { role: "assistant", content: `<State>\n${Array.from({ length: 1300 }, (_, i) => "값" + ((i * 7 + t * 13 + i * t) % 97)).join(" ")}\n</State>` }, S("</Guide>\n끝"), { role: "user", content: "위 상태를 반영한다" }, { role: "assistant", content: "알겠습니다." }, { role: "user", content: "이어서 쓴다" }); }) },
   hubPersona4: { model: G4, turns: 12, edit: hubEdit((r, t) => { r.splice(1, 0, { role: "system", content: `페르소나: ${t >= 7 ? 17 : 24}세 남학생, 상냥하고 내향적. ` + "설명 ".repeat(300) }); }) },
 };
 

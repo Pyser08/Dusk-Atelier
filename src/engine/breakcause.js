@@ -179,10 +179,13 @@ const TIP = Object.freeze({
   packed: () => " → 프리셋이나 다른 플러그인의 ‘대화 합치기’가 옛 대화를 한 칸으로 묶어요. Gemini 4는 이 모양에서 매 턴 깨지니 합치기를 꺼 주세요",
   nofield: () => " → 이 연결은 응답에 캐시 숫자를 안 보내 줘서 0%로 보여요. 실제로는 캐시됐을 수 있어요"
 });
+// 신고 #329: 'Dusk · 새로 켜짐'이 'Dusk 플러그인이 새로 켜졌다'로 읽혔다. 켜진 것은 플러그인이 아니라 글이다 → 임자가 플러그인이면 글이 어떻게 됐는지로 쓴다
+const PLUG_HOW = Object.freeze({ on: "이번에 새 글을 넣음", off: "넣던 글이 이번엔 빠짐", edit: "넣은 글의 내용이 바뀜", move: "글 자리가 바뀜" });
+export const howText = (c) => (!c?.h || c.h === "none" ? "" : ((c.o === "dusk" || c.o === "plug") && PLUG_HOW[c.h]) || HOW[c.h] || "");
 // 상자에 보여 줄 한 줄(이름은 이 기기에서만)
 export function causeLine(c) {
   if (!c || !OWNER[c.o]) return "";
-  const h = c.h && c.h !== "none" ? ` · ${HOW[c.h] ?? ""}` : "", name = c.name ? ` ‘${c.name}’` : "";
+  const h = howText(c) ? ` · ${howText(c)}` : "", name = c.name ? ` ‘${c.name}’` : "";
   const tip = c.o === "cut" ? (c.t === "off" ? " → ‘옛 대화 자르기’가 꺼져 있어 리스가 매 턴 조금씩 잘라요. 장기 기억 설정에서 켜 주세요" : c.a === "late" ? " → 기억 분석이 밀려 있어 Dusk가 옛 대화를 한꺼번에 자르지 못해요. 장기 기억에서 ‘지난 대화 분석’을 눌러 주세요" : " → 최대 컨텍스트를 넘어 리스가 옛 대화를 뺐어요") : (TIP[c.o] ? TIP[c.o](c) : "");
   return `캐시를 깬 것: ${OWNER[c.o]}${name}${h}${c.r === "cont" ? " · 앞 턴에 이어 또" : ""}${tip}`;
 }

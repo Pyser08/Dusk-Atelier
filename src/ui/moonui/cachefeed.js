@@ -1,7 +1,7 @@
 // 턴마다 보기에 쓰는 값: 캐시 기록(cacheView, dusk-cache-log)을 이 채팅 것만 골라 화면 모양으로 바꾼다. 읽기만 한다(저장 모양은 그대로).
 //   한 턴 = { t 차례, no 몇 번째 답변, k 까닭 종류, name, why 자세한 말, ago, at, inp 보낸 양, hit 다시 쓴 양, pct, f 칸마다 다시 쓴 만큼, i 끊긴 칸, cost, save, gap, pdf, until 줄거리로 바꾼 데까지 }
 import { verdict, pdfSavedTok } from "../../engine/cacheview.js";
-import { causeLine, OWNER, HOW } from "../../engine/breakcause.js";
+import { causeLine, howText, OWNER } from "../../engine/breakcause.js";
 import { trimFor } from "../../data/cacheview.js";
 import { readChat } from "../../data/apiread.js";
 import { TURN_LOG_KEY } from "../../data/turninfo.js";
@@ -19,7 +19,7 @@ function kindOf(r, d) {
   if (vk === "ok" || vk === "older" || vk === "explicit" || pct >= .6) return ["ok", "", ""];
   const c = r.cause, o = c?.o;
   if (vk === "cold") return ["ttl", "", say];
-  if (o && OWNER[o]) { const line = causeLine(c).replace(/^캐시를 깬 것: /, ""), how = HOW[c.h] && c.h !== "none" ? HOW[c.h] : "";
+  if (o && OWNER[o]) { const line = causeLine(c).replace(/^캐시를 깬 것: /, ""), how = howText(c);
     if (/^lore/.test(o)) return ["lore", c.name || OWNER[o], line, how]; if (/^rx/.test(o)) return ["rx", c.name || OWNER[o], line, how]; if (o === "chat") return ["chat", "", line, how]; if (o === "cut") return ["risu", "", line]; return ["etc", OWNER[o] + (c.name ? ` ‘${c.name}’` : ""), line, how]; }
   if (vk === "time" || r.gap >= 3 * 6e4) return ["ttl", "", say]; if (vk === "model") return ["server", "", say]; if (r.n <= 2 || vk === "first") return ["first", "", ""];
   return ["etc", { route: "보낸 주소", provider: "제공자", config: "요청 설정", hoist: "지침", gen4sys: "대화 뒤 지침", gen4tail: "대화 끝부분", packed: "묶은 글", shape: "대화 길이", plugin: "" }[vk] ?? "", say];

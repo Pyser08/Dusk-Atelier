@@ -284,7 +284,7 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
       text: redactSecrets(String(text ?? "")).slice(0, 4000),
       contact: String(contact ?? "").slice(0, 200),
       addons: await addonList(),
-      env: envInfo(),
+      env: { ...envInfo(), ...(globalThis.__duskHostPlatform && globalThis.__duskHostApp !== "risunest" ? { host: globalThis.__duskHostPlatform } : {}) },   // 신고 #331: PC 설치판(tauri)인지 웹인지. 하루 한 번 통계(ping)에는 안 넣는다
       logs: withLogs ? recentLogs().slice(-60) : [],
       ...(withLogs ? { diag: await diagnostics() } : {})
     };
