@@ -7,7 +7,7 @@ export function cacheFacts(r, x = null) {
   if (!r || r.unread) { add("unknown", "이번 응답의 토큰 기록을 못 읽었어요"); return out; }
   const pc = cachePct(r);
   if (r.pdf) add("normal", "PDF 모드 턴은 통째로 PDF로 보내 캐시가 낮은 게 정상");
-  else if (r.pdfOff) add("normal", `PDF 모드는 켜져 있지만 이번엔 글로 보냄: ${r.pdfOff}`);
+  else if (r.pdfOff) add("normal", `Dusk의 PDF 모드는 켜져 있지만 이번엔 Dusk가 PDF를 붙이지 않음: ${r.pdfOff}${/프로바이더/.test(r.pdfOff) ? " (프로바이더 쪽 PDF 설정이 켜졌는지는 Dusk가 볼 수 없음. 꺼져 있다고 말하거나 켜라고 하지 말 것)" : ""}`);   // 신고 #332
   if (r.n <= 2) add("normal", `${r.n}번째 요청이라 앞 요청이 없거나 맞춤 시작 전`);
   if (r.trim) add("normal", "옛 대화를 묶어 뺀 턴(앞부분이 바뀜)");
   // 12-18 신고 #273: 원인 판정(rec.cause)은 객체라 예전 /^server\./ 검사가 늘 빗나갔다 → 이름(o)으로 본다

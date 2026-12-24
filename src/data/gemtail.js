@@ -273,6 +273,8 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   let pdfFlag = null, noLogAt = 0;
   // 12-08 PDF 턴이 다음 턴까지 요청 기록에서 안 보이면 플러그인 프로바이더 경로로 본다 → 이 채팅은 6시간 글로, 새 채팅도 확인 전엔 PDF 없음
   // 12-18 PDF 모드를 켜면 늘 PDF. 예전 판정(모델·연결 확인)은 시험에서 globalThis.__duskPdfGate = true로만 켠다
+  // 신고 #332: 프로바이더의 PDF 설정은 Dusk가 볼 수 없다. '켜 주세요'라고 적었더니 이미 켠 사람에게도 상자와 루네가 켜라고 했다
+  const PROV_PDF = "PDF는 프로바이더가 맡아요. 그쪽에서 이미 켰다면 그대로 두면 돼요";
   const pdfForce0 = () => globalThis.__duskPdfGate !== true;
   async function pdfUnseen(st, key) {
     if (pdfForce0()) return;
@@ -290,14 +292,14 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     // 대화 기록이 통째로 빠진 채(안내 + 마지막 말만) 갔고, 모델이 맥락 없이 엉뚱한 이야기를 이어 갔다
     // 12-19 '다른 봇 정보를 읽는다'(PDF 끄면 정상) 신고: 12-18 '늘 PDF' 뒤로 이 막음까지 꺼져 #131이 돌아왔다 → 첨부를 버리는 연결임을 아는 경우만은 늘 PDF 모드에서도 막는다
     const gm = msgModelOf(chat);
-    if (gm?.plugin) return `플러그인 프로바이더(${gm.raw.replace(/^pluginmodel:::/i, "").slice(0, 60)})로 보내는 채팅이라 Dusk가 PDF를 붙이지 않아요. 프로바이더의 PDF 설정을 켜 주세요`;
+    if (gm?.plugin) return `플러그인 프로바이더(${gm.raw.replace(/^pluginmodel:::/i, "").slice(0, 60)})로 보내는 채팅이라 Dusk가 PDF를 붙이지 않아요. ${PROV_PDF}`;
     // 12-18 사용자 결정: PDF 모드를 켰으면 모델·연결·지난 실패와 상관없이 늘 PDF로 보낸다(예전엔 아래 조건 하나라도 걸리면 글로 보내 '안 보내지는' 경우가 있었다)
-    if (pdfForce0()) { const r = await readRoute(); if (r.plugin) return "플러그인 프로바이더(유미 등)로 보내는 중이라 Dusk가 PDF를 붙이지 않아요. 프로바이더의 PDF 설정을 켜 주세요"; if (!gm && r.provider) return "프로바이더 플러그인이 켜져 있어, 첫 응답으로 연결을 확인하기 전엔 PDF를 붙이지 않아요"; return ""; }
+    if (pdfForce0()) { const r = await readRoute(); if (r.plugin) return `플러그인 프로바이더(유미 등)로 보내는 중이라 Dusk가 PDF를 붙이지 않아요. ${PROV_PDF}`; if (!gm && r.provider) return "프로바이더 플러그인이 켜져 있어, 첫 응답으로 연결을 확인하기 전엔 PDF를 붙이지 않아요"; return ""; }
     if (st.pdfBlocked && now() - (st.pdfBlockedAt ?? 0) >= PDF_BLOCK_TTL) { st.pdfBlocked = false; st.pdfFail = 0; }
     if (st.pdfBlocked) return st.pdfBlockWhy || "앞 요청에서 PDF가 통하지 않아 이 채팅은 잠시 글로 보내요";
     const r = await readRoute();
     if (!gm && r.provider && st.gemini === null) return "프로바이더 플러그인이 켜져 있어, 이 채팅이 어느 연결로 가는지 확인하기 전엔 PDF를 붙이지 않아요";
-    if (r.plugin) return "플러그인 프로바이더(유미 등)로 보내는 중이라 Dusk가 PDF를 붙이지 않아요. 프로바이더의 PDF 설정을 켜 주세요";
+    if (r.plugin) return `플러그인 프로바이더(유미 등)로 보내는 중이라 Dusk가 PDF를 붙이지 않아요. ${PROV_PDF}`;
     if (gm?.model) { const v0 = pdfVerdict(gm.model); if (v0 === true) return ""; if (v0 === false) return `메인 모델이 Gemini 3이 아니에요(${gm.model})`; }   // 12-09 리스 직결: 메시지에 적힌 모델
     const v = pdfVerdict(r.model); if (v === true) return ""; if (v === false) return `메인 모델이 Gemini 3이 아니에요(${r.model})`;
     // 12-08 다른 봇 대화가 끼어듦(신고 #131 등, PDF 켠 사람만): 리스는 플러그인에 aiModel을 안 줘서 위 r.plugin 판정이 늘 거짓이었다 → 유미 등 플러그인 프로바이더에도

@@ -2,6 +2,7 @@
 //   app.js와의 약속: el(창 안에 깔리는 상자), show(탭)·hero(머리)·look()(색)·esc()·quick(). 이전 화면을 고른 사람에게는 아무것도 만들지 않는다.
 //   아직 이쪽에서 그리지 않는 화면은 앱의 화면(.rb-body)을 종이 안에 그대로 담는다.
 import { SHELL, createMoonUI } from "./moonui.gen.js";
+import * as finder from "./finder.js";
 import { IMG } from "./img.gen.js";
 import { createSetRows } from "./setrows.js";
 import { createAddonFeed } from "./addonfeed.js";
@@ -65,7 +66,7 @@ export function createMoonHost({ win, body, state, prefs, go, moved, close, getC
     API = createMoonUI(el, {
       wiki: () => wiki, wikiOn: wkOn, wikiOld: (id, tab) => { wiki?.old(id, tab); (state.mem ??= {}).jump = "people"; go("memory", null); }, memPage: (p) => { const m = (state.mem ??= {}); m.page = "pot"; m.potTab = p; go("memory", null); },
       move: async (all) => { const { openRegressHere } = await import("../screens/regress.js"); await openRegressHere(ctx, { all }); },
-      img: IMG, set: rows, add: [], aim: rows.aim, ver: ctx.version,
+      img: IMG, set: rows, add: [], aim: rows.aim, ver: ctx.version, finder,
       look: () => [moonPoint(ui().theme), state.mode !== "light"],
       deco: {
         get: () => ui().moonLook ?? {}, set: (v) => { prefs.noteUi({ moonLook: v }); return prefs.saveUi({ moonLook: v }); },

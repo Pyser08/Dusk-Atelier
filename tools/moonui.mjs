@@ -12,7 +12,7 @@ let js = ORDER.map((f) => `/* ▼ ${f} */\n${part(f)}`).join("\n");
 for (let m; (m = js.match(/\/\*\{\{([\w.-]+)\}\}\*\//));) js = js.replace(m[0], () => part(m[1]));
 let shell = part("shell.html");
 // 아이콘: 글자 속 "이름"과 {{i:이름}}만 골라 담는다(Lucide, ISC)
-const names = new Set([...shell.matchAll(/\{\{i:([\w-]+)\}\}/g), ...js.matchAll(/"([a-z][a-z0-9]*(?:-[a-z0-9]+)*)"/g)].map((m) => m[1]).filter((n) => !["home", "rows", "text"].includes(n) && existsSync(`${NM}${n}.mjs`)));
+const names = new Set([...shell.matchAll(/\{\{i:([\w-]+)\}\}/g), ...(js + readFileSync(`${D}finder.js`, "utf8")).matchAll(/"([a-z][a-z0-9]*(?:-[a-z0-9]+)*)"/g)].map((m) => m[1]).filter((n) => !["home", "rows", "text"].includes(n) && existsSync(`${NM}${n}.mjs`)));
 const icons = [...names].sort().map((n) => {
   let t = readFileSync(`${NM}${n}.mjs`, "utf8"); const al = t.match(/^export \{ default \} from '\.\/([\w-]+\.mjs)'/); if (al) t = readFileSync(NM + al[1], "utf8");
   const m = t.match(/node: (\[[\s\S]*?\])(?:,\s*aliases|\s*\n?\};)/); if (!m) return "";
