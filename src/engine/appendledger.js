@@ -189,7 +189,7 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   };
   // 12-09 리롤: 같은 턴을 다시 보내면 방금 보낸 요청과 비교해 로어북 칸이 '고정 지침'으로 보여 대화 앞으로 옮겨졌다(그 턴·다음 턴 캐시가 깨짐)
   // → 고정 지침·뒤 칸 비교는 늘 '지난 턴' 기준: 턴이 시작될 때 찍어 둔 값을 리롤에도 그대로 쓴다
-  if (L.turn?.key !== cur) L.turn = { key: cur, postSig: L.turn?.postSigNow ?? L.postSig ?? null, statics: [...(L.statics ?? [])], after: L.after ?? null, runs: [...(L.runs ?? new Map())], moved: [...(L.moved ?? (L.runs ? [] : L.statics ?? []))], demote: L.demote ?? 0 };   // 예전 장부(옮긴 기록 없음): 예전 방식대로 지난 턴 지침은 옮긴 것으로
+  if (L.turn?.key !== cur) L.turn = { key: cur, postSig: L.turn?.postSigNow ?? L.postSig ?? null, statics: [...(L.statics ?? [])], after: L.after ?? null, boxes: L.boxes ?? null, runs: [...(L.runs ?? new Map())], moved: [...(L.moved ?? (L.runs ? [] : L.statics ?? []))], demote: L.demote ?? 0 };   // 예전 장부(옮긴 기록 없음): 예전 방식대로 지난 턴 지침은 옮긴 것으로
   const prevStatics = new Set(L.turn.statics), split = new Map(), movedBefore = new Set(L.turn.moved ?? []);
   sysBig = list.reduce((n, m, i) => n + (sysCell(m, i) ? estTok(m.content) : 0), 0) >= POST_MIN_TOK;
   list.forEach((m, i) => { const p = parts(m, i); if (p) split.set(i, p); });
@@ -274,12 +274,14 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
     if (cells) { keepCells(L, cur, safe, list[end], list[lu], block); keepPost(L, cur, safe, list[lu], plainTail); }
     return { messages: safe, reset, why, postStuck, add: L.lastAdd };
   }
-  let wide = false;
+  let wide = false, boxStuck = 0;
   out = wikiUp(out, list[lu]);
   if (cells) { keepCells(L, cur, out, list[end], list[lu], block); keepPost(L, cur, out, list[lu], plainTail); // 고정 지침이 대화 앞으로 옮겨지기 전(첫 STATIC_RUN턴, 이번 턴까지 모인 칸이 아직 후보일 때)은 어차피 깨지므로 쌓지 않는다
     const waiting = [...split].some(([i, p]) => !moving.has(i) && demote < STATIC_FLAP && L.order.length <= staticRun && (runs.get(p[1]) ?? 0) === L.order.length - (L.order.length > 1 ? 1 : 0));
-    if (!waiting) wide = keepWide(L, cur, out, list[end], list[lu], block); }
-  return { messages: out, reset, why, add: L.lastAdd, postStuck: wide ? 0 : postStuck, ...(wide ? { wide } : {}), left: leftCells(L, cur, out, list[end], list[lu], block) };
+    if (!waiting) wide = keepWide(L, cur, out, list[end], list[lu], block);
+    if (!waiting && !wide && plainTail) { const b = boxUp(L, cur, out, list[end], list[lu], block);
+      if (b && liftPost) { out = b.messages; L.boxed = new Set(b.boxes); if (L.turn?.boxes) L.boxOn = true; keepCells(L, cur, out, list[end], list[lu], block); keepPost(L, cur, out, list[lu], plainTail); L.boxed = null; } else if (b) boxStuck = b.left; } }
+  return { messages: out, reset, why, add: L.lastAdd, postStuck: wide ? 0 : postStuck || boxStuck, ...(wide ? { wide } : {}), left: leftCells(L, cur, out, list[end], list[lu], block) };
 }
 // 신고 #314: 내 말 뒤 위키(인물 위키·디렉터 노트, 매 턴 바뀌는 큰 user 칸)가 프리셋의 뒤 지침(system·프리필) 다음에 있으면,
 // 다음 턴엔 keepPost가 그 위키만 내 말 바로 뒤에 다시 넣어 '내 말 → 뒤 지침' 자리부터 갈라졌다(뒤 지침 + 위키 3~4천 토큰이 봐주는 끝 약 2,050을 넘어 매 턴 캐시 2%).
@@ -312,7 +314,7 @@ function firstTurn(L, src, list, tails, u) {
   const prev = list[d - 1]; if (prev?.role === "user" && typeof prev.content === "string" && (tagCell(prev) || (WRAP.test(prev.content) && !selfWrapped(prev.content)))) return null;
   const k = keyOf(u), text = freshText(tails, sentLines([])), block = text ? LEDGER_HEAD + text : "";
   L.byText ??= new Map(); L.cells ??= new Map(); L.post ??= new Map();
-  clear(L, k, textKey(u)); L.order = [k]; L.byText.set(k, textKey(u)); L.blocks.set(k, block);
+  clear(L, k, textKey(u)); L.order = [k]; L.byText.set(k, textKey(u)); L.blocks.set(k, block); L.boxes = list.slice(i + 1).filter((m) => typeof m?.content === "string" && selfWrapped(m.content)).map((m) => m.content);   // 둘째 턴이 '바뀐 상자'인지 안다(신고 #329)
   if (d < i) L.cells.set(k, list.slice(d, i).map(copyCell));
   const out = [...list.slice(0, d), ...(block ? [{ role: "user", content: block }] : []), ...list.slice(d)];
   keepPost(L, k, out, u, true);
@@ -327,7 +329,7 @@ function keepCells(L, cur, out, endMsg, luMsg, block) {
   let a = e + 1; if (block && out[a]?.content === block) a++;
   // Dusk 블럭 바로 뒤로 이어진 일반 user 칸만(감싸개 태그·system 칸을 만나면 멈춤 — 대화 감싸개 구조를 옛 자리에 끼우지 않게)
   const cells = [];
-  for (const m of out.slice(a, u)) { if (m?.role !== "user" || typeof m.content !== "string" || (WRAP.test(m.content) && !selfWrapped(m.content)) || tagCell(m) || isChat(m)) break; cells.push(copyCell(m)); }
+  for (const m of out.slice(a, u)) { if ((m?.role !== "user" && !(m?.role === "assistant" && L.boxed?.has(m.content))) || typeof m.content !== "string" || (WRAP.test(m.content) && !selfWrapped(m.content)) || tagCell(m) || isChat(m)) break; cells.push(copyCell(m)); }
   if (cells.length) L.cells.set(cur, cells); else L.cells.delete(cur);
 }
 // 12-10 Gemini 4(시뮬 bigPostVar): 내 말 뒤에 매 턴 바뀌는 큰 user 칸(깊이 0 상태 로어북 등)이 있으면 직전 요청의 갈라진 뒤가 봐주는 끝(약 2천 토큰)을 넘어 매 턴 캐시 0이었다
@@ -382,13 +384,35 @@ function keepWide(L, cur, out, endMsg, luMsg, block) {
   if (!postKept && postTok >= WIDE_TOK) L.post.set(cur, post.map((m) => ({ ...copyCell(m), pre: true })));
   return true;
 }
+// 신고 #329(12-24): 내 말 뒤에 매 턴 바뀌는 큰 상자(<상태>…</상태> 등, 3~4천 토큰)가 있고 그 앞뒤에 system 칸·한쪽만 열린 태그가 섞인 프리셋.
+// 뒤 칸을 통째로 다시 넣을 수 없어(keepWide가 물러남) 상자가 봐주는 끝(약 2천 토큰)을 넘는 순간부터 매 턴 0%였다
+// → 상자만 내 말 바로 앞(대화 끝)으로 올리고 역할·글자 그대로 기억한다. '내 말 뒤 바뀌는 글 앞으로'(liftPost)와 같은 설정을 따른다.
+// 올려도 봐주는 끝 안으로 안 들어오거나, 처음부터 매 턴 같은 상자이거나, 끝이 assistant가 되면 하지 않는다. 한 번이라도 바뀐 상자면(boxOn) 안 바뀐 턴에도 올린다(안 그러면 그다음 턴이 깨진다). 반환 { messages, boxes, left } 또는 null
+function boxUp(L, cur, out, endMsg, luMsg, block) {
+  const e = out.indexOf(endMsg), u = out.indexOf(luMsg); if (e < 0 || u <= e) return null;
+  let a = e + 1; if (block && out[a]?.content === block) a++; const kept = L.cells.get(cur)?.length ?? 0;
+  const tok = (l) => l.reduce((n, m) => n + (typeof m?.content === "string" ? estTok(m.content) : 0), 0), some = (m) => typeof m?.content !== "string" || !!m.content.trim();
+  if (out.slice(a + kept, u).some(some)) return null;   // 내 말 앞에서 이미 갈라지면 뒤를 옮겨도 소용없다
+  const after = out.slice(u + 1), again = L.post.get(cur) ?? [];
+  const isBox = (m) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string" && !m.multimodals?.length && !m.cachePoint && !isChat(m) && !isTail(m) && !isBlock(m) && selfWrapped(m.content);
+  const boxes = after.filter(isBox).map((m) => m.content), was = L.turn?.boxes ? new Set(L.turn.boxes) : null; L.boxes = boxes;
+  let k = 0; while (k < again.length && after[k]?.role === again[k].role && after[k].content === again[k].content) k++;
+  const left = tok(after.slice(k)); if (left < WIDE_TOK) return null;   // 다음 턴에 다시 넣는 칸(again)과 이어지는 데까지는 남는 글이 아니다
+  const pick = new Set(); let rest = tok(after);
+  for (const m of after.filter((m) => isBox(m) && (L.boxOn || !was?.has(m.content))).sort((x, y) => y.content.length - x.content.length)) { if (rest < WIDE_TOK) break; pick.add(m); rest -= estTok(m.content); }
+  if (!pick.size || rest >= WIDE_TOK) return null;
+  const stay = after.filter((m) => !pick.has(m)), last = (l) => l.filter((m) => m?.role !== "system").at(-1)?.role; if (last([luMsg, ...stay]) === "assistant" && last(after) !== "assistant") return null;
+  const up = after.filter((m) => pick.has(m));
+  return { messages: [...out.slice(0, u), ...up, luMsg, ...stay], boxes: up.map((m) => m.content), left: Math.round(left) };
+}
 // 새로고침 대비(12-01): 채팅별로 저장했다 되살린다. 모양이 이상하면 null(→ 새로 시작)
-export const ledgerToJSON = (L) => ({ v: 1, first: L.first, firstT: L.firstT ?? null, order: [...L.order], blocks: [...L.blocks], maxChars: L.maxChars, statics: [...(L.statics ?? [])], byText: [...(L.byText ?? [])], cells: [...(L.cells ?? new Map())], after: L.after ?? null, turn: L.turn ?? null, runs: [...(L.runs ?? new Map())], moved: [...(L.moved ?? [])], demote: L.demote ?? 0, post: [...(L.post ?? new Map())], postSig: L.postSig ?? null, postAll: !!L.postAll, postCand: L.postCand ?? null });
+export const ledgerToJSON = (L) => ({ v: 1, first: L.first, firstT: L.firstT ?? null, order: [...L.order], blocks: [...L.blocks], maxChars: L.maxChars, statics: [...(L.statics ?? [])], byText: [...(L.byText ?? [])], cells: [...(L.cells ?? new Map())], after: L.after ?? null, boxes: L.boxes ?? null, boxOn: !!L.boxOn, turn: L.turn ?? null, runs: [...(L.runs ?? new Map())], moved: [...(L.moved ?? [])], demote: L.demote ?? 0, post: [...(L.post ?? new Map())], postSig: L.postSig ?? null, postAll: !!L.postAll, postCand: L.postCand ?? null });
+const strs = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === "string") : null);
 export function ledgerFromJSON(j) {
   if (!j || j.v !== 1 || !Array.isArray(j.order) || !Array.isArray(j.blocks)) return null;
   const ok = (a) => Array.isArray(a) && a.length === 2 && typeof a[0] === "string" && typeof a[1] === "string";
   if (!j.blocks.every(ok) || !j.order.every((k) => typeof k === "string")) return null;
-  return { first: typeof j.first === "string" ? j.first : null, firstT: typeof j.firstT === "string" ? j.firstT : null, byText: new Map((Array.isArray(j.byText) ? j.byText : []).filter(ok)), order: j.order, blocks: new Map(j.blocks), maxChars: Number(j.maxChars) > 0 ? Number(j.maxChars) : 90000, statics: new Set((j.statics ?? []).filter((s) => typeof s === "string")), cells: new Map((Array.isArray(j.cells) ? j.cells : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Array.isArray(x[1]) && x[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string"))) , after: Array.isArray(j.after) ? j.after.filter((x) => typeof x === "string") : null, turn: j.turn && typeof j.turn.key === "string" && Array.isArray(j.turn.statics) ? { key: j.turn.key, statics: j.turn.statics.filter((x) => typeof x === "string"), after: Array.isArray(j.turn.after) ? j.turn.after.filter((x) => typeof x === "string") : null, runs: (Array.isArray(j.turn.runs) ? j.turn.runs : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isFinite(x[1])), moved: Array.isArray(j.turn.moved) ? j.turn.moved.filter((x) => typeof x === "string") : j.turn.statics.filter((x) => typeof x === "string"), demote: Number(j.turn.demote) || 0, first: j.turn.first === true } : null,
+  return { first: typeof j.first === "string" ? j.first : null, firstT: typeof j.firstT === "string" ? j.firstT : null, byText: new Map((Array.isArray(j.byText) ? j.byText : []).filter(ok)), order: j.order, blocks: new Map(j.blocks), maxChars: Number(j.maxChars) > 0 ? Number(j.maxChars) : 90000, statics: new Set((j.statics ?? []).filter((s) => typeof s === "string")), cells: new Map((Array.isArray(j.cells) ? j.cells : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Array.isArray(x[1]) && x[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string"))) , after: Array.isArray(j.after) ? j.after.filter((x) => typeof x === "string") : null, boxes: strs(j.boxes), boxOn: j.boxOn === true, turn: j.turn && typeof j.turn.key === "string" && Array.isArray(j.turn.statics) ? { key: j.turn.key, statics: j.turn.statics.filter((x) => typeof x === "string"), after: Array.isArray(j.turn.after) ? j.turn.after.filter((x) => typeof x === "string") : null, boxes: strs(j.turn.boxes), runs: (Array.isArray(j.turn.runs) ? j.turn.runs : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isFinite(x[1])), moved: Array.isArray(j.turn.moved) ? j.turn.moved.filter((x) => typeof x === "string") : j.turn.statics.filter((x) => typeof x === "string"), demote: Number(j.turn.demote) || 0, first: j.turn.first === true } : null,
     postSig: typeof j.postSig === "string" ? j.postSig : null, postAll: j.postAll === true, postCand: Array.isArray(j.postCand) && typeof j.postCand[0] === "string" && Array.isArray(j.postCand[1]) && j.postCand[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string") ? j.postCand : null,
     post: new Map((Array.isArray(j.post) ? j.post : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Array.isArray(x[1]) && x[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string"))),
     ...(Array.isArray(j.runs) ? { runs: new Map(j.runs.filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isFinite(x[1]))), moved: new Set((Array.isArray(j.moved) ? j.moved : []).filter((x) => typeof x === "string")), demote: Number(j.demote) || 0 } : {}) };

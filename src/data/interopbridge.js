@@ -7,7 +7,7 @@ const BIND_KEY = "dusk-interop-bind";   // 연동 id → 보낸 플러그인 이
 // 상대가 쓰는 키(reg·call)와 Dusk가 쓰는 키(patch·action·reply·dusk)
 const THEIRS = /^da_interop:(reg|call):([a-z0-9][a-z0-9._-]{1,63})$/, MINE = /^da_interop:(patch|action|reply):([a-z0-9][a-z0-9._-]{1,63})$/, INFO = "da_interop:dusk";
 export async function isolatedStorage(api) {
-  try { const r = await api?.getRuntimeInfo?.(); const id = String(r?.app?.id ?? ""); if (id) globalThis.__duskHostApp = id.slice(0, 20); return id === "risunest"; } catch { return false; }
+  try { const r = await api?.getRuntimeInfo?.(); const id = String(r?.app?.id ?? ""); if (id) globalThis.__duskHostApp = id.slice(0, 20); if (typeof r?.platform === "string" && /^[a-z]{2,12}$/.test(r.platform)) globalThis.__duskHostPlatform = r.platform; return id === "risunest"; } catch { return false; }
 }
 export async function startInteropBridge(api, { log = () => {}, isolated = null } = {}) {
   const ps = api?.pluginStorage;

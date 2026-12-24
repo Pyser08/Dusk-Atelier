@@ -24,7 +24,8 @@ const CSS = `.rb-mem-failbtn{display:flex;align-items:center;gap:12px;width:100%
 .rb-flog-pre{margin:6px 0;padding:10px;border-radius:10px;background:var(--rb-surf);border:1px solid var(--rb-line);font-size:11.5px;line-height:1.5;white-space:pre-wrap;word-break:break-all;max-height:240px;overflow:auto;user-select:text}`;
 export function ensureFailLogStyle() { try { if (!document.getElementById("rb-flog-style")) document.head.appendChild(h("style", { id: "rb-flog-style" }, CSS)); } catch { /* 문서 없음 */ } }
 const when = (t) => { try { const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : d.toLocaleString([], { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
-export const envInfo = (ctx) => ({ version: ctx.version ?? globalThis.__duskVersion ?? "", 기기: (() => { try { return String(navigator.userAgent).slice(0, 160); } catch { return ""; } })(), 화면: (() => { try { return `${innerWidth}×${innerHeight}`; } catch { return ""; } })() });
+const HOST_KIND = { tauri: "PC 설치판", node: "직접 돌리는 서버", web: "웹" };   // 신고 #331: PC판은 기기 줄이 브라우저와 똑같아 보인다
+export const envInfo = (ctx) => ({ version: ctx.version ?? globalThis.__duskVersion ?? "", 리스: HOST_KIND[globalThis.__duskHostPlatform] ?? globalThis.__duskHostPlatform ?? "", 기기: (() => { try { return String(navigator.userAgent).slice(0, 160); } catch { return ""; } })(), 화면: (() => { try { return `${innerWidth}×${innerHeight}`; } catch { return ""; } })() });
 
 export async function openFailLog(ctx, { focus = null } = {}) {
   ensureFailLogStyle();
