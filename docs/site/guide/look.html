@@ -1,23 +1,41 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>화면 · 꾸미기 · Dusk Atelier</title><link rel="icon" href="../assets/img/icon.webp"><link rel="stylesheet" href="../assets/site.css?v=20261122"></head>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>화면 · 꾸미기 · Dusk Atelier</title><link rel="icon" href="../assets/img/icon.webp"><link rel="stylesheet" href="../assets/site.css?v=20261222"></head>
 <body data-root="../" data-page="guide/look">
 <div class="wrap"><nav class="side"></nav><main>
 <span class="eyebrow">기능 가이드</span><h1>화면 · 꾸미기</h1>
-<p class="lead">테마, 강조 색, 글꼴까지 플러그인 화면을 내 취향으로 꾸며요.</p>
-<h2 id="start">시작 안내</h2>
-<p>처음 열면 화면 모드·글자 크기 → 꾸미기 → 장기 기억 → 이야기 도우미 → 이미 쓰던 것(HypaPlus·코코아전트·RisuPot) → 요약 순서로 안내해요. 고르는 즉시 적용되고 아무것도 초기화하지 않아요. 설정 → 도움말 → '시작 안내 다시 보기'로 다시 볼 수 있어요.</p>
-<h2 id="theme">꾸미기</h2>
-<p>작업실의 <b>플러그인 꾸미기</b>에서 열어요(위쪽 팔레트 버튼과 설정의 링크로도 열려요). 실험 기능을 켜면 작업실 → 도구 안으로 옮겨져요.</p>
-<ul><li>테마 묶음 12개(+🎲 아무거나), 강조 색 18개, 그라데이션 8개(가로·대각선·세로)</li><li>밝기: RisuAI 따라가기 / 다크 / 라이트 / 시간 따라, 글자 크기 '아주 크게'까지</li></ul>
-<p><b>글래스 테마</b>: 맨 위 큰 칸에서 골라요(처음엔 8가지, ‘더 보기’로 전부). 그 아래 <b>밝기·글자 크기 / 테마 묶음·강조 색·그라데이션 / 모양·글꼴 / 내 테마</b>는 줄을 눌러 펼치고, 줄 오른쪽에 지금 값이 보여요. 맨 아래 ‘되돌리기’로 처음 값으로 돌아가요.</p>
-<p><b>글래스 테마</b>: 맨 위에서 22가지 중에 골라요. 기본은 <b>Dusk 황혼</b>이고, 나이트 다이어리·벚꽃·오로라·노을·모노 글래스·라벤더·깊은 바다·숲·로즈 골드·코랄·체리·은하·네온·모카·얼음·와인·복숭아·레몬·말차·한밤·보랏빛 새벽이 있어요. 밝기를 ‘밝게’로 두면 같은 테마의 밝은 판(옅은 바탕·하얀 유리 카드)으로, ‘어둡게’면 어두운 판으로 바뀌어요. 테마 묶음·강조 색·그라데이션을 직접 고르면 ‘내 강조색’으로 바뀌어 고른 색으로 빛 번짐을 만들어요.</p>
-<p><b>글래스 배경</b>(모양 › 글래스 배경) — 어두운 모드 글래스 화면의 바탕을 빛 번짐 대신 <b>단색</b>(차콜 기본·잉크·그래파이트·포레스트·에스프레소)으로 바꿔요. 유리 카드·버튼은 그대로이고, 창 투명도를 켜면 단색도 그만큼 비쳐요. 예전처럼 쓰려면 ‘빛 번짐’을 골라요.</p><p><b>모양·글꼴 더 고르기</b>에서 모서리·그림자·테두리·글꼴(기기에 있는 글꼴)·글자 굵기·줄 높이·아이콘 굵기·바탕 무늬·카드 유리 효과·움직임 줄이기를 골라요. <b>글래스 화면</b>(기본 켜짐)은 빛 번짐 배경과 유리 카드로 보여 주고, <b>가벼운 화면</b>은 흐림·발광을 꺼서 느린 기기에서 가볍게 해요(PocketRisu·RisuBard는 자동).</p>
-<div class="demo" id="look-demo"><h4>체험 · 이 사이트에 먼저 입혀 보기</h4><p class="cap">강조 색과 모서리 둥글기를 이 안내서 화면에 미리 입혀 볼 수 있어요. 앱의 꾸미기도 비슷하게 골라요(앱의 실제 색 이름과는 달라요).</p><div class="row"><label>강조 색</label><div class="swatches"></div></div><div class="row"><label>모서리</label><input type="range" min="0" max="28" value="14"><button class="chip" id="look-reset">처음대로</button></div>
-<div class="pv" style="margin-top:10px;padding:14px 16px;border:1px solid var(--line);background:var(--card);border-radius:14px"><b>미리보기 카드</b><div style="color:var(--mute);font-size:14px">버튼과 제목, 위쪽 막대에 고른 색이 반영돼요.</div><button class="go" style="margin-top:10px">버튼</button></div></div><h2 id="mine">내 테마</h2>
-<p>지금 모양을 <b>내 테마</b>로 여러 개 저장하고, 밝을 때/어두울 때 따로 쓸 수 있어요. 테마 코드(<code>DA1:…</code>)로 주고받아요. PC에서는 오른쪽에 미리보기(밝게/어둡게)가 고정돼요.</p>
-<div class="tip"><span class="ico">💡</span><div>고급 모드에서는 바탕·카드·글자·사이드바 색을 직접 골라요. 읽기 어려운 조합은 대비를 자동으로 맞춰요.</div></div>
+<p class="lead">밝기, 포인트 색 하나, 글자 크기 — 세 가지만 고르면 끝나요. 누르면 바로 바뀌고 저장돼요.</p>
+<h2 id="open">여는 곳</h2>
+<ul><li>Dusk 창 맨 위 오른쪽 <b>🎨</b> 단추</li>
+<li>메뉴 <b>작업실 → 플러그인 꾸미기</b> (실험 기능을 켜면 작업실 → 도구 안으로 옮겨져요)</li>
+<li><b>설정 → 화면·앱 → 플러그인 꾸미기</b>, 또는 찾기에 ‘꾸미기’·‘테마’</li></ul>
+<h2 id="screen">새 화면과 이전 화면</h2>
+<p>새 화면에서는 위쪽 <b>꾸미기 → 화면 고르기</b>를 눌러 두 화면을 오가요. 아래 설명과 사진은 이전 화면 기준이에요. 새 화면의 플러그인 꾸미기는 <b>테마 · 색 · 글자 · 모양 · 유리와 움직임</b> 칸으로 나뉘어 있고, 고치는 대로 위에서 바로 보여요.</p>
+<h2 id="theme">플러그인 꾸미기</h2>
+<p>2.5.0 화면은 무채색 바탕에 내가 고른 <b>포인트 색 하나</b>만 써요. 처음 보는 사람도 어디를 눌러야 할지 바로 보이게요. PC는 왼쪽에서 고르고 오른쪽 미리보기에서 확인하고, 폰은 미리보기가 위에 있어요.</p>
+<table><tr><th>칸</th><th>고르는 것</th></tr>
+<tr><td>밝기</td><td><b>라이트 · 다크</b>. 예전에 ‘RisuAI 따라’나 ‘시간 따라’로 두었다면 지금 보이는 쪽이 눌려 있어요.</td></tr>
+<tr><td>포인트 색</td><td>노을 산호(기본) · 장미 · 분홍 · 호박 · 레몬 · 민트 · 청록 · 하늘 · 파랑 · 남색 · 라일락 · 회색 12가지, 또는 <b>직접 고르기</b>. 주요 버튼·켜진 스위치·고른 것에만 써요.</td></tr>
+<tr><td>글자 크기</td><td>작게 · 보통 · 크게 · 아주 크게</td></tr></table>
+<ul><li>미리보기 아래 <b>지금 · 라이트 · 다크</b>로 다른 밝기에서 어떻게 보일지 바꿔 봐요.</li>
+<li><b>처음 값으로 되돌리기</b>를 누르면 밝기는 RisuAI를 따라가고, 포인트 색은 노을 산호, 글자 크기는 보통이 돼요.</li>
+<li>채팅 테마 애드온을 켜면 이 화면 아래에 <b>내 채팅 테마 만들기</b>가 붙어요(리스 채팅 화면용 테마예요).</li></ul>
+<div class="note"><span class="ico">📌</span><div>예전의 테마 묶음·그라데이션·글래스 테마·모양·글꼴·내 테마 고르기는 2.5.0에서 화면에서 빠졌어요. 예전에 저장한 값은 지워지지 않고 남아 있고, 그 값에서 보던 색 하나를 골라 포인트 색으로 이어 써요.</div></div>
+<div class="demo" id="look-demo"><h4>체험 · 이 사이트에 먼저 입혀 보기</h4><p class="cap">색과 모서리 둥글기를 이 안내서 화면에 미리 입혀 볼 수 있어요. 안내서에서만 바뀌는 거라 앱의 색 이름·선택지와는 달라요.</p><div class="row"><label>강조 색</label><div class="swatches"></div></div><div class="row"><label>모서리</label><input type="range" min="0" max="28" value="14"><button class="chip" id="look-reset">처음대로</button></div>
+<div class="pv" style="margin-top:10px;padding:14px 16px;border:1px solid var(--line);background:var(--card);border-radius:14px"><b>미리보기 카드</b><div style="color:var(--mute);font-size:14px">버튼과 제목, 위쪽 막대에 고른 색이 반영돼요.</div><button class="go" style="margin-top:10px">버튼</button></div></div>
+<h2 id="adv">고급 모드에서 더 바꾸기</h2>
+<p>화면 모드가 <b>고급</b>이면 꾸미기 아래에 칸이 더 생겨요.</p>
+<ul><li><b>메뉴 위치</b> — 왼쪽 메뉴(아이콘 줄) 또는 위쪽 메뉴. PC에서만 바뀌어요.</li>
+<li><b>줄 간격</b> — 넉넉하게 · 촘촘하게</li>
+<li><b>확대율</b> — 막대를 움직이면 창 전체가 함께 커지고 작아져요(85~160%).</li>
+<li><b>고대비</b> — 글자와 바탕의 대비를 크게, 테두리를 굵게 해요.</li>
+<li><b>움직임 줄이기</b> — 화면 전환과 반짝임을 줄여요.</li>
+<li><b>테마 스튜디오</b> — 채팅 테마 애드온이 켜져 있을 때 보여요.</li></ul>
+<p>모듈 이름 색과 폴더 색은 모듈 목록에서 각 모듈의 ⋯ 메뉴로 바꿔요.</p>
+<h2 id="start">시작 안내에서 고르기</h2>
+<p>처음 열면 뜨는 시작 안내의 2단계(화면 모드·글자 크기)와 3단계(밝기·포인트 색)에서 같은 것을 골라요. 고르는 즉시 적용되고 아무것도 초기화하지 않아요. 설정 → 화면·앱 → 도움말 → ‘시작 안내 다시 보기’로 다시 볼 수 있어요. 자세한 건 <a href="start.html#onboarding">처음 사용자 가이드</a>.</p>
 <h2 id="mode">간단 모드와 고급 모드</h2>
-<p>설정 → 화면 모드에서 바꿔요. 간단 모드는 꼭 필요한 것만, 고급 모드는 세부 설정까지 보여요. 두 모드는 같은 데이터를 써요.</p>
+<p>설정 → 화면·앱 → <b>화면 모드</b>에서 바꿔요. 간단 모드는 꼭 필요한 것만, 고급 모드는 세부 설정까지 보여요. 두 모드는 같은 데이터를 써요.</p>
+<div class="tip"><span class="ico">💡</span><div>리스 채팅 화면 자체를 다른 AI 앱처럼 바꾸고 싶다면 <a href="stealth.html">더스크 스텔스</a>를 보세요.</div></div>
 <div class="pager"><a href="image-tags.html"><small>← 이전</small>이미지 태그</a><a class="n" href="stealth.html"><small>다음 →</small>더스크 스텔스</a></div>
-<footer>이 페이지는 CHANGELOG와 README를 바탕으로 해요. 앱 버전에 따라 화면 이름이 조금 다를 수 있어요.</footer>
+<footer>이 페이지는 2.5.0 화면과 CHANGELOG를 바탕으로 해요. 앱 버전에 따라 화면 이름이 조금 다를 수 있어요.</footer>
 </main><aside class="toc"></aside></div>
-<script src="../assets/site.js?v=20261122"></script></body></html>
+<script src="../assets/site.js?v=20261222"></script></body></html>

@@ -12,6 +12,7 @@ import { chatKeyOf } from "../engine/chatkey.js";
 import { collectManaged } from "../engine/lorerules.js";
 import { readPotAffinityFor } from "../engine/affhud.js";
 import { recentlyStreamed } from "./genstate.js";
+import { readCharNow } from "./apiread.js";
 
 const sv = (n) => "$" + n;
 const num = (v) => { const n = Number(v); return v !== "" && v != null && Number.isFinite(n) ? n : null; };
@@ -19,7 +20,7 @@ const WAIT_MS = 180000;
 
 export function createAffHud(api, { store, link = null, ask = null, log = (...a) => console.log("[Dusk 호감도]", ...a), debounceMs = 5000, retryMs = 2000 } = {}) {
   const askAI = ask ?? (async (messages) => runAITask("호감도 HUD", api, messages, await pickForStage(api, "writer")));
-  let timer = null, running = false, dirty = false;
+  let timer = null, running = false, dirty = false, off = false;
 
   const getCfg = async (chaId) => ({ on: false, source: "auto", ...AFF_DEFAULTS, ...((await store.getIndex()).affhud?.[chaId] ?? {}) });
   async function setCfg(chaId, patch) {
@@ -153,7 +154,7 @@ export function createAffHud(api, { store, link = null, ask = null, log = (...a)
   // 옮긴 인물은 $aff_이름_w = 1 — 봇 Lua·Dusk 규칙의 낱말 감지가 그 인물은 건드리지 않는다(위키 값이 우선). HUD 설치와 상관없이 돈다.
   async function syncPeople(ci, ti) {
     if ((await store.getIndex()).settings?.flow?.on !== true) return "off";
-    const character = await api.getCharacterFromIndex(ci), chat = await api.getChatFromIndex(ci, ti);
+    const character = await readCharNow(api, ci), chat = await api.getChatFromIndex(ci, ti);   // 로어북만 본다(다른 채팅 글은 필요 없음)
     if (!character || !chat) return "none";
     const people = collectManaged([...(character.globalLore ?? []), ...(chat.localLore ?? [])]).filter((it) => it.affv);
     if (!people.length) return "none";
@@ -180,7 +181,7 @@ export function createAffHud(api, { store, link = null, ask = null, log = (...a)
       if (!anyOn && !link?.settle) return;
       const seen = anyOn ? await api.getCharacterFromIndex(ci) : null, seenAt = Date.now();
       if (anyOn ? isGenerating(seen) : recentlyStreamed()) {
-        if (Date.now() - since < WAIT_MS) { running = false; timer = setTimeout(() => tick(since), retryMs); }
+        if (!off && Date.now() - since < WAIT_MS) { running = false; timer = setTimeout(() => tick(since), retryMs); }
         return;
       }
       if (link?.settle) await link.settle(ci, ti).catch(() => {});  // 리스폿 Writer가 끝날 때까지 기다린다
@@ -189,13 +190,15 @@ export function createAffHud(api, { store, link = null, ask = null, log = (...a)
     } catch (e) { log("동기화 실패", e?.message ?? e); }
     finally { if (running) running = false; if (dirty) schedule(); }
   }
-  function schedule() { clearTimeout(timer); timer = setTimeout(() => tick(), debounceMs); }
+  function schedule() { clearTimeout(timer); if (off) return; timer = setTimeout(() => tick(), debounceMs); }
   const onOutput = (text) => { schedule(); return text; };  // 본문은 그대로 반환
 
   async function start() {
     if (typeof api.addRisuScriptHandler !== "function") return false;
-    try { await api.addRisuScriptHandler("output", onOutput); return true; } catch (e) { log("출력 훅 등록 실패", e?.message ?? e); return false; }
+    off = false; try { await api.addRisuScriptHandler("output", onOutput); return true; } catch (e) { log("출력 훅 등록 실패", e?.message ?? e); return false; }
   }
 
-  return { start, syncAt, syncPeople, tick, install, uninstall, design, applyDesign, resetDesign, getCfg, setCfg, onOutput, getModule, installMod, uninstallMod, designMod, applyDesignMod, resetDesignMod };
+  function stop() { off = true; dirty = false; clearTimeout(timer); try { Promise.resolve(api.removeRisuScriptHandler?.("output", onOutput)).catch(() => {}); } catch { /* 이미 없음 */ } }   // 신고 #323-13
+
+  return { start, stop, syncAt, syncPeople, tick, install, uninstall, design, applyDesign, resetDesign, getCfg, setCfg, onOutput, getModule, installMod, uninstallMod, designMod, applyDesignMod, resetDesignMod };
 }

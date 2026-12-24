@@ -77,7 +77,7 @@ export async function openAdultSeedModal(ctx, { onSaved = null } = {}) {
     sw("음란도", "lewd", "끄면 0에서 시작해요. 켜면 인물마다 무작위로 정해요(인물 위키 수치)."),
     sw("첫인상", "first", "끄면 0(특별한 끌림·거부감 없음)에서 시작해요. 켜면 나에 대한 첫 끌림/거부감(-3~+3)을 무작위로 정해요."),
     poolsEl, msg,
-    h("div", { class: "rb-mem-edrow", style: "justify-content:flex-end;flex-wrap:wrap" },
+    h("div", { class: "rb-dialog-actions" },
       btn("닫기", { onClick: () => done(null) }),
       btn("저장", { kind: "primary", id: "rb-seed-save", onClick: async () => {
         try { o = await saveSeedOpt(ctx.api, o); onSaved?.(o); ctx.toast(o.on ? "저장했어요. 이제부터 처음 나오는 인물에게 무작위로 정해 줘요." : "저장했어요 (꺼짐)."); done(o); }

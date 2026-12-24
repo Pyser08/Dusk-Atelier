@@ -182,7 +182,7 @@ test("장면 상태창: 상태 줄에서 날짜·시간·장소, 본문에서 �
   assert.equal(sceneOf("상태 줄 없음", f).place, "교실", "없으면 마지막 장면");
   assert.deepEqual(peopleIn(t, f, "봇").map((p) => p.name), ["세라"]);
   const h = scenePanelHtml({ ...s, people: [{ name: "세라", card: "<b>카드</b>" }, { name: "봇" }] });
-  const h2 = scenePanelHtml({ ...s, weather: "비", people: [] }); assert.ok(h2.includes("🌧️") && h2.includes("dkRain"), "비 그림");
+  const h2 = scenePanelHtml({ ...s, weather: "비", people: [] }); assert.ok(h2.includes("🌧️") && h2.includes("dkD110"), "비 그림");
   for (const x of ["x-dusk=\"scene\"", "2026년 3월 2일 (월)", "22:40", "은빛 여관", "등장", 'x-dusk="pc"', "봇"]) assert.ok(h.includes(x), x);
   assert.equal(scenePanelHtml({}), "");
   assert.ok(Object.keys(WX).length >= 10); assert.equal(dateLabel("2026-03-02"), "2026년 3월 2일 (월)");

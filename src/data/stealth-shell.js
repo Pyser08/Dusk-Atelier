@@ -1,3 +1,4 @@
+import { dbLite } from "./dbcache.js";
 import { PRESETS, mergeLabels } from "./stealth.js";
 import { setFoldOn } from "./stealth-fold.js";
 // 더스크 스텔스 '껍데기': 클로드·클로드 코드 모양의 왼쪽 사이드바와 위쪽 제목 줄을 플러그인이 리스 화면 문서에 직접 그린다.
@@ -225,6 +226,8 @@ export function noteHostClick(w) { if (duskOpen.call === false && !duskOpen.v) r
 export function setDuskOpen(v, w) { duskOpen.call = !!v; duskOpen.v = !v; return refreshDuskOpen(w); }
 
 // ── 화면에 붙이기 ──
+// 리스 화면 요소에는 removeAttribute가 없다(부르면 오류가 나서 뒤의 정리가 통째로 건너뛰어졌다, 12-24) → 빈 값으로 바꾸고 CSS는 ="1"만 본다
+export const dropAttr = (el, name) => el.setAttribute(name, "");
 export var shellInfo = { draws: 0, error: "", warn: "" };   // 진단용: 마지막으로 그린 결과
 var ROOT = "stealth-sb", NOTE = "stealth-note", TOP = "stealth-top", POP = "stealth-pop", STY = "stealth-shell-css";
 
@@ -269,8 +272,8 @@ export function createShell(api, opts = {}) {
     let el = await d.querySelector(`[x-dusk="${id}"]`);
     if (!html) { if (el) await el.remove(); return null; }
     if (!el) { el = await d.createElement(tag); await el.setAttribute("x-dusk", id); await (await d.querySelector("body")).appendChild(el); }
-    if (id !== POP && typeof globalThis.DOMParser === "function") { await el.setInnerHTML(""); await mountHtml(d, el, html); }   // 소독기를 거치지 않는 길(포켓리스)
-    else await el.setInnerHTML(id === POP ? html : String(html).replace(/\sclass="/g, ' x-c="').replace(/\sdata-st-/g, " x-st-"));   // DOMParser 없는 곳: 예전처럼 x-* 속성 글로
+    if (typeof globalThis.DOMParser === "function") { await el.setInnerHTML(""); await mountHtml(d, el, html); }   // 소독기를 거치지 않는 길(포켓리스)
+    else await el.setInnerHTML(String(html).replace(/\sclass="/g, ' x-c="').replace(/\sdata-(st-|on=)/g, " x-$1"));   // DOMParser 없는 곳: 예전처럼 x-* 속성 글로
     return el;
   }
   function render(force = false) {
@@ -286,10 +289,10 @@ export function createShell(api, opts = {}) {
       onChat = !!(await d.querySelector(".default-chat-screen, .text-input-area").catch(() => null));
       // 위젯 홈을 켜 두었으면 리스 홈(채팅 밖)에서는 스텔스가 아무것도 그리지 않는다 — 사이드바·상단 줄을 걷고 표식만 남긴다(위젯 홈이 홈을 차지하게)
       if (!onChat && await widgetHomeOn()) {
-        try { const b = await d.querySelector("body"); if (b) { await b.removeAttribute?.("x-dusk-st"); await b.setAttribute("x-dusk-fold", "1"); await b.setAttribute("x-dusk-chat", "0"); await b.setAttribute("x-dusk-wh", "1"); } for (const id of [ROOT, TOP, NOTE, POP]) { const el = await d.querySelector(`[x-dusk="${id}"]`); if (el) await el.remove(); } } catch { /* 다음 차례에 */ }
+        try { const b = await d.querySelector("body"); if (b) { await dropAttr(b, "x-dusk-st"); await b.setAttribute("x-dusk-fold", "1"); await b.setAttribute("x-dusk-chat", "0"); await b.setAttribute("x-dusk-wh", "1"); } for (const id of [ROOT, TOP, NOTE, POP]) { const el = await d.querySelector(`[x-dusk="${id}"]`); if (el) await el.remove(); } } catch { /* 다음 차례에 */ }
         last = "wh"; return;
       }
-      try { if (last === "wh") { const b = await d.querySelector("body"); await b?.removeAttribute?.("x-dusk-wh"); } } catch { /* 없음 */ }
+      try { if (last === "wh") { const b = await d.querySelector("body"); if (b) await dropAttr(b, "x-dusk-wh"); } } catch { /* 없음 */ }
       { const r = await (await d.querySelector("body"))?.getBoundingClientRect?.().catch(() => null); folded = !(r && r.width > 760); }   // 기본: PC 펼침 · 휴대폰 접힘(휴대폰은 펼치면 채팅을 덮는다)
       nativeOpen = await nativeSidebarOpen(d);
       const { ci, ti, char } = await chatInfo(force);
@@ -319,9 +322,9 @@ export function createShell(api, opts = {}) {
       const more = await d.querySelector(`[x-dusk="${TOP}"] [x-st-more]`);
       if (more) await more.addEventListener("click", async () => { plain = !plain; try { const t = await d.querySelector(`[x-dusk="${TOP}"]`); await t?.setAttribute("x-plain", plain ? "1" : "0"); } catch (e) { log("상단 줄 접기 실패", e?.message ?? e); } });
       const bd = await d.querySelector("body");   // 한 번만 단다(body는 다시 그려도 그대로)
-      try { if (bd?.addEventListener && await bd.getAttribute?.("x-st-hc") !== "1") { await bd.setAttribute?.("x-st-hc", "1"); await bd.addEventListener("pointerdown", () => { noteHostClick(); setTimeout(() => { recheckNative().catch(() => {}); }, 350); }); } } catch (e) { log("바깥 클릭 감지 실패", e?.message ?? e); }
+      try { if (bd?.addEventListener && await bd.getAttribute?.("x-st-hc") !== "1") { await bd.setAttribute?.("x-st-hc", "1"); bodyTap = await bd.addEventListener("pointerdown", () => { noteHostClick(); setTimeout(() => { recheckNative().catch(() => {}); }, 350); }); } } catch (e) { log("바깥 클릭 감지 실패", e?.message ?? e); }
       shellInfo.draws++; shellInfo.error = "";
-      if (g) await g.addEventListener("click", () => togglePop().catch((e) => log("설정 열기 실패", e?.message ?? e)));
+      if (g) await g.addEventListener("click", () => togglePop().then(() => {}, (e) => log("설정 열기 실패", e?.message ?? e)));   // 화면 요소를 돌려주면 리스가 넘기지 못해 오류가 난다
     } catch (e) { shellInfo.error = String(e?.message ?? e); log("스텔스 사이드바 그리기 실패", e?.message ?? e); }
   }
   async function setVis(d) {   // 채팅 화면이고, Dusk 창이 닫혀 있고, 리스 순정 사이드바가 닫혀 있을 때만 보인다
@@ -347,7 +350,7 @@ export function createShell(api, opts = {}) {
   async function popModel() {
     const ci = await api.getCurrentCharacterIndex?.();
     const char = Number.isInteger(ci) && ci >= 0 ? await api.getCharacterFromIndex(ci) : null;
-    const db = await api.getDatabase(["modules", "enabledModules", "globalChatVariables"]);
+    const db = await dbLite(api, ["modules", "enabledModules", "globalChatVariables"], { modules: ["id", "customModuleToggle"] });
     const enabled = new Set([...(db?.enabledModules ?? []), ...(char?.modules ?? [])]);
     const mods = (db?.modules ?? []).filter((m) => enabled.has(m?.id));
     const toggles = collectToggles([char?.customModuleToggle, ...mods.map((m) => m.customModuleToggle)]);
@@ -363,30 +366,36 @@ export function createShell(api, opts = {}) {
     const { toggles, vars } = await popModel();
     const rows = toggles.length ? toggles.map((t, i) => {
       const v = toggleValue(t, vars);
-      const ctl = t.type === "toggle" ? `<input class="st-sw" type="checkbox" data-st-t="${i}" ${v ? "checked" : ""}>`
-        : t.type === "select" ? `<select data-st-t="${i}">${t.options.map((o, j) => `<option value="${j}" ${String(v) === String(j) ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`
-          : `<input type="text" data-st-t="${i}" value="${esc(v)}">`;
+      const ctl = t.type === "toggle" ? `<span class="st-sw" data-st-t="${i}" data-on="${v ? 1 : 0}"></span>`
+        : t.type === "select" ? `<span class="st-opts">${t.options.map((o, j) => `<span class="st-opt" data-st-t="${i}" data-st-o="${j}" data-on="${String(v) === String(j) ? 1 : 0}">${esc(o)}</span>`).join("")}</span>`
+          : `<span class="st-val">${esc(v) || "비어 있음"}</span>`;   // 글 칸은 리스가 적은 값을 주지 않아 보여 주기만 한다
       return `<div class="st-pop-row"><label>${esc(t.label)}</label>${ctl}</div>`;
     }).join("") : `<div class="st-sb-empty">이 봇에는 켜고 끌 토글이 없어요</div>`;
-    const el = await put(d, POP, "div", `<h4>설정</h4>${rows}`, "st-pop");
+    const el = await put(d, POP, "div", `<h4>설정</h4>${rows}${toggles.some((t) => t.type === "text") ? '<div class="st-sb-empty">글 칸은 리스 메뉴에서 바꿀 수 있어요</div>' : ""}`, "st-pop");
     popOpen = true;
+    const q = (i, j) => d.querySelector(`[x-dusk="${POP}"] [x-st-t="${i}"]${j == null ? "" : `[x-st-o="${j}"]`}`), save = async (key, v, undo) => { try { await setVar(key, v); } catch (e) { log("토글 저장 실패", e?.message ?? e); await undo(); } };
     for (let i = 0; i < toggles.length; i++) {
-      const t = toggles[i], c = await d.querySelector(`[x-dusk="${POP}"] [data-st-t="${i}"]`);
-      if (!c) continue;
-      await c.addEventListener("change", async (ev) => {
-        try {
-          const val = t.type === "toggle" ? (await c.getChecked?.() ?? ev?.target?.checked) : (await c.getValue?.() ?? ev?.target?.value);
-          await setVar(t.key, t.type === "toggle" ? (val ? "1" : "0") : val ?? "");
-        } catch (e) { log("토글 저장 실패", e?.message ?? e); }
-      });
+      const t = toggles[i];
+      if (t.type === "toggle") {
+        const c = await q(i); if (!c) continue; let on = !!toggleValue(t, vars);
+        await c.addEventListener("click", async () => { on = !on; const v = on; await c.setAttribute("x-on", v ? "1" : "0"); await save(t.key, v ? "1" : "0", async () => { on = !v; await c.setAttribute("x-on", on ? "1" : "0"); }); });
+      } else if (t.type === "select") {
+        const opts = await Promise.all(t.options.map((_, j) => q(i, j))); let cur = String(toggleValue(t, vars));
+        const mark = (v) => Promise.all(opts.map((o, j) => o?.setAttribute("x-on", String(j) === v ? "1" : "0")));
+        for (let j = 0; j < opts.length; j++) await opts[j]?.addEventListener("click", async () => { const was = cur; cur = String(j); await mark(cur); await save(t.key, cur, async () => { cur = was; await mark(cur); }); });
+      }
     }
     return el;
   }
+  let bodyTap = null;   // 신고 #323-13: body에 단 듣기. 끌 때 표시와 함께 떼야 다시 켠 쪽이 새로 단다
   async function closePop() { popOpen = false; try { const d = await ensureDoc(); await put(d, POP, "div", ""); } catch { /* 이미 없음 */ } }
   async function destroy() {
     dead = true; clearInterval(timer);
     await inflight.catch(() => {});   // 그리던 중이면 끝난 뒤에 지운다(지운 뒤 다시 붙는 것 방지)
-    try { const d = await ensureDoc(); const b = await d?.querySelector("body"); if (b) { await b.removeAttribute?.("x-dusk-st"); await b.removeAttribute?.("x-dusk-chat"); } for (const id of [ROOT, NOTE, TOP, POP, STY]) { const el = await d?.querySelector(`[x-dusk="${id}"]`); if (el) await el.remove(); } } catch { /* 화면이 이미 없음 */ }
+    const d = await ensureDoc().catch(() => null); if (!d) return;
+    // 붙인 것부터 지운다(표식 정리가 실패해도 사이드바가 남지 않게)
+    for (const id of [ROOT, NOTE, TOP, POP, STY]) { try { await (await d.querySelector(`[x-dusk="${id}"]`))?.remove(); } catch { /* 이미 없음 */ } }
+    try { const b = await d.querySelector("body"), id = bodyTap; bodyTap = null; if (id != null) await b?.removeEventListener?.("pointerdown", id); for (const n of ["x-st-hc", "x-dusk-st", "x-dusk-chat"]) if (b) await dropAttr(b, n); } catch { /* 화면이 이미 없음 */ }
   }
   // 점검 보고(#83) 2-6: 탭이 숨겨져 있으면 6초마다 캐릭터·채팅을 읽지 않는다
   timer = setInterval(() => { if (globalThis.document?.visibilityState === "hidden") return; render(false); }, opts.poll ?? 6000);   // 0.3.43: 4초→6초(채팅 중 브리지 호출 줄이기). 화면을 누르면 바로 다시 본다

@@ -24,7 +24,7 @@ const NEEDS_URL = new Set(["ollama", "custom"]);
 const fmt = (n) => Number(n ?? 0).toLocaleString();
 
 const GK = { "무엇을 기억할까요?": "level", "기억 방식": "mode", "AI 모델": "model" };
-export async function flowSections(ctx, host, { redraw, part = "all" }) {
+export async function flowSections(ctx, host, { redraw, part = "all", noAdult = false }) {
   ensureMemAddonCss(ctx);   // i 설명(AI 호출 배지)용   // 2.2.0 part: "basic"(설정 탭: 고급 모드·AI 모델·성인 항목 없음) · "adv"(고급 탭) · "adult"(NSFW 설정 장면·수위 탭)
   const M = ctx.memory;
   if (!M.flow) return replace(host);
@@ -161,6 +161,7 @@ export async function flowSections(ctx, host, { redraw, part = "all" }) {
 
   // ---- 3-2) 성인 항목 (기본 꺼짐, 접힌 곳): 욕구 기록 → 월경·임신 기록(스위치 + 임신 확률 배수)
   const adultHost = h("div");
+  let paintAdv = async () => {};   // 2.5.7: '성인 항목'만 그릴 때(part=adult)는 고급 칸이 없다 → 빈 일. 아래에서 진짜로 바뀐다(전엔 스위치를 누르면 오류)
   const paintAdult = () => {
     const snap = st.rawSnapshot(), op = snap.features.openness ?? {}, desire = snap.sexualDesireEnabled === true, cycle = op.cycle === true;
     const ed = (fn) => { const added = save(fn); paintAdult(); if (added.length || !snap.features.openness?.cycle !== !st.rawSnapshot().features.openness?.cycle) paintAdv().catch(() => {}); };
@@ -196,7 +197,7 @@ export async function flowSections(ctx, host, { redraw, part = "all" }) {
 
   // ---- 5) 고급 모드: 켜면 리수폿의 세부 기능(추가 프롬프트·Hypa·Copilot/Vertex·실행 기록…)이 보인다.
   const advHost = h("div"), advSw = h("div"), modelAdv = h("div");
-  const paintAdv = async () => {
+  paintAdv = async () => {
     const on = ((await M.store.getIndex()).settings.flow ?? {}).advanced === true;
     replace(advSw, toggleRow("고급 모드", "리수폿에서 온 세부 기능을 모두 보여 줘요. 처음이면 꺼 두세요. 꺼도 설정값은 그대로 남아요.", on, async (v) => { await M.store.updateIndex((i) => { i.settings.flow = { ...(i.settings.flow ?? {}), advanced: v }; }); await apply(); redraw(); }));
     if (on) { await advancedGlobal(ctx, advHost, { redraw, st, apply }); await advancedModel(ctx, modelAdv, { apply, repaint: () => { paintModel(); paintAdv(); } }); } else { replace(advHost); replace(modelAdv); }
@@ -213,7 +214,7 @@ export async function flowSections(ctx, host, { redraw, part = "all" }) {
   replace(host,
     sec("무엇을 기억할까요?", "수준을 고르면 아래 카드가 같이 바뀌어요. 바로 저장되고 다음 응답부터 적용돼요.", lvHost, featHost),
     sec("기억 방식", null, modeHost),
-    adultHost,   // addon-rebuild: 성인 항목은 장기 기억(인물 위키 설정 › 설정)에서도 — Erosync 애드온이 없으면 여기만
+    noAdult ? null : adultHost,   // 신고 #316: ‘인물 위키 · NSFW 설정’ 한 장에서는 아래 NSFW 묶음에 같은 칸이 있어 두 번 나왔다. addon-rebuild: 성인 항목은 장기 기억(인물 위키 설정 › 설정)에서도 — Erosync 애드온이 없으면 여기만
     part === "basic" ? null : sec("AI 모델", "기록과 정리를 맡길 모델이에요. 모르겠으면 ‘리스 보조 모델’로 두세요.", cfgHost, modelAdv),
     // 신고 #207: 기억 백업이 ‘기록 보기 › 더보기’ 안에만 있어 못 찾았다 → 설정에도 둔다
     sec("기억 백업 · 옮기기", "모든 채팅의 장기 기억(인물·기록·상황·세계선·위키)을 파일 하나로 내보내거나, 그 파일을 불러와요. 다른 기기로 옮길 때도 써요.",

@@ -2,6 +2,7 @@
 // 봇 할당은 페르소나 공방의 '이 봇 기본 페르소나'(data/personabotdef.js, dusk.personaBotDefaults)와 같은 저장값을 쓴다.
 // 이 훅이 켜져 있으면 personabotdef의 훅은 넣지 않고 물러난다(같은 설명이 두 번 들어가지 않게).
 import { createSideCheck } from "./sidecheck.js";
+import { readCharNow } from "./apiread.js";
 import { loadBotDefaults, saveBotDefaults } from "./personabotdef.js";
 import { planFit, personaVariants, swapPersona, nameNote, textHash, botBrief, fitPrompt, readSamples, readOne } from "../engine/personafit.js";
 import { runAITask } from "../engine/runai.js";
@@ -26,7 +27,7 @@ export function createPersonaFit(api, { log = (...a) => console.log("[Dusk Ateli
     if (!chat) return null;
     if (bot.ci !== ci || (withChar && !bot.char)) {
       let c = null;
-      try { c = await api.getCharacterFromIndex(ci); } catch { /* 봇 정보 없이 */ }
+      try { c = await readCharNow(api, ci); } catch { /* 봇 정보 없이 */ }
       bot.ci = ci; bot.id = c?.chaId ? String(c.chaId) : ""; bot.name = c?.name ?? "";
       bot.char = withChar ? c : null;   // 카드 통째 복사는 크니 AI로 맞출 때만 들고 있는다
     }

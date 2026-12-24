@@ -30,7 +30,7 @@ export function advancedGroups(ctx, { cur, idx, redraw }) {
   const loadMore = () => { if (!loaded) { loaded = true; renderGlobalSettings(ctx, detailHost, { redraw, bare: true }).catch(fail(ctx)); } };
 
   // 자동 기록·인물 추적·리수폿 고급 설정은 장기 기억 → 리수폿 화면으로 옮겼다(2.0.0)
-  const trackingHost = h("section", { class: "rb-card rb-mem-sec" }, h("h3", null, "자동 기록 · 인물 추적"), h("p", { class: "rb-muted" }, "인물 위키 설정 → 고급 탭으로 옮겼어요."),
+  const trackingHost = h("section", { class: "rb-card rb-mem-sec" }, h("h3", null, "자동 기록 · 인물 추적"), h("p", { class: "rb-muted" }, "장기 기억 → 설정 → 인물 위키 고급으로 옮겼어요."),
     h("div", { class: "rb-mem-sact" }, btn("인물 위키 설정 열기", { onClick: () => { const m = ctx.state.mem ??= {}; m.page = "pot"; m.potTab = "adv"; redraw(); } })));
   const diag = section("진단", h("div", { class: "rb-muted rb-mem-diag" }, diagText(M.runner?.session?.() ?? {})),
       h("details", { class: "rb-mem-man" }, h("summary", null, "마지막 요청에 넣은 기억 보기"), man
@@ -43,7 +43,7 @@ export function advancedGroups(ctx, { cur, idx, redraw }) {
       section(["이 봇에서 기록하지 않을 이름", "bot"], h("div", { class: "rb-mem-chats" }, (bot.ignore ?? []).map((n) => h("button", { type: "button", class: "rb-chip", title: "눌러서 제거", onClick: () => M.store.updateIndex((i) => { i.bots[cur.chaId].ignore = i.bots[cur.chaId].ignore.filter((x) => x !== n); }).then(redraw) }, n, " ✕")), ignIn))] },
     { id: "store", title: "대화에 넣기", sub: "넣는 항목·로어", kids: [
       section("대화에 넣기", sw("기억을 대화에 넣기", S.inject.on !== false, (s, v) => { s.inject.on = v; }),
-        sw("장부 넣기 (열린 항목·관계 변화·지식 경계)", S.inject.plus !== false, (s, v) => { s.inject.plus = v; }),
+        sw("장부 넣기 (안 풀린 이야기·관계 변화·지식 경계)", S.inject.plus !== false, (s, v) => { s.inject.plus = v; }),
         sw("인물 관점·내면·기대 불일치 넣기 (토큰이 늘 수 있어요)", S.inject.stage3 !== false, (s, v) => { s.inject.stage3 = v; })),  // 사람다운 기억·감정 식음·거짓말 추적은 간단 모드 '기억 옵션'에만 둔다
       loreEditor(ctx, cur)] },  // 대화에 들어가는 로어 편집
     { id: "diag", title: "진단 · 기억 데이터 편집", sub: "마지막 요청에 넣은 기억 보기", kids: [diag, memoryEditor(ctx, cur, { redraw })] },

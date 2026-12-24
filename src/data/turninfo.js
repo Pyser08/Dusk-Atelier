@@ -3,6 +3,9 @@
 // · 응답(output): 응답 앞부분 열쇠를 붙여 저장, 첫 글자·마지막 글자 시각으로 시간을 잰다
 // · 화면(display): 열쇠가 맞는 응답 아래에 접는 블록을 붙인다 (저장된 채팅은 건드리지 않음)
 // RisuBard(bardWiki 있음)에서는 쓰지 않는다. 훅 안에서는 오래 기다리지 않는다(HOST-COMPAT 3-3).
+import { createLateBox, pushBox } from "./latebox.js";
+import { sharedPerf } from "./perf.js";
+import { loadBoxTone } from "./boxtone.js";
 import { createSideCheck } from "./sidecheck.js";
 import { createBoxPlacer } from "./boxplace.js";
 import { headKey, tailKey, midKey, matchRecord } from "../engine/lorelog.js";
@@ -33,7 +36,7 @@ const KEYFRAMES = "@keyframes dusk-dice-roll{0%{transform:rotate(-220deg) scale(
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const textOf = (c) => typeof c === "string" ? c : Array.isArray(c) ? c.map((p) => typeof p === "string" ? p : p?.text ?? "").join("\n") : String(c ?? "");
 
-export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSource = () => null, loreFor = () => null, loreLast = () => null, now = Date.now, chip = true, quietMs = null, watchReplacers = null, relastMs = 300, log = (...a) => console.log("[Dusk 호출표시]", ...a) } = {}) {
+export function createTurnInfo(api, { lateDoc = null, layout = null, onCacheAlert = null, diceSource = () => null, loreFor = () => null, loreLast = () => null, now = Date.now, chip = true, quietMs = null, watchReplacers = null, relastMs = 300, log = (...a) => console.log("[Dusk 호출표시]", ...a) } = {}) {
   let lastMainAt = 0, cacheAlert = true, prevMsgs = null, cacheLog = [], diceShow = false, callShow = false, recs = null, pending = null, saveTimer = null, hooked = false, quiet = null, names = { at: -Infinity, main: "", sub: "" };
   // RisuBard: 주사위 결과 표시만 쓴다(요청 순서 바꾸기·캐시 알림·호출 표시는 안 씀). 출력 훅이 안 불리는 호스트면 화면에 처음 뜨는 새 응답에 마지막 주사위를 붙인다
   const bard = () => isBardHost(api), supported = () => true;
@@ -172,7 +175,7 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
   function alertCache(pi, cause = null) {
     try { onCacheAlert?.(pi); } catch { /* 알림만 실패 */ }
     if (!chip || callShow) return;   // 호출 표시가 켜져 있으면 그 칩에 이미 캐시 %가 나온다
-    chipSet(`⚠ 캐시가 깨졌어요 · ${cacheLine(pi)}`, `<div style='opacity:.75'>앞부분이 바뀌면 그 뒤 전체를 새로 읽어서 비용·시간이 늘어요. 옛 메시지를 고쳤다면 자연스러운 일이에요.</div>${cause ? `<div style='margin-top:2px'>${esc(cause.text)}</div>` : ""}<div style='opacity:.6;margin-top:2px'>자세히: 장기 기억 → 고급 → 캐시 진단</div>`);
+    chipSet(`⚠ 캐시가 깨졌어요 · ${cacheLine(pi)}`, `<div style='opacity:.75'>앞부분이 바뀌면 그 뒤 전체를 새로 읽어서 비용·시간이 늘어요. 옛 메시지를 고쳤다면 자연스러운 일이에요.</div>${cause ? `<div style='margin-top:2px'>${esc(cause.text)}</div>` : ""}<div style='opacity:.6;margin-top:2px'>자세히: 장기 기억 → 설정 → 인물 위키 고급 → 캐시 진단</div>`);
     clearTimeout(ui.hide); ui.hide = setTimeout(chipRemove, 9e3);
   }
   // ── 훅 ──
@@ -266,27 +269,31 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
     } catch { return 0; }
   }
   const onAfter = async (content) => { try { const rec = pending; if (rec && !rec.done && !rec.aux) { rec.final = true; if (rec.firstAt) { clearTimeout(quiet); quiet = setTimeout(settle, 300); } } } catch { /* 표시만 */ } return content; };
-  async function onDisplay(text) {
+  // 12-23 신고 #327·#328: 기록·채팅 읽기가 늦으면 글을 먼저 보여 주고 상자는 나중에 채운다(data/latebox.js). 늦은 뒤에는 주사위를 가져가지 않는다(다음에 그릴 때 붙는다)
+  const lateBox = createLateBox({ doc: lateDoc, log, perf: sharedPerf() });
+  const onDisplay = (text) => (diceShow || callShow ? lateBox.run(text, (ctx) => compose(text, ctx), (t, h) => boxes.place(t, h, { waitMs: 60 })) : text);
+  async function compose(text, ctx) {
     try {
       if (!supported() || typeof text !== "string" || text.includes('x-dusk="turn"') || text.includes('x-dusk="dice"')) return text;
       if (!diceShow && !callShow) return text;
       await ensure(); let rec = matchRecord(recs, text);
-      if (!rec && diceShow && !outputSeen) rec = await claimDice(text);
+      if (!rec && diceShow && !outputSeen && !ctx.late) rec = await claimDice(text, ctx);
       if (rec && !(await inChat(rec))) rec = null;
       let add = ""; const marks = diceShow ? parseRollMarks(text) : [];
       if (diceShow && rec?.dice) add += diceHtml(rec, marks);
       else if (marks.length && (await markInChat(text))) add += diceHtml(null, marks);   // 신고 #170: 기록이 밀려났거나 다른 플러그인·편집이 글을 바꿔 짝이 안 맞아도 본문의 판정 표식으로
       if (!rec && !add) return text;
       if (rec && callShow && !bard()) add += callHtml(rec, await loreFor?.(text));
+      pushBox(ctx, add); if (ctx.late) return text;
       return boxes.place(text, add);   // 12-09 신고 #119: 봇 패널 밖으로
     } catch { return text; }
   }
 
   // 출력 훅이 안 불리는 호스트(RisuBard 등): 아직 어느 응답에도 안 붙은 최근 주사위(10분 안)를 처음 뜨는 새 응답에 붙인다
-  async function claimDice(text) {
+  async function claimDice(text, ctx = null) {
     const d = diceSource?.(); if (!d || claimed.has(d.at) || now() - d.at > 600e3) return null;
     const head = headKey(text); if (head.length < 4 || (recs ?? []).some((r) => r.dice && r.at >= d.at - 2000)) return null;
-    if (!(await inChat({ head, tail: tailKey(text), mid: midKey(text) })) || claimed.has(d.at)) return null;   // 배경 HTML 같은 글이 주사위를 가져가지 않게
+    if (!(await inChat({ head, tail: tailKey(text), mid: midKey(text) })) || claimed.has(d.at) || ctx?.late) return null;   // 배경 HTML 같은 글이 주사위를 가져가지 않게
     claimed.add(d.at);
     const rec = pending && pending.at <= d.at + 2000 ? pending : { at: d.at, startAt: d.at, aux: false, model: "", inTok: 0, firstAt: 0, lastAt: 0 };
     pending = null; commit(rec, head, text); rec.done = true; save();
@@ -313,16 +320,18 @@ export function createTurnInfo(api, { layout = null, onCacheAlert = null, diceSo
     try {
       if (typeof api.addRisuReplacer === "function") { await api.addRisuReplacer("beforeRequest", beforeRequest); try { await api.addRisuReplacer("afterRequest", onAfter); } catch { /* 예전 호스트 */ } }
       if (typeof api.addRisuScriptHandler === "function") { onOutput.duskTag = onDisplay.duskTag = "turninfo"; await api.addRisuScriptHandler("output", onOutput); await api.addRisuScriptHandler("display", onDisplay); }
-      hooked = true;
+      hooked = true; ensure().catch(() => {});   // 12-23: 기록을 미리 읽어 첫 답이 기다리지 않게
       unAux ??= onAux(noteSide);
       // 요청 훅은 등록 순서대로 불린다. Dusk의 다른 훅(장기 기억 등)이 나중에 붙어도 최종 프롬프트를 보도록 잠시 뒤 맨 뒤로 다시 단다.
       setTimeout(() => relast(), 5000);
       // 2.1.4: 애드온(장기 기억 등)은 5초보다 늦게 붙을 수 있다 → 다른 beforeRequest 훅이 붙을 때마다 다시 맨 뒤로(입력 내역이 최종 프롬프트를 세게)
-      if (typeof watchReplacers === "function" && !unwatch) unwatch = watchReplacers((type, fn) => { if (type === "beforeRequest" && fn !== beforeRequest && !fn?.[Symbol.for("dusk.lastHook")]) { clearTimeout(relastTimer); relastTimer = setTimeout(() => relast(), relastMs); } });
+      // 신고 #305: 장기 기억의 맨 뒤 훅(캐시 맞춤·옛 대화 자르기)도 LAST 표시라 예전엔 무시했다 → 어느 쪽이 마지막인지 정해지지 않아 자르기 전 글로 '앞부분 같음'을 셌다.
+      //   이제 그 훅이 다시 붙어도 호출 표시가 그 뒤로 간다(맨 뒤 훅은 LAST 표시인 이 훅을 무시하므로 서로 밀어내지 않는다)
+      if (typeof watchReplacers === "function" && !unwatch) unwatch = watchReplacers((type, fn) => { if (type === "beforeRequest" && fn !== beforeRequest) { clearTimeout(relastTimer); relastTimer = setTimeout(() => relast(), relastMs); } });
     } catch (e) { log("훅 등록 실패", e?.message ?? e); }
     return hooked;
   }
-  async function start() { diceShow = await loadDiceShow(api); callShow = await loadCallShow(api); cacheAlert = await loadCacheAlert(api); if (supported() && (diceShow || callShow || cacheAlert || layout)) await hook(); return supported(); }
+  async function start() { await loadBoxTone(api); diceShow = await loadDiceShow(api); callShow = await loadCallShow(api); cacheAlert = await loadCacheAlert(api); if (supported() && (diceShow || callShow || cacheAlert || layout)) await hook(); return supported(); }
   async function setCacheAlert(v) { cacheAlert = !!v; await api.pluginStorage.setItem(CACHE_ALERT_KEY, cacheAlert ? "on" : "off"); if (cacheAlert) await hook(); return cacheAlert; }
   async function setDiceShow(v) { diceShow = !!v; await api.pluginStorage.setItem(DICE_SHOW_KEY, diceShow ? "on" : "off"); if (diceShow) await hook(); return diceShow; }
   async function setCallShow(v) { callShow = !!v; await api.pluginStorage.setItem(CALL_SHOW_KEY, callShow ? "on" : "off"); if (callShow) await hook(); else { stopTick(); chipRemove(); } return callShow; }

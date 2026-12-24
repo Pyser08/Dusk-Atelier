@@ -51,6 +51,8 @@ export function boxSpot(text, rules) {
 export function placeBox(text, html, rules, spot) {
   const t = String(text ?? ""), h = String(html ?? "");
   if (!h) return t;
+  // 12-23: 캐시 상자는 늘 알약 줄(로어북·주사위·모델 호출)보다 위에. 먼저 붙은 알약이 있으면 그 앞에 넣는다
+  if (h.includes('x-dusk="cache"')) { const i = t.search(/\n\n<details x-dusk="(lore|dice|turn)"/); if (i >= 0) return t.slice(0, i) + h + t.slice(i); }
   if (t.includes(BOX_ANCHOR)) return t.replace(BOX_ANCHOR, () => h + BOX_ANCHOR);   // 신고 #211: 글 안의 $& 등이 바뀌지 않게
   const p = spot ?? boxSpot(t, rules);
   return p === END_LINE ? `${t}\n${h}` : p < 0 ? t + h : t.slice(0, p) + "\n" + h + BOX_ANCHOR + t.slice(p);

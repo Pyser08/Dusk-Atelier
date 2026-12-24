@@ -16,6 +16,7 @@ import { ZONES } from "../../../engine/weather.js";
 import { GRADES } from "../../../engine/memorygrade.js";
 import { wikiNote } from "../../../engine/personview.js";
 import { openItems, timelineOf } from "../../../engine/memoryplus.js";
+import { shownWhen } from "../../../engine/storydate.js";
 import { CLOSE_HOW } from "../../../engine/memorylines.js";
 import { LINK_KINDS } from "../../../engine/wikilinks.js";
 import { plusOf } from "../../../engine/storyplus.js";
@@ -95,7 +96,7 @@ function worldModel(env) {
     del: local ? () => editFolder(env, (f) => { const o = f.routine?.[key]; if (!o) return; o.list = o.list.filter((x) => x.part !== r.part); if (!o.list.length) delete f.routine[key]; }) : null })) }));
   const focus = m.worldFocus || null; if (focus) m.worldFocus = "";
   return { setSec: (v) => { m.worldSec = { doc: "docs", goal: "goals", rumor: "rumors", cal: "cal", ripple: "ripple", routine: "routine" }[v] ?? "docs"; }, on: env.idx?.settings?.inject?.world === true, canEdit: local, sec: { docs: "doc", goals: "goal", rumors: "rumor", cal: "cal", ripple: "ripple", routine: "routine" }[m.worldSec] ?? "doc", focus,
-    openSettings: () => { m.page = "home"; m.memTab = "opt"; env.redraw(); },
+    openSettings: () => { m.page = "home"; m.memTab = "opt"; m.homeSub = "settings"; env.redraw(); },
     docs, addDoc, goals, rumors: rum, cal, climate: cl ? { zone: ZONES[cl.zone]?.label ?? cl.zone, hemi: cl.hemi === "S" ? "남반구" : "북반구", region: cl.region ?? "", months: cl.months ?? 12, mdays: cl.mdays ?? 0 } : null,
     weather: w?.w ?? "", editClimate, editWeather, ripple, routine };
 }
@@ -109,7 +110,7 @@ function sceneModel(env) {
   const latest = scenes.at(-1)?.id;
   const list = scenes.map((s) => {
     const rs = bySit.get(s.id) ?? [], top = rs.reduce((b, r) => GRADES.indexOf(r.g) > GRADES.indexOf(b) ? r.g : b, "");
-    return { id: s.id, at: s.at ?? null, place: s.place ?? "", when: s.when ?? "", sum: s.sum ?? "", facts: (s.facts ?? []).slice(0, 3), wiki: !!s.wiki, recs: rs.length, top,
+    return { id: s.id, at: s.at ?? null, place: s.place ?? "", when: shownWhen(s.when ?? ""), sum: s.sum ?? "", facts: (s.facts ?? []).slice(0, 3), wiki: !!s.wiki, recs: rs.length, top,
       who: (s.who ?? []).map(shownName),
       now: s.id === latest ? (s.who ?? []).map((n) => [shownName(n), safe(() => wikiNote(folder.wiki, n, "core.current_state", 90), "")]).filter(([, t]) => t) : null,
       editWhen: local ? () => editSceneWhen(env, s.id, s.when) : null,
@@ -152,7 +153,7 @@ function openModel(env) {
     } : {}) });
   const list = [...safe(() => openItems(folder), []).map((x) => one(x, false)), ...safe(() => openItems(folder, { closed: true }), []).map((x) => one(x, true))];
   const add = local ? async () => {
-    const v = await promptDialog(ctx.win, { title: "열린 항목 추가", label: "약속·복선·의문 (80자)", ok: "추가" }); if (!v?.trim()) return;
+    const v = await promptDialog(ctx.win, { title: "안 풀린 이야기 추가", label: "약속·복선·의문 (80자)", ok: "추가" }); if (!v?.trim()) return;
     editFolder(env, (f) => { (f.open ??= []).push({ id: "o_" + Date.now().toString(36), text: v.trim().slice(0, 80), kind: "question", who: [], at: f.cursor?.at ?? null, at_ms: Date.now(), closed: false }); });
   } : null;
   return { list, add, bard: !local, doneOpen: !!m.openDone, setDoneOpen: (v) => { m.openDone = v; } };

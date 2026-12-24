@@ -1,5 +1,6 @@
 // 2.2.6 장기기억 애드온이 직접 넣는 CSS(애인 분홍·새 감정 색, 게이지 배수 카드, 관계도 시점 막대·관계도 바꾸기 단추).
 // 코어 styles.js에 두면 애드온만 올려서는 반영되지 않으므로, 화면을 그릴 때 한 번 <style>로 붙인다.
+import { WIKI_MOON_CSS } from "./wikimoon.js";
 import { SUBTABS_CSS } from "./subtabs.js";
 import { LIFE_CSS } from "./lifecards.js";
 import { EXTRA_CSS } from "./extracards.js";
@@ -101,7 +102,7 @@ export const MEM_ADDON_CSS = `.rb-wk-auto{flex-wrap:wrap;min-width:0}.rb-wk-auto
 .rb-rm-row .t{display:flex;height:10px;border-radius:999px;background:color-mix(in srgb,var(--c) 12%,transparent);overflow:hidden}.rb-rm-row .t.l{justify-content:flex-end}
 .rb-rm-row .t i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 55%,#fff),var(--c));box-shadow:0 0 8px color-mix(in srgb,var(--c) 50%,transparent);animation:rbRmGrow .8s cubic-bezier(.2,.8,.2,1) both}.rb-rm-row .t.l i{background:linear-gradient(270deg,color-mix(in srgb,var(--c) 55%,#fff),var(--c));transform-origin:right}.rb-rm-row .t.r i{transform-origin:left}
 @keyframes rbRmGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-.rb-rm-leg{display:flex;justify-content:space-between;font-size:10.5px}
+.rb-rm-leg{display:flex;justify-content:space-between;font-size:11px}
 .rb-rm-card .rb-wk2-chips{margin-top:2px}
 .rb-tie-g{border:1px solid var(--rb-line);border-radius:12px;padding:4px 10px 6px;margin:0 0 8px}.rb-tie-g legend{font-size:11.5px;font-weight:700;padding:0 4px;color:var(--rb-acc)}
 @media (prefers-reduced-motion:reduce){.rb-rm-row .t i{animation:none}}
@@ -203,7 +204,7 @@ export const MEM_ADDON_CSS = `.rb-wk-auto{flex-wrap:wrap;min-width:0}.rb-wk-auto
 @media (max-width:760px){
 .rb-wk2-iside .rb-wk4-hero{flex-direction:row;align-items:center;flex-wrap:wrap}.rb-wk2-iside .rb-wk4-hero>.rb-avatar,.rb-wk2-iside .rb-wk4-hero>.rb-mem-av{transform:scale(1.2);margin:4px 8px}.rb-wk2-iside .rb-wk4-hname{flex:1 1 200px;width:auto}}
 .rb-wk4-people .rb-wk-row.me{background:color-mix(in srgb,#6f9dff 14%,transparent)!important;border-color:color-mix(in srgb,#6f9dff 60%,transparent)!important;margin-right:6px}
-.rb-wk4-people .rb-wk-row.me .name::before{content:"나";display:inline-block;margin-right:5px;padding:0 6px;border-radius:999px;background:#6f9dff;color:#fff;font-size:10.5px;line-height:17px;vertical-align:1px}
+.rb-wk4-people .rb-wk-row.me .name::before{content:"나";display:inline-block;margin-right:5px;padding:0 6px;border-radius:999px;background:#6f9dff;color:#fff;font-size:11px;line-height:17px;vertical-align:1px}
 .rb-wk4-people .rb-wk-row.me[aria-pressed=true]{border-color:#6f9dff!important;box-shadow:0 0 0 1px #6f9dff inset!important}
 .rb-wk4-people .rb-wk-row.me+.rb-wk-row{margin-left:4px;position:relative}.rb-wk4-people .rb-wk-row.me::after{content:"";position:absolute;right:-7px;top:8px;bottom:8px;width:1px;background:var(--rb-line3)}.rb-wk4-people .rb-wk-row.me{position:relative}
 .rb-wk2-imain{container-type:inline-size;container-name:wk4m}
@@ -268,7 +269,7 @@ export const MEM_ADDON_CSS = `.rb-wk-auto{flex-wrap:wrap;min-width:0}.rb-wk-auto
 .rb-cyc-stat.acc{background:linear-gradient(135deg,color-mix(in srgb,#ff6fae 22%,transparent),color-mix(in srgb,#c58bf5 16%,transparent));color:#c2347e}
 .rb-cyc-strip{display:flex;gap:2px;padding:4px 0}.rb-cyc-strip i{flex:1;height:18px;border-radius:4px;background:var(--rb-surf2);position:relative;animation:rbGxPop .3s both}
 .rb-cyc-strip i.p{background:#ef6a8a}.rb-cyc-strip i.f{background:color-mix(in srgb,#ff9fcf 70%,transparent)}.rb-cyc-strip i.ov{background:#e94fb1;box-shadow:0 0 8px #e94fb1}
-.rb-cyc-strip i.now{outline:2px solid var(--rb-text);outline-offset:1px;z-index:1}.rb-cyc-strip i.now::after{content:"오늘";position:absolute;top:-17px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:700;white-space:nowrap;color:var(--rb-text)}
+.rb-cyc-strip i.now{outline:2px solid var(--rb-text);outline-offset:1px;z-index:1}.rb-cyc-strip i.now::after{content:"오늘";position:absolute;top:-17px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;white-space:nowrap;color:var(--rb-text)}
 .rb-cyc-strip{margin-top:14px}
 .rb-cyc-legend{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--rb-sub)}.rb-cyc-legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .rb-cyc-legend .p::before{background:#ef6a8a}.rb-cyc-legend .f::before{background:#ff9fcf}.rb-cyc-legend .ov::before{background:#e94fb1}.rb-cyc-legend small{margin-left:auto}
@@ -424,14 +425,14 @@ export const MEM_ADDON_CSS = `.rb-wk-auto{flex-wrap:wrap;min-width:0}.rb-wk-auto
 .rb-emo2-big.cracked .track{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 14%,var(--rb-surf2)) 0 5px,var(--rb-surf2) 5px 10px)!important}
 .rb-emo2-big.cracked .track i{-webkit-mask:linear-gradient(90deg,#000 0 44%,transparent 44% 47%,#000 47%);mask:linear-gradient(90deg,#000 0 44%,transparent 44% 47%,#000 47%)}
 .rb-emo2-big.broken .track i{filter:grayscale(.7);-webkit-mask:linear-gradient(90deg,#000 0 30%,transparent 30% 34%,#000 34% 62%,transparent 62% 67%,#000 67%);mask:linear-gradient(90deg,#000 0 30%,transparent 30% 34%,#000 34% 62%,transparent 62% 67%,#000 67%)}
-.rb-emo2-big.broken b{text-decoration:line-through;text-decoration-color:#ef5350}.rb-emo2-big.cracked small::after,.rb-emo2-big.broken small::after{content:" 💔";font-size:10px}
+.rb-emo2-big.broken b{text-decoration:line-through;text-decoration-color:#ef5350}.rb-emo2-big.cracked small::after,.rb-emo2-big.broken small::after{content:" 💔";font-size:11px}
 .rb-wk2-iside .rb-wk2-glance{max-height:360px;overflow-y:auto;scrollbar-width:thin;padding-right:2px}
 `;
 
 export function ensureMemAddonCss(ctx) {
   try {
     const docs = new Set([ctx?.win?.ownerDocument, typeof document !== "undefined" ? document : null].filter(Boolean));
-    for (const d of docs) if (!d.getElementById("rb-memaddon-css")) d.head.appendChild(h("style", { id: "rb-memaddon-css" }, MEM_ADDON_CSS + SUBTABS_CSS + LIFE_CSS + EXTRA_CSS + WORLD_CSS + RELMAP_CSS + MHOME_CSS + LINK_CSS + PERSONB_CSS + AXESBOX_CSS + ROMANCEUI_CSS + PLUS_CSS + PORTRAIT_CSS + WIKI_SKIN_CSS));
+    for (const d of docs) if (!d.getElementById("rb-memaddon-css")) d.head.appendChild(h("style", { id: "rb-memaddon-css" }, MEM_ADDON_CSS + SUBTABS_CSS + LIFE_CSS + EXTRA_CSS + WORLD_CSS + RELMAP_CSS + MHOME_CSS + LINK_CSS + PERSONB_CSS + AXESBOX_CSS + ROMANCEUI_CSS + PLUS_CSS + PORTRAIT_CSS + WIKI_SKIN_CSS + WIKI_MOON_CSS));
   } catch { /* 문서 없음 */ }
 }
 

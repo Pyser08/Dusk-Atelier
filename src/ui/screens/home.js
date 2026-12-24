@@ -14,7 +14,7 @@ import { icon } from '../icons.js';
 import { btn, statusCard, switchEl } from '../kit.js';
 import { CHANGELOG, openChangelog } from '../whatsnew.js';
 import { openTour } from '../tour.js';
-import { injectLine, usageOf } from '../../engine/memoryusage.js';
+import { castCount, injectLine, injectedCount, usageOf } from '../../engine/memoryusage.js';
 import { openItems } from '../../engine/openitems.js';
 import { memoryGlobalOn } from '../../engine/memoryswitch.js';
 import { injectReasonText } from '../../engine/tokens.js';
@@ -27,7 +27,7 @@ import { addonBox } from './addonsui.js';
 import { homeGrid } from './homegridui.js';
 const sectionLive = (ctx, section) => TABS.some((t) => t.section === section && !t.mobileOnly && !tabHidden(t, ctx.prefs.ui));
 
-import { hhmm, recentOf, memoryStatus, CACHE_HINT } from "../homedata.js";   // 12-18 새 홈과 같이 쓰는 정보
+import { hhmm, recentOf, memoryStatus, openAnalyze, CACHE_HINT } from "../homedata.js";   // 12-18 새 홈과 같이 쓰는 정보
 const bar = (w, hgt = 14) => h("i", { class: "rb-skel", style: `display:block;height:${hgt}px;width:${w}`, "aria-hidden": "true" });
 
 export async function renderHome(ctx) {
@@ -57,7 +57,7 @@ export async function renderHome(ctx) {
   const tile = (ic, name, line2, onClick, id, tone) => h("button", { type: "button", class: `rb-htile tone-${tone}`, onClick, id },
     h("span", { class: "ico" }, icon(ic, 22)), h("span", { class: "t" }, h("b", null, name), h("small", null, line2)));
   const numEl = (lab) => { const b = h("b", null, "–"); return { el: h("div", { class: "rb-hnum" }, b, h("small", null, lab)), set: (n) => { b.textContent = String(n); } }; };
-  const nums = { n1: numEl("저장된 기억"), n2: numEl("이번에 넣음"), n3: numEl("인물"), n4: numEl("확인할 것") };
+  const nums = { n1: numEl("저장된 기억"), n2: numEl("이번에 넣음"), n3: numEl("인물"), n4: numEl("안 풀린 이야기") };
   const recentEl = h("aside", { class: "rb-hrecent", "aria-label": "최근 기록", "aria-busy": "true" }, h("div", { class: "rb-hw-head" }, h("h2", null, "최근 기록")), bar("85%"), h("div", { style: "height:8px" }), bar("55%", 12));
   const qsEl = h("div", { class: "rb-hqs", "aria-busy": "true" }, h("div", { class: "rb-hw-head" }, h("h2", null, "빠른 설정")), bar("80%"));
   const provBtn = () => !(ctx.provider && ctx.prefs.ui?.experimental) ? null : h("div", { class: "rb-actions", style: "margin-top:8px" }, h("button", { type: "button", class: "rb-btn ghost sm", id: "rb-home-prov", onClick: () => ctx.go("provider") }, icon("network", 14), "AI 연결·캐시 설정"));   // 프로바이더(실험 애드온) 바로가기 — 이어서 하기 밑
@@ -73,10 +73,10 @@ export async function renderHome(ctx) {
     imp: { name: "가져오기", el: tile("upload", "가져오기", "봇·모듈·파일 가져오기", () => ctx.legacy.open(), "rb-home-import", 1) },
     mem: { name: "기억", el: tile("brain", "기억", "장기 기억·기억 카드·코코아", () => ctx.go("memory-home"), "rb-home-memory", 2) },
     man: { name: "관리", el: tile("module", "관리", "캐릭터·모듈·플러그인", () => ctx.go("manage-home"), "rb-home-manage", 3) },
-    wrk: { name: "작업실", el: tile("tools", "작업실", "프로바이더·AI 봇 제작·도구", () => ctx.go("work-home"), "rb-home-work", 4) },
+    wrk: { name: "작업실", el: tile("tools", "작업실", "AI로 만들기·꾸미기·도구", () => ctx.go("work-home"), "rb-home-work", 4) },
     bug: { name: "버그 신고 · 기능 건의", el: h("button", { type: "button", class: "rb-htile tone-5 rb-hbug", id: "rb-home-bug", onClick: () => openBugReport(ctx) },
       h("span", { class: "ico" }, icon("bug", 22)), h("span", { class: "t" }, h("b", null, "버그 신고 · 기능 건의"), h("small", null, "문제나 바라는 기능을 바로 알려 주세요 · 보낼 내용은 먼저 보여 드려요")), h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 16))) },
-    n1: { name: "저장된 기억", el: nums.n1.el }, n2: { name: "이번에 넣음", el: nums.n2.el }, n3: { name: "인물", el: nums.n3.el }, n4: { name: "확인할 것", el: nums.n4.el },
+    n1: { name: "저장된 기억", el: nums.n1.el }, n2: { name: "이번에 넣음", el: nums.n2.el }, n3: { name: "인물", el: nums.n3.el }, n4: { name: "안 풀린 이야기", el: nums.n4.el },
     rec: { name: "최근 기록", el: recentEl },
     qs: { name: "빠른 설정", el: qsEl },
     cache: cacheEl ? { name: "캐시·PDF", el: cacheEl } : null,   // 12-11 장기기억 애드온이 채우는 캐시·PDF 상자
@@ -172,8 +172,8 @@ export async function renderHome(ctx) {
   const people = Object.entries(s.folder?.people ?? {}).filter(([, p]) => !p.orphan);
   if (s.cur) {
     nums.n1.set(usageOf(s.folder).total);
-    nums.n2.set(s.last?.injected ? s.last.manifest?.recordIds?.length ?? 0 : 0);
-    nums.n3.set(people.length);
+    nums.n2.set(injectedCount(s.last));
+    nums.n3.set(castCount(s.folder));
     nums.n4.set((() => { try { return openItems(s.folder ?? {}).length; } catch { return 0; } })());
     avail.nums = true;
   }
@@ -185,7 +185,7 @@ export async function renderHome(ctx) {
     m.personKey = name ? (people.find(([, p]) => p.name === name)?.[0] ?? "") : ""; m.page = "detail";
     ctx.go("memory");
   };
-  const openMemHome = () => { mem(ctx).page = "home"; ctx.go("memory"); };
+  const openMemHome = () => openAnalyze(ctx);
   const rec = s.cur ? recentOf(s.folder, 8) : [];
   recentEl.removeAttribute("aria-busy");
   replace(recentEl,
@@ -204,9 +204,9 @@ export async function renderHome(ctx) {
 export function simpleNotice(ctx, redraw) {
   const done = async () => { try { await ctx.prefs.saveUi({ simpleNoticeDone: true }); } catch { /* 다음에 다시 보임 */ } };
   return h("div", { class: "rb-simple-note", id: "rb-simple-note", role: "note" }, icon("info", 20), h("div", { class: "t" },
-    h("b", null, "필요한 것만 먼저 보여 드려요"),
-    h("span", null, "예전 세부 설정은 그대로 있어요. 설정 → 화면 모드 → 고급에서 볼 수 있어요."),
+    h("b", null, "처음 쓰기 쉽게 꼭 필요한 것만 보여 드려요"),
+    h("span", null, "이대로 쓰면 돼요. 나중에 설정에서 바꿀 수 있어요."),
     h("div", { class: "acts" },
-      btn("고급 모드로 보기", { size: "sm", onClick: async () => { await done(); ctx.setUiMode("advanced"); } }),
-      btn("알겠어요", { size: "sm", kind: "ghost", onClick: async () => { await done(); redraw(); } }))));
+      btn("알겠어요", { size: "sm", onClick: async () => { await done(); redraw(); } }),
+      btn("세부 설정까지 다 보기", { size: "sm", kind: "ghost", onClick: async () => { await done(); ctx.setUiMode("advanced"); } }))));
 }

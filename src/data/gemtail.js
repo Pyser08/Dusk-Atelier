@@ -12,21 +12,27 @@ import { packedChat } from "../engine/packedchat.js";
 import { createVolatile, shiftVolatile, keyedLoreKeys, headKey } from "../engine/volatile.js";
 // 12-10 캐시 안 됨: 리스는 커스텀 API면 응답 모델을 'custom-gemini-…'로 적는데, 예전 판정(/(^|\/)gemini/)은 앞에 글이 붙으면 Gemini로 못 봐
 // 캐시 맞춤이 꺼졌다(요청 기록 권한이 없으면 영영, 있어도 새로고침마다 처음 두 턴). 이름 어디에 있든·밑줄 구분(vertex_gemini_3_pro)도 알아본다. gemma는 뺀다
-const GEN4_RE = /gemini[-_ ]?4|hydrogen|argon|carbon|neon/i;
-export const isGeminiName = (m) => { const s = String(m ?? ""); return (/gemini/i.test(s) && !/gemma/i.test(s)) || GEN4_RE.test(s); };
-import { fitGemini, tagged, readLogs, needleOf, wikiStay, withDuskSent, addLayout, msgModelOf, PROVIDER_PLUGIN_RE, dropDupDusk } from "../engine/gemtail.js";
+import { isGeminiName, wholePrefix, isGen4 } from "../engine/cachemodel.js";
+export { isGeminiName };
+import { steadyBlanks, fitGemini, tagged, readLogs, needleOf, wikiStay, withDuskSent, addLayout, msgModelOf, PROVIDER_PLUGIN_RE, dropDupDusk } from "../engine/gemtail.js";
 import { keepSent, recordSent, sentFromJSON } from "../engine/keepsent.js";   // 12-01 태그 무관한 보낸 글 유지(태그 목록식 선택지 옮기기는 없앰)
 import { createAutoFit, autoFit as runAutoFit, autoFitToJSON, autoFitFromJSON } from "../engine/autofit.js";   // 12-15 자동 맞춤(시험)
-import { appendLedger, staticKey, createLedger, isGen4, ledgerToJSON, ledgerFromJSON, tailCut, lastSegBreak, learnPostAll } from "../engine/appendledger.js";
+import { appendLedger, staticKey, createLedger, ledgerToJSON, ledgerFromJSON, tailCut, lastSegBreak, learnPostAll } from "../engine/appendledger.js";
 import { moveDrift, createDrift, driftToJSON, driftFromJSON, chatHead } from "./driftstatic.js";
 // 표식(chatId) 없는 대화 말만 모아 둔다(표식 있는 말은 이미 대화로 걸러짐) — 대화 원문 첫머리
 const chatHeadsOf = (chat) => { const l = Array.isArray(chat?.message) ? chat.message : []; const out = new Set(); for (const m of l) if (!(typeof m?.chatId === "string" && m.chatId)) { const h = chatHead(m?.data); if (h.length >= 8) out.add(h); } return out; };
 import { BATCH, REVIVE_RUN, KNOWN_HIT, KNOWN_STAY, MIN_LINES, lostCount, reviveUsers, holdSent, heldToJSON, heldFromJSON, promptPrint, printHit } from "../engine/revive.js";   // 신고 #169
 import { packSent, cutsFromJSON, fillSent } from "./sentcuts.js";
 import { createGuard, guardSend, guardSent, guardToJSON, guardFromJSON } from "./sendguard.js";
-import { restoreRoles } from "./rolecells.js";   // 신고 #174
+import { dropSystem, restoreRoles } from "./rolecells.js";   // 신고 #174
 import { isGem3 } from "../engine/gempdf.js";
+import { printOf, comparePrints, keepOf, WARM_MS } from "../engine/cachescore.js";
+import { midSystems, judgeHoist, hoistNow } from "../engine/hoist.js";
+import { estimateTokens } from "../engine/tokens.js";
+import { createLearn, observe, missRate, capFor, learnToJSON, learnFromJSON } from "../engine/cachelearn.js";
 import { pickUsage } from "../engine/providerusage.js";
+import { createPmStats } from "./pmstats.js";
+import { probeKeys, probeLogs } from "../engine/reqprobe.js";
 import { createGemPdf } from "./gempdf.js";
 const WAIT = 1500, FRESH = 3 * 60e3, SLACK = 1000;
 // 12-06 오래 쉬면 캐시는 이미 사라졌다 → 그 턴에 이어붙이기 장부를 새로 시작한다(쌓인 지난 턴 글·로어북을 정가로 다시 보내지 않게)
@@ -38,7 +44,7 @@ export const MISS_RATIO = 0.05, MISS_RUN = 3, FALLBACK_TURNS = 15;
 const rawHash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return `${t.length}:${h >>> 0}`; };
 const pdfPool = (logs) => (Array.isArray(logs) ? logs : []).filter((l) => String(l?.body ?? "").includes("conversation PDF"));
 // 신고 #293: 이어붙이기로 입력은 느는데 캐시 토큰이 같은 숫자에 멈춘 채 STUCK_RUN턴 → 이 채팅은 APPEND_STUCK_TTL 동안 이어붙이기를 끈다
-export const STUCK_RUN = 3, APPEND_STUCK_TTL = 6 * 3600e3;
+export const AF_BAD = 3, TRIAL = 3, STUCK_RUN = 3, APPEND_STUCK_TTL = 6 * 3600e3;
 const PDF_BLOCK_TTL = 6 * 3600e3, PDF_STRIKES = 2, PDF_REJECT = new Set([400, 413, 415, 422]);
 // 12-07 리스 설정 → 지금 메인 모델(순수). 플러그인 프로바이더면 plugin, 무료 자동 고르기 등 모르면 빈 글
 export function routeOf(d) {
@@ -119,32 +125,40 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     if (closed) return; clearTimeout(fixedTimer); fixedTimer = setTimeout(saveFixed = () => { saveFixed = null; return Promise.resolve(api.pluginStorage?.setItem?.(FIXED, JSON.stringify(fixed))).catch((e) => log("고정 지침 지문 저장 실패", e?.message ?? e)); }, 500);
   }
   // 새로고침 대비(12-01): 이어붙이기 기록·보낸 글(필요한 것만)·Gemini 판정을 채팅별로 저장. 최근 SMAX개 채팅, 글자 수 SCAP 넘으면 오래된 채팅부터 버린다
-  const SAVED = "dusk-cache-ledger", SMAX = 5, SCAP = 600000; let saved = null, sChain = Promise.resolve(); const sTimers = new Map();
+  const SAVED = "dusk-cache-ledger", SMAX = 5, SCAP = 600000; let saved = null, savedNow = null, sChain = Promise.resolve(); const sTimers = new Map();
   const loadSaved = () => saved ??= (async () => { try { const raw = await api.pluginStorage?.getItem?.(SAVED), v = typeof raw === "string" ? JSON.parse(raw) : raw; return v && typeof v === "object" && v.v === 1 && v.chats && typeof v.chats === "object" ? v.chats : {}; } catch { return {}; } })();
   async function restore(st, key) {
     await afRestore(st, key);   // 12-15 자동 맞춤 상태(저장한 채팅만)
     if (st.restored) return; st.restored = true;
-    const e = (await loadSaved())[key]; if (!e) return;
+    savedNow = await loadSaved(); const e = savedNow[key]; if (!e) return;
     const m = sentFromJSON(e.sent); st.sentMap ??= new Map(); for (const [k, v] of m) if (!st.sentMap.has(k)) st.sentMap.set(k, v);   // track이 먼저 기록했으면 그쪽 우선
     st.cuts = cutsFromJSON(e.cuts); st.savedSent = Number(e.at) || 0;
     st.kept = new Set([...(st.kept ?? []), ...(e.kept ?? [])]);
     if (e.revive && !st.revive) st.revive = { on: e.revive.on === true, run: Number(e.revive.run) || 0, l: Array.isArray(e.revive.l) ? e.revive.l : null, turn: e.revive.turn ?? "", ...(Number.isInteger(e.revive.since) ? { since: e.revive.since } : {}), held: heldFromJSON(e.revive.held, m), gone: new Set(Array.isArray(e.revive.gone) ? e.revive.gone : []) };
     if (e.guard) st.savedGuard = e.guard;
+    if (e.learn && !st.learn) st.learn = learnFromJSON(e.learn);
+    if (e.hoist && st.hoist == null) { st.hoist = true; st.hoistAt = String(e.hoistAt ?? ""); }
     if (e.temp && !st.temp) st.temp = { id: null, text: "", marks: tempFromJSON(e.temp) };
     if (e.front && !st.front) st.front = frontsFromJSON(e.front) ?? undefined;
     if (e.drift && !st.drift) st.drift = driftFromJSON(e.drift);
     if (e.ledger && !st.ledger) { st.ledger = ledgerFromJSON(e.ledger) ?? undefined; st.savedAt = Number(e.at) || 0; }
     if (st.gemini === null && typeof e.gemini === "boolean") { st.gemini = e.gemini; st.model = e.model || st.model; if (typeof e.native === "boolean") st.native ??= e.native; if (typeof e.router === "boolean") st.router ??= e.router; }
-    if (Number(e.appendStuckAt) && now() - Number(e.appendStuckAt) < APPEND_STUCK_TTL) { st.appendStuck = true; st.appendStuckAt = Number(e.appendStuckAt); }
+    if (Number(e.appendStuckAt) && now() - Number(e.appendStuckAt) < APPEND_STUCK_TTL) { st.appendStuck = true; st.appendStuckAt = Number(e.appendStuckAt); if (Number.isFinite(e.appendTrial?.was)) st.appendTrial = { best: 0, n: 0, last: 0, ...e.appendTrial }; }
+    if (Number(e.stuckRest) > now()) st.stuckRest = Number(e.stuckRest);
+    if (Number(e.afRest) > now()) st.afRest = Number(e.afRest);
     if (e.pdfBlocked && e.pdfModel === (st.model || e.model) && now() - (Number(e.pdfBlockedAt) || 0) < PDF_BLOCK_TTL) { st.pdfBlocked = true; st.pdfBlockedAt = Number(e.pdfBlockedAt); st.pdfBlockWhy = String(e.pdfBlockWhy ?? ""); }   // 12-07 막힘은 6시간만(예전엔 한 번 막히면 그 채팅은 영영 글로)
   }
+  const KEEP = 20;   // 저장해 두는 채팅(SMAX)보다 넉넉히 — 오가는 채팅의 캐시 기록을 잃지 않게
+  function trimChats(cur) { if (chats.size <= KEEP) return; for (const [k] of [...chats].filter(([k]) => k !== cur && !sTimers.has(k)).sort((a, b) => (a[1].sentAt ?? 0) - (b[1].sentAt ?? 0)).slice(0, chats.size - KEEP)) chats.delete(k); }
   function persist(st, key) {
     // 12-07 채팅마다 따로 예약(예전엔 하나를 같이 써서 0.8초 안에 다른 채팅이 저장하면 앞 채팅 기록이 빠졌다). 쓰기는 차례대로
     if (closed) return; clearTimeout(sTimers.get(key)?.t); const run = () => { sTimers.delete(key); sChain = sChain.then(async () => {
       try {
+        // 신고 #323-13: 저장에 쓰려고 붙든 채팅을 놓지 않아, 오간 채팅이 모두 메모리에 남았다 → 저장할 모양으로 바꾼 뒤 놓고, 채팅별 상태도 최근 KEEP개만 둔다
+        if (st.guardChat) { st.guardJson = guardToJSON(st.guard, st.guardChat); st.guardChat = null; } trimChats(key);
         const all = await loadSaved(); delete all[key];
         const pack = packSent(st.sentMap ?? new Map(), st.kept, st.base, { recent: st.revive?.on ? 24 : 8, plain: !!(st.revive?.on || st.revive?.run) });   // 되살리기(#169)는 글 통째가 필요하다
-        all[key] = { at: now(), gemini: st.gemini, native: st.native ?? null, router: st.router ?? null, model: st.model ?? "", ...(st.pdfBlocked ? { pdfBlocked: 1, pdfModel: st.model ?? "", pdfBlockedAt: st.pdfBlockedAt ?? now(), pdfBlockWhy: st.pdfBlockWhy ?? "" } : {}), ...(st.appendStuck ? { appendStuckAt: st.appendStuckAt ?? now() } : {}), ledger: st.ledger ? ledgerToJSON(st.ledger) : null, drift: driftToJSON(st.drift), ...(st.temp?.marks.length ? { temp: st.temp.marks } : {}), ...(frontsToJSON(st.front) ? { front: frontsToJSON(st.front) } : {}), ...(st.guard ? { guard: guardToJSON(st.guard, st.guardChat) } : {}), ...(st.revive?.on || st.revive?.run ? { revive: { on: st.revive.on, run: st.revive.run, l: st.revive.l, turn: st.revive.turn, since: st.revive.since ?? BATCH, held: heldToJSON(st.revive.held), gone: [...(st.revive.gone ?? [])] } } : {}), sent: pack.full, cuts: pack.cuts, kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
+        all[key] = { at: now(), ...((st.afRest ?? 0) > now() ? { afRest: st.afRest } : {}), gemini: st.gemini, native: st.native ?? null, router: st.router ?? null, ...(learnToJSON(st.learn) ? { learn: learnToJSON(st.learn) } : {}), ...(st.hoist === true ? { hoist: 1, hoistAt: st.hoistAt ?? "" } : {}), model: st.model ?? "", ...(st.pdfBlocked ? { pdfBlocked: 1, pdfModel: st.model ?? "", pdfBlockedAt: st.pdfBlockedAt ?? now(), pdfBlockWhy: st.pdfBlockWhy ?? "" } : {}), ...(st.appendStuck ? { appendStuckAt: st.appendStuckAt ?? now(), ...(st.appendTrial ? { appendTrial: st.appendTrial } : {}) } : (st.stuckRest ?? 0) > now() ? { stuckRest: st.stuckRest } : {}), ledger: st.ledger ? ledgerToJSON(st.ledger) : null, drift: driftToJSON(st.drift), ...(st.temp?.marks.length ? { temp: st.temp.marks } : {}), ...(frontsToJSON(st.front) ? { front: frontsToJSON(st.front) } : {}), ...(st.guard ? { guard: st.guardJson ?? null } : {}), ...(st.revive?.on || st.revive?.run ? { revive: { on: st.revive.on, run: st.revive.run, l: st.revive.l, turn: st.revive.turn, since: st.revive.since ?? BATCH, held: heldToJSON(st.revive.held), gone: [...(st.revive.gone ?? [])] } } : {}), sent: pack.full, cuts: pack.cuts, kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
         let keys = Object.keys(all).sort((a, b) => (all[a].at ?? 0) - (all[b].at ?? 0)); while (keys.length > SMAX) delete all[keys.shift()];
         let text = JSON.stringify({ v: 1, chats: all });
         for (const k of keys) if (text.length > SCAP && all[k].guard) { all[k] = { ...all[k], guard: null }; text = JSON.stringify({ v: 1, chats: all }); }   // 한도를 넘으면 검사 기록부터(오래된 채팅부터) 버린다 — 이것 때문에 다른 채팅 기록이 빠지지 않게
@@ -163,6 +177,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     // 모델을 모르니 캐시 맞춤 판정은 그대로 두고 상자의 기다림·이유에만 쓴다. 기록이 실제로 읽히는 채팅(readSig)은 플러그인으로 치지 않는다
     if (gm) { const x = gm.plugin && !gm.model; if (x && !st.nameless) st.readSig = null; st.nameless = x; }
     if (!gm?.model) return;
+    st.msgRaw = gm.raw;
     if (gm.plugin) st.viaPlugin = true;
     else if (st.viaPlugin) { st.viaPlugin = false; st.logModel = null; st.native = st.router = null; st.fromMsg = true; }   // 12-13 신고 #179: 플러그인 모델을 쓰다 리스 기본 모델로 바꿔도 표시가 안 풀렸다
     if (st.gemini !== null && !st.viaPlugin && !st.fromMsg) return;   // 리스 직결은 요청 기록 판정이 우선
@@ -173,16 +188,15 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   // 12-09 이어붙이기(사용자 결정): Gemini 4 + Gemini 3. PDF 모드로 보낼 Gemini 3 턴은 뺀다(지난 턴 메모가 PDF에 들어가 쪽 수·값이 늘지 않게)
   // 12-12 신고 #161: 플러그인 프로바이더(컵케이크 등)는 응답에 사용자가 지은 이름('🧁 [GPT] 메인')만 남아 Gemini 4인지 못 읽었다 → 캐시 맞춤은 돌고
   // 이어붙이기는 꺼진 채(38% 고정)였다. 기억 표식이 든 메인 요청 기록에 Gemini 모델이 보이면 그 이름으로 판정한다(이름에 gemini가 있으면 이름 우선)
-  const logModelOf = (st, r) => { if (r?.marked && r.model && isGeminiName(r.model)) st.logModel = String(r.model); else if (r?.marked && r.model) st.logModel = null; };
+  const logModelOf = (st, r) => { if (!r?.marked || !r.model) return; st.logModel = isGeminiName(r.model) || wholePrefix(r.model) ? String(r.model) : null; };   // 12-23 처음 보는 이름도(다른 회사 계열만 뺀다)
   const modelOf = (st) => (st.viaPlugin && !isGeminiName(st.model) && st.logModel ? st.logModel : st.model);
   // 12-12 사용자 결정(#147 연장): 이어붙이기도 모델 이름과 관계없이 토글만 따른다(#161: 프로바이더 이름에서 Gemini 4를 못 읽어 캐시 맞춤은 켜졌는데 이어붙이기만 꺼졌다).
   // 빼는 경우는 Gemini 3 PDF가 실제로 붙을 때뿐(PDF 묶음과 겹침)
   // 신고 #293: 캐시가 같은 곳에 멈춘 채팅은 6시간 이어붙이기를 끈다(쌓은 글만큼 입력만 늘고 캐시는 안 늘어 비용이 커졌다)
-  const stuckNow = (st) => { if (st.appendStuck && now() - (st.appendStuckAt ?? 0) >= APPEND_STUCK_TTL) st.appendStuck = false; return !!st.appendStuck; };
-  const appendModel = (st, noPdf) => !stuckNow(st) && (noPdf || isGen4(modelOf(st)) || !isGem3(modelOf(st)));
-  // 지난 턴 로어북 칸 다시 넣기: '전부 아니면 0'인 Gemini 4에만 필요(앞부분만 같으면 걸리는 다른 모델은 입력만 는다) — 이름을 모르면 Gemini 4일 수 있어 넣는다
-  const OTHER_FAMILY = /claude|gpt|\bo[1-9]\b|deepseek|grok|llama|qwen|mistral|glm|kimi|command|gemma/i;
-  const cellsFor = (st) => { const m = String(modelOf(st) ?? ""); return isGen4(m) || (!isGem3(m) && !OTHER_FAMILY.test(m)); };
+  const stuckNow = (st) => { if (st.appendStuck && now() - (st.appendStuckAt ?? 0) >= APPEND_STUCK_TTL) { st.appendStuck = false; st.appendTrial = null; } return !!st.appendStuck; };
+  const appendModel = (st, noPdf) => !stuckNow(st) && (noPdf || !isGem3(modelOf(st)));
+  // 지난 턴 로어북 칸 다시 넣기: 직전 요청 전체가 이어져야 하는 모델에만 필요(앞부분만 같으면 걸리는 옛 모델은 입력만 는다) — 모르는 이름은 필요하다고 본다(engine/cachemodel.js)
+  const cellsFor = (st) => wholePrefix(modelOf(st));
   // 12-13 대화를 한 칸으로 합쳐 보내는 프리셋: 처리하는 동안만 말 단위로 나눠 본다(보낼 때 원래대로 합친다)
   function shape(st, list, key, lore, append = true, noPdf = true, liftPost = false, chat = null, ...rest) {
     const u = fit && append && appendModel(st, noPdf) && cellsFor(st) ? unpack(list, chat) : null; if (!u?.n) return shapeCells(st, list, key, lore, append, noPdf, liftPost, chat, ...rest);
@@ -191,7 +205,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   function shapeCells(st, list, key, lore, append = true, noPdf = true, liftPost = false, chat = null, fixedFront = true, cellDiff = false, botTexts = []) {
     const last = st.lastAt || st.savedAt || 0, cold = !!(last && now() - last > COLD_RESET_MS);
     const bot = String(key).split("|")[0];
-    st.roleBack = 0; if (fit && append && appendModel(st, noPdf)) { const r = restoreRoles(list, chat); list = r.messages; st.roleBack = r.n; }   // 신고 #174: 리스가 system으로 바꿔 보낸 지난 대화를 원래 말로
+    st.roleBack = 0; let undo = null; if (fit) { const r = restoreRoles(list, chat); list = r.messages; if (append && appendModel(st, noPdf)) st.roleBack = r.n; else undo = r; }   // 신고 #174: 리스가 system으로 바꿔 보낸 지난 대화를 원래 말로. #323-1: 이어붙이기를 안 쓰면 처리하는 동안만(지난 말에 지침 꼬리표가 붙지 않게)
     if (fit && append && appendModel(st, noPdf) && cellsFor(st)) { learnTemp(chat, st.temp ??= { id: null, text: "", marks: [] }); const t = splitTemp(list, st.temp); list = t.n ? t.messages : splitLast(list, chat).messages; }   // 12-13 내 마지막 말에만 붙는 큰 지침(Gemini 4처럼 직전 요청 전체가 이어져야 하는 모델만)
     if (fit) list = splitLore(list, lore);   // 12-13 동적 로어북: 리스가 프리셋·설명과 한 칸으로 합친 키워드 로어북을 따로 꺼내야 아래에서 알아보고 옮긴다
     st.vol ??= createVolatile(); st.vol.seed(vol?.[bot]); st.sentMap ??= new Map();
@@ -209,17 +223,18 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
         if (raw.has(id) && raw.get(id) !== h) { st.sentMap.delete(id); st.kept?.delete(id); } raw.set(id, h); }
       if (raw.size > 2000) for (const id of [...raw.keys()]) if (!seen.has(id)) raw.delete(id); }
     if (fit && append && appendModel(st, noPdf)) list = revive(st, list, chat, String(key), botTexts, cold);   // 신고 #169: 이어붙이기를 쓸 때만
-    return () => { fillSent(list, st.cuts, st.sentMap); const k = keepSent(list, st.sentMap); { const ks = new Set(k.keys ?? []); st.base = new Map(list.filter((m) => ks.has(m?.memo)).map((m) => [m.memo, m.content])); } st.kept ??= new Set(); for (const m of k.keys ?? []) st.kept.add(m); st.liftWhy = k.kept ? `보낸 글 유지 ${k.kept}개` : "";
+    const run = () => { fillSent(list, st.cuts, st.sentMap); const k = keepSent(list, st.sentMap); { const ks = new Set(k.keys ?? []); st.base = new Map(list.filter((m) => ks.has(m?.memo)).map((m) => [m.memo, m.content])); } st.kept ??= new Set(); for (const m of k.keys ?? []) st.kept.add(m); st.liftWhy = k.kept ? `보낸 글 유지 ${k.kept}개` : "";
       st.wiki ??= { sig: "", run: 0 }; st.wikiKept = append && appendModel(st, noPdf) ? false : wikiStay(k.messages, st.wiki, cold || !last) && wikiBeforeChat(k.messages);   // 12-10: 대화 뒤 위키는 제자리에 둬도 얻는 게 없고, system 글을 맨 앞으로 모으는 연결에선 시스템 프롬프트에 붙었다 떨어지며 통째로 깼다   // 12-06 Gemini 4 이어붙이기: 옮긴 글은 이미 앞 블럭과 겹치는 줄이 빠져 공짜 — 제자리로 되돌리면 그 턴 캐시만 깨진다
       const sv = shiftVolatile(moveDrift(k.messages, st.drift ??= createDrift(), { chatHeads: chatHeadsOf(chat) }), st.vol), r = { messages: fitGemini(placeFront(sv, frontBack, talkRange(sv)[1], (t) => tagged("sys", t)), { keepWiki: st.wikiKept }) };   // 12-11 깊이 고정 블록이 밀리는 자리
       // Gemini 4: Dusk 글을 그 턴 자리에 얼려 이어붙이기(engine/appendledger.js). 기록은 채팅별 pluginStorage(dusk-cache-ledger)에 저장해 새로고침 뒤에도 이어짐
       // 12-10: 새로 시작해도 대화 앞으로 옮긴 지침 기록은 이어받는다(버리면 끝으로 돌아갔다가 3턴 뒤 다시 옮겨지며 한 번 더 깨짐)
-      if (append && appendModel(st, noPdf)) { const coldReset = cold && st.ledger?.order?.length > 0; if (coldReset || !st.ledger) { const o = st.ledger; st.ledger = createLedger(); if (o) Object.assign(st.ledger, { postAll: o.postAll, statics: o.statics, runs: o.runs, moved: o.moved, demote: o.demote, after: o.after }); } st.savedAt = 0; st.ledger.known = knownFixed(bot); const a = appendLedger(r.messages, st.ledger, { cells: cellsFor(st), liftPost, fixedFront, cellDiff, ...(st.afOn ? { staticRun: 2 } : {}) }); if (fixedFront) learnFixed(st, bot); st.appendInfo = { on: true, reset: a.reset || coldReset, why: coldReset ? `${Math.round((now() - last) / 60e3)}분 쉬어 캐시가 사라졌을 때라 새로 시작` : a.why ?? "", blocks: st.ledger.order.length, ...(a.add ? { add: a.add } : {}), diff: st.ledger.diffed || 0, packed: packedChat(list, chat), lift: st.liftWhy, ...(st.roleBack ? { roleBack: st.roleBack } : {}), ...(st.revive?.n || st.revive?.ai ? { revive: st.revive.n, reviveAi: st.revive.ai, ...(st.revive.began ? { reviveNew: 1 } : {}) } : {}), ...(st.revive?.drop ? { reviveDrop: st.revive.drop } : {}), ...(a.postStuck ? { postStuck: a.postStuck } : {}), ...(a.left?.length ? { left: a.left } : {}) };
+      if (append && appendModel(st, noPdf)) { const coldReset = (cold || !!st.revive?.drop) && st.ledger?.order?.length > 0; if (coldReset || !st.ledger) { const o = st.ledger; st.ledger = createLedger(); if (o) Object.assign(st.ledger, { postAll: o.postAll, statics: o.statics, runs: o.runs, moved: o.moved, demote: o.demote, after: o.after }); } st.savedAt = 0; st.ledger.known = knownFixed(bot); const a = appendLedger(r.messages, st.ledger, { capOf: capOf(st, chat, list), extra: st.afOn ? st.af?.chars ?? 0 : 0, cells: cellsFor(st), liftPost, fixedFront, cellDiff, ...(st.afOn ? { staticRun: 2 } : {}) }); if (fixedFront) learnFixed(st, bot); st.appendInfo = { on: true, reset: a.reset || coldReset, why: coldReset ? (cold ? `${Math.round((now() - last) / 60e3)}분 쉬어 캐시가 사라졌을 때라 새로 시작` : `모아 둔 지난 글 ${st.revive.drop}개를 프롬프트 뜻대로 바꾸는 턴이라, 쌓인 글도 함께 비움`) : a.why ?? "", blocks: st.ledger.order.length, ...(a.add ? { add: a.add } : {}), diff: st.ledger.diffed || 0, packed: packedChat(list, chat), lift: st.liftWhy, ...(st.roleBack ? { roleBack: st.roleBack } : {}), ...(st.revive?.n || st.revive?.ai ? { revive: st.revive.n, reviveAi: st.revive.ai, ...(st.revive.began ? { reviveNew: 1 } : {}) } : {}), ...(st.revive?.drop ? { reviveDrop: st.revive.drop } : {}), ...(a.postStuck ? { postStuck: a.postStuck } : {}), ...(a.left?.length ? { left: a.left } : {}) };
         if (a.postStuck && !st.postWarned) { st.postWarned = true; onStuck?.(key, a.postStuck); }
         if (!guard) return a.messages;
         const v = guardSend(a.messages, chat, st.guard ??= handed.get(key) ?? guardFromJSON(st.savedGuard, chat) ?? createGuard(), { pass: cold || !!st.revive?.drop, batch: st.afOn ? Infinity : undefined }); if (v.n) st.appendInfo.guard = v.n; if (v.drop) st.appendInfo.guardDrop = v.drop; return v.messages; }
       st.guard = null;
       st.appendInfo = { on: false, lift: st.liftWhy, why: !append ? "설정 꺼짐" : stuckNow(st) ? "캐시가 같은 곳에 멈춰 이 채팅은 6시간 동안 끔(신고 #293)" : !appendModel(st, noPdf) ? `모델 ${String(modelOf(st) ?? "?").slice(0, 40)}${st.viaPlugin ? "(플러그인)" : ""}${noPdf ? "" : "·PDF"}` : "" }; return r.messages; };   // 12-12 #161: 캐시 맞춤은 켰는데 이어붙이기가 꺼진 이유(설정·모델 판정)
+    return undo?.back ? () => dropSystem(run(), undo) : run;
   }
   const fellBack = (st) => (st.fbUntil ?? 0) > (st.n ?? 0);
   // 12-10 신고 #147(사용자 결정): 캐시 맞춤은 모델 판정 없이 토글(기억 옵션 'Gemini 캐시 맞춤')만 따른다. 켜져 있으면 늘 맞춘다.
@@ -306,72 +321,110 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       const logs = withDuskSent(await busy); if (logs === null) { allowed = false; return; }
       // 신고 #54: 기억 블록이 없는 요청(기억 끔·새 채팅)도 판정 — 표식이 없으면 내 마지막 말이 든 가장 이른 요청(메인)으로, 응답 내용 없이
       const r = readLogs(logs, since) ?? (st.needle ? readLogs(st.pdfAt && st.pdfAt === sent ? pdfPool(logs) : logs, since, Infinity, st.needle, true, false) : null); if (!r) return;   // 12-07 PDF 턴은 Dusk PDF 요청만(보조 모델 기록도 내 마지막 말을 담아 모델을 잘못 읽었다)
-      if (!st.viaPlugin) { st.gemini = r.gemini; st.native = r.native; st.router = r.router; st.model = r.model || st.model; st.fromMsg = false; } else logModelOf(st, r); st.checkedAt = now(); if (!st.viaPlugin) seen(r);   // 12-09 플러그인 프로바이더 채팅: 기록의 요청은 보조 호출이라 판정을 덮지 않는다
+      if (!st.viaPlugin) { st.gemini = r.gemini; st.native = r.native; st.router = r.router; st.model = r.model || st.model; st.fromMsg = false; } else logModelOf(st, r); st.checkedAt = now(); if (!st.viaPlugin) seen(r);
+      if (st.hoist == null && st.midSys?.length && st.lastAt === sent) learnHoist(st, st.key, parseRequest(r.body), r.info?.host ?? "");   // 캐시 상자를 꺼 둔 사람도 다음 턴부터 맞게   // 12-09 플러그인 프로바이더 채팅: 기록의 요청은 보조 호출이라 판정을 덮지 않는다
     } catch (e) { log("요청 기록 읽기 실패", e?.message ?? e); }
   }
   // 기억이 들어간 최종 요청 → 필요하면 바꾼 사본
   async function apply(messages, chat, key, { dropped = 0, lore = [], append = true, pdf = false, liftPost = false, fixedFront = true, cellDiff = false, botTexts = [], autoFit = false } = {}) {
     try {
       // 12-10 #147: 요청 기록 기능이 없는 호스트도 토글대로 맞춘다(기록은 재기에만 쓴다)
-      const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); fromMsg(st, chat);
+      const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); st.key = key; fromMsg(st, chat); if (fit) messages = steadyBlanks(messages, st.blanks ??= new Map());
       if (allowed === null && usable()) ask();
       else if (allowed && usable() && st.sentAt) {
-        if (st.gemini === null && (st.misses ?? 0) < 3) {
+        const askHoist = st.hoist == null && !!st.midSys?.length && !hoistHost(st) && (st.hoistTry ?? 0) < 2; if (askHoist) st.hoistTry = (st.hoistTry ?? 0) + 1;
+        if ((st.gemini === null && (st.misses ?? 0) < 3) || askHoist) {
           let t; const late = await Promise.race([check(st, st.sentAt).then(() => false), new Promise((r) => { t = setTimeout(() => r(true), WAIT); })]); clearTimeout(t);
           st.misses = st.gemini === null ? (late ? 3 : (st.misses ?? 0) + 1) : 0;   // 기록이 늦거나 계속 없으면 이 채팅은 더 기다리지 않는다(12-07 채팅별 — 예전엔 한 채팅이 늦으면 모든 채팅이 판정을 멈춤)
         }
         else if (st.gemini !== null && now() - st.checkedAt > FRESH) check(st, st.sentAt);
       }
-      const afCold = !!(st.lastAt && now() - st.lastAt > COLD_RESET_MS); st.afOn = !!autoFit && !st.router && !/githubcopilot/i.test(st.host ?? "") && !msgModelOf(chat)?.plugin;   // 12-17 #249·#254: 플러그인 경로는 1.4.38+캐싱 0.2.5에서 이어질 턴 29개 중 22개 깨짐(애드온 없는 1.4.38은 7개 중 0) → 자동 맞춤 끔
+      const afCold = !!(st.lastAt && now() - st.lastAt > COLD_RESET_MS); st.afOn = !!autoFit && afPlug(st, !!msgModelOf(chat)?.plugin) && (!hoistHost(st) || canHoist(st));
       await ready(); await restore(st, key); const fitted = shape(st, messages, key, lore, append, !(pdf && !st.pdfBlocked && !msgModelOf(chat)?.plugin), liftPost, chat, fixedFront, cellDiff, botTexts);
-      st.prevSentAt = st.lastAt || 0; st.sentAt = st.lastAt = now(); st.n = (st.n ?? 0) + 1; st.needle = needleOf(messages);   // 신고 #54: 다음 턴 판정용
+      st.prevSentAt = st.lastAt || 0; st.sentAt = st.lastAt = now(); ownKey = key; st.n = (st.n ?? 0) + 1; st.needle = needleOf(messages);   // 신고 #54: 다음 턴 판정용
       const on = fitNow(st); let sendOut = on ? fitted() : fit && st.everMoved ? addLayout(messages) : messages; if (on) st.everMoved = true;
-      sendOut = afStep(st, sendOut, on && autoFit, afCold, key); { const d = dropDupDusk(sendOut); if (d.dropped) { sendOut = d.messages; if (st.appendInfo) st.appendInfo.dup = d.dropped; log(`같은 Dusk 블럭 ${d.dropped}개가 두 번 들어 있어 뒤의 것을 뺐어요`); } }   // 12-18 신고 #257   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
-      st.moved = !!on; recordSent(sendOut, st.sentMap); if (st.guard) { guardSent(sendOut, chat, st.guard); st.guardChat = chat; st.savedGuard = null; } if (st.revive) holdSent(sendOut, chat, st.revive.held); persist(st, key);
+      sendOut = afStep(st, sendOut, on && st.afOn, afCold, key, chat); { const d = dropDupDusk(sendOut); if (d.dropped) { sendOut = d.messages; if (st.appendInfo) st.appendInfo.dup = d.dropped; log(`같은 Dusk 블럭 ${d.dropped}개가 두 번 들어 있어 뒤의 것을 뺐어요`); } }   // 12-18 신고 #257   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
+      st.moved = !!on; recordSent(sendOut, st.sentMap); st.probeKeys = probeKeys(sendOut); st.probed = null; st.probeSkip = null; if (st.guard) { guardSent(sendOut, chat, st.guard); st.guardChat = chat; st.savedGuard = null; } if (st.revive) holdSent(sendOut, chat, st.revive.held); persist(st, key);
       pdfReset(pdf); await pdfUnseen(st, key); const why = await pdfDecide(st, pdf, chat); if (why === "") sendOut = await withPdf(st, sendOut); else if (why) pdfSkip(st, why);   // 보낸 글 기록(keepSent)은 PDF로 바꾸기 전 글로
-      try { onSent?.({ key, sentAt: st.sentAt, prevAt: st.prevSentAt || st.savedSent || 0, n: st.n, dropped, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, append: on ? st.appendInfo : null, ...(st.pdfAt === st.sentAt && st.needle ? { needle: st.needle } : {}) }); } catch { /* 표시만 실패 */ }   // 12-06 PDF 턴은 기억 블록이 PDF 안에 들어가 표식으로 못 찾는다 → 글로 남는 내 마지막 말로 찾는다
+      stats.mark(st.sentAt); try { onSent?.({ key, sentAt: st.sentAt, prevAt: st.prevSentAt || st.savedSent || 0, n: st.n, dropped, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, append: on ? st.appendInfo : null, ...(st.pdfAt === st.sentAt && st.needle ? { needle: st.needle } : {}) }); } catch { /* 표시만 실패 */ }   // 12-06 PDF 턴은 기억 블록이 PDF 안에 들어가 표식으로 못 찾는다 → 글로 남는 내 마지막 말로 찾는다
       return sendOut;
     } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); failed(e); return messages; }
   }
   // 기억이 아직 없는 요청: 캐시 상자가 보이게 표시해 두고, Gemini로 확인됐으면 기억이 있는 턴과 똑같이 맞춘다(턴마다 모양이 달라지지 않게)
   function track(messages, chat, key, { lore = [], append = true, pdf = false, liftPost = false, fixedFront = true, cellDiff = false, botTexts = [], autoFit = false } = {}) {
     try {
-      const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); fromMsg(st, chat);
+      const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); st.key = key; fromMsg(st, chat);
       // 12-07 새로고침 뒤 첫 요청: 저장된 판정·이어붙이기 기록을 먼저 읽는다(예전엔 안 기다려 그 턴은 원래 순서로 나가 캐시가 두 번 깨졌다)
       if (!st.restored) return (async () => { await ready(); await restore(st, key); return track(messages, chat, key, { lore, append, pdf, liftPost, fixedFront, cellDiff, botTexts, autoFit }); })().catch((e) => { failed(e); return messages; });
+      if (fit) messages = steadyBlanks(messages, st.blanks ??= new Map());
       if (allowed === null && usable()) ask();
       else if (allowed && st.sentAt && st.gemini === null && (st.misses ?? 0) < 3) check(st, st.sentAt).then(() => { st.misses = st.gemini === null ? (st.misses ?? 0) + 1 : 0; }).catch(() => {});   // 신고 #54: 기억 없는 요청도 판정(기다리지 않음, 다음 턴부터 적용)
-      st.afOn = !!autoFit && !st.router && !/githubcopilot/i.test(st.host ?? "") && !msgModelOf(chat)?.plugin;   // 12-17 #249·#254: 플러그인 경로는 1.4.38+캐싱 0.2.5에서 이어질 턴 29개 중 22개 깨짐(애드온 없는 1.4.38은 7개 중 0) → 자동 맞춤 끔   // 12-15 자동 맞춤이면 고정 지침을 첫 턴부터 앞으로
+      st.afOn = !!autoFit && afPlug(st, !!msgModelOf(chat)?.plugin) && (!hoistHost(st) || canHoist(st));   // 12-15 자동 맞춤이면 고정 지침을 첫 턴부터 앞으로
       const fitted = shape(st, messages, key, lore, append, !(pdf && !st.pdfBlocked && !msgModelOf(chat)?.plugin), liftPost, chat, fixedFront, cellDiff, botTexts);
       const needle = needleOf(messages);   // 12-07 말이 없어도(그림만 등) 맞춤은 그대로 — 예전엔 원본을 보내 그 턴 순서·layout이 바뀌어 캐시가 깨졌다
       const afCold = !!(st.lastAt && now() - st.lastAt > COLD_RESET_MS);
       const on = fitNow(st); let sendOut = on ? fitted() : fit && st.everMoved ? addLayout(messages) : messages; if (on) st.everMoved = true;
-      sendOut = afStep(st, sendOut, on && autoFit, afCold, key); { const d = dropDupDusk(sendOut); if (d.dropped) { sendOut = d.messages; if (st.appendInfo) st.appendInfo.dup = d.dropped; log(`같은 Dusk 블럭 ${d.dropped}개가 두 번 들어 있어 뒤의 것을 뺐어요`); } }   // 12-18 신고 #257   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
-      st.moved = !!on; recordSent(sendOut, st.sentMap); if (st.guard) { guardSent(sendOut, chat, st.guard); st.guardChat = chat; st.savedGuard = null; } if (st.revive) holdSent(sendOut, chat, st.revive.held); persist(st, key);
-      st.prevSentAt = st.lastAt || 0; st.sentAt = st.lastAt = now(); st.needle = needle; st.n = (st.n ?? 0) + 1; onSent?.({ key, sentAt: st.lastAt, prevAt: st.prevSentAt || st.savedSent || 0, n: st.n, dropped: 0, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, needle, append: on ? st.appendInfo : null });
+      sendOut = afStep(st, sendOut, on && st.afOn, afCold, key, chat); { const d = dropDupDusk(sendOut); if (d.dropped) { sendOut = d.messages; if (st.appendInfo) st.appendInfo.dup = d.dropped; log(`같은 Dusk 블럭 ${d.dropped}개가 두 번 들어 있어 뒤의 것을 뺐어요`); } }   // 12-18 신고 #257   // 12-06 신고 #104: 원래 순서로 돌아가도 layout 안내는 그 자리에 둔다(붙었다 빠지면 시스템 글이 바뀌어 캐시가 깨짐)
+      st.moved = !!on; recordSent(sendOut, st.sentMap); st.probeKeys = probeKeys(sendOut); st.probed = null; st.probeSkip = null; if (st.guard) { guardSent(sendOut, chat, st.guard); st.guardChat = chat; st.savedGuard = null; } if (st.revive) holdSent(sendOut, chat, st.revive.held); persist(st, key);
+      st.prevSentAt = st.lastAt || 0; st.sentAt = st.lastAt = now(); ownKey = key; st.needle = needle; st.n = (st.n ?? 0) + 1; stats.mark(st.sentAt); onSent?.({ key, sentAt: st.lastAt, prevAt: st.prevSentAt || st.savedSent || 0, n: st.n, dropped: 0, moved: !!on, forcedOff: !fit, fallback: fellBack(st) ? st.fbUntil - st.n : 0, wikiKept: !!(on && st.wikiKept), newVol: st.newVol, volN: st.vol.keys().length, needle, append: on ? st.appendInfo : null });
       pdfReset(pdf); if (!pdf) return sendOut;
       return pdfUnseen(st, key).then(() => pdfDecide(st, pdf, chat)).then((why) => { if (why === "") return withPdf(st, sendOut); pdfSkip(st, why); return sendOut; }).catch(() => sendOut);   // PDF 토글이 켜졌을 때만 Promise(부르는 쪽 runFit은 await)
     } catch (e) { log("캐시 표시 건너뜀", e?.message ?? e); failed(e); return messages; }
   }
   // 응답이 끝난 뒤 그 턴의 실제 토큰을 읽는다(표시용, 요청과 무관). 아직 기록에 없으면 null
   // 12-14 프로바이더가 직접 알려 준 값(표시용 — 효과 판정·경로 판정에는 쓰지 않는다. 12-19 #293 이어붙이기 멈춤 판정만 예외). 리스 직결로 아는 채팅에서는 보조 호출 값일 수 있어 쓰지 않는다
-  function fromHook(st, sentAt) {
-    if (!st || (!st.viaPlugin && !st.nameless && st.model)) return null;
-    const u = pickUsage(sentAt, st.lastAt > sentAt ? st.lastAt : Infinity); if (!u) return null;
+  // 유미가 메시지에 적는 이름은 사용자가 지은 별칭일 수 있다 → 모델 이름처럼 생긴 것(회사 이름이 든 영문)만 견준다
+  const modelTail = (raw) => { const t = String(raw ?? "").split(":::").at(-1); return /^[\w./:-]*(gemini|claude|gpt|deepseek|grok|glm|kimi|qwen)[\w./:-]*$/i.test(t) ? t : ""; };
+  function fromHook(st, sentAt, doneAt = 0, firstAt = 0) {
+    if (!plug(st, sentAt)) return null;
+    const u = pickUsage(sentAt, st.lastAt > sentAt ? st.lastAt : Infinity, { near: 120e3, doneAt, firstAt, size: st.ownAt === sentAt ? st.own.reduce((n, x) => n + x.k, 0) : 0, model: st.answerAt === sentAt ? modelTail(st.msgRaw) : "" }); if (!u) return null;   // 2.5.6 near: 다른 플러그인·트리거가 요청 직전에 오래 걸리면 15초를 넘겨 시작한다
     return { at: u.startedAt, model: u.model, gemini: isGeminiName(u.model), input: u.input, cached: u.cached, cacheWrite: u.write ?? 0, out: u.out, think: null, hook: true, ...(u.cost != null ? { cost: u.cost } : {}), ...(u.tier ? { tier: u.tier } : {}), info: { host: "", provider: u.sender, model: u.model, status: 200, out: u.out, hasCacheField: true, seen: 1, keys: [], tier: u.tier ?? "" } };
   }
-  async function read(key, sentAt, needle = "") {
-    const told = fromHook(chats.get(key), sentAt); if (told) { const s0 = chats.get(key); if (s0.lastAt === sentAt) stuckLearn(s0, key, sentAt, told); return told; }   // 신고 #293: 플러그인 경로는 이 값만 안다(본 답변 값만 오니 멈춤 판정엔 쓴다)
+  // 12-22 프로바이더로 보낸 턴인가. 앞 답에 적힌 모델로만 알면 첫 턴·리스 모델에서 막 바꾼 턴은 놓친다 → 이번 답에 적힌 모델(learn)도 본다
+  const plug = (st, sentAt) => !!st && !!(st.viaPlugin || st.nameless || !st.model || st.answerAt === sentAt);
+  function learn(key, sentAt, gm) { const st = chats.get(key); if (!st || st.sentAt !== sentAt || !gm) return; st.msgRaw = gm.raw; if (gm.plugin) st.answerAt = sentAt; }
+  // 12-22 훅이 꺼진 유미: 유미가 스스로 저장하는 사용량 통계의 앞뒤 차이로 읽는다(engine/pmstats.js). 훅·요청 기록에서 못 읽었을 때만
+  const stats = createPmStats(api, { now, log });
+  async function fromStats(key, sentAt, doneAt) {
+    const st = chats.get(key); if (!doneAt || !plug(st, sentAt)) return null;
+    const u = await stats.take(sentAt, doneAt, st.msgRaw ?? ""); if (!u) return null;
+    return { at: u.startedAt, model: u.model, gemini: isGeminiName(u.model), input: u.input, cached: u.cached, cacheWrite: u.write, out: u.out, think: null, hook: true, from: "stats", ...(u.cost != null ? { cost: u.cost } : {}), info: { host: "", provider: "provider-manager", model: u.model, status: 200, out: u.out, hasCacheField: u.hasCache, seen: 1, keys: [], tier: "" } };
+  }
+  // 12-22 프로바이더 끝단 확인: 이번 요청이 실제로 나간 본문을 기록에서 찾아 기억이 남아 있는지 센다(engine/reqprobe). 못 가려내면 null
+  function noteProbe(st, sentAt, logs) {
+    if (!st?.probeKeys || st.sentAt !== sentAt) return null;
+    try {
+      const r = probeLogs(logs, st.pdfAt === sentAt ? { ...st.probeKeys, mem: [] } : st.probeKeys, { since: sentAt, skip: (st.probeSkip ??= new Set()) });
+      // 시각 없는 기록(원본 리스): 앞 턴에 본 것과 똑같으면 이번 요청이 아닐 수 있다(다시 생성 등) → 모름
+      if (r && !r.timed && st.probeSig?.sig === r.sig && st.probeSig.at !== sentAt) return null;
+      if (r) { st.probeSig = { sig: r.sig, at: sentAt }; const { sig, log: hit, ...rest } = r; if (hit?.body && st.midSys?.length && st.hoist == null) learnHoist(st, st.key, parseRequest(hit.body), rest.host ?? ""); st.probed = { at: sentAt, r: { ...rest, pdf: st.pdfAt === sentAt } }; return hit; }
+    } catch (e) { log("보낸 글 확인 건너뜀", e?.message ?? e); }
+    return null;
+  }
+  async function probe(key, sentAt) {
+    const st = chats.get(key); if (!st || st.sentAt !== sentAt || !usable() || allowed === false) return null;
+    if (!st.probed?.r) { try { const logs = await api.getFetchLogs(); if (logs !== null) noteProbe(st, sentAt, withDuskSent(logs)); } catch { return null; } }
+    return st.probed?.at === sentAt ? st.probed.r : null;
+  }
+  async function read(key, sentAt, needle = "", doneAt = 0, firstAt = 0) { const r = (await readOne(key, sentAt, needle, doneAt, firstAt)) ?? (await fromStats(key, sentAt, doneAt)), own = chats.get(key)?.ownCmp; if (r && own?.at0 === sentAt) { const { at0, head, ...o } = own; r.own = o; if (head) r.ownHead = head; } if (r) { plugCheck(chats.get(key), key, sentAt, r); if (r.input > 0 && chats.get(key)?.lastAt === sentAt) learnServer(chats.get(key), sentAt, r); } return r; }
+  // 12-23 Dusk가 마지막으로 내보낸 글의 지문을 앞 요청과 비교해 둔다(글은 안 남김). 프로바이더 경로는 실제 본문을 못 보니, 우리 쪽에서 갈라졌는지는 이걸로 가린다
+  let ownKey = "";
+  function noteOwn(messages) { try { const st = chats.get(ownKey); if (!st?.sentAt || !Array.isArray(messages)) return; const f = printOf(messages), c = comparePrints(st.ownAt === st.sentAt ? st.ownPrev : st.own, f); if (st.ownAt !== st.sentAt) st.ownPrev = st.own; st.own = f; st.ownAt = st.sentAt; const cell = c ? messages[c.at] : null; st.ownCmp = c ? { at0: st.sentAt, ...c, head: typeof cell?.content === "string" ? (cell.content.split("\n").map((l) => l.trim()).find((l) => l.length >= 4) ?? "").slice(0, 40) : "" } : null; } catch { /* 재기만 */ } }
+  async function readOne(key, sentAt, needle, doneAt, firstAt) {
+    const told = fromHook(chats.get(key), sentAt, doneAt, firstAt); if (told) { const s0 = chats.get(key); if (s0.lastAt === sentAt) { if (s0.viaPlugin) logModelOf(s0, { marked: true, model: told.model }); stuckLearn(s0, key, sentAt, told); } return told; }   // 신고 #293: 플러그인 경로는 이 값만 안다(본 답변 값만 오니 멈춤 판정엔 쓴다)
     if (allowed === null) await ask();   // 12-06 첫 턴: 권한 확인이 아직 안 끝났으면 기다린다(예전엔 바로 null → 1턴 상자 없음)
     const st = chats.get(key); if (!allowed || !st) return null;
     try {
       const logs = withDuskSent(await api.getFetchLogs()); if (logs === null) { allowed = false; return null; }
-      const r = readLogs(st.pdfAt && st.pdfAt === sentAt ? pdfPool(logs) : logs, needle ? sentAt : sentAt - SLACK, st.lastAt > sentAt ? st.lastAt - SLACK : Infinity, needle, true); if (!r) return null;   // 12-07 PDF 턴: 원본 리스 기록엔 시각이 없어 내 마지막 말이 든 가장 새 기록(응답 뒤 기억 기록 같은 보조 호출)을 골라 "PDF가 안 실림"으로 PDF를 껐다 → Dusk PDF 요청 글이 든 기록만
+      let r = readLogs(st.pdfAt && st.pdfAt === sentAt ? pdfPool(logs) : logs, needle ? sentAt : sentAt - SLACK, st.lastAt > sentAt ? st.lastAt - SLACK : Infinity, needle, true);   // 12-07 PDF 턴: 원본 리스 기록엔 시각이 없어 내 마지막 말이 든 가장 새 기록(응답 뒤 기억 기록 같은 보조 호출)을 골라 "PDF가 안 실림"으로 PDF를 껐다 → Dusk PDF 요청 글이 든 기록만
       // 12-06 신고 #104: 시각 없는 요청 기록(원본 리스)에 플러그인 프로바이더(유미 등)를 거친 요청은 안 남는다 → 예전 턴의 같은 기록을 매번 다시 읽어
       // 상자가 옛 숫자에 멈추고, 그 숫자로 '효과 없음'을 판정해 캐시 맞춤이 3턴마다 꺼졌다. 앞 턴과 똑같은 기록이면 이번 턴 값은 모르는 것으로 본다
-      const sig = `${r.at ?? ""}|${String(r.body ?? "").length}|${r.input}|${r.cached}|${r.output ?? ""}|${String(r.body ?? "").slice(-200)}`;
-      if (st.readSig?.sig === sig && st.readSig.at !== sentAt) return null;
-      st.readSig = { sig, at: sentAt };
+      const sigOf = (r) => `${r.at ?? ""}|${String(r.body ?? "").length}|${r.input}|${r.cached}|${r.output ?? ""}|${String(r.body ?? "").slice(-200)}`;
+      const old = (r) => st.readSig?.sig === sigOf(r) && st.readSig.at !== sentAt;
+      // 12-22 못 찾았거나 앞 턴 기록이 잡혔으면(프로바이더가 기억을 빼 표식이 없음·바로 이어진 요청) 내 말과 지침으로 가려낸 이번 요청의 기록에서 읽는다
+      if ((!r || old(r)) && st.pdfAt !== sentAt) { const hit = noteProbe(st, sentAt, logs); r = hit && st.needle ? readLogs([hit], 0, Infinity, st.needle, true) : null; }
+      if (!r || old(r)) return null;
+      st.readSig = { sig: sigOf(r), at: sentAt };
       // 12-06 PDF를 붙여 보냈는데 실제 본문에 없으면(모델에 이미지 입력 표시가 없어 리스가 첨부를 버림 등) 옛 대화가 빠진 것 → 이 채팅은 PDF를 끈다
       const pdfTurn = st.pdfAt && st.pdfAt === sentAt && st.pdfJudged !== sentAt, status = Number(r.info?.status) || 0;
       const block = (why) => { st.pdfBlocked = true; st.pdfBlockedAt = now(); st.pdfBlockWhy = why; st.pdfFail = 0; persist(st, key); log(why, key); };
@@ -396,6 +449,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
         const p = parseRequest(body), hist = (st.hist ??= []);
         // 12-12 #164: 같은 응답을 두 번 읽으면(응답 중 먼저 읽기 + 끝난 뒤 읽기) 방금 넣은 자기 자신과 비교해 '앞 요청과 100% 같은데 0토큰 → 서버 쪽'으로 잘못 판정했다 → 이번 요청은 빼고 비교
         const past = hist.filter((h) => h.at !== sentAt), before = past.at(-1);
+        if (st.lastAt === sentAt) learnHoist(st, key, p, r.info?.host ?? "");
         out.diff = diffParsed(before?.p, p); out.hoist = diffHoisted(before?.p, p); out.layout = layoutOf(p); try { out.brk = breakMap(before?.p, p); } catch { out.brk = null; }
         out.prevProvider = before?.provider ?? ""; out.prevHost = before?.host ?? "";   // 12-18 #261: 보낸 주소가 바뀌었는지
         { const S = st.stages ?? [], P = before ? S.find((x) => x.at === before.at)?.s : null, N = S.find((x) => x.at === sentAt)?.s, a = before?.p, alone = before ? await onlyDusk() : false; Object.defineProperty(out, "cause", { enumerable: false, value: (vd) => causeOf({ vd, a, b: p, P, N, info: r.info, keep: out.brk?.keepTok ?? null, brk: out.brk?.brk ?? -1, alone, hoist: /(^|\.)(openrouter\.ai|githubcopilot\.com)$/i.test(r.info?.host ?? "") }) });
@@ -412,14 +466,25 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   }
   // 신고 #293(Gemini 3 · 플러그인 프로바이더): 이어붙이기 블럭이 쌓여 입력이 81k→115k로 느는데 캐시 토큰은 첫 요청 앞부분(49,537)에 그대로 → 61%→43%.
   // 이어붙이기가 쌓은 글을 캐시가 따라오지 못하는 연결이다. 5분 안에 이어진 턴에서 캐시 토큰이 똑같고 입력만 느는 게 STUCK_RUN턴이면 이 채팅은 6시간 이어붙이기를 끈다.
-  // Gemini 4는 이어붙이기가 유일한 길이라 건드리지 않는다
+  // 직전 요청 전체가 이어져야 하는 모델에는 이어붙이기가 유일한 길이라, 이름이 확실하면 건드리지 않는다.
+  // 12-23 이름을 모르는 모델까지 6시간 꺼서(helium) 그동안 매 턴 깨졌다 → 끄는 것도 시험으로 한다: 끈 뒤 TRIAL턴 안에 전보다 나아지지 않으면 바로 다시 켜고, 6시간은 다시 끄지 않는다
+  function trialStep(st, key, sentAt, r) {
+    const T = st.appendTrial; if (!T || T.last === sentAt || !(r.input > 0) || !Number.isFinite(r.cached)) return;
+    T.last = sentAt; if (st.prevSentAt && sentAt - st.prevSentAt > 5 * 60e3) return;   // 쉰 턴은 세지 않는다
+    T.n++; if (T.n > 1) T.best = Math.max(T.best, r.cached / r.input);   // 끈 첫 턴은 모양이 바뀌어 늘 깨진다
+    if (T.n < TRIAL) return; st.appendTrial = null;
+    if (T.best >= T.was + 0.05) log(`이어붙이기를 끈 뒤 캐시가 ${Math.round(T.was * 100)}% → ${Math.round(T.best * 100)}%로 나아져, 이 채팅은 6시간 동안 꺼 둬요`, key);
+    else { st.appendStuck = false; st.stuckRest = now() + APPEND_STUCK_TTL; log("이어붙이기를 꺼도 캐시가 나아지지 않아 다시 켰어요", key); }
+    persist(st, key);
+  }
   function stuckLearn(st, key, sentAt, r) {
-    if (!st.appendInfo?.on || isGen4(modelOf(st)) || !(r.input > 0) || !Number.isFinite(r.cached) || !(r.cached > 0) || st.stuckJudged === sentAt) return;
+    if (st.appendStuck) return trialStep(st, key, sentAt, r);
+    if (!st.appendInfo?.on || isGen4(modelOf(st), r.gemini === true) || (st.stuckRest ?? 0) > now() || !(r.input > 0) || !Number.isFinite(r.cached) || !(r.cached > 0) || st.stuckJudged === sentAt) return;
     st.stuckJudged = sentAt; const p = st.stuckRun, near = !(st.prevSentAt && sentAt - st.prevSentAt > 5 * 60e3);
     st.stuckRun = near && p && p.c === r.cached && r.input > p.i ? { c: r.cached, i: r.input, n: p.n + 1 } : { c: r.cached, i: r.input, n: 1 };
     if (st.stuckRun.n < STUCK_RUN) return;
-    st.appendStuck = true; st.appendStuckAt = now(); st.stuckRun = null; st.ledger = undefined;
-    persist(st, key); log(`이어붙이기로 입력은 느는데 캐시가 ${r.cached}토큰에서 ${STUCK_RUN}턴째 그대로라, 이 채팅은 6시간 동안 이어붙이기를 꺼요`, key);
+    st.appendStuck = true; st.appendStuckAt = now(); st.appendTrial = { was: r.cached / r.input, best: 0, n: 0, last: sentAt }; st.stuckRun = null; st.ledger = undefined;
+    persist(st, key); log(`이어붙이기로 입력은 느는데 캐시가 ${r.cached}토큰에서 ${STUCK_RUN}턴째 그대로라, 이 채팅은 이어붙이기를 꺼 보고 나아지는지 볼게요`, key);
   }
   // 12-15 자동 맞춤(시험, 설정 inject.autoFit): 다른 맞춤을 다 거친 요청에 마지막으로. 끄면 상태를 비운다
   // OpenRouter·Copilot처럼 system을 맨 앞으로 모으는 연결은 앞부분 고정과 맞지 않아 쓰지 않는다(시뮬 sys164h·somak162h)
@@ -434,9 +499,45 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
       await api.pluginStorage?.setItem?.(AF_KEY, text); } catch (e) { log("자동 맞춤 저장 실패", e?.message ?? e); } }, 800);
   }
   async function afRestore(st, key) { if (st.afRestored) return; st.afRestored = true; try { const e = (await afLoad())[key]; if (e && !st.af) st.af = autoFitFromJSON(e); } catch { /* 처음 */ } }
-  function afStep(st, out, on, cold, key) {
-    if (!on || st.router || /githubcopilot/i.test(st.host ?? "")) { if (st.af) { st.af = null; afSave(key, null); } return out; }
-    try { const r = runAutoFit(st.af ??= createAutoFit(), out, { cold }); if (st.appendInfo) st.appendInfo.af = r.info.why; if (r.info.did && r.info.why === "update") log(`자동 맞춤: 바뀐 글 ${r.info.replaced}·새 글 ${r.info.added}·빠진 글 ${r.info.removed}개를 내 말 앞으로`); afSave(key, st.af); return r.messages; }
+  // 12-23 프로바이더 플러그인 경로의 자동 맞춤. 12-17엔 실사용 29턴 중 22턴이 깨져 껐는데(#249·#254), 딸린 설정(afOn)만 꺼지고 본체(afStep)는 계속 돌아 반쪽이었다.
+  //   → 모든 프로바이더에서 켠다(사용자 12-23: "항상 프로바이더까지 지원하게"). 캐시 숫자를 읽을 수 있을 때 이어질 턴이 AF_BAD번 연달아 절반도 안 이어지면 그 채팅만 6시간 끈다
+  function afPlug(st, plugin) { st.afPlug = plugin && !((st.afRest ?? 0) > now()); return !plugin || st.afPlug; }
+  function plugCheck(st, key, sentAt, r) {
+    if (!r?.hook || !st || st.sentAt !== sentAt || st.plugIn?.at === sentAt || !(r.input > 0) || !Number.isFinite(r.cached) || r.info?.hasCacheField === false) return;
+    const p = st.plugIn, af = !!(st.afOn && st.afPlug); st.plugIn = { at: sentAt, input: r.input, af };
+    if (!af || !p?.af || p.at !== st.prevSentAt || sentAt - p.at > WARM_MS) return;   // 켠 채로 이어진 턴끼리만 견준다
+    const k = keepOf({ prevIn: p.input, input: r.input, cached: r.cached }); if (!k) return;
+    if (k.pct >= 0.5) { st.afBad = 0; return; }
+    if ((st.afBad = (st.afBad ?? 0) + 1) < AF_BAD) return;
+    st.afBad = 0; st.afRest = now() + APPEND_STUCK_TTL; log(`이 연결에서는 자동 맞춤을 켜도 캐시가 ${AF_BAD}턴 연달아 안 이어져, 이 채팅은 6시간 꺼요`, key); persist(st, key);
+  }
+  // 12-23 자체 학습기(engine/cachelearn.js): 이 채팅에서 서버가 캐시를 못 쓴 비율을 재서, 쌓인 글을 언제 비울지 정한다. 리스 최대 컨텍스트를 아는 채팅은 그 안에서만 늘린다
+  function learnServer(st, sentAt, r) {
+    const p = st.lastIn; if (p?.at !== sentAt) st.lastIn = { at: sentAt, input: r.input, prev: p ?? null }; const was = st.lastIn.prev; if (!was || was.at !== st.prevSentAt) return;
+    const host = r.info?.host || r.info?.provider || ""; if (host && st.learnHost && st.learnHost !== host) st.learn = createLearn(); if (host) st.learnHost = host;
+    observe(st.learn ??= createLearn(), r, { prevIn: was.input, gap: sentAt - was.at, own: r.own, at: sentAt });
+  }
+  function learnedAll(st) { const o = { ok: 0, bad: 0 }; for (const x of chats.values()) if (x !== st && x.learn) { o.ok += x.learn.ok; o.bad += x.learn.bad; } for (const [k, e] of Object.entries(savedNow ?? {})) if (!chats.has(k) && e?.learn) { o.ok += Number(e.learn.ok) || 0; o.bad += Number(e.learn.bad) || 0; } return o; }
+  function capOf(st, chat, list) {
+    return ({ base, grown, turns, min }) => {
+      const max = Number((Array.isArray(chat?.message) ? chat.message : []).findLast((m) => Number(m?.generationInfo?.maxContext) > 0)?.generationInfo?.maxContext) || 0; let room = null;
+      if (max && max < 1e6) { const tok = list.reduce((n, m) => n + (typeof m?.content === "string" ? estimateTokens(m.content) : 0), 0), len = list.reduce((n, m) => n + (typeof m?.content === "string" ? m.content.length : 0), 0); room = tok > 0 ? Math.max(1, Math.floor((max - tok) * (len / tok))) : null; }
+      return capFor({ base, grown, turns, min, room, p: missRate(st.learn, learnedAll(st)) });
+    };
+  }
+  // 12-23 system을 앞으로 모으는 연결: 주소로 아는 곳(OpenRouter·Copilot — 본문엔 안 보이고 그쪽 서버가 모은다)과, 나간 본문을 보고 알아낸 곳(st.hoist, engine/hoist.js)
+  const hoistHost = (st) => !!st.router || /githubcopilot/i.test(st.host ?? ""), canHoist = (st) => wholePrefix(modelOf(st) ?? "");
+  function learnHoist(st, key, p, where) {
+    if (!st.key || !p) return;
+    if (st.hoistAt && st.hoistAt !== where) { st.hoist = null; st.hoistTry = 0; } st.hoistAt = where;   // 연결이 바뀌면 다시 본다
+    if (st.hoist === true) return;   // 먼저 모아 보내는 동안엔 중간 system 칸이 없어 다시 가릴 수 없다
+    const v = judgeHoist(p, st.midSys); if (v === null || v === st.hoist) return;
+    st.hoist = v; persist(st, key); if (v) log("이 연결은 중간의 system 글도 맨 앞으로 모아 보내서, 먼저 모은 모양으로 맞춰요", key);
+  }
+  function afStep(st, out, on, cold, key, chat = null) {
+    if (!on) { st.midSys = midSystems(out); if (st.af) { st.af = null; afSave(key, null); } return out; }
+    if (st.hoist === true || hoistHost(st)) out = hoistNow(out); else st.midSys = midSystems(out);
+    try { const r = runAutoFit(st.af ??= createAutoFit(), out, { cold: cold || !!(st.appendInfo?.on && st.appendInfo.reset), capOf: capOf(st, chat, out), maxChars: st.appendInfo?.on ? Infinity : null }); if (st.appendInfo) st.appendInfo.af = r.info.why; if (r.info.did && r.info.why === "update") log(`자동 맞춤: 바뀐 글 ${r.info.replaced}·새 글 ${r.info.added}·빠진 글 ${r.info.removed}개를 내 말 앞으로`); afSave(key, st.af); return r.messages; }
     catch (e) { st.af = null; log("자동 맞춤 건너뜀", e?.message ?? e); return out; }
   }
   // 12-13 이번 요청이 단계마다 어떤 글이었는지(메모리에만, 최근 채팅 3개의 2턴). 원인 판정에만 쓴다
@@ -452,6 +553,6 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     for (const x of [...sTimers.values()]) { clearTimeout(x.t); x.run(); }
     clearTimeout(saving); clearTimeout(fixedTimer); await Promise.all([saveVol?.(), saveFixed?.(), sChain]);
   }
-  const retire = () => { closed = true; for (const x of sTimers.values()) clearTimeout(x.t); sTimers.clear(); clearTimeout(saving); clearTimeout(fixedTimer); chats.clear(); };
-  return { noteStages, flush, retire, handOver, takeOver, setFit(v) { fit = v !== false; }, fitOn: () => fit, viaPlugin: (key) => { const st = chats.get(key); return !!(st?.viaPlugin || (st?.nameless && !st.readSig)); }, geminiFor(key, chat) { const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); fromMsg(st, chat); return (st.gemini === true || (st.viaPlugin && isGeminiName(st.logModel))) && !fellBack(st); }, pdfOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && st.pdfInfo?.used ? st.pdfInfo : null; }, pdfOffOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && !st.pdfInfo?.used && st.pdfInfo?.off ? String(st.pdfInfo.off) : ""; }, ready, apply, track, read, setOnSent(f) { onSent = f; }, denied: () => allowed === false };
+  const retire = () => { closed = true; stats.stop(); for (const x of sTimers.values()) clearTimeout(x.t); sTimers.clear(); clearTimeout(saving); clearTimeout(fixedTimer); chats.clear(); };
+  return { noteStages, noteOwn, noteFinal: noteOwn, flush, retire, handOver, takeOver, setFit(v) { fit = v !== false; }, fitOn: () => fit, viaPlugin: (key) => { const st = chats.get(key); return !!(st?.viaPlugin || (st?.nameless && !st.readSig) || (st?.answerAt && st.answerAt === st.sentAt)); }, learn, geminiFor(key, chat) { const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); fromMsg(st, chat); return (st.gemini === true || (st.viaPlugin && isGeminiName(st.logModel))) && !fellBack(st); }, pdfOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && st.pdfInfo?.used ? st.pdfInfo : null; }, pdfOffOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && !st.pdfInfo?.used && st.pdfInfo?.off ? String(st.pdfInfo.off) : ""; }, ready, apply, track, read, probe, setOnSent(f) { onSent = f; }, denied: () => allowed === false };
 }

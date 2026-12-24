@@ -1,5 +1,6 @@
 import { quietMemory } from "./data/quietmemory.js";
 import { createFabHub } from "./data/fabhub.js";
+import { fabCore, fabGo, firstStyle, moonPaint } from "./ui/fabcore.js";
 import { createPersonaFit, loadFabPersonaOn, FAB_PERSONA_KEY } from "./data/personafit.js";
 import { openPersonaFit } from "./ui/screens/personafit.js";
 import { createUnloadCleaner } from './data/unloadclean.js';
@@ -97,7 +98,10 @@ async function start() {
   }
   // 생성 중지(2.1.0): 플러그인·애드온이 직접 부르는 모델 호출도 세어 '생성 중지' 버튼으로 끊을 수 있게
   // Risu64 연동(2.2.11): Risu64가 DA Interop 'obfuscate' 동작을 등록해 두면 보내기 전에 메시지를 난독화(data/risu64link.js)
-  if (typeof raw.runLLMModel === "function") wrapped.runLLMModel = trackedRunLLM(async (opts, ...a) => raw.runLLMModel(await r64Opts(raw, opts), ...a));
+  if (typeof raw.runLLMModel === "function") wrapped.runLLMModel = trackedRunLLM(async (opts, ...a) => { try {
+    // 12-23 캐시 유지 핑(duskRaw): 이미 다 거친 글이라 다시 난독화하지 않고, 부른 순간을 알려 준다(그때 '최대 응답'을 되돌린다 — data/keepalive.js withCap)
+    if (opts?.duskRaw) { const { duskRaw, ...o } = opts, p = raw.runLLMModel(o, ...a); try { globalThis.__duskLLMSent?.(duskRaw); } catch { /* 알림만 */ } return await p; }
+    return await raw.runLLMModel(await r64Opts(raw, opts), ...a); } finally { reads.invalidate(); } });
   // 스크립트 훅(input·output·display)은 종류마다 하나만 호스트에 달고 안에서 나눠 부른다(호스트 왕복 감소, v1.8.1)
   if (typeof raw.addRisuScriptHandler === "function" && typeof raw.removeRisuScriptHandler === "function") {
     const bus = createHookBus(raw, { onRun: () => { reads.invalidate(); reads.begin(); }, onEnd: () => reads.end(0) });
@@ -107,7 +111,12 @@ async function start() {
   // 요청 훅 등록 알림(2.1.4): 모델 호출 표시가 나중에 붙은 훅(애드온)보다 뒤에서 최종 프롬프트를 세도록
   let replacerWatch = null;
   if (typeof raw.addRisuReplacer === "function") {
-    replacerWatch = createReplacerWatch(raw, { wrapBefore: (fn) => scopedReplacer(reads, fn) });
+    replacerWatch = createReplacerWatch(raw, { wrapBefore: (fn) => scopedReplacer(reads, fn), join: typeof raw.removeRisuReplacer === "function" ? 1500 : 0 });
+    // 본 요청이 시작되면 번호 둘을 같이 묻고, 지난번에 채팅을 읽었으면 채팅도 바로 읽기 시작한다(신고 #320-24)
+    reads.warmWith(async (used, quiet) => {
+      const [ci, ti] = await Promise.all(quiet(() => [wrapped.getCurrentCharacterIndex?.(), wrapped.getCurrentChatIndex?.()]));
+      if (ci >= 0 && ti >= 0 && used.has("getChatFromIndex")) await quiet(() => wrapped.getChatFromIndex(ci, ti));
+    });
     wrapped.addRisuReplacer = (...a) => replacerWatch.add(...a);
     if (typeof raw.removeRisuReplacer === "function") wrapped.removeRisuReplacer = async (...a) => { dbc.invalidate(); reads.invalidate(); try { return await replacerWatch.remove(...a); } finally { dbc.invalidate(); } };
   }
@@ -118,11 +127,13 @@ async function start() {
   wrapped.hasDbCache = (keys) => dbc.has(keys);
   wrapped.storeDbCache = (keys, value) => dbc.store(keys, value);
   wrapped.invalidateDbCache = (opts) => (opts?.soft ? dbc.soften(opts.maxAge) : dbc.invalidate());
+  let writing = 0;
   for (const name of DBWRITE_FNS) {
     const f = wrapped[name];
     if (!f) continue;
-    wrapped[name] = async (...a) => { dbc.invalidate(); reads.invalidate(); try { return await f(...a); } finally { dbc.invalidate(); reads.invalidate(); } };
+    wrapped[name] = async (...a) => { dbc.invalidate(); reads.invalidate(); writing++; try { return await f(...a); } finally { writing--; dbc.invalidate(); reads.invalidate(); } };
   }
+  wrapped.isWriting = () => writing > 0;   // 신고 #320-21: 저장하는 동안 뒤 새로 고침이 쉬게
   // 12-15 신고 #200: 웹·모바일 리스는 막 켰을 때 저장소 읽기가 'Failed to load plugin storage index'로 잠깐 실패한다. 장기기억 저장소만 다시 읽어서
   // 다른 곳(캐싱 옵션 등)은 그 오류로 화면을 못 그렸다 → 모든 읽기를 같은 방식으로(잠깐 쉬고 두 번 더)
   if (raw.pluginStorage && typeof raw.pluginStorage.getItem === "function") {
@@ -229,9 +240,11 @@ async function start() {
   loreRuntime.start().catch((e) => console.log(`[${TITLE}] 로어북 규칙 시작 실패: ${e?.message ?? e}`));
   // 로어북 로그: 응답마다 들어간 로어북을 남기고, 응답 아래에 버튼을 붙인다
   const memGate = createStartGate(3000);   // 신고 #5: 새로고침 직후 장기기억 애드온이 켜지기 전에 그려진 줄은 기억 표시가 빠졌다 → 최대 3초 기다린다
-  const loreLog = createLoreLog(api, { loreRuntime, above: async (t) => { const w = memGate.wait(); if (w) { const t0 = Date.now(); await w; sharedPerf().add?.("display:lorelog·시작 대기", Date.now() - t0); } return mem()?.gauge?.onDisplay?.(t) ?? t; } });   // 12-15: 시작 대기(최대 3초)도 따로 잰다
+  // 12-23 신고 #327: 늦은 상자를 채울 길. 장기기억이 아직 켜지는 중이면 켜질 때까지 기다렸다가 찾는다(없는 사람은 null → 예전처럼 상자를 기다림)
+  const lateDoc = () => mem()?.nameLinks?.lateDoc ?? (memGate.opened ? null : { denied: () => false, wait: async (ms) => { await memGate.wait(); return mem()?.nameLinks?.lateDoc?.wait(ms) ?? null; } });
+  const loreLog = createLoreLog(api, { loreRuntime, lateDoc, above: async (t, x) => { const w = memGate.wait(); if (w) { const t0 = Date.now(); await w; sharedPerf().add?.("display:lorelog·시작 대기", Date.now() - t0); } return mem()?.gauge?.onDisplay?.(t, x) ?? t; } });   // 12-15: 시작 대기(최대 3초)도 따로 잰다
   loreLog.start().catch((e) => console.log(`[${TITLE}] 로어북 로그 시작 실패: ${e?.message ?? e}`));
-  const turnInfo = createTurnInfo(api, { layout: () => app?.ctx?.ext?.get?.("svc", "cachelayout") ?? null,   // 하이파 분리·이어붙이기는 프로바이더 애드온이 단다
+  const turnInfo = createTurnInfo(api, { lateDoc, layout: () => app?.ctx?.ext?.get?.("svc", "cachelayout") ?? null,   // 하이파 분리·이어붙이기는 프로바이더 애드온이 단다
  watchReplacers: replacerWatch?.onAdded ?? null, diceSource: () => fairPlay.lastDice(), loreFor: (t) => loreLog.recordFor(t), loreLast: () => loreLog.last() });   // 주사위 결과·모델 호출 표시 (1.8.3)
   startProviderHook(api, { log: (...m) => console.log(`[${TITLE}]`, ...m) }).catch((e) => console.log(`[${TITLE}] 프로바이더 사용량 훅 실패: ${e?.message ?? e}`));
   startInteropBridge(api, { log: (...m) => console.log(`[${TITLE}]`, ...m) }).catch((e) => console.log(`[${TITLE}] RisuNest 연동 다리 실패: ${e?.message ?? e}`));   // 12-16 RisuNest: 플러그인별 저장소 → 연동을 채널로
@@ -333,7 +346,9 @@ async function start() {
       toast.show({ title: "새 애드온이 나왔어요", text, action: "눌러서 보기", icon: "🧩", onClick: go, ms: 30e3, compact: true }).then((ok) => { if (!ok) app?.ctx?.toast?.(text, { seconds: 10 }); }).catch(() => app?.ctx?.toast?.(text, { seconds: 10 })); });
   };
   // 2.2.66 떠 있는 버튼 막대: 애드온(장기기억·Dusk Saga)이 칸을 붙인다
-  const fabHub = createFabHub(api, { log: (...m) => console.log(`[${TITLE}]`, ...m) }); globalThis.__duskFab = fabHub; app.ctx.fab = fabHub;
+  // 12-24 새 화면이면 막대 대신 달 하나. 누르면 고른 버튼이 펼쳐진다(무엇을 넣을지는 '떠 있는 버튼 꾸미기'에서)
+  const fabHub = createFabHub(api, { log: (...m) => console.log(`[${TITLE}]`, ...m), paint: moonPaint, onEdit: () => fabGo(app, (a) => a.fab()) }); globalThis.__duskFab = fabHub; app.ctx.fab = fabHub;
+  fabHub.setCore(fabCore(app)); firstStyle(api).then((s) => (app.ctx.prefs.ui ? null : fabHub.setStyle(s))).catch(() => {});
   // 12-05 봇 맞춤 페르소나(코어): 봇마다 페르소나 할당 + 그 봇 세계에 맞춘 설명을 요청 사본에만 바꿔 넣는다. 막대 '페르소나' 칸에서 연다
   const personaFit = createPersonaFit(api, { addonBotDef: () => app.ctx.ext?.get?.("svc", "aibuild")?.botDefaults ?? null });
   globalThis.__duskPersonaFit = personaFit; app.ctx.personaFit = personaFit;
@@ -354,7 +369,7 @@ async function start() {
       if (part) { const id = part?.id ?? part; part = null; try { await api.unregisterUIPart(id); } catch { /* 이미 없음 */ } }
       return true;
     };
-    return { open: openPersona, isOn: () => wanted || !!(off || part), async set(on) { touched = true; wanted = !!on; try { await api.pluginStorage.setItem(FAB_PERSONA_KEY, on ? "on" : "off"); } catch { /* 이번만 */ } return on ? show() : hide(); }, start: async () => ((wanted = await loadFabPersonaOn(api)) ? show() : false) };
+    return { open: openPersona, isOn: () => wanted || !!(off || part), async set(on) { touched = true; wanted = !!on; try { await api.pluginStorage.setItem(FAB_PERSONA_KEY, on ? "on" : "off"); } catch { /* 이번만 */ } if (on) await fabHub.want("persona").catch(() => {}); return on ? show() : hide(); }, start: async () => ((wanted = await loadFabPersonaOn(api)) ? show() : false) };
   })();
   app.ctx.personaFab = personaFab;
   setTimeout(() => { personaFab.start().catch((e) => console.log(`[${TITLE}] 페르소나 칸 붙이기 실패: ${e?.message ?? e}`)); }, 1500);

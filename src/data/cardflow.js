@@ -1,4 +1,5 @@
 // 카드 만들기 흐름(AI 호출 3회: 카드·연결·첫 메시지)과 에셋 고르기. 화면 코드 없이 api만 쓴다.
+import { dbLite } from "./dbcache.js";
 import { runAITask } from "../engine/runai.js";
 import { cardPrompt, normalizeCardResponse, parseLoose, gradePrompt, parseGrade, tagPrompt, parseTagPick, linkPrompt, normalizeLinkResponse, shortlistAssets, pickAssetPrompt, parsePicks } from "../engine/card/prompt.js";
 import { newCard } from "../engine/card/card.js";
@@ -49,7 +50,7 @@ export async function listBotImages(api, character) {
   const ids = new Set((character?.modules ?? []).map(String));
   if (ids.size) {
     try {
-      const db = await api.getDatabase(["modules"]);
+      const db = await dbLite(api, ["modules"], { modules: ["id", "name", "assets"] });
       for (const m of db?.modules ?? []) if (ids.has(String(m?.id))) for (const a of m.assets ?? []) add(a?.[0], a?.[1], a?.[2], `모듈 · ${m.name ?? ""}`);
     } catch { /* 모듈을 못 읽어도 봇 에셋만으로 진행 */ }
   }

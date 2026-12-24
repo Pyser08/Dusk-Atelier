@@ -8,7 +8,7 @@ test("다시 그려져 클릭이 안 달린 복사 버튼도 누른 자리로 �
   let docClick = null, recId = "";
   const rect = { left: 10, right: 60, top: 100, bottom: 120 };
   const btnEl = { getBoundingClientRect: async () => rect, getAttribute: async () => recId, addEventListener: async () => 1, setAttribute: async () => {} };
-  const doc = { querySelector: async () => null, querySelectorAll: async (s) => (s === "[data-dusk-copy]" ? [btnEl] : []), addEventListener: async (t, f) => { docClick = f; return "d1"; }, removeEventListener: async () => {} };
+  const doc = { querySelector: async () => null, querySelectorAll: async (s) => (s.startsWith("[data-dusk-copy]") ? [btnEl] : []), addEventListener: async (t, f) => { docClick = f; return "d1"; }, removeEventListener: async () => {} };
   const hooks = {}, copied = []; let sent;
   const v = createCacheView({ pluginStorage: { getItem: async () => null, setItem: async () => {} }, addRisuScriptHandler: async (k, f) => { hooks[k] = f; } },
     { tail: { setOnSent: (f) => { sent = f; }, read: async () => ({ gemini: true, input: 20000, cached: 500 }), denied: () => false }, quietMs: 1, retry: [0], wireRetry: [0], ensureDoc: async () => doc, copy: async (t) => { copied.push(t); return true; } });

@@ -26,7 +26,8 @@ export function QuickSettings({ ctx, q, bare = false }) {   // bare: 제목 없�
     fairRef.current = vals.fair;
     setV({ ...vals, diceLevel: level });
     const rows = q.addonRows();
-    const got = await Promise.all(rows.map((r) => r.get().catch(() => false)));
+    // 신고 #317 로그: 창을 여는 줄(kind "open")엔 get이 없다. 그대로 부르면 여기서 멈춰 애드온 줄이 모두 사라졌다
+    const got = await Promise.all(rows.map(async (r) => { try { return r.get ? await r.get() : false; } catch { return false; } }));
     setExtra(rows.map((r, i) => ({ ...r, on: got[i] })));
   };
   useEffect(() => { load(); }, []);   // eslint-disable-line

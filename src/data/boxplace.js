@@ -32,14 +32,14 @@ function makePlacer(api, { now = () => Date.now(), perf = sharedPerf(), waitMs =
     const same = memo?.key === key;
     if (same && now() - memo.at < TTL) return memo.rules;
     // 12-14 성능: 30초마다 봇을 통째로 다시 읽는 동안(신고 기록 평균 0.8~4초) 모든 응답이 기다렸다 → 같은 채팅이면 읽어 둔 것으로 바로 그리고 새 값은 뒤에서 읽는다
-    if (loading?.key !== key) loading = { key, p: load(key, ci, ti) };
+    if (loading?.key !== key) loading = { key, at: now(), p: load(key, ci, ti) };
     return same ? memo.rules : loading.p;
   }
   function load(key, ci, ti) {
     const t0 = globalThis.performance?.now?.() ?? Date.now();
     return (async () => {
       try {
-        const ch = ci >= 0 ? await readChar(api, ci) : null, chat = ch?.chats?.[ti];
+        const ch = ci >= 0 ? await readChar(api, ci, ti) : null, chat = ch?.chats?.[ti];
         let db = null; try { db = await api.getDatabase?.(["modules", "enabledModules"]); } catch { db = null; }
         const on = new Set([...(db?.enabledModules ?? []), ...(ch?.modules ?? []), ...(chat?.modules ?? [])]);
         const mods = (Array.isArray(db?.modules) ? db.modules : []).filter((m) => on.has(m?.id)).flatMap((m) => (Array.isArray(m?.regex) ? m.regex : []));
@@ -65,11 +65,12 @@ function makePlacer(api, { now = () => Date.now(), perf = sharedPerf(), waitMs =
     return s;
   }
   // text에 html 상자를 넣는다(봇 패널 밖으로)
-  async function place(text, html) {
+  async function place(text, html, { waitMs: limit = waitMs } = {}) {
     if (!html) return text;
     // 12-17 신고 #243·#244: 채팅을 열면 봇 통째 읽기(신고 기록 평균 2.7초, 최대 4.3초) 동안 보이는 응답이 모두 기다려 리스 화면이 멈췄다
     //   → 처음 읽는 동안은 WAIT_MS까지만 기다리고, 그래도 없으면 정규식 없이(글 끝에) 붙인다. 다 읽은 뒤 다시 그릴 때는 제자리로
-    let r = []; try { const p = rules(); r = Array.isArray(p) ? p : await Promise.race([p, new Promise((ok) => setTimeout(() => ok(null), waitMs))]); if (r === null) { r = []; perf.add?.("box:읽기 안 기다림", waitMs); } } catch { r = []; }
+    let r = []; try { const p = rules(); r = Array.isArray(p) ? p : await Promise.race([p, new Promise((ok) => setTimeout(() => ok(null), Math.max(0, limit - (loading ? now() - loading.at : 0))))]);   // 12-23 상자마다 새로 기다리지 않고, 읽기 시작부터 모두 합쳐 waitMs까지만
+      if (r === null) { r = []; perf.add?.("box:읽기 안 기다림", limit); } } catch { r = []; }
     const t = String(text ?? "");
     if (t.includes("<!--dusk-boxes-->") || !r.length) return placeBox(t, html, r);
     return placeBox(t, html, r, spotFor(t, r));

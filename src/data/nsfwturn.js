@@ -1,8 +1,8 @@
 // addon-rebuild: 매 턴 기록기가 보고한 성인 프로필 변화(taste·sexval)를 이 채팅 폴더(folder.nsfw)에 반영한다.
 import { raceFor, raceZones } from "../engine/races.js";
-import { sameKoreanPerson } from "../engine/namekr.js";
 import { applyNsfwReports } from "../engine/nsfwprofile.js";
 import { applyDrive, emptyDrive } from "../engine/scenedrive.js";
+import { sameKoreanPerson } from "../engine/namekr.js";
 import { logEvent } from "./memlog.js";
 import { applyHumanReports } from "../engine/humanitems.js";
 import { tickLife, usesToPrefs, ensureHotGoals, lustMode } from "../engine/nsfwlife.js";
@@ -18,9 +18,8 @@ import { applyStoryAdult } from "../engine/adultseed.js";
 import { personaInfo, currentChatObj } from "./profileseed.js";
 import { restoreBody, saveBody } from "../engine/bodysnap.js";
 import { aliveIn } from "../engine/memoryreconcile.js";
-
-export function dropNonAdult(_f, reports) { return reports ?? []; }
-export function dropNonAdultAims(_f, list) { return list ?? []; }
+import { isCycleSection } from "../engine/pot/cycle-tracking.js";
+export const hasSexual = (f) => Object.keys(f?.nsfw ?? {}).length > 0 || (f?.userAdult ?? []).length > 0 || !!f?.userCycle?.state || (f?.extra?.marks ?? []).length > 0 || Object.values(f?.wiki?.documents ?? {}).some((d) => d?.sections?.some(isCycleSection)) || Object.values(f?.life?.p ?? {}).some((L) => L?.lust > 0 || L?.sex?.n > 0) || Object.values(f?.drive?.goals ?? {}).some((g) => g?.kind === "sex") || Object.values(f?.wiki?.people?.profiles ?? {}).some((x) => x?.sexualDesire?.text || x?.paraphilia?.text);
 
 const key = (v) => String(v ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const empty = () => ({ sexual: {}, axes: {}, pref: null, positions: [], seduction: null, humor: null, by: "ai", at: new Date().toISOString(), log: [] });

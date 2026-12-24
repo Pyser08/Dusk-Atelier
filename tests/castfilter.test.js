@@ -62,7 +62,7 @@ test("castlore: 캐릭터·채팅·켜진 모듈 로어북을 모으고, 봇이 
   assert.ok(!cast("꺼진모듈인물") && !cast("점원"));
   await read("c1"); assert.equal(reads, 1, "60초 안에는 다시 읽지 않음");
   assert.equal(await read("다른봇"), null);
-  t = 61_000; ch.globalLore = []; ch.chats[0].localLore = []; ch.modules = [];
+  t = 61_000; (await import("../src/data/apiread.js")).dropNowReads(); ch.globalLore = []; ch.chats[0].localLore = []; ch.modules = [];
   assert.equal(await read("c1"), null, "로어북이 비면 막지 않음");
 });
 

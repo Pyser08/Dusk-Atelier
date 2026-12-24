@@ -3,7 +3,9 @@
 // 코어 자리 slot "editor.actions"(부품 (ctx, { kind, id, index? }))가 있어야 보인다 — 없는 코어에서는 조용히 아무것도 안 보임.
 import { btn } from "../../src/ui/kit.js";
 import { createSdStudio } from "../../src/data/sdstudio.js";
-import { openAssetStudio } from "../../src/ui/screens/sdstudio.js";
+import { EMOTION_SET, openAssetStudio } from "../../src/ui/screens/sdstudio.js";
+import { MODELS, RESOLUTIONS } from "../../src/engine/sdstudio/nai.js";
+import { buildPrompt, buildNegative } from "../../src/engine/sdstudio/prompt.js";
 
 export async function activate(api, ctx) {
   const ext = ctx.ext;
@@ -13,5 +15,7 @@ export async function activate(api, ctx) {
     if (!target?.id || (target.kind === "character" && !Number.isInteger(target.index))) return null;
     return btn("에셋 제작", { size: "sm", kind: "primary", icon: "sparkle", id: "rb-sd-make", onClick: () => openAssetStudio(c, target, sd).catch((e) => c.toast(e?.message ?? String(e), { error: true })) });
   });
-  return { deactivate() { off(); } };
+  // '달' 화면의 그림 만들기가 같은 스튜디오를 화면 없이 켜서 쓴다
+  const offSvc = ext.add("svc", "sdstudio", { open: (c, target, opt) => openAssetStudio(c, target, sd, opt), sd, MODELS, RESOLUTIONS, EMOTIONS: EMOTION_SET, buildPrompt, buildNegative });
+  return { deactivate() { off(); offSvc?.(); } };
 }

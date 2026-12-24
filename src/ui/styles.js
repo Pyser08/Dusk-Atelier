@@ -14,6 +14,9 @@ import { GLANCE_CSS } from './screens/provider/glance.js';
 import { AIBOT_CSS } from './screens/aibot.js';
 import { MEMTHEME_CSS } from './screens/memthemecss.js';
 import { RENEW_CSS } from './screens/renewcss.js';
+import { MOON_CSS } from './moon/css.js';
+import { MOONUI_CSS } from './moonui/moonui.gen.js';
+import { MOONHOST_CSS } from './moonui/hostcss.js';
 export var FONT_LINK = "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap";
 export var CSS2 = `:root,.rb-root{--rb-ease:cubic-bezier(.22,1.12,.36,1);--rb-ease-out:cubic-bezier(.2,.8,.2,1);--rb-ease-in:cubic-bezier(.4,0,.7,.2)}
 
@@ -55,6 +58,8 @@ html,body{margin:0;height:100%;background:transparent}
 .rb-row:focus-visible{outline:3px solid var(--rb-focus);outline-offset:-3px}
 .rb-btn.primary{border-color:transparent;background:var(--rb-acc-grad);color:var(--rb-on-acc);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.18)}
 @media (hover: hover){.rb-btn.primary:hover{filter:brightness(1.1);background:var(--rb-acc-grad)}}
+.rb-btn.soft{border-color:transparent;background:color-mix(in srgb,var(--rb-acc) 14%,transparent);color:var(--rb-acc);font-weight:600}
+.rb-head .rb-btn.rb-updbtn{border-color:transparent;background:color-mix(in srgb,var(--rb-acc) 14%,transparent);color:var(--rb-acc);font-weight:600}
 .rb-btn.ghost{border-color:transparent;background:transparent;color:var(--rb-sub)}
 @media (hover: hover){.rb-btn.ghost:hover{background:var(--rb-hover);color:var(--rb-text);border-color:transparent}}
 .rb-btn.danger{border-color:transparent;background:var(--rb-danger-soft);color:var(--rb-danger);font-weight:600}
@@ -217,6 +222,10 @@ button.rb-srow{width:100%;background:none;border-top:0;border-left:0;border-righ
 @media (hover: hover){.rb-crumb button:hover{background:var(--rb-hover);color:var(--rb-text)}}
 .rb-crumb button.cur{color:var(--rb-text);font-weight:700;font-size:15px}
 .rb-crumb .sep{color:var(--rb-grip);display:flex}
+.rb-backhead{display:flex;flex-direction:column;align-items:flex-start;gap:0;min-width:0}
+.rb-win .rb-backlink{display:inline-flex;align-items:center;gap:2px;min-height:44px;margin-left:-6px;padding:0 12px 0 2px;border:0;border-radius:10px;background:none;color:var(--rb-acc-text,var(--rb-acc));font:inherit;font-size:15px;font-weight:500;cursor:pointer}
+.rb-backlink:focus-visible{outline:2px solid var(--rb-focus,var(--rb-acc));outline-offset:-2px}
+.rb-ph-desc[hidden]{display:none}
 .rb-ph-desc{font-size:13px;color:var(--rb-sub);line-height:1.5;padding-left:2px;word-break:keep-all}
 .rb-ph-tools{display:flex;align-items:center;gap:8px;flex:0 1 auto}
 .rb-ph-tools .rb-search{width:300px;max-width:100%;flex:0 1 300px}
@@ -386,7 +395,7 @@ button.rb-srow{width:100%;background:none;border-top:0;border-left:0;border-righ
 .rb-tour-card .dots i.on{background:var(--rb-acc-text);width:20px}
 .rb-tour-card .acts{display:flex;gap:8px;width:100%;justify-content:space-between;align-items:center}
 .rb-tour-card .acts .r{display:flex;gap:8px}
-.rb-tour-hl{position:relative;z-index:60;outline:3px solid var(--rb-acc-text);outline-offset:3px;border-radius:var(--rb-r3);animation:rb-tour-pulse 1.4s ease-in-out infinite}
+.rb-tour-ring{position:absolute;z-index:79;pointer-events:none;border-radius:var(--rb-r3);outline:3px solid var(--rb-acc-text);outline-offset:0;animation:rb-tour-pulse 1.4s ease-in-out infinite;transition:left .22s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1)),top .22s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1)),width .22s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1)),height .22s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1))}.rb-tour-ring[hidden]{display:none}
 @keyframes rb-tour-pulse{0%,100%{box-shadow:0 0 0 0 var(--rb-acc-soft)}50%{box-shadow:0 0 0 10px var(--rb-acc-soft)}}
 .rb-tour{align-items:center;text-align:center;gap:10px}.rb-tour .ico{width:68px;height:68px;border-radius:22px;background:var(--rb-acc-soft);color:var(--rb-acc-text);display:flex;align-items:center;justify-content:center}.rb-tour h2{margin:6px 0 0;font-size:19px}.rb-tour p{margin:0;font-size:14px;line-height:1.7;word-break:keep-all;color:var(--rb-mute)}.rb-tour .dots{display:flex;gap:6px;margin:6px 0}.rb-tour .dots i{width:7px;height:7px;border-radius:4px;background:var(--rb-line3);transition:width .18s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1))}.rb-tour .dots i.on{background:var(--rb-acc-text);width:20px}.rb-tour .acts{display:flex;gap:8px;width:100%;justify-content:space-between;align-items:center}.rb-tour .acts .r{display:flex;gap:8px}.rb-tip{position:fixed;z-index:99999;max-width:260px;padding:7px 11px;border-radius:10px;background:var(--rb-text);color:var(--rb-win);font-size:12.5px;line-height:1.5;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.25);word-break:keep-all}.rb-empty-card .acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}
 .rb-section{padding:20px 22px;display:flex;flex-direction:column;gap:20px}
@@ -402,10 +411,11 @@ button.rb-srow{width:100%;background:none;border-top:0;border-left:0;border-righ
 .rb-note.info svg{color:var(--rb-acc-text);flex-shrink:0}
 .rb-note.err{background:var(--rb-danger-soft);box-shadow:inset 0 0 0 1px var(--rb-danger)}
 .rb-note.err svg{color:var(--rb-danger);flex-shrink:0}
-.rb-toasts{position:absolute;left:20px;bottom:20px;display:flex;flex-direction:column;gap:8px;z-index:30;pointer-events:none}
+.rb-toasts{position:absolute;left:20px;bottom:20px;display:flex;flex-direction:column;gap:8px;z-index:56;pointer-events:none}   /* 2.5.7: 창(.rb-modal 50) 위. 창 뒤에 깔려 ‘되돌리기’가 안 눌렸다 */
+.rb-toast:not(.err):not(:has(.act)){pointer-events:none!important}   /* 누를 것이 없는 알림은 뒤의 버튼을 막지 않는다 */
 .rb-toast{pointer-events:auto;display:flex;align-items:center;gap:12px;padding:12px 14px 12px 16px;border-radius:var(--rb-r3);background:var(--rb-toast);border:var(--rb-bw,1px) solid var(--rb-line3);box-shadow:var(--rb-shadow-sm);font-size:13px;animation:rb-in .28s var(--rb-ease,cubic-bezier(.22,1.12,.36,1))}
 .rb-toast svg{flex-shrink:0;color:var(--rb-ok)}.rb-toast.err svg{color:var(--rb-danger)}
-.rb-toast .act{height:32px;padding:0 12px;border-radius:var(--rb-r1);border:0;background:var(--rb-acc-soft);color:var(--rb-acc-text);font-size:13px;font-weight:600;cursor:pointer}
+.rb-toast .act{flex:none;white-space:nowrap;height:36px;padding:0 12px;border-radius:var(--rb-r1);border:0;background:var(--rb-acc-soft);color:var(--rb-acc-text);font-size:13px;font-weight:600;cursor:pointer}
 .rb-drop{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:var(--rb-backdrop);border-radius:var(--rb-r4)}
 .rb-drop>div{display:flex;align-items:center;gap:12px;padding:28px 36px;border-radius:var(--rb-r4);border:2px dashed var(--rb-sel-ring);background:var(--rb-win);color:var(--rb-acc-text);font-size:15px;font-weight:600}
 @keyframes rb-in{from{opacity:0;transform:translateY(10px) scale(.992)}to{opacity:1;transform:none}}
@@ -429,8 +439,16 @@ button.rb-srow{width:100%;background:none;border-top:0;border-left:0;border-righ
 /* 대화상자 · 시트 · 메뉴 */
 .rb-modal{position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--rb-backdrop);animation:rb-fade .2s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1))}
 .rb-dialog{width:100%;max-width:440px;border-radius:var(--rb-r4);background:var(--rb-win);border:var(--rb-bw,1px) solid var(--rb-line3);box-shadow:var(--rb-shadow);padding:24px;display:flex;flex-direction:column;gap:14px;animation:rb-in .26s var(--rb-ease,cubic-bezier(.22,1.12,.36,1))}
-.rb-dialog .btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-.rb-dialog>*{flex-shrink:0}.rb-modal>.rb-dialog{max-height:100%;overflow-y:auto;overscroll-behavior:contain}   /* 신고 #108: 창이 낮아지면 입력칸이 0으로 줄지 않고 창이 스크롤 */
+.rb-dialog .btns,.rb-dialog-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+/* 2.5.7: 긴 창에서 '닫기·저장'이 맨 아래까지 내려야만 보이던 것 → 마지막 단추 줄을 창 아래에 붙여 둔다 */
+.rb-dialog>:is(.btns,.rb-dialog-actions):last-child{position:sticky;bottom:calc(var(--dlg-p,24px)*-1);z-index:4;margin:0 calc(var(--dlg-p,24px)*-1) calc(var(--dlg-p,24px)*-1);padding:12px var(--dlg-p,24px) 18px;background:var(--rb-win);border-radius:0 0 var(--rb-r4) var(--rb-r4)}
+.rb-updbtn .v{font-style:normal}
+.rb-dialog.rb-ea{--dlg-p:0px}
+.rb-skin-glass .rb-dialog>:is(.btns,.rb-dialog-actions):last-child{background:color-mix(in srgb,var(--rb-gbg) 92%,white 8%)}.rb-skin-glass.rb-glass-light .rb-dialog>:is(.btns,.rb-dialog-actions):last-child{background:#fff}
+/* 2.5.7: 아주 작은 단추(설명 i·?·빼기·글 링크)는 겉모양은 두고 누르는 자리만 넓힌다. 이름 없는 small은 11px보다 작아지지 않게 */
+:is(.rb-ibtn,.rb-help-q,.rb-guideq,.rb-textlink)::after{content:"";position:absolute;inset:-8px}.rb-bzb::after{content:"";position:absolute;inset:-7px -1px}
+:where(.rb-win) small{font-size:max(11px,.86em)}
+.rb-dialog>*{flex-shrink:0}.rb-modal>.rb-dialog,.rb-modal>.rb-card-dialog,.rb-modal>.rb-seed-dlg{max-height:100%!important;overflow-y:auto;overscroll-behavior:contain}   /* 신고 #108: 창이 낮아지면 입력칸이 0으로 줄지 않고 창이 스크롤 · 신고 #309: 창 안 인라인 max-height:90vh(화면 기준)가 Dusk 창보다 커서 아래가 잘렸다 → 늘 Dusk 창 높이 안으로 */
 .rb-menu{position:absolute;z-index:60;min-width:210px;padding:6px;border-radius:var(--rb-r3);background:var(--rb-surf);border:var(--rb-bw,1px) solid var(--rb-line3);box-shadow:var(--rb-shadow-sm);display:flex;flex-direction:column;animation:rb-pop .24s var(--rb-ease,cubic-bezier(.22,1.12,.36,1));transform-origin:top right}
 .rb-menu button{height:var(--rb-ctl);display:flex;align-items:center;gap:10px;padding:0 12px;border:0;border-radius:var(--rb-r1);background:transparent;color:var(--rb-text);font-size:13px;cursor:pointer;text-align:left}
 .rb-menu button:focus-visible{background:var(--rb-hover);outline:none}
@@ -457,7 +475,7 @@ button.rb-srow{width:100%;background:none;border-top:0;border-left:0;border-righ
 @media (hover: hover){.rb-opt:hover{border-color:var(--rb-grip)}}
 .rb-opt[aria-checked=true]{border-color:var(--rb-text);box-shadow:0 0 0 1px var(--rb-text)}
 .rb-opt[aria-checked=true]::after{content:"✓";position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:99px;background:var(--rb-text);color:var(--rb-win);display:grid;place-items:center;font-size:12px;font-weight:800}
-.rb-opt b{font-size:14px}.rb-opt small{font-size:12px;color:var(--rb-sub);line-height:1.45;word-break:keep-all}
+.rb-opt b{font-size:14px;padding-right:26px;word-break:keep-all}.rb-opt small{font-size:12px;color:var(--rb-sub);line-height:1.45;word-break:keep-all}
 .rb-opt .pic{height:58px;border-radius:var(--rb-r1);background:var(--rb-surf2);border:1px solid var(--rb-line2);display:flex;gap:4px;padding:6px;overflow:hidden}
 .rb-opt .pic i{display:block;border-radius:4px;background:var(--rb-line3)}
 .rb-opt .pic i.a{background:var(--rb-acc-a)}
@@ -569,6 +587,7 @@ select.rb-input{appearance:auto}
   .rb-brand small{display:none}
   .rb-head{padding:0 12px;gap:8px;height:56px}
   .rb-head .rb-btn .lbl{display:none}.rb-head .rb-btn{width:44px;padding:0}
+  .rb-head .rb-updbtn{width:auto;padding:0 12px}.rb-head .rb-updbtn .lbl{display:inline;font-size:13px}.rb-head .rb-updbtn .lbl .v{display:none}   /* 2.5.7: 폰에서 글자 없는 빨간 단추만 보여 무엇인지 몰랐다 */
   .rb-nav,.rb-topnav,.rb-navwrap{display:none !important}
   .rb-in-more .rb-morenav{display:flex;gap:8px;padding:10px 16px 4px;overflow-x:auto;scrollbar-width:none;flex-shrink:0}
   .rb-morenav .rb-chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px}
@@ -837,7 +856,7 @@ button,a,[role=option],.rb-tile{touch-action:manipulation;-webkit-tap-highlight-
 .rb-wk2-chips{display:flex;flex-wrap:wrap;gap:6px}.rb-wk2-chip{font-size:12.5px;padding:4px 10px;border-radius:999px;background:var(--rb-surf2)}.rb-wk2-chip small{color:var(--rb-mute)}
 .rb-wk2-ero-row{display:grid;gap:4px;margin-top:8px}
 .rb-wk2-chg{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center}.rb-wk2-chg small{color:var(--rb-mute)}.rb-wk2-chg s{color:var(--rb-mute)}.rb-wk2-chg .arr{font-style:normal;color:var(--rb-acc);margin:0 6px}
-.rb-wk2-glance{display:flex;flex-direction:column;gap:6px}
+.rb-wk2-glance{display:flex;flex-direction:column;gap:6px;max-height:460px;overflow-y:auto;scrollbar-width:thin}
 .rb-wk2-gl{display:grid;grid-template-columns:auto minmax(56px,1fr) minmax(0,140px) 72px;align-items:center;gap:10px;padding:6px;border:0;border-radius:var(--rb-r2);background:transparent;color:var(--rb-text);font:inherit;text-align:left;cursor:pointer}
 .rb-wk2-gl small{text-align:right;font-size:12px}
 .st-0{color:var(--rb-sub)}.st-1{color:var(--rb-accent)}.st-2,.st-3{color:var(--rb-ok)}
@@ -871,7 +890,7 @@ button,a,[role=option],.rb-tile{touch-action:manipulation;-webkit-tap-highlight-
 .rb-wk2-face{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:baseline;font-size:13.5px}.rb-wk2-face small{color:var(--rb-sub);font-size:12px}
 .e-trust{background:var(--rb-ok)}.e-affection{background:var(--rb-rose)}.e-hostility{background:var(--rb-danger)}.e-dependence{background:var(--rb-teal)}.e-respect{background:var(--rb-warn)}.e-fear{background:var(--rb-sub)}
 .rb-wk2-note{font-size:12.5px;padding:7px 10px;border-radius:var(--rb-r2);background:var(--rb-surf2);color:var(--rb-sub)}.rb-wk2-note.cool::before{content:"↓ ";color:var(--rb-teal)}
-.rb-wk2-link{align-self:flex-start;border:0;background:none;padding:4px 0;color:var(--rb-accent);font:inherit;font-size:12.5px;cursor:pointer;text-decoration:underline}
+.rb-wk2-link{align-self:flex-start;border:0;background:none;padding:8px 0;color:var(--rb-accent);font:inherit;font-size:12.5px;cursor:pointer;text-decoration:underline}
 .rb-wk2-talk{display:flex;flex-direction:column;gap:6px}.rb-wk2-tline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .rb-wk2-bubble{padding:7px 14px;border-radius:16px 16px 16px 4px;background:var(--rb-acc-soft);font-size:15px;font-weight:700}
 .rb-wk2-tchg{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;color:var(--rb-sub)}.rb-wk2-tchg s{color:var(--rb-mute)}
@@ -982,7 +1001,7 @@ button,a,[role=option],.rb-tile{touch-action:manipulation;-webkit-tap-highlight-
 @container memwrap (max-width:900px){.rb-card-edit{grid-template-columns:1fr}.rb-card-side{position:static;max-width:340px;width:100%;margin:0 auto}}
 
 .rb-wiz{display:flex;flex-direction:column;gap:14px;max-width:520px;width:100%}.rb-wiz-dots{display:flex;gap:8px;list-style:none;margin:0;padding:0}.rb-wiz-dots li{flex:1;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--rb-mute)}.rb-wiz-dots li i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--rb-surf2);font-style:normal;font-weight:700}.rb-wiz-dots li.on{color:var(--rb-text);font-weight:700}.rb-wiz-dots li.on i{background:var(--rb-acc-a);color:#fff}.rb-wiz-dots li.done i{background:var(--rb-acc-soft)}.rb-wiz-body{display:flex;flex-direction:column;gap:12px}.rb-wiz-sum{padding:10px 12px;border-radius:10px;background:var(--rb-surf2);font-weight:700}
-.rb-guideq{width:22px;height:22px;border-radius:50%;border:1px solid var(--rb-line);background:var(--rb-surf2);color:var(--rb-sub);font-size:12px;font-weight:700;margin-left:6px;cursor:pointer;vertical-align:middle;line-height:1}.rb-guideq:hover,.rb-guideq:focus-visible{background:var(--rb-acc-soft);color:var(--rb-text)}.rb-gd{max-width:480px;display:flex;flex-direction:column;gap:12px}.rb-gd-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}.rb-gd-list li{display:flex;gap:8px;align-items:flex-start}.rb-gd-list i{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--rb-acc-soft);font-style:normal;font-size:12px;font-weight:700}.rb-gd-more{display:flex;gap:6px;flex-wrap:wrap}
+.rb-guideq{position:relative;width:22px;height:22px;border-radius:50%;border:1px solid var(--rb-line);background:var(--rb-surf2);color:var(--rb-sub);font-size:12px;font-weight:700;margin-left:6px;cursor:pointer;vertical-align:middle;line-height:1}.rb-guideq:hover,.rb-guideq:focus-visible{background:var(--rb-acc-soft);color:var(--rb-text)}.rb-gd{max-width:480px;display:flex;flex-direction:column;gap:12px}.rb-gd-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}.rb-gd-list li{display:flex;gap:8px;align-items:flex-start}.rb-gd-list i{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--rb-acc-soft);font-style:normal;font-size:12px;font-weight:700}.rb-gd-more{display:flex;gap:6px;flex-wrap:wrap}
 .rb-mem-ed{padding:14px;margin-bottom:10px;display:flex;flex-direction:column;gap:10px}.rb-mem-ed>summary{cursor:pointer;display:flex;gap:6px;align-items:baseline}.rb-mem-edhelp{margin:0;font-size:12px}
 .rb-mem-edbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.rb-mem-edbody{display:flex;flex-direction:column;gap:8px}
 .rb-mem-edlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}.rb-mem-edperson{border:1px solid var(--rb-line);border-radius:12px;padding:8px 10px;margin-top:6px}.rb-mem-edperson>summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;align-items:center}
@@ -1100,7 +1119,7 @@ button,a,[role=option],.rb-tile{touch-action:manipulation;-webkit-tap-highlight-
 .rb-pb-chat-compose{display:flex;align-items:flex-end;gap:8px;margin:0 12px;padding:9px 9px 9px 14px;border:1px solid var(--rb-line3);border-radius:22px;background:var(--rb-bg,transparent);box-shadow:0 2px 8px rgba(0,0,0,.05)}
 .rb-pb-chat-input{flex:1;min-width:0;max-height:120px;resize:vertical;border:0!important;outline:0!important;background:transparent!important;color:var(--rb-text);font:inherit;font-size:13px;line-height:1.5;padding:5px 0!important}
 .rb-pb-chat-send{width:36px;height:36px;min-width:36px;padding:0!important;border-radius:50%!important}
-.rb-pb-chat-hint{flex:none;margin:7px 12px 10px;text-align:center;color:var(--rb-mute);font-size:10.5px;line-height:1.4}
+.rb-pb-chat-hint{flex:none;margin:7px 12px 10px;text-align:center;color:var(--rb-mute);font-size:11.5px;line-height:1.45}
 .rb-skills .rb-chips{min-width:0;flex-wrap:wrap;overflow:visible;padding:8px 0 4px}.rb-skills .rb-chip{max-width:100%;height:auto;min-height:var(--rb-ctl-sm);padding-top:5px;padding-bottom:5px;white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:1.35}
 .rb-skills .rb-field,.rb-skills .rb-card{min-width:0;overflow-wrap:anywhere}.rb-skills .rb-note{overflow-wrap:anywhere}
 .rb-sk-li{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.rb-sk-li .txt{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
@@ -1190,7 +1209,7 @@ button,a,[role=option],.rb-tile{touch-action:manipulation;-webkit-tap-highlight-
 .rb-mine{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .rb-mine-name{flex:1 1 120px;display:flex;align-items:center;gap:8px;min-height:36px;background:none;border:0;color:var(--rb-text);font-weight:600;font-size:14px;cursor:pointer;text-align:left;font-family:inherit}
 .rb-mine-name i{width:18px;height:18px;border-radius:50%;flex:none}
-.rb-textlink{border:0;background:none;color:var(--rb-mute);text-decoration:underline;font-size:12px;cursor:pointer;padding:2px 4px}
+.rb-textlink{position:relative;border:0;background:none;color:var(--rb-mute);text-decoration:underline;font-size:12.5px;cursor:pointer;padding:6px 4px}
 /* 1.8.3 홈(목업 1): 상태 카드 + 숫자, 작은 바로가기 4칸, 이어서 하기 칩, 최근 기록·빠른 설정 */
 .rb-hnums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .rb-hnum{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:var(--rb-r2);background:var(--rb-surf2)}
@@ -1217,7 +1236,7 @@ button,a,[role=option],.rb-tile{touch-action:manipulation;-webkit-tap-highlight-
 .rb-addon-tt{display:flex;align-items:center;gap:6px;min-width:0}
 .rb-addon-tt b{font-size:13.5px;font-weight:700;min-width:0;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.35}
 .rb-addon-tt .sp{flex:1}
-.rb-addon-chip{flex:none;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--rb-line2);color:var(--rb-sub);white-space:nowrap}
+.rb-addon-chip{flex:none;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--rb-line2);color:var(--rb-sub);white-space:nowrap}
 .rb-addon-chip.c-on{background:color-mix(in srgb,var(--rb-ok) 20%,transparent);color:var(--rb-ok)}
 .rb-addon-chip.c-new,.rb-addon-chip.c-upd{background:color-mix(in srgb,var(--rb-accent) 22%,transparent);color:var(--rb-accent)}
 .rb-addon-chip.c-warn{background:var(--rb-warn-soft);color:var(--rb-warn)}
@@ -1305,8 +1324,8 @@ button,a,[role=option],.rb-tile{touch-action:manipulation;-webkit-tap-highlight-
 .rb-sk-open small{font-size:12.5px;color:var(--rb-sub)}
 .rb-sk-stages{padding:0!important}
 .rb-sk-hint{font-size:12.5px;margin:4px 0 0}
-.rb-sk3 .rb-sk-bar{flex-wrap:nowrap;gap:6px}.rb-sk3 .rb-sk-bar>b{white-space:nowrap}
-@media (max-width:420px){.rb-sk3 .rb-sk-bar .rb-btn.sm{padding:0 10px}}
+.rb-sk3 .rb-sk-bar{flex-wrap:wrap;gap:6px}.rb-sk3 .rb-sk-bar>b{white-space:nowrap}
+@media (max-width:420px){.rb-sk3 .rb-sk-bar .rb-btn.sm{padding:0 12px}.rb-sk3 .rb-sk-bar>b:first-child{flex:1 1 100%}.rb-sk3 .rb-sk-bar>b:first-child+.rb-spacer{display:none}.rb-sk3 .rb-sk-bar>.rb-icon-btn:last-child{margin-left:auto}}
 /* 1.8.3 기억 카드(목업 2) */
 .rb-cards3-pick{display:flex;align-items:center;gap:12px;padding:12px 14px}
 .rb-cards3-pick .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.rb-cards3-pick small{font-size:12.5px;color:var(--rb-sub)}
@@ -1423,7 +1442,7 @@ button,a,[role=option],.rb-tile{touch-action:manipulation;-webkit-tap-highlight-
 .rb-onb .rb-accpicks{justify-content:flex-start}
 .rb-sthanks{padding:0;overflow:hidden}
 .rb-sthanks-head{display:flex;flex-direction:column;gap:3px;padding:16px 18px 14px;background:linear-gradient(135deg,var(--rb-acc-soft),transparent 80%);border-bottom:var(--rb-bw,1px) solid var(--rb-line2)}
-.rb-sthanks-head .k{font-size:10.5px;font-weight:800;letter-spacing:.2em;color:var(--rb-acc)}
+.rb-sthanks-head .k{font-size:11px;font-weight:800;letter-spacing:.2em;color:var(--rb-acc)}
 .rb-sthanks-head b{font-size:17px;font-weight:800;color:var(--rb-text)}
 .rb-sthanks-head small{font-size:12.5px;color:var(--rb-sub);line-height:1.5}
 .rb-sthanks-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px}
@@ -1459,7 +1478,7 @@ button,a,[role=option],.rb-tile{touch-action:manipulation;-webkit-tap-highlight-
 .rb-dlog-empty{padding:14px 0;text-align:center}
 .rb-me{display:flex;flex-direction:column;gap:14px;padding-bottom:28px;container-type:inline-size;container-name:me}
 .rb-me .rb-card{padding:16px 18px}
-.rb-me-nums{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}
+.rb-me-nums small{word-break:keep-all}.rb-me-nums{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}
 .rb-me .h,.rb-me-sec>.h{font-size:12.5px;font-weight:700;color:var(--rb-sub)}
 .rb-me-av{background:var(--rb-acc-grad)!important;color:var(--rb-on-acc)!important;font-weight:800}
 .rb-me-av.sm{width:34px;height:34px;flex:none}
@@ -1531,4 +1550,4 @@ button,a,[role=option],.rb-tile{touch-action:manipulation;-webkit-tap-highlight-
 .rb-wk2-tab:active,.rb-tab:active{transform:scale(.97);transition-duration:.08s}
 .rb-modal>.rb-dialog,.rb-modal>.rb-wk3-sheet{animation:rb-pop .3s var(--rb-ease,cubic-bezier(.22,1.12,.36,1))}
 @media (prefers-reduced-motion:reduce){.rb-btn:active,.rb-chip:active,.rb-tab:active,.rb-wk2-tab:active,.rb-iconbtn:active{transform:none}.rb-modal>.rb-dialog,.rb-modal>.rb-wk3-sheet{animation:none}}
-`+PROB_CSS+PROVIDER_CSS+SIZE_CSS+GLASS_CSS+NAV_CSS+HOMEGRID_CSS+MEMHUB_CSS+MEMTHEME_CSS+WORKHUB_CSS+MANAGEHUB_CSS+GLANCE_CSS+AIBOT_CSS+CHROME_CSS+CRAIL_CSS+MORPH_CSS(".rb-win ")+RENEW_CSS;
+`+PROB_CSS+PROVIDER_CSS+SIZE_CSS+GLASS_CSS+NAV_CSS+HOMEGRID_CSS+MEMHUB_CSS+MEMTHEME_CSS+WORKHUB_CSS+MANAGEHUB_CSS+GLANCE_CSS+AIBOT_CSS+CHROME_CSS+CRAIL_CSS+MORPH_CSS(".rb-win ")+RENEW_CSS+MOON_CSS+MOONUI_CSS+MOONHOST_CSS;

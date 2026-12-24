@@ -12,7 +12,14 @@ import { unrequited, triangles, exPairs, isSecret, timeline, eventText } from ".
 export const RM = Object.freeze({ RMIN: 70, RMAX: 300, HH: 120, MIN_GAP: 34, MAX_NODES: 40 });
 const key = (n) => String(n ?? "").toLowerCase().replace(/\s+/g, "");
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const cut = (s, n) => { const t = String(s ?? "").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+// {{user}}는 한 글자로 세고 중간에서 자르지 않는다(신고 #320-14: ‘{{use…’가 그대로 보였다)
+const U = "\uE001", cut = (s, n) => { const t = String(s ?? "").trim().replace(/\{\{user\}\}/gi, U); return (t.length > n ? t.slice(0, n - 1) + "…" : t).replaceAll(U, "{{user}}"); };
+/** 화면에 보일 글의 {{user}}를 페르소나 이름으로(원래 이름 칸·키는 그대로) */
+export function nameUser(map, name) {
+  const to = String(name || "나"), f = (s) => (typeof s === "string" ? s.replace(/\{\{user\}\}/gi, () => to) : s);
+  const one = (x) => ({ ...x, label: f(x.label), ...(x.uLabel ? { uLabel: f(x.uLabel) } : {}), ...(x.sum ? { sum: f(x.sum) } : {}), ...(x.items ? { items: x.items.map((r) => (Array.isArray(r) ? r.map(f) : r)) } : {}) });
+  return { ...map, nodes: map.nodes.map(one), edges: map.edges.map(one) };
+}
 const live = (r) => r && !r.orphan && r.valid !== false;
 export const STATUS_LABEL = Object.freeze({ missing: "실종", unknown: "정체 불명", dead: "사망" });
 

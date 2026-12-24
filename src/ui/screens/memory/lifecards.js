@@ -11,7 +11,6 @@ import { randomZones, spotXY } from "../../../engine/zonegen.js";
 import { raceFor } from "../../../engine/races.js";
 import { genderOf, setGender } from "../../../engine/gender.js";
 import { fillSexZones } from "../../../data/nsfwturn.js";
-import { adultAllowed } from "./adultallow.js";
 import { raceShapes, RACE_BODY_CSS } from "./racebody.js";   // 0.3.22 종족별 모형(귀·뿔·꼬리·날개·하반신)
 import { HEAD, HALF, DETAIL, NAVEL, LAB_L, LAB_R, EARS, silPath, labelRows } from "../../../engine/bodyshape.js";   // 12-20 모형 도형은 엔진 잎 모듈로(새 UI 위키와 같이 씀)
 
@@ -89,7 +88,7 @@ export function infoBtn(text) {
   return wrapEl;
 }
 export const LIFE_INFO = Object.freeze({
-  lust: "성욕 게이지(0~100). 저절로 오르지 않고, 응답에서 자극·진정이 드러날 때 AI(기록기)가 판단해 올리거나 내려요. 오르는 폭엔 성적 관심 × 달아오르는 속도 × 주기·끌림·애인 여부가 곱해지고, 관계·절정 뒤 크게 내려가요. 90을 넘었을 때 어떻게 할지는 설정 › 성인 › ‘성욕이 가득 찼을 때’에서 골라요.",
+  lust: "성욕 게이지(0~100). 저절로 오르지 않고, 응답에서 자극·진정이 드러날 때 AI(기록기)가 판단해 올리거나 내려요. 오르는 폭엔 성적 관심 × 달아오르는 속도 × 주기·끌림·애인 여부가 곱해지고, 관계·절정 뒤 크게 내려가요. 90을 넘었을 때 어떻게 할지는 장기 기억 › 설정 › 이야기 장치 › 성인 › ‘성욕이 가득 찼을 때’에서 골라요.",
   mult: "달아오르는 속도(0.5~2배). 성인 프로필을 만들 때 AI가 적극성·즉흥성·성격을 보고 정해요. 전체 속도는 장기 기억 → 설정 → 게이지 배수의 ‘달아오르는 속도’로 조절해요.",
   fat: "피로(0~100). 관계 뒤 오르고 시간이 지나면 천천히, 잠을 자면 바로 풀려요. 70 이상이면 성욕이 덜 올라요.",
   since: "마지막으로 관계한 뒤 지난 응답 수예요. 40턴이 넘으면 자극받을 때 성욕이 더 크게 올라요.",
@@ -119,6 +118,7 @@ const ring = (v, cool) => {
     h("circle", { svg: true, class: "fg", cx: 50, cy: 50, r: R, stroke: `url(#${id})`, "stroke-dasharray": C.toFixed(1), "stroke-dashoffset": off.toFixed(1) }));
 };
 const dots = (n, max = 5) => h("span", { class: "rb-fam", "aria-hidden": "true" }, Array.from({ length: max }, (_, i) => h("i", { class: i < n ? "on" : "" })));
+const openFolds = new Set();   // 몸 상태에서 펼쳐 둔 칸(인물:칸)
 function lustCard0(env, card, doc, { cycle = null, after = null } = {}) {
   const v = viewOf(env, doc), n = env.folder?.nsfw?.[doc.id] ?? null, pr = env.folder?.wiki?.people?.profiles?.[doc.id];
   // 0.3.22 임신·피임 카드는 월경 바로 아래
@@ -132,32 +132,34 @@ function lustCard0(env, card, doc, { cycle = null, after = null } = {}) {
     h("div", { class: "rb-lsws" }, h("small", null, "관련 상황에 더 빨리", infoBtn(LIFE_INFO.boost)), h("div", { class: "row" }, sw("desire", "성적 욕망", !!pr?.sexualDesire?.text), sw("para", "이상성향", !!pr?.paraphilia?.text), h("span", { style: "flex:1" }), btn("직접 고치기", { size: "sm", onClick: () => openLifeEditor(env, doc) }))));
   if (!v) return card("🌡️ 몸 상태", [note("성욕 게이지는 아직 계산 전이에요. 이 인물이 나오는 응답이 기록되면 매 턴 자동으로 계산돼요(모델 호출 없음)."), ctl, cyc], null, "rb-life");
   const stepIdx = LUST_STEPS.reduce((k, [at], i) => (v.lust >= at ? i : k), 0);
-  const tile = (cls, big, small, key, bar) => h("div", { class: ["rb-ltile", cls] }, h("small", null, small, infoBtn(LIFE_INFO[key])), h("b", null, big), bar != null ? h("i", { class: "mini" }, h("i", { style: { width: `${bar}%` } })) : null);
+  // 12-22 제보: 길어서 보기 힘들다 → 맨 위엔 지금 상태(게이지·오늘·피로·마지막·경험)만, 나머지는 요약 한 줄짜리 접힌 칸으로. 펼친 칸은 다시 그려도 유지
+  const fold = (key, title, sum, info, ...body) => {
+    const id = `${doc.id}:${key}`, kids = body.flat().filter(Boolean); if (!kids.length) return null;
+    return h("details", { class: "rb-ltrace rb-lfold", open: openFolds.has(id), onToggle: (e) => { if (e.currentTarget.open) openFolds.add(id); else openFolds.delete(id); } },
+      h("summary", null, h("span", null, title), info ? infoBtn(LIFE_INFO[info]) : null, h("small", null, sum)), h("div", { class: "in" }, ...kids));
+  };
+  const nameOf = (p) => (p.name === "{{user}}" ? "나" : p.name), boosts = [pr?.sexualDesire?.text && n?.boost?.desire !== false && "성적 욕망", pr?.paraphilia?.text && n?.boost?.para !== false && "이상성향"].filter(Boolean);
+  const stat = (big, small, key) => h("span", { class: "rb-lstat" }, h("small", null, small, infoBtn(LIFE_INFO[key])), h("b", null, big));
   return card("🌡️ 몸 상태", [
-    h("div", { class: ["rb-lhero", v.refractory && "cool", stepIdx >= 4 && "hot"], role: "img", "aria-label": `성욕 ${v.lust}/100 · ${v.lustStep}` },
-      h("div", { class: "rb-lring-wrap" }, ring(v.lust, v.refractory), h("div", { class: "mid" }, h("b", null, String(v.lust)), h("small", null, v.lustStep))),
-      h("ol", { class: "rb-lsteps" }, [...LUST_STEPS].reverse().map(([at, l], ri) => { const i = LUST_STEPS.length - 1 - ri;
-        return h("li", { class: [i === stepIdx && "now", i < stepIdx && "past"] }, h("i", null), h("span", null, l), h("small", null, String(at))); })),
-      h("span", { class: "rb-lhi" }, infoBtn(LIFE_INFO.lust)),
-      v.refractory ? h("span", { class: "rb-lbadge" }, "막 끝나서 잠잠") : v.lust >= 90 ? h("span", { class: "rb-lbadge hot" }, { off: "한계 · 응답에 안 알림", hint: "한계 · 간접적으로 전달", event: "한계 · 장면 계획 확정" }[lustMode(env.idx?.settings?.inject?.lustMax)]) : null),
-    h("div", { class: "rb-ltoday" }, h("small", null, "오늘"), h("b", null, v.today)),
-    v.phaseMood ? h("div", { class: "rb-ltoday" }, h("small", null, "주기"), h("b", null, v.phaseMood.label)) : null,
-    v.mood.length ? h("div", { class: "rb-lmood" }, hd("기분", "mood"), h("div", { class: "bars" }, v.mood.map((m) => h("div", { class: ["mb", m.key] }, h("span", null, m.label), h("i", null, h("i", { style: { width: `${m.v}%` } })), h("small", null, String(m.v)))))) : null,
-    ctl,
-    h("div", { class: "rb-ltiles" },
-      tile("fat", v.fatStep, "피로", "fat", v.fat),
-      tile("since", v.sinceSex == null ? "—" : `${v.sinceSex}턴`, "마지막 관계 뒤", "since"),
-      tile("cnt", `${v.sexN}번`, "경험", "cnt"),
-      v.preg ? tile(`preg ${v.preg[1]}`, v.preg[0], "임신 가능성", "preg") : null),
-    cyc,
-    v.partners.length ? h("div", { class: "rb-lpart" }, hd("상대별 익숙함", "fam"),
-      ...v.partners.slice(0, 6).map((p) => h("div", { class: "rb-lprow" }, h("b", null, p.name === "{{user}}" ? "나" : p.name), dots(p.total >= 15 ? 5 : p.total >= 5 ? 4 : p.total >= 2 ? 3 : p.total), h("span", { class: "fam" }, p.fam), h("span", { style: "flex:1" }),
+    h("div", { class: ["rb-lhero", v.refractory && "cool", stepIdx >= 4 && "hot"] },
+      h("div", { class: "rb-lring-wrap", role: "img", "aria-label": `성욕 ${v.lust}/100 · ${v.lustStep}` }, ring(v.lust, v.refractory), h("div", { class: "mid" }, h("b", null, String(v.lust)), h("small", null, "성욕"))),
+      h("div", { class: "rb-lnow" },
+        h("div", { class: "t" }, h("b", null, v.lustStep), infoBtn(LIFE_INFO.lust),
+          v.refractory ? h("span", { class: "rb-lbadge" }, "막 끝나서 잠잠") : v.lust >= 90 ? h("span", { class: "rb-lbadge hot" }, { off: "한계 · 응답에 안 알림", hint: "한계 · 간접적으로 전달", event: "한계 · 장면 계획 확정" }[lustMode(env.idx?.settings?.inject?.lustMax)]) : null),
+        h("p", null, v.today),
+        h("div", { class: "rb-lstats" }, stat(v.fatStep, "피로", "fat"), stat(v.sinceSex == null ? "—" : `${v.sinceSex}턴`, "마지막 관계 뒤", "since"), stat(`${v.sexN}번`, "경험", "cnt")))),
+    v.mood.length ? fold("mood", "기분", v.mood.slice(0, 2).map((m) => `${m.label} ${m.v}`).join(" · "), "mood",
+      h("div", { class: "rb-lmood" }, h("div", { class: "bars" }, v.mood.map((m) => h("div", { class: ["mb", m.key] }, h("span", null, m.label), h("i", null, h("i", { style: { width: `${m.v}%` } })), h("small", null, String(m.v))))))) : null,
+    cycle || after ? fold("cyc", "월경·임신", [v.phaseMood?.label, v.preg ? `임신 가능성 ${v.preg[0]}` : null].filter(Boolean).join(" · "), v.preg ? "preg" : null, h("div", { class: "rb-lcyc" }, cycle, after)) : null,
+    v.partners.length ? fold("fam", "상대별 익숙함", `${nameOf(v.partners[0])} · ${v.partners[0].fam}${v.partners.length > 1 ? ` 외 ${v.partners.length - 1}명` : ""}`, "fam",
+      h("div", { class: "rb-lpart" }, ...v.partners.slice(0, 6).map((p) => h("div", { class: "rb-lprow" }, h("b", null, nameOf(p)), dots(p.total >= 15 ? 5 : p.total >= 5 ? 4 : p.total >= 2 ? 3 : p.total), h("span", { class: "fam" }, p.fam), h("span", { style: "flex:1" }),
         p.prior ? h("small", { class: ["prior", p.est && "est"] }, p.est ? `이야기 전 약 ${p.prior}번 · 밝혀지지 않음` : `이야기 전 ${p.prior}번`) : null,
         p.sat != null ? h("small", { class: ["sat", p.sat > 0.3 ? "good" : p.sat < -0.2 ? "bad" : ""], title: "만족도" }, p.sat > 0.3 ? "만족" : p.sat < -0.2 ? "아쉬움" : "보통") : null,
-        h("small", null, `이야기 속 ${p.n}번`)))) : null,
-    v.trace.length ? h("details", { class: "rb-ltrace" }, h("summary", null, "왜 이렇게 됐나요?", infoBtn(LIFE_INFO.trace), h("small", null, ` 최근 ${v.trace.length}개`)),
+        h("small", null, `이야기 속 ${p.n}번`))))) : null,
+    v.uses.length ? fold("use", "자주 한 것", v.uses.slice(0, 2).map(([l]) => l).join(" · "), null, h("div", { class: "rb-ltags" }, v.uses.map(([l, c]) => h("span", { class: "rb-ltag" }, l, h("b", null, String(c)))))) : null,
+    v.trace.length ? fold("trace", "왜 이렇게 됐나요?", `최근 ${v.trace.length}개`, "trace",
       h("ol", null, v.trace.map((t) => h("li", null, h("small", null, `${t.turn}턴`), h("span", null, t.text))))) : null,
-    v.uses.length ? h("div", { class: "rb-luse" }, h("small", { class: "rb-lh" }, "자주 한 것"), h("div", { class: "rb-ltags" }, v.uses.map(([l, c]) => h("span", { class: "rb-ltag" }, l, h("b", null, String(c)))))) : null,
+    fold("ctl", "달아오르는 속도 · 고치기", `×${mult.toFixed(1)}${boosts.length ? ` · ${boosts.join("·")}에 더 빨리` : ""}`, null, ctl),
   ], null, "rb-life");
 }
 // 인물 비교: 이 채팅 인물들의 성욕·피로·기분 한눈에(지금 인물 강조)
@@ -234,14 +236,14 @@ function bodyCard0(env, card, doc, { side: side0 = null } = {}) {
   const side = side0 ?? sides[doc.id] ?? "f", gx = sexOfDoc(env, doc), sex = gx ?? "f", gLock = env.folder?.gender?.[doc.id]?.by === "user";
   const zOf = (id) => zones.find((z) => z.part === id);
   const lv = (id) => zOf(id)?.level ?? 0;
-  const cycle = async (id) => (await adultAllowed(env, doc)) && saveN(env, doc, (cur) => {
+  const cycle = async (id) => saveN(env, doc, (cur) => {
     // 누를 때마다: 없음 → 1 → 2 → 3(약점) → 불감 → 없음
     const zs = [...(cur.zones ?? [])], i = zs.findIndex((z) => z.part === id), o = zs[i];
     const next = !o ? 1 : o.numb ? -1 : o.level >= 3 ? 0 : (o.level ?? 0) + 1;
     if (next === -1) zs.splice(i, 1); else if (next === 0) zs[i] = { ...o, level: 0, numb: true, spot: undefined }; else if (o) zs[i] = { ...o, level: next, numb: undefined }; else zs.push({ part: id, level: 1, note: "" });
     return { ...cur, zones: zs, log: [...(cur.log ?? []), { at: new Date().toISOString(), text: `성감대 ${partOf(id)?.label} ${next === -1 ? "지움" : next === 0 ? "불감" : "♥".repeat(next)}` }].slice(-20) };
   });
-  const reroll = async (keepManual = true) => (await adultAllowed(env, doc)) && saveN(env, doc, (cur) => {
+  const reroll = async (keepManual = true) => saveN(env, doc, (cur) => {
     const keep = keepManual ? (cur.zones ?? []).filter((z) => z.src !== "random") : [];
     return { ...cur, zones: randomZones(`${doc.id}|${Date.now()}`, { keep, sex: gx }), zonesSeeded: true, log: [...(cur.log ?? []), { at: new Date().toISOString(), text: "성감대 무작위로 채움" }].slice(-20) };
   });
@@ -314,7 +316,7 @@ function humanCard0(env, card, doc, grp = "human") {
   const title = grp === "ext" ? "🫦 잠자리에서" : "🧩 사람다움";
   const filled = FIELDS.filter(([k]) => box[k] && (!Array.isArray(box[k]) || box[k].length));
   const empty = FIELDS.filter(([k]) => !filled.some(([f]) => f === k));
-  const edit = async () => (grp !== "ext" || await adultAllowed(env, doc)) && modal(env.ctx.win, (done) => {
+  const edit = async () => modal(env.ctx.win, (done) => {
     const form = h("div", { class: "rb-mem-ed" }, FIELDS.map(([k, l, many]) => h("label", { class: "rb-mem-edrow", style: "flex-direction:column;align-items:stretch;gap:4px" },
       h("b", null, l + (many ? " (쉼표로)" : "")), h("textarea", { class: "rb-input", rows: many ? 2 : 1, "data-k": k }, Array.isArray(box[k]) ? box[k].join(", ") : box[k] ?? ""))));
     return h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", "aria-label": `${title} 고치기` }, h("h3", null, title.replace(/^\S+\s/, "")), form,
@@ -351,11 +353,15 @@ export const LIFE_CSS = `
 .rb-lsteps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
 .rb-lsteps li{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--rb-mute);padding:2px 8px;border-radius:999px;transition:background .3s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1)),color .3s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1))}
 .rb-lsteps li i{width:7px;height:7px;border-radius:50%;background:color-mix(in srgb,currentColor 35%,transparent)}
-.rb-lsteps li small{margin-left:auto;font-size:10px;opacity:.6;font-variant-numeric:tabular-nums}
+.rb-lsteps li small{margin-left:auto;font-size:11px;opacity:.6;font-variant-numeric:tabular-nums}
 .rb-lsteps li.past{color:var(--rb-sub)}.rb-lsteps li.past i{background:#f39ab8}
 .rb-lsteps li.now{color:var(--rb-text);font-weight:700;background:color-mix(in srgb,#ec4f86 14%,transparent)}.rb-lsteps li.now i{background:#ec4f86;box-shadow:0 0 0 3px color-mix(in srgb,#ec4f86 25%,transparent)}
 .rb-lbadge{position:absolute;top:10px;right:12px;font-size:11px;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,#5c8bd6 18%,var(--rb-surf));color:#4a76c0}
-@media (max-width:520px){.rb-lhero{grid-template-columns:104px minmax(0,1fr);gap:10px;padding:12px}.rb-lring-wrap{width:104px;height:104px}.rb-lring-wrap .mid b{font-size:26px}.rb-lsteps li{padding:1px 6px;font-size:11px}.rb-lsteps li small{display:none}}
+.rb-lhero{grid-template-columns:104px minmax(0,1fr)}.rb-lring-wrap{width:104px;height:104px}.rb-lring-wrap .mid b{font-size:28px}
+.rb-lnow{display:flex;flex-direction:column;gap:7px;min-width:0}.rb-lnow .t{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.rb-lnow .t>b{font-size:16px}.rb-lnow p{margin:0;font-size:13px;line-height:1.5;color:var(--rb-sub);word-break:keep-all}.rb-lnow .rb-lbadge{position:static}
+.rb-lstats{display:flex;flex-wrap:wrap;gap:6px 16px}.rb-lstat{display:flex;flex-direction:column;gap:1px}.rb-lstat small{display:flex;align-items:center;font-size:11px;color:var(--rb-mute);white-space:nowrap}.rb-lstat b{font-size:13.5px}
+.rb-lfold summary{min-height:28px;min-width:0}.rb-lfold summary>span:first-child{flex:none}.rb-lfold summary>small{margin-left:auto;padding-left:10px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;color:var(--rb-mute)}.rb-lfold>.in{padding-top:10px;display:flex;flex-direction:column;gap:8px}.rb-lfold>.in .rb-lcyc,.rb-lfold>.in .rb-lctl>div{padding:0;background:none}.rb-lfold ol{margin-top:0}
+@media (max-width:520px){.rb-lhero{grid-template-columns:88px minmax(0,1fr);gap:10px;padding:12px}.rb-lring-wrap{width:88px;height:88px}.rb-lring-wrap .mid b{font-size:24px}}
 /* 2.2.30: 칸이 overflow:hidden이라 (i) 말풍선이 잘렸다 → 말풍선은 칸 줄 전체 기준으로 띄우고(가로로도 안 잘림), 왼쪽 색 띠는 안쪽 그림자로 */
 .rb-ltiles{position:relative;display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
 .rb-ltile{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:14px;background:var(--rb-surf2);box-shadow:inset 3px 0 0 var(--c,var(--rb-acc));min-width:0}
@@ -369,7 +375,7 @@ export const LIFE_CSS = `
 .rb-fam{display:inline-flex;gap:3px}.rb-fam i{width:8px;height:8px;border-radius:50%;background:color-mix(in srgb,currentColor 14%,transparent)}.rb-fam i.on{background:linear-gradient(135deg,#f39ab8,#ec4f86)}
 .rb-ltags{display:flex;flex-wrap:wrap;gap:6px}
 .rb-ltag{display:inline-flex;align-items:center;gap:6px;padding:4px 4px 4px 10px;border-radius:999px;font-size:12px;background:color-mix(in srgb,#ec4f86 10%,var(--rb-surf2));border:1px solid color-mix(in srgb,#ec4f86 18%,transparent)}
-.rb-ltag b{font-size:10.5px;min-width:18px;height:18px;display:grid;place-items:center;border-radius:999px;background:#ec4f86;color:#fff}
+.rb-ltag b{font-size:11px;min-width:18px;height:18px;display:grid;place-items:center;border-radius:999px;background:#ec4f86;color:#fff}
 .rb-lcyc{padding:12px;border-radius:16px;background:var(--rb-surf2)}.rb-lcyc .rb-cyc-stat{background:var(--rb-surf)}
 .rb-lnote{margin:0;font-size:11.5px;color:var(--rb-mute);white-space:normal}
 /* 마음 흐름 */
@@ -414,7 +420,7 @@ ${RACE_BODY_CSS}
 .rb-bz{display:flex;flex-direction:column;gap:2px;padding:9px 12px;border-radius:12px;background:var(--rb-surf2);border-left:3px solid #f7a8c0}
 .rb-bz.l2{border-left-color:#ec4f86}.rb-bz.l3{border-left-color:#c2185b;background:linear-gradient(90deg,color-mix(in srgb,#ec4f86 12%,var(--rb-surf2)),var(--rb-surf2))}
 .rb-bz .hd{display:flex;align-items:center;gap:8px}.rb-bz small{color:var(--rb-mute);font-size:11.5px}
-.rb-bz .weak{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:#c2185b;color:#fff}
+.rb-bz .weak{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:#c2185b;color:#fff}
 .rb-bz .hearts{display:inline-flex;gap:1px;font-style:normal}.rb-bz .hearts i{font-style:normal;color:color-mix(in srgb,currentColor 20%,transparent)}.rb-bz .hearts i.on{color:#ec4f86}
 /* 사람다움 · 잠자리 */
 .rb-human{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
@@ -429,7 +435,7 @@ ${RACE_BODY_CSS}
 
 /* i 버튼 */
 .rb-iwrap{position:relative;display:inline-flex;vertical-align:middle;margin-left:4px}
-.rb-ibtn{width:15px;height:15px;padding:0;border-radius:50%;border:1px solid var(--rb-line);background:var(--rb-surf);color:var(--rb-mute);font:italic 700 9.5px/13px Georgia,serif;cursor:pointer;display:grid;place-items:center}
+.rb-ibtn{position:relative;width:18px;height:18px;padding:0;border-radius:50%;border:1px solid var(--rb-line);background:var(--rb-surf);color:var(--rb-mute);font:italic 700 11px/16px Georgia,serif;cursor:pointer;display:grid;place-items:center}
 .rb-ibtn.open,.rb-ibtn:focus-visible{border-color:var(--rb-acc);color:var(--rb-acc)}
 .rb-ibub{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%) translateY(4px);width:max-content;max-width:min(240px,calc(100vw - 32px));padding:8px 10px;border-radius:10px;background:var(--rb-text);color:var(--rb-win);font-size:11.5px;font-weight:500;line-height:1.45;letter-spacing:0;white-space:normal;text-align:left;opacity:0;pointer-events:none;transition:opacity .2s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1)),transform .2s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1));z-index:20;box-shadow:0 6px 18px color-mix(in srgb,#000 22%,transparent)}
 .rb-ibtn.open+.rb-ibub{opacity:1;transform:translateX(-50%)}
@@ -468,7 +474,7 @@ ${RACE_BODY_CSS}
 .rb-msum .it.up{--c:#ec4f86}.rb-msum .it.down{--c:#5c8bd6}
 .rb-msum small{font-size:11px;color:var(--rb-mute)}.rb-msum b{font-size:15px}.rb-msum span{font-size:11.5px;color:var(--c);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rb-mt .now{font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--c)}
-.rb-mt .foot{display:flex;justify-content:space-between;font-size:10.5px;color:var(--rb-mute)}
+.rb-mt .foot{display:flex;justify-content:space-between;font-size:11px;color:var(--rb-mute)}
 .rb-spark{display:block;width:100%;height:46px;color:var(--c);overflow:visible}
 .rb-spark .grid{stroke:currentColor;stroke-opacity:.08;stroke-dasharray:2 3}
 .rb-spark .a0{stop-color:currentColor;stop-opacity:.32}.rb-spark .a1{stop-color:currentColor;stop-opacity:0}
@@ -494,7 +500,7 @@ ${RACE_BODY_CSS}
 .rb-tgrow{display:flex;flex-direction:column;gap:4px;padding:10px 12px 6px;border-radius:14px;background:var(--rb-surf2)}
 .rb-tgrow .hd{display:flex;align-items:baseline;gap:8px}.rb-tgrow .hd small{margin-left:auto;font-size:11px}
 .rb-tg{overflow:visible;width:100%;height:auto;max-height:130px}.rb-tg .grid{stroke:currentColor;stroke-opacity:.07;stroke-dasharray:2 4;vector-effect:non-scaling-stroke}.rb-tg .mid{stroke:currentColor;stroke-opacity:.18;vector-effect:non-scaling-stroke}
-.rb-tg .v{font-size:10px;font-weight:800}
+.rb-tg .v{font-size:11px;font-weight:800}
 /* 오늘·기분·변화 기록·비교·만족·개발도·신뢰·버릇 */
 .rb-ltoday{display:flex;align-items:center;gap:10px;padding:9px 14px;border-radius:999px;background:linear-gradient(90deg,color-mix(in srgb,var(--rb-acc) 12%,var(--rb-surf2)),var(--rb-surf2))}
 .rb-ltoday small{font-size:11px;font-weight:800;color:var(--rb-acc);letter-spacing:.06em}.rb-ltoday b{font-size:13.5px}
@@ -516,16 +522,16 @@ ${RACE_BODY_CSS}
 .rb-cmp .row:nth-child(even){background:var(--rb-surf2)}.rb-cmp .row.me{box-shadow:inset 3px 0 0 var(--rb-acc);background:color-mix(in srgb,var(--rb-acc) 8%,var(--rb-surf2))}
 .rb-cmp .cb{display:block;height:7px;border-radius:4px;background:color-mix(in srgb,currentColor 10%,transparent)}.rb-cmp .cb>i{display:block;height:100%;border-radius:4px}
 .rb-cmp .cb.lust>i{background:linear-gradient(90deg,#f39ab8,#ec4f86)}.rb-cmp .cb.fat>i{background:#f0a35e}
-.rb-mt .trust{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;--c:#2e9d6a;color:#2e9d6a}.rb-mt .trust small{font-size:10.5px}.rb-mt .trust .rb-spark{height:22px}
+.rb-mt .trust{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;--c:#2e9d6a;color:#2e9d6a}.rb-mt .trust small{font-size:11px}.rb-mt .trust .rb-spark{height:22px}
 .rb-malert{display:flex;flex-direction:column;gap:4px}.rb-malert>div{padding:8px 12px;border-radius:12px;font-size:12.5px;background:linear-gradient(90deg,color-mix(in srgb,#f0b429 18%,var(--rb-surf2)),var(--rb-surf2))}
 .rb-mhab{display:flex;flex-direction:column;gap:6px}.rb-mhab .it{display:flex;gap:10px;align-items:flex-start;padding:8px 12px;border-radius:12px;background:var(--rb-surf2)}
 .rb-mhab .tags{display:flex;flex-wrap:wrap;gap:5px}.rb-mhab .tags span{font-size:12px;padding:2px 9px;border-radius:999px;background:var(--rb-surf);border:1px dashed color-mix(in srgb,var(--rb-acc) 35%,var(--rb-line2))}
-.rb-bz .devn{font-size:10.5px;padding:1px 7px;border-radius:999px;background:var(--rb-surf);color:var(--rb-mute);border:1px dashed var(--rb-line)}
-.rb-bz .dev{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin-top:2px}.rb-bz .dev small{font-size:10.5px}
+.rb-bz .devn{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--rb-surf);color:var(--rb-mute);border:1px dashed var(--rb-line)}
+.rb-bz .dev{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin-top:2px}.rb-bz .dev small{font-size:11px}
 .rb-bz .db{position:relative;display:block;height:5px;border-radius:3px;background:color-mix(in srgb,currentColor 10%,transparent);overflow:hidden}.rb-bz .db>i:first-child{display:block;height:100%;background:linear-gradient(90deg,#cbb6f0,#9b7fe0);border-radius:3px}
 .rb-bz .db .mk{position:absolute;top:0;bottom:0;width:1px;background:var(--rb-surf)}
 .rb-blegend .dv{margin-left:6px}.rb-blegend .dv::before{background:#9b7fe0!important;border-radius:2px!important}
-.rb-bz .hd{position:relative}.rb-bz .acts{order:9;display:inline-flex;gap:2px;margin-left:6px}.rb-bzb{width:22px;height:22px;border-radius:50%;border:0;background:transparent;color:var(--rb-mute);cursor:pointer;font-size:12px}@media (hover:hover){.rb-bzb:hover{background:var(--rb-surf);color:var(--rb-text)}}
+.rb-bz .hd{position:relative}.rb-bz .acts{order:9;display:inline-flex;gap:2px;margin-left:6px}.rb-bzb{position:relative;width:26px;height:26px;border-radius:50%;border:0;background:transparent;color:var(--rb-mute);cursor:pointer;font-size:12px}@media (hover:hover){.rb-bzb:hover{background:var(--rb-surf);color:var(--rb-text)}}
 .rb-live{display:contents}
 .rb-ailegend .rb-ibub,.rb-aitag .rb-ibub{bottom:auto;top:calc(100% + 8px)}
 .rb-aitag .rb-ibub{left:auto;right:-8px;transform:translateY(-4px)}.rb-aitag .rb-ibtn.open+.rb-ibub{transform:none}@media (hover:hover){.rb-aitag .rb-ibtn:hover+.rb-ibub{transform:none}}
@@ -544,10 +550,10 @@ ${RACE_BODY_CSS}
 .rb-bodymap .lead{fill:none;stroke:color-mix(in srgb,var(--rb-mute) 35%,transparent);stroke-width:.35}.rb-bodymap .pt.l1 .lead,.rb-bodymap .pt.l2 .lead,.rb-bodymap .pt.l3 .lead{stroke:color-mix(in srgb,#ec4f86 60%,transparent);stroke-width:.45;stroke-dasharray:none}
 @media (hover:hover){.rb-bodymap .pt:hover .lbl{fill:var(--rb-acc);opacity:1}}
 .rb-bodymap .pt.numb .dot{fill:var(--rb-surf);stroke:#8a8fa3;stroke-width:.6;opacity:1}.rb-bodymap .nx{stroke:#8a8fa3;stroke-width:.6;stroke-linecap:round}.rb-bodymap .pt.numb .lbl{fill:#8a8fa3;font-weight:700;opacity:1}
-.rb-bz .numbb{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:#8a8fa3;color:#fff}.rb-blegend .l0n::before{background:#8a8fa3!important}
+.rb-bz .numbb{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:#8a8fa3;color:#fff}.rb-blegend .l0n::before{background:#8a8fa3!important}
 .rb-bodymap .pin .ring{fill:none;stroke:#c2185b;stroke-width:.7}.rb-bodymap .pin .cross{stroke:#c2185b;stroke-width:.6;stroke-linecap:round}.rb-bodymap .pin .core{fill:#c2185b}
-.rb-bz .rnd{font-size:10px;padding:1px 6px;border-radius:999px;border:1px dashed var(--rb-line);color:var(--rb-mute)}
-.rb-bz .spot{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:12px}.rb-bz .spot .tg{font-size:10.5px;font-weight:700;color:#c2185b}
+.rb-bz .rnd{font-size:11px;padding:1px 6px;border-radius:999px;border:1px dashed var(--rb-line);color:var(--rb-mute)}
+.rb-bz .spot{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:12px}.rb-bz .spot .tg{font-size:11px;font-weight:700;color:#c2185b}
 .rb-bz .feat{margin:3px 0 0;font-size:12.5px;line-height:1.45;color:var(--rb-text)}
 .rb-bz-add{align-self:flex-start;margin-top:3px;border:1px dashed var(--rb-line);background:transparent;color:var(--rb-mute);border-radius:999px;font:inherit;font-size:11.5px;padding:2px 9px;cursor:pointer}
 `;

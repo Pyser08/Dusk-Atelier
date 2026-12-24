@@ -176,9 +176,9 @@ function flowDefs(ctx) {
     try { const after = s.rawSnapshot(); await M.store?.updateIndex?.((i) => { i.settingsHistory = pushHist(i.settingsHistory, "flow", before, after); }); } catch { /* 이력은 부가 기능 */ }
   };
   return [
-    { id: "cache.writerBudget", group: "cache", sub: "기억 넣기 토큰", type: "number", title: "자동 기록 입력 예산", desc: "인물 위키 자동 기록이 한 번에 읽는 글의 양이에요. 기본값이면 충분해요.", unit: "토큰", min: 1000, max: 1000000, step: 1000,
+    { id: "cache.writerBudget", group: "cache", sub: "기억 넣기 토큰", type: "number", title: "자동 기록 입력 예산", desc: "인물 위키 자동 기록이 한 번에 읽는 글의 양이에요. 기본값이면 충분해요.", unit: "토큰", min: 1000, max: 1000000, free: true, step: 1000,
       load: async () => (await st()).rawSnapshot().writerInputBudgetTokens ?? 48000,
-      save: async (v) => { const n = Math.min(1000000, Math.max(1000, Math.round(Number(v) || 48000))); await upd((x) => { x.writerInputBudgetTokens = n; }); return ""; } },
+      save: async (v) => { const n = Math.max(1000, Math.round(Number(v) || 48000)); await upd((x) => { x.writerInputBudgetTokens = n; }); return ""; } },
     { id: "dev.cycle", group: "devices", sub: "성인", type: "switch", title: "월경·임신 기록", desc: "여성 인물의 월경 주기를 이야기 날짜로 따라가고, 임신 여부를 성인 탭에 기록해요.",
       load: async () => { const r = (await st()).rawSnapshot(); return r?.sexualDesireEnabled === true && r?.features?.openness?.cycle === true; },
       save: async (v) => { await upd((x) => { x.features ??= {}; x.features.openness ??= {}; x.features.openness.cycle = v; if (v) x.sexualDesireEnabled = true; }); return v ? "월경·임신 기록을 켰어요. 다음 응답부터 따라가요." : "월경·임신 기록을 껐어요."; } },
@@ -215,7 +215,7 @@ function toolDefs(ctx) {
     ctx.hub?.setBreaks ? o("app.breakPreview", "개발자에게 보내기", "깨짐 정보 · 보낼 내용 보기", "실제로 나가는 내용을 그대로 보여 드려요", () => import('../../ui/screens/cacheconsent.js').then((m) => m.showBreakPreview(ctx))) : null,
     o("app.bug", "도움말", "버그 신고 · 기능 건의", "문제나 바라는 기능을 개발자에게 바로 보내요. 보낼 내용은 먼저 보여 드려요", () => import('../../ui/screens/bugreport.js').then((m) => m.openBugReport(ctx))),
     ctx.openOnboarding ? o("app.onboard", "도움말", "시작 안내 다시 보기", "처음 설정을 단계별로 다시 해요", () => ctx.openOnboarding()) : null,
-    o("app.discover", "도움말", "기능 맛보기 다시 켜기", "홈에서 다음에 써 볼 기능을 하나씩 다시 권해요", async () => { await ctx.prefs.saveUi({ discover: {} }); ctx.toast?.("홈에서 다시 권해 드릴게요."); }),
+    o("app.discover", "도움말", "기능 추천 다시 켜기", "홈에서 다음에 써 볼 기능을 하나씩 다시 권해요", async () => { await ctx.prefs.saveUi({ discover: {} }); ctx.toast?.("홈에서 다시 권해 드릴게요."); }),
     o("app.tour", "도움말", "처음 둘러보기", "버튼을 하나씩 짚어 드려요", () => import('../../ui/tour.js').then((m) => m.openTour(ctx))),
     o("app.whatsnew", "도움말", "새로 바뀐 점", "", () => import('../../ui/whatsnew.js').then((m) => m.openChangelog(ctx, m.CHANGELOG.slice(0, 4), "변경 기록")), { value: () => `v${ctx.version ?? ""}` }),
     { ...o("mem.prompts", "도구", "기억·인물 위키 프롬프트", "기억·인물 위키를 쓸 때 덧붙는 프롬프트(Jev·추가 프롬프트)", () => ctx.go("settings", "prompts")), group: "memory" },

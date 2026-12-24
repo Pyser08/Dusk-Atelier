@@ -10,12 +10,13 @@ export var RENEW_CSS = `
 @keyframes rbr-push{from{opacity:0;transform:translateX(14px)}}
 @keyframes rbr-ping{0%{transform:scale(1);opacity:.7}80%,100%{transform:scale(2.6);opacity:0}}
 ${W} .rb-memintro{margin:0 0 4px}
+${W} .rb-main>.rb-memintro,${W} .rb-main>.rb-br>.rb-memintro{padding-inline:12px}
 ${W} .rb-ping{position:relative;display:inline-block;width:8px;height:8px;border-radius:99px;background:var(--rb-acc);flex:none}
 ${W} .rb-ping::after{content:"";position:absolute;inset:0;border-radius:inherit;background:inherit;animation:rbr-ping 1.8s cubic-bezier(.2,.8,.2,1) infinite}
 
 /* ── 공통: 위 칸 고르기(모듈/모듈 병합, 플러그인 네 칸) — 회색 통 안 흰 알약, 칸 이름 아래 한 줄 뜻 ── */
 ${W} .rb-modsw .rb-seg,${W} .rb-plugins .rb-seg{display:flex;gap:4px;padding:4px;border-radius:20px;background:color-mix(in srgb,var(--rb-surf2) 70%,transparent);border:1px solid var(--rb-line);box-shadow:none;max-width:none;width:100%}
-${W} .rb-modsw .rb-seg button,${W} .rb-plugins .rb-seg button{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;border-radius:16px;padding:8px 10px;min-height:44px;font-weight:700;font-size:13.5px;color:var(--rb-sub);background:transparent;border:0;transition:background .3s cubic-bezier(.2,.8,.2,1),color .2s,box-shadow .3s,transform .16s}
+${W} .rb-modsw .rb-seg button,${W} .rb-plugins .rb-seg button{flex:1;min-width:0;height:auto;line-height:1.35;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:16px;padding:8px 10px;min-height:44px;font-weight:700;font-size:13.5px;color:var(--rb-sub);background:transparent;border:0;transition:background .3s cubic-bezier(.2,.8,.2,1),color .2s,box-shadow .3s,transform .16s}
 ${W} .rb-modsw .rb-seg button[data-sub]::after,${W} .rb-plugins .rb-seg button[data-sub]::after{content:attr(data-sub);font-size:11px;font-weight:500;color:var(--rb-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 ${W} .rb-modsw .rb-seg button[aria-checked=true],${W} .rb-plugins .rb-seg button[aria-checked=true]{background:var(--rb-surf);color:var(--rb-acc-text,var(--rb-acc));box-shadow:var(--rb-shadow-card,0 1px 3px rgba(0,0,0,.08))}
 ${W} .rb-modsw .rb-seg button:hover:not([aria-checked=true]),${W} .rb-plugins .rb-seg button:hover:not([aria-checked=true]){background:color-mix(in srgb,var(--rb-surf) 45%,transparent);color:var(--rb-text)}
@@ -32,6 +33,7 @@ ${W} .rb-modsw-body .rb-list .rb-row.off,${W} .rb-plugins .rb-row.off{opacity:.7
 ${W} .rb-modsw-body .rb-list .rb-row .grip{transition:color .2s,transform .2s;cursor:grab}
 ${W} .rb-modsw-body .rb-list .rb-row:hover .grip{color:var(--rb-sub);transform:translateX(-2px)}
 ${W} .rb-onlab{transition:color .25s}
+@media (max-width:560px){${W} .rb-modsw-body .rb-list .rb-row{flex-wrap:wrap;gap:8px 6px;padding-inline:10px}${W} .rb-modsw-body .rb-list .rb-row>.txt{flex:1 1 calc(100% - 84px)}${W} .rb-modsw-body .rb-list .rb-row>.txt .ttl{flex-wrap:wrap}${W} .rb-modsw-body .rb-list .rb-row>.txt .name{white-space:normal;overflow-wrap:anywhere}${W} .rb-modsw-body .rb-list .rb-row>.txt~.rb-onlab+*{margin-left:auto}${W} .rb-modsw-body .rb-list .rb-row .rb-linkrow .rb-btn{max-width:96px;padding-inline:8px}${W} .rb-modsw-body .rb-list .rb-row>.txt~:not(.rb-onlab){margin-top:-40px}}
 ${W} .rb-switch{transition:background .25s,box-shadow .25s}
 ${W} .rb-switch[aria-checked=true]{box-shadow:0 0 0 4px color-mix(in srgb,var(--rb-acc) 14%,transparent)}
 ${E} .rb-modsw-body .rb-list > .rb-row,${E} .rb-plugins .rb-plcat-b > .rb-row,${E} .rb-io-list > .rb-row{animation:rbr-rise .38s cubic-bezier(.2,.8,.2,1) both}

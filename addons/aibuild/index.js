@@ -7,6 +7,12 @@ import * as aitab from "../../src/ui/screens/aitab.js";
 import { openAiPopup, loadPopupGeom } from "../../src/ui/screens/aibuild.js";
 import { renderPersonaBuilder } from "../../src/ui/screens/personabuilder.js";
 import { createBotDefaults } from "../../src/data/personabotdef.js";
+import * as sop from "../../src/data/personasop.js";
+import * as roulette from "../../src/data/personaroulette.js";
+import * as file from "../../src/data/personafile.js";
+import { decodePreset } from "../../src/dev/aibuild/preset-format.js";
+import { BLOCK_TYPES, toggleDefinitions } from "../../src/dev/aibuild/preset-engine.js";
+import { activeModules, moduleOptions, readInstalledModules, selectInstalledModules } from "../../src/dev/aibuild/modules.js";
 
 export async function activate(api, ctx) {
   const ext = ctx.ext;
@@ -14,7 +20,9 @@ export async function activate(api, ctx) {
   // 봇 기본 페르소나(요청 훅): 정해 둔 봇이 있을 때만 훅을 건다
   const botDefaults = createBotDefaults(api);
   botDefaults.start().catch((e) => console.log(`[Dusk Atelier] 봇 기본 페르소나 시작 실패 ${e?.message ?? e}`));
-  const svc = { load: async () => [controller, bridge], aitab: async () => aitab, openAiPopup, loadPopupGeom, botDefaults };
+  const svc = { load: async () => [controller, bridge], aitab: async () => aitab, openAiPopup, loadPopupGeom, botDefaults,
+    // '달' 화면(moonui/makefeed.js)이 같은 양식, 단계, 프리셋 함수를 쓴다
+    kit: { sop, roulette, file, decodePreset, BLOCK_TYPES, toggleDefinitions, activeModules, moduleOptions, readInstalledModules, selectInstalledModules } };
   const off = [ext.add("svc", "aibuild", svc), ext.add("tab", "personabuilder", renderPersonaBuilder)];
   return { async deactivate() { off.forEach((f) => f()); await botDefaults.stop(); } };
 }

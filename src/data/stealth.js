@@ -272,8 +272,8 @@ div:has(> .default-chat-screen) { background: var(--st-bg) !important; backgroun
     blurAvatars ? `.sidebar-avatar, .avatar img, .avatar div { filter: grayscale(1) blur(4px) opacity(.4); }` : "",
     SB
       ? `:root { --st-sw: ${SB === "codex" ? "clamp(290px, 21vw, 340px)" : "clamp(220px, 16vw, 290px)"}; }
-body[x-dusk-st][x-dusk-fold="0"] { padding-left: var(--st-sw) !important; box-sizing: border-box; }
-@media (max-width: 760px) { body[x-dusk-st] { padding-left: 0 !important; } }`
+body[x-dusk-st="1"][x-dusk-fold="0"] { padding-left: var(--st-sw) !important; box-sizing: border-box; }
+@media (max-width: 760px) { body[x-dusk-st="1"] { padding-left: 0 !important; } }`
       : (L.title ? `body::before { content: "${cssText(L.title)}"; position: fixed; top: 0; left: 0; right: 0; height: 44px; z-index: 30; display: flex; align-items: center; padding: 0 24px; background: var(--st-bg); border-bottom: 1px solid var(--st-line); color: var(--st-fg2); font-size: 13px; font-weight: 500; white-space: pre; overflow: hidden; pointer-events: none; }
 ` : ""),
     // 포켓리스: .st-msg를 감싼 상자가 내용 폭으로 줄어(313px) 가운데 맞춤이 안 먹고 왼쪽에 붙었다 → 감싼 상자를 꽉 채운다. 범위를 채팅 메시지 상자로 좁힌다(전체 요소에 :has를 걸면 채팅이 바뀔 때마다 화면 전체를 다시 따져 느려진다)

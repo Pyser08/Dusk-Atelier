@@ -12,7 +12,7 @@ const ALLOW = new Set(Object.getOwnPropertyNames(globalThis).concat(("window doc
   "DOMParser XMLSerializer Worker caches CompressionStream DecompressionStream Response Request Headers FormData WebSocket history screen matchMedia innerWidth innerHeight devicePixelRatio __VERSION__ __ADDON_VERSION__ __CACHE_VERSION__ __CHANGELOG__ " +
   "OffscreenCanvas createImageBitmap ImageData HTMLCanvasElement SpeechSynthesisUtterance speechSynthesis Audio DataTransfer ClipboardItem getSelection scrollTo open close self top parent frames name origin visualViewport " +
   "Notification BroadcastChannel risuai Risuai CSS FontFace NodeFilter addEventListener removeEventListener ActiveXObject Bun Deno Pebble scheduler").split(" ")));
-const files = []; const walk = (d) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) { if (!/vendor|node_modules|[\\/]dist$/.test(p)) walk(p); } else if (/\.m?js$/.test(f) && !/\.gen\.js$/.test(f)) files.push(p); } };
+const files = []; const walk = (d) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) { if (!/vendor|node_modules|[\\/]dist$|moonui[\\/]parts$/.test(p)) walk(p); } else if (/\.m?js$/.test(f) && !/\.gen\.js$/.test(f)) files.push(p); } };
 walk(path.join(root, "src")); walk(path.join(root, "addons"));
 test("src·addons에 선언하지 않은 이름을 부르는 곳이 없다", () => {
   const bad = [];

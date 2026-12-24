@@ -38,18 +38,20 @@ export async function discoverCard(ctx, { onChange = () => {} } = {}) {
       }
       await save({ seen: [...new Set([...(st.seen ?? []), f.id])] });
       if (f.go.page) { const m = ctx.state.mem ??= {}; m.page = f.go.page; }
+      if (f.go.jump) { const m = ctx.state.mem ??= {}; m.jump = f.go.jump; }   // 기억 탭 안쪽 화면은 memory/index.js가 골라 연다(지금 채팅으로)
+      if (f.go.panel && ctx.homePanel) { ctx.homePanel(true, f.go.panel); return; }   // 이미 홈이면 다시 가지 않고 오른쪽 사이드바를 연다
       ctx.go(f.go.tab);
       setTimeout(() => { try { runScreenTour(ctx); } catch { /* 안내 없이 */ } }, 900);
     } catch (e) { msg.textContent = `열지 못했어요: ${e?.message ?? e}`; }
   };
-  return h("section", { class: "rb-card bordered rb-discover", id: "rb-discover", "data-discover": f.id, "aria-label": "다음에 맛볼 기능" },
+  return h("section", { class: "rb-card bordered rb-discover", id: "rb-discover", "data-discover": f.id, "aria-label": "이런 기능도 있어요" },
     h("div", { class: "rb-discover-head", style: "display:flex;gap:10px;align-items:flex-start" },
       h("span", { class: "rb-mem-av sm", "aria-hidden": "true" }, icon(f.icon, 18)),
-      h("span", { style: "flex:1;min-width:0" }, h("small", { class: "rb-muted" }, "다음에 맛볼 기능"), h("b", { style: "display:block" }, f.title), h("small", { style: "display:block;white-space:normal" }, f.text))),
+      h("span", { style: "flex:1;min-width:0" }, h("small", { class: "rb-muted" }, "이런 기능도 있어요"), h("b", { style: "display:block" }, f.title), h("small", { style: "display:block;white-space:normal" }, f.text))),
     h("div", { class: "rb-mem-sact", style: "display:flex;gap:6px;flex-wrap:wrap;margin-top:8px" },
       btn(need ? "받고 해 보기" : "해 보기", { kind: "primary", size: "sm", id: "rb-discover-go", onClick: tryIt }),
       btn("나중에", { size: "sm", id: "rb-discover-later", onClick: async () => { await save({ snoozeUntil: Date.now() + SNOOZE_MS }); onChange(); } }),
-      btn("이건 됐어요", { size: "sm", kind: "ghost", id: "rb-discover-skip", onClick: async () => { await save({ seen: [...new Set([...(st.seen ?? []), f.id])] }); onChange(); } }),
-      btn("그만 보기", { size: "sm", kind: "ghost", id: "rb-discover-off", title: "설정 → ‘기능 맛보기 다시 켜기’로 되돌려요", onClick: async () => { await save({ off: true }); onChange(); } })),
+      btn("이미 알아요", { size: "sm", kind: "ghost", id: "rb-discover-skip", onClick: async () => { await save({ seen: [...new Set([...(st.seen ?? []), f.id])] }); onChange(); } }),
+      btn("추천 끄기", { size: "sm", kind: "ghost", id: "rb-discover-off", title: "설정 → ‘기능 추천 다시 켜기’로 되돌려요", onClick: async () => { await save({ off: true }); onChange(); } })),
     msg);
 }

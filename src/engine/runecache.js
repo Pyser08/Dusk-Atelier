@@ -14,6 +14,7 @@ export function cacheFacts(r, x = null) {
   const co = typeof r.cause === "string" ? r.cause.split(".")[0] : r.cause?.o ?? "";
   if (co === "chat") add("normal", "지난 대화 글이 바뀐 턴(직접 고치거나 다른 플러그인·정규식이 고침) — 바뀐 자리부터 깨지는 게 정상");
   if (co === "server") add("normal", "보낸 글은 앞 요청과 이어졌는데 서버가 캐시를 안 씀(키 돌려 쓰기·서버 사정)");
+  if (co === "ttl") add("setting", "보낸 글은 이어졌는데 앞 요청과 3분 넘게 떨어져 자동 캐시가 사라진 것 같음 — 쉬는 동안엔 ‘캐시 유지 핑’을 3분 간격으로 켜 두면 이어짐");
   if (/429|killer|rotat|balanc|pool/i.test(i.host ?? "")) add("setting", `키를 돌려 쓰는 중계(${i.host})로 보낸 것 같음 — 캐시는 키마다 따로라 자주 0%가 됨, 키 하나로 고정하면 이어짐`);
   // 12-18 신고 #271: 이어붙이기·자동 맞춤이 일부러 새로 시작한 턴은 고정해 두던 옛 글을 지금 원본으로 바꿔 보내므로 첫 칸부터 갈라지는 게 정상(그 한 턴만 깨짐)
   if (r.append?.reset) add("normal", `이어붙이기를 일부러 새로 시작한 턴${r.append.why ? `(${String(r.append.why).slice(0, 60)})` : ""} — 쌓아 둔 글을 지금 원본으로 바꿔 보내 앞부분부터 달라지는 게 정상, 이 한 턴만 깨짐`);
@@ -21,7 +22,7 @@ export function cacheFacts(r, x = null) {
   if (r.gap > 5 * 60e3) add("normal", `앞 요청과 ${Math.round(r.gap / 60e3)}분 간격 — 업체 캐시가 이미 사라졌을 수 있음`);
   const min = minTokens(r.model, i.provider);
   if (r.input > 0 && r.input < min) add("normal", `입력 ${r.input}토큰이 이 모델의 최소 캐시 크기(약 ${min})보다 작음`);
-  if (r.off) add("setting", "캐시 맞춤이 시험용 스위치로 꺼져 있음(인물 위키 설정 → 고급 → 캐시 진단에서 켜기)");
+  if (r.off) add("setting", "캐시 맞춤이 시험용 스위치로 꺼져 있음(장기 기억 → 설정 → 인물 위키 고급 → 캐시 진단에서 켜기)");
   if (!i.hasCacheField && !i.geminiUsage) add("unknown", "응답에 캐시 항목이 없어 실제 캐시를 알 수 없음(중계·프록시가 안 알려 줌)");
   if (r.gemini === false && /claude|anthropic/i.test(r.model ?? "")) add("setting", "Claude는 프리셋에서 캐시(cache_control)를 켜야 캐시됨");
   if (/openrouter\.ai$/i.test(i.host ?? "") && !/^있음\(정상\)/.test(i.sid ?? "")) add("setting", "OpenRouter 요청에 session_id가 없음 — 프리셋 추가 파라미터에 session_id=dusk");
@@ -32,7 +33,7 @@ export function cacheFacts(r, x = null) {
   return out;
 }
 // 신고에 넣는 글: 대화 글 조각은 빼고(withText false) 숫자·자리만
-export const reportBody = (r, x) => [cacheText(r), `모델 ${r.model || "알 수 없음"} · ${r.n}번째 · 간격 ${Math.round((r.gap || 0) / 1000)}초`, ...diffLines(r, x, { withText: false })].join("\n");
+export const reportBody = (r, x, { hub = false } = {}) => [cacheText(r), `모델 ${r.model || "알 수 없음"} · ${r.n}번째 · 간격 ${Math.round((r.gap || 0) / 1000)}초`, ...diffLines(r, x, { withText: false, hub })].join("\n");
 export function runeCacheMessages(r, x, facts = cacheFacts(r, x)) {
   const sys = [
     "너는 '루네'야. Dusk Atelier(리스 플러그인)의 작은 기록 요정. 지금은 응답 아래 ⚡ 캐시 상자를 보고 이번 응답의 프롬프트 캐시가 왜 이렇게 나왔는지 사용자에게 알려 줘.",

@@ -2,7 +2,7 @@
 // ① 직전 요청과 처음 갈라진 줄을 찾고(켜짐·꺼짐·내용 바뀜·자리 이동) ② 그 줄이 어느 단계에서 달라졌는지 본다
 //    raw 리스가 만든 요청 → mid 장기기억이 넣은 뒤 → src 다른 훅이 지나간 뒤 → out 캐시 맞춤 뒤 → 실제로 보낸 글
 // ③ 리스 쪽이면 채팅 원문·로어북·정규식·봇 설명과 맞춰 본다. 프리셋 글과 프리셋 정규식은 리스가 플러그인에 안 열어 줘서, 나머지가 다 아닐 때의 추정이다
-export const OWNER = Object.freeze({ lorebot: "봇 로어북", lorechat: "채팅 로어북", loremod: "모듈 로어북", rxbot: "봇 정규식", rxmod: "모듈 정규식", rxpreset: "프리셋 정규식(추정)", preset: "프리셋(추정)", card: "봇 설명·페르소나", hypa: "리스 요약·위키", cut: "리스가 옛 대화를 자름", chat: "지난 대화를 고치거나 지움", dusk: "Dusk", plug: "다른 플러그인", packed: "대화가 한 칸으로 합쳐짐", cfg: "요청 설정", prov: "제공자가 바뀜", route: "보낸 주소가 바뀜", explicit: "리스의 명시적 캐시", nofield: "응답에 캐시 수치가 없음", server: "제공자 쪽(추정)", unk: "모름" });
+export const OWNER = Object.freeze({ lorebot: "봇 로어북", lorechat: "채팅 로어북", loremod: "모듈 로어북", rxbot: "봇 정규식", rxmod: "모듈 정규식", rxpreset: "프리셋 정규식(추정)", preset: "프리셋(추정)", card: "봇 설명·페르소나", hypa: "리스 요약·위키", cut: "리스가 옛 대화를 자름", chat: "지난 대화를 고치거나 지움", dusk: "Dusk", plug: "다른 플러그인", packed: "대화가 한 칸으로 합쳐짐", cfg: "요청 설정", prov: "제공자가 바뀜", route: "보낸 주소가 바뀜", explicit: "리스의 명시적 캐시", nofield: "응답에 캐시 수치가 없음", server: "제공자 쪽(추정)", ttl: "시간이 지나 사라짐(추정)", unk: "모름" });
 export const HOW = Object.freeze({ on: "새로 켜짐", off: "꺼짐", edit: "내용 바뀜", move: "자리 이동", temp: "온도", think: "생각", maxout: "최대 출력", sample: "샘플링 값", safety: "안전 설정", format: "출력 형식", model: "모델", other: "그 밖의 설정", none: "-" });
 export const REP = Object.freeze({ once: "이번만", cont: "연속" }), POS = Object.freeze({ front: "맨 앞", early: "앞쪽", mid: "중간", tail: "끝쪽", none: "-" });
 export const ANA = Object.freeze({ ok: "분석 정상", late: "분석 밀림", none: "-" }), CUT = Object.freeze({ on: "자르기 켜짐", off: "자르기 꺼짐", none: "-" });
@@ -13,7 +13,7 @@ const PARTS = [OWNER, HOW, REP, POS, ANA, CUT];
 export const causeKey = (c) => { const k = [c?.o, c?.h ?? "none", c?.r ?? "once", c?.p ?? "none", c?.a ?? "none", c?.t ?? "none"]; return k.every((x, i) => Object.hasOwn(PARTS[i], x)) ? k.join(".") : ""; };
 export const causeRows = (recs) => {
   const m = new Map(), mvOk = /^\d+(\.\d+){1,3}(\+\d+(\.\d+){1,3})?$/;
-  for (const r of recs) { const k = r?.cause ? causeKey(r.cause) : ""; if (!k) continue; const x = { mv: mvOk.test(String(r.mv ?? "")) ? String(r.mv) : "?", model: modelKind(r.model), route: r.route || "unknown", k }, id = `${x.mv}|${x.model}|${x.route}|${k}`; (m.get(id) ?? m.set(id, { ...x, n: 0 }).get(id)).n++; }
+  for (const r of recs) { const k = r?.cause ? causeKey(r.cause) : ""; if (!k) continue; const x = { mv: mvOk.test(String(r.mv ?? "")) ? String(r.mv) : "?", model: modelKind(r.model, r.gemini === true), route: r.route || "unknown", k }, id = `${x.mv}|${x.model}|${x.route}|${k}`; (m.get(id) ?? m.set(id, { ...x, n: 0 }).get(id)).n++; }
   return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 40);
 };
 
@@ -148,13 +148,17 @@ const chatCells = (S) => (S?.raw ?? []).filter((c) => c?.memo && c.memo !== "dus
 export function risuCut(P, N) {
   if (!P || !N || P.empty || N.empty) return false;
   const a = chatCells(P), b = chatCells(N); if (a.length < 2 || !b.length) return false;
-  return a[0].memo !== b[0].memo && !b.some((c) => c.memo === a[0].memo);
+  if (a[0].memo === b[0].memo || b.some((c) => c.memo === a[0].memo)) return false;
+  // 12-22 허브 95건: Dusk가 앞을 이미 잘라 둔 채팅은 리스가 그 앞쪽을 더 빼도 실제로 보낸 글은 그대로다. 실제로 보낸 글(out)의 첫 대화 말이 이번에도 나갔으면 리스 자르기가 깬 게 아니다
+  const sent = (S) => (S.out ?? []).filter((c) => c?.memo && c.memo !== "dusk-lore"), x = sent(P), y = sent(N);
+  return !(x.length && y.some((c) => c.memo === x[0].memo));
 }
 // 판정(vd)까지 합쳐 최종 원인. info: 응답 정보, keep: 이어진 비율 0~1
 export function causeOf({ vd, a, b, P, N, info = null, keep = null, brk = -1, hoist = false, alone = false }) {
   const pos = brk < 0 || keep == null ? "none" : keep < 0.1 ? "front" : keep < 0.5 ? "early" : keep < 0.85 ? "mid" : "tail", plain = (o, h = "none") => ({ o, h, p: "none" });
   if (vd === "explicit") return plain("explicit"); if (vd === "provider") return plain("prov"); if (vd === "route") return plain("route"); if (vd === "config") return plain("cfg", cfgChange(a?.cfg, b?.cfg));
-  if (vd === "model" || vd === "time") return plain(info && !info.hasCacheField && !info.geminiUsage ? "nofield" : "server");
+  // 2.5.0 '서버 쪽' 다시 가리기: 앞 요청과 3분 넘게 떨어진 턴(time)은 자동 캐시가 시간이 지나 사라진 것으로 본다(허브 깨짐 표본 대부분이 3~5분 간격)
+  if (vd === "model" || vd === "time") return plain(info && !info.hasCacheField && !info.geminiUsage ? "nofield" : vd === "time" ? "ttl" : "server");
   if (vd === "packed") return { o: "packed", h: "none", p: pos };
   // 12-16 허브 #632·#647·#658·#573·#628: 리스가 컨텍스트 한도로 매 턴 앞 대화를 잘라 원본(raw)의 첫 대화 말부터 달라졌는데,
   //   Dusk가 그 뒤에 글을 옮겨 갈라진 줄이 Dusk 칸에서 보이면 'Dusk'로 잘못 나왔다 → 직전 원본의 첫 대화 말이 이번 원본에 아예 없으면 리스 자르기
@@ -164,10 +168,21 @@ export function causeOf({ vd, a, b, P, N, info = null, keep = null, brk = -1, ho
 }
 // 장기기억 상태(memoryinject noteTrim 줄) → 분석·자르기 이름
 export const memState = (t) => (!t ? { a: "none", t: "none" } : { a: Number.isFinite(t.msgs) && Number.isFinite(t.covered) ? (t.msgs - 1 - t.covered > LATE ? "late" : "ok") : "none", t: t.on ? "on" : "off" });
+// 2.5.0 사용자가 고칠 수 있는 원인은 그 자리에서 무엇을 바꾸면 되는지까지(캐시 알림·상자에 같이 나옴)
+const TIP = Object.freeze({
+  ttl: () => " → 앞 요청과 3분 넘게 떨어지면 자동 캐시가 사라지곤 해요. 쉬는 동안엔 ‘캐시 유지 핑’을 3분 간격으로 켜 두면 이어져요",
+  route: () => " → 프로바이더(유미 등)의 여러 경로 돌려 쓰기·자동 전환을 끄고 한 곳으로 고정하면 이어져요. 캐시는 주소마다 따로예요",
+  prov: () => " → 제공자를 하나로 고정해 주세요. 캐시는 제공자끼리 안 이어져요",
+  preset: () => " → 프리셋이 매 턴 앞쪽 글을 바꾸거나 옮겨요. 매 턴 바뀌는 칸(날짜·랜덤·입력 자리 등)을 대화 뒤로 옮기면 이어져요",
+  rxpreset: () => " → 요청을 고치는 프리셋 정규식이 지난 대화를 매 턴 바꿔요. 그 정규식을 끄거나 화면 표시용으로 바꾸면 이어져요",
+  cfg: (c) => c.h === "think" ? " → 생각(추론) 설정이 앞 요청과 달라졌어요. 생각 켜기·길이를 바꾼 턴은 캐시가 새로 시작돼요" : " → 요청 설정(온도·최대 출력 등)을 바꾼 턴은 캐시가 새로 시작돼요",
+  packed: () => " → 프리셋이나 다른 플러그인의 ‘대화 합치기’가 옛 대화를 한 칸으로 묶어요. Gemini 4는 이 모양에서 매 턴 깨지니 합치기를 꺼 주세요",
+  nofield: () => " → 이 연결은 응답에 캐시 숫자를 안 보내 줘서 0%로 보여요. 실제로는 캐시됐을 수 있어요"
+});
 // 상자에 보여 줄 한 줄(이름은 이 기기에서만)
 export function causeLine(c) {
   if (!c || !OWNER[c.o]) return "";
   const h = c.h && c.h !== "none" ? ` · ${HOW[c.h] ?? ""}` : "", name = c.name ? ` ‘${c.name}’` : "";
-  const tip = c.o === "cut" ? (c.t === "off" ? " → ‘옛 대화 자르기’가 꺼져 있어 리스가 매 턴 조금씩 잘라요. 장기 기억 설정에서 켜 주세요" : c.a === "late" ? " → 기억 분석이 밀려 있어 Dusk가 옛 대화를 한꺼번에 자르지 못해요. 장기 기억에서 ‘지난 대화 분석’을 눌러 주세요" : " → 최대 컨텍스트를 넘어 리스가 옛 대화를 뺐어요") : "";
+  const tip = c.o === "cut" ? (c.t === "off" ? " → ‘옛 대화 자르기’가 꺼져 있어 리스가 매 턴 조금씩 잘라요. 장기 기억 설정에서 켜 주세요" : c.a === "late" ? " → 기억 분석이 밀려 있어 Dusk가 옛 대화를 한꺼번에 자르지 못해요. 장기 기억에서 ‘지난 대화 분석’을 눌러 주세요" : " → 최대 컨텍스트를 넘어 리스가 옛 대화를 뺐어요") : (TIP[c.o] ? TIP[c.o](c) : "");
   return `캐시를 깬 것: ${OWNER[c.o]}${name}${h}${c.r === "cont" ? " · 앞 턴에 이어 또" : ""}${tip}`;
 }

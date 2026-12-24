@@ -9,6 +9,7 @@ import { loadUserActor } from '../../engine/pot/user-identity.js';
 const WRITER_RECENT_CONTEXT_MAX_CHARS=16000;
 
 // Dusk 2.2.4: 위키 기록기도 HTML 태그·생각 글을 뺀 글을 읽는다(근거 인용·비교가 모두 같은 함수를 거쳐 서로 맞는다)
+export { plainOf } from '../../engine/cleantext.js';
 export const messageText = (message) => cleanForMemory(messageTextRaw(message));
 // 12-12 기록 AI에게 읽히는 글: 프로바이더가 덧붙인 생각·검색·표식을 뺀다. '이미 기록한 응답' 판단(identityHash)과 요청 대조는 messageText 그대로 쓴다 — 바꾸면 옛 응답이 다시 기록된다
 export const storyText = (message) => userRole(message?.role) ? saidText(message) : cleanForMemory(stripProviderTraces(messageTextRaw(message)));

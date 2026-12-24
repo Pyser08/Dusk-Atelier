@@ -2,7 +2,7 @@
 import { createRequire } from "node:module"; import { execFileSync } from "node:child_process"; import crypto from "node:crypto"; import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 import { build } from "/opt/npm-tools/node_modules/esbuild/lib/main.js";
 const { chromium } = createRequire("/opt/npm-tools/node_modules/")("playwright"), shots = process.env.SHOTS || os.tmpdir();
-const js = (await build({ entryPoints: ["tests/e2e/cacheaddon.entry.js"], bundle: true, write: false, format: "iife", platform: "browser", logLevel: "error", loader: { ".json": "json" }, define: { __VERSION__: '"2.4.31"', __CHANGELOG__: '""' }, alias: { fflate: process.cwd() + "/src/vendor/fflate.js" } })).outputFiles[0].text;
+const js = (await build({ entryPoints: ["tests/e2e/cacheaddon.entry.js"], bundle: true, write: false, format: "iife", platform: "browser", logLevel: "error", loader: { ".json": "json" }, define: { __VERSION__: JSON.stringify(JSON.parse(fs.readFileSync("package.json", "utf8")).version), __CHANGELOG__: '""' }, alias: { fflate: process.cwd() + "/src/vendor/fflate.js" } })).outputFiles[0].text;
 const all = JSON.parse(fs.readFileSync("addons/addons.json", "utf8")), pick = all.addons.filter((a) => ["memory", "cache"].includes(a.id)), manifest = JSON.stringify({ format: 1, addons: pick });
 const files = Object.fromEntries(pick.map((a) => [a.url, fs.readFileSync(`addons/dist/${a.id}.js`, "utf8")]));
 // 옛 장기기억(1.4.1, 자리 없음)

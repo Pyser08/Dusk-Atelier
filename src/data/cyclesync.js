@@ -1,7 +1,7 @@
 // addon-rebuild: 월경·임신 측정 보강(애드온 전용 — 주기 계산 모듈 cycle-tracking.js는 본체와 같이 쓰므로 고치지 않고, 계산이 끝난 위키 구획만 다시 맞춘다).
 // - period: 이번 응답에서 생리가 시작됐거나 생리 중인 게 보이면 그날을 생리 시작 기준일로 맞춘다(임의로 정한 주기가 이야기와 어긋나지 않게).
 // - loss: 유산·임신 중단이 보이면 임신 상태를 지우고 그날부터 새 주기.
-import { isCycleSection, parseCycleBody, formatCycleBody } from "../engine/pot/cycle-tracking.js";
+import { isCycleSection, parseCycleBody, formatCycleBody, nextCycleState } from "../engine/pot/cycle-tracking.js";
 
 const key = (v) => String(v ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 
@@ -26,6 +26,27 @@ export function applyCycleEvents(scope, events) {
     if (!next) continue;
     const sections = doc.sections.map((s, i) => i === idx ? { ...s, body: formatCycleBody(next) } : s);
     docs[doc.id] = { ...doc, sections };
+    changed.push(doc.title);
+  }
+  return finish(scope, docs, changed);
+}
+// 신고 #297: 주기 날짜는 인물 위키 기록(Writer)이 성공한 턴에만 움직였다 → Writer가 실패하는 동안 이야기 날짜가 지나가도 '날짜'가 멈춰 있었다.
+// 이야기 날짜(장기 기억이 읽은 날짜)가 주기 칸의 날짜보다 뒤면 날짜만 앞으로 민다(임신 굴림·보고 반영 없음, 뒤로는 안 감, 1년 넘게 뛰면 건너뜀).
+export function advanceCycleDates(scope, date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date ?? "")) || !scope?.documents) return { scope, changed: [] };
+  const docs = { ...scope.documents }, changed = [];
+  for (const doc of Object.values(scope.documents)) {
+    if (doc?.type !== "Character") continue;
+    const idx = doc.sections?.findIndex(isCycleSection) ?? -1;
+    if (idx < 0) continue;
+    const st = parseCycleBody(doc.sections[idx].body);
+    if (!st) continue;
+    if (st.date && (date <= st.date || Date.parse(date) - Date.parse(st.date) > 366 * 86400000)) continue;
+    const r = nextCycleState(st, null, date, { random: () => 0.5 });
+    if (!r) continue;
+    const body = formatCycleBody(r.state);
+    if (body === doc.sections[idx].body) continue;
+    docs[doc.id] = { ...doc, sections: doc.sections.map((x, i) => (i === idx ? { ...x, body } : x)) };
     changed.push(doc.title);
   }
   return finish(scope, docs, changed);

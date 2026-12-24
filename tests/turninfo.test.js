@@ -168,3 +168,13 @@ test("12-05: 완료 칩에 요청 기록의 실제 캐시 %와 토큰이 보인�
   assert.match(htmls, /입력 9,000토큰 중 8,000토큰을 캐시에서 읽었어요/);
   await t.setCallShow(false);
 });
+
+// 신고 #318·#319: '앞부분 비교'에 프롬프트 글을 그대로 적어, 표시 정규식이 '# 응답' 줄을 지우면 닫는 태그까지 사라져 뒤 상자(로어북·캐시·이머)가 안에 갇혔다
+test("#319: 상자에 적는 프롬프트 조각은 표시 정규식에 걸리지 않는다", () => {
+  const prev = "[이전 장면]\n\n# 응답 지침 {{user}} <b>굵게</b>", cur = "# 응답 <상태창>을 써라";
+  const html = callHtml({ startAt: 0, firstAt: 500, lastAt: 1000, model: "m", inTok: 10, outTok: 5, cache: { same: 1, total: 2, ratio: .5, breakAt: 0, of: 1, cause: { kind: "prompt", text: "앞쪽이 바뀌었어요", prev, cur } } }, { entries: [{ n: "### 응답 규칙" }, { n: "시로코" }] });
+  for (const re of [/# 응답.*/g, /\{\{user\}\}/g, /<상태창>[\s\S]*/g, /### .*/g]) assert.equal(html.replace(re, ""), html, String(re));
+  const plain = html.replace(/&#x([0-9a-f]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)));
+  assert.ok(plain.includes(prev) && plain.includes(cur) && plain.includes("### 응답 규칙") && html.includes("시로코"));
+  assert.doesNotMatch(html.slice(2), /\n/, "빈 줄이 있으면 마크다운이 상자를 거기서 끊는다");
+});

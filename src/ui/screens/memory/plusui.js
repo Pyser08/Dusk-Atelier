@@ -45,7 +45,7 @@ export function renderBehind(env, host) {
       list.length ? h("ul", { class: "rb-bh-feed" }, list.map((b) => behindRow(b, local ? {
         onHint: () => set(b.id, { hint: !b.hint }), onReveal: () => set(b.id, { hidden: false, revealed: f.cursor?.at ?? b.at, hint: false }),
         onDel: async () => { if (await confirmDialog(env.ctx.win, { title: "이 뒷이야기를 지울까요?", body: b.what, ok: "지우기", danger: true })) editFolder(env, (fo) => { const pl = plusOf(fo.extra ??= {}); pl.behind = pl.behind.filter((x) => x.id !== b.id); }); } } : {})))
-        : h("p", { class: "rb-mem-empty1" }, env.idx?.settings?.inject?.behind === "off" ? "‘이야기 뒤에서’가 꺼져 있어요. 장기기억 › 설정 › 목표·전개에서 켜요." : "아직 뒷이야기가 없어요. 이야기가 이어지면 가끔 쌓여요."));
+        : h("p", { class: "rb-mem-empty1" }, env.idx?.settings?.inject?.behind === "off" ? "‘이야기 뒤에서’가 꺼져 있어요. 장기 기억 › 설정 › 이야기 장치 › 목표·전개에서 켜요." : "아직 뒷이야기가 없어요. 이야기가 이어지면 가끔 쌓여요."));
   };
   draw();
 }

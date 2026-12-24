@@ -47,6 +47,8 @@ import { isGenerating } from "../../src/engine/safety.js";
 import { dbRead } from "../../src/data/dbcache.js";
 import { loadPrimaryUserName } from "../../src/data/usernames.js";
 import { setPastPersonas } from "../../src/engine/pastpersona.js";
+import { createWikiFeed } from "../../src/ui/screens/memory/wikifeed.js";
+import { createMoreFeed } from "../../src/ui/screens/memory/moonfeed.js";
 
 const log = (m) => console.log(`[Dusk Atelier] ${m}`);
 
@@ -123,10 +125,10 @@ export async function activate(api, ctx) {
   memory.nameLinks = names;
   memory.meDoc = { sync: (o) => syncMeDoc(memory, api, o) };   // 설정에서 켤 때 지금 채팅에 바로 만들기
   setTimeout(() => { names.prepare?.().catch(() => {}); }, 1500);   // 2.2.25 응답을 그리기 전에 상태창 방식(화면 위/펼침)을 정한다
-  if (memory.gauge && typeof gaugeShow === "function") memory.gauge.onDisplay = async (t) => {
-    const g = await gaugeShow(t), d = await diary.onDisplay(g);
+  if (memory.gauge && typeof gaugeShow === "function") memory.gauge.onDisplay = async (t, x) => {
+    const g = await gaugeShow(t, x), d = await diary.onDisplay(g, x);
     if (typeof t !== "string" || typeof d !== "string" || !d.startsWith(t)) return d;
-    return (await names.link(t)) + d.slice(t.length) + (await names.scene(t));
+    return (await names.link(t, x)) + d.slice(t.length) + (await names.scene(t, x));
   };
   // 11-30 응답 아래 캐시 상자(로어북 상자 아래)·캐시 진단 실제 값
   let hostToast = null;   // 채팅 중에도 보이게 리스 화면에 띄운다(권한이 없으면 Dusk 창 알림)
@@ -161,7 +163,7 @@ export async function activate(api, ctx) {
     registerMemoryMethods(globalThis.__duskBridge, memory, { api, log }),   // 0.3.75 외부 플러그인용 memory.* (DA Interop, 코어 2.2.72+)
     ext.add("svc", "affhud", affhud),
     ext.add("svc", "memoryButton", memBtn),
-    ext.add("svc", "memoryui", { tracked, STAGE_NAMES, cardSettings, openEmbedModal, openHypaModal, openSettingsHistory, askRefresh }),   // 12-17 새 설정 화면(코어)이 옛 창을 빌려 연다
+    ext.add("svc", "memoryui", { tracked, STAGE_NAMES, cardSettings, openEmbedModal, openHypaModal, openSettingsHistory, askRefresh, wikiFeed: createWikiFeed, moonFeed: createMoreFeed }),   // 12-17 새 설정 화면(코어)이 옛 창을 빌려 연다
     ext.add("slot", "home.quick", (c) => quickRows(c, memory)),
     ext.add("data", "home.quick", (c) => quickRowData(c, memory)),   // 12-18 새 홈 빠른 설정(같은 줄을 데이터로)   // 0.3.22 홈 빠른 설정: 캐릭터 상태창·장면 상태창
     ext.add("slot", "home.cache", (c) => cacheRows(c, memory)),
@@ -201,7 +203,7 @@ export async function activate(api, ctx) {
       memory.injector?.setFinal?.(false); await lastHook?.stop().catch(() => {});
       await cacheSlot?.stop().catch(() => {});
       if (globalThis.__duskDoctorExtra) delete globalThis.__duskDoctorExtra;
-      await affhud.stop?.().catch(() => {});
+      try { names.stop(); affhud.stop(); } catch (e) { log(`이름 링크·호감도 멈추기 실패: ${e?.message ?? e}`); }   // 신고 #323-13
       await memory.stop?.().catch(() => {});
     }
   };

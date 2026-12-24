@@ -6,7 +6,8 @@ import { statusCard } from '../kit.js';
 import { TABS, SECTION_NAMES, tabHidden } from '../tabs.js';
 import { usageOf, recentOf } from '../../engine/memoryusage.js';
 import { dbRead } from '../../data/dbcache.js';
-import { drawWork } from './workhome.js';
+import { ago, drawWork, readStatus, togglePin, workOrder } from './workhome.js';
+import { mountWorkHub } from '../../ui2/screens/work/index.jsx';
 import { mountMemHub } from '../../ui2/screens/memhub/index.jsx';
 import { mountManHub } from '../../ui2/screens/manage/index.jsx';
 import { promptDialog } from '../kit.js';
@@ -34,7 +35,7 @@ async function readCounts(ctx, section) {
     if (out._mem?.cur) { out.memory = `저장 ${out._mem.total}건`; out.relmap = `인물 ${out._mem.people}명`; }
   }
   if (section === "manage") {
-    await safe("_db", () => dbRead(ctx.api, ["characters", "modules", "plugins"]));
+    await safe("_db", () => dbRead(ctx.api, ["characters", "modules", "plugins"], { characters: ["name", "creator", "trashTime"], modules: ["name", "description"], plugins: ["name", "displayName", "version"] }));
     const db = out._db;
     delete out._db;
     if (Array.isArray(db?.characters)) out.characters = db.characters.length;
@@ -57,6 +58,7 @@ export async function renderSectionHome(ctx) {
   // 12-21 기억 개요 새 UI 시안: 미리보기에서만(globalThis.__duskMemHubDraft). 사용자 OK가 나면 새 코어에서 늘 쓰게 바꾼다
   if (section === 'memory' && globalThis.__duskMemHubDraft !== false) return renderMemHub(ctx, tabs);
   if (section === 'manage' && !globalThis.__duskOldUI) return renderManHub(ctx, tabs);   // 12-21 관리 개요 새 UI(사용자 승인). 미리보기 '원래' 단추만 옛 화면   // 12-21 4안 승인: 새 기억 개요가 기본(미리보기 ?old만 원래 화면)
+  if (section === 'work' && !globalThis.__duskOldUI) return renderWorkHub(ctx, tabs);   // 2.5.7 작업실 개요 새 UI(사용자 12-22). 미리보기 '원래' 단추만 옛 화면
   const listHost = h('div', { class: 'rb-hub-body' });
   const host = h('div', { class: 'rb-section rb-scroll rb-hub', 'data-section': section ?? '' },
     h('div', { class: 'rb-section-head' },
@@ -88,6 +90,23 @@ export async function renderSectionHome(ctx) {
   draw({});
   const counts = await readCounts(ctx, section);
   if (ctx.state.tab === token && host.isConnected) draw(counts);
+}
+
+function renderWorkHub(ctx, tabs) {
+  const host = document.createElement('div');
+  ctx.main.replaceChildren(host);
+  let st = {}, ui = null;
+  const list = workOrder(tabs).map((t) => ({ id: t.id, label: t.label, desc: t.card }));
+  const acts = [
+    { id: 'history', label: '되돌리기', sub: '실수로 바꾼 봇·모듈을 전으로', run: () => ctx.go('settings', 'history') },
+    { id: 'presets', label: '프리셋', sub: '모듈 조합을 저장해 두고 꺼내 써요', run: () => ctx.go('tools', 'presets') },
+    { id: 'lorelog', label: '로어북 로그', sub: '답에 어떤 로어북이 들어갔는지 봐요', run: () => ctx.go('tools', 'lorelog') },
+    { id: 'sizemeter', label: '용량 측정', sub: '느려지는 원인을 찾아요', run: () => ctx.go('tools', 'sizemeter') }];
+  const data = () => ({ tabs: list, st, acts, pins: ctx.prefs.ui?.workPins ?? [], recent: (ctx.prefs.ui?.recentTabs ?? []).filter((r) => list.some((t) => t.id === r?.id)).slice(0, 4).map((r) => ({ id: r.id, ago: ago(r.t) })),
+    go: (id) => ctx.go(id),
+    togglePin: (id) => { const next = togglePin(ctx.prefs.ui?.workPins, id); if (ctx.prefs.ui) ctx.prefs.ui.workPins = next; ctx.prefs.saveUi?.({ workPins: next })?.catch?.(() => {}); ui.update(data()); } });
+  ui = mountWorkHub(ctx, host, data());
+  readStatus(ctx).then((s) => { st = s; if (host.isConnected) ui.update(data()); }).catch(() => {});
 }
 
 async function renderManHub(ctx, tabs) {

@@ -54,6 +54,7 @@ export async function fillFeatures(api, store, { chaId, chatId, chat, folder, ga
     if (keys.has("race")) e.filled.raceNames = [...new Set([...(e.filled.raceNames ?? []), ...charsOf(folder).map((d) => d.title)])].slice(-200);
     f.extra = e;
   });
+  autoFailed.delete(`${chaId}|${chatId}`);
   return changed;
 }
 
@@ -65,6 +66,9 @@ export function botContext(char, chars = []) {
     .map((e) => `- ${e.comment || e.key || ""}: ${e.content.slice(0, 700)}`);
   return [char?.name, String(char?.desc ?? "").slice(0, 2500), lore.length ? `[로어북]\n${lore.join("\n").slice(0, 3500)}` : ""].filter(Boolean).join("\n");
 }
+// 2.5.7 저절로 채우기가 실패한 채팅(이 실행 동안). 새 채팅은 네 칸이 늘 비어 시작하므로, 비었다는 것만으로는 할 일로 알리지 않는다
+const autoFailed = new Set();
+export const needsManualFill = (chaId, chatId, inj = {}) => inj.autoFill === false || autoFailed.has(`${chaId}|${chatId}`);
 const autoTried = new Map();   // 채팅 → 마지막 시도 시각(같은 빈칸으로 매 턴 부르지 않게)
 export async function autoFill(api, store, { chaId, chatId, chat, char, inj = {}, force = false, slot = null }) {
   if (inj.autoFill === false && !force) return [];
@@ -74,5 +78,6 @@ export async function autoFill(api, store, { chaId, chatId, chat, char, inj = {}
   const gaps = featureGaps(folder, inj); if (!gaps.length) return [];
   if (!force && slot && !slot()) return [];   // 12-11 보조 호출 3번 안: 남는 자리가 없으면 다음 턴에
   autoTried.set(k, Date.now());
-  return fillFeatures(api, store, { chaId, chatId, chat, folder, gaps, bot: botContext(char, charsOf(folder)) });
+  try { const out = await fillFeatures(api, store, { chaId, chatId, chat, folder, gaps, bot: botContext(char, charsOf(folder)) }); autoFailed.delete(k); return out; }
+  catch (e) { autoFailed.add(k); throw e; }
 }

@@ -18,7 +18,7 @@ export async function activate(api, ctx) {
   mc.current().catch(() => {});
   dusk.addPage({ title: "모듈 호환", render: (el) => renderModCompat(el, dusk, mc) });
   // 모듈 탭의 ‘모듈 병합’ 칸(관리 애드온 0.1.2+)이 이 화면을 그 자리에 그린다
-  const off = dusk.ext?.add?.("svc", "modcompat", { title: "모듈 병합", render: (el) => {
+  const off = dusk.ext?.add?.("svc", "modcompat", { title: "모듈 병합", mc, render: (el) => {
     const page = h("div", { class: "rb-section rb-scroll rb-addon-page", style: "flex:1;min-height:0" });
     replace(el, page);
     renderModCompat(page, dusk, mc);

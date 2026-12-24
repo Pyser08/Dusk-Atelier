@@ -5,6 +5,7 @@ import { cachePct, cacheNote, isMiss } from "../src/engine/cacheview.js";
 import { readLogs } from "../src/engine/gemtail.js";
 import { loreButtonHtml } from "../src/engine/lorelog.js";
 const wait = (ms = 12) => new Promise((r) => setTimeout(r, ms));
+const until = async (f) => { for (let i = 0; i < 200 && !f(); i++) await wait(10); await wait(30); };   // 컴퓨터가 바빠도 흔들리지 않게: 될 때까지(최대 2초) 기다린 뒤 조금 더 본다
 const T = "유우카는 서류를 정리하다가 고개를 들었다. 선생님, 또 늦으셨네요. 오늘은 정말 일이 많아요.";
 function setup({ reads = [{ gemini: true, input: 20000, cached: 16000 }], doc = true, alert = null } = {}) {
   const kv = new Map(alert ? [["dusk.ui.cacheAlert", alert]] : []), h = { kv, sel: [], html: null, notes: [], recs: [], reads: 0, deny: false, hooks: {} };
@@ -14,17 +15,17 @@ function setup({ reads = [{ gemini: true, input: 20000, cached: 16000 }], doc = 
   return h;
 }
 const turn = async (h, o = {}, text = T) => { h.sent({ key: "c", sentAt: 1e6, n: 3, dropped: 0, ...o }); await h.hooks.output(text); await wait(); };
-test("응답 뒤 실제 값을 로어북 상자 아래에 붙이고, 이미 그려진 빈 자리도 채운다", async () => {
+test("응답 뒤 실제 값을 글 아래, 로어북 알약 위에 붙이고, 이미 그려진 빈 자리도 채운다", async () => {
   const h = setup(); await h.v.start(); h.sent({ key: "c", sentAt: 1e6, n: 3 }); await h.hooks.output(T.slice(0, 30)); await h.hooks.output(T);
   const early = await h.hooks.display(T); assert.match(early, /class="dusk-cache-[a-z0-9]+" x-dusk="cache"><\/div>$/, "읽기 전에는 빈 자리");
   await wait(); assert.equal(h.reads, 1, "응답이 끝난 뒤 한 번만"); assert.match(h.html, /캐시 80% \(입력 20,000 중 16,000토큰\)/); assert.match(h.sel[0], /\.x-risu-dusk-cache-/);
   const withLore = T + loreButtonHtml({ entries: [], method: "prompt" }), out = await h.hooks.display(withLore);
-  assert.ok(out.startsWith(withLore)); assert.ok(out.indexOf('x-dusk="cache"') > out.indexOf('x-dusk="lore"')); assert.match(out, /⚡ 캐시 80%/);
+  assert.ok(out.startsWith(T)); assert.ok(out.endsWith(withLore.slice(T.length)), "알약은 그대로"); assert.ok(out.indexOf('x-dusk="cache"') < out.indexOf('x-dusk="lore"'), "캐시 상자가 알약 줄보다 위"); assert.match(out, /⚡ 캐시 80%/);
   assert.equal(await h.hooks.display(out), out, "두 번 붙이지 않음"); assert.equal(await h.hooks.display("전혀 다른 예전 응답 글이에요 길게"), "전혀 다른 예전 응답 글이에요 길게");
 });
 test("기록이 늦으면 다시 읽고, 끝내 없으면 이유를 적은 작은 상자(기록 목록·보고서엔 안 넣음)", async () => {
-  const h = setup({ reads: [null, null, { input: null, cached: 0 }, { gemini: true, input: 100, cached: 0 }] }); await h.v.start(); await turn(h); await wait(30); assert.equal(h.reads, 4, "미리 읽기 1 + 다시 읽기 3"); assert.equal(h.v.list().length, 1);
-  const no = setup({ reads: [null] }); await no.v.start(); await turn(no); await wait(30); assert.equal(no.v.list().length, 0); assert.match(no.html, /실제 토큰을 못 읽었어요/); assert.match(no.html, /최근 20개/);
+  const h = setup({ reads: [null, null, { input: null, cached: 0 }, { gemini: true, input: 100, cached: 0 }] }); await h.v.start(); await turn(h); await until(() => h.reads >= 4 && h.v.list().length); assert.equal(h.reads, 4, "미리 읽기 1 + 다시 읽기 3"); assert.equal(h.v.list().length, 1);
+  const no = setup({ reads: [null] }); await no.v.start(); await turn(no); await until(() => /못 읽었어요/.test(no.html ?? "")); assert.equal(no.v.list().length, 0); assert.match(no.html, /실제 토큰을 못 읽었어요/); assert.match(no.html, /최근 20개/);
   assert.match(await no.hooks.display(T), /실제 토큰을 못 읽었어요/, "다시 그려져도 보임"); assert.doesNotMatch(no.v.report(), /undefined/);
   const deny = setup(); deny.deny = true; await deny.v.start(); await turn(deny); await wait(30); assert.equal(deny.v.list().length, 0); assert.match(deny.html, /권한/);
 });
@@ -65,7 +66,7 @@ test("두 요청 비교: 달라진 자리를 모델이 읽는 순서로 찾는�
 });
 test("상자에 비교가 나오고, 글 조각은 저장하지 않으며 태그·CBS로 읽히지 않는다", async () => {
   const diff = diffRequests(G("가나다<b>{{char}}[x]", ["user", "1"]), G("가나라<b>{{char}}[x]", ["user", "1"])), h = setup({ reads: [{ gemini: true, input: 20000, cached: 0, diff }] }); await h.v.start(); await turn(h, { moved: true });
-  assert.match(h.html, /캐시 맞춤: 적용함/); assert.match(h.html, /판정:/); assert.match(h.html, /처음 달라진 곳: 시스템 글/); assert.ok(!/<b>|\{\{|\[x\]/.test(h.html)); assert.match(await h.hooks.display(T), /가나라/);
+  assert.match(h.html, /캐시 맞춤: 적용함/); assert.match(h.html, /판정:/); assert.match(h.html, /처음 달라진 곳: 시스템 글/); assert.ok(!/<b>|\{\{|\[x\]/.test(h.html)); const shown = (await h.hooks.display(T)).replace(/&#x([0-9a-f]+);/g, (_, x) => String.fromCodePoint(parseInt(x, 16))); assert.match(shown, /가나라/);
   await wait(650); assert.ok(!h.kv.get(CACHE_LOG_KEY).includes("가나라"), "저장하지 않음");
   assert.match(diffLines({ moved: false, gap: 0, n: 1 }, null).join(), /비교할 앞 요청이 없어/); assert.match(holderHtml("a", { input: 10, cached: 0, n: 1 }), /캐시 0%/);
 });
@@ -112,9 +113,9 @@ test("12-01 비용: 가격표로 이번 값·아낀 값을 붙이고, 누르면 
   await v.start(); tail.sent({ key: "c", sentAt: 1e6, n: 3 }); await hooks.output(T); await wait(30);
   const r = v.list()[0]; assert.ok(Math.abs(r.price.total - 0.00245) < 1e-9); assert.ok(r.price.saved > 0);
   assert.match(html, /<summary aria-label="⚡ 캐시 80% \(입력 10,000 중 8,000토큰\) · 이번 \$0\.0025 · 아낌 \$0\.0018"/);
-  assert.match(html.slice(0, html.indexOf("</summary>")), /⚡ 80%.*\$0\.0025.*−\$0\.0018 아낌/s, "닫힌 칩에 배지·값·아낌");
+  assert.match(html.slice(0, html.indexOf("</summary>")), /캐시 80%.*\$0\.0025.*\$0\.0018 아낌/s, "닫힌 줄에 배지·값·아낌");
   const top = html.slice(0, html.indexOf("상세 정보"));
-  assert.match(top, /출력 400토큰/); assert.ok(!top.includes("판정"), "진단은 상세 안에만");
+  assert.match(top, /출력 400토큰/); assert.match(top, />400<\/span>토큰/); assert.ok(!top.includes("판정"), "진단은 상세 안에만");
   assert.match(html, /data-dusk-copy=/);
   assert.ok(clickFn, "복사 버튼에 클릭 연결"); await clickFn(); assert.match(copied[0], /이번 응답 \$0\.0025/); assert.match(said[0], /복사했어요/);
   await v.stop();

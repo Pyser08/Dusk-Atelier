@@ -72,7 +72,7 @@ export function seedFromStart(folder, anchor = null, now = Date.now()) {
   let n = 0;
   folder.emo ??= {};
   for (const x of Object.values(folder?.start ?? {})) {
-    const tags = START_SEED[x?.level]; if (!tags || x.orphan) continue;
+    const tags = START_SEED[x?.level]; if (!tags || x.orphan || x.late) continue;   // late: 이야기 도중에 알게 된 시작 관계 — 그동안 쌓인 감정을 덮어 올리지 않는다
     for (const [from, to] of [[x.a, x.b], [x.b, x.a]]) {
       if (!from || !to || key(from) === "{{user}}") continue;
       const k = key(from) + ">" + key(to), pair = folder.emo[k] ??= { from, to, tags: {}, log: [] };

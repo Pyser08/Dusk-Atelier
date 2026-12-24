@@ -44,6 +44,20 @@ export function createAiStopButton(api, { getCtx = () => null, delayMs = 400, do
     inWin.replaceChildren(sq, tx);
     inWin.title = t.all ? `지금 하는 작업: ${t.all}\n누르면 이 작업과 뒤에 대기 중인 AI 호출을 모두 멈춰요` : "";
     if (!inWin.isConnected) doc.body.appendChild(inWin);
+    lift();
+  };
+  // 2.5.7: 아래쪽에 붙어 있는 단추 줄(페르소나 저장 줄·편집기 '도구'·창의 닫기 줄)을 덮던 것 → 겹치면 그 위로 올린다
+  const lift = () => {
+    try {
+      inWin.style.bottom = ""; inWin.style.cssText = STYLE;
+      const me = inWin.getBoundingClientRect(), H = doc.defaultView?.innerHeight ?? 0; if (!me.height || !H) return;
+      let top = me.top;
+      for (const el of getCtx()?.root?.querySelectorAll?.(".rb-pb-foot,#rb-rule-test-fab,.rb-pb-chat-fab,.rb-statusbar,.rb-dialog>.btns:last-child,.rb-dialog>.rb-dialog-actions:last-child") ?? []) {
+        const r = el.getBoundingClientRect(); if (!r.width || !r.height || r.right < me.left || r.left > me.right) continue;
+        if (r.top < top + me.height + 8 && r.bottom > top - 8) top = Math.min(top, r.top - me.height - 10);
+      }
+      if (top < me.top && top > 60) inWin.style.bottom = `${Math.round(H - top - me.height)}px`;
+    } catch { /* 자리는 그대로 */ }
   };
   const hideWin = () => { inWin?.remove(); };
   const hostOffs = [];

@@ -85,7 +85,7 @@ export const AXESBOX_CSS = `
 .rb-axb-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .rb-axb-one{position:relative;display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:16px;border:1px solid var(--rb-line);background:color-mix(in srgb,var(--rb-acc) 6%,var(--rb-surf2,transparent))}
 .rb-axb-one .nm{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding-right:84px}
-.rb-axb-one .nm small{font-size:10.5px;letter-spacing:.08em;color:var(--rb-mute)}
+.rb-axb-one .nm small{font-size:11px;letter-spacing:.08em;color:var(--rb-mute)}
 .rb-axb-one .nm b{font-size:21px;letter-spacing:-.03em;background:linear-gradient(90deg,var(--rb-text),var(--rb-acc));-webkit-background-clip:text;background-clip:text;color:transparent}
 .rb-axb-one .nm .fx{padding:1px 7px;border-radius:999px;border:1px solid var(--rb-line2);letter-spacing:0}
 .rb-axb-one p{margin:0;font-size:17px;line-height:1.6;font-weight:700;letter-spacing:-.02em;color:var(--rb-sub);min-width:0;white-space:normal}
@@ -138,7 +138,7 @@ export const AXESBOX_CSS = `
 .rb-axb-chip.st{border-color:color-mix(in srgb,var(--tc) 55%,var(--rb-line));background:color-mix(in srgb,var(--tc) 14%,transparent)}
 .rb-axb-chip.mu b{color:var(--rb-sub);font-weight:600}
 .rb-axb-chip.sel{box-shadow:0 0 0 2px var(--rb-acc)}
-.rb-axb-est,.rb-axb-empty{font-style:normal;font-size:10.5px;font-weight:700;padding:0 6px;border-radius:999px;border:1px solid}
+.rb-axb-est,.rb-axb-empty{font-style:normal;font-size:11px;font-weight:700;padding:0 6px;border-radius:999px;border:1px solid}
 .rb-axb-est{color:var(--rb-warn);border-color:color-mix(in srgb,var(--rb-warn) 55%,transparent);background:color-mix(in srgb,var(--rb-warn) 12%,transparent)}
 .rb-axb-empty{color:var(--rb-mute);border-color:var(--rb-line2);border-style:dashed}
 .rb-axb-pin{font-style:normal;font-size:11px}

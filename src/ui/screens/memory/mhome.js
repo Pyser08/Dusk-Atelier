@@ -1,23 +1,27 @@
 // 기억 화면 (1.8.3 목업 3): 상태 카드 하나(스위치·숫자 3·막대·범례) → 지난 대화 분석(큰 버튼) → 바로가기 4칸 → 기억 옵션 → 최근 기록.
 import { readChat, readChar } from "../../../data/apiread.js";
-import { featureGaps, fillFeatures, botContext } from "../../../data/featurefill.js";
+import { featureGaps, needsManualFill, fillFeatures, botContext } from "../../../data/featurefill.js";
 import { openCare } from "./careui.js";
 import { openEditAll } from "./editall.js";
 import { openAsk } from "./askui.js";
 import { maybePromptIntro } from '../promptstab.js';
+// 2.5.0 새 장기 기억 홈 화면은 이 애드온 안에 든다(예전엔 코어가 ctx.ui2.memoryHome으로 넘겨 줌)
+import { mountMemoryHome } from "../../../ui2/screens/memhome/index.jsx";
+import { moonExtra } from "./moonextra.js";
 // 오른쪽(PC)·아래(모바일): (PC 고급) 기억 방식 바로 보임 → 설정 한 줄 목록 → 고급 묶음(한 줄씩 접음).
 import { h, replace } from "../../dom.js";
 import { icon } from "../../icons.js";
-import { bfAttach, bfKey, bfRun } from "./bfprogress.js";
+import { bfAttach, bfKey, bfRun, bfRunning, bfState, bfWatch } from "./bfprogress.js";
 import { advFold, btn, confirmDialog, emptyState, modal, note, openMenu, pageHead, progressBar, promptDialog, segmented, statusCard, switchEl, setSwitch } from "../../kit.js";
 import { LUST_MODES, lustMode } from "../../../engine/nsfwlife.js";
 import { RACES } from "../../../engine/races.js";
 import { injectReasonText } from "../../../engine/memoryinject.js";
-import { USAGE_KINDS, injectLine, usageOf, recentOf } from "../../../engine/memoryusage.js";
+import { USAGE_KINDS, castCount, injectLine, injectedCount, usageOf, recentOf } from "../../../engine/memoryusage.js";
 import { mem, fail, gradeBadge, at } from "./common.js";
 import { renderModeBar } from "./modebar.js";
 import { advancedGroups } from "./madv.js";
 import { organizeAdv } from "./advorganize.js";
+import { loreEditor } from "./loreeditor.js";
 import { defHint } from "../../defhint.js";
 import { builders, renderGlobalSettings } from "./settings.js";
 import { tracked, scopeChip } from "./settingstools.js";
@@ -35,9 +39,11 @@ import { ensureMemAddonCss } from "./memaddoncss.js";
 import { adultSeedRow } from "./adultseedmodal.js";
 import { genreLoreRow } from "./genremodal.js";
 import { buildRelMap } from "../../../engine/relmap.js";
+import { castAll } from "../../../engine/castall.js";
 import { settingsGroups } from "./mhomeset.js";
 import { colorOf, tonesOf } from "../../../engine/pcolor.js";
 import { glanceStory } from "./plusui.js";
+const FILLING = new Set();   // 빈칸 채우기가 도는 채팅(두 번 눌러도 한 번만)
 const holdOf = (idx) => (idx?.settings?.confirm ?? "next") === "next" && idx?.settings?.autoRecord !== false;   // 12-11 #145: 맨 끝 응답은 다음 입력 때 기록 → 미분석으로 안 셈
 
 const hhmm = (ms) => new Date(ms).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
@@ -182,21 +188,21 @@ async function settingsCards(ctx, M, idx, redraw, cur = null, sw = null) {
   // 숫자 칸(기억 넣기 토큰·대화 기록 한도)은 맨 아래(2.1.5). 리수폿 일괄 사용은 리수폿 화면에 있어 여기선 뺐다.
   memOptions.append(h("div", { class: "rb-srow rb-mem-tokens", id: "rb-mem-tokens" }, h("span", { class: "t" }, "기억 넣기 토큰", h("small", null, "응답마다 넣는 기억의 양이에요. ‘인물 기억’은 등장인물 몫, ‘전체 상한’은 부가 정보까지 합친 최대치예요. 너무 크면 비용이 늘고 앞내용을 놓칠 수 있어요.")),
     h("div", { class: "rb-mem-tokpair", style: "display:flex;gap:8px;flex-wrap:wrap" },
-      num("인물 기억", () => inj.targetTokens ?? 2000, (s, v) => { s.inject ??= {}; s.inject.targetTokens = v; if ((s.inject.capTokens ?? 0) < v) s.inject.capTokens = v; }, { min: 200, max: 100000, step: 100, def: 2000 }),
-      num("전체 상한", () => inj.capTokens ?? 8000, (s, v) => { s.inject ??= {}; s.inject.capTokens = Math.max(v, s.inject.targetTokens ?? 0); }, { min: 200, max: 100000, step: 100, def: 8000 }))));
+      num("인물 기억", () => inj.targetTokens ?? 2000, (s, v) => { s.inject ??= {}; s.inject.targetTokens = v; if ((s.inject.capTokens ?? 0) < v) s.inject.capTokens = v; }, { min: 200, max: Infinity, step: 100, def: 2000 }),
+      num("전체 상한", () => inj.capTokens ?? 8000, (s, v) => { s.inject ??= {}; s.inject.capTokens = Math.max(v, s.inject.targetTokens ?? 0); }, { min: 200, max: Infinity, step: 100, def: 8000 }))));
   // 2.2.0 자동 기록 입력 예산(인물 위키 설정 값 writerInputBudgetTokens)은 ‘기억 넣기 토큰’ 바로 밑. 인물 위키 설정을 읽을 수 있을 때만 보인다.
   const budgetRow = h("div", { class: "rb-srow rb-mem-wbudget", id: "rb-mem-wbudget", hidden: true });
   memOptions.append(budgetRow);
   if (M.flow) (async () => {
     const st = tracked(ctx, await M.flow.settings());
     if (st.status().blocked) return;
-    const inp = h("input", { class: "rb-input", type: "number", min: 1000, max: 1000000, step: 1000, value: st.rawSnapshot().writerInputBudgetTokens ?? 48000, "aria-label": "자동 기록 입력 예산(토큰)", style: "width:120px",
-      onChange: (e) => { const n = Math.min(1000000, Math.max(1000, Math.round(Number(e.target.value) || 48000))); e.target.value = n; try { st.update((x) => { x.writerInputBudgetTokens = n; }); } catch (er) { fail(ctx)(er); } } });
+    const inp = h("input", { class: "rb-input", type: "number", min: 1000, step: 1000, value: st.rawSnapshot().writerInputBudgetTokens ?? 48000, "aria-label": "자동 기록 입력 예산(토큰)", style: "width:120px",
+      onChange: (e) => { const n = Math.max(1000, Math.round(Number(e.target.value) || 48000)); e.target.value = n; try { st.update((x) => { x.writerInputBudgetTokens = n; }); } catch (er) { fail(ctx)(er); } } });
     replace(budgetRow, h("span", { class: "t" }, "자동 기록 입력 예산", defHint(96000, "토큰"), h("small", null, "인물 위키 자동 기록이 한 번에 읽는 글의 양(토큰)이에요. 기본값이면 충분해요.")), inp);
     budgetRow.hidden = false;
   })().catch(() => {});
   memOptions.append(h("div", { class: "rb-srow rb-mem-trimlimit", id: "rb-mem-trimlimit" }, h("span", { class: "t" }, "대화 기록 한도", h("small", null, "‘옛 대화 자르기’가 작동하는 기준(토큰)이에요. 리스 최대 컨텍스트가 더 작으면 리스 한도를 따라요.")),
-    num("토큰", () => inj.trimLimit ?? 120000, (s, v) => { s.inject ??= {}; s.inject.trimLimit = v; }, { min: 8000, max: 2000000, step: 1000, def: 120000 })));
+    num("토큰", () => inj.trimLimit ?? 120000, (s, v) => { s.inject ??= {}; s.inject.trimLimit = v; }, { min: 8000, max: Infinity, step: 1000, def: 120000 })));
   memOptions.append(    orow("자른 자리에 줄거리 남기기", "자른 옛 대화 자리에 장면 요약을 시간순으로 넣어 줄거리를 이어 줘요.", inj.trimStory !== false, (i, v) => { i.trimStory = v; }));
 
   return { memorySettings, memOptions };
@@ -232,7 +238,7 @@ function memTabs(m, list, panels) {
   return { tabs: h("div", { class: "rb-mem4-tabs", role: "tablist", "aria-label": "장기 기억 칸" }, ...btns), panels: Object.values(panels) };
 }
 
-export async function renderMemoryHome(ctx, host, { redraw }) {
+export async function renderMemoryHome(ctx, host, { redraw, startSub = null }) {
   const m = mem(ctx), M = ctx.memory;
   // 열린 채팅 확인(호스트 왕복)을 안내·모드 막대 읽기와 동시에 시작한다(1.8.3 속도). 위치가 같으면 직전 값을 바로 쓴다.
   const curP = Promise.resolve().then(() => (M.switches.peekCurrent ? M.switches.peekCurrent({ onChange: () => { if (ctx.state.tab === "memory" && mem(ctx) === m) redraw(); } }) : M.switches.currentChat()));
@@ -243,6 +249,8 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
   const cur = await curP;
   const embedBar = await embedBanner(ctx, redraw).catch(() => null);
   if (!cur) {
+    if (m.openLore) { m.openLore = false; ctx.toast("주입 로어는 채팅마다 따로예요. 고칠 채팅을 먼저 열어 주세요."); }
+    m.detailJump = null; m.homeSub = null;   // 채팅이 없으면 찾기에서 고른 안쪽 화면은 버린다(나중에 엉뚱하게 열리지 않게)
     // 열린 채팅이 없어도 전체 설정(기억 옵션·임베딩·프롬프트·고급)은 바꿀 수 있다
     const idx0 = await M.store.getIndex();
   const { memorySettings, memOptions } = await settingsCards(ctx, M, idx0, redraw);
@@ -257,12 +265,19 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     // 2.2.0: 채팅이 없어도 같은 칸 나누기(한눈에·옵션·설정). 기록 칸은 채팅이 있어야 해서 뺀다.
     const empty = emptyState({ icon: "brain", title: "열린 채팅이 없어요", text: "채팅을 열면 그 채팅의 기억을 보여 줘요. 설정은 채팅 없이도 바꿀 수 있어요.",
       actions: [{ label: "다른 채팅 보기", icon: "list", onClick: () => { m.page = "bots"; redraw(); } }] });
-    if (ctx.ui2?.memoryHome) { const kit = h("div", { class: "rb-mem-kit" }); replace(host, kit); ctx.ui2.memoryHome(kit, { empty: true, otherChats: () => { m.page = "bots"; redraw(); } }); return; }
+    if (ctx.ui2) { const kit = h("div", { class: "rb-mem-kit" }); replace(host, kit); mountMemoryHome(ctx, kit, { empty: true, otherChats: () => { m.page = "bots"; redraw(); } }); return; }
     const { tabs: tabRow, panels: panelEls } = memTabs(m, [["glance", "한눈에"], ["opt", "설정"]], {
       glance: h("div", { class: "rb-mem4-col" }, empty),
       opt: setPanel(memOptions, memorySettings, [potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx)], ctx.prefs.advanced ? gHost : advFold(ctx, "memory", true), ctx),
     });
     return replace(host, h("div", { class: "rb-mem3 rb-mem4-wrap" }, h("div", { class: "rb-mem2-main rb-mem4" }, memHead(ctx, redraw), embedBar, tabRow, ...panelEls)));
+  }
+  // 찾기에서 위키·세계·상황·시간선을 골랐으면(crail.js → index.js가 m.detailJump로 넘김) 지금 채팅의 그 칸으로 바로 간다(2.5.0)
+  if (m.detailJump) {
+    // 세계 기록이 꺼져 있어도 세계로 간다: 캘린더·여파·일과는 그대로 보이고, 켜는 곳(설정 열기)도 거기 있다. 예전엔 말없이 인물로 보냈다
+    const tab = m.detailJump; m.detailJump = null;
+    m.botId = cur.chaId; m.chatIndex = cur.ti; m.tab = tab; m.personKey = ""; m.page = "detail";
+    return redraw();
   }
   // 채팅 본문은 느릴 수 있으므로 화면을 먼저 그리고, 백필 분석용 데이터는 백그라운드에서 읽는다.
   const cacheKey = `${cur.chaId}:${cur.chatId}:${cur.ci}:${cur.ti}`;
@@ -290,7 +305,7 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     // 2.4.0: 할 일 줄이 '다 됨'인데 미처리가 나오면(또는 그 반대) 줄 전체가 바뀌어야 해서 다시 그린다
     const okLine = ctx.win?.querySelector?.(".rb-mh-todo.is-ok, .rb-mh-todo.is-info");
     if (okLine && okLine.classList.contains("is-ok") === !!nextPlan?.todo) return redraw();
-    if (nb && ab && nextPlan) { nb.textContent = String(nextPlan.todo); if (!ab.closest(".rb-mem-fill")) ab.textContent = nextPlan.todo ? `분석하기 · ${nextPlan.todo}개` : "다시 분석"; } else redraw();
+    if (nb && ab && nextPlan) { nb.textContent = String(nextPlan.todo); if (!ab.closest(".rb-mem-fill")) ab.textContent = nextPlan.todo ? `지난 대화 분석 · ${nextPlan.todo}개` : "다시 분석"; } else redraw();
   }).catch(() => {});
   const botCfg = idx.bots[cur.chaId] ?? {}, last = M.injector?.lastRequest?.() ?? null;
   const on = sw.memory.on;
@@ -312,7 +327,10 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
   // 지난 대화 분석 (미처리만)
   const plan = caps.analyze && M.runner ? cachedPlan : null;
   const prog = h("div"); bfAttach(bfKey(cur.ci, cur.ti), prog);   // 분석 중에 화면을 다시 열어도 진행 표시를 잇는다
+  const bfk = bfKey(cur.ci, cur.ti);
+  const busyNote = () => { if (!bfRunning(bfk)) return false; ctx.toast("이미 분석하고 있어요. 진행 칸에서 일시정지하거나 취소할 수 있어요."); return true; };
   const analyze = async () => {
+    if (busyNote()) return;   // 신고 #320-3: 도는 중에 또 누르면 같은 구간을 두 번 분석했다
     let activeChat = null, activeMsgs = [], activePlan = plan;
     if (!activePlan || !activePlan.todo) {
       activeChat = await chatPromise;
@@ -332,9 +350,10 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
       if (!again) return;
       redo = true;
     } else {
-      const ok = await confirmDialog(ctx.win, { title: "지난 대화 분석", body: `미분석 AI 응답 ${activePlan.todo}개만 분석해요. 호출 ${activePlan.calls}회 · 대략 ${activePlan.tokens.toLocaleString()} 토큰이 들어요.`, ok: "분석하기" });
+      const ok = await confirmDialog(ctx.win, { title: "지난 대화 분석", body: `아직 기억에 없는 답변 ${activePlan.todo}개를 AI가 읽고 기억으로 정리해요. 이미 쌓인 기억은 그대로예요. AI를 ${activePlan.calls}번 부르고, 약 ${activePlan.tokens.toLocaleString()} 토큰을 써요.`, ok: "분석하기" });
       if (!ok) return;
     }
+    if (busyNote()) return;   // 확인 창을 띄운 사이 다른 단추로 시작했을 때
     const ctrl = new AbortController(), manualStep = false;
     try {
       const r = await bfRun(bfKey(cur.ci, cur.ti), ctrl, prog, (onProgress, control) => M.runner.backfill(cur.ci, cur.ti, { from: 0, to: Math.max(0, activeMsgs.length - 1) }, { signal: ctrl.signal, redo, onProgress, control }), { step: manualStep });
@@ -347,33 +366,35 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
 
   // ── 2.4.0 머리 카드: 채팅 이름·사용 스위치·숫자 4개(인물·저장된 기록·이번에 넣음·미처리)·할 일 줄 ──
   const onSw = switchEl(on, { label: "이 채팅에서 사용", onChange: (v, el) => { setSwitch(el, v); setOn(v); } });
-  const rel = (() => { try { return buildRelMap(folder ?? {}, { max: 12 }).nodes.filter((n) => !n.persona); } catch { return []; } })();
+  const rel = castAll(folder ?? {});   // 12-23: 12명에서 자르지 않고 전부
   const num = (n, lab, key) => h("div", { class: "rb-hnum", "data-num": key }, h("small", null, lab), h("b", null, String(n)));
   const uSum = USAGE_KINDS.reduce((n, [k]) => n + u[k], 0);
   const bar = uSum ? h("div", { class: "rb-mbar", role: "img", title: USAGE_KINDS.filter(([k]) => u[k]).map(([k, l]) => `${l} ${u[k]}`).join(" · "), "aria-label": USAGE_KINDS.map(([k, l]) => `${l} ${u[k]}건`).join(", ") }, USAGE_KINDS.filter(([k]) => u[k]).map(([k]) => h("i", { class: `u-${k}`, style: `flex:${u[k]}` }))) : null;
 
   // ── 큰 버튼 하나 + 바로가기 4칸 ──
   // 2.2.25: 새 기능(종족·기후·옷차림 등)이 생기기 전에 기록한 채팅이면 버튼을 노랗게 — 누르면 AI 한 번으로 빈칸을 채우고, 미처리 기록이 있으면 이어서 분석
-  const gaps = folder ? featureGaps(folder, idx.settings?.inject ?? {}) : [];
+  const gaps = folder && needsManualFill(cur.chaId, cur.chatId, idx.settings?.inject ?? {}) ? featureGaps(folder, idx.settings?.inject ?? {}) : [];   // 2.5.7 저절로 채우니, 그게 실패했거나 꺼졌을 때만 할 일로 띄운다
   const fillGaps = async () => {
+    if (busyNote() || FILLING.has(bfk)) return;
+    FILLING.add(bfk);
     try {
-      ctx.toast(`새 기능 채우는 중 · ${gaps.map((g) => g.label).join("·")}`);
+      ctx.toast(`빈칸 채우는 중 · ${gaps.map((g) => g.label).join("·")}`);
       const chat = await readChat(ctx.api, cur.ci, cur.ti).catch(() => null), ch = await readChar(ctx.api, cur.ci, cur.ti).catch(() => null);
       const changed = await fillFeatures(ctx.api, M.store, { chaId: cur.chaId, chatId: cur.chatId, chat, folder, gaps, bot: botContext(ch, Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character")) });
       ctx.toast(changed.length ? `채웠어요 · ${changed.slice(0, 6).join(", ")}${changed.length > 6 ? " …" : ""}` : "이야기에서 찾을 만한 게 없었어요. 다음 응답부터 기록돼요.");
-      M.nameLinks?.invalidate?.();
+      M.nameLinks?.invalidate?.(); FILLING.delete(bfk);
       if (plan?.todo > 0) return analyze(); redraw();
-    } catch (e) { fail(ctx)(e); }
+    } catch (e) { fail(ctx)(e); } finally { FILLING.delete(bfk); }
   };
   const bigAct = caps.analyze && M.runner && gaps.length
-    ? (() => { const b = btn(plan?.todo ? `빈칸 채우고 분석 · ${plan.todo}개` : "빈칸 채우기", { kind: "primary", icon: "sparkle", onClick: fillGaps, id: "rb-mem-analyze", title: "이 채팅을 기록한 뒤에 생긴 기능의 빈칸을 지금까지의 이야기로 채워요(AI 1번)" }); b.classList.add("rb-mem-fill"); return b; })()
+    ? (() => { const b = btn(plan?.todo ? `빈칸 채우고 분석 · ${plan.todo}개` : "빈칸 채우기", { kind: "primary", icon: "sparkle", onClick: fillGaps, id: "rb-mem-analyze", title: "비어 있는 칸을 지금까지의 이야기로 채워요(AI 1번)" }); b.classList.add("rb-mem-fill"); return b; })()
     : caps.analyze && M.runner
-    ? btn(plan?.todo ? `분석하기 · ${plan.todo}개` : "다시 분석", { kind: "primary", icon: "sparkle", onClick: analyze, id: "rb-mem-analyze" })
+    ? btn(plan?.todo ? `지난 대화 분석 · ${plan.todo}개` : "다시 분석", { kind: "primary", icon: "sparkle", onClick: analyze, id: "rb-mem-analyze" })
     : btn("기록 보기", { kind: "primary", icon: "brain", onClick: () => openDetail(), id: "rb-mem-analyze" });
   bigAct.classList.add("rb-mh-act");
   // 할 일 줄: 꺼짐 > 멈춤 > 새 기능 빈칸 > 미처리 > 다 됨
   const todoKind = !on ? "off" : botCfg.paused ? "err" : gaps.length ? "warn" : plan?.todo ? "info" : "ok";
-  const todoText = { off: "기억이 꺼져 있어요. 켜면 다음 응답부터 기록해요.", err: "연속으로 실패해서 자동 기록이 멈췄어요.", warn: `이 채팅을 기록한 뒤에 생긴 기능(${gaps.map((g) => g.label).join("·")})이 비어 있어요.`, info: `아직 분석 안 한 응답이 ${plan?.todo ?? 0}개 있어요.`, ok: plan ? "모든 응답이 분석됐어요." : "응답마다 자동으로 기록해요." }[todoKind];
+  const todoText = { off: "기억이 꺼져 있어요. 켜면 다음 응답부터 기록해요.", err: "연속으로 실패해서 자동 기록이 멈췄어요.", warn: `${gaps.map((g) => g.label).join("·")} 칸을 저절로 채우지 못했어요. 눌러서 채울 수 있어요.`, info: `아직 기억으로 옮기지 않은 답변이 ${plan?.todo ?? 0}개 있어요. 누르면 AI가 읽고 정리해요.`, ok: plan ? "모든 응답이 분석됐어요." : "응답마다 자동으로 기록해요." }[todoKind];
   const todoAct = todoKind === "err" ? btn("다시 켜기", { kind: "primary", onClick: () => setOn(true) }) : todoKind === "off" ? null : bigAct;
   const statusBox = h("section", { class: "rb-card bordered rb-mem-statuscard rb-mh" },
     h("div", { class: "rb-mh-l" },
@@ -399,15 +420,15 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
       { label: `실패 기록${failCount ? ` · ${failCount}건` : ""}`, icon: "alert", onClick: () => openFailLog(ctx).then(() => redraw()).catch(fail(ctx)) },
       { label: "전체 기록 (디버깅)", icon: "list", onClick: () => openEventLog(ctx).catch(fail(ctx)) }]);
   };
-  logsBtn = M.failLog ? tool("alert", "#ff6b81", "기록 로그", failCount ? `실패 ${failCount}건 · ${failLast}` : "실패 · 전체(디버깅)", openLogs, "rb-mem-failbtn", failCount) : null;
+  logsBtn = M.failLog ? tool("alert", "#ff6b81", "기록 로그", failCount ? `실패 ${failCount}건 · ${failLast}` : "기억이 안 쌓일 때 이유 보기", openLogs, "rb-mem-failbtn", failCount) : null;
   const shortcuts = h("section", { class: "rb-mem-short rb-mh-tools", "aria-label": "도구" },
-    tool("list", "#6f9dff", "기록 보기", "인물별 전체 기록", () => openDetail("scenes"), "rb-mem-go-detail"),
-    tool("edit", "#b48cff", "기록 고치기", "인물별·칸별로 전부", () => openEditAll(ctx, M, cur).then(redraw).catch(fail(ctx)), "rb-mem-go-editall"),
-    tool("split", "#3fcfa6", "갈래 보기", "분기마다 호감 비교", () => ctx.go("branches"), "rb-mem-go-branches"),
+    tool("list", "#6f9dff", "상황 기록", "장면마다 누가·어디서", () => openDetail("scenes"), "rb-mem-go-detail"),
+    tool("edit", "#b48cff", "기록 고치기", "틀린 기억을 고치거나 지우기", () => openEditAll(ctx, M, cur).then(redraw).catch(fail(ctx)), "rb-mem-go-editall"),
+    tool("split", "#3fcfa6", "갈래 보기", "나눠진 채팅끼리 비교", () => ctx.go("branches"), "rb-mem-go-branches"),
     tool("image", "#e98bd6", "카드로 만들기", "기억 카드로 내보내기", () => ctx.go("cards"), "rb-mem-go-cards"),
-    tool("message", "#ff8a5c", "다른 채팅", "봇·채팅 골라 보기", () => { m.page = "bots"; redraw(); }, "rb-mem-go-bots"),
-    tool("sparkle", "#f5c451", "기억 돌보기", "중복·오류 정리", () => openCare(ctx, M, cur).then(redraw).catch(fail(ctx)), "rb-mem-go-care"),
-    ctx.openRuneDoctor ? tool("search", "#7fd1ff", "루네 점검", "원인 찾고 설정 고치기", () => ctx.openRuneDoctor({ focus: "general" }).catch(fail(ctx)), "rb-mem-go-rune") : null,   // 12-10
+    tool("message", "#ff8a5c", "다른 채팅", "다른 봇·채팅의 기억 보기", () => { m.page = "bots"; redraw(); }, "rb-mem-go-bots"),
+    tool("sparkle", "#f5c451", "기억 돌보기", "겹친 기억·빈칸 정리", () => openCare(ctx, M, cur).then(redraw).catch(fail(ctx)), "rb-mem-go-care"),
+    ctx.openRuneDoctor ? tool("search", "#7fd1ff", "루네 점검", "잘 안 될 때 AI가 원인 찾기", () => ctx.openRuneDoctor({ focus: "general" }).catch(fail(ctx)), "rb-mem-go-rune") : null,   // 12-10
     logsBtn ?? tool("help", "#9b8cff", "루네에게 묻기", "기억에 대해 묻기", () => openAsk(ctx).catch(fail(ctx)), "rb-mem-go-ask"));
 
   // 인물 카드(호감 막대). 누르면 그 인물 위키로
@@ -452,13 +473,14 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     h("summary", null, h("span", { class: "t" }, h("b", null, g.title), h("small", null, g.sub)), h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 16))), h("div", { class: "rb-mem-foldbody" }, ...g.kids));
   // 2.2.0: 설정 칸을 옵션 칸으로 합침. 기억 방식은 플러그인 기본(화면에서 뺌, renderModeBar는 저장소 맞추기만),
   // 자동 기록·인물 추적은 리수폿에 있어 뺌, 저장·기록·대화에 넣기 + 세부 설정은 ‘고급: 기록·기억 넣기 세부 설정’ 하나로.
-  let advEl;
-  if (ctx.prefs.advanced) {
+  // 신고 #320-18: 간단 모드에서 ‘기록·기억 넣기 세부’를 누르면 거의 빈 창이 떴다 → 누를 때 만들어 어느 모드에서나 내용을 보인다(화면을 그릴 때마다 만들지도 않는다)
+  const makeAdv = () => {
     const gs = advancedGroups(ctx, { cur, idx, redraw }), by = Object.fromEntries(gs.map((g) => [g.id, g]));
     const merged = { id: "store", title: "고급: 기록·기억 넣기 세부 설정", sub: "분석 시점·모델·넣는 항목·로어·추적 수준·기능 카드", kids: [...(by.store?.kids ?? []), ...(by.more?.kids ?? [])], onOpen: by.more?.onOpen };
-    advEl = h("section", { class: "rb-mem-folds", "aria-label": "고급" }, h("h3", { class: "rb-h3" }, "고급"), ...[merged, by.diag, by.danger].filter(Boolean).map(fold));
-    const sb = advEl.querySelector(".rb-mem-grp[data-g=store] .rb-mem-foldbody"); if (sb) organizeAdv(sb);
-  } else advEl = advFold(ctx, "memory", true);
+    const el = h("section", { class: "rb-mem-folds", "aria-label": "고급" }, h("h3", { class: "rb-h3" }, "고급"), ...[merged, by.diag, by.danger].filter(Boolean).map(fold));
+    const sb = el.querySelector(".rb-mem-grp[data-g=store] .rb-mem-foldbody"); if (sb) organizeAdv(sb);
+    return el;
+  };
   void modeHost; void wide;
 
   // 2.2.0 B안: 상태·분석은 늘 위, 아래는 [한눈에 · 기록 · 옵션 · 설정] 칸. 리수폿·Erosync는 옵션 칸.
@@ -476,17 +498,18 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
             redraw(); } }, "수정") : null))
       : h("li", { class: "rb-muted" }, "아직 쌓인 기록이 없어요.")));
   // 12-20 애드온 리뉴얼(시안): 새 코어면 장기 기억 홈을 새 UI(ctx.ui2.memoryHome)로 그린다. 데이터·동작은 위에서 만든 것 그대로
-  if (ctx.ui2?.memoryHome) {
+  if (ctx.ui2) {
     const gl = glanceStory(folder ?? {}, { seenAt: m.plusSeen?.[cacheKey] ?? null, onAll: () => {} });
     const goalSec = gl.find((x) => /노리는/.test(x.querySelector("h3")?.textContent ?? "")), behindSec = gl.find((x) => x !== goalSec);
     const goals = [...(goalSec?.querySelectorAll(".row") ?? [])].map((r) => ({ who: r.querySelector("b")?.textContent ?? "", text: [...r.children].slice(1).map((c) => c.textContent).join(" · ") }));
     const behind = [...(behindSec?.querySelectorAll(".rb-bh-row") ?? [])].map((r) => r.textContent.replace(/\s+/g, " ").trim());
     const editRec = (r) => async () => {
       const v = await promptDialog(ctx.win, { title: "기록 수정", label: "행동 (80자)", value: r.act, ok: "저장" }); if (!v) return;
-      try { await M.store.updateFolder(cur.chaId, cur.chatId, (f) => { const p = Object.values(f.people ?? {}).find((x) => (x.key ?? x.name) === r.key); const x = p?.records?.find((y) => y.id === r.id); if (x) { x.act = String(v).slice(0, 80); x.manual = true; } }); } catch (e) { fail(ctx)(e); }
+      try { await M.store.updateFolder(cur.chaId, cur.chatId, (f) => { const p = Object.values(f.people ?? {}).find((x) => (x.key ?? x.name) === r.key); const x = p?.records?.find((y) => y.id === r.id); if (x) { x.act = String(v).slice(0, 80); x.user = true; } }); } catch (e) { fail(ctx)(e); }
       redraw();
     };
     const dummy = () => h("button");
+    const askWorld = async () => { if (await confirmDialog(ctx.win, { title: "세계 기록을 켤까요?", body: "장소·물건·세력·소문도 기억해요. AI가 읽고 쓰는 양이 조금 늘어요. 설정에서 언제든 끌 수 있어요.", ok: "켜기" })) { await qSave((st) => { st.inject ??= {}; st.inject.world = true; }); openDetail("world"); } };
     const qset = (set, full) => (v) => { const fn = (st) => { st.inject ??= {}; set(st.inject, v); }; return full ? qSave(fn) : qQuiet(fn, dummy(), v); };
     const ENT = ["rb-mem-go-world", "rb-mem-go-scenes", "rb-mem-go-timeline", "rb-mem-go-relmap-row", "rb-mem-go-me"];
     const rowOf = (el, icon, fallback) => el ? { name: (el.querySelector(".t")?.firstChild?.textContent ?? fallback).trim() || fallback, sub: el.querySelector("small")?.textContent ?? "", icon, open: () => el.querySelector("button#rb-guides-open")?.click() ?? el.click() } : null;
@@ -496,36 +519,42 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
     const model = {
       bot: cur.botName || "이름 없는 캐릭터", chat: cur.chatName || "이 채팅", on, setOn,
       status: { kind: !on ? "off" : botCfg.paused ? "err" : last?.injected ? "on" : "prep", text: status.textContent.replace(/\s+/g, " ").trim() },
-      nums: [{ key: "people", label: "인물", n: rel.length }, { key: "rec", label: "저장된 기록", n: u.total }, { key: "used", label: "이번에 넣음", n: last?.injected ? u.used : 0 }, { key: "todo", label: "미처리", n: plan ? plan.todo : 0 }],
+      nums: [{ key: "people", label: "인물", n: castCount(folder) }, { key: "rec", label: "저장된 기록", n: u.total }, { key: "used", label: "이번에 넣음", n: injectedCount(last) }, { key: "todo", label: "아직 안 옮긴 답변", n: plan ? plan.todo : null }],
       usage: USAGE_KINDS.filter(([k]) => u[k]).map(([key, label]) => ({ key, label, n: u[key] })),
       todo: { kind: todoKind, text: todoText ?? "", act: todoAct ? { label: todoAct.textContent.trim(), run: () => todoAct.click(), primary: true } : null },
-      progressEl: prog, notice: !caps.analyze ? "이 저장소에서는 분석을 BardWiki가 해요. 기록 보기만 쓸 수 있어요." : null,
+      analyze: caps.analyze && M.runner ? { run: analyze, inAct: todoKind === "info", todo: plan?.todo ?? 0 } : null,   // 2.5.7 첫 화면에 늘 보이는 ‘지난 대화 분석’(할 일 단추가 바로 그 분석일 때만 숨김)
+      progress: { read: () => bfState(bfk), watch: bfWatch }, notice: !caps.analyze ? "이 저장소에서는 분석을 BardWiki가 해요. ‘상황 기록’에서 보기만 할 수 있어요." : null,
       races: RACES.map((r) => ({ label: r.label, gen: r.gen })),   // 12-21 새 위키 종족 고르기(한 줄 설명)
+      castN: castCount(folder),
       people: rel.map((n) => ({ name: n.name, hue: hue(n.name), label: String(n.uLabel || "").split(" · ")[0], aff: n.aff, sum: n.sum, open: () => openPerson(n.name) })),
+      ...moonExtra(ctx, { cur, folder, last, openDetail, redraw }),   // 12-23 '달' 첫 화면: 지금 장면·안 풀린 이야기·채팅 이사
       goals, behind, behindTitle: behindSec?.querySelector("h3")?.textContent?.replace(/^\S+\s/, "") ?? null,
       openGoals: () => { m.worldSec = "goals"; openDetail("world"); }, openBehind: () => openDetail("behind"), openRelmap: () => ctx.go("relmap"), openRecords: () => openDetail("scenes"),
       recent: recAll.map((r) => ({ id: r.id, who: r.who, act: r.act, at: at(r.at), turn: r.at, grade: gradeBadge(r.g)?.textContent ?? "", edit: r.id ? editRec(r) : null })),
       relmap: (() => { try { const mp = buildRelMap(folder ?? {}, { max: 12 }); return { nodes: mp.nodes.filter((n) => !n.persona), edges: mp.edges }; } catch { return { nodes: [], edges: [] }; } })(),
       personOpen: (name) => openPerson(name),
-      tools: toolList,
+      tools: [...(caps.analyze && M.runner ? [{ icon: "sparkle", id: "rb-mem-go-analyze", name: "지난 대화 분석", sub: !plan ? "지난 응답을 읽어 기억으로" : plan.todo ? `아직 안 옮긴 답변 ${plan.todo}개` : "모두 분석했어요 · 다시 할 수도 있어요", open: analyze }] : []), ...toolList],
       quick: [{ title: "장면 상태창 (응답 아래)", on: qi.scenePanel !== false, set: qset((o, v) => { o.scenePanel = v; }) }, { title: "캐릭터 상태창 (이름 누르기)", on: qi.nameLinks !== false, set: qset((o, v) => { o.nameLinks = v; }) }, { title: "세계 탭", on: qi.world === true, set: qset((o, v) => { o.world = v; }, true) }],
       wiki: { open: () => openDetail("people"), sub: `인물 ${rel.length}명 · 성격·마음·관계·목표·기억을 문서로 봐요` },
-      entrances: [{ icon: "globe", name: "세계", sub: idx.settings?.inject?.world === true ? "장소·물건·세력·목표·소문" : "설정에서 ‘세계 탭’을 켜면 모여요", open: () => openDetail(idx.settings?.inject?.world === true ? "world" : "people"), id: "rb-mem-go-world", off: idx.settings?.inject?.world !== true },
-        { icon: "list", name: "상황", sub: "장면마다 누가·어디서", open: () => openDetail("scenes"), id: "rb-mem-go-scenes" }, { icon: "clock", name: "시간선", sub: "이야기 속 날짜 순서", open: () => openDetail("timeline"), id: "rb-mem-go-timeline" },
-        ...entList].sort((a, b) => ENT.indexOf(a.id) - ENT.indexOf(b.id)),
+      entrances: [{ icon: "globe", name: "세계", sub: idx.settings?.inject?.world === true ? "장소·물건·세력·목표·소문" : "꺼져 있어요 · 눌러서 켜기", open: () => (idx.settings?.inject?.world === true ? openDetail("world") : askWorld()), id: "rb-mem-go-world", off: idx.settings?.inject?.world !== true },
+        { icon: "clock", name: "시간선", sub: "이야기 속 날짜 순서", open: () => openDetail("timeline"), id: "rb-mem-go-timeline" },
+        ...entList].sort((a, b) => !!a.off - !!b.off || ENT.indexOf(a.id) - ENT.indexOf(b.id)),
       // 12-21(사용자): 설정 화면 = ‘장기설정’(인물 위키 · NSFW 설정을 하나로 크게 + 장기 기억에만 있는 창) · ‘고급 설정’(인물 위키·NSFW 고급 + 기록·기억 넣기 세부 + 자세한 설정)
       feature: { name: "인물 위키 · NSFW 설정", sub: "무엇을 얼마나 자세히 기억할지 · 성인 항목과 수위", open: () => { m.homeSub = "settings"; m.page = "pot"; m.potTab = "settings"; redraw(); } },
       onlyHere: [...onlyEls.map((el) => rowOf(el, "sparkle", "설정")),
         gauge ? { name: "게이지 배수", sub: "호감·성욕 같은 게이지가 오르내리는 빠르기", icon: "sparkle", open: inModal("게이지 배수", gauge) } : null].filter(Boolean),
       advHere: [{ name: "인물 위키 고급", sub: "AI 모델 · 인물 추적 · 직접 기록 · 저장 위치 · 되돌리기", icon: "book", id: "rb-mem-go-potadv", open: () => { m.homeSub = "settings"; m.page = "pot"; m.potTab = "adv"; redraw(); } },
         ctx.erosync ? { name: "NSFW 고급", sub: "매 턴 계산 · 출발값 만들기 · 결과 검토 · 프롬프트 · 데이터", icon: "alert", id: "rb-mem-go-eroadv", open: () => { m.homeSub = "settings"; m.page = "erosync"; m.eroTab = "manage"; redraw(); } } : null,
-        advEl ? { name: "기록·기억 넣기 세부", sub: "분석 시점 · 넣는 항목 · 로어 · 진단 · 위험 구역", icon: "brain", open: inModal("고급 설정", advEl) } : null].filter(Boolean),
-      startPage: (() => { const v = m.homeSub ?? null; m.homeSub = null; return v; })(),
+        { name: "기록·기억 넣기 세부", sub: "분석 시점 · 넣는 항목 · 로어 · 진단 · 위험 구역", icon: "brain", open: () => inModal("기록·기억 넣기 세부", makeAdv())() }].filter(Boolean),
+      startPage: startSub ?? m.homeSub ?? null,
+      onPage: (id) => { m.inner = id; m.homeSub = null; ctx.headDesc?.(!id); },   // 화면이 실제로 뜬 뒤에 비운다(잇달아 두 번 그리면 첫 번째가 지워 버려 첫 화면으로 갔다)   // ? 안내가 지금 안쪽 화면을 알게(screentours.js)
       tab: { glance: "glance", people: "wiki", opt: "set" }[m.memTab] ?? "glance", onTab: (t) => { m.memTab = { glance: "glance", wiki: "people", set: "opt" }[t]; },
     };
     const kit = h("div", { class: "rb-mem-kit" });
     replace(host, kit);
-    ctx.ui2.memoryHome(kit, model);
+    mountMemoryHome(ctx, kit, model);
+    // 신고 #317: 간단 모드에서도 바로 열리게 접힌 고급 설정을 거치지 않고 편집 칸만 창으로 띄운다
+    if (m.openLore) { m.openLore = false; (ctx.state.loreEd ??= { open: true }).openBox = true; inModal("주입 로어 편집", loreEditor(ctx, cur))(); }
     (m.plusSeen ??= {})[cacheKey] = Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : null;
     return;
   }
@@ -551,13 +580,13 @@ export async function renderMemoryHome(ctx, host, { redraw }) {
         wgo("clock", "#f5c451", "시간선", "이야기 속 날짜 순서", () => openDetail("timeline"), "rb-mem-go-timeline"),
         mapRow, meRow),
       h("div", { class: "rb-mh-h" }, h("span", null, `인물 ${rel.length}명`)), peopleCards(rel)),
-    opt: setPanel(memOptions, memorySettings, [potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx)], advEl, ctx),
+    opt: setPanel(memOptions, memorySettings, [potRow(ctx, m, redraw), erosyncRow(ctx, m, redraw), gaugeMultCard(ctx)], ctx.prefs.advanced ? makeAdv() : advFold(ctx, "memory", true), ctx),
   };
   const { tabs: tabRow, panels: panelEls } = memTabs(m, TABS4, panels);
   const main = h("div", { class: "rb-mem2-main rb-mem4" },
     memHead(ctx, redraw),
     statusBox, prog,
-    !caps.analyze ? note("warn", "이 저장소에서는 분석을 BardWiki가 해요. 기록 보기만 쓸 수 있어요.") : null,
+    !caps.analyze ? note("warn", "이 저장소에서는 분석을 BardWiki가 해요. ‘상황 기록’에서 보기만 할 수 있어요.") : null,
     tabRow, ...panelEls);
   replace(host, h("div", { class: "rb-mem3 rb-mem4-wrap" }, main));
   (m.plusSeen ??= {})[cacheKey] = Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : null;   // 다음에 열 때 '새로 n개' 기준

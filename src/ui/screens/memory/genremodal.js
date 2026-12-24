@@ -68,7 +68,7 @@ export async function openGenreModal(ctx, { onSaved = null } = {}) {
     h("div", { class: "rb-srow rb-seed-sw" }, h("span", { class: "t" }, "사용", h("small", null, "켜면 맞는 장르 로어를 기억 블록에 넣어요")), switchEl(top.on, { label: "사용", onChange: (v, el) => { setSwitch(el, v); o.on = v; } })),
     h("div", { class: "rb-srow rb-seed-sw" }, h("span", { class: "t" }, "AI로 쓰기에 쓸 모델", h("small", null, "‘AI로 쓰기’를 누를 때만 불러요")), modelSeg),
     listEl, msg,
-    h("div", { class: "rb-mem-edrow", style: "justify-content:flex-end;flex-wrap:wrap" },
+    h("div", { class: "rb-dialog-actions" },
       btn("닫기", { onClick: () => done(null) }),
       btn("저장", { kind: "primary", id: "rb-genre-save", onClick: async () => {
         try { o.custom = o.custom.filter((c) => c.label && c.text); o = await saveGenreOpt(ctx.api, o); onSaved?.(o); ctx.toast(o.on ? "장르 로어를 저장했어요." : "저장했어요 (꺼짐)."); done(o); }

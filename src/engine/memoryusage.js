@@ -25,6 +25,12 @@ export function usageOf(folder, manifest) {
   return out;
 }
 
+// 기억하고 있는 인물 수(나 빼고, 살아 있는 기록이 하나라도 있는 사람). 홈과 장기 기억 화면이 같은 숫자를 보이게 한 곳에서 센다.
+const isMe = (n) => ["{{user}}", "user", "유저"].includes(String(n ?? "").toLowerCase().replace(/\s+/g, ""));
+export const castCount = (folder) => Object.values(folder?.people ?? {}).filter((p) => p && !p.orphan && !isMe(p.name) && (p.records ?? []).some((r) => !r.orphan)).length;
+// 마지막 요청에 넣은 기억 수(상태 줄의 '기억 N건을 넣었어요'와 같은 값)
+export const injectedCount = (last) => (last?.injected ? last.manifest?.recordIds?.length ?? 0 : 0);
+
 // 상태 카드 한 줄: 마지막 요청이 있으면 시각 + 넣은 기억 수, 없으면 이유.
 export function injectLine(last, hhmm, reasonText) {
   if (!last) return "아직 요청이 없었어요. 다음 응답부터 기억을 넣어요.";

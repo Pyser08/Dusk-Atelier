@@ -3,6 +3,8 @@
 //   (리스 버전에 따라 이 훅이 없으면 출력 때 키·Dusk 규칙으로 추정한다)
 // · 응답이 나오면(output): 응답 앞부분을 열쇠로 기록에 붙여 저장한다
 // · 화면에 그릴 때(display): 열쇠가 맞는 응답 아래에 '📖 로어북 N개' 접는 버튼을 붙인다 (저장된 채팅은 건드리지 않음)
+import { createLateBox, pushBox } from "./latebox.js";
+import { dbLite } from "./dbcache.js";
 import { createSideCheck } from "./sidecheck.js";
 import { createBoxPlacer } from "./boxplace.js";
 import { primaryUserName } from "./usernames.js";
@@ -10,7 +12,7 @@ import { detectInPrompt, estimateUsed, headKey, tailKey, midKey, loreButtonHtml,
 import { loadLoreSettings } from './lorerules.js';
 import { noteStreamChunk } from './genstate.js';
 import { sharedPerf } from './perf.js';
-import { readCharNow } from "./apiread.js";
+import { readCharNow, fullChat } from "./apiread.js";
 
 export const LORE_LOG_KEY = "dusk-lore-log";
 const MAX_RECS = 300;
@@ -31,7 +33,7 @@ export async function clearLoreLog(api) {
 
 const textOf = (c) => typeof c === "string" ? c : Array.isArray(c) ? c.map((p) => typeof p === "string" ? p : p?.text ?? "").join("\n") : String(c ?? "");
 
-export function createLoreLog(api, { loreRuntime, above = null, quietMs = 1500, log = (...a) => console.log("[Dusk 로그]", ...a) } = {}) {
+export function createLoreLog(api, { loreRuntime, above = null, lateDoc = null, late = null, quietMs = 1500, log = (...a) => console.log("[Dusk 로그]", ...a) } = {}) {
   let recs = null;
   let pending = null;
   let saveTimer = null;
@@ -52,13 +54,13 @@ export function createLoreLog(api, { loreRuntime, above = null, quietMs = 1500, 
     const chatIdx = await api.getCurrentChatIndex();
     if (!(charIdx >= 0) || !(chatIdx >= 0)) return null;
     const ch = await readCharNow(api, charIdx);
-    const chat = ch?.chats?.[chatIdx] ?? await api.getChatFromIndex(charIdx, chatIdx);
+    const chat = await fullChat(api, ch, charIdx, chatIdx);
     const tagged = [];
     for (const e of ch?.globalLore ?? []) tagged.push({ entry: e, src: "캐릭터" });
     for (const e of chat?.localLore ?? []) tagged.push({ entry: e, src: "채팅" });
     let user = "", vars = null;
     try {
-      const db = await api.getDatabase(["modules", "enabledModules", "username", "personas", "selectedPersona", "globalChatVariables"]);
+      const db = await dbLite(api, ["modules", "enabledModules", "username", "personas", "selectedPersona", "globalChatVariables"], { modules: ["id", "name", "lorebook"] });
       vars = db?.globalChatVariables ?? null;   // 12-06 신고 #100: 토글 값(꺼진 토글 로어북은 들어간 것으로 치지 않음)
       // 리스는 프롬프트의 {{user}}를 활성 페르소나(채팅에 묶인 것이 먼저) 이름으로 렌더한다 — 전역 username만 쓰면 이름이 다를 때 그 줄을 못 찾는다
       user = primaryUserName(db, chat);
@@ -160,13 +162,15 @@ export function createLoreLog(api, { loreRuntime, above = null, quietMs = 1500, 
   }
 
   // 화면: 맞는 기록이 있으면 버튼을 붙인다
-  const boxes = createBoxPlacer(api);
-  async function onDisplay(text) {
+  const boxes = createBoxPlacer(api), lateBox = late ?? createLateBox({ doc: lateDoc, log, perf: sharedPerf() });
+  // 12-23 신고 #327·#328: 저장소가 늦으면 글을 먼저 보여 주고 상자는 나중에 채운다(data/latebox.js)
+  const onDisplay = (text) => lateBox.run(text, (ctx) => compose(text, ctx), (t, h) => boxes.place(t, h, { waitMs: 60 }));
+  async function compose(text, ctx) {
     // 게이지 박스는 로어북 버튼 '위'에 붙인다(above가 text를 받아 text+박스를 돌려줌)
     // 12-15 성능: 이 훅 시간(신고 평균 1.2초)이 어디서 나는지 나눠 잰다 — 게이지·일기(above) / 로어북 상자 넣기
     const perf = sharedPerf(), clock = () => globalThis.performance?.now?.() ?? Date.now();
     let base = text, t0 = clock();
-    try { if (above && typeof text === "string") base = (await above(text)) ?? text; } catch { base = text; }
+    try { if (above && typeof text === "string") base = (await above(text, ctx)) ?? text; } catch { base = text; }
     try { perf.add?.("display:lorelog·게이지·일기", clock() - t0); } catch { /* 재기만 */ }
     try {
       if (!recs) return base;
@@ -176,14 +180,15 @@ export function createLoreLog(api, { loreRuntime, above = null, quietMs = 1500, 
       const r = matchRecord(recs, text);
       if (!r) return base;
       t0 = clock();
-      try { return await boxes.place(base, loreButtonHtml(r)); } finally { try { perf.add?.("display:lorelog·상자", clock() - t0); } catch { /* 재기만 */ } }   // 12-09 신고 #119
+      const html = pushBox(ctx, loreButtonHtml(r)); if (ctx?.late) return base;
+      try { return await boxes.place(base, html); } finally { try { perf.add?.("display:lorelog·상자", clock() - t0); } catch { /* 재기만 */ } }   // 12-09 신고 #119
     } catch {
       return base;
     }
   }
 
   async function start() {
-    await ensure().catch(() => recs = []);
+    await Promise.all([ensure().catch(() => recs = []), conf().catch(() => {})]);   // 12-23: 설정도 미리 — 첫 답을 그릴 때 저장소를 기다리지 않게
     if (typeof api.addRisuReplacer === "function") {
       try {
         await api.addRisuReplacer("beforeRequest", beforeRequest);

@@ -6,6 +6,7 @@ import { extractMessageText, hashText } from "./chattext.js";
 import { srcOf } from "./memoryreconcile.js";
 import { addSource } from "./memorytrust.js";
 import { isClosed, openItems } from "./openitems.js";
+import { shownWhen } from "./storydate.js";
 export { isClosed, openItems };
 
 const cut = (v, n) => String(v ?? "").trim().slice(0, n);
@@ -98,7 +99,21 @@ export function applyOpen(folder, open, anchor, now = Date.now()) {
 }
 // 닫힘 판정: 버린 분석이 닫은 항목(closedOrphan)은 열린 것으로 본다. 고아 항목(orphan)은 어느 쪽에도 들지 않는다.
 // 분석 입력에 넣을 열린 항목(모델이 id로 닫는다)
-export const openForPrompt = (folder, n = 24) => openItems(folder).slice(-n).map((x) => ({ id: x.id, kind: x.kind, text: x.text }));
+// 예전엔 최근 n개만 보여 줘서, 열린 항목이 n개를 넘으면 오래된 것은 이야기에서 풀려도 영영 안 닫혔다(홈 숫자가 계속 쌓임).
+//   수는 그대로 두고 셋 중 하나 자리를 오래된 항목에 준다: 이번 응답(text)과 말이 겹치는 것 먼저, 남는 자리는 응답 번호(turn)로 돌아가며.
+const openWords = (t) => [...new Set(String(t ?? "").toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? [])];
+const turnMix = (t) => { let x = (Math.trunc(Number(t) || 0) + 1) >>> 0; x = Math.imul(x ^ (x >>> 15), 0x2c1b3c6d); x = Math.imul(x ^ (x >>> 12), 0x297a2d39); return (x ^ (x >>> 15)) >>> 0; };
+export function openForPrompt(folder, n = 24, { text = "", turn = null } = {}) {
+  const all = openItems(folder), out = (l) => l.map((x) => ({ id: x.id, kind: x.kind, text: x.text }));
+  if (all.length <= n || (!text && turn == null)) return out(all.slice(-n));
+  const room = Math.floor(n / 3), old = all.slice(0, all.length - (n - room)), hay = String(text).toLowerCase();
+  // 한국어는 조사가 붙어 낱말 앞 두 글자로 본다. 낱말 하나만 겹치는 것(인물 이름 등)은 세지 않는다
+  const score = (x) => { const w = openWords(x.text), hit = w.filter((v) => hay.includes([...v].slice(0, 2).join(""))).length; return hit >= 2 ? hit / w.length : 0; };
+  const pick = new Set(old.map((x) => ({ x, s: hay ? score(x) : 0 })).filter((v) => v.s > 0).sort((a, b) => b.s - a.s).slice(0, room).map((v) => v.x));
+  const rest = old.filter((x) => !pick.has(x));
+  for (let i = turnMix(turn) % Math.max(1, rest.length), k = 0; pick.size < room && k < rest.length; k++) pick.add(rest[(i + k) % rest.length]);
+  return out(all.filter((x, i) => pick.has(x) || i >= old.length));
+}
 
 // 기억 강화: 같은 행동이 다시 기록되면 언급 횟수(m)와 마지막 언급 위치(lm)를 올린다.
 // v1.7.1: 같은 출처 응답(재분석·리롤 전후 같은 자리)은 횟수에 더하지 않는다.
@@ -111,7 +126,7 @@ export function reinforce(record, anchor) {
 
 // ── 세계 시간선: 이야기 속 시각이 적힌 상황만, 메시지 순서대로 ──
 export function timelineOf(folder) {
-  return (folder.scenes ?? []).filter((s) => !s.orphan && s.when).map((s) => ({ id: s.id, at: s.at, when: s.when, place: s.place ?? "", sum: s.sum }))
+  return (folder.scenes ?? []).filter((s) => !s.orphan && s.when).map((s) => ({ id: s.id, at: s.at, when: shownWhen(s.when), place: s.place ?? "", sum: s.sum }))
     .sort((a, b) => (a.at ?? -1) - (b.at ?? -1));
 }
 export const currentStoryTime = (folder) => timelineOf(folder).at(-1)?.when ?? "";

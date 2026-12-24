@@ -1,6 +1,7 @@
 // 지금 채팅에 걸린 로어북으로 '새로 만들어도 되는 인물' 판단기를 만든다(장기기억 애드온 전용).
 // 읽는 곳: 캐릭터 로어북(globalLore)·채팅 로어북(localLore)·켜진 모듈(전역·봇·채팅)의 로어북 + 봇 이름·설명.
 // getCharacterFromIndex는 카드를 통째로 복사하므로 같은 채팅이면 60초 동안 다시 읽지 않는다.
+import { dbLite } from "./dbcache.js";
 import { loreCast, inCast } from "../engine/castfilter.js";
 import { readCharNow } from "./apiread.js";
 
@@ -16,7 +17,7 @@ export function createCastReader(api, { now = () => Date.now(), ttl = 60_000 } =
       let ch = null, chat = null, mods = [];
       try { ch = await readCharNow(api, ci); } catch { return null; }
       if (!ch) return null;
-      chat = ch.chats?.[ti] ?? null;
+      chat = ch.chats?.[ti] ?? null; if (chat?.slim) chat = null;
       if (!chat && ti >= 0) { try { chat = await api.getChatFromIndex?.(ci, ti); } catch { chat = null; } }
       mods = await modulesOf(api, ch, chat);
       memo = { key, at: now(), chaId: String(ch.chaId ?? ""), cast: castOfCard(ch, chat, mods) };
@@ -34,7 +35,7 @@ export function castOfCard(ch, chat, mods = []) {
 }
 export async function modulesOf(api, ch, chat) {
   try {
-    const db = await api.getDatabase(["modules", "enabledModules"]);
+    const db = await dbLite(api, ["modules", "enabledModules"], { modules: ["id", "name", "lorebook", "regex"] });
     const ids = new Set([...(db?.enabledModules ?? []), ...(ch?.modules ?? []), ...(chat?.modules ?? [])]);
     return (db?.modules ?? []).filter((m) => ids.has(m?.id));
   } catch { return []; }

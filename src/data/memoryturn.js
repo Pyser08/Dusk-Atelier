@@ -22,10 +22,11 @@ import { cycleOnlyInScene, scenePeople } from "../engine/cyclescene.js";
 import { readChar, readChat } from "./apiread.js";
 import { stepUserCycle, userFemale } from "../engine/usercycle.js";
 import { isUserNameLike } from "../engine/recorder.js";
-import { USER_NSFW_ID } from "../engine/usernsfw.js";
+import { USER_NSFW_ID, characterDocs } from "../engine/usernsfw.js";
 import { cycleByGender } from "../engine/cyclegender.js";
 import { logFailure, logEvent } from "./memlog.js";
-import { applyCycleEvents, syncCycles } from "./cyclesync.js";
+import { applyCycleEvents, syncCycles, advanceCycleDates } from "./cyclesync.js";
+import { latestStoryIso } from "../engine/storydate.js";
 import { extraOf } from "../engine/memextra.js";
 import { raceFor } from "../engine/races.js";
 import { potState } from "../engine/memoryswitch.js";
@@ -34,7 +35,7 @@ import { folderIdOf } from "./memorystore.js";
 import { SettingsStore } from "../engine/pot/settings.js";
 import { WikiController } from "./pot/wiki-controller.js";
 import { AutoWikiController } from "./pot/auto-wiki.js";
-import { messageText as potMessageText } from "./pot/chat-source.js";
+import { messageText as potMessageText, plainOf } from "./pot/chat-source.js";
 import { sourceIdentity, doneRecordFor } from "../engine/autoretry.js";
 import { MainWikiHook } from "./pot/main-wiki-hook.js";
 import { RuntimeTraceStore } from "./pot/runtime-trace.js";
@@ -72,6 +73,7 @@ import { cleanJsonReply } from "../engine/jsonreply.js";
 import { routerKey, castKey, swapRequestRef, directionKey, boundedSet } from "../engine/retrycache.js";
 import { parseDirectorRun, factSheet, directionMessages, parseDirection, renderDirection, directorEnvelope, pickCatalog, pickedSheet, stateOf } from "../engine/director.js";
 import { createCastReader } from "./castlore.js";
+import { missingTies } from "../engine/ties.js";
 import { dropCreates } from "../engine/castfilter.js";
 import { parseWriterRun, recordTurn, buildEnvelope, buildDusk, summarize, recorderText, attemptDuskRecord } from "../engine/recorder.js";
 import { customPromptPlain } from "../engine/pot/custom-prompts.js";
@@ -217,11 +219,11 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       try { const fo = (await userSpot(own))?.folder; run.userExplicit = fo?.userAliases ?? []; run.userNames = [...new Set([...run.userNames, ...run.userExplicit])]; } catch { run.userExplicit = []; }   // 신고 #12 직접 적은·합칠 때 배운 나의 이름
       run.cycleOn = cyc;
       // addon-rebuild: 월경·임신이 왜 안 잡히는지 전체 기록에(꺼짐 사유는 바뀔 때만 한 번)
-      if (!cyc) { let why = "월경·임신 기록이 꺼져 있어요"; try { const ps = settings.snapshot(); why = ps?.sexualDesireEnabled !== true ? "꺼짐 — ‘욕구 기록’이 꺼져 있어요(월경·임신 기록의 바탕) · 장기기억 › 설정 › 성인의 ‘월경·임신 기록’을 켜면 같이 켜져요" : ps?.features?.openness?.cycle !== true ? "꺼짐 — ‘월경·임신 기록’이 꺼져 있어 월경 주기를 따라가지 않고 임신도 굴리지 않아요 · 장기기억 › 설정 › 성인에서 켜요" : "꺼짐 — 이번 기록 요청에 월경 지침이 없어요"; } catch { /* 설정 없음 */ }
+      if (!cyc) { let why = "월경·임신 기록이 꺼져 있어요"; try { const ps = settings.snapshot(); why = ps?.sexualDesireEnabled !== true ? "꺼짐 — ‘욕구 기록’이 꺼져 있어요(월경·임신 기록의 바탕) · 장기 기억 › 설정 › 이야기 장치 › 성인의 ‘월경·임신 기록’을 켜면 같이 켜져요" : ps?.features?.openness?.cycle !== true ? "꺼짐 — ‘월경·임신 기록’이 꺼져 있어 월경 주기를 따라가지 않고 임신도 굴리지 않아요 · 장기 기억 › 설정 › 이야기 장치 › 성인에서 켜요" : "꺼짐 — 이번 기록 요청에 월경 지침이 없어요"; } catch { /* 설정 없음 */ }
         if (why !== cycleNote) { cycleNote = why; logEvent({ kind: "skip", area: "월경·임신", title: why }); } }
       else cycleNote = "";
       let prep = null;
-      if (!pure) { try { prep = await runner.prepareLatest(await api.getCurrentCharacterIndex(), await api.getCurrentChatIndex()); } catch { prep = null; } }
+      if (!pure) { try { prep = await runner.prepareLatest(await api.getCurrentCharacterIndex(), await api.getCurrentChatIndex(), run.rp); } catch { prep = null; } }
       const snap = settings.rawSnapshot(), sc = wiki.scope ? { characterId: wiki.scope.characterId, chatKey: wiki.scope.chatKey } : {};
       const front = customPromptPlain(snap, "writer", sc, "front"), back = customPromptPlain(snap, "writer", sc, "back");
       // 2.1.4: 빈 응답이 '출력 한도에 걸려 끊긴 것'일 때만(finish_reason length·MAX_TOKENS) 남은 호출의 출력 한도를 1.5배(최대 16384)로 넓힌다.
@@ -232,12 +234,14 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       let boost = false; const roomy0 = preset && Number(preset.maxTokens) > 0 ? { ...preset, maxTokens: Math.min(16384, Math.max(Number(preset.maxTokens), Math.round(Number(preset.maxTokens) * 1.5))) } : preset;
       const base = capTok(preset, WRITER_MAX_OUT), roomy = capTok(roomy0, WRITER_MAX_OUT_BOOST);
       const call = async (msgs) => {
-        const m2 = withOutputRule(msgs);
+        let m2 = withOutputRule(msgs);
         try {
           const one = String(m2?.[0]?.content ?? "").includes("PART 2 — continue in the SAME reply");   // 12-06 한 번에(개요+인물): 줄이 많아 출력 한도를 넓힌다(recorder ONESHOT_BRIDGE — 예전 코어에 없는 export라 글로 맞춤)
-          const out = await stageCall(a, k, boost || one ? roomy : base, recorderText(m2, { front, back }), { ...opts, stageLabel: "Writer Dusk" });
+          const adult = one && String(m2[0].content).includes("MORE PART-1 LINES (adult record)");   // 12-22 성인 줄까지 한 호출 → 한도와 줄 수 안내를 더 넓힌다
+          if (adult) m2 = m2.map((m, i) => (i ? m : { ...m, content: m.content.replace("at most about 40 lines in all", "at most about 60 lines in all") }));
+          const out = await stageCall(a, k, adult ? capTok(roomy0, 8192) : boost || one ? roomy : base, recorderText(m2, { front, back }), { ...opts, stageLabel: "Writer Dusk" });
           const n = estimateTokens(typeof out === "string" ? out : JSON.stringify(out ?? ""));
-          if (n > WRITER_LONG_OUT) logEvent({ kind: "info", area: "기록", title: `기록 AI 출력이 길어요(약 ${n.toLocaleString()}토큰) — 줄 말고 다른 글을 쓰고 있을 수 있어요`, detail: { 앞부분: String(out).slice(0, 400), 끝부분: String(out).slice(-200) } });
+          if (n > (adult ? 5000 : WRITER_LONG_OUT)) logEvent({ kind: "info", area: "기록", title: `기록 AI 출력이 길어요(약 ${n.toLocaleString()}토큰) — 줄 말고 다른 글을 쓰고 있을 수 있어요`, detail: { 앞부분: String(out).slice(0, 400), 끝부분: String(out).slice(-200) } });
           return out;
         } catch (e) { if (e?.code === "empty-model-response" && cutByLimit(e)) boost = true; throw e; }
       };
@@ -259,12 +263,14 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
         const spot = await userSpot(own).catch(() => null);
         const colored = spot ? Object.keys(spot.folder?.extra?.pcolor ?? {}) : null;
         const raced = spot ? Object.keys(spot.folder?.extra?.race ?? {}) : null;   // 12-06 종족이 이미 있는 인물 키(없는 인물만 1단계에 꼭 묻는다)
+        // 12-23 이번 글에 함께 나오는데 관계 종류가 비어 있는 쌍을 알려 준다(추가 호출 없음)
+        const noTieOf = (r, f) => { if (!f) return null; const names = r.docs.filter((d) => [d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").trim().length >= 2 && r.rp.includes(String(n).trim()))).map((d) => d.title).slice(0, 4); return missingTies(f.extra?.ties, ["{{user}}", ...names], keyOfH(f)); };
         // 신고 #81: 인물 위키에서 ‘⭐ 중요 인물’로 고른 인물(문서 id → 지금 이름)
         const important = Object.keys(spot?.folder?.important ?? {}).map((id) => spot.folder.wiki?.documents?.[id]?.title).filter(Boolean);
-        rec = await recordTurn(call, run, { ooc: s0.skipOoc !== false, dusk: prep?.input ?? null, light, beliefs, cache: recCache, auto: autoLight, cast, important, colored, raced, plus: plusOpts(s0.inject ?? {}), group: s0.groupPeople !== false, wide: s0.groupPeople !== false && s0.inject?.wikiPdf === true, single: s0.groupPeople !== false,   /* 12-11 보조 호출 3번 안: PDF와 상관없이 일반 기록은 한 호출 */ world: s0.inject?.world === true, status: s0.inject?.status !== false, outfit: s0.inject?.outfit !== false, weather: s0.inject?.scenePanel !== false, race: s0.inject?.race !== false, cycle: cyc, userWoman: cyc && await userWomanNow(), nsfw: !opts?.catchUp && (() => { try { return settings.snapshot()?.sexualDesireEnabled === true || settings.rawSnapshot?.()?.sexualDesireEnabled === true; } catch { return false; } })()   /* 11-24: 화면은 전체 설정(rawSnapshot)만 보여 주고 바꾼다 — 봇별 공통 설정(commonByBot, 화면 없음·리수폿에서 가져온 값)이 꺼져 있으면 켜 둬도 성인 기록이 하나도 안 됐다 */, onWarn: (n, e) => log(`기록기: ${n} 세부 실패(개요만)`, String(e?.message ?? e).slice(0, 120)) });
+        rec = await recordTurn(call, run, { ooc: s0.skipOoc !== false, dusk: prep?.input ?? null, light, beliefs, cache: recCache, auto: autoLight, cast, important, colored, raced, noTie: noTieOf(run, spot?.folder), plus: plusOpts(s0.inject ?? {}), group: s0.groupPeople !== false, wide: s0.groupPeople !== false && s0.inject?.wikiPdf === true, single: s0.groupPeople !== false,   /* 12-11 보조 호출 3번 안: PDF와 상관없이 일반 기록은 한 호출 */ world: s0.inject?.world === true, status: s0.inject?.status !== false, outfit: s0.inject?.outfit !== false, weather: s0.inject?.scenePanel !== false, race: s0.inject?.race !== false, cycle: cyc, userWoman: cyc && await userWomanNow(), nsfw: !opts?.catchUp && (() => { try { return settings.snapshot()?.sexualDesireEnabled === true || settings.rawSnapshot?.()?.sexualDesireEnabled === true; } catch { return false; } })()   /* 11-24: 화면은 전체 설정(rawSnapshot)만 보여 주고 바꾼다 — 봇별 공통 설정(commonByBot, 화면 없음·리수폿에서 가져온 값)이 꺼져 있으면 켜 둬도 성인 기록이 하나도 안 됐다 */, onWarn: (n, e) => log(`기록기: ${n} 세부 실패(개요만)`, String(e?.message ?? e).slice(0, 120)) });
         if (!rec.people.some((p) => p.failed)) boundedSet(recDone, fullKey, rec, 4);
         // 12-06 한 번에 기록(장기기억 PDF): 빠진 인물·예전 길로 돌아간 경우를 전체 기록에
-        if (rec.stage1?.adultFailed) logEvent({ kind: "info", area: "성인 기록", title: "성인 기록이 이번 응답엔 빠졌어요(일반 기록은 저장됨)", detail: { 이유: rec.stage1.adultFailed } });   // 12-11 성인 호출 따로
+        if (rec.stage1?.adultFailed) logEvent({ kind: "info", area: "성인 기록", title: "성인 기록이 이번 응답엔 빠졌어요(일반 기록은 저장됨)", detail: { 이유: rec.stage1.adultFailed, 할일: "자주 그러면 장기 기억 보조 모델을 성인 내용을 덜 막는 모델로 바꿔 주세요. 거절될 때마다 일반 기록을 한 번 더 불러요." } });
         if (rec.oneshot?.failed) logEvent({ kind: "info", area: "기록", title: "한 번에 기록이 형식 오류라 예전처럼 나눠서 기록했어요", detail: { 이유: rec.oneshot.why ?? "" } });
         else if (rec.oneshot?.missing?.length) logEvent({ kind: "info", area: "기록", title: `한 번에 기록: 답에 없던 인물 ${rec.oneshot.missing.join(", ")} — 이번엔 새로 확인된 것 없음으로 봤어요`, detail: { 물은인물: rec.oneshot.asked } });
       }
@@ -534,27 +540,29 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       // 기록 상태는 채팅 본문이 아니라 위키 기록부(automation.records, 응답 id+본문 해시)에 남는다. 이미 끝난 응답이면 다시 맡기지 않는다
       // (메모리 목록은 다시 켜거나 새로 고치면 비어서, 같은 응답을 또 큐에 넣으면 '기록 중'이 잠깐 떴다)
       let done = null;
-      try { done = doneRecordFor(wiki.snapshot(), await sourceIdentity(m, messageIndex, potMessageText(m))); } catch { done = null; }
+      try { const tx = potMessageText(m), px = plainOf(tx), sn = wiki.snapshot(); done = doneRecordFor(sn, await sourceIdentity(m, messageIndex, tx)) ?? (px !== tx ? doneRecordFor(sn, await sourceIdentity(m, messageIndex, px)) : null); } catch { done = null; }
       if (done) { openTurn(false); logEvent({ kind: "skip", area: "기록", title: `직전 응답 #${messageIndex}은 이미 기록돼 있어 다시 기록하지 않았어요` }); catchUp({ chat, char, characterIndex: ci, chatIndex: ti, except: messageIndex }); return; }
       openTurn();
       catchUp({ chat, char, characterIndex: ci, chatIndex: ti, except: messageIndex });   // 12-06 미해결 기록 먼저(오래된 것부터), 그다음 이번 응답
       auto.schedule({ chat, char, characterIndex: ci, chatIndex: ti, messageIndex });
       // 사용자 피드백 11-29: 새 기능 빈칸(종족·기후·옷차림·관계 종류)은 노란 버튼 없이 뒤에서 한 번 채운다(20분에 한 번까지)
+      fillLater(char, chat, ti);
+    }
+    function fillLater(char, chat, ti) {
       store.getIndex().then((idx) => autoFill(api, store, { chaId: String(char?.chaId ?? ""), chatId: chatKeyOf(chat, ti), chat, char, inj: idx?.settings?.inject ?? {}, slot: () => auxSlots().take("fill") }))
         .then((ch) => { if (ch?.length) logEvent({ area: "새 기능", title: `자동으로 채웠어요 · ${ch.slice(0, 8).join(", ")}` }); }).catch((e) => log("새 기능 자동 채우기 실패", e?.message ?? e));
     }
     const hooks = new RuntimeHookManager(api, auto, main, { scheduler });
     hooks.chatListener = (arg) => {  // 출력 훅: now일 때만 바로 기록
       // 출력마다 정리 노트 캐시를 비우면 끊긴 응답(검열·오류) 뒤 다시 요청할 때 정리 노트를 또 불렀다. 캐시 열쇠가 입력·개정 번호를 포함하므로 비우지 않는다.
-      store.getIndex().then(async (idx) => { if (potConfirm(idx.settings) === "now" && !(await botPotOff())) { openTurn(); catchUp({ ...arg, except: arg?.messageIndex }); auto.onOutput(arg); } }).catch(() => auto.onOutput(arg));
+      store.getIndex().then(async (idx) => { if (potConfirm(idx.settings) === "now" && !(await botPotOff())) { openTurn(); catchUp({ ...arg, except: arg?.messageIndex }); auto.onOutput(arg); if (arg?.chat && arg?.char) fillLater(arg.char, arg.chat, arg.chatIndex); /* 2.5.7 ‘응답을 받은 직후’ 기록이면 빈칸 채우기가 한 번도 안 돌았다 */ } }).catch(() => auto.onOutput(arg));
     };
     // 12-06 미해결 기록: 실패한 응답은 미해결로 두고, 다음 턴(다음 응답 확정)에 새 응답과 함께 오래된 것부터 차례로 다시 기록한다.
     // 예전 0.3.75 자동 복구(1·5·20분 타이머)와 형식 오류 즉시 재시도(2번)는 없앴다 — 실패 하나에 Writer가 최대 12번 돌던 과호출(신고 #83·#89).
     // 대기열은 채팅마다 하나라 schedule 순서대로 끝난다. 응답마다 다음 턴 재시도는 TURN_RETRY_MAX번까지(autoretry.js).
     const failedRecords = () => Object.values(wiki.snapshot()?.automation?.records ?? {}).filter((r) => r && !r.hidden && r.status === "failed");
-    // 12-11 보조 호출 3번 안: 응답이 끝나면 턴을 열어 예약 자리(일반·성인)를 잡는다(auxslots.js)
-    const adultOn = () => { try { return settings.snapshot()?.sexualDesireEnabled === true || settings.rawSnapshot?.()?.sexualDesireEnabled === true; } catch { return false; } };
-    function openTurn(general = true) { auxSlots().begin({ general, adult: general && adultOn() }); }
+    // 응답이 끝나면 턴을 열어 기록 자리를 잡는다(auxslots.js). 성인 기록은 일반과 한 호출이라 자리가 따로 없다
+    function openTurn(general = true) { auxSlots().begin({ general }); }
     function catchUp({ chat, char, characterIndex, chatIndex, except = -1 }, { manual = false } = {}) {
       let list = [];
       try { list = catchUpRecords(wiki.snapshot(), { characterIndex, chatIndex, messages: chat?.message ?? [], except, manual }); } catch { return 0; }
@@ -608,6 +616,11 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
             if (res && JSON.stringify(res.last) !== JSON.stringify(e.cycleSync)) await store.updateFolder(chaId, ck, (f) => { const x = extraOf(f); x.cycleSync = res.last; f.extra = x; });
             if (res?.changed.length) { log(`월경 주기 동기화: ${res.changed.join(", ")}`); logEvent({ area: "월경·임신", title: `함께 사는 사람끼리 주기가 조금 가까워졌어요 · ${res.changed.join(", ")}` }); } }
         } catch (e) { log("월경 주기 동기화 실패", e?.message ?? e); } }
+        // 신고 #297: 인물 위키 기록이 실패해도 주기 날짜는 이야기 날짜를 따라간다(날짜만)
+        if (ok && target?.folder) { try {
+          const ps = r.settings.snapshot(), date = ps?.sexualDesireEnabled === true && ps?.features?.openness?.cycle === true ? latestStoryIso(target.folder) : "";
+          if (date) { let changed = []; const st = r.wiki.requireStore(); st.replace((v) => { const o = advanceCycleDates(v, date); changed = o.changed; return o.scope; }); await st.flush(); if (changed.length) logEvent({ area: "월경·임신", title: `이야기 날짜(${date})로 주기 날짜를 옮겼어요 · ${changed.join(", ")}` }); }
+        } catch (e) { log("월경 날짜 맞춤 실패", e?.message ?? e); } }
         // 2.2.30 호감도 = 감정(인간적·이성적 호감·신뢰, 적대·두려움) + 친밀도 + 첫인상(엔진 계산, 호출 없음)
         if (ok) { try { await syncAffinityNow(r, target); } catch (e) { log("호감도 계산 실패", e?.message ?? e); } }
         return ok;

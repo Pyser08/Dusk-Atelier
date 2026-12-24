@@ -3,6 +3,7 @@ export { cn } from "./cn.js";
 export * as motionPresets from "./motion.js";
 export { mountKit } from "./mount.jsx";
 export { Button } from "./components/Button.jsx";
+export { BackLink } from "./components/BackLink.jsx";
 export { Spinner, Progress, Skeleton } from "./components/Busy.jsx";
 export { Switch } from "./components/Switch.jsx";
 export { Select } from "./components/Select.jsx";

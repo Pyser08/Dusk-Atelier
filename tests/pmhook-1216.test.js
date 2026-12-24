@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { startPmHook, PM_HOOK_ID, HOOK_REQ, HOOK_RES } from "../src/data/providerhook.js";
-import { usageFromPm, pickUsage, PM_NAME, IPC_PLUGINS } from "../src/engine/providerusage.js";
+import { usageFromPm, pickUsage, pmHeard, PM_NAME, IPC_PLUGINS } from "../src/engine/providerusage.js";
 
 function fakeRisu({ answer = true, drop = 0 } = {}) {
   const ch = new Map(), sent = [];
@@ -48,4 +48,36 @@ test("재시도 끝에 성공한 요청도 캐시 값을 읽는다", async () =>
   f.event(ev({ requestId: rid, metadata: { attemptIndex: 5, startedAt: t + 30000, durationMs: 900, model: { modelId: "gemini-4-carbon" }, usage: { inputTokens: 100000, cachedInputTokens: 90000, outputTokens: 800 } } }));
   const u = pickUsage(since);
   assert.ok(u, "재시도 성공 값이 읽혀야 함"); assert.equal(u.cached, 90000);
+});
+
+// 2.5.6 유미 1.22.3 실물로 확인한 네 가지
+test("유미가 늦게 떠도 뒤에서 계속 등록하고, 등록이 풀려도 다음 요청에서 다시 등록한다", async () => {
+  const f = fakeRisu({ drop: 4 }); let t = 1e6; const st = await startPmHook(f.api, { gapMs: 10, tries: 2, slowMs: 10, now: () => t });
+  assert.equal(st.ok, false); assert.equal(st.why, "no-answer");
+  for (let i = 0; i < 60 && !st.ok; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(st.ok, true, "뒤에서 다시 시도해 연결됨"); assert.equal(globalThis.__duskPmHook, st);
+  const regs = () => f.sent.filter((x) => x.env.method === "hooks/register").length, n = regs();
+  await st.again(); assert.equal(regs(), n, "방금 했으면 또 보내지 않음"); t += 30000; await st.again(); assert.equal(regs(), n + 1);
+});
+test("Dusk를 허락하지 않는 예전 유미면 까닭을 old로 남기고 되풀이하지 않는다", async () => {
+  const f = fakeRisu({ answer: false }); f.api.getDatabase = async () => ({ plugins: [{ name: PM_NAME, enabled: true, allowedIPC: ["*", "risu64"] }] });
+  const st = await startPmHook(f.api, { gapMs: 5, tries: 2, slowMs: 5, againMs: 0 }); assert.equal(st.why, "old");
+  const n = f.sent.length; await st.again(); await new Promise((r) => setTimeout(r, 40)); assert.equal(f.sent.length, n);
+});
+const aux = (at, dur, id = "a" + Math.random()) => usageFromPm(ev({ requestId: id, kind: "auxiliary", mode: "v3", metadata: { ...ev().metadata, startedAt: at, durationMs: dur } }));
+test("표식이 지워져 보조로 온 본 답변은 답이 끝난 때에 맞고 하나뿐일 때만 쓴다", () => {
+  const T = Date.now() - 60000, done = T + 30000, pick = (l) => { globalThis.__duskProviderUsage = l; return pickUsage(T, Infinity, { near: 120e3, doneAt: done }); };
+  assert.equal(pick([aux(T + 100, 29500)])?.cached, 90000);
+  assert.equal(pick([aux(T + 100, 2000)]), null, "답보다 훨씬 먼저 끝난 진짜 보조 요청"); assert.equal(pick([aux(done + 500, 1000)]), null, "답이 끝난 뒤 시작한 보조 요청");
+  assert.equal(pick([aux(T + 100, 29500), aux(T + 200, 29000)]), null, "둘이면 모름");
+  globalThis.__duskProviderUsage = [aux(T + 100, 29500)]; assert.equal(pickUsage(T), null, "끝난 때를 모르면 안 씀");
+});
+test("도구를 쓴 답은 첫 요청의 입력·캐시, 비용은 제공사가 알려 준 값만", () => {
+  const md = { ...ev().metadata, usage: { input: 3000, uncachedInput: 1200, cacheRead: 1800, output: 70 }, turns: [{ usage: { input: 1000, uncachedInput: 100, cacheRead: 900, output: 20 } }, { usage: { input: 2000, uncachedInput: 1100, cacheRead: 900, output: 50 } }], cost: { usd: 0.5, tier: "reported" } };
+  const u = usageFromPm(ev({ metadata: md })); assert.deepEqual([u.input, u.cached, u.out, u.cost], [1000, 900, 70, 0.5]);
+  assert.equal(usageFromPm(ev({ metadata: { ...md, cost: { usd: 0.5, tier: "estimated" } } })).cost, undefined);
+});
+test("알림은 왔는데 숫자가 없으면 empty, 아무것도 없으면 none", () => {
+  const T = Date.now() - 1000; globalThis.__duskProviderUsage = []; assert.equal(pmHeard(T), "none");
+  globalThis.__duskProviderUsage = [usageFromPm(ev({ metadata: { ...ev().metadata, usage: undefined } }))]; assert.equal(pmHeard(T), "empty");
 });

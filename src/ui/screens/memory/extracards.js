@@ -55,7 +55,7 @@ export function statusCard(env, card, doc) {
       return [h("b", { style: { color: COL[lv] } }, x.effect), h("span", null, STATUS_LV[lv]), h("small", { class: "rb-muted" }, `${age + 1}일째 · ${left == null ? "나을 때까지" : left ? `${left}일 더` : "곧 나음"}`),
         h("i", { class: "fade", style: { width: left == null ? "100%" : `${Math.round((left / (x.days || 1)) * 100)}%`, background: COL[lv] } })]; } });
   return card("🤒 상태이상", [
-    off ? note("장기 기억 → 설정 → 기억 옵션의 ‘상태이상’이 꺼져 있어서 새로 기록하지 않고 장면에도 넣지 않아요.") : note("취함·부상·감기·최음제·수면 부족처럼 인물에게 생긴 상태예요. 기록기가 응답에서 찾아 넣고, 정한 날이 지나거나 나으면 사라져요. 남아 있는 동안 행동에 반영돼요."),
+    off ? note("장기 기억 › 설정 › 이야기 장치 › 몸·차림의 ‘상태이상’이 꺼져 있어서 새로 기록하지 않고 장면에도 넣지 않아요.") : note("취함·부상·감기·최음제·수면 부족처럼 인물에게 생긴 상태예요. 기록기가 응답에서 찾아 넣고, 정한 날이 지나거나 나으면 사라져요. 남아 있는 동안 행동에 반영돼요."),
     rows.length ? h("ul", { class: "rb-marks" }, rows) : note("지금은 아무 상태이상도 없어요."),
     foot,
   ], null, "rb-life");
@@ -240,7 +240,7 @@ export function diaryCard(env, card, doc) {
     rows: all.reverse(), get: (g) => extraOf(g).diary, set: (g, arr) => { const e = extraOf(g); e.diary = arr; g.extra = e; },
     fields: [{ k: "text", label: "일기", type: "area", len: 1200 }],
     row: (d) => h("div", { class: "txt" }, h("small", { class: "rb-muted" }, d.at != null ? `#${d.at + 1} 응답` : ""), h("p", { style: "margin:2px 0;white-space:pre-wrap" }, d.text)) });
-  return card("📔 일기", [rows.length ? h("ul", { class: "rb-mem-reclist" }, rows) : note("아직 쓴 일기가 없어요. 인물 머리의 ‘📔 일기’로 써요."), foot], null, "rb-life");
+  return card("📔 일기", [rows.length ? h("ul", { class: "rb-mem-reclist" }, rows) : note("아직 쓴 일기가 없어요. 인물 머리의 ‘더 보기 › 일기’로 써요."), foot], null, "rb-life");
 }
 
 // 다른 봇으로 옮기기: 문서·기본 성격·성인 프로필·몸과 마음·기억 기록·목표를 복사(원본은 그대로, 관계는 옮기지 않음)
@@ -271,7 +271,7 @@ export async function openMovePerson(env, doc) {
 export const EXTRA_CSS = `${EDITROWS_CSS}${GUIDES_CSS}${PREGEDIT_CSS}.rb-btn.rb-mem-fill{background:linear-gradient(135deg,#f7d154,#eaa82a)!important;color:#2a1c00!important;border-color:transparent!important;box-shadow:0 6px 18px rgba(234,168,42,.35)!important;animation:rbFillPulse 2.4s ease-in-out infinite}.rb-btn.rb-mem-fill svg{color:#2a1c00}@keyframes rbFillPulse{0%,100%{box-shadow:0 6px 18px rgba(234,168,42,.3)}50%{box-shadow:0 6px 26px rgba(234,168,42,.6)}}
 .rb-race-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.rb-race-head>b{font-size:16px}.rb-race-head>small{opacity:.7}
 .rb-race-tag{font-size:11px;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,#3aa597 14%,transparent);border:1px solid color-mix(in srgb,#3aa597 35%,transparent)}.rb-race-tag.mute{opacity:.65;background:transparent}
-.rb-race-tx{margin:8px 0 0;font-size:13px;line-height:1.6;white-space:normal}.rb-race-tx small{display:inline-block;margin-right:6px;font-size:10.5px;font-weight:700;letter-spacing:.06em;color:#3aa597}.rb-race-tx.nsfw small{color:#e8578e}
+.rb-race-tx{margin:8px 0 0;font-size:13px;line-height:1.6;white-space:normal}.rb-race-tx small{display:inline-block;margin-right:6px;font-size:11px;font-weight:700;letter-spacing:.06em;color:#3aa597}.rb-race-tx.nsfw small{color:#e8578e}
 .rb-race-heat{margin:6px 0 0;font-size:12.5px;opacity:.8}.rb-race-heat.on{color:#e8578e;opacity:1;font-weight:700}
 .rb-race-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.rb-race-pick select{flex:1;min-width:160px}
 .rb-of-top{display:flex;gap:10px;align-items:flex-start}.rb-of-top>p{flex:1}

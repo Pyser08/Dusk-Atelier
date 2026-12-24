@@ -1,3 +1,4 @@
+import { dbLite } from "../../data/dbcache.js";
 import { characterImpact, impactText, moduleImpact } from '../../engine/impact.js';
 import { loadPersonaMap } from '../../data/persona.js';
 import { loadCharacters } from '../../data/modules.js';
@@ -8,7 +9,7 @@ import { safeFileName } from '../../engine/export.js';
 import { download, pickFiles } from '../dom.js';
 import { confirmDialog, modal, btn } from '../kit.js';
 import { h } from '../dom.js';
-import { applyPatch, buildPatch, parsePatch, planPatch } from '../../engine/patch.js';
+import { applyBaked, bakePatch, buildPatch, parsePatch, planPatch } from '../../engine/patch.js';
 import { baseViewOf } from './devtools.js';
 
 var keyOf2 = (kind, obj) => kind === "module" ? `m:${obj.id}` : `c:${obj.chaId}`;
@@ -47,7 +48,7 @@ async function impactOf(ctx, kind, target) {
       const chars = (await loadCharacters(ctx.api, db?.characters)).list;
       return impactText(moduleImpact(target.id, { characters: chars, enabledModules: db?.enabledModules ?? [], personaMap: pm.map, personas: db?.personas ?? [], enabled: (db?.modules ?? []).some((m) => m?.id === target.id) }));
     }
-    const db = await ctx.api.getDatabase(["characters", "modules"]);
+    const db = await dbLite(ctx.api, ["characters", "modules"], { characters: ["chaId", "name", "type", "trashTime", "characters"], modules: ["id", "name"] });
     return impactText(characterImpact(target, { characters: db?.characters ?? [], modules: db?.modules ?? [] }));
   } catch {
     return "";
@@ -89,10 +90,11 @@ ${patch.note}` : "",
     const cur = await getTarget();
     if (kind === "character" && isGenerating(cur)) throw new Busy();
     await createStore(ctx.api).addBackup({ kind, target: kind === "module" ? cur.id : cur.chaId, name: cur.name, snapshot: backupSnapshot(kind, cur), note: "패치 적용 전", summary: `${f.name}` });
-    const again = await getTarget();   // 신고 #211 3-7: 백업하는 사이 바뀌었으면 덮지 않는다
-    if (JSON.stringify(again?.chats?.length ?? 0) !== JSON.stringify(cur?.chats?.length ?? 0) || (kind === "character" && isGenerating(again))) throw new Error("백업하는 사이 대상이 바뀌었어요. 다시 해 주세요.");
-    const r = await applyPatch(patch, cur, { saveAsset: (d) => ctx.api.saveAsset(d) });
-    await save(r.result, cur);
+    const baked = await bakePatch(patch, { saveAsset: (d) => ctx.api.saveAsset(d) });
+    // 신고 #323-5: 백업·에셋 올리기 사이에 온 대화나 고친 로어북이 사라졌다(백업 전에 읽은 것에 적용해 통째로 저장) → 다 올린 뒤 새로 읽어 거기에 적용한다
+    const again = await getTarget();
+    if (kind === "character" && isGenerating(again)) throw new Busy();
+    await save(applyBaked(baked.patch, again).result, again);
     ctx.toast("패치를 적용했어요");
   } catch (e) {
     ctx.toast(`적용하지 못했어요: ${e?.message ?? e}`, { error: true });
@@ -112,7 +114,7 @@ export async function applyDroppedPatch(ctx, file) {
   let cands;
   try {
     if (isMod) cands = ((await ctx.svc.load()).entries ?? []).map((x) => ({ id: x.module.id, name: x.module.name ?? "", ns: x.module.namespace ?? "" })).filter((x) => x.name === patch.name);
-    else cands = ((await ctx.api.getDatabase(["characters"]))?.characters ?? []).map((c, i) => ({ i, chaId: c.chaId, name: c.name ?? "" })).filter((x) => x.name === patch.name);
+    else cands = ((await dbLite(ctx.api, ["characters"], { characters: ["chaId", "name"] }))?.characters ?? []).map((c, i) => ({ i, chaId: c.chaId, name: c.name ?? "" })).filter((x) => x.name === patch.name);
   } catch (e) { return ctx.toast(`대상을 찾지 못했어요: ${e?.message ?? e}`, { error: true }); }
   if (isMod && patch.namespace && cands.some((x) => x.ns === patch.namespace)) cands = cands.filter((x) => x.ns === patch.namespace);
   if (!cands.length) return ctx.toast(`'${patch.name}' 이름의 ${isMod ? "모듈" : "캐릭터"}를 찾지 못했어요. 목록에서 대상의 ⋯ 메뉴 → 패치 적용으로 골라 주세요.`, { error: true });
@@ -130,8 +132,8 @@ export async function applyDroppedPatch(ctx, file) {
   } else {
     const full = async () => { const c = await ctx.api.getCharacterFromIndex(t.i); if (!c || c.chaId !== t.chaId) throw new Error("캐릭터를 다시 찾지 못했어요. 목록을 새로 고쳐 주세요."); return c; };
     await applyPatchFile(ctx, "character", full, async (res) => {
-      if (isGenerating(await full())) throw new Busy();
-      await ctx.api.setCharacterToIndex(t.i, res); ctx.state.charsDirty = true; ctx.refresh();
+      const last = await full(); if (isGenerating(last)) throw new Busy();
+      await ctx.api.setCharacterToIndex(t.i, { ...res, chats: last.chats }); ctx.state.charsDirty = true; ctx.refresh();
     }, file);
   }
 }

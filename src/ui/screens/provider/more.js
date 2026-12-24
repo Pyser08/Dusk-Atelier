@@ -1,4 +1,5 @@
 // 프로바이더 화면의 나머지 탭: 용도 · 규칙 · 사용량 · 비교.
+import { dbLite } from "../../../data/dbcache.js";
 import { h } from "../../dom.js";
 import { btn, confirmDialog, emptyState, note, segmented, toggleRow, advFold } from "../../kit.js";
 import { PURPOSES, PURPOSE_LABEL } from "../../../engine/provider/catalog.js";
@@ -60,7 +61,7 @@ async function use({ ctx, cfg, mutate, draw, toast }) {
     h("div", { class: "rb-actions" }, btn("규칙 추가", { icon: "plus", onClick: async () => { if (!cfg.profiles.length) return toast("먼저 프로필을 만들어 주세요"); await setRr((x) => { x.rules.push(normalizeRouteRule({ name: "새 규칙", profileId: cfg.profiles[0].id })); }); draw(); } }))));
   // 봇별 프로필
   const cur = await currentChat(ctx.api);
-  let names = {}; try { for (const c of (await ctx.api.getDatabase(["characters"]))?.characters ?? []) names[c.chaId] = c.name; } catch { /* 이름은 없어도 된다 */ }
+  let names = {}; try { for (const c of (await dbLite(ctx.api, ["characters"], { characters: ["chaId", "name"] }))?.characters ?? []) names[c.chaId] = c.name; } catch { /* 이름은 없어도 된다 */ }
   const per = Object.entries(cfg.perChar ?? {});
   out.push(h("section", { class: "rb-pvcard" }, h("div", { class: "top" }, h("div", { class: "t" }, h("b", null, "봇마다 다른 프로필"), h("small", { class: "rb-muted" }, "이 봇과 대화할 때는 지정한 프로필을 우선 써요(번역 같은 보조 요청은 용도 설정)."))),
     h("div", { class: "rb-pkeys" }, per.map(([id, v]) => h("div", { class: "rb-pkey" }, h("span", { class: "n" }, `${names[id] ?? id} → ${pname(cfg, v.profileId)}`), btn("", { icon: "trash", size: "sm", title: "해제", onClick: async () => { await mutate((x) => { delete x.perChar[id]; }); draw(); } })))),

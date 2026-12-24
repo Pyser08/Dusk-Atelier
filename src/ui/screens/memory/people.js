@@ -67,8 +67,8 @@ export async function regressFrom(env, who = null) {
 }
 
 // 12-15 신고 #201: 나와 같은 사람인데 따로 생긴 인물을 골라 나(페르소나)에게 합친다
-async function pickForPersona(env, people) {
-  const shown = new Set(people.map(([, p]) => p)), items = mergeEntries(env.folder, { visible: (p) => shown.has(p) && !/^\{\{user\}\}$/i.test(String(p?.name ?? "").trim()) });
+async function pickForPersona(env, people, skip = () => false) {
+  const shown = new Set(people.map(([, p]) => p)), items = mergeEntries(env.folder, { visible: (p) => shown.has(p) && !/^\{\{user\}\}$/i.test(String(p?.name ?? "").trim()) }).filter((i) => !skip(i));
   if (!items.length) return env.ctx.toast("합칠 인물이 없어요.");
   const id = await modal(env.ctx.win, (done) => { let v = items[0].id;
     return h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true" }, h("h3", null, "나(페르소나)와 합치기"),
@@ -76,6 +76,20 @@ async function pickForPersona(env, people) {
       h("select", { class: "rb-input", "aria-label": "합칠 인물", onChange: (e) => { v = e.target.value; } }, items.map((i) => h("option", { value: i.id }, i.name + (i.pk ? "" : " (위키 문서만)")))),
       h("div", { class: "rb-dialog-actions" }, btn("취소", { onClick: () => done(null) }), btn("다음", { kind: "primary", onClick: () => done(v) }))); });
   const e = id && items.find((i) => i.id === id); if (e) await mergeWithPersona(env, e);
+}
+
+// 12-22 사용자 요청: 인물 위키 머리에서 바로 합치기. 지금 보는 인물은 정해 두고 상대만 고른다(관계도와 같은 창). 나(페르소나)를 보고 있으면 나와 합칠 인물 고르기
+export async function mergePerson(env, { pk = null, docId = null, name = "" }) {
+  const people = Object.entries(env.folder.people ?? {}).filter(([k, p]) => k === pk || visibleRecords(p).length || p.digest);
+  // 나: {{user}}이거나, 지금 페르소나 이름·별칭({{user}})으로 기록된 인물. 나는 일반 합치기의 상대로도 내놓지 않는다(나와 합치기는 따로)
+  const meItem = (i) => [i.name, ...((i.pk && env.folder.people?.[i.pk]?.aliases) || []), ...(env.folder.wiki?.documents?.[i.docId]?.aliases ?? [])].some(isMe) || String(i.name).trim() === String(shownName("{{user}}")).trim();
+  if (meItem({ pk, docId, name: (pk && env.folder.people?.[pk]?.name) || name })) return pickForPersona(env, people, meItem);
+  const shown = new Set(people.map(([, p]) => p)), items = mergeEntries(env.folder, { visible: (p) => shown.has(p) }).filter((i) => !meItem(i));
+  const a = items.find((i) => (pk && i.pk === pk) || (docId && i.docId === docId));
+  if (!a || items.length < 2) return env.ctx.toast("합칠 다른 인물이 없어요.");
+  mem(env.ctx).personKey = "";
+  const kept = await openMerge(env, people, { items, a: a.id, b: null });
+  if (kept) { mem(env.ctx).wkSel = kept.docId ?? `p:${kept.pk}`; env.redraw(); }   // 남은 인물을 이어서 보여 준다
 }
 
 // 인물 목록 ‘더보기’ 메뉴: 합치기·폴더·추적·정리 등. 위키 화면에서도 같이 쓴다.
@@ -108,7 +122,7 @@ export async function renderPeople(env, host) {
   if (m.personKey && folder.people?.[m.personKey]) return personDetail(env, host, m.personKey);
   m.personKey = "";
   if (!people.length) return replace(host, h("div", { class: "rb-empty" }, icon("character", 24), h("div", null, "아직 기록된 인물이 없어요."),
-    caps.analyze ? h("div", { class: "rb-mem-sact" }, btn("지난 대화 전체 분석하기", { kind: "primary", onClick: () => { m.settingsOpen = true; env.redraw(); } }), btn("마지막 응답만 분석", { onClick: () => analyzeNow(env) }), btn("RP 붙여넣어 분석", { onClick: () => openWriter(env).catch(fail(env.ctx)) })) : h("div", { class: "rb-muted" }, "리스바드가 위키를 쌓으면 여기서 볼 수 있어요. 채팅을 열고 새로고침해 주세요.")));
+    caps.analyze ? h("div", { class: "rb-mem-sact" }, btn("지난 대화 전체 분석하기", { kind: "primary", onClick: () => { m.jump = "tools"; env.redraw(); } }), btn("마지막 응답만 분석", { onClick: () => analyzeNow(env) }), btn("RP 붙여넣어 분석", { onClick: () => openWriter(env).catch(fail(env.ctx)) })) : h("div", { class: "rb-muted" }, "리스바드가 위키를 쌓으면 여기서 볼 수 있어요. 채팅을 열고 새로고침해 주세요.")));
   const q = m.personSearch.trim().toLowerCase();
   let rows = people.filter(([, p]) => !q || [p.name, ...(p.aliases ?? [])].some((n) => String(n).toLowerCase().includes(q)));
   rows = rows.sort(([, a], [, b]) => (isMe(b.name) - isMe(a.name)) || (m.sort === "count" ? visibleRecords(b).length - visibleRecords(a).length : m.sort === "grade" ? GRADES.indexOf(topGrade(b) || "D") - GRADES.indexOf(topGrade(a) || "D") : lastAt(b) - lastAt(a)));   // {{user}}(나)는 늘 맨 앞
@@ -128,7 +142,7 @@ export async function renderPeople(env, host) {
   replace(host, h("div", { class: "rb-mem-tools" },
     h("label", { class: "rb-search" }, icon("search", 16), h("input", { type: "search", placeholder: "인물 검색", value: m.personSearch, "aria-label": "인물 검색", onInput: (e) => { m.personSearch = e.target.value; env.redraw(); } })),
     h("select", { class: "rb-input", style: "width:auto;height:36px", "aria-label": "정렬", onChange: (e) => { m.sort = e.target.value; env.redraw(); } }, [["time", "최근 등장"], ["count", "기록 많은 순"], ["grade", "최고 등급"]].map(([v, l]) => h("option", { value: v, selected: m.sort === v }, l))),
-    caps.analyze ? btn("지난 대화 분석", { size: "sm", icon: "refresh", onClick: () => { m.settingsOpen = true; env.redraw(); } }) : btn("새로고침", { size: "sm", icon: "refresh", onClick: () => env.redraw() }), menu), grid);
+    caps.analyze ? btn("지난 대화 분석", { size: "sm", icon: "refresh", onClick: () => { m.jump = "tools"; env.redraw(); } }) : btn("새로고침", { size: "sm", icon: "refresh", onClick: () => env.redraw() }), menu), grid);
 }
 
 async function analyzeNow(env) {
@@ -186,7 +200,7 @@ async function deleteWithCascade(env, key, r) {
   await editFolder(env, (f) => { deleteRecord(f, key, r.id, { alsoRelated: !!also }); });
 }
 async function cleanOrphans(env) {
-  const ok = await confirmDialog(env.ctx.win, { title: "고아 기록 정리", body: "다시 생성되거나 삭제된 응답에 연결된 기록·장면·관계 변화·열린 항목을 지워요. 그 응답이 닫았던 열린 항목은 다시 열려요.", ok: "정리", danger: true }); if (!ok) return;
+  const ok = await confirmDialog(env.ctx.win, { title: "고아 기록 정리", body: "다시 생성되거나 삭제된 응답에 연결된 기록·장면·관계 변화·안 풀린 이야기를 지워요. 그 응답이 닫았던 안 풀린 이야기는 다시 열려요.", ok: "정리", danger: true }); if (!ok) return;
   await editFolder(env, (f) => { const ms = env.chatItem.chat?.message ?? []; rescueAnchors(f, ms); cleanOrphansIn(f, ms); });
 }
 export function personDetail(env, host, key, embedded = false) {
@@ -257,7 +271,7 @@ const storyItem = (env, x) => {
     { label: "수정", onClick: async () => { const v = await ask("관계 변화 수정", "내용 (80자)", x.raw ?? ""); if (v?.trim()) editFolder(env, (f) => { const it = f.rels?.[x.relKey]?.items?.[x.relIdx]; if (it) it.d = v.trim().slice(0, 80); }); } },
     { label: "삭제", danger: true, onClick: async () => { if (await confirmDialog(ctx.win, { title: "이 관계 변화를 지울까요?", body: "지운 항목은 되돌릴 수 없어요.", ok: "삭제", danger: true })) editFolder(env, (f) => { f.rels?.[x.relKey]?.items?.splice(x.relIdx, 1); }); } });
   if (local && x.kind === "open") items.push(
-    { label: "수정", onClick: async () => { const v = await ask("약속·열린 항목 수정", "내용 (80자)", x.text); if (v?.trim()) editFolder(env, (f) => { const o = f.open?.find((y) => y.id === x.id); if (o) o.text = v.trim().slice(0, 80); }); } },
+    { label: "수정", onClick: async () => { const v = await ask("약속·안 풀린 이야기 수정", "내용 (80자)", x.text); if (v?.trim()) editFolder(env, (f) => { const o = f.open?.find((y) => y.id === x.id); if (o) o.text = v.trim().slice(0, 80); }); } },
     { label: "해결로 표시", onClick: () => editFolder(env, (f) => { const o = f.open?.find((y) => y.id === x.id); if (o) { o.closed = true; delete o.closedBy; delete o.closedOrphan; o.closedAt = f.cursor?.at ?? null; } }) },
     { label: "삭제", danger: true, onClick: async () => { if (await confirmDialog(ctx.win, { title: "이 항목을 지울까요?", body: "해결된 일이라면 지우지 말고 ‘해결로 표시’를 써 보세요.", ok: "삭제", danger: true })) editFolder(env, (f) => { f.open = (f.open ?? []).filter((y) => y.id !== x.id); }); } });
   if (local && x.kind === "state" && x.histId) items.push(

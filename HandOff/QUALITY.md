@@ -22,6 +22,9 @@
 리롤 · 편집 · 메시지 삭제 · 채팅 복사·분기 · 가져오기 · 채팅 전환 · 페르소나 전환·채팅에 묶기 · 스트리밍 중 정지 · 새로고침 · 순정 RisuAI / PocketRisu / RisuBard
 
 ### 이번에 실제로 겪은 호스트 제약 (재발 방지)
+- **리스 화면(getRootDocument)에 그릴 때(12-24, 떠 있는 달이 실기기에서만 안 나옴)**: `setInnerHTML`은 `x-*` 표시를 지우고 class 앞에 `x-risu-`를 붙이며 맨 앞 `<style>`을 지운다(빈 요소 뒤에 두면 남음). → 안쪽 요소는 `:scope > :nth-child(n)`으로 찾거나 `createElement`로 만들어 쥔다. `data-*`·`style`·`title`·`role`·svg는 남는다.
+  - 없는 기능: `removeAttribute`·`getValue`·`getChecked`·`closest`·`insertBefore`. 못 듣는 이벤트: `change`·`input`·`touch*`(오류로 거절). 듣는 함수가 화면 요소를 돌려주면 전달 오류.
+  - 시험용 가짜 화면이 리스에 없는 기능을 해 주면 시험만 통과한다. 새로 그리는 것은 `tests/e2e/hostdoc.js`(엄격한 흉내)로 `node tests/e2e/run-hostrules.mjs`에 더한다.
 - 루트 문서 래퍼의 `setAttribute`는 **`x-`로 시작하는 속성만** 허용한다(`class` 등은 오류: "Can only set attributes starting with 'x-'"). 우리가 만든 요소는 `x-dusk="<id>"`로 식별하고 CSS도 `[x-dusk="..."]`로 건다. (스텔스 0.2.3에서 수정 — 0.2.2까지는 사이드바가 그려지지 못했다)
 - 루트 문서 `setInnerHTML`로 넣은 HTML의 `class`는 지워진다(바깥 틀만 꾸며지고 안쪽은 맨 글자로 보임). 안쪽 요소는 `x-c="..."` 같은 `x-` 속성으로 표시하고 CSS는 `[x-c~="..."]`로 건다(스텔스 0.2.6).
 - 이미지를 글에서 감싸는 display 훅 방식(0.3.0)은 실패했다: 이미지 대부분이 정규식으로 나중에 만들어져 훅이 못 보고, 메시지마다 플러그인을 거쳐 채팅 열기가 느려졌다. 0.3.6부터는 채팅 HTML에 메시지마다 접힘 하나를 두고 CSS `:has`로 그 메시지의 이미지를 통째로 숨기고/보인다(훅 없음).
@@ -39,3 +42,4 @@
 ## C. 새 화면 체크 (스크롤)
 - `ctx.main`(.rb-main)은 넘치는 내용을 자른다. 새 화면·애드온 화면의 바깥 상자는 반드시 `rb-section rb-scroll` + `flex:1;min-height:0`(또는 기존 rb-split 등 스크롤 구조)로 만든다.
 - 사례: 스텔스·프롯링크 화면이 `rb-section`만 써서 Dusk 창 안에서 스크롤되지 않았다(스텔스 0.2.7에서 수정).
+- **눌린 버튼 안의 위치 재기(12-24)**: `:active`로 버튼에 transform이 걸리면 안쪽 요소의 `offsetLeft` 기준이 그 버튼으로 바뀐다. 표시를 옮길 땐 버튼을 `position:relative`로 두고 버튼 위치 + 안쪽 위치로 잰다. 화면 시험의 누르기는 `click({ delay: 130 })`처럼 사람만큼 누른다(바로 떼면 안 잡힌다). 시험: `node tests/e2e/run-moonfind.mjs`.

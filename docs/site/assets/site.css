@@ -211,3 +211,10 @@ pre{position:relative}.cp{position:absolute;top:8px;right:8px;border:1px solid v
 .bt.noimg:hover{border-color:var(--tint,var(--g2));box-shadow:0 12px 32px color-mix(in srgb,var(--tint,var(--g1)) 30%,transparent)}
 
 .mnav{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}.mnav .pill{text-decoration:none;padding:4px 12px;font-size:13px}.mnav .pill.on{background:var(--acc);color:#fff;border-color:transparent}
+
+/* 2.5.0 화면 사진: PC·폰을 나란히(높이가 같게 가로세로 비율만큼 늘어남), 좁은 화면에서는 위아래로 */
+.shots{display:flex;gap:12px;align-items:flex-start;margin:16px 0 20px}
+.shots figure{flex:var(--r,1) 1 0;min-width:0;margin:0}
+.shots img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line);background:var(--card)}
+.shots figcaption{margin-top:6px;font-size:12.5px;color:var(--mute);text-align:center}
+@media(max-width:560px){.shots{flex-direction:column;align-items:center}.shots figure{flex:none;width:100%}.shots figure.ph{width:62%;max-width:260px}}

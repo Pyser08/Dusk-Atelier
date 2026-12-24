@@ -29,16 +29,19 @@ export async function loadCharacters(api, given, opts = {}) {
   };
   walk(order);
   // 봇 하나씩 차례로 읽으면 봇 수만큼 왕복이 쌓인다 → 여러 개를 한꺼번에 요청
-  const get = (i) => api.getCharacterFromIndex(i).catch(() => null);
+  // opts.map: 봇을 읽자마자 필요한 것만 남긴다(봇 전부를 한꺼번에 붙잡지 않게). opts.rest: 묶음 사이에 부르는 함수 — false를 돌려주면 그만둔다(null을 돌려준다)
+  const get = (i) => api.getCharacterFromIndex(i).then((c) => (c && opts.map ? opts.map(c, i) : c)).catch(() => null);
   const list = [];
   const N = ids.size, CH = 12;
   for (let i = 0; i < N; i += CH) {
+    if (opts.rest && await opts.rest() === false) return null;
     list.push(...await Promise.all(Array.from({ length: Math.min(CH, N - i) }, (_, k) => get(i + k))));
     if (opts.onBatch && i + CH < N) { try { opts.onBatch(list.slice(), N); } catch { /* 진행 표시 실패는 읽기에 영향 없음 */ } await new Promise((r) => setTimeout(r, 0)); }
   }
   // 순서 목록에 늦게 들어간 봇: 끝에서 30개 연속 빌 때까지 (최대 200개)
   let miss = 0;
   for (let i = N; i < N + 200 && miss < 30; i += 10) {
+    if (opts.rest && await opts.rest() === false) return null;
     const batch = await Promise.all(Array.from({ length: 10 }, (_, k) => get(i + k)));
     for (const c of batch) {
       list.push(c);
@@ -223,8 +226,10 @@ export var ops = {
     d.entries.push({ module: mod, enabled: true });
     return mod;
   }),
-  update: (api, id, patch) => commit(api, (d) => {
+  // guard(지금 모듈): 저장 직전 확인(다른 곳에서 바뀌었으면 던져서 멈춘다)
+  update: (api, id, patch, guard) => commit(api, (d) => {
     const e = find(d, id);
+    guard?.(e.module);
     Object.assign(e.module, patch);
     return e.module;
   }),

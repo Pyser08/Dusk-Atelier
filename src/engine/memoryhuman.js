@@ -5,6 +5,7 @@
 import { srcOf } from "./memoryreconcile.js";
 import { sameKoreanPerson } from "./namekr.js";
 import { tieFloor } from "./ties.js";
+import { startOf, metSure, START_RANK } from "./knownpair.js";
 
 const cut = (v, n) => String(v ?? "").trim().slice(0, n);
 const key = (n) => String(n ?? "").toLowerCase().replace(/\s+/g, "");
@@ -124,9 +125,9 @@ export function stageOf(folder, a, b, now) {
   for (const p of Object.values(folder?.emo ?? {})) { const pf = K(p.from), pt = K(p.to); if ((pf === ka && pt === kb) || (pf === kb && pt === ka)) { const t = effectiveTags(p, now); hostile = Math.max(hostile, t.hostility ?? 0, t.fear ?? 0); } }
   let stage = shared + evidence <= 1 && warmth < 3 ? "just met" : (shared < 5 && !(shared >= 3 && warmth >= 7)) || warmth < 4 ? "acquaintances" : warmth < 7 ? "close" : "very close";
   if (hostile > warmth && (stage === "close" || stage === "very close")) stage = "acquaintances";
-  const floor = (folder?.start?.[[key(a), key(b)].sort().join("|")] ?? folder?.start?.[[ka, kb].sort().join("|")])?.level;   // 본문이 '이미 아는 사이'라고 밝힌 경우의 바닥
+  const floor = startOf(folder, a, b, K)?.level;   // 본문·시작 설정이 '이미 아는 사이'라고 밝힌 경우의 바닥(별칭으로 저장된 쌍도 찾는다)
   // 2.2.30: 관계 종류(가족·부부·소꿉친구는 친한 사이부터, 동료·파티 등은 아는 사이부터)도 바닥으로
-  const RANK = ["just met", "acquaintances", "close", "very close"], min = Math.max(floor === "close" ? 2 : floor === "friendly" ? 1 : 0, tieFloor(folder?.extra?.ties, a, b, K));
+  const RANK = ["just met", "acquaintances", "close", "very close"], min = Math.max(floor === "close" ? (hostile > warmth ? 1 : 2) : floor === "friendly" || floor === "known" ? 1 : 0, tieFloor(folder?.extra?.ties, a, b, K));
   return { stage: RANK[Math.max(RANK.indexOf(stage), min)], shared, warmth };
 }
 // ── 2.2.30 친밀도(0~10): 두 사람이 얼마나 가까운지 한 눈금으로. 함께한 장면·둘만의 추억·애정·신뢰·관계 종류로 엔진이 계산(호출 없음).
@@ -169,10 +170,12 @@ export function attractionCap(folder, a, b, now, { big = false, tags = null, lov
   return cap;
 }
 export function stageLines(folder, names, now, limit = 3) {
-  const list = [...new Map((names ?? []).filter(Boolean).map((n) => [key(n), n])).values()], out = [];
+  const list = [...new Map((names ?? []).filter(Boolean).map((n) => [key(n), n])).values()], out = [], K = keyOf(folder);
   for (let i = 0; i < list.length && out.length < limit; i++) for (let j = i + 1; j < list.length && out.length < limit; j++) {
     const s = stageOf(folder, list[i], list[j], now);
     if (!s.shared && !s.warmth) continue;
+    // 12-23 ‘처음 만났다’는 근거가 없으면 just met이라고 알려 주지 않는다(소꿉친구로 시작해도 답변 AI가 초면처럼 쓰던 문제) — 봇 설정을 따르게
+    if (s.stage === "just met" && !metSure(folder, list[i], list[j], K)) { out.push(`- ${list[i]} ↔ ${list[j]}: little recorded yet — how well they already know each other is up to the character info and the story`); continue; }
     const note = s.stage === "just met" || s.stage === "acquaintances" ? " — let closeness grow gradually" : "";
     out.push(`- ${list[i]} ↔ ${list[j]}: ${s.stage}, intimacy ${intimacyOf(folder, list[i], list[j], now).v}/10 (${s.shared} scene${s.shared === 1 ? "" : "s"} together)${note}`);
   }
@@ -199,9 +202,9 @@ export function validateHuman(obj, { beliefs = false } = {}) {
   }
   for (const x of Array.isArray(obj?.start) ? obj.start : []) {   // 이야기 시작 전부터의 관계(본문 인용 필수)
     const a = cut(x?.a, 60), b = cut(x?.b, 60), level = String(x?.level ?? "").toLowerCase(), q = cut(x?.q, 60);
-    if (!a || !b || key(a) === key(b) || !nk(q) || (level !== "close" && level !== "friendly")) continue;
-    start.push({ a, b, level, q });
-    break;
+    if (!a || !b || key(a) === key(b) || !nk(q) || !["close", "friendly", "known", "strangers"].includes(level)) continue;
+    start.push({ a, b, level, q, ...(["setup", "user"].includes(x?.by) ? { by: x.by } : {}) });
+    if (start.length >= 8) break;   // 12-23 시작 설정에는 여러 쌍이 함께 적혀 있다(예전엔 한 쌍만)
   }
   for (const x of Array.isArray(obj?.rift) ? obj.rift : []) {   // ⑦ 갈등·사과·앙금
     const a = cut(x?.a, 60), b = cut(x?.b, 60), about = cut(x?.about, 60), state = String(x?.state ?? "").toLowerCase(), grudge = String(x?.grudge ?? "none").toLowerCase(), who = cut(x?.who, 60), id = cut(x?.id, 24);
@@ -244,11 +247,15 @@ export function applyHuman(folder, h, anchor, { important = false, now = Date.no
     folder.talk[k] = { from: t.from, to: t.to, call: t.call, tone: t.tone, ...(cur ? { prev: { call: cur.call, tone: cur.tone }, back: curFlat } : {}), at, at_ms: now, ...(src ? { src } : {}) };
     n++;
   }
-  for (const x of h.start ?? []) {   // 처음 한 번만, 이미 있으면 덮어쓰지 않는다
+  const late = (folder.scenes ?? []).filter((s) => !s.orphan).length > 3;   // 이야기가 한참 진행된 뒤에 시작 관계를 알게 됨 → 처음 감정값은 넣지 않는다(seedFromStart)
+  for (const x of h.start ?? []) {   // 이미 있으면 덮어쓰지 않는다(더 가까운 단계로만 고친다)
+    if (x.level === "strangers") continue;   // ‘여기서 처음 만남’은 연표 쪽(markMet)에 남긴다
     folder.start ??= {};
     const pk = pairKey(x.a, x.b);
-    if (folder.start[pk]) continue;
-    folder.start[pk] = { a: x.a, b: x.b, level: x.level, q: x.q, at, at_ms: now, ...(src ? { src } : {}) };
+    const old = startOf(folder, x.a, x.b, keyOf(folder)), ok = old ? Object.keys(folder.start).find((k) => folder.start[k] === old) : pk;
+    if (old && (old.lock || (START_RANK[old.level] ?? 1) >= (START_RANK[x.level] ?? 1))) continue;
+    // 시작 설정·내 말에서 온 근거는 응답을 리롤해도 사라지지 않는다 → src를 달지 않고 어디서 왔는지만 적는다
+    folder.start[ok] = { a: x.a, b: x.b, level: x.level, q: x.q, at: old?.at ?? at, at_ms: now, ...(x.by ? { by: x.by } : src ? { src } : {}), ...(late && x.by === "setup" ? { late: true } : {}) };
     n++;
   }
   if (important && h.bond?.length) {
@@ -314,6 +321,8 @@ export function revertHuman(folder, alive) {
     if (x.back) folder.faces[k] = x.back; else delete folder.faces[k];
     n++;
   }
+  for (const [k, x] of Object.entries(folder?.start ?? {})) if (!x.lock && !x.by && x.src && !alive(x.src)) { delete folder.start[k]; n++; }   // 12-23 버린 응답의 글로 정한 ‘이미 아는 사이’도 되돌린다
+  for (const x of Object.values(folder?.romance?.firsts?.met ?? {})) if (x?.qsrc && !alive(x.qsrc)) { delete x.q; delete x.qsrc; n++; }   // ‘여기서 처음 만남’ 근거도 같이
   if (folder?.rifts) {
     const out = [];
     for (const r of folder.rifts) {
@@ -451,9 +460,10 @@ export function pairView(folder, selfNames, other, now = nowOf(folder)) {
     return e ? { k: e[0], ...e[1] } : null;
   };
   const both = (a, b) => (self.has(K(a)) && K(b) === ko) || (self.has(K(b)) && K(a) === ko);
+  const st = stageOf(folder, me, other, now);
   return {
-    stage: stageOf(folder, me, other, now),
-    start: folder?.start?.[pairKey(me, other)] ?? null,   // 이야기 시작 전부터 알던 사이(본문 인용)
+    stage: st.stage === "just met" && !metSure(folder, me, other, K) ? { ...st, stage: "new" } : st,   // new: 기록이 적을 뿐 ‘막 만난 사이’라는 근거는 없음(화면이 ‘이제 막 만났어요’라고 쓰지 않게)
+    start: startOf(folder, me, other, keyOf(folder)),   // 이야기 시작 전부터 알던 사이(본문 인용)
     feel: { ab: feelOf(true), ba: feelOf(false) },
     talk: { ab: talkOf(true), ba: talkOf(false) },
     bonds: (folder?.bonds ?? []).filter((b) => both(b.a, b.b)),

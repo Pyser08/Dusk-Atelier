@@ -64,7 +64,7 @@ export class ChatScopeManager {
       // an earlier rejecting Promise as an unhandled rejection.
       const characterIndex = await this.api.getCurrentCharacterIndex();
       const chatIndex = await this.api.getCurrentChatIndex();
-      const character = await this.api.getCharacter();
+      const character = await (typeof this.api.getCharacterFromIndex === 'function' && Number.isInteger(characterIndex) && characterIndex >= 0 ? this.api.getCharacterFromIndex(characterIndex) : this.api.getCharacter());   // 신고 #320-19: 번호로 읽으면 같은 순간의 다른 읽기와 합쳐진다
       if (!Number.isInteger(characterIndex) || characterIndex < 0 || !Number.isInteger(chatIndex) || chatIndex < 0 || !character || typeof character !== 'object') throw new Error();
       const chat = await this.api.getChatFromIndex(characterIndex, chatIndex);
       if (!chat || typeof chat !== 'object') throw new Error();

@@ -109,7 +109,7 @@ test("캐시 상자에 PDF 모드 배지·설명, 아낀 토큰은 글 토큰 �
   const pdf = { cells: 40, pages: 12, textTok: 20000, docTok: 6720, saved: 0.0133 };
   assert.equal(pdfPageTok(pdf), 6720); assert.equal(pdfSavedTok(pdf), 13280); assert.equal(pdfPageTok({ pages: 2 }), 1120);
   const r = { id: "x1", at: 1, n: 3, input: 9000, cached: 6000, out: 300, pdf, price: { total: 0.01, input: 0.008, output: 0.002, saved: 0.001, model: "google/gemini-3.8-flash" } };
-  const html = cacheInner(r, null); assert.ok(html.includes("📄 PDF 12쪽") && html.includes("PDF 모드") && html.includes("실제 입력 토큰"));
+  const html = cacheInner(r, null); assert.ok(html.includes("PDF 12쪽") && html.includes("PDF 모드") && html.includes("실제 입력 토큰"));
   assert.ok(costLines(r).some((l) => l.startsWith("PDF 모드") && l.includes("12쪽") && l.includes("40칸")));
   assert.ok(!cacheInner({ ...r, pdf: undefined }, null).includes("PDF 모드"));
 });

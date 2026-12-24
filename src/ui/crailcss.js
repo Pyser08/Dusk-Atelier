@@ -9,7 +9,7 @@ export var CRAIL_CSS = `
 .rb-win .rb-crail-btn{position:relative;border:0;background:none;color:var(--rb-sub);cursor:pointer;font:inherit;-webkit-tap-highlight-color:transparent}
 .rb-win .rb-crail-btn .ci{display:grid;place-items:center;border-radius:12px;transition:background .18s cubic-bezier(.2,.8,.2,1),color .18s cubic-bezier(.2,.8,.2,1)}
 .rb-win .rb-crail-btn .ci svg{width:20px;height:20px}
-.rb-win .rb-crail-btn .t{font-size:10.5px;font-weight:600;letter-spacing:-.01em;line-height:1.2;white-space:nowrap}
+.rb-win .rb-crail-btn .t{font-size:11px;font-weight:600;letter-spacing:-.01em;line-height:1.2;white-space:nowrap}
 .rb-win .rb-crail-btn[aria-current=page]{color:var(--rb-text)}
 .rb-win .rb-crail-btn[aria-current=page] .ci{background:color-mix(in srgb,var(--rb-acc-text) 15%,transparent);color:var(--rb-acc-text)}
 .rb-win .rb-crail-btn[data-open] .ci{background:var(--rb-surf2);color:var(--rb-text)}
@@ -18,18 +18,18 @@ export var CRAIL_CSS = `
 
 @media (min-width:761px){
   .rb-win.rb-lay-left .rb-navwrap,.rb-win.rb-lay-left .rb-morehost{display:none}
-  /* 12-20 사용자 'PC 사이드바 글자가 너무 많다': 아이콘만, 이름은 올리거나 키보드로 고를 때 옆 말풍선으로 */
-  .rb-win.rb-lay-left .rb-crail{display:flex;flex-direction:column;align-items:center;gap:6px;width:60px;flex:none;padding:12px 0;background:var(--rb-win);border-right:1px solid var(--rb-line2);position:relative;z-index:6}
-  .rb-win .rb-crail .rb-crail-btn{width:60px;display:flex;justify-content:center;padding:2px 0}
-  .rb-win .rb-crail .rb-crail-btn .ci{width:42px;height:42px}
-  .rb-win .rb-crail .rb-crail-btn .t{position:absolute;left:calc(100% - 4px);top:50%;transform:translate(-4px,-50%);padding:5px 9px;border-radius:8px;background:var(--rb-text);color:var(--rb-win);font-size:12px;box-shadow:0 6px 18px -8px rgba(0,0,0,.45);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .14s ease,transform .14s ease,visibility 0s linear .14s;z-index:70}
-  .rb-win .rb-crail .rb-crail-btn:focus-visible .t{opacity:1;visibility:visible;transform:translate(0,-50%);transition-delay:0s}
-  .rb-win .rb-crail .rb-crail-btn[aria-current=page]::before{content:"";position:absolute;left:0;top:13px;width:3px;height:18px;border-radius:0 3px 3px 0;background:var(--rb-acc-text)}
+  /* 12-22: 처음 쓰는 사람은 아이콘만으로 뜻을 몰랐다 → 아이콘 아래 두세 글자 이름만(폰 아래 탭과 같은 모양). 설명 글은 넣지 않는다(12-20 '글자가 너무 많다') */
+  .rb-win.rb-lay-left .rb-crail{display:flex;flex-direction:column;align-items:center;gap:8px;width:72px;flex:none;padding:12px 0;background:var(--rb-win);border-right:1px solid var(--rb-line2);position:relative;z-index:6}
+  .rb-win .rb-crail .rb-crail-btn{width:72px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:2px 0}
+  .rb-win .rb-crail .rb-crail-btn[hidden]{display:none}
+  .rb-win .rb-crail .rb-crail-btn .ci{width:42px;height:36px}
+  .rb-win .rb-crail .rb-crail-btn .t{font-size:11.5px;font-weight:600;line-height:1.3;letter-spacing:-.02em}
+  .rb-win .rb-crail .rb-crail-btn[aria-current=page] .t{color:var(--rb-acc-text)}
+  .rb-win .rb-crail .rb-crail-btn[aria-current=page]::before{content:"";position:absolute;left:0;top:11px;width:3px;height:18px;border-radius:0 3px 3px 0;background:var(--rb-acc-text)}
   .rb-win .rb-crail-sp{flex:1}
 }
 @media (min-width:761px) and (hover:hover){
   .rb-win .rb-crail .rb-crail-btn:hover{color:var(--rb-text)}
-  .rb-win .rb-crail .rb-crail-btn:hover .t{opacity:1;visibility:visible;transform:translate(0,-50%);transition-delay:.25s}
   .rb-win .rb-crail .rb-crail-btn:hover .ci{background:var(--rb-hover)}
   .rb-win .rb-crail .rb-crail-btn[aria-current=page]:hover .ci{background:color-mix(in srgb,var(--rb-acc-text) 20%,transparent)}
 }
@@ -47,9 +47,12 @@ export var CRAIL_CSS = `
   .rb-win .rb-cbar .rb-cbar-find .ci svg{width:22px;height:22px}
   .rb-win .rb-cbar .rb-cbar-find[data-open] .ci{background:var(--rb-acc-a);color:var(--rb-on-acc)}
   .rb-win .rb-cbar .rb-cbar-find .t{color:var(--rb-text)}
+  /* 신고 #320-8: 창·편집기가 뜨면 아래 탭이 그 위에 남아 창 아래쪽 단추를 가렸다 → 떠 있는 동안 숨긴다 */
+  .rb-win:has(>.rb-modal) .rb-cbar,.rb-win:has(>.rb-full) .rb-cbar,.rb-win:has(>.rb-lightbox) .rb-cbar,.rb-win:has(>.rb-bsheet-back) .rb-cbar{visibility:hidden}
+  .rb-win>.rb-menu,.rb-win .rb-pop{z-index:70}
 }
 
-/* 가운데 판(2차): 아이콘 격자. 바탕은 깔끔하게, 포인트 색은 표시 막대·아이콘 바탕·지금 화면에만 */
+/* 가운데 판(2차): 설명 있는 칸(12-22). 바탕은 깔끔하게, 포인트 색은 표시 막대·아이콘 바탕·지금 화면에만 */
 .rb-win .rb-cpanel{position:absolute;inset:0;z-index:60;display:flex;justify-content:center;align-items:flex-start;padding:72px 24px 24px}
 .rb-win .rb-cpanel[hidden]{display:none}
 .rb-win .rb-cpanel-back{position:absolute;inset:0;background:rgba(8,8,10,.34);animation:rb-cp-fade .18s ease-out}
@@ -69,11 +72,14 @@ export var CRAIL_CSS = `
 .rb-win .rb-cp-group+.rb-cp-group{margin-top:14px}
 .rb-win .rb-cp-gh{margin:0 0 8px 4px;font-size:11.5px;font-weight:700;letter-spacing:.02em;color:var(--rb-mute)}
 .rb-win .rb-cp-group.dev{padding-top:12px;border-top:1px dashed var(--rb-line2)}
-.rb-win .rb-cp-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.rb-win .rb-cp-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 4px 10px;border:0;border-radius:16px;background:none;color:var(--rb-text);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s ease}
-.rb-win .rb-cp-tile .ci{width:48px;height:48px;display:grid;place-items:center;border-radius:15px;background:color-mix(in srgb,var(--rb-acc-text) 11%,transparent);color:var(--rb-acc-text);transition:transform .18s cubic-bezier(.2,.9,.25,1),background .15s ease}
+.rb-win .rb-cp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rb-win .rb-cp-tile{position:relative;display:flex;align-items:center;gap:12px;min-width:0;min-height:68px;padding:10px 12px;border:1px solid var(--rb-line2);border-radius:16px;background:none;color:var(--rb-text);text-align:left;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s ease}
+.rb-win .rb-cp-tile .ci{flex:none;width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:color-mix(in srgb,var(--rb-acc-text) 11%,transparent);color:var(--rb-acc-text);transition:transform .18s cubic-bezier(.2,.9,.25,1),background .15s ease}
 .rb-win .rb-cp-tile .ci svg{width:22px;height:22px}
-.rb-win .rb-cp-tile .lb{max-width:100%;font-size:12.5px;font-weight:600;line-height:1.3;letter-spacing:-.02em;text-align:center;word-break:keep-all;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.rb-win .rb-cp-tile .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.rb-win .rb-cp-tile .lb{font-size:14px;font-weight:700;line-height:1.3;letter-spacing:-.02em;word-break:keep-all}
+.rb-win .rb-cp-tile small{font-size:12px;line-height:1.35;color:var(--rb-sub);word-break:keep-all}
+.rb-win .rb-cp-get{flex:none;padding:4px 9px;border-radius:99px;background:color-mix(in srgb,var(--rb-acc-text) 12%,transparent);color:var(--rb-acc-text);font-size:11.5px;font-weight:700;white-space:nowrap}
 .rb-win .rb-cp-group.dev .rb-cp-tile .ci{width:40px;height:40px;border-radius:12px;background:var(--rb-surf2);color:var(--rb-sub)}
 .rb-win .rb-cp-group.dev .rb-cp-tile .lb{font-size:11.5px;color:var(--rb-sub)}
 .rb-win .rb-cp-tile:active .ci{transform:scale(.92)}
@@ -100,10 +106,17 @@ export var CRAIL_CSS = `
   .rb-win .rb-cpanel-card::before{content:"";position:absolute;top:8px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:99px;background:var(--rb-line)}
   .rb-win .rb-cpanel-head{padding:22px 10px 10px 20px}
   .rb-win .rb-cpanel-body{padding:2px 12px 36px}
-  .rb-win .rb-cp-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+  .rb-win .rb-cp-tile{min-height:64px;padding:9px 10px;gap:10px}
+  .rb-win .rb-cp-tile .ci{width:36px;height:36px;border-radius:11px}
+  .rb-win .rb-cp-tile .ci svg{width:19px;height:19px}
+  .rb-win .rb-cp-tile small{font-size:11.5px}
+  .rb-win .rb-cp-tile:has(.rb-cp-get){display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 10px;align-content:center}
+  .rb-win .rb-cp-tile .rb-cp-get{grid-column:1;grid-row:2;justify-self:center;padding:2px 7px;font-size:11px}
+  .rb-win .rb-cp-tile:has(.rb-cp-get) .ci{grid-row:1;justify-self:center}
+  .rb-win .rb-cp-tile:has(.rb-cp-get) .tx{grid-column:2;grid-row:1/3;align-self:center}
   .rb-win .rb-cpanel-input{font-size:16px}
 }
-@media (max-width:360px){.rb-win .rb-cp-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:340px){.rb-win .rb-cp-grid{grid-template-columns:minmax(0,1fr)}}
 @media (hover:hover){.rb-win .rb-cpanel-x:hover{background:var(--rb-hover);color:var(--rb-text)}.rb-win .rb-cp-tile:hover{background:var(--rb-hover)}.rb-win .rb-cp-row:hover{background:var(--rb-hover)}}
 @media (prefers-reduced-motion:reduce){.rb-win .rb-cpanel-card,.rb-win .rb-cpanel-back{animation:none}}
 .rb-win.rb-calm .rb-cpanel-card,.rb-win.rb-calm .rb-cpanel-back{animation:none}

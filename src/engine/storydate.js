@@ -11,10 +11,16 @@ export function latestStoryIso(folder) {
 export const storyDateOf = (text, folder) => storyDateFromText(text, latestStoryIso(folder));
 
 // 모델이 적은 when과 프로그램이 뽑은 날짜를 합친다: when에 숫자(날짜)가 이미 있으면 모델 것을 쓰고, 시각만 있으면 앞에 날짜를 붙인다.
+// 신고 #282: 연도 없이 ‘5월 12일’만 적힌 이야기는 계산용으로 2000년을 임시로 붙인다 → 화면·주입에는 그 2000년을 보이지 않는다.
+const GUESS_YEAR = /^2000-(\d{2})-(\d{2})(?!\d)/;
+const mdText = (m, d) => `${+m}월 ${+d}일`;
+export const guessedYear = (iso) => GUESS_YEAR.test(String(iso ?? ""));
+export const shownWhen = (when) => String(when ?? "").replace(GUESS_YEAR, (_, m, d) => mdText(m, d));
 export function mergeWhen(when, iso) {
   const w = String(when ?? "").trim();
   if (!iso) return w;
-  if (!w) return iso;
+  const label = shownWhen(iso);
+  if (!w) return label;
   // 11-22: 숫자가 있는지가 아니라 날짜 꼴이 있는지로(‘[10:43]’처럼 시각만 있으면 날짜를 붙임)
-  return /\d{3,4}\s*[-./년]\s*\d{1,2}|\d{1,2}\s*월\s*\d{1,2}\s*일?|\d{1,2}\s*[/.]\s*\d{1,2}(?!\d|:)/.test(w) ? w : `${iso} ${w}`;
+  return /\d{3,4}\s*[-./년]\s*\d{1,2}|\d{1,2}\s*월\s*\d{1,2}\s*일?|\d{1,2}\s*[/.]\s*\d{1,2}(?!\d|:)/.test(w) ? w : `${label} ${w}`;
 }

@@ -18,7 +18,7 @@ import { sectionPinKey, metricPinKey, scopeKeyOf, isPaused, isPinned } from "../
 import { deletePersonItem } from "../../../engine/pot/people-records.js";
 import { createEmptyWikiScope } from "../../../engine/pot/wiki-schema.js";
 import { createBlankPerson, editDocMeta, removePerson, ensureProfile, editProfile, addMetric, listOf, PROFILE_AXES } from "../../../engine/wikiedit.js";
-import { renderPeople, personDetail, wikiEditable, editMetric, editWikiText, pinBtn, policyOf, editFolder, pausePerson, peopleMenuItems, regressFrom } from "./people.js";
+import { renderPeople, personDetail, wikiEditable, editMetric, editWikiText, pinBtn, policyOf, editFolder, pausePerson, peopleMenuItems, regressFrom, mergePerson } from "./people.js";
 import { openRecords } from "./recordsui.js";
 import { openAITools, openFieldAI, openImport, fillEmptyPeople, hookWhy } from "./aitools.js";
 import { EMO_TAGS, EMO_LABEL, GAUGE_MAX } from "../../../engine/memoryemo.js";
@@ -51,7 +51,7 @@ const EMPTY = "아직 등록된 내용이 없습니다.";
 // 자동 생성이 지금 어떤 상태인지 한 줄로: 안 만들어질 때 이유가 바로 보이게 한다.
 export function autoStatusOf(M, wikiDocs = 0) {
   const rt = M.flow?.runtime?.();
-  if (!rt?.auto) return { kind: "warn", text: "인물 위키가 아직 준비 중이라 위키가 자동으로 만들어지지 않아요. 장기 기억 → 설정 → 인물 위키 설정에서 상태를 확인해 주세요." };
+  if (!rt?.auto) return { kind: "warn", text: "인물 위키가 아직 준비 중이라 위키가 자동으로 만들어지지 않아요. 장기 기억 → 설정 → 인물 위키 고급에서 상태를 확인해 주세요." };
   const st = rt.auto.status();
   if (!st.globalEnabled) return { kind: "warn", text: "기억이 꺼져 있어요. 켜면 다음 응답부터 위키가 만들어져요." };
   if (st.hook !== "ready") return { kind: "warn", text: `리스 연결이 아직 준비되지 않았어요(${st.hook || "대기"}). 이 채팅을 열고 새 응답을 한 번 받으면 연결돼요.` };
@@ -168,7 +168,7 @@ export async function renderPeopleTab(env, host) {
       h("div", { class: "rb-wk-main" }, top(0), h("div", { class: "rb-empty" }, icon("character", 24), h("div", null, "아직 기록된 인물이 없어요."), h("div", { class: "rb-muted" }, "인물을 추가하거나, 지난 대화를 분석해 인물을 쌓아 보세요."),
         h("div", { class: "rb-mem-sact" }, btn("인물 추가·가져오기", { kind: "primary", onClick: () => openImport(env).catch(fail(ctx)) }), btn("빈 인물 직접 추가", { onClick: addBlank }),
           btn("마지막 응답만 분석", { onClick: () => ctx.memory.runner.analyzeLatest(env.bot.index, env.chatItem.index).then(() => { ctx.toast("분석이 끝났어요."); env.redraw(); }).catch(fail(ctx)) }),
-          btn("지난 대화 전체 분석", { onClick: () => { m.settingsOpen = true; env.redraw(); } }))))));
+          btn("지난 대화 전체 분석", { onClick: () => { m.jump = "tools"; env.redraw(); } }))))));
   }
 
   const q = (m.personSearch ?? "").trim().toLowerCase();
@@ -377,6 +377,7 @@ function personPage(env, r, docs, commit) {
   const editBtns = env.backend?.id === "local" ? [btn("✎ 기록 고치기", { size: "sm", id: "rb-wk-editall", title: "이 인물이 들어간 모든 기록(감정·호칭·추억·갈등·목표·몸 상태·위키 문서…)을 한 창에서 고쳐요", onClick: () => openEdit(null) }),
     btn(editOn ? "편집 모드 끄기" : "편집 모드", { size: "sm", kind: editOn ? "primary" : undefined, id: "rb-wk-editmode", title: "켜면 카드마다 ‘기록 고치기’ 버튼이 생겨 그 카드에 쓰인 기록을 바로 고쳐요", onClick: () => { mm.wkEdit = !editOn; (env.redrawView ?? env.redraw)(); } })] : [];
   const page = h("div", { class: "rb-wk-page" }, editOn ? h("style", null, WIKI_EDIT_CSS) : null, links, personTabs(env, { r, doc, p, removeRelation, header: h("span", { class: "rb-mem-rowact" }, ...editBtns, doc && ed ? importantBtn() : null, ed ? btn("이름·별칭 고치기", { size: "sm", id: "rb-wk-rename", title: "대표 이름을 풀네임으로 바꾸거나 별칭을 고쳐요", onClick: () => renameDialog().catch(fail(ctx)) }) : null, p && env.backend?.id === "local" ? btn("⏳ 회귀·채팅 이사", { size: "sm", title: "이 인물만 기억을 안고 처음으로 돌아가거나, 기억만 들고 새 채팅으로 옮겨요(새 채팅을 만들어요)", onClick: () => regressFrom(env, r.pk).catch(fail(ctx)) }) : null,
+      env.caps?.analyze && env.backend?.id === "local" ? btn("인물 합치기", { size: "sm", id: "rb-wk-merge", title: "이름이 달라 둘로 나뉜 같은 사람을 하나로 합쳐요. 합치기 전에 바뀔 내용을 보여 줘요", onClick: () => mergePerson(env, { pk: r.pk, docId: doc?.id ?? null, name: r.name }).catch(fail(ctx)) }) : null,
       doc && env.backend?.id === "local" ? btn("📔 일기", { size: "sm", title: "이 인물의 시점으로 최근 일을 한 단락 써서 마지막 응답 맨 아래에 붙여요(AI 1번)", onClick: () => import("./extracards.js").then((x) => x.diaryFromWiki(env, doc)).catch(fail(ctx)) }) : null,
       doc && env.backend?.id === "local" ? btn("↗ 다른 봇으로", { size: "sm", title: "이 인물을 다른 봇의 채팅 기억으로 복사해요", onClick: () => import("./extracards.js").then((x) => x.openMovePerson(env, doc)).catch(fail(ctx)) }) : null, actions), metrics, gauges: () => gaugeRows(env, doc, p),
     info: (go) => infoTab(env, { doc, p, r, ed, profile, groups, commit, nameOf, aiNew, addMetricFlow, editProfileAll, go,

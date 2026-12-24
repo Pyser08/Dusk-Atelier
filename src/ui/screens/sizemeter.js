@@ -4,6 +4,7 @@ import { pct } from "../../engine/sizemeter.js";
 import { scanSizes } from "../../data/sizemeter.js";
 import { fmtBytes, h, replace } from "../dom.js";
 import { btn, emptyState, note, progressBar, segmented } from "../kit.js";
+import { backHead } from "../backhead.js";
 
 const TABS = [["all", "전체"], ["characters", "캐릭터"], ["modules", "모듈"], ["plugins", "플러그인"], ["storage", "저장소"]];
 const CATS = [["characters", "캐릭터", "var(--rb-acc)"], ["modules", "모듈", "var(--rb-ok)"], ["plugins", "플러그인", "var(--rb-warn)"], ["storage", "저장소", "var(--rb-mute)"]];
@@ -154,10 +155,8 @@ export function renderSizeMeter(ctx) {
   };
 
   refreshBtn = btn("다시 측정", { kind: "ghost", icon: "refresh", onClick: start });
-  const back = btn("", { kind: "ghost", icon: "back", onClick: () => ctx.go("tools") });
-  back.setAttribute("aria-label", "도구로 돌아가기");
   replace(ctx.main, h("div", { class: "rb-section rb-scroll rb-sz" },
-    h("div", { class: "rb-sz-head" }, back, h("div", { style: "flex:1;min-width:0" }, h("span", { class: "rb-muted" }, "도구"), h("h2", { class: "rb-h2" }, "용량 측정")), refreshBtn),
+    h("div", { class: "rb-sz-head" }, h("div", { style: "flex:1;min-width:0" }, backHead("도구", "용량 측정", () => ctx.go("tools"))), refreshBtn),
     h("p", { class: "rb-p" }, "봇·모듈·플러그인이 얼마나 차지하는지, 꺼 두고도 자리만 차지하는 것과 화면을 그릴 때 느려지게 만드는 것을 찾아요. 읽기만 하고 아무것도 바꾸지 않아요."),
     host));
   st.host = host;

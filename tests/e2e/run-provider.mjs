@@ -39,8 +39,8 @@ for (const [tag, vp] of [["PC", { width: 1280, height: 800 }], ["모바일", { w
   const hasGo = await page.evaluate(() => !!(window.__app || window.app));
   if (!hasGo) { ok(`[${tag}] 앱 핸들`, false, "bootApp이 app을 노출하지 않음"); await page.close(); continue; }
   await go("work-home"); await page.waitForTimeout(300);
-  ok(`[${tag}] 작업실 연결 묶음에 프로바이더`, (await vis('.rb-wgroup [data-tab="provider"]')) === 1);
-  ok(`[${tag}] 작업실 목록에 꾸미기 없음`, (await vis('[data-tab="look"]')) === 0);
+  ok(`[${tag}] 작업실 연결 묶음에 프로바이더`, (await page.locator('button.rb-hubrow[data-tab="provider"]').count()) === 1);
+  ok(`[${tag}] 작업실 목록에 꾸미기 없음`, (await page.locator('button.rb-hubrow[data-tab="look"]').count()) === 0);
   await go("tools"); await page.waitForTimeout(300);
   ok(`[${tag}] 도구에 ‘플러그인 꾸미기’ 행`, (await vis("#rb-tool-look")) === 1);
   await page.locator("#rb-tool-look").click(); await page.waitForTimeout(400);

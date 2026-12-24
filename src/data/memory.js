@@ -38,6 +38,10 @@ export function createMemory(api, { storyNow = null, notify = () => {}, log = (.
   { let told = 0; try { globalThis.__duskSlotFallback = (mode, why) => { const name = { memory: "메모리 모델", otherAx: "기타 보조 작업 모델", translate: "번역 모델", emotion: "감정 모델" }[mode] ?? mode;
       try { logEvent({ kind: "info", area: "AI 모델", title: `리스 ‘${name}’ 칸이 키·인증 오류라 이번 호출은 ‘보조 모델’로 다시 보냈어요`, detail: { 오류: why, 고치기: "리스 설정 → 보조 모델 분리에서 그 칸의 모델(키)을 고치거나, 장기기억 ‘리스 모델 칸’을 ‘보조 모델’로 바꿔 주세요" } }); } catch { /* 기록만 */ }
       if (Date.now() - told > 30 * 60e3) { told = Date.now(); try { notify(`리스 ‘${name}’ 칸에 키가 없어 장기기억은 ‘보조 모델’로 보냈어요. 리스 보조 모델 분리 설정을 확인해 주세요.`); } catch { /* 알림만 */ } } }; } catch { /* 없음 */ } }
+  // 2.5.7 보조 모델이 PDF를 못 받아 글로 바꿨을 때: 포켓리스·리스바드 모델 프리셋은 ‘이미지 입력’이 꺼져 있으면 첨부를 말없이 버린다(OpenAI 호환·NanoGPT 등은 기본 꺼짐) → 켤 곳을 알려 준다
+  { let told = 0; try { globalThis.__duskNoPdf = (mode, why) => { const refused = why === "refused";
+      try { logEvent({ kind: "info", area: "AI 모델", title: refused ? "보조 모델 쪽에서 PDF를 거절해 글로 다시 보냈어요" : "보조 모델에 PDF가 전달되지 않아 글로 다시 보냈어요", detail: { 칸: mode, 고치기: refused ? "이 서비스나 모델이 PDF를 읽지 못할 수 있어요. Gemini 3으로 바꾸거나 ‘장기기억 PDF’를 꺼 주세요" : "포켓리스·리스바드의 모델 프리셋이면 보조 모델 프리셋에서 ‘이미지 입력’을 켠 뒤, ‘장기기억 PDF’를 껐다 켜 주세요. 프로바이더 플러그인이면 그쪽 PDF 설정을 봐 주세요", 그동안: "30분 동안 글로 보내요" } }); } catch { /* 기록만 */ }
+      if (Date.now() - told > 6 * 3600e3) { told = Date.now(); try { notify(refused ? "보조 모델이 PDF를 거절해서 글로 보냈어요. Gemini 3이 아니면 ‘장기기억 PDF’를 꺼 주세요." : "보조 모델에 PDF가 전달되지 않아 글로 보냈어요. 리스 모델 프리셋을 쓰면 그 프리셋의 ‘이미지 입력’을 켜 주세요."); } catch { /* 알림만 */ } } }; } catch { /* 없음 */ } }
   setRisuSlotSource(async () => wikiRisuMode((await (store.peekIndex ?? store.getIndex)())?.settings?.model, { noMemorySlot: !!api?.bardWiki }));
   setRisuModeSource(async () => wikiRisuMode((await (store.peekIndex ?? store.getIndex)())?.settings?.model, { noMemorySlot: !!api?.bardWiki }));   // 12-11 #152: 보조 모델은 otherAx가 아니라 submodel
   remote.attach({ serial: store.serial, dropCache: () => store.dropCache(), folderKeys: async () => Object.keys((await store.getIndex()).folders ?? {}).map((id) => REMOTE_PREFIX + id) });

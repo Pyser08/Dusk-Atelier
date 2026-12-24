@@ -4,7 +4,7 @@ import { h, replace } from './dom.js';
 import { btn, iconBtn, modal, note, segmented, switchEl } from './kit.js';
 import { icon } from './icons.js';
 import { DICE_LEVELS, MAX_DICE, resolveDice, successPct, cutFromPct } from '../engine/fairplay.js';
-import { DICE_LEVEL_KEY, DICE_CUTS_KEY, DICE_COUNT_KEY, DICE_MODE_KEY, loadDiceMode, loadDiceLevel, loadDiceCustom, loadDiceLog, clearDiceLog } from '../data/fairplay.js';
+import { DICE_LEVEL_KEY, DICE_CUTS_KEY, DICE_COUNT_KEY, DICE_MODE_KEY, loadDiceMode, loadDiceLevel, loadDiceCustom, loadDiceLog, clearDiceLog, restoreDiceLog } from '../data/fairplay.js';
 import { diceStats, judgeRoll, VERDICTS } from '../engine/turninfo.js';
 
 export const LEVEL_LABEL = { weak: "약하게", normal: "보통", strong: "강하게", custom: "직접 입력" };
@@ -125,7 +125,7 @@ export async function openDiceLog(ctx) {
       cur ? segmented([["chat", "이 채팅"], ["all", "전체"]], st.scope, (v) => { st.scope = v; paint(recs); }, "보기 범위") : null,
       statHost, listHost,
       h("div", { class: "btns" },
-        btn("기록 지우기", { kind: "danger", size: "sm", onClick: async () => { try { await clearDiceLog(ctx.api); recs = []; paint(recs); } catch (e) { ctx.toast?.(`지우지 못했어요: ${e?.message ?? e}`, { error: true }); } } }),
+        btn("기록 지우기", { kind: "danger", size: "sm", onClick: async () => { try { const old = await loadDiceLog(ctx.api); if (!old.length) return; await clearDiceLog(ctx.api); recs = []; paint(recs); ctx.toast?.(`판정 기록 ${old.length}개를 지웠어요`, { action: { label: "되돌리기", run: async () => { await restoreDiceLog(ctx.api, old); recs = await loadDiceLog(ctx.api); paint(recs); } } }); } catch (e) { ctx.toast?.(`지우지 못했어요: ${e?.message ?? e}`, { error: true }); } } }),
         btn("닫기", { kind: "primary", onClick: () => done(true) })));
   });
 }

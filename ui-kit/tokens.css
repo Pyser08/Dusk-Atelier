@@ -80,6 +80,8 @@
   color-scheme: light;
 }
 
+/* 신고 #320-7: 칸 수를 안 적은 grid는 한 칸이 긴 글만큼 넓어져 폰 화면 밖으로 넘쳤다 → 적지 않은 칸도 화면 너비 안에서 */
+@layer base { .grid { grid-auto-columns: minmax(0, 1fr); } }
 @layer base {
 .dk-root { font-family: var(--font-sans); font-size: var(--text-base); line-height: var(--text-base--line-height);
   color: var(--d-text); background: var(--d-bg); -webkit-font-smoothing: antialiased; }
@@ -197,14 +199,15 @@
 /* 커버 플로우 카드 아래 반사(정면 카드가 바닥에 비친 듯) */
 .dk-cover { -webkit-box-reflect: below 6px linear-gradient(transparent 62%, rgb(0 0 0 / .16)); }
 /* 손가락 화면(폰)에서는 반사를 끈다: 밀 때마다 카드 5장의 반사를 새로 그려 버벅인다(12-19) */
-@media (hover: none) { .dk-cover { -webkit-box-reflect: none; } }
+/* 신고 #323-10: 크롬은 이 속성에 none을 받지 않아 줄을 통째로 버렸다(폰에서도 반사가 계속 그려짐) → unset */
+@media (hover: none) { .dk-cover { -webkit-box-reflect: unset; } }
 /* 가벼운 모습(12-20 폰 버벅임 3차): 새 홈이 좁은 창·손가락 화면이면 data-lite. 스크롤·밀기 중에 다시 칠할 것을 뺀다 —
    번지는 그림자(blur가 큰 box-shadow), 위쪽 빛 그라데이션, 마우스 빛자리(::before/::after 겹). 모양(테두리·둥글기·색)은 그대로.
    시그니처(3D 바로가기·테두리 빛·맥박 점)는 남기되 transform·opacity·rotate만 움직여 화면 합성(GPU)만 일하게(CoverFlow lite·BorderGlow).
    스크롤하는 동안([data-scrolling], Home이 잠깐 붙임)엔 빛·맥박을 멈춘다. */
 /* 12-20 테두리 라이트도 되살림: 카드 위쪽 가는 빛줄(inset 1px)과 옅은 위쪽 광택은 그대로 두고, 크게 번지는 바닥 그림자만 작게 */
 [data-lite] .shadow-pop, [data-lite] .dk-depth { box-shadow: 0 1px 0 var(--d-hi) inset, 0 1px 2px rgb(0 0 0 / .14) !important; }
-[data-lite] .dk-cover { -webkit-box-reflect: none; }
+[data-lite] .dk-cover { -webkit-box-reflect: unset; }
 .dk-cover-lite { box-shadow: 0 1px 0 var(--d-hi) inset, 0 12px 24px -16px rgb(0 0 0 / .6); }
 .dk-root[data-theme="light"] .dk-cover-lite { box-shadow: 0 1px 0 var(--d-hi) inset, 0 12px 24px -16px rgb(0 0 0 / .22); }
 [data-lite] .dk-ping::after { will-change: scale, opacity; }
@@ -233,7 +236,7 @@
 .dk-edge-sweep { background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--d-accent) 70%, white 30%), transparent); opacity: 0; animation: dk-edge-sweep 9s cubic-bezier(.45,.05,.35,1) infinite 1.5s; }
 @keyframes dk-edge-breath { 0%, 100% { opacity: .38; } 50% { opacity: .85; } }
 @keyframes dk-edge-sweep { 0% { translate: 0 0; opacity: 0; } 4% { opacity: .9; } 26% { translate: 300% 0; opacity: .6; } 27%, 100% { translate: 300% 0; opacity: 0; } }
-.dk-edge:not([data-seen]) > *, [data-scrolling] .dk-edge > *, [data-scrolling] .dk-ping::after { animation-play-state: paused; }
+.dk-edge:not([data-seen]) > *, [data-scrolling] .dk-edge > *, [data-scrolling] .dk-ping::after, [data-cf-moving] .dk-edge > *, [data-cf-moving] .dk-ping::after { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .dk-edge-breath, .dk-edge-sweep { animation: none; } .dk-edge-sweep { display: none; } }
 .dk-root:has([data-lite]) > .dk-top { display: none; }
 /* 작동 중 테두리: 포인트 색 빛이 테두리를 따라 돈다(BorderBeam). 움직임 줄이기면 위 맥박도 같이 멈춤 */
@@ -256,10 +259,12 @@
 [data-morph=on] .mo-ring{opacity:1;animation:mo-spin .7s linear infinite}
 [data-morph=ok]{animation:mo-pop .38s cubic-bezier(.2,1.4,.4,1)}
 [data-morph=bad]{animation:mo-shake .38s ease}
+[data-wait]{opacity:.62;transition:opacity .2s ease;animation:mo-wait 1.1s ease-in-out infinite}
+@keyframes mo-wait{50%{opacity:.4}}
 @keyframes mo-spin{to{rotate:360deg}}
 @keyframes mo-pop{40%{scale:1.06}}
 @keyframes mo-shake{20%,60%{translate:-3px 0}40%,80%{translate:3px 0}}
-@media (prefers-reduced-motion:reduce){[data-morph]{transition:none}[data-morph=on] .mo-ring{animation-duration:2s}[data-morph=ok],[data-morph=bad]{animation:none}}
+@media (prefers-reduced-motion:reduce){[data-morph]{transition:none}[data-morph=on] .mo-ring{animation-duration:2s}[data-morph=ok],[data-morph=bad],[data-wait]{animation:none}}
 
 /* 12-20 은은한 움직임·빛(사용자: '애니메이션이랑 라이트 과하지 않게 풍부히, 모든 탭·앞으로 만드는 화면에도'). 전부 위치·크기·투명도만 움직여 화면 합성만 일한다.
    막대 채움 · 제목 뒤 빛무리 · 아이콘 칸 물들기 · 얼굴 광택. 움직임 줄이기면 멈추고, 가벼운 모습(폰)·스크롤 중엔 빛무리를 멈춘다 */
@@ -268,7 +273,10 @@
 .dk-aura { position: absolute; z-index: -1; pointer-events: none; top: -56px; left: 0; width: min(440px, 88%); height: 260px; border-radius: 50%;
   background: radial-gradient(closest-side, color-mix(in oklab, var(--d-accent) 15%, transparent), transparent); animation: dk-aura 16s ease-in-out infinite alternate; }
 @keyframes dk-aura { to { translate: 64px 16px; scale: 1.12; } }
-[data-lite] .dk-aura, [data-scrolling] .dk-aura { animation-play-state: paused; }
+/* 신고 #320-23: 멈춰 두기만(paused) 해도 화면 층이 남아 폰 메모리를 먹었다 → 폰에서는 움직임 자체를 뺀다(옅은 빛은 그대로) */
+@media (hover: none), (max-width: 640px) { .dk-root .dk-aura, .dk-aura { animation: none; } }
+[data-lite] .dk-aura { animation: none; }
+[data-scrolling] .dk-aura { animation-play-state: paused; }
 .dk-ico { transition: color 200ms var(--ease-out), background-color 200ms var(--ease-out), rotate 420ms var(--ease-pop), scale 420ms var(--ease-pop); }
 .dk-face { position: relative; overflow: hidden; transition: rotate 420ms var(--ease-pop), scale 420ms var(--ease-pop); }
 .dk-face::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(160deg, rgb(255 255 255 / .38), transparent 46%); }
@@ -283,6 +291,10 @@
 /* 12-20 방사형 그래프가 가운데서 퍼진다(위키 성향) · 몸 지도 점이 숨 쉰다 */
 @keyframes dk-radar { from { opacity: 0; scale: .35; } }
 .dk-twinkle { animation: dk-twinkle 2.4s ease-in-out infinite; }
+/* 눈에 띄게 깜빡여 알려 주기(12-22 홈 '느리면 2D로 보기'): 투명도만 바꿔 느린 폰에서도 가볍게, 8번 깜빡이고 멈춤 */
+.dk-nudge { color: var(--d-accent); border-color: var(--d-accent); animation: dk-twinkle 1.2s ease-in-out 8; }
+[data-scrolling] .dk-nudge { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .dk-root .dk-nudge { animation: none !important; } }
 [data-scrolling] .dk-twinkle { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .dk-root [class*="dk-radar"] { animation: none !important; } }
 /* 12-20 위키 시안 5: 들어올 때 한 번만 지나가는 빛줄기(프로필 띠·성격 유형) */
@@ -294,3 +306,51 @@
 /* 12-20 위키 시안 5 관계 탭: 호감 사다리 칸이 아래에서 차오른다 */
 @keyframes dk-grow-y { from { scale: 1 0; } }
 @media (prefers-reduced-motion: reduce) { .dk-root [class*="dk-grow-y"] { animation: none !important; } }
+
+/* ═══ 달 디자인 ═══ */
+/* 12-23 '달'(mount.jsx data-moon): 종이 위 화면. 색은 ui/moon/look.js가 변수로 준다. 이전 화면에는 닿지 않는다.
+   글자 한 단 크게, 카드는 테두리 대신 옅은 면, 버튼은 단색 알약, 스위치는 달. */
+.dk-root[data-moon] { --text-xs: 13px; --text-xs--line-height: 18px; --text-sm: 14px; --text-sm--line-height: 21px; --text-base: 15.5px; --text-base--line-height: 24px; --text-lg: 20px; --text-lg--line-height: 28px;
+  --radius-sm: 10px; --radius-md: 14px; --radius-lg: 22px; --radius-xl: 28px; --shadow-card: none; --shadow-pop: 0 0 0 1px rgb(10 14 30 / .05), 0 30px 70px -26px rgb(5 8 22 / .55); --shadow-glow: none; letter-spacing: -.012em; }
+.dk-root[data-moon] .dk-top, .dk-root[data-moon] .dk-aura { display: none; }
+.dk-root[data-moon] :is(.bg-accent, [data-slot=badge].bg-accent) { background-color: var(--fill); }
+.dk-root[data-moon] .font-extrabold, .dk-root[data-moon] .font-bold { font-weight: 600; }
+.dk-root[data-moon] [data-slot=switch] { width: 54px; height: 32px; padding: 0; border: 0; border-radius: 16px; background: var(--off); box-shadow: inset 0 1px 3px rgb(0 0 0 / .18); }
+.dk-root[data-moon] [data-slot=switch][data-state=checked] { background: var(--trk); }
+.dk-root[data-moon] [data-slot=switch-thumb] { position: relative; width: 24px; height: 24px; margin: 0 0 0 4px; translate: 0 0; border-radius: 50%; background: radial-gradient(circle at 70% 34%, var(--offk) 0 56%, transparent 58%), #f7ecd0; box-shadow: 0 2px 6px rgb(0 0 0 / .28); transition: transform .42s var(--pop), translate .42s var(--pop), background .25s; }
+.dk-root[data-moon] [data-slot=switch-thumb][data-state=checked] { translate: 22px 0; background: radial-gradient(circle at 34% 30%, #fffdf6, #f3e4bd 58%, #dcc48e); }
+.dk-root[data-moon] [data-ownhead] { display: none; }
+.dk-root[data-moon] .dk-moon { display: block; flex: none; border-radius: 50%; background: radial-gradient(circle at 62% 38%, var(--sky3), var(--sky1) 58%, var(--sky0)); box-shadow: 0 0 26px -4px rgb(236 217 174 / .3); overflow: hidden; }
+.dk-root[data-moon] .dk-moon img { display: block; width: 100%; height: 100%; }
+.dk-root[data-moon] .dk-night { background: radial-gradient(120% 110% at 96% 100%, var(--sky3) 0, transparent 58%), linear-gradient(165deg, var(--sky0), var(--sky1) 56%, var(--sky2)); box-shadow: var(--lift); }
+.dk-root[data-moon] .dk-cover > span { border: 0; color: #fff; background: radial-gradient(120% 90% at 90% 100%, var(--sky3) 0, transparent 60%), linear-gradient(165deg, var(--sky0), var(--sky1) 56%, var(--sky2)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1), 0 24px 40px -22px color-mix(in srgb, var(--sky0) 80%, transparent); }
+.dk-root[data-moon] .dk-cover > span > :nth-last-child(2) span { color: var(--nsub); }
+.dk-root[data-moon] .dk-cover .dk-cf-ico { background: none; color: #fff; box-shadow: none; width: auto; height: auto; justify-content: start; position: relative; }
+.dk-root[data-moon] .dk-cover > span > :last-child { background: var(--sky0); }
+.dk-root[data-moon] .dk-go { transition: translate .3s var(--pop); }
+@media (hover: hover) { .dk-root[data-moon] .group:hover .dk-go, .dk-root[data-moon] button:hover > .dk-go { translate: 3px 0; color: var(--blue); } }
+.dk-root[data-moon] .dk-mrow { transition: transform .35s var(--pop); }
+.dk-root[data-moon] button.dk-mrow:active { transform: scale(.985); }
+.dk-root[data-moon] .dk-find { height: 48px; border-color: transparent; background: var(--low); padding-inline: 18px; font-size: 16px; box-shadow: inset 0 0 0 1px var(--line); }
+.dk-root[data-moon] [data-slot=set-group] > h4 { font-size: 17px; line-height: 24px; color: var(--ink); padding: 0; letter-spacing: -.02em; }
+.dk-root[data-moon] [data-slot=set-group] > h4 > span { display: none; }
+.dk-root[data-moon] [data-slot=set-group] > div { border: 0; border-radius: 0; background: none; overflow: visible; box-shadow: none; backdrop-filter: none; }
+.dk-root[data-moon] [data-slot=set-group] > div::before, .dk-root[data-moon] [data-slot=set-group] > div::after { display: none; }
+.dk-root[data-moon] [data-slot=set-group] [data-setting] > div { padding: 14px 0; }
+.dk-root[data-moon] [data-setting] .text-sm.font-medium { font-size: 15.5px; line-height: 23px; }
+.dk-root[data-moon] [data-setting] p.text-xs { font-size: 14px; line-height: 21px; }
+.dk-root[data-moon] .dk-mframe { padding-inline: 22px; padding-top: 18px; }
+@media (min-width: 761px) { .dk-root[data-moon] .dk-mframe { padding: 28px 40px 40px; } }
+.dk-root[data-moon] .dk-mframe [data-slot=card] { border: 0; border-radius: 0; background: none; box-shadow: none; padding: 0; overflow: visible; backdrop-filter: none; }
+.dk-root[data-moon] .dk-mframe [data-slot=card]::before, .dk-root[data-moon] .dk-mframe [data-slot=card]::after { display: none; }
+.dk-root[data-moon] .dk-mframe [data-slot=card] > span[aria-hidden].absolute, .dk-root[data-moon] .dk-mframe [data-slot=card] > header > .dk-ico { display: none; }
+.dk-root[data-moon] .dk-mframe [data-slot=card] > header { margin-bottom: 8px; align-items: center; }
+.dk-root[data-moon] .dk-mframe [data-slot=card] > header h3 { font-size: 19px; line-height: 28px; font-weight: 600; }
+.dk-root[data-moon] .dk-mframe .dk-r5 { border-radius: 0; background: none; box-shadow: none; padding: 14px 0; border-top: 1px solid var(--line); --tw-ring-shadow: 0 0 #0000; }
+.dk-root[data-moon] .dk-mframe .dk-r5:first-child { border-top: 0; }
+.dk-root[data-moon] .dk-mframe .dk-area { min-height: 40px; padding-inline: 15px; border-radius: 20px; font-weight: 500; color: var(--sub); }
+.dk-root[data-moon] .dk-mframe .dk-area > i { display: none; }
+.dk-root[data-moon] .dk-mframe .dk-area > svg { display: none; }
+.dk-root[data-moon] .dk-mframe .dk-area[aria-current=page] { background: var(--low2); color: var(--ink); font-weight: 600; }
+.dk-root[data-moon] .dk-mframe nav:has(> .dk-area) { border-bottom: 0; padding-block: 2px; }
+.dk-root[data-moon] .dk-mframe [role=tablist]:not(.dk-keep) { background: none; border-radius: 0; padding: 0 0 8px; }

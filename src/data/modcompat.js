@@ -5,6 +5,7 @@ import { createMainGate } from "../engine/maincall.js";
 import { buildContext, protectOutput, prepareDisplay, unwrap, keyOf, findTags, resolveName, guardFor, planRender, MEDIA_EXT } from "../engine/modcompat.js";
 import { buildBlock, exampleTemplate, injectBlock, promptSubjects } from "../engine/modcompatprompt.js";
 import { loadCharacters } from "./modules.js";
+import { readCharNow } from "./apiread.js";
 import { managedNames, inferFoundValue, varUpdates, setvarText, windowText } from "../engine/modcompatvars.js";
 
 // vars: 인물 감지 변수 — "auto"(봇 변수에서 읽고, 못 읽으면 나오면 0) | "found0" | "found1" | "off"
@@ -33,7 +34,7 @@ export function createModCompat(api, { storage, log = (...a) => console.log("[Du
   async function card(ci) {
     if (cardCache.ci === ci && cardCache.card && now() - cardCache.at < 60000) return cardCache.card;
     let c = null;
-    try { c = await api.getCharacterFromIndex(ci); } catch (e) { log("봇을 읽지 못함", e?.message ?? e); }
+    try { c = await readCharNow(api, ci); } catch (e) { log("봇을 읽지 못함", e?.message ?? e); }
     cardCache.ci = ci; cardCache.at = now(); cardCache.card = c;
     return c;
   }

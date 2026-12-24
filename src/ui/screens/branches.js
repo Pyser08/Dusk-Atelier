@@ -34,7 +34,7 @@ export async function renderBranches(ctx) {
   if (!M) return replace(ctx.main, h("div", { class: "rb-empty" }, "기억 기능이 아직 준비되지 않았어요. 플러그인을 다시 불러와 주세요."));
   ensureCss(ctx);
   const cur = await (M.switches.peekCurrent ? M.switches.peekCurrent({}) : M.switches.currentChat());
-  if (!cur) return replace(ctx.main, h("div", { class: "rb-br" }, (ctx.ui2?.memIntro?.("branches") ?? pageHead("갈래 보기")), emptyState({ icon: "users", title: "열린 채팅이 없어요", text: "채팅을 열면 그 봇의 채팅 갈래를 보여 줘요." })));
+  if (!cur) return replace(ctx.main, h("div", { class: "rb-br rb-scroll" }, (ctx.ui2?.memIntro?.("branches") ?? pageHead("갈래 보기")), emptyState({ icon: "users", title: "열린 채팅이 없어요", text: "채팅을 열면 그 봇의 채팅 갈래를 보여 줘요." })));
   replace(ctx.main, h("div", { class: "rb-br" }, loading("갈래를 불러오는 중")));
   const uname = await loadUserName(ctx).catch(() => "") || "나";
   const list = (await M.store.botFolders(cur.chaId).catch(() => [])).sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)).slice(0, MAX_CHATS);
@@ -43,7 +43,7 @@ export async function renderBranches(ctx) {
   const tree = buildBranchTree(folders, { names: { [String(cur.chatId)]: cur.chatName }, current: String(cur.chatId) });
   const head = ctx.ui2?.memIntro?.("branches", { sub: `${cur.botName ?? ""} · 채팅 ${folders.length}개` }) ?? pageHead("갈래 보기", { sub: `${cur.botName ?? ""} · 채팅 ${folders.length}개` });
   if (!tree.branched) {
-    return replace(ctx.main, h("div", { class: "rb-br", "data-page": "branches" }, head, emptyState({ icon: "split", title: "아직 갈라진 채팅이 없어요", text: "리스에서 채팅을 분기·복사하면 여기에 갈래 나무가 생겨요. 분기 기억 이어받기가 켜져 있어야 이어진 갈래로 알아봐요.", actions: [{ label: "장기 기억 열기", icon: "brain", onClick: () => ctx.go("memory") }] })));
+    return replace(ctx.main, h("div", { class: "rb-br rb-scroll", "data-page": "branches" }, head, emptyState({ icon: "split", title: "아직 갈라진 채팅이 없어요", text: "리스에서 채팅을 분기·복사하면 여기에 갈래 나무가 생겨요. 분기 기억 이어받기가 켜져 있어야 이어진 갈래로 알아봐요.", actions: [{ label: "장기 기억 열기", icon: "brain", onClick: () => ctx.go("memory") }] })));
   }
   // 처음 고르기: 지금 채팅(B)과 그 부모(A). 부모가 없으면 첫 자식과 비교.
   const me = tree.byId[String(cur.chatId)];

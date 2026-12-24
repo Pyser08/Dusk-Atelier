@@ -4,7 +4,7 @@ import { observerModeBlock } from './observer-mode.js';
 import { speechVarietyBlock } from './speech-variety.js';
 
 // each scoped to every chat, one bot or one chat. They follow the built-in rules and never replace output contracts.
-const CUSTOM_PROMPT_STAGES = ['router', 'director', 'writer', 'memory'];
+const CUSTOM_PROMPT_STAGES = ['router', 'director', 'writer', 'memory', 'people'];
 const CUSTOM_PROMPT_SCOPES = ['all', 'bot', 'chat'];
 const CUSTOM_PROMPT_LIMITS = Object.freeze({ items: 40, id: 40, name: 60, text: 12000, key: 500, label: 200 });
 const CUSTOM_PROMPT_LIMITS_REF = CUSTOM_PROMPT_LIMITS;
@@ -40,7 +40,7 @@ export function normalizeCustomPrompts(raw) {
     seen.add(id);
     const rawStages = item.stages !== undefined ? item.stages : item.stage !== undefined ? [item.stage] : null;
     if (item.stages !== undefined && item.stage !== undefined) customPromptFail(`추가 프롬프트 ${label}: 적용 단계 형식이 잘못되었습니다.`);
-    if (!Array.isArray(rawStages) || !rawStages.length || rawStages.some(stage => !CUSTOM_PROMPT_STAGES.includes(stage)) || new Set(rawStages).size !== rawStages.length) customPromptFail(`추가 프롬프트 ${label}: 적용 단계(Router·Director·Writer)를 하나 이상 선택해주세요.`);
+    if (!Array.isArray(rawStages) || !rawStages.length || rawStages.some(stage => !CUSTOM_PROMPT_STAGES.includes(stage)) || new Set(rawStages).size !== rawStages.length) customPromptFail(`추가 프롬프트 ${label}: 적용 단계를 하나 이상 선택해주세요.`);
     const stages = CUSTOM_PROMPT_STAGES.filter(stage => rawStages.includes(stage));
     if (typeof item.enabled !== 'boolean') customPromptFail(`추가 프롬프트 ${label}: 사용 여부는 ON/OFF 값이어야 합니다.`);
     return { id, name: customPromptText(item.name ?? '', CUSTOM_PROMPT_LIMITS_REF.name, label + ' 이름', { trim: true }), stages, scope: normalizeCustomPromptScope(item.scope, label), enabled: item.enabled, text: customPromptText(item.text, CUSTOM_PROMPT_LIMITS_REF.text, label + ' 본문'), position: item.position === undefined ? 'back' : ['front', 'middle', 'back'].includes(item.position) ? item.position : customPromptFail(`추가 프롬프트 ${label}: 넣을 위치가 잘못되었습니다.`) };

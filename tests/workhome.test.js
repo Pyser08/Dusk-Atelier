@@ -47,3 +47,9 @@ test("AI로 봇 만들기: 단계 계산", () => {
   assert.equal(aibotStep({ name: "", way: "edit", botId: "x" }), 2);
   assert.equal(aibotStep({ way: "workshop" }), 2);
 });
+
+import { workOrder } from "../src/ui/screens/workhome.js";
+test("작업실 칸 순서: 만들기 → 꾸미기 → 손보기 → 설정, 모르는 탭은 뒤, 개발은 맨 끝", () => {
+  const t = (...ids) => ids.map((id) => ({ id }));
+  assert.deepEqual(workOrder(t("dev", "settings2", "newaddon", "tools", "look", "personabuilder", "aibot")).map((x) => x.id), ["aibot", "personabuilder", "look", "tools", "settings2", "newaddon", "dev"]);
+});

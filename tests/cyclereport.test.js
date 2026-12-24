@@ -6,13 +6,13 @@ import { redirectDuplicateCreates } from "../src/engine/pot-dedupe.js";
 
 const scope = { documents: { d1: { id: "d1", type: "Character", title: "유우카", aliases: [] }, d2: { id: "d2", type: "Character", title: "노아", aliases: [] } } };
 
-test("current_state를 안 써도 cycle_report로 표식이 붙는다(별도 칸)", () => {
-  const raw = JSON.stringify({ documents: [{ document_ref: "d1", operation: "update", title: null, entries: [{ slot_id: "core.relationship", text: "친해짐" }] }], cycle_report: [{ name: "유우카", adult: true, sex: [{ partner: "선생", contraception: "none" }] }, { name: "노아", adult: true }] });
+test("current_state를 안 써도 cycle_report로 나이 판정 없이 표식이 붙는다(별도 칸)", () => {
+  const raw = JSON.stringify({ documents: [{ document_ref: "d1", operation: "update", title: null, entries: [{ slot_id: "core.relationship", text: "친해짐" }] }], cycle_report: [{ name: "유우카", sex: [{ partner: "선생", contraception: "none" }] }, { name: "노아", adult: true }] });
   const out = JSON.parse(applyCycleReport(raw, scope).raw);
   assert.equal(out.cycle_report, undefined);
   const e = out.documents[0].entries.find((x) => x.slot_id === "core.current_state");
   const t = takeCycleMarkers(e.text);
-  assert.equal(t.report.adult, true);
+  assert.equal(t.report.woman, true);
   assert.deepEqual(t.report.sex, [{ partner: "선생", protected: false }]);
   assert.equal(t.text, "");
   const noa = out.documents.find((d) => d.title === "노아");
@@ -21,10 +21,10 @@ test("current_state를 안 써도 cycle_report로 표식이 붙는다(별도 칸
   assert.equal(r.proposal.documents[0].operation, "update", "같은 제목 create는 기존 문서 갱신으로 바뀐다");
 });
 
-test("cycle_report가 없으면 응답을 그대로 둔다, 성인 아님은 표식 없음", () => {
+test("cycle_report가 없으면 응답 그대로, cycleLines는 나이 값 없이 표식을 만든다", () => {
   const raw = '{"documents":[]}';
   assert.equal(applyCycleReport(raw, scope).raw, raw);
-  assert.deepEqual(cycleLines({ adult: false }), []);
+  assert.deepEqual(cycleLines({ adult: false }), ["CYCLE: woman"]);
 });
 
 // 2.1.9 제보: Writer 묶음이 2개 이상이면 묶음마다 바뀐 칸 없는 여성 전원에게 같은 new:cycle-0-… create가 합성돼
@@ -41,7 +41,7 @@ test("묶음 여러 개: 같은 인물에게 같은 합성 create를 두 번 만
 });
 
 test("묶음 여러 개: 뒤 묶음에 진짜 변경이 있어도 표식 줄은 한 번만 붙는다", () => {
-  const report = [{ name: "유우카", adult: true, sex: [{ partner: "선생님", contraception: "none" }] }];
+  const report = [{ name: "유우카", sex: [{ partner: "선생님", contraception: "none" }] }];
   const done = new Map();
   const call = (label, docs) => JSON.parse(applyCycleReport(JSON.stringify({ documents: docs, cycle_report: report }), scope, JSON.parse, { done, label }).raw);
   const b1 = call("writer batch 1/2", []);

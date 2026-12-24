@@ -134,7 +134,7 @@ test("맨 뒤 훅: 기억보다 나중에 켠 이야기 시간·주사위도 캐
 test("맨 뒤 훅과 모델 호출 표시가 서로 밀어내며 돌지 않는다", async () => {
   let adds = 0; const set = new Set(), raw = { addRisuReplacer: async (t, f) => { adds++; set.add(f); }, removeRisuReplacer: async (t, f) => { set.delete(f); } }, w = createReplacerWatch(raw), api = { addRisuReplacer: w.add, removeRisuReplacer: raw.removeRisuReplacer, addRisuScriptHandler: async () => {}, pluginStorage: { getItem: async () => null, setItem: async () => {} } };
   const t = createTurnInfo(api, { chip: false, watchReplacers: w.onAdded, relastMs: 5 }); await t.start(); const last = createLastHook(api, (m) => m, { watch: w.onAdded, delays: [], relastMs: 5 }); await last.start(); assert.equal(last.hook[LAST], true);
-  await w.add("beforeRequest", (m) => m); await new Promise((r) => setTimeout(r, 80)); assert.ok(adds <= 6, `등록 ${adds}번`); const order = [...set]; assert.ok(order.indexOf(last.hook) >= order.length - 2); await last.stop();
+  await w.add("beforeRequest", (m) => m); await new Promise((r) => setTimeout(r, 80)); const settled = adds; await new Promise((r) => setTimeout(r, 200)); assert.ok(adds <= 7 && adds === settled, `등록 ${adds}번`);   // 신고 #305: 호출 표시가 맨 뒤 훅 뒤로 한 번 더 붙는다(7번), 그 뒤로 늘지 않는다 const order = [...set]; assert.ok(order.indexOf(last.hook) >= order.length - 2); await last.stop();
 });
 test("실제 토큰은 같은 글이 든 뒤의 보조 호출이 아니라 메인 요청에서 읽는다", () => {
   const L = (timestamp, response) => ({ url: G, body: "[Dusk Memory] x", response, timestamp, status: 200 });

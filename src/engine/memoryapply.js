@@ -8,6 +8,7 @@ import { mergeWhen } from "./storydate.js";
 import { advanceNow } from "./scenenow.js";
 import { isTombed } from "./memorydelete.js";
 import { applyEmo, emoForPrompt, convertAffinity } from "./memoryemo.js";
+import { tameTone } from "./tonefeel.js";
 import { isLover, strayRisk } from "./lover.js";
 import { attractionCap } from "./memoryhuman.js";
 import { pairAllowed } from "./romancescope.js";
@@ -15,7 +16,9 @@ import { filterHuman } from "./memedit.js";
 import { userAliasesFor } from "./useralias.js";
 import { othersAct } from "./actowner.js";
 import { seedFromStart, seedFromTies, sourAttraction } from "./emoseed.js";
-import { applyRomance, orientCap } from "./romance.js";
+import { applyRomance, orientCap, markMet } from "./romance.js";
+import { noteSetup } from "./knownsetup.js";
+import { srcOf } from "./memsrc.js";
 import { loverPairs, pairKey } from "./lover.js";
 import { applyPov, applyExp, takeSelf, isImportant, tensionKeys, noteTension, clearHints } from "./memoryinner.js";
 import { trustFields, mergeTrust, resolveConflicts, attrsForPrompt, currentState, addSide, isSideOnly } from "./memorytrust.js";
@@ -136,13 +139,16 @@ export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore
   const tBefore = tensionKeys(folder);
   if (cool && anchor?.at != null) out.cooled = coolEmo(folder, anchor.at, now);   // v1.8.3: 시간이 지나 식은 감정을 먼저 반영(변화량이 식은 값에 더해지게)
   const attrAllow = (a, b) => pairAllowed(folder, a, b, romance);   // 연애 범위(기본 BL 끔)
-  out.emo = applyEmo(folder, result?.emo, anchor, now, { attrAllow, smooth, ceilingOf: smooth || userGuard ? (a, b) => stageCeiling(folder, a, b, anchor?.at ?? 0) : null, userGuard, isLover: (a, b) => isLover(folder, a, b), gauge, attrCap: (a, b, o) => { const sr = strayRisk(folder, a); o = { ...o, orient: orientCap(folder, a, b) }; return attractionCap(folder, a, b, anchor?.at ?? 0, sr && sr.partner && String(sr.partner).toLowerCase().replace(/\s+/g, "") !== String(b).toLowerCase().replace(/\s+/g, "") ? { ...o, big: true } : o); } });   // 2.2.6 바람 가능성이면 다른 사람에게 끌림이 한 단계 쉽게
+  const feels = tameTone(folder, result?.emo);   // 12-23 까칠한 말투(츤데레)는 적대감으로 세지 않는다
+  out.emo = applyEmo(folder, feels, anchor, now, { attrAllow, smooth, ceilingOf: smooth || userGuard ? (a, b) => stageCeiling(folder, a, b, anchor?.at ?? 0) : null, userGuard, isLover: (a, b) => isLover(folder, a, b), gauge, attrCap: (a, b, o) => { const sr = strayRisk(folder, a); o = { ...o, orient: orientCap(folder, a, b) }; return attractionCap(folder, a, b, anchor?.at ?? 0, sr && sr.partner && String(sr.partner).toLowerCase().replace(/\s+/g, "") !== String(b).toLowerCase().replace(/\s+/g, "") ? { ...o, big: true } : o); } });   // 2.2.6 바람 가능성이면 다른 사람에게 끌림이 한 단계 쉽게
   if (gauge?.hostOff) clearHostility(folder);   // 2.4.0 신고 #76
   out.sour = sourAttraction(folder, anchor, now, { gauge });   // 2.2.6 호감이 바닥이면 끌림이 천천히 식음
   out.romance = applyRomance(folder, result?.emo, loversBefore, anchor, now, { gauge }).events;   // 2.2.6 고백·사귐·이별·재회·질투·연적·연표   // 2.2.6 소유욕·독점욕은 애인만, 게이지 배수   // 2.2.4 게이지 조화(단계별 분석 켠 기본 경로)
   if (important) { out.pov = applyPov(latestScene(folder), result?.pov, now); out.exp = applyExp(folder, result?.exp, anchor, now); }
   { const o = applyOpen(folder, result?.open, anchor, now); out.open = o.added; out.closed = o.closed; }
+  noteSetup(folder, result?.setup);   // 12-23 시작 설정을 어디까지 알려 줬는지(지문만)
   out.human = applyHuman(folder, filterHuman(folder, result?.human, anchor?.at ?? 0), anchor, { important, now });   // 지운 추억·갈등·오해는 다시 안 만듦   // v1.8.3: 호칭·말투, 둘만의 추억(중요할 때만), 잘못된 믿음
+  for (const x of result?.human?.start ?? []) if (x.level === "strangers") markMet(folder, x.a, x.b, x.q, anchor?.at ?? null, x.by ? null : srcOf(anchor));
   // 12-04 모순 엔진: 너한테만·모순·착각·삼킨 말·처음들·기억해 둔 것·농담·몸의 신호 저장 → 모순 단계·다음 날 어색함 판정(연애·모순이 꺼져 있으면 둘 다 안 함)
   if (contra?.on !== false) {
     const sc = latestScene(folder);

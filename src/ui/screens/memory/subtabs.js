@@ -79,8 +79,12 @@ export function subTabs(ctx, state, key, items0, { label = "세부 탭", split =
     // 모바일 휠: 스크롤 영역의 아래 여백만큼 내려서 아래 홈·기억·관리 막대에 딱 붙인다(sticky는 여백 안쪽에서 멈춘다)
     if (narrow) { const pad = parseFloat(sc.ownerDocument.defaultView.getComputedStyle(sc).paddingBottom) || 0; nav.el.style.bottom = `${-pad}px`; }
     if (cur > 0 && root.isConnected) scrollTo(cur, false);
-    const onScroll = () => { if (!root.isConnected) return sc.removeEventListener("scroll", onScroll); nav.follow(posNow()); };
-    sc.addEventListener("scroll", onScroll, { passive: true });
+    // 신고 #320-22: 화면을 다시 그릴 때마다 옛 화면의 스크롤 듣기가 다음 스크롤까지 남아, 버린 화면을 통째로 붙잡았다 → 이 스크롤 칸에 새로 달 때 옛것을 바로 뗀다
+    if (!root.isConnected) return;
+    sc.__rbSubOff?.();
+    const onScroll = () => { if (!root.isConnected) return off(); nav.follow(posNow()); }, el = sc;
+    const off = () => { el.removeEventListener("scroll", onScroll); if (el.__rbSubOff === off) delete el.__rbSubOff; };
+    el.__rbSubOff = off; el.addEventListener("scroll", onScroll, { passive: true });
   }, 0);
   return root;
 
@@ -156,7 +160,7 @@ export function subTabs(ctx, state, key, items0, { label = "세부 탭", split =
 export const SUBTABS_CSS = `
 .rb-sub-body{min-width:0;display:flex;flex-direction:column;gap:10px}
 .rb-sub-nav .ic{font-style:normal;font-size:15px;line-height:1}
-.rb-sub-nav .n{font-size:10.5px;font-variant-numeric:tabular-nums;padding:0 6px;border-radius:999px;background:color-mix(in srgb,currentColor 12%,transparent);line-height:16px}
+.rb-sub-nav .n{font-size:11px;font-variant-numeric:tabular-nums;padding:0 6px;border-radius:999px;background:color-mix(in srgb,currentColor 12%,transparent);line-height:16px}
 .rb-sub-nav button{font:inherit;cursor:pointer;border:0;background:transparent;color:var(--rb-sub)}
 .rb-sub-nav button:focus-visible{outline:2px solid var(--rb-acc);outline-offset:2px}
 /* dock: 오른쪽 떠 있는 독 */
@@ -199,7 +203,7 @@ export const SUBTABS_CSS = `
 .rb-sub-dial .ticks{transition:none!important}
 .rb-sub-d{position:absolute;left:50%;top:180px;width:96px;margin-left:-48px;height:30px;border:0;background:transparent;color:var(--rb-sub);font:inherit;font-size:12.5px;cursor:inherit;border-radius:999px;will-change:transform;
   transform-origin:50% 0;transform:rotate(var(--a)) translateY(-142px) rotate(calc(-1 * var(--a))) scale(var(--s,1));transition:color .2s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1)),background .25s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1)),box-shadow .25s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1));display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
-.rb-sub-d small{font-size:10px;color:var(--rb-mute)}
+.rb-sub-d small{font-size:11px;color:var(--rb-mute)}
 .rb-sub-d.sel{color:var(--rb-on-acc,#fff);font-weight:700;background:var(--rb-acc-grad,var(--rb-acc));box-shadow:0 4px 12px color-mix(in srgb,var(--rb-acc) 35%,transparent)}
 .rb-sub-d.sel small{color:inherit;opacity:.8}
 @media (prefers-reduced-motion:reduce){.rb-sub-dial.pop .notch{animation:none}}

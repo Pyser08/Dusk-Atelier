@@ -7,6 +7,8 @@ const TAGS = "a|abbr|article|aside|audio|b|big|blockquote|body|br|button|caption
 const TAG = new RegExp(`<\\/?(?:${TAGS})\\b(?:\\s[^<>]*)?\\/?>`, "gi");
 const BLOCK = /^<\/?(?:br|p|div|li|tr|h[1-6]|blockquote|section|article|header|footer|details|summary|table|ul|ol|dl|dt|dd|hr|pre|figure|figcaption|main|nav|aside)\b/i;
 const ENT = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", "#39": "'" };
+// 2.5.7 기록이 끝난 응답에 삽화 표식({{inlay::…}}·![](…))만 덧붙은 경우: 이것을 뺀 글이 예전과 같으면 같은 응답으로 본다(다시 기록하지 않게)
+export const plainOf = (text) => { const s = String(text ?? ""); return /\{\{|!\[/.test(s) ? s.replace(/\{\{(?:inlay|inlayed|inlayeddata|image|img|asset|emotion|video|audio|raw|path)(?:::[^{}]*)?\}\}/gi, "").replace(/!\[[^\]\n]*\]\([^)\n]*\)/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim() : s; };
 export function cleanForMemory(text) {
   let s = String(text ?? "");
   if (!/[<&]/.test(s)) return s;

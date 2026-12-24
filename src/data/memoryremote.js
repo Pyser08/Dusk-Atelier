@@ -198,7 +198,20 @@ export function createMemoryRemote(api, { cellar, log = (...a) => console.log("[
       return write(k, null);
     },
   };
+  // 신고 #311: 한 기기에서 같은 폴더 쓰기가 0.1초 안에 2~4개 동시에 나가 자기들끼리 409로 부딪치고, 부딪칠 때마다 폴더(수 MB)를 통째로 다시 받았다
+  //   → 키마다 한 줄로: 앞 쓰기가 도는 동안 들어온 값은 가장 새것 하나만 남겼다가 앞 쓰기가 끝나면 이어서 보낸다(기다리던 쪽은 그 쓰기와 함께 끝남)
+  const lanes = new Map();
   async function write(k, v) {
+    const lane = lanes.get(k);
+    if (lane) return new Promise((res, rej) => { if (lane.next) { lane.next.v = v; lane.next.w.push([res, rej]); } else lane.next = { v, w: [[res, rej]] }; });
+    const l = { next: null }; lanes.set(k, l);
+    const drain = async () => {
+      try { while (l.next) { const n = l.next; l.next = null; try { await writeNow(k, n.v); n.w.forEach(([r]) => r()); } catch (e) { n.w.forEach(([, j]) => j(e)); } } }
+      finally { lanes.delete(k); }
+    };
+    try { return await writeNow(k, v); } finally { drain(); }   // 이 쓰기를 부른 쪽은 이어 보내기를 기다리지 않는다
+  }
+  async function writeNow(k, v) {
     await loadQueue();
     const base = cache.has(k) ? cache.get(k).rev : null;
     if (offline() || queue.some((x) => x.key === k)) return enqueue(k, v, base);
