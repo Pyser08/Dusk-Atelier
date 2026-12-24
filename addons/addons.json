@@ -112,7 +112,7 @@
       "id": "memory",
       "name": "장기기억·관계도",
       "category": "memory",
-      "version": "1.7.3",
+      "version": "1.7.4",
       "minCore": "2.6.3",
       "hooks": true,
       "desc": "응답마다 인물별 기억을 쌓아 다음 응답에 넣고, 리수폿 인물 위키·인물 관계도·회귀·호감도 HUD를 써요.",
@@ -139,8 +139,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "a43311f6ff92ab19b6fc27d994cc588e01b9ecb3c58363aa93e86ae576c574a5",
-      "size": 2928249
+      "sha256": "3ef5a9b52988ae4ecb11be35ad754fbfae286e69005d2f7733f3c86939126b9a",
+      "size": 2931216
     },
     {
       "id": "cache",

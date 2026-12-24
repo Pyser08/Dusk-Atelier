@@ -42,3 +42,4 @@ devlive.js
 makelive.js
 memlive.js
 toolslive.js
+redolive.js

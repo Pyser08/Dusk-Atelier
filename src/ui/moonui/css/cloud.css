@@ -110,3 +110,9 @@
 .dzp.hi{animation:hi 2s var(--out);border-radius:20px}
 /* 비어 있는 목록은 상자 테두리만 가는 줄로 남는다 (신고 #334) */
 .cld .sheet :is(ul.rows,.rec,ul.wl,ul.tls,ul.ads,ul.sets):empty{display:none}
+/* 신고 #336: 뒤 흐림은 굴릴 때마다 다시 계산한다. 폰에서는 거의 불투명한 색으로 바꾼다(유리 값을 직접 고른 사람은 그대로). 가벼운 화면과 느린 기기에서는 어디서나 뺀다 */
+.cel.cut{bottom:auto;overflow:hidden}
+#app[data-w=s]:not([data-lk-glass]) :is(.top,.nav)::before,#app[data-w=s]:not([data-lk-glass]) .nav::after,#app[data-w=s]:not([data-lk-glass]) .nav,#app:is([data-lk-lite],[data-slow]) *,#app:is([data-lk-lite],[data-slow]) *::before,#app:is([data-lk-lite],[data-slow]) *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#app[data-w=s]:not([data-lk-glass]) .top::before,#app:is([data-lk-lite],[data-slow]) .top::before{background:color-mix(in srgb,var(--sky0) 97%,transparent)}
+.cld#app[data-w=s]:not([data-lk-glass]) .top::before,.cld#app:is([data-lk-lite],[data-slow]) .top::before,#app[data-w=s]:not([data-lk-glass]) .nav::before,#app[data-w=s]:not([data-lk-glass]) .nav::after{background:color-mix(in srgb,var(--paper) 97%,transparent)}
+#app:is([data-lk-lite],[data-slow]):not([data-w=l]) .nav::before,#app:is([data-lk-lite],[data-slow]):not([data-w=l]) .nav::after{background:var(--paper)}

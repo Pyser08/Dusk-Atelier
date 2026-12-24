@@ -3,6 +3,7 @@
 // 규칙: 짝이 없는 칸은 비워 둔다(지어낸 값 금지). 화면이 불러온 뒤에 기록기가 새로 적은 항목은 지우지 않는다.
 import { loadUserName, userLabel } from "./username.js";
 import { memStore } from "./memstore.js";
+import { bfKey, bfRun, bfState, bfWatch } from "./bfprogress.js";
 import { isMe, visibleRecords, mem } from "./common.js";
 import { findDoc } from "../../../engine/personview.js";
 import { extraOf, nk, activeStatus, markAge, OUTFIT_PARTS } from "../../../engine/memextra.js";
@@ -61,7 +62,7 @@ const idOf = (r) => r?.id ? "#" + r.id : J(r);
 const hueHex = (s) => { let x = 0; for (const c of String(s)) x = (x * 31 + c.codePointAt(0)) % 360; const f = (n) => { const k = (n + x / 30) % 12, a = .42; return Math.round(255 * (.62 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0"); }; return "#" + f(0) + f(8) + f(4); };
 
 export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
-  let cur = null, f = null, idx = null, E = new Map(), now = 0, chain = Promise.resolve(), busy = 0, base = new Map(), known = new Map(), gaugeDefs = [], seq = 0;
+  let cur0 = null, cur = null, f = null, idx = null, E = new Map(), now = 0, chain = Promise.resolve(), busy = 0, base = new Map(), known = new Map(), gaugeDefs = [], seq = 0;
   const sayAt = (at) => at == null ? "" : `${at + 1}번째 답변`;
   const shown = (n) => isMe(n) ? userLabel() : String(n ?? "");
   const turn = (g) => Number.isInteger(g?.cursor?.at) ? g.cursor.at : 0, whenOf = (g) => [...(g?.scenes ?? [])].filter((x) => !x.orphan && x.when).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.when ?? "";
@@ -412,16 +413,44 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
     async figure(id, side) { const env0 = await envOf(), doc = adDoc(env0.folder, id); if (!doc) return null; const { bodyCard, LIFE_CSS } = await import("./lifecards.js"); const box = bodyCard({ ...env0, redraw: () => again().catch(() => {}) }, (_t, kids) => { const w = document.createElement("div"); w.append(...kids.filter(Boolean)); return w; }, doc, { side }); const svg = box?.querySelector?.(".rb-bodymap"); if (!svg) return null; const w = document.createElement("div"), css = document.createElement("style"); css.textContent = (LIFE_CSS.match(/@media \(hover:hover\)\{(?:\.rb-bodymap[^{}]*\{[^{}]*\})+\}|@keyframes rbPulse\{(?:[^{}]*\{[^{}]*\})+\}|\.rb-bodymap[^{}]*\{[^{}]*\}/g) ?? []).join("\n"); w.append(css, svg); return w; },
   };
 
+  // ── 다시 정리: 아직 기억 못 한 답변 + 인물 위키에 못 적은 답변을 한 번에 ──
+  const dueOf = (chat, c) => safe(() => ctx.memory?.flow?.runtime?.()?.care?.due?.({ chat, characterIndex: c.ci, chatIndex: c.ti }), 0) || 0;
+  let RD = null;   // { phase: "wiki" | "mem", stop }
+  const redoPlan = async () => {
+    const M = ctx.memory, c = cur0; if (!c || !Number.isInteger(c.ci)) throw new Error("리스에서 채팅을 연 뒤에 해 주세요");
+    const [i, g, chat] = await Promise.all([M.store.getIndex(), M.store.getFolder(c.chaId, c.chatId), ctx.api.getChatFromIndex(c.ci, c.ti)]), msgs = chat?.message ?? [], R = { from: 0, to: msgs.length - 1, size: i.settings?.backfillBatch };
+    const p = msgs.length && M.runner?.planBackfill ? M.runner.planBackfill(msgs, R, g) : null, h = p && holdOf(i) ? M.runner.planBackfill(msgs, { ...R, holdLast: true }, g) : p;
+    return { c, chat, left: p?.todo ?? 0, held: (p?.todo ?? 0) - (h?.todo ?? 0), failed: p?.failed ?? 0, calls: p?.calls ?? 0, wiki: dueOf(chat, c) };
+  };
+  const redo = {
+    plan: redoPlan,
+    state: () => { const c = cur0, b = c && bfState(bfKey(c.ci, c.ti)); return b ? { on: true, phase: "mem", n: b.n, t: b.t, stopping: b.stopping, paused: b.paused ? b.reason || "멈췄어요" : "" } : RD ? { on: true, phase: RD.phase, n: 0, t: 0, stopping: RD.stop } : null; },
+    watch: (fn) => bfWatch(fn),
+    stop: () => { if (RD) RD.stop = true; const c = cur0; if (c) bfState(bfKey(c.ci, c.ti))?.cancel(); },
+    resume: () => { const c = cur0; if (c) bfState(bfKey(c.ci, c.ti))?.resume(); },
+    async run(tell = () => {}) {
+      if (RD) throw new Error("이미 정리하고 있어요"); const my = RD = { phase: "wiki", stop: false };
+      try {
+        const M = ctx.memory, p = await redoPlan(), { c } = p, key = bfKey(c.ci, c.ti); if (bfState(key)) throw new Error("이미 정리하고 있어요");
+        let r = null, why = ""; tell();
+        if (p.wiki) await M.flow.runtime().care.retryNow();   // 위키를 먼저: 기억 정리가 위키 기록 결과를 그대로 쓴다
+        if (p.left && !my.stop) { my.phase = "mem"; const ctrl = new AbortController(); r = await bfRun(key, ctrl, null, (onProgress, control) => M.runner.backfill(c.ci, c.ti, { from: 0, to: (p.chat.message?.length ?? 1) - 1 }, { signal: ctrl.signal, onProgress, control })); why = r?.reasons?.[0] ?? ""; }
+        const q = await redoPlan().catch(() => null), before = p.left + p.wiki, after = q && q.c.chatId === c.chatId ? q.left + q.wiki : (r?.failed?.length ?? 0);
+        return { done: Math.max(0, before - after), left: after, stopped: my.stop, why };
+      } finally { RD = null; tell(); }
+    },
+  };
+
   return {
-    adult,
+    adult, redo,
     // 지금 채팅의 기록을 읽는다. 이 기기 저장소가 아니면(BardWiki) null → 화면은 옛 위키로 넘긴다
     async load(c) {
-      const n = ++seq, M = ctx.memory; if (!c || !M) { cur = f = null; return null; }
+      cur0 = c ?? null; const n = ++seq, M = ctx.memory; if (!c || !M) { cur = f = null; return null; }
       idx = await M.store.getIndex(); if (M.backend(idx.settings).id !== "local") { cur = f = null; return { other: true }; }
       const [g0, chat] = await Promise.all([M.store.getFolder(c.chaId, c.chatId), Number.isInteger(c.ci) ? ctx.api.getChatFromIndex(c.ci, c.ti).catch(() => null) : null]); await loadUserName(ctx, { chat });
       gaugeDefs = await Promise.resolve(M.gauge?.getDefs?.(c.chaId)).catch(() => []) ?? []; if (n !== seq) return null;
       // 이 채팅의 답변 가운데 몇 개를 기억했나(‘지난 대화 분석’과 같은 계산)
-      const msgs = chat?.message ?? [], plan = msgs.length ? safe(() => M.runner?.planBackfill(msgs, { from: 0, to: msgs.length - 1, size: idx.settings?.backfillBatch, holdLast: holdOf(idx) }, g0), null) : null, all = plan && safe(() => M.runner.planBackfill(msgs, { from: 0, to: msgs.length - 1, all: true, size: idx.settings?.backfillBatch }, g0), null); progress({ total: Math.max(all?.total ?? 0, plan?.todo ?? 0), left: plan?.todo ?? 0 });
+      const msgs = chat?.message ?? [], plan = msgs.length ? safe(() => M.runner?.planBackfill(msgs, { from: 0, to: msgs.length - 1, size: idx.settings?.backfillBatch, holdLast: holdOf(idx) }, g0), null) : null, all = plan && safe(() => M.runner.planBackfill(msgs, { from: 0, to: msgs.length - 1, all: true, size: idx.settings?.backfillBatch }, g0), null); progress({ total: Math.max(all?.total ?? 0, plan?.todo ?? 0), left: plan?.todo ?? 0, bad: chat ? dueOf(chat, c) : 0, redo: !!(M.runner?.planBackfill && all) });
       AD.chat = chat; const g = g0 ? structuredClone(g0) : null; if (!g) { cur = c; f = null; changed({ people: [], lock: [], none: true }); return null; }
       const sig = J([c.chaId, c.chatId, g.updatedAt ?? 0, Object.values(idx.folders ?? {}).find((x) => x.chaId === c.chaId && x.chatId === c.chatId)?.updatedAt ?? 0, chat?.message?.length ?? 0, userLabel(), gaugeDefs.length]);
       if (sig === lastSig && f && cur?.chatId === c.chatId) { cur = c; return f; } lastSig = sig;   // 그대로면 화면을 다시 그리지 않는다

@@ -11,3 +11,9 @@
 .cal .sh .mz-ub{flex:none}
 .wtp i:empty{display:none}
 .cal .sh .mz-ub,.cal .mz-ub{color:#fff}
+/* 기억 화면: 큰 버튼 아래 다시 정리 */
+.wsub{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:4px;padding:0 4px;color:#fff;font-size:15px;font-weight:600;letter-spacing:-.02em;white-space:nowrap;transition:transform .3s var(--pop)}.wsub:active{transform:scale(.96);transition-duration:.06s}.wsub svg{width:18px;height:18px}
+.cld #mbtn .wsub{color:var(--blue);width:100%;justify-content:center}.cld#app[data-w=l] #mbtn .wsub{width:auto}
+.rdb svg{animation:rdsp 1s linear infinite}@keyframes rdsp{to{transform:rotate(1turn)}}
+.rdl .row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:64px;padding:10px 0}.rdl .row>span{display:grid;gap:2px;min-width:0}.rdl b{font-weight:600}.rdl em{flex:none;font-style:normal;font-weight:600;font-variant-numeric:tabular-nums}
+.rdg{display:grid;gap:12px;margin:20px 0 8px}.rdg i{height:8px;border-radius:4px;background:var(--low2);overflow:hidden}.rdg u{display:block;height:100%;border-radius:4px;background:var(--blue);transition:width .4s var(--out)}

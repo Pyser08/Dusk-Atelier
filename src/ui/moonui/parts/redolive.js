@@ -1,0 +1,19 @@
+/* ═══ 다시 정리 ═══ 기억 화면의 큰 버튼 아래(12-24 사용자 요청): 아직 정리 안 한 답변과 실패한 기록을 찾아 한 번에 다시 한다.
+   세는 것과 돌리는 것은 장기기억 애드온(wikifeed.js redo)이 한다. 옛 애드온이면 버튼이 없다 */
+const RDO = () => HW()?.redo, rdS = () => RDO()?.state?.() ?? null, rdT = (s) => s.stopping ? "멈추고 있어요" : s.paused ? "잠깐 멈췄어요" : s.t ? `정리하고 있어요 ${Math.min(s.n, s.t)}/${s.t}` : "정리하고 있어요";
+{ const m0 = mbtn; mbtn = () => { const R = st.on && st.redo && st.total ? RDO() : null; if (!R) return m0(); const s = rdS();
+    if (s) return `<button class="wbtn rdb" data-fx="redo">${ic("loader-circle")}<span>${rdT(s)}</span></button>`;
+    return m0().replace('id="fill"', 'id="fill" data-fx="redo"') + (st.left ? "" : `<button class="wsub" data-fx="redo">${ic("rotate-cw")}${st.bad ? `실패한 ${st.bad}개 다시 정리` : "빠진 것 다시 정리"}</button>`); }; }
+const rdPaint = () => { if (st.tab !== "memory") return; const e = $("#mbtn"); if (!e) return; const s = rdS(), t = $(".rdb span", e); if (s && t) t.textContent = rdT(s); else { const h = mbtn(); if (e.innerHTML !== h) e.innerHTML = h; } };
+let rdP = null, rdW = null, rdOn = false; const rdRe = () => { rdPaint(); if (rdOn && pan.classList.contains("on") && $("#rdo", pan)) panRe?.(); };
+const rdV = () => { const s = rdS(), p = rdP, L = [];
+  if (s) return `<div id="rdo"><p class="sub" style="margin-top:6px">${s.phase === "wiki" ? "인물 위키에 못 적은 답변부터 다시 적고 있어요." : "아직 기억 못 한 답변을 읽고 있어요."} 이 창을 닫아도 계속해요.</p><div class="rdg" role="status"><b>${rdT(s)}</b>${s.t ? `<i><u style="width:${Math.round(s.n / s.t * 100)}%"></u></i>` : ""}${s.paused ? `<span class="sub">${esc(s.paused)}</span>` : ""}</div><div class="acts">${s.paused ? `<button class="btn" data-fx="redoc">계속하기</button>` : ""}<button class="btn soft" data-fx="redox"${s.stopping ? " disabled" : ""}>그만하기</button></div></div>`;
+  if (!p) return `<div id="rdo"><p class="none">${ic("loader-circle")}안 된 것을 찾고 있어요</p></div>`; if (p.err) return `<div id="rdo"><p class="none">${esc(p.err)}</p></div>`;
+  const old = p.left - p.held; if (old) L.push(["아직 기억 못 한 답변", `${old}개`, p.failed ? `그중 ${p.failed}개는 지난번에 실패했어요` : ""]); if (p.wiki) L.push(["인물 위키에 못 적은 답변", `${p.wiki}개`, "지난번에 실패했어요"]); if (p.held) L.push(["방금 받은 답변", `${p.held}개`, "그냥 두면 다음 말을 보낼 때 저절로 정리해요"]);
+  return `<div id="rdo">${L.length ? `<ul class="rows rdl">${L.map(([n, v, d]) => `<li><div class="row"><span><b>${n}</b>${d ? `<span class="sub">${d}</span>` : ""}</span><em>${v}</em></div></li>`).join("")}</ul><p class="sub">AI를 ${p.calls + p.wiki}번쯤 불러요. 이미 쌓인 기억은 그대로 있어요.</p>` : `<div class="empty">${lm(1, 72)}<b>모두 정리돼 있어요</b><span class="sub">빠지거나 실패한 답변이 없어요.</span></div>`}<div class="acts">${L.length ? `<button class="btn" data-fx="redogo">${ic("rotate-cw")}다시 정리하기</button>` : ""}<button class="btn soft" data-fx="redor">범위를 골라 다시 하기</button></div></div>`; };
+const rdLoad = async () => { rdP = null; try { rdP = await RDO().plan(); } catch (e) { rdP = { err: e?.message ?? String(e) }; } rdRe(); };
+FX.redo = (_, b) => { if (!RDO()) return H.home.analyze(); rdW ??= RDO().watch(() => rdRe()); rdP = null; PW("다시 정리", rdV, b); rdOn = true; if (!rdS()) rdLoad(); };
+FX.redor = () => { closePan(); H.home.analyze(); }; FX.redox = () => { RDO()?.stop(); rdRe(); }; FX.redoc = () => { RDO()?.resume(); rdRe(); };
+FX.redogo = async () => { const R = RDO(); if (!R || rdS()) return; let r; const p = R.run(rdRe); rdRe(); try { r = await p; } catch (e) { say1(e, "다시 정리하지 못했어요"); rdLoad(); return; } finally { rdPaint(); }
+  H.home.load?.(); await H.memLoad?.(); if ($("#rdo", pan) && pan.classList.contains("on")) rdLoad(); if (r.done) kick(.8);
+  toast(r.stopped ? `그만했어요. ${r.done}개를 정리했어요` : !r.left ? "모두 정리했어요" : `${r.done ? `${r.done}개를 정리했고, ` : ""}${r.left}개는 또 실패했어요${r.why ? `: ${esc(String(r.why).slice(0, 90))}` : ""}`, r.left && !r.stopped ? ["이유 보기", () => { closePan(); go("memx"); }] : undefined); };

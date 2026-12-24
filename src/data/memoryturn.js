@@ -575,6 +575,8 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     }
     const care = {
       pending: () => failedRecords().length,
+      // 이 채팅에서 지금 '다시 정리'로 정말 다시 할 수 있는 수(리롤·삭제된 답변의 실패 기록은 빼고)
+      due: ({ chat, characterIndex, chatIndex }) => { try { return catchUpRecords(wiki.snapshot(), { characterIndex, chatIndex, messages: chat?.message ?? [], manual: true }).length; } catch { return 0; } },
       // 예전엔 auto.retry()를 10번 불러 가장 최근 실패 하나만 되풀이했다 → 미해결 응답을 하나씩 차례로
       retryNow: async () => {
         if (await botPotOff()) return 0;
