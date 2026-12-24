@@ -150,7 +150,7 @@ window.bootApp = async (seed, opts = {}) => {
   if (opts.memory) {  // 기억 탭까지 실제 저장소·흐름으로 띄운다(훅 등록은 가짜 api라 건너뜀)
     const memory = createMemory(api, { potLibrary: POT_PROMPTS });
     await memory.store.getIndex();
-    app.ctx.memory = memory;
+    Object.defineProperty(app.ctx, "memory", { value: memory, writable: true, configurable: true });   // 신고 #335: 복사({ ...ctx })로 딸려 가지 않게(애드온이 옛 본체에서도 돌아야 한다)
     if (opts.host) await memory.injector.start();   // 실제 요청 훅으로 기억 블록을 넣게 한다
     if (opts.story) {  // 화면 사진용 기록·마지막 요청을 미리 채운다
       const rec = (id, act, g, at, extra = {}) => ({ id, act, g, at, at_ms: 1700000000000 + at * 60000, orphan: false, user: false, pin: false, ...extra });

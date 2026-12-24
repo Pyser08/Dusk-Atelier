@@ -21,7 +21,7 @@ FX.elmv = (id, b) => toolP("어느 책장으로 옮길까요?", UL([...EL.sh.fil
 FX.elmvk = async (a) => { const [id, f] = a.split("|"); if (await elDo(null, "", () => ELF.put([id], f || null)) === null) return; closePan(); elR(); toast(`‘${esc(elBk(id)[0].n)}’에 꽂았어요`); };
 /* 책장 */
 FX.elnew = (i, b) => { const s = EL.sh[+i], L = elAll().filter((x) => !s.b.includes(x)); toolP(`‘${esc(s.n)}’에 넣을 책`, L.length ? UL(L.map((x) => ui(esc(x.n), esc(elBk(x.id)[0].n), sBtn(`elmvk:${x.id}|${s.id}`, "꽂기")))) : `<p class="none">모든 책이 이 책장에 있어요.</p>`, b); };
-FX.elsok = async (_, b) => { const v = $("#els").value.trim(); if (!v) return $("#els").focus(); if (await elDo(b, "만드는 중", () => ELF.add(v)) !== null) { closePan(); elR(); toast("책장을 만들었어요"); } };
+FX.elsok = async (_, b) => { const v = $("#els").value.trim(); if (!v) return askIn("#els"); if (await elDo(b, "만드는 중", () => ELF.add(v)) !== null) { closePan(); elR(); toast("책장을 만들었어요"); } };
 FX.elsh = (i, b) => { const s = EL.sh[+i], on = s.b.length && !s.b.some((x) => x.todo.length) && s.b.some((x) => x.on.length); toolP(esc(s.n), `<label class="mz-f"><span>이름</span><input id="els" value="${esc(s.n)}"></label><div class="acts"><button class="btn" data-fx="elsrn:${i}">저장</button>${s.b.some((x) => x.todo.length || x.on.length) ? sBtn("elsall:" + i, on ? "이름 겹침 막기 끄기" : "모두 이름 겹침 막기") : ""}<button class="btn soft dan" data-fx="elsrm:${i}">${ic("trash-2")}책장만 지우기</button></div>`, b); };
 FX.elsrn = async (i, b) => { const v = $("#els").value.trim(); if (v && await elDo(b, "저장하는 중", () => ELF.name(EL.sh[+i].id, v)) !== null) { closePan(); elR(); } };
 FX.elsall = (i) => { const L = EL.sh[+i].b, T = L.filter((x) => x.todo.length); closePan(); elAllOn((T.length ? T : L.filter((x) => x.on.length)).map((x) => x.id), T.length); };

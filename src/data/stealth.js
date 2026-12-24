@@ -133,12 +133,13 @@ export function splitModel(label) {
   return m && m[1] ? [m[1], m[2]] : [t, ""];
 }
 function mobileInputCss(P, L) {
-  const S = "div:has(> .text-input-area)", menu = `${S} > :is(div, button):not(.text-input-area):not(.button-icon-send):not(.composer-expand-btn):not(:has(.loadmove)):has(svg)`;
+  // 신고 #334: 리스 2026.12.240부터 ☰ 메뉴(.risu-chat-menu)가 입력줄 상자 안에 있다 → 아이콘 버튼으로 보고 숨기지 않게 뺀다
+  const S = "div:has(> .text-input-area)", menu = `${S} > :is(div, button):not(.text-input-area):not(.risu-chat-menu):not(.button-icon-send):not(.composer-expand-btn):not(:has(.loadmove)):has(svg)`;
   const expand = `${S} > .composer-expand-btn`;   // 포켓리스 '채팅 키우기' 버튼 → 모델 알약으로 보이게(누르면 그대로 키우기, 사용자 지정 11-12)
   const send = `${S} > .button-icon-send.button-icon-send`, stop = `${S} > div:has(> .loadmove)`;
   // 포켓리스 등은 '채팅 키우기' 같은 아이콘 버튼이 더 있어 '+'가 둘 떴다(11-12). 메뉴가 보내기 바로 뒤가 아닌 판도 있어(0.3.50에서 둘 다 사라짐)
   // → 아이콘 버튼 중 첫 번째만 '+', 뒤따르는 아이콘 버튼은 숨긴다(진단 '입력창 추적'으로 판별 순서 확인 필요)
-  const btn = ":is(div, button):not(.text-input-area):not(.button-icon-send):not(.composer-expand-btn):not(:has(.loadmove)):has(svg)";
+  const btn = ":is(div, button):not(.text-input-area):not(.risu-chat-menu):not(.button-icon-send):not(.composer-expand-btn):not(:has(.loadmove)):has(svg)";
   const extra = `${S} > ${btn} ~ ${btn}`;
   const hideIco = `${S} > :not(.text-input-area) > svg { display: none !important; }
   ${extra} { display: none !important; }
@@ -212,8 +213,10 @@ export function buildStealth(id, opts = {}) {
   &:focus-within { border-color: var(--st-dim); }
   ${mlab}
   ${llab}
-  > div, > button { margin: 0 0 0 4px !important; border: none !important; border-radius: 10px !important; background: transparent !important; color: var(--st-dim) !important; padding: 7px !important; align-self: flex-end; }
-  > div:hover, > button:hover { color: var(--st-fg) !important; background: var(--st-bubble) !important; }
+  /* 메뉴는 버튼 모양에서 빼고 입력줄 바로 위에 띄운다(:where라 보내기 버튼 규칙의 우선순위는 그대로) */
+  > div:where(:not(.risu-chat-menu)), > button { margin: 0 0 0 4px !important; border: none !important; border-radius: 10px !important; background: transparent !important; color: var(--st-dim) !important; padding: 7px !important; align-self: flex-end; }
+  > div:where(:not(.risu-chat-menu)):hover, > button:hover { color: var(--st-fg) !important; background: var(--st-bubble) !important; }
+  > .risu-chat-menu { position: absolute; right: 0; width: max-content; max-width: 100%; bottom: calc(100% + 8px); max-height: 70vh; overflow-y: auto; }
   > .button-icon-send { background: var(--st-accent) !important; color: #fff !important; }
   > .button-icon-send:hover { filter: brightness(1.08); }
 }
@@ -226,7 +229,7 @@ export function buildStealth(id, opts = {}) {
   ${P.mob ? "" : `  /* 클로드 앱 입력창: 위는 글 칸, 아래 한 줄에 리스 버튼 · 모델 칩 · 둥근 보내기. 리스 버튼은 지우지 않고 작게 */
   div:has(> .text-input-area) { width: calc(100% - 20px) !important; max-width: none; margin: ${P.shell && L.note ? 30 : 8}px 10px 10px !important; padding: 10px 8px 8px !important; border-radius: ${Math.max(P.input, 24)}px; flex-wrap: wrap !important; align-items: center !important; column-gap: 2px; row-gap: 4px; }
   div:has(> .text-input-area) > .text-input-area { flex: 1 0 100% !important; order: -1; min-height: 40px; margin: 0 !important; padding: 4px 10px !important; font-size: 16px !important; }
-  div:has(> .text-input-area) > div, div:has(> .text-input-area) > button { flex: none; margin: 0 !important; padding: 6px !important; transform: scale(.9); }
+  div:has(> .text-input-area) > div:where(:not(.risu-chat-menu)), div:has(> .text-input-area) > button { flex: none; margin: 0 !important; padding: 6px !important; transform: scale(.9); }
   div:has(> .text-input-area) > .button-icon-send { order: 3; margin-left: auto !important; width: 40px; height: 40px; border-radius: 50% !important; display: flex; align-items: center; justify-content: center; transform: none; }
   ${L.model ? `div:has(> .text-input-area)::after { position: static; order: 2; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-left: 2px; padding: 6px 12px; border-radius: 999px; background: var(--st-bubble); color: var(--st-fg); font-size: 13px; white-space: nowrap; }` : ""}
   ${P.shell && L.note ? `div:has(> .text-input-area)::before { content: "${cssText(L.note)}"; position: absolute; left: 6px; top: -24px; bottom: auto; color: var(--st-dim); font-size: 12.5px; white-space: nowrap; pointer-events: none; }` : ""}`}
@@ -267,8 +270,8 @@ body { background: var(--st-bg) !important; color: var(--st-fg); }
 div:has(> .default-chat-screen) { background: var(--st-bg) !important; background-image: none !important; }
 .default-chat-screen { font-size: ${code ? 14 : 15}px; line-height: ${code ? 1.55 : 1.65}; }`,
     hideSidebar || SB
-      ? (SB ? `.rs-sidebar, .risu-sidebar { background: var(--st-side) !important; box-shadow: none !important; border-right: 1px solid var(--st-line); }` : `.rs-sidebar, .risu-sidebar { display: none !important; }`)   // 클로드 계열: 순정 사이드바를 열면 그게 보이고 스텔스 사이드바가 숨는다(stealth-shell nativeSidebarOpen)
-      : `.rs-sidebar, .risu-sidebar { background: var(--st-side) !important; box-shadow: none !important; border-right: 1px solid var(--st-line); }`,
+      ? (SB ? `.rs-sidebar, .risu-sidebar, .sidebar-layout-slot .setting-area { background: var(--st-side) !important; box-shadow: none !important; border-right: 1px solid var(--st-line); }` : `.rs-sidebar, .risu-sidebar { display: none !important; }`)   // 클로드 계열: 순정 사이드바를 열면 그게 보이고 스텔스 사이드바가 숨는다(stealth-shell nativeSidebarOpen)
+      : `.rs-sidebar, .risu-sidebar, .sidebar-layout-slot .setting-area { background: var(--st-side) !important; box-shadow: none !important; border-right: 1px solid var(--st-line); }`,
     blurAvatars ? `.sidebar-avatar, .avatar img, .avatar div { filter: grayscale(1) blur(4px) opacity(.4); }` : "",
     SB
       ? `:root { --st-sw: ${SB === "codex" ? "clamp(290px, 21vw, 340px)" : "clamp(220px, 16vw, 290px)"}; }
@@ -342,7 +345,7 @@ export function offHome(css) {
     .replace(/^button, input, textarea, select \{/m, `${ON} button, ${ON} input, ${ON} textarea, ${ON} select {`)
     .replace(/^code, pre, kbd, samp \{/m, `${ON} code, ${ON} pre, ${ON} kbd, ${ON} samp {`)
     .replace(/^body \{/m, `${ON} {`)
-    .replace(/^\.rs-sidebar, \.risu-sidebar \{/m, `${ON} .rs-sidebar, ${ON} .risu-sidebar {`)
+    .replace(/^\.rs-sidebar, \.risu-sidebar(, \.sidebar-layout-slot \.setting-area)? \{/m, (_, wide) => `${ON} .rs-sidebar, ${ON} .risu-sidebar${wide ? `, ${ON} .sidebar-layout-slot .setting-area` : ""} {`)   // 신고 #334: 새 리스의 넓은 칸
     // 0.3.44: 사이드바 아바타 흐림이 홈(채팅 밖)에서도 걸려 리스 순정 사이드바의 캐릭터 목록이 다 흐려졌다
     .replace(/^\.sidebar-avatar, \.avatar img, \.avatar div \{/m, `${ON} .sidebar-avatar, ${ON} .avatar img, ${ON} .avatar div {`);
 }

@@ -19,7 +19,7 @@ const optsOf = (o) => (Array.isArray(o) ? o.map((x) => [x.value, x.label]) : [])
 
 export function createSetRows(ctx, { toast }) {
   const M = ctx.memory, hasMem = !!M?.store, acts = settingsActions(ctx, () => reload());
-  let CX = []; try { CX = ctxDefs(ctx); } catch { /* 옛 환경 */ }
+  let CX = []; try { CX = ctxDefs(ctx).filter((d) => d.id !== "app.layout");   /* 이전 화면의 메뉴 위치: 이 화면은 꾸미기 → 모양 → 메뉴 자리를 쓴다 (신고 #334) */ } catch { /* 옛 환경 */ }
   let S = null, presets = [], onValues = () => {};
   const byId = new Map();
   const rowOf = (d) => {

@@ -27,18 +27,19 @@ export async function loadUserName(ctx, opts = {}) {
 }
 // 화면 조각 안의 글자를 바꾼다(입력칸·편집 영역은 건드리지 않음 — 저장 값이 바뀌면 안 되니까). 부분 갱신도 따라가게 지켜본다.
 const SKIP = new Set(["INPUT", "TEXTAREA", "SELECT", "OPTION", "SCRIPT", "STYLE"]);
-function fix(node) {
-  if (node.nodeType === 3) { if (node.nodeValue.includes("{{")) { const p = node.parentElement; if (!p || SKIP.has(p.tagName) || p.isContentEditable) return; const t = userText(node.nodeValue); if (t !== node.nodeValue) node.nodeValue = t; } return; }
+function fix(node, ok) {
+  if (node.nodeType === 3) { if (node.nodeValue.includes("{{")) { const p = node.parentElement; if (!p || SKIP.has(p.tagName) || p.isContentEditable || ok && !ok(p)) return; const t = userText(node.nodeValue); if (t !== node.nodeValue) node.nodeValue = t; } return; }
   if (node.nodeType !== 1 || SKIP.has(node.tagName) || node.isContentEditable) return;
   const doc = node.ownerDocument, w = doc.createTreeWalker(node, 4);
   const list = []; while (w.nextNode()) if (w.currentNode.nodeValue.includes("{{")) list.push(w.currentNode);
-  for (const t of list) fix(t);
+  for (const t of list) fix(t, ok);
 }
-export function watchUserName(host) {
-  fix(host);
+// ok(부모 요소): 바꿔도 되는 자리인지(달 화면은 봇 설명·코드처럼 원문을 보여 줄 곳을 뺀다)
+export function watchUserName(host, ok = null) {
+  fix(host, ok);
   const MO = host.ownerDocument?.defaultView?.MutationObserver;
   if (!MO) return null;
-  const mo = new MO((muts) => { for (const m of muts) { if (m.type === "characterData") fix(m.target); else m.addedNodes.forEach(fix); } });
+  const mo = new MO((muts) => { for (const m of muts) { if (m.type === "characterData") fix(m.target, ok); else m.addedNodes.forEach((n) => fix(n, ok)); } });
   mo.observe(host, { childList: true, subtree: true, characterData: true });
   return mo;
 }

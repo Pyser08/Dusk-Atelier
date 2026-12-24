@@ -300,7 +300,7 @@ async function start() {
   Object.defineProperty(app.ctx, "cacheLayout", { configurable: true, get: () => app.ctx.ext.get("svc", "cachelayout") ?? null });
   app.ctx.chatMenu = chatMenu;
   app.ctx.menuOrder = menuOrder;
-  for (const [k, id] of [["memory", "memory"], ["affhud", "affhud"], ["memoryButton", "memoryButton"]]) Object.defineProperty(app.ctx, k, { configurable: true, get: () => app.ctx.ext.get("svc", id) ?? null });
+  for (const [k, id] of [["memory", "memory"], ["affhud", "affhud"], ["memoryButton", "memoryButton"]]) Object.defineProperty(app.ctx, k, { configurable: true, enumerable: true, get: () => app.ctx.ext.get("svc", id) ?? null });
   Object.defineProperty(app.ctx, "provider", { configurable: true, get: () => app.ctx.ext.get("svc", "provider") ?? null });
   // 위젯 홈(v1.9.2): 기본 꺼짐. 켜져 있으면 시작해서 메뉴 버튼을 달고, Dusk 창을 열 땐 먼저 닫아 같은 플러그인 화면을 번갈아 쓴다
   // ProtLink+(v1.9.2): 기본 켜짐. Proton Drive 링크를 캐릭터·모듈·플러그인에 연결해 두고 새 파일을 받아 Dusk 업데이트로 넘긴다.

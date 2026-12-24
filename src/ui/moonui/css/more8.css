@@ -28,3 +28,4 @@
 #app[data-w=s]:has(.pan.on) .toast{bottom:auto;top:calc(var(--top) + 4px);transform:translate(-50%,-90px)}#app[data-w=s]:has(.pan.on) .toast.on{transform:translate(-50%,0)}
 #app[data-w=s][data-tab=world] .wtabs:has([data-we=line]){overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain}.wtabs::-webkit-scrollbar{display:none}#app[data-w=s][data-tab=world] .wtabs:has([data-we=line]) button{flex:0 0 auto;padding:0 11px;min-width:48px;white-space:nowrap}
 .qt{min-height:44px}#pwb>.tfl:first-child,#pwb>.mz-ps:first-child{margin-top:12px}#pwb>.tfl+.tfl{margin-top:10px}
+#app[data-w=s][data-tab=world] .wtabs:has([data-we=line]) .wdot{bottom:0}

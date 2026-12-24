@@ -25,6 +25,7 @@ import { normalizeTheme, parseThemeCode, simpleTheme } from "../theme.js";
 import { sizeOf } from "../lookparts.js";
 import { icon } from "../icons.js";
 import { h } from "../dom.js";
+import { loadUserName, watchUserName } from "../screens/memory/username.js";
 import { TABS, SECTION_NAMES, tabHidden, tabMissing } from "../tabs.js";
 
 // 앱의 탭 ↔ 화면. 한 탭에 화면이 여럿이면(설정) 첫 번째가 대문
@@ -41,6 +42,9 @@ const KID = { plugins: "plugs", protlink: "links", relmap: "rmap", cards: "cards
 export function createMoonHost({ win, body, state, prefs, go, moved, close, getCtx }) {
   const el = h("div", { class: "dkmw", hidden: true });
   let API = null, made = null, on = false, shown = "", base = {}, rows = null, ads = null, home = null, cache = null, man = null, bots = null, first = null, saveT = 0, guideEnd = null, plug = null, link = null, tool = null, craft = null, aim = null, theme = null, shelf = null, pix = null, dev = null, maker = null, hadMem = false, wiki = null, wfrom = null, wst = "wait";
+  // 신고 #334: 기억을 보여 주는 화면에서는 {{user}} 대신 지금 이름을 보인다(보이는 글만, 저장된 값은 그대로). 봇 설명·코드처럼 원문이 필요한 곳은 뺀다
+  const NAMED = new Set(["home", "memory", "world", "who", "cards", "branch", "rmap", "memx"]); let nameMo = null;
+  const named = (e) => !e.closest("pre,code,.cde") && NAMED.has(e.closest(".scr")?.dataset.s ?? API?.at());
   const ui = () => prefs.ui ?? {}, saveUi = (v) => { if (prefs.ui) Object.assign(prefs.ui, v); prefs.saveUi?.(v)?.catch?.((e) => getCtx().toast?.(`저장하지 못했어요: ${e?.message ?? e}`, { error: true })); };
   const setTheme = (p) => { const theme = simpleTheme({ ...ui().theme, ...p }); prefs.noteUi({ theme }); getCtx().applyTheme(); saveUi({ theme }); };
   const tabOf = (t) => TABS.find((x) => x.id === t);
@@ -53,7 +57,7 @@ export function createMoonHost({ win, body, state, prefs, go, moved, close, getC
 
   function make() {
     const ctx = getCtx();
-    el.innerHTML = SHELL; win.append(el); hadMem = !!ctx.memory?.store; ctx.moonGuide = guide;
+    el.innerHTML = SHELL; win.append(el); hadMem = !!ctx.memory?.store; ctx.moonGuide = guide; loadUserName(ctx).finally(() => { nameMo ??= watchUserName(el, named); });
     rows = createSetRows(ctx, { toast: (t) => API?.toast(t) });
     ads = createAddonFeed(ctx, { toast: (t) => API?.toast(t), changed: (L) => API?.addons(L) });
     home = createHomeFeed(ctx, { changed: (o) => API?.fill(o) });
@@ -136,7 +140,7 @@ export function createMoonHost({ win, body, state, prefs, go, moved, close, getC
   }
   // 인물위키 읽기: 장기기억 애드온이 내주는 것을 쓴다(애드온이 다시 켜지면 새것으로 바꾼다)
   async function loadWiki() {
-    const ctx = getCtx(), make = ctx.ext?.get?.("svc", "memoryui")?.wikiFeed;
+    const ctx = getCtx(), make = ctx.ext?.get?.("svc", "memoryui")?.wikiFeed; await loadUserName(ctx);   // 채팅을 바꾸면 이름도 바뀐다
     if (!make) { wiki = wfrom = null; wst = "old"; return; }
     if (make !== wfrom) { wfrom = make; wiki = make(ctx, { toast: (t) => API?.toast(t), changed: (o) => API?.wiki(o), progress: (o) => API?.prog(o) }); }
     try { const c = await ctx.memory?.switches?.currentChat?.({ fresh: true }); if (!c) { wst = "ok"; API?.wiki({ people: [], lock: [], none: true, noChat: true }); return; } const r = await wiki.load({ chaId: c.chaId, chatId: c.chatId, ci: c.ci, ti: c.ti }); wst = r?.other ? "old" : "ok"; }
