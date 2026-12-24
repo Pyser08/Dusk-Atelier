@@ -32,6 +32,8 @@
 | 무작위 | `src/data/adultseed.js` `seedWikiNow` | 성인만 |
 | 저장 전 | `src/data/nsfwturn.js` `dropNonAdult` | 매 턴 기록의 답에서 취향·성감대·행위·잠자리 항목을 뺌 |
 | 저장 전 | 〃 `dropNonAdultAims` | 성관계 계획. 상대가 NPC면 둘 다 성인이어야 함. 상대가 유저면 유저가 미성년일 때 뺌 |
+| 저장 전 | 〃 `dropNonAdultCycle` → `memoryturn.js` | 월경·임신 보고(12-24). 확인하지 못하면 그 보고는 버림. 나는 페르소나 설명의 나이로 |
+| 묻기 전 | `recorder.js`·`cyclereport.js`·`pot/cycle-tracking.js` 지침 | '성인 여성만' 문장(11-13 45207e7에서 빠졌던 것)을 되살림 |
 | 저장 전 | 〃 `seedZones` | 성감대 무작위 채우기 |
 | 화면 | `nsfwcard.js`·`adultcands.js`·`adultreroll.js`·`lifecards.js` | 버튼을 누를 때 `adultAllowed` |
 | AI 새로고침 | `src/data/pot/person-refresh.js` `refreshAdult` | 원래 있던 연결. 함수가 살아나 다시 작동 |

@@ -19,10 +19,11 @@ import { personaInfo, currentChatObj } from "./profileseed.js";
 import { restoreBody, saveBody } from "../engine/bodysnap.js";
 import { aliveIn } from "../engine/memoryreconcile.js";
 import { adultStatuses } from "./adultgate.js";
+import { isCycleSection } from "../engine/pot/cycle-tracking.js";
 import { EXT_TRAITS } from "../engine/recorder.js";
 
 // 12-12 나이 확인: 성인으로 확인되지 않은 인물의 성적인 보고를 뺀다. ages: { 문서 id: 상태 }
-const SEX_KINDS = new Set(["adultpref", "taste", "sexval", "zone", "act", "touch", "sat", "past", "gauge"]);
+const SEX_KINDS = new Set(["adultpref", "taste", "sexval", "zone", "act", "touch", "sat", "past", "gauge", "cum", "hist", "mark"]);
 const docOfName = (f, name) => { const docs = characterDocs(f); return docs.find((x) => [x.title, ...(x.aliases ?? [])].some((n) => key(n) === key(name))) ?? docs.find((x) => sameKoreanPerson(x.title, name)); };
 export function dropNonAdult(f, reports, ages) {
   return (reports ?? []).filter((r) => {
@@ -31,16 +32,22 @@ export function dropNonAdult(f, reports, ages) {
     const d = docOfName(f, r.name); return !!d && ages[d.id] === "adult";
   });
 }
+// 월경·임신 보고: 성인으로 확인된 인물 것만(상대도 미성년이면 그 관계는 뺀다)
+export function dropNonAdultCycle(f, reports, ages) {
+  return (reports ?? []).filter((r) => ages[docOfName(f, r?.name)?.id] === "adult").map((r) => r.sex?.length ? { ...r, sex: r.sex.filter((x) => ages[docOfName(f, x?.partner)?.id] !== "minor") } : r);
+}
 // 성관계 계획: 하는 쪽은 성인 확인 필요, 상대가 NPC면 그쪽도. 상대가 나면 미성년일 때만 뺀다
 export const sexPairOk = (f, ages, actor, target) => { const x = docOfName(f, actor), y = docOfName(f, target); return ages[x?.id] === "adult" && (y?.id === USER_NSFW_ID ? ages[y.id] !== "minor" : ages[y?.id] === "adult"); };
-export const hasSexual = (f) => Object.keys(f?.nsfw ?? {}).length > 0 || (f?.userAdult ?? []).length > 0 || Object.values(f?.life?.p ?? {}).some((L) => L?.lust > 0 || L?.sex?.n > 0) || Object.values(f?.drive?.goals ?? {}).some((g) => g?.kind === "sex") || Object.values(f?.wiki?.people?.profiles ?? {}).some((x) => x?.sexualDesire?.text || x?.paraphilia?.text);
+export const hasSexual = (f) => Object.keys(f?.nsfw ?? {}).length > 0 || (f?.userAdult ?? []).length > 0 || !!f?.userCycle?.state || (f?.extra?.marks ?? []).length > 0 || Object.values(f?.wiki?.documents ?? {}).some((d) => d?.sections?.some(isCycleSection)) || Object.values(f?.life?.p ?? {}).some((L) => L?.lust > 0 || L?.sex?.n > 0) || Object.values(f?.drive?.goals ?? {}).some((g) => g?.kind === "sex") || Object.values(f?.wiki?.people?.profiles ?? {}).some((x) => x?.sexualDesire?.text || x?.paraphilia?.text);
 // 미성년으로 확인된 인물의 성인 값은 답변 AI에게도 넣지 않는다. 저장본은 그대로 두고, 넣을 때 쓰는 사본에서만 뺀다
 export function hideMinors(f, ages) {
   const ids = Object.keys(ages ?? {}).filter((id) => ages[id] === "minor"); if (!f || !ids.length) return f;
   const drop = (o, fix) => { if (!o) return o; const r = { ...o }; for (const id of ids) if (r[id]) { if (fix) r[id] = fix(r[id]); else delete r[id]; } return r; };
-  const g = { ...f, nsfw: drop(f.nsfw, (n) => ({ axes: n.axes ?? {}, human: n.human, sexual: {}, pref: null, positions: [], seduction: null, humor: null, by: n.by, at: n.at, log: [] })), life: f.life ? { ...f.life, p: drop(f.life.p, (L) => ({ ...L, lust: 0, sex: undefined, uses: {}, sat: [] })) } : f.life };
+  const g = { ...f, nsfw: drop(f.nsfw, (n) => ({ axes: n.axes ?? {}, human: n.human, sexual: {}, pref: null, positions: [], seduction: null, humor: null, by: n.by, at: n.at, log: [] })), life: f.life ? { ...f.life, p: drop(f.life.p, (L) => ({ ...L, lust: 0, sex: undefined, uses: {}, sat: [], cum: undefined, hist: undefined })) } : f.life };
   const pr = f.wiki?.people?.profiles; if (pr) g.wiki = { ...f.wiki, people: { ...f.wiki.people, profiles: drop(pr, (x) => ({ ...x, sexualDesire: undefined, paraphilia: undefined })) } };
-  if (ids.includes(USER_NSFW_ID)) g.userAdult = undefined;
+  if (g.wiki?.documents) g.wiki = { ...g.wiki, documents: Object.fromEntries(Object.entries(g.wiki.documents).map(([k, d]) => [k, ids.includes(k) && d?.sections?.some(isCycleSection) ? { ...d, sections: d.sections.filter((s) => !isCycleSection(s)) } : d])) };
+  if (f.extra?.marks?.length) g.extra = { ...f.extra, marks: f.extra.marks.filter((m) => !ids.includes(docOfName(f, m.name)?.id)) };
+  if (ids.includes(USER_NSFW_ID)) { g.userAdult = undefined; g.userCycle = undefined; }
   if (f.drive?.goals) g.drive = { ...f.drive, goals: Object.fromEntries(Object.entries(f.drive.goals).filter(([, x]) => x?.kind !== "sex" || ![x.actor, x.target].some((n) => ids.includes(docOfName(f, n)?.id)))) };
   return g;
 }
@@ -169,7 +176,7 @@ export async function applyNsfwTurn(memory, log = () => {}, info = null, api = n
   let out = [], drive = [], life = [], pruned = [], extra = [], zoned = [], undone = 0;
   await memory.store.updateFolder(cur.chaId, cur.chatId, (f) => { if (alive) undone = restoreBody(f, alive); saveBody(f, f.cursor);
     if (personaG) setGender(f, USER_NSFW_ID, personaG, { by: "persona" }); if (q.length) out = applyNsfwQueue(f, dropNonAdult(f, q, ages));
-    if (ex.length) extra = applyExtra(f, ex, { turn: Number.isInteger(f?.cursor?.at) ? f.cursor.at : 0, when: latestWhen(f) });
+    if (ex.length) extra = applyExtra(f, dropNonAdult(f, ex, ages), { turn: Number.isInteger(f?.cursor?.at) ? f.cursor.at : 0, when: latestWhen(f) });
     zoned = seedZones(f, present, ages); if (dq.length) drive = applyDriveQueue(f, dropNonAdultAims(f, dq, ages)); life = applyLifeTurn(f, { events: dropNonAdult(f, events, ages), present, gauge, text: String(info?.rp ?? ""), evKey: String(info?.key ?? "").slice(0, 600), lust, ages });
     if (f.wiki?.documents) { const pr = pruneWiki(f.wiki); if (pr.removed.length) { f.wiki = pr.wiki; pruned = pr.removed; } } });
   if (undone) logEvent({ area: "몸·마음 계산", title: `지운 응답 ${undone}개에서 바뀐 몸 상태(성욕·피로·경험·성감대)를 그 전으로 되돌렸어요` });
