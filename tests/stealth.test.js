@@ -84,7 +84,7 @@ test("리스의 스크롤 컨테이너·전체 요소를 건드리지 않는다(
     assert.ok((css.replace(/[^{}]*st-f(?:old|tool)[^{]*\{[^}]*\}/g, "").replace(/@media \(max-width: 760px\) \{[\s\S]*?\n\}/g, "").replace(/\.risu-chat \.grow > div:has\(> \.st-msg\)/g, "").replace(/\/\* 입력창 버튼 모양:[\s\S]*?\/\* 입력창 버튼 모양 끝 \*\//g, "").match(/:has\(/g) ?? []).length <= 2, `${id}: :has는 최대 두 번(대화 배경·입력창) — 채팅 메시지 상자로 범위를 좁힌 :has(> .st-msg)만 뺀다(맨 :has는 화면 전체를 다시 따져 느려짐)`);
   }
   const c = buildStealth("claudecode").css;
-  assert.ok(c.includes('body[x-dusk-st][x-dusk-fold="0"] {') && !/(^|[\s,}])body:has\(/.test(c));
+  assert.ok(c.includes('body[x-dusk-st="1"][x-dusk-fold="0"] {') && !/(^|[\s,}])body:has\(/.test(c));
   assert.ok(!/\.rs-sidebar[^{]*\{[^}]*display:\s*none/.test(c), "클로드 계열은 순정 사이드바를 CSS로 숨기지 않는다(열면 스텔스 쪽이 숨는다)");
   assert.ok(PRESET_IDS.every((p) => buildStealth(p).css.includes("x-dusk-st")), "모든 모양에 사이드바(11-08)");
   assert.ok(c.includes(".st-msg { width: 100%; max-width: var(--st-w); margin: 0 auto;"));
@@ -131,9 +131,10 @@ function fakeDoc() {
     // 안쪽 요소: html 안에서 속성을 찾아 가짜 노드로(클릭·변경 핸들러는 host.inner에 보관)
     const key = `${m[2]}=${m[3] ?? ""}`;
     if (!new RegExp(`${m[2]}="${(m[3] ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"|${m[2]}(?=[ >=])`).test(host.html)) return null;
-    host.inner ??= {}; host.inner[key] ??= { handlers: {}, checked: false, value: "" };
+    host.inner ??= {}; host.inner[key] ??= { handlers: {}, attrs: {} };
     const inn = host.inner[key];
-    return { addEventListener: async (ev, fn) => void (inn.handlers[ev] = fn), getChecked: async () => inn.checked, getValue: async () => inn.value, remove: async () => {} };
+    // 리스 SafeElement에는 getChecked·getValue·removeAttribute가 없고 change·input 듣기도 거절한다(12-24)
+    return { addEventListener: async (ev, fn) => { if (["change", "input", "touchstart", "touchend"].includes(ev)) throw new Error("not allowed"); inn.handlers[ev] = fn; }, setAttribute: async (k, v) => void (inn.attrs[k] = v), remove: async () => {} };
   };
   const wrap = (n) => ({ _n: n, setAttribute: async (k, v) => { if (!String(k).startsWith("x-")) throw new Error("Can only set attributes starting with 'x-'"); n.attrs[k] = v; }, setInnerHTML: async (h) => void (n.html = h), remove: async () => { const i = tree.indexOf(n); if (i >= 0) tree.splice(i, 1); }, addEventListener: async () => {} });
   return { tree, createElement: async (t) => mk(t), querySelector: async (sel) => (sel.includes(".default-chat-screen") ? { _chat: true } : sel === "head" || sel === "body" ? { appendChild: async (c) => void tree.push(c._n) } : find(sel)) };
@@ -168,9 +169,10 @@ test("설정(톱니)을 누르면 봇·모듈 토글이 뜨고, 바꾸면 리스
   await sb.inner["x-st-gear="].handlers.click();
   const pop = api.doc.tree.find((n) => n.attrs["x-dusk"] === "stealth-pop");
   assert.ok(pop && pop.html.includes("봇토글") && pop.html.includes("모듈토글"));
-  const sw = pop.inner["data-st-t=0"]; sw.checked = true;
-  await sw.handlers.change({});
-  assert.equal(api.db.globalChatVariables.toggle_ct, "1");
+  const sw = pop.inner["x-st-t=0"];
+  await sw.handlers.click();
+  assert.equal(api.db.globalChatVariables.toggle_ct, "1"); assert.equal(sw.attrs["x-on"], "1");
+  await sw.handlers.click(); assert.equal(api.db.globalChatVariables.toggle_ct, "0"); assert.equal(sw.attrs["x-on"], "0");
   await sb.inner["x-st-gear="].handlers.click();   // 다시 누르면 닫힘
   assert.ok(!api.doc.tree.some((n) => n.attrs["x-dusk"] === "stealth-pop"));
   await sh.destroy();
@@ -324,7 +326,7 @@ test("느려짐 방지: body 전체에 거는 :has 규칙이 없고, 이미지 �
 
 test("모바일 상단 줄은 손가락을 통과시켜 리스 사이드바 버튼이 눌리고, ⋮만 받는다", async () => {
   const { SHELL_CSS } = await import("../src/data/stealth-shell.js");
-  assert.match(SHELL_CSS, /body\[x-dusk-st\] \[x-dusk="stealth-top"\]\{[^}]*pointer-events:none/);
+  assert.match(SHELL_CSS, /body\[x-dusk-st="1"\] \[x-dusk="stealth-top"\]\{[^}]*pointer-events:none/);
   assert.match(SHELL_CSS, /\[x-c~="st-top-more"\]\{pointer-events:auto\}/);
 });
 
@@ -462,10 +464,10 @@ test("클로드 계열은 사이드바 CSS를 리스 커스텀 CSS에도 넣는�
   assert.ok(PRESET_IDS.every((p) => buildStealth(p).css.includes('[x-dusk="stealth-sb"]')), "모든 모양에 넣음");
 });
 
-test("사이드바 CSS는 x-c로 찾고(요소를 하나씩 만들어 붙이므로), 설정 팝업만 class도 둔다", async () => {
+test("사이드바와 설정 팝업 CSS는 x-c로 찾는다(리스 정화가 class 이름을 바꾸므로 class로는 못 찾는다)", async () => {
   const { SHELL_CSS } = await import("../src/data/stealth-shell.js");
   assert.match(SHELL_CSS, /\[x-c~="st-sb-row"\]/);
-  assert.match(SHELL_CSS, /^\.st-pop-row\{/m);
+  assert.match(SHELL_CSS, /\[x-c~="st-pop-row"\]/); assert.doesNotMatch(SHELL_CSS, /^\.st-/m);
 });
 
 test("\"…\"·'…'(리스가 mark risu-mark=quote1·quote2로 감쌈)는 접힘 줄처럼 회색", () => {
@@ -634,13 +636,13 @@ test("0.3.43 위젯 홈을 켜 두면 리스 홈(채팅 밖)에서는 사이드�
 });
 
 test("0.3.44 위젯 홈: 홈에선 표식(x-dusk-st)·왼쪽 여백 없이 비우고, 채팅으로 돌아오면 사이드바를 다시 그린다 · 아바타 흐림은 채팅에서만", async () => {
-  let chat = false; const body = { attrs: {}, setAttribute: async (k, v) => void (body.attrs[k] = v), removeAttribute: async (k) => void delete body.attrs[k], appendChild: async () => {} };
+  let chat = false; const body = { attrs: {}, setAttribute: async (k, v) => void (body.attrs[k] = v), appendChild: async () => {} };
   const api = shellApi({ pluginStorage: { getItem: async (k) => (k === "dusk.widgethome.on" ? true : null) } });
   const q = api.doc.querySelector;
   api.doc.querySelector = async (sel) => sel.includes(".default-chat-screen") ? (chat ? { _chat: true } : null) : sel === "body" ? Object.assign(body, { appendChild: async (c) => void api.doc.tree.push(c._n) }) : q(sel);
   const sh = createShell(api, { kind: "claude", poll: 60000, log: () => {} });
   await new Promise((r) => setTimeout(r, 60));
-  assert.equal(body.attrs["x-dusk-st"], undefined); assert.equal(body.attrs["x-dusk-fold"], "1"); assert.equal(body.attrs["x-dusk-chat"], "0");
+  assert.equal(body.attrs["x-dusk-st"], ""); assert.equal(body.attrs["x-dusk-fold"], "1"); assert.equal(body.attrs["x-dusk-chat"], "0");
   chat = true; await sh.refresh?.(); await syncShell?.(api).catch?.(() => {}); await new Promise((r) => setTimeout(r, 60));
   if (sh.refresh) assert.ok(api.doc.tree.some((n) => n.attrs["x-dusk"] === "stealth-sb"), "채팅에선 다시 그림");
   await sh.destroy();

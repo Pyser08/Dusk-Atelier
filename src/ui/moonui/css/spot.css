@@ -1,27 +1,34 @@
-
-/* ═══ 찾기: 유리 막대 ═══ */
-.sp-w{--sub:color-mix(in srgb,var(--ink) 80%,var(--paper));--gl:color-mix(in srgb,var(--paper) 84%,transparent);--eg:inset 0 1px 0 rgba(255,255,255,.75),inset 0 0 0 1px rgba(255,255,255,.34),0 0 0 .5px rgba(10,14,36,.2);position:absolute;inset:0;z-index:14}.sp-w[hidden]{display:none}#app[data-theme=dark] .sp-w{--gl:color-mix(in srgb,color-mix(in srgb,var(--paper) 86%,#fff) 82%,transparent);--eg:inset 0 1px 0 rgba(255,255,255,.26),inset 0 0 0 1px rgba(255,255,255,.12),0 0 0 .5px rgba(0,0,0,.5)}
-.sp-w::before{content:"";position:absolute;inset:0;background:#060a1e;opacity:calc(var(--v,0)*.34)}.bye{pointer-events:none}
-.sp-in{position:absolute;top:21%;left:50%;width:min(744px,100% - 48px);transform:translateX(-50%)}
-.sp,.sp-c button{background:var(--gl);-webkit-backdrop-filter:blur(26px) saturate(1.9);backdrop-filter:blur(26px) saturate(1.9)}
-.sp{position:relative;width:calc(100% - 288px);border-radius:30px;box-shadow:var(--eg),0 30px 70px -18px rgba(4,8,28,.55),0 6px 18px -6px rgba(4,8,28,.28);overflow:hidden;transition:width .38s cubic-bezier(.3,1.22,.5,1);will-change:transform}.open .sp{width:100%}
-.sp-b{display:flex;align-items:center;gap:12px;height:60px;padding:0 12px 0 18px;cursor:text}.sp-ic{display:grid;place-items:center;width:30px;height:30px;flex:none;color:var(--ink);transition:color .2s}.sp-ic svg{width:24px;height:24px}.sp-ic.on{color:var(--blue)}
-.sp-b input{flex:1;min-width:0;height:60px;font-size:22px;font-weight:400;letter-spacing:-.02em;color:var(--ink)}.sp-b input::placeholder{color:var(--sub);opacity:1}.sp-b input:focus{outline:none}
-.sp-x{width:44px;height:44px;display:grid;place-items:center;flex:none;color:var(--sub);border-radius:50%}.sp-x[hidden]{display:none}.sp-x svg{width:19px;height:19px;padding:0}
-.sp-c{position:absolute;right:0;top:0;display:flex;gap:12px;pointer-events:none}.sp-w:not(.open) .sp-c button{pointer-events:auto}.sp-c button{position:relative;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;color:var(--ink);box-shadow:var(--eg),0 18px 40px -14px rgba(4,8,28,.5);transition:transform .42s var(--pop) calc(var(--j)*32ms + .06s),opacity .2s calc(var(--j)*32ms + .06s),background .15s;animation:spc .46s cubic-bezier(.3,1.4,.5,1) calc(var(--j)*36ms + .12s) backwards}.sp-c svg{width:25px;height:25px}.sp-c span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@keyframes spc{from{transform:translateX(calc(-64px*(var(--j) + 1))) scale(.5);opacity:0}}
-.open .sp-c button{transform:translateX(calc(-46px*(var(--j) + 1))) scale(.4);opacity:0;visibility:hidden;transition:transform .24s var(--out),opacity .12s,visibility 0s .24s}.bye .sp-c button{transform:translateX(calc(-46px*(var(--j) + 1))) scale(.5);opacity:0;transition:transform .2s var(--out),opacity .12s;animation:none}
-@media(hover:hover){.sp-c button:hover{background:var(--paper)}}.sp-c button:active{transform:scale(.88);transition-duration:.06s;transition-delay:0s}
-.sp-h{position:relative;overflow:hidden auto;overscroll-behavior:contain;transition:height .34s cubic-bezier(.25,1.12,.4,1);scrollbar-width:none}.sp-h::-webkit-scrollbar{display:none}.open .sp-h{box-shadow:0 -1px 0 color-mix(in srgb,var(--ink) 12%,transparent)}
-#spr{padding:8px 10px 12px}#spr h4{font-size:13px;font-weight:500;color:var(--sub);padding:10px 12px 4px}
-.sp-i{display:flex;align-items:center;border-radius:18px;padding-right:12px}.sp-i[aria-selected=true]{background:color-mix(in srgb,var(--ink) 9%,transparent)}#app[data-theme=dark] .sp-i[aria-selected=true]{background:rgba(255,255,255,.13)}
-.sp-r{flex:1;min-width:0;display:flex;align-items:center;gap:14px;min-height:54px;padding:6px 0 6px 10px;text-align:left}.sp-f{display:grid;place-items:center;width:40px;height:40px;flex:none;color:var(--blue)}.sp-f svg{width:24px;height:24px}.sp-t{min-width:0;flex:1}.sp-t b{display:block;font-weight:500;font-size:16px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-t mark{background:none;color:inherit;font-weight:700}.sp-t small{display:block;font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sp-i.best .sp-r{min-height:70px}.sp-i.best .sp-t b{font-size:19px;font-weight:600;letter-spacing:-.02em}.sp-i.best .sp-f>svg{width:30px;height:30px}.sp-i.best .av{transform:scale(1.2)}
-.sp-i em{display:none;place-items:center;width:32px;height:32px;color:var(--sub)}.sp-i em svg{width:17px;height:17px}@media(hover:hover){.sp-i[aria-selected=true] em{display:grid}}.sp-n{padding:26px 12px 30px;text-align:center;color:var(--sub)}
-#app:not([data-w=l]) .sp-w::before{opacity:calc(var(--v,0)*.68)}
-/* 폰: 막대는 위로 올라오고, 갈래는 막대 아래에 이름과 함께 */
-#app:not([data-w=l]) .sp-in{top:calc(var(--top) + 6px);width:min(560px,100% - 28px)}#app:not([data-w=l]) .sp{width:100%}#app:not([data-w=l]) .sp-b input{font-size:19px}
-#app:not([data-w=l]) .sp-c{right:auto;left:0;top:72px;width:100%;gap:8px}#app:not([data-w=l]) .sp-c button{flex:1;width:auto;height:78px;border-radius:26px;align-content:center;gap:5px;font-size:13px;font-weight:500}#app:not([data-w=l]) .sp-c span{position:static;width:auto;height:auto;clip-path:none}
-@keyframes spd{from{transform:translateY(-54px) scale(.6);opacity:0}}#app:not([data-w=l]) .sp-c button{animation-name:spd}#app:not([data-w=l]) :is(.open,.bye) .sp-c button{transform:translateY(-44px) scale(.7)}
-@media(prefers-reduced-transparency:reduce){.sp,.sp-c button{background:var(--paper);-webkit-backdrop-filter:none;backdrop-filter:none}}
-@media(prefers-reduced-motion:reduce){.sp-c button{animation:none!important;transition-delay:0s!important}}
+/* ═══ 찾기: 밤하늘 아래 종이 한 장 ═══ */
+.sp-w{position:absolute;inset:0;z-index:14}.sp-w[hidden]{display:none}.bye{pointer-events:none}
+.sp-w::before{content:"";position:absolute;inset:0;background:var(--sky0);opacity:calc(var(--v,0)*.66)}
+.sp-in{position:absolute;top:11%;left:50%;width:min(700px,100% - 48px);margin-left:calc(min(700px,100% - 48px)/-2)}
+.sp{position:relative;border-radius:32px;overflow:hidden;background:var(--night);color:#fff;box-shadow:var(--edge),0 0 0 1px rgba(255,255,255,.07),0 44px 90px -24px rgba(4,7,20,.8);will-change:transform}
+/* 하늘: 달을 가운데 둔 달무리 */
+.sp-sky{position:relative;--mx:54px;--my:52px;background:radial-gradient(circle at var(--mx) var(--my),color-mix(in srgb,var(--gold) 20%,transparent),transparent 92px),radial-gradient(circle at var(--mx) var(--my),#0000 107px,rgba(255,255,255,.1) 108px,#0000 109.5px),radial-gradient(circle at var(--mx) var(--my),#0000 203px,rgba(255,255,255,.07) 204px,#0000 205.5px),radial-gradient(circle at var(--mx) var(--my),#0000 331px,rgba(255,255,255,.05) 332px,#0000 333.5px)}
+.sp-b{display:flex;align-items:center;gap:18px;padding:26px 68px 14px 28px;cursor:text}.sp-m{flex:none;box-shadow:0 0 26px -4px color-mix(in srgb,var(--gold) 50%,transparent)}
+.sp-b input{flex:1;min-width:0;height:52px;font-size:28px;font-weight:600;letter-spacing:-.032em;color:#fff;caret-color:var(--gold)}.sp-b input::placeholder{color:rgba(255,255,255,.62);font-weight:500;opacity:1}.sp-b input:focus{outline:none}
+.sp-x{flex:none;height:44px;padding:0 10px;font-size:14px;font-weight:500;color:var(--gold);transition:transform .3s var(--pop)}.sp-x[hidden]{display:none}.sp-x:active{transform:scale(.92);transition-duration:.06s}
+.sp-q{position:absolute;right:14px;top:30px;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:rgba(255,255,255,.8);transition:transform .3s var(--pop),background .15s}.sp-q svg{width:21px;height:21px}.sp-q:active{transform:scale(.86);transition-duration:.06s}
+/* 갈래: 진주 달이 고른 곳에 앉는다 */
+.sp-c{position:relative;display:flex;gap:6px;padding:0 24px 16px}.sp-c button{position:relative;display:flex;align-items:center;gap:8px;height:44px;padding:0 14px 0 0;border-radius:22px;font-size:14px;font-weight:500;color:rgba(255,255,255,.74);white-space:nowrap;transition:color .2s,transform .3s var(--pop)}.sp-c button:active{transform:scale(.95);transition-duration:.06s}
+.sp-c .ci{position:relative;z-index:1;display:grid;place-items:center;width:36px;height:36px;flex:none;transition:color .12s}.sp-c svg{width:20px;height:20px}.sp-c [aria-pressed=true]{color:#fff;font-weight:600}.sp-c [aria-pressed=true] .ci{color:var(--deep)}
+.sp-p{position:absolute;left:0;top:0;width:36px;height:36px;border-radius:50%;background:var(--pearl);box-shadow:0 2px 14px rgba(236,217,174,.28)}.rdy .sp-p{transition:transform .42s var(--pop)}
+.sp :focus-visible{outline-color:#fff;outline-offset:1px}
+/* 종이 */
+.sp-h{position:relative;background:var(--paper);color:var(--ink);border-radius:26px 26px 0 0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none}.rdy .sp-h{transition:height .34s cubic-bezier(.25,1.12,.4,1)}.sp-h::-webkit-scrollbar{display:none}
+#spr{padding:10px 14px 16px}#spr h4{font-size:13px;font-weight:500;color:var(--sub);padding:12px 14px 6px}
+.sp-i{position:relative;display:flex;align-items:center;border-radius:18px;padding-right:14px;transition:background .12s}.sp-i[aria-selected=true]{background:color-mix(in srgb,var(--fill) 11%,transparent)}#app[data-theme=dark] .sp-i[aria-selected=true]{background:color-mix(in srgb,var(--fill) 30%,transparent)}
+.sp-i:not(.fa)+.sp-i::before{content:"";position:absolute;left:68px;right:14px;top:0;height:1px;background:var(--line)}.sp-i[aria-selected=true]::before,.sp-i[aria-selected=true]+.sp-i::before{opacity:0}
+.sp-r{flex:1;min-width:0;display:flex;align-items:center;gap:14px;min-height:58px;padding:7px 0 7px 14px;text-align:left}.sp-f{display:grid;place-items:center;width:40px;height:40px;flex:none;color:var(--blue)}.sp-f svg{width:23px;height:23px}.sp-t{min-width:0;flex:1;transition:transform .35s var(--pop)}.sp-r:active .sp-t{transform:translateX(5px);transition-duration:.08s}
+.sp-t b{display:block;font-weight:600;font-size:16px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-t mark{background:none;box-shadow:none;border-radius:0;color:var(--blue);font-weight:700}.sp-t small{display:block;font-size:13px;line-height:1.4;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-t small:empty{display:none}
+/* 가장 가까운 것: 떠 있는 달의 버튼과 같은 밤빛 동그라미 */
+.sp-i.best .sp-r{min-height:76px;gap:16px}.sp-i.best .sp-f{width:48px;height:48px}.sp-i.best .sp-f.g{border-radius:50%;background:linear-gradient(160deg,var(--sky3),var(--sky1));box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 10px 20px -10px var(--sky0);color:var(--gold)}.sp-i.best .sp-t b{font-size:19px;letter-spacing:-.024em}.sp-i.best .av{transform:scale(1.2)}
+.sp-i em{display:none;place-items:center;width:32px;height:32px;color:var(--sub)}.sp-i em svg{width:17px;height:17px}@media(hover:hover){.sp-i[aria-selected=true] em{display:grid}.sp-q:hover{background:rgba(255,255,255,.12)}.sp-c button:hover{color:#fff}}
+.sp-fs{display:flex;gap:4px;padding:2px 4px 4px}.fa{padding:0;width:84px}.fa .sp-r{flex-direction:column;gap:7px;padding:10px 4px;text-align:center}.fa .av{border-radius:50%}.fa b{max-width:100%;font-size:13px;font-weight:500;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fa .sp-r>:first-child{transition:transform .35s var(--pop)}.fa .sp-r:active>:first-child{transform:scale(.9);transition-duration:.06s}
+.sp-n{padding:30px 20px 34px;text-align:center;font-size:14px;color:var(--sub)}.sp-n b{display:block;margin-bottom:4px;font-size:17px;font-weight:600;color:var(--ink)}
+/* 폰: 다른 화면처럼 하늘과 종이가 화면 가득 */
+#app[data-w=s] .sp-in{inset:0;width:auto;margin:0}#app[data-w=s] .sp{height:100%;display:flex;flex-direction:column;border-radius:0;box-shadow:0 300px 0 var(--paper)}
+#app[data-w=s] .sp-sky{--mx:44px;--my:46px;flex:none}#app[data-w=s] .sp-b{gap:14px;padding:20px 56px 12px 18px}#app[data-w=s] .sp-b input{font-size:23px}#app[data-w=s] .sp-q{right:6px;top:24px}#app[data-w=s] .sp-x{padding:0 6px}
+#app[data-w=s] .sp-c{gap:0;padding:2px 10px 14px}#app[data-w=s] .sp-c button{flex:1;flex-direction:column;justify-content:center;height:62px;gap:3px;padding:0;font-size:12px}
+#app[data-w=s] .sp-h{flex:1;min-height:0}#app[data-w=s] #spr{padding-left:8px;padding-right:8px}#app[data-w=s] .fa{width:25%}
+@media(prefers-reduced-motion:reduce){.sp-p,.sp-h{transition:none!important}}

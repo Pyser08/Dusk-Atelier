@@ -12,6 +12,7 @@ function fakeDoc() {
 const api0 = (doc) => ({ getRootDocument: async () => doc, requestPluginPermission: async () => true, pluginStorage: { getItem: async (k) => (k === "dusk.memory.button" ? "on" : null), setItem: async () => {} } });
 const shown = (doc) => doc.body.kids.filter((k) => !k.removed);
 
+test("애드온 칸까지 9개여도 보통 폰에서 버튼이 겹치지 않는다", () => { const F = fanSpots(9, 1, { w: 390, h: 844 }); for (let i = 1; i < 9; i++) assert.ok(Math.hypot(F.spots[i].x - F.spots[i - 1].x, F.spots[i].y - F.spots[i - 1].y) >= 58); });
 test("칸 순서·떼기·비면 숨김", async () => {
   const doc = fakeDoc(), hub = createFabHub(api0(doc));
   const g = await hub.add({ key: "gen", title: "전투", order: 30, open: () => {} }); assert.ok(g);

@@ -4,7 +4,7 @@
 export var SHELL_CSS = `
 html body [x-dusk][x-vis="0"]{display:none !important}
 [x-dusk="stealth-sb"][x-fold="1"]{display:none}   /* 접기 버튼은 없앴다(11-08): 넓은 화면은 늘 펼침, 휴대폰만 접힘 */
-body[x-dusk-fold="1"][x-dusk-st]{padding-left:0 !important}
+body[x-dusk-fold="1"][x-dusk-st="1"]{padding-left:0 !important}
 body[x-dusk-fold="1"] [x-dusk="stealth-top"]{display:none !important}
 body[x-dusk-fold="1"] [x-dusk="stealth-note"]{left:0}
 [x-dusk="stealth-sb"]{position:fixed;left:0;top:0;bottom:0;width:var(--st-sw,260px);z-index:9000;display:flex;flex-direction:column;box-sizing:border-box;background:var(--st-side);border-right:1px solid var(--st-line);color:var(--st-fg);font-size:13.5px;user-select:none}
@@ -69,10 +69,6 @@ body[x-dusk-fold="1"] [x-dusk="stealth-note"]{left:0}
 [x-c~="st-pop-row"]:hover{background:var(--st-bubble)}
 [x-c~="st-pop-row"] label{flex:1;min-width:0}
 [x-dusk="stealth-pop"] select,[x-dusk="stealth-pop"] input[type=text]{max-width:120px;background:var(--st-bg);color:var(--st-fg);border:1px solid var(--st-line2);border-radius:6px;padding:3px 6px;font:inherit}
-[x-c~="st-sw"]{appearance:none;width:30px;height:18px;border-radius:9px;background:var(--st-line2);position:relative;cursor:pointer;flex:none;border:0}
-[x-c~="st-sw"]::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .12s}
-[x-c~="st-sw"]:checked{background:var(--st-accent)}
-[x-c~="st-sw"]:checked::after{left:14px}
 [x-c~="st-top-btn"]{display:none}
 [x-c~="st-top-t"]{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:6px}
 [x-c~="st-top-ico"]{display:none}
@@ -81,7 +77,7 @@ body[x-dusk-fold="1"] [x-dusk="stealth-note"]{left:0}
 [x-dusk="stealth-note"]{display:none}
 [x-dusk="stealth-sb"][x-fold="1"]{display:none}
 [x-dusk="stealth-sb"][x-fold="0"]{width:min(86vw,320px);z-index:9200;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
-body[x-dusk-st] [x-dusk="stealth-top"]{display:flex !important;left:0;height:56px;padding:0 6px 0 4px;gap:2px;border-bottom:0;pointer-events:none;font-size:16px}
+body[x-dusk-st="1"] [x-dusk="stealth-top"]{display:flex !important;left:0;height:56px;padding:0 6px 0 4px;gap:2px;border-bottom:0;pointer-events:none;font-size:16px}
 [x-c~="st-top-more"]{pointer-events:auto}
 [x-c~="st-top-do"]{display:none !important}
 [x-c~="st-top-t"][x-c~="st-top-mo"],[x-c~="st-top-mo"]{display:flex}
@@ -117,12 +113,14 @@ body[x-dusk-st] [x-dusk="stealth-top"]{display:flex !important;left:0;height:56p
 }
 
 [x-dusk] [x-ico]{display:inline-flex;align-items:center;line-height:0;flex:none}
-/* 설정 팝업은 체크·값이 필요해 setInnerHTML로 넣는다 → class 선택자도 둔다 */
-.st-pop-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 8px;border-radius:8px}
-.st-pop-row:hover{background:var(--st-bubble)}
-.st-pop-row label{flex:1;min-width:0}
-.st-sw{appearance:none;width:30px;height:18px;border-radius:9px;background:var(--st-line2);position:relative;cursor:pointer;flex:none;border:0}
-.st-sw::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .12s}
-.st-sw:checked{background:var(--st-accent)}
-.st-sw:checked::after{left:14px}
+/* 설정 팝업: 리스는 입력칸의 값·change를 플러그인에 주지 않는다 → 스위치와 고르기를 누르는 칸으로 그린다(12-24) */
+[x-c~="st-sw"]{width:40px;height:24px;border-radius:12px;background:var(--st-line2);position:relative;cursor:pointer;flex:none;transition:background .16s}
+[x-c~="st-sw"]::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .22s cubic-bezier(.3,1.5,.5,1)}
+[x-c~="st-sw"][x-on="1"]{background:var(--st-accent)}
+[x-c~="st-sw"][x-on="1"]::after{transform:translateX(16px)}
+[x-c~="st-opts"]{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;max-width:62%}
+[x-c~="st-opt"]{padding:4px 9px;border-radius:8px;border:1px solid var(--st-line2);cursor:pointer;font-size:12.5px;line-height:1.4}
+[x-c~="st-opt"][x-on="1"]{background:var(--st-accent);border-color:var(--st-accent);color:#fff}
+[x-c~="st-val"]{color:var(--st-dim);max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){[x-c~="st-sw"],[x-c~="st-sw"]::after{transition:none}}
 `;

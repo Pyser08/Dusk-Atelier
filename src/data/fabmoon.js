@@ -1,4 +1,5 @@
 // 떠 있는 달(새 화면): 동그란 달 하나를 누르면 고른 버튼들이 궤도를 따라 차례로 굴러 나온다. 막대(fabdock.js)와 쓰는 법이 같아 fabhub가 골라 쓴다.
+// 리스의 setInnerHTML은 우리가 붙인 x-* 표시를 지운다(DOMPurify) → 안쪽 요소는 표시가 아니라 자리(몇 번째 자식)로 찾는다. 표시로 찾으면 못 찾아 버튼이 투명한 채 남는다(12-24)
 // 리스 화면 요소는 한 번 부를 때마다 플러그인 경계를 넘으므로, 움직임은 모두 CSS 전환에 맡기고 여기서는 처음과 끝 모양만 정한다.
 import { loadFabLook, FAB_LOOK_MOON, clampPos, cleanLook, presetSpots } from "./floatbtn.js";
 import { fabIcon } from "./fabicons.js";
@@ -8,7 +9,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0
 const NOTAP = "user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none;";
 /** 펼친 자리(순수). 세로는 고르게, 가로는 달을 도는 궤도 위. side 1: 왼쪽으로 펼침 → [{ a: 각도, r: 거리 }], half: 위아래로 필요한 길이 */
 export function fanSpots(n, side, view, item = ITEM) {
-  const sp = Math.min(60, 330 / Math.max(1, n - 1), (view.h - 80) / Math.max(1, n)), half = (sp * (n - 1)) / 2, R = Math.max(172, half / 0.9);
+  const sp = Math.min(60, 540 / Math.max(1, n - 1), (view.h - 80) / Math.max(1, n)), half = (sp * (n - 1)) / 2, R = Math.max(172, half / 0.9);
   const rx = Math.max(96, Math.min(R, view.w - M - item / 2 - 26 - 128)), d = side ? -1 : 1;   // 128: 이름 자리
   return { sp, half: half + 42, rx, R, spots: Array.from({ length: n }, (_, i) => { const y = sp * (i - (n - 1) / 2), x = d * rx * Math.sqrt(Math.max(0, 1 - (y / R) ** 2)); return { x, y, r: Math.hypot(x, y), a: (Math.atan2(y, x) * 180) / Math.PI }; }) };
 }
@@ -48,11 +49,12 @@ export function createMoonFab(api, { ensureDoc, items, log = () => {}, posKey = 
     const F = fanSpots(L.length, side(), view), cy = Math.max(F.half, Math.min(view.h - F.half, pos[1] + look.size / 2)), states = await Promise.all(L.map((it) => (it.toggle ? Promise.resolve().then(it.toggle.get).catch(() => false) : null)));
     const back = await d.createElement("div"), box0 = await d.createElement("div"); await back.setAttribute("x-dusk", `${tag}dim`); await box0.setAttribute("x-dusk", `${tag}fan`);
     await back.setStyleAttribute(dim(false)); await box0.setStyleAttribute(stage(cy));
-    const edit = onEdit ? `<div x-dusk-e="1" title="떠 있는 버튼 꾸미기" style="position:absolute;left:${Math.round((side() ? -1 : 1) * (F.rx / 2) - 22)}px;top:-22px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(255,255,255,.16);cursor:pointer;opacity:0;transform:scale(.4);${NOTAP}">${fabIcon("edit", 18)}</div>` : "";
-    await box0.setInnerHTML(edit + L.map((it, i) => `<div x-dusk-f="${i}" title="${esc(it.title)}" style="${cell(F.spots[i], i, false)}"><div x-dusk-c="${i}" style="${disc(it, states[i])}">${fabIcon(it.pic ?? it.key, 23) || it.icon || "◎"}</div><span style="${word()}">${esc(it.name ?? it.title)}</span></div>`).join(""));
+    const edit = onEdit ? `<div role="button" title="떠 있는 버튼 꾸미기" style="position:absolute;left:${Math.round((side() ? -1 : 1) * (F.rx / 2) - 22)}px;top:-22px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(255,255,255,.16);cursor:pointer;opacity:0;transform:scale(.4);${NOTAP}">${fabIcon("edit", 18)}</div>` : "";
+    await box0.setInnerHTML(edit + L.map((it, i) => `<div role="button" title="${esc(it.title)}" style="${cell(F.spots[i], i, false)}"><div style="${disc(it, states[i])}">${fabIcon(it.pic ?? it.key, 23) || it.icon || "◎"}</div><span style="${word()}">${esc(it.name ?? it.title)}</span></div>`).join(""));
     if (fan?.id !== id || closing) return;
-    Object.assign(fan, { back, box0, kids: [], F, states, edit: onEdit ? await box0.querySelector('[x-dusk-e="1"]') : null });
-    for (let i = 0; i < L.length; i++) fan.kids.push(await box0.querySelector(`[x-dusk-f="${i}"]`));
+    const skip = onEdit ? 1 : 0, nodes = await Promise.all(Array.from({ length: L.length + skip }, (_, i) => box0.querySelector(`:scope > :nth-child(${i + 1})`)));
+    if (fan?.id !== id || closing) return;
+    Object.assign(fan, { back, box0, kids: nodes.slice(skip), F, states, edit: skip ? nodes[0] : null });
     await body.appendChild(back); await body.appendChild(box0); try { await body.appendChild(el); } catch { /* 달이 뒤에 있어도 됨 */ }
     openAt = now(); const f = fan, hits = new Map();
     // 누르기 이벤트는 판마다 달라 여럿 받고, 한 번만 친다. 달을 누른 손이 떨어지며 바로 눌리는 것은 무시
@@ -68,7 +70,7 @@ export function createMoonFab(api, { ensureDoc, items, log = () => {}, posKey = 
     const it = f.L[i]; if (!it) return;
     if (!it.toggle) { shut(); run(it); return; }
     const v = !f.states[i]; f.states[i] = v;
-    const c = await f.box0.querySelector(`[x-dusk-c="${i}"]`).catch(() => null); c?.setStyleAttribute(disc(it, v)).catch(() => {});
+    const c = await f.kids[i].querySelector(":scope > div").catch(() => null); c?.setStyleAttribute(disc(it, v)).catch(() => {});
     Promise.resolve().then(() => it.toggle.set(v)).then((ok) => { if (ok === false) throw new Error("저장하지 못함"); }).catch((e) => { f.states[i] = !v; c?.setStyleAttribute(disc(it, !v)).catch(() => {}); log("켜고 끄기 실패", e?.message ?? e); });
   }
   async function shut(fast) {
@@ -86,8 +88,8 @@ export function createMoonFab(api, { ensureDoc, items, log = () => {}, posKey = 
     if (closing) return false; const d = await ensureDoc(); if (!d) return false; if (el) return true;
     await measure(d); look = await loadFabLook(api, FAB_LOOK_MOON); pos = fit(...((await load()) ?? presetSpots(view.w, view.h, look.size)[1]));
     for (const t of [tag, `${tag}dim`, `${tag}fan`]) { const old = await d.querySelector(`[x-dusk="${t}"]`); if (old) await old.remove(); }
-    el = await d.createElement("div"); await el.setAttribute("x-dusk", tag); try { await el.setAttribute("title", "Dusk 바로가기"); } catch { /* x- 속성만 */ }
-    await place(); await el.setInnerHTML(`<div x-dusk-m="1" style="${face(false)}"></div>`); moonEl = await el.querySelector('[x-dusk-m="1"]');
+    el = await d.createElement("div"); await el.setAttribute("x-dusk", tag);
+    await place(); await el.setInnerHTML('<div role="button" title="Dusk 바로가기" aria-label="Dusk 바로가기"></div>'); moonEl = await el.querySelector(":scope > div"); await setFace(false);
     const xy = (ev) => { const t = ev?.touches?.[0] ?? ev?.changedTouches?.[0] ?? ev; return Number.isFinite(t?.clientX) && Number.isFinite(t?.clientY) ? [t.clientX, t.clientY] : null; };
     let t0 = 0, drag = null, moved = false, handled = 0, longT = null, last = 0, armed = null; const offs = [];
     const toggle = () => { handled = now(); (fan ? shut() : spread()).catch((e) => { fan = null; log("펼치기 실패", e?.message ?? e); }); };

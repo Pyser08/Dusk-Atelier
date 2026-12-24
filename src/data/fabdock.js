@@ -42,7 +42,7 @@ export function createDock(api, { ensureDoc, items, log = () => {}, posKey = POS
     const old = await d.querySelector(`[x-dusk="${tag}"]`); if (old) await old.remove();
     el = await d.createElement("div"); await el.setAttribute("x-dusk", tag); try { await el.setAttribute("role", "toolbar"); await el.setAttribute("aria-label", "Dusk 바로가기"); } catch { /* x- 속성만 */ }
     await place();
-    await el.setInnerHTML(list.map((it, i) => `<div x-dusk-i="${i}" title="${it.title}" style="${itemStyle(i)}"><span style="${icoCss()};display:block">${it.icon ?? ICONS[it.key] ?? "◎"}</span></div>`).join("").replace(/<svg /g, `<svg style="${icoCss()}" `));
+    await el.setInnerHTML(list.map((it, i) => `<div role="button" title="${it.title}" style="${itemStyle(i)}"><span style="${icoCss()};display:block">${it.icon ?? ICONS[it.key] ?? "◎"}</span></div>`).join("").replace(/<svg /g, `<svg style="${icoCss()}" `));
     const xy = (ev) => { const t = ev?.touches?.[0] ?? ev?.changedTouches?.[0] ?? ev; return Number.isFinite(t?.clientX) && Number.isFinite(t?.clientY) ? [t.clientX, t.clientY] : null; };
     const which = (p) => { if (!p) return -1; const k = Math.floor((p[1] - pos[1] - 4) / Math.round(look.size * 0.82)); return k >= 0 && k < list.length ? k : -1; };
     let t0 = 0, drag = null, moved = false, handled = false, longT = null, lastStart = 0, hit = -1, last = -1;
@@ -54,8 +54,9 @@ export function createDock(api, { ensureDoc, items, log = () => {}, posKey = POS
     const end = () => { disarm(); if (!t0) return; const held = Date.now() - t0; t0 = 0; clearTimeout(longT); if (moved) { handled = true; drag = null; save(); return; } drag = null; if (held >= LONG) { handled = true; cycle(); return; } handled = true; fire(hit); };
     const offs = [];
     const on = async (target, t, fn) => { try { const id = await target.addEventListener(t, fn); if (id != null) offs.push([target, t, id]); } catch { /* 그 이벤트가 없는 판 */ } };
+    // 리스가 setInnerHTML의 x-* 표시를 지우므로 칸은 자리로 찾는다(12-24)
     // 칸마다 누르기를 받아 어느 칸인지 안다(좌표가 없는 판 대비)
-    const kids = []; for (let i = 0; i < list.length; i++) { const k = await el.querySelector(`[x-dusk-i="${i}"]`); kids.push(k); if (k) for (const t of ["pointerdown", "touchstart", "mousedown"]) await on(k, t, (ev) => start(ev, i)); }
+    const kids = []; for (let i = 0; i < list.length; i++) { const k = await el.querySelector(`:scope > :nth-child(${i + 1})`); kids.push(k); if (k) for (const t of ["pointerdown", "touchstart", "mousedown"]) await on(k, t, (ev) => start(ev, i)); }
     if (!kids.some(Boolean)) for (const t of ["pointerdown", "touchstart", "mousedown"]) await on(el, t, (ev) => start(ev));
     // 점검 보고(#83) 2-3: 이동 이벤트는 누르는 동안에만 단다(떠 있는 내내 달면 스크롤·마우스 이동마다 플러그인으로 넘어온다) — floatbtn.js 신고 #5와 같은 방식
     let armed = null;
