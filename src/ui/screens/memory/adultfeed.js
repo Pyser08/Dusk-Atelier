@@ -1,6 +1,6 @@
 // 달 화면(src/ui/moonui)의 인물위키 ‘성인’ 탭을 이 채팅의 진짜 기록에 잇는다. wikifeed.js가 불러 쓴다.
 //   읽기 readAdult(폴더, 문서) → 화면 모양 d. 쓰기 putAdult(폴더, 문서, 앞 값, 새 값): 바뀐 칸만 적는다.
-//   규칙: 나이가 성인으로 확인된 인물만(부르는 쪽이 adultStatuses로 먼저 본다). 짝이 없는 칸은 비워 둔다(지어낸 값 금지).
+//   짝이 없는 칸은 비워 둔다(지어낸 값 금지).
 import { SEX_KEYS, SEX_LABEL, AXIS_KEYS, AXIS_LABEL, hasAdultNsfw, normTags, cleanPosLabel, posKind, posGroup } from "../../../engine/nsfwprofile.js";
 import { lifeView, cycleOf, emptyLife, lustMode, MOOD_KEYS, MOOD_LABEL } from "../../../engine/nsfwlife.js";
 import { cumNow, saturation, bodyOf, fertilityFactor, preventOf, chanceNow, BODY, CONTRA_LABEL, STANDING } from "../../../engine/fertility.js";
@@ -31,8 +31,8 @@ const mid = (m) => J([m.part, m.desc, m.at ?? 0, m.when ?? ""]), hid = (h) => J(
 const goalKey = (g) => `${nk(g.actor)}>${nk(g.target)}`;
 const spanDays = (iso, k) => { const m = /^(\d{1,4})-(\d{2})-(\d{2})$/.exec(iso ?? ""); if (!m) return ""; const t = new Date(0); t.setUTCFullYear(+m[1], +m[2] - 1, +m[3] + k); return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}-${String(t.getUTCDate()).padStart(2, "0")}`; };
 
-// opts: { cycleOn, lustMax, shown(name), adults: Set(성인으로 확인된 문서 id) }
-export function readAdult(f, doc, { cycleOn = false, lustMax = "hint", shown = (n) => n, adults = new Set() } = {}) {
+// opts: { cycleOn, lustMax, shown(name) }
+export function readAdult(f, doc, { cycleOn = false, lustMax = "hint", shown = (n) => n } = {}) {
   const me = doc.id === USER_NSFW_ID, n0 = f.nsfw?.[doc.id] ?? null, has = hasAdultNsfw(n0), n = n0 ?? blankN(), turn = turnOf(f), when = whenOf(f), L = f.life?.p?.[doc.id] ?? null, pr = f.wiki?.people?.profiles?.[doc.id];
   const v = L ? lifeView(f, doc, turn) : null, say = (x) => isUser(x) ? "나" : shown(x);
   const d = { id: doc.id, me, name: me ? "나" : doc.title, has, mine: n.by === "user" };
@@ -51,7 +51,7 @@ export function readAdult(f, doc, { cycleOn = false, lustMax = "hint", shown = (
   d.fert = { body, contra: n.fert?.contra ?? "none", forced: n.fert?.forced ? 1 : 0, ml: c.ml >= 0.1 ? `${c.ml >= 10 ? Math.round(c.ml) : c.ml.toFixed(1)}ml` : "없음", ago: c.days == null ? "기록 없음" : `${c.days < 1 ? `${Math.round(c.days * 24)}시간` : `${c.days.toFixed(1)}일`} 전`, sat: saturation(c.ml, body), odds: ch == null ? "" : `${(ch * 100).toFixed(ch < 0.01 ? 2 : 1)}%`, why: [pv.label, ...(v?.phase ? [] : ["주기 모름"]), ...ff.why] };
   d.hist = (Array.isArray(L?.hist) ? L.hist : []).map((x) => [x.kind, x.when ? String(x.when).slice(0, 10) : `${(x.at ?? 0) + 1}번째 답변`, hid(x)]);
   d.mult = Math.round((n.lustMult ?? 1) * 10); d.boost = { desire: n.boost?.desire === false ? 0 : 1, para: n.boost?.para === false ? 0 : 1 };
-  d.cmp = characterDocs(f).filter((x) => adults.has(x.id) && f.life?.p?.[x.id] && Object.keys(f.nsfw?.[x.id]?.sexual ?? {}).length).map((x) => [x, lifeView(f, x, turn)]).filter(([, y]) => y).map(([x, y]) => [x.id === USER_NSFW_ID ? "나" : x.title, y.lust, y.fat, y.moodTop ? `${y.moodTop.label} ${y.moodTop.v}` : "평온", x.id === doc.id ? 1 : 0]).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  d.cmp = characterDocs(f).filter((x) => f.life?.p?.[x.id] && Object.keys(f.nsfw?.[x.id]?.sexual ?? {}).length).map((x) => [x, lifeView(f, x, turn)]).filter(([, y]) => y).map(([x, y]) => [x.id === USER_NSFW_ID ? "나" : x.title, y.lust, y.fat, y.moodTop ? `${y.moodTop.label} ${y.moodTop.v}` : "평온", x.id === doc.id ? 1 : 0]).sort((a, b) => b[1] - a[1]).slice(0, 8);
 
   // ── 취향 ──
   d.num4 = SEX_KEYS.map((k) => [SEX_LABEL[k], Number.isFinite(n.sexual?.[k]) ? n.sexual[k] : null]); d.num = AXIS_KEYS.map((k) => [AXIS_LABEL[k], Number.isFinite(n.axes?.[k]) ? n.axes[k] : null]);
@@ -74,7 +74,7 @@ export function readAdult(f, doc, { cycleOn = false, lustMax = "hint", shown = (
   const nm = namesOf(doc); d.mk = extraOf(f).marks.filter((y) => (nm.has(nk(y.name)) || me && isUser(y.name)) && activeMarks([y], turn, when).length).map((y) => { const age = markAge(y, turn, when); return [y.desc, y.part, y.days ?? 3, age + 1, mid(y)]; });
 
   // ── 궁합, 장면 ──
-  d.fit = !has ? [] : characterDocs(f).filter((o) => o.id !== doc.id && adults.has(o.id) && hasAdultNsfw(f.nsfw?.[o.id])).map((o) => { const r = compatOf(n, f.nsfw[o.id], { usesA: L?.uses ?? {}, usesB: f.life?.p?.[o.id]?.uses ?? {} }), on = o.id === USER_NSFW_ID ? "나" : o.title; return { n: on, v: r.score, t: r.label, lead: r.lead ?? "", both: r.shared, yet: r.untried, off: r.clash.map((y) => [y.item, y.who === "a" ? d.name : on]) }; });
+  d.fit = !has ? [] : characterDocs(f).filter((o) => o.id !== doc.id && hasAdultNsfw(f.nsfw?.[o.id])).map((o) => { const r = compatOf(n, f.nsfw[o.id], { usesA: L?.uses ?? {}, usesB: f.life?.p?.[o.id]?.uses ?? {} }), on = o.id === USER_NSFW_ID ? "나" : o.title; return { n: on, v: r.score, t: r.label, lead: r.lead ?? "", both: r.shared, yet: r.untried, off: r.clash.map((y) => [y.item, y.who === "a" ? d.name : on]) }; });
   d.temp = me ? [] : emoTemp(f, doc.title).map((y) => { const z = y.points.at(-1); return { n: say(y.to), v: [z.a, z.e, z.h].map(Math.round), pts: y.points.map((p) => [p.a, p.e, p.h].map(Math.round)) }; });
   return d;
 }

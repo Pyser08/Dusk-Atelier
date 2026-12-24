@@ -132,7 +132,7 @@
 - `modeluse.js` (87줄) 12-20 설정 'AI 모델'(사용자: 플러그인이 모델을 부르는 모든 곳을 각각 고르게): 부르는 곳… — RISU_SLOTS, USES, FIXED, loadUses, saveUse
 - `modules.js` (253줄) — loadCharacters, readDb, entriesOf, loadModuleState, moduleCounts
 - `namelinks.js` (167줄) 장기기억 애드온(0.3.22): 응답 화면(display)에 붙이는 두 가지. 모델에 보내는 글·저장… — STATUS_CSS, createCssMount, createNameLinks
-- `nsfwturn.js` (158줄) addon-rebuild: 매 턴 기록기가 보고한 성인 프로필 변화(taste·sexval)를 이 채… — dropNonAdult, dropNonAdultAims, fillSexZones, applyNsfwQueue, nsfwByName
+- `nsfwturn.js` addon-rebuild: 매 턴 기록기가 보고한 성인 프로필 변화와 생활 기록 처리 — fillSexZones, applyNsfwQueue, nsfwByName
 - `outlen.js` (41줄) 12-07 출력량 훅: 켜면 메인 요청 맨 앞에 글자 수 지침을 넣는다. 기본 꺼짐. — OUTLEN_KEY, OUTLEN_DEFAULT, loadOutLen, createOutLen
 - `perf.js` (10줄) 12-11 성능 진단: 코어·애드온이 같이 쓰는 하나의 측정판(globalThis.__duskPerf… — sharedPerf
 - `persona.js` (155줄) — loadPersonaMap, savePersonaMap, setPersonaLink, syncPersonaModules

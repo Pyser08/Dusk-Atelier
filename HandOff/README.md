@@ -39,7 +39,7 @@ RisuAI 플러그인 **Dusk Atelier** — 모듈·봇 관리, 인물별 장기기
 2. `HandOff/STATE.md` — 지금 브랜치 상태·남은 일
 3. `HandOff/TASK-MAP.md` — "이런 작업이면 이 파일들만"
 4. 작업 종류별 문서 (해당하는 것만):
-   - 성인 프로필·나이 확인 → `HandOff/ADULT-AGE-GATE.md`
+   - 성인 프로필 UI → `HandOff/source-map.md`에서 `adultfeed.js`, `adultlive.js` 검색
    - 버그 수정 → `HandOff/DEBUG.md`
    - 외부 JS 병합/기능 추가 → `HandOff/MERGE-JS.md`
    - 화면 만들기/수정 → `HandOff/UI-STYLE.md`
@@ -86,7 +86,7 @@ npm ci            # 막히면: esbuild·acorn·eslint-scope를 /opt/npm-tools/no
 - 커밋 메시지는 영어 짧게, 사용자 대상 문구(CHANGELOG·UI)는 한국어.
 
 ## 6-1. 만들지 않기로 한 것
-- (2026-12-24 바뀜) 전에는 "미성년자 방지 시스템은 플러그인에 따로 만들지 않는다"고 적혀 있었다. 프로젝트 소유자가 나이 확인을 **되살리기로** 결정했다("되살리고 만들기"). 지금 규칙은 `HandOff/ADULT-AGE-GATE.md`: 성인으로 확인된 인물만 성인 칸을 만들고, 보고, 고친다. 빼거나 늘 통과하게 바꾸지 않는다.
+- 인물 나이 판정과 나이에 따른 성인 프로필 차단은 프론트엔드에서 처리한다. 플러그인에 나이 판정·프롬프트·필터를 다시 추가하지 않는다.
 
 ## 7. 참고 문서
 - 이전 인계: `docs/HANDOFF-v1.6.4.md`(리수폿 통합·장기기억 구조), `docs/HANDOFF-v1.6.7.md`

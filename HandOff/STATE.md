@@ -1,9 +1,10 @@
 ## [2.5.0 준비] 브랜치 fix/report-294-313 (feat/ui-renewal 95879889에서 분기, 12-21) — 미배포·main 안 합침
+- **나이 확인 제거(12-24, 사용자 결정)**: 인물 나이 판정, 프롬프트, 기록·주입·UI 차단을 제거했다. 프론트엔드가 담당한다. 아래에 남은 이전 나이 게이트 기록은 과거 상태다.
 - **달 화면 인물위키 잇기(12-24, v2.5.7에 같이, 미배포)**: 기억·인물위키·이야기·인물 화면이 견본 값이 아니라 지금 채팅 기록을 읽고 씀.
   - `src/ui/screens/memory/wikifeed.js`(읽기·저장·되돌리기, 장기기억 애드온 svc `memoryui.wikiFeed`) ↔ `src/ui/moonui/host.js` H.wiki ↔ `src/ui/moonui/parts/live.js`(저장되는 칸 목록 `edOK`·`arOK`, 견본 값 비우기, 가짜 동작 덮어쓰기). 저장되지 않는 칸은 읽기만(`data-ro`).
   - 되돌리기는 저장 직전 폴더를 통째로 복원. 그 뒤 새 기록이 쌓였으면 되돌리지 않음.
   - **나머지 화면(12-24)**: 사용자 기준 "견본하고 동일하게 진행하되 가독성만 높이라고". 견본 코드(`parts/`)를 그대로 두고 뒤에 이어지는 `*live.js`가 가짜 동작을 덮는다. 자료는 `src/ui/moonui/*feed.js`, `src/ui/screens/{cards,memory}/moonfeed.js`, `src/ui/screens/memory/toolsfeed.js`(기억 도구).
-  - **성인 탭(12-24)**: 사용자 "위키에 성인 누르면 고장나버리네 … 성인 부분 UI는 왜 안만들었어" → "되살리고 만들기". 나이 확인을 되살리고(`ADULT-AGE-GATE.md`) 견본의 다섯 칸을 진짜 기록에 이음.
+  - **성인 탭(12-24)**: 견본의 다섯 칸을 진짜 기록에 이음. 나이 확인은 이후 사용자 결정으로 제거.
     읽기·저장 `src/ui/screens/memory/adultfeed.js`(칸 목록 SLOTS) ↔ `wikifeed.js`의 `adult` ↔ `parts/who5.js`·`who6.js`(그리기) ↔ `parts/adultlive.js`(탭 보이기, 저장되는 칸 `okA`, 설정 창). 인체 모형은 `lifecards.js` bodyCard의 것을 그대로 꺼내 씀.
     앱에 자료가 없어 뺀 견본 칸: 피임 4단계·방법 8가지(원래 4가지로), 키·흉터·알레르기, 취향의 확신도, 경쟁, 직전 장면 되돌리기, 직접 적은 글, 설정의 SFW/NSFW/NSFW+·프리셋.
     같이 고친 것: 비어 있던 ‘알고 있는 것·자주 하는 행동·개요·지금 상태’를 새 화면에서 처음 적으면 저장이 안 되던 것(wikifeed `secPut`의 provenance), 게이지 눈금이 끝값과 상관없이 100까지 적히던 것(`tkM`).

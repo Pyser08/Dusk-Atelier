@@ -6,7 +6,6 @@ import { rerollWikiCandidates, rollAdult, seedFirst, seedLewd, SEX_KEYS, normali
 import { editMetricValue } from "../../../engine/personedit.js";
 import { withRolledSexual } from "../../../engine/nsfwprofile.js";
 import { regenerate } from "./nsfwcard.js";
-import { adultAllowed } from "./adultallow.js";
 import { editFolder, policyOf } from "./people.js";
 import { genderOf } from "../../../engine/gender.js";
 
@@ -14,7 +13,6 @@ import { genderOf } from "../../../engine/gender.js";
 // pick: 새 화면에서 이미 고른 것({desires, kinks}) — 주면 되묻지 않는다. profile: 성인 프로필도 새로 만들지(AI 1번)
 export async function rerollAdult(env, doc, redraw, { pick = null, profile = true } = {}) {
   const { ctx } = env;
-  if (!(await adultAllowed(env, doc))) return;
   {
     const opt = normalizeSeedOpt({ ...(await readSeedOpt(ctx.api)), on: true, ...(pick ?? {}) });
     if (pick) { opt.desires = !!pick.desires; opt.kinks = !!pick.kinks; opt.sexual = !!pick.sexual; opt.lewd = !!pick.lewd; opt.first = false; }

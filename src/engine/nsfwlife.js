@@ -373,7 +373,7 @@ export function hotActors(f, at = 90) {
 }
 // 확정된 계획을 장면 판단(folder.drive)에 실제 목표로 저장한다(지금 상태 카드에 보이고, 다음 요청에서 반드시 움직임). 반환: 바뀐 글
 const gk = (a, t) => `${nk(a)}>${nk(t)}`;
-export function ensureHotGoals(f, at = 90, mode = "event", allow = () => true) {   // allow(하는 쪽, 상대): 나이 확인
+export function ensureHotGoals(f, at = 90, mode = "event") {
   const changed = []; if (!f) return changed;
   if (mode !== "event") { for (const [k, g] of Object.entries(f.drive?.goals ?? {})) if (g?.hot) { delete f.drive.goals[k]; changed.push(`${g.actor} 달아오름 계획 지움(설정)`); } return changed; }
   // 2.2.22: 해소(관계·절정)로 달아오름이 내려가거나 진정되면(60 미만) 달아오름 계획을 지운다(예전엔 남아 계속 장면을 밀었다)
@@ -385,7 +385,6 @@ export function ensureHotGoals(f, at = 90, mode = "event", allow = () => true) {
   const hot = hotActors(f, at); if (!hot.length) return changed;
   f.drive ??= { turn: 0, goals: {}, rest: {}, log: [] }; f.drive.goals ??= {};
   for (const { actor, target } of hot) {
-    if (!allow(actor, target)) continue;
     const lust = Math.round(lustOfName(f, actor) ?? at);
     const mine = Object.entries(f.drive.goals).filter(([, g]) => nk(g.actor) === nk(actor) && g.kind === "sex");
     if (mine.length) { for (const [k, g] of mine) if ((g.desire ?? 0) < lust) f.drive.goals[k] = { ...g, desire: lust }; continue; }

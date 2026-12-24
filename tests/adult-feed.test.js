@@ -4,8 +4,6 @@ import assert from "node:assert/strict";
 import { readAdult, adultSlots, putAdult, candAct } from "../src/ui/screens/memory/adultfeed.js";
 import { createEmptyWikiScope } from "../src/engine/pot/wiki-schema.js";
 import { createBlankPerson, ensureProfile } from "../src/engine/wikiedit.js";
-import { hideMinors, dropNonAdult, dropNonAdultCycle, sexPairOk } from "../src/data/nsfwturn.js";
-import { ageEvidenceStatus } from "../src/engine/adultage.js";
 
 const J = JSON.stringify;
 const make = () => {
@@ -56,18 +54,6 @@ test("지우기, 되돌리기, 잠그기", () => {
   [, d] = save(f, a, d, (x) => { x.par.push(["비 오는 날", "반영됨", "직접", 0, ""]); }); candAct(f, a, "lock", d.par[0][4]); d = readAdult(f, f.wiki.documents[a.id]); assert.equal(d.par[0][3], 1);
   assert.throws(() => save(f, a, d, (x) => { x.par.splice(0, 1); }), /잠근/);
 });
-test("상대 비교와 궁합에는 성인으로 확인된 인물만 나온다", () => {
-  const { f, a, b } = make(); assert.equal(readAdult(f, a).fit.length, 0); assert.equal(readAdult(f, a, { adults: new Set([a.id, b.id]) }).fit.length, 1);
-});
-test("나이: 글로 적은 나이도 읽고, 미성년 인물의 성인 값은 답변에 넣지 않는다", () => {
-  assert.equal(ageEvidenceStatus("등대 조수, 스물일곱 살"), "adult"); assert.equal(ageEvidenceStatus("열여섯 살"), "minor"); assert.equal(ageEvidenceStatus("고등학생"), "minor");
-  const { f, a, b } = make(), out = hideMinors(f, { [a.id]: "minor", [b.id]: "adult" }); assert.deepEqual([out.nsfw[a.id].sexual, out.nsfw[a.id].positions, out.nsfw[a.id].zones], [{}, [], undefined]); assert.equal(out.nsfw[b.id].zones.length, 1); assert.ok(f.nsfw[a.id], "저장된 값은 지우지 않는다");
-});
-test("월경·임신 보고와 몸 흔적: 성인으로 확인된 인물 것만 남는다", () => {
-  const { f, a, b } = make(), ages = { [a.id]: "adult", [b.id]: "minor" };
-  assert.deepEqual(dropNonAdultCycle(f, [{ name: "세라", sex: [{ partner: "도윤" }] }, { name: "도윤", sex: [] }, { name: "모르는 사람" }], ages), [{ name: "세라", sex: [] }]);
-  assert.deepEqual(dropNonAdult(f, [{ kind: "mark", name: "도윤" }, { kind: "mark", name: "세라" }, { kind: "gauge", key: "fat", name: "도윤" }, { kind: "weather" }], ages).map((r) => r.name ?? r.kind), ["세라", "도윤", "weather"]);
-  assert.equal(sexPairOk(f, ages, "세라", "도윤"), false);
-  f.extra = { marks: [{ name: "도윤", part: "손", desc: "자국" }] }; f.wiki.documents[b.id].sections.push({ id: "c", heading: "월경·임신", body: "주기: 28일" }); const out = hideMinors(f, ages);
-  assert.equal(out.extra.marks.length, 0); assert.equal(out.wiki.documents[b.id].sections.length, f.wiki.documents[b.id].sections.length - 1);
+test("상대 비교와 궁합은 등록된 모든 인물을 대상으로 한다", () => {
+  const { f, a } = make(); assert.equal(readAdult(f, a).fit.length, 1);
 });

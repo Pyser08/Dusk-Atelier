@@ -30,10 +30,7 @@ import { nsfwSection, sceneHeated } from "../engine/nsfwprofile.js";
 import { genreSection } from "../engine/genrelore.js";
 import { readGenreOpt } from "./genrelore.js";
 import { driveSection, seeded } from "../engine/scenedrive.js";
-import { nsfwByName, hideMinors, hasSexual } from "./nsfwturn.js";
-import { adultStatuses } from "./adultgate.js";
-import { personaInfo } from "./profileseed.js";
-import { characterDocs } from "../engine/usernsfw.js";
+import { nsfwByName } from "./nsfwturn.js";
 import { lifeSection, humanSection, lustOfName, hotActors, lifeView, docByName, lustMode, driveFor } from "../engine/nsfwlife.js";
 import { guideInject } from "../engine/guides.js";   // 묘사 정확도 지침(심리학·해부학) — 필요할 때만
 import { GUIDES } from "./guidelib.js";
@@ -156,8 +153,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (idx.chats?.[`${character.chaId}::${chatKeyOf(chat)}`]?.on === false) return none("chat-off");   // 신고 #50 건의: 채팅별 끔
     const msgs = chat.message ?? [];
     const T0 = Date.now(); stage = { load: null, embed: null, build: null };   // 12-16 문의: 기억이 아주 많을 때 12초 넘는 단계 찾기(진단·루네용)
-    let folder = await loadReconciled(store, character.chaId, chatKeyOf(chat), msgs);  // 읽기 시점 대조(저장 안 함)
-    if (hasSexual(folder)) { try { folder = hideMinors(folder, await adultStatuses(api, characterDocs(folder), { userAge: (await personaInfo(api, chat).catch(() => null))?.desc ?? "" })); } catch (e) { log("나이 확인 실패", e?.message ?? e); folder = hideMinors(folder, Object.fromEntries(characterDocs(folder).map((d) => [d.id, "minor"]))); } }   // 미성년 인물의 성인 값은 답변 AI에게 넣지 않는다
+    const folder = await loadReconciled(store, character.chaId, chatKeyOf(chat), msgs);  // 읽기 시점 대조(저장 안 함)
     stage.load = Date.now() - T0;
     const userTurns = msgs.filter(isUserMessage).length;
     const verdict = injectVerdict(folder, idx.settings.inject, userTurns);

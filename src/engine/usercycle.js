@@ -17,7 +17,7 @@ export function stepUserCycle(f, { report = null, text = "", at = null, rate = 1
   const female = userFemale(f, changes);
   if (!female && !state?.conception) { if (state) f.userCycle = { state, hist }; else if (uc.state) f.userCycle = { state: null, hist }; return []; }
   const before = copy(state), date = storyDateFromText(text, state?.date ?? "");
-  const r = nextCycleState(state, { adult: true, sex: (report?.sex ?? []).map((s) => ({ partner: s.partner, protected: s.contraception === "used" })), known: !!report?.known, birth: !!report?.birth }, date, { rate, random });
+  const r = nextCycleState(state, { woman: true, sex: (report?.sex ?? []).map((s) => ({ partner: s.partner, protected: s.contraception === "used" })), known: !!report?.known, birth: !!report?.birth }, date, { rate, random });
   if (!r) return [];
   const next = r.state, out = [];
   if (report?.loss && next.conception) { Object.assign(next, { conception: "", partner: "", known: false }); if (next.date) next.start = next.date; out.push("유산"); }

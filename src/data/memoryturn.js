@@ -21,9 +21,6 @@ import { settleTarget } from "./settlescope.js";
 import { cycleOnlyInScene, scenePeople } from "../engine/cyclescene.js";
 import { readChar, readChat } from "./apiread.js";
 import { stepUserCycle, userFemale } from "../engine/usercycle.js";
-import { adultStatuses } from "./adultgate.js";
-import { personaInfo } from "./profileseed.js";
-import { dropNonAdultCycle } from "./nsfwturn.js";
 import { isUserNameLike } from "../engine/recorder.js";
 import { USER_NSFW_ID, characterDocs } from "../engine/usernsfw.js";
 import { cycleByGender } from "../engine/cyclegender.js";
@@ -290,19 +287,12 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
           cs.reports = g.reports;
           if (g.added.length || g.removed.length) logEvent({ area: "월경·임신", title: [g.added.length && `성별이 여성이라 주기를 따라가요: ${g.added.join(", ")}`, g.removed.length && `지금 남성이라 뺐어요: ${g.removed.join(", ")}`].filter(Boolean).join(" · ") });
         } catch (e) { log("기록기: 성별로 월경 맞추기 건너뜀", e?.message ?? e); }
-        // 12-24 나이 확인: 성인으로 확인된 인물만 월경·임신을 따라간다. 확인하지 못하면 이번 보고는 모두 버린다
-        let mineAdult = false;
-        try {
-          const fo = (await userSpot(own))?.folder ?? null, ages = await adultStatuses(api, characterDocs(fo), { userAge: (await personaInfo(api).catch(() => null))?.desc ?? "" }), mineOf = (r) => r.name === "{{user}}" || isUserNameLike(r.name, run.userNames), was = cs.reports;
-          mineAdult = ages[USER_NSFW_ID] === "adult"; cs.reports = was.filter((r) => mineOf(r) ? mineAdult : dropNonAdultCycle(fo, [r], ages).length).map((r) => mineOf(r) ? r : dropNonAdultCycle(fo, [r], ages)[0]);
-          const out = was.filter((r) => !cs.reports.some((x) => x.name === r.name)).map((r) => r.name === "{{user}}" ? "나" : r.name); if (out.length) logEvent({ kind: "skip", area: "월경·임신", title: `성인 나이를 확인하지 못해 뺐어요: ${out.join(", ")} · 인물위키의 성인 탭에서 나이를 적으면 따라가요(나는 페르소나 설명에)` });
-        } catch (e) { cs.reports = []; log("기록기: 월경 나이 확인 실패", e?.message ?? e); }
         // 11-24 나의 월경: 유저 보고를 떼어 이 채팅 폴더에서 따로 셈한다(위키 문서가 없음)
         try {
           const mineOf = (r) => r.name === "{{user}}" || isUserNameLike(r.name, run.userNames), mine = cs.reports.filter(mineOf);
           cs.reports = cs.reports.filter((r) => !mineOf(r));
           const at = await userSpot(own), changes = rec.stage1?.nsfw ?? [];
-          if (at && (mineAdult && userFemale(at.folder, changes) || at.folder?.userCycle?.state)) {
+          if (at && (userFemale(at.folder, changes) || at.folder?.userCycle?.state)) {
             const cums = (rec.stage1?.extra ?? []).filter((x) => x.kind === "cum" && x.where === "inside"), isU = (n) => n === "{{user}}" || isUserNameLike(n, run.userNames);
             const did = cums.some((x) => isU(x.name)) || changes.some((x) => x.kind === "act" && (x.act === "sex" || x.act === "climax") && (isU(x.name) || isU(x.partner)));
             let rep = mine.length ? { name: "{{user}}", sex: mine.flatMap((x) => x.sex ?? []), known: mine.some((x) => x.known), birth: mine.some((x) => x.birth), loss: mine.some((x) => x.loss), period: mine.some((x) => x.period) } : null;
