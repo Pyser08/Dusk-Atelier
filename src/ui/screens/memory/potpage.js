@@ -29,7 +29,7 @@ export async function renderMemoryPot(ctx, host, { redraw }) {
     h("h3", null, "인물 위키 (자동 기록)"),   // 2.2.0: 켜기 스위치는 뺌(인물 위키는 늘 쓰는 기능 — 사용자)
     stateBox,
     h("p", { class: "rb-muted", style: "white-space:normal;margin:0" }, "응답이 끝날 때마다 등장한 인물의 성격·관계·최근 일을 인물별 위키 문서로 정리해 두고, 다음 응답에서 관련된 인물만 골라 넣어요. 무엇을 얼마나 자세히 기억할지는 ‘설정’ 탭에서 정해요."),
-    h("p", { class: "rb-muted", style: "white-space:normal;margin:0" }, "AI 호출: 응답마다 정리용으로 1~3번 더 들어가요. ‘고급’ 탭에서 쓸 모델을 고를 수 있어요."));
+    h("p", { class: "rb-muted", style: "white-space:normal;margin:0" }, "AI 호출: 응답마다 정리용으로 1~2번 더 들어가요. ‘고급’ 탭에서 쓸 모델을 고를 수 있어요."));
   const seg = segmented(TABS_NOW, tab, (v) => { m.potTab = v; redraw(); }, "인물 위키 항목");
   const tabs = h("div", { style: "overflow-x:auto;padding-bottom:2px", id: "rb-pot-tabs" }, seg);
   const pane = h("div", { class: "rb-pot-pane", style: "display:grid;gap:12px", "data-pot-tab": tab }, loading("불러오는 중", { rows: 3 }));

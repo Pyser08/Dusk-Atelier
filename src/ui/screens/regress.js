@@ -257,7 +257,7 @@ export async function openRegress(ctx, src) {
   const M = ctx.memory;
   const folder = src.folder ?? await M.store.getFolder(src.chaId, src.chatId).catch(() => null);
   const people = regressCandidates(folder);
-  const pick = new Set(src.who && people.some((p) => p.key === src.who) ? [src.who] : people[0] ? [people[0].key] : []);
+  const pick = new Set(src.all ? people.map((p) => p.key) : src.who && people.some((p) => p.key === src.who) ? [src.who] : people[0] ? [people[0].key] : []);
   // 전부 고르면 회귀가 아니라 '이어서 하기'(기억 전체를 새 채팅으로)
   const isAll = () => people.length > 0 && pick.size === people.length;
   const label = () => isAll() ? `이어서 · ${folder?.chatName || folder?.botName || "기억"}` : `회귀 · ${people.filter((p) => pick.has(p.key)).map((p) => p.name).join(" · ")}`;
@@ -353,10 +353,10 @@ export async function openRegress(ctx, src) {
 export const varsNote = (res) => res?.counts?.vars == null ? "" : res.counts.vars ? ` 변수 ${res.counts.vars}개도 가져왔어요.` : " 원래 채팅에 변수가 없어 가져온 변수는 없어요.";
 
 /** 지금 열린 채팅에서 회귀 창 열기(채팅 메뉴용). 결과가 있으면 안내 토스트 */
-export async function openRegressHere(ctx) {
+export async function openRegressHere(ctx, { all = false } = {}) {
   const cur = await ctx.memory.switches.currentChat({ fresh: true });
   if (!cur) { ctx.toast("먼저 채팅을 열어 주세요."); return null; }
-  const res = await openRegress(ctx, { ci: cur.ci, chaId: cur.chaId, chatId: cur.chatId, chatName: cur.chatName });
+  const res = await openRegress(ctx, { ci: cur.ci, chaId: cur.chaId, chatId: cur.chatId, chatName: cur.chatName, all });
   if (res) ctx.toast(`‘${res.chat.name}’ 채팅을 만들었어요.${res.counts.wiki ? "" : " (인물 위키 문서는 없어서 기억만 옮겼어요)"}${varsNote(res)}`);
   return res;
 }

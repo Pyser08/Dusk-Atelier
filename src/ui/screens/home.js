@@ -73,7 +73,7 @@ export async function renderHome(ctx) {
     imp: { name: "가져오기", el: tile("upload", "가져오기", "봇·모듈·파일 가져오기", () => ctx.legacy.open(), "rb-home-import", 1) },
     mem: { name: "기억", el: tile("brain", "기억", "장기 기억·기억 카드·코코아", () => ctx.go("memory-home"), "rb-home-memory", 2) },
     man: { name: "관리", el: tile("module", "관리", "캐릭터·모듈·플러그인", () => ctx.go("manage-home"), "rb-home-manage", 3) },
-    wrk: { name: "작업실", el: tile("tools", "작업실", "프로바이더·AI 봇 제작·도구", () => ctx.go("work-home"), "rb-home-work", 4) },
+    wrk: { name: "작업실", el: tile("tools", "작업실", "AI로 만들기·꾸미기·도구", () => ctx.go("work-home"), "rb-home-work", 4) },
     bug: { name: "버그 신고 · 기능 건의", el: h("button", { type: "button", class: "rb-htile tone-5 rb-hbug", id: "rb-home-bug", onClick: () => openBugReport(ctx) },
       h("span", { class: "ico" }, icon("bug", 22)), h("span", { class: "t" }, h("b", null, "버그 신고 · 기능 건의"), h("small", null, "문제나 바라는 기능을 바로 알려 주세요 · 보낼 내용은 먼저 보여 드려요")), h("span", { class: "go", "aria-hidden": "true" }, icon("chevron", 16))) },
     n1: { name: "저장된 기억", el: nums.n1.el }, n2: { name: "이번에 넣음", el: nums.n2.el }, n3: { name: "인물", el: nums.n3.el }, n4: { name: "안 풀린 이야기", el: nums.n4.el },
@@ -204,9 +204,9 @@ export async function renderHome(ctx) {
 export function simpleNotice(ctx, redraw) {
   const done = async () => { try { await ctx.prefs.saveUi({ simpleNoticeDone: true }); } catch { /* 다음에 다시 보임 */ } };
   return h("div", { class: "rb-simple-note", id: "rb-simple-note", role: "note" }, icon("info", 20), h("div", { class: "t" },
-    h("b", null, "필요한 것만 먼저 보여 드려요"),
-    h("span", null, "예전 세부 설정은 그대로 있어요. 설정 → 화면·앱 → 화면 모드에서 볼 수 있어요."),
+    h("b", null, "처음 쓰기 쉽게 꼭 필요한 것만 보여 드려요"),
+    h("span", null, "이대로 쓰면 돼요. 나중에 설정에서 바꿀 수 있어요."),
     h("div", { class: "acts" },
-      btn("고급 모드로 보기", { size: "sm", onClick: async () => { await done(); ctx.setUiMode("advanced"); } }),
-      btn("알겠어요", { size: "sm", kind: "ghost", onClick: async () => { await done(); redraw(); } }))));
+      btn("알겠어요", { size: "sm", onClick: async () => { await done(); redraw(); } }),
+      btn("세부 설정까지 다 보기", { size: "sm", kind: "ghost", onClick: async () => { await done(); ctx.setUiMode("advanced"); } }))));
 }

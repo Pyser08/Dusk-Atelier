@@ -99,3 +99,15 @@ test("12-10 이미 lock·edited_ms가 붙은 위키도 읽을 때 떼어 열린�
   const w = await st.getItem("risupot.wiki.v1:c:t"); assert.doesNotThrow(() => normalizeWikiScope(w));
   const s2 = JSON.parse(JSON.stringify(scope)); assert.equal(stripWikiEdits(s2), true); assert.doesNotThrow(() => normalizeWikiScope(s2));
 });
+// 신고 #320-6: 고친 기록이 정리·망각에서 지워지지 않게 user로 표시한다
+test("#320-6: 인물 기록을 고치거나 더하면 user, 잠금을 풀면 다시 자동", async () => {
+  const { markEdited } = await import("../src/engine/markedited.js"), { pruneRecords } = await import("../src/engine/memorygrade.js");
+  const f = folder(), id = rowsOf(f, "people.records")[0].id, rec = () => f.people.sirokko.records[0];
+  applyEdit(f, "people.records", id, { act: "순찰을 다시 나갔다" }); assert.equal(rec().user, true);
+  toggleLock(f, "people.records", id); assert.equal(rec().user, false); toggleLock(f, "people.records", id); assert.equal(rec().user, true);
+  addRow(f, "people.records", { act: "직접" }, { person: "호시노" }); assert.equal(f.people.hoshino.records[0].user, true);
+  const old = { people: { a: { records: [{ id: 1, g: "D", manual: true }, { id: 2, g: "D", lock: { act: true }, edited_ms: 5, user: false }, { id: 3, g: "D", user: false }, { id: 4, g: "D", lock: true }] } } };
+  markEdited(old); assert.deepEqual(old.people.a.records.map((r) => !!r.user), [true, true, false, false]);
+  assert.deepEqual(pruneRecords(old.people.a.records, 2).map((r) => r.id), [1, 2]);
+  assert.equal(markEdited(null), null);
+});

@@ -16,7 +16,7 @@ import { RELATIONSHIP_HISTORY_MAX, relationshipHistoryLimit } from "../../../eng
 
 const num = (label, v, set, { min = 0, max = 200, step = 1, def } = {}) => h("label", { class: "rb-mem-field" }, h("span", null, label, defHint(def)), h("input", { class: "rb-input", type: "number", min, max, step, value: v, onChange: (e) => { set(Math.min(max, Math.max(min, Math.round(Number(e.target.value) || 0)))); } }));
 const sec = (title, desc, ...kids) => { const [t, k = "all"] = Array.isArray(title) ? title : [title]; return h("section", { class: "rb-card rb-mem-sec" }, h("h3", null, t, k ? scopeChip(k) : null), desc ? h("p", { class: "rb-muted" }, desc) : null, ...kids); };
-export const STAGE_NAMES = { router: "관련 인물 찾기", director: "장면 정리", writer: "자동 기록" };
+export const STAGE_NAMES = { router: "관련 인물 찾기", director: "장면 정리", writer: "자동 기록", people: "인물 프로필 생성" };
 
 // 지금 열려 있는 채팅의 리수폿 범위(없으면 null). 봇·채팅 단위 설정은 이 범위가 있어야 저장할 수 있다.
 export function liveScope(M, botId) {
@@ -116,7 +116,7 @@ function customPrompts(ctx, s, ed, bot, live) {
   const scopeText = (p) => p.scope.kind === "all" ? "모든 봇·채팅" : p.scope.kind === "bot" ? `이 봇 (${p.scope.label || p.scope.characterId})` : `이 채팅 (${p.scope.label || "채팅"})`;
   const row = (p, i) => {
     const set = (k, v) => ed((x) => { x.customPrompts[i][k] = v; });
-    const stages = ["memory", "router", "director", "writer"].map((k) => h("label", { class: "rb-mem-field row" }, h("span", null, k === "memory" ? "장기기억 분석" : STAGE_NAMES[k]), switchEl(p.stages.includes(k), { label: k === "memory" ? "장기기억 분석" : STAGE_NAMES[k], onChange: (v, el) => { setSwitch(el, v); const next = ["memory", "router", "director", "writer"].filter((z) => (z === k ? v : p.stages.includes(z))); if (!next.length) { ctx.toast("적용할 단계를 하나는 골라 주세요.", { error: true }); return paint(); } set("stages", next); } })));
+    const stages = ["memory", "router", "director", "writer", "people"].map((k) => h("label", { class: "rb-mem-field row" }, h("span", null, k === "memory" ? "장기기억 분석" : STAGE_NAMES[k]), switchEl(p.stages.includes(k), { label: k === "memory" ? "장기기억 분석" : STAGE_NAMES[k], onChange: (v, el) => { setSwitch(el, v); const next = ["memory", "router", "director", "writer", "people"].filter((z) => (z === k ? v : p.stages.includes(z))); if (!next.length) { ctx.toast("적용할 단계를 하나는 골라 주세요.", { error: true }); return paint(); } set("stages", next); } })));
     const paint = () => ed(() => {});
     const text = h("textarea", { class: "rb-input", rows: 5, "aria-label": "추가 프롬프트 본문", maxlength: 12000, onChange: (e) => set("text", e.target.value) }, p.text);
     const nm = h("input", { class: "rb-input", value: p.name, placeholder: "이름(선택)", "aria-label": "이름", maxlength: 60, onChange: (e) => set("name", e.target.value.trim()) });

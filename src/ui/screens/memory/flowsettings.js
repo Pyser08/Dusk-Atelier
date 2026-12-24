@@ -161,6 +161,7 @@ export async function flowSections(ctx, host, { redraw, part = "all", noAdult = 
 
   // ---- 3-2) 성인 항목 (기본 꺼짐, 접힌 곳): 욕구 기록 → 월경·임신 기록(스위치 + 임신 확률 배수)
   const adultHost = h("div");
+  let paintAdv = async () => {};   // 2.5.7: '성인 항목'만 그릴 때(part=adult)는 고급 칸이 없다 → 빈 일. 아래에서 진짜로 바뀐다(전엔 스위치를 누르면 오류)
   const paintAdult = () => {
     const snap = st.rawSnapshot(), op = snap.features.openness ?? {}, desire = snap.sexualDesireEnabled === true, cycle = op.cycle === true;
     const ed = (fn) => { const added = save(fn); paintAdult(); if (added.length || !snap.features.openness?.cycle !== !st.rawSnapshot().features.openness?.cycle) paintAdv().catch(() => {}); };
@@ -196,7 +197,7 @@ export async function flowSections(ctx, host, { redraw, part = "all", noAdult = 
 
   // ---- 5) 고급 모드: 켜면 리수폿의 세부 기능(추가 프롬프트·Hypa·Copilot/Vertex·실행 기록…)이 보인다.
   const advHost = h("div"), advSw = h("div"), modelAdv = h("div");
-  const paintAdv = async () => {
+  paintAdv = async () => {
     const on = ((await M.store.getIndex()).settings.flow ?? {}).advanced === true;
     replace(advSw, toggleRow("고급 모드", "리수폿에서 온 세부 기능을 모두 보여 줘요. 처음이면 꺼 두세요. 꺼도 설정값은 그대로 남아요.", on, async (v) => { await M.store.updateIndex((i) => { i.settings.flow = { ...(i.settings.flow ?? {}), advanced: v }; }); await apply(); redraw(); }));
     if (on) { await advancedGlobal(ctx, advHost, { redraw, st, apply }); await advancedModel(ctx, modelAdv, { apply, repaint: () => { paintModel(); paintAdv(); } }); } else { replace(advHost); replace(modelAdv); }

@@ -23,5 +23,5 @@ test("지금 채팅: 같은 번호면 다시 읽지 않고, 채팅을 바꾸면 
   const api = mk();
   const a = await currentChat(api), b = await currentChat(api);
   assert.equal(api.n, 1); assert.equal(a.chatId, b.chatId);
-  api.ti = 1; const c = await currentChat(api); assert.equal(api.n, 2); assert.notEqual(c.chatId, a.chatId);
+  api.ti = 1; const c = await currentChat(api); assert.equal(api.n, 1, "다른 채팅의 이름표도 이미 읽은 봇에 있다(#320-19)"); assert.notEqual(c.chatId, a.chatId);
 });

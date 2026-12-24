@@ -360,7 +360,7 @@ test("고백 → 거절이면 어색한 기간, 고백 → 사귐이면 사귄 �
   for (let i = 7; i < 11; i++) applyAnalysis(f, {}, { at: i, h: String(i) }, {});
   assert.ok(f.emo["민지>철수"].tags.possess < 4);
   const T = tl(f, "민지", "철수").map((e) => e.kind);
-  assert.deepEqual(T.slice(0, 1), ["met"]); assert.ok(T.includes("confess") && T.includes("accept") && T.includes("breakup"));
+  assert.deepEqual(T.slice(0, 1), ["met"]); assert.equal(tl(f, "민지", "철수")[0].unsure, true, "12-23 처음 만났다는 근거가 없으면 단정하지 않는다"); assert.ok(T.includes("confess") && T.includes("accept") && T.includes("breakup"));
 });
 
 test("질투·연적·짝사랑·재회·비밀 연애", () => {

@@ -61,7 +61,7 @@ export async function openCare(ctx, M, cur) {
       ...hv.dups.slice(0, 20).map((g) => h("div", { style: "display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid rgba(127,127,127,.18)" },
         h("div", { style: "flex:1;min-width:0" }, h("b", null, g[0].name), h("span", { class: "rb-muted" }, ` ← ${g.slice(1).map((e) => e.name).join(", ")}`)),
         btn("합치기", { size: "sm", kind: "primary", onClick: run(() => mergeSameNames(env, [], g)) })))) : null;
-    body.replaceChildren(h("p", { class: "rb-muted", style: "margin:0" }, hv.score ? `살펴볼 곳이 ${hv.score}군데 있어요.` : "기억이 건강해요."), ...hv.items.map(row), dupBox, splitList, candBox);
+    body.replaceChildren(h("p", { class: "rb-muted", style: "margin:0" }, hv.score ? `살펴볼 곳이 ${hv.score}군데 있어요.` : "기억이 건강해요."), ...[...hv.items.map(row), dupBox, splitList, candBox].filter(Boolean));   // null을 넣으면 'null' 글자가 찍힌다(#320-12)
   }
   await paint();
   return modal(ctx.win, (done) => h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", "aria-label": "기억 돌보기", style: "width:min(620px,96vw);max-height:88vh;overflow:auto;display:flex;flex-direction:column;gap:10px" },

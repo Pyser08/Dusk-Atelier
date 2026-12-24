@@ -350,7 +350,7 @@ for (const [tag, vp, extra] of [["PC", { width: 1280, height: 860 }, {}], ["모�
 { const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
   const page = await boot(ctx, { "rbm:ui:v1": JSON.stringify({ tourDone: true, tourVer: 4 }) }, { memory: true });
   await go(page, "홈"); await page.waitForTimeout(500);
-  await page.locator("#rb-simple-note .rb-btn", { hasText: "고급 모드로 보기" }).click(); await page.waitForTimeout(600);
+  await page.locator("#rb-simple-note .rb-btn", { hasText: "세부 설정까지 다 보기" }).click(); await page.waitForTimeout(600);
   const u = JSON.parse(await page.evaluate(() => __api.store["rbm:ui:v1"]));
   ok("[7단계 PC] 고급 모드로 보기 → 고급 모드로 바뀌고 안내 닫힘", u.uiMode === "advanced" && u.simpleNoticeDone === true && (await page.locator("#rb-simple-note").count()) === 0);
   await ctx.close(); }

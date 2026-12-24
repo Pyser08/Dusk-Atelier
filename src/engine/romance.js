@@ -3,6 +3,8 @@
 // 상태는 folder.romance = { events: [...], awkward: {쌍: 끝 턴}, secret: {쌍: true}, lovers: [쌍 키] }에 둔다.
 import { loverPairs, pairKey } from "./lover.js";
 import { scaleDelta } from "./gaugemult.js";
+import { keyOf } from "./memoryhuman.js";
+import { knownBefore, metProof } from "./knownpair.js";
 
 const key = (n) => String(n ?? "").toLowerCase().replace(/\s+/g, "");
 const USER = "{{user}}";
@@ -58,7 +60,7 @@ export function applyRomance(folder, emos, loversBefore, anchor = null, now = Da
   const ev = (kind, a, b, extra = {}) => addEvent(folder, { kind, a, b, at, ...(when ? { when } : {}), ...extra });
   const r = R(folder), out = { events: 0 };
   const loversNow = loverPairs(folder), nowKeys = new Set(loversNow.map((p) => pairKey(p.a, p.b)));
-  // 처음 만남: 장면에 함께 나온 두 사람(첫 기록)
+  // 처음 함께 나온 장면(첫 기록). ‘처음 만남’인지 ‘이미 아는 사이’인지는 보여 줄 때 근거로 가린다(timeline)
   if (sc && Array.isArray(sc.who)) for (let i = 0; i < sc.who.length; i++) for (let j = i + 1; j < sc.who.length; j++) {
     const a = sc.who[i], b = sc.who[j];
     const k = pairKey(a, b), first = ((r.firsts ??= {}).met ??= {});
@@ -117,13 +119,25 @@ export function applyRomance(folder, emos, loversBefore, anchor = null, now = Da
   return out;
 }
 
+// 기록기가 인용과 함께 ‘여기서 처음 만났다’고 적은 쌍
+export function markMet(folder, a, b, q, at = null, src = null) {   // src: 응답 글에서 온 근거 — 그 응답을 버리면 근거도 지운다(memoryhuman.revertHuman)
+  const met = ((R(folder).firsts ??= {}).met ??= {}), k = pairKey(a, b);
+  const { qsrc, ...old } = met[k] ?? {}; void qsrc;
+  met[k] = { a, b, at, ...old, q: String(q ?? "").slice(0, 60), ...(src ? { qsrc: src } : {}) };
+}
+// 화면은 이름·별칭마다 timeline을 불러 합치며 같은 객체만 한 번으로 친다 → 같은 기록에서 나온 첫 줄은 같은 객체로 준다
+const EVENTS = new WeakMap();
+const sameEvent = (rec, ev) => { const old = EVENTS.get(rec); if (old && JSON.stringify(old) === JSON.stringify(ev)) return old; EVENTS.set(rec, ev); return ev; };
 // 두 사람의 관계 연표(오래된 것부터, 같은 종류는 처음 것만 — 질투·재회는 모두)
 export function timeline(folder, a, b) {
   const k = pairKey(a, b), seen = new Set(), out = [];
   // addon-rebuild: 본문·유저 입력이 ‘이미 아는 사이’라고 밝힌 쌍은 ‘처음 만남’ 대신 ‘이미 아는 사이로 시작’
-  const sk = [key(a), key(b)].sort().join("|"), known = folder?.start?.[sk];
-  for (const kind of ["met", "fight"]) { const f = folder?.romance?.firsts?.[kind]?.[k]; if (f) out.push(kind === "met" && known ? { ...f, kind: "known", note: known.q } : { kind, ...f }); }
-  if (known && !folder?.romance?.firsts?.met?.[k]) out.push({ kind: "known", a, b, at: known.at ?? null, note: known.q });
+  // 12-23: 시작 설정·관계 종류(소꿉친구·가족 …)·별칭까지 보고, 처음 만났다는 근거가 없으면 단정하지 않고 ‘처음 함께 나온 장면’으로
+  const K = keyOf(folder), F = folder?.romance?.firsts ?? {}, first = Object.values(F.met ?? {}).filter((x) => pairKey(K(x.a), K(x.b)) === pairKey(K(a), K(b))).sort((x, y) => (x.at ?? 0) - (y.at ?? 0))[0] ?? null;
+  const known = knownBefore(folder, a, b, first?.at ?? null, K);
+  if (known) out.push(sameEvent(first ?? known.rec, { ...(first ?? { a: known.rec.a, b: known.rec.b, at: known.at ?? null }), kind: "known", ...(known.q || known.ko ? { note: known.q || known.ko } : {}) }));
+  else if (first) out.push(sameEvent(first, { ...first, kind: "met", ...(metProof(folder, first, a, b) ? {} : { unsure: true }) }));   // 종류는 met 그대로(화면이 숨긴 항목을 종류로 기억한다), 확실하지 않다는 표시만
+  if (F.fight?.[k]) out.push({ kind: "fight", ...F.fight[k] });
   for (const e of folder?.romance?.events ?? []) {
     if (pairKey(e.a, e.b) !== k) continue;
     if (!["jealous", "reunion", "confess", "reject"].includes(e.kind)) { if (seen.has(e.kind)) continue; seen.add(e.kind); }
@@ -131,7 +145,7 @@ export function timeline(folder, a, b) {
   }
   return out.sort((x, y) => (x.at ?? -1) - (y.at ?? -1));
 }
-export const eventText = (e) => `${EVENT_LABEL[e.kind] ?? e.kind}${e.kind === "confess" || e.kind === "reject" ? ` (${e.by})` : ""}${e.kind === "jealous" && e.c ? ` · ${e.c} 때문에` : ""}${e.kind === "rivalry" && e.over ? ` · ${e.over}를 두고` : ""}${e.kind === "reunion" && e.gap ? ` · ${e.gap}턴 만에` : ""}${e.kind === "known" && e.note ? ` · “${e.note}”` : ""}`;
+export const eventText = (e) => `${e.kind === "met" && e.unsure ? "처음 함께 나온 장면" : EVENT_LABEL[e.kind] ?? e.kind}${e.kind === "confess" || e.kind === "reject" ? ` (${e.by})` : ""}${e.kind === "jealous" && e.c ? ` · ${e.c} 때문에` : ""}${e.kind === "rivalry" && e.over ? ` · ${e.over}를 두고` : ""}${e.kind === "reunion" && e.gap ? ` · ${e.gap}턴 만에` : ""}${e.kind === "known" && e.note ? ` · “${e.note}”` : ""}`;
 
 // 1) 성적 지향: Erosync에서 옮겨 온 folder.orient[이름키] = { g: "f"|"m"|"x"|"u", pref: {f, m, x} }로, A가 B의 성별에 얼마나 끌리는지에 따라 끌림 상한.
 // 가장 끌리는 성별 대비 15% 미만이면 1, 40% 미만이면 4, 70% 미만이면 7. 모르면 제한 없음(null).

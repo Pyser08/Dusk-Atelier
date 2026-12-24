@@ -102,20 +102,17 @@ export const WX = Object.freeze({
 const NIGHT_SKY = "linear-gradient(170deg,#0b1030 0%,#1b2356 55%,#3a3570 100%)";
 const DUSK_SKY = "linear-gradient(170deg,#3b3a7a 0%,#c0628a 55%,#ffb37a 100%)";
 const DAWN_SKY = "linear-gradient(170deg,#4a5a9a 0%,#c98bb0 55%,#ffd3a8 100%)";
-// 움직임: 모두 transform·opacity·background-position만 써서 부드럽게. 한 번만 넣는다
+// 움직임: 모두 transform·opacity만(신고 #323-11: background-position은 매 장 다시 칠해 보이는 동안 CPU를 많이 썼다 → 무늬 한 칸만큼 겹을 옮긴다. 모양은 같다). 한 번만 넣는다
 export const SCENE_CSS = ""
-  + "@keyframes dkRain{to{background-position:0 110px,0 70px}}"
-  + "@keyframes dkFall{to{background-position:0 120px,0 70px,0 40px}}"
+  + [["D110", "0,110px"], ["D120", "0,120px"], ["D70", "0,70px"], ["D40", "0,40px"], ["U120", "0,-120px"], ["U80", "0,-80px"], ["R260", "260px,0"], ["R180", "180px,0"]].map(([n, v]) => `@keyframes dk${n}{to{transform:translate3d(${v},0)}}`).join("")
   + "@keyframes dkSway{0%,100%{transform:translateX(-6px)}50%{transform:translateX(6px)}}"
   + "@keyframes dkTwinkle{0%,100%{opacity:.25}50%{opacity:1}}"
   + "@keyframes dkSpin{to{transform:rotate(360deg)}}"
   + "@keyframes dkGlow{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.12);opacity:1}}"
-  + "@keyframes dkRise{to{background-position:0 -120px,0 -80px}}"
   + "@keyframes dkCloud{from{transform:translateX(-70%)}to{transform:translateX(190%)}}"
   + "@keyframes dkFog{0%,100%{transform:translateX(-12%)}50%{transform:translateX(12%)}}"
   + "@keyframes dkFlash{0%,86%,90%,100%{opacity:0}87%{opacity:.85}88%{opacity:.15}89%{opacity:.6}}"
   + "@keyframes dkBolt{0%,86%,91%,100%{opacity:0}87%,89%{opacity:1}}"
-  + "@keyframes dkGust{to{background-position:260px 0,180px 0}}"
   + "@keyframes dkLeaf{0%{transform:translate(-30px,10px) rotate(0)}25%{transform:translate(25vw,-8px) rotate(140deg)}50%{transform:translate(50vw,14px) rotate(260deg)}75%{transform:translate(75vw,-4px) rotate(400deg)}100%{transform:translate(105vw,8px) rotate(540deg)}}"
   + "@keyframes dkFlicker{0%,100%{opacity:.9;transform:scale(1)}20%{opacity:1;transform:scale(1.04)}40%{opacity:.82;transform:scale(.98)}60%{opacity:.97;transform:scale(1.02)}80%{opacity:.86}}"
   + "@keyframes dkSheen{0%{transform:translateX(-120%) skewX(-18deg)}100%{transform:translateX(320%) skewX(-18deg)}}"
@@ -129,17 +126,21 @@ export const SCENE_CSS = ""
 const L = (s) => `<div aria-hidden="true" style="position:absolute;pointer-events:none;${s}"></div>`;
 const A = (name, dur, rest = "linear infinite", delay = 0) => `animation:${name} ${dur} ${rest}${delay ? ` ${delay}s` : ""};`;
 const dots = (list, color) => list.map(([w, h, x, y, a = 1]) => `radial-gradient(${w}px ${h}px at ${x}% ${y}%,${color.replace("A", a)} 0,transparent 100%)`).join(",");
+// 되풀이되는 무늬 겹: 무늬 한 칸(rep)만큼 옮기면 처음과 같은 모양이라 끊김이 없다. 옮기는 쪽으로 한 칸 더 크게 깐다
+const imgs = (...lists) => lists.join(",").split(/,(?=radial-gradient)/);
+const tile = (list, n, i, size, move, dur, pos = "") => { const px = parseInt(move.slice(1), 10), side = { D: `top:-${px}px;right:0;bottom:0;left:0`, U: `top:0;right:0;bottom:-${px}px;left:0`, R: `top:0;right:0;bottom:0;left:-${px}px` }[move[0]];
+  return L(`${side};background-image:${list.filter((_, k) => k % n === i).join(",")};background-size:${size};${pos}${A("dk" + move, dur)}`); };
 // 비: 기울인 큰 판에 가까운 빗줄기(굵고 빠름)·먼 빗줄기(가늘고 흐림) 두 겹 + 아래 물안개
 function rain(hard) {
   const near = dots([[1.1, 15, 20, 30], [1.1, 13, 70, 70], [1, 16, 45, 10], [0.9, 12, 90, 50]], "rgba(215,230,255,A)");
   const far = dots([[0.7, 9, 15, 20, 0.7], [0.7, 8, 55, 60, 0.7], [0.6, 10, 85, 35, 0.7]], "rgba(200,215,245,A)");
-  const sz = hard ? "46px 110px,28px 70px" : "70px 110px,40px 70px";
-  return L(`inset:-40% -25%;transform:rotate(12deg);background-image:${near},${far};background-size:${sz};opacity:${hard ? .95 : .75};${A("dkRain", hard ? ".38s" : ".55s")}`)
+  const l = imgs(near, far), d = hard ? ".38s" : ".55s";
+  return `<div aria-hidden="true" style="position:absolute;inset:-40% -25%;pointer-events:none;transform:rotate(12deg);opacity:${hard ? .95 : .75}">` + tile(l, 2, 0, hard ? "46px 110px" : "70px 110px", "D110", d) + tile(l, 2, 1, hard ? "28px 70px" : "40px 70px", "D70", d) + `</div>`
     + L(`left:0;right:0;bottom:0;height:45%;background:linear-gradient(to top,rgba(220,230,255,.18),transparent)`);
 }
 function snow() {
   const flakes = (r, a) => dots([[r, r, 20, 25, a], [r * .8, r * .8, 65, 60, a], [r * .9, r * .9, 85, 15, a * .8], [r * .7, r * .7, 40, 85, a]], "rgba(255,255,255,A)");
-  return `<div aria-hidden="true" style="position:absolute;inset:-20% -10%;pointer-events:none;${A("dkSway", "5s", "ease-in-out infinite")}">` + L(`inset:0;background-image:${flakes(3, 1)},${flakes(2, .85)},${flakes(1.3, .6)};background-size:90px 120px,60px 70px,34px 40px;${A("dkFall", "7s")}`) + `</div>`
+  return `<div aria-hidden="true" style="position:absolute;inset:-20% -10%;pointer-events:none;${A("dkSway", "5s", "ease-in-out infinite")}">` + [["90px 120px", "D120"], ["60px 70px", "D70"], ["34px 40px", "D40"]].map(([size, mv], i) => tile(imgs(flakes(3, 1), flakes(2, .85), flakes(1.3, .6)), 3, i, size, mv, "7s")).join("") + `</div>`
     + L(`left:0;right:0;bottom:0;height:30%;background:linear-gradient(to top,rgba(255,255,255,.35),transparent)`);
 }
 function stars() {
@@ -154,24 +155,24 @@ function sun() {
     + L(`right:150px;top:44px;width:14px;height:14px;border-radius:50%;background:rgba(255,255,255,.28);box-shadow:-46px 26px 0 -3px rgba(255,240,200,.22),-90px 46px 0 2px rgba(255,255,255,.12)`)
     + motes("rgba(255,250,230,A)");
 }
-const motes = (c) => L(`inset:0;background-image:${dots([[1.6, 1.6, 20, 40, .9], [1.2, 1.2, 70, 80, .7], [2, 2, 50, 15, .5]], c)},${dots([[1, 1, 35, 60, .8], [1.4, 1.4, 85, 25, .6]], c)};background-size:120px 120px,80px 80px;${A("dkRise", "16s")}`);
+const motes = (c) => { const l = imgs(dots([[1.6, 1.6, 20, 40, .9], [1.2, 1.2, 70, 80, .7], [2, 2, 50, 15, .5]], c), dots([[1, 1, 35, 60, .8], [1.4, 1.4, 85, 25, .6]], c)); return tile(l, 2, 0, "120px 120px", "U120", "16s") + tile(l, 2, 1, "80px 80px", "U80", "16s"); };
 function clouds(n, a, dark) {
-  const c = dark ? `rgba(225,230,240,${a})` : `rgba(255,255,255,${a})`;
-  return Array.from({ length: n }, (_, i) => L(`left:0;top:${[8, 38, 18, 55][i % 4]}%;width:${[46, 60, 38, 52][i % 4]}%;height:${[48, 60, 40, 52][i % 4]}%;border-radius:50%;background:radial-gradient(ellipse at 35% 60%,${c},transparent 62%),radial-gradient(ellipse at 65% 45%,${c},transparent 58%);filter:blur(5px);${A("dkCloud", `${[38, 52, 30, 46][i % 4]}s`, "linear infinite", -[6, 30, 18, 40][i % 4])}`)).join("");
+  const c = [[1, 0], [.82, 28], [.45, 55], [.14, 80], [0, 100]].map(([k, at]) => `rgba(${dark ? "225,230,240" : "255,255,255"},${+(a * k).toFixed(3)}) ${at}%`).join(",");   // 흐림(blur) 대신 부드럽게 옅어지는 단계
+  return Array.from({ length: n }, (_, i) => L(`left:0;top:${[8, 38, 18, 55][i % 4]}%;width:${[46, 60, 38, 52][i % 4]}%;height:${[48, 60, 40, 52][i % 4]}%;border-radius:50%;background:radial-gradient(ellipse 50% 48% at 40% 54%,${c}),radial-gradient(ellipse 48% 50% at 60% 48%,${c});${A("dkCloud", `${[38, 52, 30, 46][i % 4]}s`, "linear infinite", -[6, 30, 18, 40][i % 4])}`)).join("");
 }
 function fog() {
   return [[20, 26, 16], [52, 30, 22], [74, 26, 19]].map(([top, h, d], i) => L(`left:-25%;right:-25%;top:${top}%;height:${h}%;border-radius:50%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55) 30%,rgba(255,255,255,.4) 70%,transparent);filter:blur(8px);${A("dkFog", `${d}s`, "ease-in-out infinite", -i * 5)}`)).join("");
 }
 function wind() {
   const g = dots([[34, 0.7, 20, 30, .7], [22, 0.6, 60, 70, .55], [28, 0.7, 80, 45, .6]], "rgba(255,255,255,A)");
-  return L(`inset:0;background-image:${g},${g};background-size:260px 70px,180px 50px;background-position:0 0,40px 20px;${A("dkGust", "1.6s")}`)
+  const l = imgs(g, g); return tile(l, 2, 0, "260px 70px", "R260", "1.6s") + tile(l, 2, 1, "180px 50px", "R180", "1.6s", "background-position:40px 20px;")
     + ["🍃", "🍂", "🍃"].map((e, i) => `<span aria-hidden="true" style="position:absolute;left:0;top:${[30, 58, 18][i]}%;font-size:${[14, 12, 11][i]}px;pointer-events:none;opacity:.9;${A("dkLeaf", `${[6, 8, 7][i]}s`, "cubic-bezier(.4,.1,.6,.9) infinite", -[0, 3, 5.5][i])}">${e}</span>`).join("");
 }
 function lamp() {
   return L(`right:-30px;top:-40px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(255,200,120,.55),rgba(255,170,90,.18) 45%,transparent 70%);${A("dkFlicker", "3.2s", "ease-in-out infinite")}`)
     + motes("rgba(255,220,170,A)");
 }
-const thunder = () => L(`inset:0;background:rgba(220,225,255,.9);mix-blend-mode:screen;${A("dkFlash", "7s")}`)
+const thunder = () => L(`inset:0;background:rgba(230,234,255,.86);${A("dkFlash", "7s")}`)
   + `<svg aria-hidden="true" viewBox="0 0 40 90" style="position:absolute;right:28%;top:-4px;width:26px;height:64px;pointer-events:none;opacity:0;filter:drop-shadow(0 0 6px #cfd6ff);${A("dkBolt", "7s")}"><path d="M24 0 L8 44 H20 L12 90 L34 36 H22 L30 0Z" fill="#f2f4ff"/></svg>`;
 
 // 시간대: 새벽(4~6) 아침(6~11) 낮(11~17) 저녁(17~20) 밤(20~4)

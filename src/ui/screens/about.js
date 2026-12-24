@@ -2,9 +2,9 @@
 import { h } from '../dom.js';
 import { btn, modal } from '../kit.js';
 
-var VERSION = typeof __VERSION__ !== "undefined" ? __VERSION__ : "dev";
+export var VERSION = typeof __VERSION__ !== "undefined" ? __VERSION__ : "dev";
 export var SOURCE_URL = "https://github.com/Pyser08/Dusk-Atelier";
-var PARTS = [
+export var PARTS = [
   ["RE2JS 2.9.0", "MIT · 정규식 시험 엔진 (봇빌더와 같은 것)"],
   ["fflate 0.8.2", "MIT · 압축"],
   ["msgpackr 1.11.9", "MIT · .risup 프리셋 읽기"],

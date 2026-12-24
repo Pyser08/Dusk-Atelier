@@ -1,4 +1,5 @@
 // 게이지 서비스: 정의(idx.gauges[chaId]) · 값/이력(folder.gauge) 저장, AI 설계, 분석에 얹기, 채팅 표시용 보기.
+import { pushBox } from "./latebox.js";
 import { createBoxPlacer } from "./boxplace.js";
 import { runAITask } from "../engine/runai.js";
 import { parseJson } from "../engine/memoryprompt.js";
@@ -146,13 +147,15 @@ export function createGaugeService(api, { store, log = () => {}, call = null, cu
   const invalidate = () => { view = null; viewP = null; viewGen++; firstP = null; defsAny = null; };
   // 게이지 정의가 어느 봇에든 있는가(5초 기억, 정의를 바꾸면 바로 버림 — 인덱스가 아직 없을 때 메시지마다 저장소를 읽지 않게)
   let defsAny = null;
+  // 12-23 신고 #327: 5초가 지나면 보이는 답이 모두 저장소를 다시 기다렸다 → 알던 답으로 바로 그리고 뒤에서 다시 확인한다(게이지를 만들거나 기록이 바뀌면 예전처럼 버리고 새로 읽는다)
   const anyDefs = () => {
     if (defsAny && Date.now() - defsAny.at < 5000) return defsAny.p;
-    const ent = { at: Date.now(), p: Promise.resolve(store.peekIndex()).then((idx) => Object.values(idx?.gauges ?? {}).some((g) => g?.defs?.length > 0), () => { if (defsAny === ent) defsAny = null; return true; }) };
-    defsAny = ent; return ent.p;
+    const was = defsAny, ent = { at: Date.now(), p: Promise.resolve(store.peekIndex()).then((idx) => Object.values(idx?.gauges ?? {}).some((g) => g?.defs?.length > 0), () => { if (defsAny === ent) defsAny = null; return true; }) };
+    defsAny = ent; return was ? was.p : ent.p;
   };
   const boxes = createBoxPlacer(api);
-  async function onDisplay(text) {
+  const put = (text, html, ctx) => { pushBox(ctx, html); return ctx?.late ? text : boxes.place(text, html); };   // 12-23 신고 #327: 늦었으면 글은 이미 나갔다
+  async function onDisplay(text, ctx = null) {
     try {
       if (typeof text !== "string" || text.includes('x-dusk="gauge"')) return text;
       // 12-21 가볍게: 게이지를 만든 봇이 하나도 없으면 지금 채팅을 묻지 않는다(메시지마다 리스에 번호 두 번 → 0번). 결과는 예전과 같다(정의가 없으면 그대로)
@@ -160,12 +163,12 @@ export function createGaugeService(api, { store, log = () => {}, call = null, cu
       // 12-17 OOM 신고: 전엔 지금 채팅을 그린 뒤 뒤에서 게이지 있는 봇의 '모든 채팅 폴더'를 읽었다(턴마다 비워 다시). 화면엔 지금 채팅만 보이므로 지금 채팅 폴더만 읽는다
       if (current) {
         const fv = await firstView();
-        if (fv) { if (!fv.defs.length) return text; const hit = fv.entries.length ? matchRecord(fv.entries, text) : null; return hit ? boxes.place(text, gaugeBoxHtml(hit, fv.defs)) : text; }
+        if (fv) { if (!fv.defs.length) return text; const hit = fv.entries.length ? matchRecord(fv.entries, text) : null; return hit ? put(text, gaugeBoxHtml(hit, fv.defs), ctx) : text; }
       }
       const v = await ensureView();   // 메시지마다 불리므로 저장소는 처음 한 번만 읽는다(캐시). 게이지가 없으면 바로 돌려준다
       if (!v.defs.length) return text;
       const r = matchRecord(v.entries, text);
-      return r ? boxes.place(text, gaugeBoxHtml(r, v.defs)) : text;   // 12-09 신고 #119
+      return r ? put(text, gaugeBoxHtml(r, v.defs), ctx) : text;   // 12-09 신고 #119
     } catch { return text; }
   }
 

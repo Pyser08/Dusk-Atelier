@@ -11,15 +11,15 @@ import { personaNames } from "../../engine/personas.js";
 import { autoMergeUser } from "../../data/usermerge.js";
 import { h, replace } from "../dom.js";
 import { chip, emptyState, loading, pageHead } from "../kit.js";
-import { buildRelMap as buildRelMapRaw, STATUS_LABEL, relmapTurns, folderAt } from "../../engine/relmap.js";
+import { buildRelMap as buildRelMapRaw, nameUser, STATUS_LABEL, relmapTurns, folderAt } from "../../engine/relmap.js";
 import { ensureMemAddonCss } from "./memory/memaddoncss.js";
 import { linkBox, goLink } from "./memory/wikilinkui.js";
 import { mem } from "./memory/common.js";
 import { createRelMapCanvas } from "./relmap/canvas.js";
 
 // 12-18 신고 #275: 이 봇에서 기록하지 않을 이름은 예전에 쌓인 관계·감정 기록이 있어도 관계도에 그리지 않는다
-let ignoreNow = [];
-const buildRelMap = (f, o = {}) => buildRelMapRaw(f, { ...o, ignore: ignoreNow });
+let ignoreNow = [], unameNow = "";
+const buildRelMap = (f, o = {}) => nameUser(buildRelMapRaw(f, { ...o, ignore: ignoreNow }), unameNow);   // 화면 글의 {{user}}는 페르소나 이름으로(#320-14)
 const sigOf = (m) => `${m.nowAt}|${m.nodes.map((n) => `${n.id}:${n.aff}:${n.imp}:${n.records}`).join(",")}|${m.edges.map((e) => `${e.id}:${e.w}:${e.items.length}`).join(",")}`;
 const HELP = [["가운데", "나"], ["점 색", "호박색 = 페르소나(나·옛 페르소나), 분홍 = 여성, 파랑 = 남성. 성별을 모르면 소속·호감 색이에요(이성적 감정 관계도에서는 끌림 색)"], ["거리", "호감도가 높을수록 가까이 (이성적 감정 관계도에서는 나에게 끌릴수록)"], ["오른쪽 단추", "호감도 ↔ 이성적 감정 관계도 바꾸기"], ["아래 막대", "끌어서 지난 응답 시점의 관계도 보기"], ["높이", "지금 대화에서 중요할수록 위로"], ["방향", "같은 소속끼리 한쪽으로 (소속이 없으면 고르게)"], ["선 색", "따뜻한 관계는 붉게, 차가운 관계는 파랗게"], ["굵기", "관계의 강도"], ["점선", "풀리지 않은 갈등·오해가 있는 관계"], ["빛남", "최근에 바뀐 관계"], ["모양", "점선 빈 원은 실종, ?는 정체 불명"], ["조작", "누르면 확대, 두 번 누르면 위키로, 끌면 회전, 휠·두 손가락으로 확대·축소"]];
 
@@ -30,7 +30,7 @@ export async function renderRelMap(ctx) {
   const win = ctx.win?.ownerDocument?.defaultView ?? window;
   const redraw = () => renderRelMap(ctx).catch((e) => ctx.toast?.(String(e?.message ?? e), { error: true }));
 
-  const cur = await (M.switches.peekCurrent ? M.switches.peekCurrent({ onChange: () => { if (ctx.state.tab === "relmap") { st.view = null; redraw(); } } }) : M.switches.currentChat());
+  const cur = await (M.switches.peekCurrent ? M.switches.peekCurrent({ onChange: () => { if (ctx.state.tab === "relmap") { st.view?.dispose?.(); st.view = null; redraw(); } } }) : M.switches.currentChat());
   try { const idx = await M.store.getIndex(); ignoreNow = [...(idx?.bots?.[cur?.chaId]?.ignore ?? [])]; } catch { ignoreNow = []; }
   if (!cur) return replace(ctx.main, h("div", { class: "rb-rm" }, (ctx.ui2?.memIntro?.("relmap") ?? pageHead("인물 관계도")), emptyState({ icon: "users", title: "열린 채팅이 없어요", text: "채팅을 열면 그 채팅의 인물 관계를 보여 줘요." })));
   // 가운데 이름(페르소나)도 화면 키에 넣는다 — 페르소나가 바뀌면 만든 화면을 버리고 다시 그린다(버그 3).
@@ -40,6 +40,7 @@ export async function renderRelMap(ctx) {
   // 점검 보고(#83) 2-4: 사용자 이름 하나를 알려고 채팅을 통째로 새로 읽었다 → 3초 공유 캐시(다른 화면이 방금 읽은 것을 같이 씀)
   let liveChat = null; try { liveChat = await readChat(ctx.api, cur.ci, cur.ti); } catch { liveChat = null; }
   const uname = await loadUserName(ctx, { fresh: true, chat: liveChat });
+  unameNow = uname;
   const key = `${cur.chaId}:${cur.chatId}:${ctx.prefs.advanced ? 1 : 0}:${uname}`;
 
   if (early && ctx.state.tab !== "relmap") return;
@@ -82,11 +83,13 @@ function buildView(ctx, win, cur, key, data, uname, folder0 = null) {
   const tipEl = h("div", { class: "rb-rm-tip", hidden: true }), toastEl = h("div", { class: "rb-rm-toast", hidden: true });
   const helpPop = h("div", { class: "rb-rm-pop", role: "dialog", "aria-label": "관계도 읽는 법", hidden: true }, h("h3", null, "관계도 읽는 법"), h("ul", null, ...HELP.map(([a, b]) => h("li", null, h("b", null, a), b))));
   const helpBtn = h("button", { type: "button", class: "rb-rm-help", "aria-label": "관계도 읽는 법", "aria-expanded": "false", onClick: (e) => { e.stopPropagation(); setHelp(helpPop.hidden); } }, "?");
-  const stage = h("div", { class: "rb-rm-stage" }, canvas, ctrlsEl, legendEl, helpBtn, helpPop, tipEl, toastEl);
+  const below = !!win.ownerDocument?.defaultView?.matchMedia?.("(max-width:760px)")?.matches;   // 2.5.7: 폰은 범례를 그림 아래에
+  if (below) legendEl.classList.add("below");
+  const stage = h("div", { class: "rb-rm-stage" }, canvas, ctrlsEl, below ? null : legendEl, helpBtn, helpPop, tipEl, toastEl);
   const panelBody = h("div", { "aria-live": "polite" }), qEl = h("input", { "data-ime": "live", type: "search", placeholder: "인물 이름 검색", autocomplete: "off", "aria-label": "인물 이름 검색" }), qres = h("div", { class: "rb-rm-qres", hidden: true });
   const filters = h("div", { class: "rb-rm-filters" }, qEl, qres);
   const panel = h("aside", { class: "rb-rm-panel" }, filters, panelBody);
-  const root = h("div", { class: "rb-rm rb-scroll", "data-page": "relmap" }, (ctx.ui2?.memIntro?.("relmap", { sub: `${cur.botName ?? ""}${cur.chatName ? " · " + cur.chatName : ""}` }) ?? pageHead("인물 관계도", { sub: `${cur.botName ?? ""}${cur.chatName ? " · " + cur.chatName : ""}` })), h("div", { class: "rb-rm-app" }, stage, panel));
+  const root = h("div", { class: "rb-rm rb-scroll", "data-page": "relmap" }, (ctx.ui2?.memIntro?.("relmap", { sub: `${cur.botName ?? ""}${cur.chatName ? " · " + cur.chatName : ""}` }) ?? pageHead("인물 관계도", { sub: `${cur.botName ?? ""}${cur.chatName ? " · " + cur.chatName : ""}` })), h("div", { class: "rb-rm-app" }, stage, below ? legendEl : null, panel));
 
   let toastT = 0, pathFrom = "", data0 = data, pathNote = null;
   const toast = (m) => { toastEl.textContent = m; toastEl.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, 1800); };

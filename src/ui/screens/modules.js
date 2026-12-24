@@ -285,7 +285,7 @@ function row(ctx, e, filtering) {
         "div",
         { class: "ttl" },
         h("span", { class: "name", style: color && e.enabled ? { color } : null }, m.name || "(이름 없음)"),
-        f.global && badge("전역", "acc"),
+        f.global && Object.assign(badge("전역", "acc"), { title: "모든 봇·채팅에서 켜져 있어요" }),
         f.lla && badge("LLA", "warn"),
         f.mcp && badge("MCP", "ok"),
         !e.enabled && badge("꺼짐", "mute")
@@ -682,7 +682,7 @@ async function removeModule(ctx, m) {
   await reload(ctx);
   ctx.toast(`'${m.name}'을(를) 지웠어요`);
 }
-async function exportRisum(ctx, m) {
+export async function exportRisum(ctx, m) {
   const t = ctx.toast(`'${m.name}' 내보내는 중…`, { seconds: 60 });
   try {
     const blob = await buildRisum(await withFreshLoreLua(ctx.api, m, "module"), (p) => ctx.assets.read(p));

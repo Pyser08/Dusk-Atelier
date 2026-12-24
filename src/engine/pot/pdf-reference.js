@@ -57,4 +57,6 @@ export function preparePdfReference(prompt,preset){const mode=modelPdfMode(prese
 // 신고 #302: 첨부를 버리는 연결이면 매 호출 PDF로 한 번, 글로 또 한 번 — 입력이 두 배로 나갔다(보조 비용이 메인보다 큼). 첨부 없음을 본 연결(칸)은 30분 동안 처음부터 글로 보낸다(이 실행 동안만)
 const NO_PDF_TTL=30*60e3;
 export const markNoPdf=(slot)=>{try{(globalThis.__duskNoPdfSlots??=new Map()).set(String(slot||'submodel'),Date.now());}catch{/* 기억만 */}};
+// 2.5.7 PDF를 붙인 요청을 서비스가 거절한 오류인지(400·형식·이미지 관련). 키·한도·서버·시간·검열 오류는 PDF 탓이 아니다
+export const pdfRefused=(msg)=>{const t=String(msg??'');if(/\b(?:401|403|404|429|5\d\d)\b|api.?key|unauthori[sz]ed|authenticat|credential|permission|quota|rate.?limit|overload|timeout|timed out|시간|abort|취소|safety|blocked|content.?policy|context.?length|too long|too many tokens/i.test(t))return false;return/\b(?:400|415|422)\b|\bpdf\b|\bimages?\b|image_url|inline_?data|mime|media.?type|multimodal|\bvision\b|attachment|invalid.?(?:argument|request)/i.test(t);};
 export const noPdfRecent=(slot)=>{const t=globalThis.__duskNoPdfSlots?.get?.(String(slot||'submodel'));return typeof t==='number'&&Date.now()-t<NO_PDF_TTL;};

@@ -115,3 +115,12 @@ test("큰 기억(인물 300·장면 2000)에서도 빠르게 계산한다 (브�
   assert.equal(m.nodes.length, RM.MAX_NODES);
   assert.ok(ms < 1500, `계산 ${Math.round(ms)}ms`);
 });
+// 신고 #320-14: ‘연적 · {{use…’처럼 잘려 보였다
+test("#320-14: {{user}}는 중간에서 자르지 않고, 화면 글은 페르소나 이름으로 바꾼다", async () => {
+  const { nameUser } = await import("../src/engine/relmap.js");
+  const f = { people: { a: { name: "시로코", records: [{ id: "1", act: "{{user}}와 오래도록 순찰을 하며 ".repeat(8), at: 1, g: "A" }] }, b: { name: "호시노", records: [{ id: "2", act: "x", at: 1, g: "A" }] } } };
+  const m = buildRelMap(f), s = m.nodes.find((n) => n.name === "시로코").sum;
+  assert.doesNotMatch(s.replaceAll("{{user}}", ""), /[{}]/); assert.match(s, /…$/);
+  const n = nameUser({ nodes: [{ id: "a", name: "시로코", uLabel: "{{user}}의 짝", sum: s }], edges: [{ id: "e", label: "연적 · {{user}}", items: [["", "{{user}}를 두고"]] }] }, "센세$&");
+  assert.equal(n.edges[0].label, "연적 · 센세$&"); assert.equal(n.edges[0].items[0][1], "센세$&를 두고"); assert.doesNotMatch(n.nodes[0].sum, /\{\{/);
+});

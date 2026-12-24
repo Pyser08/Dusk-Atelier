@@ -18,7 +18,7 @@ export function mountSkillChat(ctx, { onSaved, noFab = false } = {}) {
   fab.className += " rb-pb-chat-fab rb-sk-fab"; fab.setAttribute("aria-expanded", st.open ? "true" : "false");
   const log = h("div", { class: "rb-pb-chat-log", "aria-live": "polite" });
   const input = h("textarea", { class: "rb-pb-chat-input", rows: 1, placeholder: "만들고 싶은 스킬을 알려 주세요", "aria-label": "AI 스킬 대화 입력" });
-  const send = btn("", { kind: "primary", icon: "arrow-up", onClick: () => sendMsg() }); send.className += " rb-pb-chat-send";
+  const send = btn("", { kind: "primary", icon: "arrow-up", onClick: () => sendMsg() }); send.className += " rb-pb-chat-send"; send.setAttribute("aria-label", "보내기"); send.title = "보내기";
   const draftBox = h("div", { class: "rb-sk-draft" });
   const sel = h("select", { class: "rb-input rb-sk-ai", "aria-label": "AI 모델", onChange: () => { st.ai = sel.value; } });
   const panel = h("section", { class: "rb-pb-chat rb-sk-chat", role: "region", "aria-label": "AI 스킬 만들기", hidden: !st.open },

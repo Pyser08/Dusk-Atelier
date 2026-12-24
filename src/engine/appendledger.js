@@ -8,7 +8,7 @@ export const LEDGER_HEAD = "[Dusk · notes for this turn — earlier Dusk notes 
 export const LEDGER_SHORT = "[Dusk · notes for this turn — background for you, not the user's words; show it through behavior, never recite or explain it; weak points, secrets and desires are only hinted at unless the scene needs them said]\n";   // 두 번째 블럭부터(같은 안내 반복 안 함)
 // 머리줄 짧은 이름: "[Dusk Memory — 안내…]" → "[Dusk Memory]"
 const shortHead = (h) => { const m = h.trim().match(/^\[([^\]]*?)(?:\s+[—–-]\s+|[.:]\s)/); return m ? `[${m[1].trim()}]` : h.trim(); };
-export const isGen4 = (model) => /gemini[-_ ]?4|hydrogen|argon|carbon|neon/i.test(String(model ?? ""));   // 12-10: custom-gemini-4·gemini_4 도
+export { isGen4 } from "./cachemodel.js";   // 12-23 이름 목록은 cachemodel.js 한 곳에
 const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const isTail = (m) => m?.role === "user" && typeof m.content === "string" && m.content.startsWith(TAIL_MARK.trim());
 const BLOCK_HEAD = "[Dusk · notes for this turn";   // 12-10: 예전엔 LEDGER_SHORT 머리말만 봐서 첫 블럭(LEDGER_HEAD)을 못 알아봐, 실패 뒤 다시 불린 요청에서 첫 블럭이 두 번 들어갔다
@@ -98,7 +98,7 @@ function freshText(tails, seen) {
 
 // cells=false(12-09 Gemini 3): 지난 턴 로어북 칸은 다시 넣지 않는다. Gemini 3은 앞부분만 같으면 캐시돼서 필요 없고, 큰 로어북이면 매 턴 그만큼 입력이 불어나
 // 한도(CELL_MAX)에 닿을 때마다 새로 시작했다(시뮬: 턴당 8천 자 로어북 40턴 비용 +39%). Gemini 4는 직전 요청 전체가 이어져야 해서 그대로
-export function appendLedger(messages, L, { cells = true, liftPost = false, fixedFront = true, cellDiff = false, staticRun = STATIC_RUN } = {}) {   // staticRun: 12-15 자동 맞춤을 켜면 1(첫 턴부터 고정 지침을 앞으로 — 나중에 바뀌어도 자동 맞춤이 '대신함'으로 받는다)
+export function appendLedger(messages, L, { cells = true, liftPost = false, fixedFront = true, cellDiff = false, staticRun = STATIC_RUN, capOf = null, extra = 0 } = {}) {   // staticRun: 12-15 자동 맞춤을 켜면 1(첫 턴부터 고정 지침을 앞으로 — 나중에 바뀌어도 자동 맞춤이 '대신함'으로 받는다)
   const src = Array.isArray(messages) ? messages : [];
   const tails = src.filter(isTail); // 12-14: 이번 턴에 옮길 글이 없어도 지난 턴에 끼워 둔 글이 있으면 그대로 다시 넣는다 — 예전엔 원래 요청을 그대로 보내 그 글이 통째로 빠져, 기억을 끈 채팅에서 그 턴과 다음 턴이 모두 깨졌다
   if (!L || (!tails.length && ![...L.blocks.values()].some(Boolean) && !L.cells?.size && !L.post?.size)) return { messages: src, reset: false };
@@ -140,11 +140,13 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   // 쌓인 글은 캐시 값(약 10%)으로 나가므로, 한도를 이번 요청의 원래 크기만큼(최대 3배) 넓혀 새로 시작을 드물게 한다. 작은 요청은 예전 그대로
   // 12-15 되돌림(허브 통계: 캐싱 0.1.12부터 평균 입력 +30%, 안 캐시된 입력 +45~90%): 쌓인 글은 캐시 값으로 나간다고 봤지만 실제로는 Gemini 4 턴의 약 30%가
   // 서버 쪽에서 캐시를 못 써 쌓인 글까지 제값을 냈다 → 한도를 예전 고정값으로(기억 글 9만 자·로어북 칸 20만 자)
-  const cap = L.maxChars;
+  // 12-23 학습기(engine/cachelearn.js): 한도를 넘었을 때만, 이 채팅에서 서버가 캐시를 얼마나 써 주는지 잰 값으로 더 쌓는 게 싼지 본다
+  const capAt = (min, n) => { if (!capOf || n <= min) return min; const base = list.reduce((s, m) => s + (typeof m?.content === "string" ? m.content.length : 0), 0), turns = Math.max(1, L.order.filter((k) => k !== cur).length - 1); return Math.max(min, Number(capOf({ base, grown: n, turns, min })) || min); };
+  const all = grown() + extra, cap = capAt(L.maxChars, all);   // extra: 자동 맞춤이 쌓은 글 — 따로 재면 한쪽이 비워도 다른 쪽이 옛 글을 계속 붙들었다
   // 12-15 허브 기록 #334: 내 말 뒤에 매 턴 같은 큰 프리필(8,800 크기)을 붙이는 모듈은 Gemini 4가 직전 요청 전체를 요구해 지난 턴마다 다시 넣어야 하고,
   // 그래서 3턴 만에 로어북 칸 한도(20만 자)를 넘어 통째로 새로 시작했다 → 로어북 칸 한도도 요청 크기에 맞춰 최대 3배까지(쌓인 칸은 캐시 값으로 나간다)
-  const cellCap = CELL_MAX;
-  const overBlocks = grown() > cap, overCells = cellsLen(L, cur) > cellCap;
+  const cellCap = capAt(CELL_MAX, cellsLen(L, cur));
+  const overBlocks = all > cap, overCells = cellsLen(L, cur) > cellCap;
   // 12-16 #218: 루네가 버그로 봤다. 한도를 넓혀도 비용은 같거나 늘어남(쌓인 글 값 vs 새로 시작 한 턴, 최적 간격 8~13턴·지금 약 7턴)
   if ((overBlocks || overCells) && L.order.length) { reset = true; why = overBlocks ? "쌓인 기억 글이 한도를 넘음(옮긴 로어북 항목 포함) — 일부러 새로 시작, 비용상 정상(몇 턴에 한 번 이 턴만 깨짐)" : "쌓인 로어북 글이 한도를 넘음 — 일부러 새로 시작, 비용상 정상(몇 턴에 한 번 이 턴만 깨짐)"; clear(L, chats[0], textKey(chatMsgs[0])); text = freshText(tails, seen()); L.byText.set(cur, textKey(list[lu])); }
   if (!reset && dropped) why = `지난 턴 말 ${dropped}개를 요청에서 못 찾아 그 턴 글을 뺌`;   // 12-13 신고 #174: 예전엔 아무 이유도 안 남았다

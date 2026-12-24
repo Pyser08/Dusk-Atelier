@@ -12,6 +12,7 @@ function fakeDoc() {
 const api0 = (doc) => ({ getRootDocument: async () => doc, requestPluginPermission: async () => true, pluginStorage: { getItem: async (k) => (k === "dusk.memory.button" ? "on" : null), setItem: async () => {} } });
 const shown = (doc) => doc.body.kids.filter((k) => !k.removed);
 
+test("애드온 칸까지 9개여도 보통 폰에서 버튼이 겹치지 않는다", () => { const F = fanSpots(9, 1, { w: 390, h: 844 }); for (let i = 1; i < 9; i++) assert.ok(Math.hypot(F.spots[i].x - F.spots[i - 1].x, F.spots[i].y - F.spots[i - 1].y) >= 58); });
 test("칸 순서·떼기·비면 숨김", async () => {
   const doc = fakeDoc(), hub = createFabHub(api0(doc));
   const g = await hub.add({ key: "gen", title: "전투", order: 30, open: () => {} }); assert.ok(g);
@@ -31,4 +32,31 @@ test("장기기억 버튼은 막대가 있으면 관계도·채팅 이사 칸으
     const el = shown(doc).at(-1); assert.ok(el.html.indexOf("회귀") < el.html.indexOf("전투"));
     await b.hide(); assert.ok(!hub.has("relmap") && hub.has("gen"));
   } finally { delete globalThis.__duskFab; }
+});
+
+// 12-24 새 화면: 막대 대신 달 하나. 고른 버튼만 순서대로, 새 애드온 칸은 저절로, 뺀 것은 다시 안 붙음
+import { fabOrder, cleanFabItems, FAB_ITEMS_KEY } from "../src/data/fabhub.js";
+import { fanSpots } from "../src/data/fabmoon.js";
+test("달: 고른 순서, 새 애드온 칸은 뒤에, 뺀 칸은 숨김", () => {
+  const have = new Set(["home", "quick", "wiki", "relmap", "gen"]);
+  assert.deepEqual(fabOrder(cleanFabItems(null), have, ["relmap"]), ["home", "relmap", "quick"]);
+  assert.deepEqual(fabOrder(cleanFabItems({ on: ["wiki", "home", "없는것"], off: ["relmap"] }), have, ["relmap", "gen"]), ["wiki", "home", "gen"]);
+  assert.deepEqual(cleanFabItems({ on: "x", off: [1, "a", "a"], shown: "y" }), { on: null, off: ["a"], shown: null });
+});
+test("달: 펼친 자리는 서로 겹치지 않고 화면 안에 든다", () => {
+  for (const [w, h] of [[360, 640], [390, 844], [1180, 800]]) for (const n of [1, 3, 6, 7, 9]) for (const side of [true, false]) {
+    const F = fanSpots(n, side, { w, h }); assert.equal(F.spots.length, n);
+    for (let i = 1; i < n; i++) assert.ok(F.spots[i].y - F.spots[i - 1].y >= 40, `${w} ${n} 간격`);
+    for (const s of F.spots) assert.ok(side ? s.x <= 0 : s.x >= 0); assert.ok(F.half * 2 <= Math.max(h, 420) + 90);
+  }
+});
+test("달: 켜기 전에는 권한을 묻지 않고, 켜면 그리고, 고른 것이 저장된다", async () => {
+  const doc = fakeDoc(), S = new Map(); let asked = 0;
+  const hub = createFabHub({ getRootDocument: async () => doc, requestPluginPermission: async () => { asked++; return true; }, pluginStorage: { getItem: async (k) => S.get(k) ?? null, setItem: async (k, v) => { S.set(k, v); } } }, { style: "moon" });
+  hub.setCore([{ key: "home", title: "Dusk 열기", open() {} }, { key: "fair", title: "공정한 전개", toggle: { get: () => false, set() {} } }]);
+  await hub.setLook({ size: 52, opacity: 1 }); assert.equal(asked, 0); assert.equal(shown(doc).length, 0);
+  await hub.setShown(true); assert.equal(asked, 1); assert.equal(shown(doc).length, 1); assert.equal((await hub.choice()).shown, true);
+  await hub.setChoice(["fair"]); assert.deepEqual(JSON.parse(S.get(FAB_ITEMS_KEY)).on, ["fair"]); assert.deepEqual((await hub.choice()).items, ["fair"]);
+  await hub.setShown(false); assert.equal(shown(doc).length, 0);
+  await hub.setStyle("bar"); assert.equal(shown(doc).length, 0);
 });

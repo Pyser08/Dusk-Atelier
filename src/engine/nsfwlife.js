@@ -3,7 +3,8 @@
 // 시간 기준은 응답 번호(folder.cursor.at). 이야기 날짜는 월경 구획의 '날짜:'가 있으면 기념일에 같이 적는다.
 // 저장: folder.life = { turn, p: { [문서 id]: L } }
 //   L = { lust, refr, fat, seen, seenPrev, sex:{n,last,first,by:{k:{name,n,first}}}, uses:{label:n}, lover:{k:{name,turn,date}}, met:{k:{name,turn,date}}, temp:{k:{name,h:[]}} }
-import { effectiveTags } from "./memoryhuman.js";
+import { effectiveTags, keyOf } from "./memoryhuman.js";
+import { knownBefore, metProof } from "./knownpair.js";
 import { userCycleState } from "./usercycle.js";
 import { cyclePaused } from "./cyclegender.js";
 import { isLover } from "./lover.js";
@@ -259,13 +260,19 @@ export function jealousyOf(f, names, turn) {
   return out.sort((a, b) => b.v - a.v).slice(0, 3);
 }
 // 기념일: [{label, turn, date, ago}]
-export function anniversaries(L, turn) {
+// 12-23 f·names를 주면 ‘처음 만남’은 근거가 있을 때만: 이미 알던 사이면 빼고(이야기에 처음 나온 날은 만난 날이 아니다), 모르면 ‘처음 함께 나온 날’(기념일 알림 없음)
+export function anniversaries(L, turn, f = null, names = []) {
   if (!L) return [];
-  const out = [];
-  for (const m of Object.values(L.met ?? {})) out.push({ label: `${m.name}와 처음 만남`, ...m });
+  const out = [], K = f ? keyOf(f) : null, mets = Object.values(f?.romance?.firsts?.met ?? {});
+  for (const m of Object.values(L.met ?? {})) {
+    if (!f) { out.push({ label: `${m.name}와 처음 만남`, ...m }); continue; }
+    if (names.some((n) => knownBefore(f, n, m.name, m.turn, K))) continue;
+    const sure = names.some((n) => metProof(f, mets.find((x) => (K(x.a) === K(n) && K(x.b) === K(m.name)) || (K(x.b) === K(n) && K(x.a) === K(m.name))) ?? { at: m.turn }, n, m.name));
+    out.push({ label: sure ? `${m.name}와 처음 만남` : `${m.name}와 처음 함께 나온 날`, ...m, ...(sure ? {} : { quiet: true }) });
+  }
   for (const m of Object.values(L.lover ?? {})) out.push({ label: `${m.name}와 사귐`, ...m });
   for (const b of Object.values(L.sex?.by ?? {})) if (b.first) out.push({ label: `${b.name}와 첫 관계`, ...b.first });
-  return out.map((x) => ({ label: x.label, turn: x.turn, date: x.date || "", ago: turn - x.turn })).sort((a, b) => a.turn - b.turn).slice(0, 12);
+  return out.map((x) => ({ label: x.label, turn: x.turn, date: x.date || "", ago: turn - x.turn, ...(x.quiet ? { quiet: true } : {}) })).sort((a, b) => a.turn - b.turn).slice(0, 12);
 }
 // 한 인물 요약(화면·주입 공통)
 // 임신 가능성(주기 단계로, 피임 여부는 모름): 화면 표시용
@@ -274,6 +281,7 @@ export const PREG_CHANCE = Object.freeze({ fertile: ["높음", "hi"], luteal: ["
 export function annAlerts(ann, turn, today = "") {
   const md = (d) => (/^\d{4}-(\d{2}-\d{2})$/.exec(d || "") ?? [])[1] ?? "", out = [];
   for (const a of ann) {
+    if (a.quiet) continue;
     if (a.ago >= 98) { const r = a.ago % 100; if (r <= 2 || r >= 98) out.push({ ...a, why: `${Math.round(a.ago / 100) * 100}턴째` }); }
     if (today && a.date && md(today) === md(a.date) && today.slice(0, 4) !== a.date.slice(0, 4)) out.push({ ...a, why: `${+today.slice(0, 4) - +a.date.slice(0, 4)}주년` });
   }
@@ -302,7 +310,7 @@ export function lifeView(f, doc, turn) {
   const by = [...byMap.values()].filter((b) => (b.n ?? 0) > 0 || (b.prior ?? 0) > 0).map((b) => ({ ...b, total: (b.n ?? 0) + (b.prior ?? 0) })).sort((a, b) => b.total - a.total);
   const uses = Object.entries(L.uses ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
   const mood = MOOD_KEYS.filter((k) => (L.mood?.[k] ?? 0) > 0).map((k) => ({ key: k, label: MOOD_LABEL[k], v: Math.round(L.mood[k]) })).sort((a, b) => b.v - a.v);
-  const cyc = doc.id === "actor:user" ? userCycleState(f) : cycleOf(doc), phase = cyclePaused(f, doc, cyc) ? null : phaseOf(cyc), ann = anniversaries(L, turn);
+  const cyc = doc.id === "actor:user" ? userCycleState(f) : cycleOf(doc), phase = cyclePaused(f, doc, cyc) ? null : phaseOf(cyc), ann = anniversaries(L, turn, f, names);
   const satAvg = (a) => (a?.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
   const v = {
     lust: Math.round(L.lust), lustStep: lustStep(L.lust), refractory: turn <= L.refr,

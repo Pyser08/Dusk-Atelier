@@ -62,7 +62,7 @@ export async function renderSettingsTab(ctx, { reuse = false } = {}) {
       ctx.hub.setBreaks ? linkRow("보낼 깨짐 정보 보기", "실제로 나가는 내용을 그대로 보여 드려요", () => showBreakPreview(ctx).catch((e) => ctx.toast(String(e?.message ?? e), { error: true })), "rb-set-breakpreview") : null) : null,
     card("도움말",
       ctx.openOnboarding ? linkRow("시작 안내 다시 보기", "처음 설정을 단계별로 다시 해요", () => ctx.openOnboarding(), "rb-set-onboard") : null,
-      linkRow("기능 맛보기 다시 켜기", "홈에서 다음에 써 볼 기능을 하나씩 다시 권해요", async () => { await ctx.prefs.saveUi({ discover: {} }); ctx.toast("홈에서 다시 권해 드릴게요."); }, "rb-set-discover"),
+      linkRow("기능 추천 다시 켜기", "홈에서 다음에 써 볼 기능을 하나씩 다시 권해요", async () => { await ctx.prefs.saveUi({ discover: {} }); ctx.toast("홈에서 다시 권해 드릴게요."); }, "rb-set-discover"),
       linkRow("처음 둘러보기", "버튼을 하나씩 짚어 드려요", () => openTour(ctx), "rb-set-tour"),
       linkRow("새로 바뀐 점", null, () => openChangelog(ctx, CHANGELOG.slice(0, 4), "변경 기록"), "rb-set-whatsnew", `v${ctx.version}`))
   );

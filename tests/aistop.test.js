@@ -154,3 +154,30 @@ test("aistopbtn: 모바일에서 리스가 창 iframe을 숨기면(크기 0) 리
   assert.equal(made, 1);
   t.end(); b.dispose(); __resetAiStop();
 });
+
+test("2.5.7 중지하면 리스로 나간 요청에도 취소 신호가 간다(부르는 쪽 신호·메시지 그대로)", async () => {
+  __resetAiStop(); let got = null;
+  const run = trackedRunLLM((o) => { got = o; return new Promise(() => {}); });
+  const p = run({ mode: "submodel", messages: [1] }); const e = assert.rejects(p, isStopError);
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(got.abortSignal.aborted, false); assert.deepEqual(got.messages, [1]);
+  stopAll(); await e; assert.equal(got.abortSignal.aborted, true);
+  __resetAiStop(); const ac = new AbortController(); const q = assert.rejects(run({ mode: "submodel", abortSignal: ac.signal }), isStopError);
+  await new Promise((r) => setTimeout(r, 5)); ac.abort(); await q; assert.equal(got.abortSignal.aborted, true);
+});
+test("2.5.7 옛 리스가 신호를 복제하지 못하면 신호 없이 한 번 다시, 보낸 뒤의 오류는 다시 보내지 않는다", async () => {
+  __resetAiStop(); const seen = [];
+  const old = trackedRunLLM(async (o) => { seen.push("abortSignal" in o); if (o.abortSignal) throw new DOMException("AbortSignal object could not be cloned.", "DataCloneError"); return { type: "success", result: "ok" }; });
+  assert.equal((await old({ mode: "submodel" })).result, "ok"); await old({ mode: "submodel" });
+  assert.deepEqual(seen, [true, false, false]);
+  __resetAiStop(); let n = 0; const host = trackedRunLLM(async () => { n++; throw new Error("ReadableStream object could not be cloned."); });
+  await assert.rejects(host({ mode: "submodel" })); assert.equal(n, 1); __resetAiStop();
+});
+test("2.5.7 스트림 답은 다 읽을 때까지 세고, 중지하면 원래 스트림을 끊는다", async () => {
+  __resetAiStop(); let cancelled = false, i = 0;
+  const make = (last) => new ReadableStream({ async pull(c) { await new Promise((r) => setTimeout(r, 5)); if (i++ >= last) c.close(); else c.enqueue({ 0: "글".repeat(i) }); }, cancel() { cancelled = true; } });
+  let r = (await trackedRunLLM(async () => ({ type: "streaming", result: make(2) }))({ mode: "submodel" })).result.getReader();
+  assert.equal(activeCount(), 1); assert.equal((await r.read()).value[0], "글"); await r.read(); assert.equal((await r.read()).done, true); assert.equal(activeCount(), 0);
+  i = 0; r = (await trackedRunLLM(async () => ({ type: "streaming", result: make(999) }))({ mode: "submodel" })).result.getReader();
+  await r.read(); stopAll(); await assert.rejects(r.read(), isStopError); assert.equal(cancelled, true); assert.equal(activeCount(), 0); __resetAiStop();
+});

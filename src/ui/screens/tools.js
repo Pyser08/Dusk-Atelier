@@ -9,6 +9,7 @@ import { DISABLED_KEY, ORDER_KEY, commit, readDb } from '../../data/modules.js';
 import { download, fmtBytes, h, pickFiles, replace } from '../dom.js';
 import { icon } from '../icons.js';
 import { btn, confirmDialog, note, openMenu, progressBar } from '../kit.js';
+import { backHead } from '../backhead.js';
 import { defaultsMeta } from '../prefs.js';
 import { PRESET_KEY, loadPresets, savePresets } from '../../data/presets.js';
 import { INJECTED_KEY, loadPersonaMap, savePersonaMap } from '../../data/persona.js';
@@ -18,6 +19,7 @@ import { renderPresets } from './presets.js';
 import { renderLoreLog } from './lorelog.js';
 import { renderSizeMeter } from './sizemeter.js';
 import { introOf } from './intro.js';
+import { pressRow } from '../../../ui-kit/busymorph.js';
 
 export function tile(ic, title, desc, onClick, id) {
   return h(
@@ -46,7 +48,7 @@ export function renderTools(ctx) {
   const TK = { palette: "look", preset: "fix", image: "make", book: "fix", size: "pin", info: "link", download: "fix", history: "look" };
   const row = (ic, title, desc, onClick, id) => h(
     "button",
-    { type: "button", class: ["rb-toolrow", "rb-tooltile", `k-${TK[ic] ?? "fix"}`], onClick, id },
+    { type: "button", class: ["rb-toolrow", "rb-tooltile", `k-${TK[ic] ?? "fix"}`], onClick: (e) => pressRow(e, onClick), id },
     h("span", { class: "ico", "aria-hidden": "true" }, icon(ic, 20)),
     neo ? h("span", { class: "rb-tt-txt" }, h("b", null, title), h("small", null, desc)) : h("b", null, title), neo ? null : h("small", null, desc),
     neo ? h("span", { class: "rb-tt-go", "aria-hidden": "true" }, icon("chevron", 16)) : null
@@ -66,7 +68,7 @@ export function renderTools(ctx) {
         group("확인 · 복구",
           row("book", "로어북 로그", "응답에 들어간 로어북 보기", () => ctx.go("tools", "lorelog"), "rb-tool-lorelog"),
           row("size", "용량 측정", "봇·모듈·플러그인 용량과 느려지는 원인 찾기", () => ctx.go("tools", "sizemeter"), "rb-tool-sizemeter"),
-          row("info", ".risum 인스펙터", "모듈 파일 안을 열어 봐요", () => ctx.go("tools", "inspector"), "rb-tool-inspector"),
+          row("info", "모듈 파일 들여다보기", ".risum 파일 안에 뭐가 들었는지 봐요", () => ctx.go("tools", "inspector"), "rb-tool-inspector"),
           row("download", "전체 백업·복원", "설정과 데이터를 저장·복원", (ev) => openMenu(ctx.win, ev.currentTarget, [
             { label: "백업 만들기", icon: "download", onClick: () => fullBackup(ctx) },
             { label: "백업에서 복원", icon: "upload", onClick: () => fullRestore(ctx) }
@@ -97,7 +99,8 @@ const THANKS = [
   { key: "modmanager", emoji: "🧩", name: "모드 매니저", desc: "모듈 호환(겹치는 모듈 정리)의 착상" },
   { key: "imerhelper", emoji: "🧭", name: "이머헬퍼", desc: "장기기억 이야기 캘린더(생일·기념일·공휴일)의 착상" }
 ];
-export async function fullBackup(ctx) {
+// pick: { mode: "quick"|"full", step(글, 0~1) }를 주면 이 파일의 창을 띄우지 않는다('달' 화면이 자기 창에 보여 준다). 안 주면 예전과 같다
+export async function fullBackup(ctx, pick = null) {
   const db = await readDb(ctx.api, ["modules", "pluginCustomStorage", "enabledModules"]);
   const on = db.modules ?? [], off = db.pluginCustomStorage?.[DISABLED_KEY] ?? [];
   const paths = /* @__PURE__ */ new Map();
@@ -105,7 +108,7 @@ export async function fullBackup(ctx) {
     for (const a of m.assets ?? []) if (a?.[1]) paths.set(a[1], a[2]);
     if (m.icon) paths.set(m.icon, "png");
   }
-  const mode = await new Promise((resolve) => {
+  const mode = pick?.mode ?? await new Promise((resolve) => {
     const back2 = h("div", { class: "rb-modal" });
     const done = (v) => {
       back2.remove();
@@ -126,7 +129,7 @@ export async function fullBackup(ctx) {
   if (mode === "quick") paths.clear();
   const bar = progressBar(0), txt = h("span", { class: "rb-muted" }, "준비 중…");
   const back = h("div", { class: "rb-modal" }, h("div", { class: "rb-dialog" }, h("h3", { class: "rb-h3" }, "전체 백업 만드는 중"), bar, txt));
-  ctx.win.appendChild(back);
+  if (!pick) ctx.win.appendChild(back);
   try {
     const zip = createZip();
     const [presets, persona] = await Promise.all([loadPresets(ctx.api), loadPersonaMap(ctx.api)]);
@@ -153,6 +156,7 @@ export async function fullBackup(ctx) {
         bar.set(done / list.length * 100);
         const per = (Date.now() - started) / done;
         txt.textContent = `에셋 ${done}/${list.length} · ${fmtBytes(zip.size)} · 남은 시간 약 ${Math.ceil(per * (list.length - done) / 1e3)}초`;
+        pick?.step?.(txt.textContent, done / list.length);
       }
     }));
     const stamp = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
@@ -161,11 +165,13 @@ export async function fullBackup(ctx) {
     ctx.toast(`전체 백업을 내려받았어요${missing ? ` (읽지 못한 에셋 ${missing}개)` : ""}`);
   } catch (e) {
     back.remove();
+    if (pick) throw e;
     ctx.toast(`백업하지 못했어요: ${e?.message ?? e}`, { error: true });
   }
 }
-export async function fullRestore(ctx) {
-  const [f] = await pickFiles({ accept: ".zip,application/zip" });
+// pick: { file, ask({ man, mods, files }) → { mode, prefs } | null, step }를 주면 이 파일의 창을 띄우지 않는다
+export async function fullRestore(ctx, pick = null) {
+  const [f] = pick ? [pick.file] : await pickFiles({ accept: ".zip,application/zip" });
   if (!f) return;
   let entries, man;
   try {
@@ -175,11 +181,12 @@ export async function fullRestore(ctx) {
     man = JSON.parse(new TextDecoder().decode(await readZipEntry(f, me)));
     if (man?.type !== "rbm-backup") throw new Error("전체 백업 파일이 아니에요");
   } catch (e) {
+    if (pick) throw e;
     ctx.toast(e?.message ?? String(e), { error: true });
     return;
   }
   const mods = [...(man.modules ?? []).map((m) => ({ m, on: true })), ...(man.disabledModules ?? []).map((m) => ({ m, on: false }))];
-  const mode = await new Promise((resolve) => {
+  const mode = pick ? await pick.ask({ man, mods, files: entries.length - 1 }) : await new Promise((resolve) => {
     const back2 = h("div", { class: "rb-modal" });
     const done = (v) => {
       back2.remove();
@@ -199,10 +206,10 @@ export async function fullRestore(ctx) {
     ctx.win.appendChild(back2);
   });
   if (!mode) return;
-  if (mode.mode === "replace" && !await confirmDialog(ctx.win, { title: "지금 모듈 목록을 바꿀까요?", body: "백업에 없는 모듈은 목록에서 빠져요.", ok: "바꾸기", danger: true })) return;
+  if (!pick && mode.mode === "replace" && !await confirmDialog(ctx.win, { title: "지금 모듈 목록을 바꿀까요?", body: "백업에 없는 모듈은 목록에서 빠져요.", ok: "바꾸기", danger: true })) return;
   const bar = progressBar(0), txt = h("span", { class: "rb-muted" }, "파일 올리는 중…");
   const back = h("div", { class: "rb-modal" }, h("div", { class: "rb-dialog" }, h("h3", { class: "rb-h3" }, "복원하는 중"), bar, txt));
-  ctx.win.appendChild(back);
+  if (!pick) ctx.win.appendChild(back);
   try {
     const files = entries.filter((e) => e.name.startsWith("files/"));
     const remap = /* @__PURE__ */ new Map();
@@ -224,6 +231,7 @@ export async function fullRestore(ctx) {
         done++;
         bar.set(done / files.length * 100);
         txt.textContent = `파일 ${done}/${files.length}`;
+        pick?.step?.(txt.textContent, done / files.length);
       }
     }));
     const fix = (m) => JSON.parse(JSON.stringify(m), (k, v) => typeof v === "string" && remap.has(v) ? remap.get(v) : v);
@@ -262,6 +270,7 @@ export async function fullRestore(ctx) {
     ctx.toast(`복원했어요 (모듈 ${mods.length}개, 파일 ${files.length}개)`);
   } catch (e) {
     back.remove();
+    if (pick) throw e;
     ctx.toast(`복원하지 못했어요: ${e?.message ?? e}`, { error: true });
   }
 }
@@ -278,8 +287,7 @@ async function renderInspector(ctx) {
     }
     renderInspector(ctx);
   };
-  const back = h("div", { style: "display:flex;align-items:center;gap:10px" }, btn("", { kind: "ghost", icon: "back", onClick: () => ctx.go("tools") }), h("div", null, h("span", { class: "rb-muted" }, "도구"), h("h2", { class: "rb-h2" }, ".risum 인스펙터")));
-  back.querySelector("button").setAttribute("aria-label", "도구로 돌아가기");
+  const back = backHead("도구", "모듈 파일 들여다보기", () => ctx.go("tools"));
   if (!st.insp) {
     replace(ctx.main, h(
       "div",
@@ -342,11 +350,12 @@ async function renderInspector(ctx) {
     )
   ));
 }
-export async function renderCleanup(ctx) {
+// 정리할 수 있는 것: [이름표, 제목, 설명]
+export async function cleanupOptions(ctx) {
   const db = await readDb(ctx.api, ["modules", "pluginCustomStorage"]);
   const presets = await loadPresets(ctx.api), persona = await loadPersonaMap(ctx.api);
   const meta = ctx.prefs.meta;
-  const opts = [
+  return [
     ["order", "정렬 순서 초기화", `이 플러그인이 기억한 모듈 순서(${(db.pluginCustomStorage?.[ORDER_KEY] ?? []).length}개)를 지워요`],
     ["enableAll", "꺼진 모듈 모두 켜기", `꺼짐 보관함의 ${(db.pluginCustomStorage?.[DISABLED_KEY] ?? []).length}개를 다시 켜요 (이 플러그인을 지우기 전에 하세요. 꺼진 모듈은 이 플러그인 보관함에만 있어요)`],
     ["assetFolders", "에셋 폴더 정보 지우기", `${Object.keys(meta.moduleAssetFolders ?? {}).length}개 모듈의 에셋 폴더 구분을 지워요 (에셋은 남아요)`],
@@ -356,9 +365,11 @@ export async function renderCleanup(ctx) {
     ["folders", "모듈 목록 폴더·이름 색 지우기", `폴더 ${meta.folders.length}개, 이름 색 ${Object.keys(meta.nameColors).length}개`],
     ["settings", "Dusk 설정값 초기화", "화면·캐싱·주사위·장기기억 설정 같은 스위치와 숫자를 처음 값으로 돌려요. 기억·위키·인물 데이터, API 키·모델 연결, 성인 프로필, 애드온, 프리셋은 남아요"]
   ];
+}
+export async function renderCleanup(ctx) {
+  const opts = await cleanupOptions(ctx);
   const checks = /* @__PURE__ */ new Map();
-  const back = h("div", { style: "display:flex;align-items:center;gap:10px" }, btn("", { kind: "ghost", icon: "back", onClick: () => ctx.go("settings") }), h("div", null, h("span", { class: "rb-muted" }, "설정"), h("h2", { class: "rb-h2" }, "설정 정리")));
-  back.querySelector("button").setAttribute("aria-label", "도구로 돌아가기");
+  const back = backHead("설정", "설정 정리", () => ctx.go("settings"));
   replace(ctx.main, h(
     "div",
     { class: "rb-section rb-scroll", style: "flex:1" },
@@ -377,34 +388,7 @@ export async function renderCleanup(ctx) {
       }
       if (!await confirmDialog(ctx.win, { title: `${sel.length}가지를 정리할까요?`, body: sel.map((k) => "• " + opts.find((o) => o[0] === k)[1]).join("\n"), ok: "정리", danger: true })) return;
       try {
-        if (sel.some((k) => ["order", "enableAll", "charLinks"].includes(k))) {
-          await commit(ctx.api, (d) => {
-            for (const e of d.entries) {
-              if (sel.includes("enableAll")) e.enabled = true;
-            }
-            if (sel.includes("charLinks")) d.characters.forEach((c, i) => {
-              if (!c) return;
-              if (c.modules?.length) {
-                c.modules = [];
-                d.changedChars.add(i);
-              }
-              for (const ch of c.chats ?? []) if (ch?.modules?.length) {
-                ch.modules = [];
-                d.changedChars.add(i);
-              }
-            });
-          }, { chars: sel.includes("charLinks") });
-          if (sel.includes("order")) await ctx.api.setDatabaseLite({ [ORDER_KEY]: [] });
-        }
-        if (sel.includes("assetFolders")) await ctx.prefs.saveMeta({ ...ctx.prefs.meta, moduleAssetFolders: {} });
-        if (sel.includes("presets")) await ctx.api.pluginStorage.setItem(PRESET_KEY, JSON.stringify({ active: "기본", presets: {} }));
-        if (sel.includes("persona")) {
-          await savePersonaMap(ctx.api, { map: {}, injectedIndex: {} });
-          await ctx.api.setDatabaseLite({ [INJECTED_KEY]: {} });
-          ctx.onPersonaChanged?.();
-        }
-        if (sel.includes("settings")) { await resetSettingsOnly(ctx.api, ctx.memory); await ctx.prefs.load(); }   // 12-18 설정값만 초기화
-        if (sel.includes("folders")) await ctx.prefs.saveMeta({ ...ctx.prefs.meta, folders: [], mapping: {}, nameColors: {} });
+        await runCleanup(ctx, sel);
         ctx.toast(sel.includes("settings") ? "정리했어요. 설정값 초기화는 리스를 새로고침하면 모두 적용돼요" : "정리했어요");
         await reload(ctx).catch(() => {
         });
@@ -414,4 +398,35 @@ export async function renderCleanup(ctx) {
       }
     } }))
   ));
+}
+// 고른 것(cleanupOptions의 이름표)을 정리한다
+export async function runCleanup(ctx, sel) {
+  if (sel.some((k) => ["order", "enableAll", "charLinks"].includes(k))) {
+    await commit(ctx.api, (d) => {
+      for (const e of d.entries) {
+        if (sel.includes("enableAll")) e.enabled = true;
+      }
+      if (sel.includes("charLinks")) d.characters.forEach((c, i) => {
+        if (!c) return;
+        if (c.modules?.length) {
+          c.modules = [];
+          d.changedChars.add(i);
+        }
+        for (const ch of c.chats ?? []) if (ch?.modules?.length) {
+          ch.modules = [];
+          d.changedChars.add(i);
+        }
+      });
+    }, { chars: sel.includes("charLinks") });
+    if (sel.includes("order")) await ctx.api.setDatabaseLite({ [ORDER_KEY]: [] });
+  }
+  if (sel.includes("assetFolders")) await ctx.prefs.saveMeta({ ...ctx.prefs.meta, moduleAssetFolders: {} });
+  if (sel.includes("presets")) await ctx.api.pluginStorage.setItem(PRESET_KEY, JSON.stringify({ active: "기본", presets: {} }));
+  if (sel.includes("persona")) {
+    await savePersonaMap(ctx.api, { map: {}, injectedIndex: {} });
+    await ctx.api.setDatabaseLite({ [INJECTED_KEY]: {} });
+    ctx.onPersonaChanged?.();
+  }
+  if (sel.includes("settings")) { await resetSettingsOnly(ctx.api, ctx.memory); await ctx.prefs.load(); }   // 12-18 설정값만 초기화
+  if (sel.includes("folders")) await ctx.prefs.saveMeta({ ...ctx.prefs.meta, folders: [], mapping: {}, nameColors: {} });
 }

@@ -20,6 +20,15 @@ export function targetOf(name, a) {
   return "db";
 }
 
+// 신고 #323-0: 다른 채팅의 글을 뺀 얇은 사본(engine/slimbot.js, chats[].slim)을 저장하면 그 채팅들이 비워진다 → 어디서 부르든 쓰기 직전에 막는다
+const thinBot = (c) => Array.isArray(c?.chats) && c.chats.some((x) => x?.slim === true);
+export function isThinWrite(name, a) {
+  if (name === "setChatToIndex") return a[2]?.slim === true;
+  if (name === "setCharacterToIndex") return thinBot(a[1]);
+  if (name === "setChar" || name === "setCharacter") return thinBot(a[0]);
+  return Array.isArray(a[0]?.characters) && a[0].characters.some(thinBot);
+}
+
 export function createDbWriteGuard(host, { log = (...a) => console.log("[Dusk Atelier] dbWrite", ...a) } = {}) {
   let asked = null, waiting = false;
   // 한 번만 묻는다. 오류·false는 무시(구버전 호스트).
@@ -44,7 +53,7 @@ export function createDbWriteGuard(host, { log = (...a) => console.log("[Dusk At
   }
   const msgCount = (c) => (Array.isArray(c?.message) ? c.message.length : -1);
   function wrapWrite(name, fn) {
-    return (...a) => { const ready = ensure(); return serial(targetOf(name, a), async () => {
+    return (...a) => { if (isThinWrite(name, a)) return Promise.reject(new Error("다른 채팅의 글이 빠진 사본이라 저장하지 않았어요. 다시 시도해 주세요.")); const ready = ensure(); return serial(targetOf(name, a), async () => {
       await ready;
       try {
         return await fn(...a);

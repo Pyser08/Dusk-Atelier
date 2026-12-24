@@ -56,7 +56,7 @@ export function useSettings(ctx, actions, { ids } = {}) {
       const v = X?.[d.id];
       if (!X || !(d.id in X)) return <Skeleton className="h-6 w-11" />;
       if (d.type === "switch") return <Switch checked={!!v} onCheckedChange={(x) => saveCx(d, x)} aria-label={d.title} />;
-      if (d.type === "number") return <NumberField value={Number(v) || 0} onChange={(x) => saveCx(d, x)} min={d.min} max={d.max} step={d.step} unit={d.unit} aria-label={d.title} />;
+      if (d.type === "number") return <NumberField value={Number(v) || 0} onChange={(x) => saveCx(d, x)} min={d.min} max={d.free ? undefined : d.max} step={d.step} unit={d.unit} aria-label={d.title} />;
       const opts = typeof d.options === "function" ? d.options() : d.options;
       if (d.type === "note") return null;   // 따로 못 고르는 곳 안내(까닭은 설명 줄에)
       // 빈 값("")은 Select가 못 받아서 NONE으로 바꿔 넘긴다
@@ -78,7 +78,7 @@ export function useSettings(ctx, actions, { ids } = {}) {
     if (!S) return <Skeleton className="h-6 w-11" />;
     const v = readDef(d, S);
     if (d.type === "switch") return <Switch checked={!!v} onCheckedChange={(x) => save(d, x)} aria-label={d.title} />;
-    if (d.type === "number") return <NumberField value={v} onChange={(x) => save(d, x)} min={d.min} max={d.max} step={d.step} unit={d.unit} aria-label={d.title} />;
+    if (d.type === "number") return <NumberField value={v} onChange={(x) => save(d, x)} min={d.min} max={d.free ? undefined : d.max} step={d.step} unit={d.unit} aria-label={d.title} />;
     if (d.type === "text") return <TextField defaultValue={v} onBlur={(e) => e.target.value !== v && save(d, e.target.value)} aria-label={d.title} placeholder="모델 ID" className="w-full @lg:w-60" />;
     const named = { serverPresets: [{ value: "", label: "지금 분석 모델 그대로" }, ...presets], aiModes: actions.aiModes, aiModesOrNone: [{ value: "", label: "안 함" }, ...(actions.aiModes ?? [])] };
     const options = (named[d.options] ?? d.options ?? []).map((o) => ({ ...o, value: o.value || NONE }));

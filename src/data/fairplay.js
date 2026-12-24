@@ -35,6 +35,7 @@ export async function loadDiceLog(api) {
   try { const raw = await api.pluginStorage.getItem(DICE_LOG_KEY); const v = typeof raw === "string" ? JSON.parse(raw) : raw; return Array.isArray(v?.recs) ? v.recs : []; } catch { return []; }
 }
 export async function clearDiceLog(api) { await api.pluginStorage.setItem(DICE_LOG_KEY, JSON.stringify({ v: 1, recs: [] })); }
+export async function restoreDiceLog(api, old) { const now = await loadDiceLog(api); await api.pluginStorage.setItem(DICE_LOG_KEY, JSON.stringify({ v: 1, recs: [...old, ...now].slice(-DICE_LOG_MAX) })); }   // 지우기 되돌리기: 그새 굴린 것도 남긴다
 export function createFairPlay(api, { log = (...a) => console.log("[Dusk 공정]", ...a), rng, chatOf = null, saveMs = 1500 } = {}) {
   // 기록은 요청을 붙잡지 않게 뒤에서 모아 저장한다
   let queue = [], saveTimer = null, saving = Promise.resolve();

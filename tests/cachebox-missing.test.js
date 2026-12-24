@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createCacheView } from "../src/data/cacheview.js";
 import { createGemTail } from "../src/data/gemtail.js";
-import { picksOf, matchPicks } from "../src/engine/boxmatch.js";
+import { picksOf, matchBox } from "../src/engine/boxmatch.js";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const body = (k) => `응답 ${k}: 유우카는 ${k}번째 서류를 넘기다가 고개를 들었다. ` + Array.from({ length: 14 }, (_, i) => `${k}의 ${i}번째 문장에서 그녀는 조용히 웃었다.`).join(" ");
 const think = (k) => "<Thoughts>" + Array.from({ length: 40 }, (_, i) => `${k}-${i} 계획을 세운다.`).join(" ") + "</Thoughts>\n";
@@ -31,7 +31,7 @@ test("출력 정규식이 긴 생각을 지워도 상자 자리를 찾고, 매�
   const h = await setup(); for (const k of [1, 2, 3]) { h.sent({ key: "c", sentAt: k, n: k }); await h.hooks.output(think(k) + body(k) + FRAME); assert.match(await h.hooks.display(body(k)), /x-dusk="cache"><\/div>$/, "확인 전 빈 자리"); await wait(70); assert.match(await h.hooks.display(body(k)), /캐시 80%/); }
   const ids = new Set(); for (const k of [1, 2, 3]) ids.add(/dusk-cache-([a-z0-9]+)/.exec(await h.hooks.display(body(k)))[1]); assert.equal(ids.size, 3);
   const old = "아주 예전 응답이라 기록이 없다. 바다를 오래 걸었다."; assert.equal(await h.hooks.display(old), old);
-  const a = picksOf(body(1) + FRAME), b = picksOf(body(2) + FRAME, body(1) + FRAME); assert.ok(a.length && b.length); assert.equal(matchPicks([{ picks: b }], old + FRAME), null); assert.deepEqual(picksOf("짧다"), []);
+  const a = picksOf(body(1) + FRAME), b = picksOf(body(2) + FRAME, body(1) + FRAME); assert.ok(a.length && b.length); assert.equal(matchBox([{ head: "둘째답의머리글", picks: b }], old + FRAME), null); assert.deepEqual(picksOf("짧다"), []);
 });
 test("플러그인 프로바이더는 몇 번만 보고 바로 알리고, 화면 권한이 없으면 빈칸 대신 안내를 둔다", async () => {
   const p = await setup({ plugin: true, read: async () => null }), n = await setup({ read: async () => null }); for (const h of [p, n]) { h.sent({ key: "c", sentAt: 1, n: 1 }); await h.hooks.output(body(1)); await wait(90); }

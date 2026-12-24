@@ -17,7 +17,7 @@ export function createCastReader(api, { now = () => Date.now(), ttl = 60_000 } =
       let ch = null, chat = null, mods = [];
       try { ch = await readCharNow(api, ci); } catch { return null; }
       if (!ch) return null;
-      chat = ch.chats?.[ti] ?? null;
+      chat = ch.chats?.[ti] ?? null; if (chat?.slim) chat = null;
       if (!chat && ti >= 0) { try { chat = await api.getChatFromIndex?.(ci, ti); } catch { chat = null; } }
       mods = await modulesOf(api, ch, chat);
       memo = { key, at: now(), chaId: String(ch.chaId ?? ""), cast: castOfCard(ch, chat, mods) };

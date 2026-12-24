@@ -60,7 +60,7 @@ export const TIE_KINDS = Object.freeze([
 ]);
 export const TIE_BY_ID = Object.freeze(Object.fromEntries(TIE_KINDS.map((k) => [k.id, k])));
 export const tieKind = (s) => { const t = String(s ?? "").trim().toLowerCase(); return TIE_BY_ID[t] ? t : TIE_KINDS.find((k) => k.re.test(t))?.id ?? ""; };
-export const TIE_STAGE1 = "\ntie|Name|Other|kind|Upper      a lasting relationship newly shown (Other may be {{user}}); kind = one English word (parent, sibling, spouse, dating, ex, friend, party, guild, coworker, classmate, boss, master, lord, mentor, senior, guardian, employer, client, rival, enemy, roommate, savior …); Upper = who is above, or ended";
+export const TIE_STAGE1 = "\ntie|Name|Other|kind|Upper      a lasting relationship the text shows or takes for granted, also for pairs listed in `noTie` once you can tell (Other may be {{user}}); kind = one English word (parent, sibling, spouse, dating, ex, friend, party, guild, coworker, classmate, boss, master, lord, mentor, senior, guardian, employer, client, rival, enemy, roommate, savior …); Upper = who is above, or ended";
 
 const nk0 = (s) => String(s ?? "").normalize("NFC").toLowerCase().replace(/\s+/g, "");
 export const tieKey = (a, b, K = nk0) => [K(a), K(b)].sort().join("|");
@@ -93,6 +93,16 @@ export function tiesBetween(ties, a, b, K = nk0) {
     const role = kd.up && upK ? (upK === kb ? kd.up[0] : upK === ka ? kd.up[1] : "") : "";
     return { id, ko: kd.ko, role, up: v.up ?? "", floor: kd.floor, label: role ? `${kd.ko}(${role})` : kd.ko, at: v.at };
   }).sort((x, y) => y.floor - x.floor);
+}
+// 12-23 이번 글에 함께 나오는데 관계 종류가 아직 없는 쌍 — 기록기에 noTie로 알려 빈 관계를 메운다(추가 호출 없음)
+export function missingTies(ties, names, K = nk0, limit = 4) {
+  const list = [...new Map((names ?? []).filter(Boolean).map((n) => [K(n), n])).values()], out = [];
+  for (let i = 0; i < list.length && out.length < limit; i++) for (let j = i + 1; j < list.length && out.length < limit; j++) {
+    const ka = K(list[i]), kb = K(list[j]);
+    if (Object.values(ties ?? {}).some((x) => { const xa = K(x.a), xb = K(x.b); return (x.lock || Object.keys(x.kinds ?? {}).length) && ((xa === ka && xb === kb) || (xa === kb && xb === ka)); })) continue;
+    out.push(`${list[i]} ↔ ${list[j]}`);
+  }
+  return out;
 }
 export const tieFloor = (ties, a, b, K) => Math.max(0, ...tiesBetween(ties, a, b, K).map((t) => t.floor));
 // 주입용 짧은 줄(등장인물끼리·유저 포함)

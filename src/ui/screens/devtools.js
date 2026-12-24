@@ -322,7 +322,7 @@ export async function renderPatchMaker(ctx, { backTo = "dev", backLabel = "개�
     }
     if (my !== token) return;
     const targetId = t.kind === "module" ? t.id : t.chaId;
-    const mineBackups = backups.filter((b) => b.target === targetId && b.path);
+    const mineBackups = backups.filter((b) => b.target === targetId && (b.path || b.cas));
     const setBaseNow = async () => {
       if (base && !await confirmDialog(ctx.win, { title: "리스 안의 지금 상태를 배포 기준으로 할까요?", body: '지금 상태를 "배포한 버전"으로 기록해요. 이후 고친 부분만 패치에 들어가요.', ok: "기준으로 표시" })) return;
       await store.setBaseline(t.key, baseViewOf(t.kind, risuCur));

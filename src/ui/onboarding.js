@@ -6,7 +6,8 @@ import { TOUR_VER } from './tour.js';
 import { runeWave, runeFace } from './mascot.js';
 import { btn, optionCards, segmented, switchEl, setSwitch, note } from './kit.js';
 import { icon } from './icons.js';
-import { POINTS, effectiveTheme, simpleTheme, themeVars } from './theme.js';
+import { POINTS, simpleTheme } from './theme.js';
+import { lookCards, pickPatch, previewVars, shownTheme } from './moon/pick.js';
 import { simpleParts } from './lookparts.js';
 import { memoryGlobalOn } from '../engine/memoryswitch.js';
 import { LEVELS } from '../engine/trackpreset.js';
@@ -17,7 +18,8 @@ import { diceRow } from './dicedetail.js';
 import { loadStoryTimeOn } from '../data/storytime.js';
 import { readCocoa } from '../engine/cocoamigrate.js';
 
-export var ONBOARD_VER = 3;   // 2.0.0: 애드온 고르기가 생겨 시작 안내를 본 모든 사람(이전 2.0.0 시험판에서 본 사람 포함)에게 한 번 더 띄운다
+export var ONBOARD_VER = 4;   // 2.5.7: 새 화면과 이전 화면 고르기. 3을 이미 본 사람에게는 고르는 화면만 띄운다
+//   // 2.0.0: 애드온 고르기가 생겨 시작 안내를 본 모든 사람(이전 2.0.0 시험판에서 본 사람 포함)에게 한 번 더 띄운다
 var STEPS = ["기능", "화면", "꾸미기", "장기 기억", "이야기 도우미", "가져오기", "끝"];
 // 시작 안내를 마치면 화면마다 자동으로 뜨던 안내는 더 띄우지 않는다(각 화면의 ?로는 언제든 볼 수 있다)
 var AUTO_KEYS = ["rbm:memoryEmbeddingGuide:shown:v1", "da_aibuild:intro"];
@@ -26,18 +28,22 @@ export var onboardPending = (ui) => !(ui?.onboardDone && (ui?.onboardVer ?? 0) >
 
 export async function maybeOnboarding(ctx) {
   if (!onboardPending(ctx.prefs.ui)) return false;
-  await openOnboarding(ctx);
+  // 이미 시작 안내를 본 사람: 새 화면을 쓰면 '어떤 화면으로 쓸지'만 한 번 묻고, 이전 화면을 쓰면 아무것도 띄우지 않는다
+  const ui = ctx.prefs.ui, was = ui?.onboardDone && (ui?.onboardVer ?? 0) >= 3, g = ctx.moonGuide?.on() ? ctx.moonGuide : null;
+  if (was && !g) { await markDone(ctx, true); return false; }
+  await (g ? g.start({ pick: was }) : openOnboarding(ctx));
   return true;
 }
 
 // done: 끝까지 와서 '시작하기'를 눌렀으면 메뉴 둘러보기가 이어서 한 번 뜬다(2.5.0). '나중에 하기'·Esc로 닫으면 둘러보기도 본 것으로 쳐서 더 띄우지 않는다.
-async function markDone(ctx, done = false) {
+export async function markDone(ctx, done = false) {
   const tour = done ? {} : { tourDone: true, tourVer: Math.max(TOUR_VER, ctx.prefs.ui?.tourVer ?? 0) };
   try { await ctx.prefs.saveUi({ onboardDone: true, onboardVer: ONBOARD_VER, ...tour, promptIntroDone: true, simpleNoticeDone: true }); } catch { /* 저장 못 해도 닫는다 */ }
   for (const k of AUTO_KEYS) { try { await ctx.api.pluginStorage.setItem(k, "1"); } catch { /* 무시 */ } }
 }
 
 export function openOnboarding(ctx, { step = 0 } = {}) {
+  if (ctx.moonGuide?.on()) return ctx.moonGuide.start({});   // 새 화면은 자기 첫 설정을 쓴다(moonui/parts/start.js)
   ctx.win.querySelector(":scope > .rb-onb")?.remove();
   return new Promise((resolve) => {
     const s = { step, mem: null, story: null, found: null, saving: Promise.resolve() };
@@ -60,7 +66,7 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
     // ── 테마: 꾸미기 화면과 같은 저장 방식(즉시 적용, 잠깐 뒤 저장) ──
     let theme = simpleTheme(ctx.prefs.ui?.theme), tTimer = null;
     const setTheme = (patch) => {
-      theme = simpleTheme({ ...theme, ...patch });
+      theme = simpleTheme({ ...theme, ...pickPatch(patch) });
       ctx.prefs.ui.theme = theme;
       ctx.applyTheme?.();
       clearTimeout(tTimer);
@@ -71,7 +77,7 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
     let parts = null;
     const preview = h("div", { class: "rb-card bordered rb-look-prev rb-onb-prev", "aria-label": "미리보기" }, h("span", { class: "cap" }, "미리보기"), h("div", { class: "rb-bub o" }, "오늘 회의 자료는 준비됐어요."), h("div", { class: "rb-bub m" }, "고마워요, 바로 확인할게요."),
       h("div", { class: "rb-prev-sample" }, h("span", { class: "rb-prev-btn" }, "버튼"), h("span", { class: "rb-prev-chip" }, "칩"), h("span", { class: "rb-prev-sw", "aria-hidden": "true" })));
-    const paintPreview = () => { const m = ctx.state?.mode ?? "light", r = themeVars(effectiveTheme(theme, m), m); for (const [k, v] of Object.entries(r.vars)) preview.style.setProperty(k, v); preview.classList.add("is-scoped"); };
+    const paintPreview = () => { const m = ctx.state?.mode ?? "light", r = previewVars(theme, m); for (const [k, v] of Object.entries(r.vars)) preview.style.setProperty(k, v); preview.classList.add("is-scoped"); };
 
     // ── 지금 값 읽기(이미 쓰던 사람은 지금 설정이 미리 골라진다) ──
     async function loadMem() {
@@ -190,15 +196,16 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
     async function stepBody(i) {
       if (i === 1) return addonStep();
       if (i === 2) {
-        const size = simpleParts({ get: () => theme, set: setTheme, risuMode: () => (ctx.state?.risuScheme === "light" ? "light" : "dark") });
+        const size = simpleParts({ get: () => shownTheme(theme), set: setTheme, risuMode: () => (ctx.state?.risuScheme === "light" ? "light" : "dark") });
         parts = size;
         return [
+          sec("화면 모양", lookCards(() => theme, (v) => setTheme({ look: v === "classic" ? "classic" : "moon" }))),
           sec("화면 모드", optionCards([{ value: "simple", label: "간단 (추천)", text: "꼭 필요한 것만 보여요. 처음이라면 이걸로." }, { value: "advanced", label: "고급", text: "세부 설정과 개발 도구까지 모두 보여요." }], ctx.prefs.uiMode, (v) => { s.saving = Promise.resolve(ctx.setUiMode?.(v)).catch(fail); }, "화면 모드")),
           sec("글자 크기", size.sizeSeg)
         ];
       }
       if (i === 3) {
-        parts = simpleParts({ get: () => theme, set: setTheme, risuMode: () => (ctx.state?.risuScheme === "light" ? "light" : "dark") });
+        parts = simpleParts({ get: () => shownTheme(theme), set: setTheme, risuMode: () => (ctx.state?.risuScheme === "light" ? "light" : "dark") });
         paintPreview();
         // 12-20: 새 홈과 같은 모습 — 밝기(라이트·다크)와 포인트 색만 고른다
         const center = [sec("밝기", parts.modeSeg, parts.modeNote), sec("포인트 색 · 주요 버튼과 고른 것에만 써요", parts.points)];
@@ -279,17 +286,17 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
     }
     const TITLES = [
       null,
-      ["1단계 · 기능", "쓸 기능을 골라요", "처음이라면 추천 기능만으로 충분해요. 나중에 언제든 더 받거나 끌 수 있어요."],
+      ["1단계 · 기능", "쓸 기능을 골라요", "처음이라면 추천만으로 충분해요."],
       ["2단계 · 화면", "화면을 골라요", "언제든 설정에서 바꿀 수 있어요."],
-      ["3단계 · 꾸미기", "밝기와 포인트 색을 골라요", "누르면 이 화면이 바로 바뀌어요. 나중에 ‘플러그인 꾸미기’에서 바꿀 수 있어요."],
-      ["4단계 · 장기 기억", "장기 기억을 켤까요?", "AI 응답마다 인물의 상태와 있었던 일을 기억해서, 다음 대화에 알맞게 넣어 줘요."],
-      ["5단계 · 이야기 도우미", "이야기를 어떻게 이어 갈까요", "모두 나중에 설정 → 이야기 연출에서 켜고 끌 수 있어요. 📌로 홈에 꽂아 두면 홈에서 바로 바꿔요."],
+      ["3단계 · 꾸미기", "밝기와 포인트 색을 골라요", "누르면 바로 바뀌어요."],
+      ["4단계 · 장기 기억", "장기 기억을 켤까요?", "지난 일을 기억했다가 다음 대화에서 알아서 떠올려요."],
+      ["5단계 · 이야기 도우미", "이야기를 어떻게 이어 갈까요", "잘 모르겠으면 그대로 두세요. 나중에 설정에서 바꿀 수 있어요."],
       ["6단계 · 가져오기", "이미 쓰던 게 있나요?", "이 기기에서 찾은 것만 보여요."],
-      ["7단계 · 끝", "준비됐어요!", "고른 내용이에요. ‘바꾸기’를 누르면 그 단계로 돌아가요."]
+      ["7단계 · 끝", "준비됐어요!", "이대로 시작하면 돼요."]
     ];
     async function summary() {
       const m = s.mem ?? (M ? await loadMem().catch(() => null) : null), st = s.story ?? await loadStory(), f = s.found ?? await loadFound();
-      const setName = POINTS.find((x) => x[2] === theme.point)?.[1] ?? "직접 고른 색";
+      const setName = POINTS.find((x) => x[2] === shownTheme(theme).point)?.[1] ?? "직접 고른 색";
       const modeName = { auto: "RisuAI 따라", light: "라이트", dark: "다크", time: "시간 따라" }[theme.mode];
       const sizeName = theme.zoom >= 125 ? "아주 크게" : theme.zoom >= 105 ? "크게" : theme.zoom <= 92 ? "작게" : "보통";
       const story = [st.fair && "공정한 전개", st.dice && "유저 편향 없애기", st.time && "이야기 시간", st.img && "태그 교정"].filter(Boolean);

@@ -1,5 +1,5 @@
 // 기능 찾기(순수): "이 기능 어디 있지?"를 낱말로 찾는다. 홈 화면 검색창이 쓴다.
-// 항목 하나 = { t: 이름, k: 찾을 때 쓰는 다른 말, path: 사람이 읽는 위치, tab, sub?, mem?: 장기 기억 안쪽 화면, find?: 그 화면에서 찾아 갈 제목 글, adv?: 고급 모드에서만 보임, addon?: 필요한 애드온 }
+// 항목 하나 = { t: 이름, k: 찾을 때 쓰는 다른 말, path: 사람이 읽는 위치, tab, sub?, mem?: 장기 기억 안쪽 화면, find?: 그 화면에서 찾아 갈 제목 글, jump?: 기억 탭 안쪽 화면(crail.js MEM_PAGES), adv?: 고급 모드에서만 보임, addon?: 필요한 애드온 }
 // 화면 이름이 바뀌면 여기 path·find도 같이 고친다(tests/featurefind.test.js가 모양을 검사).
 const POT = { page: "pot", potTab: "settings" }, POTA = { page: "pot", potTab: "adv" }, MSET = { page: "home", memTab: "opt", homeSub: "settings" };
 const M = "장기 기억", P = "장기 기억 › 인물 위키 설정 › 설정", PA = "장기 기억 › 인물 위키 설정 › 고급", E = "장기 기억 › NSFW 설정";
@@ -52,13 +52,13 @@ export const FEATURES = [
   { t: "사람다운 기억", k: "관계 종류 가족 동료 주종 사제 군신 의뢰 친밀도 호칭 말투 추억 human", path: `${M} › 설정 › 기억할 것`, tab: "memory", mem: MSET, find: "사람다운 기억", addon: "memory" },
   { t: "감정이 시간이 지나면 식어요", k: "식음 냉각 cooling 적대 두려움 애정 감정 감소", path: `${M} › 설정 › 관계·감정`, tab: "memory", mem: MSET, find: "감정이 시간이", addon: "memory" },
   { t: "거짓말·오해 추적", k: "거짓말 오해 믿음 belief 잘못 믿는", path: `${M} › 설정 › 기억할 것`, tab: "memory", mem: MSET, find: "거짓말", addon: "memory" },
-  { t: "옛 대화 자르기", k: "토큰 줄이기 trim 옛 대화 빼기 요약 하이파처럼 문맥 줄이기 캐시 최대 컨텍스트", path: `${M} › 설정 › 비용·속도`, tab: "memory", mem: MSET, find: "옛 대화 30%", addon: "memory" },
+  { t: "옛 대화 자르기", k: "토큰 아끼기 줄이기 절약 비용 요금 돈 토큰 줄이기 trim 옛 대화 빼기 요약 하이파처럼 문맥 줄이기 캐시 최대 컨텍스트", path: `${M} › 설정 › 비용·속도`, tab: "memory", mem: MSET, find: "옛 대화 30%", addon: "memory" },
   { t: "지난 대화 분석에 함께 기록", k: "백필 backfill 인물 위키 함께 기본 성격 성인 프로필", path: `${M} › 설정 › 기록`, tab: "memory", mem: MSET, find: "지난 대화 분석에", addon: "memory" },
   { t: "자른 자리에 줄거리 남기기", k: "옛 대화 자르기 빼기 줄거리 하이파 요약 Past Events Story So Far", path: `${M} › 설정 › 비용·속도`, tab: "memory", mem: MSET, find: "자른 자리에 줄거리", addon: "memory" },
   { t: "인물 프로필 묶음 (호출 하나에 넣는 인물 수)", k: "인물 프로필 묶음 기본 성격 성인 프로필 일반 칸 인원 사람 수 몇 명 호출", path: `${M} › 설정 › 기록`, tab: "memory", mem: MSET, find: "인물 프로필 묶음", addon: "memory" },
   { t: "지난 대화 분석 속도 (묶음 크기·동시 처리)", k: "백필 backfill 묶음 크기 동시 처리 병렬 빠르게 429", path: `${M} › 설정 › 기록`, tab: "memory", mem: MSET, find: "지난 대화 분석 속도", addon: "memory" },
-  { t: "기록 고치기 (모든 기록 직접 고치기)", k: "기록 고치기 수정 편집 직접 고치기 모든 기록 칸별 인물별 감정 호칭 추억 갈등 오해 목표 장면 잠금 자동 기록 덮지 않게 위키 편집 모드 카드 고치기 원본 JSON", path: `${M} › 도구 › 기록 고치기 · 인물 위키 › ✎ 기록 고치기 · 편집 모드`, tab: "memory", mem: { page: "home" }, addon: "memory", find: "기록 고치기" },
-  { t: "인물 위키 (인물·상황·시간선)", k: "인물 위키 wiki 문서 인물 정보 상황 시간선 타임라인 장면 기록 보기 성격 기본 성격 6축 10축 성향 레이더 성격 한 줄 연애 모순 호감 관계 종류 감정", path: `${M} › 채팅 고르기 › 기록 보기`, tab: "memory", mem: { page: "home" }, addon: "memory" },
+  { t: "기록 고치기 (모든 기록 직접 고치기)", k: "기록 고치기 수정 편집 직접 고치기 모든 기록 칸별 인물별 감정 호칭 추억 갈등 오해 목표 장면 잠금 자동 기록 덮지 않게 위키 편집 모드 카드 고치기 원본 JSON", path: `${M} › 도구 › 기록 고치기 · 인물 위키 › ✎ 기록 고치기 · 편집 모드`, tab: "memory", mem: { page: "home" }, jump: "tools", addon: "memory", find: "기록 고치기" },
+  { t: "인물 위키 (인물·상황·시간선)", k: "인물 위키 wiki 문서 인물 정보 상황 시간선 타임라인 장면 기록 보기 성격 기본 성격 6축 10축 성향 레이더 성격 한 줄 연애 모순 호감 관계 종류 감정", path: `${M} › 채팅 고르기 › 기록 보기`, tab: "memory", mem: { page: "home" }, jump: "people", addon: "memory" },
   { t: "세계 (장소·물건·세력·목표·소문·캘린더)", k: "세계 장소 물건 아이템 선물 세력 조직 가문 목표 진척 소문 전해 들은 말 누가 누구에게 정보 퍼짐 캘린더 달력 생일 기념일 약속 특별한 날", path: `${M} › 설정 › 기록 › 세계 탭 (켜면 기록 보기에 생겨요)`, tab: "memory", mem: MSET, find: "세계 탭 (장소·물건·세력·목표·소문)", addon: "memory" },
   { t: "나 위키 문서 자동 만들기", k: "나 위키 페르소나 문서 유저 플레이어 내 문서 자동 만들기 user persona", path: `${M} › 설정 › 기억할 것 › 나 위키 문서 자동 만들기`, tab: "memory", mem: MSET, find: "나 위키 문서 자동 만들기", addon: "memory" },
   { t: "바꾼 페르소나를 로어북에", k: "페르소나 바꾸기 변경 옛 페르소나 로어북 등록 유저 두 명 persona lorebook", path: `${M} › 설정 › 기억할 것 › 바꾼 페르소나를 로어북에`, tab: "memory", mem: MSET, find: "바꾼 페르소나를 로어북에", addon: "memory" },
@@ -73,16 +73,16 @@ export const FEATURES = [
   { t: "상태이상 (취함·부상·감기·최음제)", k: "상태이상 상태 이상 취함 술 부상 다침 감기 아픔 최음제 수면 부족 저주 컨디션 디버프", path: `${M} › 설정 › 기억할 것 › 상태이상`, tab: "memory", mem: MSET, find: "상태이상", addon: "memory" },
   { t: "캐릭터 상태창 (본문 이름 링크)", k: "캐릭터 상태창 이름 링크 상태창 스탯창 이름 누르면 프로필 팝업 사진 요약 스탯 옷차림 nsfw 본문", path: `${M} › 설정 › 보이는 것 (홈 빠른 설정에도)`, tab: "memory", mem: MSET, find: "캐릭터 상태창 (본문 이름 링크)", addon: "memory" },
   { t: "장면 상태창 (날짜·시간·장소·날씨·등장인물)", k: "장면 상태창 날씨 배경 날짜 시간 장소 등장인물 응답 아래 상태바", path: `${M} › 설정 › 보이는 것 (홈 빠른 설정에도)`, tab: "memory", mem: MSET, find: "장면 상태창 (응답 아래)", addon: "memory" },
-  { t: "새 기능 채우기", k: "새 기능 채우기 빈칸 종족 기후 옷차림 노란 버튼 지난 대화 분석 예전 채팅", path: `${M} › 지난 대화 분석(노란 버튼)`, tab: "memory", mem: { page: "home" }, find: "지난 대화", addon: "memory" },
+  { t: "새 기능 채우기", k: "새 기능 채우기 빈칸 종족 기후 옷차림 노란 버튼 지난 대화 분석 예전 채팅", path: `${M} › 지난 대화 분석`, tab: "memory", mem: { page: "home" }, find: "지난 대화", addon: "memory" },
   { t: "종족", k: "종족 엘프 수인 케모미미 서큐버스 흡혈귀 용족 인어 발정기 체질 몸 모형 꼬리 날개 뿔", path: `${M} › 설정 › 기억할 것 · 인물 위키 › 기본 › 종족`, tab: "memory", mem: MSET, find: "종족", addon: "memory" },
   { t: "옷차림·액세서리", k: "옷 옷차림 복장 의상 액세서리 속옷 신발 삽화 상세 코디", path: `${M} › 설정 › 기억할 것 · 인물 위키 › 기본 › 옷차림`, tab: "memory", mem: MSET, find: "옷차림·액세서리", addon: "memory" },
-  { t: "임신·피임 · 강제 피임 · 체내 정액량", k: "임신 피임 강제 피임 콘돔 피임약 체내 정액 정액량 포화도 체형 출산 유산 임신 확률 nsfw", path: `${M} › 기록 보기 › 인물 위키 › 성인 › 상태 › 임신·피임`, tab: "memory", mem: { page: "home" }, addon: "memory" },
-  { t: "인물 일기", k: "일기 diary 인물 시점 회고 독백 속마음 응답 아래", path: `${M} › 기록 보기 › 인물 위키 › 더 보기 › 일기 (채팅 메뉴 ≡ › 인물 일기)`, tab: "memory", mem: { page: "home" }, addon: "memory" },
-  { t: "다른 봇으로 인물 옮기기", k: "인물 옮기기 이식 복사 다른 봇 다른 캐릭터 가져가기", path: `${M} › 기록 보기 › 인물 위키 › ↗ 다른 봇으로`, tab: "memory", mem: { page: "home" }, addon: "memory" },
-  { t: "궁합 · 몸 흔적 · 성감대", k: "궁합 취향 겹침 엇갈림 몸 흔적 키스마크 멍 자국 성감대 약점 정확한 자리 무작위 nsfw", path: `${M} › 기록 보기 › 인물 위키 › 성인 › 몸·궁합`, tab: "memory", mem: { page: "home" }, addon: "memory" },
+  { t: "임신·피임 · 강제 피임 · 체내 정액량", k: "임신 피임 강제 피임 콘돔 피임약 체내 정액 정액량 포화도 체형 출산 유산 임신 확률 nsfw", path: `${M} › 기록 보기 › 인물 위키 › 성인 › 상태 › 임신·피임`, tab: "memory", mem: { page: "home" }, jump: "people", addon: "memory" },
+  { t: "인물 일기", k: "일기 diary 인물 시점 회고 독백 속마음 응답 아래", path: `${M} › 기록 보기 › 인물 위키 › 더 보기 › 일기 (채팅 메뉴 ≡ › 인물 일기)`, tab: "memory", mem: { page: "home" }, jump: "people", addon: "memory" },
+  { t: "다른 봇으로 인물 옮기기", k: "인물 옮기기 이식 복사 다른 봇 다른 캐릭터 가져가기", path: `${M} › 기록 보기 › 인물 위키 › ↗ 다른 봇으로`, tab: "memory", mem: { page: "home" }, jump: "people", addon: "memory" },
+  { t: "궁합 · 몸 흔적 · 성감대", k: "궁합 취향 겹침 엇갈림 몸 흔적 키스마크 멍 자국 성감대 약점 정확한 자리 무작위 nsfw", path: `${M} › 기록 보기 › 인물 위키 › 성인 › 몸·궁합`, tab: "memory", mem: { page: "home" }, jump: "people", addon: "memory" },
   { t: "인물 관계도", k: "관계도 relationship map 관계 그래프 연결 누가 누구 남매 연인 애인 이전 턴 지난 턴 되돌려 보기", path: "장기 기억 › 인물 관계도", tab: "relmap", addon: "memory" },
   { t: "갈래 보기", k: "갈래 분기 브랜치 branch fork 복사한 채팅 갈라진 채팅 나무 다른 선택 비교 호감 비교", path: "장기 기억 › 갈래 보기", tab: "branches", addon: "memory" },
-  { t: "같은 인물 합치기 · 위키 점검", k: "합치기 중복 같은 이름 별칭 merge 되돌리기 위키 점검 문서 이름 맞추기 빈 문서", path: `${M} › 인물 › 더보기`, tab: "memory", mem: { page: "home" }, addon: "memory" },
+  { t: "같은 인물 합치기 · 위키 점검", k: "합치기 중복 같은 이름 별칭 merge 되돌리기 위키 점검 문서 이름 맞추기 빈 문서", path: `${M} › 인물 › 더보기`, tab: "memory", mem: { page: "home" }, jump: "people", addon: "memory" },
   // 설정·도구
   { t: "캐시 배치 (하이파 분리·이어붙이기)", k: "cache 캐시 하이파 hypa 연관 랜덤 이어붙이기 로어북 제미나이 gemini", path: "작업실 › 프로바이더 › 캐시 배치", tab: "provider" },
   { t: "생성 중지 막대 숨기기", k: "생성 중지 막대 떠 있는 바 플로팅바 자동 기록 장기기억 기록 입력창 가림 숨기기 끄기", path: "설정 › 로어북 · 채팅 메뉴 › 리스 화면의 ‘생성 중지’ 막대", tab: "settings", find: "리스 화면의 ‘생성 중지’ 막대" },
@@ -99,7 +99,7 @@ export const FEATURES = [
   { t: "이야기 모순 풀기", k: "모순 앞뒤 안 맞음 설정 충돌 contradiction 성격대로", path: "장기 기억 › 설정 › 목표·전개", tab: "memory", mem: MSET, find: "이야기 모순 풀기" },
   { t: "사람다움 더하기", k: "기분 피로 탈진 약속 곱씹기 취향 선 가치관 말과 속마음", path: "장기 기억 › 설정 › 기억할 것", tab: "memory", mem: MSET, find: "사람다움 더하기" },
   { t: "창 투명도", k: "투명도 투명 반투명 비침 창 바탕 opacity 뒤가 보이게", path: "설정 › 플러그인 꾸미기 › 모양 › 창 투명도", tab: "settings", sub: "theme", find: "창 투명도" },
-  { t: "플러그인 꾸미기 (색·테마)", k: "색 테마 다크 라이트 모양 글꼴", path: "설정 › 플러그인 꾸미기", tab: "settings", sub: "theme" },
+  { t: "플러그인 꾸미기 (색·테마)", k: "폰트 글씨 글꼴 글자 크기 어둡게 밝게 다크 라이트 색 바꾸기 색 테마 다크 라이트 모양 글꼴", path: "설정 › 플러그인 꾸미기", tab: "settings", sub: "theme" },
   { t: "업데이트 설정", k: "자동 업데이트 버전 알림", path: "설정 › 업데이트 설정", tab: "settings", sub: "updset" },
   { t: "봇 폴더 정리 (책장)", k: "폴더 관리 책장 책 봇 정리 끌어서 옮기기 드래그 폴더 만들기 이름 바꾸기 풀기 캐릭터 폴더", path: "관리 › 폴더 관리/쉬운 로어북", tab: "easylore", addon: "easylore" },
   { t: "봇 자동 정리 (장르·시뮬봇·단일봇)", k: "자동 분류 장르별 시뮬봇 단일 캐릭터봇 그룹 폴더 자동 정리 되돌리기", path: "관리 › 폴더 관리/쉬운 로어북 › 자동 정리(위쪽 버튼)", tab: "easylore", addon: "easylore" },
@@ -110,7 +110,8 @@ export const FEATURES = [
   { t: "기록 · 되돌리기", k: "undo 실행 취소 이력 복구", path: "설정 › 기록 · 되돌리기", tab: "settings", sub: "history" },
   { t: "프리셋", k: "모듈 프리셋 묶음 저장", path: "도구 › 프리셋", tab: "tools", sub: "presets" },
   { t: "채팅 테마 빌더 · 테마 스튜디오", k: "채팅 모양 css 테마 만들기", path: "도구 › 채팅 테마 빌더", tab: "tools", sub: "chattheme" },
-  { t: "로어북 로그", k: "로어북 발동 기록 왜 켜졌나", path: "도구 › 로어북 로그", tab: "tools", sub: "lorelog" },
+  { t: "로어북 로그", k: "어떤 로어북 들어갔는지 로어북 발동 기록 왜 켜졌나", path: "도구 › 로어북 로그", tab: "tools", sub: "lorelog" },
+  { t: "용량 측정", k: "느려요 느려 느린 렉 버벅 무거워 용량 저장 공간 크기 원인 튕김", path: "도구 › 용량 측정", tab: "tools", sub: "sizemeter" },
   { t: "검사기", k: "inspector 요청 내용 보기 프롬프트 확인", path: "도구 › 검사기", tab: "tools", sub: "inspector" },
 ];
 
@@ -159,4 +160,25 @@ export function findFeatures(q, list = FEATURES, { has = null, limit = 20 } = {}
     out.push({ ...f, score: score - (off ? 100 : 0), off });
   }
   return out.sort((a, b) => b.score - a.score).slice(0, limit);
+}
+
+// 찾기 판(crail.js)의 '다른 말로 찾기'(2.5.7): 화면에 적힌 말과 달라도(생리·백필·수위…) 위 낱말 목록으로 찾아 지금 있는 자리로 잇는다.
+//   sets: 새 설정 칸 [{id,title,sub}]. 돌려주는 값: [{ f, set } | { f, jump } | { f }] — set이면 설정 칸, jump면 기억 탭 안쪽 화면, 둘 다 없으면 f.tab·f.sub로 간다
+const sq = (s) => String(s ?? "").toLowerCase().replace(/\s+/g, "");
+export const wordHit = (hay, query) => { const h = sq(hay), q = sq(query); if (!q) return false; if (h.includes(q)) return true; const w = String(query).trim().split(/\s+/).map(sq); return w.length > 1 && w.every((x) => h.includes(x)); };
+export function resolveFeature(f, sets = []) {
+  if (f.mem?.page === "pot" || f.mem?.page === "ero") return { f, jump: "pot" };
+  if (f.jump || f.mem?.homeSub === "tools") return { f, jump: f.jump ?? "tools" };
+  if (f.mem?.homeSub === "settings" || f.tab === "settings") {
+    const a = sq(f.find), t = sq(f.t), T = (s) => sq(s.title);
+    const s = sets.find((s) => a && T(s) === a) ?? sets.find((s) => T(s) === t) ?? sets.find((s) => a && sq(s.sub) === a) ?? sets.find((s) => a.length > 2 && (T(s).startsWith(a) || (T(s).length > 3 && a.startsWith(T(s))))) ?? null;
+    if (s) return { f, set: s.id };
+    if (f.mem) return { f, jump: "settings" };
+  }
+  return { f };
+}
+export function findByWords(query, sets = [], { has = () => true } = {}) {
+  if (sq(query).length < 2) return [];
+  // 자리 글(path)에만 걸린 것(예: '설정')은 뺀다
+  return findFeatures(query, FEATURES.filter((f) => f.tab !== "home" && has(f))).filter((f) => f.score >= 1.5 * words(query).length).map((f) => resolveFeature(f, sets));
 }

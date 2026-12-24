@@ -1,13 +1,13 @@
 // 캐시 결과 요약(순수, 12-12 사용자 결정): 버전·모델 종류·연결별로 턴 수와 토큰 합계만 낸다. 대화·봇·프롬프트 글, 키, 사용자가 지은 모델 이름은 넣지 않는다.
 // 쓰는 곳: 동의한 사람의 하루 한 번 전송(data/hub.js) · 버그 신고 모아 보기(tools/cache-reports.mjs). 서버도 같은 이름만 받는다(server/dusk-hub/hub.cjs)
-import { isGen4 } from "./appendledger.js";
+import { isGen4 } from "./cachemodel.js";
 import { isGem3 } from "./gempdf.js";
 import { UNREAD_WHY } from "./cacheview.js";
 export const WARM_GAP = 5 * 60e3, MISS_PCT = 41;   // 12-17 사용자: 40% 이하는 깨짐(전엔 30 미만)
-export function modelKind(m) {
+export function modelKind(m, gem = false) {   // gem: 요청·응답 모양이 Gemini(이름을 몰라도)
   const s = String(m ?? "").toLowerCase(); if (!s) return "unknown";
   if (/claude/.test(s)) return "claude"; if (/deepseek/.test(s)) return "deepseek"; if (/gemma/.test(s)) return "other";
-  if (isGen4(s)) return "gemini-4"; if (isGem3(s)) return "gemini-3"; if (/gemini/.test(s)) return "gemini"; if (/gpt|(^|[/\s:_-])o\d/.test(s)) return "gpt";
+  if (isGen4(s, gem)) return "gemini-4"; if (isGem3(s)) return "gemini-3"; if (/gemini/.test(s)) return "gemini"; if (/gpt|(^|[/\s:_-])o\d/.test(s)) return "gpt";
   return "other";
 }
 export function routeKind(host, plugin = false) {
@@ -45,7 +45,7 @@ export function cacheStats(recs, moreFrom = null) {
   const rows = new Map();
   for (const r of Array.isArray(recs) ? recs : []) {
     if (!r) continue;
-    const mv = /^\d+(\.\d+){1,3}(\+\d+(\.\d+){1,3})?$/.test(String(r.mv ?? "")) ? String(r.mv) : "?", model = modelKind(r.model), route = r.route || "unknown", k = `${mv}|${model}|${route}`;
+    const mv = /^\d+(\.\d+){1,3}(\+\d+(\.\d+){1,3})?$/.test(String(r.mv ?? "")) ? String(r.mv) : "?", model = modelKind(r.model, r.gemini === true), route = r.route || "unknown", k = `${mv}|${model}|${route}`;
     let x = rows.get(k); if (!x) rows.set(k, x = { mv, model, route, ...sum(), w: { ...sum(), m: 0 }, v: {}, r: sum(), d: 0, u: 0 });
     const more = moreFrom !== null && (r.at ?? 0) > moreFrom ? (x.x ??= { f: {}, b: [0, 0, 0, 0], y: {}, p: [0, 0, 0, 0, 0], e: {}, z: {}, g: {} }) : null;
     if (r.unread) { x.u++; if (more) { const y = unreadKind(r); more.y[y] = (more.y[y] ?? 0) + 1; } continue; }

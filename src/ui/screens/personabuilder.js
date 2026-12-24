@@ -37,10 +37,10 @@ var CSS = `
 .rb-pb-ko[data-stale]{opacity:.55}
 .rb-pb-fixed{font-size:12px;color:var(--rb-sub);white-space:pre-wrap;line-height:1.55}
 .rb-pb-pre{white-space:pre-wrap;font-size:12px;line-height:1.55;max-height:360px;overflow:auto;background:var(--rb-bg,transparent);border:1px solid var(--rb-line);border-radius:10px;padding:10px;margin:0}
-.rb-pb-mini{border:0;background:none;color:var(--rb-acc-text);cursor:pointer;padding:2px 4px;border-radius:6px;font-size:11.5px;font-weight:700}
+.rb-pb-mini{border:0;background:none;color:var(--rb-acc-text);cursor:pointer;padding:4px 8px;min-height:30px;border-radius:8px;font-size:12px;font-weight:700}
 .rb-pb-mini:hover{background:var(--rb-acc-soft)}
 .rb-pb-mini:disabled{opacity:.4;cursor:default}
-.rb-pb-x{border:0;background:none;color:var(--rb-mute);cursor:pointer;padding:0 4px;font-size:14px;line-height:1;border-radius:6px}
+.rb-pb-x{border:0;background:none;color:var(--rb-mute);cursor:pointer;padding:0 6px;min-width:30px;min-height:30px;font-size:15px;line-height:1;border-radius:8px}
 .rb-pb-x:hover{color:var(--rb-danger,#e5484d);background:var(--rb-acc-soft)}
 .rb-pb-add{border:1px dashed var(--rb-line);background:none;color:var(--rb-sub);border-radius:10px;padding:7px;cursor:pointer;font-size:12.5px;font-weight:600}
 .rb-pb-add:hover{color:var(--rb-acc-text);border-color:var(--rb-acc-text)}
@@ -1146,7 +1146,7 @@ export async function renderPersonaBuilder(ctx) {
     chatLog = h("div", { class: "rb-pb-chat-log", "aria-live": "polite" });
     chatInput = h("textarea", { class: "rb-pb-chat-input", rows: 1, placeholder: "메시지 보내기", "aria-label": "AI 대화 입력" });
     chatSend = btn("", { kind: "primary", icon: "arrow-up", onClick: sendPersonaMessage });
-    chatSend.className += " rb-pb-chat-send";
+    chatSend.className += " rb-pb-chat-send"; chatSend.setAttribute("aria-label", "보내기"); chatSend.title = "보내기";
     const paintChat = () => {
       replace(chatLog, ...personaChat.map((m) => h("div", { class: "rb-pb-chat-msg " + (m.role === "user" ? "user" : "assistant") },
         m.role === "user" ? h("div", { class: "bubble" }, m.content) : h("div", { class: "answer" }, m.content))));

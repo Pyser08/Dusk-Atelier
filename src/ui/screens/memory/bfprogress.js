@@ -22,7 +22,18 @@ export function createBfControl(onChange = () => {}) {
   };
   return c;
 }
+// 새 화면(MemHome)이 직접 그릴 값. 신고 #320-2: 예전엔 옛 화면의 글자만 베껴 일시정지·계속·취소 단추가 없었다
+export function bfState(key) {
+  const r = RUN.get(key); if (!r) return null;
+  const c = r.control;
+  return { n: r.n, t: r.t, f: r.f, paused: c.paused, reason: c.reason, stopping: r.ctrl.signal.aborted,
+    pause: () => c.pause(), resume: () => c.resume(), step: () => c.step(), cancel: () => { r.ctrl.abort(); c.resume(); } };
+}
+const SUBS = new Set();
+export function bfWatch(fn) { SUBS.add(fn); return () => SUBS.delete(fn); }
+const tell = () => { for (const fn of [...SUBS]) { try { fn(); } catch { /* 화면이 사라짐 */ } } };
 function paint(r) {
+  tell();
   for (const el of r.els) {
     const c = r.control;
     const cancel = btn("취소", { size: "sm", onClick: () => { r.ctrl.abort(); c.resume(); } });
@@ -41,11 +52,19 @@ export function bfAttach(key, prog) {
 }
 // fn(onProgress) 를 돌리는 동안 진행을 기억한다
 // fn(onProgress, control) — control은 분석기에 넘긴다(일시정지·한 단계씩). step: true면 멈춘 채로 시작(직접 한 단계씩)
-export async function bfRun(key, ctrl, prog, fn, { step = false } = {}) {
-  const r = { n: 0, t: 0, f: 0, ctrl, els: new Set([prog]) };
+// 이미 돌고 있으면 새로 시작하지 않고 그 분석에 붙는다(신고 #320-3: 두 번 눌러 같은 구간을 두 번 분석)
+export function bfRun(key, ctrl, prog, fn, opt = {}) {
+  const on = RUN.get(key);
+  if (on) { if (prog) bfAttach(key, prog); return on.promise; }
+  let r; const promise = bfStart(key, ctrl, prog, fn, opt, (x) => { r = x; });
+  if (r) r.promise = promise;
+  return promise;
+}
+async function bfStart(key, ctrl, prog, fn, { step = false }, got) {
+  const r = { n: 0, t: 0, f: 0, ctrl, els: new Set(prog ? [prog] : []) };
   r.control = createBfControl(() => paint(r));
   if (step) r.control.pause("‘한 단계’를 누를 때마다 묶음 하나씩 분석해요. ‘계속’을 누르면 끝까지 자동으로 해요");
-  RUN.set(key, r); paint(r);
+  RUN.set(key, r); got(r); paint(r);
   try { return await fn((n, t, f) => { r.n = n; r.t = t; r.f = f; paint(r); }, r.control); }
-  finally { if (RUN.get(key) === r) RUN.delete(key); for (const el of r.els) replace(el); }
+  finally { if (RUN.get(key) === r) RUN.delete(key); for (const el of r.els) replace(el); tell(); }
 }

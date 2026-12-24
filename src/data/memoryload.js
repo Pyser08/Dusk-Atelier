@@ -44,6 +44,7 @@ export async function loadReconciled(store, chaId, chatId, messages, index = nul
     try { if (await inheritFromParent(store, String(chaId), String(chatId), messages, folder)) folder = await store.getFolder(String(chaId), String(chatId)); }
     catch (e) { logFailure({ area: "분기 기억 이어받기", title: "분기한 채팅이 원래 채팅의 기억을 이어받지 못했어요", error: e, fallback: "기억 없이 시작해요", ctx: { 채팅: String(chatId), 메시지: messages.length } }); }
   }
+  store.overlay?.(String(chaId), String(chatId), folder);   // 아직 저장하지 않은 '쓴 횟수'(#320-25)
   if (folder && Array.isArray(messages) && messages.length) { const ix = index ?? indexMessages(messages); rescueAnchors(folder, messages, ix); reconcile(folder, messages, ix); }
   return folder;
 }

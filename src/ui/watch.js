@@ -331,7 +331,12 @@ export function createWatcher(api, { onDetected, onModules, onOpenUpdater, onNew
         // 리스 샌드박스는 x- 로 시작하는 속성만 허락한다 (id 는 막힘)
         await btn.setAttribute("x-dusk", MENU_BTN_ID);
         await btn.setClassName(cls);
-        await btn.setInnerHTML(`<div class="flex flex-col justify-start items-start"><span>Dusk Atelier로 업데이트</span><span class="text-textcolor2 text-sm">새 버전 파일로 기존 봇·모듈을 업데이트해요 (채팅·내 수정 유지)</span></div>`);
+        // setInnerHTML은 class 이름 앞에 x-risu-를 붙여 리스 모양이 안 먹는다 → 요소를 만들어 setClassName으로(12-24)
+        const part = async (tag, c, text) => { const e = await doc.createElement(tag); await e.setClassName(c); if (text) await e.setTextContent(text); return e; };
+        const col = await part("div", "flex flex-col justify-start items-start");
+        await col.appendChild(await part("span", "", "Dusk Atelier로 업데이트"));
+        await col.appendChild(await part("span", "text-textcolor2 text-sm", "새 버전 파일로 기존 봇·모듈을 업데이트해요 (채팅·내 수정 유지)"));
+        await btn.appendChild(col);
         await listen(btn, "click", () => onOpenUpdater(), menuOffs);
         await cancel.remove();
         await box.appendChild(btn);

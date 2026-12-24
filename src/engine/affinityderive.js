@@ -11,7 +11,8 @@ const WARM = /호감|좋은|좋아|믿음|믿을|신뢰|든든|다정|친절|따
 const COLD = /경계|불쾌|수상|의심|싫|짜증|무섭|두려|위험|거슬|불편|못마땅|한심|건방|재수|역겨|냉담|차갑|적대|무례|낯설고 불|suspicious|annoying|creepy|dangerous|rude|cold|hostile|distrust/i;
 // 첫인상 문장의 결: 1 좋음 · 0 보통 · -1 나쁨(둘 다 있으면 보통)
 export function firstTone(text) {
-  const t = String(text ?? ""); if (!t.trim()) return 0;
+  // 12-23 ‘싫지 않다’·‘나쁘지 않다’는 나쁜 첫인상이 아니다
+  const t = String(text ?? "").replace(/(싫|밉|나쁘|불편하|불쾌하|무섭|의심스럽|거슬리)지(는|도)?\s*않\S*|(don't|doesn't|not)\s+(dislike|hate|mind)\S*/gi, " "); if (!t.trim()) return 0;
   const w = WARM.test(t), c = COLD.test(t);
   return w && !c ? 1 : c && !w ? -1 : 0;
 }

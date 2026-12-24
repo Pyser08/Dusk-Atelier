@@ -310,11 +310,11 @@ export async function applyToDocument(doc, theme) {
     await el.setInnerText(css);
     await parent.appendChild(el);
   } catch {
-    // style을 못 만들면 div 안에 넣는다
+    // style을 못 만들면 div 안에 넣는다(맨 앞 <style>은 리스 정화가 지우므로 빈 요소 뒤에)
     const el = await doc.createElement("div");
     await el.setAttribute("x-dusk", STYLE_ID);
     await el.setStyleAttribute("display:none");
-    await el.setInnerHTML(`<style>${css.replace(/<\/style/gi, "<\\/style")}</style>`);
+    await el.setInnerHTML(`<i hidden></i><style>${css.replace(/<\/style/gi, "<\\/style")}</style>`);
     await (await doc.querySelector("body")).appendChild(el);
   }
   return true;

@@ -15,7 +15,7 @@ test("항상 켜짐·키가 있어도 분류는 ‘토글’이고, 꺼진 토�
   assert.deepEqual(r.map((x) => [x.n, x.w]), [["말투", "토글"], ["키", "토글"], ["세계관", "항상 켜짐"]]);
   assert.equal(estimateUsed([list[0]], [])[0].w, "토글");
   const html = loreButtonHtml({ entries: r, method: "prompt" });
-  assert.match(html, /📖 로어북 1개 <span style="color:#4fd1c5">· 토글 2개<\/span>/); assert.match(html, /토글 로어북 2개/); assert.ok(html.indexOf("세계관") < html.indexOf("말투"), "토글은 아래에 모음");
+  assert.match(html, /로어북 1, 토글 2<\/span><\/summary>/); assert.match(html, /토글 로어북 2개/); assert.ok(html.indexOf("세계관") < html.indexOf("말투"), "토글은 아래에 모음");
   assert.ok(!html.slice(html.indexOf("토글 로어북 2개")).includes("항상 켜짐"));
-  const none = loreButtonHtml({ entries: [r[2]], method: "prompt" }); assert.match(none, /📖 로어북 1개<\/summary>/); assert.ok(!none.includes("토글"));
+  const none = loreButtonHtml({ entries: [r[2]], method: "prompt" }); assert.match(none, /로어북 1<\/span><\/summary>/); assert.ok(!none.includes("토글"));
 });

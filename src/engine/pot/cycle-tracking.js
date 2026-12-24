@@ -98,21 +98,21 @@ function conceptionChance(state, date, rate = 1) {
 
 // ---- Writer markers ----
 const CYCLE_MARKERS = [
-  ['adult', /^\s*CYCLE\s*[:：]\s*adult\s*woman\s*$/i],
+  ['woman', /^\s*CYCLE\s*[:：]\s*woman\s*$/i],
   ['sex', /^\s*SEX\s*[:：]\s*(.*?)\s*(?:\|\s*contraception\s*[:：]\s*([a-z]+))?\s*$/i],
   ['known', /^\s*PREGNANCY\s+KNOWN\s*$/i],
   ['birth', /^\s*BIRTH\s*$/i],
 ];
 /** Removes marker lines from an entry text. Returns the cleaned text and what was reported. */
 export function takeCycleMarkers(text) {
-  const report = { adult: false, sex: [], known: false, birth: false }, kept = [];
+  const report = { woman: false, sex: [], known: false, birth: false }, kept = [];
   for (const line of String(text || '').split('\n')) {
     const hit = CYCLE_MARKERS.find(([, re]) => re.test(line));
     if (!hit) { kept.push(line); continue; }
     if (hit[0] === 'sex') { const m = hit[1].exec(line); report.sex.push({ partner: (m[1] || '').trim().slice(0, 60), protected: String(m[2] || '').toLowerCase() === 'used' }); }
     else report[hit[0]] = true;
   }
-  const any = report.adult || report.sex.length || report.known || report.birth;
+  const any = report.woman || report.sex.length || report.known || report.birth;
   return { text: any ? kept.join('\n').trim() : String(text || ''), report: any ? report : null };
 }
 
@@ -121,7 +121,7 @@ export function takeCycleMarkers(text) {
  * `date` the story date of this reply ('' when the reply has none). Returns { state, rolled } or null when nothing applies.
  */
 export function nextCycleState(previous, report, date, { rate = 1, random = Math.random } = {}) {
-  if (!previous && !(report && (report.adult || report.sex.length))) return null;
+  if (!previous && !(report && (report.woman || report.sex.length))) return null;
   const state = previous ? { ...previous } : newCycleState(date, random);
   if (date && (!state.date || cycleDayNumber(date) >= cycleDayNumber(state.date))) { if (!state.start) state.start = cycleAddDays(date, -Math.floor(random() * state.length)); state.date = date; }
   let rolled = null;
@@ -140,7 +140,7 @@ export function nextCycleState(previous, report, date, { rate = 1, random = Math
 const CYCLE_WRITER = [
   '[MENSTRUAL CYCLE · REPORT LINES]',
   'The user switched on cycle tracking. The program keeps each woman\'s cycle, decides by chance whether she becomes pregnant, and counts the pregnancy stages. You only report what the RP shows, as extra lines at the very end of that woman\'s core.current_state entry text. The program removes these lines before saving.',
-  '- When you write core.current_state for a woman, add the line: CYCLE: adult woman',
+  '- When you write core.current_state for a woman, add the line: CYCLE: woman',
   '- When the RP shows this woman having vaginal intercourse with a man in this turn, write her core.current_state and add one line per partner: SEX: <partner name> | contraception: used   (only when the RP clearly shows contraception) or SEX: <partner name> | contraception: none   (in every other case, including when contraception is not mentioned).',
   '- When she learns in this turn that she is pregnant: PREGNANCY KNOWN',
   '- When she gives birth in this turn: BIRTH',

@@ -168,7 +168,7 @@ export async function renderPeopleTab(env, host) {
       h("div", { class: "rb-wk-main" }, top(0), h("div", { class: "rb-empty" }, icon("character", 24), h("div", null, "아직 기록된 인물이 없어요."), h("div", { class: "rb-muted" }, "인물을 추가하거나, 지난 대화를 분석해 인물을 쌓아 보세요."),
         h("div", { class: "rb-mem-sact" }, btn("인물 추가·가져오기", { kind: "primary", onClick: () => openImport(env).catch(fail(ctx)) }), btn("빈 인물 직접 추가", { onClick: addBlank }),
           btn("마지막 응답만 분석", { onClick: () => ctx.memory.runner.analyzeLatest(env.bot.index, env.chatItem.index).then(() => { ctx.toast("분석이 끝났어요."); env.redraw(); }).catch(fail(ctx)) }),
-          btn("지난 대화 전체 분석", { onClick: () => { m.settingsOpen = true; env.redraw(); } }))))));
+          btn("지난 대화 전체 분석", { onClick: () => { m.jump = "tools"; env.redraw(); } }))))));
   }
 
   const q = (m.personSearch ?? "").trim().toLowerCase();

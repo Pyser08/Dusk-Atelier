@@ -137,11 +137,18 @@ export function planPatch(patch, target, { choices } = {}) {
   const r = merge3(base, pickView(target, keys), mine, spec, { choices: choices ?? /* @__PURE__ */ new Map(), keepExistingOnly: true });
   return { ...r, summary: summarize(r.items) };
 }
-export async function applyPatch(patch, target, { saveAsset, choices } = {}) {
+// 신고 #323-5: 에셋 올리기(오래 걸림)와 적용을 나눈다 — 적용은 저장 바로 앞에 다시 읽은 대상에 해야 그 사이 온 대화·수정이 남는다
+export async function bakePatch(patch, { saveAsset } = {}) {
   const remap = /* @__PURE__ */ new Map();
   for (const [p, data] of Object.entries(patch.assets ?? {})) remap.set(p, await saveAsset(unb64(data)));
   const fix = (v) => JSON.parse(JSON.stringify(v), (k, x) => typeof x === "string" && remap.has(x) ? remap.get(x) : x);
-  const p2 = !remap.size ? patch : patch.changes ? { ...patch, changes: fix(patch.changes) } : { ...patch, mine: fix(patch.mine) };
-  const r = planPatch(p2, target, { choices });
-  return { result: applyView(target, r.view, { userKeys: patch.kind === "character" ? USER_KEYS : [] }), items: r.items, summary: r.summary, uploaded: remap.size };
+  return { patch: !remap.size ? patch : patch.changes ? { ...patch, changes: fix(patch.changes) } : { ...patch, mine: fix(patch.mine) }, uploaded: remap.size };
+}
+export function applyBaked(patch, target, { choices } = {}) {
+  const r = planPatch(patch, target, { choices });
+  return { result: applyView(target, r.view, { userKeys: patch.kind === "character" ? USER_KEYS : [] }), items: r.items, summary: r.summary };
+}
+export async function applyPatch(patch, target, { saveAsset, choices } = {}) {
+  const baked = await bakePatch(patch, { saveAsset });
+  return { ...applyBaked(baked.patch, target, { choices }), uploaded: baked.uploaded };
 }

@@ -10,6 +10,8 @@ export const RELMAP_CSS = `
 .rb-rm-legend{position:absolute;left:12px;right:12px;bottom:10px;display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--rb-sub);pointer-events:none}
 .rb-rm-legend span{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;background:var(--rb-surf);opacity:.92}
 .rb-rm-legend i{display:inline-block;width:22px;height:0;border-top:2px solid}
+/* 2.5.7: 폰에서는 범례가 고리·인물 이름을 덮어서 그림 아래로 뺀다 */
+.rb-rm-legend.below{position:static;padding:0 2px;pointer-events:auto;gap:6px}.rb-rm-legend.below span{font-size:12px}
 .rb-rm-help{position:absolute;top:10px;right:10px;z-index:2;width:var(--rb-ctl-sm);height:var(--rb-ctl-sm);padding:0;justify-content:center;border-radius:50%;border:1px solid var(--rb-line3);background:var(--rb-surf);color:var(--rb-sub);font:700 15px/1 inherit;cursor:pointer;display:inline-flex;align-items:center}
 .rb-rm-help[aria-expanded=true]{border-color:var(--rb-sel-ring);background:var(--rb-acc-soft);color:var(--rb-text)}
 .rb-rm-pop{position:absolute;top:52px;right:10px;z-index:5;box-sizing:border-box;width:min(300px,calc(100% - 20px));max-height:calc(100% - 64px);overflow-y:auto;padding:14px;border-radius:var(--rb-r3);border:1px solid var(--rb-line3);background:var(--rb-surf);box-shadow:var(--rb-shadow,0 10px 28px rgba(0,0,0,.18))}

@@ -162,11 +162,9 @@ export function ensureProfiles(memory, { max = null, log = () => {}, api = null,
       const folder = await memory.store.getFolder(cur.chaId, cur.chatId).catch(() => null);
       const have = { ...(folder?.nsfw ?? {}), ...nsfwOut };
       const after = rt.wiki.snapshot?.(), prof = after?.people?.profiles ?? {};
-      // 12-12 성인으로 확인된 인물만(실패 횟수로 세지 않으니 카드에 나이를 적으면 다음 턴에 만들어진다)
-      const me0 = await userNsfwNeed(api, have, await currentChatObj(memory, api)).catch(() => null);
       const lack = missingNsfw(after, have);
       const need = lack.slice(0, max).map((d) => ({ id: d.id, name: d.title || d.id, aliases: d.aliases ?? [], lore: true, profile: profileText(prof[d.id]) }));
-      const me = me0;
+      const me = await userNsfwNeed(api, have, await currentChatObj(memory, api)).catch(() => null);
       if (me && need.length < max) need.push(me);
       if (need.length && may("adult")) {
         const r = await imp.runNsfw(need, { part: "adult" }).catch((e) => ({ byId: {}, failed: need.map((p) => ({ id: p.id, error: e?.message ?? String(e) })) }));

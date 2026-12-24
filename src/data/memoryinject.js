@@ -51,8 +51,9 @@ import { folderIdOf } from "./memorystore.js";
 import { chatKeyOf } from "../engine/chatkey.js";
 import { untail } from "../engine/gemtail.js";
 import { createGemTail } from "./gemtail.js";
+import { dropSystem, liftSystem } from "./rolecells.js";
 import { estimateTokens } from "../engine/tokens.js";
-import { trimCovered, trimSaved, storyBlock, storyIndex, turnsAfter, cutUntil, soloCut, firstInRequest, chatTokens, CUT_LIMIT, STORY_MARK } from "../engine/historytrim.js";
+import { trimCovered, trimSaved, storyBlock, storyIndex, turnsAfter, cutUntil, soloCut, firstInRequest, slidFront, needContext, memoIds, chatTokens, CUT_LIMIT, STORY_MARK } from "../engine/historytrim.js";
 // 위키 훅(pot cleanContent)과 같은 정리: 글 앞뒤 공백 제거(여러 번 해도 같음). 바뀐 칸만 새 객체
 const trimPart = (p) => (p && typeof p === "object" && typeof p.text === "string" && p.text !== p.text.trim() ? { ...p, text: p.text.trim() } : p);
 export function trimAll(list) {
@@ -66,7 +67,7 @@ import { loadPrimaryUserName } from "./usernames.js";
 import { parseDay, annotateDates, annotateBlock } from "../engine/reldate.js";
 import { storyDateFromText } from "../engine/pot/cycle-tracking.js";
 import { buildChunks, lexScores, rrf, mixRank, timeBoost, asksTime, sceneDates, assemble, RAW_TITLE } from "../engine/rawrecall.js";
-import { readChar, readChat } from "./apiread.js";
+import { readChar, readChat, readCharNow } from "./apiread.js";
 import { restoreCuts, hasNoteTag } from "../engine/loreguard.js";
 import { autoFitDefault, liftPostDefault } from "../engine/cachedefaults.js";
 import { collectCbsReferenceContext } from "../engine/pot/cbs-source.js";
@@ -128,7 +129,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   // 기억 강화: 이번 요청에 실제로 들어간 기록의 사용 횟수(u)와 마지막 사용 위치(lu)를 올린다. 요청을 막지 않게 기다리지 않는다.
   function markUsed(character, chat, ids, count) {
     const set = new Set(ids);
-    store.updateFolder(String(character.chaId), chatKeyOf(chat), (f) => {
+    // 신고 #320-25: 이 횟수만으로 폴더를 통째로 저장하지 않는다 → 답이 온 뒤 기록을 저장할 때 함께(memorystore3 touchFolder)
+    (store.touchFolder ?? store.updateFolder)(String(character.chaId), chatKeyOf(chat), (f) => {
       for (const p of Object.values(f.people ?? {})) for (const r of p.records ?? []) if (set.has(r.id) && (r.lu ?? -99) < count - 2) { r.u = (r.u ?? 0) + 1; r.lu = count; }
     }).catch((e) => log("사용 기록 실패", e?.message ?? e));
   }
@@ -352,11 +354,12 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const extra = await modLore(j.cur.character, j.cur.chat), sent = endKeep(src, await gemTail[j.kind](list, j.cur.chat, fk, { ...j.opts, append: appendOn, pdf: pdfOn, liftPost: liftPostOn, fixedFront: fixedFrontOn, cellDiff: cellDiffOn, autoFit: autoFitOn, botTexts: botTextsOf(j.cur.character, j.cur.chat), lore: [...(j.cur.character.globalLore ?? []), ...(j.cur.chat.localLore ?? []), ...extra] }));
     // 12-13 캐시를 깬 원인: 단계별 글을 이 기기 메모리에만 잠깐 둔다
     try { if (j.raw) gemTail.noteStages?.(fk, stageOf({ raw: j.raw, mid: j.mid, src, out: sent, character: j.cur.character, chat: j.cur.chat, mods: modL.mods ?? [] })); } catch (e) { log("원인 기록 건너뜀", e?.message ?? e); }
-    return sent; };
+    return dropSystem(sent, j.lifted); };
   let rawIn = null;
+  let lifted = null;   // 신고 #323-1: 이번 요청에서 원래 말로 바꿔 본 것(보내기 직전에 되돌림)
   const LATE = Symbol("late");
   const keepFinal = (out) => { try { gemTail.noteFinal?.(out); } catch { /* 핑만 못 함 */ } return out; };   // 12-18 프로바이더(플러그인 모델) 경로의 캐시 유지 핑이 그대로 다시 보낼 요청
-  const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts, raw: rawIn, mid: list }; if (finalOn) { fitJob = j; return list; } return Promise.resolve(runFit(j, list)).then(endSafe).then(keepFinal); };
+  const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts, raw: rawIn, mid: list, lifted }; if (finalOn) { fitJob = j; return list; } return Promise.resolve(runFit(j, list)).then(endSafe).then(keepFinal); };
   // 12-16 비망록 v3: 필터에 막혀 리스가 다시 보낼 때, 우리가 이미 맞춰 내보낸 요청이 그대로 다시 들어와 또 처리됐다 — 지난 지침이 한 번씩 더 들어감(입력 49k→78k, 캐시 5%).
   //   직전에 내보낸 것과 같은 요청이면 처음 받은 원본으로 되돌려 처리한다. 원본·지문은 메모리에 하나만
   let resend = { out: null, raw: null }, pendingRaw = null;
@@ -386,7 +389,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   }
   async function finalRequest(messages, type) {
     const j = fitJob; if (!j || (type && type !== "model")) return messages;
-    fitJob = null; try { return await bounded((async () => sent(keepFinal(await endSafe(await runFit(j, messages)))))(), () => { pendingRaw = null; return messages; }); } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); try { self.onTailError?.(e); } catch { /* 알림만 실패 */ } return endSafe(messages).catch(() => messages); }
+    fitJob = null; try { return await bounded((async () => sent(keepFinal(await endSafe(await runFit(j, messages)))))(), () => { pendingRaw = null; return dropSystem(messages, j.lifted); }); } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); try { self.onTailError?.(e); } catch { /* 알림만 실패 */ } const back = dropSystem(messages, j.lifted); return endSafe(back).catch(() => back); }
   }
   // 12-14 모듈이 메인 모델을 직접 부른 요청을 가린다(engine/maincall.js). 채팅마다 마지막 본 요청의 머리만 메모리에 둔다
   const gate = createMainGate();
@@ -408,8 +411,10 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       messages = untail(messages);   // 실패 뒤 다시 불린 요청이면 바꿔 둔 글을 되돌린다
       if (messages.some(isStory)) messages = messages.filter((m) => !isStory(m));
       messages = trimAll(messages);   // 12-10 캐시: 위키 훅은 대부분의 턴에 모든 글을 trim하는데 건너뛰는 턴(리수폿 중지·설정 변경 감지 등)엔 그대로 → 글 끝 공백이 턴마다 달라 대화 전체가 깨지고, 짧은 프리셋 칸은 '매 턴 바뀌는 글'로 배워 끝으로 옮겨졌다. 늘 똑같이 정리한다   // 12-10: 다시 불린 요청에 지난번 줄거리 블록이 남아 있으면 빼고 새로(두 번 들어가 요청이 달라졌다)
-      rawIn = messages;
+      rawIn = messages; lifted = null;
       const cur = await current(); if (!cur) return messages;
+      // 신고 #323-1: 대화 전체를 system으로 보내는 프리셋 — 처리하는 동안만 원래 말로 보고, 보내기 직전(runFit 끝)에 되돌린다. 캐시 맞춤을 끈 사람은 손대지 않는다
+      if (vd === "main" && gemTail.fitOn?.() !== false) { const l = liftSystem(messages, cur.chat); if (l.back) { lifted = l; rawIn = messages = l.messages; } }
       messages = await guardLore(messages, cur);   // 12-15 요청 정리 정규식이 잘라 낸 로어북 글 되돌리기
       // 2.2.29: 기억 블록 만들기가 오래 걸리면(저장소가 바쁨 등) 기다리지 않고 원래 요청을 보낸다 — 메인 요청이 안 나가 멈춘 듯 보이던 문제
       let c = await Promise.race([compose(cur, { focus, wikiTail: tail }), new Promise((r) => setTimeout(() => r({ reason: "timeout" }), composeWait))]);
@@ -434,11 +439,17 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         // 리스가 최대 컨텍스트로 이미 자르고 있으면(남긴 첫 대화가 요청에 없음) 리스가 보낸 만큼을 이 채팅의 한도로(매 턴 조금씩 잘려 캐시가 깨지지 않게)
         // 신고 #295: 리스 최대 컨텍스트가 넉넉한데도(30만, 남는 자리 20만) '리스가 자른다'고 잘못 보아 한도를 3천 토큰대로 배워 매 턴 잘랐다(첫 대화가 바뀌는 봇)
         //   → 리스 최대 컨텍스트를 알고 대화 기록이 그 안에 넉넉히 들어가면 리스가 자른 게 아니다: 배우지 않고, 이미 배운 값도 버린다
-        const rMax0 = risuMaxOf(msgs), roomy = !!rMax0 && rMax0 < 1e6 && chatTokens(msgs, held + 1) + fixedTokens(messages) < rMax0 * 0.8;
-        if (roomy && learnedLim.has(tk)) { learnedLim.delete(tk); saveHeld(); }
-        let lim = Math.min(c.limit, learnedLim.get(tk) ?? Infinity); const first = firstInRequest(messages, msgs, held + 1);
+        // 12-23: 위 어림이 틀리면(리스 토큰 셈이 다름·고정 몫·최근 N개만 보내는 프리셋) 리스가 매 턴 미는 동안 손을 놓아 5~33턴 이어서 깨졌다(시뮬 mid90k4mc·small40k4mc·winRoomy4)
+        //   → 직전 요청에 있던 맨 앞 말이 실제로 빠졌으면(slidFront) 어림보다 그 사실을 믿는다. 어림이 아주 넉넉하다고 할 때만(절반 미만) 두 턴 이어질 때까지 본다(하이파처럼 가끔 한 번 빼는 것과 가르기)
+        const rMax0 = risuMaxOf(msgs), fill = rMax0 && rMax0 < 1e6 ? (chatTokens(msgs, held + 1) + fixedTokens(messages)) / rMax0 : 1, roomy = fill < 0.8;
+        const turnNow = msgs.filter((m) => m?.role === "user").length, seen = slideSeen.get(tk), nowIds = memoIds(messages);
+        const slidAt = seen ? slidFront(msgs, held + 1, seen.turn === turnNow ? seen.before : seen.ids, nowIds) : -1, run = slidAt < 0 ? 0 : seen.turn === turnNow ? Math.max(1, seen.run) : seen.run + 1;
+        slideSeen.delete(tk); slideSeen.set(tk, { turn: turnNow, ids: nowIds, before: seen?.turn === turnNow ? seen.before : seen?.ids ?? null, run }); cap30(slideSeen);
+        const proven = run >= (fill < 0.5 ? 2 : 1); if (proven && roomy) slideProof.set(tk, rMax0);
+        if (roomy && !proven && learnedLim.has(tk) && slideProof.get(tk) !== rMax0) { learnedLim.delete(tk); slideProof.delete(tk); saveHeld(); }   // 리스 최대 컨텍스트를 바꾸면 배운 한도를 버린다
+        let lim = Math.min(c.limit, learnedLim.get(tk) ?? Infinity); const first = Math.max(slidAt, firstInRequest(messages, msgs, held + 1));
         // 12-10 신고 #138: 오탐으로 한도를 3천 토큰대로 배워 2~3턴마다 잘랐다 → 판정은 firstInRequest가 표본으로 확인. 최소값은 예전 그대로(2천) — 정말 작은 최대 컨텍스트(리스가 매 턴 밀어 자름)에선 배워야 캐시가 산다(시뮬 risuCut)
-        if (first > held + 1 && !roomy) { const sent = Math.floor(chatTokens(msgs, first) * 0.95); if (sent >= LEARN_MIN && sent < lim) { lim = sent; learnedLim.set(tk, sent); cap30(learnedLim); saveHeld(); logEvent({ area: "기억 넣기", title: `리스가 최대 컨텍스트로 옛 대화를 자르고 있어서, 이 채팅은 대화 기록 약 ${sent.toLocaleString()}토큰을 한도로 20%만 남기고 잘라요` }); } }
+        if (first > held + 1 && (!roomy || proven)) { const sent = Math.floor(chatTokens(msgs, first) * 0.95); if (sent >= LEARN_MIN && sent < lim) { lim = sent; learnedLim.set(tk, sent); cap30(learnedLim); saveHeld(); logEvent({ area: "기억 넣기", title: `리스가 최대 컨텍스트로 옛 대화를 자르고 있어서, 이 채팅은 대화 기록 약 ${sent.toLocaleString()}토큰을 한도로 20%만 남기고 잘라요` }); } }
         // 12-16 (캐시 로그 #799·#812): 리스 최대 컨텍스트(9만)가 Dusk 한도(12만)보다 작으면 리스가 먼저 매 턴 조금씩 잘라 캐시가 깨졌다
         //   → 리스 최대 컨텍스트에서 고정 몫(system 칸·기억 블록)을 뺀 만큼(오차 여유 10%)을 이 채팅의 한도로. 리스를 아주 크게(100만 이상) 둔 사람은 그대로
         const rMax = risuMaxOf(msgs); let room = null;
@@ -460,6 +471,10 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         }
         const tu = r.until;
         try { tinfo = { on: 1, lim, set: c.limit, learned: learnedLim.get(tk) ?? null, risuCut: first > held + 1 ? 1 : 0, held, until: tu, moved: r.moved ? 1 : 0, why: hard ? "hard" : beyond ? "beyond" : r.why ?? "", keep: turnsAfter(msgs, tu), afterTok: chatTokens(msgs, tu + 1), msgs: msgs.length, covered: c.coveredAt, risuMax: risuMaxOf(msgs), room }; } catch { /* 진단만 */ }
+        // 12-23 창이 작아 자주 잘리는 채팅: 필요한 최대 컨텍스트(이 기기 화면에만 쓰고 진단 tr에는 넣지 않는다 — tr은 신고로 나간다)
+        try { const us = msgs.flatMap((m, i) => (m?.role === "user" ? [i] : [])).slice(-11), per = us.length > 3 ? (chatTokens(msgs, us[0]) - chatTokens(msgs, us.at(-1))) / (us.length - 1) : 0;
+          ctxNeed = r.moved && !hard ? { at: Date.now(), v: needContext({ risuMax: rMax, lim, set: c.limit, per, over: respNow() + fixedTokens(messages) + Number(c.manifest?.tokens ?? estimateTokens(c.text ?? "")) }) } : null;
+          if (ctxNeed?.v) logEvent({ area: "기억 넣기", title: `리스 최대 컨텍스트가 작아 약 ${ctxNeed.v.turns}턴마다 옛 대화를 잘라요. ${ctxNeed.v.need.toLocaleString()} 이상으로 올리면 캐시가 더 오래 이어져요(모델이 그만큼 받을 수 있을 때만)` }); } catch { /* 안내만 */ }
         if (heldUntil.get(tk) !== tu) { heldUntil.delete(tk); heldUntil.set(tk, tu); cap30(heldUntil); saveHeld(); }
         if (r.moved) logEvent({ area: "기억 넣기", title: early && chatTokens(msgs, held + 1) <= lim ? "오래 쉬어 캐시가 이미 식은 턴이라, 한도 전에 미리 최근 20%만 남기고 옛 대화를 잘랐어요" : "대화 기록이 한도를 넘어 최근 20%만 남기고 옛 대화를 잘랐어요(이번 턴만 캐시가 다시 시작돼요)", detail: { 한도: lim, 남긴턴: turnsAfter(msgs, tu) } });
         if (tu >= 0) {
@@ -485,7 +500,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       logEvent({ area: "기억 넣기", title: "요청에 기억 블록을 넣었어요", detail: { 글자: c.text?.length ?? 0, 위치: c.position, 토큰: c.manifest?.tokens, ...(c.manifest?.extraTokens ? { 부가칸토큰: c.manifest.extraTokens } : {}), ...(c.manifest?.capDropped?.length ? { 상한으로뺀칸: c.manifest.capDropped.map((d) => d.name).join(", ") } : {}) } });
       if (!phWarned.has(tkey) && placeholderBeforeChat(send)) { phWarned.add(tkey); logEvent({ kind: "info", area: "기억 넣기", title: "프롬프트의 [Dusk.memory]가 대화보다 앞에 있어 매 턴 캐시가 깨져요", detail: { 이유: "매 턴 바뀌는 기억 블록이 그 자리에 들어가 그 뒤 대화 전체가 매 턴 캐시를 잃어요(캐시 맞춤도 옮기지 못해요)", 고치기: "[Dusk.memory]를 지우면 기본 위치(맨 뒤)에 들어가요. 또는 대화 뒤로 옮겨 주세요" } }); }
       return await fitLast("apply", insertBlock(send, wikiAware(c.text, send), c.position), cur, { dropped });
-    } catch (e) { log("주입 실패", e?.message ?? e); last = { at: Date.now(), injected: false, manifest: null, reason: `실패: ${e?.message ?? e}` }; logFailure({ area: "기억 넣기", title: "이번 요청에 기억 블록을 넣지 못했어요", error: e, fallback: "원래 요청을 그대로 보냈어요" }); return messages; }
+    } catch (e) { log("주입 실패", e?.message ?? e); last = { at: Date.now(), injected: false, manifest: null, reason: `실패: ${e?.message ?? e}` }; logFailure({ area: "기억 넣기", title: "이번 요청에 기억 블록을 넣지 못했어요", error: e, fallback: "원래 요청을 그대로 보냈어요" }); return dropSystem(messages, lifted); }
   }
   // 지금 열린 채팅에 다음 요청 때 들어갈 블록을 미리 만들어 본다. 저장 데이터·사용 횟수는 건드리지 않는다.
   async function preview() {
@@ -496,7 +511,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   }
   // 훅이 없는 환경: 분석 뒤 채팅 localLore의 [Dusk 기억] 항목을 갱신.
   async function syncLore(ci, ti) {
-    const cur = { character: await api.getCharacterFromIndex(ci), chat: await api.getChatFromIndex(ci, ti) };
+    const cur = { character: await readCharNow(api, ci), chat: await api.getChatFromIndex(ci, ti) };
     if (!cur.chat) return false;
     const c = await compose(cur);
     const next = upsertLoreEntry(cur.chat.localLore, c?.text ?? "");
@@ -515,8 +530,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     return probed === 0;
   }
   // 12-12 신고 진단(Gemini 4 캐시 회귀 조사): 턴마다 옛 대화 자르기 상태를 남긴다(숫자만, 글 없음) → 캐시 진단 줄에 붙는다(cacheview __duskCacheDiag)
-  const trimRing = [], noteTrim = (x) => { trimRing.push({ at: Date.now(), ...x }); if (trimRing.length > 8) trimRing.shift(); };
-  try { globalThis.__duskTrimDiag = () => trimRing.slice(); } catch { /* 없음 */ }
+  let ctxNeed = null; const trimRing = [], noteTrim = (x) => { trimRing.push({ at: Date.now(), ...x }); if (trimRing.length > 8) trimRing.shift(); };
+  try { globalThis.__duskTrimDiag = () => trimRing.slice(); globalThis.__duskCtxNeed = (at) => (ctxNeed?.v && at - ctxNeed.at >= -2000 && at - ctxNeed.at <= 15000 ? { ...ctxNeed.v } : null); } catch { /* 없음 */ }
   let olMemo = { at: -Infinity, on: null };   // 출력량 다짐(코어, 키 dusk.ui.outLen) 켬 여부 — 30초 기억
   const outLenNow = () => { if (Date.now() - olMemo.at >= 30e3) { olMemo = { ...olMemo, at: Date.now() }; (async () => { try { const raw = await api.pluginStorage?.getItem?.("dusk.ui.outLen"), v = typeof raw === "string" ? JSON.parse(raw) : raw; olMemo = { at: Date.now(), on: !!v?.on }; } catch { /* 모름 */ } })(); } return olMemo.on; };   // 요청을 기다리게 하지 않는다(처음 한 번은 null)
   const risuMaxOf = (msgs) => { for (let i = msgs.length - 1; i >= 0; i--) { const g = msgs[i]?.generationInfo; if (g && Number.isFinite(Number(g.maxContext)) && Number(g.maxContext) > 0) return Number(g.maxContext); } return null; };
@@ -566,7 +581,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (preparing) return preparing;
     preparing = (async () => {
       try {
-        const character = await api.getCharacterFromIndex(ci), chat = character ? await api.getChatFromIndex(ci, ti) : null; if (!chat) return false;
+        const character = await readCharNow(api, ci), chat = character ? await api.getChatFromIndex(ci, ti) : null; if (!chat) return false;
         const c = await compose({ character, chat }, { mark: false, prebuild: true }); if (!c?.text) return false;
         keepBlock(`${character.chaId ?? ""}|${chatKeyOf(chat)}`, chat, c); return true;
       } catch (e) { log("기억 블록 미리 만들기 건너뜀", e?.message ?? e); return false; } finally { preparing = null; }
@@ -594,14 +609,14 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
       return t.messages;
     } catch (e) { log("기억 끈 채팅의 옛 대화 자르기 건너뜀", e?.message ?? e); return messages; }
   }
-  const heldUntil = new Map(), learnedLim = new Map(), storyMemo = new Map(), phWarned = new Set();
+  const slideSeen = new Map(), slideProof = new Map(), heldUntil = new Map(), learnedLim = new Map(), storyMemo = new Map(), phWarned = new Set();
   // 요청의 system 칸(시스템·프리셋·로어북 등) 토큰 — 자를 수 없는 고정 몫
   const fixedTokens = (list) => { let n = 0; for (const m of Array.isArray(list) ? list : []) if (m?.role === "system") n += estimateTokens(typeof m?.content === "string" ? m.content : JSON.stringify(m?.content ?? "")); return n; };
   const HARD_OVER = 1.3;
   // 리스 '최대 응답' 토큰(리스는 최대 컨텍스트에서 이만큼 비워 두고 자른다). 요청을 기다리게 하지 않게 1분 기억, 모르면 4천
   // 신고 #315: 인자 없이 불러 봇 전체(수십 MB)를 통째로 받아, 크롬 계열에서 플러그인이 죽고 입력이 멈췄다 → 이 칸 하나만 읽는다
   let respMemo = { at: -Infinity, v: 4000 };
-  const respNow = () => { if (Date.now() - respMemo.at >= 60e3) { respMemo = { ...respMemo, at: Date.now() }; Promise.resolve(api.getDatabase?.(["maxResponse"])).then((db) => { const v = Number(db?.maxResponse); if (Number.isFinite(v) && v > 0 && v < 1e6) respMemo = { at: Date.now(), v }; }).catch(() => {}); } return respMemo.v; };
+  const respNow = () => { if (Date.now() - respMemo.at >= 60e3) { respMemo = { ...respMemo, at: Date.now() }; Promise.resolve(api.getDatabase?.(["maxResponse"])).then((db) => { const v = Number(db?.maxResponse); if (Number.isFinite(v) && v > 64 && v < 1e6) respMemo = { at: Date.now(), v }; }).catch(() => {}); } return respMemo.v; };
   const lastReqAt = new Map(), EARLY_CUT_MS = 7 * 60e3;   // 12-15 채팅별 마지막 본 요청 시각(메모리에만) — 오래 쉰 턴에 미리 자르기   // 주입기마다(채팅별) 잘라 둔 경계·리스가 정한 한도·줄거리
   // 12-10 경계는 지난 턴에 따라 정해져서(새로 계산하면 다른 자리) 새로고침·앱 재시작(포켓리스 백그라운드) 뒤 처음부터 다시 재면 경계가 옮겨져
   // 그 턴 캐시가 통째로 깨졌다 → 채팅별 경계를 저장해 둔다(최근 30개 채팅). 줄거리 블록도 같이: 새로 만들면 그사이 바뀐 장면 요약(고치기·정리)이 들어가
@@ -609,12 +624,12 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   let heldLoad = null, heldTimer = null;
   const loadHeld = () => heldLoad ??= (async () => { try { const raw = await api.pluginStorage?.getItem?.(HELD_KEY), v = typeof raw === "string" ? JSON.parse(raw) : raw;
     for (const [k, e] of Object.entries(v?.chats ?? {})) { if (!heldUntil.has(k) && Number.isInteger(e?.u) && e.u >= -1) heldUntil.set(k, e.u); if (!storyMemo.has(k) && typeof e?.s === "string" && e.u === heldUntil.get(k)) storyMemo.set(k, { until: e.u, text: e.s });
-      if (!learnedLim.has(k) && Number.isFinite(e?.l) && e.l >= LEARN_MIN) learnedLim.set(k, Math.floor(e.l)); }   // 2.5.0 배운 한도도(앱을 다시 켤 때마다 리스가 또 먼저 잘라 캐시가 깨졌다)
+      if (!learnedLim.has(k) && Number.isFinite(e?.l) && e.l >= LEARN_MIN) { learnedLim.set(k, Math.floor(e.l)); if (Number.isFinite(e.p)) slideProof.set(k, e.p); } }   // 2.5.0 배운 한도도(앱을 다시 켤 때마다 리스가 또 먼저 잘라 캐시가 깨졌다)
     cap30(learnedLim);
     cap30(heldUntil); } catch { /* 처음 */ } })();
   const saveHeld = () => { clearTimeout(heldTimer); heldTimer = setTimeout(() => { try { const chats = {}; let room = STORY_SAVE_MAX; const withStory = new Set(); for (const [k, u] of [...heldUntil].reverse()) { const st = storyMemo.get(k); if (st && st.until === u && st.text.length <= room) { room -= st.text.length; withStory.add(k); } }   // 최근 채팅부터 줄거리도(글자 수 한도 안에서)
-    for (const [k, u] of heldUntil) chats[k] = { u, ...(withStory.has(k) ? { s: storyMemo.get(k).text } : {}), ...(learnedLim.has(k) ? { l: learnedLim.get(k) } : {}) };
-    for (const [k, l] of learnedLim) if (!chats[k]) chats[k] = { u: -1, l };   // 2.5.0 리스가 자르던 채팅의 배운 한도(경계가 아직 없어도)   // 저장 순서 = 오래된 것부터(읽을 때 30개를 넘으면 오래된 것부터 버림)
+    for (const [k, u] of heldUntil) chats[k] = { u, ...(withStory.has(k) ? { s: storyMemo.get(k).text } : {}), ...(learnedLim.has(k) ? { l: learnedLim.get(k), ...(slideProof.has(k) ? { p: slideProof.get(k) } : {}) } : {}) };
+    for (const [k, l] of learnedLim) if (!chats[k]) chats[k] = { u: -1, l, ...(slideProof.has(k) ? { p: slideProof.get(k) } : {}) };   // 2.5.0 리스가 자르던 채팅의 배운 한도(경계가 아직 없어도)   // 저장 순서 = 오래된 것부터(읽을 때 30개를 넘으면 오래된 것부터 버림)
     Promise.resolve(api.pluginStorage?.setItem?.(HELD_KEY, JSON.stringify({ v: 1, chats }))).catch((e) => log("자른 경계 저장 실패", e?.message ?? e)); } catch (e) { log("자른 경계 저장 실패", e?.message ?? e); } }, 600); };
   async function storyFor(cur, key, until, inj) {
     if (inj.trimStory === false || !(until >= 0)) return "";

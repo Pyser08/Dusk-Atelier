@@ -12,8 +12,8 @@ export var CHROME_CSS = `
 .rb-win .rb-brand b{font-size:14px;font-weight:600}
 .rb-win .rb-head .rb-icon-btn{width:34px;height:34px;border-radius:9px;color:var(--rb-sub)}
 .rb-win .rb-head .rb-btn{height:32px;padding:0 12px;border-radius:9px;font-size:13px;font-weight:500;gap:6px}
-.rb-win .rb-head .rb-btn:not(.primary){background:transparent;border:1px solid var(--rb-line2);color:var(--rb-sub);box-shadow:none}
-@media (hover:hover){.rb-win .rb-head .rb-btn:not(.primary):hover{background:var(--rb-hover);color:var(--rb-text)}}
+.rb-win .rb-head .rb-btn:not(.primary,.soft){background:transparent;border:1px solid var(--rb-line2);color:var(--rb-sub);box-shadow:none}
+@media (hover:hover){.rb-win .rb-head .rb-btn:not(.primary,.soft):hover{background:var(--rb-hover);color:var(--rb-text)}}
 .rb-win .rb-head .rb-btn.primary{background:var(--rb-acc-a);color:var(--rb-on-acc);border:0;box-shadow:none}
 
 /* 왼쪽 사이드바 */

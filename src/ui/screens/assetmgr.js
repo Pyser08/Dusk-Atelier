@@ -2,6 +2,7 @@ import { isImageExt, mimeOf } from '../assets.js';
 import { childFolders, createFolder, deleteFolder, folderPath, foldersOf, inFolder, isEmpty, leaf, renameFolder, renameMapping, setAssetFolder } from '../../data/assetfolders.js';
 import { canEncode, convertImage, formatOf, imageSize, readMetadata, stripMetadata } from '../../engine/image.js';
 import { createStore } from '../../engine/store.js';
+import { openOnce } from '../../engine/editguard.js';
 import { safeFileName } from '../../engine/export.js';
 import { createZip } from '../../engine/zipwrite.js';
 import { copyText, download, fmtBytes, h, pickFiles, replace } from '../dom.js';
@@ -148,7 +149,8 @@ function outfitGroups(parsed) {
   if (base.items.length) subs.unshift(base);
   return subs;
 }
-export async function openAssets(ctx, id) {
+export function openAssets(ctx, id) { return openOnce(`assets:module:${id}`, undefined, () => openAssetsNow(ctx, id)); }   // 신고 #323-7
+async function openAssetsNow(ctx, id) {
   const data = await ctx.svc.load({ fresh: true });
   const entry2 = data.entries.find((e) => e.module.id === id);
   if (!entry2) {
@@ -1057,7 +1059,8 @@ export async function openAssetsCore(ctx, src) {
   panel.tabIndex = -1;
   paint();
   panel.focus();
-  return { panel, close, get assets() {
+  const front = () => { let later = false; for (let n = panel.nextElementSibling; n; n = n.nextElementSibling) if (n.classList?.contains("rb-full")) later = true; if (later) panel.parentNode.appendChild(panel); panel.focus(); };   // 이미 열린 창을 다시 부르면 맨 앞으로
+  return { panel, close, front, get assets() {
     return assets;
   }, get folders() {
     return fd;

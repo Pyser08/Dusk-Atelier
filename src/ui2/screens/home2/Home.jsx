@@ -150,7 +150,7 @@ export function Home({ ctx, act }) {
           {!act.getMemory && d && (d.status.kind === "on" || d.status.kind === "prep") ? <Button variant="primary" size="sm" id="rb-home-chat" onClick={() => ctx.close()}>채팅하러 가기</Button> : null}
           {!act.getMemory && allOn !== null && allOn !== undefined ? (
             <div className="flex flex-col items-end gap-1 max-sm:w-full max-sm:items-start">
-              <label className="flex items-center gap-2 text-sm">모든 채팅<Switch checked={allOn} aria-label="장기 기억 (모든 채팅)"
+              <label className="flex items-center gap-2 text-sm">모든 채팅에서<Switch checked={allOn} aria-label="장기 기억 (모든 채팅)"
                 onCheckedChange={async (v) => { setAllOn(v); const ok = await act.setAll(d.s, v); if (!ok) setAllOn(!v); load(); }} /></label>
               {!allOn || ctx.prefs?.advanced ? <small className="max-w-72 text-xs text-faint sm:text-right">{allOn ? act.hint.on : act.hint.off}</small> : null}
             </div>
@@ -170,7 +170,7 @@ export function Home({ ctx, act }) {
           { id: "rb-home-import", icon: <Upload />, title: "가져오기", desc: "봇·모듈·파일 가져오기", onClick: () => ctx.legacy.open() },
           { id: "rb-home-memory", icon: <Brain />, title: "기억", desc: "장기 기억·기억 카드·코코아", onClick: () => act.openSection("memory") },
           ...(act.manageLive ? [{ id: "rb-home-manage", icon: <Layers />, title: "관리", desc: "캐릭터·모듈·플러그인", onClick: () => act.openSection("manage") }] : []),
-          { id: "rb-home-work", icon: <Wrench />, title: "작업실", desc: "프로바이더·AI 봇 제작·도구", onClick: () => act.openSection("work") },
+          { id: "rb-home-work", icon: <Wrench />, title: "작업실", desc: "AI로 만들기·꾸미기·도구", onClick: () => act.openSection("work") },
           { id: "rb-home-bug", icon: <Bug />, title: "버그 신고 · 기능 건의", desc: "문제나 바라는 기능을 바로 알려 주세요 · 보낼 내용은 먼저 보여 드려요", onClick: () => act.bug() },
         ]} /> },
         ...(d?.nums ? [{ id: "nums", name: "이 채팅 숫자", node: !(d.nums.n1 || d.nums.n2 || d.nums.n3 || d.nums.n4) ? <FirstSteps get={!!act.getMemory} /> : (

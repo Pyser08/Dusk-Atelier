@@ -48,9 +48,13 @@ import { loadFairOn, loadDiceOn } from "./fairplay.js";
 import { hintsForPrompt } from "../engine/memoryinner.js";
 import { needsDigest, digestTargets, digestMessages, applyDigest } from "../engine/memorydigest.js";
 import { loadLiveUserNames } from "./liveusernames.js";
+import { personaInfo } from "./profileseed.js";
+import { modulesOf } from "./castlore.js";
+import { setupFor } from "../engine/knownsetup.js";
 import { withoutPast } from "../engine/pastpersona.js";
 import { memoryState, potState } from "../engine/memoryswitch.js";
 import { chatKeyOf, legacyChatKeyOf, SCOPE_FIELD } from "../engine/chatkey.js";
+import { readCharNow } from "./apiread.js";
 import { ChatScopeManager } from "../engine/pot/chat-scope.js";
 
 const MAX_FAILS = 5;
@@ -111,11 +115,12 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     chat[SCOPE_FIELD] = r.candidateChatKey;
   }
 
+  const stoppedH = new Set();   // 사용자가 중지한 응답(이 실행 동안)
   const LONG_MAX = 36000;
   // 분석 대상 한 묶음의 공통 자료(채팅·앵커·설정). 모델 호출 없음.
   // shared: 일괄 분석이 한 번만 읽어 둔 {character, chat}. 묶음마다 캐릭터·채팅을 통째로 다시 복사하면 큰 봇에서 메모리가 폭증한다(아이폰 OOM).
   async function gather(charIndex, chatIndex, group, shared = null) {
-    const character = shared?.character ?? await api.getCharacterFromIndex(charIndex), chat = shared?.chat ?? await api.getChatFromIndex(charIndex, chatIndex);
+    const character = shared?.character ?? await readCharNow(api, charIndex), chat = shared?.chat ?? await api.getChatFromIndex(charIndex, chatIndex);
     if (!character || !chat) throw new Error("캐릭터 또는 채팅을 찾지 못했어요.");
     await splitCopy(character, chat, charIndex, chatIndex);
     const chaId = String(character.chaId ?? charIndex), chatId = chatKeyOf(chat, chatIndex);
@@ -132,6 +137,14 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     const h = messageIdentity(m), anchor = { at: last, mid: messageIdOf(m), h, c: contentHash(m) };
     const idx = await store.getIndex(), bot = idx.bots[chaId] ?? { on: true, ignore: [] };
     return { character, chat, chaId, chatId, messages, last, text, h, anchor, idx, bot, rx, group };
+  }
+  // 12-23 이야기 시작 전 설정(첫 인사·봇 설명·페르소나·로어북의 관계 줄): 이 채팅에 아직 안 알려 준 것만. 봇은 이미 읽은 것(g)을 쓰고 새로 읽지 않는다
+  async function setupOf(g, existing) {
+    try {
+      const [persona, mods] = await Promise.all([personaInfo(api, g.chat).then((p) => p?.desc ?? "", () => ""), modulesOf(api, g.character, g.chat)]);
+      const entries = [...(g.character.globalLore ?? []), ...(g.chat?.localLore ?? []), ...mods.flatMap((m) => m?.lorebook ?? [])];
+      return setupFor({ ch: g.character, chat: g.chat, persona, entries, text: g.text, had: existing?.setup ?? null });
+    } catch (e) { log("시작 설정 읽기 건너뜀", e?.message ?? e); return null; }
   }
   // 자동 기록 조건. 문자열이면 기록하지 않는 이유, null이면 기록 대상.
   function gate(g, manual) {
@@ -161,13 +174,21 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
       previousScene: existing ? (({ sum, facts, when: when0, nowWhen } = {}, when = nowWhen || when0) => sum ? { sum, facts, ...(when ? { when } : {}) } : null)([...(existing.scenes ?? [])].reverse().find((s) => !s.orphan)) : null, openItems: existing ? openForPrompt(existing, 24, { text: g.text, turn: g.last }) : [], emoState: existing ? emoForPrompt(existing, 6, coolOf(g)) : [], lovers: existing ? loverPairs(existing).map((p) => `${p.a} & ${p.b}`) : [], talkState: existing ? talkForPrompt(existing, null) : [], rifts: existing ? riftsForPrompt(existing) : [], beliefsOn: g.idx.settings?.inject?.beliefs === true, beliefs: existing && g.idx.settings?.inject?.beliefs === true ? beliefsForPrompt(existing) : [], selfHint: existing ? hintsForPrompt(existing) : [], recent, newest: { index: g.last, text: g.text, ais: g.group.filter((i) => !isUserMessage(g.messages[i])).length }, storyDate: storyDateOf(g.text, existing) };
   }
   // 리수폿 Writer 호출에 같이 실을 때 쓰는 준비물. 기록 대상이 아니면 null.
-  async function prepareLatest(charIndex, chatIndex) {
-    const i = await targetIndex(charIndex, chatIndex, confirmOf(await store.getIndex())); if (i < 0) return null;
+  // rp(2.5.7): 지금 기록 중인 응답 글. 밀린 응답을 다시 기록할 때 그 결과가 가장 최근 응답의 기억으로 들어가지 않게, 글이 같은 응답을 찾아 그 자리로 준비한다
+  async function prepareLatest(charIndex, chatIndex, rp = "") {
+    let i = await targetIndex(charIndex, chatIndex, confirmOf(await store.getIndex()));
+    const nz = (t) => String(t ?? "").replace(/\s+/g, ""), want = nz(rp).slice(0, 300);
+    if (want.length >= 20) {
+      const ms = (await api.getChatFromIndex(charIndex, chatIndex))?.message ?? [];
+      const same = aiIndexes(ms).slice(-12).reverse().find((k) => nz(cleanForMemory(stripProviderTraces(extractMessageText(ms[k])))).startsWith(want));
+      if (same != null) i = same;
+    }
+    if (i < 0) return null;
     const g = await gather(charIndex, chatIndex, [i]);
     if (gate(g, false)) return null;
     const existing = await loadReconciled(store, g.chaId, g.chatId, g.messages);  // 옛 장면·떡밥이 새 요약에 섞이지 않게 먼저 대조
-    if (existing?.cursor?.h === g.h && existing.cursor.at === g.last) return null;
-    return { h: g.h, ignore: [...(g.bot.ignore ?? [])], input: inputOf(g, existing, g.group) };
+    if (existing && doneHashes(existing).has(g.h)) return null;
+    return { h: g.h, ignore: [...(g.bot.ignore ?? [])], input: { ...inputOf(g, existing, g.group), setup: await setupOf(g, existing) } };
   }
 
   // 2.2.4 긴 응답 나눠 읽기: 기록 모델은 새 응답을 6,000자까지만 읽어서 그 뒤 세부가 빠졌다 → 조각마다 따로 읽고 결과를 합친다(조각 수만큼 호출).
@@ -186,23 +207,30 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     const merged = mergeParts(results); if (merged && typeof merged === "object") Object.defineProperty(merged, "parts", { value: results.length, enumerable: false }); return merged;
   }
   // 한 메시지(또는 묶음)를 분석해 반영. group: 같은 입력에 합칠 메시지 인덱스들(마지막이 앵커).
-  async function analyzeAt(charIndex, chatIndex, group, { signal, manual = false, redo = false, shared = null, batch = false, keepAhead = false } = {}) {
+  async function analyzeAt(charIndex, chatIndex, group, { signal, manual = false, combine = false, redo = false, shared = null, batch = false, keepAhead = false } = {}) {
     const g = await gather(charIndex, chatIndex, group, shared);
     group = g.group;   // 앞 사용자 말이 붙었을 수 있다
     const { character, chat, chaId, chatId, messages, last, text, h, anchor, idx, bot } = g;
     const why = gate(g, manual); if (why) return why;
     const existing = await loadReconciled(store, chaId, chatId, messages, shared?.index ?? null);  // 옛 장면·떡밥이 새 요약에 섞이지 않게 먼저 대조(지난 대화 분석은 미리 만든 색인을 쓴다)
-    if (!redo && existing?.cursor?.h === h && existing.cursor.at === last) return "done";   // redo: 사용자가 이미 분석한 응답을 다시 분석하라고 한 경우
+    if (!redo && existing?.cursor?.h === h && existing.cursor.at === last) return "done";
+    if (!redo && !manual && existing && doneHashes(existing).has(h)) return "done";   // 2.5.7 커서가 다른 응답을 가리켜도(놓친 턴을 채운 뒤 등) 끝난 응답은 전송·리롤 때 다시 하지 않는다   // redo: 사용자가 이미 분석한 응답을 다시 분석하라고 한 경우
     const tryKey = chaId + "::" + chatId;
     if (!manual && lastTried.get(tryKey) === h) return "done";
     lastTried.set(tryKey, h);
     const firstTime = !existing && !bot.notified;
     const input = inputOf(g, existing, group);
+    let ready = manual && !combine ? null : link?.take?.(h) ?? null;
+    if (!ready) input.setup = await setupOf(g, existing);
     input.recordKo = recordKoOn(g.idx?.settings);
     input.custom = customWithLang(await customOf(g.chaId, g.chatId), input.recordKo);   // 12-01 기록 언어: 본문이 영어여도 한국어로
     const ais = shared?.ais ?? aiIndexes(messages);
     const ordinalNow = ais.filter((i) => i <= last).length;
-    let result = manual ? null : link?.take?.(h) ?? null;
+    let result = ready;
+    // 2.5.7 분석이 여러 번 돌던 것: 인물 위키 기록이 실패하면 같은 응답을 여기서 처음부터 따로 분석했다(다시 묻기·인물별 호출까지, 호출 한도 밖)
+    //   → 남는 자리가 있을 때 호출 한 번만. 자리가 없거나 한 번에 못 읽을 긴 응답이면 '아직 분석 안 한 응답'으로 남긴다(다음 턴이나 ‘지난 대화 분석’이 채움)
+    const once = !manual && !result && !!link?.settle && potState(idx, chaId, chatId).on;
+    if (once && (splitParts(input?.newest?.text ?? "", Number(input?.partChars ?? 6000)).length > 1 || !auxSlots().take("memory"))) { if (auxSlots().halted?.()) stoppedH.add(h); lastTried.delete(tryKey); return "later"; }
     // 2.0.0: 게이지는 분석과 따로 작은 호출로 묻는다(예전엔 리수폿과 합친 기록에서 게이지를 아예 묻지 않아 갱신이 안 됐다).
     const gx0 = gauge ? gauge.prepare(idx, existing, chaId, ordinalNow) : null;
     const gx = gx0 && (manual || auxSlots().take("gauge")) ? gx0 : null;   // 12-11 보조 호출 3번 안: 자리가 없으면 다음 턴에(주기가 지난 채로 남아 다음 턴에 다시 묻는다)
@@ -215,9 +243,11 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
       return parseGaugeLines(await run(gaugeMessages(gx.input.gauges ?? [], { recent: recentG, newest: text, suggest: !!gx.input.suggestGauge }), { ...(await modelOf(idx.settings)), noUserPrompts: true }, signal));
     })() : null;
     gaugeP?.catch(() => {});   // 분석이 실패해 기다리지 않을 때 처리 안 된 거부로 남지 않게
-    try { if (!result) result = await analyzeLong(async (msgs) => run(msgs, { ...(await modelOf(idx.settings)), noUserPrompts: true }, signal), input, { staged: idx.settings?.staged !== false, format: idx.settings?.format, light: isLightModel(idx.settings), group: batch, onWarn: (name, e) => log(`${name} 세부 분석 실패(개요만 기록)`, String(e?.message ?? e).slice(0, 120)) }); }
+    try { if (!result) result = await analyzeLong(async (msgs) => run(msgs, { ...(await modelOf(idx.settings)), noUserPrompts: true }, signal), input, { staged: idx.settings?.staged !== false, format: idx.settings?.format, light: isLightModel(idx.settings), group: batch, once, onWarn: (name, e) => log(`${name} 세부 분석 실패(개요만 기록)`, String(e?.message ?? e).slice(0, 120)) }); }
     catch (e) {
-      if (isStopError(e) || signal?.aborted) { lastTried.delete(tryKey); throw e; }   // 2.2.11 생성 중지는 실패로 세지 않는다
+      if (isStopError(e) || signal?.aborted) { if (manual) lastTried.delete(tryKey); else { stoppedH.add(h); if (stoppedH.size > 200) stoppedH.delete(stoppedH.values().next().value); } throw e; }   // 2.5.7 저절로 하던 기록을 중지했으면 리롤·다음 전송 때 다시 시작하지 않는다
+        // 2.2.11 생성 중지는 실패로 세지 않는다
+      if (once) { lastTried.delete(tryKey); log("기록이 실패한 응답을 한 번 더 읽었지만 못 읽었어요(다음에 다시)", String(e?.message ?? e).slice(0, 160)); return "later"; }   // 2.5.7 실패는 위키 기록 쪽에서 이미 세고 알렸다
       const fails = await bump(chaId, (b) => ++b.fails);
       await status({ lastError: String(e?.message ?? e).slice(0, 300) });
       logFailure({ area: "장기 기억 기록", title: `‘${character.name}’ 응답 기록 실패`, error: e, fallback: fails >= MAX_FAILS ? "이 봇의 자동 기록을 멈췄어요" : "다음 응답 때 다시 기록해요",
@@ -230,6 +260,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
       try { const got = await gaugeP; if (got) result = { ...result, ...got }; }
       catch (e) { if (isStopError(e) || signal?.aborted) throw e; log("게이지 호출 실패(다음 주기에 다시)", String(e?.message ?? e).slice(0, 120)); }
     }
+    if (result && input.setup && !result.setup) result = { ...result, setup: { g: input.setup.g, sent: input.setup.sent } };
     const names = nameOf(character, chat, chatIndex);
     const uNames = await userNames();
     const gaugeMult = await readGauge(api);   // 2.2.6 게이지 배수(오를 때·내릴 때)
@@ -316,10 +347,11 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
   async function fillGaps(ci, ti, i) {
     const chat = await api.getChatFromIndex(ci, ti), messages = chat?.message ?? []; if (!messages.length) return;
     const ais = aiIndexes(messages).filter((k) => k < i).slice(-GAP_LOOK); if (!ais.length) return;
-    const folder = await (store.peekFolder ?? store.getFolder)(String((await api.getCharacterFromIndex(ci))?.chaId ?? ci), chatKeyOf(chat, ti)).catch(() => null);   // 12-21 가볍게: planBackfill이 따로 복사하므로 읽기 전용으로
+    const folder = await (store.peekFolder ?? store.getFolder)(String((await readCharNow(api, ci))?.chaId ?? ci), chatKeyOf(chat, ti)).catch(() => null);   // 12-21 가볍게: planBackfill이 따로 복사하므로 읽기 전용으로
     if (!folder) return;
-    const todo = planBackfill(messages, { from: ais[0], to: i - 1, size: 1 }, folder).groups.flat().slice(-GAP_MAX);
-    for (const k of todo) { const r = await aiTask("장기기억 자동 기록(놓친 턴)", () => analyzeAt(ci, ti, [k])); log(`놓친 턴 기록: ${k}번 → ${typeof r === "string" ? r : "ok"}`); if (typeof r === "string") break; }
+    { const done = doneHashes(folder); if (ais.every((k) => done.has(messageIdentity(messages[k])))) return; }   // 신고 #323-13: 놓친 턴이 없으면(대부분) 폴더를 통째로 복사하지 않는다
+    const todo = planBackfill(messages, { from: ais[0], to: i - 1, size: 1 }, folder).groups.flat().filter((k) => !stoppedH.has(messageIdentity(messages[k]))).slice(-GAP_MAX);
+    for (const k of todo) { const r = await aiTask("장기기억 자동 기록(놓친 턴)", () => analyzeAt(ci, ti, [k], { keepAhead: true })); log(`놓친 턴 기록: ${k}번 → ${typeof r === "string" ? r : "ok"}`); if (typeof r === "string") break; }
   }
   // kind: "output"(응답 직후 훅) | "confirm"(다음 입력을 보낼 때). 설정한 자동 기록 시점과 맞는 쪽만 일정을 잡는다.
   let lastKind = "output";
@@ -410,7 +442,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
   }
   async function backfillRun(charIndex, chatIndex, range, { signal, onProgress, redo = false, control = null } = {}) {
     // 캐릭터·채팅·폴더는 처음에 한 번만 읽는다(묶음마다 읽으면 수백 번 통째 복사 → 모바일 메모리 부족).
-    const chat = await api.getChatFromIndex(charIndex, chatIndex), character = await api.getCharacterFromIndex(charIndex);
+    const chat = await api.getChatFromIndex(charIndex, chatIndex), character = await readCharNow(api, charIndex);   // 이어지는 분석 내내 붙잡으므로 다른 채팅의 글은 뺀 사본(#320-19)
     const folder = await store.getFolder(String(character.chaId), chatKeyOf(chat, chatIndex));
     const s0 = (await store.getIndex()).settings ?? {};
     const { groups } = planBackfill(chat.message ?? [], { ...range, all: redo, size: s0.backfillBatch }, folder);
@@ -495,6 +527,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     let potOk = typeof link?.backfillPot === "function";
     if (potOk && typeof link.backfillPotReady === "function") { try { potOk = await link.backfillPotReady(shared.character) !== false; } catch { potOk = false; } }
     return {
+      potOn: potOk,
       pot: (i) => { if (!potOk) return; try { link.backfillPot(charIndex, chatIndex, i, shared); } catch (e) { log("리수폿 함께 기록 실패", e?.message ?? e); } },
       async finish({ signal } = {}) {
         if (potOk && typeof link.backfillPotWait === "function") { try { await link.backfillPotWait(charIndex, chatIndex, signal); } catch (e) { log("리수폿 기록 대기 실패", e?.message ?? e); } }
@@ -503,6 +536,9 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     };
   }
 
-  return { start, onOutput, confirmNext, tick, analyzeAt, prepareLatest, analyzeLatest: async (ci, ti) => { const i = await latestAiIndex(ci, ti); if (i < 0) throw new Error("분석할 AI 응답이 없어요."); return analyzeAt(ci, ti, [i], { manual: true }); },
+  return { start, onOutput, confirmNext, tick, analyzeAt, prepareLatest, analyzeLatest: async (ci, ti) => { const i = await latestAiIndex(ci, ti); if (i < 0) throw new Error("분석할 AI 응답이 없어요.");
+    // 2.5.7 인물 위키도 이때 같이 기록한다(예전엔 기억만 해서, 다음 말을 보내면 같은 응답을 또 분석했다). 위키 기록 결과를 기억이 그대로 써서 호출은 1번
+    let pot = false; try { const x = await backfillExtras(ci, ti, { chat: await api.getChatFromIndex(ci, ti), character: await api.getCharacterFromIndex(ci) }, 1); if (x?.potOn) { x.pot(i); pot = true; await link.backfillPotWait?.(ci, ti); } } catch (e) { log("마지막 응답 위키 기록 실패", e?.message ?? e); }
+    return analyzeAt(ci, ti, [i], { manual: true, combine: pot }); },
     planBackfill, backfill, resumeServer, digestIfNeeded, session: () => ({ ...session }), isStarted: () => started, stop: () => clearTimeout(timer) };
 }

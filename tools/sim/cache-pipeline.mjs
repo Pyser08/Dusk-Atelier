@@ -8,6 +8,9 @@ import { insertTime } from "../../src/engine/storytime.js";
 import { insertOutLen } from "../../src/engine/outlen.js";
 import { headKey } from "../../src/engine/volatile.js";
 
+// 12-23 실제 본문 모양: 맨 앞 system은 systemInstruction, 나머지 system은 user. hoist면 중간 system도 모두 systemInstruction으로(허브 #3543)
+export const geminiBodyOf = (list, hoist = false) => { const n = list.findIndex((m) => m?.role !== "system"), lead = n < 0 ? list : list.slice(0, n), rest = n < 0 ? [] : list.slice(n), P = (m) => (Array.isArray(m.content) ? m.content : [{ text: m.content }]);
+  const sys = hoist ? list.filter((m) => m.role === "system") : lead; return JSON.stringify({ ...(sys.length ? { systemInstruction: { parts: sys.flatMap(P) } } : {}), contents: rest.filter((m) => !hoist || m.role !== "system").map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: P(m) })), generationConfig: {} }); };
 // Gemini 본문으로 바꿀 때 마지막 칸 역할: 맨 앞 system은 systemInstruction, 나머지 system은 user(리스·컵케이크), hoist면 system 전부 빠짐. 빈 글은 건너뜀
 export const endsModel = (list, hoist = false) => { let lead = true; const rs = [];
   for (const m of list) { if (m?.role === "system" && (lead || hoist)) continue; lead = false; const t = typeof m?.content === "string" ? m.content.trim() : Array.isArray(m?.content) ? "x" : ""; if (!t && !m?.multimodals?.length) continue; rs.push(m.role === "assistant" || m.role === "model" ? "model" : "user"); }
@@ -17,7 +20,8 @@ const long = (i, n = 40) => Array.from({ length: n }, (_, k) => `그녀는 ${i}�
 const modProf = (k) => `### Profile: 모듈 인물 ${k}\n` + Array.from({ length: 120 }, (_, i) => `- 모듈 인물 ${k}의 성격과 무공 설명 줄 ${i}번입니다`).join("\n");   // 12-12 #167: 큰 모듈 로어
 export async function run(sc) {
   const kv = new Map(), logs = []; let now = 1.8e12; const realNow = Date.now; Date.now = () => now;
-  const chats = [{ id: "t", message: [] }, { id: "t2", message: [] }]; let cur = 0, chat = chats[0]; const char = { chaId: "c", name: "봇", globalLore: [] };
+  const chats = [{ id: "t", message: [] }, { id: "t2", message: [] }]; let cur = 0, chat = chats[0]; for (let k = 0; k < (sc.old ?? 0); k++) chat.message.push({ role: "user", data: `옛말 ${k}: 번호 ${k}`, chatId: "ou" + k }, { role: "char", data: `옛 응답 ${k}: ${long(1000 + k)}`, chatId: "oa" + k });
+  let sentX = null; const char = { chaId: "c", name: "봇", globalLore: [] };
   const mkApi = () => { const api = { getDatabase: async () => ({ username: "유리아", personas: [{ name: "유리아" }], plugins: [], ...(sc.modLore ? { enabledModules: sc.modLore === "off" ? [] : ["m1"], modules: [{ id: "m1", lorebook: [0, 1, 2].map((k) => ({ key: "인물" + k, content: `{{#if {{? {{getglobalvar::toggle_x}}=1}}}}\n${modProf(k)}\n{{/if}}` })) }] } : {}) }), requestPluginPermission: async () => true, getFetchLogs: async () => logs.slice(),
     pluginStorage: { getItem: async (k) => kv.get(k) ?? null, setItem: async (k, v) => { kv.set(k, v); }, removeItem: async (k) => { kv.delete(k); } },
     getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => cur, getCharacterFromIndex: async () => char, getChatFromIndex: async (ci, ti) => chats[ti] ?? chat,
@@ -25,7 +29,7 @@ export async function run(sc) {
   if (sc.seedVolPreset) kv.set("dusk-cache-volatile", JSON.stringify({ c: [headKey("PRESET 시스템 프롬프트 " + "규칙 ".repeat(400))] }));
   let hang = false; const slow = sc.slow ? { composeWait: 40, storyNow: () => (hang ? new Promise(() => {}) : null) } : {};   // 12-13 ev.slow: 그 턴은 기억 블록 만들기가 시간 초과
   let api = mkApi(), store = createMemoryStore(api), inj = createMemoryInjector(api, { store, ...slow }); await inj.start(); inj.setFinal(true); if (sc.fitOff) inj.gemTail.setFit(false);
-  const stuck = []; inj.gemTail.setOnSent((x) => { if (x.append?.postStuck) stuck.push(x.n); if (x.append) stuck.offWhy = !x.append.on && x.append.why ? x.append.why : undefined; });
+  const stuck = []; inj.gemTail.setOnSent((x) => { sentX = x; if (x.append?.postStuck) stuck.push(x.n); if (x.append) stuck.offWhy = !x.append.on && x.append.why ? x.append.why : undefined; });
   await store.updateIndex((i) => { Object.assign(i.settings.inject, { trimOld: !sc.trimOff, trimLimit: sc.limit ?? 120000, geminiPdf: !!sc.pdf, appendCache: sc.append !== false, liftPost: sc.liftPost === true || (process.env.LP === "1" && sc.liftPost !== false), ...(process.env.AF === "1" || sc.autoFit ? { autoFit: true } : {}), fixedFront: sc.fixedFront !== false, ...(sc.inject ?? {}), ...(sc.injPos ? { position: sc.injPos } : {}) }); });
   const view = (list) => { const L = list.map((m) => `${m.role}:${typeof m.content === "string" ? m.content : JSON.stringify(m.content)}`); if (!sc.hoist) return L.join("\n§\n"); return "SYS:" + list.filter((m) => m.role === "system").map((m) => m.content).join("\n") + "\n§\n" + L.filter((x) => !x.startsWith("system:")).join("\n§\n"); };
   const prevs = [null, null], prevPcts = [null, null]; let prev = null, prevPct = null; const rows = [];
@@ -50,7 +54,7 @@ export async function run(sc) {
     if (!ev.regen && !ev.cont) chat.message.push({ role: "user", data: userText, chatId: "u" + turn });
     // 기록이 따라잡음(정리 위치): 직전 응답까지
     await store.updateFolder("c", chat.id, (f) => { f.cursor = { at: Math.max(-1, chat.message.length - 2 - (sc.lag ?? 0)) };
-      f.people ??= {}; f.people["미나"] = { name: "미나", ctx: "always", records: Array.from({ length: sc.churn ? 40 : Math.min(turn, 12) }, (_, k) => ({ id: "r" + k, at: k * 2, kind: "A", text: `미나 기록 ${k} ${ev.memChange && k === 0 ? "고침" : ""}${sc.churn ? ` 상태 ${sc.heavy ? turn : 0}-${k} ` + "세부 ".repeat(30) : ""}`, imp: 3 })) };
+      f.people ??= {}; f.people["미나"] = { name: "미나", ctx: "always", records: Array.from({ length: sc.churn ? 40 : Math.min(turn, 12) }, (_, k) => ({ id: "r" + k, at: k * 2, kind: "A", text: `미나 기록 ${k} ${sc.memBig ? `턴 ${turn} ` + "실제 크기의 기억 글 ".repeat(sc.memBig) : ""}${ev.memChange && k === 0 ? "고침" : ""}${sc.churn ? ` 상태 ${sc.heavy ? turn : 0}-${k} ` + "세부 ".repeat(30) : ""}`, imp: 3 })) };
       f.scenes = Array.from({ length: Math.floor(chat.message.length / 4) }, (_, k) => ({ id: "s" + k, at: k * 4 + 3, sum: `장면 ${k} 요약${ev.sceneEdit && k === 0 ? " 고침" : ""}`, facts: [], who: ["미나"] })); });
     if (sc.folder) await store.updateFolder("c", chat.id, (f) => sc.folder(f, turn));   // 다른 시뮬이 기억 폴더를 채움(arc-cache.mjs)
     // 리스가 만드는 요청: 프리셋 system + (로어북) + 대화(memo) + 끝 지침
@@ -75,6 +79,9 @@ export async function run(sc) {
     if (sc.wrap) { const cm = msgs.map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: m.data, memo: m.chatId })); const last = cm.pop();
       req.push({ role: "user", content: "<Past conversations>" }, ...cm, { role: "user", content: "</Past conversations>" }, { role: "user", content: "<Current Input>" }, last, { role: "user", content: "</Current Input>" }); } else
     req.push(...msgs.map((m, i) => ({ role: sc.sysChat ? "system" : m.role === "user" ? "user" : "assistant", ...(sc.sysChat ? { content: `${m.role === "user" ? "유리아" : "봇"}: ${m.data}`, memo: m.chatId } : {}), content: sc.sysChat ? `${m.role === "user" ? "유리아" : "봇"}: ${m.data}` : sc.choices && m.role !== "user" ? (i === lastAi ? m.data + "\n<choices>1. 따라간다 2. 거절한다</choices>" : m.data) : m.data, memo: m.chatId })));
+    // 신고 #323-1 리스 '시스템으로 채팅 보내기'(systemizeChat): 마지막 말 빼고(sysAll "last"면 그것까지) system·"user: 글"로 바꾸고 표식을 지운다. name이면 '이름 붙이기' 틀까지
+    if (sc.sysAll) { const lm = msgs.at(-1)?.chatId; req = req.map((m) => (!m.memo || (m.memo === lm && sc.sysAll !== "last") ? m : { role: "system", content: `${m.role}: ${sc.sysAll === "name" ? `<${m.role === "user" ? "유리아" : "봇"}'s Message>\n${m.content}\n</${m.role === "user" ? "유리아" : "봇"}'s Message>` : m.content}` })); }
+    if (sc.sysPart) { const n = req.filter((m) => m.memo).length - sc.sysPart; let k = 0; req = req.map((m) => (!m.memo || k++ >= n ? m : { role: "system", content: `${m.role}: ${m.content}` })); }   // 옛 대화만 system(최근 몇 개는 원래 역할)
     if (sc.depthStatic && !(sc.depthEvery && turn % sc.depthEvery === 0)) { const d = sc.depthStatic; req.splice(Math.max(1, req.length - d), 0, { role: sc.depthRole ?? "system", content: "#Additional Information/Rule for 봇\n" + (sc.depthVar ? `상태 ${turn}: 호감 ${turn * 3} · ` : "") + "고정 규칙 ".repeat(sc.depthSize ?? 150) }); }   // 프리셋 깊이 고정 블록(매 턴 같은 글, 끝에서 d번째)
     if (sc.depthLore && turn % 3 === 0) req.splice(req.length - 3, 0, { role: "system", content: "깊이 로어북 " + "내용 ".repeat(60) });
     if (sc.sys164) { const i = req.findLastIndex((m) => m.role === "user"); const sys = [982, 937, 335, 324, 275, 320, 2587, 557, 531, 345, 526, 115, 16, 117].map((n, k) => ({ role: "system", content: `지침${k} ` + "규".repeat(n) })); req.splice(i, 0, { role: "user", content: "</기록>" }, { role: "user", content: "<설정>" }, ...sys); }   // 12-12 #164: 마지막 대화와 내 말 사이 고정 system 지침 14칸(약 8천 토큰, 크기는 신고 진단 값)
@@ -84,6 +91,7 @@ export async function run(sc) {
     if (sc.bigDepth0) req.push({ role: "user", content: `현재 장면 로어 ${turn} ` + Array.from({ length: 300 }, (_, k) => `항목${k}-${turn}`).join(" ") });
     if (sc.depth0) req.push({ role: "system", content: `깊이0 로어 ${turn % 2 ? "밤" : "낮"} ` + "묘사 ".repeat(80) });
     if (sc.image && turn % 3 === 0) { const u = req.findLastIndex((m) => m.role === "user"); req[u] = { ...req[u], multimodals: [{ type: "image", base64: "data:image/png;base64,AAAA" }] }; }
+    if (sc.merge) req = req.reduce((l, m) => { const p = l.at(-1); if (p?.role === "system" && m.role === "system" && !p.memo && !m.memo) l[l.length - 1] = { ...p, content: p.content + "\n\n" + m.content }; else l.push(m); return l; }, []);   // 리스 pushPrompts: gpt·claude·openrouter·reverse_proxy는 이웃한 system 칸을 합친다
     const hooks = async (req) => {
     // 코어 훅(장기기억보다 먼저): 출력량 · 이야기 시간 · 주사위
     if (sc.prefill) req.push({ role: "assistant", content: "<thinking>" });
@@ -105,10 +113,10 @@ export async function run(sc) {
     // 12-11 배치 검사: 대화 말 순서가 원래와 같고, 원래 글(Dusk가 넣은 글 빼고)이 빠지지 않았는지
     { const memoSeq = (l) => l.filter((m) => typeof m.memo === "string" && m.memo && m.memo !== "dusk-lore").map((m) => m.memo).join(",");
       const keepCut = typeof sc.limit === "number" || sc.riskuCut || sc.risuMaxTok;   // 30% 자르기·리스 자르기는 옛 대화를 뺀다
-      const om = memoSeq(out), rm = memoSeq(req.concat(sc.prefill ? [] : []));
-      if (!sc.pdf) { if (!keepCut && om !== rm) (rows.orderBad ??= []).push(turn); else if (keepCut && !rm.endsWith(om)) (rows.orderBad ??= []).push(turn); }
+      const om = memoSeq(out), rm = sc.sysPart ? memoSeq(msgs.map((m) => ({ memo: m.chatId }))) : memoSeq(req.concat(sc.prefill ? [] : []));   // 일부만 system: 되돌린 뒤엔 채팅 순서와 같아야
+      if (!sc.pdf) { if (!keepCut && om !== rm) (rows.orderBad ??= []).push(turn); else if (keepCut && !rm.endsWith(om) && !sc.sysPart) (rows.orderBad ??= []).push(turn); }
       const all = out.map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content))).join("\n\u0000\n");
-      const lost = req.filter((m) => typeof m.content === "string" && m.content.trim() && !/^\s*(\[Dusk|<!-- RISUPOT_)/.test(m.content) && !(keepCut && typeof m.memo === "string" && m.memo) && m.content.split("\n").map((l) => l.trim()).filter((l) => l.length > 3 && !/^<\/?[^<>]+>$/.test(l)).some((l) => !all.includes(l.slice(0, 120))));
+      const lost = (sc.merge ? req.flatMap((m) => (m.role === "system" && !m.memo && typeof m.content === "string" ? m.content.split(/\n\n(?=(?:user|assistant): )/).map((content) => ({ ...m, content })) : [m])) : req).filter((m) => typeof m.content === "string" && m.content.trim() && !/^\s*(\[Dusk|<!-- RISUPOT_)/.test(m.content) && !(keepCut && ((typeof m.memo === "string" && m.memo) || (sc.sysAll && /^(user|assistant): /.test(m.content)))) && m.content.split("\n").map((l) => (sc.sysPart ? l.trim().replace(/^(user|assistant): /, "") : l.trim())).filter((l) => l.length > 3 && !/^<\/?[^<>]+>$/.test(l)).some((l) => !all.includes(l.slice(0, 120))));
       if (lost.length && !(sc.pdf)) (rows.lost ??= []).push(`${turn}:${lost.map((m) => m.role + ":" + m.content.slice(0, 20).replace(/\n/g, "⏎")).join("/")}`); }
     if (sc.cachePoint) { const want = req.filter((m) => m.cachePoint).map((m) => String(m.content).slice(0, 40)), got = out.filter((m) => m.cachePoint).map((m) => String(m.content).slice(0, 40)); if (JSON.stringify(want) !== JSON.stringify(got)) (rows.cpLost ??= []).push(turn); }
     for (const hz of [false, true]) if (endsModel(out, hz) && !endsModel(raw, hz)) (rows.endModel ??= []).push(`${turn}${hz ? "h" : ""}`);
@@ -117,14 +125,19 @@ export async function run(sc) {
     if (ev.trimLastAi) rows.editLeak = out.filter((m) => typeof m.content === "string" && /^응답 [45]:/.test(m.content)).map((m) => m.content.slice(0, 4) + ":" + /번째 장면에서 5번 고개를/.test(m.content));
     if (process.env.DUMP && String(turn) === process.env.DUMP) console.log('DUMP', turn, out.map((m, i) => i + ' ' + m.role + ' ' + (typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).slice(0, +(process.env.DUMPW ?? 70)).replace(/\n/g, '⏎')).join('\n'));
     if (sc.seedVolPreset) rows.presetFront = [...(rows.presetFront ?? []), out.findIndex((m) => m.role === "system" && String(m.content).startsWith("PRESET")) >= 0 ? 1 : 0];
+    sc.onOut?.(out);
     const v = view(out);
-    { const mdl = (sc.claudeAt && turn >= sc.claudeAt[0] && turn <= sc.claudeAt[1] ? "claude-sonnet-4.5" : sc.oneOff === turn ? sc.model2 : sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview"; if (sc.logModel || !/\[PM\]|pluginmodel|🧁|^custom-/.test(mdl) || process.env.CUSTOMLOGS) logs.unshift({ url: /claude/.test(mdl) ? "https://api.anthropic.com/v1/messages" : `https://generativelanguage.googleapis.com/v1beta/models/${sc.logModel ?? mdl}:streamGenerateContent`, body: JSON.stringify({ contents: out.map((m) => ({ role: m.role, parts: Array.isArray(m.content) ? m.content : [{ text: m.content }] })), generationConfig: {} }), response: '{"usageMetadata":{"promptTokenCount":1000,"cachedContentTokenCount":500}}', status: 200, timestamp: now + 5 }); logs.splice(20); }
+    { const mdl = (sc.claudeAt && turn >= sc.claudeAt[0] && turn <= sc.claudeAt[1] ? "claude-sonnet-4.5" : sc.oneOff === turn ? sc.model2 : sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview"; if (sc.logModel || !/\[PM\]|pluginmodel|🧁|^custom-/.test(mdl) || process.env.CUSTOMLOGS) logs.unshift({ url: /claude/.test(mdl) ? "https://api.anthropic.com/v1/messages" : sc.router ? "https://openrouter.ai/api/v1/chat/completions" : `https://generativelanguage.googleapis.com/v1beta/models/${sc.logModel ?? mdl}:streamGenerateContent`, body: sc.router ? JSON.stringify({ model: `google/${sc.logModel ?? mdl}`, messages: out }) : geminiBodyOf(out, sc.hoist), response: '{"usageMetadata":{"promptTokenCount":1000,"cachedContentTokenCount":500}}', status: 200, timestamp: now + 5 }); logs.splice(20); }
     if (prev) { let k = 0; while (k < prev.length && k < v.length && prev[k] === v[k]) k++; const pct = Math.round(k / prev.length * 100);
       if (process.env.WHERE == turn) console.log('WHERE', turn, pct, '…' + v.slice(Math.max(0, k - 200), k + 200).replace(/\n/g, '⏎') + '…');
       // Gemini 4: 직전 요청 전체가 앞부분이어야(끝 약 2,050토큰만 봐줌) — 넘으면 캐시 0
       const mdlNow = (sc.oneOff === turn - 1 ? sc.model2 : sc.switchAt && turn - 1 >= sc.switchAt ? sc.model2 : sc.model) ?? "";
       const tailTok = estTok(prev.slice(k)), g4miss = (/gemini-4/.test(mdlNow) || sc.g4) && tailTok > 2050 && turn > 2 && !ev.expect;
       const brk = (prevPct != null && pct < prevPct - 12 && !ev.expect) || g4miss; rows.push({ turn, pct, brk, g4miss, tailTok, newTok: estTok(v.slice(k)), hitTok: estTok(v.slice(0, k)), allTok: estTok(v), at: v.slice(Math.max(0, k - 40), k + 60).replace(/\n/g, "⏎") }); prevPct = ev.expect ? null : pct; }
+    // 12-23 서버가 돌려줄 실제 숫자로 답을 적고, 앱처럼 그 턴의 캐시를 읽게 한다(배우는 기능들이 보는 값). srvMiss: n턴마다 서버가 캐시를 못 씀 → 이어짐은 우리 탓이 아니므로 점수(g4miss)엔 넣지 않고 비용에만
+    { const x = rows.at(-1), all = estTok(v), srv = !!(sc.srvMiss && turn % sc.srvMiss === 0), hit = !prev || x?.turn !== turn || x.g4miss || srv ? 0 : x.hitTok; (rows.cost ??= []).push((all - hit) + hit * 0.1); if (x?.turn === turn) x.srv = srv;
+      const l = logs[0]; if (l && l.timestamp === now + 5) l.response = sc.router ? JSON.stringify({ usage: { prompt_tokens: all, completion_tokens: 800, prompt_tokens_details: { cached_tokens: hit } } }) : JSON.stringify({ usageMetadata: { promptTokenCount: all, cachedContentTokenCount: hit, candidatesTokenCount: 800 } });
+      if (sentX && process.env.READ !== "0") { const r = await inj.gemTail.read(sentX.key, sentX.sentAt, sentX.needle ?? "", now + 30e3); if (process.env.RD) console.log("READ", turn, r && [r.input, r.cached, r.own?.rest]); } }
     prev = v;
     const reply = { role: "char", data: `응답 ${turn}: ${long(turn)}${NL}`, chatId: "a" + turn, generationInfo: { ...(sc.mcInfo ? { maxContext: sc.risuMaxTok } : {}), model: (sc.claudeAt && turn >= sc.claudeAt[0] && turn <= sc.claudeAt[1] ? "claude-sonnet-4.5" : sc.oneOff === turn ? sc.model2 : sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview" } };
     if (ev.cont) { const l = chat.message.at(-1); chat.message[chat.message.length - 1] = { ...l, data: l.data + ` 이어서 ${turn}: ` + long(turn, 10) }; }   // 12-10 이어쓰기: 마지막 응답 뒤로 이어 씀
@@ -145,7 +158,26 @@ const HUB = {
   hubWrapShrink4: { model: G4, turns: 12, edit: hubEdit((r, t) => { r.push({ role: "user", content: HUB_WRAP(t % 3 ? 900 : 700) }); }) },
   hubPersona4: { model: G4, turns: 12, edit: hubEdit((r, t) => { r.splice(1, 0, { role: "system", content: `페르소나: ${t >= 7 ? 17 : 24}세 남학생, 상냥하고 내향적. ` + "설명 ".repeat(300) }); }) },
 };
+
+const zEdit = ({ ratio = 0, sum = false, tint = false, depth = 2 }) => (req, t) => { const ai = req.map((m, i) => (m.memo && m.role === "assistant" ? i : -1)).filter((i) => i >= 0), old = new Set(ai.slice(0, Math.max(0, ai.length - depth)));
+  return req.map((m, i) => { if (!m.memo || m.role !== "assistant") return m; const s = m.content;
+    if (sum) return old.has(i) ? { ...m, content: "[지난 장면] " + s.slice(0, Math.floor(s.length * 0.3)) } : m;
+    if (tint) return old.has(i) ? { ...m, content: s.replace(/고개를/g, "머리를") } : m;
+    return old.has(i) ? m : { ...m, content: s + "\n<status>\n" + `체력 ${s.length % 97} 기분 좋음 위치 골목 `.repeat(400).slice(0, Math.floor(s.length * ratio)) + "\n</status>" }; }); };
 export const SCENARIOS = { ...HUB,
+  // 12-23 허브 #460c·#b518·#9d9c: 새 로어북이 계속 켜져 쌓인 글이 한도를 넘을 때마다 통째로 새로 시작(대화 30만 토큰인데 14턴마다). old: 이미 있던 대화 턴, srvMiss: 서버가 n턴마다 캐시를 못 씀
+  ...Object.fromEntries([["S", 6], ["M", 40], ["L", 250]].flatMap(([sz, old]) => [["", 0], ["m10", 10], ["m3", 3]].flatMap(([mn, srvMiss]) => [["", {}], ["off", { inject: { autoFit: false } }]].map(([an, o]) => [`led${sz}${mn}${an}`,
+    { model: "gemini-4-carbon", turns: 60, old, limit: 1e6, srvMiss, ...o, edit: hubEdit((r, t) => { for (let k = t * 2 + 1; k > t * 2 - 5; k--) if (k > 0) r.splice(1, 0, { role: "system", content: `로어북 ${k}번 장소\n` + `장소 ${k}의 자세한 설명 `.repeat(200) }); }) }])))),
+  ...Object.fromEntries([["M", 60], ["L", 250]].flatMap(([sz, old]) => [["", 0], ["m10", 10], ["m3", 3]].flatMap(([mn, srvMiss]) => [["", {}], ["off", { inject: { autoFit: false } }]].map(([an, o]) => [`fat${sz}${mn}${an}`,
+    { model: "gemini-4-carbon", turns: 60, old, limit: 1e6, srvMiss, ...o, edit: hubEdit((r, t) => { for (let k = t * 5 + 1; k > t * 5 - 9; k--) if (k > 0) r.splice(1, 0, { role: "system", content: `로어북 ${k}번 장소\n` + `장소 ${k}의 자세한 설명 `.repeat(200) }); }) }])))),
+  // 12-23 사용자 제보: 프리셋 칸 안의 안 보이는 빈 줄이 턴마다 있다 없다 해서(조건문이 남긴 줄) 바로 뒤 [Dusk Fairness]부터 한 글자 밀려 깨짐. n: 몇 턴에 한 번씩 붙나
+  ...Object.fromEntries([["", 2], ["Rare", 4]].flatMap(([nn, n]) => [["4", "gemini-4-carbon"], ["3", "gemini-3.8-flash"], ["C", "claude-sonnet-4.5"]].flatMap(([mn, model]) => [["", {}], ["off", { inject: { autoFit: false } }]].map(([an, o]) => [`ws${nn}${mn}${an}`,
+    { model, turns: 20, ...o, edit: hubEdit((r, t) => { const i = r.findIndex((m) => m.role === "system"); if (i >= 0) r[i] = { ...r[i], content: r[i].content + (t % n ? "\n" : "\n\n") + "</binder>" }; const k = r.findIndex((m) => m.role !== "system"); r.splice(k < 0 ? r.length : k, 0, { role: "system", content: "[Dusk Fairness]\nResolve events by the logic of the world, not by what favors the user's character." }); }) }])))),
+  // 12-23 허브 #3543·#3619(d147)·#3449(7076): 닫히지 않은 태그로 시작하는 고정 system 칸이 내 말 앞에 있고, 나가는 길에서 system을 모두 앞으로 모음 → 턴마다 +8,164자
+  ...Object.fromEntries([["", {}], ["h", { hoist: true }], ["r", { hoist: true, router: true }]].flatMap(([w, o]) => [
+    [`hzTag4${w}`, { model: "gemini-4-carbon", turns: 14, ...o, edit: hubEdit((r) => { r.splice(r.findLastIndex((m) => m.memo), 0, { role: "system", content: "<MONSTER ECOSYSTEM>\n" + "생물 규칙 ".repeat(1500) }); }) }],
+    [`hzVar4${w}`, { model: "gemini-4-carbon", turns: 14, ...o, edit: hubEdit((r, t) => { r.splice(r.findLastIndex((m) => m.memo), 0, { role: "system", content: "<MONSTER ECOSYSTEM>\n" + "생물 규칙 ".repeat(1500) }); if (t % 5 > 2) r.splice(1, 0, { role: "system", content: "로어북 숲 마을 " + "설명 ".repeat(900) }); }) }],
+    [`hzSys164${w}`, { model: "gemini-4-carbon", turns: 12, sys164: true, ...o }], [`hzSomak${w}`, { model: "gemini-4-hydrogen", turns: 12, somak: { vary: true, date: true, lore: true }, liftPost: true, ...o }], [`hzPost${w}`, { model: "gemini-4-carbon", postCells: 30, turns: 12, postPlain: true, ...o }], [`hzFront${w}`, { model: G4, frontLore: true, ...o }], [`hzBase${w}`, { model: G4, ...o }]])),
   sys164: { model: "gemini-4-carbon", turns: 12, sys164: true }, sys164h: { model: "gemini-4-carbon", turns: 12, sys164: true, hoist: true },
   new164off: { model: "gemini-4-carbon", turns: 14, sys164: true, fixedFront: false, at: { 7: { newChat: true } } }, new164: { model: "gemini-4-carbon", turns: 14, sys164: true, at: { 7: { newChat: true } } }, newSomak: { model: "gemini-4-hydrogen", turns: 14, somak: {}, at: { 7: { newChat: true } } }, newSomakH: { model: "gemini-4-hydrogen", turns: 14, somak: {}, hoist: true, at: { 7: { newChat: true } } }, newPost161: { model: "gemini-4-carbon", postCells: 30, turns: 14, postPlain: true, at: { 7: { newChat: true } } }, newReload: { model: "gemini-4-carbon", turns: 14, sys164: true, at: { 7: { reload: true, newChat: true } } },
   somak162hs: { model: "gemini-4-hydrogen", turns: 12, somak: {}, hoist: true }, somak162hv: { model: "gemini-4-hydrogen", turns: 12, somak: { vary: true }, hoist: true },
@@ -177,6 +209,11 @@ export const SCENARIOS = { ...HUB,
   small40k3: { model: G3, risuMaxTok: 43254, presetRep: 6500, churn: true, turns: 70 },
   // 12-16 응답에 리스 최대 컨텍스트가 적혀 있으면(실제 리스) Dusk가 그에 맞춰 한도를 낮춰, 리스가 먼저 자르지 않게
   small40k4mc: { model: G4, risuMaxTok: 43254, presetRep: 6500, churn: true, turns: 70, mcInfo: true }, small40k3mc: { model: G3, risuMaxTok: 43254, presetRep: 6500, churn: true, turns: 70, mcInfo: true },
+  // 12-23 지난 말이 매 턴 바뀌는 봇: 상태창(전체의 몇 %)을 depth턴 뒤 지움 · 요약으로 바꿈 · 내용이 바뀜 · 한 번만 바뀜
+  ...Object.fromEntries([["Dir", G4], ["Plug", "pluginmodel:::🧁 [그룹] gemini-4-pro"], ["Cop", "copilot:gemini-4-pro"]].flatMap(([w, model]) => [
+    ["strip20", { ratio: 0.25 }], ["strip45", { ratio: 0.8 }], ["strip70", { ratio: 2.3 }], ["sum", { sum: true }], ["tint", { tint: true }]].map(([n, o]) => [`z_${n}${w}`, { model, g4: true, turns: 26, edit: zEdit(o) }]))),
+  winRoomy4: { model: G4, riskuCut: 14, risuMaxTok: 300000, mcInfo: true, turns: 40 }, unk90k: { model: "krypton-2-pro", g4: true, risuMaxTok: 20000, presetRep: 3000, turns: 60, mcInfo: true }, helium90k: { model: "gemini-helium", g4: true, risuMaxTok: 20000, presetRep: 3000, turns: 60, mcInfo: true },
+  greet295: { model: G4, risuMaxTok: 60000, mcInfo: true, turns: 30, edit: (req, t) => { const i = req.findIndex((m) => m.memo); return req.map((m, k) => k === i ? { ...m, content: `오늘의 인사 ${t}번째 ` + "다른 글 ".repeat(20 + t) } : m); } },
   mid90k4mc: { model: G4, risuMaxTok: 20000, presetRep: 3000, turns: 60, mcInfo: true }, mid90k4: { model: G4, risuMaxTok: 20000, presetRep: 3000, turns: 60 },
   post161h: { model: "gemini-4-carbon", postCells: 30, turns: 12, postPlain: true, hoist: true }, post161hOff: { model: "gemini-4-carbon", postCells: 30, turns: 12, postPlain: true, hoist: true, fitOff: true },
   post161hOL: { model: "gemini-4-carbon", postCells: 30, turns: 12, postPlain: true, hoist: true, outlenOn: true },
@@ -241,6 +278,11 @@ export const SCENARIOS = { ...HUB,
   prefill4: { model: G4, prefill: true, postHistory: () => "<Rules>\n" + "출력 규칙 ".repeat(120) + "\n</Rules>" }, prefill3: { model: G3, prefill: true },
   alt4: { model: G4, alt: true, turns: 20 }, alt3cut: { model: G3, alt: true, turns: 40, limit: 8000 },
   retry4: { model: G4, at: { 5: { retryOut: true }, 9: { retryOut: true } } }, retry3: { model: G3, limit: 8000, turns: 20, at: { 15: { retryOut: true } } },
+  sysAll4: { model: G4, sysAll: true, turns: 20 }, sysAll3: { model: G3, sysAll: true, turns: 20 }, sysAllName4: { model: G4, sysAll: "name", turns: 20 }, sysAllLast4: { model: G4, sysAll: "last", turns: 20 }, sysAllPlug4: { model: "pluginmodel:::Yumi Provider Manager:::gemini-4-neon", g4: true, sysAll: true, turns: 20 },
+  sysAllMerge4: { model: G4, sysAll: true, merge: true, turns: 20 }, sysAllMergeName4: { model: G4, sysAll: "name", merge: true, turns: 20 }, sysAllMergeLast4: { model: G4, sysAll: "last", merge: true, turns: 20 }, sysAllMergeGpt: { model: "openai/gpt-5.6", sysAll: true, merge: true, turns: 20 }, sysAllMergeClaude: { model: "claude-sonnet-4.5", sysAll: true, merge: true, turns: 20 }, sysAllMergeDepth4: { model: G4, sysAll: true, merge: true, depthStatic: 4, turns: 20 },
+  sysPart4: { model: G4, sysPart: 4, turns: 20 }, sysPartMerge4: { model: G4, sysPart: 4, merge: true, turns: 20 }, sysPartMerge3: { model: G3, sysPart: 4, merge: true, turns: 20 }, sysAllMergeCut4: { model: G4, sysAll: true, merge: true, turns: 30, limit: 9000 },
+  memBig4: { model: G4, memBig: 60, turns: 20 }, memBigSys4: { model: G4, memBig: 60, sysAll: true, turns: 20 }, memBigMerge4: { model: G4, memBig: 60, sysAll: true, merge: true, turns: 20 }, memBigPart4: { model: G4, memBig: 60, sysPart: 4, merge: true, turns: 20 }, memBig3: { model: G3, memBig: 60, turns: 20 }, memBigClaude: { model: "claude-sonnet-4.5", memBig: 60, sysAll: true, merge: true, turns: 20 },
+  sysAllCut4: { model: G4, sysAll: true, turns: 30, limit: 9000 }, sysAllClaude: { model: "claude-sonnet-4.5", sysAll: true, turns: 20 }, sysAllReload4: { model: G4, sysAll: true, turns: 20, at: { 9: { reload: true } } }, sysAllRegen4: { model: G4, sysAll: true, turns: 20, at: { 8: { regen: true }, 12: { swipe: true } } },
   sysChat3: { model: G3 , sysChat: true }, sysChat4: { model: G4, sysChat: true }, noMemo3: { model: G3, noMemo: true }, noMemo4: { model: G4, noMemo: true },
   wikiGap4: { model: G4, wikiGap: 3 }, wikiGap3h: { model: G3, wikiGap: 3, hoist: true },
   injOff4: { model: G4, at: { 8: { injectOff: true }, 11: { injectOff: false } } },

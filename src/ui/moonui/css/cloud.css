@@ -1,0 +1,108 @@
+
+/* ═══ 구름바다 디자인 ═══ 꾸미기에서 고르면 #app에 cld가 붙는다. 글은 모두 종이(구름) 위 진한 글자. 그림은 cloud.js */
+.cld#app{--fu:1px;--cloud:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='84'%3E%3Crect y='58' width='1200' height='26'/%3E%3Cellipse cx='19' cy='61' rx='36' ry='14'/%3E%3Cellipse cx='1219' cy='61' rx='36' ry='14'/%3E%3Cellipse cx='57' cy='57' rx='31' ry='22'/%3E%3Cellipse cx='94' cy='57' rx='30' ry='22'/%3E%3Cellipse cx='132' cy='61' rx='37' ry='14'/%3E%3Cellipse cx='156' cy='62' rx='48' ry='12'/%3E%3Cellipse cx='206' cy='58' rx='44' ry='19'/%3E%3Cellipse cx='256' cy='56' rx='43' ry='22'/%3E%3Cellipse cx='306' cy='58' rx='41' ry='19'/%3E%3Cellipse cx='355' cy='62' rx='43' ry='12'/%3E%3Cellipse cx='417' cy='58' rx='49' ry='26'/%3E%3Cellipse cx='473' cy='50' rx='51' ry='42'/%3E%3Cellipse cx='530' cy='50' rx='57' ry='42'/%3E%3Cellipse cx='587' cy='58' rx='59' ry='26'/%3E%3Cellipse cx='642' cy='62' rx='43' ry='12'/%3E%3Cellipse cx='689' cy='58' rx='43' ry='20'/%3E%3Cellipse cx='736' cy='56' rx='41' ry='23'/%3E%3Cellipse cx='783' cy='58' rx='41' ry='20'/%3E%3Cellipse cx='830' cy='62' rx='42' ry='12'/%3E%3Cellipse cx='890' cy='58' rx='45' ry='29'/%3E%3Cellipse cx='947' cy='48' rx='51' ry='46'/%3E%3Cellipse cx='1003' cy='48' rx='58' ry='46'/%3E%3Cellipse cx='1060' cy='58' rx='51' ry='29'/%3E%3Cellipse cx='1104' cy='60' rx='34' ry='19'/%3E%3Cellipse cx='1141' cy='53' rx='31' ry='31'/%3E%3Cellipse cx='-23' cy='53' rx='33' ry='31'/%3E%3Cellipse cx='1177' cy='53' rx='33' ry='31'/%3E%3Cellipse cx='13' cy='60' rx='39' ry='19'/%3E%3Cellipse cx='1213' cy='60' rx='39' ry='19'/%3E%3C/svg%3E");--t1:13px;--t2:15px;--t3:17px;--t4:23px;--t5:36px;--top:60px;--r1:calc(14px*var(--rk,1));--r2:calc(20px*var(--rk,1));--r3:calc(26px*var(--rk,1));
+ --night:linear-gradient(180deg,var(--nt0),var(--nt1) 72%,var(--nt2));--nt0:color-mix(in srgb,var(--s1) 62%,#0a0f26);--nt1:color-mix(in srgb,var(--s1) 82%,#101838);--nt2:color-mix(in srgb,var(--s2) 74%,#1c2450);
+ --edge:inset 0 0 0 1px rgba(255,255,255,.08);background:var(--paper);line-height:1.55}
+.cld#app[data-theme=dark]{--nt0:color-mix(in srgb,var(--s1) 80%,#fff 4%);--nt1:var(--s1);--nt2:var(--s2)}
+.cld#app[data-w=l]{--t3:16px;--t5:44px;--top:68px}
+/* 하늘과 풍경 */
+.cld .cel{background:var(--paper);inset:0;height:640px;overflow:hidden}
+.cld :is(.hz,.b0,.b1,.b2){display:none}
+.nsk,.nsun,.nly{display:none}
+.cld .nsk{display:block;inset:0 0 auto;height:600px;transform-origin:50% 0;background:linear-gradient(var(--nd,180deg),var(--s1),var(--s2) 28%,var(--s3) 52%,var(--s4) 72%,var(--s5) 90%)}
+.cld .nsun{display:block;width:0;height:0}.cld .nsun::before{content:"";position:absolute;width:760px;height:260px;margin:-150px 0 0 -380px;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--s5) 95%,#fff),color-mix(in srgb,var(--s5) 40%,transparent) 48%,transparent);opacity:.8}
+.cld .nly{display:block;height:300px}.cld .nly svg{display:block}
+.cld .stars{height:160px;opacity:.8}.cld .grain{display:none}
+.cld .b3{background:radial-gradient(closest-side,rgba(255,246,222,.55) 0,rgba(255,246,222,.3) 40%,rgba(255,246,222,.1) 64%,rgba(255,246,222,0) 100%)}
+.cld .eface{box-shadow:0 0 0 5px rgba(255,255,255,.92),0 10px 26px -8px rgba(20,24,60,.5)}
+/* 머리: 구름이 올라와 종이가 되고, 제목은 그 위에 */
+.cld .scr:not([data-s=rmap]) .hero{height:auto!important;padding:calc(var(--sc) + 4px) var(--pad) 0;color:var(--ink);background:linear-gradient(180deg,transparent calc(var(--sc) - 9px),var(--paper) calc(var(--sc) - 9px))}
+.cld .scr:not([data-s=rmap]) .hero::before{content:"";position:absolute;left:0;right:0;top:calc(var(--sc) - 52px);height:70px;background:var(--paper);-webkit-mask:var(--cloud) var(--cx,-120px) 0/1000px 70px repeat-x;mask:var(--cloud) var(--cx,-120px) 0/1000px 70px repeat-x;pointer-events:none}
+.cld .hero .in{height:auto}
+.cld .scr:not([data-s=rmap]) .hero .txt{max-width:none;gap:2px}
+.cld .hero h1{font-weight:700;letter-spacing:-.03em;line-height:1.2}
+.cld .scr:not([data-s=rmap]) :is(.hero p,.hero small){color:var(--sub);font-size:17px}.cld .scr:not([data-s=rmap]) .hero small{font-size:15px;font-weight:500;min-height:0}
+.cld .scr:not([data-s=rmap]) .hero p .cnt{color:var(--ink);font-weight:700}
+.cld .scr:not([data-s=rmap]) .hero p br{display:none}
+.cld .scr:not([data-s=rmap]) .crumb{color:var(--blue);font-size:15px;font-weight:600;margin:-8px 0 -8px -6px}
+.cld .hero .wbtn{height:52px;border-radius:var(--r1);background:var(--fill);color:var(--onf);box-shadow:none;font-size:17px;letter-spacing:-.015em}.cld .hero .wbtn[disabled]{background:var(--low);color:var(--sub);box-shadow:none}
+.cld #mbtn .wbtn{width:100%}.cld#app[data-w=l] #mbtn .wbtn{width:auto;padding:0 28px}
+.cld .hero .in>.wbtn{bottom:2px!important}
+.cld .sheet{border-radius:0!important;box-shadow:0 500px 0 var(--paper)!important;padding-top:26px;margin-right:0!important}.cld#app[data-w=l] .sheet{padding-top:34px}
+.cld .hero :focus-visible{outline-color:var(--blue)}
+/* 위 막대 */
+.cld .top::before{background:color-mix(in srgb,var(--paper) min(100%,calc(90%*var(--ok,1))),transparent);box-shadow:inset 0 -1px 0 var(--line)}
+.cld :is(.tg,.tb.up){background:color-mix(in srgb,var(--s1) 72%,transparent);box-shadow:none;transition:background .2s,transform .3s var(--pop)}
+.cld .top.solid :is(.tg,.tb.up){background:var(--low)}.cld .top.solid .tb{color:var(--ink)}
+.cld .tb{transition:transform .3s var(--pop),background .15s,color .2s;font-weight:600}
+.cld .ctitle{color:var(--ink);font-weight:700}.cld .top.solid .ctitle{opacity:0;transform:translateY(12px)}.cld.ntt .top.solid .ctitle{opacity:1;transform:none}.cld#app:not(.ntt) .top.solid .logo{opacity:1;transform:none}
+/* PC 왼쪽 메뉴: 밝은 바탕에 진한 글자 */
+.cld#app[data-w=l] .top{z-index:7;left:0}.cld#app[data-w=l] .top::before{left:var(--rail)}
+.cld#app[data-w=l] .logo{color:var(--ink);font-weight:700;font-size:16px}.cld#app[data-w=l] .logo #rail{color:var(--sub)}
+.cld#app[data-w=l] .nav{inset:0 auto 0 0;padding-top:calc(var(--top) + 8px);background:var(--side)}
+.cld#app[data-w=l]:not([data-rail=n]) .nav>button{color:var(--sub);font-size:17px;font-weight:500;height:50px}.cld#app[data-w=l] .nav>button:hover{color:var(--ink)}
+.cld#app[data-w=l]:not([data-rail=n]) .nav>button[aria-current]{color:var(--ink);font-weight:700}
+.cld#app[data-w=l]:not([data-rail=n]) .npill{height:48px;border-radius:var(--r1);background:var(--paper);box-shadow:0 1px 2px rgba(6,9,24,.06),0 8px 20px -12px rgba(6,9,24,.28)}.cld#app[data-theme=dark][data-w=l] .npill{background:var(--low2)}
+.cld#app[data-w=l]:not([data-rail=n]) .nav>[data-go=find]{background:var(--paper);box-shadow:inset 0 0 0 1px var(--line);color:var(--sub);border-radius:var(--r1);height:46px;font-size:16px}.cld#app[data-w=l]:not([data-rail=n]) .nav>[data-go=find]:hover{background:var(--paper);color:var(--ink)}
+.cld#app[data-w=l]:not([data-rail=n]) .nav kbd,.cld#app[data-w=l]:not([data-rail=n]) .st{color:var(--sub)}.cld .st i{background:var(--blue)}
+.cld#app[data-w=l] .kids button{color:var(--sub);font-size:16px;font-weight:500}.cld#app[data-w=l] .kids button:is(:hover,[aria-current]){color:var(--ink)}
+.cld .kids::before{background:var(--low2)}.cld .kdot{background:var(--blue);box-shadow:0 0 0 4px var(--side)}
+.cld#app[data-w=l] .nav .nowp{background:var(--paper);color:var(--ink);border-radius:var(--r2);box-shadow:0 1px 2px rgba(6,9,24,.06),0 10px 24px -14px rgba(6,9,24,.3)}.cld#app[data-theme=dark][data-w=l] .nav .nowp{background:var(--low)}.cld .nt span,.cld .nav .nowp>svg{color:var(--sub)}.cld .nav .nf svg{stroke:var(--low2)}.cld .nf .v{stroke:var(--fill)}
+.cld#app[data-w=l][data-rail=n] .nav>button{color:var(--sub)}.cld#app[data-w=l][data-rail=n] .nav>button[aria-current]{color:var(--ink)}.cld#app[data-w=l][data-rail=n] .nav .nowp{background:none;box-shadow:none}
+.cld .nmoon{box-shadow:0 0 0 1px rgba(110,88,36,.22),0 3px 10px -3px rgba(110,88,36,.5)}
+.cld .edge{color:var(--sub)}
+/* 글과 묶음 */
+.cld .sec{margin-top:44px}.cld .sec:first-child{margin-top:0}.cld .two>.sec{margin-top:0}
+.cld .sh{margin-bottom:10px}.cld .sh h2{font-weight:700;letter-spacing:-.026em}.cld .sh h2 em{font-weight:500}
+.cld .more{font-weight:600}
+.cld :is(.row,.go,.line,.set) b{font-weight:600}
+.cld .sheet :is(ul.rows,.rec,ul.wl,ul.tls,ul.ads,ul.sets:not(.lead):not(.when ul)){background:var(--low);border-radius:var(--r3);padding:6px 18px}.cld#app[data-w=s] .sheet :is(ul.rows,.rec,ul.wl,ul.tls,ul.ads,ul.sets:not(.lead):not(.when ul)){margin-left:-8px;margin-right:-8px;padding:4px 14px}
+.cld :is(.rows>li,.wl>li){background:var(--low)}.cld .sheet :not(.sh)+ul.rows{margin-top:16px}
+.cld :is(.rows>li,.rec li,.sets>li,.wl>li,.tls>li,.ads>li){border-color:color-mix(in srgb,var(--ink) 8%,transparent)!important}
+.cld .rec li:first-child{padding-top:12px}
+.cld .find input{height:54px;border-radius:var(--r2);box-shadow:none;font-size:17px}.cld .find input:placeholder-shown{padding-right:12px;font-size:16px}
+.cld :is(.btn){border-radius:var(--r1);box-shadow:none;font-size:17px}.cld .btn.soft{border-radius:12px;font-size:15px;font-weight:600;box-shadow:inset 0 0 0 1px var(--low2)}
+.cld .said{font-size:25px;font-weight:700;line-height:1.38}.cld .said span{font-size:15px;font-weight:500}.cld#app[data-w=l] .said{font-size:28px}
+.cld .now .btn{height:56px;font-size:18px}
+/* 홈 */
+.cld .cf{height:284px}.cld .cf button{height:232px;width:176px;margin-left:-88px;background:var(--paper);color:var(--ink);border-radius:var(--r3);padding:16px;justify-content:flex-end;box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 9%,transparent),0 18px 30px -20px rgba(6,9,24,.5)}
+.cld .cf button>svg.i{position:absolute;left:14px;top:14px;width:24px;height:24px;color:#fff;stroke-width:1.9;filter:drop-shadow(0 1px 3px rgba(6,9,24,.45))}
+.cld .cf button b{font-size:18px;font-weight:700}.cld .cf button .sub{color:var(--sub);font-size:14px;margin-top:2px}.cld .cf button>span{min-height:66px}.cld .cf button::after{background:var(--paper);opacity:calc(var(--dim,0)*.8)}
+.cld .cf::after{top:246px;background:rgba(6,9,24,.24)}
+.nmw{position:absolute;inset:0 0 auto;height:142px;overflow:hidden;pointer-events:none}.nmw svg{display:block;width:100%;height:100%}
+.cld .grid2 button{border-radius:var(--r2);box-shadow:none}
+.cld .nums{gap:10px}.cld .nums button{border:0;background:var(--low);border-radius:var(--r2);padding:16px 18px;transition:transform .35s var(--pop)}.cld .nums button:active{transform:scale(.96);transition-duration:.06s}.cld .nums b{font-size:34px;font-weight:700;letter-spacing:-.04em}.cld .nums span{font-size:15px;margin-top:6px}
+.cld .rng output b{font-weight:700;font-size:38px}.cld .dl b{font-weight:700}
+/* 작업실 */
+.cld .mk button{border-radius:var(--r3);box-shadow:none;min-height:196px;justify-content:flex-end}.cld .mk button:first-child{background:var(--paper);color:var(--ink);box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 9%,transparent),0 18px 30px -22px rgba(6,9,24,.5)}.cld .mk button:first-child .sub{color:var(--sub)}.cld .mk button:first-child>svg{position:absolute;left:16px;top:16px;color:#fff;filter:drop-shadow(0 1px 3px rgba(6,9,24,.45))}.cld .mk .nmw{height:112px}.cld .mk b{font-size:18px;font-weight:700}
+.cld .pan{border-radius:28px 28px 0 0}.cld .pan h3{font-weight:700;font-size:24px}.cld .pan h4{font-weight:600}
+.cld .pt .ph{border-radius:var(--r2)}
+
+/* 인물·봇 머리의 버튼과 꼬리표 */
+.cld .hbs{position:static;margin-top:16px;flex-wrap:wrap}.cld .gbt{background:var(--low);box-shadow:none;color:var(--ink);font-weight:600;border-radius:var(--r1);padding:0 16px;height:46px}.cld .gbt.ric{padding:0;width:46px}.cld .gbt[aria-pressed=true]{background:color-mix(in srgb,var(--gold) 62%,var(--paper));color:#2a2413}
+.cld .hdt{margin-top:10px}.cld .hdt button{background:var(--low);color:var(--sub);height:32px;border-radius:10px;padding:0 12px;font-weight:500}
+.cld .hbs .sw .trk{background:var(--off)}.cld .hbs .sw .kn::after{background:var(--offk)}.cld .hbs .sw[aria-checked=true] .trk{background:var(--trk);box-shadow:none}
+/* 관계도: 밤하늘 그대로 */
+.cld[data-tab=rmap] .cel{background:var(--nt0);height:auto}.cld[data-tab=rmap] :is(.nly,.nsun){opacity:0}.cld[data-tab=rmap] .nsk{background:linear-gradient(180deg,var(--nt0),var(--nt1) 60%,var(--nt2))}
+.cld .nly,.cld .nsun{transition:opacity .3s}
+.cld .scr[data-s=rmap] .sheet{border-radius:28px 28px 0 0!important}
+
+.cld#app[data-w=l] .cf{-webkit-mask:linear-gradient(90deg,#0000,#000 9%,#000 91%,#0000);mask:linear-gradient(90deg,#0000,#000 9%,#000 91%,#0000)}
+.cld #adsum{letter-spacing:-.04em;white-space:nowrap}
+
+/* 꾸미기에서 고른 것 이어받기: 비치는 바탕, 어두운 사이드바 */
+.cld[data-lk-clear] .scr:not([data-s=rmap]) .hero{background:linear-gradient(180deg,transparent calc(var(--sc) - 9px),color-mix(in srgb,var(--paper) var(--wo),transparent) calc(var(--sc) - 9px))}
+.cld[data-lk-clear] .hero::before{opacity:var(--wo)}.cld[data-lk-clear] .sheet{box-shadow:none!important}
+.cld#app[data-sd=d][data-w=l] :is(.nav,.logo){--ink:#fff;--sub:rgba(255,255,255,.76);--line:rgba(255,255,255,.16);--paper:rgba(255,255,255,.15);--low:rgba(255,255,255,.12);--low2:rgba(255,255,255,.2)}
+/* 큰 버튼이 있는 머리에서는 설명이 버튼 앞에서 줄을 바꾼다 */
+.cld .hero .in:has(>.wbtn) .txt p{padding-right:136px;white-space:normal}
+.cld#app .top.solid :is(.tg,.tb.up){background:var(--low);box-shadow:none}.cld#app .top.solid .tb{color:var(--ink)}
+.dzp{margin-bottom:26px}
+/* 태블릿: 설정 카드의 그림이 글을 가리지 않게 아래로 */
+.cld#app[data-w=m] .feat .fc{min-height:216px}.cld#app[data-w=m] .feat .fc .cm{width:64px;height:64px;right:16px;top:auto;bottom:62px}.cld#app[data-w=m] .feat .pages{width:44px;height:56px;right:22px;top:auto;bottom:64px}.cld#app[data-w=m] .feat .pages i:nth-child(3){padding:5px;font-size:11px;background-image:none}.cld#app[data-w=m] .feat .dcs{right:16px;top:auto;bottom:62px}
+/* 디자인 고르기(두 디자인에서 같은 모양) */
+.dzp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dzp button{text-align:left;border-radius:20px;padding:6px 6px 12px;background:var(--low);transition:transform .4s var(--pop),box-shadow .2s}.dzp button:active{transform:scale(.96);transition-duration:.08s}
+.dzp button[aria-checked=true]{box-shadow:0 0 0 2.5px var(--fill)}
+.dzp .dzi{display:block;position:relative;overflow:hidden;border-radius:15px;aspect-ratio:16/11;box-shadow:inset 0 0 0 1px var(--line)}.dzp .dzi svg{display:block;width:100%;height:100%}
+.dzp b{display:flex;align-items:center;gap:8px;margin:11px 8px 0;font-size:var(--t3);font-weight:600}.dzp b .i{width:18px;height:18px;color:var(--blue);margin-left:auto;transform:scale(0);transition:transform .4s var(--pop)}.dzp [aria-checked=true] b .i{transform:none}

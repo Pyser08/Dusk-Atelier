@@ -41,17 +41,17 @@ import { aiTask } from '../../engine/aistop.js';
   async function callModel(api2, messages, mode, timeoutSeconds, job) {
     messages = await withUserPrompts(messages);   // 내 프롬프트를 같은 위치로 (v1.8.1)
     assert(["model", "submodel"].includes(mode), "모델 선택이 올바르지 않습니다.");
-    let timer;
+    let timer; const ac = new AbortController();   // 2.5.7 대기를 멈추면 나간 요청도 끊는다
     const stopped = new Promise((_, reject) => {
       job.stop = (message = "대기를 중단했습니다. 늦게 도착한 결과는 폐기합니다.") => {
-        job.cancelled = true;
+        job.cancelled = true; ac.abort();
         job.reader?.cancel().catch(() => {
         });
         reject(new Error(message));
       };
       timer = setTimeout(() => job.stop("요청 대기 시간이 초과되었습니다. 늦게 도착한 결과는 폐기합니다."), timeoutSeconds * 1e3);
     });
-    const work = aiTask("봇빌더", () => api2.runLLMModel({ messages, mode, allowPlugins: true })).then((r) => responseText(r, job));
+    const work = aiTask("봇빌더", () => api2.runLLMModel({ messages, mode, allowPlugins: true, abortSignal: ac.signal })).then((r) => responseText(r, job));
     try {
       return await Promise.race([work, stopped]);
     } finally {

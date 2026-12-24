@@ -17,7 +17,8 @@ const boot = async (coreOnly) => {
 };
 const go = async (page, tab, sub) => { await page.evaluate(([t, s]) => window.__app.ctx.go(t, s), [tab, sub]); await page.waitForTimeout(600); };
 const navHas = (page, id) => page.evaluate((id) => [...document.querySelectorAll(`.rb-nav [data-tab="${id}"], .rb-nav a, .rb-nav button`)].some((a) => !a.hidden && (a.dataset?.tab === id || a.getAttribute("href") === "#" + id) && a.getClientRects().length), id);
-const text = (page) => page.evaluate(() => document.body.innerText);
+// 새 UI는 그림자 DOM 안에 있어 body.innerText에 안 잡힌다 → 그 안의 글도 잇는다
+const text = (page) => page.evaluate(() => { let s = document.body.innerText; const go = (n) => { if (n.shadowRoot) { for (const c of n.shadowRoot.children) s += "\n" + (c.innerText ?? ""); go(n.shadowRoot); } for (const c of n.children ?? []) go(c); }; go(document.body); return s; });
 { const { page, errs } = await boot(true);
   await go(page, "work-home"); const t = await text(page);
   ok("코어만: 작업실에 AI로 봇·페르소나 만들기 없음", !/AI로 봇 만들기|AI로 페르소나 만들기/.test(t), t.slice(0, 300));

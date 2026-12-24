@@ -37,11 +37,11 @@ export const DEFS = [
     def: false, get: (S) => S.inject?.keepAlive?.on === true, path: "inject.keepAlive.on" },
   { id: "cache.keepAlive.every", group: "cache", sub: "캐시 유지 (Gemini)", type: "number", title: "몇 분마다", unit: "분", min: 1, max: 55, step: 1, def: 3, get: (S) => S.inject?.keepAlive?.every ?? 3, path: "inject.keepAlive.every", clamp: (v) => Math.min(55, Math.max(1, Math.round(v))), show: (S) => S.inject?.keepAlive?.on === true },
   { id: "cache.keepAlive.idle", group: "cache", sub: "캐시 유지 (Gemini)", type: "number", title: "쉬면 멈출 때", unit: "분", min: 5, max: 240, step: 5, def: 30, get: (S) => S.inject?.keepAlive?.idle ?? 30, path: "inject.keepAlive.idle", clamp: (v) => Math.min(240, Math.max(5, Math.round(v))), show: (S) => S.inject?.keepAlive?.on === true },
-  { id: "cache.trimLimit", group: "cache", sub: "옛 대화 자르기", type: "number", title: "옛 대화 자르는 한도", desc: "대화 기록이 이 토큰을 넘으면 정리된 옛 대화를 잘라 최근 부분만 보내요. 리스 최대 컨텍스트가 더 작으면 리스 한도를 따라요.", unit: "토큰", min: 8000, max: 2000000, step: 1000, def: 120000, get: (S) => S.inject?.trimLimit ?? 120000, path: "inject.trimLimit", clamp: (v) => Math.min(2000000, Math.max(8000, Math.round(v))) },
+  { id: "cache.trimLimit", group: "cache", sub: "옛 대화 자르기", type: "number", title: "옛 대화 자르는 한도", desc: "대화 기록이 이 토큰을 넘으면 정리된 옛 대화를 잘라 최근 부분만 보내요. 리스 최대 컨텍스트가 더 작으면 리스 한도를 따라요.", unit: "토큰", min: 8000, max: 2000000, free: true, step: 1000, def: 120000, get: (S) => S.inject?.trimLimit ?? 120000, path: "inject.trimLimit", clamp: (v) => Math.max(8000, Math.round(v)) },
   { id: "cache.trimStory", group: "cache", sub: "옛 대화 자르기", type: "switch", title: "자른 자리에 줄거리 남기기", desc: "자른 옛 대화 자리에 장면 요약을 시간순으로 넣어 줄거리를 이어 줘요.", def: true, get: (S) => S.inject?.trimStory !== false, path: "inject.trimStory" },
-  { id: "cache.targetTokens", group: "cache", sub: "기억 넣기 토큰", type: "number", title: "인물 기억", desc: "응답마다 등장인물 기억에 쓰는 양이에요. 너무 크면 비용이 늘어요.", unit: "토큰", min: 200, max: 100000, step: 100, def: 2000, get: (S) => S.inject?.targetTokens ?? 2000, path: "inject.targetTokens", clamp: (v) => Math.min(100000, Math.max(200, Math.round(v))),
+  { id: "cache.targetTokens", group: "cache", sub: "기억 넣기 토큰", type: "number", title: "인물 기억", desc: "응답마다 등장인물 기억에 쓰는 양이에요. 너무 크면 비용이 늘어요.", unit: "토큰", min: 200, max: 100000, free: true, step: 100, def: 2000, get: (S) => S.inject?.targetTokens ?? 2000, path: "inject.targetTokens", clamp: (v) => Math.max(200, Math.round(v)),
     set: (s, v) => { s.inject ??= {}; s.inject.targetTokens = v; if ((s.inject.capTokens ?? 8000) < v) s.inject.capTokens = v; } },
-  { id: "cache.capTokens", group: "cache", sub: "기억 넣기 토큰", type: "number", title: "전체 상한", desc: "부가 정보까지 합친 최대치예요. 인물 기억보다 작게 하면 인물 기억에 맞춰요.", unit: "토큰", min: 200, max: 100000, step: 100, def: 8000, get: (S) => S.inject?.capTokens ?? 8000, path: "inject.capTokens", clamp: (v) => Math.min(100000, Math.max(200, Math.round(v))),
+  { id: "cache.capTokens", group: "cache", sub: "기억 넣기 토큰", type: "number", title: "전체 상한", desc: "부가 정보까지 합친 최대치예요. 인물 기억보다 작게 하면 인물 기억에 맞춰요.", unit: "토큰", min: 200, max: 100000, free: true, step: 100, def: 8000, get: (S) => S.inject?.capTokens ?? 8000, path: "inject.capTokens", clamp: (v) => Math.max(200, Math.round(v)),
     set: (s, v) => { s.inject ??= {}; s.inject.capTokens = Math.max(v, s.inject.targetTokens ?? 2000); } },
   // ---- 이야기 장치·장기 기억 나머지 (12-20 3단계, inject.* — 기억 옵션 화면과 같은 값)
   { id: "dev.world", group: "devices", sub: "세계", type: "switch", title: "세계 탭 (장소·물건·세력·목표·소문)", desc: "응답에 나온 장소·물건·세력·인물 목표·들은 소문을 모아 장면에 맞는 것만 넣어요.", def: false, get: (S) => S.inject?.world === true, path: "inject.world" },
@@ -95,14 +95,14 @@ export const DEFS = [
   { id: "startTurn", group: "memory", tier: "more", type: "number", title: "기록 시작 턴", desc: "1이면 첫 응답부터", min: 1, max: 50, def: 1, path: "startTurn", clamp: (v) => Math.max(1, v) },
   { id: "everyN", group: "memory", tier: "more", type: "number", title: "N턴마다 분석", min: 1, max: 20, def: 1, path: "everyN", clamp: (v) => Math.max(1, v) },
   { id: "minChars", group: "memory", tier: "more", type: "number", title: "짧은 응답 기준", desc: "이보다 짧은 응답은 기록 안 함", unit: "글자", min: 0, max: 2000, step: 10, def: 120, path: "minChars" },
-  { id: "personCap", group: "memory", tier: "more", type: "number", title: "인물당 기록 상한", unit: "개", min: 20, max: 2000, step: 10, def: 300, path: "personCap", clamp: (v) => Math.max(20, v) },
+  { id: "personCap", group: "memory", tier: "more", type: "number", title: "인물당 기록 상한", unit: "개", min: 20, max: 2000, free: true, step: 10, def: 300, path: "personCap", clamp: (v) => Math.max(20, v) },
 
   // ---- 기억 넣기
   { id: "inject.fromTurn", group: "inject", tier: "common", type: "number", title: "기억 넣기 시작 턴", min: 1, max: 50, def: 1, path: "inject.fromTurn", clamp: (v) => Math.max(1, v) },
   { id: "inject.lang", group: "inject", tier: "common", type: "select", title: "응답 언어", options: opts([["ko", "한국어 (기본)"], ["en", "English — 기억은 한국어, 응답은 영어"]]), def: "ko", get: (S) => S.inject?.lang ?? "ko", path: "inject.lang" },
   { id: "inject.position", group: "inject", tier: "common", type: "select", title: "기억 넣는 위치", options: opts(POS), def: "end", path: "inject.position",
     warn: (v) => v === "afterSystem" ? "이 위치는 매 턴 바뀌는 기억이 대화보다 앞에 와서 프롬프트 캐시가 거의 깨져요. 캐시를 쓴다면 ‘맨 뒤’를 권해요." : "" },
-  { id: "inject.eventTokens", group: "inject", tier: "more", type: "number", title: "이야기 요약 토큰", unit: "토큰", min: 0, max: 4000, step: 100, def: 2000, path: "inject.eventTokens" },
+  { id: "inject.eventTokens", group: "inject", tier: "more", type: "number", title: "이야기 요약 토큰", unit: "토큰", min: 0, max: 4000, free: true, step: 100, def: 2000, path: "inject.eventTokens" },
   { id: "inject.recentSkip", group: "inject", tier: "more", type: "number", title: "최근 메시지 겹침 제외", desc: "최근 대화와 겹치는 기억은 빼요", unit: "개", min: 0, max: 40, def: 8, path: "inject.recentSkip" },
   { id: "inject.wikiPosition", group: "inject", tier: "more", type: "select", title: "인물 위키·디렉터 노트 위치", options: opts([["end", "맨 뒤 (기본·권장)"], ...POS.slice(1)]), def: "end", get: (S) => S.inject?.wikiPosition ?? "end", path: "inject.wikiPosition",
     help: "위키가 대화보다 앞에 오면 내용이 바뀔 때마다 캐시가 깨져요. 캐시를 쓴다면 ‘마지막 사용자 메시지 앞’을 권해요.",
@@ -111,8 +111,8 @@ export const DEFS = [
 
   // ---- 서버·저장소
   { id: "backend", group: "server", tier: "common", type: "select", title: "기억 저장소", options: opts([["auto", "자동"], ["local", "플러그인"], ["bardwiki", "BardWiki"], ["off", "끔"]]), def: "auto", path: "backend", after: "refresh" },
-  { id: "serverAnalysis", group: "server", tier: "common", type: "switch", title: "서버에서 지난 대화 분석", desc: "Dusk Cellar가 연결돼 있고 기억이 서버에 저장될 때 ‘지난 대화 분석’을 서버에서 처리해요. 끄면 기기에서 분석해요.", def: true, get: (S) => S.serverAnalysis !== false, path: "serverAnalysis" },
-  { id: "serverModel", group: "server", tier: "common", type: "select", title: "서버 분석에 쓸 모델", options: "serverPresets", def: "", get: (S) => S.serverModel?.presetId ?? "", set: (s, v) => { s.serverModel = { presetId: v }; },
+  { id: "serverAnalysis", group: "server", tier: "more", type: "switch", title: "서버에서 지난 대화 분석", desc: "따로 서버(Dusk Cellar)를 연결해 쓰는 분만 해당돼요. ‘지난 대화 분석’을 서버가 대신 처리해요.", def: true, get: (S) => S.serverAnalysis !== false, path: "serverAnalysis" },
+  { id: "serverModel", group: "server", tier: "more", type: "select", title: "서버 분석에 쓸 모델", options: "serverPresets", def: "", get: (S) => S.serverModel?.presetId ?? "", set: (s, v) => { s.serverModel = { presetId: v }; },
     help: "‘내 API’ 모델을 고르면 화면을 닫아도 끝까지 진행돼요. 리스 모델을 쓰면 리스 화면이 켜져 있을 때만 진행돼요." },
 
   // ---- 도구(옛 창을 그대로 연다)
@@ -165,7 +165,7 @@ export const NEEDS_MEMORY = new Set(["model", "memory", "cache", "devices"]);
 
 export const readDef = (d, S) => d.get ? d.get(S) : at(S, d.path);
 export function writeDef(d, s, v) {
-  if (d.type === "number") v = Math.min(d.max ?? 1e9, Math.max(d.min ?? -1e9, Number(v) || 0));
+  if (d.type === "number") v = Math.min(d.free ? Number.MAX_SAFE_INTEGER : d.max ?? 1e9, Math.max(d.min ?? -1e9, Number(v) || 0));
   if (d.clamp) v = d.clamp(v);
   if (d.set) d.set(s, v); else put(s, d.path, v);
 }

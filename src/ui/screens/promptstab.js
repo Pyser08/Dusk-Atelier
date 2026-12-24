@@ -5,8 +5,8 @@ import { btn, switchEl, setSwitch, pageHead, note, confirmDialog, emptyState, mo
 import { decodePreset } from '../../dev/aibuild/preset-format.js';
 import { fromJson, fit, toJson, PROMPT_MAX } from '../../engine/promptimport.js';
 
-var STAGES = ["memory", "router", "director", "writer"];
-var SNAMES = { memory: "장기기억 분석", router: "관련 인물 찾기", director: "장면 정리", writer: "자동 기록" };   // memory/advanced.js STAGE_NAMES와 같게
+var STAGES = ["memory", "router", "director", "writer", "people"];
+var SNAMES = { memory: "장기기억 분석", router: "관련 인물 찾기", director: "장면 정리", writer: "자동 기록", people: "인물 프로필 생성" };
 var MAX_ITEMS = 40;
 var POSITIONS = [["front", "앞"], ["middle", "중간"], ["back", "뒤"]];
 var POS_HINT = { front: "기본 규칙보다 앞에 들어가요.", middle: "기본 규칙 뒤, 기능별 규칙 앞에 들어가요.", back: "모든 규칙의 맨 뒤에 들어가요." };
