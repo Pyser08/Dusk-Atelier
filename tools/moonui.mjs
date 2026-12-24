@@ -4,7 +4,9 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { transformSync } from "esbuild";
 const D = new URL("../src/ui/moonui/", import.meta.url).pathname, NM = new URL("../node_modules/lucide-react/dist/esm/icons/", import.meta.url).pathname;
-const part = (f) => readFileSync(`${D}parts/${f}`, "utf8"), css1 = (f) => readFileSync(`${D}css/${f}.css`, "utf8");
+const part = (f) => readFileSync(`${D}parts/${f}`, "utf8"), css0 = (f) => readFileSync(`${D}css/${f}.css`, "utf8");
+// 작은 글자(10~13px)는 --fu가 있으면 한 단계 커진다(구름바다). 없으면 원래 크기 그대로
+const css1 = (f) => (f === "cloud" ? css0(f) : css0(f).replace(/font-size:\s*(1[0-3](?:\.\d+)?)px/g, (m, n) => `font-size:calc((${n}px + ${+(Math.max(13, +n + 1) - n).toFixed(2)}*var(--fu, 0px))*var(--fk, 1))`));
 const ORDER = part("order.txt").split("\n").map((l) => l.replace(/#.*/, "").trim()).filter(Boolean), CSS = readFileSync(`${D}css/order.txt`, "utf8").split(/\s+/).filter(Boolean);
 let js = ORDER.map((f) => `/* ▼ ${f} */\n${part(f)}`).join("\n");
 for (let m; (m = js.match(/\/\*\{\{([\w.-]+)\}\}\*\//));) js = js.replace(m[0], () => part(m[1]));
