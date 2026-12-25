@@ -17,6 +17,7 @@ export { isGeminiName };
 import { steadyBlanks, fitGemini, tagged, readLogs, needleOf, wikiStay, withDuskSent, addLayout, msgModelOf, PROVIDER_PLUGIN_RE, dropDupDusk } from "../engine/gemtail.js";
 import { keepSent, recordSent, sentFromJSON } from "../engine/keepsent.js";   // 12-01 태그 무관한 보낸 글 유지(태그 목록식 선택지 옮기기는 없앰)
 import { createAutoFit, autoFit as runAutoFit, autoFitToJSON, autoFitFromJSON } from "../engine/autofit.js";   // 12-15 자동 맞춤(시험)
+import { goneMatcher, scrubLedger, scrubFit } from "../engine/forget.js";
 import { appendLedger, staticKey, createLedger, ledgerToJSON, ledgerFromJSON, tailCut, lastSegBreak, learnPostAll } from "../engine/appendledger.js";
 import { moveDrift, createDrift, driftToJSON, driftFromJSON, chatHead } from "./driftstatic.js";
 // 표식(chatId) 없는 대화 말만 모아 둔다(표식 있는 말은 이미 대화로 걸러짐) — 대화 원문 첫머리
@@ -557,6 +558,17 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     for (const x of [...sTimers.values()]) { clearTimeout(x.t); x.run(); }
     clearTimeout(saving); clearTimeout(fixedTimer); for (const x of [...afTimers.values()]) { clearTimeout(x.t); await x.run(); } await Promise.all([saveVol?.(), saveFixed?.(), sChain]);
   }
+  // 12-25 화면에서 지우거나 고친 기억을 이미 보낸 글에서도 뺀다(engine/forget.js). texts가 null이면 그 채팅에 쌓은 글을 모두 버린다(기억을 통째로 지움)
+  async function forget(key, texts = null) {
+    if (closed) return 0; const hit = texts && goneMatcher(texts); let st = chats.get(key);
+    if (!st) { if (!(await loadSaved())[key] && !(await afLoad())[key]) return 0; st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); }
+    await restore(st, key); let n = 0;
+    if (hit) n = scrubLedger(st.ledger, hit) + scrubFit(st.af, hit); else if (st.ledger || st.af) { n = 1; if (st.ledger) { st.ledger.blocks = new Map(); st.ledger.base = null; } st.af = null; }
+    if (n) { persist(st, key); afSave(key, st.af ?? null); log(`직접 지우거나 고친 기억을 앞에 보낸 글에서도 뺐어요(${n}곳) — 다음 요청은 그 자리부터 캐시가 한 번 새로 시작돼요`, key); }
+    return n;
+  }
+  // 봇 하나(prefix "봇 id|")나 전체("")의 기억을 지웠을 때
+  async function forgetAll(prefix = "") { let n = 0; for (const k of new Set([...chats.keys(), ...Object.keys(await loadSaved()), ...Object.keys(await afLoad())])) if (k.startsWith(prefix)) n += await forget(k); return n; }
   const retire = () => { closed = true; stats.stop(); for (const x of sTimers.values()) clearTimeout(x.t); sTimers.clear(); for (const x of afTimers.values()) clearTimeout(x.t); afTimers.clear(); clearTimeout(saving); clearTimeout(fixedTimer); chats.clear(); };
-  return { noteStages, noteOwn, noteFinal: noteOwn, flush, retire, handOver, takeOver, setFit(v) { fit = v !== false; }, fitOn: () => fit, viaPlugin: (key) => { const st = chats.get(key); return !!(st?.viaPlugin || (st?.nameless && !st.readSig) || (st?.answerAt && st.answerAt === st.sentAt)); }, learn, geminiFor(key, chat) { const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); fromMsg(st, chat); return (st.gemini === true || (st.viaPlugin && isGeminiName(st.logModel))) && !fellBack(st); }, pdfOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && st.pdfInfo?.used ? st.pdfInfo : null; }, pdfOffOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && !st.pdfInfo?.used && st.pdfInfo?.off ? String(st.pdfInfo.off) : ""; }, ready, apply, track, read, probe, setOnSent(f) { onSent = f; }, denied: () => allowed === false };
+  return { forget, forgetAll, noteStages, noteOwn, noteFinal: noteOwn, flush, retire, handOver, takeOver, setFit(v) { fit = v !== false; }, fitOn: () => fit, viaPlugin: (key) => { const st = chats.get(key); return !!(st?.viaPlugin || (st?.nameless && !st.readSig) || (st?.answerAt && st.answerAt === st.sentAt)); }, learn, geminiFor(key, chat) { const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); fromMsg(st, chat); return (st.gemini === true || (st.viaPlugin && isGeminiName(st.logModel))) && !fellBack(st); }, pdfOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && st.pdfInfo?.used ? st.pdfInfo : null; }, pdfOffOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && !st.pdfInfo?.used && st.pdfInfo?.off ? String(st.pdfInfo.off) : ""; }, ready, apply, track, read, probe, setOnSent(f) { onSent = f; }, denied: () => allowed === false };
 }

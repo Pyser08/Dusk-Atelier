@@ -568,6 +568,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   const loadLast = () => (lbLoad ??= (async () => { try { const raw = await api.pluginStorage?.getItem?.(LB_KEY), j = typeof raw === "string" ? JSON.parse(raw) : raw; if (Array.isArray(j)) for (const [k, g] of j) if (!lastBlock.has(k) && g?.c?.text && Number.isInteger(g.n)) lastBlock.set(k, { c: g.c, n: g.n, sig: g.sig, turns: new Set(g.turns ?? []) }); } catch { /* 없음 */ } })());
   const saveLast = () => { clearTimeout(lbTimer); lbTimer = setTimeout(() => { try { const all = [...lastBlock].slice(-LB_KEEP).map(([k, g]) => [k, { c: { ...g.c, manifest: null, raw: undefined }, n: g.n, sig: g.sig, turns: [...g.turns] }]); Promise.resolve(api.pluginStorage?.setItem?.(LB_KEY, JSON.stringify(all))).catch(() => {}); } catch { /* 저장만 실패 */ } }, 300); };
   const keepBlock = (key, chat, c) => { const marks = marksOf(chat); lastBlock.delete(key); lastBlock.set(key, { c, n: marks.length, sig: blockSig(marks), turns: new Set() }); cap30(lastBlock); saveLast(); };
+  // 12-25 화면에서 기억을 지우거나 고치면 늦을 때 다시 쓰려고 둔 묶음도 버린다(ui memstore.js). prefix면 그 봇·전체
+  async function dropBlock(key, prefix = false) { await loadLast(); let n = 0; for (const k of [...lastBlock.keys()]) if (prefix ? k.startsWith(key) : k === key) { lastBlock.delete(k); n++; } if (n) saveLast(); return n; }
   async function reuseBlock(key, chat) {
     await Promise.race([loadLast(), new Promise((r) => setTimeout(r, 1500))]);
     const g = lastBlock.get(key); if (!g) return null; const now = marksOf(chat);
@@ -653,6 +655,6 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (mode !== "hook") return false;
     try { await api.removeRisuReplacer?.("beforeRequest", beforeRequest); mode = "none"; return true; } catch (e) { log("beforeRequest 훅 해제 실패", e?.message ?? e); return false; }
   }
-  const self = { start, stop, startTrim, stopTrim, beforeRequest, verdict, compose, prepare, preview, syncLore, current, lastRequest: () => last, mode: () => mode, get gemTail() { return gemTail; }, makeTail, useTail(t) { const fit = gemTail.fitOn?.() !== false; try { t.takeOver?.(gemTail.handOver?.()); } catch { /* 기록 없이 */ } const old = gemTail; gemTail = t; gemTail.setFit?.(fit); if (old !== t) old.retire?.(); }, onTailError: null, gate: null, finalRequest, setFinal(v) { finalOn = !!v; if (!v) fitJob = null; } };
+  const self = { dropBlock, start, stop, startTrim, stopTrim, beforeRequest, verdict, compose, prepare, preview, syncLore, current, lastRequest: () => last, mode: () => mode, get gemTail() { return gemTail; }, makeTail, useTail(t) { const fit = gemTail.fitOn?.() !== false; try { t.takeOver?.(gemTail.handOver?.()); } catch { /* 기록 없이 */ } const old = gemTail; gemTail = t; gemTail.setFit?.(fit); if (old !== t) old.retire?.(); }, onTailError: null, gate: null, finalRequest, setFinal(v) { finalOn = !!v; if (!v) fitJob = null; } };
   return self;
 }

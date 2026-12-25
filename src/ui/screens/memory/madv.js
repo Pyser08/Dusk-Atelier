@@ -1,4 +1,5 @@
 // 기억 화면 '고급' 영역 (1.7.0 3단계). 고급 모드에서만 보인다. 자주 쓰는 것을 위에, 예전 세부 설정은 맨 아래 '세부'에 접어 둔다.
+import { memStore } from "./memstore.js";
 import { h, replace } from "../../dom.js";
 import { clearErosyncFlow } from "./memoryfileui.js";
 import { btn, confirmDialog } from "../../kit.js";
@@ -23,7 +24,7 @@ export function advancedGroups(ctx, { cur, idx, redraw }) {
   const reset = async (scope) => {
     const ok = await confirmDialog(ctx.win, { title: "기억 초기화", body: scope === "chat" ? "이 채팅의 기억을 모두 지워요." : scope === "bot" ? "이 봇의 모든 채팅 기억을 지워요." : "모든 봇의 기억을 지워요.", ok: "지우기", danger: true });
     if (!ok) return;
-    try { if (scope === "chat") await M.store.deleteFolder(cur.chaId, cur.chatId); else if (scope === "bot") await M.store.deleteBot(cur.chaId); else await M.store.resetAll(); redraw(); } catch (e) { fail(ctx)(e); }
+    try { if (scope === "chat") await memStore(ctx).deleteFolder(cur.chaId, cur.chatId); else if (scope === "bot") await memStore(ctx).deleteBot(cur.chaId); else await memStore(ctx).resetAll(); redraw(); } catch (e) { fail(ctx)(e); }
   };
   const detailHost = h("div");
   let loaded = false;

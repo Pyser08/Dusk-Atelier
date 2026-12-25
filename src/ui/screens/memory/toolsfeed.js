@@ -1,4 +1,5 @@
 // '달' 기억 도구 화면의 데이터 쪽. 원래 창들(careui, faillog, loreeditor, mbots, gaugeui, memoryfileui, recovery, wikilog, aitools, settingstools, flowsettings)이 쓰던 엔진과 저장소를 그대로 쓴다.
+import { memStore } from "./memstore.js";
 import { CAND_SUGGEST_AT, candidateList, findSplits, mergeSplits, resolveCandidate, samePeople } from "../../../engine/memcare.js";
 import { autoFill } from "../../../data/featurefill.js";
 import { userText, reportText, eventText } from "../../../data/memlog.js";
@@ -53,7 +54,7 @@ export function createToolsFeed(ctx, { changed, ai }) {
   const applyF = async () => { try { await M().flow?.apply?.(); } catch { /* 저장된 값은 남는다 */ } };
   const flowUp = async (fn) => { const st = await flow(); st.update((x) => { fn(x); healDeps(x); }); await applyF(); };
   const idxUp = (fn) => M().store.updateIndex((i) => { const b = structuredClone(i.settings); fn(i.settings, i); i.settings.edited = noteEdits(b, i.settings, i.settings.edited, DUSK_FOLLOW); i.settingsHistory = pushHist(i.settingsHistory, "dusk", b, i.settings); });
-  const fold = (fn) => { if (!cur) throw new Error("리스에서 채팅을 먼저 열어 주세요"); return M().store.updateFolder(cur.chaId, cur.chatId, fn); };
+  const fold = (fn) => { if (!cur) throw new Error("리스에서 채팅을 먼저 열어 주세요"); return memStore(ctx).updateFolder(cur.chaId, cur.chatId, fn); };
   const env = async () => { if (!cur) throw new Error("리스에서 채팅을 먼저 열어 주세요"); const r = await memoryEnv(ctx, { botId: cur.chaId, chatIndex: cur.ti ?? 0, redraw: () => {} }); if (!r.env) throw new Error("채팅을 읽지 못했어요"); return r.env; };
   const kit = async () => { const e = await env(), c = await toolsFor(e); if (!c.tools) throw new Error(c.why); return { e, ...c }; };
   const embed = async () => { const E = M().embedder; if (!E) return null; await E.load(); return E; }, jev = async () => { const J = M().jev; if (!J) return null; await J.load(); return J; };
@@ -188,7 +189,7 @@ export function createToolsFeed(ctx, { changed, ai }) {
     note: (id, p) => fold((f) => { if (!id) addNote(f, p.text); else if (p.del || p.text === "") deleteNote(f, id); else editNote(f, id, p); }), stale: (k, t) => fold((f) => { if (t) addNote(f, t); dropStale(f, k); }),
     /* 봇마다 */
     bots: async () => (await loadBots(ctx)).map((b) => String(b.id)), botOn: (id, v) => again(M().switches.setMemory(id, v)), ignore: (id, t) => again(M().store.updateIndex((i) => { (i.bots[id] ??= {}).ignore = [...new Set(String(t ?? "").split(/[,，\n]/).map((x) => x.trim()).filter(Boolean))]; })),
-    wipe: async (what, id, back) => { if (what !== "all" && !id) need(); const S = M().store; if (back) { const d = await buildMemoryFile(ctx.api, S, what === "chat" ? { only: cur, erosync: false } : { erosync: what === "all" }); if (what === "bot") d.folders = d.folders.filter((f) => String(f.chaId) === String(id)); download(`dusk-memory-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(d)); await wait(300); } if (what === "chat") await S.deleteFolder(cur.chaId, cur.chatId); else if (what === "bot") await S.deleteBot(id); else await S.resetAll(); try { await M().flow?.runtime?.()?.wiki?.refresh?.(); } catch { /* 다음 답변 때 맞춰진다 */ } await load(); },
+    wipe: async (what, id, back) => { if (what !== "all" && !id) need(); const S = memStore(ctx); if (back) { const d = await buildMemoryFile(ctx.api, S, what === "chat" ? { only: cur, erosync: false } : { erosync: what === "all" }); if (what === "bot") d.folders = d.folders.filter((f) => String(f.chaId) === String(id)); download(`dusk-memory-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(d)); await wait(300); } if (what === "chat") await S.deleteFolder(cur.chaId, cur.chatId); else if (what === "bot") await S.deleteBot(id); else await S.resetAll(); try { await M().flow?.runtime?.()?.wiki?.refresh?.(); } catch { /* 다음 답변 때 맞춰진다 */ } await load(); },
     track: () => { const w = M().flow?.runtime?.()?.wiki?.scope, key = w && cur && liveScope(M(), cur.chaId) ? trackingScopeKey(w) : null; if (!key) return null; const on = new Set(trackingSelectionIds(X.f, w)); return { auto: X.f.autoWriterEnabled !== false, L: Object.values((w.documents ? w : X.folder?.wiki ?? {}).documents ?? {}).filter((d) => d?.type === "Character").map((d) => ({ id: d.id, n: d.title, on: on.has(d.id) })) }; },
     trackSet: (id, v) => again((async () => { const w = M().flow.runtime().wiki.scope, key = trackingScopeKey(w); await flowUp((x) => { const L = new Set(trackingSelectionIds(x, w)); v ? L.add(id) : L.delete(id); const m = { ...(x.trackedCharactersByScope ?? {}) }; if (L.size) m[key] = [...L]; else delete m[key]; x.trackedCharactersByScope = m; }); })()),
     /* 게이지 */
