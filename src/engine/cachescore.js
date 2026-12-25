@@ -6,6 +6,13 @@ export const SLACK = 2050, GOAL = 0.95, WARM_MS = 5 * 60e3;
 // 12-25 신고 #341·#343: 유미 같은 프로바이더가 글을 PDF·그림으로 바꿔 보내면 실제 입력이 Dusk가 내보낸 글(sentTok, 어림)의 절반도 안 된다(약 3만 → 11,962, 4만 넘게 → 804).
 //   그때는 앞 글이 같아도 파일이 새로 만들어져 캐시가 이어지기 어렵다 → Dusk 칸이나 서버 탓으로 적지 않고, 이어진 비율·학습에서도 뺀다
 export const converted = (r) => !!(r?.hook && r.sentTok > 0 && r.input > 0 && r.input < r.sentTok * 0.5 && r.sentTok - r.input > 4000);
+// 12-25 변환 턴의 값 비교(어림): 지금(파일로 보냄) ↔ 글로 보내고 캐시가 잘 이어질 때. 새로 읽는 값을 1로 치면 캐시로 읽는 값은 0.1(Gemini·Claude 같음),
+//   글로 보낼 때 새로 읽는 몫은 끝 약 2,050토큰 + 새 턴 약 1,000토큰으로 본다. side: file 지금이 더 쌈 · text 글이 더 쌈 · same 비슷함(4분의 1 안쪽 차이는 어림 오차로 본다)
+export function convertCost(r) {
+  if (!converted(r)) return null;
+  const file = r.input - Math.min(r.input, r.cached || 0) * 0.9, text = r.sentTok * 0.1 + Math.min(r.sentTok, SLACK + 1000) * 0.9;
+  return { file, text, down: Math.round((1 - r.input / r.sentTok) * 100), side: file < text * 0.75 ? "file" : text < file * 0.75 ? "text" : "same" };
+}
 const MIN_CAN = 3000;   // 이보다 적으면 재지 않는다(최소 캐시 길이 4,096토큰에 못 미침)
 // rec.prevIn: 같은 채팅 바로 앞 요청의 입력 토큰. 잴 수 없으면 null
 export function keepOf(r) {

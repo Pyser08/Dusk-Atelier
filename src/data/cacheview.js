@@ -15,12 +15,12 @@ import { pluginModel, msgModelOf } from "../engine/gemtail.js";
 import { usageSeen, pmHeard, pmEver } from "../engine/providerusage.js";
 import { probeState } from "../engine/reqprobe.js";
 export const CACHE_LOG_KEY = "dusk-cache-log", ALERT_KEY = "dusk.ui.cacheAlert", FIT_KEY = "dusk-cache-fit", BOX_KEY = "dusk.ui.cacheBox";   // 12-10 신고 #146: 응답 아래 상자 보이기(기본 켬)
-const MAX = 200, RETRY = [0, 1500, 3500, 7000, 12000, 20000];   // 12-06 리스 기록은 최근 20개뿐 → 보조 호출에 밀리기 전에 일찍·자주
+const MAX = 200, RETRY = [0, 1500, 3500, 7000, 12000, 20000], STATS_RETRY = [400, 500, 700, 1000, 1500, 3500];   // 12-06 리스 기록은 최근 20개뿐 → 보조 호출에 밀리기 전에 일찍·자주
 export function createCacheView(api, { version = "", tail, ensureDoc = async () => null, notify = () => {}, onRecord = null, quietMs = 2000, retry = RETRY, wireRetry = [0, 600, 1500, 3000, 6000], docWait = 400, log = () => {}, openDoctor = null, prices = null, copy = null, say = null, diagnose = null } = {}) {   // diagnose(rec, diff): 12-07 루네 이유 정리 · prices(): 가격표(12-01 비용 표시), copy(text): 복사
   const fx = createCacheFx(api);   // 12-16 캐시 적중 이펙트
   const boxes = createBoxPlacer(api);   // 12-09 신고 #119: 봇 패널 안으로 들어가지 않게
   const diffs = new Map();   // 달라진 글 조각은 저장하지 않고 켜 둔 동안만
-  let recs = [], pending = null, timer = null, peekT = null, saving = null, saveNow = null, on = false, show = true, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set(), lastBrk = new Map(), lastCause = new Map();
+  let recs = [], pending = null, timer = null, peekT = null, nearT = null, saving = null, saveNow = null, on = false, show = true, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set(), lastBrk = new Map(), lastCause = new Map();
   // 12-14 깨진 순간의 정보(모양·이름·글): 이 기기 메모리에만 최근 12번. 저장하지 않고, 따로 동의한 사람의 것만 본체 data/hub.js가 가져가 보낸다
   const breaks = [], perChat = new Map(), said = new Map();
   // 12-15 허브 기록 #101~#268: '비교할 앞 요청 없음'(first)·'정상'(ok)이 21건 섞여 왔다 — 깨진 게 아니므로 보내지 않는다(이 채팅의 3번 몫도 쓰지 않는다)
@@ -98,7 +98,9 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   async function finish(p) {
     picked(p); before = { key: p.key, text: p.text ?? "", prev: p.text == null ? "" : prevOf(p) }; const gen = p.gen = (p.gen ?? 0) + 1;
     // 12-13 플러그인 프로바이더로 보낸 요청은 리스 기록에 안 남는다 → 44초를 다 기다리지 않고 몇 번만 본다(Dusk 프로바이더는 응답과 함께 기록됨)
-    for (const ms of tail.viaPlugin?.(p.key) && !usageSeen() && !usageHooked() ? retry.slice(0, pmStats() ? 4 : 3) : retry) {   // 12-14 사용량을 보내 주는 프로바이더면 끝까지 기다린다
+    // 12-25 유미 통계로 읽는 사람은 저장 직후(답 뒤 2초 남짓)를 촘촘히 본다 — 보조 호출이 그동안 기다리므로 늦게 보면 그만큼 늦어진다
+    const byStats = !usageSeen() && pmStats() && !!tail.statsWait?.(p.key, p.at);
+    for (const ms of byStats ? STATS_RETRY : tail.viaPlugin?.(p.key) && !usageSeen() && !usageHooked() ? retry.slice(0, pmStats() ? 4 : 3) : retry) {   // 12-14 사용량을 보내 주는 프로바이더면 끝까지 기다린다
       if (ms && !p.early) await sleep(ms); if (!on || p.gen !== gen) return;
       const r = p.early ?? await tail.read(p.key, p.at, p.needle, p.outAt, p.firstAt); p.early = null; if (p.gen !== gen) return; if (tail.denied?.() && !r?.hook && !pmStats()) break;
       if (!(r?.input > 0)) { await learnModel(p); continue; }
@@ -250,7 +252,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
       p.head = head; p.tail = tailKey(text); p.mid = midKey(text); p.text = text; p.outAt = Date.now();
       // 12-06 응답이 끝나 기록에 막 남았을 때 한 번 미리 읽어 둔다(보조 호출이 이어 나가 최근 20개 밖으로 밀리기 전에)
       // 신고 #323-12: 답이 나오는 내내 0.5초마다 요청 기록(본문까지 통째)을 읽었다 → 글이 잠깐 멎었을 때만, 앞의 읽기가 끝난 뒤 3초에 한 번까지. 사용량을 직접 알려 주는 프로바이더면 읽지 않는다
-      p.firstAt ??= p.outAt; clearTimeout(peekT);
+      p.firstAt ??= p.outAt; clearTimeout(peekT); clearTimeout(nearT); if (!usageSeen() && pmStats()) nearT = setTimeout(() => { if (on && !p.done) tail.statsNear?.(p.at); }, 250);
       if (!p.early && !p.peeking && !(p.outAt - (p.peeked ?? 0) < 3000) && !(usageHooked() && tail.viaPlugin?.(p.key))) peekT = setTimeout(() => { if (!on || p.started || p.done) return; p.peeked = Date.now(); p.peeking = true;
         Promise.resolve(tail.read(p.key, p.at, p.needle)).then((r) => { if (r?.input > 0 && !p.started) p.early = r; }).catch(() => {}).finally(() => { p.peeking = false; }); }, Math.min(400, quietMs / 4));
       clearTimeout(timer); timer = setTimeout(() => { p.started = true; finish(p).catch((e) => log("캐시 확인 실패", e?.message ?? e)); }, quietMs);
@@ -266,8 +268,13 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
       return boxes.place(text, (await clickable()) ? html : html.replace("></div>", `><div style="margin-top:8px;font-size:12px;opacity:.6">⚡ 캐시 정보는 채팅을 다시 열면 보여요(Dusk가 리스 화면에 접근할 수 없어서 지금은 못 채워요)</div></div>`));
     } catch { return text; }
   }
+  // 12-25 훅을 꺼 둔 유미: 유미는 답이 끝나고 2초 뒤 하루 합계를 저장하는데, 그 사이 Dusk 기억 분석이 같은 유미로 짧게 끝나면 둘이 한 줄로 합쳐져 본 답의 숫자를 못 가려 상자가 사라졌다
+  //   → 답 뒤에 시작하는 보조 호출은 이 턴의 숫자를 읽을 때까지(길어도 HOLD_MS) 잠깐 기다린다. 훅으로 숫자가 오거나 유미 통계가 없는 사람은 기다리지 않는다
+  const HOLD_MS = 6500;
+  const holding = () => { const p = pending; return on && p?.outAt && !p.done && !usageSeen() && pmStats() && !!tail.statsWait?.(p.key, p.at) && Date.now() - p.outAt < HOLD_MS; };
+  async function hold(signal) { const t0 = Date.now(); while (!signal?.aborted && Date.now() - t0 < HOLD_MS && holding()) await new Promise((r) => setTimeout(r, 100)); }
   async function start() {
-    on = true;
+    on = true; globalThis.__duskStatsHold = hold;
     try { const raw = await api.pluginStorage.getItem(CACHE_LOG_KEY), v = typeof raw === "string" ? JSON.parse(raw) : raw; if (Array.isArray(v?.recs)) recs = [...v.recs, ...recs]; } catch { /* 처음 */ }
     try { tail.setFit?.((await api.pluginStorage.getItem(FIT_KEY)) !== "off"); } catch { /* 켜진 채로 */ }
     try { show = (await api.pluginStorage.getItem(BOX_KEY)) !== "off"; } catch { /* 보이는 채로 */ }
@@ -277,7 +284,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     await api.addRisuScriptHandler("output", onOutput); await api.addRisuScriptHandler("display", onDisplay);   // 코어의 로어북·주사위보다 늦게 달려 그 아래에 붙는다
   }
   async function stop() {
-    on = false; lates.length = 0; globalThis.__duskUsageNews?.delete(onNews); clearTimeout(timer); clearTimeout(peekT); if (docWired?.d) { try { await docWired.d.removeEventListener("click", docWired.id); } catch { /* 이미 없음 */ } } docWired = null; for (const t of waits) clearTimeout(t); waits.clear(); tail.setOnSent(null); pending = null; clearTimeout(saving); await saveNow?.();   // 12-13 미뤄 둔 기록을 먼저 저장(다음 표시가 옛 목록을 읽지 않게)
+    on = false; if (globalThis.__duskStatsHold === hold) globalThis.__duskStatsHold = null; lates.length = 0; globalThis.__duskUsageNews?.delete(onNews); clearTimeout(timer); clearTimeout(peekT); clearTimeout(nearT); if (docWired?.d) { try { await docWired.d.removeEventListener("click", docWired.id); } catch { /* 이미 없음 */ } } docWired = null; for (const t of waits) clearTimeout(t); waits.clear(); tail.setOnSent(null); pending = null; clearTimeout(saving); await saveNow?.();   // 12-13 미뤄 둔 기록을 먼저 저장(다음 표시가 옛 목록을 읽지 않게)
     for (const [k, f] of [["output", onOutput], ["display", onDisplay]]) { try { await api.removeRisuScriptHandler?.(k, f); } catch { /* 이미 없음 */ } }
   }
   // 12-10 신고 진단: '여전히 캐시가 안 된다'는 신고에 깨진 자리가 없어 원인을 못 찾았다 → 최근 캐시 기록의 구조만(대화·프롬프트 글은 빼고) 본체 신고 진단에 싣는다

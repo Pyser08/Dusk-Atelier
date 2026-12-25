@@ -46,7 +46,7 @@ import { setSkillBlockProvider } from './engine/skillhook.js';
 import { createSkillStore } from './data/skillstore.js';
 import { setWebWrapProvider } from './engine/webhook.js';
 import { createWebTools } from './data/webtools.js';
-import { trackedRunLLM } from './engine/aistop.js';
+import { trackedRunLLM, stopError } from './engine/aistop.js';
 import { r64Opts } from './data/risu64link.js';
 import { createDuskBridge } from './data/duskbridge.js';
 import { createAiStopButton } from './ui/aistopbtn.js';
@@ -102,6 +102,8 @@ async function start() {
   if (typeof raw.runLLMModel === "function") wrapped.runLLMModel = trackedRunLLM(async (opts, ...a) => { try {
     // 12-23 캐시 유지 핑(duskRaw): 이미 다 거친 글이라 다시 난독화하지 않고, 부른 순간을 알려 준다(그때 '최대 응답'을 되돌린다 — data/keepalive.js withCap)
     if (opts?.duskRaw) { const { duskRaw, ...o } = opts, p = raw.runLLMModel(o, ...a); try { globalThis.__duskLLMSent?.(duskRaw); } catch { /* 알림만 */ } return await p; }
+    try { await globalThis.__duskStatsHold?.(opts?.abortSignal); } catch { /* 기다림만 실패 */ }   // 12-25 훅을 끈 유미의 본 답 숫자를 먼저 읽는다(data/cacheview.js hold)
+    if (opts?.abortSignal?.aborted) throw stopError();
     return await raw.runLLMModel(await r64Opts(raw, opts), ...a); } finally { reads.invalidate(); } });
   // 스크립트 훅(input·output·display)은 종류마다 하나만 호스트에 달고 안에서 나눠 부른다(호스트 왕복 감소, v1.8.1)
   if (typeof raw.addRisuScriptHandler === "function" && typeof raw.removeRisuScriptHandler === "function") {

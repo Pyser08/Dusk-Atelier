@@ -7,6 +7,7 @@ import { hard, hardName } from "./hardtext.js";
 import { causeLine } from "./breakcause.js";
 import { probeLine } from "./reqprobe.js";
 import { money } from "./costcalc.js";
+import { convertCost } from "./cachescore.js";
 
 const sentBad = (x) => x?.s === "part" || x?.s === "lost";
 const num = (v) => `<span style="font-variant-numeric:tabular-nums;white-space:nowrap">${v}</span>`;
@@ -17,14 +18,14 @@ export function cacheBox(r, d, { noClick = false } = {}, H) {
   const { n, esc } = H, pc = H.cachePct(r), pr = r?.price;
   const input = Number(r?.input) || 0, cached = Number(r?.cached) || 0, cw = Number(r?.cacheWrite) || 0, fresh = Math.max(0, input - cached - cw);
   const w = (x) => (input > 0 ? Math.max(0, Math.min(100, (x / input) * 100)) : 0).toFixed(1);
-  const keep = H.keepPct?.(r);
+  const keep = H.keepPct?.(r), conv = r?.pdf ? null : convertCost(r);   // 12-25 프로바이더가 글을 파일로 바꾼 턴
   // 보낸 글 조각이 든 줄은 표시 정규식에 안 걸리게 적는다(#319)
   const nameOdd = !!r?.cause?.name && hardName(r.cause.name) !== r.cause.name;
   const chips = [sentBad(r?.sent) ? chip("기억이 덜 갔어요", T.warn) : "", r?.pdf ? chip(`PDF ${n(r.pdf.pages)}쪽`, T.info) : "", r?.tier === "flex" ? chip("플렉스", T.info) : ""].join("");
   const bar = `<span style="display:flex;gap:3px;height:9px;margin-top:9px;border-radius:999px;overflow:hidden;background:${T.well}"><span style="width:${w(cached)}%;background:${T.gold}"></span><span style="width:${w(cw)}%;background:${WRITE}"></span><span style="width:${w(fresh)}%;background:${FRESH}"></span></span>`;
   const head = `<summary aria-label="${esc(H.summaryOf(r))}" style="${SUM};align-items:flex-start">${moon(pc / 100, 40)}<span style="flex:1 1 auto;min-width:0">`
-    + `<span style="display:flex;align-items:center;gap:8px;min-height:24px"><span style="flex:1 1 auto;font-size:17px;font-weight:600;white-space:nowrap">캐시 ${pc}%</span>${pr ? `<span style="font-size:17px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums">${esc(money(pr.total))}</span>` : ""}${chevron}</span>`
-    + `<span style="display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;margin-top:1px;font-size:14px;color:${T.sub}"><span style="flex:1 1 auto">입력 ${num(n(input))}토큰 중 ${num(n(cached))}</span>${pr?.saved > 0 ? `<span style="color:${T.gold};font-weight:600;white-space:nowrap">${esc(money(pr.saved))} 아낌</span>` : ""}</span>`
+    + `<span style="display:flex;align-items:center;gap:8px;min-height:24px"><span style="flex:1 1 auto;font-size:17px;font-weight:600;white-space:nowrap">${conv ? `입력 ${conv.down}% 줄임` : `캐시 ${pc}%`}</span>${pr ? `<span style="font-size:17px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums">${esc(money(pr.total))}</span>` : ""}${chevron}</span>`
+    + `<span style="display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;margin-top:1px;font-size:14px;color:${T.sub}"><span style="flex:1 1 auto">${conv ? `파일로 보냄 ${num(n(input))}토큰, 글이라면 약 ${num(n(r.sentTok))}` : `입력 ${num(n(input))}토큰 중 ${num(n(cached))}`}</span>${pr?.saved > 0 ? `<span style="color:${T.gold};font-weight:600;white-space:nowrap">${esc(money(pr.saved))} 아낌</span>` : ""}</span>`
     + `${chips ? `<span style="display:flex;flex-wrap:wrap;gap:6px;margin-top:7px">${chips}</span>` : ""}${bar}</span></summary>`;
   const leg = (col, t, v) => `<div style="flex:1 1 0;min-width:0"><div style="display:flex;align-items:center;gap:6px;${SMALL};white-space:nowrap"><span style="flex:none;width:8px;height:8px;border-radius:50%;background:${col}"></span>${t}</div><div style="font-size:17px;font-weight:500">${num(n(v))}</div></div>`;
   const legend = `<div style="display:flex;gap:10px;padding:2px 0 14px">${leg(T.gold, "캐시 읽기", cached)}${cw ? leg(WRITE, "캐시 쓰기", cw) : ""}${leg(FRESH, "새로", fresh)}</div>`;
@@ -39,6 +40,7 @@ export function cacheBox(r, d, { noClick = false } = {}, H) {
   const f = r?.pdf;
   const pdf = f ? note(`<b style="font-weight:600;color:${T.info}">PDF 모드</b><div>프롬프트·대화 ${n(f.cells)}칸을 ${n(f.pages)}쪽으로 보냈어요. 쪽 토큰 ${n(H.pdfPageTok(f))}${Number.isFinite(f.docTok) ? "" : "(어림)"}, 글이었다면 약 ${n(f.textTok)}토큰이에요.</div>${Number.isFinite(f.saved) && f.saved > 0 ? `<div style="color:${T.gold};font-weight:600">약 ${esc(money(f.saved))} 아낌(추정)</div>` : ""}<div style="${SMALL}">이번 응답 값은 모델이 알려 준 실제 입력 토큰(쪽 토큰 포함)으로 계산했어요. PDF 글자 층 토큰은 구글이 청구하지 않아요.</div>`, T.info) : "";
   const pdfOff = !f && r?.pdfOff ? note(`<b style="font-weight:600">PDF 안 붙음</b><div style="color:${T.sub}">${esc(r.pdfOff)}</div>`, T.sub) : "";
+  const convBox = conv ? note(`<b style="font-weight:600;color:${T.info}">글을 파일로 바꿔 보냈어요</b><div style="color:${T.sub}">${esc(H.convertNote(r))}</div>`, T.info) : "";
   const src = `<div style="${SMALL};margin-top:12px">${pr ? `${pr.reported ? "OpenRouter가 알려 준 실제 값" : "OpenRouter 가격표로 계산"}${pr.model ? `, ${esc(pr.model)}` : ""}, 달러` : "이 모델의 가격을 찾지 못해 토큰만 보여 드려요"}${r?.stat ? ". 토큰은 유미가 저장한 사용량 통계에서 읽었어요" : ""}</div>`;
   const acts = noClick ? "" : `<span role="button" tabindex="0" data-dusk-copy="${esc(r.id)}" style="${BTN}">복사</span><span role="button" tabindex="0" data-dusk-rune="${esc(r.id)}" style="${BTN}">루네에게 이유 묻기</span>`;
   // 어디서 끊겼는지 그림은 캐시가 낮은 턴엔 바로, 잘 된 턴엔 상세 정보 안에
@@ -51,7 +53,7 @@ export function cacheBox(r, d, { noClick = false } = {}, H) {
     return m ? item(put(m[1].trim()), put(m[2])) : item("", put(t));
   };
   const detail = `<details style="flex:1 1 100%;min-width:0;margin:0"><summary style="${BTN}">상세 정보${chevron}</summary><div style="margin-top:12px">${brk && !low ? `<div style="padding:4px 0 12px">${brk}</div>` : ""}${item("", esc(H.cacheNote(r)))}${H.diffLines(r, d).filter((t) => t !== H.cacheNote(r)).map(line).join("")}<div style="${SMALL};padding:10px 0;border-top:1px solid ${T.line}">모델이 알려 준 실제 값이에요. 더 보기: 장기 기억 → 설정 → 인물 위키 고급 → 캐시 진단</div><pre style="margin:0 0 2px;padding:12px 14px;max-height:180px;overflow:auto;white-space:pre-wrap;word-break:break-word;user-select:all;-webkit-user-select:all;font-size:13px;line-height:1.55;color:${T.sub};border-radius:14px;background:${T.well}">${H.recReport(r, d).split("\n").map((t) => (H.hardPre && isRaw(t) ? hard(t) : esc(t))).join("\n")}</pre></div></details>`;
-  const body = `<div style="padding:4px 16px 16px">${legend}${cause}${receipt}${pdf}${pdfOff}${sentBox(r?.sent, esc)}${brk && low ? `<div style="margin-top:14px">${brk}</div>` : ""}${src}<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-top:12px">${acts}${detail}</div>${noClick ? `<div style="${SMALL};margin-top:10px">${H.noClickText}</div>` : ""}<div data-dusk-rune-out="${esc(r.id)}"></div></div>`;
+  const body = `<div style="padding:4px 16px 16px">${legend}${cause}${receipt}${pdf}${convBox}${pdfOff}${sentBox(r?.sent, esc)}${brk && low ? `<div style="margin-top:14px">${brk}</div>` : ""}${src}<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-top:12px">${acts}${detail}</div>${noClick ? `<div style="${SMALL};margin-top:10px">${H.noClickText}</div>` : ""}<div data-dusk-rune-out="${esc(r.id)}"></div></div>`;
   const sr = `<span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">${esc(H.costLines(r).join(" / "))}</span>`;
   return `<details style="${BOX}">${head}${sr}${body}</details>`;
 }
