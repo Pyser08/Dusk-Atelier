@@ -29,6 +29,7 @@
   "width": 640,
   "talk": "both",
   "settings": "chat",
+  "screens": { "side": {"frame": "sheet", "gap": 12, "heading": "대화", "title": "huge", "strip": "open", "row": "plain", "chosen": "fill", "open": "slide"} },
   "shape": "round"
  },
  "read": {

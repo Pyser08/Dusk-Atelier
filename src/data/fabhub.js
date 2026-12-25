@@ -6,12 +6,12 @@ import { createMoonFab } from "./fabmoon.js";
 
 // 12-24 새 화면에서는 막대 대신 달 하나(fabmoon.js). 누르면 고른 버튼이 펼쳐진다. 무엇을 넣을지·순서는 이 기기에 적어 둔다
 export const FAB_ITEMS_KEY = "dusk.ui.fabItems", FAB_MAX = 7;
-export const FAB_FIRST = ["home", "ask", "relmap", "regress", "persona", "quick"];
+export const FAB_FIRST = ["home", "ask", "relmap", "regress", "persona", "quick", "kitmove"];
 // 달에서 보이는 짧은 이름과 그림(막대의 긴 이름은 그대로 둔다)
 const FACE = { relmap: { name: "관계도", pic: "map" }, regress: { name: "채팅 이사", pic: "move" }, persona: { name: "이 봇에서의 나", pic: "me" }, ask: { name: "기억 묻기" } };
 /** 저장값 정리: { on: 고른 순서, off: 직접 뺀 것, shown: 켬/끔(고른 적 없으면 null) } */
 export function cleanFabItems(v) { const L = (x) => [...new Set((Array.isArray(x) ? x : []).filter((k) => typeof k === "string" && k))]; return { on: Array.isArray(v?.on) ? L(v.on) : null, off: L(v?.off), shown: typeof v?.shown === "boolean" ? v.shown : null }; }
-/** 지금 보일 순서. 애드온이 새로 붙인 칸은 뺀 적이 없으면 뒤에 저절로 붙는다(받은 기능이 안 보이는 일이 없게) */
+/** 지금 보일 순서. 애드온이 새로 붙인 칸과 새로 생긴 기본 칸(fresh)은 뺀 적이 없으면 뒤에 저절로 붙는다(받은 기능이 안 보이는 일이 없게) */
 export function fabOrder(choice, have, addonKeys) { const on = (choice.on ?? FAB_FIRST).filter((k) => have.has(k)); for (const k of addonKeys) if (!on.includes(k) && !choice.off.includes(k)) on.push(k); return on; }
 
 export function createFabHub(api, { log = () => {}, style = "bar", paint, onEdit = null } = {}) {
@@ -25,8 +25,9 @@ export function createFabHub(api, { log = () => {}, style = "bar", paint, onEdit
   const readChoice = () => (chosen ??= Promise.resolve().then(() => api.pluginStorage?.getItem?.(FAB_ITEMS_KEY)).then((v) => { choice = cleanFabItems(typeof v === "string" ? JSON.parse(v) : v); }).catch(() => {}));
   const saveChoice = async () => { await api.pluginStorage?.setItem?.(FAB_ITEMS_KEY, JSON.stringify(choice)); };
   const all = () => new Map([...core, ...addons().map((x) => [x.key, { ...core.get(x.key), ...x, ...FACE[x.key] }])]);
+  const auto = () => [...addons(), ...(choice.on ? [...core.values()].filter((x) => x.fresh) : [])].map((x) => x.key);
   const visible = () => choice.shown ?? items.size > 0;   // 켜고 끈 적이 없으면 애드온이 칸을 붙였을 때만(권한을 갑자기 묻지 않게)
-  const list = () => { if (style !== "moon") return addons(); if (!visible()) return []; const m = all(); return fabOrder(choice, m, addons().map((x) => x.key)).map((k) => m.get(k)); };
+  const list = () => { if (style !== "moon") return addons(); if (!visible()) return []; const m = all(); return fabOrder(choice, m, auto()).map((k) => m.get(k)); };
   const sync = () => serial(async () => {
     if (closing) return false; if (style === "moon") await readChoice();
     const l = list(); if (!l.length) { if (dock) await dock.hide(); return true; }   // 달에서 다 빼도 아무것도 안 그린다
@@ -45,7 +46,7 @@ export function createFabHub(api, { log = () => {}, style = "bar", paint, onEdit
     style: () => style,
     /** 새 화면 ↔ 이전 화면: 지금 것을 내리고 다른 모양으로 */
     setStyle: (v) => { if (style === v) return Promise.resolve(true); style = v; return serial(async () => { const d = dock; dock = null; if (d) await d.hide(); }).then(sync); },
-    async choice() { await readChoice(); const m = all(); return { items: fabOrder(choice, m, addons().map((x) => x.key)), have: [...m.values()].map((x) => ({ key: x.key, title: x.name ?? x.title, toggle: !!x.toggle, addon: items.size > 0 && addons().some((y) => y.key === x.key) })), shown: visible() && !!dock?.isOn() }; },
+    async choice() { await readChoice(); const m = all(); return { items: fabOrder(choice, m, auto()), have: [...m.values()].map((x) => ({ key: x.key, title: x.name ?? x.title, toggle: !!x.toggle, addon: items.size > 0 && addons().some((y) => y.key === x.key) })), shown: visible() && !!dock?.isOn() }; },
     async setChoice(on) { await readChoice(); const keys = [...all().keys()]; choice = { ...choice, on: on.slice(0, FAB_MAX), off: keys.filter((k) => !on.includes(k)) }; await saveChoice(); return sync(); },
     /** 다른 설정에서 다시 켠 칸: 뺐던 것을 도로 넣는다 */
     async want(key) { await readChoice(); if (!choice.off.includes(key)) return; choice = { ...choice, off: choice.off.filter((k) => k !== key), on: choice.on && [...choice.on, key] }; await saveChoice(); return sync(); },

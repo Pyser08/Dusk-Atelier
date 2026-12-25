@@ -15,6 +15,10 @@ export const POS_PRESETS = {
   right: { name: "오른손", s: { side: "R", menu: "R", send: "R", roll: "R" }, l: { side: { ax: "l", ay: "t", x: 12, y: 12 }, menu: "R", send: "R", roll: "R" } }
 };
 const num = (v, d) => Math.min(4000, Math.max(0, Math.round(Number(v)))) || d;
+/** 모서리에서 멀리 떨어진 자리: 창이 작아져도 화면 밖으로 나가지 않게 붙든다 */
+const far = (n, big) => (n > big ? `min(${n}px,100% - 60px)` : `${n}px`), EDGE = { l: "left", r: "right", t: "top", b: "bottom" };
+/** 떠 있는 자리 하나를 CSS로(!important 없이) */
+export const freeAt = (v) => `${EDGE[v.ax]}:calc(${far(v.x, 600)});${EDGE[v.ax === "l" ? "r" : "l"]}:auto;${EDGE[v.ay]}:calc(${far(v.y, 400)} + env(safe-area-inset-${EDGE[v.ay]}));${EDGE[v.ay === "t" ? "b" : "t"]}:auto`;
 /** 저장된 자리를 믿지 않고 고친다: 모르는 값은 기본 자리로 */
 export function normPos(pos) {
   const one = (k, v) => Object.fromEntries(POS_KEYS.map((n) => { const x = v?.[n]; if (x === "L" || x === "R") return [n, x]; if (x && typeof x === "object" && /^[lr]$/.test(x.ax) && /^[tb]$/.test(x.ay)) return [n, { ax: x.ax, ay: x.ay, x: num(x.x, 0), y: num(x.y, 0) }]; return [n, POS_PRESETS.basic[k][n]]; }));
@@ -50,13 +54,14 @@ export function buildSkin(opt = {}) {
   const P = normLayout(o.pos), S = ".risu-main-stage", BAR = ".risu-chat-input-bar", SIDE = ".sidebar-layout-slot", RAIL = `${SIDE} .rs-sidebar`, SET = `${SIDE} .setting-area`, TAB = `${S}>button.absolute`, MENU = `${BAR}>button:last-of-type:not(.button-icon-send):not([aria-labelledby=cancel])`, SEND = `${BAR}>:is(.button-icon-send,[aria-labelledby=cancel])`, LAST = ".chat-message-container:first-of-type .dn-t";
   // 자리 하나를 CSS로. e = 화면 가장자리 간격, b = 바닥 간격, small = 폰·태블릿(옆 목록 버튼이 쓰는 칸 옆에 붙을 수 있다)
   const env = (a) => (a === "b" ? " + env(safe-area-inset-bottom)" : a === "t" ? " + env(safe-area-inset-top)" : ""), full = { l: "left", r: "right", t: "top", b: "bottom" };
-  const free = (v, dx = 0) => `${full[v.ax]}:calc(${v.x + dx}px)!important;${full[v.ax === "l" ? "r" : "l"]}:auto!important;${full[v.ay]}:calc(${v.y}px${env(v.ay)})!important;${full[v.ay === "t" ? "b" : "t"]}:auto!important;`;
+  const free = (v, dx = 0) => `${full[v.ax]}:calc(${far(v.x + dx, 600)})!important;${full[v.ax === "l" ? "r" : "l"]}:auto!important;${full[v.ay]}:calc(${far(v.y, 400)}${env(v.ay)})!important;${full[v.ay === "t" ? "b" : "t"]}:auto!important;`;
   const FLOAT = "width:52px!important;height:52px!important;z-index:31!important;box-shadow:0 8px 24px -6px rgba(0,0,0,.55)!important;";
   function place(v, e, b, small) {
     const out = [], dock = small && typeof v.side === "string" ? v.side : "", pl = e + (dock === "L" ? 52 : 0), pr = e + (dock === "R" ? 52 : 0), n = { L: 0, R: 0 }, base = `calc(${b + 4}px + env(safe-area-inset-bottom))`;
     const slot = (sel, side) => { const i = n[side]++; out.push(`${sel}{${side === "L" ? `left:${pl + 4 + i * 44}px;right:auto` : `right:${pr + 4 + i * 44}px;left:auto`};bottom:${base}}`); };
     if (typeof v.send === "string") slot(SEND, v.send); else out.push(`${SEND}{position:fixed!important;${free(v.send)}${FLOAT}}`);
     if (typeof v.menu === "string") slot(MENU, v.menu); else out.push(`${MENU}{position:fixed!important;${free(v.menu)}${FLOAT}background:var(--dn-r)!important}`);
+    if (o.host && o.host !== "risu") slot(`${BAR}>.composer-expand-btn`, typeof v.send === "string" ? v.send : "R");   // 포켓·바드에만 있는 '크게 쓰기' 버튼
     const tl = n.L ? n.L * 44 + 12 : 20, tr = n.R ? n.R * 44 + 12 : 20, ST = `${BAR}>div:not(.risu-chat-menu)`;
     out.push(`${BAR}{padding:0 ${pr}px calc(${b}px + env(safe-area-inset-bottom)) ${pl}px!important}${BAR}>textarea{padding:13px ${tr}px 13px ${tl}px!important}${ST}{left:${pl + 4 + n.L * 44}px;bottom:${base}}${BAR}:has(>div:not(.risu-chat-menu))>textarea{padding-left:${n.L * 44 + 56}px!important}`);
     out.push(typeof v.menu === "string" ? `.risu-chat-menu{${v.menu === "L" ? `left:${pl}px!important;right:auto` : `right:${pr}px!important;left:auto`}!important;bottom:calc(100% + 4px)!important;transform-origin:${v.menu === "L" ? "24px" : "calc(100% - 24px)"} 100%}` : `.risu-chat-menu{position:fixed!important;z-index:32;${free({ ...v.menu, y: v.menu.y + 60 })}transform-origin:${v.menu.ax === "l" ? "24px" : "calc(100% - 24px)"} ${v.menu.ay === "b" ? "100%" : "0"};max-height:calc(100dvh - ${v.menu.y + 84}px)!important}`);
@@ -146,7 +151,7 @@ ${RAIL} [role=listitem]:has(>.bg-white) .sidebar-avatar{box-shadow:0 0 0 3px var
 .risu-sidebar-popout>div{display:none}
 .risu-sidebar-popout .ico{width:100%!important;height:44px!important;min-height:44px!important;justify-content:flex-start!important;gap:12px;padding:0 12px;border-radius:14px!important;background:none!important;box-shadow:none!important;color:var(--risu-theme-textcolor);font-size:15px}
 .risu-sidebar-popout .ico svg{width:20px;height:20px;color:var(--dn-s)}.risu-sidebar-popout .ico:active{background:var(--dn-hi)!important}
-.risu-sidebar-popout .ico:nth-of-type(1)::after{content:"${L[0]}"}.risu-sidebar-popout .ico:nth-of-type(2)::after{content:"${L[1]}"}.risu-sidebar-popout .ico:nth-of-type(3)::after{content:"${L[2]}"}.risu-sidebar-popout .ico:last-of-type::after{content:"${L[3]}"}
+.risu-sidebar-popout .ico:nth-of-type(1)::after{content:"${L[0]}"}.risu-sidebar-popout .ico:nth-of-type(2)::after{content:"${L[1]}"}.risu-sidebar-popout .ico:nth-of-type(3)::after{content:"${L[2]}"}.risu-sidebar-popout .ico:has(>div)::after{content:"플러그인"}.risu-sidebar-popout .ico:last-of-type::after{content:"${L[3]}"}.risu-sidebar-popout .ico[x-dk-name]::after{content:attr(x-dk-name)}
 ${RAIL}:has(.risu-sidebar-popout){z-index:40;overflow:visible}
 @media(hover:hover){${TAB}:hover,.risu-sidebar-popout .ico:hover{background:var(--dn-hi)!important}.avatar:hover .sidebar-avatar{transform:scale(1.06)}}
 .risu-sidebar-tabs{bottom:0!important;height:44px!important;min-height:44px!important;margin-bottom:12px;padding:4px;border:0!important;border-radius:16px!important;background:var(--dn-r)}
@@ -154,6 +159,8 @@ ${RAIL}:has(.risu-sidebar-popout){z-index:40;overflow:visible}
 ${SET}{padding:12px 16px 12px!important}.risu-sidebar-tabs+div[class*="max-h-"]>button:first-child{bottom:0!important;min-height:44px;border:0!important;border-radius:16px!important;background:var(--dn-r)!important;font-size:15px;font-weight:600;flex:none}.risu-sidebar-tabs+div[class*="max-h-"]>button:first-child:active{transform:scale(.98)}.risu-sidebar-tabs+div[class*="max-h-"]{height:auto!important;max-height:none!important;flex:1 1 0;min-height:0}
 .risu-sidebar-tabs+div[class*="max-h-"]>.border-t>.flex.items-center:first-child{margin:4px 0 0 -8px!important}.risu-sidebar-tabs+div[class*="max-h-"]>.border-t>.flex.items-center:first-child>button{width:44px;height:44px;margin-right:0!important;display:flex;align-items:center;justify-content:center;border-radius:14px}.risu-sidebar-tabs+div[class*="max-h-"]>.border-t>.flex.items-center:first-child>button:active{transform:scale(.88);background:var(--dn-hi)}
 ${SET}>button:first-child{display:none!important}
+/* 색을 입힌 채팅 폴더: 색이 늘 짙어서 밝은 꾸미기의 글자가 묻힌다 */
+${SET} [class*="bg-"][class*="-900"]:not(.min-h-10),${SET} [class*="bg-"][class*="-900"]:not(.min-h-10) *{color:#fff!important}
 /* 채팅 목록: 이름이 먼저. 버튼은 고른 채팅에만 */
 .risu-chat-row{min-height:48px;padding:0 4px 0 12px!important;gap:8px;border-radius:14px!important;transition:background-color .15s}
 .risu-chat-row>span{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-size:15px}

@@ -1,0 +1,474 @@
+{
+ "risukit": 1,
+ "name": "탁상 라디오",
+ "by": "Dusk",
+ "about": "청록 칠을 입힌 오래된 라디오. 이야기를 고르면 눈금판에 불이 켜져요.",
+ "look": {
+  "colors": {
+   "bg": "#eef3f1",
+   "panel": "#fbfdfc",
+   "raise": "#ffffff",
+   "high": "#d8e6e1",
+   "text": "#14211f",
+   "sub": "#4d615c",
+   "line": "#c9d8d3",
+   "accent": "#c8391d",
+   "on": "#ffffff",
+   "me": "#1d5a55",
+   "meText": "#ffffff",
+   "say": "#0e665c",
+   "act": "#5a6f69"
+  },
+  "font": "sans",
+  "size": 16,
+  "width": 840,
+  "shape": "round",
+  "talk": "bubble",
+  "mark": "wave",
+  "backdrop": {
+   "image": "air",
+   "fit": "cover",
+   "dim": 0.6
+  },
+  "screens": {
+   "settings": {
+    "flow": "list",
+    "at": "left",
+    "wide": 248,
+    "tall": 58,
+    "gap": 8,
+    "item": "image:stn",
+    "on": "image:stn-on",
+    "point": "#ffc766",
+    "draw": "edge",
+    "text": "left",
+    "pad": [
+     6,
+     10,
+     8,
+     32
+    ],
+    "ink": "#dceae6",
+    "inkOn": "#2a1a05",
+    "icon": "hide",
+    "notes": {
+     "bot": "AI 모델과 프롬프트",
+     "persona": "이야기 속의 나",
+     "other": "기억·음성·그림 AI",
+     "screen": "테마와 글자 크기",
+     "lang": "메뉴에 쓰는 말",
+     "access": "보기 편하게",
+     "module": "더해 쓰는 묶음",
+     "plugin": "새 기능 넣기",
+     "account": "저장과 백업",
+     "key": "빠른 키",
+     "advanced": "세세한 설정",
+     "thanks": "도와준 분들"
+    },
+    "heading": "주파수 맞추기",
+    "tone": "#113b38",
+    "wrap": "page",
+    "frame": "none",
+    "title": "left",
+    "open": "slide"
+   },
+   "chat": {
+    "char": "none",
+    "face": "ring",
+    "name": "big",
+    "split": "wave",
+    "tools": "plate",
+    "roll": "apart",
+    "head": "row"
+   },
+   "input": {
+    "frame": "box",
+    "dock": true,
+    "tone": "#1d5a55",
+    "point": "#ffc766",
+    "fill": "#ffe3a6",
+    "send": "circle",
+    "say": "송출",
+    "place": "outside",
+    "menu": "grid"
+   },
+   "side": {
+    "frame": "none",
+    "gap": 12,
+    "tone": "#1d5a55",
+    "point": "#ffc766",
+    "head": "image:top",
+    "headTall": 104,
+    "tail": "image:feet",
+    "tailTall": 32,
+    "strip": "capsule",
+    "stripTone": "#113b38",
+    "rail": "left",
+    "face": "round",
+    "row": "image:key",
+    "chosen": "image:key-on",
+    "ink": "#dceae6",
+    "inkOn": "#2a1a05",
+    "new": "top",
+    "tools": "below",
+    "open": "rise"
+   },
+   "home": {
+    "card": "line",
+    "title": "left",
+    "place": "grid"
+   },
+   "window": {
+    "frame": "sheet",
+    "title": "left",
+    "open": "zoom",
+    "buttons": "even"
+   },
+   "control": {
+    "button": "flat",
+    "tool": "dot",
+    "icon": "bold",
+    "icons": {
+     "list": "set",
+     "more": "grid",
+     "prev": "back",
+     "next": "fwd"
+    },
+    "field": "fill",
+    "switch": "lamp",
+    "tabs": "pill",
+    "row": "line",
+    "bar": "cells"
+   }
+  }
+ },
+ "images": {
+  "top": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 384 104' preserveAspectRatio='none'><path d='M72 60V28a14 14 0 0 1 14-14h176a14 14 0 0 1 14 14v32' fill='none' stroke='#c5d3cf' stroke-width='9'/><path d='M330 52L372 8' stroke='#c5d3cf' stroke-width='4' stroke-linecap='round'/><circle cx='372' cy='8' r='5' fill='#e0452a'/><path d='M0 104V62a18 18 0 0 1 18-18h348a18 18 0 0 1 18 18v42z' fill='#1d5a55'/><path d='M18 45.500h348' stroke='#2b746c' stroke-width='3' stroke-linecap='round'/><rect x='28' y='62' width='328' height='5' rx='2.5' fill='#113b38'/><rect x='28' y='73' width='328' height='5' rx='2.5' fill='#113b38'/><rect x='28' y='84' width='328' height='5' rx='2.5' fill='#113b38'/><rect x='28' y='95' width='328' height='5' rx='2.5' fill='#113b38'/></svg>",
+  "feet": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 384 32' preserveAspectRatio='none'><path d='M44 20h44v8a4 4 0 0 1-4 4H48a4 4 0 0 1-4-4zM296 20h44v8a4 4 0 0 1-4 4h-36a4 4 0 0 1-4-4z' fill='#113b38'/><path d='M0 0h384v6a18 18 0 0 1-18 18H18A18 18 0 0 1 0 6z' fill='#1d5a55'/></svg>",
+  "key": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 90'><rect x='0' y='0' width='90' height='90' rx='16' fill='#113b38'/><rect x='0' y='0' width='90' height='84' rx='16' fill='#174a46'/><path d='M16 2h58' stroke='#2b746c' stroke-width='3' stroke-linecap='round'/></svg>",
+  "stn": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 90'><rect x='0' y='0' width='90' height='90' rx='16' fill='#113b38'/><rect x='0' y='0' width='90' height='84' rx='16' fill='#1d5a55'/><path d='M16 2h58' stroke='#2b746c' stroke-width='3' stroke-linecap='round'/><circle cx='19' cy='44' r='9' fill='#2b746c'/><circle cx='19' cy='44' r='6' fill='#0c2a28'/></svg>",
+  "stn-on": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 90'><rect x='0' y='0' width='90' height='90' rx='16' fill='#ffc766'/><rect x='4' y='4' width='82' height='82' rx='13' fill='#ffe3a6'/><circle cx='19' cy='44' r='9' fill='#ffffff'/><circle cx='19' cy='44' r='6' fill='#e0452a'/></svg>",
+  "key-on": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 90'><rect x='0' y='0' width='90' height='90' rx='16' fill='#ffc766'/><rect x='4' y='4' width='82' height='82' rx='13' fill='#ffe3a6'/><rect x='12' y='14' width='5' height='62' rx='2.5' fill='#e0452a'/></svg>",
+  "grille": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 330 140'><rect x='0' y='0' width='330' height='140' fill='#1d5a55'/><circle cx='10' cy='10' r='5' fill='#113b38'/><circle cx='30' cy='10' r='5' fill='#113b38'/><circle cx='50' cy='10' r='5' fill='#113b38'/><circle cx='70' cy='10' r='5' fill='#113b38'/><circle cx='90' cy='10' r='5' fill='#113b38'/><circle cx='110' cy='10' r='5' fill='#113b38'/><circle cx='130' cy='10' r='5' fill='#113b38'/><circle cx='150' cy='10' r='5' fill='#113b38'/><circle cx='170' cy='10' r='5' fill='#113b38'/><circle cx='190' cy='10' r='5' fill='#113b38'/><circle cx='210' cy='10' r='5' fill='#113b38'/><circle cx='230' cy='10' r='5' fill='#113b38'/><circle cx='250' cy='10' r='5' fill='#113b38'/><circle cx='270' cy='10' r='5' fill='#113b38'/><circle cx='290' cy='10' r='5' fill='#113b38'/><circle cx='310' cy='10' r='5' fill='#113b38'/><circle cx='20' cy='27' r='5' fill='#113b38'/><circle cx='40' cy='27' r='5' fill='#113b38'/><circle cx='60' cy='27' r='5' fill='#113b38'/><circle cx='80' cy='27' r='5' fill='#113b38'/><circle cx='100' cy='27' r='5' fill='#113b38'/><circle cx='120' cy='27' r='5' fill='#113b38'/><circle cx='140' cy='27' r='5' fill='#113b38'/><circle cx='160' cy='27' r='5' fill='#113b38'/><circle cx='180' cy='27' r='5' fill='#113b38'/><circle cx='200' cy='27' r='5' fill='#113b38'/><circle cx='220' cy='27' r='5' fill='#113b38'/><circle cx='240' cy='27' r='5' fill='#113b38'/><circle cx='260' cy='27' r='5' fill='#113b38'/><circle cx='280' cy='27' r='5' fill='#113b38'/><circle cx='300' cy='27' r='5' fill='#113b38'/><circle cx='320' cy='27' r='5' fill='#113b38'/><circle cx='10' cy='44' r='5' fill='#113b38'/><circle cx='30' cy='44' r='5' fill='#113b38'/><circle cx='50' cy='44' r='5' fill='#113b38'/><circle cx='70' cy='44' r='5' fill='#113b38'/><circle cx='90' cy='44' r='5' fill='#113b38'/><circle cx='110' cy='44' r='5' fill='#113b38'/><circle cx='130' cy='44' r='5' fill='#113b38'/><circle cx='150' cy='44' r='5' fill='#113b38'/><circle cx='170' cy='44' r='5' fill='#113b38'/><circle cx='190' cy='44' r='5' fill='#113b38'/><circle cx='210' cy='44' r='5' fill='#113b38'/><circle cx='230' cy='44' r='5' fill='#113b38'/><circle cx='250' cy='44' r='5' fill='#113b38'/><circle cx='270' cy='44' r='5' fill='#113b38'/><circle cx='290' cy='44' r='5' fill='#113b38'/><circle cx='310' cy='44' r='5' fill='#113b38'/><circle cx='20' cy='61' r='5' fill='#113b38'/><circle cx='40' cy='61' r='5' fill='#113b38'/><circle cx='60' cy='61' r='5' fill='#113b38'/><circle cx='80' cy='61' r='5' fill='#113b38'/><circle cx='100' cy='61' r='5' fill='#113b38'/><circle cx='120' cy='61' r='5' fill='#113b38'/><circle cx='140' cy='61' r='5' fill='#113b38'/><circle cx='160' cy='61' r='5' fill='#113b38'/><circle cx='180' cy='61' r='5' fill='#113b38'/><circle cx='200' cy='61' r='5' fill='#113b38'/><circle cx='220' cy='61' r='5' fill='#113b38'/><circle cx='240' cy='61' r='5' fill='#113b38'/><circle cx='260' cy='61' r='5' fill='#113b38'/><circle cx='280' cy='61' r='5' fill='#113b38'/><circle cx='300' cy='61' r='5' fill='#113b38'/><circle cx='320' cy='61' r='5' fill='#113b38'/><circle cx='10' cy='78' r='5' fill='#113b38'/><circle cx='30' cy='78' r='5' fill='#113b38'/><circle cx='50' cy='78' r='5' fill='#113b38'/><circle cx='70' cy='78' r='5' fill='#113b38'/><circle cx='90' cy='78' r='5' fill='#113b38'/><circle cx='110' cy='78' r='5' fill='#113b38'/><circle cx='130' cy='78' r='5' fill='#113b38'/><circle cx='150' cy='78' r='5' fill='#113b38'/><circle cx='170' cy='78' r='5' fill='#113b38'/><circle cx='190' cy='78' r='5' fill='#113b38'/><circle cx='210' cy='78' r='5' fill='#113b38'/><circle cx='230' cy='78' r='5' fill='#113b38'/><circle cx='250' cy='78' r='5' fill='#113b38'/><circle cx='270' cy='78' r='5' fill='#113b38'/><circle cx='290' cy='78' r='5' fill='#113b38'/><circle cx='310' cy='78' r='5' fill='#113b38'/><circle cx='20' cy='95' r='5' fill='#113b38'/><circle cx='40' cy='95' r='5' fill='#113b38'/><circle cx='60' cy='95' r='5' fill='#113b38'/><circle cx='80' cy='95' r='5' fill='#113b38'/><circle cx='100' cy='95' r='5' fill='#113b38'/><circle cx='120' cy='95' r='5' fill='#113b38'/><circle cx='140' cy='95' r='5' fill='#113b38'/><circle cx='160' cy='95' r='5' fill='#113b38'/><circle cx='180' cy='95' r='5' fill='#113b38'/><circle cx='200' cy='95' r='5' fill='#113b38'/><circle cx='220' cy='95' r='5' fill='#113b38'/><circle cx='240' cy='95' r='5' fill='#113b38'/><circle cx='260' cy='95' r='5' fill='#113b38'/><circle cx='280' cy='95' r='5' fill='#113b38'/><circle cx='300' cy='95' r='5' fill='#113b38'/><circle cx='320' cy='95' r='5' fill='#113b38'/><circle cx='10' cy='112' r='5' fill='#113b38'/><circle cx='30' cy='112' r='5' fill='#113b38'/><circle cx='50' cy='112' r='5' fill='#113b38'/><circle cx='70' cy='112' r='5' fill='#113b38'/><circle cx='90' cy='112' r='5' fill='#113b38'/><circle cx='110' cy='112' r='5' fill='#113b38'/><circle cx='130' cy='112' r='5' fill='#113b38'/><circle cx='150' cy='112' r='5' fill='#113b38'/><circle cx='170' cy='112' r='5' fill='#113b38'/><circle cx='190' cy='112' r='5' fill='#113b38'/><circle cx='210' cy='112' r='5' fill='#113b38'/><circle cx='230' cy='112' r='5' fill='#113b38'/><circle cx='250' cy='112' r='5' fill='#113b38'/><circle cx='270' cy='112' r='5' fill='#113b38'/><circle cx='290' cy='112' r='5' fill='#113b38'/><circle cx='310' cy='112' r='5' fill='#113b38'/><circle cx='20' cy='129' r='5' fill='#113b38'/><circle cx='40' cy='129' r='5' fill='#113b38'/><circle cx='60' cy='129' r='5' fill='#113b38'/><circle cx='80' cy='129' r='5' fill='#113b38'/><circle cx='100' cy='129' r='5' fill='#113b38'/><circle cx='120' cy='129' r='5' fill='#113b38'/><circle cx='140' cy='129' r='5' fill='#113b38'/><circle cx='160' cy='129' r='5' fill='#113b38'/><circle cx='180' cy='129' r='5' fill='#113b38'/><circle cx='200' cy='129' r='5' fill='#113b38'/><circle cx='220' cy='129' r='5' fill='#113b38'/><circle cx='240' cy='129' r='5' fill='#113b38'/><circle cx='260' cy='129' r='5' fill='#113b38'/><circle cx='280' cy='129' r='5' fill='#113b38'/><circle cx='300' cy='129' r='5' fill='#113b38'/><circle cx='320' cy='129' r='5' fill='#113b38'/></svg>",
+  "scale": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 72'><rect x='0' y='0' width='600' height='72' rx='10' fill='#ffe3a6'/><rect x='20' y='30' width='2.5' height='26' fill='#2a1a05'/><rect x='34' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='48' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='62' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='76' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='90' y='30' width='2.5' height='26' fill='#2a1a05'/><rect x='104' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='118' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='132' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='146' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='160' y='30' width='2.5' height='26' fill='#2a1a05'/><rect x='174' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='188' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='202' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='216' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='230' y='30' width='2.5' height='26' fill='#2a1a05'/><rect x='244' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='258' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='272' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='286' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='300' y='30' width='2.5' height='26' fill='#2a1a05'/><rect x='314' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='328' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='342' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='356' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='370' y='30' width='2.5' height='26' fill='#2a1a05'/><rect x='384' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='398' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='412' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='426' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='440' y='30' width='2.5' height='26' fill='#2a1a05'/><rect x='454' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='468' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='482' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='496' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='510' y='30' width='2.5' height='26' fill='#2a1a05'/><rect x='524' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='538' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='552' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='566' y='40' width='2.5' height='16' fill='#2a1a05'/><rect x='580' y='30' width='2.5' height='26' fill='#2a1a05'/><rect x='20' y='62' width='562' height='2.5' fill='#2a1a05'/><rect x='388' y='8' width='5' height='60' rx='2.5' fill='#e0452a'/></svg>",
+  "air": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 700'><circle cx='1180' cy='250' r='70' fill='none' stroke='#cddfd9' stroke-width='2.500'/><circle cx='1180' cy='250' r='148' fill='none' stroke='#cddfd9' stroke-width='2.500'/><circle cx='1180' cy='250' r='226' fill='none' stroke='#cddfd9' stroke-width='2.500'/><circle cx='1180' cy='250' r='304' fill='none' stroke='#cddfd9' stroke-width='2.500'/><circle cx='1180' cy='250' r='382' fill='none' stroke='#cddfd9' stroke-width='2.500'/><circle cx='1180' cy='250' r='460' fill='none' stroke='#cddfd9' stroke-width='2.500'/><circle cx='1180' cy='250' r='538' fill='none' stroke='#cddfd9' stroke-width='2.500'/><circle cx='1180' cy='250' r='616' fill='none' stroke='#cddfd9' stroke-width='2.500'/><circle cx='1180' cy='250' r='694' fill='none' stroke='#cddfd9' stroke-width='2.500'/><circle cx='1180' cy='250' r='772' fill='none' stroke='#cddfd9' stroke-width='2.500'/><circle cx='1180' cy='250' r='850' fill='none' stroke='#cddfd9' stroke-width='2.500'/><circle cx='1180' cy='250' r='928' fill='none' stroke='#cddfd9' stroke-width='2.500'/><path d='M1180 250L1110 700M1180 250l70 450M1160 380h40M1144 480h72M1128 590h104M1160 380l56 100M1200 380l-56 100M1144 480l88 110M1216 480l-88 110' fill='none' stroke='#b9d0c9' stroke-width='6' stroke-linecap='round'/><circle cx='1180' cy='246' r='12' fill='#e9a08f'/></svg>",
+  "wave": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 1a11 11 0 1 1 0 22 11 11 0 0 1 0-22zm0 7.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z' fill='#e0452a' fill-rule='evenodd'/></svg>",
+  "set": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M17.500 2.200l.9 1.800L10 8h9.500A2.500 2.500 0 0 1 22 10.500v8a2.500 2.500 0 0 1-2.500 2.500h-15A2.500 2.500 0 0 1 2 18.500v-8A2.500 2.500 0 0 1 4.500 8h1zM8 11a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM14 11.500v2h5v-2zM14 15.500v2h5v-2z' fill-rule='evenodd'/></svg>",
+  "grid": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M6 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm6 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm6 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM6 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm6 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm6 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM6 16a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm6 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm6 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z'/></svg>",
+  "back": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M11 5v14L2 12zM21 5v14l-9-7z'/></svg>",
+  "fwd": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M13 5v14l9-7zM3 5v14l9-7z'/></svg>"
+ },
+ "my": {
+  "memo": {
+   "init": ""
+  },
+  "dice": {
+   "init": "–"
+  },
+  "tab": {
+   "init": 0,
+   "per": "all"
+  },
+  "note": {
+   "init": "",
+   "per": "all"
+  }
+ },
+ "parts": [
+  {
+   "id": "air",
+   "where": "top",
+   "size": "s",
+   "items": [
+    {
+     "t": "row",
+     "gap": 12,
+     "align": "center",
+     "class": "band",
+     "items": [
+      {
+       "t": "text",
+       "text": "ON AIR",
+       "size": "xs",
+       "weight": "bold",
+       "class": "lamp"
+      },
+      {
+       "t": "text",
+       "text": "{chat.name|새 방송}",
+       "weight": "bold",
+       "lines": 1,
+       "grow": true
+      },
+      {
+       "t": "text",
+       "text": "{now.time}",
+       "tone": "sub",
+       "size": "s"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "booth",
+   "where": "right",
+   "title": "방송 부스",
+   "icon": "headphones",
+   "size": "l",
+   "items": [
+    {
+     "t": "col",
+     "gap": 12,
+     "align": "start",
+     "class": "deck",
+     "items": [
+      {
+       "t": "face",
+       "who": "char",
+       "size": 120,
+       "class": "face"
+      },
+      {
+       "t": "text",
+       "text": "{char.name}",
+       "size": "l",
+       "weight": "bold",
+       "lines": 1
+      },
+      {
+       "t": "text",
+       "text": "{chat.count|0}마디째 방송 중",
+       "size": "s",
+       "class": "lit"
+      }
+     ]
+    },
+    {
+     "t": "tabs",
+     "key": "tab",
+     "tabs": [
+      {
+       "label": "다시 듣기",
+       "items": [
+        {
+         "t": "list",
+         "from": "chats",
+         "max": 8,
+         "empty": "아직 지난 방송이 없어요",
+         "do": {
+          "chat": "{item.index}"
+         },
+         "items": [
+          {
+           "t": "row",
+           "gap": 8,
+           "items": [
+            {
+             "t": "text",
+             "text": "{item.name}",
+             "lines": 1,
+             "grow": true
+            },
+            {
+             "t": "text",
+             "text": "{item.count}마디",
+             "size": "xs",
+             "tone": "sub"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "label": "사연",
+       "items": [
+        {
+         "t": "text",
+         "text": "{my.memo|기억해 둘 이야기를 적어 두세요}",
+         "lines": 8
+        },
+        {
+         "t": "button",
+         "label": "사연 쓰기",
+         "icon": "pencil",
+         "kind": "soft",
+         "do": {
+          "ask": "memo",
+          "label": "사연"
+         }
+        }
+       ]
+      },
+      {
+       "label": "주사위",
+       "items": [
+        {
+         "t": "text",
+         "text": "{my.dice}",
+         "size": "xxl",
+         "weight": "bold",
+         "align": "center"
+        },
+        {
+         "t": "grid",
+         "cols": 2,
+         "gap": 8,
+         "items": [
+          {
+           "t": "button",
+           "label": "D20",
+           "kind": "soft",
+           "do": {
+            "dice": {
+             "sides": 20,
+             "key": "dice"
+            }
+           }
+          },
+          {
+           "t": "button",
+           "label": "D100",
+           "kind": "soft",
+           "do": {
+            "dice": {
+             "sides": 100,
+             "key": "dice"
+            }
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "radio",
+   "where": "home",
+   "items": [
+    {
+     "t": "col",
+     "gap": 16,
+     "class": "body",
+     "items": [
+      {
+       "t": "grid",
+       "cols": 2,
+       "gap": 16,
+       "items": [
+        {
+         "t": "col",
+         "gap": 4,
+         "class": "lcd",
+         "items": [
+          {
+           "t": "text",
+           "text": "{now.date}",
+           "size": "s"
+          },
+          {
+           "t": "text",
+           "text": "{now.time}",
+           "size": "xl",
+           "weight": "bold",
+           "class": "clock"
+          },
+          {
+           "t": "text",
+           "text": "고요한 새벽이에요",
+           "size": "s",
+           "when": {
+            "value": "{now.part}",
+            "eq": "새벽"
+           }
+          },
+          {
+           "t": "text",
+           "text": "좋은 아침이에요",
+           "size": "s",
+           "when": {
+            "value": "{now.part}",
+            "eq": "아침"
+           }
+          },
+          {
+           "t": "text",
+           "text": "나른한 낮이에요",
+           "size": "s",
+           "when": {
+            "value": "{now.part}",
+            "eq": "낮"
+           }
+          },
+          {
+           "t": "text",
+           "text": "노을 지는 저녁이에요",
+           "size": "s",
+           "when": {
+            "value": "{now.part}",
+            "eq": "저녁"
+           }
+          },
+          {
+           "t": "text",
+           "text": "별이 뜨는 밤이에요",
+           "size": "s",
+           "when": {
+            "value": "{now.part}",
+            "eq": "밤"
+           }
+          }
+         ]
+        },
+        {
+         "t": "image",
+         "image": "grille",
+         "height": 148,
+         "fit": "cover",
+         "alt": "스피커"
+        }
+       ]
+      },
+      {
+       "t": "image",
+       "image": "scale",
+       "height": 56,
+       "fit": "cover",
+       "alt": "주파수 눈금"
+      },
+      {
+       "t": "row",
+       "gap": 12,
+       "align": "center",
+       "items": [
+        {
+         "t": "text",
+         "text": "{my.note|오늘 할 이야기를 적어 두세요}",
+         "lines": 2,
+         "grow": true,
+         "class": "note"
+        },
+        {
+         "t": "button",
+         "label": "적기",
+         "icon": "pencil",
+         "kind": "fill",
+         "do": {
+          "ask": "note",
+          "label": "오늘의 메모"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "css": ".ui-side-list{background-color:#1d5a55} .ui-button{box-shadow:inset 0 -3px 0 rgba(0,0,0,.14)} .ui-set-page{border-radius:24px} .ui-send::after{color:#ffffff} .dk-top{background:#fbfdfc} .ui-set-title::after{content:\"\";display:block;width:min(560px,62vw);height:44px;margin:16px 0 0;background:var(--dk-img-scale) 0 0/auto 100% no-repeat} .dk-x-clock{font-size:clamp(22px,3.2vw,40px)} .ui-bar::before{background:radial-gradient(circle,#113b38 2.500px,transparent 3px) 0 0/14px 14px,#1d5a55;border-top:3px solid #2b746c} .ui-input{background:linear-gradient(#ffc766,#ffe3a6 30%);color:#2a1a05;border:3px solid #113b38} .ui-send{background:radial-gradient(circle at 35% 25%,#ff7a5c,#e0452a 60%,#b52f18);color:#ffffff;box-shadow:0 0 0 4px #113b38,0 6px 12px rgba(0,0,0,.35)} .ui-plus{color:#113b38} .ui-plus::before{background:radial-gradient(circle at 35% 25%,#ffffff,#c5d3cf 60%,#8fa39d);box-shadow:0 0 0 3px #113b38} .dk-x-lamp{flex:none;padding:4px 10px;border-radius:6px;background:#e0452a;color:#ffffff;letter-spacing:.06em} .dk-x-deck{padding:26px 84px 20px 26px;border-radius:20px;color:#ffffff;background:radial-gradient(circle,#113b38 2.500px,transparent 3px) 0 0/14px 14px,#1d5a55} .dk-x-deck>.dk-x-face{border-radius:50%;box-shadow:0 0 0 5px #c5d3cf,0 0 0 10px #113b38} .dk-x-lit{padding:6px 14px;border-radius:8px;background:#ffe3a6;color:#2a1a05;font-weight:600} .dk-x-body{padding:20px;border-radius:24px;color:#ffffff;background:linear-gradient(#2b746c,#1d5a55 14px)} .dk-x-lcd{padding:16px;border-radius:14px;justify-content:center;color:#2a1a05;background:linear-gradient(#ffc766,#ffe3a6 40%);box-shadow:inset 0 0 0 3px #113b38}"
+}

@@ -1,10 +1,12 @@
 // 꾸미기 파일(risukit): 사람들이 바깥에서 AI와 함께 만든 JSON 한 장으로 리스를 꾸민다. 형식 설명은 docs/risu-skin/SKILL.md
 // 지킬 것: 파일 안의 코드는 절대 실행하지 않는다. 바깥 주소를 부르지 못한다. 리스 버튼을 숨기지 못한다. 틀린 곳은 사람과 AI가 읽을 수 있는 말로 알려 준다.
-import { buildSkin, normLayout, PALETTES, POS_PRESETS, LISTS } from "./risuskin.js";
+import { forHost } from "./risuskin-hosts.js";
+import { buildSkin, normLayout, PALETTES, POS_PRESETS, POS_KEYS, LISTS } from "./risuskin.js";
 import { KIT_ICONS } from "./risukit-icons.js";
 import { SETTINGS, settingsCss } from "./risuskin-settings.js";
+import { SCREENS, readScreens, makeCss, mapUi, checkUi } from "./risuskin-make.js";
 export const KIT_VERSION = 1;
-export const KIT_LIMIT = { file: 1500000, image: 400000, images: 12, imageSum: 1000000, css: 30000, parts: 10, blocks: 220, depth: 7 };
+export const KIT_LIMIT = { file: 1500000, image: 400000, images: 40, imageSum: 1000000, css: 30000, parts: 10, blocks: 220, depth: 7 };
 export const WHERE = { top: "채팅 위쪽 띠", left: "왼쪽 판", right: "오른쪽 판", screen: "전체 화면", float: "떠 있는 단추", home: "홈 화면 위" };
 export const COLOR_KEYS = ["bg", "panel", "raise", "high", "text", "sub", "line", "accent", "on", "me", "meText", "say", "act"];
 export const FONTS = { sans: "", serif: '"Nanum Myeongjo","Noto Serif KR",AppleMyungjo,Batang,Georgia,serif', round: '"SF Pro Rounded","NanumSquareRound","Nanum Gothic","Apple SD Gothic Neo","Malgun Gothic",ui-rounded,sans-serif', mono: 'ui-monospace,"SF Mono","D2Coding",Menlo,Consolas,"Apple SD Gothic Neo","Malgun Gothic",monospace' };
@@ -59,7 +61,8 @@ export function checkCss(raw) {
   const stack = []; let buf = ""; const ours = (sel) => pureSel(sel).split(",").every((x) => inKit(x) || /::(?:before|after)\s*$/.test(x));
   for (const ch of s) {
     if (ch === "{") { const h = buf.trim(); if (stack.length && !stack.at(-1).at) { bad.push(`css 규칙 안에 규칙을 넣지 마세요: ${h.slice(-50)}`); return bad; } if (h.startsWith("@") && !/^@(media|supports|(-webkit-)?keyframes)\b/i.test(h)) bad.push(`css에 ${h.split(/\s/)[0]} 은(는) 쓸 수 없어요.`); stack.push({ h, at: h.startsWith("@") }); buf = ""; }
-    else if (ch === "}") { const r = stack.pop(); if (!r) { bad.push("css의 중괄호 짝이 안 맞아요: }가 더 많아요."); return bad; } if (!r.at && !/^(?:from|to|[\d.]+%)(?:\s*,|$)/i.test(r.h) && !ours(r.h)) { const d = unesc(buf), m = HIDE.exec(d); if (m) bad.push(`리스 화면을 숨기거나 막는 css는 쓸 수 없어요: ${r.h.slice(0, 60)} { ${m[0].trim()} }`); else if (MOVE.test(d) && /button|\.button-icon|sidebar|\.risu-|\[aria|\.rs-|z-1100|bg-black/.test(r.h) && /(?:transform|translate|inset|left|right|top|bottom|margin[\w-]*|text-indent|position|animation[\w-]*|offset[\w-]*)\s*:/i.test(d)) bad.push(`리스 버튼 자리는 css로 옮기지 말고 layout을 쓰세요: ${r.h.slice(0, 60)}`); } buf = ""; }
+    else if (ch === "}") { const r = stack.pop(); if (!r) { bad.push("css의 중괄호 짝이 안 맞아요: }가 더 많아요."); return bad; } if (!r.at && !/^(?:from|to|[\d.]+%)(?:\s*,|$)/i.test(r.h) && /\.ui-/.test(r.h)) bad.push(...checkUi(r.h, unesc(buf)));   // 이름표로 쓴 규칙은 따로 더 촘촘히 본다
+      else if (!r.at && !/^(?:from|to|[\d.]+%)(?:\s*,|$)/i.test(r.h) && !ours(r.h)) { const d = unesc(buf), m = HIDE.exec(d); if (m) bad.push(`리스 화면을 숨기거나 막는 css는 쓸 수 없어요: ${r.h.slice(0, 60)} { ${m[0].trim()} }`); else if (MOVE.test(d) && /button|\.button-icon|sidebar|\.risu-|\[aria|\.rs-|z-1100|bg-black/.test(r.h) && /(?:transform|translate|inset|left|right|top|bottom|margin[\w-]*|text-indent|position|animation[\w-]*|offset[\w-]*)\s*:/i.test(d)) bad.push(`리스 버튼 자리는 css로 옮기지 말고 layout을 쓰세요: ${r.h.slice(0, 60)}`); } buf = ""; }
     else buf += ch;
   }
   if (stack.length) bad.push("css의 중괄호 짝이 안 맞아요: 닫지 않은 {가 있어요.");
@@ -100,9 +103,13 @@ export function parseKit(input) {
   const img = (at, v) => { if (v === undefined) return ""; if (!own(kit.images, v)) { E(at, `images에 "${v}" 그림이 없어요.`); return ""; } return v; };
 
   // 모양
-  const L = isObj(j.look) ? j.look : {}; extra("look", L, ["colors", "alt", "font", "size", "width", "shape", "talk", "settings", "mark", "backdrop", "fall"]);
+  const L = isObj(j.look) ? j.look : {}; extra("look", L, ["colors", "alt", "font", "size", "width", "shape", "talk", "settings", "screens", "mark", "backdrop", "fall"]);
   const colors = (at, v) => { if (v === undefined) return null; if (!isObj(v)) { E(at, "색 이름과 값을 묶은 { } 여야 해요."); return null; } extra(at, v, COLOR_KEYS); for (const k of COLOR_KEYS) if (v[k] !== undefined && !hex(v[k])) E(`${at}.${k}`, `색은 #1a2b3c처럼 적어 주세요. 지금 값: ${JSON.stringify(v[k])}`); return fillColors(v, (m) => W(at, m)); };
-  kit.look = { colors: colors("look.colors", L.colors) ?? fillColors({}), alt: colors("look.alt", L.alt), font: oneOf("look.font", L.font, Object.keys(FONTS), "sans"), size: range("look.size", L.size, 14, 22, 16), width: range("look.width", L.width, 560, 960, 720), shape: oneOf("look.shape", L.shape, Object.keys(SHAPES), "round"), talk: oneOf("look.talk", L.talk, TALKS, "bubble"), settings: oneOf("look.settings", L.settings, SETTINGS, "list"), mark: img("look.mark", L.mark) };
+  kit.look = { colors: colors("look.colors", L.colors) ?? fillColors({}), alt: colors("look.alt", L.alt), font: oneOf("look.font", L.font, Object.keys(FONTS), "sans"), size: range("look.size", L.size, 14, 22, 16), width: range("look.width", L.width, 560, 960, 720), shape: oneOf("look.shape", L.shape, Object.keys(SHAPES), "round"), talk: oneOf("look.talk", L.talk, TALKS, "bubble"), settings: isObj(L.settings) ? "list" : oneOf("look.settings", L.settings, SETTINGS, "list"), mark: img("look.mark", L.mark) };
+  // 화면마다 새로 짓기. settings에 바로 { }를 적어도 받아 준다
+  const scr = readScreens(isObj(L.settings) ? { ...(isObj(L.screens) ? L.screens : {}), settings: L.settings } : L.screens, { E, W, oneOf, img, isObj, own }); if (scr) { kit.look.screens = scr; const miss = Object.keys(SCREENS).filter((k) => !scr[k]); if (miss.length && typeof L.settings !== "string") W("look.screens", `${miss.join(", ")}이(가) 없어서 그 화면은 기본 모양이에요.`); }
+  else if (L.colors && L.settings !== undefined && L.settings !== "list" && kit.by !== "견본") W("look.settings", `"${L.settings}"만 적으면 견본과 같은 설정 화면이 나와요. look.screens로 이 주제만의 화면을 지어 주세요.`);
+  if (scr?.settings) for (const [k, need] of [["settings", ["badge", "mark"]], ["chat", ["face", "mark"]], ["chat", ["split", "mark"]], ["input", ["send", "mark"]], ["control", ["switch", "mark"]]]) if (scr[k]?.[need[0]] === need[1] && !kit.look.mark) W(`look.screens.${k}.${need[0]}`, "look.mark에 그림이 없어서 기본 마름모로 그려요.");
   if (isObj(L.backdrop)) { extra("look.backdrop", L.backdrop, ["image", "fit", "dim"]); kit.look.backdrop = { image: img("look.backdrop.image", L.backdrop.image), fit: oneOf("look.backdrop.fit", L.backdrop.fit, ["cover", "bottom", "tile"], "cover"), dim: range("look.backdrop.dim", L.backdrop.dim, 0, 0.95, 0.5) }; }
   if (isObj(L.fall)) { extra("look.fall", L.fall, ["image", "count", "size", "speed"]); kit.look.fall = { image: img("look.fall.image", L.fall.image), count: Math.round(range("look.fall.count", L.fall.count, 1, 16, 8)), size: range("look.fall.size", L.fall.size, 6, 48, 18), speed: oneOf("look.fall.speed", L.fall.speed, ["slow", "normal", "fast"], "slow") }; }
 
@@ -167,24 +174,51 @@ export function parseKit(input) {
 const L_NAME = { album: "단추 앨범", book: "펼친 수첩", chat: "대화 목록" };
 export function kitSummary(kit) {
   const n = Object.keys(kit.images).length, acts = new Set(); JSON.stringify(kit.parts, (k, v) => { if (isObj(v) && typeof v.k === "string") acts.add(v.k); return v; });
-  return [kit.look.alt ? "색 두 벌" : "색과 글꼴", ...(kit.look.backdrop || kit.look.fall ? ["배경 꾸밈"] : []), ...(L_NAME[kit.look.settings] ? [`설정 화면: ${L_NAME[kit.look.settings]}`] : []), ...(kit.layout ? ["버튼 자리·순서"] : []), ...kit.parts.map((p) => `${WHERE[p.where]}: ${p.title.replace(/\{[^}]*\}/g, "…") || "정보"}`), ...(n ? [`그림 ${n}장`] : []), ...(kit.css ? ["직접 쓴 꾸밈"] : []), ...(acts.has("setVar") ? ["누르면 이 채팅의 변수를 바꿔요"] : [])];
+  return [kit.look.alt ? "색 두 벌" : "색과 글꼴", ...(kit.look.backdrop || kit.look.fall ? ["배경 꾸밈"] : []), ...(kit.look.screens ? ["화면마다 새로 지은 모양"] : L_NAME[kit.look.settings] ? [`설정 화면: ${L_NAME[kit.look.settings]}`] : []), ...(kit.layout ? ["버튼 자리·순서"] : []), ...kit.parts.map((p) => `${WHERE[p.where]}: ${p.title.replace(/\{[^}]*\}/g, "…") || "정보"}`), ...(n ? [`그림 ${n}장`] : []), ...(kit.css ? ["직접 쓴 꾸밈"] : []), ...(acts.has("setVar") ? ["누르면 이 채팅의 변수를 바꿔요"] : [])];
 }
 
 /* ── 모양을 리스에 저장할 CSS로 ── */
 import { partsCss, kitCss } from "./risukit-view.js";
-export function kitSkin(kit, { alt = false, pos = null } = {}) {
-  const L = kit.look, c = alt && L.alt ? L.alt : L.colors, base = buildSkin({ palette: c, size: L.size, width: L.width, pos: kit.layout ?? pos }), B = L.backdrop, S = ".risu-main-stage", BAR = ".risu-chat-input-bar", F = FONTS[L.font], r = SHAPES[L.shape];
+// 폰에서 옆 목록 버튼이 붙은 쪽. 보내기·＋를 사람이 화면 아무 데나 끌어다 놓았으면 null(그 자리를 지킨다)
+const dockOf = (v) => { const { s, l } = normLayout(v); return [s.send, s.menu, l.send, l.menu].some((x) => typeof x === "object") ? null : typeof s.side === "string" ? s.side : "L"; };
+/** 마지막 말 찾기를 가볍게(12-25 렉): 말 칸은 모두 같은 div라 첫 칸이 곧 첫 번째다. of-type은 말 하나만 바뀌어도 모든 말을 다시 센다 */
+const light = (css) => css.replaceAll(".chat-message-container:first-of-type", ".chat-message-container:first-child");
+/** 이 꾸미기에서 버튼이 처음 보이는 자리. 파일의 배치(place)가 정한 쪽까지 담는다 */
+export function kitLayout(kit) {
+  const v = normLayout(kit.layout), p = kit.look.screens?.input?.place; if (!p || p === "inside" || dockOf(kit.layout) === null) return v;
+  if (p === "right" || p === "swap") { for (const d of ["s", "l"]) { v[d].menu = "R"; v[d].send = p === "swap" ? "L" : "R"; } v.s.side = "R"; } else { for (const d of ["s", "l"]) { v[d].menu = "L"; v[d].send = "R"; } if (p === "stack" || p === "wide") v.s.side = "L"; }
+  return v;
+}
+/** 사람이 옮긴 자리(pos)를 파일의 배치와 합친다. 옮긴 버튼만 움직이고 나머지는 파일이 정한 자리에 남는다.
+    글 칸 안에서 왼쪽·오른쪽을 바꿨으면 그 기기에서는 기본 배치로 바꾼다(skip) */
+function movedOf(kit, pos) {
+  const dock = dockOf(kit.layout); if (!pos) return { pos: kit.layout, dock, mv: null };
+  const start = normLayout(kit.layout), show = kitLayout(kit), P = normLayout(pos), place = kit.look.screens?.input?.place, mv = {};
+  for (const d of ["s", "l"]) {
+    const diff = (k) => JSON.stringify(P[d][k]) !== JSON.stringify(show[d][k]), str = (k) => diff(k) && typeof P[d][k] === "string", free = (k) => (diff(k) && typeof P[d][k] === "object" ? P[d][k] : null);
+    const skip = !!place && place !== "inside" && (str("send") || str("menu") || (d === "s" && str("side") && place !== "outside" && place !== "crown"));
+    mv[d] = { skip, send: free("send"), menu: free("menu"), side: free("side") }; if (!skip) for (const k of POS_KEYS) if (!diff(k)) P[d][k] = start[d][k];
+  }
+  return { pos: P, dock: dock === null ? null : typeof P.s.side === "string" ? P.s.side : dock, mv };
+}
+export function kitSkin(kit, { alt = false, pos = null, host = "risu" } = {}) {
+  const at = movedOf(kit, pos), lay = normLayout(at.pos), lift = ["s", "l"].some((d) => typeof lay[d].send === "object" || typeof lay[d].menu === "object");
+  const L = kit.look, c = alt && L.alt ? L.alt : L.colors, base = buildSkin({ palette: c, size: L.size, width: L.width, pos: at.pos, host }), B = L.backdrop, S = ".risu-main-stage", BAR = ".risu-chat-input-bar", F = FONTS[L.font], r = SHAPES[L.shape];
   const talk = { bubble: "", both: ".dn-char .dn-b{justify-self:start;max-width:min(88%,600px);margin-top:4px;padding:12px 16px;border-radius:6px 20px 20px 20px;background:var(--dn-r)}.dn-char .dn-b:has(textarea){max-width:100%;width:100%}", novel: ".dn-char .dn-h{min-height:0}.dn-char .dn-a{display:none}.dn-char .dn-n{font-size:13px;letter-spacing:.06em;color:var(--dn-ac)}.dn .chattext{line-height:1.95!important}.dn-char .chattext p{text-indent:1em}.dn-user .dn-b{border-radius:0;background:none;padding:4px 0 4px 16px;border-left:2px solid var(--dn-ac)}.dn-user .chattext,.dn-user .chattext p,.dn-user .chattext strong{color:var(--risu-theme-textcolor)!important}", card: ".dn-char{margin:8px 0;padding:16px 20px;border:1px solid var(--risu-theme-borderc);border-radius:24px;background:var(--dn-c)}.dn-char .dn-t{margin-right:-8px}" }[L.talk];
   const shape = L.shape === "round" ? "" : `#app :is(.risu-field,.risu-btn,.risu-seg,.risu-seg>button,.risu-panel,.risu-list,.risu-card,.risu-chat-menu,.risu-chat-menu>div,.risu-chat-row,.risu-sidebar-popout,.risu-sidebar-popout .ico,.risu-sidebar-tabs,.risu-sidebar-tabs>button,.sidebar-avatar,.dn-a>div,.dn-b,.dn-char,.dn-t button,${BAR}>textarea,${BAR}>button,${S}>button,.rs-setting-cont-3>button,.risu-accordion-head,.bg-black\\/50>div,.grid>button){border-radius:${L.shape === "sharp" ? r : 10}px!important}`;
   const day = c.day ? 1 : 0, back = B?.image ? `.dk-back::before{content:"";position:absolute;inset:0;background:var(--dk-img-${B.image}) ${B.fit === "tile" ? "0 0/160px repeat" : B.fit === "bottom" ? "50% 100%/max(100%,900px) auto no-repeat" : "50% 50%/cover no-repeat"}}.dk-back::after{content:"";position:absolute;inset:0;background:linear-gradient(color-mix(in srgb,${c.bg} ${Math.round(B.dim * 100)}%,transparent) 60%,${c.bg} calc(100% - 90px))}` : "";
   const imgs = Object.entries(kit.images).map(([k, v]) => `--dk-img-${k}:url("${v}")`).join(";");
+  // 내 말에 바탕이 깔리는가(책처럼 보이는 꾸미기는 깔지 않는다). 깔리면 그 위의 색, 아니면 화면의 색을 쓴다
+  const meFrame = L.screens?.chat?.me, bare = meFrame ? meFrame === "none" : L.talk === "novel";
+  const meInk = `.dn-user .chattext em{color:${bare ? c.act : c.meAct}!important}${L.talk === "novel" && !bare ? `.dn-user :is(.chattext,.chattext p,.chattext strong){color:${c.meText}!important}` : ""}`;
   const css = `${base.css}
 /* ══ 꾸미기 파일: ${kit.name.replace(/[*/\\<>]/g, "")} ══ */
 :root{--dk-rad:${L.shape === "sharp" ? 3 : L.shape === "soft" ? 10 : 20}px;--dk-rad2:${L.shape === "sharp" ? 2 : L.shape === "soft" ? 8 : 14}px;--dk-day:${day}${imgs ? ";" + imgs : ""}}
 ${F ? `:root{--risu-font-family:${F}!important}#app,#app :is(button,input,textarea,select,.chattext){font-family:${F}}` : ""}${talk}${shape}${back}
-${settingsCss(L.settings, { c, mark: L.mark ? `var(--dk-img-${L.mark})` : "", back: B?.image && B.fit !== "tile" ? `var(--dk-img-${B.image})` : "", dim: B?.dim })}
-.dn-user .chattext em{color:${c.meAct}!important}
+${settingsCss(L.screens?.settings ? "list" : L.settings, { c, mark: L.mark ? `var(--dk-img-${L.mark})` : "", back: B?.image && B.fit !== "tile" ? `var(--dk-img-${B.image})` : "", dim: B?.dim })}
+${meInk}
 ${partsCss(kit)}
-${kit.css}`;
-  return { css: kitCss(css), html: base.html, theme: base.theme };
+${L.screens ? makeCss({ ...L.screens, talk: L.talk }, { c, mark: L.mark ? `var(--dk-img-${L.mark})` : "", back: B?.image && B.fit !== "tile" ? `var(--dk-img-${B.image})` : "", dim: B?.dim, dock: at.dock, mv: at.mv, host, shade: (bg, accent = c.accent) => fillColors({ bg, accent }) }) : ""}
+${mapUi(kit.css)}`;
+  return { css: light(kitCss(forHost(css + (lift ? `\n#app#app ${S}>button.absolute{z-index:33!important}${host === "risu" ? `#app#app ${BAR}{z-index:32!important}` : ""}` : ""), host, kit, c, lift))), html: base.html, theme: base.theme };
 }
