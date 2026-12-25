@@ -203,6 +203,8 @@ button.rb-srow{width:100%;background:none;border-top:0;border-left:0;border-righ
 .rb-simple-note{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:var(--rb-r3);border:var(--rb-bw,1px) solid var(--rb-line);background:var(--rb-acc-soft)}
 .rb-simple-note .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;font-size:13.5px;color:var(--rb-sub);line-height:1.55}.rb-simple-note .t b{font-size:14.5px;color:var(--rb-text)}
 .rb-simple-note .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.rb-simple-note .rb-note-list{list-style:none;margin:8px 0;padding:0;display:grid;gap:8px;max-width:640px}.rb-note-list li{margin:0}.rb-note-list strong{font-weight:650;color:var(--rb-text);margin-right:4px}.rb-simple-note .t small{font-size:12.5px;line-height:1.5;color:var(--rb-sub);max-width:640px}
+@keyframes rb-note-in{from{opacity:0;transform:translateY(10px) scale(.985)}}.rb-simple-note{scroll-margin-top:84px}.rb-note-in{animation:rb-note-in .48s cubic-bezier(.2,1.25,.35,1) both}@media (prefers-reduced-motion:reduce){.rb-note-in{animation-duration:.01s}}
 @media (min-width:1000px){.rb-mem2-grid.has-adv{max-width:none;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
 
 .rb-topnav{flex-shrink:0;display:flex;gap:6px;padding:10px 16px;overflow-x:auto;scrollbar-width:thin;background:var(--rb-surf);border-bottom:var(--rb-bw,1px) solid var(--rb-line2)}

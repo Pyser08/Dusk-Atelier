@@ -29,15 +29,15 @@ export async function run(sc) {
   if (sc.seedVolPreset) kv.set("dusk-cache-volatile", JSON.stringify({ c: [headKey("PRESET 시스템 프롬프트 " + "규칙 ".repeat(400))] }));
   let hang = false; const slow = sc.slow ? { composeWait: 40, storyNow: () => (hang ? new Promise(() => {}) : null) } : {};   // 12-13 ev.slow: 그 턴은 기억 블록 만들기가 시간 초과
   let api = mkApi(), store = createMemoryStore(api), inj = createMemoryInjector(api, { store, ...slow }); await inj.start(); inj.setFinal(true); if (sc.fitOff) inj.gemTail.setFit(false);
-  const stuck = []; inj.gemTail.setOnSent((x) => { sentX = x; if (x.append?.postStuck) stuck.push(x.n); if (x.append) stuck.offWhy = !x.append.on && x.append.why ? x.append.why : undefined; });
+  const stuck = [], hook = () => inj.gemTail.setOnSent((x) => { sentX = x; if (x.append?.postStuck) stuck.push(x.n); if (x.append) stuck.offWhy = !x.append.on && x.append.why ? x.append.why : undefined; }); hook();
   await store.updateIndex((i) => { Object.assign(i.settings.inject, { trimOld: !sc.trimOff, trimLimit: sc.limit ?? 120000, geminiPdf: !!sc.pdf, appendCache: sc.append !== false, liftPost: sc.liftPost === true || (process.env.LP === "1" && sc.liftPost !== false), ...(process.env.AF === "1" || sc.autoFit ? { autoFit: true } : {}), fixedFront: sc.fixedFront !== false, ...(sc.inject ?? {}), ...(sc.injPos ? { position: sc.injPos } : {}) }); });
-  const view = (list) => { const L = list.map((m) => `${m.role}:${typeof m.content === "string" ? m.content : JSON.stringify(m.content)}`); if (!sc.hoist) return L.join("\n§\n"); return "SYS:" + list.filter((m) => m.role === "system").map((m) => m.content).join("\n") + "\n§\n" + L.filter((x) => !x.startsWith("system:")).join("\n§\n"); };
+  const view = (list) => { const L = list.map((m) => `${m.role}:${typeof m.content === "string" ? m.content : JSON.stringify(m.content)}${m.multimodals?.length ? JSON.stringify(m.multimodals) : ""}`); if (!sc.hoist) return L.join("\n§\n"); return "SYS:" + list.filter((m) => m.role === "system").map((m) => m.content).join("\n") + "\n§\n" + L.filter((x) => !x.startsWith("system:")).join("\n§\n"); };
   const prevs = [null, null], prevPcts = [null, null]; let prev = null, prevPct = null; const rows = [];
   for (let turn = 1; turn <= (sc.turns ?? 16); turn++) {
     const ev = sc.at?.[turn] ?? {};
     if (sc.alt) { prevs[cur] = prev; prevPcts[cur] = prevPct; cur = turn % 2; chat = chats[cur]; prev = prevs[cur]; prevPct = prevPcts[cur]; }
     if (ev.reload) { await new Promise((r) => setTimeout(r, 1000));   // 저장(0.6~0.8초 뒤)이 끝난 뒤 새로고침
-      api = mkApi(); store = createMemoryStore(api); inj = createMemoryInjector(api, { store, ...slow }); await inj.start(); inj.setFinal(true); }
+      api = mkApi(); store = createMemoryStore(api); inj = createMemoryInjector(api, { store, ...slow }); await inj.start(); inj.setFinal(true); sentX = null; hook(); }
     if (ev.newChat) { cur = 1; chat = chats[1]; prev = null; prevPct = null; await new Promise((r) => setTimeout(r, 700)); }   // 12-12 새 채팅으로 옮김(저장 지문 시험)
     hang = !!ev.slow;
     if (ev.gapMin) now += ev.gapMin * 60e3;
@@ -48,10 +48,13 @@ export async function run(sc) {
     if (ev.trimLastAi) { const a = ev.trimLastAi === 2 ? chat.message.findLastIndex((m, i, l) => m.role !== "user" && i < l.findLastIndex((x) => x.role !== "user")) : chat.message.findLastIndex((m) => m.role !== "user"); chat.message[a] = { ...chat.message[a], data: chat.message[a].data.replace(/ 그녀는 \d+번째 장면에서 5번 고개를 끄덕였다\./, "") }; }
     if (ev.swipe) { const a = chat.message.findLastIndex((m) => m.role !== "user"); chat.message[a] = { ...chat.message[a], data: `다른 응답 ${turn}: ` + long(turn + 100) }; }
     if (ev.deleteMid != null) chat.message.splice(ev.deleteMid, 2);
+    if (ev.reroll && chat.message.at(-1)?.role === "char") chat.message.pop();   // 12-25 다시 생성: 리스는 마지막 답을 지우고 다시 보낸다(regen은 답이 남은 채 보내는 옛 흉내)
     if (ev.editLastUser) { const u = chat.message.findLastIndex((m) => m.role === "user"); chat.message[u] = { ...chat.message[u], data: chat.message[u].data + " 그리고 웃는다" }; }
+    // 12-25 어쩔 수 없는 자리: 직전 요청에 있던 말을 고치거나 지웠으면 그 말부터는 이어질 수 없다
+    let must = Infinity; if (prev && rows.chatWas) { const now2 = new Map(chat.message.map((m) => [m.chatId, m.data])); for (const [id, was] of rows.chatWas) { const d = now2.get(id); if (d === was || (typeof d === "string" && d.startsWith(was) && rows.chatLast === id && !/^내 말/.test(was))) continue; let i = prev.indexOf(was.slice(0, 90)); if (i < 0) i = prev.indexOf(was.slice(0, 13)); if (i >= 0) must = Math.min(must, i); } }
     const NL = sc.trailNL ? "\n" : "";
     const userText = ev.same ? "계속" : `내 말 ${turn}: 그녀에게 다가가 오늘 있었던 일을 묻는다. 번호 ${turn}`;
-    if (!ev.regen && !ev.cont) chat.message.push({ role: "user", data: userText, chatId: "u" + turn });
+    if (!ev.regen && !ev.cont && !ev.reroll) chat.message.push({ role: "user", data: userText, chatId: "u" + turn });
     // 기록이 따라잡음(정리 위치): 직전 응답까지
     await store.updateFolder("c", chat.id, (f) => { f.cursor = { at: Math.max(-1, chat.message.length - 2 - (sc.lag ?? 0)) };
       f.people ??= {}; f.people["미나"] = { name: "미나", ctx: "always", records: Array.from({ length: sc.churn ? 40 : Math.min(turn, 12) }, (_, k) => ({ id: "r" + k, at: k * 2, kind: "A", text: `미나 기록 ${k} ${sc.memBig ? `턴 ${turn} ` + "실제 크기의 기억 글 ".repeat(sc.memBig) : ""}${ev.memChange && k === 0 ? "고침" : ""}${sc.churn ? ` 상태 ${sc.heavy ? turn : 0}-${k} ` + "세부 ".repeat(30) : ""}`, imp: 3 })) };
@@ -99,24 +102,32 @@ export async function run(sc) {
     if (sc.outlen !== false && !(sc.outlenOff && turn >= sc.outlenOff)) req = insertOutLen(req, { min: 1500, max: 3000 });
     if (sc.time !== false) req = insertTime(req, { date: `2026-01-${10 + (turn >> 2)}`, time: "10:00", place: "학교" });
     // 장기기억 리스너: 위키 → 기억(장기기억 훅 안에서 자르기·줄거리·기억 블록)
-    if (sc.wiki !== false && !(sc.wikiGap && turn % sc.wikiGap === 0)) req = replaceWikiMarker(req, `<!-- RISUPOT_WIKI_REFERENCE_START -->\n미나 위키 v${Math.floor(turn / (sc.wikiEvery ?? 3))}\n` + "인물 ".repeat(150), sc.wikiPos ?? "end", "system");
-    let out = await api.rep(req, "model");
+    if (sc.wiki !== false && !(sc.wikiGap && turn % sc.wikiGap === 0)) req = replaceWikiMarker(req, sc.wikiText ? sc.wikiText(turn) : `<!-- RISUPOT_WIKI_REFERENCE_START -->\n미나 위키 v${Math.floor(turn / (sc.wikiEvery ?? 3))}\n` + "인물 ".repeat(150), sc.wikiPos ?? "end", "system");
+    // 12-25 훅 순서: early = 다른 플러그인이 훅을 새로 달아 맨 뒤 훅이 먼저 불린 턴 · side = 기억 훅과 맨 뒤 훅 사이에 다른 모듈이 메인 모델을 따로 부름 · mark = 다른 플러그인이 끝에 자기 표식 글을 붙임
+    if (ev.early || sc.early?.(turn)) { req = await inj.finalRequest(req, "model"); let o = await api.rep(req, "model"); return o; }
+    const sideReq = [{ role: "system", content: "번역 지시 " + "규칙 ".repeat(30) }, { role: "user", content: `이 글을 번역해 ${turn}` }];
+    let out;
+    if (sc.side?.(turn) === "during") { const a = api.rep(req, "model"), b = (async () => inj.finalRequest(await api.rep(sideReq, "model"), "model"))(); out = await a; await b; }
+    else out = await api.rep(req, "model");
+    if (sc.side?.(turn) === "between") await inj.finalRequest(await api.rep(sideReq, "model"), "model");
+    if (sc.mark) out = [...out, { role: "user", content: "[다른 플러그인] 표식 글", memo: "other-plugin" }];
     // 장기기억 뒤·맨 뒤 훅 앞: 주사위·속마음 같은 다른 애드온
     if (sc.dice !== false) { let u = out.length - 1; while (u > 0 && out[u].role !== "user") u--; out = [...out.slice(0, u), { role: "system", content: `[Dusk Dice]\nRolls: ${turn * 37 % 100}` }, ...out.slice(u)]; }
       return inj.finalRequest(out, "model"); };
     if (sc.aux) { const ax = await api.rep([{ role: "system", content: "기억 분석 지시" }, { role: "user", content: "분석해" }], "submodel"); await inj.finalRequest(ax, "submodel"); }
     if (sc.cachePoint) { req[0] = { ...req[0], cachePoint: true }; const la = req.findLastIndex((m) => m.role === "assistant"); if (la >= 0) req[la] = { ...req[la], cachePoint: true }; }   // 리스 프리셋 캐시 지점(Claude)
     const raw = [...req, ...(sc.prefill ? [{ role: "assistant", content: "<thinking>" }] : []), ...(sc.afterPrefill ? [{ role: sc.afterPrefillRole ?? "system", content: sc.afterPrefill(turn) }] : [])];
-    let out = await hooks(req);
+    let out = await hooks(req); globalThis.__simOut?.(out);
     { const t = globalThis.__duskTrimDiag?.().at(-1); if (t && (t.moved || (t.learned && t.learned !== rows.lastLearned))) (rows.trimEv ??= []).push(`${turn}${t.moved ? "자름" : ""}${t.learned && t.learned !== rows.lastLearned ? `·배움${t.learned}` : ""}`); if (t?.learned) rows.lastLearned = t.learned; rows.blockTok = inj.lastRequest?.()?.manifest?.tokens ?? rows.blockTok; rows.sentTok = estTok(out.map((m) => typeof m.content === "string" ? m.content : "").join("\n")); (rows.sentArr ??= []).push(rows.sentTok); }
     // 12-10 신고 #148: Gemini로 바꿨을 때 끝이 model이면 400. Dusk 없이 보낸 요청(raw)은 user로 끝나는데 Dusk를 거친 요청이 model로 끝나면 기록
     // 12-11 배치 검사: 대화 말 순서가 원래와 같고, 원래 글(Dusk가 넣은 글 빼고)이 빠지지 않았는지
     { const memoSeq = (l) => l.filter((m) => typeof m.memo === "string" && m.memo && m.memo !== "dusk-lore").map((m) => m.memo).join(",");
       const keepCut = typeof sc.limit === "number" || sc.riskuCut || sc.risuMaxTok;   // 30% 자르기·리스 자르기는 옛 대화를 뺀다
-      const om = memoSeq(out), rm = sc.sysPart ? memoSeq(msgs.map((m) => ({ memo: m.chatId }))) : memoSeq(req.concat(sc.prefill ? [] : []));   // 일부만 system: 되돌린 뒤엔 채팅 순서와 같아야
-      if (!sc.pdf) { if (!keepCut && om !== rm) (rows.orderBad ??= []).push(turn); else if (keepCut && !rm.endsWith(om) && !sc.sysPart) (rows.orderBad ??= []).push(turn); }
+      const idx = new Map(chat.message.map((m, i) => [m.chatId, i])), seqOf = (l) => l.filter((m) => idx.has(m.memo)).map((m) => idx.get(m.memo)).filter((x, i, a) => !i || a[i - 1] !== x), om = seqOf(out), rm = seqOf(req);   // 채팅 순서대로 한 번씩, 요청에 있던 말은 모두(자르기는 앞에서부터만)
+      if (!sc.pdf && !sc.sysPart && (om.some((x, i) => i && x <= om[i - 1]) || rm.some((x) => !om.includes(x) && !(keepCut && x < (om[0] ?? 0))))) (rows.orderBad ??= []).push(turn);
+      const whole = new Map(); for (const m of out) if (m.memo) whole.set(m.memo, (whole.get(m.memo) ?? "") + String(m.content)); const kept = new Set([...whole].filter(([k, t]) => { const d = String(chat.message[idx.get(k)]?.data ?? "\0"); return t.includes(d.slice(0, 60)) && t.includes(d.slice(Math.floor(d.length * 0.3), Math.floor(d.length * 0.3) + 60)); }).map(([k]) => k));
       const all = out.map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content))).join("\n\u0000\n");
-      const lost = (sc.merge ? req.flatMap((m) => (m.role === "system" && !m.memo && typeof m.content === "string" ? m.content.split(/\n\n(?=(?:user|assistant): )/).map((content) => ({ ...m, content })) : [m])) : req).filter((m) => typeof m.content === "string" && m.content.trim() && !/^\s*(\[Dusk|<!-- RISUPOT_)/.test(m.content) && !(keepCut && ((typeof m.memo === "string" && m.memo) || (sc.sysAll && /^(user|assistant): /.test(m.content)))) && m.content.split("\n").map((l) => (sc.sysPart ? l.trim().replace(/^(user|assistant): /, "") : l.trim())).filter((l) => l.length > 3 && !/^<\/?[^<>]+>$/.test(l)).some((l) => !all.includes(l.slice(0, 120))));
+      const lost = (sc.merge ? req.flatMap((m) => (m.role === "system" && !m.memo && typeof m.content === "string" ? m.content.split(/\n\n(?=(?:user|assistant): )/).map((content) => ({ ...m, content })) : [m])) : req).filter((m) => typeof m.content === "string" && m.content.trim() && !kept.has(m.memo) && !/^\s*(\[Dusk|<!-- RISUPOT_)/.test(m.content) && !(keepCut && ((typeof m.memo === "string" && m.memo) || (sc.sysAll && /^(user|assistant): /.test(m.content)))) && m.content.split("\n").map((l) => (sc.sysPart ? l.trim().replace(/^(user|assistant): /, "") : l.trim())).filter((l) => l.length > 3 && !/^<\/?[^<>]+>$/.test(l)).some((l) => !all.includes(l.slice(0, 120)) && !all.includes(l.replace(/^(User|Char): /, "").slice(0, 110)) && !chat.message.some((m) => { const h = String(m.data).slice(0, 13); return l.includes(h) && all.includes(h); })));   // 합친 대화의 이름표(User: )는 앞 턴에 따로 나간 말엔 없다
       if (lost.length && !(sc.pdf)) (rows.lost ??= []).push(`${turn}:${lost.map((m) => m.role + ":" + m.content.slice(0, 20).replace(/\n/g, "⏎")).join("/")}`); }
     if (sc.cachePoint) { const want = req.filter((m) => m.cachePoint).map((m) => String(m.content).slice(0, 40)), got = out.filter((m) => m.cachePoint).map((m) => String(m.content).slice(0, 40)); if (JSON.stringify(want) !== JSON.stringify(got)) (rows.cpLost ??= []).push(turn); }
     for (const hz of [false, true]) if (endsModel(out, hz) && !endsModel(raw, hz)) (rows.endModel ??= []).push(`${turn}${hz ? "h" : ""}`);
@@ -133,13 +144,14 @@ export async function run(sc) {
       // Gemini 4: 직전 요청 전체가 앞부분이어야(끝 약 2,050토큰만 봐줌) — 넘으면 캐시 0
       const mdlNow = (sc.oneOff === turn - 1 ? sc.model2 : sc.switchAt && turn - 1 >= sc.switchAt ? sc.model2 : sc.model) ?? "";
       const tailTok = estTok(prev.slice(k)), g4miss = (/gemini-4/.test(mdlNow) || sc.g4) && tailTok > 2050 && turn > 2 && !ev.expect;
-      const brk = (prevPct != null && pct < prevPct - 12 && !ev.expect) || g4miss; rows.push({ turn, pct, brk, g4miss, tailTok, newTok: estTok(v.slice(k)), hitTok: estTok(v.slice(0, k)), allTok: estTok(v), at: v.slice(Math.max(0, k - 40), k + 60).replace(/\n/g, "⏎") }); prevPct = ev.expect ? null : pct; }
+      const first = out.find((m) => m.memo && m.memo !== "dusk-lore")?.memo, cutNow = !!(rows.first && first && rows.first !== first); rows.raws = chat.message.map((m) => String(m.data).slice(0, 13)); const why = k >= must - 60 || estTok(prev.slice(must)) > 2050 ? "고침" : ev.gapMin ? "쉼" : cutNow ? "자름" : ""; rows.first = first;
+      const brk = (prevPct != null && pct < prevPct - 12 && !ev.expect) || g4miss; rows.push({ turn, pct, brk, g4miss, why, af: sentX?.append?.af ?? "", ap: sentX?.append?.why ?? "", tailTok, newTok: estTok(v.slice(k)), hitTok: estTok(v.slice(0, k)), allTok: estTok(v), at: v.slice(Math.max(0, k - 40), k + 60).replace(/\n/g, "⏎") }); prevPct = ev.expect ? null : pct; }
     // 12-23 서버가 돌려줄 실제 숫자로 답을 적고, 앱처럼 그 턴의 캐시를 읽게 한다(배우는 기능들이 보는 값). srvMiss: n턴마다 서버가 캐시를 못 씀 → 이어짐은 우리 탓이 아니므로 점수(g4miss)엔 넣지 않고 비용에만
     { const x = rows.at(-1), all = estTok(v), srv = !!(sc.srvMiss && turn % sc.srvMiss === 0), hit = !prev || x?.turn !== turn || x.g4miss || srv ? 0 : x.hitTok; (rows.cost ??= []).push((all - hit) + hit * 0.1); if (x?.turn === turn) x.srv = srv;
       const l = logs[0]; if (l && l.timestamp === now + 5) l.response = sc.router ? JSON.stringify({ usage: { prompt_tokens: all, completion_tokens: 800, prompt_tokens_details: { cached_tokens: hit } } }) : JSON.stringify({ usageMetadata: { promptTokenCount: all, cachedContentTokenCount: hit, candidatesTokenCount: 800 } });
       if (sentX && process.env.READ !== "0") { const r = await inj.gemTail.read(sentX.key, sentX.sentAt, sentX.needle ?? "", now + 30e3); if (process.env.RD) console.log("READ", turn, r && [r.input, r.cached, r.own?.rest]); } }
-    prev = v;
-    const reply = { role: "char", data: `응답 ${turn}: ${long(turn)}${NL}`, chatId: "a" + turn, generationInfo: { ...(sc.mcInfo ? { maxContext: sc.risuMaxTok } : {}), model: (sc.claudeAt && turn >= sc.claudeAt[0] && turn <= sc.claudeAt[1] ? "claude-sonnet-4.5" : sc.oneOff === turn ? sc.model2 : sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview" } };
+    prev = v; rows.first ??= out.find((m) => m.memo && m.memo !== "dusk-lore")?.memo; rows.chatWas = chat.message.map((m) => [m.chatId, m.data]); rows.chatLast = chat.message.at(-1)?.chatId;
+    const reply = { role: "char", data: `응답 ${turn}: ${long(turn)}${NL}`, chatId: "a" + turn, generationInfo: { ...(sc.mcInfo || sc.mcMax ? { maxContext: sc.risuMaxTok ?? sc.mcMax } : {}), model: (sc.claudeAt && turn >= sc.claudeAt[0] && turn <= sc.claudeAt[1] ? "claude-sonnet-4.5" : sc.oneOff === turn ? sc.model2 : sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview" } };
     if (ev.cont) { const l = chat.message.at(-1); chat.message[chat.message.length - 1] = { ...l, data: l.data + ` 이어서 ${turn}: ` + long(turn, 10) }; }   // 12-10 이어쓰기: 마지막 응답 뒤로 이어 씀
     else if (ev.regen) chat.message.splice(-1, 1, reply); else chat.message.push(reply);
     now += 60e3;

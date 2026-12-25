@@ -88,7 +88,11 @@ export function firstInRequest(reqMsgs, chatMsgs, from = 0, { textOf = extractMe
   const sample = (a, b, n) => { const out = []; if (b <= a) return out; const st = Math.max(1, (b - a) / n); for (let x = a; x < b && out.length < n; x += st) out.push(Math.floor(x)); return [...new Set(out)]; };
   const after = sample(lo, probe.length, 24), before = sample(0, lo, 16);
   const okAfter = after.filter(at).length / after.length, okBefore = before.length ? before.filter(at).length / before.length : 0;
-  return okAfter >= 0.85 && okBefore <= 0.1 ? probe[lo][0] : from;
+  if (!(okAfter >= 0.85 && okBefore <= 0.1)) return from;
+  // 12-25 정규식이 옛 답변만 바꾸면 긴 답변은 '앞쪽만 없음'으로 보여 리스가 자른 것과 똑같아 보였다(내 말은 짧아 안 봤다) → 잘렸다는 자리보다 앞의 짧은 말이 요청에 그대로 있으면 자른 게 아니다
+  const short = new Map(); for (let i = Math.max(0, from); i < probe[lo][0]; i++) { const x = norm(textOf(chatMsgs[i])); if (x.length >= 6 && x.length < 30) short.set(x, (short.get(x) ?? 0) + 1); }
+  const only = [...short].filter(([, n]) => n === 1).slice(-40).map(([x]) => x); if (only.length >= 2 && only.filter((x) => hay.includes(x)).length > only.length * 0.3) return from;
+  return probe[lo][0];
 }
 // 12-23 (신고 #295 안전장치가 만든 '매 턴 깨짐' 고침): 리스가 앞을 잘랐는지를 어림(최대 컨텍스트·글 비교)이 아니라 사실로 본다 —
 // 직전 요청에 있던 맨 앞 말이, 채팅에는 그대로 있는데 이번 요청에서 빠졌는가(말 번호로). 인사말이 매 턴 바뀌는 봇은 번호가 그대로라 걸리지 않는다.
