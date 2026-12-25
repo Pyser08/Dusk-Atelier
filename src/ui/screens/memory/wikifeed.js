@@ -23,7 +23,7 @@ import { isPaused, setPaused, editMetricValue, editSectionText, setPin, isPinned
 import { AXIS_META, personaLine } from "../../../engine/axismeta.js";
 import { openItems, timelineOf } from "../../../engine/memoryplus.js";
 import { shownWhen } from "../../../engine/storydate.js";
-import { nowText, setWhen } from "../../../engine/scenenow.js";
+import { nowText, setWhen, folderWhen } from "../../../engine/scenenow.js";
 import { sceneOf, keptWeather } from "../../../engine/scenepanel.js";
 import { valueOf as gaugeOf, manualSet } from "../../../engine/gauge.js";
 import { deleteRecord } from "../../../engine/memorydelete.js";
@@ -67,7 +67,7 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
   let hintOf = { id: null, t: "" }, cur0 = null, cur = null, f = null, idx = null, E = new Map(), now = 0, chain = Promise.resolve(), busy = 0, base = new Map(), known = new Map(), gaugeDefs = [], seq = 0;
   const sayAt = (at) => at == null ? "" : `${at + 1}번째 답변`;
   const shown = (n) => isMe(n) ? userLabel() : String(n ?? "");
-  const turn = (g) => Number.isInteger(g?.cursor?.at) ? g.cursor.at : 0, whenOf = (g) => [...(g?.scenes ?? [])].filter((x) => !x.orphan && x.when).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.when ?? "";
+  const turn = (g) => Number.isInteger(g?.cursor?.at) ? g.cursor.at : 0, whenOf = (g) => folderWhen(g);
 
   /* ── 사람 목록: 기록이나 문서가 있는 모두 ── */
   const idFor = (key, me) => { if (me) return "me"; let h = 5381; for (const c of key) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return "u" + h.toString(36); };

@@ -1,6 +1,7 @@
 // 12-21 새 위키 화면(ctx.ui2.memoryWiki)에 넘길 모델: 세계·상황·시간선·뒤에서·열린 항목의 진짜 기록 값과 고치기 동작.
 // 값·동작은 옛 화면(worldtab.js·scenes.js·ledger.js·plusui.js)과 같게 — 같은 저장(editFolder)·같은 확인창·같은 무시 목록.
 // 동작 함수는 로컬 저장소일 때만 넣는다(BardWiki 등은 보기만). 새 화면은 함수가 없으면 그 단추를 그리지 않는다.
+import { folderWhen } from "../../../engine/scenenow.js";
 import { promptDialog, confirmDialog } from "../../kit.js";
 import { mem, shownName, fail, visibleRecords } from "./common.js";
 import { memStore } from "./memstore.js";
@@ -88,7 +89,7 @@ function worldModel(env) {
     if (v) editFolder(env, (f) => { f.extra = extraOf(f); f.extra.climate = { ...(f.extra.climate ?? {}), ...v, mdays: v.mdays && v.mdays < 5 ? 5 : v.mdays, src: "user", at: f.cursor?.at ?? 0 }; }); } : null;
   const editWeather = local ? async () => { const v = await promptDialog(win, { title: "지금 날씨", label: "예: 맑음, 비, 눈. 비우면 지워요", value: w?.w ?? "", ok: "저장" }); if (v == null) return;
     editFolder(env, (f) => { f.extra = extraOf(f); f.extra.weather = v.trim() ? { w: v.trim().slice(0, 20), at: f.cursor?.at ?? 0, when: "", user: true } : null; }); } : null;
-  const now = folder.cursor?.at ?? 0, when = [...(folder.scenes ?? [])].filter((x) => !x.orphan && x.when).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.when ?? "";
+  const now = folder.cursor?.at ?? 0, when = folderWhen(folder);
   const ripple = (folder.ripples ?? []).map((r) => ({ r, s: safe(() => rippleStage(r, now, when), null) })).filter((x) => x.s).reverse().map(({ r, s }) => ({
     where: r.where, what: r.what, stage: STAGE_I[s] ?? 0, who: r.who ? (/^everyone$/i.test(r.who) ? "모두" : shownName(r.who)) : "", days: r.days ?? 0, at: r.at ?? null,
     del: local ? () => editFolder(env, (f) => { f.ripples = (f.ripples ?? []).filter((x) => !(x.at === r.at && x.where === r.where && x.what === r.what)); }) : null }));

@@ -1,4 +1,5 @@
 // addon-rebuild: 매 턴 기록기가 보고한 성인 프로필 변화(taste·sexval)를 이 채팅 폴더(folder.nsfw)에 반영한다.
+import { folderWhen } from "../engine/scenenow.js";
 import { raceFor, raceZones } from "../engine/races.js";
 import { applyNsfwReports } from "../engine/nsfwprofile.js";
 import { applyDrive, emptyDrive } from "../engine/scenedrive.js";
@@ -86,7 +87,7 @@ export function applyLifeTurn(f, { events = [], present = [], gauge = null, text
   // 신고 #10: 기억 분석 전(첫 응답)이나 기억 분석을 끈 채팅은 cursor가 없어 행위·게이지 보고를 통째로 버렸다 → 마지막 번호(없으면 0)로 반영
   const turn = Number.isInteger(f.cursor?.at) ? f.cursor.at : Number.isFinite(f.life?.turn) ? f.life.turn : 0;
   const actors = events.map((e) => e.name), who = [...new Set([...present, ...actors])];
-  const when = [...(f?.scenes ?? [])].filter((x) => !x.orphan && x.when).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.when ?? "";
+  const when = folderWhen(f);
   const profOf = (d) => { const n = f?.nsfw?.[d.id], pr = d.id === USER_NSFW_ID ? { sexualDesire: { text: userAdultText(f, "sexual_desire") }, paraphilia: { text: userAdultText(f, "paraphilia") } } : f?.wiki?.people?.profiles?.[d.id];
     return { interest: n?.sexual?.eroticInterest ?? 50, mult: n?.lustMult ?? 1, spont: n?.sexual?.sexualSpontaneity, initiative: n?.axes?.initiative, when, boost: [n?.boost?.desire !== false && pr?.sexualDesire?.text, n?.boost?.para !== false && pr?.paraphilia?.text].filter(Boolean) }; };
   const date = String(when).match(/\d{1,5}-\d{1,2}-\d{1,2}/)?.[0] ?? "";   // 2.2.22 이야기 날짜(종족 발정기·첫 관계 날짜)
@@ -100,7 +101,7 @@ export function applyLifeTurn(f, { events = [], present = [], gauge = null, text
   return changed;
 }
 
-const latestWhen = (f) => [...(f?.scenes ?? [])].filter((x) => !x.orphan && x.when).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.when ?? "";
+const latestWhen = (f) => folderWhen(f);
 // 0.3.22 성감대가 비어 있는 성인 프로필 인물(이번 턴 장면 인물)에게 무작위 성감대를 넣는다. 반환: 채운 인물 이름
 export function seedZones(f, present = []) {
   const docs = characterDocs(f), done = [];

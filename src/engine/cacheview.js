@@ -2,7 +2,7 @@
 import { causeLine } from "./breakcause.js";
 import { probeLine } from "./reqprobe.js";
 import { isGen4, wholePrefix } from "./cachemodel.js";
-import { SLACK, keepLine, summaryLine, keepOf, keepSummary } from "./cachescore.js";
+import { SLACK, keepLine, summaryLine, keepOf, keepSummary, converted } from "./cachescore.js";
 import { money } from "./costcalc.js";
 import { cacheBox, unreadBox, runeBox } from "./cachebox.js";
 const n = (v) => Math.round(Number(v) || 0).toLocaleString();
@@ -34,7 +34,7 @@ export function cacheNote(r) {
   return (q != null && q >= 0.8 && r.cached > 0) || p >= 60 ? "이어질 수 있는 만큼 이어졌어요" : p > 40 ? "일부만 이어졌어요" : "거의 이어지지 않았어요";
 }
 // 이어져야 할 턴인데 실제로 안 이어졌다(알림 기준): 4,096토큰보다 짧으면 원래 캐시되지 않는다
-export const isMiss = (r) => !r.pdf && r.n > 2 && !r.trim && r.gap > 0 && r.gap <= 5 * 60e3 && r.input >= 5000 && cachePct(r) <= 40;   // 12-17: 40% 이하는 깨짐
+export const isMiss = (r) => !r.pdf && !converted(r) && r.n > 2 && !r.trim && r.gap > 0 && r.gap <= 5 * 60e3 && r.input >= 5000 && cachePct(r) <= 40;   // 12-17: 40% 이하는 깨짐
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]).replace(/\{/g, "&#123;").replace(/\[/g, "&#91;");
 export const minTokens = (model, provider = "") => (/^google$/i.test(provider) && /gemini-3\.(7|8)-flash|gemini-3\.1-pro|gemini-3-flash/i.test(String(model ?? "")) ? 6144 : minBase(model));   // OpenRouter의 Google = Vertex로 봄(자동 캐시 6,144)
 const minBase = (model) => (/gemini-2(\.|-)/i.test(String(model ?? "")) ? 2048 : 4096);
@@ -47,6 +47,7 @@ export function verdict(r, x) {
   // 신고 #67·#68: 앞 요청과 몇 분 넘게 떨어지면 자동 캐시는 이미 사라진다(Gemini·Claude 기본 약 5분) — 0%가 정상
   if (r?.gap >= COLD_MS && !(r.cached > (r.input ?? 0) * 0.1)) return ["cold", `앞 요청이 ${Math.round(r.gap / 60000)}분 전이에요. 자동 캐시는 보통 몇 분(Gemini·Claude 기본 약 5분)만 남아서 이미 식었을 시간이에요 — 응답 사이가 길면 캐시가 안 맞는 게 정상이에요${coldSame(r, x)}`];
   // 신고 #237: 프로바이더 플러그인(유미 등)으로 보낸 요청은 리스 기록에 글이 없어 늘 '첫 요청'으로 나왔다 → 비교할 수 없는 까닭을 그대로 말한다
+  if (!x?.diff && converted(r)) return ["plugin", `Dusk가 내보낸 글은 약 ${n(r.sentTok)}토큰(어림)인데 실제 입력은 ${n(r.input)}토큰이에요 → 프로바이더가 글을 PDF나 그림으로 바꿔 보내는 것 같아요. 그러면 입력값은 이미 크게 줄지만, 파일이 매번 새로 만들어져 캐시는 이어지기 어려워요. 캐시를 쓰려면 프로바이더에서 그 변환을 꺼 주세요`];   // 신고 #341·#343
   if (!x?.diff && r?.hook && r.own) return ["plugin", r.own.rest > GEN4_SLACK ? `Dusk가 내보낸 글부터 앞 요청과 달랐어요: 앞에서 ${n(r.own.at + 1)}번째 칸${x?.ownHead ? `(‘${x.ownHead}’)` : ""}부터 달라졌고, 앞 요청에서 그 뒤로 약 ${n(r.own.rest)}토큰이 남아요(끝 약 ${n(GEN4_SLACK)}토큰까지만 봐줘요)` : r.cached >= r.own.same * 0.6 ? `Dusk가 내보낸 글은 앞 요청과 약 ${n(r.own.same)}토큰(어림)까지 이어졌고 캐시도 이어졌어요` : `Dusk가 내보낸 글은 앞 요청과 약 ${n(r.own.same)}토큰(어림)까지 이어졌는데 ${n(r.cached)}토큰만 캐시됐어요 → 프로바이더나 다른 플러그인이 그 뒤에 글을 바꿨거나, 서버 쪽이에요(키·지역 돌려 쓰기 포함)`];
   if (!x?.diff && r?.hook) return ["plugin", "이번이 비교할 첫 요청이에요(앱을 새로 열거나 새로고침한 뒤 첫 턴 포함). 다음 턴부터는 Dusk가 내보낸 글끼리 비교해 어디부터 달라졌는지 알려 줘요"];   // 신고 #321·#323-4
   if (!x?.diff) return ["first", "비교할 앞 요청이 없어 아직 판단할 수 없어요"];
@@ -103,7 +104,7 @@ export function gen4Rest(r, x) {
 const sec = (ms) => (ms >= 60e3 ? `${Math.floor(ms / 60e3)}분 ${Math.round((ms % 60e3) / 1000)}초` : `${Math.round(ms / 1000)}초`);
 // hub: 자동 신고에 넣는 글 — 12-23에 새로 생긴 항목(최대 컨텍스트 값·이어진 비율·Dusk가 낸 글의 갈라진 자리)은 따로 동의받지 않았으므로 뺀다
 export function diffLines(r, x, { withText = true, hub = false } = {}) {
-  if (hub) { r = { ...r, own: undefined, ctx: undefined }; }
+  if (hub) { r = { ...r, own: undefined, sentTok: undefined, ctx: undefined }; }
   const d = x?.diff, L = x?.layout, i = x?.info;
   const out = [`판정: ${verdict(r, withText || !x ? x : { ...x, ownHead: "" })[1]}`, `캐시 맞춤: ${r.off ? "시험용으로 끔" : r.fb ? `효과가 없어 원래 순서로 보냄(${r.fb}턴 뒤 다시 시도)` : r.moved ? `적용함${r.wk ? " · 안 바뀌는 위키는 원래 자리" : ""}` : "적용 안 함(Gemini로 확인되지 않음)"} · ${r.n}번째 요청${r.gap > 0 ? ` · 앞 요청과 ${sec(r.gap)} 간격` : ""}${r.trim ? " · 옛 대화를 뺀 턴" : ""}${r.append?.on ? ` · 이어붙이기(Gemini 4) 블럭 ${r.append.blocks}개${r.append.reset ? ` · 이번에 새로 시작${r.append.why ? `(${r.append.why})` : ""}` : r.append.why ? ` · ${r.append.why}` : ""}` : ""}${r.append?.roleBack ? ` · system으로 바뀐 지난 대화 ${n(r.append.roleBack)}개를 원래 역할로 보냄` : ""}${r.append?.guard ? ` · 저절로 바뀐 지난 글 ${n(r.append.guard)}개를 전에 보낸 그대로 보냄` : ""}${r.append?.guardDrop ? ` · 모인 지난 글 ${n(r.append.guardDrop)}개를 이번에 한꺼번에 적용` : ""}${r.append?.lift ? ` · ${r.append.lift}` : ""}`, `뒤로 보내는 글: ${r.volN ?? 0}개 기억함${r.newVol ? ` · 이번에 새로 ${r.newVol}개` : ""}`];
   if (/openrouter\.ai$/i.test(i?.host ?? "") && r.gemini !== false && !/^있음\(정상\)/.test(i.sid ?? "")) out.push("설정 안내: OpenRouter는 session_id가 없어도 캐시가 되지만, 넣으면 첫 요청부터 같은 제공자로 보내 효과가 확실해요. 모델 프리셋(또는 커스텀 모델)의 추가 파라미터 칸에 session_id=dusk 한 줄을 넣어 주세요. 여러 채팅에 같은 값을 써도 돼요. 제공자 고정은 선택이에요");   // 12-01 OpenRouter 문서: sticky routing은 자동, provider.order는 오히려 끔

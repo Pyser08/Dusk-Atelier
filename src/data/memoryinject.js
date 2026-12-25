@@ -5,6 +5,7 @@ export const LANG_NOTE_EN = "[Language] The memory notes above may be written in
 export const SHOW_NOTE = "[How to use these notes] They are for you, not for the reader. Let traits, feelings and past events come through only in what characters do, say and notice in this scene. Never recite, list or explain a profile or a past event in narration or dialogue, and never reuse the wording of these notes. Weak points, sensitive spots, wounds, fears, secrets and desires are hinted at by default: a pause, a flinch, a changed subject. Neither the narrator nor a character names or explains them unless the scene truly needs it (someone asks, finds out, or chooses to confess). When a fact matters, get it right, but put it in the scene's own words.";
 const showNote = (text) => (text ? `${text}\n${SHOW_NOTE}` : text);
 const langNote = (text, lang) => (text && lang === "en" ? `${text}\n${LANG_NOTE_EN}` : text);
+import { folderWhen } from "../engine/scenenow.js";
 import { createMainGate, hasMemo } from "../engine/maincall.js";
 import { modulesOf } from "./castlore.js";
 import { stageOf } from "../engine/breakcause.js";
@@ -217,7 +218,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         { const t = Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, g = idx.settings.guides ?? {};
           const people = [...new Set(here)].map((n) => { const d = docByName(folder, n); const v = d ? lifeView(folder, d, t) : null; return d ? { name: d.title, v: v && lustM === "off" ? { ...v, lust: 0 } : v } : null; }).filter(Boolean);
           add(guideInject(GUIDES, { key: `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, people, text: recent, turn: t, cfg: { on: idx.settings.inject?.guides !== false, off: g.off ?? [], custom: g.custom ?? [] } }), "guide"); }
-        const when = [...(folder?.scenes ?? [])].filter((x) => !x.orphan && x.when).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.when ?? "";
+        const when = folderWhen(folder);
         if (idx.settings.inject?.ripple !== false) { try { add(rippleSection(folder, { present: here, recent, turn: arcTurn, when }), "ripple"); } catch (e) { log("여파 줄 건너뜀", e?.message ?? e); } }
         add(fertilitySection(folder, here, Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, when), "fertility");
         add(extraSection(folder, { present: here, recent, turn: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, when, pinned, docs: chars, world: idx.settings.inject?.world === true, status: idx.settings.inject?.status !== false, outfit: idx.settings.inject?.outfit !== false }), "extra");

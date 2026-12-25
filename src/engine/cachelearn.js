@@ -9,7 +9,7 @@ export const createLearn = () => ({ ok: 0, bad: 0, at: 0 });
 // 우리가 보낸 글은 이어졌고(own.rest가 봐주는 끝 안) 5분 안에 이어진 턴만 센다 — 그때 캐시가 절반도 안 되면 서버 쪽 사정이다
 export function observe(L, r, { prevIn, gap, own, at }) {
   if (!L || !r || L.at === at || !own || own.rest > SLACK || !(gap > 0) || gap > WARM_MS || r.info?.hasCacheField === false) return false;
-  const k = keepOf({ prevIn, input: r.input, cached: r.cached }); if (!k) return false;
+  const k = keepOf({ prevIn, input: r.input, cached: r.cached, hook: r.hook, sentTok: r.sentTok }); if (!k) return false;
   L.at = at; if (k.pct >= 0.5) L.ok++; else L.bad++;
   if (L.ok + L.bad > KEEP_N) { const f = KEEP_N / (L.ok + L.bad); L.ok *= f; L.bad *= f; }   // 오래된 값은 옅어지게
   return true;

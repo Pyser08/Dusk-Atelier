@@ -3,6 +3,7 @@
 import { isGen4 } from "./cachemodel.js";
 import { isGem3 } from "./gempdf.js";
 import { UNREAD_WHY } from "./cacheview.js";
+import { converted } from "./cachescore.js";
 export const WARM_GAP = 5 * 60e3, MISS_PCT = 41;   // 12-17 사용자: 40% 이하는 깨짐(전엔 30 미만)
 export function modelKind(m, gem = false) {   // gem: 요청·응답 모양이 Gemini(이름을 몰라도)
   const s = String(m ?? "").toLowerCase(); if (!s) return "unknown";
@@ -17,7 +18,7 @@ export function routeKind(host, plugin = false) {
   return "other";
 }
 // 캐시가 이어져야 정상인 턴: 세 번째 요청부터, 앞 턴과 5분 안, 5천 토큰 이상, 옛 대화를 자르거나 PDF로 보낸 턴이 아님
-export const isWarm = (r) => !r.pdf && !r.nf && !r.unread && r.n > 2 && !r.trim && r.gap > 0 && r.gap <= WARM_GAP && r.input >= 5000;
+export const isWarm = (r) => !r.pdf && !converted(r) && !r.nf && !r.unread && r.n > 2 && !r.trim && r.gap > 0 && r.gap <= WARM_GAP && r.input >= 5000;
 const num = (v) => Math.max(0, Math.round(Number(v) || 0)), sum = () => ({ t: 0, i: 0, c: 0 });
 const add = (o, i, c) => { o.t++; o.i += i; o.c += c; };
 // 12-13 자세한 항목(사용자 결정, 따로 동의한 사람만): x = { f: 캐싱 상태별 [이어져야 정상인 턴, 그중 깨진 턴], b: 그 턴들의 적중률 구간별 수[0~30·30~60·60~85·85+], y: 못 읽은 이유별 턴 수,

@@ -1,5 +1,6 @@
 // 장기기억 애드온(0.3.22): 기록 보기 '세계' 구역 — 장소·물건·세력 문서, 인물 목표, 소문(누가 누구에게 들었나).
 // 기록기가 응답마다 채우고(추가 호출 없음), 로컬 저장소일 때 직접 추가·고치기·지우기를 한다.
+import { folderWhen } from "../../../engine/scenenow.js";
 import { linkBox, goLink } from "./wikilinkui.js";
 import { h, replace } from "../../dom.js";
 import { icon } from "../../icons.js";
@@ -78,7 +79,7 @@ export async function renderWorld(env, host) {
       local ? btn("지우기", { size: "sm", onClick: () => editFolder(env, (f) => { const o = f.routine?.[key]; if (!o) return; o.list = o.list.filter((x) => x.part !== r.part); if (!o.list.length) delete f.routine[key]; }) }) : null))));
   }
   function ripples() {   // 사건의 여파(engine/ripple.js)
-    const now = folder.cursor?.at ?? 0, when = [...(folder.scenes ?? [])].filter((x) => !x.orphan && x.when).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.when ?? "";
+    const now = folder.cursor?.at ?? 0, when = folderWhen(folder);
     const list = (folder.ripples ?? []).map((r) => ({ r, s: rippleStage(r, now, when) })).filter((x) => x.s).reverse();
     if (!list.length) return empty("globe", "아직 남은 여파가 없어요. 큰 사건이 장소나 사람들의 일상을 바꾸면 기록돼요.");
     return h("ul", { class: "rb-mem-reclist" }, list.map(({ r, s }) => h("li", { class: "rb-mem-rec" }, h("div", { class: "txt" }, h("div", null, h("b", null, r.where), ` — ${r.what}`),

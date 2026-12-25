@@ -46,7 +46,7 @@ function balanced(t) {
 // 12-12 #162: 내 말 뒤 지침을 앞으로 옮기고 나면 프리필(assistant)이 끝에 남는 프리셋에서, Gemini 400을 막으려고 끝에 두는 짧은 user 칸
 export const END_LINE = "[Dusk] The instructions above all still apply. Write the reply now.";
 const tagCell = (m) => m?.role === "user" && typeof m.content === "string" && /^\s*<[^<>]{1,40}>\s*$/.test(m.content);
-const clear = (L, first, firstT = null) => { L.turn = null; L.first = first; L.firstT = firstT; L.order = []; L.blocks = new Map(); L.byText = new Map(); L.cells = new Map(); L.post = new Map(); L.full = new Map(); };
+const clear = (L, first, firstT = null) => { L.turn = null; L.base = null; L.first = first; L.firstT = firstT; L.order = []; L.blocks = new Map(); L.byText = new Map(); L.cells = new Map(); L.post = new Map(); L.full = new Map(); };
 // 12-06 신고 #104-3: 그 턴 내 말 바로 앞에 보냈던 칸(프리셋 로어북 묶음 등 — 리스는 다음 턴엔 새 마지막 말 앞으로 옮긴다)을 보낸 그대로 기억했다가
 // 다음 턴부터 그 말 앞에 다시 넣는다 → 새 요청이 직전 요청을 그대로 품어 캐시가 이어진다
 const cellsLen = (L, cur) => [...(L.cells ?? new Map()), ...(L.post ?? new Map())].reduce((n, [k, v]) => n + (k === cur ? 0 : v.reduce((a, c) => a + String(c.content ?? "").length, 0)), 0);   // 12-10: 내 말 뒤 칸(post)도 같은 한도
@@ -63,16 +63,44 @@ function slotsOf(line) {
   const nums = [...l.matchAll(/\d+(?:[.,]\d+)*/g)]; if (nums.length <= 8) for (const x of nums) out.push("D" + l.slice(0, x.index) + "#" + l.slice(x.index + x[0].length));
   return out;
 }
+// 12-25: 같은 턴을 다시 보낼 때 숫자만 바뀌었으면 보낸 블럭은 그대로 두고, 바뀐 줄만 이 표시 아래 덧붙인다
+export const UPDATED = "[Dusk · updated just now — these lines replace the same lines above]";
+const digitless = (t) => String(t).replace(/\d+/g, "#");
+const TITLE = /^\s*(\[|#{1,6}\s|\*\*|<)|[:：]\s*$/;
+// 숫자만 다른 두 글(줄 수가 같다)에서 바뀐 줄 + 무엇의 값인지 알 제목 줄
+function changedLines(was, now) {
+  const A = was.split("\n"), B = now.split("\n"), out = [], put = new Set(); let ctx = -1;
+  B.forEach((l, i) => { if (l.trim() && (TITLE.test(l) || !B[i - 1]?.trim())) ctx = i; if (l === A[i]) return; if (ctx >= 0 && ctx < i && !put.has(ctx)) { put.add(ctx); out.push(B[ctx]); } put.add(i); out.push(l); });
+  return out;
+}
 function sentLines(blocks) {
   const at = new Map(), slots = new Map();
-  blocks.forEach((text, n) => { for (const raw of text.split("\n")) { const l = raw.trim(); if (!l) continue; at.set(l, n); for (const k of slotsOf(l)) { if (!slots.has(k)) slots.set(k, new Map()); slots.get(k).set(l, n); } } });
-  return { has: (l) => at.has(l), stale: (l, now) => { const n = at.get(l); return slotsOf(l).some((k) => [...(slots.get(k) ?? [])].some(([o, on]) => on > n && !now.has(o))); } };
+  const like = new Set();   // 숫자만 다른 줄도 '본 줄'인지(새 항목 가리기)
+  blocks.flatMap((t) => t.split(UPDATED)).forEach((text, n) => { for (const raw of text.split("\n")) { const l = raw.trim(); if (!l) continue; at.set(l, n); like.add(digitless(l)); for (const k of slotsOf(l)) { if (!slots.has(k)) slots.set(k, new Map()); slots.get(k).set(l, n); } } });
+  return { has: (l) => at.has(l), like: (l) => like.has(digitless(l)), stale: (l, now) => { const n = at.get(l); return slotsOf(l).some((k) => [...(slots.get(k) ?? [])].some(([o, on]) => on > n && !now.has(o))); } };
 }
 
 // 12-13 프로필을 본문이 읊던 문제: 칸 중간 제목('[Character core — show it, never state it]'·'False beliefs (…):')이 '이미 보낸 줄'로 빠져 둘째 턴부터 새 프로필 줄만 제목 없이 내 말 앞에 붙었다
 // → 아래에 새 줄이 남으면 제목도 남긴다. 프로필 칸(비밀·성격·성인)은 지시까지 그대로, 나머지는 이름만(토큰 절약)
 const SEC = /^\[[A-Za-z][^"\]]*\]$|^[A-Z][A-Za-z ,'&-]{2,60}(?:\(.*\))?:$/, SEC_FULL = /^\[(Character core|Personal details|Sexual profile)/;
 const secShort = (l) => SEC_FULL.test(l) ? l : l.startsWith("[") ? shortHead(l) : l.replace(/\s*\(.*\):$/, ":");
+// 12-25 양식이 같은 로어북(이름·성별·직업…): 둘째 인물이 켜지면 첫 인물과 같은 줄이 '이미 보낸 줄'로 빠져, 모델이 둘째 인물의 성별·직업을 몰랐다
+// → 옮긴 프롬프트 글(§2·표시 없음)은 덩어리의 제목 줄(첫 줄)이 처음 보는 것이면 새 항목으로 보고 통째로 보낸다. 거의 다 본 줄이면(ENTRY_SEEN 이상) 첫 줄 값만 바뀐 같은 글이다
+export const ENTRY_SEEN = 0.85;
+const TAG_ONLY = /^<[^<>\n]{1,60}>$/, LAYOUT_LINE = "[Dusk · layout]", UNIT_HEAD = /^\s*(#{1,6}\s|\[[^\]\n]+\]\s*$|\*\*[^*\n]+\*\*\s*:?\s*$)/;
+const titleOf = (lines) => lines.map((l) => l.trim()).find((l) => l && !TAG_ONLY.test(l) && !l.startsWith(LAYOUT_LINE)) ?? "";
+function isNewEntry(lines, seen, now) {
+  const t = titleOf(lines); if (!t || seen.like(t)) return false; let n = 0, h = 0;
+  for (const raw of lines) { const l = raw.trim(); if (!l || l.startsWith(LAYOUT_LINE)) continue; n += l.length; if (seen.has(l) && !seen.stale(l, now)) h += l.length; }
+  return h / n < ENTRY_SEEN;
+}
+// 덩어리: 제목 줄이 있으면 다음 제목 전까지, 없으면 빈 줄까지
+function entryUnits(lines) { const out = []; let cur = null, headed = false, gap = false; for (const l of lines) { const hd = UNIT_HEAD.test(l); if (!cur || hd || (gap && !headed && l.trim())) { cur = []; out.push(cur); headed = hd; } cur.push(l); gap = !l.trim(); } return out; }
+function freshPrompt(lines, seen, now) {
+  const drop = (l) => l.trim().startsWith(LAYOUT_LINE) && seen.has(l.trim()), body = lines.filter((l) => !drop(l));
+  if (isNewEntry(body, seen, now)) return body;
+  return entryUnits(body).flatMap((x) => (isNewEntry(x, seen, now) ? x : x.filter((l) => { const s = l.trim(); return !s || !seen.has(s) || seen.stale(s, now); })));
+}
 // 이번 Dusk 글에서 앞 블럭에 이미 있는 줄을 뺀다. 머리줄([…])은 아래 줄이 하나라도 남을 때만
 function freshText(tails, seen) {
   const parts = [], now = new Set(tails.flatMap((t) => t.content.split("\n").map((l) => l.trim())));
@@ -81,7 +109,9 @@ function freshText(tails, seen) {
     const lab = /^\(§\d · /.test(lines[0] ?? "") ? lines.shift() : null;   // §표시(gemtail LABEL): 앞 블럭에 있으면 뺀다
     const head = /^\s*\[/.test(lines[0] ?? "") ? lines.shift() : null;
     const dusk = /^\s*\[Dusk/.test(head ?? ""), kept = []; let sec = null;   // 프롬프트에서 옮긴 글은 제목을 만지지 않는다
-    for (const l of lines) {
+    const prompt = (!lab || lab.startsWith("(§2")) && !/^\s*(\[(Dusk|System · Dusk)|<!-- RISUPOT_)/.test(head ?? lines.find((l) => l.trim()) ?? ""), whole = prompt && head != null && isNewEntry([head, ...lines], seen, now);
+    if (prompt) kept.push(...(whole ? lines : freshPrompt(lines, seen, now)));
+    else for (const l of lines) {
       const s = l.trim(), title = dusk && SEC.test(s), keep = !s || !seen.has(s) || seen.stale(s, now);
       if (title) { sec = keep ? null : s; if (keep) kept.push(l); continue; }
       if (keep) { if (s && sec) { kept.push(secShort(sec)); sec = null; } kept.push(l); }
@@ -155,7 +185,9 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   if (!L.blocks.has(cur)) L.order.push(cur);
   // 12-15 허브 기록 #340: 같은 턴을 다시 보낼 때(내 말 고침·다시 생성) 이 턴 블럭을 새로 만들며 숫자 하나(시각·횟수 등)만 바뀌어 내 말보다 3만 토큰 앞에서 깨졌다
   // → 이미 보낸 이 턴 블럭과 숫자만 다르면 보낸 그대로 둔다(새로 시작한 턴은 제외)
-  { const was = L.blocks.get(cur), digitless = (t) => String(t).replace(/\d+/g, "#"); if (!reset && was && block && was !== block && digitless(was) === digitless(block)) block = was; }
+  // 12-25: 그대로만 두니 날짜·호감도를 직접 고치고 다시 생성해도 옛 값이 갔다(주사위도 늘 같은 눈) → 보낸 글은 그대로, 바뀐 줄만 뒤에 덧붙인다(캐시는 보낸 글 끝까지 이어진다)
+  { const sent = L.blocks.get(cur), was = sent && L.base?.key === cur ? sent.slice(0, L.base.len) : sent; L.base = null;
+    if (!reset && was && block && was !== block && digitless(was) === digitless(block)) { L.base = { key: cur, len: was.length }; block = `${was}\n\n${UPDATED}\n${changedLines(was, block).join("\n")}`; } }
   L.blocks.set(cur, block);
   // 시험(cellDiff, 기본 꺼짐): 지난 턴에 보낸 칸이 이 요청 안에 남아 있으면 바뀐 줄·빠진 줄만 보낸다. 새로 시작했으면 L.full이 비어 전체가 나간다
   L.diffed = 0; if (!cellDiff) L.full = new Map();   // 껐다 켜면 옛 상태와 비교하지 않게 비운다
@@ -406,13 +438,13 @@ function boxUp(L, cur, out, endMsg, luMsg, block) {
   return { messages: [...out.slice(0, u), ...up, luMsg, ...stay], boxes: up.map((m) => m.content), left: Math.round(left) };
 }
 // 새로고침 대비(12-01): 채팅별로 저장했다 되살린다. 모양이 이상하면 null(→ 새로 시작)
-export const ledgerToJSON = (L) => ({ v: 1, first: L.first, firstT: L.firstT ?? null, order: [...L.order], blocks: [...L.blocks], maxChars: L.maxChars, statics: [...(L.statics ?? [])], byText: [...(L.byText ?? [])], cells: [...(L.cells ?? new Map())], after: L.after ?? null, boxes: L.boxes ?? null, boxOn: !!L.boxOn, turn: L.turn ?? null, runs: [...(L.runs ?? new Map())], moved: [...(L.moved ?? [])], demote: L.demote ?? 0, post: [...(L.post ?? new Map())], postSig: L.postSig ?? null, postAll: !!L.postAll, postCand: L.postCand ?? null });
+export const ledgerToJSON = (L) => ({ v: 1, first: L.first, firstT: L.firstT ?? null, order: [...L.order], blocks: [...L.blocks], maxChars: L.maxChars, base: L.base ?? null, statics: [...(L.statics ?? [])], byText: [...(L.byText ?? [])], cells: [...(L.cells ?? new Map())], after: L.after ?? null, boxes: L.boxes ?? null, boxOn: !!L.boxOn, turn: L.turn ?? null, runs: [...(L.runs ?? new Map())], moved: [...(L.moved ?? [])], demote: L.demote ?? 0, post: [...(L.post ?? new Map())], postSig: L.postSig ?? null, postAll: !!L.postAll, postCand: L.postCand ?? null });
 const strs = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === "string") : null);
 export function ledgerFromJSON(j) {
   if (!j || j.v !== 1 || !Array.isArray(j.order) || !Array.isArray(j.blocks)) return null;
   const ok = (a) => Array.isArray(a) && a.length === 2 && typeof a[0] === "string" && typeof a[1] === "string";
   if (!j.blocks.every(ok) || !j.order.every((k) => typeof k === "string")) return null;
-  return { first: typeof j.first === "string" ? j.first : null, firstT: typeof j.firstT === "string" ? j.firstT : null, byText: new Map((Array.isArray(j.byText) ? j.byText : []).filter(ok)), order: j.order, blocks: new Map(j.blocks), maxChars: Number(j.maxChars) > 0 ? Number(j.maxChars) : 90000, statics: new Set((j.statics ?? []).filter((s) => typeof s === "string")), cells: new Map((Array.isArray(j.cells) ? j.cells : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Array.isArray(x[1]) && x[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string"))) , after: Array.isArray(j.after) ? j.after.filter((x) => typeof x === "string") : null, boxes: strs(j.boxes), boxOn: j.boxOn === true, turn: j.turn && typeof j.turn.key === "string" && Array.isArray(j.turn.statics) ? { key: j.turn.key, statics: j.turn.statics.filter((x) => typeof x === "string"), after: Array.isArray(j.turn.after) ? j.turn.after.filter((x) => typeof x === "string") : null, boxes: strs(j.turn.boxes), runs: (Array.isArray(j.turn.runs) ? j.turn.runs : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isFinite(x[1])), moved: Array.isArray(j.turn.moved) ? j.turn.moved.filter((x) => typeof x === "string") : j.turn.statics.filter((x) => typeof x === "string"), demote: Number(j.turn.demote) || 0, first: j.turn.first === true } : null,
+  return { base: typeof j.base?.key === "string" && Number.isInteger(j.base.len) && j.base.len > 0 ? { key: j.base.key, len: j.base.len } : null, first: typeof j.first === "string" ? j.first : null, firstT: typeof j.firstT === "string" ? j.firstT : null, byText: new Map((Array.isArray(j.byText) ? j.byText : []).filter(ok)), order: j.order, blocks: new Map(j.blocks), maxChars: Number(j.maxChars) > 0 ? Number(j.maxChars) : 90000, statics: new Set((j.statics ?? []).filter((s) => typeof s === "string")), cells: new Map((Array.isArray(j.cells) ? j.cells : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Array.isArray(x[1]) && x[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string"))) , after: Array.isArray(j.after) ? j.after.filter((x) => typeof x === "string") : null, boxes: strs(j.boxes), boxOn: j.boxOn === true, turn: j.turn && typeof j.turn.key === "string" && Array.isArray(j.turn.statics) ? { key: j.turn.key, statics: j.turn.statics.filter((x) => typeof x === "string"), after: Array.isArray(j.turn.after) ? j.turn.after.filter((x) => typeof x === "string") : null, boxes: strs(j.turn.boxes), runs: (Array.isArray(j.turn.runs) ? j.turn.runs : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isFinite(x[1])), moved: Array.isArray(j.turn.moved) ? j.turn.moved.filter((x) => typeof x === "string") : j.turn.statics.filter((x) => typeof x === "string"), demote: Number(j.turn.demote) || 0, first: j.turn.first === true } : null,
     postSig: typeof j.postSig === "string" ? j.postSig : null, postAll: j.postAll === true, postCand: Array.isArray(j.postCand) && typeof j.postCand[0] === "string" && Array.isArray(j.postCand[1]) && j.postCand[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string") ? j.postCand : null,
     post: new Map((Array.isArray(j.post) ? j.post : []).filter((x) => Array.isArray(x) && typeof x[0] === "string" && Array.isArray(x[1]) && x[1].every((c) => c && typeof c.content === "string" && typeof c.role === "string"))),
     ...(Array.isArray(j.runs) ? { runs: new Map(j.runs.filter((x) => Array.isArray(x) && typeof x[0] === "string" && Number.isFinite(x[1]))), moved: new Set((Array.isArray(j.moved) ? j.moved : []).filter((x) => typeof x === "string")), demote: Number(j.demote) || 0 } : {}) };

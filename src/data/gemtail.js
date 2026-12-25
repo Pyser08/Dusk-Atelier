@@ -132,6 +132,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     if (st.restored) return; st.restored = true;
     savedNow = await loadSaved(); const e = savedNow[key]; if (!e) return;
     const m = sentFromJSON(e.sent); st.sentMap ??= new Map(); for (const [k, v] of m) if (!st.sentMap.has(k)) st.sentMap.set(k, v);   // track이 먼저 기록했으면 그쪽 우선
+    if (Array.isArray(e.raws) && !st.rawSig) st.rawSig = new Map(e.raws.filter((x) => Array.isArray(x) && typeof x[0] === "string" && typeof x[1] === "string"));   // 12-25: 새로고침한 사이에 고친 말을 알아본다
     st.cuts = cutsFromJSON(e.cuts); st.savedSent = Number(e.at) || 0;
     st.kept = new Set([...(st.kept ?? []), ...(e.kept ?? [])]);
     if (e.revive && !st.revive) st.revive = { on: e.revive.on === true, run: Number(e.revive.run) || 0, l: Array.isArray(e.revive.l) ? e.revive.l : null, turn: e.revive.turn ?? "", ...(Number.isInteger(e.revive.since) ? { since: e.revive.since } : {}), held: heldFromJSON(e.revive.held, m), gone: new Set(Array.isArray(e.revive.gone) ? e.revive.gone : []) };
@@ -158,7 +159,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
         if (st.guardChat) { st.guardJson = guardToJSON(st.guard, st.guardChat); st.guardChat = null; } trimChats(key);
         const all = await loadSaved(); delete all[key];
         const pack = packSent(st.sentMap ?? new Map(), st.kept, st.base, { recent: st.revive?.on ? 24 : 8, plain: !!(st.revive?.on || st.revive?.run) });   // 되살리기(#169)는 글 통째가 필요하다
-        all[key] = { at: now(), ...((st.afRest ?? 0) > now() ? { afRest: st.afRest } : {}), gemini: st.gemini, native: st.native ?? null, router: st.router ?? null, ...(learnToJSON(st.learn) ? { learn: learnToJSON(st.learn) } : {}), ...(st.hoist === true ? { hoist: 1, hoistAt: st.hoistAt ?? "" } : {}), model: st.model ?? "", ...(st.pdfBlocked ? { pdfBlocked: 1, pdfModel: st.model ?? "", pdfBlockedAt: st.pdfBlockedAt ?? now(), pdfBlockWhy: st.pdfBlockWhy ?? "" } : {}), ...(st.appendStuck ? { appendStuckAt: st.appendStuckAt ?? now(), ...(st.appendTrial ? { appendTrial: st.appendTrial } : {}) } : (st.stuckRest ?? 0) > now() ? { stuckRest: st.stuckRest } : {}), ledger: st.ledger ? ledgerToJSON(st.ledger) : null, drift: driftToJSON(st.drift), ...(st.temp?.marks.length ? { temp: st.temp.marks } : {}), ...(frontsToJSON(st.front) ? { front: frontsToJSON(st.front) } : {}), ...(st.guard ? { guard: st.guardJson ?? null } : {}), ...(st.revive?.on || st.revive?.run ? { revive: { on: st.revive.on, run: st.revive.run, l: st.revive.l, turn: st.revive.turn, since: st.revive.since ?? BATCH, held: heldToJSON(st.revive.held), gone: [...(st.revive.gone ?? [])] } } : {}), sent: pack.full, cuts: pack.cuts, kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
+        all[key] = { at: now(), ...((st.afRest ?? 0) > now() ? { afRest: st.afRest } : {}), gemini: st.gemini, native: st.native ?? null, router: st.router ?? null, ...(learnToJSON(st.learn) ? { learn: learnToJSON(st.learn) } : {}), ...(st.hoist === true ? { hoist: 1, hoistAt: st.hoistAt ?? "" } : {}), model: st.model ?? "", ...(st.pdfBlocked ? { pdfBlocked: 1, pdfModel: st.model ?? "", pdfBlockedAt: st.pdfBlockedAt ?? now(), pdfBlockWhy: st.pdfBlockWhy ?? "" } : {}), ...(st.appendStuck ? { appendStuckAt: st.appendStuckAt ?? now(), ...(st.appendTrial ? { appendTrial: st.appendTrial } : {}) } : (st.stuckRest ?? 0) > now() ? { stuckRest: st.stuckRest } : {}), ledger: st.ledger ? ledgerToJSON(st.ledger) : null, drift: driftToJSON(st.drift), ...(st.temp?.marks.length ? { temp: st.temp.marks } : {}), ...(frontsToJSON(st.front) ? { front: frontsToJSON(st.front) } : {}), ...(st.guard ? { guard: st.guardJson ?? null } : {}), ...(st.revive?.on || st.revive?.run ? { revive: { on: st.revive.on, run: st.revive.run, l: st.revive.l, turn: st.revive.turn, since: st.revive.since ?? BATCH, held: heldToJSON(st.revive.held), gone: [...(st.revive.gone ?? [])] } } : {}), sent: pack.full, cuts: pack.cuts, raws: [...pack.full, ...pack.cuts].map(([k]) => [k, st.rawSig?.get(k)]).filter(([, h]) => h), kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
         let keys = Object.keys(all).sort((a, b) => (all[a].at ?? 0) - (all[b].at ?? 0)); while (keys.length > SMAX) delete all[keys.shift()];
         let text = JSON.stringify({ v: 1, chats: all });
         for (const k of keys) if (text.length > SCAP && all[k].guard) { all[k] = { ...all[k], guard: null }; text = JSON.stringify({ v: 1, chats: all }); }   // 한도를 넘으면 검사 기록부터(오래된 채팅부터) 버린다 — 이것 때문에 다른 채팅 기록이 빠지지 않게
@@ -220,7 +221,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     // 봇 정규식은 보낼 때만 글을 바꾸고 채팅 원문은 그대로다 → 원문이 바뀐 메시지는 되돌리지 않고 기록에서도 뺀다
     { const raw = (st.rawSig ??= new Map()), seen = new Set();
       for (const cm of Array.isArray(chat?.message) ? chat.message : []) { const id = cm?.chatId; if (typeof id !== "string" || !id) continue; seen.add(id); const h = rawHash(String(cm.data ?? ""));
-        if (raw.has(id) && raw.get(id) !== h) { st.sentMap.delete(id); st.kept?.delete(id); } raw.set(id, h); }
+        if (raw.has(id) && raw.get(id) !== h) { st.sentMap.delete(id); st.kept?.delete(id); st.cuts?.delete(id); } raw.set(id, h); }
       if (raw.size > 2000) for (const id of [...raw.keys()]) if (!seen.has(id)) raw.delete(id); }
     if (fit && append && appendModel(st, noPdf)) list = revive(st, list, chat, String(key), botTexts, cold);   // 신고 #169: 이어붙이기를 쓸 때만
     const run = () => { fillSent(list, st.cuts, st.sentMap); const k = keepSent(list, st.sentMap); { const ks = new Set(k.keys ?? []); st.base = new Map(list.filter((m) => ks.has(m?.memo)).map((m) => [m.memo, m.content])); } st.kept ??= new Set(); for (const m of k.keys ?? []) st.kept.add(m); st.liftWhy = k.kept ? `보낸 글 유지 ${k.kept}개` : "";
@@ -408,7 +409,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     if (!st.probed?.r) { try { const logs = await api.getFetchLogs(); if (logs !== null) noteProbe(st, sentAt, withDuskSent(logs)); } catch { return null; } }
     return st.probed?.at === sentAt ? st.probed.r : null;
   }
-  async function read(key, sentAt, needle = "", doneAt = 0, firstAt = 0) { const r = (await readOne(key, sentAt, needle, doneAt, firstAt)) ?? (await fromStats(key, sentAt, doneAt)), own = chats.get(key)?.ownCmp; if (r && own?.at0 === sentAt) { const { at0, head, ...o } = own; r.own = o; if (head) r.ownHead = head; } if (r) { plugCheck(chats.get(key), key, sentAt, r); if (r.input > 0 && chats.get(key)?.lastAt === sentAt) learnServer(chats.get(key), sentAt, r); } return r; }
+  async function read(key, sentAt, needle = "", doneAt = 0, firstAt = 0) { const r = (await readOne(key, sentAt, needle, doneAt, firstAt)) ?? (await fromStats(key, sentAt, doneAt)), own = chats.get(key)?.ownCmp; if (r && own?.at0 === sentAt) { const { at0, head, ...o } = own; r.own = o; if (head) r.ownHead = head; } { const s = chats.get(key); if (r?.hook && s?.ownAt === sentAt && s.own) r.sentTok = s.own.reduce((n, x) => n + x.k, 0); } if (r) { plugCheck(chats.get(key), key, sentAt, r); if (r.input > 0 && chats.get(key)?.lastAt === sentAt) learnServer(chats.get(key), sentAt, r); } return r; }
   // 12-23 Dusk가 마지막으로 내보낸 글의 지문을 앞 요청과 비교해 둔다(글은 안 남김). 프로바이더 경로는 실제 본문을 못 보니, 우리 쪽에서 갈라졌는지는 이걸로 가린다
   let ownKey = "";
   function noteOwn(messages) { try { const st = chats.get(ownKey); if (!st?.sentAt || !Array.isArray(messages)) return; const f = printOf(messages), c = comparePrints(st.ownAt === st.sentAt ? st.ownPrev : st.own, f); if (st.ownAt !== st.sentAt) st.ownPrev = st.own; st.own = f; st.ownAt = st.sentAt; const cell = c ? messages[c.at] : null; st.ownCmp = c ? { at0: st.sentAt, ...c, head: typeof cell?.content === "string" ? (cell.content.split("\n").map((l) => l.trim()).find((l) => l.length >= 4) ?? "").slice(0, 40) : "" } : null; } catch { /* 재기만 */ } }
@@ -491,14 +492,15 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   // 12-15 자동 맞춤(시험, 설정 inject.autoFit): 다른 맞춤을 다 거친 요청에 마지막으로. 끄면 상태를 비운다
   // OpenRouter·Copilot처럼 system을 맨 앞으로 모으는 연결은 앞부분 고정과 맞지 않아 쓰지 않는다(시뮬 sys164h·somak162h)
   const AF_KEY = "dusk-autofit-v1", AF_CAP = 500000, AF_CHATS = 3;
-  let afSaved = null, afTimer = null;
+  let afSaved = null; const afTimers = new Map();   // 12-25 채팅마다 따로(하나를 같이 써서 0.8초 안에 다른 채팅을 보내면 앞 채팅 기록이 빠졌다)
   const afLoad = async () => afSaved ??= await Promise.resolve(api.pluginStorage?.getItem?.(AF_KEY)).then((t) => { const v = typeof t === "string" ? JSON.parse(t) : null; return v?.chats && typeof v.chats === "object" ? v.chats : {}; }).catch(() => ({}));
   function afSave(key, S) {
-    clearTimeout(afTimer); const j = autoFitToJSON(S);
-    afTimer = setTimeout(async () => { try { const all = await afLoad(); delete all[key]; if (j) all[key] = { at: now(), ...j };
+    if (closed) return; clearTimeout(afTimers.get(key)?.t); const j = autoFitToJSON(S);
+    const run = async () => { afTimers.delete(key); try { const all = await afLoad(); delete all[key]; if (j) all[key] = { at: now(), ...j };
       let keys = Object.keys(all).sort((a, b) => (all[a].at ?? 0) - (all[b].at ?? 0)), text = JSON.stringify({ v: 1, chats: all });
       while ((keys.length > AF_CHATS || text.length > AF_CAP) && keys.length) { delete all[keys.shift()]; text = JSON.stringify({ v: 1, chats: all }); }
-      await api.pluginStorage?.setItem?.(AF_KEY, text); } catch (e) { log("자동 맞춤 저장 실패", e?.message ?? e); } }, 800);
+      await api.pluginStorage?.setItem?.(AF_KEY, text); } catch (e) { log("자동 맞춤 저장 실패", e?.message ?? e); } };
+    afTimers.set(key, { t: setTimeout(run, 800), run });
   }
   async function afRestore(st, key) { if (st.afRestored) return; st.afRestored = true; try { const e = (await afLoad())[key]; if (e && !st.af) st.af = autoFitFromJSON(e); } catch { /* 처음 */ } }
   // 12-23 프로바이더 플러그인 경로의 자동 맞춤. 12-17엔 실사용 29턴 중 22턴이 깨져 껐는데(#249·#254), 딸린 설정(afOn)만 꺼지고 본체(afStep)는 계속 돌아 반쪽이었다.
@@ -508,7 +510,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     if (!r?.hook || !st || st.sentAt !== sentAt || st.plugIn?.at === sentAt || !(r.input > 0) || !Number.isFinite(r.cached) || r.info?.hasCacheField === false) return;
     const p = st.plugIn, af = !!(st.afOn && st.afPlug); st.plugIn = { at: sentAt, input: r.input, af };
     if (!af || !p?.af || p.at !== st.prevSentAt || sentAt - p.at > WARM_MS) return;   // 켠 채로 이어진 턴끼리만 견준다
-    const k = keepOf({ prevIn: p.input, input: r.input, cached: r.cached }); if (!k) return;
+    const k = keepOf({ prevIn: p.input, input: r.input, cached: r.cached, hook: true, sentTok: r.sentTok }); if (!k) return;
     if (k.pct >= 0.5) { st.afBad = 0; return; }
     if ((st.afBad = (st.afBad ?? 0) + 1) < AF_BAD) return;
     st.afBad = 0; st.afRest = now() + APPEND_STUCK_TTL; log(`이 연결에서는 자동 맞춤을 켜도 캐시가 ${AF_BAD}턴 연달아 안 이어져, 이 채팅은 6시간 꺼요`, key); persist(st, key);
@@ -553,8 +555,8 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   // 미뤄 둔 저장을 지금 끝낸다(엔진을 갈아 끼우기 직전). retire 뒤에는 저장하지 않는다
   async function flush() {
     for (const x of [...sTimers.values()]) { clearTimeout(x.t); x.run(); }
-    clearTimeout(saving); clearTimeout(fixedTimer); await Promise.all([saveVol?.(), saveFixed?.(), sChain]);
+    clearTimeout(saving); clearTimeout(fixedTimer); for (const x of [...afTimers.values()]) { clearTimeout(x.t); await x.run(); } await Promise.all([saveVol?.(), saveFixed?.(), sChain]);
   }
-  const retire = () => { closed = true; stats.stop(); for (const x of sTimers.values()) clearTimeout(x.t); sTimers.clear(); clearTimeout(saving); clearTimeout(fixedTimer); chats.clear(); };
+  const retire = () => { closed = true; stats.stop(); for (const x of sTimers.values()) clearTimeout(x.t); sTimers.clear(); for (const x of afTimers.values()) clearTimeout(x.t); afTimers.clear(); clearTimeout(saving); clearTimeout(fixedTimer); chats.clear(); };
   return { noteStages, noteOwn, noteFinal: noteOwn, flush, retire, handOver, takeOver, setFit(v) { fit = v !== false; }, fitOn: () => fit, viaPlugin: (key) => { const st = chats.get(key); return !!(st?.viaPlugin || (st?.nameless && !st.readSig) || (st?.answerAt && st.answerAt === st.sentAt)); }, learn, geminiFor(key, chat) { const st = chats.get(key) ?? { gemini: null, sentAt: 0, checkedAt: 0, n: 0 }; chats.set(key, st); fromMsg(st, chat); return (st.gemini === true || (st.viaPlugin && isGeminiName(st.logModel))) && !fellBack(st); }, pdfOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && st.pdfInfo?.used ? st.pdfInfo : null; }, pdfOffOf: (key, at) => { const st = chats.get(key); return st && st.pdfInfoAt === at && !st.pdfInfo?.used && st.pdfInfo?.off ? String(st.pdfInfo.off) : ""; }, ready, apply, track, read, probe, setOnSent(f) { onSent = f; }, denied: () => allowed === false };
 }

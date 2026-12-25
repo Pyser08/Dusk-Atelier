@@ -1,4 +1,5 @@
 // 2.2.25 장기기억: 새 기능 빈칸 채우기. 기능이 생기기 전에 기록한 채팅은 종족·기후·옷차림 같은 새 칸이 비어 있다.
+import { folderWhen } from "../engine/scenenow.js";
 import { risuSubPdfOn } from "./wikipdf.js";
 // 빈칸을 찾아(엔진, 호출 없음) 기억 홈의 ‘지난 대화 분석’ 버튼을 노랗게 띄우고, 누르면 AI 한 번으로 지금까지의 이야기에서 채운다.
 // 기존 기록을 다시 분석하지 않는다(비용). 채운 기능은 folder.extra.filled에 표시해 다시 묻지 않는다(찾을 게 없어도).
@@ -49,7 +50,7 @@ export async function fillFeatures(api, store, { chaId, chatId, chat, folder, ga
     .filter((r) => (r.kind === "race" && keys.has("race")) || (r.kind === "climate" && keys.has("climate")) || ((r.kind === "wear" || r.kind === "strip") && keys.has("outfit")) || (r.kind === "tie" && keys.has("tie")));
   let changed = [];
   await store.updateFolder(chaId, chatId, (f) => {
-    changed = applyExtra(f, reports, { turn: Number.isInteger(f?.cursor?.at) ? f.cursor.at : 0 });
+    changed = applyExtra(f, reports, { turn: Number.isInteger(f?.cursor?.at) ? f.cursor.at : 0, when: folderWhen(f) });
     const e = extraOf(f); e.filled = { ...(e.filled ?? {}), ...Object.fromEntries([...keys].map((k) => [k, Date.now()])) };
     if (keys.has("race")) e.filled.raceNames = [...new Set([...(e.filled.raceNames ?? []), ...charsOf(folder).map((d) => d.title)])].slice(-200);
     f.extra = e;
