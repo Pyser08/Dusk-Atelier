@@ -42,13 +42,21 @@ export function fillColors(v, note = () => {}) {
 const unesc = (s) => s.replace(/\\([0-9a-f]{1,6})\s?/gi, (_, h) => { const n = parseInt(h, 16); return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : ""; }).replace(/\\([^\n])/g, "$1");
 const HIDE = /(?:^|[;\s])(?:(display|visibility|pointer-events|content-visibility)\s*:\s*(?:none|hidden|collapse|var\()|(opacity)\s*:\s*(?:0?\.[0-4]\d*|0+(?:\.0*)?|[0-4]?\d(?:\.\d+)?%|var\(|calc\()|(zoom|scale)\s*:|(clip-path|clip|mask|mask-image|-webkit-mask|-webkit-mask-image|-webkit-text-security)\s*:|(font-size)\s*:\s*(?:0*\.[0-4]\d*|0+(?:\.[0-4]\d*)?)(?![\d.])|((?:max-)?(?:width|height))\s*:\s*0(?![.\d]))/i;
 const MOVE = /(?:^|[;\s])(?:transform|translate|inset|left|right|top|bottom|margin[\w-]*|text-indent|z-index|position|animation[\w-]*|rotate|offset[\w-]*|filter|color|-webkit-text-fill-color)\s*:/i;
+// 고르개에서 따옴표 글·[속성]·괄호 조건을 뺀다. 괄호 안의 쉼표나 .dk- 글자에 속지 않게
+const pureSel = (sel) => { let t = String(sel).replace(/"[^"]*"|'[^']*'/g, "").replace(/\[[^\]]*\]/g, ""), p; do { p = t; t = t.replace(/\([^()]*\)/g, ""); } while (t !== p); return t; };
+// 12-25: 마지막에 가리키는 것이 꾸미기 부품이거나 그 안쪽일 때만 우리 것. 예전엔 .dk-만 들어 있으면 넘겨서 ".dk-x ~ button"으로 옆의 리스 버튼을 숨길 수 있었다
+function inKit(sel) {
+  let at = 0;   // 0 바깥, 1 부품 자신, 2 부품 안쪽
+  for (const [, how, name] of sel.trim().matchAll(/(\s*[>+~]\s*|\s+|^)([^\s>+~]+)/g)) { const next = /[+~]/.test(how); at = at === 2 || (at === 1 && !next) ? 2 : /\.dk-/.test(name) ? 1 : 0; }
+  return at > 0;
+}
 export function checkCss(raw) {
   const bad = [], src = String(raw ?? "");
   if (src.length > KIT_LIMIT.css) return [`css가 너무 길어요(${src.length}자). ${KIT_LIMIT.css}자까지 쓸 수 있어요.`];
   let s = "", i = 0; for (; i < src.length; i++) { if (src[i] === "/" && src[i + 1] === "*") { const e = src.indexOf("*/", i + 2); if (e < 0) return ["css에 닫지 않은 주석(/*)이 있어요."]; i = e + 1; s += " "; } else if (src[i] === '"' || src[i] === "'") { const q = src[i]; let j = i + 1; while (j < src.length && src[j] !== q) { if (src[j] === "\n") return ["css에 닫지 않은 따옴표가 있어요."]; if (src[j] === "\\") j++; j++; } if (j >= src.length) return ["css에 닫지 않은 따옴표가 있어요."]; s += q + src.slice(i + 1, j).replace(/[{};]/g, "_") + q; i = j; } else s += src[i]; }
   for (const t of [s, unesc(s), unesc(src)]) { const m = /@\s*(import|font-face|namespace|charset|property|layer)|(?:^|[^\w-])((?:url|src|image|image-set|-webkit-image-set|cross-fade|-webkit-cross-fade|element|paint|attr|expression)\s*\()|(<\/?\s*style|-moz-binding|behavior\s*:|javascript\s*:)/i.exec(t); if (m) { bad.push(`css에 ${(m[1] ? "@" + m[1] : m[2] ?? m[3]).trim()} 은(는) 쓸 수 없어요. 그림은 images에 넣고 var(--dk-img-이름)으로 쓰세요.`); break; } }
   // 규칙 하나씩: 안쪽에 또 규칙을 넣는 건 @media·@supports·@keyframes만
-  const stack = []; let buf = ""; const ours = (sel) => sel.split(",").every((x) => /\.dk-/.test(x.replace(/:(?:not|has|is|where)\([^)]*\)/g, "")) || /::(?:before|after)\s*$/.test(x));
+  const stack = []; let buf = ""; const ours = (sel) => pureSel(sel).split(",").every((x) => inKit(x) || /::(?:before|after)\s*$/.test(x));
   for (const ch of s) {
     if (ch === "{") { const h = buf.trim(); if (stack.length && !stack.at(-1).at) { bad.push(`css 규칙 안에 규칙을 넣지 마세요: ${h.slice(-50)}`); return bad; } if (h.startsWith("@") && !/^@(media|supports|(-webkit-)?keyframes)\b/i.test(h)) bad.push(`css에 ${h.split(/\s/)[0]} 은(는) 쓸 수 없어요.`); stack.push({ h, at: h.startsWith("@") }); buf = ""; }
     else if (ch === "}") { const r = stack.pop(); if (!r) { bad.push("css의 중괄호 짝이 안 맞아요: }가 더 많아요."); return bad; } if (!r.at && !/^(?:from|to|[\d.]+%)(?:\s*,|$)/i.test(r.h) && !ours(r.h)) { const d = unesc(buf), m = HIDE.exec(d); if (m) bad.push(`리스 화면을 숨기거나 막는 css는 쓸 수 없어요: ${r.h.slice(0, 60)} { ${m[0].trim()} }`); else if (MOVE.test(d) && /button|\.button-icon|sidebar|\.risu-|\[aria|\.rs-|z-1100|bg-black/.test(r.h) && /(?:transform|translate|inset|left|right|top|bottom|margin[\w-]*|text-indent|position|animation[\w-]*|offset[\w-]*)\s*:/i.test(d)) bad.push(`리스 버튼 자리는 css로 옮기지 말고 layout을 쓰세요: ${r.h.slice(0, 60)}`); } buf = ""; }

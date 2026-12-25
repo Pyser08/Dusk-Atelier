@@ -1,5 +1,6 @@
 // 기억 탭 고급 모드: 리수폿에서 온 세부 기능(추가 프롬프트·관찰자·페르소나 이름·흐름 세부·Hypa 참고·실행 기록·내보내기)을 한곳에 모았다.
 // 고급 모드를 켜야만 보인다(index.settings.flow.advanced). 값은 리수폿 설정 저장소(`M.flow.settings()`)에 바로 저장한다.
+import { memStore } from "./memstore.js";
 import { cacheText, diffLines, verdict } from "../../../engine/cacheview.js";
 import { breakHtml } from "../../../engine/cachebreak.js";
 import { openRecovery } from "./recovery.js";
@@ -164,7 +165,7 @@ function retention(env) {
   const { ctx } = env, wiki = env.folder?.wiki;
   if (!wiki || env.backend?.id !== "local" || env.view?.snapshot) return null;
   let st; try { st = wikiRetentionStatus(wiki); } catch { return null; }
-  const save = (fn, ok) => ctx.memory.store.updateFolder(env.bot.id, env.chatItem.id, (f) => { f.wiki = fn(f.wiki); }).then(() => { ctx.toast(ok); env.redraw(); }).catch(fail(ctx));
+  const save = (fn, ok) => memStore(ctx).updateFolder(env.bot.id, env.chatItem.id, (f) => { f.wiki = fn(f.wiki); }).then(() => { ctx.toast(ok); env.redraw(); }).catch(fail(ctx));
   return sec(["보관 개수 (이 채팅)", "chat"], "너무 많이 쌓이면 오래된 것부터 정리돼요. 줄이면 다음 정리 때 반영돼요.",
     num(`관계 이력 (지금 ${relationshipHistoryLimit(wiki)}개 보관)`, relationshipHistoryLimit(wiki), (n) => save((w) => ({ ...w, relationshipHistoryLimit: Math.max(1, n) }), "관계 이력 보관 개수를 바꿨어요."), { min: 1, max: RELATIONSHIP_HISTORY_MAX, def: 4 }),
     num(`변경 이력 (지금 ${st.history.count}/${st.history.limit})`, st.history.limit, (n) => save((w) => ({ ...w, recordRetention: { ...(w.recordRetention ?? {}), history: Math.max(1, n) } }), "변경 이력 보관 개수를 바꿨어요."), { min: 1, max: WIKI_RETENTION_MAX, def: 60 }),

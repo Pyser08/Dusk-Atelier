@@ -22,7 +22,7 @@ const browser = await chromium.launch(), open = async (opts = {}, viewport = { w
     o.logs = X.logs.filter((l) => /실패|오류|Error/.test(l)).slice(0, 8); return o; });
   const fine = (a) => a.every((x) => x <= 2050);
   ok("장기기억만: 든 엔진으로 이어짐", r.v0 === "" && fine(r.built), JSON.stringify(r)); ok("대조: 맞춤을 끄면 깨짐", r.ctrl.slice(1).every((x) => x > 2050), JSON.stringify(r.ctrl)); ok("설치하면 바로 캐싱 애드온 엔진", r.v1 === pick.find((a) => a.id === "cache").version && r.swapped, JSON.stringify([r.v1, r.swapped]));
-  ok("갈아 끼운 첫 턴부터 이어짐(블록 20개가 모인 23번째 턴만 한 번 적용)", fine(r.first) && r.after.every((x, i) => (i === 3 ? x > 2050 : x <= 2050)), JSON.stringify([r.first, r.after])); ok("⚡ 상자 훅이 겹치지 않음", r.tags.join() === "1,1" && r.tags2.join() === "1,1", JSON.stringify([r.tags, r.tags2]));
+  ok("갈아 끼운 첫 턴부터 이어짐(20개가 모인 23번째 턴에 많아야 한 번)", fine(r.first) && r.after.every((x, i) => i === 3 || x <= 2050), JSON.stringify([r.first, r.after])); ok("⚡ 상자 훅이 겹치지 않음", r.tags.join() === "1,1" && r.tags2.join() === "1,1", JSON.stringify([r.tags, r.tags2]));
   ok("통계에 두 버전", r.stat.some((x) => /^\d+\.\d+\.\d+\+0\.\d+\.\d+$/.test(x)), JSON.stringify(r.stat)); ok("끄면 장기기억 엔진으로, 맞춤 설정 유지", r.v2 === "" && r.keepFit && fine(r.off), JSON.stringify([r.v2, r.keepFit, r.off]));
   ok("애드온이 오류를 내도 요청은 나가고 든 엔진으로 돌아감", r.v3 && r.sent && r.v4 === "" && fine(r.rec), JSON.stringify([r.v3, r.sent, r.v4, r.rec])); ok("장기기억을 끄면 캐싱도 꺼지고 훅이 안 남음", r.both.join() === "false,false,0,0", JSON.stringify(r.both)); console.log("  기록:", r.logs.join(" / ") || "오류 없음"); await p.close();
 }

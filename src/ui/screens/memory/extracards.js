@@ -1,3 +1,4 @@
+import { folderWhen } from "../../../engine/scenenow.js";
 import { hasAdultNsfw } from "../../../engine/nsfwprofile.js";
 // 장기기억 애드온(0.3.22): 인물 위키에 붙는 새 칸 — 몸 흔적 · 궁합 · 인물 일기 · 다른 봇으로 옮기기.
 import { h } from "../../dom.js";
@@ -17,7 +18,7 @@ import { parseIso, isoOf } from "../../../engine/weather.js";
 
 const note = (t) => h("p", { class: "rb-muted", style: "margin:0;white-space:normal" }, t);
 const turnOf = (f) => (Number.isInteger(f?.cursor?.at) ? f.cursor.at : 0);
-const whenOf = (f) => [...(f?.scenes ?? [])].filter((x) => !x.orphan && x.when).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.when ?? "";
+const whenOf = (f) => folderWhen(f);
 const namesOf = (doc) => new Set([doc.title, ...(doc.aliases ?? [])].map(nk));
 const save = (env, fn) => Promise.resolve().then(() => memStore(env.ctx).updateFolder(env.bot.id, env.chatItem.id, fn)).then(() => env.redraw?.()).catch(fail(env.ctx));
 

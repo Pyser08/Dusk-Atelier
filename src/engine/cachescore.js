@@ -3,10 +3,13 @@
 //   → 이어진 비율 = 실제 캐시 ÷ (직전 요청과 이번 요청 중 짧은 쪽 − 2,050). 모델이 알려 준 토큰 숫자만 쓰니 모델 이름·연결 방식과 상관없이 똑같이 잰다
 import { estimateTokens } from "./tokens.js";
 export const SLACK = 2050, GOAL = 0.95, WARM_MS = 5 * 60e3;
+// 12-25 신고 #341·#343: 유미 같은 프로바이더가 글을 PDF·그림으로 바꿔 보내면 실제 입력이 Dusk가 내보낸 글(sentTok, 어림)의 절반도 안 된다(약 3만 → 11,962, 4만 넘게 → 804).
+//   그때는 앞 글이 같아도 파일이 새로 만들어져 캐시가 이어지기 어렵다 → Dusk 칸이나 서버 탓으로 적지 않고, 이어진 비율·학습에서도 뺀다
+export const converted = (r) => !!(r?.hook && r.sentTok > 0 && r.input > 0 && r.input < r.sentTok * 0.5 && r.sentTok - r.input > 4000);
 const MIN_CAN = 3000;   // 이보다 적으면 재지 않는다(최소 캐시 길이 4,096토큰에 못 미침)
 // rec.prevIn: 같은 채팅 바로 앞 요청의 입력 토큰. 잴 수 없으면 null
 export function keepOf(r) {
-  if (!r || r.unread || r.pdf || r.nf || !(r.prevIn > 0) || !(r.input > 0) || !Number.isFinite(r.cached)) return null;
+  if (!r || r.unread || r.pdf || r.nf || converted(r) || !(r.prevIn > 0) || !(r.input > 0) || !Number.isFinite(r.cached)) return null;
   const can = Math.min(r.prevIn, r.input) - SLACK; if (can < MIN_CAN) return null;
   return { can, got: Math.min(can, r.cached), pct: Math.min(1, r.cached / can) };
 }

@@ -2,6 +2,7 @@
 // 몸이 여성일 때만(직접 고름·이야기에서 바뀜·페르소나 설명). 남성이 되면 멈추고, 리롤·삭제로 되돌아가면 그 응답 앞 상태에서 다시 셈한다.
 import { nextCycleState, storyDateFromText, formatCycleBody } from "./pot/cycle-tracking.js";
 import { USER_NSFW_ID } from "./usernsfw.js";
+import { dropSaid } from "./storytime.js";
 const copy = (v) => (v ? JSON.parse(JSON.stringify(v)) : null);
 export const userFemale = (f, changes = []) => { const cur = f?.gender?.[USER_NSFW_ID]; if (cur?.by === "user") return cur.g === "f"; const c = changes.filter((x) => x?.kind === "sex" && x.name === "{{user}}").at(-1); return (c?.g ?? cur?.g) === "f"; };
 export const userCycleState = (f) => (f?.userCycle?.state && userActive(f) ? f.userCycle.state : null);
@@ -16,7 +17,7 @@ export function stepUserCycle(f, { report = null, text = "", at = null, rate = 1
   if (Number.isInteger(at)) { const i = hist.findIndex((x) => x.at >= at); if (i >= 0) { if (Number.isInteger(hist[i].at) && hist[i].at - at > REWIND_MAX) hist = []; else { state = copy(hist[i].before); hist = hist.slice(0, i); } } }
   const female = userFemale(f, changes);
   if (!female && !state?.conception) { if (state) f.userCycle = { state, hist }; else if (uc.state) f.userCycle = { state: null, hist }; return []; }
-  const before = copy(state), date = storyDateFromText(text, state?.date ?? "");
+  const before = copy(state), date = storyDateFromText(dropSaid(text), state?.date ?? "");   // 12-25: "5월 20일에 바다 가자" 같은 대사의 날짜로 몸 날짜가 앞질러 갔다
   const r = nextCycleState(state, { woman: true, sex: (report?.sex ?? []).map((s) => ({ partner: s.partner, protected: s.contraception === "used" })), known: !!report?.known, birth: !!report?.birth }, date, { rate, random });
   if (!r) return [];
   const next = r.state, out = [];

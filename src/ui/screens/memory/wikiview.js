@@ -1,5 +1,6 @@
 // 인물 위키 화면: 리수폿의 배치(왼쪽 인물 목록 + 오른쪽 인물 문서)와 기능에 Dusk의 이야기 기록을 한 페이지로 합친다.
 // 생김새는 Dusk 토큰·카드 스타일, 배치·항목 순서·수정 규칙(고정·편집 중 변경 거절)은 리수폿을 따른다.
+import { memStore } from "./memstore.js";
 import { relinkNames } from "../../../engine/memoryuser.js";
 import { sortWikiRows, WIKI_SORTS } from "../../../engine/wikisort.js";
 import { linkBox, goLink } from "./wikilinkui.js";
@@ -320,7 +321,7 @@ function personPage(env, r, docs, commit) {
   const delBtn = (doc ? ed : !!(p && r.pk)) ? btn("인물 삭제", { size: "sm", kind: "danger", onClick: async () => {
     if (!(await confirmDialog(ctx.win, { title: `${r.name} 인물을 지울까요?`, body: `${doc ? "인물 문서·기본 성격과 " : ""}이 채팅의 장기 기억 기록이 함께 지워지고 되돌릴 수 없어요(기억 백업으로만). 합치기와 달리 다른 인물 기록은 건드리지 않아요.${doc ? " 📌 고정한 항목이 남아 있으면 먼저 풀어야 해요." : ""}`, ok: "삭제", danger: true }))) return;
     m.wkSel = "";
-    await ctx.memory.store.updateFolder(env.bot.id, env.chatItem.id, (f) => {
+    await memStore(ctx).updateFolder(env.bot.id, env.chatItem.id, (f) => {
       if (doc && f.wiki?.documents?.[doc.id]) f.wiki = removePerson(f.wiki, doc.id);
       if (r.pk && f.people?.[r.pk]) delete f.people[r.pk];
     }).then(() => { ctx.toast(`${r.name}을(를) 지웠어요.`); (env.redrawView ?? env.redraw)(); }).catch(fail(ctx));

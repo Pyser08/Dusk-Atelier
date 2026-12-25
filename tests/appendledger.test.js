@@ -311,11 +311,12 @@ test("쌓인 기억 글 한도는 요청 크기와 관계없이 그대로(9만 �
 });
 
 // 12-15 허브 기록 #340: 같은 턴을 다시 보낼 때 숫자만 바뀐 이 턴 블럭은 보낸 그대로
-test("같은 턴을 다시 보낼 때 숫자만 다르면 이 턴 블럭은 그대로, 글이 다르면 새로", () => {
+// 12-25: 그대로만 두면 직접 고친 날짜·호감도가 안 갔다 → 앞부분은 보낸 그대로 두고 바뀐 줄만 같은 칸 끝에 덧붙인다(캐시는 보낸 블럭 끝까지 이어짐)
+test("같은 턴을 다시 보낼 때 숫자만 다르면 이 턴 블럭 앞부분은 그대로, 글이 다르면 새로", () => {
   const L = createLedger(); appendLedger(req(3, ["[M]\n- 기억A"]), L);
   const a = flat(appendLedger(req(4, ["[M]\n- 기억A\n- 오늘 3번째 만남, 14시"]), L).messages);
   const b = flat(appendLedger(req(4, ["[M]\n- 기억A\n- 오늘 4번째 만남, 15시"]), L).messages);
-  assert.deepEqual(b, a, "숫자만 바뀐 다시 보내기는 같은 요청");
+  const at = a.findIndex((x, i) => x !== b[i]); assert.ok(at > 0 && b[at].startsWith(a[at]) && b[at].includes("4번째 만남, 15시"), "보낸 블럭은 그대로, 바뀐 줄만 덧붙임"); assert.deepEqual([...b.slice(0, at), ...b.slice(at + 1)], [...a.slice(0, at), ...a.slice(at + 1)], "나머지는 같은 요청");
   const c = flat(appendLedger(req(4, ["[M]\n- 기억A\n- 오늘 새 사람을 만남"]), L).messages);
   assert.ok(c.some((x) => x.includes("새 사람")), "글이 바뀌면 새 블럭");
 });

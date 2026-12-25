@@ -1,6 +1,7 @@
 // 12-07 ⚡ 상자 '루네에게 물어보기'(순수): 이번 응답 캐시가 왜 그런지 보조 모델(루네)이 정리하고,
 // 사용자 설정으로 못 고치는 경우(Dusk 쪽 문제로 보임)만 버그 신고로 보낸다. 판정 근거는 코드가 먼저 뽑은 사실(facts) + 상자 보고서.
 import { cachePct, cacheText, diffLines, minTokens } from "./cacheview.js";
+import { converted } from "./cachescore.js";
 // kind: normal(정상·시간 탓) · setting(사용자가 고칠 수 있음) · unknown(판단 못 함) · bug(Dusk 쪽 의심)
 export function cacheFacts(r, x = null) {
   const out = [], i = x?.info ?? {}, d = x?.diff, add = (kind, text) => out.push({ kind, text });
@@ -8,6 +9,7 @@ export function cacheFacts(r, x = null) {
   const pc = cachePct(r);
   if (r.pdf) add("normal", "PDF 모드 턴은 통째로 PDF로 보내 캐시가 낮은 게 정상");
   else if (r.pdfOff) add("normal", `Dusk의 PDF 모드는 켜져 있지만 이번엔 Dusk가 PDF를 붙이지 않음: ${r.pdfOff}${/프로바이더/.test(r.pdfOff) ? " (프로바이더 쪽 PDF 설정이 켜졌는지는 Dusk가 볼 수 없음. 꺼져 있다고 말하거나 켜라고 하지 말 것)" : ""}`);   // 신고 #332
+  if (!r.pdf && converted(r)) add("setting", `Dusk가 내보낸 글은 약 ${r.sentTok}토큰인데 실제 입력은 ${r.input}토큰 — 프로바이더가 글을 PDF나 그림으로 바꿔 보내는 것 같음(짐작). 그러면 캐시가 이어지지 않을 수 있으니 프로바이더의 PDF·그림 변환 설정을 확인`);   // 12-25 #341·#343: 이걸 몰라 Dusk 버그로 자동 신고할 수 있었다
   if (r.n <= 2) add("normal", `${r.n}번째 요청이라 앞 요청이 없거나 맞춤 시작 전`);
   if (r.trim) add("normal", "옛 대화를 묶어 뺀 턴(앞부분이 바뀜)");
   // 12-18 신고 #273: 원인 판정(rec.cause)은 객체라 예전 /^server\./ 검사가 늘 빗나갔다 → 이름(o)으로 본다

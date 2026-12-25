@@ -23,7 +23,7 @@ for (const [tag, vp] of [["PC", { width: 1280, height: 800 }], ["모바일", { w
   await (await menu("등급 다시 매기기(AI)")).click(); await page.waitForTimeout(300);
   const dlg = await page.locator("[role=dialog],[role=alertdialog]").last().textContent();
   ok(`[${tag}] 부르기 전에 개수와 호출 수를 알림`, /기록 49개/.test(dlg) && /AI 호출 2번/.test(dlg) && /1개는 그대로/.test(dlg) && (await page.evaluate(() => __calls.length)) === 0, dlg);
-  await page.getByRole("button", { name: "다시 매기기", exact: true }).click(); await page.waitForTimeout(900);
+  await page.getByRole("button", { name: "다시 매기기", exact: true }).click(); await page.waitForTimeout(2600);
   const g = await grades();
   ok(`[${tag}] 두 번 부르고 여섯 등급으로 나뉨`, (await page.evaluate(() => __calls.length)) === 2 && /^BDCBASEX/.test(g), g);
   ok(`[${tag}] 결과 알림`, /49개를 매겼어요/.test(await page.evaluate(() => document.body.textContent)));

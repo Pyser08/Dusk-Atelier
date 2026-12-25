@@ -2,6 +2,7 @@
 // - 성적 욕망 / 이상성향 두 묶음, 항목마다 글 + 상태·출처 표시 + 잠금·삭제(거부 단추는 뺐다 — 삭제로 충분)
 // - 우상단: 무작위 다시 뽑기 · 직접 추가. 직접 추가하면 성인 프로필도 새로 만들지 묻는다
 // - 잠금은 채팅 폴더(f.adultLocks[후보 id])에 둔다(위키 정리 단계에서 모르는 칸이 지워지지 않게). 잠근 항목은 삭제·다시 뽑기에서 빠진다
+import { memStore } from "./memstore.js";
 import { isUserNsfwDoc } from "../../../engine/usernsfw.js";
 import { h } from "../../dom.js";
 import { btn, confirmDialog, modal } from "../../kit.js";
@@ -17,7 +18,7 @@ const AXES = [["sexual_desire", "성적 욕망", "desire"], ["paraphilia", "이�
 const STATUS = { review: ["검토 대기", "wait"], collecting: ["근거 모으는 중", "wait"], approved: ["반영됨", "on"], rejected: ["뺌", "off"], reverted: ["되돌림", "off"] };
 const originOf = (c) => String(c.id).startsWith("candidate_seed_") ? "무작위" : String(c.id).startsWith("candidate_manual_") || c.origin === "manual" && !String(c.id).startsWith("candidate_seed_") ? "직접" : "대화";
 
-const edit = (env, fn, ok) => env.ctx.memory.store.updateFolder(env.bot.id, env.chatItem.id, fn).then(() => { if (ok) env.ctx.toast(ok); env.redraw?.(); }).catch((e) => env.ctx.toast(String(e?.message ?? e), { error: true }));
+const edit = (env, fn, ok) => memStore(env.ctx).updateFolder(env.bot.id, env.chatItem.id, fn).then(() => { if (ok) env.ctx.toast(ok); env.redraw?.(); }).catch((e) => env.ctx.toast(String(e?.message ?? e), { error: true }));
 
 async function askRegen(env, doc, what) {
   if (!(await confirmDialog(env.ctx.win, { title: "성인 프로필도 새로 만들까요?", body: `${what} 내용을 바탕으로 체위·장소·플레이·유혹 등을 다시 만들어요(호출 1번). 성적 수치와 태그는 그대로 둬요.`, ok: "새로 만들기" }))) return;

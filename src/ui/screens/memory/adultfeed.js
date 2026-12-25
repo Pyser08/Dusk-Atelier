@@ -1,6 +1,7 @@
 // 달 화면(src/ui/moonui)의 인물위키 ‘성인’ 탭을 이 채팅의 진짜 기록에 잇는다. wikifeed.js가 불러 쓴다.
 //   읽기 readAdult(폴더, 문서) → 화면 모양 d. 쓰기 putAdult(폴더, 문서, 앞 값, 새 값): 바뀐 칸만 적는다.
 //   짝이 없는 칸은 비워 둔다(지어낸 값 금지).
+import { folderWhen } from "../../../engine/scenenow.js";
 import { SEX_KEYS, SEX_LABEL, AXIS_KEYS, AXIS_LABEL, hasAdultNsfw, normTags, cleanPosLabel, posKind, posGroup } from "../../../engine/nsfwprofile.js";
 import { lifeView, cycleOf, emptyLife, lustMode, MOOD_KEYS, MOOD_LABEL } from "../../../engine/nsfwlife.js";
 import { cumNow, saturation, bodyOf, fertilityFactor, preventOf, chanceNow, BODY, CONTRA_LABEL, STANDING } from "../../../engine/fertility.js";
@@ -21,7 +22,7 @@ import { raceFor } from "../../../engine/races.js";
 const J = JSON.stringify, S = (v) => String(v ?? "").trim(), L1 = (v) => (v ?? []).map(S).filter(Boolean), split = (v) => [...new Set(S(v).split(/[,，\n]/).map((x) => x.trim()).filter(Boolean))];
 const n100 = (v) => Math.max(0, Math.min(100, Math.round(Number(v) || 0))), whole = (v) => Math.max(0, Math.round(Number(v) || 0));
 const isUser = (n) => n === "{{user}}", kindOf = (p) => p.kind || posKind("", p.label);
-const turnOf = (f) => (Number.isInteger(f?.cursor?.at) ? f.cursor.at : 0), whenOf = (f) => [...(f?.scenes ?? [])].filter((x) => !x.orphan && x.when).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.when ?? "";
+const turnOf = (f) => (Number.isInteger(f?.cursor?.at) ? f.cursor.at : 0), whenOf = (f) => folderWhen(f);
 const namesOf = (doc) => new Set([doc.title, ...(doc.aliases ?? [])].map(nk));
 const AXES = { des: "sexual_desire", par: "paraphilia" }, STAT = { review: "검토 대기", collecting: "근거 모으는 중", approved: "반영됨" };
 const fromOf = (c) => String(c.id).startsWith("candidate_seed_") ? "무작위" : String(c.id).startsWith("candidate_manual_") || c.origin === "manual" && !String(c.id).startsWith("candidate_story_") ? "직접" : "대화";

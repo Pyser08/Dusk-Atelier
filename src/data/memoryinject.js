@@ -5,6 +5,7 @@ export const LANG_NOTE_EN = "[Language] The memory notes above may be written in
 export const SHOW_NOTE = "[How to use these notes] They are for you, not for the reader. Let traits, feelings and past events come through only in what characters do, say and notice in this scene. Never recite, list or explain a profile or a past event in narration or dialogue, and never reuse the wording of these notes. Weak points, sensitive spots, wounds, fears, secrets and desires are hinted at by default: a pause, a flinch, a changed subject. Neither the narrator nor a character names or explains them unless the scene truly needs it (someone asks, finds out, or chooses to confess). When a fact matters, get it right, but put it in the scene's own words.";
 const showNote = (text) => (text ? `${text}\n${SHOW_NOTE}` : text);
 const langNote = (text, lang) => (text && lang === "en" ? `${text}\n${LANG_NOTE_EN}` : text);
+import { folderWhen } from "../engine/scenenow.js";
 import { createMainGate, hasMemo } from "../engine/maincall.js";
 import { modulesOf } from "./castlore.js";
 import { stageOf } from "../engine/breakcause.js";
@@ -217,7 +218,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         { const t = Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, g = idx.settings.guides ?? {};
           const people = [...new Set(here)].map((n) => { const d = docByName(folder, n); const v = d ? lifeView(folder, d, t) : null; return d ? { name: d.title, v: v && lustM === "off" ? { ...v, lust: 0 } : v } : null; }).filter(Boolean);
           add(guideInject(GUIDES, { key: `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, people, text: recent, turn: t, cfg: { on: idx.settings.inject?.guides !== false, off: g.off ?? [], custom: g.custom ?? [] } }), "guide"); }
-        const when = [...(folder?.scenes ?? [])].filter((x) => !x.orphan && x.when).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.when ?? "";
+        const when = folderWhen(folder);
         if (idx.settings.inject?.ripple !== false) { try { add(rippleSection(folder, { present: here, recent, turn: arcTurn, when }), "ripple"); } catch (e) { log("여파 줄 건너뜀", e?.message ?? e); } }
         add(fertilitySection(folder, here, Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, when), "fertility");
         add(extraSection(folder, { present: here, recent, turn: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, when, pinned, docs: chars, world: idx.settings.inject?.world === true, status: idx.settings.inject?.status !== false, outfit: idx.settings.inject?.outfit !== false }), "extra");
@@ -567,6 +568,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   const loadLast = () => (lbLoad ??= (async () => { try { const raw = await api.pluginStorage?.getItem?.(LB_KEY), j = typeof raw === "string" ? JSON.parse(raw) : raw; if (Array.isArray(j)) for (const [k, g] of j) if (!lastBlock.has(k) && g?.c?.text && Number.isInteger(g.n)) lastBlock.set(k, { c: g.c, n: g.n, sig: g.sig, turns: new Set(g.turns ?? []) }); } catch { /* 없음 */ } })());
   const saveLast = () => { clearTimeout(lbTimer); lbTimer = setTimeout(() => { try { const all = [...lastBlock].slice(-LB_KEEP).map(([k, g]) => [k, { c: { ...g.c, manifest: null, raw: undefined }, n: g.n, sig: g.sig, turns: [...g.turns] }]); Promise.resolve(api.pluginStorage?.setItem?.(LB_KEY, JSON.stringify(all))).catch(() => {}); } catch { /* 저장만 실패 */ } }, 300); };
   const keepBlock = (key, chat, c) => { const marks = marksOf(chat); lastBlock.delete(key); lastBlock.set(key, { c, n: marks.length, sig: blockSig(marks), turns: new Set() }); cap30(lastBlock); saveLast(); };
+  // 12-25 화면에서 기억을 지우거나 고치면 늦을 때 다시 쓰려고 둔 묶음도 버린다(ui memstore.js). prefix면 그 봇·전체
+  async function dropBlock(key, prefix = false) { await loadLast(); let n = 0; for (const k of [...lastBlock.keys()]) if (prefix ? k.startsWith(key) : k === key) { lastBlock.delete(k); n++; } if (n) saveLast(); return n; }
   async function reuseBlock(key, chat) {
     await Promise.race([loadLast(), new Promise((r) => setTimeout(r, 1500))]);
     const g = lastBlock.get(key); if (!g) return null; const now = marksOf(chat);
@@ -652,6 +655,6 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (mode !== "hook") return false;
     try { await api.removeRisuReplacer?.("beforeRequest", beforeRequest); mode = "none"; return true; } catch (e) { log("beforeRequest 훅 해제 실패", e?.message ?? e); return false; }
   }
-  const self = { start, stop, startTrim, stopTrim, beforeRequest, verdict, compose, prepare, preview, syncLore, current, lastRequest: () => last, mode: () => mode, get gemTail() { return gemTail; }, makeTail, useTail(t) { const fit = gemTail.fitOn?.() !== false; try { t.takeOver?.(gemTail.handOver?.()); } catch { /* 기록 없이 */ } const old = gemTail; gemTail = t; gemTail.setFit?.(fit); if (old !== t) old.retire?.(); }, onTailError: null, gate: null, finalRequest, setFinal(v) { finalOn = !!v; if (!v) fitJob = null; } };
+  const self = { dropBlock, start, stop, startTrim, stopTrim, beforeRequest, verdict, compose, prepare, preview, syncLore, current, lastRequest: () => last, mode: () => mode, get gemTail() { return gemTail; }, makeTail, useTail(t) { const fit = gemTail.fitOn?.() !== false; try { t.takeOver?.(gemTail.handOver?.()); } catch { /* 기록 없이 */ } const old = gemTail; gemTail = t; gemTail.setFit?.(fit); if (old !== t) old.retire?.(); }, onTailError: null, gate: null, finalRequest, setFinal(v) { finalOn = !!v; if (!v) fitJob = null; } };
   return self;
 }

@@ -1,3 +1,4 @@
+import { memStore } from "./memstore.js";
 import { h, replace } from "../../dom.js";
 import { openEmbedModal } from "./embedmodal.js";
 import { regexSection } from "./regexui.js";
@@ -154,7 +155,7 @@ export function renderBotSettings(env) {
   const ignIn = h("input", { class: "rb-input", placeholder: "제외할 이름 추가 후 Enter", "aria-label": "제외 이름", onKeydown: (e) => { if (e.key === "Enter" && e.target.value.trim()) { const v = e.target.value.trim(); M.store.updateIndex((i) => { const b = i.bots[bot.id] ??= { on: true, ignore: [], fails: 0 }; b.ignore = [...new Set([...(b.ignore ?? []), v])]; }).then(env.redraw).catch(fail(ctx)); } } });
   const reset = async (scope) => {
     const ok = await confirmDialog(ctx.win, { title: "기억 초기화", body: scope === "chat" ? "이 채팅의 기억을 모두 지워요." : scope === "bot" ? "이 봇의 모든 채팅 기억을 지워요." : "모든 봇의 기억을 지워요.", ok: "지우기", danger: true }); if (!ok) return;
-    try { if (scope === "chat") await M.store.deleteFolder(bot.id, chatItem.id); else if (scope === "bot") await M.store.deleteBot(bot.id); else await M.store.resetAll(); env.redraw(); } catch (e) { fail(ctx)(e); }
+    try { if (scope === "chat") await memStore(ctx).deleteFolder(bot.id, chatItem.id); else if (scope === "bot") await memStore(ctx).deleteBot(bot.id); else await memStore(ctx).resetAll(); env.redraw(); } catch (e) { fail(ctx)(e); }
   };
 
   const advBox = h("div");

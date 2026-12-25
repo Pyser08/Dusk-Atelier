@@ -16,6 +16,12 @@ export const sceneWhen = (s) => s?.nowWhen || s?.when || "";
 // 장면의 날짜(YYYY-MM-DD): 이어지며 바뀐 날짜 → 글에 날짜가 없어 셈한 날짜(day) → 적힌 날짜
 export const sceneDay = (s) => iso(s?.nowWhen) || s?.day || iso(s?.when);
 
+// 지금 이야기 때(계산용): 상태이상·흔적·여파·몸 계산이 며칠 지났는지 셀 때 쓴다. 12-25: 저마다 장면이 시작한 when만 봐서, 장면이 이어지며 날짜가 넘어가도 멈춰 있었다
+export function folderWhen(folder) {
+  const sc = (folder?.scenes ?? []).filter((s) => s && !s.orphan).sort((a, b) => (b.at ?? 0) - (a.at ?? 0)), w = sceneWhen(sc.find(sceneWhen)), d = sceneDay(sc.find(sceneDay));
+  return !d || iso(w) === d ? w : [d, clockOf(w)].filter(Boolean).join(" ");
+}
+
 // 화면에 적는 ‘지금’: 장면이 시작한 때가 아니라 이어지며 바뀐 날짜와 시각
 export function nowText(folder, s) {
   const w = sceneWhen(s), sc = (folder?.scenes ?? []).filter((x) => !x.orphan).sort((a, b) => (b.at ?? 0) - (a.at ?? 0));

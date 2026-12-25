@@ -2,6 +2,7 @@
 //  · 캐릭터 상태창: 본문 인물 이름에 링크(설정 inject.nameLinks, 기본 켜짐) — 얼굴 사진은 봇 이미지·에셋에서
 //  · 장면 상태창: 응답 아래(로어북 버튼 위)에 날짜·시간·장소·날씨·등장인물(설정 inject.scenePanel, 기본 켜짐)
 // 메시지마다 불리므로 지금 채팅 폴더·설정은 3초 동안 재사용하고, 상태창 HTML은 인물별로 한 번만 만든다.
+import { folderWhen } from "../engine/scenenow.js";
 import { pushBox } from "./latebox.js";
 import { hiddenNames, loreAndLabels } from "../engine/altnames.js";
 import { readChar, readChat } from "./apiread.js";
@@ -92,7 +93,7 @@ export function createNameLinks(memory, api = null, { thoughts = null } = {}) { 
     const f = await memory.store.getFolder(cur.chaId, cur.chatId).catch(() => null);
     if (!f) { cache = { off: true }; checked = Date.now(); return; }
     const character = await charOf(cur);
-    const when = [...(f.scenes ?? [])].filter((x) => !x.orphan && x.when).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.when ?? "";
+    const when = folderWhen(f);
     const docs = Object.values(f.wiki?.documents ?? {}).filter((d) => d?.type === "Character" && !/\{\{user\}\}/i.test(d.title ?? ""));
     const imgs = new Map();
     // 신고 #5: 사진은 첫 표시 때 모두 기다리지 않는다 — 화면 위 방식은 그 인물 상태창을 열 때, 펼침 방식은 붙이기 전에
