@@ -127,7 +127,7 @@ export async function renderHome(ctx) {
     h("button", { type: "button", class: "rb-btn ghost sm", id: "rb-home-tour", onClick: () => openTour(ctx) }, icon("help", 14), "처음 둘러보기"),
     h("button", { type: "button", class: "rb-btn ghost sm", onClick: () => openChangelog(ctx, CHANGELOG.slice(0, 4), "변경 기록") }, icon("history", 14), `v${ctx.version} · 새로 바뀐 점`));
   replace(host, h("div", { class: "rb-hfocus" }, editBtn, headEl, statusEl, findSlot), notice, consentEl, tray, G.el, foot);
-  if (!notice) cacheConsentCard(ctx, () => replace(consentEl)).then((c) => { if (c) replace(consentEl, c); }).catch(() => {});   // 안내는 한 번에 하나만
+  if (!notice) { const ask = () => cacheConsentCard(ctx, ask).then((c) => replace(consentEl, ...(c ? [c] : []))).catch(() => {}); ask(); }   // 안내는 한 번에 하나만
   G.draw();
   ctx.mountSearch?.(findSlot);
 

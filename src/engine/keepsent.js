@@ -2,6 +2,8 @@
 // 한 턴 뒤 지우면 그 응답 글이 바뀌어 지난 대화 캐시가 깨진다. 지난번 보낸 글에서 '지워지기만 한' 모양이면 보낸 글 그대로 쓴다.
 // 다시 생성·직접 고친 글(글이 더해지거나 바뀜)이나 30% 넘게 지운 글은 새 글. 최근 몇 개 채팅 메시지에만. 원본은 바꾸지 않는다.
 const isChat = (m) => (m?.role === "user" || m?.role === "assistant") && typeof m.memo === "string" && m.memo !== "" && m.memo !== "dusk-lore" && typeof m.content === "string";
+// 12-25 이어쓰기: 답변 하나를 '보낸 글 + 더 쓴 글' 두 칸으로 나눠 보내기도 한다(autofit). 기록은 말마다 하나라, 합쳐서 적지 않으면 다음 턴에 앞부분이 사라진다
+export function joinTalk(list) { const out = [], at = new Map(); for (const m of Array.isArray(list) ? list : []) { const k = isChat(m) ? m.memo : null, i = k == null ? null : at.get(k); if (i != null && out[i].role === m.role) { out[i] = { ...out[i], content: out[i].content + m.content }; continue; } if (k != null) at.set(k, out.length); out.push(m); } return out; }
 export const DROP_MAX = 0.3, DROP_RUNS = 8;
 
 // h가 s에서 몇 군데(최대 DROP_RUNS)를 지우기만 한 글인가

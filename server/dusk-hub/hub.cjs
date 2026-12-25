@@ -10,7 +10,7 @@
 // 받는 것:
 //   POST /api/ping     플러그인이 하루 한 번: {id, v, risu, addons:[{id,v,on}], mobile, host}
 //   POST /api/cache-stats  동의한 사람만 6시간마다(예전 동의는 하루 한 번): {s:1, id(따로 만든 무작위 ID), from, to, rows:[버전·모델 종류·연결별 숫자], shapes?:[깨진 모양 이름]}  (0.7.0, shapes 0.8.0, rows[].x 자세한 항목 0.8.3, causes 깨진 원인 0.8.5)
-//   POST /api/cache-breaks  따로 동의한 사람만, 캐시가 깨졌을 때(하루 10번까지): {s:1, id(통계와 다른 무작위 ID), items:[{at, mv, core, route, diag, shape, names, text?}]} · {s:1, id, forget:"all"|"text"}  글은 30일, 나머지는 90일 뒤 지운다 (0.8.8)
+//   POST /api/cache-breaks  따로 동의한 사람만, 캐시가 깨졌을 때(하루 10번까지): {s:1, id(통계와 다른 무작위 ID), items:[{at, mv, core, route, diag, shape, names, proof?, text?}]} · {s:1, id, forget:"all"|"text"|"proof"}  proof(0.8.14)는 앞 요청과 견준 같음/다름·숫자·정해진 이름만  글은 30일, 나머지는 90일 뒤 지운다 (0.8.8)
 //   POST /api/report   버그 신고: {id, v, text, contact, addons, env, logs}  → {no, key, changedAt}
 //   POST /api/report-shot    {no, key, data(base64), w, h} → {i}  신고 사진(합쳐 1MB·3장, 신고 뒤 1시간 안)
 //   POST /api/report-status  {keys:[확인 키…]} → [{key, no, status, reply, changedAt}]  (신고 내용은 돌려주지 않는다)
@@ -27,7 +27,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const VERSION = "0.8.13";
+const VERSION = "0.8.14";
 // 캐시 깨짐을 마지막으로 고친 버전(장기기억+캐싱 애드온). 이보다 옛 버전에서 온 깨진 모양은 이미 고친 것으로 보고 '새 모양'으로 치지 않는다.
 // 캐시 깨짐을 고쳐 배포할 때마다 같이 올린다. 모양 이름은 원인을 하나로 못 가리므로(같은 모양, 다른 원인) 모양별로 '고침'을 달지 않는다
 const SHAPE_FIXED = "1.4.12+0.1.9";
@@ -358,15 +358,28 @@ function createHub(cfg) {
   const B_TEXT = 30 * 864e5, B_KEEP = 90 * 864e5, B_MAX = 1500, B_DAY = 10;
   const bClean = (v, d = 0) => typeof v === "string" ? v.slice(0, 400) : typeof v === "number" ? (Number.isFinite(v) ? v : null) : typeof v === "boolean" ? v : !v || typeof v !== "object" || d > 4 ? null
     : Array.isArray(v) ? v.slice(0, 40).map((x) => bClean(x, d + 1)) : Object.fromEntries(Object.entries(v).filter(([k]) => /^[A-Za-z]\w{0,23}$/.test(k)).slice(0, 40).map(([k, x]) => [k, bClean(x, d + 1)]));
+  // 0.8.14 까닭을 확정할 근거(따로 동의한 사람만): 정해진 이름·숫자만 골라 받는다. 글이나 주소가 섞여 와도 버린다(본체 engine/breakproof.js와 같은 이름)
+  const P_SURE = { cause: "원인 판정 그대로", same: "보낸 글·주소·설정이 모두 같음(제공자 쪽이나 키 바뀜)", prov: "처리한 제공자가 바뀜", path: "보낸 주소나 지역이 바뀜", mver: "모델 버전이 바뀜", cfg: "요청 설정이 바뀜", rest: "앞 요청과 3분 넘게 떨어짐", nofield: "응답에 캐시 칸이 없음", preset: "프리셋을 바꿈", toggle: "프리셋 토글을 바꿈", ptext: "프리셋 글이 바뀜", left: "다른 것은 모두 아님(프리셋 글)", look: "말은 그대로인데 프리셋 정규식이 바꿈", below: "Dusk가 낸 글은 그대로(프로바이더부터 그 뒤)", none: "아직 확정 못 함" };
+  const P_CHG = { num: "숫자만", time: "날짜·시각", space: "빈칸만", grow: "늘어남", shrink: "줄어듦", word: "단어", swap: "통째로", add: "새로 생김", del: "사라짐", none: "-" }, P_EQ = new Set(["same", "diff", "unk"]);
+  function proofIn(p) {
+    if (!p || typeof p !== "object" || Array.isArray(p)) return null; const o = {}, num = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.min(1e8, Math.round(v)) : null), nums = (x, ks) => { const r = {}; for (const k of ks) { const v = num(x?.[k]); if (v != null) r[k] = v; } return r; };
+    if (p.seen === "wire" || p.seen === "dusk") o.seen = p.seen; for (const k of ["path", "prov", "mver", "cfg", "mods", "preset", "toggle", "ptext"]) if (P_EQ.has(p[k])) o[k] = p[k];
+    Object.assign(o, nums(p, ["modN", "togN", "tries", "mid", "midSame", "status", "max", "rest", "sent"])); for (const k of ["alone", "back", "whole"]) if (typeof p[k] === "boolean") o[k] = p[k];
+    if (typeof p.chg === "string" && Object.hasOwn(P_CHG, p.chg)) o.chg = p.chg; o.sure = typeof p.sure === "string" && Object.hasOwn(P_SURE, p.sure) ? p.sure : "none";
+    if (p.look && typeof p.look === "object") o.look = { ...nums(p.look, ["n", "near", "far"]), ...(["cut", "add", "edit"].includes(p.look.how) ? { how: p.look.how } : {}), ...(p.look.val === true ? { val: true } : {}) };
+    if (p.own && typeof p.own === "object") o.own = nums(p.own, ["at", "same", "rest"]); if (typeof p.cause === "string" && causeOk(p.cause)) o.cause = p.cause;
+    if (Array.isArray(p.use)) o.use = p.use.filter((x) => typeof x === "string" && /^[A-Za-z_]{2,40}$/.test(x)).slice(0, 16); return o;
+  }
   function onCacheBreaks(b) {
     const id = String(b?.id ?? ""), now = Date.now(), K = D.breaks; if (b?.s !== 1 || !/^[A-Za-z0-9-]{8,64}$/.test(id)) return { error: "bad breaks" };
+    if (b.forget === "proof") { let n = 0; const l = K.list.filter((x) => { if (x.id !== id || !x.proof) return true; n++; if (x.proof.seen === "dusk") return false; delete x.proof; return true; }); K.list = l; if (n) store.touch("breaks"); return { ok: true, n }; }   // 프로바이더 경로 기록은 새 동의로만 온 것이라 통째로 지운다
     if (b.forget === "all" || b.forget === "text") { let n = 0; if (b.forget === "all") { const l = K.list.filter((x) => x.id !== id); n = K.list.length - l.length; K.list = l; } else for (const x of K.list) if (x.id === id && x.text) { delete x.text; n++; } if (n) store.touch("breaks"); return { ok: true, n }; }
     if (!Array.isArray(b.items)) return { error: "bad breaks" };
     let room = B_DAY - K.list.filter((x) => x.id === id && now - x.got < 864e5).length, n = 0;
     for (const x of b.items.slice(0, B_DAY)) {
       if (room <= 0) break; const at = Number(x?.at); if (!x || typeof x !== "object" || !Number.isFinite(at) || !C_MV.test(String(x.mv))) continue;
       if (K.list.some((y) => y.id === id && y.at === at)) continue;   // 답을 못 받아 다시 보낸 것
-      const o = { no: ++K.no, id, got: now, at, mv: String(x.mv), core: str(x.core, 20), route: C_ROUTE.has(x.route) ? x.route : "unknown", diag: bClean(x.diag), shape: bClean(x.shape), names: bClean(x.names) };
+      const o = { no: ++K.no, id, got: now, at, mv: String(x.mv), core: str(x.core, 20), route: C_ROUTE.has(x.route) ? x.route : "unknown", diag: bClean(x.diag), shape: bClean(x.shape), names: bClean(x.names) }, pf = proofIn(x.proof); if (pf) o.proof = pf;
       if (x.text && typeof x.text === "object") o.text = { same: str(x.text.same, 500), was: str(x.text.was, 2000), now: str(x.text.now, 2000) };
       K.list.push(o); room--; n++;
     }
@@ -377,7 +390,7 @@ function createHub(cfg) {
     for (const x of K.list) if (x.text && now - x.got > B_TEXT) { delete x.text; x.textGone = true; hit = true; }
     if (hit) store.touch("breaks");
   }
-  const breakList = (days = 14) => { const t = Date.now() - Math.max(1, Math.min(90, Number(days) || 14)) * 864e5; return D.breaks.list.filter((x) => x.got >= t).map(({ id, ...x }) => { const k = String(x.diag?.cause ?? ""); return { ...x, who: id.slice(0, 6), ...(causeOk(k) ? { cause: causeText(k).slice(0, 3).filter((t) => t !== "-").join(" · ") } : {}) }; }).reverse(); };
+  const breakList = (days = 14) => { const t = Date.now() - Math.max(1, Math.min(90, Number(days) || 14)) * 864e5; return D.breaks.list.filter((x) => x.got >= t).map(({ id, ...x }) => { const k = String(x.diag?.cause || x.proof?.cause || ""); return { ...x, who: id.slice(0, 6), ...(x.proof ? { sure: P_SURE[x.proof.sure], ...(x.proof.chg && x.proof.chg !== "none" ? { chg: P_CHG[x.proof.chg] } : {}) } : {}), ...(causeOk(k) ? { cause: causeText(k).slice(0, 3).filter((t) => t !== "-").join(" · ") } : {}) }; }).reverse(); };
   function cacheSummary(days = 14) {
     const from = today(Date.now() - (Math.max(1, Math.min(90, Number(days) || 14)) - 1) * 864e5), rows = {}, users = new Set();
     for (const [d, list] of Object.entries(D.cache.days)) { if (d < from) continue;
@@ -1003,15 +1016,19 @@ if(main&&main[1].w.m){const w=byKey(x.rows.filter(r=>r.mv===main[0]),r=>r.route)
 return'<div class="g kpis k3"><div class="glass kpi big"><div class="k">'+(main?esc(vname(main[0])):"최신 버전")+' 적중률</div><div class="v">'+(p==null?"-":p+"%")+'</div><div class="s">'+(main?nf(main[1].w.t)+"턴 중 "+nf(main[1].w.m)+"번 깨짐":"아직 없음")+(q!=null?" · 이전 "+esc(vname(prev[0]))+"은 "+q+"%":"")+"</div>"+(main&&main[1].w.t<100?'<div class="s warnt">표본이 적어 숫자가 크게 바뀔 수 있어요</div>':"")+(say?'<div class="say">'+esc(say)+"</div>":"")+'</div><div class="glass kpi"><div class="k">보내는 사람</div><div class="v">'+nf(x.users)+'</div><div class="s">동의한 사람만</div></div><div class="glass kpi"><div class="k">전체 적중률</div><div class="v">'+(pct(all.w.c,all.w.i)??"-")+'%</div><div class="s">옛 버전 포함</div></div><div class="glass kpi"><div class="k">모인 턴</div><div class="v">'+nf(all.t)+'</div><div class="s">못 읽은 턴 '+nf(all.u)+"</div></div></div>"}
 const CELL={u:"나",a:"AI",m:"AI",s:"시스템",d:"시스템"},CK={dusk:"Dusk",wiki:"위키",tag:"태그",wrap:"태그 글"},BY={blank:"빈 줄로",line:"줄바꿈으로",inline:"같은 줄에"};
 const strip=(l)=>'<div class="cells">'+l.map(c=>{const m=/^(.)(\d+)(m?)(=?)(.*)$/.exec(c);return m?'<span class="cl r-'+esc(m[1])+(m[4]?" same":"")+'"><b>'+(CELL[m[1]]||esc(m[1]))+"</b>"+nf(m[2])+(m[5]?"<i>"+esc(CK[m[5]]||m[5])+"</i>":"")+"</span>":""}).join("")+"</div>";
+const EQN={same:"같음",diff:"다름",unk:"모름"},PEQ=[["path","주소"],["prov","제공자"],["mver","모델 버전"],["cfg","요청 설정"],["mods","모듈"],["preset","프리셋"],["toggle","토글"],["ptext","프리셋 글"]];
+function proofView(r){const p=r.proof;if(!p)return"";const k=p.look,c=(t,x)=>'<span class="chip'+(x?" "+x:"")+'">'+t+"</span>";
+return'<div class="sec"><b>확정 근거</b><div class="facts">'+c(esc(r.sure||""),p.sure==="none"?"warn":"")+(p.seen==="dusk"?c("Dusk가 낸 글끼리 비교"):"")+PEQ.filter(([n])=>p[n]&&p[n]!=="unk").map(([n,t])=>c(t+" "+EQN[p[n]],p[n]==="diff"?"warn":"")).join("")+"</div>"+'<div class="hs">'+esc([p.rest!=null?(p.whole?"앞 요청이 통째로 이어짐":"앞 요청에서 약 "+nf(p.rest)+"토큰이 안 이어짐"):"",r.chg?"달라진 방식: "+r.chg:"",p.back?"더 전 요청의 모양으로 되돌아감":"",k?"겉모양이 바뀐 지난 말 "+k.n+"개(끝에서 "+k.near+"~"+k.far+"번째"+(k.val?", 바뀌는 값 있음":"")+")":"",p.tries>1?"같은 글을 "+p.tries+"번 보냄":"",p.mid?"사이에 다른 요청 "+p.mid+"번(같은 주소 "+(p.midSame||0)+")":"",p.status?"응답 "+p.status:"",p.max?"최대 컨텍스트 "+nf(p.max):"",p.alone?"켜진 플러그인은 Dusk뿐":"",p.use&&p.use.length?"사용량 칸: "+p.use.join(", "):""].filter(Boolean).join(" · "))+"</div></div>"}
+const sureSum=()=>{const l=CB.filter(r=>r.proof);if(!l.length)return"";const m={};l.forEach(r=>{m[r.sure]=(m[r.sure]||0)+1});return more(Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([t,n])=>barRow(esc(t),n,l.length,"")),8,"sure","까닭")};
 function breakItem(r){const d=r.diag||{},s=r.shape||{},n=r.names||{},g=s.glued||{},pre=(t)=>'<pre class="box">'+esc(t)+"</pre>",sec=(t,b)=>'<div class="sec"><b>'+t+"</b>"+b+"</div>";
 const glue=g.found==="yes"?[g.before>50?"앞에 약 "+nf(g.before)+"토큰이 "+(BY[g.beforeBy]||"")+" 붙음":"",g.after>50?"뒤에 약 "+nf(g.after)+"토큰이 "+(BY[g.afterBy]||"")+" 붙음":""].filter(Boolean).join(" · ")||"붙은 글 없음":"요청에서 내 말을 못 찾음";
 return'<details class="bk" data-k="bk'+r.no+'"><summary><strong class="'+(d.pct==null?"":cls(d.pct))+'">'+(d.pct==null?"?":d.pct+"%")+'</strong><span class="main"><b>'+esc(r.cause||WHY[d.verdict]||"원인 모름")+"</b><small>"+esc(d.model||"모델 모름")+" · "+esc(RTN[r.route]||r.route)+" · "+ago(r.got)+"</small></span></summary>"+
 '<div class="facts"><span class="chip">#'+r.no+'</span><span class="chip">'+esc(vname(r.mv))+'</span><span class="chip">본체 '+esc(r.core)+'</span><span class="chip">사용자 '+esc(r.who)+"</span>"+(d.input?'<span class="chip">입력 '+nf(d.input)+" · 캐시 "+nf(d.cached)+"</span>":"")+(d.brk&&d.brk.cell?'<span class="chip warn">'+esc(d.brk.cell)+"부터 달라짐</span>":"")+(n.item?'<span class="chip err">항목: '+esc(n.item)+"</span>":"")+"</div>"+
-(d.why?'<p class="bw">'+esc(d.why)+"</p>":"")+sec("내 말에 붙은 글",'<div class="hs">'+esc(glue)+"</div>")+
+(d.why?'<p class="bw">'+esc(d.why)+"</p>":"")+proofView(r)+sec("내 말에 붙은 글",'<div class="hs">'+esc(glue)+"</div>")+
 (Array.isArray(s.out)?sec("실제로 보낸 마지막 칸들",strip(s.out)+'<div class="hs">숫자는 토큰 어림이에요. 흐린 칸은 지난 요청과 같은 글이에요.</div>'):"")+
 ((n.mods||[]).length||(n.plugins||[]).length?sec("켜 둔 모듈과 플러그인",'<div class="facts">'+chips(n.mods||[])+(n.plugins||[]).map(t=>'<span class="chip warn">'+esc(t)+"</span>").join("")+"</div>"):"")+
 (r.text?sec("깨진 자리의 글",'<div class="cmp"><div><small>지난 요청</small>'+pre(r.text.was)+"</div><div><small>이번 요청</small>"+pre(r.text.now)+"</div></div>"+(r.text.same?'<details class="more" data-k="bs'+r.no+'"><summary>바로 앞의 같은 글 보기</summary>'+pre(r.text.same)+"</details>":"")):'<div class="hs">'+(r.textGone?"글은 30일이 지나 지웠어요":"글은 빼고 보냈어요")+"</div>")+
-'<details class="more" data-k="bj'+r.no+'"><summary>원본 자료 보기</summary>'+pre(JSON.stringify({diag:r.diag,shape:r.shape},null,1))+'</details><button class="btn danger" data-bdel="'+r.no+'">이 기록 지우기</button></details>'}
+'<details class="more" data-k="bj'+r.no+'"><summary>원본 자료 보기</summary>'+pre(JSON.stringify({diag:r.diag,shape:r.shape,proof:r.proof},null,1))+'</details><button class="btn danger" data-bdel="'+r.no+'">이 기록 지우기</button></details>'}
 const cat=(title,small,desc,body,extra)=>'<section class="glass card '+(extra||"")+'"><h2>'+title+(small?" <small>"+small+"</small>":"")+"</h2>"+(desc?'<p class="desc">'+desc+"</p>":"")+body+"</section>";
 const two=(o,N)=>chips(Object.entries(o||{}).map(([k,[t,m]])=>(N[k]||k)+" "+m+"/"+t)),line=(k,v)=>v?'<div class="ln"><span>'+k+"</span><div>"+v+"</div></div>":"";
 const moreRows=(rows)=>rows.filter(r=>r.x).map(r=>{const x=r.x,p=x.p;return'<div class="hr"><div class="hh"><b>'+esc(vname(r.mv))+'</b><span class="hsb">'+esc(MDN[r.model]||r.model)+" · "+esc(RTN[r.route]||r.route)+"</span></div>"+line("캐싱 상태",two(x.f,FITN))+line("가능했던 → 실제",p[0]?pct(p[2],p[1])+"% → "+pct(p[3],p[1])+"%"+(p[4]?" · 75% 같은데 깨짐 "+p[4]+"/"+p[0]:""):"")+line("적중률 구간",x.b.some(Boolean)?"30% 미만 "+x.b[0]+" · 60% 미만 "+x.b[1]+" · 85% 미만 "+x.b[2]+" · 그 이상 "+x.b[3]:"")+line("쉰 시간별(깨짐/턴)",two(x.g,GAPN))+line("평가에서 빠짐",two(x.e,SKP))+line("캐싱이 물러남",two(x.z,BCK))+line("못 읽은 이유",chips(Object.entries(x.y).map(([k,n])=>(UNR[k]||k)+" "+n)))+"</div>"});
@@ -1025,6 +1042,7 @@ return'<div class="top"><h1>캐시</h1><span class="seg" id="cday">'+[7,14,30,90
 cat('어디에서 깨지나',"","많이 깨진 순이에요.",'<span class="seg full" id="cver">'+[["last","최신 버전만"],["all","모든 버전"]].map(([k,l])=>'<button data-v="'+k+'" class="'+(cVer===k?"on":"")+'">'+l+"</button>").join("")+"</span>"+(more(combos.map(([k,o])=>{const [m,r]=k.split("|");return hitRow(esc(MDN[m]||m),o,esc(RTN[r]||r))}),6,"mix","조합")||'<div class="empty">아직 판단할 턴이 없어요</div>'))+
 cat("캐시를 깬 원인","따로 동의한 사람만","(추정)은 다른 원인이 모두 아닐 때 남는 결론이에요.",cs.length?more(cs.map(r=>barRow(esc(r.text),r.n,csum,"<span>"+r.users+"명</span>")),6,"cause","원인")+'<details class="more" data-k="causeall"><summary>자세한 조합 '+x.causes.length+"개 보기</summary>"+x.causes.map(r=>'<div class="hr"><div class="hh"><b class="wrap">'+r.text.filter(t=>t!=="-").map(esc).join(" · ")+"</b><strong>"+r.n+'번</strong></div><div class="hs"><span>'+esc(MDN[r.model]||r.model)+"</span><span>"+esc(RTN[r.route]||r.route)+"</span><span>"+esc(vname(r.mv))+"</span><span>"+r.users+"명</span></div></div>").join("")+"</details>":'<div class="empty">아직 모인 원인이 없어요</div>')+
 cat("깨진 모양",esc(vname(x.shapeFixed))+"부터","마지막으로 고친 버전부터 새로 나온 것만 보여요.",(more(cur.map(r=>shp(r,r.now)),6,"shape","모양")||'<div class="empty">고친 버전에서는 아직 없어요</div>')+(old.length?'<details class="more" data-k="shapeold"><summary>고치기 전 버전에서 온 모양 '+old.length+"개</summary>"+old.map(r=>shp(r,r)).join("")+"</details>":""))+"</div>"+
+(sureSum()?cat("확정한 까닭","새 항목에 동의한 사람만","추정으로 남던 원인을 앞 요청과 견준 결과로 가린 거예요.",sureSum()):"")+
 cat("깨진 순간의 정보",CB.length+"건","다른 사람의 대화가 들어 있을 수 있으니 밖으로 옮기지 마세요. 글은 30일, 나머지는 90일 뒤 지워져요.",more(CB.map(breakItem),10,"breaks","정보")||'<div class="empty">아직 들어온 정보가 없어요</div>')+
 (mr.length?cat("더 자세한 숫자","","",'<details class="more" data-k="xrows"><summary>버전·모델·연결별로 '+mr.length+'줄 보기</summary><p class="desc">숫자는 깨진 턴/전체 턴이에요. ‘가능했던 적중률’이 실제보다 훨씬 높으면 글 말고 다른 원인을 봐야 해요. Gemini 4는 거의 통째로 이어져야 해서 이 값보다 낮을 수 있어요.</p>'+mr.join("")+"</details>"):"")+
 '<p class="note">‘이어져야 할 턴’은 세 번째 요청부터, 앞 턴과 5분 안, 5천 토큰 이상인 턴이에요. 그중 30% 미만만 캐시되면 깨짐으로 세요.</p>'}

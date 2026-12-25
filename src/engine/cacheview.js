@@ -103,8 +103,11 @@ const PACKED = "옛 대화가 메시지 하나로 합쳐져 나가고 있어요.
 export const HOIST_HOST = /(^|\.)openrouter\.ai$|(^|\.)githubcopilot\.com$/i;
 // Gemini 4일 때 직전 요청 중 갈라진 뒤 남은 토큰(어림). OpenRouter는 system을 앞으로 모은 기준
 export function gen4Rest(r, x) {
-  if (!wholePrefix(r?.model) || !x?.diff) return null;   // 모르는 이름도 센다(판정은 실제로 캐시가 덜 됐을 때만 쓴다)
-  const viaOR = HOIST_HOST.test(x.info?.host ?? ""), H = viaOR && x.hoist?.tail ? x.hoist : null;
+  return wholePrefix(r?.model) ? restAfter(r, x) : null;   // 모르는 이름도 센다(판정은 실제로 캐시가 덜 됐을 때만 쓴다)
+}
+// 직전 요청에서 갈라진 뒤 남은 토큰(모델과 상관없이)
+export function restAfter(r, x) {
+  if (!x?.diff) return null; const viaOR = HOIST_HOST.test(x.info?.host ?? ""), H = viaOR && x.hoist?.tail ? x.hoist : null;
   const ratio = H ? H.tail.reduce((a, t) => a + (Number(t.tok) || 0), 0) : Number(x.diff.restRatio);
   return Number.isFinite(ratio) ? Math.round(ratio * (Number(r.input) || 0)) : null;
 }

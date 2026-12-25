@@ -5,10 +5,11 @@ import { breakShape, shapeRows } from "./breakshape.js";
 import { cacheStats, routeKind, isWarm } from "../engine/cachestats.js";
 import { causeKey, causeRows, memState, causeLine } from "../engine/breakcause.js";
 import { namesDetail } from "../engine/breakdetail.js";
+import { proofDone, promptDiff } from "../engine/breakproof.js";
 import { createBoxPlacer } from "./boxplace.js";
 import { headKey, tailKey, midKey } from "../engine/lorelog.js";
 import { picksOf, prunePicks, matchBox } from "../engine/boxmatch.js";
-import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cachePct, recReport, pdfSavedTok, UNREAD_WHY, runeOutHtml, diffLines, verdict, HOIST_HOST } from "../engine/cacheview.js";
+import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cachePct, recReport, pdfSavedTok, UNREAD_WHY, runeOutHtml, diffLines, verdict, HOIST_HOST, restAfter } from "../engine/cacheview.js";
 import { keepSummary, lostWhy } from "../engine/cachescore.js";
 import { priceFor, costOf } from "../engine/costcalc.js";
 import { pluginModel, msgModelOf } from "../engine/gemtail.js";
@@ -26,16 +27,20 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   // 12-15 허브 기록 #101~#268: '비교할 앞 요청 없음'(first)·'정상'(ok)이 21건 섞여 왔다 — 깨진 게 아니므로 보내지 않는다(이 채팅의 3번 몫도 쓰지 않는다)
   const NOT_BREAK = new Set(["first", "ok", "plugin"]);   // plugin: 신고 #237 프로바이더 플러그인 요청이라 글 비교 불가
   async function noteBreak(rec, r) {
-    if (NOT_BREAK.has(rec.vd)) return;
+    const hook = rec.vd === "plugin" && !!rec.hook && !!r.detail; if (NOT_BREAK.has(rec.vd) && !hook) return;   // hook(12-25): Dusk가 낸 글끼리는 견줄 수 있다 — 확정 정보에 동의한 사람 것만 나간다
     const n = (perChat.get(rec.key) ?? 0) + 1; perChat.set(rec.key, n); if (n > 3) return;   // 매 턴 깨지는 채팅은 켜 둔 동안 3번이면 충분하다
     const d = r.detail?.(rec.vd); if (!d?.shape && !d?.text) return;
     let plugins = []; try { plugins = (await api.getDatabase?.(["plugins"]))?.plugins ?? []; } catch { plugins = []; }
     const diag = cacheDiagOf(rec, diffs.get(rec.id)); if (diag?.info) { const { host, sid, ...info } = diag.info; diag.info = info; }   // 주소 대신 연결 종류만, 세션 번호도 뺀다
     // 12-16: 깨짐 기록에 그 턴 옛 대화 자르기 상태(숫자·이유 이름만)도 — #225·#226처럼 '리스가 자름'인데 Dusk가 왜 안 잘랐는지 볼 수 없었다
     try { const t = trimFor(globalThis.__duskTrimDiag?.() ?? [], rec.at); if (diag && t) diag.tr = Object.fromEntries(Object.entries(t).filter(([, v]) => typeof v === "number" || typeof v === "boolean" || v === null || (typeof v === "string" && v.length <= 30))); } catch { /* 진단만 */ }
-    breaks.push({ at: rec.at, mv: version, route: rec.route, diag, shape: d.shape, names: namesDetail({ N: d.N, plugins, cause: rec.cause }), text: d.text }); if (breaks.length > 12) breaks.shift();
+    const cause = hook ? d.cause : rec.cause; let proof = null;
+    try { let prompt = promptDiff(await curChat(rec.key)); for (const ms of [1500, 4000]) { if (!prompt.wait) break; await sleep(ms); prompt = promptDiff(await curChat(rec.key)); }   // 답변이 아직 채팅에 안 적혔으면 잠깐 기다린다(프롬프트 정보를 적는 사람만)
+      proof = proofDone(d.proof, { rest: hook ? rec.own?.rest ?? null : restAfter(rec, diffs.get(rec.id)), own: rec.own, sent: rec.sentTok, prompt, owner: cause?.o ?? "", gap: rec.gap }); if (proof && hook && cause && !proof.whole) proof.cause = causeKey({ ...cause, r: "once" }); } catch (e) { log("확정 근거 건너뜀", e?.message ?? e); }
+    breaks.push({ at: rec.at, mv: version, route: rec.route, diag, shape: d.shape, names: namesDetail({ N: d.N, plugins, cause }), text: d.text, ...(proof ? { proof } : {}), ...(hook ? { hook: 1 } : {}) }); if (breaks.length > 12) breaks.shift();
     try { globalThis.__duskOnCacheBreak?.(); } catch { /* 알림만 */ }
   }
+  const curChat = async (key) => { try { const ci = await api.getCurrentCharacterIndex?.(), ti = await api.getCurrentChatIndex?.(); if (!(ci >= 0 && ti >= 0)) return null; const c = await api.getChatFromIndex(ci, ti); return !c?.id || String(key).includes(String(c.id)) ? c : null; } catch { return null; } };
   const save = () => { clearTimeout(saving); saving = setTimeout(saveNow = () => { saveNow = null; return Promise.resolve(api.pluginStorage.setItem(CACHE_LOG_KEY, JSON.stringify({ v: 1, recs }))).catch((e) => log("캐시 기록 저장 실패", e?.message ?? e)); }, 600); };
   let before = { key: "", text: "", prev: "" };   // 바로 앞 응답과 그 앞 응답(뽑은 조각에서 되풀이되는 글을 빼는 데만, 저장 안 함)
   // 앞 답에 글을 덧붙이는 중이면(이어쓰기) 앞 답이 곧 제 글이다 → 그보다 앞의 답과 견준다(신고 #323-3)
@@ -291,7 +296,8 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   globalThis.__duskCacheStats = (after = 0, moreFrom = null) => cacheStats(recs.filter((r) => r.at > after), moreFrom);   // 12-12 동의한 사람의 캐시 통계(본체 data/hub.js가 하루 한 번)
   globalThis.__duskCacheShapes = (after = 0) => shapeRows(recs.filter((r) => r.at > after));   // 12-13 모양까지 보내기로 동의한 사람만
   globalThis.__duskCacheCauses = (after = 0) => causeRows(recs.filter((r) => r.at > after));   // 12-13 깨진 원인까지 보내기로 동의한 사람만
-  globalThis.__duskCacheBreaks = (after = 0) => breaks.filter((b) => b.at > after);   // 12-14 깨진 순간의 정보에 동의한 사람만(본체 data/hub.js)
+  // 12-25 확정 근거(proof)와 프로바이더 경로 기록(hook)은 새로 동의한 사람만: 본체가 { proof: true }로 청할 때만 준다(예전 본체는 청하지 않으므로 그대로 빠진다)
+  globalThis.__duskCacheBreaks = (after = 0, opt = null) => breaks.filter((b) => b.at > after && (opt?.proof || !b.hook)).map(({ proof, hook, ...b }) => (opt?.proof && proof ? { ...b, proof } : b)); globalThis.__duskCacheBreaks.proof = 1;   // 12-14 깨진 순간의 정보에 동의한 사람만(본체 data/hub.js)
   globalThis.__duskCacheDiag = () => { let tr = []; try { tr = globalThis.__duskTrimDiag?.() ?? []; } catch { tr = []; }
     return recs.slice(-6).map((r) => { const o = cacheDiagOf(r, diffs.get(r.id)), t = trimFor(tr, r.at); return o && t ? { ...o, tr: t } : o; }); };   // 12-12 그 턴 옛 대화 자르기 상태(장기기억 주입기)
   return { start, stop, sent, onOutput, onDisplay, list: () => recs.filter((r) => !r.unread), detail: (id) => diffs.get(id) ?? null, fitOn: () => tail.fitOn?.() !== false,

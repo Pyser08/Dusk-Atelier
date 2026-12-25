@@ -38,7 +38,7 @@ test("새로 켜진 로어북은 '새로 생김', 꺼진 로어북은 '이제 �
 test("새로 시작: 첫 턴·캐시 식음·지난 말 고침·옛 대화 자름·한 번에 거의 다 바뀜·쌓인 글 한도", () => {
   const S = createAutoFit(); assert.equal(autoFit(S, req(3)).info.why, "first");
   assert.equal(autoFit(S, req(4, { words: 900 }), { cold: true }).info.why, "cold");
-  const e = req(5); e[2] = { ...e[2], content: "고친 말" }; assert.equal(autoFit(S, e).info.why, "chat-moved", "맨 처음 말을 고치면 새로 시작");
+  const e = req(5); e[2] = { ...e[2], content: "고친 말" }; { const r = autoFit(S, e); assert.equal(r.info.why, "partial", "12-25: 맨 처음 말을 고쳐도 그 앞의 지침은 지킨다(예전엔 통째로 새로 시작)"); assert.ok(r.messages.some((m) => m.content === "고친 말")); assert.ok(!r.messages.some((m) => m.memo === "u1" && m.content === "내 말 1"), "옛 말은 남지 않는다"); }
   { const T = createAutoFit(); autoFit(T, req(5)); const prev = autoFit(T, req(6, { words: 900 })).messages; const c = req(7, { words: 900 }); c.splice(4, 2); const pc = autoFit(T, c); assert.equal(pc.info.why, "partial", "중간 말을 지우면 그 앞까지 고정");
     assert.equal(JSON.stringify(pc.messages.slice(0, 4)), JSON.stringify(prev.slice(0, 4)), "지운 말 앞까지는 지난번 그대로"); assert.ok(pc.messages.some((m) => m.content.startsWith(AF_MARK)), "보낸 바뀐 글 칸은 함께"); }
   { const B = createAutoFit(), big = "<lore>\n" + "큰 설정 ".repeat(800) + "\n</lore>"; autoFit(B, req(3, { lore: big })); assert.equal(autoFit(B, req(4, { lore: null })).info.why, "burst", "앞에 남는 옛 글이 고정 영역의 절반을 넘음"); }
@@ -48,8 +48,8 @@ test("새로 시작: 첫 턴·캐시 식음·지난 말 고침·옛 대화 자�
 });
 
 import { autoFitToJSON, autoFitFromJSON } from "../src/engine/autofit.js";
-test("새로고침: 원래와 다르게 보내던 채팅만 저장하고, 읽어 오면 같은 고정 앞부분으로 이어진다", () => {
-  const S = createAutoFit(); autoFit(S, req(3)); assert.equal(autoFitToJSON(S), null, "원래와 같으면 저장 안 함");
+test("새로고침: 저장했다 읽어 오면 같은 고정 앞부분으로 이어진다", () => {
+  const S = createAutoFit(); autoFit(S, req(3)); assert.equal(autoFitToJSON(createAutoFit()), null, "보낸 적이 없으면 저장 안 함");
   const prev = autoFit(S, req(4, { words: 900 })).messages; const j = JSON.parse(JSON.stringify(autoFitToJSON(S))); assert.ok(j);
   const R = autoFitFromJSON(j), r = autoFit(R, req(5, { words: 900 }));
   assert.equal(JSON.stringify(r.messages.slice(0, lastUser(prev) + 1)), JSON.stringify(prev.slice(0, lastUser(prev) + 1)));

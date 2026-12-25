@@ -27,6 +27,7 @@ import { createSkillStore } from "../../src/data/skillstore.js";
 import { normalizeSkillSet } from "../../src/engine/skills.js";
 // 1.7.0 메뉴 구조 시험용: 가짜 리스 api로 실제 createApp을 띄운다. node tests/e2e/run-app.mjs 로 실행.
 import { createApp } from "../../src/ui/app.js";
+import { createHub as hubOf } from "../../src/data/hub.js";
 import { createAiStopButton } from "../../src/ui/aistopbtn.js";
 import { trackedRunLLM } from "../../src/engine/aistop.js";
 import { createProvider } from "../../src/data/provider/index.js";
@@ -120,6 +121,7 @@ window.bootApp = async (seed, opts = {}) => {
     const fairPlay = createFairPlay(api, { rng, saveMs: 20, log() {} }); await fairPlay.start(); app.ctx.fairPlay = fairPlay;
     const turnInfo = createTurnInfo(api, { chip: false, quietMs: 20, diceSource: () => fairPlay.lastDice(), log() {} }); await turnInfo.start(); app.ctx.turnInfo = turnInfo;
   }
+  if (opts.hub) { const m = window.M = new Map(Object.entries({ "dusk.hub.url": "https://hub.test", ...opts.hub })); app.ctx.hub = hubOf({ pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => void m.set(k, v) } }, { version: "t" }); }   // 12-25 설정 화면은 켤 때 허브가 있어야 '개발자에게 보내기' 줄을 만든다
   app.ctx.cacheLayout = createCacheLayout(api);
   if (opts.provider) { app.ctx.provider = createProvider(api, { confirm: async () => false, createStore: createBackupStore, backupSnapshot }); }
   if (opts.widgetHome) {  // 위젯 홈 설정 카드·도구 행 시험: 실제 컨트롤러 + 가짜 화면

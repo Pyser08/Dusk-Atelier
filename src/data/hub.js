@@ -11,7 +11,7 @@ export const HUB_URL = "";
 export const HUB_CONFIG_URL = "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/main/hub.json";
 const CFG_KEY = "dusk.hub.remote", ID_KEY = "dusk.hub.id", STATS_KEY = "dusk.hub.stats", LAST_KEY = "dusk.hub.lastPing", URL_KEY = "dusk.hub.url";
 const CACHE_KEY = "dusk.hub.cacheStats", CACHE_ID = "dusk.hub.cacheId", CACHE_LAST = "dusk.hub.cacheLast", CACHE_SHAPE = "dusk.hub.cacheShape", CACHE_SENT = "dusk.hub.cacheSent", CACHE_FREQ = "dusk.hub.cacheFreq", CACHE_MORE = "dusk.hub.cacheMore", CACHE_WHY = "dusk.hub.cacheWhy";
-const BREAK_KEY = "dusk.hub.cacheBreak", BREAK_ID = "dusk.hub.cacheBreakId", BREAK_LAST = "dusk.hub.cacheBreakLast", BREAK_DAY = "dusk.hub.cacheBreakDay", BREAK_MAX = 10;
+const BREAK_KEY = "dusk.hub.cacheBreak", BREAK_ID = "dusk.hub.cacheBreakId", BREAK_LAST = "dusk.hub.cacheBreakLast", BREAK_DAY = "dusk.hub.cacheBreakDay", BREAK_PROOF = "dusk.hub.cacheBreakProof", BREAK_ASK = "dusk.hub.cacheBreakTextAsk", BREAK_MAX = 10;
 const MINE_KEY = "dusk.hub.mine", MINE_SEEN = "dusk.hub.mineSeen", MINE_LAST = "dusk.hub.mineChecked";
 const DAY = 24 * 3600e3, LOG_MAX = 60;
 
@@ -228,18 +228,31 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
   // 답: "" 아직 안 물음 · all 모두 · notext 글 빼고 · off 안 보냄. 하루 10번까지, 끄거나 글을 빼면 서버에 있던 것도 지워 달라고 한다
   const breakAnswer = async () => { const v = await get(BREAK_KEY); return ["all", "notext", "off"].includes(v) ? v : ""; };
   const breakReady = () => typeof globalThis.__duskCacheBreaks === "function";
-  async function setBreaks(v) {
-    const was = await breakAnswer(), id = await get(BREAK_ID), now = v === "all" || v === "notext"; if (was === v) return;
+  // 12-25 사용자 결정: 까닭을 확정하는 데 필요한 것(proof)은 한 번에 다 묻고, 글은 그다음에 따로 묻는다. 예전에 답한 사람에게는 새 항목만 묻고, 거절한 사람에게는 다시 묻지 않는다
+  // proof: "" 아직 안 물음 · on · off. 답하기 전에는 새 항목을 보내지 않는다. 애드온이 새 항목을 만들 수 있을 때만 묻는다
+  const proofReady = () => breakReady() && !!globalThis.__duskCacheBreaks.proof;
+  const proofAnswer = async () => { const v = await get(BREAK_PROOF); return v === "on" || v === "off" ? v : ""; };
+  async function setProof(on) { const was = await proofAnswer(), id = await get(BREAK_ID); await set(BREAK_PROOF, on ? "on" : "off"); if (!on && was === "on" && id) await post("/api/cache-breaks", { s: 1, id, forget: "proof" }).catch(() => {}); }
+  // 설정 화면: on 모두(글은 따로) · basic 예전 항목만 · off 안 보냄
+  const breakMode = async () => { const a = await breakAnswer(); return a === "all" || a === "notext" ? ((await proofAnswer()) === "on" ? "on" : "basic") : a; };
+  async function setBreakMode(v) { if (v === "off") { await setBreaks("off"); return; } await setProof(v === "on"); if (!["all", "notext"].includes(await breakAnswer())) await setBreaks("notext"); }
+  // 카드: ask = 무엇을 물을지("all" 처음 묻는 사람 · "proof" 예전에 답한 사람 · "text" 글만 · "" 물을 것 없음)
+  const breakAsk = async () => { const a = await breakAnswer(); if (a === "off") return ""; if (a === "") return proofReady() ? "all" : ""; if (a === "notext" && (await get(BREAK_ASK)) === "1") return "text"; return proofReady() && (await proofAnswer()) === "" ? "proof" : ""; };
+  async function answerBreaks(yes) { if (!yes) { await setBreaks("off"); return; } await setProof(true); await setBreaks("notext", { soon: false }); await set(BREAK_ASK, "1"); }   // 글을 보낼지 답한 뒤에 보낸다(답하지 않고 닫으면 다음에 깨졌을 때 글 없이)
+  async function answerText(yes) { await set(BREAK_ASK, ""); if (yes) await setBreaks("all"); sendBreaks().catch(() => {}); }
+  async function setBreaks(v, { soon = true } = {}) {
+    const was = await breakAnswer(), id = await get(BREAK_ID), now = v === "all" || v === "notext"; await set(BREAK_ASK, ""); if (was === v) return;
     await set(BREAK_KEY, now ? v : "off");
     if (id && (!now || (was === "all" && v === "notext"))) await post("/api/cache-breaks", { s: 1, id, forget: now ? "text" : "all" }).catch(() => {});
     if (!now) { await set(BREAK_ID, ""); return; }
     if (!id) await set(BREAK_ID, uuid());
     if (was !== "all" && was !== "notext") await set(BREAK_LAST, was === "" ? "1" : String(Date.now()));   // 거절했다 켜면 그때부터
-    sendBreaks().catch(() => {});
+    if (soon) sendBreaks().catch(() => {});
   }
   const cleanText = (o) => { try { return JSON.parse(redactSecrets(JSON.stringify(o))); } catch { return null; } };
-  const breakItems = (after, withText) => (breakReady() ? globalThis.__duskCacheBreaks(after) : []).map(({ text, ...x }) => cleanText({ ...x, core: String(version), ...(withText && text ? { text } : {}) })).filter(Boolean);
-  async function previewBreaks() { return breakItems(0, (await breakAnswer()) !== "notext"); }
+  const breakItems = (after, withText, proof = false) => (breakReady() ? globalThis.__duskCacheBreaks(after, proof ? { proof: true } : undefined) : []).map(({ text, ...x }) => cleanText({ ...x, core: String(version), ...(withText && text ? { text } : {}) })).filter(Boolean);
+  // 보낼 내용 보기: 지금 답 그대로 나가는 모양. 아직 답하기 전이면 '보낼게요'를 눌렀을 때의 모양(글은 따로 물으므로 빠진다)
+  async function previewBreaks({ text, proof } = {}) { const a = await breakAnswer(), p = await proofAnswer(); return breakItems(0, text ?? a === "all", proof ?? (["all", "notext"].includes(a) ? p === "on" : true)); }
   let breakBusy = false;
   async function sendBreaks() {
     if (breakBusy) return 0; breakBusy = true; let n = 0;
@@ -248,7 +261,7 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
       while (true) {
         const a = await breakAnswer(), id = await get(BREAK_ID); if ((a !== "all" && a !== "notext") || !id || !(await url())) return n;   // 보내는 사이에 껐는지 매번 다시 본다
         const [d, c] = String((await get(BREAK_DAY)) ?? "").split(":"), used = d === day ? Number(c) || 0 : 0; if (used >= BREAK_MAX) return n;
-        const items = breakItems(Number(await get(BREAK_LAST)) || 0, a === "all").slice(0, Math.min(3, BREAK_MAX - used)); if (!items.length) return n;
+        const items = breakItems(Number(await get(BREAK_LAST)) || 0, a === "all", (await proofAnswer()) === "on").slice(0, Math.min(3, BREAK_MAX - used)); if (!items.length) return n;
         await post("/api/cache-breaks", { s: 1, id, items });
         if ((await get(BREAK_ID)) === id) await set(BREAK_LAST, String(items.at(-1).at)); await set(BREAK_DAY, `${day}:${used + items.length}`); n += items.length;
       }
@@ -362,5 +375,5 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
     return r.data?.i ?? null;
   }
   const onReports = (f) => { subs.add(f); return () => subs.delete(f); };
-  return { breakAnswer, breakReady, setBreaks, previewBreaks, sendBreaks, whyAnswer, setWhy, whyReady, shapeAnswer, setShape, moreAnswer, setMore, cacheAnswer, cacheReady, setCacheStats, previewCacheStats, sendCacheSoon, url, installId, statsOn, setStats, pingSoon, buildReport, sendReport, sendShot, myReports, checkReports, markSeen, onReports, addonList, risu: () => risuVersion?.() ?? "", configured: async () => !!(await url()) || !!(await url(true)) };
+  return { breakAnswer, breakReady, setBreaks, previewBreaks, sendBreaks, breakAsk, answerBreaks, answerText, proofAnswer, setProof, breakMode, setBreakMode, whyAnswer, setWhy, whyReady, shapeAnswer, setShape, moreAnswer, setMore, cacheAnswer, cacheReady, setCacheStats, previewCacheStats, sendCacheSoon, url, installId, statsOn, setStats, pingSoon, buildReport, sendReport, sendShot, myReports, checkReports, markSeen, onReports, addonList, risu: () => risuVersion?.() ?? "", configured: async () => !!(await url()) || !!(await url(true)) };
 }

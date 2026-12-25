@@ -11,7 +11,7 @@ import { devToggleCard, experimentalCard, fpsCard } from './devtools.js';
 import { renderCleanup, fullBackup, fullRestore } from './tools.js';
 import { renderSettings } from './settings.js';
 import { renderUpdateSettings } from './updsettings.js';
-import { CACHE_STATS_TEXT, showCachePreview, BREAK_TEXT, showBreakPreview } from './cacheconsent.js';
+import { CACHE_STATS_TEXT, showCachePreview, BREAK_TEXT, BREAK_TEXT_TEXT, showBreakPreview } from './cacheconsent.js';
 import { openAbout } from './about.js';
 import { openBugReport } from './bugreport.js';
 import { openMenuOrder } from './menuorder.js';
@@ -40,7 +40,13 @@ export async function renderSettingsTab(ctx, { reuse = false } = {}) {
 
   const layoutSeg = segmented([["left", "◧ 왼쪽"], ["top", "⬒ 위쪽"]], ctx.prefs.ui?.theme?.layout === "top" ? "top" : "left", (v) => ctx.setLayout(v), "메뉴 위치");
   const cacheSeg = h("span"); ctx.hub?.cacheAnswer?.().then((v) => replace(cacheSeg, segmented([["on", "보내기"], ["off", "보내지 않기"]], v === "on" ? "on" : "off", (x) => ctx.hub.setCacheStats(x === "on").then(() => ctx.toast(x === "on" ? "캐시 통계를 보내요. 고마워요!" : "캐시 통계를 보내지 않아요"), (e) => ctx.toast(String(e?.message ?? e), { error: true })), "캐시 통계 보내기"))).catch(() => {});
-  const breakSeg = h("span"); ctx.hub?.breakAnswer?.().then((v) => replace(breakSeg, segmented([["all", "글까지"], ["notext", "글 빼고"], ["off", "보내지 않기"]], v || "off", (x) => ctx.hub.setBreaks(x).then(() => ctx.toast(x === "off" ? "깨짐 정보를 보내지 않아요" : "캐시가 깨지면 정보를 보내요. 고마워요!"), (e) => ctx.toast(String(e?.message ?? e), { error: true })), "깨진 순간의 정보 보내기"))).catch(() => {});
+  const breakSeg = h("span"), textSeg = h("span"), hubErr = (e) => ctx.toast(String(e?.message ?? e), { error: true });
+  // 12-25 정보와 글을 따로 고른다. ‘기본 항목만’은 늘어난 확정 정보를 빼고 보내는 것(예전에 답한 사람)
+  const fillBreaks = () => Promise.all([ctx.hub?.breakMode?.(), ctx.hub?.breakAnswer?.()]).then(([m, a]) => {
+    replace(breakSeg, segmented([["on", "보내기"], ["basic", "기본 항목만"], ["off", "보내지 않기"]], m || "off", (x) => ctx.hub.setBreakMode(x).then(() => { ctx.toast(x === "off" ? "깨짐 정보를 보내지 않아요" : "캐시가 깨지면 정보를 보내요. 고마워요!"); fillBreaks(); }, hubErr), "깨진 순간의 정보 보내기"));
+    replace(textSeg, segmented([["on", "보내기"], ["off", "글은 빼기"]], a === "all" ? "on" : "off", (x) => ctx.hub.breakMode().then((m) => (m === "off" || !m ? (fillBreaks(), hubErr("먼저 ‘깨진 순간의 정보 보내기’를 켜 주세요")) : ctx.hub.setBreaks(x === "on" ? "all" : "notext").then(() => ctx.toast(x === "on" ? "깨진 자리의 글도 보내요. 고마워요!" : "글은 빼고 보내요"), hubErr))), "깨진 자리의 글도 보내기"));
+  }).catch(() => {});
+  fillBreaks();
   const main = h(
     "div",
     { class: "rb-mem2-main" },
@@ -59,6 +65,7 @@ export async function renderSettingsTab(ctx, { reuse = false } = {}) {
       segRow("캐시 통계 보내기", `캐시가 깨지는 버그를 찾는 데 도움이 돼요. ${CACHE_STATS_TEXT}`, cacheSeg, "rb-set-cachestats"),
       linkRow("보낼 내용 보기", "실제로 나가는 숫자를 그대로 보여 드려요", () => showCachePreview(ctx).catch((e) => ctx.toast(String(e?.message ?? e), { error: true })), "rb-set-cachepreview"),
       ctx.hub.setBreaks ? segRow("깨진 순간의 정보 보내기", BREAK_TEXT, breakSeg, "rb-set-cachebreak") : null,
+      ctx.hub.setBreaks ? segRow("깨진 자리의 글도 보내기", BREAK_TEXT_TEXT, textSeg, "rb-set-breaktext") : null,
       ctx.hub.setBreaks ? linkRow("보낼 깨짐 정보 보기", "실제로 나가는 내용을 그대로 보여 드려요", () => showBreakPreview(ctx).catch((e) => ctx.toast(String(e?.message ?? e), { error: true })), "rb-set-breakpreview") : null) : null,
     card("도움말",
       ctx.openOnboarding ? linkRow("시작 안내 다시 보기", "처음 설정을 단계별로 다시 해요", () => ctx.openOnboarding(), "rb-set-onboard") : null,
