@@ -169,7 +169,7 @@ window.bootApp = async (seed, opts = {}) => {
         const aiHist = w.history[w.history.length - 1].id, mid = w.documents[sid].metrics[0].id;
         w = editMetricValue(w, sid, mid, 62, "직접 수정", pol);
         w = createBlankPerson(w, "호시노");
-        const base = { identity: "x", messageId: "m4", contentHash: "h", requestRef: "req:x", batchRef: "", at: "2026-10-29T01:00:00.000Z", characterIndex: 0, chatIndex: 0, messageIndex: 4, messageKey: "k", documentCount: 1 };
+        const base = { identity: "x", messageId: "m4", contentHash: "h", requestRef: "req:x", batchRef: "batch:x", at: "2026-10-29T01:00:00.000Z", characterIndex: 0, chatIndex: 0, messageIndex: 4, messageKey: "k", documentCount: 1 };
         w.automation.records.done1 = { ...base, historyIds: [aiHist], status: "completed" };
         w.automation.records.conf1 = { ...base, historyIds: [], status: "manual", errorCode: "rollback-conflict", documentCount: 0 };
         f.wiki = w;

@@ -34,6 +34,7 @@ managelive.js
 worklive.js
 craftlive.js
 themelive.js
+kitlive.js
 shelflive.js
 cloud.js
 looklive.js

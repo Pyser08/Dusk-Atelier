@@ -80,12 +80,12 @@ export function createSwitches({ api, store, flow = null, now = () => Date.now()
     // 켜면 전체 기본도 함께 켜서 '이 채팅에서 바로 쓰이게' 한다. 끄면 이 봇만 끈다.
     // 신고 #50 건의: chatId를 주면 이 채팅만 끄고 켠다('이 채팅에서 사용')
     async setMemory(chaId, on, chatId = null) {
-      await store.updateIndex((idx) => { if (chatId != null) setMemoryForChat(idx, chaId, chatId, on); else setMemoryForBot(idx, chaId, on); if (on) setMemoryGlobal(idx, true); });
+      await store.updateIndex((idx) => { if (chatId != null) setMemoryForChat(idx, chaId, chatId, on); else setMemoryForBot(idx, chaId, on); if (on) setMemoryGlobal(idx, true); }); await store.flush?.();
     },
     // 리수폿 켜기·끄기는 언제나 모든 채팅 일괄(2.0.0 버그 4). chaId는 예전 호출과 맞추려고 받기만 한다.
     async setPot(_chaId, on) { return this.setPotAll(on); },
     // 전체 기본(모든 봇): 화면의 고급에서만 쓴다
-    async setMemoryEverywhere(on) { await store.updateIndex((idx) => setMemoryGlobal(idx, on)); },
+    async setMemoryEverywhere(on) { await store.updateIndex((idx) => setMemoryGlobal(idx, on)); await store.flush?.(); },   // 12-25: 모아 쓰기를 기다리는 사이에 새로고침하면 스위치가 되돌아가지 않게 바로 쓴다
     // 리수폿 일괄: 모든 봇·채팅을 한꺼번에 켜고 끈다(봇별로 따로 끈 것도 지운다)
     async setPotAll(on) { await store.updateIndex((idx) => { setPotGlobal(idx, on); if (!on) idx.settings.potMode = false; else idx.settings.potMode = true; idx.potBots = {}; }); await applyFlow(); },
     async potAllOn() { const idx = await store.getIndex(); return potState(idx, "").on && !Object.values(idx.potBots ?? {}).some((v) => v === false); },

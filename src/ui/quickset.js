@@ -40,7 +40,7 @@ export async function openFab(ctx, { onShown = () => {}, fail = () => {} } = {})
     const row = (title, sub, ...right) => h("div", { style: "display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--rb-line,rgba(127,127,127,.15))" }, h("div", { style: "flex:1;min-width:0" }, h("b", null, title), sub ? h("div", { class: "rb-muted", style: "font-size:12px" }, sub) : null), ...right);
     return modal(ctx.win, (done) => h("div", { class: "rb-dialog", role: "dialog", "aria-label": "플로팅 버튼 설정", style: "max-width:440px" },
       h("h3", { class: "rb-h3" }, "플로팅 버튼 설정"),
-      h("p", { class: "rb-muted", style: "margin:0 0 6px" }, "채팅 위에 떠 있는 동그란 인물 관계도 버튼이에요. 끌어서 옮기고, 길게 누르면 가장자리로 자리를 바꿔요."),
+      h("p", { class: "rb-muted", style: "margin:0 0 6px" }, "채팅 위에 떠 있는 동그란 인물 관계도 버튼이에요. 끌어서 옮겨요."),
       h("div", { style: "display:grid;place-items:center;height:92px;margin:6px 0 4px;border-radius:14px;background:rgba(127,127,127,.12)" }, prev),
       row("보이기", "끄면 채팅 위 버튼이 사라져요. 관계도는 채팅 메뉴에서도 열 수 있어요.", sw),
       ctx.personaFab ? row("페르소나 칸", "막대에 '페르소나(봇 맞춤)' 칸 — 봇마다 페르소나를 정하고 그 봇에 맞게 고친 설명을 써요.",

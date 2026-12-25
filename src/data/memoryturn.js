@@ -84,6 +84,8 @@ const READONLY = new Set(["writer_schema", "director_schema", "slots", "policies
 export const promptKeysOf = (lib) => Object.entries(lib).flatMap(([id, parts]) => Object.keys(parts).filter((p) => !READONLY.has(p)).map((p) => `${id}:${p}`));
 export const stageOf = (label) => /^router/i.test(label) ? "router" : /^director/i.test(label) ? "director" : "writer";
 const STASH_MAX = 8;
+// 호감도 숫자를 기록하는 설정인가(인물마다 처음에 0으로라도 채워지는 수치는 이것뿐)
+export const affinityNumbers = (settings) => { try { const a = settings.snapshot()?.features?.affinity; return !!a?.enabled && a.numbers === true; } catch { return true; } };
 
 // link: 러너와 공유하는 빈 객체. 턴 흐름이 켜지면 settle/take가 채워진다.
 export function createTurnFlow(api, { store, runner, injector, embedder = null, sourceLibrary, link = {}, onOpen = null, log = (...a) => console.log("[Dusk 기억]", ...a), scheduler = globalThis } = {}) {
@@ -411,7 +413,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
       if (st.phase === "completed") lastKey = "";
       logEvent({ kind: st.phase === "completed" ? "ok" : st.phase === "failed" ? "fail" : "skip", area: "인물 위키 기록", title: st.phase, detail: String(st.message ?? "") });
       let scope = null; try { scope = wiki.snapshot(); } catch { /* 아직 준비 전 */ }
-      const verdict = judgeAutoResult({ phase: st.phase, message: st.message, scope, names: lastRecord && !lastRecord.error ? lastRecord.names ?? null : null });
+      const verdict = judgeAutoResult({ phase: st.phase, message: st.message, scope, names: lastRecord && !lastRecord.error ? lastRecord.names ?? null : null, metrics: affinityNumbers(settings) });
       if (verdict) {
         // 2.2.4 실패 기록에 남기고, 알림에 '이유 보기'를 단다
         const TITLE = { failed: "인물 위키 자동 기록 실패", manual: "이 응답은 자동 기록하지 않았어요", conflict: "직접 고친 문서와 겹쳐서 자동 기록을 멈췄어요", empty: "인물 문서가 만들어지지 않았어요", nometric: "수치가 빈 인물이 있어요" };

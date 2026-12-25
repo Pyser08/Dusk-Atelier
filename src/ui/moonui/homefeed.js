@@ -23,7 +23,7 @@ export function createHomeFeed(ctx, { changed }) {
   }
   return {
     load, wiki: (n) => d && openWiki(ctx, d, n), mem: (j) => openMem(ctx, j), analyze: () => openAnalyze(ctx),
-    setAll: async (v) => { if (!d) return false; const ok = await setMemoryEverywhere(ctx, d.s, v); load(); return ok; }, getMem: () => A().getMemory?.(),
+    setAll: async (v) => { if (!d) await load(); if (!d) { ctx.toast("저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.", { error: true }); return false; } const ok = await setMemoryEverywhere(ctx, d.s, v); load(); return ok; }, getMem: () => A().getMemory?.(),
     tour: () => A().tour(), changelog: () => A().changelog(), go: (tab) => ctx.go(tab),
     flat: () => ctx.prefs.ui?.homeFlat, setFlat: (v) => ctx.prefs.saveUi?.({ homeFlat: v })?.catch?.(() => {}),
     grid: () => ctx.prefs.ui?.moonHome ?? null, setGrid: (L) => ctx.prefs.saveUi?.({ moonHome: L })?.catch?.(() => {}),

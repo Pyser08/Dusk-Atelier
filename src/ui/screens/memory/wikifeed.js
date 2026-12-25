@@ -18,11 +18,13 @@ import { colorOf, setColor } from "../../../engine/pcolor.js";
 import { layoutOf, createFolder, moveToFolder } from "../../../engine/peoplegroup.js";
 import { PROFILE_AXES, createBlankPerson, editDocMeta, removePerson, ensureProfile, editProfile } from "../../../engine/wikiedit.js";
 import { updatePersonProfile, setPersonTypeLine } from "../../../engine/pot/people-profile.js";
-import { updateWikiDocument } from "../../../engine/pot/wiki-schema.js";
+import { createEmptyWikiScope, updateWikiDocument } from "../../../engine/pot/wiki-schema.js";
 import { isPaused, setPaused, editMetricValue, editSectionText, setPin, isPinned, sectionPinKey } from "../../../engine/personedit.js";
 import { AXIS_META, personaLine } from "../../../engine/axismeta.js";
 import { openItems, timelineOf } from "../../../engine/memoryplus.js";
 import { shownWhen } from "../../../engine/storydate.js";
+import { nowText, setWhen } from "../../../engine/scenenow.js";
+import { sceneOf, keptWeather } from "../../../engine/scenepanel.js";
 import { valueOf as gaugeOf, manualSet } from "../../../engine/gauge.js";
 import { deleteRecord } from "../../../engine/memorydelete.js";
 import { setAct, addRecord } from "../../../engine/memoryedit.js";
@@ -62,7 +64,7 @@ const idOf = (r) => r?.id ? "#" + r.id : J(r);
 const hueHex = (s) => { let x = 0; for (const c of String(s)) x = (x * 31 + c.codePointAt(0)) % 360; const f = (n) => { const k = (n + x / 30) % 12, a = .42; return Math.round(255 * (.62 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0"); }; return "#" + f(0) + f(8) + f(4); };
 
 export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
-  let cur0 = null, cur = null, f = null, idx = null, E = new Map(), now = 0, chain = Promise.resolve(), busy = 0, base = new Map(), known = new Map(), gaugeDefs = [], seq = 0;
+  let hintOf = { id: null, t: "" }, cur0 = null, cur = null, f = null, idx = null, E = new Map(), now = 0, chain = Promise.resolve(), busy = 0, base = new Map(), known = new Map(), gaugeDefs = [], seq = 0;
   const sayAt = (at) => at == null ? "" : `${at + 1}번째 답변`;
   const shown = (n) => isMe(n) ? userLabel() : String(n ?? "");
   const turn = (g) => Number.isInteger(g?.cursor?.at) ? g.cursor.at : 0, whenOf = (g) => [...(g?.scenes ?? [])].filter((x) => !x.orphan && x.when).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0]?.when ?? "";
@@ -186,7 +188,9 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
     W.world = { place: docs("place"), thing: docs("item"), group: docs("faction"), rumor: x.rumors.slice().reverse().map((r) => from([r.info, `${shown(r.from)} → ${shown(r.to)}`, { who: uniq([who(r.from), who(r.to)]), from: shown(r.from), to: shown(r.to) }], r)),
       ripple: (g.ripples ?? []).slice().reverse().map((r) => [r, safe(() => rippleStage(r, t, when), null)]).filter(([, s]) => s).map(([r, s]) => from([r.what, r.where, { d: r.days ?? 0, n: Math.max(1, t - (r.at ?? t) + 1), stage: STG[s] ?? 0, who: r.who && !/^everyone$/i.test(r.who) ? uniq([who(r.who)]) : [] }], r)) };
     const sc = (g.scenes ?? []).filter((s) => !s.orphan), s = sc.at(-1);
-    W.now = { place: s?.place ?? "", when: shownWhen(s?.when ?? ""), sky: x.weather?.w ?? "", temp: x.weather?.temp != null ? `${x.weather.temp}°` : "", who: uniq((s?.who ?? []).map(who)), doing: s?.sum ?? "", id: s?.id ?? null };
+    // 12-25: 장면이 시작한 때와 저장된 날씨만 보여서 이야기가 흘러도 날짜·날씨가 그대로였다 → 답변 아래 상태창과 같은 계산(sceneOf)
+    const pn = s ? safe(() => sceneOf("", g, { seed: `${cur.chaId}|${cur.chatId}`, hint: hintOf.t }), null) : null, own = !!pn && !!keptWeather(x.weather, pn.date), t0 = own || !pn?.forecast ? x.weather?.temp : pn.forecast.now?.t ?? pn.forecast.now?.temp;
+    W.now = { place: s?.place ?? "", when: s ? nowText(g, s) : "", sky: pn?.weather || (x.weather?.w ?? ""), temp: t0 != null && t0 !== "" ? `${typeof t0 === "number" ? Math.round(t0) : t0}°` : "", who: uniq((s?.who ?? []).map(who)), doing: s?.sum ?? "", id: s?.id ?? null };
     const L = safe(() => timelineOf(g), []), by = new Map(), sW = new Map(sc.map((y) => [y.id, y.who])); for (const y of L.slice().reverse()) { const d = shownWhen(y.when ?? "").replace(/\s*(새벽|아침|오전|낮|점심|오후|저녁|밤)?\s*\d{1,2}:\d{2}.*$/, "").trim() || "날짜 모름"; (by.get(d) ?? by.set(d, []).get(d)).push(y); }
     W.line = [...by].map(([d, ys]) => from([d, ys.map((y) => y.sum || y.place), ys.map((y) => [y.sum ? y.place ?? "" : "", uniq((sW.get(y.id) ?? []).map(who))])], ys.map((y) => y.id)));
     const one = (o, c) => from([o.text, c ? "풀렸어요" : o.at != null ? `${sayAt(o.at)}부터` : "", c ? 1 : 0], o); W.open = [...safe(() => openItems(g), []).map((o) => one(o, 0)), ...safe(() => openItems(g, { closed: true }), []).map((o) => one(o, 1))];
@@ -219,7 +223,9 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
   };
   const ch = (r, o) => { const d = Object.entries(o).filter(([k, v]) => (r[k] ?? "") !== (v ?? "")); return d.length ? { ...r, ...Object.fromEntries(d), user: true } : r; };
   const ex = (g) => (g.extra = extraOf(g)), pl = (g) => plusOf(ex(g));
-  const needDoc = (g, e) => { let d = e.doc && g.wiki?.documents?.[e.doc.id]; if (d) return d.id; if (!g.wiki) throw new Error("위키가 아직 없어요. 답변을 한 번 더 받으면 만들어져요."); const had = findDoc(g.wiki, { name: e.title, aliases: e.names }); if (had) { e.doc = had; return had.id; } const ids = new Set(Object.keys(g.wiki.documents ?? {})); g.wiki = createBlankPerson(g.wiki, e.title); const id = Object.keys(g.wiki.documents).find((k) => !ids.has(k)); e.doc = g.wiki.documents[id]; return id; };
+  // 12-25: 아직 기억이 없는 채팅에서도 인물 문서를 직접 만들 수 있게, 위키가 없으면 이 채팅의 빈 위키부터 만든다(예전에는 답변을 받을 때까지 막혔다)
+  const wikiOn = (g) => { if (!g.wiki?.documents) g.wiki = createEmptyWikiScope({ characterId: String(cur.chaId), chatKey: String(cur.chatId) }); };
+  const needDoc = (g, e) => { let d = e.doc && g.wiki?.documents?.[e.doc.id]; if (d) return d.id; wikiOn(g); const had = findDoc(g.wiki, { name: e.title, aliases: e.names }); if (had) { e.doc = had; return had.id; } const ids = new Set(Object.keys(g.wiki.documents ?? {})); g.wiki = createBlankPerson(g.wiki, e.title); const id = Object.keys(g.wiki.documents).find((k) => !ids.has(k)); e.doc = g.wiki.documents[id]; return id; };
   const prof = (g, e, patch) => { const id = needDoc(g, e); g.wiki = editProfile(ensureProfile(g.wiki, id), id, patch); };
   const meta = (g, e, patch) => { const id = needDoc(g, e), d = g.wiki.documents[id]; g.wiki = editDocMeta(g.wiki, id, { title: d.title, ...patch }); };
   const box = (e, m, make) => { const k = keyIn(e, m); return (m[k] ??= make()); };
@@ -311,7 +317,7 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
     ["ripple", (W) => W.world.ripple.map((x) => [str(x[0]), str(x[1])]), (g, v, o, W, k) => { g.ripples = rows(g.ripples ?? [], () => true, W.world.ripple, k, (r, y) => ch(r, { what: str(y[0]), where: str(y[1]) }), (y) => str(y[0]) && { what: str(y[0]), where: str(y[1]), days: +y[2]?.d || 0, at: turn(g), when: whenOf(g), user: true }); }],
     ["open", (W) => W.open.map((x) => [str(x[0]), x[2] ? 1 : 0]), (g, v, o, W, k) => { g.open = rows(g.open ?? [], (r) => !r.orphan, W.open, k, (r, y) => { const c = ch(r, { text: str(y[0]).slice(0, 80) }), cl = !!r.closed && !r.closedOrphan; if (cl === !!y[2]) return c; const { closedBy, closedOrphan, how, why, ...z } = c; void closedBy; void closedOrphan; void how; void why; return { ...z, closed: !!y[2], ...(y[2] ? { closedAt: g.cursor?.at ?? null, closed_ms: Date.now() } : {}) }; }, (y) => str(y[0]) && { id: rid("o_"), text: str(y[0]).slice(0, 80), kind: "question", who: [], at: g.cursor?.at ?? null, at_ms: Date.now(), closed: !!y[2] }); }],
     ["behind", (W) => W.behind.map((x) => [str(x[0]), x[2]?.hint ? 1 : 0, x[2]?.known ? 1 : 0]), (g, v, o, W, k) => { const P = pl(g); P.behind = rows(P.behind, () => true, W.behind, k, (r, y) => { const c = ch(r, { what: str(y[0]) }), z = { ...c, hint: !!y[2]?.hint }; return !!y[2]?.known === (r.revealed != null) ? (!!r.hint === !!y[2]?.hint ? c : z) : { ...z, hidden: !y[2]?.known, revealed: y[2]?.known ? turn(g) : null }; }, (y) => str(y[0]) && { id: rid("bh"), name: fname(y[2]?.who?.[0]) || USER, type: "daily", what: str(y[0]), hidden: false, at: turn(g), when: whenOf(g), user: true }); }],
-    ["now", (W) => [str(W.now.place), str(W.now.when), str(W.now.doing)], (g, v, o, W) => { const s = (g.scenes ?? []).find((x) => x.id === W.now.id); if (!s) return; if (v[0] !== o[0]) s.place = v[0].slice(0, 80); if (v[1] !== o[1]) { s.when = v[1].slice(0, 40); s.whenUser = true; } if (v[2] !== o[2]) s.sum = v[2].slice(0, 400); }],
+    ["now", (W) => [str(W.now.place), str(W.now.when), str(W.now.doing)], (g, v, o, W) => { const s = (g.scenes ?? []).find((x) => x.id === W.now.id); if (!s) return; if (v[0] !== o[0]) s.place = v[0].slice(0, 80); if (v[1] !== o[1]) { setWhen(s, v[1].slice(0, 40)); s.whenUser = true; }   /* 12-25: 이어진 시각(nowWhen)이 남아 고친 날짜가 안 보이던 것 */ if (v[2] !== o[2]) s.sum = v[2].slice(0, 400); }],
     ["sky", (W) => str(W.now.sky), (g, v) => { ex(g).weather = v ? { w: v.slice(0, 20), at: turn(g), when: "", user: true } : null; }],
     ["line", (W) => W.line.map((x) => x[1].map(str)), (g, v, o, W) => { W.line.forEach((x, i) => { const ids = SRC.get(x); if (!ids || ids.length !== x[1].length) return; x[1].forEach((t, j) => { if (t !== o[i]?.[j]) { const s = (g.scenes ?? []).find((y) => y.id === ids[j]); if (s && str(t)) s.sum = str(t).slice(0, 400); } }); }); }],
     ["clim", (W) => [W.zoneId, W.hemi, +W.months || 12, +W.mdays || 0, str(W.region)], (g, v) => { const x = ex(g); x.climate = { ...(x.climate ?? {}), zone: v[0] || "temperate", hemi: v[1] === "s" ? "S" : "N", months: v[2], mdays: v[3] && v[3] < 5 ? 5 : v[3], region: v[4], src: "user", at: turn(g) }; }],
@@ -336,7 +342,8 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
   // 되돌리기: 저장 직전의 폴더를 들고 있다가, 그 뒤로 아무것도 안 바뀌었을 때만 통째로 되돌린다
   const plain = (g) => J({ ...g, updatedAt: 0, savedAt: 0 }), store = () => memStore(ctx);
   const write = (fn) => store().updateFolder(cur.chaId, cur.chatId, (g) => { const before = structuredClone(g); try { fn(g); } catch (e) { for (const k of Object.keys(g)) delete g[k]; Object.assign(g, before); throw e; } last = { chat: cur.chatId, before, after: plain(g) }; });
-  const again = async () => { const g = await store().getFolder(cur.chaId, cur.chatId); prep(g); f = g; changed(build(g)); };
+  const none = () => { E.clear(); f = {}; lastSig = ""; changed({ people: [], lock: [], none: true }); };   // 기억 폴더가 없는 채팅: 직접 더하는 것만 된다
+  const again = async () => { const g = await store().getFolder(cur.chaId, cur.chatId); if (!g) return none(); prep(g); f = g; changed(build(g)); };
   // 화면이 W를 고칠 때마다 부른다
   function sync(W) {
     if (!cur || !f) return;
@@ -351,7 +358,7 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
       if (rest.length) { await store().updateIndex((i) => { const b = ((i.bots ??= {})[at.chaId] ??= {}); for (const p of rest) b.ignore = setPaused(b.ignore ?? [], E.get(p.id).p, !!p.rest); }); idx = await store().getIndex(); }
       if (dirty.length || fresh.length || gone.length || lk.length || un.length) await write((g) => {
         prep(g); known = kn;
-        for (const p of fresh) { if (!g.wiki) throw new Error("위키가 아직 없어요. 답변을 한 번 더 받으면 만들어져요."); g.wiki = createBlankPerson(g.wiki, str(p.n)); if (str(p.one)) { const d = findDoc(g.wiki, { name: str(p.n) }); g.wiki = editProfile(ensureProfile(g.wiki, d.id), d.id, { summary: str(p.one) }); } }
+        for (const p of fresh) { wikiOn(g); g.wiki = createBlankPerson(g.wiki, str(p.n)); if (str(p.one)) { const d = findDoc(g.wiki, { name: str(p.n) }); g.wiki = editProfile(ensureProfile(g.wiki, d.id), d.id, { summary: str(p.one) }); } }
         for (const id of gone) { const e = E.get(id); if (!e || e.me) continue; if (e.doc && g.wiki?.documents?.[e.doc.id]) g.wiki = removePerson(g.wiki, e.doc.id); if (e.key && g.people?.[e.key]) delete g.people[e.key]; }
         for (const [k, v, o, put] of dirty) put(g, v, o, k);
         for (const [L, on] of [[lk, true], [un, false]]) for (const k of L) { const [id, ...r] = k.split("."), e = E.get(id), ks = LOCK[r.join(".")]; if (!e?.doc || !ks) continue; g.wiki = ensureProfile(g.wiki, e.doc.id); for (const y of ks) g.wiki = setPin(g.wiki, e.doc.id, y, on); }
@@ -448,10 +455,11 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
       cur0 = c ?? null; const n = ++seq, M = ctx.memory; if (!c || !M) { cur = f = null; return null; }
       idx = await M.store.getIndex(); if (M.backend(idx.settings).id !== "local") { cur = f = null; return { other: true }; }
       const [g0, chat] = await Promise.all([M.store.getFolder(c.chaId, c.chatId), Number.isInteger(c.ci) ? ctx.api.getChatFromIndex(c.ci, c.ti).catch(() => null) : null]); await loadUserName(ctx, { chat });
+      if (hintOf.id !== c.chaId) { const ch = Number.isInteger(c.ci) ? await Promise.resolve(ctx.api.getCharacterFromIndex?.(c.ci)).catch(() => null) : null; hintOf = { id: c.chaId, t: [ch?.name, ch?.desc].filter(Boolean).join(" ") }; }   // 날씨 짐작에 쓰는 봇 글(답변 아래 상태창과 같게)
       gaugeDefs = await Promise.resolve(M.gauge?.getDefs?.(c.chaId)).catch(() => []) ?? []; if (n !== seq) return null;
       // 이 채팅의 답변 가운데 몇 개를 기억했나(‘지난 대화 분석’과 같은 계산)
       const msgs = chat?.message ?? [], plan = msgs.length ? safe(() => M.runner?.planBackfill(msgs, { from: 0, to: msgs.length - 1, size: idx.settings?.backfillBatch, holdLast: holdOf(idx) }, g0), null) : null, all = plan && safe(() => M.runner.planBackfill(msgs, { from: 0, to: msgs.length - 1, all: true, size: idx.settings?.backfillBatch }, g0), null); progress({ total: Math.max(all?.total ?? 0, plan?.todo ?? 0), left: plan?.todo ?? 0, bad: chat ? dueOf(chat, c) : 0, redo: !!(M.runner?.planBackfill && all) });
-      AD.chat = chat; const g = g0 ? structuredClone(g0) : null; if (!g) { cur = c; f = null; changed({ people: [], lock: [], none: true }); return null; }
+      AD.chat = chat; const g = g0 ? structuredClone(g0) : null; if (!g) { cur = c; none(); return null; }
       const sig = J([c.chaId, c.chatId, g.updatedAt ?? 0, Object.values(idx.folders ?? {}).find((x) => x.chaId === c.chaId && x.chatId === c.chatId)?.updatedAt ?? 0, chat?.message?.length ?? 0, userLabel(), gaugeDefs.length]);
       if (sig === lastSig && f && cur?.chatId === c.chatId) { cur = c; return f; } lastSig = sig;   // 그대로면 화면을 다시 그리지 않는다
       if (chat?.message) M.reconcile?.(g, chat.message);
@@ -470,6 +478,8 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
        chaId: cur.chaId, chatId: cur.chatId, ci: cur.ci, doc: e.doc, folder: f }); await again(); },
     cal: async (fn) => { await write((g) => { const x = ex(g), c = calOf(x); fn(c, { nk, mdOf, name: fname, turn: turn(g) }); x.cal = c; }); await again(); },
     again,
+    // 기록만 있고 위키 문서가 없는 사람의 문서 만들기
+    make: async (id) => { const e = E.get(id); if (!e || e.me) throw new Error("이 인물을 찾지 못했어요."); await write((g) => { prep(g); needDoc(g, e); }); await again(); return e.title; },
     // 앱에 이미 있는 창과 일: 새로 흉내 내지 않고 그대로 연다. 끝나면 다시 읽는다
     async menu() { const env = await envOf(), { peopleMenuItems } = await import("./people.js"); return peopleMenuItems(env, peopleOf(env)).map((x) => ({ label: x.label, run: x.onClick })); },
     async run(k, id, x) {

@@ -20,6 +20,7 @@ import { createPixFeed } from "./pixfeed.js";
 import { createDevFeed } from "./devfeed.js";
 import { createMakeFeed } from "./makefeed.js";
 import { createThemeFeed } from "./themefeed.js";
+import { createKitFeed } from "./kitfeed.js";
 import { moonPoint } from "../moon/look.js";
 import { normalizeTheme, parseThemeCode, simpleTheme } from "../theme.js";
 import { sizeOf } from "../lookparts.js";
@@ -30,7 +31,7 @@ import { TABS, SECTION_NAMES, tabHidden, tabMissing } from "../tabs.js";
 
 // 앱의 탭 ↔ 화면. 한 탭에 화면이 여럿이면(설정) 첫 번째가 대문
 const SCREEN = { characters: "chars", modules: "modules", home: "home", "memory-home": "memory", "manage-home": "manage", "work-home": "work", settings2: "set", plugins: "plugs", protlink: "links", tools: "tools", easylore: "elore", look: "lookx", dev: "dev", aibot: "aib", personabuilder: "persona", cards: "cards", branches: "branch", cocoa: "cocoa", relmap: "rmap" };
-const TAB = { memx: "memory-home", rmap: "relmap", chatth: "work-home", dev: "dev", aib: "aibot", persona: "personabuilder", cards: "cards", branch: "branches", cocoa: "cocoa", elore: "easylore", lookx: "look", plugs: "plugins", links: "protlink", tools: "tools", chars: "characters", bot: "characters", modules: "modules", home: "home", memory: "memory-home", who: "memory-home", world: "memory-home", manage: "manage-home", work: "work-home", set: "settings2", cache: "settings2", turns: "settings2", addons: "settings2", grp: "settings2" };
+const TAB = { memx: "memory-home", rmap: "relmap", chatth: "work-home", kitx: "work-home", dev: "dev", aib: "aibot", persona: "personabuilder", cards: "cards", branch: "branches", cocoa: "cocoa", elore: "easylore", lookx: "look", plugs: "plugins", links: "protlink", tools: "tools", chars: "characters", bot: "characters", modules: "modules", home: "home", memory: "memory-home", who: "memory-home", world: "memory-home", manage: "manage-home", work: "work-home", set: "settings2", cache: "settings2", turns: "settings2", addons: "settings2", grp: "settings2" };
 // 아직 앱의 화면으로 가는 곳: 화면 이름 → [탭, 안쪽 화면]
 const LEGACY = {
   world: (g) => ["memory", null, g === "line" ? "story" : g === "open" ? "open" : "people"], who: () => ["memory", null, "people"], rmap: ["relmap"], cards: ["cards"], branch: ["branches"], cocoa: ["cocoa"], memx: ["memory", null, "tools"],
@@ -41,7 +42,7 @@ const KID = { plugins: "plugs", protlink: "links", relmap: "rmap", cards: "cards
 
 export function createMoonHost({ win, body, state, prefs, go, moved, close, getCtx }) {
   const el = h("div", { class: "dkmw", hidden: true });
-  let API = null, made = null, on = false, shown = "", base = {}, rows = null, ads = null, home = null, cache = null, man = null, bots = null, first = null, saveT = 0, guideEnd = null, plug = null, link = null, tool = null, craft = null, aim = null, theme = null, shelf = null, pix = null, dev = null, maker = null, hadMem = false, wiki = null, wfrom = null, wst = "wait";
+  let API = null, made = null, on = false, shown = "", base = {}, rows = null, ads = null, home = null, cache = null, man = null, bots = null, first = null, saveT = 0, guideEnd = null, plug = null, link = null, tool = null, craft = null, aim = null, theme = null, kit = null, shelf = null, pix = null, dev = null, maker = null, hadMem = false, wiki = null, wfrom = null, wst = "wait";
   // 신고 #334: 기억을 보여 주는 화면에서는 {{user}} 대신 지금 이름을 보인다(보이는 글만, 저장된 값은 그대로). 봇 설명·코드처럼 원문이 필요한 곳은 뺀다
   const NAMED = new Set(["home", "memory", "world", "who", "cards", "branch", "rmap", "memx"]); let nameMo = null;
   const named = (e) => !e.closest("pre,code,.cde") && NAMED.has(e.closest(".scr")?.dataset.s ?? API?.at());
@@ -64,7 +65,7 @@ export function createMoonHost({ win, body, state, prefs, go, moved, close, getC
     cache = createCacheFeed(ctx, { changed: (o) => API?.fill(o) });
     man = createManageFeed(ctx, { toast: (t) => API?.toast(t), changed: (o) => API?.fill(o) });
     bots = createBotFeed(ctx, { toast: (t) => API?.toast(t), listed: () => loadMan(), refreshed: (id, item) => API?.botIn(id, item) });
-    first = createStartFeed(ctx); plug = createPlugFeed(ctx, { changed: (o) => API?.fill(o) }); link = createLinkFeed(ctx, { changed: (o) => API?.fill(o) }); tool = createToolFeed(ctx, { changed: (o) => API?.fill(o), mods: () => loadMan() }); craft = createCraftFeed(ctx); aim = createAiFeed(ctx); aim.load(); maker = createMakeFeed(ctx, { changed: (o) => API?.fill(o), ai: aim, listed: () => loadMan() }); dev = createDevFeed(ctx, { changed: (o) => API?.fill(o) }); pix = createPixFeed(ctx, { changed: (o) => API?.fill(o), ai: aim }); shelf = createShelfFeed(ctx, { changed: (o) => API?.fill(o) }); theme = createThemeFeed(ctx, { changed: (o) => API?.fill(o), ai: aim });
+    first = createStartFeed(ctx); plug = createPlugFeed(ctx, { changed: (o) => API?.fill(o) }); link = createLinkFeed(ctx, { changed: (o) => API?.fill(o) }); tool = createToolFeed(ctx, { changed: (o) => API?.fill(o), mods: () => loadMan() }); craft = createCraftFeed(ctx); aim = createAiFeed(ctx); aim.load(); maker = createMakeFeed(ctx, { changed: (o) => API?.fill(o), ai: aim, listed: () => loadMan() }); dev = createDevFeed(ctx, { changed: (o) => API?.fill(o) }); pix = createPixFeed(ctx, { changed: (o) => API?.fill(o), ai: aim }); shelf = createShelfFeed(ctx, { changed: (o) => API?.fill(o) }); theme = createThemeFeed(ctx, { changed: (o) => API?.fill(o), ai: aim }); kit = createKitFeed(ctx, { changed: (o) => API?.fill(o) });
     // 인물위키: 이 기기에 적힌 기록이면 이쪽에서 그리고, 아니면(BardWiki, 옛 장기기억) 앱의 화면을 쓴다
     const wkOn = () => wst !== "old";
     API = createMoonUI(el, {
@@ -84,7 +85,7 @@ export function createMoonHost({ win, body, state, prefs, go, moved, close, getC
       pins: () => ui().moonPins ?? (ui().pins?.length ? [...new Set([...ui().pins, "cache.geminiPdf", "cache.trimOld", "story.fair", "story.outLen", "story.dice", "story.time", "cache.keepAlive"])] : null), setPins: (L) => { clearTimeout(saveT); saveT = setTimeout(() => saveUi({ moonPins: [...L] }), 300); },
       keep: (L) => rows.keepAll(L), open: (id) => rows.open(id),
       addOn: ads.on, addGet: ads.get, addDel: ads.del, addAll: ads.all, addCheck: ads.check, addFile: ads.file, addMake: ads.make, addOut: ads.out, addOpen: ads.open, addEdit: ads.edit,
-      tagFix: () => import("../screens/assetfix.js").then((m) => m.openAssetFix(ctx)), home, memLoad: () => loadWiki(), can, oldGo: (tab, view) => { oldAt = tab; if (tab === "plugins") state.pluginView = view; state.tab = ""; go(tab); }, plug, link, tool, craft, aiq: aim, theme, shelf, pix, dev, make: maker, memo, manage: man, start: { ...first, end: guideDone }, bot: bots, modLinks: async (id, anchor) => { const e = (await ctx.svc.load()).entries.find((x) => x.module.id === id); if (e) (await import("../screens/modlinks.js")).openModuleLinks(ctx, e, anchor, { refresh: () => loadMan() }); }, close: () => close(), up: () => ctx.updateInfo?.(), bug: () => import("../screens/bugreport.js").then((m) => m.openBugReport(ctx)), imp: () => ctx.legacy.open(),
+      tagFix: () => import("../screens/assetfix.js").then((m) => m.openAssetFix(ctx)), home, memLoad: () => loadWiki(), can, oldGo: (tab, view) => { oldAt = tab; if (tab === "plugins") state.pluginView = view; state.tab = ""; go(tab); }, plug, link, tool, craft, aiq: aim, theme, kit, shelf, pix, dev, make: maker, memo, manage: man, start: { ...first, end: guideDone }, bot: bots, modLinks: async (id, anchor) => { const e = (await ctx.svc.load()).entries.find((x) => x.module.id === id); if (e) (await import("../screens/modlinks.js")).openModuleLinks(ctx, e, anchor, { refresh: () => loadMan() }); }, close: () => close(), up: () => ctx.updateInfo?.(), bug: () => import("../screens/bugreport.js").then((m) => m.openBugReport(ctx)), imp: () => ctx.legacy.open(),
       legacy(t, g) { const L0 = LEGACY[t]; if (!L0 || (t === "who" || t === "world") && wkOn() || MEMO[t] && memo[MEMO[t]]) return false; const [tab, sub, jump] = typeof L0 === "function" ? L0(g) : L0; if (jump) { (state.mem ??= {}).jump = jump; } go(tab, sub ?? null); return true; },
       moved(t) { const tab = TAB[t]; oldAt = ""; if (tab) moved(tab); need(t); },
     });
@@ -148,7 +149,7 @@ export function createMoonHost({ win, body, state, prefs, go, moved, close, getC
   }
   // 화면마다 다시 읽을 것
   const bad = (e) => { console.log("[Dusk 달] 기억 화면을 읽지 못했어요", e?.stack ?? e); API?.toast(`읽지 못했어요: ${String(e?.message ?? e).replace(/</g, "&lt;")}`); };
-  const need = (t) => { if (t === "home") home.load(); if (["home", "memory", "who", "world", "rmap", "cards", "branch", "memx"].includes(t) && !(wiki?.busy)) loadWiki(); if (t === "memory") home.load(); if (t === "home" || t === "cache" || t === "turns") cache.load(); if (["manage", "chars", "modules", "memx"].includes(t)) loadMan(); if (t === "plugs") plug.load(); if (t === "tools") tool.load(); if (t === "chatth") theme.load(); if (t === "elore") shelf.load(); if (t === "sd") pix.load(); if (t === "dev") dev.load(); if (t === "persona") maker.persona.load(); if (MEMO[t]) memo[MEMO[t]]?.load().catch(bad); if (t === "aib") loadMan(); if (t === "links") { link.load(); if (!plug.can()) loadMan(); } };
+  const need = (t) => { if (t === "home") home.load(); if (["home", "memory", "who", "world", "rmap", "cards", "branch", "memx"].includes(t) && !(wiki?.busy)) loadWiki(); if (t === "memory") home.load(); if (t === "home" || t === "cache" || t === "turns") cache.load(); if (["manage", "chars", "modules", "memx"].includes(t)) loadMan(); if (t === "plugs") plug.load(); if (t === "tools") tool.load(); if (t === "chatth") theme.load(); if (t === "kitx") { kit.load().catch(bad); loadMan(); } if (t === "elore") shelf.load(); if (t === "sd") pix.load(); if (t === "dev") dev.load(); if (t === "persona") maker.persona.load(); if (MEMO[t]) memo[MEMO[t]]?.load().catch(bad); if (t === "aib") loadMan(); if (t === "links") { link.load(); if (!plug.can()) loadMan(); } };
   const loadMan = async () => { const c = await getCtx().memory?.switches?.currentChat?.().catch(() => null); return man.load(c && { id: c.chaId }); };
   const refresh = () => { home.load(); ads.load(); rows.reload(); need(API.at()); };
   return {

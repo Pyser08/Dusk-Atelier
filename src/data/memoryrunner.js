@@ -19,6 +19,7 @@ import { reconcile } from "../engine/memoryreconcile.js";
 import { loadReconciled } from "./memoryload.js";
 import { applyAnalysis, knownPeople, doneHashes } from "../engine/memoryapply.js";
 import { storyDateOf } from "../engine/storydate.js";
+import { dayShiftOf } from "../engine/scenenow.js";
 import { addMilestones } from "../engine/cyclememo.js";
 import { runAI } from "../engine/runai.js";
 import { getCfg } from "./modelhub.js";
@@ -171,7 +172,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
   function inputOf(g, existing, group) {
     const recent = g.messages.slice(Math.max(0, group[0] - 6), group[0]).map((mm, k) => line(mm, Math.max(0, group[0] - 6) + k, 1500, g.rx));
     return { bot: g.character.name, known: existing ? knownPeople(existing, 40, group.map((i) => extractMessageText(g.messages[i])).join("\n")) : [], ignore: [...(g.bot.ignore ?? [])],
-      previousScene: existing ? (({ sum, facts, when: when0, nowWhen } = {}, when = nowWhen || when0) => sum ? { sum, facts, ...(when ? { when } : {}) } : null)([...(existing.scenes ?? [])].reverse().find((s) => !s.orphan)) : null, openItems: existing ? openForPrompt(existing, 24, { text: g.text, turn: g.last }) : [], emoState: existing ? emoForPrompt(existing, 6, coolOf(g)) : [], lovers: existing ? loverPairs(existing).map((p) => `${p.a} & ${p.b}`) : [], talkState: existing ? talkForPrompt(existing, null) : [], rifts: existing ? riftsForPrompt(existing) : [], beliefsOn: g.idx.settings?.inject?.beliefs === true, beliefs: existing && g.idx.settings?.inject?.beliefs === true ? beliefsForPrompt(existing) : [], selfHint: existing ? hintsForPrompt(existing) : [], recent, newest: { index: g.last, text: g.text, ais: g.group.filter((i) => !isUserMessage(g.messages[i])).length }, storyDate: storyDateOf(g.text, existing) };
+      previousScene: existing ? (({ sum, facts, when: when0, nowWhen } = {}, when = nowWhen || when0) => sum ? { sum, facts, ...(when ? { when } : {}) } : null)([...(existing.scenes ?? [])].reverse().find((s) => !s.orphan)) : null, openItems: existing ? openForPrompt(existing, 24, { text: g.text, turn: g.last }) : [], emoState: existing ? emoForPrompt(existing, 6, coolOf(g)) : [], lovers: existing ? loverPairs(existing).map((p) => `${p.a} & ${p.b}`) : [], talkState: existing ? talkForPrompt(existing, null) : [], rifts: existing ? riftsForPrompt(existing) : [], beliefsOn: g.idx.settings?.inject?.beliefs === true, beliefs: existing && g.idx.settings?.inject?.beliefs === true ? beliefsForPrompt(existing) : [], selfHint: existing ? hintsForPrompt(existing) : [], recent, newest: { index: g.last, text: g.text, ais: g.group.filter((i) => !isUserMessage(g.messages[i])).length }, dayShift: dayShiftOf(g.text), storyDate: storyDateOf(g.text, existing) };
   }
   // 리수폿 Writer 호출에 같이 실을 때 쓰는 준비물. 기록 대상이 아니면 null.
   // rp(2.5.7): 지금 기록 중인 응답 글. 밀린 응답을 다시 기록할 때 그 결과가 가장 최근 응답의 기억으로 들어가지 않게, 글이 같은 응답을 찾아 그 자리로 준비한다
@@ -269,7 +270,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     const out = await store.updateFolder(chaId, chatId, (folder) => {
       Object.assign(folder, names, { chatIndex });
       const ix = shared?.index ?? indexMessages(messages); rescueAnchors(folder, messages, ix); reconcile(folder, messages, ix);   // 0.4.0 꾸밈만 고친 응답은 같은 근거로
-      const res = applyAnalysis(folder, result, anchor, { romance: idx.settings?.inject?.romance ?? null, contra: idx.settings?.inject?.contra ?? null, storyDate: input.storyDate, ignore: bot.ignore ?? [], covered: group.map((i) => messageIdentity(messages[i])), cool: idx.settings?.inject?.cool !== false, smooth: idx.settings?.staged !== false, userNames: uNames, gauge: gaugeMult, userGuard, keepAhead });
+      const res = applyAnalysis(folder, result, anchor, { romance: idx.settings?.inject?.romance ?? null, contra: idx.settings?.inject?.contra ?? null, storyDate: input.storyDate, dayShift: input.dayShift ?? 0, ignore: bot.ignore ?? [], covered: group.map((i) => messageIdentity(messages[i])), cool: idx.settings?.inject?.cool !== false, smooth: idx.settings?.staged !== false, userNames: uNames, gauge: gaugeMult, userGuard, keepAhead });
       const ev = link?.takeCycle?.() ?? [];
       if (ev.length) res.cycle = addMilestones(folder, ev);
       if (gx) { try { gaugeOut = gauge.apply(folder, idx, chaId, result, anchor, { ordinal: ordinalNow, text }); } catch (e) { log("게이지 반영 실패", e?.message ?? e); } }

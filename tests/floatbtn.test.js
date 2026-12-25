@@ -58,6 +58,14 @@ test("2.2.29: 포인터 좌표가 없는 판도 터치 이벤트 좌표로 끌�
   el.L.touchstart({ touches: [{ clientX: 300, clientY: 600 }] }); d.docL.touchmove({ touches: [{ clientX: 150, clientY: 500 }] }); d.docL.touchend({});
   assert.notEqual(left(), l0, "터치 좌표로 끌림"); assert.equal(opened, 0);
   el.L.click({}); await new Promise((r) => setTimeout(r, 100)); assert.equal(opened, 0, "끈 직후 따라오는 click은 무시");
-  await new Promise((r) => setTimeout(r, 400));
+  await new Promise((r) => setTimeout(r, 1000));   // 12-25: 손을 뗀 뒤 1초 안의 click은 그 누르기에 딸린 것으로 본다
   el.L.click({}); await new Promise((r) => setTimeout(r, 100)); assert.equal(opened, 1, "누르기 이벤트 없이 click만 와도 열림");
+});
+test("12-25: 천천히 누르거나 폰이 느려 흉내 마우스 이벤트가 늦게 와도 한 번만 열린다. 좌표가 있으면 오래 눌러도 자리가 안 바뀐다", async () => {
+  const d = fakeDoc(); let opened = 0; const wait = (t) => new Promise((r) => setTimeout(r, t));
+  const fab = createFloatButton({ pluginStorage: store() }, { ensureDoc: async () => d, icon: "", title: "x", open: () => { opened++; } });
+  await fab.show(); const el = d.els.find((e) => e.attrs["x-dusk"] === "fab"), at = { clientX: 300, clientY: 600 }, style0 = el.style;
+  el.L.pointerdown({ type: "pointerdown", ...at }); await wait(700); d.docL.pointerup({ type: "pointerup", ...at });
+  el.L.mousedown({ type: "mousedown", ...at }); d.docL.mouseup({ type: "mouseup", ...at }); el.L.click({ type: "click", ...at }); await wait(120);
+  assert.equal(opened, 1); assert.equal(el.style, style0);
 });

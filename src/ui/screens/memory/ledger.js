@@ -6,6 +6,7 @@ import { btn, badge, iconBtn, note, openMenu, promptDialog, confirmDialog } from
 import { mem, at } from "./common.js";
 import { editFolder } from "./people.js";
 import { OPEN_KINDS, openItems, timelineOf } from "../../../engine/memoryplus.js";
+import { setWhen } from "../../../engine/scenenow.js";
 import { wikiNote } from "../../../engine/personview.js";
 
 // 빈 구역은 큰 그림 대신 한 줄 안내 (목업 3)
@@ -51,5 +52,5 @@ export async function editSceneWhen(env, id, when = "") {
   const v = await promptDialog(env.ctx.win, { title: "이야기 속 날짜·시각", label: "예: 0316년 11월 6일 아침 (40자, 비우면 시간선에서 빠져요)", value: when ?? "", ok: "저장" });
   if (v == null) return;
   const next = String(v).trim().slice(0, 40);
-  editFolder(env, (f) => { const s = (f.scenes ?? []).find((y) => y.id === id); if (!s) return; delete s.nowWhen; if (next) { s.when = next; s.whenBy = "user"; } else { delete s.when; delete s.whenBy; } });
+  editFolder(env, (f) => { const s = (f.scenes ?? []).find((y) => y.id === id); if (!s) return; setWhen(s, next); if (next) s.whenBy = "user"; else delete s.whenBy; });
 }

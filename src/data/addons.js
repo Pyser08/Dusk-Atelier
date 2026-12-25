@@ -303,7 +303,8 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
     if (!a) throw new Error("목록에 없는 애드온이에요");
     if (a.retired && !(await getIndex())[id]) throw new Error("개발이 중단된 애드온이라 새로 받을 수 없어요");   // 12-06 개발 중단
     // 필요 애드온을 먼저 받는다(이미 있으면 켜기만)
-    if (withRequires && a.requires?.length) {
+    // 12-25: 꺼 둔 애드온을 업데이트할 때는 켜지 않는다. 장기기억을 꺼도(캐싱·기억카드도 같이 꺼짐) 캐싱이 업데이트될 때마다 장기기억이 도로 켜졌다. 필요한 것은 그 애드온을 켤 때(setOn) 켠다
+    if (withRequires && a.requires?.length && (await getIndex())[id]?.on !== false) {
       const { order, missing } = installOrder(id, list);
       if (missing.length) throw new Error(`필요한 애드온(${missing.join(", ")})이 목록에 없어요`);
       const have = await getIndex();

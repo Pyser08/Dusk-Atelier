@@ -29,3 +29,12 @@ test("#155 변화 없음·이미 반영된 RP는 '인물 문서 없음' 실패�
   assert.equal(judgeAutoResult({ phase: "completed", message: "이미 반영된 RP", scope }), null);
   assert.equal(judgeAutoResult({ phase: "completed", message: "최근 확정 RP의 인물정보를 자동 반영했습니다", scope })?.kind, "empty");
 });
+
+test("신고 #339·#344: 호감도 숫자 기록이 꺼져 있으면 수치가 비어 있어도 알리지 않는다", async () => {
+  const { affinityNumbers } = await import("../src/data/memoryturn.js"), S = (affinity) => ({ snapshot: () => ({ features: { affinity } }) });
+  assert.equal(affinityNumbers(S({ enabled: true, numbers: true })), true); assert.equal(affinityNumbers(S({ enabled: true, numbers: false })), false); assert.equal(affinityNumbers(S({ enabled: false, numbers: true })), false);
+  const scope = { documents: { a: { type: "Character", title: "가", metrics: [] }, b: { type: "Character", title: "나", metrics: [] } } };
+  assert.equal(judgeAutoResult({ phase: "completed", scope, metrics: false }), null);
+  assert.equal(judgeAutoResult({ phase: "completed", scope, metrics: true })?.kind, "nometric");
+  assert.equal(judgeAutoResult({ phase: "completed", scope: { documents: {} }, metrics: false })?.kind, "empty", "문서가 없는 것은 그대로 알린다");
+});

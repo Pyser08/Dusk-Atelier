@@ -4,8 +4,8 @@ import { isCollectiveName } from "./collective.js";
 import { alignDocTitles } from "./peoplemerge.js";
 import { gradeResponse, findDuplicate, gradeRank } from "./memorygrade.js";
 import { applyRel, applyOpen, reinforce, applyTies } from "./memoryplus.js";
-import { mergeWhen } from "./storydate.js";
-import { advanceNow } from "./scenenow.js";
+import { mergeWhen, latestStoryIso } from "./storydate.js";
+import { advanceNow, dayOfNew } from "./scenenow.js";
 import { isTombed } from "./memorydelete.js";
 import { applyEmo, emoForPrompt, convertAffinity } from "./memoryemo.js";
 import { tameTone } from "./tonefeel.js";
@@ -85,7 +85,7 @@ export function findPersonKey(folder, name) {
 export const latestScene = (folder) => [...(folder.scenes ?? [])].reverse().find((s) => !s.orphan) ?? null;
 
 // anchor: {at, mid, h}. 반환: {records, upgraded, scene:'new'|'updated'|null}
-export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore = [], covered = null, storyDate = "", cool = true, userNames = [], smooth = false, gauge = null, userGuard = false, keepAhead = false, romance = null, contra = null } = {}) {
+export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore = [], covered = null, storyDate = "", cool = true, userNames = [], smooth = false, gauge = null, userGuard = false, keepAhead = false, romance = null, contra = null, dayShift = 0 } = {}) {
   result = normalizeUserNames(result, userAliasesFor(userNames, folder));   // 11-22: 영문 페르소나 이름의 한글 읽기·합칠 때 배운 이름도 {{user}}로   // 플레이어를 가리키는 이름은 모두 {{user}} 한 사람으로
   result = tagKnownTemps(result, folder);   // 2.4.0 가칭: 코드 없이 쓴 가칭은 [T#] 인물로(새 인물로 갈라지지 않게)
   const named = normalizeKnownNames(result, folder); result = named.result;
@@ -96,14 +96,15 @@ export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore
   const ign = new Set(ignore.map(key));
   const out = { records: 0, upgraded: 0, scene: null, rel: 0, open: 0, closed: 0, emo: 0, pov: 0, exp: 0, self: 0, human: 0, cooled: 0, conflicts: [], alerts: [] };
   const prev = latestScene(folder);
-  const sc = result?.scene;
+  const sc = result?.scene, back = !!storyDate && storyDate < latestStoryIso(folder), day = sc && !storyDate ? dayOfNew(folder, sc.when, anchor, dayShift) : "";   // back: 상태 줄이 앞날짜로 바로잡음(12-25)
+  if (back && sc && !sc.changed && prev && (anchor?.at ?? 0) < Math.max(prev.at ?? 0, prev.nowFrom?.at ?? 0)) storyDate = "";   // 지난 응답을 다시 읽는 중이면 지금 날짜를 되돌리지 않는다
   if (sc && (sc.changed || !prev)) {
-    folder.scenes.push({ id: rid("s"), ...anchor, sum: sc.sum, facts: sc.facts ?? [], place: sc.place ?? "", when: mergeWhen(sc.when, storyDate), ...(storyDate ? { iso: storyDate } : {}), who: sc.who ?? [], at_ms: now, orphan: false });
+    folder.scenes.push({ id: rid("s"), ...anchor, sum: sc.sum, facts: sc.facts ?? [], place: sc.place ?? "", when: mergeWhen(sc.when, storyDate), ...(storyDate ? { iso: storyDate } : day ? { day } : {}), ...(back ? { isoLine: true } : {}), who: sc.who ?? [], at_ms: now, orphan: false });
     out.scene = "new";
   } else if (sc && prev) {
     if (sc.facts?.length) prev.facts = sc.facts;
-    if (storyDate && prev.iso !== storyDate) { prev.iso = storyDate; prev.when = mergeWhen(prev.when, storyDate); }
-    if (!keepAhead || anchor?.at >= (prev.at ?? 0)) advanceNow(prev, sc.when, storyDate);   // 신고 #19: 장면이 안 바뀌어도 시각은 흐른다
+    if (storyDate && prev.iso !== storyDate) { prev.iso = storyDate; if (back) prev.isoLine = true; prev.when = mergeWhen(prev.when, storyDate); }
+    if (!keepAhead || anchor?.at >= (prev.at ?? 0)) advanceNow(prev, sc.when, storyDate, { shift: dayShift, at: anchor?.at ?? null });   // 신고 #19: 장면이 안 바뀌어도 시각은 흐른다
     prev.updated_ms = now; out.scene = "updated";
   }
   const sit = latestScene(folder)?.id ?? null;
