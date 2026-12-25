@@ -4,6 +4,8 @@ import { fabCore, fabGo, firstStyle, moonPaint } from "./ui/fabcore.js";
 import { createPersonaFit, loadFabPersonaOn, FAB_PERSONA_KEY } from "./data/personafit.js";
 import { openPersonaFit } from "./ui/screens/personafit.js";
 import { createKits, clearLooks } from "./data/kitlive.js";
+import { moveButtons } from "./ui/kitmove.js";
+import { isGenerating } from "./engine/safety.js";
 import { createUnloadCleaner } from './data/unloadclean.js';
 import { parseStatus as parseStoryStatus } from "./engine/storytime.js";
 import { createAddons } from "./data/addons.js";
@@ -377,9 +379,10 @@ async function start() {
   app.ctx.personaFab = personaFab;
   setTimeout(() => { personaFab.start().catch((e) => console.log(`[${TITLE}] 페르소나 칸 붙이기 실패: ${e?.message ?? e}`)); }, 1500);
   // 12-25 리스 꾸미기: 파일 하나로 리스 화면을 바꾸고, 봇마다 다른 꾸미기를 입힌다. 본창이 없어도 시작부터 움직인다
-  const kits = createKits(api, { docOf: async (may) => ((await fabHub.docNow()) ?? ((await fabHub.ready()) || may ? (await fabHub.docNow()) ?? (await api.getRootDocument?.()) ?? null : null)), clear: (doc) => clearLooks(api, doc), log: (m, e) => console.log(`[${TITLE}] 리스 꾸미기: ${m}`, e ?? ""),
+  const kits = createKits(api, { docOf: async (may) => ((await fabHub.docNow()) ?? ((await fabHub.ready()) || may ? (await fabHub.docNow()) ?? (await api.getRootDocument?.()) ?? null : null)), clear: (doc) => clearLooks(api, doc), busy: isGenerating, log: (m, e) => console.log(`[${TITLE}] 리스 꾸미기: ${m}`, e ?? ""),
     ask: (label, value) => app.ctx.dialogAnywhere(async (host) => (await import("./ui/kit.js")).promptDialog(host, { title: label, label, value })).catch(() => null), openDusk: () => { app.open().catch(() => {}); },
     toast: (text) => toast.show({ title: text, compact: true, ms: 4000 }).then((ok) => { if (!ok) app.ctx.toast?.(text); }).catch(() => app.ctx.toast?.(text)), onYield: () => { toast.show({ title: "리스 꾸미기를 멈췄어요", text: "리스 모양이 다른 곳에서 바뀌었어요. 작업실의 ‘리스 꾸미기’에서 다시 켤 수 있어요.", ms: 12e3, compact: true }).catch(() => {}); } });
+  app.ctx.moveButtons = async () => { await app.ctx.close?.(); return moveButtons({ kits, over: app.ctx.dialogAnywhere, say: (t) => toast.show({ title: t, compact: true, ms: 4000 }).catch(() => {}), pick: () => fabGo(app, (a) => a.go("kitx", "my")) }); };
   globalThis.__duskKits = kits; app.ctx.kits = kits; kits.start().catch((e) => console.log(`[${TITLE}] 리스 꾸미기 시작 실패: ${e?.message ?? e}`));
   // 신고 #50·#54: Dusk를 끄면 메인 화면에 붙인 것(떠 있는 막대·탭·알림·상단 바)을 지운다. 리스는 정리 함수를 1초만 기다리므로
   // 리스 화면 문서를 미리 받아 두고(권한이 이미 있을 때만, 묻지 않음) 끌 때 한 번에 찾아 동시에 지운다. (2.3.0은 이 코드가 legacy 경로에만 있었다)

@@ -1,6 +1,6 @@
 // 리스 새 단장(견본): 버튼을 끌어서 옮기는 편집 화면. 진짜 버튼 위에 같은 모양의 '손잡이'를 덮어 그리고, 놓은 자리를 값(pos)으로 바꾼다.
 // 리스 화면은 host로만 만진다 → 플러그인에서는 투명한 플러그인 창 위에 그리고 host.rects를 SafeElement로 바꾸면 된다.
-//   host.rects() → { side, menu, send, roll, pill, stage } (없으면 null), host.apply(pos), host.done(pos)
+//   host.rects() → { side, menu, send, roll, pill, stage, row, fix } (없으면 null, fix = 떠 있는 버튼의 기준 상자), host.apply(pos), host.done(pos)
 import { normPos, normLayout, POS_PRESETS, POS_KEYS, LISTS } from "./risuskin.js";
 import { LUCIDE } from "./risuskin-icons.js";
 const TABS = { pos: "화면", menu: "＋ 메뉴", msg: "말 버튼", side: "옆 목록" }, svg = (n, k = 20) => `<svg width="${k}" height="${k}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${LUCIDE[n || "puzzle"]}</svg>`;
@@ -11,10 +11,10 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), clone = (v) => J
 
 /** 손을 뗀 자리(cx, cy = 손잡이 가운데) → 저장할 값. R = 지금 화면의 자리들 */
 export function dropPos(key, cx, cy, R, small, size = { w: 52, h: 52 }) {
-  const p = R.pill, st = R.stage, inBar = p && cy > p.top - 14 && cy < p.bottom + 24;
+  const p = R.pill, st = R.stage, fix = R.fix ?? { left: small ? 0 : R.stage.left, right: innerWidth, top: 0, bottom: innerHeight }, inBar = p && cy > p.top - 14 && cy < p.bottom + 24;
   if (key === "side" ? small && inBar && (cx < p.left + 30 || cx > p.right - 30) : key !== "roll" && inBar && cx > p.left - 30 && cx < p.right + 30) return cx < (p.left + p.right) / 2 ? "L" : "R";
   if (key === "roll" && R.row && cy > R.row.top - 22 && cy < R.row.bottom + 22) return cx < (st.left + st.right) / 2 ? "L" : "R";
-  const box = key === "side" ? st : { left: small ? 0 : st.left, right: innerWidth, top: 0, bottom: innerHeight }, g = 8, w = size.w, h = size.h;
+  const box = key === "side" ? st : fix, g = 8, w = size.w, h = size.h;
   const x = clamp(cx - w / 2, box.left + g, box.right - w - g), y = clamp(cy - h / 2, box.top + g, box.bottom - h - g);
   const ax = key !== "side" && !small ? "r" : x + w / 2 < (box.left + box.right) / 2 ? "l" : "r", ay = y + h / 2 < (box.top + box.bottom) / 2 ? "t" : "b";   // 넓은 창에서는 옆 목록이 여닫혀도 안 가려지게 오른쪽을 기준으로
   return { ax, ay, x: Math.round(ax === "l" ? x - box.left : box.right - x - w), y: Math.round(ay === "t" ? y - box.top : box.bottom - y - h) };
@@ -26,8 +26,8 @@ export function avoid(key, v, all) {
   return o;
 }
 
-export function openSkinEdit(host, { pos, dark = true, accent = "#f3dca8", on = "#2a2110" } = {}) {
-  const small = innerWidth <= 1024, dev = small ? "s" : "l", start = normLayout(pos); let now = clone(start), tab = "pos", R = null, drag = null, dead = false; const hist = [];
+export function openSkinEdit(host, { pos, base = null, dark = true, accent = "#f3dca8", on = "#2a2110" } = {}) {
+  const B = normLayout(base), preset = (k) => (k === "basic" ? B : normPos(POS_PRESETS[k])), small = innerWidth <= 1024, dev = small ? "s" : "l", start = normLayout(pos); let now = clone(start), tab = "pos", R = null, drag = null, dead = false; const hist = [];
   const calm = matchMedia("(prefers-reduced-motion:reduce)").matches, el = document.createElement("div"), G = {}; el.className = "dke"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "버튼 자리와 순서 바꾸기");
   el.innerHTML = `<style>
 .dke{position:fixed;inset:0;z-index:99990;touch-action:none;user-select:none;-webkit-user-select:none;font:15px/1.4 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:${dark ? "#eef0f4" : "#22252c"};--r:${dark ? "#1d222d" : "#fff"};--b:${dark ? "#12161f" : "#f3f1ea"};--h:${dark ? "#333b4b" : "#e6e3da"};--s:${dark ? "#a2aab8" : "#646a76"};background:${dark ? "rgba(8,10,15,.5)" : "rgba(240,238,232,.55)"};animation:dke-in .2s}
@@ -60,7 +60,7 @@ export function openSkinEdit(host, { pos, dark = true, accent = "#f3dca8", on = 
       g.w = r.width; g.h = r.height; g.el.style.width = r.width + "px"; g.el.style.height = r.height + "px"; g.el.classList.toggle("up", r.top < 40); if (Math.abs(g.x - r.left) + Math.abs(g.y - r.top) > 1) settle(g, r.left, r.top, drag ? 1 : 1); }
     for (const g of Object.values(G)) g.el.style.zIndex = String(1 + Math.max(0, Math.round(g.y)));   // 아래쪽 버튼의 이름이 위로 오게
     dodge();
-    for (const b of el.querySelectorAll("[data-pre]")) b.setAttribute("aria-pressed", String(same(now[dev], normPos(POS_PRESETS[b.dataset.pre])[dev]))); $("[data-undo]").disabled = !hist.length;
+    for (const b of el.querySelectorAll("[data-pre]")) b.setAttribute("aria-pressed", String(same(now[dev], preset(b.dataset.pre)[dev]))); $("[data-undo]").disabled = !hist.length;
   }
   // 안내 창은 버튼을 가리지 않는 높이로 비켜난다(가운데 자리는 리스 대화 칸 기준)
   function dodge() {
@@ -74,7 +74,7 @@ export function openSkinEdit(host, { pos, dark = true, accent = "#f3dca8", on = 
     el.dataset.tab = tab; for (const b of el.querySelectorAll("[data-tab]")) b.setAttribute("aria-selected", String(b.dataset.tab === tab)); $("[data-undo]").disabled = !hist.length;
     $(".top p").textContent = tab === "pos" ? "끌어서 원하는 곳에 놓으세요" : "손잡이를 끌어 순서를 바꿔요"; const box = $(".body"), top = box.dataset.of === tab ? box.querySelector(".list")?.scrollTop ?? 0 : 0; box.dataset.of = tab;
     if (tab === "pos") { box.innerHTML = `<div class="seg">${Object.entries(POS_PRESETS).map(([k, v]) => `<button data-pre="${k}">${v.name}</button>`).join("")}</div>`; return; }
-    const base = normLayout(null).list, keys = SHEETS[tab].map((x) => x[0]), as = keys.every((k) => same(now.list[k], base[k])) && (tab !== "side" || now.list.newChat === "top");
+    const base = B.list, keys = SHEETS[tab].map((x) => x[0]), as = keys.every((k) => same(now.list[k], base[k])) && (tab !== "side" || now.list.newChat === base.newChat);
     box.innerHTML = `<div class="list">${tab === "side" ? `<h3>새 채팅 버튼</h3><div class="seg two">${[["top", "위"], ["bottom", "아래"]].map(([k, v]) => `<button data-new="${k}" aria-pressed="${now.list.newChat === k}">${v}</button>`).join("")}</div>` : ""}${SHEETS[tab].map(([k, h, note]) => `${h ? `<h3>${h}</h3>` : ""}${note ? `<p class="n">${note}</p>` : ""}<div data-list="${k}">${now.list[k].order.map((id) => { const [, ic, name, f = ""] = LISTS[k].find((x) => x[0] === id), off = now.list[k].hide.includes(id); return `<div class="it${off ? " off" : ""}" data-id="${id}">${svg(ic)}<span>${name}${f.includes("c") ? "<small>쓸 때만 나와요</small>" : ""}</span>${f.includes("l") ? "<i>늘 보여요</i>" : `<button data-eye aria-pressed="${!off}" aria-label="${name} ${off ? "보이기" : "숨기기"}">${svg(off ? "eye-off" : "eye")}</button>`}<button class="gr" aria-label="${name} 순서 바꾸기. 위아래 화살표로 옮겨요">${svg("grip-vertical")}</button></div>`; }).join("")}</div>`).join("")}<button class="re" data-reset${as ? " disabled" : ""}>처음 순서로</button></div>`; box.querySelector(".list").scrollTop = top;
   }
   const go = async (n, focus) => { if (same(n, now)) return body(); hist.push(clone(now)); now = n; body(); if (focus) $(focus)?.focus({ preventScroll: !focus.endsWith(".gr") }); await host.apply(clone(now)); };
@@ -103,7 +103,7 @@ export function openSkinEdit(host, { pos, dark = true, accent = "#f3dca8", on = 
     if (b.dataset.tab) { tab = b.dataset.tab; body(); if (!calm) $(".body").animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(.22,.9,.3,1)" }); return tab === "pos" ? paint() : (Object.assign($(".bar").style, { top: "" })); }
     if (b.dataset.new) { const n = clone(now); n.list.newChat = b.dataset.new; return go(n, `[data-new=${b.dataset.new}]`); }
     if ("eye" in b.dataset) { const it = b.closest(".it"), k = it.parentElement.dataset.list, id = it.dataset.id, n = clone(now), h = n.list[k].hide; if (h.includes(id)) h.splice(h.indexOf(id), 1); else h.push(id); n.list = normLayout(n).list; return go(n, `[data-list=${k}] [data-id=${id}] [data-eye]`); }
-    if ("reset" in b.dataset) { const n = clone(now), d = normLayout(null).list; for (const [k] of SHEETS[tab]) n.list[k] = d[k]; if (tab === "side") n.list.newChat = "top"; return go(n); } if (b.classList.contains("ok")) return close(); if (b.dataset.pre) { const n = clone(now); n[dev] = normPos(POS_PRESETS[b.dataset.pre])[dev]; return set(n); } if ("undo" in b.dataset && hist.length) { const n = hist.pop(); now = n; await host.apply(clone(n)); await paint(); } });
+    if ("reset" in b.dataset) { const n = clone(now), d = clone(B.list); for (const [k] of SHEETS[tab]) n.list[k] = d[k]; if (tab === "side") n.list.newChat = d.newChat; return go(n); } if (b.classList.contains("ok")) return close(); if (b.dataset.pre) { const n = clone(now); n[dev] = clone(preset(b.dataset.pre)[dev]); return set(n); } if ("undo" in b.dataset && hist.length) { const n = hist.pop(); now = n; await host.apply(clone(n)); await paint(); } });
   const re = () => { if (dead) return; if ((innerWidth <= 1024) !== small) return close(); paint(); }; addEventListener("resize", re);
   function close() { if (dead) return; dead = true; removeEventListener("resize", re); el.remove(); host.done?.(clone(now)); }
   document.body.append(el); body(); paint(true); return { close, el, get pos() { return clone(now); } };

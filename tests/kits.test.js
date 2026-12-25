@@ -7,7 +7,7 @@ import { normIndex, pickKit, restKit, PLAIN, KITS_KEY } from "../src/data/kitsto
 import { parseKit, kitSkin } from "../src/data/risukit.js";
 import { isSkin } from "../src/data/risuskin.js";
 
-const DIR = new URL("../docs/risu-skin/examples/", import.meta.url), FILES = readdirSync(DIR).filter((f) => f.endsWith(".json")).map((f) => readFileSync(new URL(f, DIR), "utf8"));
+const FILES = [new URL("../docs/risu-skin/examples/", import.meta.url), new URL("./fixtures/kits/", import.meta.url)].flatMap((D) => readdirSync(D).filter((f) => f.endsWith(".json")).map((f) => readFileSync(new URL(f, D), "utf8")));
 const kit = (name, bg, more = {}) => JSON.stringify({ risukit: 1, name, look: { colors: { bg, text: "#f4f4f4", accent: "#88aaff" } }, ...more });
 /** 리스 흉내: 데이터, 플러그인 저장소, 화면의 <style id=customcss> 하나 */
 function risu({ store = new Map(), db, deny = false } = {}) {
@@ -70,7 +70,7 @@ test("기억하는 값: 채팅마다 따로, 함께 쓰는 값은 모두 같이.
 
 test("견본: 모두 통과하고 설정 화면이 저마다 다르다. 설정 화면은 리스 요소를 숨기지 않는다", () => {
   const S = FILES.map((t) => { const r = parseKit(t); assert.ok(r.ok, r.errors?.join()); return r.kit; }); assert.equal(new Set(S.map((k) => k.look.settings)).size, S.length);
-  for (const k of S) for (const alt of [false, true]) { const { css } = kitSkin(k, { alt }), i = css.indexOf("/* ── 설정:"); assert.ok(i > 0); assert.doesNotMatch(css.slice(i, css.indexOf(".dn-user .chattext em", i)), /undefined|NaN|\[object|rs-setting[^{}]*\{[^}]*(?:display:none|visibility:hidden)/); }
+  for (const k of S) for (const alt of [false, true]) { const { css } = kitSkin(k, { alt }), i = css.indexOf("/* ── 설정:"); assert.doesNotMatch(css, /undefined|NaN|\[object/); if (k.look.screens?.settings) { assert.ok(css.includes("/* ══ 설정 ══ */")); continue; } assert.ok(i > 0); assert.doesNotMatch(css.slice(i, css.indexOf(".dn-user .chattext em", i)), /undefined|NaN|\[object|rs-setting[^{}]*\{[^}]*(?:display:none|visibility:hidden)/); }
   assert.equal(parseKit(kit("보통", "#111111")).kit.look.settings, "list"); assert.equal(parseKit(JSON.stringify({ risukit: 1, name: "x", look: { settings: "없는것" } })).ok, false);
 });
 

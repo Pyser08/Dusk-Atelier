@@ -43,6 +43,13 @@ test("달: 고른 순서, 새 애드온 칸은 뒤에, 뺀 칸은 숨김", () =>
   assert.deepEqual(fabOrder(cleanFabItems({ on: ["wiki", "home", "없는것"], off: ["relmap"] }), have, ["relmap", "gen"]), ["wiki", "home", "gen"]);
   assert.deepEqual(cleanFabItems({ on: "x", off: [1, "a", "a"], shown: "y" }), { on: null, off: ["a"], shown: null });
 });
+test("달: 새로 생긴 기본 칸은 이미 고른 사람에게도 한 번 붙고, 빼면 다시 안 붙는다", async () => {
+  const doc = fakeDoc(), S = new Map([[FAB_ITEMS_KEY, JSON.stringify({ on: ["home"], off: ["quick"], shown: true })]]);
+  const hub = createFabHub({ getRootDocument: async () => doc, requestPluginPermission: async () => true, pluginStorage: { getItem: async (k) => S.get(k) ?? null, setItem: async (k, v) => { S.set(k, v); } } }, { style: "moon" });
+  hub.setCore([{ key: "home", title: "Dusk 열기", open() {} }, { key: "quick", title: "빠른 설정", open() {} }, { key: "wiki", title: "인물위키", open() {} }, { key: "kitmove", title: "버튼 자리 옮기기", fresh: true, open() {} }]);
+  assert.deepEqual((await hub.choice()).items, ["home", "kitmove"]); await hub.setChoice(["home"]); assert.deepEqual((await hub.choice()).items, ["home"]);
+  assert.ok(fabOrder(cleanFabItems(null), new Set(["home", "kitmove"]), []).includes("kitmove"));
+});
 test("달: 펼친 자리는 서로 겹치지 않고 화면 안에 든다", () => {
   for (const [w, h] of [[360, 640], [390, 844], [1180, 800]]) for (const n of [1, 3, 6, 7, 9]) for (const side of [true, false]) {
     const F = fanSpots(n, side, { w, h }); assert.equal(F.spots.length, n);

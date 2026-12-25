@@ -8,8 +8,7 @@ import { mountKit } from "../src/data/risukit-view.js";
 test("① 부품 옆의 리스 버튼을 가리키는 css로 버튼을 숨길 수 없다", () => {
   for (const c of [".dk-x ~ button{display:none}", ".dk-x + .risu-sidebar{visibility:hidden}", ".dk-x ~ * button{opacity:0}", "[class*='.dk-'] button{display:none}", ":is(.dk-x, button){display:none}", "@media (min-width:1px){.dk-x~button{display:none}}", "body:has(.dk-x) button{display:none}"]) assert.ok(checkCss(c).length, c);
   for (const c of [".dk-x{display:none}", ".dk-part button{opacity:0}", ".dk-x>span~i{display:none}", ".dk-a ~ .dk-b{visibility:hidden}", ".dk-a + .dk-b button{opacity:.2}", ".dk-x:is(.dk-a,.dk-b) b{display:none}", "button::after{opacity:0}"]) assert.deepEqual(checkCss(c), [], c);
-  const dir = new URL("../docs/risu-skin/examples/", import.meta.url);
-  for (const f of readdirSync(dir).filter((x) => x.endsWith(".json"))) assert.ok(parseKit(readFileSync(new URL(f, dir), "utf8")).ok, f);
+  for (const dir of [new URL("../docs/risu-skin/examples/", import.meta.url), new URL("./fixtures/kits/", import.meta.url)]) for (const f of readdirSync(dir).filter((x) => x.endsWith(".json"))) assert.ok(parseKit(readFileSync(new URL(f, dir), "utf8")).ok, f);
 });
 
 const mk = () => { const e = { ears: [], kids: {}, async setClassName() {}, async setInnerHTML() {}, async addClass() {}, async removeClass() {}, async remove() {}, async prepend() {}, async appendChild(c) { e.root = c; }, async getParent() { return e; }, async querySelector(s) { return s === ".x-risu-dk-root" ? e.root ?? null : s === ".x-risu-dk-back" ? null : (e.kids[s] ??= mk()); }, async addEventListener(_, f) { e.ears.push(f); return `id${e.ears.length}`; }, async removeEventListener() {} }; return e; };

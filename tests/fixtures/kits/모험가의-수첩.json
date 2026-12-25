@@ -20,6 +20,7 @@
   "talk": "card",
   "settings": "book",
   "mark": "compass",
+  "screens": { "side": {"frame": "stack", "paper": "grid", "heading": "지나온 길", "title": "tag", "strip": "card", "row": "dotted", "chosen": "marker", "open": "turn"} },
   "shape": "sharp",
   "backdrop": {
    "image": "map",

@@ -68,7 +68,7 @@ rs.addEventListener("pointerdown", (e) => { if (e.target.closest("[data-fdim]"))
 rs.addEventListener("click", (e) => { if (e.target.closest("#fab") && Date.now() - (RS.dragged ?? 0) > 260) fanSet(!RS.fan); });
 addEventListener("resize", () => { if (RS.on) { fanSet(false); fabPut(); } });
 addEventListener("keydown", (e) => { if (e.key !== "Escape" || !RS.on) return; if (RS.fan) fanSet(false); else if (RS.menu) rsMenu(false); }, true);
-const FANGO = { home: () => rsOut(() => goAt("home")), ask: (b) => askP(b), map: () => rsOut(() => goAt("rmap")), move: (b) => mvP(b), me: (b) => meP(b), quick: () => $("#quick").click(), wiki: () => rsOut(() => goAt("world", "ppl")), line: () => rsOut(() => goAt("world", "line")), find: () => openFind(), turns: () => rsOut(() => goAt("turns")), auto: () => FX.asb(), edit: (b) => fbP(b) };
+const FANGO = { home: () => rsOut(() => goAt("home")), ask: (b) => askP(b), map: () => rsOut(() => goAt("rmap")), move: (b) => mvP(b), me: (b) => meP(b), quick: () => $("#quick").click(), wiki: () => rsOut(() => goAt("world", "ppl")), line: () => rsOut(() => goAt("world", "line")), find: () => openFind(), turns: () => rsOut(() => goAt("turns")), kitmove: () => FX.kimove(), auto: () => FX.asb(), edit: (b) => fbP(b) };
 FX.fan = (k, b) => { if (FBA[k]?.[2]) { const v = !fbTog[k][0](); fbTog[k][1](v); b.setAttribute("aria-checked", v); const l = $(".lm", b); l.style.setProperty("--p", v ? 1 : 0); if (v) burst(l); return; } fanSet(false); setTimeout(() => FANGO[k]($("#fab")), calm.matches ? 0 : 90); };
 
 /* ── 누르는 곳들 ── */

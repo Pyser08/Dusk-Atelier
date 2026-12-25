@@ -14,6 +14,6 @@ export function createKitFeed(ctx, { changed }) {
     PLAIN, skill: KIT_SKILL,
     load: async () => { await K.store.load(); off ??= K.subscribe(() => { out().catch(() => {}); }); await out(); },
     use: async (id) => did(await K.use(id)), assign: async (ids, id) => did(await K.assign(ids, id)), power: async (v) => did(await (v ? K.on() : K.off())), back: async (was) => did(await K.restore(was)),
-    add: (text) => K.add(text), starter: (i) => K.add(KIT_STARTERS[i]), del: (id) => K.del(id), undel: (w) => K.undel(w), alt: (id) => K.alt(id), raw: (id) => K.store.raw(id),
+    add: (text) => K.add(text), starter: (i) => K.add(KIT_STARTERS[i]), del: (id) => K.del(id), undel: (w) => K.undel(w), move: ctx.moveButtons && (() => ctx.moveButtons()), alt: (id) => K.alt(id), raw: (id) => K.store.raw(id),
   };
 }

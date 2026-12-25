@@ -3,7 +3,7 @@
 const chev = (d) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='#000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='${d}'/></svg>`)}")`;
 export function screensCss({ day = false } = {}) {
   const PG = ".rs-setting-cont-4", SEG = `:is(.risu-seg,${".rs-setting-cont-4"} .flex.w-full.rounded-md.border:has(>button.flex-1))`, AREA = `:is(${PG},.setting-area)`, ROW = `${AREA} .flex.items-center:has(>.risu-check:first-child)`, Z = "#app :is(.bg-black\\/50,.bg-black\\/60):is(.absolute,.fixed)", CARD = `${Z}>:is(.bg-darkbg,.bg-bgcolor)`;
-  const red = day ? "#b3261e" : "#ff9a94", mask = (d, s = 18) => `content:"";flex:none;width:${s}px;height:${s}px;background:currentColor;-webkit-mask:${chev(d)} center/contain no-repeat;mask:${chev(d)} center/contain no-repeat`, R = "m9 6 6 6-6 6", D = "m6 9 6 6 6-6", L = "m15 6-6 6 6 6";
+  const red = day ? "#9b1c16" : "#ff9a94", mask = (d, s = 18) => `content:"";flex:none;width:${s}px;height:${s}px;background:currentColor;-webkit-mask:${chev(d)} center/contain no-repeat;mask:${chev(d)} center/contain no-repeat`, R = "m9 6 6 6-6 6", D = "m6 9 6 6 6-6", L = "m15 6-6 6 6 6";
   return `
 /* ══ 공통 부품 ══ */
 .risu-field{border:1px solid transparent!important;border-radius:14px!important;background-color:var(--dn-f)!important;box-shadow:none!important;transition:border-color .15s,background-color .15s!important}
