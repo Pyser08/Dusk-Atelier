@@ -3,6 +3,7 @@ import { createFabHub } from "./data/fabhub.js";
 import { fabCore, fabGo, firstStyle, moonPaint } from "./ui/fabcore.js";
 import { createPersonaFit, loadFabPersonaOn, FAB_PERSONA_KEY } from "./data/personafit.js";
 import { openPersonaFit } from "./ui/screens/personafit.js";
+import { createKits, clearLooks } from "./data/kitlive.js";
 import { createUnloadCleaner } from './data/unloadclean.js';
 import { parseStatus as parseStoryStatus } from "./engine/storytime.js";
 import { createAddons } from "./data/addons.js";
@@ -373,11 +374,16 @@ async function start() {
   })();
   app.ctx.personaFab = personaFab;
   setTimeout(() => { personaFab.start().catch((e) => console.log(`[${TITLE}] 페르소나 칸 붙이기 실패: ${e?.message ?? e}`)); }, 1500);
+  // 12-25 리스 꾸미기: 파일 하나로 리스 화면을 바꾸고, 봇마다 다른 꾸미기를 입힌다. 본창이 없어도 시작부터 움직인다
+  const kits = createKits(api, { docOf: async (may) => ((await fabHub.docNow()) ?? ((await fabHub.ready()) || may ? (await fabHub.docNow()) ?? (await api.getRootDocument?.()) ?? null : null)), clear: (doc) => clearLooks(api, doc), log: (m, e) => console.log(`[${TITLE}] 리스 꾸미기: ${m}`, e ?? ""),
+    ask: (label, value) => app.ctx.dialogAnywhere(async (host) => (await import("./ui/kit.js")).promptDialog(host, { title: label, label, value })).catch(() => null), openDusk: () => { app.open().catch(() => {}); },
+    toast: (text) => toast.show({ title: text, compact: true, ms: 4000 }).then((ok) => { if (!ok) app.ctx.toast?.(text); }).catch(() => app.ctx.toast?.(text)), onYield: () => { toast.show({ title: "리스 꾸미기를 멈췄어요", text: "리스 모양이 다른 곳에서 바뀌었어요. 작업실의 ‘리스 꾸미기’에서 다시 켤 수 있어요.", ms: 12e3, compact: true }).catch(() => {}); } });
+  globalThis.__duskKits = kits; app.ctx.kits = kits; kits.start().catch((e) => console.log(`[${TITLE}] 리스 꾸미기 시작 실패: ${e?.message ?? e}`));
   // 신고 #50·#54: Dusk를 끄면 메인 화면에 붙인 것(떠 있는 막대·탭·알림·상단 바)을 지운다. 리스는 정리 함수를 1초만 기다리므로
   // 리스 화면 문서를 미리 받아 두고(권한이 이미 있을 때만, 묻지 않음) 끌 때 한 번에 찾아 동시에 지운다. (2.3.0은 이 코드가 legacy 경로에만 있었다)
   // 신고 #94: 끌 때 스텔스 모양도 리스 원래 설정으로 되돌린다(다시 켜면 돌아옴)
   const unloadCleaner = createUnloadCleaner(api, { docOf: () => fabHub.docNow?.() });
-  if (typeof api.onUnload === "function") { try { await api.onUnload(() => Promise.all([fabHub.killNow?.().catch?.(() => {}), unloadCleaner.clean(),   // 신고 #99: 막대는 들고 있는 요소로 먼저(문서 질의 없이)
+  if (typeof api.onUnload === "function") { try { await api.onUnload(() => Promise.all([kits.stop().catch(() => {}), fabHub.killNow?.().catch?.(() => {}), unloadCleaner.clean(),   // 신고 #99: 막대는 들고 있는 요소로 먼저(문서 질의 없이)
  import("./data/stealth-apply.js").then((m) => m.suspendStealth(api)).catch(() => false)])); } catch { /* 예전 호스트 */ } }
   const addons = createAddons(api, { core: VERSION, onPendingRestart: askRefresh, onNewAddons: newAddons, ...quietMemory(api, { memory: mem, toast: (t) => app.ctx.toast?.(t, { seconds: 10 }) }), ctx: { ext: app.ctx.ext, app: app.ctx, toast: (t, o) => { app.ctx.toast?.(t, o); }, openDusk: async (tab) => { await app.open(tab ? { tab } : undefined).catch(() => {}); } } });   // 반환값 없음: 애드온 콜백이 그대로 돌려주면 호스트로 복제가 안 돼요
   app.ctx.addons = addons;

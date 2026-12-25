@@ -12,6 +12,15 @@ export function cleanLook(v) { const size = Math.round(Number(v?.size)), op = Nu
 export async function loadFabLook(api, def) { try { const v = await api.pluginStorage?.getItem?.(FAB_LOOK_KEY); const o = typeof v === "string" ? JSON.parse(v) : v; return o ? cleanLook(o) : { ...FAB_LOOK_DEFAULT, ...def }; } catch { return { ...FAB_LOOK_DEFAULT, ...def }; } }
 export async function saveFabLook(api, look) { const l = cleanLook(look); try { await api.pluginStorage?.setItem?.(FAB_LOOK_KEY, JSON.stringify(l)); } catch { /* 다음에 */ } return l; }
 const SIZE = 42, MARGIN = 12, LONG = 600, MOVE = 6;
+// 12-25: 폰은 손을 뗀 뒤 흉내 mousedown·mouseup·click을 한 번 더 보낸다. 0.35초 넘게 누르거나 폰이 느리면 이것이 두 번째 탭이 되어, 열리자마자 닫혔다.
+// 그래서 한 번이라도 온 이벤트 중 가장 믿을 갈래(포인터 > 터치 > 마우스)의 누르기만 세고, click은 손을 뗀 기록이 없을 때만 쓴다.
+export function pressGate(now = Date.now) {
+  const RANK = { pointer: 3, touch: 2, mouse: 1 }; let top = 0, upAt = 0;
+  return {
+    start(ev) { const r = RANK[/^(pointer|touch|mouse)/.exec(ev?.type ?? "")?.[1]] ?? 0; if (!r) return true; if (r < top) return false; top = r; return true; },
+    up() { upAt = now(); }, stray: () => now() - upAt < 1000,
+  };
+}
 // 리스 테마 색(--risu-theme-*)을 따라간다. 없으면 보라
 // 2.2.50: 더 작고(42px) 더 투명하게(평소 .55, 누르거나 올리면 1) — 채팅을 덜 가리게
 // 2.2.29: 테마 색(리스 판마다 이름이 달라 여러 개를 차례로) 위에 위쪽 빛 반사, 반투명, 흰 테두리·그림자
@@ -51,7 +60,7 @@ export function createFloatButton(api, { ensureDoc, icon, title, open, log = () 
     try { await el.setInnerHTML(icon); } catch { await el.setInnerText("◎"); }
     // 2.2.29: 판마다 넘겨주는 이벤트가 달라(포켓리스·일반 리스는 포인터 좌표가 없기도) 포인터·터치·마우스를 모두 받는다
     const xy = (ev) => { const t = ev?.touches?.[0] ?? ev?.changedTouches?.[0] ?? ev; return Number.isFinite(t?.clientX) && Number.isFinite(t?.clientY) ? [t.clientX, t.clientY] : null; };
-    let t0 = 0, drag = null, moved = false, handled = false, longT = null, lastStart = 0;
+    let t0 = 0, drag = null, moved = false, handled = false, longT = null, lastStart = 0; const gate = pressGate();
     const cycleSpot = () => { const spots = presetSpots(view.w, view.h, look.size), i = spots.findIndex(([x, y]) => Math.abs(x - pos[0]) < 8 && Math.abs(y - pos[1]) < 8); pos = spots[(i + 1) % spots.length]; place().catch(() => {}); save(); };
     // 신고 #5: 이동 이벤트는 누르는 동안만 받는다(안 누를 때 화면의 모든 이동이 넘어오던 것). 숨기면 모두 뗀다.
     // 떼지 못하는 판(removeEventListener 없음·실패)에서는 한 번만 달고 그대로 쓴다.
@@ -67,9 +76,9 @@ export function createFloatButton(api, { ensureDoc, icon, title, open, log = () 
       unbind(list).then(() => { if (sticky && !armed) armed = list; });
     };
     const start = (ev) => {
-      const now = Date.now(); if (now - lastStart < 350) return; lastStart = now;   // 한 번 누름에 포인터·터치·마우스가 같이 와도 한 번만
+      if (!gate.start(ev)) return; const now = Date.now(); if (now - lastStart < 350) return; lastStart = now;   // 한 번 누름에 포인터·터치·마우스가 같이 와도 한 번만
       arm(); t0 = now; moved = false; handled = false; const p = xy(ev); drag = p ? { sx: p[0], sy: p[1], ox: pos[0], oy: pos[1] } : null;
-      clearTimeout(longT); longT = setTimeout(() => { if (t0 && !moved) { handled = true; t0 = 0; drag = null; disarm(); cycleSpot(); } }, LONG);   // 손 뗀 이벤트가 안 와도 길게 누르면 자리 이동
+      clearTimeout(longT); if (!drag) longT = setTimeout(() => { if (t0 && !moved) { handled = true; t0 = 0; drag = null; disarm(); cycleSpot(); } }, LONG);   // 좌표가 없어 끌 수 없는 판만: 손 뗀 이벤트가 안 와도 길게 누르면 자리 이동
     };
     const move = (ev) => {
       if (!t0 || !drag) return; const p = xy(ev); if (!p) return;
@@ -78,17 +87,17 @@ export function createFloatButton(api, { ensureDoc, icon, title, open, log = () 
       moved = true; clearTimeout(longT); pos = clampPos(drag.ox + dx, drag.oy + dy, view.w, view.h, look.size); place().catch(() => {});
     };
     const end = () => {
-      disarm(); if (!t0) return; const held = Date.now() - t0; t0 = 0; clearTimeout(longT);
+      disarm(); gate.up(); if (!t0) return; const held = Date.now() - t0; t0 = 0; clearTimeout(longT);
       if (moved) { handled = true; drag = null; save(); return; }
-      drag = null;
-      if (held >= LONG) { handled = true; cycleSpot(); return; }
+      const free = !!drag; drag = null;
+      if (!free && held >= LONG) { handled = true; cycleSpot(); return; }
       handled = true; Promise.resolve().then(open).catch((e) => log("버튼 열기 실패", e?.message ?? e));
     };
     for (const t of ["pointerdown", "touchstart", "mousedown"]) { try { await listen(el, t, start, elOffs); } catch { /* 그 이벤트가 없는 판 */ } }
     const ends = bind(["pointerup", "touchend", "mouseup", "pointercancel", "touchcancel"], end); await Promise.all(ends);
     release = async () => { gone = true; t0 = 0; clearTimeout(longT); const list = [...ends, ...(armed ?? [])]; armed = null; if (typeof d.removeEventListener === "function") await unbind(list); };
     // 누르기 이벤트가 하나도 안 오는 판: click만 와도 열린다
-    await listen(el, "click", () => { setTimeout(() => { if (!handled && !t0) Promise.resolve().then(open).catch(() => {}); handled = false; }, 60); }, elOffs);
+    await listen(el, "click", () => { setTimeout(() => { if (!handled && !t0 && !gate.stray()) Promise.resolve().then(open).catch(() => {}); handled = false; }, 60); }, elOffs);
     await (await d.querySelector("body")).appendChild(el);
     return true;
   }

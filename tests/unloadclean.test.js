@@ -30,3 +30,8 @@ test("다른 곳이 받아 둔 문서(docOf)를 쓴다", async () => {
   const f = fakeDoc(3, 5); const c = createUnloadCleaner({}, { docOf: async () => f.doc });
   await c.clean(); assert.equal(f.removed.length, 3);
 });
+
+test("리스 V3가 주는 원격 목록(펼칠 수 없고 length()·at()만 있음)도 모두 지운다", async () => {
+  const gone = [], list = { length: async () => 3, at: async (i) => ({ remove: async () => { gone.push(i); } }), get [Symbol.iterator]() { throw new Error("could not be cloned"); } };
+  const c = createUnloadCleaner({}); c.prime({ querySelectorAll: async () => list }); await c.clean(); assert.deepEqual(gone.sort(), [0, 1, 2]);
+});

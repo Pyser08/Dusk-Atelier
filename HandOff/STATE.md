@@ -1,3 +1,24 @@
+## [v2.7.0] 기억이 다시 켜짐·새 인물 버튼·이야기 날짜·달 탭·신고 #339·#344 (12-25, 브랜치 fix/report-329-331) · 장기기억 1.7.5
+- **기억이 다시 켜짐**: ① 꺼 둔 캐싱·기억카드를 업데이트하면 필요한 애드온(장기기억)까지 켰다(`addons.js` `install`). ② 새 화면 스위치가 저장에 실패해도 꺼진 것처럼 보였다(`parts/src.js` `memSet`), 저장 직후 새로고침하면 유실(`memoryswitches.js` `flush`).
+- **위키 문서 직접 만들기**: 인물위키 제목 옆 ‘새 인물’(`FX.wnew`), 기록만 있는 인물에는 ‘문서 만들기’(`FX.mkdoc` → `wikifeed.js` `make`). 위키가 없는 채팅에서도 된다(`wikiOn`). 이름이 겹치면 그 문서를 연다.
+- **이야기 날짜**: 글에 날짜 숫자가 없으면 첫날에 멈췄다 → `scenenow.js` `dayShiftOf`(다음 날·사흘 뒤), 밤 → 아침은 하루 넘김. 셈한 날짜는 `scene.day`(적힌 날짜가 늘 이긴다), 리롤 기준은 `scene.nowFrom`, 앞날짜로 바로잡힌 장면은 `scene.isoLine`. 대사 속 날짜는 뺀다(`storytime.js` `dropSaid`). 새 화면 ‘지금 장면’은 시작한 때(`when`)만 보여 주던 것 → `nowText`·`sceneOf`. 모두 더해진 칸이라 옛 데이터는 그대로 읽힌다.
+- **달 탭**: 폰이 손 뗀 뒤 보내는 흉내 마우스가 두 번째 탭이 되어 바로 닫혔다 → `floatbtn.js` `pressGate`. 좌표가 있으면 길게 눌러도 자리를 안 바꾼다.
+- **#339·#344**: 호감 수치를 끈 설정에서 빈 수치 알림(`retrytoast.js`, `memoryturn.js` `affinityNumbers`).
+- [ ] 허브에서 #332~#337·#339·#344를 done으로(토큰으로는 안 됨).
+- 조각(`parts/*`)을 고치면 `node tools/moonui.mjs`를 먼저 돌린다(`npm run build`는 다시 묶지 않는다).
+- 시험: `tests/report19.test.js`, `addons`, `floatbtn`, `retrytoast`, `node tests/e2e/run-wikinew.mjs`, `run-hostrules.mjs`. `run-wiki-strangers.mjs` 실패는 고치기 전 코드에서도 같음.
+- 못 해 본 것: 실제 폰·실제 리스·실제 AI 기록. 남은 신고: #338·#340·#342(건의), #341·#343(캐시), #345(링크만 있음).
+
+## [v2.7.0] 리스 꾸미기 (12-25, 브랜치 fix/report-329-331)
+- **무엇**: 작업실 → 리스 꾸미기(`kitx`). 코드 없는 JSON 한 장(꾸미기 파일)으로 리스 화면 전체를 바꾸고, 봇마다 다른 꾸미기를 고른다. 봇 화면 → 규칙 → 봇 설정에도 줄이 있다. 새 리스(2026.12.240부터) 본가만.
+- **파일**: 형식·검사 `data/risukit.js`, 겉모습 `risuskin*.js`(설정 화면 네 가지는 `risuskin-settings.js`), 부품 `risukit-view.js`, 보관 `kitstore.js`, 입히기·봇마다·원래대로 `kitlive.js`(`ctx.kits`, `globalThis.__duskKits`), 화면 `ui/moonui/kitfeed.js` + `parts/kitlive.js` + `css/kit.css`. `risuskin-trial.js`는 안 쓴다.
+- **스킬과 견본**: `docs/risu-skin/`을 고치면 `node tools/kitstarters.mjs` → `data/kitstarters.gen.js`(시험이 빠뜨림을 잡는다).
+- **규칙**: 늘 쓰는 꾸미기는 리스 데이터(theme·guiHTML·customCSS)에 적어 켜지기 전부터 그 모습, 봇마다 고른 것은 화면의 `#customcss`에만(늘 쓰는 것이 없으면 그것을 적는다). 쓰던 모습은 `base`에 두고 원래대로·Dusk 끄기 때 되돌린다. 리스에서 테마를 직접 바꾸면 물러난다. 스텔스·채팅 테마와는 한 번에 하나만.
+- **리스가 플러그인에 `username`·`userIcon`을 주지 않는다**(allowedDbKeys) → 내 이름은 페르소나에서(`youOf`).
+- **끌 때 정리**: `unloadclean.js`가 리스의 원격 목록(SafeClassArray)을 펼치려다 실패해 아무것도 못 지웠다 → `length()`·`at(i)`.
+- 시험: `tests/kits.test.js`, 진짜 리스 2026.12.240에 플러그인으로 설치해 PC·태블릿·폰 크기로 눌러 봄(봇 바꾸면 PC 0.06초 안팎).
+- 못 해 본 것: 다른 AI가 스킬로 파일을 만드는 것(사용자가 나중에 하기로), 실제 폰.
+
 ## [v2.6.4] 포켓리스 댓글 3건·신고 #336·#337·다시 정리 버튼 (12-24, 브랜치 fix/report-329-331) · 장기기억 1.7.4 · Cellar 0.1.4
 - **창 여는 줄이 안 눌림**: `wiki.js` `wikiClick`(먼저 가로챔)과 `set.js` `setClick`이 같은 `data-open`을 다른 뜻으로 썼다 → 위키 쪽을 `data-opn`으로. `tests/moon-clicks.test.js`가 겹침을 잡는다.
 - **끌면 맨 위로**: `code.js` `oy`가 창 안 스크롤 칸(`.bd`, position 없음)을 건너뛰어 창 밖까지 더했다. `src.js`의 `removeEventListener`는 감싼 함수를 못 떼던 것도 같이.

@@ -1,4 +1,4 @@
-# Dusk Atelier 소스 구조 지도 (v2.6.2 기준, tools/source-map.mjs로 자동 생성)
+# Dusk Atelier 소스 구조 지도 (v2.6.4 기준, tools/source-map.mjs로 자동 생성)
 
 > **다른 AI/새 세션 인계:** 먼저 `HandOff/README.md` → `HandOff/STATE.md` → `HandOff/TASK-MAP.md` 순서로 읽는다.
 
@@ -19,15 +19,15 @@
 
 ## 파일 목록
 ### src/
-- `addonlib.gen.js` (1066줄) 자동 생성(node tools/build-addons.mjs) — 고치지 마세요. 애드온이 쓰는 코어… — LIB
-- `main.js` (458줄) 
+- `addonlib.gen.js` (1092줄) 자동 생성(node tools/build-addons.mjs) — 고치지 마세요. 애드온이 쓰는 코어… — LIB
+- `main.js` (464줄) 
 
 ### src/cellar/
 - `node-entry.js` (11줄) Dusk Cellar(서버)에서 장기 기억 분석을 돌리는 Node용 진입점 (v1.9.3, Cella… — ENGINE_VERSION, createMemoryRunner, createMemoryStoreV3, INDEX_KEY, FOLDER_PREFIX
 
 ### src/data/
 - `addcharacter.js` (46줄) 새 봇을 DB에 추가하는 공용 흐름 (legacy.js의 '캐릭터 추가'에서 추출, 동작 동일). — insertCharacter, createBotDraft
-- `addons.js` (529줄) 애드온 로더(2.0.0 시험): 우리 저장소 목록(addons.json)의 애드온 ESM을 nativ… — ADDON_MANIFEST_URL, ADDON_URL_KEY, ADDON_TEST_URL, ADOPT_KEY, ADOPT_ID_PREFIX
+- `addons.js` (530줄) 애드온 로더(2.0.0 시험): 우리 저장소 목록(addons.json)의 애드온 ESM을 nativ… — ADDON_MANIFEST_URL, ADDON_URL_KEY, ADDON_TEST_URL, ADOPT_KEY, ADOPT_ID_PREFIX
 - `addonscope.js` (61줄) 애드온마다 따로 쓰는 api: 애드온이 호스트에 단 훅(요청·스크립트·채팅 리스너)을 기록해 두었다가… — BASE, baseApi, createProviderRelay, scopeApi
 - `addonsdk.js` (140줄) 애드온 SDK(2.1.0): 모든 애드온의 activate(api, ctx)에 ctx.dusk로 넘겨… — SDK_VERSION, createAddonSdk
 - `adultseed.js` (91줄) 2.2.6 ‘처음 등장 때 성인 항목 무작위로’ 옵션(pluginStorage) + 장기기억 위키 후… — readSeedOpt, saveSeedOpt, seedWikiNow, seedErosyncNow, syncOrientNow
@@ -80,7 +80,7 @@
 - `fabmoon.js` (119줄) 떠 있는 달(새 화면): 동그란 달 하나를 누르면 고른 버튼들이 궤도를 따라 차례로 굴러 나온다. 막… — fanSpots, createMoonFab
 - `fairplay.js` (92줄) 공정한 전개 훅 (v1.6.8). 장기기억과 무관하게 설정에서 켜고 끈다. 기본 꺼짐. — FAIR_KEY, DICE_KEY, DICE_MODE_KEY, DICE_LEVEL_KEY, DICE_CUTS_KEY
 - `featurefill.js` (84줄) 2.2.25 장기기억: 새 기능 빈칸 채우기. 기능이 생기기 전에 기록한 채팅은 종족·기후·옷차림 같… — FILL_FEATURES, featureGaps, fillPrompt, fillFeatures, botContext
-- `floatbtn.js` (101줄) 2.2.25: 채팅 위 떠 있는 버튼(인물 관계도)을 Dusk가 리스 화면에 직접 그린다 — 동그랗고… — FAB_POS_KEY, FAB_LOOK_KEY, FAB_LOOK_DEFAULT, FAB_LOOK_MOON, FAB_SIZES
+- `floatbtn.js` (110줄) 2.2.25: 채팅 위 떠 있는 버튼(인물 관계도)을 Dusk가 리스 화면에 직접 그린다 — 동그랗고… — FAB_POS_KEY, FAB_LOOK_KEY, FAB_LOOK_DEFAULT, FAB_LOOK_MOON, FAB_SIZES
 - `gauge.js` (187줄) 게이지 서비스: 정의(idx.gauges[chaId]) · 값/이력(folder.gauge) 저장, … — createGaugeService
 - `gaugemult.js` (19줄) 게이지 배수 저장(pluginStorage 한 키). 장기 기억 기록기·위키 기록기·Erosync 매… — readGauge, saveGauge, peekGauge
 - `gempdf.js` (18줄) Gemini 3 PDF 모드 런타임 (12-06): 요청 사본 → 통째로 글자 층 PDF(engine… — createGemPdf
@@ -100,6 +100,9 @@
 - `interopbridge.js` (43줄) 12-16 RisuNest 호환: RisuNest는 pluginStorage를 플러그인마다 따로 둔다… — BRIDGE_CHANNEL, isolatedStorage, startInteropBridge
 - `jev.js` (73줄) 2.2.4 Jev 재정렬(선택, 기본 꺼짐): 원문 회상 후보를 고르기 모델(typesafe/jev-… — DEFAULT_JEV, JEV_PROVIDERS, normCfg, jevScore, jevBody
 - `keepalive.js` (163줄) 12-18 캐시 유지 핑(사용자 요청, 순수 계산은 engine/keepalive.js). 캐시 엔진… — KA_KEY, readPingUsage, keepAliveWhy, createKeepAlive
+- `kitlive.js` (150줄) 리스 꾸미기를 실제로 입힌다. 봇을 옮기면 그 봇에 고른 꾸미기로 바뀐다. — clock, kitNeeds, youOf, createKits, clearLooks
+- `kitstarters.gen.js` (8줄) 자동으로 만든 파일이에요. 고치지 마세요: node tools/kitstarters.mjs — KIT_SKILL, KIT_STARTERS
+- `kitstore.js` (45줄) 리스 꾸미기 파일 보관함: 목록·봇마다 고른 것·켜기 전 원래 모습은 한 칸(dusk.kits.v1)… — KITS_KEY, KIT_MAX, normIndex, pickKit, restKit
 - `lasthook.js` (22줄) 요청 훅을 늘 맨 뒤로 유지한다 (12-01). 리스는 등록한 순서대로 부르므로, 다른 훅이 나중에 … — LAST, createLastHook
 - `latebox.js` (41줄) 12-23 신고 #327·#328: 화면 훅(메시지를 그릴 때마다 도는 처리)이 저장소·봇 읽기를 끝… — LATE_MS, lateClass, lateHtml, pushBox, createLateBox
 - `liveusernames.js` (11줄) 신고 #22: 장기기억이 '나'로 묶는 이름 — 지금 고른 페르소나·username만(모든 페르소나 … — loadLiveUserNames
@@ -119,14 +122,14 @@
 - `memoryfile.js` (137줄) 장기 기억을 파일 하나로 내보내고 불러오기. 모든 채팅의 기억 폴더 + (있다면) Erosync가 저… — MEMFILE_KIND, listEroKeys, buildMemoryFile, readMemoryFile, summarize
 - `memoryinject.js` (658줄) 장기기억 주입 훅: 요청 사본에만 [Dusk Memory] 블록을 넣는다(저장 데이터 불변). — LANG_NOTE_EN, SHOW_NOTE, trimAll, placeholderBeforeChat, effectiveInject
 - `memoryload.js` (51줄) v1.6.5 읽기 경로 대조: 폴더를 읽어 메모리 사본에서만 앵커 정합성(reconcile)을 맞춘다… — hasMemory, findForkParent, inheritFromParent, loadReconciled
-- `memoryremote.js` (308줄) 장기기억을 Dusk Cellar에 저장 (1.8.3) — FLAG_KEY, QUEUE_KEY, REMOTE_PREFIX, mergeFolder, createMemoryRemote
+- `memoryremote.js` (322줄) 장기기억을 Dusk Cellar에 저장 (1.8.3) — FLAG_KEY, QUEUE_KEY, REMOTE_PREFIX, mergeFolder, createMemoryRemote
 - `memoryrewind.js` (58줄) 저장된 기억으로 새 채팅 만들기. 원본 채팅·봇 데이터는 수정하지 않고 새 채팅만 추가한다. — sliceFolder, sceneAt, draftFirstMessage, createRewindChat
-- `memoryrunner.js` (545줄) 장기기억 러너: output 훅 → 디바운스 → 마지막 AI 응답 분석 → 폴더 반영. 훅 안에서는 … — followHubPick, hubPickOf, HARD_FAIL, createMemoryRunner
+- `memoryrunner.js` (546줄) 장기기억 러너: output 훅 → 디바운스 → 마지막 AI 응답 분석 → 폴더 반영. 훅 안에서는 … — followHubPick, hubPickOf, HARD_FAIL, createMemoryRunner
 - `memorystore.js` (121줄) 장기기억 v2 저장소: 인덱스 + 폴더별 키 분할, 직렬 쓰기 큐, v1 마이그레이션. — INDEX_KEY, FOLDER_PREFIX, EXT_PREFIX, LEGACY_KEY, DEFAULT_SETTINGS
 - `memorystore3.js` (319줄) 장기기억 v3 저장소: v2와 같은 메서드 + 채팅별 인물 위키(wiki) + 리수폿 가져오기. 직렬… — INDEX_KEY, FOLDER_PREFIX, createMemoryStoreV3
 - `memoryswitches.js` (98줄) v1.7.0 2단계: 화면이 쓰는 '기억 · 리수폿' 스위치 묶음. 저장은 인덱스(store.upda… — currentChat, createSwitches
 - `memorytools.js` (33줄) 인물 AI 도구(7단계 B): 리수폿 컨트롤러를 한 묶음으로 만든다. 턴 흐름이 켜져 있고 그 채팅이… — makeTools
-- `memoryturn.js` (692줄) 턴 흐름 (v1.6.4 4단계): 리수폿 인물 위키(고르기·정리 노트·기록하기)와 Dusk 기록을 한… — cutByLimit, promptKeysOf, stageOf, createTurnFlow
+- `memoryturn.js` (696줄) 턴 흐름 (v1.6.4 4단계): 리수폿 인물 위키(고르기·정리 노트·기록하기)와 Dusk 기록을 한… — cutByLimit, promptKeysOf, stageOf, affinityNumbers, createTurnFlow
 - `menuorder.js` (111줄) 채팅 메뉴 정리(본체): 리스 채팅 입력창 ☰ 메뉴(.risu-chat-menu)가 열리면 항목마다 … — MENU_ORDER_KEY, createMenuRunner, createMenuOrder
 - `modcompat.js` (272줄) 모듈 호환(애드온 modcompat 전용): 리스 훅 셋(output·display·process) … — DEFAULTS, createModCompat, stripOwnSetvars, overlaps
 - `modelhub.js` (112줄) 모델 허브 (v1.6.4 3단계): 모델 프리셋 저장·키 보관·내 API 호출·토큰 사용량. 화면은 … — getCfg, saveCfg, keyStore, pickForStage, setRisuSlotSource
@@ -158,11 +161,20 @@
 - `regrade.js` (20줄) 12-14 등급 다시 매기기 실행: AI 호출은 저장 잠금 밖에서 하고, 받은 만큼만 한 번에 저장한… — regradeFolder
 - `regress.js` (61줄) 회귀 (v1.9.2): 고른 인물의 기억만 들고 같은 봇에 새 채팅을 만든다. 원래 채팅과 그 기억은… — createRegressChat
 - `replacerorder.js` (53줄) 요청 훅(addRisuReplacer) 등록 알림 (2.1.4). — createReplacerWatch
-- `retrytoast.js` (68줄) 채팅 화면 오른쪽 아래에 뜨는 작은 알림. 자동 위키 기록이 막혔을 때 플러그인을 열지 않고 바로 다… — createRetryToast, judgeAutoResult
+- `retrytoast.js` (70줄) 채팅 화면 오른쪽 아래에 뜨는 작은 알림. 자동 위키 기록이 막혔을 때 플러그인을 열지 않고 바로 다… — createRetryToast, judgeAutoResult
 - `risu64link.js` (51줄) Risu64 연동 (DA Interop 동작): Risu64가 'obfuscate' 동작을 등록해 두… — R64_WAIT, _resetR64, r64Active, r64Messages, r64Opts
+- `risukit-icons.js` (135줄) 꾸미기 파일에서 쓸 수 있는 아이콘. 출처: Lucide v0.562.0 (ISC License) — KIT_ICONS
+- `risukit-view.js` (134줄) 꾸미기 파일의 부품을 리스 화면에 올린다. 리스가 플러그인에 주는 안전 요소(SafeElement)만… — X, kitCss, icon, fill, toNum
+- `risukit.js` (183줄) 꾸미기 파일(risukit): 사람들이 바깥에서 AI와 함께 만든 JSON 한 장으로 리스를 꾸민다.… — KIT_VERSION, KIT_LIMIT, WHERE, COLOR_KEYS, FONTS
+- `risuskin-edit.js` (111줄) 리스 새 단장(견본): 버튼을 끌어서 옮기는 편집 화면. 진짜 버튼 위에 같은 모양의 '손잡이'를 덮… — dropPos, avoid, openSkinEdit
+- `risuskin-icons.js` (42줄) 리스가 쓰는 것과 같은 아이콘. 출처: Lucide v0.562.0 (ISC License) — LUCIDE
+- `risuskin-screens.js` (96줄) 리스 새 단장: 채팅 말고 나머지 화면 전부(설정·캐릭터 편집·홈·놀이터·알림과 창). 리스가 붙여 … — screensCss
+- `risuskin-settings.js` (120줄) 리스 설정 화면의 틀: 색만 바꾸는 게 아니라 배치와 생김새가 서로 다르다. look.settings… — SETTINGS, settingsCss
+- `risuskin-trial.js` (58줄) 리스 새 단장 — 체험판(Dusk 본체와 따로 설치하는 작은 플러그인). 켜면 리스 설정(theme·… — turnOn, turnOff
+- `risuskin.js` (203줄) 리스 새 단장(견본, 12-24): 새 리스(2026.12.240)의 화면을 통째로 다시 꾸미는 CS… — SKIN_MARK, PALETTES, POS_KEYS, POS_PRESETS, normPos
 - `rolecells.js` (119줄) 12-13 신고 #174: 리스 프롬프트 설정 '시스템으로 채팅 보내기'는 대화 칸을 system 역… — restoreRoles, liftSystem, dropSystem
 - `runecache.js` (32줄) 12-07 ⚡ 상자 '루네에게 이유 묻기' 런타임: 보조 모델(루네 설정과 같은 모델)로 이유를 정리… — createRuneCacheDiag
-- `runedoctor.js` (143줄) 12-10 루네 점검 런타임: 플러그인이 볼 수 있는 리스 상태를 넓게 모으고(장기기억이 있으면 기억… — requestCells, createRuneDoctor
+- `runedoctor.js` (145줄) 12-10 루네 점검 런타임: 플러그인이 볼 수 있는 리스 상태를 넓게 모으고(장기기억이 있으면 기억… — dropCellarProbe, requestCells, createRuneDoctor
 - `runedoctorextra.js` (56줄) 12-10 루네 점검 × 장기기억: 본체 루네 점검(data/runedoctor)이 장기기억 상태를 … — createDoctorExtra
 - `safeget.js` (76줄) GET 대신 받기(2.4.1). 리스 웹의 nativeFetch·risuFetch GET은 진짜 주소… — RELAY_URL, cspAllows, _resetBlocked, safeGet, safeGetText
 - `sdstudio.js` (262줄) SDStudio 이식(애드온 sdstudio 전용): NovelAI 호출·토큰·작업 묶음 저장·프리셋… — convertImage, toB64, fromB64, createSdStudio
@@ -180,14 +192,14 @@
 - `stealth-fold.js` (44줄) 더스크 스텔스: 답변 속 이미지를 '명령어 N개 실행함 ▸' 접힘 안에 넣는다(리스 display 훅… — setFoldOn, foldCount, foldImages
 - `stealth-shell.js` (524줄) 더스크 스텔스 '껍데기': 클로드·클로드 코드 모양의 왼쪽 사이드바와 위쪽 제목 줄을 플러그인이 리스… — parseToggles, collectToggles, toggleValue, chatRows, safeIconUrl
 - `stealth-shellcss.js` (127줄) 스텔스 사이드바·상단 줄 CSS. 리스 설정의 커스텀 CSS에도 넣는다(stealth.js build…
-- `stealth.js` (379줄) 더스크 스텔스: 리스 채팅을 다른 AI 채팅 앱처럼 보이게 하는 테마 5종(클로드·GPT·코덱스·제미… — gptExtraCss, imageFoldCss, splitModel, mergeLabels, buildStealth
+- `stealth.js` (382줄) 더스크 스텔스: 리스 채팅을 다른 AI 채팅 앱처럼 보이게 하는 테마 5종(클로드·GPT·코덱스·제미… — gptExtraCss, imageFoldCss, splitModel, mergeLabels, buildStealth
 - `storagemgr.js` (49줄) 플러그인 스토리지(pluginStorage) 편집 (1.8.3): 값 수정·새 키·내보내기/가져오기.… — STORAGE_FILE, valueKind, toEditText, parseEdit, kindChangeWarning
 - `storeguard.js` (93줄) 비상 사본(12-11 신고 #154 — 장기기억과 받은 애드온 목록이 통째로 사라짐). 판단은 eng… — createStoreGuard
 - `storytime.js` (48줄) 이야기 시간 훅 (v1.6.8). 장기기억을 켜든 끄든 독립으로 동작하고, 설정에서 켜고 끈다. 기본… — STORY_TIME_KEY, loadStoryTimeOn, createStoryTime
 - `themebuilder.js` (789줄) 테마 빌더: 고르기만 해서 채팅 테마(커스텀 HTML + CSS)를 만든다. — hexToOklch, oklch, contrast, ensureContrast, makePalette
-- `themes.js` (385줄) 테마 스튜디오: 일반 리스 / 포켓리스 계열 테마를 따로 만들고 저장·적용한다. — detectTarget, loadThemes, saveThemes, newTheme, duplicateTheme
+- `themes.js` (387줄) 테마 스튜디오: 일반 리스 / 포켓리스 계열 테마를 따로 만들고 저장·적용한다. — detectTarget, loadThemes, saveThemes, newTheme, duplicateTheme
 - `turninfo.js` (340줄) 응답 아래 표시 런타임 (1.8.3): ② 주사위 결과 · ③ 모델 호출 정보(+ 화면 구석 상태 칩… — DICE_SHOW_KEY, CALL_SHOW_KEY, CACHE_ALERT_KEY, TURN_LOG_KEY, loadDiceShow
-- `unloadclean.js` (23줄) 신고 #54(본체 v2.3.1): 플러그인을 끄면 리스는 정리 함수(onUnload)를 1초만 기다리… — CLEAN_SEL, createUnloadCleaner
+- `unloadclean.js` (25줄) 신고 #54(본체 v2.3.1): 플러그인을 끄면 리스는 정리 함수(onUnload)를 1초만 기다리… — CLEAN_SEL, createUnloadCleaner
 - `updatetoast.js` (40줄) 리스 화면(플러그인 밖) 오른쪽 아래에 뜨는 업데이트 알림. retrytoast.js와 같은 방식: … — createUpdateToast
 - `usermerge.js` (13줄) 페르소나 이름(·user·유저 등)으로 따로 쌓인 옛 기록을 {{user}} 하나로 자동으로 합친다 … — autoMergeUser
 - `usernames.js` (31줄) {{user}}(플레이어)를 가리키는 이름 모으기 (v1.9.3). db.username 하나만 보면… — userNameList, primaryUserName, loadPrimaryUserName, loadUserNames
@@ -370,7 +382,7 @@
 - `memcare.js` (128줄) 장기기억 0.3.75 기억 돌보기(순수): ① 로어북 밖 NPC 후보함 ② 같은 사람 기록 합치기 ③… — CAND_SUGGEST_AT, droppedInfo, noteCandidates, candidateList, resolveCandidate
 - `memedit.js` (56줄) 장기기억 애드온(인간다움 2단계): 공통 편집의 순수 부분 — 목록 고치기·추가·지우기와 무시 목록. — ignoreKeyOf, addIgnore, dropIgnore, isIgnored, filterIgnored
 - `memextra.js` (334줄) 장기기억 애드온(0.3.22): 새 기록 줄과 그 저장·주입(순수, 모델 호출 없음). — nk, COLOR_STAGE1, EXTRA_STAGE1, CUM_STAGE1, MARK_STAGE1
-- `memoryapply.js` (193줄) 분석 결과를 폴더에 반영하는 순수 함수. — partOfOther, findPersonKey, latestScene, applyAnalysis, DONE_MAX
+- `memoryapply.js` (194줄) 분석 결과를 폴더에 반영하는 순수 함수. — partOfOther, findPersonKey, latestScene, applyAnalysis, DONE_MAX
 - `memorycompose.js` (91줄) 새 봇 합성: 기록 선택 → 상황 블록 → 로어북 후보 → 생성 프롬프트. 순수 함수. — selectRecords, sceneBlocks, pickLore, relationshipPrompt, descPrompt
 - `memorydelete.js` (27줄) 기록 삭제 연쇄 처리 (v1.6.5 4단계, 순수): 같은 응답에서 나온 관계 변화·떡밥 찾기, di… — TOMB_MAX, tombKey, isTombed, relatedOf, deleteRecord
 - `memorydiag.js` (9줄) 자동 기록 진단 문구(순수 함수). 기억 탭 상태 카드에서 쓴다. — diagText
@@ -472,11 +484,11 @@
 - `runai.js` (188줄) — PACE_MAX, createPacer, SLOT_FALLBACK, AUTH_ERR, drainStream
 - `runeask.js` (148줄) 장기기억 0.3.75 '기억 묻기'(순수): 마스코트 루네가 이 채팅의 기억을 찾아 대답한다. 그냥 … — RUNE_LORE, RUNE_MOODS, splitMood, runeLore, searchMemory
 - `runecache.js` (68줄) 12-07 ⚡ 상자 '루네에게 물어보기'(순수): 이번 응답 캐시가 왜 그런지 보조 모델(루네)이 정… — cacheFacts, reportBody, runeCacheMessages, parseRuneCache, AUTO_REPORT_GAP
-- `runedoctor.js` (195줄) 12-10 루네 점검(사용자 요청, 순수): 플러그인이 볼 수 있는 리스·Dusk 상태를 넓게 모아 … — redact, fingerprint, DUSK_SETTINGS, RISU_SETTINGS, buildSnapshot
+- `runedoctor.js` (196줄) 12-10 루네 점검(사용자 요청, 순수): 플러그인이 볼 수 있는 리스·Dusk 상태를 넓게 모아 … — redact, fingerprint, DUSK_SETTINGS, RISU_SETTINGS, buildSnapshot
 - `safety.js` (32줄) — restoreFromBackup
 - `saidonly.js` (9줄) 내 말에서 봇 Lua가 써넣은 글 빼기 (순수, 12-13 사용자 결정): Lua 봇이 이번 턴 자료… — saidOnly
 - `scenedrive.js` (149줄) addon-rebuild: 장면 판단·연출(Erosync Scene Director를 우리 방식으로)… — RUNG_LABEL, KIND_LABEL, STREAK_MAX, DRIVE_STAGE1, driveFrom
-- `scenenow.js` (26줄) 신고 #19: 장면이 이어지는 동안의 ‘지금 시각’(순수). 장면 when은 시작 시각이라 그대로 두… — clockOf, sceneWhen, advanceNow
+- `scenenow.js` (84줄) 신고 #19: 장면이 이어지는 동안의 ‘지금 시각’(순수). 장면 when은 시작 시각이라 그대로 두… — clockOf, sceneWhen, sceneDay, nowText, setWhen
 - `scenepanel.js` (289줄) 장기기억 애드온(0.3.22): 장면 상태창(순수) — 응답 아래(로어북 버튼 위)에 날짜·시간·장소… — sceneOf, keptWeather, inputWeather, peopleIn, weekdayOf
 - `settingdeps.js` (43줄) 기능끼리의 선행 조건(순수). "켰는데 동작하지 않는" 일을 막는다. — DEPS, missingDeps, healDeps, depState, lockedBy
 - `settingsutil.js` (87줄) 기억 설정 도우미(순수): 변경 이력 10개 · 프리셋 공유 코드 · 설정 검색 · 범위 칩 이름. … — HIST_MAX, SHARE_PREFIX, SCOPE_CHIPS, scopeChipLabel, changedKeys
@@ -490,9 +502,9 @@
 - `store.js` (322줄) — createStore
 - `storeguard.js` (49줄) 비상 사본(12-11 신고 #154): 장기기억 목록·채팅 기억과 애드온 목록이 통째로 사라진 일 →… — MEM_INDEX, GUARD_KEY, GUARD_MAX_CHARS, folderCount, addonIds
 - `storycal.js` (105줄) 장기기억 애드온: 이야기 달력(순수) — 생일 · 연인 기념일 · 공휴일 · 특별한 날 · 약속. (… — CAL_STAGE1, calFrom, CAL_KINDS, emptyCal, calOf
-- `storydate.js` (27줄) 이야기 날짜 공유(v1.6.4): 응답 글에서 날짜를 프로그램이 한 번만 뽑고, 월경·임신 계산과 세… — latestStoryIso, storyDateOf, guessedYear, shownWhen, mergeWhen
+- `storydate.js` (38줄) 이야기 날짜 공유(v1.6.4): 응답 글에서 날짜를 프로그램이 한 번만 뽑고, 월경·임신 계산과 세… — latestStoryIso, storyDateOf, guessedYear, shownWhen, mergeWhen
 - `storyplus.js` (216줄) 2.4.0 새 기능 묶음(HandOff/NEWUI-2.4.0.md A·B·C·E·F). 모두 기록기 … — BEHIND_KINDS, HIDDEN_KINDS, PLUS_KINDS, PLUS_MAX, plusOpts
-- `storytime.js` (70줄) 이야기 시간 (v1.6.8, 순수). 메인 AI가 응답 맨 위에 적는 상태 줄 `[YYYY-MM-DD… — TIME_MARK, emptyState, timeFromText, parseStatus, latestStoryState
+- `storytime.js` (73줄) 이야기 시간 (v1.6.8, 순수). 메인 AI가 응답 맨 위에 적는 상태 줄 `[YYYY-MM-DD… — TIME_MARK, emptyState, timeFromText, dropSaid, parseStatus
 - `tempname.js` (134줄) 2.4.0 가칭 인물: 이름이 안 나온 인물("20대 여자", "점원", "수상한 남자")은 고유 코… — isPlaceholderName, parseTag, tagged, assignTemps, settleTemps
 - `temprule.js` (5줄) 2.4.0 가칭 인물 규칙 글(기록기 지침). 무거운 합치기 모듈 없이 본체 프롬프트에서 쓰려고 따로… — hasTempName, TEMP_RULE
 - `textmerge.js` (60줄) 로어북 글 합치기(2.2.68, 사용자 요청): 내가 고친 글(mine)은 그대로 두고, 새 버전(i… — splitUnits, diffUnits, mergeKeepMine
@@ -668,7 +680,7 @@
 - `shotpack.js` (38줄) 2.2.71 신고 사진: 보내기 전에 기기 안에서 줄인다. 캔버스에 다시 그려 긴 변 1600px(아…
 - `sortable.js` (169줄) 마우스·펜: 줄 어디를 잡아도 5px 움직이면 끌기 시작 (클릭은 그대로 클릭).
 - `staleguard.js` (24줄) 화면 그리기 경쟁 방지(v1.8.1): 탭 A를 불러오는 중에 탭 B로 가면, 늦게 끝난 A의 그리기…
-- `styles.js` (1554줄) 
+- `styles.js` (1556줄) 
 - `tabs.js` (151줄) 탭 목록과 설명 문구 (홈 카드·위쪽 줄·도움말이 같이 쓴다). 화면 코드 없음.
 - `theme.js` (472줄) v1.6.3 UI 리뉴얼: 밝은 회백 + 코랄 포인트가 기본. 색은 전부 여기 토큰에서만 나온다.
 - `themekit.js` (82줄) v1.8.3 꾸미기 카탈로그: 테마 묶음 · 강조 색 · 그라데이션 · 모양 · 글꼴. 순수 데이터라…
@@ -698,14 +710,15 @@
 - `cachefeed.js` (53줄) 턴마다 보기에 쓰는 값: 캐시 기록(cacheView, dusk-cache-log)을 이 채팅 것만 …
 - `craftfeed.js` (36줄) '달' 작업실의 데이터 쪽: 스텔스, 위젯 홈, 오토 스크롤, 모듈 호환. 이전 화면(screens/…
 - `devfeed.js` (53줄) '달' 개발 화면의 데이터 쪽: 개발 목록, 배포 기준, 패치, 검사, 시험. 계산과 저장은 모두 원…
-- `finder.js` (245줄) '달' 찾기의 사전과 짝 맞추기(순수). 화면(parts/spot.js, parts/set.js)은 …
-- `homefeed.js` (31줄) 홈이 보여 주는 값: 이전 홈과 같은 homeData를 읽어 화면 모양으로 바꾼다
-- `host.js` (162줄) '달' 화면(moonui.gen.js)을 앱에 붙이는 다리. 화면은 parts/가 그리고, 여기서는 …
+- `finder.js` (250줄) '달' 찾기의 사전과 짝 맞추기(순수). 화면(parts/spot.js, parts/set.js)은 …
+- `homefeed.js` (32줄) 홈이 보여 주는 값: 이전 홈과 같은 homeData를 읽어 화면 모양으로 바꾼다
+- `host.js` (167줄) '달' 화면(moonui.gen.js)을 앱에 붙이는 다리. 화면은 parts/가 그리고, 여기서는 …
 - `hostcss.js` (18줄) 새 화면을 앱 창에 깔 때 필요한 것: 옛 머리·메뉴는 숨기고, 담아 온 옛 화면은 종이 안을 채운다
 - `img.gen.js` (16줄) 자동 생성(tools/moonimg.mjs)
+- `kitfeed.js` (20줄) '달' 리스 꾸미기의 데이터 쪽: 입히고 되돌리는 일은 data/kitlive.js가 하고, 여기서는…
 - `makefeed.js` (85줄) '달' 새 봇, 내 캐릭터의 데이터 쪽. 대화로 만들기는 AI 제작 엔진(dev/aibuild), 내…
 - `managefeed.js` (40줄) 관리에 보이는 봇, 모듈, 플러그인. 읽기와 켜고 끄기는 이전 관리 화면과 같은 함수로 한다
-- `moonui.gen.js` (209줄) 자동 생성(tools/moonui.mjs). 고칠 때는 parts/와 css/를 고치고 다시 만든다.…
+- `moonui.gen.js` (212줄) 자동 생성(tools/moonui.mjs). 고칠 때는 parts/와 css/를 고치고 다시 만든다.…
 - `pixfeed.js` (45줄) '달' 그림 만들기의 데이터 쪽: 에셋 제작 애드온(sdstudio)의 스튜디오를 화면 없이 켜고, …
 - `plugfeed.js` (104줄) '달' 플러그인·공유 링크 화면의 데이터 쪽. 이전 관리 화면(screens/plugins.js, p…
 - `setrows.js` (98줄) '달' 설정의 데이터 쪽: 앱의 설정 표(settings/defs.js, ctxdefs.js)를 화면…
@@ -716,7 +729,7 @@
 
 ### src/ui/moonui/parts/
 - `adultlive.js` (33줄) ═══ 성인 탭을 진짜 기록에 잇기 ═══ 그리는 것은 who5·who6, 읽고 적는 것은 wikif…
-- `api.js` (32줄) ── 앱에 붙기 ── 앱(app.js)이 부르는 것은 API 하나뿐이다
+- `api.js` (34줄) ── 앱에 붙기 ── 앱(app.js)이 부르는 것은 API 하나뿐이다
 - `bar.js` (65줄) ── 끌어서 맞추는 달 막대: 정도를 고르는 설정은 모두 이것 하나로. 끌수록 달이 차고, 멈출 자리…
 - `bot3.js` (144줄) ═══ 봇·모듈의 규칙, 로어북, 채팅: 원래 화면에 있던 기능을 모두, 처음엔 짧게 ═══
 - `botlive.js` (91줄) ═══ 봇·모듈을 진짜 자료에 잇기 ═══ 화면이 item을 제자리에서 고치면, 조금 있다가 달라진 …
@@ -726,10 +739,11 @@
 - `chat4.js` (31줄) ═══ 날씨 모두 보기(견본) ═══
 - `chat5.js` (48줄) ═══ 답변 아래: 캐시 상자와 응답 정보. 원래 앱이 보여 주던 것을 하나도 빼지 않는다 ═══
 - `cloud.js` (58줄) ═══ 구름바다 디자인 ═══ 꾸미기에서 고르면 켜진다(H.deco의 ds: "cloud"). 꺼져 …
-- `code.js` (60줄) ═══ 코드 칸: 색이 입혀지고, 줄 번호가 보이고, 틀린 곳을 바로 짚어 준다 ═══
+- `code.js` (63줄) ═══ 코드 칸: 색이 입혀지고, 줄 번호가 보이고, 틀린 곳을 바로 짚어 준다 ═══
 - `craftlive.js` (32줄) ═══ 작업실의 창들을 진짜 기능에 잇기: 스텔스, 위젯 홈, 오토 스크롤, 모듈 호환 ═══ 모양은…
 - `devlive.js` (48줄) ═══ 개발 화면을 진짜 개발 목록에 잇기 ═══ 모양은 견본, 계산과 저장은 devfeed.js
-- `live.js` (112줄) ═══ 인물위키를 진짜 기록에 잇기 ═══ 견본 값은 모두 비우고, 앱이 읽어 온 것(H.wiki)으…
+- `kitlive.js` (45줄) ═══ 리스 꾸미기 ═══ 파일 하나로 리스 화면을 바꾸고, 봇마다 다른 꾸미기를 고른다. 입히는 일…
+- `live.js` (118줄) ═══ 인물위키를 진짜 기록에 잇기 ═══ 견본 값은 모두 비우고, 앱이 읽어 온 것(H.wiki)으…
 - `looklive.js` (40줄) ═══ 플러그인 꾸미기를 실제 화면에 입히기 ═══ 고른 값은 H.deco에 남고, 화면에는 변수로만…
 - `makelive.js` (96줄) ═══ 새 봇, 내 캐릭터를 진짜 제작 엔진과 페르소나 빌더에 잇기 ═══ 모양은 견본, 쓰기와 저장…
 - `man2.js` (124줄) ═══ 관리·작업실의 안쪽과 홈 꾸미기 ═══
@@ -747,11 +761,12 @@
 - `pal.js` (18줄) ── 고른 색 하나 → 화면 색 전부 (OKLCH) ──
 - `pixlive.js` (40줄) ═══ 그림 만들기를 진짜 스튜디오 자료에 잇기 ═══ 모양은 견본, 그리기와 저장은 에셋 제작 애드…
 - `quick.js` (66줄) ── 빠른 설정: 읽지 않고 보는 판. 켜진 것은 찬 달, 꺼진 것은 어두운 달. 채팅에 보이는 것은…
+- `redolive.js` (20줄) ═══ 다시 정리 ═══ 기억 화면의 큰 버튼 아래(12-24 사용자 요청): 아직 정리 안 한 답변…
 - `rule.js` (24줄) ── 같이 켤 수 없는 것 ──
 - `set.js` (154줄) ═══ 설정: 실제 앱의 설정 179개를 그대로 옮겨 온 것(이름·설명·기본값·범위). 저장은 하지 …
 - `shelflive.js` (37줄) ═══ 로어북 책장을 진짜 봇과 폴더에 잇기 ═══ 책은 봇, 책장은 봇 폴더
 - `spot.js` (51줄) ═══ 찾기: 위는 밤하늘(적는 곳), 아래는 종이(찾은 것). 달이 돋보기 대신이라 찾을수록 차고,…
-- `src.js` (161줄) 창이 떠 있을 때만 듣는다(리스 화면의 글쇠를 건드리지 않게)
+- `src.js` (168줄) 창이 떠 있을 때만 듣는다(리스 화면의 글쇠를 건드리지 않게)
 - `start.js` (102줄) ═══ 첫 설정: 한 화면에 하나씩. 고를 때마다 달이 차오르며 하늘을 건넌다 ═══
 - `tap.js` (5줄) ═══ 누를 수 있다는 티: 모양은 tap.css, 여기는 글자와 한 번뿐인 빛 ═══
 - `themelive.js` (50줄) ═══ 채팅 테마를 진짜 자료에 잇기 ═══ 모양은 견본, 값과 동작은 themefeed.js
@@ -763,7 +778,7 @@
 - `who4.js` (59줄) ═══ 인물위키 채우기 2: 기본·마음·관계·목표·기억에 빠졌던 것 ═══
 - `who5.js` (40줄) ═══ 성인 탭의 부품과 창: 원래 다섯 칸(상태·취향·몸·궁합·장면). 값은 W.adp 하나에서 그…
 - `who6.js` (46줄) ═══ 성인 탭의 다섯 화면: 원래 앱의 칸과 이름 그대로. 인체 모형은 앱에 원래 있던 것을 그대로…
-- `wiki.js` (196줄) ═══ 기억 = 위키 ═══
+- `wiki.js` (197줄) ═══ 기억 = 위키 ═══
 - `worklive.js` (98줄) ═══ 도구 화면과 설정의 창들을 진짜 기능에 잇기 ═══ 모양은 견본, 값과 동작은 toolfeed…
 - `wx.js` (26줄) ═══ 날씨: 읽지 않아도 보이는 하늘 한 조각. 앱이 적는 열 가지 말을 그대로 쓴다 ═══
 
@@ -904,7 +919,7 @@
 - `index.js` (41줄) 기억 탭 진입점 (1.7.0 3단계). 화면은 셋: home(기억) · detail(기록 보기) · …
 - `infotab.js` (237줄) v1.8.3 인물 위키 '상세 정보' 탭(최종안): 바로가기 · 기본 성격(성향 2열) · 수치(값 …
 - `jevmodal.js` (43줄) 2.2.4 Jev 재정렬 설정 창(선택 기능): 켜기·공급자(오픈라우터/Vercel)·키·모델·연결 …
-- `ledger.js` (56줄) v1.6.2 장부 탭: 열린 항목 · 관계 변화 · 세계 시간선. 로컬 저장소일 때만 고칠 수 있다.
+- `ledger.js` (57줄) v1.6.2 장부 탭: 열린 항목 · 관계 변화 · 세계 시간선. 로컬 저장소일 때만 고칠 수 있다.
 - `lifecards.js` (565줄) 장기기억 애드온: 인물 위키 카드 — 성욕 게이지·몸 상태(NSFW), 마음 흐름(관계), 성감대 인…
 - `loreeditor.js` (71줄) 주입 로어 편집 (v1.7.1, 고급 모드 전용): 대화에 실제로 들어가는 [Dusk Memory] …
 - `lorexport.js` (45줄) 인물 위키의 '정리된 정보'를 봇 로어북으로 내보내기 (v1.8.3). 사용자가 누를 때만, 고른 인…
@@ -948,8 +963,8 @@
 - `subtabs.js` (211줄) 장기기억 애드온: 인물 위키 탭 안의 구역 이동.
 - `toolsfeed.js` (220줄) '달' 기억 도구 화면의 데이터 쪽. 원래 창들(careui, faillog, loreeditor, …
 - `trackui.js` (57줄) 추적 인물 선택(리수폿 people-tracking-ui 대응): 자동 기록을 ‘모두’로 둘지 ‘고른…
-- `username.js` (45줄) 기억 화면에서 {{user}}를 지금 페르소나 이름으로 보여 준다(1.8.3, 사용자 요청). 표시만…
-- `wikifeed.js` (469줄) 달 화면(src/ui/moonui)의 인물위키를 이 채팅의 진짜 기록에 잇는다. 장기기억 애드온이 s…
+- `username.js` (46줄) 기억 화면에서 {{user}}를 지금 페르소나 이름으로 보여 준다(1.8.3, 사용자 요청). 표시만…
+- `wikifeed.js` (509줄) 달 화면(src/ui/moonui)의 인물위키를 이 채팅의 진짜 기록에 잇는다. 장기기억 애드온이 s…
 - `wikilinkui.js` (61줄) 2.4.0 위키 연결 상자: 인물·장소·물건·세력·목표·소문이 서로를 가리키는 칩(engine/wik…
 - `wikilog.js` (66줄) 위키 기록 관리(고급 모드): 변경 이력 되돌리기 · 자동 기록 재시도/활동 기록 삭제 · 요약 정리…
 - `wikimodel.js` (167줄) 12-21 새 위키 화면(ctx.ui2.memoryWiki)에 넘길 모델: 세계·상황·시간선·뒤에서·…
@@ -1011,7 +1026,7 @@
 - `style.js` (4줄) 주의: :host에 overflow:hidden/auto나 overscroll-behavior를 주면… — WH_CSS
 
 ## Risu 플러그인 API (우리 코드가 쓰는 호출, 횟수순)
-`getCharacterFromIndex`(78), `getDatabase`(59), `getChatFromIndex`(50), `getCurrentCharacterIndex`(46), `getCurrentChatIndex`(42), `setCharacterToIndex`(34), `setDatabaseLite`(28), `addRisuScriptHandler`(16), `setChatToIndex`(14), `getRootDocument`(13), `addRisuReplacer`(13), `nativeFetch`(12), `requestPluginPermission`(11), `saveAsset`(9), `readImage`(8), `getLocalPluginStorage`(7), `registerButton`(6), `getFetchLogs`(6), `addPluginChannelListener`(6), `hideContainer`(6), `postPluginChannelMessage`(5), `runLLMModel`(5), `toggle`(5), `removeRisuReplacer`(4), `showContainer`(4), `risuFetch`(3), `unregisterUIPart`(3), `getColorScheme`(3), `addProvider`(2), `getDatabaseCached`(2)
+`getCharacterFromIndex`(79), `getDatabase`(65), `getChatFromIndex`(53), `getCurrentCharacterIndex`(47), `getCurrentChatIndex`(43), `setCharacterToIndex`(34), `setDatabaseLite`(32), `addRisuScriptHandler`(17), `setChatToIndex`(14), `getRootDocument`(14), `addRisuReplacer`(13), `nativeFetch`(12), `requestPluginPermission`(11), `readImage`(9), `saveAsset`(9), `registerButton`(7), `getLocalPluginStorage`(7), `hideContainer`(7), `getFetchLogs`(6), `addPluginChannelListener`(6), `postPluginChannelMessage`(5), `runLLMModel`(5), `showContainer`(5), `toggle`(5), `removeRisuReplacer`(4), `risuFetch`(3), `unregisterUIPart`(3), `registerSetting`(3), `getColorScheme`(3), `addProvider`(2)
 
 ## RisuAI 본체 구조 (kwaroran/RisuAI, 2026.10.220 기준)
 읽기 전용 클론: `GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 https://github.com/kwaroran/risuai` (add_repo로 읽기만 가능, 쓰기 불가). 전체를 읽지 말고 아래 위치만 grep한다.

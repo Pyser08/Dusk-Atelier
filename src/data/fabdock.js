@@ -1,6 +1,6 @@
 // 떠 있는 세로 막대(장기기억·Dusk Saga 같이 씀): 장기기억의 동그란 버튼(인물 관계도)과 전투·가방을 세로로 길고 얇은 막대 하나에 모은다.
 // 리스 화면 권한(mainDom)이 있을 때만. 없으면 부른 쪽이 리스 버튼(registerButton)으로 돌아간다. 생김새는 Dusk 플로팅 버튼(floatbtn.js)과 같은 계열.
-import { loadFabLook, clampPos, cleanLook } from "./floatbtn.js";
+import { loadFabLook, clampPos, cleanLook, pressGate } from "./floatbtn.js";
 
 const POS_KEY0 = "dusk.saga.dockPos", MARGIN = 12, LONG = 600, MOVE = 6;
 const THEME = "var(--risu-theme-selected,var(--risu-theme-darkbutton,var(--risu-theme-borderc,#7c5cf0)))";
@@ -45,13 +45,13 @@ export function createDock(api, { ensureDoc, items, log = () => {}, posKey = POS
     await el.setInnerHTML(list.map((it, i) => `<div role="button" title="${it.title}" style="${itemStyle(i)}"><span style="${icoCss()};display:block">${it.icon ?? ICONS[it.key] ?? "◎"}</span></div>`).join("").replace(/<svg /g, `<svg style="${icoCss()}" `));
     const xy = (ev) => { const t = ev?.touches?.[0] ?? ev?.changedTouches?.[0] ?? ev; return Number.isFinite(t?.clientX) && Number.isFinite(t?.clientY) ? [t.clientX, t.clientY] : null; };
     const which = (p) => { if (!p) return -1; const k = Math.floor((p[1] - pos[1] - 4) / Math.round(look.size * 0.82)); return k >= 0 && k < list.length ? k : -1; };
-    let t0 = 0, drag = null, moved = false, handled = false, longT = null, lastStart = 0, hit = -1, last = -1;
+    let t0 = 0, drag = null, moved = false, handled = false, longT = null, lastStart = 0, hit = -1, last = -1; const gate = pressGate();
     // 여는 중에 또 누르면 창이 두 개 겹쳤다(#320-5) → 끝날 때까지(길어도 8초) 한 번만
     const fire = (i) => { const it = list[i]; if (!it || Date.now() < (opening.get(it.key) ?? 0)) return; opening.set(it.key, Date.now() + 8000); Promise.resolve().then(it.open).catch((e) => log("열기 실패", e?.message ?? e)).finally(() => opening.delete(it.key)); };
     const cycle = () => { const s = spots(), i = s.findIndex(([x, y]) => Math.abs(x - pos[0]) < 8 && Math.abs(y - pos[1]) < 8); pos = s[(i + 1) % s.length]; place().catch(() => {}); save(); };
-    const start = (ev, i) => { const now = Date.now(); if (now - lastStart < 350) return; lastStart = now; arm(); t0 = now; moved = false; handled = false; const p = xy(ev); hit = i ?? which(p); last = hit; drag = p ? { sx: p[0], sy: p[1], ox: pos[0], oy: pos[1] } : null; clearTimeout(longT); longT = setTimeout(() => { if (t0 && !moved) { handled = true; t0 = 0; drag = null; cycle(); } }, LONG); };
+    const start = (ev, i) => { if (!gate.start(ev)) return; const now = Date.now(); if (now - lastStart < 350) return; lastStart = now; arm(); t0 = now; moved = false; handled = false; const p = xy(ev); hit = i ?? which(p); last = hit; drag = p ? { sx: p[0], sy: p[1], ox: pos[0], oy: pos[1] } : null; clearTimeout(longT); if (!drag) longT = setTimeout(() => { if (t0 && !moved) { handled = true; t0 = 0; drag = null; cycle(); } }, LONG); };
     const move = (ev) => { if (!t0 || !drag) return; const p = xy(ev); if (!p) return; const dx = p[0] - drag.sx, dy = p[1] - drag.sy; if (!moved && Math.hypot(dx, dy) < MOVE) return; moved = true; clearTimeout(longT); pos = fit(drag.ox + dx, drag.oy + dy); place().catch(() => {}); };
-    const end = () => { disarm(); if (!t0) return; const held = Date.now() - t0; t0 = 0; clearTimeout(longT); if (moved) { handled = true; drag = null; save(); return; } drag = null; if (held >= LONG) { handled = true; cycle(); return; } handled = true; fire(hit); };
+    const end = () => { disarm(); gate.up(); if (!t0) return; const held = Date.now() - t0; t0 = 0; clearTimeout(longT); if (moved) { handled = true; drag = null; save(); return; } const free = !!drag; drag = null; if (!free && held >= LONG) { handled = true; cycle(); return; } handled = true; fire(hit); };
     const offs = [];
     const on = async (target, t, fn) => { try { const id = await target.addEventListener(t, fn); if (id != null) offs.push([target, t, id]); } catch { /* 그 이벤트가 없는 판 */ } };
     // 리스가 setInnerHTML의 x-* 표시를 지우므로 칸은 자리로 찾는다(12-24)
@@ -64,7 +64,7 @@ export function createDock(api, { ensureDoc, items, log = () => {}, posKey = POS
     const disarm = () => { const list = armed; armed = null; for (const [t, id] of list ?? []) Promise.resolve(d.removeEventListener(t, id)).catch(() => {}); };
     if (typeof d.removeEventListener !== "function") for (const t of ["pointermove", "touchmove", "mousemove"]) await on(d, t, move);   // 뗄 수 없는 판은 예전처럼
     for (const t of ["pointerup", "touchend", "mouseup", "pointercancel", "touchcancel"]) await on(d, t, end);
-    for (let i = 0; i < kids.length; i++) if (kids[i]) await on(kids[i], "click", () => { setTimeout(() => { if (!handled && !t0) fire(i); handled = false; }, 60); });
+    for (let i = 0; i < kids.length; i++) if (kids[i]) await on(kids[i], "click", () => { setTimeout(() => { if (!handled && !t0 && !gate.stray()) fire(i); handled = false; }, 60); });
     release = async () => { t0 = 0; clearTimeout(longT); disarm(); for (const [tg, t, id] of offs.splice(0)) { try { await tg.removeEventListener?.(t, id); } catch { /* 없음 */ } } };
     await (await d.querySelector("body")).appendChild(el); return true;
   }

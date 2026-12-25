@@ -1,6 +1,8 @@
 /* 읽기만 하는 칸: 누를 수 있는 티를 지운다 */
 [data-ro]{cursor:default;pointer-events:none}[data-ro]::after,[data-ro] *::after{display:none!important}[data-ro] :is(b,span){text-decoration:none!important;border-bottom-color:transparent!important}
 .wbtn.wad[hidden]{display:none}
+.shr{display:flex;gap:4px;flex:none}.shr .i{width:18px;height:18px}.shr .more:first-child{gap:6px}
+.ndoc{margin-bottom:20px}.ndoc .btn{flex:none;gap:6px}
 /* 관계도: 사람이 많으면 이름은 눌렀을 때 문서에서 본다 */
 .rel.rl4{height:auto;aspect-ratio:1/1.02;max-height:480px}.rl4 .rl3b{width:100%;max-width:470px;height:100%}.rl4 .rl3b>i{aspect-ratio:1}.rl4 .p{z-index:var(--zz);width:72px;margin:0;gap:2px;transform:translate(-50%,-50%)!important}.rl4 .p>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 0 4px var(--sky1),0 0 4px var(--sky1)}
 .rl4.many .p{width:50px}.rl4.many .p>span:last-child{font-size:11.5px}.rl4.more .p{width:44px;gap:0}.rl4.more .p>span:last-child{font-size:10.5px}

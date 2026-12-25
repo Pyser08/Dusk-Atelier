@@ -395,3 +395,16 @@ test("지원이 끝난 Erosync는 시작할 때 코드만 지운다(저장 값·
   assert.ok(!kv.has("dusk.addon.code.erosync") && !kv.has("dusk.addon.prev.erosync"));
   assert.equal(kv.get("erosync_data"), "값"); assert.equal(kv.get("dusk.erosync.on"), "on");
 });
+
+test("12-25: 꺼 둔 애드온을 업데이트해도 필요한 애드온(장기기억)이 다시 켜지지 않는다. 켜 둔 것은 예전처럼 필요한 애드온을 켠다", async () => {
+  const run = async (cacheOn) => {
+    const kv = new Map(), store = { getItem: async (k) => kv.get(k) ?? null, setItem: async (k, v) => { kv.set(k, v); }, removeItem: async (k) => { kv.delete(k); } }, pulled = [];
+    kv.set("dusk.addon.index", JSON.stringify({ memory: { version: "1.0.0", sha256: await H("m"), on: false }, cache: { version: "1.0.0", sha256: await H("c1"), on: cacheOn, requires: ["memory"] } })); kv.set("dusk.addon.code.memory", "m"); kv.set("dusk.addon.code.cache", "c1");
+    const list = JSON.stringify({ format: 1, addons: [{ id: "memory", version: "1.0.0", minCore: "2.0.0", url: "https://x/m.js", sha256: await H("m") }, { id: "cache", version: "2.0.0", minCore: "2.0.0", url: "https://x/c.js", sha256: await H("c2"), requires: ["memory"] }] });
+    const A = createAddons({ getLocalPluginStorage: () => store, pluginStorage: store }, { core: "2.0.0", fetcher: async (_a, u) => (u.split("?")[0].endsWith("addons.json") ? list : /c\.js/.test(u) ? "c2" : "m"), importer: async () => ({ activate: async () => ({}) }), onPulled: (id) => pulled.push(id), log: () => {} });
+    const r = await A.check({ force: true }); assert.equal(r.error, undefined);
+    return { idx: JSON.parse(kv.get("dusk.addon.index")), pulled, on: A.running("memory") };
+  };
+  const off = await run(false); assert.equal(off.idx.cache.version, "2.0.0", "업데이트는 받는다"); assert.equal(off.idx.cache.on, false); assert.equal(off.idx.memory.on, false, "장기기억은 꺼진 그대로"); assert.equal(off.on, false); assert.deepEqual(off.pulled, []);
+  const on = await run(true); assert.equal(on.idx.memory.on, true); assert.deepEqual(on.pulled, ["memory"]);
+});

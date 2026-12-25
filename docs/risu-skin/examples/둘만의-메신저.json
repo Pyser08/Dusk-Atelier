@@ -1,0 +1,201 @@
+{
+ "risukit": 1,
+ "name": "둘만의 메신저",
+ "by": "견본",
+ "about": "실제 메신저처럼. 위에 상대 이름이 있고, 홈에는 오늘 날짜가 보여요.",
+ "look": {
+  "colors": {
+   "bg": "#e9eff5",
+   "panel": "#f6f9fc",
+   "raise": "#ffffff",
+   "high": "#d6e1ec",
+   "text": "#1c2733",
+   "accent": "#1f6fd6",
+   "me": "#1f6fd6",
+   "meText": "#ffffff",
+   "say": "#1c2733",
+   "act": "#5a6b7d"
+  },
+  "alt": {
+   "bg": "#0f151c",
+   "text": "#e8eef5",
+   "accent": "#5aa2ff",
+   "me": "#1f5fb8",
+   "meText": "#ffffff",
+   "say": "#e8eef5"
+  },
+  "font": "sans",
+  "size": 16,
+  "width": 640,
+  "talk": "both",
+  "settings": "chat",
+  "shape": "round"
+ },
+ "read": {
+  "mood": {
+   "label": "기분",
+   "kind": "text"
+  }
+ },
+ "my": {
+  "quiet": {
+   "init": false
+  },
+  "note": {
+   "init": ""
+  }
+ },
+ "parts": [
+  {
+   "id": "bar",
+   "where": "top",
+   "size": "s",
+   "items": [
+    {
+     "t": "row",
+     "gap": 12,
+     "items": [
+      {
+       "t": "face",
+       "size": 36
+      },
+      {
+       "t": "col",
+       "gap": 0,
+       "grow": true,
+       "items": [
+        {
+         "t": "text",
+         "text": "{char.name}",
+         "weight": "bold",
+         "lines": 1
+        },
+        {
+         "t": "text",
+         "text": "{read.mood|대화 중}",
+         "size": "xs",
+         "tone": "sub",
+         "lines": 1
+        }
+       ]
+      },
+      {
+       "t": "button",
+       "label": "대화방",
+       "kind": "plain",
+       "do": {
+        "open": "rooms"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rooms",
+   "where": "screen",
+   "title": "{char.name} · 대화방",
+   "items": [
+    {
+     "t": "col",
+     "gap": 8,
+     "align": "center",
+     "items": [
+      {
+       "t": "face",
+       "size": 112
+      },
+      {
+       "t": "text",
+       "text": "{char.name}",
+       "size": "xl",
+       "weight": "bold"
+      },
+      {
+       "t": "text",
+       "text": "{my.note|상태 메시지가 없어요}",
+       "tone": "sub"
+      },
+      {
+       "t": "row",
+       "items": [
+        {
+         "t": "button",
+         "label": "상태 메시지",
+         "icon": "pencil",
+         "do": {
+          "ask": "note",
+          "label": "상태 메시지"
+         }
+        },
+        {
+         "t": "button",
+         "label": "밝게·어둡게",
+         "icon": "moon",
+         "do": {
+          "look": "flip"
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "t": "line"
+    },
+    {
+     "t": "list",
+     "from": "chats",
+     "do": {
+      "chat": "{item.index}"
+     },
+     "items": [
+      {
+       "t": "row",
+       "gap": 12,
+       "items": [
+        {
+         "t": "col",
+         "gap": 0,
+         "grow": true,
+         "items": [
+          {
+           "t": "text",
+           "text": "{item.name}",
+           "weight": "bold",
+           "lines": 1
+          },
+          {
+           "t": "text",
+           "text": "말 {item.count}개",
+           "size": "s",
+           "tone": "sub"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hello",
+   "where": "home",
+   "items": [
+    {
+     "t": "text",
+     "text": "{now.date}",
+     "tone": "sub"
+    },
+    {
+     "t": "text",
+     "text": "{user.name}님, 좋은 {now.part}이에요",
+     "size": "xl",
+     "weight": "bold"
+    }
+   ]
+  }
+ ],
+ "css": ".dn-char .dn-b{box-shadow:0 1px 2px rgba(20,40,70,.08)}"
+}

@@ -15,7 +15,9 @@ export function createUnloadCleaner(api, { waitMs = 400, docOf = null } = {}) { 
         if (!d && typeof api?.getRootDocument === "function") d = await Promise.race([Promise.resolve().then(() => api.getRootDocument()).catch(() => null), sleep(waitMs).then(() => null)]);
         if (!d) return;
         const els = await d.querySelectorAll(CLEAN_SEL);
-        await Promise.all([...(els ?? [])].map((e) => Promise.resolve().then(() => e.remove()).catch(() => {})));
+        // 리스 V3의 목록(SafeClassArray)은 원격이라 펼칠 수 없다: length()와 at(i)로만 읽는다
+        const far = typeof els?.length === "function", n = far ? Number(await els.length()) || 0 : els?.length ?? 0;
+        await Promise.all(Array.from({ length: n }, async (_, i) => { try { await (far ? await els.at(i) : els[i])?.remove(); } catch { /* 이미 없음 */ } }));
       } catch (e) { try { console.warn("[Dusk] 끌 때 화면 정리 실패", e?.message ?? e); } catch { /* 콘솔 없음 */ } }   // 신고 #99: 어느 단계에서 끊기는지 보이게
     },
   };

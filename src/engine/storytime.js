@@ -21,6 +21,9 @@ export function timeFromText(line) {
   }
   return "";
 }
+// 12-25: 대사 속 날짜("6월 3일까지 내면 돼")를 오늘 날짜로 읽어, 그 뒤 진짜 날짜가 모두 과거로 버려졌다 → 날짜를 읽을 때 따옴표 안은 뺀다.
+//   상태 줄([ ]·|·key=value·태그)은 값에 따옴표를 쓰기도 해서 그대로 둔다
+export const dropSaid = (text) => String(text ?? "").split(/\r?\n/).map((l) => (/^\s*[\[【]|[|｜<=＝]/.test(l) ? l : l.replace(/"[^"]*"|“[^”]*”|「[^」]*」|『[^』]*』/g, " "))).join("\n");
 // 상태 줄 후보: 응답의 앞쪽 비어 있지 않은 3줄, 그리고 [ ] 【 】 로 감싼 짧은 줄
 function candidates(text) {
   const lines = String(text || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -34,7 +37,7 @@ const placeOf = (line) => {
 };
 // 한 응답에서 읽은 값 (읽은 것만 채워 돌려준다). prev는 날짜 규칙(과거·1년 점프 무시)에 쓴다.
 export function parseStatus(text, prev = emptyState()) {
-  for (const line of candidates(text)) {
+  for (const line of candidates(dropSaid(text))) {
     if (line.length > 100 && !/^[\[【]/.test(line)) continue;
     const date = storyDateFromText(line, prev.date || ""), time = timeFromText(line);
     if (!date && !time) continue;

@@ -1,7 +1,7 @@
 // 떠 있는 달(새 화면): 동그란 달 하나를 누르면 고른 버튼들이 궤도를 따라 차례로 굴러 나온다. 막대(fabdock.js)와 쓰는 법이 같아 fabhub가 골라 쓴다.
 // 리스의 setInnerHTML은 우리가 붙인 x-* 표시를 지운다(DOMPurify) → 안쪽 요소는 표시가 아니라 자리(몇 번째 자식)로 찾는다. 표시로 찾으면 못 찾아 버튼이 투명한 채 남는다(12-24)
 // 리스 화면 요소는 한 번 부를 때마다 플러그인 경계를 넘으므로, 움직임은 모두 CSS 전환에 맡기고 여기서는 처음과 끝 모양만 정한다.
-import { loadFabLook, FAB_LOOK_MOON, clampPos, cleanLook, presetSpots } from "./floatbtn.js";
+import { loadFabLook, FAB_LOOK_MOON, clampPos, cleanLook, presetSpots, pressGate } from "./floatbtn.js";
 import { fabIcon } from "./fabicons.js";
 
 const M = 12, LONG = 600, MOVE = 6, ITEM = 56;
@@ -15,7 +15,7 @@ export function fanSpots(n, side, view, item = ITEM) {
 }
 
 export function createMoonFab(api, { ensureDoc, items, log = () => {}, posKey = "dusk.ui.fabPos", tag = "fab", paint = () => ({ moon: "", c: {} }), onEdit = null, now = Date.now }) {
-  let el = null, moonEl = null, fan = null, pos = null, view = { w: 390, h: 800 }, look = { ...FAB_LOOK_MOON }, release = null, list = items.slice(), below = false, closing = false, openAt = 0, openN = 0;
+  let el = null, moonEl = null, fan = null, pos = null, view = { w: 390, h: 800 }, look = { ...FAB_LOOK_MOON }, release = null, list = items.slice(), below = false, closing = false, openAt = 0, openN = 0; const gate = pressGate(now);
   const opening = new Map(), fanOffs = [];
   const z = () => (below ? 999 : 2147482000), side = () => pos[0] + look.size / 2 > view.w / 2;
   const box = (x, y, anim) => `position:fixed;left:0;top:0;width:${look.size}px;height:${look.size}px;z-index:${z()};transform:translate3d(${Math.round(x)}px,${Math.round(y)}px,0);${anim ? `transition:transform ${anim}s cubic-bezier(.3,1.35,.5,1);` : ""}`;
@@ -58,7 +58,7 @@ export function createMoonFab(api, { ensureDoc, items, log = () => {}, posKey = 
     await body.appendChild(back); await body.appendChild(box0); try { await body.appendChild(el); } catch { /* 달이 뒤에 있어도 됨 */ }
     openAt = now(); const f = fan, hits = new Map();
     // 누르기 이벤트는 판마다 달라 여럿 받고, 한 번만 친다. 달을 누른 손이 떨어지며 바로 눌리는 것은 무시
-    const tap = async (node, fn) => { if (!node) return; for (const t of ["click", "pointerup", "touchend"]) { try { const lid = await node.addEventListener(t, () => { const n = now(); if (n - openAt < 260 || n - (hits.get(fn) ?? 0) < 500) return; hits.set(fn, n); fn(); }); if (lid != null) fanOffs.push([node, t, lid]); } catch { /* 그 이벤트가 없는 판 */ } } };
+    const tap = async (node, fn) => { if (!node) return; for (const t of ["click", "pointerup", "touchend"]) { try { const lid = await node.addEventListener(t, () => { const n = now(); if (n - openAt < 260 || (t === "click" && gate.stray()) || n - (hits.get(fn) ?? 0) < 500) return; hits.set(fn, n); fn(); }); if (lid != null) fanOffs.push([node, t, lid]); } catch { /* 그 이벤트가 없는 판 */ } } };
     await new Promise((r) => setTimeout(r, 24)); if (fan !== f) return;
     back.setStyleAttribute(dim(true)).catch(() => {}); setFace(true).catch(() => {});
     el.setStyleAttribute(box(pos[0], cy - look.size / 2, 0.42)).catch(() => {});
@@ -94,9 +94,9 @@ export function createMoonFab(api, { ensureDoc, items, log = () => {}, posKey = 
     let t0 = 0, drag = null, moved = false, handled = 0, longT = null, last = 0, armed = null; const offs = [];
     const toggle = () => { handled = now(); (fan ? shut() : spread()).catch((e) => { fan = null; log("펼치기 실패", e?.message ?? e); }); };
     const cycle = () => { const s = presetSpots(view.w, view.h, look.size), i = s.findIndex(([x, y]) => Math.abs(x - pos[0]) < 8 && Math.abs(y - pos[1]) < 8); pos = s[(i + 1) % s.length]; place(0.4).catch(() => {}); save(); };
-    const start = (ev) => { const n = now(); if (n - last < 350) return; last = n; arm(); t0 = n; moved = false; const p = xy(ev); drag = p ? { sx: p[0], sy: p[1], ox: pos[0], oy: pos[1] } : null; setFace(!!fan, true).catch(() => {}); clearTimeout(longT); longT = setTimeout(() => { if (t0 && !moved && !fan) { handled = now(); t0 = 0; drag = null; disarm(); setFace(false).catch(() => {}); cycle(); } }, LONG); };
+    const start = (ev) => { if (!gate.start(ev)) return; const n = now(); if (n - last < 350) return; last = n; arm(); t0 = n; moved = false; const p = xy(ev); drag = p ? { sx: p[0], sy: p[1], ox: pos[0], oy: pos[1] } : null; setFace(!!fan, true).catch(() => {}); clearTimeout(longT); if (!drag) longT = setTimeout(() => { if (t0 && !moved && !fan) { handled = now(); t0 = 0; drag = null; disarm(); setFace(false).catch(() => {}); cycle(); } }, LONG); };
     const move = (ev) => { if (!t0 || !drag) return; const p = xy(ev); if (!p) return; const dx = p[0] - drag.sx, dy = p[1] - drag.sy; if (!moved && Math.hypot(dx, dy) < MOVE) return; if (!moved) { moved = true; clearTimeout(longT); if (fan) shut(true).catch(() => {}); } pos = fit(drag.ox + dx, drag.oy + dy); place().catch(() => {}); };
-    const end = () => { disarm(); if (!t0) return; t0 = 0; clearTimeout(longT); drag = null; if (moved) { handled = now(); setFace(false).catch(() => {}); save(); return; } setFace(!fan).catch(() => {}); toggle(); };
+    const end = () => { disarm(); gate.up(); if (!t0) return; t0 = 0; clearTimeout(longT); drag = null; if (moved) { handled = now(); setFace(false).catch(() => {}); save(); return; } setFace(!fan).catch(() => {}); toggle(); };
     const on = async (target, t, fn) => { try { const id = await target.addEventListener(t, fn); if (id != null) offs.push([target, t, id]); } catch { /* 그 이벤트가 없는 판 */ } };
     const MV = ["pointermove", "touchmove", "mousemove"], can = typeof d.removeEventListener === "function";
     // 이동 이벤트는 누르는 동안에만(#83 2-3)
@@ -105,7 +105,7 @@ export function createMoonFab(api, { ensureDoc, items, log = () => {}, posKey = 
     for (const t of ["pointerdown", "touchstart", "mousedown"]) await on(el, t, start);
     if (!can) for (const t of MV) await on(d, t, move);
     for (const t of ["pointerup", "touchend", "mouseup", "pointercancel", "touchcancel"]) await on(d, t, end);
-    await on(el, "click", () => { setTimeout(() => { if (now() - handled > 400 && !t0) toggle(); }, 60); });   // 누르기 이벤트가 하나도 안 오는 판
+    await on(el, "click", () => { setTimeout(() => { if (now() - handled > 400 && !t0 && !gate.stray()) toggle(); }, 60); });   // 누르기 이벤트가 하나도 안 오는 판
     release = async () => { t0 = 0; clearTimeout(longT); disarm(); for (const [tg, t, id] of offs.splice(0)) { try { await tg.removeEventListener?.(t, id); } catch { /* 없음 */ } } };
     await (await d.querySelector("body")).appendChild(el); return true;
   }
