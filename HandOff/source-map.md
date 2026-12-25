@@ -1,4 +1,4 @@
-# Dusk Atelier 소스 구조 지도 (v2.7.1 기준, tools/source-map.mjs로 자동 생성)
+# Dusk Atelier 소스 구조 지도 (v2.7.2 기준, tools/source-map.mjs로 자동 생성)
 
 > **다른 AI/새 세션 인계:** 먼저 `HandOff/README.md` → `HandOff/STATE.md` → `HandOff/TASK-MAP.md` 순서로 읽는다.
 
@@ -20,7 +20,7 @@
 ## 파일 목록
 ### src/
 - `addonlib.gen.js` (1092줄) 자동 생성(node tools/build-addons.mjs) — 고치지 마세요. 애드온이 쓰는 코어… — LIB
-- `main.js` (464줄) 
+- `main.js` (466줄) 
 
 ### src/cellar/
 - `node-entry.js` (11줄) Dusk Cellar(서버)에서 장기 기억 분석을 돌리는 Node용 진입점 (v1.9.3, Cella… — ENGINE_VERSION, createMemoryRunner, createMemoryStoreV3, INDEX_KEY, FOLDER_PREFIX
@@ -42,7 +42,7 @@
 - `cachelayout.js` (37줄) 캐시용 프롬프트 배치 런타임 (2.2.6): 설정(dusk.cachelayout)과 지금 채팅의 하이… — LAYOUT_KEY, LAYOUT_DEFAULT, createCacheLayout
 - `cachepopup.js` (40줄) 12-13 사용자 결정: 리스 화면 한가운데에 '캐싱 애드온을 설치해 주세요' 창을 한 번 띄운다. … — CACHE_POPUP_KEY, needCachePopup, showCachePopup
 - `cacheslot.js` (44줄) 12-13 캐시 엔진을 갈아 끼우는 자리(장기기억 쪽). 캐싱 애드온이 켜지면 use(kit), 꺼지… — createCacheSlot
-- `cacheview.js` (318줄) 응답 아래 캐시 상자 런타임 (11-30, 장기기억 애드온): 기억이 들어간 요청마다 응답이 끝난 뒤… — CACHE_LOG_KEY, createCacheView, trimFor, cacheDiagOf
+- `cacheview.js` (325줄) 응답 아래 캐시 상자 런타임 (11-30, 장기기억 애드온): 기억이 들어간 요청마다 응답이 끝난 뒤… — CACHE_LOG_KEY, createCacheView, trimFor, cacheDiagOf
 - `cardassets.js` (6줄) 카드 에셋(자동 생성): 기본 프레임 1장(글자 제거·투명 처리, 1024x1536 WebP)과 Gi… — CARD_FRAME_DATA, CARD_FONT_DATA, CARD_FRAME_SIZE
 - `cardbot.js` (34줄) 카드로 새 봇 객체 만들기. 원본 봇은 수정하지 않고 새 객체만 반환한다. — buildCardCharacter
 - `cardflow.js` (79줄) 카드 만들기 흐름(AI 호출 3회: 카드·연결·첫 메시지)과 에셋 고르기. 화면 코드 없이 api만 … — roleNamesOf, generateCard, generateLink, listBotImages, pickIllustrations
@@ -120,7 +120,7 @@
 - `memorybutton.js` (58줄) 채팅 메뉴의 떠 있는 버튼 만들기(장기기억 애드온). 켜고 끄기 설정은 memorybuttonkey.… — createMemoryButton, MEMORY_BUTTON_KEY, loadMemoryButtonOn
 - `memorybuttonkey.js` (12줄) 채팅 메뉴(입력 옆)의 떠 있는 버튼(v1.9.3부터 인물 관계도로 연결)을 설정에서 켜고 끄기 (v… — MEMORY_BUTTON_KEY, loadMemoryButtonOn
 - `memoryfile.js` (137줄) 장기 기억을 파일 하나로 내보내고 불러오기. 모든 채팅의 기억 폴더 + (있다면) Erosync가 저… — MEMFILE_KIND, listEroKeys, buildMemoryFile, readMemoryFile, summarize
-- `memoryinject.js` (661줄) 장기기억 주입 훅: 요청 사본에만 [Dusk Memory] 블록을 넣는다(저장 데이터 불변). — LANG_NOTE_EN, SHOW_NOTE, trimAll, placeholderBeforeChat, effectiveInject
+- `memoryinject.js` (670줄) 장기기억 주입 훅: 요청 사본에만 [Dusk Memory] 블록을 넣는다(저장 데이터 불변). — LANG_NOTE_EN, SHOW_NOTE, trimAll, placeholderBeforeChat, effectiveInject
 - `memoryload.js` (51줄) v1.6.5 읽기 경로 대조: 폴더를 읽어 메모리 사본에서만 앵커 정합성(reconcile)을 맞춘다… — hasMemory, findForkParent, inheritFromParent, loadReconciled
 - `memoryremote.js` (322줄) 장기기억을 Dusk Cellar에 저장 (1.8.3) — FLAG_KEY, QUEUE_KEY, REMOTE_PREFIX, mergeFolder, createMemoryRemote
 - `memoryrewind.js` (58줄) 저장된 기억으로 새 채팅 만들기. 원본 채팅·봇 데이터는 수정하지 않고 새 채팅만 추가한다. — sliceFolder, sceneAt, draftFirstMessage, createRewindChat
@@ -149,7 +149,7 @@
 - `pluginTemplate.js` (185줄) 플러그인 만들기 — 템플릿, 머리말·등록 코드 동기화, 검사, 설치용 객체, 도움말 — buildTemplate, syncMeta, isValidVersion, cmpVersion, checkCode
 - `pluginmgr.js` (217줄) 플러그인 매니저 기능 (1.8.3): 켜기/끄기·순서·별칭·삭제·등록·중복 정리·백업/복원·글로벌 프… — createPluginMgr, parseRegister, buildRegister, convertApi21, dupPlan
 - `plugins.js` (230줄) 플러그인 탭 데이터 계층 — DA Interop v1 호스트 + 플러그인 관리 — listInterop, sendPatch, presetValues, waitAck, pruneInterop
-- `pmstats.js` (31줄) 유미 사용량 통계 읽기(engine/pmstats.js 설명). 보낼 때마다 앞 합계를 적어 두고, … — createPmStats
+- `pmstats.js` (34줄) 유미 사용량 통계 읽기(engine/pmstats.js 설명). 보낼 때마다 앞 합계를 적어 두고, … — createPmStats
 - `potstorage.js` (83줄) 리수폿 컨트롤러가 쓰는 저장소(pluginStorage 모양)를 Dusk 저장소 v3 위에 얹는 어댑… — scopeIdsOf, createPotStorage
 - `presets.js` (140줄) — loadPresets, savePresets, snapshotOf, recordActive, applyPreset
 - `prices.js` (34줄) 모델 가격표(12-01, 장기기억 애드온): OpenRouter 공개 모델 목록(키 없이 GET)을 … — PRICE_KEY, createPrices
@@ -281,15 +281,15 @@
 - `branchtree.js` (83줄) 갈래 보기(장기기억 애드온 전용, 순수): 같은 봇의 채팅 기억 폴더들을 분기 관계로 이어 나무로 만… — parentIdOf, forkPointOf, buildBranchTree, flattenTree, compareBranches
 - `breakcause.js` (192줄) 12-13 캐시를 깬 원인(사용자 결정: 깨졌을 때 무엇이 바꿨는지 받아온다). 순수 함수만 — 모두… — OWNER, HOW, REP, ANA, LATE
 - `breakdetail.js` (42줄) 12-14 캐시가 깨진 순간의 정보(사용자 결정: 모양·이름·깨진 자리의 글을 받는다. 따로 동의한 … — gluedTo, shapeDetail, textDetail, namesDetail
-- `cachebox.js` (81줄) 응답 아래 캐시 상자의 모양 (순수, 12-23 읽기 쉽게). 글과 숫자는 cacheview.js가 … — cacheBox, sentBox, unreadBox, runeBox
+- `cachebox.js` (83줄) 응답 아래 캐시 상자의 모양 (순수, 12-23 읽기 쉽게). 글과 숫자는 cacheview.js가 … — cacheBox, sentBox, unreadBox, runeBox
 - `cachebreak.js` (101줄) 캐시가 깨진 자리 보기 (순수, 12-09): 직전 요청과 이번 요청을 모델이 읽는 순서로 펴서 — breakMap, breakText, LABEL, breakHtml
 - `cachedefaults.js` (8줄) 12-15 사용자 결정: 자동 맞춤은 기본 켬. 토글 연동(자동 맞춤 ↔ 캐시 맞춤·이어붙이기·학습식… — autoFitDefault, liftPostDefault, cacheAllOn
 - `cachelayout.js` (57줄) 캐시용 프롬프트 배치 (순수, 2.2.6): 매 턴 바뀌는 글을 캐시 앞부분 밖(마지막 사용자 말 근… — PES, HYPA_MARK, dynamicHypa, splitHypa, appendLayout
 - `cachelearn.js` (31줄) 12-23 자체 학습기(사용자 승인): 쌓인 글을 언제 비우고 새로 시작할지를 이 채팅에서 잰 값으로… — GOAL_TURNS, createLearn, observe, missRate, capFor
 - `cachemodel.js` (15줄) 12-23 모델 이름으로 캐시 방식을 가르는 곳은 여기 하나뿐이다(사용자: "이름 관계없이 작동해야 … — OLD_GEMINI, OTHER_FAMILY, isGeminiName, wholePrefix, isGen4
-- `cachescore.js` (52줄) 12-23 캐시가 얼마나 이어졌는지 재기(사용자 목표: 서버 문제가 아니면 95% 이상). 글은 저장… — SLACK, converted, keepOf, lostWhy, LOST
+- `cachescore.js` (59줄) 12-23 캐시가 얼마나 이어졌는지 재기(사용자 목표: 서버 문제가 아니면 95% 이상). 글은 저장… — SLACK, converted, convertCost, keepOf, lostWhy
 - `cachestats.js` (66줄) 캐시 결과 요약(순수, 12-12 사용자 결정): 버전·모델 종류·연결별로 턴 수와 토큰 합계만 낸다… — WARM_GAP, modelKind, routeKind, isWarm, FIT
-- `cacheview.js` (161줄) 응답 아래 캐시 상자 (순수, 11-30): 모델이 알려 준 실제 토큰(요청 기록)만 보여 준다. 어… — cachePct, cacheText, PDF_PAGE_TOK, pdfPageTok, pdfSavedTok
+- `cacheview.js` (168줄) 응답 아래 캐시 상자 (순수, 11-30): 모델이 알려 준 실제 토큰(요청 기록)만 보여 준다. 어… — cachePct, cacheText, PDF_PAGE_TOK, pdfPageTok, pdfSavedTok
 - `castall.js` (28줄) 기억 화면의 인물 목록: 전부 담는다. 관계까지 따지는 비싼 계산(buildRelMap)은 중요한 사… — castAll
 - `castfilter.js` (68줄) 로어북에 있는 인물만 위키에 새로 만들기 (장기기억 애드온 전용 — 코어가 import하지 않는다: … — loreCast, inCast, dropCreates, strangers
 - `celldiff.js` (21줄) 시험(12-12, 기본 꺼짐 — 설정 inject.cellDiff, 홈 캐시·PDF 상자): 이어붙이… — DIFF_MIN, DIFF_HEAD, DIFF_GONE, diffCell, firstLine

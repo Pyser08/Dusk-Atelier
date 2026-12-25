@@ -19,12 +19,15 @@ export function createPmStats(api, { now = () => Date.now(), sleep = (ms) => new
       b.ready = take().catch(() => {});
       sleep(PM_SAVE_MS + 150).then(() => { if (base === b && !b.done) return take(); }).catch(() => {});
     },
+    // 12-25 답이 막 끝났을 때(유미가 저장하기 전 2초 안): 앞 답의 기억 분석이 이번 답 도중에 끝나 저장됐으면 여기까지는 모두 이번 답이 아닌 것 → 그 뒤에 늘어난 것만 이번 답
+    near(sentAt) { const b = base; if (off || absent() || !b || b.sentAt !== sentAt || b.done) return; snap().then((j) => { if (base === b && !b.done && j) b.k = j; }).catch(() => {}); },
     // 답이 끝난 뒤. 아직 저장 전이면 null(부르는 쪽이 다시 읽는다)
     async take(sentAt, doneAt, name = "") {
       const b = base; if (!b || b.sentAt !== sentAt || !(doneAt > sentAt) || absent() || now() < doneAt + PM_SAVE_MS) return null;
-      try { b.done = true; await b.ready; const j = await snap(); return j ? pickStat(statDelta(b.j, j), { sentAt, doneAt, name }) : null; }
+      try { b.done = true; await b.ready; const j = await snap(); const o = { sentAt, doneAt, name }; return j ? (b.k ? pickStat(statDelta(b.k, j), o) : null) ?? pickStat(statDelta(b.j, j), o) : null; }
       catch (e) { log("유미 통계 읽기 건너뜀", e?.message ?? e); return null; }
     },
+    has: () => !!last.j,   // 이번 실행에서 유미 통계를 읽은 적이 있는가
     stop() { off = true; base = null; },
   };
 }

@@ -360,7 +360,12 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   let lifted = null;   // 신고 #323-1: 이번 요청에서 원래 말로 바꿔 본 것(보내기 직전에 되돌림)
   const LATE = Symbol("late");
   const keepFinal = (out) => { try { gemTail.noteFinal?.(out); } catch { /* 핑만 못 함 */ } return out; };   // 12-18 프로바이더(플러그인 모델) 경로의 캐시 유지 핑이 그대로 다시 보낼 요청
-  const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts, raw: rawIn, mid: list, lifted }; if (finalOn) { fitJob = j; return list; } return Promise.resolve(runFit(j, list)).then(endSafe).then(keepFinal); };
+  // 12-25 유미 확인 중 찾음: 다른 플러그인이 훅을 새로 달면 0.4초쯤(알림이 없는 옛 본체는 6초까지) 맨 뒤 훅이 기억 훅보다 먼저 불린다. 그러면 지난 턴에 못 쓴 맞춤 작업이 이번 요청에 쓰여
+  //   지난 턴 글이 그대로 나가고 새 말이 빠졌다 → 요청의 마지막 말(memo)로 누구 것인지 가린다. 순서가 뒤집힌 턴(early)은 기억 훅이 그 자리에서 맞춤까지 끝낸다
+  //   다른 플러그인이 끝에 자기 표식을 단 글을 붙이면 늘 어긋나 보인다 → 뒤이은 기억 훅의 말과 맞지 않는 일이 두 번이면(odd) 이 확인을 끈다
+  const talkId = (list) => (Array.isArray(list) ? list : []).findLast((m) => m?.memo && m.role !== "system" && !/^(dusk|NewChat|supaMemory|hypaMemory)/i.test(m.memo))?.memo ?? null;
+  let seenId = null, early = null, odd = 0;
+  const fitLast = (kind, list, cur, opts) => { const j = { kind, cur, opts, raw: rawIn, mid: list, lifted }; if (finalOn && early == null) { fitJob = j; return list; } return Promise.resolve(runFit(j, list)).then(endSafe).then(keepFinal); };
   // 12-16 비망록 v3: 필터에 막혀 리스가 다시 보낼 때, 우리가 이미 맞춰 내보낸 요청이 그대로 다시 들어와 또 처리됐다 — 지난 지침이 한 번씩 더 들어감(입력 49k→78k, 캐시 5%).
   //   직전에 내보낸 것과 같은 요청이면 처음 받은 원본으로 되돌려 처리한다. 원본·지문은 메모리에 하나만
   let resend = { out: null, raw: null }, pendingRaw = null;
@@ -372,7 +377,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   const sent = (r) => { if (pendingRaw) resend = { out: sigOf(r), raw: pendingRaw }; pendingRaw = null; return r; };
   async function beforeRequest(messages, type, opt) {
     if (type && type !== "model") return beforeRequest0(messages, type, opt);
-    if (resend.out != null && Array.isArray(messages) && sigOf(messages) === resend.out) { messages = dup(resend.raw); log("같은 요청을 다시 보내서 처음 받은 원본으로 되돌려 처리해요"); }
+    const id = talkId(messages); if (early != null && early !== id) { early = null; odd++; } seenId = early ? null : id;
+    if (resend.out != null && Array.isArray(messages) && sigOf(messages) === resend.out && (id == null || talkId(resend.raw) === id)) { messages = dup(resend.raw); log("같은 요청을 다시 보내서 처음 받은 원본으로 되돌려 처리해요"); }
     pendingRaw = dup(messages);
     // 12-19 신고 #291: 저장소 쓰기·읽기가 끝나지 않으면 이 훅이 영영 안 돌아와 본 요청이 나가지 않았다(Dusk를 끄면 바로 나감) → 상한을 넘기면 받은 그대로 보낸다
     const orig = messages, r = await bounded(beforeRequest0(messages, type, opt), () => { fitJob = null; pendingRaw = null; return orig; });
@@ -389,7 +395,10 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     return onLate();
   }
   async function finalRequest(messages, type) {
-    const j = fitJob; if (!j || (type && type !== "model")) return messages;
+    if (type && type !== "model") return messages;
+    const j = fitJob, id = talkId(messages), late = odd < 2 && id != null && seenId !== id; early = late ? id : null; seenId = null;
+    if (late && j) { fitJob = null; pendingRaw = null; log("맨 뒤 훅이 기억 훅보다 먼저 불려, 지난 요청의 맞춤 작업을 버리고 이번 요청은 기억 훅에서 맞춰요"); return messages; }
+    if (!j) return messages;
     fitJob = null; try { return await bounded((async () => sent(keepFinal(await endSafe(await runFit(j, messages)))))(), () => { pendingRaw = null; return dropSystem(messages, j.lifted); }); } catch (e) { log("캐시 맞춤 건너뜀", e?.message ?? e); try { self.onTailError?.(e); } catch { /* 알림만 실패 */ } const back = dropSystem(messages, j.lifted); return endSafe(back).catch(() => back); }
   }
   // 12-14 모듈이 메인 모델을 직접 부른 요청을 가린다(engine/maincall.js). 채팅마다 마지막 본 요청의 머리만 메모리에 둔다

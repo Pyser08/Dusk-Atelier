@@ -2,7 +2,7 @@
 import { causeLine } from "./breakcause.js";
 import { probeLine } from "./reqprobe.js";
 import { isGen4, wholePrefix } from "./cachemodel.js";
-import { SLACK, keepLine, summaryLine, keepOf, keepSummary, converted } from "./cachescore.js";
+import { SLACK, keepLine, summaryLine, keepOf, keepSummary, converted, convertCost } from "./cachescore.js";
 import { money } from "./costcalc.js";
 import { cacheBox, unreadBox, runeBox } from "./cachebox.js";
 const n = (v) => Math.round(Number(v) || 0).toLocaleString();
@@ -17,10 +17,17 @@ export function pdfLine(r) {
   const money0 = Number.isFinite(f.saved) && f.saved > 0 ? ` · 약 ${money(f.saved)} 아낌(추정, 새로 읽는 값 기준)` : "";
   return `PDF 모드: 프롬프트·대화 ${n(f.cells)}칸을 ${f.pages}쪽 PDF로 보냈어요 · 쪽 토큰 ${n(pdfPageTok(f))}${Number.isFinite(f.docTok) ? "" : "(어림)"} · 글이었다면 약 ${n(f.textTok)}토큰${money0}. 이번 응답 값은 모델이 알려 준 실제 입력 토큰으로 계산했어요`;
 }
+// 12-25 유미의 PDF·그림 변환을 켠 턴: '캐시 0%'만 크게 보여 고장으로 읽혔다(신고 #341·#343) → 입력이 얼마나 줄었는지와, 이대로 두는 게 싼지 변환을 끄는 게 싼지를 말한다
+export function convertNote(r) {
+  const c = convertCost(r); if (!c) return "";
+  const why = "프로바이더(유미 등)가 글을 PDF나 그림으로 바꿔 보내는 것 같아요. 파일은 매 턴 새로 만들어져 캐시가 이어지기 어려운 게 정상이에요";
+  return `${why}. ${c.side === "file" ? "지금은 이대로 두는 쪽이 더 싸요(어림)" : c.side === "text" ? "이 채팅은 변환을 끄고 글로 보내면 캐시가 이어져 더 싸질 것 같아요(어림). 유미 모델 설정의 ‘텍스트 변환’에서 끌 수 있어요" : "글로 보내고 캐시를 쓰는 것과 값이 비슷해요(어림)"}`;
+}
 // 낮아도 자연스러운 턴
 export const ctxLine = (r) => (r?.ctx?.need > 0 ? `리스 최대 컨텍스트(${n(r.ctx.max)})가 작아 약 ${n(r.ctx.turns)}턴마다 옛 대화를 잘라요. ${n(r.ctx.need)} 이상으로 올리면 캐시가 더 오래 이어져요(모델이 그만큼 받을 수 있을 때만)` : "");
 export function cacheNote(r) {
   if (r.pdf) return "PDF 모드는 매 턴 통째로 PDF로 보내요. 캐시 대신 쪽 값으로 아껴서 캐시가 낮은 게 정상이에요";
+  if (converted(r)) return convertNote(r);
   if (r.n <= 1) return "첫 요청은 앞 요청이 없어 낮을 수 있어요";
   if (r.n === 2) return "두 번째 요청부터 캐시에 맞춰 보내요. 이번까지는 낮을 수 있어요";
   if (ctxLine(r)) return ctxLine(r);   // 12-23
@@ -47,7 +54,7 @@ export function verdict(r, x) {
   // 신고 #67·#68: 앞 요청과 몇 분 넘게 떨어지면 자동 캐시는 이미 사라진다(Gemini·Claude 기본 약 5분) — 0%가 정상
   if (r?.gap >= COLD_MS && !(r.cached > (r.input ?? 0) * 0.1)) return ["cold", `앞 요청이 ${Math.round(r.gap / 60000)}분 전이에요. 자동 캐시는 보통 몇 분(Gemini·Claude 기본 약 5분)만 남아서 이미 식었을 시간이에요 — 응답 사이가 길면 캐시가 안 맞는 게 정상이에요${coldSame(r, x)}`];
   // 신고 #237: 프로바이더 플러그인(유미 등)으로 보낸 요청은 리스 기록에 글이 없어 늘 '첫 요청'으로 나왔다 → 비교할 수 없는 까닭을 그대로 말한다
-  if (!x?.diff && converted(r)) return ["plugin", `Dusk가 내보낸 글은 약 ${n(r.sentTok)}토큰(어림)인데 실제 입력은 ${n(r.input)}토큰이에요 → 프로바이더가 글을 PDF나 그림으로 바꿔 보내는 것 같아요. 그러면 입력값은 이미 크게 줄지만, 파일이 매번 새로 만들어져 캐시는 이어지기 어려워요. 캐시를 쓰려면 프로바이더에서 그 변환을 꺼 주세요`];   // 신고 #341·#343
+  if (!x?.diff && converted(r)) return ["plugin", `Dusk가 내보낸 글은 약 ${n(r.sentTok)}토큰(어림)인데 실제 입력은 ${n(r.input)}토큰이에요 → 프로바이더가 글을 PDF나 그림으로 바꿔 보내는 것 같아요. 그래서 이 턴은 캐시가 깨진 것으로 세지 않아요`];   // 신고 #341·#343
   if (!x?.diff && r?.hook && r.own) return ["plugin", r.own.rest > GEN4_SLACK ? `Dusk가 내보낸 글부터 앞 요청과 달랐어요: 앞에서 ${n(r.own.at + 1)}번째 칸${x?.ownHead ? `(‘${x.ownHead}’)` : ""}부터 달라졌고, 앞 요청에서 그 뒤로 약 ${n(r.own.rest)}토큰이 남아요(끝 약 ${n(GEN4_SLACK)}토큰까지만 봐줘요)` : r.cached >= r.own.same * 0.6 ? `Dusk가 내보낸 글은 앞 요청과 약 ${n(r.own.same)}토큰(어림)까지 이어졌고 캐시도 이어졌어요` : `Dusk가 내보낸 글은 앞 요청과 약 ${n(r.own.same)}토큰(어림)까지 이어졌는데 ${n(r.cached)}토큰만 캐시됐어요 → 프로바이더나 다른 플러그인이 그 뒤에 글을 바꿨거나, 서버 쪽이에요(키·지역 돌려 쓰기 포함)`];
   if (!x?.diff && r?.hook) return ["plugin", "이번이 비교할 첫 요청이에요(앱을 새로 열거나 새로고침한 뒤 첫 턴 포함). 다음 턴부터는 Dusk가 내보낸 글끼리 비교해 어디부터 달라졌는지 알려 줘요"];   // 신고 #321·#323-4
   if (!x?.diff) return ["first", "비교할 앞 요청이 없어 아직 판단할 수 없어요"];
@@ -155,6 +162,6 @@ export const NO_CLICK = "리스 화면 권한이 없어 ‘복사’와 ‘루�
 export const holderHtml = (id, rec = null, diff = null, opt = {}) => `\n\n<div class="${holderClass(id)}" x-dusk="cache">${rec ? inner(rec, diff, opt) : ""}</div>`;
 export { inner as cacheInner };
 
-const H = { n, esc, cachePct, cacheNote, costLines, diffLines, recReport, summaryOf, pdfPageTok, keepPct: (r) => { const k = keepOf(r); return k ? Math.floor(k.pct * 100) : null; }, noClickText: NO_CLICK, hardPre: true };
+const H = { n, esc, cachePct, cacheNote, convertNote, costLines, diffLines, recReport, summaryOf, pdfPageTok, keepPct: (r) => { const k = keepOf(r); return k ? Math.floor(k.pct * 100) : null; }, noClickText: NO_CLICK, hardPre: true };
 // 12-07 루네 답 칸(판정별 색). verdict: normal·setting·unknown·bug, sent: 신고 번호
 export const runeOutHtml = (o = {}) => runeBox(o, esc);
