@@ -91,7 +91,7 @@ function verdictOf(r, x) {
   // 12-09: Gemini 4는 직전 요청 전체가 이어져야 캐시(끝 약 2,050토큰만 봐줌) — 앞부분 %가 높아도 남은 끝이 크면 안 된다
   const rest = gen4Rest(r, x);
   if (rest != null && rest > GEN4_SLACK && r.cached < same * 0.6 && r.append?.packed) return ["packed", PACKED];   // 12-12 #168
-  if (rest != null && rest > GEN4_SLACK && r.cached < same * 0.6) return ["gen4tail", `${isGen4(r.model, r.gemini) ? "이 모델은" : "이 모델은(이름을 몰라 최신 Gemini와 같다고 보면)"} 직전 요청이 통째로 이어져야 캐시가 돼요(끝 약 ${n(GEN4_SLACK)}토큰까지만 봐줘요). 이번엔 직전 요청 중 갈라진 뒤 약 ${n(rest)}토큰이 남았어요${where ? ` → ${where}부터 달라짐` : ""}`];
+  if (rest != null && rest > GEN4_SLACK && r.cached < same * 0.6) return ["gen4tail", `${isGen4(r.model, r.gemini) || /gemini/i.test(String(r.model ?? "")) ? "이 모델은" : "이 모델은(이름을 몰라 최신 Gemini와 같다고 보면)"} 직전 요청이 통째로 이어져야 캐시가 돼요(끝 약 ${n(GEN4_SLACK)}토큰까지만 봐줘요). 이번엔 직전 요청 중 갈라진 뒤 약 ${n(rest)}토큰이 남았어요${where ? ` → ${where}부터 달라짐` : ""}`];
   if (same < min) return ["text", `같은 앞부분이 약 ${n(same)}토큰이라 최소 ${n(min)}토큰에 못 미쳐요 → 글이 일찍 바뀐 탓(${where})`];
   if (r.cached >= same * 0.6) return ["ok", `이어질 수 있는 약 ${n(same)}토큰 중 ${n(r.cached)}토큰이 캐시됐어요. 정상이에요${where ? `(그 뒤는 ${where}부터 새 글)` : ""}`];
   if (H && x.hoist.kind?.startsWith("모은 system")) return ["hoist", `앞으로 모인 system 글이 바뀌었어요(${where}). ${r.newVol ? `바뀐 글 ${r.newVol}개를 기억해 이번부터 뒤로 보내요. 앞 요청에 들어 있던 자리라 이번 한 번은 낮을 수 있어요` : "이 글은 옮기지 못했어요"}`];

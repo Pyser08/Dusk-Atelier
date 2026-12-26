@@ -22,7 +22,8 @@ test("우리가 낸 글 비교: 뒤에 붙으면 남는 글 0, 가운데가 바�
 });
 test("처음 보는 이름은 엄격한 방식으로, 옛 Gemini와 다른 회사만 예외", () => {
   for (const m of ["gemini-4-pro", "gemini-5-pro", "krypton-2-pro", ""]) assert.equal(wholePrefix(m), true, m);
-  for (const m of ["gemini-3.8-flash", "gemini-2.5-pro", "claude-x", "gpt-5"]) assert.equal(wholePrefix(m), false, m);
+  assert.equal(wholePrefix("gemini-3.8-flash"), true, "12-26 허브: 앞부분이 9천 토큰 이상 같고 입력의 38% 이하였던 Gemini 3 기록 34건 가운데 그만큼 걸린 턴이 하나도 없다 — 3도 직전 요청이 통째로 이어져야 걸린다");
+  for (const m of ["gemini-2.5-pro", "claude-x", "gpt-5"]) assert.equal(wholePrefix(m), false, m);
   assert.equal(isGen4("krypton-2-pro"), false); assert.equal(isGen4("krypton-2-pro", true), true); assert.equal(isGen4(""), false); assert.equal(isGeminiName("gemma-3"), false);
 });
 test("리스가 앞을 밀어 자른 자리만 찾는다(인사말만 다른 요청은 아님)", () => {

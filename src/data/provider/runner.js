@@ -25,7 +25,7 @@ export const toolPrompt = (defs) => `[도구 사용]\n필요할 때만 아래 �
 export const parseToolCalls = (text) => [...String(text).matchAll(TOOL_RE)].map((m) => ({ name: m[1], args: parseArgs(m[2]) }));
 export const stripToolCalls = (text) => String(text).replace(TOOL_RE, "").trim();
 
-export function createProviderRunner({ api, store, vault, transport, gemcache = null, risuTools = null, toolExec = null, vertex = null, copilot = null, currentChar = async () => null, notify = () => {}, board = null, errlog = null, mcp = null, confirm = null, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {} }) {
+export function createProviderRunner({ api, store, vault, transport, gemcache = null, risuTools = null, toolExec = null, vertex = null, copilot = null, currentChar = async () => null, notify = () => {}, board = null, errlog = null, mcp = null, confirm = null, cacheOn = () => false, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {} }) {
   const pools = new Map(); const prevAnatomy = new Map(); const prevTurns = new Map();   // 캐시 학습: 채팅·용도·프로필마다 직전 요청의 턴 해시
   const reasoningMemo = new Map(); let warnedDay = "";
   const poolFor = async (conn, cfg) => {
@@ -39,11 +39,11 @@ export function createProviderRunner({ api, store, vault, transport, gemcache = 
     const fromReq = nz({ temperature: req.temperature, topP: req.top_p, topK: req.top_k, frequencyPenalty: req.frequency_penalty, presencePenalty: req.presence_penalty, maxTokens: req.max_tokens, seed: req.seed, stop: req.stop_sequences });
     const own = nz({ ...base.sampling }); return { ...base, sampling: { ...fromReq, ...own } };
   }
-  async function credential(conn, pool, signal, aff) {
+  async function credential(conn, pool, signal, aff, stick = false) {
     const k = kindOf(conn.kind);
     if (conn.kind === "vertex") { const keys = await vault.values(conn.keyIds); if (!keys.length) throw new HttpError("Vertex 서비스 계정 키를 추가해 주세요", 401, { setup: true }); if (!vertex) throw new HttpError("Vertex 인증을 쓸 수 없어요", 401, { setup: true }); return { cred: await vertex(keys[0], signal), key: keys[0] }; }
-    if (conn.kind === "copilot") { const key = pool.pick(aff); if (!key) throw new HttpError("Copilot 토큰을 추가해 주세요", 401, { setup: true }); if (!copilot) throw new HttpError("Copilot 인증을 쓸 수 없어요", 401, { setup: true }); return { cred: key, key, copilot: await copilot(key, conn, signal) }; }
-    const key = pool.pick(aff);
+    if (conn.kind === "copilot") { const key = pool.pick(aff, { stick }); if (!key) throw new HttpError("Copilot 토큰을 추가해 주세요", 401, { setup: true }); if (!copilot) throw new HttpError("Copilot 인증을 쓸 수 없어요", 401, { setup: true }); return { cred: key, key, copilot: await copilot(key, conn, signal) }; }
+    const key = pool.pick(aff, { stick });
     if (!key) { if (k.keyOptional && !conn.keyIds.length) return { cred: "", key: "" }; throw new HttpError(pool.size() ? "모든 키가 잠시 쉬는 중이에요" : "API 키를 추가해 주세요", pool.size() ? 429 : 401, { setup: !pool.size() }); }
     return { cred: key, key };
   }
@@ -72,7 +72,7 @@ export function createProviderRunner({ api, store, vault, transport, gemcache = 
   }
   // 한 번 시도. 스트림이면 첫 이벤트까지 읽고(여기서 실패하면 대체 가능) 나머지는 넘겨 준다.
   async function once({ conn, profile, messages, signal, cfg, purpose, cha, aff, pool, wantStream, extra = {} }) {
-    const c = await credential(conn, pool, signal, aff);
+    const c = await credential(conn, pool, signal, aff, purpose === "main" && !!cacheOn());   // 12-26 채팅 요청은 같은 대화에 같은 키(engine/provider/keypool.js)
     let gc = { messages }; if (gemcache && (conn.kind === "google" || conn.kind === "vertex")) gc = await gemcache.prepare({ conn, profile, messages, cred: c.cred, transport, signal, scope: `${cha?.chaId ?? ""}|${purpose}`, tools: profile.search === "auto" }); for (const x of gemcache?.takeStorage?.() ?? []) { const c2 = storageCost(x.tokens, x.seconds, storagePrice(profile.pricing, profile.model)); store.addUsage({ at: now(), purpose, profile: profile.id, model: profile.model, cha: cha?.chaId ?? "", usage: null, cost: c2, storeCost: c2, saved: 0, ms: 0, via: "cache-store" }).catch?.(() => {}); }
     const upstreamStream = wantStream !== "off";
     const learnKey = `${cha?.chaId ?? ""}|${purpose}|${profile.id}`, learnOn = !!profile.cache?.learn; const prevTurnHashes = learnOn ? prevTurns.get(learnKey) ?? null : null; if (learnOn) { try { prevTurns.set(learnKey, turnHashesOf(gc.messages)); } catch { /* 학습만 건너뜀 */ } }

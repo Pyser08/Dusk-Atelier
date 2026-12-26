@@ -74,11 +74,10 @@ test("큰 기록도 눌러 담아 반드시 저장하고, 옛 모양도 읽는�
   await g.apply([...chat.message.map((m) => ({ role: m.role === "user" ? "user" : "assistant", memo: m.chatId, content: `<${m.data}>` })), { role: "system", content: "[Dusk Long-Term Memory]\n- 기록" }], chat, "c|big", { append: true, autoFit: true });
   await g.flush(); const v = await readPacked(kv.get("dusk-cache-ledger")); assert.ok(v.chats["c|big"].at > 0, "한도를 넘어도 이번 기록이 남는다");
 });
-test("60분 넘게 쉰 턴: 쌓인 글이 적으면 이어 보내 보고, 두 번 안 걸리면 예전처럼 새로 시작한다", async () => {
+test("60분 넘게 쉰 턴: 쌓인 글이 적으면 이어 보내고, 캐시가 남았을 리 없는 30시간 뒤에는 새로 시작한다", async () => {
   const at = Object.fromEntries([6, 9, 12, 15].map((t) => [t, { gapMin: 90 }])), sc = { model: G4, turns: 16, old: 20 }, cold = (r) => r.filter((x) => x.af === "cold").map((x) => x.turn);
-  assert.deepEqual(cold(await quiet({ ...sc, at })), [12, 15], "캐시가 60분 만에 사라지는 서버: 두 번 겪고 나서 새로 시작");
   const was = process.env.SIM_TTL; process.env.SIM_TTL = "600"; try { assert.deepEqual(cold(await quiet({ ...sc, at })), [], "캐시가 오래 남는 서버: 계속 이어 보낸다"); } finally { if (was == null) delete process.env.SIM_TTL; else process.env.SIM_TTL = was; }
-  assert.deepEqual(cold(await quiet({ ...sc, at: { 8: { gapMin: 60 * 13 } } })), [8], "12시간 넘게 쉬면 바로 새로 시작");
+  assert.deepEqual(cold(await quiet({ ...sc, at: { 8: { gapMin: 60 * 31 } } })), [8], "30시간 넘게 쉬면 바로 새로 시작");
 });
 test("되감은 턴은 캐시 상자에서 '달라졌다'가 아니라 앞 요청에서 이어 붙였다고 알린다", () => {
   const r = { n: 8, input: 50000, gap: 60e3, model: G4, append: { on: true, rewind: 2 } }; assert.match(verdict({ ...r, cached: 45000 }, null)[1], /2번 앞 요청에서 이어 붙였고, 그 캐시가 걸렸어요/); assert.match(verdict({ ...r, cached: 0 }, null)[1], /캐시가 남아 있지 않았어요/); assert.match(cacheNote({ ...r, cached: 0 }), /2번 앞 요청/);

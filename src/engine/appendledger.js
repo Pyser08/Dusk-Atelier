@@ -4,7 +4,7 @@
 // 이미 앞 블럭에 있는 줄은 빼고 새·바뀐 줄만 넣는다(TokenSaver 방식). 앞쪽 대화가 빠지거나 한도를 넘으면 새로 시작. 원본은 바꾸지 않는다.
 import { TAIL_MARK } from "./gemtail.js";
 import { DIFF_HEAD, diffCell, firstLine, sharedShare } from "./celldiff.js";
-import { CAP_MOST, REWIND_BIAS, perTurn } from "./rewind.js";
+import { CAP_MOST, REWIND_BIAS, perTurn, ahead } from "./rewind.js";
 export const LEDGER_HEAD = "[Dusk · notes for this turn — earlier Dusk notes above still apply unless changed here]\n";
 export const LEDGER_SHORT = "[Dusk · notes for this turn — background for you, not the user's words; show it through behavior, never recite or explain it; weak points, secrets and desires are only hinted at unless the scene needs them said]\n";   // 두 번째 블럭부터(같은 안내 반복 안 함)
 // 머리줄 짧은 이름: "[Dusk Memory — 안내…]" → "[Dusk Memory]"
@@ -136,7 +136,7 @@ function freshText(tails, seen) {
 
 // cells=false(12-09 Gemini 3): 지난 턴 로어북 칸은 다시 넣지 않는다. Gemini 3은 앞부분만 같으면 캐시돼서 필요 없고, 큰 로어북이면 매 턴 그만큼 입력이 불어나
 // 한도(CELL_MAX)에 닿을 때마다 새로 시작했다(시뮬: 턴당 8천 자 로어북 40턴 비용 +39%). Gemini 4는 직전 요청 전체가 이어져야 해서 그대로
-export function appendLedger(messages, L, { cells = true, liftPost = false, fixedFront = true, cellDiff = false, staticRun = STATIC_RUN, capOf = null, extra = 0, due = false, rewind = null, sure = false } = {}) {   // staticRun: 12-15 자동 맞춤을 켜면 1(첫 턴부터 고정 지침을 앞으로 — 나중에 바뀌어도 자동 맞춤이 '대신함'으로 받는다)
+export function appendLedger(messages, L, { cells = true, liftPost = false, fixedFront = true, cellDiff = false, staticRun = STATIC_RUN, capOf = null, extra = 0, due = false, rewind = null, sure = false, rest = null } = {}) {   // staticRun: 12-15 자동 맞춤을 켜면 1(첫 턴부터 고정 지침을 앞으로 — 나중에 바뀌어도 자동 맞춤이 '대신함'으로 받는다)
   const src = Array.isArray(messages) ? messages : []; if (L) L.back = null;
   const tails = src.filter(isTail); // 12-14: 이번 턴에 옮길 글이 없어도 지난 턴에 끼워 둔 글이 있으면 그대로 다시 넣는다 — 예전엔 원래 요청을 그대로 보내 그 글이 통째로 빠져, 기억을 끈 채팅에서 그 턴과 다음 턴이 모두 깨졌다
   if (!L || (!tails.length && ![...L.blocks.values()].some(Boolean) && !L.cells?.size && !L.post?.size)) return { messages: src, reset: false };
@@ -191,18 +191,24 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   // 12-26 되감기(engine/rewind.js): 한도를 넘으면 처음부터 다시 보내지 않고, 덜 쌓였던 앞 턴의 요청으로 돌아가 거기서 이어 붙인다. rewind: 돌아갈 수 있는 앞 요청 [{ key, extra }] (최근 것부터)
   //   그 뒤 턴에 붙인 글은 버리고, 아직 맞는 줄은 이번 블럭에 다시 담긴다(freshText가 남은 블럭에 없는 줄을 모두 싣는다)
   //   어디로 돌아갈지(또는 새로 시작할지)는 한 턴 평균 비용으로 고른다: 이번 턴에 더 내는 값 ÷ 다음 한도까지 갈 턴 수 + 그동안 쌓인 글을 캐시 값으로 읽는 값(engine/rewind.js perTurn)
-  const backTo = () => {
+  const backTo = (price = null) => {
     if (!rewind?.length) return null; const len = (m) => (typeof m?.content === "string" ? m.content.length : 0), base = list.reduce((n, m) => n + len(m), 0), turns = Math.max(1, L.order.filter((k) => k !== cur).length - 1), cl0 = cellsLen(L, cur), room = { cap, cellCap, g: all / turns, gc: cl0 / turns };
     let best = null; for (const c of rewind) { const at = alias.get(c.key) ?? c.key, i = L.order.indexOf(at), keep = i >= 0 ? L.order.slice(0, i + 1).filter((k) => k !== cur) : [], gone = L.order.filter((k) => k !== cur && !keep.includes(k)); if (!keep.length || (!gone.length && !((c.extra ?? 0) < extra))) continue;
       const B = keep.map((k) => L.blocks.get(k)).filter(Boolean), t = freshText(tails, sentLines(B)), n = (B.length ? B.reduce((x, v) => x + v.length, 0) - B[0].length + t.length : 0) + (c.extra ?? 0), cl = cellsLen({ ...L, cells: new Map([...L.cells].filter(([k]) => keep.includes(k))), post: new Map([...L.post].filter(([k]) => keep.includes(k))) }, cur);
-      if (Math.max(n / cap, cl / cellCap) > CAP_MOST) continue; const j = list.findIndex((m) => isChat(m) && keyOf(m) === at), fresh = (j < 0 ? base : list.slice(j + 1).reduce((x, m) => x + len(m), 0)) + t.length, cost = perTurn({ ...room, n, cl, fresh, all: base + n + cl, p: c.p ?? 0.8 });
+      if (Math.max(n / cap, cl / cellCap) > CAP_MOST) continue; const j = list.findIndex((m) => isChat(m) && keyOf(m) === at), fresh = (j < 0 ? base : list.slice(j + 1).reduce((x, m) => x + len(m), 0)) + t.length, one = { ...room, base, n, cl, fresh, all: base + n + cl, p: c.p ?? 0.8 }, cost = (price ?? perTurn)(one);
       if (!(best?.cost <= cost)) best = { key: c.key, gone, text: t, n, cl, cost }; }
-    const read = 0.1 * base;   // 어느 쪽이든 매 턴 읽는 몫까지 더해 견준다
+    if (price) return best; const read = 0.1 * base;   // 어느 쪽이든 매 턴 읽는 몫까지 더해 견준다
     return best && best.cost + read <= (perTurn({ ...room, n: 0, cl: 0, fresh: base + freshText(tails, sentLines([])).length, all: base, p: 1 }) + read) * REWIND_BIAS ? best : null; };
+  // 12-26 오래(60분 넘게) 쉬었지만 캐시가 남았다고 본 턴(rest: { p 남았을 확률, min 쉰 분 }): 그대로 이어 가기와 덜 쌓였던 앞 요청으로 돌아가기 가운데 앞으로 REST_AHEAD턴 동안 싼 쪽(engine/rewind.js ahead). 새로 시작할지는 그 앞에서 정한다(data/gemtail.js coldGo)
+  const restPick = () => {
+    const len = (m) => (typeof m?.content === "string" ? m.content.length : 0), base = list.reduce((n, m) => n + len(m), 0), turns = Math.max(1, L.order.filter((k) => k !== cur).length - 1), cl = cellsLen(L, cur), b = backTo(ahead); if (!b) return null;
+    const prevU = list.slice(0, lu).findLastIndex(isChat), fresh = list.slice(Math.max(0, prevU)).reduce((x, m) => x + len(m), 0) + text.length;
+    return b.cost < ahead({ cap, cellCap, g: all / turns, gc: cl / turns, base, n: all, cl, fresh, all: base + all + cl, p: rest.p }) ? b : null; };
   let rewound = null;
   // sure: 이 연결에서 되감은 턴에 캐시가 실제로 걸렸다 → 비워도 깨지지 않으니 한도까지 버티지 않고 가장 싼 때에 되감는다(입력이 준다)
   const full = overBlocks || overCells, early = !full && sure && !!rewind?.length && (all > capAt(L.maxChars, all, 0, true) || cellsLen(L, cur) > capAt(CELL_MAX, cellsLen(L, cur), 0, true));
-  if ((full || early) && !due) { const b = backTo(); if (b) { rewound = L.back = b.key; for (const k of b.gone) { L.blocks.delete(k); L.cells.delete(k); L.post.delete(k); L.byText.delete(k); L.full?.delete(k); } L.order = L.order.filter((k) => !b.gone.includes(k)); text = b.text; L.grew = { key: cur, all: b.n, cl: b.cl, add: [], cadd: [] }; L.near = L.next = false; why = `쌓인 글이 한도를 넘어 덜 쌓였던 앞 요청으로 돌아가 이어 붙임`; } }
+  const rested = rest && !full && !due && L.order.some((k) => k !== cur) ? restPick() : null;
+  if ((full || early || rested) && !due) { const b = rested ?? backTo(); if (b) { rewound = L.back = b.key; for (const k of b.gone) { L.blocks.delete(k); L.cells.delete(k); L.post.delete(k); L.byText.delete(k); L.full?.delete(k); } L.order = L.order.filter((k) => !b.gone.includes(k)); text = b.text; L.grew = { key: cur, all: b.n, cl: b.cl, add: [], cadd: [] }; L.near = L.next = false; why = rested ? `${rest.min}분 쉬고 와서 덜 쌓였던 앞 요청으로 돌아가 이어 붙임` : `쌓인 글이 한도를 넘어 덜 쌓였던 앞 요청으로 돌아가 이어 붙임`; } }
   else if ((L.near || L.next) && !due && backTo()) L.near = L.next = false;   // 되감으면 깨지지 않으니 새로 시작한다고 예고하지 않는다
   // 12-16 #218: 루네가 버그로 봤다. 한도를 넓혀도 비용은 같거나 늘어남(쌓인 글 값 vs 새로 시작 한 턴, 최적 간격 8~13턴·지금 약 7턴)
   if (!rewound && (overBlocks || overCells || due) && L.order.length) { reset = true; why = overBlocks || !overCells ? "쌓인 기억 글이 한도를 넘음(옮긴 로어북 항목 포함) — 일부러 새로 시작, 비용상 정상(몇 턴에 한 번 이 턴만 깨짐)" : "쌓인 로어북 글이 한도를 넘음 — 일부러 새로 시작, 비용상 정상(몇 턴에 한 번 이 턴만 깨짐)"; clear(L, chats[0], textKey(chatMsgs[0])); text = freshText(tails, seen()); L.byText.set(cur, textKey(list[lu])); }

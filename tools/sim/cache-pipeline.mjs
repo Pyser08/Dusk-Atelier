@@ -155,7 +155,7 @@ export async function run(sc) {
       const brk = (prevPct != null && pct < prevPct - 12 && !ev.expect) || g4miss; rows.push({ turn, pct, brk, g4miss, why, af: sentX?.append?.af ?? "", ap: sentX?.append?.why ?? "", tailTok, newTok: estTok(v.slice(k)), hitTok: estTok(v.slice(0, k)), allTok: estTok(v), oldTok, rw: sentX?.append?.rewind ?? 0, at: v.slice(Math.max(0, k - 40), k + 60).replace(/\n/g, "⏎") }); prevPct = ev.expect ? null : pct; }
     // 12-26 직전 요청의 캐시도 수명(SIM_TTL분)이 지나면 없다 — 예전엔 90분을 쉬어도 늘 걸린다고 쳐서, 오래 쉰 턴이 실제보다 좋게 나왔다
     // 12-23 서버가 돌려줄 실제 숫자로 답을 적고, 앱처럼 그 턴의 캐시를 읽게 한다(배우는 기능들이 보는 값). srvMiss: n턴마다 서버가 캐시를 못 씀 → 이어짐은 우리 탓이 아니므로 점수(g4miss)엔 넣지 않고 비용에만
-    { const x = rows.at(-1), all = estTok(v), srv = !!(sc.srvMiss && turn % sc.srvMiss === 0), g4 = /gemini-4/.test(sc.model ?? "") || sc.g4, dead = now - (rows.sent?.at(-1)?.at ?? now) > (+(process.env.SIM_TTL ?? 60)) * 60e3, hit = !prev || x?.turn !== turn || srv ? 0 : !x.g4miss && !dead ? x.hitTok : g4 ? x.oldTok : 0; (rows.cost ??= []).push((all - hit) + hit * 0.1); if (x?.turn === turn) x.srv = srv;
+    { const x = rows.at(-1), all = estTok(v), srv = !!(sc.srvMiss && turn % sc.srvMiss === 0), g4 = /gemini-4/.test(sc.model ?? "") || sc.g4, dead = now - (rows.sent?.at(-1)?.at ?? now) > (+(process.env.SIM_TTL ?? 60)) * 60e3, hit = !prev || x?.turn !== turn || srv ? 0 : !x.g4miss && !dead ? x.hitTok : g4 ? x.oldTok : 0; (rows.cost ??= []).push((all - hit) + hit * 0.1); (rows.tok ??= []).push({ turn, all, hit, gap: ev.gapMin ?? 0, reload: !!ev.reload, dead, first: !prev, srv }); if (x?.turn === turn) x.srv = srv;
       const l = logs[0]; if (l && l.timestamp === now + 5) l.response = sc.router || sc.relay ? JSON.stringify({ usage: { prompt_tokens: all, completion_tokens: 800, prompt_tokens_details: { cached_tokens: hit } } }) : JSON.stringify({ usageMetadata: { promptTokenCount: all, cachedContentTokenCount: hit, candidatesTokenCount: 800 } });
       if (sentX && process.env.READ !== "0") { const r = await inj.gemTail.read(sentX.key, sentX.sentAt, sentX.needle ?? "", now + 30e3); if (process.env.RD) console.log("READ", turn, r && [r.input, r.cached, r.own?.rest]); } }
     prev = v; (rows.sent ??= []).push({ at: now, v }); if (rows.sent.length > 60) rows.sent.shift(); rows.first ??= out.find((m) => m.memo && m.memo !== "dusk-lore")?.memo; rows.chatWas = chat.message.map((m) => [m.chatId, m.data]); rows.chatLast = chat.message.at(-1)?.chatId;
@@ -296,7 +296,7 @@ export const SCENARIOS = { ...HUB,
   bigDepth0_4: { model: G4, bigDepth0: true, turns: 80 }, bigDepth0_3: { model: G3, bigDepth0: true, turns: 80 },
   trailNL4: { model: G4, trailNL: true, wikiGap: 3 }, trailNL3h: { model: G3, trailNL: true, wikiGap: 4, hoist: true },
   aux4: { model: G4, aux: true }, aux3cut: { model: G3, aux: true, limit: 8000, turns: 30 },
-  seedVol4: { model: G4, seedVolPreset: true, turns: 30, at: { 25: { gapMin: 61, expect: true } } },
+  seedVol4: { model: G4, seedVolPreset: true, turns: 30, at: { 25: { gapMin: 31 * 60, expect: true } } },   // 12-26 61분 → 31시간: 이제 60분 쉬었다고 비우지 않는다(engine/cachelearn.js coldOdds)
   coldStatic4: { model: G4, postHistory: () => "<Rules>\n" + "출력 규칙 ".repeat(120) + "\n</Rules>", turns: 18, at: { 10: { gapMin: 61, expect: true } } },
   prefill4: { model: G4, prefill: true, postHistory: () => "<Rules>\n" + "출력 규칙 ".repeat(120) + "\n</Rules>" }, prefill3: { model: G3, prefill: true },
   alt4: { model: G4, alt: true, turns: 20 }, alt3cut: { model: G3, alt: true, turns: 40, limit: 8000 },

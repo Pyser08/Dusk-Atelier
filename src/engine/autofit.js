@@ -248,7 +248,7 @@ function autoFit0(S, list, { cold = false, maxChars = null, capOf = null, whole 
     if (r > 0) for (let i = r - 1; i >= 0; i--) if (drop.has(keyCell(t[i]))) t.splice(i, 1);
     if (seal && grew) { const g = t.findIndex(isChat); t[g] = { ...t[g], content: grew, ...(t[g][PK] ? { [PK]: { ...t[g][PK], pre: "" } } : {}) }; }
     if (!seal && K.length) t.splice(0, 0, ...old);
-    if (seal && r < 0) { const now = new Set(P.slice(pe).map(keyCell)); return t.filter((m) => !now.has(keyCell(m))); }   // 다시 생성: 같은 뒤 지침은 이미 끝에 있다
+    if (seal && r < 0) { const now = new Set(P.slice(pe).map(keyCell)); return t.filter((m) => !now.has(keyCell(m)) || (S.gone?.size && unitsOf(strOf(m)).some((u) => S.gone.has(u)))); }   // 다시 생성: 같은 뒤 지침은 이미 끝에 있다. 12-26 단 '이제 적용 안 됨'으로 알린 뒤 다시 켠 지침은 한 번 더 싣는다 — 빼면 모델은 꺼진 줄 안다
     if (held.length) { const add = held.filter((m) => !isOwn(m) && !isChat(m)); for (const m of add) S.carry.add(keyCell(m)); S.chars += add.reduce((x, m) => x + strOf(m).length, 0); }
     return t;
   };

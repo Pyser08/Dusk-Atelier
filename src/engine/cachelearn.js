@@ -34,3 +34,16 @@ export const learnFromJSON = (j) => (j && Number.isFinite(j.ok) && Number.isFini
 // 12-26 되감은 턴(engine/rewind.js)에 앞 요청의 캐시가 정말 걸렸는지 센 값 → 다음에도 걸릴 확률. 처음엔 0.875로 보고(허브: 5분 넘게 쉰 턴도 이어진 턴의 89%만큼 걸렸다), 다른 채팅에서 배운 값을 여덟 번까지 섞는다
 export function backRate(B, all = null) { const n = (all?.ok ?? 0) + (all?.bad ?? 0), w = n > 8 ? 8 / n : 1, ok = (B?.ok ?? 0) + (all?.ok ?? 0) * w, bad = (B?.bad ?? 0) + (all?.bad ?? 0) * w; return { p: (ok + 3.5) / (ok + bad + 4), sure: ok >= 2 && ok >= bad * 4, dead: bad >= 3 && !(ok > 0) }; }
 export function countBack(B, { cached, tok }) { if (!(tok > 0) || !(cached >= 0)) return B; const o = B ?? { ok: 0, bad: 0 }; if (cached >= tok * 0.6) o.ok++; else if (cached < tok * 0.25) o.bad++; if (o.ok + o.bad > 20) { o.ok *= 0.8; o.bad *= 0.8; } return o; }
+// 12-26 오래(60분 넘게) 쉰 뒤에도 앞 요청의 캐시가 남아 있을 확률. 예전엔 60분이 넘으면 '사라졌다'고 보고 통째로 새로 시작했다(허브 1.7.8 이상: 그렇게 비운 371턴의 98%가 0%).
+//   근거: 구글 문서(Gemini 4 메모리 최대 24시간, 밀려나면 SSD에 최대 12시간 · Gemini 3은 메모리만, 모두 보장 없음) · 신고 기록 27시간 뒤 99%(#352), 14.4시간 뒤 61%(#293) · 5~60분 쉬고 이어 보낸 약 1,690턴의 놓침 23%(5분 안은 27%)로 줄어드는 기미가 없다
+//   시작값은 어림이다 → 이어 보내 본 결과를 [쉰 분, 걸렸나]로 적어 이 사람·이 연결의 값으로 옮겨 간다. 5시간에 사라졌으면 10시간도 사라졌고, 10시간에 남았으면 5시간도 남았다고 본다(몇 번이면 그 연결의 수명을 안다)
+export const COLD_MOST = 30 * 3600e3, COLD_TRIES = 12;
+const coldStart = (gap) => (gap <= 3 * 3600e3 ? 0.7 : gap <= 12 * 3600e3 ? 0.55 : gap <= 24 * 3600e3 ? 0.4 : 0.2);
+export function coldOdds(gap, tries = []) {
+  if (!(gap <= COLD_MOST)) return 0; const W = 2, m = gap / 60e3; let ok = 0, bad = 0;
+  for (const [t, hit] of tries) { if (hit ? t >= m * 0.9 : t <= m * 1.1) hit ? ok++ : bad++; }
+  return (ok + coldStart(gap) * W) / (ok + bad + W);
+}
+/** 오래 쉬고 이어 보낸 턴의 결과를 적는다. 어중간하게 걸린 턴은 세지 않는다 */
+export function coldNote(tries, { gap, cached, tok }) { const l = Array.isArray(tries) ? tries : []; if (!(tok > 0) || !(cached >= 0) || !(gap > 0)) return l; const hit = cached >= tok * 0.6 ? 1 : cached < tok * 0.25 ? 0 : null; return hit == null ? l : [...l, [Math.round(gap / 60e3), hit]].slice(-COLD_TRIES); }
+export const coldFromJSON = (j) => (Array.isArray(j) ? j.filter((e) => Array.isArray(e) && Number.isFinite(e[0]) && (e[1] === 0 || e[1] === 1)).map((e) => [e[0], e[1]]).slice(-COLD_TRIES) : []);

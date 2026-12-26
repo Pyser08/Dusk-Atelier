@@ -23,7 +23,8 @@ test("1~3분 간격이면 예전처럼 서버 쪽, 3분이 넘으면 '시간'", 
 });
 test("Gemini(4 말고) 앞쪽에서 글이 바뀐 턴은 서버 탓이 아니라 글 바뀜", () => {
   const xx = x({ tokRatio: 0.13, restRatio: 0.8, where: "대화 8번째(user)" });
-  assert.equal(verdict(R({ model: "gemini-3.1-pro-preview", cached: 1680 }), xx)[0], "text");
+  assert.equal(verdict(R({ model: "gemini-2.5-pro", cached: 1680 }), xx)[0], "text");
+  assert.equal(verdict(R({ model: "gemini-3.1-pro-preview", cached: 1680 }), xx)[0], "gen4tail", "12-26 Gemini 3도 직전 요청이 통째로 이어져야 걸린다 — 갈라진 자리를 짚어 준다");
   assert.equal(verdict(R({ model: "gpt-5", cached: 1680 }), xx)[0], "model", "OpenAI는 앞부분 일부도 캐시하므로 그대로");
   assert.equal(verdict(R({ model: "gemini-3.1-pro-preview", cached: 1680 }), x({ tokRatio: 0.95, restRatio: 0.01, where: "대화 12번째(model)" }))[0], "model", "끝쪽에서 갈라졌으면 그대로");
 });
