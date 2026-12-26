@@ -20,7 +20,7 @@ const long = (i, n = 40) => Array.from({ length: n }, (_, k) => `그녀는 ${i}�
 const modProf = (k) => `### Profile: 모듈 인물 ${k}\n` + Array.from({ length: 120 }, (_, i) => `- 모듈 인물 ${k}의 성격과 무공 설명 줄 ${i}번입니다`).join("\n");   // 12-12 #167: 큰 모듈 로어
 export async function run(sc) {
   const kv = new Map(), logs = []; let now = 1.8e12; const realNow = Date.now; Date.now = () => now;
-  const chats = [{ id: "t", message: [] }, { id: "t2", message: [] }]; let cur = 0, chat = chats[0]; for (let k = 0; k < (sc.old ?? 0); k++) chat.message.push({ role: "user", data: `옛말 ${k}: 번호 ${k}`, chatId: "ou" + k }, { role: "char", data: `옛 응답 ${k}: ${long(1000 + k)}`, chatId: "oa" + k });
+  const chats = [{ id: "t", message: [] }, { id: "t2", message: [] }]; let cur = 0, chat = chats[0]; for (let k = 0; k < (sc.old ?? 0); k++) chat.message.push({ role: "user", data: `옛말 ${k}: 번호 ${k}`, chatId: "ou" + k }, { role: "char", data: `옛 응답 ${k}: ${long(1000 + k, sc.replyN)}`, chatId: "oa" + k });
   let sentX = null; const char = { chaId: "c", name: "봇", globalLore: [] };
   const mkApi = () => { const api = { getDatabase: async () => ({ username: "유리아", personas: [{ name: "유리아" }], plugins: [], ...(sc.modLore ? { enabledModules: sc.modLore === "off" ? [] : ["m1"], modules: [{ id: "m1", lorebook: [0, 1, 2].map((k) => ({ key: "인물" + k, content: `{{#if {{? {{getglobalvar::toggle_x}}=1}}}}\n${modProf(k)}\n{{/if}}` })) }] } : {}) }), requestPluginPermission: async () => true, getFetchLogs: async () => logs.slice(),
     pluginStorage: { getItem: async (k) => kv.get(k) ?? null, setItem: async (k, v) => { kv.set(k, v); }, removeItem: async (k) => { kv.delete(k); } },
@@ -41,6 +41,7 @@ export async function run(sc) {
     if (ev.newChat) { cur = 1; chat = chats[1]; prev = null; prevPct = null; await new Promise((r) => setTimeout(r, 700)); }   // 12-12 새 채팅으로 옮김(저장 지문 시험)
     hang = !!ev.slow;
     if (ev.gapMin) now += ev.gapMin * 60e3;
+    if (sc.rewrite) sc.rewrite(chat.message, turn);   // 12-26 #347: 모듈이 저장된 옛 답변을 고쳐 쓰는 채팅
     if (ev.editOld != null) chat.message[ev.editOld] = { ...chat.message[ev.editOld], data: chat.message[ev.editOld].data + " (고침)" };
     if (ev.deleteLast) chat.message.splice(-2, 2);
     if (ev.deleteMany) chat.message.splice(-ev.deleteMany, ev.deleteMany);
@@ -151,7 +152,7 @@ export async function run(sc) {
       const l = logs[0]; if (l && l.timestamp === now + 5) l.response = sc.router ? JSON.stringify({ usage: { prompt_tokens: all, completion_tokens: 800, prompt_tokens_details: { cached_tokens: hit } } }) : JSON.stringify({ usageMetadata: { promptTokenCount: all, cachedContentTokenCount: hit, candidatesTokenCount: 800 } });
       if (sentX && process.env.READ !== "0") { const r = await inj.gemTail.read(sentX.key, sentX.sentAt, sentX.needle ?? "", now + 30e3); if (process.env.RD) console.log("READ", turn, r && [r.input, r.cached, r.own?.rest]); } }
     prev = v; rows.first ??= out.find((m) => m.memo && m.memo !== "dusk-lore")?.memo; rows.chatWas = chat.message.map((m) => [m.chatId, m.data]); rows.chatLast = chat.message.at(-1)?.chatId;
-    const reply = { role: "char", data: `응답 ${turn}: ${long(turn)}${NL}`, chatId: "a" + turn, generationInfo: { ...(sc.mcInfo || sc.mcMax ? { maxContext: sc.risuMaxTok ?? sc.mcMax } : {}), model: (sc.claudeAt && turn >= sc.claudeAt[0] && turn <= sc.claudeAt[1] ? "claude-sonnet-4.5" : sc.oneOff === turn ? sc.model2 : sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview" } };
+    const reply = { role: "char", data: `응답 ${turn}: ${long(turn, sc.replyN)}${NL}`, chatId: "a" + turn, generationInfo: { ...(sc.mcInfo || sc.mcMax ? { maxContext: sc.risuMaxTok ?? sc.mcMax } : {}), model: (sc.claudeAt && turn >= sc.claudeAt[0] && turn <= sc.claudeAt[1] ? "claude-sonnet-4.5" : sc.oneOff === turn ? sc.model2 : sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview" } };
     if (ev.cont) { const l = chat.message.at(-1); chat.message[chat.message.length - 1] = { ...l, data: l.data + ` 이어서 ${turn}: ` + long(turn, 10) }; }   // 12-10 이어쓰기: 마지막 응답 뒤로 이어 씀
     else if (ev.regen) chat.message.splice(-1, 1, reply); else chat.message.push(reply);
     now += 60e3;

@@ -1,7 +1,7 @@
 const $ = (s, r = ROOT) => r.querySelector(s), $$ = (s, r = ROOT) => [...r.querySelectorAll(s)], Q = new URLSearchParams("");
 /* 창이 떠 있을 때만 듣는다(리스 화면의 글쇠를 건드리지 않게) */
 const LISN = new WeakMap(), addEventListener = (t, f, o) => { let g = LISN.get(f); if (!g) LISN.set(f, g = (e) => { if (app.getClientRects().length) f(e); }); globalThis.addEventListener(t, g, o); }, removeEventListener = (t, f, o) => globalThis.removeEventListener(t, LISN.get(f) ?? f, o);   // 감싼 것으로 떼어야 떨어진다
-const ic = (n) => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`, esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const ic = (n) => `<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`, esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const IMG = H.img, app = $("#app"), calm = { mq: matchMedia("(prefers-reduced-motion: reduce)"), get matches() { return this.mq.matches || app.dataset.lkRm === "1"; } };
 
 /* ── 스프링: 어디서 끼어들어도 지금 위치와 속도에서 이어진다 ── */
