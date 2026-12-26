@@ -26,6 +26,7 @@ import { normalizeTheme, parseThemeCode, simpleTheme } from "../theme.js";
 import { sizeOf } from "../lookparts.js";
 import { icon } from "../icons.js";
 import { h } from "../dom.js";
+import { logFailure } from "../../data/memlog.js";
 import { loadUserName, watchUserName } from "../screens/memory/username.js";
 import { TABS, SECTION_NAMES, tabHidden, tabMissing } from "../tabs.js";
 
@@ -145,7 +146,7 @@ export function createMoonHost({ win, body, state, prefs, go, moved, close, getC
     if (!make) { wiki = wfrom = null; wst = "old"; return; }
     if (make !== wfrom) { wfrom = make; wiki = make(ctx, { toast: (t) => API?.toast(t), changed: (o) => API?.wiki(o), progress: (o) => API?.prog(o) }); }
     try { const c = await ctx.memory?.switches?.currentChat?.({ fresh: true }); if (!c) { wst = "ok"; API?.wiki({ people: [], lock: [], none: true, noChat: true }); return; } const r = await wiki.load({ chaId: c.chaId, chatId: c.chatId, ci: c.ci, ti: c.ti }); wst = r?.other ? "old" : "ok"; }
-    catch (e) { console.log("[Dusk 달] 인물위키를 읽지 못했어요", e?.stack ?? e); wst = "old"; }
+    catch (e) { console.log("[Dusk 달] 인물위키를 읽지 못했어요", e?.stack ?? e); logFailure({ area: "인물 위키 화면", title: "기록을 읽지 못해 옛 화면으로 열어요", error: e }); wst = "old"; }
   }
   // 화면마다 다시 읽을 것
   const bad = (e) => { console.log("[Dusk 달] 기억 화면을 읽지 못했어요", e?.stack ?? e); API?.toast(`읽지 못했어요: ${String(e?.message ?? e).replace(/</g, "&lt;")}`); };

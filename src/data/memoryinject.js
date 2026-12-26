@@ -54,7 +54,7 @@ import { untail } from "../engine/gemtail.js";
 import { createGemTail } from "./gemtail.js";
 import { dropSystem, liftSystem } from "./rolecells.js";
 import { estimateTokens } from "../engine/tokens.js";
-import { trimCovered, trimSaved, storyBlock, storyIndex, turnsAfter, cutUntil, soloCut, firstInRequest, slidFront, needContext, memoIds, chatTokens, CUT_LIMIT, STORY_MARK } from "../engine/historytrim.js";
+import { trimCovered, trimSaved, storyBlock, storyIndex, turnsAfter, cutUntil, CUT_EARLY, soloCut, firstInRequest, slidFront, needContext, memoIds, chatTokens, CUT_LIMIT, CUT_FULL, STORY_MARK } from "../engine/historytrim.js";
 // 위키 훅(pot cleanContent)과 같은 정리: 글 앞뒤 공백 제거(여러 번 해도 같음). 바뀐 칸만 새 객체
 const trimPart = (p) => (p && typeof p === "object" && typeof p.text === "string" && p.text !== p.text.trim() ? { ...p, text: p.text.trim() } : p);
 export function trimAll(list) {
@@ -483,9 +483,14 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         //   → 리스 최대 컨텍스트에서 고정 몫(system 칸·기억 블록)을 뺀 만큼(오차 여유 10%)을 이 채팅의 한도로. 리스를 아주 크게(100만 이상) 둔 사람은 그대로
         const rMax = risuMaxOf(msgs); let room = null;
         if (rMax && rMax < 1e6) { room = Math.floor((rMax - respNow() - fixedTokens(messages) - Number(c.manifest?.tokens ?? estimateTokens(c.text ?? ""))) * 0.9); if (room >= LEARN_MIN && room < lim) lim = room; }
-        if (hold > 0 && lim < c.limit) lim = Math.min(c.limit, lim + hold);
+        // 12-26 신고 #347: 붙들기로 늦춘 한도와 '쌓인 기억 글'을 아무도 창에 견주지 않아, 리스 최대 컨텍스트 12만에 12.4만을 보냈다
+        //   → 보낼 글 전체가 창(Gemini는 1.3배까지)을 넘으면 늦추지 않고 바로 자른다. 쌓인 글이 곧 새로 시작할 턴에도 함께 잘라 캐시가 두 번 깨질 것을 한 번으로 겹친다
+        const pile = autoFitOn && appendOn ? gemTail.piled?.(`${cur.character.chaId}|${chatKeyOf(cur.chat, cur.ti ?? 0)}`) ?? { tok: 0, k: 1 } : { tok: 0, k: 1 };
+        const whole = (chatTokens(msgs, held + 1) + fixedTokens(messages) + Number(c.manifest?.tokens ?? estimateTokens(c.text ?? "")) + pile.tok) * pile.k + respNow();   // k: 직전 답에 찍힌 실제 입력 토큰 ÷ 우리 어림
+        const full = !!(rMax && rMax < 1e6 && (pile.tok > 0 || hold > 0) && whole > rMax * (pile.loose ?? 1));
+        if (hold > 0 && lim < c.limit && !full) lim = Math.min(c.limit, lim + hold);
         // 12-15 사용자 결정: 7분 넘게 쉬어 캐시가 이미 식은 턴(허브 기록: Gemini 4는 7분 넘으면 0%)엔 한도의 70%만 차도 미리 자른다 — 깨짐을 겹친다
-        const lastAt = lastReqAt.get(tk), early = !!(lastAt && Date.now() - lastAt > EARLY_CUT_MS); lastReqAt.delete(tk); lastReqAt.set(tk, Date.now()); cap30(lastReqAt);
+        const lastAt = lastReqAt.get(tk), rested = !!(lastAt && Date.now() - lastAt > EARLY_CUT_MS), early = full ? CUT_FULL : rested || !!pile.near; lastReqAt.delete(tk); lastReqAt.set(tk, Date.now()); cap30(lastReqAt);
         let r = cutUntil(msgs, { held, limit: lim, coveredAt: c.coveredAt, early }), beyond = false;
         // 12-16 사용자 결정: 기억 분석이 밀려 Dusk가 정리된 곳까지만 자르는 사이, 리스가 이미 정리 안 된 곳까지 매 턴 잘라 캐시가 매 턴 깨졌다
         //   → 리스가 이미 잘라 요청에 없는 말은 어차피 모델이 못 본다. 그때는 정리 여부와 상관없이 Dusk가 한꺼번에 잘라 리스 자르기를 대신한다
@@ -506,7 +511,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
           ctxNeed = r.moved && !hard ? { at: Date.now(), v: needContext({ risuMax: rMax, lim, set: c.limit, per, over: respNow() + fixedTokens(messages) + Number(c.manifest?.tokens ?? estimateTokens(c.text ?? "")) }) } : null;
           if (ctxNeed?.v) logEvent({ area: "기억 넣기", title: `리스 최대 컨텍스트가 작아 약 ${ctxNeed.v.turns}턴마다 옛 대화를 잘라요. ${ctxNeed.v.need.toLocaleString()} 이상으로 올리면 캐시가 더 오래 이어져요(모델이 그만큼 받을 수 있을 때만)` }); } catch { /* 안내만 */ }
         if (heldUntil.get(tk) !== tu) { heldUntil.delete(tk); heldUntil.set(tk, tu); cap30(heldUntil); saveHeld(); }
-        if (r.moved) logEvent({ area: "기억 넣기", title: early && chatTokens(msgs, held + 1) <= lim ? "오래 쉬어 캐시가 이미 식은 턴이라, 한도 전에 미리 최근 20%만 남기고 옛 대화를 잘랐어요" : "대화 기록이 한도를 넘어 최근 20%만 남기고 옛 대화를 잘랐어요(이번 턴만 캐시가 다시 시작돼요)", detail: { 한도: lim, 남긴턴: turnsAfter(msgs, tu) } });
+        if (r.moved) logEvent({ area: "기억 넣기", title: rested && chatTokens(msgs, held + 1) <= lim ? "오래 쉬어 캐시가 이미 식은 턴이라, 한도 전에 미리 최근 20%만 남기고 옛 대화를 잘랐어요" : "대화 기록이 한도를 넘어 최근 20%만 남기고 옛 대화를 잘랐어요(이번 턴만 캐시가 다시 시작돼요)", detail: { 한도: lim, 남긴턴: turnsAfter(msgs, tu) } });
         if (tu >= 0) {
           const memo = trimMemo.get(tk), lk = memo && memo.until === tu ? memo.limit : null;
           const t = trimCovered(messages, msgs, { keepTurns: Math.max(1, turnsAfter(msgs, tu)), coveredAt: beyond || tu > c.coveredAt ? msgs.length : c.coveredAt, limit: lk, until: tu }); send = t.messages; dropped = t.dropped;

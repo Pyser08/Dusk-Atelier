@@ -43,6 +43,8 @@ import { keyOf, nowOf, setUserNames, counterparts, pairView, intimacyOf, setInti
 
 const USER = "{{user}}", J = JSON.stringify, rid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 const holdOf = (idx) => (idx?.settings?.confirm ?? "next") === "next" && idx?.settings?.autoRecord !== false;   // mhome.js와 같은 기준
+// 저장이 깨져 목록에 빈 항목(null)이 섞인 기록: 그 항목만 화면 사본에서 뺀다(하나 때문에 화면 전체가 옛 화면으로 넘어갔다)
+export function dropEmpty(o, d = 0) { if (!o || typeof o !== "object" || d > 9) return o; if (Array.isArray(o)) { if (d < 9 && o.some((x) => x == null) && o.some((x) => x && typeof x === "object")) o.splice(0, o.length, ...o.filter((x) => x != null)); for (const x of o) dropEmpty(x, d + 1); return o; } for (const x of Object.values(o)) dropEmpty(x, d + 1); return o; }
 const safe = (fn, d) => { try { return fn() ?? d; } catch { return d; } };
 const cut = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 const uniq = (a) => [...new Set(a.filter(Boolean))];
@@ -460,9 +462,9 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
       // 이 채팅의 답변 가운데 몇 개를 기억했나(‘지난 대화 분석’과 같은 계산)
       const msgs = chat?.message ?? [], plan = msgs.length ? safe(() => M.runner?.planBackfill(msgs, { from: 0, to: msgs.length - 1, size: idx.settings?.backfillBatch, holdLast: holdOf(idx) }, g0), null) : null, all = plan && safe(() => M.runner.planBackfill(msgs, { from: 0, to: msgs.length - 1, all: true, size: idx.settings?.backfillBatch }, g0), null); progress({ total: Math.max(all?.total ?? 0, plan?.todo ?? 0), left: plan?.todo ?? 0, bad: chat ? dueOf(chat, c) : 0, redo: !!(M.runner?.planBackfill && all) });
       AD.chat = chat; const g = g0 ? structuredClone(g0) : null; if (!g) { cur = c; none(); return null; }
-      const sig = J([c.chaId, c.chatId, g.updatedAt ?? 0, Object.values(idx.folders ?? {}).find((x) => x.chaId === c.chaId && x.chatId === c.chatId)?.updatedAt ?? 0, chat?.message?.length ?? 0, userLabel(), gaugeDefs.length]);
+      const sig = J([c.chaId, c.chatId, g.updatedAt ?? 0, Object.values(idx.folders ?? {}).find((x) => x?.chaId === c.chaId && x.chatId === c.chatId)?.updatedAt ?? 0, chat?.message?.length ?? 0, userLabel(), gaugeDefs.length]);
       if (sig === lastSig && f && cur?.chatId === c.chatId) { cur = c; return f; } lastSig = sig;   // 그대로면 화면을 다시 그리지 않는다
-      if (chat?.message) M.reconcile?.(g, chat.message);
+      dropEmpty(g); if (chat?.message) M.reconcile?.(g, chat.message);
       const id = M.flow?.runtime?.()?.wiki?.userIdentity; me = uniq([userLabel(), id?.title, ...(id?.aliases ?? [])]); setUserNsfwNames(me); prep(g); cur = c; f = g; changed(build(g)); return g;
     },
     mark, sync, get times() { return times; },

@@ -43,14 +43,14 @@ export function storyBlock(scenes, until, { maxChars = 20000 } = {}) {
 // 장기기억이 정리한 곳(coveredAt)까지만 자른다. 정리가 늦어 조금밖에 못 자르면 한도의 MIN_GAIN만큼 자를 수 있을 때까지 기다린다(매 턴 조금씩 옮기면 매 턴 깨진다).
 // 반환 { until, moved, why: "under"|"hold"|"cut"|"wait"|"shrink" }
 // 12-15 사용자 결정: 남기는 몫 30% → 20%(자르는 횟수가 줄어 캐시가 덜 깨진다, 빠진 부분은 줄거리 블록으로) · 어차피 캐시가 깨지는 턴(early)엔 한도의 70%만 차도 미리 자른다
-export const CUT_LIMIT = 120000, CUT_KEEP = 0.2, MIN_GAIN = 0.35, MIN_TURNS = 2, CUT_EARLY = 0.7;
+export const CUT_LIMIT = 120000, CUT_KEEP = 0.2, MIN_GAIN = 0.35, MIN_TURNS = 2, CUT_EARLY = 0.7, CUT_FULL = 0.45;   // CUT_FULL(12-26 신고 #347): 보낼 글 전체가 리스 최대 컨텍스트를 넘은 턴엔 대화가 한도의 45%만 돼도 자른다(early에 숫자로 넘김)
 export function cutUntil(chatMsgs, { held = -1, limit = CUT_LIMIT, keep = CUT_KEEP, coveredAt = -1, textOf = extractMessageText, tok = estimateTokens, early = false } = {}) {
   const msgs = Array.isArray(chatMsgs) ? chatMsgs : [];
   if (!Number.isInteger(held) || held < -1) held = -1;
   if (!msgs.length) return { until: -1, moved: false, why: "under" };   // 신고 #211: 빈 대화에서 끝없이 다시 부르던 문제
   if (held >= msgs.length - 1) { const r = cutUntil(msgs, { held: -1, limit, keep, coveredAt, textOf, tok, early }); return { ...r, moved: true, why: r.moved ? "cut" : "shrink" }; }   // 대화를 지워 경계가 끝을 넘음 → 처음부터 다시 잼
   const t = msgs.map((m) => tok(textOf(m))), after = (u) => { let s = 0; for (let i = u + 1; i < t.length; i++) s += t[i]; return s; };
-  if (after(held) <= limit * (early ? CUT_EARLY : 1)) return { until: held, moved: false, why: held >= 0 ? "hold" : "under" };
+  if (after(held) <= limit * (early === true ? CUT_EARLY : early || 1)) return { until: held, moved: false, why: held >= 0 ? "hold" : "under" };
   const users = []; msgs.forEach((m, i) => { if (isUserMessage(m)) users.push(i); });
   // 남길 몫(limit×keep) 안에 드는 가장 이른 내 말 앞에서 자른다. 최근 MIN_TURNS턴은 늘 남긴다
   let want = -1, s = 0;
