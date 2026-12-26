@@ -57,7 +57,7 @@ export function createMoonHost({ win, body, state, prefs, go, moved, close, getC
   let oldAt = ""; const scrOf = () => (state.tab === oldAt || state.tab === "tools" && state.sub ? (/^(chattheme|themebuilder|themestudio)$/.test(state.sub) ? "chatth" : undefined) : (MEMO[SCREEN[state.tab]] && !memo[MEMO[SCREEN[state.tab]]] ? undefined : SCREEN[state.tab]));   // 새 화면이 있어도 앱의 화면을 잠깐 열 때(oldGo)
   const can = (t) => { const L = LEGACY[t] ?? NEED[t]; if (!L || typeof L === "function") return true; const d = tabOf(L[0]); if (!d) return L[0] === "settings"; if (d.dev && !ui().devMode) return false; return !tabHidden(d, ui()) || tabMissing(d, ui()); };
 
-  function make() {
+  function make(at) {
     const ctx = getCtx();
     el.innerHTML = SHELL; win.append(el); hadMem = !!ctx.memory?.store; ctx.moonGuide = guide; loadUserName(ctx).finally(() => { nameMo ??= watchUserName(el, named); });
     rows = createSetRows(ctx, { toast: (t) => API?.toast(t) });
@@ -92,7 +92,7 @@ export function createMoonHost({ win, body, state, prefs, go, moved, close, getC
     });
     rows.onValues((v) => API.values(v));
     API.oldBox().append(body);
-    const t = scrOf();
+    const t = at ?? scrOf();
     made = API.boot(t ?? "home").then(async () => {
       if (!t) sync(true); else if (t === "home") API.rise();
       home.load(); ads.load(); cache.load(); if (t !== "home") need(t); else loadWiki();
@@ -101,7 +101,7 @@ export function createMoonHost({ win, body, state, prefs, go, moved, close, getC
     return made;
   }
   // 장기기억을 새로 받거나 지우면 설정 줄이 달라진다: 화면을 새로 만든다
-  function rebuild() { if (!API) return made; ads?.dispose?.(); body.remove(); el.innerHTML = ""; API = null; wiki = wfrom = null; wst = "wait"; return make(); }
+  function rebuild() { if (!API) return made; const at = ["addons", "cache", "turns"].includes(API.at()) && TAB[API.at()] === state.tab ? API.at() : undefined; /* 신고 #349: 애드온 화면에서 장기기억을 켜고 끄면 설정 첫 화면으로 튀었다 */ ads?.dispose?.(); body.remove(); el.innerHTML = ""; API = null; wiki = wfrom = null; wst = "wait"; return make(at); }
   const memMoved = () => !!API && hadMem !== !!getCtx().memory?.store;
   // 첫 설정과 둘러보기(onboarding.js, tour.js가 부른다)
   const guide = { on: () => on && !!API,

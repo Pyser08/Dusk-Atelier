@@ -112,8 +112,8 @@
       "id": "memory",
       "name": "장기기억·관계도",
       "category": "memory",
-      "version": "1.7.9",
-      "minCore": "2.7.5",
+      "version": "1.7.10",
+      "minCore": "2.7.6",
       "hooks": true,
       "desc": "응답마다 인물별 기억을 쌓아 다음 응답에 넣고, 리수폿 인물 위키·인물 관계도·회귀·호감도 HUD를 써요.",
       "notes": [
@@ -139,15 +139,15 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/memory.js",
-      "sha256": "dc29d6b06a6cedfbbeb66888eff12a2397fe813511afacb8728d8e5a494df85c",
-      "size": 2942020
+      "sha256": "fd4bfc2a00bcd27310a0fb9155333ea7076491685258dbfcf032d336a4eca541",
+      "size": 2949421
     },
     {
       "id": "cache",
       "name": "캐싱",
       "category": "memory",
-      "version": "0.3.6",
-      "minCore": "2.7.5",
+      "version": "0.3.7",
+      "minCore": "2.7.6",
       "hooks": true,
       "requires": [
         "memory"
@@ -176,8 +176,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/cache.js",
-      "sha256": "0d64899e2d6e5ea96db5e4780b946199eb2e35142b084f81f7658e4162f7844b",
-      "size": 166051
+      "sha256": "c80cad4f9ee86ec877231965f62804b83b5d0a4a1e72f949ae1335e038aa67cc",
+      "size": 171254
     },
     {
       "id": "cards",
@@ -307,7 +307,7 @@
       "id": "stealth",
       "name": "더스크 스텔스",
       "category": "look",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "minCore": "2.5.0",
       "hooks": false,
       "desc": "리스 채팅을 클로드·GPT·코덱스·제미나이·딥시크 같은 다른 AI 채팅 앱처럼 보이게 꾸며요. 끄면 원래 모양으로 되돌려요.",
@@ -329,8 +329,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/stealth.js",
-      "sha256": "d9ca935af5cc7d05f68f67923b6288b28ff38d2b2812f6e16ff1b1286284cb3e",
-      "size": 16046
+      "sha256": "e2df75efd18babebda92946b35ebf748d37ed97fdbb3064c5ef0d7ce3f6e28b7",
+      "size": 16073
     },
     {
       "id": "autoscroll",
@@ -408,6 +408,19 @@
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/innerthought.js",
       "sha256": "1b32a54a8d163f0fc7c378cf998ff9fed341ed71fc84a24464f5e3bdbc5d036f",
       "size": 21658
+    },
+    {
+      "id": "sdstudio",
+      "name": "SD 스튜디오",
+      "category": "make",
+      "version": "0.3.2",
+      "minCore": "2.7.6",
+      "hooks": false,
+      "desc": "NovelAI로 봇·모듈에 넣을 캐릭터 그림을 뽑아 바로 넣어요. 원본 SDStudio 기능에 로어북 폴더 가져오기·SFW/NSFW 씬 세트·즐겨찾기 넣기를 더했어요.",
+      "notes": [],
+      "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/sdstudio.js",
+      "sha256": "09ecf291d3addcccfc8ed2c41acae750f195a08bb3ef3bbecfc4ce9ebaa2ec37",
+      "size": 724110
     }
   ]
 }

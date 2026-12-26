@@ -9,19 +9,19 @@ import { proofDone, promptDiff } from "../engine/breakproof.js";
 import { createBoxPlacer } from "./boxplace.js";
 import { headKey, tailKey, midKey } from "../engine/lorelog.js";
 import { picksOf, prunePicks, matchBox } from "../engine/boxmatch.js";
-import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cachePct, recReport, pdfSavedTok, UNREAD_WHY, runeOutHtml, diffLines, verdict, HOIST_HOST, restAfter } from "../engine/cacheview.js";
+import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cachePct, recReport, pdfSavedTok, UNREAD_WHY, runeOutHtml, diffLines, verdict, HOIST_HOST, restAfter, aheadSlot, aheadHtml, AHEAD_TEXT } from "../engine/cacheview.js";
 import { keepSummary, lostWhy } from "../engine/cachescore.js";
 import { priceFor, costOf } from "../engine/costcalc.js";
 import { pluginModel, msgModelOf } from "../engine/gemtail.js";
 import { usageSeen, pmHeard, pmEver } from "../engine/providerusage.js";
 import { probeState } from "../engine/reqprobe.js";
-export const CACHE_LOG_KEY = "dusk-cache-log", ALERT_KEY = "dusk.ui.cacheAlert", FIT_KEY = "dusk-cache-fit", BOX_KEY = "dusk.ui.cacheBox";   // 12-10 신고 #146: 응답 아래 상자 보이기(기본 켬)
+export const CACHE_LOG_KEY = "dusk-cache-log", ALERT_KEY = "dusk.ui.cacheAlert", FIT_KEY = "dusk-cache-fit", BOX_KEY = "dusk.ui.cacheBox", AHEAD_KEY = "dusk.ui.cacheAhead";   // 12-10 신고 #146: 응답 아래 상자 보이기(기본 켬)
 const MAX = 200, RETRY = [0, 1500, 3500, 7000, 12000, 20000], STATS_RETRY = [400, 500, 700, 1000, 1500, 3500];   // 12-06 리스 기록은 최근 20개뿐 → 보조 호출에 밀리기 전에 일찍·자주
-export function createCacheView(api, { version = "", tail, ensureDoc = async () => null, notify = () => {}, onRecord = null, quietMs = 2000, retry = RETRY, wireRetry = [0, 600, 1500, 3000, 6000], docWait = 400, log = () => {}, openDoctor = null, prices = null, copy = null, say = null, diagnose = null } = {}) {   // diagnose(rec, diff): 12-07 루네 이유 정리 · prices(): 가격표(12-01 비용 표시), copy(text): 복사
+export function createCacheView(api, { version = "", tail, ensureDoc = async () => null, notify = () => {}, onRecord = null, quietMs = 2000, retry = RETRY, wireRetry = [0, 600, 1500, 3000, 6000], docWait = 400, log = () => {}, openDoctor = null, prices = null, copy = null, say = null, diagnose = null, forecast = null } = {}) {   // diagnose(rec, diff): 12-07 루네 이유 정리 · prices(): 가격표(12-01 비용 표시), copy(text): 복사
   const fx = createCacheFx(api);   // 12-16 캐시 적중 이펙트
   const boxes = createBoxPlacer(api);   // 12-09 신고 #119: 봇 패널 안으로 들어가지 않게
   const diffs = new Map();   // 달라진 글 조각은 저장하지 않고 켜 둔 동안만
-  let recs = [], pending = null, timer = null, peekT = null, nearT = null, saving = null, saveNow = null, on = false, show = true, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set(), lastBrk = new Map(), lastCause = new Map();
+  let recs = [], pending = null, timer = null, peekT = null, nearT = null, saving = null, saveNow = null, on = false, show = true, aheadOn = true, noRead = 0, noReadSaid = false; const prev = new Map(), waits = new Set(), lastBrk = new Map(), lastCause = new Map();
   // 12-14 깨진 순간의 정보(모양·이름·글): 이 기기 메모리에만 최근 12번. 저장하지 않고, 따로 동의한 사람의 것만 본체 data/hub.js가 가져가 보낸다
   const breaks = [], perChat = new Map(), said = new Map();
   // 12-15 허브 기록 #101~#268: '비교할 앞 요청 없음'(first)·'정상'(ok)이 21건 섞여 왔다 — 깨진 게 아니므로 보내지 않는다(이 채팅의 3번 몫도 쓰지 않는다)
@@ -54,7 +54,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     const p = prev.get(key) ?? (() => { const l = recs.filter((x) => x.key === key).at(-1); return l ? { sentAt: l.at, dropped, saved: true } : null; })(); prev.set(key, { sentAt, dropped });
     // 12-13 신고 #173: 토큰을 못 읽은 채 앱이 꺼진 턴은 기록이 없어, 실제 간격 149분을 332분이라고 했다 → 캐시 맞춤이 저장한 마지막 요청 시각이 더 새것이면 그것으로
     const before = Math.max(p?.sentAt ?? 0, prevAt < sentAt ? prevAt : 0);
-    clearTimeout(timer);
+    clearTimeout(timer); dropAhead(key);
     if (tail.viaPlugin?.(key)) { try { globalThis.__duskPmHook?.again?.(); } catch { /* 연결만 */ } }   // 2.5.6 유미가 늦게 떴거나 다시 불러와졌어도 이번 요청부터 받게
     // 12-13 응답이 끝나고 2초 안에 다음 말을 보내면 앞 응답의 확인 예약이 지워져 그 상자가 영영 안 떴다 → 지우지 말고 바로 확인한다
     { const q = pending; if (q && !q.started && q.head) { q.started = true; finish(q).catch((e) => log("캐시 확인 실패", e?.message ?? e)); } }
@@ -99,7 +99,29 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
       if (show && isMiss(rec) && (await alertOn())) { const line = causeLine(rec.cause), tk = `${rec.key}|${rec.cause?.o ?? ""}`, again = line && Date.now() - (said.get(tk) ?? 0) < 30 * 60e3; if (line && !again) { said.delete(tk); said.set(tk, Date.now()); if (said.size > 40) said.delete(said.keys().next().value); }
         Promise.resolve(notify(line && !again ? `이번 응답은 ${cachePct(rec)}%만 캐시에서 왔어요. ${line.replace(/^캐시를 깬 것: /, "깬 것: ")}` : `이번 응답은 ${cachePct(rec)}%만 캐시에서 왔어요. 장기 기억 → 도구 → 기록 로그에서 볼 수 있어요.`)).catch((e) => log("캐시 알림 실패", e?.message ?? e)); }
       noRead = 0;
+      if (at < 0 || recs.at(-1) === rec) foresee(rec).catch((e) => log("캐시 예고 건너뜀", e?.message ?? e));
   }
+  // 신고 #350: 다음 턴에 캐시가 새로 시작될지 미리 알린다. forecast(chat, key)는 장기기억 주입기가 실제 자르기를 돌려 본 결과 — 알린 턴에는 주입기가 꼭 새로 시작한다(예고가 틀리지 않게)
+  const aheads = new Map();   // 채팅 → 예고가 붙은 답의 기록 id. 저장하지 않는다(앱을 다시 켜면 약속도 없으므로 예고도 없다)
+  async function foresee(rec) {
+    if (!forecast || !aheadOn || rec.unread || rec.pdf || !(tail.fitOn?.() !== false)) return;
+    const mine = recs.filter((x) => x.key === rec.key), last = () => on && aheadOn && mine.at(-1) === rec && !(pending && pending.key === rec.key && pending.at > rec.at);
+    if (!mine.slice(-4).some((x) => x.cached > 0)) return;   // 캐시가 한 번도 안 되는 채팅엔 알릴 게 없다
+    for (const ms of [0, 1500, 4000]) {   // 답이 아직 채팅에 안 적혔으면 잠깐 기다린다
+      if (ms) await sleep(ms); if (!last()) return;
+      const chat = await curChat(rec.key), m = chat?.message; if (!last()) return; if (!m?.length || (m.at(-1)?.role === "user")) continue;
+      const f = await forecast(chat, rec.key); if (!f || !last()) return;
+      aheads.delete(rec.key); aheads.set(rec.key, rec.id); if (aheads.size > 30) aheads.delete(aheads.keys().next().value);
+      if (show) await putAhead(rec, true); else await (say ?? notify)?.(`${AHEAD_TEXT[0]}. ${AHEAD_TEXT[1]}.`);
+      return;
+    }
+  }
+  async function putAhead(rec, v) {
+    try { const d = await ensureDoc(), c = `${holderClass(rec.id)}-ahead`; if (!d) return;
+      for (const ms of v ? [0, 600, 1500] : [0]) { if (ms) await sleep(ms); if (v && aheads.get(rec.key) !== rec.id) return; const el = await d.querySelector(`.${c}, .x-risu-${c}`); if (el) { await el.setInnerHTML(v ? aheadHtml() : ""); return; } } }
+    catch (e) { log("캐시 예고 그리기 실패", e?.message ?? e); }
+  }
+  function dropAhead(key) { const id = aheads.get(key); if (!id) return; aheads.delete(key); const rec = recs.find((x) => x.id === id); if (rec && show) putAhead(rec, false); }
   async function finish(p) {
     picked(p); before = { key: p.key, text: p.text ?? "", prev: p.text == null ? "" : prevOf(p) }; const gen = p.gen = (p.gen ?? 0) + 1;
     // 12-13 플러그인 프로바이더로 보낸 요청은 리스 기록에 안 남는다 → 44초를 다 기다리지 않고 몇 번만 본다(Dusk 프로바이더는 응답과 함께 기록됨)
@@ -153,7 +175,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     // 12-06 화면이 아직 빈 자리를 안 그렸으면(출력 훅보다 그리기가 먼저 끝난 경우) 잠깐씩 다시 찾는다
     if (!show) return;   // 상자를 숨겼으면 기록만(전체 기록·신고 진단엔 남는다)
     try { const d = await ensureDoc(); if (!d) return; const c = holderClass(rec.id);
-      for (const ms of [0, 600, 1500, 3000]) { if (ms) await sleep(ms); if (!on) return; const el = await d.querySelector(`.${c}, .x-risu-${c}`); if (el) { await el.setInnerHTML(cacheInner(rec, diffs.get(rec.id))); await wire(rec); return; } }
+      for (const ms of [0, 600, 1500, 3000]) { if (ms) await sleep(ms); if (!on) return; const el = await d.querySelector(`.${c}, .x-risu-${c}`); if (el) { await el.setInnerHTML(cacheInner(rec, diffs.get(rec.id)) + aheadSlot(rec, aheads.get(rec.key) === rec.id)); await wire(rec); return; } }
       log("⚡ 상자: 응답 화면에 상자 자리가 없어 못 붙였어요(채팅을 다시 열면 보여요)"); }
     catch (e) { log("캐시 상자 채우기 실패", e?.message ?? e); }
   }
@@ -267,7 +289,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   async function onDisplay(text) {
     try {
       if (!show || typeof text !== "string" || text.includes('x-dusk="cache"')) return text;
-      const got = findBox(text), rec = got === pending ? null : got; if (rec) { setTimeout(() => { if (on) { wire(rec); wireDoc(); } }, 400); return boxes.place(text, holderHtml(rec.id, rec, diffs.get(rec.id), { noClick: !(await clickable()) })); }
+      const got = findBox(text), rec = got === pending ? null : got; if (rec) { setTimeout(() => { if (on) { wire(rec); wireDoc(); } }, 400); return boxes.place(text, holderHtml(rec.id, rec, diffs.get(rec.id), { noClick: !(await clickable()), ahead: aheads.get(rec.key) === rec.id })); }
       if (!got) return text;
       const html = holderHtml(pending.id);   // 화면 권한이 없으면 나중에 못 채운다 → 빈칸 대신 언제 보이는지 적는다
       return boxes.place(text, (await clickable()) ? html : html.replace("></div>", `><div style="margin-top:8px;font-size:12px;opacity:.6">⚡ 캐시 정보는 채팅을 다시 열면 보여요(Dusk가 리스 화면에 접근할 수 없어서 지금은 못 채워요)</div></div>`));
@@ -283,6 +305,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     try { const raw = await api.pluginStorage.getItem(CACHE_LOG_KEY), v = typeof raw === "string" ? JSON.parse(raw) : raw; if (Array.isArray(v?.recs)) recs = [...v.recs, ...recs]; } catch { /* 처음 */ }
     try { tail.setFit?.((await api.pluginStorage.getItem(FIT_KEY)) !== "off"); } catch { /* 켜진 채로 */ }
     try { show = (await api.pluginStorage.getItem(BOX_KEY)) !== "off"; } catch { /* 보이는 채로 */ }
+    try { aheadOn = (await api.pluginStorage.getItem(AHEAD_KEY)) !== "off"; } catch { /* 켜진 채로 */ }
     await fx.load();
     tail.setOnSent(sent); (globalThis.__duskUsageNews ??= new Set()).add(onNews);
     onOutput.duskTag = onDisplay.duskTag = "cacheview";
@@ -303,6 +326,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   return { start, stop, sent, onOutput, onDisplay, list: () => recs.filter((r) => !r.unread), detail: (id) => diffs.get(id) ?? null, fitOn: () => tail.fitOn?.() !== false,
     async setFit(v) { tail.setFit?.(v); await api.pluginStorage.setItem(FIT_KEY, v ? "on" : "off"); },
     fxOn: () => fx.on(), setFx: (v) => fx.set(v), fxTest: (pct) => fx.test(pct),   // 12-16 캐시 적중 이펙트
+    aheadOf: (key) => aheads.has(key), aheadOn: () => aheadOn && !!forecast, async setAhead(v) { aheadOn = !!v; await api.pluginStorage.setItem(AHEAD_KEY, aheadOn ? "on" : "off"); if (!aheadOn) for (const k of [...aheads.keys()]) dropAhead(k); },   // 신고 #350 다음 턴 예고
     boxOn: () => show, async setBox(v) { show = !!v; await api.pluginStorage.setItem(BOX_KEY, show ? "on" : "off"); },
     report: (withText = false, max = 12) => reportText(recs.filter((r) => !r.unread).slice(-max).map((r) => [r, diffs.get(r.id) ?? null]), { withText, fit: tail.fitOn?.() !== false }), denied: () => tail.denied?.() === true, needed: () => typeof api.bardWiki?.getDocuments === "function" };
 }

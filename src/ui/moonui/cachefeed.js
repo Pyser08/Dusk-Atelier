@@ -46,7 +46,7 @@ export function createCacheFeed(ctx, { changed }) {
       return { t: i + 1, no: real || i + 1, k, name, why, how, again: r.cause?.r === "cont", ago: ago(r.at), at: r.at, inp, hit, pct: k === "unread" ? null : Math.round(hit / (inp || 1) * 100), f, i: at < 0 ? 3 : at, known: !!sum, gap: Math.round((r.gap || 0) / 6e4), cost: r.price?.total ?? null, save: r.pdf ? r.pdf.saved ?? null : r.price?.saved ?? null, pdf: !!r.pdf, pdfTok: r.pdf ? pdfSavedTok(r.pdf) : 0, until: T?.until > 0 ? Math.floor((T.until + 1) / 2) : 0, model: r.model ?? "", why2: r.unread ? r.why ?? "" : "" };
     });
     const last = turns.filter((x) => x.pct != null).at(-1);
-    changed({ turns, hit: last ? last.pct / 100 : null });
+    changed({ turns, hit: last ? last.pct / 100 : null, ahead: !!(key && V?.aheadOf?.(key)) });
   }
   return { load: () => load().catch((e) => console.log("[Dusk 달] 캐시 기록", e?.message ?? e)) };
 }

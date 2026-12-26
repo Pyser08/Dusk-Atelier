@@ -15,6 +15,7 @@ export const CACHE_TEXT = {
   fixedFront: ["학습식 유동 지침", "반복되는 큰 시스템 지침을 대화 앞으로 옮겨 Gemini 4 캐시를 이어 줘요. 이어붙이기가 켜져 있을 때만 동작해요."],
   liftPost: ["Gemini 4: 내 말 뒤 바뀌는 글 앞으로", "내 말 뒤에 매 턴 바뀌는 글을 앞으로 옮겨 Gemini 4 캐시가 깨지지 않게 해요. 일부 프리셋에서는 응답 형식이 흐트러질 수 있어요."],
   box: ["응답 아래 ⚡ 캐시·비용 상자", "응답 아래에 캐시 적중률과 비용 상자를 보여 줘요. 꺼도 캐시 맞춤은 그대로 작동해요."],
+  ahead: ["캐시 새로 시작 예고", "다음 턴에 캐시가 새로 시작될 것 같으면 마지막 응답 아래에 미리 알려요. 토글이나 작가의 노트를 바꾸기 좋은 때예요."],
   fx: ["캐시 적중 이펙트", "캐시 적중률이 60% 이상일 때 화면에 불꽃 이펙트가 터지고, 연속으로 맞히면 콤보가 쌓여요."],
   geminiPdf: ["Gemini 3 PDF 모드", "프롬프트·로어북·지난 대화를 PDF 한 장으로 보내 입력 비용을 크게 줄여요. PDF를 읽는 모델(Gemini 3)에서만 켜 주세요."],
   wikiPdf: ["장기기억 PDF (보조 모델)", "위키 기록·인물 고르기·연출 요청을 PDF로 보내 보조 모델 입력 비용을 줄여요. 보조 모델이 Gemini 3일 때만 켜 주세요."],
@@ -32,7 +33,7 @@ export function cacheData(ctx, memory) {
     return {
       fitOff: fitOn === false, all: cacheAllOn(inj, fitOn),
       fit: fitOn !== false, autoFit: autoFitDefault(inj), append: inj.appendCache !== false, fixedFront: inj.fixedFront !== false, liftPost: liftPostDefault(inj),
-      box: v?.boxOn?.() !== false, fx: v?.fxOn?.() === true, geminiPdf: inj.geminiPdf === true, wikiPdf: inj.wikiPdf === true,
+      box: v?.boxOn?.() !== false, fx: v?.fxOn?.() === true, ahead: v?.aheadOn?.() === true, geminiPdf: inj.geminiPdf === true, wikiPdf: inj.wikiPdf === true,
       has: { fit: !!v?.setFit, box: !!v?.setBox, fx: !!v?.setFx },
     };
   };
@@ -51,6 +52,7 @@ export function cacheData(ctx, memory) {
       if (key === "autoFit" && v) { for (const k of NEEDS) await turn(k, true); msg.push("자동 맞춤에 필요한 캐시 맞춤·이어붙이기·학습식 유동 지침·내 말 뒤 바뀌는 글 앞으로도 켰어요"); }
       if (NEEDS.includes(key) && !v) { await turn("autoFit", false); if (before.autoFit) msg.push("자동 맞춤은 이 설정이 있어야 해서 같이 껐어요"); }
     } else if (key === "box") { await V()?.setBox?.(v); msg.push(v ? "응답 아래에 캐시 상자를 보여요" : "캐시 상자를 숨겼어요"); }
+    else if (key === "ahead") { await V()?.setAhead?.(v); msg.push(v ? "캐시가 새로 시작될 턴을 미리 알려요" : "예고를 껐어요"); }
     else if (key === "fx") { await V()?.setFx?.(v); msg.push(v ? "캐시가 터지면 화면도 터져요" : "캐시 이펙트를 껐어요"); if (v) V()?.fxTest?.(97); }
     else if (key === "geminiPdf") { await save((inj) => { inj.geminiPdf = v; }); msg.push(v ? "Gemini 3 PDF 모드를 켰어요. 다음 요청부터 PDF로 보내요." : "Gemini 3 PDF 모드를 껐어요. 다음 요청부터 글로 보내요."); }
     else if (key === "wikiPdf") { await save((inj) => { inj.wikiPdf = v; }); setRisuSubPdf(v); msg.push(v ? "장기기억 PDF를 켰어요. 다음 위키 기록부터 PDF로 보내요. 보조 모델이 Gemini 3인지 확인해 주세요." : "장기기억 PDF를 껐어요."); }

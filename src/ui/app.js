@@ -578,7 +578,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     if (!key || have.includes(key)) return;
     if (prefs.ui) prefs.noteUi({ visited: [...have, key].slice(-60) });
   }
-  function render({ reuse = false } = {}) {
+  function render({ reuse = false, same = false } = {}) {
     const token = ++renderToken;   // 낡은 화면의 늦은 그리기를 막는 번호표(staleguard.js)
     noteVisit();
     try { ctx.ext?.beginRender(); } catch { /* ctx 만들기 전 */ }   // 이 화면이 읽는 애드온 자리만 다시 그리기 대상
@@ -629,7 +629,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     paintHead();
     replace(detail3);
     detail3.hidden = true;
-    if (dk.show(reuse)) { replace(main); paneReady = false; return; }   // 새 화면이 다 그리는 탭
+    if (dk.show(reuse && !same)) { replace(main); paneReady = false; return; }   // 새 화면이 다 그리는 탭
     main.setAttribute("data-view", String(paneKey()));   // 같은 화면 다시 그리기면 replace가 스크롤을 지킨다
     const hit = reuse ? paneCache.get(paneKey()) : null;
     if (hit) {
@@ -774,7 +774,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     openMenu: (sec) => crail.open(sec),   // 홈 묶음 카드: 메뉴 판(안 받은 기능까지)
     refresh: () => render(),
     placer: createPlacer({ root: () => win, ctx: () => ctx, log: (m) => console.log(`[Dusk Atelier] ${m}`) }),   // 애드온이 코어 수정 없이 화면 어디든 부품을 넣는 자리(ui/placer.js)
-    ext: createExt((keys) => { if (keys.every((k) => k.startsWith("tab|") || k.startsWith("svc|"))) { refreshTabs(); if (MORE.has(state.tab)) render({ reuse: true }); } else render(); }),   // 애드온이 끼어드는 자리(ui/ext.js) — 탭만 바뀌면 메뉴만 고친다
+    ext: createExt((keys) => { if (keys.every((k) => k.startsWith("tab|") || k.startsWith("svc|"))) { refreshTabs(); if (MORE.has(state.tab)) render({ reuse: true, same: true }); } else render(); }),   // 애드온이 끼어드는 자리(ui/ext.js) — 탭만 바뀌면 메뉴만 고친다
     close: () => close(),
     reopen: () => open(),
     applyTheme,

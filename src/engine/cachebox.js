@@ -58,6 +58,13 @@ export function cacheBox(r, d, { noClick = false } = {}, H) {
   return `<details style="${BOX}">${head}${sr}${body}</details>`;
 }
 
+// 신고 #350 예고: 마지막 답의 상자 아래 한 줄. 상자를 펼치지 않아도 보이고, 다음 말을 보내면 지운다. 그믐달 = 새로 시작
+export const AHEAD_TEXT = ["다음 턴에 캐시가 새로 시작돼요", "토글이나 작가의 노트를 바꾼다면 지금이 좋아요"];
+export function aheadHtml() {
+  const { T, moon, P } = skin();
+  return `<div role="note" style="display:flex;align-items:center;gap:12px;margin:8px 0 0;padding:11px 16px;border-radius:18px;background:${P.sky1};box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);color:${T.ink};line-height:1.45;letter-spacing:-.01em;text-align:left;word-break:keep-all">${moon(0.12, 24)}<span style="flex:1 1 auto;min-width:0"><span style="display:block;font-size:15px;font-weight:600">${AHEAD_TEXT[0]}</span><span style="display:block;font-size:13px;color:${T.sub}">${AHEAD_TEXT[1]}</span></span></div>`;
+}
+
 // 보낸 글 확인(engine/reqprobe): 기억이 프로바이더를 지나 실제로 나간 글에 있는지
 export function sentBox(x, esc) {
   if (!x?.s) return "";

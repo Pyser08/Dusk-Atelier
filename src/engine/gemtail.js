@@ -37,12 +37,15 @@ export function addLayout(messages) {
 }
 // 12-18 신고 #257: 보내기 직전 안전장치 — 똑같은 Dusk 블럭(노트·기억 등, 1천 자 이상)이 두 번 들어 있으면 뒤의 것을 뺀다(앞부분은 그대로라 캐시가 안 깨진다).
 // 신고에서는 10만 자 노트 블럭이 두 번 들어가 토큰이 두 배가 됐다. 어느 단계에서 복제됐는지는 아직 재현 못 함 → 뺀 수를 진단에 남긴다
+// 12-26 신고 #351: '바뀐 글' 칸은 순서가 뜻이다(켬 → 끔 → 다시 켬이면 켬 칸이 앞과 글자까지 같다). 바로 앞의 바뀐 글 칸과 같을 때만 겹친 것으로 본다 — 예전엔 두 번째로 다시 켠 긴 지침이 말없이 빠졌다
+const UPDATES = "[Dusk · prompt updates";
 export function dropDupDusk(list) {
   if (!Array.isArray(list)) return { messages: list, dropped: 0 };
-  const seen = new Set(), out = []; let dropped = 0;
+  const seen = new Set(), out = []; let dropped = 0, lastUp = null;
   for (const m of list) {
     const c = typeof m?.content === "string" ? m.content : null;
-    if (c && c.length >= 1000 && /^\s*\[(?:Dusk|System · Dusk)/.test(c) && !m.memo) { const k = `${m.role}\u0001${c}`; if (seen.has(k)) { dropped++; continue; } seen.add(k); }
+    if (c && !m.memo && c.startsWith(UPDATES)) { if (c === lastUp && c.length >= 1000) { dropped++; continue; } lastUp = c; }
+    else if (c && c.length >= 1000 && /^\s*\[(?:Dusk|System · Dusk)/.test(c) && !m.memo) { const k = `${m.role}\u0001${c}`; if (seen.has(k)) { dropped++; continue; } seen.add(k); }
     out.push(m);
   }
   return { messages: dropped ? out : list, dropped };
