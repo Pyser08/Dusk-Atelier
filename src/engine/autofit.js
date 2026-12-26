@@ -9,6 +9,7 @@
 // 순수 함수: 상태 S는 이 기기 메모리에만(새로고침하면 첫 턴은 그대로 보내고 다음부터 다시 맞춘다).
 import { PK } from "./unpack.js";
 import { liveIn, moved, settleRules } from "./liverules.js";
+import { backLines } from "./appendledger.js";
 export const AF_MARK = "[Dusk · prompt updates";
 const HEAD = `${AF_MARK} — earlier text above was kept unchanged so the prompt stays cached. Entries here REPLACE the matching earlier text; entries under "No longer applies" must be ignored from now on. Not the user's words.]`;
 export const AF_MIN_CHARS = 30000, AF_SHARE = 0.25, AF_BURST = 0.5, AF_BURST_WHOLE = 0.7;   // WHOLE: 직전 요청 전체가 이어져야 하는 모델은 새로 시작하면 그 턴이 통째로 0이라 조금 더 버틴다
@@ -114,15 +115,29 @@ export function syncSent(S, sent) {
   const same = out.length === S.prev.length && out.every((m, k) => m === S.prev[k]); S.prev = out; return !same;
 }
 
+const NOTE_START = /^\s*(?:\(§\d · |\[(?:Dusk|System · Dusk)\b)/;
+// 큰 덩어리에서 새 줄만 추린다(12-26). 이미 보낸 줄은 앞에 그대로 있으니 새 줄과 그 줄이 어디 것인지 알 제목만. 절반 넘게 새 글이면 null(통째로 보낸다)
+const LEAN_MIN = 1200, LEAN_SHARE = 0.5, LEAN_TITLE = /^\s*(\[|\(§|#{1,6}\s|\*\*|<)|[:：]\s*$/;
+const LEAN_HEAD = "### Dusk notes: new or changed lines";
+function leanUnit(u, has, any = false) {   // any: 크기를 가리지 않고 추린다(새 줄이 없으면 빈 글)
+  if (!any && u.length < LEAN_MIN) return null;
+  const L = u.split("\n"), miss = L.map((l) => !!l.trim() && !has(l.trim())), n = L.reduce((x, l, i) => x + (miss[i] ? l.length : 0), 0); if (!any && n > u.length * LEAN_SHARE) return null;
+  const out = [], put = new Set(); let ctx = -1;
+  L.forEach((l, i) => { if (l.trim() && (LEAN_TITLE.test(l) || !L[i - 1]?.trim())) ctx = i; if (!miss[i]) return; if (ctx >= 0 && ctx < i && !put.has(ctx)) { put.add(ctx); out.push(L[ctx].length > 160 ? L[ctx].slice(0, 160) + "…" : L[ctx]); } put.add(i); out.push(l); });
+  return out.join("\n");
+}
+
 // 칸 글 → 덩어리: 빈 줄 문단, 단 열린 태그가 닫힐 때까지와 제목 아래 다음 제목 전까지는 한 덩어리
 export function unitsOf(text) {
-  const paras = String(text ?? "").split(/\n[ \t]*\n/), out = [];
+  const paras = String(text ?? "").split(/\n[ \t]*\n/), out = [], TAGS = /<\/?([A-Za-z][\w:.-]{0,40})(?:\s[^<>]*)?>/g;
   let cur = null, open = [];
-  const opens = (p) => { for (const m of p.matchAll(/<\/?([A-Za-z][\w:.-]{0,40})(?:\s[^<>]*)?>/g)) { const tag = m[1].toLowerCase(); if (m[0].startsWith("</")) { const i = open.lastIndexOf(tag); if (i >= 0) open.splice(i); } else if (!m[0].endsWith("/>")) open.push(tag); } };
+  // 12-26 허브 기록: 끝내 닫히지 않는 태그(<br>·<START> 같은 것)가 하나만 있어도 그 뒤 전부가 한 덩어리가 됐다 → 다시 뽑을 때 한 줄만 달라져도 기억 글 3~4만 토큰이 통째로 또 붙거나 새로 시작했다. 뒤에 닫는 태그가 남아 있을 때만 연 것으로 본다
+  const closes = new Map(); for (const p of paras) for (const m of p.matchAll(TAGS)) if (m[0].startsWith("</")) { const t = m[1].toLowerCase(); closes.set(t, (closes.get(t) ?? 0) + 1); }
+  const opens = (p) => { for (const m of p.matchAll(TAGS)) { const tag = m[1].toLowerCase(), left = closes.get(tag) ?? 0; if (m[0].startsWith("</")) { closes.set(tag, left - 1); const i = open.lastIndexOf(tag); if (i >= 0) open.splice(i); } else if (!m[0].endsWith("/>") && left > open.filter((x) => x === tag).length) open.push(tag); } };
   for (const p of paras) {
     if (!p.trim()) { if (cur != null) cur += "\n\n" + p; continue; }
-    const startHeader = /^\s{0,3}#{1,6}\s/.test(p) && !open.length;
-    if (cur == null || (!open.length && (startHeader || !/^\s{0,3}#{1,6}\s/.test(cur.split("\n")[0])))) { if (cur != null) out.push(cur); cur = p; }
+    const startHeader = /^\s{0,3}#{1,6}\s/.test(p) && !open.length, startNote = NOTE_START.test(p); if (startNote) open = [];   // Dusk 글의 새 갈래(§1 위키 · §3 기록 · 기억)는 늘 새 덩어리 — 앞 갈래의 '# 제목'이 뒤 갈래까지 삼켰다
+    if (cur == null || startNote || (!open.length && (startHeader || !/^\s{0,3}#{1,6}\s/.test(cur.split("\n")[0])))) { if (cur != null) out.push(cur); cur = p; }
     else cur += "\n\n" + p;
     opens(p);
   }
@@ -244,7 +259,11 @@ function autoFit0(S, list, { cold = false, maxChars = null, capOf = null, whole 
   // 12-25 무작위 안전 시험: 붙들어 대화 중간에 남은 뒤 지침(carry)은 몇 턴 뒤에 꺼져도 알리지 않아 모델이 계속 켜진 줄 알았다 → 붙들어 둔 것도 매 턴 본다(한 번 알린 것은 다시 알리지 않는다)
   const offOf = (l) => [...new Set(l.filter((m) => !isOwn(m) && !isChat(m) && !/^\s*(\[Dusk|\[System · Dusk|<!-- RISUPOT_)/.test(strOf(m))).flatMap((m) => unitsOf(strOf(m))))].filter((u) => u.length >= 40 && !nowU.has(u) && !nowH.has(noNum(head(u, 40))) && !duskUnit(u));
   const postOff = [...new Set([...offOf(seal ? P.slice(pe) : keep), ...(S.carry.size ? offOf(P.slice(0, end).filter((m) => S.carry.has(keyCell(m)))) : [])])].filter((u) => !S.gone?.has(u));
-  if (pairs.length === FP.length && pairs.length === FC.length && !postOff.length && !S.gone?.size && !S.repl?.size && ![...S.sent].some((k) => k.startsWith("a:"))) {   // 알린 꺼짐·대신함이 남아 있으면 되돌아갔는지 아래에서 본다
+  // 12-26 Dusk 기억 칸의 큰 덩어리는 새 줄만 보낸다: 다시 뽑거나 장부를 새로 시작하면 몇 줄만 다른 기억 글이 통째로 한 벌 더 붙었다(허브: 34,828 → 34,854토큰)
+  //   값이 되돌아온 줄(호감도 10 → 8 → 10)은 이미 보냈어도 다시 보낸다 — 모델에게 마지막으로 보이는 값이 8로 남는다. 새 줄만 보낸 적이 있거나 이번에 달라진 기억 칸이 있을 때만 본다
+  const edits = [], duskP = [...P.slice(0, end), ...(end < P.length ? owns : [])].filter((m) => isDusk(m) || isOwn(m)), duskC = FC.filter(isDusk);
+  if (duskP.some((m) => isOwn(m) && strOf(m).includes(LEAN_HEAD)) || FC.some((m, j) => !inC.has(j) && isDusk(m))) { const B = backLines(duskP.map(strOf), duskC.map(strOf)); for (const m of B.size ? duskC.reverse() : []) { const t = leanUnit(strOf(m), (l) => !B.has(l), true); if (t) { edits.unshift(t); for (const l of t.split("\n")) B.delete(l.trim()); } } }
+  if (!edits.length && pairs.length === FP.length && pairs.length === FC.length && !postOff.length && !S.gone?.size && !S.repl?.size && ![...S.sent].some((k) => k.startsWith("a:"))) {   // 알린 꺼짐·대신함이 남아 있으면 되돌아갔는지 아래에서 본다
     const tail = tailOf(); if (S.chars > capFor(S.chars)) return pass("full");
     S.prev = [...P.slice(0, end), ...tail]; S.diverged = S.prev.length !== list.length || S.prev.some((m, i) => m.content !== list[i].content);
     return { messages: S.prev.slice(), info: { did: S.diverged, why: seal ? "seal" : cut ? "partial" : keep.length ? "post" : S.diverged ? "frozen" : "same" } }; }
@@ -256,7 +275,8 @@ function autoFit0(S, list, { cold = false, maxChars = null, capOf = null, whole 
   const within = (u, L) => u.split("\n").map((x) => x.trim()).filter(Boolean).every((x) => L.has(x));
   const LT = linesOf(list.slice(ce));   // 이번 요청 뒤쪽으로 자리만 옮긴 글(감싸개 태그 등)은 빠진 글이 아니다
   const goneP = FP.filter((m, i) => !inP.has(i) && say(m)).flatMap((m) => { const u = unitsOf(strOf(m)); if (isDusk(m) || m.role === "assistant" || m.role === "model") for (const x of u) ours.add(x); return u; }).filter((u) => !unitsC.has(u) && !within(u, LC) && !within(u, LT));   // 이번 요청 뒤쪽(내 말 뒤 지침 등)에 이미 있는 글을 장부가 옛 자리에 다시 넣은 것은 새 소식이 아니다
-  const newC = FC.filter((m, j) => !inC.has(j) && say(m)).flatMap((m) => unitsOf(strOf(m))).filter((u) => !unitsP.has(u) && !within(u, LP) && !within(u, LT));
+  const lean = (u) => { const t = leanUnit(u, (l) => LT.has(l) || LP.has(l)); if (t) edits.push(t); return t != null; };
+  const newC = FC.filter((m, j) => !inC.has(j) && say(m)).flatMap((m) => { const U = unitsOf(strOf(m)).filter((u) => !unitsP.has(u) && !within(u, LP) && !within(u, LT)); return isDusk(m) ? U.filter((u) => !lean(u)) : U; });
   // 바뀜(앞의 것을 대신함): 사라진 덩어리와 첫 줄이 같거나 크게 겹치는 새 덩어리
   // 12-25: '새로 생김·대신함'으로 알린 글은 고정한 앞부분(FP)에 없어, 나중에 꺼져도 아무 말 없이 계속 켜진 것으로 남았다 → 알린 글도 사라졌는지 본다
   const here = (u) => !stale(u) && (unitsC.has(u) || within(u, LC) || !!live?.has(u));
@@ -276,15 +296,15 @@ function autoFit0(S, list, { cold = false, maxChars = null, capOf = null, whole 
   const rev = [...S.repl].filter(([now, was]) => here(was) && !here(now)).map(([now, was]) => ({ was: now, now: was }));
   for (const r of rev) R.push(r);
   // 한 번에 거의 다 바뀜 판정은 앞에 남는 옛 글(대신함·사라짐)로만 — 새로 생긴 글은 어차피 한 번은 보내야 해서 새로 시작해도 싸지 않다(허브 #324·#335 큰 로어 켜짐)
-  const frozenLen = P.slice(0, end).reduce((n, m) => n + strOf(m).length, 0), oldLen = R.reduce((n, r) => n + r.was.length, 0) + D.reduce((n, u) => n + (ownOff.includes(u) || postOff.includes(u) ? 0 : u.length), 0), burst = [...R.map((r) => r.now), ...A, ...back.filter((u) => !backRef.has(u))].reduce((n, u) => n + u.length, 0) + (D.length + backRef.size) * 80;
+  const frozenLen = P.slice(0, end).reduce((n, m) => n + strOf(m).length, 0), oldLen = R.reduce((n, r) => n + r.was.length, 0) + D.reduce((n, u) => n + (ownOff.includes(u) || postOff.includes(u) ? 0 : u.length), 0), burst = [...R.map((r) => r.now), ...A, ...back.filter((u) => !backRef.has(u))].reduce((n, u) => n + u.length, 0) + edits.reduce((n, t) => n + t.length, 0) + (D.length + backRef.size) * 80;
   const cap = capFor(S.chars + burst);
   if (globalThis.process?.env?.AF_DEBUG && Math.max(oldLen, burst) > frozenLen * AF_BURST) console.log("[AF burst]", frozenLen, burst, oldLen, JSON.stringify({ R: R.map((r) => [head(r.was, 50), head(r.now, 50), r.now.length]), A: A.map((u) => [head(u, 60), u.length]), D: D.map((u) => head(u, 60)) }).slice(0, 1500));
   if (oldLen > frozenLen * (whole ? AF_BURST_WHOLE : AF_BURST)) return pass("burst");   // 거의 다 바뀜(프리셋 교체 등) — 쌓아 보내느니 새로 시작
   if (S.chars + burst > cap) return pass("full");   // 쌓인 바뀐 글이 한도를 넘음 — 한 번 새로 시작
   // 이번 바뀐 글 칸
   let upd = null;
-  if (R.length || A.length || D.length || back.length) {
-    const parts = [HEAD];
+  if (R.length || A.length || D.length || back.length || edits.length) {
+    const parts = [HEAD]; if (edits.length) parts.push(`${LEAN_HEAD} (every other line of those notes above still applies; where they differ, these win)\n${edits.join("\n\n")}`);
     for (const r of R) parts.push(`### Updated (replaces earlier: “${label(r.was)}”)\n${r.now}`);
     for (const u of A) parts.push(`### Added\n${u}`);
     for (const u of back) if (!backRef.has(u)) parts.push(`### Applies again (cancels the earlier “No longer applies”)\n${u}`);
@@ -301,5 +321,5 @@ function autoFit0(S, list, { cold = false, maxChars = null, capOf = null, whole 
   if (upd) tail.splice(lu >= 0 ? lu : tail.length, 0, upd);
   const out = [...clone(P.slice(0, end)), ...tail];
   S.prev = clone(out); S.turn++; S.diverged = true;
-  return { messages: out, info: { did: true, why: seal ? "seal" : cut ? "partial" : upd ? "update" : "frozen", replaced: R.length, added: A.length, removed: D.length, chars: S.chars } };
+  return { messages: out, info: { did: true, why: seal ? "seal" : cut ? "partial" : upd ? "update" : "frozen", replaced: R.length, added: A.length + edits.length, removed: D.length, chars: S.chars } };
 }

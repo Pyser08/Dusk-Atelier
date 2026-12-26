@@ -11,10 +11,13 @@ export function midSystems(list) {
   return [...new Set(l.slice(first).filter(isSys).map((m) => norm(m.content).slice(0, HEAD)).filter((t) => t.length >= MIN && !lead.includes(t)))].slice(0, 8);
 }
 // 나간 본문(reqdiff parseRequest)에서 그 칸들이 어디로 갔나: true 모두 시스템 글로 · false 대화 속에 남음 · null 모름
+// 12-26 OpenAI 형식(중계)은 system 칸이 제자리에 system으로 보여도 모르는 것이다: Gemini에는 중간 system 자리가 없어 그 뒤 서버가 맨 앞으로 모으기도 한다. 예전엔 '안 모음'으로 보고 뒤에 system 칸을 더 붙여, 모으는 중계에선 맨 앞이 바뀌었다
+const asSystem = (s) => /\((system|developer)\)$/.test(s.k);
 export function judgeHoist(p, heads) {
   if (!p?.segs?.length || !heads?.length) return null;
-  const sys = norm(p.segs.filter((s) => s.k === "시스템 글").map((s) => s.t).join("\n")), chat = norm(p.segs.filter((s) => s.k !== "시스템 글").map((s) => s.t).join("\n"));
+  const text = (f) => norm(p.segs.filter(f).map((s) => s.t).join("\n")), sys = text((s) => s.k === "시스템 글"), chat = text((s) => s.k !== "시스템 글" && !asSystem(s));
   if (sys && heads.every((h) => sys.includes(h))) return true;   // 먼저 본다: 자동 맞춤이 '새 글' 칸에 같은 글을 적어 두면 대화 쪽에도 보인다
+  const kept = text(asSystem); if (kept && heads.some((h) => kept.includes(h))) return null;   // 같은 글이 user 칸에도 적혀 있을 수 있어 먼저 본다
   return heads.some((h) => chat.includes(h)) ? false : null;
 }
 // 그 연결이 할 일을 먼저 한다: 뒤쪽 system 칸을 순서대로 맨 앞 묶음 끝으로

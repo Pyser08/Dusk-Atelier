@@ -81,6 +81,13 @@ function sentLines(blocks) {
   return { has: (l) => at.has(l), like: (l) => like.has(digitless(l)), stale: (l, now) => { const n = at.get(l); return slotsOf(l).some((k) => [...(slots.get(k) ?? [])].some(([o, on]) => on > n && !now.has(o))); } };
 }
 
+// 12-26 값이 되돌아온 줄(호감도 10 → 8 → 10): 지금 글(now)에서 그 자리의 마지막 값인데, 보낸 글(sent)에서는 더 나중에 다른 값이 나갔고 그 값이 지금 글엔 없는 줄. 지난 턴 값(예전 주사위 등)은 그 자리의 마지막이 아니라 빠진다
+export function backLines(sent, now) {
+  const build = (l) => { const last = new Map(), all = new Set(); for (const t of l) for (const raw of t.split("\n")) { const x = raw.trim(); if (!x) continue; all.add(x); for (const k of slotsOf(x)) last.set(k, x); } return { last, all }; };
+  const S = build(sent), N = build(now), out = new Set(); for (const [k, l] of N.last) { const was = S.last.get(k); if (was != null && was !== l && !N.all.has(was) && S.all.has(l)) out.add(l); }
+  return out;
+}
+
 // 12-13 프로필을 본문이 읊던 문제: 칸 중간 제목('[Character core — show it, never state it]'·'False beliefs (…):')이 '이미 보낸 줄'로 빠져 둘째 턴부터 새 프로필 줄만 제목 없이 내 말 앞에 붙었다
 // → 아래에 새 줄이 남으면 제목도 남긴다. 프로필 칸(비밀·성격·성인)은 지시까지 그대로, 나머지는 이름만(토큰 절약)
 const SEC = /^\[[A-Za-z][^"\]]*\]$|^[A-Z][A-Za-z ,'&-]{2,60}(?:\(.*\))?:$/, SEC_FULL = /^\[(Character core|Personal details|Sexual profile)/;

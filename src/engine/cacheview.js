@@ -4,6 +4,7 @@ import { probeLine } from "./reqprobe.js";
 import { isGen4, wholePrefix } from "./cachemodel.js";
 import { SLACK, keepLine, summaryLine, keepOf, keepSummary, converted, convertCost } from "./cachescore.js";
 import { money } from "./costcalc.js";
+import { SIGN_LIMIT } from "./answered.js";
 import { cacheBox, unreadBox, runeBox, aheadHtml, AHEAD_TEXT } from "./cachebox.js";
 export { aheadHtml, AHEAD_TEXT };
 const n = (v) => Math.round(Number(v) || 0).toLocaleString();
@@ -50,7 +51,19 @@ const minBase = (model) => (/gemini-2(\.|-)/i.test(String(model ?? "")) ? 2048 :
 // 판정: 같은 앞부분이 얼마나 되는지(글)와 실제 적중(모델)을 견줘 어느 쪽 문제인지 가른다
 export const COLD_MS = 5 * 60e3;
 export const TTL_MS = 3 * 60e3;   // 2.5.0 이보다 오래 쉰 턴은 자동 캐시가 사라졌을 수 있다(허브 표본)
-export function verdict(r, x) {
+// 12-26 답을 못 받은 요청이 사이에 끼었으면, 무엇과 견줬는지 함께 말한다
+const LOST = (k) => ` (바로 앞 요청 ${n(k)}번은 답을 받지 못해, 마지막으로 답을 받은 요청과 견줬어요)`;
+export function verdict(r, x) { const v = verdictOf(r, x); return r?.lostN > 0 ? [v[0], v[1] + LOST(r.lostN)] : v; }
+// 유미 경로에서 Dusk가 낸 글은 이어졌는데 놓쳤을 때, 유미가 알려 준 것으로 가릴 수 있는 까닭
+function hookWhy(r, x) {
+  const now = String(x?.info?.model ?? ""), was = String(x?.prevModel ?? "");
+  if (now && was && now !== was) return `모델이 바뀌었어요(${was} → ${now}). 캐시는 모델마다 따로예요`;
+  if (x?.prevConf) return "유미가 앞 요청과 다른 모델 설정으로 보냈어요. 설정마다 키나 주소가 다르면 캐시도 따로예요 → 모델 그룹이 차례로 돌아가게 되어 있으면 하나로 고정해 주세요";
+  if (x?.signs > SIGN_LIMIT) return `지난 답에 생각 서명이 ${n(x.signs)}개 있어요. 유미의 ‘추론 서명 복원 제한’이 ${SIGN_LIMIT}이면 턴마다 가장 오래된 서명이 빠져 캐시가 깨져요 → 유미 설정에서 0(무제한)으로 바꿔 주세요`;
+  if (r.gap >= TTL_MS) return `앞 요청과 ${sec(r.gap)} 떨어졌어요. 자동 캐시는 5분보다 일찍(3분쯤) 사라지기도 해요`;
+  return "";
+}
+function verdictOf(r, x) {
   if (x?.layout?.explicit) return ["explicit", "리스의 명시적 캐시가 쓰였어요. 자동 캐시 시험을 하려면 프리셋의 프롬프트 캐싱을 꺼 주세요"];
   // 12-26 되감기(engine/rewind.js): 직전 요청이 아니라 더 앞 요청에서 이어 붙인 턴 — 직전 요청과 견주면 늘 '달라졌다'로 나온다
   if (r?.append?.rewind > 0) { const k = n(r.append.rewind), hit = cachePct(r) > 40; return hit ? ["older", `직전 요청 대신 ${k}번 앞 요청에서 이어 붙였고, 그 캐시가 걸렸어요(말을 고치거나 지웠을 때, 쌓인 글이 많아졌을 때 이렇게 해요)`] : [x?.diff ? "gen4tail" : "plugin", `직전 요청을 그대로 이을 수 없어 ${k}번 앞 요청에서 이어 붙였는데, 서버에 그 캐시가 남아 있지 않았어요. 다음 턴부터는 다시 이어져요`]; }
@@ -59,7 +72,7 @@ export function verdict(r, x) {
   if (r?.gap >= COLD_MS && !(r.cached > (r.input ?? 0) * 0.1)) return ["cold", `앞 요청이 ${Math.round(r.gap / 60000)}분 전이에요. 자동 캐시는 보통 몇 분(Gemini·Claude 기본 약 5분)만 남아서 이미 식었을 시간이에요 — 응답 사이가 길면 캐시가 안 맞는 게 정상이에요${coldSame(r, x)}`];
   // 신고 #237: 프로바이더 플러그인(유미 등)으로 보낸 요청은 리스 기록에 글이 없어 늘 '첫 요청'으로 나왔다 → 비교할 수 없는 까닭을 그대로 말한다
   if (!x?.diff && converted(r)) return ["plugin", `Dusk가 내보낸 글은 약 ${n(r.sentTok)}토큰(어림)인데 실제 입력은 ${n(r.input)}토큰이에요 → 프로바이더가 글을 PDF나 그림으로 바꿔 보내는 것 같아요. 그래서 이 턴은 캐시가 깨진 것으로 세지 않아요`];   // 신고 #341·#343
-  if (!x?.diff && r?.hook && r.own) return ["plugin", r.own.rest > GEN4_SLACK ? `Dusk가 내보낸 글부터 앞 요청과 달랐어요: 앞에서 ${n(r.own.at + 1)}번째 칸${x?.ownHead ? `(‘${x.ownHead}’)` : ""}부터 달라졌고, 앞 요청에서 그 뒤로 약 ${n(r.own.rest)}토큰이 남아요(끝 약 ${n(GEN4_SLACK)}토큰까지만 봐줘요)` : r.cached >= r.own.same * 0.6 ? `Dusk가 내보낸 글은 앞 요청과 약 ${n(r.own.same)}토큰(어림)까지 이어졌고 캐시도 이어졌어요` : `Dusk가 내보낸 글은 앞 요청과 약 ${n(r.own.same)}토큰(어림)까지 이어졌는데 ${n(r.cached)}토큰만 캐시됐어요 → 프로바이더나 다른 플러그인이 그 뒤에 글을 바꿨거나, 서버 쪽이에요(키·지역 돌려 쓰기 포함)`];
+  if (!x?.diff && r?.hook && r.own) return ["plugin", r.own.rest > GEN4_SLACK ? `Dusk가 내보낸 글부터 앞 요청과 달랐어요: 앞에서 ${n(r.own.at + 1)}번째 칸${x?.ownHead ? `(‘${x.ownHead}’)` : ""}부터 달라졌고, 앞 요청에서 그 뒤로 약 ${n(r.own.rest)}토큰이 남아요(끝 약 ${n(GEN4_SLACK)}토큰까지만 봐줘요)` : r.cached >= r.own.same * 0.6 ? `Dusk가 내보낸 글은 앞 요청과 약 ${n(r.own.same)}토큰(어림)까지 이어졌고 캐시도 이어졌어요` : `Dusk가 내보낸 글은 앞 요청과 약 ${n(r.own.same)}토큰(어림)까지 이어졌는데 ${n(r.cached)}토큰만 캐시됐어요 → ${hookWhy(r, x) || "프로바이더나 다른 플러그인이 그 뒤에 글을 바꿨거나, 서버 쪽이에요(키·지역 돌려 쓰기 포함)"}`];
   if (!x?.diff && r?.hook) return ["plugin", "이번이 비교할 첫 요청이에요(앱을 새로 열거나 새로고침한 뒤 첫 턴 포함). 다음 턴부터는 Dusk가 내보낸 글끼리 비교해 어디부터 달라졌는지 알려 줘요"];   // 신고 #321·#323-4
   if (!x?.diff) return ["first", "비교할 앞 요청이 없어 아직 판단할 수 없어요"];
   const pv = x.info?.provider, viaOR = HOIST_HOST.test(x.info?.host ?? "");

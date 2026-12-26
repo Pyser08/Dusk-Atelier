@@ -55,7 +55,7 @@ export function promptDiff(chat) {
 // 근거로 까닭을 확정한다. owner = 원인 판정(breakcause OWNER). 추정이 아닌 원인은 그대로 확정
 export function sureOf(p, owner = "", gap = 0) {
   if (!p) return "none"; if (!GUESS.has(owner)) return "cause"; if (owner === "nofield") return "nofield";
-  if (p.whole) { if (p.prov === "diff") return "prov"; if (p.seen === "dusk") return "below"; if (p.path === "diff") return "path"; if (p.mver === "diff") return "mver"; if (p.cfg === "diff") return "cfg"; if (gap > REST) return "rest"; return p.path === "same" && p.cfg === "same" ? "same" : "none"; }
+  if (p.whole) { if (p.prov === "diff") return "prov"; if (p.path === "diff") return "path"; if (p.mver === "diff") return "mver"; if (p.cfg === "diff") return "cfg"; if (gap > REST) return "rest"; if (p.seen === "dusk") return "below";   /* 12-26 유미 경로도 모델·설정이 바뀌었는지, 오래 쉬었는지를 먼저 본다(예전엔 모델을 바꾼 턴도 below) */ return p.path === "same" && p.cfg === "same" ? "same" : "none"; }
   if (owner === "plug" || owner === "server" || owner === "ttl") return "none";
   if (p.preset === "diff") return "preset"; if (p.toggle === "diff") return "toggle"; if (p.ptext === "diff" && owner !== "rxpreset") return "ptext";
   if (owner === "rxpreset") return p.alone && p.look && !p.look.val ? "look" : "none";
