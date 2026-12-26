@@ -8,6 +8,7 @@
 //    한 번에 너무 많이 바뀌었을 때(그만큼 쌓아 보내느니 한 번 새로 시작하는 게 싸다)
 // 순수 함수: 상태 S는 이 기기 메모리에만(새로고침하면 첫 턴은 그대로 보내고 다음부터 다시 맞춘다).
 import { PK } from "./unpack.js";
+import { liveIn, moved, settleRules } from "./liverules.js";
 export const AF_MARK = "[Dusk · prompt updates";
 const HEAD = `${AF_MARK} — earlier text above was kept unchanged so the prompt stays cached. Entries here REPLACE the matching earlier text; entries under "No longer applies" must be ignored from now on. Not the user's words.]`;
 export const AF_MIN_CHARS = 30000, AF_SHARE = 0.25, AF_BURST = 0.5, AF_BURST_WHOLE = 0.7;   // WHOLE: 직전 요청 전체가 이어져야 하는 모델은 새로 시작하면 그 턴이 통째로 0이라 조금 더 버틴다
@@ -69,9 +70,9 @@ export const autoFitToJSON = (S, textOf = null) => (S?.prev ? { v: 1, prev: S.pr
   if (typeof raw === "string") { if (raw === m.content) return { role: m.role, ref: printOf(m.content), ...memo }; if (raw.trim() === m.content) return { role: m.role, ref: printOf(m.content), trim: 1, ...memo }; }
   const h = isChat(m) ? textOf?.(m.memo) : null, at = typeof h === "string" && !m.ref && h.trim().length > 80 ? m.content.indexOf(h.trim()) : -1; if (at >= 0) return { role: m.role, ref: printOf(h), wrap: [m.content.slice(0, at), m.content.slice(at + h.trim().length)], ...memo };
   if (typeof h === "string" && !m.ref) return { role: m.role, content: m.content, h: printOf(h), ...memo };   // 정규식이 바꿔 보낸 말: 채팅 원문의 지문을 함께(그사이 고쳤는지 본다)
-  return m.ref ? { role: m.role, ref: m.ref, ...(m.trim ? { trim: 1 } : {}), ...(m.wrap ? { wrap: m.wrap } : {}), ...memo } : { role: m.role, content: m.content, ...(m.h ? { h: m.h } : {}), ...memo }; }), div: S.diverged ? 1 : 0, sent: [...S.sent], chars: S.chars, age: S.age ?? 0, carry: [...(S.carry ?? [])], gone: [...(S.gone ?? [])], repl: [...(S.repl ?? new Map())] } : null);
+  return m.ref ? { role: m.role, ref: m.ref, ...(m.trim ? { trim: 1 } : {}), ...(m.wrap ? { wrap: m.wrap } : {}), ...memo } : { role: m.role, content: m.content, ...(m.h ? { h: m.h } : {}), ...memo }; }), div: S.diverged ? 1 : 0, sent: [...S.sent], chars: S.chars, age: S.age ?? 0, carry: [...(S.carry ?? [])], gone: [...(S.gone ?? [])], rules: [...(S.rules ?? [])], repl: [...(S.repl ?? new Map())] } : null);
 // 알린 글 목록(sent·gone·repl·carry)은 대부분 보낸 칸 안에 그대로 있다 → 글 대신 [앞표시, 칸, 자리, 길이]로 적는다. 예전엔 같은 글을 서너 벌 저장해, 로어북이 자주 바뀌는 채팅은 저장 한도를 넘어 새로고침마다 통째로 깨졌다
-const LIST_KEYS = ["sent", "carry", "gone"];
+const LIST_KEYS = ["sent", "carry", "gone", "rules"];
 export function packSaved(j) {
   if (j?.v !== 1) return j; const cells = j.prev.map((m) => (typeof m.content === "string" ? m.content : ""));
   const enc = (t) => { if (typeof t !== "string" || t.length < 60) return t; const cutAt = /^[a-z]:/.test(t) ? 2 : t.indexOf("\u0001") + 1, body = t.slice(cutAt); for (let i = cells.length - 1; i >= 0; i--) { const at = cells[i].length >= body.length ? cells[i].indexOf(body) : -1; if (at >= 0) return [t.slice(0, cutAt), i, at, body.length]; } return t; };
@@ -86,7 +87,7 @@ export function autoFitFromJSON(j, textOf = null) {
   const prev = j.prev.map((m) => (typeof m?.ref === "string" ? { role: m.role, content: "", ref: m.ref, ...(m.trim ? { trim: 1 } : {}), ...(Array.isArray(m.wrap) && m.wrap.length === 2 && m.wrap.every((x) => typeof x === "string") ? { wrap: m.wrap } : {}), ...(m.memo ? { memo: m.memo } : {}), ...(m.img ? { img: 1 } : {}), ...(m[PK] ? { [PK]: m[PK] } : {}) } : m));
   if (prev.some((m) => typeof m?.content !== "string" || typeof m?.role !== "string")) return null;
   const set = (l) => new Set(Array.isArray(l) ? l.filter((x) => typeof x === "string") : []);
-  return fillRefs({ prev: prev.map((m) => ({ ...m })), sent: set(j.sent), chars: Number(j.chars) || 0, age: Number(j.age) || 0, turn: 0, diverged: j.div !== 0, carry: set((Array.isArray(j.carry) ? j.carry : []).map(keyFix)), gone: set(j.gone), repl: new Map(Array.isArray(j.repl) ? j.repl.filter((x) => Array.isArray(x) && x.length === 2 && x.every((y) => typeof y === "string")) : []) }, textOf);
+  return fillRefs({ prev: prev.map((m) => ({ ...m })), sent: set(j.sent), chars: Number(j.chars) || 0, age: Number(j.age) || 0, turn: 0, diverged: j.div !== 0, carry: set((Array.isArray(j.carry) ? j.carry : []).map(keyFix)), gone: set(j.gone), rules: [...set(j.rules)], repl: new Map(Array.isArray(j.repl) ? j.repl.filter((x) => Array.isArray(x) && x.length === 2 && x.every((y) => typeof y === "string")) : []) }, textOf);
 }
 // 자리만 적어 둔 대화 말에 채팅의 글을 채운다. 채팅에서 못 찾거나 그사이 고친 말은 빈 글로 둔다 → 그 말부터 뒤는 '고친 말'로 보아 버리고, 앞은 지킨다
 export function fillRefs(S, textOf) {
@@ -144,15 +145,25 @@ function align(A, B) {
 }
 
 // list: 이번에 보낼 요청(다른 캐시 맞춤을 다 거친 것). 반환 { messages, info: { did, why, added, replaced, removed, chars } }
-export function autoFit(S, list, o = {}) { fillImages(S, list); const P0 = S.prev, r = autoFit0(S, list, o);
+// raw: Dusk가 손대기 전의 이번 요청. 켜진 지침인지는 이것으로만 정한다(신고 #351)
+export function autoFit(S, list, o = {}) { fillImages(S, list); const P0 = S.prev, live = liveIn(o.raw, unitsOf), r = settle(S, P0, autoFit0(S, list, { ...o, live }), live, o.skip);
   if (S.prev && o.talk) for (const m of S.prev) if (isChat(m)) { const now = o.talk.print(m.memo); if (now != null && (m.raw == null || list.some((c) => c.memo === m.memo && c.content === m.content))) m.raw = now; }   // 이 말을 보낼 때의 채팅 원문 지문
   if (globalThis.process?.env?.AF_DEBUG && P0) { const A = P0.map(keyCell), B = r.messages.map(keyCell); let k = 0; while (k < A.length && k < B.length && A[k] === B[k]) k++; if (k < A.length) console.log(`[AF] ${r.info.why} 갈라짐 칸 ${k}/${A.length}: 이전 ${JSON.stringify(String(A[k]).slice(0, 70))} | 지금 ${JSON.stringify(String(B[k] ?? "").slice(0, 70))}`); }   // 시뮬 진단(AF_DEBUG=1)
   return r; }
+// 다 만든 요청에서 모델이 아는 '켜진 지침'이 실제와 다르면 한 칸으로 바로잡는다. 직전 요청과 같은 앞부분은 건드리지 않는다
+function settle(S, P0, r, live, skip) {
+  if (live) S.rules = S.prev ? moved(r.messages, live, S.rules, unitsOf) : [];   // 자르기 등으로 빠진 글은 목록에서도 빠진다
+  const x = S.prev && settleRules(r.messages, live, { unitsOf, label, mark: AF_MARK, title: HEAD, known: S.rules, skip }); if (!x) return r;
+  let k = 0; while (P0 && k < P0.length && k < r.messages.length && keyCell(P0[k]) === keyCell(r.messages[k])) k++;
+  const lu = r.messages.findLastIndex((m) => isChat(m) && m.role === "user"); let at = lu >= k ? lu : r.messages.length; if (at === r.messages.length && at > k && at && r.messages[at - 1].role === "assistant" && !isChat(r.messages[at - 1])) at--;   // 프리필은 끝에
+  const add = (l) => [...l.slice(0, at), { ...x.cell }, ...l.slice(at)]; S.prev = add(S.prev); S.chars += x.cell.content.length; S.diverged = true;
+  return { messages: add(r.messages), info: { ...r.info, did: true, fixed: x.off + x.on } };
+}
 // 보낸 글을 앞에서부터 읽은 모델에게 이 덩어리가 '꺼진 것'으로 보이나(마지막 소식이 꺼짐·대신함인가)
 function offIn(cells, u) {
-  const L = `“${label(u)}”`, W = `(replaces earlier: “${head(u)}”`; if (!cells.some((m) => isOwn(m) && (strOf(m).includes(L) || strOf(m).includes(W)))) return false;
+  const L = `“${label(u)}”`, W = `(replaces earlier: ${L}`; if (!cells.some((m) => isOwn(m) && (strOf(m).includes(L) || strOf(m).includes(W)))) return false;
   let off = false; for (const m of cells) { const t = strOf(m); if (!isOwn(m)) { if (t.includes(u)) off = false; continue; }
-    const d = t.lastIndexOf("\n\n### No longer applies\n"), l = t.lastIndexOf(L), offAt = Math.max(d >= 0 && l > d ? l : -1, t.lastIndexOf(W)), onAt = Math.max(t.lastIndexOf(u), l >= 0 && (d < 0 || l < d) && t.includes("still above)\n") ? l : -1); if (offAt > onAt) off = true; else if (onAt >= 0) off = false; }
+    const d = t.lastIndexOf("\n\n### No longer applies\n"), l = t.lastIndexOf(L), offAt = Math.max(d >= 0 && l > d ? l : -1, t.lastIndexOf(W)), onAt = Math.max(t.lastIndexOf("\n" + u), l >= 0 && (d < 0 || l < d) && t.includes("still above)\n") ? l : -1); if (offAt > onAt) off = true; else if (onAt >= 0) off = false; }
   return off;
 }
 // 기록에만 쓰는 표시(원문 지문·자리 표시 등)를 보낼 칸에서 뗀다 — 남으면 모르는 속성이라며 요청을 거절하는 곳이 있다. 기록(S.prev)의 칸은 건드리지 않고 새 칸으로 만든다
@@ -160,7 +171,7 @@ const MARKS = ["raw", "img", "ref", "trim", "wrap", "h"];
 export const bareCells = (list) => (Array.isArray(list) && list.some((m) => m && MARKS.some((k) => k in m)) ? list.map((m) => { if (!m || !MARKS.some((k) => k in m)) return m; const o = { ...m }; for (const k of MARKS) delete o[k]; return o; }) : list);
 // 저장했다 읽어 온 기록에는 그림이 없다 → 이번 요청의 같은 말에서 가져온다
 function fillImages(S, list) { if (!Array.isArray(list) || !S?.prev?.some((m) => m.img && !imgs(m))) return; S.prev = S.prev.map((m) => { if (!m.img || imgs(m)) return m; const c = list.find((x) => imgs(x) && (m.memo ? x.memo === m.memo : x.content === m.content)), { img, ...o } = m; return c ? { ...o, multimodals: c.multimodals } : { ...o, content: isChat(m) ? "" : o.content }; }); }
-function autoFit0(S, list, { cold = false, maxChars = null, capOf = null, whole = false, talk = null, sysMaybe = false, once = false } = {}) {
+function autoFit0(S, list, { cold = false, maxChars = null, capOf = null, whole = false, talk = null, sysMaybe = false, once = false, live = null } = {}) {
   S.carry ??= new Set(); S.sent ??= new Set();
   const pass = (why) => { S.prev = Array.isArray(list) ? clone(list) : null; S.sent = new Set(); S.chars = 0; S.diverged = false; S.carry = new Set(); S.gone = new Set(); S.repl = new Map(); S.age = 0; return { messages: list, info: { did: false, why } }; };
   if (!Array.isArray(list) || list.some((m) => strOf(m) == null)) { S.prev = null; S.sent = new Set(); S.chars = 0; S.diverged = false; S.carry = new Set(); S.gone = new Set(); S.repl = new Map(); return { messages: list, info: { did: false, why: "media" } }; }
@@ -229,7 +240,7 @@ function autoFit0(S, list, { cold = false, maxChars = null, capOf = null, whole 
   // 고친 말 자리부터 뒤를 버린 턴: 껐다가 다시 켠 지침은 '다시 켠' 칸이 함께 버려지고 앞의 꺼짐 알림만 남을 수 있다 → 남는 글을 다시 읽어 지금 꺼진 것으로 보이는 지침을 맞춘다(그러면 아래에서 다시 알리거나 다시 보낸다)
   if (cut) { const left = [...P.slice(0, end), ...K]; for (const u of new Set(list.filter((m) => !isChat(m) && !isOwn(m)).flatMap((m) => unitsOf(strOf(m))))) if (!S.gone?.has(u) && offIn(left, u)) (S.gone ??= new Set()).add(u); }
   // 봉인해 남긴 뒤 지침이 이번 요청에서 꺼졌으면 알린다(남은 글을 계속 따르지 않게)
-  const nowU = new Set(list.flatMap((m) => unitsOf(strOf(m)))), nowH = new Set([...nowU].map((u) => noNum(head(u, 40))));
+  const stale = (u) => !!live?.stale(u), nowU = new Set(list.flatMap((m) => unitsOf(strOf(m))).filter((u) => !stale(u)).concat(live?.units() ?? [])), nowH = new Set([...nowU].map((u) => noNum(head(u, 40))));
   // 12-25 무작위 안전 시험: 붙들어 대화 중간에 남은 뒤 지침(carry)은 몇 턴 뒤에 꺼져도 알리지 않아 모델이 계속 켜진 줄 알았다 → 붙들어 둔 것도 매 턴 본다(한 번 알린 것은 다시 알리지 않는다)
   const offOf = (l) => [...new Set(l.filter((m) => !isOwn(m) && !isChat(m) && !/^\s*(\[Dusk|\[System · Dusk|<!-- RISUPOT_)/.test(strOf(m))).flatMap((m) => unitsOf(strOf(m))))].filter((u) => u.length >= 40 && !nowU.has(u) && !nowH.has(noNum(head(u, 40))) && !duskUnit(u));
   const postOff = [...new Set([...offOf(seal ? P.slice(pe) : keep), ...(S.carry.size ? offOf(P.slice(0, end).filter((m) => S.carry.has(keyCell(m)))) : [])])].filter((u) => !S.gone?.has(u));
@@ -248,7 +259,7 @@ function autoFit0(S, list, { cold = false, maxChars = null, capOf = null, whole 
   const newC = FC.filter((m, j) => !inC.has(j) && say(m)).flatMap((m) => unitsOf(strOf(m))).filter((u) => !unitsP.has(u) && !within(u, LP) && !within(u, LT));
   // 바뀜(앞의 것을 대신함): 사라진 덩어리와 첫 줄이 같거나 크게 겹치는 새 덩어리
   // 12-25: '새로 생김·대신함'으로 알린 글은 고정한 앞부분(FP)에 없어, 나중에 꺼져도 아무 말 없이 계속 켜진 것으로 남았다 → 알린 글도 사라졌는지 본다
-  const here = (u) => unitsC.has(u) || within(u, LC);
+  const here = (u) => !stale(u) && (unitsC.has(u) || within(u, LC) || !!live?.has(u));
   S.gone ??= new Set(); S.repl ??= new Map();
   const ownOff = [...new Set([...[...S.sent].filter((k) => k.startsWith("a:")).map((k) => k.slice(2)), ...[...S.repl].filter(([, was]) => !here(was)).map(([now]) => now)])].filter((u) => !here(u) && !within(u, LT) && !duskUnit(u) && !S.gone.has(u));
   const first = (u) => head(u, 40), used = new Set(), replaced = [], added = [];
@@ -261,24 +272,24 @@ function autoFit0(S, list, { cold = false, maxChars = null, capOf = null, whole 
   const back = [...S.gone].filter((u) => here(u) && !D.includes(u));
   // 12-18 다시 켜짐은 앞에 본문이 그대로 남아 있으면 첫머리만 다시 가리킨다(Jevcache 로어북 보관소 참고 — 다시 켤 때마다 본문을 또 붙여 쌓이던 것).
   // 고정해 보내는 앞부분(지난 바뀐 글 칸 포함)에 줄이 다 있고, 같은 첫머리를 가진 다른 덩어리가 없을 때만. 아니면(자르기로 사라짐 등) 예전처럼 본문째
-  const backRef = new Set(back.filter((u) => within(u, LP) && ![...unitsP].some((x) => x !== u && label(x) === label(u))));
+  const backRef = new Set(back.filter((u) => within(u, LP) && ![...unitsP, ...(S.rules ?? [])].some((x) => x !== u && label(x) === label(u))));
   const rev = [...S.repl].filter(([now, was]) => here(was) && !here(now)).map(([now, was]) => ({ was: now, now: was }));
   for (const r of rev) R.push(r);
   // 한 번에 거의 다 바뀜 판정은 앞에 남는 옛 글(대신함·사라짐)로만 — 새로 생긴 글은 어차피 한 번은 보내야 해서 새로 시작해도 싸지 않다(허브 #324·#335 큰 로어 켜짐)
-  const frozenLen = P.slice(0, end).reduce((n, m) => n + strOf(m).length, 0), stale = R.reduce((n, r) => n + r.was.length, 0) + D.reduce((n, u) => n + (ownOff.includes(u) || postOff.includes(u) ? 0 : u.length), 0), burst = [...R.map((r) => r.now), ...A, ...back.filter((u) => !backRef.has(u))].reduce((n, u) => n + u.length, 0) + (D.length + backRef.size) * 80;
+  const frozenLen = P.slice(0, end).reduce((n, m) => n + strOf(m).length, 0), oldLen = R.reduce((n, r) => n + r.was.length, 0) + D.reduce((n, u) => n + (ownOff.includes(u) || postOff.includes(u) ? 0 : u.length), 0), burst = [...R.map((r) => r.now), ...A, ...back.filter((u) => !backRef.has(u))].reduce((n, u) => n + u.length, 0) + (D.length + backRef.size) * 80;
   const cap = capFor(S.chars + burst);
-  if (globalThis.process?.env?.AF_DEBUG && Math.max(stale, burst) > frozenLen * AF_BURST) console.log("[AF burst]", frozenLen, burst, stale, JSON.stringify({ R: R.map((r) => [head(r.was, 50), head(r.now, 50), r.now.length]), A: A.map((u) => [head(u, 60), u.length]), D: D.map((u) => head(u, 60)) }).slice(0, 1500));
-  if (stale > frozenLen * (whole ? AF_BURST_WHOLE : AF_BURST)) return pass("burst");   // 거의 다 바뀜(프리셋 교체 등) — 쌓아 보내느니 새로 시작
+  if (globalThis.process?.env?.AF_DEBUG && Math.max(oldLen, burst) > frozenLen * AF_BURST) console.log("[AF burst]", frozenLen, burst, oldLen, JSON.stringify({ R: R.map((r) => [head(r.was, 50), head(r.now, 50), r.now.length]), A: A.map((u) => [head(u, 60), u.length]), D: D.map((u) => head(u, 60)) }).slice(0, 1500));
+  if (oldLen > frozenLen * (whole ? AF_BURST_WHOLE : AF_BURST)) return pass("burst");   // 거의 다 바뀜(프리셋 교체 등) — 쌓아 보내느니 새로 시작
   if (S.chars + burst > cap) return pass("full");   // 쌓인 바뀐 글이 한도를 넘음 — 한 번 새로 시작
   // 이번 바뀐 글 칸
   let upd = null;
   if (R.length || A.length || D.length || back.length) {
     const parts = [HEAD];
-    for (const r of R) parts.push(`### Updated (replaces earlier: “${head(r.was)}”)\n${r.now}`);
+    for (const r of R) parts.push(`### Updated (replaces earlier: “${label(r.was)}”)\n${r.now}`);
     for (const u of A) parts.push(`### Added\n${u}`);
     for (const u of back) if (!backRef.has(u)) parts.push(`### Applies again (cancels the earlier “No longer applies”)\n${u}`);
     if (backRef.size) parts.push(`### Applies again (cancels the earlier “No longer applies” — the full text is still above)\n${[...backRef].map((u) => `- “${label(u)}”`).join("\n")}`);
-    if (D.length) parts.push(`### No longer applies\n${D.map((u) => `- “${label(u)}”`).join("\n")}`);
+    if (D.length) parts.push(`### No longer applies\n${D.map((u) => `- “${label(u)}”`).filter((x, i, a) => a.indexOf(x) === i).join("\n")}`);
     upd = { role: "user", content: parts.join("\n\n") };
     for (const r of R) { S.sent.add("r:" + r.now); S.sent.add("w:" + r.was); S.sent.delete("r:" + r.was); S.sent.delete("a:" + r.was); S.repl.delete(r.was); for (const [k, w] of S.repl) if (w === r.was) S.repl.delete(k); S.repl.set(r.now, r.was); }
     for (const u of A) { S.sent.add("a:" + u); S.gone.delete(u); } for (const u of D) { S.sent.add("d:" + u); S.sent.delete("a:" + u); S.sent.delete("r:" + u); S.gone.add(u); const w = S.repl.get(u); if (w != null) { S.repl.delete(u); S.gone.add(w); } }

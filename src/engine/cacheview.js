@@ -4,7 +4,8 @@ import { probeLine } from "./reqprobe.js";
 import { isGen4, wholePrefix } from "./cachemodel.js";
 import { SLACK, keepLine, summaryLine, keepOf, keepSummary, converted, convertCost } from "./cachescore.js";
 import { money } from "./costcalc.js";
-import { cacheBox, unreadBox, runeBox } from "./cachebox.js";
+import { cacheBox, unreadBox, runeBox, aheadHtml, AHEAD_TEXT } from "./cachebox.js";
+export { aheadHtml, AHEAD_TEXT };
 const n = (v) => Math.round(Number(v) || 0).toLocaleString();
 export const cachePct = (r) => (r?.input > 0 ? Math.min(100, Math.round((r.cached / r.input) * 100)) : 0);
 export const cacheText = (r) => `캐시 ${cachePct(r)}% (입력 ${n(r.input)} 중 ${n(r.cached)}토큰)`;
@@ -162,7 +163,9 @@ export const UNREAD_WHY = { pmOld: "지금 깔린 유미(Provider Manager)는 Du
 export const holderClass = (id) => `dusk-cache-${String(id).replace(/[^a-z0-9]/gi, "")}`;
 // 12-12 신고 #165: 리스 화면 권한이 없으면 버튼에 클릭을 달 수 없는데 버튼은 그대로 보여 '안 눌린다'고 했다 → 버튼 대신 이유를 적는다
 export const NO_CLICK = "리스 화면 권한이 없어 ‘복사’와 ‘루네에게 이유 묻기’ 버튼을 쓸 수 없어요. 플러그인 권한에서 Dusk의 메인 화면 접근을 켜고 새로고침해 주세요. 내용은 ‘상세 정보’ 맨 아래 글을 선택해 복사할 수 있어요.";
-export const holderHtml = (id, rec = null, diff = null, opt = {}) => `\n\n<div class="${holderClass(id)}" x-dusk="cache">${rec ? inner(rec, diff, opt) : ""}</div>`;
+export const holderHtml = (id, rec = null, diff = null, opt = {}) => `\n\n<div class="${holderClass(id)}" x-dusk="cache">${rec ? inner(rec, diff, opt) + aheadSlot(rec, opt.ahead) : ""}</div>`;
+// 신고 #350 예고 자리: 상자를 다시 그리지 않고(펼쳐 둔 상자가 닫히지 않게) 이 칸만 채우고 비운다
+export const aheadSlot = (rec, ahead = null) => (rec?.unread || !rec?.id ? "" : `<div class="${holderClass(rec.id)}-ahead">${ahead ? aheadHtml() : ""}</div>`);
 export { inner as cacheInner };
 
 const H = { n, esc, cachePct, cacheNote, convertNote, costLines, diffLines, recReport, summaryOf, pdfPageTok, keepPct: (r) => { const k = keepOf(r); return k ? Math.floor(k.pct * 100) : null; }, noClickText: NO_CLICK, hardPre: true };

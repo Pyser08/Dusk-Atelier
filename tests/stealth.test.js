@@ -663,3 +663,31 @@ test("위젯 홈 켜짐 값 'on'을 스텔스도 켜짐으로 읽는다(홈에�
   for (const v of ["on", true, "true"]) assert.equal(isWidgetHomeOnValue(v), true, String(v));
   for (const v of ["off", null, undefined, false, ""]) assert.equal(isWidgetHomeOnValue(v), false, String(v));
 });
+// ── 신고 #351: 요즘 리스는 전역 토글 값을 플러그인에 주지 않는다. '꺼짐'으로 거짓 표시하고 엉뚱한 곳에 저장하지 않는다 ──
+async function openPop(api, t) {
+  const sh = createShell(api, { kind: "code", poll: 60000, log: () => {} }); t.after(() => sh.destroy());   // 중간에 실패해도 타이머가 남지 않게
+  await new Promise((r) => setTimeout(r, 60));
+  await api.doc.tree.find((n) => n.attrs["x-dusk"] === "stealth-sb").inner["x-st-gear="].handlers.click();
+  return { sh, pop: api.doc.tree.find((n) => n.attrs["x-dusk"] === "stealth-pop") };
+}
+test("#351 토글 값을 못 읽는 리스에서는 스위치 대신 리스에서 확인하라고 하고, 아무것도 쓰지 않는다", async (t) => {
+  const api = shellApi(); delete api.db.globalChatVariables; api.getChatFromIndex = async (c, k) => structuredClone(api.char.chats[k]);
+  const { pop } = await openPop(api, t);
+  assert.ok(pop.html.includes("봇토글") && pop.html.includes("리스에서 확인")); assert.ok(!pop.html.includes("st-sw"));
+  assert.equal(api.written.length, 0);
+});
+test("#351 채팅이 토글 값을 따로 가지면 그 채팅에서 읽고, 그 값 하나만 바꿔 쓴다", async (t) => {
+  const api = shellApi(); delete api.db.globalChatVariables;
+  Object.assign(api.char.chats[0], { id: "c0", useLocallySetGlobalVariables: true, GLGlobalVariables: { toggle_ct: "1", toggle_mt: "0", toggle_etc: "7" }, message: [{ role: "user", data: "안녕" }] });
+  api.getChatFromIndex = async (c, k) => structuredClone(api.char.chats[k]); api.setChatToIndex = async (c, k, v) => void (api.char.chats[k] = structuredClone(v));
+  const { pop } = await openPop(api, t);
+  assert.match(pop.html, /봇토글<\/label><span [^>]*st-sw"[^>]*x-on="1"/); assert.match(pop.html, /모듈토글<\/label><span [^>]*st-sw"[^>]*x-on="0"/);
+  const sw = pop.inner["x-st-t=1"];
+  api.char.chats[0].message.push({ role: "char", data: "그새 온 답" });
+  await sw.handlers.click();
+  assert.deepEqual(api.char.chats[0].GLGlobalVariables, { toggle_ct: "1", toggle_mt: "1", toggle_etc: "7" }); assert.equal(api.char.chats[0].message.length, 2, "그새 온 답이 남는다");
+  api.char.chats[0].message.at(-1).isStreaming = true;
+  await sw.handlers.click();
+  assert.equal(api.char.chats[0].GLGlobalVariables.toggle_mt, "1", "답을 쓰는 중에는 바꾸지 않는다"); assert.equal(sw.attrs["x-on"], "1", "표시도 되돌린다");
+  assert.equal(api.written.length, 0);
+});

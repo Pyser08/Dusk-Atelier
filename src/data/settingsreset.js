@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS } from "./memorystore.js";
 
 export const RESET_KEYS = Object.freeze([
   "rbm:ui:v1",
-  "dusk.ui.cacheAlert", "dusk.ui.cacheBox", "dusk.ui.cacheFx", "dusk.ui.cacheFxTwist", "dusk.ui.cachePopup.v1", "dusk.ui.callShow", "dusk.ui.chatQuick",
+  "dusk.ui.cacheAlert", "dusk.ui.cacheAhead", "dusk.ui.cacheBox", "dusk.ui.cacheFx", "dusk.ui.cacheFxTwist", "dusk.ui.cachePopup.v1", "dusk.ui.callShow", "dusk.ui.chatQuick",
   "dusk.ui.diceShow", "dusk.ui.fabLook", "dusk.ui.fabPersona", "dusk.ui.fabPos", "dusk.ui.fairDice", "dusk.ui.fairDiceCount", "dusk.ui.fairDiceCuts",
   "dusk.ui.fairDiceLevel", "dusk.ui.fairDiceMode", "dusk.ui.fairPlay", "dusk.ui.imgFix", "dusk.ui.imgFixHint", "dusk.ui.imgFixUnknown",
   "dusk.ui.memoryButton", "dusk.ui.menuOrder.v1", "dusk.ui.outLen", "dusk.ui.storyTime",

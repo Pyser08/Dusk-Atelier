@@ -161,7 +161,7 @@ function cacheDefs(ctx) {
   const make = () => [
     row("all", "캐싱"),
     ...["fit", "autoFit", "append", "fixedFront", "liftPost"].map((k) => row(k, "캐싱 · 하나씩 정하기")),
-    row("box", "응답 아래 ⚡ 상자"), row("fx", "응답 아래 ⚡ 상자"),
+    row("box", "응답 아래 ⚡ 상자"), row("ahead", "응답 아래 ⚡ 상자"), row("fx", "응답 아래 ⚡ 상자"),
     row("geminiPdf", "PDF"), row("wikiPdf", "PDF"),
   ];
   return make();

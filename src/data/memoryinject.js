@@ -54,6 +54,7 @@ import { untail } from "../engine/gemtail.js";
 import { createGemTail } from "./gemtail.js";
 import { dropSystem, liftSystem } from "./rolecells.js";
 import { estimateTokens } from "../engine/tokens.js";
+import { forecastBreak } from "../engine/breakforecast.js";
 import { trimCovered, trimSaved, storyBlock, storyIndex, turnsAfter, cutUntil, CUT_EARLY, soloCut, firstInRequest, slidFront, needContext, memoIds, chatTokens, CUT_LIMIT, CUT_FULL, STORY_MARK } from "../engine/historytrim.js";
 // 위키 훅(pot cleanContent)과 같은 정리: 글 앞뒤 공백 제거(여러 번 해도 같음). 바뀐 칸만 새 객체
 const trimPart = (p) => (p && typeof p === "object" && typeof p.text === "string" && p.text !== p.text.trim() ? { ...p, text: p.text.trim() } : p);
@@ -488,9 +489,9 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         const pile = autoFitOn && appendOn ? gemTail.piled?.(`${cur.character.chaId}|${chatKeyOf(cur.chat, cur.ti ?? 0)}`) ?? { tok: 0, k: 1 } : { tok: 0, k: 1 };
         const whole = (chatTokens(msgs, held + 1) + fixedTokens(messages) + Number(c.manifest?.tokens ?? estimateTokens(c.text ?? "")) + pile.tok) * pile.k + respNow();   // k: 직전 답에 찍힌 실제 입력 토큰 ÷ 우리 어림
         const full = !!(rMax && rMax < 1e6 && (pile.tok > 0 || hold > 0) && whole > rMax * (pile.loose ?? 1));
-        if (hold > 0 && lim < c.limit && !full) lim = Math.min(c.limit, lim + hold);
+        const lim0 = lim; if (hold > 0 && lim < c.limit && !full) lim = Math.min(c.limit, lim + hold);
         // 12-15 사용자 결정: 7분 넘게 쉬어 캐시가 이미 식은 턴(허브 기록: Gemini 4는 7분 넘으면 0%)엔 한도의 70%만 차도 미리 자른다 — 깨짐을 겹친다
-        const lastAt = lastReqAt.get(tk), rested = !!(lastAt && Date.now() - lastAt > EARLY_CUT_MS), early = full ? CUT_FULL : rested || !!pile.near; lastReqAt.delete(tk); lastReqAt.set(tk, Date.now()); cap30(lastReqAt);
+        const lastAt = lastReqAt.get(tk), rested = !!(lastAt && Date.now() - lastAt > EARLY_CUT_MS), due = dueOf(tk, msgs), early = due?.cut && !(full && CUT_FULL < due.cut) ? due.cut : full ? CUT_FULL : rested || !!pile.near || !!due; if (due) gemTail.renew?.(`${cur.character.chaId}|${chatKeyOf(cur.chat, cur.ti ?? 0)}`); lastReqAt.delete(tk); lastReqAt.set(tk, Date.now()); cap30(lastReqAt);
         let r = cutUntil(msgs, { held, limit: lim, coveredAt: c.coveredAt, early }), beyond = false;
         // 12-16 사용자 결정: 기억 분석이 밀려 Dusk가 정리된 곳까지만 자르는 사이, 리스가 이미 정리 안 된 곳까지 매 턴 잘라 캐시가 매 턴 깨졌다
         //   → 리스가 이미 잘라 요청에 없는 말은 어차피 모델이 못 본다. 그때는 정리 여부와 상관없이 Dusk가 한꺼번에 잘라 리스 자르기를 대신한다
@@ -505,6 +506,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
           if (r.why === "wait" && chat > lim && chat + fixed > lim * HARD_OVER) { const r3 = cutUntil(msgs, { held, limit: Math.max(LEARN_MIN, lim - fixed), coveredAt: msgs.length, early }); if (r3.moved) { r = r3; beyond = true; hard = true; logEvent({ area: "기억 넣기", title: "기억 정리가 밀려 대화가 한도를 크게 넘어서, 정리 안 된 옛 대화까지 잘랐어요(기억 분석이 따라잡으면 줄거리에 들어가요)", detail: { 한도: lim, 고정: fixed, 대화: chat } }); } }
         }
         const tu = r.until;
+        cutMemo.delete(tk); cutMemo.set(tk, { at: Date.now(), n: msgs.length, lim, lim0, hold, held: tu, lag: Math.max(0, msgs.length - 1 - c.coveredAt), fixed: fixedTokens(messages), mem: Number(c.manifest?.tokens ?? estimateTokens(c.text ?? "")), resp: respNow(), rMax }); cap30(cutMemo);   // 신고 #350: 다음 턴 예고가 같은 값으로 돌려 본다
         try { tinfo = { on: 1, lim, set: c.limit, learned: learnedLim.get(tk) ?? null, risuCut: first > held + 1 ? 1 : 0, held, until: tu, moved: r.moved ? 1 : 0, why: hard ? "hard" : beyond ? "beyond" : r.why ?? "", keep: turnsAfter(msgs, tu), afterTok: chatTokens(msgs, tu + 1), msgs: msgs.length, covered: c.coveredAt, risuMax: risuMaxOf(msgs), room }; } catch { /* 진단만 */ }
         // 12-23 창이 작아 자주 잘리는 채팅: 필요한 최대 컨텍스트(이 기기 화면에만 쓰고 진단 tr에는 넣지 않는다 — tr은 신고로 나간다)
         try { const us = msgs.flatMap((m, i) => (m?.role === "user" ? [i] : [])).slice(-11), per = us.length > 3 ? (chatTokens(msgs, us[0]) - chatTokens(msgs, us.at(-1))) / (us.length - 1) : 0;
@@ -650,6 +652,12 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   }
   const slideSeen = new Map(), slideProof = new Map(), heldUntil = new Map(), learnedLim = new Map(), storyMemo = new Map(), phWarned = new Set();
   // 요청의 system 칸(시스템·프리셋·로어북 등) 토큰 — 자를 수 없는 고정 몫
+  // 신고 #350: 답이 온 채팅(chat)으로 다음 턴을 미리 돌려 본다
+  const cutMemo = new Map();
+  const promised = new Map();
+  function forecast(chaId, chat, ti = 0, { promise = true } = {}) { const k = `${chaId ?? ""}|${chatKeyOf(chat)}`, on = autoFitOn && appendOn; const f = forecastBreak(chat?.message, cutMemo.get(k) ?? null, on ? gemTail.piled?.(`${chaId}|${chatKeyOf(chat, ti)}`) : null); promised.delete(k); if (f && promise) { promised.set(k, { id: chat.message.at(-1)?.chatId ?? "", cut: f.cut ?? 0 }); cap30(promised); } return f; }
+  // 예고한 바로 그 턴인가: 예고할 때의 마지막 답 다음에 내 말이 하나 온 요청(그 답을 지우고 다시 만들면 아니다). 다시 생성해도 같은 턴이라 지우지 않는다
+  function dueOf(k, msgs) { const p = promised.get(k); if (!p) return null; const u = msgs.findLastIndex((m) => m?.role === "user"); return u > 0 && p.id && msgs[u - 1]?.chatId === p.id ? p : null; }
   const fixedTokens = (list) => { let n = 0; for (const m of Array.isArray(list) ? list : []) if (m?.role === "system") n += estimateTokens(typeof m?.content === "string" ? m.content : JSON.stringify(m?.content ?? "")); return n; };
   const HARD_OVER = 1.3;
   // 리스 '최대 응답' 토큰(리스는 최대 컨텍스트에서 이만큼 비워 두고 자른다). 요청을 기다리게 하지 않게 1분 기억, 모르면 4천
@@ -691,6 +699,6 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (mode !== "hook") return false;
     try { await api.removeRisuReplacer?.("beforeRequest", beforeRequest); mode = "none"; return true; } catch (e) { log("beforeRequest 훅 해제 실패", e?.message ?? e); return false; }
   }
-  const self = { dropBlock, start, stop, startTrim, stopTrim, beforeRequest, verdict, compose, prepare, preview, syncLore, current, lastRequest: () => last, mode: () => mode, get gemTail() { return gemTail; }, makeTail, useTail(t) { const fit = gemTail.fitOn?.() !== false; try { t.takeOver?.(gemTail.handOver?.()); } catch { /* 기록 없이 */ } const old = gemTail; gemTail = t; gemTail.setFit?.(fit); if (old !== t) old.retire?.(); }, onTailError: null, gate: null, finalRequest, setFinal(v) { finalOn = !!v; if (!v) jobs.clear(); } };
+  const self = { forecast, dropBlock, start, stop, startTrim, stopTrim, beforeRequest, verdict, compose, prepare, preview, syncLore, current, lastRequest: () => last, mode: () => mode, get gemTail() { return gemTail; }, makeTail, useTail(t) { const fit = gemTail.fitOn?.() !== false; try { t.takeOver?.(gemTail.handOver?.()); } catch { /* 기록 없이 */ } const old = gemTail; gemTail = t; gemTail.setFit?.(fit); if (old !== t) old.retire?.(); }, onTailError: null, gate: null, finalRequest, setFinal(v) { finalOn = !!v; if (!v) jobs.clear(); } };
   return self;
 }

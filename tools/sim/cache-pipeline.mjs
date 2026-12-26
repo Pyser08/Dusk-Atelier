@@ -155,6 +155,7 @@ export async function run(sc) {
     const reply = { role: "char", data: `응답 ${turn}: ${long(turn, sc.replyN)}${NL}`, chatId: "a" + turn, generationInfo: { ...(sc.mcInfo || sc.mcMax ? { maxContext: sc.risuMaxTok ?? sc.mcMax } : {}), model: (sc.claudeAt && turn >= sc.claudeAt[0] && turn <= sc.claudeAt[1] ? "claude-sonnet-4.5" : sc.oneOff === turn ? sc.model2 : sc.switchAt && turn >= sc.switchAt ? sc.model2 : sc.model) ?? "gemini-3-pro-preview" } };
     if (ev.cont) { const l = chat.message.at(-1); chat.message[chat.message.length - 1] = { ...l, data: l.data + ` 이어서 ${turn}: ` + long(turn, 10) }; }   // 12-10 이어쓰기: 마지막 응답 뒤로 이어 씀
     else if (ev.regen) chat.message.splice(-1, 1, reply); else chat.message.push(reply);
+    if (sc.onReply) await sc.onReply({ inj, chat, turn });   // 12-26 #350 답이 온 뒤
     now += 60e3;
   }
   Date.now = realNow; rows.stuck = stuck; return rows;

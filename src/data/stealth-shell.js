@@ -1,6 +1,7 @@
 import { dbLite } from "./dbcache.js";
 import { PRESETS, mergeLabels } from "./stealth.js";
 import { setFoldOn } from "./stealth-fold.js";
+import { isChatGenerating } from "../engine/chattext.js";
 // 더스크 스텔스 '껍데기': 클로드·클로드 코드 모양의 왼쪽 사이드바와 위쪽 제목 줄을 플러그인이 리스 화면 문서에 직접 그린다.
 // · 최근 항목 = 지금 열린 봇의 채팅 목록(누르면 그 채팅으로)
 // · 아래 설정 = 순정 리스 사이드바에 있던 모듈 토글(customModuleToggle) 켜고 끄기
@@ -35,6 +36,14 @@ export function toggleValue(t, vars) {
   const v = vars?.[toggleVarKey(t.key)];
   if (t.type === "toggle") return v === "1" || v === 1 || v === true;
   return v == null ? "" : String(v);
+}
+
+/** 신고 #351: 지금 채팅의 토글 값이 어디 있는지. 요즘 리스는 전역 토글 값(globalChatVariables)을 플러그인에 주지 않고, 거기에 쓴 값은 리스가 모르는 곳에 남는다.
+ *  채팅이 값을 따로 가지면(로컬 토글·채팅별 고정) 그 채팅에서 읽고 쓴다. 볼 수 없는 값은 '꺼짐'으로 보이지 않게 known이 false다. */
+export function toggleHome(db, chat) {
+  const all = db?.globalChatVariables && typeof db.globalChatVariables === "object" ? db.globalChatVariables : null;
+  const own = chat?.useLocallySetGlobalVariables === true ? chat.GLGlobalVariables ?? {} : null;
+  return { where: own ? "chat" : all ? "db" : "none", vars: { ...(all ?? {}), ...(own ?? {}) }, known: (t) => !!all || (!!own && Object.hasOwn(own, toggleVarKey(t.key))) };
 }
 
 /** 봇 한 개의 채팅 목록 → 최근 항목 줄(위에서 최근). 이름이 없으면 "채팅 N". */
@@ -350,32 +359,40 @@ export function createShell(api, opts = {}) {
   async function popModel() {
     const ci = await api.getCurrentCharacterIndex?.();
     const char = Number.isInteger(ci) && ci >= 0 ? await api.getCharacterFromIndex(ci) : null;
+    const ti = await api.getCurrentChatIndex?.(), chat = char && Number.isInteger(ti) && ti >= 0 ? (await api.getChatFromIndex?.(ci, ti)) ?? char.chats?.[ti] : null;
     const db = await dbLite(api, ["modules", "enabledModules", "globalChatVariables"], { modules: ["id", "customModuleToggle"] });
-    const enabled = new Set([...(db?.enabledModules ?? []), ...(char?.modules ?? [])]);
+    const enabled = new Set([...(db?.enabledModules ?? []), ...(char?.modules ?? []), ...(chat?.modules ?? [])]);
     const mods = (db?.modules ?? []).filter((m) => enabled.has(m?.id));
     const toggles = collectToggles([char?.customModuleToggle, ...mods.map((m) => m.customModuleToggle)]);
-    return { toggles, vars: db?.globalChatVariables ?? {} };
+    return { toggles, home: toggleHome(db, chat), at: { ci, ti, id: chat?.id } };
   }
-  async function setVar(key, value) {
-    const db = await api.getDatabase(["globalChatVariables"]);
-    await api.setDatabaseLite({ globalChatVariables: { ...(db?.globalChatVariables ?? {}), [toggleVarKey(key)]: String(value) } });
+  async function setVar(key, value, { home, at }) {
+    const k = toggleVarKey(key);
+    if (home.where === "db") { const db = await api.getDatabase(["globalChatVariables"]); return api.setDatabaseLite({ globalChatVariables: { ...(db?.globalChatVariables ?? {}), [k]: String(value) } }); }
+    // 쓰기 직전에 다시 읽어 토글 값 하나만 바꾼다. 답이 써지는 중이거나 다른 채팅으로 바뀌었으면 건드리지 않는다
+    const chat = await api.getChatFromIndex(at.ci, at.ti);
+    if (!chat || chat.id !== at.id || chat.useLocallySetGlobalVariables !== true) throw new Error("채팅이 바뀌었어요");
+    if (isChatGenerating({ chats: [chat] })) throw new Error("답을 쓰는 중이에요");
+    await api.setChatToIndex(at.ci, at.ti, { ...chat, GLGlobalVariables: { ...(chat.GLGlobalVariables ?? {}), [k]: String(value) } });
   }
   async function togglePop() {
     const d = await ensureDoc();
     if (popOpen) return closePop();
-    const { toggles, vars } = await popModel();
+    const pm = await popModel(), { toggles, home } = pm, vars = home.vars;
     const rows = toggles.length ? toggles.map((t, i) => {
+      if (!home.known(t)) return `<div class="st-pop-row"><label>${esc(t.label)}</label><span class="st-val">리스에서 확인</span></div>`;
       const v = toggleValue(t, vars);
       const ctl = t.type === "toggle" ? `<span class="st-sw" data-st-t="${i}" data-on="${v ? 1 : 0}"></span>`
         : t.type === "select" ? `<span class="st-opts">${t.options.map((o, j) => `<span class="st-opt" data-st-t="${i}" data-st-o="${j}" data-on="${String(v) === String(j) ? 1 : 0}">${esc(o)}</span>`).join("")}</span>`
           : `<span class="st-val">${esc(v) || "비어 있음"}</span>`;   // 글 칸은 리스가 적은 값을 주지 않아 보여 주기만 한다
       return `<div class="st-pop-row"><label>${esc(t.label)}</label>${ctl}</div>`;
     }).join("") : `<div class="st-sb-empty">이 봇에는 켜고 끌 토글이 없어요</div>`;
-    const el = await put(d, POP, "div", `<h4>설정</h4>${rows}${toggles.some((t) => t.type === "text") ? '<div class="st-sb-empty">글 칸은 리스 메뉴에서 바꿀 수 있어요</div>' : ""}`, "st-pop");
+    const blind = toggles.some((t) => !home.known(t));
+    const el = await put(d, POP, "div", `<h4>설정</h4>${rows}${blind ? '<div class="st-sb-empty">리스 메뉴에서 켜고 꺼 주세요</div>' : ""}${!blind && toggles.some((t) => t.type === "text") ? '<div class="st-sb-empty">글 칸은 리스 메뉴에서 바꿀 수 있어요</div>' : ""}`, "st-pop");
     popOpen = true;
-    const q = (i, j) => d.querySelector(`[x-dusk="${POP}"] [x-st-t="${i}"]${j == null ? "" : `[x-st-o="${j}"]`}`), save = async (key, v, undo) => { try { await setVar(key, v); } catch (e) { log("토글 저장 실패", e?.message ?? e); await undo(); } };
+    const q = (i, j) => d.querySelector(`[x-dusk="${POP}"] [x-st-t="${i}"]${j == null ? "" : `[x-st-o="${j}"]`}`), save = async (key, v, undo) => { try { await setVar(key, v, pm); } catch (e) { log("토글 저장 실패", e?.message ?? e); await undo(); } };
     for (let i = 0; i < toggles.length; i++) {
-      const t = toggles[i];
+      const t = toggles[i]; if (!home.known(t)) continue;
       if (t.type === "toggle") {
         const c = await q(i); if (!c) continue; let on = !!toggleValue(t, vars);
         await c.addEventListener("click", async () => { on = !on; const v = on; await c.setAttribute("x-on", v ? "1" : "0"); await save(t.key, v ? "1" : "0", async () => { on = !v; await c.setAttribute("x-on", on ? "1" : "0"); }); });
