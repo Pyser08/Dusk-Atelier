@@ -4,6 +4,7 @@ import { wordTime } from "./kvstatus.js";
 import { timeFromText, dropSaid } from "./storytime.js";
 import { mergeWhen, shownWhen } from "./storydate.js";
 import { storyDateFromText } from "./pot/cycle-tracking.js";
+import { dayGap } from "./daygap.js";
 
 const pad = (n, w = 2) => String(n).padStart(w, "0");
 const iso = (w) => { const p = parseIso(w); return p ? `${pad(p.y, 4)}-${pad(p.m)}-${pad(p.d)}` : ""; };
@@ -64,6 +65,27 @@ function nextDay(d0, t0, t1, shift, fresh) {
   const over = t0 && t1 && t1 < t0 && ((t0 >= "18:00" && t1 < "06:00") || ((fresh || shift === DAWN_ONLY) && ((t0 >= "15:00" && t1 < "12:00") || (t0 >= "12:00" && t1 < "06:00"))));
   return over ? addDays(d0, 1) : d0;
 }
+// 신고 #357: 날짜(년-월-일)가 한 번도 안 나온 이야기는 메시지 6개를 하루로 쳐서, 같은 밤인데도 상태이상의 남은 날이 줄었다.
+//   그런 이야기에서도 밤 → 아침, "다음 날"·"사흘 뒤"는 알 수 있다 → 넘어간 날 수를 장면의 jumps { 응답 자리: 날 수 }에 적어 두고 센다
+const BASE = "2001-01-01";
+const jumpOf = (t0, t1, shift, fresh) => Math.max(0, dayGap(BASE, nextDay(BASE, t0, t1, shift, fresh)) ?? 0);
+export function jumpOfNew(folder, when, anchor, shift = 0) {
+  const sc = (folder?.scenes ?? []).filter((s) => !s.orphan && (s.at ?? 0) <= (anchor?.at ?? Infinity)).sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+  if (sc.some(sceneDay)) return null;   // 날짜를 아는 이야기는 날짜로 센다
+  return sc.length ? jumpOf(clockOf(sceneWhen(sc.find((s) => clockOf(sceneWhen(s))))), clockOf(when), shift, true) : 0;
+}
+// 이야기의 몇째 날: { now, at(응답 자리) }. 장면이 없거나 시각도 날짜도 전혀 모르면 null(예전처럼 메시지 수로)
+export function storyDays(folder) {
+  const sc = (folder?.scenes ?? []).filter((s) => s && !s.orphan).sort((a, b) => (a.at ?? 0) - (b.at ?? 0)), ev = []; let v = 0, t = "", day = "", known = false;
+  for (const s of sc) {
+    const d = iso(s.when) || s.day || "", c = clockOf(s.when); if (d || c || sceneDay(s) || clockOf(s.nowWhen) || Object.keys(s.jumps ?? {}).length) known = true;
+    if (day && d) v += Math.max(0, dayGap(day, d)); else if (s.jumps) v += s.jumps[s.at] ?? 0; else if (ev.length) v += jumpOf(t, c, 0, true);   // jumps가 없는 것은 예전에 적은 장면
+    ev.push([s.at ?? 0, v]);
+    for (const [k, n] of Object.entries(s.jumps ?? {}).map(([k, n]) => [+k, n]).filter(([k]) => k !== s.at).sort((a, b) => a[0] - b[0])) { v += n; ev.push([k, v]); }
+    const e = sceneDay(s); if (d && e) v += Math.max(0, dayGap(d, e)); day = e || day; t = clockOf(sceneWhen(s)) || t;
+  }
+  return known ? { now: v, at: (n) => { let r = 0; for (const [k, x] of ev) if (k <= n) r = x; return r; } } : null;
+}
 // 새 장면의 날짜를 셈해 day에 둔다(when은 AI가 적은 그대로). 날짜가 적혀 있으면 셈하지 않는다
 export function dayOfNew(folder, when, anchor, shift = 0) {
   const sc = (folder?.scenes ?? []).filter((s) => !s.orphan && (s.at ?? 0) <= (anchor?.at ?? Infinity)).sort((a, b) => (b.at ?? 0) - (a.at ?? 0)), d0 = sceneDay(sc.find(sceneDay)); if (!d0) return "";
@@ -74,9 +96,13 @@ export function dayOfNew(folder, when, anchor, shift = 0) {
 // 같은 장면이 이어질 때: 새로 읽은 시각(when)·날짜(storyDate)로 지금 시각을 민다. 뒤로는 안 간다(회상). 자정 넘김(밤 → 새벽)은 다음 날로
 //   at: 응답 자리. 같은 응답을 다시 기록하면(리롤) 그 응답 앞의 시각에서 다시 셈한다
 export function advanceNow(scene, when, storyDate = "", { shift = 0, at = null } = {}) {
+  if (at != null && scene.jumps && at !== scene.at) delete scene.jumps[at];   // 같은 응답을 다시 적으면 그 응답이 넘긴 날도 다시 센다
   if (at != null) { if (scene.nowFrom?.at === at) { if (scene.nowFrom.when) scene.nowWhen = scene.nowFrom.when; else delete scene.nowWhen; } else scene.nowFrom = { at, when: scene.nowWhen ?? "" }; }
   const cur = sceneWhen(scene), d0 = sceneDay(scene), t0 = clockOf(cur); let t1 = clockOf(when);
   if (t0 && t0 < "06:00" && t1 >= "20:00" && !clockText(when) && shift < 1) t1 = "";   // 새벽 1시에 ‘밤’이라고 적은 것은 아직 그 밤이다
+  if (!d0 && !storyDate && !iso(when)) {   // 날짜를 모르는 이야기: 넘어간 날 수만 적는다. 자정을 넘긴 시각도 이때 바꾼다(예전엔 밤 시각에 멈춰 있었다)
+    const n = at == null ? 0 : jumpOf(t0, t1, shift, false); if (n) { (scene.jumps ??= {})[at] = n; if (t1) scene.nowWhen = t1; return true; }
+  }
   const own = iso(when), d1 = storyDate || (own && own !== d0 ? own : nextDay(d0, t0, t1, shift, false));
   if (!storyDate && d0 && d1 < d0) return false;
   if (d1 === d0) {

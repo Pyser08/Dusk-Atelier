@@ -20,6 +20,9 @@
 .wgo .wfl2{animation:wf2 2.6s linear var(--d) infinite backwards}@keyframes wf2{0%{transform:translateY(-14px);opacity:0}22%{opacity:1}76%{opacity:1}100%{transform:translateY(12px) rotate(120deg);opacity:0}}.wgo .wfg{animation:wfg 4s ease-in-out var(--d) infinite}@keyframes wfg{0%,100%{transform:translateX(-5px)}50%{transform:translateX(7px)}}.wgo .wbt{animation:wbt 4.6s linear infinite}@keyframes wbt{0%,60%{opacity:1}61%,63.6%{opacity:.2}62.4%,65%{opacity:1}}
 .wgo .wwd{stroke-dasharray:1;animation:wwd 3s ease-in-out var(--d) infinite both}@keyframes wwd{0%{stroke-dashoffset:1}44%,74%{stroke-dashoffset:0;opacity:1}96%,100%{stroke-dashoffset:-.02;opacity:0}}.wgo .wst{animation:wtw 2.4s ease-in-out var(--d) infinite}.wgo .wlg{animation:wtw2 3.6s ease-in-out infinite}@keyframes wtw2{50%{opacity:.86}}
 @media(prefers-reduced-motion:reduce){.wxs i,.wxs svg *{animation:none!important}.wp0{opacity:.4;transform:scale(.8)}}
+/* 신고 #352: 움직임 줄이기·가벼운 화면·느린 기기에서는 멈춘 그림으로. 폰·태블릿은 굴리는 동안만 쉰다(.roll은 src.js의 rolling) */
+#app:is([data-lk-rm],[data-lk-lite],[data-slow]) :is(.wxs i,.wxs svg *){animation:none!important}#app:is([data-lk-rm],[data-lk-lite],[data-slow]) .wp0{opacity:.4;transform:scale(.8)}
+.scr.roll :is(.wxs i,.wxs svg *){animation-play-state:paused!important}
 /* 장면 카드 */
 .sc2{background:none}.sc2>.wxs{height:auto}.sch{min-height:148px;padding:16px 146px 16px 18px;display:grid;align-content:center}.sct{gap:2px}.sct .wtp{display:flex;align-items:baseline;gap:10px;color:#fff;margin-bottom:6px;white-space:nowrap}.wtp i{font-style:normal;font-size:40px;font-weight:300;line-height:1.05;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.wtp em{font-style:normal;font-size:18px;font-weight:600}.sct,.sct b{text-shadow:0 1px 8px rgba(6,10,34,.34)}.sct{color:rgba(255,255,255,.9)}
 .sch .wxs{border-radius:24px}.sc2.on .sch .wxs{border-radius:24px 24px 0 0}.sc2{background:linear-gradient(180deg,var(--sky1),var(--sky0))}.scb>div{border-top:0}

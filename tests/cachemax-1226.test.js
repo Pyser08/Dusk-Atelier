@@ -45,3 +45,11 @@ test("오래 쉰 턴: 비용으로 이어 갈지 정한다", () => {
 test("껐다가 다시 켠 지침은 '다시 생성'한 턴에도 실린다 — '이제 적용 안 됨' 알림만 남지 않게", async () => {
   const { fuzz } = await import("../tools/sim/fuzz-autofit.mjs"); const r = fuzz(11, 20); assert.deepEqual(r.cnt, {}, JSON.stringify(r.bad).slice(0, 600));   // 고치기 전엔 이 20판에서 1건
 });
+test("새로 시작한 턴의 내 말을 고쳐 다시 보내도, 두 번째부터는 캐시가 걸린다(내 말 뒤 큰 지침)", async () => {
+  const { run } = await import("../tools/sim/cache-pipeline.mjs"), post = (t) => `<Guide>\n현재 상태 ${t}\n` + Array.from({ length: 700 }, (_, k) => `규칙${k}-${t}`).join(" ") + "\n</Guide>", edit = { reroll: true, editLastUser: true };
+  const sent = [], log = console.log, was = globalThis.__simOut; let rows; globalThis.__simOut = (o) => sent.push(o.map((m) => String(m.content))); console.log = () => {};
+  try { rows = await run({ model: "gemini-4-carbon", liftPost: true, autoFit: true, turns: 8, at: { 4: { gapMin: 3000 }, 5: edit, 6: edit, 7: edit }, postHistory: post }); } finally { console.log = log; globalThis.__simOut = was; }
+  const hit = (t) => { const x = rows.tok.find((y) => y.turn === t); return x.hit / x.all; };
+  for (const t of [6, 7, 8]) assert.ok(hit(t) > 0.5, `${t}턴 ${Math.round(hit(t) * 100)}%`);   // 고치기 전엔 5·6·7턴이 모두 0%
+  const last = sent[6], guide = last.findLastIndex((x) => x.includes("규칙699-7")), mine = last.findLastIndex((x) => x.includes("내 말") || x.includes("고침")); assert.ok(guide >= 0, "이번 턴 지침이 빠지지 않는다"); assert.ok(guide < mine, `지침 ${guide} · 내 말 ${mine}`);
+});

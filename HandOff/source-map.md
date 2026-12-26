@@ -1,4 +1,4 @@
-# Dusk Atelier 소스 구조 지도 (v2.7.6 기준, tools/source-map.mjs로 자동 생성)
+# Dusk Atelier 소스 구조 지도 (v2.7.7 기준, tools/source-map.mjs로 자동 생성)
 
 > **다른 AI/새 세션 인계:** 먼저 `HandOff/README.md` → `HandOff/STATE.md` → `HandOff/TASK-MAP.md` 순서로 읽는다.
 
@@ -42,7 +42,7 @@
 - `cachelayout.js` (37줄) 캐시용 프롬프트 배치 런타임 (2.2.6): 설정(dusk.cachelayout)과 지금 채팅의 하이… — LAYOUT_KEY, LAYOUT_DEFAULT, createCacheLayout
 - `cachepopup.js` (40줄) 12-13 사용자 결정: 리스 화면 한가운데에 '캐싱 애드온을 설치해 주세요' 창을 한 번 띄운다. … — CACHE_POPUP_KEY, needCachePopup, showCachePopup
 - `cacheslot.js` (44줄) 12-13 캐시 엔진을 갈아 끼우는 자리(장기기억 쪽). 캐싱 애드온이 켜지면 use(kit), 꺼지… — createCacheSlot
-- `cacheview.js` (355줄) 응답 아래 캐시 상자 런타임 (11-30, 장기기억 애드온): 기억이 들어간 요청마다 응답이 끝난 뒤… — CACHE_LOG_KEY, createCacheView, trimFor, cacheDiagOf
+- `cacheview.js` (358줄) 응답 아래 캐시 상자 런타임 (11-30, 장기기억 애드온): 기억이 들어간 요청마다 응답이 끝난 뒤… — CACHE_LOG_KEY, createCacheView, trimFor, cacheDiagOf
 - `cardassets.js` (6줄) 카드 에셋(자동 생성): 기본 프레임 1장(글자 제거·투명 처리, 1024x1536 WebP)과 Gi… — CARD_FRAME_DATA, CARD_FONT_DATA, CARD_FRAME_SIZE
 - `cardbot.js` (34줄) 카드로 새 봇 객체 만들기. 원본 봇은 수정하지 않고 새 객체만 반환한다. — buildCardCharacter
 - `cardflow.js` (79줄) 카드 만들기 흐름(AI 호출 3회: 카드·연결·첫 메시지)과 에셋 고르기. 화면 코드 없이 api만 … — roleNamesOf, generateCard, generateLink, listBotImages, pickIllustrations
@@ -84,7 +84,7 @@
 - `gauge.js` (187줄) 게이지 서비스: 정의(idx.gauges[chaId]) · 값/이력(folder.gauge) 저장, … — createGaugeService
 - `gaugemult.js` (19줄) 게이지 배수 저장(pluginStorage 한 키). 장기 기억 기록기·위키 기록기·Erosync 매… — readGauge, saveGauge, peekGauge
 - `gempdf.js` (18줄) Gemini 3 PDF 모드 런타임 (12-06): 요청 사본 → 통째로 글자 층 PDF(engine… — createGemPdf
-- `gemtail.js` (673줄) Gemini 캐시 맞춤 런타임 (11-30): 플러그인은 모델 이름을 볼 수 없어, 호스트 요청 기록… — COLD_RESET_MS, MISS_RATIO, AF_BAD, routeOf, pdfVerdict
+- `gemtail.js` (687줄) Gemini 캐시 맞춤 런타임 (11-30): 플러그인은 모델 이름을 볼 수 없어, 호스트 요청 기록… — COLD_RESET_MS, MISS_RATIO, AF_BAD, routeOf, pdfVerdict
 - `genrelore.js` (21줄) 장기기억 0.4.0 성적 취향 장르 로어 설정(pluginStorage, 모든 채팅 공용) + AI로… — readGenreOpt, saveGenreOpt, writeGenreWithAI
 - `genstate.js` (14줄) 응답 스트리밍 신호. output 훅이 불릴 때마다 시각을 남겨, 생성 중인지 알아보려고 캐릭터·채팅… — noteStreamChunk, recentlyStreamed, lastChunk, replyWaitMs, setReplyWaitMs
 - `grain.js` (21줄) 이번 판의 결 저장: 새 채팅에서 한 번 뽑아 folder.grain에. 봇마다 최근 조합을 기억해(… — GRAIN_KEY, drawGrain, ensureGrain
@@ -264,10 +264,11 @@
 - `airesponse.js` (30줄) — extractRunAIText
 - `aistop.js` (131줄) AI 생성 중지 (2.1.0): 플러그인·애드온의 모든 AI 호출을 한곳에서 센다. 하나라도 돌고 있… — describeAi, activeTasks, aiTask, onAiChange, trackAi
 - `altnames.js` (40줄) 2.4.0 숨은 영어 이름: 위키 이름이 한글(시로코)이고 에셋·로어북이 영어(Shiroko)일 때 … — hiddenNames, loreAndLabels
-- `appendledger.js` (491줄) 이어붙이기 기록 (12-01, Gemini 4 전용, 유저 지시): Gemini 4 자동 캐시는 '직… — LEDGER_HEAD, LEDGER_SHORT, addKinds, createLedger, staticKey
+- `answered.js` (23줄) 12-26 답을 받은 마지막 요청(순수). 오류·취소로 답을 못 받은 요청은 서버에 캐시가 안 남는다… — KEEP_SENDS, lastUserId, noteSend, noteAnswer, baseOf
+- `appendledger.js` (504줄) 이어붙이기 기록 (12-01, Gemini 4 전용, 유저 지시): Gemini 4 자동 캐시는 '직… — LEDGER_HEAD, LEDGER_SHORT, addKinds, createLedger, staticKey
 - `arc.js` (160줄) 사건이 사람을 바꾸는 엔진(순수, 호출 추가 없음 — 기록기 1단계 줄로 받는다). 저장: folde… — ARC_KINDS, SET_MAX, REGROUP_AT, REACT_LABEL, STAGE_LABEL
 - `assetfix.js` (180줄) v1.8.2 에셋 태그 고치기(도구 탭, 수동). 순수 로직. — MAX_ITEMS, scanReplies, aiItems, aiMessages, parseAiReply
-- `autofit.js` (306줄) 12-15 자동 맞춤(시험, 설정 inject.autoFit · 기본 꺼짐) — 사용자 결정: 외부 … — AF_MARK, AF_MIN_CHARS, SEAL_TOK, createAutoFit, AF_POST_MIN
+- `autofit.js` (326줄) 12-15 자동 맞춤(시험, 설정 inject.autoFit · 기본 꺼짐) — 사용자 결정: 외부 … — AF_MARK, AF_MIN_CHARS, SEAL_TOK, createAutoFit, AF_POST_MIN
 - `autoretry.js` (72줄) 장기기억 애드온: 인물 위키 자동 기록(Writer) 실패 기록 다루기(순수). — AUTO_RETRY_GAP, noteTry, triesOf, failedAutoRecord, autoRetryDue
 - `autoscroll.js` (39줄) 오토 스크롤 (애드온 전용, 순수): 속도 단계·한 번에 내려갈 거리·마지막 AI 응답 찾기. — SPEED_MIN, SPEED_STEPS, SPEED_PRESETS, clampSpeed, nudgeSpeed
 - `auxlog.js` (41줄) 보조 호출 장부 (2.1.4): 플러그인·애드온이 부른 보조 모델 호출을 한곳에 알린다 → '모델 호… — noteAux, onAux, auxTok, msgsText, usageTokens
@@ -292,11 +293,11 @@
 - `cachebreak.js` (101줄) 캐시가 깨진 자리 보기 (순수, 12-09): 직전 요청과 이번 요청을 모델이 읽는 순서로 펴서 — breakMap, breakText, LABEL, breakHtml
 - `cachedefaults.js` (8줄) 12-15 사용자 결정: 자동 맞춤은 기본 켬. 토글 연동(자동 맞춤 ↔ 캐시 맞춤·이어붙이기·학습식… — autoFitDefault, liftPostDefault, cacheAllOn
 - `cachelayout.js` (57줄) 캐시용 프롬프트 배치 (순수, 2.2.6): 매 턴 바뀌는 글을 캐시 앞부분 밖(마지막 사용자 말 근… — PES, HYPA_MARK, dynamicHypa, splitHypa, appendLayout
-- `cachelearn.js` (37줄) 12-23 자체 학습기(사용자 승인): 쌓인 글을 언제 비우고 새로 시작할지를 이 채팅에서 잰 값으로… — GOAL_TURNS, createLearn, observe, missRate, capFor
-- `cachemodel.js` (15줄) 12-23 모델 이름으로 캐시 방식을 가르는 곳은 여기 하나뿐이다(사용자: "이름 관계없이 작동해야 … — OLD_GEMINI, OTHER_FAMILY, isGeminiName, wholePrefix, isGen4
+- `cachelearn.js` (50줄) 12-23 자체 학습기(사용자 승인): 쌓인 글을 언제 비우고 새로 시작할지를 이 채팅에서 잰 값으로… — GOAL_TURNS, createLearn, observe, missRate, capFor
+- `cachemodel.js` (18줄) 12-23 모델 이름으로 캐시 방식을 가르는 곳은 여기 하나뿐이다(사용자: "이름 관계없이 작동해야 … — OLD_GEMINI, OTHER_FAMILY, isGeminiName, wholePrefix, isGen4
 - `cachescore.js` (59줄) 12-23 캐시가 얼마나 이어졌는지 재기(사용자 목표: 서버 문제가 아니면 95% 이상). 글은 저장… — SLACK, converted, convertCost, keepOf, lostWhy
 - `cachestats.js` (66줄) 캐시 결과 요약(순수, 12-12 사용자 결정): 버전·모델 종류·연결별로 턴 수와 토큰 합계만 낸다… — WARM_GAP, modelKind, routeKind, isWarm, FIT
-- `cacheview.js` (177줄) 응답 아래 캐시 상자 (순수, 11-30): 모델이 알려 준 실제 토큰(요청 기록)만 보여 준다. 어… — cachePct, cacheText, PDF_PAGE_TOK, pdfPageTok, pdfSavedTok
+- `cacheview.js` (190줄) 응답 아래 캐시 상자 (순수, 11-30): 모델이 알려 준 실제 토큰(요청 기록)만 보여 준다. 어… — cachePct, cacheText, PDF_PAGE_TOK, pdfPageTok, pdfSavedTok
 - `castall.js` (28줄) 기억 화면의 인물 목록: 전부 담는다. 관계까지 따지는 비싼 계산(buildRelMap)은 중요한 사… — castAll
 - `castfilter.js` (68줄) 로어북에 있는 인물만 위키에 새로 만들기 (장기기억 애드온 전용 — 코어가 import하지 않는다: … — loreCast, inCast, dropCreates, strangers
 - `celldiff.js` (21줄) 시험(12-12, 기본 꺼짐 — 설정 inject.cellDiff, 홈 캐시·PDF 상자): 이어붙이… — DIFF_MIN, DIFF_HEAD, DIFF_GONE, diffCell, firstLine
@@ -352,7 +353,7 @@
 - `hash.js` (132줄) — sha256js, sha256
 - `heartinject.js` (58줄) 마음 충돌 엔진 → 기억 블록 줄. 폴더(장기기억)에서 입력을 읽기만 하고 쓰지 않는다. — HEART_MAX, heartSignals, heartInject
 - `historytrim.js` (286줄) 요약된 옛 대화 빼고 보내기(2.0.1): 장기 기억에 이미 분석된(coveredAt 이하) 옛 대화… — trimUntil, STORY_MARK, storyBlock, CUT_LIMIT, cutUntil
-- `hoist.js` (26줄) 12-23 허브 깨짐 기록(#3543·#3619·#3449 등): 중간에 있는 system 칸까지 모… — midSystems, judgeHoist, hoistNow
+- `hoist.js` (29줄) 12-23 허브 깨짐 기록(#3543·#3619·#3449 등): 중간에 있는 system 칸까지 모… — midSystems, judgeHoist, hoistNow
 - `holdfront.js` (32줄) 12-25 허브 깨짐 기록: 리스가 최대 컨텍스트에 맞추느라 맨 앞 대화를 턴마다 한두 개씩 빼면, … — HOLD_SHARE, listTok, holdBudget, slidOff, holdFront
 - `hosterr.js` (3줄) 신고 #331: 리스 앱 자체의 통신이 고장 나 다시 보내도 늘 같은 오류(다시 시도하지 않고, 이유… — HOST_NET_RE
 - `humanitems.js` (145줄) 장기기억 애드온: 인물을 더 사람답게 — 모델이 판단해 채우는 글 항목(순수). folder.nsfw… — HUMAN_FIELDS, EXT_FIELDS, isExtField, BODY_PARTS, partOf
@@ -483,7 +484,7 @@
 - `reqprobe.js` (58줄) 12-22 프로바이더 끝단 확인(순수): Dusk가 넘긴 글이 프로바이더(유미 등)를 지나 실제로 나… — probeKeys, bodyText, bodyHash, probeLogs, probeState
 - `retrycache.js` (41줄) 다시 요청(메인 모델이 검열·오류로 끊겨 같은 말을 다시 보냄)할 때 보조 모델을 또 부르지 않게 하… — routerKey, castKey, swapRequestRef, directionKey, boundedSet
 - `revive.js` (77줄) 12-12 신고 #169 (사용자 결정: 감지되면 알리고 자동으로, 같은 프롬프트를 쓰는 동안 계속)… — BATCH, lostCount, reviveUsers, holdSent, heldToJSON
-- `rewind.js` (37줄) 12-26 되감기: 서버에는 직전 요청뿐 아니라 그보다 앞서 보낸 요청들의 캐시도 한동안 남아 있다(… — SNAP_MAX, CAP_SHARE, REWIND_BIAS, perTurn, cloneFit
+- `rewind.js` (50줄) 12-26 되감기: 서버에는 직전 요청뿐 아니라 그보다 앞서 보낸 요청들의 캐시도 한동안 남아 있다(… — SNAP_MAX, CAP_SHARE, REWIND_BIAS, MISS_TAX, perTurn
 - `ripple.js` (63줄) 사건의 여파(순수, 호출 추가 없음): 큰 사건이 장소·집단·일상에 남긴 변화가 이야기 날짜를 따라 … — RIPPLE_KINDS, RIPPLE_MAX, RIPPLE_LABEL, RIPPLE_STAGE1, RIPPLE_DAYS
 - `romance.js` (170줄) 2.2.6 연애 흐름(순수): 고백 → 수락(사귐)/거절(어색한 기간), 이별(미련이 천천히 식음),… — EVENT_MAX, EVENT_LABEL, unrequited, triangles, isSecret
 - `romancecue.js` (108줄) 2.2.6 썸 행동 지침(순수): 이성적 호감(attraction 0~10) 단계와 그 인물의 성격(… — NO_SUDDEN_LUST, ROMANCE_RULE, STAGES, styleOf, romanceLines
@@ -583,7 +584,7 @@
 - `errlog.js` (20줄) 오류 기록 (2.0.0, 순수): 재시도·실패를 하나씩 남기는 작은 링 버퍼. 키처럼 보이는 글자는 … — maskSecrets, createErrorLog, kindLabel, formatLog
 - `gemplan.js` (61줄) Gemini 캐시 계획 (순수): 모델별 방식 판정 · 캐시 경계 · 재사용/새로 만들기/자동 캐시 … — geminiCacheKind, minCacheTokens, GEMINI_DEFAULTS, cacheBoundary, prefixKey
 - `hooks.js` (16줄) 훅 (2.0.0, 순수): 모델별 요청 전(글 바꾸기)·응답 후(글 바꾸기) 처리. 정규식 찾아 바꾸… — normalizeHook, applyPre, applyPost, hasPost
-- `keypool.js` (22줄) 키 풀 (v1.9.3, 순수): 여러 키 중 하나를 고르고, 실패한 키는 잠시 쉰다. — createKeyPool
+- `keypool.js` (26줄) 키 풀 (v1.9.3, 순수): 여러 키 중 하나를 고르고, 실패한 키는 잠시 쉰다. — createKeyPool
 - `mailbox.js` (59줄) 다른 플러그인 창구(2.0.0, 순수): pluginStorage 우편함 규칙. — PREFIX, REQ_PREFIX, LIMITS, safeName, reqKey
 - `mcp.js` (40줄) MCP (2.0.0, 순수): 서버 정리·도구 이름·JSON-RPC 틀·응답 읽기. 네트워크 없음. — mcpNameOf, isMcpWrite, normalizeMcpServer, mcpToolDefs, nextRpcId
 - `messages.js` (37줄) 대화 정규화 (v1.9.3, 순수): 리스 prompt_chat → 공급자별 메시지. 역할 병합·시작… — normalize, mergeSame, splitSystem, startWithUser, prefillOf

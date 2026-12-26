@@ -24,7 +24,7 @@
       "id": "provider",
       "name": "프로바이더 (개발 중단)",
       "category": "lab",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "minCore": "2.5.7",
       "hooks": true,
       "retired": true,
@@ -52,7 +52,7 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/provider.js",
-      "sha256": "4b88f8a21415ea17cd1bde7c206694d24cf33e42c5612d429a79e909f8a36780",
+      "sha256": "e46405c461ff470cefb2a6d9b83de35e95982a044d59b9ec2dd3e050deb2a30e",
       "size": 166362
     },
     {
@@ -112,8 +112,8 @@
       "id": "memory",
       "name": "장기기억·관계도",
       "category": "memory",
-      "version": "1.7.10",
-      "minCore": "2.7.6",
+      "version": "1.7.11",
+      "minCore": "2.7.7",
       "hooks": true,
       "desc": "응답마다 인물별 기억을 쌓아 다음 응답에 넣고, 리수폿 인물 위키·인물 관계도·회귀·호감도 HUD를 써요.",
       "notes": [
@@ -139,15 +139,15 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/memory.js",
-      "sha256": "02bd03a69069daa46f7c94584f197dbc844f4cccda05f8399cb58982a7edc593",
-      "size": 2966922
+      "sha256": "44b27c3d0056d800f1698962a0acf92aa520e2b6ac0b79cce74b7874180691c4",
+      "size": 2969788
     },
     {
       "id": "cache",
       "name": "캐싱",
       "category": "memory",
-      "version": "0.3.7",
-      "minCore": "2.7.6",
+      "version": "0.3.8",
+      "minCore": "2.7.7",
       "hooks": true,
       "requires": [
         "memory"
@@ -176,8 +176,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/cache.js",
-      "sha256": "b266a128f7be8d07f6794e0a1b27414e09a2a7654069c7c868c64c8ee36aec9a",
-      "size": 187660
+      "sha256": "806249153720f7918186f6309728e1a1d6a7be455dc4620cf0f5233e199786e1",
+      "size": 188083
     },
     {
       "id": "cards",
@@ -379,7 +379,7 @@
       "id": "innerthought",
       "name": "인물 속마음 보기",
       "category": "memory",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "minCore": "2.5.7",
       "hooks": true,
       "desc": "본문 속 인물 옆에 생각 풍선 아이콘을 띄워 속마음과 감정 이미지를 보여 줘요. 모은 속마음은 캐릭터 상태창 ‘속마음’ 탭에서도 봐요.",
@@ -406,8 +406,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/addons/addons/dist/innerthought.js",
-      "sha256": "1b32a54a8d163f0fc7c378cf998ff9fed341ed71fc84a24464f5e3bdbc5d036f",
-      "size": 21658
+      "sha256": "23e715ad00df7754768a7a7998668ee2ce4ffbecfe7004c4665db513e608d163",
+      "size": 24602
     },
     {
       "id": "sdstudio",

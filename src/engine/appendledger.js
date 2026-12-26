@@ -136,7 +136,7 @@ function freshText(tails, seen) {
 
 // cells=false(12-09 Gemini 3): 지난 턴 로어북 칸은 다시 넣지 않는다. Gemini 3은 앞부분만 같으면 캐시돼서 필요 없고, 큰 로어북이면 매 턴 그만큼 입력이 불어나
 // 한도(CELL_MAX)에 닿을 때마다 새로 시작했다(시뮬: 턴당 8천 자 로어북 40턴 비용 +39%). Gemini 4는 직전 요청 전체가 이어져야 해서 그대로
-export function appendLedger(messages, L, { cells = true, liftPost = false, fixedFront = true, cellDiff = false, staticRun = STATIC_RUN, capOf = null, extra = 0, due = false, rewind = null, sure = false, rest = null } = {}) {   // staticRun: 12-15 자동 맞춤을 켜면 1(첫 턴부터 고정 지침을 앞으로 — 나중에 바뀌어도 자동 맞춤이 '대신함'으로 받는다)
+export function appendLedger(messages, L, { cells = true, liftPost = false, fixedFront = true, cellDiff = false, staticRun = STATIC_RUN, capOf = null, extra = 0, due = false, rewind = null, sure = false, rest = null, liftNow = false } = {}) {   // staticRun: 12-15 자동 맞춤을 켜면 1(첫 턴부터 고정 지침을 앞으로 — 나중에 바뀌어도 자동 맞춤이 '대신함'으로 받는다)
   const src = Array.isArray(messages) ? messages : []; if (L) L.back = null;
   const tails = src.filter(isTail); // 12-14: 이번 턴에 옮길 글이 없어도 지난 턴에 끼워 둔 글이 있으면 그대로 다시 넣는다 — 예전엔 원래 요청을 그대로 보내 그 글이 통째로 빠져, 기억을 끈 채팅에서 그 턴과 다음 턴이 모두 깨졌다
   if (!L || (!tails.length && ![...L.blocks.values()].some(Boolean) && !L.cells?.size && !L.post?.size)) return { messages: src, reset: false };
@@ -296,7 +296,10 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   postIdx.sort((a, b) => a - b);
   const postSigNow = postIdx.map((i) => postSplit.get(i)?.[1] ?? list[i].content).join("\u0000");
   L.turn.postSigNow = postSigNow; L.postSig = postSigNow;
-  const stuckCase = cells && !plainTail && postIdx.length > 0 && estTok(postSigNow) >= POST_MIN_TOK && (L.turn.postSig ?? null) !== postSigNow;
+  // 12-26 liftNow: 새로 시작한 턴의 내 말을 고쳐 다시 보냈다. 되감을 앞 요청이 없는데 내 말 뒤에 큰 지침이 남아 있으면, 고칠 때마다 직전 요청이 못 이어져 0%였다(모의 6번: 10번 연속)
+  //   → 이 턴만 그 지침을 내 말 앞에 둔다. 옮기고도 뒤에 봐주는 끝(약 2,050토큰)보다 많이 남으면 소용없으니 그대로 둔다
+  const restPost = list.reduce((n, m, i) => (i > lu && !postIdx.includes(i) && typeof m?.content === "string" ? n + estTok(m.content) : n), 0), liftEdit = liftNow && liftPost && restPost <= 1500;
+  const stuckCase = cells && postIdx.length > 0 && estTok(postSigNow) >= POST_MIN_TOK && (liftEdit || (!plainTail && (L.turn.postSig ?? null) !== postSigNow));
   // 12-10 사용자 결정: 옮기기는 설정(기본 꺼짐). 꺼져 있으면 '캐시가 안 맞는 이유'만 알린다(postStuck = 그 칸 토큰 어림)
   const postStuck = stuckCase && !liftPost ? Math.round(estTok(postSigNow)) : 0;
   let liftPostSet = new Set(stuckCase && liftPost ? postIdx.filter((i) => !moving.has(i)) : []);

@@ -2,6 +2,7 @@
 // 저장: folder.ripples = [{ where, what, who, lv, days, at, when }] (bodysnap이 리롤 때 되돌린다). 기록기 1단계 줄로 받고, 단계는 코드가 날짜(없으면 턴)로 계산한다.
 // 캐시: 글은 기억 블록(맨 뒤) 안에만, 단계가 바뀔 때만 바뀐다. 이어붙이기에선 앞에 보낸 줄이 요청에 남으므로, 끝난 여파는 '거의 돌아옴' 줄로 한 번 닫는다(같은 이름표의 새 값이 앞 줄을 대신함).
 import { dayGap, TURNS_PER_DAY } from "./daygap.js";
+import { storyDays } from "./scenenow.js";
 const nk = (v) => String(v ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 const text = (v, n = 80) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 const int = (v, lo, hi, d) => { const m = String(v ?? "").match(/\d+/); return m ? Math.max(lo, Math.min(hi, Number(m[0]))) : d; };
@@ -21,10 +22,10 @@ export function rippleFrom(f) {
   return f[2] ? { kind: "ripple", where: text(f[1], 30).replace(/[:：|=]/g, " "), what: text(f[2], 60), who: text(f[3], 50), lv: int(f[4], 1, 3, 1), days: daysOf(f[5], int(f[4], 1, 3, 1)), q: text(f[6], 300) } : null;
 }
 const same = (a, b) => { const x = nk(a), y = nk(b); return !!x && (x === y || (Math.min(x.length, y.length) >= 3 && (x.includes(y) || y.includes(x)))); };
-const ageOf = (r, turn, when) => { const g = dayGap(r.when, when); return g != null && g >= 0 ? g : Math.max(0, (turn - (r.at ?? 0)) / TURNS_PER_DAY); };
+const ageOf = (r, turn, when, days = null) => { const g = dayGap(r.when, when); return g != null && g >= 0 ? g : days ? Math.max(0, days.now - days.at(r.at ?? 0)) : Math.max(0, (turn - (r.at ?? 0)) / TURNS_PER_DAY); };
 // 단계. null = 다 끝남
-export function rippleStage(r, turn, when = "") {
-  const age = ageOf(r, turn, when);
+export function rippleStage(r, turn, when = "", days = null) {   // days = storyDays(folder): 날짜가 없는 이야기의 몇째 날(신고 #357)
+  const age = ageOf(r, turn, when, days);
   if (r.mended != null) return turn - r.mended <= 20 ? "over" : null;
   if (!r.days) return age < PERMANENT_NEWS ? "fresh" : "normal";
   const p = age / r.days; return p < 0.3 ? "fresh" : p < 0.7 ? "linger" : p < 1 ? "recover" : p < 1.5 || age - r.days < 3 ? "over" : null;
@@ -39,7 +40,7 @@ export function applyRipple(f, reports, { turn = 0, when = "" } = {}) {
     list.push({ where: r.where, what: r.what, who: r.who, lv: r.lv, days: r.days, at: turn, when: text(when, 40) }); changed.push(`여파 ${r.where}: ${r.what}`);
   }
   if (!changed.length && !list.length) return changed;
-  list = list.filter((x) => rippleStage(x, turn, when));
+  const sd = storyDays(f); list = list.filter((x) => rippleStage(x, turn, when, sd));
   while (list.length > RIPPLE_MAX) { const i = list.findIndex((x) => x.days); list.splice(i >= 0 ? i : 0, 1); }
   if (list.length) f.ripples = list; else delete f.ripples;
   return changed;
@@ -57,6 +58,6 @@ export function rippleSection(f, { present = [], recent = "", turn = 0, when = "
   const list = Array.isArray(f?.ripples) ? f.ripples : []; if (!list.length) return "";
   const low = nk(recent), here = present.map(nk).filter((x) => x.length >= 2), place = nk((f.scenes ?? []).filter((s) => !s.orphan).at(-1)?.place);
   const near = (r) => { const w = nk(r.where), who = nk(r.who); return r.lv >= 3 || (w.length >= 2 && (low.includes(w) || (place && same(place, w)))) || here.some((n) => who.includes(n)); };
-  const rows = list.map((r, i) => ({ r, i, s: rippleStage(r, turn, when) })).filter((x) => x.s && near(x.r)).sort((a, b) => (b.r.lv - a.r.lv) || (b.i - a.i)).slice(0, RIPPLE_SHOW).sort((a, b) => a.i - b.i);
+  const sd = storyDays(f), rows = list.map((r, i) => ({ r, i, s: rippleStage(r, turn, when, sd) })).filter((x) => x.s && near(x.r)).sort((a, b) => (b.r.lv - a.r.lv) || (b.i - a.i)).slice(0, RIPPLE_SHOW).sort((a, b) => a.i - b.i);
   return rows.length ? [RIPPLE_TITLE, ...rows.map(({ r, s }) => `- ${r.where} (${r.what})${r.who ? `, felt by ${r.who}` : ""}: ${HOW[s]}.`)].join("\n") : "";
 }

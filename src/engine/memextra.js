@@ -4,6 +4,7 @@
 //                       world:{place:{key:{name,desc,at,first,n}}, item:{…,owner}, faction:{…,members:[]}}, marks:[{name,part,desc,days,at,when}], diary:[…] }
 import { PLUS_KINDS, plusFrom, applyPlus } from "./storyplus.js";
 import { dayGap, TURNS_PER_DAY } from "./daygap.js";
+import { storyDays } from "./scenenow.js";
 export { dayGap, TURNS_PER_DAY };
 import { RIPPLE_KINDS, rippleFrom, applyRipple } from "./ripple.js";
 import { ROUTINE_KINDS, routineFrom, applyRoutine } from "./routine.js";
@@ -207,8 +208,9 @@ export function applyExtra(f, reports, { turn = 0, when = "" } = {}) {
     }
   }
   if (e.rumors.length > RUMOR_MAX) e.rumors = e.rumors.slice(-RUMOR_MAX);
-  e.marks = activeMarks(e.marks, turn, when).slice(-MARK_MAX);
-  e.status = activeStatus(e.status, turn, when).slice(-STATUS_MAX);
+  const sd = storyDays(f);
+  e.marks = activeMarks(e.marks, turn, when, sd).slice(-MARK_MAX);
+  e.status = activeStatus(e.status, turn, when, sd).slice(-STATUS_MAX);
   const cr = (reports ?? []).filter((r) => CAL_KINDS.has(r.kind)); if (cr.length) changed.push(...applyCal(e, cr, { when }));   // 이야기 달력
   f.extra = e;
   return changed;
@@ -216,14 +218,15 @@ export function applyExtra(f, reports, { turn = 0, when = "" } = {}) {
 export const WORLD_LABEL = Object.freeze({ place: "장소", item: "물건", faction: "세력" });
 
 // 아직 남은 흔적(날짜를 알면 날짜로, 모르면 턴으로)
-export function activeMarks(marks, turn, when = "") {
-  return (marks ?? []).filter((m) => markAge(m, turn, when) <= (m.days ?? 3)).map((m) => ({ ...m }));
+export function activeMarks(marks, turn, when = "", days = null) {
+  return (marks ?? []).filter((m) => markAge(m, turn, when, days) <= (m.days ?? 3)).map((m) => ({ ...m }));
 }
 export const STATUS_MAX = 30, STATUS_LONG = 30;   // 0일(나을 때까지)도 30일이 지나면 정리
 const sameEffect = (a, b) => { const x = nk(a), y = nk(b); return x === y || (x.length >= 2 && y.includes(x)) || (y.length >= 2 && x.includes(y)); };
-export function activeStatus(list, turn, when = "") { return (list ?? []).filter((x) => markAge(x, turn, when) <= (x.days ? x.days : STATUS_LONG)); }
+export function activeStatus(list, turn, when = "", days = null) { return (list ?? []).filter((x) => markAge(x, turn, when, days) <= (x.days ? x.days : STATUS_LONG)); }
 export const STATUS_LV = Object.freeze(["", "가벼움", "보통", "심함"]);
-export function markAge(m, turn, when = "") { const g = dayGap(m.when, when); return g != null ? g : Math.floor((turn - (m.at ?? 0)) / TURNS_PER_DAY); }
+// 며칠 지났나: 날짜 → 날짜가 없으면 이야기의 몇째 날(days = storyDays(folder), 신고 #357) → 그것도 모르면 메시지 수
+export function markAge(m, turn, when = "", days = null) { const g = dayGap(m.when, when); return g != null ? g : days ? Math.max(0, days.now - days.at(m.at ?? 0)) : Math.floor((turn - (m.at ?? 0)) / TURNS_PER_DAY); }
 
 // 입력의 @이름 → 위키 인물 이름(대표 이름)
 export function mentionsOf(userText, docs = []) {
@@ -266,11 +269,11 @@ export function extraSection(f, { present = [], recent = "", turn = 0, when = ""
   // 옷차림(간단)
   if (outfit) for (const o of Object.values(e.outfit)) { if (!here(o.name)) continue; const ps = OUTFIT_PARTS.filter(([k]) => k !== "acc" && o.parts?.[k]).map(([k, l]) => `${l} ${o.parts[k].s}`); if (o.acc?.length) ps.push(`액세서리 ${o.acc.map((x) => x.s).join(", ")}`); if (ps.length) lines.push(`- ${o.name} is wearing: ${ps.join(" · ")}`.slice(0, 240)); }
   // 상태이상
-  const st = !status ? [] : activeStatus(e.status, turn, when).filter((x) => here(x.name)).slice(-5);
-  if (st.length) lines.push(`- Conditions (let them affect behaviour): ${st.map((x) => `${x.name} — ${x.effect} (${["", "mild", "moderate", "severe"][x.lv ?? 1]}, day ${markAge(x, turn, when) + 1}${x.days ? `/${x.days}` : ", until cured"})`).join("; ")}`);
+  const sd = storyDays(f), st = !status ? [] : activeStatus(e.status, turn, when, sd).filter((x) => here(x.name)).slice(-5);
+  if (st.length) lines.push(`- Conditions (let them affect behaviour): ${st.map((x) => `${x.name} — ${x.effect} (${["", "mild", "moderate", "severe"][x.lv ?? 1]}, day ${markAge(x, turn, when, sd) + 1}${x.days ? `/${x.days}` : ", until cured"})`).join("; ")}`);
   // 몸 흔적
-  const mk = activeMarks(e.marks, turn, when).filter((m) => here(m.name)).slice(-4);
-  if (mk.length) lines.push(`- Visible traces: ${mk.map((m) => `${m.name} — ${m.part} ${m.desc} (day ${markAge(m, turn, when) + 1})`).join("; ")}`);
+  const mk = activeMarks(e.marks, turn, when, sd).filter((m) => here(m.name)).slice(-4);
+  if (mk.length) lines.push(`- Visible traces: ${mk.map((m) => `${m.name} — ${m.part} ${m.desc} (day ${markAge(m, turn, when, sd) + 1})`).join("; ")}`);
   // 세계 문서: 최근 글에 이름이 나온 것만
   const ws = [];
   if (world) for (const kind of ["place", "item", "faction"]) for (const w of Object.values(e.world[kind])) if (w.desc && String(w.name).length >= 2 && low.includes(nk(w.name))) ws.push(`${w.name}(${WORLD_LABEL[kind]}): ${w.desc}${w.owner ? ` · owner ${w.owner}` : ""}${w.members?.length ? ` · members ${w.members.slice(0, 5).join(", ")}` : ""}`);

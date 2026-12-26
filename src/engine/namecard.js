@@ -1,5 +1,6 @@
 // 장기기억 애드온(0.3.22): 응답 본문의 인물 이름 → 누르면 뜨는 상태창(순수). 스크립트 없이 <details>만 써서 RisuAI·Bard·Pocket 모두에서 열린다.
 // 상태창 = 요약(위키를 간략히) · 스탯(기분·피로·감정·수치·상태이상·몸 흔적) · NSFW(성인 프로필이 있을 때)
+import { storyDays } from "./scenenow.js";
 import { extraOf, activeStatus, activeMarks, markAge, STATUS_LV, nk, OUTFIT_PARTS } from "./memextra.js";
 import { lifeView } from "./nsfwlife.js";
 import { EMO_TAGS, EMO_LABEL } from "./memoryemo.js";
@@ -29,8 +30,8 @@ export function statusCardHtml(folder, doc, { turn = null, when = "", adult = tr
   const person = Object.entries(folder?.people ?? {}).find(([k, p]) => mine(k) || mine(p?.name))?.[1];
   const emo = Object.values(folder?.emo ?? {}).find((x) => mine(x?.from) && /\{\{user\}\}/i.test(String(x?.to ?? "")))?.tags ?? {};
   const n = folder?.nsfw?.[doc.id], isAdult = adult && !!n && Object.keys(n.sexual ?? {}).length > 0;
-  const st = !status ? [] : activeStatus(e.status, t, when).filter((x) => mine(x.name));
-  const mk = activeMarks(e.marks, t, when).filter((x) => mine(x.name));
+  const sd = storyDays(folder), st = !status ? [] : activeStatus(e.status, t, when, sd).filter((x) => mine(x.name));
+  const mk = activeMarks(e.marks, t, when, sd).filter((x) => mine(x.name));
   const outfit = Object.values(e.outfit ?? {}).find((o) => mine(o.name));
   const pIso = parseIso(when), rv = raceView(folder, doc, { iso: pIso ? isoOf(pIso) : "", cal: e.climate?.mdays ? e.climate : null, hemi: e.climate?.hemi ?? "N" });
   const showRace = rv.known && rv.id !== "human";
@@ -56,7 +57,7 @@ export function statusCardHtml(folder, doc, { turn = null, when = "", adult = tr
   const grid = stats.length ? `<span style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:${isAdult ? 0 : 12}px">${stats.join("")}</span>` : "";
   // 지금 상태
   const mkChips = mk.map((x) => chip(`${x.part} ${x.desc}`, "rgba(208,69,122,.12)", C.deep)).join("");
-  const cond = [...st.map((x) => chip(`${x.effect} · ${STATUS_LV[x.lv ?? 1]}${x.days ? ` · ${Math.max(0, x.days - markAge(x, t, when))}일` : ""}`, "rgba(217,119,43,.15)", C.orange))].join("") + (isAdult ? "" : mkChips);
+  const cond = [...st.map((x) => chip(`${x.effect} · ${STATUS_LV[x.lv ?? 1]}${x.days ? ` · ${Math.max(0, x.days - markAge(x, t, when, sd))}일` : ""}`, "rgba(217,119,43,.15)", C.orange))].join("") + (isAdult ? "" : mkChips);
   // 옷차림: 간단히(보이는 대로) + › 삽화용 상세
   let wear = "";
   if (outfit) {

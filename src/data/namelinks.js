@@ -13,13 +13,14 @@ import { charThumb } from "./charimg.js";
 import { createCardOverlay, xifyCss } from "./cardoverlay.js";
 import { recentlyStreamed } from "./genstate.js";
 import { FAB_CSS } from "./floatbtn.js";
+import { LOCK_CSS } from "../engine/innerthought.js";
 import { logEvent } from "./memlog.js";
 import { folderIdOf } from "./memorystore.js";
 
 // 2.2.24: 상태창·장면 상태창 CSS는 응답 안 <style>이 아니라 리스 화면에 한 번만 넣는다.
 // 응답 안 <style>은 리스가 바꿔 해석하다 ‘CSS ERROR’를 띄우고 일부만 적용돼 이름이 두 번 보이기도 했다.
 // 리스 화면에 넣으려면 ‘메인 화면’ 권한이 필요하다(처음 한 번 물을 수 있음). 거절하면 애니메이션·바깥 눌러 닫기만 빠진다.
-export const STATUS_CSS = NAMECARD_CSS + SCENE_CSS + FAB_CSS;
+export const STATUS_CSS = NAMECARD_CSS + SCENE_CSS + FAB_CSS + LOCK_CSS;
 const CSS_ID = "dusk-status-css";
 // 리스 화면 문서: ‘메인 화면’ 권한을 한 번 묻고(거절하면 다시 묻지 않음), 상태창 CSS를 한 번 넣는다
 export function createCssMount(api) {
@@ -100,7 +101,8 @@ export function createNameLinks(memory, api = null, { thoughts = null } = {}) { 
     const thumbs = new Map();
     const thumb = (d) => { if (!api || !character) return Promise.resolve(); if (!thumbs.has(d.id)) thumbs.set(d.id, charThumb(api, character, (() => { const ns = [d.title, ...(d.aliases ?? [])]; try { return [...ns, ...hiddenNames(ns, loreAndLabels(character))]; } catch { return ns; } })())   /* 2.4.0 숨은 영어 이름으로도 사진 찾기 */.catch(() => null).then((u) => { if (u) { imgs.set(d.id, u); htmls.delete(d.id); } })); return thumbs.get(d.id); };
     const thumbAll = () => Promise.all(docs.map(thumb));
-    const htmls = new Map(), cardOf = (d) => { if (!htmls.has(d.id)) htmls.set(d.id, statusCardHtml(f, d, { when, status: inj.status !== false, img: imgs.get(d.id) ?? null, thoughts: (() => { try { return thoughts?.()?.tabFor?.([d.title, ...(d.aliases ?? [])]) ?? ""; } catch { return ""; } })() })); return htmls.get(d.id); };
+    let thRev = thoughts?.()?.rev?.() ?? 0;   // 속마음 잠금을 켜면 이미 만든 상태창도 버린다(이름을 눌러 열 때 옛 글이 나오지 않게)
+    const htmls = new Map(), cardOf = (d) => { const tr = thoughts?.()?.rev?.() ?? 0; if (tr !== thRev) { thRev = tr; htmls.clear(); } if (!htmls.has(d.id)) htmls.set(d.id, statusCardHtml(f, d, { when, status: inj.status !== false, img: imgs.get(d.id) ?? null, thoughts: (() => { try { return thoughts?.()?.tabFor?.([d.title, ...(d.aliases ?? [])]) ?? ""; } catch { return ""; } })() })); return htmls.get(d.id); };
     byId = new Map(docs.map((d) => [d.id, d]));
     const people = docs.map((d) => ({ id: d.id, names: [d.title, ...(d.aliases ?? [])].filter((n) => String(n ?? "").trim().length >= 2), get html() { return cardOf(d); } }));
     cache = { key, cur, links, scene, people, folder: f, cardOf, thumb, thumbAll, botName: character?.name ?? "", seed: `${cur.chaId}|${cur.chatId}`, hint: [character?.name, character?.desc].filter(Boolean).join(" ") };

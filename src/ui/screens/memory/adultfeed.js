@@ -1,7 +1,7 @@
 // 달 화면(src/ui/moonui)의 인물위키 ‘성인’ 탭을 이 채팅의 진짜 기록에 잇는다. wikifeed.js가 불러 쓴다.
 //   읽기 readAdult(폴더, 문서) → 화면 모양 d. 쓰기 putAdult(폴더, 문서, 앞 값, 새 값): 바뀐 칸만 적는다.
 //   짝이 없는 칸은 비워 둔다(지어낸 값 금지).
-import { folderWhen } from "../../../engine/scenenow.js";
+import { folderWhen, storyDays } from "../../../engine/scenenow.js";
 import { SEX_KEYS, SEX_LABEL, AXIS_KEYS, AXIS_LABEL, hasAdultNsfw, normTags, cleanPosLabel, posKind, posGroup } from "../../../engine/nsfwprofile.js";
 import { lifeView, cycleOf, emptyLife, lustMode, MOOD_KEYS, MOOD_LABEL } from "../../../engine/nsfwlife.js";
 import { cumNow, saturation, bodyOf, fertilityFactor, preventOf, chanceNow, BODY, CONTRA_LABEL, STANDING } from "../../../engine/fertility.js";
@@ -72,7 +72,7 @@ export function readAdult(f, doc, { cycleOn = false, lustMax = "hint", shown = (
   d.gx = f.gender?.[doc.id]?.by === "user" ? g : "auto"; d.sex = sex;
   d.zp = BODY_PARTS.filter((p) => (!p.sex || p.sex === sex) && (!p.race || rh[p.race]) && !(legs && (p.id === "feet" || p.id === "knees"))).map((p) => [p.id, p.label.replace("·", ", "), p.side]);
   const ok = new Set(d.zp.map((p) => p[0])); d.z = Object.fromEntries((n.zones ?? []).filter((z) => ok.has(z.part)).map((z) => [z.part, { lv: z.numb ? -1 : z.level ?? 0, dev: z.dev ?? 0, note: z.note ?? "", spot: z.spot ?? "", by: z.src === "random" ? "무작위" : "" }]));
-  const nm = namesOf(doc); d.mk = extraOf(f).marks.filter((y) => (nm.has(nk(y.name)) || me && isUser(y.name)) && activeMarks([y], turn, when).length).map((y) => { const age = markAge(y, turn, when); return [y.desc, y.part, y.days ?? 3, age + 1, mid(y)]; });
+  const nm = namesOf(doc), sd = storyDays(f); d.mk = extraOf(f).marks.filter((y) => (nm.has(nk(y.name)) || me && isUser(y.name)) && activeMarks([y], turn, when, sd).length).map((y) => { const age = markAge(y, turn, when, sd); return [y.desc, y.part, y.days ?? 3, age + 1, mid(y)]; });
 
   // ── 궁합, 장면 ──
   d.fit = !has ? [] : characterDocs(f).filter((o) => o.id !== doc.id && hasAdultNsfw(f.nsfw?.[o.id])).map((o) => { const r = compatOf(n, f.nsfw[o.id], { usesA: L?.uses ?? {}, usesB: f.life?.p?.[o.id]?.uses ?? {} }), on = o.id === USER_NSFW_ID ? "나" : o.title; return { n: on, v: r.score, t: r.label, lead: r.lead ?? "", both: r.shared, yet: r.untried, off: r.clash.map((y) => [y.item, y.who === "a" ? d.name : on]) }; });

@@ -362,6 +362,7 @@ button.rb-srow{width:100%;background:none;border-top:0;border-left:0;border-righ
 .rb-h3{margin:0;font-size:16px;font-weight:600}
 .rb-p{margin:0;font-size:13px;color:var(--rb-sub);line-height:1.6}
 .rb-muted{font-size:12px;color:var(--rb-mute);line-height:1.5}
+.rb-rcount{align-self:flex-end;font-variant-numeric:tabular-nums}.rb-dialog .rb-rcount.over{color:var(--rb-danger)!important;font-weight:600}
 .rb-input{height:calc(var(--rb-ctl) + 2px);width:100%;padding:0 14px;border-radius:var(--rb-r2);background:var(--rb-surf);border:var(--rb-bw,1px) solid var(--rb-line3);color:var(--rb-text);font-size:14px;outline:none}
 /* 여러 줄 칸은 줄 수(rows)대로 커진다. :where라 따로 정한 높이가 있으면 그쪽이 이긴다 (신고 #334) */
 :where(textarea).rb-input{height:auto;padding:10px 14px;line-height:1.5}

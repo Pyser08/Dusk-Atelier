@@ -83,7 +83,7 @@ export const SETW = {
 export const wordsOf = (id) => SETW[id] ?? "", familyOf = (id) => Object.entries(SETW).filter(([k]) => k.endsWith(".") && id.startsWith(k)).map(([, w]) => w).join(" ");
 
 /* ── 애드온 ── */
-export const ADDW = { manage: "폴더 정리 봇 목록 켜고 끄기", chattheme: "채팅 디자인 스킨 css 말풍선", aibuild: "봇 제작 캐릭터 만들기 페르소나 생성", memory: "메모리 위키 기록 하이파 추억", cache: "비용 요금 토큰 절약 pdf", cards: "기억 이어 주기 추억 카드", protlink: "프롯링크 공유 링크 릴름 자동 업데이트", widgets: "대시보드 시계 음악 메모 첫 화면", modcompat: "에셋 이미지 충돌 그림 안 나옴", stealth: "위장 숨기기 몰래 회사 학교 챗지피티", autoscroll: "자동 스크롤 자동 넘기기 읽기 속도", easylore: "책장 이름 겹침 로어북 정리 폴더", innerthought: "생각 독백 말풍선 심리" };
+export const ADDW = { manage: "폴더 정리 봇 목록 켜고 끄기", chattheme: "채팅 디자인 스킨 css 말풍선", aibuild: "봇 제작 캐릭터 만들기 페르소나 생성", memory: "메모리 위키 기록 하이파 추억", cache: "비용 요금 토큰 절약 pdf", cards: "기억 이어 주기 추억 카드", protlink: "프롯링크 공유 링크 릴름 자동 업데이트", widgets: "대시보드 시계 음악 메모 첫 화면", modcompat: "에셋 이미지 충돌 그림 안 나옴", stealth: "위장 숨기기 몰래 회사 학교 챗지피티", autoscroll: "자동 스크롤 자동 넘기기 읽기 속도", easylore: "책장 이름 겹침 로어북 정리 폴더", innerthought: "생각 독백 말풍선 심리 잠금 자물쇠 가리기 숨기기" };
 
 /* ── 갈 수 있는 곳과 할 일: [이름, 다른 말, 아이콘, 누르면, 어디에 있나]. spt:화면|탭|버튼 = 그 자리로 가서 반짝인다. 앞의 다섯은 찾기 첫 화면에 나온다 ── */
 const go = (t, x) => `data-go="${t}"${x ? ` data-x="${x}"` : ""}`, fx = (f) => `data-fx="${f}"`, at = (s, t = "", k = "") => fx(`spt:${s}|${t}|${k}`);

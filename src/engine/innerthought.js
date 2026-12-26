@@ -2,7 +2,7 @@
 // 화면(display)에서 반투명 생각 풍선 + 그 감정의 이미지로 바꾼다. 저장된 채팅 글은 태그 그대로(원본이 기준 — 리롤해도 안전).
 export const TAG = "dusk-thought";
 export const HINT_MARK = "[Dusk 속마음]";
-export const DEFAULTS = Object.freeze({ on: false, min: 0, max: 1, image: true });
+export const DEFAULTS = Object.freeze({ on: false, min: 0, max: 1, image: true, lock: false });
 export const GENERIC_EMOS = Object.freeze(["기쁨", "슬픔", "화남", "놀람", "부끄러움", "불안", "평온", "설렘", "당황", "질투"]);
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -13,9 +13,9 @@ const clampInt = (v, lo, hi, d) => { const n = Math.round(Number(v)); return Num
 export function normSettings(raw) {
   const s = { ...DEFAULTS, ...(raw && typeof raw === "object" ? raw : {}) };
   const min = clampInt(s.min, 0, 5, 0), max = Math.max(min, clampInt(s.max, 0, 5, 1));
-  return { on: s.on === true, min, max, image: s.image !== false };
+  return { on: s.on === true, min, max, image: s.image !== false, lock: s.lock === true };
 }
-export const summary = (s) => (s.on ? `켜짐 · 인물당 ${s.min === s.max ? s.max : `${s.min}~${s.max}`}번` : "꺼짐");
+export const summary = (s) => (s.on ? `켜짐 · 인물당 ${s.min === s.max ? s.max : `${s.min}~${s.max}`}번${s.lock ? " · 잠김" : ""}` : s.lock ? "꺼짐 · 잠김" : "꺼짐");
 
 // 모델에게 주는 안내(요청 사본에만, 응답마다). emos: 쓸 수 있는 감정 이름(봇 감정 이미지에서 뽑음)
 // assets: [{ char, kws:[…], names:[…] }] — 이 봇·켜진 모듈의 실제 이미지(인물별). 있으면 모델이 img=에 그대로 골라 쓴다
@@ -165,13 +165,14 @@ const ICON = "list-style:none;display:inline-block;position:relative;cursor:poin
 // 생각풍선 꼬리(본문 쪽 왼쪽 아래로 작은 동그라미 둘)
 const TAILDOT = (l, b, s) => `<span style=${at(`position:absolute;left:${l}px;bottom:${b}px;width:${s}px;height:${s}px;border-radius:50%;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28)`)}></span>`;
 // 태그가 있던 자리(그 인물의 행동·대사 끝)에 💭 아이콘 하나. 누르면 그 속마음 풍선이 펼쳐진다
-export function renderThoughts(text, imgFor = () => "", emoFor = (t) => t.emo) {
+// lock: 켜져 있으면 💭 대신 자물쇠만(글·그림은 화면 HTML에 넣지 않는다). keep(만들기) → 표시 이름: 잠금을 풀 때 그 자리에 되살릴 수 있게 애드온이 맡아 둔다
+export function renderThoughts(text, imgFor = () => "", emoFor = (t) => t.emo, { lock = false, keep = null } = {}) {
   if (!hasThought(text)) return text;
   let out = fix(text).replace(new RegExp(`[ \\t]*\\n?[ \\t]*<${TAG}\\b(${ATTRS})>([\\s\\S]*?)<\\/${TAG}\\s*>`, "gi"), (all, attrs, body) => {
     const t = { name: attrOf(attrs, "name").trim(), emo: attrOf(attrs, "emo").trim(), img: attrOf(attrs, "img").trim(), text: body.replace(/<[^>]+>/g, "").replace(/\s*\n\s*/g, " ").trim() };   // 빈 줄이 있으면 마크다운이 풍선을 둘로 가른다
     if (!t.text) return "";
     t.name ||= "속마음";   // 이름을 빠뜨려도 보여 준다
-    return " " + thoughtIcon(t, imgFor, emoFor);
+    return " " + (lock ? lockIcon(keep?.(() => thoughtIcon(t, () => "", emoFor)) ?? "") : thoughtIcon(t, imgFor, emoFor));
   });
   // 쓰다 만 여는 태그는 그 줄만 숨긴다(뒤 본문은 남김)
   out = out.replace(new RegExp(`\\s*<${TAG}\\b[^\\n]*`, "gi"), "").replace(new RegExp(`<\\/${TAG}\\s*>`, "gi"), "");
@@ -184,6 +185,16 @@ export function thoughtIcon(t, imgFor = () => "", emoFor = (x) => x.emo) {
   return `<details x-dusk=thoughts data-dusk=thoughts style=${at("display:inline-block;vertical-align:middle;max-width:100%;margin:0")}><summary aria-label=${at(`${t.name} 속마음 보기`)} title=${at(`${t.name} 속마음`)} style=${at(ICON)}>💭${TAILDOT(-6, 1, 6)}${TAILDOT(-11, -2, 3)}</summary>`
     + `<span style=${at("display:block;width:min(480px,calc(100vw - 64px));max-width:100%;margin:4px 0 6px;white-space:normal;overflow-wrap:break-word;word-break:keep-all;text-align:left")}>${bubbleHtml(t, img, true)}</span></details>`;
 }
+
+// 속마음 잠금(12-26 요청): 여는 상자(<details>)가 아니라서 눌러도 펼쳐지지 않는다. 채팅에 저장된 글은 그대로라 잠금을 풀면 다시 보인다
+// pop: 떠 있던 속마음을 바로 잠글 때만 자물쇠가 튀며 나타난다(채팅을 열 때마다 움직이면 어지럽다)
+export function lockIcon(id = "", { pop = false } = {}) {
+  const say = at("속마음이 잠겨 있어요"), gray = (x) => x.replace(/255,255,255,\.12/g, "127,127,127,.16").replace(/255,255,255,\.28/g, "127,127,127,.38");   // 밝은 바탕에서도 테두리가 보이게
+  return `<span data-dusk=thought-lock${id ? ` class=${id}` : ""} role=img aria-label=${say} title=${say} style=${at(`${gray(ICON).replace("cursor:pointer", "cursor:default")};transition:transform .5s cubic-bezier(.3,2.4,.5,1)${pop ? ";animation:dkTlk .5s cubic-bezier(.34,1.56,.64,1)" : ""}`)}>🔒${gray(TAILDOT(-6, 1, 6) + TAILDOT(-11, -2, 3))}</span>`;
+}
+// 누르면 움찔했다가 튕겨 돌아온다. 리스 화면에 CSS를 넣는 쪽(장기기억 상태창)이 함께 넣는다. 없어도 잠기는 것은 같다
+export const LOCK_CSS = "[data-dusk=thought-lock]:active{transform:scale(.86) rotate(-9deg);transition-duration:.08s!important}@keyframes dkTlk{from{opacity:0;transform:scale(.4) rotate(-24deg)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){[data-dusk=thought-lock]{transition:none!important;animation:none!important}[data-dusk=thought-lock]:active{transform:none}}";
+export const lockedTabHtml = (n) => (n ? `<span style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 16px;border-radius:16px;text-align:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16)"><span style="font-size:24px;line-height:1.2">🔒</span><b style="font-size:13.5px">속마음이 잠겨 있어요</b><span style="font-size:12px;line-height:1.55;opacity:.7">모아 둔 속마음 ${n}개는 그대로 있어요. 인물 속마음 보기 설정에서 잠금을 끄면 보여요.</span></span>` : "");
 
 // 상태창 ‘속마음’ 탭: 채팅 글 전체에서 그 인물의 속마음을 모은다(최근 것이 위)
 export function collectFromMessages(messages = []) {

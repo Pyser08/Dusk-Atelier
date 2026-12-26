@@ -1,4 +1,4 @@
-import { folderWhen } from "../../../engine/scenenow.js";
+import { folderWhen, storyDays } from "../../../engine/scenenow.js";
 import { hasAdultNsfw } from "../../../engine/nsfwprofile.js";
 // 장기기억 애드온(0.3.22): 인물 위키에 붙는 새 칸 — 몸 흔적 · 궁합 · 인물 일기 · 다른 봇으로 옮기기.
 import { h } from "../../dom.js";
@@ -25,17 +25,17 @@ const save = (env, fn) => Promise.resolve().then(() => memStore(env.ctx).updateF
 // 몸 흔적: 키스마크·멍·긁힌 자국 등. 이야기 날짜(모르면 턴)로 며칠 뒤 사라진다
 export function marksCard(env, card, doc) {
   if (!doc) return null;
-  const f = env.folder, names = namesOf(doc), turn = turnOf(f), when = whenOf(f);
+  const f = env.folder, names = namesOf(doc), turn = turnOf(f), when = whenOf(f), sd = storyDays(f);
   const all = extraOf(f).marks.map((x, i) => ({ x, i })).filter(({ x }) => names.has(nk(x.name)));
   const { rows, foot } = editRows(env, { kind: "mark", id: `mark:${doc.id}`, title: "몸 흔적", ttl: 14, addLabel: "흔적 추가",
-    rows: all.filter(({ x }) => activeMarks([x], turn, when).length), get: (g) => extraOf(g).marks, set: (g, arr) => { const e = extraOf(g); e.marks = arr; g.extra = e; },
+    rows: all.filter(({ x }) => activeMarks([x], turn, when, sd).length), get: (g) => extraOf(g).marks, set: (g, arr) => { const e = extraOf(g); e.marks = arr; g.extra = e; },
     fields: [{ k: "part", label: "부위(예: 목)", len: 20 }, { k: "desc", label: "어떤 흔적(예: 키스마크)", len: 60 }, { k: "days", label: "남는 날(1~14)", type: "num", min: 1, max: 14, def: 3 }],
     make: (v, g) => ({ name: doc.title, ...v, at: turnOf(g), when: whenOf(g), manual: true }),
-    row: (m) => { const age = markAge(m, turn, when), left = Math.max(0, (m.days ?? 3) - age);
+    row: (m) => { const age = markAge(m, turn, when, sd), left = Math.max(0, (m.days ?? 3) - age);
       return [h("b", null, m.part), h("span", null, m.desc), h("small", { class: "rb-muted" }, `${age + 1}일째 · ${left ? `${left}일 더` : "곧 사라짐"}`),
         h("i", { class: "fade", style: { width: `${Math.round((left / (m.days || 3)) * 100)}%` } })]; } });
   return card("🩹 몸 흔적", [
-    note("키스마크·멍·긁힌 자국처럼 몸에 남은 흔적이에요. 기록기가 응답에서 찾아 넣고, 이야기 날짜(없으면 턴)로 며칠 뒤 사라져요. 남아 있는 동안 장면에 넣어 줘요."),
+    note("키스마크·멍·긁힌 자국처럼 몸에 남은 흔적이에요. 기록기가 응답에서 찾아 넣고, 이야기 속 날짜와 시각으로 며칠 뒤 사라져요. 남아 있는 동안 장면에 넣어 줘요."),
     rows.length ? h("ul", { class: "rb-marks" }, rows) : note("지금 남은 흔적이 없어요."),
     foot,
   ], null, "rb-life");
@@ -44,15 +44,15 @@ export function marksCard(env, card, doc) {
 // 상태이상: 취함·부상·감기·최음제 등. 정한 날만큼(0 = 나을 때까지) 행동에 반영
 export function statusCard(env, card, doc) {
   if (!doc) return null;
-  const f = env.folder, names = namesOf(doc), turn = turnOf(f), when = whenOf(f);
+  const f = env.folder, names = namesOf(doc), turn = turnOf(f), when = whenOf(f), sd = storyDays(f);
   const off = env.idx?.settings?.inject?.status === false;
   const all = extraOf(f).status.map((x, i) => ({ x, i })).filter(({ x }) => names.has(nk(x.name)));
   const COL = ["", "#f0b429", "#e07a3f", "#d64545"];
   const { rows, foot } = editRows(env, { kind: "status", id: `status:${doc.id}`, title: "상태이상", ttl: 10, addLabel: "상태이상 추가",
-    rows: all.filter(({ x }) => activeStatus([x], turn, when).length), get: (g) => extraOf(g).status, set: (g, arr) => { const e = extraOf(g); e.status = arr; g.extra = e; },
+    rows: all.filter(({ x }) => activeStatus([x], turn, when, sd).length), get: (g) => extraOf(g).status, set: (g, arr) => { const e = extraOf(g); e.status = arr; g.extra = e; },
     fields: [{ k: "effect", label: "상태(예: 감기, 취함, 다리 부상)", len: 20 }, { k: "lv", label: "정도", type: "select", def: "2", opts: [["1", STATUS_LV[1]], ["2", STATUS_LV[2]], ["3", STATUS_LV[3]]] }, { k: "days", label: "며칠(0 = 나을 때까지)", type: "num", min: 0, max: 14, def: 3 }],
     make: (v, g) => ({ name: doc.title, ...v, lv: Number(v.lv), at: turnOf(g), when: whenOf(g), manual: true }),
-    row: (x) => { const age = markAge(x, turn, when), left = x.days ? Math.max(0, x.days - age) : null, lv = Number(x.lv) || 1;
+    row: (x) => { const age = markAge(x, turn, when, sd), left = x.days ? Math.max(0, x.days - age) : null, lv = Number(x.lv) || 1;
       return [h("b", { style: { color: COL[lv] } }, x.effect), h("span", null, STATUS_LV[lv]), h("small", { class: "rb-muted" }, `${age + 1}일째 · ${left == null ? "나을 때까지" : left ? `${left}일 더` : "곧 나음"}`),
         h("i", { class: "fade", style: { width: left == null ? "100%" : `${Math.round((left / (x.days || 1)) * 100)}%`, background: COL[lv] } })]; } });
   return card("🤒 상태이상", [
