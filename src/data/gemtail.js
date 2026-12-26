@@ -120,8 +120,9 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     // 12-26 자동 맞춤이 켜져 있으면 20개가 모였다고 바로 깨지 않는다: 바꿔서 아끼는 값(안 뺀 글을 캐시 값으로 읽는 값)은 턴당 몇십 토큰인데 바꾸는 턴엔 입력 전체를 새로 낸다
     //   → 어차피 깨지는 턴(옛 대화 자르기·예고한 새로 시작·식은 턴)에 겹치고, 그 밖에는 아낄 수 있던 값이 깨짐 값만큼 쌓였거나 REVIVE_MOST개가 모였을 때만
     let wait = false, free = cold; if (st.afOn) { const len = new Map(list.filter((c) => c?.memo && typeof c.content === "string").map((c) => [c.memo, c.content.length])), chars = list.reduce((n, m) => n + (typeof m?.content === "string" ? m.content.length : 0), 0), base = listTok(list), extra = v.ids.reduce((n, k) => n + Math.max(0, (R.held.get(k)?.s.length ?? 0) - (len.get(k) ?? 0)), 0) * (base / Math.max(1, chars));
-      if (R.owedTurn !== turn) { R.owedTurn = turn; if (st.appendInfo?.reset) R.owed = 0; R.owed = (R.owed ?? 0) + 0.1 * Math.max(extra, st.piled ?? 0);   /* 토큰. 적용하는 턴엔 쌓인 로어북·기억 글도 같이 비워지므로 직전에 보낸 '더 얹힌 글' 전체(st.piled)로 센다 */ R.cut = (st.cutAt ?? -1) > (R.cutAt ?? Infinity); R.cutAt = st.cutAt ?? -1; }
-      free ||= !!st.due || R.cut; wait = !free && R.owed < 0.9 * base && v.ids.length < REVIVE_MOST; }
+      if (R.owedTurn !== turn) { R.owedTurn = turn; if (st.appendInfo?.reset) R.owed = 0; R.owed = (R.owed ?? 0) + 0.1 * Math.max(extra, st.piled ?? 0);   /* 토큰. 적용하는 턴엔 쌓인 로어북·기억 글도 같이 비워지므로 직전에 보낸 '더 얹힌 글' 전체(st.piled)로 센다 */ }
+      const cut = (st.cutAt ?? -1) > (R.cutAt ?? Infinity); R.cutAt = st.cutAt ?? -1;   // 12-26 자른 바로 그 요청에서만. 예전엔 턴이 바뀔 때만 봐서, 다시 생성한 턴에 자르면 한 턴 늦게 적용해 또 깨지고 그 턴을 다시 생성할 때마다 또 깨졌다
+      free ||= !!st.due || cut; wait = !free && R.owed < 0.9 * base && v.ids.length < REVIVE_MOST; }
     if ((v.ids.length >= BATCH && ripe && !wait) || (free && v.ids.length)) { R.since = R.owed = 0;   // 모인 글을 프롬프트 뜻대로 한 번에 적용(캐시가 이미 식은 턴이면 개수와 관계없이)
       for (const k of v.ids) { st.sentMap.delete(k); st.kept?.delete(k); } for (const k of v.lost) R.gone.add(k);
       R.drop = v.ids.length; return list;

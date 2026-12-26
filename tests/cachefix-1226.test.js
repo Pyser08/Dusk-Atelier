@@ -38,3 +38,8 @@ test("OpenAI 형식 본문의 제자리 system 칸은 '안 모음'이 아니라 
   assert.equal(judgeHoist(parseRequest(JSON.stringify({ model: "x", messages: [A, u, { role: "user", content: `[새 글]\n${M.content}` }, M] })), h), null, "같은 글이 user 칸에도 있어도 모름");
   assert.equal(judgeHoist(parseRequest(JSON.stringify({ systemInstruction: { parts: [{ text: A.content }] }, contents: [{ role: "user", parts: [{ text: "안녕" }, { text: M.content }] }] })), h), false, "Gemini 본문에서 대화 속에 있으면 정말 안 모은 것");
 });
+test("다시 생성한 턴에 옛 대화를 자르면 모아 둔 글도 그 턴에 함께 적용한다(다음 턴·다시 생성에서 또 깨지지 않는다)", async () => {
+  const { run } = await import("../tools/sim/cache-pipeline.mjs"), { randomScenario } = await import("../tools/sim/random-1225.mjs"), say = console.log; let rows;
+  console.log = () => {}; try { rows = await run(randomScenario(60045)); } finally { console.log = say; }
+  assert.deepEqual(rows.filter((r) => r.g4miss && !r.oldTok).map((r) => r.turn), [6], "자른 6턴만. 예전엔 6·7·8턴이 연달아 깨졌다");
+});
