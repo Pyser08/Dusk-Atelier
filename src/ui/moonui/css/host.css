@@ -31,7 +31,7 @@
 #app[data-lk-pt=종이] .sheet{background-image:repeating-linear-gradient(4deg,color-mix(in srgb,var(--ink) 3%,transparent) 0 1px,transparent 1px 4px)}
 #app[data-lk-pt] .rows>li{background:none}#app[data-lk-tint] .rows>li{background:none}
 #app[data-lk-clear]{background:none}#app[data-lk-clear] .cel{opacity:var(--wo)}#app[data-lk-clear] .sheet{background-color:color-mix(in srgb,var(--paper) var(--wo),transparent);box-shadow:none}
-#app[data-lk-rm] *,#app[data-lk-rm] *::before,#app[data-lk-rm] *::after{animation-duration:.01ms!important;transition-duration:0s!important;transition-delay:0s!important}
+#app[data-lk-rm] *,#app[data-lk-rm] *::before,#app[data-lk-rm] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important}
 #app[data-lk-lite] .grain{display:none}
 .lkr{display:flex;align-items:center;gap:8px}.lkr .go{flex:1;min-width:0;width:auto}.lkr .mz-ub{flex:none}
 .pxb{aspect-ratio:auto;max-height:56vh;display:grid;place-items:center;background:var(--low)}.pxb img{height:auto;max-height:56vh;object-fit:contain}

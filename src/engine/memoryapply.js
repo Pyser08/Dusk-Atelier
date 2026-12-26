@@ -5,7 +5,7 @@ import { alignDocTitles } from "./peoplemerge.js";
 import { gradeResponse, findDuplicate, gradeRank } from "./memorygrade.js";
 import { applyRel, applyOpen, reinforce, applyTies } from "./memoryplus.js";
 import { mergeWhen, latestStoryIso } from "./storydate.js";
-import { advanceNow, dayOfNew } from "./scenenow.js";
+import { advanceNow, dayOfNew, jumpOfNew } from "./scenenow.js";
 import { isTombed } from "./memorydelete.js";
 import { applyEmo, emoForPrompt, convertAffinity } from "./memoryemo.js";
 import { tameTone } from "./tonefeel.js";
@@ -96,10 +96,10 @@ export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore
   const ign = new Set(ignore.map(key));
   const out = { records: 0, upgraded: 0, scene: null, rel: 0, open: 0, closed: 0, emo: 0, pov: 0, exp: 0, self: 0, human: 0, cooled: 0, conflicts: [], alerts: [] };
   const prev = latestScene(folder);
-  const sc = result?.scene, back = !!storyDate && storyDate < latestStoryIso(folder), day = sc && !storyDate ? dayOfNew(folder, sc.when, anchor, dayShift) : "";   // back: 상태 줄이 앞날짜로 바로잡음(12-25)
+  const sc = result?.scene, back = !!storyDate && storyDate < latestStoryIso(folder), day = sc && !storyDate ? dayOfNew(folder, sc.when, anchor, dayShift) : "", jump = sc && !storyDate && !day && anchor?.at != null ? jumpOfNew(folder, sc.when, anchor, dayShift) : null;   // back: 상태 줄이 앞날짜로 바로잡음(12-25)
   if (back && sc && !sc.changed && prev && (anchor?.at ?? 0) < Math.max(prev.at ?? 0, prev.nowFrom?.at ?? 0)) storyDate = "";   // 지난 응답을 다시 읽는 중이면 지금 날짜를 되돌리지 않는다
   if (sc && (sc.changed || !prev)) {
-    folder.scenes.push({ id: rid("s"), ...anchor, sum: sc.sum, facts: sc.facts ?? [], place: sc.place ?? "", when: mergeWhen(sc.when, storyDate), ...(storyDate ? { iso: storyDate } : day ? { day } : {}), ...(back ? { isoLine: true } : {}), who: sc.who ?? [], at_ms: now, orphan: false });
+    folder.scenes.push({ id: rid("s"), ...anchor, sum: sc.sum, facts: sc.facts ?? [], place: sc.place ?? "", when: mergeWhen(sc.when, storyDate), ...(storyDate ? { iso: storyDate } : day ? { day } : {}), ...(back ? { isoLine: true } : {}), ...(jump != null ? { jumps: jump ? { [anchor.at]: jump } : {} } : {}), who: sc.who ?? [], at_ms: now, orphan: false });
     out.scene = "new";
   } else if (sc && prev) {
     if (sc.facts?.length) prev.facts = sc.facts;

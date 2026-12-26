@@ -1,4 +1,5 @@
 // 12-13 캐시 고침 네 가지: 기억이 늦은 턴에 직전 블록 다시 쓰기 · 매 턴 바뀌는 값 · 새로고침 뒤 검사 기록 · 플러그인 모델 표시(#179)
+import { readPacked } from "../src/data/packstore.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createMemoryInjector } from "../src/data/memoryinject.js";
@@ -78,11 +79,11 @@ test("신고 #179: 플러그인 모델을 쓰다 리스 기본 모델로 바꾸�
   assert.equal(g.geminiFor("k", c("claude-sonnet-5-5")), false); g.geminiFor("k", c("[PM] gemini-4-neon (Vertex AI)")); assert.equal(g.viaPlugin("k"), true);
 });
 test("저장 한도를 넘으면 오래된 채팅의 검사 기록부터 버리고 채팅 기록은 남긴다", async () => {
-  const kv = new Map(), old = (at) => ({ at, gemini: true, ledger: null, sent: [["x", "가".repeat(80000)]], cuts: [], kept: [], guard: { f: "a", e: "a", d: "나".repeat(90000), x: [], c: [], h: [] } });
+  const kv = new Map(), old = (at) => ({ at, gemini: true, ledger: null, sent: [["x", "가".repeat(240000)]], cuts: [], kept: [], guard: { f: "a", e: "a", d: "나".repeat(270000), x: [], c: [], h: [] } });
   kv.set("dusk-cache-ledger", JSON.stringify({ v: 1, chats: { "c|1": old(1), "c|2": old(2), "c|3": old(3), "c|4": old(4) } }));
   const { g } = tail(kv), c = { message: [{ role: "char", chatId: "a0", data: "첫 인사", generationInfo: { model: "gemini-4-neon" } }, { role: "user", chatId: "u1", data: "내 말" }] };
   await g.apply([...c.message.map((m) => ({ role: m.role === "user" ? "user" : "assistant", memo: m.chatId, content: m.data })), { role: "system", content: "[Dusk Long-Term Memory]\n- 기록" }], c, "c|5", { append: true });
-  await new Promise((r) => setTimeout(r, 1100)); const v = JSON.parse(kv.get("dusk-cache-ledger")).chats; assert.deepEqual(Object.keys(v).sort(), ["c|1", "c|2", "c|3", "c|4", "c|5"]); assert.equal(v["c|1"].guard, null); assert.ok(v["c|4"].guard); assert.ok(v["c|5"].guard);
+  await new Promise((r) => setTimeout(r, 1100)); const v = (await readPacked(kv.get("dusk-cache-ledger"))).chats; assert.deepEqual(Object.keys(v).sort(), ["c|1", "c|2", "c|3", "c|4", "c|5"]);   /* 12-26 한도 60만 → 180만 자, 눌러 담기 */ assert.equal(v["c|1"].guard, null); assert.ok(v["c|4"].guard); assert.ok(v["c|5"].guard);
 });
 
 // 12-15 신고 #198: 기억 만들기가 늦고 다시 쓸 블록도 없을 때, 자른 구간의 줄거리가 있으면 자른 자리와 줄거리는 그대로 지킨다

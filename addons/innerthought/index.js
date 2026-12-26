@@ -5,7 +5,7 @@
 //  · 장기기억 애드온의 캐릭터 상태창(이름 누르기)에 ‘속마음’ 탭: ext svc "innerthought".tabFor(이름들)
 // 설정은 이 애드온 저장소(dusk.storage "settings").
 import { buildAssetIndex, resolveTag } from "../../src/engine/imgtagfix.js";
-import { normSettings, summary, hintText, assetList, stripThoughts, renderThoughts, pickImage, imageTag, detectStyle, collectFromMessages, thoughtsFor, cardTabHtml, emotionWords, assetEmotions, cleanEmo, HINT_MARK, hasThought } from "../../src/engine/innerthought.js";
+import { normSettings, summary, hintText, assetList, stripThoughts, renderThoughts, pickImage, imageTag, detectStyle, collectFromMessages, thoughtsFor, cardTabHtml, emotionWords, assetEmotions, cleanEmo, HINT_MARK, hasThought, lockIcon, lockedTabHtml } from "../../src/engine/innerthought.js";
 import { insertHint } from "../../src/engine/imghint.js";
 import { readChar, readChat } from "../../src/data/apiread.js";
 import { createMainGate, hasMemo } from "../../src/engine/maincall.js";
@@ -19,6 +19,29 @@ export async function activate(api, ctx) {
   let st = normSettings(await dusk.storage.get("settings", null));
   const save = async (patch) => { st = normSettings({ ...st, ...patch }); await dusk.storage.set("settings", st); rev++; };
   let rev = 0;
+
+  // 속마음 잠금: 잠근 자리마다 되살릴 방법을 맡아 둔다(채팅 글이 아니라 화면에서만 가린다). 오래된 것부터 버린다
+  const kept = new Map(); let seq = 0;
+  const keep = (make) => { const id = `dusk-tlk-${Date.now().toString(36)}${(seq++).toString(36)}`; kept.set(id, make); if (kept.size > 400) kept.delete(kept.keys().next().value); return id; };
+  // 리스는 이미 그린 메시지를 다시 그리지 않는다 → 켜고 끌 때 떠 있는 것도 그 자리에서 바꾼다. 화면에 닿지 못하면 false(채팅을 다시 열면 바뀐다)
+  async function repaint(lock) {
+    try {
+      if (typeof api.getRootDocument !== "function" || (typeof api.requestPluginPermission === "function" && !(await api.requestPluginPermission("mainDom")))) return false;
+      const d = await api.getRootDocument(); if (!d) return false;
+      const list = await d.querySelectorAll(lock ? "[data-dusk=thoughts]" : "[data-dusk=thought-lock]"), els = [];
+      const n = typeof list?.length === "function" ? await list.length() : list?.length ?? 0;
+      for (let i = 0; i < n; i++) els.push(await (typeof list.at === "function" ? list.at(i) : list[i]));
+      let missed = false;
+      for (const el of els) {
+        if (st.lock !== lock) return true;   // 바꾸는 사이에 다시 눌렀다
+        if (lock) { const html = String(await el.getOuterHTML()).replace(/^(<details\b[^>]*?) open(?:="")?/, "$1"); await el.setOuterHTML(lockIcon(keep(() => html), { pop: true })); continue; }
+        const make = kept.get(/dusk-tlk-\w+/.exec(String(await el.getClassName?.() ?? ""))?.[0]);
+        if (make) await el.setOuterHTML(make()); else missed = true;
+      }
+      return !missed;
+    } catch (e) { log("떠 있는 속마음을 바꾸지 못했어요", e?.message ?? e); return false; }
+  }
+  const setLock = async (v) => { await save({ lock: v }); const ok = await repaint(v); return `${v ? "속마음을 잠갔어요." : "속마음 잠금을 풀었어요."}${ok ? "" : " 이미 떠 있는 것은 채팅을 다시 열면 바뀌어요."}`; };
 
   // 지금 봇의 이미지 목록·출력 방식·속마음 모음(봇·채팅·메시지 수가 같으면 그대로)
   let view = null, loading = null, at = 0;
@@ -82,7 +105,7 @@ export async function activate(api, ctx) {
     try {
       if (!hasThought(text)) return text;
       const v = await load().catch(() => null);
-      return renderThoughts(text, imgFor(v), (t) => cleanEmo(t.emo, t.name, v ?? {}));
+      return renderThoughts(text, imgFor(v), (t) => cleanEmo(t.emo, t.name, v ?? {}), { lock: st.lock, keep });
     } catch { return text; }
   }
   const hook = async (fn, what) => { try { await fn(); } catch (e) { log(`${what} 훅 등록 실패`, e?.message ?? e); } };
@@ -92,7 +115,7 @@ export async function activate(api, ctx) {
   // 장기기억 상태창 ‘속마음’ 탭(동기 호출 — 모음은 미리 읽어 둔 것). rev가 바뀌면 상태창을 다시 만든다
   const svc = {
     rev: () => rev,
-    tabFor(names = []) { if (!view) { load().catch(() => {}); return ""; } return cardTabHtml(thoughtsFor(view.by, names).map((t) => ({ ...t, emo: cleanEmo(t.emo, t.name, view) }))); },
+    tabFor(names = []) { if (!view) { load().catch(() => {}); return ""; } const l = thoughtsFor(view.by, names); return st.lock ? lockedTabHtml(l.length) : cardTabHtml(l.map((t) => ({ ...t, emo: cleanEmo(t.emo, t.name, view) }))); },
     refresh: () => load(true),
     settings: () => st
   };
@@ -112,12 +135,15 @@ export async function activate(api, ctx) {
   const paintNums = () => { for (const r of nums) r._out.textContent = String(st[r.dataset.k]); };
   const sw = (title, desc, key) => h("div", { class: "rb-srow" }, h("span", { class: "t" }, title, h("small", null, desc)),
     dusk.ui.switchEl(st[key], { label: title, onChange: async (v, el) => { dusk.ui.setSwitch?.(el, v) ?? el.setAttribute("aria-checked", v ? "true" : "false"); await save({ [key]: v }); } }));
+  const lockRow = () => h("div", { class: "rb-srow" }, h("span", { class: "t" }, "속마음 잠금", h("small", null, "속마음을 자물쇠로 잠가 열 수 없게 해요. 끄면 다시 보여요.")),
+    dusk.ui.switchEl(st.lock, { label: "속마음 잠금", onChange: async (v, el) => { dusk.ui.setSwitch?.(el, v) ?? el.setAttribute("aria-checked", v ? "true" : "false"); const t = await setLock(v); (dusk.toast ?? dusk.ui.toast)?.(t); } }));
   const body = () => {
     nums = [num("인물당 최소", "min", "한 응답에서 인물마다 적어도 이만큼(0이면 어울릴 때만)."), num("인물당 최대", "max", "한 응답에서 인물마다 많아도 이만큼(0~5).")];
     return h("div", { class: "rb-it-set", style: "display:flex;flex-direction:column" },
       sw("사용하기", "메인 모델이 본문과 함께 인물의 속마음을 써요. 본문 사이에 반투명 생각 풍선으로 보여요.", "on"),
       ...nums,
       sw("감정 이미지 함께", "속마음의 감정에 맞는 봇 이미지를 풍선 안에 봇이 이미지를 내보내는 방식대로 넣어요.", "image"),
+      lockRow(),
       h("small", { class: "rb-muted", style: "padding:8px 0;white-space:normal" }, "모은 속마음은 본문 인물 이름을 눌러 여는 캐릭터 상태창의 ‘속마음’ 탭에서 봐요(장기기억·관계도 애드온)."));
   };
   if (typeof dusk.addQuickSetting === "function") dusk.addQuickSetting({ id: "rb-qs-innerthought", title: "인물 속마음 보기", desc: "본문 사이에 인물 속마음을 생각 풍선으로", value: () => summary(st), settings: (el) => el.append(body()) });
@@ -129,6 +155,7 @@ export async function activate(api, ctx) {
     { key: "min", type: "select", title: "인물당 최소", desc: "한 응답에서 인물마다 적어도 이만큼.", options: n05, load: () => String(st.min), save: (v) => save({ min: Number(v) }).then(() => "") },
     { key: "max", type: "select", title: "인물당 최대", desc: "한 응답에서 인물마다 많아도 이만큼.", options: n05.map((o) => (o.value === "0" ? { ...o, label: "0" } : o)), load: () => String(st.max), save: (v) => save({ max: Number(v) }).then(() => "") },
     { key: "image", type: "switch", title: "감정 이미지 함께", desc: "속마음 감정에 맞는 봇 이미지를 풍선에 넣어요.", load: () => !!st.image, save: (v) => save({ image: v }).then(() => "") },
+    { key: "lock", type: "switch", title: "속마음 잠금", desc: "속마음을 자물쇠로 잠가 열 수 없게 해요. 끄면 다시 보여요.", def: false, load: () => !!st.lock, save: setLock },
   ] }));
   if (offDefs) dusk.onCleanup(offDefs);
   dusk.addPage({ title: "인물 속마음 보기", render(el) {

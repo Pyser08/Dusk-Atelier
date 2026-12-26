@@ -74,7 +74,10 @@ export function firstInRequest(reqMsgs, chatMsgs, from = 0, { textOf = extractMe
   // 빠진 말이 하나뿐이면 잘린 게 아니라 빈 칸이 된 말일 수 있어 자른 것으로 치지 않는다. 번호가 드문드문하면(한 칸으로 합쳐짐 등) 예전처럼 글로 본다
   { const ids = new Set(reqMsgs.map((m) => m?.memo).filter(Boolean)), live = []; for (let i = Math.max(0, from); i < chatMsgs.length; i++) { const m = chatMsgs[i]; if (m?.chatId && !m.disabled && norm(textOf(m))) live.push(i); }
     const k = live.findIndex((i) => ids.has(chatMsgs[i].chatId)), hit = k < 0 ? 0 : live.filter((i) => ids.has(chatMsgs[i].chatId)).length;
-    if (hit >= 3 && hit >= (live.length - k) * 0.85) return k >= 2 ? live[k] : from; }
+    if (hit >= 3 && hit >= (live.length - k) * 0.85) return k >= 2 ? live[k] : from;
+    // 12-26 (허브 4484·4519·4879·4881): 오래된 '내 말'을 지우는 프롬프트에서는 절반이 비어 여기서 못 알아채고 매 턴 깨졌다 → AI 응답끼리만 다시 본다
+    const bots = live.filter((i) => !isUserMessage(chatMsgs[i])), kb = bots.findIndex((i) => ids.has(chatMsgs[i].chatId)), hb = kb < 0 ? 0 : bots.filter((i) => ids.has(chatMsgs[i].chatId)).length;
+    if (hb >= 3 && hb >= (bots.length - kb) * 0.85) return kb >= 2 ? bots[kb] : from; }
   const hay = norm(reqMsgs.map((m) => contentText(m)).join("\n"));
   const raw = []; for (let i = Math.max(0, from); i < chatMsgs.length; i++) { const x = norm(textOf(chatMsgs[i])); if (x.length >= 30) raw.push([i, slicesOf(x)]); }
   // 다른 글에도 똑같이 있는 조각(반복 문구·같은 꼬리말)은 어느 글인지 못 가리므로 뺀다
@@ -109,11 +112,11 @@ export function needContext({ risuMax, lim, set, per, over }) {
 }
 export function slidFront(chatMsgs, from, prevIds, nowIds, { textOf = extractMessageText } = {}) {
   if (!Array.isArray(chatMsgs) || !prevIds?.size || !nowIds?.size) return -1;
-  let lost = 0, at = -1, live = 0, hit = 0;
+  let lost = 0, at = -1, live = 0, hit = 0, bots = 0, botHit = 0;
   for (let i = Math.max(0, from); i < chatMsgs.length; i++) { const m = chatMsgs[i]; if (!m?.chatId || m.disabled || !norm(textOf(m))) continue;
     const now = nowIds.has(m.chatId); if (at < 0) { if (!now) { if (prevIds.has(m.chatId)) lost++; continue; } at = i; }
-    live++; if (now) hit++; }
-  return lost > 0 && at >= 0 && hit >= 2 && hit >= live * 0.85 ? at : -1;
+    live++; if (now) hit++; if (!isUserMessage(m)) { bots++; if (now) botHit++; } }
+  return lost > 0 && at >= 0 && ((hit >= 2 && hit >= live * 0.85) || (botHit >= 2 && botHit >= bots * 0.85)) ? at : -1;   // 뒤쪽: 오래된 내 말을 지우는 프롬프트(12-26)
 }
 // 12-14 기억이 꺼진 채팅(캐싱만 쓰는 사람, 사용자 결정): 리스가 최대 컨텍스트로 매 턴 앞을 조금씩 잘라 Gemini 4 캐시가 매 턴 깨졌다 → 리스가 이미 자르고 있을 때만 한꺼번에 잘라 둔다.
 // 요약이 없어 자른 만큼 모델이 못 보므로 30%가 아니라 절반을 남긴다(모의: 12→83%, 21→91%). 하이파처럼 몇 턴에 한 번 묶어 빼는 것과 헷갈리지 않게, 잘린 자리가 최근 3턴 중 2번 이상 옮겨졌을 때부터.

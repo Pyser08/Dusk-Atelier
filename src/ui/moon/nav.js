@@ -79,10 +79,13 @@ export function createMoonNav({ go, prefs, state, crail }) {
   function absorb(main) {
     const intro = main.querySelector(".rb-memintro"), o = intro?.__hero;
     if (o && o !== heroEl.__o) { heroEl.__o = o; hero({ ...heroEl.__base, ...o }); }
+    // 신고 #352: 스위치가 든 머리는 css의 :has() 대신 여기서 표시한다(:has()는 화면이 조금만 바뀌어도 전체를 다시 셈하게 했다). 스위치가 나중에 들어오거나 빠져도 맞춘다
+    const dup = (el) => { const d = el.querySelector(".sw") ? "sw" : ""; if (el.dataset.dup !== d) el.dataset.dup = d; };
+    main.querySelectorAll(".rb-phead[data-dup]").forEach(dup);
     for (const el of main.querySelectorAll(".rb-phead:not([data-seen])")) {
       el.dataset.seen = "1"; const t = el.querySelector(".rb-h2"), s = el.querySelector(".t>.rb-muted");
       if (!t || t.textContent.trim() !== title.textContent.trim() || el.closest(".rb-modal,.rb-detail")) continue;
-      el.dataset.dup = ""; if (s) { replace(sub, s.textContent); sub.hidden = false; }
+      dup(el); if (s) { replace(sub, s.textContent); sub.hidden = false; }
       const b = el.querySelector(":scope>.rb-icon-btn"); if (b) { eyebrow.hidden = false; eyebrow.disabled = false; eyebrow.onclick = () => b.click(); if (!eyebrow.textContent) replace(eyebrow, icon("back", 15), "뒤로"); }
     }
   }

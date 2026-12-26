@@ -13,6 +13,7 @@ const CFG_KEY = "dusk.hub.remote", ID_KEY = "dusk.hub.id", STATS_KEY = "dusk.hub
 const CACHE_KEY = "dusk.hub.cacheStats", CACHE_ID = "dusk.hub.cacheId", CACHE_LAST = "dusk.hub.cacheLast", CACHE_SHAPE = "dusk.hub.cacheShape", CACHE_SENT = "dusk.hub.cacheSent", CACHE_FREQ = "dusk.hub.cacheFreq", CACHE_MORE = "dusk.hub.cacheMore", CACHE_WHY = "dusk.hub.cacheWhy";
 const BREAK_KEY = "dusk.hub.cacheBreak", BREAK_ID = "dusk.hub.cacheBreakId", BREAK_LAST = "dusk.hub.cacheBreakLast", BREAK_DAY = "dusk.hub.cacheBreakDay", BREAK_PROOF = "dusk.hub.cacheBreakProof", BREAK_ASK = "dusk.hub.cacheBreakTextAsk", BREAK_MAX = 10;
 const MINE_KEY = "dusk.hub.mine", MINE_SEEN = "dusk.hub.mineSeen", MINE_LAST = "dusk.hub.mineChecked";
+export const REPORT_MAX = 20000;   // 신고 글 한도(자). 서버(hub.cjs REPORT_MAX)와 같은 값. 4,000자일 때 긴 신고의 뒤쪽이 말없이 잘렸다 (신고 #352)
 const DAY = 24 * 3600e3, LOG_MAX = 60;
 
 // 내 신고 상태(2.2.53): 서버가 신고마다 확인 키를 주고, 키로만 상태·답장을 본다(내용은 서버가 돌려주지 않음 — 제목 한 줄은 이 기기에만 둔다).
@@ -294,7 +295,7 @@ export function createHub(api, { version, addons, risuVersion } = {}) {
       fp: await fingerprint(),
       v: version,
       risu: risuVersion?.() ?? "",
-      text: redactSecrets(String(text ?? "")).slice(0, 4000),
+      text: redactSecrets(String(text ?? "")).slice(0, REPORT_MAX),
       contact: String(contact ?? "").slice(0, 200),
       addons: await addonList(),
       env: { ...envInfo(), ...(globalThis.__duskHostPlatform && globalThis.__duskHostApp !== "risunest" ? { host: globalThis.__duskHostPlatform } : {}) },   // 신고 #331: PC 설치판(tauri)인지 웹인지. 하루 한 번 통계(ping)에는 안 넣는다

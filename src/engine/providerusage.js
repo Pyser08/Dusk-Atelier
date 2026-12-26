@@ -29,7 +29,7 @@ export function usageFromPm(ev) {
   const costUsd = num(u, "costUsd", "cost") ?? num(md, "costUsd") ?? num(md.pricing ?? {}, "costUsd") ?? (md.cost?.tier === "reported" ? num(md.cost, "usd") : null);   // 2.5.6 유미 1.22.3: 제공사가 직접 알려 준 값(reported)만. 유미가 어림한 값은 안 쓴다
   // 신고 #234: attemptIndex는 유미의 재시도 번호(429·서버 오류 뒤 다시 보냄)다. 도구 단계로 읽어 재시도 끝에 성공한 요청 값을 버렸다 → 단계는 1, 재시도 번호는 따로
   return cleanUsage({ requestId: ev.requestId, step: 1, attempt: Math.max(0, Number(md.attemptIndex) || 0), startedAt, endedAt: Number.isFinite(dur) ? startedAt + dur : undefined,
-    mode: ev.kind === "main" ? "model" : `${String(ev.kind || "other").slice(0, 12)}:${String(ev.mode || "").slice(0, 16)}`, model: md.model?.modelId || md.model?.name || md.model?.id || "",
+    mode: ev.kind === "main" ? "model" : `${String(ev.kind || "other").slice(0, 12)}:${String(ev.mode || "").slice(0, 16)}`, model: md.model?.modelId || md.model?.name || md.model?.id || "", conf: md.model?.id,   // conf: 유미의 모델 설정 번호. 같은 모델이라도 설정마다 키·주소가 다를 수 있다(모델 그룹이 돌아가며 고르는 것도 보인다)
     ok: ev.outcome?.status === "success", inputTokens: input ?? undefined, cachedTokens: cached ?? undefined, cacheWriteTokens: write ?? undefined, outputTokens: out ?? undefined, serviceTier: tier || undefined, costUsd: costUsd ?? undefined }, PM_NAME);
 }
 // CPM 요청 정보 알림(v 1) → 장부 한 줄. 메인 채팅(kind "main")만 본 답변으로. 답으로 안 쓴 동시 보조 요청(selected false)은 버린다
@@ -55,7 +55,7 @@ export function cleanUsage(m, sender = "") {
   if (!requestId || !mode || startedAt == null) return null;
   return { sender: str(sender, 80), requestId, step: Math.max(1, tok(m.step) ?? 1), attempt: Math.min(99, tok(m.attempt) ?? 0), startedAt, endedAt: endedAt != null && endedAt >= startedAt ? endedAt : null, mode, model: str(m.model, 120), ok: m.ok !== false,
     input: tok(m.inputTokens), cached: tok(m.cachedTokens), write: tok(m.cacheWriteTokens), out: tok(m.outputTokens),
-    ...(str(m.serviceTier, 20) ? { tier: str(m.serviceTier, 20) } : {}), ...(typeof m.costUsd === "number" && Number.isFinite(m.costUsd) && m.costUsd >= 0 && m.costUsd < 1e4 ? { cost: m.costUsd } : {}) };
+    ...(str(m.serviceTier, 20) ? { tier: str(m.serviceTier, 20) } : {}), ...(typeof m.conf === "string" && str(m.conf, 60) ? { conf: str(m.conf, 60) } : {}), ...(typeof m.costUsd === "number" && Number.isFinite(m.costUsd) && m.costUsd >= 0 && m.costUsd < 1e4 ? { cost: m.costUsd } : {}) };
 }
 const tok2 = (v) => (typeof v === "number" && Number.isFinite(v) && v > 1e12 && v < 1e14 ? v : null);   // 밀리초 시각
 const book = () => (globalThis.__duskProviderUsage ??= []);

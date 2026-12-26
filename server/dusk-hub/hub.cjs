@@ -27,10 +27,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const VERSION = "0.8.17";
+const VERSION = "0.8.18";
 // 캐시 깨짐을 마지막으로 고친 버전(장기기억+캐싱 애드온). 이보다 옛 버전에서 온 깨진 모양은 이미 고친 것으로 보고 '새 모양'으로 치지 않는다.
 // 캐시 깨짐을 고쳐 배포할 때마다 같이 올린다. 모양 이름은 원인을 하나로 못 가리므로(같은 모양, 다른 원인) 모양별로 '고침'을 달지 않는다
-const SHAPE_FIXED = "1.7.10+0.3.7";
+const SHAPE_FIXED = "1.7.11+0.3.8";
 const DIR = __dirname;
 
 // ── 설정 ───────────────────────────────────────────────
@@ -404,8 +404,9 @@ function createHub(cfg) {
   }
 
   // 버그 신고 ----------------------------------------------
+  const REPORT_MAX = 20000;   // 플러그인 src/data/hub.js의 REPORT_MAX와 같은 값 (신고 #352: 4,000자에서 뒤쪽이 잘렸다)
   function onReport(b) {
-    const text = str(b.text, 4000).trim();
+    const text = str(b.text, REPORT_MAX).trim();
     if (text.length < 2) return { error: "내용이 비어 있어요" };
     const no = ++D.meta.reportNo; store.touch("meta");
     const env = b.env && typeof b.env === "object" ? { ua: str(b.env.ua, 300), mobile: !!b.env.mobile, lang: str(b.env.lang, 20), host: str(b.env.host, 20), screen: str(b.env.screen, 20) } : {};
@@ -611,7 +612,7 @@ function createHub(cfg) {
       }
       if (m === "POST" && p === "/api/report") {
         if (!limit(`r:${ip}`, 6, 600e3)) return json(res, 429, { error: "잠시 뒤에 다시 보내 주세요" }, CORS);
-        const b = JSON.parse((await readBody(req, 256e3)).toString("utf8") || "{}");
+        const b = JSON.parse((await readBody(req, 512e3)).toString("utf8") || "{}");
         const r = onReport(b); return json(res, r.error ? 400 : 200, r, CORS);
       }
       if (m === "POST" && p === "/api/report-shot") {

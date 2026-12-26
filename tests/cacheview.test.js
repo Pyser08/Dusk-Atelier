@@ -144,7 +144,7 @@ test("판정: Gemini 4 남은 끝부분이 크면 gen4tail, 작으면 그대로"
   assert.ok(gen4Rest(r, x) > 2050, `남은 ${gen4Rest(r, x)}`); assert.equal(verdict(r, x)[0], "gen4tail");
   assert.match(diffLines(r, x).join("\n"), /Gemini 4: 직전 요청 중 갈라진 뒤 약/);
   const a2 = G(long, ["user", "U1"]); assert.ok(gen4Rest(r, X(a2, b)) < 2050); assert.notEqual(verdict(r, X(a2, b))[0], "gen4tail");
-  assert.equal(gen4Rest({ ...r, model: "gemini-3.8-flash" }, x), null, "Gemini 4가 아니면 없음");
+  assert.equal(gen4Rest({ ...r, model: "gemini-2.5-pro" }, x), null, "통째로 이어져야 걸리는 모델이 아니면 없음"); assert.ok(gen4Rest({ ...r, model: "gemini-3.8-flash" }, x) > 2050, "12-26 Gemini 3도 같은 방식");
 });
 // 12-10: 감싸개 프리셋 + 내 말 뒤 바뀌는 큰 글(옮기기 설정 꺼짐) — 캐시 상자에 이유와 고치는 법
 import { cacheNote as cacheNote12 } from "../src/engine/cacheview.js";

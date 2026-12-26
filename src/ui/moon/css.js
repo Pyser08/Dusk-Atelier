@@ -118,7 +118,7 @@ ${M}.rb-lite .rb-mbar :is(.in,.find){background:var(--paper);-webkit-backdrop-fi
 
 /* 부품: 버튼, 스위치(달), 칸, 줄, 창 */
 ${W} .rb-main{font-size:15px}
-${W} .rb-phead[data-dup]{display:none}${W} .rb-phead[data-dup]:has(.sw){display:flex}${W} .rb-phead[data-dup]:has(.sw)>:not(.sw){display:none}
+${W} .rb-phead[data-dup]{display:none}${W} .rb-phead[data-dup="sw"]{display:flex}${W} .rb-phead[data-dup="sw"]>:not(.sw){display:none}
 .rb-lookpic{height:92px!important;border-radius:16px;overflow:hidden;position:relative;display:flex;gap:5px;padding:0!important}
 .rb-lookpic.n{background:radial-gradient(90% 100% at 90% 0,#3c6fd8,transparent 70%),linear-gradient(120deg,#0f1436,#1c2b6e)}.rb-lookpic.n img{position:absolute;right:12px;top:9px;width:34px;height:34px}.rb-lookpic.n .p{position:absolute;left:20%;right:8px;top:52px;bottom:0;border-radius:12px 12px 0 0;background:#fff!important}
 .rb-lookpic.o{background:#f1f2f5;padding:10px!important}.rb-lookpic.o .s{width:16px;border-radius:6px;background:#dfe2e9!important}.rb-lookpic.o .c{flex:1;border-radius:8px;background:#fff!important;box-shadow:0 0 0 1px #dfe2e9}

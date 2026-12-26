@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { normSettings, hintText, parseThoughts, stripThoughts, renderThoughts, pickImage, imageTag, detectStyle, collectFromMessages, thoughtsFor, cardTabHtml, emotionWords, summary } from "../src/engine/innerthought.js";
 
 test("설정: 최소 ≤ 최대, 0~5로 자름", () => {
-  assert.deepEqual(normSettings({ on: true, min: 3, max: 1 }), { on: true, min: 3, max: 3, image: true });
-  assert.deepEqual(normSettings({ min: -2, max: 9 }), { on: false, min: 0, max: 5, image: true });
+  assert.deepEqual(normSettings({ on: true, min: 3, max: 1 }), { on: true, min: 3, max: 3, image: true, lock: false });
+  assert.deepEqual(normSettings({ min: -2, max: 9 }), { on: false, min: 0, max: 5, image: true, lock: false });
   assert.equal(summary(normSettings({ on: true, min: 1, max: 2 })), "켜짐 · 인물당 1~2번");
+  assert.equal(summary(normSettings({ on: true, lock: true })), "켜짐 · 인물당 0~1번 · 잠김");
 });
 
 test("안내: 꺼짐·최대 0이면 없음, 켜면 횟수·감정 목록", () => {
@@ -104,4 +105,29 @@ test("여는 태그 따옴표가 안 맞아도 뒤 본문을 지우지 않는다
 test("생각 속 빈 줄이 풍선을 가르지 않고, 태그 이름만 말한 글은 그대로 남는다", () => {
   assert.match(renderThoughts(T("무섭다.\n\n도망칠까.</dusk-thought>")), /무섭다\. 도망칠까\./);
   assert.equal(renderThoughts("<Thoughts>계획 <dusk-thought> 태그를 쓴다</Thoughts>\n\n본문."), "<Thoughts>계획  태그를 쓴다</Thoughts>\n\n본문.");
+});
+
+test("속마음 잠금: 자물쇠만 보이고, 글·그림·이름은 화면 HTML에 아예 없다", async () => {
+  const { lockIcon, lockedTabHtml } = await import("../src/engine/innerthought.js");
+  const kept = [], out = renderThoughts(msg, () => "{{emotion::shy}}", (t) => t.emo, { lock: true, keep: (make) => { kept.push(make); return "dusk-tlk-a1"; } });
+  assert.match(out, /고개를 돌렸다\. <span data-dusk=thought-lock class=dusk-tlk-a1 role=img /, "그 행동·대사 끝 그 자리에");
+  assert.ok(out.includes("🔒") && !out.includes("💭") && !/<details|<summary/.test(out), "여는 상자가 아니다");
+  for (const w of ["들킨", "{{emotion", "부끄러움", "dusk-thought"]) assert.ok(!out.includes(w), w);
+  assert.ok(out.includes('"별로."'), "뒤 본문은 그대로");
+  assert.match(kept[0](), /<details[\s\S]*들킨 건 아니겠지/, "풀 때 되살릴 것은 애드온이 맡는다");
+  assert.ok(!renderThoughts(`본문 <dusk-thought name="시로코" emo="기쁨">반쯤`, () => "", undefined, { lock: true }).includes("반쯤"), "쓰는 중에도 안 보인다");
+  assert.ok(renderThoughts(msg).includes("들킨"), "끄면 예전 그대로");
+  assert.match(lockIcon("", { pop: true }), /animation:dkTlk/); assert.ok(!lockIcon().includes("animation"));
+  assert.equal(lockedTabHtml(0), ""); assert.match(lockedTabHtml(3), /🔒[\s\S]*3개/);
+});
+test("속마음 잠금: 이미 만든 상태창도 잠그면 다시 만든다", async () => {
+  const { createNameLinks } = await import("../src/data/namelinks.js");
+  let lock = false, rev = 0;
+  const folder = { wiki: { documents: { p1: { id: "p1", type: "Character", title: "시로코", aliases: [], sections: [] } } } };
+  const memory = { store: { getIndex: async () => ({ settings: { inject: {} }, folders: {} }), getFolder: async () => folder }, switches: { currentChat: async () => ({ chaId: "c", chatId: "t", ci: 0, ti: 0 }) } };
+  const nl = createNameLinks(memory, { getChatFromIndex: async () => ({ message: [{ role: "char", data: say("살짝") }, { role: "char", data: say("크게") }] }) }, { thoughts: () => ({ rev: () => rev, tabFor: () => (lock ? "잠김🔒" : "들킨 건 아니겠지") }) });
+  const say = (x) => `시로코가 ${x} 웃었다. ` + "창밖으로 노을이 천천히 번졌다. ".repeat(20), card = (x) => nl.scene(say(x));
+  const open = await card("살짝"); lock = true; rev++;
+  const shut = await card("크게"); nl.stop();
+  assert.ok(open.includes("들킨"), open.slice(0, 200)); assert.ok(shut.includes("잠김🔒") && !shut.includes("들킨"));
 });

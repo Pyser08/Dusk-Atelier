@@ -23,7 +23,7 @@ import { isPaused, setPaused, editMetricValue, editSectionText, setPin, isPinned
 import { AXIS_META, personaLine } from "../../../engine/axismeta.js";
 import { openItems, timelineOf } from "../../../engine/memoryplus.js";
 import { shownWhen } from "../../../engine/storydate.js";
-import { nowText, setWhen, folderWhen } from "../../../engine/scenenow.js";
+import { nowText, setWhen, folderWhen, storyDays } from "../../../engine/scenenow.js";
 import { sceneOf, keptWeather } from "../../../engine/scenepanel.js";
 import { valueOf as gaugeOf, manualSet } from "../../../engine/gauge.js";
 import { deleteRecord } from "../../../engine/memorydelete.js";
@@ -111,7 +111,7 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
       ax: pr ? AXIS_META.map((a) => pr.axes?.[a.key] ?? 50) : null, axEmpty: pr ? AXIS_META.map((a) => (pr.axesEmpty ?? []).includes(a.key) ? 1 : 0) : null, type: "", axs: "" };
     if (pr) { const L = pr.typeLine ?? ((pr.axesEmpty ?? []).length < 10 ? safe(() => personaLine(pr.axes, pr.axesEmpty), null) : null); if (L) { o.type = L.name; o.axs = L.parts.map((y) => y[0]).join("").replace(/\s+/g, " ").trim(); } }
     o.num = (doc?.metrics ?? []).filter((m) => !ADULT_SLOT.has(m.slotId)).map((m) => from([METER[m.slotId] ?? m.slotId, m.value, m.lastDelta ?? 0], { id: m.id, slot: m.slotId }));
-    o.st = activeStatus(x.status.filter((s) => has(e, s.name)), t, when).map((s) => from([s.effect, "", Number(s.lv) || 1, markAge(s, t, when) + 1, s.days ? `${Math.max(1, s.days - markAge(s, t, when))}일 더` : "", ""], s));
+    const sd = storyDays(g); o.st = activeStatus(x.status.filter((s) => has(e, s.name)), t, when, sd).map((s) => from([s.effect, "", Number(s.lv) || 1, markAge(s, t, when, sd) + 1, s.days ? `${Math.max(1, s.days - markAge(s, t, when, sd))}일 더` : "", ""], s));
     const of = byName(e, x.outfit); o.out = {}; for (const [k] of OUTFIT_PARTS) if (k !== "acc" && of?.parts?.[k]) o.out[k] = [of.parts[k].s ?? "", of.parts[k].d ?? ""];
     if (of?.acc?.length) o.out.acc = [of.acc.map((y) => y.s).join(", "), of.acc.map((y) => y.d || y.s).join(", ")];
     o.wear = Object.entries(o.out).filter(([k]) => !["bra", "panties"].includes(k)).map(([, v]) => v[0]).filter(Boolean).join(", ");
@@ -186,9 +186,9 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
   /* ── 세계와 이야기 ── */
   function world(g, W) {
     const x = extraOf(g), docs = (k) => Object.values(x.world[k]).sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).map((w) => from([w.name, w.desc ?? "", { who: uniq([...(w.members ?? []), w.owner].filter(Boolean).map(who)), n: w.n ?? 1 }], { k, name: w.name }));
-    const STG = { fresh: 0, linger: 1, recover: 2, over: 3, normal: 4 }, when = whenOf(g), t = turn(g);
+    const STG = { fresh: 0, linger: 1, recover: 2, over: 3, normal: 4 }, when = whenOf(g), t = turn(g), sd = storyDays(g);
     W.world = { place: docs("place"), thing: docs("item"), group: docs("faction"), rumor: x.rumors.slice().reverse().map((r) => from([r.info, `${shown(r.from)} → ${shown(r.to)}`, { who: uniq([who(r.from), who(r.to)]), from: shown(r.from), to: shown(r.to) }], r)),
-      ripple: (g.ripples ?? []).slice().reverse().map((r) => [r, safe(() => rippleStage(r, t, when), null)]).filter(([, s]) => s).map(([r, s]) => from([r.what, r.where, { d: r.days ?? 0, n: Math.max(1, t - (r.at ?? t) + 1), stage: STG[s] ?? 0, who: r.who && !/^everyone$/i.test(r.who) ? uniq([who(r.who)]) : [] }], r)) };
+      ripple: (g.ripples ?? []).slice().reverse().map((r) => [r, safe(() => rippleStage(r, t, when, sd), null)]).filter(([, s]) => s).map(([r, s]) => from([r.what, r.where, { d: r.days ?? 0, n: Math.max(1, t - (r.at ?? t) + 1), stage: STG[s] ?? 0, who: r.who && !/^everyone$/i.test(r.who) ? uniq([who(r.who)]) : [] }], r)) };
     const sc = (g.scenes ?? []).filter((s) => !s.orphan), s = sc.at(-1);
     // 12-25: 장면이 시작한 때와 저장된 날씨만 보여서 이야기가 흘러도 날짜·날씨가 그대로였다 → 답변 아래 상태창과 같은 계산(sceneOf)
     const pn = s ? safe(() => sceneOf("", g, { seed: `${cur.chaId}|${cur.chatId}`, hint: hintOf.t }), null) : null, own = !!pn && !!keptWeather(x.weather, pn.date), t0 = own || !pn?.forecast ? x.weather?.temp : pn.forecast.now?.t ?? pn.forecast.now?.temp;
