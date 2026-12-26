@@ -1,0 +1,86 @@
+diff --git a/src/data/gemtail.js b/src/data/gemtail.js
+index ca97c15..a742523 100644
+--- a/src/data/gemtail.js
++++ b/src/data/gemtail.js
+@@ -156,7 +156,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log
+     if (e.revive && !st.revive) st.revive = { on: e.revive.on === true, run: Number(e.revive.run) || 0, l: Array.isArray(e.revive.l) ? e.revive.l : null, turn: e.revive.turn ?? "", ...(Number.isInteger(e.revive.since) ? { since: e.revive.since } : {}), held: heldFromJSON(e.revive.held, m), gone: new Set(Array.isArray(e.revive.gone) ? e.revive.gone : []) };
+     if (e.guard) st.savedGuard = e.guard;
+     if (Array.isArray(e.piled) && st.piled == null && e.piled.every((x) => Number.isFinite(x) && x >= 0)) [st.piled, st.sentEst] = e.piled;
+-    if (e.learn && !st.learn) st.learn = learnFromJSON(e.learn); for (const k of ["back", "cool"]) if (e[k] && !st[k]) { const b = learnFromJSON(e[k]); if (b.ok + b.bad > 0) st[k] = { ok: b.ok, bad: b.bad }; }
++    if (e.learn && typeof e.learnKey === "string" && !st.learn) { st.learn = learnFromJSON(e.learn); st.learnKey = e.learnKey; } for (const k of ["back", "cool"]) if (e[k] && !st[k]) { const b = learnFromJSON(e[k]); if (b.ok + b.bad > 0) st[k] = { ok: b.ok, bad: b.bad }; }
+     if (e.hoist && st.hoist == null) { st.hoist = true; st.hoistAt = String(e.hoistAt ?? ""); }
+     if (e.temp && !st.temp) st.temp = { id: null, text: "", marks: tempFromJSON(e.temp) };
+     if (e.front && !st.front) st.front = frontsFromJSON(e.front) ?? undefined;
+@@ -178,7 +178,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log
+         if (st.guardChat) { st.guardJson = guardToJSON(st.guard, st.guardChat); st.guardChat = null; } trimChats(key);
+         const all = await loadSaved(); delete all[key];
+         const pack = packSent(st.sentMap ?? new Map(), st.kept, st.base, { recent: st.revive?.on ? 24 : 8, plain: !!(st.revive?.on || st.revive?.run) });   // 되살리기(#169)는 글 통째가 필요하다
+-        all[key] = { at: now(), ...((st.afRest ?? 0) > now() ? { afRest: st.afRest, afV: 2 } : {}), gemini: st.gemini, native: st.native ?? null, router: st.router ?? null, ...(learnToJSON(st.learn) ? { learn: learnToJSON(st.learn) } : {}), ...(learnToJSON(st.back) ? { back: learnToJSON(st.back) } : {}), ...(learnToJSON(st.cool) ? { cool: learnToJSON(st.cool) } : {}), ...(st.piled != null ? { piled: [st.piled, st.sentEst ?? 0] } : {}), ...(scriptToJSON(st.script) ? { script: scriptToJSON(st.script) } : {}), ...(st.hoist === true ? { hoist: 1, hoistAt: st.hoistAt ?? "" } : {}), model: st.model ?? "", ...(st.pdfBlocked ? { pdfBlocked: 1, pdfModel: st.model ?? "", pdfBlockedAt: st.pdfBlockedAt ?? now(), pdfBlockWhy: st.pdfBlockWhy ?? "" } : {}), ...(st.appendStuck ? { appendStuckAt: st.appendStuckAt ?? now(), ...(st.appendTrial ? { appendTrial: st.appendTrial } : {}) } : (st.stuckRest ?? 0) > now() ? { stuckRest: st.stuckRest } : {}), ledger: st.ledger ? ledgerToJSON(st.ledger) : null, drift: driftToJSON(st.drift), ...(st.temp?.marks.length ? { temp: st.temp.marks } : {}), ...(frontsToJSON(st.front) ? { front: frontsToJSON(st.front) } : {}), ...(st.guard ? { guard: st.guardJson ?? null } : {}), ...(st.revive?.on || st.revive?.run ? { revive: { on: st.revive.on, run: st.revive.run, l: st.revive.l, turn: st.revive.turn, since: st.revive.since ?? BATCH, held: heldToJSON(st.revive.held), gone: [...(st.revive.gone ?? [])] } } : {}), sent: pack.full, cuts: pack.cuts, raws: [...pack.full, ...pack.cuts].map(([k]) => [k, st.rawSig?.get(k)]).filter(([, h]) => h), kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
++        all[key] = { at: now(), ...((st.afRest ?? 0) > now() ? { afRest: st.afRest, afV: 2 } : {}), gemini: st.gemini, native: st.native ?? null, router: st.router ?? null, ...(st.learnKey && learnToJSON(st.learn) ? { learn: learnToJSON(st.learn), learnKey: st.learnKey } : {}), ...(learnToJSON(st.back) ? { back: learnToJSON(st.back) } : {}), ...(learnToJSON(st.cool) ? { cool: learnToJSON(st.cool) } : {}), ...(st.piled != null ? { piled: [st.piled, st.sentEst ?? 0] } : {}), ...(scriptToJSON(st.script) ? { script: scriptToJSON(st.script) } : {}), ...(st.hoist === true ? { hoist: 1, hoistAt: st.hoistAt ?? "" } : {}), model: st.model ?? "", ...(st.pdfBlocked ? { pdfBlocked: 1, pdfModel: st.model ?? "", pdfBlockedAt: st.pdfBlockedAt ?? now(), pdfBlockWhy: st.pdfBlockWhy ?? "" } : {}), ...(st.appendStuck ? { appendStuckAt: st.appendStuckAt ?? now(), ...(st.appendTrial ? { appendTrial: st.appendTrial } : {}) } : (st.stuckRest ?? 0) > now() ? { stuckRest: st.stuckRest } : {}), ledger: st.ledger ? ledgerToJSON(st.ledger) : null, drift: driftToJSON(st.drift), ...(st.temp?.marks.length ? { temp: st.temp.marks } : {}), ...(frontsToJSON(st.front) ? { front: frontsToJSON(st.front) } : {}), ...(st.guard ? { guard: st.guardJson ?? null } : {}), ...(st.revive?.on || st.revive?.run ? { revive: { on: st.revive.on, run: st.revive.run, l: st.revive.l, turn: st.revive.turn, since: st.revive.since ?? BATCH, held: heldToJSON(st.revive.held), gone: [...(st.revive.gone ?? [])] } } : {}), sent: pack.full, cuts: pack.cuts, raws: [...pack.full, ...pack.cuts].map(([k]) => [k, st.rawSig?.get(k)]).filter(([, h]) => h), kept: [...(st.kept ?? [])].filter((k) => st.sentMap?.has(k)) };
+         let keys = Object.keys(all).sort((a, b) => (all[a].at ?? 0) - (all[b].at ?? 0)); while (keys.length > SMAX) delete all[keys.shift()];
+         let text = JSON.stringify({ v: 1, chats: all });
+         for (const k of keys) if (text.length > SCAP && all[k].guard) { all[k] = { ...all[k], guard: null }; text = JSON.stringify({ v: 1, chats: all }); }   // 한도를 넘으면 검사 기록부터(오래된 채팅부터) 버린다 — 이것 때문에 다른 채팅 기록이 빠지지 않게
+@@ -583,14 +583,17 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log
+   }
+   // 12-23 자체 학습기(engine/cachelearn.js): 이 채팅에서 서버가 캐시를 못 쓴 비율을 재서, 쌓인 글을 언제 비울지 정한다. 리스 최대 컨텍스트를 아는 채팅은 그 안에서만 늘린다
+   function learnServer(st, sentAt, r) {
++    const model = String(r.model || modelOf(st) || "").trim();
++    const key = model ? JSON.stringify([model, String(r.info?.host || ""), String(r.info?.provider || "")]) : "";
++    if (st.learnKey !== key) { st.learn = createLearn(); st.learnKey = key; st.lastIn = null; st.tokK = null; }
+     if (st.sentAt === sentAt && st.sentEst > 2000 && st.pdfAt !== sentAt && r.input > 0) { const k = Math.min(2, Math.max(0.7, r.input / st.sentEst)); st.tokK = st.tokK ? st.tokK * 0.5 + k * 0.5 : k; }   // 12-26 우리 어림과 실제 입력 토큰의 비율(글·모델마다 다르다)
+     if (st.coldTry && st.sentAt === sentAt && r.input > 0 && r.info?.hasCacheField !== false) { st.coldTry = false; st.cool = countBack(st.cool, { cached: r.cached, tok: r.input * 0.7 }) ?? null; }   // 오래 쉬고 이어 보내 본 턴
+     if (st.backAt && !st.backAt.seen && st.sentAt === sentAt && r.input > 0 && r.info?.hasCacheField !== false) { st.backAt.seen = true; st.back = countBack(st.back, { cached: r.cached, tok: st.backAt.tok * (st.tokK ?? 1) }) ?? null; }   // 12-26 되감은 턴에 그 앞 요청의 캐시가 정말 걸렸나
+     const p = st.lastIn; if (p?.at !== sentAt) st.lastIn = { at: sentAt, input: r.input, prev: p ?? null }; const was = st.lastIn.prev; if (!was || was.at !== st.prevSentAt) return;
+-    const host = r.info?.host || r.info?.provider || ""; if (host && st.learnHost && st.learnHost !== host) st.learn = createLearn(); if (host) st.learnHost = host;
++    if (!key) return;
+     observe(st.learn ??= createLearn(), r, { prevIn: was.input, gap: sentAt - was.at, own: r.own, at: sentAt });
+   }
+-  function learnedAll(st) { const o = { ok: 0, bad: 0 }; for (const x of chats.values()) if (x !== st && x.learn) { o.ok += x.learn.ok; o.bad += x.learn.bad; } for (const [k, e] of Object.entries(savedNow ?? {})) if (!chats.has(k) && e?.learn) { o.ok += Number(e.learn.ok) || 0; o.bad += Number(e.learn.bad) || 0; } return o; }
++  function learnedAll(st) { const o = { ok: 0, bad: 0 }; if (!st.learnKey) return o; for (const x of chats.values()) if (x !== st && x.learnKey === st.learnKey && x.learn) { o.ok += x.learn.ok; o.bad += x.learn.bad; } for (const [k, e] of Object.entries(savedNow ?? {})) if (!chats.has(k) && e?.learnKey === st.learnKey && e.learn) { o.ok += Number(e.learn.ok) || 0; o.bad += Number(e.learn.bad) || 0; } return o; }
+   // 오래 쉰 턴을 새로 시작할지. 이어 보내 본 결과(st.cool)가 두 번 넘게 안 걸렸고 걸린 적이 거의 없으면 예전처럼 늘 새로 시작한다
+   function coldOf(st, last) {
+     if (!last || now() - last <= COLD_RESET_MS) return false; if (st.coldMemo?.last === last) return st.coldMemo.v;
+diff --git a/src/engine/cachebox.js b/src/engine/cachebox.js
+index 9ea9885..25c941e 100644
+--- a/src/engine/cachebox.js
++++ b/src/engine/cachebox.js
+@@ -21,7 +21,7 @@ export function cacheBox(r, d, { noClick = false } = {}, H) {
+   const keep = H.keepPct?.(r), conv = r?.pdf ? null : convertCost(r);   // 12-25 프로바이더가 글을 파일로 바꾼 턴
+   // 보낸 글 조각이 든 줄은 표시 정규식에 안 걸리게 적는다(#319)
+   const nameOdd = !!r?.cause?.name && hardName(r.cause.name) !== r.cause.name;
+-  const chips = [sentBad(r?.sent) ? chip("기억이 덜 갔어요", T.warn) : "", r?.pdf ? chip(`PDF ${n(r.pdf.pages)}쪽`, T.info) : "", r?.tier === "flex" ? chip("플렉스", T.info) : ""].join("");
++  const chips = [keep != null && !conv ? chip(`재사용 가능 입력 중 ${keep}% 이어짐`, T.info) : "", sentBad(r?.sent) ? chip("기억이 덜 갔어요", T.warn) : "", r?.pdf ? chip(`PDF ${n(r.pdf.pages)}쪽`, T.info) : "", r?.tier === "flex" ? chip("플렉스", T.info) : ""].join("");
+   const bar = `<span style="display:flex;gap:3px;height:9px;margin-top:9px;border-radius:999px;overflow:hidden;background:${T.well}"><span style="width:${w(cached)}%;background:${T.gold}"></span><span style="width:${w(cw)}%;background:${WRITE}"></span><span style="width:${w(fresh)}%;background:${FRESH}"></span></span>`;
+   const head = `<summary aria-label="${esc(H.summaryOf(r))}" style="${SUM};align-items:flex-start">${moon(pc / 100, 40)}<span style="flex:1 1 auto;min-width:0">`
+     + `<span style="display:flex;align-items:center;gap:8px;min-height:24px"><span style="flex:1 1 auto;font-size:17px;font-weight:600;white-space:nowrap">${conv ? `입력 ${conv.down}% 줄임` : `캐시 ${pc}%`}</span>${pr ? `<span style="font-size:17px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums">${esc(money(pr.total))}</span>` : ""}${chevron}</span>`
+diff --git b/tests/learnkey-1226.test.js b/tests/learnkey-1226.test.js
+new file mode 100644
+index 0000000..36c02f6
+--- /dev/null
++++ b/tests/learnkey-1226.test.js
+@@ -0,0 +1,25 @@
++// 12-26 캐시 학습값은 모델·주소·제공자마다 따로 센다(공유 폴더에 있던 변경을 되감기 브랜치와 합치며 붙인 시험)
++import test from "node:test";
++import assert from "node:assert/strict";
++import { createGemTail } from "../src/data/gemtail.js";
++import { noteUsage, cleanUsage } from "../src/engine/providerusage.js";
++
++function host(store) {
++  const h = { t: 1.79e12 }, api = { bardWiki: { getDocuments() {} }, requestPluginPermission: async () => true, pluginStorage: { getItem: async (k) => store.get(k) ?? null, setItem: async (k, v) => { store.set(k, v); } } };
++  h.open = () => { h.g = createGemTail(api, { now: () => h.t }); }; h.open();
++  h.turn = async (n, model, cached) => {
++    const L = "긴 글이에요 ".repeat(400), message = Array.from({ length: n }, (_, i) => [{ role: "user", data: `U${i} ${L}`, chatId: `u${i}` }, { role: "char", data: `A${i} ${L}`, chatId: `a${i}`, generationInfo: { model: "pluginmodel:::" + model } }]).flat(); message.push({ role: "user", data: "끝" + n, chatId: "u" + n });
++    const out = await h.g.track([{ role: "system", content: "본문 " + L }, ...message.map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: m.data, memo: m.chatId }))], { message }, "p", { autoFit: true }); h.g.noteOwn(out); const at = h.t, input = 60000 + n * 1000;
++    noteUsage(cleanUsage({ requestId: `q${at}`, mode: "model", startedAt: at + 100, endedAt: at + 3000, inputTokens: input, cachedTokens: cached ? input - 1500 : 0, model }, "provider-manager")); await h.g.read("p", at, "", at + 3000, at + 500); h.t += 60e3;
++  };
++  h.saved = async () => { await h.g.flush(); for (const v of store.values()) { let o = v; try { o = typeof v === "string" ? JSON.parse(v) : v; } catch { continue; } const e = o?.p ?? o?.chats?.p; if (e && "ledger" in e) return e; } return null; };
++  return h;
++}
++test("모델이 바뀌면 앞 모델에서 놓친 수를 이어받지 않고, 새로고침 뒤에도 같은 연결의 값만 되살린다", async (t) => {
++  globalThis.__duskProviderUsage = []; globalThis.__duskPmHook = { ok: true }; t.after(() => { delete globalThis.__duskPmHook; globalThis.__duskProviderUsage = []; });
++  const store = new Map(), h = host(store); for (let i = 3; i < 8; i++) await h.turn(i, "gemini-4-pro", false);
++  const a = await h.saved(); assert.match(a.learnKey, /gemini-4-pro/); assert.ok(a.learn.bad >= 2, JSON.stringify(a.learn));
++  for (let i = 8; i < 12; i++) await h.turn(i, "gemini-4-neon", true);
++  const b = await h.saved(); assert.match(b.learnKey, /gemini-4-neon/); assert.equal(b.learn.bad, 0, "앞 모델의 놓침이 섞이지 않는다: " + JSON.stringify(b.learn)); assert.ok(b.learn.ok >= 2);
++  h.open(); await h.turn(12, "gemini-4-neon", true); const c = await h.saved(); assert.ok(c.learn.ok >= b.learn.ok, "새로고침 뒤 이어서 센다"); assert.equal(c.learnKey, b.learnKey);
++});
