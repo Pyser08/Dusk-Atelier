@@ -16,7 +16,8 @@ function find(text, msgs) {
 export function unpack(messages, chat) {
   const list = Array.isArray(messages) ? messages : [], none = { messages: list, n: 0 };
   let all = Array.isArray(chat?.message) ? chat.message : []; all = all.slice(all.findLastIndex((m) => m?.disabled === "allBefore") + 1).filter((m) => m && !m.disabled && !m.isComment && typeof m.chatId === "string" && m.chatId);
-  const mine = all.at(-1); if (mine?.role !== "user" || all.length < MIN + 1 || list.filter(own).length > 1) return none;   // 말마다 칸이 따로 있으면 할 일이 없다
+  const mine = all.at(-1), side = mine?.role === "user" ? "user" : "assistant"; if (!mine || all.length < MIN + 1 || list.filter(own).length > 1) return none;   // 12-26 이어쓰기(마지막이 AI 답)도 나눈다 — 안 나누면 합친 대화 전체가 '바뀐 지침'으로 한 번 더 붙었다
+    // 말마다 칸이 따로 있으면 할 일이 없다
   const old = all.slice(0, -1), said = String(mine.data ?? "").trim(); if (!said) return none;
   let best = null; list.forEach((m, i) => { if ((m?.role !== "user" && m?.role !== "assistant") || typeof m.content !== "string" || own(m) || m.multimodals?.length || m.cachePoint || /^\s*\[(Dusk|System · Dusk)/.test(m.content)) return;
     const f = find(m.content, old); if (f.length >= MIN && (!best || f.length > best.f.length)) best = { i, f }; });
@@ -25,7 +26,7 @@ export function unpack(messages, chat) {
   const cell = list[best.i], text = cell.content, { f } = best; if (cell.memo) return none;
   // 이번 내 말: 자기 칸이 있거나(뒤쪽 칸), 합친 칸의 맨 뒤에 들어 있다. 어느 쪽도 아니면 그대로
   let at = list.findIndex((m) => own(m) && m.memo === mine.chatId), tag = null;
-  if (at < 0) { at = list.findLastIndex((m, i) => i > best.i && m?.role === "user" && typeof m.content === "string" && m.content.includes(said)); if (at >= 0) tag = { i: at }; }
+  if (at < 0) { at = list.findLastIndex((m, i) => i > best.i && m?.role === side && typeof m.content === "string" && m.content.includes(said)); if (at >= 0) tag = { i: at }; }
   if (at >= 0 && at < best.i) return none;
   const hits = f.slice(); if (at < 0) { const from = f.at(-1).at + f.at(-1).len, i = text.lastIndexOf(said); if (i < from || !edge(text, i, said.length)) return none; hits.push({ m: mine, at: i, len: said.length }); }
   const parts = [], id = `${best.i}.${Math.random().toString(36).slice(2, 8)}`, bare = cell; let pos = text.lastIndexOf("\n", hits[0].at - 1) + 1; if (!hits[0].at) pos = 0;   // 첫 말의 이름표(User: )는 그 말에 붙여 둔다

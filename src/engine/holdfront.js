@@ -16,7 +16,9 @@ export function holdBudget(list, max) {
 export function slidOff(list, prev) {
   const one = (l) => (Array.isArray(l) ? l : []).filter(isChat).filter((m, i, a) => !i || a[i - 1].memo !== m.memo), C = one(list), P = one(prev); if (!C.length || !P.length || same(P[0], C[0])) return [];
   const j = P.findIndex((m) => same(m, C[0])); if (j <= 0) return [];
-  for (let k = 0; k < 3 && j + k < P.length && k < C.length; k++) if (!same(P[j + k], C[k]) && j + k < P.length - 1) return [];   // 마지막 말은 고쳐 다시 보낼 수 있다
+  // 12-26: 프롬프트가 지워 이번 요청에 없는 내 말(되살리기 engine/revive.js가 도로 넣는 말)은 건너뛰고 견준다 — 예전엔 거기서 어긋나 한 번도 못 붙들었다
+  const have = new Set(C.map((m) => m.memo)); let q = j;
+  for (let k = 0; k < 3 && k < C.length; k++, q++) { while (q < P.length - 1 && !same(P[q], C[k]) && P[q].role === "user" && !have.has(P[q].memo)) q++; if (q >= P.length) break; if (!same(P[q], C[k]) && q < P.length - 1) return []; }   // 마지막 말은 고쳐 다시 보낼 수 있다
   return prev.slice(0, prev.indexOf(P[j])).filter(isChat);   // 이어쓰기로 나눠 보낸 답변은 두 칸 다
 }
 /** room: 붙들어도 되는 토큰(어림). intact(id, 글): 그 말이 채팅에 고치지 않은 채 있는지 */

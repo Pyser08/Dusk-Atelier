@@ -34,6 +34,7 @@ export function cacheNote(r) {
   if (ctxLine(r)) return ctxLine(r);   // 12-23
   if (r.trim) return "옛 대화를 묶어 뺀 턴이라 낮은 게 정상이에요";
   if (r.append?.reviveDrop) return `프롬프트가 빼거나 바꾸려던 지난 글 ${n(r.append.reviveDrop)}개를 이번에 한꺼번에 적용했어요. 이번 턴만 캐시가 낮고 다음부터 다시 이어져요`;
+  if (r.append?.rewind > 0) return `직전 요청 대신 ${n(r.append.rewind)}번 앞 요청에서 이어 붙였어요${cachePct(r) > 40 ? "" : ". 서버에 그 캐시가 남아 있지 않아 이번 턴만 낮아요"}`;
   if (r.append?.revive || r.append?.reviveAi) return REVIVED(r.append);   // 신고 #169
   if (r.append?.postStuck) return `내 말 뒤에 매 턴 바뀌는 큰 글(약 ${n(r.append.postStuck)}토큰)이 있어 Gemini 4 캐시가 안 맞아요. 장기 기억 홈 옵션 ‘Gemini 4: 내 말 뒤 바뀌는 글 앞으로’를 켜거나 그 로어북을 내 말 앞으로 옮겨 주세요`;   // 12-10
   if (r.append?.packed && isGen4(r.model, r.gemini) && cachePct(r) < 30) return PACKED;
@@ -51,6 +52,8 @@ export const COLD_MS = 5 * 60e3;
 export const TTL_MS = 3 * 60e3;   // 2.5.0 이보다 오래 쉰 턴은 자동 캐시가 사라졌을 수 있다(허브 표본)
 export function verdict(r, x) {
   if (x?.layout?.explicit) return ["explicit", "리스의 명시적 캐시가 쓰였어요. 자동 캐시 시험을 하려면 프리셋의 프롬프트 캐싱을 꺼 주세요"];
+  // 12-26 되감기(engine/rewind.js): 직전 요청이 아니라 더 앞 요청에서 이어 붙인 턴 — 직전 요청과 견주면 늘 '달라졌다'로 나온다
+  if (r?.append?.rewind > 0) { const k = n(r.append.rewind), hit = cachePct(r) > 40; return hit ? ["older", `직전 요청 대신 ${k}번 앞 요청에서 이어 붙였고, 그 캐시가 걸렸어요(말을 고치거나 지웠을 때, 쌓인 글이 많아졌을 때 이렇게 해요)`] : [x?.diff ? "gen4tail" : "plugin", `직전 요청을 그대로 이을 수 없어 ${k}번 앞 요청에서 이어 붙였는데, 서버에 그 캐시가 남아 있지 않았어요. 다음 턴부터는 다시 이어져요`]; }
   // 신고 #118: 앞부분 비교(diff)가 있어도 식은 턴이면 먼저 '식음' — 옛 대화를 한꺼번에 뺀 턴이라 '너무 일찍 달라짐'으로 나와 버그로 오해했다
   // 신고 #67·#68: 앞 요청과 몇 분 넘게 떨어지면 자동 캐시는 이미 사라진다(Gemini·Claude 기본 약 5분) — 0%가 정상
   if (r?.gap >= COLD_MS && !(r.cached > (r.input ?? 0) * 0.1)) return ["cold", `앞 요청이 ${Math.round(r.gap / 60000)}분 전이에요. 자동 캐시는 보통 몇 분(Gemini·Claude 기본 약 5분)만 남아서 이미 식었을 시간이에요 — 응답 사이가 길면 캐시가 안 맞는 게 정상이에요${coldSame(r, x)}`];

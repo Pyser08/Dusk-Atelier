@@ -664,7 +664,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   // 신고 #315: 인자 없이 불러 봇 전체(수십 MB)를 통째로 받아, 크롬 계열에서 플러그인이 죽고 입력이 멈췄다 → 이 칸 하나만 읽는다
   let respMemo = { at: -Infinity, v: 4000 };
   const respNow = () => { if (Date.now() - respMemo.at >= 60e3) { respMemo = { ...respMemo, at: Date.now() }; Promise.resolve(api.getDatabase?.(["maxResponse"])).then((db) => { const v = Number(db?.maxResponse); if (Number.isFinite(v) && v > 64 && v < 1e6) respMemo = { at: Date.now(), v }; }).catch(() => {}); } return respMemo.v; };
-  const lastReqAt = new Map(), EARLY_CUT_MS = 7 * 60e3;   // 12-15 채팅별 마지막 본 요청 시각(메모리에만) — 오래 쉰 턴에 미리 자르기   // 주입기마다(채팅별) 잘라 둔 경계·리스가 정한 한도·줄거리
+  const lastReqAt = new Map(), EARLY_CUT_MS = 60 * 60e3;   // 12-26 7분 → 60분: "7분 넘으면 0%"가 아니었다(허브 1.7.8 이상: 5~60분 쉬고 이어 보낸 약 1,690턴의 깨짐 23%, 5분 안은 27%). 살아 있는 캐시를 미리 깨지 않는다 · 12-15 채팅별 마지막 본 요청 시각(메모리에만) — 오래 쉰 턴에 미리 자르기   // 주입기마다(채팅별) 잘라 둔 경계·리스가 정한 한도·줄거리
   // 12-10 경계는 지난 턴에 따라 정해져서(새로 계산하면 다른 자리) 새로고침·앱 재시작(포켓리스 백그라운드) 뒤 처음부터 다시 재면 경계가 옮겨져
   // 그 턴 캐시가 통째로 깨졌다 → 채팅별 경계를 저장해 둔다(최근 30개 채팅). 줄거리 블록도 같이: 새로 만들면 그사이 바뀐 장면 요약(고치기·정리)이 들어가
   // 대화 앞쪽 글이 바뀌어 통째로 깨졌다(최근 채팅부터 STORY_SAVE_MAX자까지). 배운 한도는 저장하지 않는다(리스 최대 컨텍스트를 늘린 뒤에도 옛 한도가 남지 않게)

@@ -23,11 +23,14 @@ export function missRate(L, all = null) {
 //   자주 놓치는 채팅은 쌓인 글까지 제값이 되니 예전 그대로(시뮬 led·fat 15가지: 안 놓치면 깨짐 1/3·비용 −1%, 열 번에 한 번 놓치는데 60턴까지 버티면 비용 +21%)
 const reach = (p) => (p < 0.08 ? [60, 5, MAX_X] : p < 0.15 ? [40, 3.5, 3] : [GOAL_TURNS, STRETCH, BASE_X]);
 // 쌓아도 되는 글자 수. base 쌓인 글을 뺀 요청 글자 수 · grown 지금까지 쌓인 글자 · turns 쌓은 턴 수 · p 못 쓴 비율 · min 옛 한도 · room 더 커지면 안 되는 자리(글자, 없으면 null)
-export function capFor({ base, grown, turns, p = P0, min = 90000, room = null }) {
+export function capFor({ base, grown, turns, p = P0, min = 90000, room = null, soft = false }) {   // soft(12-26): 되감을 수 있어 비워도 깨지지 않으면 더 버티지 않고 가장 싼 길이로
   const g = grown / Math.max(1, turns); if (!(g > 0) || !(base > 0)) return min;
-  const [goal, stretch, maxX] = reach(p), best = Math.sqrt((2 * SAVE * base * (1 - p)) / (g * (READ + SAVE * p))), n = Math.max(best, Math.min(goal, best * stretch));
+  const [goal, stretch, maxX] = reach(p), best = Math.sqrt((2 * SAVE * base * (1 - p)) / (g * (READ + SAVE * p))), n = soft ? best : Math.max(best, Math.min(goal, best * stretch));
   const cap = Math.max(min, Math.min(g * n, base * maxX));   // 아무리 커도 원래 요청의 두 배까지(잘 이어지는 채팅은 네 배)
   return Math.round(room != null && room > 0 ? Math.max(min, Math.min(cap, room)) : cap);
 }
 export const learnToJSON = (L) => (L && L.ok + L.bad > 0 ? { ok: Math.round(L.ok * 10) / 10, bad: Math.round(L.bad * 10) / 10 } : null);
 export const learnFromJSON = (j) => (j && Number.isFinite(j.ok) && Number.isFinite(j.bad) && j.ok >= 0 && j.bad >= 0 ? { ok: Math.min(KEEP_N, j.ok), bad: Math.min(KEEP_N, j.bad), at: 0 } : createLearn());
+// 12-26 되감은 턴(engine/rewind.js)에 앞 요청의 캐시가 정말 걸렸는지 센 값 → 다음에도 걸릴 확률. 처음엔 0.875로 보고(허브: 5분 넘게 쉰 턴도 이어진 턴의 89%만큼 걸렸다), 다른 채팅에서 배운 값을 여덟 번까지 섞는다
+export function backRate(B, all = null) { const n = (all?.ok ?? 0) + (all?.bad ?? 0), w = n > 8 ? 8 / n : 1, ok = (B?.ok ?? 0) + (all?.ok ?? 0) * w, bad = (B?.bad ?? 0) + (all?.bad ?? 0) * w; return { p: (ok + 3.5) / (ok + bad + 4), sure: ok >= 2 && ok >= bad * 4, dead: bad >= 3 && !(ok > 0) }; }
+export function countBack(B, { cached, tok }) { if (!(tok > 0) || !(cached >= 0)) return B; const o = B ?? { ok: 0, bad: 0 }; if (cached >= tok * 0.6) o.ok++; else if (cached < tok * 0.25) o.bad++; if (o.ok + o.bad > 20) { o.ok *= 0.8; o.bad *= 0.8; } return o; }
