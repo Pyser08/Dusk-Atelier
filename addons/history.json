@@ -20,14 +20,14 @@
   "aibuild.d179fd86543b.mjs"
  ],
  "memory": [
+  "memory.fd4bfc2a00bc.mjs",
   "memory.dc29d6b06a6c.mjs",
-  "memory.d268991765ff.mjs",
-  "memory.ca70b9c648a4.mjs"
+  "memory.d268991765ff.mjs"
  ],
  "cache": [
+  "cache.c80cad4f9ee8.mjs",
   "cache.0d64899e2d6e.mjs",
-  "cache.a1ca8ba15ab5.mjs",
-  "cache.8fe837b942b3.mjs"
+  "cache.a1ca8ba15ab5.mjs"
  ],
  "cards": [
   "cards.5fc7921e09d5.mjs",
@@ -50,9 +50,9 @@
   "modcompat.40921a75bab6.mjs"
  ],
  "stealth": [
+  "stealth.e2df75efd18b.mjs",
   "stealth.d9ca935af5cc.mjs",
-  "stealth.38f3936c0fae.mjs",
-  "stealth.bb49183374ed.mjs"
+  "stealth.38f3936c0fae.mjs"
  ],
  "autoscroll": [
   "autoscroll.ffc8f12e6dfa.mjs",
@@ -69,13 +69,14 @@
   "innerthought.9d939a44fdd6.mjs",
   "innerthought.d97b44341a02.mjs"
  ],
+ "sdstudio": [
+  "sdstudio.09ecf291d3ad.mjs",
+  "sdstudio.ea9be2269c86.mjs",
+  "sdstudio.04ce47f84de3.mjs"
+ ],
  "erosync": [
   "erosync.01a150628e4e.mjs",
   "erosync.02247dc2c533.mjs",
   "erosync.6ce38506526c.mjs"
- ],
- "sdstudio": [
-  "sdstudio.ea9be2269c86.mjs",
-  "sdstudio.04ce47f84de3.mjs"
  ]
 }
