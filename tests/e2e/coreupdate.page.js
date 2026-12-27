@@ -47,6 +47,7 @@ async function main() {
   await pub("2.8.1"); let t = performance.now(); c = await cmd("check"); ms["2.8.1 받아 저장"] = Math.round(performance.now() - t);
   ok("2.8.1을 받아 두고, 쓰던 2.8.0은 그대로", c?.phase === "pending" && c.running === "2.8.0", JSON.stringify(c)); ms["저장 크기(MB)"] = +((local.get("dusk.core.code.a") ?? local.get("dusk.core.code.b") ?? "").length / 1048576).toFixed(2);
   run(); r = await up(); ms["받아 둔 본체로 켜기"] = Math.round(booted);
+  r = await until(() => last?.core && last, 5000) || last;   // 시작점의 상태가 본체 표시보다 먼저 온다
   ok("다시 켜면 2.8.1", r?.s.running === "2.8.1" && r.core === "2.8.1", JSON.stringify(last));
   ok("받아 둔 본체 안에서도 애드온이 켜진다", await until(() => last?.addon === "켜짐", 8000), JSON.stringify(last));
   ok("잘 켜졌다고 적는다", await until(() => state().cur?.ok === true && !state().try, 15000), JSON.stringify(state()));
@@ -62,7 +63,7 @@ async function main() {
 
   await pub("2.8.5"); await cmd("check"); const l5 = loads; run(); await until(() => loads >= l5 + 2, 20000); r = await until(() => booted && last?.s?.fell === "2.8.5" && last, 15000) || last; await sleep(600); r = await up();
   ok("켜졌다가 오류가 나는 2.8.5: 새로고침 없이 스스로 앞 버전으로", loads === l5 + 2 && r?.s.running === "2.8.1", `${loads - l5} ${JSON.stringify(last)}`);
-  await pub("2.8.6"); c = await cmd("check"); const l6 = loads; await until(() => performance.now() - t0 > 5200); const asks = asked.length, other = document.createElement("iframe"); other.style.display = "block"; document.body.append(other);
+  await pub("2.8.6"); c = await cmd("check"); const l6 = loads; /* 켤 때마다 한 번 하는 확인(main.js hostSeen, 켜진 뒤 4초)이 지나간 다음부터 센다 */ await until(() => asked.some((x) => x > t0), 15000); await sleep(300); const asks = asked.length, other = document.createElement("iframe"); other.style.display = "block"; document.body.append(other);
   await sleep(1500); ok("방금 썼으면 저절로 바꾸지 않는다", loads === l6 && c?.phase === "pending", JSON.stringify(c)); await cmd("skip"); await sleep(1500); ok("다른 플러그인 창이 떠 있으면 기다린다", loads === l6, loads - l6);
   ok("쓰지 않는 틈을 볼 때 권한을 새로 묻지 않는다", asked.length === asks, asked.length - asks);
   other.style.display = "none"; await sleep(900); if (loads === l6) { cmd("skip"); await until(() => loads > l6, 8000); } other.remove(); await sleep(300); r = await up(); ok("쓰지 않는 틈에 새로고침 없이 2.8.6으로", loads === l6 + 1 && r?.s.running === "2.8.6" && r.s.fresh, `${loads - l6} ${JSON.stringify(last)}`);
