@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PL_KEY, PL_LINKS, createProtLink, loadProtLinkOn, normLink, summary } from "../src/data/protlink.js";
+import { NO_REACH_TEXT, PL_KEY, PL_LINKS, createProtLink, loadProtLinkOn, normLink, summary } from "../src/data/protlink.js";
 
 const F = (uid, name, size = 10, modifiedAt = 1, path = []) => ({ uid, name, size, modifiedAt, path });
 function fakeEnv({ files = [F("a", "시로코.risum")], state = "ready", plugins = [], extraHooks = {} } = {}) {
@@ -121,4 +121,10 @@ test("받아서 바로 갱신(플러그인): 코드 바꿀 길(updatePlugin)이 
   const e2 = fakeEnv({ files: [F("p", "plug.js")], extraHooks: { updatePlugin: async () => { throw new Error("서버 없음"); } } }); await e2.pl.boot();
   const s2 = await e2.pl.add({ url: "https://x/p", name: "p", kind: "plugin", target: { id: "plug", name: "plug" }, files: [] });
   assert.equal((await e2.pl.apply(s2.id)).pluginUpdated, false); assert.deepEqual(e2.env.saved, ["plug.js"], "실패하면 파일로 저장");
+});
+test("신고 #355·#356: 연결 자체가 막히면 영어 오류 대신 무엇을 바꿀지 알려 준다", async () => {
+  const mk = (err) => { const api = { pluginStorage: { getItem: async () => null, setItem: async () => {} }, getDatabase: async () => ({ plugins: [] }) }; return createProtLink(api, { driver: { PZ: () => ({}), Ln: (e) => `오류:${e?.message ?? e}`, G3: () => ({ open: async () => { throw err; }, drop() {} }), Sp: async () => ({ files: [] }) }, originalProbe: async () => false, startDelay: 1e6 }); };
+  for (const m of ["Failed to fetch", "Load failed", "NetworkError when attempting to fetch resource."]) { const p = mk(new TypeError(m)); await p.boot(); await assert.rejects(() => p.inspect("https://drive.proton.me/urls/X#y"), (e) => e.message === NO_REACH_TEXT); await p.set(false); }
+  const p = mk(new Error("HTTP 503")); await p.boot(); await assert.rejects(() => p.inspect("https://drive.proton.me/urls/X#y"), /오류:HTTP 503/); await p.set(false);
+  const ab = Object.assign(new Error("그만"), { name: "AbortError" }), q = mk(ab); await q.boot(); await assert.rejects(() => q.inspect("https://drive.proton.me/urls/X#y"), (e) => e === ab); await q.set(false);
 });

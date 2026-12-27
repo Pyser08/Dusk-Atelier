@@ -1,6 +1,7 @@
 // 12-14 쌓인 기록의 등급을 AI로 다시 매기기(순수). 하이파에서 가져온 기록은 모두 B로 들어오고, 예전 지침은 B·A로 몰렸다.
 // 사용자가 손댄 기록(user)·고정(pin)·속성(side)·출산 같은 자동 사건(cycle)·고아는 건드리지 않는다. 기록을 지우지 않고 글도 바꾸지 않는다.
 import { IMPORTANCE_AXES } from "./importance.js";
+import { PERSON_CAP } from "./memorygrade.js";
 
 export const REGRADE_BATCH = 40;
 const low = (g) => g === "D" || g === "C";
@@ -20,7 +21,7 @@ export function regradePlan(folder) {
 }
 
 // grades: Map(글 → {g, score}). 그 사이 사용자가 고쳤거나 글이 바뀐 기록은 그대로 둔다. 되돌릴 수 있게 전 등급을 남긴다.
-export function applyRegrade(folder, grades, { cap = 300, now = Date.now() } = {}) {
+export function applyRegrade(folder, grades, { cap = PERSON_CAP, now = Date.now() } = {}) {
   const rows = {}, out = { graded: 0, changed: 0, held: 0, count: {} };
   for (const p of Object.values(folder?.people ?? {})) {
     const before = new Map(), over = (p.records ?? []).filter((r) => !r.side).length > cap;

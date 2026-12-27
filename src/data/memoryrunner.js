@@ -59,6 +59,7 @@ import { readCharNow } from "./apiread.js";
 import { ChatScopeManager } from "../engine/pot/chat-scope.js";
 
 const MAX_FAILS = 5;
+const orphanCount = (f) => Object.values(f?.people ?? {}).reduce((n, p) => n + (p.records ?? []).filter((r) => r.orphan && !r.side).length, 0);
 // 자동 기록 시점: next(기본) = 다음 입력을 보낼 때 직전 응답을 확정해 기록 | now = 응답 직후
 const confirmOf = (idx) => idx?.settings?.confirm === "now" ? "now" : "next";
 
@@ -266,16 +267,19 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     const uNames = await userNames();
     const gaugeMult = await readGauge(api);   // 2.2.6 게이지 배수(오를 때·내릴 때)
     const userGuard = (await loadFairOn(api)) && (await loadDiceOn(api));   // 2.2.6 유저 편향 없애기가 켜졌으면 {{user}}를 향한 이성적 호감을 더 엄격하게
-    let gaugeOut = null;
+    let gaugeOut = null, hidden = 0;
     const out = await store.updateFolder(chaId, chatId, (folder) => {
       Object.assign(folder, names, { chatIndex });
-      const ix = shared?.index ?? indexMessages(messages); rescueAnchors(folder, messages, ix); reconcile(folder, messages, ix);   // 0.4.0 꾸밈만 고친 응답은 같은 근거로
+      const ix = shared?.index ?? indexMessages(messages), hid0 = orphanCount(folder); rescueAnchors(folder, messages, ix); reconcile(folder, messages, ix);   // 0.4.0 꾸밈만 고친 응답은 같은 근거로
+      hidden = orphanCount(folder) - hid0;
       const res = applyAnalysis(folder, result, anchor, { romance: idx.settings?.inject?.romance ?? null, contra: idx.settings?.inject?.contra ?? null, storyDate: input.storyDate, dayShift: input.dayShift ?? 0, ignore: bot.ignore ?? [], covered: group.map((i) => messageIdentity(messages[i])), cool: idx.settings?.inject?.cool !== false, smooth: idx.settings?.staged !== false, userNames: uNames, gauge: gaugeMult, userGuard, keepAhead });
       const ev = link?.takeCycle?.() ?? [];
       if (ev.length) res.cycle = addMilestones(folder, ev);
       if (gx) { try { gaugeOut = gauge.apply(folder, idx, chaId, result, anchor, { ordinal: ordinalNow, text }); } catch (e) { log("게이지 반영 실패", e?.message ?? e); } }
       return res;
     });
+    // 12-27 중간 기억 증발을 다음엔 바로 가릴 수 있게: 채팅에서 원래 응답을 못 찾아 한꺼번에 숨긴 기록이 있으면 남긴다
+    if (hidden >= 5) logEvent({ area: "기억 정리", title: `원래 응답이 채팅에 없어 기록 ${hidden}개를 숨겼어요`, detail: { 봇: character.name, 채팅: chat?.name ?? "", "지금 채팅 길이": messages.length, "분석한 자리": last, 까닭: "응답을 지웠거나 글을 고쳤거나, 리스가 대화를 일부만 넘겼을 때 생겨요. 응답이 돌아오면 저절로 다시 보여요" } });
     if (gaugeOut) await gauge.afterAnalyze(chaId, chatId, gaugeOut).catch((e) => log("게이지 후처리 실패", e?.message ?? e));
     await bump(chaId, (b) => { b.fails = 0; b.lastRunAt = Date.now(); b.notified = true; });
     await status({ processed: (idx.status.processed ?? 0) + 1, lastSuccessAt: Date.now(), lastError: "" });

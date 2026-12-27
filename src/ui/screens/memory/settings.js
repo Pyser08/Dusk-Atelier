@@ -87,7 +87,7 @@ export async function renderGlobalSettings(ctx, host, { redraw, panel = false, b
       h("label", { class: "rb-mem-field" }, h("span", null, "자동 기록 시점"), h("select", { class: "rb-input", "aria-label": "자동 기록 시점", onChange: (e) => save((s) => { s.confirm = e.target.value; s.potStore = { ...(s.potStore ?? {}), confirm: e.target.value }; }) }, [["next", "다음 입력을 보낼 때 (권장)"], ["now", "응답을 받은 직후"]].map(([v, l]) => h("option", { value: v, selected: (S.confirm === "now" ? "now" : "next") === v }, l)))),
       h("p", { class: "rb-muted" }, "‘다음 입력을 보낼 때’는 내가 다음 말을 보내는 순간 직전 응답을 확정해서 기록해요. 리롤하거나 고치는 중인 응답은 기록하지 않아서 되돌릴 일이 거의 없어요. 대신 마지막 응답은 다음 말을 보낼 때까지 기록되지 않아요."),
       num("기록 시작 턴(1=첫 응답부터)", () => S.startTurn ?? 1, (s, v) => { s.startTurn = Math.max(1, v); }, { min: 1, max: 50, def: 1 }), num("N턴마다 분석", () => S.everyN, (s, v) => { s.everyN = Math.max(1, v); }, { min: 1, max: 20, def: 1 }),
-      num("짧은 응답 기준(글자)", () => S.minChars, (s, v) => { s.minChars = v; }, { max: 2000, def: 120 }), num("인물당 기록 상한", () => S.personCap, (s, v) => { s.personCap = Math.max(20, v); }, { min: 20, max: Infinity, def: 300 }),
+      num("짧은 응답 기준(글자)", () => S.minChars, (s, v) => { s.minChars = v; }, { max: 2000, def: 120 }), num("인물당 기록 상한", () => S.personCap, (s, v) => { s.personCap = Math.max(20, v); }, { min: 20, max: Infinity, def: 1000 }),
       sw("OOC 상담은 기록하지 않기", S.skipOoc !== false, (s, v) => { s.skipOoc = v; }),
       h("p", { class: "rb-muted" }, "켜 두면(기본) (OOC: …)·[OOC: …]·((…)) 같은 OOC 내용은 기억과 위키에서 빼요. RP와 섞여 있으면 실제 이야기만 기록돼요."),
       sw("로어북에 있는 인물만 새로 기록", S.loreOnly !== false, (s, v) => { s.loreOnly = v; }),

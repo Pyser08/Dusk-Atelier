@@ -2,7 +2,7 @@
 //   소문(told) · 인물 목표(goal) · 세계 문서(place·item·faction) · 몸 흔적(mark) · 화면 밖 근황 · @인물 고정 회상 · 궁합
 // 저장: folder.extra = { rumors:[{from,to,info,at,when}], goals:{key:{name,list:[{goal,prog,status,at,first}]}},
 //                       world:{place:{key:{name,desc,at,first,n}}, item:{…,owner}, faction:{…,members:[]}}, marks:[{name,part,desc,days,at,when}], diary:[…] }
-import { PLUS_KINDS, plusFrom, applyPlus } from "./storyplus.js";
+import { PLUS_KINDS, plusFrom, applyPlus, settlePlans } from "./storyplus.js";
 import { dayGap, TURNS_PER_DAY } from "./daygap.js";
 import { storyDays } from "./scenenow.js";
 export { dayGap, TURNS_PER_DAY };
@@ -146,7 +146,7 @@ export function applyExtra(f, reports, { turn = 0, when = "" } = {}) {
   const e = extraOf(f), changed = [];
   reports = filterIgnored(f, reports, turn);   // 사용자가 지운 항목은 다시 만들지 않음(engine/memedit.js)
   // 2.4.0 새 기능 보고는 storyplus가 받는다
-  const plusR = reports.filter((r) => PLUS_KINDS.has(r.kind)); if (plusR.length) changed.push(...applyPlus(e, plusR, { turn, when }));
+  const all = reports, plusR = reports.filter((r) => PLUS_KINDS.has(r.kind)); if (plusR.length) changed.push(...applyPlus(e, plusR, { turn, when }));
   changed.push(...applyArc(f, reports, { turn }));   // 좌절·전환점이 목표보다 먼저(진 직후의 포기 보고를 보류하려고)
   changed.push(...applyRoutine(f, reports, { turn }));   // 인물의 하루
   changed.push(...applyRipple(f, reports, { turn, when }));   // 사건의 여파
@@ -212,6 +212,7 @@ export function applyExtra(f, reports, { turn = 0, when = "" } = {}) {
   e.marks = activeMarks(e.marks, turn, when, sd).slice(-MARK_MAX);
   e.status = activeStatus(e.status, turn, when, sd).slice(-STATUS_MAX);
   const cr = (reports ?? []).filter((r) => CAL_KINDS.has(r.kind)); if (cr.length) changed.push(...applyCal(e, cr, { when }));   // 이야기 달력
+  changed.push(...settlePlans(e, all, { turn }));   // 목표까지 반영한 다음, 끝난 '곧 하려는 일'을 치운다(12-27)
   f.extra = e;
   return changed;
 }

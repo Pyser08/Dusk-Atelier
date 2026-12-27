@@ -6,7 +6,7 @@ import { ctxDefs } from "../../ui2/settings/ctxdefs.js";
 import { settingsActions } from "../../ui2/settings/actions.js";
 import { noteEdits, DUSK_FOLLOW } from "../../engine/defaultfollow.js";
 import { pushHist } from "../../engine/settingsutil.js";
-import { loadDiceLevel, DICE_LEVEL_KEY } from "../../data/fairplay.js";
+import { loadDiceLevel, loadDiceMode, DICE_LEVEL_KEY, DICE_MODE_KEY } from "../../data/fairplay.js";
 import { loadFabLook, saveFabLook, FAB_LOOK_MOON } from "../../data/floatbtn.js";
 import { setDice, setFabShown, quickValues } from "../quickdata.js";
 
@@ -46,6 +46,7 @@ export function createSetRows(ctx, { toast }) {
     }));
     // 이야기 전개의 두 칸은 막대로 고른다: 유저 편향 없애기(꺼짐~강하게), 답변 길이(최소·최대)
     if (!want || want.has("story.dice")) { const q = await quickValues(ctx).catch(() => ({})), lv = await loadDiceLevel(ctx.api).catch(() => "normal"); out["story.dice"] = q.dice ? lv : "off"; fair = !!q.fair; }
+    if (!want || want.has("story.dice.claim")) out["story.dice.claim"] = await loadDiceMode(ctx.api);
     if (ctx.outLen && (!want || want.has("story.outLen"))) { const c = ctx.outLen.get(); out["story.outMin"] = c.on ? c.min || 0 : 0; out["story.outMax"] = c.on ? c.max || 0 : 0; out["story.outLen"] = `${out["story.outMin"]}|${out["story.outMax"]}`; }
     if (!want || want.has("chat.fab")) { const l = await loadFabLook(ctx.api, FAB_LOOK_MOON); look = l; out["chat.fabSize"] = l.size; out["chat.fabOp"] = Math.round(l.opacity * 100); }
     if (!presets.length) acts.serverPresets?.().then((p) => { presets = p; aim.serverPresets.splice(1, 9e9, ...p.map((x) => [x.value, x.label])); }).catch(() => {});
@@ -71,6 +72,7 @@ export function createSetRows(ctx, { toast }) {
       if (v !== "off") { if (ctx.fairPlay?.setDiceLevel) await ctx.fairPlay.setDiceLevel(v); else await ctx.api.pluginStorage.setItem(DICE_LEVEL_KEY, v); }
       return void await setDice(ctx, v !== "off", fair);
     }
+    if (id === "story.dice.claim") { if (ctx.fairPlay?.setDiceMode) await ctx.fairPlay.setDiceMode(v); else await ctx.api.pluginStorage.setItem(DICE_MODE_KEY, v); return; }   // 신고 #361을 보다 찾음: 고르면 화면만 바뀌고 저장되지 않았다
     if (id === "chat.fab") { await setFabShown(ctx, !!v); if (await ctx.fab?.setShown?.(!!v) === false && v) throw new Error("리스 화면 접근을 허락해야 띄울 수 있어요. 다시 켜면 다시 물어봐요."); return; }
     if (id === "chat.fabSize" || id === "chat.fabOp") { look = await saveFabLook(ctx.api, { ...look, ...(id === "chat.fabSize" ? { size: v } : { opacity: v / 100 }) }); return void await (ctx.fab ? ctx.fab.setLook(look) : ctx.memoryButton?.setLook?.(look)); }
     const x = byId.get(id); if (!x) return;

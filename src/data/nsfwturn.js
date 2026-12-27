@@ -141,7 +141,7 @@ export async function applyNsfwTurn(memory, log = () => {}, info = null, api = n
   let out = [], drive = [], life = [], pruned = [], extra = [], zoned = [], undone = 0;
   await memory.store.updateFolder(cur.chaId, cur.chatId, (f) => { if (alive) undone = restoreBody(f, alive); saveBody(f, f.cursor);
     if (personaG) setGender(f, USER_NSFW_ID, personaG, { by: "persona" }); if (q.length) out = applyNsfwQueue(f, q);
-    if (ex.length) extra = applyExtra(f, ex, { turn: Number.isInteger(f?.cursor?.at) ? f.cursor.at : 0, when: latestWhen(f) });
+    if (ex.length || Object.keys(f.extra?.plus?.plans ?? {}).length || f.extra?.plus?.vs?.length) extra = applyExtra(f, ex, { turn: Number.isInteger(f?.cursor?.at) ? f.cursor.at : 0, when: latestWhen(f) });
     zoned = seedZones(f, present); if (dq.length) drive = applyDriveQueue(f, dq); life = applyLifeTurn(f, { events, present, gauge, text: String(info?.rp ?? ""), evKey: String(info?.key ?? "").slice(0, 600), lust });
     if (f.wiki?.documents) { const pr = pruneWiki(f.wiki); if (pr.removed.length) { f.wiki = pr.wiki; pruned = pr.removed; } } });
   if (undone) logEvent({ area: "몸·마음 계산", title: `지운 응답 ${undone}개에서 바뀐 몸 상태(성욕·피로·경험·성감대)를 그 전으로 되돌렸어요` });

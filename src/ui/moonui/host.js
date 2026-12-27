@@ -20,6 +20,7 @@ import { createPixFeed } from "./pixfeed.js";
 import { createDevFeed } from "./devfeed.js";
 import { createMakeFeed } from "./makefeed.js";
 import { createThemeFeed } from "./themefeed.js";
+import { createDiceFeed } from "./dicefeed.js";
 import { createKitFeed } from "./kitfeed.js";
 import { moonPoint } from "../moon/look.js";
 import { normalizeTheme, parseThemeCode, simpleTheme } from "../theme.js";
@@ -87,6 +88,7 @@ export function createMoonHost({ win, body, state, prefs, go, moved, close, getC
       keep: (L) => rows.keepAll(L), open: (id) => rows.open(id),
       addOn: ads.on, addGet: ads.get, addDel: ads.del, addAll: ads.all, addCheck: ads.check, addFile: ads.file, addMake: ads.make, addOut: ads.out, addOpen: ads.open, addEdit: ads.edit,
       tagFix: () => import("../screens/assetfix.js").then((m) => m.openAssetFix(ctx)), home, memLoad: () => loadWiki(), can, oldGo: (tab, view) => { oldAt = tab; if (tab === "plugins") state.pluginView = view; state.tab = ""; go(tab); }, plug, link, tool, craft, aiq: aim, theme, kit, shelf, pix, dev, make: maker, memo, manage: man, start: { ...first, end: guideDone }, bot: bots, modLinks: async (id, anchor) => { const e = (await ctx.svc.load()).entries.find((x) => x.module.id === id); if (e) (await import("../screens/modlinks.js")).openModuleLinks(ctx, e, anchor, { refresh: () => loadMan() }); }, close: () => close(), up: () => ctx.updateInfo?.(), bug: () => import("../screens/bugreport.js").then((m) => m.openBugReport(ctx)), imp: () => ctx.legacy.open(),
+      dice: createDiceFeed(ctx),
       legacy(t, g) { const L0 = LEGACY[t]; if (!L0 || (t === "who" || t === "world") && wkOn() || MEMO[t] && memo[MEMO[t]]) return false; const [tab, sub, jump] = typeof L0 === "function" ? L0(g) : L0; if (jump) { (state.mem ??= {}).jump = jump; } go(tab, sub ?? null); return true; },
       moved(t) { const tab = TAB[t]; oldAt = ""; if (tab) moved(tab); need(t); },
     });

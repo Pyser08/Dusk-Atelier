@@ -6,7 +6,7 @@ import { h, replace } from "../../dom.js";
 import { btn, confirmDialog, segmented } from "../../kit.js";
 import { mem, at, shownName, fail } from "./common.js";
 import { memStore } from "./memstore.js";
-import { BEHIND_KINDS, contradictionsOf, setConflict, plusOf } from "../../../engine/storyplus.js";
+import { BEHIND_KINDS, contradictionsOf, setConflict, plusOf, livePlans } from "../../../engine/storyplus.js";
 import { extraOf } from "../../../engine/memextra.js";
 
 const nk = (v) => String(v ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
@@ -55,7 +55,7 @@ const MODE = [["character", "성격대로 풀기"], ["fix", "기록 고치기"],
 // 인물 🎯 목표 탭 추가 상자: 다음 행동 · 주사위 기록 · 이룬/접은 목표 · 모순 카드
 export function goalBoxes(env, card, names, { local = false } = {}) {
   const f = env.folder, p = plusIn(f), is = mine(names), e = extraOf(f), out = [];
-  const plan = Object.values(p.plans ?? {}).find((x) => is(x.name));
+  const plan = livePlans(p, f?.cursor?.at ?? 0).find((x) => is(x.name));
   if (plan) out.push(card("➡️ 다음 행동", [h("p", { class: "rb-wk2-p" }, plan.step),
     h("small", { class: "rb-muted" }, plan.target === "user" ? "유저가 상대 → 주사위 없이, 유저 입력에 결과가 있으면 그대로, 없으면 관계·신뢰·유저 페르소나로 AI가 정해요" : `인물끼리·상황 속 행동 → 주사위로 성패(난이도 ${({ easy: "쉬움", normal: "보통", hard: "어려움", extreme: "극악" })[plan.diff] ?? "보통"})`)]));
   // 좌절·전환점(engine/arc.js): 지우면 요청에서도 빠진다
@@ -117,7 +117,7 @@ export function mindBoxes(env, card, names) {
 export function glanceStory(folder, { seenAt = null, onAll } = {}) {
   const p = plusIn(folder), e = extraOf(folder), out = [];
   const rows = [];
-  for (const pl of Object.values(p.plans ?? {}).slice(-4)) rows.push(h("div", { class: "row" }, h("b", null, shownName(pl.name)), h("span", null, pl.step), h("em", { class: pl.target === "user" ? "wait" : "ok" }, pl.target === "user" ? "🙋 흐름대로" : "🎲 주사위")));
+  for (const pl of livePlans(p, folder?.cursor?.at ?? 0).slice(-4)) rows.push(h("div", { class: "row" }, h("b", null, shownName(pl.name)), h("span", null, pl.step), h("em", { class: pl.target === "user" ? "wait" : "ok" }, pl.target === "user" ? "🙋 흐름대로" : "🎲 주사위")));
   if (!rows.length) for (const g of Object.values(e.goals ?? {})) for (const x of (g.list ?? []).filter((y) => y.status === "active").slice(-1)) if (rows.length < 4) rows.push(h("div", { class: "row" }, h("b", null, shownName(g.name)), h("span", null, x.goal), h("em", { class: "ok" }, `${x.prog ?? 0}%`)));
   const cs = contradictionsOf(folder, { turn: folder?.cursor?.at ?? 0 }).filter((c) => (p.conflicts?.[c.id]?.state ?? "open") !== "done");
   if (cs.length) rows.push(h("div", { class: "row warn" }, h("b", null, "🧩"), h("span", null, `모순 ${cs.length}건 · ${shownName(cs[0].person)} 쪽을 풀어 가는 중`)));

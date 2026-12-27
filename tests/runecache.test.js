@@ -36,3 +36,10 @@ test("상자에 버튼과 답 칸", () => {
   const html = cacheInner(R({ cached: 15000 }), X()); assert.ok(html.includes('data-dusk-rune="r1"') && html.includes('data-dusk-rune-out="r1"'));
   assert.ok(runeOutHtml({ verdict: "bug", text: "t", sent: 7 }).includes("#7"));
 });
+test("신고 #359·#360: 글은 이어졌는데 0%인 턴·제공자가 바뀐 턴을 Dusk 버그로 말하지 않는다", () => {
+  const kinds = (r, x) => cacheFacts(R({ n: 8, gap: 243e3, model: "google/gemini-4-carbon", ...r }), { info: { hasCacheField: true, host: "openrouter.ai", sid: "있음(정상)", provider: "Google AI Studio" }, diff: { ratio: 0.96, tokRatio: 0.96, sysSame: true, cfgSame: true, where: "대화 59번째(assistant)" }, ...x });
+  const prov = kinds({ cause: { o: "prov" } }); assert.ok(!prov.some((f) => f.kind === "bug")); assert.ok(prov.some((f) => f.kind === "setting" && /Google AI Studio/.test(f.text)));
+  const none = kinds({ cause: null }); assert.ok(!none.some((f) => f.kind === "bug")); assert.ok(none.some((f) => /96%/.test(f.text)));
+  assert.equal(parseRuneCache("플러그인 탓이에요\n[판정:버그]", none).verdict, "normal"); assert.equal(parseRuneCache("플러그인 탓이에요\n[판정:버그]", prov).verdict, "setting");
+  assert.ok(kinds({ cause: null }, { diff: { ratio: 0.2, tokRatio: 0.2, sysSame: true, cfgSame: true, where: "대화 3번째(user)" } }).some((f) => f.kind === "bug"), "정말 일찍 갈라진 턴은 그대로 의심");
+});

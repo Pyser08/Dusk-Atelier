@@ -118,7 +118,7 @@ export function applyAnalysis(folder, result, anchor, { now = Date.now(), ignore
     if (!pk) { pk = key(e.name); folder.people[pk] = { name: e.name, aliases: [], pinned: false, records: [] }; }
     const person = folder.people[pk];
     if (isTombed(folder, pk, e.act)) continue;  // 사용자가 지운 기록은 다시 만들지 않음
-    const dup = findDuplicate(person.records.filter((r) => !r.side), e.act, e.g);
+    const dup = findDuplicate(person.records.filter((r) => !r.side), e.act, e.g, 10, 0.8, anchor?.at);   // 12-27 다시 분석: 그 자리 둘레의 기록과도 비교
     if (dup) { reinforce(dup.dup, anchor); mergeTrust(dup.dup, e); if (important && takeSelf(dup.dup, e.self, dup.dup.g)) { out.self++; clearHints(folder, person.name); } if (e.keys?.length) dup.dup.keys = [...new Set([...(dup.dup.keys ?? []), ...e.keys])].slice(0, 4); if (e.know?.length && !dup.dup.know) dup.dup.know = e.know; if (dup.upgrade && !dup.dup.user) { dup.dup.g = e.g; dup.dup.score = Math.max(dup.dup.score ?? 0, e.score); out.upgraded++; } continue; }
     const nr = { id: rid("r"), ...anchor, act: e.act, g: e.g, score: e.score, p: e.p, s: e.s, r: e.r, sit, user: false, pin: false, at_ms: now, orphan: false, ...(e.when ? { when: e.when } : {}), ...(e.know?.length ? { know: e.know } : {}), ...(e.keys?.length ? { keys: e.keys } : {}), ...trustFields(e, anchor) };
     const cr = resolveConflicts(person.records.filter((r) => !r.side), nr, { now });  // 같은 속성의 옛 기록과 비교(변화·조건부·모순·보류)

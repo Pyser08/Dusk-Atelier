@@ -45,3 +45,5 @@ img[data-px]:not([src]){visibility:hidden}.sdv button{background:var(--low)}.sdt
 .pan .tfl.rfl{flex-wrap:wrap;overflow:visible;margin-left:0;margin-right:0;padding:2px 0;-webkit-mask-image:none}
 .pan:not(.qp):not(.findp) .bd>h3:first-child+:is(.tfl,.mz-s,.mz-f,label,.srch){margin-top:12px}#pwb>:is(.mz-s,.srch,label):first-child{margin-top:14px}
 .mz-p b{transition:opacity .2s}
+/* 판정 기록의 주사위 묶음: 세 개씩 한 줄 */
+.mz-un li>span.dc9lg:not(.av):not(.mz-ok){flex:none;display:flex;flex-wrap:wrap;gap:4px;width:98px}

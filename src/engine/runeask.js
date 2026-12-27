@@ -1,6 +1,7 @@
 // 장기기억 0.3.75 '기억 묻기'(순수): 마스코트 루네가 이 채팅의 기억을 찾아 대답한다. 그냥 물어보기(기억 없이 AI에게)도 같은 말투.
 // 루네 로어북: 늘 넣는 기본 항목 + 질문에 키워드가 있을 때만 넣는 항목(리스 로어북처럼). 글은 짧게 — 매 질문 토큰을 아낀다.
 import { recordText, sceneText } from "./embed.js";
+import { nameUser, tagUser, isUserTag } from "./usertext.js";
 
 export const RUNE_LORE = Object.freeze([
   { always: true, content: [
@@ -45,38 +46,62 @@ export function runeLore(question) {
 // 기억에서 찾기: 기록(인물별 사건)·장면 요약·위키 문서 칸·둘만의 추억. sem: Map(id → 유사도)가 있으면 의미 점수를 더한다.
 const words = (q) => [...new Set(nk(q).replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w.length >= 2))].slice(0, 16);
 const stem = (w) => w.replace(/(이랑|에서|에게|한테|으로|하고|이는|이가|이를|은|는|이|가|을|를|와|과|랑|도|의|로|야|아)$/u, "");
-export function searchMemory(folder, question, { sem = null, limit = 14 } = {}) {
+// 12-27 사용자 제보: 요약을 시키면 '비중 높은 인물'이 {{user}}로 나왔다 — 기록에 적힌 {{user}}가 누구인지 말해 주지 않고 그대로 넘겼다
+//   → user(지금 페르소나 이름)로 바꿔 넘기고, 그 이름이 사용자가 맡은 인물이라고 알려 준다. 이름을 모르면 '플레이어'
+const NO_NAME = "플레이어";
+const userOf = (user) => String(user ?? "").trim() || NO_NAME;
+// 요약·정리처럼 이야기 전체를 묻는 말. 낱말이 맞는 조각만 주면 최근 몇 장면이나 엉뚱한 기록만 보고 답한다
+export const wantsWhole = (q) => /요약|줄거리|정리해|간추|지금까지|여태|그동안|처음부터|전체\s*(이야기|내용|흐름|기억)|비중|등장\s*인물|주요\s*인물|recap|summar/i.test(String(q ?? ""));
+const evenly = (list, n) => (list.length <= n ? list : Array.from({ length: n }, (_, i) => list[Math.round(i * (list.length - 1) / (n - 1))]));
+// 인물별로 남은 기록 수(많은 순, 사용자가 맡은 인물은 따로) — 비중은 이걸 보고 말하게
+export function castCounts(folder, { user = "", limit = 10 } = {}) {
+  const me = (p) => [p?.name, ...(p?.aliases ?? [])].some((n) => isUserTag(n) || !!user && nk(n) === nk(user));
+  const rows = Object.values(folder?.people ?? {}).map((p) => ({ name: p?.name ?? "", n: (p?.records ?? []).filter((r) => !r?.orphan && r?.valid !== false && !r?.side).length, me: me(p) })).filter((x) => x.name && x.n);
+  return { others: rows.filter((x) => !x.me).sort((a, b) => b.n - a.n).slice(0, limit).map(({ name, n }) => ({ name, n })), mine: rows.filter((x) => x.me).reduce((s, x) => s + x.n, 0) };
+}
+export function searchMemory(folder, question, { sem = null, limit = 14, user = "" } = {}) {
+  const say = user ? (s) => nameUser(s, user) : (s) => s;
   const ws = words(question).map(stem).filter((w) => w.length >= 1), out = [];
   const hit = (text) => { const t = nk(text); let s = 0; for (const w of ws) if (w && t.includes(w)) s += w.length >= 3 ? 2 : 1; return s; };
   for (const p of Object.values(folder?.people ?? {})) for (const r of p?.records ?? []) {
     if (r?.orphan || r?.valid === false) continue;
-    const text = recordText(p, r), s = hit(text) + hit(p.name) * 0.5 + (sem?.get(r.id) ?? 0) * 6;
+    const text = say(recordText(p, r)), s = hit(text) + hit(say(p.name)) * 0.5 + (sem?.get(r.id) ?? 0) * 6;
     if (s > 0) out.push({ kind: "기록", id: r.id, text: `${r.when ? `[${r.when}] ` : ""}${text}`, at: r.at ?? 0, s });
   }
   for (const sc of folder?.scenes ?? []) {
     if (sc?.orphan || !sc?.sum) continue;
-    const text = sceneText(sc), s = hit(text) + (sem?.get(sc.id) ?? 0) * 6;
+    const text = say(sceneText(sc)), s = hit(text) + (sem?.get(sc.id) ?? 0) * 6;
     if (s > 0) out.push({ kind: "장면", id: sc.id, text, at: sc.at ?? 0, s });
   }
   for (const d of Object.values(folder?.wiki?.documents ?? {})) for (const sec of d?.sections ?? []) {
-    const text = `${d.title} · ${sec.heading}: ${String(sec.body ?? "").slice(0, 300)}`, s = hit(text) * 0.8;
+    const text = say(`${d.title} · ${sec.heading}: ${String(sec.body ?? "").slice(0, 300)}`), s = hit(text) * 0.8;
     if (s > 0) out.push({ kind: "위키", id: sec.id, text, at: 0, s });
   }
-  for (const b of folder?.bonds ?? []) { const text = `${b.a}·${b.b} 둘만의 추억: ${b.moment}`, s = hit(text); if (s > 0) out.push({ kind: "추억", id: b.id, text, at: b.at ?? 0, s }); }
+  for (const b of folder?.bonds ?? []) { const text = say(`${b.a}·${b.b} 둘만의 추억: ${b.moment}`), s = hit(text); if (s > 0) out.push({ kind: "추억", id: b.id, text, at: b.at ?? 0, s }); }
+  out.sort((a, b) => b.s - a.s || (b.at ?? 0) - (a.at ?? 0));
+  const scenes = () => (folder?.scenes ?? []).filter((x) => !x.orphan && x.sum).sort((a, b) => (a.at ?? 0) - (b.at ?? 0)).map((sc) => ({ kind: "장면", id: sc.id, text: say(sceneText(sc)), at: sc.at ?? 0, s: 0.1 }));
+  // 이야기 전체를 물으면: 처음부터 끝까지 고르게 고른 장면(순서대로) + 잘 맞은 조각 몇 개
+  if (user && wantsWhole(question)) {
+    const line = evenly(scenes(), limit + 6), have = new Set(line.map((x) => x.id));
+    if (line.length >= 3) return [...line, ...out.filter((x) => !have.has(x.id)).slice(0, Math.max(4, limit - line.length))];
+  }
   // 낱말이 하나도 안 맞으면(예: '요즘 어때?') 최근 장면 몇 개라도
-  if (!out.length) for (const sc of [...(folder?.scenes ?? [])].filter((x) => !x.orphan && x.sum).slice(-5)) out.push({ kind: "장면", id: sc.id, text: sceneText(sc), at: sc.at ?? 0, s: 0.1 });
-  return out.sort((a, b) => b.s - a.s || (b.at ?? 0) - (a.at ?? 0)).slice(0, limit);
+  if (!out.length) out.push(...scenes().slice(-5).reverse());
+  return out.slice(0, limit);
 }
 
 // 묻기 메시지. mode: memory(기억에서) | free(그냥 AI에게). history: 이 창의 앞 문답 [{q, a}]
-export function askMessages({ question, mode = "memory", hits = [], bot = "", people = [], history = [], wiki = "" }) {
+export function askMessages({ question, mode = "memory", hits = [], bot = "", people = [], history = [], wiki = "", user = "", cast = null }) {
+  const me = userOf(user), others = people.filter((n) => !isUserTag(n) && nk(n) !== nk(me)), say = (s) => nameUser(s, me);
+  const who = `사용자가 맡은 인물: ${me}. 사용자가 '나·내가'라고 하면 ${me}을(를) 말해. 등장인물이나 비중 높은 인물을 꼽을 땐 ${me} 말고 다른 인물을 먼저 이름으로 말하고, ${me}은(는) 사용자가 맡은 주인공이라고 따로 알려 줘. 중괄호로 된 이름 표시는 대답에 쓰지 마.`;
+  const count = cast?.others?.length && wantsWhole(question) ? `\n인물별 기록 수(비중 참고): ${cast.others.map((x) => `${say(x.name)} ${x.n}`).join(", ")}` : "";
   const sys = [runeLore(question),
     mode === "memory"
-      ? `지금 열린 채팅의 기억을 찾아 대답해. 봇: ${bot || "(모름)"} · 등장인물: ${people.slice(0, 20).join(", ") || "(아직 없음)"}\n[기억 조각]·[인물 위키]에 없는 내용은 모른다고 해.\n\n${RUNE_EDIT_RULE}`
+      ? `지금 열린 채팅의 기억을 찾아 대답해. 봇: ${bot || "(모름)"} · 등장인물: ${others.slice(0, 20).join(", ") || "(아직 없음)"}\n${who}${count}\n[기억 조각]·[인물 위키]에 없는 내용은 모른다고 해.\n\n${RUNE_EDIT_RULE}`
       : "이번엔 기억 조각 없이 일반 지식으로 대답해. 이야기 속 사실을 묻는 거라면 '기억에서 찾기'로 물어 달라고 알려 줘."].join("\n\n");
   const msgs = [{ role: "system", content: sys }];
   for (const x of history.slice(-4)) { msgs.push({ role: "user", content: x.q }); msgs.push({ role: "assistant", content: x.a }); }
-  const ctx = mode === "memory" ? `${wiki ? `[인물 위키 — 질문에 나온 인물의 전체 문서]\n${wiki}\n\n` : ""}[기억 조각]\n${hits.length ? hits.map((x, i) => `${i + 1}. (${x.kind}) ${x.text}`).join("\n") : "(찾은 조각 없음)"}\n\n` : "";
+  const ctx = mode === "memory" ? `${wiki ? `[인물 위키 — 질문에 나온 인물의 전체 문서]\n${say(wiki)}\n\n` : ""}[기억 조각]\n${hits.length ? hits.map((x, i) => `${i + 1}. (${x.kind}) ${say(x.text)}`).join("\n") : "(찾은 조각 없음)"}\n\n` : "";
   msgs.push({ role: "user", content: `${ctx}[질문]\n${String(question ?? "").slice(0, 1500)}` });
   return msgs;
 }
@@ -103,10 +128,12 @@ export function parseFixes(text) {
   return out.slice(0, 8);
 }
 export const stripFixes = (text) => String(text ?? "").replace(FIX_RE, "").replace(CYC_RE, "").replace(/\n{3,}/g, "\n\n").trim();
+const rawOf = (f, hit) => { const all = hit.kind === "기록" ? Object.values(f.people ?? {}).flatMap((p) => (p?.records ?? []).map((r) => ({ id: r?.id, t: recordText(p, r) }))) : hit.kind === "장면" ? (f.scenes ?? []).map((x) => ({ id: x?.id, t: x?.sum })) : hit.kind === "추억" ? (f.bonds ?? []).map((x) => ({ id: x?.id, t: `${x?.a}·${x?.b} ${x?.moment}` })) : Object.values(f.wiki?.documents ?? {}).flatMap((d) => (d?.sections ?? []).map((x) => ({ id: x?.id, t: `${d.title} ${x?.body}` }))); return String(all.find((x) => x.id === hit.id)?.t ?? ""); };
 // 기억 조각 하나를 폴더에서 고치거나 지운다(폴더를 직접 바꿈). hit: searchMemory 결과 하나. → true(바꿈) | false
-export function applyFix(folder, hit, fix) {
+// user: 조각을 이름으로 바꿔 보여 줬으면 그 이름 — 원래 {{user}}가 있던 글이면 저장할 때 되돌린다(페르소나 이름을 바꿔도 따라가게)
+export function applyFix(folder, hit, fix, { user = "" } = {}) {
   if (!folder || !hit || !fix) return false;
-  const text = String(fix.text ?? "").trim(), del = fix.kind === "del";
+  const raw = rawOf(folder, hit), text = /\{\{user\}\}/i.test(raw) ? tagUser(String(fix.text ?? "").trim(), userOf(user)) : String(fix.text ?? "").trim(), del = fix.kind === "del";
   if (hit.kind === "기록") { for (const p of Object.values(folder.people ?? {})) { const i = (p?.records ?? []).findIndex((r) => r?.id === hit.id); if (i < 0) continue; if (del) p.records.splice(i, 1); else p.records[i] = { ...p.records[i], act: text.replace(new RegExp(`^${(p.name ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[:：]\\s*`), "").replace(/^\[[^\]]*\]\s*/, "") }; return true; } return false; }
   if (hit.kind === "장면") { const l = folder.scenes ?? [], i = l.findIndex((x) => x?.id === hit.id); if (i < 0) return false; if (del) l.splice(i, 1); else l[i] = { ...l[i], sum: text }; return true; }
   if (hit.kind === "추억") { const l = folder.bonds ?? [], i = l.findIndex((x) => x?.id === hit.id); if (i < 0) return false; if (del) l.splice(i, 1); else l[i] = { ...l[i], moment: text }; return true; }
@@ -121,10 +148,10 @@ export function parseEdits(text) {
 export const stripEdits = (text) => String(text ?? "").replace(EDIT_RE, "").replace(/\n{3,}/g, "\n\n").trim();
 const cutS = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 // 질문에 이름이 나온 인물 문서(없으면 []). all: '모두·전체·다들' 같은 말이면 전부
-export function mentionedDocs(folder, question) {
+export function mentionedDocs(folder, question, { user = "" } = {}) {
   const docs = Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character"), q = nk(question).replace(/\s+/g, "");
   if (/모두|전부|전체|다들|모든 인물|everyone|all/.test(nk(question))) return docs;
-  return docs.filter((d) => [d.title, ...(d.aliases ?? [])].some((n) => { const k = nk(n).replace(/\s+/g, ""); return k.length >= 2 && q.includes(k); }));
+  return docs.filter((d) => [d.title, ...(d.aliases ?? [])].some((n) => { const k = nk(user ? nameUser(n, user) : n).replace(/\s+/g, ""); return k.length >= 2 && q.includes(k); }));
 }
 export function wikiDigest(folder, docs, { maxChars = 14000 } = {}) {
   const profiles = folder?.wiki?.people?.profiles ?? {}, extra = folder?.extra ?? {}, plus = extra.plus ?? {}, out = [];

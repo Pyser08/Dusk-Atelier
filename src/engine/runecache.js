@@ -3,6 +3,7 @@
 import { cachePct, cacheText, diffLines, minTokens } from "./cacheview.js";
 import { converted, convertCost } from "./cachescore.js";
 // kind: normal(정상·시간 탓) · setting(사용자가 고칠 수 있음) · unknown(판단 못 함) · bug(Dusk 쪽 의심)
+const LATE = 0.6, sharedOf = (x) => { const v = Number(x?.hoist?.tokRatio ?? x?.diff?.tokRatio ?? x?.diff?.ratio); return Number.isFinite(v) ? v : -1; };
 export function cacheFacts(r, x = null) {
   const out = [], i = x?.info ?? {}, d = x?.diff, add = (kind, text) => out.push({ kind, text });
   if (!r || r.unread) { add("unknown", "이번 응답의 토큰 기록을 못 읽었어요"); return out; }
@@ -17,6 +18,11 @@ export function cacheFacts(r, x = null) {
   if (co === "chat") add("normal", "지난 대화 글이 바뀐 턴(직접 고치거나 다른 플러그인·정규식이 고침) — 바뀐 자리부터 깨지는 게 정상");
   if (co === "server") add("normal", "보낸 글은 앞 요청과 이어졌는데 서버가 캐시를 안 씀(키 돌려 쓰기·서버 사정)");
   if (co === "ttl") add("setting", "보낸 글은 이어졌는데 앞 요청과 3분 넘게 떨어져 자동 캐시가 사라진 것 같음 — 쉬는 동안엔 ‘캐시 유지 핑’을 3분 간격으로 켜 두면 이어짐");
+  // 12-27 신고 #359·#360: 제공자가 바뀐 턴(prov)과, 원인 판정이 없는데 앞부분은 거의 다 같았던 턴을 'Dusk가 잘못 이어 붙였다'(bug)로 말했다
+  if (co === "prov") add("setting", `이번 답변을 만든 제공자가 앞 요청과 달라짐${i.provider ? `(이번: ${i.provider})` : ""} — 캐시는 제공자마다 따로라 바뀐 턴은 0%가 정상. OpenRouter라면 제공자를 하나로 고정하면 줄어듦`);
+  if (co === "route" || co === "path" || co === "mver" || co === "cfg") add("normal", "요청이 간 길이나 모델·설정이 앞 요청과 달라짐 — 그 턴은 캐시가 새로 시작하는 게 정상");
+  const same = sharedOf(x);   // 앞 요청과 같은 앞부분(0~1). 끝에 붙은 새 글 때문에 '갈라진 자리'는 늘 있다 → 얼마나 앞에서 갈라졌는지로 본다
+  if (same >= LATE && pc < 30 && r.moved && !["server", "ttl", "prov", "chat"].includes(co)) add("normal", `보낸 글은 앞부분 ${Math.round(same * 100)}%가 앞 요청과 같았는데 캐시가 안 됨 — 글은 이어졌으니 서버 쪽 사정(시간이 지나 사라짐, 키나 제공자가 바뀜, 자동 캐시는 보장이 아님)`);
   if (/429|killer|rotat|balanc|pool/i.test(i.host ?? "")) add("setting", `키를 돌려 쓰는 중계(${i.host})로 보낸 것 같음 — 캐시는 키마다 따로라 자주 0%가 됨, 키 하나로 고정하면 이어짐`);
   // 12-18 신고 #271: 이어붙이기·자동 맞춤이 일부러 새로 시작한 턴은 고정해 두던 옛 글을 지금 원본으로 바꿔 보내므로 첫 칸부터 갈라지는 게 정상(그 한 턴만 깨짐)
   if (r.append?.reset) add("normal", `이어붙이기를 일부러 새로 시작한 턴${r.append.why ? `(${String(r.append.why).slice(0, 60)})` : ""} — 쌓아 둔 글을 지금 원본으로 바꿔 보내 앞부분부터 달라지는 게 정상, 이 한 턴만 깨짐`);
@@ -31,7 +37,7 @@ export function cacheFacts(r, x = null) {
   if (i.status >= 400) add("normal", `요청이 오류(HTTP ${i.status})로 끝남`);
   if (r.fb) add("bug", `캐시 맞춤이 3턴 연속 효과가 없어 원래 순서로 돌아감(${r.fb}턴 남음)`);
   if (d && !d.sysSame && r.moved) add("bug", "캐시 맞춤을 했는데도 시스템 글이 앞 요청과 달라짐");
-  if (d && d.where && r.moved && !r.trim && co !== "server" && co !== "chat" && r.n > 2 && r.gap <= 5 * 60e3 && pc < 30 && !out.some((f) => f.kind !== "bug")) add("bug", `맞춤 뒤에도 앞부분이 일찍 갈라짐(${d.where})`);
+  if (d && d.where && r.moved && !r.trim && co !== "server" && co !== "chat" && r.n > 2 && r.gap <= 5 * 60e3 && pc < 30 && !(same >= LATE) && !out.some((f) => f.kind !== "bug")) add("bug", `맞춤 뒤에도 앞부분이 일찍 갈라짐(${d.where})`);
   return out;
 }
 // 신고에 넣는 글: 대화 글 조각은 빼고(withText false) 숫자·자리만

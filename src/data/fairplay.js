@@ -80,7 +80,7 @@ export function createFairPlay(api, { log = (...a) => console.log("[Dusk 공정]
   async function set(v) { on = !!v; await api.pluginStorage.setItem(FAIR_KEY, on ? "on" : "off"); return on ? hook() : true; }
   async function setDice(v) { dice = !!v; await api.pluginStorage.setItem(DICE_KEY, dice ? "on" : "off"); return dice; }
   async function setDiceMode(m) { mode = DICE_MODES.includes(m) ? m : "reinterpret"; await api.pluginStorage.setItem(DICE_MODE_KEY, mode); return mode; }
-  async function setDiceLevel(l) { level = DICE_LEVEL_IDS.includes(l) ? l : "normal"; await api.pluginStorage.setItem(DICE_LEVEL_KEY, level); return level; }
+  async function setDiceLevel(l) { level = DICE_LEVEL_IDS.includes(l) || l === "custom" ? l : "normal"; await api.pluginStorage.setItem(DICE_LEVEL_KEY, level); return level; }
   // 고급 직접 입력: 수치·개수를 저장하고 강도를 'custom'으로 바꾼다.
   async function setDiceCustom(cuts, count) {
     custom = { cuts: normalizeCuts(cuts), count: normalizeCount(count) }; level = "custom";

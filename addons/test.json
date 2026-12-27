@@ -139,8 +139,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/memory.js",
-      "sha256": "02ae657636c2ac4f16d150fca856f062ea153d0f3bc316fbea6844cc4006cdc7",
-      "size": 3339608
+      "sha256": "3596d152dab1a72aa84aa28b521218cb3b955fb393d7aa9dce76efda6c24b68b",
+      "size": 3349515
     },
     {
       "id": "cache",
@@ -176,8 +176,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/cache.js",
-      "sha256": "487006e3b361544e7aad018ffbbdc86a32286e4707e00f4c656f62e23de46e68",
-      "size": 199643
+      "sha256": "d94d936d6f06c7985355d59e89c3f27126acc900a7d48b51c147cc1245349aa5",
+      "size": 200992
     },
     {
       "id": "cards",
@@ -213,8 +213,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/cards.js",
-      "sha256": "49515d7f2073764f98e1170ac93f9993969f6a01a1b721ce2923eca69c21a9a8",
-      "size": 682970
+      "sha256": "1f05a8238552dedd7cf6b03def53a775ed3366d6904cb80acc15995c33c73ee3",
+      "size": 683041
     },
     {
       "id": "protlink",
@@ -247,8 +247,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/protlink.js",
-      "sha256": "0f7b6c03cbb51b22c8d9d8d926826dd8b8981b18684d1b8fc3390a6a54d923c3",
-      "size": 1000821
+      "sha256": "46980b86419b52e30369f8329cc359a1af2a280834c98d20bdfcd3d0dc542b90",
+      "size": 1001477
     },
     {
       "id": "widgets",
