@@ -148,7 +148,10 @@ export function createMoonHost({ win, body, state, prefs, go, moved, close, getC
     if (!make) { wiki = wfrom = null; wst = "old"; return; }
     if (make !== wfrom) { wfrom = make; wiki = make(ctx, { toast: (t) => API?.toast(t), changed: (o) => API?.wiki(o), progress: (o) => API?.prog(o) }); }
     try { const c = await ctx.memory?.switches?.currentChat?.({ fresh: true }); if (!c) { wst = "ok"; API?.wiki({ people: [], lock: [], none: true, noChat: true }); return; } const r = await wiki.load({ chaId: c.chaId, chatId: c.chatId, ci: c.ci, ti: c.ti }); wst = r?.other ? "old" : "ok"; }
-    catch (e) { console.log("[Dusk 달] 인물위키를 읽지 못했어요", e?.stack ?? e); logFailure({ area: "인물 위키 화면", title: "기록을 읽지 못해 옛 화면으로 열어요", error: e }); wst = "old"; }
+    catch (e) { console.log("[Dusk 달] 인물위키를 읽지 못했어요", e?.stack ?? e);
+      // 신고 #362: 저장된 기억을 못 읽은 것뿐인데 '0개를 기억했어요'와 '나머지도 기억하기'가 나와 다시 분석하게 만들었다 → 못 읽었다고 말하고 다시 읽기를 준다
+      if (e?.code === "unreadable") { wst = "ok"; API?.wiki({ people: [], lock: [], none: true }); API?.prog({ total: 0, left: 0, lost: String(e.message) }); return logFailure({ area: "인물 위키 화면", title: "저장된 기억을 읽지 못했어요", error: e }); }
+      logFailure({ area: "인물 위키 화면", title: "기록을 읽지 못해 옛 화면으로 열어요", error: e }); wst = "old"; }
   }
   // 화면마다 다시 읽을 것
   const bad = (e) => { console.log("[Dusk 달] 기억 화면을 읽지 못했어요", e?.stack ?? e); API?.toast(`읽지 못했어요: ${String(e?.message ?? e).replace(/</g, "&lt;")}`); };

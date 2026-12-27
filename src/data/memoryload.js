@@ -31,7 +31,7 @@ export async function inheritFromParent(store, chaId, chatId, messages, folder =
   if (idx.settings?.inject?.forkInherit === false || idx.noInherit?.[k]) return false;
   const list = (await store.botFolders(chaId)).filter((f) => String(f.chatId) !== String(chatId)).sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)).slice(0, 12);
   if (!list.length) return false;
-  const best = await findForkParent(list, (cid) => store.getFolder(String(chaId), String(cid)), messages);
+  const best = await findForkParent(list, (cid) => store.getFolder(String(chaId), String(cid)).catch(() => null), messages);
   if (!best) return false;
   await store.adoptFolder(String(chaId), best.chatId, String(chatId));
   return true;

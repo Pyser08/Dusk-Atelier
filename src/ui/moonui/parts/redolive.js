@@ -1,7 +1,9 @@
 /* ═══ 다시 정리 ═══ 기억 화면의 큰 버튼 아래(12-24 사용자 요청): 아직 정리 안 한 답변과 실패한 기록을 찾아 한 번에 다시 한다.
    세는 것과 돌리는 것은 장기기억 애드온(wikifeed.js redo)이 한다. 옛 애드온이면 버튼이 없다 */
 const RDO = () => HW()?.redo, rdS = () => RDO()?.state?.() ?? null, rdT = (s) => s.stopping ? "멈추고 있어요" : s.paused ? "잠깐 멈췄어요" : s.t ? `정리하고 있어요 ${Math.min(s.n, s.t)}/${s.t}` : "정리하고 있어요";
-{ const m0 = mbtn; mbtn = () => { const R = st.on && st.redo && st.total ? RDO() : null; if (!R) return m0(); const s = rdS();
+/* 저장된 기억을 못 읽었을 때(신고 #362): 다시 읽어 보고, 또 안 되면 다음에 할 일을 알려 준다 */
+FX.memre = async (_, b) => { if (b) { b.disabled = true; b.classList.add("spin"); b.innerHTML = `${ic("loader-circle")}읽고 있어요`; } await Promise.all([H.memLoad?.(), new Promise((r) => setTimeout(r, 500))]); rdPaint(); if (st.lost) toast("또 읽지 못했어요. 리스를 새로고침해 주세요."); else { toast("기억을 다시 읽었어요"); kick(.8); } };
+{ const m0 = mbtn; mbtn = () => { if (st.on && st.lost) return `<button class="wbtn" data-fx="memre">${ic("rotate-cw")}다시 읽기</button>`; const R = st.on && st.redo && st.total ? RDO() : null; if (!R) return m0(); const s = rdS();
     if (s) return `<button class="wbtn rdb" data-fx="redo">${ic("loader-circle")}<span>${rdT(s)}</span></button>`;
     return m0().replace('id="fill"', 'id="fill" data-fx="redo"') + (st.left ? "" : `<button class="wsub" data-fx="redo">${ic("rotate-cw")}${st.bad ? `실패한 ${st.bad}개 다시 정리` : "빠진 것 다시 정리"}</button>`); }; }
 const rdPaint = () => { if (st.tab !== "memory") return; const e = $("#mbtn"); if (!e) return; const s = rdS(), t = $(".rdb span", e); if (s && t) t.textContent = rdT(s); else { const h = mbtn(); if (e.innerHTML !== h) e.innerHTML = h; } };

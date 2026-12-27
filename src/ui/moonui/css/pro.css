@@ -288,7 +288,7 @@ label.dv{background:var(--low);box-shadow:inset 0 0 0 1px var(--line);border-rad
 #app:not([data-w=l])[data-w] .nav button[aria-current] svg{fill:color-mix(in srgb,currentColor 16%,transparent)}#app:not([data-w=l])[data-w] .nav [data-go=find]{transition:transform .35s var(--pop)}#app:not([data-w=l])[data-w] .nav [data-go=find]:active{transform:scale(.92)}
 @media(prefers-reduced-transparency:reduce){#app:not([data-w=l])[data-w] .nav::before,#app:not([data-w=l])[data-w] .nav::after{background:var(--paper);-webkit-backdrop-filter:none;backdrop-filter:none}}
 .ad5>i:not(.on):not(.pa){opacity:.38}
-.toast{touch-action:none}.toast>span{padding:12px 0;cursor:default}
+.toast{touch-action:none;width:max-content;white-space:normal}.toast>span{padding:12px 0;cursor:default;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}.toast button{flex:none;white-space:nowrap}
 /* 숫자는 적어 넣을 수 있다: 숫자 밑의 점선과 연필이 늘 보이고, 적는 동안 연필이 '됐어요'로 바뀐다 */
 .ned{display:grid;place-items:center;flex:none;align-self:center;width:28px;height:28px;margin-left:6px;border-radius:50%;background:color-mix(in srgb,var(--fill) 13%,transparent);color:var(--blue);cursor:pointer;transition:background .16s,color .16s,transform .3s var(--pop)}.ned svg{grid-area:1/1;width:15px;height:15px;transition:transform .3s var(--pop),opacity .12s}.ned svg+svg{opacity:0;transform:scale(.4)}
 label:focus-within>.ned{background:var(--fill);color:var(--onf)}label:focus-within>.ned svg{opacity:0;transform:scale(.4)}label:focus-within>.ned svg+svg{opacity:1;transform:none}label:active>.ned{transform:scale(.86)}
