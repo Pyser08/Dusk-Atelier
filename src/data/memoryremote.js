@@ -9,6 +9,7 @@
 // · Cellar가 없으면 아무것도 하지 않는다(플러그인 저장소 그대로).
 // · 서버로 옮긴 뒤에도 플러그인에 있던 예전 폴더 키는 지우지 않는다(옛 사본 — 끊겼을 때 읽기·되돌리기에 씀).
 import { cellarRequest } from "./cellar.js";
+import { hasKey, unreadableError } from "./memorystore3.js";
 
 export const FLAG_KEY = "dusk.cellar.mem";
 export const QUEUE_KEY = "dusk.cellar.queue";
@@ -202,6 +203,8 @@ export function createMemoryRemote(api, { cellar, log = (...a) => console.log("[
   }
 
   const storage = {
+    // 신고 #362: getItem이 null일 때 '정말 없음'인지. 서버 모드는 서버가 없다고 답했거나(404) 끊긴 동안이다(그때 쓴 것은 다시 이어지면 합친다) → 없음으로 본다
+    has: async (k) => (mode === "remote" && isRemoteKey(k) ? false : hasKey(ps, k)),
     async getItem(k) {
       if (mode !== "remote" || !isRemoteKey(k)) return ps.getItem(k);
       const q = (await loadQueue()).find((x) => x.key === k);
@@ -250,7 +253,7 @@ export function createMemoryRemote(api, { cellar, log = (...a) => console.log("[
       if (mode === "remote") return 0;
       const keys = await attach.folderKeys();
       const items = [];
-      for (const key of keys) { const raw = await ps.getItem(key); if (raw != null) items.push({ key, value: typeof raw === "string" ? raw : JSON.stringify(raw) }); }
+      for (const key of keys) { const raw = await ps.getItem(key); if (raw == null && await hasKey(ps, key)) throw unreadableError(key);   /* 신고 #362: 못 읽은 채로 서버로 바꾸면 그 채팅이 빈 채로 시작한다 */ if (raw != null) items.push({ key, value: typeof raw === "string" ? raw : JSON.stringify(raw) }); }
       let batch = [], bytes = 0;
       const send = async () => {
         if (!batch.length) return;

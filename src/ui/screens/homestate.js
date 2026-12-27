@@ -11,11 +11,12 @@ export async function readState(ctx) {
   const cur = await (M.switches.peekCurrent ? M.switches.peekCurrent({ onChange: () => { if (ctx.state?.tab === "home") ctx.refresh?.(); } }) : M.switches.currentChat());
   if (!cur) return { M, cur: null };
   // 홈은 메시지 본문이 필요 없다: 채팅 통째 읽기·백필 계획(전 메시지 해시)은 하지 않는다(v1.8.1 속도 수정).
+  let lost = false;   // 신고 #362: 저장된 기억이 있는데 못 읽음(없는 것과 다르게 말한다)
   const [sw, idx, folder, trackOn] = await Promise.all([
     M.switches.state(cur.chaId),
     idxP,
-    M.store.getFolder(cur.chaId, cur.chatId).catch(() => null),
+    M.store.getFolder(cur.chaId, cur.chatId).catch((e) => { lost = e?.code === "unreadable"; return null; }),
     trackP
   ]);
-  return { M, cur, sw, idx, folder, trackOn, last: M.injector?.lastRequest?.() ?? null };
+  return { M, cur, sw, idx, folder, lost, trackOn, last: M.injector?.lastRequest?.() ?? null };
 }

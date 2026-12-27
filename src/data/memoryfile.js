@@ -19,13 +19,13 @@ export async function listEroKeys(api) {
 
 
 // only: {chaId, chatId} → 그 채팅 하나만 담는다(채팅 하나 내보내기)
-export async function buildMemoryFile(api, store, { erosync = true, only = null } = {}) {
+export async function buildMemoryFile(api, store, { erosync = true, only = null, missed = null } = {}) {   // missed: 배열을 주면 읽지 못해 빠진 채팅을 담아 준다(신고 #362)
   const idx = await store.getIndex();
   const folders = [];
   for (const f of Object.values(idx.folders ?? {})) {
     if (only && (String(f.chaId) !== String(only.chaId) || String(f.chatId) !== String(only.chatId))) continue;
     const folder = await store.getFolder(f.chaId, f.chatId).catch(() => null);
-    if (folder) folders.push(folder);
+    if (folder) folders.push(folder); else if (Object.values(f.counts ?? {}).some((n) => n > 0)) missed?.push(f);
   }
   const out = { kind: MEMFILE_KIND, v: 1, at: new Date().toISOString(), folders, bots: idx.bots ?? {}, erosync: null };
   if (erosync) {

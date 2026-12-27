@@ -14,6 +14,16 @@ const newIndex = () => ({ v: V3, settings: structuredClone(DEFAULT_SETTINGS), bo
 const parse = (raw) => { try { return markEdited(typeof raw === "string" ? JSON.parse(raw) : raw && typeof raw === "object" ? raw : null); } catch { return null; } };   // 직접 고친 기록 표시를 user로 맞춘다(#320-6)
 const wikiDocs = (w) => Object.keys(w?.documents ?? {}).length;
 
+// 신고 #362: 본가 리스는 큰 값(256KB부터 따로 저장)을 읽다 실패해도 오류 대신 null을 준다. 그걸 '기억이 없는 채팅'으로 보고 빈 폴더를 덮어써서
+//   기록이 통째로 사라지고 위키(런타임이 들고 있던 사본)만 남았다 → null이면 키 목록에 그 키가 있는지 본다.
+// 반환: true = 있는데 못 읽음 · false = 정말 없음 · null = 목록을 볼 수 없음
+export async function hasKey(ps, k) {
+  if (typeof ps?.keys !== "function") return null;
+  try { const L = await ps.keys(); return Array.isArray(L) ? L.includes(k) : null; } catch { return null; }
+}
+export const UNREADABLE = "unreadable";
+export const unreadableError = (k) => Object.assign(new Error("저장된 기억이 있는데 지금 읽지 못했어요. 덮어쓰지 않도록 저장을 멈췄어요. 리스를 새로고침해 주세요."), { code: UNREADABLE, key: k });
+
 // opts.storage: getItem/setItem/removeItem을 가진 저장소(기본 api.pluginStorage). Dusk Cellar가 있으면 memoryremote.js가
 // 채팅 기억 폴더(dusk.mem.v3.f.*)만 서버로 보낸다(1.8.3).
 export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = globalThis, onPrune = null } = {}) {
@@ -24,10 +34,26 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
   // 신고 #311: Dusk Cellar 모드는 큰 폴더(수 MB)를 올리는 데만 10초 넘게 걸린다 → 쓰기 상한은 크기에 맞춰 늘린다(1MB마다 10초, 최대 2분)
   const timed = (p, what, wait = IO_WAIT) => { let t = null; const late = new Promise((_, rej) => { t = (timers.setTimeout ?? setTimeout)(() => rej(new Error(`${what}: 저장소가 ${Math.round(wait / 1000)}초 동안 답하지 않았어요`)), wait); t?.unref?.(); }); return Promise.race([Promise.resolve(p), late]).finally(() => (timers.clearTimeout ?? clearTimeout)(t)); };
   // 웹 리스는 막 켰을 때 'Failed to load plugin storage index'로 읽기가 잠깐 실패할 수 있다. 잠깐 쉬고 두 번 더 읽어 본다.
+  // 신고 #362: null인데 저장소에는 있는 키면 '없음'이 아니라 '못 읽음'이다 → 다시 읽어 보고, 그래도 안 되면 오류(부른 쪽이 빈 폴더로 덮어쓰지 않게)
+  const UNREAD_MS = 15000, unread = new Map();   // key → 마지막으로 못 읽은 때(그 뒤 잠깐은 기다리지 않고 한 번만 읽어 본다)
+  const listed = async (k) => {
+    const has = await (typeof storage?.has === "function" ? storage.has(k) : hasKey(ps, k));
+    if (has !== null || !k.startsWith(FOLDER_PREFIX)) return !!has;
+    const meta = parse(pend.has(INDEX_KEY) ? pend.get(INDEX_KEY) : await ps.getItem(INDEX_KEY))?.folders?.[k.slice(FOLDER_PREFIX.length)];   // 키 목록이 없는 곳: 우리 목록에 내용이 있다고 적혀 있나
+    return Object.values(meta?.counts ?? {}).some((n) => n > 0);
+  };
   const readRetry = async (k) => {
+    const once = Date.now() - (unread.get(k) ?? -Infinity) < UNREAD_MS;
     for (let n = 0; ; n++) {
-      try { return await timed(ps.getItem(k), `읽기 ${k}`); }
-      catch (e) { if (n >= 2) throw e; await new Promise((r) => setTimeout(r, n ? 1200 : 400)); }
+      try {
+        const raw = await timed(ps.getItem(k), `읽기 ${k}`);
+        if (raw == null && await timed(listed(k), `키 목록 ${k}`)) throw unreadableError(k);
+        unread.delete(k); return raw;
+      } catch (e) {
+        const lost = e?.code === UNREADABLE;
+        if (n >= 2 || (lost && once)) { if (lost) unread.set(k, Date.now()); throw e; }
+        await new Promise((r) => setTimeout(r, n ? 1200 : 400));
+      }
     }
   };
   let chain = Promise.resolve();
@@ -110,8 +136,10 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
     if (touchT) { (timers.clearTimeout ?? clearTimeout)(touchT); touchT = null; }
     for (const [fk, t] of [...touches]) {
       if (only && !only(fk)) continue;
-      const folder = pend.has(fk) ? ownPend(fk) : await readFolder(t.chaId, t.chatId);
-      if (folder) { applyTouches(fk, folder); await set(fk, folder, { defer: true }); }   // 횟수만 바뀌므로 인덱스는 쓰지 않는다
+      try {
+        const folder = pend.has(fk) ? ownPend(fk) : await readFolder(t.chaId, t.chatId);
+        if (folder) { applyTouches(fk, folder); await set(fk, folder, { defer: true }); }   // 횟수만 바뀌므로 인덱스는 쓰지 않는다
+      } catch (e) { if (e?.code !== UNREADABLE) throw e; }   // 신고 #362: 못 읽는 폴더의 횟수는 버린다(다른 폴더의 저장까지 막지 않게)
       touches.delete(fk);
     }
   });
@@ -138,7 +166,7 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
       return r;
     } finally { raws.delete(k); }
   };
-  const rm = (k) => { pend.delete(k); pendBody.delete(k); raws.delete(k); parsed.delete(k); return ps.removeItem(k); };
+  const rm = (k) => { pend.delete(k); pendBody.delete(k); raws.delete(k); parsed.delete(k); unread.delete(k); return ps.removeItem(k); };
 
   // 직접 바꾸지 않은 기억 넣기 토큰은 기본값을 따라간다(settings.edited = 직접 바꾼 키)
   const withFollow = (idx) => { idx.settings.edited = followDefaults(idx.settings, DEFAULT_SETTINGS, idx.settings.edited, DUSK_FOLLOW); return idx; };
@@ -165,6 +193,13 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
     return id;
   };
   const readFolder = async (chaId, chatId) => { const f = await get(FOLDER_PREFIX + folderIdOf(chaId, chatId)); return f?.v === V3 ? f : null; };
+  const softFolder = (chaId, chatId) => readFolder(chaId, chatId).catch((e) => { if (e?.code !== UNREADABLE) throw e; return null; });   // 여럿을 모아 볼 때: 못 읽는 것 하나 때문에 전부 막지 않는다
+  // 모두 지우기는 목록을 못 읽어도 된다(그때는 저장소의 키로 폴더를 찾는다) — 못 읽는 상태에서 빠져나올 길
+  const indexToWipe = () => readIndex().catch(async (e) => {
+    if (e?.code !== UNREADABLE) throw e;
+    const idx = indexOf(null); for (const k of (await api.pluginStorage?.keys?.()) ?? []) if (String(k).startsWith(FOLDER_PREFIX)) idx.folders[k.slice(FOLDER_PREFIX.length)] = {};
+    return idx;
+  });
   const blank = (chaId, chatId, extra) => ({ ...emptyFolder(chaId, chatId, extra), v: V3, wiki: null });
 
   // 인물 위키가 '런타임(리수폿 컨트롤러) 밖'에서 바뀌었을 때 알리는 구독자. 화면이 저장소에 직접 쓴 위키를
@@ -252,8 +287,8 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
       for (const [id, f] of Object.entries(idx.folders)) if (f.chaId === String(chaId)) { touches.delete(FOLDER_PREFIX + id); await rm(FOLDER_PREFIX + id); delete idx.folders[id]; }
       delete idx.bots[String(chaId)]; await set(INDEX_KEY, idx);
     }),
-    resetAll: () => removing(async () => Object.keys((await readIndex()).folders).map((id) => FOLDER_PREFIX + id), async () => {
-      const idx = await readIndex();
+    resetAll: () => removing(async () => Object.keys((await indexToWipe()).folders).map((id) => FOLDER_PREFIX + id), async () => {
+      const idx = await indexToWipe();
       touches.clear();
       for (const id of Object.keys(idx.folders)) await rm(FOLDER_PREFIX + id);
       await set(INDEX_KEY, { ...newIndex(), settings: idx.settings, pot: idx.pot, rev: idx.rev, potBots: idx.potBots, potChars: idx.potChars });
@@ -267,7 +302,7 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
     botFolders: async (chaId) => Object.values((await readIndex()).folders).filter((f) => f.chaId === String(chaId)),
     botPeople: async (chaId) => {
       const list = Object.values((await readIndex()).folders).filter((f) => f.chaId === String(chaId));
-      return botPeople(await Promise.all(list.map((f) => readFolder(f.chaId, f.chatId))));
+      return botPeople(await Promise.all(list.map((f) => softFolder(f.chaId, f.chatId))));
     },
 
     // 리수폿 가져오기. bundle = 파일 내용(문자열·객체). 더 새 위키(revision)만 덮어쓰고, 인증 키는 받지 않는다.
@@ -305,7 +340,7 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
       if (v2?.v === 2) {
         idx = indexV2toV3(v2); idx.migratedFrom = 2; idx.folders = {};
         for (const [id, meta] of Object.entries(v2.folders ?? {})) {
-          const f = await get(V2_FOLDER + id);
+          const f = await get(V2_FOLDER + id).catch((e) => { if (e?.code !== UNREADABLE) throw e; return null; });
           if (f?.v !== 2) continue;
           await writeFolder(idx, folderV2toV3(f)); n++; void meta;
         }
