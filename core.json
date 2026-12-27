@@ -1,9 +1,9 @@
 {
-  "version": "2.8.1",
-  "sha256": "3f2e48752e8ca7e9c3290bf84ca42d882ba4ecfa44aef8088928b7911a08596c",
-  "file": "core-2.8.1-3f2e48752e8c.gz",
-  "size": 8531943,
-  "gz": 2857012,
-  "loader": 1,
-  "sig": "8f83d2feabdb647d1d57b347720bc66b26e08798f10cc5ede4bf6b13636aef9ebbdfd8f7460a6b9cbbdedaf3d7709c6ccaf49d85ee0ef1b51e32d617707001e9"
+  "version": "2.8.2",
+  "sha256": "9978566a1cc54baee610f0a39c171652bd753c537818e651b4d8c13bfd99298e",
+  "file": "core-2.8.2-9978566a1cc5.gz",
+  "size": 8536254,
+  "gz": 2858353,
+  "loader": 2,
+  "sig": "98f319e7e20fced5a2d42bac8795ad758f8890288eca09deeb9833b8d33ecac7861d02fa2e0b49ce3d938029b664d41c6cde38eb9720a52883b9e67e9356c02a"
 }
