@@ -1,5 +1,6 @@
 // 장기기억 v3 저장소: v2와 같은 메서드 + 채팅별 인물 위키(wiki) + 리수폿 가져오기. 직렬 쓰기 큐.
 // v2·v1 원본 키는 지우지 않는다(백업으로 남김). 인덱스를 마지막에 써서 중간에 끊겨도 다시 이전된다.
+import { forgetResume } from "./callresume.js";
 import { pruneRecords } from "../engine/memorygrade.js";
 import { DEFAULT_SETTINGS, INDEX_KEY as V2_INDEX, FOLDER_PREFIX as V2_FOLDER, LEGACY_KEY, folderIdOf, emptyFolder, countsOf, migrateV1 } from "./memorystore.js";
 import { markEdited } from "../engine/markedited.js";
@@ -166,6 +167,7 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
       return r;
     } finally { raws.delete(k); }
   };
+  const forget = (hit) => forgetResume(api, hit).catch(() => {});   // 신고 #365에서 만든 '읽은 데까지' 칸도 같이 지운다
   const rm = (k) => { pend.delete(k); pendBody.delete(k); raws.delete(k); parsed.delete(k); unread.delete(k); return ps.removeItem(k); };
 
   // 직접 바꾸지 않은 기억 넣기 토큰은 기본값을 따라간다(settings.edited = 직접 바꾼 키)
@@ -278,19 +280,20 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
     }),
     deleteFolder: (chaId, chatId) => removing(() => [FOLDER_PREFIX + folderIdOf(chaId, chatId)], async () => {
       const idx = await readIndex(); const id = folderIdOf(chaId, chatId);
-      touches.delete(FOLDER_PREFIX + id); await rm(FOLDER_PREFIX + id); delete idx.folders[id];
+      touches.delete(FOLDER_PREFIX + id); await rm(FOLDER_PREFIX + id); delete idx.folders[id]; await forget((k) => k === `${chaId}::${chatId}`);
       idx.noInherit = { ...(idx.noInherit ?? {}), [`${chaId}|${chatId}`]: true };   // 2.2.4 사용자가 지운 채팅 기억은 분기 원본에서 다시 가져오지 않는다
       await set(INDEX_KEY, idx);
     }),
     deleteBot: (chaId) => removing(async () => Object.entries((await readIndex()).folders).filter(([, f]) => f.chaId === String(chaId)).map(([id]) => FOLDER_PREFIX + id), async () => {
       const idx = await readIndex();
       for (const [id, f] of Object.entries(idx.folders)) if (f.chaId === String(chaId)) { touches.delete(FOLDER_PREFIX + id); await rm(FOLDER_PREFIX + id); delete idx.folders[id]; }
-      delete idx.bots[String(chaId)]; await set(INDEX_KEY, idx);
+      delete idx.bots[String(chaId)]; await set(INDEX_KEY, idx); await forget((k) => k.startsWith(`${chaId}::`));
     }),
     resetAll: () => removing(async () => Object.keys((await indexToWipe()).folders).map((id) => FOLDER_PREFIX + id), async () => {
       const idx = await indexToWipe();
       touches.clear();
       for (const id of Object.keys(idx.folders)) await rm(FOLDER_PREFIX + id);
+      await forget(() => true);
       await set(INDEX_KEY, { ...newIndex(), settings: idx.settings, pot: idx.pot, rev: idx.rev, potBots: idx.potBots, potChars: idx.potChars });
     }),
 

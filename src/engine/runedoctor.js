@@ -28,6 +28,7 @@ export const DUSK_SETTINGS = Object.freeze({
   "inject.geminiPdf": { check: bool, label: "Gemini 3 PDF 모드" },
   "inject.wikiPdf": { check: bool, label: "장기기억 PDF(보조 모델)" },
   "inject.raw": { check: bool, label: "원문 회상" },
+  "inject.world": { check: bool, label: "장소·물건·소문 기억하기(장소·물건·단체·소문·인물 목표 기록)" },   // 신고 #364
   "inject.lang": { check: oneOf("ko", "en", ""), label: "응답 언어 안내" },
 });
 export const RISU_SETTINGS = Object.freeze({
@@ -128,6 +129,7 @@ export function doctorMessages(snapshot, { question = "", focus = "general", con
     "- 캐시가 되는지는 '메인 요청 캐시 집계'로 판단해. 높은 기록 한두 번만 보고 정상이라고 하지 마. 그 기록은 모두 메인 요청이니, 낮은 값을 보조 모델 탓으로 돌리지 마.",
     "- 요약에 없는 일반 지식(어떤 주소·업체는 캐시가 안 된다 등)은 sure를 high로 하지 마. 캐시 기록에 그 연결로 캐시된 적(캐시 % > 0)이 있으면 '그 연결은 캐시가 안 된다'고 말하지 마.",
     "- 기억·인물 위키 기록이 안 되는 문제는 '최근 실패 기록'과 '최근 동작 기록'의 fail에 적힌 이유를 먼저 근거로 삼아. 요청 기록의 '기타'나 'Cellar 저장' 실패를 보조 모델 실패라고 하지 마.",   // 신고 #333
+    "- 장소·물건·단체·소문이 기록되지 않는다는 문제: Dusk는 인물만이 아니라 이것들도 기록할 수 있어. '장소·물건·소문 기억하기'(inject.world, 처음엔 꺼짐)를 켜면 다음 답변부터 모여서 인물위키의 장소·물건·단체·소문 칸에 보여. 꺼져 있으면 그게 원인이니 켜기를 제안해. '위키는 인물만 된다'고 말하지 마. 켜져 있는데도 비면 '최근 실패 기록'을 봐.",   // 신고 #364
     "- PDF: Dusk의 'Gemini 3 PDF 모드'는 리스가 직접 보내는 채팅에만 쓰여. 프로바이더 플러그인(유미 등)으로 보내는 채팅은 그 플러그인의 PDF 설정을 따르는데, 그 설정이 켜졌는지는 이 요약에 없어. 꺼져 있다고 말하거나 켜라고 하지 말고, '프로바이더에서 이미 켰다면 그대로 두면 된다'고만 알려 줘.",   // 신고 #332
     '답은 JSON 하나만: {"summary":"한두 문장","causes":[{"text":"원인","sure":"high|mid|low"}],"actions":[{...,"why":"..."}],"manual":["사용자가 직접 할 일"],"report":false}',
   ].join("\n");

@@ -85,6 +85,8 @@ FX.tlr = (k) => k[0] === "!" ? runW(k.slice(1)) : go1(async () => { await TLM[+k
   return a0(k, b); }; }
 FX.move = (m) => go1(async () => { await H.move(m !== "re"); }); FX.lnchat = (i) => runW("from", null, W.line[+i]);
 
+FX.wdon = () => { setCfg("dev.world", true); kick(.5); toast("켰어요. 다음 답변부터 기억해요", ["되돌리기", () => setCfg("dev.world", false)]); };
+
 /* ── 이야기 목록 ── */
 FX.wgnew = (id) => { const p = wp(id), i = p.goal.length; p.goal.push(["", 0, "on"]); closePan(); const k = `${id}.goal.${i}`; ed(k, `${p.n}, 이루려는 일`, gf(p, i), { ic: "target", fresh: 1, del: [id + ".goal", i] }); after0(() => openEd($("#wad"), k)); };
 WLX.line = () => { const nw = st.lso !== "old", n = W.line.length, idx = W.line.map((_, i) => i); if (!n) return none1; if (!nw) idx.reverse(); return `<div class="lnh"><p class="qbs"><b>${W.line.reduce((s, x) => s + x[1].length, 0)}</b> 장면, 이야기 속 ${n}일</p>${chips("lso", [["new", "최근부터"], ["old", "처음부터"]], nw ? "new" : "old", "순서")}</div><ol class="tl big">${idx.map((i) => { const [d, L, M] = W.line[i]; return `<li data-day0="${esc(d)}"><h3>${esc(d)}<button class="mz-ub" data-fx="lnm:${i}" aria-label="${esc(d)}에서 더 하기">${ic("ellipsis")}</button></h3>${L.map((t, j) => { const m = M?.[j] ?? ["", []], P = m[1].map(wp).filter(Boolean); return `<button ${ed(`w.line.${i}.1.${j}`, d, null, { ic: "history" })}>${tx(t)}${m[0] || P.length ? `<span class="scl"><span class="sub">${esc(m[0])}</span>${P.length ? `<span class="scf" role="img" aria-label="${esc(P.map((p) => p.n).join(", "))}">${P.slice(0, 8).map((p) => face(p, 22)).join("")}</span>` : ""}</span>` : ""}</button>`; }).join("")}</li>`; }).join("")}</ol>`; };

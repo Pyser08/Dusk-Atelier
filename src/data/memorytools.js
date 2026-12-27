@@ -10,6 +10,7 @@ import { PersonaNameController } from "../engine/pot/persona-name.js";
 import { SummaryController } from "./pot/summary-controller.js";
 import { WriterController } from "./pot/writer-controller.js";
 import { PeopleImportController } from "./pot/people-import.js";
+import { loreSlimmer } from "./loreslim.js";
 
 const busyOf = (list) => () => list.some((c) => c && (c.status().running || ["running", "applying"].includes(c.status().phase)));
 
@@ -23,7 +24,9 @@ export function makeTools({ api, rt, sourceLibrary, llmCall }) {
   const refresh = new PersonRefreshController({ ...base, sourceLibrary, sourceReader, ...llm });
   const summary = new SummaryController({ ...base });
   const writer = new WriterController({ ...base, sourceLibrary, ...llm });
-  const importer = new PeopleImportController({ ...base });
+  // 신고 #365: 로어북이 아주 많은 봇에서도 기본 성격을 만들 수 있게(그 인물과 상관없는 글은 빼고 읽는다)
+  const slim = loreSlimmer(api), importer = new PeopleImportController({ ...base, api: slim.api }), runCharacters = importer.runCharacters.bind(importer);
+  importer.runCharacters = (ids, opt) => { const docs = rt.wiki.snapshot?.()?.documents ?? {}; return slim.only((ids ?? []).flatMap((id) => [docs[id]?.title, ...(docs[id]?.aliases ?? [])]).filter(Boolean), () => runCharacters(ids, opt)); };
   const all = [field, command, metric, refresh, summary, writer, importer];
   const recovery = new WriterRecoveryController({ ...base, sourceLibrary, isBusy: busyOf([...all, rt.auto]) });
   const persona = new PersonaNameController({ api, settingsStore: rt.settings, wikiController: rt.wiki, isBusy: busyOf(all) });
