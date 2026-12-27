@@ -87,7 +87,6 @@ export const NSFW_SHAPE = Object.freeze({
   sexual: { eroticInterest: 50, sexualSpontaneity: 50, sexualOpenness: 50, sexualMomentum: 50 },
   axes: { initiative: 50, spontaneity: 50, directness: 50, goalPersistence: 50, obsessiveness: 50, publicOpenness: 50, retaliation: 50, extremity: 50 },
   pref: { f: 0, m: 100, x: 0 },
-  positions: [{ label: "체위·장소·플레이 이름(한국어)", kind: "position | place | play", preference: "preferred | neutral | disliked", reason: "짧은 근거(한국어)" }],
   seduction: { frequency: 50, directness: 50, styles: ["짧은 구(한국어)"], situations: ["짧은 구(한국어)"] },
   humor: { frequency: 50, directness: 50, styles: [], situations: [] },
   ...HUMAN_SHAPE,
@@ -99,9 +98,9 @@ const NSFW_RULES_LIST = [
   "sexual: four 0-100 integers — eroticInterest (how often and how strongly they want sex), sexualSpontaneity (how little time, commitment and conditions they need before sex), sexualOpenness (how open they are about kinds of sex and talking about it), sexualMomentum (how hard they keep going once started).",
   "axes: eight 0-100 integers for general behaviour — initiative (starts things), spontaneity (acts on the mood), directness (says what they mean), goalPersistence (keeps chasing a goal), obsessiveness (fixates on one person or thing), publicOpenness (shows it in front of others), retaliation (pays back what was done), extremity (how far the means escalate).",
   "pref: the percentage of sexual attraction to women (f), men (m) and others (x), summing to 100, inferred from the data when not stated.",
-  "positions: 8 to 12 preferred and 4 to 6 disliked items in total, spread over three kinds — kind position (sex positions: 정상위, 후배위, 기승위, 역기승위, 69, 선 채로, 옆으로 누워서, 무릎 꿇고, 들어 올려서…), kind place (where to have sex: 침대, 샤워실, 욕조, 차 안, 사무실, 소파, 창가, 야외, 호텔…) and kind play (concrete acts and touches: 목 애무, 귓불 깨물기, 가슴 애무, 커닐링구스, 펠라치오, 핑거링, 스팽킹, 눈 가리기, 손목 묶기, 더티 토크, 거울 앞, 질내사정…). Give at least 3 preferred of each kind. Each must follow from this character's personality, sexual desire and paraphilia; the paraphilia must show up in the play items. Write each label as the one term Korean adult readers actually use: a native Korean word when that is what people say (정상위, not 미션어리), an established loanword when that is the common term (펠라치오, 스팽킹, 핑거링, 더티 토크), never English letters, never a literal translation nobody uses (not 엉덩이 때리기 for spanking), no parentheses or second name. Never an emotional condition or value such as mutual respect.",
+  // 12-27 체위·장소·플레이는 AI에게 묻지 않는다(요청문이 노골적이라 자주 막힘) → positionpick.js가 수치·성격으로 고른다
   "seduction and humor: how they seduce and how they joke about sex — frequency and directness 0-100, styles as short phrases, situations as short phrases.",
-  "Write labels, reasons, styles and situations in Korean. Keep the enum values (preferred, neutral, disliked) in English.",
+  "Write styles and situations in Korean.",
   HUMAN_RULES,
   "lustMult 0.5-2: how fast arousal builds vs an average person, from eroticInterest, spontaneity, initiative and personality. past: partners they had sex with before the story per the source/lorebook, with count (estimate and set source estimated when no number is given); empty if none.",
 ];
@@ -116,7 +115,7 @@ export const GENERAL_RULES = [
   "axes: eight 0-100 integers — initiative (starts things), spontaneity (acts on the mood), directness (says what they mean), goalPersistence (keeps chasing a goal), obsessiveness (fixates on one person or thing), publicOpenness (shows feelings in front of others), retaliation (pays back what was done), extremity (how far the means escalate).",
   HUMAN_DAILY_RULES,
 ].join(" ");
-export const NSFW_ADULT_SHAPE = Object.freeze({ ...pick(NSFW_SHAPE, ["sexual", "pref", "positions", "seduction", "humor"]), ...HUMAN_BED_SHAPE, lustMult: 1, past: NSFW_SHAPE.past });
+export const NSFW_ADULT_SHAPE = Object.freeze({ ...pick(NSFW_SHAPE, ["sexual", "pref", "seduction", "humor"]), ...HUMAN_BED_SHAPE, lustMult: 1, past: NSFW_SHAPE.past });
 export const NSFW_ADULT_RULES = NSFW_RULES_LIST.filter((r) => !r.startsWith("axes:") && r !== HUMAN_RULES).concat([HUMAN_BED_RULES]).join(" ").replace("lustMult 0.5-2: how fast arousal builds vs an average person, from eroticInterest, spontaneity, initiative and personality.", "lustMult 0.5-2: how fast arousal builds vs an average person, from eroticInterest, sexualSpontaneity and personality.");
 // 성인 칸(성적 수치·체위·침대 항목)이 있는지 — 일반 칸만 든 객체는 '성인 프로필 없음'
 export const hasAdultNsfw = (n) => !!n && (Object.keys(n.sexual ?? {}).length > 0 || (n.positions ?? []).length > 0 || !!n.ext || (n.zones ?? []).length > 0);

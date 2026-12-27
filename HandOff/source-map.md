@@ -155,7 +155,7 @@
 - `potstorage.js` (83줄) 리수폿 컨트롤러가 쓰는 저장소(pluginStorage 모양)를 Dusk 저장소 v3 위에 얹는 어댑… — scopeIdsOf, createPotStorage
 - `presets.js` (140줄) — loadPresets, savePresets, snapshotOf, recordActive, applyPreset
 - `prices.js` (34줄) 모델 가격표(12-01, 장기기억 애드온): OpenRouter 공개 모델 목록(키 없이 GET)을 … — PRICE_KEY, createPrices
-- `profileseed.js` (209줄) addon-rebuild: 인물 기본 성격 + 채팅별 NSFW 값을 미리 만들어 둔다. — personaInfo, currentChatObj, userNsfwNeed, missingAxes, fillAxes
+- `profileseed.js` (212줄) addon-rebuild: 인물 기본 성격 + 채팅별 NSFW 값을 미리 만들어 둔다. — personaInfo, currentChatObj, userNsfwNeed, missingAxes, fillAxes
 - `protlink.js` (230줄) ProtLink+ (v1.9.2): Proton Drive 공유 링크를 캐릭터·모듈·플러그인에 연결해… — PL_KEY, PL_LINKS, REALM_BLOCKED, PL_SET, NO_REACH_TEXT
 - `providerhook.js` (117줄) 프로바이더 사용량 훅 받기(12-14). 리스는 양쪽 헤더가 서로를 허락한 플러그인의 메시지만 전달하… — startProviderHook, pluginPresent, PM_HOOK_ID, pmEnvelope, PM_HOOK_DEF
 - `quietmemory.js` (18줄) 12-14 캐싱 애드온은 장기기억에 끼워 쓰므로 켜면 장기기억도 켜진다. 사용자가 고른 건 캐싱뿐이니… — QUIET_KEY, QUIET_TEXT, quietMemory
@@ -433,7 +433,7 @@
 - `namecard.js` (178줄) 장기기억 애드온(0.3.22): 응답 본문의 인물 이름 → 누르면 뜨는 상태창(순수). 스크립트 없이… — statusCardHtml, PC_OPEN_CSS, TAB_CSS, LINK_MAX, linkNames
 - `namekr.js` (34줄) addon-rebuild: 띄어쓰기 없는 한국 이름(성 한 글자 + 이름) 맞추기 — 애드온 전용(e… — KO_SURNAMES, sameKoreanPerson, canonNameKo, koGivenName
 - `nsfwlife.js` (396줄) 장기기억 애드온: 인물의 '살아 있는' 상태를 엔진만으로 계산한다(모델 호출 없음, 순수). — TEMP_LEN, emptyLife, docByName, cycleOf, phaseOf
-- `nsfwprofile.js` (204줄) addon-rebuild: 인물 NSFW 값(채팅별, 장기기억 폴더 folder.nsfw[문서 id]… — SEX_LABEL, AXIS_LABEL, SEX_KEYS, cleanPosLabel, POS_MAX
+- `nsfwprofile.js` (203줄) addon-rebuild: 인물 NSFW 값(채팅별, 장기기억 폴더 folder.nsfw[문서 id]… — SEX_LABEL, AXIS_LABEL, SEX_KEYS, cleanPosLabel, POS_MAX
 - `ooc.js` (17줄) 신고 #253·#255 (순수): OOC(캐릭터 밖에서 작가와 나누는 상담·설정 점검)를 기억이 '읽… — dropOoc, onlyOoc, OOC_RULE
 - `openitems.js` (4줄) 열린 항목(약속·복선) 고르기 — 코어 홈 화면도 쓴다 — isClosed, openItems
 - `outlen.js` (68줄) 12-07 출력량(사용자 요청): 요청 맨 앞에 '본문 글자 수 몇 자 이상 몇 자 이하'(추론 제외… — OUTLEN_MARK, OUTLEN_TAIL, normalizeOutLen, outLenText, bodyLen
@@ -458,6 +458,7 @@
 - `personview.js` (80줄) 인물 페이지용 순수 로직: 위키 문서 찾기 → '지금 상태' 카드, Dusk 기록·위키 변화·관계·약… — TL_FILTERS, findDoc, stateOf, timelineOf, countsOf
 - `pmstats.js` (53줄) 유미(Provider Manager)가 스스로 남기는 '사용량 통계'에서 이번 답의 토큰을 읽는다(순… — PM_STATS_KEY, unpackStats, statRows, statDelta, pickStat
 - `pool.js` (9줄) 12-10 속도(사용자): 서로 기다릴 필요 없는 AI 호출을 최대 n개씩 동시에. 결과는 넣은 순서… — PAR_CALLS, pool
+- `positionpick.js` (63줄) 성인 프로필의 체위·장소·플레이 첫 목록을 프로그램이 고른다(순수, AI 호출 없음). — PICK_LISTS, eraOf, maybeMinor, aboutOf, worldOf
 - `pot-dedupe.js` (36줄) 같은 이름 인물을 새 문서로 또 만들지 않게 하는 보정(Dusk 쪽 코드). 리스바드 BardWiki… — redirectDuplicateCreates
 - `potmodelsfill.js` (12줄) 신고 #53(장기기억 애드온, 순수): 간단 설정 '내 API'는 주소 칸이 없는 공급자(OpenRo… — potModelsFilled
 - `pregedit.js` (54줄) 12-05 임신 상태 직접 바꾸기(순수). 위키 '월경·임신' 칸(cycle.state)과 나의 주기… — PREG_MAX_WEEKS, pregWeeks, editPregnancy, editCycleDay, cycleDayNow
@@ -960,7 +961,7 @@
 - `modeladv.js` (66줄) 고급 모델 설정(고급 모드): 공급자 전체 · 모델 목록 불러오기 · 온도/최대 출력/문맥/제한시간 …
 - `moonextra.js` (20줄) '달' 기억 첫 화면에 더 보여 줄 값(12-23). 모두 이미 저장된 기록에서 읽기만 한다. AI …
 - `moonfeed.js` (61줄) '달' 관계도, 나뉜 채팅, 스킬 화면의 데이터 쪽. 원래 화면(relmap, branches, me…
-- `nsfwcard.js` (240줄) addon-rebuild: 인물 위키 NSFW 탭의 성인 프로필 카드 — 이 채팅 장기기억(folde…
+- `nsfwcard.js` (244줄) addon-rebuild: 인물 위키 NSFW 탭의 성인 프로필 카드 — 이 채팅 장기기억(folde…
 - `people.js` (332줄) 
 - `personbcss.js` (124줄) 2.4.0 인물 위키 B안 '캐릭터 카드'(HandOff/NEWUI-2.4.0.md 4): 위 전체 …
 - `personv2.js` (756줄) v1.8.3 인물 위키 개편: 머리 + 탭(요약 / 관계 / 상세 정보 / 기록). 넓은 화면(@co…

@@ -59,7 +59,7 @@ test("무작위 성적 수치: 사용자가 고친 값은 덮지 않음", () => 
 
 test("묶음 성격 지시문: nsfw 켜면 사람마다 nsfw 모양·규칙이 붙고, 끄면 없음", () => {
   const on = peopleImportBatchPrompt([{ name: "가", aliases: [], source_refs: ["r"] }], [{ ref: "r", content: "c" }], "req:z", { nsfw: true });
-  assert.match(on, /"nsfw":\{"sexual"/); assert.match(on, /kind position/); assert.doesNotMatch(on, /adult character|adult person|adult roleplay/);
+  assert.match(on, /"nsfw":\{"sexual"/); assert.doesNotMatch(on, /kind position|"positions"/); assert.doesNotMatch(on, /adult character|adult person|adult roleplay/);
   assert.doesNotMatch(peopleImportBatchPrompt([{ name: "가", aliases: [], source_refs: ["r"] }], [{ ref: "r", content: "c" }], "req:z", {}), /"nsfw"/);
 });
 

@@ -413,8 +413,8 @@ PeopleImportController.prototype.runNsfw=async function(people,{part='all'}={}){
   const adultOnly=part==='adult',SHAPE=adultOnly?NSFW_ADULT_SHAPE:NSFW_SHAPE,RULES=adultOnly?NSFW_ADULT_RULES:NSFW_RULES;
   const byId={},failed=[],loreChecked=[];if(!people?.length)return{byId,failed,loreChecked};
   const settings=this.settingsStore.snapshot(),preset=peopleImportPreset(settings),requestRef=`req:people_nsfw_${peopleImportFnv(`${people.map((p)=>p.id).join('|')}|${Date.now()}`)}`;
-  const askD=Boolean(settings.sexualDesireEnabled),askK=Boolean(settings.paraphiliaEnabled),loreOf={};
-  for(const p of people){if(!p.lore||!(askD||askK))continue;try{const found=await collectPeopleKeywordSources(this.api,[p.name,...(p.aliases||[])]);const text=found.sources.map((x)=>`[${x.label}] ${x.content}`).join('\n\n').slice(0,6000);if(text)loreOf[p.id]=text;}catch{/* 이 인물 이름에 맞는 카드·로어북 없음 */}}
+  const askD=Boolean(settings.sexualDesireEnabled),askK=Boolean(settings.paraphiliaEnabled),loreOf={},ownLore={};
+  for(const p of people){if(!p.lore||!(askD||askK))continue;try{const found=await collectPeopleKeywordSources(this.api,[p.name,...(p.aliases||[])]);const text=found.sources.map((x)=>`[${x.label}] ${x.content}`).join('\n\n').slice(0,6000);if(text)loreOf[p.id]=text;const own=found.sources.filter((x)=>[p.name,...(p.aliases||[])].some((n)=>n&&String(x.label||'').includes(n))).map((x)=>x.content).join('\n').slice(0,4000);if(own)ownLore[p.id]=own;/* 그 인물 이름이 제목인 로어북 */}catch{/* 이 인물 이름에 맞는 카드·로어북 없음 */}}
   const withLore=people.some((p)=>loreOf[p.id]);
   const sexShape=withLore?{...(askD?{sexual_desire:'Korean prose <=700 or exact 미확인'}:{}),...(askK?{paraphilia:'Korean prose <=700 or exact 미확인'}:{})}:{};
   const shape={schema_version:1,request_ref:'<REQUEST REF at the end>',people:[{name:'...',nsfw:SHAPE,...sexShape}]};
@@ -431,5 +431,5 @@ PeopleImportController.prototype.runNsfw=async function(people,{part='all'}={}){
     if(!p.lore)continue;if(e||!loreOf[p.id])loreChecked.push(p.id);if(!e||!loreOf[p.id])continue;
     for(const [key,field,on] of [['sexual_desire','sexualDesire',askD],['paraphilia','paraphilia',askK]]){const t=on&&typeof e[key]==='string'?peopleImportText(e[key],700):'';if(t&&!/^(미확인|unconfirmed|unknown)/i.test(t)&&!/^<\s*추정\s*>/.test(t))loreOps.push({id:p.id,field,text:t});}}
   if(loreOps.length){const store=this.wikiController.requireStore();store.replace((scope)=>loreOps.reduce((acc,o)=>{const pr=acc?.people?.profiles?.[o.id];if(!pr||!peopleSexualFieldEnabled(pr,o.field)||peopleItemPinned(acc,o.id,o.field))return acc;const cur=String(pr[o.field]?.text??'').split('\n').map((x)=>x.trim()).filter((x)=>x&&!/^(미확인|unconfirmed|unknown)/i.test(x)&&!/^<\s*추정\s*>/.test(x));if(cur.length)return acc;fill.add(o.id);return updatePeopleSexualField(acc,o.id,o.field,o.text,{evidenceRefs:['source:people_keyword_lore'],manualEdited:false});},scope));await store.flush();}
-  return{byId,failed,loreChecked,loreFilled:[...fill]};
+  return{byId,failed,loreChecked,loreFilled:[...fill],ownLore};
 };

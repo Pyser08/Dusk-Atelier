@@ -55,7 +55,7 @@ test("실제 요청문: 평범한 답변엔 관계·체위·사정·성감대 �
   assert.doesNotMatch(NSFW_LITE_STAGE1 + NSFW_WARM_STAGE1, ASK);
 });
 test("위키 성인 지시문: 노골적으로 쓰라는 말과 속어 예시가 없다", () => {
-  for (const t of [NSFW_RULES, NSFW_ADULT_RULES]) { assert.doesNotMatch(t, /blunt|euphemism|softening/i); assert.match(t, /situations in Korean\. Keep the enum/); }
+  for (const t of [NSFW_RULES, NSFW_ADULT_RULES]) { assert.doesNotMatch(t, /blunt|euphemism|softening/i); assert.match(t, /Write styles and situations in Korean\./); }
   for (const x of [true, false]) { const t = peopleSexualPromptRules(x); assert.doesNotMatch(t, /talking dirty|crude|blunt|cruder|0\.10\.7|\\uBCF4|[보자]지[`,]/i); assert.match(t, /[Nn]o(?:t use)? (?:vulgar )?slang/); }
   assert.notEqual(peopleSexualPromptRules(true), peopleSexualPromptRules(false));
   const w = JSON.stringify(LIB.base.writer); assert.doesNotMatch(w, /talking dirty|crude|blunt everyday/i); assert.match(w, /no vulgar slang/);
