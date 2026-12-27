@@ -62,8 +62,7 @@ import { hasPersonaLinks, loadPersonaMap, resetPersonaSyncCache, syncPersonaModu
 
 var VERSION = typeof __VERSION__ !== "undefined" ? __VERSION__ : "dev";
 var TITLE = "Dusk Atelier";
-// 리스 화면에서 이 플러그인 iframe을 찾는 표식(srcdoc 안 글자). 위젯 홈 애드온이 홈 자리에 배치할 때 쓴다(home-layout.cjs) — 지우지 말 것
-globalThis.__duskFrameMark = "dusk-atelier-plugin-frame";
+// 이 파일은 코어 애드온이다(2.8.2). 리스에 설치되는 파일은 src/boot/loader.js이고, 거기서 이것을 받아 켠다.
 async function start() {
   const host = globalThis.risuai ?? globalThis.Risuai;
   if (!host) return;
@@ -327,7 +326,7 @@ async function start() {
   Object.defineProperty(app.ctx, "widgetHome", { configurable: true, get: wh });
   app.ctx.openWidgetHome = async () => { const w = wh(); if (!w) return false; try { await app.close(); } catch { /* 이미 닫힘 */ } return w.open(); };
   const duskOpen = app.open;
-  app.open = async (o) => { await wh()?.yieldToDusk?.().catch(() => {}); app.ctx.addons?.checkSoon?.().catch?.(() => {}); globalThis.__duskCore?.checkSoon().catch(() => {}); return duskOpen(o); };   // 창을 열 때 애드온과 본체 업데이트도 확인(10분 넘었으면)
+  app.open = async (o) => { await wh()?.yieldToDusk?.().catch(() => {}); app.ctx.addons?.checkSoon?.().catch?.(() => {}); globalThis.__duskCore?.checkSoon().catch(() => {}); return duskOpen(o); };   // 창을 열 때 애드온과 코어 업데이트도 확인(10분 넘었으면)
   app.ctx.onClosed = () => wh()?.resume?.();   // Dusk 창을 닫으면 떠 있던 위젯 홈을 다시 띄운다
   // 2.2.9: Erosync는 사용 중단(장기기억 애드온의 성인 프로필·장면 연출로 옮김) — ctx.erosync 연결과 자동 받기를 뺐다. 저장 값(erosync_*)은 그대로 남는다.
   // 애드온(2.0.0): 받아 둔 애드온을 같은 창에서 불러온다. 리스 플러그인 목록에는 안 뜬다.
@@ -445,13 +444,13 @@ async function start() {
   bridge.start().catch((e) => console.log(`[${TITLE}] 플러그인 연동 시작 실패: ${e?.message ?? e}`));
   refreshPersonaHandlers().catch(() => {
   });
-  // 본체 자동 업데이트(2.8.0): 받기·되돌리기는 시작점(src/boot/coreupdate.js)이 하고, 여기서는 알리기만 한다
+  // 코어 애드온 업데이트: 받기·되돌리기는 시작점(src/boot/coreaddon.js)이 하고, 여기서는 알리기만 한다
   const { coreUp } = app.ctx;
   // 리스 화면은 켤 때 한 번 받아 둔 것만 쓴다. 쓰지 않는 틈에 권한 창이 뜨면 안 되므로 fabHub.ready()처럼 새로 묻는 길은 쓰지 않는다
   let hostDoc = null; app.ctx.canIdle = () => !!hostDoc;
   const hostSeen = new Promise((r) => { setTimeout(() => { clearStaleUpdateToast(api, (d) => { hostDoc = d; }).catch(() => {}).then(() => r(hostDoc)); }, 4000); });
   const idleOn = async () => { try { return watchDefaults(await readUi(api)).coreIdle; } catch { return false; } };
-  if (coreUp) createCoreIdle(coreUp, { on: idleOn, open: () => app.ctx.shown(), busy: coreBusy, doc: async () => hostDoc, store: api.pluginStorage, log: (m) => console.log(`[${TITLE}] 본체 업데이트: ${m}`) }).start();
+  if (coreUp) createCoreIdle(coreUp, { on: idleOn, open: () => app.ctx.shown(), busy: coreBusy, doc: async () => hostDoc, store: api.pluginStorage, log: (m) => console.log(`[${TITLE}] 코어 애드온: ${m}`) }).start();
   if (coreUp) createCoreNotice(coreUp, { on: noticeOn, idle: async () => (await idleOn()) && !!(await hostSeen), open: () => app.open(), say: (o) => toast.show({ compact: true, ...o }), inside: (t) => app?.ctx?.toast?.(t, { seconds: 12 }) }).start();
   (async () => {
     const data = await loadPresets(api);
@@ -472,4 +471,4 @@ async function start() {
   dbw.ensure();   // 메뉴 등록 뒤 dbWrite를 미리 묻는다(PocketRisu 1.18.0, 2.2.68). 결과는 보지 않는다 — 구버전 호스트는 false
 }
 if (typeof globalThis.__RBU_TEST__ !== "undefined") globalThis.__RBU_TEST__.RBU = { ...engine_exports };
-else start().then(() => globalThis.__duskCore?.ready(), (e) => { console.log(`[${TITLE}] 초기화 실패: ${e?.message ?? e}`); globalThis.__duskCore?.failed(); });   // 새로 받은 본체가 제대로 켜졌는지 시작점에 알린다
+else start().then(() => globalThis.__duskCore?.ready(), (e) => { console.log(`[${TITLE}] 초기화 실패: ${e?.message ?? e}`); globalThis.__duskCore?.failed(); });   // 새로 받은 코어가 제대로 켜졌는지 시작점에 알린다

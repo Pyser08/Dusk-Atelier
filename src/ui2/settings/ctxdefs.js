@@ -82,7 +82,7 @@ export function ctxDefs(ctx) {
     { id: "app.layout", group: "app", sub: "화면", type: "select", title: "메뉴 위치", desc: "PC에서 메뉴를 왼쪽 아이콘 줄(누르면 가운데에 세부 판) 또는 위쪽 줄에 둬요. 폰은 늘 아래 탭이에요.", options: opts([["left", "왼쪽 아이콘 줄"], ["top", "위쪽 줄"]]),
       load: async () => (ctx.prefs.ui?.theme?.layout === "top" ? "top" : "left"), save: async (v) => { await ctx.setLayout(v); return v === "top" ? "메뉴를 위쪽에 둬요." : "메뉴를 왼쪽에 둬요."; } },
     { id: "app.look", group: "app", sub: "화면", type: "open", title: "플러그인 꾸미기", desc: "밝기(라이트·다크)·포인트 색·글자 크기", load: async () => null, value: () => "", open: async () => ctx.go("look") },
-    ctx.coreUp ? { id: "app.coreAuto", group: "app", sub: "업데이트", type: "switch", title: "알아서 업데이트", desc: "새 버전이 나오면 뒤에서 받아 둬요. 리스의 플러그인 업데이트 버튼을 누르지 않아도 돼요.",
+    ctx.coreUp ? { id: "app.coreAuto", group: "app", sub: "업데이트", type: "switch", title: "알아서 업데이트", desc: "코어 애드온의 새 버전이 나오면 뒤에서 받아 둬요. 다른 애드온은 늘 알아서 업데이트돼요.",
       load: async () => ctx.coreUp.status().auto, save: async (v) => { await ctx.coreUp.setAuto(v); return v ? "새 버전을 알아서 받아요." : "새 버전을 알아서 받지 않아요."; } } : null,
     ctx.coreUp ? { id: "app.coreIdle", group: "app", sub: "업데이트", type: "switch", title: "쓰지 않는 틈에 바꾸기", desc: "리스를 다시 열지 않아도 새 버전으로 바뀌어요. 그때 다른 플러그인도 함께 다시 켜져요.", load: ui("coreIdle"), save: saveUi("coreIdle", "쓰지 않는 틈에 바꾸기") } : null,
     { id: "app.updateNotice", group: "app", sub: "업데이트", type: "switch", title: "업데이트 알림", desc: "Dusk나 애드온에 새 버전이 나오면 화면 오른쪽 위에 알려요. 알림을 꺼도 자동 업데이트는 유지돼요.", load: ui("updateNotice"), save: saveUi("updateNotice", "업데이트 알림") },

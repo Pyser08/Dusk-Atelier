@@ -3,6 +3,7 @@
 // - 받은 코드는 sha256을 맞춰 본 뒤에만 저장·실행한다(목록에 적힌 값과 다르면 버림).
 // - 업데이트: 켜진 뒤 뒤에서 목록을 확인 → 바뀐 애드온만 받기. 훅이 없는 애드온은 바로 껐다 켜고, 훅이 있으면 다음 시작부터.
 // - 새 버전이 켜지다 실패하면 바로 전 버전으로 되돌린다. 확인 실패는 조용히 넘어간다(지금 버전 그대로).
+// - 코어 애드온(2.8.2)은 여기서 다루지 않는다: 이 코드가 코어 안에 있어서, 코어를 받고 켜고 되돌리는 일은 시작점(src/boot/coreaddon.js)이 한다.
 // - 저장: getLocalPluginStorage(RisuAI=콜드스토리지·동기화, Bard/Pocket=서버 KV) → 없으면 pluginStorage.
 import { sha256 } from "../engine/hash.js";
 import { safeGet } from "./safeget.js";
@@ -62,7 +63,7 @@ export const moduleUrls = {
   manifest: (u) => { const m = toJsdelivr(String(u).replace(/addons\.json(\?.*)?$/, "addons.json.mjs")); return m; },
   file: (a) => toJsdelivr(String(a.url).replace(/\/([\w-]+)\.js(\?.*)?$/, (_, id) => `/${id}.${a.sha256.slice(0, 12)}.mjs`))
 };
-// 2.8.0: 시작점이 있으면 import를 맡긴다(받아 둔 본체는 blob 모듈이라 직접 부르면 브라우저에 따라 막힐 수 있다)
+// 2.8.0: 시작점이 있으면 import를 맡긴다(코어 애드온은 blob 모듈이라 직접 부르면 브라우저에 따라 막힐 수 있다)
 const importUrl = (url) => (typeof globalThis.__duskCore?.load === "function" ? globalThis.__duskCore.load(url) : import(/* webpackIgnore: true */ url));
 export async function importModuleText(url) {
   const m = await importUrl(url);

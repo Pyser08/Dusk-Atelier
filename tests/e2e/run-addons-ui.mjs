@@ -15,12 +15,22 @@ for (const mobile of [false, true]) {
   const errs = []; page.on("pageerror", (e) => errs.push(e.message));
   await page.setContent("<!doctype html><meta name=viewport content=\"width=device-width,initial-scale=1\"><body style='margin:0'></body>");
   await page.addScriptTag({ content: r.outputFiles[0].text });
-  await page.evaluate(async ([f]) => { window.__addonFiles = f; const btns = (window.__btns = []); const orig = window.fakeApi; await window.bootApp({ "rbm:seenVersion:v1": "9.9.9", "rbm:ui:v1": JSON.stringify({ promptIntroDone: true, tourDone: true, tourVer: 99 }) }, { addons: true }); }, [files]);
+  await page.evaluate(async ([f]) => { window.__addonFiles = f; const L = new Set(), cs = { v: 1, loader: 2, running: "2.8.2", next: "2.8.2", stored: true, auto: true, phase: "latest", error: "", checkedAt: Date.now(), latest: "2.8.2", pending: "", back: "", fell: "" }; window.__core = { calls: [], set: (o) => { Object.assign(cs, o); L.forEach((g) => g({ ...cs })); } };
+    globalThis.__duskCore = { status: () => ({ ...cs }), onChange: (g) => { L.add(g); return () => L.delete(g); }, checkSoon: async () => ({ ...cs }), check: async () => { __core.calls.push("check"); return { ...cs }; }, setAuto: async () => {}, revert: async () => "", apply: async () => { __core.calls.push("apply"); return true; }, clearFell: async () => {}, ready: async () => {}, failed: async () => false }; const btns = (window.__btns = []); const orig = window.fakeApi; await window.bootApp({ "rbm:seenVersion:v1": "9.9.9", "rbm:ui:v1": JSON.stringify({ promptIntroDone: true, tourDone: true, tourVer: 99, theme: { look: "classic" } /* 이 상자는 이전 화면의 것이다(새 화면은 run-moonupdate.mjs) */ }) }, { addons: true }); }, [files]);
   await page.evaluate(() => { const a = window.__api; a.registerButton = async (o) => { (window.__btns ??= []).push(o.name); return "b1"; }; a.unregisterUIPart = () => { window.__btns = (window.__btns ?? []).slice(0, -1); }; });
+  page.setDefaultTimeout(6000);
   await page.evaluate(() => window.__app.ctx.go("home")); await page.waitForTimeout(500);
+  await page.evaluate(() => window.__app.ctx.openQuick(true, "add")); await page.waitForTimeout(900);   // 애드온 상자는 홈의 '빠른 판' 안에 있다
   const row = page.locator("[data-addon=hello]");
   await page.waitForTimeout(400);
   ok(`[${tag}] 홈 애드온 위젯이 내용을 다 담음(잘리지 않음, 2.2.0)`, await page.evaluate(() => { const w = document.querySelector(".rb-hw[data-w=add]"); return !w || w.querySelector(".rb-hadd").offsetHeight <= w.clientHeight + 1; }));
+  await row.waitFor();   // 목록을 읽는 동안에는 빈 칸만 보인다
+  { // 코어 애드온(2.8.2): 맨 위에 있고 스위치·지우기가 없다. 바꿀 것이 있으면 버튼만 생긴다
+    const tile = page.locator("[data-addon=core]"), see = () => tile.evaluate((e) => { e.scrollIntoView({ block: "center" }); return { t: e.innerText.replace(/\s+/g, " "), first: e.getRootNode().querySelector("[data-addon]") === e, sw: e.querySelectorAll("[role=switch]").length, b: [...e.querySelectorAll("button")].map((x) => x.innerText.trim()), over: e.scrollWidth > e.clientWidth + 1 }; });   // 상자는 shadow DOM 안에 있어 document.querySelector로는 보이지 않는다
+    const shot = async (k) => { await page.waitForTimeout(350); if (process.env.SHOTS) { fs.mkdirSync(process.env.SHOTS, { recursive: true }); await page.screenshot({ path: `${process.env.SHOTS}/${k}-${tag}.png` }); } };
+    let c = await see(); await shot("코어"); ok(`[${tag}] 코어 칸: 맨 위, 항상 켜짐, 스위치·지우기 없음`, c?.first && !c.sw && !c.b.length && /항상 켜짐/.test(c.t) && /v2\.8\.2/.test(c.t) && !c.over, JSON.stringify(c));
+    await page.evaluate(() => __core.set({ phase: "pending", pending: "2.8.3", next: "2.8.3", latest: "2.8.3" })); c = await see(); await shot("코어받아둠"); ok(`[${tag}] 코어 칸: 새 버전을 받아 두면 버튼 하나`, c?.b.join() === "지금 바꾸기" && !c.sw && /v2\.8\.3/.test(c.t) && !c.over, JSON.stringify(c));
+    await tile.getByRole("button").click(); await page.waitForTimeout(300); ok(`[${tag}] 코어 칸: 누르면 바꾼다`, (await page.evaluate(() => __core.calls.join())) === "apply"); await page.evaluate(() => __core.set({ phase: "latest", pending: "", next: "2.8.2", latest: "2.8.2" })); }
   ok(`[${tag}] 애드온 카드에 시험 애드온이 보임`, (await row.count()) === 1 && /받기 전/.test(await row.textContent()), await page.locator("#rb-addons").textContent().catch(() => ""));
   await row.getByRole("button", { name: "받기" }).click(); await page.waitForTimeout(500);
   ok(`[${tag}] 받기 → 켜짐 · 작동 중`, /켜짐/.test(await row.textContent()) && /작동 중/.test(await row.textContent()), await row.textContent());
@@ -37,6 +47,8 @@ for (const mobile of [false, true]) {
     ok(`[${tag}] 장기기억 지우기 → 캐싱도 꺼진다고 물음`, (await dlg.count()) === 1 && /캐싱도/.test(await dlg.textContent()));
     await dlg.getByRole("button", { name: "취소" }).click(); await page.waitForTimeout(300); ok(`[${tag}] 취소하면 그대로`, !/받기 전/.test(await mem.textContent()));
     await mem.getByRole("button", { name: "지우기" }).click(); await dlg.getByRole("button", { name: "지우기" }).click(); await page.waitForTimeout(600); ok(`[${tag}] 확인하면 지워짐`, /받기 전/.test(await mem.textContent())); }
+  // ONLY=core: 여기까지만. 아래는 상자가 홈 본문에 있던 때(12-18 전)의 시험이라 빠른 판에 맞게 고쳐야 한다
+  if (process.env.ONLY === "core") { ok(`[${tag}] 오류 없음`, !errs.length, errs.join(";")); await page.close(); continue; }
   const sc = () => page.evaluate(() => { const n = [...document.querySelectorAll(".rb-main,.rb-main .rb-scroll")].sort((a, b) => b.scrollHeight - a.scrollHeight)[0]; return { top: n.scrollTop, id: (n.__tid ??= Math.random()) }; });
   for (const aid of (process.env.SKIP_CHATTHEME ? ["hello"] : ["hello", "chattheme"])) {
     const row = page.locator(`[data-addon=${aid}]`);

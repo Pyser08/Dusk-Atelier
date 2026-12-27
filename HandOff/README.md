@@ -33,7 +33,7 @@
 
 ## 1. 이 프로젝트는
 RisuAI 플러그인 **Dusk Atelier** — 모듈·봇 관리, 인물별 장기기억, 로어북·테마 도구.
-소스는 `src/`(ES 모듈), 배포물은 빌드된 단일 파일 `dusk_atelier.js`(IIFE, git에 포함).
+소스는 `src/`(ES 모듈). 배포물은 둘 다 git에 포함: 기능 전부가 든 **코어 애드온** `addons/core.js`(IIFE)와, 리스에 설치되어 코어를 받아서 켜기만 하는 **시작점** `dusk_atelier.js`(27KB).
 
 ## 2. 읽는 순서 (토큰 절약)
 1. `HandOff/README.md` (이 문서) — 작업 규칙
@@ -47,7 +47,7 @@ RisuAI 플러그인 **Dusk Atelier** — 모듈·봇 관리, 인물별 장기기
    - 아카라이브 업데이트 글 HTML → `HandOff/ARCA-POST.md`
    - 어떤 작업이든 api·훅·저장을 건드리면 → `HandOff/HOST-COMPAT.md` (RisuAI·RisuBard·PocketRisu 공통 동작 규칙)
 5. `HandOff/source-map.md` — 전체 파일 지도 (필요한 줄만 검색해서)
-6. 그다음 **필요한 소스 파일만** 읽는다. `dusk_atelier.js`(3.6MB 빌드물)는 절대 읽지 않는다.
+6. 그다음 **필요한 소스 파일만** 읽는다. `addons/core.js`(8MB 빌드물)는 절대 읽지 않는다.
 
 ## 3. 환경 준비
 ```bash
@@ -67,15 +67,18 @@ npm ci            # 막히면: esbuild·acorn·eslint-scope를 /opt/npm-tools/no
 ## 5. 작업 루프
 1. 사용자가 지정한 브랜치에서 작업한다.
 2. 소스 수정 → `npm test` (현재 443 pass / 9 skip / 0 fail)
-3. `npm run build` → `dusk_atelier.js` 재생성, `npm run check`로 "동일함" 확인. **빌드물도 함께 커밋.**
+3. `npm run build` → `addons/core.js`·`addons/core.json`·`dusk_atelier.js` 재생성, `npm run check`로 "동일함" 확인. **빌드물도 함께 커밋.**
 4. UI를 건드렸으면 `node tests/e2e/run-smoke.mjs`로 연기 시험.
 5. (사용자가 버전 올리라고 했을 때만) `package.json` version + `CHANGELOG.md` 맨 위 `## vX.Y.Z (YYYY-MM-DD)` 섹션 (앱 내 '새로 바뀐 점'에 그대로 표시됨, 사용자 대상 존댓말 "~해요").
 6. 구조(파일 추가/삭제/역할 변경)가 바뀌면 `node tools/source-map.mjs > docs/source-map.md && cp docs/source-map.md HandOff/source-map.md`로 재생성(두 파일 동일 유지) 후 커밋.
 6-1. **기능 설명이 바뀌거나 새 기능이 생기면 안내서 사이트(`docs/site/guide/*.html`)도 같이 고친다**(사용자 지시). 내용은 CHANGELOG·코드 문구 기준. 아카 글(`docs/arca/v*.html`)은 사용자가 요청할 때만.
 7. 작업을 마칠 때 **`HandOff/STATE.md`의 "남은 일"과 변경 요약을 최신으로 고친다**(다음 AI가 이어받는 기준. 끝낸 항목은 `[x]`, 새로 발견한 문제는 추가).
 7-1. **배포(사용자 상시 허락, 11-24)**: 클라우드 세션은 태그·addons 브랜치 push가 막힌다 → 작업 브랜치를 push한 뒤 GitHub 도구 `actions_run_trigger`로 `deploy.yml`(inputs: branch=작업 브랜치, addons=true)을 실행하고 결과를 확인한다. 로컬이면 `npm run release`. 버전 올림·CHANGELOG도 배포 요청이 있으면 함께 한다.
-7-2. **본체 자동 업데이트(2.8.0)**: 배포하면 `tools/publish-core.mjs`가 `core` 브랜치에 본체를 올리고, 그 순간 켜 둔 사람 모두에게 퍼진다. 시작점(`src/boot/`)은 이미 깔린 것을 고칠 수 없으니(리스의 + 버튼으로만 바뀜) 되도록 건드리지 말고, 꼭 고쳐야 하면 `src/boot/coreupdate.js`의 `LOADER`를 올린다. 고친 뒤에는 `node tests/e2e/run-coreupdate.mjs`(HOST=RisuAI·PocketRisu·RisuBard, BROWSER=firefox)로 확인한다.
-   - **서명 열쇠**: 본체 목록(`core.json`)은 개인 열쇠로 서명한 것만 시작점이 받는다. 열쇠는 저장소에 없다: 사용자 맥의 `~/.dusk/core-sign.pem`, 깃허브 배포는 저장소 비밀값 `DUSK_CORE_KEY`. 없으면 `release.mjs`가 맨 처음에 멈춘다(`node tools/core-key.mjs check`로 확인). 열쇠 내용을 화면·파일·커밋에 적지 않고, 새로 만들지도 않는다(바꾸면 모두가 + 버튼을 다시 눌러야 한다).
+7-2. **코어 애드온(2.8.2)**: Dusk의 기능은 모두 코어 애드온(`addons/core.js`)에 있고, 다른 애드온과 같은 `addons` 브랜치의 `addons.json`(`core` 칸)과 `addons/dist/core-*.gz`로 나간다. 배포하면(`tools/publish-addons.mjs`) 켜 둔 사람 모두에게 저절로 퍼진다. 끄거나 지울 수 없다.
+   - **시작점(`src/boot/`, `dusk_atelier.js`)은 되도록 건드리지 않는다**: 리스의 + 버튼으로만 바뀐다. 고쳤으면 `src/boot/coreaddon.js`의 `SHELL_VERSION`을 이번 버전으로 올리고(안 올리면 `release.mjs`가 멈춘다), 새 코어가 옛 시작점에서 돌 수 없을 때만 `LOADER`도 올린다. 고친 뒤에는 `node tests/e2e/run-coreaddon.mjs`(HOST=RisuAI·PocketRisu·RisuBard, BROWSER=firefox)로 확인한다.
+   - **2.8.2가 합쳐지지 않은 옛 브랜치에서 애드온을 배포하지 않는다**: 옛 `publish-addons.mjs`는 `core` 칸을 모르고 목록을 통째로 다시 써서 코어가 빠진다 → 새로 설치한 사람이 켤 것이 없어진다. 먼저 main을 합치고, 그렇게 됐으면 새 도구로 다시 배포하면 돌아온다.
+   - **2.8.0~2.8.1에서 넘어오는 길**: 그 버전은 옛 `core` 브랜치의 `core.json`만 본다. `tools/publish-bridge.mjs`가 거기에 '+ 버튼을 눌러 달라'는 줄을 올려 둔다. 그 버전을 쓰는 사람이 있는 동안 `core` 브랜치를 지우지 않는다.
+   - **서명 열쇠**: 코어 줄(`addons.json`의 `core` 칸)은 개인 열쇠로 서명한 것만 시작점이 받는다. 열쇠는 저장소에 없다: 사용자 맥의 `~/.dusk/core-sign.pem`, 깃허브 배포는 저장소 비밀값 `DUSK_CORE_KEY`. 없으면 `release.mjs`가 맨 처음에 멈춘다(`node tools/core-key.mjs check`로 확인). 열쇠 내용을 화면·파일·커밋에 적지 않고, 새로 만들지도 않는다(바꾸면 모두가 + 버튼을 다시 눌러야 한다).
 8. 참고: main에 push(머지)되면 `release.yml`이 package.json 버전으로 GitHub 릴리스를 자동 생성한다 → 그래서 main은 사용자 지시 없이는 건드리지 않는다.
 
 ## 6. 반드시 지킬 규칙

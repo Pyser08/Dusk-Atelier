@@ -14,7 +14,7 @@ export function pruneModules(dir, manifest) {
   }
   // 목록에서 빠진 애드온(erosync·sdstudio 등)도 최근 것은 남긴다
   for (const [id, list] of Object.entries(old)) if (!hist[id]) { hist[id] = list.filter((f) => fs.existsSync(path.join(dist, f))).slice(0, KEEP); for (const f of hist[id]) keep.add(f); }
-  const removed = fs.readdirSync(dist).filter((f) => f.endsWith(".mjs") && !keep.has(f));
+  const removed = fs.readdirSync(dist).filter((f) => f.endsWith(".mjs") && !f.startsWith("core-") && !keep.has(f));   // 코어 애드온은 corefile.mjs가 따로 정리한다
   for (const f of removed) fs.rmSync(path.join(dist, f));
   fs.writeFileSync(hp, `${JSON.stringify(hist, null, 1)}\n`);
   let bytes = 0;

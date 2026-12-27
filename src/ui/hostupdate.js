@@ -1,4 +1,4 @@
-// 본체 자동 업데이트를 알리는 곳(2.8.0). 받기·바꾸기·되돌리기는 시작점(src/boot/coreupdate.js)이 하고, 여기서는 리스 화면 오른쪽 위에 작게 알린다.
+// 코어 애드온 업데이트를 알리는 곳(2.8.0~). 받기·바꾸기·되돌리기는 시작점(src/boot/coreaddon.js)이 하고, 여기서는 리스 화면 오른쪽 위에 작게 알린다.
 // 설정 → 업데이트 설정의 '새 버전 알려 주기'를 끄면 조용하다. 다만 켜지지 않아 앞 버전으로 돌아온 것은 늘 알린다.
 import { recentlyStreamed } from "../data/genstate.js";
 import { activeCount } from "../engine/aistop.js";

@@ -5,7 +5,7 @@
 새 채팅에서 파일을 찾을 때 먼저 이 문서를 보고, 필요한 파일만 읽는다. 저장소: Pyser08/Dusk-Atelier. 기능 작업은 브랜치에서 하고 main에 push하면 release.yml이 package.json 버전으로 릴리스한다. 갱신: `node tools/source-map.mjs > docs/source-map.md` 후 프로젝트 문서 `claude/source-map.md`로 올린다(`project_write` + `local_path`).
 
 ## 빌드·테스트·릴리즈
-- 진입 `src/main.js` → esbuild(`tools/build.mjs`)로 `dusk_atelier.js` 한 파일(IIFE). `__VERSION__`·`__CHANGELOG__`는 빌드 define. 산출물도 git에 포함되니 소스 수정 후 `node tools/build.mjs`로 다시 빌드(`npm run check`로 동일 확인).
+- 빌드(`tools/build.mjs`, esbuild)는 둘을 만든다(2.8.2). ① 코어 애드온 `src/main.js` → `addons/core.js`(IIFE, 버전 = package.json)와 `addons/core.json`. ② 리스에 설치되는 작은 시작점 `src/boot/loader.js` → `dusk_atelier.js`(버전 = `src/boot/coreaddon.js`의 `SHELL_VERSION`). 시작점은 코어를 받아 저장하고 켜는 일만 한다. `__VERSION__`·`__CHANGELOG__`는 빌드 define. 산출물도 git에 포함되니 소스 수정 후 `node tools/build.mjs`로 다시 빌드(`npm run check`로 동일 확인).
 - 테스트 `node --test` (tests/*.test.js, 순수 엔진 위주, v{{VERSION}} 기준 {{TESTS}}개). UI는 `node tests/e2e/run-smoke.mjs`(가짜 ctx 브라우저 연기 시험)·Playwright로 확인.
 - 버전: `package.json` + `CHANGELOG.md` 맨 위 `## vX.Y.Z (날짜)` 섹션(앱의 '새로 바뀐 점'에 표시) + `docs/GUIDE-vX.Y.Z.md`.
 - 아카 글 HTML: `docs/arca/v버전.html` (형식은 프로젝트 문서 arca-post-preset.html, 이전 형식은 arca-post-header.md).

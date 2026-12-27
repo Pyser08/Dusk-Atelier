@@ -39,4 +39,4 @@ jobs:
       - name: Build plugin
         run: node tools/build.mjs
       - name: Syntax check
-        run: node --check dusk_atelier.js
+        run: node --check dusk_atelier.js && node --check --input-type=module < addons/core.js

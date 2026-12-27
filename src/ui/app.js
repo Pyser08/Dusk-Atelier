@@ -100,7 +100,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
   searchInput.addEventListener("compositionupdate", () => { lastTyped = Date.now(); });
   searchInput.addEventListener("keydown", () => { lastTyped = Date.now(); });
   searchInput.addEventListener("compositionend", () => { composing = false; setTimeout(() => { if (!composing) runSearch(searchInput.value); }, 0); });
-  // 새 버전 버튼: 본체 업데이트(시작점 src/boot/coreupdate.js)에 할 일이 있을 때만 보이고, 누르면 업데이트 설정으로 간다
+  // 새 버전 버튼: 코어 애드온 업데이트(시작점 src/boot/coreaddon.js)에 할 일이 있을 때만 보이고, 누르면 업데이트 설정으로 간다
   const coreUp = globalThis.__duskCore ?? null;
   const updBtn = btn("업데이트", { size: "sm", kind: "soft", icon: "download", labelClass: "lbl", onClick: () => go("settings", "updset") });
   updBtn.hidden = true; updBtn.classList.add("rb-updbtn");

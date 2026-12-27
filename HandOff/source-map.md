@@ -1,11 +1,11 @@
-# Dusk Atelier 소스 구조 지도 (v2.8.0 기준, tools/source-map.mjs로 자동 생성)
+# Dusk Atelier 소스 구조 지도 (v2.8.2 기준, tools/source-map.mjs로 자동 생성)
 
 > **다른 AI/새 세션 인계:** 먼저 `HandOff/README.md` → `HandOff/STATE.md` → `HandOff/TASK-MAP.md` 순서로 읽는다.
 
 새 채팅에서 파일을 찾을 때 먼저 이 문서를 보고, 필요한 파일만 읽는다. 저장소: Pyser08/Dusk-Atelier. 기능 작업은 브랜치에서 하고 main에 push하면 release.yml이 package.json 버전으로 릴리스한다. 갱신: `node tools/source-map.mjs > docs/source-map.md` 후 프로젝트 문서 `claude/source-map.md`로 올린다(`project_write` + `local_path`).
 
 ## 빌드·테스트·릴리즈
-- 진입 `src/main.js` → esbuild(`tools/build.mjs`)로 `dusk_atelier.js` 한 파일(IIFE). `__VERSION__`·`__CHANGELOG__`는 빌드 define. 산출물도 git에 포함되니 소스 수정 후 `node tools/build.mjs`로 다시 빌드(`npm run check`로 동일 확인).
+- 빌드(`tools/build.mjs`, esbuild)는 둘을 만든다(2.8.2). ① 코어 애드온 `src/main.js` → `addons/core.js`(IIFE, 버전 = package.json)와 `addons/core.json`. ② 리스에 설치되는 작은 시작점 `src/boot/loader.js` → `dusk_atelier.js`(버전 = `src/boot/coreaddon.js`의 `SHELL_VERSION`). 시작점은 코어를 받아 저장하고 켜는 일만 한다. `__VERSION__`·`__CHANGELOG__`는 빌드 define. 산출물도 git에 포함되니 소스 수정 후 `node tools/build.mjs`로 다시 빌드(`npm run check`로 동일 확인).
 - 테스트 `node --test` (tests/*.test.js, 순수 엔진 위주, v{{VERSION}} 기준 241개). UI는 `node tests/e2e/run-smoke.mjs`(가짜 ctx 브라우저 연기 시험)·Playwright로 확인.
 - 버전: `package.json` + `CHANGELOG.md` 맨 위 `## vX.Y.Z (날짜)` 섹션(앱의 '새로 바뀐 점'에 표시) + `docs/GUIDE-vX.Y.Z.md`.
 - 아카 글 HTML: `docs/arca/v버전.html` (형식은 프로젝트 문서 arca-post-preset.html, 이전 형식은 arca-post-header.md).
@@ -20,19 +20,20 @@
 ## 파일 목록
 ### src/
 - `addonlib.gen.js` (1120줄) 자동 생성(node tools/build-addons.mjs) — 고치지 마세요. 애드온이 쓰는 코어… — LIB
-- `main.js` (476줄) 
+- `main.js` (475줄) 
 
 ### src/boot/
-- `coreupdate.js` (243줄) 본체 자동 업데이트(2.8.0). 설치된 파일은 [이 로더 + 그때의 본체]이고, 로더가 새 본체를 … — LOADER, CORE_BASE, STATE_KEY, slotKey, coreMark
-- `loader.js` (16줄) 설치된 파일의 시작점(2.8.0): 받아 둔 새 본체가 있으면 그것을, 없으면 함께 들어 있는 본체를…
+- `coreaddon.js` (286줄) 코어 애드온을 켜는 시작점(2.8.2). 리스에 설치되는 파일에는 이것만 들어 있고, Dusk의 기능… — LOADER, SHELL_VERSION, LIST_URL, CORE_BASE, STATE_KEY
+- `loader.js` (15줄) 리스에 설치되는 파일의 전부(2.8.2): 코어 애드온을 받아서 켠다. 하는 일은 coreaddon.…
 - `sign.js` (44줄) 새 본체가 정말 우리가 올린 것인지 서명으로 확인한다(2.8.0). 받는 길(허브·깃허브)이 뚫려도 … — CORE_KEYS, coreMessage, verifyDigest, signedBy
+- `trouble.js` (53줄) 켤 코어가 하나도 없을 때(처음 설치해 받는 중, 받지 못함, 받은 것이 켜지지 않음)만 쓰는 안내.… — troubleText, createTrouble
 
 ### src/cellar/
 - `node-entry.js` (11줄) Dusk Cellar(서버)에서 장기 기억 분석을 돌리는 Node용 진입점 (v1.9.3, Cella… — ENGINE_VERSION, createMemoryRunner, createMemoryStoreV3, INDEX_KEY, FOLDER_PREFIX
 
 ### src/data/
 - `addcharacter.js` (46줄) 새 봇을 DB에 추가하는 공용 흐름 (legacy.js의 '캐릭터 추가'에서 추출, 동작 동일). — insertCharacter, createBotDraft
-- `addons.js` (541줄) 애드온 로더(2.0.0 시험): 우리 저장소 목록(addons.json)의 애드온 ESM을 nativ… — ADDON_MANIFEST_URL, ADDON_URL_KEY, ADDON_TEST_URL, ADOPT_KEY, ADOPT_ID_PREFIX
+- `addons.js` (542줄) 애드온 로더(2.0.0 시험): 우리 저장소 목록(addons.json)의 애드온 ESM을 nativ… — ADDON_MANIFEST_URL, ADDON_URL_KEY, ADDON_TEST_URL, ADOPT_KEY, ADOPT_ID_PREFIX
 - `addonscope.js` (61줄) 애드온마다 따로 쓰는 api: 애드온이 호스트에 단 훅(요청·스크립트·채팅 리스너)을 기록해 두었다가… — BASE, baseApi, createProviderRelay, scopeApi
 - `addonsdk.js` (140줄) 애드온 SDK(2.1.0): 모든 애드온의 activate(api, ctx)에 ctx.dusk로 넘겨… — SDK_VERSION, createAddonSdk
 - `adultseed.js` (91줄) 2.2.6 ‘처음 등장 때 성인 항목 무작위로’ 옵션(pluginStorage) + 장기기억 위키 후… — readSeedOpt, saveSeedOpt, seedWikiNow, seedErosyncNow, syncOrientNow
@@ -64,7 +65,7 @@
 - `charimg.js` (83줄) 장기기억 애드온(0.3.22): 캐릭터 상태창 얼굴 사진. 봇 이미지·에셋에서 그 인물 이름에 맞는 … — imagePathFor, thumbOf, THUMB_MAX, thumbCacheSize, charThumb
 - `charorder.js` (114줄) — layout, moveChar, createFolder2, setMembers, renameFolder2
 - `chatmenu.js` (65줄) 채팅 입력창 옆 메뉴(≡)의 빠른 설정 (1.8.3): [장기 기억 바로가기] · 공정한 전개 · 유… — CHAT_MENU_KEY, createChatMenu
-- `coreidle.js` (48줄) 받아 둔 본체를 새로고침 없이, 쓰지 않는 틈에 바꾼다(2.8.0). 바꾸는 일은 시작점(src/bo… — IDLE_KEY, QUIET, watchRequests, whyNot, createCoreIdle
+- `coreidle.js` (48줄) 받아 둔 코어 애드온을 새로고침 없이, 쓰지 않는 틈에 바꾼다(2.8.0~). 바꾸는 일은 시작점(s… — IDLE_KEY, QUIET, watchRequests, whyNot, createCoreIdle
 - `cyclesync.js` (119줄) addon-rebuild: 월경·임신 측정 보강(애드온 전용 — 주기 계산 모듈 cycle-track… — applyCycleEvents, advanceCycleDates, editCycleDoc, syncCycles
 - `dbcache.js` (108줄) 읽기 전용 getDatabase 짧은 캐시 (v1.8.1 최적화). — dbRead, dbLite, isWhole, cacheGen, bumpCacheGen
 - `dbwrite.js` (75줄) PocketRisu 1.18.0 dbWrite 권한 임시 대응(2.2.68). 포켓리스가 규칙을 고치… — DBWRITE_FNS, DBREAD_FNS, isDbWriteError, dbWriteMessage, targetOf
@@ -680,7 +681,7 @@
 - `homedata.js` (67줄) 홈이 보여 주는 정보(화면과 분리): 옛 홈(screens/home.js)과 새 홈(ui2/scree…
 - `homegrid.js` (111줄) 홈 위젯 격자(2.2.0): 칸 단위 배치 계산만 한다(DOM 없음).
 - `homegrid2.js` (164줄) 새 홈(UI 리뉴얼 home2) 위젯 격자: 위젯 목록·크기·기본 배치, 옛 홈 배치에서 옮겨 오기(…
-- `hostupdate.js` (71줄) 본체 자동 업데이트를 알리는 곳(2.8.0). 받기·바꾸기·되돌리기는 시작점(src/boot/core…
+- `hostupdate.js` (71줄) 코어 애드온 업데이트를 알리는 곳(2.8.0~). 받기·바꾸기·되돌리기는 시작점(src/boot/co…
 - `icons.js` (77줄) 
 - `kit.js` (635줄) 
 - `kitmove.js` (21줄) 떠 있는 달의 ‘버튼 자리 옮기기’(12-25): 지금 입힌 꾸미기의 버튼을 채팅 화면 위에서 바로 …
@@ -705,7 +706,7 @@
 - `shotpack.js` (38줄) 2.2.71 신고 사진: 보내기 전에 기기 안에서 줄인다. 캔버스에 다시 그려 긴 변 1600px(아…
 - `sortable.js` (169줄) 마우스·펜: 줄 어디를 잡아도 5px 움직이면 끌기 시작 (클릭은 그대로 클릭).
 - `staleguard.js` (24줄) 화면 그리기 경쟁 방지(v1.8.1): 탭 A를 불러오는 중에 탭 B로 가면, 늦게 끝난 A의 그리기…
-- `styles.js` (1561줄) 
+- `styles.js` (1563줄) 
 - `tabs.js` (151줄) 탭 목록과 설명 문구 (홈 카드·위쪽 줄·도움말이 같이 쓴다). 화면 코드 없음.
 - `theme.js` (472줄) v1.6.3 UI 리뉴얼: 밝은 회백 + 코랄 포인트가 기본. 색은 전부 여기 토큰에서만 나온다.
 - `themekit.js` (82줄) v1.8.3 꾸미기 카탈로그: 테마 묶음 · 강조 색 · 그라데이션 · 모양 · 글꼴. 순수 데이터라…
@@ -729,7 +730,7 @@
 - `pick.js` (21줄) '새 화면 / 이전 화면' 고르기와 미리보기 색(12-23). 꾸미기와 시작 안내가 같이 쓴다. 저장…
 
 ### src/ui/moonui/
-- `addonfeed.js` (39줄) 애드온 목록을 화면이 쓰는 모양으로: { id, n 이름, v 버전, c 묶음, d 설명, req 필…
+- `addonfeed.js` (40줄) 애드온 목록을 화면이 쓰는 모양으로: { id, n 이름, v 버전, c 묶음, d 설명, req 필…
 - `aifeed.js` (14줄) '달' 화면의 AI 부르기: 어떤 모델을 쓸지는 이전 화면(테마 빌더, 합치기)과 같은 저장값(rbm…
 - `botfeed.js` (137줄) 봇·모듈 하나를 새 화면에서 고치기. 읽기·쓰기는 engine/botshape.js가 바꿔 주고, 여…
 - `cachefeed.js` (53줄) 턴마다 보기에 쓰는 값: 캐시 기록(cacheView, dusk-cache-log)을 이 채팅 것만 …
@@ -806,13 +807,13 @@
 - `who5.js` (40줄) ═══ 성인 탭의 부품과 창: 원래 다섯 칸(상태·취향·몸·궁합·장면). 값은 W.adp 하나에서 그…
 - `who6.js` (46줄) ═══ 성인 탭의 다섯 화면: 원래 앱의 칸과 이름 그대로. 인체 모형은 앱에 원래 있던 것을 그대로…
 - `wiki.js` (199줄) ═══ 기억 = 위키 ═══
-- `worklive.js` (108줄) ═══ 도구 화면과 설정의 창들을 진짜 기능에 잇기 ═══ 모양은 견본, 값과 동작은 toolfeed…
+- `worklive.js` (114줄) ═══ 도구 화면과 설정의 창들을 진짜 기능에 잇기 ═══ 모양은 견본, 값과 동작은 toolfeed…
 - `wx.js` (26줄) ═══ 날씨: 읽지 않아도 보이는 하늘 한 조각. 앱이 적는 열 가지 말을 그대로 쓴다 ═══
 
 ### src/ui/screens/
 - `about.js` (29줄) 정보 · 라이선스: 버전, AGPL-3.0 고지(무보증), 소스 위치, 포함된 외부 코드 목록.
 - `addonmaker.js` (66줄) 커스텀 애드온 만들기 창(2.1.0): 요청 적기 → ① 다른 AI(클로드·GPT 등)에게 줄 요청 …
-- `addonsui.js` (151줄) 홈 '애드온' 상자(2.1.0, 예전엔 설정 탭 카드): 카테고리별로 묶어 받기/업데이트/켜고 끄기/…
+- `addonsui.js` (176줄) 홈 '애드온' 상자(2.1.0, 예전엔 설정 탭 카드): 카테고리별로 묶어 받기/업데이트/켜고 끄기/…
 - `aibot.js` (86줄) 2.2.0 AI로 봇 만들기(3번 목업 A): 세 단계 — 봇 이름 → 시작 방식(빈 봇 · 기존 봇…
 - `aibotsteps.js` (13줄) 2.2.0 AI로 봇 만들기 세 단계 — 순수 계산(시험용으로 따로 둠)
 - `aibuild.js` (338줄) AI로 제작 팝업(우측 하단). v1.6.7 2단계: 요청 → 수정안 카드 → 적용하면 편집기 탭에 …

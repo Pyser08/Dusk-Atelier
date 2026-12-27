@@ -1,6 +1,6 @@
 // 시험용: 빌드된 공식 애드온(addons/dist/<id>.js)을 '커스텀 애드온' 파일로 바꾼다.
 // 사용: node tools/custom-addon.mjs memory [다른 id ...] → test-addons/<id>-test.dka
-// 애드온 화면 → 불러오기로 넣는다. 같은 코드가 돌므로 공식 애드온은 꺼 두고 시험할 것. 본체(dusk_atelier.js)도 같은 빌드여야 한다.
+// 애드온 화면 → 불러오기로 넣는다. 같은 코드가 돌므로 공식 애드온은 꺼 두고 시험할 것. 코어(addons/core.js)도 같은 빌드여야 한다.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 const src = JSON.parse(readFileSync("addons/addons.src.json", "utf8"));
 const list = Array.isArray(src) ? src : src.addons ?? Object.values(src);

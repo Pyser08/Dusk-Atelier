@@ -60,7 +60,7 @@ export function createToolFeed(ctx, { changed, mods }) {
     unzip: async () => { const { f, s } = insp, z = createZip(), m = s.module; z.add("module.json", JSON.stringify({ ...m, type: "risuModule" }, null, 2)); for (const a of s.assets) z.add(`assets/${safeFileName(a.name || String(a.index))}.${a.ext || "png"}`, await readAssetBytes(f, { ...a, source: undefined })); download(`${safeFileName(m.name)}-extracted.zip`, z.blob()); },
     // 업데이트 설정
     upd: async () => ({ ...watchDefaults(ctx.prefs.ui), node: await persistentWrites(ctx.api).catch(() => true), s: ctx.watcher?.status ?? null }), updSet: async (k, v) => { await ctx.prefs.saveUi({ [k]: v }); if (k === "autoDetect") ctx.watcher?.setEnabled(v); }, updGo: async () => { await ctx.watcher?.check(true); const s = ctx.watcher?.status; if (s?.lastError) throw new Error(s.lastError); return s; },
-    // 본체 자동 업데이트(시작점 src/boot/coreupdate.js). 시험용으로 열었거나 이전 방식으로 설치했으면 없다
+    // 코어 애드온(받고 바꾸는 일은 시작점 src/boot/coreaddon.js). 시험용으로 열었으면 없다
     core: ctx.coreUp ? { st: () => { const s = ctx.coreUp.status(); return { ...s, L: coreLine(s, watchDefaults(ctx.prefs.ui).coreIdle && !!ctx.canIdle?.()) }; }, idle: () => !!ctx.canIdle?.(), on: (f) => ctx.coreUp.onChange(f), soon: () => ctx.coreUp.checkSoon(), auto: (v) => ctx.coreUp.setAuto(v), back: () => ctx.coreUp.revert(), run: async (go) => { if (go === "apply") return applyCore(ctx.coreUp); const s = await ctx.coreUp.check({ want: go === "get" }); if (s.phase === "error") throw new Error(s.error); return ""; } } : null,
     // 정리
     clean: () => cleanupOptions(ctx), cleanGo: async (L) => { await runCleanup(ctx, L); await reload(ctx).catch(() => {}); await sets(); mods?.(); },
