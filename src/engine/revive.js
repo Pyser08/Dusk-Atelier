@@ -18,9 +18,10 @@ function pastOf(list, chat) {
   const cut = all.findLastIndex((m) => m?.disabled === "allBefore"); all = all.slice(cut + 1).filter((m) => m && !m.disabled && !m.isComment);
   const lastUser = all.findLastIndex((m) => m.role === "user"); if (lastUser < 0) return [];
   const bots = all.map((m, i) => (m.role !== "user" ? i : -1)).filter((i) => i >= 0), out = [];
-  for (let i = 0; i < lastUser; i++) {
+  for (let i = 0, b = 0; i < lastUser; i++) {   // b: i보다 뒤에 있는 첫 응답의 차례. 12-28 신고 #368: 내 말마다 응답 전체를 훑어 채팅이 두 배면 네 배 걸렸다
     const m = all[i]; if (m.role !== "user" || typeof m.chatId !== "string" || !m.chatId) continue;
-    const p = bots.findLast((b) => b < i), n = bots.find((b) => b > i);
+    while (b < bots.length && bots[b] < i) b++;
+    const p = bots[b - 1], n = bots[b];
     if (p == null || n == null || !cells.has(all[p].chatId) || !cells.has(all[n].chatId)) continue;
     let k = i + 1; while (k < n && !cells.has(all[k].chatId)) k++;   // 연달아 보낸 내 말은 다음에 실제로 있는 칸 앞에
     out.push({ m, q: cells.get(m.chatId) ?? null, next: all[k].chatId, latest: false });

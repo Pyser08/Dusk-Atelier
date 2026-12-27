@@ -60,6 +60,7 @@ export function cleanUsage(m, sender = "") {
 const tok2 = (v) => (typeof v === "number" && Number.isFinite(v) && v > 1e12 && v < 1e14 ? v : null);   // 밀리초 시각
 const book = () => (globalThis.__duskProviderUsage ??= []);
 export const usageSeen = () => book().length > 0;
+export const mainSeen = () => book().some((u) => u.mode === "model" && u.ok);   // 12-28 본 답변 알림을 받은 적이 있다 = 이번 것도 곧 온다
 export function noteUsage(u) {
   if (!u) return; const l = book(), i = l.findIndex((x) => x.sender === u.sender && x.requestId === u.requestId && x.step === u.step && (x.attempt ?? 0) === (u.attempt ?? 0));
   if (i >= 0) l.splice(i, 1); l.push(u); if (l.length > KEEP) l.splice(0, l.length - KEEP);

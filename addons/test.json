@@ -139,8 +139,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/memory.js",
-      "sha256": "b9a766a1b4c02f349d783d5e99d17f51a35c7ec8d6fa254247fe3971561bf0e5",
-      "size": 3384308
+      "sha256": "b8c22b7fcdac2ab90edb7a60873c723d5204c556c608aab04838d395c5b1e16f",
+      "size": 3387028
     },
     {
       "id": "cache",
@@ -176,8 +176,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/cache.js",
-      "sha256": "42d8afb0322c7ca658703afc19f95e7a1fa1ea7998d65b66fb0de9511bfe5c21",
-      "size": 215951
+      "sha256": "2e619622e085dc65966a947f5caa4c634e26abfb6ecb5be575abcdfaaceb69a9",
+      "size": 216727
     },
     {
       "id": "cards",

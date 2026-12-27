@@ -21,7 +21,7 @@ const endsModel = (l) => { let lead = true, last = ""; for (const m of l) { if (
 
 export function restoreRoles(messages, chat) {
   const list = Array.isArray(messages) ? messages : [], none = { messages: list, n: 0, back: null };
-  if (!list.some(free)) return none;
+  if (!list.some((m) => free(m) && (PRE.test(m.content) || CUT.test(m.content)))) return none;   // "user: "·"assistant: "로 시작하는 조각이 하나도 없으면 되돌릴 것이 없다(12-28 신고 #368: 보통 프리셋도 매 턴 채팅 전체를 맞춰 봤다)
   let all = Array.isArray(chat?.message) ? chat.message : [];   // 리스가 빼고 보내는 말(끈 말·주석·빈 말)은 세지 않는다
   all = all.slice(all.findLastIndex((m) => m?.disabled === "allBefore") + 1).filter((m) => m && !m.disabled && !m.isComment && (String(m.data ?? "").trim() || m.multimodals?.length));
   const I = all.map((m) => { const t = bare(String(m.data ?? "")); return { r: m.role === "user" ? "user" : "assistant", t, h: norm(t), id: typeof m.chatId === "string" && m.chatId ? m.chatId : null }; });
