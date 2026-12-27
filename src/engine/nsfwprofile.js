@@ -6,6 +6,7 @@ export const SEX_LABEL = Object.freeze({ eroticInterest: "성적 관심", sexual
 export const AXIS_LABEL = Object.freeze({ initiative: "주도성", spontaneity: "즉흥성", directness: "직접성", goalPersistence: "지속성", obsessiveness: "집착성", publicOpenness: "개방성", retaliation: "보복성", extremity: "극단성" });
 export const SEX_KEYS = Object.keys(SEX_LABEL), AXIS_KEYS = Object.keys(AXIS_LABEL);
 const LOG_MAX = 20;
+import { SLANG, EJAC, PEAK, ORGAN, SOLO } from "./sexscene.js";
 import { normHuman, normExt, normZones, HUMAN_SHAPE, HUMAN_RULES, HUMAN_DAILY_SHAPE, HUMAN_BED_SHAPE, HUMAN_DAILY_RULES, HUMAN_BED_RULES, extLine } from "./humanitems.js";
 
 const num = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : null; };
@@ -100,7 +101,7 @@ const NSFW_RULES_LIST = [
   "pref: the percentage of sexual attraction to women (f), men (m) and others (x), summing to 100, inferred from the data when not stated.",
   "positions: 8 to 12 preferred and 4 to 6 disliked items in total, spread over three kinds — kind position (sex positions: 정상위, 후배위, 기승위, 역기승위, 69, 선 채로, 옆으로 누워서, 무릎 꿇고, 들어 올려서…), kind place (where to have sex: 침대, 샤워실, 욕조, 차 안, 사무실, 소파, 창가, 야외, 호텔…) and kind play (concrete acts and touches: 목 애무, 귓불 깨물기, 가슴 애무, 커닐링구스, 펠라치오, 핑거링, 스팽킹, 눈 가리기, 손목 묶기, 더티 토크, 거울 앞, 질내사정…). Give at least 3 preferred of each kind. Each must follow from this character's personality, sexual desire and paraphilia; the paraphilia must show up in the play items. Write each label as the one term Korean adult readers actually use: a native Korean word when that is what people say (정상위, not 미션어리), an established loanword when that is the common term (펠라치오, 스팽킹, 핑거링, 더티 토크), never English letters, never a literal translation nobody uses (not 엉덩이 때리기 for spanking), no parentheses or second name. Never an emotional condition or value such as mutual respect.",
   "seduction and humor: how they seduce and how they joke about sex — frequency and directness 0-100, styles as short phrases, situations as short phrases.",
-  "Write labels, reasons, styles and situations in Korean, in blunt plain sexual words without euphemism or literary softening. Keep the enum values (preferred, neutral, disliked) in English.",
+  "Write labels, reasons, styles and situations in Korean. Keep the enum values (preferred, neutral, disliked) in English.",
   HUMAN_RULES,
   "lustMult 0.5-2: how fast arousal builds vs an average person, from eroticInterest, spontaneity, initiative and personality. past: partners they had sex with before the story per the source/lorebook, with count (estimate and set source estimated when no number is given); empty if none.",
 ];
@@ -175,7 +176,7 @@ export function nsfwInjectLine(name, n) {
 }
 // 12-11 성인 칸은 성적인 장면에서만(사용자): 장면에 나온 인물이면 매 턴 체위·취향 목록까지 넣었다(본문 요청이 늘 성적인 글을 달고 다님)
 // → 최근 글에 성적인 낱말이 있거나 장면 인물의 달아오름이 60 이상일 때만. 아니면 성인 칸을 통째로 뺀다
-const SEX_CUE = /섹스|성관계|삽입|애무|젖꼭지|유두|음경|자지|보지|클리토리스|사정|신음|발기|알몸|나체|오르가즘|절정|펠라치오|커닐링구스|핑거링|체위|자위|\bsex\b|naked|orgasm|moan/i;
+const SEX_CUE = new RegExp(`섹스|성관계|삽입|애무|${ORGAN}|${SLANG}|${EJAC}|신음|발기|알몸|나체|오르가즘|${PEAK}|펠라치오|커닐링구스|핑거링|체위|${SOLO}|\\bsex\\b|naked|orgasm|moan`, "i");   // 12-27 '돌아보지', '사정을 설명' 같은 흔한 말은 뺀다(sexscene.js)
 export const sceneHeated = (text, lusts = []) => SEX_CUE.test(String(text ?? "")) || lusts.some((v) => Number(v) >= 60);
 export const NSFW_INJECT_TITLE = "[Sexual profile — use only when the scene turns sexual; never force it. Show sensitive spots and tastes only through reactions such as breath or a flinch; the narrator never names or explains them unless the scene needs it]";
 
