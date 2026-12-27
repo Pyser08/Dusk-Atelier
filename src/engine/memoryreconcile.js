@@ -6,19 +6,19 @@ import { revertHuman } from "./memoryhuman.js";
 import { revertRom } from "./romancerec.js";
 import { revertGauge } from "./gauge.js";
 
+// 12-28 신고 #368: 메시지가 1만 개쯤 되면 매 턴 모든 말의 지문을 두 가지씩 계산했다 → 물어본 말의 지문만 그때 계산한다(답은 같음)
+//   byHash: 식별자에 메시지 id가 들어 있으면 그 id의 말만, id 없는 말("body:")은 그것끼리만 본다. byLegacyHash: 여덟 자리 옛 해시를 물었을 때만 만든다
+const LEGACY_H = /^[0-9a-f]{8}$/;
+class Entry { constructor(m) { this.m = m; this.mid = messageIdOf(m); this._h = this._l = null; } get h() { return (this._h ??= messageIdentity(this.m)); } get legacyH() { return (this._l ??= legacyMessageHash(this.m)); } }
 export function indexMessages(messages) {
-  const byMid = new Map(), byHash = new Map(), byLegacyHash = new Map(), dupMid = new Set();
-  const list = (messages ?? []).map((m, i) => {
-    const mid = messageIdOf(m), h = messageIdentity(m), legacyH = legacyMessageHash(m);
-    if (mid) { if (byMid.has(mid)) dupMid.add(mid); else byMid.set(mid, i); }
-    if (!byHash.has(h)) byHash.set(h, []);
-    byHash.get(h).push(i);
-    if (!byLegacyHash.has(legacyH)) byLegacyHash.set(legacyH, []);
-    byLegacyHash.get(legacyH).push(i);
-    return { mid, h, legacyH };
-  });
-  for (const d of dupMid) byMid.delete(d);
-  return { list, byMid, byHash, byLegacyHash };
+  const list = (messages ?? []).map((m) => new Entry(m)), byMid = new Map(), ids = new Map(), bare = [];
+  list.forEach((x, i) => { if (!x.mid) return bare.push(i); const l = ids.get(x.mid); if (l) l.push(i); else { ids.set(x.mid, [i]); byMid.set(x.mid, i); } });
+  for (const [k, l] of ids) if (l.length > 1) byMid.delete(k);
+  const group = (at, key) => { const M = new Map(); for (const i of at) { const k = key(list[i]), l = M.get(k); if (l) l.push(i); else M.set(k, [i]); } return M; };
+  let bodies = null, olds = null;
+  const find = (h) => { if (typeof h !== "string") return undefined; if (h.startsWith("body:")) return (bodies ??= group(bare, (x) => x.h)).get(h); if (!h.startsWith("mid:")) return undefined; const l = ids.get(h.slice(4, h.lastIndexOf(":")))?.filter((i) => list[i].h === h); return l?.length ? l : undefined; };
+  const old = (h) => (typeof h === "string" && LEGACY_H.test(h) ? (olds ??= group(list.keys(), (x) => x.legacyH)).get(h) : undefined);
+  return { list, byMid, byHash: { get: find, has: (h) => !!find(h) }, byLegacyHash: { get: old, has: (h) => !!old(h) } };
 }
 
 // 예전 저장 데이터는 200자 해시를 갖고 있을 수 있다. 일치하는 경우에만 새 식별자로 바꾼다.
@@ -158,9 +158,8 @@ export function reconcile(folder, messages, index = null) {
     if (x.closed && dead(x.closedBy, x.closed_ms)) x.closedOrphan = true; else delete x.closedOrphan;
   }
   if (messages?.length) {  // 분석 완료·실패 목록도 새 식별자로 옮긴다. 모호한 옛 해시는 안전을 위해 버려 재분석한다.
-    const present = new Set(idx.list.map((x) => x.h));
     const normalizeHashes = (values) => [...new Set((values ?? []).flatMap((h) => {
-      if (present.has(h)) return [h];
+      if (idx.byHash.has(h)) return [h];
       const legacy = idx.byLegacyHash.get(h) ?? [];
       return legacy.length === 1 ? [idx.list[legacy[0]].h] : [];
     }))];

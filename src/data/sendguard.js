@@ -9,13 +9,14 @@ export const NEW_MAX = 2;
 const hash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return `${t.length}:${h >>> 0}`; };
 const isCell = (m) => (m?.role === "user" || m?.role === "assistant") && typeof m.memo === "string" && m.memo !== "" && typeof m.content === "string";
 export const createGuard = () => ({ last: new Map(), held: new Set() });
-const rawsOf = (chat) => new Map((Array.isArray(chat?.message) ? chat.message : []).filter((m) => typeof m?.chatId === "string" && m.chatId).map((m) => [m.chatId, hash(String(m.data ?? ""))]));
+// 요청에 든 말의 원문 지문만(12-28 신고 #368: 요청에 없는 옛 말까지 매 턴 두 번씩 모두 계산했다)
+const rawsOf = (chat, list) => { const want = new Set(list.filter(isCell).map((m) => m.memo)); return new Map((Array.isArray(chat?.message) ? chat.message : []).filter((m) => typeof m?.chatId === "string" && want.has(m.chatId)).map((m) => [m.chatId, hash(String(m.data ?? ""))])); };
 
 // pass: 이번 턴은 바뀐 글을 그대로 보낸다(캐시가 이미 식었거나, 되살리기가 모인 글을 적용하는 턴). 반환 { messages, n: 되돌린 수, drop: 한꺼번에 적용한 수 }
 export function guardSend(messages, chat, G, { pass = false, batch = BATCH } = {}) {   // batch: 12-15 자동 맞춤이 켜져 있으면 무한(캐시가 식은 턴에만 한꺼번에 — 허브 #344)
   const list = Array.isArray(messages) ? messages : [], none = (drop = 0) => { G.held.clear(); return { messages: list, n: 0, drop }; };
   if (!G.last.size || pass) return none();
-  const raws = rawsOf(chat), users = list.filter((m) => isCell(m) && m.role === "user"), skip = new Set(users.slice(-2).map((m) => m.memo)), hit = new Map();
+  const raws = rawsOf(chat, list), users = list.filter((m) => isCell(m) && m.role === "user"), skip = new Set(users.slice(-2).map((m) => m.memo)), hit = new Map();
   for (const m of list) { if (!isCell(m) || skip.has(m.memo)) continue; const p = G.last.get(m.memo), r = raws.get(m.memo); if (p && r && p.r === r && p.role === m.role && p.c !== m.content) hit.set(m.memo, p.c); }
   if (!hit.size) return none();
   // 12-16 (캐시 사용자 쪽 B): 숫자만 바뀐 칸(옛 메시지의 시간·카운터 표시)은 한 턴에 여러 개가 한꺼번에 바뀌는 게 보통이라 NEW_MAX에 세지 않는다.
@@ -27,7 +28,7 @@ export function guardSend(messages, chat, G, { pass = false, batch = BATCH } = {
   return { messages: list.map((m) => (isCell(m) && hit.has(m.memo) ? { ...m, content: hit.get(m.memo) } : m)), n: hit.size, drop: 0 };
 }
 // 실제로 보낸 요청을 기억한다(메모리에만)
-export function guardSent(messages, chat, G) { const raws = rawsOf(chat); G.last = new Map((Array.isArray(messages) ? messages : []).filter((m) => isCell(m) && raws.has(m.memo)).map((m) => [m.memo, { c: m.content, r: raws.get(m.memo), role: m.role }])); }
+export function guardSent(messages, chat, G) { const list = Array.isArray(messages) ? messages : [], raws = rawsOf(chat, list); G.last = new Map(list.filter((m) => isCell(m) && raws.has(m.memo)).map((m) => [m.memo, { c: m.content, r: raws.get(m.memo), role: m.role }])); }
 
 // 12-13 새로고침 대비: 새로고침하면 이 기록이 비어, 되돌리던 글이 그 턴에 한꺼번에 바뀌며 깨졌다(시뮬: 5턴마다 새로고침 24/30) → 채팅 원문과 다른 부분만 저장한다.
 // 원문 그대로 보낸 글은 글 없이 구간 지문 하나로. 그 구간의 원문이 하나라도 바뀌었거나 모양이 이상하면 안 쓴다(예전처럼 빈 기록에서 시작)

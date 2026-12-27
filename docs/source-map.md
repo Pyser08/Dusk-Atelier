@@ -1,4 +1,4 @@
-# Dusk Atelier 소스 구조 지도 (v2.8.4 기준, tools/source-map.mjs로 자동 생성)
+# Dusk Atelier 소스 구조 지도 (v2.8.5 기준, tools/source-map.mjs로 자동 생성)
 
 > **다른 AI/새 세션 인계:** 먼저 `HandOff/README.md` → `HandOff/STATE.md` → `HandOff/TASK-MAP.md` 순서로 읽는다.
 
@@ -48,7 +48,7 @@
 - `cachelayout.js` (37줄) 캐시용 프롬프트 배치 런타임 (2.2.6): 설정(dusk.cachelayout)과 지금 채팅의 하이… — LAYOUT_KEY, LAYOUT_DEFAULT, createCacheLayout
 - `cachepopup.js` (40줄) 12-13 사용자 결정: 리스 화면 한가운데에 '캐싱 애드온을 설치해 주세요' 창을 한 번 띄운다. … — CACHE_POPUP_KEY, needCachePopup, showCachePopup
 - `cacheslot.js` (44줄) 12-13 캐시 엔진을 갈아 끼우는 자리(장기기억 쪽). 캐싱 애드온이 켜지면 use(kit), 꺼지… — createCacheSlot
-- `cacheview.js` (358줄) 응답 아래 캐시 상자 런타임 (11-30, 장기기억 애드온): 기억이 들어간 요청마다 응답이 끝난 뒤… — CACHE_LOG_KEY, createCacheView, trimFor, cacheDiagOf
+- `cacheview.js` (373줄) 응답 아래 캐시 상자 런타임 (11-30, 장기기억 애드온): 기억이 들어간 요청마다 응답이 끝난 뒤… — CACHE_LOG_KEY, createCacheView, trimFor, cacheDiagOf
 - `callresume.js` (70줄) 신고 #365: 긴 응답은 모델을 수십 번 불러야 기록 하나가 되는데, 중간에 한도(429)에 걸리면… — RESUME_KEY, askKey, forgetResume, createCallResume
 - `cardassets.js` (6줄) 카드 에셋(자동 생성): 기본 프레임 1장(글자 제거·투명 처리, 1024x1536 WebP)과 Gi… — CARD_FRAME_DATA, CARD_FONT_DATA, CARD_FRAME_SIZE
 - `cardbot.js` (34줄) 카드로 새 봇 객체 만들기. 원본 봇은 수정하지 않고 새 객체만 반환한다. — buildCardCharacter
@@ -92,7 +92,7 @@
 - `gauge.js` (187줄) 게이지 서비스: 정의(idx.gauges[chaId]) · 값/이력(folder.gauge) 저장, … — createGaugeService
 - `gaugemult.js` (19줄) 게이지 배수 저장(pluginStorage 한 키). 장기 기억 기록기·위키 기록기·Erosync 매… — readGauge, saveGauge, peekGauge
 - `gempdf.js` (18줄) Gemini 3 PDF 모드 런타임 (12-06): 요청 사본 → 통째로 글자 층 PDF(engine… — createGemPdf
-- `gemtail.js` (693줄) Gemini 캐시 맞춤 런타임 (11-30): 플러그인은 모델 이름을 볼 수 없어, 호스트 요청 기록… — COLD_RESET_MS, MISS_RATIO, AF_BAD, routeOf, pdfVerdict
+- `gemtail.js` (696줄) Gemini 캐시 맞춤 런타임 (11-30): 플러그인은 모델 이름을 볼 수 없어, 호스트 요청 기록… — COLD_RESET_MS, MISS_RATIO, AF_BAD, routeOf, pdfVerdict
 - `genrelore.js` (21줄) 장기기억 0.4.0 성적 취향 장르 로어 설정(pluginStorage, 모든 채팅 공용) + AI로… — readGenreOpt, saveGenreOpt, writeGenreWithAI
 - `genstate.js` (14줄) 응답 스트리밍 신호. output 훅이 불릴 때마다 시각을 남겨, 생성 중인지 알아보려고 캐릭터·채팅… — noteStreamChunk, recentlyStreamed, lastChunk, replyWaitMs, setReplyWaitMs
 - `grain.js` (21줄) 이번 판의 결 저장: 새 채팅에서 한 번 뽑아 folder.grain에. 봇마다 최근 조합을 기억해(… — GRAIN_KEY, drawGrain, ensureGrain
@@ -160,7 +160,7 @@
 - `pluginTemplate.js` (185줄) 플러그인 만들기 — 템플릿, 머리말·등록 코드 동기화, 검사, 설치용 객체, 도움말 — buildTemplate, syncMeta, isValidVersion, cmpVersion, checkCode
 - `pluginmgr.js` (217줄) 플러그인 매니저 기능 (1.8.3): 켜기/끄기·순서·별칭·삭제·등록·중복 정리·백업/복원·글로벌 프… — createPluginMgr, parseRegister, buildRegister, convertApi21, dupPlan
 - `plugins.js` (230줄) 플러그인 탭 데이터 계층 — DA Interop v1 호스트 + 플러그인 관리 — listInterop, sendPatch, presetValues, waitAck, pruneInterop
-- `pmstats.js` (34줄) 유미 사용량 통계 읽기(engine/pmstats.js 설명). 보낼 때마다 앞 합계를 적어 두고, … — createPmStats
+- `pmstats.js` (38줄) 유미 사용량 통계 읽기(engine/pmstats.js 설명). 보낼 때마다 앞 합계를 적어 두고, … — createPmStats
 - `potstorage.js` (83줄) 리수폿 컨트롤러가 쓰는 저장소(pluginStorage 모양)를 Dusk 저장소 v3 위에 얹는 어댑… — scopeIdsOf, createPotStorage
 - `presets.js` (140줄) — loadPresets, savePresets, snapshotOf, recordActive, applyPreset
 - `prices.js` (34줄) 모델 가격표(12-01, 장기기억 애드온): OpenRouter 공개 모델 목록(키 없이 GET)을 … — PRICE_KEY, createPrices
@@ -192,7 +192,7 @@
 - `runedoctorextra.js` (60줄) 12-10 루네 점검 × 장기기억: 본체 루네 점검(data/runedoctor)이 장기기억 상태를 … — createDoctorExtra
 - `safeget.js` (76줄) GET 대신 받기(2.4.1). 리스 웹의 nativeFetch·risuFetch GET은 진짜 주소… — RELAY_URL, cspAllows, _resetBlocked, safeGet, safeGetText
 - `sdstudio.js` (262줄) SDStudio 이식(애드온 sdstudio 전용): NovelAI 호출·토큰·작업 묶음 저장·프리셋… — convertImage, toB64, fromB64, createSdStudio
-- `sendguard.js` (59줄) 12-13 보내기 직전 검사(사용자 결정 '자가학습' 1단계): 캐시 맞춤을 다 거친 요청을 직전에 … — NEW_MAX, createGuard, guardSend, guardSent, GUARD_CHARS
+- `sendguard.js` (60줄) 12-13 보내기 직전 검사(사용자 결정 '자가학습' 1단계): 캐시 맞춤을 다 거친 요청을 직전에 … — NEW_MAX, createGuard, guardSend, guardSent, GUARD_CHARS
 - `sentcuts.js` (29줄) 12-13 신고 #171·#175: 보낸 글 기록(engine/keepsent.js)의 저장 모양. … — cutsOf, putBack, packSent, cutsFromJSON, fillSent
 - `service.js` (131줄) — createService, groupByFolder
 - `settingsreset.js` (25줄) 12-18 사용자 결정: '설정값만 초기화' — 스위치·숫자 같은 설정만 기본값으로 돌린다. — RESET_KEYS, resetSettingsOnly
@@ -274,10 +274,10 @@
 - `aistop.js` (131줄) AI 생성 중지 (2.1.0): 플러그인·애드온의 모든 AI 호출을 한곳에서 센다. 하나라도 돌고 있… — describeAi, activeTasks, aiTask, onAiChange, trackAi
 - `altnames.js` (40줄) 2.4.0 숨은 영어 이름: 위키 이름이 한글(시로코)이고 에셋·로어북이 영어(Shiroko)일 때 … — hiddenNames, loreAndLabels
 - `answered.js` (23줄) 12-26 답을 받은 마지막 요청(순수). 오류·취소로 답을 못 받은 요청은 서버에 캐시가 안 남는다… — KEEP_SENDS, lastUserId, noteSend, noteAnswer, baseOf
-- `appendledger.js` (507줄) 이어붙이기 기록 (12-01, Gemini 4 전용, 유저 지시): Gemini 4 자동 캐시는 '직… — LEDGER_HEAD, LEDGER_SHORT, addKinds, createLedger, staticKey
+- `appendledger.js` (513줄) 이어붙이기 기록 (12-01, Gemini 4 전용, 유저 지시): Gemini 4 자동 캐시는 '직… — LEDGER_HEAD, LEDGER_SHORT, addKinds, createLedger, staticKey
 - `arc.js` (160줄) 사건이 사람을 바꾸는 엔진(순수, 호출 추가 없음 — 기록기 1단계 줄로 받는다). 저장: folde… — ARC_KINDS, SET_MAX, REGROUP_AT, REACT_LABEL, STAGE_LABEL
 - `assetfix.js` (180줄) v1.8.2 에셋 태그 고치기(도구 탭, 수동). 순수 로직. — MAX_ITEMS, scanReplies, aiItems, aiMessages, parseAiReply
-- `autofit.js` (326줄) 12-15 자동 맞춤(시험, 설정 inject.autoFit · 기본 꺼짐) — 사용자 결정: 외부 … — AF_MARK, AF_MIN_CHARS, SEAL_TOK, createAutoFit, AF_POST_MIN
+- `autofit.js` (360줄) 12-15 자동 맞춤(시험, 설정 inject.autoFit · 기본 꺼짐) — 사용자 결정: 외부 … — AF_MARK, AF_MIN_CHARS, SEAL_TOK, createAutoFit, AF_POST_MIN
 - `autoretry.js` (72줄) 장기기억 애드온: 인물 위키 자동 기록(Writer) 실패 기록 다루기(순수). — AUTO_RETRY_GAP, noteTry, triesOf, failedAutoRecord, autoRetryDue
 - `autoscroll.js` (39줄) 오토 스크롤 (애드온 전용, 순수): 속도 단계·한 번에 내려갈 거리·마지막 AI 응답 찾기. — SPEED_MIN, SPEED_STEPS, SPEED_PRESETS, clampSpeed, nudgeSpeed
 - `auxlog.js` (41줄) 보조 호출 장부 (2.1.4): 플러그인·애드온이 부른 보조 모델 호출을 한곳에 알린다 → '모델 호… — noteAux, onAux, auxTok, msgsText, usageTokens
@@ -290,7 +290,7 @@
 - `bodyshape.js` (47줄) 12-20 성감대 인체 모형 도형만 따로(순수 값·함수). 옛 위키(lifecards.js)와 새 U… — HEAD, HALF, silPath, DETAIL, NAVEL
 - `bodysnap.js` (29줄) 12-09 몸과 마음 엔진(folder.life·nsfw·drive) 되돌리기: 응답마다 반영 직전 … — SNAP_MAX, restoreBody, saveBody
 - `botshape.js` (215줄) 새 화면(달)의 봇·모듈 편집: 리스에 저장된 모양 ↔ 화면이 고치는 모양. — ShapeConflict, FOLD_COL, colOut, chatKeys, agoText
-- `boxmatch.js` (33줄) 12-13 ⚡ 상자 자리 찾기: 리스는 출력 정규식(생각·상태창 지우기)을 돌리기 전 글을 출력 훅에… — picksOf, matchBox, prunePicks
+- `boxmatch.js` (54줄) 12-13 ⚡ 상자 자리 찾기: 리스는 출력 정규식(생각·상태창 지우기)을 돌리기 전 글을 출력 훅에… — bodyOf, keysOf, picksOf, matchBox, prunePicks
 - `boxplace.js` (60줄) 12-09 신고 #119(순수): 응답 아래 Dusk 상자(⚡ 캐시·로어북 버튼·주사위·호출·게이지·… — BOX_ANCHOR, END_LINE, displayRules, swallowed, boxSpot
 - `boxskin.js` (42줄) 응답 아래 상자들의 공통 모양 (순수, 12-23 '달' 디자인): 캐시 · 주사위 · 모델 호출. — TONE_KEY, setBoxTone, skin
 - `branchtree.js` (83줄) 갈래 보기(장기기억 애드온 전용, 순수): 같은 봇의 채팅 기억 폴더들을 분기 관계로 이어 나무로 만… — parentIdOf, forkPointOf, buildBranchTree, flattenTree, compareBranches
@@ -313,7 +313,7 @@
 - `chance.js` (36줄) 우연한 일(순수, 저장·호출 없음): 드물게, 유저와 상관없는 작은 일 하나. 채팅 씨앗과 메시지 수… — CHANCE_LEVELS, chanceLevel, ANY, isTense, chanceAt
 - `character.js` (222줄) — characterAssetKeys, characterView, planCharacter, buildMergedCharacter, newCharacterBase
 - `chatkey.js` (11줄) 채팅 기억 폴더 키 규칙 — 화면·러너·리수폿 런타임이 모두 이 규칙 하나로 폴더를 연다(2.0.0 … — SCOPE_FIELD, chatKeyOf, legacyChatKeyOf, scopeMismatch
-- `chattext.js` (66줄) 채팅 메시지 텍스트 공통 처리 (장기기억용). — extractMessageText, isUserMessage, confirmedAiIndex, hashText, fullTextHash
+- `chattext.js` (70줄) 채팅 메시지 텍스트 공통 처리 (장기기억용). — extractMessageText, isUserMessage, confirmedAiIndex, hashText, fullTextHash
 - `cleantext.js` (97줄) 2.2.4 기록·회상 전에 응답 글 정리(순수): 생각 글(<think> 등)은 통째로 빼고, HTM… — plainOf, cleanForMemory, stripProviderTraces, dropThinking, cleanForRecall
 - `cocoamigrate.js` (57줄) 코코아전트에서 옮겨오기 (v1.8.1, 순수). 코코아전트가 pluginStorage에 남긴 스킬 라… — dusStagesOf, readCocoa, suggestStageRefs, agentToSkillSet
 - `collective.js` (12줄) 사람이 아니라 '집단·반·역할'을 가리키는 이름(1학년 A반, 동급생, A반 학생들…)을 알아본다. — isCollectiveName, COLLECTIVE_RULE
@@ -361,7 +361,7 @@
 - `hardtext.js` (7줄) 신고 #318·#319: 채팅 본문 안 상자에 넣는 글(프롬프트 조각·로어북 이름)은 봇·프리셋·모듈… — hard, hardName
 - `hash.js` (132줄) — sha256js, sha256
 - `heartinject.js` (58줄) 마음 충돌 엔진 → 기억 블록 줄. 폴더(장기기억)에서 입력을 읽기만 하고 쓰지 않는다. — HEART_MAX, heartSignals, heartInject
-- `historytrim.js` (286줄) 요약된 옛 대화 빼고 보내기(2.0.1): 장기 기억에 이미 분석된(coveredAt 이하) 옛 대화… — trimUntil, STORY_MARK, storyBlock, CUT_LIMIT, cutUntil
+- `historytrim.js` (305줄) 요약된 옛 대화 빼고 보내기(2.0.1): 장기 기억에 이미 분석된(coveredAt 이하) 옛 대화… — trimUntil, STORY_MARK, storyBlock, CUT_LIMIT, cutUntil
 - `hoist.js` (29줄) 12-23 허브 깨짐 기록(#3543·#3619·#3449 등): 중간에 있는 system 칸까지 모… — midSystems, judgeHoist, hoistNow
 - `holdfront.js` (32줄) 12-25 허브 깨짐 기록: 리스가 최대 컨텍스트에 맞추느라 맨 앞 대화를 턴마다 한두 개씩 빼면, … — HOLD_SHARE, listTok, holdBudget, slidOff, holdFront
 - `hosterr.js` (3줄) 신고 #331: 리스 앱 자체의 통신이 고장 나 다시 보내도 늘 같은 오류(다시 시도하지 않고, 이유… — HOST_NET_RE
@@ -384,7 +384,7 @@
 - `knownsetup.js` (76줄) 12-23 기록 AI에게 ‘이야기가 어떻게 시작됐는지’를 알려 준다(순수, 호출 없음). — SETUP_GREET, plainCard, greetingOf, greetText, setupFor
 - `kvstatus.js` (36줄) 장기기억 애드온: 카드가 직접 쓰는 key=value 상태 줄 읽기(순수). 예: [Status:da… — wordTime, imhStatus, kvStatus
 - `lastsplit.js` (60줄) 내 마지막 말에 붙은 큰 지침 떼어 놓기 (순수, 12-13 사용자 요청): 정규식·모듈이 '마지막 … — EXTRA_MIN, splitLast, TEMP_MIN, learnTemp, splitTemp
-- `liverules.js` (58줄) 12-26 신고 #351: 모듈·프리셋 토글을 켰다 껐다 하면(그림을 본문에 넣기 ↔ 보조 모델에 맡… — liveIn, readRule, moved, settleRules
+- `liverules.js` (85줄) 12-26 신고 #351: 모듈·프리셋 토글을 켰다 껐다 하면(그림을 본문에 넣기 ↔ 보조 모델에 맡… — liveIn, readRule, moved, dropOrphans, orphaned
 - `lorebox.js` (12줄) 응답 아래 '로어북 n' 알약 (순수, 12-23 lorelog.js에서 모양만 옮김). list =… — lorePill
 - `loredusk.js` (372줄) 로어북 더스크화: 기존 로어북을 Dusk 폴더·소속·장소 구조로 바꾸는 계획을 만들고 적용한다 (순수… — dividerName, sigOf, rulePlan, batches, batchMessages
 - `loreguard.js` (63줄) 12-15 사용자 결정: 요청 정리 정규식(editprocess, 예: '작업 노트 제거' <prew… — NOTE_OPEN, hasNoteTag, restoreCuts
@@ -419,7 +419,7 @@
 - `memorylore.js` (94줄) v1.7.1 주입 로어 편집(순수): 대화에 들어가는 [Dusk Memory] 블록을 줄 단위로 고치… — NOTES_TITLE, NOTE_MAX, lineKey, emptyLore, splitBlock
 - `memoryplus.js` (185줄) v1.6.2 장기기억 확장(순수): 지식 경계·열린 항목·관계 변화·세계 시간선·기억 강화/망각·원문… — OPEN_KINDS, OPEN_CAP, validateKnow, validatePlus, applyTies
 - `memoryprompt.js` (272줄) 장기기억 분석 프롬프트·응답 파싱·검증. — SYSTEM_PROMPT, withCustom, buildMessages, validate, scrubIgnored
-- `memoryreconcile.js` (180줄) 앵커 정합성. 기록/상황은 {at, mid?, h}를 가진다. 순수 함수 — 폴더를 직접 수정한다. — indexMessages, aliveIn, cleanOrphans, looksTruncated, reconcile
+- `memoryreconcile.js` (179줄) 앵커 정합성. 기록/상황은 {at, mid?, h}를 가진다. 순수 함수 — 폴더를 직접 수정한다. — indexMessages, aliveIn, cleanOrphans, looksTruncated, reconcile
 - `memoryscale.js` (27줄) addon-rebuild 기억 블록 척도 정리(애드온 전용 — engine/memoryinject.j… — EMO_OLD, STAGE_OLD, EMO_TITLE, STAGE_TITLE, EMO_TITLE_WIKI
 - `memoryswitch.js` (108줄) v1.7.0 2단계: 기억 스위치와 리수폿 스위치를 서로 분리해서 다루는 순수 로직. — migrateIndex, memoryState, potState, setMemoryForBot, setMemoryForChat
 - `memorytrust.js` (211줄) v1.7.1 1단계: 기억의 신뢰성(순수). 출처·확신도·유효성, 충돌 판정, 반복 횟수 중복 제거. — CONF_RANK, CONF_LABEL, KIND_LABEL, ATTR_CATS, HIST_MAX
@@ -448,6 +448,7 @@
 - `outlen.js` (68줄) 12-07 출력량(사용자 요청): 요청 맨 앞에 '본문 글자 수 몇 자 이상 몇 자 이하'(추론 제외… — OUTLEN_MARK, OUTLEN_TAIL, normalizeOutLen, outLenText, bodyLen
 - `outputrule.js` (13줄) 2.4.0 기록 AI 과출력 방지(순수). 기록 줄 지침 끝에 '줄만 쓰기' 규칙을 붙이고, 기록 호… — WRITER_MAX_OUT, OUTPUT_RULE, withOutputRule
 - `packedchat.js` (17줄) 12-12 신고 #168: 프리셋·플러그인이 옛 대화를 메시지 하나로 합쳐 보내면(NoAss류) 이어… — packedChat
+- `partdiff.js` (110줄) 12-27 입력 폭증 제보: 줄바꿈 없는 긴 문단(연표·상태창·인물 설명)은 값 하나만 바뀌어도 한 … — PART_MIN, PART_HEAD, codeOf, segsOf, applyItems
 - `pastpersona.js` (18줄) 11-23 장기기억 애드온 전용: 채팅 도중 바꿔서 떼어 둔 옛 페르소나 이름은 {{user}}로 묶… — setPastPersonas, withoutPast, liveUserNames
 - `patch.js` (155줄) — viewKeys, buildPatch, parsePatch, planPatch, bakePatch
 - `pcolor.js` (45줄) 2.4.0 퍼스널 컬러: 인물마다 색 1개(+이름·이유). 보조 모델이 처음 볼 때 같이 정하고(추가… — parseHex, tonesOf, colorOf, setColor
@@ -465,7 +466,7 @@
 - `personedit.js` (44줄) 인물 페이지에서 바로 고치는 순수 함수(v1.6.4 ③): ✎ 직접 수정 · 📌 고정 · ⏸ 이 인… — normItem, scopeKeyOf, editSectionText, editMetricValue, setPin
 - `personrecords.js` (72줄) 인물 항목 직접 추가·편집·삭제(리수폿 people-records-ui · npc-emotion-ui… — RECORD_GROUPS, groupInfo, EMOTION_HINT, recordGroupOf, listRecords
 - `personview.js` (80줄) 인물 페이지용 순수 로직: 위키 문서 찾기 → '지금 상태' 카드, Dusk 기록·위키 변화·관계·약… — TL_FILTERS, findDoc, stateOf, timelineOf, countsOf
-- `pmstats.js` (53줄) 유미(Provider Manager)가 스스로 남기는 '사용량 통계'에서 이번 답의 토큰을 읽는다(순… — PM_STATS_KEY, unpackStats, statRows, statDelta, pickStat
+- `pmstats.js` (58줄) 유미(Provider Manager)가 스스로 남기는 '사용량 통계'에서 이번 답의 토큰을 읽는다(순… — PM_STATS_KEY, unpackStats, statRows, statDelta, fitsSize
 - `pool.js` (9줄) 12-10 속도(사용자): 서로 기다릴 필요 없는 AI 호출을 최대 n개씩 동시에. 결과는 넣은 순서… — PAR_CALLS, pool
 - `positionpick.js` (53줄) 성인 프로필의 체위·장소·플레이 첫 목록을 프로그램이 고른다(순수, AI 호출 없음). — PICK_LISTS, eraOf, aboutOf, worldOf, fillPositions
 - `pot-dedupe.js` (36줄) 같은 이름 인물을 새 문서로 또 만들지 않게 하는 보정(Dusk 쪽 코드). 리스바드 BardWiki… — redirectDuplicateCreates
@@ -473,7 +474,7 @@
 - `pregedit.js` (54줄) 12-05 임신 상태 직접 바꾸기(순수). 위키 '월경·임신' 칸(cycle.state)과 나의 주기… — PREG_MAX_WEEKS, pregWeeks, editPregnancy, editCycleDay, cycleDayNow
 - `promptimport.js` (46줄) 기억·리수폿 프롬프트 불러오기 (순수): JSON·리스 프리셋(.risup)에서 '프롬프트 후보'를 … — PROMPT_MAX, toJson, fromPreset, fromJson, fit
 - `protlink.js` (77줄) ProtLink+ 순수 로직: 파일 종류 분류 · 연결 후보 순위 · 변경 비교. api·화면 없음. — KIND_LABEL, KINDS, fileKinds, fitsKind, guessKind
-- `providerusage.js` (105줄) 프로바이더 사용량 훅 (12-14, 사용자 결정): 유미·마루 같은 프로바이더 플러그인이 요청을 끝낼… — USAGE_CHANNEL, PM_NAME, CPM_NAME, IPC_PLUGINS, usageFromPm
+- `providerusage.js` (106줄) 프로바이더 사용량 훅 (12-14, 사용자 결정): 유미·마루 같은 프로바이더 플러그인이 요청을 끝낼… — USAGE_CHANNEL, PM_NAME, CPM_NAME, IPC_PLUGINS, usageFromPm
 - `quirks.js` (128줄) 장기기억 '버릇 교정' 1단계: 감지기(순수, AI 호출 없음). — WINDOW, MIN_HITS, MIN_SPREAD, ECHO_LEN, ECHO_COVER
 - `races.js` (304줄) 장기기억 애드온(0.3.22): 종족 표·계산(순수). 기록기 AI가 인물의 종족을 한 줄로 알려 주… — RACES, RACE_BY_ID, FRAMES, raceIdOf, RACE_STAGE1
 - `rawrecall.js` (99줄) 2.2.2 원문 회상(순수 함수): 지난 대화 원문을 조각내고, 의미 순위와 글자 순위를 합쳐(RRF… — splitText, stripStatus, buildChunks, sceneDates, lexScores
@@ -493,7 +494,7 @@
 - `reqdiff.js` (63줄) 실제로 보낸 요청 본문 비교·요약 (순수, 12-01): 모델이 읽는 순서(서버 캐시 → 도구 → 시… — MARKS, segmentsOf, parseRequest, diffParsed, hoisted
 - `reqprobe.js` (58줄) 12-22 프로바이더 끝단 확인(순수): Dusk가 넘긴 글이 프로바이더(유미 등)를 지나 실제로 나… — probeKeys, bodyText, bodyHash, probeLogs, probeState
 - `retrycache.js` (41줄) 다시 요청(메인 모델이 검열·오류로 끊겨 같은 말을 다시 보냄)할 때 보조 모델을 또 부르지 않게 하… — routerKey, castKey, swapRequestRef, directionKey, boundedSet
-- `revive.js` (77줄) 12-12 신고 #169 (사용자 결정: 감지되면 알리고 자동으로, 같은 프롬프트를 쓰는 동안 계속)… — BATCH, lostCount, reviveUsers, holdSent, heldToJSON
+- `revive.js` (78줄) 12-12 신고 #169 (사용자 결정: 감지되면 알리고 자동으로, 같은 프롬프트를 쓰는 동안 계속)… — BATCH, lostCount, reviveUsers, holdSent, heldToJSON
 - `rewind.js` (50줄) 12-26 되감기: 서버에는 직전 요청뿐 아니라 그보다 앞서 보낸 요청들의 캐시도 한동안 남아 있다(… — SNAP_MAX, CAP_SHARE, REWIND_BIAS, MISS_TAX, perTurn
 - `ripple.js` (64줄) 사건의 여파(순수, 호출 추가 없음): 큰 사건이 장소·집단·일상에 남긴 변화가 이야기 날짜를 따라 … — RIPPLE_KINDS, RIPPLE_MAX, RIPPLE_LABEL, RIPPLE_STAGE1, RIPPLE_DAYS
 - `romance.js` (170줄) 2.2.6 연애 흐름(순수): 고백 → 수락(사귐)/거절(어색한 기간), 이별(미련이 천천히 식음),… — EVENT_MAX, EVENT_LABEL, unrequited, triangles, isSecret
@@ -529,14 +530,14 @@
 - `storydate.js` (38줄) 이야기 날짜 공유(v1.6.4): 응답 글에서 날짜를 프로그램이 한 번만 뽑고, 월경·임신 계산과 세… — latestStoryIso, storyDateOf, guessedYear, shownWhen, mergeWhen
 - `storyplus.js` (245줄) 2.4.0 새 기능 묶음(HandOff/NEWUI-2.4.0.md A·B·C·E·F). 모두 기록기 … — BEHIND_KINDS, HIDDEN_KINDS, PLUS_KINDS, PLUS_MAX, plusOpts
 - `storytime.js` (73줄) 이야기 시간 (v1.6.8, 순수). 메인 AI가 응답 맨 위에 적는 상태 줄 `[YYYY-MM-DD… — TIME_MARK, emptyState, timeFromText, dropSaid, parseStatus
-- `tagtalk.js` (26줄) 12-25 다른 플러그인이나 모듈이 요청을 다시 만들면서 '채팅의 어느 말인지' 표식(memo)을 지… — alike, tagTalk, untag
+- `tagtalk.js` (29줄) 12-25 다른 플러그인이나 모듈이 요청을 다시 만들면서 '채팅의 어느 말인지' 표식(memo)을 지… — alike, tagTalk, untag
 - `tempname.js` (134줄) 2.4.0 가칭 인물: 이름이 안 나온 인물("20대 여자", "점원", "수상한 남자")은 고유 코… — isPlaceholderName, parseTag, tagged, assignTemps, settleTemps
 - `temprule.js` (5줄) 2.4.0 가칭 인물 규칙 글(기록기 지침). 무거운 합치기 모듈 없이 본체 프롬프트에서 쓰려고 따로… — hasTempName, TEMP_RULE
 - `textmerge.js` (60줄) 로어북 글 합치기(2.2.68, 사용자 요청): 내가 고친 글(mine)은 그대로 두고, 새 버전(i… — splitUnits, diffUnits, mergeKeepMine
 - `tideplan.js` (239줄) RisuTide 판단 로직(src/tide/)을 Dusk 업데이트 흐름에 잇는 곳. — charFields, modFields, fieldsToMod, makePlan, regexAutoNote
 - `tidestore.js` (147줄) RisuTide가 남긴 기록을 읽는다 (읽기 전용). — localStore, tideBase, listTideBackups, loadTideBackup, loadProvenance
 - `ties.js` (127줄) 2.2.30 장기기억: 관계 종류(가족·파티·동료·직장 동료·주종·사제 …). 관계 진도(처음 봄→아… — TIE_GROUPS, TIE_KINDS, TIE_BY_ID, tieKind, TIE_STAGE1
-- `tokens.js` (18줄) 코어 화면이 기억 엔진 전체를 끌어오지 않게 작은 도우미만 따로 둔다(2.2.4 — 기억 엔진은 애드… — estimateTokens, injectReasonText, DEFAULT_EMBED
+- `tokens.js` (19줄) 코어 화면이 기억 엔진 전체를 끌어오지 않게 작은 도우미만 따로 둔다(2.2.4 — 기억 엔진은 애드… — estimateTokens, injectReasonText, DEFAULT_EMBED
 - `tonefeel.js` (45줄) 12-23 말투와 속마음 나누기(순수, 호출 없음): 약한 모델이 츤데레·무뚝뚝한 인물의 까칠한 말투… — isRoughTongue, tameTone
 - `trackpreset.js` (66줄) 추적 수준 프리셋·기능 카드(순수). 리수폿 features(affinity·register·perc… — FEATURE_IDS, FEATURE_CARDS, LEVELS, levelPatch, applyLevel
 - `turndone.js` (33줄) 신고 #54(본체 v2.3.1, 순수): 모델 호출 표시의 '완료' 판정과 모델 이름. — QUIET_MIN, quietWait, callFromLogs, modelFromLogs

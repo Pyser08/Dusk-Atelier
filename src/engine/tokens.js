@@ -1,5 +1,6 @@
 // 코어 화면이 기억 엔진 전체를 끌어오지 않게 작은 도우미만 따로 둔다(2.2.4 — 기억 엔진은 애드온으로 업데이트).
-export const estimateTokens = (t) => { const s = String(t ?? ""); const ko = (s.match(/[\u3131-\u318e\uac00-\ud7a3\u3040-\u30ff\u4e00-\u9fff]/g) ?? []).length; return Math.ceil(ko / 1.5 + (s.length - ko) / 4); };
+// 12-28 신고 #368: 한글·가나·한자 수를 정규식으로 모으지 않고 세기만 한다(긴 채팅에서 말마다 불림 · 결과 같음)
+export const estimateTokens = (t) => { const s = String(t ?? ""); let ko = 0; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); if (c >= 0x3040 && ((c >= 0xac00 && c <= 0xd7a3) || (c >= 0x4e00 && c <= 0x9fff) || c <= 0x30ff || (c >= 0x3131 && c <= 0x318e))) ko++; } return Math.ceil(ko / 1.5 + (s.length - ko) / 4); };
 // 주입하지 않는 이유 코드 → 화면 문구
 const REASON_TEXT = {
   "backend-off": "기억 저장소가 꺼져 있어요",

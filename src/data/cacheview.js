@@ -8,7 +8,7 @@ import { namesDetail } from "../engine/breakdetail.js";
 import { proofDone, promptDiff } from "../engine/breakproof.js";
 import { createBoxPlacer } from "./boxplace.js";
 import { headKey, tailKey, midKey } from "../engine/lorelog.js";
-import { picksOf, prunePicks, matchBox } from "../engine/boxmatch.js";
+import { againstOlds, keysOf, picksOf, prunePicks, matchBox } from "../engine/boxmatch.js";
 import { reportText, holderHtml, holderClass, cacheInner, cacheText, isMiss, cachePct, recReport, pdfSavedTok, UNREAD_WHY, runeOutHtml, diffLines, verdict, HOIST_HOST, restAfter, aheadSlot, aheadHtml, AHEAD_TEXT } from "../engine/cacheview.js";
 import { keepSummary, lostWhy } from "../engine/cachescore.js";
 import { priceFor, costOf } from "../engine/costcalc.js";
@@ -45,7 +45,14 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   let before = { key: "", text: "", prev: "" };   // 바로 앞 응답과 그 앞 응답(뽑은 조각에서 되풀이되는 글을 빼는 데만, 저장 안 함)
   // 앞 답에 글을 덧붙이는 중이면(이어쓰기) 앞 답이 곧 제 글이다 → 그보다 앞의 답과 견준다(신고 #323-3)
   const prevOf = (p) => (before.key !== p.key ? "" : before.text && p.text.startsWith(before.text.trimEnd()) ? before.prev : before.text);
-  const picked = (p) => { if (p.text != null && p.pickedOf !== p.text) { p.pickedOf = p.text; p.picks = picksOf(p.text, prevOf(p)); const o = recs.filter((x) => x.key === p.key && x.at < p.at).at(-1); if (o?.picks?.length) { const l = prunePicks(o.picks, p.text); if (l.length >= 4) o.picks = l; } } return p; };
+  const picked = (p) => { if (p.text != null && p.pickedOf !== p.text) { p.pickedOf = p.text; Object.assign(p, keysOf(p.text)); p.picks = picksOf(p.text, prevOf(p)); p.thin = 0; const o = recs.findLast((x) => x.key === p.key && x.at < p.at); if (o) prunePicks([o], p.text); } return p; };
+  // 12-28 신고 #368: 답이 끝나면 한 번 — 앱을 막 켰으면 채팅에 있는 지난 답들과도 견주고, 되풀이되는 조각은 옛 기록 모두에서 뺀다
+  async function settle(p, first) {
+    picked(p); if (p.text == null) return; prunePicks(recs.filter((x) => x.id !== p.id), p.text); if (!first) return;
+    const m = (await curChat(p.key))?.message, olds = (Array.isArray(m) ? m : []).filter((x) => x && x.role !== "user" && !x.isComment && typeof x.data === "string").slice(-4).map((x) => x.data); if (!olds.length) return;
+    const r = againstOlds(p.text, p.picks, olds); p.picks = r.picks; if (r.thin) p.thin = 1; p.solo = r.solo;
+  }
+  const marks = (p) => ({ head: p.head, tail: p.tail, mid: p.mid, picks: p.picks ?? [], ...(p.thin ? { thin: 1 } : {}), ...(p.solo ? { solo: 1 } : {}) });
   // 지금 나오는 응답(아직 확인 전)도 옛 기록과 나란히 견줘 가장 많이 맞는 쪽을 고른다(신고 #323-3: 새 답에 옛 상자가, 옛 답에 빈자리가 붙었다)
   const findBox = (text) => { const live = pending?.head && !pending.done ? picked(pending) : null; return matchBox(live ? [...recs.filter((r) => r.id !== live.id), live] : recs, text); };
   const sleep = (ms) => new Promise((r) => { const t = setTimeout(() => { waits.delete(t); r(); }, ms); waits.add(t); });
@@ -75,7 +82,7 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   async function accept(p, r, gen, at = -1) {
       // 12-26 답을 못 받고 다시 보낸 턴: 간격은 마지막으로 답을 받은 요청부터 잰다(예전엔 답을 못 받은 7초 전 요청부터 재서 식은 턴을 서버 탓으로 봤다)
       const lostN = r.base?.lost > 0 && r.base.gap >= p.gap ? r.base.lost : 0, gap = lostN ? r.base.gap : p.gap;
-      const rec = { id: p.id, append: p.append ?? null, key: p.key, at: p.at, n: p.n, gap, ...(lostN ? { lostN } : {}), trim: p.trim, gemini: !!r.gemini, ...(r.hook ? { hook: true } : {}), ...(r.from === "stats" ? { stat: 1 } : {}), input: r.input, cached: r.cached, out: r.out ?? null, think: r.think ?? null, cacheWrite: r.cacheWrite ?? 0, cost: r.cost ?? null, outHasThink: !!r.outHasThink, ...(r.info && !r.info.hasCacheField && !r.info.geminiUsage && !(r.cached > 0) ? { nf: 1 } : {}),   /* 2.5.0 응답에 캐시 숫자가 없음: 깨짐으로 세지 않는다 */ ...(/flex/i.test(r.tier ?? r.info?.tier ?? "") ? { tier: "flex" } : {}), moved: p.moved, off: p.forcedOff, fb: p.fallback || 0, wk: !!p.wikiKept, newVol: p.newVol, volN: p.volN, sameTok: r.diff ? Math.round(r.diff.tokRatio * r.input) : null, canTok: r.diff ? Math.round((HOIST_HOST.test(r.info?.host ?? "") && r.hoist ? r.hoist.tokRatio : r.diff.tokRatio) * r.input) : null, model: r.info?.model ?? "", same: r.diff ? Math.round(r.diff.ratio * 100) : null, head: p.head, tail: p.tail, mid: p.mid, picks: p.picks ?? [] };
+      const rec = { id: p.id, append: p.append ?? null, key: p.key, at: p.at, n: p.n, gap, ...(lostN ? { lostN } : {}), trim: p.trim, gemini: !!r.gemini, ...(r.hook ? { hook: true } : {}), ...(r.from === "stats" ? { stat: 1 } : {}), input: r.input, cached: r.cached, out: r.out ?? null, think: r.think ?? null, cacheWrite: r.cacheWrite ?? 0, cost: r.cost ?? null, outHasThink: !!r.outHasThink, ...(r.info && !r.info.hasCacheField && !r.info.geminiUsage && !(r.cached > 0) ? { nf: 1 } : {}),   /* 2.5.0 응답에 캐시 숫자가 없음: 깨짐으로 세지 않는다 */ ...(/flex/i.test(r.tier ?? r.info?.tier ?? "") ? { tier: "flex" } : {}), moved: p.moved, off: p.forcedOff, fb: p.fallback || 0, wk: !!p.wikiKept, newVol: p.newVol, volN: p.volN, sameTok: r.diff ? Math.round(r.diff.tokRatio * r.input) : null, canTok: r.diff ? Math.round((HOIST_HOST.test(r.info?.host ?? "") && r.hoist ? r.hoist.tokRatio : r.diff.tokRatio) * r.input) : null, model: r.info?.model ?? "", same: r.diff ? Math.round(r.diff.ratio * 100) : null, ...marks(p) };
       // 12-23 이어진 비율(engine/cachescore.js): 바로 앞 요청의 입력 토큰(사이에 못 읽은 턴이 끼면 재지 않는다)·우리가 낸 글의 비교·이번 턴에 옛 대화를 잘랐는지. 이 기기에만 남는다(허브로 보내지 않음)
       { const pr = recs.filter((x) => x.key === p.key && x.at < p.at).at(-1); if (pr && !pr.unread && !pr.pdf && pr.input > 0 && gap > 0 && Math.abs(p.at - pr.at - gap) < 2000) rec.prevIn = pr.input; }
       if (r.own) rec.own = r.own; if (r.sentTok > 0) rec.sentTok = r.sentTok; try { if (trimFor(globalThis.__duskTrimDiag?.() ?? [], p.at)?.moved) rec.cut = 1; const w = rec.cut ? globalThis.__duskCtxNeed?.(p.at) : null; if (w) rec.ctx = w; } catch { /* 모름 */ }
@@ -91,14 +98,16 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
       try { const miss = isWarm(rec) && cachePct(rec) <= 40, c = miss ? r.cause?.(rec.vd) : null;
         if (c) { let tr = []; try { tr = globalThis.__duskTrimDiag?.() ?? []; } catch { tr = []; } rec.cause = { ...c, r: lastCause.get(p.key) === c.o ? "cont" : "once", ...memState(trimFor(tr, rec.at)) }; }
         lastCause.set(p.key, c?.o ?? ""); if (lastCause.size > 30) lastCause.delete(lastCause.keys().next().value); } catch (e) { log("원인 판정 건너뜀", e?.message ?? e); }
-      if (isWarm(rec) && cachePct(rec) <= 40) noteBreak(rec, r).catch((e) => log("깨진 정보 건너뜀", e?.message ?? e));
-      try { fx.play({ pct: cachePct(rec), warm: isWarm(rec), cached: rec.cached }); } catch (e) { log("캐시 이펙트 건너뜀", e?.message ?? e); }   // 12-16 캐시 적중 이펙트(기본 꺼짐)
+      if (isWarm(rec) && cachePct(rec) <= 40 && !r.doubt) noteBreak(rec, r).catch((e) => log("깨진 정보 건너뜀", e?.message ?? e));
+      try { if (!r.doubt && !p.played) { p.played = true; fx.play({ pct: cachePct(rec), warm: isWarm(rec), cached: rec.cached }); } } catch (e) { log("캐시 이펙트 건너뜀", e?.message ?? e); }   // 12-16 캐시 적중 이펙트(기본 꺼짐)
       { const s = await sentOf(p); if (s) rec.sent = s; if (p.gen !== gen) return; }
+      // 12-28 신고 #368: 통계로 읽은 값은 임시다 — 답이 다시 이어지면 물리고(onOutput), 유미가 본 답변 숫자를 직접 알려 주면 그것으로 바꾼다(tryLate)
+      p.soft = r.from === "stats"; if (p.soft && usageHooked() && !lates.includes(p)) { lates.push(p); if (lates.length > 3) lates.shift(); }
       p.done = true; if (at >= 0) recs.splice(at, 0, rec); else recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save();
       try { onRecord?.(rec, cacheText(rec)); } catch { /* 기록만 실패 */ }
       await fill(rec);
       // 2.5.0 사용자가 고칠 수 있는 원인이면 알림에 무엇이 깼는지와 바꿀 것을 바로(같은 채팅에서 같은 원인은 30분에 한 번만 자세히)
-      if (show && isMiss(rec) && (await alertOn())) { const line = causeLine(rec.cause), tk = `${rec.key}|${rec.cause?.o ?? ""}`, again = line && Date.now() - (said.get(tk) ?? 0) < 30 * 60e3; if (line && !again) { said.delete(tk); said.set(tk, Date.now()); if (said.size > 40) said.delete(said.keys().next().value); }
+      if (show && !r.doubt && isMiss(rec) && (await alertOn())) { const line = causeLine(rec.cause), tk = `${rec.key}|${rec.cause?.o ?? ""}`, again = line && Date.now() - (said.get(tk) ?? 0) < 30 * 60e3; if (line && !again) { said.delete(tk); said.set(tk, Date.now()); if (said.size > 40) said.delete(said.keys().next().value); }
         Promise.resolve(notify(line && !again ? `이번 응답은 ${cachePct(rec)}%만 캐시에서 왔어요. ${line.replace(/^캐시를 깬 것: /, "깬 것: ")}` : `이번 응답은 ${cachePct(rec)}%만 캐시에서 왔어요. 장기 기억 → 도구 → 기록 로그에서 볼 수 있어요.`)).catch((e) => log("캐시 알림 실패", e?.message ?? e)); }
       noRead = 0;
       if (at < 0 || recs.at(-1) === rec) foresee(rec).catch((e) => log("캐시 예고 건너뜀", e?.message ?? e));
@@ -126,7 +135,8 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
   function dropAhead(key) { const id = aheads.get(key); if (!id) return; aheads.delete(key); const rec = recs.find((x) => x.id === id); if (rec && show) putAhead(rec, false); }
   async function finish(p) {
     try { if (p.head || p.outAt) tail.answered?.(p.key, p.at); } catch { /* 기준만 */ }   // 12-26 답이 나왔으면 다음 턴이 견줄 기준이 된다(토큰을 못 읽어도)
-    picked(p); before = { key: p.key, text: p.text ?? "", prev: p.text == null ? "" : prevOf(p) }; const gen = p.gen = (p.gen ?? 0) + 1;
+    const first = p.text != null && !prevOf(p); picked(p); before = { key: p.key, text: p.text ?? "", prev: p.text == null ? "" : prevOf(p) }; const gen = p.gen = (p.gen ?? 0) + 1;
+    try { await settle(p, first); } catch (e) { log("상자 짝 다듬기 건너뜀", e?.message ?? e); } if (p.gen !== gen) return;
     // 12-13 플러그인 프로바이더로 보낸 요청은 리스 기록에 안 남는다 → 44초를 다 기다리지 않고 몇 번만 본다(Dusk 프로바이더는 응답과 함께 기록됨)
     // 12-25 유미 통계로 읽는 사람은 저장 직후(답 뒤 2초 남짓)를 촘촘히 본다 — 보조 호출이 그동안 기다리므로 늦게 보면 그만큼 늦어진다
     const byStats = !usageSeen() && pmStats() && !!tail.statsWait?.(p.key, p.at);
@@ -145,11 +155,11 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
       if (pm?.ok && h === "empty") return UNREAD_WHY.pmEmpty; if (pm?.ok && pmEver()) return UNREAD_WHY.late; if (pm?.ok && !usageSeen()) return UNREAD_WHY.pmOff;
       if (cp?.ok && !cp.enabled && !usageSeen()) return UNREAD_WHY.cpmOff;
       return !usageSeen() && pm?.why === "old" ? UNREAD_WHY.pmOld : !usageSeen() && pm?.why === "no-answer" ? UNREAD_WHY.pmWait : UNREAD_WHY.plugin; };
-    if (on) { const rec = { id: p.id, key: p.key, at: p.at, n: p.n, unread: true, mv: version, route: tail.viaPlugin?.(p.key) ? "plugin" : "unknown", why: tail.denied?.() ? UNREAD_WHY.denied : tail.viaPlugin?.(p.key) ? unreadWhy() : UNREAD_WHY.gone, head: p.head, tail: p.tail, mid: p.mid, picks: p.picks ?? [] };
+    if (on) { const rec = { id: p.id, key: p.key, at: p.at, n: p.n, unread: true, mv: version, route: tail.viaPlugin?.(p.key) ? "plugin" : "unknown", why: tail.denied?.() ? UNREAD_WHY.denied : tail.viaPlugin?.(p.key) ? unreadWhy() : UNREAD_WHY.gone, ...marks(p) };
       const pdf = tail.pdfOf?.(p.key, p.at); if (pdf) rec.pdf = { cells: pdf.cells ?? 0, pages: pdf.pages, textTok: pdf.textTok ?? 0 };
       else { const off = tail.pdfOffOf?.(p.key, p.at); if (off) rec.pdfOff = off; }
       { const s = await sentOf(p); if (p.gen !== gen) return; if (s) { rec.sent = s; if (s.res === "hidden" && rec.why === UNREAD_WHY.plugin) rec.why = UNREAD_WHY.hidden; } }
-      p.done = true; recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save(); await fill(rec); if (rec.route === "plugin") waitLate(p); }
+      p.done = true; p.soft = rec.route === "plugin"; recs.push(rec); if (recs.length > MAX) recs.splice(0, recs.length - MAX); save(); if (p.soft) waitLate(p); await fill(rec); }
     if (on && show) hintOnce(recs.at(-1)).catch(() => {});
     if (++noRead === 3 && !noReadSaid && !tail.denied?.()) { noReadSaid = true; log("⚡ 상자: 요청 기록에서 이 응답을 3번 연속 못 찾았어요(호스트 기록이 다른 요청으로 밀렸거나 스트리밍 응답이 기록되지 않음). 상자만 숨겨요."); }
     if (tail.denied?.() && !noReadSaid) { noReadSaid = true; try { (say ?? notify)?.("⚡ 상자: ‘요청 기록 보기’ 권한이 꺼져 있어 캐시·비용을 못 읽어요. 플러그인 권한에서 켜 주세요."); } catch { /* 안내만 */ } }
@@ -161,7 +171,8 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     if (!on || p.lateBusy || !lates.includes(p)) return; p.lateBusy = true;
     try {
       const r = await tail.read(p.key, p.at, p.needle, p.outAt, p.firstAt); if (!on || !(r?.input > 0) || !lates.includes(p)) return;
-      lates.splice(lates.indexOf(p), 1); const i = recs.findIndex((x) => x.id === p.id); if (i >= 0) recs.splice(i, 1);
+      const i = recs.findIndex((x) => x.id === p.id); if (r.from === "stats" && i >= 0 && !recs[i].unread) return;   // 이미 통계로 채운 상자는 유미가 직접 알려 준 숫자로만 바꾼다
+      lates.splice(lates.indexOf(p), 1); if (i >= 0) recs.splice(i, 1);
       p.gen = (p.gen ?? 0) + 1; await accept(p, r, p.gen, i);
     } catch (e) { log("늦은 숫자 채우기 실패", e?.message ?? e); } finally { p.lateBusy = false; }
   }
@@ -277,9 +288,13 @@ export function createCacheView(api, { version = "", tail, ensureDoc = async () 
     try {
       const p = pending, head = headKey(text);
       // 신고 #304: 확인을 시작한 뒤에도 답이 이어지면(스트림이 2초 멈췄던 것) 사용량 훅이 걸린 경우 앞 확인을 무효로 하고 다시 2초 조용히 기다린다
-      if (p?.started && !p.done && usageHooked() && head.length >= 4 && text !== p.text) { p.gen = (p.gen ?? 0) + 1; p.started = false; p.early = null; }
+      //   12-28 신고 #368: 훅 없이 통계로 읽는 유미도 같다. 이미 임시 값이나 '못 읽음'을 적은 뒤여도, 같은 답이 더 길어졌으면 그 기록을 물리고 다시 읽는다
+      if (p?.started && (!p.done || (p.soft && head.startsWith(p.head0 ?? "\0") && text.trimEnd().length > (p.text ?? "").trimEnd().length)) && (usageHooked() || pmStats()) && head.length >= 4 && text !== p.text) {
+        if (p.done) { const i = recs.findIndex((x) => x.id === p.id); if (i >= 0) { recs.splice(i, 1); save(); } if (lates.includes(p)) lates.splice(lates.indexOf(p), 1); p.done = p.soft = false; tail.statsUndo?.(p.key, p.at); }
+        p.gen = (p.gen ?? 0) + 1; p.started = false; p.early = null; }
       if (!p || p.started || head.length < 4) return text;
-      p.head = head; p.tail = tailKey(text); p.mid = midKey(text); p.text = text; p.outAt = Date.now();
+      p.head = p.head0 = head; p.tail = tailKey(text); p.mid = midKey(text); p.text = text;   // 생각을 뺀 열쇠는 상자를 찾을 때·답이 끝났을 때(picked) 다시 뽑는다
+      p.outAt = Date.now();
       // 12-06 응답이 끝나 기록에 막 남았을 때 한 번 미리 읽어 둔다(보조 호출이 이어 나가 최근 20개 밖으로 밀리기 전에)
       // 신고 #323-12: 답이 나오는 내내 0.5초마다 요청 기록(본문까지 통째)을 읽었다 → 글이 잠깐 멎었을 때만, 앞의 읽기가 끝난 뒤 3초에 한 번까지. 사용량을 직접 알려 주는 프로바이더면 읽지 않는다
       p.firstAt ??= p.outAt; clearTimeout(peekT); clearTimeout(nearT); if (!usageSeen() && pmStats()) nearT = setTimeout(() => { if (on && !p.done) tail.statsNear?.(p.at); }, 250);

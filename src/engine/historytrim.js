@@ -7,6 +7,20 @@ import { estimateTokens } from "./tokens.js";
 // 맞춰 볼 때는 공백·쉼표를 모두 빼고 따옴표 모양을 하나로 접은 글로 비교한다(뺄 자리는 원래 글에서 찾음).
 const LOOSE_SKIP = /[\s,，、]/;
 const QUOTE = { "“": '"', "”": '"', "„": '"', "‘": "'", "’": "'" };
+// 12-28 신고 #368: 긴 채팅에서 쓰지 않을 옛 말까지 매 턴 다듬어 새 글을 만들었다 → 길이·포함 여부·첫 몇 글자만 볼 때는 글을 만들지 않고 훑는다(결과는 norm과 같음)
+const isSkip = (c) => c === 32 || c === 44 || (c >= 9 && c <= 13) || (c >= 160 && !(c >= 0x3100 && c < 0xfeff) && (c === 160 || c === 0x1680 || (c >= 0x2000 && c <= 0x200a) || c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f || c === 0x3000 || c === 0x3001 || c === 0xfeff || c === 0xff0c)),   // LOOSE_SKIP와 같은 글자
+  flat = (c) => (c === 0x201c || c === 0x201d || c === 0x201e ? 34 : c === 0x2018 || c === 0x2019 ? 39 : c);
+const looseLen = (s) => { let n = 0; for (let i = 0; i < s.length; i++) if (!isSkip(s.charCodeAt(i))) n++; return n; };
+const looseAny = (s) => { for (let i = 0; i < s.length; i++) if (!isSkip(s.charCodeAt(i))) return true; return false; };
+const looseHead = (s, n) => { let o = ""; for (let i = 0; i < s.length && o.length < n; i++) { const c = s.charCodeAt(i); if (!isSkip(c)) o += String.fromCharCode(flat(c)); } return o; };
+// norm(s).includes(t) — t는 이미 다듬은 글
+const looseHas = (s, t) => { if (!t) return true; if (s.length < t.length) return false; const first = t.charCodeAt(0);
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); if (isSkip(c) || flat(c) !== first) continue; let k = 1, j = i + 1; for (; k < t.length && j < s.length; j++) { const d = s.charCodeAt(j); if (isSkip(d)) continue; if (flat(d) !== t.charCodeAt(k)) break; k++; } if (k === t.length) return true; if (j >= s.length) return false; } return false; };
+// 긴 글에 어떤 20자가 들어 있을 수 있는지 한 번에 적어 둔 표. '없음'은 확실하고 '있음'은 다시 확인해야 한다
+const GRAM = 20, BITS = 1 << 20, gramHash = (s, at = 0) => { let h = 0; for (let i = at; i < at + GRAM; i++) h = (Math.imul(h, 16777619) + s.charCodeAt(i)) | 0; return h; }, slot = (h) => ((h ^ (h >>> 15)) >>> 0) % BITS;
+let TOP = 1; for (let i = 1; i < GRAM; i++) TOP = Math.imul(TOP, 16777619);
+const gramBits = new Uint8Array(BITS >> 3);   // 칸마다 새로 만들지 않고 비워서 다시 쓴다
+function gramsOf(n) { const b = gramBits.fill(0); if (n.length < GRAM) return b; let h = gramHash(n); for (let i = 0; ; i++) { const k = slot(h); b[k >> 3] |= 1 << (k & 7); if (i + GRAM >= n.length) return b; h = (Math.imul(h - Math.imul(n.charCodeAt(i), TOP), 16777619) + n.charCodeAt(i + GRAM)) | 0; } }
 const norm = (t) => String(t ?? "").replace(/[\s,，、]+/g, "").replace(/[“”„‘’]/g, (c) => QUOTE[c]);
 const keyOf = (t) => { const n = norm(t); return n.length >= 12 ? n : null; };   // 11-22: 앞 48자 → 글 전체(머리말 같은 카드)
 
@@ -49,12 +63,12 @@ export function cutUntil(chatMsgs, { held = -1, limit = CUT_LIMIT, keep = CUT_KE
   if (!Number.isInteger(held) || held < -1) held = -1;
   if (!msgs.length) return { until: -1, moved: false, why: "under" };   // 신고 #211: 빈 대화에서 끝없이 다시 부르던 문제
   if (held >= msgs.length - 1) { const r = cutUntil(msgs, { held: -1, limit, keep, coveredAt, textOf, tok, early }); return { ...r, moved: true, why: r.moved ? "cut" : "shrink" }; }   // 대화를 지워 경계가 끝을 넘음 → 처음부터 다시 잼
-  const t = msgs.map((m) => tok(textOf(m))), after = (u) => { let s = 0; for (let i = u + 1; i < t.length; i++) s += t[i]; return s; };
+  const memo = [], T = (i) => (memo[i] ??= tok(textOf(msgs[i]))), after = (u) => { let s = 0; for (let i = u + 1; i < msgs.length; i++) s += T(i); return s; };   // 12-28 신고 #368: 이미 뺀 옛 말까지 매 턴 토큰을 세지 않고 남은 말만
   if (after(held) <= limit * (early === true ? CUT_EARLY : early || 1)) return { until: held, moved: false, why: held >= 0 ? "hold" : "under" };
   const users = []; msgs.forEach((m, i) => { if (isUserMessage(m)) users.push(i); });
   // 남길 몫(limit×keep) 안에 드는 가장 이른 내 말 앞에서 자른다. 최근 MIN_TURNS턴은 늘 남긴다
   let want = -1, s = 0;
-  for (let i = t.length - 1; i >= 0; i--) { s += t[i]; if (s > limit * keep) break; if (isUserMessage(msgs[i])) want = i - 1; }
+  for (let i = msgs.length - 1; i >= 0; i--) { s += T(i); if (s > limit * keep) break; if (isUserMessage(msgs[i])) want = i - 1; }
   const last = users.length > MIN_TURNS ? users[users.length - MIN_TURNS] - 1 : -1; if (want < 0 || want > last) want = last;
   let until = want; if (until > coveredAt) { const ok = users.filter((u) => u - 1 <= coveredAt); until = ok.length ? ok.at(-1) - 1 : -1; }
   if (until <= held) return { until: held, moved: false, why: "wait" };
@@ -72,7 +86,7 @@ export function firstInRequest(reqMsgs, chatMsgs, from = 0, { textOf = extractMe
   if (!Array.isArray(reqMsgs) || !Array.isArray(chatMsgs)) return from;
   // 12-14 요청 글이 원문과 많이 다르면(요청 정규식·번역 등) 글로는 잘린 자리를 못 찾아 리스가 매 턴 앞을 자르는 채로 두었다 → 말 번호(memo = chatId)가 있으면 그걸로 먼저 본다.
   // 빠진 말이 하나뿐이면 잘린 게 아니라 빈 칸이 된 말일 수 있어 자른 것으로 치지 않는다. 번호가 드문드문하면(한 칸으로 합쳐짐 등) 예전처럼 글로 본다
-  { const ids = new Set(reqMsgs.map((m) => m?.memo).filter(Boolean)), live = []; for (let i = Math.max(0, from); i < chatMsgs.length; i++) { const m = chatMsgs[i]; if (m?.chatId && !m.disabled && norm(textOf(m))) live.push(i); }
+  { const ids = new Set(reqMsgs.map((m) => m?.memo).filter(Boolean)), live = []; for (let i = Math.max(0, from); i < chatMsgs.length; i++) { const m = chatMsgs[i]; if (m?.chatId && !m.disabled && looseAny(textOf(m))) live.push(i); }
     const k = live.findIndex((i) => ids.has(chatMsgs[i].chatId)), hit = k < 0 ? 0 : live.filter((i) => ids.has(chatMsgs[i].chatId)).length;
     if (hit >= 3 && hit >= (live.length - k) * 0.85) return k >= 2 ? live[k] : from;
     // 12-26 (허브 4484·4519·4879·4881): 오래된 '내 말'을 지우는 프롬프트에서는 절반이 비어 여기서 못 알아채고 매 턴 깨졌다 → AI 응답끼리만 다시 본다
@@ -113,7 +127,7 @@ export function needContext({ risuMax, lim, set, per, over }) {
 export function slidFront(chatMsgs, from, prevIds, nowIds, { textOf = extractMessageText } = {}) {
   if (!Array.isArray(chatMsgs) || !prevIds?.size || !nowIds?.size) return -1;
   let lost = 0, at = -1, live = 0, hit = 0, bots = 0, botHit = 0;
-  for (let i = Math.max(0, from); i < chatMsgs.length; i++) { const m = chatMsgs[i]; if (!m?.chatId || m.disabled || !norm(textOf(m))) continue;
+  for (let i = Math.max(0, from); i < chatMsgs.length; i++) { const m = chatMsgs[i]; if (!m?.chatId || m.disabled || !looseAny(textOf(m))) continue;
     const now = nowIds.has(m.chatId); if (at < 0) { if (!now) { if (prevIds.has(m.chatId)) lost++; continue; } at = i; }
     live++; if (now) hit++; if (!isUserMessage(m)) { bots++; if (now) botHit++; } }
   return lost > 0 && at >= 0 && ((hit >= 2 && hit >= live * 0.85) || (botHit >= 2 && botHit >= bots * 0.85)) ? at : -1;   // 뒤쪽: 오래된 내 말을 지우는 프롬프트(12-26)
@@ -207,18 +221,19 @@ export function trimCovered(reqMsgs, chatMsgs, { keepTurns = 20, step = 1, cover
   const cut = users[users.length - keepTurns];          // 이 위치부터는 남긴다
   // 11-22 버그리포트2: 앞 48자 키는 머리말이 같은 카드에서 전부 겹쳐 아무것도 못 뺐다 → 글 전체로 맞추고,
   // 처리 단계 정규식 등으로 글이 바뀌었으면 줄 단위로 겹치는 정도(60% 이상)로 어느 채팅 글인지 찾는다.
-  const full = new Map(), lineIdx = new Map();
+  // 12-28 신고 #368: 요청의 말은 대부분 말 번호로 찾으므로, 글로 찾을 일이 생겼을 때만 채팅 전체의 표를 만든다
+  let tables = null;
   const linesOf = (t) => String(t ?? "").split(/\n/).map(norm).filter((l) => l.length >= 10);
-  chatMsgs.forEach((cm, i) => {
+  const recentFull = new Set(); for (let i = cut; i < chatMsgs.length; i++) { const f = norm(textOf(chatMsgs[i])); if (f) recentFull.add(f); }
+  const tablesOf = () => { if (tables) return tables; const full = new Map(), lineIdx = new Map(); chatMsgs.forEach((cm, i) => {
     const raw = textOf(cm), f = norm(raw);
     if (f) { if (!full.has(f)) full.set(f, []); full.get(f).push(i); }
     for (const l of new Set(linesOf(raw))) { if (!lineIdx.has(l)) lineIdx.set(l, []); lineIdx.get(l).push(i); }
-  });
-  const recentFull = new Set(); for (let i = cut; i < chatMsgs.length; i++) { const f = norm(textOf(chatMsgs[i])); if (f) recentFull.add(f); }
+  }); return (tables = { full, lineIdx }); };
   const used = new Set();
   // 옛(뺄 수 있는) 채팅 글 번호, 못 찾거나 최근 글이면 -1
   const matchOld = (text) => {
-    const f = norm(text); if (!f) return -1;
+    const f = norm(text); if (!f) return -1; const { full, lineIdx } = tablesOf();
     if (full.has(f)) { if (recentFull.has(f)) return -1; const i = full.get(f).find((j) => j <= until && !used.has(j)); return i ?? -1; }
     const ls = linesOf(text); if (!ls.length) return -1;
     const hit = new Map(); for (const l of ls) for (const j of lineIdx.get(l) ?? []) hit.set(j, (hit.get(j) ?? 0) + 1);
@@ -228,15 +243,14 @@ export function trimCovered(reqMsgs, chatMsgs, { keepTurns = 20, step = 1, cover
   };
   // 12-14 말 번호(memo)로 찾기. 같은 번호가 둘이면 안 쓴다. 최근 말이면 "keep", 옛 말이면 번호, 모르면 null(→ 글로 찾기)
   const idAt = new Map(); chatMsgs.forEach((cm, i) => { if (cm?.chatId) idAt.set(cm.chatId, idAt.has(cm.chatId) ? -1 : i); });
-  const byMemo = (m, c) => {
+  let next = null; const byMemo = (m, c) => {
     const i = m.memo ? idAt.get(m.memo) ?? -1 : -1; if (i < 0) return null; if (i > until) return "keep"; if (used.has(i)) return null;
     // 다른 말과 한 칸으로 합쳐졌을 수 있으면(원문보다 훨씬 길거나 바로 뒤 남길 말이 들어 있음) 통째로 빼지 않는다
-    const f = norm(c); if (f.length > norm(textOf(chatMsgs[i])).length * 1.5 + 40) return null;
-    for (let k = until + 1; k <= until + 3 && k < chatMsgs.length; k++) { const t = norm(textOf(chatMsgs[k])); if (t.length >= 4 && f.includes(t)) return "keep"; }
-    return i;
+    const o = textOf(chatMsgs[i]); if (c !== o && looseLen(c) > looseLen(o) * 1.5 + 40) return null;
+    next ??= [1, 2, 3].map((n) => until + n).filter((k) => k < chatMsgs.length).map((k) => norm(textOf(chatMsgs[k]))).filter((t) => t.length >= 4);
+    return next.some((t) => looseHas(c, t)) ? "keep" : i;
   };
   const LABEL = /^[ \t]*[^\n:：]{1,40}[:：][ \t]*/;
-  const keep = new Set(recentFull);
   let dropped = 0;
   // 2.2.29: 요청 끝쪽(최신 입력과 바로 앞 대화)은 무슨 일이 있어도 남긴다
   const tailFrom = (() => { let n = 0, at = reqMsgs.length; for (let i = reqMsgs.length - 1; i >= 0; i--) { const r = reqMsgs[i]?.role; if (r === "user" || r === "assistant" || r === "char") { n++; at = i; if (n >= 4) return i; } } return at; })();   // 11-22: 대화 메시지가 4개보다 적으면(대화를 본문 글로 넣는 프리셋) 있는 것만 지킨다(예전엔 0 → 전부 지켜 아무것도 안 빠짐)
@@ -260,14 +274,17 @@ export function trimCovered(reqMsgs, chatMsgs, { keepTurns = 20, step = 1, cover
     return keep;
   });
   // 11-22: 대화를 본문 글로 넣는 프리셋(역할 system, "user: …"·"assistant: …")은 글 안에서 옛 대화 덩어리를 찾아 뺀다
-  const olds = []; for (let i = 0; i <= until; i++) { if (used.has(i)) continue; const t = norm(textOf(chatMsgs[i])); const k = keyOf(t); if (t.length >= 20 && k && !keep.has(k)) olds.push(t); }
+  //   옛 말은 첫 20자만 먼저 보고, 그 20자가 칸 안에 있을 때만 글 전체로 확인한다
+  const recentHeads = new Set([...recentFull].map((t) => t.slice(0, GRAM)));
+  const olds = []; if (out.some((m, idx) => orig[idx] < tailFrom && typeof m?.content === "string" && m.content.length >= 200)) for (let i = 0; i <= until; i++) { if (used.has(i)) continue; const raw = textOf(chatMsgs[i]), head = looseHead(raw, GRAM); if (head.length < GRAM || (recentHeads.has(head) && recentFull.has(norm(raw)))) continue; olds.push({ raw, k: slot(gramHash(head)), t: null }); }
   let embedded = 0, timedOut = false, k = 0; const t0 = now(), fixed = Number.isInteger(limit) && limit >= 0;
   const out2 = olds.length ? out.map((m, idx) => {
     if (timedOut || orig[idx] >= tailFrom || !m || typeof m.content !== "string" || m.content.length < 200) return m;
-    const f = fold(m.content), cut = new Uint8Array(m.content.length); let n = 0;
-    for (const t of olds) {   // 2.2.42: 정규식(글 전체) 대신 공백을 접은 글에서 indexOf — 긴 글에서 스택 넘침·느림 방지
+    const f = fold(m.content), cut = new Uint8Array(m.content.length), grams = gramsOf(f.n); let n = 0;
+    for (const o of olds) {   // 2.2.42: 정규식(글 전체) 대신 공백을 접은 글에서 indexOf — 긴 글에서 스택 넘침·느림 방지
       if (fixed ? k >= limit : ((k & 63) === 63 && now() - t0 > budgetMs)) { timedOut = true; break; }
       k++;
+      if (!(grams[o.k >> 3] & (1 << (o.k & 7)))) continue; const t = (o.t ??= norm(o.raw));
       if (!f.n.includes(t)) continue;
       if (cutEmbedded(f, t, cut)) n++;
     }
@@ -280,6 +297,8 @@ export function trimCovered(reqMsgs, chatMsgs, { keepTurns = 20, step = 1, cover
 
 // 11-22: 빼기 전·뒤 요청 글의 토큰 차이(대략). 기록에 '약 N토큰 줄였어요'로 알린다
 export function trimSaved(before, after, textOf = extractMessageText) {
-  const sum = (ms) => (ms ?? []).reduce((n, m) => n + estimateTokens(typeof m?.content === "string" ? m.content : textOf(m)), 0);
-  return Math.max(0, sum(before) - sum(after));
+  // 앞뒤에 똑같이 있는 칸은 서로 지워지므로 세지 않는다(12-28)
+  const A = before ?? [], B = after ?? [], n = new Map(), sum = (ms) => ms.reduce((s, m) => s + estimateTokens(typeof m?.content === "string" ? m.content : textOf(m)), 0);
+  for (const m of A) n.set(m, (n.get(m) ?? 0) + 1); const extra = []; for (const m of B) { const k = n.get(m) ?? 0; if (k > 0) n.set(m, k - 1); else extra.push(m); }
+  const gone = []; for (const [m, k] of n) for (let i = 0; i < k; i++) gone.push(m); return Math.max(0, sum(gone) - sum(extra));
 }

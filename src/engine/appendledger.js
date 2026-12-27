@@ -4,6 +4,7 @@
 // 이미 앞 블럭에 있는 줄은 빼고 새·바뀐 줄만 넣는다(TokenSaver 방식). 앞쪽 대화가 빠지거나 한도를 넘으면 새로 시작. 원본은 바꾸지 않는다.
 import { TAIL_MARK } from "./gemtail.js";
 import { DIFF_HEAD, diffCell, firstLine, sharedShare } from "./celldiff.js";
+import { PART_HEAD, PART_MIN, lineStates, withoutParts } from "./partdiff.js";
 import { CAP_MOST, REWIND_BIAS, perTurn, ahead } from "./rewind.js";
 export const LEDGER_HEAD = "[Dusk · notes for this turn — earlier Dusk notes above still apply unless changed here]\n";
 export const LEDGER_SHORT = "[Dusk · notes for this turn — background for you, not the user's words; show it through behavior, never recite or explain it; weak points, secrets and desires are only hinted at unless the scene needs them said]\n";   // 두 번째 블럭부터(같은 안내 반복 안 함)
@@ -71,14 +72,17 @@ const TITLE = /^\s*(\[|#{1,6}\s|\*\*|<)|[:：]\s*$/;
 // 숫자만 다른 두 글(줄 수가 같다)에서 바뀐 줄 + 무엇의 값인지 알 제목 줄
 function changedLines(was, now) {
   const A = was.split("\n"), B = now.split("\n"), out = [], put = new Set(); let ctx = -1;
-  B.forEach((l, i) => { if (l.trim() && (TITLE.test(l) || !B[i - 1]?.trim())) ctx = i; if (l === A[i]) return; if (ctx >= 0 && ctx < i && !put.has(ctx)) { put.add(ctx); out.push(B[ctx]); } put.add(i); out.push(l); });
+  // 부분 수정(partdiff)은 머리말과 바뀐 곳들이 한 덩어리다: 하나라도 바뀌면 통째로 다시 적는다(새 머리말이 앞의 부분 수정을 대신하므로)
+  const redo = new Set(); B.forEach((l, i) => { if (!l.startsWith(PART_HEAD)) return; let j = i + 1; while (j < B.length && B[j].startsWith("- ")) j++; for (let k = i; k < j; k++) if (B[k] !== A[k]) { for (let x = i; x < j; x++) redo.add(x); break; } });
+  B.forEach((l, i) => { if (l.trim() && (TITLE.test(l) || !B[i - 1]?.trim())) ctx = i; if (l === A[i] && !redo.has(i)) return; if (ctx >= 0 && ctx < i && !put.has(ctx)) { put.add(ctx); out.push(B[ctx]); } put.add(i); out.push(l); });
   return out;
 }
 function sentLines(blocks) {
   const at = new Map(), slots = new Map();
   const like = new Set();   // 숫자만 다른 줄도 '본 줄'인지(새 항목 가리기)
-  blocks.flatMap((t) => t.split(UPDATED)).forEach((text, n) => { for (const raw of text.split("\n")) { const l = raw.trim(); if (!l) continue; at.set(l, n); like.add(digitless(l)); for (const k of slotsOf(l)) { if (!slots.has(k)) slots.set(k, new Map()); slots.get(k).set(l, n); } } });
-  return { has: (l) => at.has(l), like: (l) => like.has(digitless(l)), stale: (l, now) => { const n = at.get(l); return slotsOf(l).some((k) => [...(slots.get(k) ?? [])].some(([o, on]) => on > n && !now.has(o))); } };
+  const texts = blocks.flatMap((t) => t.split(UPDATED)); let long = null;
+  texts.forEach((text, n) => { for (const raw of withoutParts(text).split("\n")) { const l = raw.trim(); if (!l) continue; at.set(l, n); like.add(digitless(l)); for (const k of slotsOf(l)) { if (!slots.has(k)) slots.set(k, new Map()); slots.get(k).set(l, n); } } });
+  return { part: (l, now, title = "") => (l.length < PART_MIN ? null : (long ??= lineStates(texts, (x) => UNIT_HEAD.test(x))).of(l, now, title)), has: (l) => at.has(l), like: (l) => like.has(digitless(l)), stale: (l, now) => { const n = at.get(l); return slotsOf(l).some((k) => [...(slots.get(k) ?? [])].some(([o, on]) => on > n && !now.has(o))); } };
 }
 
 // 12-26 값이 되돌아온 줄(호감도 10 → 8 → 10): 지금 글(now)에서 그 자리의 마지막 값인데, 보낸 글(sent)에서는 더 나중에 다른 값이 나갔고 그 값이 지금 글엔 없는 줄. 지난 턴 값(예전 주사위 등)은 그 자리의 마지막이 아니라 빠진다
@@ -98,16 +102,18 @@ export const ENTRY_SEEN = 0.85;
 const TAG_ONLY = /^<[^<>\n]{1,60}>$/, LAYOUT_LINE = "[Dusk · layout]", UNIT_HEAD = /^\s*(#{1,6}\s|\[[^\]\n]+\]\s*$|\*\*[^*\n]+\*\*\s*:?\s*$)/;
 const titleOf = (lines) => lines.map((l) => l.trim()).find((l) => l && !TAG_ONLY.test(l) && !l.startsWith(LAYOUT_LINE)) ?? "";
 function isNewEntry(lines, seen, now) {
-  const t = titleOf(lines); if (!t || seen.like(t)) return false; let n = 0, h = 0;
+  const t = titleOf(lines); if (!t || seen.like(t) || seen.part(t, now)) return false; let n = 0, h = 0;
   for (const raw of lines) { const l = raw.trim(); if (!l || l.startsWith(LAYOUT_LINE)) continue; n += l.length; if (seen.has(l) && !seen.stale(l, now)) h += l.length; }
   return h / n < ENTRY_SEEN;
 }
 // 덩어리: 제목 줄이 있으면 다음 제목 전까지, 없으면 빈 줄까지
 function entryUnits(lines) { const out = []; let cur = null, headed = false, gap = false; for (const l of lines) { const hd = UNIT_HEAD.test(l); if (!cur || hd || (gap && !headed && l.trim())) { cur = []; out.push(cur); headed = hd; } cur.push(l); gap = !l.trim(); } return out; }
+// 12-27 신고 #366: 줄바꿈 없는 긴 문단은 값 하나만 바뀌어도 '새 줄'이라 매 턴 통째로 나갔다 → 온전히 보낸 문단이 앞에 있으면 달라진 문장만(engine/partdiff.js)
+function freshLines(x, seen, now) { const title = UNIT_HEAD.test(x[0] ?? "") ? x[0].trim() : ""; return x.flatMap((l) => { const s = l.trim(), p = seen.part(s, now, title); if (p) return p === "same" ? [] : [p]; return !s || !seen.has(s) || seen.stale(s, now) ? [l] : []; }); }
 function freshPrompt(lines, seen, now) {
   const drop = (l) => l.trim().startsWith(LAYOUT_LINE) && seen.has(l.trim()), body = lines.filter((l) => !drop(l));
   if (isNewEntry(body, seen, now)) return body;
-  return entryUnits(body).flatMap((x) => (isNewEntry(x, seen, now) ? x : x.filter((l) => { const s = l.trim(); return !s || !seen.has(s) || seen.stale(s, now); })));
+  return entryUnits(body).flatMap((x) => (isNewEntry(x, seen, now) ? x : freshLines(x, seen, now)));
 }
 // 이번 Dusk 글에서 앞 블럭에 이미 있는 줄을 뺀다. 머리줄([…])은 아래 줄이 하나라도 남을 때만
 function freshText(tails, seen) {

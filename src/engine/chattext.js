@@ -38,11 +38,15 @@ export function fullTextHash(text) {
   if (raw.length >= 64) { if (FTH.size >= FTH_MAX) FTH.delete(FTH.keys().next().value); FTH.set(raw, out); }
   return out;
 }
+const isSpace = (c) => c === 32 || (c >= 9 && c <= 13) || (c >= 160 && (c === 160 || c === 0x1680 || (c >= 0x2000 && c <= 0x200a) || c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f || c === 0x3000 || c === 0xfeff));   // 정규식 \s와 같은 글자
 function fullTextHash0(text) {
-  const s = String(text ?? "").replace(/\s+/g, " ").trim();
-  let a = 0x811c9dc5, b = 0x9e3779b9;
+  // 12-28 신고 #368: 이어진 공백을 한 칸으로 접은 글을 새로 만들지 않고 훑으면서 바로 접는다(긴 채팅에서 말마다 불림 · 결과 같음)
+  const s = String(text ?? "");
+  let a = 0x811c9dc5, b = 0x9e3779b9, gap = false, begun = false;
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);
+    if (isSpace(c)) { gap = begun; continue; }
+    begun = true; if (gap) { gap = false; a = Math.imul(a ^ 32, 0x01000193) >>> 0; b = Math.imul(b ^ 32, 0x01000193) >>> 0; }
     a ^= c; a = Math.imul(a, 0x01000193) >>> 0;
     b ^= c; b = Math.imul(b, 0x01000193) >>> 0;
   }

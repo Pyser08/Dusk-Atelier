@@ -40,13 +40,18 @@ export function statDelta(before, after) {
 const flat = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9가-힣]/g, "");
 // 차이 → 이번 답의 값. sentAt·doneAt: Dusk가 요청을 넘긴 시각·답이 화면에 다 온 시각. name: 리스가 답에 적은 모델 이름(알면)
 //   본 답의 요청은 보낸 뒤 시작해 답이 끝날 때 끝난다 → 걸린 시간이 그 사이 시간과 맞는 줄만 본다(번역·요약 같은 짧은 보조 호출을 본 답으로 읽지 않게)
-export function pickStat(list, { sentAt, doneAt, name = "" } = {}) {
+// 12-28 신고 #368: 늘어난 줄이 하나뿐이면 이름이 달라도 받아, 본 답변이 생각하느라 조용한 사이 먼저 끝난 짧은 보조 요청의 숫자가 상자에 적혔다
+//   → size(이번에 보낸 글, 어림)와 이름을 함께 본다. 크기가 맞는 줄만 바로 받고, 하나만 어긋난 줄(글을 PDF로 바꿔 보냄·모델 그룹·막 바꾼 모델)은
+//     유미가 본 답변까지 저장했을 시각이 지나도(late) 그 줄뿐일 때만 임시 값(doubt)으로 받는다. 둘 다 어긋나면 받지 않는다
+export const fitsSize = (input, size) => !(size > 0) || (input >= size * 0.5 && input <= size * 2.5);
+export function pickStat(list, { sentAt, doneAt, name = "", size = 0, late = false } = {}) {
   const span = doneAt - sentAt; if (!(span > 0)) return null;
   const rows = (Array.isArray(list) ? list : []).filter((d) => d.req - d.err === 1 && d.ipc === 0 && d.batch === 0 && d.fresh + d.cached + d.write > 0 && d.ms > 0 && d.ms <= span + 3000 && d.ms >= Math.min(span * 0.4, span - 3000));
-  const want = flat(name), named = want.length >= 3 ? rows.filter((d) => [d.meta.name, d.meta.apiModelId].some((m) => { const f = flat(m); return f.length >= 2 && want.includes(f); })) : [];
-  const d = named.length === 1 ? named[0] : rows.length === 1 && !named.length ? rows[0] : null; if (!d) return null;
+  const want = flat(name), known = want.length >= 3, called = rows.filter((d) => [d.meta.name, d.meta.apiModelId].some((m) => { const f = flat(m); return f.length >= 2 && want.includes(f); })), sized = rows.filter((d) => fitsSize(d.fresh + d.cached + d.write, size));
+  const only = (l) => (l.length === 1 ? l[0] : null), sure = only(known ? sized.filter((d) => called.includes(d)) : sized);
+  const d = sure ?? (late ? only(sized.length ? sized : known ? called : rows) : null), doubt = !sure; if (!d) return null;
   const gem = /gemini/i.test(`${d.meta.provider ?? ""} ${d.meta.apiModelId ?? ""}`);
-  return { model: String(d.meta.apiModelId || d.meta.name || "").slice(0, 120), startedAt: doneAt - d.ms, endedAt: doneAt, input: Math.round(d.fresh + d.cached + d.write), cached: Math.round(d.cached), write: Math.round(d.write), out: Math.round(d.out),
+  return { model: String(d.meta.apiModelId || d.meta.name || "").slice(0, 120), startedAt: doneAt - d.ms, endedAt: doneAt, input: Math.round(d.fresh + d.cached + d.write), cached: Math.round(d.cached), write: Math.round(d.write), out: Math.round(d.out), ...(doubt ? { doubt } : {}),
     hasCache: gem || d.everCached,   // 합계만으로는 '0'과 '업체가 캐시 숫자를 안 줌'을 못 가른다 → 이 모델에서 캐시가 한 번도 안 잡혔으면 모름 쪽으로
     ...(d.costN === 1 && d.cost > 0 ? { cost: d.cost } : {}) };
 }

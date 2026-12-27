@@ -99,7 +99,7 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
   const secs = (e, group) => (e.doc?.sections ?? []).filter((s) => { const id = String(s?.provenance?.slotId ?? ""); return s?.body?.trim() && group.test(id); });
   const KNOW = /knowledge/, ACT = /behavio/, DOUBT = /suspicion/, OVER = /profile$|overview/, STATE = /current_state/, TALKS = /speech/;
   function person(g, e, seen) {
-    const x = extraOf(g), P = plusOf(structuredClone(g.extra ?? {})), { p, doc, me } = e, pr = doc ? g.wiki?.people?.profiles?.[doc.id] : null, recs = p ? visibleRecords(p) : [], t = turn(g), when = whenOf(g);
+    const x = extraOf(g), P = seen.plus, { p, doc, me } = e, pr = doc ? g.wiki?.people?.profiles?.[doc.id] : null, recs = p ? visibleRecords(p) : [], t = turn(g), when = seen.when;
     const c = colorOf(g, e.names)?.c, dg = cut(p?.digest?.text ?? (typeof p?.digest === "string" ? p.digest : ""), 400), sum = pr?.summary ?? "", first = (sum || dg).split(/(?<=[.!?。])\s|\n/)[0];
     const lay = doc && seen.lay.folders?.find((y) => y.id === seen.lay.members?.[doc.id]);
     const rv = doc ? safe(() => raceView(g, doc, {}), null) : null, race = rv?.known ? rv.custom || rv.label : "";
@@ -111,7 +111,7 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
       ax: pr ? AXIS_META.map((a) => pr.axes?.[a.key] ?? 50) : null, axEmpty: pr ? AXIS_META.map((a) => (pr.axesEmpty ?? []).includes(a.key) ? 1 : 0) : null, type: "", axs: "" };
     if (pr) { const L = pr.typeLine ?? ((pr.axesEmpty ?? []).length < 10 ? safe(() => personaLine(pr.axes, pr.axesEmpty), null) : null); if (L) { o.type = L.name; o.axs = L.parts.map((y) => y[0]).join("").replace(/\s+/g, " ").trim(); } }
     o.num = (doc?.metrics ?? []).filter((m) => !ADULT_SLOT.has(m.slotId)).map((m) => from([METER[m.slotId] ?? m.slotId, m.value, m.lastDelta ?? 0], { id: m.id, slot: m.slotId }));
-    const sd = storyDays(g); o.st = activeStatus(x.status.filter((s) => has(e, s.name)), t, when, sd).map((s) => from([s.effect, "", Number(s.lv) || 1, markAge(s, t, when, sd) + 1, s.days ? `${Math.max(1, s.days - markAge(s, t, when, sd))}일 더` : "", ""], s));
+    const sd = seen.days; o.st = activeStatus(x.status.filter((s) => has(e, s.name)), t, when, sd).map((s) => from([s.effect, "", Number(s.lv) || 1, markAge(s, t, when, sd) + 1, s.days ? `${Math.max(1, s.days - markAge(s, t, when, sd))}일 더` : "", ""], s));
     const of = byName(e, x.outfit); o.out = {}; for (const [k] of OUTFIT_PARTS) if (k !== "acc" && of?.parts?.[k]) o.out[k] = [of.parts[k].s ?? "", of.parts[k].d ?? ""];
     if (of?.acc?.length) o.out.acc = [of.acc.map((y) => y.s).join(", "), of.acc.map((y) => y.d || y.s).join(", ")];
     o.wear = Object.entries(o.out).filter(([k]) => !["bra", "panties"].includes(k)).map(([, v]) => v[0]).filter(Boolean).join(", ");
@@ -184,9 +184,9 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
   }
 
   /* ── 세계와 이야기 ── */
-  function world(g, W) {
+  function world(g, W, seen) {
     const x = extraOf(g), docs = (k) => Object.values(x.world[k]).sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).map((w) => from([w.name, w.desc ?? "", { who: uniq([...(w.members ?? []), w.owner].filter(Boolean).map(who)), n: w.n ?? 1 }], { k, name: w.name }));
-    const STG = { fresh: 0, linger: 1, recover: 2, over: 3, normal: 4 }, when = whenOf(g), t = turn(g), sd = storyDays(g);
+    const STG = { fresh: 0, linger: 1, recover: 2, over: 3, normal: 4 }, when = seen.when, t = turn(g), sd = seen.days;
     W.world = { place: docs("place"), thing: docs("item"), group: docs("faction"), rumor: x.rumors.slice().reverse().map((r) => from([r.info, `${shown(r.from)} → ${shown(r.to)}`, { who: uniq([who(r.from), who(r.to)]), from: shown(r.from), to: shown(r.to) }], r)),
       ripple: (g.ripples ?? []).slice().reverse().map((r) => [r, safe(() => rippleStage(r, t, when, sd), null)]).filter(([, s]) => s).map(([r, s]) => from([r.what, r.where, { d: r.days ?? 0, n: Math.max(1, t - (r.at ?? t) + 1), stage: STG[s] ?? 0, who: r.who && !/^everyone$/i.test(r.who) ? uniq([who(r.who)]) : [] }], r)) };
     const sc = (g.scenes ?? []).filter((s) => !s.orphan), s = sc.at(-1);
@@ -196,7 +196,7 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
     const L = safe(() => timelineOf(g), []), by = new Map(), sW = new Map(sc.map((y) => [y.id, y.who])); for (const y of L.slice().reverse()) { const d = shownWhen(y.when ?? "").replace(/\s*(새벽|아침|오전|낮|점심|오후|저녁|밤)?\s*\d{1,2}:\d{2}.*$/, "").trim() || "날짜 모름"; (by.get(d) ?? by.set(d, []).get(d)).push(y); }
     W.line = [...by].map(([d, ys]) => from([d, ys.map((y) => y.sum || y.place), ys.map((y) => [y.sum ? y.place ?? "" : "", uniq((sW.get(y.id) ?? []).map(who))])], ys.map((y) => y.id)));
     const one = (o, c) => from([o.text, c ? "풀렸어요" : o.at != null ? `${sayAt(o.at)}부터` : "", c ? 1 : 0], o); W.open = [...safe(() => openItems(g), []).map((o) => one(o, 0)), ...safe(() => openItems(g, { closed: true }), []).map((o) => one(o, 1))];
-    W.behind = [...plusOf(structuredClone(g.extra ?? {})).behind].reverse().map((b) => from([b.what, `${shown(b.name)}, ${sayAt(b.at)}`, { hid: b.hidden ? 1 : 0, hint: b.hint ? 1 : 0, known: b.revealed != null ? 1 : 0, who: uniq([who(b.name)]) }], b));
+    W.behind = [...seen.plus.behind].reverse().map((b) => from([b.what, `${shown(b.name)}, ${sayAt(b.at)}`, { hid: b.hidden ? 1 : 0, hint: b.hint ? 1 : 0, known: b.revealed != null ? 1 : 0, who: uniq([who(b.name)]) }], b));
     const c = calOf(x), cl = x.climate, iso = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(when) , mo = iso ? +iso[2] : +(/(\d{1,2})월/.exec(when)?.[1] ?? 0) || null, dy = iso ? +iso[3] : +(/(\d{1,2})일/.exec(when)?.[1] ?? 0) || 0, ev = {}, put = (md, item) => { const m = /^(\d{1,2})\D+(\d{1,2})/.exec(String(md ?? "")); if (m) ((ev[+m[1]] ??= {})[+m[2]] ??= []).push(item); };
     for (const b of Object.values(c.bday)) put(b.md, [`${shown(b.name)}의 생일`, shown(b.name), 2]); for (const y of c.plans) put(y.md, [y.what, "", 1]); for (const y of c.days) put(y.md, [y.name, y.note ?? "", 0]); for (const y of Object.values(c.couple)) put(String(y.since ?? "").slice(5).replace("-", "/"), [`${y.name} 사귄 날`, "", 3]);
     W.calAll = { year: iso ? +iso[1] : null, month: mo, day: dy, ev, plain: { bday: Object.values(c.bday).filter((y) => !y.md).map((y) => shown(y.name)) } };
@@ -204,11 +204,11 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
   }
   function build(g) {
     now = nowOf(g); const list = entries(g); E = new Map(list.map((e) => [e.id, e]));
-    const seen = { lay: g.wiki ? safe(() => layoutOf(g.wiki), {}) : {}, clash: safe(() => contradictionsOf(g, { turn: now, within: 200 }), []) };
+    const seen = { lay: g.wiki ? safe(() => layoutOf(g.wiki), {}) : {}, clash: safe(() => contradictionsOf(g, { turn: now, within: 200 }), []), plus: plusOf(structuredClone(g.extra ?? {})), when: whenOf(g), days: storyDays(g) };   // 12-28 신고 #368: 사람마다 자료를 통째로 복사하고 날짜를 다시 셌다(300명이면 300번) → 한 번만
     const W = { people: list.map((e) => person(g, e, seen)), lock: [] };
     W.people.sort((a, b) => !!a.me - !!b.me || !!b.star - !!a.star || b.mem - a.mem || b.last - a.last);
     link(W, "me", W.people.filter((p) => !p.me).slice(0, 60).map((p) => p.id)); for (const p of W.people) if (!p.me) link(W, p.id, []);
-    world(g, W);
+    world(g, W, seen);
     for (const e of list) { const d = e.doc?.id; if (!d) continue; for (const [k, ks] of Object.entries(LOCK)) if (ks.every((y) => safe(() => isPinned(g.wiki, d, y), false))) W.lock.push(`${e.id}.${k}`); }
     return W;
   }

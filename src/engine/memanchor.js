@@ -19,7 +19,7 @@ const isId = (v) => typeof v === "string" && /^(mid:|body:)/.test(v);
 export function rescueAnchors(folder, messages, index = null) {
   if (!folder || !Array.isArray(messages) || !messages.length) return 0;
   const cur = index?.list ?? messages.map((m) => ({ mid: messageIdOf(m), h: messageIdentity(m) })), byMid = index?.byMid ?? new Map(cur.map((x, i) => [x.mid, i]).filter(([k]) => k));
-  const present = new Set(cur.map((x) => x.h)), moved = new Map();
+  const all = index?.byHash ? null : new Set(cur.map((x) => x.h)), present = { has: (h) => (all ? all.has(h) : index.byHash.has(h)) }, moved = new Map();   // 12-28 신고 #368: 목록이 있으면 물어본 말의 지문만 계산한다
   const cOf = (i) => contentHash(messages[i]), cPlain = (i) => fullTextHash(plainOf(cleanForMemory(extractMessageText(messages[i]))).replace(/\s+/g, ""));
   // 1) c를 가진 앵커(기록·장면·커서)로 옛 h → 새 h 짝을 찾는다
   const anchors = [...Object.values(folder.people ?? {}).flatMap((p) => p.records ?? []), ...(folder.scenes ?? []), ...(folder.cursor ? [folder.cursor] : [])];
