@@ -5,7 +5,7 @@
 // 12-23 출력 4천 토큰짜리 핑 고침: ① OpenAI 형식은 리스가 본문을 글자가 아니라 객체로 넘겨 바꾸지 못했다 ② 프로바이더 경로는 한도를 걸 길이 없었다
 //   ③ 추론을 low로 낮춰 캐시가 다른 요청 것이 됐다(engine/keepalive.js patchBody) → 셋 다 고치고, 그래도 한도가 안 걸리는 연결은 한 번 만에 쉰다
 // 첫 핑에서 캐시가 안 맞으면(입력 절반 미만) 다음 실제 메시지까지 멈춘다. 생성 중지 버튼에 '캐시 유지'로 잡힌다.
-import { KEEPALIVE_CHANNEL, PING_OUT_MAX, COSTLY_REST, keepAliveCfg, nextAction, slept, cold, pingTag, nonceMessages, patchBody, outCapOf, usageFromMeta, usageFromLogs, judgePing, notePingBody } from "../engine/keepalive.js";
+import { KEEPALIVE_CHANNEL, PING_OUT_MAX, COSTLY_REST, keepAliveCfg, nextAction, pingTag, nonceMessages, patchBody, outCapOf, usageFromMeta, usageFromLogs, judgePing, notePingBody } from "../engine/keepalive.js";
 import { MARKER } from "../engine/memoryinject.js";
 import { pickUsage, usageCount, IPC_PLUGINS, SELF_NAME } from "../engine/providerusage.js";
 import { usageIn } from "../engine/gemtail.js";
@@ -14,6 +14,13 @@ import { chatKeyOf } from "../engine/chatkey.js";
 // 생성 중인지(engine/safety.js isGenerating과 같은 판정 — safety.js는 tide를 끌고 와 여기서 바로 못 부른다)
 const isGenerating = (ch) => (ch?.chats ?? []).some((c) => c?.isStreaming === true || c?.message?.at?.(-1)?.isStreaming === true || c?.message?.at?.(-1)?.streaming === true);
 const WHY = { idle: "쉬는 시간이 길어 멈춤", chat: "다른 채팅으로 옮겨 멈춤", miss: "캐시가 안 맞아 멈춤", nobody: "본 요청을 못 잡아 멈춤", denied: "요청 바꾸기 권한이 없어 멈춤", fail: "핑이 실패해 멈춤", noswap: "요청을 바꾸지 못해 멈춤", stopped: "생성 중지로 멈춤", costly: "이 연결은 출력 제한이 안 걸려 멈춤", nocap: "출력 제한을 걸 수 없어 보내지 않음", rest: "이 연결에서는 핑이 듣지 않아 쉬는 중", late: "기기가 쉬는 동안 핑을 못 보내 멈춤" };
+// 신고 #363: 폰 화면이 꺼지거나 컴퓨터가 잠들면 브라우저가 타이머를 멈춰, 밀린 핑이 돌아온 뒤에야 나간다. 그때는 캐시가 이미 식어 입력 값만 다시 낸다
+//   slept: 타이머가 정한 때보다 SLIP_MS 넘게 늦게 불렸다(뒤로 간 탭은 1분에 한 번만 돌아 조금 늦는 일은 흔하다)
+//   cold: 마지막으로 데운 뒤 자동 캐시가 남는 시간(5분)과 정한 간격을 모두 넘겼다. 간격을 5분보다 길게 정한 사람은 오래 남는 캐시를 쓰는 것이라 그 간격을 따른다
+export const SLIP_MS = 20e3, WARM_MS = 5 * 60e3, COLD_SLACK = 90e3;
+export const slept = (dueAt, now) => dueAt > 0 && now - dueAt > SLIP_MS;
+export const cold = (warmAt, cfg, now) => now - warmAt > Math.max(WARM_MS, cfg.every * 60e3 + COLD_SLACK);
+//   engine/keepalive.js에 두지 않는다: 그 파일은 코어가 넘겨줘서, 새 함수를 거기 두면 코어가 아직 옛 버전인 사람은 이 애드온이 켜지지 않는다
 export const KA_KEY = "dusk-keepalive", PLUGIN_CAP = 16, MISS_REST = 2, REST_V = 2;   // PLUGIN_CAP: 프로바이더 뒤가 Responses API면 16이 최소라 10 대신 16
 // 본문은 JSON 글이라 줄바꿈·따옴표가 이스케이프돼 있다 → 둘 다 본다. 표시가 없으면 기억 블록 표시로
 const hasNeedle = (body, n) => { const s = String(n ?? "").slice(-200); if (!s) return body.includes(MARKER); let j = s; try { j = JSON.stringify(s).slice(1, -1); } catch { /* 그대로 */ } return body.includes(s) || body.includes(j) || body.includes(MARKER); };

@@ -83,13 +83,13 @@ async function main() {
   if (old) {
     for (const online of [false, true]) {
       for (const k of [...local.keys()]) if (/^dusk\.core\./.test(k)) local.delete(k); await pub("old"); code = old; run(); r = await up(); c = await cmd("check");
-      ok(`2.8.1: 직접 받아야 한다고 알린다${online ? "" : " (한 번 더)"}`, r?.s.running === "2.8.1" && c?.phase === "reinstall" && c.latest === "2.8.2", JSON.stringify(c));
+      ok(`2.8.1: 직접 받아야 한다고 알린다${online ? "" : " (한 번 더)"}`, r?.s.running === "2.8.1" && c?.phase === "reinstall" && c.latest === __V0__, JSON.stringify(c));
       // 2.8.1이 스스로 받아 둔 본체로 돌던 기기처럼: 지금 본체를 저장 자리에 넣어 둔다
       if (!online) { const src = old.slice(old.indexOf("/*dusk-core 2.8.1*/"), old.indexOf("/*dusk-core-end*/")).trimEnd(), gz = new Uint8Array(await new Response(new Blob([src]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()); let t = ""; for (let i = 0; i < gz.length; i += 0x8000) t += String.fromCharCode(...gz.subarray(i, i + 0x8000)); local.set("dusk.core.code.a", btoa(t)); local.set("dusk.core.state.v1", JSON.stringify({ auto: true, cur: { version: "2.8.1", sha256: "a".repeat(64), slot: "a", size: src.length, ok: true } })); await pub("none"); }
       code = await (await fetch("/real.js")).text(); run(); r = await up();
-      ok(online ? "+ 를 누르면 코어 2.8.2를 받아서 바로 켠다" : "+ 를 눌렀는데 받을 수 없으면 쓰던 2.8.1로 켠다", r?.s.running === (online ? "2.8.2" : "2.8.1") && r.s.loader === 2, JSON.stringify(last));
+      ok(online ? `+ 를 누르면 코어 ${__V0__}을 받아서 바로 켠다` : "+ 를 눌렀는데 받을 수 없으면 쓰던 2.8.1로 켠다", r?.s.running === (online ? __V0__ : "2.8.1") && r.s.loader === 2, JSON.stringify(last));
       ok("그대로 애드온도 켜진다", await until(() => last?.addon === "켜짐", 8000), JSON.stringify(last));
-      if (!online) { await pub("old"); c = await cmd("check"); run(); r = await up(); ok("나중에 받아지면 2.8.2로 이어진다", c?.phase === "pending" && r?.s.running === "2.8.2", JSON.stringify(c)); }
+      if (!online) { await pub("old"); c = await cmd("check"); run(); r = await up(); ok(`나중에 받아지면 ${__V0__}으로 이어진다`, c?.phase === "pending" && r?.s.running === __V0__, JSON.stringify(c)); }
     }
   }
   return { T, ms, ua: navigator.userAgent, errs };

@@ -1,8 +1,9 @@
 // 12-18 캐시 유지 핑(사용자 요청): 쉬는 동안 정한 분마다 직전 요청을 출력 짧게 다시 보내 Gemini 캐시를 살려 둔다
 import test from "node:test";
 import assert from "node:assert/strict";
-import { keepAliveCfg, nextAction, patchBody, PING_OUT_MAX, COSTLY_REST, usageFromMeta, usageFromLogs, judgePing, notePingBody, isPingLog, dropPingLogs, pingTag, keepAliveLine, keepAliveSay, slept, cold, SLIP_MS } from "../src/engine/keepalive.js";
-import { createKeepAlive, keepAliveWhy, readPingUsage, KA_KEY, PLUGIN_CAP } from "../src/data/keepalive.js";
+import { keepAliveCfg, nextAction, patchBody, PING_OUT_MAX, COSTLY_REST, usageFromMeta, usageFromLogs, judgePing, notePingBody, isPingLog, dropPingLogs, pingTag, keepAliveLine } from "../src/engine/keepalive.js";
+import { keepAliveSay } from "../src/ui/moonui/cachefeed.js";
+import { createKeepAlive, keepAliveWhy, readPingUsage, KA_KEY, PLUGIN_CAP, slept, cold, SLIP_MS } from "../src/data/keepalive.js";
 import { noteUsage } from "../src/engine/providerusage.js";
 
 const MIN = 60e3;

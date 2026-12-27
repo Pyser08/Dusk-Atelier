@@ -7,7 +7,7 @@ import { IMG } from "./img.gen.js";
 import { createSetRows } from "./setrows.js";
 import { createAddonFeed } from "./addonfeed.js";
 import { createHomeFeed } from "./homefeed.js";
-import { createCacheFeed } from "./cachefeed.js";
+import { createCacheFeed, keepAliveSay } from "./cachefeed.js";
 import { createManageFeed } from "./managefeed.js";
 import { createBotFeed } from "./botfeed.js";
 import { createStartFeed } from "./startfeed.js";
@@ -30,7 +30,6 @@ import { h } from "../dom.js";
 import { logFailure } from "../../data/memlog.js";
 import { loadUserName, watchUserName } from "../screens/memory/username.js";
 import { TABS, SECTION_NAMES, tabHidden, tabMissing } from "../tabs.js";
-import { keepAliveSay } from "../../engine/keepalive.js";
 
 // 앱의 탭 ↔ 화면. 한 탭에 화면이 여럿이면(설정) 첫 번째가 대문
 const SCREEN = { characters: "chars", modules: "modules", home: "home", "memory-home": "memory", "manage-home": "manage", "work-home": "work", settings2: "set", plugins: "plugs", protlink: "links", tools: "tools", easylore: "elore", look: "lookx", dev: "dev", aibot: "aib", personabuilder: "persona", cards: "cards", branches: "branch", cocoa: "cocoa", relmap: "rmap" };
