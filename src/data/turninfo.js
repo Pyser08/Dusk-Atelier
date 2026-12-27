@@ -90,7 +90,7 @@ export function createTurnInfo(api, { lateDoc = null, layout = null, onCacheAler
   async function modelName(aux) {
     if (now() - names.at > 30e3) {
       try {
-        const db = await api.getDatabase?.(["aiModel", "subModel", "plugins"]);
+        const db = await api.getDatabase?.(["aiModel", "subModel", "plugins"], { include: { plugins: ["name", "displayName", "enabled", "realArg", "arguments"] } });
         // 12-08 신고 #124: 플러그인 프로바이더(aiModel custom·pluginmodel:::, 또는 리스가 aiModel을 안 줌)면 그 플러그인 설정에서 고른 모델을 어림
         const real = (v) => { const t = String(v ?? ""); return t === "custom" || t.startsWith("pluginmodel:::") ? "" : t; };
         // 12-09: 이 채팅 마지막 응답을 만든 모델(리스가 메시지 generationInfo.model에 적음, 유미 "[PM] …"·컵케이크 "🧁 …"도) → 설정 어림보다 먼저

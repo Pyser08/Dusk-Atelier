@@ -185,7 +185,9 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
         const req = (v.requires ?? []).filter((r) => r !== id && !stack.has(r));
         const ok = await Promise.all(req.map((r) => (idx[r] && idx[r].on !== false && ids.includes(r) ? launch(r, new Set([...stack, id])) : Promise.resolve(false))));
         if (ok.some((x) => !x) || req.some((r) => !running.has(r))) { log(`${id}: 필요한 애드온(${v.requires.join(", ")})이 켜져 있지 않아 시작하지 않았어요`); return false; }
-        try { await start(id, await codeOf(id, codes.get(id)), v.version); return true; }
+        // 코드 글은 넘기고 바로 놓는다: 아래 autoTimer가 이 자리를 계속 쥐고 있어서, 다 켠 뒤에도 애드온 코드 글(합쳐 8MB쯤)이 남아 있었다
+        const code = codes.get(id); codes.delete(id);
+        try { await start(id, await codeOf(id, code), v.version); return true; }
         catch (e) {
           log(`${id} v${v.version} 시작 실패 ${e?.message ?? e}`);
           if (v.prev && await rollback(id, idx)) return running.has(id);
@@ -202,9 +204,10 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
     emit();
     timers.setTimeout(() => { check().catch(() => {}); }, 3000);
     // 신고 #31(2.2.68): 화면이 숨겨진 동안에는 건너뛴다(다음 주기·창을 열 때 확인)
-    if (!autoTimer) { autoTimer = timers.setInterval(() => { if (typeof document !== "undefined" && document.hidden) return; return check().catch(() => {}); }, CHECK_EVERY); autoTimer?.unref?.(); }
+    startAuto();
   }
   let autoTimer = null;
+  function startAuto() { if (autoTimer) return; autoTimer = timers.setInterval(() => { if (typeof document !== "undefined" && document.hidden) return; return check().catch(() => {}); }, CHECK_EVERY); autoTimer?.unref?.(); }
   // Dusk 창을 열 때 부른다: 마지막 확인이 10분 넘었으면 확인
   const checkSoon = () => (now() - lastCheck >= SOON_EVERY ? check({ force: true }) : Promise.resolve({ updates: [], held: [] }));
 

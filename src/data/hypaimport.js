@@ -17,7 +17,7 @@ export function createHypaImporter(api, { store, log = (...a) => console.log("[D
     let keys = []; try { keys = await withTimeout(storageKeys(), 6000); } catch (e) { log("키 목록 못 읽음", e?.message ?? e); }
     const states = keys.filter((k) => typeof k === "string" && k.startsWith(HYPA_STATE_PREFIX));
     const chats = states.map((key) => ({ key, ...parseHypaKey(key) })).filter((x) => x.chaId);
-    let installed = false; try { const db = await dbRead(api, ["plugins"]); installed = (Array.isArray(db?.plugins) ? db.plugins : []).some((p) => /hypaplus/i.test(String(p?.name ?? p?.displayName ?? ""))); } catch { /* 플러그인 목록을 못 읽으면 기록 키로만 판단 */ }
+    let installed = false; try { const db = await dbRead(api, ["plugins"], { plugins: ["name", "displayName", "enabled"] }); installed = (Array.isArray(db?.plugins) ? db.plugins : []).some((p) => /hypaplus/i.test(String(p?.name ?? p?.displayName ?? ""))); } catch { /* 플러그인 목록을 못 읽으면 기록 키로만 판단 */ }
     let hasSettings = false; try { hasSettings = !!(await api.pluginStorage.getItem("HypaPlus_settings")); } catch { /* 없음 */ }
     return { found: chats.length > 0 || installed || hasSettings, installed, hasSettings, chats, unparsed: states.length - chats.length };
   }

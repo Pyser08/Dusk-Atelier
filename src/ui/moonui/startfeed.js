@@ -37,7 +37,7 @@ export function createStartFeed(ctx) {
     const out = [];
     try { const d = await M()?.hypa?.detect(); if (d?.chats?.length) out.push({ k: "hypa", n: "HypaPlus", d: `채팅 ${d.chats.length}개의 요약을 기억으로 옮겨요`, det: d, on: true }); } catch { /* 없음 */ }
     try { if (ctx.skills) { const r = readCocoa(await ctx.skills.readCocoaRaw()); if (r.library.sets.length) out.push({ k: "cocoa", n: "코코아전트", d: `스킬 ${r.library.sets.length}개를 옮겨요`, sets: r.library.sets, on: true }); } } catch { /* 없음 */ }
-    try { const db = await ctx.api.getDatabase(["plugins"]); if (potInstalled(db?.plugins)) out.push({ k: "pot", n: "RisuPot 끄기", d: "같은 기능이 두 번 돌지 않게 리스의 플러그인 설정에서 꺼 주세요", note: true }); } catch { /* 없음 */ }
+    try { const db = await ctx.api.getDatabase(["plugins"], { include: { plugins: ["name", "displayName", "enabled"] } }); if (potInstalled(db?.plugins)) out.push({ k: "pot", n: "RisuPot 끄기", d: "같은 기능이 두 번 돌지 않게 리스의 플러그인 설정에서 꺼 주세요", note: true }); } catch { /* 없음 */ }
     return out;
   }
   return {

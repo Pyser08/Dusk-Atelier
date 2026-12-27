@@ -103,7 +103,7 @@ export function openOnboarding(ctx, { step = 0 } = {}) {
       const out = { hypa: null, cocoa: null, pot: false };
       try { if (M?.hypa) { const d = await M.hypa.detect(); if (d?.found) out.hypa = d; } } catch { /* 없음 */ }
       try { if (ctx.skills) { const r = readCocoa(await ctx.skills.readCocoaRaw()); if (r.library.sets.length) out.cocoa = r; } } catch { /* 없음 */ }
-      try { const db = await ctx.api.getDatabase(["plugins"]); out.pot = potInstalled(db?.plugins); } catch { /* 없음 */ }
+      try { const db = await ctx.api.getDatabase(["plugins"], { include: { plugins: ["name", "displayName", "enabled"] } }); out.pot = potInstalled(db?.plugins); } catch { /* 없음 */ }
       s.found = out;
       return out;
     }

@@ -311,7 +311,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   let route = { at: -Infinity, plugin: false, model: "" };
   async function readRoute() {
     if (now() - route.at < 5e3) return route;
-    let d = null; try { d = await api.getDatabase?.(["aiModel", "openrouterRequestModel", "customProxyRequestModel", "plugins"]); } catch { /* 못 읽으면 기록으로 판단 */ }
+    let d = null; try { d = await api.getDatabase?.(["aiModel", "openrouterRequestModel", "customProxyRequestModel", "plugins"], { include: { plugins: ["name", "displayName", "enabled"] } }); } catch { /* 못 읽으면 기록으로 판단 */ }
     // 12-09: 유미·컵케이크 같은 프로바이더 플러그인이 켜져 있는지(리스는 aiModel을 안 줘서 지금 그걸로 보내는지는 모른다)
     const provider = (Array.isArray(d?.plugins) ? d.plugins : []).some((p) => p && p.enabled !== false && PROVIDER_PLUGIN_RE.test(`${p.name ?? ""} ${p.displayName ?? ""}`));
     route = { at: now(), ...routeOf(d), provider }; return route;
@@ -320,7 +320,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   let solo = { at: -Infinity, on: false };
   async function onlyDusk() {
     if (now() - solo.at < 600e3) return solo.on;
-    let l = null; try { l = (await api.getDatabase?.(["plugins"]))?.plugins; } catch { /* 모름 */ }
+    let l = null; try { l = (await api.getDatabase?.(["plugins"], { include: { plugins: ["name", "displayName", "enabled"] } }))?.plugins; } catch { /* 모름 */ }
     const on = Array.isArray(l) ? l.filter((p) => p && p.enabled !== false) : []; solo = { at: now(), on: on.length > 0 && on.every((p) => /^\s*dusk\b/i.test(String(p.displayName || p.name || "").replace(/_/g, " "))) }; return solo.on;
   }
   const pdfReset = (pdf) => { if (pdf && pdfFlag === false) for (const [k, st] of chats) if (st.pdfBlocked) { st.pdfBlocked = false; st.pdfFail = 0; persist(st, k); } pdfFlag = !!pdf; };   // 토글을 껐다 켜면 막힘을 푼다

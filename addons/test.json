@@ -17,8 +17,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/manage.js",
-      "sha256": "6c1280bea3ef53eda1ba6989411b59b3b2a48525d4201d96c6ce6e21ad460ad1",
-      "size": 52731
+      "sha256": "7e075ae59b2ea5581bec00fb354e2000753f0ba7462522dedafdbdba171f1ad9",
+      "size": 62649
     },
     {
       "id": "provider",
@@ -52,8 +52,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/provider.js",
-      "sha256": "e46405c461ff470cefb2a6d9b83de35e95982a044d59b9ec2dd3e050deb2a30e",
-      "size": 166362
+      "sha256": "f5b006626d593ba658665fa731601bed37d182964ff975ee793ef5921e9b1cf1",
+      "size": 188806
     },
     {
       "id": "chattheme",
@@ -71,8 +71,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/chattheme.js",
-      "sha256": "21fff754e8ecb4eab553c5608ae171530b0a7a9aeb86df74abf18fef31208e15",
-      "size": 21942
+      "sha256": "aba19af9e9afe53658e8188a40c9b934472464b6a41ff091d1d22da5bab8a4c9",
+      "size": 25209
     },
     {
       "id": "aibuild",
@@ -105,8 +105,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/aibuild.js",
-      "sha256": "15407fedcd67b2feec41a7fe74aa8b8db838553c50fa1f99ff41caeb5911f83d",
-      "size": 231983
+      "sha256": "5e4825c5c0a4517dbb855b1ea8349ef95691a14e6eeedeff12c5cd363d3b07b1",
+      "size": 274157
     },
     {
       "id": "memory",
@@ -139,8 +139,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/memory.js",
-      "sha256": "44b27c3d0056d800f1698962a0acf92aa520e2b6ac0b79cce74b7874180691c4",
-      "size": 2969788
+      "sha256": "02ae657636c2ac4f16d150fca856f062ea153d0f3bc316fbea6844cc4006cdc7",
+      "size": 3339608
     },
     {
       "id": "cache",
@@ -176,8 +176,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/cache.js",
-      "sha256": "806249153720f7918186f6309728e1a1d6a7be455dc4620cf0f5233e199786e1",
-      "size": 188083
+      "sha256": "487006e3b361544e7aad018ffbbdc86a32286e4707e00f4c656f62e23de46e68",
+      "size": 199643
     },
     {
       "id": "cards",
@@ -213,8 +213,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/cards.js",
-      "sha256": "5fc7921e09d5fac700086870f2eea4aa27c8553c82cd8d9f43fefb2a1ccbfbf9",
-      "size": 673903
+      "sha256": "49515d7f2073764f98e1170ac93f9993969f6a01a1b721ce2923eca69c21a9a8",
+      "size": 682970
     },
     {
       "id": "protlink",
@@ -247,8 +247,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/protlink.js",
-      "sha256": "5db240ed477cca6894550629a3f58ef8f7f8a3872a38adddef8bb88edb26a243",
-      "size": 975468
+      "sha256": "0f7b6c03cbb51b22c8d9d8d926826dd8b8981b18684d1b8fc3390a6a54d923c3",
+      "size": 1000821
     },
     {
       "id": "widgets",
@@ -266,8 +266,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/widgets.js",
-      "sha256": "7e4062a06b59ed371e7090e6eea7502a5d7861904ce9741eda1af09e0a2b0849",
-      "size": 264166
+      "sha256": "875403fd3b517640f45b6864e3a249b684b4c17897255311ca4ff75966f7f470",
+      "size": 281968
     },
     {
       "id": "modcompat",
@@ -300,8 +300,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/modcompat.js",
-      "sha256": "501ece9d62d4c9cf4ca37b05a54a77877b481f077128511584ffa871d0947c19",
-      "size": 42220
+      "sha256": "9387e721cd0b9f16a09031cc8aa271dd8fd000a3a4875c1bac5a057c6a0229ee",
+      "size": 45794
     },
     {
       "id": "stealth",
@@ -329,8 +329,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/stealth.js",
-      "sha256": "e2df75efd18babebda92946b35ebf748d37ed97fdbb3064c5ef0d7ce3f6e28b7",
-      "size": 16073
+      "sha256": "29905f81e8e8c9728898faa1c08cd589f38d96adf02c85af53cae131c734d75e",
+      "size": 19873
     },
     {
       "id": "autoscroll",
@@ -353,8 +353,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/autoscroll.js",
-      "sha256": "ffc8f12e6dfa311d7bd5e0f1d41e6af0a95ea1f598a2c9b5eef2d891cf95416d",
-      "size": 18596
+      "sha256": "e0f6fd4f7b899573ee8ad18cb16d5e81602091934018052cb01e4c65a7fce3bf",
+      "size": 20430
     },
     {
       "id": "easylore",
@@ -372,8 +372,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/easylore.js",
-      "sha256": "d77eb86b4aa5014393ce8b4d89cbfe3293b0e28d65decf95ce08a421cf0c1527",
-      "size": 64301
+      "sha256": "6986544c317c63fc787eaac4edd17514fb5878117a85d8b0993f3e804dc6add3",
+      "size": 71267
     },
     {
       "id": "innerthought",
@@ -406,8 +406,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/innerthought.js",
-      "sha256": "23e715ad00df7754768a7a7998668ee2ce4ffbecfe7004c4665db513e608d163",
-      "size": 24602
+      "sha256": "400c311a3b31774a82e65a2aa14d16f72799a3436d7d599a5c50f9e39c7da778",
+      "size": 27592
     },
     {
       "id": "sdstudio",
@@ -419,8 +419,8 @@
       "desc": "NovelAI로 봇·모듈에 넣을 캐릭터 그림을 뽑아 바로 넣어요. 원본 SDStudio 기능에 로어북 폴더 가져오기·SFW/NSFW 씬 세트·즐겨찾기 넣기를 더했어요.",
       "notes": [],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/sdstudio.js",
-      "sha256": "09ecf291d3addcccfc8ed2c41acae750f195a08bb3ef3bbecfc4ce9ebaa2ec37",
-      "size": 724110
+      "sha256": "009e33f955e3cc7dd96da1fe4cbab2b0dc5986dde7c459020bb5d0749572f916",
+      "size": 958530
     }
   ]
 }
