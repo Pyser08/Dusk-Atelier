@@ -8,7 +8,8 @@
 //    한 번에 너무 많이 바뀌었을 때(그만큼 쌓아 보내느니 한 번 새로 시작하는 게 싸다)
 // 순수 함수: 상태 S는 이 기기 메모리에만(새로고침하면 첫 턴은 그대로 보내고 다음부터 다시 맞춘다).
 import { PK } from "./unpack.js";
-import { liveIn, moved, settleRules } from "./liverules.js";
+import { dropOrphans, liveIn, moved, orphaned, readRule, settleRules } from "./liverules.js";
+import { PART_MIN, codeOf, hadPart, kin as alikeText, newestIs, partFrom, segsOf, withoutParts } from "./partdiff.js";
 import { backLines } from "./appendledger.js";
 export const AF_MARK = "[Dusk · prompt updates";
 const HEAD = `${AF_MARK} — earlier text above was kept unchanged so the prompt stays cached. Entries here REPLACE the matching earlier text; entries under "No longer applies" must be ignored from now on. Not the user's words.]`;
@@ -142,7 +143,14 @@ export function unitsOf(text) {
     opens(p);
   }
   if (cur != null) out.push(cur);
-  return out.map((u) => u.replace(/\s+$/, "")).filter((u) => u.trim());
+  return out.map((u) => u.replace(/\s+$/, "")).filter((u) => u.trim()).flatMap(unwrap);
+}
+// 12-27 신고 #366: 로어북 전체를 태그 하나(<World Info>…</World Info>)로 감싸면 통째로 한 덩어리라, 인물 하나만 바뀌어도 전체가 '바뀐 글'이었다
+// → 안의 글이 저마다 제목을 단 항목들이면 항목으로 나눈다(제목이 없으면 맥락이 잘리므로 그대로)
+const WRAPPED = /^\s*(<([A-Za-z][\w:.-]{0,40})(?:\s[^<>]*)?>)[ \t]*\n([\s\S]*)\n[ \t]*(<\/\2(?:\s[^<>]*)?>)$/;
+function unwrap(u) {
+  const m = u.match(WRAPPED); if (!m) return [u]; const inner = unitsOf(m[3]);
+  return inner.length >= 3 && inner.filter((x) => /^\s{0,3}(#{1,6}\s|\[[^\]\n]+\]|\*\*|<[A-Za-z])/.test(x)).length >= inner.length * 0.8 ? [m[1], ...inner, m[4]] : [u];
 }
 
 // 두 칸 목록의 같은 칸 짝(최장 공통 부분열, 칸이 많으면 앞뒤 같은 부분만 맞추고 가운데는 짝 없음)
@@ -161,14 +169,15 @@ function align(A, B) {
 
 // list: 이번에 보낼 요청(다른 캐시 맞춤을 다 거친 것). 반환 { messages, info: { did, why, added, replaced, removed, chars } }
 // raw: Dusk가 손대기 전의 이번 요청. 켜진 지침인지는 이것으로만 정한다(신고 #351)
-export function autoFit(S, list, o = {}) { fillImages(S, list); const P0 = S.prev, live = liveIn(o.raw, unitsOf), r = settle(S, P0, autoFit0(S, list, { ...o, live }), live, o.skip);
+export function autoFit(S, list, o = {}) { fillImages(S, list); const P0 = S.prev, live = liveIn(o.raw, unitsOf), r = settle(S, P0, autoFit0(S, list, { ...o, live }), live, o.skip, P0 && Array.isArray(list) ? new Set(list.filter((m) => strOf(m) != null && !isChat(m) && !isOwn(m) && !isDusk(m)).flatMap((m) => unitsOf(strOf(m)))) : null);
   if (S.prev && o.talk) for (const m of S.prev) if (isChat(m)) { const now = o.talk.print(m.memo); if (now != null && (m.raw == null || list.some((c) => c.memo === m.memo && c.content === m.content))) m.raw = now; }   // 이 말을 보낼 때의 채팅 원문 지문
   if (globalThis.process?.env?.AF_DEBUG && P0) { const A = P0.map(keyCell), B = r.messages.map(keyCell); let k = 0; while (k < A.length && k < B.length && A[k] === B[k]) k++; if (k < A.length) console.log(`[AF] ${r.info.why} 갈라짐 칸 ${k}/${A.length}: 이전 ${JSON.stringify(String(A[k]).slice(0, 70))} | 지금 ${JSON.stringify(String(B[k] ?? "").slice(0, 70))}`); }   // 시뮬 진단(AF_DEBUG=1)
   return r; }
 // 다 만든 요청에서 모델이 아는 '켜진 지침'이 실제와 다르면 한 칸으로 바로잡는다. 직전 요청과 같은 앞부분은 건드리지 않는다
-function settle(S, P0, r, live, skip) {
+function settle(S, P0, r, live, skip, want) {
+  const gone = live && S.prev && orphaned(r.messages, P0, AF_MARK, unitsOf); if (gone) { const fix = (l) => l.flatMap((m, i) => (!gone.has(i) ? [m] : gone.get(i) ? [{ ...m, content: gone.get(i) }] : [])); S.prev = fix(S.prev); r = { ...r, messages: fix(r.messages) }; }
   if (live) S.rules = S.prev ? moved(r.messages, live, S.rules, unitsOf) : [];   // 자르기 등으로 빠진 글은 목록에서도 빠진다
-  const x = S.prev && settleRules(r.messages, live, { unitsOf, label, mark: AF_MARK, title: HEAD, known: S.rules, skip }); if (!x) return r;
+  const x = S.prev && settleRules(r.messages, live, { unitsOf, label, mark: AF_MARK, title: HEAD, known: S.rules, skip, want }); if (!x) return r;
   let k = 0; while (P0 && k < P0.length && k < r.messages.length && keyCell(P0[k]) === keyCell(r.messages[k])) k++;
   const lu = r.messages.findLastIndex((m) => isChat(m) && m.role === "user"); let at = lu >= k ? lu : r.messages.length; if (at === r.messages.length && at > k && at && r.messages[at - 1].role === "assistant" && !isChat(r.messages[at - 1])) at--;   // 프리필은 끝에
   const add = (l) => [...l.slice(0, at), { ...x.cell }, ...l.slice(at)]; S.prev = add(S.prev); S.chars += x.cell.content.length; S.diverged = true;
@@ -176,16 +185,31 @@ function settle(S, P0, r, live, skip) {
 }
 // 보낸 글을 앞에서부터 읽은 모델에게 이 덩어리가 '꺼진 것'으로 보이나(마지막 소식이 꺼짐·대신함인가)
 function offIn(cells, u) {
-  const L = `“${label(u)}”`, W = `(replaces earlier: ${L}`; if (!cells.some((m) => isOwn(m) && (strOf(m).includes(L) || strOf(m).includes(W)))) return false;
-  let off = false; for (const m of cells) { const t = strOf(m); if (!isOwn(m)) { if (t.includes(u)) off = false; continue; }
-    const d = t.lastIndexOf("\n\n### No longer applies\n"), l = t.lastIndexOf(L), offAt = Math.max(d >= 0 && l > d ? l : -1, t.lastIndexOf(W)), onAt = Math.max(t.lastIndexOf("\n" + u), l >= 0 && (d < 0 || l < d) && t.includes("still above)\n") ? l : -1); if (offAt > onAt) off = true; else if (onAt >= 0) off = false; }
-  return off;
+  return cells.some(isOwn) && readRule(cells, u, { mark: AF_MARK, label }).on === false;
 }
 // 기록에만 쓰는 표시(원문 지문·자리 표시 등)를 보낼 칸에서 뗀다 — 남으면 모르는 속성이라며 요청을 거절하는 곳이 있다. 기록(S.prev)의 칸은 건드리지 않고 새 칸으로 만든다
 const MARKS = ["raw", "img", "ref", "trim", "wrap", "h"];
 export const bareCells = (list) => (Array.isArray(list) && list.some((m) => m && MARKS.some((k) => k in m)) ? list.map((m) => { if (!m || !MARKS.some((k) => k in m)) return m; const o = { ...m }; for (const k of MARKS) delete o[k]; return o; }) : list);
 // 저장했다 읽어 온 기록에는 그림이 없다 → 이번 요청의 같은 말에서 가져온다
 function fillImages(S, list) { if (!Array.isArray(list) || !S?.prev?.some((m) => m.img && !imgs(m))) return; S.prev = S.prev.map((m) => { if (!m.img || imgs(m)) return m; const c = list.find((x) => imgs(x) && (m.memo ? x.memo === m.memo : x.content === m.content)), { img, ...o } = m; return c ? { ...o, multimodals: c.multimodals } : { ...o, content: isChat(m) ? "" : o.content }; }); }
+// 이번 요청에서 마지막 내 말 앞뒤에 다시 들어온 큰 묶음 가운데, 절반 넘게 이미 보낸 글인 칸들 → Map(칸 → { body 견줄 칸, rest 제자리에 남길 감싸개 태그 줄 })
+// once를 끈 채팅(고정 지침을 앞으로 옮기지 않음)과 내 말 뒤(직전 요청이 통째로 이어져야 하는 모델만 — 옛 묶음이 앞에 얼어 남는다)는 아주 큰 묶음만. 작은 칸은 여럿이 모여 클 때만
+const AGAIN_BIG = 4000, AGAIN_SHARE = 0.5, AGAIN_SMALL = 100;
+const TAG_ROW = /^\s*<(\/?)([A-Za-z][\w:.-]{0,40})(?:\s[^<>]*)?>\s*$/, closedRows = (L) => { const open = []; for (const l of L) { const m = l.match(TAG_ROW); if (!m || /^(br|hr|start|user|char|bot)$/i.test(m[2])) continue; if (!m[1]) open.push(m[2].toLowerCase()); else if (open.pop() !== m[2].toLowerCase()) return false; } return !open.length; };
+function bodyOf(m) {   // 한쪽만 열리거나 닫힌 감싸개 태그가 앞뒤 끝에 있으면 그 줄은 제자리에 남긴다
+  const L = strOf(m).split("\n"); if (closedRows(L)) return { body: m, rest: "" }; let a = 0, b = L.length; while (a < b && (!L[a].trim() || TAG_ROW.test(L[a]))) a++; while (b > a && (!L[b - 1].trim() || TAG_ROW.test(L[b - 1]))) b--;
+  const mid = L.slice(a, b); return mid.length && closedRows(mid) ? { body: { ...m, content: mid.join("\n") }, rest: [...L.slice(0, a), ...L.slice(b)].filter((l) => l.trim()).join("\n") } : null;
+}
+function again(tail, frozen, S, once, post) {
+  const lu = tail.findLastIndex((m) => isChat(m) && m.role === "user"), from = tail.findIndex(isChat), out = new Map(); if (lu < 0) return out; let segs = null, had = null; const was = new Set([...(S.repl?.values() ?? [])]);
+  const can = (m, i) => i >= from && i !== lu && (i < lu || post) && !isChat(m) && !isOwn(m) && !isDusk(m) && !imgs(m) && !m.cachePoint && !/^\s*<!-- RISUPOT_/.test(strOf(m)), sum = tail.reduce((n, m, i) => n + (i < lu && can(m, i) ? strOf(m).length : 0), 0);
+  tail.forEach((m, i) => { if (!can(m, i) || strOf(m).length < (i > lu ? AGAIN_BIG : sum >= AGAIN_BIG ? AGAIN_SMALL : once ? ONCE_MIN : AGAIN_BIG)) return;
+    had ??= new Set(frozen.filter((x) => !isChat(x) && !isOwn(x)).map(keyCell)); if (once && i < lu && strOf(m).length >= ONCE_MIN && had.has(keyCell(m)) && !unitsOf(strOf(m)).some((u) => S.gone?.has(u) || was.has(u))) return;   // 글자까지 같은 칸은 onceOnly가 뺀다
+    const x = bodyOf(m); if (!x) return; segs ??= new Set(frozen.filter((c) => !isChat(c)).flatMap((c) => segsOf(strOf(c)))); let n = 0, hit = 0; for (const t of segsOf(strOf(x.body))) { n += t.length; if (segs.has(t)) hit += t.length; } if (n && hit / n >= AGAIN_SHARE) out.set(m, x); });
+  return out;
+}
+// 제목 없는 짧은 덩어리("위치: 낙양")는 그것만 보내면 누구 것인지 모른다 → 바로 앞 덩어리를 함께 적는다
+function spotOf(cells) { const at = new Map(); for (const m of cells) { const U = unitsOf(strOf(m)); U.forEach((u, i) => { if (i && u.length < PART_MIN && !/^\s*(#|\[|<|\*\*)/.test(u)) at.set(u, U[i - 1]); }); } return (u) => (at.has(u) ? ` · right after “${label(at.get(u))}”` : ""); }
 function autoFit0(S, list, { cold = false, maxChars = null, capOf = null, whole = false, talk = null, sysMaybe = false, once = false, live = null } = {}) {
   S.carry ??= new Set(); S.sent ??= new Set();
   const pass = (why) => { S.prev = Array.isArray(list) ? clone(list) : null; S.sent = new Set(); S.chars = 0; S.diverged = false; S.carry = new Set(); S.gone = new Set(); S.repl = new Map(); S.age = 0; return { messages: list, info: { did: false, why } }; };
@@ -224,13 +248,16 @@ function autoFit0(S, list, { cold = false, maxChars = null, capOf = null, whole 
   else if (grew) { pe = P.indexOf(chatP[n].cell); ce = list.indexOf(chatC[nc].cell); }
   else { pe = P.indexOf(chatP.at(-1).last) + 1; ce = list.indexOf(chatC[nc - 1].last) + 1; }
   // 봉인(12-25): 직전 요청이 통째로 이어져야 캐시되는 방식인데 고정한 끝 뒤에 남는 글(내 말 뒤 지침·위키 등)이 봐주는 양을 넘으면, 직전 요청을 끝까지 그대로 두고 그 뒤에만 붙인다
-  const FC = list.slice(0, ce), keep = cut || grew ? [] : keepPostOf(P, pe - 1, list, ce - 1);
+  const keep = cut || grew ? [] : keepPostOf(P, pe - 1, list, ce - 1);
   // 이미 보낸 '바뀐 글' 칸은 고정한 끝 뒤에 있었어도 가져간다(고정한 앞의 옛 글과 짝 — 빠지면 모델이 옛 지침·꺼진 로어북을 계속 따른다). 답을 다시 뽑은 턴엔 이 칸이 내 말 뒤에 붙는데, 예전엔 다음 턴에 빠졌다
-  const owns = P.slice(pe).filter(isOwn), K = [...keep, ...owns];
+  const owns = cut ? dropOrphans(P.slice(0, pe), P.slice(pe).filter(isOwn), unitsOf) : P.slice(pe).filter(isOwn), K = [...keep, ...owns];
   // sysMaybe(12-25): 중간의 system 글을 맨 앞으로 모으는 연결인지 아직 모른다(첫 턴·기록이 안 남는 플러그인). 그런 연결이면 끝의 작은 system 칸 하나만 빠지거나 새로 붙어도 맨 앞이 바뀌어 통째로 깨진다
   //   → 어느 쪽이든 앞이 그대로이게: 이미 보낸 system 칸은 작아도 그대로 두고(봉인), 새로 붙는 것은 user 칸으로 보낸다(Gemini 요청엔 중간 system 자리가 없어 어차피 user로 가거나 앞으로 모인다)
   const rest = whole && !cut && pe < P.length ? restOf(P, pe, [...K, ...list], ce, K) : 0, seal = rest > SEAL_TOK || (sysMaybe && rest > 0 && P.slice(pe).some((m) => m.role === "system" && strOf(m).trim())), end = seal ? P.length : pe;
-  const FP = P.slice(0, pe).filter((m) => !isOwn(m) && !S.carry.has(keyCell(m)));
+  // 12-27 신고 #366: 내 말 바로 앞(대화 사이)에 매 턴 다시 들어오는 큰 글 묶음(로어북·상태창)은 한 글자만 달라도 '새 칸'이라 통째로 얼려 쌓였다(턴마다 1만 토큰 넘게).
+  // → 절반 넘게 이미 보낸 글이면 새 칸으로 두지 않고, 앞의 로어북처럼 달라진 덩어리만 '바뀐 글'로 알린다. 처음 나온 묶음은 예전처럼 제자리에 통째로
+  const frozen = [...P.slice(0, end), ...(end < P.length ? [] : owns)], frozenText = frozen.filter((m) => !isChat(m)).map(strOf), mine = talk?.mine ?? null, sure = mine == null || list.findLast((m) => isChat(m) && m.role === "user")?.memo === mine, ctx = sure ? again(list.slice(ce), frozen, S, once, whole && mine != null) : new Map(), ctxB = new Set([...ctx.values()].map((x) => x.body));   // 이번 내 말이 어느 칸인지 모르면 접지 않는다(내 말이 든 칸일 수 있다)
+  const FC = [...list.slice(0, ce), ...ctxB], FP = P.slice(0, pe).filter((m) => !isOwn(m) && !S.carry.has(keyCell(m)));
   const pairs = align(FP.map(keyCell), FC.map(keyCell)), inP = new Set(pairs.map(([i]) => i)), inC = new Set(pairs.map(([, j]) => j));
   // 고정한 앞부분 뒤에 붙일 글: 이번 요청의 나머지. 장부가 지난 자리에 다시 넣은 글이 고정한 쪽에 이미 있으면 뺀다
   const old = clone(K), tailOf = () => { const t = onceOnly(tailOf0()); for (const m of S.gone?.size ? t.filter((x) => !isChat(x) && !isOwn(x) && !old.includes(x)) : []) for (const u of unitsOf(strOf(m))) if (S.gone.delete(u)) S.sent.delete("d:" + u); const was = sysMaybe && whole ? new Set(seal ? [] : P.slice(pe).filter((m) => m.role === "system" && !K.some((k) => strOf(k) === strOf(m))).map(strOf)) : null;   // 봉인하지 않은 턴에 같은 자리에 다시 놓이는 system 칸은 역할도 그대로(지난 칸을 이미 남겨 두었으면 같은 자리가 아니라 하나 더 붙는 것이다)
@@ -244,7 +271,7 @@ function autoFit0(S, list, { cold = false, maxChars = null, capOf = null, whole 
       const off = unitsOf(strOf(m)).filter((u) => S.gone?.has(u) || was.has(u)); for (const u of off) { S.gone?.delete(u); S.sent.delete("d:" + u); } return off.length > 0; });
   };
   const tailOf0 = () => {
-    const t = clone(list.slice(ce)), r = t.findIndex(isChat), held = seal ? P.slice(pe) : keep, drop = new Set(held.map(keyCell));
+    const lastU = list.findLastIndex((m) => isChat(m) && m.role === "user"), t = clone(list.slice(ce).flatMap((m, i) => (!ctx.has(m) ? [m] : [...(ctx.get(m).rest ? [{ ...m, content: ctx.get(m).rest }] : []), ...(ce + i > lastU ? [{ role: "user", content: `[Dusk · “${label(strOf(ctx.get(m).body))}” above still applies to this reply in full, with any changes listed right before my message]` }] : [])]))), r = t.findIndex(isChat), held = seal ? P.slice(pe) : keep, drop = new Set(held.map(keyCell));
     if (r > 0) for (let i = r - 1; i >= 0; i--) if (drop.has(keyCell(t[i]))) t.splice(i, 1);
     if (seal && grew) { const g = t.findIndex(isChat); t[g] = { ...t[g], content: grew, ...(t[g][PK] ? { [PK]: { ...t[g][PK], pre: "" } } : {}) }; }
     if (!seal && K.length) t.splice(0, 0, ...old);
@@ -270,33 +297,40 @@ function autoFit0(S, list, { cold = false, maxChars = null, capOf = null, whole 
   // 달라진 글: 짝 없는 칸들의 덩어리를 비교한다(자리만 옮긴 글은 앞쪽 어딘가에 그대로 있으니 뺀다)
   const say = (m) => !isChat(m), unitsP = new Set(FP.filter(say).flatMap((m) => unitsOf(strOf(m)))), unitsC = new Set(FC.filter(say).flatMap((m) => unitsOf(strOf(m))));
   // 줄 단위로도 본다: 다른 맞춤이 칸을 합치거나 나눠 옮기면(고정 글 앞으로 옮기기 등) 덩어리 모양만 달라지고 글은 그대로다
-  const linesOf = (l) => new Set(l.flatMap((m) => strOf(m).split("\n").map((x) => x.trim()).filter(Boolean))), LP = linesOf([...P.slice(0, end), ...owns]), LC = linesOf(FC);
+  const linesOf = (l) => new Set(l.flatMap((m) => withoutParts(strOf(m)).split("\n").map((x) => x.trim()).filter(Boolean))), LP = linesOf([...P.slice(0, end), ...owns]), LC = linesOf(FC);
   const ours = new Set();   // Dusk 기억 칸에서 나온 덩어리: 바뀌면 새 글만 보내고, 빠졌다고 '이제 적용 안 됨'으로 알리지는 않는다
   const within = (u, L) => u.split("\n").map((x) => x.trim()).filter(Boolean).every((x) => L.has(x));
-  const LT = linesOf(list.slice(ce));   // 이번 요청 뒤쪽으로 자리만 옮긴 글(감싸개 태그 등)은 빠진 글이 아니다
+  const LT = linesOf(list.slice(ce).filter((m) => !ctx.has(m)));   // 이번 요청 뒤쪽으로 자리만 옮긴 글(감싸개 태그 등)은 빠진 글이 아니다
   const goneP = FP.filter((m, i) => !inP.has(i) && say(m)).flatMap((m) => { const u = unitsOf(strOf(m)); if (isDusk(m) || m.role === "assistant" || m.role === "model") for (const x of u) ours.add(x); return u; }).filter((u) => !unitsC.has(u) && !within(u, LC) && !within(u, LT));   // 이번 요청 뒤쪽(내 말 뒤 지침 등)에 이미 있는 글을 장부가 옛 자리에 다시 넣은 것은 새 소식이 아니다
   const lean = (u) => { const t = leanUnit(u, (l) => LT.has(l) || LP.has(l)); if (t) edits.push(t); return t != null; };
-  const newC = FC.filter((m, j) => !inC.has(j) && say(m)).flatMap((m) => { const U = unitsOf(strOf(m)).filter((u) => !unitsP.has(u) && !within(u, LP) && !within(u, LT)); return isDusk(m) ? U.filter((u) => !lean(u)) : U; });
+  const read = { mark: AF_MARK, label, alive: new Set([...unitsC].filter((u) => u.length >= PART_MIN).map(codeOf)) }, knows = (u) => readRule(frozen, u, read).on === true;   // 묶음의 덩어리는 줄 모음이 아니라 모델이 읽은 마지막 소식으로 본다(값이 여럿이면 옛 줄들만으로도 지금 글이 다 채워진다)
+  const newC = FC.filter((m, j) => !inC.has(j) && say(m)).flatMap((m) => { if (ctxB.has(m)) return unitsOf(strOf(m)).filter((u) => !knows(u) && !S.gone?.has(u)); const U = unitsOf(strOf(m)).filter((u) => !unitsP.has(u) && !within(u, LP) && !within(u, LT)); return isDusk(m) ? U.filter((u) => !lean(u)) : U; });
   // 바뀜(앞의 것을 대신함): 사라진 덩어리와 첫 줄이 같거나 크게 겹치는 새 덩어리
   // 12-25: '새로 생김·대신함'으로 알린 글은 고정한 앞부분(FP)에 없어, 나중에 꺼져도 아무 말 없이 계속 켜진 것으로 남았다 → 알린 글도 사라졌는지 본다
   const here = (u) => !stale(u) && (unitsC.has(u) || within(u, LC) || !!live?.has(u));
   S.gone ??= new Set(); S.repl ??= new Map();
-  const ownOff = [...new Set([...[...S.sent].filter((k) => k.startsWith("a:")).map((k) => k.slice(2)), ...[...S.repl].filter(([, was]) => !here(was)).map(([now]) => now)])].filter((u) => !here(u) && !within(u, LT) && !duskUnit(u) && !S.gone.has(u));
+  const ownOff = [...new Set([...[...S.sent].filter((k) => k.startsWith("a:")).map((k) => k.slice(2)), ...[...S.repl].filter(([, was]) => !here(was)).map(([now]) => now)])].filter((u) => !here(u) && !within(u, LT) && !duskUnit(u) && !S.gone.has(u) && unitsOf(u).length === 1);   // 예전 판이 통째로 알린 묶음(이제 항목으로 나뉜다)은 꺼졌다고 알리지 않는다
   const first = (u) => head(u, 40), used = new Set(), replaced = [], added = [];
-  for (const u of newC) { const g = [...ownOff, ...goneP].find((x) => !used.has(x) && first(x) === first(u)); if (g) { used.add(g); replaced.push({ was: g, now: u }); } else added.push(u); }
+  const staleP = live ? [...unitsP].filter((x) => x.length >= PART_MIN && stale(x) && !S.gone.has(x) && !S.sent.has("w:" + x) && !duskUnit(x)) : [];   // 장부가 지난 자리에 다시 넣어 둔 옛 글
+  const oldP = FP.filter((m, i) => !inP.has(i) && say(m) && !isDusk(m)).flatMap((m) => unitsOf(strOf(m))).filter((u) => u.length >= PART_MIN && !unitsC.has(u));   // 늘기만 한 묶음: 옛 줄이 지금 묶음에 다 있어 goneP에는 없다
+  const near = (u) => { if (u.length < PART_MIN) return null; let best = null, top = 0; for (const x of new Set([...ownOff, ...goneP, ...oldP, ...staleP])) { if (used.has(x)) continue; const n = alikeText(x, u); if (n > top) { top = n; best = x; } } return best; };
+  for (const u of new Set(newC)) { const g = [...ownOff, ...goneP].find((x) => !used.has(x) && first(x) === first(u)) ?? near(u); if (g) { used.add(g); replaced.push({ was: g, now: u }); } else added.push(u); }
   const removed = goneP.filter((g) => !used.has(g) && !duskUnit(g) && !ours.has(g) && !S.sent.has("w:" + g));   // 이미 '대신함'으로 알린 옛 글은 사라진 것으로 다시 알리지 않는다
   const fresh = (k) => !S.sent.has(k);
-  const R = replaced.filter((r) => fresh("r:" + r.now)), A = added.filter((u) => fresh("a:" + u)), D = [...removed.filter((u) => fresh("d:" + u)), ...ownOff.filter((u) => !used.has(u)), ...postOff];
+  const ctxU = new Set([...ctxB].flatMap((m) => unitsOf(strOf(m)))), R = replaced.filter((r) => ctxU.has(r.now) || fresh("r:" + r.now)), A = added.filter((u) => ctxU.has(u) || fresh("a:" + u)), bigC = [...unitsC].filter((u) => u.length >= PART_MIN), newer = (x) => x.length >= PART_MIN && bigC.some((u) => label(u) === label(x) && alikeText(x, u) > 0), D = [...[...removed.filter((u) => fresh("d:" + u)), ...ownOff.filter((u) => !used.has(u))].filter((u) => !newer(u)), ...postOff];   // newer: 이름이 같고 절반 넘게 같은 지금 글(이 글의 새 판)이 있으면 '적용 안 됨'은 그 글까지 끈 것으로 읽힌다(켜진 지침 맞추기가 통째로 되살렸다)
   // 12-15 되돌아감(A→B→A): '이제 적용 안 됨'으로 알린 글이 다시 들어왔거나(로어북 켬→끔→켬), '대신함'으로 바꾼 글이 예전 글로 돌아갔으면(800→900→800)
   // 고정된 앞부분과 같아 보여도 다시 알린다 — 안 그러면 모델은 지난 알림(꺼짐·900)을 계속 따른다
   const back = [...S.gone].filter((u) => here(u) && !D.includes(u));
   // 12-18 다시 켜짐은 앞에 본문이 그대로 남아 있으면 첫머리만 다시 가리킨다(Jevcache 로어북 보관소 참고 — 다시 켤 때마다 본문을 또 붙여 쌓이던 것).
   // 고정해 보내는 앞부분(지난 바뀐 글 칸 포함)에 줄이 다 있고, 같은 첫머리를 가진 다른 덩어리가 없을 때만. 아니면(자르기로 사라짐 등) 예전처럼 본문째
-  const backRef = new Set(back.filter((u) => within(u, LP) && ![...unitsP, ...(S.rules ?? [])].some((x) => x !== u && label(x) === label(u))));
+  const told = [...S.sent].map((k) => k.slice(2)), backRef = new Set(back.filter((u) => within(u, LP) && !hadPart(frozenText, u) && newestIs(frozenText, u) && ![...unitsP, ...told, ...(S.rules ?? [])].some((x) => x !== u && label(x) === label(u))));
   const rev = [...S.repl].filter(([now, was]) => here(was) && !here(now)).map(([now, was]) => ({ was: now, now: was }));
-  for (const r of rev) R.push(r);
+  for (const r of rev) { const i = A.indexOf(r.now); if (i >= 0) A.splice(i, 1); if (!R.some((x) => x.now === r.now)) R.push(r); }
+  const pool = [...unitsP, ...unitsC, ...told], backPart = new Map(back.filter((u) => !backRef.has(u)).map((u) => [u, partFrom(frozenText, pool, u, u)]));   // 다시 켜진 글도 앞의 온전한 글을 가리키고 다른 곳만
+  for (const r of R) r.part = partFrom(frozenText, pool, r.was, r.now);   // 달라진 문장만(줄일 수 없으면 null)
+  const after = ctx.size ? spotOf(ctxB) : () => "";
   // 한 번에 거의 다 바뀜 판정은 앞에 남는 옛 글(대신함·사라짐)로만 — 새로 생긴 글은 어차피 한 번은 보내야 해서 새로 시작해도 싸지 않다(허브 #324·#335 큰 로어 켜짐)
-  const frozenLen = P.slice(0, end).reduce((n, m) => n + strOf(m).length, 0), oldLen = R.reduce((n, r) => n + r.was.length, 0) + D.reduce((n, u) => n + (ownOff.includes(u) || postOff.includes(u) ? 0 : u.length), 0), burst = [...R.map((r) => r.now), ...A, ...back.filter((u) => !backRef.has(u))].reduce((n, u) => n + u.length, 0) + edits.reduce((n, t) => n + t.length, 0) + (D.length + backRef.size) * 80;
+  const frozenLen = P.slice(0, end).reduce((n, m) => n + strOf(m).length, 0), oldLen = R.reduce((n, r) => n + (r.part ? r.part.length : r.was.length), 0) + D.reduce((n, u) => n + (ownOff.includes(u) || postOff.includes(u) ? 0 : u.length), 0), burst = [...R.map((r) => r.part ?? r.now), ...A, ...back.filter((u) => !backRef.has(u)).map((u) => backPart.get(u) ?? u)].reduce((n, u) => n + u.length, 0) + edits.reduce((n, t) => n + t.length, 0) + (D.length + backRef.size) * 80;
   const cap = capFor(S.chars + burst);
   if (globalThis.process?.env?.AF_DEBUG && Math.max(oldLen, burst) > frozenLen * AF_BURST) console.log("[AF burst]", frozenLen, burst, oldLen, JSON.stringify({ R: R.map((r) => [head(r.was, 50), head(r.now, 50), r.now.length]), A: A.map((u) => [head(u, 60), u.length]), D: D.map((u) => head(u, 60)) }).slice(0, 1500));
   if (oldLen > frozenLen * (whole ? AF_BURST_WHOLE : AF_BURST)) return pass("burst");   // 거의 다 바뀜(프리셋 교체 등) — 쌓아 보내느니 새로 시작
@@ -305,9 +339,9 @@ function autoFit0(S, list, { cold = false, maxChars = null, capOf = null, whole 
   let upd = null;
   if (R.length || A.length || D.length || back.length || edits.length) {
     const parts = [HEAD]; if (edits.length) parts.push(`${LEAN_HEAD} (every other line of those notes above still applies; where they differ, these win)\n${edits.join("\n\n")}`);
-    for (const r of R) parts.push(`### Updated (replaces earlier: “${label(r.was)}”)\n${r.now}`);
-    for (const u of A) parts.push(`### Added\n${u}`);
-    for (const u of back) if (!backRef.has(u)) parts.push(`### Applies again (cancels the earlier “No longer applies”)\n${u}`);
+    for (const r of R) parts.push(r.part ? `### Changed parts\n${r.part}` : `### Updated (replaces earlier: “${label(r.was)}”${after(r.now)})\n${r.now}`);
+    for (const u of A) parts.push(`### Added${after(u)}\n${u}`);
+    for (const u of back) if (!backRef.has(u)) parts.push(backPart.get(u) ? `### Changed parts\n${backPart.get(u)}` : `### Applies again (cancels the earlier “No longer applies”)\n${u}`);
     if (backRef.size) parts.push(`### Applies again (cancels the earlier “No longer applies” — the full text is still above)\n${[...backRef].map((u) => `- “${label(u)}”`).join("\n")}`);
     if (D.length) parts.push(`### No longer applies\n${D.map((u) => `- “${label(u)}”`).filter((x, i, a) => a.indexOf(x) === i).join("\n")}`);
     upd = { role: "user", content: parts.join("\n\n") };

@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import { createMemoryStore } from "../../src/data/memorystore.js";
 import { createMemoryInjector } from "../../src/data/memoryinject.js";
+import { viaParts } from "./readparts.mjs";
 const estTok = (t) => { let n = 0; for (const c of String(t)) n += c.charCodeAt(0) > 0x2e80 ? 1 : 0.28; return Math.round(n); };
 const rng = (s) => () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
 // {{#if {{equal::{{getvar::X}}::v}}}} … {{/if}} 와 변수·이름만 푼다
@@ -36,7 +37,7 @@ export async function run({ lore, vars, turns = 40, merged = false, fit = true, 
       await store.updateFolder("c", "t", (f) => { f.cursor = { at: Math.max(-1, chat.message.length - 2) }; f.people ??= {}; f.people["미나"] = { name: "미나", ctx: "always", records: [{ id: "r", at: 0, kind: "A", text: "미나는 바다를 좋아한다", imp: 3 }] }; f.scenes = Array.from({ length: Math.floor(chat.message.length / 4) }, (_, k) => ({ id: "s" + k, at: k * 4 + 3, sum: `장면 ${k} 요약`, facts: [], who: ["미나"] })); });
       let out = plain ? req : await inj.finalRequest(await api.rep(req, "model"), "model");
       // 글 보존: 리스가 보낸 줄이 모두 남았는지, 대화 말 순서가 그대로인지
-      const norm = (t) => t.replace(/\s+/g, ""), all0 = new Set(out.flatMap((m) => String(m.content).split("\n")).map(norm)), miss = req.flatMap((m) => m.content.split("\n")).map(norm).filter((l) => l && !all0.has(l) && !/^\[Dusk/.test(l));
+      const norm = (t) => t.replace(/\s+/g, ""), all0 = new Set(out.flatMap((m) => String(m.content).split("\n")).map(norm)), part = viaParts(out.map((m) => String(m.content))), miss = req.flatMap((m) => m.content.split("\n")).filter((l) => norm(l) && !all0.has(norm(l)) && !/^\[Dusk/.test(norm(l)) && !part(l)).map(norm);   // 바뀐 문장만 보낸 줄은 풀어서 확인한다(신고 #366)
       const ids = (l) => l.filter((m) => m.memo && !/Memory$/.test(m.memo)).map((m) => m.memo).join(); if (miss.length) (run.lost ??= []).push([turn, miss[0].slice(0, 60), miss.length]); if (ids(req) !== ids(out)) (run.order ??= []).push(turn);
       const sysJ = (l) => hoist ? [...l.filter((m) => m.role === "system"), ...l.filter((m) => m.role !== "system")] : l;
       const v = sysJ(out).map((m) => `${m.role === "assistant" ? "model" : m.role}:${m.content}`).join("\n§\n"), all = estTok(v), base = estTok(req.map((m) => m.content).join("\n"));

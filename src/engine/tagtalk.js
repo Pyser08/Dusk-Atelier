@@ -11,6 +11,8 @@ export function alike(raw, t) {
 }
 // 짧은 말에서 낱말 하나가 바뀐 것: 앞뒤로 같은 글자가 원문의 60% 이상
 const ends = (raw, t) => { if (raw.length < 8 || t.length > raw.length * 1.5 + 80) return false; let p = 0, q = 0; const m = Math.min(raw.length, t.length); while (p < m && raw[p] === t[p]) p++; while (q < m - p && raw[raw.length - 1 - q] === t[t.length - 1 - q]) q++; return p + q >= raw.length * 0.6; };
+// 내 말이 줄째로(앞뒤가 줄 끝이거나 태그) 들어 있나
+const block = (raw, t) => { for (let i = t.lastIndexOf(raw); i >= 0; i = i ? t.lastIndexOf(raw, i - 1) : -1) if ((!i || /[\n>][ \t]{0,4}$/.test(t.slice(Math.max(0, i - 6), i))) && (i + raw.length === t.length || /^[ \t]{0,4}[\n<]/.test(t.slice(i + raw.length, i + raw.length + 6)))) return true; return false; };
 export function tagTalk(list, chat) {
   const none = { messages: list, n: 0 }; if (!Array.isArray(list)) return none;
   let all = Array.isArray(chat?.message) ? chat.message : []; all = all.slice(all.findLastIndex((m) => m?.disabled === "allBefore") + 1).filter((m) => m && !m.disabled && !m.isComment && typeof m.chatId === "string" && m.chatId && String(m.data ?? "").trim());
@@ -18,6 +20,7 @@ export function tagTalk(list, chat) {
   const tags = new Map(); let i = list.length - 1, lost = 0;   // 뒤에서부터: 앞은 리스가 잘랐을 수 있다
   for (let k = all.length - 1; k >= 0 && i >= 0; k--) { const m = all[k], raw = String(m.data).trim(), role = m.role === "user" ? "user" : "assistant"; if (have.has(m.chatId)) { const at = list.findIndex((c) => c.memo === m.chatId); if (at >= 0) i = Math.min(i, at - 1); continue; }
     let j = i, near = lost === 0 && k < all.length - 1; for (; j >= 0; j--) { const c = list[j]; if (own(c) || c?.role !== role || typeof c.content !== "string" || /^\s*\[(Dusk|System · Dusk)/.test(c.content)) continue; const t = c.content.trim(); if (t === raw || (raw.length >= 12 && t.length <= raw.length * 1.5 + 400 && t.includes(raw)) || (lost < 30 && alike(raw, t)) || (near && raw.length >= 2 && ((raw.length < 12 && t.length <= raw.length + 80 && t.includes(raw)) || ends(raw, t)))) break; near = false; }   // near: 짧은 말("응")에 이름·태그가 붙은 것은 바로 앞 자리일 때만
+    if (j < 0 && k === all.length - 1 && role === "user") for (j = i; j >= 0 && !(list[j]?.role === "user" && !own(list[j]) && typeof list[j].content === "string" && !/^\s*\[(Dusk|System · Dusk)/.test(list[j].content) && !list[j].multimodals?.length && block(raw, list[j].content.trim())); j--);   // 12-27 신고 #366: 이번 내 말에 큰 글 묶음(로어북 등)이 붙어 온 칸
     if (j < 0) { lost++; continue; } lost = 0; tags.set(j, m.chatId); i = j - 1; }
   if (tags.size < 2) return none;
   return { n: tags.size, messages: list.map((m, k) => (tags.has(k) ? { ...m, memo: tags.get(k), [TG]: { memo: m.memo } } : m)) };
