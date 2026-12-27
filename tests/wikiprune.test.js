@@ -69,3 +69,22 @@ test("한도 때문에 뺄 때도 직접 쓴 항목은 끝까지 남긴다", () 
   const { w, id } = filled({ know: 45, secret: 20 }), secs = w.documents[id].sections, mine = secs.find((s) => s.provenance?.slotId === "core.knowledge"); mine.provenance = { ...mine.provenance, manualEdited: true };
   const out = trimSections(secs, [6, 3]); assert.ok(out.includes(mine)); assert.equal(out.filter((s) => s.provenance?.slotId === "core.knowledge").length, 6); assert.equal(out.filter((s) => s.provenance?.slotId === "perception.secret").length, 3);
 });
+
+test("신고 #369: 위키의 숫자가 바뀌면 그 인물의 해당 항목 줄만 바뀐다", () => {
+  const doc = {
+    id: "one", type: "Character", title: "하나", aliases: [], tags: [], links: [],
+    sections: [{ id: "profile", heading: "성격", body: "오랫동안 변하지 않은 인물 설명" }],
+    metrics: [{ slotId: "affinity.score", targetRefs: [], contextKey: "", value: 12, lastDelta: 2 }],
+  };
+  const options = { affinity: { enabled: true, numbers: true } };
+  const before = renderWikiReference([doc], options).split("\n");
+  doc.metrics[0].lastDelta = 0;
+  assert.deepEqual(renderWikiReference([doc], options).split("\n"), before);
+  doc.metrics[0].value = 13;
+  const after = renderWikiReference([doc], options).split("\n");
+  assert.deepEqual(after.filter((line, i) => line !== before[i]).map((line) => JSON.parse(line)), [
+    { of: "하나", slot_id: "affinity.score", target_refs: [], context_key: "", value: 13 },
+  ]);
+  const records = JSON.parse(after.slice(2, -1).join("\n"));
+  assert.equal(records[0].sections[0].body, doc.sections[0].body);
+});
