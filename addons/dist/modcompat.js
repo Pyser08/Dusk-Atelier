@@ -1,4 +1,4 @@
-/* Dusk Atelier addon modcompat v0.2.0 - source: addons/modcompat (Dusk Atelier License, see LICENSE in the repository) */
+/* Dusk Atelier addon modcompat v0.2.1 - source: addons/modcompat (Dusk Atelier License, see LICENSE in the repository) */
 var te=t=>String(t??"").replace(/\s+/g,""),ee=t=>typeof t?.content=="string"?t.content:Array.isArray(t?.content)?t.content.map(n=>n?.text??"").join(""):"",pt=/^\s*\[(Dusk|System \u00b7 Dusk)|^\s*<!-- RISUPOT_/,dt=/<lb-process>|\[lb-routing\//,le=t=>{for(let n of Array.isArray(t)?t:[]){let a=ee(n);if(a.trim()&&!pt.test(a))return te(a).slice(0,120)}return""},je=t=>te(String(t??"").replace(/\{\{[\s\S]*?\}\}/g,`
 `).split(`
 `).map(a=>a.trim()).sort((a,r)=>r.length-a.length)[0]).slice(0,40),mt=t=>(Array.isArray(t)?t:[]).some(n=>typeof n?.memo=="string"&&n.memo&&n.memo!=="dusk-lore");function gt(t,n,a=""){let r=Array.isArray(t)?t:[];if(mt(r))return"main";let e=(Array.isArray(n?.message)?n.message:[]).filter(y=>y&&!y.disabled&&!y.isComment&&String(y.data??"").trim());if(!e.length)return"main";let s=le(r);if(a&&s&&s===a)return"main";if(r.some(y=>dt.test(ee(y))))return"side";let o=te(r.map(ee).join(`
