@@ -3,8 +3,9 @@
 // 2) npm test · 본체 빌드 확인(--check) · 애드온 빌드 확인(--check) — 하나라도 실패하면 멈춤
 // 3) 지금 브랜치를 main에 합침(git worktree로, 지금 브랜치는 그대로). HandOff/README.md가 부딪히면 main 쪽을 남김
 // 4) main 푸시 → 태그 v<버전> 푸시(GitHub Actions release.yml이 릴리스를 만들고 dusk_atelier.js를 붙임)
-// 5) 애드온 배포(tools/publish-addons.mjs → addons 브랜치)
-// 이미 같은 태그가 원격에 있으면 3·4는 건너뛰고 애드온만 배포해요(다시 실행해도 안전).
+// 5) 본체 자동 업데이트 배포(tools/publish-core.mjs → core 브랜치): 자동 업데이트를 켠 사람에게 퍼지는 순간
+// 6) 애드온 배포(tools/publish-addons.mjs → addons 브랜치)
+// 이미 같은 태그가 원격에 있으면 3·4는 건너뛰고 본체 자동 업데이트와 애드온만 배포해요(다시 실행해도 안전).
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -31,6 +32,12 @@ const top = fs.readFileSync(path.join(root, "CHANGELOG.md"), "utf8").split("\n")
 if (!top?.startsWith(`## ${tag}`)) fail(`CHANGELOG.md 맨 위가 "## ${tag}"가 아니에요 (지금: ${top})`);
 if (branch === "HEAD") fail("브랜치가 아닌 곳(detached)이에요.");
 
+// 열쇠가 없으면 main에 합치고 태그까지 올린 뒤에 멈추게 되므로 맨 먼저 본다. 깃허브 비밀값은 시험·빌드가 볼 수 없게 빼 두었다가 올릴 때만 준다
+const signKey = process.env.DUSK_CORE_KEY, withKey = signKey ? { env: { ...process.env } } : {};
+delete process.env.DUSK_CORE_KEY;
+step("본체 서명 열쇠 확인");
+try { run("node", ["tools/core-key.mjs", "check"], withKey); } catch { fail("서명 열쇠가 없으면 자동 업데이트를 낼 수 없어요."); }
+
 step("시험: npm test");
 try { const out = execFileSync("npm", ["test", "--silent"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 256 << 20 }); console.log(out.split("\n").filter((l) => /^# (pass|fail)/.test(l)).join("\n")); }
 catch (e) { console.error(String(e.stdout ?? "").split("\n").filter((l) => /^not ok|^# (pass|fail)/.test(l)).join("\n")); fail("시험이 실패했어요."); }
@@ -46,7 +53,7 @@ if (!dry) run("git", ["push", "-u", "origin", branch]);
 else console.log(`(미리 보기) git push origin ${branch}`);
 
 if (remoteTag) {
-  console.log(`태그 ${tag}가 이미 원격에 있어요 → main 합치기·태그는 건너뛰고 애드온만 배포해요.`);
+  console.log(`태그 ${tag}가 이미 원격에 있어요 → main 합치기·태그는 건너뛰고 자동 업데이트와 애드온만 배포해요.`);
 } else {
   step(`main에 ${branch} 합치기`);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dusk-release-"));
@@ -80,6 +87,8 @@ if (remoteTag) {
   }
 }
 
+step("본체 자동 업데이트 배포");
+run("node", ["tools/publish-core.mjs", ...(dry ? ["--dry"] : [])], withKey);
 if (noAddons) console.log("\n(애드온 배포는 건너뛰었어요 — --no-addons)");
 else { step("애드온 배포"); run("node", ["tools/publish-addons.mjs", ...(dry ? ["--dry"] : [])]); }
 

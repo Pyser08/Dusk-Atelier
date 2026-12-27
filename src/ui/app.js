@@ -1,7 +1,6 @@
 import { reportBell } from './screens/reportbell.js';
 import { checkCellarUpdate } from '../data/cellarlatest.js';
 import { dbRead } from '../data/dbcache.js';
-import { safeGet } from '../data/safeget.js';
 import { runeLogo } from './mascot.js';
 import { applyDroppedPatch } from './screens/patchui.js';
 import { maybeShowTour } from './tour.js';
@@ -101,35 +100,13 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
   searchInput.addEventListener("compositionupdate", () => { lastTyped = Date.now(); });
   searchInput.addEventListener("keydown", () => { lastTyped = Date.now(); });
   searchInput.addEventListener("compositionend", () => { composing = false; setTimeout(() => { if (!composing) runSearch(searchInput.value); }, 0); });
-  // 새 버전 알림: 열 때 업데이트 주소의 머리말(앞 512바이트)만 읽어 버전을 비교한다
-  const UPDATE_URL = "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/main/dusk_atelier.js";
-  const UPDATE_HOW = "RisuAI 설정 → 플러그인에서 Dusk Atelier 옆 초록색 + 버튼을 누르면 업데이트돼요.";
-  let latest = null, updAt = 0;
-  const updBtn = btn("업데이트", { size: "sm", kind: "soft", icon: "download", labelClass: "lbl", onClick: () => ctx.toast(`새 버전 v${latest}이 있어요. ${UPDATE_HOW}`, { seconds: 12 }) });
+  // 새 버전 버튼: 본체 업데이트(시작점 src/boot/coreupdate.js)에 할 일이 있을 때만 보이고, 누르면 업데이트 설정으로 간다
+  const coreUp = globalThis.__duskCore ?? null;
+  const updBtn = btn("업데이트", { size: "sm", kind: "soft", icon: "download", labelClass: "lbl", onClick: () => go("settings", "updset") });
   updBtn.hidden = true; updBtn.classList.add("rb-updbtn");
-  const newer = (a, b) => {
-    const x = String(a).split(".").map((n) => parseInt(n, 10) || 0), y = String(b).split(".").map((n) => parseInt(n, 10) || 0);
-    for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
-    return false;
-  };
-  // 응답 앞부분만 읽고 끊는다 (Range가 무시돼 파일 전체가 와도 다 받지 않게)
-  async function headText(res) {
-    const rd = res.body?.getReader?.();
-    if (!rd) return (await res.text()).slice(0, 2048);
-    let out = "";
-    const dec = new TextDecoder();
-    try {
-      while (out.length < 512) {
-        const { done, value } = await rd.read();
-        if (done) break;
-        out += dec.decode(value, { stream: true });
-      }
-    } finally {
-      rd.cancel().catch(() => {
-      });
-    }
-    return out;
-  }
+  const newVersion = () => { const s = coreUp?.status(); return !s ? null : s.phase === "pending" ? s.pending : ["available", "reinstall"].includes(s.phase) ? s.latest : null; };
+  const paintUpd = () => { const v = newVersion(); updBtn.hidden = !v; if (v) { replace(updBtn.querySelector("span"), h("i", { class: "v" }, `v${v} `), "업데이트"); updBtn.title = `새 버전 v${v}`; } };
+  coreUp?.onChange(paintUpd); paintUpd();
   // RisuTide가 켜져 있으면 한 번 알려 준다 (둘이 동시에 업데이트·백업 기록을 쓰면 꼬일 수 있음)
   let tideChecked = false;
   function checkTide() {
@@ -143,23 +120,6 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
       } catch {
       }
     }, 1500);
-  }
-  async function checkUpdate() {
-    // 열 때마다 확인하되 10분에 한 번까지. 주소 뒤에 시각을 붙여 GitHub 쪽 캐시(약 5분)를 피한다
-    if (version === "dev" || Date.now() - updAt < 10 * 60e3) return;
-    updAt = Date.now();
-    const url = `${UPDATE_URL}?t=${Math.floor(Date.now() / 60e3)}`;
-    // 2.4.1: nativeFetch GET은 리스 웹에서 /proxy2 캐시로 다른 플러그인 응답까지 5분 막는다 → safeGet(브라우저 fetch → 허브 POST)
-    const res = await safeGet(api, url, { range: "bytes=0-512" });
-    if (!res || !(res.status >= 200 && res.status < 300)) return;
-    const v = /\/\/@version\s+(\S+)/.exec(await headText(res))?.[1];
-    if (!v || !newer(v, version)) return;
-    const first = latest !== v;
-    latest = v;
-    replace(updBtn.querySelector("span"), h("i", { class: "v" }, `v${v} `), "업데이트");
-    updBtn.title = `새 버전 v${v}`;
-    updBtn.hidden = false; dk.updated?.(v);
-    if (first) ctx.toast(`새 버전 v${v}이 나왔어요. ${UPDATE_HOW}`, { seconds: 12 });
   }
   const bell = reportBell(() => ctx);   // ctx·hub는 나중에 생긴다 → main.js가 hub를 만든 뒤 ctx.reportBell.attach(hub)
   const head = h(
@@ -686,8 +646,6 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     maybeOnboarding(ctx).catch(() => {}).then(() => maybeShowWhatsNew(ctx)).then((first) => first ? first : maybeShowAddonNotes(ctx).then(() => first)).then(() => maybeShowTour(ctx)).catch(() => {
     });
     checkWorkshopReturn(ctx).catch((e) => console.log("[Dusk Atelier] 봇빌더 결과 확인 실패", e?.message ?? e));
-    checkUpdate().catch(() => {
-    });
     if (ctx.cellar) checkCellarUpdate(api, ctx.cellar, { toast: (t) => ctx.toast(t, { seconds: 12 }) }).then((v) => { ctx.cellarNew = v; }).catch(() => {});
     checkTide();
     ctx.watcher?.check();
@@ -762,7 +720,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     win,
     main,
     detail: detail3,
-    version,
+    version, coreUp,
     legacy,
     onPersonaChanged,
     openEditor: (id) => openEditor(ctx, id),
@@ -770,7 +728,8 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     tabs: TABS,
     navLinks,
     go,
-    updateInfo: () => updBtn.click(), newVersion: () => latest, heroBase: () => moon.heroEl.__base, openQuick: (open = true, tab) => isMoon(prefs.ui?.theme) ? dk.quick(open) : openQuickPanel(ctx, open, tab), hero: (o) => { moon.hero(o); dk.hero(o); }, moonui: dk, headScroll: (el) => shutOn(el), itemsOf: (sec) => crail.itemsOf(sec), pickItem: (it) => crail.pick(it),   // '달' 머리·묶음 화면 목록
+    shown: () => mainOpen || temps > 0 || closing,   // Dusk 창이나 임시 창이 떠 있는가
+    updateInfo: () => updBtn.click(), newVersion, heroBase: () => moon.heroEl.__base, openQuick: (open = true, tab) => isMoon(prefs.ui?.theme) ? dk.quick(open) : openQuickPanel(ctx, open, tab), hero: (o) => { moon.hero(o); dk.hero(o); }, moonui: dk, headScroll: (el) => shutOn(el), itemsOf: (sec) => crail.itemsOf(sec), pickItem: (it) => crail.pick(it),   // '달' 머리·묶음 화면 목록
     openMenu: (sec) => crail.open(sec),   // 홈 묶음 카드: 메뉴 판(안 받은 기능까지)
     refresh: () => render(),
     placer: createPlacer({ root: () => win, ctx: () => ctx, log: (m) => console.log(`[Dusk Atelier] ${m}`) }),   // 애드온이 코어 수정 없이 화면 어디든 부품을 넣는 자리(ui/placer.js)

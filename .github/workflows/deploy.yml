@@ -41,6 +41,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
       - name: release.mjs
+        env:
+          DUSK_CORE_KEY: ${{ secrets.DUSK_CORE_KEY }}   # 본체 자동 업데이트 서명 열쇠(tools/core-key.mjs)
         run: node tools/release.mjs ${{ format('{0}', inputs.addons) == 'false' && '--no-addons' || '' }}
       - name: GitHub 릴리스
         run: |

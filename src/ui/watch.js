@@ -28,7 +28,7 @@ export async function readUi(api) {
     return {};
   }
 }
-export var watchDefaults = (ui) => ({ autoDetect: ui?.autoDetect !== false, trashCopies: ui?.trashCopies !== false, chatBackup: ui?.chatBackup === true, updateNotice: ui?.updateNotice !== false });
+export var watchDefaults = (ui) => ({ autoDetect: ui?.autoDetect !== false, trashCopies: ui?.trashCopies !== false, chatBackup: ui?.chatBackup === true, updateNotice: ui?.updateNotice !== false, coreIdle: ui?.coreIdle !== false });
 
 /** 이 앱이 열지 않은 봇에도 저장이 남는지 (PocketRisu·RisuBard = node) */
 export async function persistentWrites(api) {

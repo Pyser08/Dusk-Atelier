@@ -1,96 +1,70 @@
-import { listen, removeWith } from "../data/domlisten.js";
-import { safeGet } from "../data/safeget.js";
-// 리스를 켤 때 새 버전이 있으면 메인 화면 오른쪽 위에 작은 알림을 잠깐 띄운다(설정 → 업데이트 설정 → 업데이트 알림으로 끔) (닫기 버튼 · 자동으로 내려감)
-const UPDATE_URL = "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/main/dusk_atelier.js";
+// 본체 자동 업데이트를 알리는 곳(2.8.0). 받기·바꾸기·되돌리기는 시작점(src/boot/coreupdate.js)이 하고, 여기서는 리스 화면 오른쪽 위에 작게 알린다.
+// 설정 → 업데이트 설정의 '새 버전 알려 주기'를 끄면 조용하다. 다만 켜지지 않아 앞 버전으로 돌아온 것은 늘 알린다.
+import { recentlyStreamed } from "../data/genstate.js";
+import { activeCount } from "../engine/aistop.js";
+
 const SHOW_MS = 20000;
-const newer = (a, b) => {
-  const x = String(a).split(".").map((n) => parseInt(n, 10) || 0), y = String(b).split(".").map((n) => parseInt(n, 10) || 0);
-  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
-  return false;
-};
-async function headText(res) {
-  const rd = res.body?.getReader?.();
-  if (!rd) return (await res.text()).slice(0, 2048);
-  let out = "";
-  const dec = new TextDecoder();
-  try {
-    while (out.length < 512) {
-      const { done, value } = await rd.read();
-      if (done) break;
-      out += dec.decode(value, { stream: true });
-    }
-  } finally {
-    rd.cancel().catch(() => {});
-  }
-  return out;
+const HOW = "리스 설정의 플러그인에서 Dusk 옆 + 를 한 번만 눌러 주세요.";
+/** 버전 숫자 뒤의 조사: verJosa("2.8.1", "을", "를"). 끝 숫자를 읽는 소리로 고른다 */
+export const verJosa = (v, a, b) => { const n = +String(v).slice(-1), k = [2, 4, 5, 9].includes(n) ? 0 : a === "으로" && [1, 7, 8].includes(n) ? 0 : 1; return v + (k ? a : b); };
+export const coreBusy = () => recentlyStreamed() || activeCount() > 0;
+
+/** 새로고침 없이 바꾸기. 리스가 플러그인을 모두 다시 켜므로 답변이나 기록이 도는 중에는 하지 않는다. 결과는 알려 줄 말(바뀌는 중이면 빈 글자) */
+export async function applyCore(up, busy = coreBusy) {
+  if (busy()) return "AI가 일하고 있어요. 끝난 뒤에 다시 눌러 주세요";
+  return (await up.apply()) ? "" : "리스를 새로고침하면 바뀌어요";
 }
-export async function latestVersion(api) {
-  const url = `${UPDATE_URL}?t=${Math.floor(Date.now() / 60e3)}`;
-  const res = await safeGet(api, url, { range: "bytes=0-512" });   // 2.4.1: nativeFetch GET은 다른 플러그인 응답까지 5분 막는다
-  if (!res || !(res.status >= 200 && res.status < 300)) return null;
-  return /\/\/@version\s+(\S+)/.exec(await headText(res))?.[1] ?? null;
-}
-export async function showHostUpdateToast(api, v, { version }) {
-  if (typeof api.getRootDocument !== "function") return false;
-  if (typeof api.requestPluginPermission === "function" && !await api.requestPluginPermission("mainDom")) return false;
-  const root = await api.getRootDocument();
-  if (!root) return false;
-  for (let i = 0; i < 3; i++) { const old = await root.querySelector('[x-dusk-update-toast="1"]'); if (!old) break; await old.remove(); }
-  const host = await root.querySelector("body") || root;
-  const wrap = await root.createElement("div");
-  await wrap.setAttribute("x-dusk-update-toast", "1");
-  await wrap.setStyleAttribute("position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:9999;width:min(300px,calc(100vw - 24px));box-sizing:border-box;padding:9px 10px 9px 12px;border-radius:12px;border:1px solid #6a43d6;background:linear-gradient(135deg,#1b1930,#26204a);box-shadow:0 8px 24px rgba(0,0,0,.45);color:#ecebf6;font-family:inherit;transform:translateY(-12px);opacity:0;transition:transform .35s ease,opacity .35s ease;");
-  const row = await root.createElement("div");
-  await row.setStyleAttribute("display:flex;align-items:center;gap:9px;");
-  const ic = await root.createElement("div");
-  await ic.setTextContent("⬇");
-  await ic.setStyleAttribute("flex:none;width:24px;height:24px;line-height:24px;text-align:center;border-radius:7px;background:linear-gradient(135deg,#4f7cf7,#7c5cf0);font-size:13px;font-weight:800;color:#fff;");
-  const col = await root.createElement("div");
-  await col.setStyleAttribute("flex:1;min-width:0;");
-  const t = await root.createElement("div");
-  await t.setTextContent(`Dusk 새 버전 v${v}`);
-  await t.setStyleAttribute("font-size:13px;font-weight:800;line-height:1.3;");
-  const d = await root.createElement("div");
-  await d.setTextContent(`지금 v${version} · 리스 설정 → 플러그인에서 Dusk 옆 + 로 업데이트`);
-  await d.setStyleAttribute("margin-top:1px;font-size:11.5px;line-height:1.4;color:#c9c6e3;word-break:keep-all;");
-  const x = await root.createElement("button");
-  await x.setTextContent("✕");
-  await x.setAttribute("x-dusk-update-close", "1");
-  await x.setStyleAttribute("flex:none;border:0;background:transparent;color:#9d99c1;font-size:14px;line-height:1;cursor:pointer;padding:2px 3px;");
-  await col.appendChild(t); await col.appendChild(d);
-  await row.appendChild(ic); await row.appendChild(col); await row.appendChild(x);
-  await wrap.appendChild(row);
-  await host.appendChild(wrap);
-  let closed = false;
-  const offs = [];
-  const close = async () => {
-    if (closed) return;
-    closed = true;
-    try {
-      await wrap.setStyleAttribute("position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:9999;width:min(300px,calc(100vw - 24px));box-sizing:border-box;padding:9px 10px 9px 12px;border-radius:12px;border:1px solid #6a43d6;background:#1b1930;color:#ecebf6;transform:translateY(-12px);opacity:0;transition:transform .35s ease,opacity .35s ease;pointer-events:none;");
-      setTimeout(() => { removeWith(wrap, offs).catch(() => {}); }, 450);   // 신고 #31: click을 떼고 지운다
-    } catch {}
+
+/** say({ title, text, action, onClick, ms }) → 띄웠으면 true, inside(글): 리스 화면을 볼 수 없을 때 Dusk 창 안 알림 */
+// idle(): 쓰지 않는 틈에 저절로 바뀌는가(data/coreidle.js) — 그러면 받아 둔 것은 따로 알리지 않고 바뀐 뒤에 한 번 알린다. open(): Dusk 열기
+export function createCoreNotice(up, { on = async () => true, idle = async () => false, open = () => {}, say, inside = () => {}, busy = coreBusy } = {}) {
+  const told = new Set();
+  const show = async (key, o, always = false) => {
+    if (told.has(key)) return; told.add(key);
+    if (!always && !await on()) return;
+    const ok = await Promise.resolve(say({ ms: SHOW_MS, icon: "⬇", ...o })).catch(() => false);
+    if (!ok) inside(`${o.title}. ${o.text}`);
   };
-  await listen(x, "click", close, offs);
-  await listen(wrap, "click", close, offs);
-  setTimeout(() => wrap.setStyleAttribute("position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:9999;width:min(300px,calc(100vw - 24px));box-sizing:border-box;padding:9px 10px 9px 12px;border-radius:12px;border:1px solid #6a43d6;background:linear-gradient(135deg,#1b1930,#26204a);box-shadow:0 8px 24px rgba(0,0,0,.45);color:#ecebf6;font-family:inherit;transform:none;opacity:1;transition:transform .35s ease,opacity .35s ease;").catch(() => {}), 60);
-  setTimeout(close, SHOW_MS);
-  return true;
+  const tell = (text) => Promise.resolve(say({ title: "Dusk 업데이트", text, action: "눌러서 닫기", icon: "⬇", ms: 8000 })).then((ok) => { if (!ok) inside(text); }, () => inside(text));
+  async function see(s) {
+    if (s.fell) { await show(`fell:${s.fell}`, { title: `Dusk를 v${verJosa(s.running, "으로", "로")} 되돌렸어요`, text: `v${verJosa(s.fell, "이", "가")} 제대로 켜지지 않았어요. 고친 버전이 나오면 알아서 받아요.`, action: "눌러서 닫기", icon: "🛟" }, true); await up.clearFell().catch(() => {}); }
+    if (s.fresh) await show(`fresh:${s.running}`, { title: `Dusk가 v${verJosa(s.running, "으로", "로")} 바뀌었어요`, text: "Dusk를 열면 바뀐 점을 볼 수 있어요.", action: "눌러서 열기", icon: "✨", onClick: () => { Promise.resolve(open()).catch(() => {}); } });
+    if (s.phase === "pending" && s.pending && !await idle()) return show(`pending:${s.pending}`, { title: `Dusk v${verJosa(s.pending, "을", "를")} 받아 뒀어요`, text: "리스를 다시 열면 바뀌어요.", action: "눌러서 지금 바꾸기", onClick: () => { applyCore(up, busy).then((t) => { if (t) tell(t); }).catch(() => {}); } });
+    if (s.phase === "available") return show(`available:${s.latest}`, { title: `Dusk 새 버전 v${s.latest}`, text: "자동 업데이트를 꺼 두었어요.", action: "눌러서 받기", onClick: () => { up.check({ want: true }).then((r) => { if (r.phase === "error") tell(r.error); }).catch(() => {}); } });
+    if (s.phase === "reinstall") return show(`reinstall:${s.latest}`, { title: `Dusk 새 버전 v${s.latest}`, text: `이번에는 직접 받아야 해요. ${HOW}`, action: "눌러서 닫기" });
+  }
+  return { start() { const f = (s) => { see(s).catch(() => {}); }; const off = up.onChange(f); setTimeout(() => f(up.status()), 4000); return off; }, see };
 }
-// 2.1.5: 알림이 떠 있는 채로 플러그인을 업데이트하면 예전 플러그인의 닫기·자동 내림이 함께 사라져 알림이 화면에 남았다(눌러도 안 지워짐).
-// 켜질 때마다(새 버전이 없어도·알림을 꺼 둬도) 남은 알림을 먼저 지운다.
-export async function clearStaleUpdateToast(api) {
+
+/** 상태를 한 줄로(두 설정 화면이 함께 쓴다): { t 큰 글, s 작은 글, go 할 일("get"|"apply"|"check"|""), b 버튼 글, wait 도는 중, v 바뀔 버전 } */
+export function coreLine(s, idle = false) {
+  const ago = s.checkedAt ? Math.floor((Date.now() - s.checkedAt) / 60e3) : -1, when = ago < 0 ? "" : ago < 1 ? "방금 확인했어요" : ago < 60 ? `${ago}분 전에 확인했어요` : `${Math.floor(ago / 60)}시간 전에 확인했어요`;
+  const later = idle ? "쓰지 않는 틈에 바뀌어요" : "리스를 다시 열면 바뀌어요";
+  switch (s.phase) {
+    case "checking": return { t: "새 버전을 찾고 있어요", s: "", go: "", b: "찾는 중", wait: true };
+    case "downloading": return { t: "새 버전을 받고 있어요", s: "다 받아도 쓰던 화면은 그대로예요", go: "", b: "받는 중", wait: true, v: s.latest };
+    case "pending": return { t: "새 버전을 받아 뒀어요", s: later, go: "apply", b: "지금 바꾸기", v: s.pending };
+  }
+  if (s.next && s.next !== s.running) return { t: `${verJosa(s.next, "으로", "로")} 되돌려 뒀어요`, s: later, go: "apply", b: "지금 바꾸기", v: s.next };
+  switch (s.phase) {
+    case "available": return { t: "새 버전이 나왔어요", s: "", go: "get", b: "받기", v: s.latest };
+    case "skipped": return { t: `${verJosa(s.latest, "은", "는")} 건너뛰고 있어요`, s: "다음 버전부터 다시 알아서 받아요", go: "get", b: "그래도 받기" };
+    case "reinstall": return { t: "이번 버전은 직접 받아야 해요", s: HOW, go: "", b: "", v: s.latest };
+    case "error": return { t: "새 버전을 확인하지 못했어요", s: s.error, go: "check", b: "다시 확인하기" };
+    case "latest": return { t: "최신이에요", s: when, go: "check", b: "지금 확인하기" };
+    default: return { t: "곧 확인해요", s: "", go: "check", b: "지금 확인하기" };
+  }
+}
+
+// 2.7.x까지는 여기서 직접 띄운 알림이 있었다. 떠 있는 채로 2.8.0으로 바꾸면 닫을 주인이 없어 화면에 남으므로 켜질 때 지운다.
+// 이때 받은 리스 화면을 onRoot로 넘긴다 → 쓰지 않는 틈에 바꿀 때 권한을 새로 묻지 않고 쓴다(data/coreidle.js)
+export async function clearStaleUpdateToast(api, onRoot = null) {
   if (typeof api.getRootDocument !== "function") return 0;
   if (typeof api.requestPluginPermission === "function" && !await api.requestPluginPermission("mainDom")) return 0;
   const root = await api.getRootDocument();
   if (!root) return 0;
+  onRoot?.(root);
   let n = 0;
   for (let i = 0; i < 5; i++) { const old = await root.querySelector('[x-dusk-update-toast="1"]'); if (!old) break; await old.remove(); n++; }
   return n;
-}
-export async function startHostUpdateToast(api, { version, log = () => {} }) {
-  if (!version || version === "dev") return;
-  const v = await latestVersion(api);
-  if (!v || !newer(v, version)) return;
-  await showHostUpdateToast(api, v, { version }).catch((e) => log(`업데이트 알림 실패: ${e?.message ?? e}`));
 }

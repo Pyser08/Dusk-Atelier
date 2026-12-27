@@ -3,6 +3,25 @@ import { h, replace } from '../dom.js';
 import { icon } from '../icons.js';
 import { btn, iconBtn, setSwitch, switchEl } from '../kit.js';
 import { persistentWrites, watchDefaults } from '../watch.js';
+import { applyCore, coreLine, verJosa } from '../hostupdate.js';
+
+// 본체 자동 업데이트(2.8.0): 쓰는 버전과 할 일 하나, 켜고 끄기, 앞 버전으로. 상태가 바뀌면 이 카드만 다시 그린다
+function coreCard(ctx) {
+  const up = ctx.coreUp; if (!up) return null;
+  const card = h("div", { class: "rb-row", style: "background:var(--rb-surf);padding:16px;cursor:default;align-items:center;flex-wrap:wrap" });
+  const run = (f) => Promise.resolve().then(f).then((t) => { if (typeof t === "string" && t) ctx.toast(t); }, (e) => ctx.toast(String(e?.message ?? e), { error: true }));
+  const paint = () => {
+    const s = up.status(), L = coreLine(s, watchDefaults(ctx.prefs.ui).coreIdle && !!ctx.canIdle?.());
+    const sw = switchEl(s.auto, { label: "알아서 업데이트", onChange: (on, el) => { setSwitch(el, on); run(() => up.setAuto(on)); } });
+    replace(card,
+      h("span", { class: "txt", style: "flex:1 1 220px" }, h("span", { class: "name" }, `Dusk v${s.running}${L.v ? ` → v${L.v}` : ""}`), h("span", { class: "meta", style: "white-space:normal", role: "status" }, [L.t, L.s].filter(Boolean).join(". "))),
+      L.b ? btn(L.b, { size: "sm", kind: L.go === "check" || L.wait ? undefined : "primary", onClick: () => { if (L.go) run(() => (L.go === "apply" ? applyCore(up) : up.check({ want: L.go === "get" }).then(() => ""))); } }) : null,
+      s.back && !L.wait && s.next === s.running ? btn(`v${verJosa(s.back, "으로", "로")} 되돌리기`, { size: "sm", onClick: () => run(async () => { await up.revert(); return ""; }) }) : null,
+      h("div", { style: "display:flex;gap:12px;align-items:center;flex:1 1 100%" }, h("span", { class: "txt" }, h("span", { class: "name" }, "알아서 업데이트"), h("span", { class: "meta", style: "white-space:normal" }, "새 버전이 나오면 뒤에서 받아 둬요.")), sw));
+  };
+  paint(); const off = up.onChange(() => (card.isConnected ? paint() : off())); up.checkSoon().catch(() => {});
+  return card;
+}
 
 function statusCard(ctx) {
   const w = ctx.watcher;
@@ -66,7 +85,9 @@ export async function renderUpdateSettings(ctx) {
     h(
       "div",
       { style: "display:flex;flex-direction:column;gap:10px" },
-      row("updateNotice", "info", "업데이트 알림", "Dusk나 애드온에 새 버전이 나오면 화면 오른쪽 위에 알려요. 알림을 꺼도 애드온 자동 업데이트는 유지돼요."),
+      coreCard(ctx),
+      ctx.coreUp ? row("coreIdle", "refresh", "쓰지 않는 틈에 바꾸기", ctx.canIdle?.() ? "리스를 다시 열지 않아도 새 버전으로 바뀌어요. 그때 다른 플러그인도 함께 다시 켜져요. 끄면 리스를 다시 열 때 바뀌어요." : "리스 화면을 볼 수 있게 허락해야 쓸 수 있어요. 지금은 리스를 다시 열 때 바뀌어요.") : null,
+      row("updateNotice", "info", "업데이트 알림", "Dusk나 애드온에 새 버전이 나오면 화면 오른쪽 위에 알려요. 알림을 꺼도 자동 업데이트는 유지돼요."),
       row("autoDetect", "refresh", "새로 가져온 봇 자동 감지", "봇이나 모듈을 새로 가져오면 기존 항목의 새 버전인지 확인해 이어 붙일지 물어요."),
       row("trashCopies", "trash", "이어 붙인 뒤 받은 사본을 휴지통으로", "새 버전을 이어 붙인 뒤, 대화가 없는 사본 봇은 자동으로 휴지통으로 옮겨요.", node ? null : "이 앱(원본 RisuAI 웹·데스크톱)에서는 자동 정리가 안 돼요. 사본은 직접 지워 주세요."),
       statusCard(ctx),
