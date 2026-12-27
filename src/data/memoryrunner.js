@@ -57,6 +57,10 @@ import { memoryState, potState } from "../engine/memoryswitch.js";
 import { chatKeyOf, legacyChatKeyOf, SCOPE_FIELD } from "../engine/chatkey.js";
 import { readCharNow } from "./apiread.js";
 import { ChatScopeManager } from "../engine/pot/chat-scope.js";
+import { createCallResume, askKey } from "./callresume.js";
+import { createWorldAsk } from "../engine/worldask.js";
+import { applyExtra } from "../engine/memextra.js";
+import { folderWhen } from "../engine/scenenow.js";
 
 const MAX_FAILS = 5;
 const orphanCount = (f) => Object.values(f?.people ?? {}).reduce((n, p) => n + (p.records ?? []).filter((r) => r.orphan && !r.side).length, 0);
@@ -75,6 +79,8 @@ function anySignal(...list) {
 }
 // 신고 #62: 요청 한도·검열은 연달아 나기 쉬워 두 번 이어지면 멈춘다(남은 묶음은 미처리로 남아 다음에 이어서)
 export const HARD_FAIL = /429|rate.?limit|too many|quota|resource.?exhausted|safety|blocked|prohibited|content.?filter|refus|검열|거부|차단/i;
+// 신고 #365: 요청 한도(잠깐 쉬어야 풀림). 검열과 달리 다음 묶음을 보내도 똑같이 걸린다
+export const LIMIT_HIT = /429|rate.?limit|too many|quota|resource.?exhausted/i;
 const TRANSIENT = /429|rate.?limit|too many|timeout|timed out|overload|busy|unavailable|\b5\d\d\b|ECONN|network|fetch failed|failed to fetch/i;
 export function createMemoryRunner(api, { store, prep = null, prompts = null, afterAnalyze = null, log = (...a) => console.log("[Dusk 기억]", ...a), notify = () => {}, retryMs = 2000, call = null, link = null, server = null, gauge = null } = {}) {
   let timer = null, dirty = false, running = false, started = false;
@@ -82,6 +88,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
   const note = (result, extra = {}) => { session.tick = { at: Date.now(), result, ...extra }; };
   // 보조 모델 호출 제한시간(초): 기록·주입 세부 설정에서 바꾼다. 기본 600초
   const baseModelOf = (s) => ({ ...s.model, timeoutSec: Number.isFinite(s.modelTimeoutSec) ? s.modelTimeoutSec : 600 });
+  const resume = createCallResume(api, { log });   // 신고 #365: 읽은 데까지 이어서
   const hubPick = async () => { try { return hubPickOf(await getCfg(api)); } catch { return null; } };
   const modelOf = async (s) => followHubPick(baseModelOf(s), call ? null : await hubPick());
   const run = call ?? (async (msgs, pick, signal) => runAI(api, appendToMessages(msgs, await skillBlock("analysis")), pick, signal));   // 스킬 주입(꺼짐이면 원문 그대로, v1.8.1)
@@ -195,21 +202,22 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
 
   // 2.2.4 긴 응답 나눠 읽기: 기록 모델은 새 응답을 6,000자까지만 읽어서 그 뒤 세부가 빠졌다 → 조각마다 따로 읽고 결과를 합친다(조각 수만큼 호출).
   //   다음 조각을 읽을 때는 앞 조각 끝부분을 '최근 대화'로 같이 준다.
-  async function analyzeLong(call, input, opts) {
+  // afterPart: 조각 하나를 다 읽을 때마다(신고 #365: 여기까지 저장)
+  async function analyzeLong(call, input, opts, afterPart = async () => {}) {
     const parts = splitParts(input?.newest?.text ?? "", Number(input?.partChars ?? 6000));
-    if (parts.length <= 1) return analyze(call, input, opts);
+    if (parts.length <= 1) { const one = await analyze(call, input, opts); await afterPart(1); return one; }
     const results = [];
     // 12-16 #227: 묶음엔 AI 응답이 여럿 들어 있을 수 있다 → 응답 하나당 6조각까지(전엔 묶음 전체가 6조각)
     const maxParts = 6 * Math.max(1, Number(input?.newest?.ais ?? 1));
     if (parts.length > maxParts) log(`응답이 아주 길어 앞 ${maxParts * Number(input?.partChars ?? 6000)}자까지만 기록해요`);
     for (let i = 0; i < parts.length && i < maxParts; i++) {
       const recent = [...(input.recent ?? []), ...(i ? [`[앞부분] ${parts[i - 1].slice(-1500)}`] : [])];
-      results.push(await analyze(call, { ...input, recent, newest: { ...input.newest, text: parts[i] } }, opts));
+      results.push(await analyze(call, { ...input, recent, newest: { ...input.newest, text: parts[i] } }, opts)); await afterPart(parts.length);
     }
     const merged = mergeParts(results); if (merged && typeof merged === "object") Object.defineProperty(merged, "parts", { value: results.length, enumerable: false }); return merged;
   }
   // 한 메시지(또는 묶음)를 분석해 반영. group: 같은 입력에 합칠 메시지 인덱스들(마지막이 앵커).
-  async function analyzeAt(charIndex, chatIndex, group, { signal, manual = false, combine = false, redo = false, shared = null, batch = false, keepAhead = false } = {}) {
+  async function analyzeAt(charIndex, chatIndex, group, { signal, manual = false, combine = false, redo = false, shared = null, batch = false, keepAhead = false, wikiToo = null } = {}) {
     const g = await gather(charIndex, chatIndex, group, shared);
     group = g.group;   // 앞 사용자 말이 붙었을 수 있다
     const { character, chat, chaId, chatId, messages, last, text, h, anchor, idx, bot } = g;
@@ -245,16 +253,29 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
       return parseGaugeLines(await run(gaugeMessages(gx.input.gauges ?? [], { recent: recentG, newest: text, suggest: !!gx.input.suggestGauge }), { ...(await modelOf(idx.settings)), noUserPrompts: true }, signal));
     })() : null;
     gaugeP?.catch(() => {});   // 분석이 실패해 기다리지 않을 때 처리 안 된 거부로 남지 않게
-    try { if (!result) result = await analyzeLong(async (msgs) => run(msgs, { ...(await modelOf(idx.settings)), noUserPrompts: true }, signal), input, { staged: idx.settings?.staged !== false, format: idx.settings?.format, light: isLightModel(idx.settings), group: batch, once, onWarn: (name, e) => log(`${name} 세부 분석 실패(개요만 기록)`, String(e?.message ?? e).slice(0, 120)) }); }
+    // 신고 #365: 받은 답은 모아 뒀다가 다시 물을 때 쓴다. 한도에 걸린 뒤에는(직접 누른 정리) 남은 인물을 더 묻지 않고 바로 멈춘다 — 인물별 답이 빠진 채 '끝남'이 되지 않게
+    const keep = result ? null : await resume.open(tryKey), world = result ? null : await worldAskOf(g, input, { batch, wikiToo, once }); let limited = null;
+    const ask = async (msgs0) => {
+      const msgs = world ? world.msgs(msgs0) : msgs0, pick = { ...(await modelOf(idx.settings)), noUserPrompts: true }, k = askKey(msgs, pick), first = !!world?.first(msgs), had = keep.get(k);
+      if (had) { if (first) world.see(had); return had; }
+      if (manual && limited) throw limited;
+      try { const raw = await run(msgs, pick, signal); keep.put(k, raw); if (first) world.see(raw); return raw; }
+      catch (e) { if (LIMIT_HIT.test(String(e?.message ?? e))) limited = e; throw e; }
+    };
+    const afterPart = async (n) => { if (manual && limited) throw limited; world?.nextPart(); keep.nextPart(); if (n > 1) await keep.save(); };
+    try { if (!result) result = await analyzeLong(ask, input, { staged: idx.settings?.staged !== false, format: idx.settings?.format, light: isLightModel(idx.settings), group: batch, once, onWarn: (name, e) => log(`${name} 세부 분석 실패(개요만 기록)`, String(e?.message ?? e).slice(0, 120)) }, afterPart); }
     catch (e) {
+      if (!isStopError(e) && !signal?.aborted && (e?.raw !== undefined || !(TRANSIENT.test(String(e?.message ?? e)) || HARD_FAIL.test(String(e?.message ?? e))))) keep.dropPart();
+      await keep.save();   // 다음에 이어서(새로고침해도)
       if (isStopError(e) || signal?.aborted) { if (manual) lastTried.delete(tryKey); else { stoppedH.add(h); if (stoppedH.size > 200) stoppedH.delete(stoppedH.values().next().value); } throw e; }   // 2.5.7 저절로 하던 기록을 중지했으면 리롤·다음 전송 때 다시 시작하지 않는다
         // 2.2.11 생성 중지는 실패로 세지 않는다
       if (once) { lastTried.delete(tryKey); log("기록이 실패한 응답을 한 번 더 읽었지만 못 읽었어요(다음에 다시)", String(e?.message ?? e).slice(0, 160)); return "later"; }   // 2.5.7 실패는 위키 기록 쪽에서 이미 세고 알렸다
-      const fails = await bump(chaId, (b) => ++b.fails);
+      // 신고 #365: 정리하다 한도에 걸린 것은 고장이 아니다(읽은 데까지 저장했고 이어서 한다) → 세지 않는다. 전에는 몇 번 누르면 이 봇의 자동 기록까지 꺼졌다
+      const soft = batch && LIMIT_HIT.test(String(e?.message ?? e)), fails = soft ? 0 : await bump(chaId, (b) => ++b.fails);
       await status({ lastError: String(e?.message ?? e).slice(0, 300) });
-      logFailure({ area: "장기 기억 기록", title: `‘${character.name}’ 응답 기록 실패`, error: e, fallback: fails >= MAX_FAILS ? "이 봇의 자동 기록을 멈췄어요" : "다음 응답 때 다시 기록해요",
+      logFailure({ area: "장기 기억 기록", title: `‘${character.name}’ 응답 기록 실패`, error: e, fallback: soft ? "읽은 데까지 저장했어요. 다시 정리하면 이어서 해요" : fails >= MAX_FAILS ? "이 봇의 자동 기록을 멈췄어요" : "다음 응답 때 다시 기록해요",
         ctx: { 봇: character.name, 채팅: chat?.name ?? "", "응답 위치": last, "연속 실패": fails, 모델: (() => { try { const mo = baseModelOf(idx.settings); return [mo?.provider, mo?.model].filter(Boolean).join(" / "); } catch { return ""; } })(), "응답 길이": text?.length ?? 0 } });
-      if (fails >= MAX_FAILS) { await bump(chaId, (b) => { b.paused = true; }); notify(`"${character.name}"의 장기 기억 분석이 ${MAX_FAILS}번 연속 실패해서 이 봇의 자동 기록을 멈췄어요. 기억 탭에서 다시 켤 수 있어요.`); }
+      if (fails >= MAX_FAILS) { await bump(chaId, (b) => { b.paused = true; }); notify(`"${character.name}"의 장기 기억 분석이 ${MAX_FAILS}번 연속 실패해서 이 봇의 자동 기록을 멈췄어요. 기억을 껐다 켜면 다시 시작해요.`); }
       lastTried.delete(tryKey);
       throw e;
     }
@@ -267,7 +288,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     const uNames = await userNames();
     const gaugeMult = await readGauge(api);   // 2.2.6 게이지 배수(오를 때·내릴 때)
     const userGuard = (await loadFairOn(api)) && (await loadDiceOn(api));   // 2.2.6 유저 편향 없애기가 켜졌으면 {{user}}를 향한 이성적 호감을 더 엄격하게
-    let gaugeOut = null, hidden = 0;
+    let gaugeOut = null, hidden = 0, worldOut = []; const worldIn = world?.reports() ?? [];
     const out = await store.updateFolder(chaId, chatId, (folder) => {
       Object.assign(folder, names, { chatIndex });
       const ix = shared?.index ?? indexMessages(messages), hid0 = orphanCount(folder); rescueAnchors(folder, messages, ix); reconcile(folder, messages, ix);   // 0.4.0 꾸밈만 고친 응답은 같은 근거로
@@ -275,13 +296,16 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
       const res = applyAnalysis(folder, result, anchor, { romance: idx.settings?.inject?.romance ?? null, contra: idx.settings?.inject?.contra ?? null, storyDate: input.storyDate, dayShift: input.dayShift ?? 0, ignore: bot.ignore ?? [], covered: group.map((i) => messageIdentity(messages[i])), cool: idx.settings?.inject?.cool !== false, smooth: idx.settings?.staged !== false, userNames: uNames, gauge: gaugeMult, userGuard, keepAhead });
       const ev = link?.takeCycle?.() ?? [];
       if (ev.length) res.cycle = addMilestones(folder, ev);
+      if (worldIn.length) { try { worldOut = applyExtra(folder, worldIn, { turn: last, when: result.scene?.when || folderWhen(folder) }); } catch (e) { log("장소·물건 반영 실패", e?.message ?? e); } }   // 신고 #364
       if (gx) { try { gaugeOut = gauge.apply(folder, idx, chaId, result, anchor, { ordinal: ordinalNow, text }); } catch (e) { log("게이지 반영 실패", e?.message ?? e); } }
       return res;
     });
+    await keep?.done();
+    if (worldOut.length) logEvent({ area: "이야기 기록", title: worldOut.join(" · ").slice(0, 160), detail: worldOut });
     // 12-27 중간 기억 증발을 다음엔 바로 가릴 수 있게: 채팅에서 원래 응답을 못 찾아 한꺼번에 숨긴 기록이 있으면 남긴다
     if (hidden >= 5) logEvent({ area: "기억 정리", title: `원래 응답이 채팅에 없어 기록 ${hidden}개를 숨겼어요`, detail: { 봇: character.name, 채팅: chat?.name ?? "", "지금 채팅 길이": messages.length, "분석한 자리": last, 까닭: "응답을 지웠거나 글을 고쳤거나, 리스가 대화를 일부만 넘겼을 때 생겨요. 응답이 돌아오면 저절로 다시 보여요" } });
     if (gaugeOut) await gauge.afterAnalyze(chaId, chatId, gaugeOut).catch((e) => log("게이지 후처리 실패", e?.message ?? e));
-    await bump(chaId, (b) => { b.fails = 0; b.lastRunAt = Date.now(); b.notified = true; });
+    await bump(chaId, (b) => { b.fails = 0; b.paused = false; b.lastRunAt = Date.now(); b.notified = true; });   // 신고 #365: 한 번이라도 되면 멈춘 자동 기록도 다시 시작(paused는 연속 실패로만 켜진다)
     await status({ processed: (idx.status.processed ?? 0) + 1, lastSuccessAt: Date.now(), lastError: "" });
     logEvent({ area: "장기 기억 기록", title: `‘${character.name}’ 응답 기록`, detail: { 채팅: chat?.name ?? "", "응답 위치": last, 합침: !!session.combined, 게이지: !!gaugeOut } });
     modelOf(idx.settings).then((mo) => digestIfNeeded(chaId, chatId, mo)).catch((e) => log("digest 실패", e?.message ?? e));
@@ -290,6 +314,26 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     return out;
   }
 
+  // 신고 #364: 장소·물건·소문을 여기서도 물을지. 인물 위키 기록이 같은 응답을 맡으면(그쪽이 묻는다) 묻지 않는다 — 두 번 세지 않게
+  async function worldAskOf(g, input, { batch = false, wikiToo = null, once = false } = {}) {
+    if (once || g.idx?.settings?.inject?.world !== true) return null;
+    let wiki = false; if (potState(g.idx, g.chaId, g.chatId).on) { try { wiki = batch && wikiToo != null ? wikiToo : typeof link?.backfillPotReady === "function" && await link.backfillPotReady(g.character) !== false; } catch { wiki = false; } }
+    return wiki ? null : createWorldAsk({ known: input.known, ignore: g.bot?.ignore ?? [], json: g.idx.settings?.staged === false || g.idx.settings?.format === "json" });
+  }
+  // 신고 #365: 아주 긴 응답은 묶어 봐야 호출이 줄지 않고(6,000자마다 한 번) 다 읽을 때까지 하나도 저장되지 않는다 → 꾸밈을 뺀 글이 이만큼을 넘으면 나눈다
+  const GROUP_CHARS = 24e3;
+  async function splitHeavy(groups, messages, character, chat) {
+    const rawLen = (g) => g.reduce((n, i) => n + extractMessageText(messages[i]).length, 0);
+    if (!groups.some((g) => g.length > 1 && rawLen(g) > GROUP_CHARS)) return groups;
+    const rx = prep ? await prep.entriesFor(character, chat).catch(() => []) : [], out = [];
+    for (const g of groups) {
+      if (g.length < 2 || rawLen(g) <= GROUP_CHARS) { out.push(g); continue; }
+      let cur = [], sum = 0;
+      for (const i of g) { const n = clean(messages[i], rx).length; if (cur.length && sum + n > GROUP_CHARS) { out.push(cur); cur = []; sum = 0; } cur.push(i); sum += n; }
+      out.push(cur);
+    }
+    return out;
+  }
   // 지연 압축: 조건이 맞는 인물 1명만, 호출은 큐 밖에서 하고 결과만 큐 안에서 반영. 실패하면 다음 분석 때 재시도.
   async function digestIfNeeded(chaId, chatId, model) {
     const f = await (store.peekFolder ?? store.getFolder)(chaId, chatId); if (!f) return false;   // 12-21 가볍게: 읽기만(반영은 아래 updateFolder가 새로 읽음) → 폴더 통째 복사 없이
@@ -450,7 +494,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     const chat = await api.getChatFromIndex(charIndex, chatIndex), character = await readCharNow(api, charIndex);   // 이어지는 분석 내내 붙잡으므로 다른 채팅의 글은 뺀 사본(#320-19)
     const folder = await store.getFolder(String(character.chaId), chatKeyOf(chat, chatIndex));
     const s0 = (await store.getIndex()).settings ?? {};
-    const { groups } = planBackfill(chat.message ?? [], { ...range, all: redo, size: s0.backfillBatch }, folder);
+    const { groups: planned } = planBackfill(chat.message ?? [], { ...range, all: redo, size: s0.backfillBatch }, folder), groups = await splitHeavy(planned, chat.message ?? [], character, chat);
     if (groups.length && isGenerating(character)) throw new Error("응답을 생성하는 중이에요. 끝난 뒤 다시 시도해 주세요.");
     // Dusk Cellar 서버 분석: 쓸 수 있으면(서버 연결·기억이 서버에 저장·서버가 부를 수 있는 모델) 서버에서 돌린다. 아니면 아래 기기 방식.
     if (server && groups.length && (await store.getIndex()).settings?.serverAnalysis !== false) {
@@ -482,14 +526,18 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     const one = async (g) => {   // 2.2.4 batch: 일괄 처리는 인물을 묶어 묻는다(memoryprompt analyzeLines group)
       // 요청 한도·시간 초과·서버 오류 같은 일시적 오류는 간격을 늘려 가며 2번까지 다시 시도한다(실패 원인은 reasons로 돌려준다).
       for (let attempt = 0; ; attempt++) {
-        try { await analyzeAt(charIndex, chatIndex, g, { signal, manual: true, redo, shared, batch: true, keepAhead }); if (extras) extras.pot(g.at(-1)); hardRun = 0; return true; }
+        try { await analyzeAt(charIndex, chatIndex, g, { signal, manual: true, redo, shared, batch: true, keepAhead, wikiToo: !!extras?.potOn }); if (extras) extras.pot(g.at(-1)); hardRun = 0; return true; }
         catch (e) {
           const msg = String(e?.message ?? e).slice(0, 160);
           if (signal?.aborted || isStopError(e)) return false;   // 중지로 끊긴 묶음은 실패가 아니다(다음에 다시 분석 대상)
-          if (/429|rate.?limit|too many/i.test(msg) && limit > 1) { limit--; log(`요청 한도 — 동시 처리를 ${limit}개로 줄여요`); }
-          if (attempt < 2 && TRANSIENT.test(msg)) { await new Promise((r) => setTimeout(r, retryMs * (attempt + 1))); continue; }
+          const hitLimit = LIMIT_HIT.test(msg);
+          if (hitLimit && limit > 1) { limit--; log(`요청 한도 — 동시 처리를 ${limit}개로 줄여요`); }
+          if (attempt < 2 && TRANSIENT.test(msg)) { await new Promise((r) => setTimeout(r, retryMs * (attempt + 1) * (hitLimit ? 3 : 1))); continue; }
+          // 신고 #365: 쉬었다 두 번 더 물어도 한도면 다음 묶음도 똑같이 걸린다 → 바로 멈춘다(예전엔 다음 묶음까지 해 보고 멈춤). ‘계속’을 누르면 같은 묶음을 읽은 데부터
+          if (hitLimit && control?.pause && control.wait) { control.pause("요청 한도(429)에 걸려 멈췄어요. 읽은 데까지 저장해 뒀어요. 한도가 풀리면 ‘계속’을 눌러 주세요"); await control.wait(signal); if (signal?.aborted) return false; attempt = -1; continue; }
           failed.push(g); if (!reasons.includes(msg) && reasons.length < 5) reasons.push(msg);
-          if (HARD_FAIL.test(msg) && ++hardRun >= 2) { const why = /429|rate|too many|quota|exhausted/i.test(msg) ? "요청 한도(429)" : "검열·차단"; hardRun = 0; if (control?.pause) control.pause(`${why} 실패가 이어져 멈췄어요. 잠시 뒤 ‘계속’을 눌러 주세요`); else paused = why; }
+          if (hitLimit) paused = "요청 한도(429)";
+          else if (HARD_FAIL.test(msg) && ++hardRun >= 2) { const why = "검열·차단"; hardRun = 0; if (control?.pause) control.pause(`${why} 실패가 이어져 멈췄어요. 잠시 뒤 ‘계속’을 눌러 주세요`); else paused = why; }
           else if (!HARD_FAIL.test(msg)) hardRun = 0;
           return false;
         }

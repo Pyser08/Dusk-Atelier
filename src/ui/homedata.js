@@ -19,7 +19,7 @@ export function memoryStatus(s) {
   const { sw, idx, last } = s;
   if (!sw?.memory?.on) return { kind: "off", text: sw?.memory?.reason === "global-off" ? "모든 채팅에서 꺼져 있어요." : "이 채팅에서는 꺼져 있어요." };
   if (s.lost) return { kind: "err", text: "저장된 기억을 지금 읽지 못했어요. 리스를 새로고침해 주세요." };   // 신고 #362
-  if (idx?.bots?.[s.cur.chaId]?.paused) return { kind: "err", text: "연속으로 실패해서 자동 기록이 멈췄어요." };
+  if (idx?.bots?.[s.cur.chaId]?.paused) return { kind: "err", text: "연속으로 실패해서 자동 기록이 멈췄어요. 기억을 껐다 켜면 다시 시작해요." };
   if (!last) return { kind: "prep", text: "켜져 있어요. 평소처럼 채팅하면 AI가 지난 일을 알아서 기억해요." };
   return { kind: last?.injected ? "on" : "prep", text: injectLine(last, last ? hhmm(last.at) : "", injectReasonText(last?.reason)) };
 }

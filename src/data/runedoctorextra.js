@@ -4,7 +4,7 @@
 import { injectReasonText } from "../engine/tokens.js";
 import { keepAliveLine } from "../engine/keepalive.js";
 import { perPersonOf, recallCapOf, recallMaxOf } from "../engine/memoryinject.js";
-const ALLOWED = new Set(["cache.fit", "inject.on", "inject.position", "inject.wikiPosition", "inject.trimOld", "inject.trimLimit", "inject.appendCache", "inject.fixedFront", "inject.liftPost", "inject.geminiPdf", "inject.wikiPdf", "inject.raw", "inject.lang"]);
+const ALLOWED = new Set(["cache.fit", "inject.on", "inject.position", "inject.wikiPosition", "inject.trimOld", "inject.trimLimit", "inject.appendCache", "inject.fixedFront", "inject.liftPost", "inject.geminiPdf", "inject.wikiPdf", "inject.raw", "inject.lang", "inject.world"]);
 const getPath = (o, p) => String(p).split(".").reduce((x, k) => (x == null ? undefined : x[k]), o);
 const setPath = (o, p, v) => { const ks = String(p).split("."); let x = o; for (const k of ks.slice(0, -1)) { if (x[k] == null || typeof x[k] !== "object") x[k] = {}; x = x[k]; } x[ks.at(-1)] = v; };
 export function createDoctorExtra(api, memory, fixedView = null) {
@@ -17,6 +17,8 @@ export function createDoctorExtra(api, memory, fixedView = null) {
     const settings = { inject: { ...(s.inject ?? {}) }, cache: { fit: cv()?.fitOn?.() !== false } };
     const other = [];
     other.push(`기억 기록: ${s.backend === "off" ? "꺼짐" : "켜짐"} · 기억 넣기 ${s.inject?.on === false ? "꺼짐" : "켜짐"} · 흐름 ${s.flow?.on === false ? "꺼짐" : s.flow?.mode ?? "켜짐"}`);
+    // 신고 #364: 장소·물건이 안 쌓인다는 질문에 루네가 '위키는 인물만 된다'고 틀리게 답했다 → 켜졌는지와 무엇을 하는 설정인지를 같이 넘긴다
+    other.push(`장소·물건·단체·소문·인물 목표 기록(설정 '장소·물건·소문 기억하기', inject.world): ${s.inject?.world === true ? "켜짐" : "꺼짐(처음 값). 그래서 이것들은 기록되지 않아요. 켜면 다음 답변부터 인물위키의 장소·물건·단체·소문 칸에 모여요"}`);
     // 12-11 #153: 위키 문서가 0개인데 원인이 안 보였다(자동 기록이 꺼지면 조용히 건너뜀) → 인물 위키 켜짐·자동 기록 상태를 같이 넘긴다
     try { const raw = idx?.pot?.settings ?? await api.pluginStorage?.getItem?.("risupot.settings"), p0 = typeof raw === "string" ? JSON.parse(raw) : raw, ps = p0?.settings && typeof p0.settings === "object" ? p0.settings : p0;
       if (ps && typeof ps === "object") { const tracked = Object.values(ps.trackedCharactersByScope ?? {}).filter((x) => Array.isArray(x) && x.length).length;
@@ -25,7 +27,7 @@ export function createDoctorExtra(api, memory, fixedView = null) {
     if (cur) {
       const f = await memory.store.peekFolder?.(cur.chaId, cur.chatId).catch?.(() => null);
       if (f) { const recs = Object.values(f.people ?? {}).reduce((n, p) => n + (p?.records?.length ?? 0), 0);
-        other.push(`이 채팅 기억: 인물 ${Object.keys(f.people ?? {}).length} · 기록 ${recs} · 장면 ${(f.scenes ?? []).length} · 위키 문서 ${Object.keys(f.wiki?.documents ?? {}).length} · 정리된 위치 ${f.cursor?.at ?? "-"} / 메시지 ${cur.msgs}`); }
+        other.push(`이 채팅 기억: 인물 ${Object.keys(f.people ?? {}).length} · 기록 ${recs} · 장면 ${(f.scenes ?? []).length} · 위키 문서 ${Object.keys(f.wiki?.documents ?? {}).length} · 장소 ${Object.keys(f.extra?.world?.place ?? {}).length} · 물건 ${Object.keys(f.extra?.world?.item ?? {}).length} · 정리된 위치 ${f.cursor?.at ?? "-"} / 메시지 ${cur.msgs}`); }
       else other.push("이 채팅 기억: 아직 없음");
       const bot = idx?.bots?.[cur.chaId], chatOff = idx?.chats?.[`${cur.chaId}::${cur.chatId}`]?.on === false; if (bot?.on === false || chatOff) other.push(`이 ${bot?.on === false ? "봇" : "채팅"}은 장기기억이 꺼져 있음`);
     }

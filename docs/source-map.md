@@ -1,4 +1,4 @@
-# Dusk Atelier 소스 구조 지도 (v2.8.3 기준, tools/source-map.mjs로 자동 생성)
+# Dusk Atelier 소스 구조 지도 (v2.8.4 기준, tools/source-map.mjs로 자동 생성)
 
 > **다른 AI/새 세션 인계:** 먼저 `HandOff/README.md` → `HandOff/STATE.md` → `HandOff/TASK-MAP.md` 순서로 읽는다.
 
@@ -49,6 +49,7 @@
 - `cachepopup.js` (40줄) 12-13 사용자 결정: 리스 화면 한가운데에 '캐싱 애드온을 설치해 주세요' 창을 한 번 띄운다. … — CACHE_POPUP_KEY, needCachePopup, showCachePopup
 - `cacheslot.js` (44줄) 12-13 캐시 엔진을 갈아 끼우는 자리(장기기억 쪽). 캐싱 애드온이 켜지면 use(kit), 꺼지… — createCacheSlot
 - `cacheview.js` (358줄) 응답 아래 캐시 상자 런타임 (11-30, 장기기억 애드온): 기억이 들어간 요청마다 응답이 끝난 뒤… — CACHE_LOG_KEY, createCacheView, trimFor, cacheDiagOf
+- `callresume.js` (70줄) 신고 #365: 긴 응답은 모델을 수십 번 불러야 기록 하나가 되는데, 중간에 한도(429)에 걸리면… — RESUME_KEY, askKey, forgetResume, createCallResume
 - `cardassets.js` (6줄) 카드 에셋(자동 생성): 기본 프레임 1장(글자 제거·투명 처리, 1024x1536 WebP)과 Gi… — CARD_FRAME_DATA, CARD_FONT_DATA, CARD_FRAME_SIZE
 - `cardbot.js` (34줄) 카드로 새 봇 객체 만들기. 원본 봇은 수정하지 않고 새 객체만 반환한다. — buildCardCharacter
 - `cardflow.js` (79줄) 카드 만들기 흐름(AI 호출 3회: 카드·연결·첫 메시지)과 에셋 고르기. 화면 코드 없이 api만 … — roleNamesOf, generateCard, generateLink, listBotImages, pickIllustrations
@@ -116,6 +117,7 @@
 - `liveusernames.js` (11줄) 신고 #22: 장기기억이 '나'로 묶는 이름 — 지금 고른 페르소나·username만(모든 페르소나 … — loadLiveUserNames
 - `lorelog.js` (225줄) 로어북 로그 런타임 — LORE_LOG_KEY, loadLoreLog, clearLoreLog, createLoreLog
 - `lorerules.js` (343줄) 로어북 규칙 런타임 — LORE_SETTINGS_KEY, LORE_DEFAULTS, loadLoreSettings, saveLoreSettings, LUA_OFF_KEY
+- `loreslim.js` (25줄) 신고 #365: 켜진 로어북·카드 글이 모두 합쳐 200만 자를 넘으면 ‘기본 성격 만들기’가 막혔다… — slimLore, loreSlimmer
 - `medoc.js` (19줄) ‘나’ 위키 문서 자동 만들기(설정 inject.meDoc, 기본 꺼짐): 지금 채팅 기억 폴더에 나… — syncMeDoc
 - `memlog.js` (113줄) 2.2.4 실패 기록: 장기 기억·위키·원문 회상·Jev·분기 이어받기 등에서 실패한 것만 모아 둔다… — redact, explain, createMemLog, createEventLog, logEvent
 - `memory-default-prompts.js` (51줄) 장기기억 기본 프롬프트 2개 — MEMORY_DEFAULT_PROMPT_1, MEMORY_DEFAULT_PROMPT_2, DEFAULT_PROMPT_BLOCKS
@@ -132,11 +134,11 @@
 - `memoryload.js` (51줄) v1.6.5 읽기 경로 대조: 폴더를 읽어 메모리 사본에서만 앵커 정합성(reconcile)을 맞춘다… — hasMemory, findForkParent, inheritFromParent, loadReconciled
 - `memoryremote.js` (336줄) 장기기억을 Dusk Cellar에 저장 (1.8.3) — FLAG_KEY, QUEUE_KEY, REMOTE_PREFIX, mergeFolder, createMemoryRemote
 - `memoryrewind.js` (58줄) 저장된 기억으로 새 채팅 만들기. 원본 채팅·봇 데이터는 수정하지 않고 새 채팅만 추가한다. — sliceFolder, sceneAt, draftFirstMessage, createRewindChat
-- `memoryrunner.js` (550줄) 장기기억 러너: output 훅 → 디바운스 → 마지막 AI 응답 분석 → 폴더 반영. 훅 안에서는 … — followHubPick, hubPickOf, HARD_FAIL, createMemoryRunner
+- `memoryrunner.js` (598줄) 장기기억 러너: output 훅 → 디바운스 → 마지막 AI 응답 분석 → 폴더 반영. 훅 안에서는 … — followHubPick, hubPickOf, HARD_FAIL, LIMIT_HIT, createMemoryRunner
 - `memorystore.js` (121줄) 장기기억 v2 저장소: 인덱스 + 폴더별 키 분할, 직렬 쓰기 큐, v1 마이그레이션. — INDEX_KEY, FOLDER_PREFIX, EXT_PREFIX, LEGACY_KEY, DEFAULT_SETTINGS
-- `memorystore3.js` (359줄) 장기기억 v3 저장소: v2와 같은 메서드 + 채팅별 인물 위키(wiki) + 리수폿 가져오기. 직렬… — INDEX_KEY, FOLDER_PREFIX, hasKey, UNREADABLE, unreadableError
-- `memoryswitches.js` (98줄) v1.7.0 2단계: 화면이 쓰는 '기억 · 리수폿' 스위치 묶음. 저장은 인덱스(store.upda… — currentChat, createSwitches
-- `memorytools.js` (33줄) 인물 AI 도구(7단계 B): 리수폿 컨트롤러를 한 묶음으로 만든다. 턴 흐름이 켜져 있고 그 채팅이… — makeTools
+- `memorystore3.js` (362줄) 장기기억 v3 저장소: v2와 같은 메서드 + 채팅별 인물 위키(wiki) + 리수폿 가져오기. 직렬… — INDEX_KEY, FOLDER_PREFIX, hasKey, UNREADABLE, unreadableError
+- `memoryswitches.js` (100줄) v1.7.0 2단계: 화면이 쓰는 '기억 · 리수폿' 스위치 묶음. 저장은 인덱스(store.upda… — currentChat, createSwitches
+- `memorytools.js` (36줄) 인물 AI 도구(7단계 B): 리수폿 컨트롤러를 한 묶음으로 만든다. 턴 흐름이 켜져 있고 그 채팅이… — makeTools
 - `memoryturn.js` (697줄) 턴 흐름 (v1.6.4 4단계): 리수폿 인물 위키(고르기·정리 노트·기록하기)와 Dusk 기록을 한… — cutByLimit, promptKeysOf, stageOf, affinityNumbers, createTurnFlow
 - `menuorder.js` (111줄) 채팅 메뉴 정리(본체): 리스 채팅 입력창 ☰ 메뉴(.risu-chat-menu)가 열리면 항목마다 … — MENU_ORDER_KEY, createMenuRunner, createMenuOrder
 - `modcompat.js` (272줄) 모듈 호환(애드온 modcompat 전용): 리스 훅 셋(output·display·process) … — DEFAULTS, createModCompat, stripOwnSetvars, overlaps
@@ -187,7 +189,7 @@
 - `rolecells.js` (119줄) 12-13 신고 #174: 리스 프롬프트 설정 '시스템으로 채팅 보내기'는 대화 칸을 system 역… — restoreRoles, liftSystem, dropSystem
 - `runecache.js` (32줄) 12-07 ⚡ 상자 '루네에게 이유 묻기' 런타임: 보조 모델(루네 설정과 같은 모델)로 이유를 정리… — createRuneCacheDiag
 - `runedoctor.js` (145줄) 12-10 루네 점검 런타임: 플러그인이 볼 수 있는 리스 상태를 넓게 모으고(장기기억이 있으면 기억… — dropCellarProbe, requestCells, createRuneDoctor
-- `runedoctorextra.js` (58줄) 12-10 루네 점검 × 장기기억: 본체 루네 점검(data/runedoctor)이 장기기억 상태를 … — createDoctorExtra
+- `runedoctorextra.js` (60줄) 12-10 루네 점검 × 장기기억: 본체 루네 점검(data/runedoctor)이 장기기억 상태를 … — createDoctorExtra
 - `safeget.js` (76줄) GET 대신 받기(2.4.1). 리스 웹의 nativeFetch·risuFetch GET은 진짜 주소… — RELAY_URL, cspAllows, _resetBlocked, safeGet, safeGetText
 - `sdstudio.js` (262줄) SDStudio 이식(애드온 sdstudio 전용): NovelAI 호출·토큰·작업 묶음 저장·프리셋… — convertImage, toB64, fromB64, createSdStudio
 - `sendguard.js` (59줄) 12-13 보내기 직전 검사(사용자 결정 '자가학습' 1단계): 캐시 맞춤을 다 거친 요청을 직전에 … — NEW_MAX, createGuard, guardSend, guardSent, GUARD_CHARS
@@ -504,7 +506,7 @@
 - `runai.js` (188줄) — PACE_MAX, createPacer, SLOT_FALLBACK, AUTH_ERR, drainStream
 - `runeask.js` (175줄) 장기기억 0.3.75 '기억 묻기'(순수): 마스코트 루네가 이 채팅의 기억을 찾아 대답한다. 그냥 … — RUNE_LORE, RUNE_MOODS, splitMood, runeLore, wantsWhole
 - `runecache.js` (76줄) 12-07 ⚡ 상자 '루네에게 물어보기'(순수): 이번 응답 캐시가 왜 그런지 보조 모델(루네)이 정… — cacheFacts, reportBody, runeCacheMessages, parseRuneCache, AUTO_REPORT_GAP
-- `runedoctor.js` (196줄) 12-10 루네 점검(사용자 요청, 순수): 플러그인이 볼 수 있는 리스·Dusk 상태를 넓게 모아 … — redact, fingerprint, DUSK_SETTINGS, RISU_SETTINGS, buildSnapshot
+- `runedoctor.js` (198줄) 12-10 루네 점검(사용자 요청, 순수): 플러그인이 볼 수 있는 리스·Dusk 상태를 넓게 모아 … — redact, fingerprint, DUSK_SETTINGS, RISU_SETTINGS, buildSnapshot
 - `safety.js` (32줄) — restoreFromBackup
 - `saidonly.js` (9줄) 내 말에서 봇 Lua가 써넣은 글 빼기 (순수, 12-13 사용자 결정): Lua 봇이 이번 턴 자료… — saidOnly
 - `scenedrive.js` (149줄) addon-rebuild: 장면 판단·연출(Erosync Scene Director를 우리 방식으로)… — RUNG_LABEL, KIND_LABEL, STREAK_MAX, DRIVE_STAGE1, driveFrom
@@ -561,6 +563,7 @@
 - `wikiprune.js` (31줄) 장기기억 애드온: 인물 위키의 쌓이기만 하는 칸(알고 있는 정보·비밀)이 너무 많아지면 중요도 낮은 … — pruneWiki, PRUNE_LIMITS, PRUNE_FLOORS, SAFE_TOTAL, similar
 - `wikisort.js` (24줄) 12-09 신고 #123(건의, 순수): 위키 인물 목록 순서 고르기. 지나가는 인물이 많아 중요한 … — WIKI_SORTS, sortWikiRows
 - `workshop.js` (56줄) 봇빌더(risu_story_workshop) 연동 — 순수 함수 (v1.8.1) — WORKSHOP_PLUGIN, WORKSHOP_INTEROP_ID, HANDOFF_TTL, WORKSHOP_FIELDS, makeHandoff
+- `worldask.js` (32줄) 신고 #364: ‘장소·물건·소문 기억하기’를 켜도 인물 위키 기록이 꺼져 있으면 장소·물건을 묻지도… — createWorldAsk
 - `zipwrite.js` (71줄) — crc32, createZip
 - `zonegen.js` (77줄) 장기기억 애드온(0.3.22): 성감대 무작위 만들기(순수, 호출 없음). 대화에서 아직 드러나지 않… — ZONE_BANK, seededRand, randomZones, NUMB_NOTES, spotXY
 
@@ -771,7 +774,7 @@
 - `devlive.js` (48줄) ═══ 개발 화면을 진짜 개발 목록에 잇기 ═══ 모양은 견본, 계산과 저장은 devfeed.js
 - `dicelive.js` (17줄) ═══ 성공 확률과 판정 기록 ═══ 값과 기록은 dicefeed.js 것(신고 #361: 견본만 있…
 - `kitlive.js` (47줄) ═══ 리스 꾸미기 ═══ 파일 하나로 리스 화면을 바꾸고, 봇마다 다른 꾸미기를 고른다. 입히는 일…
-- `live.js` (118줄) ═══ 인물위키를 진짜 기록에 잇기 ═══ 견본 값은 모두 비우고, 앱이 읽어 온 것(H.wiki)으…
+- `live.js` (120줄) ═══ 인물위키를 진짜 기록에 잇기 ═══ 견본 값은 모두 비우고, 앱이 읽어 온 것(H.wiki)으…
 - `looklive.js` (40줄) ═══ 플러그인 꾸미기를 실제 화면에 입히기 ═══ 고른 값은 H.deco에 남고, 화면에는 변수로만…
 - `makelive.js` (96줄) ═══ 새 봇, 내 캐릭터를 진짜 제작 엔진과 페르소나 빌더에 잇기 ═══ 모양은 견본, 쓰기와 저장…
 - `man2.js` (124줄) ═══ 관리·작업실의 안쪽과 홈 꾸미기 ═══
@@ -806,7 +809,7 @@
 - `who4.js` (59줄) ═══ 인물위키 채우기 2: 기본·마음·관계·목표·기억에 빠졌던 것 ═══
 - `who5.js` (40줄) ═══ 성인 탭의 부품과 창: 원래 다섯 칸(상태·취향·몸·궁합·장면). 값은 W.adp 하나에서 그…
 - `who6.js` (46줄) ═══ 성인 탭의 다섯 화면: 원래 앱의 칸과 이름 그대로. 인체 모형은 앱에 원래 있던 것을 그대로…
-- `wiki.js` (199줄) ═══ 기억 = 위키 ═══
+- `wiki.js` (203줄) ═══ 기억 = 위키 ═══
 - `worklive.js` (114줄) ═══ 도구 화면과 설정의 창들을 진짜 기능에 잇기 ═══ 모양은 견본, 값과 동작은 toolfeed…
 - `wx.js` (26줄) ═══ 날씨: 읽지 않아도 보이는 하늘 한 조각. 앱이 적는 열 가지 말을 그대로 쓴다 ═══
 
