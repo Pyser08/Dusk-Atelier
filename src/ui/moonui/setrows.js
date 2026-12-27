@@ -20,7 +20,7 @@ const optsOf = (o) => (Array.isArray(o) ? o.map((x) => [x.value, x.label]) : [])
 export function createSetRows(ctx, { toast }) {
   const M = ctx.memory, hasMem = !!M?.store, acts = settingsActions(ctx, () => reload());
   let CX = []; try { CX = ctxDefs(ctx).filter((d) => d.id !== "app.layout");   /* 이전 화면의 메뉴 위치: 이 화면은 꾸미기 → 모양 → 메뉴 자리를 쓴다 (신고 #334) */ } catch { /* 옛 환경 */ }
-  let S = null, presets = [], onValues = () => {};
+  let S = null, kaLive = null, presets = [], onValues = () => {};
   const byId = new Map();
   const rowOf = (d) => {
     const r = { id: d.id, g: d.group, s: sub(d.sub), more: d.tier === "more", t: T[d.type] ?? d.type, n: d.title, d: d.desc ?? "", help: d.help, u: d.unit, min: d.min, max: d.max, step: d.step, def: d.def, free: d.free };
@@ -39,7 +39,7 @@ export function createSetRows(ctx, { toast }) {
   // 읽기: 기억 설정은 한 번에, 나머지 칸은 저마다(하나가 막혀도 나머지는 뜬다)
   async function load(ids) {
     const want = ids && new Set(ids), out = {};
-    if (hasMem) { try { S = (await M.store.getIndex()).settings; } catch { /* 아직 준비 전 */ } }
+    if (hasMem) { try { S = (await M.store.getIndex()).settings; kaLive = null; } catch { /* 아직 준비 전 */ } }
     if (S) for (const d of DEFS) if ((!want || want.has(d.id)) && d.type !== "action") out[d.id] = readDef(d, S);
     await Promise.all(CX.filter((d) => !want || want.has(d.id)).map(async (d) => {
       try { const v = await d.load(); byId.get(d.id).last = v; out[d.id] = d.id === "chat.fab" ? (ctx.fab?.choice ? (await ctx.fab.choice()).shown : !!v) : d.type === "open" ? undefined : v ?? ""; if (d.value) { const t = d.value(v); if (t) byId.get(d.id).r.v = t; else delete byId.get(d.id).r.v; } if (typeof d.options === "function") byId.get(d.id).r.o = optsOf(d.options()); } catch { byId.get(d.id).bad = true; }
@@ -79,6 +79,8 @@ export function createSetRows(ctx, { toast }) {
     if (id === "story.fair") fair = !!v;
     if (CX.includes(x.d)) { const msg = await x.d.save(v); if (x.d.reload && !id.startsWith("cache.")) reload(CX.filter((d) => d.reload).map((d) => d.id)); return msg; }
     if (!hasMem) return;
+    // 신고 #363: 전에는 다음 메시지를 보낼 때에야 새 값을 읽어, 껐다 켜도 쉬는 연결이 풀리지 않았다 → 바꾸는 즉시 알린다
+    if (id.startsWith("cache.keepAlive")) { kaLive = { ...S?.inject?.keepAlive, ...kaLive, [id === "cache.keepAlive" ? "on" : id.split(".").at(-1)]: v }; try { M.injector?.gemTail?.setKeepAlive?.(kaLive); } catch { /* 다음 메시지 때 읽는다 */ } }
     queue.push([x.d, v]); clearTimeout(timer); timer = setTimeout(flush, 250);
   }
   const keep = (id, v) => { hold(id, 1); return Promise.resolve().then(() => save(id, v)).then(() => hold(id, -1), (e) => { hold(id, -1); toast(`저장하지 못했어요: ${e?.message ?? e}`); return reload([id]); }); };

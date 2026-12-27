@@ -50,3 +50,12 @@ export function createCacheFeed(ctx, { changed }) {
   }
   return { load: () => load().catch((e) => console.log("[Dusk 달] 캐시 기록", e?.message ?? e)) };
 }
+// engine/keepalive.js에 두지 않는다: 그 파일은 장기기억·캐싱 애드온이 코어에서 빌려 쓴다. 거기에 새 함수를 더하면 코어가 아직 옛 버전인 사람은 두 애드온이 켜지지 않는다
+const kaWhen = (at) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+// 새 화면(달)에 보일 한 줄(신고 #363: 멈춰 있어도 '지키고 있어요'로만 보였다). ok: 지금 지키는 중인가
+const KA_SAY = { idle: "오래 쉬어서 멈췄어요.", chat: "다른 채팅으로 옮겨서 멈췄어요.", miss: "캐시가 이미 식어 있어서 멈췄어요.", late: "화면이 꺼진 동안 지키지 못했어요.", nobody: "보낸 글을 읽지 못해서 멈췄어요.", denied: "리스가 요청 바꾸기를 허락하지 않아서 멈췄어요.", fail: "보내지 못해서 멈췄어요.", noswap: "이 연결에서는 짧게 보낼 수 없어서 멈췄어요.", stopped: "생성 중지를 눌러서 멈췄어요.", costly: "답을 짧게 끊지 못하는 연결이라 멈췄어요.", nocap: "답을 짧게 끊을 수 없는 연결이라 보내지 않아요.", rest: "이 연결에서는 캐시가 지켜지지 않아요." };
+export function keepAliveSay(s) {
+  if (!s?.on) return null;
+  if (s.stopWhy) return { ok: false, t: `${KA_SAY[s.stopWhy] ?? "멈췄어요."} ${s.restUntil ? `${kaWhen(s.restUntil)}까지 쉬어요. 껐다 켜면 바로 다시 해 봐요.` : "다음 메시지부터 다시 지켜요."}` };
+  return s.nextAt ? { ok: true, t: `다음은 ${kaWhen(s.nextAt)}에 보내요.${s.n ? ` 지금까지 ${s.n}번 보냈어요.` : ""}` } : { ok: false, t: "다음 메시지부터 지켜요." };
+}

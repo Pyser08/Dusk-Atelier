@@ -14,7 +14,7 @@ import { createRequire } from "node:module";
 import { build } from "esbuild";
 import { coreMark, coreSigner, packCore, publicHex } from "../../tools/corefile.mjs";
 import { CORE_KEYS } from "../../src/boot/sign.js";
-import { CORE_BASE, LIST_URL, LOADER } from "../../src/boot/coreaddon.js";
+import { CORE_BASE, LIST_URL, LOADER, SHELL_VERSION } from "../../src/boot/coreaddon.js";
 
 const root = path.resolve(import.meta.dirname, "../.."), dev = process.env.RISU_DIR ?? path.resolve(root, ".."), BROWSER = process.env.BROWSER ?? "chromium";
 const HOSTS = (process.env.HOST?.split(",") ?? ["RisuAI", "PocketRisu", "RisuBard"]).filter((h) => fs.existsSync(path.join(dev, h, ".git")));
@@ -23,7 +23,7 @@ if (!HOSTS.length) { console.log("건너뜀: 옆 폴더에 리스 소스가 없�
 const newKey = () => { const k = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey, pub = publicHex(k); return { pub, sign: coreSigner({ pem: k.export({ type: "pkcs8", format: "pem" }), keys: [pub] }) }; }, KEY = newKey(), FAKE = newKey();
 const read = (f) => fs.readFileSync(path.join(root, f), "utf8"), V0 = JSON.parse(read("package.json")).version, real = read("dusk_atelier.js").replace(CORE_KEYS[0], KEY.pub);
 // 시험에서는 시작점과 코어를 2.8.0이라고 부르고, 그 위로 가짜 버전을 올린다
-const file = real.replaceAll(V0, "2.8.0"), base = read("addons/core.js").replaceAll(V0, "2.8.0");
+const file = real.replaceAll(SHELL_VERSION, "2.8.0"), base = read("addons/core.js").replaceAll(V0, "2.8.0");
 // 2.8.1에서 넘어오기: 그때의 진짜 설치 파일(열쇠만 시험용). 태그가 없는 복사본에서는 건너뛴다
 let old = ""; try { old = execFileSync("git", ["show", "v2.8.1:dusk_atelier.js"], { cwd: root, encoding: "utf8", maxBuffer: 1e8, stdio: ["ignore", "pipe", "ignore"] }).replace(CORE_KEYS[0], KEY.pub); } catch { console.log("v2.8.1 태그가 없어 넘어오기 시험은 건너뜀"); }
 const OLD = "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/core/";
@@ -34,7 +34,7 @@ if (!file.includes(KEY.pub) || !real.includes(KEY.pub) || CORE_KEYS.some((k) => 
 const wrap = (code, v) => packCore(code, { version: v, sha256: createHash("sha256").update(code).digest("hex"), size: code.length, loader: LOADER }, v === "2.8.7" ? FAKE.sign : KEY.sign);   // 2.8.7은 남의 열쇠로 서명한 가짜
 const entry = async (h) => {
   const src = execFileSync("git", ["-C", path.join(dev, h), "show", "origin/main:src/ts/plugins/apiV3/factory.ts"], { encoding: "utf8", maxBuffer: 1e8 });
-  const r = await build({ entryPoints: [path.join(root, "tests/e2e/coreaddon.page.js")], bundle: true, write: false, format: "iife", logLevel: "error", define: { "console.log": "Boolean" }, plugins: [{ name: "risu", setup(b) {
+  const r = await build({ entryPoints: [path.join(root, "tests/e2e/coreaddon.page.js")], bundle: true, write: false, format: "iife", logLevel: "error", define: { "console.log": "Boolean", __V0__: JSON.stringify(V0) }, plugins: [{ name: "risu", setup(b) {
     b.onResolve({ filter: /^risu-factory$/ }, () => ({ path: "f", namespace: "risu" })); b.onLoad({ filter: /.*/, namespace: "risu" }, () => ({ contents: src, loader: "ts" }));
     b.onResolve({ filter: /^uuid$|fastSnapshot/ }, (a) => ({ path: a.path, namespace: "stub" })); b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: "export const v4 = () => crypto.randomUUID(); export const NO_TRANSFERABLES_SYMBOL = Symbol('x');" })); } }] });
   return r.outputFiles[0].text;

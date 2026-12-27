@@ -16,7 +16,7 @@ const onKeep = () => cfg["cache.keepAlive"], TWHY = {
   risu: ["scissors", "리스가 옛 대화를 자름", () => "리스가 옛 대화를 잘랐어요", (x) => esc(x.why).replace(/^[^→]*→ /, "") || "최대 컨텍스트를 넘어서 리스가 앞부분을 뺐어요.", () => cfg["cache.trimOld"] ? { t: "자르는 양 바꾸기", go: "cache.trimLimit" } : { t: "옛 대화 자르기 켜기", id: "cache.trimOld" }],
   etc: ["shuffle", "그 밖에 바뀐 글", (x) => x.name ? `${esc(x.name)}${/[가-힣]$/.test(x.name) ? josa(x.name, "이", "가").slice(x.name.length) : "가"} 달라졌어요` : "앞부분이 달라졌어요", (x) => esc(x.why) || "바뀐 자리부터 새로 읽었어요."],
   chat: ["pencil", "지난 대화를 고침", () => "지난 대화를 고쳤어요", () => "고친 자리부터 뒤를 새로 읽었어요."],
-  ttl: ["hourglass", "오래 쉼", (x) => `${x.gap}분 쉬었어요`, () => "캐시는 3~5분이면 식어서 처음부터 새로 읽었어요.", () => onKeep() ? { ok: `지금은 ${cfg["cache.keepAlive.every"]}분마다 지키고 있어요` } : { t: "쉬는 동안 캐시 지키기", id: "cache.keepAlive" }],
+  ttl: ["hourglass", "오래 쉼", (x) => `${x.gap}분 쉬었어요`, () => "캐시는 3~5분이면 식어서 처음부터 새로 읽었어요.", () => onKeep() ? H.ka?.()?.ok === false ? { t: "캐시 지키기가 멈춘 까닭", go: "cache.keepAlive" } : { ok: `지금은 ${cfg["cache.keepAlive.every"]}분마다 지키고 있어요` } : { t: "쉬는 동안 캐시 지키기", id: "cache.keepAlive" }],
   server: ["cloud-off", "AI 회사 쪽", () => "AI 회사가 캐시를 쓰지 않았어요", () => "보낸 글은 그대로였어요. 가끔 있는 일이라 할 일은 없어요."] };
 const TNEXT = () => { const m = send(); return { t: "next", k: "next", f: m === "pdf" ? [1, 0, 0, 0] : m === "cache" ? [1, .92, 0, 0] : [.3, 0, 0, 0], i: m === "cache" ? 1 : m === "pdf" ? 1 : 0, pct: null, until: 0, pdf: m === "pdf", m }; };
 const tGet = (t) => t === "next" ? TNEXT() : tOf(t) ?? tLast() ?? TNEXT();

@@ -7,7 +7,7 @@ import { IMG } from "./img.gen.js";
 import { createSetRows } from "./setrows.js";
 import { createAddonFeed } from "./addonfeed.js";
 import { createHomeFeed } from "./homefeed.js";
-import { createCacheFeed } from "./cachefeed.js";
+import { createCacheFeed, keepAliveSay } from "./cachefeed.js";
 import { createManageFeed } from "./managefeed.js";
 import { createBotFeed } from "./botfeed.js";
 import { createStartFeed } from "./startfeed.js";
@@ -85,6 +85,7 @@ export function createMoonHost({ win, body, state, prefs, go, moved, close, getC
       fab: { choice: () => ctx.fab?.choice?.() ?? null, set: (L) => ctx.fab?.setChoice?.(L) },
       rail: () => (ui().moonRail === "n" ? "n" : "w"), setRail: (v) => saveUi({ moonRail: v === "n" ? "n" : "" }),
       pins: () => ui().moonPins ?? (ui().pins?.length ? [...new Set([...ui().pins, "cache.geminiPdf", "cache.trimOld", "story.fair", "story.outLen", "story.dice", "story.time", "cache.keepAlive"])] : null), setPins: (L) => { clearTimeout(saveT); saveT = setTimeout(() => saveUi({ moonPins: [...L] }), 300); },
+      ka: () => { try { return keepAliveSay(ctx.memory?.injector?.gemTail?.keepAlive?.status?.()); } catch { return null; } },   // 신고 #363: 캐시 지키기가 지금 어떤지(다음 시각·멈춘 까닭)
       keep: (L) => rows.keepAll(L), open: (id) => rows.open(id),
       addOn: ads.on, addGet: ads.get, addDel: ads.del, addAll: ads.all, addCheck: ads.check, addFile: ads.file, addMake: ads.make, addOut: ads.out, addOpen: ads.open, addEdit: ads.edit,
       tagFix: () => import("../screens/assetfix.js").then((m) => m.openAssetFix(ctx)), home, memLoad: () => loadWiki(), can, oldGo: (tab, view) => { oldAt = tab; if (tab === "plugins") state.pluginView = view; state.tab = ""; go(tab); }, plug, link, tool, craft, aiq: aim, theme, kit, shelf, pix, dev, make: maker, memo, manage: man, start: { ...first, end: guideDone }, bot: bots, modLinks: async (id, anchor) => { const e = (await ctx.svc.load()).entries.find((x) => x.module.id === id); if (e) (await import("../screens/modlinks.js")).openModuleLinks(ctx, e, anchor, { refresh: () => loadMan() }); }, close: () => close(), up: () => ctx.updateInfo?.(), bug: () => import("../screens/bugreport.js").then((m) => m.openBugReport(ctx)), imp: () => ctx.legacy.open(),
