@@ -228,6 +228,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
           const sp = storySection(folder, po, { present: here, turn: turnNo, rng: seeded(`plus|${character?.chaId ?? ""}|${chatKeyOf(chat)}|${msgs.length}`), conflicts: contradictionsOf(folder, { turn: turnNo }) });
           if (sp.text) add(sp.text, "story");
           // 같은 턴 주사위가 이미 저장돼 있으면(다시 보내기·재생성) 폴더를 다시 쓰지 않는다 — 큰 채팅에서 요청마다 저장하면 느려짐
+          for (const d of sp.dice) d.reply = msgs.length;   // 이 주사위 결과가 담길 답변 자리(그 답변을 기록한 뒤에 계획을 치운다)
           const newDice = sp.dice.filter((d) => !(folder?.extra?.plus?.dice ?? []).some((x) => x.turn === d.turn && (x.name ?? x.a) === (d.name ?? d.a)));
           if (newDice.length) store.updateFolder(String(character.chaId), chatKeyOf(chat), (f) => { f.extra ??= {}; const pl = plusOf(f.extra); for (const d of sp.dice) if (!pl.dice.some((x) => x.turn === d.turn && (x.name ?? x.a) === (d.name ?? d.a))) { pl.dice.push(d); while (pl.dice.length > 30) pl.dice.shift(); } }).catch(() => {});
         } catch (e) { log("새 기능 블록 건너뜀", e?.message ?? e); }

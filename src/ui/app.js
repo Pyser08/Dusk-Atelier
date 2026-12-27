@@ -137,7 +137,7 @@ export function createApp(api, { legacy, version, onPersonaChanged }) {
     tideChecked = true;
     setTimeout(async () => {
       try {
-        const db = await dbRead(api, ["plugins"]);
+        const db = await dbRead(api, ["plugins"], { plugins: ["name", "displayName", "enabled"] });
         const on = (db?.plugins ?? []).some((p) => /^risutide$/i.test(String(p?.name ?? "")) && p.enabled !== false);
         if (on) ctx.toast("RisuTide의 업데이트·백업 기능이 Dusk Atelier로 옮겨왔어요. RisuTide 백업과 기준은 Dusk에서 그대로 보여요. 둘이 함께 켜져 있으면 기록이 꼬일 수 있으니 RisuTide는 꺼 주세요.", { seconds: 14 });
       } catch {

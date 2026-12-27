@@ -192,12 +192,14 @@ export const CYCLE_STAGE1 = [
 ].join("\n");
 import { DRIVE_STAGE1, driveFrom } from "./scenedrive.js";
 import { TIE_STAGE1 } from "./ties.js";
-import { nk as exNk, COLOR_STAGE1, EXTRA_STAGE1, MARK_STAGE1, CUM_STAGE1, STATUS_STAGE1, OUTFIT_STAGE1, WEATHER_STAGE1, COHABIT_STAGE1, extraFrom } from "./memextra.js";
+import { nk as exNk, COLOR_STAGE1, EXTRA_STAGE1, MARK_STAGE1, MARK_ONLY_STAGE1, STATUS_STAGE1, OUTFIT_STAGE1, WEATHER_STAGE1, COHABIT_STAGE1, extraFrom } from "./memextra.js";
+import { sexSceneNow, SLANG, EJAC, PEAK, ORGAN, SOLO } from "./sexscene.js";
 import { RACE_STAGE1 } from "./races.js";   // 0.3.22 소문·목표·세계 문서·몸 흔적
 // addon-rebuild: 채팅별 성인 프로필(체위·장소·성적 수치) 변화 — 성인 항목이 켜졌을 때만 1단계에 줄 두 개를 더 받는다. 대부분의 턴엔 아무 줄도 없다.
 // 2.2.30: 성적인 장면인지(성인 줄을 다 물을지) — 글에 성적 행위·노출·애무 낱말이 있으면. 놓치면 그 턴 체위·약점 기록만 빠지고 욕구·피로는 늘 묻는다
-const HOT_RE = /섹스|성관계|정사(?:를|가|를 나|에 빠)|교미|몸을 (?:섞|겹|허락)|살을 섞|하나가 (?:되었|됐|되어)(?=[^\n]{0,20}(?:몸|침대|이불))|허리를 (?:흔들|움직|쳐)|밤을 (?:보내|보냈|함께)(?=[^.\n]{0,30}(?:침대|이불|알몸|몸))|잠자리를 (?:가|같이|함께)|동침|질내|안에 (?:쌌|사정)|정액|애액|체위|정상위|후배위|기승위|\d+ ?(?:번|회|차례)(?:나|이나)? (?:했|하고 나|사정|관계|절정)|관계를 (?:가졌|맺)|삽입|사정|절정|오르가즘|애무|신음|젖꼭지|유두|가슴을 (?:만|주무|움켜|핥|빨)|알몸|나체|벗(?:기|겼|었|은|어)|속옷|팬티|브라|허벅지 ?안|사타구니|성기|음경|자지|보지|클리|질 ?안|항문|엉덩이를 (?:만|주무|움켜)|핥|빨(?:았|아|고)|펠라|커닐|자위|발정|흥분(?:해|한|된)|야하|음란|키스|입맞|입을 맞|자국을 남|키스 ?마크|목덜미|혀를 (?:섞|넣)|쓰다듬|끌어안|껴안|\b(?:sex|fuck|cum|orgasm|moan|naked|nude|nipple|penis|cock|pussy|clit|blowjob|lick|kiss|aroused|horny)/i;
+const HOT_RE = new RegExp(String.raw`섹스|성관계|정사(?:를|가|를 나|에 빠)|교미|몸을 (?:섞|겹|허락)|살을 섞|하나가 (?:되었|됐|되어)(?=[^\n]{0,20}(?:몸|침대|이불))|허리를 (?:흔들|움직|쳐)|밤을 (?:보내|보냈|함께)(?=[^.\n]{0,30}(?:침대|이불|알몸|몸))|잠자리를 (?:가|같이|함께)|동침|질내|안에 (?:쌌|사정)|정액|애액|체위|정상위|후배위|기승위|\d+ ?(?:번|회|차례)(?:나|이나)? (?:했|하고 나|사정|관계|절정)|관계를 (?:가졌|맺)|삽입|@EJAC|@PEAK|오르가즘|애무|신음|가슴을 (?:만|주무|움켜|핥|빨)|알몸|나체|벗(?:기|겼|었|은|어)|속옷|팬티|브라|허벅지 ?안|사타구니|@ORGAN|@SLANG|엉덩이를 (?:만|주무|움켜)|핥|빨(?:았|아|고)|펠라|커닐|@SOLO|발정|흥분(?:해|한|된)|야하|음란|키스|입맞|입을 맞|자국을 남|키스 ?마크|목덜미|혀를 (?:섞|넣)|쓰다듬|끌어안|껴안|\b(?:sex|fuck|cum|orgasm|moan|naked|nude|nipple|penis|cock|pussy|clit|blowjob|lick|kiss|aroused|horny)`.replace(/@(EJAC|PEAK|ORGAN|SLANG|SOLO)/g, (_, k) => ({ EJAC, PEAK, ORGAN, SLANG, SOLO })[k]), "i");   // 12-27 흔한 말과 겹치는 낱말은 sexscene.js가 앞뒤를 보고 가린다
 export const isHotText = (t) => HOT_RE.test(String(t ?? ""));
+export const sceneTier = (run, dusk, source) => { const now = [run?.user, source].filter(Boolean).join("\n"); return sexSceneNow(now, run?.recent || (dusk?.recent ?? []).join("\n")) ? "sex" : isHotText(now) ? "warm" : "calm"; };
 // 원문에서 성적인 낱말이 든 첫 문장(그대로 인용, 120자까지) — 없으면 ""
 export function hotQuote(t) { const s = String(t ?? "").split(/(?<=[.!?。…\n])/).map((x) => x.trim()).find((x) => HOT_RE.test(x)); return s ? s.slice(0, 120) : ""; }
 export const NSFW_LITE_STAGE1 = [
@@ -210,9 +212,10 @@ export const NSFW_LITE_STAGE1 = [
   "sleep|Name",
   // 11-22 버그리포트: 과거 경험·체내 정액량이 하나도 안 쌓였다 — 둘 다 성적인 낱말이 있는 응답에서만 물었다(2.2.30). 과거 경험은 평범한 대화에서 나온다
   "past|Name|partner|count|stated or estimated      ONLY when newest, the user message or the lorebook explicitly says they had sex with that partner before the story; never infer it from personality, age, relationship or vibe. count = the number written; if no number is written use estimated with a small cautious count",
-  // 11-24 버그리포트: 성적인 낱말이 없는(완곡한) 응답이면 act 줄을 아예 묻지 않아 관계 횟수가 하나도 안 쌓였다
-  "act|Name|partner|sex or climax|Korean positions/plays used, comma separated or none|times      ONLY when newest or the user message shows they actually had sex / climaxed (also when clearly implied); times = how many times in this reply (use the number written, e.g. 3번 → 3; default 1)",
-].join("\n") + CUM_STAGE1;
+].join("\n");
+// 12-27 사용자: 관계 횟수·체위·사정량·만족도·성감대는 성인 장면(sexscene.js)에서만 묻는다. 키스나 포옹뿐인 장면엔 이 두 줄만.
+// 11-22·11-24에 이 줄들을 매 답변 물은 까닭(에둘러 쓴 장면은 횟수가 안 쌓임)은 이제 에둘러 쓴 장면 알아보기와 앞 답변 이어 보기로 대신한다
+export const NSFW_WARM_STAGE1 = "\nact|Name|partner|kiss or touch|none|times      newest shows them kissing or holding each other; times = how many (default 1)" + MARK_ONLY_STAGE1;
 export const NSFW_STAGE1 = [
   "",
   "",
@@ -343,7 +346,7 @@ export const ONESHOT_BRIDGE = "PART 2 — continue in the SAME reply, after ALL 
 const names = (chunk) => chunk.map((t) => t.name).join("·");
 // dusk: runner.prepareLatest().input (없으면 null). 반환 { stage1, people:[{name, ref, isNew, lines}] }
 // cast(name, aliases) → bool: 로어북에 있는 인물만 새로 만들기(설정 '로어북에 있는 인물만 새로 기록'). 없으면 막지 않는다. 이미 위키에 있는 인물은 묻지 않고 통과.
-export async function recordTurn(call, run, { ooc = false, dusk = null, light = false, beliefs = false, cache = null, auto = null, cast = null, important = null, colored = null, raced = null, plus = null, noTie = null, group = false, wide = false, single = false, cycle = false, userWoman = false, nsfw = false, world = false, status = false, outfit = false, weather = false, race = false, onWarn = () => {} } = {}) {
+export async function recordTurn(call, run, { ooc = false, dusk = null, light = false, beliefs = false, cache = null, auto = null, cast = null, important = null, colored = null, raced = null, plus = null, plans = null, noTie = null, group = false, wide = false, single = false, cycle = false, userWoman = false, nsfw = false, world = false, status = false, outfit = false, weather = false, race = false, onWarn = () => {} } = {}) {
   if (ooc) run = { ...run, rp: dropOoc(run.rp), user: dropOoc(run.user), recent: dropOoc(run.recent) };   // 신고 #253·#255: OOC 상담은 읽는 사본에서 뺀다(켬이 기본)
   const setup = dusk?.setup?.text ? dusk.setup : null; if (setup) run = { ...run, setup: setup.text };   // 12-23 이야기 시작 전 설정(첫 인사·봇 설명의 관계 줄) — 채팅에서 한 번, 새 인물이 나오면 그 인물 것만
   const source = run.rp, known0 = knownOf(run, dusk?.known ?? []);
@@ -353,12 +356,12 @@ export async function recordTurn(call, run, { ooc = false, dusk = null, light = 
   const fold = (raw) => foldUserNames(plainLines(raw), run.userNames, { taken, explicit: run.userExplicit ?? [] });
   const openItems = dusk?.openItems ?? [], openIds = new Set(openItems.map((x) => String(x.id)));
   const key = nk(source).slice(0, 4000);
-  const ckey = key + (setup ? "|setup:" + setup.g + setup.text.length : "") + (cycle ? "|cycle" + (userWoman ? "-u" : "") : "") + (nsfw ? "|nsfw" : "") + "|human|tie" + (world ? "|world" : "") + (status ? "|status" : "") + (outfit ? "|outfit" : "") + (weather ? "|weather" : "") + (race ? "|race" : "") + (nsfw && isHotText([run.user, source].join("\n")) ? "|hot" : "") + (plus ? "|plus:" + [plus.behind, plus.goalAct, plus.human2, plus.arc, plus.ripple, plus.routine].join(",") : "");
+  const ckey = key + (setup ? "|setup:" + setup.g + setup.text.length : "") + (cycle ? "|cycle" + (userWoman ? "-u" : "") : "") + (nsfw ? "|nsfw" : "") + "|human|tie" + (world ? "|world" : "") + (status ? "|status" : "") + (outfit ? "|outfit" : "") + (weather ? "|weather" : "") + (race ? "|race" : "") + (nsfw ? "|" + sceneTier(run, dusk, source) : "") + (plus ? "|plus:" + [plus.behind, plus.goalAct, plus.human2, plus.arc, plus.ripple, plus.routine].join(",") : "");
   // 2.2.30 보조 토큰 절약: 성적인 장면이 아니면 성인 줄은 욕구·피로·잠(매 턴 필요)만 묻고 나머지(체위·약점·흔적 등 10여 줄)는 뺀다.
   // 바뀌는 부분(성인 줄)은 맨 뒤에 둬서 앞부분 지침이 매번 같게 — 모델 제공사의 프롬프트 캐시가 먹는다.
-  const hot = nsfw && isHotText([run.user, source].join("\n"));
+  const tier = nsfw ? sceneTier(run, dusk, source) : "";   // sex: 성인 장면 · warm: 키스·포옹 · calm: 평범한 장면
   const cycleText = cycle ? (userWoman ? CYCLE_STAGE1.replace("(never {{user}}, the player — even when {{user}} is a woman)", "(including {{user}}, who is a woman — write her as {{user}})").replace("no other woman", "no woman") : CYCLE_STAGE1) + COHABIT_STAGE1 : "";
-  const nsfwText = nsfw ? (hot ? NSFW_STAGE1 + MARK_STAGE1 + DRIVE_STAGE1 : NSFW_LITE_STAGE1 + DRIVE_STAGE1) : "";
+  const nsfwText = nsfw ? (tier === "sex" ? NSFW_STAGE1 + MARK_STAGE1 : NSFW_LITE_STAGE1 + (tier === "warm" ? NSFW_WARM_STAGE1 : "")) + DRIVE_STAGE1 : "";
   const genText = HUMAN_STAGE1 + TIE_STAGE1 + NO_STRANGER_RULE + (world ? EXTRA_STAGE1 : "") + (status ? STATUS_STAGE1 : "") + (outfit ? OUTFIT_STAGE1 : "") + (weather ? WEATHER_STAGE1 : "") + (race ? RACE_STAGE1 : "");
   // single이면 월경·동거·성인·장면 판단 줄을 1단계 줄의 맨 뒤에 붙여 같은 호출로 묻는다(12-11엔 따로 물었다, 12-22 다시 합침).
   // 거절되면 이 부분만 빼고 다시 물을 수 있게 일반 지침(extra)과 나눠 둔다.
@@ -430,7 +433,7 @@ export async function recordTurn(call, run, { ooc = false, dusk = null, light = 
   const canGroup = group && typeof linesStage2Group === "function" && typeof splitGroupReply === "function";
   let stage1 = cache?.get(ckey) ?? null; let oneshot = null;
   if (!stage1) {
-    const payload = { ...(noColor?.length ? { noColor } : {}), ...(noRace?.length ? { noRace } : {}), ...(noTie?.length ? { noTie } : {}), bot: dusk?.bot ?? "", ...(setup ? { setup: setup.text } : {}), known: known.map((p) => ({ name: p.name, ...(p.aliases?.length ? { aliases: p.aliases.slice(0, 6) } : {}), ...(p.state ? { state: p.state } : {}), ...(p.last ? { last: cut(p.last, 60) } : {}) })), previousScene: dusk?.previousScene ?? null, ...(openItems.length ? { openItems } : {}), ...(dusk?.storyDate ? { storyDate: dusk.storyDate } : {}), recent: tail(run.recent || (dusk?.recent ?? []).join("\n"), RECENT_MAX), ...(run.user ? { userInput: cut(run.user, 2000) } : {}), newest: source.slice(0, 8000) };
+    const payload = { ...(noColor?.length ? { noColor } : {}), ...(noRace?.length ? { noRace } : {}), ...(noTie?.length ? { noTie } : {}), bot: dusk?.bot ?? "", ...(setup ? { setup: setup.text } : {}), known: known.map((p) => ({ name: p.name, ...(p.aliases?.length ? { aliases: p.aliases.slice(0, 6) } : {}), ...(p.state ? { state: p.state } : {}), ...(p.last ? { last: cut(p.last, 60) } : {}) })), previousScene: dusk?.previousScene ?? null, ...(openItems.length ? { openItems } : {}), ...(plus && plus.goalAct !== "off" && plans?.length ? { plans } : {}), ...(dusk?.storyDate ? { storyDate: dusk.storyDate } : {}), recent: tail(run.recent || (dusk?.recent ?? []).join("\n"), RECENT_MAX), ...(run.user ? { userInput: cut(run.user, 2000) } : {}), newest: source.slice(0, 8000) };
     // 신고 #98: {{user}}가 낀 성인 장면에서 1단계가 빈 답으로만 실패했다(내 입력까지 데이터에 들어가 제공자 필터에 걸린 것으로 보임) → 빈 답으로 끝나면 내 입력을 빼고 한 번 더
     let withAdult = !!adultText && source.trim().length >= 40, adultWhy = "";
     const sysBase = LINES_STAGE1_NO_TIE + (hasTempName(known) ? "\n" + TEMP_RULE : "") + extra + plusLines + (noColor ? COLOR_STAGE1 : "") + (setup ? SETUP_STAGE1 : "");

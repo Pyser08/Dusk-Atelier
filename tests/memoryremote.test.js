@@ -228,3 +228,26 @@ test("눌러 담은 기억을 풀어 쓰고, 깨졌으면 그대로 다시 받�
     await r.storage.getItem(key); assert.equal(log.at(-1), mode === "깨짐" ? "?ifRev=3" : "?ifRev=3&pack=1", mode);
   }
 });
+
+// 12-27 중간 기억 증발: 다른 기기가 다시 분석해 넣은 기록이, 이 기기가 '합치기 전 값'에 이어 쓴 다음 저장에 덮여 사라졌다
+test("합치는 동안 이어 쓴 값도 다른 기기의 기록을 지우지 않는다", async () => {
+  const server = fakeCellar(), a = setup({ server }), b = setup({ server });
+  for (const s of [a, b]) { await s.remote.init(); await s.remote.detect(); }
+  await addRecord(a.store, "b", "c", "old"); assert.deepEqual(ids(await b.store.getFolder("b", "c")), ["old"]);
+  const k = keyOf("b", "c"), v0 = JSON.parse(await a.remote.storage.getItem(k));
+  await addRecord(b.store, "b", "c", "middle");
+  const plus = (v, id) => { const n = structuredClone(v); n.people.A.records.push({ id, act: id }); return n; }, v1 = plus(v0, "new1"), v2 = plus(v1, "new2"), v3 = plus(v2, "new3");
+  await Promise.all([a.remote.storage.setItem(k, JSON.stringify(v1)), a.remote.storage.setItem(k, JSON.stringify(v2))]);   // 앞 쓰기가 끝나기 전에 이어 쓴 값
+  await a.remote.storage.setItem(k, JSON.stringify(v3));   // 다시 읽지 않고 또 이어 쓴 값
+  assert.deepEqual(JSON.parse(server.data.get(k).value).people.A.records.map((r) => r.id).sort(), ["middle", "new1", "new2", "new3", "old"]);
+  // 다시 읽은 뒤에 지운 것은 지운 대로
+  const now = JSON.parse(await a.remote.storage.getItem(k)); now.people.A.records = now.people.A.records.filter((r) => r.id !== "middle");
+  await a.remote.storage.setItem(k, JSON.stringify(now));
+  assert.equal(JSON.parse(server.data.get(k).value).people.A.records.some((r) => r.id === "middle"), false);
+});
+test("분석 완료 목록은 두 기기 것을 합치고, 한쪽에서 뺀 것은 뺀다", () => {
+  const f = (done) => ({ people: {}, scenes: [], done });
+  assert.deepEqual(mergeFolder(f(["a", "b", "s"]), f(["a", "b", "l"]), f(["a", "b"])).done, ["a", "b", "s", "l"]);
+  assert.deepEqual(mergeFolder(f(["a", "s"]), f(["a", "b", "l"]), f(["a", "b"])).done, ["a", "s", "l"]);
+  assert.deepEqual(mergeFolder(f(["a", "s"]), f(["a", "l"])).done, ["a", "s", "l"]);
+});

@@ -74,6 +74,11 @@ export function mergeFolder(server, local, base = null) {
   }
   out.people = people;
   out.scenes = unionById(server.scenes, local.scenes, b?.scenes ?? null);
+  // 12-27 분석 완료 목록도 합친다: 한쪽 것만 남으면 다른 기기에서 이미 분석한 응답이 '분석 안 함'으로 돌아갔다
+  if (Array.isArray(server.done) || Array.isArray(local.done)) {
+    const s = server.done ?? [], l = local.done ?? [], gone = new Set((b?.done ?? []).filter((x) => !s.includes(x) || !l.includes(x)));
+    out.done = [...new Set([...s, ...l])].filter((x) => !gone.has(x));
+  }
   if (inherit) {
     out.adoptedFrom = from(local) || from(server) || undefined; if (!out.adoptedFrom) delete out.adoptedFrom;
     for (const k of ["done"]) if (Array.isArray(server[k]) || Array.isArray(local[k])) out[k] = [...new Set([...(server[k] ?? []), ...(local[k] ?? [])])];
@@ -92,6 +97,9 @@ export function createMemoryRemote(api, { cellar, log = (...a) => console.log("[
   let warned = false, flushing = null, timer = null, packOk = true;
   let attach = { serial: (fn) => fn(), folderKeys: async () => [], dropCache: () => {} };
   const cache = new Map();   // key → { rev, value } (이번 세션에 서버에서 받은 것. value null = 서버에 없음)
+  // 12-27 중간 기억 증발: 다른 기기 것과 합쳐 저장했는데, 부른 쪽은 아직 합치기 전 값을 들고 다음 값을 만든다(모아 쓰기·한 줄 쓰기).
+  //   그 값을 그대로 쓰면 rev가 맞아 부딪히지 않고 방금 합친 다른 기기의 기록을 지웠다 → 다시 읽기 전까지는 '부른 쪽이 들고 있던 값'을 기준으로 한 번 더 합친다
+  const basis = new Map();   // key → 부른 쪽이 마지막으로 쓴 값(서버에는 합친 값이 들어감)
 
   const isRemoteKey = (k) => typeof k === "string" && k.startsWith(REMOTE_PREFIX);
   const offline = () => !conn || now() < offlineUntil;
@@ -142,6 +150,9 @@ export function createMemoryRemote(api, { cellar, log = (...a) => console.log("[
   // baseRev null = 서버 값을 모름(이번 세션에 못 읽음) → 덮어쓰지 않고 먼저 받아 합친다.
   async function pushKey(key, value, baseRev, id, timeout = WRITE_TIMEOUT) {
     let base = baseRev, val = value, op = id;
+    const settle = () => { if (val !== value && value !== null) basis.set(key, value); else basis.delete(key); };
+    let held = basis.get(key) ?? null; const c0 = cache.get(key);
+    if (held !== null && value !== null && base != null && c0?.value != null && c0.rev === base) { val = JSON.stringify(mergeFolder(parse(c0.value), parse(value), parse(held))); held = null; }   // 합쳤으니 이제 기준은 서버 값
     if (base === null || base === undefined) {
       cache.delete(key);
       const cur = await fetchKey(key);
@@ -153,10 +164,10 @@ export function createMemoryRemote(api, { cellar, log = (...a) => console.log("[
       const { status, json } = await req("/cellar/mem/batch", { method: "POST", body: { ops: [o] }, timeout });
       const r = json.results?.[0];
       if (status !== 200 || !r) throw new Error(json.error ?? `응답 ${status}`);
-      if (r.ok) { cache.set(key, { rev: val === null ? 0 : r.rev, value: val }); return true; }
+      if (r.ok) { cache.set(key, { rev: val === null ? 0 : r.rev, value: val }); settle(); return true; }
       if (!r.conflict) throw new Error(r.error ?? "저장하지 못했어요");
       // 다른 곳에서 먼저 바뀜 → 서버 값을 받아 합친다(갈라지기 전 값이 남아 있으면 3방향으로)
-      const before = cache.get(key), baseVal = before && before.rev === base ? parse(before.value) : null;
+      const before = cache.get(key), baseVal = i === 0 && held !== null ? parse(held) : before && before.rev === base ? parse(before.value) : null;
       cache.delete(key);
       const cur = await fetchKey(key);
       const merged = mergeFolder(parse(cur), val === null ? null : parse(val), baseVal);
@@ -196,7 +207,7 @@ export function createMemoryRemote(api, { cellar, log = (...a) => console.log("[
       const q = (await loadQueue()).find((x) => x.key === k);
       if (q) return q.value;
       if (!offline()) {
-        try { const v = await fetchKey(k); ok(); if (queue.length) schedule(); return v; }
+        try { const v = await fetchKey(k); basis.delete(k); ok(); if (queue.length) schedule(); return v; }
         catch (e) { if (!e?.network) throw e; failed(e); }
       }
       const c = cache.get(k);
@@ -312,7 +323,7 @@ export function createMemoryRemote(api, { cellar, log = (...a) => console.log("[
         }
         queue = []; await saveQueue();
         await ps.removeItem(FLAG_KEY);
-        mode = "local"; cache.clear(); attach.dropCache();
+        mode = "local"; cache.clear(); basis.clear(); attach.dropCache();
         return { pulled };
       });
     },

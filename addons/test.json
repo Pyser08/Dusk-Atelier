@@ -5,7 +5,7 @@
       "id": "manage",
       "name": "캐릭터·모듈·플러그인 관리",
       "category": "manage",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "minCore": "2.5.1",
       "hooks": false,
       "desc": "캐릭터를 폴더로 정리하고 에셋·로어북을 다듬고, 모듈을 켜고 끄고 연결하고, 플러그인 새 버전을 확인해요.",
@@ -17,14 +17,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/manage.js",
-      "sha256": "6c1280bea3ef53eda1ba6989411b59b3b2a48525d4201d96c6ce6e21ad460ad1",
-      "size": 52731
+      "sha256": "ad2e0e1a3bc62af2ed6fab979fbdc99c9f58b7289f3e21a96701ee620a3b80cf",
+      "size": 62649
     },
     {
       "id": "provider",
       "name": "프로바이더 (개발 중단)",
       "category": "lab",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "minCore": "2.5.7",
       "hooks": true,
       "retired": true,
@@ -52,14 +52,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/provider.js",
-      "sha256": "e46405c461ff470cefb2a6d9b83de35e95982a044d59b9ec2dd3e050deb2a30e",
-      "size": 166362
+      "sha256": "fe8cab8d91a3d1653a48807532a458d72a3a9081a18a460d360f3b408e0c5315",
+      "size": 188806
     },
     {
       "id": "chattheme",
       "name": "채팅 테마 만들기",
       "category": "make",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "minCore": "2.5.0",
       "hooks": false,
       "desc": "채팅 테마 빌더·테마 스튜디오로 내 채팅 테마를 만들고 주고받아요.",
@@ -71,14 +71,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/chattheme.js",
-      "sha256": "21fff754e8ecb4eab553c5608ae171530b0a7a9aeb86df74abf18fef31208e15",
-      "size": 21942
+      "sha256": "58333247080505c6ff3218f2cf3ac19ed82d60fe037d840cbbde26e9989411de",
+      "size": 25209
     },
     {
       "id": "aibuild",
       "name": "AI로 봇·페르소나 만들기",
       "category": "make",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "minCore": "2.5.7",
       "hooks": true,
       "desc": "말로 요청해 봇·모듈을 만들고 고치는 AI 창·AI로 제작 탭, AI로 페르소나 만들기를 써요.",
@@ -105,18 +105,23 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/aibuild.js",
-      "sha256": "15407fedcd67b2feec41a7fe74aa8b8db838553c50fa1f99ff41caeb5911f83d",
-      "size": 231983
+      "sha256": "518432a4da8d5638c7e7b9f04f06f78eb3d8e2a591925aee957f1206290d0f53",
+      "size": 274157
     },
     {
       "id": "memory",
       "name": "장기기억·관계도",
       "category": "memory",
-      "version": "1.7.11",
-      "minCore": "2.7.7",
+      "version": "1.7.12",
+      "minCore": "2.7.8",
       "hooks": true,
       "desc": "응답마다 인물별 기억을 쌓아 다음 응답에 넣고, 리수폿 인물 위키·인물 관계도·회귀·호감도 HUD를 써요.",
       "notes": [
+        {
+          "v": "1.7.12",
+          "date": "2026-12-27",
+          "body": "- 긴 이야기의 중간 기록을 고르게 남기고 인물 위키의 ‘아는 것’과 ‘비밀’을 더 저장해요.\n- 체위·장소·플레이 취향은 프로필 수치를 바탕으로 자동으로 골라요. 나이 판별을 제거했으며 기존 목록과 사용자 금기를 지켜요.\n- 성인 위키 지시문을 다듬고 상세한 장면 기록은 관련 장면에서 물어요.\n- 본체 v2.7.8 이상이 필요해요."
+        },
         {
           "v": "1.4.21",
           "date": "2026-12-15",
@@ -131,22 +136,17 @@
           "v": "1.4.19",
           "date": "2026-12-15",
           "body": "- 아래 캐싱 0.1.16의 내용이 장기기억에도 들어 있어요."
-        },
-        {
-          "v": "1.4.18",
-          "date": "2026-12-15",
-          "body": "- 아래 캐싱 0.1.15의 내용이 장기기억에도 들어 있어요."
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/memory.js",
-      "sha256": "44b27c3d0056d800f1698962a0acf92aa520e2b6ac0b79cce74b7874180691c4",
-      "size": 2969788
+      "sha256": "194612853287343e3e6ec37cfbce5243ddadeb38933b4b0008cefe00d487bbea",
+      "size": 3357677
     },
     {
       "id": "cache",
       "name": "캐싱",
       "category": "memory",
-      "version": "0.3.8",
+      "version": "0.3.9",
       "minCore": "2.7.7",
       "hooks": true,
       "requires": [
@@ -176,14 +176,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/cache.js",
-      "sha256": "806249153720f7918186f6309728e1a1d6a7be455dc4620cf0f5233e199786e1",
-      "size": 188083
+      "sha256": "fd37961f2b9e32ddee62fe862640db57dc6186c68ef32f5ff7eee6dc5e5bd671",
+      "size": 200992
     },
     {
       "id": "cards",
       "name": "기억카드",
       "category": "memory",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "minCore": "2.6.3",
       "hooks": false,
       "requires": [
@@ -213,14 +213,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/cards.js",
-      "sha256": "5fc7921e09d5fac700086870f2eea4aa27c8553c82cd8d9f43fefb2a1ccbfbf9",
-      "size": 673903
+      "sha256": "b3da6f5aaf71fbca1a6ab71ff9c2e533933ddf028afb86daff209bf7d8daf342",
+      "size": 683041
     },
     {
       "id": "protlink",
       "name": "ProtLink+",
       "category": "manage",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "minCore": "2.5.4",
       "hooks": false,
       "desc": "Proton Drive 공유 링크를 캐릭터·모듈·플러그인에 연결해 두고, 새 파일이 올라오면 알려 주고 받아서 업데이트로 넘겨요.",
@@ -247,14 +247,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/protlink.js",
-      "sha256": "5db240ed477cca6894550629a3f58ef8f7f8a3872a38adddef8bb88edb26a243",
-      "size": 975468
+      "sha256": "a723235066e96e7cc1a885b4fd5d35a69458fceef58e83b847e84e6c4490a378",
+      "size": 1001477
     },
     {
       "id": "widgets",
       "name": "위젯",
       "category": "look",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "minCore": "2.5.0",
       "hooks": false,
       "desc": "음악·사진·시계·최근 대화·메모·D-day·타이머 등을 한 화면에 모은 위젯 홈을 써요.",
@@ -266,14 +266,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/widgets.js",
-      "sha256": "7e4062a06b59ed371e7090e6eea7502a5d7861904ce9741eda1af09e0a2b0849",
-      "size": 264166
+      "sha256": "6b62482e6aad58977bee7a7d22cd9deee55e9df9158e550423c55e7710b56510",
+      "size": 281968
     },
     {
       "id": "modcompat",
       "name": "모듈 호환",
       "category": "manage",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "minCore": "2.5.7",
       "hooks": true,
       "desc": "봇이 어떻게 만들어졌든 켜 둔 모듈의 이미지가 그 봇 이미지와 같은 모양으로 나오게 해요. 봇 정규식이 모듈 이미지를 지우지 못하게 지키고, 모델에게 모듈 인물·표정 이름을 알려 줘요.",
@@ -300,14 +300,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/modcompat.js",
-      "sha256": "501ece9d62d4c9cf4ca37b05a54a77877b481f077128511584ffa871d0947c19",
-      "size": 42220
+      "sha256": "5b71b2d965d6a0e3fb667874b43b82147182a671ced00f1067248e98e0c2fe78",
+      "size": 45794
     },
     {
       "id": "stealth",
       "name": "더스크 스텔스",
       "category": "look",
-      "version": "0.4.2",
+      "version": "0.4.3",
       "minCore": "2.5.0",
       "hooks": false,
       "desc": "리스 채팅을 클로드·GPT·코덱스·제미나이·딥시크 같은 다른 AI 채팅 앱처럼 보이게 꾸며요. 끄면 원래 모양으로 되돌려요.",
@@ -329,14 +329,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/stealth.js",
-      "sha256": "e2df75efd18babebda92946b35ebf748d37ed97fdbb3064c5ef0d7ce3f6e28b7",
-      "size": 16073
+      "sha256": "767ec795f47646fc88a4673928cc74dcaf1a947e8090aaddcfe478513b8845a5",
+      "size": 19873
     },
     {
       "id": "autoscroll",
       "name": "오토 스크롤",
       "category": "manage",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "minCore": "2.5.0",
       "hooks": false,
       "desc": "마지막 AI 응답 위에 ‘오토 스크롤’ 버튼을 달아 정한 속도로 부드럽게 내려가요. 떠 있는 버튼으로 끝까지 내리거나 좌우 스크롤을 막을 수도 있어요.",
@@ -353,14 +353,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/autoscroll.js",
-      "sha256": "ffc8f12e6dfa311d7bd5e0f1d41e6af0a95ea1f598a2c9b5eef2d891cf95416d",
-      "size": 18596
+      "sha256": "0cc7e080bd1c01b8a1cc1b5028e41924a9d9e4f24251d4beaf8b630f0e168df9",
+      "size": 20430
     },
     {
       "id": "easylore",
       "name": "폴더 관리/쉬운 로어북",
       "category": "manage",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "minCore": "2.5.2",
       "hooks": false,
       "desc": "‘마리’가 ‘히마리’에 걸리는 로어북 이름 겹침을 버튼 하나로 막아요. 봇을 장르·종류별 폴더로 자동 정리할 수도 있어요.",
@@ -372,14 +372,14 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/easylore.js",
-      "sha256": "d77eb86b4aa5014393ce8b4d89cbfe3293b0e28d65decf95ce08a421cf0c1527",
-      "size": 64301
+      "sha256": "f73d1970e2ff8bf4c6578740e205695997d01e9cd090ffa4777afe03f50a4fd2",
+      "size": 71267
     },
     {
       "id": "innerthought",
       "name": "인물 속마음 보기",
       "category": "memory",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "minCore": "2.5.7",
       "hooks": true,
       "desc": "본문 속 인물 옆에 생각 풍선 아이콘을 띄워 속마음과 감정 이미지를 보여 줘요. 모은 속마음은 캐릭터 상태창 ‘속마음’ 탭에서도 봐요.",
@@ -406,21 +406,21 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/innerthought.js",
-      "sha256": "23e715ad00df7754768a7a7998668ee2ce4ffbecfe7004c4665db513e608d163",
-      "size": 24602
+      "sha256": "883b9048b7eda594ef77137b1912df1f63aa3a9cb308d85c86d45d2eaf1eb69f",
+      "size": 27592
     },
     {
       "id": "sdstudio",
       "name": "SD 스튜디오",
       "category": "make",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "minCore": "2.7.6",
       "hooks": false,
       "desc": "NovelAI로 봇·모듈에 넣을 캐릭터 그림을 뽑아 바로 넣어요. 원본 SDStudio 기능에 로어북 폴더 가져오기·SFW/NSFW 씬 세트·즐겨찾기 넣기를 더했어요.",
       "notes": [],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/sdstudio.js",
-      "sha256": "09ecf291d3addcccfc8ed2c41acae750f195a08bb3ef3bbecfc4ce9ebaa2ec37",
-      "size": 724110
+      "sha256": "565eac050bfaca19fe2856edaf047d3bce13968bbe51f567b3e65de20838489b",
+      "size": 958530
     }
   ]
 }

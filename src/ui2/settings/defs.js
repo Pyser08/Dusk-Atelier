@@ -95,7 +95,7 @@ export const DEFS = [
   { id: "startTurn", group: "memory", tier: "more", type: "number", title: "기록 시작 턴", desc: "1이면 첫 응답부터", min: 1, max: 50, def: 1, path: "startTurn", clamp: (v) => Math.max(1, v) },
   { id: "everyN", group: "memory", tier: "more", type: "number", title: "N턴마다 분석", min: 1, max: 20, def: 1, path: "everyN", clamp: (v) => Math.max(1, v) },
   { id: "minChars", group: "memory", tier: "more", type: "number", title: "짧은 응답 기준", desc: "이보다 짧은 응답은 기록 안 함", unit: "글자", min: 0, max: 2000, step: 10, def: 120, path: "minChars" },
-  { id: "personCap", group: "memory", tier: "more", type: "number", title: "인물당 기록 상한", unit: "개", min: 20, max: 2000, free: true, step: 10, def: 300, path: "personCap", clamp: (v) => Math.max(20, v) },
+  { id: "personCap", group: "memory", tier: "more", type: "number", title: "인물당 기록 상한", desc: "넘으면 사소한 기록부터 고르게 솎아요", unit: "개", min: 20, max: 2000, free: true, step: 10, def: 1000, path: "personCap", clamp: (v) => Math.max(20, v) },
 
   // ---- 기억 넣기
   { id: "inject.fromTurn", group: "inject", tier: "common", type: "number", title: "기억 넣기 시작 턴", min: 1, max: 50, def: 1, path: "inject.fromTurn", clamp: (v) => Math.max(1, v) },

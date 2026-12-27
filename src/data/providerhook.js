@@ -16,7 +16,7 @@ export async function startProviderHook(api, { allow = IPC_PLUGINS, log = () => 
 // 신고 #304: 설치 안 된 프로바이더에 계속 보내면 리스가 보낼 때마다 콘솔에 '없는 플러그인' 경고를 남긴다 → 플러그인 목록에서 그 이름이 켜져 있을 때만 시작.
 //   목록을 못 읽으면(권한·예전 리스) 예전처럼 시도한다(false만 '없음'으로 본다)
 export async function pluginPresent(api, name) {
-  try { const db = await api?.getDatabase?.(["plugins"]); const l = db?.plugins; if (!Array.isArray(l)) return null; return l.some((p) => p?.name === name && p?.enabled !== false); } catch { return null; }
+  try { const db = await api?.getDatabase?.(["plugins"], { include: { plugins: ["name", "enabled"] } }); const l = db?.plugins; if (!Array.isArray(l)) return null; return l.some((p) => p?.name === name && p?.enabled !== false); } catch { return null; }
 }
 // ── 12-16 유미(Provider Manager) 메타데이터 훅 ──
 // 유미가 정한 규격(hook-ipc v1): 우리가 'metadata' 훅을 등록하면, 사용자가 유미 훅 탭에서 켰을 때 모델 시도가 끝날 때마다 메타데이터(모델·토큰·결과만, 글 없음)를 보내 준다.
@@ -30,7 +30,7 @@ export const PM_HOOK_DEF = { id: PM_HOOK_ID, name: "Dusk 캐시 상자 사용량
 // 2.5.6 유미가 Dusk보다 늦게 준비되면(폰·모델이 많을 때) 10초 만에 포기해 그 실행 내내 못 받았다 → 뒤에서 몇 분 더, 그 뒤엔 요청을 보낼 때마다(again) 다시 등록한다.
 //   등록은 여러 번 해도 같은 자리를 덮을 뿐이다. 유미만 다시 불러와져 등록이 풀렸을 때도 다음 요청에서 이어진다
 async function pmAllows(api) {   // 유미 머리말이 Dusk를 허락하나. true·false, 못 읽으면 null. 허락이 없으면 리스가 메시지를 알림 없이 버린다(1.22.0까지가 그랬다)
-  try { const db = await api?.getDatabase?.(["plugins"]), p = Array.isArray(db?.plugins) ? db.plugins.find((x) => x?.name === PM_NAME) : null; return Array.isArray(p?.allowedIPC) ? p.allowedIPC.includes(SELF_NAME) : null; } catch { return null; }
+  try { const db = await api?.getDatabase?.(["plugins"], { include: { plugins: ["name", "allowedIPC"] } }), p = Array.isArray(db?.plugins) ? db.plugins.find((x) => x?.name === PM_NAME) : null; return Array.isArray(p?.allowedIPC) ? p.allowedIPC.includes(SELF_NAME) : null; } catch { return null; }
 }
 export async function startPmHook(api, { log = () => {}, tries = 5, gapMs = 2000, slowMs = 5000, slowTries = 48, againMs = 20000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now } = {}) {
   if (typeof api?.addPluginChannelListener !== "function" || typeof api?.postPluginChannelMessage !== "function") return { ok: false, why: "no-channel" };

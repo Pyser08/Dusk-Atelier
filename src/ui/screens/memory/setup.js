@@ -42,7 +42,7 @@ export async function readMemorySetup(ctx) {
 
 export async function openSetup(ctx) {
   const M = ctx.memory, st = await M.flow.settings(), idx = await M.store.getIndex(), cfg0 = await getCfg(ctx.api);
-  const db = await ctx.api.getDatabase(["plugins"]).catch(() => null);
+  const db = await ctx.api.getDatabase(["plugins"], { include: { plugins: ["name", "displayName", "enabled"] } }).catch(() => null);
   const s = { step: 0, kind: cfg0.easy.kind === "api" ? "api" : "risuai", level: levelOf(firstRunFeatures(st.rawSnapshot().features)), mode: idx.settings.flow?.mode === "fast" ? "fast" : "accurate", pot: potInstalled(db?.plugins) };
   if (s.level === "custom") s.level = "basic";
   const cur = cfg0.easy.kind === "api" ? presetOf(cfg0, cfg0.easy.presetId) : null;

@@ -109,7 +109,7 @@ const rmIn = (p) => !!rmM(rmLast1(), 0).N.get(rmKey(p.id))?.now, blgOf = (p) => 
 rmNear = (p) => RM.path ? RM.path.includes(p.id) : RM.grp ? blgOf(p) === RM.grp || p.id === RM.sel : p.id === RM.sel || !!rRel(p.id, RM.sel);
 rmCls = (p) => `mz-p t${rmTone(p)}${p.id === RM.sel ? " on" : ""}${rmOff(p) ? " off" : rmNear(p) ? "" : " dimm"}${rmIn(p) ? " nw" : ""}${RMC.L.length > 21 ? " many vast" : RMC.L.length > 11 ? " many" : ""}`;
 /* 이름끼리, 이름과 앞사람 얼굴이 겹치면 뒤쪽 이름을 잠깐 숨긴다. 돌리면 앞에 온 사람의 이름이 보인다 */
-{ const d0 = rmDraw; rmDraw = () => { d0(); const e = $(".scr.on .mz-map"); if (!e) return; const f = rmG().f, B = [], N = [];
+{ const d0 = rmDraw; rmDraw = () => { d0(); const e = $(".scr.on .mz-map"); if (!e) return; const f = rmFs, B = [], N = [];
   for (const b of $$(".mz-p", e)) { const m = /translate3d\(([-\d.]+)px, ?([-\d.]+)px.*scale\(([\d.]+)\)/.exec(b.style.transform); if (m) N.push({ b, x: +m[1], y: +m[2], s: +m[3], z: +b.style.zIndex + (b.classList.contains("on") ? 1e4 : 0) }); }
   N.sort((p, q) => q.z - p.z); for (const n of N) { const l = n.b._l ??= $("b", n.b); if (n.z > 9e3) n.b.style.zIndex = 900; if (!l) continue; const w = (l.textContent.length * 10) * n.s, h = 12 * n.s, x = n.x, y = n.y + (f / 2 + 15) * n.s, on = n.b.classList.contains("on"), bad = !on && B.some((o) => Math.abs(o.x - x) < (o.w + w) / 2 && Math.abs(o.y - y) < (o.h + h) / 2); if (l._h !== bad) { l._h = bad; l.style.opacity = bad ? 0 : ""; } if (!bad) B.push({ x, y, w: on ? w + 34 : w, h }); B.push({ x: n.x, y: n.y, w: f * n.s * .5, h: f * n.s * .6 }); } }; }
 /* 사람이 많으면 얼굴을 조금 줄여 겹치지 않게 */

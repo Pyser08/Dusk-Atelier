@@ -17,7 +17,10 @@ const isWs = (p) => p && (p.name === WORKSHOP_PLUGIN || isBbName(p.name) || isBb
 export function createWorkshopLink(api) {
   const ps = api.pluginStorage;
   async function plugin() {
-    const db = await dbRead(api, ["plugins"]);
+    // 먼저 이름만 보고, 설치돼 있을 때만 코드까지 읽는다
+    const names = await dbRead(api, ["plugins"], { plugins: ["name", "displayName", "enabled"] });
+    if (!(Array.isArray(names?.plugins) ? names.plugins : []).some(isWs)) return null;
+    const db = await api.getDatabase(["plugins"]);
     return (Array.isArray(db?.plugins) ? db.plugins : []).find(isWs) ?? null;
   }
   // { installed, enabled, patched, linked(동작 open 등록됨), version }

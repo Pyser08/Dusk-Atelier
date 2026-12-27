@@ -12,6 +12,10 @@ export const PL_LINKS = "dusk.protlink.links.v1";
 export const REALM_BLOCKED = "리스가 보안 때문에 플러그인의 릴름 연결을 막아서, 릴름 링크는 쓸 수 없어요. 이 링크는 지워 주세요. 릴름 봇은 연결한 링크의 ⋯ 메뉴 → ‘릴름에서 열기’로 리스의 릴름 창을 열 수 있어요.";
 const isRealmHost = (u) => { try { const h = new URL(String(u)).hostname.toLowerCase().replace(/\.+$/, ""); return /(^|\.)risuai\.(xyz|net)$/.test(h); } catch { return false; } };
 export const PL_SET = "dusk.protlink.settings.v1";
+// 신고 #355·#356: Proton은 브라우저의 직접 접속을 허락하지 않는다(CORS 헤더 없음, 12-27 확인). 리스의 ‘직접 요청 보내기’가 켜져 있으면 리스 서버를 거치지 않아 늘 Failed to fetch.
+// 이 설정(usePlainFetch)은 플러그인이 읽을 수 없고, 리스 서버로 직접 돌려 보내는 것도 막혀 있어 알려 주기만 한다.
+const NO_REACH = /failed to fetch|load failed|networkerror/i;
+export const NO_REACH_TEXT = "Proton에 연결하지 못했어요. 리스 설정 → 고급 설정에서 ‘직접 요청 보내기’가 켜져 있으면 꺼 주세요. 꺼져 있다면 광고 차단이나 VPN을 끄고 다시 해 보세요.";
 export const PL_ORIGINAL = "protlink_plus";   // 원본 플러그인 이름 — 같이 켜져 있으면 알림이 두 번 떠서 이쪽은 시작하지 않는다
 const MAX_LINKS = 50, MAX_DL = 200 * 1024 * 1024;
 export async function loadProtLinkOn(api) {
@@ -69,12 +73,14 @@ export function createProtLink(api, { log = () => {}, load = loadProtLinkOn, dri
   async function open(url, password, signal) {
     if (isRealmHost(url)) throw new Error(REALM_BLOCKED);   // 리스가 릴름 서버 요청을 막는다(v0.1.10에서 릴름 연결을 뺐다)
     await ready();
-    const r = await sessions.open(url, signal ?? ctl.signal, password || undefined);
+    let r;
+    try { r = await sessions.open(url, signal ?? ctl.signal, password || undefined); }
+    catch (e) { if ((signal ?? ctl.signal).aborted || e?.name === "AbortError") throw e; log(`ProtLink+ 링크 열기 실패 ${e?.message ?? e}`); throw new Error(errText(e)); }   // 신고 #355·#356: 영어 오류(Failed to fetch)가 그대로 떴다
     if (r.kind === "password") return { status: "password" };
     if (r.kind === "wrongPassword") return { status: "wrongPassword" };
     return { status: "ready", share: r.share };
   }
-  const errText = (e) => { try { return drv?.Ln ? drv.Ln(e) : String(e?.message ?? e); } catch { return String(e?.message ?? e); } };
+  const errText = (e) => { if (NO_REACH.test(String(e?.message ?? e))) return NO_REACH_TEXT; try { return drv?.Ln ? drv.Ln(e) : String(e?.message ?? e); } catch { return String(e?.message ?? e); } };
   async function scan(share, signal) {
     const res = await drv.Sp(share, { signal: signal ?? ctl.signal, full: true });
     return snapshotOf(res.files);

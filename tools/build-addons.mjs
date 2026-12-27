@@ -8,6 +8,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { toAscii } from "./ascii.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const rel = (p) => path.relative(root, p).split(path.sep).join("/");
 const branch = process.env.BRANCH || "addons";   // 배포 전용 브랜치(빌드 결과만 올림, tools/publish-addons.mjs)
@@ -74,10 +75,10 @@ for (const a of src.addons) {
       return { loader: "js", contents: `const m = globalThis.__duskLib?.[${JSON.stringify(args.path)}];\nif (!m) throw new Error(${JSON.stringify(`Dusk 코어에 ${args.path}가 없어요 — Dusk를 업데이트해 주세요`)});\n{ const gone = ${need}.filter((k) => !(k in m)); if (gone.length) throw new Error(${JSON.stringify(`Dusk 본체가 이 애드온보다 오래됐어요(${args.path}에 없는 기능: `)} + gone.slice(0, 3).join(", ") + ") — Dusk를 업데이트해 주세요"); }\n${named.length ? `export const { ${named.join(", ")} } = m;\n` : ""}${names.includes("default") ? "export default m.default;\n" : ""}` };
     });
   } };
-  const r = await build({ ...common, entryPoints: [path.join(root, "addons", a.id, "index.js")], format: "esm", target: "es2022", legalComments: "none", minify: true, define: { ...define, __ADDON_VERSION__: JSON.stringify(a.version), __CACHE_VERSION__: JSON.stringify(src.addons.find((x) => x.id === "cache")?.version ?? "") }, plugins: [lib], metafile: true });
+  const r = await build({ ...common, entryPoints: [path.join(root, "addons", a.id, "index.js")], format: "esm", target: "es2022", charset: "ascii", legalComments: "none", minify: true, define: { ...define, __ADDON_VERSION__: JSON.stringify(a.version), __CACHE_VERSION__: JSON.stringify(src.addons.find((x) => x.id === "cache")?.version ?? "") }, plugins: [lib], metafile: true });
   shared.forEach((x) => usedLib.add(x));
   if (process.env.DUMP_META) fs.writeFileSync(path.join(process.env.DUMP_META, `${a.id}.json`), JSON.stringify(Object.keys(r.metafile.inputs)));
-  const code = `/* Dusk Atelier 애드온 ${a.id} v${a.version} — 소스: addons/${a.id} (${a.id === "protlink" ? "GPL-3.0-or-later" : "Dusk Atelier 라이선스, 저장소 LICENSE"}) */\n` + r.outputFiles[0].text;
+  const code = toAscii(`/* Dusk Atelier addon ${a.id} v${a.version} - source: addons/${a.id} (${a.id === "protlink" ? "GPL-3.0-or-later" : "Dusk Atelier License, see LICENSE in the repository"}) */\n` + r.outputFiles[0].text, { module: true, name: a.id });
   const file = path.join(dist, `${a.id}.js`);
   if (check) same &&= fs.existsSync(file) && fs.readFileSync(file, "utf8") === code;
   else fs.writeFileSync(file, code);

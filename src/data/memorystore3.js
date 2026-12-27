@@ -16,7 +16,7 @@ const wikiDocs = (w) => Object.keys(w?.documents ?? {}).length;
 
 // opts.storage: getItem/setItem/removeItem을 가진 저장소(기본 api.pluginStorage). Dusk Cellar가 있으면 memoryremote.js가
 // 채팅 기억 폴더(dusk.mem.v3.f.*)만 서버로 보낸다(1.8.3).
-export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = globalThis } = {}) {
+export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = globalThis, onPrune = null } = {}) {
   const ps = storage ?? api.pluginStorage;
   // 12-19 신고 #291: 1MB 가까운 폴더를 쓰는 호출이 끝나지 않자(호스트가 답을 안 줌) 직렬 쓰기 줄 전체가 멈추고, 그걸 기다리던 기억 넣기 훅 때문에 본 요청도 안 나갔다
   //   → 저장소 호출에 상한을 둔다. 넘기면 실패로 보고(모인 쓰기는 남겨 두어 다음에 다시 쓴다) 줄을 풀어 준다
@@ -152,7 +152,12 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
     return withFollow(migrateIndex({ ...base, ...raw, settings: { ...base.settings, ...raw.settings, inject: { ...base.settings.inject, ...raw.settings?.inject }, loreRef: { ...base.settings.loreRef, ...raw.settings?.loreRef }, model: { ...base.settings.model, ...raw.settings?.model }, flow: { ...base.settings.flow, ...raw.settings?.flow } }, bots: raw.bots ?? {}, folders: raw.folders ?? {}, status: { ...base.status, ...raw.status }, pot: { ...base.pot, ...raw.pot } }));
   };
   const writeFolder = async (idx, folder, defer = false) => {
-    for (const p of Object.values(folder.people)) p.records = pruneRecords(p.records ?? [], idx.settings.personCap);
+    for (const p of Object.values(folder.people)) {
+      const had = p.records ?? []; p.records = pruneRecords(had, idx.settings.personCap);
+      // 12-27: 말없이 지워지지 않게 알린다(속성 기록과 사라진 응답의 기록은 빼고 센다)
+      const gone = onPrune && p.records.length < had.length ? had.filter((r) => !r.side && !r.orphan).length - p.records.filter((r) => !r.side && !r.orphan).length : 0;
+      if (gone > 0) try { onPrune({ folder, name: p.name, gone, cap: idx.settings.personCap }); } catch { /* 알림 실패는 저장에 영향 없음 */ }
+    }
     const id = folderIdOf(folder.chaId, folder.chatId);
     await set(FOLDER_PREFIX + id, folder, { defer });
     idx.folders[id] = { chaId: folder.chaId, chatId: folder.chatId, updatedAt: Date.now(), counts: { ...countsOf(folder), wiki: wikiDocs(folder.wiki) } };

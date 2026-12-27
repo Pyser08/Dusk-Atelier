@@ -7,7 +7,7 @@ import { bfKey, bfRun, bfState, bfWatch } from "./bfprogress.js";
 import { isMe, visibleRecords, mem } from "./common.js";
 import { findDoc } from "../../../engine/personview.js";
 import { extraOf, nk, activeStatus, markAge, OUTFIT_PARTS } from "../../../engine/memextra.js";
-import { plusOf, contradictionsOf, setConflict } from "../../../engine/storyplus.js";
+import { plusOf, contradictionsOf, setConflict, livePlan } from "../../../engine/storyplus.js";
 import { calOf } from "../../../engine/storycal.js";
 import { rippleStage } from "../../../engine/ripple.js";
 import { ZONES } from "../../../engine/weather.js";
@@ -128,7 +128,7 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
       taste: ts.slice().reverse().map((y) => from([y.thing, y.like ? 1 : 0, y.why ?? ""], y)), edge: [...(vl?.lines ?? [])] } : null;
     const rt = byName(e, g.routine); o.day = PARTS.map((q) => rt?.list?.find((r) => r.part === q)?.what ?? "");
     const gl = byName(e, x.goals); o.goal = (gl?.list ?? []).map((y) => from([y.goal, y.prog ?? 0, { done: "done", dropped: "drop" }[y.status] ?? "on"], y)); o.goalLock = !!gl?.lock;
-    const pl = byName(e, P.plans); o.next = pl ? [pl.step, Math.max(0, DIFF.indexOf(pl.diff)), ...(pl.target === "user" ? ["me"] : [])] : null;
+    const pl = byName(e, P.plans); o.next = livePlan(pl, t) ? [pl.step, Math.max(0, DIFF.indexOf(pl.diff)), ...(pl.target === "user" ? ["me"] : [])] : null;
     o.dice = P.dice.filter((d) => d.vs ? has(e, d.a) || has(e, d.b) : has(e, d.name)).slice().reverse().map((d) => d.vs ? [`${shown(d.a)} 대 ${shown(d.b)}: ${d.over}`, !d.win ? 1 : has(e, d.win) ? 2 : 0, sayAt(d.turn), [who(has(e, d.a) ? d.b : d.a)], d.ra, d.rb] : [d.step, { success: 2, partial: 1 }[d.ok] ?? 0, sayAt(d.turn), null, d.roll]);
     const ar = byName(e, g.arc?.p); o.setb = (ar?.set ?? []).slice().reverse().map((y) => from([y.what, y.react], y)); o.turn = (ar?.turn ?? []).slice().reverse().map((y) => from([y.from ?? "", y.to ?? "", { crack: 0, shift: 1, settled: 2 }[arcStage(y)] ?? 0, y.what ?? ""], y));
     const gr = g.grain?.seed && !g.grain.off && !me ? safe(() => grainPicks(g.grain.seed, e.title), null) : null; o.grain = gr ? [gr.lean[0], gr.worry[0]] : null;

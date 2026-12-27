@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createMemoryButton } from "../src/data/memorybutton.js";
 import { readChar } from "../src/data/apiread.js";
 import { createMemoryStoreV3, FOLDER_PREFIX } from "../src/data/memorystore3.js";
-import { nsfwFrom, actTimes, isHotText, NSFW_LITE_STAGE1 } from "../src/engine/recorder.js";
+import { nsfwFrom, actTimes, isHotText } from "../src/engine/recorder.js";
 
 const mem = () => { const m = new Map(); return { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); }, m }; };
 
@@ -35,11 +35,11 @@ test("기억 폴더 peekFolder: 같은 원문이면 다시 파싱하지 않는�
   assert.ok([...ps.m.keys()].some((k) => k.startsWith(FOLDER_PREFIX)), id);
 });
 
-test("성인 기록: act 줄 횟수를 읽고, 완곡한 응답에도 act 줄을 묻는다", () => {
+test("성인 기록: act 줄 횟수를 읽고, 완곡한 성인 장면도 알아본다", () => {
   assert.equal(actTimes("3"), 3); assert.equal(actTimes("세 번"), 3); assert.equal(actTimes(""), 1); assert.equal(actTimes("99"), 20);
   const r = nsfwFrom("act|미오|{{user}}|sex|정상위|3", [{ name: "미오" }]);
   assert.equal(r[0].times, 3);
-  assert.match(NSFW_LITE_STAGE1, /\nact\|/);
+  // 12-27 사용자: act 줄은 성인 장면에서만 묻는다 → 에둘러 쓴 장면을 알아보는 것으로 대신(tests/sexscene.test.js)
   assert.ok(isHotText("그날 밤 둘은 몸을 섞었다. 모두 세 번이었다."));
   assert.ok(isHotText("그렇게 5번 했다"));
 });

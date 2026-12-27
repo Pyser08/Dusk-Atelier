@@ -1,16 +1,12 @@
 // 기억 화면에서 {{user}}를 지금 페르소나 이름으로 보여 준다(1.8.3, 사용자 요청). 표시만 바꾸고 저장된 데이터는 그대로.
 // 이름 뒤 조사(와/과·이/가·은/는·을/를)는 받침에 맞춰 고친다. 이름을 모르면 '나'.
 import { loadPrimaryUserName } from "../../../data/usernames.js";
+import { nameUser } from "../../../engine/usertext.js";
 
 let NAME = "";
 export const setUserName = (n) => { NAME = String(n ?? "").trim(); };
 export const userLabel = () => NAME || "나";
-const hasBatchim = (w) => { const c = String(w).trim().slice(-1).charCodeAt(0); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 > 0; };
-const PAIRS = { 와: ["과", "와"], 과: ["과", "와"], 이: ["이", "가"], 가: ["이", "가"], 은: ["은", "는"], 는: ["은", "는"], 을: ["을", "를"], 를: ["을", "를"] };
-export function userText(s) {
-  const name = userLabel(), b = hasBatchim(name);
-  return String(s ?? "").replace(/\{\{user\}\}(와|과|이|가|은|는|을|를)?/gi, (_, p) => name + (p ? PAIRS[p][b ? 0 : 1] : ""));
-}
+export const userText = (s) => nameUser(s, userLabel());
 // 채팅에 묶인 페르소나(bindedPersona)가 있으면 그 이름이 먼저다. chat을 안 주면 지금 열린 채팅을 직접 읽는다 —
 // 안 그러면 기본 페르소나 이름이 {{user}} 자리에 들어가고, 화면마다 이름이 다른 채팅 것으로 남는다(1.9.4).
 // 리스 화면에서 페르소나를 바꾸면 api를 거치지 않아 캐시가 모르므로 항상 새로 읽는다.

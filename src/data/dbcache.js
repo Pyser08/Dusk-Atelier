@@ -34,7 +34,14 @@ export function createDbCache(raw, { ttl = 45000, max = 12, now = () => Date.now
   const fresh = (keys) => raw.getDatabase(keys);
   const out = (keys, src, shared) => { const o = {}; for (const k of keys) if (k in src) o[k] = shared ? src[k] : clone(src[k]); return o; };
   // 12-19 OOM: TTL이 지난 값(봇 전체 + 딸린 채팅, 큰 사용자는 수백 MB)도 다음 읽기 전까지 붙잡고 있었다 → TTL이 지나면 놓는다
-  const put = (keys, value) => { if (!value || typeof value !== "object") return; const t = now(); for (const k of keys) if (k in value) { const e = { t, value: value[k] }; map.delete(k); map.set(k, e); try { const d = setTimeout(() => { if (map.get(k) === e) map.delete(k); }, ttl + 50); d?.unref?.(); } catch { /* 타이머 없음 */ } } while (map.size > max) map.delete(map.keys().next().value); };
+  // 12-27: 값마다 타이머를 걸었더니 그 타이머가 값을 쥐고 있어서, 비우거나 새로 읽어도 옛 값이 45초씩 겹겹이 남았다(플러그인 목록 한 벌이 14MB).
+  //   → 타이머는 하나만 두고 값은 쥐지 않는다. 비우면 바로 놓인다.
+  let sweepT = null;
+  const sweep = () => { sweepT = null; const t = Date.now(); let next = Infinity; for (const [k, e] of map) if (e.due <= t) map.delete(k); else next = Math.min(next, e.due); if (next < Infinity) arm(next - t); };
+  const arm = (ms) => { if (sweepT !== null) return; try { sweepT = setTimeout(sweep, ms + 50); sweepT?.unref?.(); } catch { /* 타이머 없음 */ } };
+  const put = (keys, value) => { if (!value || typeof value !== "object") return; const t = now(), due = Date.now() + ttl; for (const k of keys) if (k in value) { map.delete(k); map.set(k, { t, due, value: value[k] }); } while (map.size > max) map.delete(map.keys().next().value); if (map.size) arm(ttl); };
+  // 플러그인 목록에는 플러그인마다 코드 전체가 딸려 온다(Dusk 하나만 수 MB). 칸을 골라 달라고 했는데 옛 리스가 다 줬으면 부탁한 칸만 남기고 코드는 버린다.
+  const slim = (k, list, fields) => (k === "plugins" && Array.isArray(list) ? list.map((p) => (p && typeof p === "object" ? Object.fromEntries(fields.filter((f) => f in p).map((f) => [f, p[f]])) : p)) : list);
 
   // 필요한 칸만 읽기(#312): 온전한 값이 이미 있으면 그걸 쓰고, 일부만 받은 값은 'characters#name' 같은 다른 칸에 담는다.
   // 일부 값을 'characters' 칸에 담으면 채팅까지 필요한 화면이 채팅 없는 봇을 받게 된다.
@@ -53,8 +60,8 @@ export function createDbCache(raw, { ttl = 45000, max = 12, now = () => Date.now
       const p = Promise.resolve(Object.keys(inc).length ? raw.getDatabase(missing, { include: inc }) : raw.getDatabase(missing));
       for (const k of missing) pend.set(slot(k), p);
       try {
-        first = await p;
-        if (g === gen && first && typeof first === "object") for (const k of missing) if (k in first) { const s = !include[k] || isWhole(first, k, include[k]) ? k : slot(k); put([s], { [s]: first[k] }); }
+        const got = await p; first = got;
+        if (got && typeof got === "object") { first = {}; for (const k of missing) if (k in got) { const cut = include[k] && k === "plugins", s = !cut && (!include[k] || isWhole(got, k, include[k])) ? k : slot(k); first[k] = cut ? slim(k, got[k], include[k]) : got[k]; if (g === gen) put([s], { [s]: first[k] }); } }
       } finally { for (const k of missing) if (pend.get(slot(k)) === p) pend.delete(slot(k)); }
       for (const k of missing) if (first && k in first) src[k] = first[k];
     }

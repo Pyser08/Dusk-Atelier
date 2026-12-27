@@ -1,4 +1,3 @@
-import { dbRead } from './dbcache.js';
 import { safeGet } from './safeget.js';
 // 플러그인 탭 데이터 계층 — DA Interop v1 호스트 + 플러그인 관리
 // 규격: https://github.com/Pyser08/dusk-atelier-interop
@@ -25,7 +24,8 @@ async function readJson(api, key, fallback) {
 var writeJson = (api, key, v) => api.pluginStorage.setItem(key, JSON.stringify(v));
 
 async function readPlugins(api) {
-  const db = await dbRead(api, ["plugins"]);
+  // 코드 글까지 필요한 곳(크기·내보내기)이라 통째로 읽되 캐시에는 남기지 않는다: 모든 플러그인의 코드가 45초씩 램에 남았다(12-27)
+  const db = await api.getDatabase(["plugins"]);
   return Array.isArray(db?.plugins) ? db.plugins : null;
 }
 // 연동 데이터는 pluginStorage(모든 플러그인 공용)에 플러그인마다 키 하나씩 둔다.

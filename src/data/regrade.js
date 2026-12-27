@@ -2,6 +2,7 @@
 import { runAITask } from "../engine/runai.js";
 import { gradeMessages, parseGrades } from "../engine/bardwikiadapt.js";
 import { applyRegrade, REGRADE_BATCH } from "../engine/regrade.js";
+import { PERSON_CAP } from "../engine/memorygrade.js";
 
 export async function regradeFolder(api, { store, chaId, chatId, model, plan, signal, onProgress = () => {}, ask = runAITask }) {
   const grades = new Map(); let error = null, missed = 0;
@@ -14,6 +15,6 @@ export async function regradeFolder(api, { store, chaId, chatId, model, plan, si
     } catch (e) { error = e; break; }
   }
   if (!grades.size) { if (error) throw error; throw new Error("AI가 등급을 돌려주지 않았어요. 다른 모델로 다시 해 주세요."); }
-  const res = await store.updateFolder(chaId, chatId, (f, idx) => applyRegrade(f, grades, { cap: idx?.settings?.personCap ?? 300 }));
+  const res = await store.updateFolder(chaId, chatId, (f, idx) => applyRegrade(f, grades, { cap: idx?.settings?.personCap ?? PERSON_CAP }));
   return { ...res, missed, error };
 }

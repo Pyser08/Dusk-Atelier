@@ -42,6 +42,10 @@ export function installScrollGuard(win, main) {
     for (const x of win.querySelectorAll(sel())) { if (x === n) break; if (base(x) === b) i++; }
     return `${b}|${i}`;
   };
+  // 목록 전체의 열쇠를 한 번에 매긴다(영역마다 처음부터 다시 세지 않게)
+  const keysOf = (list) => { const at = new Map(); return list.map((n) => { const b = base(n), i = at.get(b) ?? 0; at.set(b, i + 1); return `${b}|${i}`; }); };
+  // 처음 기억하는 순간에 있던 영역을 적어 둔다. 그 전에는 되돌릴 것이 없어서 restore가 세지 않는다
+  const save = (n) => { if (!saved.size) present = new Set(win.querySelectorAll(sel())); saved.set(keyOf(n), n.scrollTop); };
   const syncView = () => {
     const v = main?.getAttribute("data-view") ?? "";
     if (v !== view) { view = v; saved.clear(); }
@@ -50,31 +54,36 @@ export function installScrollGuard(win, main) {
     const n = e.target;
     if (!learn(n)) return;
     syncView();
-    if (now() - intentAt < INTENT_MS) { pending.delete(n); saved.set(keyOf(n), n.scrollTop); return; }
-    if (!atMax(n)) { if (!pending.has(n)) saved.set(keyOf(n), n.scrollTop); return; }
+    if (now() - intentAt < INTENT_MS) { pending.delete(n); save(n); return; }
+    if (!atMax(n)) { if (!pending.has(n)) save(n); return; }
     const want = saved.get(keyOf(n));
     if (want && n.scrollTop < want - 2) pending.set(n, now());   // 내용이 짧아져 밀려남 → 다시 늘어나면 되돌린다
   };
   const restore = () => {
     queued = false;
     syncView();
+    if (!saved.size) return;   // 기억한 자리가 없으면 할 일이 없다(12-27: 숫자가 올라가는 동안 매 프레임 화면 전체를 세 번씩 뒤졌다)
     if (now() - intentAt < INTENT_MS) return;
-    const list = [...win.querySelectorAll(sel())], was = present;
+    const list = [...win.querySelectorAll(sel())], was = present, keys = keysOf(list);
     present = new Set(list);   // 지난번에 없던 영역(새로 생겼거나 떼었다 다시 붙음 → 스크롤이 0으로 돌아감)
-    for (const n of list) {
+    for (const [i, n] of list.entries()) {
       const fresh = !was.has(n);
-      const want = saved.get(keyOf(n));
+      const want = saved.get(keys[i]);
       if (!want || n.scrollTop >= want - 2) { pending.delete(n); continue; }
       if (!fresh && atMax(n)) { pending.set(n, pending.get(n) ?? now()); n.scrollTop = want; continue; }   // 짧아진 채: 할 수 있는 만큼, 늘어나면 마저
       const p = pending.get(n);
       if (fresh || (p && now() - p < PENDING_MS)) { n.scrollTop = want; if (n.scrollTop >= want - 2) pending.delete(n); }
     }
   };
+  let framed = false, late = 0;
   const schedule = () => {
     if (queued) return;
+    if (!saved.size) return;
     queued = true;
     queueMicrotask(restore);   // 그리기 전에 한 번(깜빡임 방지)
-    try { requestAnimationFrame(() => { restore(); setTimeout(restore, 120); }); } catch { setTimeout(restore, 16); }   // 나중에 채워지는 내용
+    if (framed) return;
+    framed = true;
+    try { requestAnimationFrame(() => { framed = false; restore(); clearTimeout(late); late = setTimeout(restore, 120); }); } catch { framed = false; setTimeout(restore, 16); }   // 나중에 채워지는 내용
   };
   const intent = () => { intentAt = now(); };
   const onKey = (e) => { if (/^(Arrow(Up|Down)|Page(Up|Down)|Home|End| )$/.test(e.key) && !/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName ?? "")) intent(); };

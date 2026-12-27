@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { toAscii } from './ascii.mjs';
 import { IPC_PLUGINS } from '../src/engine/providerusage.js';   // 메시지를 주고받을 플러그인 목록
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -12,17 +13,18 @@ const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 const version = pkg.version;
 const outFile = path.join(root, 'dusk_atelier.js');
 
+// 머리말도 ASCII로만 쓴다: 한글이 한 자라도 있으면 파일 전체가 램을 두 배로 쓴다(tools/ascii.mjs)
 const banner = [
   '//@name dusk_atelier',
   '//@display-name Dusk Atelier',
   '//@api 3.0',
   `//@version ${version}`,
   '//@update-url https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/main/dusk_atelier.js',
-  '//@link https://github.com/Pyser08/Dusk-Atelier 저장소',
+  '//@link https://github.com/Pyser08/Dusk-Atelier GitHub',
   `//@allowed-ipc ${IPC_PLUGINS.join(' ')}`,
   '',
-  `/* Dusk Atelier v${version} — 소스: https://github.com/Pyser08/Dusk-Atelier (src/ 폴더). 이 파일은 빌드 결과물입니다. */`,
-  '/* 라이선스: Dusk Atelier 라이선스(소스 공개·허락제 — 분석·AI에 넣기·재배포·개조본 공개는 허락 필요). 전문: 저장소 LICENSE. 보증 없음. 외부 코드 고지: 저장소 NOTICE.md */'
+  `/* Dusk Atelier v${version} - source: https://github.com/Pyser08/Dusk-Atelier (src/ folder). This file is a build output. */`,
+  '/* License: Dusk Atelier License (source-available, permission required: analyzing, feeding to AI, redistributing, or publishing modified versions needs permission). Full text (Korean): LICENSE in the repository. No warranty. Third-party notices: NOTICE.md in the repository. */'
 ].join('\n');
 
 // 변경 기록: CHANGELOG.md의 최근 8개 버전을 번들에 넣어 업데이트 뒤 "새로 바뀐 점" 창에 보여 준다
@@ -46,7 +48,7 @@ const result = await build({
   bundle: true,
   format: 'iife',
   target: 'es2022',
-  charset: 'utf8',
+  charset: 'ascii',
   legalComments: 'none',
   // minifySyntax는 쓰지 않는다: 줄바꿈 든 문자열을 템플릿 문자열로 바꿔 줄 맨 앞에 //@ 가 생길 수 있다.
   minifyWhitespace: true,
@@ -57,7 +59,7 @@ const result = await build({
   write: false,
   logLevel: 'warning'
 });
-const code = result.outputFiles[0].text;
+const code = toAscii(result.outputFiles[0].text, { name: 'dusk_atelier.js' });
 // 크기 제한 없이 번들을 출력하되, 크기는 계속 표시한다.
 console.log(`번들 크기 ${(Buffer.byteLength(code, 'utf8') / 1024).toFixed(0)} KB`);
 

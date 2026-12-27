@@ -2,7 +2,7 @@
 //   소문(told) · 인물 목표(goal) · 세계 문서(place·item·faction) · 몸 흔적(mark) · 화면 밖 근황 · @인물 고정 회상 · 궁합
 // 저장: folder.extra = { rumors:[{from,to,info,at,when}], goals:{key:{name,list:[{goal,prog,status,at,first}]}},
 //                       world:{place:{key:{name,desc,at,first,n}}, item:{…,owner}, faction:{…,members:[]}}, marks:[{name,part,desc,days,at,when}], diary:[…] }
-import { PLUS_KINDS, plusFrom, applyPlus } from "./storyplus.js";
+import { PLUS_KINDS, plusFrom, applyPlus, settlePlans } from "./storyplus.js";
 import { dayGap, TURNS_PER_DAY } from "./daygap.js";
 import { storyDays } from "./scenenow.js";
 export { dayGap, TURNS_PER_DAY };
@@ -32,9 +32,10 @@ export const EXTRA_STAGE1 = [
   "item|name|one Korean line|owner or none      notable object or gift",
   "faction|name|one Korean line|members      group or family",
 ].join("\n");
-// 11-22: 체내 사정 줄은 성적인 낱말이 없는(완곡한) 응답에서도 묻도록 따로 뺀다(recorder NSFW_LITE_STAGE1)
+// 12-27 체내 사정 줄은 성인 장면에서만 묻는다(recorder sceneTier). 몸 자국(MARK_ONLY_STAGE1)은 키스 장면에서도
 export const CUM_STAGE1 = "\ncum|Receiver|Giver|inside, anal, mouth or outside|ml (number; one normal climax 3-5)|none, condom, pill, iud, afterpill, pullout or broke      each ejaculation in newest (also when only implied, e.g. a fade-out ending inside her)";
-export const MARK_STAGE1 = "\nmark|Name|body part|trace (hickey, bite, bruise…) in Korean|days 1-14      a visible trace newly left on a body" + CUM_STAGE1;
+export const MARK_ONLY_STAGE1 = "\nmark|Name|body part|trace (hickey, bite, bruise…) in Korean|days 1-14      a visible trace newly left on a body";
+export const MARK_STAGE1 = MARK_ONLY_STAGE1 + CUM_STAGE1;
 
 // 0.3.22 상태이상(취함·부상·감기·최음제·수면 부족·저주…): 설정 ‘상태이상’(기본 켜짐)
 export const STATUS_STAGE1 = "\nstatus|Name|condition in Korean (drunk, injured, cold, aphrodisiac, sleepless, cursed…)|1-3 severity|days 1-14 or 0 = until cured      a condition newly starts or worsens\ncure|Name|condition      a condition ends";
@@ -146,7 +147,7 @@ export function applyExtra(f, reports, { turn = 0, when = "" } = {}) {
   const e = extraOf(f), changed = [];
   reports = filterIgnored(f, reports, turn);   // 사용자가 지운 항목은 다시 만들지 않음(engine/memedit.js)
   // 2.4.0 새 기능 보고는 storyplus가 받는다
-  const plusR = reports.filter((r) => PLUS_KINDS.has(r.kind)); if (plusR.length) changed.push(...applyPlus(e, plusR, { turn, when }));
+  const all = reports, plusR = reports.filter((r) => PLUS_KINDS.has(r.kind)); if (plusR.length) changed.push(...applyPlus(e, plusR, { turn, when }));
   changed.push(...applyArc(f, reports, { turn }));   // 좌절·전환점이 목표보다 먼저(진 직후의 포기 보고를 보류하려고)
   changed.push(...applyRoutine(f, reports, { turn }));   // 인물의 하루
   changed.push(...applyRipple(f, reports, { turn, when }));   // 사건의 여파
@@ -212,6 +213,7 @@ export function applyExtra(f, reports, { turn = 0, when = "" } = {}) {
   e.marks = activeMarks(e.marks, turn, when, sd).slice(-MARK_MAX);
   e.status = activeStatus(e.status, turn, when, sd).slice(-STATUS_MAX);
   const cr = (reports ?? []).filter((r) => CAL_KINDS.has(r.kind)); if (cr.length) changed.push(...applyCal(e, cr, { when }));   // 이야기 달력
+  changed.push(...settlePlans(e, all, { turn }));   // 목표까지 반영한 다음, 끝난 '곧 하려는 일'을 치운다(12-27)
   f.extra = e;
   return changed;
 }

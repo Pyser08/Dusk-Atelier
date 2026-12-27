@@ -14,6 +14,8 @@ export function restoreBody(f, alive) {
   const s = snaps[first];
   for (const k of KEYS) { if (!(k in s.state)) continue;   // 예전 판이 저장한 기록엔 새 칸이 없다 → 건드리지 않음
     if (s.state[k] == null) delete f[k]; else f[k] = s.state[k]; }
+  if (s.state.plans && f.extra?.plus) {   // 12-27 '곧 하려는 일'도: 사라진 답변이 끝낸 계획을 되돌린다. 그 사이 직접 고친 것은 지킨다
+    const mine = Object.entries(f.extra.plus.plans ?? {}).filter(([, x]) => x?.user || x?.lock); f.extra.plus.plans = { ...s.state.plans, ...Object.fromEntries(mine) }; }
   const n = snaps.length - first; f.bodySnaps = snaps.slice(0, first); return n;
 }
 // 이번 응답(cursor)을 반영하기 직전에 부른다. 같은 응답을 다시 반영하면 처음 저장한 것을 그대로 둔다
@@ -21,6 +23,6 @@ export function saveBody(f, cursor) {
   if (!f || !cursor?.h) return false;
   const snaps = snapsOf(f);
   if (snaps.some((s) => s.src.hash === cursor.h)) { if (Array.isArray(f.bodySnaps) && snaps.length !== f.bodySnaps.length) f.bodySnaps = snaps; return false; }
-  snaps.push({ src: { chatId: cursor.mid ?? null, hash: cursor.h, at: cursor.at ?? null }, state: Object.fromEntries(KEYS.map((k) => [k, clone(f[k])])) });
+  snaps.push({ src: { chatId: cursor.mid ?? null, hash: cursor.h, at: cursor.at ?? null }, state: { ...Object.fromEntries(KEYS.map((k) => [k, clone(f[k])])), plans: clone(f.extra?.plus?.plans) ?? {} } });
   f.bodySnaps = snaps.slice(-SNAP_MAX); return true;
 }

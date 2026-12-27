@@ -29,7 +29,12 @@ export function createMemory(api, { storyNow = null, notify = () => {}, log = (.
   // Dusk Cellar가 있으면 채팅 기억 폴더는 서버에만 저장한다(memoryremote.js). 없으면 지금처럼 플러그인 저장소.
   const cellar = createCellar(api);
   const remote = createMemoryRemote(api, { cellar, notify, log });
-  const store = createMemoryStore(api, { storage: remote.storage, deferMs: memDeferMs });   // 점검 보고(#83) 2-1: 폴더·인덱스 쓰기를 모아 키마다 한 번
+  // 12-27: 인물당 상한을 넘어 기록을 솎으면 '전체 기록 보기'에 남긴다. 상한에 찬 뒤엔 턴마다 솎으므로 인물마다 처음과 50개마다만
+  const thinned = new Map(), onPrune = ({ folder, name, gone, cap }) => {
+    const k = `${folder.chaId}|${folder.chatId}|${name}`, was = thinned.get(k) ?? 0, now = was + gone; thinned.set(k, now);
+    if (!was || Math.floor(now / 50) > Math.floor(was / 50)) logEvent({ area: "기억 정리", title: `‘${name}’의 기록이 상한(${cap}개)을 넘어 사소한 기록 ${gone}개를 솎았어요`, detail: { 채팅: folder.chatName ?? "", "앱을 켠 뒤 솎은 수": now, "더 남기려면": "설정의 ‘인물당 기록 상한’을 올려 주세요" } });
+  };
+  const store = createMemoryStore(api, { storage: remote.storage, deferMs: memDeferMs, onPrune });   // 점검 보고(#83) 2-1: 폴더·인덱스 쓰기를 모아 키마다 한 번
   // 신고 #88: 위키 흐름(리스 보조 모델 경로)도 장기기억 설정의 분석 모델을 따른다. '보조 모델'(기본)이면 예전처럼 기타 보조 작업 모델.
   setCensorFallbackSource(async () => { const f = (await (store.peekIndex ?? store.getIndex)())?.settings?.censorFallback; return f?.mode === "memory" && api?.bardWiki ? { mode: "submodel" } : f; });
   { let toldC = 0; globalThis.__duskCensorFallbackNote = (why) => { try { logEvent?.({ area: "AI 모델", title: "검열돼서 다른 모델로 다시 보냈어요", msg: String(why ?? "") }); } catch { /* 기록만 */ } if (Date.now() - toldC > 1800000) { toldC = Date.now(); try { notify("검열돼서 ‘검열되면 다시 보낼 모델’로 한 번 더 보냈어요."); } catch { /* 알림만 */ } } }; }

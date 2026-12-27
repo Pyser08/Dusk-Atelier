@@ -6,6 +6,8 @@ export const DUSK_FOLLOW = Object.freeze({
   "inject.capTokens": { old: [2500] },
   "inject.eventTokens": { old: [600] },
   "flow.mode": { old: ["fast"] },
+  // 12-27 사용자 제보: 상한 300이면 긴 채팅에서 사소한 기록이 말없이 지워졌다 → 1000. 이 키가 생기기 전에 직접 고친 값은 지킨다
+  "personCap": { old: [300], keepOther: true },
   // 12-17 사용자 결정: 장기기억 기본 리스 칸을 보조 모델 → 메모리 모델로(리스 '보조 모델 분리'의 Memory 칸). 키 오류면 보조 모델로 다시 보낸다(runai·llm-client·erosync)
   //   keepOther: 이 키가 생기기 전에 다른 칸(메인·기타 보조 작업 등)을 직접 고른 사람은 기록이 있어도 지킨다
   "model.mode": { old: ["submodel"], keepOther: true }
