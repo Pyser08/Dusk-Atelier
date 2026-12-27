@@ -18,6 +18,12 @@ export function nextAction(st, cfg, now) {
   if (now - st.lastMainAt >= idleMs || at - st.lastMainAt > idleMs) return { kind: "stop", why: "idle" };
   return { kind: "ping", at };
 }
+// 신고 #363: 폰 화면이 꺼지거나 컴퓨터가 잠들면 브라우저가 타이머를 멈춰, 밀린 핑이 돌아온 뒤에야 나간다. 그때는 캐시가 이미 식어 입력 값만 다시 낸다
+//   slept: 타이머가 정한 때보다 SLIP_MS 넘게 늦게 불렸다(뒤로 간 탭은 1분에 한 번만 돌아 조금 늦는 일은 흔하다)
+//   cold: 마지막으로 데운 뒤 자동 캐시가 남는 시간(5분)과 정한 간격을 모두 넘겼다. 간격을 5분보다 길게 정한 사람은 오래 남는 캐시를 쓰는 것이라 그 간격을 따른다
+export const SLIP_MS = 20e3, WARM_MS = 5 * 60e3, COLD_SLACK = 90e3;
+export const slept = (dueAt, now) => dueAt > 0 && now - dueAt > SLIP_MS;
+export const cold = (warmAt, cfg, now) => now - warmAt > Math.max(WARM_MS, cfg.every * 60e3 + COLD_SLACK);
 // 리스 기본 경로에서 보낼 표시 메시지(인터셉터가 이 글자로 핑 요청을 알아보고 본문을 통째로 바꾼다. 못 바꾸면 이 짧은 글만 나가 비용이 거의 없다)
 export const pingTag = (id) => `[Dusk keepalive ${id}]`;
 export const nonceMessages = (id) => [{ role: "user", content: `${pingTag(id)} 짧게 답해 주세요.` }];
@@ -84,10 +90,17 @@ export function isPingLog(log) {
 }
 export const dropPingLogs = (logs) => (Array.isArray(logs) ? logs.filter((l) => !isPingLog(l)) : logs);
 // 설정 화면 한 줄(상태 → 글)
-const kaWhen = (at) => { try { return new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
+const kaWhen = (at) => { try { return new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch { return ""; } };
 export function keepAliveLine(s) {
   if (!s?.on) return "꺼져 있어요.";
   const last = s.last ? ` · 마지막 ${kaWhen(s.last.at)} ${s.last.verdict === "hit" ? "캐시 맞음" : s.last.verdict === "miss" ? "캐시 안 맞음" : s.last.verdict === "unknown" ? "캐시 확인 못 함" : "실패"}${s.last.costly ? " · 출력 과다" : ""}${s.last.input ? `(입력 ${s.last.input.toLocaleString()} 중 캐시 ${Number(s.last.cached ?? 0).toLocaleString()}, 출력 ${Number(s.last.out ?? 0).toLocaleString()})` : ""}` : "";
-  const head = s.stopWhy ? `${s.why}. 다음 메시지를 보내면 다시 시작해요` : s.nextAt ? `다음 핑 ${kaWhen(s.nextAt)}` : "다음 메시지를 보내면 시작해요";
+  const head = s.restUntil ? `${s.why}(${kaWhen(s.restUntil)}까지 쉬어요). 껐다 켜면 바로 다시 해 봐요` : s.stopWhy ? `${s.why}. 다음 메시지를 보내면 다시 시작해요` : s.nextAt ? `다음 핑 ${kaWhen(s.nextAt)}` : "다음 메시지를 보내면 시작해요";
   return `${head}${s.n ? ` · 보낸 핑 ${s.n}번` : ""}${last}${s.route === "plugin" ? " · 프로바이더 경로" : ""}`;
+}
+// 새 화면(달)에 보일 한 줄(신고 #363: 멈춰 있어도 '지키고 있어요'로만 보였다). ok: 지금 지키는 중인가
+const KA_SAY = { idle: "오래 쉬어서 멈췄어요.", chat: "다른 채팅으로 옮겨서 멈췄어요.", miss: "캐시가 이미 식어 있어서 멈췄어요.", late: "화면이 꺼진 동안 지키지 못했어요.", nobody: "보낸 글을 읽지 못해서 멈췄어요.", denied: "리스가 요청 바꾸기를 허락하지 않아서 멈췄어요.", fail: "보내지 못해서 멈췄어요.", noswap: "이 연결에서는 짧게 보낼 수 없어서 멈췄어요.", stopped: "생성 중지를 눌러서 멈췄어요.", costly: "답을 짧게 끊지 못하는 연결이라 멈췄어요.", nocap: "답을 짧게 끊을 수 없는 연결이라 보내지 않아요.", rest: "이 연결에서는 캐시가 지켜지지 않아요." };
+export function keepAliveSay(s) {
+  if (!s?.on) return null;
+  if (s.stopWhy) return { ok: false, t: `${KA_SAY[s.stopWhy] ?? "멈췄어요."} ${s.restUntil ? `${kaWhen(s.restUntil)}까지 쉬어요. 껐다 켜면 바로 다시 해 봐요.` : "다음 메시지부터 다시 지켜요."}` };
+  return s.nextAt ? { ok: true, t: `다음은 ${kaWhen(s.nextAt)}에 보내요.${s.n ? ` 지금까지 ${s.n}번 보냈어요.` : ""}` } : { ok: false, t: "다음 메시지부터 지켜요." };
 }

@@ -131,13 +131,13 @@ export function keepAliveRow(idx, save, ctx) {
   const cfg = keepAliveCfg(idx.settings?.inject?.keepAlive);
   const ka = () => ctx?.memory?.injector?.gemTail?.keepAlive;
   const stat = h("small", { "data-ka-status": "" }, keepAliveLine(ka()?.status?.() ?? cfg));
-  const put = (patch) => { Object.assign(cfg, patch); save((st) => { st.inject ??= {}; st.inject.keepAlive = { on: cfg.on, every: cfg.every, idle: cfg.idle }; }); setTimeout(() => { stat.textContent = keepAliveLine(ka()?.status?.() ?? cfg); }, 300); };
+  const put = (patch) => { Object.assign(cfg, patch); save((st) => { st.inject ??= {}; st.inject.keepAlive = { on: cfg.on, every: cfg.every, idle: cfg.idle }; }); try { ka()?.setCfg?.({ ...cfg }); } catch { /* 다음 메시지 때 읽는다 */ } setTimeout(() => { stat.textContent = keepAliveLine(ka()?.status?.() ?? cfg); }, 300); };
   const num = (label, k, min, max) => h("label", { class: "rb-mem-field" }, h("span", null, label), h("input", { class: "rb-input", type: "number", min, max, step: 1, value: String(cfg[k]), "aria-label": label, "data-ka": k,
     onChange: (e) => { const v = Math.round(Number(e.target.value)); const c = keepAliveCfg({ ...cfg, [k]: Number.isFinite(v) ? v : cfg[k] }); e.target.value = String(c[k]); put({ [k]: c[k] }); } }));
   const fields = h("div", { style: "display:flex;gap:10px;flex-wrap:wrap", hidden: !cfg.on }, num("몇 분마다", "every", 1, 55), num("쉬면 멈출 때(분)", "idle", 5, 240));
   return h("div", { class: "rb-srow", id: "rb-mem-keepalive", style: "flex-direction:column;align-items:stretch;gap:8px" },
     h("div", { style: "display:flex;align-items:center;gap:10px" }, h("span", { class: "t", style: "flex:1" }, h("span", null, "캐시 유지 (Gemini)"),
-      h("small", null, "대화가 쉬는 동안 정한 간격으로 짧은 요청을 보내 캐시가 식지 않게 해요. 매번 소액의 요금이 들고, 설정 시간이 지나거나 다른 채팅으로 옮기면 멈춰요.")),
+      h("small", null, "대화가 쉬는 동안 정한 간격으로 짧은 요청을 보내 캐시가 식지 않게 해요. 매번 소액의 요금이 들고, 설정 시간이 지나거나 다른 채팅으로 옮기면 멈춰요. 폰 화면이 꺼진 동안에는 브라우저가 멈춰서 보내지 못해요.")),
       switchEl(cfg.on, { label: "캐시 유지", onChange: (v, el) => { setSwitch(el, v); fields.hidden = !v; put({ on: v }); } })),
     fields, stat);
 }

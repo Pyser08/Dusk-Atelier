@@ -33,7 +33,7 @@ const opts = (list) => list.map(([value, label]) => ({ value, label }));
 
 export const DEFS = [
   // ---- 캐시·비용 (12-20 3단계: 장기 기억 저장값 inject.* — 기억 옵션 화면과 같은 값)
-  { id: "cache.keepAlive", group: "cache", sub: "캐시 유지 (Gemini)", type: "switch", title: "캐시 유지 (Gemini)", desc: "대화가 쉬는 동안 정한 간격으로 짧은 요청을 보내 캐시가 식지 않게 해요. 매번 소액의 요금이 들고, 설정 시간이 지나거나 다른 채팅으로 옮기면 멈춰요.",
+  { id: "cache.keepAlive", group: "cache", sub: "캐시 유지 (Gemini)", type: "switch", title: "캐시 유지 (Gemini)", desc: "대화가 쉬는 동안 정한 간격으로 짧은 요청을 보내 캐시가 식지 않게 해요. 매번 소액의 요금이 들고, 설정 시간이 지나거나 다른 채팅으로 옮기면 멈춰요. 폰 화면이 꺼진 동안에는 브라우저가 멈춰서 보내지 못해요.",
     def: false, get: (S) => S.inject?.keepAlive?.on === true, path: "inject.keepAlive.on" },
   { id: "cache.keepAlive.every", group: "cache", sub: "캐시 유지 (Gemini)", type: "number", title: "몇 분마다", unit: "분", min: 1, max: 55, step: 1, def: 3, get: (S) => S.inject?.keepAlive?.every ?? 3, path: "inject.keepAlive.every", clamp: (v) => Math.min(55, Math.max(1, Math.round(v))), show: (S) => S.inject?.keepAlive?.on === true },
   { id: "cache.keepAlive.idle", group: "cache", sub: "캐시 유지 (Gemini)", type: "number", title: "쉬면 멈출 때", unit: "분", min: 5, max: 240, step: 5, def: 30, get: (S) => S.inject?.keepAlive?.idle ?? 30, path: "inject.keepAlive.idle", clamp: (v) => Math.min(240, Math.max(5, Math.round(v))), show: (S) => S.inject?.keepAlive?.on === true },

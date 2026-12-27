@@ -1,7 +1,7 @@
 // 12-18 캐시 유지 핑(사용자 요청): 쉬는 동안 정한 분마다 직전 요청을 출력 짧게 다시 보내 Gemini 캐시를 살려 둔다
 import test from "node:test";
 import assert from "node:assert/strict";
-import { keepAliveCfg, nextAction, patchBody, PING_OUT_MAX, COSTLY_REST, usageFromMeta, usageFromLogs, judgePing, notePingBody, isPingLog, dropPingLogs, pingTag, keepAliveLine } from "../src/engine/keepalive.js";
+import { keepAliveCfg, nextAction, patchBody, PING_OUT_MAX, COSTLY_REST, usageFromMeta, usageFromLogs, judgePing, notePingBody, isPingLog, dropPingLogs, pingTag, keepAliveLine, keepAliveSay, slept, cold, SLIP_MS } from "../src/engine/keepalive.js";
 import { createKeepAlive, keepAliveWhy, readPingUsage, KA_KEY, PLUGIN_CAP } from "../src/data/keepalive.js";
 import { noteUsage } from "../src/engine/providerusage.js";
 
@@ -60,7 +60,8 @@ test("요청 기록에서 핑은 빠진다(캐시 상자가 핑을 그 턴 값�
 function rig({ plugin = false, cached = 97000, busy = false, mainBody, onRun, out = 7, openai = false, noWrite = false, result = { type: "success", result: "네" }, mute = false } = {}) {
   let t = 1e12; const q = []; const calls = []; let icb = null;
   const timers = { setTimeout: (f, ms) => { const o = { at: t + ms, f }; q.push(o); return o; }, clearTimeout: (o) => { const i = q.indexOf(o); if (i >= 0) q.splice(i, 1); } };
-  const advance = async (ms) => { const end = t + ms; for (;;) { q.sort((a, b) => a.at - b.at); const o = q[0]; if (!o || o.at > end) break; q.shift(); t = o.at; o.f(); for (let i = 0; i < 20; i++) await Promise.resolve(); } t = end; for (let i = 0; i < 20; i++) await Promise.resolve(); };
+  const advance = async (ms) => { const end = t + ms; for (;;) { q.sort((a, b) => a.at - b.at); const o = q[0]; if (!o || o.at > end) break; q.shift(); t = Math.max(t, o.at); o.f(); for (let i = 0; i < 20; i++) await Promise.resolve(); } t = end; for (let i = 0; i < 20; i++) await Promise.resolve(); };
+  const doze = async (ms) => { t += ms; await advance(1000); };   // 기기가 쉼: 시계만 가고 타이머는 멈춰 있다가, 깨어나면 밀린 것이 돈다
   const ch = { chaId: "c1", chats: [{ id: "chat1", message: [{ role: "user", data: "hi", isStreaming: busy }] }] };
   const db = { maxResponse: 8000 }, store = new Map(), logs = [];
   const api = {
@@ -84,7 +85,7 @@ function rig({ plugin = false, cached = 97000, busy = false, mainBody, onRun, ou
   const key = "c1|chat1";
   const send = async () => { ka.noteSent({ key, sentAt: t, needle: "내 \"마지막\" 말\n둘째 줄" }); await Promise.resolve(); await Promise.resolve();
     icb?.(mainBody ?? JSON.stringify({ contents: [{ role: "user", parts: [{ text: "앞 내용 내 \"마지막\" 말\n둘째 줄" }] }], generation_config: { maxOutputTokens: 8000 } }), "gemini_base_stream"); };
-  return { ka, calls, advance, send, now: () => t, ch, key, api, db, store, logs, timers };
+  return { ka, calls, advance, doze, send, now: () => t, ch, key, api, db, store, logs, timers };
 }
 const runs = (c) => c.filter((x) => x.run);
 
@@ -253,4 +254,40 @@ test("신고 #298: OpenRouter(OpenAI 형식) 본문도 출력 한도만 10으로
   assert.deepEqual(o.messages, JSON.parse(body).messages); assert.deepEqual(o.provider, { order: ["Google"] });
   assert.equal(JSON.parse(__pb(JSON.stringify({ messages: [], max_completion_tokens: 900 }), 10)).max_completion_tokens, 10);
   assert.equal(__pb("글", 10), null);
+});
+test("신고 #363: 기기가 쉬다 깨어나 캐시가 식었으면 늦은 핑을 보내지 않고, 세지도 않는다 → 다음 메시지 뒤엔 다시 나간다", async () => {
+  for (const plugin of [false, true]) {
+    globalThis.__duskProviderUsage = []; globalThis.__duskPingBodies = []; const r = rig({ plugin }); r.ka.setCfg({ on: true, every: 2, idle: 30 });
+    const go = async () => { await r.send(); r.ka.noteFinal([{ role: "user", content: "hi" }]); };
+    for (let i = 0; i < 4; i++) { await go(); await r.doze(8 * MIN); assert.equal(runs(r.calls).length, 0, `${i + 1}번째 쉼`); assert.equal(r.ka.status().stopWhy, "late"); assert.equal(r.ka.status().restUntil, 0); }
+    await go(); await r.advance(5 * MIN); assert.equal(runs(r.calls).length, 2, "화면을 켜 두면 정한 분마다"); assert.equal(r.ka.status().last.verdict, "hit"); r.ka.retire();
+  }
+  globalThis.__duskProviderUsage = []; globalThis.__duskPingBodies = [];
+});
+test("신고 #363: 조금 늦었을 뿐 캐시가 남아 있을 때는 보내고, 그래도 안 맞으면 연결 탓으로 세지 않는다", async () => {
+  const r = rig(); r.ka.setCfg({ on: true, every: 2 }); await r.send(); await r.doze(4 * MIN); assert.equal(runs(r.calls).length, 1); assert.equal(r.ka.status().last.verdict, "hit"); r.ka.retire();
+  const m = rig({ cached: 0 }); m.ka.setCfg({ on: true, every: 2 });
+  for (let i = 1; i <= 3; i++) { await m.send(); await m.doze(4 * MIN); assert.equal(runs(m.calls).length, i, "쉬지 않고 매번 해 본다"); assert.equal(m.ka.status().stopWhy, "late"); assert.equal(m.ka.status().restUntil, 0); }
+  m.ka.retire(); globalThis.__duskPingBodies = [];
+  assert.equal(cold(0, { every: 2 }, 5 * MIN), false); assert.equal(cold(0, { every: 2 }, 5 * MIN + 1), true); assert.equal(cold(0, { every: 50 }, 51 * MIN), false, "간격을 길게 정했으면 그 간격을 따른다");
+  assert.equal(slept(0, 1e9), false); assert.equal(slept(1000, 1000 + SLIP_MS), false); assert.equal(slept(1000, 1001 + SLIP_MS), true);
+});
+test("신고 #363: 예전에 까닭 없이 적어 둔 6시간 쉼은 풀고, 새로 적은 쉼은 지킨다", async () => {
+  globalThis.__duskProviderUsage = []; const fin = [{ role: "user", content: "hi" }], cfg = { on: true, every: 2, idle: 30 };
+  for (const [rv, n] of [[undefined, 1], [2, 0]]) {
+    const r = rig({ plugin: true }); r.ka.retire(); r.store.set(KA_KEY, JSON.stringify({ rest: { "plugin|": r.now() + 5 * 60 * MIN }, rv }));
+    const k = createKeepAlive(r.api, { now: r.now, timers: r.timers, viaPlugin: () => true }); k.setCfg(cfg); k.noteSent({ key: r.key, sentAt: r.now() }); k.noteFinal(fin); await r.advance(3 * MIN);
+    assert.equal(runs(r.calls).length, n); assert.equal(k.status().stopWhy, n ? "" : "rest"); assert.equal(k.status().restUntil > 0, !n); k.retire();
+  }
+  globalThis.__duskProviderUsage = [];
+});
+test("신고 #363: 쉬는 연결이면 메시지를 막 보낸 뒤에도 쉬는 중이라고 알리고, 껐다 켜면 바로 풀린다", async () => {
+  globalThis.__duskPingBodies = []; const r = rig({ cached: 0 }), cfg = { on: true, every: 2, idle: 30 }; r.ka.setCfg(cfg); for (let i = 0; i < 2; i++) { await r.send(); await r.advance(3 * MIN); }
+  assert.match(keepAliveSay(r.ka.status()).t, /식어 있어서 멈췄어요.*까지 쉬어요\. 껐다 켜면/); assert.match(keepAliveLine(r.ka.status()), /까지 쉬어요\)\. 껐다 켜면/);
+  await r.send(); assert.equal(r.ka.status().stopWhy, "rest"); assert.equal(keepAliveSay(r.ka.status()).ok, false); assert.equal(r.ka.status().nextAt, null);
+  r.ka.setCfg({ ...cfg, on: false }); assert.equal(keepAliveSay(r.ka.status()), null); r.ka.setCfg(cfg); assert.deepEqual(keepAliveSay(r.ka.status()), { ok: false, t: "다음 메시지부터 지켜요." }, "켠 직후엔 나가지 않을 시각을 보이지 않는다");
+  await r.send(); assert.equal(keepAliveSay(r.ka.status()).ok, true); await r.advance(3 * MIN); assert.equal(runs(r.calls).length, 3, "다시 해 본다"); r.ka.retire(); globalThis.__duskPingBodies = [];
+});
+test("신고 #363: 간격을 바꾸면 기다리던 핑도 그 간격으로 옮긴다", async () => {
+  const r = rig(); r.ka.setCfg({ on: true, every: 10, idle: 30 }); await r.send(); await r.advance(1 * MIN); r.ka.setCfg({ on: true, every: 2, idle: 30 }); await r.advance(1.5 * MIN); assert.equal(runs(r.calls).length, 1); r.ka.retire(); globalThis.__duskPingBodies = [];
 });
