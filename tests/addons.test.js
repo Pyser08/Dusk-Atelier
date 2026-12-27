@@ -408,3 +408,15 @@ test("12-25: 꺼 둔 애드온을 업데이트해도 필요한 애드온(장기�
   const off = await run(false); assert.equal(off.idx.cache.version, "2.0.0", "업데이트는 받는다"); assert.equal(off.idx.cache.on, false); assert.equal(off.idx.memory.on, false, "장기기억은 꺼진 그대로"); assert.equal(off.on, false); assert.deepEqual(off.pulled, []);
   const on = await run(true); assert.equal(on.idx.memory.on, true); assert.deepEqual(on.pulled, ["memory"]);
 });
+test("2.8.0 본체가 앞 버전으로 물러나면: 앞 버전 애드온이 맞으면 그것으로, 아니면 끄지 않고 이번만 쉰다", async () => {
+  const kv = new Map(), store = { getItem: async (k) => kv.get(k) ?? null, setItem: async (k, v) => { kv.set(k, v); }, removeItem: async (k) => { kv.delete(k); } }, files = {}, log = [];
+  const make = (core) => createAddons({ getLocalPluginStorage: () => store, pluginStorage: store }, { core, log: () => {}, fetcher: async (_a, u) => { const url = u.split("?")[0]; return url.endsWith("addons.json") ? files.manifest : files[url] ?? null; }, importer: async (code) => ({ activate: async (_x, ctx) => { log.push([code, ctx.version]); return {}; } }) });
+  const put = async (version, body, minCore) => { files["https://x/a.js"] = body; files.manifest = JSON.stringify({ format: 1, addons: [{ id: "a", name: "A", version, minCore, url: "https://x/a.js", sha256: await H(body), hooks: false }] }); };
+  // 1.0.0(2.8.0부터) → 1.1.0(2.8.1부터). 본체가 2.8.0으로 물러나면 1.0.0으로 켠다. 오류가 난 것은 아니므로 오류 표시는 남기지 않는다
+  let A = make("2.8.1"); await put("1.0.0", "하나", "2.8.0"); await A.loadManifest(); await A.install("a"); await put("1.1.0", "둘", "2.8.1"); await A.check({ force: true }); await A.dispose(); log.length = 0;
+  A = make("2.8.0"); await A.boot(); assert.deepEqual(log, [["하나", "1.0.0"]]); let i = (await A.getIndex()).a; assert.equal(i.on, true); assert.equal(i.rolledBack, undefined); await A.check({ force: true }); assert.equal((await A.getIndex()).a.version, "1.0.0"); await A.dispose();
+  // 앞 버전이 없으면 켜지 않지만 켜 둔 표시는 남는다 → 본체가 다시 올라가면 켜진다
+  kv.clear(); log.length = 0; A = make("2.8.1"); await A.loadManifest(); await A.install("a"); await A.dispose(); log.length = 0;
+  A = make("2.8.0"); await A.boot(); assert.deepEqual(log, []); assert.equal(A.running("a"), false); i = (await A.getIndex()).a; assert.equal(i.on, true); assert.equal(i.error, undefined); await A.dispose();
+  A = make("2.8.1"); await A.boot(); assert.deepEqual(log, [["둘", "1.1.0"]]); await A.dispose();
+});

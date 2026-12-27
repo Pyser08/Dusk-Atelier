@@ -62,8 +62,10 @@ export const moduleUrls = {
   manifest: (u) => { const m = toJsdelivr(String(u).replace(/addons\.json(\?.*)?$/, "addons.json.mjs")); return m; },
   file: (a) => toJsdelivr(String(a.url).replace(/\/([\w-]+)\.js(\?.*)?$/, (_, id) => `/${id}.${a.sha256.slice(0, 12)}.mjs`))
 };
+// 2.8.0: 시작점이 있으면 import를 맡긴다(받아 둔 본체는 blob 모듈이라 직접 부르면 브라우저에 따라 막힐 수 있다)
+const importUrl = (url) => (typeof globalThis.__duskCore?.load === "function" ? globalThis.__duskCore.load(url) : import(/* webpackIgnore: true */ url));
 export async function importModuleText(url) {
-  const m = await import(/* webpackIgnore: true */ url);
+  const m = await importUrl(url);
   return typeof m?.default === "string" ? m.default : null;
 }
 // UTF-8 바이트가 한 글자씩(latin1) 풀린 문자열을 되돌린다. 그런 문자열이 아니면 null.
@@ -81,7 +83,7 @@ export async function fetchText(api, url) {
 export async function importCode(code, id = "addon") {
   const src = `${code}\n//# sourceURL=dusk-addon-${id}.js`;
   const url = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
-  try { return await import(/* webpackIgnore: true */ url); } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+  try { return await importUrl(url); } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
 }
 
 
@@ -185,6 +187,12 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
         const req = (v.requires ?? []).filter((r) => r !== id && !stack.has(r));
         const ok = await Promise.all(req.map((r) => (idx[r] && idx[r].on !== false && ids.includes(r) ? launch(r, new Set([...stack, id])) : Promise.resolve(false))));
         if (ok.some((x) => !x) || req.some((r) => !running.has(r))) { log(`${id}: 필요한 애드온(${v.requires.join(", ")})이 켜져 있지 않아 시작하지 않았어요`); return false; }
+        // 2.8.0: 본체가 앞 버전으로 물러나면 더 새 본체가 필요한 애드온은 켤 수 없다. 앞 버전이 맞으면 그것으로, 아니면 끄지 않고 이번만 건너뛴다(본체가 다시 올라가면 켜진다)
+        if (v.min && cmpVer(v.min, core) > 0) {
+          codes.delete(id);
+          if (v.prev && !(v.prev.min && cmpVer(v.prev.min, core) > 0) && await rollback(id, idx, false)) return running.has(id);
+          log(`${id} v${v.version}: Dusk v${v.min} 이상이 필요해서 이번에는 켜지 않았어요`); return false;
+        }
         // 코드 글은 넘기고 바로 놓는다: 아래 autoTimer가 이 자리를 계속 쥐고 있어서, 다 켠 뒤에도 애드온 코드 글(합쳐 8MB쯤)이 남아 있었다
         const code = codes.get(id); codes.delete(id);
         try { await start(id, await codeOf(id, code), v.version); return true; }
@@ -211,12 +219,12 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
   // Dusk 창을 열 때 부른다: 마지막 확인이 10분 넘었으면 확인
   const checkSoon = () => (now() - lastCheck >= SOON_EVERY ? check({ force: true }) : Promise.resolve({ updates: [], held: [] }));
 
-  async function rollback(id, idx) {
+  async function rollback(id, idx, failed = true) {
     const v = idx[id], code = await store.getItem(PREV(id)).catch(() => null);
     if (!v?.prev || typeof code !== "string") return false;
     try { await start(id, code, v.prev.version); } catch { return false; }
     await store.setItem(CODE(id), code);
-    idx[id] = { version: v.prev.version, sha256: v.prev.sha256, on: true, at: now(), rolledBack: v.version };
+    idx[id] = { version: v.prev.version, sha256: v.prev.sha256, min: v.prev.min, requires: v.requires, on: true, at: now(), rolledBack: failed ? v.version : undefined };
     await setIndex(idx, [id]);
     log(`${id} v${v.version} 대신 v${v.prev.version}로 되돌렸어요`);
     return true;
@@ -330,7 +338,7 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
     const idx = await getIndex(), cur = idx[id];
     if (cur) { const old = await store.getItem(CODE(id)).catch(() => null); if (typeof old === "string") { await store.setItem(PREV(id), old).catch(() => {}); } }
     if (!await saveCode(id, code)) log(`${id}: 기기 저장 공간이 부족해 코드를 저장하지 못했어요(다음 시작 때 다시 받아요)`);
-    idx[id] = { version: a.version, sha256: a.sha256, on: cur?.on ?? true, at: now(), prev: cur ? { version: cur.version, sha256: cur.sha256 } : undefined, requires: a.requires?.length ? a.requires : undefined, ch: testCh ? "test" : undefined };
+    idx[id] = { version: a.version, sha256: a.sha256, on: cur?.on ?? true, at: now(), min: a.minCore !== "0.0.0" ? a.minCore : undefined, prev: cur ? { version: cur.version, sha256: cur.sha256, min: cur.min } : undefined, requires: a.requires?.length ? a.requires : undefined, ch: testCh ? "test" : undefined };
     await setIndex(idx, [id]);
     if (cur?.version && cmpVer(a.version, cur.version) > 0) { const notes = notesBetween(a.notes, cur.version, a.version); if (notes.length) await addNotes({ id, name: a.name, from: cur.version, to: a.version, notes }).catch(() => {}); }
     const now_ = applyNow ?? true;   // 훅 애드온도 바로(addonscope가 예전 훅을 떼 준다)

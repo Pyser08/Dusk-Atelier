@@ -74,6 +74,8 @@ npm ci            # 막히면: esbuild·acorn·eslint-scope를 /opt/npm-tools/no
 6-1. **기능 설명이 바뀌거나 새 기능이 생기면 안내서 사이트(`docs/site/guide/*.html`)도 같이 고친다**(사용자 지시). 내용은 CHANGELOG·코드 문구 기준. 아카 글(`docs/arca/v*.html`)은 사용자가 요청할 때만.
 7. 작업을 마칠 때 **`HandOff/STATE.md`의 "남은 일"과 변경 요약을 최신으로 고친다**(다음 AI가 이어받는 기준. 끝낸 항목은 `[x]`, 새로 발견한 문제는 추가).
 7-1. **배포(사용자 상시 허락, 11-24)**: 클라우드 세션은 태그·addons 브랜치 push가 막힌다 → 작업 브랜치를 push한 뒤 GitHub 도구 `actions_run_trigger`로 `deploy.yml`(inputs: branch=작업 브랜치, addons=true)을 실행하고 결과를 확인한다. 로컬이면 `npm run release`. 버전 올림·CHANGELOG도 배포 요청이 있으면 함께 한다.
+7-2. **본체 자동 업데이트(2.8.0)**: 배포하면 `tools/publish-core.mjs`가 `core` 브랜치에 본체를 올리고, 그 순간 켜 둔 사람 모두에게 퍼진다. 시작점(`src/boot/`)은 이미 깔린 것을 고칠 수 없으니(리스의 + 버튼으로만 바뀜) 되도록 건드리지 말고, 꼭 고쳐야 하면 `src/boot/coreupdate.js`의 `LOADER`를 올린다. 고친 뒤에는 `node tests/e2e/run-coreupdate.mjs`(HOST=RisuAI·PocketRisu·RisuBard, BROWSER=firefox)로 확인한다.
+   - **서명 열쇠**: 본체 목록(`core.json`)은 개인 열쇠로 서명한 것만 시작점이 받는다. 열쇠는 저장소에 없다: 사용자 맥의 `~/.dusk/core-sign.pem`, 깃허브 배포는 저장소 비밀값 `DUSK_CORE_KEY`. 없으면 `release.mjs`가 맨 처음에 멈춘다(`node tools/core-key.mjs check`로 확인). 열쇠 내용을 화면·파일·커밋에 적지 않고, 새로 만들지도 않는다(바꾸면 모두가 + 버튼을 다시 눌러야 한다).
 8. 참고: main에 push(머지)되면 `release.yml`이 package.json 버전으로 GitHub 릴리스를 자동 생성한다 → 그래서 main은 사용자 지시 없이는 건드리지 않는다.
 
 ## 6. 반드시 지킬 규칙

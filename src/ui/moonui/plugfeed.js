@@ -15,7 +15,7 @@ export function createPlugFeed(ctx, { changed }) {
   const cel = () => (ctx.cellar ??= ctx.memory?.cellar ?? createCellar(ctx.api));
   let sv = null, list = [], upd = null, io = [], perms = {}, reload = false, run = 0;
   const can = () => hasPluginEdit(sv), mgr = () => mgrOf(ctx, sv), at = (i) => list.find((p) => p.order === +i);
-  const out = () => changed({ pgs: list.map((p) => ({ i: p.order, k: p.name, n: p.displayName, d: [p.category, p.version && `버전 ${p.version}`].filter(Boolean).join(", ") || p.name, v: p.version || "", on: p.enabled, self: p.self, dup: p.dup, al: p.alias, ct: p.category, up: upd?.[p.name]?.hasUpdate ? upd[p.name].latest : "", url: p.updateURL, io: io.find((e) => e.pluginName === p.name)?.id ?? "" })),
+  const out = () => changed({ pgs: list.map((p) => (p.self && ctx.coreUp ? { ...p, version: ctx.coreUp.status().running } : p)).map((p) => ({ i: p.order, k: p.name, n: p.displayName, d: [p.category, p.version && `버전 ${p.version}`].filter(Boolean).join(", ") || p.name, v: p.version || "", on: p.enabled, self: p.self, dup: p.dup, al: p.alias, ct: p.category, up: upd?.[p.name]?.hasUpdate ? upd[p.name].latest : "", url: p.updateURL, io: io.find((e) => e.pluginName === p.name)?.id ?? "" })),
     pgc: { can: can(), reload, ready: true, checked: !!upd, io: io.length, perms: Object.values(perms).filter((x) => x?.allow).length } });
   async function load(fresh) {
     const my = ++run, base = await P.listPlugins(ctx.api).catch(() => []);
