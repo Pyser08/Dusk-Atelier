@@ -1,7 +1,7 @@
 // 12-27 사용자: 체위·장소·플레이 첫 목록은 AI에게 묻지 않고 프로그램이 수치·성격으로 고른다
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fillPositions, maybeMinor, aboutOf, eraOf, PICK_LISTS } from "../src/engine/positionpick.js";
+import { fillPositions, aboutOf, eraOf, PICK_LISTS } from "../src/engine/positionpick.js";
 import { normalizeNsfw, cleanPosLabel, NSFW_RULES, NSFW_ADULT_RULES, NSFW_SHAPE, NSFW_ADULT_SHAPE, nsfwInjectLine } from "../src/engine/nsfwprofile.js";
 
 const N = (sexual = 50, axes = {}) => normalizeNsfw({ sexual: Object.fromEntries(["eroticInterest", "sexualSpontaneity", "sexualOpenness", "sexualMomentum"].map((k) => [k, typeof sexual === "number" ? sexual : sexual[k] ?? 50])), axes });
@@ -39,20 +39,20 @@ test("이미 목록이 있거나 직접 고친 프로필, 수치가 없는(AI가
   const mine = { ...N(50), by: "user" }; assert.equal(fillPositions(mine, { about: ADULT }), mine);
   const gen = normalizeNsfw({ axes: { initiative: 60 } }); assert.equal(fillPositions(gen, { about: ADULT }), gen); assert.equal(fillPositions(null, {}), null);
 });
-test("기록에 미성년이나 학생으로 적힌 인물에게는 고르지 않는다", () => {
-  for (const t of ["17세, 검도부", "나이: 16", "열일곱 살 소년", "고등학생이며 반장", "여고생", "중학교 2학년", "고2", "초등학생", "게헨나 학원 2학년, 선도부", "학생회 소속 학생", "어른스러운 학생", "대학 입시를 준비하는 학생", "10대 후반", "마을의 어린 소녀", "외모는 14살, 실제로는 300살", "아직 성인이 아닌 학생", "a 16-year-old high school student", "Age: 15", "a quiet student", "미성년자"]) {
-    assert.equal(maybeMinor(t), true, t); const n = N(70); assert.equal(fillPositions(n, { seed: "m", about: t }), n, t); assert.equal(n.positions.length, 0);
+test("인물 소개의 나이와 학생 표기는 자동 선택 결과에 영향을 주지 않는다", () => {
+  const profile = N(70);
+  const seed = "same-person";
+  const expected = fillPositions(profile, { seed, about: ADULT }).positions;
+  for (const about of ["고등학생", "나이: 17", "a quiet student", ""]) {
+    assert.deepEqual(fillPositions(profile, { seed, about }).positions, expected, about);
   }
 });
-test("어른은 막지 않는다: 어린 시절 이야기, 나이 차이, 대학생, 나이를 모르는 어른", () => {
-  for (const t of [ADULT, "다섯 살 때 부모를 잃은 32세 형사", "7살 때 고아가 된 용병. 28세", "남편보다 3살 연상, 34세 의사", "21세 대학생", "대학생", "고등학교 동창과 결혼한 회사원", "20대 후반 바리스타", "300세 엘프 여왕", "14세기에 태어난 흡혈귀", "왕국 기사단장", "a 25-year-old college student", ""]) assert.equal(maybeMinor(t), false, t);
-});
-test("그 인물 자신을 적은 글만 본다: '아는 것'에 나온 다른 사람의 나이는 섞지 않는다", () => {
+test("인물 소개에 기본 정보와 성격 요약을 쓰고 지식 절은 제외한다", () => {
   const doc = { title: "서지안", tags: ["편집자"], sections: [{ heading: "인물 개요", body: ADULT, provenance: { slotId: "core.identity" } }, { heading: "알고 있는 정보", body: "조카가 중학생이다", provenance: { slotId: "core.knowledge" } }] };
-  assert.equal(maybeMinor(aboutOf(doc, { summary: "차분하다" })), false); doc.sections[0].body = "고등학생"; assert.equal(maybeMinor(aboutOf(doc)), true);
+  assert.equal(aboutOf(doc, { summary: "차분하다" }), ["서지안", "편집자", ADULT, "차분하다"].join("\n"));
 });
 test("준비된 이름은 화면에서 쓰는 이름 그대로다", () => { for (const list of Object.values(PICK_LISTS)) for (const [label] of list) if (label !== "옆으로 누워서") assert.equal(cleanPosLabel(label), label); });
-test("저장까지: AI가 만들어 준 어른만 채우고, 거절된 인물과 학생은 비워 둔다. AI 호출은 늘지 않는다", async () => {
+test("저장까지: 모델이 수치를 준 인물은 한 호출로 목록을 채운다", async () => {
   const { ensureProfiles } = await import("../src/data/profileseed.js");
   const doc = (id, title, body) => ({ id, type: "Character", title, sections: [{ heading: "인물 개요", body, provenance: { slotId: "core.identity" } }] });
   const documents = { a: doc("a", "서지안", ADULT), b: doc("b", "이도현", "34세 형사"), c: doc("c", "한유리", "고등학교 2학년 학생"), d: doc("d", "최가람", "도예가") };
@@ -64,9 +64,9 @@ test("저장까지: AI가 만들어 준 어른만 채우고, 거절된 인물과
     store: { getFolder: async () => structuredClone(folder), updateFolder: async (_a, _b, fn) => { fn(folder); return folder; } } };
   await ensureProfiles(memory, { max: 5 });
   assert.equal(calls.length, 1, "호출은 한 번"); const n = (k) => folder.nsfw[k].positions.length;
-  assert.deepEqual([n("a"), n("b"), n("c"), n("d")], [15, 0, 0, 0]); assert.ok(likes(folder.nsfw.a).includes("소파")); assert.equal(folder.nsfw.a.human.speech[0], "음", "일반 칸은 그대로");
+  assert.deepEqual([n("a"), n("b"), n("c"), n("d")], [15, 0, 15, 15]); assert.ok(likes(folder.nsfw.a).includes("소파")); assert.equal(folder.nsfw.a.human.speech[0], "음", "일반 칸은 그대로");
 });
-test("‘다시 만들기’도 프로그램이 고른다: 어른은 새 목록, 거절되면 예전 것 그대로, 학생은 비움", async () => {
+test("‘다시 만들기’는 새 목록을 고르고 모델이 거절하면 이전 목록을 보존한다", async () => {
   const { regenerate } = await import("../src/ui/screens/memory/nsfwcard.js");
   const doc = (id, title, body) => ({ id, type: "Character", title, sections: [{ heading: "인물 개요", body, provenance: { slotId: "core.identity" } }] }), documents = { a: doc("a", "서지안", ADULT), c: doc("c", "한유리", "고등학생") };
   const wiki = { documents, people: { profiles: { a: { summary: "차분함" }, c: { summary: "활발함" } } } }, folder = { wiki, nsfw: {} }; let answer = { sexual: { eroticInterest: 60 } };
@@ -75,5 +75,5 @@ test("‘다시 만들기’도 프로그램이 고른다: 어른은 새 목록,
   assert.equal(await regenerate(env, documents.a, { quiet: true }), true); const first = folder.nsfw.a.positions; assert.equal(first.length, 15);
   folder.nsfw.a.at = "2026-12-01T00:00:00.000Z"; await regenerate(env, documents.a, { quiet: true }); assert.notDeepEqual(folder.nsfw.a.positions.map((p) => p.label), first.map((p) => p.label), "다시 만들면 달라진다");
   const kept = folder.nsfw.a; answer = null; await regenerate(env, documents.a, { quiet: true }); assert.equal(folder.nsfw.a, kept);
-  answer = { sexual: { eroticInterest: 60 } }; await regenerate(env, documents.c, { quiet: true }); assert.deepEqual(folder.nsfw.c.positions, []);
+  answer = { sexual: { eroticInterest: 60 } }; await regenerate(env, documents.c, { quiet: true }); assert.equal(folder.nsfw.c.positions.length, 15);
 });

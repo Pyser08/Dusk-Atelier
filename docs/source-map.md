@@ -458,7 +458,7 @@
 - `personview.js` (80줄) 인물 페이지용 순수 로직: 위키 문서 찾기 → '지금 상태' 카드, Dusk 기록·위키 변화·관계·약… — TL_FILTERS, findDoc, stateOf, timelineOf, countsOf
 - `pmstats.js` (53줄) 유미(Provider Manager)가 스스로 남기는 '사용량 통계'에서 이번 답의 토큰을 읽는다(순… — PM_STATS_KEY, unpackStats, statRows, statDelta, pickStat
 - `pool.js` (9줄) 12-10 속도(사용자): 서로 기다릴 필요 없는 AI 호출을 최대 n개씩 동시에. 결과는 넣은 순서… — PAR_CALLS, pool
-- `positionpick.js` (63줄) 성인 프로필의 체위·장소·플레이 첫 목록을 프로그램이 고른다(순수, AI 호출 없음). — PICK_LISTS, eraOf, maybeMinor, aboutOf, worldOf
+- `positionpick.js` (53줄) 성인 프로필의 체위·장소·플레이 첫 목록을 프로그램이 고른다(순수, AI 호출 없음). — PICK_LISTS, eraOf, aboutOf, worldOf, fillPositions
 - `pot-dedupe.js` (36줄) 같은 이름 인물을 새 문서로 또 만들지 않게 하는 보정(Dusk 쪽 코드). 리스바드 BardWiki… — redirectDuplicateCreates
 - `potmodelsfill.js` (12줄) 신고 #53(장기기억 애드온, 순수): 간단 설정 '내 API'는 주소 칸이 없는 공급자(OpenRo… — potModelsFilled
 - `pregedit.js` (54줄) 12-05 임신 상태 직접 바꾸기(순수). 위키 '월경·임신' 칸(cycle.state)과 나의 주기… — PREG_MAX_WEEKS, pregWeeks, editPregnancy, editCycleDay, cycleDayNow

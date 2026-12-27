@@ -24,16 +24,6 @@ const COUNT = { position: [3, 1], place: [3, 2], play: [4, 2] };   // [좋아함
 const OLD_RE = /마법|마왕|왕국|제국|황제|황녀|공작|백작|영지|기사단|용사|드래곤|엘프|던전|무림|강호|조선|중세|궁궐|모험가/g, NOW_RE = /스마트폰|휴대폰|핸드폰|지하철|편의점|회사|카페|아파트|자동차|인터넷|유튜브|버스|노트북|택시/g;
 export const eraOf = (t) => { const s = String(t ?? ""), a = (s.match(OLD_RE) ?? []).length, b = (s.match(NOW_RE) ?? []).length; return a >= 2 && a > b * 2 ? "old" : "now"; };
 
-// 기록에 미성년이나 학생으로 적힌 인물에게는 고르지 않는다. 예전엔 AI가 거절해서 걸러졌는데, 프로그램이 고르면 그 거름이 없어지기 때문이다.
-// 성인 프로필 자체를 막거나 나이를 묻는 기능이 아니라 이 고르기만의 조건이다. 애매하면(학생·소녀인데 어른이라는 말이 없음) 비워 둔다
-const AGE = /(?<![\d.,])(\d{1,4})\s*(?:살|세(?!기|대|트|계|상|력|면))(?!\s*(?:때|적|무렵|시절|부터|까지|에|이전|이후|연상|연하|차이|터울|위|아래|많|어린|어리|더))|\b(\d{1,4})[\s-]*years?[\s-]*old\b|\bage[d:]?\s*:?\s*(\d{1,3})\b|나이\s*[:：은는]?\s*(\d{1,4})(?!\s*(?:차|살 (?:연|차)))/gi;
-const YOUNG = /미성년|초등학생|중학생|고등학생|여고생|남고생|여중생|남중생|(?:초등학교|중학교|고등학교|여고|남고|여중|남중)\s*(?:\d\s*학년|재학|에 다니|학생)|(?<![가-힣])[초중고][1-6](?![가-힣\d])|(?<!\d)10대(?!\s*(?:때|시절))|십대|열(?:한|두|세|네|다섯|여섯|일곱)\s*살|어린\s?(?:소녀|소년|아이)|꼬마|아동|유아|\b(?:minor|underage|preteen|teenager?|high[\s-]?school(?:er| student)|middle[\s-]?school(?:er)?|elementary[\s-]?school(?:er)?|loli|shota)\b/i;
-const UNSURE = /학생|학년|소녀|소년|학원|교복|\b(?:student|schoolgirl|schoolboy|girl|boy)\b/i, GROWN = /대학(?:생|원생|교\s*\d\s*학년)|성인(?!식|이\s*(?:아|되|안|못))|직장인|회사원|기혼|유부|[2-9]0대|스물|스무\s*살|서른|마흔|\b(?:an adult|adult (?:wo)?man|adult (?:fe)?male|(?:college|university) student|undergraduate)\b/i;
-export function maybeMinor(text) {
-  const s = String(text ?? ""), ages = [...s.matchAll(AGE)].map((m) => Number(m[1] ?? m[2] ?? m[3] ?? m[4])).filter((n) => n > 0);
-  if (ages.some((n) => n < 18) || YOUNG.test(s)) return true;
-  return UNSURE.test(s) && !ages.length && !GROWN.test(s);
-}
 // 위키 문서에서 그 인물 자신을 적은 글(이름·태그·기본정보)과 성격 요약
 export function aboutOf(doc, profile = null, extra = "") {
   const secs = (doc?.sections ?? []).filter((s) => { try { return s?.provenance?.slotId === "core.identity" || isCharacterOverviewSection(s); } catch { return false; } }).map((s) => s.body ?? "");
@@ -43,9 +33,9 @@ export const worldOf = (scope) => Object.values(scope?.documents ?? {}).slice(0,
 
 const WHY = { i: ["성적 관심이 높음", "성적 관심이 낮음"], s: ["즉흥적임", "즉흥적이지 않음"], o: ["개방적임", "개방적이지 않음"], m: ["추진력이 강함", "추진력이 약함"], l: ["주도적임", "이끌리는 편"], p: ["남의 눈을 신경 쓰지 않음", "남의 눈을 신경 씀"], x: ["강한 쪽을 좋아함", "부드러운 쪽을 좋아함"], d: ["직접적임", "돌려 말하는 편"] };
 const nk = (s) => String(s ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
-// n: normalizeNsfw 결과. 이미 목록이 있거나, 직접 고쳤거나, AI가 준 수치가 없거나, 미성년으로 보이면 그대로 돌려준다
+// n: normalizeNsfw 결과. 기존 목록이 있거나 직접 편집한 프로필이거나 AI 수치가 없으면 그대로 돌려준다.
 export function fillPositions(n, { seed = "", about = "", world = "", taste = "", limits = [] } = {}) {
-  if (!n || n.by === "user" || (n.positions ?? []).length || !Object.keys(n.sexual ?? {}).length || maybeMinor(about)) return n;
+  if (!n || n.by === "user" || (n.positions ?? []).length || !Object.keys(n.sexual ?? {}).length) return n;
   const S = n.sexual, A = n.axes ?? {}, g = (v) => (Number.isFinite(v) ? (v - 50) / 50 : 0);
   const v = { i: g(S.eroticInterest), s: g(S.sexualSpontaneity), o: g(S.sexualOpenness), m: g(S.sexualMomentum), l: g(A.initiative), p: g(A.publicOpenness), x: g(A.extremity), d: g(A.directness) };
   const era = eraOf(`${world}\n${about}`), no = (limits ?? []).map(nk).filter(Boolean), text = String(taste ?? ""), out = [];
