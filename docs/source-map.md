@@ -19,7 +19,7 @@
 
 ## 파일 목록
 ### src/
-- `addonlib.gen.js` (1114줄) 자동 생성(node tools/build-addons.mjs) — 고치지 마세요. 애드온이 쓰는 코어… — LIB
+- `addonlib.gen.js` (1116줄) 자동 생성(node tools/build-addons.mjs) — 고치지 마세요. 애드온이 쓰는 코어… — LIB
 - `main.js` (469줄) 
 
 ### src/cellar/
@@ -545,10 +545,11 @@
 - `websearch.js` (121줄) 웹 검색·가져오기 도구 (v1.8.1, 순수). 검색 서비스별 요청/응답 해석 + 주소 안전 검사(S… — WEB_LIMITS, WEB_PROVIDERS, webReady, buildSearch, parseSearch
 - `wikiedit.js` (66줄) 인물 위키 화면이 쓰는 순수 함수: 빈 인물 만들기 · 문서 관리(이름·별칭·태그·연결 문서) · 인… — PROFILE_FIELDS, PROFILE_AXES, listOf, createBlankPerson, editDocMeta
 - `wikihealth.js` (53줄) 위키 점검(순수 함수): 중복 이름, 내용 없는 인물 문서, Dusk 기록과 이어지지 않은 문서, 끊… — unlinkedDocs, linkDocs, diagnoseWiki
+- `wikilimits.js` (41줄) 인물 위키의 '아는 것·비밀' 항목 상한과 중요도(순수, 다른 모듈을 부르지 않는다 — 위키 정리와 … — PRUNE_LIMITS, PRUNE_FLOORS, SAFE_TOTAL, similar, importance
 - `wikilinks.js` (95줄) 2.4.0 위키 연결: 인물·장소·물건·세력·목표·소문·장면·관계가 서로를 가리키게 하는 색인(순수 … — LINK_KINDS, buildLinkIndex
 - `wikilore.js` (85줄) 인물 위키의 '정리된 정보'를 봇 로어북(globalLore) 항목으로 바꾸는 순수 함수 (v1.8.… — WIKI_LORE_MARK, nameKeyOf, wikiLoreText, wikiLoreEntry, wikiLoreCandidates
 - `wikimode.js` (9줄) 인물 위키 흐름(리수폿 llm-client)이 쓸 리스 모델 모드(애드온 전용). — wikiRisuMode
-- `wikiprune.js` (49줄) 장기기억 애드온: 인물 위키의 쌓이기만 하는 칸(알고 있는 정보·비밀)이 너무 많아지면 중요도 낮은 … — PRUNE_LIMITS, similar, importance, pruneWiki
+- `wikiprune.js` (31줄) 장기기억 애드온: 인물 위키의 쌓이기만 하는 칸(알고 있는 정보·비밀)이 너무 많아지면 중요도 낮은 … — pruneWiki, PRUNE_LIMITS, PRUNE_FLOORS, SAFE_TOTAL, similar
 - `wikisort.js` (24줄) 12-09 신고 #123(건의, 순수): 위키 인물 목록 순서 고르기. 지나가는 인물이 많아 중요한 … — WIKI_SORTS, sortWikiRows
 - `workshop.js` (56줄) 봇빌더(risu_story_workshop) 연동 — 순수 함수 (v1.8.1) — WORKSHOP_PLUGIN, WORKSHOP_INTEROP_ID, HANDOFF_TTL, WORKSHOP_FIELDS, makeHandoff
 - `zipwrite.js` (71줄) — crc32, createZip
