@@ -43,6 +43,13 @@ test("#365 정리하다 한도에 걸린 것은 연속 실패로 세지 않는�
   const w = await world([40000]), r = w.make(); for (let k = 0; k < 4; k++) { w.q.left = 1; await r.backfill(0, 0, {}); } const b = (await w.store.getIndex()).bots?.c1; assert.ok(!b?.paused && !b?.fails, JSON.stringify(b));
   const x = await world([2000]), q = x.make(); x.q.reply = () => "죄송하지만 할 수 없어요"; await q.backfill(0, 0, {}); assert.ok((await x.store.getIndex()).bots.c1.fails > 0, "다른 실패는 전처럼 센다");
 });
+test("#365 멈춘 자동 기록은 정리가 성공하거나 기억을 다시 켜면 풀린다(새 화면에는 푸는 버튼이 없었다)", async () => {
+  const stop = (w) => w.store.updateIndex((i) => { i.bots.c1 = { ...(i.bots.c1 ?? { on: true, ignore: [] }), paused: true, fails: 5 }; }), bot = async (w) => { const b = (await w.store.getIndex()).bots.c1; return [!!b.paused, b.fails]; };
+  const w = await world([2000]); await stop(w); await w.make().backfill(0, 0, {}); assert.deepEqual(await bot(w), [false, 0]);
+  const { createSwitches } = await import("../src/data/memoryswitches.js"), sw = createSwitches({ api: w.api, store: w.store });
+  for (const on of [() => sw.setMemory("c1", true, "t1"), () => sw.setMemory("c1", true), () => sw.setMemoryEverywhere(true)]) { await stop(w); await on(); assert.deepEqual(await bot(w), [false, 0]); }
+  await stop(w); await sw.setMemoryEverywhere(false); assert.deepEqual(await bot(w), [true, 5], "끌 때는 그대로");
+});
 test("#365 인물별로 묻다가 한도에 걸리면 덜 읽은 채 ‘끝남’으로 두지 않는다", async () => {
   const w = await world([3000]), r = w.make(); w.q.left = 1;   // 개요만 되고 인물별 질문에서 429
   const out = await r.backfill(0, 0, {}); assert.match(String(out.paused), /429/); assert.equal((await w.plan(r)).done, 0); w.q.left = 100; await r.backfill(0, 0, {}); assert.equal((await w.plan(r)).done, 1); assert.equal(w.twice(), 0);

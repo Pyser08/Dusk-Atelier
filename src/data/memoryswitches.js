@@ -41,6 +41,7 @@ async function readCur(api, ci, ti) {
 // 열린 채팅 정보 캐시: 봇·채팅 위치(ci:ti)가 같으면 30초 동안 캐릭터 통째 복사(getCharacterFromIndex)를 다시 하지 않는다.
 // 탭을 오갈 때마다 수백 ms씩 리스 화면까지 멈추던 원인(1.8.3). 위치는 가벼운 호출로 매번 확인하고, 쓰기·창 열기 때(cacheGen) 비운다.
 const CUR_TTL = 30e3;
+const wake = (idx, chaId = null) => { for (const [k, b] of Object.entries(idx.bots ?? {})) if (b?.paused && (chaId == null || k === String(chaId))) { b.paused = false; b.fails = 0; } };
 export function createSwitches({ api, store, flow = null, now = () => Date.now() }) {
   let curMemo = null, curByPos = null;
   async function cachedCurrent(fresh = false) {
@@ -77,15 +78,16 @@ export function createSwitches({ api, store, flow = null, now = () => Date.now()
       const idx = await store.getIndex();
       return { memory: memoryState(idx, chaId, chatId), pot: potState(idx, chaId, chatId), combo: comboOf(idx, chaId, chatId) };
     },
+    // 신고 #365: 연속 실패로 멈춘 자동 기록(bots[].paused)은 이전 화면의 '다시 켜기'로만 풀렸다 → 기억을 켜면 같이 푼다
     // 켜면 전체 기본도 함께 켜서 '이 채팅에서 바로 쓰이게' 한다. 끄면 이 봇만 끈다.
     // 신고 #50 건의: chatId를 주면 이 채팅만 끄고 켠다('이 채팅에서 사용')
     async setMemory(chaId, on, chatId = null) {
-      await store.updateIndex((idx) => { if (chatId != null) setMemoryForChat(idx, chaId, chatId, on); else setMemoryForBot(idx, chaId, on); if (on) setMemoryGlobal(idx, true); }); await store.flush?.();
+      await store.updateIndex((idx) => { if (chatId != null) setMemoryForChat(idx, chaId, chatId, on); else setMemoryForBot(idx, chaId, on); if (on) { setMemoryGlobal(idx, true); wake(idx, chaId); } }); await store.flush?.();
     },
     // 리수폿 켜기·끄기는 언제나 모든 채팅 일괄(2.0.0 버그 4). chaId는 예전 호출과 맞추려고 받기만 한다.
     async setPot(_chaId, on) { return this.setPotAll(on); },
     // 전체 기본(모든 봇): 화면의 고급에서만 쓴다
-    async setMemoryEverywhere(on) { await store.updateIndex((idx) => setMemoryGlobal(idx, on)); await store.flush?.(); },   // 12-25: 모아 쓰기를 기다리는 사이에 새로고침하면 스위치가 되돌아가지 않게 바로 쓴다
+    async setMemoryEverywhere(on) { await store.updateIndex((idx) => { setMemoryGlobal(idx, on); if (on) wake(idx); }); await store.flush?.(); },   // 12-25: 모아 쓰기를 기다리는 사이에 새로고침하면 스위치가 되돌아가지 않게 바로 쓴다
     // 리수폿 일괄: 모든 봇·채팅을 한꺼번에 켜고 끈다(봇별로 따로 끈 것도 지운다)
     async setPotAll(on) { await store.updateIndex((idx) => { setPotGlobal(idx, on); if (!on) idx.settings.potMode = false; else idx.settings.potMode = true; idx.potBots = {}; }); await applyFlow(); },
     async potAllOn() { const idx = await store.getIndex(); return potState(idx, "").on && !Object.values(idx.potBots ?? {}).some((v) => v === false); },

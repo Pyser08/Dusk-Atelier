@@ -275,7 +275,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
       await status({ lastError: String(e?.message ?? e).slice(0, 300) });
       logFailure({ area: "장기 기억 기록", title: `‘${character.name}’ 응답 기록 실패`, error: e, fallback: soft ? "읽은 데까지 저장했어요. 다시 정리하면 이어서 해요" : fails >= MAX_FAILS ? "이 봇의 자동 기록을 멈췄어요" : "다음 응답 때 다시 기록해요",
         ctx: { 봇: character.name, 채팅: chat?.name ?? "", "응답 위치": last, "연속 실패": fails, 모델: (() => { try { const mo = baseModelOf(idx.settings); return [mo?.provider, mo?.model].filter(Boolean).join(" / "); } catch { return ""; } })(), "응답 길이": text?.length ?? 0 } });
-      if (fails >= MAX_FAILS) { await bump(chaId, (b) => { b.paused = true; }); notify(`"${character.name}"의 장기 기억 분석이 ${MAX_FAILS}번 연속 실패해서 이 봇의 자동 기록을 멈췄어요. 기억 탭에서 다시 켤 수 있어요.`); }
+      if (fails >= MAX_FAILS) { await bump(chaId, (b) => { b.paused = true; }); notify(`"${character.name}"의 장기 기억 분석이 ${MAX_FAILS}번 연속 실패해서 이 봇의 자동 기록을 멈췄어요. 기억을 껐다 켜면 다시 시작해요.`); }
       lastTried.delete(tryKey);
       throw e;
     }
@@ -305,7 +305,7 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     // 12-27 중간 기억 증발을 다음엔 바로 가릴 수 있게: 채팅에서 원래 응답을 못 찾아 한꺼번에 숨긴 기록이 있으면 남긴다
     if (hidden >= 5) logEvent({ area: "기억 정리", title: `원래 응답이 채팅에 없어 기록 ${hidden}개를 숨겼어요`, detail: { 봇: character.name, 채팅: chat?.name ?? "", "지금 채팅 길이": messages.length, "분석한 자리": last, 까닭: "응답을 지웠거나 글을 고쳤거나, 리스가 대화를 일부만 넘겼을 때 생겨요. 응답이 돌아오면 저절로 다시 보여요" } });
     if (gaugeOut) await gauge.afterAnalyze(chaId, chatId, gaugeOut).catch((e) => log("게이지 후처리 실패", e?.message ?? e));
-    await bump(chaId, (b) => { b.fails = 0; b.lastRunAt = Date.now(); b.notified = true; });
+    await bump(chaId, (b) => { b.fails = 0; b.paused = false; b.lastRunAt = Date.now(); b.notified = true; });   // 신고 #365: 한 번이라도 되면 멈춘 자동 기록도 다시 시작(paused는 연속 실패로만 켜진다)
     await status({ processed: (idx.status.processed ?? 0) + 1, lastSuccessAt: Date.now(), lastError: "" });
     logEvent({ area: "장기 기억 기록", title: `‘${character.name}’ 응답 기록`, detail: { 채팅: chat?.name ?? "", "응답 위치": last, 합침: !!session.combined, 게이지: !!gaugeOut } });
     modelOf(idx.settings).then((mo) => digestIfNeeded(chaId, chatId, mo)).catch((e) => log("digest 실패", e?.message ?? e));
