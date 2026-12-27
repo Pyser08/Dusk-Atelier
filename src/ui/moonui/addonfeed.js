@@ -29,7 +29,8 @@ export function createAddonFeed(ctx, { toast, changed }) {
     get: (id) => Promise.resolve().then(() => A.install(id)).then(() => load()).then(() => true).catch(fail),
     del: async (id) => { const a = at(id) ?? { id }, c = cid(id), x = { id: c ?? id, name: a.n }; try { if (!(await (c ? confirmRemoveCustom(ctx, x) : confirmRemoveOfficial(ctx, x)))) return false; await (c ? A.removeCustom(c) : A.remove(id)); await load(); return true; } catch (e) { return fail(e); } },
     all: async (ids) => { const r = await A.installMany(ids), bad = r.filter((x) => !x.ok); await load(); toast(bad.length ? `${r.length - bad.length}개 받았어요. 못 받은 것: ${bad.map((x) => x.id).join(", ")}` : `${r.length}개 모두 받았어요`); return !bad.length; },
-    check: async () => { const r = await A.check({ force: true, fresh: true }); await load(); toast(r.error ? `확인하지 못했어요: ${r.error}` : r.updates?.length ? `${r.updates.length}개를 새 버전으로 바꿨어요` : "모두 최신이에요"); },
+    // 코어도 애드온이다: 같은 버튼으로 함께 확인한다(받기는 시작점이 한다)
+    check: async () => { const [r, c] = await Promise.all([A?.check({ force: true, fresh: true }) ?? {}, ctx.coreUp?.check?.().catch(() => null)]); await load(); const n = r.updates?.length, core = c?.phase === "pending" && `코어 ${c.pending} 버전을 받아 뒀어요`; toast(r.error ? `확인하지 못했어요: ${r.error}` : [n ? `${n}개를 새 버전으로 바꿨어요` : "", core].filter(Boolean).join(". ") || "모두 최신이에요"); },
     file: () => importAddonFile(ctx).then((m) => m && load()).catch(fail),
     make: () => openAddonMaker(ctx, { onDone: load }), out: (id) => exportCustomAddon(ctx, { id: cid(id) }).catch(fail),
     edit: async (id) => { const { code } = await A.exportCustom(cid(id)).catch(() => ({})); openAddonMaker(ctx, { existing: code, onDone: load }); },

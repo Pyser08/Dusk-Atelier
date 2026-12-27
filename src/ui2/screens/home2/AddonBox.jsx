@@ -27,7 +27,7 @@ export function AddonBox({ ctx, x }) {
     } catch (e) { fail(e); }
   };
   const busy = async (fn) => { try { await fn(); } catch (e) { fail(e); } await paint(); };
-  useEffect(() => { paint(); const un = A.subscribe?.(() => paint().catch(() => {})); return () => un?.(); }, []);   // eslint-disable-line
+  useEffect(() => { paint(); const un = A.subscribe?.(() => paint().catch(() => {})), offCore = ctx.coreUp?.onChange?.(() => tick((n) => n + 1)); return () => { un?.(); offCore?.(); }; }, []);   // eslint-disable-line
 
   if (!st) return <Shell ctx={ctx} x={x} paint={paint}><div className="grid gap-3 @lg:grid-cols-2"><Skeleton className="h-28" /><Skeleton className="h-28" /></div></Shell>;
   const { idx, list, customs, core } = st;
@@ -72,6 +72,16 @@ export function AddonBox({ ctx, x }) {
         </M.Content></M.Portal></M.Root>
     </Tile>;
   };
+  // 코어 애드온(2.8.2): 늘 맨 위, 스위치와 지우기가 없다. 글과 할 일은 옛 상자와 같은 함수(addonsui.js coreCard)
+  const cc = x.coreCard(ctx);
+  const base = cc ? (
+    <div data-cat="core" className="flex flex-col gap-2">
+      <h3 className="px-1 text-xs font-semibold text-faint">기본</h3>
+      <div className="grid gap-3 @lg:grid-cols-2 @3xl:grid-cols-3"><Tile {...cc} on running>
+        {cc.act ? <Button size="sm" variant="primary" onClick={() => busy(async () => { const t = await cc.act.run(); if (t) toast(t); })}><RefreshCw />{cc.act.label}</Button> : null}
+      </Tile></div>
+    </div>
+  ) : null;
   const cat = (c, items) => (
     <motion.div key={c.id} layout="position" transition={spring} data-cat={c.id} className="flex flex-col gap-2">
       <h3 className="flex items-center gap-2 px-1 text-xs font-semibold text-faint">{c.name}<span className="rounded-full bg-raised px-1.5 tabular-nums"><NumberTicker value={items.length} /></span></h3>
@@ -87,8 +97,9 @@ export function AddonBox({ ctx, x }) {
         {st.listErr ? <small className="text-xs text-warn">목록을 받지 못했어요: {st.listErr}</small> : null}
         <span className="flex-1" />
         {todo.length > 1 ? <Button size="sm" variant="primary" id="rb-addon-all" className="dk-pop" onClick={getAll}>모두 받기·업데이트 ({todo.length})</Button> : null}
-        <Button size="sm" id="rb-addon-check" onClick={() => busy(async () => { const r = await A.check({ force: true, fresh: true }); if (r.error) toast.error(`확인 실패: ${r.error}`); else toast(r.updates.length ? `${r.updates.length}개 업데이트했어요` : "모두 최신이에요"); })}><RefreshCw />업데이트 확인</Button>
+        <Button size="sm" id="rb-addon-check" onClick={() => busy(async () => { const r = await x.checkAll(ctx); if (r.error) toast.error(r.error); else toast(r.text); })}><RefreshCw />업데이트 확인</Button>
       </div>
+      {base}
       <LayoutGroup>
         <AnimatePresence initial={false}>{upd.length ? cat({ id: "update", name: "업데이트" }, upd) : null}</AnimatePresence>
         {cats.map(({ cat: c, items }) => cat(c, items))}

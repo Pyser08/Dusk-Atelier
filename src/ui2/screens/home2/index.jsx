@@ -17,7 +17,7 @@ import { quickValues, quickRowDefs, outLenText, setDice } from "../../../ui/quic
 import { openFab, openOutLen } from "../../../ui/quickset.js";
 import { openDiceDetail, LEVEL_LABEL } from "../../../ui/dicedetail.js";
 import { loadDiceLevel } from "../../../data/fairplay.js";
-import { STATE, ADDON_CHIP, ADDON_SHORT, CUSTOM_NOTE, importAddonFile, confirmRemoveOfficial, confirmRemoveCustom, exportCustomAddon, addonOpenTarget } from "../../../ui/screens/addonsui.js";
+import { STATE, ADDON_CHIP, ADDON_SHORT, CUSTOM_NOTE, importAddonFile, confirmRemoveOfficial, confirmRemoveCustom, exportCustomAddon, addonOpenTarget, coreCard, checkAll } from "../../../ui/screens/addonsui.js";
 import { openAddonMaker } from "../../../ui/screens/addonmaker.js";
 import { rowState, groupByCategory } from "../../../engine/addons.js";
 import { cacheConsentCard } from "../../../ui/screens/cacheconsent.js";
@@ -41,7 +41,7 @@ export function homeAct(ctx) {
     //   그 애드온이 없으면 코어가 같은 cacheData로 직접 만든다(장기기억 서비스 'svc memory'만 있으면 됨). 애드온 쪽이 있으면 그쪽이 먼저
     cache: (ctx.ext?.list?.("data", "home.cache") ?? []).map((f) => { try { return f(ctx); } catch { return null; } }).find(Boolean)
       ?? (() => { try { return cacheData(ctx, ctx.ext?.get?.("svc", "memory") ?? ctx.memory); } catch { return null; } })() ?? null,
-    addons: ctx.addons ? { STATE, CHIP: ADDON_CHIP, SHORT: ADDON_SHORT, CUSTOM_NOTE, rowState, groupByCategory, importFile: importAddonFile, confirmRemoveOfficial, confirmRemoveCustom, exportCustom: exportCustomAddon, openTarget: addonOpenTarget, openMaker: openAddonMaker } : null,
+    addons: ctx.addons ? { coreCard, checkAll, STATE, CHIP: ADDON_CHIP, SHORT: ADDON_SHORT, CUSTOM_NOTE, rowState, groupByCategory, importFile: importAddonFile, confirmRemoveOfficial, confirmRemoveCustom, exportCustom: exportCustomAddon, openTarget: addonOpenTarget, openMaker: openAddonMaker } : null,
     // 안내 카드: 옛 카드를 만들어 글·버튼을 읽는다(한 번에 하나만, 옛 홈과 같은 순서). onChange면 다시 고른다
     notices: async (redraw) => {
       const showSimple = !ctx.prefs.advanced && ctx.prefs.ui?.tourDone && !ctx.prefs.ui?.simpleNoticeDone;

@@ -5,7 +5,7 @@ import { btn, iconBtn, setSwitch, switchEl } from '../kit.js';
 import { persistentWrites, watchDefaults } from '../watch.js';
 import { applyCore, coreLine, verJosa } from '../hostupdate.js';
 
-// 본체 자동 업데이트(2.8.0): 쓰는 버전과 할 일 하나, 켜고 끄기, 앞 버전으로. 상태가 바뀌면 이 카드만 다시 그린다
+// 코어 애드온(2.8.2): 쓰는 버전과 할 일 하나, 알아서 업데이트, 앞 버전으로. 상태가 바뀌면 이 카드만 다시 그린다
 function coreCard(ctx) {
   const up = ctx.coreUp; if (!up) return null;
   const card = h("div", { class: "rb-row", style: "background:var(--rb-surf);padding:16px;cursor:default;align-items:center;flex-wrap:wrap" });
@@ -14,7 +14,7 @@ function coreCard(ctx) {
     const s = up.status(), L = coreLine(s, watchDefaults(ctx.prefs.ui).coreIdle && !!ctx.canIdle?.());
     const sw = switchEl(s.auto, { label: "알아서 업데이트", onChange: (on, el) => { setSwitch(el, on); run(() => up.setAuto(on)); } });
     replace(card,
-      h("span", { class: "txt", style: "flex:1 1 220px" }, h("span", { class: "name" }, `Dusk v${s.running}${L.v ? ` → v${L.v}` : ""}`), h("span", { class: "meta", style: "white-space:normal", role: "status" }, [L.t, L.s].filter(Boolean).join(". "))),
+      h("span", { class: "txt", style: "flex:1 1 220px" }, h("span", { class: "name" }, `코어 애드온 v${s.running}${L.v ? ` → v${L.v}` : ""}`), h("span", { class: "meta", style: "white-space:normal", role: "status" }, [L.t, L.s].filter(Boolean).join(". "))),
       L.b ? btn(L.b, { size: "sm", kind: L.go === "check" || L.wait ? undefined : "primary", onClick: () => { if (L.go) run(() => (L.go === "apply" ? applyCore(up) : up.check({ want: L.go === "get" }).then(() => ""))); } }) : null,
       s.back && !L.wait && s.next === s.running ? btn(`v${verJosa(s.back, "으로", "로")} 되돌리기`, { size: "sm", onClick: () => run(async () => { await up.revert(); return ""; }) }) : null,
       h("div", { style: "display:flex;gap:12px;align-items:center;flex:1 1 100%" }, h("span", { class: "txt" }, h("span", { class: "name" }, "알아서 업데이트"), h("span", { class: "meta", style: "white-space:normal" }, "새 버전이 나오면 뒤에서 받아 둬요.")), sw));

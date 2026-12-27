@@ -6,6 +6,8 @@ import { btn, switchEl, iconBtn, openMenu, confirmDialog, note } from "../kit.js
 import { rowState, groupByCategory, ADDON_ACCEPT } from "../../engine/addons.js";
 import { openAddonMaker, confirmCustomImport } from "./addonmaker.js";
 import { TABS } from "../tabs.js";
+import { applyCore, coreLine } from "../hostupdate.js";
+import { watchDefaults } from "../watch.js";
 
 export const STATE = { available: "받을 수 있어요", update: "새 버전이 있어요", installed: "켜져 있어요", off: "꺼져 있어요", "needs-core": "Dusk를 먼저 업데이트해야 해요", retired: "개발이 중단돼 새로 받을 수 없어요" };
 export const ADDON_CHIP = { available: "new", update: "upd", installed: "on", off: "off", "needs-core": "warn", retired: "off" };
@@ -34,6 +36,23 @@ export function addonOpenTarget(ctx, id, custom) {
   return tab ? { label: "열기", title: `‘${tab.label}’ 탭으로`, run: () => ctx.go(tab.id) } : null;
 }
 
+/** 코어 애드온(2.8.2) 칸의 글과 할 일. 이 상자와 홈의 상자(ui2/screens/home2/AddonBox.jsx)가 함께 쓴다.
+ *  Dusk의 기능이 모두 들어 있어 스위치와 지우기가 없다. 받고 바꾸는 일은 시작점(src/boot/coreaddon.js)이 한다 */
+export function coreCard(ctx) {
+  const up = ctx.coreUp; if (!up) return null;
+  const s = up.status(), L = coreLine(s, watchDefaults(ctx.prefs?.ui).coreIdle && !!ctx.canIdle?.()), todo = ["get", "apply"].includes(L.go);
+  return { id: "core", name: "코어", desc: "Dusk의 기본 기능이 모두 들어 있어요. 다른 애드온이 코어 위에서 움직여요.", chip: todo ? "upd" : "on", chipText: "항상 켜짐", chipTitle: "끄거나 지울 수 없어요",
+    meta: [L.v ? `v${s.running} → v${L.v}` : `v${s.running}`, L.go === "check" ? "" : L.t].filter(Boolean).join(" · "),
+    // 돌려주는 글이 있으면 알림으로 보여 준다
+    act: todo ? { label: L.b, run: async () => { if (L.go === "apply") return applyCore(up); const x = await up.check({ want: true }); return x.phase === "error" ? x.error : ""; } } : null };
+}
+/** '업데이트 확인': 다른 애드온과 코어를 함께 본다 */
+export async function checkAll(ctx) {
+  const [a, c] = await Promise.all([ctx.addons.check({ force: true, fresh: true }), ctx.coreUp?.check?.().catch(() => null)]);
+  if (a.error) return { error: `확인 실패: ${a.error}` };
+  const got = [a.updates.length ? `애드온 ${a.updates.length}개를 업데이트했어요` : "", c?.phase === "pending" ? `코어 ${c.pending} 버전을 받아 뒀어요` : ""].filter(Boolean);
+  return { text: got.join(". ") || "모두 최신이에요" };
+}
 export function addonBox(ctx) {
   const A = ctx.addons;
   if (!A) return null;
@@ -94,6 +113,10 @@ export function addonBox(ctx) {
         cur && on ? openBtn(a.id, false) : null,
         cur ? btn("지우기", { size: "sm", onClick: async () => { if (a.id !== "memory" || await confirmDialog(ctx.win, { title: "장기기억 애드온 지우기", body: "캐싱도 장기기억으로 돌아가서 같이 꺼져요. 캐싱만 쓰려면 지우지 말고 홈에서 ‘장기 기억’ 스위치만 꺼 주세요. 저장된 기억은 남아요.", ok: "지우기", danger: true })) busy(() => A.remove(a.id)); } }) : null] });
   };
+  const coreTile = () => {
+    const c = coreCard(ctx); if (!c) return null;
+    return tile({ ...c, on: true, sw: null, acts: [c.act ? btn(c.act.label, { size: "sm", kind: "primary", onClick: () => busy(async () => { const t = await c.act.run(); if (t) ctx.toast(t); }) }) : null] });
+  };
   const customRow = (a) => {
     const on = a.on !== false;
     const meta = [`v${a.version}`, a.author ? `만든 사람 ${a.author}` : "", a.error ? `오류: ${a.error}` : on ? (A.runningCustom(a.id) ? "작동 중" : "멈춤") : "꺼져 있어요"].filter(Boolean).join(" · ");
@@ -126,13 +149,15 @@ export function addonBox(ctx) {
       cat.id === "custom" && !items.length ? h("p", { class: "rb-muted rb-addon-empty" }, "아직 없어요. 오른쪽 위 ‘불러오기’로 파일을 넣거나 ‘만들기’로 AI와 함께 만들어요.") : null,
       items.length ? h("div", { class: "rb-addon-grid" }, ...items.map((a) => (a.custom ? customRow(a) : officialRow(a, idx, core)))) : null);
     replace(body,
-      h("div", { class: "rb-addon-foot rb-addon-bar" }, err ? h("small", { class: "rb-muted" }, `업데이트 확인 실패: ${err}`) : null, allBtn, btn("업데이트 확인", { size: "sm", icon: "refresh", id: "rb-addon-check", onClick: () => busy(async () => { const r = await A.check({ force: true, fresh: true }); ctx.toast(r.error ? `확인 실패: ${r.error}` : r.updates.length ? `${r.updates.length}개 업데이트했어요` : "모두 최신이에요"); }) })),
+      h("div", { class: "rb-addon-foot rb-addon-bar" }, err ? h("small", { class: "rb-muted" }, `업데이트 확인 실패: ${err}`) : null, allBtn, btn("업데이트 확인", { size: "sm", icon: "refresh", id: "rb-addon-check", onClick: () => busy(async () => { const r = await checkAll(ctx); ctx.toast(r.error ?? r.text); }) })),
+      ctx.coreUp ? h("div", { class: "rb-addon-cat", dataset: { cat: "core" } }, h("h3", { class: "rb-addon-cath" }, "기본"), h("div", { class: "rb-addon-grid" }, coreTile())) : null,
       upd.length ? catBox({ id: "update", name: "업데이트" }, upd) : null,
       ...cats.map(({ cat, items }) => catBox(cat, items)));
   }
   paint();
   // 켜고 끄기·시작이 끝나면(다른 곳에서 바뀌어도) 다시 그린다. 상자가 화면에서 빠지면 구독도 끊는다.
   const unsub = A.subscribe?.(() => { if (!body.isConnected) { unsub?.(); return; } paint().catch(() => {}); });
+  const offCore = ctx.coreUp?.onChange?.(() => { if (!body.isConnected) { offCore?.(); return; } const t = body.querySelector('[data-addon="core"]'); if (t) t.replaceWith(coreTile()); });
   const head = h("div", { class: "rb-addon-head" },
     h("div", { class: "rb-addon-top" },
       h("h2", null, "애드온"),

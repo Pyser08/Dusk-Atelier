@@ -111,7 +111,7 @@ await browser.close();
 
 // 팝업: 소스에서 창을 여는 함수(open…/…Dialog/…Modal/…Sheet)와 그것을 부르는 화면 파일
 const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : /\.(js|jsx)$/.test(f) ? [p] : []; });
-const files = [...walk("src/ui"), ...walk("addons").filter((p) => !p.includes("/dist/"))];
+const files = [...walk("src/ui"), ...walk("addons").filter((p) => !p.includes("/dist/") && !p.endsWith("addons/core.js")   /* 빌드물 */)];
 const defs = new Map();
 for (const f of files) for (const m of readFileSync(f, "utf8").matchAll(/export (?:async )?function (open\w+|\w+(?:Dialog|Modal|Sheet))\s*\(/g)) defs.set(m[1], f);
 const fieldsIn = (f) => (readFileSync(f, "utf8").match(/h\("(input|select|textarea)"|switchEl\(/g) ?? []).length;

@@ -14,6 +14,7 @@ const ALLOW = new Set(Object.getOwnPropertyNames(globalThis).concat(("window doc
   "Notification BroadcastChannel risuai Risuai CSS FontFace NodeFilter addEventListener removeEventListener ActiveXObject Bun Deno Pebble scheduler").split(" ")));
 const files = []; const walk = (d) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) { if (!/vendor|node_modules|[\\/]dist$|moonui[\\/]parts$/.test(p)) walk(p); } else if (/\.m?js$/.test(f) && !/\.gen\.js$/.test(f)) files.push(p); } };
 walk(path.join(root, "src")); walk(path.join(root, "addons"));
+files.splice(0, files.length, ...files.filter((f) => f !== path.join(root, "addons", "core.js")));   // 코어 애드온(2.8.2)은 src를 묶은 빌드물이다
 test("src·addons에 선언하지 않은 이름을 부르는 곳이 없다", () => {
   const bad = [];
   for (const f of files) {

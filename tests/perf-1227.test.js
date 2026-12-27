@@ -40,6 +40,6 @@ test("toAscii: 문자열·정규식·String.raw의 뜻이 그대로다", () => {
 });
 test("toAscii: 바꿀 수 없는 꼬리표 템플릿이 있으면 멈춘다", () => { assert.throws(() => toAscii("html`가`", { name: "x" }), /ASCII로 바꿀 수 없어요/); });
 test("배포 파일은 ASCII 글자만 쓴다(한 자라도 섞이면 램을 두 배로 쓴다)", () => {
-  assert.doesNotMatch(read("dusk_atelier.js"), /[^\x00-\x7f]/);
+  for (const f of ["dusk_atelier.js", "addons/core.js"]) assert.doesNotMatch(read(f), /[^\x00-\x7f]/);
   for (const f of fs.readdirSync(new URL("../addons/dist/", import.meta.url)).filter((x) => x.endsWith(".js"))) if (JSON.parse(read("addons/addons.json")).addons.some((a) => `${a.id}.js` === f)) assert.doesNotMatch(read(`addons/dist/${f}`), /[^\x00-\x7f]/, f);
 });

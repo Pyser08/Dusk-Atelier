@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 test("코어 번들에 위젯 홈 iframe 찾기 표식이 있고, home-layout이 그 표식으로 찾는다", () => {
-  const core = fs.readFileSync("dusk_atelier.js", "utf8"), layout = fs.readFileSync("src/widgethome/lib/home-layout.cjs", "utf8");
+  const core = fs.readFileSync("dusk_atelier.js", "utf8") /* 창에 글자로 들어가는 것은 시작점이다(2.8.2) */, layout = fs.readFileSync("src/widgethome/lib/home-layout.cjs", "utf8");
   const marks = [...layout.matchAll(/iframe\[srcdoc\*="([^"]+)"\]/g)].map((m) => m[1]);
   assert.ok(marks.some((m) => core.includes(m)), `코어에 없는 표식: ${marks.join(", ")}`);
 });

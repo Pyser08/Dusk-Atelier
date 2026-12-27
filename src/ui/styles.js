@@ -446,6 +446,8 @@ button.rb-srow{width:100%;background:none;border-top:0;border-left:0;border-righ
 /* 대화상자 · 시트 · 메뉴 */
 .rb-modal{position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--rb-backdrop);animation:rb-fade .2s var(--rb-ease-out,cubic-bezier(.2,.8,.2,1))}
 .rb-dialog{width:100%;max-width:440px;border-radius:var(--rb-r4);background:var(--rb-win);border:var(--rb-bw,1px) solid var(--rb-line3);box-shadow:var(--rb-shadow);padding:24px;display:flex;flex-direction:column;gap:14px;animation:rb-in .26s var(--rb-ease,cubic-bezier(.22,1.12,.36,1))}
+/* 빠른 판(z 70)에서 연 확인 창·메뉴가 판 뒤에 깔려 눌리지 않던 것(2.8.2). 판은 닫히면 사라지므로 떠 있는 동안만 올린다 */
+.rb-win:has(>.rb-mquick)>.rb-modal{z-index:71}.rb-win:has(>.rb-mquick)>:is(.rb-menu,.rb-pop,.rb-lightbox){z-index:72}
 .rb-dialog .btns,.rb-dialog-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 /* 2.5.7: 긴 창에서 '닫기·저장'이 맨 아래까지 내려야만 보이던 것 → 마지막 단추 줄을 창 아래에 붙여 둔다 */
 .rb-dialog>:is(.btns,.rb-dialog-actions):last-child{position:sticky;bottom:calc(var(--dlg-p,24px)*-1);z-index:4;margin:0 calc(var(--dlg-p,24px)*-1) calc(var(--dlg-p,24px)*-1);padding:12px var(--dlg-p,24px) 18px;background:var(--rb-win);border-radius:0 0 var(--rb-r4) var(--rb-r4)}
