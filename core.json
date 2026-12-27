@@ -1,0 +1,9 @@
+{
+  "version": "2.8.0",
+  "sha256": "3f3716312afafd6b1057c089c33c87cc3ba2e3bfbbe01a48e3eef4ab121b111c",
+  "file": "core-2.8.0-3f3716312afa.gz",
+  "size": 8530779,
+  "gz": 2856694,
+  "loader": 1,
+  "sig": "cd644ae4a584f845b55d74c5c69386afda0f457633fb719875123748bfd9edf0b89379624c9beaf8c85548d44df940ef3dc7d2b544fd346f42906fa885bb90e4"
+}
