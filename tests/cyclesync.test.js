@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyCycleEvents } from "../src/data/cyclesync.js";
+import { applyCycleEvents, editCycleDoc, advanceCycleDates } from "../src/data/cyclesync.js";
 import { cycleFrom } from "../src/engine/recorder.js";
-import { parseCycleBody, formatCycleBody, CYCLE_HEADING } from "../src/engine/pot/cycle-tracking.js";
+import { parseCycleBody, formatCycleBody, nextCycleState, CYCLE_HEADING } from "../src/engine/pot/cycle-tracking.js";
 
 const scopeWith = (st) => ({ revision: 1, documents: { d: { id: "d", type: "Character", title: "민지", aliases: [], sections: [{ id: "s", heading: CYCLE_HEADING, body: formatCycleBody(st) }] } } });
 
@@ -45,4 +45,26 @@ test("맞춘 문서는 직전 자동 기록 이력의 after도 같이 고쳐 되
   // 이력 형식 검사를 거치는 실제 되돌리기와 같은 조건(현재 문서 == 이력 after)
   assert.equal(JSON.stringify(r.scope.documents.d), JSON.stringify(r.scope.history.at(-1).after));
   void restoreWikiHistoryBatch;
+});
+
+test("신고 #371: 인물별 추적을 끄면 해당 인물만 계산과 날짜 갱신을 멈춘다", () => {
+  const initial = { length: 29, start: "2026-03-01", date: "2026-03-15", conception: "" };
+  let scope = scopeWith(initial);
+  scope.documents.b = { ...scope.documents.d, id: "b", title: "수아" };
+  scope = editCycleDoc(scope, "d", (state) => ({ ...state, paused: true })).scope;
+  const stopped = parseCycleBody(scope.documents.d.sections[0].body);
+  assert.equal(stopped.paused, true);
+  assert.equal(nextCycleState(stopped, { woman: true, sex: [] }, "2026-03-16"), null);
+  assert.deepEqual(applyCycleEvents(scope, [{ name: "민지", period: true }]).changed, []);
+  assert.deepEqual(advanceCycleDates(scope, "2026-03-16").changed, ["수아"]);
+  scope = editCycleDoc(scope, "d", (state) => ({ ...state, paused: false })).scope;
+  assert.deepEqual(advanceCycleDates(scope, "2026-03-16").changed, ["민지", "수아"]);
+});
+
+test("신고 #371: 주기를 기록하기 전에도 해당 인물만 추적을 끌 수 있다", () => {
+  const scope = scopeWith({ length: 28 });
+  scope.documents.d.sections = [];
+  const result = editCycleDoc(scope, "d", (state) => ({ ...(state ?? { length: 28 }), paused: true }), { create: true });
+  assert.deepEqual(result.changed, ["민지"]);
+  assert.equal(parseCycleBody(result.scope.documents.d.sections[0].body).paused, true);
 });

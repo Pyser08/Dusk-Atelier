@@ -1,3 +1,4 @@
+import { isCycleSection, parseCycleBody } from "./pot/cycle-tracking.js";
 // 월경·임신 보고를 슬롯과 무관한 별도 칸(cycle_report)으로 받는다(2.0.0 버그 5, 순수).
 // 리수폿 Writer 규칙은 표식을 core.current_state 쓰기에만 붙이게 해서, 모델이 그 슬롯을 생략하면 추적이 영영 시작되지 않았다.
 // 여기서는 cycle_report를 받아 기존 표식 줄(CYCLE:/SEX:/PREGNANCY KNOWN/BIRTH)로 바꿔 해당 인물의 current_state 항목에 붙인다.
@@ -44,6 +45,7 @@ export function applyCycleReportObject(obj, scope, opts = {}) {
     const lines = cycleLines(item), k = key(item?.name);
     if (!lines.length || !k) continue;
     const doc = wikiDocs.find((d) => names(d).includes(k));
+    if (parseCycleBody(doc?.sections?.find(isCycleSection)?.body)?.paused) continue;
     if (done) {
       const id = doc ? String(doc.id) : `n:${k}`, owner = done.get(id);
       if (owner !== undefined && owner !== label) continue;
