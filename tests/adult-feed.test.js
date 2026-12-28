@@ -57,3 +57,14 @@ test("지우기, 되돌리기, 잠그기", () => {
 test("상대 비교와 궁합은 등록된 모든 인물을 대상으로 한다", () => {
   const { f, a } = make(); assert.equal(readAdult(f, a).fit.length, 1);
 });
+
+test("신고 #371: 새 화면에서 임신 아님을 선택하면 상대와 인지 상태도 저장본에서 지운다", () => {
+  const { f, a } = make();
+  a.sections.push({ id: "cycle", heading: "월경·임신", body: "주기: 28일 · 생리 시작 기준일: 미정\n날짜: 미정\n임신: 2026-03-01 수정 · 상대: 도윤 · 본인: 앎" });
+  const start = readAdult(f, a);
+  assert.equal(start.preg.on, 1);
+  const [, status] = save(f, a, start, (d) => { d.preg.on = "0"; });
+  assert.equal(status.preg.on, 0);
+  assert.equal(status.preg.partner, "");
+  assert.equal(status.preg.known, 0);
+});

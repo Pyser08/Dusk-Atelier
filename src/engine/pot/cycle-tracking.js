@@ -46,6 +46,7 @@ export function storyDateFromText(text, previous = '') {
 }
 
 // ---- the program section ----
+const CYCLE_PAUSED = '자동 추적: 끔';
 const CYCLE_DATE_RE = '(\\d{4}-\\d{2}-\\d{2}|미정)';
 /** Reads the section body. Returns null when it holds no cycle length (never set up, or edited beyond recognition). */
 export function parseCycleBody(body) {
@@ -54,7 +55,7 @@ export function parseCycleBody(body) {
   const start = new RegExp('기준일:\\s*' + CYCLE_DATE_RE).exec(text)?.[1] || '미정', date = new RegExp('날짜:\\s*' + CYCLE_DATE_RE).exec(text)?.[1] || '미정';
   const preg = /임신:\s*(\d{4}-\d{2}-\d{2}) 수정(?:\s*·\s*상대:\s*([^·\n]+?))?(?:\s*·\s*본인:\s*(앎|모름))?(?:\(|\s*$|\n)/m.exec(text);
   const birth = /최근 출산:\s*(\d{4}-\d{2}-\d{2})/.exec(text)?.[1] || '';
-  return { length, start: start === '미정' ? '' : start, date: date === '미정' ? '' : date, conception: preg?.[1] || '', partner: (preg?.[2] || '').trim(), known: preg?.[3] === '앎', birth };
+  return { length, start: start === '미정' ? '' : start, date: date === '미정' ? '' : date, conception: preg?.[1] || '', partner: (preg?.[2] || '').trim(), known: preg?.[3] === '앎', birth, ...(text.split('\n').includes(CYCLE_PAUSED) ? { paused: true } : {}) };
 }
 const CYCLE_PHASES = [['period', '생리 중'], ['after', '생리 끝남 · 임신 가능성 낮음'], ['fertile', '배란기 · 임신 가능성 높음'], ['luteal', '배란 지남 · 임신 가능성 낮음'], ['premenstrual', '생리 예정일 가까움']];
 /** Cycle day (1-based) and phase on `date`, or null when either date is unknown. */
@@ -80,6 +81,7 @@ function cycleStatus(state, date = state?.date) {
 export function formatCycleBody(state) {
   const lines = ['주기: ' + state.length + '일 · 생리 시작 기준일: ' + (state.start || '미정'), '날짜: ' + (state.date || '미정') + ' · ' + cycleStatus(state)];
   lines.push(state.conception ? '임신: ' + state.conception + ' 수정' + (state.partner ? ' · 상대: ' + state.partner : '') + ' · 본인: ' + (state.known ? '앎' : '모름(아직 임신 사실을 모름)') : '임신: 아님' + (state.birth ? ' · 최근 출산: ' + state.birth : ''));
+  if (state.paused) lines.push(CYCLE_PAUSED);
   return lines.join('\n');
 }
 /** A new cycle: length 26~32, and the given date falls on a random day of it. */
@@ -121,6 +123,7 @@ export function takeCycleMarkers(text) {
  * `date` the story date of this reply ('' when the reply has none). Returns { state, rolled } or null when nothing applies.
  */
 export function nextCycleState(previous, report, date, { rate = 1, random = Math.random } = {}) {
+  if (previous?.paused) return null; // 신고 #371: 인물별로 끄면 날짜도 자동으로 움직이지 않는다.
   if (!previous && !(report && (report.woman || report.sex.length))) return null;
   const state = previous ? { ...previous } : newCycleState(date, random);
   if (date && (!state.date || cycleDayNumber(date) >= cycleDayNumber(state.date))) { if (!state.start) state.start = cycleAddDays(date, -Math.floor(random() * state.length)); state.date = date; }

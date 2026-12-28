@@ -38,3 +38,19 @@ test("신고 #339·#344: 호감도 숫자 기록이 꺼져 있으면 수치가 �
   assert.equal(judgeAutoResult({ phase: "completed", scope, metrics: true })?.kind, "nometric");
   assert.equal(judgeAutoResult({ phase: "completed", scope: { documents: {} }, metrics: false })?.kind, "empty", "문서가 없는 것은 그대로 알린다");
 });
+
+test("신고 #370: 완료 알림은 화면의 빈 사본 대신 이번 작업에서 저장한 위키를 판정한다", async () => {
+  const { AutoWikiController } = await import("../src/data/pot/auto-wiki.js");
+  const displayed = { documents: {} };
+  const saved = { documents: { one: { type: "Character", title: "하나" } } };
+  const status = { phase: "completed", message: "최근 확정 RP의 인물정보를 자동 반영했습니다 · 관계 Writer 1개 묶음" };
+  assert.equal(judgeAutoResult({ ...status, scope: displayed })?.kind, "empty");
+  let notice;
+  AutoWikiController.prototype.emit.call({
+    status: () => status,
+    listeners: new Set([(st, completion) => {
+      notice = judgeAutoResult({ ...st, scope: completion?.scope ?? displayed });
+    }]),
+  }, { scope: saved, attempt: "attempt-1" });
+  assert.equal(notice, null);
+});

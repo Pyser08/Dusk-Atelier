@@ -416,7 +416,17 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
       }
       if (k === "zones") { const { randomZones } = await import("../../../engine/zonegen.js"); return adWrite(id, (g, d) => { const n = g.nsfw?.[d.id] ?? { sexual: {}, axes: {}, pref: null, positions: [], seduction: null, humor: null, by: "ai", at: new Date().toISOString(), log: [] }; g.nsfw ??= {}; g.nsfw[d.id] = { ...n, zones: randomZones(`${d.id}|${Date.now()}`, { keep: (n.zones ?? []).filter((z) => z.src !== "random"), sex: genderOf(g, d) ?? "f" }), zonesSeeded: true }; }); }
       if (k === "sex") { const { fillSexZones } = await import("../../../data/nsfwturn.js"); return adWrite(id, (g, d) => { const v = x.g === "auto" ? null : x.g; setGender(g, d.id, v, { by: v ? "user" : "story" }); const s = genderOf(g, d); if (s) fillSexZones(g, d.id, s); }); }
-      if (k === "end") { const [{ editPregnancy }, { editCycleDoc }] = await Promise.all([import("../../../engine/pregedit.js"), import("../../../data/cyclesync.js")]); return adWrite(id, (g, d) => { const fn = (s) => editPregnancy(s, x.how); if (d.id === USER_NSFW_ID) { const n = g.userCycle?.state && fn(g.userCycle.state); if (!n) throw new Error("바꿀 수 없어요."); g.userCycle = { ...g.userCycle, state: n }; } else { const r = editCycleDoc(g.wiki, d.id, fn); if (!r.changed.length) throw new Error("바꿀 수 없어요."); g.wiki = r.scope; } }); }
+      if (k === "cycle-person" && doc.id !== USER_NSFW_ID) {
+        const { editCycleDoc } = await import("../../../data/cyclesync.js");
+        return adWrite(id, (g, d) => {
+          const result = editCycleDoc(g.wiki, d.id, (state) => ({
+            ...(state ?? { length: 28, start: "", date: "", conception: "", birth: "" }),
+            paused: !!x.off,
+          }), { create: !!x.off });
+          g.wiki = result.scope;
+        });
+      }
+      if (k === "end") { const [{ editPregnancy }, { editCycleDoc }] = await Promise.all([import("../../../engine/pregedit.js"), import("../../../data/cyclesync.js")]); return adWrite(id, (g, d) => { const fn = (s) => editPregnancy(s, x.how); if (d.id === USER_NSFW_ID) { const n = g.userCycle?.state && fn(g.userCycle.state); if (!n) { if (x.how === "none" && !g.userCycle?.state?.conception) return; throw new Error("바꿀 수 없어요."); } g.userCycle = { ...g.userCycle, state: n }; } else { const r = editCycleDoc(g.wiki, d.id, fn); if (!r.changed.length && x.how !== "none") throw new Error("바꿀 수 없어요."); g.wiki = r.scope; } }); }
     },
     // 앱에 원래 있던 인체 모형을 그대로 꺼내 준다(새로 그리지 않는다). 누르면 원래처럼 단계가 바뀐다
     async figure(id, side) { const env0 = await envOf(), doc = adDoc(env0.folder, id); if (!doc) return null; const { bodyCard, LIFE_CSS } = await import("./lifecards.js"); const box = bodyCard({ ...env0, redraw: () => again().catch(() => {}) }, (_t, kids) => { const w = document.createElement("div"); w.append(...kids.filter(Boolean)); return w; }, doc, { side }); const svg = box?.querySelector?.(".rb-bodymap"); if (!svg) return null; const w = document.createElement("div"), css = document.createElement("style"); css.textContent = (LIFE_CSS.match(/@media \(hover:hover\)\{(?:\.rb-bodymap[^{}]*\{[^{}]*\})+\}|@keyframes rbPulse\{(?:[^{}]*\{[^{}]*\})+\}|\.rb-bodymap[^{}]*\{[^{}]*\}/g) ?? []).join("\n"); w.append(css, svg); return w; },

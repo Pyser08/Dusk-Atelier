@@ -406,14 +406,16 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     // 사용자가 '다시 시도'를 누르면 받아 둔 결과를 다시 쓰지 않고 새로 기록한다
     const toast = createRetryToast(api, { scheduler, onRetry: () => { recDone.clear(); recCache.clear(); return auto.retry(); }, onOpen: () => onOpen?.() });
     let seen = "";
-    auto.subscribe((st) => {
-      const key = `${st.phase}|${st.message}`;
+    auto.subscribe((st, completion) => {
+      const key = `${st.phase}|${completion?.attempt ?? ""}|${st.message}`;
       if (key === seen || !["completed", "failed", "manual"].includes(st.phase)) return;
       seen = key;
       if (st.phase === "failed" && lastKey && !recorderFailed && !/리롤|삭제되어|RP 본문이 바뀌어|Dusk 기록기 실패/.test(String(st.message ?? ""))) { recDone.delete(lastKey); recCache.clear(); potNext.add(lastKey); while (potNext.size > 4) potNext.delete(potNext.values().next().value); }
       if (st.phase === "completed") lastKey = "";
       logEvent({ kind: st.phase === "completed" ? "ok" : st.phase === "failed" ? "fail" : "skip", area: "인물 위키 기록", title: st.phase, detail: String(st.message ?? "") });
-      let scope = null; try { scope = wiki.snapshot(); } catch { /* 아직 준비 전 */ }
+      let scope = completion?.scope ?? null;
+      if (scope?.scope && !sameOwn(ownOf({ wikiScope: scope.scope }))) return;
+      if (!scope) try { scope = wiki.snapshot(); } catch { /* 아직 준비 전 */ }
       const verdict = judgeAutoResult({ phase: st.phase, message: st.message, scope, names: lastRecord && !lastRecord.error ? lastRecord.names ?? null : null, metrics: affinityNumbers(settings) });
       if (verdict) {
         // 2.2.4 실패 기록에 남기고, 알림에 '이유 보기'를 단다
