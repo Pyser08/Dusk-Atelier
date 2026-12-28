@@ -48,7 +48,7 @@ function balanced(t) {
 // 12-12 #162: 내 말 뒤 지침을 앞으로 옮기고 나면 프리필(assistant)이 끝에 남는 프리셋에서, Gemini 400을 막으려고 끝에 두는 짧은 user 칸
 export const END_LINE = "[Dusk] The instructions above all still apply. Write the reply now.";
 const tagCell = (m) => m?.role === "user" && typeof m.content === "string" && /^\s*<[^<>]{1,40}>\s*$/.test(m.content);
-const clear = (L, first, firstT = null) => { L.turn = null; L.base = null; L.first = first; L.firstT = firstT; L.order = []; L.blocks = new Map(); L.byText = new Map(); L.cells = new Map(); L.post = new Map(); L.full = new Map(); L.grew = null; L.next = false; };
+const clear = (L, first, firstT = null) => { L.turn = null; L.base = null; L.first = first; L.firstT = firstT; L.order = []; L.blocks = new Map(); L.byText = new Map(); L.cells = new Map(); L.post = new Map(); L.full = new Map(); L.grew = null; L.next = false; L.tailLines = null; };
 // 12-06 신고 #104-3: 그 턴 내 말 바로 앞에 보냈던 칸(프리셋 로어북 묶음 등 — 리스는 다음 턴엔 새 마지막 말 앞으로 옮긴다)을 보낸 그대로 기억했다가
 // 다음 턴부터 그 말 앞에 다시 넣는다 → 새 요청이 직전 요청을 그대로 품어 캐시가 이어진다
 const cellsLen = (L, cur) => [...(L.cells ?? new Map()), ...(L.post ?? new Map())].reduce((n, [k, v]) => n + (k === cur ? 0 : v.reduce((a, c) => a + String(c.content ?? "").length, 0)), 0);   // 12-10: 내 말 뒤 칸(post)도 같은 한도
@@ -59,7 +59,16 @@ const copyCell = (m) => ({ role: m.role, content: m.content });
 // → 같은 자리(이름표, 또는 숫자만 다른 줄)의 다른 값이 더 나중 블럭에 나갔고 그 값이 지금 글에 없으면 다시 보낸다.
 // 그대로 있다가 잠깐 빠졌다 돌아온 줄(꺼졌다 켜진 로어)은 그 사이 다른 값이 안 나갔으니 예전처럼 뺀다
 function slotsOf(line) {
-  const l = line.trim(), out = [], m = l.replace(/^[\s|*>-]+/, "").match(/^([^:：=|\n]{1,60}?)\s*[:：=|]/);
+  const l = line.trim();
+  if (l.startsWith('{"of":')) {
+    try {
+      const row = JSON.parse(l);
+      if (typeof row.slot_id === "string") return ["W" + JSON.stringify([row.of, row.slot_id, row.target_refs, row.context_key])];
+      if (typeof row.id === "string") return ["W" + JSON.stringify([row.of, row.id])];
+      return [];
+    } catch { /* 일반 프롬프트 줄은 아래처럼 비교한다. */ }
+  }
+  const out = [], m = l.replace(/^[\s|*>-]+/, "").match(/^([^:：=|\n]{1,60}?)\s*[:：=|]/);
   if (m?.[1].trim()) out.push("L" + m[1].replace(/[*_`]/g, "").trim().toLowerCase());
   // 숫자는 한 번에 하나만 가린다 — 다 가리면 '항목1: …'·'항목2: …'처럼 번호만 다른 줄이 모두 같은 자리로 보여 전체를 다시 보냈다
   const nums = [...l.matchAll(/\d+(?:[.,]\d+)*/g)]; if (nums.length <= 8) for (const x of nums) out.push("D" + l.slice(0, x.index) + "#" + l.slice(x.index + x[0].length));
@@ -77,12 +86,12 @@ function changedLines(was, now) {
   B.forEach((l, i) => { if (l.trim() && (TITLE.test(l) || !B[i - 1]?.trim())) ctx = i; if (l === A[i] && !redo.has(i)) return; if (ctx >= 0 && ctx < i && !put.has(ctx)) { put.add(ctx); out.push(B[ctx]); } put.add(i); out.push(l); });
   return out;
 }
-function sentLines(blocks) {
+function sentLines(blocks, retained) {
   const at = new Map(), slots = new Map();
   const like = new Set();   // 숫자만 다른 줄도 '본 줄'인지(새 항목 가리기)
   const texts = blocks.flatMap((t) => t.split(UPDATED)); let long = null;
   texts.forEach((text, n) => { for (const raw of withoutParts(text).split("\n")) { const l = raw.trim(); if (!l) continue; at.set(l, n); like.add(digitless(l)); for (const k of slotsOf(l)) { if (!slots.has(k)) slots.set(k, new Map()); slots.get(k).set(l, n); } } });
-  return { part: (l, now, title = "") => (l.length < PART_MIN ? null : (long ??= lineStates(texts, (x) => UNIT_HEAD.test(x))).of(l, now, title)), has: (l) => at.has(l), like: (l) => like.has(digitless(l)), stale: (l, now) => { const n = at.get(l); return slotsOf(l).some((k) => [...(slots.get(k) ?? [])].some(([o, on]) => on > n && !now.has(o))); } };
+  return { part: (l, now, title = "") => (l.length < PART_MIN ? null : (long ??= lineStates(texts, (x) => UNIT_HEAD.test(x))).of(l, now, title)), has: (l) => at.has(l), like: (l) => like.has(digitless(l)), stale: (l, now) => { if (retained?.has(l)) return false; const n = at.get(l); return slotsOf(l).some((k) => [...(slots.get(k) ?? [])].some(([o, on]) => on > n && !now.has(o))); } };
 }
 
 // 12-26 값이 되돌아온 줄(호감도 10 → 8 → 10): 지금 글(now)에서 그 자리의 마지막 값인데, 보낸 글(sent)에서는 더 나중에 다른 값이 나갔고 그 값이 지금 글엔 없는 줄. 지난 턴 값(예전 주사위 등)은 그 자리의 마지막이 아니라 빠진다
@@ -115,9 +124,26 @@ function freshPrompt(lines, seen, now) {
   if (isNewEntry(body, seen, now)) return body;
   return entryUnits(body).flatMap((x) => (isNewEntry(x, seen, now) ? x : freshLines(x, seen, now)));
 }
+const AWAY_STEPS = [10, 20, 40, 60, 100, 150, 200, 300, 500, 1000, 2000, 5000];
+// 신고 #369: Dusk가 붙인 기억의 공백은 대략만 적어, 숫자 하나 때문에 긴 줄이 다시 붙지 않게 한다.
+function roundedAway(text) {
+  const body = text.slice(TAIL_MARK.trim().length).replace(/^\n/, "").replace(/^\(§3 · [^\n]*\)\n/, "");
+  if (!/^\[(?:Dusk Memory|Story threads|Body & mood state)(?: —|\])/.test(body)) return text;
+  const count = (n) => {
+    const lower = AWAY_STEPS.findLast((step) => Number(n) >= step);
+    return lower === undefined ? n : `${lower}+`;
+  };
+  return text
+    .replace(/(^- [^:\n]+? \(back after )~(\d+)( messages away\):)/gm, (_, a, n, b) => a + count(n) + b)
+    .replace(/(^- [^:\n]+? is back after )(\d+)( messages away\. Let them carry)/gm, (_, a, n, b) => a + count(n) + b)
+    .replace(/(오래 못 함\()(\d+)(턴\))|\((\d+)(턴 못 봄\))/g, (_, a, n, b, gap, suffix) =>
+      a ? a + count(n) + b : "(" + count(gap) + suffix);
+}
+
+const tailLines = (tails) => new Set(tails.flatMap(({ content }) => content.split("\n").map((line) => line.trim())));
 // 이번 Dusk 글에서 앞 블럭에 이미 있는 줄을 뺀다. 머리줄([…])은 아래 줄이 하나라도 남을 때만
-function freshText(tails, seen) {
-  const parts = [], now = new Set(tails.flatMap((t) => t.content.split("\n").map((l) => l.trim())));
+function freshText(tails, seen, now = tailLines(tails)) {
+  const parts = [];
   for (const t of tails) {
     const lines = t.content.slice(TAIL_MARK.trim().length).replace(/^\n/, "").split("\n");
     const lab = /^\(§\d · /.test(lines[0] ?? "") ? lines.shift() : null;   // §표시(gemtail LABEL): 앞 블럭에 있으면 뺀다
@@ -144,7 +170,10 @@ function freshText(tails, seen) {
 // 한도(CELL_MAX)에 닿을 때마다 새로 시작했다(시뮬: 턴당 8천 자 로어북 40턴 비용 +39%). Gemini 4는 직전 요청 전체가 이어져야 해서 그대로
 export function appendLedger(messages, L, { cells = true, liftPost = false, fixedFront = true, cellDiff = false, staticRun = STATIC_RUN, capOf = null, extra = 0, due = false, rewind = null, sure = false, rest = null, liftNow = false } = {}) {   // staticRun: 12-15 자동 맞춤을 켜면 1(첫 턴부터 고정 지침을 앞으로 — 나중에 바뀌어도 자동 맞춤이 '대신함'으로 받는다)
   const src = Array.isArray(messages) ? messages : []; if (L) L.back = null;
-  const tails = src.filter(isTail); // 12-14: 이번 턴에 옮길 글이 없어도 지난 턴에 끼워 둔 글이 있으면 그대로 다시 넣는다 — 예전엔 원래 요청을 그대로 보내 그 글이 통째로 빠져, 기억을 끈 채팅에서 그 턴과 다음 턴이 모두 깨졌다
+  const tails = src.filter(isTail).map((tail) => {
+    const content = roundedAway(tail.content);
+    return content === tail.content ? tail : { ...tail, content };
+  }); // 12-14: 이번 턴에 옮길 글이 없어도 지난 턴에 끼워 둔 글이 있으면 그대로 다시 넣는다 — 예전엔 원래 요청을 그대로 보내 그 글이 통째로 빠져, 기억을 끈 채팅에서 그 턴과 다음 턴이 모두 깨졌다
   if (!L || (!tails.length && ![...L.blocks.values()].some(Boolean) && !L.cells?.size && !L.post?.size)) return { messages: src, reset: false };
   const list = src.filter((m) => !isTail(m) && !isBlock(m));
   const lu = list.findLastIndex((m) => m?.role === "user" && isChat(m)); if (lu < 0) return { messages: src, reset: false };
@@ -161,6 +190,7 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   const past = L.order.filter((k) => k !== cur);
   const firstSame = L.first === chats[0] || (L.firstT && L.firstT === (chatMsgs[0] ? textKey(chatMsgs[0]) : null));
   let lost = past.find((k) => !found(k)), dropped = 0;
+  const pruned = Boolean(lost);
   // 12-09: 지난 대화를 지운 경우(끝이든 중간이든) — 첫 대화가 같으면 못 찾는 말의 기록만 버리고 이어 간다(예전엔 통째로 새로 시작해 맨 앞 블럭부터 다시 깔려 그 턴 40%)
   if (lost && firstSame) { const gone = past.filter((k) => !found(k)); dropped = gone.filter((k) => L.blocks.get(k) || L.cells.has(k) || L.post.has(k)).length; for (const k of gone) { L.blocks.delete(k); L.cells.delete(k); L.post.delete(k); L.byText.delete(k); } L.order = L.order.filter((k) => !gone.includes(k)); lost = undefined; }
   if (!firstSame || lost) { reset = L.order.length > 0; why = reset ? (!firstSame ? "첫 대화가 바뀜" : "지난 턴 말을 못 찾음") : ""; clear(L, chats[0], chatMsgs[0] ? textKey(chatMsgs[0]) : null); }
@@ -175,8 +205,18 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   L.byText.set(cur, textKey(list[lu]));
   const size = () => [...L.blocks].reduce((n, [k, v]) => n + (k === cur ? 0 : v.length), 0);
   // 로어북 칸은 한도를 따로(CELL_MAX) — 같이 세면 로어북이 큰 프리셋에서 몇 턴마다 새로 시작해 그 턴 캐시가 통째로 깨졌다
-  const seen = () => sentLines([...L.blocks].filter(([k]) => k !== cur).map(([, v]) => v));
-  let text = freshText(tails, seen());
+  // 신고 #369: 직전 요청에도 그대로 있던 줄은 같은 이름표의 다른 값이 사라져도 바뀐 값으로 보지 않는다.
+  // 기록을 없애거나 되감았다면 남은 블럭만으로 다시 계산한다.
+  const snapshot = L.tailLines;
+  const previous = L.order.findLast((key) => key !== cur);
+  let previousLines = null;
+  if (snapshot && !reset && !pruned) {
+    if (snapshot.key === cur) previousLines = snapshot.before;
+    else if ((alias.get(snapshot.key) ?? snapshot.key) === previous) previousLines = snapshot.current;
+  }
+  const seen = () => sentLines([...L.blocks].filter(([k]) => k !== cur).map(([, v]) => v), previousLines);
+  const currentLines = tailLines(tails);
+  let text = freshText(tails, seen(), currentLines);
   // 12-12 #164: 첫 블럭(그 채팅의 기억·위키 전체)은 한도에서 뺀다. 큰 채팅은 첫 블럭만 약 6만 자라 두 번째 턴마다 한도를 넘어 새로 시작했고, 2턴에 한 번 대화 캐시가 통째로 깨졌다
   // → 한도는 첫 블럭 뒤로 '늘어난 글'만 센다(첫 블럭이 작은 채팅은 거의 그대로)
   const grown = () => { const past = [...L.blocks].filter(([k, v]) => k !== cur && v).map(([, v]) => v.length); return past.length ? size() - past[0] + text.length : 0; };
@@ -228,6 +268,7 @@ export function appendLedger(messages, L, { cells = true, liftPost = false, fixe
   { const sent = L.blocks.get(cur), was = sent && L.base?.key === cur ? sent.slice(0, L.base.len) : sent; L.base = null;
     if (!reset && was && block && was !== block && digitless(was) === digitless(block)) { L.base = { key: cur, len: was.length }; block = `${was}\n\n${UPDATED}\n${changedLines(was, block).join("\n")}`; } }
   L.blocks.set(cur, block);
+  L.tailLines = { key: cur, before: reset || rewound ? null : previousLines, current: currentLines };
   // 시험(cellDiff, 기본 꺼짐): 지난 턴에 보낸 칸이 이 요청 안에 남아 있으면 바뀐 줄·빠진 줄만 보낸다. 새로 시작했으면 L.full이 비어 전체가 나간다
   L.diffed = 0; if (!cellDiff) L.full = new Map();   // 껐다 켜면 옛 상태와 비교하지 않게 비운다
   if (cells && cellDiff) {
@@ -388,7 +429,7 @@ function firstTurn(L, src, list, tails, u) {
   const prev = list[d - 1]; if (prev?.role === "user" && typeof prev.content === "string" && (tagCell(prev) || (WRAP.test(prev.content) && !selfWrapped(prev.content)))) return null;
   const k = keyOf(u), text = freshText(tails, sentLines([])), block = text ? LEDGER_HEAD + text : "";
   L.byText ??= new Map(); L.cells ??= new Map(); L.post ??= new Map();
-  clear(L, k, textKey(u)); L.order = [k]; L.byText.set(k, textKey(u)); L.blocks.set(k, block); L.boxes = list.slice(i + 1).filter((m) => typeof m?.content === "string" && selfWrapped(m.content)).map((m) => m.content);   // 둘째 턴이 '바뀐 상자'인지 안다(신고 #329)
+  clear(L, k, textKey(u)); L.order = [k]; L.byText.set(k, textKey(u)); L.blocks.set(k, block); L.tailLines = { key: k, before: null, current: tailLines(tails) }; L.boxes = list.slice(i + 1).filter((m) => typeof m?.content === "string" && selfWrapped(m.content)).map((m) => m.content);   // 둘째 턴이 '바뀐 상자'인지 안다(신고 #329)
   if (d < i) L.cells.set(k, list.slice(d, i).map(copyCell));
   const out = [...list.slice(0, d), ...(block ? [{ role: "user", content: block }] : []), ...list.slice(d)];
   keepPost(L, k, out, u, true);

@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { appendLedger, createLedger, isGen4, LEDGER_HEAD, ledgerToJSON, ledgerFromJSON } from "../src/engine/appendledger.js";
-import { TAIL_MARK } from "../src/engine/gemtail.js";
+import { LABEL, TAIL_MARK } from "../src/engine/gemtail.js";
+import { renderWikiReference } from "../src/engine/pot/wiki-retrieval.js";
 const S = (c) => ({ role: "system", content: c }), T = (c) => ({ role: "user", content: TAIL_MARK + c });
 const U = (id, c) => ({ role: "user", content: c, memo: id }), A = (id, c) => ({ role: "assistant", content: c, memo: id });
 // 프리셋 모양: system · <Past> · 대화 · </Past> · 프리셋 조각 · Dusk 글 · 마지막 내 말
@@ -326,4 +327,59 @@ test("로어북 칸 한도는 요청 크기와 관계없이 20만 자", () => {
     L.cells.set("u3", [{ role: "assistant", content: "프리필 " + "가".repeat(250000) }]);
     const r = req(5, ["[M]\n- 기억"]); r[0] = S("메인" + pad); return appendLedger(r, L).reset; };
   assert.equal(run(""), true); assert.equal(run("옛 대화 ".repeat(40000)), true);
+});
+
+test("신고 #369: 같은 양식의 로어북 하나가 꺼져도 계속 켜진 로어북은 다시 붙이지 않는다", () => {
+  const ledger = createLedger();
+  const lore = (name, trait) => `### ${name}\n이름: ${name}\n성격: ${trait}\n과거: ${name}의 과거 기록`;
+  const a = lore("하나", "조용함"), b = lore("둘", "활발함"), c = lore("셋", "차분함");
+  for (const [turn, entries] of [[2, [a]], [3, [a, b]], [4, [a, b]], [5, [a, c]], [5, [a, c]]]) {
+    appendLedger(req(turn, entries), ledger);
+    if (turn === 5) {
+      assert.match(ledger.blocks.get("u:u5"), /### 셋/);
+      assert.doesNotMatch(ledger.blocks.get("u:u5"), /성격: 조용함/);
+    }
+  }
+});
+
+test("신고 #369: 줄이 그대로인 인물 설명은 반복하지 않고 되돌아온 값은 다시 붙인다", () => {
+  const ledger = createLedger();
+  for (const [turn, value] of [[2, 10], [3, 8], [4, 10]]) {
+    appendLedger(req(turn, [`[Dusk Memory]\n- 하나: 조용한 성격\n- 하나: 호감도 ${value}`]), ledger);
+  }
+  const block = ledger.blocks.get("u:u4");
+  assert.match(block, /호감도 10/);
+  assert.doesNotMatch(block, /조용한 성격/);
+});
+
+test("신고 #369: 위키의 수치가 바뀌거나 되돌아와도 위키 설명은 다시 붙이지 않는다", () => {
+  const ledger = createLedger();
+  const section = { id: "profile", heading: "성격", body: "변하지 않는 설명 ".repeat(100) };
+  const docs = ["하나", "둘"].map((title) => ({
+    id: title, title, type: "Character", aliases: [], tags: [], links: [], sections: [section],
+    metrics: [{ slotId: "affinity.score", targetRefs: [], contextKey: "", value: 10 }],
+  }));
+  const feature = { affinity: { enabled: true, numbers: true } };
+  for (const [turn, value] of [[2, 10], [3, 8], [4, 10]]) {
+    docs[0].metrics[0].value = value;
+    const ref = renderWikiReference(docs, feature);
+    appendLedger(req(turn, [`${LABEL.ref}\n${ref}`]), ledger);
+    if (turn === 2) continue;
+    const block = ledger.blocks.get(`u:u${turn}`);
+    assert.match(block, new RegExp(`"of":"하나".*"value":${value}`));
+    assert.doesNotMatch(block, /변하지 않는 설명|"of":"둘"/);
+  }
+});
+
+test("신고 #369: 공백 숫자가 같은 구간에서 바뀌어도 Dusk 기억 줄을 다시 붙이지 않는다", () => {
+  const ledger = createLedger();
+  const tail = (gap) => `[Dusk Memory]\n- 하나 (back after ~${gap} messages away): 변하지 않는 기억\n[Story threads — tracked by Dusk]\n- 둘 is back after ${gap} messages away. Let them carry on.\n[Body & mood state — computed]\n- 하나: 오래 못 함(${gap}턴) / 그리움(${gap}턴 못 봄)`;
+  appendLedger(req(2, [tail(94)]), ledger);
+  assert.match(ledger.blocks.get("u:u2"), /back after 60\+ messages away/);
+  assert.match(ledger.blocks.get("u:u2"), /오래 못 함\(60\+턴\)/);
+  assert.match(ledger.blocks.get("u:u2"), /그리움\(60\+턴 못 봄\)/);
+  appendLedger(req(3, [tail(96)]), ledger);
+  assert.equal(ledger.blocks.get("u:u3"), "");
+  appendLedger(req(4, [tail(102)]), ledger);
+  assert.match(ledger.blocks.get("u:u4"), /back after 100\+ messages away/);
 });

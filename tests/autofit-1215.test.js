@@ -84,3 +84,16 @@ test("다시 켜진 로어북은 첫머리만, '이제 적용 안 됨'도 태그
     const S = createAutoFit(); autoFit(S, R(3, true)); autoFit(S, R(4, false)); const r = autoFit(S, R(5, true));
     assert.match(last(r.messages), /### Applies again \(cancels the earlier “No longer applies”\)\n<lore>\n항구 설정: 바다가 보인다\.\n밤에는 등대가 켜진다\.\n<\/lore>/); }
 });
+
+test("신고 #369: 턴을 지우고 새 말을 보내면 남겨 둔 옛 Dusk 값보다 지금 값이 뒤에 온다", () => {
+  const state = createAutoFit();
+  const setup = S_("공통 규칙 ".repeat(100));
+  const place = (name) => ({ role: "user", content: `[Dusk Memory]\n장소: ${name}` });
+  const send = (cells) => autoFit(state, cells, { raw: cells });
+  send([setup, place("집"), U(1)]);
+  send([setup, U(1), place("강가"), A(1), U(2)]);
+  const sent = send([setup, place("집"), U(1), A(1), U(3)]).messages;
+  const places = sent.flatMap(({ content }) => [...content.matchAll(/장소: (집|강가)/g)].map((m) => m[1]));
+  assert.equal(places.at(-1), "집");
+  assert.ok(!sent.some(({ memo }) => memo === "u2"));
+});

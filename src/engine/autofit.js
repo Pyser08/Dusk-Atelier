@@ -289,7 +289,8 @@ function autoFit0(S, list, { cold = false, maxChars = null, capOf = null, whole 
   // 12-26 Dusk 기억 칸의 큰 덩어리는 새 줄만 보낸다: 다시 뽑거나 장부를 새로 시작하면 몇 줄만 다른 기억 글이 통째로 한 벌 더 붙었다(허브: 34,828 → 34,854토큰)
   //   값이 되돌아온 줄(호감도 10 → 8 → 10)은 이미 보냈어도 다시 보낸다 — 모델에게 마지막으로 보이는 값이 8로 남는다. 새 줄만 보낸 적이 있거나 이번에 달라진 기억 칸이 있을 때만 본다
   const edits = [], duskP = [...P.slice(0, end), ...(end < P.length ? owns : [])].filter((m) => isDusk(m) || isOwn(m)), duskC = FC.filter(isDusk);
-  if (duskP.some((m) => isOwn(m) && strOf(m).includes(LEAN_HEAD)) || FC.some((m, j) => !inC.has(j) && isDusk(m))) { const B = backLines(duskP.map(strOf), duskC.map(strOf)); for (const m of B.size ? duskC.reverse() : []) { const t = leanUnit(strOf(m), (l) => !B.has(l), true); if (t) { edits.unshift(t); for (const l of t.split("\n")) B.delete(l.trim()); } } }
+  // 신고 #369: 턴을 지우면 새 기억 칸이 옛 원본과 같아도 살아남은 갱신 칸 뒤에서 현재 값을 다시 말해야 한다.
+  if (cut || duskP.some((m) => isOwn(m) && strOf(m).includes(LEAN_HEAD)) || FC.some((m, j) => !inC.has(j) && isDusk(m))) { const B = backLines(duskP.map(strOf), duskC.map(strOf)); for (const m of B.size ? duskC.reverse() : []) { const t = leanUnit(strOf(m), (l) => !B.has(l), true); if (t) { edits.unshift(t); for (const l of t.split("\n")) B.delete(l.trim()); } } }
   if (!edits.length && pairs.length === FP.length && pairs.length === FC.length && !postOff.length && !S.gone?.size && !S.repl?.size && ![...S.sent].some((k) => k.startsWith("a:"))) {   // 알린 꺼짐·대신함이 남아 있으면 되돌아갔는지 아래에서 본다
     const tail = tailOf(); if (S.chars > capFor(S.chars)) return pass("full");
     S.prev = [...P.slice(0, end), ...tail]; S.diverged = S.prev.length !== list.length || S.prev.some((m, i) => m.content !== list[i].content);
