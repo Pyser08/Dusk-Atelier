@@ -424,12 +424,12 @@
     }
   ],
   "core": {
-    "version": "2.8.6",
-    "sha256": "dbe188ad3af6a01c492858dc51321f2169bcaeff86cbe0b1751f525b20c0e4ca",
-    "file": "core-2.8.6-dbe188ad3af6.gz",
-    "size": 8538409,
-    "gz": 2846433,
+    "version": "2.8.7",
+    "sha256": "8e1fab76da156e3c734e4d61c303accaae440fd35e74cee8d4a6c31b201de167",
+    "file": "core-2.8.7-8e1fab76da15.gz",
+    "size": 8537174,
+    "gz": 2859133,
     "loader": 2,
-    "sig": "9ee1d07c25125a4e65dc31ff98cff167900c965444032bcc40ccc80b3aaba8006a9795adda4ed66a7989379afb7baaf71da94cb8009b7cbdf50162c760beb616"
+    "sig": "9f34d941bae364ced443e4e37e8c9b5876b245614b314db13d5893039ebd99c74e4cf3f96387d9172336f1debb60ece9d346f1065cc5fb7aca8a8ef72a7c411e"
   }
 }
