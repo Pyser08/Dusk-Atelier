@@ -7,6 +7,9 @@ import { markEdited } from "../engine/markedited.js";
 import { V3, indexV2toV3, folderV2toV3, parsePotBundle, botPeople } from "../engine/memoryv3.js";
 import { migrateIndex } from "../engine/memoryswitch.js";
 import { followDefaults, DUSK_FOLLOW } from "../engine/defaultfollow.js";
+import { rewindWiki } from "../engine/pot/wiki-rewind.js";
+import { reconcile } from "../engine/memoryreconcile.js";
+import { logFailure } from "./memlog.js";
 
 export const INDEX_KEY = "dusk.mem.v3.index";
 export const FOLDER_PREFIX = "dusk.mem.v3.f.";
@@ -27,7 +30,7 @@ export const unreadableError = (k) => Object.assign(new Error("저장된 기억�
 
 // opts.storage: getItem/setItem/removeItem을 가진 저장소(기본 api.pluginStorage). Dusk Cellar가 있으면 memoryremote.js가
 // 채팅 기억 폴더(dusk.mem.v3.f.*)만 서버로 보낸다(1.8.3).
-export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = globalThis, onPrune = null } = {}) {
+export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = globalThis, onPrune = null, policyOf = null } = {}) {
   const ps = storage ?? api.pluginStorage;
   // 12-19 신고 #291: 1MB 가까운 폴더를 쓰는 호출이 끝나지 않자(호스트가 답을 안 줌) 직렬 쓰기 줄 전체가 멈추고, 그걸 기다리던 기억 넣기 훅 때문에 본 요청도 안 나갔다
   //   → 저장소 호출에 상한을 둔다. 넘기면 실패로 보고(모인 쓰기는 남겨 두어 다음에 다시 쓴다) 줄을 풀어 준다
@@ -257,12 +260,19 @@ export function createMemoryStoreV3(api, { storage, deferMs = 0, timers = global
     // 예전 키(chat.id)로 쌓인 기억을 지금 범위 키 폴더로 옮긴다(engine/chatkey.js). 비어 있는 칸만 채우고 원래 폴더는 둔다.
     // 예전 키(chat.id)로 쌓인 기억을 지금 범위 키 폴더로 옮긴다(engine/chatkey.js). 모든 칸을 보고, 비어 있는 칸·없는 항목만 채운다.
     // 위키는 지금 폴더에 이미 있으면(런타임이 쓴 것) 그대로 둔다. 원래 폴더는 지우지 않는다. 한 번 옮기면 adoptedFrom으로 다시 안 함.
-    adoptFolder: (chaId, fromChatId, toChatId) => serial(async () => {
+    // 신고 #378·#379: messages(옮겨 받는 채팅의 글)를 주면 그 글까지의 상태로 되돌려 담는다 — 분기점 뒤의 관계·사건이 새 분기에 들어가지 않게
+    adoptFolder: (chaId, fromChatId, toChatId, { messages = null } = {}) => serial(async () => {
       if (!fromChatId || String(fromChatId) === String(toChatId)) return false;
       const existing = await readFolder(chaId, toChatId);
       if (existing?.adoptedFrom === String(fromChatId)) return false;
       const old = await readFolder(chaId, fromChatId); if (!old) return false;
       const idx = await readIndex();
+      if (idx.noInherit?.[`${chaId}|${toChatId}`]) return false;   // 신고 #379: 사용자가 지운 채팅에는 어느 길로도 다시 담지 않는다
+      if (messages?.length) {
+        try { reconcile(old, messages); } catch { /* 읽을 때 다시 대조한다 */ }
+        if (old.wiki) try { old.wiki = rewindWiki(old.wiki, messages, { policyOf }).scope; }
+        catch (e) { old.wiki = null; logFailure({ area: "분기 기억 이어받기", title: "분기한 시점의 인물 위키를 되살리지 못했어요", error: e, fallback: "뒤의 일이 섞이지 않게 위키는 비운 채 시작해요", ctx: { 채팅: String(toChatId) } }); }
+      }
       const cur = existing ?? blank(chaId, toChatId, { botName: old.botName, chatName: old.chatName });
       const empty = (v) => v == null || v === "" || (Array.isArray(v) ? !v.length : typeof v === "object" && !Object.keys(v).length);
       const plain = (v) => v && typeof v === "object" && !Array.isArray(v);

@@ -4,6 +4,7 @@ import { probeLine } from "./reqprobe.js";
 import { isGen4, wholePrefix } from "./cachemodel.js";
 import { SLACK, keepLine, summaryLine, keepOf, keepSummary, converted, convertCost } from "./cachescore.js";
 import { money } from "./costcalc.js";
+import { TIER_KO } from "./pricetier.js";
 import { SIGN_LIMIT } from "./answered.js";
 import { cacheBox, unreadBox, runeBox, aheadHtml, AHEAD_TEXT } from "./cachebox.js";
 export { aheadHtml, AHEAD_TEXT };
@@ -164,7 +165,7 @@ export function costLines(r) {
   else if (r?.pdfOff) out.push(`PDF 모드: 켜져 있지만 이번엔 글로 보냈어요 — ${r.pdfOff}`);
   out.push(`출력 ${r?.out != null ? `${n(r.out)}토큰` : "-"}${r?.think ? ` (생각 ${n(r.think)}${r.outHasThink ? " 포함" : " 따로"})` : ""}`);
   if (p) {
-    out.push(`이번 응답 ${money(p.total)}${p.reported ? (r?.hook ? " (프로바이더가 알려 준 실제 값)" : " (OpenRouter가 알려 준 실제 값)") : p.flex ? " (가격표의 플렉스 값 — 표준가의 절반)" : " (가격표로 계산)"}${p.input != null ? ` · 입력 ${money(p.input)} · 출력 ${money(p.output)}` : ""}`);
+    out.push(`이번 응답 ${money(p.total)}${p.reported ? (r?.hook ? " (프로바이더가 알려 준 실제 값)" : " (OpenRouter가 알려 준 실제 값)") : p.flex || p.deferred ? ` (가격표의 ${p.flex ? TIER_KO.flex : TIER_KO.deferred} 값 — 표준가의 절반)` : " (가격표로 계산)"}${p.input != null ? ` · 입력 ${money(p.input)} · 출력 ${money(p.output)}` : ""}`);
     out.push(p.saved < 0 ? `캐시 쓰기 값 때문에 오히려 ${money(-p.saved)} 더 들었어요(읽은 캐시가 적고 새로 쓴 캐시가 많음)` : `캐시로 아낀 값 ${p.saved != null ? money(p.saved) : "- (이 모델의 캐시 가격을 몰라요)"}${p.saved > 0 && p.total > 0 ? ` · 캐시가 없었다면 ${money(p.total + p.saved)}` : ""}`);
     if (p.model) out.push(`가격 기준 ${p.model} (OpenRouter 가격표, 달러)`);
   } else out.push("가격: 이 모델의 가격을 찾지 못했어요(토큰만 보여 드려요)");
@@ -172,7 +173,7 @@ export function costLines(r) {
 }
 // 복사용 글: 요약 + 상세
 export const recReport = (r, d = null) => [`Dusk 응답 비용·캐시 · ${new Date(r.at).toLocaleString()} · 모델 ${r.model || "알 수 없음"}`, cacheText(r), ...costLines(r), cacheNote(r), ...(d ? ["── 상세", ...diffLines(r, d)] : [])].join("\n");
-const summaryOf = (r) => `⚡ ${cacheText(r)}${r?.pdf ? ` · PDF ${r.pdf.pages}쪽` : ""}${r?.price ? ` · 이번 ${money(r.price.total)}${r.tier === "flex" ? "(플렉스)" : ""}${r.price.saved > 0 ? ` · 아낌 ${money(r.price.saved)}` : ""}` : ""}`;   // 글(접근성 이름·복사용)
+const summaryOf = (r) => `⚡ ${cacheText(r)}${r?.pdf ? ` · PDF ${r.pdf.pages}쪽` : ""}${r?.price ? ` · 이번 ${money(r.price.total)}${TIER_KO[r.tier] ? `(${TIER_KO[r.tier]})` : ""}${r.price.saved > 0 ? ` · 아낌 ${money(r.price.saved)}` : ""}` : ""}`;   // 글(접근성 이름·복사용)
 // 12-23 상자 모양은 engine/cachebox.js(밤하늘 바탕, 큰 글자, 영수증 줄). 여기는 글과 숫자만 만든다
 const inner = (r, d = null, opt = {}) => (r?.unread ? unreadBox(r, H) : cacheBox(r, d, opt, H));
 export const UNREAD_WHY = { pmOld: "지금 깔린 유미(Provider Manager)는 Dusk와 숫자를 주고받지 못하는 예전 버전이에요. 유미를 최신 버전으로 업데이트한 뒤, 유미 설정 → 훅 탭에서 ‘Dusk 캐시 상자 사용량’을 켜면 실제 입력·캐시 토큰이 여기 보여요.", pmWait: "유미(Provider Manager)가 아직 Dusk의 연결 요청에 답하지 않았어요. 다음 답에서 자동으로 다시 연결해요. 계속 이러면 앱을 새로고침해 주세요.", pmEmpty: "유미(Provider Manager)와 연결은 됐지만, 이번 답에는 토큰 숫자가 없었어요. AI 서비스가 숫자를 주지 않으면 이렇게 나와요. 유미의 요청 기록에도 숫자가 없는지 봐 주세요.", cpmOff: "컵케이크 프로바이더 매니저로 보낸 요청이에요. CPM 설정 → 글로벌 탭 → ‘플러그인 요청 정보 공유’에서 ‘요청이 끝나면 구독한 플러그인에 정보 보내기’를 켜면 실제 입력·캐시 토큰이 여기 보여요(요청은 바꾸지 않고 숫자만 받아요).", pmOff: "유미(Provider Manager)로 보낸 요청이에요. 유미가 저장하는 사용량 통계도 봤지만 이번 답의 숫자를 가려내지 못했어요(같은 모델로 다른 요청이 함께 나갔거나, 유미의 ‘사용량 통계 수집’이 꺼져 있을 때 그래요). 유미 설정 → 훅 탭에서 ‘Dusk 캐시 상자 사용량’을 켜면 실제 입력·캐시 토큰이 늘 정확히 보여요(요청은 바꾸지 않고 숫자만 받아요).", plugin: "프로바이더 플러그인(유미·컵케이크 등)으로 보낸 이번 요청을 리스 요청 기록에서 찾지 못했어요. 앱이나 프로바이더에 따라 기록이 남지 않기도 해요. 캐시는 프로바이더 쪽 표시로 확인해 주세요.", hidden: "실제로 보낸 글은 확인했지만, 이 앱은 프로바이더 플러그인이 받은 답과 토큰 수를 기록에 남기지 않아요. 토큰과 캐시는 프로바이더 쪽 표시로 확인해 주세요(리스바드에서는 Dusk가 읽을 수 있어요).", late: "유미(Provider Manager)가 이번 답의 숫자를 아직 보내지 않았어요. 답이 길거나 생각이 오래 걸리면 숫자가 답이 끝난 뒤에 와서 늦게 채워지기도 해요. 다음 답에서도 그러면 유미 훅 탭의 ‘Dusk 캐시 상자 사용량’이 켜져 있는지 봐 주세요.", denied: "‘요청 기록 보기’ 권한이 꺼져 있어 캐시·비용을 못 읽어요. 플러그인 권한에서 켜 주세요.", gone: "리스는 요청 기록을 최근 20개만 보여 줘요. 응답 뒤 위키 기록·임베딩 같은 보조 호출이 많이 나가 이 응답 기록이 밀려났거나, 기록에 응답 토큰이 안 남았어요." };

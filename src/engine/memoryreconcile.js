@@ -124,6 +124,9 @@ export function reconcile(folder, messages, index = null) {
       if (by && !by.orphan && by.id !== r.id) r.valid = false; else delete r.valid;
     }
   }
+  // 신고 #378·#379: 요약(digest)에 녹인 기록의 응답이 사라졌으면(분기·되감기·삭제) 요약에 그 일이 남아 있다 → 넣지 않고 남은 기록으로 다시 요약한다.
+  // 직접 쓴 요약은 그대로 둔다(memorydelete.js와 같은 규칙)
+  for (const p of Object.values(folder.people ?? {})) if (p.digest && !p.digestUser && !p.digestStale && (p.records ?? []).some((r) => r.orphan && r.digested)) { p.digestStale = true; for (const r of p.records) r.digested = false; }
   // v1.7.1: 반복 횟수(m)는 지금 채팅에 살아 있는 출처 응답 수로 다시 센다(리롤·삭제로 사라진 응답은 뺀다).
   for (const it of items) if (Array.isArray(it.hs) && it.hs.length) {
     it.hs = it.hs.filter((s) => srcAlive(s, idx));

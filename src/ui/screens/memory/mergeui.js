@@ -63,6 +63,8 @@ export async function openMerge(env, people, pair = null) {
         ctx.toast("합쳤어요."); done(pair ? ek : null); env.redraw();
       } catch (e) { err = e?.message ?? String(e); paint(); }
     };
+    // 신고 #376: 막힌 때 ‘합치기’를 눌러도 아무 일이 없었다 → 무엇이 막는지 알리고 그 자리로 옮긴다
+    const stuck = () => { ctx.toast(`아직 합칠 수 없어요. ${plan.blockers[0].label}: ${plan.blockers[0].message}`, { error: true }); body.querySelector(".rb-merge-stop")?.scrollIntoView?.({ block: "center" }); };
     const paint = () => {
       const a = docOf(keepK), b = docOf(srcK), both = !!(a && b && a.id !== b.id);
       replace(body,
@@ -73,7 +75,7 @@ export async function openMerge(env, people, pair = null) {
         err ? note("err", err) : null,
         both && !plan && keepK !== srcK ? btn("합치기 변경 내용 보기", { onClick: make }) : null,
         plan ? h("div", null,
-          plan.blockers?.length ? note("err", plan.blockers.map((x) => `${x.label}: ${x.message}`).join("\n")) : null,
+          plan.blockers?.length ? h("div", { class: "rb-merge-stop" }, note("err", plan.blockers.map((x) => `${x.label}: ${x.message}`).join("\n"))) : null,
           plan.preview?.length ? h("details", { class: "rb-mem-man", open: true }, h("summary", null, `합쳐지는 내용 ${plan.preview.length}개`), h("ul", null, plan.preview.slice(0, 40).map((x) => h("li", null, typeof x === "string" ? x : x.label ?? show(x))))) : null,
           plan.conflicts.length ? h("div", null, h("h4", null, "겹치는 항목 — 남길 쪽을 골라 주세요"), plan.conflicts.map((c) => h("article", { class: "rb-card rb-mem-chg" }, h("b", null, c.label),
             h("div", { class: "rb-mem-diff" }, h("div", null, h("small", { class: "rb-muted" }, "남길 인물"), h("pre", { class: "rb-mem-pre" }, show(c.keepValue))), h("div", null, h("small", { class: "rb-muted" }, "합칠 인물"), h("pre", { class: "rb-mem-pre" }, show(c.sourceValue)))),
@@ -81,7 +83,7 @@ export async function openMerge(env, people, pair = null) {
     };
     paint();
     return h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", style: "width:min(680px,96vw);max-height:90vh;overflow:auto" }, h("h3", null, "인물 합치기"), body,
-      h("div", { class: "rb-dialog-actions" }, btn("취소", { onClick: () => done(null) }), btn("합치기", { kind: "primary", onClick: () => { if (keepK === srcK) return; const a = docOf(keepK), b = docOf(srcK), both = a && b && a.id !== b.id; if (both && !plan) return make(); if (plan && plan.blockers?.length) return; apply(); } })));
+      h("div", { class: "rb-dialog-actions" }, btn("취소", { onClick: () => done(null) }), btn("합치기", { kind: "primary", onClick: () => { if (keepK === srcK) return; const a = docOf(keepK), b = docOf(srcK), both = a && b && a.id !== b.id; if (both && !plan) return make(); if (plan?.blockers?.length) return stuck(); apply(); } })));
   });
 }
 

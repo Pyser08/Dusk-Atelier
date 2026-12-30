@@ -56,7 +56,7 @@ import { withoutPast } from "../engine/pastpersona.js";
 import { memoryState, potState } from "../engine/memoryswitch.js";
 import { chatKeyOf, legacyChatKeyOf, SCOPE_FIELD } from "../engine/chatkey.js";
 import { readCharNow } from "./apiread.js";
-import { ChatScopeManager } from "../engine/pot/chat-scope.js";
+import { createForkSplit } from "./forksplit.js";
 import { createCallResume, askKey } from "./callresume.js";
 import { createWorldAsk } from "../engine/worldask.js";
 import { applyExtra } from "../engine/memextra.js";
@@ -82,7 +82,7 @@ export const HARD_FAIL = /429|rate.?limit|too many|quota|resource.?exhausted|saf
 // 신고 #365: 요청 한도(잠깐 쉬어야 풀림). 검열과 달리 다음 묶음을 보내도 똑같이 걸린다
 export const LIMIT_HIT = /429|rate.?limit|too many|quota|resource.?exhausted/i;
 const TRANSIENT = /429|rate.?limit|too many|timeout|timed out|overload|busy|unavailable|\b5\d\d\b|ECONN|network|fetch failed|failed to fetch/i;
-export function createMemoryRunner(api, { store, prep = null, prompts = null, afterAnalyze = null, log = (...a) => console.log("[Dusk 기억]", ...a), notify = () => {}, retryMs = 2000, call = null, link = null, server = null, gauge = null } = {}) {
+export function createMemoryRunner(api, { store, prep = null, prompts = null, afterAnalyze = null, log = (...a) => console.log("[Dusk 기억]", ...a), notify = () => {}, retryMs = 2000, call = null, link = null, server = null, gauge = null, fork = null } = {}) {
   let timer = null, dirty = false, running = false, started = false;
   let session = { calls: 0, hooks: 0, displays: 0, hookAt: 0, tick: null }; const lastTried = new Map(); let lastTickAt = 0;
   const note = (result, extra = {}) => { session.tick = { at: Date.now(), result, ...extra }; };
@@ -113,15 +113,11 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
     try { const cur = (await (store.peekIndex ?? store.getIndex)()).status ?? {}; if (Object.entries(patch).every(([k, v]) => JSON.stringify(cur[k]) === JSON.stringify(v))) return; } catch { /* 못 읽으면 쓴다 */ }
     return store.updateIndex((idx) => { Object.assign(idx.status, patch); }).catch(() => {}); }
 
-  // 신고 #13: 복사·분기 채팅은 원본의 범위 ID를 들고 온다. 인물 위키가 켜져 있으면 위키 런타임이 갈라 주지만,
-  // 꺼져 있으면 아무도 안 갈라 원본과 한 폴더에 섞여 기록됐다 → 기록하기 전에 여기서 가른다.
+  // 신고 #13: 복사·분기 채팅은 원본의 범위 ID를 들고 온다 → 기록하기 전에 가른다(인물 위키가 켜져 있어도, 신고 #378).
+  const splitter = fork ?? createForkSplit(api, { store, log });
   async function splitCopy(character, chat, ci, ti) {
     if (!chat[SCOPE_FIELD] || typeof api.setChatToIndex !== "function") return;
-    if (link?.settle && potState(await store.getIndex(), String(character.chaId ?? ci)).on) return;
-    const mgr = new ChatScopeManager(api), r = await mgr.resolveAt(character, chat, ci, ti);
-    if (!r.duplicate) return;
-    if (!await mgr.pin(ci, ti, chat, r.candidateChatKey)) throw new Error("분기한 채팅의 기억을 원래 채팅과 나누지 못했어요.");
-    chat[SCOPE_FIELD] = r.candidateChatKey;
+    if ((await splitter.ensure(ci, ti, { character, chat })).shared) throw new Error("분기한 채팅의 기억을 원래 채팅과 나누지 못했어요.");
   }
 
   const stoppedH = new Set();   // 사용자가 중지한 응답(이 실행 동안)

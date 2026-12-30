@@ -16,6 +16,8 @@ import { createTurnFlow } from "./memoryturn.js";
 import { customPromptPlain } from "../engine/pot/custom-prompts.js";
 import { createGaugeService } from "./gauge.js";
 import { createSwitches } from "./memoryswitches.js";
+import { createForkSplit } from "./forksplit.js";
+import { policyReader } from "../engine/pot/wiki-rewind.js";
 import { createCellar } from "./cellar.js";
 import { createMemoryRemote, REMOTE_PREFIX } from "./memoryremote.js";
 import { createServerAnalysis } from "./cellaranalysis.js";
@@ -34,7 +36,7 @@ export function createMemory(api, { storyNow = null, notify = () => {}, log = (.
     const k = `${folder.chaId}|${folder.chatId}|${name}`, was = thinned.get(k) ?? 0, now = was + gone; thinned.set(k, now);
     if (!was || Math.floor(now / 50) > Math.floor(was / 50)) logEvent({ area: "기억 정리", title: `‘${name}’의 기록이 상한(${cap}개)을 넘어 사소한 기록 ${gone}개를 솎았어요`, detail: { 채팅: folder.chatName ?? "", "앱을 켠 뒤 솎은 수": now, "더 남기려면": "설정의 ‘인물당 기록 상한’을 올려 주세요" } });
   };
-  const store = createMemoryStore(api, { storage: remote.storage, deferMs: memDeferMs, onPrune });   // 점검 보고(#83) 2-1: 폴더·인덱스 쓰기를 모아 키마다 한 번
+  const store = createMemoryStore(api, { storage: remote.storage, deferMs: memDeferMs, onPrune, policyOf: policyReader(potLibrary) });   // 점검 보고(#83) 2-1: 폴더·인덱스 쓰기를 모아 키마다 한 번
   // 신고 #88: 위키 흐름(리스 보조 모델 경로)도 장기기억 설정의 분석 모델을 따른다. '보조 모델'(기본)이면 예전처럼 기타 보조 작업 모델.
   setCensorFallbackSource(async () => { const f = (await (store.peekIndex ?? store.getIndex)())?.settings?.censorFallback; return f?.mode === "memory" && api?.bardWiki ? { mode: "submodel" } : f; });
   { let toldC = 0; globalThis.__duskCensorFallbackNote = (why) => { try { logEvent?.({ area: "AI 모델", title: "검열돼서 다른 모델로 다시 보냈어요", msg: String(why ?? "") }); } catch { /* 기록만 */ } if (Date.now() - toldC > 1800000) { toldC = Date.now(); try { notify("검열돼서 ‘검열되면 다시 보낼 모델’로 한 번 더 보냈어요."); } catch { /* 알림만 */ } } }; }
@@ -59,8 +61,9 @@ export function createMemory(api, { storyNow = null, notify = () => {}, log = (.
   const hypa = createHypaImporter(api, { store });
   const injector = createMemoryInjector(api, { store, prep, storyNow, log, embedder, rerank: (x) => jev.rerank(x), onRequest: () => runner?.confirmNext() });
   const gauge = createGaugeService(api, { store, log, current: () => switches?.currentChat?.() ?? null });
+  const fork = createForkSplit(api, { store, wiki: () => flow?.runtime?.()?.wiki ?? null, log });   // 신고 #378·#379: 분기한 채팅을 원본 기억에서 떼어 낸다
   const link = {};  // 턴 흐름이 켜지면 채워진다(리수폿 Writer와 기록 호출을 합칠 때 러너가 쓴다)
-  runner = createMemoryRunner(api, { store, prep, log, notify, gauge, server: createServerAnalysis(api, { cellar, remote }), prompts: async () => (await flow?.settings?.())?.rawSnapshot?.() ?? null, link, afterAnalyze: async (ci, ti) => { if (injector.mode() === "lore") await injector.syncLore(ci, ti); else injector.prepare(ci, ti).catch(() => {}); } });
+  runner = createMemoryRunner(api, { store, prep, log, notify, gauge, fork, server: createServerAnalysis(api, { cellar, remote }), prompts: async () => (await flow?.settings?.())?.rawSnapshot?.() ?? null, link, afterAnalyze: async (ci, ti) => { if (injector.mode() === "lore") await injector.syncLore(ci, ti); else injector.prepare(ci, ti).catch(() => {}); } });
   const bardwiki = createBardWikiBackend(api, { store, log });
   const flow = potLibrary ? createTurnFlow(api, { store, runner, injector, embedder, sourceLibrary: potLibrary, link, onOpen, log }) : null;
   // 화면이 저장소에 직접 쓴 위키(문서 만들기·편집·합치기 등)를 기억 흐름 런타임의 사본에도 반영한다.
@@ -117,7 +120,7 @@ export function createMemory(api, { storyNow = null, notify = () => {}, log = (.
     try { runner.stop?.(); } catch { /* 이미 멈춤 */ }
     active = "off"; readyP = null; readyDone = false;
   }
-  const switches = createSwitches({ api, store, flow });
+  const switches = createSwitches({ api, store, flow, fork });
   // 내 프롬프트 중 '장기기억 분석' 단계를 켠 것을 위치별 글로 돌려준다. 플러그인의 모든 AI 호출이 같은 위치로 끼운다(runai.js).
   // 범위(전체·봇·채팅)는 지금 열린 채팅 기준. 열린 채팅이 없으면 '전체' 범위만 적용된다.
   async function userPrompts() {
@@ -128,5 +131,5 @@ export function createMemory(api, { storyNow = null, notify = () => {}, log = (.
     const cur = await switches.currentChat({ fresh: true }).catch(() => null), sc = cur ? { characterId: cur.chaId, chatKey: cur.chatId } : {};
     return { front: customPromptPlain(s, "memory", sc, "front"), middle: customPromptPlain(s, "memory", sc, "middle"), back: customPromptPlain(s, "memory", sc, "back") };
   }
-  return { failLog, eventLog, reconcile, store, cellar, remote, userPrompts, gauge, link, cards, runner, injector, embedder, jev, prep, hypa, flow, lib: potLibrary, bardwiki, backend, capabilities: capabilitiesOf, switches, start, stop, ready, isReady: () => readyDone || !readyP, active: () => active };
+  return { failLog, eventLog, reconcile, store, fork, cellar, remote, userPrompts, gauge, link, cards, runner, injector, embedder, jev, prep, hypa, flow, lib: potLibrary, bardwiki, backend, capabilities: capabilitiesOf, switches, start, stop, ready, isReady: () => readyDone || !readyP, active: () => active };
 }
