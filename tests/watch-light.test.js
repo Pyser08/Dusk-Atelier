@@ -92,3 +92,46 @@ test("모듈 전체 읽기는 강제 확인에서도 자주 하지 않는다", a
   for (let i = 0; i < 5; i++) await w.check();
   assert.ok(api.reads.modules - base <= 0, `모듈 읽기 ${api.reads.modules - base}번`);
 });
+
+// 12-30: 켠 지 1분 뒤 모듈 전체(에셋까지)를 받아 리스가 2.4초 멈췄다 → id만 받고, 새 모듈이 있을 때만 전체를 읽는다
+function modApi({ old = false } = {}) {
+  const { api } = mockApi();
+  const mods = [{ id: "m1", name: "도시 1.0", assets: ["큰 것"] }, { id: "m2", name: "숲", assets: ["큰 것"] }], full = { n: 0 }, lite = { n: 0 }, getDb = api.getDatabase;
+  api.getDatabase = async (keys, opts) => {
+    if (!keys.includes("modules")) return getDb(keys);
+    const f = opts?.include?.modules;
+    if (f && !old) { lite.n++; return { modules: mods.map((m) => Object.fromEntries(f.filter((k) => k in m).map((k) => [k, m[k]]))), __partialKeys: ["modules"] }; }
+    full.n++; return { modules: structuredClone(mods) };
+  };
+  return { api, mods, full, lite };
+}
+// 모듈을 볼 때(5분마다)가 되게 시계를 옮긴다
+async function later(t, w, ms = 6 * 6e4) { t.mock.timers.tick(ms); await w.check(); }
+
+test("모듈이 그대로면 id만 읽는다", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1e12 });
+  const { api, full, lite } = modApi();
+  const w = createWatcher(api, { onDetected() {} });
+  await w.check(true);
+  for (let i = 0; i < 3; i++) await later(t, w);
+  assert.equal(full.n, 0);
+  assert.equal(lite.n, 3);
+  assert.equal(w.status.mods, 2);
+});
+
+for (const old of [false, true]) test(`새 모듈은 전과 같이 알아챈다${old ? " (칸을 못 고르는 옛 리스)" : ""}`, async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1e12 });
+  const { api, mods, full } = modApi({ old }), seen = []; let changed = 0;
+  const w = createWatcher(api, { onDetected() {}, onModules: (x) => seen.push(...x), onModChanged: () => changed++ });
+  await w.check(true); await later(t, w);
+  const base = full.n;
+  mods.push({ id: "m3", name: "도시 1.1", assets: ["큰 것", "새 것"] });
+  await later(t, w);
+  assert.deepEqual(seen.map((x) => [x.copyId, x.targets.map((y) => y.id)]), [["m3", ["m1"]]]);
+  assert.equal(changed, 1);
+  assert.equal(full.n, base + 1);   // 새 것이 있을 때 한 번만(옛 리스도 두 번 읽지 않는다)
+  mods.shift(); await later(t, w);   // 지우기만 했으면 목록만 고친다
+  assert.equal(changed, 2);
+  assert.equal(seen.length, 1);
+  if (!old) assert.equal(full.n, base + 1);
+});
