@@ -4,16 +4,18 @@
 import { netOf } from "./breakproof.js";
 import { MARKER } from "./memoryinject.js";
 import { usageExtra } from "./costcalc.js";
+import { halfTier } from "./pricetier.js";
 import { dropPingLogs } from "./keepalive.js";
 import { isGeminiName } from "./cachemodel.js";
 
-// 12-18 신고 #269: 요금 등급 — 응답(trafficType·serviceTier)에 플렉스가 있으면 그것, 없으면 보낸 본문의 service_tier·serviceTier(플렉스만 본다)
+// 12-18 신고 #269: 요금 등급 — 응답(trafficType·serviceTier)에 플렉스가 있으면 그것, 없으면 보낸 본문의 service_tier·serviceTier(절반 값 등급 — 플렉스·Deferred — 만 본다)
 export function tierOf(response, body) {
   const r = String(response ?? "").match(/"(?:trafficType|serviceTier|service_tier)"\s*:\s*"([^"]+)"/)?.[1] ?? "";
-  if (/flex/i.test(r)) return r;
-  const b = String(body ?? "").match(/"(?:service_tier|serviceTier)"\s*:\s*"(flex)"/i)?.[1];
-  return b ? "flex" : r;
-}export const TAIL_MARK = "[System · Dusk]\n";
+  if (halfTier(r)) return r;
+  const b = String(body ?? "").match(/"(?:service_tier|serviceTier)"\s*:\s*"(flex|deferred)"/i)?.[1];
+  return b ? b.toLowerCase() : r;
+}
+export const TAIL_MARK = "[System · Dusk]\n";
 const isTail = (m) => m?.role === "user" && typeof m.content === "string" && m.content.startsWith(TAIL_MARK.trim());
 // 순서 보강(12-01, 사용자 결정): 캐시 때문에 옮긴 글에 원래 자리(§번호)·성격을 붙이고, 맨 앞에 매 턴 같은 목차를 둔다(캐시에 그대로 걸림).
 // §1 원래 시스템 프롬프트 바로 뒤(위키·정리 노트·모듈 안내) · §2 앞쪽에서 옮긴 프롬프트·로어북 system · §3 Dusk 이야기 기록(제자리, 역할만 user)
@@ -127,6 +129,7 @@ const lastNum = (s, k) => { const all = [...String(s ?? "").matchAll(new RegExp(
 // 응답에 적힌 실제 토큰: Gemini · Anthropic(읽기·쓰기가 따로) · OpenAI 호환
 export function usageIn(res) {
   const g = lastNum(res, "promptTokenCount"); if (g != null) return { input: g, cached: lastNum(res, "cachedContentTokenCount") ?? 0 };
+  const x = lastNum(res, "total_input_tokens"); if (x != null) return { input: x, cached: lastNum(res, "total_cached_tokens") ?? 0 };   // 12-30 구글 Interactions API
   const rd = lastNum(res, "cache_read_input_tokens"), wr = lastNum(res, "cache_creation_input_tokens"), i = lastNum(res, "input_tokens");
   if (i != null && (rd != null || wr != null)) return { input: i + (rd ?? 0) + (wr ?? 0), cached: rd ?? 0 };
   const p = lastNum(res, "prompt_tokens") ?? i; return { input: p, cached: lastNum(res, "cached_tokens") ?? 0 };
@@ -251,7 +254,7 @@ export function readLogs(logs, since = 0, until = Infinity, needle = "", first =
   if (!best) return null;
   const bodyModel = modelIn(best.body);
   const docTok = docTokens(best.response);
-  return { at: Number.isFinite(Number(best.timestamp)) ? Number(best.timestamp) : null, marked: String(best.body ?? "").includes(MARKER), model: bodyModel || urlModel(best.url) || respModel(best.response), ...(docTok != null ? { docTok } : {}), router: OPENROUTER.test(String(best.url ?? "")), native: GEM_CALL.test(String(best.url ?? "")) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), gemini: GEM_CALL.test(String(best.url ?? "")) || isGeminiName(bodyModel) || (/"promptTokenCount"/.test(String(best.response ?? "")) && !/gemma/i.test(`${bodyModel} ${best.url ?? ""}`)) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), ...usageExtra(best.response), ...usageIn(best.response), body: best.body, net: netOf(best), info: { host: String(best.url ?? "").match(/^https?:\/\/([^/:?]+)/)?.[1] ?? "", provider: String(best.response ?? "").match(/"provider"\s*:\s*"([^"\\]{1,60})"/)?.[1] ?? "", ...bodyOpts(best.body), seen, at: Number(best.timestamp), status: best.status ?? null, model: (urlModel(best.url) || bodyModel || respModel(best.response)), think: lastNum(best.response, "thoughtsTokenCount"), out: lastNum(best.response, "candidatesTokenCount"), tier: tierOf(best.response, best.body), hasCacheField: /"cachedContentTokenCount"|"cached_tokens"|"cache_read_input_tokens"/.test(String(best.response ?? "")), geminiUsage: /"promptTokenCount"/.test(String(best.response ?? "")) } };
+  return { at: Number.isFinite(Number(best.timestamp)) ? Number(best.timestamp) : null, marked: String(best.body ?? "").includes(MARKER), model: bodyModel || urlModel(best.url) || respModel(best.response), ...(docTok != null ? { docTok } : {}), router: OPENROUTER.test(String(best.url ?? "")), native: GEM_CALL.test(String(best.url ?? "")) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), gemini: GEM_CALL.test(String(best.url ?? "")) || isGeminiName(bodyModel) || (/"promptTokenCount"/.test(String(best.response ?? "")) && !/gemma/i.test(`${bodyModel} ${best.url ?? ""}`)) || geminiBody(best.body, (urlModel(best.url) || bodyModel)), ...usageExtra(best.response), ...usageIn(best.response), body: best.body, net: netOf(best), info: { host: String(best.url ?? "").match(/^https?:\/\/([^/:?]+)/)?.[1] ?? "", provider: String(best.response ?? "").match(/"provider"\s*:\s*"([^"\\]{1,60})"/)?.[1] ?? "", ...bodyOpts(best.body), seen, at: Number(best.timestamp), status: best.status ?? null, model: (urlModel(best.url) || bodyModel || respModel(best.response)), think: lastNum(best.response, "thoughtsTokenCount") ?? lastNum(best.response, "total_thought_tokens"), out: lastNum(best.response, "candidatesTokenCount") ?? lastNum(best.response, "total_output_tokens"), tier: tierOf(best.response, best.body), hasCacheField: /"cachedContentTokenCount"|"total_cached_tokens"|"cached_tokens"|"cache_read_input_tokens"/.test(String(best.response ?? "")), geminiUsage: /"promptTokenCount"/.test(String(best.response ?? "")) } };
 }
 // 12-09 신고 #124·#131: 리스는 응답 메시지마다 만든 모델을 generationInfo.model에 적는다(플러그인이 읽을 수 있는 채팅 데이터).
 // 플러그인 프로바이더는 모델마다 리스 모델을 따로 등록한다 — 유미 "[PM] gemini-3.8-flash (Vertex AI …)", 컵케이크 "🧁 [그룹] 모델". aiModel 아이디면 "pluginmodel:::이름"·"custom".

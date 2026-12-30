@@ -65,6 +65,7 @@ import { makeTools } from "./memorytools.js";
 import { potConfirm } from "../engine/memoryswitch.js";
 import { MEMORY_DEFAULT_PROMPT_1, MEMORY_DEFAULT_PROMPT_2 } from "./memory-default-prompts.js";
 import { chatKeyOf } from "../engine/chatkey.js";
+import { policyReader } from "../engine/pot/wiki-rewind.js";
 const NSFW_QUEUE_MAX = 400;   // 턴 뒤 반영 전까지 쌓이는 줄(지난 대화 분석이 묶여 돌 때 여러 응답분)
 import { gateReports } from "../engine/fertility.js";   // 0.3.22 피임·체내 정액량·이력
 const nkey = (v) => String(v ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, "");
@@ -159,7 +160,8 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     const trace = new RuntimeTraceStore(api.pluginStorage); await trace.load().catch(() => {});
     const wiki = new WikiController(api, storage, { isEnabled: () => settings.snapshot().enabled,
       // 12-18 신고 #279: '분기한 채팅에 기억 이어받기'를 끄면 위키도 빈 채로 가른다
-      forkInherit: async () => (await store.getIndex().catch(() => null))?.settings?.inject?.forkInherit !== false });
+      forkInherit: async () => (await store.getIndex().catch(() => null))?.settings?.inject?.forkInherit !== false,
+      policyOf: policyReader(sourceLibrary) });
     settings.setActiveBotResolver?.(() => wiki.scope?.characterId || "");
 
     const reasonHinted = new Set();

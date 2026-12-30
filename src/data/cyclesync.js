@@ -1,7 +1,7 @@
 // addon-rebuild: 월경·임신 측정 보강(애드온 전용 — 주기 계산 모듈 cycle-tracking.js는 본체와 같이 쓰므로 고치지 않고, 계산이 끝난 위키 구획만 다시 맞춘다).
 // - period: 이번 응답에서 생리가 시작됐거나 생리 중인 게 보이면 그날을 생리 시작 기준일로 맞춘다(임의로 정한 주기가 이야기와 어긋나지 않게).
 // - loss: 유산·임신 중단이 보이면 임신 상태를 지우고 그날부터 새 주기.
-import { CYCLE_HEADING, isCycleSection, parseCycleBody, formatCycleBody, nextCycleState } from "../engine/pot/cycle-tracking.js";
+import { CYCLE_HEADING, CYCLE_SLOT, isCycleSection, parseCycleBody, formatCycleBody, nextCycleState } from "../engine/pot/cycle-tracking.js";
 
 import { makeWikiId } from "../engine/pot/wiki-schema.js";
 
@@ -53,6 +53,10 @@ export function advanceCycleDates(scope, date) {
   }
   return finish(scope, docs, changed);
 }
+// 새로 만드는 '월경·임신' 칸. 신고 #381: 출처(provenance) 없이 넣어 다음에 읽을 때 손상으로 보고 그 채팅의 위키 전체가 잠겼다 → 위키 기록(writer-apply.js)과 같은 출처를 단다.
+const newCycleSection = (body) => ({ id: makeWikiId("section"), heading: CYCLE_HEADING, body, provenance: {
+  kind: "writer", entryRef: `entry:${makeWikiId("writer")}`, slotId: CYCLE_SLOT, featureId: "core", mode: "core", targetRefs: [], contextKey: null,
+  assertion: "fact", evidenceRefs: ["source:manual_input"], links: [], reason: "월경·임신 기록 (직접 바꿈)", requestRef: "manual:cycle" } });
 // 12-05 임신 상태 직접 바꾸기: 문서 하나의 '월경·임신' 칸을 fn(상태) → 새 상태로 바꾼다(fn이 null이면 그대로). 이력 after도 맞춘다.
 export function editCycleDoc(scope, docId, fn, { create = false } = {}) {
   const doc = scope?.documents?.[docId], idx = doc?.sections?.findIndex(isCycleSection) ?? -1;
@@ -61,7 +65,7 @@ export function editCycleDoc(scope, docId, fn, { create = false } = {}) {
   if (!next) return { scope, changed: [] };
   const body = formatCycleBody(next);
   const sections = idx >= 0 ? doc.sections.map((s, i) => (i === idx ? { ...s, body } : s))
-    : [...doc.sections, { id: makeWikiId("section"), heading: CYCLE_HEADING, body }];
+    : [...(doc.sections ?? []), newCycleSection(body)];
   const docs = { ...scope.documents, [docId]: { ...doc, sections } };
   return finish(scope, docs, [doc.title]);
 }

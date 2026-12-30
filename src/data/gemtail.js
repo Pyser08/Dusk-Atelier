@@ -53,6 +53,9 @@ const rawHash = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((
 const pdfPool = (logs) => (Array.isArray(logs) ? logs : []).filter((l) => String(l?.body ?? "").includes("conversation PDF"));
 // 신고 #293: 이어붙이기로 입력은 느는데 캐시 토큰이 같은 숫자에 멈춘 채 STUCK_RUN턴 → 이 채팅은 APPEND_STUCK_TTL 동안 이어붙이기를 끈다
 export const AF_BAD = 3, TRIAL = 3, STUCK_RUN = 3, APPEND_STUCK_TTL = 6 * 3600e3;
+// 이슈 #33: 캐시를 약 8천 토큰 묶음으로만 늘려 주는 연결(Ollama Cloud)은 잘 이어지는 중(93~95%)에도 몇 턴씩 같은 숫자다
+// → 멈춘 사이 입력이 그 묶음보다 확실히 많이(STUCK_GROW) 늘었고, 적중률도 STUCK_FINE보다 낮을 때만 멈춘 것으로 본다
+export const STUCK_GROW = 12000, STUCK_FINE = 0.9;
 const PDF_BLOCK_TTL = 6 * 3600e3, PDF_STRIKES = 2, PDF_REJECT = new Set([400, 413, 415, 422]);
 // 12-07 리스 설정 → 지금 메인 모델(순수). 플러그인 프로바이더면 plugin, 무료 자동 고르기 등 모르면 빈 글
 export function routeOf(d) {
@@ -163,6 +166,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     if (e.ledger && !st.ledger) { st.ledger = ledgerFromJSON(e.ledger) ?? undefined; st.savedAt = Number(e.at) || 0; }
     if (st.gemini === null && typeof e.gemini === "boolean") { st.gemini = e.gemini; st.model = e.model || st.model; if (typeof e.native === "boolean") st.native ??= e.native; if (typeof e.router === "boolean") st.router ??= e.router; }
     if (Number(e.appendStuckAt) && now() - Number(e.appendStuckAt) < APPEND_STUCK_TTL) { st.appendStuck = true; st.appendStuckAt = Number(e.appendStuckAt); if (Number.isFinite(e.appendTrial?.was)) st.appendTrial = { best: 0, n: 0, last: 0, ...e.appendTrial }; }
+    else if (Number(e.appendStuckAt)) st.unstuck = true;   // 이슈 #33: 앱을 꺼 둔 사이 6시간이 지나 다시 켜진 채팅도 새로 시작한다
     if (Number(e.stuckRest) > now()) st.stuckRest = Number(e.stuckRest);
     if (e.afV === 2 && Number(e.afRest) > now()) st.afRest = Number(e.afRest);   // afV 2(12-25): 2.7.2에서 맞춤이 통째로 빠지던 턴 때문에 꺼진 채팅은 다시 켠다
     if (e.pdfBlocked && e.pdfModel === (st.model || e.model) && now() - (Number(e.pdfBlockedAt) || 0) < PDF_BLOCK_TTL) { st.pdfBlocked = true; st.pdfBlockedAt = Number(e.pdfBlockedAt); st.pdfBlockWhy = String(e.pdfBlockWhy ?? ""); }   // 12-07 막힘은 6시간만(예전엔 한 번 막히면 그 채팅은 영영 글로)
@@ -215,7 +219,10 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
   // 12-12 사용자 결정(#147 연장): 이어붙이기도 모델 이름과 관계없이 토글만 따른다(#161: 프로바이더 이름에서 Gemini 4를 못 읽어 캐시 맞춤은 켜졌는데 이어붙이기만 꺼졌다).
   // 빼는 경우는 Gemini 3 PDF가 실제로 붙을 때뿐(PDF 묶음과 겹침)
   // 신고 #293: 캐시가 같은 곳에 멈춘 채팅은 6시간 이어붙이기를 끈다(쌓은 글만큼 입력만 늘고 캐시는 안 늘어 비용이 커졌다)
-  const stuckNow = (st) => { if (st.appendStuck && now() - (st.appendStuckAt ?? 0) >= APPEND_STUCK_TTL) { st.appendStuck = false; st.appendTrial = null; } return !!st.appendStuck; };
+  const stuckNow = (st) => { if (st.appendStuck && now() - (st.appendStuckAt ?? 0) >= APPEND_STUCK_TTL) { st.appendStuck = false; st.appendTrial = null; freshFit(st); } return !!st.appendStuck; };
+  // 이슈 #33: 이어붙이기를 끄거나 다시 켜면 요청 모양이 통째로 바뀐다. 자동 맞춤이 옛 모양을 붙든 채 새 모양을 얹어 같은 지침·로어북이 두세 벌로 쌓였다(13만 → 21만 토큰)
+  // → 켜고 끄는 턴에는 쌓아 둔 글을 모두 비우고 새로 시작한다(그 턴은 어차피 캐시가 깨진다)
+  function freshFit(st, key = st.key) { st.ledger = undefined; st.af = null; st.snaps = []; if (key) afSave(key, null); }
   const appendModel = (st, noPdf) => !stuckNow(st) && (noPdf || !isGem3(modelOf(st)));
   // 지난 턴 로어북 칸 다시 넣기: 직전 요청 전체가 이어져야 하는 모델에만 필요(앞부분만 같으면 걸리는 옛 모델은 입력만 는다) — 모르는 이름은 필요하다고 본다(engine/cachemodel.js)
   // 12-26 Gemini 3도 넣는다(engine/cachemodel.js). 단 PDF로 보낼 Gemini 3 턴은 예전 그대로 — 지난 글이 PDF에 들어가 쪽 수·값이 늘지 않게
@@ -226,6 +233,7 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     const run = shapeCells(st, u.messages, key, lore, append, noPdf, liftPost, chat, ...rest); return () => { const out = run(); if (st.appendInfo) st.appendInfo.packed = 0; return out; };   // 12-25 다시 합치기는 자동 맞춤까지 끝난 뒤(afStep) — 먼저 합치면 새 답변이 '바뀐 지침'으로 섞였다
   }
   function shapeCells(st, list, key, lore, append = true, noPdf = true, liftPost = false, chat = null, fixedFront = true, cellDiff = false, botTexts = []) {
+    if (st.unstuck) { st.unstuck = false; freshFit(st, key); }
     const last = st.lastAt || st.savedAt || 0, cold = coldOf(st, last, chat);
     const bot = String(key).split("|")[0];
     st.once = fixedFront; if (fit && st.afOn) list = tagTalk(list, chat).messages;   // 12-25 표식이 지워진 대화
@@ -548,17 +556,17 @@ export function createGemTail(api, { now = () => Date.now(), onSent = null, log 
     T.n++; if (T.n > 1) T.best = Math.max(T.best, r.cached / r.input);   // 끈 첫 턴은 모양이 바뀌어 늘 깨진다
     if (T.n < TRIAL) return; st.appendTrial = null;
     if (T.best >= T.was + 0.05) log(`이어붙이기를 끈 뒤 캐시가 ${Math.round(T.was * 100)}% → ${Math.round(T.best * 100)}%로 나아져, 이 채팅은 6시간 동안 꺼 둬요`, key);
-    else { st.appendStuck = false; st.stuckRest = now() + APPEND_STUCK_TTL; log("이어붙이기를 꺼도 캐시가 나아지지 않아 다시 켰어요", key); }
+    else { st.appendStuck = false; st.stuckRest = now() + APPEND_STUCK_TTL; freshFit(st, key); log("이어붙이기를 꺼도 캐시가 나아지지 않아 다시 켰어요", key); }
     persist(st, key);
   }
   function stuckLearn(st, key, sentAt, r) {
     if (st.appendStuck) return trialStep(st, key, sentAt, r);
     if (!st.appendInfo?.on || isGen4(modelOf(st), r.gemini === true) || (st.stuckRest ?? 0) > now() || !(r.input > 0) || !Number.isFinite(r.cached) || !(r.cached > 0) || st.stuckJudged === sentAt) return;
     st.stuckJudged = sentAt; const p = st.stuckRun, near = !rested(st, sentAt);
-    st.stuckRun = near && p && p.c === r.cached && r.input > p.i ? { c: r.cached, i: r.input, n: p.n + 1 } : { c: r.cached, i: r.input, n: 1 };
-    if (st.stuckRun.n < STUCK_RUN) return;
-    st.appendStuck = true; st.appendStuckAt = now(); st.appendTrial = { was: r.cached / r.input, best: 0, n: 0, last: sentAt }; st.stuckRun = null; st.ledger = undefined;
-    persist(st, key); log(`이어붙이기로 입력은 느는데 캐시가 ${r.cached}토큰에서 ${STUCK_RUN}턴째 그대로라, 이 채팅은 이어붙이기를 꺼 보고 나아지는지 볼게요`, key);
+    st.stuckRun = near && p && p.c === r.cached && r.input > p.i ? { c: r.cached, i: r.input, from: p.from, n: p.n + 1 } : { c: r.cached, i: r.input, from: r.input, n: 1 };
+    if (st.stuckRun.n < STUCK_RUN || r.input - st.stuckRun.from < STUCK_GROW || r.cached / r.input >= STUCK_FINE) return;
+    st.appendStuck = true; st.appendStuckAt = now(); st.appendTrial = { was: r.cached / r.input, best: 0, n: 0, last: sentAt }; const run = st.stuckRun.n; st.stuckRun = null; freshFit(st, key);
+    persist(st, key); log(`이어붙이기로 입력은 느는데 캐시가 ${r.cached}토큰에서 ${run}턴째 그대로라, 이 채팅은 이어붙이기를 꺼 보고 나아지는지 볼게요`, key);
   }
   // 12-15 자동 맞춤(시험, 설정 inject.autoFit): 다른 맞춤을 다 거친 요청에 마지막으로. 끄면 상태를 비운다
   // OpenRouter·Copilot처럼 system을 맨 앞으로 모으는 연결은 앞부분 고정과 맞지 않아 쓰지 않는다(시뮬 sys164h·somak162h)

@@ -56,6 +56,8 @@ export class ChatScopeManager {
     try { await this.api.setChatToIndex(characterIndex, chatIndex, { ...fresh, [CHAT_SCOPE_FIELD]: nextId }); return true; }
     catch { return false; }
   }
+  // 같은 때 다른 곳(data/forksplit.js)이 먼저 나눠 적었는가 — 그러면 나누기는 이미 끝난 것이다
+  async pinned(characterIndex, chatIndex, nextId) { try { return scopeText((await this.api.getChatFromIndex(characterIndex, chatIndex))?.[CHAT_SCOPE_FIELD]) === scopeText(nextId); } catch { return false; } }
   async resolve() {
     try {
       if (!this.isEnabled()) return { available: false, writeBlocked: true, warning: '리수폿 전체 전원이 OFF입니다.' };

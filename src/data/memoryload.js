@@ -33,7 +33,7 @@ export async function inheritFromParent(store, chaId, chatId, messages, folder =
   if (!list.length) return false;
   const best = await findForkParent(list, (cid) => store.getFolder(String(chaId), String(cid)).catch(() => null), messages);
   if (!best) return false;
-  await store.adoptFolder(String(chaId), best.chatId, String(chatId));
+  await store.adoptFolder(String(chaId), best.chatId, String(chatId), { messages });
   return true;
 }
 

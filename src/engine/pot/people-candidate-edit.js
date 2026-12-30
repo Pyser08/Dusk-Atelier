@@ -16,6 +16,8 @@ export function updatePersonCandidateText(scope,documentId,{id=null,text,expecte
 export function deletePersonCandidate(scope,documentId,{id,expected,scopeKey},{now=new Date().toISOString()}={}){
   const next=normalizeWikiScope(scope),candidate=next.people.candidates[id];if(scopeKey!==next.scope.characterId+'\n'+next.scope.chatKey||candidate?.documentId!==documentId)throw new Error('삭제할 변화 후보나 채팅이 바뀌었습니다.');
   if(peopleItemPinned(next,documentId,peopleProfilePinKey(candidate.axis)))throw new Error('고정핀을 먼저 해제해주세요.');
-  if(!['collecting','review'].includes(candidate.status)||expected!==JSON.stringify(scope.people.candidates[id]))throw new Error('후보가 변경되었거나 이미 반영되었습니다. 다시 확인해주세요.');
+  // 신고 #376: 거부·되돌린 후보도 지울 수 있게. 반영한 후보는 먼저 되돌려야 한다(지우면 되돌릴 길이 없어진다)
+  if(candidate.status==='approved'&&candidate.appliedChange)throw new Error('이미 반영한 후보예요. 먼저 되돌린 뒤 지워 주세요.');
+  if(expected!==JSON.stringify(scope.people.candidates[id]))throw new Error('그 사이 후보가 바뀌었어요. 다시 확인해 주세요.');
   delete next.people.candidates[id];next.revision++;next.scope.updatedAt=now;return next;
 }

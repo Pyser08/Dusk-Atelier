@@ -463,9 +463,17 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
     }
     if (moved) { await cstore.setItem(CUSTOM_INDEX_KEY, cur); log(`커스텀 애드온 ${moved}개를 동기화 저장소로 옮겼어요`); }
   })().catch((e) => log(`커스텀 애드온 옮기기 실패 ${e?.message ?? e}`)));
-  const getCustomIndex = async () => { await migrateCustom(); try { const v = await cstore.getItem(CUSTOM_INDEX_KEY); return v && typeof v === "object" ? v : typeof v === "string" && v ? JSON.parse(v) : {}; } catch { return {}; } };
+  // 읽기 실패(오류, 또는 조금 전까지 있던 목록이 빈 값으로 옴 — 리스 웹은 실패를 null로 준다 #362)는 null. 빈 목록으로 보고 그 위에 쓰면 다른 커스텀 애드온 줄이 모두 지워진다
+  let lastCustom = null;
+  const readCustomIndex = async () => {
+    await migrateCustom();
+    let v; try { v = await cstore.getItem(CUSTOM_INDEX_KEY); v = v && typeof v === "object" ? v : typeof v === "string" && v ? JSON.parse(v) : null; } catch { return null; }
+    if (!v) return lastCustom && Object.keys(lastCustom).length ? null : {};
+    return (lastCustom = structuredClone(v), v);
+  };
+  const getCustomIndex = async () => (await readCustomIndex()) ?? structuredClone(lastCustom ?? {});
   let csaving = Promise.resolve();
-  const setCustomIndex = (fn) => { const run = csaving.then(async () => { const idx = await getCustomIndex(); fn(idx); await cstore.setItem(CUSTOM_INDEX_KEY, idx); return idx; }); csaving = run.catch(() => {}); return run; };
+  const setCustomIndex = (fn) => { const run = csaving.then(async () => { const idx = await readCustomIndex(); if (!idx) throw new Error("저장소에서 애드온 목록을 읽지 못했어요. 잠시 뒤 다시 해 주세요"); fn(idx); await cstore.setItem(CUSTOM_INDEX_KEY, idx); lastCustom = structuredClone(idx); return idx; }); csaving = run.catch(() => {}); return run; };
   // 코드를 불러와 meta를 읽어 본다(activate는 부르지 않는다). 결과: { meta, mod, code, exists? }
   async function inspectCustom(code) {
     if (typeof code !== "string" || !code.trim()) throw new Error("빈 파일이에요");
@@ -488,18 +496,30 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
     await setCustomIndex((idx) => { idx[meta.id] = { ...meta, on, at: now(), size: code.length }; });
     if (on) {
       try { await start(meta.id, code, meta.version, { custom: true, name: meta.name, mod }); }
-      catch (e) { await setCustomIndex((idx) => { if (idx[meta.id]) idx[meta.id] = { ...idx[meta.id], on: false, error: String(e?.message ?? e) }; }); emit(); throw new Error(`불러왔지만 켜지 못했어요: ${e?.message ?? e}`); }
+      catch (e) { await customFail(meta.id, { on: false, error: String(e?.message ?? e), why: "start" }); emit(); throw new Error(`불러왔지만 켜지 못했어요: ${e?.message ?? e}`); }
     }
     emit();
     return meta;
   }
+  // 신고 #372·#373: 커스텀 애드온의 코드는 리스 저장 데이터(서버)에 있다. 서버가 잠깐 끊기면 직접 만든 것만 'Failed to fetch'로 실패했고,
+  // 그 한 번 때문에 꺼진 채 저장됐다 → 읽기 실패와 애드온 자체의 오류를 나눈다. 읽기 실패면 켜 둔 상태를 바꾸지 않고 다시 읽어 본다.
+  const READ_WAIT = "저장소에서 코드를 읽지 못했어요. 연결되면 다시 켜 볼게요", NET = /failed to fetch|load failed|networkerror|network request failed/i;
+  const customFail = (id, patch) => setCustomIndex((x) => { if (x[id]) x[id] = { ...x[id], ...patch }; }).catch(() => {});
+  async function readCustom(id) {
+    let code; try { code = await ccode(CCODE(id)); } catch (e) { throw Object.assign(new Error(`저장소에서 코드를 읽지 못했어요. 잠시 뒤 다시 켜 주세요(${e?.message ?? e})`), { read: true }); }
+    if (typeof code !== "string" || !code.trim()) throw Object.assign(new Error("저장된 코드를 읽지 못했어요. 계속 안 되면 파일을 다시 불러와 주세요"), { read: true });
+    return code;
+  }
   async function setCustomOn(id, on) {
     const cur = (await getCustomIndex())[id];
     if (!cur) return;
-    await setCustomIndex((idx) => { idx[id] = { ...idx[id], on, error: undefined }; });
+    // 켤 때는 코드를 먼저 읽는다: 못 읽으면 저장된 상태를 건드리지 않는다
+    const code = on ? await readCustom(id) : null;
+    await setCustomIndex((idx) => { idx[id] = { ...idx[id], on, error: undefined, why: undefined }; });
     if (on) {
-      try { await start(id, await ccode(CCODE(id)), cur.version, { custom: true, name: cur.name }); }
-      catch (e) { await setCustomIndex((idx) => { idx[id] = { ...idx[id], on: false, error: String(e?.message ?? e) }; }); emit(); throw e; }
+      if (running.has(RUN(id))) await stop(RUN(id));
+      try { await start(id, code, cur.version, { custom: true, name: cur.name }); }
+      catch (e) { await customFail(id, { on: false, error: String(e?.message ?? e), why: "start" }); emit(); throw e; }
     } else await stop(RUN(id));
     emit();
   }
@@ -516,14 +536,28 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
     if (!cur || typeof code !== "string") throw new Error("저장된 코드가 없어요");
     return { name: customFileName(cur), code };
   }
-  async function bootCustom() {
-    const idx = await getCustomIndex();
+  // 켜기: 저장소를 못 읽은 것은 5초·20초·1분 뒤에 다시 해 본다(시작을 붙잡지 않는다). 그래도 안 되면 켜 둔 채로 두어 다음 시작에 다시 켠다
+  const AGAIN = [5000, 20000, 60000]; let gone = false;
+  async function bootCustom(only = null, round = 0) {
+    const again = (ids) => { if (round >= AGAIN.length || gone) return; const tm = timers.setTimeout(() => { if (!gone) bootCustom(ids, round + 1).then(emit).catch(() => {}); }, AGAIN[round]); tm?.unref?.(); };
+    const idx = await readCustomIndex(), wait = [];
+    if (!idx) { log("커스텀 애드온 목록을 읽지 못했어요. 잠시 뒤 다시 읽어요"); return again(only); }
     for (const [id, v] of Object.entries(idx)) {
-      if (v.on === false || running.has(RUN(id))) continue;
+      if (only && !only.includes(id)) continue;
+      // 예전 판이 연결 실패로 꺼 버린 것(why가 없는 연결 오류)은 사람이 끈 게 아니므로 다시 켜 본다
+      const dropped = v.on === false && !v.why && NET.test(v.error ?? "");
+      if ((v.on === false && !dropped) || running.has(RUN(id))) continue;
       if ((v.requires ?? []).some((r) => !running.has(r) && !running.has(RUN(r)))) { log(`커스텀 ${id}: 필요한 애드온(${v.requires.join(", ")})이 켜져 있지 않아요`); continue; }
-      try { await start(id, await ccode(CCODE(id)), v.version, { custom: true, name: v.name }); }
-      catch (e) { log(`커스텀 ${id} 시작 실패 ${e?.message ?? e}`); await setCustomIndex((x) => { if (x[id]) x[id] = { ...x[id], on: false, error: String(e?.message ?? e) }; }); }
+      try {
+        await start(id, await readCustom(id), v.version, { custom: true, name: v.name });
+        if (dropped || v.error) await customFail(id, { on: true, error: undefined, why: undefined });
+      } catch (e) {
+        log(`커스텀 ${id} 시작 실패 ${e?.message ?? e}`);
+        if (e?.read) { wait.push(id); await customFail(id, { on: true, error: READ_WAIT, why: "read" }); }
+        else await customFail(id, { on: false, error: String(e?.message ?? e), why: "start" });
+      }
     }
+    if (wait.length) again(wait);
   }
 
   return {
@@ -536,6 +570,6 @@ export function createAddons(api, { core, ctx = {}, onPendingRestart = null, onN
     running: (id) => running.has(id),
     lastError: () => lastError,
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
-    async dispose() { for (const id of [...running.keys()]) await stop(id); }
+    async dispose() { gone = true; for (const id of [...running.keys()]) await stop(id); }
   };
 }

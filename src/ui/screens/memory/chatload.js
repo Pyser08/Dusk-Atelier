@@ -2,6 +2,7 @@
 // 예전에는 채팅 전부를 getChatFromIndex로 다시 읽어 채팅이 많은 봇에서 탭 진입이 느렸다.
 import { readChat } from "../../../data/apiread.js";
 import { chatKeyOf, legacyChatKeyOf, SCOPE_FIELD } from "../../../engine/chatkey.js";
+import { maybeCopy } from "../../../data/forksplit.js";
 const metaItem = (bot, index) => {
   const meta = bot.character.chats?.[index];
   return { index, chat: null, loaded: false, id: chatKeyOf(meta, index), name: String(meta?.name ?? `채팅 ${index + 1}`), count: Array.isArray(meta?.message) ? meta.message.length : null };
@@ -20,6 +21,8 @@ export async function loadChats(ctx, bot, force = false, want = null) {
   const it = hit.v[w];
   if (it && !it.loaded) {
     let chat = null; try { chat = await readChat(ctx.api, bot.index, w); } catch { /* 목록 정보로 대신 */ }
+    // 신고 #378·#379: 분기한 채팅을 골랐으면 원본의 기억이 아니라 제 기억을 보여 준다
+    if (chat && maybeCopy(bot.character, chat, w)) { try { const r = await ctx.memory?.fork?.ensure?.(bot.index, w); if (r?.split) chat = { ...chat, [SCOPE_FIELD]: r.key }; } catch { /* 지우기 쪽에서 막는다 */ } }
     it.chat = chat; it.loaded = true;
     if (chat) {
       it.id = chatKeyOf(chat, it.index); it.name = String(chat.name ?? it.name); it.count = (chat.message ?? []).length;

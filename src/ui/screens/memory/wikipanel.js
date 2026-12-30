@@ -36,7 +36,7 @@ export function wikiPanel(env, doc, opts = {}) {
         live || c.appliedChange?.pattern ? btn("거부", { size: "sm", onClick: () => edit((w) => rejectAdultCandidate(w, c.id), "거부했어요.") }) : c.status === "approved" ? act("revert", "되돌리기", "되돌렸어요.") : null,
         live || c.appliedChange?.pattern || c.status !== "approved" ? btn("삭제", { size: "sm", onClick: () => edit((w) => deleteAdultCandidate(w, c.id), "지웠어요.") }) : null) :
       h("span", { class: "rb-mem-rowact" }, c.status === "review" ? act("approve", "반영", "반영했어요.") : null, live ? act("reject", "거부", "거부했어요.") : null, c.status === "approved" ? act("revert", "되돌리기", "되돌렸어요.") : null,
-        live ? btn("삭제", { size: "sm", onClick: () => edit((w) => deletePersonCandidate(w, doc.id, { id: c.id, expected: JSON.stringify(wiki.people.candidates[c.id]), scopeKey: sk }), "지웠어요.") }) : null));
+        c.status !== "approved" || !c.appliedChange ? btn("삭제", { size: "sm", onClick: () => edit((w) => deletePersonCandidate(w, doc.id, { id: c.id, expected: JSON.stringify(wiki.people.candidates[c.id]), scopeKey: sk }), "지웠어요.") }) : null));
   };
   const addCand = btn("변화 후보 직접 추가", { size: "sm", onClick: async () => { const v = await promptDialog(ctx.win, { title: "장기 변화 후보", label: "이 인물의 달라진 점 (400자까지)", ok: "추가" }); if (v?.trim()) edit((w) => updatePersonCandidateText(w, doc.id, { text: v, scopeKey: sk }), "후보로 넣었어요. 검토 후 반영하세요."); } });
 

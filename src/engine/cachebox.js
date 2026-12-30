@@ -7,6 +7,7 @@ import { hard, hardName } from "./hardtext.js";
 import { causeLine } from "./breakcause.js";
 import { probeLine } from "./reqprobe.js";
 import { money } from "./costcalc.js";
+import { TIER_KO } from "./pricetier.js";
 import { convertCost } from "./cachescore.js";
 
 const sentBad = (x) => x?.s === "part" || x?.s === "lost";
@@ -21,7 +22,7 @@ export function cacheBox(r, d, { noClick = false } = {}, H) {
   const keep = H.keepPct?.(r), conv = r?.pdf ? null : convertCost(r);   // 12-25 프로바이더가 글을 파일로 바꾼 턴
   // 보낸 글 조각이 든 줄은 표시 정규식에 안 걸리게 적는다(#319)
   const nameOdd = !!r?.cause?.name && hardName(r.cause.name) !== r.cause.name;
-  const chips = [sentBad(r?.sent) ? chip("기억이 덜 갔어요", T.warn) : "", r?.pdf ? chip(`PDF ${n(r.pdf.pages)}쪽`, T.info) : "", r?.tier === "flex" ? chip("플렉스", T.info) : ""].join("");
+  const chips = [sentBad(r?.sent) ? chip("기억이 덜 갔어요", T.warn) : "", r?.pdf ? chip(`PDF ${n(r.pdf.pages)}쪽`, T.info) : "", TIER_KO[r?.tier] ? chip(TIER_KO[r.tier], T.info) : ""].join("");
   const bar = `<span style="display:flex;gap:3px;height:9px;margin-top:9px;border-radius:999px;overflow:hidden;background:${T.well}"><span style="width:${w(cached)}%;background:${T.gold}"></span><span style="width:${w(cw)}%;background:${WRITE}"></span><span style="width:${w(fresh)}%;background:${FRESH}"></span></span>`;
   const head = `<summary aria-label="${esc(H.summaryOf(r))}" style="${SUM};align-items:flex-start">${moon(pc / 100, 40)}<span style="flex:1 1 auto;min-width:0">`
     + `<span style="display:flex;align-items:center;gap:8px;min-height:24px"><span style="flex:1 1 auto;font-size:17px;font-weight:600;white-space:nowrap">${conv ? `입력 ${conv.down}% 줄임` : `캐시 ${pc}%`}</span>${pr ? `<span style="font-size:17px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums">${esc(money(pr.total))}</span>` : ""}${chevron}</span>`

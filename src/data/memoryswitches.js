@@ -4,6 +4,7 @@ import { readChar, readCharNow } from "./apiread.js";
 import { cacheGen } from "./dbcache.js";
 import { comboOf, memoryState, potCharOn, potState, scopeKeyOf, setMemoryForBot, setMemoryForChat, setMemoryGlobal, setPotChar, setPotForBot, setPotGlobal } from "../engine/memoryswitch.js";
 import { chatKeyOf, legacyChatKeyOf } from "../engine/chatkey.js";
+import { maybeCopy } from "./forksplit.js";
 
 // 지금 리스에서 열린 봇·채팅. 열린 채팅이 없으면 null.
 // 12-15 성능: 봇 이름·채팅 키만 필요한데 봇을 통째로(채팅까지) 읽었다. 23곳에서 부르고 일기 표시는 3초마다 →
@@ -32,6 +33,7 @@ async function readCur(api, ci, ti) {
     const chat = c.chats?.[ti];
     const out = { ci, ti, chaId: String(c.chaId), botName: c.name ?? "", chatId: chatKeyOf(chat, ti), chatName: chat?.name ?? "" };
     Object.defineProperty(out, "legacyId", { value: legacyChatKeyOf(chat, ti), enumerable: false });   // 예전 키(옮기기용, 비교·저장에는 안 나옴)
+    Object.defineProperty(out, "copy", { value: maybeCopy(c, chat, ti), enumerable: false });   // 신고 #378·#379: 원본과 같은 번호를 쓰는 분기일 수 있음
     return out;
   } catch {
     return null;
@@ -42,7 +44,7 @@ async function readCur(api, ci, ti) {
 // 탭을 오갈 때마다 수백 ms씩 리스 화면까지 멈추던 원인(1.8.3). 위치는 가벼운 호출로 매번 확인하고, 쓰기·창 열기 때(cacheGen) 비운다.
 const CUR_TTL = 30e3;
 const wake = (idx, chaId = null) => { for (const [k, b] of Object.entries(idx.bots ?? {})) if (b?.paused && (chaId == null || k === String(chaId))) { b.paused = false; b.fails = 0; } };
-export function createSwitches({ api, store, flow = null, now = () => Date.now() }) {
+export function createSwitches({ api, store, flow = null, fork = null, now = () => Date.now() }) {
   let curMemo = null, curByPos = null;
   async function cachedCurrent(fresh = false) {
     let ci, ti;
@@ -51,9 +53,11 @@ export function createSwitches({ api, store, flow = null, now = () => Date.now()
     const pos = `${ci}:${ti}`, g = cacheGen();
     if (!fresh && curByPos && curByPos.pos === pos && curByPos.g === g && now() - curByPos.t < CUR_TTL) return curByPos.v;
     const v = await currentChat({ getCurrentCharacterIndex: async () => ci, getCurrentChatIndex: async () => ti, getCharacterFromIndex: (i) => readChar(api, i, ti, { fresh }) });   // 2.2.23 같이 읽기 · 11-24 fresh도 읽는 중인 같은 요청이 있으면 같이 기다림
+    // 신고 #378·#379: 분기한 채팅이면 먼저 원본에서 떼어 낸다. 전에는 첫 기록 전까지 원본의 기억을 보여 줘, 여기서 지우거나 고치면 원본이 바뀌었다
+    let shared = false; if (v?.copy && fork) { try { const r = await fork.ensure(ci, ti); if (r.split) v.chatId = r.key; shared = r.shared; } catch { shared = true; } }
     // 예전 키(chat.id) 폴더에 쌓인 기억을 지금 범위 키 폴더로 옮긴다(한 번만). 화면이 빈 폴더를 보던 문제(2.0.0)
-    if (v && v.legacyId && v.legacyId !== v.chatId) { try { await store.adoptFolder?.(v.chaId, v.legacyId, v.chatId); } catch { /* 옮기기 실패는 막지 않음 */ } }
-    curByPos = v ? { pos, g, t: now(), v } : null;
+    if (v && !shared && v.legacyId && v.legacyId !== v.chatId) { try { await store.adoptFolder?.(v.chaId, v.legacyId, v.chatId); } catch { /* 옮기기 실패는 막지 않음 */ } }
+    curByPos = v && !shared ? { pos, g: cacheGen(), t: now(), v } : null;   // 나누며 채팅에 번호를 적었으면 쓰기 세대가 바뀐다
     return v;
   }
   const applyFlow = async () => { try { await flow?.apply?.(); } catch { /* 흐름을 못 바꿔도 저장된 설정은 남는다 */ } };

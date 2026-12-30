@@ -1,3 +1,4 @@
+import { halfTier } from "./pricetier.js";
 // 응답 비용(순수, 12-01): 요청 기록의 응답에서 토큰·OpenRouter 비용을 읽고, OpenRouter 모델 목록 가격으로 이번 응답 값과 캐시로 아낀 값을 낸다.
 // 요청 글은 건드리지 않는다(표시만). 가격은 1토큰당 달러.
 const nums = (s, k) => [...String(s ?? "").matchAll(new RegExp(`"${k}"\\s*:\\s*(-?\\d+(?:\\.\\d+)?(?:[eE]-?\\d+)?)`, "g"))].map((m) => Number(m[1]));
@@ -7,6 +8,8 @@ const last = (s, k) => { const a = nums(s, k); return a.length ? a.at(-1) : null
 export function usageExtra(res) {
   const s = String(res ?? "");
   if (/"candidatesTokenCount"|"promptTokenCount"/.test(s)) return { out: last(s, "candidatesTokenCount"), think: last(s, "thoughtsTokenCount"), cacheWrite: 0, cost: null, outHasThink: false };
+  // 구글 Interactions API(Deferred는 이 길로만 쓴다): 생각 토큰은 출력과 따로 적힌다(문서 예시 합계 7 + 23 + 49 = 79)
+  if (/"total_(?:input|output)_tokens"/.test(s)) return { out: last(s, "total_output_tokens"), think: last(s, "total_thought_tokens"), cacheWrite: 0, cost: null, outHasThink: false };
   const out = last(s, "completion_tokens") ?? last(s, "output_tokens");
   const think = last(s, "reasoning_tokens");
   const cacheWrite = last(s, "cache_creation_input_tokens") ?? last(s, "cache_write_tokens") ?? 0;
@@ -46,7 +49,7 @@ export const FLEX_RATE = 0.5;
 export const isFlex = (tier) => /flex/i.test(String(tier ?? ""));
 export function costOf(r, price) {
   if (!price && !Number.isFinite(r?.cost)) return null;
-  const P0 = price ?? { prompt: null, completion: null, cacheRead: null, cacheWrite: null }, fx = isFlex(r?.tier) ? FLEX_RATE : 1;
+  const P0 = price ?? { prompt: null, completion: null, cacheRead: null, cacheWrite: null }, half = halfTier(r?.tier), fx = half ? FLEX_RATE : 1;
   const P = fx === 1 ? P0 : { ...P0, prompt: P0.prompt != null ? P0.prompt * fx : null, completion: P0.completion != null ? P0.completion * fx : null, cacheRead: P0.cacheRead != null ? P0.cacheRead * fx : null, cacheWrite: P0.cacheWrite != null ? P0.cacheWrite * fx : null };
   const input = Number(r?.input) || 0, cached = Number(r?.cached) || 0, cw = Number(r?.cacheWrite) || 0;
   const plain = Math.max(0, input - cached - cw), outTok = (Number(r?.out) || 0) + (r?.outHasThink ? 0 : Number(r?.think) || 0);
@@ -61,7 +64,7 @@ export function costOf(r, price) {
   // 12-09 신고 #120: 실제 값(OpenRouter)이 있는데 내역은 가격표 어림이라 합이 안 맞았다(내부 이름 gemini-4-hydrogen 등은 가격표가 틀리기 쉬움)
   // → 내역·아낀 값을 실제 합계에 맞춰 같은 비율로 줄이거나 늘린다(비율은 가격표, 합계는 실제)
   const f = reported && sum > 0 ? r.cost / sum : 1;
-  return { input: est.input != null ? est.input * f : null, output: est.output != null ? est.output * f : null, total: reported ? r.cost : sum, estimate: sum, saved: saved != null ? saved * f : null, reported, model: P.id ?? null, outTok, ...(fx !== 1 ? { flex: true } : {}) };
+  return { input: est.input != null ? est.input * f : null, output: est.output != null ? est.output * f : null, total: reported ? r.cost : sum, estimate: sum, saved: saved != null ? saved * f : null, reported, model: P.id ?? null, outTok, ...(fx !== 1 ? { [half]: true } : {}) };
 }
 export function money(v) {
   if (!Number.isFinite(v)) return "-";

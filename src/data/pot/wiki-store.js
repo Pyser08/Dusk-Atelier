@@ -2,6 +2,8 @@
 import { wikiScopeStorageKey } from '../../engine/pot/chat-scope.js';
 import { preservePeoplePins } from '../../engine/pot/people-pins.js';
 import { compactWikiRecords } from '../../engine/pot/wiki-retention.js';
+import { rewindWiki } from '../../engine/pot/wiki-rewind.js';
+import { logFailure } from '../memlog.js';
 import { WikiValidationError, assertSafeWikiData, createEmptyWikiScope, normalizeWikiScope } from '../../engine/pot/wiki-schema.js';
 
 export const WIKI_CATALOG_KEY = 'risupot.wiki.catalog.v1';
@@ -121,11 +123,13 @@ export class WikiRepository {
     });
     this.writeTail = task.catch(() => {}); return task;
   }
-  async forkScope(sourceMeta, targetMeta, { canWrite = () => true, empty = false } = {}) {
+  async forkScope(sourceMeta, targetMeta, { canWrite = () => true, empty = false, messages = null, policyOf = null } = {}) {
     try {
       const targetKey = wikiScopeStorageKey(targetMeta.characterId, targetMeta.chatKey);
       if (this.scopeStores.has(targetKey)) return this.scopeStores.get(targetKey);
-      const fork = empty ? createEmptyWikiScope(targetMeta) : compactWikiRecords(cloneStoredWiki((await this.readScope(sourceMeta)).state)).scope;
+      // 신고 #378: 원본의 '지금' 위키를 통째로 베껴 분기점 뒤의 관계·사건이 들어갔다 → 이 채팅에 있는 답변까지로 되돌린다. 되돌리지 못하면 틀린 채 두지 않고 비운다
+      const back = (w) => { if (!messages?.length) return w; try { return rewindWiki(w, messages, { policyOf }).scope; } catch (e) { logFailure({ area: '분기 기억 이어받기', title: '분기한 시점의 인물 위키를 되살리지 못했어요', error: e, fallback: '뒤의 일이 섞이지 않게 위키는 비운 채 시작해요', ctx: { 채팅: String(targetMeta.chatKey) } }); return createEmptyWikiScope(targetMeta); } };
+      const fork = empty ? createEmptyWikiScope(targetMeta) : compactWikiRecords(back(cloneStoredWiki((await this.readScope(sourceMeta)).state))).scope;
       fork.scope = { ...fork.scope, characterId: targetMeta.characterId, chatKey: targetMeta.chatKey, characterName: targetMeta.characterName, chatName: targetMeta.chatName, forkedFrom: wikiScopeStorageKey(sourceMeta.characterId, sourceMeta.chatKey), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
       if (!canWrite()) return null;
       await this.writeScope(targetMeta, fork);

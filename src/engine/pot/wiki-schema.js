@@ -132,7 +132,8 @@ export function normalizeWikiDocument(input, { previous = null, idFactory = () =
   const links = uniqueTextList(input.links || [], '연결 문서', WIKI_LIMITS.links, 160);
   const sections = input.markdown !== undefined ? parseWikiMarkdown(input.markdown, previous?.sections || [], sectionIdFactory) : (input.sections || []).map(section => {
     wikiAssert(wikiRecord(section) && Object.keys(section).every(key => ['id', 'heading', 'body', 'provenance', 'relationshipHistory'].includes(key)), 'Wiki 절에 지원하지 않는 항목이 있습니다.');
-    const provenance = normalizeSectionProvenance(section.provenance, { allowMissing: !preserveVersion });
+    // 신고 #381: 출처가 아예 없는 절은 직접 쓴 것으로 읽는다. 전에는 저장본을 읽을 때 오류를 내서 절 하나 때문에 그 채팅의 위키 전체가 잠겼다(값이 있는데 깨진 것은 그대로 오류).
+    const provenance = normalizeSectionProvenance(section.provenance, { allowMissing: true });
     const sectionId = textValue(section.id, '절 ID', 160, true); wikiAssert(!forbiddenWikiKeys.has(sectionId), '절 ID가 올바르지 않습니다.');
     const relationshipHistory=normalizeRelationshipHistory(section.relationshipHistory,wikiAssert);wikiAssert(!relationshipHistory.length||provenance.slotId==='core.relationship','이력은 관계 항목에만 저장할 수 있습니다.');
     return { ...(relationshipHistory.length?{relationshipHistory}:{}), id: sectionId, heading: textValue(section.heading, '절 제목', WIKI_LIMITS.titleChars, true), body: textValue(section.body || '', '절 본문', WIKI_LIMITS.bodyChars), provenance };
