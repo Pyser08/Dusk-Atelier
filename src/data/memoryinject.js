@@ -295,9 +295,9 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     // 응답을 오래 붙잡지 않는다: 원문 벡터가 아직 없으면 1.5초만 기다리고(그 사이 만든 만큼만 쓴다) 나머지는 뒤에서 계속 만든다
     const sem = await embedder.rawScores(fid, chunks, query, { budgetMs: Number(s.rawBudgetMs ?? 1500) }).catch(() => null);
     // 12-31 영출·일출: 본문이 내 말과 다른 언어면 낱말이 하나도 안 겹친다 → 한국어 기록으로 찾아 그 기록이 나온 자리의 원문을 고른다. 같은 언어면 예전 그대로
-    // 무게(다리 1·낱말 0.6)는 LoCoMo 0·1번에서 고르고 8·9번으로 확인(tools/locomo/crosslang.mjs). 임베딩이 있을 때의 0.3은 낱말 몫을 그대로 물려받은 값이고 재지 않았다
-    const bridge = s.bridge !== false && isForeignBody(chunks, query) ? bridgeScores(folder, chunks, query, { userNames: userName ? [userName] : [] }) : null, lexW = Number(s.rawLexWeight ?? 0.3);
-    const fused = rrf([sem, lexScores(chunks, query), bridge], { k: Number(s.rawRrfK ?? 20), weights: [1, bridge?.size && !sem?.size ? 0.6 : lexW, sem?.size ? lexW : 1] });
+    // 무게(다리 1·낱말 0.6)는 LoCoMo 0·1번에서 고르고 8·9번으로 확인(tools/locomo/crosslang.mjs). 임베딩 점수가 있으면 쓰지 않는다(함께 쓸 때를 재지 않았다 → 예전과 똑같이)
+    const bridge = s.bridge !== false && !sem?.size && isForeignBody(chunks, query) ? bridgeScores(folder, chunks, query, { userNames: userName ? [userName] : [] }) : null, lexW = Number(s.rawLexWeight ?? 0.3);
+    const fused = rrf([sem, lexScores(chunks, query), bridge], { k: Number(s.rawRrfK ?? 20), weights: [1, bridge?.size ? 0.6 : lexW, 1] });
     let ranked = [...timeBoost(fused, chunks, query, Number(s.rawTimeBoost ?? 0))].sort((a, b) => b[1] - a[1]).map(([id]) => id);
     // 2.2.4 재정렬(선택): 상위 후보를 고르기 모델(Jev 등)이 0~3점으로 매기고, 기준 넘는 것만 점수 순으로 넣는다 — 같은 정확도를 더 적은 토큰으로
     if (rerank && s.rawRerank !== false && ranked.length) {

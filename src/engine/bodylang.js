@@ -27,11 +27,11 @@ export function bodyLang(texts) {
 }
 
 // 다리를 놓을지: 원문 조각 가운데 내 말과 언어가 다른 것이 20%를 넘을 때만. 같은 언어인 채팅은 예전과 똑같이 고른다.
-// 긴 채팅에서 가볍게: 조각을 고르게 60개만 보고, 조각마다 앞 160자만 센다
+// 긴 채팅에서 가볍게: 60개만 보고, 조각마다 앞 160자만 센다. 일정한 간격으로 뽑으면 번갈아 나오는 채팅에서 내 말만 뽑혀(120개 넘는 채팅의 25~45%) 안 켜졌다 → 늘 같은 난수로 흩어 뽑는다(같은 채팅이면 늘 같은 답)
 export function isForeignBody(chunks, query, { sample = 60, share = 0.2 } = {}) {
-  const q = langOf(query); if (!q || !chunks?.length) return false;
-  const step = Math.max(1, Math.floor(chunks.length / sample)); let all = 0, other = 0;
-  for (let i = 0; i < chunks.length; i += step) { const l = langOf(String(chunks[i].t ?? "").replace(/^[^:]{0,40}: /, "").slice(0, 160)); if (l) { all++; if (l !== q) other++; } }
+  const q = langOf(query), n = chunks?.length ?? 0; if (!q || !n) return false;
+  let all = 0, other = 0, r = 12345;
+  for (let k = 0; k < Math.min(n, sample); k++) { r = (Math.imul(r, 1103515245) + 12345) >>> 0; const c = chunks[n <= sample ? k : Math.floor(((r >>> 8) / 0x1000000) * n)], l = langOf(String(c.t ?? "").replace(/^[^:]{0,40}: /, "").slice(0, 160)); if (l) { all++; if (l !== q) other++; } }
   return all > 0 && other / all > share;
 }
 // 답변 언어 설정 → 안내할 언어(en·ja·""). auto는 최근 응답 다섯 개의 과반 언어, 응답이 둘보다 적으면 안내하지 않는다

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { langOf, bodyLang, isForeignBody, replyLang, bridgeScores } from "../src/engine/bodylang.js";
 import { buildChunks, lexScores, splitText, asksTime } from "../src/engine/rawrecall.js";
 import { annotateDates } from "../src/engine/reldate.js";
+import { createMemoryStore } from "../src/data/memorystore.js";
+import { createMemoryInjector } from "../src/data/memoryinject.js";
 
 const EN = ["Sera hid the silver key by the kitchen window.", "Minho lost his blue umbrella at the library.", "The cafe is closed every Tuesday."];
 const JA = ["セラは台所の窓辺に銀色の鍵を隠した。", "ミンホは図書館で青い傘をなくした。", "カフェは毎週火曜日が休みだ。"];
@@ -28,6 +30,12 @@ test("본문과 내 말이 같은 언어면 다리를 놓지 않는다(예전과
   assert.equal(isForeignBody(chat(ACT.map((x) => x[1])), "열쇠 어디 있어?"), false);
   assert.equal(isForeignBody(chat(["Sera는 OK라고 말했다", "Minho가 LGBTQ 모임에 갔다", "cafe에서 쉬었다"]), "어디 갔어?"), false, "영어 낱말이 섞인 한국어");
   assert.equal(isForeignBody(buildChunks(EN.map((text, mi) => ({ text, who: "Bot", mi }))), "Where is the key?"), false);
+});
+test("내 말(한국어)과 답변(영어)이 번갈아 나오면 채팅이 얼마나 길어도 다리를 놓고, 한국어끼리면 놓지 않는다", () => {
+  const talk = (bot, rep, n) => buildChunks(Array.from({ length: n }, (_, mi) => (mi % 2 ? { mi, who: "Sera", text: bot.repeat(rep) } : { mi, who: "{{user}}", text: "응, 괜찮아. 천천히 있다 가." })), () => "", { userName: "도윤" });
+  const EN1 = "Sera leaned on the window and listened to the rain. \"Can I stay late tonight?\" she asked. ", KO1 = "세라는 창가에 기대어 빗소리를 들었다. \"오늘 늦게까지 있어도 돼?\" 하고 물었다. ", Q = "그때 옥상에서 무슨 얘기 했었지?";
+  for (const rep of [1, 4, 12]) for (let n = 20; n <= 2600; n += n < 400 ? 6 : 60) { assert.equal(isForeignBody(talk(EN1, rep, n), Q), true, `영어 ${rep}배 ${n}개`); assert.equal(isForeignBody(talk(KO1, rep, n), Q), false, `한국어 ${rep}배 ${n}개`); }
+  for (const n of [178, 356, 1220, 2440]) assert.equal(isForeignBody(talk(EN1, 1, n), Q), true, `${n}개`);
 });
 test("고아·무효·속성 기록과 '넣지 않음' 인물은 다리로 쓰지 않는다", () => {
   const ch = chat(EN), q = "열쇠 어디에 숨겼어?", f = (o, ctx) => ({ people: { S: { name: "Sera", ...(ctx ? { ctx } : {}), records: [{ id: "r", at: 1, act: ACT[0][1], ...o }] } }, scenes: [] });
@@ -57,4 +65,24 @@ test("영어·일본어의 어제·지난주에도 날짜를 붙인다. 갈리�
 test("답변 언어 안내: 자동은 최근 응답의 과반 언어, 한국어·모름이면 안내 없음", () => {
   assert.equal(replyLang("en", []), "en"); assert.equal(replyLang("ja", []), "ja"); assert.equal(replyLang("ko", EN), ""); assert.equal(replyLang(undefined, EN), "", "기본값은 예전 그대로");
   assert.equal(replyLang("auto", EN), "en"); assert.equal(replyLang("auto", JA), "ja"); assert.equal(replyLang("auto", ACT.map((x) => x[1])), ""); assert.equal(replyLang("auto", EN.slice(0, 1)), "", "응답 하나로는 정하지 않는다");
+});
+// 앱 경로: 임베딩이 없으면 한국어 기록으로 영어 원문을 찾고, 임베딩 점수가 있으면 다리를 쓰지 않아 예전과 글자까지 같다
+async function composeWith({ bridge, sem }) {
+  const msgs = Array.from({ length: 60 }, (_, i) => ({ role: i % 2 ? "char" : "user", data: i % 2 ? `Nothing much happened that evening, number ${i}.` : "응, 그래." }));
+  msgs[11].data = "Sera slipped the brass key under the flowerpot and swore him to secrecy."; msgs.push({ role: "user", data: "그 열쇠 어디에 숨겼더라?" });
+  const m = new Map(), chat = { id: "t", message: msgs };
+  const api = { getDatabase: async () => ({ username: "도윤", personas: [{ name: "도윤" }] }), pluginStorage: { getItem: async (k) => m.get(k) ?? null, setItem: async (k, v) => { m.set(k, v); }, removeItem: async (k) => { m.delete(k); } },
+    getCurrentCharacterIndex: async () => 0, getCurrentChatIndex: async () => 0, getCharacterFromIndex: async () => ({ chaId: "c", name: "Sera" }), getChatFromIndex: async () => chat };
+  const store = createMemoryStore(api);
+  await store.updateFolder("c", "t", (f) => { f.cursor = { at: 59 }; f.scenes.push({ id: "s1", at: 11, sum: "세라가 열쇠를 화분 밑에 숨겼다", facts: [], who: ["세라"], when: "2023-05-01" }); });
+  await store.updateIndex((i) => { i.settings.inject.saver = false; Object.assign(i.settings.inject, { rawNeighbor: 0, rawPicks: 1, bridge }); });
+  const inj = createMemoryInjector(api, { store, embedder: { cfg: () => ({}), scores: async () => null, rawScores: async (_f, items) => sem?.(items) ?? null } });
+  const c = await inj.compose({ character: { chaId: "c", name: "Sera" }, chat }, { mark: false }); return c.text;
+}
+test("앱 경로: 임베딩이 꺼져 있으면 한국어로 물어도 영어 원문이 들어온다", async () => {
+  assert.doesNotMatch(await composeWith({ bridge: false }), /flowerpot/); assert.match(await composeWith({ bridge: true }), /flowerpot/);
+});
+test("앱 경로: 임베딩 점수가 있으면 다리를 켜나 끄나 똑같다", async () => {
+  const sem = (items) => new Map(items.map((x) => [x.id, x.id === 25 ? 1 : 0.1])), on = await composeWith({ bridge: true, sem });
+  assert.match(on, /number 25/); assert.equal(on, await composeWith({ bridge: false, sem }));
 });
