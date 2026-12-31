@@ -44,6 +44,31 @@ const RULES = [
   [`며칠 ?전`, (t) => `${iso(t)} 기준 `, true], [`몇 ?주 ?전`, (t) => `${iso(t)} 기준 `, true], [`몇 ?(?:달|개월) ?전`, (t) => `${iso(t).slice(0, 7)} 기준 `, true], [`몇 ?년 ?전`, (t) => `${t.getUTCFullYear()} 기준 `, true],
   [`(?:지난|저번) ?(봄|여름|가을|겨울)(?=$|[^가-힣]|에|의|방학|동안|내내)`, (t, m) => lastSeason(t, m[1])]
 ].map(([s, f, before]) => [new RegExp(`(?<![가-힣\\d])(?:${s})`, "u"), f, before === true]);
+// 12-31 영어·일본어 본문: 한국어와 같은 규칙. 하루로 못 박을 수 없는 말(last week's Friday · 先週の金曜日 · the other day)은 붙이지 않는다
+const EN_WD = "sunday|monday|tuesday|wednesday|thursday|friday|saturday", EN_N = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }, EN_CNT = `\\d{1,3}|${Object.keys(EN_N).join("|")}`;
+const en = (s) => EN_N[String(s).toLowerCase()] ?? Number(s);
+const JA_N = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }, JA_CNT = "\\d{1,3}|[一二三四五六七八九十]", ja = (s) => JA_N[s] ?? Number(s);
+RULES.push(...[
+  [`(?:last|next) week(?:'s|’s)? (?:on )?(?:${EN_WD})|(?:${EN_WD}) (?:of )?(?:last|next) week`, () => ""],
+  [`last (${EN_WD})(?! (?:week|month|year))`, (t, m) => iso(plus(t, -(((t.getUTCDay() - EN_WD.split("|").indexOf(m[1].toLowerCase()) + 7) % 7) || 7)))],
+  [`last weekend`, (t) => weekend(t, -1)], [`next weekend`, (t) => weekend(t, 1)],
+  [`last week`, (t) => week(t, -1)], [`next week`, (t) => week(t, 1)],
+  [`last month`, (t) => ym(t, -1)], [`next month`, (t) => ym(t, 1)],
+  [`last year`, (t) => String(t.getUTCFullYear() - 1)], [`next year`, (t) => String(t.getUTCFullYear() + 1)],
+  [`(${EN_CNT}) days? ago`, (t, m) => iso(plus(t, -en(m[1])))], [`(${EN_CNT}) weeks? ago`, (t, m) => week(t, -en(m[1]))],
+  [`(${EN_CNT}) months? ago`, (t, m) => ym(t, -en(m[1]))], [`(${EN_CNT}) years? ago`, (t, m) => String(t.getUTCFullYear() - en(m[1]))],
+  [`the day before yesterday`, (t) => iso(plus(t, -2))], [`the day after tomorrow`, (t) => iso(plus(t, 2))],
+  [`yesterday`, (t) => iso(plus(t, -1))], [`tomorrow`, (t) => iso(plus(t, 1))]
+].map(([s, f]) => [new RegExp(`(?<![\\w'’-])(?:${s})(?![\\w-])`, "iu"), f, false]), ...[
+  [`(?:先週|来週)の?(?:[日月火水木金土]曜)`, () => ""],
+  [`先週末`, (t) => weekend(t, -1)], [`先週(?!末)`, (t) => week(t, -1)], [`来週(?!末)`, (t) => week(t, 1)],
+  [`先月`, (t) => ym(t, -1)], [`来月`, (t) => ym(t, 1)],
+  [`去年|昨年`, (t) => String(t.getUTCFullYear() - 1)], [`一昨年|おととし`, (t) => String(t.getUTCFullYear() - 2)], [`来年(?!度)`, (t) => String(t.getUTCFullYear() + 1)],
+  [`(${JA_CNT})日前`, (t, m) => iso(plus(t, -ja(m[1])))], [`(${JA_CNT})週間前`, (t, m) => week(t, -ja(m[1]))],
+  [`(${JA_CNT})[かヶカケ]月前`, (t, m) => ym(t, -ja(m[1]))], [`(${JA_CNT})年前`, (t, m) => String(t.getUTCFullYear() - ja(m[1]))],
+  [`一昨日|おととい`, (t) => iso(plus(t, -2))], [`昨日`, (t) => iso(plus(t, -1))],
+  [`明日(?![香菜奈美葉花華加翔夏佳])`, (t) => iso(plus(t, 1))], [`明後日|あさって`, (t) => iso(plus(t, 2))]   // 明日香·明日菜 같은 이름은 빼고
+].map(([s, f]) => [new RegExp(`(?<![\\d一二三四五六七八九十月])(?:${s})`, "u"), f, false]));
 const CUT = RULES.map(([r]) => r);
 export function annotateDates(text, when) {
   const t = parseDay(when), src = String(text ?? ""); if (!t) return src;

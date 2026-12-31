@@ -4,7 +4,10 @@ export const LANG_NOTE_EN = "[Language] The memory notes above may be written in
 // 12-13 프로필·기억을 본문이 설명하듯 읊는 문제(사용자 제보): 쓰는 법을 기억 글 끝에 못박는다. 고정 글이라 캐시에 영향 없음. 본체와 함께 쓰는 engine/memoryinject.js는 그대로
 export const SHOW_NOTE = "[How to use these notes] They are for you, not for the reader. Let traits, feelings and past events come through only in what characters do, say and notice in this scene. Never recite, list or explain a profile or a past event in narration or dialogue, and never reuse the wording of these notes. Weak points, sensitive spots, wounds, fears, secrets and desires are hinted at by default: a pause, a flinch, a changed subject. Neither the narrator nor a character names or explains them unless the scene truly needs it (someone asks, finds out, or chooses to confess). When a fact matters, get it right, but put it in the scene's own words.";
 const showNote = (text) => (text ? `${text}\n${SHOW_NOTE}` : text);
-const langNote = (text, lang) => (text && lang === "en" ? `${text}\n${LANG_NOTE_EN}` : text);
+export const LANG_NOTE_JA = "[Language] The memory notes above may be written in Korean. Write your reply entirely in Japanese; translate names of places, items and feelings from the notes naturally, and keep character names as they appear in the story.";   // 12-31 일본어 출력
+const LANG_NOTES = { en: LANG_NOTE_EN, ja: LANG_NOTE_JA };
+const langNote = (text, lang) => (text && LANG_NOTES[lang] ? `${text}\n${LANG_NOTES[lang]}` : text);
+import { bridgeScores, isForeignBody, replyLang } from "../engine/bodylang.js";
 import { folderWhen } from "../engine/scenenow.js";
 import { createMainGate, hasMemo } from "../engine/maincall.js";
 import { modulesOf } from "./castlore.js";
@@ -272,7 +275,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     if (text && !text.startsWith("[Dusk")) text = `${NOTES_HEAD}\n${text}`;
     if (manifest && text !== raw) manifest.tokens = loreTokens(text); if (manifest && text) manifest.tokens = (manifest.tokens ?? 0) + loreTokens(SHOW_NOTE);
     if (mark && text && idx.settings.inject.plus !== false && manifest?.recordIds?.length) markUsed(character, chat, manifest.recordIds, msgs.length);
-    return { text: langNote(showNote(text), idx.settings.inject.lang), raw, manifest, position: idx.settings.inject.position, reason: text ? "" : "empty", coveredAt: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : -1, trim: idx.settings.inject.trimOld !== false ? 1 : 0, limit: Math.max(8000, Number(idx.settings.inject.trimLimit) || CUT_LIMIT), inj: idx.settings.inject };
+    return { text: langNote(showNote(text), replyLang(idx.settings.inject.lang, idx.settings.inject.lang === "auto" ? msgs.filter((m) => !isUserMessage(m)).slice(-5).map((m) => cleanForRecall(stripProviderTraces(extractMessageText(m)))) : [])), raw, manifest, position: idx.settings.inject.position, reason: text ? "" : "empty", coveredAt: Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : -1, trim: idx.settings.inject.trimOld !== false ? 1 : 0, limit: Math.max(8000, Number(idx.settings.inject.trimLimit) || CUT_LIMIT), inj: idx.settings.inject };
   }
   async function rawRecall(folder, msgs, character, chat, query, s) {
     if (!String(query ?? "").trim()) return null;
@@ -291,7 +294,10 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const fid = folderIdOf(character.chaId, chatKeyOf(chat));
     // 응답을 오래 붙잡지 않는다: 원문 벡터가 아직 없으면 1.5초만 기다리고(그 사이 만든 만큼만 쓴다) 나머지는 뒤에서 계속 만든다
     const sem = await embedder.rawScores(fid, chunks, query, { budgetMs: Number(s.rawBudgetMs ?? 1500) }).catch(() => null);
-    const fused = rrf([sem, lexScores(chunks, query)], { k: Number(s.rawRrfK ?? 20), weights: [1, Number(s.rawLexWeight ?? 0.3)] });
+    // 12-31 영출·일출: 본문이 내 말과 다른 언어면 낱말이 하나도 안 겹친다 → 한국어 기록으로 찾아 그 기록이 나온 자리의 원문을 고른다. 같은 언어면 예전 그대로
+    // 무게(다리 1·낱말 0.6)는 LoCoMo 0·1번에서 고르고 8·9번으로 확인(tools/locomo/crosslang.mjs). 임베딩이 있을 때의 0.3은 낱말 몫을 그대로 물려받은 값이고 재지 않았다
+    const bridge = s.bridge !== false && isForeignBody(chunks, query) ? bridgeScores(folder, chunks, query, { userNames: userName ? [userName] : [] }) : null, lexW = Number(s.rawLexWeight ?? 0.3);
+    const fused = rrf([sem, lexScores(chunks, query), bridge], { k: Number(s.rawRrfK ?? 20), weights: [1, bridge?.size && !sem?.size ? 0.6 : lexW, sem?.size ? lexW : 1] });
     let ranked = [...timeBoost(fused, chunks, query, Number(s.rawTimeBoost ?? 0))].sort((a, b) => b[1] - a[1]).map(([id]) => id);
     // 2.2.4 재정렬(선택): 상위 후보를 고르기 모델(Jev 등)이 0~3점으로 매기고, 기준 넘는 것만 점수 순으로 넣는다 — 같은 정확도를 더 적은 토큰으로
     if (rerank && s.rawRerank !== false && ranked.length) {
