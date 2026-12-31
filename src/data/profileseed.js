@@ -6,7 +6,7 @@ import { logEvent, logFailure } from "./memlog.js";
 import { normalizeNsfw, withRolledSexual, hasAdultNsfw, mergeNsfwPart, AXIS_KEYS } from "../engine/nsfwprofile.js";
 import { readSeedOpt } from "./adultseed.js";
 import { rollAdult } from "../engine/adultseed.js";
-import { USER_NSFW_ID, userNsfwDoc, setUserNsfwNames } from "../engine/usernsfw.js";
+import { USER_NSFW_ID, userNsfwDoc, setUserNsfwNames, myDocs } from "../engine/usernsfw.js";
 import { dbRead } from "./dbcache.js";
 import { primaryUserName } from "./usernames.js";
 import { liveUserNames } from "../engine/pastpersona.js";
@@ -80,14 +80,16 @@ export function missingProfiles(scope) {
   const profiles = scope?.people?.profiles ?? {};
   return Object.values(scope?.documents ?? {}).filter((d) => d?.type === "Character" && !profiles[d.id] && (tries.get(d.id) ?? 0) < 3);
 }
-export function missingNsfw(scope, nsfwMap) {
-  const profiles = scope?.people?.profiles ?? {};
-  return Object.values(scope?.documents ?? {}).filter((d) => d?.type === "Character" && profiles[d.id] && !hasAdultNsfw(nsfwMap?.[d.id]) && (nsfwTries.get(d.id) ?? 0) < 3 && profiles[d.id].sexualDesireEnabled !== false);
+// 신고 #382: 나는 유저 칸(actor:user) 하나만 만든다. 내 위키 문서에도 따로 만들어서 화면과 다른 값이 요청에 들어갔다
+const mineOf = (scope, aliases) => new Set(myDocs({ wiki: scope, userAliases: aliases }).map((d) => d.id));
+export function missingNsfw(scope, nsfwMap, aliases = []) {
+  const profiles = scope?.people?.profiles ?? {}, mine = mineOf(scope, aliases);
+  return Object.values(scope?.documents ?? {}).filter((d) => d?.type === "Character" && !mine.has(d.id) && profiles[d.id] && !hasAdultNsfw(nsfwMap?.[d.id]) && (nsfwTries.get(d.id) ?? 0) < 3 && profiles[d.id].sexualDesireEnabled !== false);
 }
 // 12-11 일반 칸(8성향·사람다움)이 빈 인물(성인 기록이 켜진 채팅만 — 예전에도 성인 호출이 같이 채우던 칸)
-export function missingGeneral(scope, nsfwMap) {
-  const profiles = scope?.people?.profiles ?? {};
-  return Object.values(scope?.documents ?? {}).filter((d) => { if (d?.type !== "Character" || !profiles[d.id] || (genTries.get(d.id) ?? 0) >= 3) return false; const n = nsfwMap?.[d.id]; return !(n?.human || AXIS_KEYS.some((k) => Number.isFinite(n?.axes?.[k]))) && n?.by !== "user"; });
+export function missingGeneral(scope, nsfwMap, aliases = []) {
+  const profiles = scope?.people?.profiles ?? {}, mine = mineOf(scope, aliases);
+  return Object.values(scope?.documents ?? {}).filter((d) => { if (d?.type !== "Character" || mine.has(d.id) || !profiles[d.id] || (genTries.get(d.id) ?? 0) >= 3) return false; const n = nsfwMap?.[d.id]; return !(n?.human || AXIS_KEYS.some((k) => Number.isFinite(n?.axes?.[k]))) && n?.by !== "user"; });
 }
 // 위키 성격 → nsfw 만들기에 넘길 글
 export function profileText(p) {
@@ -130,6 +132,7 @@ export function ensureProfiles(memory, { max = null, log = () => {}, api = null,
     if (tools.busy?.() || autoBusy()) { if (wait) log("기본 성격 만들기: 위키 기록이 길어져 다음 응답 때 다시 해요"); return 0; }
     const cur = await memory.switches?.currentChat?.().catch?.(() => null);
     const adult = ps.sexualDesireEnabled === true;
+    const chatObj = adult && cur ? await currentChatObj(memory, api) : null; if (adult && cur) await personaInfo(api, chatObj).catch(() => null);   // 어느 문서가 나인지 먼저 안다(#382)
     const scope = rt.wiki.snapshot?.();
     const nameOf = (id) => scope?.documents?.[id]?.title || (id === USER_NSFW_ID ? userNsfwDoc().title : id);
     const nsfwOut = {}, extraOf = {};   // id → raw, id → 그 인물 로어북·페르소나 글(체위·장소·플레이 고르기에 씀)
@@ -153,7 +156,7 @@ export function ensureProfiles(memory, { max = null, log = () => {}, api = null,
     if (!tools.busy?.() && !autoBusy()) {
       let general = [];
       if (adult && cur) { const folder0 = await memory.store.getFolder(cur.chaId, cur.chatId).catch(() => null), sn = rt.wiki.snapshot?.(), pr0 = sn?.people?.profiles ?? {};
-        general = missingGeneral(sn, folder0?.nsfw ?? {}).slice(0, max).map((d) => ({ id: d.id, name: d.title || d.id, profile: profileText(pr0[d.id]) })); }
+        general = missingGeneral(sn, folder0?.nsfw ?? {}, folder0?.userAliases).slice(0, max).map((d) => ({ id: d.id, name: d.title || d.id, profile: profileText(pr0[d.id]) })); }
       const fr = await fillAxes(rt, imp, { max, log, general, slot: slot ? () => may("general") : null }).catch((e) => { log(`성향 채우기 실패 ${e?.message ?? e}`); return null; });
       Object.assign(genOut, fr?.general ?? {});
     }
@@ -163,9 +166,9 @@ export function ensureProfiles(memory, { max = null, log = () => {}, api = null,
       const folder = await memory.store.getFolder(cur.chaId, cur.chatId).catch(() => null);
       const have = { ...(folder?.nsfw ?? {}), ...nsfwOut };
       const after = rt.wiki.snapshot?.(), prof = after?.people?.profiles ?? {};
-      const lack = missingNsfw(after, have);
+      const lack = missingNsfw(after, have, folder?.userAliases);
       const need = lack.slice(0, max).map((d) => ({ id: d.id, name: d.title || d.id, aliases: d.aliases ?? [], lore: true, profile: profileText(prof[d.id]) }));
-      const me = await userNsfwNeed(api, have, await currentChatObj(memory, api)).catch(() => null);
+      const me = await userNsfwNeed(api, have, chatObj).catch(() => null);
       if (me && need.length < max) need.push(me);
       if (need.length && may("adult")) {
         const r = await imp.runNsfw(need, { part: "adult" }).catch((e) => ({ byId: {}, failed: need.map((p) => ({ id: p.id, error: e?.message ?? String(e) })) }));

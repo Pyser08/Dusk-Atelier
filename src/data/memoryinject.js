@@ -28,6 +28,8 @@ import { buildBlock, insertBlock, injectVerdict, upsertLoreEntry, PLACEHOLDER } 
 import { scaleBlock, wikiAware } from "../engine/memoryscale.js";
 import { userCycleSection } from "../engine/usercycle.js";
 import { nsfwSection, sceneHeated } from "../engine/nsfwprofile.js";
+import { adultView } from "../engine/usernsfw.js";
+import { personaInfo } from "./profileseed.js";
 import { genreSection } from "../engine/genrelore.js";
 import { readGenreOpt } from "./genrelore.js";
 import { driveSection, seeded } from "../engine/scenedrive.js";
@@ -195,12 +197,16 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
     const parts = [];   // 12-11: 부가 칸은 모았다가 상한(capTokens) 안에서만 붙인다
     const lustM = lustMode(idx.settings.inject?.lustMax);   // 12-13 성욕이 가득 찼을 때: 끄기·간접적으로 전달·이벤트 발생
     if (folder) { try {
+      let adultF = folder;
       const add = (x, id) => { if (x) parts.push({ id, text: x }); };
       const recent = msgs.slice(-4).map(bodyOf).join("\n");
       // 1:1 봇은 자기 이름을 잘 안 써서 이름 찾기만으론 빠졌다 → 기억 블록에 든 인물·봇 캐릭터도 장면 인물로
       const present = [...(built.manifest?.included ?? []).filter((x) => x.kind === "person").map((x) => x.name), character?.name].filter(Boolean);
       { const low0 = recent.normalize("NFKC").toLowerCase(), inScene = Object.values(folder?.wiki?.documents ?? {}).filter((d) => d?.type === "Character" && (present.includes(d.title) || [d.title, ...(d.aliases ?? [])].some((n) => String(n ?? "").length >= 2 && low0.includes(String(n).normalize("NFKC").toLowerCase()))));
-        add(nsfwSection(folder, recent, 4, { present, full: sceneHeated(recent, lustM !== "off" ? inScene.map((d) => lustOfName(folder, d.title)) : []) }), "nsfw"); }   // 12-11 성인 프로필 줄은 성적인 장면에서만, 성적 욕망·이상성향은 늘
+        // 신고 #382: 나는 화면에서 고치는 유저 칸으로(engine/usernsfw.js). 켠 뒤 첫 요청에는 아직 내 이름을 몰라서 먼저 읽는다
+        if (folder.nsfw || folder.userAdult) await personaInfo(api, chat).catch(() => null);
+        adultF = adultView(folder);
+        add(nsfwSection(adultF, recent, 4, { present, full: sceneHeated(recent, lustM !== "off" ? inScene.map((d) => lustOfName(folder, d.title)) : []) }), "nsfw"); }   // 12-11 성인 프로필 줄은 성적인 장면에서만, 성적 욕망·이상성향은 늘
       add(userCycleSection(folder), "cycle");
       // 사람다운 항목·몸과 마음 상태(엔진 계산) — 최근 글에 이름이 나온 인물 + 장면 인물
       { const low = recent.normalize("NFKC").toLowerCase();
@@ -214,7 +220,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
         add(scopeRule(idx.settings.inject?.romance), "scope");   // 연애 범위: 꺼진 조합을 고정 문장 한 줄로(설정이 같으면 매 턴 같은 글)
         try { add(quirkInject(msgs.slice(-14).map((m) => ({ user: isUserMessage(m), text: bodyOf(m) })), { key: `${character?.chaId ?? ""}|${chatKeyOf(chat)}`, turn: msgs.length, lore: [...(character.globalLore ?? []), ...(chat.localLore ?? [])].map((l) => l?.content ?? "").join("\n").slice(0, 20000), on: idx.settings.inject?.quirks !== false }), "quirk"); } catch (e) { log("버릇 교정 건너뜀", e?.message ?? e); }
         // 0.4.0 성적 취향 장르 로어: 장면 인물의 성적 욕망·이상성향에 맞는 장르 방향(맞는 게 없으면 안 넣음)
-        try { add(genreSection(folder, here, await readGenreOpt(api)), "genre"); } catch (e) { log("장르 로어 건너뜀", e?.message ?? e); }
+        try { add(genreSection(adultF, here, await readGenreOpt(api)), "genre"); } catch (e) { log("장르 로어 건너뜀", e?.message ?? e); }
         if (Number.isInteger(folder?.cursor?.at)) add(lifeSection(folder, here, folder.cursor.at, 4, lustM), "life");
         { const t = Number.isInteger(folder?.cursor?.at) ? folder.cursor.at : msgs.length, g = idx.settings.guides ?? {};
           const people = [...new Set(here)].map((n) => { const d = docByName(folder, n); const v = d ? lifeView(folder, d, t) : null; return d ? { name: d.title, v: v && lustM === "off" ? { ...v, lust: 0 } : v } : null; }).filter(Boolean);

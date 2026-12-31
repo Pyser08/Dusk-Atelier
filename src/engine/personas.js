@@ -65,7 +65,7 @@ export function detachPersona(folder, oldName, { turn = null, now = new Date().t
   }
   // 4) 성인 칸(actor:user)·몸 계산 → 옛 페르소나 문서 id
   if (doc) {
-    if (folder.nsfw?.[USER_NSFW_ID]) { folder.nsfw[doc.id] ??= folder.nsfw[USER_NSFW_ID]; delete folder.nsfw[USER_NSFW_ID]; }
+    if (folder.nsfw?.[USER_NSFW_ID]) { /* 신고 #382: 화면에서 보고 고치던 것은 유저 칸이다. 내 문서에 따로 자동 생성된 값이 있으면 그것 대신 */ if (folder.nsfw[doc.id]?.by !== "user" || folder.nsfw[USER_NSFW_ID].by === "user") folder.nsfw[doc.id] = folder.nsfw[USER_NSFW_ID]; delete folder.nsfw[USER_NSFW_ID]; }
     if (folder.life?.p?.[USER_NSFW_ID]) { folder.life.p[doc.id] ??= folder.life.p[USER_NSFW_ID]; delete folder.life.p[USER_NSFW_ID]; }
     if (folder.gender?.[USER_NSFW_ID]) { folder.gender[doc.id] ??= folder.gender[USER_NSFW_ID]; delete folder.gender[USER_NSFW_ID]; }
   }

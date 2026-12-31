@@ -3,7 +3,6 @@ import { h } from './dom.js';
 import { switchEl, setSwitch, modal, btn, segmented } from './kit.js';
 import { loadFabLook, saveFabLook, FAB_SIZES, FAB_LOOK_DEFAULT } from '../data/floatbtn.js';
 import { loadFairOn, loadDiceOn } from '../data/fairplay.js';
-import { loadOutLen } from '../data/outlen.js';
 import { loadStoryTimeOn } from '../data/storytime.js';
 import { diceRow } from './dicedetail.js';
 import { loadMemoryButtonOn } from '../data/memorybuttonkey.js';
@@ -53,6 +52,7 @@ export async function openFab(ctx, { onShown = () => {}, fail = () => {} } = {})
 
 // 출력량 창(옛 창 — 새 홈도 이걸 연다). onSaved(c): 저장 뒤
 export async function openOutLen(ctx, { onSaved = () => {}, fail = () => {} } = {}) {
+    if (await ctx.outLen.ensure?.(5000) === false) throw new Error("맞춰 둔 출력량을 아직 읽지 못했어요. 잠시 뒤 다시 열어 주세요.");
     const cur = ctx.outLen.get();
     let on = cur.on;
     const num = (v, label) => h("input", { type: "number", min: "0", step: "100", value: String(v || ""), placeholder: "제한 없음", "aria-label": label, style: "width:110px" });
@@ -112,8 +112,8 @@ export async function quickSettingsCard(ctx) {
   const fabVal = h("span", { class: "val" }, fabOn ? "켜짐" : "꺼짐");
   // 12-07 출력량: 요청 맨 앞에 '본문 몇 자 이상 몇 자 이하(추론 제외)' 지침 + 12-10 마지막 내 말 앞 다짐·직전 응답 글자 수
   const olText = outLenText;
-  const olVal = h("span", { class: "val" }, olText(ctx.outLen?.get?.()));
-  loadOutLen(ctx.api).then((c) => { olVal.textContent = olText(c); }).catch(() => {});
+  const olNow = () => (ctx.outLen?.ready?.() === false ? "읽는 중" : olText(ctx.outLen?.get?.())), olVal = h("span", { class: "val" }, olNow());
+  if (ctx.outLen?.ready?.() === false) { ctx.outLen.onLoaded(() => { olVal.textContent = olNow(); }); ctx.outLen.ensure(); }
   const outLenRow = ctx.outLen ? h("button", { type: "button", class: "rb-srow", id: "rb-qs-outlen", onClick: () => openOutLen(ctx, { onSaved: (c) => { olVal.textContent = olText(c); }, fail: failStory }).catch(failStory) },
     h("span", { class: "t" }, "출력량", h("small", null, "응답 본문 글자 수를 몇 자 이상·이하로(추론 제외)")), olVal, h("span", { class: "go", "aria-hidden": "true" }, "›")) : null;
   const fabRow = h("button", { type: "button", class: "rb-srow", id: "rb-qs-fab", onClick: () => openFab(ctx, { onShown: (v) => { fabVal.textContent = v ? "켜짐" : "꺼짐"; }, fail: failStory }).catch(failStory) },

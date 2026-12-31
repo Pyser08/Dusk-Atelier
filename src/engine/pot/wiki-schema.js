@@ -15,7 +15,7 @@ const cloneWiki = value => JSON.parse(JSON.stringify(value));
 const wikiRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const forbiddenWikiKeys = new Set(['__proto__', 'constructor', 'prototype']);
 export class WikiValidationError extends Error { constructor(message) { super(message); this.name = 'WikiValidationError'; this.code = 'invalid-wiki'; } }
-const wikiAssert = (condition, message) => { if (!condition) throw new WikiValidationError(message); };
+const wikiAssert = (condition, message, limit = null) => { if (!condition) { const error = new WikiValidationError(message); if (limit) error.limit = limit; throw error; } };   // limit: 문서가 가득 찬 오류(신고 #383, writer-apply가 본다)
 
 export function assertSafeWikiData(value, depth = 0, seen = new Set()) {
   wikiAssert(depth <= 80, 'Wiki 데이터 중첩이 너무 깊습니다.');
@@ -138,8 +138,8 @@ export function normalizeWikiDocument(input, { previous = null, idFactory = () =
     const relationshipHistory=normalizeRelationshipHistory(section.relationshipHistory,wikiAssert);wikiAssert(!relationshipHistory.length||provenance.slotId==='core.relationship','이력은 관계 항목에만 저장할 수 있습니다.');
     return { ...(relationshipHistory.length?{relationshipHistory}:{}), id: sectionId, heading: textValue(section.heading, '절 제목', WIKI_LIMITS.titleChars, true), body: textValue(section.body || '', '절 본문', WIKI_LIMITS.bodyChars), provenance };
   });
-  wikiAssert(sections.length <= WIKI_LIMITS.sections, `본문 절은 ${WIKI_LIMITS.sections}개 이하여야 합니다.`);
-  wikiAssert(wikiSectionsToMarkdown(sections).length <= WIKI_LIMITS.bodyChars, `Markdown 본문은 ${WIKI_LIMITS.bodyChars}자 이하여야 합니다.`);
+  wikiAssert(sections.length <= WIKI_LIMITS.sections, `본문 절은 ${WIKI_LIMITS.sections}개 이하여야 합니다.`, 'sections');
+  wikiAssert(wikiSectionsToMarkdown(sections).length <= WIKI_LIMITS.bodyChars, `Markdown 본문은 ${WIKI_LIMITS.bodyChars}자 이하여야 합니다.`, 'bodyChars');
   const metrics=(input.metrics??previous?.metrics??[]).map(normalizeMetricRecord);wikiAssert(metrics.length<=WIKI_LIMITS.metrics,'Wiki 문서 metric이 너무 많습니다.');wikiAssert(new Set(metrics.map(metric=>metric.id)).size===metrics.length,'Wiki metric ID가 중복됐습니다.');
   const version = preserveVersion ? input.version : previous ? previous.version + 1 : 1;
   wikiAssert(Number.isSafeInteger(version) && version >= 1, '문서 version이 잘못되었습니다.');

@@ -2,6 +2,7 @@
 import { SEED_KEY, normalizeSeedOpt, seedWikiCandidates, rollAdult, SEX_KEYS } from "../engine/adultseed.js";
 import { orientFromErosync } from "../engine/romance.js";
 import { genderOf } from "../engine/gender.js";
+import { myDocs } from "../engine/usernsfw.js";
 import { hasAdultNsfw } from "../engine/nsfwprofile.js";   // 남·여 창: 인물 성별(직접·이야기·Erosync)
 
 const EROS_KEY = "dusk.adultSeed.ero";   // { [scopeKey]: [넣었거나 기준으로 본 Erosync 인물 id] }
@@ -31,7 +32,7 @@ export async function seedWikiNow(api, memory, log = () => {}) {
     if (!f.wiki?.people?.profiles) return;
     f.adultSeeded ??= [];
     // 12-06 성인 기록이 켜져 있으면 로어북 확인(성인 프로필 만들기)을 마친 인물에게만 — 로어북·대화에서 나온 칸엔 무작위를 붙이지 않는다
-    const lore = new Set(f.adultLore ?? []), ready = (id) => !adult || lore.has(id) || hasAdultNsfw(f.nsfw?.[id]) || f.wiki.people.profiles[id]?.sexualDesireEnabled === false;
+    const lore = new Set(f.adultLore ?? []), mine = new Set(myDocs(f).map((d) => d.id)), ready = (id) => !mine.has(id) && (!adult || lore.has(id) || hasAdultNsfw(f.nsfw?.[id]) || f.wiki.people.profiles[id]?.sexualDesireEnabled === false);   // 나는 유저 칸에 따로 넣는다(#382)
     n = (opt.desires || opt.kinks) ? seedWikiCandidates(f.wiki, f.adultSeeded, { since: opt.since, opt, genderOf: (d) => genderOf(f, d), ready }).length : 0;
   });
   if (n) log(`처음 등장한 인물 ${n}명에게 성적 욕망·이상성향 후보를 무작위로 넣었어요`);

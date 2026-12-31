@@ -407,7 +407,7 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
     // 자동 기록이 막히거나 비었을 때 오른쪽 아래에 알리고, 거기서 바로 다시 시도한다.
     // 사용자가 '다시 시도'를 누르면 받아 둔 결과를 다시 쓰지 않고 새로 기록한다
     const toast = createRetryToast(api, { scheduler, onRetry: () => { recDone.clear(); recCache.clear(); return auto.retry(); }, onOpen: () => onOpen?.() });
-    let seen = "";
+    let seen = ""; const fullTold = new Set();
     auto.subscribe((st, completion) => {
       const key = `${st.phase}|${completion?.attempt ?? ""}|${st.message}`;
       if (key === seen || !["completed", "failed", "manual"].includes(st.phase)) return;
@@ -426,6 +426,12 @@ export function createTurnFlow(api, { store, runner, injector, embedder = null, 
           ...(verdict.kind === "empty" || verdict.kind === "nometric" ? { why: verdict.text.replace(/ 다시 시도할까요\?$/, ""), todo: "‘다시 시도’를 눌러 보세요. 계속되면 보조 모델을 더 강한 것으로 바꿔 보세요." } : {}),
           ctx: { 단계: st.phase, 종류: verdict.kind, ...(lastRecord?.error ? { "Dusk 기록기": String(lastRecord.error).slice(0, 300) } : {}) } }))
           .then((e) => toast.show(verdict.text, { retry: verdict.retry !== false, reason: e?.id ?? null })).catch(() => {});
+      } else if (completion?.full?.some((n) => !fullTold.has(`${scope?.scope?.chatKey}|${n}`))) {
+        // 신고 #383: 가득 찬 인물은 새 항목만 빼고 저장한다. 누구인지는 채팅마다 한 번만 알린다(턴마다 뜨지 않게)
+        for (const n of completion.full) fullTold.add(`${scope?.scope?.chatKey}|${n}`);
+        const who = completion.full.map((n) => `‘${n}’`).join(", "), text = `${who} 위키가 가득 차서 새 항목은 적지 못했어요. 나머지는 저장했어요.`;
+        Promise.resolve(logFailure({ area: "인물 위키 기록", title: `${who} 위키가 가득 찼어요`, error: st.message, fallback: "새 항목만 빼고 나머지는 저장했어요", why: "한 인물 문서에는 항목을 128개까지, 글을 10만 자까지 적을 수 있어요.", todo: "인물위키에서 이 인물의 안 쓰는 항목을 지우면 다시 적혀요.", ctx: { 단계: st.phase, 종류: "full" } }))
+          .then((e) => toast.show(text, { retry: false, reason: e?.id ?? null })).catch(() => {});
       } else toast.hide().catch(() => {});
     });
     const main = new MainWikiHook(api, settings, wiki, keys, libFor("fast"), auto, null, trace);

@@ -9,6 +9,7 @@ import { regexAppendsExt, buildAssetIndex, fixImgTags } from "../engine/imgtagfi
 import { hintForMessages, insertHint } from "../engine/imghint.js";
 import { recentlyStreamed } from "./genstate.js";
 import { readCharNow } from "./apiread.js";
+import { createLateLoad } from "./lateload.js";
 
 export const IMGFIX_KEY = "dusk.ui.imgFix";
 export const IMGFIX_HINT_KEY = "dusk.ui.imgFixHint";
@@ -20,6 +21,8 @@ export function createImgTagFix(api, { log = (...a) => console.log("[Dusk 이미
   let on = false, hintOn = false, unknown = "remove";
   let outHooked = false, reqHooked = false, cache = null, loading = null, keyMemo = null, lastState = null;
   const recent = [];
+  const TAKE = { [IMGFIX_KEY]: (r) => { on = isOn(r); }, [IMGFIX_HINT_KEY]: (r) => { hintOn = isOn(r); }, [IMGFIX_UNKNOWN_KEY]: (r) => { unknown = r === "keep" ? "keep" : "remove"; } };
+  const late = createLateLoad(api, { keys: Object.keys(TAKE), take: (k, raw) => TAKE[k](raw), after: () => (on || hintOn || !late.ready() ? hook() : null), log });
 
   async function currentKey() {
     if (keyMemo && now() - keyMemo.at < KEY_MEMO && streaming()) return keyMemo.key;   // 조각마다 호스트에 묻지 않게(스트리밍 중에만 재사용)
@@ -97,7 +100,9 @@ export function createImgTagFix(api, { log = (...a) => console.log("[Dusk 이미
   const isSide = createSideCheck(api);
   async function beforeRequest(messages, type) {
     try {
-      if ((!on && !hintOn) || (type && type !== "model") || !Array.isArray(messages)) return messages;
+      if ((type && type !== "model") || !Array.isArray(messages)) return messages;
+      if (!late.ready()) await late.ensure();
+      if (!on && !hintOn) return messages;
       if (await isSide(messages, type)) return messages;
       const key = await currentKey();
       const index = await indexFor(key);
@@ -110,7 +115,7 @@ export function createImgTagFix(api, { log = (...a) => console.log("[Dusk 이미
   }
 
   async function hook() {
-    if ((on || hintOn) && !reqHooked && typeof api.addRisuReplacer === "function") {
+    if ((on || hintOn || !late.ready()) && !reqHooked && typeof api.addRisuReplacer === "function") {
       try { await api.addRisuReplacer("beforeRequest", beforeRequest); reqHooked = true; } catch (e) { log("요청 훅 등록 실패(직전 상황·알림 없이 동작)", e?.message ?? e); }
     }
     if (on && !outHooked && typeof api.addRisuScriptHandler === "function") {
@@ -119,29 +124,26 @@ export function createImgTagFix(api, { log = (...a) => console.log("[Dusk 이미
     return on ? outHooked : true;
   }
   async function start() {
-    try { on = isOn(await api.pluginStorage.getItem(IMGFIX_KEY)); } catch { on = false; }
-    try { hintOn = isOn(await api.pluginStorage.getItem(IMGFIX_HINT_KEY)); } catch { hintOn = false; }
-    try { unknown = (await api.pluginStorage.getItem(IMGFIX_UNKNOWN_KEY)) === "keep" ? "keep" : "remove"; } catch { unknown = "remove"; }
-    if (on || hintOn) await hook();
+    await late.start();
     return on;
   }
   async function set(v) {
-    on = !!v; cache = null;
+    on = !!v; cache = null; late.touch(IMGFIX_KEY);
     await api.pluginStorage.setItem(IMGFIX_KEY, on ? "on" : "off");
     return on ? hook() : true;
   }
   async function setHint(v) {
-    hintOn = !!v;
+    hintOn = !!v; late.touch(IMGFIX_HINT_KEY);
     await api.pluginStorage.setItem(IMGFIX_HINT_KEY, hintOn ? "on" : "off");
     return hintOn ? hook() : true;
   }
   async function setUnknown(v) {
-    unknown = v === "keep" ? "keep" : "remove";
+    unknown = v === "keep" ? "keep" : "remove"; late.touch(IMGFIX_UNKNOWN_KEY);
     await api.pluginStorage.setItem(IMGFIX_UNKNOWN_KEY, unknown);
     return unknown;
   }
   return {
-    start, set, setHint, setUnknown, onOutput, beforeRequest,
+    start, set, setHint, setUnknown, onOutput, beforeRequest, ready: late.ready, ensure: late.ensure, onLoaded: late.onLoaded,
     isOn: () => on, isHintOn: () => hintOn, unknownMode: () => unknown, recent: () => [...recent],
     invalidate: () => { cache = null; keyMemo = null; },
     assetIndex: async () => indexFor(await currentKey()),   // 지금 열린 봇·채팅의 에셋 색인(도구 탭 '에셋 태그 고치기'용)
