@@ -99,7 +99,7 @@ export const DEFS = [
 
   // ---- 기억 넣기
   { id: "inject.fromTurn", group: "inject", tier: "common", type: "number", title: "기억 넣기 시작 턴", min: 1, max: 50, def: 1, path: "inject.fromTurn", clamp: (v) => Math.max(1, v) },
-  { id: "inject.lang", group: "inject", tier: "common", type: "select", title: "응답 언어", options: opts([["ko", "한국어 (기본)"], ["en", "English — 기억은 한국어, 응답은 영어"]]), def: "ko", get: (S) => S.inject?.lang ?? "ko", path: "inject.lang" },
+  { id: "inject.lang", group: "inject", tier: "common", type: "select", title: "응답 언어", options: opts([["ko", "한국어 (기본)"], ["en", "English — 기억은 한국어, 응답은 영어"], ["ja", "日本語 — 기억은 한국어, 응답은 일본어"], ["auto", "자동 — 최근 응답의 언어에 맞춤"]]), def: "ko", get: (S) => S.inject?.lang ?? "ko", path: "inject.lang" },
   { id: "inject.position", group: "inject", tier: "common", type: "select", title: "기억 넣는 위치", options: opts(POS), def: "end", path: "inject.position",
     warn: (v) => v === "afterSystem" ? "이 위치는 매 턴 바뀌는 기억이 대화보다 앞에 와서 프롬프트 캐시가 거의 깨져요. 캐시를 쓴다면 ‘맨 뒤’를 권해요." : "" },
   { id: "inject.eventTokens", group: "inject", tier: "more", type: "number", title: "이야기 요약 토큰", unit: "토큰", min: 0, max: 4000, free: true, step: 100, def: 2000, path: "inject.eventTokens" },

@@ -29,7 +29,7 @@ export const DUSK_SETTINGS = Object.freeze({
   "inject.wikiPdf": { check: bool, label: "장기기억 PDF(보조 모델)" },
   "inject.raw": { check: bool, label: "원문 회상" },
   "inject.world": { check: bool, label: "장소·물건·소문 기억하기(장소·물건·단체·소문·인물 목표 기록)" },   // 신고 #364
-  "inject.lang": { check: oneOf("ko", "en", ""), label: "응답 언어 안내" },
+  "inject.lang": { check: oneOf("ko", "en", "ja", "auto", ""), label: "응답 언어 안내" },
 });
 export const RISU_SETTINGS = Object.freeze({
   temperature: { check: num(0, 200), label: "온도(리스 값 ×100)" },

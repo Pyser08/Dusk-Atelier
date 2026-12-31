@@ -4,19 +4,22 @@ import { estimateTokens } from "./provider/tokens.js";
 import { hashText } from "./chattext.js";
 
 const SENT = /(?<=[.!?。！？…~]|[다요죠네까]\.?)\s+/u;
+// 12-31 일본어: 문장 끝(。！？) 뒤에 띄어쓰기가 없어 한 문장도 못 나누고 글자 수로 잘렸다 → 가나가 있는 글만 문장 끝에서 바로 나눈다(닫는 괄호는 앞 문장에 붙이고, 「…？」と처럼 말이 이어지면 안 나눈다).
+// 가나가 없는 글(한국어·영어)의 조각은 한 글자도 바뀌지 않는다 — 조각이 바뀌면 저장된 벡터를 다시 만들어야 한다
+const KANA = /[\u3041-\u3096\u30a1-\u30fa]/, SENT_JA = /(?:(?<=[。！？!?…])|(?<=[。！？!?…][」』）)】]+)(?![\u3041-\u3096]))(?![。！？!?…」』）)】])\s*/u;
 // 메시지 하나를 maxChars 이하 조각으로(문장 경계 우선)
 export function splitText(text, { maxChars = 360, minChars = 80 } = {}) {
   const t = String(text ?? "").replace(/\s+/g, " ").trim();
   if (!t) return [];
   if (t.length <= maxChars) return [t];
-  const parts = t.split(SENT), out = []; let cur = "";
+  const ja = KANA.test(t), gap = ja ? "" : " ", parts = t.split(ja ? SENT_JA : SENT).filter((p) => !ja || p), out = []; let cur = "";
   for (const p of parts) {
-    if (cur && cur.length + p.length + 1 > maxChars && cur.length >= minChars) { out.push(cur); cur = ""; }
-    cur = cur ? cur + " " + p : p;
+    if (cur && cur.length + p.length + gap.length > maxChars && cur.length >= minChars) { out.push(cur); cur = ""; }
+    cur = cur ? cur + gap + p : p;
     // 12-10 신고 #143: 글자 수로 자르면 이모지(UTF-16 두 반쪽)가 두 조각으로 갈라져 Voyage가 400(짝 없는 반쪽) → 반쪽 사이는 피한다
     while (cur.length > maxChars * 1.5) { const k = /[\uD800-\uDBFF]/.test(cur[maxChars - 1]) ? maxChars - 1 : maxChars; out.push(cur.slice(0, k)); cur = cur.slice(k); }
   }
-  if (cur) { if (out.length && cur.length < minChars) out[out.length - 1] += " " + cur; else out.push(cur); }
+  if (cur) { if (out.length && cur.length < minChars) out[out.length - 1] += gap + cur; else out.push(cur); }
   return out;
 }
 
@@ -64,8 +67,8 @@ export function rrf(lists, { k = 60, top = 80, weights = null } = {}) {   // wei
   return acc;
 }
 // 때를 묻는 글이면 시간 표현(어제·지난주·3년 전…)이 든 조각의 점수를 올린다(w 0 = 끔). 순위 목록은 새로 만들지 않고 합친 점수에 곱한다
-const ASKS_TIME = /언제(?!나|든|라도|까지나)|며칠|몇 ?(?:년|월|일|달|개월|주|시)|날짜|무슨 요일|얼마 ?전|얼마나 (?:오래|됐|되)|\bwhen (?:did|was|were|is|are|do|does|will|have|has)\b|\bwhat (?:date|day|month|year)\b|\bhow long\b/i;
-const HAS_TIME = /어제|그저께|엊그제|오늘|내일|모레|지난|저번|이번 ?(?:주|달|해|주말)|다음 ?(?:주|달|해)|작년|올해|내년|재작년|주말|요일|며칠|[\d한두세네몇]+ ?(?:년|월|주|달|개월|일) ?(?:전|뒤|후|만에|동안)?|\byesterday\b|\btoday\b|\btomorrow\b|\b(?:last|next) (?:week|month|year|night|weekend|\w+day)\b|\bago\b/i;
+const ASKS_TIME = /언제(?!나|든|라도|까지나)|며칠|몇 ?(?:년|월|일|달|개월|주|시)|날짜|무슨 요일|얼마 ?전|얼마나 (?:오래|됐|되)|\bwhen (?:did|was|were|is|are|do|does|will|have|has)\b|\bwhat (?:date|day|month|year)\b|\bhow long\b|いつ(?!も|か(?!ら)|でも|の間|[きくつ])|何(?:日|月|年|曜日|時|週間|[かヶカ]月)(?:前|間|頃|ごろ|だ|に|で|の|か(?:な|しら|[？?]|$)|[？?])|どのくらい(?:前|経)|どれくらい(?:前|経)/i;
+const HAS_TIME = /어제|그저께|엊그제|오늘|내일|모레|지난|저번|이번 ?(?:주|달|해|주말)|다음 ?(?:주|달|해)|작년|올해|내년|재작년|주말|요일|며칠|[\d한두세네몇]+ ?(?:년|월|주|달|개월|일) ?(?:전|뒤|후|만에|동안)?|\byesterday\b|\btoday\b|\btomorrow\b|\b(?:last|next) (?:week|month|year|night|weekend|\w+day)\b|\bago\b|昨日|一昨日|おととい|今日|明日|明後日|あさって|先週|今週|来週|先月|来月|去年|昨年|来年|週末|曜日|\d+ ?(?:日|週間|[かヶカ]月|年)(?:前|後)/i;
 export const asksTime = (q) => ASKS_TIME.test(String(q ?? "")), hasTime = (t) => HAS_TIME.test(String(t ?? ""));
 export function timeBoost(scores, chunks, query, w = 0) {
   if (!(w > 0) || !asksTime(query)) return scores;
