@@ -47,12 +47,14 @@ export function createSetRows(ctx, { toast }) {
     // 이야기 전개의 두 칸은 막대로 고른다: 유저 편향 없애기(꺼짐~강하게), 답변 길이(최소·최대)
     if (!want || want.has("story.dice")) { const q = await quickValues(ctx).catch(() => ({})), lv = await loadDiceLevel(ctx.api).catch(() => "normal"); out["story.dice"] = q.dice ? lv : "off"; fair = !!q.fair; }
     if (!want || want.has("story.dice.claim")) out["story.dice.claim"] = await loadDiceMode(ctx.api);
-    if (ctx.outLen && (!want || want.has("story.outLen"))) { const c = ctx.outLen.get(); out["story.outMin"] = c.on ? c.min || 0 : 0; out["story.outMax"] = c.on ? c.max || 0 : 0; out["story.outLen"] = `${out["story.outMin"]}|${out["story.outMax"]}`; }
+    if (ctx.outLen && (!want || want.has("story.outLen"))) { out["story.outWait"] = await ctx.outLen.ensure?.() === false; const c = ctx.outLen.get(); out["story.outMin"] = c.on ? c.min || 0 : 0; out["story.outMax"] = c.on ? c.max || 0 : 0; out["story.outLen"] = `${out["story.outMin"]}|${out["story.outMax"]}`; }
     if (!want || want.has("chat.fab")) { const l = await loadFabLook(ctx.api, FAB_LOOK_MOON); look = l; out["chat.fabSize"] = l.size; out["chat.fabOp"] = Math.round(l.opacity * 100); }
     if (!presets.length) acts.serverPresets?.().then((p) => { presets = p; aim.serverPresets.splice(1, 9e9, ...p.map((x) => [x.value, x.label])); }).catch(() => {});
     return out;
   }
   let fair = false, look = null;
+  // 막 켰을 때 못 읽은 설정(lateload.js)을 뒤늦게 읽으면 그 줄만 다시 보인다
+  for (const [x, ids] of [[ctx.outLen, ["story.outLen"]], [ctx.fairPlay, ["story.fair", "story.dice", "story.dice.claim"]], [ctx.storyTime, ["story.time"]], [ctx.imgFix, ["story.imgFix", "story.imgHint"]]]) if (x?.ready?.() === false) x.onLoaded(() => reload(ids).catch(() => {}));
   // 다시 읽는 사이에 바꾼 값은 덮어쓰지 않는다(busy = 아직 저장 중인 줄)
   const busy = new Map(), hold = (id, n) => { const v = (busy.get(id) ?? 0) + n; v > 0 ? busy.set(id, v) : busy.delete(id); };
   const reload = async (ids) => { const was = new Set(busy.keys()), v = await load(ids); for (const id of [...was, ...busy.keys()]) delete v[id]; onValues(v); };

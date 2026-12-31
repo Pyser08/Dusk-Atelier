@@ -9,16 +9,17 @@ import { loadMemoryButtonOn, MEMORY_BUTTON_KEY } from '../data/memorybuttonkey.j
 import { loadDiceShow, loadCallShow, DICE_SHOW_KEY, CALL_SHOW_KEY, isBardHost } from '../data/turninfo.js';
 
 const store = (ctx, key, v) => ctx.api.pluginStorage.setItem(key, v ? "on" : "off");
-export const outLenText = (c) => (c?.on ? [c.min ? `${c.min.toLocaleString()}자 이상` : "", c.max ? `${c.max.toLocaleString()}자 이하` : ""].filter(Boolean).join(" ") : "꺼짐");
+export const outLenText = (c) => (c?.wait ? "읽는 중" : c?.on ? [c.min ? `${c.min.toLocaleString()}자 이상` : "", c.max ? `${c.max.toLocaleString()}자 이하` : ""].filter(Boolean).join(" ") : "꺼짐");
 
 // 지금 값 한 번에(옛 홈이 처음 그릴 때와 같은 기본값)
 export async function quickValues(ctx) {
+  await Promise.all([ctx.imgFix, ctx.outLen].map((x) => x?.ensure?.()));   // 막 켰을 때: 아직 읽는 중인 것을 '꺼짐'으로 보이지 않게(1.5초까지)
   const [fair, dice, story, diceShow, callShow, fab] = await Promise.all([
     loadFairOn(ctx.api).catch(() => false), loadDiceOn(ctx.api).catch(() => false), loadStoryTimeOn(ctx.api).catch(() => false),
     loadDiceShow(ctx.api).catch(() => false), loadCallShow(ctx.api).catch(() => false), loadMemoryButtonOn(ctx.api).catch(() => true),
   ]);
   return { fair: !!fair, dice: !!dice, story: !!story, diceShow: !!diceShow, callShow: !!callShow, fab: !!fab,
-    personaFab: !!ctx.personaFab?.isOn?.(), imgFix: !!ctx.imgFix?.isOn?.(), imgHint: !!ctx.imgFix?.isHintOn?.(), outLen: ctx.outLen?.get?.() ?? null };
+    personaFab: !!ctx.personaFab?.isOn?.(), imgFix: !!ctx.imgFix?.isOn?.(), imgHint: !!ctx.imgFix?.isHintOn?.(), outLen: ctx.outLen ? { ...ctx.outLen.get(), ...(ctx.outLen.ready?.() === false ? { wait: true } : {}) } : null };
 }
 
 export const setFair = async (ctx, v) => {
