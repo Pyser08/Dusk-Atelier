@@ -1,6 +1,7 @@
 // 기억 화면에서 {{user}}를 지금 페르소나 이름으로 보여 준다(1.8.3, 사용자 요청). 표시만 바꾸고 저장된 데이터는 그대로.
 // 이름 뒤 조사(와/과·이/가·은/는·을/를)는 받침에 맞춰 고친다. 이름을 모르면 '나'.
 import { loadPrimaryUserName } from "../../../data/usernames.js";
+import { readChat } from "../../../data/apiread.js";
 import { nameUser } from "../../../engine/usertext.js";
 
 let NAME = "";
@@ -15,7 +16,7 @@ export async function loadUserName(ctx, opts = {}) {
   if (!chat) {
     try {
       const cur = await (ctx.memory?.switches?.peekCurrent ? ctx.memory.switches.peekCurrent() : ctx.memory?.switches?.currentChat?.());
-      if (cur && Number.isInteger(cur.ci) && Number.isInteger(cur.ti)) chat = await ctx.api.getChatFromIndex(cur.ci, cur.ti);
+      if (cur && Number.isInteger(cur.ci) && Number.isInteger(cur.ti)) chat = await readChat(ctx.api, cur.ci, cur.ti, { fresh: true });   // 신고 #377: 같은 채팅을 읽는 중인 곳이 있으면 그것을 같이 쓴다(묶인 페르소나만 보고 고치지 않는다)
     } catch { chat = null; }
   }
   try { setUserName(await loadPrimaryUserName(ctx.api, { fresh: true, ...opts, chat })); } catch { setUserName(""); }

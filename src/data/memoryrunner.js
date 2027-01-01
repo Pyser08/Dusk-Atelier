@@ -447,14 +447,18 @@ export function createMemoryRunner(api, { store, prep = null, prompts = null, af
   // 수동·일괄 분석. range: {from,to} 메시지 인덱스(포함). AI 응답 3개씩 묶음.
   // 반환: groups·calls·tokens + 현황(total 범위 안 AI 응답 수, done 분석됨, todo 미처리, failed 미처리 중 지난번 실패한 것)
   // holdLast(12-11 #145): '다음 입력 때 기록' 방식이면 맨 끝 응답은 아직 확정 전(리롤 중일 수 있음)이라 미분석으로 세지 않는다(held로 따로)
-  function planBackfill(messages, { from = 0, to = Infinity, all = false, size = 3, holdLast = false } = {}, folder = null) {   // all: 이미 분석한 응답도 포함(다시 분석)
+  // 신고 #377: 계획에는 '어느 응답까지 기억했나'만 필요한데 폴더(수 MB)를 통째로 복사했다 → 그 판단에 쓰는 칸만 옮긴다
+  const markOf = (r) => ({ h: r.h, mid: r.mid, at: r.at, c: r.c, legacy: r.legacy, carried: r.carried, orphan: r.orphan }), marksOf = (l) => (l ?? []).filter(Boolean).map(markOf), copyOf = (l) => (Array.isArray(l) ? [...l] : l);
+  const progressOf = (f) => ({ people: Object.fromEntries(Object.entries(f.people ?? {}).map(([k, p]) => [k, { records: marksOf(p?.records) }])), scenes: marksOf(f.scenes), cursor: f.cursor ? { ...f.cursor } : null, done: copyOf(f.done), failedBackfill: copyOf(f.failedBackfill) });
+  // index: 같은 메시지로 만든 indexMessages 결과(있으면 말의 지문을 다시 계산하지 않는다)
+  function planBackfill(messages, { from = 0, to = Infinity, all = false, size = 3, holdLast = false, index = null } = {}, folder = null) {   // all: 이미 분석한 응답도 포함(다시 분석)
     let ai = aiIndexes(messages).filter((i) => i >= from && i <= to), held = 0;
     if (holdLast && !all && ai.length && ai.at(-1) === messages.length - 1) { ai = ai.slice(0, -1); held = 1; }
     // 예전 완료 목록·앵커를 새 식별자로 맞춘 복사본으로 계획한다(저장된 폴더 자체는 여기서 수정하지 않는다).
-    const normalized = folder ? structuredClone(folder) : null;
-    if (normalized) { const ix = indexMessages(messages); rescueAnchors(normalized, messages, ix); reconcile(normalized, messages, ix); }
+    const normalized = folder ? progressOf(folder) : null, ix = index ?? indexMessages(messages);
+    if (normalized) { rescueAnchors(normalized, messages, ix); reconcile(normalized, messages, ix); }
     const done = doneHashes(normalized), failedSet = new Set(normalized?.failedBackfill ?? []);
-    const hOf = (i) => messageIdentity(messages[i]);
+    const hOf = (i) => ix.list[i].h;
     const todo = all ? ai : ai.filter((i) => !done.has(hOf(i)));
     const per = batchSize(size);
     const groups = []; for (let k = 0; k < todo.length; k += per) groups.push(todo.slice(k, k + per));

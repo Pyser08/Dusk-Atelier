@@ -60,7 +60,7 @@ import { createGemTail } from "./gemtail.js";
 import { dropSystem, liftSystem } from "./rolecells.js";
 import { estimateTokens } from "../engine/tokens.js";
 import { forecastBreak } from "../engine/breakforecast.js";
-import { trimCovered, trimSaved, storyBlock, storyIndex, turnsAfter, cutUntil, CUT_EARLY, soloCut, firstInRequest, slidFront, needContext, memoIds, chatTokens, CUT_LIMIT, CUT_FULL, STORY_MARK } from "../engine/historytrim.js";
+import { trimCovered, trimSaved, storyBlock, storyIndex, turnsAfter, cutUntil, CUT_EARLY, soloCut, firstInRequest, slidFront, needContext, roomSay, memoIds, chatTokens, tokensOf, CUT_LIMIT, CUT_FULL, STORY_MARK } from "../engine/historytrim.js";
 // 위키 훅(pot cleanContent)과 같은 정리: 글 앞뒤 공백 제거(여러 번 해도 같음). 바뀐 칸만 새 객체
 const trimPart = (p) => (p && typeof p === "object" && typeof p.text === "string" && p.text !== p.text.trim() ? { ...p, text: p.text.trim() } : p);
 export function trimAll(list) {
@@ -519,7 +519,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
           if (r.why === "wait" && chat > lim && chat + fixed > lim * HARD_OVER) { const r3 = cutUntil(msgs, { held, limit: Math.max(LEARN_MIN, lim - fixed), coveredAt: msgs.length, early }); if (r3.moved) { r = r3; beyond = true; hard = true; logEvent({ area: "기억 넣기", title: "기억 정리가 밀려 대화가 한도를 크게 넘어서, 정리 안 된 옛 대화까지 잘랐어요(기억 분석이 따라잡으면 줄거리에 들어가요)", detail: { 한도: lim, 고정: fixed, 대화: chat } }); } }
         }
         const tu = r.until;
-        cutMemo.delete(tk); cutMemo.set(tk, { at: Date.now(), n: msgs.length, lim, lim0, hold, held: tu, lag: Math.max(0, msgs.length - 1 - c.coveredAt), fixed: fixedTokens(messages), mem: Number(c.manifest?.tokens ?? estimateTokens(c.text ?? "")), resp: respNow(), rMax }); cap30(cutMemo);   // 신고 #350: 다음 턴 예고가 같은 값으로 돌려 본다
+        cutMemo.delete(tk); cutMemo.set(tk, { at: Date.now(), n: msgs.length, set: c.limit, lim, lim0, hold, held: tu, lag: Math.max(0, msgs.length - 1 - c.coveredAt), fixed: fixedTokens(messages), mem: Number(c.manifest?.tokens ?? estimateTokens(c.text ?? "")), resp: respNow(), rMax }); cap30(cutMemo);   // 신고 #350: 다음 턴 예고가 같은 값으로 돌려 본다
         try { tinfo = { on: 1, lim, set: c.limit, learned: learnedLim.get(tk) ?? null, risuCut: first > held + 1 ? 1 : 0, held, until: tu, moved: r.moved ? 1 : 0, why: hard ? "hard" : beyond ? "beyond" : r.why ?? "", keep: turnsAfter(msgs, tu), afterTok: chatTokens(msgs, tu + 1), msgs: msgs.length, covered: c.coveredAt, risuMax: risuMaxOf(msgs), room }; } catch { /* 진단만 */ }
         // 12-23 창이 작아 자주 잘리는 채팅: 필요한 최대 컨텍스트(이 기기 화면에만 쓰고 진단 tr에는 넣지 않는다 — tr은 신고로 나간다)
         try { const us = msgs.flatMap((m, i) => (m?.role === "user" ? [i] : [])).slice(-11), per = us.length > 3 ? (chatTokens(msgs, us[0]) - chatTokens(msgs, us.at(-1))) / (us.length - 1) : 0;
@@ -581,7 +581,8 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   }
   // 12-12 신고 진단(Gemini 4 캐시 회귀 조사): 턴마다 옛 대화 자르기 상태를 남긴다(숫자만, 글 없음) → 캐시 진단 줄에 붙는다(cacheview __duskCacheDiag)
   let ctxNeed = null; const trimRing = [], noteTrim = (x) => { trimRing.push({ at: Date.now(), ...x }); if (trimRing.length > 8) trimRing.shift(); };
-  try { globalThis.__duskTrimDiag = () => trimRing.slice(); globalThis.__duskCtxNeed = (at) => (ctxNeed?.v && at - ctxNeed.at >= -2000 && at - ctxNeed.at <= 15000 ? { ...ctxNeed.v } : null); } catch { /* 없음 */ }
+  // __duskRoomSay(신고 #375): 정한 한도가 지금 채팅에서 실제로 얼마인지 한 줄. 문구는 여기서 만들고 화면은 그대로 보여 준다
+  try { globalThis.__duskTrimDiag = () => trimRing.slice(); globalThis.__duskRoomSay = (set) => { const x = [...cutMemo.values()].at(-1); return x ? roomSay({ ...x, lim: x.lim0 }, set > 0 ? set : x.set) : null; }; globalThis.__duskCtxNeed = (at) => (ctxNeed?.v && at - ctxNeed.at >= -2000 && at - ctxNeed.at <= 15000 ? { ...ctxNeed.v } : null); } catch { /* 없음 */ }
   let olMemo = { at: -Infinity, on: null };   // 출력량 다짐(코어, 키 dusk.ui.outLen) 켬 여부 — 30초 기억
   const outLenNow = () => { if (Date.now() - olMemo.at >= 30e3) { olMemo = { ...olMemo, at: Date.now() }; (async () => { try { const raw = await api.pluginStorage?.getItem?.("dusk.ui.outLen"), v = typeof raw === "string" ? JSON.parse(raw) : raw; olMemo = { at: Date.now(), on: !!v?.on }; } catch { /* 모름 */ } })(); } return olMemo.on; };   // 요청을 기다리게 하지 않는다(처음 한 번은 null)
   const risuMaxOf = (msgs) => { for (let i = msgs.length - 1; i >= 0; i--) { const g = msgs[i]?.generationInfo; if (g && Number.isFinite(Number(g.maxContext)) && Number(g.maxContext) > 0) return Number(g.maxContext); } return null; };
@@ -671,7 +672,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   function forecast(chaId, chat, ti = 0, { promise = true } = {}) { const k = `${chaId ?? ""}|${chatKeyOf(chat)}`, on = autoFitOn && appendOn; const f = forecastBreak(chat?.message, cutMemo.get(k) ?? null, on ? gemTail.piled?.(`${chaId}|${chatKeyOf(chat, ti)}`) : null); promised.delete(k); if (f && promise) { promised.set(k, { id: chat.message.at(-1)?.chatId ?? "", cut: f.cut ?? 0 }); cap30(promised); } return f; }
   // 예고한 바로 그 턴인가: 예고할 때의 마지막 답 다음에 내 말이 하나 온 요청(그 답을 지우고 다시 만들면 아니다). 다시 생성해도 같은 턴이라 지우지 않는다
   function dueOf(k, msgs) { const p = promised.get(k); if (!p) return null; const u = msgs.findLastIndex((m) => m?.role === "user"); return u > 0 && p.id && msgs[u - 1]?.chatId === p.id ? p : null; }
-  const fixedTokens = (list) => { let n = 0; for (const m of Array.isArray(list) ? list : []) if (m?.role === "system") n += estimateTokens(typeof m?.content === "string" ? m.content : JSON.stringify(m?.content ?? "")); return n; };
+  const fixedTokens = (list) => { let n = 0; for (const m of Array.isArray(list) ? list : []) if (m?.role === "system") n += tokensOf(m, typeof m?.content === "string" ? m.content : JSON.stringify(m?.content ?? "")); return n; };
   const HARD_OVER = 1.3;
   // 리스 '최대 응답' 토큰(리스는 최대 컨텍스트에서 이만큼 비워 두고 자른다). 요청을 기다리게 하지 않게 1분 기억, 모르면 4천
   // 신고 #315: 인자 없이 불러 봇 전체(수십 MB)를 통째로 받아, 크롬 계열에서 플러그인이 죽고 입력이 멈췄다 → 이 칸 하나만 읽는다

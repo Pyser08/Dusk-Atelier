@@ -23,16 +23,21 @@ function canonOf(folder) {
     for (const n of [d.title, ...(d.aliases ?? [])]) if (key(n) && !m.has(key(n))) m.set(key(n), ck);
   }
   for (const n of [...USER_WORDS, ...(USERS.get(folder) ?? [])]) if (key(n)) m.set(key(n), "{{user}}");
-  c = { m, titles, disp }; CANON.set(folder, c); return c;
+  c = { m, titles, disp, raw: new Map() }; CANON.set(folder, c); return c;
 }
 export function keyOf(folder) {
   const c = canonOf(folder);
   return (n) => {
+    // 신고 #377: 두 사람 사이를 잴 때마다 장면 수천 개의 이름을 다시 다듬었다 → 한 번 찾은 이름은 적어 둔다(이름마다 답은 바뀌지 않는다)
+    if (!c || typeof n !== "string") return find(n);
+    let v = c.raw.get(n); if (v === undefined) c.raw.set(n, v = find(n)); return v;
+  };
+  function find(n) {
     const k = key(n); if (!c || !k) return k;
     let v = c.m.get(k);
     if (v === undefined) { v = k; for (const [t, ck] of c.titles) if (sameKoreanPerson(t, String(n))) { v = ck; break; } c.m.set(k, v); }
     return v;
-  };
+  }
 }
 export const displayOf = (folder, k, fallback) => canonOf(folder)?.disp.get(k) ?? fallback;
 const nk = (v) => String(v ?? "").toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "");

@@ -85,6 +85,7 @@ export function createMoonHost({ win, body, state, prefs, go, moved, close, getC
       fab: { choice: () => ctx.fab?.choice?.() ?? null, set: (L) => ctx.fab?.setChoice?.(L) },
       rail: () => (ui().moonRail === "n" ? "n" : "w"), setRail: (v) => saveUi({ moonRail: v === "n" ? "n" : "" }),
       pins: () => ui().moonPins ?? (ui().pins?.length ? [...new Set([...ui().pins, "cache.geminiPdf", "cache.trimOld", "story.fair", "story.outLen", "story.dice", "story.time", "cache.keepAlive"])] : null), setPins: (L) => { clearTimeout(saveT); saveT = setTimeout(() => saveUi({ moonPins: [...L] }), 300); },
+      room: (set) => { try { return globalThis.__duskRoomSay?.(Number(set) || 0) ?? null; } catch { return null; } },   // 신고 #375: 옛 대화 자르는 한도가 지금 채팅에서 실제로 얼마인지
       ka: () => { try { return keepAliveSay(ctx.memory?.injector?.gemTail?.keepAlive?.status?.()); } catch { return null; } },   // 신고 #363: 캐시 지키기가 지금 어떤지(다음 시각·멈춘 까닭)
       keep: (L) => rows.keepAll(L), open: (id) => rows.open(id),
       addOn: ads.on, addGet: ads.get, addDel: ads.del, addAll: ads.all, addCheck: ads.check, addFile: ads.file, addMake: ads.make, addOut: ads.out, addOpen: ads.open, addEdit: ads.edit,
@@ -145,10 +146,10 @@ export function createMoonHost({ win, body, state, prefs, go, moved, close, getC
   }
   // 인물위키 읽기: 장기기억 애드온이 내주는 것을 쓴다(애드온이 다시 켜지면 새것으로 바꾼다)
   async function loadWiki() {
-    const ctx = getCtx(), make = ctx.ext?.get?.("svc", "memoryui")?.wikiFeed; await loadUserName(ctx);   // 채팅을 바꾸면 이름도 바뀐다
-    if (!make) { wiki = wfrom = null; wst = "old"; return; }
+    const ctx = getCtx(), make = ctx.ext?.get?.("svc", "memoryui")?.wikiFeed;
+    if (!make) { await loadUserName(ctx); wiki = wfrom = null; wst = "old"; return; }   // 채팅을 바꾸면 이름도 바뀐다. 애드온의 load는 읽은 채팅으로 이름을 스스로 챙긴다(신고 #377: 같은 채팅을 두 번 읽었다)
     if (make !== wfrom) { wfrom = make; wiki = make(ctx, { toast: (t) => API?.toast(t), changed: (o) => API?.wiki(o), progress: (o) => API?.prog(o) }); }
-    try { const c = await ctx.memory?.switches?.currentChat?.({ fresh: true }); if (!c) { wst = "ok"; API?.wiki({ people: [], lock: [], none: true, noChat: true }); return; } const r = await wiki.load({ chaId: c.chaId, chatId: c.chatId, ci: c.ci, ti: c.ti }); wst = r?.other ? "old" : "ok"; }
+    try { const c = await ctx.memory?.switches?.currentChat?.({ fresh: true }); if (!c) { await loadUserName(ctx); wst = "ok"; API?.wiki({ people: [], lock: [], none: true, noChat: true }); return; } const r = await wiki.load({ chaId: c.chaId, chatId: c.chatId, ci: c.ci, ti: c.ti }); wst = r?.other ? "old" : "ok"; }
     catch (e) { console.log("[Dusk 달] 인물위키를 읽지 못했어요", e?.stack ?? e);
       // 신고 #362: 저장된 기억을 못 읽은 것뿐인데 '0개를 기억했어요'와 '나머지도 기억하기'가 나와 다시 분석하게 만들었다 → 못 읽었다고 말하고 다시 읽기를 준다
       if (e?.code === "unreadable") { wst = "ok"; API?.wiki({ people: [], lock: [], none: true }); API?.prog({ total: 0, left: 0, lost: String(e.message) }); return logFailure({ area: "인물 위키 화면", title: "저장된 기억을 읽지 못했어요", error: e }); }

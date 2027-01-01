@@ -9,6 +9,7 @@ import { revertGauge } from "./gauge.js";
 // 12-28 신고 #368: 메시지가 1만 개쯤 되면 매 턴 모든 말의 지문을 두 가지씩 계산했다 → 물어본 말의 지문만 그때 계산한다(답은 같음)
 //   byHash: 식별자에 메시지 id가 들어 있으면 그 id의 말만, id 없는 말("body:")은 그것끼리만 본다. byLegacyHash: 여덟 자리 옛 해시를 물었을 때만 만든다
 const LEGACY_H = /^[0-9a-f]{8}$/;
+const same = (x, h) => x.h === h || (LEGACY_H.test(h) && x.legacyH === h);   // 신고 #377: 옛 여덟 자리 지문은 물어본 것이 그 모양일 때만 계산한다(답은 같음)
 class Entry { constructor(m) { this.m = m; this.mid = messageIdOf(m); this._h = this._l = null; } get h() { return (this._h ??= messageIdentity(this.m)); } get legacyH() { return (this._l ??= legacyMessageHash(this.m)); } }
 export function indexMessages(messages) {
   const list = (messages ?? []).map((m) => new Entry(m)), byMid = new Map(), ids = new Map(), bare = [];
@@ -31,11 +32,11 @@ function fix(item, idx) {
   };
   if (item.mid && idx.byMid.has(item.mid)) {
     const i = idx.byMid.get(item.mid), current = idx.list[i];
-    if (current.h === item.h || current.legacyH === item.h) { migrateTo(i); return; }
+    if (same(current, item.h)) { migrateTo(i); return; }
     // 같은 ID라도 본문 전체가 달라졌다면 새 메시지로 취급한다(리롤 안전성).
   }
   const at = idx.list[item.at];
-  if (at && (at.h === item.h || at.legacyH === item.h) && (!item.mid || !at.mid || item.mid === at.mid)) {
+  if (at && same(at, item.h) && (!item.mid || !at.mid || item.mid === at.mid)) {
     migrateTo(item.at); return;
   }
   const exact = idx.byHash.get(item.h) ?? [];
@@ -93,11 +94,19 @@ export function cleanOrphans(folder, messages) {
 // 분석 완료 목록에서도 빠져 재분석된다. 살아 있던 가장 오래된 기록들이 하나도 없는데 가장 최근 기록은 있으면 잘린 목록으로 본다.
 // (되감기·삭제는 뒤쪽이 사라지므로 해당 없음.)
 export function looksTruncated(folder, idx) {
-  const live = [...Object.values(folder?.people ?? {}).flatMap((p) => p.records ?? []), ...(folder?.scenes ?? [])]
-    .filter((x) => x && !x.orphan && !x.legacy && !x.carried && x.h && Number.isInteger(x.at)).sort((a, b) => a.at - b.at);
-  if (live.length < 6) return false;
+  // 신고 #377: 모두 줄 세우지 않고 가장 이른 셋과 가장 늦은 하나만 고른다(같은 자리면 먼저 나온 것이 앞 — 줄 세운 것과 같음)
+  let n = 0, last = null; const first = [];
+  const see = (x) => {
+    if (!x || x.orphan || x.legacy || x.carried || !x.h || !Number.isInteger(x.at)) return;
+    n++; if (!last || x.at >= last.at) last = x;
+    let i = first.length; while (i > 0 && first[i - 1].at > x.at) i--;
+    if (i < 3) { first.splice(i, 0, x); if (first.length > 3) first.pop(); }
+  };
+  for (const p of Object.values(folder?.people ?? {})) for (const r of p.records ?? []) see(r);
+  for (const s of folder?.scenes ?? []) see(s);
+  if (n < 6) return false;
   const has = (x) => (x.mid && idx.byMid.has(x.mid)) || idx.byHash.has(x.h) || idx.byLegacyHash.has(x.h);
-  return !live.slice(0, 3).some(has) && has(live.at(-1)) && live[2].at < live.at(-1).at;
+  return !first.some(has) && has(last) && first[2].at < last.at;
 }
 
 export function reconcile(folder, messages, index = null) {

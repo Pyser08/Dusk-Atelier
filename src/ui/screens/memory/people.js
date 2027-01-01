@@ -15,6 +15,7 @@ import { rescueAnchors } from "../../../engine/memanchor.js";
 import { personKey } from "../../../data/memorystore.js";
 import { meVisible } from "../../../engine/medoc.js";
 import { createRewindChat, draftFirstMessage, sceneAt } from "../../../data/memoryrewind.js";
+import { readChat } from "../../../data/apiread.js";
 import { isGenerating, Busy } from "../../../engine/safety.js";
 import { findDoc, stateOf, timelineOf, countsOf, filterTimeline, TL_FILTERS, cycleOf } from "../../../engine/personview.js";
 import { openAITools, confirmManual } from "./aitools.js";
@@ -38,20 +39,22 @@ export async function newChatFrom(env, atIdx) {
   const { ctx, bot, chatItem, folder } = env, M = ctx.memory;
   const scene = sceneAt(folder, atIdx);
   const draft = await draftFirstMessage(ctx.api, { name: bot.character.name, scene, model: env.idx.settings.model }).catch(() => scene?.sum ?? "");
+  const vars = await readChat(ctx.api, bot.index, chatItem.index).then((c) => Object.keys(c?.scriptstate ?? {}).length, () => 0);   // 신고 #387
   const res = await modal(ctx.win, (done) => {
     const nm = h("input", { class: "rb-input", value: `회귀 · ${scene?.place || bot.character.name} #${atIdx + 1}`, "aria-label": "새 채팅 이름", "data-autofocus": "1" });
     const fm = h("textarea", { class: "rb-input", style: "min-height:140px;height:auto;padding:10px", "aria-label": "첫 메시지" }); fm.value = draft;
-    const cp = h("input", { type: "checkbox" });
+    const cp = h("input", { type: "checkbox" }), cv = h("input", { type: "checkbox" }); cv.checked = vars > 0;
     return h("div", { class: "rb-dialog", role: "dialog", "aria-modal": "true", style: "width:min(560px,94vw)" },
       h("h3", null, "여기서 새 채팅"), h("p", { class: "rb-muted" }, "저장된 기억만 이어받는 새 채팅을 만들어요. 원본 채팅은 바뀌지 않아요. 첫 메시지는 고쳐 쓸 수 있어요."), nm, fm,
-      h("label", { class: "rb-mem-check" }, cp, "지점까지의 원문 메시지도 복사 (채팅 변수는 되돌리지 않고 최신값 그대로예요)"),
-      h("div", { class: "rb-dialog-actions" }, btn("취소", { onClick: () => done(null) }), btn("만들기", { kind: "primary", onClick: () => done({ name: nm.value.trim(), firstMessage: fm.value, copyMessages: cp.checked }) })));
+      h("label", { class: "rb-mem-check" }, cp, "이 지점까지의 대화도 복사하기"),
+      vars ? h("label", { class: "rb-mem-check", id: "rb-rw-vars" }, cv, `채팅 변수 ${vars}개도 가져오기 (지금 값 그대로예요. 그때의 값은 남아 있지 않아요)`) : null,
+      h("div", { class: "rb-dialog-actions" }, btn("취소", { onClick: () => done(null) }), btn("만들기", { kind: "primary", onClick: () => done({ name: nm.value.trim(), firstMessage: fm.value, copyMessages: cp.checked, copyVars: cv.checked }) })));
   });
   if (!res) return;
   try {
-    await createRewindChat(ctx.api, bot.index, chatItem.index, { at: atIdx, folder, store: M.store, isGenerating, Busy, ...res });
+    const made = await createRewindChat(ctx.api, bot.index, chatItem.index, { at: atIdx, folder, store: M.store, isGenerating, Busy, ...res });
     ctx.memory && (mem(ctx).bots = null);
-    ctx.toast("새 채팅을 만들었어요. 채팅 목록에서 열어 보세요.");
+    ctx.toast(`새 채팅을 만들었어요. 채팅 목록에서 열어 보세요.${made.vars ? ` 변수 ${made.vars}개도 가져왔어요.` : ""}`);
     env.redraw();
   } catch (e) { fail(ctx)(e); }
 }

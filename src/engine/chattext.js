@@ -1,4 +1,5 @@
 // 채팅 메시지 텍스트 공통 처리 (장기기억용).
+import { cachedText } from "./textlookup.js";
 const txt = (v) => typeof v === "string" ? v : Array.isArray(v) ? v.map((p) => typeof p === "string" ? p : txt(p?.text ?? p?.data ?? p?.content ?? "")).join("\n") : v && typeof v === "object" ? txt(v.text ?? v.data ?? v.content ?? v.mes ?? v.message ?? "") : String(v ?? "");
 
 // 12-21 가볍게: 다섯 칸을 모두 글로 바꾼 뒤 고르던 것을 앞에서부터 보다가 첫 글에서 멈춘다(긴 채팅에서 메시지마다 불림 · 결과 같음)
@@ -30,14 +31,9 @@ export function hashText(text, len = 200) {
 // 본문 전체를 훑는 64비트(두 개의 32비트 해시 결합) 해시.
 // 암호학적 용도가 아니라 대화 메시지를 구별하기 위한 값이다.
 // 2.2.22 성능: 같은 글이면 다시 계산하지 않는다(큰 채팅은 위키를 열 때마다 전체 해시에 1초 넘게 걸렸다). 최대 2만 개까지 기억
-const FTH = new Map(), FTH_MAX = 5000;   // 점검 보고(#83) 2-5: 본문을 키로 2만 개(긴 채팅이면 수십 MB)는 폰에 무겁다 → 5천 개
-export function fullTextHash(text) {
-  const raw = String(text ?? "");
-  const hit = FTH.get(raw); if (hit !== undefined) return hit;
-  const out = fullTextHash0(raw);
-  if (raw.length >= 64) { if (FTH.size >= FTH_MAX) FTH.delete(FTH.keys().next().value); FTH.set(raw, out); }
-  return out;
-}
+// 점검 보고(#83) 2-5: 본문을 키로 2만 개(긴 채팅이면 수십 MB)는 폰에 무겁다 → 5천 개 · 신고 #377: 답변이 5천 개를 넘으면 하나도 안 맞았다 → 글자 수로 한도를 둔 두 묶음(textlookup.js)
+const fullHashOf = cachedText(fullTextHash0);
+export const fullTextHash = (text) => fullHashOf(String(text ?? ""));
 const isSpace = (c) => c === 32 || (c >= 9 && c <= 13) || (c >= 160 && (c === 160 || c === 0x1680 || (c >= 0x2000 && c <= 0x200a) || c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f || c === 0x3000 || c === 0xfeff));   // 정규식 \s와 같은 글자
 function fullTextHash0(text) {
   // 12-28 신고 #368: 이어진 공백을 한 칸으로 접은 글을 새로 만들지 않고 훑으면서 바로 접는다(긴 채팅에서 말마다 불림 · 결과 같음)
