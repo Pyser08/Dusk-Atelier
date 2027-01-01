@@ -63,6 +63,14 @@ test("rewind: optional message copy, and blocked while generating", async () => 
   await assert.rejects(createRewindChat(api, 0, 0, { at: 1, folder: folder(), store, isGenerating: () => true, Busy }), Busy);
   assert.equal(ch.chats.length, 2);
 });
+test("신고 #387: 여기서 새 채팅 — 변수를 가져오면 지금 값이 그대로 들어가고, 원본과 따로 논다", async () => {
+  const { api, ch } = mkApi(); const store = createMemoryStore(api); ch.chats[0].scriptstate = { $돈: "3000", $섬: "알라바스타", $목록: { a: [1] } };
+  const r = await createRewindChat(api, 0, 0, { at: 1, folder: folder(), store, isGenerating: () => false, Busy, copyVars: true }), made = ch.chats.find((c) => c.id === r.chat.id);
+  assert.deepEqual(made.scriptstate, { $돈: "3000", $섬: "알라바스타", $목록: { a: [1] } }); assert.equal(r.vars, 3);
+  made.scriptstate.$목록.a.push(2); assert.deepEqual(ch.chats[0].scriptstate.$목록, { a: [1] }, "원본 변수는 그대로");
+  const off = await createRewindChat(api, 0, 0, { at: 1, folder: folder(), store, isGenerating: () => false, Busy }); assert.equal("scriptstate" in off.chat, false); assert.equal(off.vars, 0);
+  delete ch.chats[0].scriptstate; const none = await createRewindChat(api, 0, 0, { at: 1, folder: folder(), store, isGenerating: () => false, Busy, copyVars: true }); assert.equal("scriptstate" in none.chat, false); assert.equal(none.vars, 0);
+});
 test("draftFirstMessage falls back to the scene summary on AI failure", async () => {
   const { api } = mkApi(); api.runLLMModel = async () => { throw new Error("x"); };
   assert.equal(await draftFirstMessage(api, { name: "봇", scene: { sum: "요약", facts: ["사실"] } }), "요약\n사실");

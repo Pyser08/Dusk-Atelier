@@ -20,7 +20,7 @@ const FIT5 = ["cache.fit", "cache.autoFit", "cache.append", "cache.fixedFront", 
 /*{{rule.js}}*/
 /* 지난 답변에서 다시 쓴 비율(0~1). 기록이 없으면 null */
 const hitP = () => LIVE.hit, hitT = () => hitP() == null ? "" : Math.round(hitP() * 100) + "%", cacheP = () => send() === "off" ? 0 : hitP() ?? (send() === "pdf" ? .72 : .5);
-const LOVE = "dev.contra", WHEN = (id) => id === "send.cache" ? () => send() === "cache" : id.startsWith("cache.keepAlive.") ? () => cfg["cache.keepAlive"] : id === "cache.trimLimit" || id === "cache.trimStory" ? () => cfg["cache.trimOld"] : /^dev\.contra\.(pace|adult|interrupt|dev\.)/.test(id) ? () => cfg[LOVE] : id === "dev.diceLevel" ? () => cfg["dev.dice"] : id.startsWith("story.dice.") ? () => cfg["story.dice"] !== "off" : id === "model.staticModel" ? () => cfg[byName("분석 모델")] === "static" : id === "censorFallback.staticModel" ? () => cfg[byName("검열되면 다시 보낼 모델")] === "static" : null;
+const LOVE = "dev.contra", WHEN = (id) => id === "send.cache" ? () => send() === "cache" : id.startsWith("cache.keepAlive.") ? () => cfg["cache.keepAlive"] : id === "cache.trimLimit" || id === "cache.trimLimit.say" || id === "cache.trimStory" ? () => cfg["cache.trimOld"] : /^dev\.contra\.(pace|adult|interrupt|dev\.)/.test(id) ? () => cfg[LOVE] : id === "dev.diceLevel" ? () => cfg["dev.dice"] : id.startsWith("story.dice.") ? () => cfg["story.dice"] !== "off" : id === "model.staticModel" ? () => cfg[byName("분석 모델")] === "static" : id === "censorFallback.staticModel" ? () => cfg[byName("검열되면 다시 보낼 모델")] === "static" : null;
 
 /* ── 한 줄 = 이름·설명 + 바로 만지는 것 ── */
 const num = (v) => v >= 1e8 && v % 1e6 === 0 ? `${+(v / 1e8).toFixed(2)}억` : v >= 10000 && v % 1000 === 0 ? `${+(v / 10000).toFixed(1)}만` : Number(v).toLocaleString("ko");
@@ -51,11 +51,14 @@ const fit5n = () => { const n = FIT5.filter((k) => cfg[k]).length; return n === 
 let kaT = 0; const kaIn = (s) => `${ic(s?.ok ? "check" : "hourglass")}<span>${esc(s?.t ?? "다음 메시지부터 지켜요.")}</span>`;
 const kaPut = (html) => { clearTimeout(kaT); kaT = setTimeout(kaSync, 5e3); return html.replace(/<\/ul><\/section>$/, `<li class="when" data-when="cache.keepAlive.say" ${cfg["cache.keepAlive"] ? "" : "inert"}><ul><li class="set kal" id="kaline" role="status">${kaIn(H.ka?.())}</li></ul></li></ul></section>`); };
 function kaSync() { clearTimeout(kaT); const e = $("#kaline"); if (!e || st.tab !== "cache") return; kaT = setTimeout(kaSync, 5e3); const s = H.ka?.(), t = s?.t ?? "다음 메시지부터 지켜요."; if ($("span", e).textContent === t) return; e.innerHTML = kaIn(s); if (!calm.matches) e.animate([{ opacity: .2 }, { opacity: 1 }], 200); }
+/* 신고 #375: 정한 한도(대화만)와 리스 최대 컨텍스트(전체)의 단위가 달라 맞추기 어려웠다 → 마지막으로 보낸 요청으로 셈한 한 줄. 한도를 바꾸면 바로 다시 셈한다 */
+const trIn = (s) => `${ic(s?.ok ? "check" : "info")}<span>${esc(s?.t ?? "")}</span>`, trPut = (html) => { const s = H.room?.(cfg["cache.trimLimit"]), at = html.indexOf('<li class="when" data-when="cache.trimStory"'); return !s || at < 0 ? html : `${html.slice(0, at)}<li class="when" data-when="cache.trimLimit.say" ${cfg["cache.trimOld"] ? "" : "inert"}><ul><li class="set kal" id="trline" role="status">${trIn(s)}</li></ul></li>${html.slice(at)}`; };
+function trSync() { const e = $("#trline"), s = e && H.room?.(cfg["cache.trimLimit"]); if (!s || $("span", e).textContent === s.t) return; e.innerHTML = trIn(s); if (!calm.matches) e.animate([{ opacity: .2 }, { opacity: 1 }], 200); }
 const crumb = `<button class="crumb" data-go="set">${ic("chevron-left")}설정</button>`;
 V.cache = () => `<header class="hero" style="--mw:${size() === "l" ? 280 : 172}px"><div class="in"><div class="txt">${crumb}<h1>캐시·비용</h1><p id="cline" aria-live="polite">${cline()}</p></div></div></header><div class="sheet"><div class="in"><div class="side2"><div class="mainc">
   <section class="sec first" data-at="pdf"><div class="sh"><h2>보내는 방식</h2><span class="tag1">하나만 골라요</span></div><div class="onec">${oneB()}<p id="osay" role="status">${ONES[send()]}</p></div><div class="when nob" data-when="send.cache" ${send() === "cache" ? "" : "inert"}><ul><li>${fold("fit", "캐싱 하나씩 정하기", fit5n(), rows(FIT5), st.open?.fit)}</li></ul></div></section>
   ${secs("기억을 정리하는 보조 모델", ["cache.wikiPdf"], { tag: "Gemini 3에서만" })}
-  ${secs("긴 대화", ["cache.trimOld", "cache.trimLimit", "cache.trimStory"], { at: "trim", o: { "cache.trimLimit": { big: 1, nod: 1, n: "이만큼 넘으면 잘라요" } } })}
+  ${trPut(secs("긴 대화", ["cache.trimOld", "cache.trimLimit", "cache.trimStory"], { at: "trim", o: { "cache.trimLimit": { big: 1, nod: 1, n: "이만큼 넘으면 잘라요" } } }))}
   ${kaPut(secs("자리를 비울 때", ["cache.keepAlive", "cache.keepAlive.every", "cache.keepAlive.idle"]))}
   ${secs("답변 아래에 보이는 것", ["cache.box", "cache.ahead", "chat.cacheAlert", "cache.fx"])}
   ${secs("기억에 쓰는 양", ["cache.targetTokens", "cache.capTokens", "cache.writerBudget"], { sub: "많을수록 더 많이 기억하고, 값이 늘어요." })}</div><aside>${reqCard()}</aside></div></div></div>`;
@@ -115,7 +118,7 @@ function setCfg(id, v, b) { if (id.startsWith("wk.")) { cfg[id] = v; syncCfg(id)
   const swapped = id.startsWith("cache.") && oneOf(id, v, was, msg); if (id === "cache.wikiPdf" && v) msg.push("켰어요. 보조 모델이 Gemini 3인지 봐 주세요");
   if (id.startsWith("cache.")) cfg["cache.all"] = cacheAll(); (id.startsWith("cache.") ? [...ROW.keys()].filter((k) => k.startsWith("cache.")) : [id]).forEach(syncCfg);
   $$("[data-when]").forEach((e) => { const on = WHEN(e.dataset.when)(); if (e.inert === on) e.inert = !on; }); $$('[data-fn="fit"]').forEach((e) => { e.textContent = fit5n(); });
-  if (id.startsWith("cache.keepAlive")) setTimeout(kaSync, 60); tSync(); if ($("#cst")) $("#cst").textContent = cst(); $$('.fc[data-x="pdf"] .ft>span').forEach((e) => { e.textContent = cfg["cache.geminiPdf"] ? "켜짐" : "꺼짐"; });
+  if (id.startsWith("cache.keepAlive")) setTimeout(kaSync, 60); if (id.startsWith("cache.trim")) trSync(); tSync(); if ($("#cst")) $("#cst").textContent = cst(); $$('.fc[data-x="pdf"] .ft>span').forEach((e) => { e.textContent = cfg["cache.geminiPdf"] ? "켜짐" : "꺼짐"; });
   syncRest(); if (sWas !== send()) { syncOne(); if ($("#cline")) $("#cline").innerHTML = cline(); if (st.tab === "cache") { setPhase(true, { k: 90, c: send() !== "off" ? 13 : 20 }); if (send() !== "off") kick(.8); } }
   qSync(); if (msg.length) toast(msg[0], swapped && !quickOn() ? ["되돌리기", () => { Object.assign(cfg, was); back = null; cfg["cache.all"] = cacheAll(); setCfg("cache.trimOld", cfg["cache.trimOld"]); syncOne(); if ($("#cline")) $("#cline").innerHTML = cline(); if (st.tab === "cache") setPhase(true); }] : null); }
 

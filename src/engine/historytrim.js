@@ -131,6 +131,19 @@ export function needContext({ risuMax, lim, set, per, over }) {
   const need = Math.ceil((Math.min(set, (CUT_GOAL * per) / room) / 0.9 + Math.max(0, over || 0)) / 5000) * 5000;
   return need > risuMax * 1.05 ? { need, turns: Math.max(1, Math.round(turns)), max: risuMax } : null;
 }
+// 신고 #375: 여기서 정한 한도(대화만)와 리스 최대 컨텍스트(전체)의 단위가 달라, 얼마로 맞춰야 하는지 알 수 없었다 → 마지막으로 보낸 요청의 실제 크기로 한 줄로 말한다
+// x: 그 요청의 { set 정한 한도, lim 실제로 쓴 한도, rMax 리스 최대 컨텍스트, resp 답변 몫, fixed 프롬프트, mem 기억 } · set: 그 뒤 한도를 바꿨으면 지금 값
+export function roomSay(x, set = x?.set) {
+  if (!x || !(set > 0) || !(x.rMax > 0)) return null;
+  const n = (v) => Math.round(v).toLocaleString("en-US"), near = (v) => n(v >= 1e4 ? Math.round(v / 1e3) * 1e3 : Math.round(v / 100) * 100), rest = Math.max(0, x.resp || 0) + Math.max(0, x.fixed || 0) + Math.max(0, x.mem || 0);
+  if (x.rMax >= 1e6) return { ok: 1, t: "이 한도 그대로 잘라요." };
+  const room = Math.floor((x.rMax - rest) * 0.9), need = Math.ceil((set / 0.9 + rest) / 5000) * 5000, learned = x.lim > 0 && x.lim < Math.min(x.set, room) * 0.95 ? x.lim : 0;
+  const up = `${n(need)}쯤으로 올려 주세요(모델이 그만큼 받을 때만).`;
+  if (room < 2000) return { ok: 0, t: `지난 요청은 프롬프트와 기억만으로 리스 최대 컨텍스트(${n(x.rMax)})가 거의 찼어요. 리스 최대 컨텍스트를 ${up}` };
+  if (learned && learned < set) return { ok: 0, t: `지난 요청은 리스가 대화를 먼저 줄여 보내서, 약 ${near(learned)}토큰에서 잘라요.` };
+  if (room < set) return { ok: 0, t: `지난 요청 크기라면 약 ${near(room)}토큰에서 잘라요. 리스 최대 컨텍스트가 ${n(x.rMax)}이라 그만큼만 남아요. 이 한도를 다 쓰려면 ${up}` };
+  return { ok: 1, t: "지난 요청 크기라면 이 한도까지 다 쓸 수 있어요." };
+}
 export function slidFront(chatMsgs, from, prevIds, nowIds, { textOf = extractMessageText } = {}) {
   if (!Array.isArray(chatMsgs) || !prevIds?.size || !nowIds?.size) return -1;
   let lost = 0, at = -1, live = 0, hit = 0, bots = 0, botHit = 0;

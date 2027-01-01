@@ -27,9 +27,10 @@ export async function draftFirstMessage(api, { name, scene, relationship = "", m
   catch (e) { if (signal?.aborted) throw e; return fallback; }
 }
 
-// opts: {at, name, firstMessage, copyMessages, store, folder, isGenerating, Busy}
+// opts: {at, name, firstMessage, copyMessages, copyVars, store, folder, isGenerating, Busy}
+// copyVars(신고 #387): 원본 채팅의 변수(scriptstate, '$이름')를 지금 값 그대로 넣는다. 그 지점의 값은 리스에 남아 있지 않아 되돌리지 못한다. 전에는 창에서 '최신값 그대로'라고 말하고도 넣지 않아, 변수로 도는 봇(시뮬레이터)이 처음 값으로 돌아갔다
 export async function createRewindChat(api, charIndex, chatIndex, opts) {
-  const { at, store, folder, isGenerating, Busy, copyMessages = false, firstMessage = "" } = opts;
+  const { at, store, folder, isGenerating, Busy, copyMessages = false, copyVars = false, firstMessage = "" } = opts;
   const ch = await api.getCharacterFromIndex(charIndex);
   if (!ch) throw new Error("캐릭터를 찾지 못했어요.");
   if (isGenerating(ch)) throw new Busy();
@@ -41,6 +42,8 @@ export async function createRewindChat(api, charIndex, chatIndex, opts) {
   if (copyMessages) for (const m of stripVirtualContext({ message: (src.message ?? []).slice(0, at + 1) }).message) message.push(structuredClone(m));
   if (firstMessage.trim()) message.push({ role: "char", data: firstMessage.trim(), time: Date.now(), chatId: newId() });
   const chat = { id: newId(), message, note: "", name: label, localLore: [], supaMemory: false, fmIndex: -1 };
+  const vars = copyVars && src.scriptstate && typeof src.scriptstate === "object" ? structuredClone(src.scriptstate) : null;
+  if (vars) chat.scriptstate = vars;
   // 최신 상태를 다시 읽고 생성 중이면 막은 뒤, 원본 채팅 객체는 그대로 두고 새 채팅만 덧붙인다.
   const fresh = await api.getCharacterFromIndex(charIndex);
   if (!fresh || fresh.chaId !== ch.chaId) throw new Error("캐릭터가 그 사이 바뀌었어요. 다시 시도해 주세요.");
@@ -53,5 +56,5 @@ export async function createRewindChat(api, charIndex, chatIndex, opts) {
   await store.updateFolder(String(ch.chaId), chatKeyOf(chat), (f) => {
     Object.assign(f, slice, { botName: ch.name ?? "", chatName: label, chatIndex: before, cursor: { at: Math.max(0, message.length - 1), h: "rewind" } });
   });
-  return { chat, chatIndex: before };
+  return { chat, chatIndex: before, vars: vars ? Object.keys(vars).length : 0 };
 }

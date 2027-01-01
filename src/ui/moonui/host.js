@@ -85,6 +85,7 @@ export function createMoonHost({ win, body, state, prefs, go, moved, close, getC
       fab: { choice: () => ctx.fab?.choice?.() ?? null, set: (L) => ctx.fab?.setChoice?.(L) },
       rail: () => (ui().moonRail === "n" ? "n" : "w"), setRail: (v) => saveUi({ moonRail: v === "n" ? "n" : "" }),
       pins: () => ui().moonPins ?? (ui().pins?.length ? [...new Set([...ui().pins, "cache.geminiPdf", "cache.trimOld", "story.fair", "story.outLen", "story.dice", "story.time", "cache.keepAlive"])] : null), setPins: (L) => { clearTimeout(saveT); saveT = setTimeout(() => saveUi({ moonPins: [...L] }), 300); },
+      room: (set) => { try { return globalThis.__duskRoomSay?.(Number(set) || 0) ?? null; } catch { return null; } },   // 신고 #375: 옛 대화 자르는 한도가 지금 채팅에서 실제로 얼마인지
       ka: () => { try { return keepAliveSay(ctx.memory?.injector?.gemTail?.keepAlive?.status?.()); } catch { return null; } },   // 신고 #363: 캐시 지키기가 지금 어떤지(다음 시각·멈춘 까닭)
       keep: (L) => rows.keepAll(L), open: (id) => rows.open(id),
       addOn: ads.on, addGet: ads.get, addDel: ads.del, addAll: ads.all, addCheck: ads.check, addFile: ads.file, addMake: ads.make, addOut: ads.out, addOpen: ads.open, addEdit: ads.edit,

@@ -17,8 +17,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/manage.js",
-      "sha256": "ad2e0e1a3bc62af2ed6fab979fbdc99c9f58b7289f3e21a96701ee620a3b80cf",
-      "size": 62649
+      "sha256": "d108fa4dc4577c2ac61d3b7ad46fd679f6cec2c7e1a051fdd13642f4b8a68f50",
+      "size": 63360
     },
     {
       "id": "provider",
@@ -139,8 +139,8 @@
         }
       ],
       "url": "https://raw.githubusercontent.com/Pyser08/Dusk-Atelier/feat/ui-renewal/addons/dist/memory.js",
-      "sha256": "90de217c80ed6067250e97b94d7e3f4271ce54cd01eb059c38015c2f6289d268",
-      "size": 3407112
+      "sha256": "9cdeb47192c25ee07180f47dbd39637fa11408d4f3cd7e56d314293dc4199bcc",
+      "size": 3412268
     },
     {
       "id": "cache",

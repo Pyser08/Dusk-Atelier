@@ -17,7 +17,8 @@ import { openBugReport } from './bugreport.js';
 import { openMenuOrder } from './menuorder.js';
 import { loadMemoryButtonOn } from '../../data/memorybuttonkey.js';
 import { createCellar, loadCellarEnabled, saveCellarEnabled, loadCellarUrl, saveCellarUrl, CELLAR_DEFAULT_URL } from '../../data/cellar.js';
-import { createCellarBackups, isRunning, jobText } from '../../data/cellarbackup.js';
+import { createCellarBackups } from '../../data/cellarbackup.js';
+import { isRunning, jobText } from '../../engine/celljob.js';
 import { createCellarUpdate } from '../../data/cellarupdate.js';
 import { addonCard } from './addonsui.js';
 

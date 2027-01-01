@@ -147,7 +147,8 @@ export function trimLimitRow(idx, save) {
   const inj = idx.settings?.inject ?? {}, v0 = Math.max(8000, Number(inj.trimLimit) || 120000);
   const inp = h("input", { class: "rb-input", type: "number", min: 8000, step: 1000, value: String(v0), "aria-label": "대화 기록 한도(토큰)", "data-trimlimit": "", style: "width:120px",
     onChange: (e) => { const n = Math.max(8000, Math.round(Number(e.target.value) || 120000)); e.target.value = String(n); save((st) => { st.inject ??= {}; st.inject.trimLimit = n; }); } });
-  return h("div", { class: "rb-srow", id: "rb-cache-trimlimit" }, h("span", { class: "t" }, h("span", null, "옛 대화 자르는 한도"),
+  let say = null; try { say = globalThis.__duskRoomSay?.(v0) ?? null; } catch { /* 안내만 */ }   // 신고 #375
+  return h("div", { class: "rb-srow", id: "rb-cache-trimlimit" }, h("span", { class: "t" }, h("span", null, "옛 대화 자르는 한도"), say ? h("small", { id: "rb-trim-say", style: say.ok ? "" : "color:var(--rb-warn,#c97a00)" }, say.t) : null,
     h("small", null, "대화 기록이 이 토큰을 넘으면 장기 기억이 정리한 옛 대화를 잘라 최근 20%만 보내요(기본 12만). 낮추면 요청이 작아지는 대신 자르는 턴이 잦아지고, 높이면 드물게 자르는 대신 요청이 커져요. 리스 최대 컨텍스트가 이보다 작으면 리스에 맞춰 더 일찍 잘라요.")), inp);
 }
 

@@ -4,19 +4,6 @@
 // '예약 복원(wait)'을 보내고, Cellar가 리스가 꺼지는 순간 복원한다. 옛 Cellar(리스와 함께 실행)는 지금처럼 바로 복원하고 다시 켠다.
 import { cellarRequest, probeCellar } from "./cellar.js";
 
-// 도는 중인 작업인지와, 지금 무엇을 하는지(신고 #384: DB를 담는 동안 내내 0/0으로 보였다). job.db는 Cellar 0.1.5부터
-export const isRunning = (job) => !!job && !job.finishedAt;
-const mb = (n) => (n >= 1073741824 ? `${(n / 1073741824).toFixed(1)}GB` : `${Math.round(n / 1048576).toLocaleString()}MB`);
-export function jobText(job, now = Date.now()) {
-  if (!job) return "";
-  const d = job.db, n = job.total ? `${(job.done ?? 0).toLocaleString()} / ${job.total.toLocaleString()}개` : "";
-  if (d?.total) return `데이터베이스를 담는 중 ${Math.min(100, Math.floor((d.done ?? 0) / d.total * 100))}% (${mb(d.done ?? 0)} / ${mb(d.total)})`;
-  if (n) return n;
-  // 아직 개수를 모른다. 예전 Cellar는 DB를 다 담을 때까지 여기 머물고, 리스가 자주 저장하면 끝나지 않았다
-  const min = Math.floor((now - (job.startedAt || now)) / 6e4);
-  return min < 3 ? "파일을 살펴보는 중" : `파일을 살펴보는 중, ${min}분째예요. 오래 그대로면 Dusk Cellar를 업데이트하고 다시 켜 주세요`;
-}
-
 export function createCellarBackups(api, conn, { sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const get = async () => {
     const { status, json } = await cellarRequest(api, conn, "/cellar/backup", { timeout: 15000 });

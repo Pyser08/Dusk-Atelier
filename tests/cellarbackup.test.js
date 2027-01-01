@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createCellarBackups, isRunning, jobText } from "../src/data/cellarbackup.js";
+import { createCellarBackups } from "../src/data/cellarbackup.js";
+import { isRunning, jobText } from "../src/engine/celljob.js";
 
 const res = (status, body) => ({ status, json: async () => body });
 test("목록·시작·복원 요청: POST JSON, 복원 뒤 health가 돌아올 때까지 기다린다", async () => {
@@ -70,7 +71,7 @@ test("백업 진행 문구: DB를 담는 중·파일 수·아직 모를 때, 오
 test("달 화면 서버 백업: 끝난 작업은 도는 중으로 보지 않고(다시 백업할 수 있다), 실패한 까닭을 준다", async () => {
   // toolfeed는 .ts를 끌어오므로 esbuild로 묶어 불러온다(loremerge-update.test.js와 같은 방식)
   const { build } = await import("esbuild"), { writeFileSync, mkdtempSync } = await import("node:fs"), { tmpdir } = await import("node:os"), { join } = await import("node:path"), { fileURLToPath, pathToFileURL } = await import("node:url");
-  const o = await build({ entryPoints: [fileURLToPath(new URL("../src/ui/moonui/toolfeed.js", import.meta.url))], bundle: true, write: false, format: "esm", platform: "browser", loader: { ".lua": "text", ".css": "text", ".png": "dataurl", ".webp": "dataurl" }, logLevel: "silent" }), f = join(mkdtempSync(join(tmpdir(), "dusk-tf-")), "t.mjs"); writeFileSync(f, o.outputFiles[0].text);
+  const o = await build({ entryPoints: [fileURLToPath(new URL("../src/ui/moonui/toolfeed.js", import.meta.url))], bundle: true, write: false, format: "esm", platform: "browser", alias: { fflate: fileURLToPath(new URL("../src/vendor/fflate.js", import.meta.url)) }, loader: { ".json": "json" }, logLevel: "silent" }), f = join(mkdtempSync(join(tmpdir(), "dusk-tf-")), "t.mjs"); writeFileSync(f, o.outputFiles[0].text);
   const { createToolFeed } = await import(pathToFileURL(f).href); let job = { done: 3, total: 3, startedAt: 1, finishedAt: 2, error: "" };
   const api = { nativeFetch: async () => res(200, { ok: true, items: [{ id: "20261103-010000", at: 5, bytes: 10 }], job, restore: null }) }, ctx = { api, cellar: { peek: () => ({ url: "http://c", via: "native" }) } };
   const bk = createToolFeed(ctx, {}).celBk(); let r = await bk.list(); assert.deepEqual([r.job, r.say, r.err, r.L.length], [false, "", "", 1]);

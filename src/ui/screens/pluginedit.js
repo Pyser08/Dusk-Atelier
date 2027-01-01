@@ -6,7 +6,8 @@ import { fmtBytes, h, replace } from "../dom.js";
 import { btn, confirmDialog, modal, note } from "../kit.js";
 import { codeEditor } from "../codeedit.js";
 import { createCellarPlugins, describeEditError, headerProblem, lineDiff } from "../../data/cellarplugins.js";
-import { createCellarBackups, isRunning, jobText } from "../../data/cellarbackup.js";
+import { createCellarBackups } from "../../data/cellarbackup.js";
+import { isRunning, jobText } from "../../engine/celljob.js";
 
 var BIG = 6e5;   // 이보다 큰 코드는 색 입히기 없이 보여 준다. 색 편집기는 글자를 칠 때마다 전체를 다시 칠해서 1MB에 4초, 2.3MB에 6초 멈춘다(측정)
 var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
