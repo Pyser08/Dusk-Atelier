@@ -16,7 +16,7 @@ export function installScrollGuard(win, main) {
   if (!win) return null;
   if (win.__scrollGuard) return win.__scrollGuard;
   const saved = new Map(); let present = new Set(); const pending = new WeakMap();   // pending: 끝으로 밀려난(튄) 영역 → 그때 시각
-  let intentAt = 0, view = main?.getAttribute("data-view") ?? "", queued = false;
+  let mo = null, intentAt = 0, view = main?.getAttribute("data-view") ?? "", queued = false;
   const now = () => Date.now();
   // 목록에 없는 스크롤 영역(모바일의 .rb-mem-col·.rb-home·.rb-cards2 등)도 사용자가 한 번 굴리면 그 클래스를 배워서 지킨다.
   // (모바일에서 버튼·설정 하나만 바꿔도 맨 위로 튀던 문제 — 그 영역들이 SCROLLER에 없어서 기억 자체가 안 됐다)
@@ -28,7 +28,7 @@ export function installScrollGuard(win, main) {
     if (n?.matches?.(sel())) return true;
     const c = typeof n?.className === "string" ? n.className.trim().split(/\s+/)[0] : "";
     if (!c || !c.startsWith("rb-") || !win.contains?.(n) || !scrollable(n)) return false;
-    learned.add(c); return true;
+    learned.add(c); nth = new WeakMap(); return true;
   };
   const atMax = (n) => n.scrollHeight - n.clientHeight - n.scrollTop <= 2;
   const base = (n) => {
@@ -36,11 +36,12 @@ export function installScrollGuard(win, main) {
     const name = n.id || (typeof n.className === "string" ? n.className.trim().split(/\s+/)[0] : "") || n.tagName;
     return `${view}|${page}|${n.closest(".rb-modal") ? "m" : ""}|${name}`;
   };
+  let nth = new WeakMap();   // 신고 #377: 굴릴 때마다 온 화면을 뒤져 '같은 열쇠 중 몇 번째'를 셌다 → 화면 구성이 바뀔 때까지 적어 둔다
   const keyOf = (n) => {
-    const b = base(n);
+    const b = base(n), hit = mo ? nth.get(n) : null; if (hit?.b === b) return `${b}|${hit.i}`;   // 바뀐 것을 알려 줄 감시가 없으면 적어 둔 것을 믿지 않는다
     let i = 0;
     for (const x of win.querySelectorAll(sel())) { if (x === n) break; if (base(x) === b) i++; }
-    return `${b}|${i}`;
+    nth.set(n, { b, i }); return `${b}|${i}`;
   };
   // 목록 전체의 열쇠를 한 번에 매긴다(영역마다 처음부터 다시 세지 않게)
   const keysOf = (list) => { const at = new Map(); return list.map((n) => { const b = base(n), i = at.get(b) ?? 0; at.set(b, i + 1); return `${b}|${i}`; }); };
@@ -76,6 +77,7 @@ export function installScrollGuard(win, main) {
     }
   };
   let framed = false, late = 0;
+  const changed = () => { nth = new WeakMap(); schedule(); };
   const schedule = () => {
     if (queued) return;
     if (!saved.size) return;
@@ -94,8 +96,7 @@ export function installScrollGuard(win, main) {
   win.addEventListener("keydown", onKey, true);
   win.addEventListener("pointerdown", onDown, true);
   win.addEventListener("scroll", onScroll, opt);
-  let mo = null;
-  try { mo = new MutationObserver(schedule); mo.observe(win, { childList: true, subtree: true }); } catch { /* MutationObserver 없는 환경 */ }
+  try { mo = new MutationObserver(changed); mo.observe(win, { childList: true, subtree: true }); } catch { /* MutationObserver 없는 환경 */ }
   const guard = {
     saved, learned,
     markNav() { saved.clear(); },   // 다른 화면으로 옮김: 기억을 비운다

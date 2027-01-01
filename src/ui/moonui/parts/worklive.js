@@ -52,7 +52,7 @@ FX.peekf = (_, b) => pickF(".risum", async (n, f) => { const r = await doB(b, "�
 
 /* ── 도구 화면: 애드온이 더한 줄 ── */
 { const v0 = V.tools; V.tools = () => { const L = TF.more(); return v0().replace("마지막 백업은 3일 전이에요", "모듈과 설정을 한 파일로") + (L.length ? "" : ""); }; }
-new MutationObserver(() => { if (st.tab !== "tools" || $(".scr.on .tlx")) return; const L = TF.more(), a = $(".scr.on .two"); if (L.length && a) a.insertAdjacentHTML("afterend", `<section class="sec tlx" style="margin-top:32px"><div class="sh"><h2>애드온</h2></div>${RW(L.map((x) => goB(`data-fx="tlx:${esc(x.id)}"`, "blocks", esc(x.n), esc(x.d))).join(""))}</section>`); }).observe(app, { childList: true, subtree: true }); FX.tlx = (id) => TF.run(id);
+onAdd(() => { if (st.tab !== "tools" || $(".scr.on .tlx")) return; const L = TF.more(), a = $(".scr.on .two"); if (L.length && a) a.insertAdjacentHTML("afterend", `<section class="sec tlx" style="margin-top:32px"><div class="sh"><h2>애드온</h2></div>${RW(L.map((x) => goB(`data-fx="tlx:${esc(x.id)}"`, "blocks", esc(x.n), esc(x.d))).join(""))}</section>`); }); FX.tlx = (id) => TF.run(id);
 
 /* ── 코어 애드온(2.8.2): Dusk의 기능이 모두 들어 있는 애드온이라 끄거나 지울 수 없다. 애드온 화면 맨 위 줄(coreRow)과 그 창(FX.corep)에서 다룬다.
    상태가 바뀌면 창에서는 #upc만 고치고, 버전 숫자는 커진 자리에서 작아진 자리로 이어서 움직인다 ── */

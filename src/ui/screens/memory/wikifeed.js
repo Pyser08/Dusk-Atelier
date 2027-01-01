@@ -28,6 +28,7 @@ import { nowText, setWhen, folderWhen, storyDays } from "../../../engine/sceneno
 import { sceneOf, keptWeather } from "../../../engine/scenepanel.js";
 import { valueOf as gaugeOf, manualSet } from "../../../engine/gauge.js";
 import { deleteRecord } from "../../../engine/memorydelete.js";
+import { readChat } from "../../../data/apiread.js";
 import { setAct, addRecord } from "../../../engine/memoryedit.js";
 import { addIgnore, ignoreKeyOf } from "../../../engine/memedit.js";
 import { grainPicks } from "../../../engine/grain.js";
@@ -484,7 +485,7 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
     async load(c) {
       cur0 = c ?? null; const n = ++seq, M = ctx.memory; if (!c || !M) { cur = f = null; return null; }
       idx = await M.store.getIndex(); if (M.backend(idx.settings).id !== "local") { cur = f = null; return { other: true }; }
-      const [g0, chat] = await Promise.all([(M.store.peekFolder ?? M.store.getFolder)(c.chaId, c.chatId), Number.isInteger(c.ci) ? ctx.api.getChatFromIndex(c.ci, c.ti).catch(() => null) : null]); await loadUserName(ctx, { chat });
+      const [g0, chat] = await Promise.all([(M.store.peekFolder ?? M.store.getFolder)(c.chaId, c.chatId), Number.isInteger(c.ci) ? readChat(ctx.api, c.ci, c.ti, { fresh: true }).catch(() => null) : null]); await loadUserName(ctx, { chat });
       if (hintOf.id !== c.chaId) { const ch = Number.isInteger(c.ci) ? await Promise.resolve(ctx.api.getCharacterFromIndex?.(c.ci)).catch(() => null) : null; hintOf = { id: c.chaId, t: [ch?.name, ch?.desc].filter(Boolean).join(" ") }; }   // 날씨 짐작에 쓰는 봇 글(답변 아래 상태창과 같게)
       gaugeDefs = await Promise.resolve(M.gauge?.getDefs?.(c.chaId)).catch(() => []) ?? []; if (n !== seq) return null;
       // 이 채팅의 답변 가운데 몇 개를 기억했나(‘지난 대화 분석’과 같은 계산)
