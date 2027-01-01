@@ -1,8 +1,8 @@
 {
  "manage": [
+  "manage.5ef1945b7a11.mjs",
   "manage.ad2e0e1a3bc6.mjs",
-  "manage.6c1280bea3ef.mjs",
-  "manage.31aa445722f1.mjs"
+  "manage.6c1280bea3ef.mjs"
  ],
  "provider": [
   "provider.6c9cc66577c4.mjs",
@@ -20,9 +20,9 @@
   "aibuild.b2fbb8cb5583.mjs"
  ],
  "memory": [
+  "memory.e0ab759d1f2d.mjs",
   "memory.90de217c80ed.mjs",
-  "memory.81b00c393f27.mjs",
-  "memory.8e59a7435fc2.mjs"
+  "memory.81b00c393f27.mjs"
  ],
  "cache": [
   "cache.fcd1df397210.mjs",
