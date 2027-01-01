@@ -6,7 +6,7 @@ import { fmtBytes, h, replace } from "../dom.js";
 import { btn, confirmDialog, modal, note } from "../kit.js";
 import { codeEditor } from "../codeedit.js";
 import { createCellarPlugins, describeEditError, headerProblem, lineDiff } from "../../data/cellarplugins.js";
-import { createCellarBackups } from "../../data/cellarbackup.js";
+import { createCellarBackups, isRunning, jobText } from "../../data/cellarbackup.js";
 
 var BIG = 6e5;   // 이보다 큰 코드는 색 입히기 없이 보여 준다. 색 편집기는 글자를 칠 때마다 전체를 다시 칠해서 1MB에 4초, 2.3MB에 6초 멈춘다(측정)
 var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -100,11 +100,11 @@ export async function openPluginEdit(ctx, p, st) {
       try { await bk.create("플러그인 수정 전"); } catch (e) { if (!/이미 백업 중/.test(String(e?.message))) throw e; }   // 이미 도는 백업이 있으면 그걸 기다린다
       for (;;) {
         const { job } = await bk.list();
-        if (!job || job.finishedAt) {
+        if (!isRunning(job)) {
           if (job?.error) throw new Error(`세이브 백업에 실패했어요 · ${job.error}. 백업 없이 고치려면 '뒤로'에서 백업 체크를 끄세요.`);
           return;
         }
-        setSt(`세이브 백업 중… ${job.done.toLocaleString()} / ${job.total.toLocaleString()}개`);
+        setSt(`세이브 백업 중… ${jobText(job)}`);
         await sleep(1000);
         if (closed) throw new Error("창을 닫아서 멈췄어요");
       }

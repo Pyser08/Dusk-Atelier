@@ -3,6 +3,7 @@
 // 2) 못 보면 키·항상 켜짐·Dusk 규칙 결과로 추정한다
 import { lorePill } from "./lorebox.js";
 import { bodyOf, cbsLite, collectManaged, ruleOf } from './lorerules.js';
+import { textLookup } from "./textlookup.js";
 
 export const TOGGLE = "토글";
 const ws = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
@@ -101,7 +102,8 @@ export function detectInPrompt(tagged, promptText, { names, duskFired = {}, vars
   const hay = ws(promptText), haySq = squash(promptText);
   // 글자 그대로 있거나, 공백·기호를 뺀 모양이 같으면(리스·정규식이 띄어쓰기·따옴표를 조금 바꿔도) 있는 것으로 본다. 너무 짧은 줄은 그대로만
   const sq = new Map();   // 12-21 가볍게: 같은 줄을 여러 번 다듬지 않는다
-  const has = (l) => { if (hay.includes(l)) return true; let q = sq.get(l); if (q === undefined) { q = squash(l); sq.set(l, q); } return q.length >= 10 && haySq.includes(q); };
+  const inHay = textLookup(hay), inSq = textLookup(haySq);   // 신고 #377: 로어북이 수천 개면 긴 프롬프트를 줄마다 처음부터 끝까지 훑었다
+  const has = (l) => { if (inHay(l)) return true; let q = sq.get(l); if (q === undefined) { q = squash(l); sq.set(l, q); } return q.length >= 10 && inSq(q); };
   const out = [];
   const seen = new Set();
   // 줄이 몇 개 항목에 들어 있는지: 겹치는 줄(예: SFW/NSFW 두 로어북의 공통 줄)만으로는 어느 항목이 들어갔는지 알 수 없다

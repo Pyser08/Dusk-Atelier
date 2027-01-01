@@ -17,7 +17,7 @@ import { openBugReport } from './bugreport.js';
 import { openMenuOrder } from './menuorder.js';
 import { loadMemoryButtonOn } from '../../data/memorybuttonkey.js';
 import { createCellar, loadCellarEnabled, saveCellarEnabled, loadCellarUrl, saveCellarUrl, CELLAR_DEFAULT_URL } from '../../data/cellar.js';
-import { createCellarBackups } from '../../data/cellarbackup.js';
+import { createCellarBackups, isRunning, jobText } from '../../data/cellarbackup.js';
 import { createCellarUpdate } from '../../data/cellarupdate.js';
 import { addonCard } from './addonsui.js';
 
@@ -324,7 +324,7 @@ async function openCellarBackup(ctx, st) {
       if (closed || busy) return;
       try {
         const { items, job, restore } = await bk.list();
-        const running = job && !job.finishedAt;
+        const running = isRunning(job);
         nowBtn.disabled = !!running;
         // 예약 복원(리스가 꺼지면 복원) · 지난 복원 결과(리스를 다시 켠 뒤 처음 열 때 보인다)
         const waitIt = restore?.phase === "waiting" ? items.find((x) => x.id === restore.id) : null;
@@ -334,7 +334,7 @@ async function openCellarBackup(ctx, st) {
               btn("예약 취소", { size: "sm", id: "rb-bk-cancel", onClick: async () => { try { await bk.cancel(); } catch (e) { replace(stEl, String(e?.message ?? e)); } load(); } }))
           : recent && restore.phase === "done" ? h("div", { class: "rb-muted", id: "rb-bk-last" }, "지난 복원이 끝났어요.")
           : recent && restore.phase === "failed" ? h("div", { class: "rb-muted", id: "rb-bk-last", style: "color:var(--rb-warn,#c97a00)" }, `지난 복원 실패 · ${restore.error ?? ""}`) : null;
-        const line = running ? `백업 중… ${job.done.toLocaleString()} / ${job.total.toLocaleString()}개` : job?.error ? `마지막 백업 실패 · ${job.error}` : `백업 ${items.length}개 · 바뀐 파일만 복사해서 두 번째부터는 빨라요`;
+        const line = running ? `백업 중… ${jobText(job)}` : job?.error ? `마지막 백업 실패 · ${job.error}` : `백업 ${items.length}개 · 바뀐 파일만 복사해서 두 번째부터는 빨라요`;
         replace(stEl, ...(resNote ? [line, resNote] : [line]));
         replace(listEl, ...(items.length ? items.map(row) : [h("p", { class: "rb-muted" }, "아직 백업이 없어요.")]));
         if (running) timer = setTimeout(load, 1000);
