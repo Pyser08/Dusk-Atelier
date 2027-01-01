@@ -7,6 +7,14 @@ const TEXTS = [["core.relationship", "관계·호칭"], ["core.current_state", "
 
 import { parseCycleBody, CYCLE_SLOT, CYCLE_HEADING } from "./pot/cycle-tracking.js";
 
+// 신고 #377: 인물이 많으면 사람마다 모든 문서의 이름을 다시 다듬었다 → 문서 이름표를 한 번만 만들어 두고 찾는다(답은 findDoc과 같음: 제목이 맞는 첫 문서, 없으면 별칭이 맞는 첫 문서)
+export function docFinder(wiki) {
+  const docs = Object.values(wiki?.documents ?? {}).filter((d) => d?.type === "Character"), titles = new Map(), aliases = new Map();
+  const put = (M, n, i) => { const k = norm(n); if (k && !M.has(k)) M.set(k, i); };
+  docs.forEach((d, i) => { put(titles, d.title, i); for (const a of d.aliases ?? []) put(aliases, a, i); });
+  const first = (M, names) => { let b = -1; for (const n of names) { const i = M.get(n); if (i !== undefined && (b < 0 || i < b)) b = i; } return b; };
+  return (person) => { if (!docs.length || !person) return null; const names = [person.name, ...(person.aliases ?? [])].map(norm); let i = first(titles, names); if (i < 0) i = first(aliases, names); return docs[i] ?? null; };
+}
 // 이름·별칭이 맞는 Character 문서
 export function findDoc(wiki, person) {
   // 실제 위키 범위는 documents가 {id: 문서} 객체다(배열로 만든 시험 자료도 같이 받는다)

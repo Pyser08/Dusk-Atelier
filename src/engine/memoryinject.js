@@ -75,8 +75,10 @@ export function semScenes(older, sem, semMin, capTokens, { max = 8 } = {}) {
 // 오래된 장면 중 지금 글과 겹치는 낱말이 많은 순으로 최대 2개. 겹침이 없으면 넣지 않는다. 시간순으로 돌려준다.
 export function pastScenes(older, recentText, capTokens, { max = 2 } = {}) {
   const hay = norm(recentText);
-  const words = (sc) => [...new Set([sc.sum, ...(sc.facts ?? []), sc.place, ...(sc.who ?? [])].flatMap((x) => String(x ?? "").split(/[^\p{L}\p{N}]+/u)).map(norm).filter((w) => w.length >= 2))];
-  const scored = older.map((sc, i) => ({ sc, i, hit: words(sc).filter((w) => hay.includes(w)).length })).filter((x) => x.hit >= 2).sort((a, b) => b.hit - a.hit || b.i - a.i);
+  // 신고 #377: 장면 수천 개에서 같은 낱말을 매번 다듬고 찾았다 → 낱말마다 한 번만(지금 글에 있으면 다듬은 낱말, 없으면 "")
+  const memo = new Map(), found = (w) => { let v = memo.get(w); if (v === undefined) { v = norm(w); if (v.length < 2 || !hay.includes(v)) v = ""; memo.set(w, v); } return v; };
+  const hits = (sc) => { const s = new Set(); for (const x of [sc.sum, ...(sc.facts ?? []), sc.place, ...(sc.who ?? [])]) for (const w of String(x ?? "").split(/[^\p{L}\p{N}]+/u)) { const v = found(w); if (v) s.add(v); } return s.size; };
+  const scored = older.map((sc, i) => ({ sc, i, hit: hits(sc) })).filter((x) => x.hit >= 2).sort((a, b) => b.hit - a.hit || b.i - a.i);
   const out = []; let used = 0;
   for (const x of scored) {
     const t = "- " + oneLine(x.sc.sum) + (x.sc.place ? ` (${x.sc.place})` : ""), n = estimateTokens(t);

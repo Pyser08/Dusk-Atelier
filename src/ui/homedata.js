@@ -8,9 +8,14 @@ import { mem } from "./memstate.js";
 
 export const hhmm = (ms) => ms ? new Date(ms).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
 export const recentOf = (folder, n = 3) => {
-  const rows = [];
-  for (const p of Object.values(folder?.people ?? {})) for (const r of p.records ?? []) if (!r.orphan) rows.push({ who: p.name, ms: r.at_ms ?? 0, act: r.act, g: r.g });
-  return rows.sort((a, b) => b.ms - a.ms).slice(0, n);
+  // 신고 #377: 기억 1만 개를 모두 새로 만들어 줄 세우지 않고 가장 최근 n개만 들고 있는다(같은 시각이면 먼저 나온 것이 앞 — 줄 세운 것과 같음)
+  const top = [];
+  if (n > 0) for (const p of Object.values(folder?.people ?? {})) for (const r of p.records ?? []) {
+    if (r.orphan) continue; const ms = r.at_ms ?? 0; if (top.length >= n && !(ms > top.at(-1).ms)) continue;
+    let i = top.length; while (i > 0 && ms > top[i - 1].ms) i--;
+    top.splice(i, 0, { who: p.name, ms, act: r.act, g: r.g }); if (top.length > n) top.pop();
+  }
+  return top;
 };
 
 // 장기 기억 상태 줄: kind = off | err | on | prep (kit.statusCard와 같은 이름)

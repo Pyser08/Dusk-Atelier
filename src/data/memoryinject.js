@@ -60,7 +60,7 @@ import { createGemTail } from "./gemtail.js";
 import { dropSystem, liftSystem } from "./rolecells.js";
 import { estimateTokens } from "../engine/tokens.js";
 import { forecastBreak } from "../engine/breakforecast.js";
-import { trimCovered, trimSaved, storyBlock, storyIndex, turnsAfter, cutUntil, CUT_EARLY, soloCut, firstInRequest, slidFront, needContext, memoIds, chatTokens, CUT_LIMIT, CUT_FULL, STORY_MARK } from "../engine/historytrim.js";
+import { trimCovered, trimSaved, storyBlock, storyIndex, turnsAfter, cutUntil, CUT_EARLY, soloCut, firstInRequest, slidFront, needContext, memoIds, chatTokens, tokensOf, CUT_LIMIT, CUT_FULL, STORY_MARK } from "../engine/historytrim.js";
 // 위키 훅(pot cleanContent)과 같은 정리: 글 앞뒤 공백 제거(여러 번 해도 같음). 바뀐 칸만 새 객체
 const trimPart = (p) => (p && typeof p === "object" && typeof p.text === "string" && p.text !== p.text.trim() ? { ...p, text: p.text.trim() } : p);
 export function trimAll(list) {
@@ -671,7 +671,7 @@ export function createMemoryInjector(api, { store, prep = null, storyNow = null,
   function forecast(chaId, chat, ti = 0, { promise = true } = {}) { const k = `${chaId ?? ""}|${chatKeyOf(chat)}`, on = autoFitOn && appendOn; const f = forecastBreak(chat?.message, cutMemo.get(k) ?? null, on ? gemTail.piled?.(`${chaId}|${chatKeyOf(chat, ti)}`) : null); promised.delete(k); if (f && promise) { promised.set(k, { id: chat.message.at(-1)?.chatId ?? "", cut: f.cut ?? 0 }); cap30(promised); } return f; }
   // 예고한 바로 그 턴인가: 예고할 때의 마지막 답 다음에 내 말이 하나 온 요청(그 답을 지우고 다시 만들면 아니다). 다시 생성해도 같은 턴이라 지우지 않는다
   function dueOf(k, msgs) { const p = promised.get(k); if (!p) return null; const u = msgs.findLastIndex((m) => m?.role === "user"); return u > 0 && p.id && msgs[u - 1]?.chatId === p.id ? p : null; }
-  const fixedTokens = (list) => { let n = 0; for (const m of Array.isArray(list) ? list : []) if (m?.role === "system") n += estimateTokens(typeof m?.content === "string" ? m.content : JSON.stringify(m?.content ?? "")); return n; };
+  const fixedTokens = (list) => { let n = 0; for (const m of Array.isArray(list) ? list : []) if (m?.role === "system") n += tokensOf(m, typeof m?.content === "string" ? m.content : JSON.stringify(m?.content ?? "")); return n; };
   const HARD_OVER = 1.3;
   // 리스 '최대 응답' 토큰(리스는 최대 컨텍스트에서 이만큼 비워 두고 자른다). 요청을 기다리게 하지 않게 1분 기억, 모르면 4천
   // 신고 #315: 인자 없이 불러 봇 전체(수십 MB)를 통째로 받아, 크롬 계열에서 플러그인이 죽고 입력이 멈췄다 → 이 칸 하나만 읽는다

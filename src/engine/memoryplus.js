@@ -168,9 +168,11 @@ export function relLines(folder, { limit = 5, relevant = null } = {}) {
   return pairs.slice(0, limit).map((p) => `- ${p.from} → ${p.to}: ${p.items.slice(-3).map((i) => `${oneLine(i.d)}${i.dir === "+" ? " ↑" : i.dir === "-" ? " ↓" : ""}`).join("; ")}`);
 }
 // 핵심 순간 원문 복원: EX·S 기록의 앵커로 원문을 찾아 발췌. 해시가 다르면(수정·재생성) 건너뛴다.
+// 신고 #377: 여기서 견주는 것은 옛 여덟 자리 지문뿐이다 → 그 모양이 아닌 기록은 글을 꺼내 계산해 볼 것도 없이 안 맞는다(결과 같음)
+const OLD_H = /^[0-9a-f]{8}$/;
 export function sourceLines(folder, messages, { limit = 2, max = 260 } = {}) {
   const out = [];
-  const rows = Object.values(folder.people ?? {}).flatMap((p) => (p.records ?? []).filter((r) => !r.orphan && (r.g === "EX" || r.g === "S") && r.at != null && r.h).map((r) => ({ r, who: p.name })));
+  const rows = Object.values(folder.people ?? {}).flatMap((p) => (p.records ?? []).filter((r) => !r.orphan && (r.g === "EX" || r.g === "S") && r.at != null && OLD_H.test(r.h)).map((r) => ({ r, who: p.name })));
   rows.sort((a, b) => (a.r.g === b.r.g ? lastTouch(b.r) - lastTouch(a.r) : a.r.g === "EX" ? -1 : 1));
   for (const { r, who } of rows) {
     const m = messages?.[r.at]; if (!m) continue;

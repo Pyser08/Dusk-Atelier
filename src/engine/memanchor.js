@@ -3,14 +3,11 @@
 // rescueAnchors를 reconcile 바로 앞에 부르면, 같은 메시지(같은 chatId 또는 id 없는 같은 자리)의 읽는 글(c)이 그대로일 때 옛 h를 새 h로 바꿔 둔다.
 import { extractMessageText, messageIdOf, messageIdentity, fullTextHash } from "./chattext.js";
 import { cleanForMemory, plainOf } from "./cleantext.js";
+import { cachedText } from "./textlookup.js";
 
-const CH = new Map(), CH_MAX = 20000;
-export function contentHash(m) {
-  const raw = extractMessageText(m), hit = CH.get(raw); if (hit !== undefined) return hit;
-  const out = fullTextHash(cleanForMemory(raw).replace(/\s+/g, ""));
-  if (raw.length >= 64) { if (CH.size >= CH_MAX) CH.delete(CH.keys().next().value); CH.set(raw, out); }
-  return out;
-}
+// 신고 #377: 글 2만 개까지 붙잡던 것을 글자 수로 한도를 둔다(값은 같음)
+const contentOf = cachedText((raw) => fullTextHash(cleanForMemory(raw).replace(/\s+/g, "")));
+export const contentHash = (m) => contentOf(extractMessageText(m));
 export const anchorOf = (m, at) => ({ at, mid: messageIdOf(m), h: messageIdentity(m), c: contentHash(m) });
 
 const isId = (v) => typeof v === "string" && /^(mid:|body:)/.test(v);

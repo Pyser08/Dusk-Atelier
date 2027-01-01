@@ -5,7 +5,8 @@ import { loadUserName, userLabel } from "./username.js";
 import { memStore } from "./memstore.js";
 import { bfKey, bfRun, bfState, bfWatch } from "./bfprogress.js";
 import { isMe, visibleRecords, mem } from "./common.js";
-import { findDoc } from "../../../engine/personview.js";
+import { findDoc, docFinder } from "../../../engine/personview.js";
+import { indexMessages } from "../../../engine/memoryreconcile.js";
 import { extraOf, nk, activeStatus, markAge, OUTFIT_PARTS } from "../../../engine/memextra.js";
 import { plusOf, contradictionsOf, setConflict, livePlan } from "../../../engine/storyplus.js";
 import { calOf } from "../../../engine/storycal.js";
@@ -82,12 +83,21 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
       if (me && out.some((x) => x.me)) { const o = out.find((x) => x.me); o.names = uniq([...o.names, ...names]); o.doc ??= doc; return; }
       out.push({ id, me, key, p, doc, names, title, name: me ? userLabel() : title, set: new Set(names.map(nk)) });
     };
-    for (const [k, p] of Object.entries(g.people ?? {})) { if (p.orphan || !p.name) continue; const d = findDoc(g.wiki, p); if (d && used.has(d.id)) { const o = out.find((x) => x.doc?.id === d.id); if (o) { for (const n of [p.name, ...(p.aliases ?? [])]) o.set.add(nk(n)); o.also = [...(o.also ?? []), p]; } continue; } if (!visibleRecords(p).length && !p.digest && !d && !isMe(p.name)) continue; add(k, p, d); }
+    const docOf = docFinder(g.wiki);
+    for (const [k, p] of Object.entries(g.people ?? {})) { if (p.orphan || !p.name) continue; const d = docOf(p); if (d && used.has(d.id)) { const o = out.find((x) => x.doc?.id === d.id); if (o) { for (const n of [p.name, ...(p.aliases ?? [])]) o.set.add(nk(n)); o.also = [...(o.also ?? []), p]; } continue; } if (!visibleRecords(p).length && !p.digest && !d && !isMe(p.name)) continue; add(k, p, d); }
     for (const d of docs) if (!used.has(d.id)) add(null, null, d);
     if (!out.some((x) => x.me)) add(null, { name: USER, records: [] }, null);
     return out;
   }
-  const who = (n) => { const k = nk(n); if (isMe(n)) return "me"; for (const e of E.values()) if (e.set.has(k)) return e.id; return ""; };
+  // 신고 #377: 사람마다 모든 약속·속마음·기록 줄을 훑어 인물 수 × 줄 수만큼 일했다 → 이름마다 '누구의 이름인가'를 한 번만 찾고(own), 줄은 사람별로 한 번에 나눠 담는다(group). 순서와 답은 has로 하나씩 본 것과 같다
+  const ownersOf = (list) => {
+    const by = new Map(), memo = new Map(), m = list.filter((e) => e.me);
+    for (const e of list) for (const k of e.set) { const l = by.get(k); if (l) l.push(e); else by.set(k, [e]); }
+    return (n) => { let r = memo.get(n); if (!r) { r = by.get(nk(n)) ?? []; if (m.length && isMe(n)) r = [...new Set([...r, ...m])]; memo.set(n, r); } return r; };
+  };
+  let own = () => [];
+  const group = (rows, names) => { const M = new Map(); for (const y of rows) { const L = names(y), to = L.length === 1 ? own(L[0]) : new Set(L.flatMap(own)); for (const e of to) { const l = M.get(e); if (l) l.push(y); else M.set(e, [y]); } } return (e) => M.get(e) ?? []; };
+  const who = (n) => isMe(n) ? "me" : own(n)[0]?.id ?? "";
   const fname = (id) => E.get(id)?.title ?? "";
   const has = (e, n) => e.set.has(nk(n)) || (e.me && isMe(n));
   const byName = (e, box) => { for (const n of e.names) { const x = box?.[nk(n)]; if (x) return x; } return Object.values(box ?? {}).find((x) => x && has(e, x.name)) ?? null; };
@@ -99,19 +109,19 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
   const secs = (e, group) => (e.doc?.sections ?? []).filter((s) => { const id = String(s?.provenance?.slotId ?? ""); return s?.body?.trim() && group.test(id); });
   const KNOW = /knowledge/, ACT = /behavio/, DOUBT = /suspicion/, OVER = /profile$|overview/, STATE = /current_state/, TALKS = /speech/;
   function person(g, e, seen) {
-    const x = extraOf(g), P = seen.plus, { p, doc, me } = e, pr = doc ? g.wiki?.people?.profiles?.[doc.id] : null, recs = p ? visibleRecords(p) : [], t = turn(g), when = seen.when;
+    const x = seen.x, byName = seen.find, P = seen.plus, { p, doc, me } = e, pr = doc ? g.wiki?.people?.profiles?.[doc.id] : null, recs = p ? visibleRecords(p) : [], t = turn(g), when = seen.when;
     const c = colorOf(g, e.names)?.c, dg = cut(p?.digest?.text ?? (typeof p?.digest === "string" ? p.digest : ""), 400), sum = pr?.summary ?? "", first = (sum || dg).split(/(?<=[.!?。])\s|\n/)[0];
     const lay = doc && seen.lay.folders?.find((y) => y.id === seen.lay.members?.[doc.id]);
     const rv = doc ? safe(() => raceView(g, doc, {}), null) : null, race = rv?.known ? rv.custom || rv.label : "";
-    const fac = Object.values(x.world.faction).filter((w) => (w.members ?? []).some((n) => has(e, n))).map((w) => w.name);
-    const cal = calOf(x), bd = byName(e, cal.bday), o = { id: e.id, n: e.name, al: uniq((doc?.aliases ?? p?.aliases ?? []).filter((n) => !isMe(n) && nk(n) !== nk(e.title))), col: c ?? hueHex(e.title), colSet: !!c, me, one: cut(first, 90), mem: recs.length, raceBy: byName(e, x.race)?.manual ? "me" : "ai", last: recs.reduce((m, r) => Math.max(m, r.at ?? -1), -1),
+    const fac = seen.fac(e).map((w) => w.name);
+    const bd = byName(e, seen.cal.bday), o = { id: e.id, n: e.name, al: uniq((doc?.aliases ?? p?.aliases ?? []).filter((n) => !isMe(n) && nk(n) !== nk(e.title))), col: c ?? hueHex(e.title), colSet: !!c, me, one: cut(first, 90), mem: recs.length, raceBy: byName(e, x.race)?.manual ? "me" : "ai", last: recs.reduce((m, r) => Math.max(m, r.at ?? -1), -1),
       star: !!p?.pinned, pin: false, rest: !!p && isPaused(idx?.bots?.[cur.chaId]?.ignore, p), put: CTX[p?.ctx ?? (p?.pinned ? "always" : "auto")] ?? "auto", place: lay?.name ?? "", hasDoc: !!doc,
       basic: { name: e.name, alt: "", sex: { f: "여성", m: "남성" }[genderOf(g, doc)] ?? "", belong: fac.join(", "), race, birth: mdKo(bd?.md), call: "", rel: "" }, quote: "", core2: sum, over: secs(e, OVER).map((s) => s.body.trim()).join("\n\n"), stat: secs(e, STATE).map((s) => s.body.trim()).join("\n"), digest: dg,
       core: [...(pr?.coreTraits ?? [])], trait: [...(pr?.longTermPatterns ?? [])], vals: [...(pr?.values ?? [])], way: { emo: pr?.emotionExpression ?? "", def: pr?.defenseResponse ?? "", near: pr?.intimacyStyle ?? "" },
       ax: pr ? AXIS_META.map((a) => pr.axes?.[a.key] ?? 50) : null, axEmpty: pr ? AXIS_META.map((a) => (pr.axesEmpty ?? []).includes(a.key) ? 1 : 0) : null, type: "", axs: "" };
     if (pr) { const L = pr.typeLine ?? ((pr.axesEmpty ?? []).length < 10 ? safe(() => personaLine(pr.axes, pr.axesEmpty), null) : null); if (L) { o.type = L.name; o.axs = L.parts.map((y) => y[0]).join("").replace(/\s+/g, " ").trim(); } }
     o.num = (doc?.metrics ?? []).filter((m) => !ADULT_SLOT.has(m.slotId)).map((m) => from([METER[m.slotId] ?? m.slotId, m.value, m.lastDelta ?? 0], { id: m.id, slot: m.slotId }));
-    const sd = seen.days; o.st = activeStatus(x.status.filter((s) => has(e, s.name)), t, when, sd).map((s) => from([s.effect, "", Number(s.lv) || 1, markAge(s, t, when, sd) + 1, s.days ? `${Math.max(1, s.days - markAge(s, t, when, sd))}일 더` : "", ""], s));
+    const sd = seen.days; o.st = activeStatus(seen.status(e), t, when, sd).map((s) => from([s.effect, "", Number(s.lv) || 1, markAge(s, t, when, sd) + 1, s.days ? `${Math.max(1, s.days - markAge(s, t, when, sd))}일 더` : "", ""], s));
     const of = byName(e, x.outfit); o.out = {}; for (const [k] of OUTFIT_PARTS) if (k !== "acc" && of?.parts?.[k]) o.out[k] = [of.parts[k].s ?? "", of.parts[k].d ?? ""];
     if (of?.acc?.length) o.out.acc = [of.acc.map((y) => y.s).join(", "), of.acc.map((y) => y.d || y.s).join(", ")];
     o.wear = Object.entries(o.out).filter(([k]) => !["bra", "panties"].includes(k)).map(([, v]) => v[0]).filter(Boolean).join(", ");
@@ -119,8 +129,8 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
     o.fits = (g.outfitPresets?.[doc?.id] ?? []).map((y) => from([y.name, of && same(y) ? 1 : 0], y));
     const hu = g.nsfw?.[doc?.id]?.human ?? {}, jn = (v) => Array.isArray(v) ? v.join(", ") : v ?? "";
     o.human = { speech: jn(hu.speech), habit: jn(hu.habit), touchy: jn(hu.trigger), dream: jn(hu.dream), secret: jn(hu.secret), love: jn(hu.love), anger: jn(hu.anger), sad: jn(hu.sad) };
-    const md = byName(e, P.mood), inn = P.inner.filter((y) => has(e, y.name)), pm = P.promises.filter((y) => has(e, y.from) || has(e, y.to)), br = byName(e, P.brood), ts = P.taste.filter((y) => has(e, y.name)), vl = byName(e, P.values);
-    const last = inn.at(-1), logs = Object.values(g.emo ?? {}).filter((y) => has(e, y.from) && isMe(y.to)).flatMap((y) => y.log ?? []).filter((l) => l?.t?.affection != null || l?.t?.attraction != null).sort((a, b) => (a.at_ms ?? 0) - (b.at_ms ?? 0)).slice(-7);
+    const md = byName(e, P.mood), inn = seen.inner(e), pm = seen.prom(e), br = byName(e, P.brood), ts = seen.taste(e), vl = byName(e, P.values);
+    const last = inn.at(-1), logs = seen.emo(e).flatMap((y) => y.log ?? []).filter((l) => l?.t?.affection != null || l?.t?.attraction != null).sort((a, b) => (a.at_ms ?? 0) - (b.at_ms ?? 0)).slice(-7);
     o.mind = !me && (md || inn.length || pm.length || br || ts.length || vl?.lines?.length || logs.length) ? {
       mood: md?.mood ?? "", why: md?.cause ?? "", tired: (md?.tired ?? 0) * 10, say: last?.said ?? "", in: last?.meant ?? "",
       prom: pm.slice().reverse().map((y) => from([y.what, who(has(e, y.from) ? y.to : y.from), { kept: 1, broken: 2 }[y.state] ?? 0], y)), chew: br ? [from([br.about, br.read ?? ""], br)] : [],
@@ -129,11 +139,11 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
     const rt = byName(e, g.routine); o.day = PARTS.map((q) => rt?.list?.find((r) => r.part === q)?.what ?? "");
     const gl = byName(e, x.goals); o.goal = (gl?.list ?? []).map((y) => from([y.goal, y.prog ?? 0, { done: "done", dropped: "drop" }[y.status] ?? "on"], y)); o.goalLock = !!gl?.lock;
     const pl = byName(e, P.plans); o.next = livePlan(pl, t) ? [pl.step, Math.max(0, DIFF.indexOf(pl.diff)), ...(pl.target === "user" ? ["me"] : [])] : null;
-    o.dice = P.dice.filter((d) => d.vs ? has(e, d.a) || has(e, d.b) : has(e, d.name)).slice().reverse().map((d) => d.vs ? [`${shown(d.a)} 대 ${shown(d.b)}: ${d.over}`, !d.win ? 1 : has(e, d.win) ? 2 : 0, sayAt(d.turn), [who(has(e, d.a) ? d.b : d.a)], d.ra, d.rb] : [d.step, { success: 2, partial: 1 }[d.ok] ?? 0, sayAt(d.turn), null, d.roll]);
+    o.dice = seen.dice(e).slice().reverse().map((d) => d.vs ? [`${shown(d.a)} 대 ${shown(d.b)}: ${d.over}`, !d.win ? 1 : has(e, d.win) ? 2 : 0, sayAt(d.turn), [who(has(e, d.a) ? d.b : d.a)], d.ra, d.rb] : [d.step, { success: 2, partial: 1 }[d.ok] ?? 0, sayAt(d.turn), null, d.roll]);
     const ar = byName(e, g.arc?.p); o.setb = (ar?.set ?? []).slice().reverse().map((y) => from([y.what, y.react], y)); o.turn = (ar?.turn ?? []).slice().reverse().map((y) => from([y.from ?? "", y.to ?? "", { crack: 0, shift: 1, settled: 2 }[arcStage(y)] ?? 0, y.what ?? ""], y));
     const gr = g.grain?.seed && !g.grain.off && !me ? safe(() => grainPicks(g.grain.seed, e.title), null) : null; o.grain = gr ? [gr.lean[0], gr.worry[0]] : null;
-    o.clash = seen.clash.filter((y) => has(e, y.person) && P.conflicts?.[y.id]?.state !== "done").slice(0, 8).map((y) => from([y.a, y.b, ["character", "fix", "keep"].indexOf(P.conflicts?.[y.id]?.mode ?? "")], y));
-    o.diary = x.diary.filter((d) => d.docId && d.docId === doc?.id || nk(d.name) === nk(e.title)).slice().reverse().map((d) => from([sayAt(d.at), d.text], d));
+    o.clash = seen.clash(e).filter((y) => P.conflicts?.[y.id]?.state !== "done").slice(0, 8).map((y) => from([y.a, y.b, ["character", "fix", "keep"].indexOf(P.conflicts?.[y.id]?.mode ?? "")], y));
+    o.diary = (seen.diary.get(e) ?? []).slice().reverse().map((d) => from([sayAt(d.at), d.text], d));
     o.diff = p ? changesOf(p, 8).map((y) => [y.from, y.to]) : [];
     const order = { S: 0, A: 1, B: 2, C: 3 };
     o.rec = recs.slice().sort((a, b) => (b.at ?? 0) - (a.at ?? 0) || (b.at_ms ?? 0) - (a.at_ms ?? 0)).map((r) => from([r.act, sayAt(r.at), G4[r.g] ?? "B", { who: uniq((r.know ?? []).map(who)), n: r.m ?? 1, old: r.prev?.act ? [r.prev.act] : [], pin: !!r.pin }], r));
@@ -203,8 +213,16 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
     W.zone = cl ? ZONES[cl.zone]?.label ?? cl.zone : ""; W.zoneId = cl?.zone ?? ""; W.zones = Object.entries(ZONES).map(([k, z]) => [k, z.label ?? k]); W.region = cl?.region ?? ""; W.hemi = cl?.hemi === "S" ? "s" : "n"; W.months = cl?.months ?? 12; W.mdays = cl?.mdays ?? 0;
   }
   function build(g) {
-    now = nowOf(g); const list = entries(g); E = new Map(list.map((e) => [e.id, e]));
-    const seen = { lay: g.wiki ? safe(() => layoutOf(g.wiki), {}) : {}, clash: safe(() => contradictionsOf(g, { turn: now, within: 200 }), []), plus: plusOf(structuredClone(g.extra ?? {})), when: whenOf(g), days: storyDays(g) };   // 12-28 신고 #368: 사람마다 자료를 통째로 복사하고 날짜를 다시 셌다(300명이면 300번) → 한 번만
+    now = nowOf(g); const list = entries(g); E = new Map(list.map((e) => [e.id, e])); own = ownersOf(list);
+    const x = extraOf(g), P = plusOf(structuredClone(g.extra ?? {})), boxes = new Map(), oneName = (y) => [y.name];
+    // byName과 같은 답: 이름으로 바로 찾고, 없으면 그 사람 이름이 적힌 첫 칸
+    const find = (e, box) => { if (!box) return null; for (const n of e.names) { const y = box[nk(n)]; if (y) return y; } let M = boxes.get(box); if (!M) { M = new Map(); for (const y of Object.values(box)) if (y) for (const o of own(y.name)) if (!M.has(o)) M.set(o, y); boxes.set(box, M); } return M.get(e) ?? null; };
+    const byDoc = new Map(), byTitle = new Map(), diary = new Map(), add = (M, k, v) => { const l = M.get(k); if (l) l.push(v); else M.set(k, [v]); };
+    for (const e of list) { if (e.doc?.id) add(byDoc, e.doc.id, e); add(byTitle, nk(e.title), e); }
+    for (const d of x.diary) for (const e of new Set([...(d.docId ? byDoc.get(d.docId) ?? [] : []), ...(byTitle.get(nk(d.name)) ?? [])])) add(diary, e, d);
+    const seen = { lay: g.wiki ? safe(() => layoutOf(g.wiki), {}) : {}, plus: P, when: whenOf(g), days: storyDays(g), x, cal: calOf(x), find, diary,
+      clash: group(safe(() => contradictionsOf(g, { turn: now, within: 200 }), []), (y) => [y.person]), fac: group(Object.values(x.world.faction), (w) => w.members ?? []), status: group(x.status, oneName), inner: group(P.inner, oneName), prom: group(P.promises, (y) => [y.from, y.to]), taste: group(P.taste, oneName),
+      emo: group(Object.values(g.emo ?? {}).filter((y) => isMe(y.to)), (y) => [y.from]), dice: group(P.dice, (d) => d.vs ? [d.a, d.b] : [d.name]) };   // 12-28 신고 #368: 사람마다 자료를 통째로 복사하고 날짜를 다시 셌다(300명이면 300번) → 한 번만
     const W = { people: list.map((e) => person(g, e, seen)), lock: [] };
     W.people.sort((a, b) => !!a.me - !!b.me || !!b.star - !!a.star || b.mem - a.mem || b.last - a.last);
     link(W, "me", W.people.filter((p) => !p.me).slice(0, 60).map((p) => p.id)); for (const p of W.people) if (!p.me) link(W, p.id, []);
@@ -344,7 +362,7 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
   // 되돌리기: 저장 직전의 폴더를 들고 있다가, 그 뒤로 아무것도 안 바뀌었을 때만 통째로 되돌린다
   const plain = (g) => J({ ...g, updatedAt: 0, savedAt: 0 }), store = () => memStore(ctx);
   const write = (fn) => store().updateFolder(cur.chaId, cur.chatId, (g) => { const before = structuredClone(g); try { fn(g); } catch (e) { for (const k of Object.keys(g)) delete g[k]; Object.assign(g, before); throw e; } last = { chat: cur.chatId, before, after: plain(g) }; });
-  const none = () => { E.clear(); f = {}; lastSig = ""; changed({ people: [], lock: [], none: true }); };   // 기억 폴더가 없는 채팅: 직접 더하는 것만 된다
+  const none = () => { E.clear(); own = () => []; f = {}; lastSig = ""; changed({ people: [], lock: [], none: true }); };   // 기억 폴더가 없는 채팅: 직접 더하는 것만 된다
   const again = async () => { const g = await store().getFolder(cur.chaId, cur.chatId); if (!g) return none(); prep(g); f = g; changed(build(g)); };
   // 화면이 W를 고칠 때마다 부른다
   function sync(W) {
@@ -466,15 +484,16 @@ export function createWikiFeed(ctx, { changed, toast, progress = () => {} }) {
     async load(c) {
       cur0 = c ?? null; const n = ++seq, M = ctx.memory; if (!c || !M) { cur = f = null; return null; }
       idx = await M.store.getIndex(); if (M.backend(idx.settings).id !== "local") { cur = f = null; return { other: true }; }
-      const [g0, chat] = await Promise.all([M.store.getFolder(c.chaId, c.chatId), Number.isInteger(c.ci) ? ctx.api.getChatFromIndex(c.ci, c.ti).catch(() => null) : null]); await loadUserName(ctx, { chat });
+      const [g0, chat] = await Promise.all([(M.store.peekFolder ?? M.store.getFolder)(c.chaId, c.chatId), Number.isInteger(c.ci) ? ctx.api.getChatFromIndex(c.ci, c.ti).catch(() => null) : null]); await loadUserName(ctx, { chat });
       if (hintOf.id !== c.chaId) { const ch = Number.isInteger(c.ci) ? await Promise.resolve(ctx.api.getCharacterFromIndex?.(c.ci)).catch(() => null) : null; hintOf = { id: c.chaId, t: [ch?.name, ch?.desc].filter(Boolean).join(" ") }; }   // 날씨 짐작에 쓰는 봇 글(답변 아래 상태창과 같게)
       gaugeDefs = await Promise.resolve(M.gauge?.getDefs?.(c.chaId)).catch(() => []) ?? []; if (n !== seq) return null;
       // 이 채팅의 답변 가운데 몇 개를 기억했나(‘지난 대화 분석’과 같은 계산)
-      const msgs = chat?.message ?? [], plan = msgs.length ? safe(() => M.runner?.planBackfill(msgs, { from: 0, to: msgs.length - 1, size: idx.settings?.backfillBatch, holdLast: holdOf(idx) }, g0), null) : null, all = plan && safe(() => M.runner.planBackfill(msgs, { from: 0, to: msgs.length - 1, all: true, size: idx.settings?.backfillBatch }, g0), null); progress({ total: Math.max(all?.total ?? 0, plan?.todo ?? 0), left: plan?.todo ?? 0, bad: chat ? dueOf(chat, c) : 0, redo: !!(M.runner?.planBackfill && all) });
-      AD.chat = chat; const g = g0 ? structuredClone(g0) : null; if (!g) { cur = c; none(); return null; }
-      const sig = J([c.chaId, c.chatId, g.updatedAt ?? 0, Object.values(idx.folders ?? {}).find((x) => x?.chaId === c.chaId && x.chatId === c.chatId)?.updatedAt ?? 0, chat?.message?.length ?? 0, userLabel(), gaugeDefs.length]);
+      // 신고 #377: 폴더는 함께 읽는 사본(peekFolder)을 보기만 하고, 정말 다시 그릴 때만 복사한다. 말의 지문도 한 번만 계산해 나눠 쓴다
+      const msgs = chat?.message ?? [], at = msgs.length ? indexMessages(msgs) : null, plan = msgs.length ? safe(() => M.runner?.planBackfill(msgs, { from: 0, to: msgs.length - 1, size: idx.settings?.backfillBatch, holdLast: holdOf(idx), index: at }, g0), null) : null; progress({ total: plan ? Math.max(plan.total + (plan.held ?? 0), plan.todo) : 0, left: plan?.todo ?? 0, bad: chat ? dueOf(chat, c) : 0, redo: !!plan });
+      AD.chat = chat; if (!g0) { cur = c; none(); return null; }
+      const sig = J([c.chaId, c.chatId, g0.updatedAt ?? 0, Object.values(idx.folders ?? {}).find((x) => x?.chaId === c.chaId && x.chatId === c.chatId)?.updatedAt ?? 0, chat?.message?.length ?? 0, userLabel(), gaugeDefs.length]);
       if (sig === lastSig && f && cur?.chatId === c.chatId) { cur = c; return f; } lastSig = sig;   // 그대로면 화면을 다시 그리지 않는다
-      dropEmpty(g); if (chat?.message) M.reconcile?.(g, chat.message);
+      const g = structuredClone(g0); dropEmpty(g); if (chat?.message) M.reconcile?.(g, chat.message, at);
       const id = M.flow?.runtime?.()?.wiki?.userIdentity; me = uniq([userLabel(), id?.title, ...(id?.aliases ?? [])]); setUserNsfwNames(me); prep(g); cur = c; f = g; changed(build(g)); return g;
     },
     mark, sync, get times() { return times; },
